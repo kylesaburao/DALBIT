@@ -1387,3 +1387,16 @@ waveforms with a phase meter)".
      back into `MixConfig.Scrub`.
 - **The scrub hold has no cap** (the director, keeping today's build): a real CDJ holds indefinitely, and a stuck hold
   is freed at handover.
+219. **Audio smoothing** (the user, 2026-11-14: "is roblox able to buffer audio as well? I want to smooth out audio
+     quirks and glichiness if possible"; then all four recommended fixes, plus: "Listeners may buffer, but the audio
+     must be in sync with the visual effects (lights, lasers, etc)"). Roblox caches audio but exposes no buffer
+     control, so four fixes, all runtime:
+     - (a) **Preload:** every track in a venue's crate is preloaded when a player arrives (ContentProvider), so a Load
+       or Play never waits.
+     - (b) **Micro-fades:** a fade of a few milliseconds around every loop wrap, cue jump, scrub, play or stop, and sync
+       seek removes the clicks.
+     - (c) **Listener buffer:** listeners play a fixed fraction of a second behind the DJ, so a late update becomes a
+       bend rather than a skip, and the DJ's own audio stays instant. **Every visual a listener sees that follows the
+       music (the beat lights, lasers, the rig, screens, HallPulse, the club's cue-driven shows) runs on that same
+       delayed clock as the listener's audio, never on the raw server time.**
+     - (d) **Bends under key lock:** sync's speed bends go through item 214's key lock, so they never wobble pitch.
