@@ -1,0 +1,1 @@
+../NpcAnimRecord.luau
