@@ -6,7 +6,7 @@ have lapsed: the director asks every design question and every MOONLIGHT release
 b6) are stopped; new ones start from their area files. The user, 2026-11-14 08:30: "Try to limit work to end before 9:30 AM". The b10 answers
 were: MOONLIGHT "Release for the Play only" (sky-car's read-only Play over brief 69 items 68 and 69, nothing saved);
 deferred work started: "b6: register_songs port" and "Dancers and NPC animation: design notes" (questions for the user,
-not built). The plate and end lamps turn waits.
+not built). The plate and end lamps turn waits. The user saved MOONLIGHT after b10 began (it serves main 0256ff605: brief 69 items 59-69 and brief 61 through 238 as runtime code).
 
 ## Pause (2026-11-13 to 14, full stop; the user: "begin coordinating close out after I save the car feature")
 
