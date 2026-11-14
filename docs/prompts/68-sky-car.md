@@ -306,3 +306,13 @@ None of these stopped the turn's gates.
 2. After the car is accepted, a designer draws the two bays (MOONLIGHT's lobby and deck, and the Sky Garden deck) as a
    detailed design page, with the part cost as the user's choice.
 3. Building starts after brief 66's current plan is delivered.
+
+## Bug fix: the car comes apart in flight (2026-11-13, this session's director)
+
+sky-car reproduced it in TestPlace2: about 75 body parts off Root by about 11 studs for one frame, five times in one
+flight, because the server's per-part moves reach a client split across frames (ROADMAP "Queued" has the reading).
+
+91. **The fix:** "Players place every part (Rec)". Each client places every part of the car each frame from its built
+    offset to Root, which the server stamps at spawn from the untouched template, in one `BulkMoveTo` per car. The
+    server keeps moving the car as now (riders are welded to its seats). Cutting the server's in-flight writes stays
+    a separate follow-up.

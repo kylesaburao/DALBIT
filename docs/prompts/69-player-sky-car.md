@@ -68,3 +68,11 @@ Round 5 (2026-11-13):
 20. **Screens:** "Lean set (Rec)". In flight, speed and height readouts, with UP, DOWN, BOOST, LOCK and EXIT buttons
     on phone and key caps on desktop. The MOON menu's VIP section (staff can view it) has SUMMON SKY CAR, plus SEND
     AWAY while the player has a car out.
+
+Round 6 (2026-11-13; the user asked to keep interviewing):
+
+22. **Sound:** "Fan hum that rises (Rec)". The four fans hum, rising with speed and climb, with a deeper whoosh on
+    BOOST and a soft chime when the legs touch down.
+23. **A summoned car's arrival:** "Drops from high above (Rec)". Its running lights appear high in the sky; it dives
+    in, slows and settles beside the player, legs folding down.
+24. **The tail plate:** "Both". VIP or STAFF, lit in brass, above the pilot's display name.
