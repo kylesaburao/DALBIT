@@ -4,7 +4,8 @@
 -- switch off (NpcAnimSwitch, Kit.Npc.ClientAnim) the callers run the server-played path; on, they publish through here.
 --   ClubAnim.on() -> boolean           -- the switch (NpcAnimSlots.enabled)
 --   ClubAnim.anim(C) -> DanceCrowd.Anim -- a dancing controller's hooks (DanceCrowd's env.anim): the switch, the clock
---                                      -- names, the Action priority, the server's clock and a move's id (C.Anim's,
+--                                      -- names, the Action priority (Action2 a drop move's), the server's clock and a
+--                                      -- move's id (C.Anim's,
 --                                      -- Kit.ClubLife's; nil for none or 0)
 --   ClubAnim.mark(npc, venue)          -- a body's venue (NpcAnimNames.Attr.Venue on its model: the VenueNames id whose
 --                                      -- song its Music records are on) and its lag seed (the Seed slot: npc.name), set
@@ -78,6 +79,7 @@ function ClubAnim.anim(C: { Anim: { [string]: number } }): DanceCrowd.Anim
 		on = ClubAnim.on,
 		clock = names.Clock,
 		priority = names.Priority.Action,
+		shotPriority = names.Priority.Action2,
 		serverNow = function(): number
 			return workspace:GetServerTimeNow()
 		end,
