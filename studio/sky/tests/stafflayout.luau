@@ -269,6 +269,52 @@ do
 	end
 	local at = disc(1080)
 	local width = StaffLayout.footprint(at, values, D.RingWidth)
+	-- the open panel on a phone at the boards' sizes: with the rail's cover (EdgeSlot.standing, the STAFF disc alone) no
+	-- disc stands under the panel; with every disc present the inner columns do
+	for _, size in { { 844, 390 }, { 667, 375 } } do
+		local w, h = size[1], size[2]
+		test(
+			string.format("phone open at %d x %d: no rail disc under the panel while the STAFF disc stands alone", w, h),
+			function()
+				local jump = EdgeSlot.jumpRule(w, h, Kit.Player)
+				local function discsUnder(present: { [string]: boolean }): number
+					local slot = EdgeSlot.place(D.EdgeButtons, P.EdgeName, present, h, 1, spacing, jump.y)
+					assert(slot ~= nil, "the STAFF disc has a slot")
+					local f = StaffLayout.frame(
+						{ w = w, h = h },
+						{ inset = slot.inset, rise = slot.rise, size = slot.size, right = true },
+						values,
+						true,
+						true,
+						values.ColumnPadding
+					)
+					local under = 0
+					for name in present do
+						local other = EdgeSlot.place(D.EdgeButtons, name, present, h, 1, spacing, jump.y)
+						if other ~= nil and present[name] and name ~= P.EdgeName then
+							local x = w - other.inset - other.size
+							local y = h / 2 - other.rise - other.size / 2
+							if
+								x < f.panel.x + f.panel.w
+								and f.panel.x < x + other.size
+								and y < f.panel.y + f.panel.h
+								and f.panel.y < y + other.size
+							then
+								under += 1
+							end
+						end
+					end
+					return under
+				end
+				local alone = EdgeSlot.standing(D.EdgeButtons, P.EdgeName, shown, P.EdgeName)
+				eq(discsUnder(alone), 0, "discs under the panel with the cover")
+				assert(
+					discsUnder(shown) > 0,
+					"the uncovered rail has a disc under the panel: the test measures nothing else"
+				)
+			end
+		)
+	end
 	test(
 		string.format(
 			"isPhone with Kit's values: footprint %d px (disc inset %d), 1280 by 720 and 1920 by 1080 desktops",

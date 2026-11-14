@@ -197,6 +197,49 @@ local function railLeftOf(c: Case, discs: number): number
 	return c.screen.guiW - EdgeSlot.extent(discs, c.screen.guiH, hud, D, jump.y - c.safe.top, c.safe.right)
 end
 local DISCS = #string.split(D.EdgeButtons, ",")
+
+-- the first `n` discs of the rail present (the rest absent), as EdgeSlot.shown's map
+local function presentFirst(n: number): { [string]: boolean }
+	local shown: { [string]: boolean } = {}
+	for i, disc in string.split(D.EdgeButtons, ",") do
+		shown[disc] = i <= n
+	end
+	return shown
+end
+local function railHud(c: Case): number
+	return math.clamp(c.m.h / D.ReferenceHeight, D.MinScale, D.MaxScale)
+end
+local function railTopOf(c: Case, discs: number): number
+	local jump = EdgeSlot.jumpRule(c.m.w, c.m.h, Kit.Player)
+	return EdgeSlot.top(
+		D.EdgeButtons,
+		presentFirst(discs),
+		c.screen.guiH,
+		railHud(c),
+		D,
+		jump.y - c.safe.top,
+		c.safe.right
+	)
+end
+-- every present disc's box in GUI px
+local function railDiscs(c: Case, discs: number): { SkyCarPilotHudLayout.Rect }
+	local jump = EdgeSlot.jumpRule(c.m.w, c.m.h, Kit.Player)
+	local shown = presentFirst(discs)
+	local out: { SkyCarPilotHudLayout.Rect } = {}
+	for _, disc in string.split(D.EdgeButtons, ",") do
+		local slot =
+			EdgeSlot.place(D.EdgeButtons, disc, shown, c.screen.guiH, railHud(c), D, jump.y - c.safe.top, c.safe.right)
+		if slot ~= nil and shown[disc] then
+			table.insert(out, {
+				x = c.screen.guiW - slot.inset - slot.size,
+				y = c.screen.guiH / 2 - slot.rise - slot.size / 2,
+				w = slot.size,
+				h = slot.size,
+			})
+		end
+	end
+	return out
+end
 local BOARD_DISCS = 5 -- the boards' right menu column: five discs
 
 local function gapK(k: number): number
@@ -209,6 +252,7 @@ local function placement(c: Case, discs: number?): SkyCarPilotHudLayout.TouchPla
 		guiW = c.screen.guiW,
 		guiH = c.screen.guiH,
 		railLeft = railLeftOf(c, if discs ~= nil then discs else DISCS),
+		railTop = railTopOf(c, if discs ~= nil then discs else DISCS),
 		thumb = SkyCarPilotHudLayout.thumbArea(c.m.w, c.m.h, c.safe, S),
 	}
 	local pillW = SkyCarPilotHudLayout.pillWidth(TEXTS, measure, PX, S)
@@ -264,6 +308,31 @@ test(
 )
 
 test(
+	"touch: no control stands over a rail disc, with every disc present, on the matrix and the boards' phones",
+	function()
+		local cases: { Case } = { boardPhone(844, 390), boardPhone(667, 375) }
+		for _, c in TOUCH do
+			table.insert(cases, c)
+		end
+		for _, c in cases do
+			for _, discs in { DISCS, BOARD_DISCS } do
+				local t = placement(c, discs)
+				local controls =
+					{ pill = t.pill, lock = t.lock, exit = t.exit, up = t.up, down = t.down, boost = t.boost }
+				for name, rect in controls do
+					for i, disc in railDiscs(c, discs) do
+						check(
+							not overlaps(rect, disc),
+							c.name .. " with " .. discs .. " discs: " .. name .. " is under disc " .. i
+						)
+					end
+				end
+			end
+		end
+	end
+)
+
+test(
 	"touch: BOOST stands on the GUI's bottom, UP and DOWN above it RowGap apart, the column RowGap off the right menu column",
 	function()
 		for _, c in TOUCH do
@@ -296,11 +365,7 @@ test(
 				near(t.exit.y + t.exit.h + D.RowGap * k, t.up.y, c.name .. ": EXIT over UP")
 				near(t.lock.y + t.lock.h + D.RowGap * k, t.exit.y, c.name .. ": LOCK over EXIT")
 			else
-				near(
-					t.exit.x + t.exit.w + D.ScreenMargin * k,
-					c.screen.guiW,
-					c.name .. ": EXIT ScreenMargin from the right"
-				)
+				near(t.exit.x + t.exit.w, t.up.x + t.up.w, c.name .. ": EXIT's right edge on the column's")
 				near(t.lock.y, D.ScreenMargin * k, c.name .. ": LOCK on the top row")
 				check(
 					t.lock.x >= t.pill.x + t.pill.w + D.ButtonHeight * k - 1e-6,

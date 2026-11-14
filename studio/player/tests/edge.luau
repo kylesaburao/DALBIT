@@ -1072,6 +1072,20 @@ test("extent: the rail's width is its columns of discs and ScreenMargin, its lef
 	end
 end)
 
+test("top: the highest present disc's top edge stands inside the screen's margin and falls as discs leave", function()
+	local h, s = 390, math.clamp(390 / P.ReferenceHeight, P.MinScale, P.MaxScale)
+	local jump = h - 80
+	local all = EdgeSlot.top(P.EdgeButtons, {}, h, s, P, jump, nil)
+	truthy(all >= P.ScreenMargin * s - 1e-6, "the top disc keeps ScreenMargin off the screen's top")
+	local first = string.split(P.EdgeButtons, ",")[1]
+	local only = {}
+	for _, disc in string.split(P.EdgeButtons, ",") do
+		only[disc] = disc == first
+	end
+	truthy(EdgeSlot.top(P.EdgeButtons, only, h, s, P, jump, nil) >= all - 1e-6, "one disc reaches no higher than all")
+	truthy(EdgeSlot.top("", {}, h, s, P, jump, nil) >= 0, "no discs: a number")
+end)
+
 test("SettingsNames.Attr: every name is a Kit.Settings.Client key, under its own name", function()
 	for key, name in SettingsNames.Attr do
 		truthy(key == name, "Attr." .. key .. " is its own key")

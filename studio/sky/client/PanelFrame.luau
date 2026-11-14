@@ -245,7 +245,14 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 		local s = uiScale.Scale
 		local px = screenOf.area(gui)
 		local screen: StaffLayout.Screen = { w = px.X / s, h = px.Y / s }
-		local shown = edgeSlot.shown(player, k.EdgePresence)
+		-- on a phone the open panel takes the rail's room: its cover leaves the STAFF disc alone in the edge column
+		-- (EdgeSlot.standing; the house rule of every open edge panel), so no other column runs under the panel
+		local shown = edgeSlot.standing(
+			k.EdgeButtons,
+			v.EdgeName,
+			edgeSlot.shown(player, k.EdgePresence),
+			player:GetAttribute(k.EdgeCoverAttribute)
+		)
 		local jump = edge.box.read(player, k.EdgeJumpAttribute, gui.AbsolutePosition)
 		local jumpTop = if jump ~= nil then jump.y else nil
 		local placed =
@@ -260,6 +267,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 		local touchFirst = screenOf.touch(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 		local phone = phoneMode(gui, touchFirst, { w = px.X, h = px.Y }, at, v, k.RingWidth)
 		ui.setPhone(phone)
+		edgeSlot.cover(player, k.EdgeCoverAttribute, v.EdgeName, phone and panel.Visible)
 		local paneH = paneList.AbsoluteContentSize.Y / s
 		local contentH = if phone
 			then (if isOpen then paneH else railH)
@@ -280,6 +288,9 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 			divider.Size = UDim2.fromOffset(divider.Size.X.Offset, f.panel.h)
 		end
 	end
+	ui.scope:add(function()
+		edgeSlot.cover(player, k.EdgeCoverAttribute, v.EdgeName, false) -- the rail back, should the panel go while open
+	end)
 	ui.scope:add(paneList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale))
 	ui.scope:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
 	ui.scope:add(gui:GetAttributeChangedSignal(N.PanelAttr.ForcePhone):Connect(rescale))

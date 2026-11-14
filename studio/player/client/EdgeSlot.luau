@@ -68,6 +68,8 @@
 --   EdgeSlot.extent(n, screenH, s, p, jumpTop, safeRight) -> number   the rail's width from its GUI's right edge,
 --                                           screen px: its columns of `n` present discs (EdgeSlot.grid) and the edge
 --                                           column's place (EdgeSlot.place's)
+--   EdgeSlot.top(order, shown, screenH, s, p, jumpTop, safeRight) -> number   the highest present disc's top edge, px from
+--                                           the screen's top (math.huge with none present): where the rail reaches up
 --   EdgeSlot.margin(inset, margin) -> number   how far a HUD element stands from the screen's edge on one side, px: flush
 --                                           to the device's safe inset there (`inset`), or `margin` in where the inset
 --                                           is smaller. The rail's right edge and the compact MOON panel's other sides
@@ -331,6 +333,27 @@ function EdgeSlot.extent(
 ): number
 	local grid = EdgeSlot.grid(n, screenH, s, p, jumpTop)
 	return edgeIn(s, p, safeRight) + (grid.columns - 1) * (p.ButtonSize + grid.gap) * s + p.ButtonSize * s
+end
+
+function EdgeSlot.top(
+	order: string,
+	shown: { [string]: boolean },
+	screenH: number,
+	s: number,
+	p: Spacing,
+	jumpTop: number?,
+	safeRight: number?
+): number
+	local top = math.huge
+	for _, disc in string.split(order, ",") do
+		if shown[disc] ~= false then
+			local slot = EdgeSlot.place(order, disc, shown, screenH, s, p, jumpTop, safeRight)
+			if slot ~= nil then
+				top = math.min(top, screenH / 2 - slot.rise - slot.size / 2)
+			end
+		end
+	end
+	return top
 end
 
 function EdgeSlot.shows(name: string, keep: unknown): boolean

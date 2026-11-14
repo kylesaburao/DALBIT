@@ -211,7 +211,10 @@ function SkyCarVipTab.new(deps: Deps): Tab
 		table.insert(
 			scope,
 			root.Destroying:Connect(function()
-				rows = nil
+				-- Destroying is deferred: a newer draw's rows stand when an older root's handler runs
+				if rows == made then
+					rows = nil
+				end
 				Fusion.doCleanup(scope)
 			end)
 		)
