@@ -5,7 +5,7 @@ was lent for the car's playtest; it is dir-1's to move.
 
 ## Pause record (2026-11-13, form: pause, the session's close-out)
 - Phase / step: brief 68 delivered: the sky car's MOONLIGHT turn (the car, the HUD and both bays).
-- HEAD: <LANDED_SHA> (the squash on main); this record lands after it. Uncommitted on purpose: none.
+- HEAD: 2033e11c8 (the squash on main); this record lands after it. Uncommitted on purpose: none.
 - Place: MOONLIGHT <TURN_RESULT>. TestPlace2 holds a rebuilt `DalbitSkyCarTemplate` in ServerStorage, unsaved.
 - Transient changes left in the place: none from sky-car (the TestPlace2 stand-in pads and probes were removed).
 - Done this phase: items 82-84 (the HUD's fade, the resting panel, BOARDING); the stage-4 key cap fix; the bays package
@@ -37,7 +37,7 @@ Sky Garden bay on SKY GATE's park:
 
 ## Live
 
-- Landed on main as <LANDED_SHA> (one squash of `sky-car-68-final`: the runtime, the HUD, gust-sky's (a) (b) (d), the
+- Landed on main as 2033e11c8 (one squash of `sky-car-68-final`: the runtime, the HUD, gust-sky's (a) (b) (d), the
   player changes, the updraft (c), the template constructor, and the bays package with `BAYS` on and its 16 Towers
   pages, plus the regenerated numerics). check.sh proof: c19dd7eac, tools/rs tree 897ec90a3.
 - The MOONLIGHT turn: <TURN_RESULT>.
