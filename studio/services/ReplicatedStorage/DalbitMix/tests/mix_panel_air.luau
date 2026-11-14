@@ -27,15 +27,22 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
-local function input(deck: string, onAir: boolean): MixPanelAir.Input
-	return { deck = deck, rated = nil, nextDj = false, load = nil, onAir = onAir }
+local function input(deck: string, onAir: boolean, loaded: boolean?): MixPanelAir.Input
+	return { deck = deck, rated = nil, nextDj = false, load = nil, onAir = onAir, loaded = loaded ~= false }
 end
 
 test("a deck on air reads ON AIR, both decks of a blend alike, and a deck not on air reads nothing", function()
 	expect(MixPanelAir.word(input(Deck.A, true)) == Words.OnAir, "a deck on air is not ON AIR")
 	expect(MixPanelAir.word(input(Deck.B, true)) == Words.OnAir, "the second deck of a blend is not ON AIR")
-	expect(MixPanelAir.word(input(Deck.B, false)) == "", "a deck not on air shows a tag")
+	expect(MixPanelAir.word(input(Deck.B, false, false)) == "", "an empty deck shows a tag")
 	-- failure caught: ON AIR following loudness, so a quiet passage or the quieter blend deck loses it
+end)
+
+test("a loaded deck not on air reads IN MIX, idle or paused, and ON AIR still wins", function()
+	expect(MixPanelAir.word(input(Deck.A, false, true)) == Words.InMix, "a loaded idle deck is not IN MIX")
+	expect(MixPanelAir.word(input(Deck.B, true, true)) == Words.OnAir, "IN MIX beats ON AIR")
+	expect(MixPanelAir.word(input(Deck.A, true, false)) == Words.OnAir, "ON AIR needs a track")
+	-- failure caught: the tag disagreeing with the strip lane ring (Mix for a loaded deck not on air)
 end)
 
 test("a rating beats NEXT DJ beats LOADING beats the air words", function()
@@ -46,6 +53,9 @@ test("a rating beats NEXT DJ beats LOADING beats the air words", function()
 	expect(MixPanelAir.word(both) == Words.NextDj, "NEXT DJ does not beat LOADING")
 	both.rated = MixNames.Rating.Clean
 	expect(MixPanelAir.word(both) == MixNames.Rating.Clean, "the rating does not beat NEXT DJ")
+	local idle = input(Deck.B, false, true)
+	idle.load = LoadStatus.Loading
+	expect(MixPanelAir.word(idle) == Words.Loading, "LOADING does not beat IN MIX")
 end)
 
 test("onAir (the jog's lit ring) is the rule's answer, whatever word shows over it", function()
