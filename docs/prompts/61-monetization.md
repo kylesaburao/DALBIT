@@ -1353,3 +1353,7 @@ forward scrubbing works, but Roblox can't play audio backward.
      be tuned to audio level, but there are quiet sections in songs which then stop reporting "ON AIR""; then "Playing
      and mixed in (Rec)"). A deck is ON AIR while it plays, its channel fader is up and the crossfader lets it
      through, as on a real DJ mixer, so quiet passages and breakdowns stay ON AIR.
+211. **Clearing a cue** (the user, 2026-11-14: "There also needs to be a way to clear cues, because once they're set
+     they can't be unset"; then "Shift-press or long-press (Rec)"). On desktop, holding Shift and pressing a cue pad
+     clears it, as on a real CDJ. On phone, pressing and holding the pad for about half a second makes it flash and
+     clear. A gamepad uses the same hold.
