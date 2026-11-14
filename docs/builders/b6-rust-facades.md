@@ -1,5 +1,54 @@
 # b6: the Rust tower facades (brief 64)
 
+## Pause record (2026-11-13, form: pause, docs/PAUSE.md; the second b6 of the day)
+- **Area:** unchanged (below), plus the landing tooling this session: `tools/land.sh`, `tools/rs/whichsuites`' Kit rule
+  and the seoul-facades test speed. b6 is the reviewer of record for others' diffs to seoul-facades, seoul-core's rows
+  and SeoulRows/SeoulRowsRead (b5 isn't running), with item 7's single read alongside the checks.
+- **Landed this session:** land.sh runs step 3 outside the landing lock, catches up under it, redoes a moved baseline
+  and lets a shared docs file through (bbea95807); which_suites narrows Kit deletions to the deleted keys' sections'
+  readers plus every generic reader (d3770a233; F6e 217 suites to 80); land.sh skips check.sh for a tools/rs tree a pass
+  stamped (git common dir `moonlight-proved/<tree>`), `land.sh --prove <sha> <log>` stamps an outside run, and a stamp
+  needs a run that tested a crate (ca843fccb). Turn B's TabletPlace fix e2b0a8cbc (the tea table in its cushions'
+  garden_fit element) went out with turn B.
+- **First action on resume: the slow-test package** (the user: "Next session"; DECISIONS "Landing time", 3e0c063ff).
+  The user's question, "why dont the tests run in batches?": each of seoul-facades' ~72 test files is its own program,
+  cargo runs them one after another, and most first wait on all three towers built from scratch on one core in an
+  unoptimized build. The plan, one package and one land.sh:
+  1. one integration-test program (the files as modules of one tests/ crate), each tower and the ground built once
+     behind a shared OnceLock, libtest running every test in parallel; files relying on process isolation (env, globals,
+     temp paths) stay separate, checked first;
+  2. an optimized test profile (opt-level 1 or 2, debug-assertions and overflow-checks kept on) from the measured table,
+     which beats `cargo test --release`; not nextest (a process per test loses the shared build);
+  3. Part A's per-file fixes, WIP 609be9aaf on `b6-tspeed-tests` (worktree k-bbq-roblox-b6-tspeed, test files only,
+     never built): game_rooms' Kit and grids once (the big one), game_ground built() once, garden_fit GUST lowered once,
+     game_junction's coplanar over the junction and what meets it (compare with the full-GUST run once, revert if it
+     differs), run_pages and game_trim small (their cold/warm pair and full run are their claims); (1) absorbs the
+     dedupes;
+  4. fold `b6-check-proved-tests` ee5ef8da6 (land.sh's skip and miss tests): its check.sh stub must print a
+     `test result: ok.` line, since ca843fccb stamps only a run that tested a crate;
+  5. measure with `b6-tspeed/measure.sh` in session d528d0ff's scratchpad (it goes with the session: rewrite it if
+     missing): before and after per binary and for the whole check.sh, opt-level 0/1/2 with cold, incremental and run
+     times, CPU (user+sys) and wall with the load; run alone, never beside another check.sh.
+- **Then:** the which_suites Kit line-map bug: `which_suites 79c10fd7a~1..79c10fd7a` (two numbers inside
+  Kit.Atmosphere.Interiors.Entries.Stadium) prints "kit: Kit line 2026 is past Kit's last statement: every Kit reader
+  kept" and picks 277 of 621; line 2026 is inside the Interiors block, so 3a's narrowing should apply (the Kit reader's
+  line-to-statement map).
+- **Next pass (Towers page, one turn):** brief 66 21.40, place_ranked's coplanar `shared` test reads cylinder ends as
+  discs and balls as balls, so round parts never step on box-corner contacts (azalea 402's middle disc back to its
+  design height, its cap to 0.371; its own turn diff listing every moved part); the TabletPlace pick assert
+  (`tests/game_garden_fit.rs` the_tablet_places_table_and_seats_are_rows_of_its_element_where_they_stood:
+  `assert_eq!(out.rows[&id][place.table].part, w.made.rows[&id][0].part)`); land `b6-67-jsize` 51908bf0a
+  (J_BLOCK_SIZE); `studio/context/seoul_plan_diff.py` crashes on the 17-cell Models rows ("a Models row must be 10
+  numbers, got 17"); run/checks.rs merges seats per element (`entry().or_default().extend`) instead of a map extend;
+  hall/detail.rs's `FACADE` literal On could read HallInputs.switch.
+- **Done elsewhere this session, reviewed by b6:** gust-hall's hall (splits 1-10, the run.rs/tower.rs union) and plant
+  package (21.41 floor seats in garden_fit, the azalea joint place_joined) are live; sky-car's bays (game/skycar behind
+  BAYS, seoul-core's Ring shape and the AttachTags/AttachAttrs/LightTags/LightAttrs keys) were landing with the car (sky-car-68-final) at this record; the
+  SeoulRowsRead split (997 lines) is sky-car's, a pure move, when its next addition needs it.
+- **Worktrees:** keep k-bbq-roblox-b6-tspeed (the slow-test WIP) and k-bbq-roblox-b6-proved (b6-check-proved-tests is
+  a branch there); b6-jsize (next pass). Removable (landed or superseded): b6-wsuites, b6-landsh, b6-landsh2,
+  b6-docs2 (after this record lands), b6-turnB, b6-setback, b6-docrefs, b6-parkplan, b6-hooks, b6-stop, b6-docs.
+
 ## Handover record (2026-11-13, form: replacement at 400k; the director)
 - **Area:** unchanged (below): tools/rs/seoul-facades, studio/lifts' tower banks, Kit.SeoulTowers finishes, the
   fit-out registry. Reviews of other builders' shared-crate diffs come to b6 through the director; nothing shared lands
