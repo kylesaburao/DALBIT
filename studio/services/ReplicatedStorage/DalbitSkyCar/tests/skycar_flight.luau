@@ -331,12 +331,15 @@ test("cruise is the fleet's mean glide speed; limits widen the city", function()
 	check(SkyCarFlight.limits({}, { 1 }, F) == nil, "limits with no footprint")
 end)
 
-test("classify's low and stopped are the one classification a passenger's HUD shares: ExitDrop and StillSpeed, edges included", function()
-	local lowAt, stoppedAt = SkyCarFlight.classify(F.StillSpeed, F.ExitDrop, false, F)
-	local lowOver, stoppedOver = SkyCarFlight.classify(F.StillSpeed + 0.01, F.ExitDrop + 0.01, false, F)
-	check(lowAt and not lowOver, "low at ExitDrop")
-	check(stoppedAt and not stoppedOver, "stopped at StillSpeed")
-end)
+test(
+	"classify's low and stopped are the one classification a passenger's HUD shares: ExitDrop and StillSpeed, edges included",
+	function()
+		local lowAt, stoppedAt = SkyCarFlight.classify(F.StillSpeed, F.ExitDrop, false, F)
+		local lowOver, stoppedOver = SkyCarFlight.classify(F.StillSpeed + 0.01, F.ExitDrop + 0.01, false, F)
+		check(lowAt and not lowOver, "low at ExitDrop")
+		check(stoppedAt and not stoppedOver, "stopped at StillSpeed")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
