@@ -12,6 +12,9 @@
 --     Replace and SeatPilot; a follow-up (SetDownDone) fired inside the list rather than after it; a refused first
 --     event applying anything; a goal bumping a stat other than Kit.Profile.SkyCounters' own, or any other effect
 --     bumping one;
+--   - the moves' times: a scripted move lasting the fleet's FlightTime rather than its own DropTime, SetDownTime or
+--     FlyOffTime, a time with no glide left, moveConfig changing the config it is given, or an exit pose that does not
+--     face away from the car (the client's plan from the FlightTime attribute is SkyCarMotion's, not driven offline);
 --   - the places: the summoned car not tried beside the player first, both sides, then outward rings nearest first and
 --     never past SpotReach; the sky point not SkyHeight up and SkyOut out, or not facing the spot; a drop-in or set-down
 --     plan SkyCarPath refuses or poses off its pads; the pilot's seat not a bench's centre, or a passenger allowed the
@@ -309,6 +312,42 @@ test("exit spots: each boarding point pushed ExitOut out from the car's centre",
 	local spots = SkyCarPilotPlace.exitSpots({ V.new(3, 0, 0), V.new(0, 1, -2) }, V.new(0, 0, 0), P.ExitOut)
 	near(spots[1], V.new(3 + P.ExitOut, 0, 0), "the first exit")
 	near(spots[2], V.new(0, 1, -2 - P.ExitOut), "the second exit")
+end)
+
+test("moves' times: each scripted move lasts its own Kit time, the fleet's FlightTime is untouched", function()
+	local away = V.new(0, 0, 1)
+	local sky = SkyCarPilotPlace.skyPad(AT, away, C)
+	local spot = SkyCarPilotPlace.spotPad(AT, away, C)
+	local before = C.FlightTime
+	local times: { [string]: number } = { Drop = P.DropTime, SetDown = P.SetDownTime, FlyOff = P.FlyOffTime }
+	for name, seconds in times do
+		check(seconds > C.LiftTime + C.DescentTime, name .. " leaves no glide")
+		check(seconds < C.FlightTime, name .. " is not briefer than the fleet's flight")
+		local plan = SkyCarPath.plan(sky, spot, SkyCarPilotPlace.moveConfig(C, seconds), sky.out)
+		near(
+			V.new(SkyCarPath.duration(plan), 0, 0),
+			V.new(seconds, 0, 0),
+			name .. " does not last its time (a flight that takes the fleet's FlightTime)"
+		)
+	end
+	eq(C.FlightTime, before, "moveConfig changed the fleet's FlightTime")
+	local fleetPlan = SkyCarPath.plan(sky, spot, C, sky.out)
+	near(V.new(SkyCarPath.duration(fleetPlan), 0, 0), V.new(C.FlightTime, 0, 0), "the fleet's flight lost its time")
+	-- the plan SkyCarMotion makes from the FlightTime attribute (a cfg clone) poses as the server's does at any moment
+	local clone = table.clone(C)
+	clone.FlightTime = P.DropTime
+	local server = SkyCarPath.plan(sky, spot, SkyCarPilotPlace.moveConfig(C, P.DropTime), sky.out)
+	local client = SkyCarPath.plan(sky, spot, clone, sky.out)
+	for _, t in { 0, P.DropTime / 3, P.DropTime / 2, P.DropTime } do
+		near(SkyCarPath.pose(server, t).pos, SkyCarPath.pose(client, t).pos, "client and server disagree at " .. t)
+	end
+end)
+
+test("exit poses: each boarding point pushed out and facing away; one with no way out stays put", function()
+	local poses = SkyCarPilotPlace.exitPoses({ V.new(3, 0, 0), V.new(0, 0, 0) }, V.new(0, 0, 0), P.ExitOut)
+	near(poses[1].pos, V.new(3 + P.ExitOut, 0, 0), "the pushed spot")
+	near(poses[1].look, V.new(1, 0, 0), "facing away")
+	near(poses[2].pos, V.new(0, 0, 0), "a point at the centre moved")
 end)
 
 -- ---------------------------------------------------------------- totals

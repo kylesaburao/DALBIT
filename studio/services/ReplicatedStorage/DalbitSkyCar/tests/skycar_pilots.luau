@@ -7,7 +7,7 @@
 -- replacement due; the city's traffic or another pilot's reserved car taken; a reserve timer that runs with someone
 -- aboard, keeps running when its pilot returns, or ends before Kit.SkyCar.Pilot.ReserveTime; a send-off that skips
 -- setting riders down; a player sending another's car away; a leaving owner's car left behind; LOCK set by anyone but
--- the owner; the goals missed or reported on the wrong edge; staff rows for a leaving car; and a refused event that
+-- the owner; a pilot dropping out up high whose car is not sunk, or sunk while low; the goals missed or reported on the wrong edge; staff rows for a leaving car; and a refused event that
 -- changes the registry. Kit comes in as source
 -- text with the stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_pilots.luau \
@@ -128,7 +128,7 @@ local function flat(e: Effect): Flat
 		f.car, f.player = e.car, e.player
 	elseif e.kind == Out.StartReserve then
 		f.car, f.endsAt = e.car, e.endsAt
-	elseif e.kind == Out.CancelReserve or e.kind == Out.SetDown or e.kind == Out.FlyOff then
+	elseif e.kind == Out.CancelReserve or e.kind == Out.SetDown or e.kind == Out.FlyOff or e.kind == Out.Sink then
 		f.car = e.car
 	elseif e.kind == Out.StartCooldown then
 		f.player, f.endsAt = e.player, e.endsAt
@@ -328,6 +328,17 @@ test("ReserveEnd with no reserve running is refused", function()
 end)
 
 -- ---------------------------------------------------------------- send-off
+test("a pilot dropping out up high: the car sinks and stays reserved; low, nothing sinks", function()
+	local reg, id = piloted()
+	local out = fire(reg, Event.PilotLeft, { player = ALICE, car = id, riders = 0, high = true }, T0 + 1)
+	eq(kinds(out), join({ Out.StartReserve, Out.Sink }), "high: reserve, sink")
+	eq(stateOf(reg, id), State.Waiting, "reserved waiting")
+	eq(#SkyCarPilots.due(reg, T0 + 1 + P.ReserveTime), 1, "the two-minute empty reserve runs")
+	local low, id2 = piloted()
+	out = fire(low, Event.PilotLeft, { player = ALICE, car = id2, riders = 0, high = false }, T0 + 1)
+	eq(kinds(out), Out.StartReserve, "low: no sink")
+end)
+
 test("send away: own instant, staff any, another player refused; SetDownDone flies it off", function()
 	local reg, id = piloted()
 	local out, refusal = fire(reg, Event.SendAway, { player = BOB, access = VIP, car = id }, T0)

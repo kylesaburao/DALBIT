@@ -21,7 +21,7 @@
 --   - whoever leaves gets their mass back (SkyCarBuild.riderMass); the pilot leaving holds the car where it is while it
 --     still flies under them (unanchored: SkyCarPilotFlights.hold, RestAt and State before the pilot clears; a car
 --     already held, as a set-down holds it, is never held again, so its scripted flight goes on) and fires PilotLeft
---     while the car is Piloted;
+--     while the car is Piloted, with high set when the car is not low (item 59: it sinks);
 --     a passenger leaving up high (not low by the server's ray), alive, while nobody sets them out, is sat again in that
 --     seat (item 18: the seats stay locked up high);
 --   - whoever sits is made massless; the owner sitting in car.pilotSeat while the car is Piloted takes the controls
@@ -196,7 +196,12 @@ local function pilotLeft(glue: Glue, car: PilotCar)
 	end
 	local record = SkyCarPilots.car(glue.state.reg, car.id)
 	if record ~= nil and record.state == CARSTATE.Piloted then
-		glue.fire(EVENT.PilotLeft, { player = car.owner, car = car.id, riders = SkyCarPilotCars.passengers(car) })
+		glue.fire(EVENT.PilotLeft, {
+			player = car.owner,
+			car = car.id,
+			riders = SkyCarPilotCars.passengers(car),
+			high = not glue.probe.low(car.root),
+		})
 	end
 end
 
@@ -211,6 +216,7 @@ local function sat(glue: Glue, car: PilotCar, i: number, h: Humanoid)
 	local flying = car.pilot
 	if player ~= nil and player.UserId == car.owner and i == car.pilotSeat and piloted and flying == nil then
 		car.pilot = h
+		car.flight = nil -- a sink under way ends: the pilot flies the car
 		car.model:SetAttribute(ATTR.Outside, nil)
 		SkyCarBuild.setMode(car.built, SkyCarBuild.Mode.Piloted)
 		SkyCarBuild.setPilot(car.built, player)

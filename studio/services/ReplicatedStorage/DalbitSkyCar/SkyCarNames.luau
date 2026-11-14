@@ -71,7 +71,9 @@
 --                                 makes from a recipe entry Fingerprint (the entry's checksum, Build/SkyCar); on a pad
 --                                 Climb and BayName; on a pad's edge light Pad (its index); on the car its flight
 --                                 (From, To: the pads' CFrames; FromClimb, ToClimb; Start: the server clock at
---                                 departure), State (a State value), Dest (the destination bay key), CountdownEnds
+--                                 departure; FlightTime: the flight's whole seconds, written before Start by a player
+--                                 car's scripted move, absent for the fleet's Kit.SkyCar.FlightTime), State (a State
+--                                 value), Dest (the destination bay key), CountdownEnds
 --                                 (the server clock Boarding's countdown ends at), DestName, HomeName and AtName (the
 --                                 destination's, the home bay's and the bay's it stands at or flies from, each its
 --                                 upper-case BayName), Near (a player within Kit.SkyCar.BoardReach), RestAt (the car's
@@ -256,6 +258,7 @@ local SkyCarNames = table.freeze({
 		FromClimb = "FromClimb",
 		ToClimb = "ToClimb",
 		Start = "Start",
+		FlightTime = "FlightTime",
 		State = "State",
 		Dest = "Dest",
 		CountdownEnds = "CountdownEnds",

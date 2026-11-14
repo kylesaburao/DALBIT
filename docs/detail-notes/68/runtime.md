@@ -49,6 +49,29 @@ Brief 69's player-flown car, each module's header its contract:
 - ServerScriptService.DalbitSkyCar: `SkyCarCity` (pure: the built city's footprints and tops from the context's
   plans), `SkyCarLimits` (the ceiling, the city's edge, the street height and the fleet's cruise speed, published on
   the cars' folder once at server start).
+- the player cars' server glue, one line each (each header its contract; `SkyCarPilotServer` wires the rest):
+  - `SkyCarPilotNames` (ReplicatedStorage, pure): the pilot remote, its verbs, replies, reasons, the car attributes and
+    the prompts' names, so no module writes one as a literal;
+  - `SkyCarPilotCheck` (pure): the remote's requests read into typed values or refused, and the server's own truth
+    about a car that the pilot's reports are checked against;
+  - `SkyCarPilotEffects` (pure): one event fired, its effects applied in the machine's order, and the follow-up events
+    queued until the list is done;
+  - `SkyCarPilotPlace` (pure): the spots a summoned car may settle on, the sky point, the pilot's and passengers' seats,
+    the exit spots, and the config a scripted move is planned with (`moveConfig`);
+  - `SkyCarPilotCars`: the player cars' shared state, each car's record and the glue context's type;
+  - `SkyCarPilotProbe`: the questions to the world (ground, ceiling, low, open spots), answered from the server's physics;
+  - `SkyCarPilotFlights`: a player car's rest and its scripted flights (drop-in, set-down, sink, fly-off) as ordinary
+    SkyCarPath flights written in the attributes clients pose from, with the move's own FlightTime;
+  - `SkyCarPilotSeats`: the FLY and RIDE prompts, each seat's occupancy and the one seating rule;
+  - `SkyCarPilotBoard`: the FLY and RIDE presses, the pilot's seat, each seat's change and the pilot's EXIT;
+  - `SkyCarPilotApply`: SkyCarPilots' effects applied in the world (spawn, adopt, set-down, sink, fly-off, locks, goals);
+  - `SkyCarPilotRemotes`: the one pilot RemoteEvent, its handler, per-player limits and replies;
+  - `SkyCarPilotServer`: the wiring: the shared state, the glue context, the remote's verbs, the tick and the players'
+    comings and goings;
+  - `SkyCarPilotLink.client` (ReplicatedStorage): the pilot's link to the server on each client (LOCK, EXIT, flew and
+    touchdown to the remote; FLY shown only to those who may fly);
+  - `SkyCarCabin` (shared by the fleet's departures and the player cars' moves): sets out whoever stands in a car's cabin
+    onto the exit spots.
 - the streets (`studio/streets/`, ServerScriptService.DalbitStreets; item 15): `StreetDodge` (pure: which street
   bodies step aside from a low moving sky car and where to, and the way round a still one, by
   `Kit.Streets.SkyCarDodge`), `StreetDodgePass` (the Streets script's glue that reads the cars each tick and sets
