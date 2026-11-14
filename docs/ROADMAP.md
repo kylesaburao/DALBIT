@@ -83,6 +83,9 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
   plays the NPC tracks on its own ListenerClock from the server's published dance, start stamp and speed. Spec and
   file list: brief 61 items 221 and 224. Eight design questions for the user, recommended options first:
   `docs/detail-notes/npc-listener-clock/questions.md` (32d6a6d51); ask them before any build.
+- **Numerics digest ignores comment-only edits** (session b10 waste finding, owner b6). Comment-only edits in four Show
+  modules made prepared_freshness fail and forced a PreparedNumerics regeneration (accb21303). The 45 package's dependency
+  digest should hash the code without comments, so a comment edit doesn't make the show data stale.
 - **Moving lifts where the lift is exposed** (the user, 2026-11-13). Lifts come in two kinds: teleporting (the
   enclosed towers' lifts, as now) and moving. An exposed glass lift, such as the park lift on GUST's sky floor (151 to
   2,001, brief 66 21.2), really travels its shaft with the rider aboard, because a teleport there is jarring and obvious.
