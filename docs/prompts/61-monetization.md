@@ -1357,3 +1357,7 @@ forward scrubbing works, but Roblox can't play audio backward.
      they can't be unset"; then "Shift-press or long-press (Rec)"). On desktop, holding Shift and pressing a cue pad
      clears it, as on a real CDJ. On phone, pressing and holding the pad for about half a second makes it flash and
      clear. A gamepad uses the same hold.
+212. **The DJ stays in place while the controls are up** (the user, 2026-11-14: "don't assume a DJ can't walk while the
+     controls are up. Simply fix the dj in place so they can't walk"). While the DJ panel is open, the DJ's character
+     can't walk, run or jump. The camera stays free, and closing the panel or leaving the decks frees them. This also
+     settles item 211's Shift: RUN can't fire while the DJ is held.
