@@ -238,6 +238,7 @@ fn made_parts(bay: Bay, i: &BaysInputs<'_>, page: &table::Bay, deck: f64) -> Res
         bay,
         place: i.place,
         deck,
+        parts: &parts,
         min: i.coplanar.set,
     };
     let mut made: Vec<(ElementId, Made)> = Vec::new();
