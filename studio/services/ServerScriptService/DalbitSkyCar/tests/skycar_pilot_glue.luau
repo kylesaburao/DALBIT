@@ -1,0 +1,272 @@
+--!strict
+-- Offline tests for the pilot glue's pure parts (ServerScriptService.DalbitSkyCar: SkyCarPilotCheck,
+-- SkyCarPilotEffects and SkyCarPilotPlace; brief 69 items 6, 9-11, 13, 18, 23, 27, 29, 31 and 38) and the names they
+-- share (ReplicatedStorage.DalbitSkyCar.SkyCarPilotNames). They catch:
+--   - the remote: a verb that is no Verb, a SendAway naming a car by anything but a whole number from 1, a Touchdown
+--     without a boolean, or an arg on a verb that takes none, let through; a request that carries the client's string
+--     rather than the names table's own; a verb with no Kit.SkyCar.Pilot.Limits gap (the limiter refuses it forever);
+--   - the server's truth: a step out allowed past Kit.SkyCar.Flight.ExitDrop, a rooftop paid with no street or under
+--     RoofAbove, or a Touchdown counted while the car is not low; a client claiming a roof the server does not see;
+--   - the Failed reasons: a machine or rules refusal with no reason of its own, or a sentence leaking to the client;
+--   - the effects' order: Take while another car is out not applying the old car's SetDown before the new car's Adopt,
+--     Replace and SeatPilot; a follow-up (SetDownDone) fired inside the list rather than after it; a refused first
+--     event applying anything; a goal bumping a stat other than Kit.Profile.SkyCounters' own, or any other effect
+--     bumping one;
+--   - the places: the summoned car not tried beside the player first, both sides, then outward rings nearest first and
+--     never past SpotReach; the sky point not SkyHeight up and SkyOut out, or not facing the spot; a drop-in or set-down
+--     plan SkyCarPath refuses or poses off its pads; the pilot's seat not a bench's centre, or a passenger allowed the
+--     last free centre seat; a rider set out inside the car rather than past its boarding point.
+-- Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitSkyCar/tests/skycar_pilot_glue.luau \
+--       kit studio/npc/tests/kit.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
+local KitLoad = require("../../../../npc/tests/kitload")
+local Plan = require("../../../../build/Plan")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, Plan)
+local SkyCarPath = require("../../../ReplicatedStorage/DalbitSkyCar/SkyCarPath")
+local SkyCarPilotNames = require("../../../ReplicatedStorage/DalbitSkyCar/SkyCarPilotNames")
+local SkyCarPilotRules = require("../../../ReplicatedStorage/DalbitSkyCar/SkyCarPilotRules")
+local SkyCarPilots = require("../../../ReplicatedStorage/DalbitSkyCar/SkyCarPilots")
+local SkyCarVec = require("../../../ReplicatedStorage/DalbitSkyCar/SkyCarVec")
+local SkyCarPilotCheck = require("../SkyCarPilotCheck")
+local SkyCarPilotEffects = require("../SkyCarPilotEffects")
+local SkyCarPilotPlace = require("../SkyCarPilotPlace")
+
+type Effect = SkyCarPilots.Effect
+type Fire = SkyCarPilotEffects.Fire
+type Vec = SkyCarVec.Vec
+
+local C = Kit.SkyCar
+local P, F = C.Pilot, C.Flight
+local VERB, REASON = SkyCarPilotNames.Verb, SkyCarPilotNames.Reason
+local V = SkyCarVec
+local EPS = 1e-6
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function check(cond: boolean, what: string)
+	if not cond then
+		error(what, 2)
+	end
+end
+local function eq(a: unknown, b: unknown, what: string)
+	if a ~= b then
+		error(string.format("%s: expected %s, got %s", what, tostring(b), tostring(a)), 2)
+	end
+end
+local function near(a: Vec, b: Vec, what: string)
+	check(V.len(V.sub(a, b)) < 1e-3, what)
+end
+
+-- ---------------------------------------------------------------- names and the remote's request
+test("every verb has a Kit.SkyCar.Pilot.Limits gap and every gap a verb", function()
+	for _, v in VERB do
+		check(type(P.Limits[v]) == "number" and P.Limits[v] > 0, v .. " has no gap")
+	end
+	for key in P.Limits do
+		check(VERB[key] == key, key .. " is a gap with no verb")
+	end
+end)
+
+test("request: known verbs pass with the names table's value; unknown, mistyped and out-of-range args are refused", function()
+	local r = SkyCarPilotCheck.request(VERB.Summon, nil)
+	check(r ~= nil and r.verb == VERB.Summon, "Summon refused")
+	-- the same text built afresh, as a client's string arrives
+	local copy = VERB.Lock:sub(1, 1) .. VERB.Lock:sub(2)
+	local lock = SkyCarPilotCheck.request(copy, nil)
+	check(lock ~= nil and rawequal(lock.verb, VERB.Lock), "Lock not carried as the names table's value")
+	local refusal = SkyCarPilotCheck.Refusal
+	eq(select(2, SkyCarPilotCheck.request("Fly", nil)), refusal.Verb, "an unknown verb")
+	eq(select(2, SkyCarPilotCheck.request(7, nil)), refusal.Verb, "a verb that is no string")
+	eq(select(2, SkyCarPilotCheck.request(VERB.Exit, true)), refusal.Arg, "an arg on Exit")
+	local own = SkyCarPilotCheck.request(VERB.SendAway, nil)
+	check(own ~= nil and own.car == nil, "SendAway with no arg is not the sender's own car")
+	local staff = SkyCarPilotCheck.request(VERB.SendAway, 3)
+	check(staff ~= nil and staff.car == 3, "SendAway naming car 3 refused")
+	for _, bad: unknown in { 0, -1, 1.5, 0 / 0, math.huge, "3", true } do
+		eq(select(2, SkyCarPilotCheck.request(VERB.SendAway, bad)), refusal.Arg, "SendAway arg " .. tostring(bad))
+	end
+	local roof = SkyCarPilotCheck.request(VERB.Touchdown, true)
+	check(roof ~= nil and roof.roof == true, "Touchdown's roof lost")
+	eq(select(2, SkyCarPilotCheck.request(VERB.Touchdown, nil)), refusal.Arg, "Touchdown with no roof")
+end)
+
+-- ---------------------------------------------------------------- the server's truth
+test("low, stopped and roof by Kit.SkyCar.Flight; a Touchdown counts only low, its roof only where both agree", function()
+	check(SkyCarPilotCheck.low(F.ExitDrop, F), "ExitDrop itself is not low")
+	check(not SkyCarPilotCheck.low(F.ExitDrop + EPS, F), "past ExitDrop is low")
+	check(SkyCarPilotCheck.stopped(F.StillSpeed, F) and not SkyCarPilotCheck.stopped(F.StillSpeed + EPS, F), "stopped")
+	local street = 10
+	check(SkyCarPilotCheck.roof(street + F.RoofAbove, street, F), "RoofAbove over the street is no roof")
+	check(not SkyCarPilotCheck.roof(street + F.RoofAbove - EPS, street, F), "under RoofAbove is a roof")
+	check(not SkyCarPilotCheck.roof(1e6, nil, F), "a roof with no street published")
+	eq(SkyCarPilotCheck.touchdown(true, true, false), nil, "a touchdown up high counted")
+	eq(SkyCarPilotCheck.touchdown(true, true, true), true, "an agreed roof refused")
+	eq(SkyCarPilotCheck.touchdown(true, false, true), false, "a claimed roof the server does not see paid")
+	eq(SkyCarPilotCheck.touchdown(false, true, true), false, "an unclaimed roof paid")
+end)
+
+test("every refusal maps to a Failed reason, never its sentence", function()
+	local known: { [string]: boolean } = {}
+	for _, r in REASON do
+		known[r] = true
+	end
+	for _, list in { SkyCarPilots.Refusal, SkyCarPilotRules.Refusal } do
+		for _, sentence in list do
+			check(known[SkyCarPilotCheck.reason(sentence)] == true, sentence .. " has no reason")
+		end
+	end
+	eq(SkyCarPilotCheck.reason(SkyCarPilots.Refusal.Booked), REASON.Busy, "Booked")
+	eq(SkyCarPilotCheck.reason(SkyCarPilotRules.Refusal.TooHigh), REASON.TooHigh, "TooHigh")
+	eq(SkyCarPilotCheck.reason(SkyCarPilots.Refusal.NoRow), REASON.NoCar, "NoRow")
+end)
+
+-- ---------------------------------------------------------------- the effects' order
+local VIP: SkyCarPilots.Ctx = { player = 101, access = { vip = true, staff = false } }
+local T0 = 1000
+
+local function fleet(): SkyCarPilots.Target
+	return { kind = SkyCarPilots.Target.Fleet, fleet = { id = "SkyCar1", bay = "B", pad = "H1", docked = true, booked = false, riders = 0 } }
+end
+
+local function run(reg: SkyCarPilots.Registry, first: Fire, followUp: (Effect) -> { Fire }?): ({ string }, { string }, string?)
+	local kinds, refused = {}, {}
+	local refusal = SkyCarPilotEffects.drive(reg, first, T0, function(e: Effect): { Fire }?
+		table.insert(kinds, e.kind)
+		return followUp(e)
+	end, function(f: Fire, reason: string)
+		table.insert(refused, f.event .. ":" .. reason)
+	end)
+	return kinds, refused, refusal
+end
+
+local function none(_e: Effect): { Fire }?
+	return nil
+end
+
+test("drive: the old car's set-down comes first, then Adopt, Replace, SeatPilot; follow-ups only after the list", function()
+	local reg = SkyCarPilots.new(C)
+	run(reg, { event = SkyCarPilots.Event.Summon, ctx = VIP }, none)
+	local old = SkyCarPilots.carOf(reg, VIP.player) :: number
+	local ctx = table.clone(VIP)
+	ctx.target = fleet()
+	local kinds = run(reg, { event = SkyCarPilots.Event.Take, ctx = ctx }, function(e: Effect): { Fire }?
+		if e.kind == SkyCarPilots.Out.SetDown then
+			-- nobody aboard: done at once, as the glue answers
+			return { { event = SkyCarPilots.Event.SetDownDone, ctx = { player = VIP.player, car = e.car } } }
+		end
+		return nil
+	end)
+	local O = SkyCarPilots.Out
+	eq(
+		table.concat(kinds, " "),
+		table.concat({ O.CancelReserve, O.SetDown, O.Adopt, O.Replace, O.SeatPilot, O.FlyOff }, " "),
+		"the order"
+	)
+	eq(SkyCarPilots.car(reg, old), nil, "the old car not forgotten after its FlyOff")
+end)
+
+test("drive: a refused first event applies nothing; a refused follow-up is heard and the rest goes on", function()
+	local reg = SkyCarPilots.new(C)
+	local kinds, _, refusal = run(reg, { event = SkyCarPilots.Event.Summon, ctx = { player = 5 } }, none)
+	eq(refusal, SkyCarPilots.Refusal.NoAccess, "a non-VIP summon")
+	eq(#kinds, 0, "effects applied for a refused event")
+	local _, refused = run(reg, { event = SkyCarPilots.Event.Summon, ctx = VIP }, function(e: Effect): { Fire }?
+		if e.kind == SkyCarPilots.Out.Spawn then
+			return { { event = SkyCarPilots.Event.Lock, ctx = { player = 999, car = e.car } } }
+		end
+		return nil
+	end)
+	eq(#refused, 1, "the refused follow-up not heard")
+end)
+
+test("goalStat: each goal bumps its Kit.Profile.SkyCounters stat, nothing else bumps", function()
+	for kind in SkyCarPilots.Goal do
+		eq(SkyCarPilotEffects.goalStat(kind, Kit.Profile.SkyCounters), Kit.Profile.SkyCounters[kind], kind)
+	end
+	for _, kind in { SkyCarPilots.Out.Spawn, SkyCarPilots.Out.SetDown, SkyCarPilots.Out.StartCooldown } do
+		eq(SkyCarPilotEffects.goalStat(kind, Kit.Profile.SkyCounters), nil, kind .. " bumps a stat")
+	end
+end)
+
+-- ---------------------------------------------------------------- places
+local AT = V.new(100, 50, -20)
+local SIDE = V.new(1, 0, 0)
+
+test("candidates: beside, then the other side, then rings nearest first within SpotReach", function()
+	local gap = 7
+	local list = SkyCarPilotPlace.candidates(AT, SIDE, gap, P)
+	near(list[1], V.add(AT, V.scale(SIDE, gap)), "the first is not to the player's side")
+	near(list[2], V.add(AT, V.scale(SIDE, -gap)), "the second is not the other side")
+	local last = 0
+	for i = 3, #list do
+		local d = V.len(V.sub(list[i], AT))
+		check(d >= last - EPS, "the rings are not nearest first")
+		check(d <= P.SpotReach + EPS, "a candidate past SpotReach")
+		check(math.abs(list[i].y - AT.y) < EPS, "a candidate off the player's height")
+		last = d
+	end
+	check(last > P.SpotReach - P.SpotStep, "the rings stop short of SpotReach")
+end)
+
+test("the sky point: SkyOut out and SkyHeight up, facing the spot; drop-in and set-down plans pose on their pads", function()
+	local away = V.new(0, 0, 1)
+	local sky = SkyCarPilotPlace.skyPad(AT, away, C)
+	near(sky.pos, V.new(AT.x, AT.y + P.SkyHeight, AT.z + P.SkyOut), "the sky point")
+	near(sky.out, V.scale(away, -1), "the sky point does not face the spot")
+	local spot = SkyCarPilotPlace.spotPad(AT, away, C)
+	for _, pair in { { sky, spot }, { spot, sky } } do
+		local plan = SkyCarPath.plan(pair[1], pair[2], C, pair[1].out)
+		local endPose = SkyCarPath.pose(plan, SkyCarPath.duration(plan))
+		near(endPose.pos, V.add(pair[2].pos, V.new(0, C.HoverLow, 0)), "a plan that does not end on its pad")
+	end
+	-- a set-down: from where the car hovers to the ground straight below it
+	local hover = SkyCarPilotPlace.spotPad(V.add(AT, V.new(0, 40, 0)), away, C)
+	hover.climb = C.HoverLow
+	local plan = SkyCarPath.plan(hover, spot, C, away)
+	for t = 0, SkyCarPath.duration(plan), 0.5 do
+		local p = SkyCarPath.pose(plan, t).pos
+		check(p.x == p.x and p.y == p.y and p.z == p.z, "a straight-down set-down poses NaN at " .. t)
+	end
+end)
+
+test("seats: the pilot takes a free centre seat nearest them; a passenger never takes the last free centre", function()
+	local centres = SkyCarPilotPlace.centres(C.Seats, C.SeatsPerBench)
+	eq(#centres, C.Seats // C.SeatsPerBench, "one centre per bench")
+	eq(centres[1], math.ceil(C.SeatsPerBench / 2), "bench A's centre")
+	local seats: { Vec } = {}
+	for i = 1, C.Seats do
+		seats[i] = V.new(if i <= C.SeatsPerBench then 1 else -1, 0, i % C.SeatsPerBench)
+	end
+	eq(SkyCarPilotPlace.pilotSeat(seats, {}, centres, V.new(-5, 0, 0)), centres[2], "the far bench's centre")
+	eq(SkyCarPilotPlace.pilotSeat(seats, { [centres[2]] = true }, centres, V.new(-5, 0, 0)), centres[1], "taken centre")
+	eq(SkyCarPilotPlace.pilotSeat(seats, { [centres[1]] = true, [centres[2]] = true }, centres, AT), nil, "both taken")
+	check(SkyCarPilotPlace.passengerSeat({}, centres, centres[1]), "a centre refused with the other free")
+	check(not SkyCarPilotPlace.passengerSeat({ [centres[2]] = true }, centres, centres[1]), "the last centre given away")
+	check(SkyCarPilotPlace.passengerSeat({ [centres[2]] = true }, centres, 1), "a side seat refused")
+	check(not SkyCarPilotPlace.passengerSeat({ [1] = true }, centres, 1), "a taken seat given")
+end)
+
+test("exit spots: each boarding point pushed ExitOut out from the car's centre", function()
+	local spots = SkyCarPilotPlace.exitSpots({ V.new(3, 0, 0), V.new(0, 1, -2) }, V.new(0, 0, 0), P.ExitOut)
+	near(spots[1], V.new(3 + P.ExitOut, 0, 0), "the first exit")
+	near(spots[2], V.new(0, 1, -2 - P.ExitOut), "the second exit")
+end)
+
+-- ---------------------------------------------------------------- totals
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("skycar_pilot_glue: " .. table.concat(failed, ", "))
+end

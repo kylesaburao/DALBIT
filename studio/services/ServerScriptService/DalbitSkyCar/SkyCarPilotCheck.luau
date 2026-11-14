@@ -16,13 +16,20 @@
 --   SkyCarPilotCheck.touchdown(claim, roof, low) -> boolean?
 --       a Touchdown report checked: nil (refused) unless the car is low by the server's own ray; else the rooftop goal
 --       only where the client's claim and the server's roof agree
+--   SkyCarPilotCheck.reason(refusal) -> Reason
+--       the Failed reply's reason (SkyCarPilotNames.Reason) for a SkyCarPilots or SkyCarPilotRules refusal: the
+--       machine's sentence never reaches a client. A refusal with no reason of its own (no row in the car's state, no
+--       running reserve) is NoCar
 -- These are the same rules SkyCarFlight applies on the pilot's client, by the same Kit.SkyCar.Flight values, measured
 -- again on the server so a client's word alone pays no goal and frees no seat.
--- Test: tests/skycar_pilot_check.luau. ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotCheck. Mirror of
+-- Test: tests/skycar_pilot_glue.luau. ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotCheck. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotCheck.luau.
 local SkyCarPilotNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilotNames")
+local SkyCarPilotRules = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilotRules")
+local SkyCarPilots = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilots")
 
 type Verb = SkyCarPilotNames.Verb
+type Reason = SkyCarPilotNames.Reason
 
 export type Request = { verb: Verb, car: number?, roof: boolean? }
 export type Flight = { ExitDrop: number, StillSpeed: number, RoofAbove: number }
@@ -38,6 +45,22 @@ table.freeze(VERBS)
 local Refusal = table.freeze({
 	Verb = "no such verb",
 	Arg = "the verb's argument is of the wrong type or out of range",
+})
+
+local R, PR, RR = SkyCarPilotNames.Reason, SkyCarPilots.Refusal, SkyCarPilotRules.Refusal
+local REASONS: { [string]: Reason } = table.freeze({
+	[PR.NoAccess] = R.NoAccess,
+	[PR.Cooldown] = R.Cooldown,
+	[PR.NotDocked] = R.Busy,
+	[PR.Booked] = R.Busy,
+	[PR.Occupied] = R.Busy,
+	[PR.Traffic] = R.NotYours,
+	[PR.NotYours] = R.NotYours,
+	[RR.NotYours] = R.NotYours,
+	[RR.Moving] = R.Moving,
+	[RR.Full] = R.Full,
+	[RR.Locked] = R.Locked,
+	[RR.TooHigh] = R.TooHigh,
 })
 
 local SkyCarPilotCheck = {}
@@ -89,6 +112,11 @@ function SkyCarPilotCheck.touchdown(claim: boolean, roof: boolean, low: boolean)
 		return nil
 	end
 	return claim and roof
+end
+
+function SkyCarPilotCheck.reason(refusal: string): Reason
+	local reason = REASONS[refusal]
+	return if reason ~= nil then reason else R.NoCar
 end
 
 return table.freeze(SkyCarPilotCheck)
