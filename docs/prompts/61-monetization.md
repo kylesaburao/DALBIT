@@ -1302,3 +1302,14 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
      the open DANCE panel's top-left corner by about 17 by 39 capture px; and the lift HUD ignores `ViewportOverride`,
      so it keeps its desktop size in phone-size captures. Smallest fixes, on Sonnet agents (the user, 2026-11-13: "UI
      work goes to sonnet agents").
+
+Item 199's Play and review (mb2, 2026-11-13) raised these. They were asked as questions 49 to 52 in the session.
+
+200. **FIRST NIGHT with no room:** "Hide while no room (Rec)". On a narrow screen with an edge panel open, the pill
+     hides while the space left of the panel is too narrow for it, and returns when the panel closes. The open panel
+     wins its space, so the lift-slot clamp yields to it. This fixes d062cd08a's clip at 667x375.
+201. **The photo disc over DANCE's SHAKE slider at 667x375:** "Fix now (Rec)". It predates this session.
+202. **The OPEN DECKS prompt never drew in Play:** "Find out why (Rec)". Check whether players can see it at all, and
+     fix it if the console hides it.
+203. **The rail at the full desktop layout:** "I'll widen Studio". The user widens TestPlace's game view to at least
+     1200 px for the next Play.
