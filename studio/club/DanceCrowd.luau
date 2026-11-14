@@ -97,12 +97,13 @@ export type Tempo = {
 	steerHeard: (Track, string, number?, number?, Grid?, number, boolean, number?) -> (),
 }
 
--- the clients' play (DanceCrowd's header): the switch, the record's clock and priority names (NpcAnimNames'), the server
--- clock and a move's animation id (nil: none)
+-- the clients' play (DanceCrowd's header): the switch, the record's clock and priority names (NpcAnimNames': a move's,
+-- and a DJ's drop move's above it), the server clock and a move's animation id (nil: none)
 export type Anim = {
 	on: () -> boolean,
 	clock: { Music: string, Server: string },
 	priority: string,
+	shotPriority: string,
 	serverNow: () -> number,
 	id: (name: string) -> number?,
 }
