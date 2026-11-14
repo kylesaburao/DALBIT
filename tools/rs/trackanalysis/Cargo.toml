@@ -13,9 +13,5 @@ kit = { path = "../kit" }
 # The constants read from the Luau modules that own them (TrackCodec's alphabet and widths, ShowNames' tables).
 regex = { workspace = true }
 
-[dev-dependencies]
-# The drift test: the ported constants against the Python's text while the Python exists.
-pysource = { path = "../pysource" }
-
 [lints]
 workspace = true
