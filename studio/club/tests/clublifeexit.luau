@@ -223,6 +223,12 @@ local function harness(found: boolean?): any
 			end,
 		},
 		["./ClubLifeDoors"] = doors,
+		-- the clients' play off: the trip's gestures are the server's tracks
+		["./ClubAnim"] = {
+			on = function(): boolean
+				return false
+			end,
+		},
 	})
 	h.S = {
 		venue = { id = "eclipse", zone = ZONE },

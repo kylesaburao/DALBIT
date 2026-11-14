@@ -8,9 +8,13 @@
 --       -- beat while its ShowBeatDancers attribute is on (DanceTempo.grids over ClubBeatPlace.source(id); no source:
 --       -- warned once, the cue map's grid) and its hype rule. May yield (VenueMusic's and DalbitPlayer's arrival), so
 --       -- a caller builds it in its own thread (VenueSets). The watches are scope's
---   VenueHeard.read(venue) -> (Heard?, string?)
---       -- what it hears now; nil and VenueHeard.Why.NoAudio while its AudioPlayer isn't there (ECLIPSE's streams in
---       -- with its Rig), nil and Why.NoSong with no track or no place in it. Never yields
+--   VenueHeard.song(venue) -> (Heard?, string?)
+--       -- what it hears now, its song and hype (key, seconds, speed, paused, hyped; the beat's fields as last read);
+--       -- nil and VenueHeard.Why.NoAudio while its AudioPlayer isn't there (ECLIPSE's streams in with its Rig), nil and
+--       -- Why.NoSong with no track or no place in it. Never yields; the Heard is the venue's one table, refilled
+--   VenueHeard.beat(venue, heard)      -- fills heard's beat: bpm, downbeat and grid (a hyped reader asks only once
+--       -- hyped, so a track no one keeps time to looks up no shared beat)
+--   VenueHeard.read(venue) -> (Heard?, string?) -- song, then beat
 --   VenueHeard.of(id, scope) -> () -> Heard?
 --       -- a reader of read's Heard for a venue, its build spawned at once (warned once on failure, then nil for good);
 --       -- nil until built. Never yields
@@ -66,6 +70,7 @@ export type Venue = {
 	downbeats: { [string]: number }, -- each track's first downbeat, parsed once
 	tempoPrefix: string,
 	cuePrefix: string,
+	heard: Heard, -- read's one table, refilled each read
 }
 
 -- whether a key is hyped in the venue, by the header's rule
@@ -112,6 +117,16 @@ function VenueHeard.build(id: string, scope: Scope.Scope, warnOnce: ClubWarn.War
 		downbeats = {},
 		tempoPrefix = emotes:GetAttribute(N.Emotes.TempoPrefix),
 		cuePrefix = emotes:GetAttribute(N.Emotes.CueMapPrefix),
+		heard = {
+			key = "",
+			seconds = 0,
+			speed = 1,
+			paused = false,
+			bpm = nil,
+			downbeat = 0,
+			grid = nil,
+			hyped = false,
+		},
 	}
 end
 
@@ -127,7 +142,7 @@ local function downbeatOf(v: Venue, key: string): number
 	return downbeat
 end
 
-function VenueHeard.read(v: Venue): (Heard?, string?)
+function VenueHeard.song(v: Venue): (Heard?, string?)
 	local audio, key, seconds, speed, paused = v.song()
 	if audio == nil then
 		return nil, VenueHeard.Why.NoAudio
@@ -135,18 +150,25 @@ function VenueHeard.read(v: Venue): (Heard?, string?)
 	if key == nil or seconds == nil then
 		return nil, VenueHeard.Why.NoSong
 	end
-	local bpm = v.config:GetAttribute(v.tempoPrefix .. key)
-	return {
-		key = key,
-		seconds = seconds,
-		speed = speed,
-		paused = paused,
-		bpm = if type(bpm) == "number" then bpm else nil,
-		downbeat = downbeatOf(v, key),
-		grid = if v.grid ~= nil then v.grid(key) else nil,
-		hyped = v.hyped(key),
-	},
-		nil
+	local h = v.heard
+	h.key, h.seconds, h.speed, h.paused = key, seconds, speed, paused
+	h.hyped = v.hyped(key)
+	return h, nil
+end
+
+function VenueHeard.beat(v: Venue, h: Heard)
+	local bpm = v.config:GetAttribute(v.tempoPrefix .. h.key)
+	h.grid = if v.grid ~= nil then v.grid(h.key) else nil
+	h.bpm = if type(bpm) == "number" then bpm else nil
+	h.downbeat = downbeatOf(v, h.key)
+end
+
+function VenueHeard.read(v: Venue): (Heard?, string?)
+	local h, why = VenueHeard.song(v)
+	if h ~= nil then
+		VenueHeard.beat(v, h)
+	end
+	return h, why
 end
 
 function VenueHeard.of(id: string, scope: Scope.Scope): () -> Heard?
