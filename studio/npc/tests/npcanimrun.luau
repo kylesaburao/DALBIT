@@ -1,5 +1,5 @@
 -- Offline tests for the client runner's pure parts, over stand-in tracks: NpcAnimSlotRun (the hold rule on both clocks,
--- a listener's late start, the song's track, placing once loaded, a late one-shot, a republished loop, the Shot slot's
+-- a listener's late start, the song's track, placing once loaded and again until it lands, a late one-shot, a republished loop, the Shot slot's
 -- one-shots going on and queueing, stops at the record's fade, the speed on the song's speed, the beat lock taking it
 -- and a clock's jump or a seek placing again), NpcAnimLock (a looped dance steered on the heard beat, what it leaves
 -- to the caller, a deck's speed: the tempoed beat made once and the lag in real seconds),
@@ -274,6 +274,7 @@ test(
 		NpcAnimSlotRun.step(run, now(11, nil, nil, nil, 1 / 60))
 		local t = tracks[7]
 		near(t.TimePosition, 1, "placed")
+		NpcAnimSlotRun.step(run, now(11)) -- read at its place: landed
 		t.TimePosition = 99
 		NpcAnimSlotRun.step(run, now(11 + 1 / 60, nil, nil, nil, 1 / 60))
 		eq(t.TimePosition, 99, "a steady frame: not placed again")
@@ -288,6 +289,7 @@ test("a seek in a playing song places a Music record again; a paused song does n
 	NpcAnimSlotRun.step(run, now(STAMP, 101, "A", 2, 0.5))
 	local t = tracks[7]
 	near(t.TimePosition, 1, "placed")
+	NpcAnimSlotRun.step(run, now(STAMP, 101, "A", 2)) -- read at its place: landed
 	t.TimePosition = 99
 	NpcAnimSlotRun.step(run, now(STAMP, 102, "A", 2, 0.5))
 	eq(t.TimePosition, 99, "1 song second in 0.5 s at speed 2: steady")
@@ -332,6 +334,46 @@ test("the Shot slot keeps every waiting one-shot; another slot keeps only the la
 	NpcAnimSlotRun.step(act, now(STAMP + 0.3))
 	eq(actTracks[1], nil, "the replaced one never loads")
 	eq(actTracks[2].plays, 1, "the latest plays")
+end)
+
+test("a body streaming in snaps to its place on the frame after a placing the track did not keep", function()
+	local run, tracks = slot(false, nil, nil, 0.1)
+	NpcAnimSlotRun.set(run, rec({ clock = MUSIC, start = 100, rate = 1.25 }))
+	NpcAnimSlotRun.step(run, now(STAMP, 101, "A", 1, 1 / 60))
+	local t = tracks[7]
+	eq(t.TimePosition, 0, "its Length not loaded: not placed")
+	t.Length = LENGTH
+	NpcAnimSlotRun.step(run, now(STAMP, 101 + 1 / 60, "A", 1, 1 / 60))
+	near(t.TimePosition, (1 + 1 / 60) * 1.25, "placed the frame its Length loads")
+	t.TimePosition = 0 -- the engine dropped the write (the track's first frame)
+	NpcAnimSlotRun.step(run, now(STAMP, 101 + 2 / 60, "A", 1, 1 / 60))
+	near(t.TimePosition, (1 + 2 / 60) * 1.25, "the next frame: placed again, not left to the lock")
+	t.TimePosition += 0.05 -- the track a little ahead of its place: within the clock's tolerance
+	NpcAnimSlotRun.step(run, now(STAMP, 101 + 3 / 60, "A", 1, 1 / 60))
+	near(t.TimePosition, (1 + 2 / 60) * 1.25 + 0.05, "read at its place: landed, left as it is")
+	t.TimePosition = 3 -- off its place once landed: the lock's to steer, not placed again
+	NpcAnimSlotRun.step(run, now(STAMP, 101 + 4 / 60, "A", 1, 1 / 60))
+	eq(t.TimePosition, 3, "landed: not placed again")
+end)
+
+test("a looped track's place is read round the loop; a paused song lands the placing as it is", function()
+	local run, tracks = slot(false, nil, LENGTH, 0.1)
+	NpcAnimSlotRun.set(run, rec({ clock = MUSIC, start = 100 }))
+	NpcAnimSlotRun.step(run, now(STAMP, 103.99, "A"))
+	local t = tracks[7]
+	near(t.TimePosition, 3.99, "placed near the loop's end")
+	t.TimePosition = 0.01 -- wrapped past the end: 0.02 from its place round the loop
+	NpcAnimSlotRun.step(run, now(STAMP, 103.99, "A"))
+	eq(t.TimePosition, 0.01, "at its place round the loop: landed")
+	local paused, ptracks = slot(false, nil, LENGTH, 0.1)
+	NpcAnimSlotRun.set(paused, rec({ clock = MUSIC, start = 100 }))
+	NpcAnimSlotRun.step(paused, now(STAMP, 101, "A"))
+	local p = ptracks[7]
+	p.TimePosition = 2.5 -- the loop played on while the song's seconds stood
+	local frame = now(STAMP, 101, "A")
+	frame.heard.paused = true
+	NpcAnimSlotRun.step(paused, frame)
+	eq(p.TimePosition, 2.5, "paused: landed as it is")
 end)
 
 test("a stop drops a record still waiting", function()
