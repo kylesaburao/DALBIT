@@ -6,7 +6,8 @@
 -- StreetDodge.band (its model's bounding box gives the footprint's radius; its velocity is its Root's travel since the
 -- last pass), and sets each body's order (Walker.dodge): the first of StreetDodge's spots with room (NpcWalk.fits), or
 -- where it stands when none has room (warned once until its order ends), or nil when no car threatens it. StreetWalk
--- obeys the order. A pass that errors is warned and clears every order, so no body is held by a stale one. Sky-car (brief 69) maintains this module until the streets have an owner.
+-- obeys the order. A pass that errors is warned and clears every order, so no body is held by a stale one. Sky-car
+-- (brief 69) maintains this module until the streets have an owner.
 --
 --   StreetDodgePass.new(st) -> Pass  -- the pass for the Streets script's state st (StreetState)
 --     .pass(now)                     -- one pass at server time now (workspace:GetServerTimeNow())
