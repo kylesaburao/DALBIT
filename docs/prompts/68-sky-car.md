@@ -280,6 +280,25 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     brief 64 item 37, and brief 61's DJ checks (JOIN and TAKE from HANMADANG's platform, OPEN DECKS, the DECKS icon,
     whether a TAKE button draws when called up, ConsoleDeck's reach from the stage edge).
 
+## Follow-ups (item 89; owner sky-car)
+
+None of these stopped the turn's gates.
+1. **The bays' and the car's Play** (items 85 and 90): the checks listed in `docs/builders/sky-car.md` "Next session".
+2. **The key cap's text width** (g2's condition on 2df105291): `HudChips.key` measures its letters with
+   `HudFontMetrics.width`; it should take them from `HudTypeRules.boxOf`, the one owner of word widths. The cap's
+   padding hides the difference today.
+3. **Jump and the RUN disc while the seat is locked**: the rail's cover and the locked seat both touch the Humanoid's
+   Jumping state, and an order between them is not yet pinned (`SprintRules.disc`, `SkyCarRiderLock`).
+4. **LifeSkyCar's onError** calls the trip's finish and then `backToLift` calls it again (`studio/npc/LifeSkyCar.luau`
+   near line 305). It is harmless; drop the first call.
+5. **`SkyCarBuild.missing`** checks only names and classes at server start, not the panels, struts or rig values; only
+   the offline test checks those.
+6. **A stale SeatPart**: after a server-side unseat and teleport in flight, `Humanoid.SeatPart` stayed on the car seat
+   and the HUD stayed up until a second unseat. It was seen only with a probe's teleport; check it against SKIP's and
+   the strand timeout's own moves.
+7. **The FIRST NIGHT pill** overlaps the sky car panel's right edge by about 4 px at 667x375 (passed to its owner by
+   dir-1).
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
