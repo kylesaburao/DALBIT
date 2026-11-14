@@ -180,3 +180,16 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
     KeyPaddingX). The SPACE cap is 4 px wider than drawn, and the components note says 8.
 67. **The touch column at 844 x 390:** "Accept 11 px (Rec)". It lines up with the house right-edge rail, 11 px right of
     the board, which drew the rail one margin further in from the notch.
+68. **Fix round from the MOONLIGHT Play at c62701365** (playtest a203941a366f6e297, with the user watching; the user,
+    2026-11-14, sent a capture: the FLY prompt sits over the RIDE TO SKY GARDEN prompt by the car's door). Each fix
+    below is the recommended option, taken under the session b9 rule.
+    - **FLY and RIDE prompts:** they share each door's RideAt attachment and draw on top of each other. They get
+      separate positions with the house gap between them (`Kit.Display`), laid out as the accepted board draws them
+      if it does, otherwise one above the other, RIDE on top.
+    - **The chase camera** stays above and behind the hull's bounds, never inside or under it.
+    - **Descending onto the deck edge:** the car never comes to rest on railing or glass. If its legs meet them during
+      the descent, it holds its hover and eases toward open deck, then touches down once all its legs are over deck.
+    - **Replacement docking:** the clear test covers the replacement's whole approach, not only the pad. It waits
+      while a piloted car is anywhere on that path, so it never pushes one (the user saw their car jolt).
+    The next Play reruns these four plus the checks that didn't run (summon, send-away, staff rows and guard, touch,
+    the phone captures). The non-friend refusal is checked offline, because Studio has one Player.
