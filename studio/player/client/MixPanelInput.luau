@@ -972,6 +972,17 @@ local function newInput(deps: Deps): Input
 		crossfaderKey(ACTION_PREFIX .. "CrossLeft", cross.Left, -1)
 		crossfaderKey(ACTION_PREFIX .. "CrossRight", cross.Right, 1)
 		padButtons()
+		-- Esc closes an open list (or the leave prompt) through the panel's close, as B does; with none open it passes, so the
+		-- Roblox menu keeps Esc
+		bind(ACTION_PREFIX .. Enum.KeyCode.Escape.Name, function(_, state, _)
+			if not deps.panel.listOpen() or typing() then
+				return Enum.ContextActionResult.Pass
+			end
+			if state == Enum.UserInputState.Begin then
+				deps.panel.close()
+			end
+			return sunk()
+		end, Enum.KeyCode.Escape)
 		analog(Enum.KeyCode.Thumbstick2, function(input: InputObject)
 			stick = input.Position.Y
 			setDriver(stick ~= 0)
