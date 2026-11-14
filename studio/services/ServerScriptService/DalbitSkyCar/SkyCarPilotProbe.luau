@@ -5,7 +5,8 @@
 -- cloud, a zone volume, a car or a person is never ground or a ceiling.
 --   SkyCarPilotProbe.new(folder) -> Probe        folder: the sky cars' folder (Workspace[Kit.SkyCar.Names.CarFolder])
 --   probe.below(at, depth) -> Vector3?           the collidable surface straight down from at within depth, if flat
---                                                enough to stand a car on (its normal within FLAT of straight up)
+--                                                enough to stand a car on (its normal's up at least
+--                                                Kit.SkyCar.Pilot.FlatNormal)
 --   probe.height(root) -> number                 a car's height above the surface below (item 46's rule: from
 --                                                Kit.SkyCar.Flight.ProbeLift over Root to HeightProbe below it;
 --                                                nothing within reads HeightProbe)
@@ -50,9 +51,6 @@ export type Probe = {
 local F, P = Kit.SkyCar.Flight, Kit.SkyCar.Pilot
 local MODULE = "DalbitSkyCar.SkyCarPilotProbe: "
 local UP = Vector3.yAxis
--- the least up-component of a surface's normal a car may stand on: about 25 degrees of slope (a deck, a plaza, a
--- sidewalk's camber; never a wall or a roof's pitch)
-local FLAT = 0.9
 -- studs a fitting car's box is raised off the ground, so the ground itself does not count as in the way
 local LIFT = 1
 -- the character part a head ray starts from (a Roblox character's own name)
@@ -90,7 +88,7 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 
 	function probe.below(at: Vector3, depth: number): Vector3?
 		local hit = workspace:Raycast(at, -UP * depth, rayParams())
-		if hit == nil or hit.Normal.Y < FLAT then
+		if hit == nil or hit.Normal.Y < P.FlatNormal then
 			return nil
 		end
 		return hit.Position

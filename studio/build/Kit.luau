@@ -18831,6 +18831,9 @@ do
 			-- apart out to SpotReach
 			SpotStep = 12,
 			SpotReach = 120,
+			-- the least up-component of a surface's normal a car settles on (answer 14: flat open ground): about 25
+			-- degrees of slope, so a deck, a plaza or a sidewalk's camber, never a wall or a pitched roof
+			FlatNormal = 0.9,
 			-- studs a set out rider stands past the boarding point, out from the car (answers 27 and 31)
 			ExitOut = 3,
 			-- seconds a seat request waits for the pilot's character to sit before the car counts as left (answer 11)
