@@ -132,7 +132,7 @@ local function rgbColor(rgb: MixConfig.Rgb): Color3
 end
 
 local function emptyProfile(): MixWaveRules.Profile
-	return { count = 0, peak = 0, rms = {}, low = {}, mid = {}, high = {} }
+	return { hop = 0, count = 0, peak = 0, rms = {}, low = {}, mid = {}, high = {} }
 end
 
 -- The overview: OverviewBars bars of three band layers each, centred on the lane, LOW under MID under HIGH (the boards'
