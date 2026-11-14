@@ -9,6 +9,9 @@
 --                                              instances (FilterDescendantsInstances)
 --   SkyCarProbe.height(params, root, cfg) -> number   studs from Root down to the surface below, at most
 --                                              cfg.HeightProbe (Config: Kit.SkyCar.Flight's two probe values)
+--   SkyCarProbe.under(params, root, offset, cfg) -> (number, number)   the same ray from the point offset (in Root's
+--                                              frame; a leg pad's, item 68): the world height of the surface below and
+--                                              its normal's up component, or (-math.huge, 0) with none
 -- Types: Config.
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarProbe. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarProbe.luau.
@@ -24,10 +27,22 @@ function SkyCarProbe.params(): RaycastParams
 	return ray
 end
 
+local function cast(params: RaycastParams, at: Vector3, cfg: Config): RaycastResult?
+	local from = at + Vector3.new(0, cfg.ProbeLift, 0)
+	return workspace:Raycast(from, Vector3.new(0, -(cfg.HeightProbe + cfg.ProbeLift), 0), params)
+end
+
 function SkyCarProbe.height(params: RaycastParams, root: BasePart, cfg: Config): number
-	local from = root.Position + Vector3.new(0, cfg.ProbeLift, 0)
-	local hit = workspace:Raycast(from, Vector3.new(0, -(cfg.HeightProbe + cfg.ProbeLift), 0), params)
+	local hit = cast(params, root.Position, cfg)
 	return if hit ~= nil then math.max(0, root.Position.Y - hit.Position.Y) else cfg.HeightProbe
+end
+
+function SkyCarProbe.under(params: RaycastParams, root: BasePart, offset: Vector3, cfg: Config): (number, number)
+	local hit = cast(params, root.CFrame:PointToWorldSpace(offset), cfg)
+	if hit == nil then
+		return -math.huge, 0
+	end
+	return hit.Position.Y, hit.Normal.Y
 end
 
 return table.freeze(SkyCarProbe)

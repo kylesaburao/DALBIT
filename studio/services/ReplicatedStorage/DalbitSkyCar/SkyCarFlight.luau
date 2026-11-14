@@ -20,7 +20,15 @@
 --            flying back in or down from the ceiling is never slowed
 --   settle   (item 14) within SettleEase of the surface below the descent is capped the same way, down to
 --            SettleSpeed, so the car settles onto the ground and never strikes it (no bump)
---   gusts    (item 39) from GustFrom studs above the surface below, full by GustFull, times Env.weather (0 dry to 1,
+--   footing  (item 68) Car.legs, the surface under each leg pad: the deck is the flat level the most legs within reach
+--            share (reach: SettleEase plus HoldAbove under Root; a tie goes to the level nearest the surface under
+--            Root), and a leg is over deck when its surface is flat and within LegLevel of it. While a leg within
+--            reach is not over deck (a rail, glass, an edge, nothing below), the car never lands: a floor HoldAbove
+--            over the highest surface under any leg eases its descent to a stop as the settle does and draws it back
+--            up from below. A descent that meets that floor (DOWN, or a hold below it) latches: hands off the stick,
+--            the car eases toward the legs over deck at EaseSpeed (away from the others when none is), and once all
+--            its legs are over deck the hold drops onto the deck so it touches down. The stick or UP ends the latch
+----   gusts    (item 39) from GustFrom studs above the surface below, full by GustFull, times Env.weather (0 dry to 1,
 --            the rain's level, a storm full): a sideways push of GustSpeed and a rock of GustRock degrees, as two slow
 --            sine waves of the clock (GustPeriod and GustPeriod times the golden ratio), so it is the same on every
 --            replay and never random. Low down it is calm. The place publishes no wind strength; one would feed
@@ -87,6 +95,9 @@ export type Config = {
 	ExitDrop: number,
 	LandHeight: number,
 	SettleEase: number,
+	LegLevel: number,
+	HoldAbove: number,
+	EaseSpeed: number,
 	SettleSpeed: number,
 	StillSpeed: number,
 	RoofAbove: number,
@@ -95,9 +106,13 @@ export type Limits = { ceiling: number, minX: number, maxX: number, minZ: number
 export type Box = { minX: number, maxX: number, minZ: number, maxZ: number }
 -- move: forward (+) and back (-), -1..1; turn: the pilot's right (+) and left (-), -1..1
 export type Input = { move: number, turn: number, up: boolean, down: boolean, boost: boolean }
+-- a leg pad's footing: x, z its flat offset from Root in world axes; y the world height of the surface under it
+-- (-math.huge with none); flat whether that surface is flat enough to stand on
+export type Leg = { x: number, z: number, y: number, flat: boolean }
 -- pos: Root's world position; vel: its velocity; look: Root's look; sign: the pilot's bench (+1 or -1); height: to the
--- surface below; hit: a contact normal the glue found (pointing away from the obstacle), or nil
-export type Car = { pos: Vec, vel: Vec, look: Vec, sign: number, height: number, hit: Vec? }
+-- surface below; hit: a contact normal the glue found (pointing away from the obstacle), or nil; legs: each leg pad's
+-- footing (none: no footing rule)
+export type Car = { pos: Vec, vel: Vec, look: Vec, sign: number, height: number, hit: Vec?, legs: { Leg } }
 -- now: the clock in seconds (the waves' time); street: the street's world height, nil when unknown
 export type Env = { cruise: number, weather: number, limits: Limits?, street: number?, now: number }
 export type Out = {
@@ -132,6 +147,13 @@ export type State = {
 	want: Vec,
 	stopped: boolean,
 	landed: boolean,
+	-- the footing's floor (world height) while a leg within reach is off the deck, else nil; the deck's level, nil
+	-- with none; the unit flat way toward open deck (0, 0 with none); and the latch of a descent that met the floor
+	floor: number?,
+	deck: number?,
+	easeX: number,
+	easeZ: number,
+	onto: boolean,
 }
 
 local TAU = 2 * math.pi
@@ -172,6 +194,11 @@ function SkyCarFlight.new(): State
 		want = { x = 0, y = 0, z = 0 },
 		stopped = true,
 		landed = false,
+		floor = nil,
+		deck = nil,
+		easeX = 0,
+		easeZ = 0,
+		onto = false,
 	}
 end
 
@@ -306,7 +333,8 @@ end
 
 -- a velocity (x, y, z) against the limits and the surface below: (x, y, z, whether the pilot pushes outward at a
 -- limit). want: the input's wanted direction. A descent within SettleEase of the surface is capped likewise, down to
--- SettleSpeed, so the car settles onto it (answer 14)
+-- SettleSpeed, so the car settles onto it (answer 14); within SettleEase of the footing's floor (nil for none) it is
+-- capped down to a stop at the floor, and below the floor the car is drawn back up at HoldGain
 local function bound(
 	x: number,
 	y: number,
@@ -314,6 +342,7 @@ local function bound(
 	car: Car,
 	env: Env,
 	want: Vec,
+	floor: number?,
 	cfg: Config
 ): (number, number, number, boolean)
 	local px, py, pz = false, false, false
@@ -328,6 +357,14 @@ local function bound(
 	end
 	if car.height < cfg.SettleEase then
 		y = math.max(y, -math.max(cfg.SettleSpeed, climb * math.max(car.height, 0) / cfg.SettleEase))
+	end
+	if floor ~= nil then
+		local gap = car.pos.y - floor
+		if gap <= 0 then
+			y = math.max(y, math.min(-gap * cfg.HoldGain, climb))
+		elseif gap < cfg.SettleEase then
+			y = math.max(y, -climb * gap / cfg.SettleEase)
+		end
 	end
 	return x, y, z, px or py or pz
 end
@@ -350,6 +387,10 @@ local function drive(
 	local move = clamp(input.move, -1, 1)
 	local speed = env.cruise * boost * slow * move
 	local tx, tz = fx * speed, fz * speed
+	if state.onto then
+		-- the footing's ease toward open deck, hands off the stick
+		tx, tz = state.easeX * cfg.EaseSpeed, state.easeZ * cfg.EaseSpeed
+	end
 	local h = state.h
 	local before = h.x * fx + h.z * fz
 	local rate = if tx * tx + tz * tz >= h.x * h.x + h.z * h.z then cfg.Accel else cfg.Brake
@@ -372,8 +413,85 @@ local function drive(
 	state.vy = approach(state.vy, vyTarget, cfg.ClimbAccel * dt)
 	-- the stick's own speeds bounded too, so none builds up against a limit and turning back is never slowed
 	local _
-	h.x, state.vy, h.z, _ = bound(h.x, state.vy, h.z, car, env, want, cfg)
+	h.x, state.vy, h.z, _ = bound(h.x, state.vy, h.z, car, env, want, state.floor, cfg)
 	return aFwd
+end
+
+-- the legs within LegLevel of the height y on a flat surface
+local function sharing(legs: { Leg }, y: number, cfg: Config): number
+	local n = 0
+	for _, leg in legs do
+		if leg.flat and math.abs(leg.y - y) <= cfg.LegLevel then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- the deck's level among the legs within reach (the flat level the most of them share, a tie to the one nearest the
+-- surface under Root) and the highest surface under any of them; (nil, -math.huge) with no leg within reach
+local function deckOf(car: Car, cfg: Config): (number?, number)
+	local reach = car.pos.y - cfg.SettleEase - cfg.HoldAbove
+	local under = car.pos.y - car.height
+	local top, deck, most = -math.huge, nil :: number?, 0
+	for _, leg in car.legs do
+		if leg.y >= reach then
+			top = math.max(top, leg.y)
+			local n = if leg.flat then sharing(car.legs, leg.y, cfg) else 0
+			if
+				n > most or (n > 0 and n == most and deck ~= nil and math.abs(leg.y - under) < math.abs(deck - under))
+			then
+				deck, most = leg.y, n
+			end
+		end
+	end
+	return deck, top
+end
+
+-- the footing (item 68) into state: the deck, and while a leg within reach is not over it, the floor and the unit way
+-- toward open deck: the legs over deck's mean offset, or away from the others' when none is
+local function footing(state: State, car: Car, cfg: Config)
+	state.floor, state.easeX, state.easeZ = nil, 0, 0
+	local deck, top = deckOf(car, cfg)
+	state.deck = deck
+	if top == -math.huge then
+		return
+	end
+	local gx, gz, bx, bz, good = 0, 0, 0, 0, 0
+	for _, leg in car.legs do
+		if deck ~= nil and leg.flat and math.abs(leg.y - deck) <= cfg.LegLevel then
+			gx, gz, good = gx + leg.x, gz + leg.z, good + 1
+		else
+			bx, bz = bx + leg.x, bz + leg.z
+		end
+	end
+	if good == #car.legs then
+		return
+	end
+	state.floor = top + cfg.HoldAbove
+	local dx, dz = if good > 0 then gx else -bx, if good > 0 then gz else -bz
+	local n = math.sqrt(dx * dx + dz * dz)
+	if n >= TINY then
+		state.easeX, state.easeZ = dx / n, dz / n
+	end
+end
+
+-- the footing's latch: a descent that meets the floor (DOWN, or a hold below it) with the stick at rest sets it; once
+-- all the legs are over deck after it, the hold drops onto the deck so the car touches down. The stick or UP ends it
+local function latch(state: State, input: Input)
+	local up = input.up and not input.down
+	local floor, held = state.floor, state.holdY
+	if floor ~= nil and not up and input.move == 0 then
+		if input.down or (held ~= nil and held < floor) then
+			state.onto = true
+		end
+		return
+	end
+	local deck = state.deck
+	if state.onto and floor == nil and deck ~= nil and held ~= nil and not up and input.move == 0 then
+		state.holdY = math.min(held, deck)
+	end
+	state.onto = false
 end
 
 function SkyCarFlight.classify(
@@ -392,6 +510,8 @@ local function readout(state: State, input: Input, car: Car, env: Env, cfg: Conf
 	local v = car.vel
 	local speed = math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
 	local low, stopped, landed = SkyCarFlight.classify(speed, car.height, state.landed, cfg)
+	-- never landed while a leg is off the deck (item 68)
+	landed = landed and state.floor == nil
 	local active = input.move ~= 0 or input.up ~= input.down
 	out.speed, out.height = speed, car.height
 	out.low = low
@@ -406,6 +526,8 @@ end
 function SkyCarFlight.step(state: State, input: Input, car: Car, env: Env, cfg: Config, dt: number, out: Out)
 	local now = env.now
 	out.jolt = bump(state, car, now, cfg)
+	footing(state, car, cfg)
+	latch(state, input)
 	local fx, fz = SkyCarFlight.forward(car.look, car.sign)
 	local aFwd = drive(state, input, car, env, cfg, dt, fx, fz, state.want)
 	-- the yaw: the pilot's right is a clockwise turn seen from above, a negative turn about +Y, on either bench
@@ -425,6 +547,7 @@ function SkyCarFlight.step(state: State, input: Input, car: Car, env: Env, cfg: 
 		car,
 		env,
 		state.want,
+		state.floor,
 		cfg
 	)
 	-- the lean in the pilot's frame, then into Root's by the bench (a half turn about Y flips pitch and roll)
