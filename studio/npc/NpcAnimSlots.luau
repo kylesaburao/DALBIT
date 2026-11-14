@@ -2,7 +2,8 @@
 -- The server's model of every NPC body's animation slots (brief 61 item 242): the one way server code starts, stops and
 -- reads a body's Act, Over, Shot, Walk and Pose animations (NpcAnimNames.Slot), and the publisher of a body's Path and
 -- Seed.
--- Behind the switch (NpcAnimSwitch, mirroring Kit.Npc.ClientAnim): off, it plays each track on the body's Animator as
+-- Behind the switch (Kit.Npc.ClientAnim, read here once, so no server reader depends on start order; NpcAnimSwitch
+-- mirrors it for the clients): off, it plays each track on the body's Animator as
 -- the callers always did; on, it plays nothing and publishes each slot's packed record (NpcAnimRecord) on the model's
 -- NpcAnimNames.SlotAttr attribute, which each client's runner plays. Either way it keeps the record each slot started
 -- in the body's book (NpcAnimSlotBook), and server logic reads track state from here, never from the Animator.
@@ -30,9 +31,10 @@
 --   NpcAnimSlots.path(npc, path) / NpcAnimSlots.clearPath(npc) -- on: publishes or removes an anchored body's walk
 --                                       -- (NpcAnimRecord path); off: nothing (the server moves the body)
 --   NpcAnimSlots.seed(npc, name)        -- on: publishes the body's lag seed name; off: nothing
---   NpcAnimSlots.enabled() -> boolean   -- the switch (NpcAnimSwitch.enabled, or the reader useSwitch set)
---   NpcAnimSlots.useSwitch(read)        -- the switch's reader in place of NpcAnimSwitch.enabled: the offline tests'
---                                       -- (ReplicatedStorage is not there offline); the game never calls it
+--   NpcAnimSlots.enabled() -> boolean   -- the switch: Kit.Npc.ClientAnim, read on first use and kept (or the reader
+--                                       -- useSwitch set)
+--   NpcAnimSlots.useSwitch(read)        -- the switch's reader in place of Kit's: the offline tests' (ServerStorage is
+--                                       -- not there offline); the game never calls it
 -- State: the model -> npc lookup, each animation id's Length (read from a track the server loads, played or not, for
 -- one-shots only) and the switch and priority lookups, made on first use, are this module's own; a body's book, loaded
 -- tracks and listeners live on its record under `animSlots`.
@@ -89,14 +91,17 @@ local lengths: { [number]: number } = {}
 local switchOn: (() -> boolean)? = nil
 local priorities: { [string]: Enum.AnimationPriority }? = nil
 
--- the switch (required on first use: ReplicatedStorage is not there offline)
+-- the switch: Kit.Npc.ClientAnim, required on first use (ServerStorage is not there offline) and kept
 function NpcAnimSlots.enabled(): boolean
 	local fn = switchOn
 	if fn == nil then
-		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		local read: () -> boolean = require(ReplicatedStorage.DalbitNpcs.NpcAnimSwitch).enabled
+		local ServerStorage = game:GetService("ServerStorage")
+		local on = require(ServerStorage.DalbitBuild.Kit).Npc.ClientAnim == true
+		local read = function(): boolean
+			return on
+		end
 		switchOn = read
-		return read()
+		return on
 	end
 	return fn()
 end
