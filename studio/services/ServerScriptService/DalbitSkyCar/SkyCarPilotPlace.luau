@@ -1,8 +1,9 @@
 --!strict
 -- Where a player car goes and who sits where (brief 69 items 9, 11, 13, 23, 27, 29 and 31): the spots a summoned car
 -- may settle on, the sky point it drops from and flies off to, the pilot's seat, the seats a passenger may take and
--- where a rider is set out. Pure Luau with no Roblox API: the glue (SkyCarPilotCars, SkyCarPilotSeats) tests each spot
--- against the world and turns the Vecs into CFrames.
+-- where a rider is set out. Pure Luau with no Roblox API: the glue (SkyCarPilotServer, SkyCarPilotApply,
+-- SkyCarPilotBoard, SkyCarPilotFlights and SkyCarFleet.replace) tests each spot against the world and turns the Vecs
+-- into CFrames.
 --   SkyCarPilotPlace.candidates(at, side, gap, pilot) -> { Vec }
 --       the flat points a summoned car's centre may settle on round at (the player's root, item 9), nearest first:
 --       gap studs to the player's side (side flat and unit), then the other side, then rings round at every
@@ -23,7 +24,7 @@
 --       for the pilot (item 11: the pilot's seat stays theirs while they are away)
 --   SkyCarPilotPlace.exitSpots(points, centre, out) -> { Vec }
 --       where riders are set out (items 27 and 31): each boarding point pushed out studs on the flat away from centre
--- Types: Flat2 (none: points are Vecs at the given height).
+-- Types: PilotPlace, Config.
 -- Test: tests/skycar_pilot_glue.luau. ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotPlace. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotPlace.luau.
 local SkyCarNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")

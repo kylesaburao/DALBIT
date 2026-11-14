@@ -4,9 +4,9 @@
 -- Every ray and box meets only collidable parts (RespectCanCollide), past the sky cars' folder and every character, so a
 -- cloud, a zone volume, a car or a person is never ground or a ceiling.
 --   SkyCarPilotProbe.new(folder) -> Probe        folder: the sky cars' folder (Workspace[Kit.SkyCar.Names.CarFolder])
---   probe.below(at, depth) -> Vector3?           the collidable surface straight down from at within depth, if flat
+--   probe.below(at, depth, anySlope?) -> Vector3?   the collidable surface straight down from at within depth, if flat
 --                                                enough to stand a car on (its normal's up at least
---                                                Kit.SkyCar.Pilot.FlatNormal)
+--                                                Kit.SkyCar.Pilot.FlatNormal), or any surface with anySlope (a set-down)
 --   probe.height(root) -> number                 a car's height above the surface below (item 46's rule: from
 --                                                Kit.SkyCar.Flight.ProbeLift over Root to HeightProbe below it;
 --                                                nothing within reads HeightProbe)
@@ -37,7 +37,7 @@ local SkyCarNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
 local SkyCarPilotCheck = require("./SkyCarPilotCheck")
 
 export type Probe = {
-	below: (at: Vector3, depth: number) -> Vector3?,
+	below: (at: Vector3, depth: number, anySlope: boolean?) -> Vector3?,
 	height: (root: BasePart) -> number,
 	low: (root: BasePart) -> boolean,
 	stopped: (root: BasePart) -> boolean,
@@ -86,9 +86,9 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 
 	local probe = {} :: Probe
 
-	function probe.below(at: Vector3, depth: number): Vector3?
+	function probe.below(at: Vector3, depth: number, anySlope: boolean?): Vector3?
 		local hit = workspace:Raycast(at, -UP * depth, rayParams())
-		if hit == nil or hit.Normal.Y < P.FlatNormal then
+		if hit == nil or (anySlope ~= true and hit.Normal.Y < P.FlatNormal) then
 			return nil
 		end
 		return hit.Position

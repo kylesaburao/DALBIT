@@ -11,10 +11,10 @@
 --     (SkyCarPilotRules.access over the Player's VIP and staff attributes) and its car is no other player's
 --     (SkyCarPilotNames.Attr.Owner nil or the local UserId). The server's own Enabled is learned from each change this
 --     script did not write; the server checks every press again either way.
--- With no cars' folder (no pads in the place) it waits for one and says nothing. Every connection is in this script's
--- scope, a car's or a prompt's, and ends with it.
+-- With no cars' folder or no pilot remote (no pads in the place: the server makes neither) it waits for them and says
+-- nothing; the actions are wired once the remote arrives. Every connection is in this script's scope, a car's or a
+-- prompt's, and ends with it.
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
@@ -31,28 +31,38 @@ local NAMES = SkyCarPilotRules.accessNames(Kit.Store, Kit.Atmosphere.Staff)
 local ENABLED = "Enabled"
 
 local scope = Scope.new()
-local remote = ReplicatedStorage:WaitForChild(SkyCarNames.Folder.SkyCar):WaitForChild(SkyCarPilotNames.Remote)
-assert(remote:IsA("RemoteEvent"), "SkyCarPilotLink: the pilot remote is no RemoteEvent")
+local remoteFolder = script.Parent :: Instance
 
-local function send(verb: SkyCarPilotNames.Verb, arg: unknown?)
-	remote:FireServer(verb, arg)
+-- ---------------------------------------------------------------- the pilot's actions and edges, once the remote exists
+local wired = false
+local function watchRemote(inst: Instance)
+	if wired or inst.Name ~= SkyCarPilotNames.Remote or not inst:IsA("RemoteEvent") then
+		return
+	end
+	wired = true
+	local remote = inst :: RemoteEvent
+	local function send(verb: SkyCarPilotNames.Verb, arg: unknown?)
+		remote:FireServer(verb, arg)
+	end
+	SkyCarPilotState.wire({
+		lock = function()
+			send(if SkyCarPilotState.readout.locked then VERB.Unlock else VERB.Lock)
+		end,
+		exit = function()
+			send(VERB.Exit)
+		end,
+	})
+	scope:add(SkyCarPilotState.onFlew(function()
+		send(VERB.Flew)
+	end))
+	scope:add(SkyCarPilotState.onTouchdown(function(roof: boolean)
+		send(VERB.Touchdown, roof)
+	end))
 end
-
--- ---------------------------------------------------------------- the pilot's actions and edges
-SkyCarPilotState.wire({
-	lock = function()
-		send(if SkyCarPilotState.readout.locked then VERB.Unlock else VERB.Lock)
-	end,
-	exit = function()
-		send(VERB.Exit)
-	end,
-})
-scope:add(SkyCarPilotState.onFlew(function()
-	send(VERB.Flew)
-end))
-scope:add(SkyCarPilotState.onTouchdown(function(roof: boolean)
-	send(VERB.Touchdown, roof)
-end))
+scope:add(remoteFolder.ChildAdded:Connect(watchRemote))
+for _, child in remoteFolder:GetChildren() do
+	watchRemote(child)
+end
 
 -- ---------------------------------------------------------------- the cars
 local cars: { [Model]: boolean } = {}

@@ -16,7 +16,8 @@
 --   SetLock        the car's Locked attribute (item 13)
 --   SetDown        the car held where it is (its pilot cleared) and its prompts off; with nobody aboard, SetDownDone at
 --                  once; low already, everyone set out by the doors at once; else a flight straight down to the surface
---                  under it, everyone set out there, then SetDownDone (items 27, 31). No surface under it within
+--                  under it, flat or not (item 31: "sinks to a safe drop"), everyone set out there, then SetDownDone
+--                  (items 27, 31); its pilot, if seated, rides it as a rider (car.pilot cleared). No surface under it within
 --                  Kit.SkyCar.Flight.HeightProbe: set out where it is, warned
 --   FlyOff         a flight from where it rests (lifting Kit.SkyCar.Climb) to the sky point beyond it, then the car is
 --                  destroyed and forgotten (items 10, 11, 31)
@@ -150,7 +151,10 @@ local function setDown(glue: Glue, car: PilotCar): { Fire }?
 	glue.dirty[car.owner] = true
 	SkyCarPilotSeats.prompts(car, false)
 	car.model:SetAttribute(ATTR.Outside, nil)
+	car.flight = nil -- a drop-in under way ends here; the set-down or the fly-off is the car's next flight
 	SkyCarPilotFlights.hold(car)
+	-- the pilot, if seated, rides the set-down as a rider: the car is no longer theirs to fly
+	car.pilot = nil
 	if #SkyCarPilotCars.aboard(car) == 0 then
 		return done(car)
 	end
@@ -158,7 +162,7 @@ local function setDown(glue: Glue, car: PilotCar): { Fire }?
 		setOut(car)
 		return done(car)
 	end
-	local ground = glue.probe.below(car.root.Position, F.HeightProbe)
+	local ground = glue.probe.below(car.root.Position, F.HeightProbe, true)
 	if ground == nil then
 		say(OUT.SetDown, MODULE .. "car " .. car.id .. " found no ground under it; its riders are set out where it is")
 		setOut(car)

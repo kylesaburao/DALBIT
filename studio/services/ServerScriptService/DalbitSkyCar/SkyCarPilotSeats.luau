@@ -7,9 +7,9 @@
 --                                       (on.seat(i, left, sat): the Humanoid that left seat i, the one now in it), every
 --                                       connection and prompt in the car's own scope, cleaned by car.clean; the seats
 --                                       guarded at once
---   SkyCarPilotSeats.fleet(fleetCar, onFly) -> () -> ()
---                                       FLY prompts on a fleet car's boarding points, onFly(player) on Triggered, shown
---                                       only while it is Docked (SkyCarPilotSeats.dock); the returned function removes them
+--   SkyCarPilotSeats.fleet(fleetCar, onFly) -> (() -> (), { ProximityPrompt })
+--                                       FLY prompts on a fleet car's boarding points, onFly(player) on Triggered; returns
+--                                       the function that removes them and the prompts (for SkyCarPilotSeats.dock)
 --   SkyCarPilotSeats.dock(prompts, docked)   a fleet car's FLY prompts enabled exactly while it is Docked
 --   SkyCarPilotSeats.prompts(car, on)  a player car's prompts enabled (resting where it was left) or not (in a scripted
 --                                       flight or leaving)

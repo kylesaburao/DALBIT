@@ -1,8 +1,8 @@
 --!strict
 -- The pilot remote's checks (brief 69; docs/ops/rules.md "Remotes trust nothing"): what a client sent, read into a
 -- typed request or refused, and the server's own truth about a player car that the pilot's reports are checked
--- against. Pure Luau with no Roblox API: the glue (SkyCarPilotRemotes, SkyCarPilotSeats) measures the car and passes
--- the numbers in.
+-- against. Pure Luau with no Roblox API: SkyCarPilotProbe measures the car and passes the numbers in; SkyCarPilotRemotes
+-- reads the requests.
 --   SkyCarPilotCheck.request(verb, arg) -> (Request?, string?)
 --       verb a SkyCarPilotNames.Verb, else Refusal.Verb. SendAway's arg is nil (the sender's own car) or a car's
 --       registry number (a whole number from 1: staff naming another player's car), else Refusal.Arg. Touchdown's arg is

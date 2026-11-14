@@ -18,8 +18,10 @@
 -- SkyCarPilotProbe) and seats the player in the free seat nearest them that SkyCarPilotPlace.passengerSeat allows. A
 -- refusal answers Failed with the prompt's name and its reason.
 -- A seat's change, one rule for every way in or out:
---   - whoever leaves gets their mass back (SkyCarBuild.riderMass); the pilot leaving holds the car where it is
---     (SkyCarPilotFlights.hold: RestAt and State before the pilot clears) and fires PilotLeft while the car is Piloted;
+--   - whoever leaves gets their mass back (SkyCarBuild.riderMass); the pilot leaving holds the car where it is while it
+--     still flies under them (unanchored: SkyCarPilotFlights.hold, RestAt and State before the pilot clears; a car
+--     already held, as a set-down holds it, is never held again, so its scripted flight goes on) and fires PilotLeft
+--     while the car is Piloted;
 --     a passenger leaving up high (not low by the server's ray), alive, while nobody sets them out, is sat again in that
 --     seat (item 18: the seats stay locked up high);
 --   - whoever sits is made massless; the owner sitting in car.pilotSeat while the car is Piloted takes the controls
@@ -189,7 +191,9 @@ end
 
 local function pilotLeft(glue: Glue, car: PilotCar)
 	car.pilot = nil
-	SkyCarPilotFlights.hold(car)
+	if not car.root.Anchored then
+		SkyCarPilotFlights.hold(car)
+	end
 	local record = SkyCarPilots.car(glue.state.reg, car.id)
 	if record ~= nil and record.state == CARSTATE.Piloted then
 		glue.fire(EVENT.PilotLeft, { player = car.owner, car = car.id, riders = SkyCarPilotCars.passengers(car) })
