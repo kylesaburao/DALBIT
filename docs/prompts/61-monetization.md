@@ -1541,3 +1541,8 @@ waveforms with a phase meter)".
      `docs/detail-notes/npc-listener-clock/questions.md` "The user's answers". The headline is "Every NPC in the
      game": one client-played system for every NPC body, with each player seeing beat-timed motion, throws and
      shouts timed correctly on their own client. This replaces item 224's club-only scope.
+     *Director dir2's calls on npc-clock's plan (2026-11-14, under the user's answers):* pair turns stay on server time
+     (answer 2, "not tied to the beat") and the pair's move starts once the turn ends; NPC models stream Atomic; the
+     phone cost is reported as the client runner's ms per frame and frame time at the stadium at Full (the real device
+     is the user's own check); NPC glowsticks are client-only (answer 3, "left to the build"); the outside call sites
+     (Kit keys, Toast/EatFood/EatDrinks, TipsyTracker, FrontJobs, studio/streets) go to npc-clock as reroutes.
