@@ -258,6 +258,15 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     build, check and land with the car at the sky car turn, whose own short smoke Play runs as usual.
 86. **BOARDING gets no Play of its own** (the user, 2026-11-13): "Skip the BOARDING playtest if that is it's own
     playtest - that's a waste of resources". The offline view test covers it; the turn's smoke Play shows it.
+87. **The gate strip is filled level** (the user, 2026-11-13: "Fill it level"): the accepted page leaves a 0.65 strip
+    at ledge level between the observation deck's oak edge (z 107.1) and the Sky Garden gate's threshold (z 107.75), a
+    0.9 step down and up; the threshold paving carries at deck height across it, so the deck walks through the gate
+    with no step.
+88. **The bays' small build fixes are accepted** (the user, 2026-11-13: "Accept all"): to clear shared faces, the one
+    0.01 brass trim is 0.02 thick; where the page interpenetrates small parts (cup and coaster, stacked bottles) the
+    larger stands as drawn and the smaller steps by a few sets; paving joints part round the thresholds over them;
+    the gate's kerb runs end at its stone blocks and the rail a set short of the posts; the 0.2 pad markers are
+    invisible; a ring is as thick as the lesser of its width and twice its height over the deck.
 
 ## Next
 
