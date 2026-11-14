@@ -21,7 +21,8 @@
 --                             -- the Building's Sound folder, the sky's DalbitSky and SkySync, a character's Head
 --   ClubLifeNames.Class.<c>   -- class names made or checked (IsA)
 --   ClubLifeNames.Module.<m>  -- the other folders' modules ClubLifeDeps waits for by name, and their folders; the
---                             -- sky's NightCount, found by name on first use (ClubLifeB2BLoop); ClubNames (the club's
+--                             -- sky's NightCount, found by name on first use (ClubLifeB2BLoop); the slot model's
+--                             -- NpcAnimSlots, NpcAnimNames and NpcAnimPlace, found on first use (ClubAnim); ClubNames (the club's
 --                             -- shared names, ClubLifeDeps and ClubLights wait for it); LifeNames (the
 --                             -- house life's names, whose Module.StaffSpeech ClubLifeDeps finds); VenueHere and
 --                             -- ClubThrowNames, which ClubThrow waits for; the LIGHTS cues' names and values,
@@ -133,6 +134,9 @@ ClubLifeNames.Module = keyed({
 	"Clubbers",
 	"LifeNames",
 	"LifeState",
+	"NpcAnimSlots",
+	"NpcAnimNames",
+	"NpcAnimPlace",
 	-- the sky's, found on first use
 	"NightCount",
 	-- the sky's crowd level rules (ReplicatedStorage.DalbitSky), the show core's keyed variation (Show), the club's

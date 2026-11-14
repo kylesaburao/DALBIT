@@ -67,9 +67,9 @@
 --       -- lag (ClubDance.lag, as a moment's dancers): still to come, it waits for it; passed, it starts that far into
 --       -- the move, and says its hype line as the move plays (ClubLifeSpeech.hype), but while the zone is handed to a
 --       -- player DJ (ClubLifeHold.handed: the DJs animate only, item 190.1). With the clients playing the NPCs the move
---       -- is published at once as a Shot record on the song, starting at the drop's time plus the lag, and the line is
---       -- stamped with the server time the move starts at (ClubLifeSpeech.hype's at), so each client sees both on its
---       -- own clock
+--       -- is published at once as a Shot record on the song, starting at the drop's time plus the lag; as it starts the
+--       -- line is said stamped with that server time (ClubLifeSpeech.hype's at), so each client sees both on its own
+--       -- clock, and a DJ that has started walking since has its move stopped and says nothing
 --   ClubLifeMusic.PLAYERS                    -- the two players (Kit.ClubLife.Client.DjPlayers): [1] the south's, A;
 --                                            -- [2] the north's, B
 -- Mirror of studio/club/ClubLifeMusic.luau in the project folder.
@@ -412,7 +412,8 @@ local function playDrop(S: S, d: State.Npc, into: number?)
 end
 
 -- the clients' play (onDrop's header): d's drop move published to start at the drop's song time plus its lag (now on
--- the Server clock with no track), and its line stamped with the server time it starts at
+-- the Server clock with no track); as it starts, its line stamped with the server time it starts at, or, the DJ walking
+-- since, the move stopped
 local function publishDrop(S: S, d: State.Npc, cue: DropCue, p: Playing?)
 	local id = idOf(B.DropMove)
 	if id == nil then
@@ -454,9 +455,14 @@ local function publishDrop(S: S, d: State.Npc, cue: DropCue, p: Playing?)
 		})
 	end
 	ClubAnim.play(d, S.venue.id, names.Slot.Shot, rec)
-	if not Hold.handed(S) then
-		Speech.hype(S, d, nil, at)
-	end
+	-- as the move starts: a DJ walking since stops it (the server-played path skips it), else the line, stamped
+	task.delay(math.max(at - now, 0), function()
+		if d.moving then
+			ClubAnim.stop(d, names.Slot.Shot, C.Fade)
+		elseif not Hold.handed(S) then
+			Speech.hype(S, d, nil, at)
+		end
+	end)
 end
 
 function ClubLifeMusic.onDrop(S: S, payload: unknown)

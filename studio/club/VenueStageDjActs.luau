@@ -13,8 +13,10 @@
 --   VenueStageDjActs.markRole(npc, standing): the body's DjRole and DjSlot attributes for the clients
 --   VenueStageDjActs.settleDj(st, npc): a DJ standing still, anchored, its act playing (its idle when it has none)
 --   VenueStageDjActs.stopDj(npc): every track on a DJ's body stopped and its walk under way ended (with the clients
---       playing the NPCs, ClubAnim.on: its act through NpcBody.setAction, its drop move's Shot slot, its stride's Walk
---       slot and its swap's path, the body left where the path has it)
+--       playing the NPCs, ClubAnim.on: its act through NpcBody.setAction, its drop move's Shot slot and its swap's path:
+--       endWalk)
+--   VenueStageDjActs.endWalk(npc): with the clients playing the NPCs, a swap's scripted walk under way cut short where
+--       its path has it (ClubAnim.cancel), so no client drives a body another walk, a placing or a removal has taken
 -- No module state.
 local D = require("./ClubLifeDeps")
 local DjRoster = require("./DjRoster")
@@ -127,17 +129,22 @@ function VenueStageDjActs.settleDj(st: Stage, npc: Npc)
 	end
 end
 
+-- with the clients' play, a swap's walk under way cut short (the header)
+function VenueStageDjActs.endWalk(npc: Npc)
+	if ClubAnim.on() then
+		ClubAnim.cancel(npc)
+	end
+end
+
 -- stops every track on a DJ's body and ends its walk under way: nothing plays on it again
 function VenueStageDjActs.stopDj(npc: Npc)
 	npc.walks += 1
 	npc.act = nil
 	NpcBody.setAction(npc, nil)
 	NpcBody.setBase(npc, nil)
+	VenueStageDjActs.endWalk(npc)
 	if ClubAnim.on() then
-		local slot = ClubAnim.names().Slot
-		ClubAnim.stop(npc, slot.Shot, C.Fade)
-		ClubAnim.stop(npc, slot.Walk, C.Fade)
-		ClubAnim.halt(npc)
+		ClubAnim.stop(npc, ClubAnim.names().Slot.Shot, C.Fade)
 	else
 		for _, track in npc.moves do
 			if track ~= false then
