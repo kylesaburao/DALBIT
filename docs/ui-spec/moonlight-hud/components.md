@@ -767,7 +767,7 @@ Changed: a Button's words read `LabelTextSize` (ACTION 12), not `ChipTextSize` (
 
 Made here first; drawn on `docs/ui-spec/player-sky-car/` and sampled in Components.dc.html section 8.
 
-- **KeyCap** grows to its words: 28 tall, at least 28 wide, `ChipPaddingX` 6 each side (SHIFT, RT, L3). A **Lit** state
+- **KeyCap** grows to its words: 28 tall, at least 28 wide, `KeyPaddingX` 8 each side (SHIFT, RT, L3). A **Lit** state
   marks a held key: a 14 % tint and a 100 % Led ring.
 - **Button, Unavailable, with a clock:** the 20 % words may be followed by a VALUE clock at 55 % (the time until the button
   returns: SUMMON SKY CAR 0:24). A clock never replaces the words.
