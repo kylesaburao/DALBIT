@@ -19,8 +19,9 @@
 --   EXIT: a Button that looks Unavailable up high (item 53) and still answers a press with TOO HIGH (the panel hooks the
 --   hit box); a press low exits (SkyCarPilotState.exit, wired by the pilot rules' glue).
 --   The toast (the Toast SlotPill, HudIcons warn): TURN BACK while the readout's limit holds, TOO HIGH for
---   Kit.SkyCar.Screen.TooHighHold seconds after EXIT is pressed up high; centred ScreenMargin under the top on a desktop,
---   in the row under the pill on a phone.
+--   Kit.SkyCar.Screen.TooHighHold seconds after EXIT is pressed up high; placed by the top-centre toast stack
+--   (HudToastStack.Name.Pilot) on a desktop and a phone alike: claimed with the pill's size, shown while it has words,
+--   hidden when the stack has no room.
 -- The HUD stays still (Parts section 7): readouts change in place, nothing rolls, fades or bobs.
 -- Every Instance is in the Fusion scope and every connection in this script's scope; both end with the script.
 local Players = game:GetService("Players")
@@ -39,6 +40,8 @@ local HudNames = require("../DalbitPlayer/HudNames")
 local HudProps = require("../DalbitPlayer/HudProps")
 local HudSlotPill = require("../DalbitPlayer/HudSlotPill")
 local HudText = require("../DalbitPlayer/HudText")
+local HudToastStack = require("../DalbitPlayer/HudToastStack")
+local HudToastStackHost = require("../DalbitPlayer/HudToastStackHost")
 local HudType = require("../DalbitPlayer/HudType")
 local HudTypeRules = require("../DalbitPlayer/HudTypeRules")
 local HudTypes = require("../DalbitPlayer/HudTypes")
@@ -253,7 +256,8 @@ local pilotBox: Fusion.Value<UDim2> = scope:Value(UDim2.new())
 local passengerBox: Fusion.Value<UDim2> = scope:Value(UDim2.new())
 local pillAt = scope:Value(UDim2.new())
 local touchScale = scope:Value(1) -- the touch parts' panel scale (SkyCarPilotHudLayout.scale)
-local toastAt = scope:Value(UDim2.new())
+local toastAt = scope:Value(UDim2.new()) -- the stack's box for the toast, in GUI px
+local toastBoxed = scope:Value(true) -- false while the stack has no room for it
 -- the touch controls' cells, each a box in GUI px
 local function emptyCell(): Fusion.Value<{ UDim2 }>
 	return scope:Value({ UDim2.new(), UDim2.new() })
@@ -281,12 +285,6 @@ local function jumpBox(area: Vector2): SkyCarPilotHudLayout.Rect
 	return { x = rule.x, y = rule.y, w = rule.size, h = rule.size }
 end
 
--- the toast's one placement: centred on the rect's middle, at its top. The place a later top-centre stack
--- (HudToastStack.Name.Pilot) would give instead is applied here and nowhere else
-local function placeToast(rect: SkyCarPilotHudLayout.Rect)
-	toastAt:set(UDim2.fromOffset(rect.x + rect.w / 2, rect.y))
-end
-
 local function place()
 	local area = HudViewport.area(gui)
 	local viewH = HudViewport.height(D.ReferenceHeight)
@@ -309,7 +307,6 @@ local function place()
 		-- the Status pill reserves its Tag row (RowGap and TagHeight) above the pill itself
 		local tagRow = (D.RowGap + D.TagHeight) * t.scale
 		pillAt:set(UDim2.fromOffset(t.pill.x, t.pill.y - tagRow))
-		placeToast(t.toast)
 		local rects: { [string]: SkyCarPilotHudLayout.Rect } =
 			{ lock = t.lock, exit = t.exit, up = t.up, down = t.down, boost = t.boost }
 		for name, rect in rects do
@@ -332,8 +329,6 @@ local function place()
 		pos:set(UDim2.fromOffset(at.x, at.y))
 		box:set(UDim2.fromOffset(at.w, at.h))
 	end
-	local toast = SkyCarPilotHudLayout.bandToast(area.X, TOAST_W, viewH, SPEC)
-	placeToast(toast)
 end
 
 -- ---------------------------------------------------------------- the desktop panels
@@ -570,7 +565,7 @@ held(
 
 local toastSpec = scope:Computed(function(use): HudTypes.SlotPillSpec?
 	local words = use(toastWords)
-	if words == nil or use(mode) ~= Mode.Pilot then
+	if words == nil or use(mode) ~= Mode.Pilot or not use(toastBoxed) then
 		return nil
 	end
 	return {
@@ -586,11 +581,38 @@ local toast = HudSlotPill.SlotPill(scope, { slot = HudNames.Slot.Toast, spec = t
 local toastScale = scope:New("UIScale")({ Scale = touchScale }) :: UIScale
 scope:Hydrate(toast)({
 	Name = NAME.Toast,
-	AnchorPoint = Vector2.new(0.5, 0),
 	Position = toastAt,
 	Parent = gui,
 	[Children] = { toastScale },
 })
+
+-- the toast's place is the stack's (HudToastStack.Name.Pilot): shown with the pill's size while it has words (and again
+-- when its size settles), its box turned into GUI px, hidden where the stack has no room
+local toastClaim = HudToastStack.shared().claim(HudToastStack.Name.Pilot, { w = 0, h = 0 })
+HudToastStackHost.start()
+local toastOn = scope:Computed(function(use): boolean
+	return use(toastWords) ~= nil and use(mode) == Mode.Pilot
+end)
+local function claimToast()
+	if peek(toastOn) then
+		local size = toast.AbsoluteSize
+		if size.X > 0 then -- not yet laid out: its size settling calls this again
+			toastClaim.show({ w = size.X, h = size.Y })
+		end
+	else
+		toastClaim.hide()
+	end
+end
+life:add(toastClaim.onBox(function(box: HudToastStack.Rect?)
+	toastBoxed:set(box ~= nil)
+	if box ~= nil then
+		local origin = gui.AbsolutePosition
+		toastAt:set(UDim2.fromOffset(box.x - origin.X, box.y - origin.Y))
+	end
+end))
+life:add(scope:Observer(toastOn):onChange(claimToast))
+life:add(toast:GetPropertyChangedSignal(PROP.AbsoluteSize):Connect(claimToast))
+life:add(toastClaim.hide)
 
 local tooHighTurn = 0 -- the latest EXIT-up-high answer; an older one's end clears nothing
 life:add(SkyCarPilotState.onTooHigh(function()
