@@ -49,7 +49,13 @@ local PLAYING = MixStripState.lane({ loaded = true, audible = true, onAir = true
 local PAUSED = MixStripState.lane({ loaded = true, audible = false, onAir = false, looping = false })
 local EMPTY = MixStripState.lane({ loaded = false, audible = false, onAir = false, looping = false })
 
-local function input(v: Variant, pos: number, cues: { [number]: number }, loop: { start: number, length: number }?, lane: MixStripState.Lane): MixStripMarks.Input
+local function input(
+	v: Variant,
+	pos: number,
+	cues: { [number]: number },
+	loop: { start: number, length: number }?,
+	lane: MixStripState.Lane
+): MixStripMarks.Input
 	return {
 		profile = v.profile,
 		laneW = v.laneW,
@@ -81,11 +87,17 @@ local function clear(v: Variant, p: MixStripMarks.Placed, where: string)
 	for i, a in list do
 		if a.visible then
 			expect(a.x >= ring - 1e-6 and a.x + a.w <= v.laneW - ring + 1e-6, `{where}: box {i} leaves the lane across`)
-			expect(a.y >= ring - 1e-6 and a.y + a.h <= v.profile.Lane - ring + 1e-6, `{where}: box {i} leaves the lane down`)
+			expect(
+				a.y >= ring - 1e-6 and a.y + a.h <= v.profile.Lane - ring + 1e-6,
+				`{where}: box {i} leaves the lane down`
+			)
 			for j = i + 1, #list do
 				local b = list[j]
 				if b.visible then
-					local meet = a.x < b.x + b.w - 1e-6 and b.x < a.x + a.w - 1e-6 and a.y < b.y + b.h - 1e-6 and b.y < a.y + a.h - 1e-6
+					local meet = a.x < b.x + b.w - 1e-6
+						and b.x < a.x + a.w - 1e-6
+						and a.y < b.y + b.h - 1e-6
+						and b.y < a.y + a.h - 1e-6
 					expect(not meet, `{where}: boxes {i} and {j} meet`)
 				end
 			end
@@ -93,7 +105,13 @@ local function clear(v: Variant, p: MixStripMarks.Placed, where: string)
 	end
 end
 
-local function placed(v: Variant, pos: number, cues: { [number]: number }, loop: { start: number, length: number }?, lane: MixStripState.Lane): MixStripMarks.Placed
+local function placed(
+	v: Variant,
+	pos: number,
+	cues: { [number]: number },
+	loop: { start: number, length: number }?,
+	lane: MixStripState.Lane
+): MixStripMarks.Placed
 	local into = MixStripMarks.new()
 	MixStripMarks.place(into, input(v, pos, cues, loop, lane))
 	return into
@@ -103,44 +121,62 @@ local function lineX(v: Variant, time: number, pos: number): number
 	return v.laneW * MixStripAxis.laneShare(time, pos, MixStripAxis.speed(1))
 end
 
-test("flag: a hot cue in the window gets its numbered flag 3 px right of the line's left, on the lane's outer edge", function()
-	for _, v in VARIANTS do
-		local p = placed(v, 100, { [2] = 105 }, nil, PLAYING)
-		local flag = p.flags[2]
-		expect(flag.visible and flag.w == Chip.FlagW and flag.h == Chip.FlagH, "the flag is not 18 x 16")
-		local lineLeft = lineX(v, 105, 100) - MixStripConfig.Line.Hot / 2
-		expect(math.abs(flag.x - (lineLeft + Chip.FlagOffset)) < 1e-6, "the flag is not 3 px right of its line")
-		local top = DISPLAY.RingWidth
-		local bottom = v.profile.Lane - DISPLAY.RingWidth - Chip.FlagH
-		expect(flag.y == (if v.bottom then bottom else top), "the flag is not on the outer edge")
-		expect(not p.flags[1].visible and not p.before.visible and not p.after.visible, "an unset cue shows")
+test(
+	"flag: a hot cue in the window gets its numbered flag 3 px right of the line's left, on the lane's outer edge",
+	function()
+		for _, v in VARIANTS do
+			local p = placed(v, 100, { [2] = 105 }, nil, PLAYING)
+			local flag = p.flags[2]
+			expect(flag.visible and flag.w == Chip.FlagW and flag.h == Chip.FlagH, "the flag is not 18 x 16")
+			local lineLeft = lineX(v, 105, 100) - MixStripConfig.Line.Hot / 2
+			expect(math.abs(flag.x - (lineLeft + Chip.FlagOffset)) < 1e-6, "the flag is not 3 px right of its line")
+			local top = DISPLAY.RingWidth
+			local bottom = v.profile.Lane - DISPLAY.RingWidth - Chip.FlagH
+			expect(flag.y == (if v.bottom then bottom else top), "the flag is not on the outer edge")
+			expect(not p.flags[1].visible and not p.before.visible and not p.after.visible, "an unset cue shows")
+		end
 	end
-end)
+)
 
 test("flag: a cue at the lane's right end flips its flag to the line's left, inside the lane", function()
 	for _, v in VARIANTS do
 		local p = placed(v, 100, { [3] = 100 + 16 * (1 - MixConfig.Wave.PlayheadShare) - 0.1 }, nil, PLAYING)
 		expect(p.flags[3].visible, "the end cue has no flag")
-		expect(p.flags[3].x + p.flags[3].w <= lineX(v, 100 + 16 * (1 - MixConfig.Wave.PlayheadShare) - 0.1, 100) + 2, "not flipped")
+		expect(
+			p.flags[3].x + p.flags[3].w <= lineX(v, 100 + 16 * (1 - MixConfig.Wave.PlayheadShare) - 0.1, 100) + 2,
+			"not flipped"
+		)
 		clear(v, p, "right end")
 	end
 end)
 
-test("edge chips: a hot cue before the window joins the left chip and one after it the right, listing their numbers", function()
-	for _, v in VARIANTS do
-		local p = placed(v, 100, { [1] = 80, [4] = 130, [3] = 70 }, nil, PLAYING)
-		expect(p.before.visible and p.before.mask == bit32.bor(1, 4), "the left chip does not hold cues 1 and 3")
-		expect(p.after.visible and p.after.mask == 8, "the right chip does not hold cue 4")
-		expect(MixStripMarks.edgeText(p.before.mask) == "1 3", "edge text " .. MixStripMarks.edgeText(p.before.mask))
-		expect(not p.flags[1].visible and not p.flags[4].visible, "an outside cue keeps its flag")
-		clear(v, p, "edge chips")
+test(
+	"edge chips: a hot cue before the window joins the left chip and one after it the right, listing their numbers",
+	function()
+		for _, v in VARIANTS do
+			local p = placed(v, 100, { [1] = 80, [4] = 130, [3] = 70 }, nil, PLAYING)
+			expect(p.before.visible and p.before.mask == bit32.bor(1, 4), "the left chip does not hold cues 1 and 3")
+			expect(p.after.visible and p.after.mask == 8, "the right chip does not hold cue 4")
+			expect(
+				MixStripMarks.edgeText(p.before.mask) == "1 3",
+				"edge text " .. MixStripMarks.edgeText(p.before.mask)
+			)
+			expect(not p.flags[1].visible and not p.flags[4].visible, "an outside cue keeps its flag")
+			clear(v, p, "edge chips")
+		end
 	end
-end)
+)
 
 test("worst case: playhead, cue and three hot cues on one x pack side by side, none over another", function()
 	for _, v in VARIANTS do
 		local pos = 100
-		local p = placed(v, pos, { [1] = pos + 0.05, [2] = pos + 0.1, [3] = pos + 0.15 }, { start = pos, length = 8 * 0.5 }, PLAYING)
+		local p = placed(
+			v,
+			pos,
+			{ [1] = pos + 0.05, [2] = pos + 0.1, [3] = pos + 0.15 },
+			{ start = pos, length = 8 * 0.5 },
+			PLAYING
+		)
 		for index = 1, 3 do
 			expect(p.flags[index].visible, "a stacked flag is missing")
 		end
@@ -149,16 +185,28 @@ test("worst case: playhead, cue and three hot cues on one x pack side by side, n
 	end
 end)
 
-test("loop chip: drawn in the looping lane on desktop only, centred in the region, hidden where it won't fit", function()
-	local desktop, phone = VARIANTS[1], VARIANTS[3]
-	local pos, loop = 100, { start = 98, length = 4 }
-	local p = placed(desktop, pos, {}, loop, MixStripState.lane({ loaded = true, audible = true, onAir = true, looping = true }))
-	expect(p.loop.visible, "the loop chip is missing on the desktop lane")
-	local mid = lineX(desktop, 98, pos) + (lineX(desktop, 102, pos) - lineX(desktop, 98, pos)) / 2
-	expect(math.abs(p.loop.x + p.loop.w / 2 - mid) < 1e-6, "the chip is not centred in the region")
-	expect(not placed(phone, pos, {}, loop, PLAYING).loop.visible, "the phone lane draws the LOOP chip")
-	expect(not placed(desktop, pos, {}, { start = 100, length = 0.3 }, PLAYING).loop.visible, "a too short region shows a chip")
-end)
+test(
+	"loop chip: drawn in the looping lane on desktop only, centred in the region, hidden where it won't fit",
+	function()
+		local desktop, phone = VARIANTS[1], VARIANTS[3]
+		local pos, loop = 100, { start = 98, length = 4 }
+		local p = placed(
+			desktop,
+			pos,
+			{},
+			loop,
+			MixStripState.lane({ loaded = true, audible = true, onAir = true, looping = true })
+		)
+		expect(p.loop.visible, "the loop chip is missing on the desktop lane")
+		local mid = lineX(desktop, 98, pos) + (lineX(desktop, 102, pos) - lineX(desktop, 98, pos)) / 2
+		expect(math.abs(p.loop.x + p.loop.w / 2 - mid) < 1e-6, "the chip is not centred in the region")
+		expect(not placed(phone, pos, {}, loop, PLAYING).loop.visible, "the phone lane draws the LOOP chip")
+		expect(
+			not placed(desktop, pos, {}, { start = 100, length = 0.3 }, PLAYING).loop.visible,
+			"a too short region shows a chip"
+		)
+	end
+)
 
 test("status: PAUSED shows off the flags' edge and clear of every box, EMPTY centred with nothing else", function()
 	for _, v in VARIANTS do

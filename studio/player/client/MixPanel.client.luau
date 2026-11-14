@@ -619,7 +619,7 @@ local function waveSlotsKey(slots: MixPanelView.Slots): string
 	local parts: { string } = {}
 	for _, id in Deck.Ids do
 		local deck = slots.decks[id]
-		table.insert(parts, `{deck.waveform ~= nil}{deck.overview ~= nil}{#deck.cells}`)
+		table.insert(parts, `{deck.lane ~= nil}{deck.overview ~= nil}{deck.tag ~= nil}{deck.count ~= nil}{#deck.cells}`)
 	end
 	table.insert(parts, tostring(slots.phaseMeter ~= nil))
 	return table.concat(parts, ",")

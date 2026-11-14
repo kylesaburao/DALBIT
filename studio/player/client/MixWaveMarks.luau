@@ -1,29 +1,36 @@
 --!strict
--- MixWaveMarks: the marks on one deck's waveform lane in the hall DJ panel (brief 61 BC-DJ-6; the Main, Tablet and
--- PhoneCompact boards): the loop region (Led at MixWaveRules.Look.LoopFillTransparency between two lit TickPixels edges), the
--- cue point (CuePixels wide, CueShare of the lane tall, at its foot) and each set hot cue (a CuePixels line the lane's height
--- with its number on a dark square tag at its top, HotTagShare of the lane). Roblox glue over MixWaveRules.laneMarks; they
--- sit on MixWave's strip, so they scroll with the song. Every look value is Kit.Display's through HudLook or
--- MixWaveRules.Look's, every text HudText's.
---   MixWaveMarks.new(strip, created, layer) -> Marks   makes every mark once on the strip at ZIndex layer (each Frame
---                                               also goes in created, which MixWave destroys)
---   MixWaveMarks.newOverview(lane, created, layer) -> Over, MixWaveMarks.updateOverview(over, deck, duration)   the same
---                                               marks over the deck's overview (BC-DJ-20; the Main board): the cue a CuePixels
---                                               line its height, each set hot cue a DotPixels square at its top
+-- MixWaveMarks: the marks without words on one deck's wave strip lane and slim overview in the hall DJ panel (brief 61 items
+-- 217 and 222; the WaveStrip board): on the lane's scrolling marks strip the loop region (Led at MixStripConfig.Line.LoopFill
+-- between two Line.LoopEdge edges with Line.LoopCap bracket caps at its top and foot), the cue point (a Line.Hot notch on the
+-- lane's outer edge) and each set hot cue (a Line.Hot line the lane's height); over the overview the cue line and a dot per
+-- set hot cue. Their words (the hot cue flags, the LOOP chip) are MixWaveLabels', in lane space. Roblox glue over
+-- MixWaveRules.laneMarks; the strip scrolls, so these move with the song. Every look value is Kit.Display's through HudLook or
+-- MixStripConfig's, lengths along the lane scaled by the panel's scale.
+--   MixWaveMarks.new(strip, created, layer, outerBottom) -> Marks   makes every mark once on the strip at ZIndex layer (each
+--                                               Frame also goes in created, which MixWave destroys)
+--   MixWaveMarks.size(marks, profile, scale)    the marks' lengths for a profile and panel scale
 --   MixWaveMarks.update(marks, deck, duration)  moves and shows the marks for the deck's cue, loop and hot cues (nothing is
 --                                               written while they hold); deck nil or duration 0 hides them
+--   MixWaveMarks.newOverview(lane, created, layer) -> Over, MixWaveMarks.updateOverview(over, deck, duration)   the cue line
+--                                               and hot cue dots over the deck's overview
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixWaveMarks. Mirror of studio/player/client/MixWaveMarks.luau.
 local HudLook = require("./HudLook")
-local HudText = require("./HudText")
 local MixConfig = require("../DalbitMix/MixConfig")
+local MixStripConfig = require("../DalbitMix/MixStripConfig")
 local MixWaveRules = require("../DalbitMix/MixWaveRules")
 
-local Name, Look = HudLook.Name, MixWaveRules.Look
+local Name, Look, Line = HudLook.Name, MixWaveRules.Look, MixStripConfig.Line
 local OPAQUE, HALF = 0, 0.5
-local SQUARE = 1 -- a hot cue tag's aspect
 
 export type Over = { cue: Frame, dots: { Frame }, key: string? }
-export type Marks = { loop: Frame, cue: Frame, hots: { Frame }, tags: { Frame }, numbers: { TextLabel }, key: string? }
+export type Marks = {
+	loop: Frame,
+	caps: { Frame }, -- the loop's four bracket caps
+	cue: Frame,
+	hots: { Frame },
+	outerBottom: boolean,
+	key: string?,
+}
 type Make = { strip: Frame, created: { Instance }, layer: number }
 
 local MixWaveMarks = {}
@@ -40,56 +47,49 @@ local function mark(make: Make, parent: Instance, transparency: number): Frame
 	return frame
 end
 
-local function loopRegion(make: Make): Frame
-	local loop = mark(make, make.strip, Look.LoopFillTransparency)
+-- The loop region: its fill, two edges and four bracket caps (a top and a foot at each edge, reaching inward).
+local function loopRegion(make: Make): (Frame, { Frame })
+	local loop = mark(make, make.strip, 1 - Line.LoopFill)
+	local caps: { Frame } = {}
 	for _, side in { 0, 1 } do
 		local edge = mark(make, loop, OPAQUE)
 		edge.AnchorPoint = Vector2.new(side, 0)
 		edge.Position = UDim2.fromScale(side, 0)
-		edge.Size = UDim2.new(0, Look.TickPixels, 1, 0)
+		edge.Size = UDim2.new(0, Line.LoopEdge, 1, 0)
 		edge.Visible = true
+		for _, foot in { 0, 1 } do
+			local cap = mark(make, loop, OPAQUE)
+			cap.AnchorPoint = Vector2.new(side, foot)
+			cap.Position = UDim2.fromScale(side, foot)
+			cap.Visible = true
+			table.insert(caps, cap)
+		end
 	end
-	return loop
+	return loop, caps
 end
 
-local function hotTag(make: Make, index: number): (Frame, TextLabel)
-	local tag = mark(make, make.strip, HudLook.number(Name.PlateSolidTransparency))
-	tag.BackgroundColor3 = HudLook.color(Name.PlateSolid)
-	tag.Size = UDim2.fromScale(1, Look.HotTagShare)
-	local square = Instance.new("UIAspectRatioConstraint")
-	square.AspectRatio = SQUARE
-	square.DominantAxis = Enum.DominantAxis.Height
-	square.Parent = tag
-	local number: TextLabel = HudText.new("TextLabel", tag, {
-		text = tostring(index),
-		size = HudText.Size.Label,
-		scaled = true,
-	})
-	number.Size = UDim2.fromScale(1, 1)
-	return tag, number
-end
-
-function MixWaveMarks.new(strip: Frame, created: { Instance }, layer: number): Marks
+function MixWaveMarks.new(strip: Frame, created: { Instance }, layer: number, outerBottom: boolean): Marks
 	local make: Make = { strip = strip, created = created, layer = layer }
 	local cue = mark(make, strip, OPAQUE)
-	cue.AnchorPoint = Vector2.new(HALF, 1)
-	cue.Size = UDim2.new(0, Look.CuePixels, Look.CueShare, 0)
-	local marks: Marks = {
-		loop = loopRegion(make),
-		cue = cue,
-		hots = {},
-		tags = {},
-		numbers = {},
-		key = nil,
-	}
+	cue.AnchorPoint = Vector2.new(HALF, if outerBottom then 1 else 0)
+	local loop, caps = loopRegion(make)
+	local marks: Marks = { loop = loop, caps = caps, cue = cue, hots = {}, outerBottom = outerBottom, key = nil }
 	for index = 1, MixConfig.HotCue.Count do
 		local line = mark(make, strip, OPAQUE)
 		line.AnchorPoint = Vector2.new(HALF, 0)
-		line.Size = UDim2.new(0, Look.CuePixels, 1, 0)
-		local tag, number = hotTag(make, index)
-		marks.hots[index], marks.tags[index], marks.numbers[index] = line, tag, number
+		line.Size = UDim2.new(0, Line.Hot, 1, 0)
+		marks.hots[index] = line
 	end
 	return marks
+end
+
+function MixWaveMarks.size(marks: Marks, profile: MixStripConfig.Profile, scale: number)
+	marks.cue.Size = UDim2.fromOffset(Line.Hot, profile.CueNotch * scale)
+	marks.cue.Position = UDim2.fromScale(0, if marks.outerBottom then 1 else 0)
+	local cap = UDim2.fromOffset(Line.LoopCap * scale, Line.LoopEdge)
+	for _, frame in marks.caps do
+		frame.Size = cap
+	end
 end
 
 -- a key of what the marks show, so a held picture writes nothing
@@ -105,8 +105,8 @@ end
 
 local function hideAll(marks: Marks)
 	marks.loop.Visible, marks.cue.Visible = false, false
-	for index, line in marks.hots do
-		line.Visible, marks.tags[index].Visible = false, false
+	for _, line in marks.hots do
+		line.Visible = false
 	end
 end
 
@@ -127,7 +127,7 @@ function MixWaveMarks.update(marks: Marks, deck: MixWaveRules.MarkDeck?, duratio
 	hideAll(marks)
 	local cue, loop = m.cue, m.loop
 	if cue ~= nil then
-		marks.cue.Position = UDim2.fromScale(cue, 1)
+		marks.cue.Position = UDim2.fromScale(cue, if marks.outerBottom then 1 else 0)
 		marks.cue.Visible = true
 	end
 	if loop ~= nil then
@@ -136,10 +136,9 @@ function MixWaveMarks.update(marks: Marks, deck: MixWaveRules.MarkDeck?, duratio
 		marks.loop.Visible = true
 	end
 	for _, hot in m.hots do
-		local line, tag = marks.hots[hot.index], marks.tags[hot.index]
+		local line = marks.hots[hot.index]
 		line.Position = UDim2.fromScale(hot.x, 0)
-		tag.Position = UDim2.new(hot.x, Look.CuePixels, 0, 0)
-		line.Visible, tag.Visible = true, true
+		line.Visible = true
 	end
 end
 

@@ -233,7 +233,9 @@ local function placeStatus(input: Input, placed: Placed, left: number, right: nu
 		setBox(status, (input.laneW - w) / 2, (input.profile.Lane - Chip.EdgeH) / 2, w, Chip.EdgeH, true)
 		return
 	end
-	local start = if placed.before.visible then placed.before.x + placed.before.w + Chip.Gap else left + Chip.StatusInset
+	local start = if placed.before.visible
+		then placed.before.x + placed.before.w + Chip.Gap
+		else left + Chip.StatusInset
 	setBox(status, start, edgeY(input, Chip.EdgeH, false, Chip.EdgeInset), w, Chip.EdgeH, true)
 	for _ = 1, SLIDES do
 		local moved = false

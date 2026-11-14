@@ -208,7 +208,15 @@ local function addDeckBody(
 		overX = addDeckReadings(ctx, id, overX, timeY, m.textRowH, nil) + m.gap
 	end
 	local overH = MixStripConfig.OverviewH
-	put(ctx, deckName(id, DeckPart.Overview), Kind.Graphic, overX, timeY + (m.textRowH - overH) / 2, x + w - overX, overH)
+	put(
+		ctx,
+		deckName(id, DeckPart.Overview),
+		Kind.Graphic,
+		overX,
+		timeY + (m.textRowH - overH) / 2,
+		x + w - overX,
+		overH
+	)
 	local clusterY = timeY + m.textRowH + between
 	return addCluster(ctx, id, x, clusterY, w, y + h - clusterY, p)
 end

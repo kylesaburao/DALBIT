@@ -36,8 +36,9 @@
 --                                 interactive element it refuses shows unavailable (a button in its role's Unavailable
 --                                 look, MixPanelInk; a knob's or jog's ring Disabled, a knob's words and a fader's handle
 --                                 ring Disabled); repainted at once and on each layout
---     view.slots(ledDim) -> Slots the Frames MixWave draws into: per deck waveform, overview and the meter's cells (bottom
---                                 up), the phase meter and its readout. The Frames persist across layouts
+--     view.slots(ledDim) -> Slots the Frames and labels MixWave draws into: per deck its wave strip lane, overview, tag and
+--                                 phrase count labels and the meter's cells (bottom up), the phase meter and its readout, and
+--                                 strip(): whether the layout is the full panel and its scale. The pieces persist across layouts
 --     view.destroy()
 -- Each piece is made once by MixPanelMake. Slot Frames are never recreated, so a mounted MixWave keeps its Frames when the
 -- layout changes.
@@ -107,9 +108,10 @@ export type View = {
 	destroy: () -> (),
 }
 export type Slots = {
-	decks: { [string]: { waveform: Frame?, overview: Frame?, cells: { Frame } } },
+	decks: { [string]: { lane: Frame?, overview: Frame?, tag: TextLabel?, count: TextLabel?, cells: { Frame } } },
 	phaseMeter: Frame?,
 	phaseReadout: TextLabel?,
+	strip: () -> (boolean, number),
 }
 type OnCreate = (string, GuiObject, MixPanelLayout.Entry) -> ()
 
@@ -804,7 +806,14 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	end
 
 	local function slots(ledDim: number?): Slots
-		local out: Slots = { decks = {}, phaseMeter = nil, phaseReadout = nil }
+		local out: Slots = {
+			decks = {},
+			phaseMeter = nil,
+			phaseReadout = nil,
+			strip = function(): (boolean, number)
+				return mode == Mode.Full, scale
+			end,
+		}
 		for _, id in Deck.Ids do
 			local cells: { Frame } = {}
 			local meter = pieces[MixPanelNames.channel(id, ChannelPart.Meter)]
@@ -823,11 +832,15 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 					end
 				end
 			end
-			local wave = pieces[MixPanelNames.deck(id, DeckPart.Waveform)]
+			local lane = pieces[MixPanelNames.deck(id, DeckPart.Lane)]
 			local over = pieces[MixPanelNames.deck(id, DeckPart.Overview)]
+			local tag = pieces[MixPanelNames.deck(id, DeckPart.LaneTag)]
+			local phrase = pieces[MixPanelNames.deck(id, DeckPart.PhraseCount)]
 			out.decks[id] = {
-				waveform = if wave ~= nil then wave.frame :: Frame else nil,
+				lane = if lane ~= nil then lane.frame :: Frame else nil,
 				overview = if over ~= nil then over.frame :: Frame else nil,
+				tag = if tag ~= nil then tag.label else nil,
+				count = if phrase ~= nil then phrase.label else nil,
 				cells = cells,
 			}
 		end
