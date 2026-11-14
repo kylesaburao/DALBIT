@@ -402,6 +402,33 @@ test("under a deck's speed the lock steers on the tempoed beat, the lag over the
 	eq(made, 1, "tempoed once for one heard")
 end)
 
+test(
+	"the tempoed beat follows one Heard table refilled each read (VenueHeard's), and is made again only on a change",
+	function()
+		local made = 0
+		local t, calls = tempo()
+		local plain = t.heard
+		t.heard = function(...)
+			made += 1
+			return plain(...)
+		end
+		local lock = NpcAnimLock.new(t)
+		local h = heard({ speed = 2 })
+		lock(track(LENGTH), rec({ name = "Shuffle" }), h)
+		lock(track(LENGTH), rec({ name = "Shuffle" }), h)
+		eq(made, 1, "the same fields: made once")
+		h.seconds = 40
+		lock(track(LENGTH), rec({ name = "Shuffle" }), h)
+		lock(track(LENGTH), rec({ name = "Shuffle" }), h)
+		eq(made, 2, "the seconds moved: made again, once")
+		eq(calls[3].seconds, 20, "the refilled seconds, over the speed")
+		h.speed = 4
+		lock(track(LENGTH), rec({ name = "Shuffle" }), h)
+		eq(made, 3, "the speed changed")
+		eq(calls[5].bpm, 512, "the new speed's tempo")
+	end
+)
+
 -- ---------------------------------------------------------------- NpcAnimBase
 local IDS = { Walk = 11, Run = 12, Idle = 13, Sit = 14 }
 local GAIT_CFG = {
