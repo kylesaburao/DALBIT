@@ -97,7 +97,7 @@ pub const MAP: &[Entry] = &[
     whole("seoul-facades/data/ceil.rle", FACADES),
     whole("seoul-facades/data/spec.sha256", FACADES),
     // The tables `game::junction`, `game::hall`, `game::ground::places` and `ground::interface` embed, each reached by
-    // the junction, hall, ground and interface programs and the full run: not yet narrowed.
+    // the junction, hall, ground and interface programs and the full run: tested whole.
     whole("seoul-facades/data/junction_pieces.json", FACADES),
     whole("seoul-facades/data/hall_pieces.json", FACADES),
     whole("seoul-facades/data/heads.json", FACADES),
