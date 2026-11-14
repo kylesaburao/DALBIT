@@ -44,7 +44,7 @@ local warnedNoBubbleConfig = false
 -- how long a staff bubble stays up: the place's BubbleChatConfiguration.BubbleDuration. Without the configuration the
 -- greeting has no window (0), with one warning
 local function bubbleLife(): number
-	local config = TextChatService:FindFirstChildOfClass("BubbleChatConfiguration")
+	local config = TextChatService:FindFirstChildOfClass(N.Class.BubbleChatConfiguration)
 	if config ~= nil then
 		return config.BubbleDuration
 	end
