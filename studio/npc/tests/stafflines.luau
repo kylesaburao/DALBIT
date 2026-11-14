@@ -167,6 +167,68 @@ test("a Hanmadang hype DJ's lines never name ECLIPSE; ECLIPSE keeps its own and 
 	truthy(table.find(eclipse, "Hands up, ECLIPSE") ~= nil, "ECLIPSE keeps its line")
 end)
 
+-- ---------------------------------------------------------------- greetings: one per line
+-- a greeter's say() goes through the rate limit as StaffSpeech's does (the test's own Gap and life)
+local LIFE = 15
+local function greeter()
+	local book = StaffLines.newBook()
+	local state = { seen = {}, upto = 0 }
+	local said = 0
+	local clock = 0
+	local function pass(near: { any }, now: number)
+		clock = now
+		StaffLines.greetNear(state, near, now, LIFE, function()
+			local ok = StaffLines.allow(book, "bartender", "floor", clock, CFG)
+			if ok then
+				said += 1
+			end
+			return ok
+		end)
+	end
+	return state, pass, function()
+		return said
+	end
+end
+
+test("greetings: two guests arriving together get one line", function()
+	local state, pass, count = greeter()
+	pass({ "a", "b" }, 100)
+	eq(count(), 1, "lines")
+	truthy(state.seen.a and state.seen.b, "both greeted")
+	pass({ "a", "b" }, 101)
+	eq(count(), 1, "lines after")
+end)
+
+test("greetings: a guest arriving while the bubble is up shares it", function()
+	local state, pass, count = greeter()
+	pass({ "a" }, 100)
+	pass({ "a", "b" }, 100 + CFG.Gap + 1)
+	eq(count(), 1, "lines")
+	truthy(state.seen.b, "b counts as greeted")
+	pass({ "a", "b" }, 100 + LIFE + 1)
+	eq(count(), 1, "lines once the bubble is gone and both stay")
+end)
+
+test("greetings: a guest returning after the bubble is gone is greeted again", function()
+	local state, pass, count = greeter()
+	pass({ "a" }, 100)
+	state.seen.a = nil -- walked out of reach
+	pass({ "a" }, 100 + LIFE + 1)
+	eq(count(), 2, "lines")
+end)
+
+test("greetings: the gap still holds, and a held-back guest is tried again", function()
+	local state, pass, count = greeter()
+	pass({ "a" }, 100)
+	state.upto = 0 -- the bubble is up no longer, the gap has not passed
+	pass({ "a", "b" }, 100 + CFG.Gap - 1)
+	eq(count(), 1, "lines inside the gap")
+	truthy(not state.seen.b, "b not marked")
+	pass({ "a", "b" }, 100 + CFG.Gap)
+	eq(count(), 2, "lines after the gap")
+	truthy(state.seen.b, "b greeted")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)
