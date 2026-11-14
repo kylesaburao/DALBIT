@@ -1297,3 +1297,8 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
    Found (dj-stadium): the disc that hides on the decks is DJ LINE (MixLineDisc.luau, by design); the DECKS disc stays,
    but with HudIcons' note, the same as DANCE's. The user, asked through dir1: "Own icon": the DECKS disc gets a
    turntable or deck glyph of its own, tested to differ from DANCE's, landing with the reopen prompt (75c200c4a).
+
+199. **Two HUD overlaps mb2 found** (the user, 2026-11-13: "Fix the two overlaps (Rec)"): the ON SHIFT bar overlaps
+     the open DANCE panel's top-left corner by about 17 by 39 capture px; and the lift HUD ignores `ViewportOverride`,
+     so it keeps its desktop size in phone-size captures. Smallest fixes, on Sonnet agents (the user, 2026-11-13: "UI
+     work goes to sonnet agents").
