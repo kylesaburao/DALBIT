@@ -114,4 +114,5 @@ Your final message each time you stop is your step report (`docs/BUILDER.md` "Re
 branches, test and gate results), what you wait on, any question, and the helpers and live-jobs lines. The
 director resumes you with SendMessage when it has an answer or the next step; carry on from your notes and the
 repo, not from memory alone. If your helpers are still running, wait for them (you're notified) before ending,
-unless the step report needs the director now.
+unless the step report needs the director now. A run takes one SubagentHandback; any later report in the same run
+goes by SendMessage to `main`, because a second hand-back is refused and never reaches the director.
