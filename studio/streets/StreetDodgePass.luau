@@ -129,7 +129,10 @@ function StreetDodgePass.new(st: StreetState.State): Pass
 	end
 
 	local function pass(now: number)
-		local ok, err = pcall(run, now)
+		local ok, err = pcall(function(): unknown
+			run(now)
+			return nil
+		end)
 		if not ok then
 			warn("Streets: the sky car pass failed: " .. tostring(err))
 			for _, list in { st.walkers, st.guests } do
