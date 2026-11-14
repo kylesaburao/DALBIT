@@ -19,7 +19,7 @@
 -- isn't in the folder, and one walking in plays no dance, so neither is held. Each frame (RunService.Stepped, after the
 -- Animator has written the joints' Transform) a dancer whose dance still plays has its Root joint's Transform lowered by
 -- the dip. A scan's dancers and venue change together, so a crossing never lays one venue's beat on another's bodies.
--- A venue's pieces are built on first use in a spawned setup (VenueSets). Its track's bpm is its Configuration's
+-- A venue's pieces are VenueHeard's, built on first use in a spawned setup (VenueSets). Its track's bpm is its Configuration's
 -- Tempo_<key> (Kit.Emotes' TempoPrefix), its downbeat the first cue of CueMap_<key> (CueMapPrefix), its key and time
 -- VenueMusic.song's (DanceTempo.track's on its house AudioPlayer, or while a player DJ holds the venue's music the deck
 -- on air's key and TimePosition; the dip is a beat's phase, so the deck's PlaybackSpeed changes nothing). A hyped track
@@ -37,34 +37,22 @@ local N = require("./ClubClientNames")
 local DanceTempo = require("./DanceTempo")
 -- the generated beats table (studio/anim/build_anims.py), typed as DanceTempo reads it
 local DanceBeats: { [string]: DanceTempo.Beat } = require("./DanceBeats")
-local ClubBeatPlace = require("./ClubBeatPlace")
-local ClubMusic = require("./ClubMusic")
 local ClubWarn = require("./ClubWarn")
+local VenueHeard = require("./VenueHeard")
 local VenueHere = require("./VenueHere")
-local VenueMusic = require("./VenueMusic")
 local VenueNames = require("./VenueNames")
 local VenueSets = require("./VenueSets")
-local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local C, CLASS, BODY = N.Config, N.Class, N.Character
 local warnOnce = ClubWarn.new(script.Name, warn)
 
 local player = Players.LocalPlayer
 local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
-local playerFolder = ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer)
-local emotes = playerFolder:WaitForChild(N.Inst.Emotes) -- Kit.Emotes, published
--- required once its folder has arrived (a string require does not wait for replication)
-local DancePlay = require("../DalbitPlayer/DancePlay")
 -- an attribute of ReplicatedStorage.ClubLife: any, as attributes are (numbers, strings, vectors by name)
 local function cfg(name: string): any
 	return life:GetAttribute(name)
 end
 
-local TEMPO_PREFIX: string = emotes:GetAttribute(N.Emotes.TempoPrefix)
-local CUE_PREFIX: string = emotes:GetAttribute(N.Emotes.CueMapPrefix)
-local eventOn = DancePlay.eventOf(life)
--- DalbitSky has arrived: eventOf has required from it
-local VenueCrowdRules = require("../DalbitSky/VenueCrowdRules")
 -- everything this script connects, cleaned when it goes
 local scope = Scope.new()
 
@@ -78,53 +66,11 @@ for name in DanceBeats do
 end
 
 -- one venue's pieces (the header's)
-type Venue = {
-	id: string,
-	config: Configuration,
-	song: ClubMusic.Song,
-	grid: ((key: string?) -> DanceTempo.Grid?)?,
-	hyped: (key: string) -> boolean,
-	downbeats: { [string]: number }, -- each track's first downbeat, parsed once
-}
+type Venue = VenueHeard.Venue
 
--- whether a key is in the venue's hyped set, by the header's rule
-local function hypedOf(id: string): (key: string) -> boolean
-	if id == VenueNames.Default then
-		return function(key: string): boolean
-			return DanceTempo.hyped(eventOn(), key)
-		end
-	end
-	local hard = VenueSets.hardOf(Kit.ShowVenues[id], Kit.Sound.Party)
-	local attribute = VenueCrowdRules.eventAttribute(Kit.ShowCrowd, id)
-	return function(key: string): boolean
-		return DanceTempo.hyped(VenueSets.eventOf(ReplicatedStorage, Kit.ShowCrowd, attribute, warnOnce), key, hard)
-	end
-end
-
--- builds a venue's pieces (its source and music may wait, so VenueSets runs it in its own thread)
-local function buildVenue(id: string): Venue
-	local config = VenueHere.config(id)
-	if config == nil then
-		error("its Configuration has not arrived")
-	end
-	local ok, source = pcall(ClubBeatPlace.source, id)
-	if not ok then
-		warnOnce("no shared beat source, so the bounce keeps the cue map's grid", id .. ": " .. tostring(source))
-	end
-	return {
-		id = id,
-		config = config,
-		song = VenueMusic.song(id, scope, warnOnce),
-		grid = if ok
-			then DanceTempo.grids(source, function(): boolean
-				return config:GetAttribute(C.ShowBeatDancers) == true
-			end, warnOnce)
-			else nil,
-		hyped = hypedOf(id),
-		downbeats = {},
-	}
-end
-local venues = VenueSets.new(buildVenue, function(fn: () -> ())
+local venues = VenueSets.new(function(id: string): Venue
+	return VenueHeard.build(id, scope, warnOnce)
+end, function(fn: () -> ())
 	task.spawn(fn)
 end, warnOnce, "the venue's pieces failed to build: no bounce there")
 
@@ -213,18 +159,6 @@ task.spawn(function()
 	end
 end)
 
--- the track's first downbeat in the venue, parsed once per track
-local function downbeatOf(v: Venue, key: string): number
-	local known = v.downbeats[key]
-	if known ~= nil then
-		return known
-	end
-	local map = v.config:GetAttribute(CUE_PREFIX .. key)
-	local downbeat = DanceTempo.downbeat(if type(map) == "string" then map else nil)
-	v.downbeats[key] = downbeat
-	return downbeat
-end
-
 -- lowers the dancer's Root joint by dip studs, over what the Animator wrote this frame
 local function lower(d: Dancer, dip: number)
 	local motor, constraint = d.motor, d.constraint
@@ -241,18 +175,18 @@ local stepped = RunService.Stepped:Connect(function()
 	if v == nil or #dancers == 0 or (calm ~= nil and player:GetAttribute(calm) == true) then
 		return
 	end
-	local audio, key, seconds = v.song()
-	if audio == nil then
+	local heard, why = VenueHeard.read(v)
+	if heard == nil then
 		-- ECLIPSE's streams in with its Rig, and its dancers with it
-		if v.id ~= VenueNames.Default then
+		if why == VenueHeard.Why.NoAudio and v.id ~= VenueNames.Default then
 			warnOnce("no AudioPlayer streamed in: no bounce", v.id)
 		end
 		return
 	end
-	if key == nil or seconds == nil or not v.hyped(key) then
+	if not heard.hyped then
 		return
 	end
-	local grid = if v.grid ~= nil then v.grid(key) else nil
+	local key, seconds, grid = heard.key, heard.seconds, heard.grid
 	if grid ~= nil then
 		local beats = grid.at(seconds)
 		if beats == nil then
@@ -269,12 +203,12 @@ local stepped = RunService.Stepped:Connect(function()
 		end
 		return
 	end
-	local bpm = v.config:GetAttribute(TEMPO_PREFIX .. key)
-	if type(bpm) ~= "number" then
+	local bpm = heard.bpm
+	if bpm == nil then
 		warnOnce("no Tempo attribute for a hyped track: no bounce", key)
 		return
 	end
-	local downbeat = downbeatOf(v, key)
+	local downbeat = heard.downbeat
 	for _, d in dancers do
 		if d.track.IsPlaying and d.joint.Parent ~= nil then
 			local dip = DanceTempo.dip(d.name, bpm, seconds, downbeat)
