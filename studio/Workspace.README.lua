@@ -8867,7 +8867,12 @@ Files          studio/context: seoul_towers.py (the section, footprints,
                _rows and _layout (.py); the v2 lobby's
                seoul_towers_lobby_design, _plan and _checks, and its foot
                ring's seoul_towers_ring and _ring_plan (.py). Generated:
-               SeoulPlanTowers (pages SeoulPlanTowers1 and 2). Constructors:
+               SeoulPlanTowers, by the Rust towers tool (pages
+               SeoulPlanTowers1 to 26, one per fixed element group in
+               tools/rs/seoul-facades/src/page/groups.rs; each page numbers
+               its own rows and Strings, and the section module's join
+               rebases them, so a change rewrites only its own page).
+               Constructors:
                SeoulTowers.luau (reads SeoulPlan.Towers, marks the runs
                through SeoulShow) and SeoulTowersFacade.luau (the facade rows
                from the compact Facade table). Tests:

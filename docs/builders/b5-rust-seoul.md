@@ -7,6 +7,12 @@ file at each step end and before the director stops or compacts. The lifts, sky 
 `b5.md`; the brief 46 lasers record is `b5-lasers.md`.
 
 ## Live state (2026-11-12, handover: the user replaced b5 for context size; the next b5 starts here)
+- **2026-11-14 (b6, brief 62 item 7a, with the director's OK while b5 isn't running):** b6 changed two b5 crates for
+  local row numbering. luaupage gains `rejoin.rs` (the page-local join: `Spec`, `Shift`, `rejoin`, `join_strings`,
+  `anchor`, the fixed Luau join text) and the `Expr` variants `Rejoin`, `JoinStrings` and `Anchor`; it still reads the
+  old `join` format. seoul-core gains `assemble/columns.rs` (each list's ref and string columns, from the schema) and
+  `assemble/grouped.rs` (`Assembly::write_grouped`), `Numbering::with_links` and the grouped headers. Only Towers uses
+  the grouped path; Site and Below write as before.
 - **2026-11-13 (the next b5, brief 66 answer 25):** the post-move pass gave b5 one item, the kit general loop case:
   option A landed (main 2f7f0ad75; see "Open"), B and replay narrowing parked. b5's word on the MOONLIGHT turn 3 backups
   (SeoulGraft_turn3_Towers, Building_turn3): delete them at the next released MOONLIGHT turn (the gates passed and the
