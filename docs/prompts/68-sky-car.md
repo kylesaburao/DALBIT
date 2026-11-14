@@ -349,3 +349,13 @@ flight, because the server's per-part moves reach a client split across frames (
     colliding union in item 96 uses `CollisionFidelity` PreciseConvexDecomposition, and plain parts collide as their
     own shapes. `CollisionFidelity` can only be set in Edit, not by a game script, so the template's Build sets it.
     That means a template rebuild in MOONLIGHT (`DalbitSkyCarTemplate`), on a MOONLIGHT turn the director releases.
+    - **Item 93's cause and fix** (sky-car's diagnosis, 2026-11-13). The Seat is the cushion, a Cylinder Seat, and
+      standing it upright turns its up sideways, so a sitter sits sideways and faces along the counter. It is not
+      placed wrong. The fix: each stool gets an upright invisible Block Seat facing the counter, and the leather
+      cylinder becomes decor. The user, on moving the stools: "Move closer (Rec)". Each stool moves about 0.7 studs
+      toward the counter, so the cushion's edge sits at the foot rail, which changes the accepted bays page by the
+      user's word. It is a Towers rebuild in the same MOONLIGHT turn as item 97.
+    - **Item 95's fix** (sky-car's diagnosis): `LifeSpeech.greetStep` re-greets a guest who arrived during the 6 s
+      speaker gap. A greeter starts no new greeting while its last bubble is up, and a guest who arrives in that window
+      counts as greeted. This applies to every posted greeter. It is a runtime change in `studio/npc`, made by sky-car,
+      since no builder holds that area now.
