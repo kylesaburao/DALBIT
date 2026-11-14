@@ -36,6 +36,8 @@ tells you to reach a safe point and update the file; a new builder then takes yo
   detail, judging a built result against its design), start a `general-purpose` design subagent with
   `model: "fable"`, briefed with the design question, the spec and the sources, and keep its conclusions. Sonnet stays
   for playtests, studio reads and plan judges.
+- **UI work goes to Sonnet** (the user, 2026-11-13: "UI work goes to sonnet agents"): every agent doing HUD, panel or
+  screen work (its `implementer`s, capture runs and fix rounds) runs with `model: "sonnet"`.
 - You orchestrate; keep your own context lean. Delegate with the Agent tool:
   - every code change to a new `implementer` subagent, one per sub-task, briefed with the scope, worktree and
     branch, the files it owns and the contract;
