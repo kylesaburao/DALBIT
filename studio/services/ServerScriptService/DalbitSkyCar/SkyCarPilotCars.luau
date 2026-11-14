@@ -2,7 +2,7 @@
 -- The player cars' shared state on the server (brief 69; docs/ops/architecture.md P6): the registry SkyCarPilots keeps
 -- and each player car's record, made once by SkyCarPilotServer and handed to its parts. Each field names its one writer.
 --   SkyCarPilotCars.new(folder, template) -> State
---   SkyCarPilotCars.add(state, id, owner, built) -> PilotCar   a record for a built car, its Owner attribute written
+--   SkyCarPilotCars.add(state, id, owner, built) -> PilotCar   a record for a built car, its Owner and Tail attributes written
 --   SkyCarPilotCars.passengers(car) -> number   the players aboard besides the pilot (SkyCarPilots' "riders")
 --   SkyCarPilotCars.aboard(car) -> { Humanoid }   everyone seated, pilot included
 --   SkyCarPilotCars.of(state, model) -> PilotCar?   the record of a car Model
@@ -28,6 +28,7 @@
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotCars. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotCars.luau.
 local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
+local SkyCarNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
 local SkyCarPath = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPath")
 local SkyCarPilotNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilotNames")
 local SkyCarPilots = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilots")
@@ -134,6 +135,8 @@ function SkyCarPilotCars.add(state: State, id: number, owner: number, built: Sky
 		restLook = SkyCarVec.new(look.X, 0, look.Z),
 	}
 	built.model:SetAttribute(SkyCarPilotNames.Attr.Owner, owner)
+	-- no pilot yet: the tail at the last end (SkyCarPilotBoard writes the pilot's own on sitting)
+	built.model:SetAttribute(SkyCarPilotNames.Attr.Tail, SkyCarNames.thrusterEnd(#SkyCarNames.Part.Cruise))
 	state.cars[id] = car
 	return car
 end

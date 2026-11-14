@@ -29,7 +29,7 @@
 --     a passenger leaving up high (not low by the server's ray), alive, while nobody sets them out, is sat again in that
 --     seat (item 18: the seats stay locked up high);
 --   - whoever sits is made massless; the owner sitting in car.pilotSeat while the car is Piloted takes the controls
---     (SkyCarBuild.setMode Piloted, then setPilot; Outside cleared); anyone else sitting while a pilot flies refreshes
+--     (SkyCarBuild.setMode Piloted, then setPilot; Outside cleared; Tail written, the end of the pilot's bench); anyone else sitting while a pilot flies refreshes
 --     the pilot's network ownership (setPilot again);
 --   - then Riders with the passengers aboard (the reserve runs only empty, item 11).
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotBoard. Mirror of
@@ -223,6 +223,7 @@ local function sat(glue: Glue, car: PilotCar, i: number, h: Humanoid)
 		car.flight = nil -- a sink under way ends: the pilot flies the car
 		SkyCarPilotBoard.settle(glue, car)
 		car.model:SetAttribute(ATTR.Outside, nil)
+		car.model:SetAttribute(ATTR.Tail, SkyCarPilotPlace.tailEnd(i, C.SeatsPerBench))
 		SkyCarBuild.setMode(car.built, SkyCarBuild.Mode.Piloted)
 		SkyCarBuild.setPilot(car.built, player)
 	elseif flying then

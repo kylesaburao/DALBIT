@@ -32,6 +32,9 @@
 --   SkyCarPilotPlace.spotPad(at, away, cfg) -> Pad   a pad at a ground point at, facing out along away, climb
 --       cfg.Climb (a sky car pad's own climb when it has none)
 --   SkyCarPilotPlace.centres(seats, perBench) -> { number }   each bench's centre seat (item 29: the pilot's), by index
+--   SkyCarPilotPlace.tailEnd(seat, perBench) -> number   the end the bench of seat (1-based) is at, as
+--       SkyCarNames.thrusterEnd gives it: the first bench's seats +1 (end A), the next bench's -1 (end B); the end of the
+--       car behind the pilot, where the plate and tail lamps are
 --   SkyCarPilotPlace.pilotSeat(seats, taken, centres, at) -> number?
 --       the free centre seat nearest at (the bench the pilot boards, item 29 as clarified); nil when both are taken
 --   SkyCarPilotPlace.passengerSeat(taken, centres, i) -> boolean
@@ -184,6 +187,10 @@ function SkyCarPilotPlace.centres(seats: number, perBench: number): { number }
 		table.insert(out, first + mid)
 	end
 	return out
+end
+
+function SkyCarPilotPlace.tailEnd(seat: number, perBench: number): number
+	return SkyCarNames.thrusterEnd(math.ceil(seat / perBench))
 end
 
 function SkyCarPilotPlace.pilotSeat(seats: { Vec }, taken: { [number]: boolean }, centres: { number }, at: Vec): number?
