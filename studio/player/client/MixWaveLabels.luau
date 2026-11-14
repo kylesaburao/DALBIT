@@ -175,9 +175,9 @@ local function updateStatus(self: Labels, box: MixStripMarks.Box, word: string)
 	local crescent = if empty then Chip.EdgeH else 0
 	putRect(self, status, box.x + crescent, box.y, box.w - crescent, box.h, box.visible)
 	self.ring.Enabled = box.visible and not empty
-	local plate = if box.visible and not empty then HudLook.number(Name.PlateSolidTransparency) else 1
-	if status.label.BackgroundTransparency ~= plate then
-		status.label.BackgroundTransparency = plate
+	local fill = if box.visible and not empty then HudLook.number(Name.PlateSolidTransparency) else 1
+	if status.label.BackgroundTransparency ~= fill then
+		status.label.BackgroundTransparency = fill
 	end
 	if word ~= "" then
 		setWords(status.label, word)

@@ -365,7 +365,7 @@ function MixWaveLane.style(lane: Lane, profile: MixStripConfig.Profile, scale: n
 		-- from deck A's clip foot to this lane's clip top: A's ring, the seam and this ring
 		local ring = HudLook.number(Name.RingWidth)
 		local height = MixStripConfig.Seam * scale + 2 * ring
-		bridge.Size = UDim2.new(0, Line.Playhead + 2 * Line.Halo, 0, height)
+		bridge.Size = UDim2.fromOffset(Line.Playhead + 2 * Line.Halo, height)
 		bridge.Position = UDim2.new(Wave.PlayheadShare, ring * (1 - 2 * Wave.PlayheadShare), 0, -(height - ring))
 	end
 	hideAll(lane.ticks)
