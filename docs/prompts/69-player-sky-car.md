@@ -139,3 +139,12 @@ Round 11 (2026-11-13; the boards' first round raised these):
     riders are aboard.
 - The boards' question 7, a marker for a car summoned while indoors, is item 9's on-screen marker. The world marker
   can reuse the house's YOUR TABLE marker.
+
+Round 12 (2026-11-13; the boards' review, canvas https://claude.ai/artifact/JBj3aoGzidRSQi7Jsh549s, boards on
+sky-car-69-boards 510f35110):
+
+53. **A greyed EXIT up high:** "Only on press". It looks greyed, and pressing it flashes TOO HIGH, with no standing line.
+54. **The boards:** "Remove UP/DOWN/BOOST from the HUD", then "Keep the buttons for couch control, but remove for
+    desktop" ("couch" read as touch). Touch keeps the UP, DOWN and BOOST buttons. The desktop HUD drops the UP, DOWN
+    and BOOST key caps, though the keys themselves (E, Q, Shift) still work. The boards are redrawn with this before
+    acceptance.
