@@ -4,6 +4,7 @@
 -- It prints one line per test and the totals; it exits with an error when a test fails. The synthetic track has a beat every
 -- 0.5 s and flat curves; the real tracks are the club's HallTrackData.
 local HallTrackData = require("../../../../club/client/HallTrackData")
+local ShowTrackData = require("../../../../club/client/Show/TrackData")
 local MixBeat = require("../MixBeat")
 local MixConfig = require("../MixConfig")
 local MixJudge = require("../MixJudge")
@@ -419,6 +420,21 @@ test("lane marks: the cue, the loop span and the hot cues as shares of the track
 	expect(none.cue ~= nil and near(none.cue, 0) and none.loop == nil and #none.hots == 0, "outside marks drawn")
 	expect(MixWaveRules.laneMarks({ cue = 5, hotCues = {}, loop = nil }, 0).cue == nil, "a track with no length marks")
 end)
+
+test(
+	"every analysed track of the hall and the shows loads in MixWave: readable, with a profile and phrase starts",
+	function()
+		for _, data in { HallTrackData, ShowTrackData } do
+			for key, analysis in data :: { [string]: any } do
+				local curves = analysis.curves
+				local track = MixBeat.track(analysis, curves.rms, curves.bass, curves.mid, curves.high)
+				expect(MixBeat.check(track) == nil, `track {key} is unreadable`)
+				expect(MixWaveRules.profile(track, analysis.duration).hop > 0, `track {key} has no hop`)
+				expect(#MixBeat.phraseStarts(track, 4) > 0, `track {key} has no phrase starts`)
+			end
+		end
+	end
+)
 
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then

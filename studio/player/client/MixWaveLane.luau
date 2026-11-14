@@ -39,11 +39,6 @@ local Wave = MixConfig.Wave
 local OPAQUE, HALF, FULL = 0, 0.5, 1
 -- the draw order in a lane, bottom to top
 local Layer = table.freeze({ Low = 1, Mid = 2, High = 3, Marks = 5, Head = 6, Labels = 7 })
-local RING_OF = table.freeze({
-	[MixStripState.Ring.Air] = HudText.RingRole.Lit,
-	[MixStripState.Ring.Mix] = HudText.RingRole.Rest,
-	[MixStripState.Ring.Empty] = HudText.RingRole.Disabled,
-})
 
 export type Make = {
 	created: { Instance },
@@ -450,7 +445,7 @@ function MixWaveLane.show(lane: Lane, state: MixStripState.Lane)
 		return
 	end
 	lane.shown = key
-	HudText.ringRole(lane.ring, RING_OF[state.ring])
+	HudText.ringRole(lane.ring, MixStripState.RingRole[state.ring])
 	fadeTo(lane, if state.paused then 1 - MixStripConfig.Line.PausedFade else OPAQUE)
 	setVisible(lane.bars, not state.empty)
 	setVisible(lane.scrolling, not state.empty)

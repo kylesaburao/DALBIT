@@ -208,7 +208,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	local scale = 1
 	local warned: { [string]: boolean } = {}
 	local ringRole = HudText.RingRole
-	local unavailable: { [string]: boolean } = {} -- a jog on a deck another player holds (a B2B partner's)
+	local unavailable: { [string]: boolean } = {} -- a jog on a deck another player holds (a B2B partner's); a jump arrow at its track's end
 	local held: { [string]: boolean } = {} -- a pad pressed now (view.holdPad)
 	local longPress: { [string]: boolean } = {} -- the press is a touch, whose long press clears
 	local padInfo: { [string]: PadInfo } = {} -- each pad's cue and its deck's play, at the last render

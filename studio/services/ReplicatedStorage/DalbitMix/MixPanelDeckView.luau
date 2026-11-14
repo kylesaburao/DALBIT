@@ -16,7 +16,7 @@
 --                                            pads and every control but LOAD, TOOLS and BACK (the jog and tempo are the deck's; MixPanelAccess also refuses TOOLS while the page is closed)
 --   jumpBlocked(part, position, duration) -> boolean   whether a jump arrow (JumpBack, JumpFwd) has nowhere to go: the
 --                                            playhead is at the start (back) or the end (forward) of the loaded track; false for any
---                                            other part, and while the length is unknown (no track: emptyBlocks says so)
+--                                            other part; JumpFwd is never blocked while the length is unknown (no track: emptyBlocks says so)
 -- Types: State, Outcome. Tested by tests/mix_panel_deck_view.luau.
 local MixGridRules = require("./MixGridRules")
 local MixNames = require("./MixNames")
