@@ -15,6 +15,7 @@ local MixPanelNames = require("../MixPanelNames")
 local MixPanelPieces = require("../MixPanelPieces")
 local MixPanelText = require("../../../../player/client/MixPanelText")
 local MixVenueNames = require("../MixVenueNames")
+local MixWaveRules = require("../MixWaveRules")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
 local Tab, Mode, InputKind, Kind = MixPanelNames.Tab, MixPanelNames.Mode, MixPanelNames.InputKind, MixPanelNames.Kind
@@ -335,6 +336,18 @@ test("lanes: the full panel and the mixer tab tag both lanes, and the phase row 
 		local meter = r.elements[Element.PhaseMeter]
 		expect(a ~= nil and b ~= nil and a.text == Deck.A and b.text == Deck.B, `{r.mode}: the phase row is untagged`)
 		expect(a.rect.y < b.rect.y and a.rect.y >= meter.rect.y - EPS, `{r.mode}: A is not over B by the meter`)
+		-- the tags sit on the meter's two rows (MixWaveRules.Look.PhaseGapPixels apart), one row pitch from each other
+		local gap = MixWaveRules.Look.PhaseGapPixels * r.scale
+		local rowH = (meter.rect.h - gap) / 2
+		expect(
+			math.abs(a.rect.h - rowH) < EPS and math.abs(b.rect.h - rowH) < EPS,
+			`{r.mode}: a phase tag is not a row tall`
+		)
+		expect(
+			math.abs(b.rect.y - a.rect.y - (rowH + gap)) < EPS,
+			`{r.mode}: the phase tags are {b.rect.y - a.rect.y} apart, not a meter row pitch`
+		)
+		expect(math.abs(a.rect.y - meter.rect.y) < EPS, `{r.mode}: tag A is not level with the meter's top row`)
 	end
 end)
 
