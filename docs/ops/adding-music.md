@@ -42,15 +42,15 @@ a `Kit.Sound.Playlists` key; `Hard`, a `Kit.Sound.Party` key), ECLIPSE's first a
 (`studio/club/client/VenueLists.luau`), so a new venue's tracks join by its Kit entry alone.
 
 The path: the asset in `Kit.Sound.Assets` and its key on its list (section 2), then one command on this machine and
-the band logger in TestPlace2. The tools are `docs/detail-notes/show-control/tools/register_songs.py` (the command),
-`track_analysis.py` beside it (which the command runs; to regenerate by hand, run its Rust port from the repo root:
-`cargo run -q --release --manifest-path tools/rs/Cargo.toml -p trackanalysis -- docs/detail-notes/eclipse-cues/bands
-docs/detail-notes/eclipse-cues/hall-bands`, whose outputs are the same byte for byte; the tools' README,
-"track_analysis.py"), and `docs/detail-notes/eclipse-cues/tools/` (`recv.py`, `log_relay.server.luau`,
-`log_tracks.client.luau`), each with a header on how it runs.
+the band logger in TestPlace2. The tools are the Rust `registersongs` crate (`tools/rs/registersongs`, the command: `cargo run -q --release
+--manifest-path tools/rs/Cargo.toml -p registersongs -- [--port N] [--dry-run]`), the Rust `trackanalysis` crate
+(`tools/rs/trackanalysis`, which the command runs; to regenerate by hand, run it from the repo root: `cargo run -q
+--release --manifest-path tools/rs/Cargo.toml -p trackanalysis -- docs/detail-notes/eclipse-cues/bands
+docs/detail-notes/eclipse-cues/hall-bands`; the tools' README, "trackanalysis"), and
+`docs/detail-notes/eclipse-cues/tools/` (`recv.py`, `log_relay.server.luau`, `log_tracks.client.luau`), each with a header on how it runs.
 
 1. **Check what will be logged**, from the repo root:
-   `python3 -I docs/detail-notes/show-control/tools/register_songs.py --dry-run`. It prints every show venue key with no
+   `cargo run -q --release --manifest-path tools/rs/Cargo.toml -p registersongs -- --dry-run`. It prints every show venue key with no
    data in TrackData (the logger's default keys) and the groups of three that makes.
 2. **Start the command**: the same line without `--dry-run`. It runs `recv.py` into a new scratch folder and waits
    for the logger.

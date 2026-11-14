@@ -1,5 +1,4 @@
-//! The beat: tempo, local beats, the drifting grid, the knots and their agreement (track_analysis.py `tempo`, `comb`,
-//! `local_beats`, `median`, `period_at`, `grid_shapes`, `beat_knots`, `knot_index`, `beat_agreement`).
+//! The beat: tempo, local beats, the drifting grid, the knots and their agreement.
 
 use crate::consts::{
     DRIFT_CLEAR, GRID, LOCAL_CONTRAST, LOCAL_MEDIAN, LOCAL_STEP, PHASE_STEP, PHASE_TOL, SECONDS, TEMPO_STEP,

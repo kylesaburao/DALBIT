@@ -2,7 +2,7 @@
 //! hallkeys.luau), run the way `studio/gates/luau_bundle.py` runs a test: the printer wrapped as a function of its
 //! sources (Kit's chunk, as `studio/gates/kit_source.py` writes it, and the stubs' host), each a Luau long string, in a
 //! private copy of the repo's top folder the printer is under, so its relative requires resolve as in the repo; then
-//! `luau` on it. Each constant is the Python's under its name (`tests/drift.rs` holds them to it).
+//! `luau` on it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -31,7 +31,7 @@ const INLINE_FORM: &str = "(function()\n{}\nend)()";
 const LUAU_EXT: &str = ".luau";
 /// The placeholder in kit's REQUIRE_FORM and in INLINE_FORM.
 const PLACEHOLDER: &str = "{}";
-/// The prefix of each line a printer prints per key (track_analysis.py:106, venuekeys.luau's KEY_PREFIX).
+/// The prefix of each line a printer prints per key (venuekeys.luau's KEY_PREFIX).
 pub const KEY_PREFIX: &str = "key ";
 
 /// A source a printer takes as one of its `...` values.
@@ -50,16 +50,16 @@ pub struct Printer {
     pub sources: [Source; 2],
 }
 
-/// The stubs' host every printer loads Kit behind (track_analysis.py:100).
+/// The stubs' host every printer loads Kit behind.
 const STUBS_HOST: Source = Source::File("studio/npc/tests/kit.luau");
 
-/// Every show venue's track keys in VenueLists' order (track_analysis.py:100).
+/// Every show venue's track keys in VenueLists' order.
 pub const VENUE_KEYS: Printer = Printer {
     test: "studio/club/tests/show/venuekeys.luau",
     sources: [Source::Kit, STUBS_HOST],
 };
 
-/// The hall's Dj zone track keys (track_analysis.py:102).
+/// The hall's Dj zone track keys.
 pub const HALL_KEYS: Printer = Printer {
     test: "studio/club/tests/show/hallkeys.luau",
     sources: [Source::Kit, STUBS_HOST],

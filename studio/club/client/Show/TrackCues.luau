@@ -67,7 +67,7 @@ export type CueParams = {
 	-- the most peak drops a track has: the cue maps' peak count (Kit.ClubLife.CuePeaks)
 	peakMax: number,
 	-- energy share a burst's rise reaches at least: the cue-map picker's step (tools/pick.py STEP, a level ratio,
-	-- converted to the energy curve's dB scale as track_analysis.py's STEP_DB over its ENERGY_SPAN_DB)
+	-- converted to the energy curve's dB scale as trackanalysis's consts::step_db() over its ENERGY_SPAN_DB)
 	burstRise: number,
 	-- seconds each side of a burst the rise compares: the picker's step windows (tools/pick.py WIN, its far end)
 	burstWindow: number,
