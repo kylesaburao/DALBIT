@@ -544,8 +544,8 @@ function Crowd.free(self: Crowd): { Npc }
 	return out
 end
 
--- hold npc in a moment or pair playing name until untilT, lag (seconds) behind the beat; with the clients playing the
--- moves, its move after a wait of delay real seconds (a pair's turn), held that much longer
+-- hold npc in a moment or pair playing name until untilT, lag (seconds) behind the beat; its move after a wait of delay
+-- real seconds (a pair's turn), held that much longer
 function Crowd.hold(
 	self: Crowd,
 	npc: Npc,
