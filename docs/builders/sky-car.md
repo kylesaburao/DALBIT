@@ -11,8 +11,14 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
   fly-in replacement, reserve, send-away, owner leaves, item 59, goals, SkyCarCabin and the FlightTime attribute
   (08ff75f7d); the screens (07499c2a8); the staff rows, item 60, plus the toast-stack Pilot claim (0ac712264). The
   user's rulings on the board differences are brief 69 items 60-63.
-- In progress: one TestPlace2 Play at 0ac712264 (Sonnet `playtest`, with a scripted passenger), then the reviewer
-  checks the screens against the accepted boards (sky-car-69-boards, KeyCap fix 00ceac4b5).
+- Fixes since the first MOONLIGHT Play, all on main: the remote renamed SkyCarPilotEvent (e97ab50a5); the
+  replacement waits for a clear pad and FLY/RIDE return after a sink (32ea06462); pilot input without PlayerModule,
+  i.e. keys and stick through CAS and touch through Humanoid.MoveDirection (6b2a9f0b4); the reviewer's 17 board
+  differences (8dcbc649e, review docs/reviews/69-screens-vs-boards.md, rulings items 65-67); EdgeSlot specs (0bd2d25e3).
+- In progress: the last MOONLIGHT Play. At 0bd2d25e3 the size compare and FLY visibility passed. Still to run (a
+  locked screen blocked it): flight, the roof wedge (drive out of the covered bay), the replacement, item 59, summon,
+  send-away, the staff guard, TOO HIGH with the toast, touch, desktop and phone captures; then the reviewer judges
+  the captures against the boards.
 - Not started: item 24's tail plate and items 36-37's lamps (a separate later turn with its own note).
 
 ## Live on main (brief 68)
@@ -26,9 +32,6 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
   set-onto-place fallback. Cause (from skycar_pieces.json): her post sits in a slot about 1.7 studs wide between the
   counter's back (x 172.1) and the fridge glass (x 173.84), and the path agent needs 4 (Kit.House.AgentRadius 2). Item 93
   narrowed the stool-to-counter gap from 1.45 to 0.8 studs; neither was ever passable.
-- `SkyCarPilotInput` reads PlayerModule's ControlModule for the stick; mb2 found PlayerModule absent in a TestPlace
-  Play (2026-11-14). Check it in brief 69's Play; if absent, read the stick another way (mb2's DJ hold uses a
-  ContextActionService sink).
 - Kit.SkyCar.HoverHigh is unused after item 94. Cut the server's per-frame writes in flight. The server's hover snaps
   at the first park after landing (levels aren't stepped in flight). Stale comments: SkyCarTrips header lines 16-17,
   Kit's SinkTime and BoardReach answer-15 notes. `docs/detail-notes/68/bays/check.js` uses the old stool edge 166.6
