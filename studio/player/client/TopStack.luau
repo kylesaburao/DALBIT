@@ -4,10 +4,13 @@
 -- the top of the screen (the ON SHIFT pill, the FIRST NIGHT row, and under them the passing work line) and the Left column of
 -- cards with buttons at the left edge under the hall chat window (the DJ line's cards; brief 61 item 149). A HUD claims a
 -- slot with its row; the row's top is worked out by TopStackRules in its slot's column (the controls from the shown controls
--- above them, so a passing message never moves one; the messages under the controls) and re-worked when any claimed row's
+-- above them, so a passing message never moves one; the messages under the controls). The Top column is one block, which
+-- TopStack claims in HudToastStack.shared() (HudToastStack.Name.Status: as wide as the widest shown row, as tall as the rows
+-- stacked, the lowest of the top stack, so it never overlaps the staff banner, the pilot's pill or the MOON toast); its rows
+-- stand from the box the stack gives it, and wait hidden in their holders while the stack has no room for it. The tops are re-worked when any claimed row's
 -- Visible or AbsoluteSize changes, or the chat's boxes or the window's Enabled do, or GuiService's TopbarInset does, and once
 -- CHAT_SETTLE_SECONDS after the client starts (the chat lays itself out after the HUD). The Top column starts at
--- TopStackRules.firstTop; the Left column at LeftStackRules.firstTop under the chat, whose box is LeftStackRules.chatBox of
+-- the block's box; the Left column at LeftStackRules.firstTop under the chat, whose box is LeftStackRules.chatBox of
 -- TextChatService's ChatWindowConfiguration (the message list) and ChatInputBarConfiguration (the input bar), each's
 -- AbsolutePosition and AbsoluteSize made relative to the row's GUI as EdgeBox.read does, and StarterGui's ChatActive core
 -- value (pcall: unread keeps the box). With no box (a missing, disabled or unsized configuration, chat collapsed) the cards
@@ -37,6 +40,8 @@ local TextChatService = game:GetService("TextChatService")
 
 local Scope = require("../DalbitShared/Scope")
 local HudLook = require("./HudLook")
+local HudToastStack = require("./HudToastStack")
+local HudToastStackHost = require("./HudToastStackHost")
 local HudViewport = require("./HudViewport")
 local LeftStackRules = require("./LeftStackRules")
 local SettingsRules = require("./SettingsRules")
@@ -72,14 +77,9 @@ local chatConnections: { RBXScriptConnection } = {} -- its watch, ended when it 
 local barWatched: ChatInputBarConfiguration? = nil -- the chat's input bar whose changes restack
 local barConnections: { RBXScriptConnection } = {} -- its watch, ended when it leaves TextChatService
 
-local function spacing(): TopStackRules.Spacing
-	local N = HudLook.Name
-	return {
-		ScreenMargin = HudLook.number(N.ScreenMargin),
-		ChipHeight = HudLook.number(N.ChipHeight),
-		RowGap = HudLook.number(N.RowGap),
-	}
-end
+local statusClaim = HudToastStack.shared().claim(HudToastStack.Name.Status, { w = 0, h = 0 })
+local statusBox: HudToastStack.Rect? = nil -- the stack's box for the Top column's block; nil: hidden or no room
+local statusWanted = false -- the Top column has rows to show, so a nil box means no room
 
 local function hudScale(): number
 	local N = HudLook.Name
@@ -128,36 +128,21 @@ local function chatBox(origin: Vector2): LeftStackRules.Box?
 	)
 end
 
--- the Left column's first top in the GUI of its first claimed row (the Top column's when none is claimed)
-local function leftFirst(s: number): number
-	local origin = Vector2.zero
+-- a column's origin: the AbsolutePosition of the GUI holding its first claimed row (zero with none)
+local function originOf(column: string): Vector2
 	local columns: { [string]: string } = TopStackRules.ColumnOf
 	for slot, claim in claims do
 		local home = if claim.home ~= nil then claim.home else claim.row.Parent
-		if columns[slot] == TopStackRules.Column.Left and home ~= nil and home:IsA("GuiBase2d") then
-			origin = home.AbsolutePosition
-			break
+		if columns[slot] == column and home ~= nil and home:IsA("GuiBase2d") then
+			return home.AbsolutePosition
 		end
 	end
-	return LeftStackRules.firstTop(chatBox(origin), leftSpacing(), s)
+	return Vector2.zero
 end
 
-local function restack()
-	local T, s = spacing(), hudScale()
-	local rows: { [string]: TopStackRules.Row } = {}
-	for slot, claim in claims do
-		rows[slot] = { visible = claim.row.Visible, height = claim.row.AbsoluteSize.Y }
-	end
-	local C = TopStackRules.Column
-	local firsts = { [C.Top] = TopStackRules.firstTop(T, s), [C.Left] = leftFirst(s) }
-	local tops = TopStackRules.tops(rows, firsts, TopStackRules.gap(T, s))
-	for slot, top in tops do
-		local row = (claims[slot] :: Claim).row
-		local p = row.Position
-		if p.Y.Scale ~= 0 or p.Y.Offset ~= top then
-			row.Position = UDim2.new(p.X.Scale, p.X.Offset, 0, top)
-		end
-	end
+-- the Left column's first top in its origin's GUI
+local function leftFirst(s: number): number
+	return LeftStackRules.firstTop(chatBox(originOf(TopStackRules.Column.Left)), leftSpacing(), s)
 end
 
 -- the row into a hidden holder beside it in its parent (nothing while it has no parent: its HUD hasn't placed it)
@@ -190,20 +175,63 @@ local function untuck(claim: Claim)
 	holder:Destroy()
 end
 
--- the rows into their holders or back, as TopStackRules.hidden says now
+-- whether a claim's row waits in its holder: while the stacks are hidden, and for a Top row while the status block has no room
+local function tucked(slot: string): boolean
+	local columns: { [string]: string } = TopStackRules.ColumnOf
+	return hidden or (columns[slot] == TopStackRules.Column.Top and statusWanted and statusBox == nil)
+end
+
+-- the rows into their holders or back, as `tucked` says now
+local function hold()
+	for slot, claim in claims do
+		if tucked(slot) then
+			tuck(claim)
+		else
+			untuck(claim)
+		end
+	end
+end
+
+local function restack()
+	local s = hudScale()
+	local rows: { [string]: TopStackRules.Row } = {}
+	for slot, claim in claims do
+		local size = claim.row.AbsoluteSize
+		rows[slot] = { visible = claim.row.Visible, width = size.X, height = size.Y }
+	end
+	local gap = TopStackRules.gap(HudLook.number(HudLook.Name.RowGap), s)
+	-- the Top column's block in the stack: its rows stand from the box it gets
+	local block = if hidden then nil else TopStackRules.block(rows, gap)
+	statusWanted = block ~= nil
+	if block ~= nil then
+		statusClaim.show({ w = block.w, h = block.h })
+	else
+		statusClaim.hide()
+	end
+	local C = TopStackRules.Column
+	local box = statusBox
+	local firsts = { [C.Left] = leftFirst(s) }
+	if box ~= nil then
+		firsts[C.Top] = box.y - originOf(C.Top).Y
+	end
+	local tops = TopStackRules.tops(rows, firsts, gap)
+	for slot, top in tops do
+		local row = (claims[slot] :: Claim).row
+		local p = row.Position
+		if p.Y.Scale ~= 0 or p.Y.Offset ~= top then
+			row.Position = UDim2.new(p.X.Scale, p.X.Offset, 0, top)
+		end
+	end
+	hold()
+end
+
+-- the stacks hidden or shown, as TopStackRules.hidden says now
 local function apply()
 	local on = TopStackRules.hidden(held, player:GetAttribute(EDGE_OPEN), EDGE_DECKS, player:GetAttribute(EDGE_COVER))
 	if on == hidden then
 		return
 	end
 	hidden = on
-	for _, claim in claims do
-		if on then
-			tuck(claim)
-		else
-			untuck(claim)
-		end
-	end
 	restack()
 end
 
@@ -238,9 +266,6 @@ function TopStack.claim(slot: string, row: GuiObject): () -> ()
 	table.insert(claim.connections, row:GetPropertyChangedSignal(VISIBLE_PROPERTY):Connect(restack))
 	table.insert(claim.connections, row:GetPropertyChangedSignal(HEIGHT_PROPERTY):Connect(restack))
 	claims[slot] = claim
-	if hidden then
-		tuck(claim)
-	end
 	restack()
 	return function()
 		release(slot, claim)
@@ -298,6 +323,12 @@ serviceScope:add(function()
 		task.cancel(settle)
 	end
 end)
+-- the status block's box from the stack: the Top rows stand from it, or wait hidden while it has none
+serviceScope:add(statusClaim.onBox(function(box: HudToastStack.Rect?)
+	statusBox = box
+	restack()
+end))
+HudToastStackHost.start()
 -- the open edge panel: the hall DJ panel's opening hides the stacks, its closing shows them unless a client holds them
 serviceScope:add(player:GetAttributeChangedSignal(EDGE_OPEN):Connect(apply))
 serviceScope:add(player:GetAttributeChangedSignal(EDGE_COVER):Connect(apply))
