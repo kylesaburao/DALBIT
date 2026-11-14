@@ -1,14 +1,13 @@
 //! The ported constants against the Python they come from (`docs/detail-notes/show-control/tools/track_analysis.py`
 //! and the cue picker's `pick.py`), read from its text while it exists: fails when the Python changes a constant the
-//! port carries. Deleted with the Python. Not covered: the per-output hop and the header's generator and run
-//! (`config`), which the regeneration flips away from the Python's values.
+//! port carries. Deleted with the Python. Not covered: `config` (the per-output hop and fill span, the header's generator
+//! and run, and the hall's log folder), which differs from the Python's values.
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
 use std::fs;
 use std::path::Path;
 
 use pysource::PySource;
-use trackanalysis::config::{HALL_FOLDER_ARG, HALL_SOURCE};
 use trackanalysis::consts as c;
 
 const PYTHON: &str = "docs/detail-notes/show-control/tools/track_analysis.py";
@@ -87,12 +86,10 @@ fn the_method_constants_match_the_python() {
     py.expect("TRACK_REVISION_BITS", &format!("0x{:X}", c::TRACK_REVISION_BITS))
         .unwrap();
     assert_eq!(py.string("UNITS").unwrap(), c::UNITS);
-    assert_eq!(py.string("HALL_SOURCE").unwrap(), HALL_SOURCE);
     assert_eq!(
         py.string("VENUE_KEY_PREFIX").unwrap(),
         trackanalysis::bundle::KEY_PREFIX
     );
-    assert!(py.text().contains(&format!("\"%s %s {HALL_FOLDER_ARG}\"")));
 }
 
 #[test]
