@@ -2458,3 +2458,8 @@ towers, often twice or three times, to check one small part (game_rooms 409 s re
 game_trim 173 s, game_ground 166 s, game_junction 64 s, game_garden_fit 46 s, debug). The user chose "After the sky car
 lands": b6 builds each tower once and shares it, builds only what each test checks, byte-identical outputs, test code
 only, one package and one land.sh, with the opt-level measurement in the same pass.
+
+A repeat check.sh is skipped when its tree is proven (the user, 2026-11-13, asked whether the sky car landing may skip
+land.sh's rerun of check.sh when tools/rs is byte-identical to the tree sky-car's passing run checked: "Yes, skip the
+identical rerun"; land.sh then checks it itself so it is never asked again). b6 makes land.sh read a stamp named by the
+tools/rs tree hash, written by a passing check.sh run; the Luau suites and the gate run as usual.
