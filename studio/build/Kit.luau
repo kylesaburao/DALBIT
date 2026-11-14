@@ -18672,9 +18672,11 @@ do
 			Skip = 1, -- SKIP
 		}),
 		-- the player-flown car's flight (brief 69; SkyCarFlight, the pilot's client): every number its pure step reads.
-		-- The cruise speed is the fleet's own (answer 12), derived at server start from the fleet's routes
-		-- (SkyCarFlight.cruise) and published with the limits (SkyCarLimits); the rest are sky-car-69-flight's choices
+		-- The cruise speed is CruiseShare times the fleet's speed (answer 12, item 70), the fleet's derived at server start
+		-- from the fleet's routes (SkyCarFlight.cruise) and published with the limits (SkyCarLimits); the rest are
+		-- sky-car-69-flight's choices
 		Flight = table.freeze({
+			CruiseShare = 1.5, -- the player's cruise as a share of the fleet's glide speed (item 70); the fleet's cars keep theirs
 			Boost = 2, -- the run key's (BOOST's) share of the cruise speed: "roughly doubles it" (answer 12)
 			Accel = 12, -- studs/s/s the car speeds up toward the stick's speed
 			Brake = 18, -- studs/s/s it slows toward a lower speed, hands off included (answer 30: it slows to a stop)
