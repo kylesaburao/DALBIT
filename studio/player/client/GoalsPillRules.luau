@@ -9,12 +9,15 @@
 -- to ButtonGap left of the panel, is narrower than it, and returns when the panel closes. The pill shows while it has words: a passing message
 -- (the staff's banner, a MOON toast) stands in the band above the top-centre stack and never hides it. Its top is
 -- TopStack's. ModuleScript at ReplicatedStorage.DalbitPlayer.GoalsPillRules.
+--   GoalsPillRules.HideRole   the HIDE chip's button role: Secondary, a glass chip, so its words keep their contrast over
+--                                  the 3D world (a Tertiary chip has no face)
 --   GoalsPillRules.shown(text) -> boolean   the pill has words
 --   GoalsPillRules.fits(screenW, w, panelLeft, s, T, slot) -> boolean   false while an edge panel is open and the free
 --                                  strip left of it is narrower than the row (w px at scale s); true with none open
 --   GoalsPillRules.centreX(screenW, w, panelLeft, s, T, slot) -> number   the pill's centre x in screen px, w its width
 --                                  at HUD scale s; T: ScreenMargin, ButtonGap (Kit.MoonPanel); slot: the lift slot's
 --                                  Strip, nil for none
+local HudNames = require("./HudNames")
 local MoonRules = require("./MoonRules")
 
 export type Place = { ScreenMargin: number, ButtonGap: number }
@@ -22,7 +25,11 @@ export type Place = { ScreenMargin: number, ButtonGap: number }
 -- MinScale (Kit.Display.PanelMinScale)
 export type Strip = { Left: boolean, Width: number, MinScale: number }
 
-local GoalsPillRules = {}
+local hideRole: HudNames.ButtonRole = HudNames.ButtonRole.Secondary
+
+local GoalsPillRules = {
+	HideRole = hideRole,
+}
 
 function GoalsPillRules.shown(text: string): boolean
 	return text ~= ""
