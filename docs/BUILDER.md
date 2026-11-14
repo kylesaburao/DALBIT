@@ -298,7 +298,7 @@ one line:
    first, then the code-quality gate once (a gate failure stops it before
    minutes of suites), then the listed suites (the full suite when
    `which_suites` says so) through `run_suites` and its machine lock, and
-   `tools/rs/check.sh` when the range touches `tools/rs/`;
+   `tools/rs/check.sh` when the range touches `tools/rs/` or a page source listed in `tools/rs/checkset/outside.txt`;
 4. takes the machine's landing queue (one landing past its checks at a time; a
    waiting one prints its position; none for a docs-only range), then fetches
    and pushes `<branch>:main`, a fast-forward or nothing, never forced. If main
