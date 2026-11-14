@@ -72,9 +72,13 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
   For a future session; needs its own brief.
 - **Bug: no way to take the DJ decks at HANMADANG** (the user, 2026-11-13: "I can't seem to take DJ control in
   HAMADANG stadium. I can click the UI to join the DJ queue but there's no option to actually take control while I'm in
-  the stadium's DJ platform"). Being fixed in the background (dir1's dj-stadium): the stage-front prompt is out of
-  reach from the platform (about 14 studs against a reach of 10). The user (2026-11-13: "Yes, add it at the decks"):
-  the same JOIN/TAKE prompt is added at the DJ set, keeping the floor one (brief 61 item 147.3); runtime-only.
+  the stadium's DJ platform"). The stage-front prompt is out of reach from the platform (about 14 studs against a reach
+  of 10). The user (2026-11-13: "Yes, add it at the decks"; "Ship without a Play"): the same JOIN/TAKE prompt now
+  stands at the DJ set too (`ConsoleDeck`, MixVenues.stageBooth's deckPrompt), the floor one kept (brief 61 item
+  147.3); runtime-only, shipped on its offline tests (mix_venues). Open for a later Play: why no TAKE button showed
+  while queued (the one MOONLIGHT clue is a "not queued" LEAVE refusal, `MixLineQueue.leave`; and the WORK chip's
+  JOIN DJ LINE always joins the hall's line, Mix.server's DeckHooks.bind), and whether the deck prompt reaches players
+  on the floor at the stage's edge.
 
 ## Between phases
 
