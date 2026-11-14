@@ -7,8 +7,8 @@
 --           ServerStorage.DalbitContext's ContextPlan (TOWERS, OWN, GROUND_Z) and SeoulPlan's Root bounds, mapped by
 --           Kit.world;
 --         Street: the street's world height (SkyCarCity.read);
---         Cruise: the fleet's speed, SkyCarFlight.cruise over the glide length (SkyCarPath.length) of every bay to every
---           other bay, Home pad to Arrival pad, against the glide's time (FlightTime less LiftTime and DescentTime).
+--         Cruise: the player's cruise, Kit.SkyCar.Flight.CruiseShare times the fleet's speed (SkyCarFlight.cruise over the glide length (SkyCarPath.length) of every bay to every
+--           other bay, Home pad to Arrival pad, against the glide's time, FlightTime less LiftTime and DescentTime).
 --       A plan that is missing or fails to load leaves its part out, warned once naming it: without ContextPlan no
 --       limit is set (the car flies unbounded), without SeoulPlan the edge is the towers' alone; with one bay no
 --       Cruise is set (the pilot's client then cannot fly, and warns).
@@ -103,7 +103,7 @@ local function publishCruise(w: SkyCarWorld.World, folder: Instance)
 		warn(MODULE .. "no route between two bays; no cruise speed, so no car can be flown")
 		return
 	end
-	folder:SetAttribute(ATTR.Cruise, cruise)
+	folder:SetAttribute(ATTR.Cruise, cruise * C.Flight.CruiseShare)
 end
 
 function SkyCarLimits.publish(w: SkyCarWorld.World, folder: Instance)

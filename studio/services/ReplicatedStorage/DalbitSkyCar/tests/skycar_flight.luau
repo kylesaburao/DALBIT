@@ -11,10 +11,14 @@
 -- and a rooftop read from the street; the cruise and limits derivations; the low and stopped classification a
 -- passenger's HUD shares; and the deck's edge (item 68): a car that won't land on open deck, comes to rest on a rail,
 -- touches down with a leg over a slope or past the edge, doesn't ease toward open deck, overrides the pilot's stick,
--- holds on after all its legs are over deck, or moves a resting car or a hands-off hover by itself; and the belly
--- (item 69): a car that rests on a rail straddled between its legs, along the hull or across it, or touches down with
--- that rail still under its footprint. The stand-in car rests on whatever lies under its whole footprint, so a rail
--- under the belly that the rays miss shows as a car held off the deck. Kit comes in as source text with the
+-- holds on after all its legs are over deck, or moves a resting car or a hands-off hover by itself; the belly (item
+-- 69): a car that rests on a rail straddled between its legs, along the hull or across it, or touches down with that
+-- rail still under its footprint; and the bays' deck Guard as MOONLIGHT's Play met it (the front legs inside, on or past
+-- the outer Guard, the side legs past the side Guard, the corner): a car that comes to rest on its rail or glass, or
+-- lands with any of it under a pad or the hull. The stand-in car has the real car's legs, pads and hull, reads the
+-- world as the glue does (a ray under Root and each pad's centre, a cast under each pad's footprint and each hull cell
+-- of SkyCarFlight.cells) and rests on whatever lies under its pads or its hull, so a surface the reads miss shows as a
+-- car resting on it. Kit comes in as source text with the
 -- stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_flight.luau \
 --       kit studio/npc/tests/kit.luau
@@ -61,8 +65,10 @@ local function check(cond: boolean, what: string)
 end
 
 -- ---------------------------------------------------------------- the stand-in car
--- the surface under a world (x, z): its height (-math.huge for none) and whether it is flat
-type Surface = (x: number, z: number) -> (number, boolean)
+-- the world under the stand-in car: slabs, each a flat-topped box over world x0..x1 and z0..z1 (math.huge for
+-- unbounded) with its top's height and whether that top is flat; nothing lies outside them
+type Slab = { x0: number, x1: number, z0: number, z1: number, y: number, flat: boolean }
+type World = { Slab }
 type Sim = {
 	state: State,
 	out: Out,
@@ -70,59 +76,105 @@ type Sim = {
 	car: Car,
 	env: Env,
 	yaw: number,
-	surface: Surface,
+	world: World,
 }
 
--- the stand-in car's leg pads, their flat offsets from Root in Root's frame (any car's four corners serve)
-local LEG_X, LEG_Z = 2, 4
+-- the real car's footing (docs/detail-notes/68/sky-car-lens-recipes.json, in Root's frame at the leg pads' soles): the
+-- leg pads' centres LEG_X across and LEG_Z along (the recipes' legs at x 4.4, z 2.6), each pad PAD across (its
+-- Cylinder's 1.5); the belly shell's footprint HULL_X by HULL_Z either side (its 11 by 27 box); its lowest hull piece
+-- UNDER over the soles (a pod nozzle's cut underside at y -5.3 over the soles' -6.2)
+local LEG_X, LEG_Z, PAD = 2.6, 4.4, 1.5
 local LEGS = { { -LEG_X, -LEG_Z }, { LEG_X, -LEG_Z }, { -LEG_X, LEG_Z }, { LEG_X, LEG_Z } }
--- its hull, longer than the legs' spread along Z, and its belly points: the centre and each end along Z
-local HULL_Z = 6
-local BELLY = { { 0, 0 }, { 0, -HULL_Z }, { 0, HULL_Z } }
--- the footprint's sample spacing where the stand-in car comes to rest: finer than the thinnest surface laid down
-local FOOT_STEP = 0.1
+local HULL_X, HULL_Z, UNDER = 5.5, 13.5, 0.9
+-- the hull's cells as the glue lays them
+local CELLS = SkyCarFlight.cells(HULL_X, HULL_Z)
 
--- the surface under Root and each leg into the car: the probes the glue reads
+-- the highest slab under the point (x, z): its height and flatness, (-math.huge, false) with none
+local function surfaceAt(world: World, x: number, z: number): (number, boolean)
+	local y, flat = -math.huge, false
+	for _, s in world do
+		if x >= s.x0 and x < s.x1 and z >= s.z0 and z < s.z1 and s.y > y then
+			y, flat = s.y, s.flat
+		end
+	end
+	return y, flat
+end
+
+-- the highest slab top over the box x0..x1, z0..z1 (-math.huge with none)
+local function topIn(world: World, x0: number, x1: number, z0: number, z1: number): number
+	local y = -math.huge
+	for _, s in world do
+		if x0 < s.x1 and x1 > s.x0 and z0 < s.z1 and z1 > s.z0 then
+			y = math.max(y, s.y)
+		end
+	end
+	return y
+end
+
+-- the highest surface under a box of half extents (hx, hz) in Root's frame at the flat offset (ox, oz) from Root in
+-- world axes: the turned box's bounds, a little wider than the box when the car is turned
+local function boxTop(s: Sim, ox: number, oz: number, hx: number, hz: number): number
+	local cos, sin = math.abs(math.cos(s.yaw)), math.abs(math.sin(s.yaw))
+	local ax, az = cos * hx + sin * hz, sin * hx + cos * hz
+	local x, z = s.car.pos.x + ox, s.car.pos.z + oz
+	return topIn(s.world, x - ax, x + ax, z - az, z + az)
+end
+
+-- a flat offset (u, w) in Root's frame turned into world axes
+local function turned(s: Sim, u: number, w: number): (number, number)
+	local cos, sin = math.cos(s.yaw), math.sin(s.yaw)
+	return u * cos + w * sin, -u * sin + w * cos
+end
+
+-- what the glue reads into the car: the ray under Root and each pad's centre (to HeightProbe), and the casts under each
+-- pad's footprint and each hull cell (to SkyCarFlight.depth under Root)
 local function sense(s: Sim)
 	local c = s.car
-	local cy = s.surface(c.pos.x, c.pos.z)
+	local cy = surfaceAt(s.world, c.pos.x, c.pos.z)
 	c.height = math.min(c.pos.y - cy, Kit.SkyCar.Flight.HeightProbe)
-	local cos, sin = math.cos(s.yaw), math.sin(s.yaw)
+	local low = c.pos.y - SkyCarFlight.depth(F)
+	local function cast(ox: number, oz: number, hx: number, hz: number): number
+		local y = boxTop(s, ox, oz, hx, hz)
+		return if y >= low then y else -math.huge
+	end
 	for i, at in LEGS do
 		local leg = c.legs[i]
-		leg.x, leg.z = at[1] * cos + at[2] * sin, -at[1] * sin + at[2] * cos
-		leg.y, leg.flat = s.surface(c.pos.x + leg.x, c.pos.z + leg.z)
+		leg.x, leg.z = turned(s, at[1], at[2])
+		local mid, flat = surfaceAt(s.world, c.pos.x + leg.x, c.pos.z + leg.z)
+		if mid < c.pos.y - Kit.SkyCar.Flight.HeightProbe then
+			mid, flat = -math.huge, false
+		end
+		leg.y, leg.mid, leg.flat = math.max(cast(leg.x, leg.z, PAD / 2, PAD / 2), mid), mid, flat
 	end
-	for i, at in BELLY do
+	for i, cell in CELLS do
 		local b = c.belly[i]
-		b.x, b.z = at[1] * cos + at[2] * sin, -at[1] * sin + at[2] * cos
-		b.y = s.surface(c.pos.x + b.x, c.pos.z + b.z)
+		b.x, b.z = turned(s, cell.x, cell.z)
+		b.y = cast(b.x, b.z, cell.halfX, cell.halfZ)
 	end
 end
 
--- the highest surface under the car's whole footprint (the legs' span across, the hull's along): where the stand-in
--- car comes to rest
+-- where the stand-in car comes to rest: its soles on the highest surface under a pad, or its hull's lowest piece on
+-- the highest under the hull's footprint
 local function restY(s: Sim): number
-	local c = s.car
-	local cos, sin = math.cos(s.yaw), math.sin(s.yaw)
-	local top = -math.huge
-	for i = 0, math.ceil(2 * LEG_X / FOOT_STEP) do
-		local u = math.min(-LEG_X + i * FOOT_STEP, LEG_X)
-		for j = 0, math.ceil(2 * HULL_Z / FOOT_STEP) do
-			local w = math.min(-HULL_Z + j * FOOT_STEP, HULL_Z)
-			local y = s.surface(c.pos.x + u * cos + w * sin, c.pos.z - u * sin + w * cos)
-			top = math.max(top, y)
-		end
+	local top = boxTop(s, 0, 0, HULL_X, HULL_Z) - UNDER
+	for _, at in LEGS do
+		local x, z = turned(s, at[1], at[2])
+		top = math.max(top, boxTop(s, x, z, PAD / 2, PAD / 2))
 	end
 	return top
 end
 
-local function sim(y: number, ground: number): Sim
+-- a slab over all of x and z at height y
+local function ground(y: number): Slab
+	return { x0 = -math.huge, x1 = math.huge, z0 = -math.huge, z1 = math.huge, y = y, flat = true }
+end
+
+local function sim(y: number, height: number): Sim
 	local legs, belly = {}, {}
 	for _ = 1, #LEGS do
-		table.insert(legs, { x = 0, z = 0, y = 0, flat = true })
+		table.insert(legs, { x = 0, z = 0, y = 0, mid = 0, flat = true })
 	end
-	for _ = 1, #BELLY do
+	for _ = 1, #CELLS do
 		table.insert(belly, { x = 0, z = 0, y = 0 })
 	end
 	local s: Sim = {
@@ -134,16 +186,14 @@ local function sim(y: number, ground: number): Sim
 			vel = { x = 0, y = 0, z = 0 },
 			look = { x = 0, y = 0, z = -1 },
 			sign = 1,
-			height = y - ground,
+			height = y - height,
 			hit = nil,
 			legs = legs,
 			belly = belly,
 		},
 		env = { cruise = CRUISE, weather = 0, limits = nil, street = nil, now = 0 },
 		yaw = 0,
-		surface = function(_x: number, _z: number): (number, boolean)
-			return ground, true
-		end,
+		world = { ground(height) },
 	}
 	sense(s)
 	return s
@@ -416,45 +466,52 @@ test(
 
 -- ---------------------------------------------------------------- the deck's edge (item 68)
 
--- the deck at height 0; the house balustrade's glass guard, a strip RAIL_W wide at x = RAIL_AT, flat on top
-local RAIL_H, RAIL_W = Plan.BALUSTRADE_H, 0.3
+-- the deck at height 0; the house balustrade's guard, a strip RAIL_W wide (the Guard's top rail's 0.4), flat on top
+local RAIL_H, RAIL_W = Plan.BALUSTRADE_H, 0.4
 -- the descent's start over the deck: within reach of the footing, well above its floor
 local START = F.SettleEase + F.HoldAbove
 -- the longest a held descent may take to ease clear and touch down
 local SETTLE_TIME = 20
+local HUGE = math.huge
 
-local function railAt(at: number): Surface
-	return function(x: number, _z: number): (number, boolean)
-		return (if math.abs(x - at) <= RAIL_W / 2 then RAIL_H else 0), true
-	end
+-- the deck with the rail along Z at x = at
+local function railAt(at: number): World
+	return { ground(0), { x0 = at - RAIL_W / 2, x1 = at + RAIL_W / 2, z0 = -HUGE, z1 = HUGE, y = RAIL_H, flat = true } }
 end
 
 -- the deck for x below edge, nothing past it
-local function edgeAt(edge: number): Surface
-	return function(x: number, _z: number): (number, boolean)
-		if x < edge then
-			return 0, true
-		end
-		return -math.huge, false
-	end
+local function edgeAt(edge: number): World
+	return { { x0 = -HUGE, x1 = edge, z0 = -HUGE, z1 = HUGE, y = 0, flat = true } }
 end
 
--- descends with DOWN held until touchdown or SETTLE_TIME: (whether it touched down, the lowest Root came over the
--- highest surface under a leg while a leg was off the deck, and how many touchdowns fired)
-local function descend(s: Sim): (boolean, number, number)
+-- the deck at its level throughout, sloped (not flat) from x = from on
+local function slopeFrom(from: number): World
+	return {
+		{ x0 = -HUGE, x1 = from, z0 = -HUGE, z1 = HUGE, y = 0, flat = true },
+		{ x0 = from, x1 = HUGE, z0 = -HUGE, z1 = HUGE, y = 0, flat = false },
+	}
+end
+
+-- descends with DOWN held until touchdown or SETTLE_TIME: (whether it touched down, the lowest Root came over where it
+-- would rest while the footing held, how many touchdowns fired, and the highest Root came to rest at)
+local function descend(s: Sim): (boolean, number, number, number)
 	s.input.down = true
-	local lowest, downs = math.huge, 0
+	local lowest, downs, perch = math.huge, 0, -math.huge
 	for _ = 1, math.floor(SETTLE_TIME / DT) do
 		tick(s)
+		local rest = restY(s)
 		if s.state.floor ~= nil then
-			lowest = math.min(lowest, s.car.pos.y - restY(s))
+			lowest = math.min(lowest, s.car.pos.y - rest)
+		end
+		if s.car.pos.y <= rest + EPS then
+			perch = math.max(perch, rest)
 		end
 		downs += if s.out.touchdown then 1 else 0
 		if downs > 0 and s.out.landed then
 			break
 		end
 	end
-	return downs > 0, lowest, downs
+	return downs > 0, lowest, downs, perch
 end
 
 test("four legs over open deck settle and touch down with no hold", function()
@@ -467,18 +524,18 @@ end)
 
 test("a leg over the guard's rail holds the hover, eases toward the open deck, then touches down", function()
 	local s = sim(START, 0)
-	s.surface = railAt(LEG_X)
+	s.world = railAt(LEG_X)
 	sense(s)
 	local down, lowest = descend(s)
 	check(lowest > F.LandHeight + 2 * F.BobHeight, "it came to rest on the rail: " .. lowest)
-	check(s.car.pos.x < LEG_X - RAIL_W, "it eased the wrong way or not at all: x " .. s.car.pos.x)
+	check(s.car.pos.x + HULL_X < LEG_X - RAIL_W / 2, "it eased the wrong way or not clear: x " .. s.car.pos.x)
 	check(down, "it never touched down once all its legs were over deck")
 	check(math.abs(s.car.pos.y) < F.LandHeight, "it touched down off the deck")
 end)
 
 test("the pilot's stick overrides the ease, and the hold stays", function()
 	local s = sim(START, 0)
-	s.surface = railAt(LEG_X)
+	s.world = railAt(LEG_X)
 	sense(s)
 	-- forward along the rail with DOWN held: the hold stays, the ease never takes over the stick
 	s.input.down, s.input.move = true, 1
@@ -492,9 +549,7 @@ end)
 test("no touchdown while a leg's surface isn't flat", function()
 	local s = sim(START, 0)
 	-- a slope under the +X legs at the deck's level: the normal fails, the height doesn't
-	s.surface = function(x: number, _z: number): (number, boolean)
-		return 0, x < LEG_X / 2
-	end
+	s.world = slopeFrom(LEG_X / 2)
 	sense(s)
 	local _, lowest = descend(s)
 	check(lowest > F.LandHeight + 2 * F.BobHeight, "it settled with a leg on a slope: " .. lowest)
@@ -504,7 +559,7 @@ end)
 test("two legs past the deck's edge hold, then touch down once all four are over deck, hands off", function()
 	-- the edge between the legs: Root over the deck, its +X legs over nothing, the car at its hold
 	local s = sim(F.HoldAbove, 0)
-	s.surface = edgeAt(LEG_X / 2)
+	s.world = edgeAt(LEG_X / 2)
 	sense(s)
 	s.input.down = true
 	tick(s)
@@ -521,7 +576,7 @@ test("two legs past the deck's edge hold, then touch down once all four are over
 	check(s.car.pos.x + LEG_X < LEG_X / 2, "a leg is still past the edge")
 	-- Root itself past the edge: its own height reads nothing below, the legs over deck still lead it in
 	local t = sim(START, 0)
-	t.surface = edgeAt(-LEG_X / 2)
+	t.world = edgeAt(-LEG_X / 2)
 	sense(t)
 	local down = descend(t)
 	check(down and t.car.pos.x + LEG_X < -LEG_X / 2, "Root past the edge: no ease onto the deck and touchdown")
@@ -530,9 +585,7 @@ end)
 test("a car at rest with a leg on a slope stays put, and a hands-off hover by an edge never eases by itself", function()
 	-- set down where a leg stands on a slope (a summoned set-down takes any slope): no rise, no slide
 	local s = sim(0, 0)
-	s.surface = function(x: number, _z: number): (number, boolean)
-		return 0, x < LEG_X / 2
-	end
+	s.world = slopeFrom(LEG_X / 2)
 	sense(s)
 	s.state.landed = true
 	run(s, 3)
@@ -540,7 +593,7 @@ test("a car at rest with a leg on a slope stays put, and a hands-off hover by an
 	check(math.abs(s.car.pos.x) < EPS, "a resting car slid by itself")
 	-- hovering hands off with two legs past the edge: the hold lifts it clear, but only DOWN starts the ease
 	local t = sim(F.HoldAbove, 0)
-	t.surface = edgeAt(LEG_X / 2)
+	t.world = edgeAt(LEG_X / 2)
 	sense(t)
 	run(t, 3)
 	check(not t.state.onto and math.abs(t.car.pos.x) < EPS, "a hands-off hover eased by itself")
@@ -550,28 +603,26 @@ end)
 -- ---------------------------------------------------------------- the belly (item 69)
 
 -- the guard's rail across Z (a strip RAIL_W wide at z = at), the other way to railAt's
-local function railAcross(at: number): Surface
-	return function(_x: number, z: number): (number, boolean)
-		return (if math.abs(z - at) <= RAIL_W / 2 then RAIL_H else 0), true
-	end
+local function railAcross(at: number): World
+	return { ground(0), { x0 = -HUGE, x1 = HUGE, z0 = at - RAIL_W / 2, z1 = at + RAIL_W / 2, y = RAIL_H, flat = true } }
 end
 
 test("a rail along the hull between the legs holds the hover, eases off across it, then touches down", function()
-	-- all four legs over deck, the rail under every belly point
+	-- all four legs over deck, the rail under the hull's length
 	local s = sim(START, 0)
-	s.surface = railAt(0)
+	s.world = railAt(0)
 	sense(s)
 	local down, lowest = descend(s)
 	check(lowest > F.LandHeight + 2 * F.BobHeight, "it came to rest on the rail: " .. lowest)
 	check(down, "it never touched down off the rail")
 	check(math.abs(s.car.pos.y) < F.LandHeight, "it touched down off the deck: y " .. s.car.pos.y)
-	check(math.abs(s.car.pos.x) > LEG_X + RAIL_W / 2, "the rail is still between its legs: x " .. s.car.pos.x)
+	check(math.abs(s.car.pos.x) > HULL_X + RAIL_W / 2, "the rail is still under the hull: x " .. s.car.pos.x)
 end)
 
 test("a rail across the hull under its centre alone holds the hover, eases off along it, then touches down", function()
-	-- the rail under the centre point only: the ends and all four legs over deck
+	-- the rail under the hull's middle cells only: its ends and all four legs over deck
 	local s = sim(START, 0)
-	s.surface = railAcross(0)
+	s.world = railAcross(0)
 	sense(s)
 	local down, lowest = descend(s)
 	check(lowest > F.LandHeight + 2 * F.BobHeight, "it came to rest on the rail: " .. lowest)
@@ -579,6 +630,77 @@ test("a rail across the hull under its centre alone holds the hover, eases off a
 	check(math.abs(s.car.pos.y) < F.LandHeight, "it touched down off the deck: y " .. s.car.pos.y)
 	check(math.abs(s.car.pos.z) > HULL_Z + RAIL_W / 2, "the rail is still under the hull: z " .. s.car.pos.z)
 	check(s.car.pos.z < 0, "it eased against the pilot's forward: z " .. s.car.pos.z)
+end)
+
+-- ---------------------------------------------------------------- the bays' deck Guard (item 68's Play)
+
+-- MOONLIGHT's bay deck as tools/rs/seoul-facades/data/skycar_pieces.json builds it (the moonlight bays; its Deck and
+-- Guard groups' boxes, world studs): the walking top at y 32.6 out to x 79 and z 246, a trim strip 0.06 wide just
+-- below it past each edge, and the Guard 0.3 inside the edges: its shoe 0.5 wide to 32.9, its glass 0.2 wide to 35.8,
+-- its Metal top rail 0.4 wide to 36.1; past the trim nothing (the street is far below the footing's reach)
+local DECK = 32.6
+local GUARD: World = {
+	{ x0 = 79, x1 = 179, z0 = 185.6, z1 = 246, y = DECK, flat = true },
+	{ x0 = 78.94, x1 = 179.06, z0 = 246, z1 = 246.06, y = 32.4, flat = true },
+	{ x0 = 78.94, x1 = 79, z0 = 185.6, z1 = 246, y = 32.4, flat = true },
+	{ x0 = 79.3, x1 = 178.7, z0 = 245.45, z1 = 245.95, y = 32.9, flat = true },
+	{ x0 = 79.3, x1 = 178.7, z0 = 245.6, z1 = 245.8, y = 35.8, flat = true },
+	{ x0 = 79.3, x1 = 178.7, z0 = 245.5, z1 = 245.9, y = 36.1, flat = true },
+	{ x0 = 79.05, x1 = 79.55, z0 = 186.3, z1 = 245.5, y = 32.9, flat = true },
+	{ x0 = 79.2, x1 = 79.4, z0 = 186.3, z1 = 245.5, y = 35.8, flat = true },
+	{ x0 = 79.1, x1 = 79.5, z0 = 186.3, z1 = 245.5, y = 36.1, flat = true },
+}
+-- the front Guard's line (z) and the side Guard's (x)
+local FRONT, SIDE = 245.7, 79.3
+
+-- descends with DOWN held over the Guard world from Root at (x, z), the hull along z: it never comes to rest above
+-- the deck, eases clear, and touches down on the deck with nothing above it under any pad or the hull
+local function overGuard(x: number, z: number): Sim
+	local s = sim(DECK + START, DECK)
+	s.world = GUARD
+	s.car.pos.x, s.car.pos.z = x, z
+	sense(s)
+	local down, lowest, _, perch = descend(s)
+	check(perch <= DECK + EPS, string.format("it came to rest on the Guard at y %.2f", perch))
+	check(lowest > F.LandHeight + 2 * F.BobHeight, "it sank onto the Guard while held: " .. lowest)
+	check(down, "it never touched down")
+	check(math.abs(s.car.pos.y - DECK) < F.LandHeight, "it touched down off the deck: y " .. s.car.pos.y)
+	local over = restY(s)
+	check(over <= DECK + EPS, string.format("the Guard (y %.2f) is still under a pad or the hull", over))
+	return s
+end
+
+test(
+	"the Play's pose A: the front legs just inside the outer Guard, the hull over its rail, eases back and lands",
+	function()
+		-- the front pads' centres 1.1 inside the rail's line: every pad and hull-centre ray reads deck
+		local x, z = 129, FRONT - 1.1 - LEG_Z
+		local s = overGuard(x, z)
+		check(
+			s.car.pos.z + HULL_Z <= FRONT - RAIL_W / 2,
+			"it didn't ease the hull back off the rail: z " .. s.car.pos.z
+		)
+		check(math.abs(s.car.pos.x - x) < EPS, "it eased along the Guard: x " .. s.car.pos.x)
+	end
+)
+
+test("the front legs over the outer Guard's line, or past it, ease back onto the deck and land", function()
+	for _, past in { 0, 0.3, 1.8 } do
+		local s = overGuard(129, FRONT + past - LEG_Z)
+		check(s.car.pos.z + HULL_Z <= FRONT - RAIL_W / 2, "pads " .. past .. " past: the rail is under the hull")
+	end
+end)
+
+test("the Play's pose B: the side legs past the side Guard ease in onto the deck and land", function()
+	-- the -X pads' centres 1.9 past the side rail's line, over nothing
+	local s = overGuard(SIDE - 1.9 + LEG_X, 215)
+	check(s.car.pos.x - HULL_X >= SIDE + RAIL_W / 2, "it didn't ease the hull in off the rail: x " .. s.car.pos.x)
+end)
+
+test("at the Guard's corner, pads straddling both rails ease in and back onto the deck and land", function()
+	-- the front pads on the front rail's line, the -X pads on the side rail's: three pads over a rail
+	local s = overGuard(SIDE + LEG_X, FRONT - LEG_Z)
+	check(s.car.pos.x - HULL_X >= SIDE + RAIL_W / 2 or s.car.pos.z + HULL_Z <= FRONT - RAIL_W / 2, "still over a rail")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -1,5 +1,13 @@
 # Director handoff
 
+## Live, session dir3 (2026-11-14)
+
+Serves running (`places.sh serve 34872 34874 34873 34875`, the user connected all four). Builders started this session
+from their area files: **npc-clock** on TestPlace (34874; critical path: move to main, symlink check, spike Play B, then
+C), **sky-car** on TestPlace2 (34873; land edge+speed, then plate; the MOONLIGHT release has expired, so ask the user
+again when its turn is ready), **b6** on TestPlace3 (34875; offline numerics Rust port; its regeneration lands after
+npc-clock's A+C landing). The user picked all three areas and all three test places.
+
 ## Close-up, session dir2 (2026-11-14; the user: "Begin shutting down. get all work documented then close the session")
 
 **No builder survives the session.** sky-car, npc-clock and b6 are stopped; each closed at a safe point with no helper

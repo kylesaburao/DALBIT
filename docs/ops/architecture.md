@@ -84,7 +84,7 @@ local state = FoodState.new()     -- each table's record and each player's meal;
 **P7. Splitting a big file.** The file keeps its path and shrinks to a facade or thin wiring; the parts go to new
 strict sibling files, each at 0 on every gate count when it lands (so the cut is a migration, not a paste), and the
 baseline goes down in the same commit. Food.server on 6b3-b2 is the model (1,370 to 257 lines, twelve strict
-siblings). Never rename the old file: the gate keys its baseline by path, and a rename needs a serve restart.
+siblings). Never rename the old file: the gate keys its baseline by path.
 
 **P8. Lifetimes.** Every connection, Instance and callback a lifetime makes goes into its `Scope` and is cleaned once.
 ```lua
