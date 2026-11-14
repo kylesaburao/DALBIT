@@ -3,15 +3,15 @@
 -- and MORE chips, a deck's air tag and its track title row with the notice over it, a channel strip (knobs, HEADPHONE,
 -- fader, meter), the headphone level, the crossfader, the tempo column, the transport pads, the hot cue pads and the jog,
 -- each at scale 1 into a MixLayoutCtx context. Pure numbers, no Roblox API; requires MixLayoutCtx, MixNames,
--- MixPanelConfig, MixPanelNames and MixWaveRules (the phase meter's row gap).
+-- MixPanelConfig, MixPanelNames and MixStripLayout (the strip's geometry).
 --   addHype(ctx, right, y, band) / addMore(ctx, right, y, band) -> width     the chip right-aligned at right, centred in band
 --   addAir(ctx, id, right, y, band, parent) -> width     addTrackAndNotice(ctx, id, rect, parent, tone?, noticeRight)
 --   addReading(ctx, names, keys, x, y, band, parent) -> right   a label (Secondary) and its value (ChipTextSize)
 --   readingWidth(m, keys) -> width                       the width addReading takes for those words
 --   addDeckReadings(ctx, id, x, y, band, parent) -> right, deckReadingsWidth(m)   a deck's BPM and TEMPO readings
---   addPhaseReadout(ctx, right, y, band) -> width        the phase readout, a Value right-aligned to right
---   addLaneStack(ctx, x, y, w, laneH, phase) -> height   lanes A and B, tagged, with the phase meter between them or not
---   addStrip(ctx, id, x, y, h) (deck B's mirrored, the faders facing the crossfader); stripWidth(m), stripMinHeight(m)
+--   addWaveStrip(ctx, x, y, w, profile) -> height        the centre wave strip: lanes A and B, tagged, their TO PHRASE counts, the phase meter and its readout (MixStripLayout)
+--   addStrip(ctx, id, x, y, h, columns?) (deck B's mirrored, the faders facing the crossfader; columns 4: the knobs in one row);
+--     stripWidth(m, columns?), stripMinHeight(m, columns?)
 --   addHeadphoneLevel(ctx, x, y, w), headphoneLevelWidth(m); addCrossfader(ctx, x, y, w); addTaggedCrossfader(ctx, x, y, w) (A and B at its ends)
 --   addTempoColumn(ctx, id, x, y, h); addTempoFader(ctx, id, x, y, h) (the fader and its range's words); addTransport(ctx, id, layout, x, y, cell, byColumn)
 --   addHotPads(ctx, id, x, y, padW, columns); addJog(ctx, id, x, y, size)
@@ -20,7 +20,7 @@ local MixLayoutCtx = require("./MixLayoutCtx")
 local MixNames = require("./MixNames")
 local MixPanelConfig = require("./MixPanelConfig")
 local MixPanelNames = require("./MixPanelNames")
-local MixWaveRules = require("./MixWaveRules")
+local MixStripLayout = require("./MixStripLayout")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
 local Kind, Text, Tone, Align = MixPanelNames.Kind, MixPanelNames.Text, MixPanelNames.Tone, MixPanelNames.Align
@@ -30,7 +30,6 @@ local Deck = MixNames.Deck
 local put, putWord, textWidth, chipWidth =
 	MixLayoutCtx.put, MixLayoutCtx.putWord, MixLayoutCtx.textWidth, MixLayoutCtx.chipWidth
 local deckName, channelName = MixLayoutCtx.deckName, MixLayoutCtx.channelName
-local KNOB_ROWS = 2 -- a strip's knob grid is two rows
 
 type Ctx = MixLayoutCtx.Ctx
 type Metrics = MixLayoutCtx.Metrics
@@ -123,45 +122,31 @@ local function deckReadingsWidth(m: Metrics): number
 		+ m.section
 end
 
--- The phase readout right-aligned to right, a Value centred in the band from y; returns its width.
-local function addPhaseReadout(ctx: Ctx, right: number, y: number, band: number): number
-	local m = ctx.m
-	local w = textWidth(m, Text[Element.PhaseReadout], m.valueSize)
-	putWord(ctx, Element.PhaseReadout, right - w, y, band, w, {
-		text = Text[Element.PhaseReadout],
-		tone = Tone.Value,
-		align = Align.Right,
-	})
-	return w
-end
-
--- The lanes A and B, each with its deck's letter at its left, Unit apart; with phase, the phase meter between them (its
--- rows tagged A over B) and its readout at the right. Returns the stack's height.
-local function addLaneStack(ctx: Ctx, x: number, y: number, w: number, laneH: number, phase: boolean): number
-	local m, units = ctx.m, MixPanelConfig.Units
-	local tagW = units.LaneTag * m.unit
-	local lx = x + tagW + m.gap
-	local lw = x + w - lx
-	local function lane(id: string, ly: number)
-		putWord(ctx, deckName(id, DeckPart.LaneTag), x, ly, laneH, tagW, { text = id })
-		put(ctx, deckName(id, DeckPart.Waveform), Kind.Graphic, lx, ly, lw, laneH)
+-- The wave strip at (x, y), w wide (MixStripLayout.build): lane A over lane B over the phase row, each lane with its deck's tag
+-- at the left and its TO PHRASE hint and count in the gutter, the phase meter's cells between the A and B letters and its
+-- readout in the gutter. The lanes carry the waveforms, marks and rings (MixWave draws into them). Returns the strip's height.
+local function addWaveStrip(ctx: Ctx, x: number, y: number, w: number, profile: MixStripLayout.Profile): number
+	local layout = MixStripLayout.build(profile, w)
+	local function place(name: string, kind: string, r: MixStripLayout.Rect, extra: MixLayoutCtx.Extra?)
+		put(ctx, name, kind, x + r.x, y + r.y, r.w, r.h, extra)
 	end
-	lane(Deck.A, y)
-	local ny = y + laneH + m.unit
-	if phase then
-		local phaseH = units.Phase * m.unit
-		-- each tag is as tall as its meter row (half the meter less half the row gap) and level with it, so the two tags
-		-- are one row pitch apart, as the meter's rows are
-		local rowH = (phaseH - MixWaveRules.Look.PhaseGapPixels) / 2
-		local rowPitch = rowH + MixWaveRules.Look.PhaseGapPixels
-		put(ctx, deckName(Deck.A, DeckPart.PhaseTag), Kind.Text, x, ny, tagW, rowH, { text = Deck.A })
-		put(ctx, deckName(Deck.B, DeckPart.PhaseTag), Kind.Text, x, ny + rowPitch, tagW, rowH, { text = Deck.B })
-		local readoutW = addPhaseReadout(ctx, lx + lw, ny, phaseH)
-		put(ctx, Element.PhaseMeter, Kind.Graphic, lx, ny, lw - readoutW - m.gap, phaseH)
-		ny += phaseH + m.unit
+	for _, id in Deck.Ids do
+		place(deckName(id, DeckPart.Lane), Kind.Graphic, layout.lane[id])
+		place(deckName(id, DeckPart.LaneTag), Kind.Text, layout.tag[id], { text = id, tone = Tone.Value, align = Align.Center })
+		place(deckName(id, DeckPart.PhraseHint), Kind.Text, layout.hint[id], {
+			text = Text[DeckPart.PhraseHint],
+			tone = Tone.Label,
+		})
+		place(deckName(id, DeckPart.PhraseCount), Kind.Text, layout.count[id], {
+			text = Text[DeckPart.PhraseCount],
+			tone = Tone.Value,
+			align = Align.Center,
+		})
+		place(deckName(id, DeckPart.PhaseTag), Kind.Text, layout.zone[id], { text = id, tone = Tone.Label, align = Align.Center })
 	end
-	lane(Deck.B, ny)
-	return ny + laneH - y
+	place(Element.PhaseMeter, Kind.Graphic, layout.cells)
+	place(Element.PhaseReadout, Kind.Text, layout.readout, { text = Text[Element.PhaseReadout] })
+	return layout.height
 end
 
 -- The deck's air tag at the right of its name row; returns its width.
@@ -200,13 +185,22 @@ local function knobCellH(m: Metrics): number
 	return m.knob + m.textRowH
 end
 
-local function knobsWidth(m: Metrics): number
-	local cols = MixPanelConfig.Count.KnobColumns
-	return cols * knobCellW(m) + (cols - 1) * m.gap
-end
+-- A strip's knob grid of `cols` columns (the default MixPanelConfig.Count.KnobColumns: two rows of two; four across is one
+-- row, the tabs' mixer tab): its width, its height, the gap between its cells and the gap down to HEADPHONE (a unit, not a row
+-- gap, where one row leaves the strip no room for more).
+type Grid = { cols: number, w: number, h: number, gapX: number, below: number }
 
-local function knobsHeight(m: Metrics): number
-	return KNOB_ROWS * knobCellH(m) + (KNOB_ROWS - 1) * m.unit
+local function knobGrid(m: Metrics, cols: number?): Grid
+	local count = if cols ~= nil then cols else MixPanelConfig.Count.KnobColumns
+	local rows = math.ceil(#MixPanelNames.KnobOrder / count)
+	local gapX = if rows == 1 then m.unit else m.gap
+	return {
+		cols = count,
+		w = count * knobCellW(m) + (count - 1) * gapX,
+		h = rows * knobCellH(m) + (rows - 1) * m.unit,
+		gapX = gapX,
+		below = if rows == 1 then m.unit else m.gap,
+	}
 end
 
 local function meterThickness(m: Metrics): number
@@ -219,27 +213,29 @@ local function knobFaderGap(m: Metrics): number
 	return math.max(m.unit, MixPanelConfig.Units.KnobFader * m.unit - (knobCellW(m) - m.knob) / 2)
 end
 
-local function stripWidth(m: Metrics): number
-	return knobsWidth(m) + knobFaderGap(m) + m.knob + m.unit + meterThickness(m)
+local function stripWidth(m: Metrics, cols: number?): number
+	return knobGrid(m, cols).w + knobFaderGap(m) + m.knob + m.unit + meterThickness(m)
 end
 
-local function stripMinHeight(m: Metrics): number
-	return knobsHeight(m) + m.gap + m.rowH
+local function stripMinHeight(m: Metrics, cols: number?): number
+	local grid = knobGrid(m, cols)
+	return grid.h + grid.below + m.rowH
 end
 
 -- A channel strip: the knobs in a grid with HEADPHONE under them, then the fader over the deck's letter and the 15 cell
 -- meter level with the fader's track. Deck B's is the
 -- mirror, so the faders face the crossfader.
-local function addStrip(ctx: Ctx, id: string, x: number, y: number, h: number)
+local function addStrip(ctx: Ctx, id: string, x: number, y: number, h: number, columns: number?)
 	local m = ctx.m
-	local cols, cw = MixPanelConfig.Count.KnobColumns, knobCellW(m)
+	local grid = knobGrid(m, columns)
+	local cols, cw = grid.cols, knobCellW(m)
 	local mirrored = id == Deck.B
-	local knobsW = knobsWidth(m)
+	local knobsW = grid.w
 	local meterW = meterThickness(m)
 	local faderGap = knobFaderGap(m)
 	local knobsX, faderX, meterX = x, x + knobsW + faderGap, x + knobsW + faderGap + m.knob + m.unit
 	if mirrored then
-		knobsX = x + stripWidth(m) - knobsW
+		knobsX = x + stripWidth(m, columns) - knobsW
 		faderX = x + meterW + m.unit
 		meterX = x
 	end
@@ -249,7 +245,7 @@ local function addStrip(ctx: Ctx, id: string, x: number, y: number, h: number)
 			ctx,
 			channelName(id, part),
 			Kind.Knob,
-			knobsX + col * (cw + m.gap),
+			knobsX + col * (cw + grid.gapX),
 			y + row * (knobCellH(m) + m.unit),
 			cw,
 			knobCellH(m),
@@ -258,7 +254,7 @@ local function addStrip(ctx: Ctx, id: string, x: number, y: number, h: number)
 			}
 		)
 	end
-	put(ctx, channelName(id, ChannelPart.Headphone), Kind.Button, knobsX, y + knobsHeight(m) + m.gap, knobsW, m.rowH, {
+	put(ctx, channelName(id, ChannelPart.Headphone), Kind.Button, knobsX, y + grid.h + grid.below, knobsW, m.rowH, {
 		text = Text[ChannelPart.Headphone],
 	})
 	-- the fader's track over the deck's letter, and the meter level with the track (the Main and Phone boards)
@@ -282,6 +278,14 @@ end
 
 local function addHeadphoneLevel(ctx: Ctx, x: number, y: number, w: number)
 	put(ctx, Element.HeadphoneLevel, Kind.Knob, x, y, w, ctx.m.knob, { text = Text[Element.HeadphoneLevel] })
+end
+
+-- The headphone level as a dial with its words under it, in a column w wide (the tabs' mixer tab); a column too narrow for
+-- the words takes Text.HeadphoneLevelShort.
+local function addHeadphoneLevelStacked(ctx: Ctx, x: number, y: number, w: number)
+	local m = ctx.m
+	local words = if textWidth(m, Text[Element.HeadphoneLevel]) <= w then Text[Element.HeadphoneLevel] else Text.HeadphoneLevelShort
+	put(ctx, Element.HeadphoneLevel, Kind.Knob, x, y, w, m.knob + m.textRowH, { text = words })
 end
 
 local function headphoneLevelWidth(m: Metrics): number
@@ -397,13 +401,13 @@ return table.freeze({
 	readingWidth = readingWidth,
 	addDeckReadings = addDeckReadings,
 	deckReadingsWidth = deckReadingsWidth,
-	addPhaseReadout = addPhaseReadout,
-	addLaneStack = addLaneStack,
+	addWaveStrip = addWaveStrip,
 	addTrackAndNotice = addTrackAndNotice,
 	addStrip = addStrip,
 	stripWidth = stripWidth,
 	stripMinHeight = stripMinHeight,
 	addHeadphoneLevel = addHeadphoneLevel,
+	addHeadphoneLevelStacked = addHeadphoneLevelStacked,
 	headphoneLevelWidth = headphoneLevelWidth,
 	addCrossfader = addCrossfader,
 	addTaggedCrossfader = addTaggedCrossfader,

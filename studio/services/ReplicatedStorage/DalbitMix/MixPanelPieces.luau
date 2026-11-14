@@ -63,7 +63,7 @@ local padShaped: { [string]: boolean } = {}
 local tempoFaders: { [string]: boolean } = {} -- the hot cue pads, LOOP 4 and LOOP 8: Look.PadRadius corners
 local defaults: { [string]: number } = { [Element.Crossfader] = Defaults.Crossfader }
 for _, id in Deck.Ids do
-	lanes[MixPanelNames.deck(id, DeckPart.Waveform)] = true
+	lanes[MixPanelNames.deck(id, DeckPart.Lane)] = true
 	lists[MixPanelNames.deck(id, DeckPart.TrackList)] = true
 	defaults[MixPanelNames.channel(id, ChannelPart.Fader)] = Defaults.Fader
 	defaults[MixPanelNames.deck(id, DeckPart.TempoFader)] = MixPanelInputRules.faderFromTempo(Defaults.Tempo)

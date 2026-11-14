@@ -125,7 +125,7 @@ export type Extra = {
 	tone: string?,
 	align: string?,
 }
-export type Profile = { Cell: number, Hot: number, Jog: number, Fine: number, Gap: number, Lane: number }
+export type Profile = { Cell: number, Hot: number, Jog: number, Fine: number, Gap: number }
 
 local INTERACTIVE = table.freeze({
 	[Kind.Button] = true,

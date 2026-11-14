@@ -1,8 +1,8 @@
 --!strict
 -- MixPanelNames: the hall player DJ panel's element names, its words, the gamepad focus rows and the focus graph, all
--- as data. Pure Luau, no Roblox API; requires MixConfig and MixNames.
+-- as data. Pure Luau, no Roblox API; requires MixConfig, MixNames and MixStripConfig.
 --   Element     the panel's shared elements (Panel, Title, Tabs, Crossfader, ...)
---   DeckPart    a deck's parts (TrackList is its LOAD list over the deck's column, Screen, Waveform, Jog, Play, TempoFader, ...); PadPart(i) names a hot cue pad
+--   DeckPart    a deck's parts (TrackList is its LOAD list over the deck's column, Screen, Lane (its wave strip lane), Jog, Play, TempoFader, ...); PadPart(i) names a hot cue pad
 --   ChannelPart a channel strip's parts (High, Mid, Low, Filter, Fader, Meter)
 --   Tab, Mode, InputKind, Kind   the tab, layout mode, input kind and element kind names
 --   Names.deck(id, part), Names.channel(id, part)   an element's name for one deck or channel
@@ -19,6 +19,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelNames. Tested by tests/mix_panel_layout.luau.
 local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
+local MixStripConfig = require("./MixStripConfig")
 
 local Deck = MixNames.Deck
 local SEPARATOR = "."
@@ -75,9 +76,11 @@ local DeckPart = table.freeze({
 	Tempo = "Tempo",
 	Time = "Time",
 	Jog = "Jog",
-	Waveform = "Waveform",
+	Lane = "Lane", -- the deck's lane of the centre wave strip (MixStripLayout)
 	LaneTag = "LaneTag", -- the deck's letter at its lane's left
-	PhaseTag = "PhaseTag", -- the deck's letter by its row of the phase meter
+	PhraseHint = "PhraseHint", -- TO PHRASE, in the strip's right gutter beside the deck's lane
+	PhraseCount = "PhraseCount", -- the beats to the deck's next phrase, after its hint
+	PhaseTag = "PhaseTag", -- the deck's letter at its end of the strip's phase meter
 	CrossTag = "CrossTag", -- the deck's letter at its end of the full panel's crossfader
 	Overview = "Overview",
 	Load = "Load",
@@ -179,6 +182,7 @@ local Text: { [string]: string } = table.freeze({
 	-- a value's row is laid out to its sample's measured width (MixLayoutCtx.textWidth)
 	[Element.Cap] = "00:00", -- the cap's minutes and seconds left, at most two digits each
 	[Element.HeadphoneLevel] = "HEADPHONE LEVEL",
+	HeadphoneLevelShort = "LEVEL", -- the words under the dial where the mixer tab's centre column is too narrow for the full ones
 	[Element.Hype] = "HYPE",
 	[Element.More] = "MORE",
 	[Element.MoreInvite] = "INVITE B2B",
@@ -186,7 +190,9 @@ local Text: { [string]: string } = table.freeze({
 	[Element.TabDeckA] = "DECK A",
 	[Element.TabMixer] = "MIXER",
 	[Element.TabDeckB] = "DECK B",
-	[Element.PhaseReadout] = "A +000 MS", -- an offset up to half a beat runs to three digits of ms
+	[Element.PhaseReadout] = "B +000 MS", -- an offset up to half a beat runs to three digits of ms
+	[DeckPart.PhraseHint] = MixStripConfig.Words.Hint,
+	[DeckPart.PhraseCount] = MixStripConfig.Words.Count,
 	[DeckPart.Name] = "DECK A",
 	[DeckPart.Air] = "LOADING", -- the longest of ON AIR, IN MIX and LOADING
 	[DeckPart.Notice] = "LOAD AGAIN TO REPLACE", -- takes the track title's place for 2 s; LOAD FAILED (shorter) the same
