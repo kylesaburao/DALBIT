@@ -14,12 +14,12 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - Each worktree builds and tests with its own cargo target, never another checkout's (`CARGO_TARGET_DIR` unset for the
   in-tree `target/`, or a folder of its own): cargo builds a workspace crate as one unit in every checkout that shares a
   target and treats it as fresh by file times, so a shared target can test another tree's code (`docs/BUILDER.md`).
-  `check.sh`, `bin/run_suites`, `bin/which_suites`, `bin/mhold` and `bin/hudicons` refuse a `CARGO_TARGET_DIR` that is
+  `check.sh`, `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons` and `bin/numerics` refuse a `CARGO_TARGET_DIR` that is
   the machine's shared build folder itself (the wrappers' `SHARED_TARGET`, which check.sh reads from `bin/run_suites`; a
   trailing `/` dropped, `/tmp` read as `/private/tmp`) with one line naming this rule and the allowed route, and exit
   with their `REFUSED_EXIT`: check.sh's is `check.sh: FAIL at target: ...` on stdout, a wrapper's is on stderr. The
   wrappers take a folder inside it. `suites/tests/wrapper_tree_test.rs`, `suites/tests/check_target_test.rs` and
-  `mhold/tests/wrapper_test.rs` check it.
+  `mhold/tests/wrapper_test.rs` and `numerics/tests/wrapper_test.rs` check it.
 - `./check.sh [--all]` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` over the whole
   workspace, then `cargo test` for only the crates the change touches and their reverse dependents, stopping at the
   first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
@@ -85,12 +85,14 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `hudicons` | `hudicons` | `tools/hud/icon_shapes.py`, whole, at byte parity: generates `studio/player/client/HudIconShapes.luau`, the HUD icons as GUI shapes, from the HUD spec's `ICONS` (`docs/ui-spec/moonlight-hud/source/generator/kit.py`, read from its text by a strict reader of that one expression, never run); run through its wrapper `bin/hudicons` (built from the checkout it is run in under `mhold slots build`, as `bin/which_suites` is; `hudicons/tests/wrapper_test.rs`); `--check` compares the committed file (the `player/tests/hud_icons.sh` suite runs it), `--stats` prints the segment counts |
 | `keepout` | none (library) | nothing: keep-outs for every plan generator (`docs/ops/rules.md` "Construction architecture"): `KeepOut` (owner, a named class, its solid grown by a named clearance), a `Registry` on `spatial`'s grid answering in key order with each solid prepared once, keep-out tiles for the graph (`TileGrid`, tile node ids and inputs through `graph::tile_inputs`, `TileKeepOuts`, merging), placement by construction (`clear_linear` on the prepared solids, `clear_panel`, `first_clear`) and the `violations` assertion, with one overlap predicate shared by placement and checks; serde values for the graph cache (it turns on geom's `serde` feature), pure, no I/O |
 | `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line; `Kit::load_module` reads another module the same way (Context.luau's finish table), and a loop's write keyed by the keys of a known table marks only those fields |
+| `luaubundle` | none (library) | nothing: the part of `studio/gates/luau_bundle.py` and `studio/gates/kit_source.py` the Rust tools that run Luau share (trackanalysis's key printers, numerics' compiler): Kit's files and chunk, a source's text, the wrap of a script as a function of its sources with further argument expressions before its closing call, the private tree (a temporary folder with a copy of the repo's top folder, symlinks replaced by copies) with the script at a virtual path in it, luau's flags (native, or plain when asked or `MOONLIGHT_LUAU_PLAIN` is set) and a streamed run whose stdout lines come as Python's text mode reads them and whose stderr goes to a file |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
-| `mhold` | `mhold` (run as `tools/rs/bin/mhold`) | nothing (a new tool): the machine's caps from the cost audit of 2026-11-11: pool slots held around cargo's builds and tests (`check.sh`, the builds of `bin/run_suites`, `bin/which_suites` and `bin/hudicons`), and the machine's landing lock for `tools/land.sh` |
+| `mhold` | `mhold` (run as `tools/rs/bin/mhold`) | nothing (a new tool): the machine's caps from the cost audit of 2026-11-11: pool slots held around cargo's builds and tests (`check.sh`, the builds of `bin/run_suites`, `bin/which_suites`, `bin/hudicons` and `bin/numerics`), and the machine's landing lock for `tools/land.sh` |
 | `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it; `mcheck flush` copies the journals to the append-only `progress` branch, commits and pushes |
 | `mjob` | `mjob`, `mwait`, `mtargets` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mtargets` is the cap on the machine's cargo targets ("mtargets" below), in this crate so `Cargo.lock`, which every code hash reads, gains no package |
 | `msizes` | `msizes` | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
+| `numerics` | `numerics` (run as `tools/rs/bin/numerics`) | the check of `docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py` (`--check [--plain] [--first]`), at byte parity; its generation stays Python ("numerics" below) |
 | `planar` | none (library) | nothing: planar operations on solids, `cut_panel` (a convex panel less every keep-out's footprint on its slab, as kept and dropped convex pieces) and the coplanar-face overlap test (`seoul_stadium_checks.coplanar`), on `geom` and `poly`, pure, no I/O |
 | `plandiff` | none (library) | nothing: the per-element diff report (brief 62 item 3): two plans' parts matched inside each element (shape, finish, size within a tolerance, then nearest solid), parts added, removed, moved more than `MOVE_TOL` (0.1 stud), turned or reflagged (lock flags differ), joined counts (touching blocks joined as `seoul_rows_compact.py` joins rows), region groups and named cases, as a text report and a CSV, deterministic, pure, no I/O |
 | `poly` | none (library) | nothing: the plan generators' 2D polygon operations on `geom`'s `Vec2` (areas, convexity, point tests, clipping, convex differences, mitred offsets, ear clipping and convex parts, the strip fill, the rect cuts and box algebra), ported by name, pure, no I/O |
@@ -110,7 +112,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `seoul-towers` | none (library) | nothing: the Seoul towers' interface nodes `seoul.towers.form.<Tower>` (each tower's form law placed on its slid pad against the drum's joint line, `seoul_towerkit_form.place_on_pad`), `seoul.towers.joint.<Tower>` (`seoul_towers_joint.joint`, read from the form), `seoul.towers.stone_spec.<Tower>` (each tower module's `base_spec`: bands, collar, proud solids and zones, from the form, Production's rig list and Kit), `seoul.towers.housed.all` (`seoul_roof_fit.housed_ranges`) and `seoul.towers.shoes.all` (`seoul_towers_roof_seat.shoe_pairs`), their sources, the oracle dump `oracle/dump_form_joints.py` with its ignored test, and a drift test of every ported Python constant; context_plan's values come through `datum`, Kit's through `kit` |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
 | `suites` | `run_suites` (run through `bin/run_suites`), `run_suites_parity` | `studio/gates/run_suites.py`, whole: runs every offline suite by its header's command on the machine pool, at byte parity when it switched, with light suites batched on one slot, a per-suite result cache (on unless `--no-cache`) and per-suite times; `run_suites_parity` is its cache harness (replay, uncacheable) |
-| `trackanalysis` | `trackanalysis` (`cargo run -q --release --manifest-path tools/rs/Cargo.toml -p trackanalysis -- <bands> [<hall bands>]` from the repo root) | `track_analysis.py`, whole (deleted): each show venue's and the hall's track analyses from their band logs (Kit read from its text, the venue and hall keys from Kit evaluated by `luau` on a bundle it builds as `luau_bundle.py` does), each output's hop and gap-fill span its entry in `src/config.rs`, each header naming the logs' folders the run read (`tests/hall_header.rs`); `--check` compares the committed files, `--gaps` prints each track's gap-bin counts |
+| `trackanalysis` | `trackanalysis` (`cargo run -q --release --manifest-path tools/rs/Cargo.toml -p trackanalysis -- <bands> [<hall bands>]` from the repo root) | `track_analysis.py`, whole (deleted): each show venue's and the hall's track analyses from their band logs (Kit read from its text, the venue and hall keys from Kit evaluated by `luau` on a bundle `luaubundle` builds as `luau_bundle.py` does), each output's hop and gap-fill span its entry in `src/config.rs`, each header naming the logs' folders the run read (`tests/hall_header.rs`); `--check` compares the committed files, `--gaps` prints each track's gap-bin counts |
 | `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects; also the library `suites` takes discovery and closures from |
 
 ### common
@@ -226,11 +228,11 @@ its own checkout, with nothing on its stdout, which `tools/land.sh`'s coprocess 
   (`held_slots`): a nested holder that took more while its ancestor holds some would hold and wait. `--quiet` drops the
   pool's waiting and taken lines (stdout otherwise). The pool is `MOONLIGHT_POOL_FILE`'s, else the machine's.
   - `check.sh` runs itself again under `slots check`, so its select, fmt, clippy and test share one hold.
-  - `bin/run_suites`, `bin/which_suites` and `bin/hudicons` run their build phase (the tree lock, `cargo build`, the
+  - `bin/run_suites`, `bin/which_suites`, `bin/hudicons` and `bin/numerics` run their build phase (the tree lock, `cargo build`, the
     link) under `slots build --quiet`, by running themselves again with `MOONLIGHT_WRAPPER_BUILD` set; the binary then
     runs outside the hold (run_suites takes its own slots). The slots come before the tree lock, so nothing waits for
     that lock while holding slots that its holder waits for. `suites/tests/wrapper_tree_test.rs` gives its fixtures a
-    stand-in holder; `hudicons/tests/wrapper_test.rs` gives hudicons' copy one that records its arguments.
+    stand-in holder; `hudicons/tests/wrapper_test.rs` and `numerics/tests/wrapper_test.rs` give their copies one that records its arguments.
 - **`land`** is `tools/land.sh`'s coprocess (step 4, after its checks and before its fetch, catch-up and push): it
   joins the landing queue (`common::machine_lock::LandingQueue`) as `<land.sh's pid> <checkout> <branch>`, prints
   `landing queue: position N of M, held by <pid> <checkout> <branch>` when it starts waiting and whenever that changes (another landing
@@ -354,7 +356,7 @@ deletes the caller's own checkout's targets, a main checkout's (a `.git` folder)
 prints `mtargets: deleted <path> (<size>, <bytes> bytes)` per deletion and a summary of the totals before and after,
 the bytes freed and the cap (`--quiet` prints only when it deleted one or the total stays over the cap), and exits 0
 whatever it freed. `check.sh` runs it before its cargo runs (its lines on stdout); `bin/run_suites`,
-`bin/which_suites`, `bin/hudicons` and `bin/mhold` (from its own checkout) run it before their builds with its lines
+`bin/which_suites`, `bin/hudicons`, `bin/numerics` and `bin/mhold` (from its own checkout) run it before their builds with its lines
 appended to `<shared>/mtargets.log`, never on their own output, which callers parse. Each runs it only when it is on
 PATH ("Installed binaries"). `tools/land.sh` deletes the landing worktree's own `tools/rs/target` after a push. The workspace's dev profile keeps line tables only, and
 dependencies no debuginfo. Tests: `cargo test -p mjob --test targets`.
@@ -434,6 +436,19 @@ mcheck flush [--if-due | --when-due]
   starts a waiter of its own) and flushes, unless a flush started after it did and so already copied its events. So
   with the server down every event reaches the branch within about one interval, even with no later call. With the
   server up, the server runs the flushes.
+
+### numerics
+
+`tools/rs/bin/numerics check [--plain] [--first]` is `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py
+--check [--plain] [--first]` ported whole: the scene-numerics package (`studio/club/client/PreparedNumerics`) against
+its manifest (`numerics_manifest.json` beside the Python), with the same NOTE, PASS and FAIL lines, error messages,
+PHASE lines (their seconds aside) and exit codes. It writes nothing. The wrapper is `bin/hudicons`'s pattern (built from
+the checkout it is run in, under `mhold slots build`; `numerics/tests/wrapper_test.rs`). The input state's per-file
+digest is one seam, `numerics::deps::FileDigest` (`raw_digest`, sha256 of the bytes, is what the manifest records).
+`tools/rs/bin/numerics state [--plain]` prints what the check computes as one JSON object: `dependencies`,
+`sourceDigest` and the current `kitReads`, to compare with the manifest's. The bundle and luau run are `luaubundle`'s.
+Tests: `cargo test -p numerics` (the JSON digest form, Python's `repr` and `==`, the Kit tokenizer, closures and read
+digests against values from kit_reads.py, the closure walk on a fixture tree, the wrapper).
 
 ### mstatus
 
