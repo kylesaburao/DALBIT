@@ -1,11 +1,14 @@
 --!strict
 -- MixAudioRules: what each client's copy of the hall mix should sound like, pure (values passed in, no Roblox API); requires
--- DeckMath, MixConfig, MixNames and MixState (types). The audio runtime (MixEngine) applies these and owns nothing else about
+-- DeckMath, MixBrakeRules, MixConfig, MixNames and MixState (types). The audio runtime (MixEngine) applies these and owns nothing else about
 -- the maths. Every number is MixConfig's (Listener, KeyLock, Filter, Eq, Audio).
 --   MixAudioRules.targets(state, t, durations, listener?)  -- { [deck]: DeckTarget } for the decoded state at time t (a listener's clock is
 --       -- ListenerClock's; with listener true no playhead is placed before its deck's anchor, ListenerClock.floorAtAnchor). durations holds
 --                                                  each deck's track length (nil or absent: position isn't held at the end).
---                                                  A DeckTarget: track, playing, position, speed (the state's, nudge included),
+--                                                  A DeckTarget: track, playing (the deck plays or is winding down to a BRAKE's stop), position,
+--                                                  speed (the state's, nudge included), factor (its wind-down or spin-up share of
+--                                                  that speed at t, MixBrakeRules), ramping (the factor is still moving: the
+--                                                  runtime re-sets the rate each Brake.StepSeconds), keyLock (the deck's KEY),
 --                                                  eq (lowDb, midDb, highDb), lowpass and highpass (bypass, hz), fader (the
 --                                                  channel knob as a volume) and crossGain (the crossfader's gain for the deck).
 --   MixAudioRules.sync(localPosition, target)   -- the decision for one deck's copy: action Seek (error over Listener.SeekSeconds
@@ -13,10 +16,12 @@
 --                                                  SeekSeconds: bend multiplies the speed by 1 minus or plus Listener.BendMax
 --                                                  against the error) or Hold; errorMs is local minus target in ms. A paused deck
 --                                                  seeks when more than BandSeconds off and never bends.
---   MixAudioRules.playback(target, decision, level) -- what the deck's nodes are set to: rate (PlaybackSpeed, the bend included),
---                                                  pitch (the key-lock shifter, 1 over rate when key lock is on and rate is not 1,
---                                                  else 1), makeupGain (KeyLock.MakeupDb as a gain while the state's speed is
---                                                  not 1, else 1) and volume (channel fader x makeupGain x level)
+--   MixAudioRules.playback(target, decision, level) -- what the deck's nodes are set to: rate (PlaybackSpeed: the speed, the bend and the
+--                                                  factor, never under Brake.MinRate), pitch (the key-lock shifter: 1 over the speed
+--                                                  and bend, not the factor, when the deck's KEY is on and that is not 1, else 1, so a
+--                                                  BRAKE still drops the pitch with KEY on), makeupGain (KeyLock.MakeupDb as a gain
+--                                                  while KEY is on and the state's speed is not 1, else 1) and volume (channel fader x
+--                                                  makeupGain x level)
 --   MixAudioRules.loadFailed(startedAt, known, now), MixAudioRules.loadStatus(startedAt, failedAt, ready, now)  -- a set track that did not become ready; the
 --                                                  MixNames.LoadStatus word the panel shows (Failed for Load.FailedSeconds), nil when none
 --   MixAudioRules.routeIntact(samePlayer, alive) -- whether the crossfaders' output wires still stand: the hall player is the one
@@ -27,6 +32,7 @@
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_audio_rules.luau.
 local DeckMath = require("./DeckMath")
 local ListenerClock = require("./ListenerClock")
+local MixBrakeRules = require("./MixBrakeRules")
 local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
 local MixState = require("./MixState")
@@ -41,6 +47,9 @@ export type DeckTarget = {
 	playing: boolean,
 	position: number,
 	speed: number,
+	factor: number,
+	ramping: boolean,
+	keyLock: boolean,
 	eq: EqDb,
 	lowpass: Pass,
 	highpass: Pass,
@@ -90,11 +99,15 @@ local function channelTarget(
 ): DeckTarget
 	local deck, channel = state.decks[id], state.channels[id]
 	local setting = DeckMath.filter(channel.filter)
+	local at = ListenerClock.floorAtAnchor(t, deck.anchor, listener)
 	return {
 		track = deck.track,
-		playing = deck.playing,
-		position = DeckMath.position(deck, ListenerClock.floorAtAnchor(t, deck.anchor, listener), durations[id]),
+		playing = DeckMath.audible(deck, at),
+		position = DeckMath.position(deck, at, durations[id]),
 		speed = DeckMath.speed(deck),
+		factor = MixBrakeRules.factor(deck.ramp, at - deck.anchor),
+		ramping = MixBrakeRules.active(deck.ramp, at - deck.anchor),
+		keyLock = deck.keyLock,
 		eq = {
 			lowDb = DeckMath.eqDb(channel.low),
 			midDb = DeckMath.eqDb(channel.mid),
@@ -155,10 +168,10 @@ function MixAudioRules.loadStatus(startedAt: number?, failedAt: number?, ready: 
 end
 
 function MixAudioRules.playback(target: DeckTarget, decision: Decision, level: number): Playback
-	local rate = target.speed * decision.bend
-	local lock = MixConfig.KeyLock
-	local pitch = if lock.Enabled and rate ~= 1 then DeckMath.keyLockPitch(rate) else 1
-	local makeup = if lock.Enabled and target.speed ~= 1 then 10 ^ (lock.MakeupDb / DB_PER_BEL) else 1
+	local keyed = target.speed * decision.bend
+	local rate = math.max(keyed * target.factor, MixConfig.Brake.MinRate)
+	local pitch = if target.keyLock and keyed ~= 1 then DeckMath.keyLockPitch(keyed) else 1
+	local makeup = if target.keyLock and target.speed ~= 1 then 10 ^ (MixConfig.KeyLock.MakeupDb / DB_PER_BEL) else 1
 	return { rate = rate, pitch = pitch, makeupGain = makeup, volume = target.fader * makeup * level }
 end
 

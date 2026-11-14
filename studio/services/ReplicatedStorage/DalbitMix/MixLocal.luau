@@ -28,7 +28,8 @@
 --   MixLocal.hypedAt(l) -> number?            the press time of the last HYPE pressed here
 --   MixLocal.pending(l) -> number             the presses and values kept, sent or not
 --   MixLocal.reset(l)                         drops every press, value, arm and count; the counter keeps rising
--- Each control applies through the server's own function: a deck verb is DeckMath.reanchor at max(at, the deck's anchor), SYNC
+-- Each control applies through the server's own function: a deck verb is DeckMath.reanchor at max(at, the deck's anchor) (Brake and Play
+-- with DeckMath.brakeSeconds of the merged deck; KeyLock and BrakeLength, MixState.Settings, work on an empty deck), SYNC
 -- takes DeckMath.syncTempo, a LOAD loads when MixJudge.levelsAt reads the deck at or under Silence.Audible and otherwise arms
 -- LOAD AGAIN TO REPLACE for Load.ReplaceSeconds (the same track inside it loads), a channel control or the crossfader is its
 -- absolute value. SYNC's tempo and LOAD's arm-or-load are decided once at the press and kept with it.
@@ -191,6 +192,7 @@ local function changeOf(entry: Entry, state: MixState.MixState, ctx: Context): D
 	local info = if flat.deck ~= nil then trackInfo(state, flat.deck, ctx) else nil
 	if info ~= nil then
 		change.beats, change.duration = info.analysis.beats, info.duration
+		change.brakeSeconds = DeckMath.brakeSeconds(state.decks[flat.deck :: string], MixBeat.bpmOf(info.analysis))
 	end
 	return change
 end
@@ -238,7 +240,7 @@ local function replay(state: MixState.MixState, published: MixState.MixState, en
 	end
 	releaseDue(state, id, at)
 	local deck = state.decks[id]
-	if deck.track == Encoding.NoTrack and flat.verb ~= Verb.Load then
+	if deck.track == Encoding.NoTrack and flat.verb ~= Verb.Load and MixState.Settings[flat.verb] ~= true then
 		return
 	end
 	local moved, refusal = DeckMath.reanchor(deck, math.max(at, deck.anchor), changeOf(entry, state, ctx))
@@ -350,7 +352,7 @@ local function decide(l: Local, entry: Entry, merged: MixState.MixState, ctx: Co
 		return nil
 	end
 	local deck = merged.decks[id]
-	if deck.track == Encoding.NoTrack then
+	if deck.track == Encoding.NoTrack and MixState.Settings[flat.verb] ~= true then
 		return Refusal.Empty
 	end
 	if flat.verb == Verb.Sync then

@@ -4,7 +4,7 @@
 --   MixNames.Deck        -- the two decks: A, B; Deck.Ids lists them in order
 --   MixNames.Control     -- a channel strip's controls: Low, Mid, High, Filter, Fader (each a knob 0..1)
 --   MixNames.Verb        -- every request the client sends: the transport (Load, Play, Pause, Cue, CueHold, CueRelease, Tempo,
---                           Sync, NudgeDown, NudgeUp, NudgeRelease, ScrubHold, ScrubRelease, Scrub, Loop4, Loop8, LoopExit, HotCueSet, HotCueJump, HotCueClear, HotCueErase, CueClear), the mixer (Channel, Crossfader,
+--                           Sync, NudgeDown, NudgeUp, NudgeRelease, ScrubHold, ScrubRelease, Scrub, Loop4, Loop8, LoopExit, HotCueSet, HotCueJump, HotCueClear, HotCueErase, CueClear, Brake, BrakeLength, KeyLock), the mixer (Channel, Crossfader,
 --                           Hype), and the line and the turn (Leave, Invite, Accept, Decline, JoinLine, LeaveLine, TakeDecks,
 --                           VoteStart, VoteYes, VoteNo)
 --   MixNames.Remote      -- the RemoteEvents under ReplicatedStorage[Remote.Parent]: Request (client to server, every verb) and Rated
@@ -77,6 +77,9 @@ export type VerbName =
 	| "HotCueClear"
 	| "HotCueErase"
 	| "CueClear"
+	| "Brake"
+	| "BrakeLength"
+	| "KeyLock"
 	| "Channel"
 	| "Crossfader"
 	| "Hype"
@@ -133,6 +136,9 @@ local Verb = table.freeze({
 	HotCueClear = "HotCueClear" :: "HotCueClear",
 	HotCueErase = "HotCueErase" :: "HotCueErase",
 	CueClear = "CueClear" :: "CueClear",
+	Brake = "Brake" :: "Brake",
+	BrakeLength = "BrakeLength" :: "BrakeLength",
+	KeyLock = "KeyLock" :: "KeyLock",
 	Channel = "Channel" :: "Channel",
 	Crossfader = "Crossfader" :: "Crossfader",
 	Hype = "Hype" :: "Hype",
@@ -179,6 +185,12 @@ local DeckAttr = table.freeze({
 	Resume = "Resume",
 	ScrubSerial = "ScrubSerial",
 	ScrubKind = "ScrubKind",
+	KeyLock = "KeyLock",
+	BrakeBeats = "BrakeBeats",
+	Braked = "Braked",
+	RampFrom = "RampFrom",
+	RampTo = "RampTo",
+	RampSeconds = "RampSeconds",
 })
 local FlagAttr = table.freeze({ LoadAgainUntil = "LoadAgainUntil", SyncRefusedAt = "SyncRefusedAt", NextDj = "NextDj" })
 local SEPARATOR = "_"

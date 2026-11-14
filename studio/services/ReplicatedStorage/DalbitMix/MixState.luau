@@ -1,6 +1,6 @@
 --!strict
--- MixState: the hall mix's state contract. Pure Luau, no Roblox API; requires MixNames and MixConfig.
--- The types: DeckState (one deck: track, anchor, pos, playing, preview, tempo, nudge, cue, hotCues, loop, held, resume, scrubSerial, scrubKind, owner), ChannelState (low, mid,
+-- MixState: the hall mix's state contract. Pure Luau, no Roblox API; requires MixBrakeRules, MixNames and MixConfig.
+-- The types: DeckState (one deck: track, anchor, pos, playing, preview, tempo, nudge, cue, hotCues, loop, held, resume, scrubSerial, scrubKind, keyLock, brakeBeats, braked, ramp, owner), ChannelState (low, mid,
 -- high, filter, fader knobs 0..1), MixState (both decks, both channels, the crossfader 0..1 with deck A at 0, who owns it, and
 -- the server's held louder deck, nil with none), and Request, the one table a client sends through MixNames.Remote.Request: one
 -- shape per verb, listed in MixState.Shape.
@@ -11,10 +11,12 @@
 --                                     LoopLength = Encoding.NoLoop. A hot cue pad is
 --                                     Attr.hotCue(deck, pad), its song time or Encoding.NoHotCue when empty. nudge is -1, 0 or 1 (the sign of the held button). held, resume, scrubSerial and scrubKind
 --                                     are Attr.Deck.Held, Resume, ScrubSerial and ScrubKind (the jog top's scrub, MixScrubRules).
+--                                     keyLock, brakeBeats, braked and ramp (from, to, seconds: MixBrakeRules) are Attr.Deck.KeyLock,
+--                                     BrakeBeats, Braked, RampFrom, RampTo and RampSeconds.
 --   MixState.decode(attributes)    -- the inverse, for Instance:GetAttributes(): (MixState, nil), or (nil, "missing or wrong type: <key>")
 --   MixState.Shape[verb]           -- the Request fields a verb carries (MixNames.Field names), in the order parseRequest reads them
 --   MixState.parseRequest(raw)     -- the server's check of an untrusted remote argument: (Request, nil), or (nil, MixNames.Reject
---                                     reason). Wrong types, NaN and infinity are refused; a Scrub's value (a song time) is left to the deck's clamp, a knob value is clamped to 0..1 and a
+--                                     reason). Wrong types, NaN and infinity are refused; a Scrub's value (a song time) is left to the deck's clamp, a BrakeLength's value must be one of MixConfig.Brake.Beats (else Reject.Value), a KeyLock's is 1 (on) or 0, a knob value is clamped to 0..1 and a
 --                                     tempo to MixConfig.Tempo.Range; a Scrub's value (a song time) is left to the deck's clamp. Whether the sender may do it is the server's, not here. A verb in
 --                                     MixState.Sequenced keeps its MixNames.Field.Seq as `seq` when it is a whole number from 1, has
 --                                     none when it is absent (a client that numbers nothing), and is refused (Reject.Seq) otherwise
@@ -26,8 +28,10 @@
 --                                     they let go of something held, else a press) and Continuous (Tempo, Scrub, Channel, Crossfader:
 --                                     absolute values, at Rate.ControlPerSecond per control)
 --   MixState.actOf(verb)           -- the verb's MixState.Act, nil for the line's verbs
+--   MixState.Settings[verb]        -- true for KeyLock and BrakeLength: the settings a deck takes while empty (every other deck verb needs a track)
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_state.luau.
 local MixConfig = require("./MixConfig")
+local MixBrakeRules = require("./MixBrakeRules")
 local MixNames = require("./MixNames")
 
 local Attr, Encoding, Field, Reject, Verb =
@@ -54,6 +58,10 @@ export type DeckState = {
 	resume: boolean, -- the deck plays again from pos when the hold is released
 	scrubSerial: number, -- counts the backspin and chop events of Scrub (never reset)
 	scrubKind: string, -- the last event's MixNames.ScrubKind
+	keyLock: boolean, -- KEY: the speed keeps the key (the pitch shifter cancels it); off, the speed changes the pitch
+	brakeBeats: number, -- the length BRAKE and the spin-up take, one of MixConfig.Brake.Beats
+	braked: boolean, -- the deck stopped by a BRAKE: PLAY spins it back up
+	ramp: MixBrakeRules.Ramp, -- the wind-down or spin-up since anchor (seconds 0: none)
 	owner: number, -- the controlling player's UserId, 0 for the house
 }
 export type ChannelState = { low: number, mid: number, high: number, filter: number, fader: number }
@@ -76,6 +84,7 @@ export type TempoRequest = { verb: "Tempo", deck: DeckId, value: number, at: num
 export type ScrubRequest = { verb: "Scrub", deck: DeckId, value: number, at: number, seq: number? }
 export type ChannelRequest = { verb: "Channel", deck: DeckId, control: ControlName, value: number, seq: number? }
 export type CrossfaderRequest = { verb: "Crossfader", value: number, seq: number? }
+export type SettingRequest = { verb: PressVerb, deck: DeckId, value: number, at: number, seq: number? }
 export type HotCueRequest = { verb: PressVerb, deck: DeckId, pad: number, at: number, seq: number? }
 export type InviteRequest = { verb: "Invite", guest: number }
 export type PlainRequest = { verb: PlainVerb, seq: number? } -- seq: Hype's; the line's plain verbs carry none
@@ -84,6 +93,7 @@ export type Request =
 	| LoadRequest
 	| TempoRequest
 	| ScrubRequest
+	| SettingRequest
 	| ChannelRequest
 	| CrossfaderRequest
 	| HotCueRequest
@@ -101,6 +111,8 @@ local Shape: { [string]: { string } } = {
 	[Verb.Load] = { Field.Deck, Field.Track, Field.At },
 	[Verb.Tempo] = { Field.Deck, Field.Value, Field.At },
 	[Verb.Scrub] = { Field.Deck, Field.Value, Field.At },
+	[Verb.KeyLock] = { Field.Deck, Field.Value, Field.At },
+	[Verb.BrakeLength] = { Field.Deck, Field.Value, Field.At },
 	[Verb.Channel] = { Field.Deck, Field.Control, Field.Value },
 	[Verb.Crossfader] = { Field.Value },
 	[Verb.Invite] = { Field.Guest },
@@ -125,6 +137,7 @@ local PRESS_VERBS: { string } = {
 	Verb.Loop4,
 	Verb.Loop8,
 	Verb.LoopExit,
+	Verb.Brake,
 }
 local PLAIN_VERBS: { string } = {
 	Verb.Hype,
@@ -189,6 +202,9 @@ local TRANSPORT_VERBS: { string } = {
 	Verb.Loop4,
 	Verb.Loop8,
 	Verb.LoopExit,
+	Verb.Brake,
+	Verb.KeyLock,
+	Verb.BrakeLength,
 	Verb.HotCueSet,
 	Verb.HotCueJump,
 	Verb.HotCueClear,
@@ -207,6 +223,10 @@ for _, verb in CONTINUOUS_VERBS do
 	ACT_OF[verb] = Act.Continuous
 end
 table.freeze(ACT_OF)
+
+-- the verbs that set a deck's own setting and work on an empty deck too (KEY and the BRAKE length)
+local SETTINGS: { [string]: boolean } = { [Verb.KeyLock] = true, [Verb.BrakeLength] = true }
+MixState.Settings = table.freeze(SETTINGS)
 
 function MixState.actOf(verb: string): string?
 	return ACT_OF[verb]
@@ -228,6 +248,10 @@ local function emptyDeck(): DeckState
 		resume = false,
 		scrubSerial = 0,
 		scrubKind = MixNames.ScrubKind.None,
+		keyLock = MixConfig.KeyLock.Enabled,
+		brakeBeats = MixConfig.Brake.DefaultBeats,
+		braked = false,
+		ramp = MixBrakeRules.NoRamp,
 		owner = 0,
 	}
 end
@@ -264,6 +288,12 @@ local function encodeDeck(out: { [string]: AttrValue }, id: DeckId, deck: DeckSt
 	out[Attr.key(id, DeckField.Resume)] = deck.resume
 	out[Attr.key(id, DeckField.ScrubSerial)] = deck.scrubSerial
 	out[Attr.key(id, DeckField.ScrubKind)] = deck.scrubKind
+	out[Attr.key(id, DeckField.KeyLock)] = deck.keyLock
+	out[Attr.key(id, DeckField.BrakeBeats)] = deck.brakeBeats
+	out[Attr.key(id, DeckField.Braked)] = deck.braked
+	out[Attr.key(id, DeckField.RampFrom)] = deck.ramp.from
+	out[Attr.key(id, DeckField.RampTo)] = deck.ramp.to
+	out[Attr.key(id, DeckField.RampSeconds)] = deck.ramp.seconds
 	for pad = 1, MixConfig.HotCue.Count do
 		out[Attr.hotCue(id, pad)] = if deck.hotCues[pad] ~= nil then deck.hotCues[pad] else Encoding.NoHotCue
 	end
@@ -325,6 +355,13 @@ local function decodeDeck(attrs: { [string]: unknown }, id: DeckId): (DeckState?
 	if type(scrubKind) ~= "string" then
 		return nil, key(DeckField.ScrubKind)
 	end
+	local keyLock, braked = attrs[key(DeckField.KeyLock)], attrs[key(DeckField.Braked)]
+	if type(keyLock) ~= "boolean" then
+		return nil, key(DeckField.KeyLock)
+	end
+	if type(braked) ~= "boolean" then
+		return nil, key(DeckField.Braked)
+	end
 	local numbers: { [string]: number } = {}
 	for _, field in
 		{
@@ -335,6 +372,10 @@ local function decodeDeck(attrs: { [string]: unknown }, id: DeckId): (DeckState?
 			DeckField.Cue,
 			DeckField.LoopStart,
 			DeckField.ScrubSerial,
+			DeckField.BrakeBeats,
+			DeckField.RampFrom,
+			DeckField.RampTo,
+			DeckField.RampSeconds,
 		}
 	do
 		local n = readNumber(attrs, key(field))
@@ -379,6 +420,14 @@ local function decodeDeck(attrs: { [string]: unknown }, id: DeckId): (DeckState?
 		resume = resume,
 		scrubSerial = numbers[DeckField.ScrubSerial],
 		scrubKind = scrubKind,
+		keyLock = keyLock,
+		brakeBeats = numbers[DeckField.BrakeBeats],
+		braked = braked,
+		ramp = {
+			from = numbers[DeckField.RampFrom],
+			to = numbers[DeckField.RampTo],
+			seconds = numbers[DeckField.RampSeconds],
+		},
 		owner = owner,
 	},
 		nil
@@ -504,6 +553,11 @@ local function buildRequest(verb: string, v: { [string]: unknown }, seq: number?
 		if type(deck) == "string" and type(value) == "number" and type(at) == "number" then
 			return { verb = Verb.Scrub, deck = deck, value = value, at = at, seq = seq }
 		end
+	elseif verb == Verb.KeyLock or verb == Verb.BrakeLength then
+		if type(deck) == "string" and type(value) == "number" and type(at) == "number" then
+			local setting: SettingRequest = { verb = verb, deck = deck, value = value, at = at, seq = seq }
+			return setting
+		end
 	elseif verb == Verb.Channel then
 		if type(deck) == "string" and type(control) == "string" and type(value) == "number" then
 			return { verb = Verb.Channel, deck = deck, control = control, value = value, seq = seq }
@@ -555,7 +609,10 @@ function MixState.parseRequest(raw: unknown): (Request?, RejectReason?)
 		out[name] = value
 	end
 	local value = out[Field.Value]
-	if type(value) == "number" and verb ~= Verb.Scrub then
+	if verb == Verb.BrakeLength and type(value) == "number" and not MixBrakeRules.isBeats(value) then
+		return nil, Reject.Value
+	end
+	if type(value) == "number" and verb ~= Verb.Scrub and verb ~= Verb.BrakeLength then
 		local limit = if verb == Verb.Tempo then MixConfig.Tempo.Range else 1
 		local floor = if verb == Verb.Tempo then -limit else 0
 		out[Field.Value] = math.clamp(value, floor, limit)

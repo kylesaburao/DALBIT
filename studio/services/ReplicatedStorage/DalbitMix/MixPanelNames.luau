@@ -7,6 +7,7 @@
 --   Tab, Mode, InputKind, Kind   the tab, layout mode, input kind and element kind names
 --   Names.deck(id, part), Names.channel(id, part)   an element's name for one deck or channel
 --   Names.displayTitle(name)   a library track's name without its trailing parenthesised library and artist credit
+--   Words       the BRAKE length's format words (BrakePart, BrakeOne, BrakeMany)
 --   Text        the longest words each element holds (upper case, no middle dot), what the layout sizes against
 --   TransportFull, TransportTabs   a deck's transport pads by column (full, six) or by row (tabs, five); TransportTabsSpan the
 --               cells a tabs pad spans (CUE two); KnobOrder the knobs' order
@@ -90,6 +91,9 @@ local DeckPart = table.freeze({
 	TempoFoot = "TempoFoot", -- its foot word: +Tempo.Range in percent
 	TempoFineDown = "TempoFineDown",
 	TempoFineUp = "TempoFineUp",
+	Brake = "Brake",
+	BrakeLength = "BrakeLength", -- cycles the BRAKE length (MixConfig.Brake.Beats); its words name the length
+	Key = "Key", -- KEY: the deck's key lock, lit while on
 })
 
 local ChannelPart = table.freeze({
@@ -191,6 +195,9 @@ local Text: { [string]: string } = table.freeze({
 	[DeckPart.Sync] = "SYNC",
 	[DeckPart.Loop4] = "LOOP 4",
 	[DeckPart.Loop8] = "LOOP 8",
+	[DeckPart.Brake] = "BRAKE",
+	[DeckPart.BrakeLength] = "1/2 BEAT", -- the widest of the BRAKE length's words (MixPanelInputRules.brakeLengthWord)
+	[DeckPart.Key] = "KEY",
 	[DeckPart.TempoFineDown] = "TEMPO -",
 	[DeckPart.TempoFineUp] = "TEMPO +",
 	[ChannelPart.High] = "HIGH",
@@ -207,6 +214,9 @@ local Text: { [string]: string } = table.freeze({
 	-- a readout's value while its deck has no track (BPM --)
 	EmptyReadout = "--",
 })
+
+-- the BRAKE length's words (MixPanelInputRules.brakeLengthWord): 1/%d BEAT for a part of a beat, %d BEAT, %d BEATS
+local Words = table.freeze({ BrakePart = "1/%d BEAT", BrakeOne = "%d BEAT", BrakeMany = "%d BEATS" })
 
 -- A library track's name ends in its credit, the library and the artist in brackets ("Terrace After Dark (Soulful Mix)
 -- (DistroKid, Deep Vocallo)"); the deck shows the title before it. Only the last group goes, so a mix's own name stays;
@@ -372,6 +382,7 @@ return table.freeze({
 	InputKind = InputKind,
 	Kind = Kind,
 	Text = Text,
+	Words = Words,
 	Tone = Tone,
 	Align = Align,
 	TransportFull = TransportFull,

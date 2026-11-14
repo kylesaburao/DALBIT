@@ -3,7 +3,12 @@
 -- and MixState (types). Every number is MixConfig's. The server, the judge, the client's audio and its panel all call it, so
 -- they agree on where a deck is and what the knobs do.
 --   speed(deck)                           -- 1 + tempo + nudge x Nudge.Bend
---   position(deck, t, duration?)          -- anchor + (t - anchor) x speed while playing, wrapped inside a loop, held at duration
+--   speedAt(deck, t)                      -- speed(deck) under the deck's wind-down or spin-up (MixBrakeRules.factor of the time since its anchor)
+--   audible(deck, t)                      -- playing, or still winding down to a stop at t
+--   brakeSeconds(deck, baseBpm?)          -- the seconds a full wind-down or spin-up over the deck's brakeBeats takes at its effective BPM; nil without a BPM
+--   position(deck, t, duration?)          -- anchor + (t - anchor) x speed while playing, wrapped inside a loop, held at duration; a wind-down or
+--                                            spin-up (deck.ramp) moves it by MixBrakeRules.distance x speed, so a braked deck (playing false)
+--                                            still travels until it stops
 --   reanchor(deck, t, change)             -- (new deck, nil), or (the deck unchanged, a refusal reason): re-anchors at t. A Change is
 --                                            { verb = Load, track } | Play | Pause | Cue | CueHold | CueRelease | Tempo, Sync
 --                                            ({ value = the tempo fraction }, clamped to Tempo.Range; Sync takes DeckMath.sync's)
@@ -15,7 +20,12 @@
 --                                            deck refuses Play, Pause, Cue, CueHold, CueRelease, NudgeDown, NudgeUp, Loop4, Loop8 and
 --                                            HotCueJump; a Load clears the hold) | Loop4, Loop8 ({ beats = the track's beat
 --                                            times }) | LoopExit | HotCueSet, HotCueJump, HotCueClear, HotCueErase ({ pad = 1..HotCue.Count, duration? = the
---                                            track length, which clamps a set }).
+--                                            track length, which clamps a set }) | Brake, Play ({ brakeSeconds = DeckMath.brakeSeconds }) | KeyLock
+--                                            ({ value = 1 or 0 }), BrakeLength ({ value = one of MixConfig.Brake.Beats }). Brake stops a playing deck by
+--                                            winding it down over its brake length (playing false, braked true; a stopped deck or a CUE preview
+--                                            is left, a missing brakeSeconds refused); Play on a braked deck spins it up over the same length from
+--                                            the factor it stopped at, and any other Play starts at once; Pause, Cue, CueHold, CueRelease, Load,
+--                                            HotCueJump and the scrub verbs end the ramp and braked. A held deck refuses Brake.
 --                                            HotCueSet stores the playhead in the pad (an occupied pad is overwritten), playing or paused,
 --                                            not snapped to the beat; HotCueJump moves the playhead to the pad and keeps playing or
 --                                            paused as it was, leaves any loop and is refused on an empty pad or during a CUE preview;
@@ -48,6 +58,7 @@
 --   filter(knob)                          -- { mode = MixNames.Filter.*, cutoffHz? }: low-pass left of centre, high-pass right, Flat in the dead zone
 --   eqDb(knob), eqGain(knob)              -- the EQ knob as dB (MinDb..MaxDb, 0 dB at CentreKnob), and as a linear gain (0 at the kill)
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/deck_math.luau.
+local MixBrakeRules = require("./MixBrakeRules")
 local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
 local MixScrubRules = require("./MixScrubRules")
@@ -63,6 +74,7 @@ export type Change = {
 	beats: { number }?,
 	pad: number?,
 	duration: number?, -- the loaded track's length, for clamping a set
+	brakeSeconds: number?, -- Brake and Play: the deck's full wind-down length (DeckMath.brakeSeconds)
 }
 export type Patch = {
 	track: string?,
@@ -77,6 +89,11 @@ export type Patch = {
 	resume: boolean?,
 	scrubSerial: number?,
 	scrubKind: string?,
+	keyLock: boolean?,
+	brakeBeats: number?,
+	braked: boolean?,
+	ramp: MixBrakeRules.Ramp?,
+	settle: boolean?, -- the playhead moved or stopped on its own: the ramp and braked end
 }
 export type FilterSetting = { mode: MixNames.FilterMode, cutoffHz: number? }
 
@@ -94,11 +111,32 @@ function DeckMath.speed(deck: DeckState): number
 	return rate(deck.tempo, deck.nudge)
 end
 
+-- the speed `deck` plays at t: its set speed under its wind-down or spin-up
+function DeckMath.speedAt(deck: DeckState, t: number): number
+	return DeckMath.speed(deck) * MixBrakeRules.factor(deck.ramp, t - deck.anchor)
+end
+
+-- whether the deck's audio still runs at t: playing, or winding down to a stop
+function DeckMath.audible(deck: DeckState, t: number): boolean
+	return deck.playing or MixBrakeRules.active(deck.ramp, t - deck.anchor)
+end
+
+-- the seconds a full wind-down or spin-up takes on this deck (brakeBeats at its effective BPM), nil when the BPM is unknown
+function DeckMath.brakeSeconds(deck: DeckState, baseBpm: number?): number?
+	if baseBpm == nil then
+		return nil
+	end
+	return MixBrakeRules.length(deck.brakeBeats, DeckMath.effectiveBpm(baseBpm, deck.tempo, deck.nudge))
+end
+
 function DeckMath.position(deck: DeckState, t: number, duration: number?): number
-	if not deck.playing then
+	local ramp = deck.ramp
+	if not deck.playing and ramp.seconds <= 0 then
 		return deck.pos
 	end
-	local p = deck.pos + (t - deck.anchor) * DeckMath.speed(deck)
+	local elapsed = t - deck.anchor
+	local travel = if ramp.seconds > 0 then MixBrakeRules.distance(ramp, elapsed) else elapsed
+	local p = deck.pos + travel * DeckMath.speed(deck)
 	local loop = deck.loop
 	if loop ~= nil and loop.length > 0 and p >= loop.start + loop.length then
 		p = loop.start + (p - loop.start) % loop.length
@@ -252,6 +290,9 @@ local function moved(deck: DeckState, t: number, pos: number, patch: Patch, drop
 	if loop == nil and dropLoop ~= true then
 		loop = deck.loop
 	end
+	local settled = patch.settle == true
+	local carried = if settled then MixBrakeRules.NoRamp else MixBrakeRules.rebase(deck.ramp, t - deck.anchor)
+	local ramp = pick(patch.ramp, carried)
 	return {
 		track = pick(patch.track, deck.track),
 		anchor = t,
@@ -267,6 +308,10 @@ local function moved(deck: DeckState, t: number, pos: number, patch: Patch, drop
 		resume = pick(patch.resume, deck.resume),
 		scrubSerial = pick(patch.scrubSerial, deck.scrubSerial),
 		scrubKind = pick(patch.scrubKind, deck.scrubKind),
+		keyLock = pick(patch.keyLock, deck.keyLock),
+		brakeBeats = pick(patch.brakeBeats, deck.brakeBeats),
+		braked = if settled then false else pick(patch.braked, deck.braked),
+		ramp = ramp,
 		owner = deck.owner,
 	}
 end
@@ -300,26 +345,74 @@ function DeckMath.loopCount(loop: MixState.Loop?, beats: { number }): number?
 	return nil
 end
 
-local function transport(deck: DeckState, t: number, pos: number, verb: string): (DeckState?, string?)
+-- PLAY: a deck a BRAKE stopped spins back up over its brake length from where the wind-down left it; any other starts at once
+local function play(deck: DeckState, t: number, pos: number, change: Change): DeckState
+	local length = change.brakeSeconds
+	if deck.braked and length ~= nil then
+		local factor = MixBrakeRules.factor(deck.ramp, t - deck.anchor)
+		return moved(deck, t, pos, {
+			playing = true,
+			preview = false,
+			braked = false,
+			ramp = MixBrakeRules.spinUp(factor, length),
+		})
+	end
+	return moved(deck, t, pos, {
+		playing = true,
+		preview = false,
+		braked = false,
+		ramp = if deck.playing then nil else MixBrakeRules.NoRamp,
+	})
+end
+
+-- BRAKE: a playing deck stops, winding down from its present factor over its brake length; a stopped one (or a CUE preview) is left
+local function brake(deck: DeckState, t: number, pos: number, change: Change): (DeckState?, string?)
+	if not deck.playing or deck.preview then
+		return deck, nil
+	end
+	local length = change.brakeSeconds
+	if length == nil then
+		return nil, "Brake without a tempo"
+	end
+	local factor = MixBrakeRules.factor(deck.ramp, t - deck.anchor)
+	return moved(deck, t, pos, { playing = false, braked = true, ramp = MixBrakeRules.windDown(factor, length) }), nil
+end
+
+-- the deck's own settings: KEY (value 1 on, 0 off) and the BRAKE length (one of MixConfig.Brake.Beats)
+local function setting(deck: DeckState, t: number, pos: number, change: Change): (DeckState?, string?)
+	local value = change.value
+	if value == nil then
+		return nil, change.verb .. " without a value"
+	end
+	if change.verb == Verb.KeyLock then
+		return moved(deck, t, pos, { keyLock = value >= 0.5 }), nil
+	elseif not MixBrakeRules.isBeats(value) then
+		return nil, change.verb .. " with a length that is not offered"
+	end
+	return moved(deck, t, pos, { brakeBeats = value }), nil
+end
+
+local function transport(deck: DeckState, t: number, pos: number, change: Change): (DeckState?, string?)
+	local verb = change.verb
 	if verb == Verb.Play then
-		return moved(deck, t, pos, { playing = true, preview = false }), nil
+		return play(deck, t, pos, change), nil
 	elseif verb == Verb.Pause then
-		return moved(deck, t, pos, { playing = false, preview = false }), nil
+		return moved(deck, t, pos, { playing = false, preview = false, settle = true }), nil
 	elseif verb == Verb.Cue then
 		if deck.playing then
-			return moved(deck, t, deck.cue, { playing = false, preview = false }), nil
+			return moved(deck, t, deck.cue, { playing = false, preview = false, settle = true }), nil
 		end
 		return moved(deck, t, pos, { cue = pos }), nil
 	elseif verb == Verb.CueHold then
 		if deck.playing then
 			return nil, "CUE hold while playing"
 		end
-		return moved(deck, t, deck.cue, { playing = true, preview = true }), nil
+		return moved(deck, t, deck.cue, { playing = true, preview = true, settle = true }), nil
 	elseif verb == Verb.CueRelease then
 		if not deck.preview then
 			return nil, "CUE release with no preview"
 		end
-		return moved(deck, t, deck.cue, { playing = false, preview = false }), nil
+		return moved(deck, t, deck.cue, { playing = false, preview = false, settle = true }), nil
 	end
 	return nil, nil
 end
@@ -342,7 +435,7 @@ local function hotCue(deck: DeckState, t: number, pos: number, change: Change): 
 		if deck.preview then
 			return nil, "HotCueJump during a CUE preview"
 		end
-		return moved(deck, t, stored, {}, true), nil
+		return moved(deck, t, stored, { settle = true }, true), nil
 	end
 	local cues: { [number]: number } = table.clone(deck.hotCues)
 	if change.verb == Verb.HotCueSet then
@@ -368,6 +461,7 @@ local HELD_REFUSES: { [string]: boolean } = {
 	[Verb.Loop4] = true,
 	[Verb.Loop8] = true,
 	[Verb.HotCueJump] = true,
+	[Verb.Brake] = true,
 }
 
 -- the scrub verbs: the hold, a step to the target, the release
@@ -377,27 +471,28 @@ local function scrub(deck: DeckState, t: number, pos: number, change: Change): (
 		if deck.held then
 			return deck, nil
 		end
-		return moved(
-			deck,
-			t,
-			pos,
-			{ playing = false, preview = false, nudge = 0, held = true, resume = deck.playing and not deck.preview },
-			true
-		),
+		return moved(deck, t, pos, {
+			playing = false,
+			preview = false,
+			nudge = 0,
+			held = true,
+			resume = deck.playing and not deck.preview,
+			settle = true,
+		}, true),
 			nil
 	elseif not deck.held then
 		return nil, verb .. " without a hold"
 	elseif verb == Verb.ScrubRelease then
-		return moved(deck, t, pos, { playing = deck.resume, held = false, resume = false }), nil
+		return moved(deck, t, pos, { playing = deck.resume, held = false, resume = false, settle = true }), nil
 	elseif change.value == nil then
 		return nil, verb .. " without a value"
 	end
 	local target = MixScrubRules.clampTarget(change.value, change.duration)
 	local kind = MixScrubRules.kind(target - pos, t - deck.anchor)
 	if kind == MixNames.ScrubKind.None then
-		return moved(deck, t, target, {}), nil
+		return moved(deck, t, target, { settle = true }), nil
 	end
-	return moved(deck, t, target, { scrubSerial = deck.scrubSerial + 1, scrubKind = kind }), nil
+	return moved(deck, t, target, { scrubSerial = deck.scrubSerial + 1, scrubKind = kind, settle = true }), nil
 end
 
 function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckState, string?)
@@ -406,7 +501,7 @@ function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckSta
 	if deck.held and HELD_REFUSES[verb] == true then
 		return deck, verb .. " while the jog is held"
 	end
-	local result, refusal = transport(deck, t, pos, verb)
+	local result, refusal = transport(deck, t, pos, change)
 	if result == nil and refusal == nil then
 		if verb == Verb.ScrubHold or verb == Verb.ScrubRelease or verb == Verb.Scrub then
 			result, refusal = scrub(deck, t, pos, change)
@@ -422,6 +517,7 @@ function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckSta
 				hotCues = {},
 				held = false,
 				resume = false,
+				settle = true,
 			}, true)
 		elseif verb == Verb.Tempo or verb == Verb.Sync then
 			if change.value == nil then
@@ -440,6 +536,10 @@ function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckSta
 			result = moved(deck, t, pos, { loop = loop })
 		elseif verb == Verb.LoopExit then
 			result = moved(deck, t, pos, {}, true)
+		elseif verb == Verb.Brake then
+			result, refusal = brake(deck, t, pos, change)
+		elseif verb == Verb.KeyLock or verb == Verb.BrakeLength then
+			result, refusal = setting(deck, t, pos, change)
 		elseif verb == Verb.CueClear then
 			result = moved(deck, t, pos, { cue = 0 })
 		elseif
