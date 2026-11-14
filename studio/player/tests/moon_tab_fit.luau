@@ -679,11 +679,18 @@ test("the compact header fits inside the panel; at 844 x 390 the whole tab track
 		if sc.w == 844 then
 			-- the browse boards (PhoneShop, PhoneStats: no SAVING OFF) show the track whole; with SAVING OFF and the
 			-- worst balance it may scroll (PhoneStats' and PhoneGoals' worst case)
+			-- the boards' tabs: the sky car's VIP tab is the eighth and the track scrolls to it (brief 69 item 62)
+			local boards: { number } = {}
+			for i, tab in string.split(V.Tabs, ",") do
+				if tab ~= MoonNames.Tab.Vip then
+					table.insert(boards, texts[i])
+				end
+			end
 			local plain = MoonLayout.headerFit({
 				room = room,
 				words = words,
 				gap = V.CompactHeaderGap,
-				texts = texts,
+				texts = boards,
 				height = D.TargetHeight,
 				spacing = spacing,
 			})

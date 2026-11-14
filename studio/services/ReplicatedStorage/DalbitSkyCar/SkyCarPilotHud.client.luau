@@ -281,6 +281,12 @@ local function jumpBox(area: Vector2): SkyCarPilotHudLayout.Rect
 	return { x = rule.x, y = rule.y, w = rule.size, h = rule.size }
 end
 
+-- the toast's one placement: centred on the rect's middle, at its top. The place a later top-centre stack
+-- (HudToastStack.Name.Pilot) would give instead is applied here and nowhere else
+local function placeToast(rect: SkyCarPilotHudLayout.Rect)
+	toastAt:set(UDim2.fromOffset(rect.x + rect.w / 2, rect.y))
+end
+
 local function place()
 	local area = HudViewport.area(gui)
 	local viewH = HudViewport.height(D.ReferenceHeight)
@@ -303,7 +309,7 @@ local function place()
 		-- the Status pill reserves its Tag row (RowGap and TagHeight) above the pill itself
 		local tagRow = (D.RowGap + D.TagHeight) * t.scale
 		pillAt:set(UDim2.fromOffset(t.pill.x, t.pill.y - tagRow))
-		toastAt:set(UDim2.fromOffset(t.toast.x + t.toast.w / 2, t.toast.y))
+		placeToast(t.toast)
 		local rects: { [string]: SkyCarPilotHudLayout.Rect } =
 			{ lock = t.lock, exit = t.exit, up = t.up, down = t.down, boost = t.boost }
 		for name, rect in rects do
@@ -327,7 +333,7 @@ local function place()
 		box:set(UDim2.fromOffset(at.w, at.h))
 	end
 	local toast = SkyCarPilotHudLayout.bandToast(area.X, TOAST_W, viewH, SPEC)
-	toastAt:set(UDim2.fromOffset(toast.x + toast.w / 2, toast.y))
+	placeToast(toast)
 end
 
 -- ---------------------------------------------------------------- the desktop panels
