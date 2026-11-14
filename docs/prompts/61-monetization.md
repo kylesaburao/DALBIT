@@ -1349,3 +1349,7 @@ forward scrubbing works, but Roblox can't play audio backward.
      consistently. sometimes I have to move and press the mouse in specific spots and the button control doesn't seem
      to do much or work at all"). Diagnose before fixing, covering both the jog-edge drag's hit area and the nudge
      buttons' effect, which may be too small to hear or may not register. It is fixed together with 205's edge nudge.
+210. **ON AIR follows the mix, not loudness** (the user, 2026-11-14: "the "ON AIR" system is unreliable because it seems to
+     be tuned to audio level, but there are quiet sections in songs which then stop reporting "ON AIR""; then "Playing
+     and mixed in (Rec)"). A deck is ON AIR while it plays, its channel fader is up and the crossfader lets it
+     through, as on a real DJ mixer, so quiet passages and breakdowns stay ON AIR.
