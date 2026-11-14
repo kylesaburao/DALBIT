@@ -18,9 +18,9 @@
 --                             -- player or a party's guest) coming within PostReach of the worker's post while the worker
 --                             -- stands there is greeted once a visit; a visit ends when the guest walks out of reach or
 --                             -- leaves the house. One greeting per line: guests in reach when it is said, and guests
---                             -- arriving while its bubble is up (BubbleLife), share it. One rate-limited try a pass
+--                             -- arriving while its bubble is up (TextChatService's BubbleChatConfiguration.BubbleDuration), share it. One rate-limited try a pass
 --                             -- while a guest stays near and ungreeted
--- Kit values: Kit.Npc.Speech (MaxItems, FarewellReach, PostReach, BubbleLife, Greeters), Kit.Food.Table.KitchenClass.
+-- Kit values: Kit.Npc.Speech (MaxItems, FarewellReach, PostReach, Greeters), Kit.Food.Table.KitchenClass.
 -- Mirror of studio/npc/LifeSpeech.luau in the project folder.
 
 local DalbitNpcs = script.Parent
@@ -37,6 +37,23 @@ local ACTION = StaffLines.ACTION
 local JOB_ACTION = StaffLines.jobActions(N.Job)
 
 local LifeSpeech = {}
+
+local TextChatService = game:GetService("TextChatService")
+local warnedNoBubbleConfig = false
+
+-- how long a staff bubble stays up: the place's BubbleChatConfiguration.BubbleDuration. Without the configuration the
+-- greeting has no window (0), with one warning
+local function bubbleLife(): number
+	local config = TextChatService:FindFirstChildOfClass("BubbleChatConfiguration")
+	if config ~= nil then
+		return config.BubbleDuration
+	end
+	if not warnedNoBubbleConfig then
+		warnedNoBubbleConfig = true
+		warn("LifeSpeech: TextChatService has no BubbleChatConfiguration; greetings have no bubble window")
+	end
+	return 0
+end
 
 -- what a delivery names (StaffLines.carry)
 local function carryLine(job: any): string
@@ -142,7 +159,7 @@ local function greetStep(r: any, action: string, guests: { [any]: BasePart })
 			table.insert(near, key)
 		end
 	end
-	StaffLines.greetNear(state, near, os.clock(), SPEECH.BubbleLife, function()
+	StaffLines.greetNear(state, near, os.clock(), bubbleLife(), function()
 		return StaffSpeech.say(r.npc.model, action)
 	end)
 end
