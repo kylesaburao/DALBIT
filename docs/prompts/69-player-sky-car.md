@@ -226,3 +226,11 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
     *Director dir2's calls (from items 16, 29, 36, 37):* one plate at each end, only the pilot's tail end lit (the car is
     symmetric and the ends swap with the pilot); tail red reuses `Kit.Palette.LaserRed` and white the existing LedWhite
     (no palette change); item 36's warm belly landing light rides this same template rebuild.
+73. **Edge steering, the footing and dark fleet cars, the user's answers** (2026-11-14, session dir3; sky-car's three
+    open questions from item 64's design note):
+    - Edge steering: "Ease back to the deck (Recommended)": while part of the car is past the Guard, it eases toward the
+      side whose casts read deck level; with nothing under it, it descends freely.
+    - Under the hull: "Ignore people (Recommended)": player characters and NPCs never hold the car off; props and
+      structure still do.
+    - Fleet cars at night: "Dark, lit only when flown (Recommended)": built dark (black lamp barrels in brass rims,
+      plates off), lit only by the runtime on a player's car.
