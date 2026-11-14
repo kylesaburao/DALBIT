@@ -11696,8 +11696,8 @@ do
 		Enamel = { P.Ceramic[1], P.Ceramic[2], Reflectance = 0.15 }, -- ivory enamel: the white with a glaze's gloss
 		Graphite = P.BlackStone,     -- UNBROKEN's graphite (Kit.Celeb's group colour)
 		SignalRed = { P.Ceramic[1], P.LaserRed[2] }, -- UNBROKEN's signal red as enamel, unlit
-		SignalGlow = P.LaserRed,     -- the lightstick's lit head: the signal red's one lit use outside ECLIPSE (brief
-		                             -- 23 answer 9: the fans' lightsticks)
+		SignalGlow = P.LaserRed,     -- the lightstick's lit head (brief 23 answer 9: the fans' lightsticks): the signal
+		                             -- red lit outside ECLIPSE, as the sky car's tail lamps are (Kit.SkyCar.Lamps)
 		HexBlack = P.Hood,           -- HEXA's mask black (builder4's HexMask)
 		HexEdge = P.Kimchi,          -- HEXA's mask edge (builder4's HexEdge: the Palette's red outside ECLIPSE)
 		SilkOxblood = silk(P.Oxblood[2]),
@@ -18550,8 +18550,8 @@ end
 
 -- The sky car (brief 68; docs/detail-notes/68/runtime.md, the runtime these values serve): the cars that fly between
 -- the bays' pads, the rider's words, the sounds and the remote's gaps. The car's template constructor (Build/SkyCar)
--- reads Names.Template, RootSize and Kit.Finish.ThrusterGlow, so a change to those waits for the MOONLIGHT turn that
--- rebuilds the template. The pure modules in ReplicatedStorage.DalbitSkyCar take it as their Config
+-- reads Names.Template, RootSize, Kit.Finish.ThrusterGlow, the trim's lights (Lamps.Head, Lamps.Tail, Landing.Light)
+-- and Plate, so a change to those waits for the MOONLIGHT turn that rebuilds the template. The pure modules in ReplicatedStorage.DalbitSkyCar take it as their Config
 -- (SkyCarTypes.Config). Distances are studs, times seconds, angles degrees and glow levels 0 to 1; an answer is
 -- docs/prompts/68-sky-car.md's.
 -- The cars' thruster glows (the recipes' palette name ThrusterGlow, Kit.Palette's swatch of that name, brief 68 item
@@ -18630,6 +18630,37 @@ do
 		-- sky-car's choice, runtime.md "The rider")
 		ExitBack = 14,
 		ExitGap = 3,
+		-- the trim's lamps and plate (brief 69 items 36, 37, 64 and 72; docs/detail-notes/68/item64-design.md;
+		-- SkyCarNames.Part.Lamps, .Landing and .Plates). A light's spec is its look at level 1: Build/SkyCar builds it
+		-- disabled at that Brightness, and the runtime enables it above level 0 at the level times it
+		Lamps = table.freeze({
+			-- each Head's SpotLight on its outward face: a car's beams, as far as the engine reaches (SpotLight's
+			-- largest Range)
+			Head = table.freeze({ Color = Kit.LightColorLed, Brightness = 4, Range = 60, Angle = 45, Shadows = true }),
+			-- each Tail's PointLight: a dim red glow round the lamp
+			Tail = table.freeze({ Color = Kit.LightColorRed, Brightness = 0.6, Range = 6, Shadows = false }),
+			-- runtime only (no Build or context constructor reads them): the levels the pilot's ends take, the faced
+			-- end's heads and the far end's tails (item 37), the swap cross-fading over GlowTime
+			HeadLevel = 1,
+			TailLevel = 0.4,
+		}),
+		-- the warm landing light under the belly's centre (item 36): its Lens's SpotLight, shining down
+		Landing = table.freeze({
+			Light = table.freeze({ Color = Kit.LightColor, Brightness = 2, Range = 16, Angle = 75, Shadows = true }),
+		}),
+		-- the tail plate's screen (item 72: VIP or STAFF in brass above the pilot's name in LED white): its SurfaceGui's
+		-- pixels per stud, the lift buttons' (the plate is a few studs wide and read up close), and its spacing in
+		-- Kit.Display's Unit, the lift displays' (Kit.Lifts.Display): Margin inside the face's edge, Pad inside each of
+		-- its two one-line sections, Gap between them, and each section's line (WordLine the word's, PilotLine the
+		-- name's). The face's height at Pps holds exactly the margins, the two lines with their pads and the gap
+		Plate = table.freeze({
+			Pps = Kit.Lifts.Button.pps,
+			Margin = Kit.Lifts.Display.margin,
+			Pad = Kit.Lifts.Display.pad,
+			Gap = 2 * Kit.Display.Unit,
+			WordLine = 15 * Kit.Display.Unit,
+			PilotLine = 24 * Kit.Display.Unit,
+		}),
 		-- the prompt's and the HUD's words, upper case (Kit.Display's text)
 		Words = table.freeze({
 			RideTo = "RIDE TO %s", -- the prompt with one destination: the bay's name (answer 13)

@@ -41,11 +41,34 @@
 --     .Body                       the body's own pieces, no rig: Shell (BellyShell: the belly with its cabin tub, sills,
 --                                 fairings and door openings), Dome (DomeGlass), Spine (DomeSpine), Hoops (DomeHoops)
 --                                 and Floor (FloorPlate, the cabin floor cut to the tub)
+--     The trim (brief 69 items 36, 37, 64 and 72; docs/detail-notes/68/item64-design.md), built from
+--     ServerStorage.DalbitBuild.SkyCarAdditions after the recipes, every piece loose in the car (no rig), welded to Root,
+--     none in the Hull. A template built before it holds none of it (SkyCarModel.missing: one optional set):
+--     .Plates[i]                  { name, Plinth, Bezel, Face, Gui, WordRow, Word, WordFit, PilotRow, Pilot, PilotFit }:
+--                                 PlateA and PlateB, the tail plate at Cruise[i]'s end (thrusterEnd(i)), reclined on
+--                                 the spine's foot. Plinth (a union), Bezel and Face are parts; Gui is the SurfaceGui
+--                                 on Face's Right side, built disabled; WordRow and PilotRow its two Frames, the upper
+--                                 and the lower; Word (the plate's word, VIP or STAFF) and Pilot (the pilot's display
+--                                 name) the TextLabels in them, built with no text; WordFit and PilotFit their
+--                                 UITextSizeConstraints (Kit.fitLine's)
+--     .Lamps[i]                   { name, End, Housing, Bezel, Head, HeadLight, Tail, TailLight }: LampAL, LampAR (at
+--                                 CruiseA's end), LampBL, LampBR (at CruiseB's); L on Root's -X side, R on its +X.
+--                                 End is the lamp's end as thrusterEnd gives it (+1 for A's, -1 for B's). Housing (a
+--                                 union, the black barrel) and Bezel (a union, the brass ring) are parts; Head (the
+--                                 white disc) and Tail (the red disc behind it) are Neon parts built unlit (Attr.
+--                                 LitTransparency); HeadLight is Head's SpotLight on its Right side (outward),
+--                                 TailLight Tail's PointLight, each built disabled at its level-1 Brightness
+--     .Landing                    { name, Housing, Bezel, Lens, Light }: LandingLight, under the belly's centre;
+--                                 Housing and Bezel (a union, the brass ring) are parts; Lens the Neon disc built unlit
+--                                 (Attr.LitTransparency); Light its SpotLight on its Right side (down), built disabled
+--                                 at its level-1 Brightness
 --   SkyCarNames.Hull              the car's collision hull (item 96): the Names of the pieces that collide, the body's
 --                                 shell, dome, floor, door panels and glass, thruster nozzles and legs; the trim (lines,
 --                                 lights, glows, hinges, gas struts, belts, stitching, rails, the console and benches)
 --                                 stays out. SkyCarBuild.assemble turns their collision on at spawn, and the
 --                                 template's build (Build/SkyCar) gives the hull's unions PreciseConvexDecomposition
+--   SkyCarNames.Trim              the trim's names (Part.Plates, Part.Lamps, Part.Landing): every instance the template
+--                                 additions make, parts, Guis, Frames, labels, constraints and lights, each once
 --   SkyCarNames.piece(group, name) -> string   a recipe piece's whole Name: group .. "." .. name
 --   SkyCarNames.Joint             the car's joints, made at spawn (SkyCarBuild.assemble), every one in the car's Folder
 --                                 named Joint.Folder: Weld (each body part's Weld to Root, and each rig part's to its
@@ -68,7 +91,11 @@
 --                                 gas strut StrutFrom (a Vector3: its fixed end, in Root's frame) and StrutTo (a
 --                                 Vector3: its end on the door, in Root's frame at the door's level 0, which turns with
 --                                 the door's rig); the strut's length runs along its X; on each piece the car build
---                                 makes from a recipe entry Fingerprint (the entry's checksum, Build/SkyCar); on a pad
+--                                 makes from a recipe or addition entry Fingerprint (the entry's checksum,
+--                                 Build/SkyCar); on a lit trim part (each lamp's Head and Tail, the landing Lens)
+--                                 LitTransparency (its Transparency at level 1, lit; the part is built at
+--                                 Transparency 1, unlit, and the runtime fades it from 1 at level 0 to this at level
+--                                 1, its Light enabled above level 0 at the level times its built Brightness); on a pad
 --                                 Climb and BayName; on a pad's edge light Pad (its index); on the car its flight
 --                                 (From, To: the pads' CFrames; FromClimb, ToClimb; Start: the server clock at
 --                                 departure; FlightTime: the flight's whole seconds, written before Start by a player
@@ -114,6 +141,30 @@ export type SeatNames = { name: string, Belt: string, Buckle: string, Shell: str
 export type DoorNames = { name: string, RideAt: string, Panel: string, Glass: string, Struts: { string } }
 export type ThrusterNames = { name: string, Nozzle: string, Glow: string, Line: string }
 export type LegNames = { name: string, Pad: string, Strut: string }
+export type PlateNames = {
+	name: string,
+	Plinth: string,
+	Bezel: string,
+	Face: string,
+	Gui: string,
+	WordRow: string,
+	Word: string,
+	WordFit: string,
+	PilotRow: string,
+	Pilot: string,
+	PilotFit: string,
+}
+export type LampNames = {
+	name: string,
+	End: number,
+	Housing: string,
+	Bezel: string,
+	Head: string,
+	HeadLight: string,
+	Tail: string,
+	TailLight: string,
+}
+export type LandingNames = { name: string, Housing: string, Bezel: string, Lens: string, Light: string }
 
 -- a piece's name after its group's: Group .. SEP .. Piece, as the recipes write it
 local SEP = "."
@@ -132,6 +183,23 @@ local Piece = table.freeze({
 	Strut = "Strut",
 	Shell = "Shell",
 	Joint = "Joint",
+	Plinth = "Plinth",
+	Bezel = "Bezel",
+	Face = "Face",
+	Gui = "Gui",
+	WordRow = "WordRow",
+	Word = "Word",
+	WordFit = "WordFit",
+	PilotRow = "PilotRow",
+	Pilot = "Pilot",
+	PilotFit = "PilotFit",
+	Housing = "Housing",
+	Head = "Head",
+	HeadLight = "HeadLight",
+	Tail = "Tail",
+	TailLight = "TailLight",
+	Lens = "Lens",
+	Light = "Light",
 })
 
 local function piece(group: string, name: string): string
@@ -170,6 +238,53 @@ local function leg(name: string): LegNames
 	return table.freeze({ name = name, Pad = piece(name, Piece.Pad), Strut = piece(name, Piece.Strut) })
 end
 
+local function plate(name: string): PlateNames
+	return table.freeze({
+		name = name,
+		Plinth = piece(name, Piece.Plinth),
+		Bezel = piece(name, Piece.Bezel),
+		Face = piece(name, Piece.Face),
+		Gui = piece(name, Piece.Gui),
+		WordRow = piece(name, Piece.WordRow),
+		Word = piece(name, Piece.Word),
+		WordFit = piece(name, Piece.WordFit),
+		PilotRow = piece(name, Piece.PilotRow),
+		Pilot = piece(name, Piece.Pilot),
+		PilotFit = piece(name, Piece.PilotFit),
+	})
+end
+
+-- a lamp at the end thrusterEnd gives (its `ends` value)
+local function lamp(name: string, ends: number): LampNames
+	return table.freeze({
+		name = name,
+		End = ends,
+		Housing = piece(name, Piece.Housing),
+		Bezel = piece(name, Piece.Bezel),
+		Head = piece(name, Piece.Head),
+		HeadLight = piece(name, Piece.HeadLight),
+		Tail = piece(name, Piece.Tail),
+		TailLight = piece(name, Piece.TailLight),
+	})
+end
+
+local function landing(name: string): LandingNames
+	return table.freeze({
+		name = name,
+		Housing = piece(name, Piece.Housing),
+		Bezel = piece(name, Piece.Bezel),
+		Lens = piece(name, Piece.Lens),
+		Light = piece(name, Piece.Light),
+	})
+end
+
+-- the end of the car Part.Cruise[i] sits at (SkyCarNames.thrusterEnd)
+local function thrusterEnd(i: number): number
+	return if i == 1 then 1 else -1
+end
+-- the cruise thrusters' indices: A's end and B's
+local END_A, END_B = 1, 2
+
 local Part = table.freeze({
 	Root = "Root",
 	ThrustAt = "ThrustAt",
@@ -192,6 +307,14 @@ local Part = table.freeze({
 		Hoops = "DomeHoops",
 		Floor = "FloorPlate",
 	}),
+	Plates = table.freeze({ plate("PlateA"), plate("PlateB") }),
+	Lamps = table.freeze({
+		lamp("LampAL", thrusterEnd(END_A)),
+		lamp("LampAR", thrusterEnd(END_A)),
+		lamp("LampBL", thrusterEnd(END_B)),
+		lamp("LampBR", thrusterEnd(END_B)),
+	}),
+	Landing = landing("LandingLight"),
 })
 
 -- the car's collision hull (item 96): the body pieces that collide, all from Part: the body's (Part.Body), each door's
@@ -215,6 +338,26 @@ local function hull(): { string }
 	return table.freeze(list)
 end
 
+-- the trim's names (Part.Plates, Part.Lamps, Part.Landing): every instance the template additions make
+local function trim(): { string }
+	local list: { string } = {}
+	for _, p in Part.Plates do
+		for _, n in { p.Plinth, p.Bezel, p.Face, p.Gui, p.WordRow, p.Word, p.WordFit, p.PilotRow, p.Pilot, p.PilotFit } do
+			table.insert(list, n)
+		end
+	end
+	for _, l in Part.Lamps do
+		for _, n in { l.Housing, l.Bezel, l.Head, l.HeadLight, l.Tail, l.TailLight } do
+			table.insert(list, n)
+		end
+	end
+	local g = Part.Landing
+	for _, n in { g.Housing, g.Bezel, g.Lens, g.Light } do
+		table.insert(list, n)
+	end
+	return table.freeze(list)
+end
+
 local SkyCarNames = table.freeze({
 	Folder = table.freeze({
 		SkyCar = "DalbitSkyCar",
@@ -230,6 +373,7 @@ local SkyCarNames = table.freeze({
 	}),
 	Part = Part,
 	Hull = hull(),
+	Trim = trim(),
 	piece = piece,
 	Joint = table.freeze({
 		Folder = "Joints",
@@ -238,9 +382,7 @@ local SkyCarNames = table.freeze({
 	joint = function(name: string): string
 		return piece(name, Piece.Joint)
 	end,
-	thrusterEnd = function(i: number): number
-		return if i == 1 then 1 else -1
-	end,
+	thrusterEnd = thrusterEnd,
 	Attr = table.freeze({
 		RigPoint = "RigPoint",
 		RigAxis = "RigAxis",
@@ -272,6 +414,7 @@ local SkyCarNames = table.freeze({
 		Steer = "Steer",
 		SteerAt = "SteerAt",
 		RiderMassless = "RiderMassless",
+		LitTransparency = "LitTransparency",
 	}),
 	Dests = table.freeze({
 		Entry = ",",
