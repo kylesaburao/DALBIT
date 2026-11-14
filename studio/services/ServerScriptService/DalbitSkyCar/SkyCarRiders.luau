@@ -145,17 +145,16 @@ local function exitFrame(pad: Pad, taken: { SkyCarTypes.Vec }): CFrame
 	return SkyCarCar.frame(spot)
 end
 
--- the part's box in Root's frame (root at rootCf): its centre there, each half extent the part's half size along
--- Root's axis through the part's turn
+-- the part's bounds in Root's frame (root at rootCf), by SkyCarSpots.boxOf
 local function boxIn(rootCf: CFrame, part: BasePart): SkyCarSpots.Box
 	local rel = rootCf:ToObjectSpace(part.CFrame)
-	local h = part.Size / 2
-	local x, y, z = rel.XVector, rel.YVector, rel.ZVector
-	local ex = math.abs(x.X) * h.X + math.abs(y.X) * h.Y + math.abs(z.X) * h.Z
-	local ey = math.abs(x.Y) * h.X + math.abs(y.Y) * h.Y + math.abs(z.Y) * h.Z
-	local ez = math.abs(x.Z) * h.X + math.abs(y.Z) * h.Y + math.abs(z.Z) * h.Z
-	local c = rel.Position
-	return { min = SkyCarVec.new(c.X - ex, c.Y - ey, c.Z - ez), max = SkyCarVec.new(c.X + ex, c.Y + ey, c.Z + ez) }
+	return SkyCarSpots.boxOf(
+		vec(rel.Position),
+		vec(rel.XVector),
+		vec(rel.YVector),
+		vec(rel.ZVector),
+		vec(part.Size / 2)
+	)
 end
 
 -- whether the humanoid sits in one of the car's seats (occupancy is the truth: the seat's Occupant)

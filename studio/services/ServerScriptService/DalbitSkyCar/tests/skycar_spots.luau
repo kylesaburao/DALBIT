@@ -7,7 +7,7 @@
 -- an exit spot
 -- handed out on top of a body while a clear one is left, or a full row that picks a crowded spot; a board point inside
 -- the car, on the wrong side, off the deck or facing away from its seat; and a Dests attribute out of key order or with
--- the wrong separators; a cabin not spanning the floor's footprint up to the dome's top; a character standing in the
+-- the wrong separators; a turned part's bounds wrong along Root's axes; a cabin not spanning the floor's footprint up to the dome's top; a character standing in the
 -- cabin left aboard at departure, a seated rider or a character outside the car set out (item 98); and people set out
 -- onto a crowded spot while one is free, or all onto one spot once the row is full. Test data only, no Kit. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitSkyCar/tests/skycar_spots.luau
@@ -163,6 +163,20 @@ end)
 -- dome's
 local FLOOR: SkyCarSpots.Box = { min = v(-5.2, 1, -10.2), max = v(5.2, 1.3, 10.2) }
 local DOME: SkyCarSpots.Box = { min = v(-5.5, 4, -10.5), max = v(5.5, 7.6, 10.5) }
+
+test("boxOf: a turned box's bounds along Root's axes", function()
+	local half = v(10, 0.5, 5)
+	local straight = SkyCarSpots.boxOf(v(1, 2, 3), v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), half)
+	check(near(straight.min, v(-9, 1.5, -2)) and near(straight.max, v(11, 2.5, 8)), "an unturned box")
+	-- a quarter turn about up: its X along Root's -z, its Z along Root's x
+	local quarter = SkyCarSpots.boxOf(v(0, 0, 0), v(0, 0, -1), v(0, 1, 0), v(1, 0, 0), half)
+	check(near(quarter.min, v(-5, -0.5, -10)) and near(quarter.max, v(5, 0.5, 10)), "a quarter turn")
+	-- an eighth turn: each flat extent is (10 + 5) / sqrt 2
+	local r = math.sqrt(0.5)
+	local eighth = SkyCarSpots.boxOf(v(0, 0, 0), v(r, 0, -r), v(0, 1, 0), v(r, 0, r), half)
+	local e = 15 * r
+	check(near(eighth.min, v(-e, -0.5, -e)) and near(eighth.max, v(e, 0.5, e)), "an eighth turn")
+end)
 
 test("cabin: the floor's footprint from its bottom up to the dome's top", function()
 	local cabin = SkyCarSpots.cabin(FLOOR, DOME)
