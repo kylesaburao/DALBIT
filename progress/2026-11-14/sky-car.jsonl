@@ -26,3 +26,4 @@
 {"id":"sky-car:26","writer":"sky-car","seq":26,"t":"2026-11-14T07:30:48.440Z","task":"sky-car:brief69-int","kind":"done","result":"pass"}
 {"id":"sky-car:27","writer":"sky-car","seq":27,"t":"2026-11-14T07:37:31.312Z","task":"sky-car:turn-68-93-97","kind":"done","result":"pass","sha":"8474ff2e4"}
 {"id":"sky-car:28","writer":"sky-car","seq":28,"t":"2026-11-14T07:38:53.259Z","task":"sky-car:brief69-screens","kind":"start","owner":"sky-car","title":"brief 69 screens","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-sky-car-69-screens","branch":"sky-car-69-screens","host_pid":94692}
+{"id":"sky-car:29","writer":"sky-car","seq":29,"t":"2026-11-14T08:00:29.438Z","task":"sky-car:brief69-motion","kind":"done","result":"pass"}
