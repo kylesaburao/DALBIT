@@ -4634,7 +4634,11 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   SkyCarRecipes at edit time into ServerStorage, named
                   Kit.SkyCar.Names.Template, each element stamped with its
                   Fingerprint, each rig a Model carrying its Rig* attributes
-                  by SkyCarNames' sign rule; the runtime
+                  by SkyCarNames' sign rule; SkyCarAdditions (studio/build)
+                  holds the trim the accepted recipes lack (the tail plates,
+                  the end lamp pairs and the belly landing light), in the
+                  recipes' frame and record shape, built after them by the
+                  same builder and cache; the runtime
                   (ServerScriptService.DalbitSkyCar.SkyCarBuild) clones it
                   per Home pad (docs/detail-notes/68/runtime.md "The cars")
        Props      tableware, cookware, food, bottles, tumblers, shakers,

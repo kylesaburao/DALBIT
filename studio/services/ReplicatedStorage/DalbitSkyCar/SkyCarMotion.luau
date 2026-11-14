@@ -536,8 +536,8 @@ local function readLamp(car: Car)
 	local tail = model:GetAttribute(TAIL)
 	lamp.piloted = car.piloted
 	lamp.moving = not car.piloted and FLIES[car.look.state] == true
-	lamp.tail = if type(tail) == "number" then tail else TAIL_DEFAULT
 	local motion = car.look.motion
+	lamp.tail = SkyCarPose.tailEndOf(lamp.moving, motion, if type(tail) == "number" then tail else TAIL_DEFAULT)
 	lamp.height = if car.piloted then car.flown.height elseif motion ~= nil then motion.height else 0
 	car.look.lamp = lamp
 end

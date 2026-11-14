@@ -55,6 +55,8 @@
 -- the trailing end (both at lead 0) from cfg.ThrustIdle at a hover to cfg.ThrustCruise at cfg.Flown.GlowSpeed.
 -- Motion and its Phase are SkyCarPath's; Flown is SkyCarFlown's.
 -- The trim's lamps and plate (brief 69 items 36, 37, 64 and 72), from look.lamp (nil: a car with none, all dark):
+--   SkyCarPose.tailEndOf(moving, motion, tail) -> end   lamp.tail: -motion.lead (the trailing end) in a scripted flight with
+--                                             no pilot, the Tail attribute's tail otherwise
 --   SkyCarPose.lampTargets(into, lamp, cfg)   fills into with the targets, per end of the car (SkyCarNames.thrusterEnd's
 --                                             +1 and -1): on = a player's car with its pilot seated or flying a scripted
 --                                             drop-in or fly-off; the head end (the end opposite lamp.tail) shows head
@@ -232,6 +234,16 @@ local function padGlowTarget(look: Look): number
 		return 0
 	end
 	return math.clamp(motion.along, 0, 1)
+end
+
+-- the end the tail lamps and the lit plate sit at: while a scripted flight is on with no pilot (moving) and the flight
+-- plan is known (motion), the trailing end (the end opposite motion.lead), so the headlights lead the travel; otherwise
+-- seated, the end the pilot faces away from (tail, the Tail attribute's)
+function SkyCarPose.tailEndOf(moving: boolean, motion: Motion?, tail: number): number
+	if moving and motion ~= nil then
+		return -motion.lead
+	end
+	return tail
 end
 
 function SkyCarPose.lampTargets(into: LampTargets, lamp: Lamp, cfg: Config)
