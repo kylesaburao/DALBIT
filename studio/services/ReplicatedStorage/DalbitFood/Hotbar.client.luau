@@ -349,7 +349,7 @@ local function place()
 		return
 	end
 	under = EdgeBox.read(player, DECKS_BOX, gui.AbsolutePosition) ~= nil
-	scale = SettingsRules.scale(size.Y, D)
+	scale = HotbarRules.scale(SettingsRules.scale(size.Y, D), D.PanelMinScale)
 	uiScale.Scale = scale
 	root.Size = UDim2.fromOffset(size.X / scale, size.Y / scale)
 	local span = HotbarRules.span(slots)

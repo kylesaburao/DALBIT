@@ -33,9 +33,13 @@
 --   DanceHudLayout.panelRise(screenH, margin, panelH, rise) -> number
 --                                                       the panel's rise off the screen's middle: the disc's, kept so
 --                                                       the panel stays ScreenMargin inside the top and bottom
---   DanceHudLayout.panelInset(inset, size, gap) -> number
+--   DanceHudLayout.panelInset(inset, size, gap, rail) -> number
 --                                                       the panel's right edge from the GUI's right edge: past its
---                                                       disc (the disc's `inset` and `size`) by `gap`
+--                                                       disc (the disc's `inset` and `size`) and past the whole disc
+--                                                       rail (`rail`, its width from the GUI's right edge) by `gap`
+--   DanceHudLayout.panelScale(hud, floor) -> number     the panel's own UIScale on top of the HUD's `hud`: the factor
+--                                                       that lays the panel out at max(floor, hud), so its text and
+--                                                       targets never draw under their reference size
 --   DanceHudLayout.valueAt(fraction, min, max, step?) -> number     a slider's value at a fraction, snapped to step
 --                                                       within min..max (smooth with no step)
 --   DanceHudLayout.fractionOf(value, min, max) -> number            a value's place along the rail
@@ -134,8 +138,12 @@ function DanceHudLayout.panelRise(screenH: number, margin: number, panelH: numbe
 	return math.clamp(rise, -reach, reach)
 end
 
-function DanceHudLayout.panelInset(inset: number, size: number, gap: number): number
-	return inset + size + gap
+function DanceHudLayout.panelInset(inset: number, size: number, gap: number, rail: number): number
+	return math.max(inset + size, rail) + gap
+end
+
+function DanceHudLayout.panelScale(hud: number, floor: number): number
+	return math.max(floor, hud) / hud
 end
 
 function DanceHudLayout.valueAt(fraction: number, min: number, max: number, step: number?): number

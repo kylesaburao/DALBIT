@@ -213,7 +213,7 @@ test("layout: the rail stays ButtonGap clear of the open DANCE panel", function(
 	}
 	local dance = Kit.ClubLife.Client.EdgeName
 	local discs = string.split(D.EdgeButtons, ",")
-	for _, size in { { 667, 375 }, { 844, 390 }, { 1366, 768 }, { 1920, 1080 } } do
+	for _, size in { { 667, 375 }, { 844, 390 }, { 1000, 585 }, { 1280, 600 }, { 1366, 768 }, { 1920, 1080 } } do
 		local w, h = size[1], size[2]
 		local s = SettingsRules.scale(h, D)
 		local phone = EdgeSlot.phone(w, h, D.PhoneShortSide)
@@ -223,16 +223,29 @@ test("layout: the rail stays ButtonGap clear of the open DANCE panel", function(
 		end
 		local shown = EdgeSlot.standing(D.EdgeButtons, dance, all, if phone then dance else nil)
 		local slot = assert(EdgeSlot.place(D.EdgeButtons, dance, shown, h, s, spacing, nil, 0))
-		local panelRight = Layout.panelInset(slot.inset, slot.size, D.ButtonGap * s)
 		local n = 0
 		for _, on in shown do
 			n += if on then 1 else 0
 		end
 		local rail = EdgeSlot.extent(n, h, s, spacing, nil, 0)
+		local panelRight = Layout.panelInset(slot.inset, slot.size, D.ButtonGap * s, rail)
 		assert(
 			panelRight - rail >= D.ButtonGap * s - 1e-6,
 			`{w}x{h}: the rail's left edge {rail} is within ButtonGap of the panel's right {panelRight}`
 		)
+	end
+end)
+
+-- the panel lays out at max(PanelMinScale, the HUD scale) (the house's floor for a panel's text and targets), its
+-- own UIScale the factor over the HUD's
+test("layout: panelScale lifts the panel to PanelMinScale and no further", function()
+	local D = Kit.Display
+	near(Layout.panelScale(D.MinScale, D.PanelMinScale) * D.MinScale, D.PanelMinScale, "a phone's HUD scale")
+	near(Layout.panelScale(D.MaxScale, D.PanelMinScale), 1, "a large screen's, as drawn")
+	for _, h in { 375, 585, 600, 720, 1080 } do
+		local s = SettingsRules.scale(h, D)
+		local text = D.LabelTextSize * s * Layout.panelScale(s, D.PanelMinScale)
+		assert(text >= D.LabelTextSize - 1e-6, `{h}: label text draws {text} px, under LabelTextSize`)
 	end
 end)
 

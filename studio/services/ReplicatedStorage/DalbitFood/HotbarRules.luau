@@ -45,15 +45,18 @@
 --                                    and above the equipped slot for V.NameSeconds after a switch at `switchedAt`
 -- Layout (answers 26, 45, 49, 56), in HUD px (before the HUD's UIScale `scale`, HudLayout.scale): the bar's slots
 -- V.Gap apart, centred V.Margin up from the screen's bottom; as many slots as fit between the side margins show and the
--- rest scroll sideways. It sits V.Gap above any open order bar or panel (`obstacles`, screen px from the top left)
+-- rest scroll sideways. It sits V.ObstacleGap above any open order bar or panel (`obstacles`, screen px from the top left)
 -- that its box would touch, never over it. When that would lift its top past V.Margin from the screen's top (a panel
 -- as tall as the screen, as the MENU and MOON panels are on a phone or with long lists), it stays V.Margin up from the
--- bottom and moves sideways instead: into the free stretch of the bottom row (between the side margins, V.Gap clear of
+-- bottom and moves sideways instead: into the free stretch of the bottom row (between the side margins, V.ObstacleGap clear of
 -- every obstacle reaching into the row) that shows the most of its slots, nearest the centre on a tie, as near the
 -- centre as that stretch allows, scrolling when the stretch holds fewer slots than it has. With no stretch holding a
 -- slot it stays centred at the bottom, over the obstacle (Layout.covered, which the glue warns of). The HANDS FULL toast
 -- sits V.Gap above the bar's top.
 --   HotbarRules.layout(V, span, viewW, viewH, scale, obstacles) -> Layout
+-- The bar's own scale: it lays out at max(floor, the HUD's scale), `floor` Kit.Display.PanelMinScale as every panel's, so
+-- on a phone a slot stays Slot device px (a touch target) and its words at their reference size.
+--   HotbarRules.scale(hud, floor) -> number
 --   HotbarRules.slotAt(V, layout, x, scroll) -> number?  the slot under HUD px `x`, the bar scrolled `scroll` px
 -- ModuleScript at ReplicatedStorage.DalbitFood.HotbarRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HotbarRules.luau in the project folder.
@@ -79,6 +82,7 @@ export type Gamepad = { Prev: string, Next: string, Use: string, PutAway: string
 export type Config = {
 	Slot: number,
 	Gap: number,
+	ObstacleGap: number,
 	Margin: number,
 	NameSeconds: number,
 	Keys: { string },
@@ -311,8 +315,8 @@ local function settle(V: Config, obstacles: { Rect }, x: number, w: number, bott
 	for _ = 1, #obstacles + 1 do
 		local lifted = bottom
 		for _, r in obstacles do
-			if touches(r, x, lifted - V.Slot, w, V.Slot, V.Gap) then
-				lifted = math.min(lifted, r.y - V.Gap)
+			if touches(r, x, lifted - V.Slot, w, V.Slot, V.ObstacleGap) then
+				lifted = math.min(lifted, r.y - V.ObstacleGap)
 			end
 		end
 		if lifted == bottom then
@@ -329,13 +333,13 @@ local function fitIn(V: Config, length: number): number
 end
 
 -- the stretches of the bottom row (the bar's box with its bottom at `bottom`), HUD px across, between the side margins
--- and V.Gap clear of every obstacle reaching into the row
+-- and V.ObstacleGap clear of every obstacle reaching into the row
 local function freeStretches(V: Config, obstacles: { Rect }, w: number, bottom: number): { Stretch }
 	local top = bottom - V.Slot
 	local blocked: { Stretch } = {}
 	for _, r in obstacles do
-		if r.y < bottom + V.Gap and r.y + r.h > top - V.Gap then
-			table.insert(blocked, { a = r.x - V.Gap, b = r.x + r.w + V.Gap })
+		if r.y < bottom + V.ObstacleGap and r.y + r.h > top - V.ObstacleGap then
+			table.insert(blocked, { a = r.x - V.ObstacleGap, b = r.x + r.w + V.ObstacleGap })
 		end
 	end
 	table.sort(blocked, function(p: Stretch, q: Stretch): boolean
@@ -375,6 +379,10 @@ local function beside(V: Config, obstacles: { Rect }, span: number, w: number, b
 		return nil
 	end
 	return { shown = bestShown, x = bestX }
+end
+
+function HotbarRules.scale(hud: number, floor: number): number
+	return math.max(floor, hud)
 end
 
 function HotbarRules.layout(

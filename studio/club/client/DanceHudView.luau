@@ -38,8 +38,11 @@
 --                                          the GUI's own units, among the discs present by Kit.Display.EdgePresence,
 --                                          on touch over the jump button's box, Kit.Display.EdgeJumpAttribute);
 --                                          the sheet as tall as the head and as much of the body as fits
---                                          (DanceHudLayout.bodyHeight); the panel left of the disc, its rise kept
---                                          ScreenMargin inside the screen (DanceHudLayout.panelRise)
+--                                          (DanceHudLayout.bodyHeight); the panel left of the disc rail (clear of its
+--                                          columns by ButtonGap, DanceHudLayout.panelInset), its rise kept
+--                                          ScreenMargin inside the screen (DanceHudLayout.panelRise); the panel at its
+--                                          own UIScale (DanceHudLayout.panelScale), laid out at max(PanelMinScale, the
+--                                          HUD scale) so its text stays at LabelTextSize or more on a phone
 -- The screen is HudViewport's (Studio's phone override). The components hold their connections on their own instances,
 -- so they end with the GUI.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudView. Mirror of studio/club/client/DanceHudView.luau in the
@@ -95,6 +98,7 @@ export type Spec = {
 export type View = {
 	gui: ScreenGui,
 	uiScale: UIScale,
+	panelScale: UIScale, -- the panel's own, on top of the GUI's: it lays out at max(PanelMinScale, the HUD scale)
 	disc: EdgeDisc.Disc,
 	panel: Frame,
 	glass: Frame,
@@ -115,7 +119,7 @@ export type View = {
 }
 
 -- the panel, its ink sheet, the head and the body
-local function sheet(w: Widgets, c: Config): (Frame, Frame, Frame, ScrollingFrame, UIListLayout)
+local function sheet(w: Widgets, c: Config): (Frame, UIScale, Frame, Frame, ScrollingFrame, UIListLayout)
 	local panel = Instance.new("Frame")
 	panel.Size = UDim2.fromOffset(c.panelW, 0)
 	panel.AutomaticSize = Enum.AutomaticSize.Y
@@ -123,6 +127,8 @@ local function sheet(w: Widgets, c: Config): (Frame, Frame, Frame, ScrollingFram
 	panel.BackgroundTransparency = 1
 	panel.Visible = false
 	w.padding(panel, c.border, c.border, c.border)
+	local panelScale = Instance.new("UIScale")
+	panelScale.Parent = panel
 
 	local glass = Instance.new("Frame")
 	glass.Size = UDim2.fromScale(1, 0) -- its height is set by rescale: the head's and the body's
@@ -159,7 +165,7 @@ local function sheet(w: Widgets, c: Config): (Frame, Frame, Frame, ScrollingFram
 	w.padding(body, c.sectionGap, c.panelPad, c.panelPad, c.sectionGap + c.barThick)
 	local bodyList = w.stack(body)
 	body.Parent = glass
-	return panel, glass, head, body, bodyList
+	return panel, panelScale, glass, head, body, bodyList
 end
 
 -- the controls row: RANDOM at the left; GLOWSTICKS and its switch at the right, SectionGap apart
@@ -361,7 +367,7 @@ function DanceHudView.build(c: Config, spec: Spec): View
 		onActivated = spec.onDisc,
 	})
 	disc.root.AnchorPoint = Vector2.new(1, 0.5)
-	local panel, glass, head, body, bodyList = sheet(w, c)
+	local panel, panelScale, glass, head, body, bodyList = sheet(w, c)
 	panel.Parent = gui
 
 	local tabTrack, random, sticks, throw, speed, shake = fillHead(w, c, head, spec)
@@ -374,6 +380,7 @@ function DanceHudView.build(c: Config, spec: Spec): View
 		uiScale = uiScale,
 		disc = disc,
 		panel = panel,
+		panelScale = panelScale,
 		glass = glass,
 		head = head,
 		body = body,
@@ -416,7 +423,6 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 	local s = view.uiScale.Scale -- as the UIScale holds it
 	local area = HudViewport.area(view.gui)
 	local screenPx = area.Y
-	local screenH = screenPx / s
 	local spacing = {
 		ScreenMargin = c.margin,
 		ButtonSize = c.buttonSize,
@@ -443,15 +449,23 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 	end
 	view.disc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	view.disc.root.Visible = EdgeSlot.shows(c.disc, keep)
-	local headH = view.head.AbsoluteSize.Y / s
-	local contentH = view.bodyList.AbsoluteContentSize.Y / s
+	-- the panel's own units: its UIScale on top of the GUI's lays it out at max(PanelMinScale, s), so its text and
+	-- targets draw at their reference size on a phone; its place stays in the GUI's units
+	local k = DanceHudLayout.panelScale(s, c.panelMinScale)
+	view.panelScale.Scale = k
+	local panelPx = s * k
+	local headH = view.head.AbsoluteSize.Y / panelPx
+	local contentH = view.bodyList.AbsoluteContentSize.Y / panelPx
 	local pads = c.sectionGap + c.panelPad -- the body's padding above and below its grid
-	local bodyH = DanceHudLayout.bodyHeight(screenH, c.margin, c.border, headH, contentH, pads)
+	local bodyH = DanceHudLayout.bodyHeight(screenPx / panelPx, c.margin, c.border, headH, contentH, pads)
 	view.body.Size = UDim2.new(view.body.Size.X, UDim.new(0, bodyH))
 	view.glass.Size = UDim2.new(1, 0, 0, headH + bodyH)
-	local panelH = view.panel.AbsoluteSize.Y / s
-	local rise = DanceHudLayout.panelRise(screenH, c.margin, panelH, slot.rise)
-	view.panel.Position = UDim2.new(1, -DanceHudLayout.panelInset(slot.inset, slot.size, c.buttonGap), 0.5, -rise)
+	local panelH = view.panel.AbsoluteSize.Y / panelPx
+	local rise = DanceHudLayout.panelRise(screenPx / panelPx, c.margin, panelH, slot.rise / k) * k
+	-- clear of the whole rail: with the panel's disc in the first of several columns, the others stand beside it
+	local _, discs = EdgeSlot.index(c.edgeButtons, c.disc, shown)
+	local rail = EdgeSlot.extent(discs, screenPx, s, spacing, jumpTop, safeRight) / s
+	view.panel.Position = UDim2.new(1, -DanceHudLayout.panelInset(slot.inset, slot.size, c.buttonGap, rail), 0.5, -rise)
 end
 
 return table.freeze(DanceHudView)
