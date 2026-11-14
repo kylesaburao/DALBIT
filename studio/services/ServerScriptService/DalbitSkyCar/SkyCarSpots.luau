@@ -31,6 +31,10 @@
 --                                               at once, in order: each the first spot freeExit finds with no body,
 --                                               nor anyone set out before it, within clear; once every spot is crowded,
 --                                               the spots again in order (the first crowded one is spot 1)
+--   SkyCarSpots.boxOf(centre, x, y, z, half) -> Box
+--                                               a turned box's bounds along Root's axes: its centre, its three unit
+--                                               axes (a part's XVector, YVector, ZVector) and its half size, all in
+--                                               Root's frame
 --   SkyCarSpots.cabin(floor, dome) -> Box       the cabin's volume in Root's frame, from the car's own pieces' boxes
 --                                               in Root's frame: the floor's footprint (Part.Body.Floor, the cabin
 --                                               floor cut to the tub), from the floor's bottom up to the dome's top
@@ -162,6 +166,14 @@ function SkyCarSpots.setOutSpots(spots: { Pose }, bodies: { Vec }, clear: number
 		table.insert(taken, spots[i].pos)
 	end
 	return out
+end
+
+function SkyCarSpots.boxOf(centre: Vec, x: Vec, y: Vec, z: Vec, half: Vec): Box
+	local function extent(a: number, b: number, c: number): number
+		return math.abs(a) * half.x + math.abs(b) * half.y + math.abs(c) * half.z
+	end
+	local e = SkyCarVec.new(extent(x.x, y.x, z.x), extent(x.y, y.y, z.y), extent(x.z, y.z, z.z))
+	return { min = SkyCarVec.sub(centre, e), max = SkyCarVec.add(centre, e) }
 end
 
 function SkyCarSpots.cabin(floor: Box, dome: Box): Box
