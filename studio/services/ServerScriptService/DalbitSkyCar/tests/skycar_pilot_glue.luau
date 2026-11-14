@@ -315,6 +315,10 @@ test("seats: the pilot takes a free centre seat nearest them; a passenger never 
 	eq(SkyCarPilotPlace.pilotSeat(seats, {}, centres, V.new(-5, 0, 0)), centres[2], "the far bench's centre")
 	eq(SkyCarPilotPlace.pilotSeat(seats, { [centres[2]] = true }, centres, V.new(-5, 0, 0)), centres[1], "taken centre")
 	eq(SkyCarPilotPlace.pilotSeat(seats, { [centres[1]] = true, [centres[2]] = true }, centres, AT), nil, "both taken")
+	local perBench = Kit.SkyCar.SeatsPerBench
+	eq(SkyCarPilotPlace.tailEnd(1, perBench), 1, "the first bench's seats tail at end A")
+	eq(SkyCarPilotPlace.tailEnd(perBench, perBench), 1, "the first bench's last seat")
+	eq(SkyCarPilotPlace.tailEnd(perBench + 1, perBench), -1, "the second bench tails at end B")
 	check(SkyCarPilotPlace.passengerSeat({}, centres, centres[1]), "a centre refused with the other free")
 	check(
 		not SkyCarPilotPlace.passengerSeat({ [centres[2]] = true }, centres, centres[1]),
