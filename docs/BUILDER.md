@@ -79,6 +79,11 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      suite count and wall time. **Every suite run passes `--cache`** (implementers' runs and hand landings alike, as
      land.sh does; the user, 2026-11-11, on an implementer "waiting on its own suite run": "this is exactly the kind of
      crap we are trying to avoid"), so a suite already passed on the same inputs is reused, never rerun at integration.
+  3c. **Final checks that read separate inputs overlap** (the bays implementer, brief 68, whose final runs went one after
+     another and paid for a second crate run): `code_quality --check-new` starts once the Luau side is final, beside the
+     Rust runs (it reads only `studio/` Luau); a `towers --check` with a scratch switch flip may start beside a running
+     `cargo test` once that run prints its first "Running" line (every test binary is built); a crate-wide `cargo test`
+     takes `--no-fail-fast`, so one failing target doesn't force a whole rerun.
   4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites`, `seoul_plan.py` or
      `mjob` pid, then TaskStop its task (TaskStop alone ends only the wrapper shell), and
      confirm with `kill -0 <pid>`. The tools trap TERM and end their whole tree, printing `STOPPED by signal`. Never
