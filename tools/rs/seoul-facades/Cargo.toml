@@ -52,6 +52,9 @@ cache = { path = "../cache" }
 pysource = { path = "../pysource" }
 # The spec's sha256 (the extractor refuses any other file).
 sha2.workspace = true
+# The bays page's git blob id (SHA-1, as `git hash-object` gives it), which data/skycar_pieces.json's `source` names
+# (tests/game_skycar_table.rs).
+sha1 = "0.10"
 
 [build-dependencies]
 cache = { path = "../cache" }

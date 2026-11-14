@@ -1,5 +1,5 @@
-//! The bays' table: [`DATA_FILE`], the accepted bays page's model (`docs/detail-notes/68/bays/bays.js` at the commit
-//! the file's `source` names) as `oracle/skycar_bays.js` writes it: the car's and the pad's dimensions, the page's
+//! The bays' table: [`DATA_FILE`], the accepted bays page's model (`docs/detail-notes/68/bays/bays.js`, by the git
+//! blob id the file's `source` names) as `oracle/skycar_bays.js` writes it: the car's and the pad's dimensions, the page's
 //! named constants (`K`) and each bay's option and counted parts, each as the page draws it. The build matches it part
 //! for part.
 //!
