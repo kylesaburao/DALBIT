@@ -169,3 +169,7 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
     tab. The boards' SHOP, OWNED, STORE was a drawing slip.
 63. **The phone flight column's edge:** "Accept (Rec)". It lines up with the real RUN button's edge, 5 px right of the
     board.
+64. **The plate and end lamps turn is deferred** (the user, 2026-11-14: "Defer (Plate + end lamps, 224 dancers on the
+    listener clock) to next session"). The tail plate (items 16, 24) and the lamp pairs at both ends (items 36, 37)
+    need a template rebuild on a MOONLIGHT turn; it starts in the next session. This session finishes with brief 69's
+    runtime code on main and its Play.
