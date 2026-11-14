@@ -10,8 +10,8 @@
 -- to where it will be cfg.AheadTime seconds on at its present horizontal velocity. A threatened body steps to the
 -- capsule's edge, straight out from its axis on the body's own side first, then on the far side; a spot inside
 -- another threatening car's capsule is dropped. A body at the axis steps to the right of the car's travel (to +x for
--- a car with no horizontal travel). A car that is still (parked, landed, hovering in place) is an obstacle the walk
--- paths round, so it orders no one aside.
+-- a car with no horizontal travel). A car that is still (parked, landed, hovering in place) orders no one aside:
+-- the rule is for a car coming over, and a standing car is left to the walk as any other thing on the street is.
 -- Sky-car (brief 69) maintains this module until the streets have an owner.
 --
 --   StreetDodge.band(bodies, cfg) -> (lo, hi)?  -- the Root heights a car must be within to threaten any of bodies (nil
