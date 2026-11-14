@@ -6,7 +6,7 @@
 -- The car has no front (item 29 as clarified): the pilot sits at the centre of either bench and the car flies the way
 -- the pilot faces, Car.sign times Root's flat look (sign +1 on the bench facing Root's look, -1 on the other). Out's
 -- pitch and roll are in Root's frame, so the glue lays them on Root as they are and the lean is right on either bench.
---   cruise   the stick's speed is Env.cruise (the fleet's, item 12), times Boost while boost is held, eased toward at
+--   cruise   the stick's speed is Env.cruise (the fleet's speed times Kit CruiseShare, items 12 and 70), times Boost while boost is held, eased toward at
 --            Accel and down at Brake (studs/s/s); turn yaws at TurnRate degrees/s at full input, eased over TurnEase;
 --            UP and DOWN climb at Climb studs/s (BOOST scales it too), eased at ClimbAccel
 --   hover    hands off (item 30) the car brakes to a stop and holds the height it had when UP or DOWN let go, bobbing

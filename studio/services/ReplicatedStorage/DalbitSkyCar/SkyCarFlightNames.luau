@@ -6,7 +6,7 @@
 --                                   Ceiling     the world height the car climbs to at most (item 28)
 --                                   EdgeMinX, EdgeMaxX, EdgeMinZ, EdgeMaxZ   the built city's edge in world X and Z
 --                                   Street      the street's world height (a rooftop landing stands RoofAbove over it)
---                                   Cruise      the fleet's speed, studs/s (item 12; SkyCarFlight.cruise)
+--                                   Cruise      the player's cruise, studs/s (items 12 and 70: Kit CruiseShare times SkyCarFlight.cruise's fleet speed)
 --   SkyCarFlightNames.Action.<a>  the ContextActionService actions the pilot's input binds
 --   SkyCarFlightNames.Drive.<d>   the drive's instances on the car's Root, made on the pilot's client
 --   SkyCarFlightNames.Button.<b>  the touch HUD's held buttons (SkyCarPilotState.press)
