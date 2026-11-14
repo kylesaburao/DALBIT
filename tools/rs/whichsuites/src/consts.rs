@@ -46,7 +46,7 @@ pub const READABLE_EXTS: [&str; 7] = [LUAU_EXT, PY_EXT, SH_EXT, ".json", ".md", 
 pub const ATTRIBUTED_EXTS: [&str; 5] = [LUAU_EXT, PY_EXT, SH_EXT, ".json", ".csv"];
 /// `DOCS_PREFIX`.
 pub const DOCS_PREFIX: &str = "docs/";
-/// The one place under docs/ that holds code (`DOCS_TOOLS`).
+/// The one place under docs/ that holds code: `docs_only` (the parity cases) counts a path with it as code (`DOCS_TOOLS`).
 pub const DOCS_TOOLS: &str = "/tools/";
 /// Larger files are generated data: they count as read but aren't walked for reads (`MAX_SCAN_BYTES`).
 pub const MAX_SCAN_BYTES: u64 = 512 * 1024;
