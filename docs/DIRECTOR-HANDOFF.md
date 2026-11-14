@@ -1,5 +1,7 @@
 # Director handoff
 
+**MOONLIGHT release for session b9** (the user, 2026-11-14: "release to MOONLIGHT is granted for this session"): builders take MOONLIGHT for Plays and turns without asking first, one holder at a time; each tells the director when it takes and releases it. It lapses at this session's end.
+
 ## Pause (2026-11-13 to 14, full stop; the user: "begin coordinating close out after I save the car feature")
 
 **No builder survives its session** (the user: "are you assuming that your builders will come back in the next
