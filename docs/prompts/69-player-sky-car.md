@@ -45,3 +45,14 @@ Round 3 (2026-11-13):
     and disappears.
 12. **Speed:** "Cruise plus boost (Rec)". It cruises at about the fleet's speed, and holding the run key (BOOST on
     phone) roughly doubles it.
+
+Round 4 (2026-11-13):
+
+13. **Passengers:** "Anyone, pilot can lock (Rec)". Any player, VIP or not, can take a free seat while the car is
+    stopped. The pilot's LOCK button limits the seats to the pilot's friends.
+14. **Landing:** "Any flat open ground (Rec)". It settles on any flat open surface big enough for it: pads, decks,
+    rooftops, plazas and sidewalks. The legs fold down as it lands.
+15. **Streets:** "Bump cars, people dodge (Rec)". Ground cars bump it like any obstacle. Pedestrians step aside as it
+    comes low, and it can't hit or harm anyone.
+16. **Look:** "Same car, VIP plate (Rec)". It is the same black and brass sky car, with a small lit VIP (or STAFF)
+    plate at the tail.
