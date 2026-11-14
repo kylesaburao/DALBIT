@@ -1291,5 +1291,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
    should be a prompt that appears in the CDJ terminal to reopen if closed"). While a player owns a deck and the DJ
    panel is closed (another edge panel opened, or its own close), a prompt at the deck they own opens it again; it
    shows only to that player and only while the panel is closed, at every player-DJ venue (ECLIPSE, HANMADANG and the
-   rest). The DECKS edge disc (MixPanel.client.luau's header) is meant to reopen it too; the fix also finds why the
-   user had no way back (the disc hidden or missing in that state) and says so. Runtime only.
+   rest). The DECKS edge disc (MixPanel.client.luau's header) is meant to reopen it too, but the user: "The DJ disc
+   disappears when I become the DJ" (their capture: ON SHIFT HALL DJ, panel closed, no DECKS disc on the rail). So the
+   fix also keeps the DECKS disc on the rail while the player is the DJ, and says why it vanished. Runtime only.
