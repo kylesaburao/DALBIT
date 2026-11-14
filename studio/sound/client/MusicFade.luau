@@ -19,6 +19,7 @@
 -- folder.
 local RunService = game:GetService("RunService")
 
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local N = require("./SoundNames")
 local Rules = require("./MusicFadeRules")
 
@@ -103,7 +104,7 @@ function MusicFade.new(config: Instance): Fade
 	end
 
 	local function step()
-		local now = workspace:GetServerTimeNow()
+		local now = ListenerClock.now()
 		for player, r in table.clone(running) do
 			local age = now - r.t0
 			local out = Rules.gains(age, r.outSeconds)
@@ -148,7 +149,7 @@ function MusicFade.new(config: Instance): Fade
 		running[player] = r
 		player.Volume = 0
 		local function launch()
-			ghost.TimePosition = math.max(0, workspace:GetServerTimeNow() - last.start)
+			ghost.TimePosition = math.max(0, ListenerClock.now() - last.start)
 			ghost:Play()
 		end
 		if ghost.IsReady then
@@ -181,10 +182,10 @@ function MusicFade.new(config: Instance): Fade
 			local fade = Rules.seconds(config:GetAttribute(N.Prefix.Crossfade .. zone), last.length)
 			local tolerance = config:GetAttribute(N.Attr.Tolerance)
 			local tail = if type(tolerance) == "number"
-				then Rules.tail(last, workspace:GetServerTimeNow(), fade, tolerance)
+				then Rules.tail(last, ListenerClock.now(), fade, tolerance)
 				else nil
 			if tail ~= nil then
-				start(player, last, tail, fade, workspace:GetServerTimeNow())
+				start(player, last, tail, fade, ListenerClock.now())
 			end
 		end
 		-- remembered: while a fade runs the player's Volume is ours, so the volume kept is the fade's target

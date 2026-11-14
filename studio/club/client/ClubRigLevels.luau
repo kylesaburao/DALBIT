@@ -7,7 +7,7 @@
 --       music as its source (a player DJ's deck on air, ClubAir's, or the set's player again), written only when it
 --       changes; a script with no such Wire warns
 --   ClubRigLevels.clock(s)  -- the frame-time clock: s.clock counts the frames' seconds, s.t drifts toward
---       workspace:GetServerTimeNow() over ClockResync seconds, so every player sees about the same scan and a re-sync
+--       ListenerClock.now() over ClockResync seconds, so every player sees about the same scan and a re-sync
 --       never steps it
 --   ClubRigLevels.step(s)   -- the level (s.level) over its running peak (falling by PeakFall per second; full while the
 --       level stays under Quiet, no music), smoothed over LevelSmooth into s.lvl (every light's brightness), over
@@ -27,6 +27,7 @@
 local ClubNames = require("./ClubNames")
 local ClubRigNames = require("./ClubRigNames")
 local ClubRigState = require("./ClubRigState")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 
 type State = ClubRigState.State
 
@@ -71,7 +72,7 @@ end
 function ClubRigLevels.clock(s: State)
 	local dt = s.dt
 	s.clock += dt
-	local now = workspace:GetServerTimeNow()
+	local now = ListenerClock.now()
 	local offset = s.offset or now - s.clock
 	offset += (now - s.clock - offset) * (1 - math.exp(-dt / s.cfg.resync))
 	s.offset = offset

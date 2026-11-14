@@ -57,16 +57,22 @@
 --                                           a local press or value, a published burst, a session built or dropped
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixEngine. Mirror of studio/player/client/MixEngine.luau in the project
 -- folder. Started by MixAudio.client.luau.
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local DeckMath = require("../DalbitMix/DeckMath")
 local Kit = require("../DalbitShared/Kit")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local MixAudioRules = require("../DalbitMix/MixAudioRules")
 local MixBeat = require("../DalbitMix/MixBeat")
 local MixBound = require("./MixBound")
 local MixConfig = require("../DalbitMix/MixConfig")
+local MixCrate = require("../DalbitMix/MixCrate")
+local MixDeckFade = require("./MixDeckFade")
+local MixFadeRules = require("../DalbitMix/MixFadeRules")
 local MixJudge = require("../DalbitMix/MixJudge")
 local MixLineView = require("../DalbitMix/MixLineView")
 local MixLocal = require("../DalbitMix/MixLocal")
@@ -108,6 +114,8 @@ type Chain = {
 	phones: { fader: AudioFader, out: AudioDeviceOutput }?,
 	shot: MixScrubShot.Shot, -- the deck's scrub one-shot (MixScrubShot), wired into channel
 	outs: { Wire }, -- the crossfader's wires to the venue zone's outputs, replaced whenever route() rewires
+	fade: MixFadeRules.Fade, -- the micro-fade around a seek, start or stop (MixDeckFade)
+	base: number, -- the channel's volume before the fade
 }
 
 function MixEngine.errorAttribute(deck: string): string
@@ -282,6 +290,8 @@ local function build(id: string, folder: Folder, windowSize: Enum.AudioWindowSiz
 		phones = nil,
 		shot = MixScrubShot.attach(deck, channel),
 		outs = {},
+		fade = MixFadeRules.new(),
+		base = 1,
 	}
 	chain.player.Looping = false
 	chain.shifter.WindowSize = windowSize
@@ -308,7 +318,6 @@ local function setNodes(chain: Chain, target: MixAudioRules.DeckTarget, playback
 	chain.low.LowGain, chain.low.MidGain, chain.low.HighGain = target.eq.lowDb, target.eq.midDb, target.eq.highDb
 	chain.lowpass.Bypass, chain.lowpass.Frequency = target.lowpass.bypass, target.lowpass.hz
 	chain.highpass.Bypass, chain.highpass.Frequency = target.highpass.bypass, target.highpass.hz
-	chain.channel.Volume = playback.volume
 	chain.crossfader.Volume = target.crossGain * duck
 end
 
@@ -412,6 +421,7 @@ function MixEngine.start(scope: Scope.Scope)
 				local asset = Kit.Sound.Assets[target.track]
 				chain.track = target.track
 				chain.player:Stop()
+				MixDeckFade.reset(chain)
 				chain.startedAt = if target.track ~= MixNames.Encoding.NoTrack then os.clock() else nil
 				chain.failedAt = nil
 				if asset == nil and chain.startedAt ~= nil then
@@ -437,8 +447,9 @@ function MixEngine.start(scope: Scope.Scope)
 			local playback = MixAudioRules.playback(target, decision, chain.level)
 			local knob = phones(id, chain, owned, playback.makeupGain)
 			setNodes(chain, target, playback, DeckMath.hallDuck(knob))
-			local ready = chain.player.IsReady and chain.player.TimeLength > 0
 			local clock = os.clock()
+			MixDeckFade.apply(chain, clock, playback.volume)
+			local ready = chain.player.IsReady and chain.player.TimeLength > 0
 			if ready then
 				chain.startedAt = nil
 			elseif chain.startedAt ~= nil and MixAudioRules.loadFailed(chain.startedAt, true, clock) then
@@ -453,17 +464,22 @@ function MixEngine.start(scope: Scope.Scope)
 				return
 			end
 			if target.playing and target.position < chain.player.TimeLength then
+				MixDeckFade.resume(chain, clock)
 				if not chain.player.IsPlaying then
+					MixDeckFade.gate(chain, clock)
 					chain.player.TimePosition = target.position
 					chain.player:Play()
 				elseif decision.action == Action.Seek then
+					MixDeckFade.gate(chain, clock)
 					chain.player.TimePosition = decision.seekTo :: number
 				end
 				local_:SetAttribute(MixEngine.errorAttribute(id), decision.errorMs)
 				return
 			end
 			if chain.player.IsPlaying then
-				chain.player:Stop()
+				MixDeckFade.stop(chain, clock) -- the frame step stops it at silence and applies again
+				local_:SetAttribute(MixEngine.errorAttribute(id), nil)
+				return
 			end
 			if decision.action == Action.Seek then
 				chain.player.TimePosition = decision.seekTo :: number
@@ -487,6 +503,9 @@ function MixEngine.start(scope: Scope.Scope)
 			end),
 			entry.hype
 		)
+		-- the micro-fades' frame step (MixDeckFade): connected while a ramp runs or a stop waits on one
+		local fadeBeat: RBXScriptConnection? = nil
+		local stepFades: () -> ()
 		local function apply()
 			route()
 			local durations: { [string]: number } = {}
@@ -495,8 +514,11 @@ function MixEngine.start(scope: Scope.Scope)
 					durations[id] = chain.player.TimeLength
 				end
 			end
-			local targets = MixLocalSession.targets(mix, workspace:GetServerTimeNow(), durations)
 			local state = MixLocalSession.state(mix)
+			if state ~= nil then
+				ListenerClock.setHoldsDeck(MixLocalSession.owns(state, Players.LocalPlayer.UserId))
+			end
+			local targets = MixLocalSession.targets(mix, ListenerClock.now(), durations, ListenerClock.isListener())
 			if targets == nil or state == nil then
 				return
 			end
@@ -504,7 +526,36 @@ function MixEngine.start(scope: Scope.Scope)
 				deckStep(id, chain, targets[id], state.decks[id].owner == Players.LocalPlayer.UserId)
 				MixScrubShot.step(chain.shot, state.decks[id].scrubSerial, state.decks[id].scrubKind)
 			end
+			if fadeBeat == nil then
+				for _, chain in chains do
+					if MixDeckFade.running(chain, os.clock()) then
+						fadeBeat = RunService.Heartbeat:Connect(stepFades)
+						break
+					end
+				end
+			end
 		end
+		stepFades = function()
+			local now, stopped, running = os.clock(), false, false
+			for _, chain in chains do
+				stopped = MixDeckFade.step(chain, now) or stopped
+				running = MixDeckFade.running(chain, now) or running
+			end
+			if not running and fadeBeat ~= nil then
+				fadeBeat:Disconnect()
+				fadeBeat = nil
+			end
+			if stopped then
+				apply()
+			end
+		end
+		mine:add(function()
+			ListenerClock.setHoldsDeck(false)
+			if fadeBeat ~= nil then
+				fadeBeat:Disconnect()
+				fadeBeat = nil
+			end
+		end)
 		-- one pass per burst of the state's attribute changes: decode and echo, merge, apply, then the change signal
 		local dirty = false
 		local function burst()
@@ -512,7 +563,7 @@ function MixEngine.start(scope: Scope.Scope)
 			if session ~= mine then
 				return -- a deferred pass of a chain torn down since
 			end
-			local bad = MixLocalSession.publish(mix, config:GetAttributes(), workspace:GetServerTimeNow())
+			local bad = MixLocalSession.publish(mix, config:GetAttributes(), ListenerClock.now())
 			if bad ~= nil then
 				warnOnce(
 					"the "
@@ -577,8 +628,31 @@ function MixEngine.start(scope: Scope.Scope)
 		end)
 	end
 
+	-- the bound venue's crate (the tracks its decks can load) preloaded when the player arrives, off the critical path, so a Load
+	-- or a Play never waits on the download
+	local function preload(entry: MixBound.Entry)
+		local keys: { string } = {}
+		for key in MixBound.tracks(entry) do
+			table.insert(keys, key)
+		end
+		local uris = MixCrate.uris(keys, Kit.Sound.Assets, ASSET_URI)
+		task.spawn(function()
+			local ok, reason = pcall(ContentProvider.PreloadAsync, ContentProvider, uris)
+			if not ok then
+				warnOnce(
+					"the "
+						.. entry.names.state
+						.. " crate's preload failed ("
+						.. tostring(reason)
+						.. "); its tracks load on demand"
+				)
+			end
+		end)
+	end
+
 	-- the bound venue's chain: built while its state is there, torn down when the venue changes
 	MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
+		preload(entry)
 		local zone = MusicState.watch(entry.zone)
 		bound:add(zone.destroy)
 		local function watchFor(child: Instance)

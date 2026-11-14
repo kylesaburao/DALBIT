@@ -14,6 +14,7 @@
 -- folder.
 local N = require("./ClubClientNames")
 local ClubWarn = require("./ClubWarn")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local C = N.Config
 
 local DjHandsUp = {}
@@ -81,7 +82,7 @@ function DjHandsUp.new(life: Instance, warnOnce: ClubWarn.Warner): () -> ()
 					return
 				end
 				local after = m:GetAttribute(a(C.DjGearUntil))
-				local delay = if type(after) == "number" then after - workspace:GetServerTimeNow() else 0
+				local delay = if type(after) == "number" then after - ListenerClock.now() else 0
 				if delay > 0 then
 					task.delay(delay, playOn, m, id)
 				else

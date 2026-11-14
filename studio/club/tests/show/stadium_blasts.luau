@@ -333,6 +333,12 @@ local modules: { [string]: any } = {
 	},
 	VenueShow = {},
 	["Show/RoomTypes"] = {},
+	["../DalbitMix/ListenerClock"] = {
+		-- the test's clock is the mock workspace's, undelayed (the listener buffer is ListenerClock's own test's)
+		now = function(): number
+			return Mock.workspace:GetServerTimeNow()
+		end,
+	},
 	["../DalbitShared/Kit"] = mockKit,
 	["../DalbitShared/Scope"] = require("../../../services/ReplicatedStorage/DalbitShared/Scope"),
 }

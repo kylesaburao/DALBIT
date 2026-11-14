@@ -35,6 +35,7 @@ local RunService = game:GetService("RunService")
 
 local ClubCues = require("./ClubCues")
 local ClubMusic = require("./ClubMusic")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local PlayerOnAir = require("./PlayerOnAir")
 local ClubFixtures = require("./ClubFixtures")
 local ClubClientNames = require("./ClubClientNames")
@@ -244,7 +245,7 @@ end
 
 -- one frame of the running cue
 local function step()
-	local shown, kind = Rules.step(latch, published, workspace:GetServerTimeNow(), trackNow(), Config)
+	local shown, kind = Rules.step(latch, published, ListenerClock.now(), trackNow(), Config)
 	cue(shown)
 	sweep(kind == K.Sweep)
 	running(kind)
@@ -273,7 +274,7 @@ local function readConfetti()
 	local lf = life
 	local value = if lf ~= nil then lf:GetAttribute(A.ConfettiAt) else nil
 	local at = if type(value) == "number" then value else nil
-	if Rules.confetti(show.confetti, at, workspace:GetServerTimeNow(), Config) then
+	if Rules.confetti(show.confetti, at, ListenerClock.now(), Config) then
 		burst()
 	end
 	show.confetti = at
@@ -283,7 +284,7 @@ end
 local function readFog()
 	local lf = life
 	local value = if lf ~= nil then lf:GetAttribute(A.FogAt) else nil
-	local left = Rules.fog(if type(value) == "number" then value else nil, workspace:GetServerTimeNow(), Config)
+	local left = Rules.fog(if type(value) == "number" then value else nil, ListenerClock.now(), Config)
 	if fogEnd ~= nil then
 		task.cancel(fogEnd)
 		fogEnd = nil

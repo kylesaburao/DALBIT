@@ -205,6 +205,8 @@ local function fromPlace(): Deps
 	local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
 	-- DalbitSound's modules are required once the folder has arrived (a string require does not wait for replication)
 	ReplicatedStorage:WaitForChild(N.Inst.DalbitSound)
+	ReplicatedStorage:WaitForChild(N.Inst.DalbitMix)
+	local ListenerClock = require("../DalbitMix/ListenerClock")
 	local C = N.Config
 	-- an attribute of ReplicatedStorage.ClubLife: any, as attributes are (numbers and strings by name)
 	local function a(name: string): any
@@ -241,9 +243,7 @@ local function fromPlace(): Deps
 			decay = a(C.BounceDecay),
 			skip = listOf(a(C.BounceSkip)),
 		},
-		now = function()
-			return workspace:GetServerTimeNow()
-		end,
+		now = ListenerClock.now,
 		-- a venue's shared beat, its setup spawned on the first use (the clients' dances: DanceBounce, DancePlay)
 		grid = function(key: string?, venue: string?): Grid?
 			local id: string = if venue ~= nil then venue else DEFAULT

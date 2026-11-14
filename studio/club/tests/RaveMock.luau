@@ -553,6 +553,13 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		-- stand-in for MixOnAir), else one for a place where no player DJ venue plays ECLIPSE's zone (new gives nil)
 		local playerDj = new("Folder", "DalbitPlayer", rs)
 		data[new("ModuleScript", "MixOnAir", playerDj)].module = opts.onAir or NO_AIR
+		-- the listener clock (ClubRigLevels and ClubLightsRig read it): the world's own time, undelayed
+		local mixFolder = new("Folder", "DalbitMix", rs)
+		data[new("ModuleScript", "ListenerClock", mixFolder)].module = {
+			now = function(): number
+				return w.time
+			end,
+		}
 		-- the sound system's names (RaveRig reads the set's Track by them)
 		data[new("ModuleScript", "SoundNames", new("Folder", "DalbitSound", rs))].module = SoundNames
 		-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)

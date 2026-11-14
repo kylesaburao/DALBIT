@@ -4,7 +4,9 @@
 -- (0.01 is 1%), knobs run 0..1. "proposal" marks a value the doc itself calls a proposal, which waits for the user's look.
 -- Values another system owns are read through houseFadeSeconds and idleSeconds, never copied.
 --   Press       WindowSeconds (a press older than this at the server falls back to the receipt time)
---   Listener    CheckSeconds, SeekSeconds, BandSeconds, BendMax, SkewSeconds (a listener's copy against the state)
+--   Listener    CheckSeconds, SeekSeconds, BandSeconds, BendMax, SkewSeconds (a listener's copy against the state), BufferSeconds (how far
+--               behind the DJ a listener plays, ListenerClock's; a runtime value the show compiler doesn't read)
+--   Fade        Seconds (MixFadeRules: the micro-fade around each discontinuity of a deck)
 --   Tempo       Range, Step, FineStep, TouchStep; Nudge: Bend, MaxSeconds; Sync: Multipliers (tried in order)
 --   Loop        Short, Long (beats); HotCue: Count (pads per deck), ClearHoldSeconds; Load: ReplaceSeconds, GapSeconds, TimeoutSeconds, FailedSeconds
 --   Eq          MinDb, MaxDb, CentreKnob, CutExponent, Bands (centre Hz of low, mid, high)
@@ -53,7 +55,15 @@ export type ScrubConfig = {
 }
 export type MixConfig = {
 	Press: { WindowSeconds: number },
-	Listener: { CheckSeconds: number, SeekSeconds: number, BandSeconds: number, BendMax: number, SkewSeconds: number },
+	Listener: {
+		CheckSeconds: number,
+		SeekSeconds: number,
+		BandSeconds: number,
+		BendMax: number,
+		SkewSeconds: number,
+		BufferSeconds: number,
+	},
+	Fade: { Seconds: number },
 	Tempo: { Range: number, Step: number, FineStep: number, TouchStep: number },
 	Nudge: { Bend: number, MaxSeconds: number },
 	Sync: { Multipliers: { number } },
@@ -222,6 +232,10 @@ local MixConfig: MixConfig = {
 		BandSeconds = 0.01, -- 10 ms to 80 ms: bend the speed; within 10 ms: leave it
 		BendMax = 0.01, -- the bend is at most 1% (about 10 ms gained a second)
 		SkewSeconds = 0.02, -- the goal: decks within 20 ms of each other on every client, under the 20 to 30 ms where kicks flam
+		BufferSeconds = 0.2, -- listeners play 0.2 s behind the DJ, so a late update becomes a bend rather than a skip (0 for the DJ)
+	}),
+	Fade = table.freeze({
+		Seconds = 0.008, -- a few ms: long enough to remove the click of a seek, start or stop, too short to hear as a dip
 	}),
 	Tempo = table.freeze({
 		Range = TEMPO_RANGE,

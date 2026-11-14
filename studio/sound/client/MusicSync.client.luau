@@ -29,6 +29,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 -- the names module's own name: the one name this script needs before it has the names
 local SOUND_NAMES = "SoundNames"
 type SoundNamesT = typeof(require(script.Parent.SoundNames))
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local MusicFade = require(script.Parent.MusicFade)
 local folder = script.Parent :: Instance
 local N = require(folder:WaitForChild(SOUND_NAMES)) :: SoundNamesT
@@ -46,7 +47,7 @@ local function state(player: AudioPlayer)
 	return {
 		start = if type(start) == "number" then start else nil,
 		pausedAt = if type(paused) == "number" then paused else nil,
-		now = workspace:GetServerTimeNow(),
+		now = ListenerClock.now(),
 		ready = player.IsReady,
 		length = player.TimeLength,
 		position = player.TimePosition,

@@ -65,6 +65,7 @@ local N = require("./DanceHudNames")
 local DanceHudConfig = require("./DanceHudConfig")
 local DanceHudRules = require("./DanceHudRules")
 local DanceHudView = require("./DanceHudView")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local DanceHudDance = require("./DanceHudDance")
 local DanceHudLook = require("./DanceHudLook")
 local DanceHudVenue = require("./DanceHudVenue")
@@ -151,7 +152,7 @@ local dance = DancePlay.new({
 	eventOn = venue.eventOn,
 	eventChanged = venue.eventChanged,
 	now = function()
-		return workspace:GetServerTimeNow()
+		return ListenerClock.now()
 	end,
 	speedAttribute = c.speedAttribute,
 	speedDefault = c.speed.default,

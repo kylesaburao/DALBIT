@@ -136,6 +136,12 @@ local modules: { [string]: any } = {
 	["Show/RoomShow"] = RoomShow,
 	["Show/RoomTypes"] = RoomTypes,
 	["Show/ShowTypes"] = ShowTypes,
+	["../DalbitMix/ListenerClock"] = {
+		-- the test's clock is the mock workspace's, undelayed (the listener buffer is ListenerClock's own test's)
+		now = function(): number
+			return Mock.workspace:GetServerTimeNow()
+		end,
+	},
 	["../DalbitShared/BuildNames"] = BuildNames,
 	["../DalbitShared/Kit"] = Kit,
 	["../DalbitShared/Scope"] = Scope,

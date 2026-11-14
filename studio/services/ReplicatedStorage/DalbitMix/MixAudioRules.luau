@@ -2,7 +2,8 @@
 -- MixAudioRules: what each client's copy of the hall mix should sound like, pure (values passed in, no Roblox API); requires
 -- DeckMath, MixConfig, MixNames and MixState (types). The audio runtime (MixEngine) applies these and owns nothing else about
 -- the maths. Every number is MixConfig's (Listener, KeyLock, Filter, Eq, Audio).
---   MixAudioRules.targets(state, t, durations)  -- { [deck]: DeckTarget } for the decoded state at server time t. durations holds
+--   MixAudioRules.targets(state, t, durations, listener?)  -- { [deck]: DeckTarget } for the decoded state at time t (a listener's clock is
+--       -- ListenerClock's; with listener true no playhead is placed before its deck's anchor, ListenerClock.floorAtAnchor). durations holds
 --                                                  each deck's track length (nil or absent: position isn't held at the end).
 --                                                  A DeckTarget: track, playing, position, speed (the state's, nudge included),
 --                                                  eq (lowDb, midDb, highDb), lowpass and highpass (bypass, hz), fader (the
@@ -25,6 +26,7 @@
 --   MixAudioRules.Action, MixAudioRules.Names   -- the decision names; the instance, attribute and tag names the runtime uses
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_audio_rules.luau.
 local DeckMath = require("./DeckMath")
+local ListenerClock = require("./ListenerClock")
 local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
 local MixState = require("./MixState")
@@ -83,14 +85,15 @@ local function channelTarget(
 	state: MixState.MixState,
 	t: number,
 	durations: { [string]: number },
-	gains: { [string]: number }
+	gains: { [string]: number },
+	listener: boolean
 ): DeckTarget
 	local deck, channel = state.decks[id], state.channels[id]
 	local setting = DeckMath.filter(channel.filter)
 	return {
 		track = deck.track,
 		playing = deck.playing,
-		position = DeckMath.position(deck, t, durations[id]),
+		position = DeckMath.position(deck, ListenerClock.floorAtAnchor(t, deck.anchor, listener), durations[id]),
 		speed = DeckMath.speed(deck),
 		eq = {
 			lowDb = DeckMath.eqDb(channel.low),
@@ -107,13 +110,14 @@ end
 function MixAudioRules.targets(
 	state: MixState.MixState,
 	t: number,
-	durations: { [string]: number }
+	durations: { [string]: number },
+	listener: boolean?
 ): { [string]: DeckTarget }
 	local gainA, gainB = DeckMath.crossfaderGains(state.crossfader)
 	local gains: { [string]: number } = { [MixNames.Deck.A] = gainA, [MixNames.Deck.B] = gainB }
 	local out: { [string]: DeckTarget } = {}
 	for _, id in MixNames.Deck.Ids do
-		out[id] = channelTarget(id, state, t, durations, gains)
+		out[id] = channelTarget(id, state, t, durations, gains, listener == true)
 	end
 	return out
 end

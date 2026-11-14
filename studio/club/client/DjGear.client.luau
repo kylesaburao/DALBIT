@@ -3,7 +3,7 @@
 -- current venue's Workspace.<CrowdFolder> play the gear animations (Anim_<name> on ReplicatedStorage.ClubLife, the same
 -- ids on every venue's Configuration; DjGearTimes' names; an id of 0 or none skips that step)
 -- locally at Action3, over the server's DjLoops and dances (ClubLife's, the base layer) and under ClubShake's drop
--- hands-up (Action4), timed on the shared clock (workspace:GetServerTimeNow()) by DjPlan's schedule, in every club mode:
+-- hands-up (Action4), timed on the shared clock (ListenerClock.now()) by DjPlan's schedule, in every club mode:
 --   * the deck DJ (DjRole DjPrimary, DjSlot DjDeck): the mix sequence into the player not on air (DjOnAir), PLAY's
 --     contact exactly on the ECLIPSE player's NextStart (Playlists'); after each start the fader and EQ work until the
 --     mix completes (DjMixEnd); a filter twist through each build cue; on each drop of the track's cue map
@@ -58,6 +58,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local ClubNames = require("./ClubNames")
 local ClientNames = require("./ClubClientNames")
 local DjGearConfig = require("./DjGearConfig")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local CLASS, BODY = ClientNames.Class, ClientNames.Character
 
 -- the folders and modules found outside this script's own folder, and ReplicatedStorage.ClubLife
@@ -611,7 +612,7 @@ local function onHeartbeat()
 	if gear == nil or (deckDj == nil and nextDj == nil) then
 		return
 	end
-	local now = workspace:GetServerTimeNow()
+	local now = ListenerClock.now()
 	local m = readMusic(gear)
 	local steps, all, fresh = deckPlan(gear, m)
 	-- a new plan: a one-shot it no longer has fades out (a held drop action across a skip, a seek)
