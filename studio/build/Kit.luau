@@ -18852,6 +18852,9 @@ do
 			-- the touch layout's control sizes, px at Kit.Display.ReferenceHeight (Parts section 1)
 			ColumnWidth = 29 * Kit.Display.Unit, -- UP, DOWN and BOOST
 			PairWidth = 22 * Kit.Display.Unit, -- LOCK and EXIT, top right
+			-- Roblox's touch thumbstick zone, as shares of the screen's width and height from its left and bottom (the
+			-- boards' dashed box): the touch layout keeps its toast and column clear of it
+			ThumbShare = table.freeze({ W = 0.4, H = 2 / 3 }),
 			-- the staff rows' name column (the boards' Staff 1: wide for the longest Roblox name)
 			NameColumn = 49 * Kit.Display.Unit,
 		}),
