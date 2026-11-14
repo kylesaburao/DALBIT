@@ -94,3 +94,17 @@ Round 8 (2026-11-13):
 30. **Hands off in the air:** "Holds its hover (Rec)". It slows to a stop and hovers in place, bobbing gently.
 31. **The owner leaves the server:** "Sets riders down, flies off (Rec)". It lands at the nearest open spot, or sinks
     to a safe drop, unlocks the seats, then lifts off and disappears into the sky.
+- **Item 29 clarified** (the user, mid-round 9): "Because the car is symmetric, the front direction is the direction
+  the driver is facing". The car has no fixed front. The pilot takes the centre seat of either bench, each of which
+  has a brass control column, and the car flies toward the way the pilot faces.
+
+Round 9 (2026-11-13):
+
+33. **Desktop up and down:** "E up, Q down (Rec)". E climbs and Q descends. Space keeps its meaning, and Shift (run)
+    is BOOST.
+34. **Gamepad:** "Full support (Rec)". The left stick moves and turns, the right trigger climbs, the left trigger
+    descends, a stick click boosts and a face button exits.
+35. **Taking or boarding as pilot:** "Hold-to-take prompt (Rec)". At the car, VIP and staff see FLY with a short hold
+    beside the usual RIDE prompt, and holding it seats them at the controls. Others see only RIDE.
+36. **Lights:** "Headlights too". Besides the running lights and the cabin glow, a warm landing light shines down
+    from the belly when the car is low, and a pair of forward beams shine like a car's.
