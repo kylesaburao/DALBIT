@@ -12,7 +12,9 @@
 --                                          -- map's beat made a grid from its downbeat. The record's lag is in song
 --                                          -- seconds; steerHeard takes real ones, so it is passed over the speed. A
 --                                          -- speed that is no positive number is taken as the song's own. The tempoed
---                                          -- beat is made once per Heard (VenueHeard.read gives one a venue a frame)
+--                                          -- beat is made once while the fields it is made from stay as they were (the
+--                                          -- lock copies them: VenueHeard refills one Heard per venue on every read,
+--                                          -- so the table itself is never held)
 -- Heard: what VenueHeard.read gives (the fields read here); Grid: DanceTempo.Grid.
 -- ModuleScript at ReplicatedStorage.DalbitNpcs.NpcAnimLock. Tested by studio/npc/tests/npcanimrun.luau.
 
@@ -69,8 +71,10 @@ local function bent(speed: number): boolean
 end
 
 function NpcAnimLock.new(tempo: Tempo): Lock
-	-- the last heard music made tempoed (one per venue a frame, not one per dancer)
-	local last: Heard? = nil
+	-- the last heard music made tempoed (one per venue a frame, not one per dancer): the song's fields it was made from,
+	-- copied, then its tempo, seconds and beat
+	local made = false
+	local fromSeconds, fromSpeed, fromBpm, fromDownbeat, fromGrid = 0, 0, 0, 0, nil :: Grid?
 	local lastBpm, lastSeconds, lastGrid = 0, nil :: number?, nil :: Grid?
 	return function(track: AnimationTrack, rec: Rec, heard: Heard?): boolean
 		local name = rec.name
@@ -87,10 +91,19 @@ function NpcAnimLock.new(tempo: Tempo): Lock
 			tempo.steerHeard(track, name, songBpm, heard.seconds, grid, heard.downbeat, heard.hyped, rec.lag)
 			return true
 		end
-		if heard ~= last then
-			local song = if grid ~= nil then grid else cueGrid(songBpm, heard.downbeat)
-			lastBpm, lastSeconds, lastGrid = tempo.heard(heard.seconds, song, speed)
-			last = heard
+		local seconds, downbeat = heard.seconds, heard.downbeat
+		if
+			not made
+			or seconds ~= fromSeconds
+			or speed ~= fromSpeed
+			or songBpm ~= fromBpm
+			or downbeat ~= fromDownbeat
+			or grid ~= fromGrid
+		then
+			local song = if grid ~= nil then grid else cueGrid(songBpm, downbeat)
+			lastBpm, lastSeconds, lastGrid = tempo.heard(seconds, song, speed)
+			made, fromSeconds, fromSpeed, fromBpm, fromDownbeat, fromGrid =
+				true, seconds, speed, songBpm, downbeat, grid
 		end
 		local lag = rec.lag
 		tempo.steerHeard(
