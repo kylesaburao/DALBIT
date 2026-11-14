@@ -4,11 +4,12 @@
 -- the fleet's speed or not along the pilot's forward; a boost that doesn't roughly double it; a hands-off car that
 -- keeps drifting, loses its height or doesn't bob; a car that crosses the edge or the ceiling, stops without the
 -- TURN BACK flag, or is slowed flying back in or down from the ceiling; a gust low down, in dry weather or missing up
--- high in rain; a hit that keeps its speed, sends no bounce, gives no jolt or jolts twice in the gap; an exit allowed
+-- high in rain; a hit that keeps its speed, sends no bounce, gives no jolt or jolts twice in the gap, or a street
+-- car that can't push a still car; a hover at the landing line that touches down again and again; an exit allowed
 -- high up or refused low; a bench sign that doesn't flip the forward, the pitch and the roll while keeping the turn's
--- way; a lean away from the turn; flew and touchdown edges that miss or repeat, a landing that strikes the ground, and a rooftop read from the street; and
--- the cruise and limits derivations. Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau
--- loads it). Run from the repo root:
+-- way; a lean away from the turn; flew and touchdown edges that miss or repeat, a landing that strikes the ground,
+-- and a rooftop read from the street; and the cruise and limits derivations. Kit comes in as source text with the
+-- stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_flight.luau \
 --       kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -223,6 +224,25 @@ test("a hit slows the car, bounces it back and jolts once", function()
 	SkyCarFlight.step(s.state, s.input, s.car, s.env, F, DT, s.out)
 	check(s.out.jolt, "no jolt from the glue's contact")
 	check(s.state.bounce.x > 0, "no bounce along the contact's normal")
+end)
+
+test("a street car pushes a still car aside", function()
+	local s = sim(0, 0)
+	tick(s)
+	s.car.hit = { x = 0, y = 0, z = 1 }
+	tick(s)
+	check(s.out.jolt, "no jolt from a street car at rest")
+	check(s.out.vel.z > 0, "not pushed aside")
+end)
+
+test("a hands-off hover at the landing line touches down once", function()
+	local s = sim(F.LandHeight * 0.8, 0)
+	local downs = 0
+	for _ = 1, math.floor(F.BobPeriod * 4 / DT) do
+		tick(s)
+		downs += if s.out.touchdown then 1 else 0
+	end
+	check(downs <= 1, "touchdown fired " .. downs .. " times")
 end)
 
 test("stepping out only when low", function()
