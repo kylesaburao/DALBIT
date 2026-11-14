@@ -9,6 +9,7 @@ local EdgeSlot = require("../client/EdgeSlot")
 local HudRegions = require("../client/HudRegions")
 local HudToastStack = require("../client/HudToastStack")
 local SettingsRules = require("../client/SettingsRules")
+local TopStackRules = require("../client/TopStackRules")
 local ScreenMatrix = require("./screen_matrix")
 
 type Rect = HudRegions.Rect
@@ -76,9 +77,14 @@ local function eachNamed(fn: (m: ScreenMatrix.Screen, screen: Screen) -> ())
 	expect(seen == #NAMED, "every named screen is in the matrix")
 end
 
+-- the band's bottom as the glue gives it
+local function bandOf(screen: Screen): number
+	return TopStackRules.firstTop(D, screen.scale)
+end
+
 local function stackOn(screen: Screen)
 	local stack = HudToastStack.new()
-	stack.setScreen(screen, SPACING)
+	stack.setScreen(screen, SPACING, bandOf(screen))
 	return stack
 end
 
@@ -194,24 +200,54 @@ local function statusSize(screen: Screen): HudRegions.Size
 	}
 end
 
-test("the status block is the lowest of the stack: the banner, the pilot's pill and a toast stand above it", function()
+local function gapOf(screen: Screen): number
+	return math.max(D.RowGap * screen.scale, D.TargetSpacing)
+end
+
+test("the status block alone stands at the band's bottom (TopStackRules.firstTop), centred", function()
 	eachNamed(function(m, screen)
 		local stack = stackOn(screen)
 		local status = stack.claim(NAME.Status, { w = 0, h = 0 })
 		status.show(statusSize(screen))
-		local alone = need(status.box(), m.name .. ": the status block has a place")
-		expect(alone.y == HudRegions.area(screen, SPACING).y, m.name .. ": alone, at the top")
-		local above: { Rect } = {}
-		for _, name in { NAME.Toast, NAME.Pilot, NAME.Banner } do
-			local h = stack.claim(name, { w = 0, h = 0 })
-			h.show(sizeOf(screen, D.PillToastHeight))
-			table.insert(above, need(h.box(), m.name .. ": " .. name .. " keeps its place over the status block"))
+		local box = need(status.box(), m.name .. ": the status block has a place")
+		expect(box.y == bandOf(screen), m.name .. ": at the band's bottom")
+		expect(math.abs(box.x + box.w / 2 - screen.w / 2) < 1e-6, m.name .. ": centred")
+	end)
+end)
+
+test("passing messages inside the band leave the status block where it is", function()
+	local tested = 0
+	eachNamed(function(m, screen)
+		local area = HudRegions.area(screen, SPACING)
+		local room = bandOf(screen) - gapOf(screen) - area.y
+		if room > 1 then
+			tested += 1
+			local stack = stackOn(screen)
+			local status = stack.claim(NAME.Status, { w = 0, h = 0 })
+			status.show(statusSize(screen))
+			local before = need(status.box(), m.name .. ": the status block has a place")
+			local toast = stack.claim(NAME.Toast, { w = 0, h = 0 })
+			toast.show({ w = 100, h = room })
+			need(toast.box(), m.name .. ": the toast has a place")
+			local after = need(status.box(), m.name .. ": the status block stays")
+			expect(after.y == before.y, m.name .. ": the status block did not move")
 		end
-		local below = status.box()
-		if below ~= nil then
-			for _, b in above do
-				expect(below.y >= b.y + b.h, m.name .. ": the status block under the others")
-			end
+	end)
+	expect(tested > 0, "a named screen has a band with room for a message")
+end)
+
+test("passing messages past the band slide the status block down by the excess, a gap under the lowest", function()
+	eachNamed(function(m, screen)
+		local stack = stackOn(screen)
+		local status = stack.claim(NAME.Status, { w = 0, h = 0 })
+		local pill = stack.claim(NAME.Pilot, { w = 0, h = 0 })
+		status.show({ w = 100, h = 10 })
+		pill.show({ w = 100, h = bandOf(screen) })
+		local p = need(pill.box(), m.name .. ": the pilot's pill has a place")
+		local box = status.box()
+		if box ~= nil then
+			expect(box.y == p.y + p.h + gapOf(screen), m.name .. ": a gap under the pilot's pill")
+			expect(box.y > bandOf(screen), m.name .. ": lower than at rest")
 		end
 	end)
 end)
@@ -253,7 +289,7 @@ test("the status pills, the pilot's pill and a MOON toast at once stack without 
 	expect(seen == #ScreenMatrix.Screens and seen > 0, "every matrix screen")
 end)
 
-test("the status block hides first when no room is left, and comes back when the pill leaves", function()
+test("the status block hides when no room is left, and comes back when the pill leaves", function()
 	local screen = screenOf(ScreenMatrix.Screens[1])
 	local stack = stackOn(screen)
 	local area = HudRegions.area(screen, SPACING)

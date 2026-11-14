@@ -1,7 +1,7 @@
 --!strict
 -- HudToastStackHost: the thin runtime glue of HudToastStack.shared(): it reads the screen (HudViewport's height, the
 -- current camera's width, touch, the topbar's inset on top), the HUD scale (SettingsRules.scale) and Kit.Display's
--- spacing through HudLook, and gives them to the stack whenever the viewport, the override or the topbar changes.
+-- spacing through HudLook, and the band's bottom (TopStackRules.firstTop), and gives them to the stack whenever the viewport, the override or the topbar changes.
 --   HudToastStackHost.start()   begins the watch once per client; later calls do nothing
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudToastStackHost. Mirror of studio/player/client/HudToastStackHost.luau
 -- in the project folder.
@@ -12,6 +12,7 @@ local HudRegions = require("./HudRegions")
 local HudToastStack = require("./HudToastStack")
 local HudViewport = require("./HudViewport")
 local SettingsRules = require("./SettingsRules")
+local TopStackRules = require("./TopStackRules")
 
 local HudToastStackHost = {}
 
@@ -47,7 +48,13 @@ local function push()
 		RowGap = number(N.RowGap),
 		TargetSpacing = number(N.TargetSpacing),
 	}
-	HudToastStack.shared().setScreen(screen, spacing)
+	-- the band the passing messages take at the top: the status block stands under it, and lower only when they need more
+	local band = TopStackRules.firstTop({
+		ScreenMargin = spacing.ScreenMargin,
+		ChipHeight = number(N.ChipHeight),
+		RowGap = spacing.RowGap,
+	}, scale)
+	HudToastStack.shared().setScreen(screen, spacing, band)
 end
 
 function HudToastStackHost.start()
