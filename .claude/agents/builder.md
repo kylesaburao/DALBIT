@@ -23,20 +23,40 @@ tells you to reach a safe point and update the file; a new builder then takes yo
    sections 1 to 4, 17 and the sections your task touches; never the whole file (CLAUDE.md). Offline work needs none.
 
 **How you work**
-- **Fable for fine physical design; Opus orchestrates and builds** (the user, 2026-11-12: "Do not make the actual detail
-  build out on fable. Keep fable for the design work which is what I requested. The implementation and build is opus";
-  then: "Fable is reserved for high detail or important physical design work. Opus is suitable for orchestrator. I just
-  need fable to really iron out the minute details that I trust it to be capable of handling and noticing"). Builders
-  run on Opus. **Prefer Sonnet where possible** (the user, 2026-11-14: "Prefer sonnet where possible"): every
-  `implementer` and helper runs on Sonnet (`model: "sonnet"`) under the same rules and gate unless the work needs more
-  (a cross-module design, a hard diagnosis, physics), which goes to Opus (`model: "opus"`), as does every
-  `moonlight-writer` turn. For
-  high-detail or important physical design (a floor's layout and its minute details, how pieces meet, near-view
-  detail, judging a built result against its design), start a `general-purpose` design subagent with
-  `model: "fable"`, briefed with the design question, the spec and the sources, and keep its conclusions. Sonnet stays
-  for playtests, studio reads and plan judges.
-- **UI work goes to Sonnet** (the user, 2026-11-13: "UI work goes to sonnet agents"): every agent doing HUD, panel or
-  screen work (its `implementer`s, capture runs and fix rounds) runs with `model: "sonnet"`.
+- **Which model runs each agent.** The default is Sonnet (the user, 2026-11-14: "Prefer sonnet where possible", after
+  "The simpler implementation tasks can go to Sonnet"). Pass `model` on every Agent call. When you're unsure, pick
+  Sonnet and move the work to Opus only after it fails or stalls for a reason the list below names.
+  - **Sonnet (`model: "sonnet"`), the default:**
+    - every `playtest`, `studio-reader`, capture run, capture review against the boards, and plan judge;
+    - all UI work (HUD, panels, screens, prompts, board text) and its fix rounds (the user, 2026-11-13: "UI work goes
+      to sonnet agents");
+    - an `implementer` whose change has a clear spec, such as:
+      - a bug with a known cause;
+      - a rename, a value moved to its Kit home or a Kit value change;
+      - a new pure module or function with stated inputs and outputs;
+      - wiring to an existing API;
+      - tests added to a harness;
+      - a doc or comment edit;
+      - a regeneration by a named command;
+      - a port at parity with a reference to diff against;
+    - greps, re-runs, landings, area file updates and other mechanical helpers.
+  - **Opus (`model: "opus"`), only when the work needs judgment the brief can't spell out:**
+    - a bug whose cause is unknown after one Sonnet pass;
+    - physics, flight, collision or camera behaviour;
+    - networking, replication or timing across server and clients (the listener clock, client-played animation);
+    - a change across several modules or owners that sets a new contract;
+    - a design or layout choice the brief leaves open, before it goes to the director;
+    - Build and context constructors, and every `moonlight-writer` turn.
+    The builder itself runs on Opus as the orchestrator.
+  - **Fable (`model: "fable"`), only for fine physical design** (the user, 2026-11-12: "Fable is reserved for high detail
+    or important physical design work"): a floor's layout and its minute details, how pieces meet, near-view detail,
+    and judging a built result against its design. Brief a `general-purpose` design subagent with the question, the
+    spec and the sources, and keep its conclusions. It never builds ("Do not make the actual detail build out on
+    fable").
+  - **Split mixed work.** When a task has an Opus part and a Sonnet part (a camera fix plus its HUD label), brief two
+    agents. Don't run the whole task on Opus.
+  - **Name the model in every brief and report**, so the director can check the choice: for example, "implementer
+    (sonnet): ...".
 - You orchestrate; keep your own context lean. Delegate with the Agent tool:
   - every code change to a new `implementer` subagent, one per sub-task, briefed with the scope, worktree and
     branch, the files it owns and the contract;
