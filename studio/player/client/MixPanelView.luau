@@ -661,7 +661,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		piece.jog.render(face, { deck = deck, duration = duration })
 	end
 
-	-- the air tag: a pill (a ring round its words, fully round) lit on air, at rest otherwise, none without a word
+	-- the air tag: a pill (a ring round its words, fully round) lit on air, at rest for IN MIX and the other words, none without a word
 	local function renderAir(name: string, word: string, onAir: boolean)
 		local piece = pieces[name]
 		if piece == nil or piece.label == nil then
@@ -714,6 +714,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			nextDj = flags ~= nil and flags.nextDj,
 			load = load,
 			onAir = MixAirRule.onAir(id, deck, state.channels[id], state.crossfader),
+			loaded = deck.track ~= MixNames.Encoding.NoTrack,
 		}
 		local onAir = MixPanelAir.onAir(air)
 		renderAir(MixPanelNames.deck(id, DeckPart.Air), MixPanelAir.word(air), onAir)
