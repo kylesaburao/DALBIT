@@ -193,3 +193,15 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
       while a piloted car is anywhere on that path, so it never pushes one (the user saw their car jolt).
     The next Play reruns these four plus the checks that didn't run (summon, send-away, staff rows and guard, touch,
     the phone captures). The non-friend refusal is checked offline, because Studio has one Player.
+69. **More fixes from the resumed MOONLIGHT Play** (playtest a203941a366f6e297; the recommended option for each,
+    taken under the session b9 rule). Added to item 68's round.
+    - **Summon from the deck** lands the car about 695 studs below and 340 to the side, on a Gust tower part. Summon
+      targets the summoner's own deck spot as item 68's touchdown rules define it.
+    - **Summon from indoors** (the lobby) does nothing. It shows the failure toast with its reason (item 61's failure
+      words) and starts no cooldown.
+    - **The limiter** drops Touchdown, Flew and Section as "too soon after the last". Goal and progress events are
+      never dropped: they're merged or queued, so no goal is lost.
+    - **Phone layout (844 x 390):** the VIP tab returns from Ready after a summon, and the rail discs leave the pilot's
+      EXIT and the staff row's riders uncovered, as the boards draw them.
+    Touch input, riders set down on a staff send-away, and the non-friend refusal can't run in Studio with one Player
+    and no touch input. They're checked offline, and the report says so.
