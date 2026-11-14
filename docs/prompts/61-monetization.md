@@ -1321,3 +1321,6 @@ Item 199's Play and review (mb2, 2026-11-13) raised these. They were asked as qu
      a light bar crosses the bare HIDE; the DECKS panel's A/B lane labels are cramped; and the two-column rail on
      non-phone screens (1280x600, 1000x585) is untested with DANCE open. These are small fixes on Sonnet agents, with
      one Play.
+     - **Item 204's HIDE** (asked as question 57): "Give it a glass chip (Rec)". HIDE beside the FIRST NIGHT pill
+       becomes a SECONDARY chip, with the glass face and the Led 40% ring of the ON SHIFT pill beside it, so a world
+       light can't wash it out. This is the existing component, with no spec change.
