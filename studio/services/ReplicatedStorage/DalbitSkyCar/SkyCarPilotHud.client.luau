@@ -5,7 +5,7 @@
 -- Script (RunContext Client by its meta file) at ReplicatedStorage.DalbitSkyCar.SkyCarPilotHud.
 --   Who sees what: the pilot (SkyCarPilotState.readout.piloting) sees the pilot screen; a passenger of a player car (the
 --   local character sits in a sky car seat of a car with the Owner attribute, SkyCarSeatWatch) sees the passenger screen,
---   its readouts sampled from the car each frame (Root's speed, SkyCarGround's height, SkyCarPassenger.readout) and the
+--   its readouts sampled from the car each frame (Root's speed, SkyCarProbe's height, SkyCarPassenger.readout) and the
 --   pilot's DisplayName from the car's Piloted attribute (the owner's while nobody pilots); anyone else sees nothing. The
 --   scheduled ride's passengers keep SkyCarHud's panel.
 --   Desktop and tablet-class: one Slot Pane in the lift HUD's slot (SkyCarPilotHudLayout.place, under the chat's box by
@@ -52,7 +52,7 @@ local Scope = require("../DalbitShared/Scope")
 local SkyCarChatBox = require("./SkyCarChatBox")
 local SkyCarFlightNames = require("./SkyCarFlightNames")
 local SkyCarFlight = require("./SkyCarFlight")
-local SkyCarGround = require("./SkyCarGround")
+local SkyCarProbe = require("./SkyCarProbe")
 local SkyCarHudLayout = require("./SkyCarHudLayout")
 local SkyCarInputKind = require("./SkyCarInputKind")
 local SkyCarNames = require("./SkyCarNames")
@@ -610,7 +610,7 @@ local watch = SkyCarSeatWatch.new(player, Kit.SkyCar.Names)
 life:add(watch.destroy)
 local carScope = life:add(Scope.new()) -- the passenger car's connections
 local sampler = life:add(Scope.new()) -- the passenger's per-frame sampling
-local ground = SkyCarGround.params()
+local ground = SkyCarProbe.params()
 
 -- a player's display name from a UserId attribute, "" when none is here
 local function nameOf(id: unknown): string
@@ -635,13 +635,14 @@ local function sample(car: Model)
 	end
 	local character = player.Character
 	ground.FilterDescendantsInstances = if character ~= nil then { car, character } else { car }
-	local height = SkyCarGround.height(ground, root, FLIGHT)
+	local height = SkyCarProbe.height(ground, root, FLIGHT)
 	local speed = root.AssemblyLinearVelocity.Magnitude
+	local low, stopped = SkyCarFlight.classify(speed, height, false, FLIGHT)
 	-- nothing is made unless a shown whole metre or a flag changed
 	local key = SkyCarPilotHudView.speed(speed, WORDS, MPS)
 		.. SkyCarPilotHudView.height(height, WORDS, MPS)
-		.. tostring(SkyCarFlight.low(height, FLIGHT))
-		.. tostring(SkyCarFlight.stopped(speed, FLIGHT))
+		.. tostring(low)
+		.. tostring(stopped)
 	if key ~= sampled then
 		sampled = key
 		show(SkyCarPassenger.readout(speed, height, FLIGHT))
