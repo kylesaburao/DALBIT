@@ -148,3 +148,6 @@ sky-car-69-boards 510f35110):
     desktop" ("couch" read as touch). Touch keeps the UP, DOWN and BOOST buttons. The desktop HUD drops the UP, DOWN
     and BOOST key caps, though the keys themselves (E, Q, Shift) still work. The boards are redrawn with this before
     acceptance.
+55. **The boards are accepted** (the user, 2026-11-13: "Accept (Rec)"). The redrawn canvas
+    https://claude.ai/artifact/JBj3aoGzidRSQi7Jsh549s, boards at sky-car-69-boards 78423e104, is the spec for the
+    flight screens (`docs/ops/rules.md` "Building in the place": an accepted design artifact is the spec).
