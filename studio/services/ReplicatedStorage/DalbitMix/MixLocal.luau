@@ -55,7 +55,7 @@ local Verb, Deck, Control, Encoding, Field =
 	MixNames.Verb, MixNames.Deck, MixNames.Control, MixNames.Encoding, MixNames.Field
 local Act = MixState.Act
 
-export type Wire = { [string]: string | number }
+export type Wire = { [string]: string | number | boolean }
 export type Context = {
 	userId: number,
 	trackOf: (key: string) -> MixJudge.TrackInfo?, -- the venue's analyses and lengths (MixBound.tracks)
