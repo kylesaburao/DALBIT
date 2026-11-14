@@ -153,7 +153,10 @@ test("Settle holds back small changes, never a return to the route", function()
 	check(SkyCarSteer.next(cur, nil, START, START + 1, 30 + S.Settle / 2, C) == nil, "a small change is held")
 	local back: Ease = { at = START, from = 0, rate = 0, to = S.Settle / 2 }
 	local r = SkyCarSteer.next(back, nil, START, START + S.Ease, 0, C)
-	check(r ~= nil and r.to == 0, "a return to the route goes out however small")
+	if r == nil then
+		error("a return to the route goes out however small")
+	end
+	near(r.to, 0, "back to the route")
 	near(r.from, S.Settle / 2, "from where the curve stands")
 end)
 
