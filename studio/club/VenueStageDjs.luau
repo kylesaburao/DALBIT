@@ -71,6 +71,7 @@ local function djAdapters(st: Stage): VenueDjs.Adapters<Look, Npc>
 				return
 			end
 			npc.walks += 1
+			DjActs.endWalk(npc)
 			local mine = npc.walks
 			local function isCurrent(): boolean
 				return npc.walks == mine
@@ -109,6 +110,7 @@ local function djAdapters(st: Stage): VenueDjs.Adapters<Look, Npc>
 		place = function(npc: Npc, at: Point, yaw: number)
 			if npc.missing ~= true then
 				npc.walks += 1
+				DjActs.endWalk(npc)
 				npc.model:PivotTo(facing(world(at), yaw) + Vector3.new(0, NpcBody.rootHeight(npc), 0))
 				if npc.entered == true then
 					DjActs.settleDj(st, npc)
