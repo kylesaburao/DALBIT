@@ -11,19 +11,47 @@
 - Half done: none. HallPulse d5ccf81d5 on `g2-postmove-hallwarn` is the same patch as 12db37073, already on main (identical
   git patch-id), so nothing is left to land from that branch.
 - Waiting on: nothing.
-- Resume (mb2, after items 199-203): landed d062cd08a, d6c1e2c3c (item 199: ON SHIFT/work pills clear an open panel via
-  EdgeBox.openLeft + MoonRules.toastX; the lift HUD reads HudViewport), 17d438ede (items 200 FIRST NIGHT hides when the strip
-  left of an open panel can't fit it, GoalsPillRules.fits; 201 an open DANCE panel covers the rail on a phone, its disc alone).
-  Played in TestPlace and reviewed: 199, 200, 201, 203 (rail at 1298 wide, DECKS disc with turntable glyph) PASS. OPEN: item
-  202, the OPEN DECKS prompt never draws: DecksReopenPrompt Enabled, one HousePrompt BillboardGui adorned to
-  Workspace.HanmadangMixConsole.ConsoleDeck (AlwaysOnTop, 125x40 pill bgT 0.15 visible, adornee on screen), LinePrompt
-  disabled, still nothing in the captures; no ordinary house prompt compared yet. Next probe: inspect the billboard's
-  descendants (transparency, AbsoluteSize, ZIndex) live, and check an ordinary house prompt draws in a capture (HousePrompts.client.luau
-  build/fit, lines 352-473). Lows: phone tools slot about 39 px and phone panel label size to check against Kit.Display; DanceHud
-  gate FAIL is the SPEED label against its 1X readout boxes (text clear); a bright light bar crosses bare HIDE; 2-column rail
-  non-phone case (1280x600, 1000x585) untested. TestPlace lacks a floor at HanmadangMixConsole (the character falls). Orphan
-  DalbitClub.SeoulLookData in TestPlace left alone. Item 197's six board gaps stay accepted. After 202: L2 once the sky owner
-  gives its word; the next-pass list below.
+- Resume (mb2, 2026-11-14, wind-down state): LANDED to d062cd08a, d6c1e2c3c, 17d438ede, 10d5e0d9e (items 199 to 204; Play-verified and
+  reviewed). Item 202 closed (the user saw OPEN DECKS draw; Studio captures do not show world prompts, ui-loop.md).
+  NOT LANDED (main held by the director for sky-car's item 93; the director says when; land through tools/land.sh from the
+  worktree): (1) branch `mb2-skygoals` (worktree scratchpad/mb2/skygoals, b372ab3fd + 48b9511b0, from 7d958f20f): brief 69
+  items 38, 41, 58: three one-time sky car goals SkyCarFirstFlight / SkyCarRooftop / SkyCarCarryFive, paid once with
+  GoalsConfig.Points.Step, a toast, no GOALS rows; the sky car reports through ProfileApi.bump(player,
+  Kit.Profile.SkyCounters[effect.kind], 1) (Kit.Profile.SkyCounters = FirstFlight skyFirstFlights, RooftopLanding
+  skyRooftopLandings, CarriedFive skyCarriedFive; Counters appends them); FlightRules.luau new; send sky-car the landed sha
+  (it asked; sky-car owns the sky car glue). The gate was run on the first commit only. (2) branch `mb2-djdeck`
+  (worktree scratchpad/mb2/djdeck, from main 1382cd908): brief 61 items 205-212 as built by Sonnet implementers: 8d10e9fbd client
+  (209 nudge fix: accumulated turn, one press and hold; 205 scrub; 207 knobs; 211 clear gesture; 210 ON AIR rule MixAirRule: a
+  deck is ON AIR while playing out, channel fader above OnAir.FaderFloor and crossfader gain above GainFloor, loudness plays no
+  part, both decks of a blend read ON AIR), b46e3d8c2 + 6be02709c (212 MixPanelMoveHold: Controls:Disable while the DJ panel is
+  open; hook in MixPanel.client.luau lines 79/116/691), fbb8c95f5 server (ScrubHold/Scrub/ScrubRelease, CueClear,
+  HotCueErase, ClearHoldSeconds 0.5, published Held/Resume/ScrubSerial/ScrubKind, MixScrubRules, MixScrubPredict (reconcile
+  tested but not wired: MixLocal replays so the DJ's prediction is already deterministic), MixEngine MixScrubShot one-shots).
+  Rebase onto origin/main and land (gate once, via land.sh); the full DalbitMix suites run; then ask the director for the TestPlace move.
+  ONE PLAY after landing (Sonnet playtest, read docs/ops/ui-loop.md first): scrub forward/back (top of the jog, 1.8 s a turn, held deck
+  pauses and resumes), backspin and chop sounds (ids in MixConfig.Scrub.BackspinAssetId / ChopAssetId are nil until the user uploads
+  item 218's files, then set them), knobs up/right and down/left and past the edge at desktop and phone, the nudge from the
+  edge ring, a quiet passage staying ON AIR, pad clear (Shift-click, touch long press 0.5 s, gamepad A hold), WASD/thumbstick/jump
+  doing nothing while the DJ panel is open and the camera free (and movement free after closing/leaving), the goals toast
+  "+25 MOON FIRST FLIGHT" etc. (needs the sky car side), and a second-client listener check (its deck AudioPlayer position follows
+  a scrub; one-shots play once); the HanmadangMixConsole has no floor in TestPlace (anchor+PivotTo near ConsoleDeck; take the decks
+  with ProximityPrompt:InputHoldBegin/End when E does not fire; open DANCE by clicking DanceHud.Dance). Run the Sonnet size compare
+  after each TestPlace move (docs/ops/rojo.md "Rojo quirks"; orphan DalbitClub.SeoulLookData is known). Then the Sonnet reviewer.
+  NEW ITEMS 213-218 (brief 61, committed on main 01a729cc5, user's answers recorded there; all Sonnet agents): 213 BRAKE per deck,
+  length 1/2, 1, 2, 4 beats (default 1), PLAY spins back up over the same length; 214 KEY lock per deck, on by default (pitch
+  shifter cancels the speed's pitch); 215 one size picker (1,2,4,8,16 beats) shared by LOOP and the beat-jump arrows plus loop HALVE and
+  DOUBLE, QUANTIZE on by default; 216 phrase markers on the waveform and a beats-to-next-phrase count per deck (judge unchanged);
+  217 a centre strip of stacked A and B waveforms with a shared playhead and a phase meter replacing the per-deck waveforms: a layout
+  change, so BOARDS FIRST (Sonnet design loop per ui-loop.md; send the boards to the director for the user); 218 spin sounds: Sonnet
+  helper a45eefc901673b522 was started to synthesise RecordRewind (0.6-1 s downward glide with vinyl friction) and RecordChop
+  (0.05-0.3 s) with ffmpeg into scratchpad/mb2/sounds/ (no repo write); the director adds the USER_REQUIRED_ACTIONS.md item for the
+  user's upload; ids stay nil until then. 213-216 touch the same DalbitMix state/requests/panel files as the DJ branch: build them
+  on top of mb2-djdeck once it lands (or on a branch from it), one implementer per pair (213+214 deck DSP and engine; 215+216 grid
+  rules and panel), pure rules with offline tests beside thin glue. Free-library sound search found no true backspin (not needed now).
+  Lows still open from item 204's review: the 667x375 DANCE move list looks squeezed to zero height (check it scrolls; mb2's item 204
+  made the panel its own scale: possible regression, needs a Play), the DanceHud hud_overlap gate flags SPEED/SHAKE title boxes against
+  their value boxes (boxes only), the 2-column rail with DANCE open is verified at 1280x600 and 1000x585. Item 197's six board gaps
+  stay accepted. After the DJ work: L2 once the sky owner gives its word; the next-pass list below.
 
 **Area:** brief 61 items 39 and 45 to 57 (`docs/prompts/61-monetization.md`). Reports to m1 (the monetization director),
 never to the user or director-1. Every helper runs on Sonnet. No test place: offline only, focused suites and the gate,
