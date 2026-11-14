@@ -284,7 +284,13 @@ fn lounge_seats_look_at_the_table() {
         })
         .collect();
     assert!(!tables.is_empty(), "the lounge has table tops");
-    let rows: Vec<_> = out.out.rows.values().flatten().filter(|r| r.flags.seat && r.part.finish == oat).collect();
+    let rows: Vec<_> = out
+        .out
+        .rows
+        .values()
+        .flatten()
+        .filter(|r| r.flags.seat && r.part.finish == oat)
+        .collect();
     let mut cushions = 0;
     for p in in_lounge().filter(|p| p.finish == Finish::OatmealLinen) {
         let Shape::Box { c, s } = p.shape else { continue };
@@ -300,7 +306,11 @@ fn lounge_seats_look_at_the_table() {
             })
             .unwrap();
         let (dx, dz) = (table_c[0] - c[0], table_c[2] - c[2]);
-        let look = if dx.abs() > dz.abs() { Vec3::X * dx.signum() } else { Vec3::Z * dz.signum() };
+        let look = if dx.abs() > dz.abs() {
+            Vec3::X * dx.signum()
+        } else {
+            Vec3::Z * dz.signum()
+        };
         let want = Solid {
             shape: seoul_core::rows::Shape::Box,
             centre: Bay::Moonlight.point(&place, c),
