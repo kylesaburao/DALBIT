@@ -1485,3 +1485,7 @@ waveforms with a phase meter)".
      530 ms line was the retired live detector (ROADMAP). *Decision (recommended option, taken under the session b9
      rule):* the short TestPlace Play adds a live lag read in ECLIPSE, the light-event time against the listener's
      AudioPlayer TimePosition, before and after the regen; any cue or clock fix waits for that number.
+     *Gaps after the fill (mb2, 2026-11-14; recommended option under the session b9 rule):* the hall keeps 26 rms gap
+     bins from Studio frame stalls in the new logs. They are 0.875 s holes in MusicDj, DjSmoothHorizon and DjAfterhours
+     and a 0.625 s hole in DjPartyMesmerize, longer than the 0.6 s span, so they stay as real gaps. Those tracks are
+     re-logged only if Play (2) shows a visible dip in the strip.
