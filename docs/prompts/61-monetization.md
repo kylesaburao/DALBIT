@@ -1439,3 +1439,10 @@ waveforms with a phase meter)".
      puts the ghost at the nearest end, and a press sets the knob there.
 230. **Touch:** "Tap jumps (Rec)". The ghost shows while the finger is down, a tap sets the knob there, and dragging
      works as it does now.
+231. **The LOAD list with the strip** (no board draws it): "Start under the strip (Rec)". A deck's track list starts
+     under the shared strip, so the strip stays fully visible while the list is open.
+232. **The tab layout's scale:** "Keep today's rule (Rec)". The tabs keep `MixPanelLayout.computeTabs`' rule (about 1.22
+     at 1024 x 768, 1.4 at most). The boards' 1.32 and the tablet board's 1 disagreed and are not built.
+233. **Engine limits accepted** ("Accept (Rec)"): an empty deck's lane ring is solid at 20% (Roblox strokes have no
+     dash), the compact phone jog is 1 px under its profile size so it keeps 8 px from PLAY, and the edge arrows'
+     slanted edges are stepped.
