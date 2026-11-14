@@ -308,3 +308,11 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        parked open.
     3. **Finishes:** "Allow them": the house's finishes for interiors and furniture, the towers' own entries for the
        building, and the tower hanji glow only as framed paper.
+37. **The tower-foot ground ships now** (the user, 2026-11-13: "the ground around the towers at HANMADANG stadium
+    regressed again and there's gaps... I had mentioned this before and I thought it got fixed"; answer "Ship it now").
+    hm-ground's diagnosis (dir1, read-only MOONLIGHT scan and an offline page model): item 30.2's fix, the Rust Site's
+    Stage B (3c185eefd), was never deployed; the Python towers' brief 52 stone apron left with d605dc9f5 and its check
+    `seoul_tower_feet_test.py` with b9b99b6c6, so MOONLIGHT shows 16 tower-foot holes. The Site section from main goes
+    live in its own MOONLIGHT turn now (6,161 to 7,338 rows; SeoulNames' Site names), with Stage B's 12-wide walks,
+    entrance courts and Charcoal ground to NEEDLE's fin, on the user's word with no look. Follow-ups after it: NEEDLE's
+    0.5 strip at x 1977, Gust's kerb-line slivers, clusters #3 (dock ramp mouth) and #18 (mid-stadium).

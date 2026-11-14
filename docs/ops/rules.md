@@ -255,6 +255,8 @@ accepted, the game build MUST match it. I am approving what I see in the artifac
   building.sums for the Building, context.sums for the context and district), other builders' included.
   Found 2026-10-31, when 6c1's district swap met two approved directory-sign commits that had never gone
   live.
+- **A Towers turn that changes footprints or facts carries the Site in the same turn** (brief 64 item 37: the Rust
+  towers went live without their Site page, and the ground round every tower foot opened for two days).
 - **When `studio/build` merges.** Build modules, Plan and geometry or Build-read Kit values merge to main
   only at the builder's MOONLIGHT turn, so another turn's rebuild never picks up an unreleased change.
   Exception (the user, 2026-10-31): additive, gameplay-only Kit values (new keys or tables that no Build
