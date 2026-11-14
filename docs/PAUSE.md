@@ -112,15 +112,15 @@ When the user says "resume" (or the timer fires and the user agrees). The
 resuming director may be this one or a new session; a new one starts with
 DIRECTOR.md "Taking the role" and reads the handoff's pause section first.
 
-1. Ask the user for the session names to delegate to, unless this same
-   director session is resuming and `ListAgents` still shows the builders
-   it paused.
+1. **No builder survives its session** (the user, 2026-11-13: "are you assuming that your builders will come back in
+   the next session? That's not how claude works"). The builders named in the pause records are history; the
+   resuming director starts new `builder` subagents from the area files (`docs/builders/README.md` "Replacing a
+   builder"), only for the work the user picks, and never waits on or messages an old name.
 2. A Sonnet subagent checks the repo and the place against the pause
    records: HEAD, uncommitted files, snapshots. Report any drift to the user
    before continuing (the place may have been edited or not saved).
-3. Send each builder **RESUME**: its notes path, anything decided during the
-   pause, and the first action from its record. A fresh builder session gets
-   the brief pointer as at a phase start.
+3. Start each new builder with its area file's pause record, anything decided during the pause, the record's first
+   action and the brief pointer, as at a phase start.
 4. The director restarts Rojo and the auto-pull loop and, if the plugin
    dropped, asks the user to press Connect ([`ops/rojo.md`](ops/rojo.md)).
    Each builder re-reads `BUILDER.md`, its brief and its pause record, checks
