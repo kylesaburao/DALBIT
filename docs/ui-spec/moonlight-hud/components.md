@@ -762,3 +762,13 @@ Changed: a Button's words read `LabelTextSize` (ACTION 12), not `ChipTextSize` (
 6. **GIFT TO by ListRow.** Picking a recipient is a ListRow, then the stack's SEND, then CONFIRM: 7 taps from a closed
    panel (disc, slot, card, GIFT, row, SEND, CONFIRM), one more than a per-row SEND. A per-row SEND does not fit a
    320 Pane beside a 20-letter name.
+
+## 10. Sky car additions (brief 69)
+
+Made here first; drawn on `docs/ui-spec/player-sky-car/` and sampled in Components.dc.html section 8.
+
+- **KeyCap** grows to its words: 28 tall, at least 28 wide, `ChipPaddingX` 6 each side (SHIFT, RT, L3). A **Lit** state
+  marks a held key: a 14 % tint and a 100 % Led ring.
+- **Button, Unavailable, with a clock:** the 20 % words may be followed by a VALUE clock at 55 % (the time until the button
+  returns: SUMMON SKY CAR 0:24). A clock never replaces the words.
+- **Fact row with a KeyCap:** a fact row whose value is a KeyCap, 28 tall (a held-key hint: UP, E).
