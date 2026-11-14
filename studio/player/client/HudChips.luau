@@ -644,7 +644,8 @@ function HudChips.tag(parent: Instance?, text: string, opts: TagOptions?): Tag
 end
 
 -- the cap's box is set from its words (HousePromptRules.keyCap, the width its callers reserve), never left to the
--- engine's AutomaticSize, padding and least size
+-- engine's AutomaticSize, padding and least size. The width is math.ceil, not HudTypeRules.boxOf: a one-letter key stays the
+-- square KeyCapSize the boards draw (boxOf's slack widens W past it)
 function HudChips.key(parent: Instance?, key: string, opts: KeyOptions?): Key
 	local textW = HudFontMetrics.width(HudText.upper(key), HudLook.number(N.LabelTextSize))
 	local w, h = HousePromptRules.keyCap(math.ceil(textW), HudLook.number(N.KeyCapSize), HudLook.number(N.KeyPaddingX))
