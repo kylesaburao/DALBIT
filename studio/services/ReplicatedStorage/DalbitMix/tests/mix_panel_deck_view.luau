@@ -252,6 +252,29 @@ test(
 	end
 )
 
+test("a press on a blocked jump arrow is refused and an available one passes (MixPanelAccess.playhead)", function()
+	local duration = 200
+	local head = 0
+	local access: MixPanelAccess.Access = {
+		mode = MixPanelAccess.Mode.Owner,
+		mine = { [Deck.A] = true },
+		empty = {},
+		playhead = function(_id: string)
+			return head, duration
+		end,
+	}
+	local back = MixPanelNames.deck(Deck.A, DeckPart.JumpBack)
+	local fwd = MixPanelNames.deck(Deck.A, DeckPart.JumpFwd)
+	expect(not MixPanelAccess.available(back, access), "JUMP BACK acts at the start")
+	expect(MixPanelAccess.available(fwd, access), "JUMP FWD is refused at the start")
+	head = duration
+	expect(MixPanelAccess.available(back, access), "JUMP BACK is refused at the end")
+	expect(not MixPanelAccess.available(fwd, access), "JUMP FWD acts at the end")
+	head = 50
+	expect(MixPanelAccess.available(back, access) and MixPanelAccess.available(fwd, access), "mid-track arrows refused")
+	expect(MixPanelAccess.available(MixPanelNames.deck(Deck.A, DeckPart.Loop), access), "the playhead gated LOOP")
+end)
+
 print(`{passed} passed, {#failed} failed`)
 if #failed > 0 then
 	error("tests failed: " .. table.concat(failed, ", "))
