@@ -220,7 +220,7 @@ ${sec('7 BUILD RULES THE BOARDS CAN\'T DRAW', null, table(['Rule', 'Detail'], [
   R(['Unavailable contrast', 'The dim SUMMON SKY CAR and EXIT are the house Unavailable state (words and ring at 20 percent, exempt from 4.5:1); their clock stays at 55 percent'])
 ]))}
 ${sec('8 ADDITIONS TO COMPONENTS (components.md "Sky car additions")', 'Each is made in Components.dc.html first, then drawn here.', table(['Component', 'Addition'], [
-  R(['KeyCap', 'Grows to its words (SHIFT, RT, L3), 28 tall, at least 28 wide; a Lit state: 14 percent tint and a Led ring (a held key)']),
+  R(['KeyCap', 'Grows to its words (SPACE), 28 tall, at least 28 wide; a Lit state: 14 percent tint and a Led ring (a held key)']),
   R(['Button, Unavailable', 'May carry a VALUE clock at 55 percent after its 20 percent words (a countdown to when it returns)']),
   R(['Fact row', 'The value may be a KeyCap: a hold-to-act hint, 28 tall'])
 ]))}
