@@ -57,8 +57,7 @@ Sky Garden bay on SKY GATE's park:
 - Every sky car branch is on main: the squash 2033e11c8, and `sky-car-68-prompts` (items 64 and 66: house prompts get a
   44 px tap target on every touch device and 12 px text on phones), rebased over the key cap fix and landed at
   1a3d0a0e0. Their worktrees are removed, and the branches stay as refs.
-- `sky-car-68-final` (worktree `scratchpad/sky-car/turn`) and `p-bays` (it holds `expected-Towers.json` for the
-  writer) stay until the turn is live.
+- No sky car worktree is left.
 
 ## Next session
 
