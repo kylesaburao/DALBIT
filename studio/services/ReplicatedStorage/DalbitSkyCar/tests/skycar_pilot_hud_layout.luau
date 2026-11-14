@@ -128,6 +128,7 @@ test(
 				half.text .. " with its " .. cap .. " cap needs " .. need .. " in a " .. PILOT.half .. " Half"
 			)
 		end
+		eq(PILOT.panelW, Kit.SkyCar.Screen.PanelWidth, "the boards' 288")
 		eq(PILOT.panelW, PASSENGER.panelW, "the panel's width differs between a pilot's and a passenger's")
 	end
 )

@@ -20,8 +20,8 @@
 --                                          one second tick runs while a clock or a held notice does
 --   tab.destroy()                          ends every connection and timer
 --   SkyCarVipTab.install(tab)              registers the tab under MoonNames.Tab.Vip with MoonTabs (Content sizing)
--- The clock: SUMMON SKY CAR's words carry the cooldown while it counts down ("SUMMON SKY CAR 0:24": the Button has no
--- clock slot of its own), and a one second tick while a clock or a held notice runs.
+-- The clock: SUMMON SKY CAR's Unavailable Button carries the cooldown as its VALUE clock (HudButton's clock slot), and a
+-- one second tick runs while a clock or a held notice does.
 -- Test: the states are tests/skycar_vip_flow.luau's; this glue is Play's.
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarVipTab. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarVipTab.luau.
@@ -91,7 +91,6 @@ local function stackRow(row: SkyCarVipFlow.Row, press: (SkyCarVipFlow.Press) -> 
 	local role: HudNames.Role = if state == BState.Unavailable and row.role == Flow.Role.Primary
 		then Role.Secondary
 		else ROLE[row.role]
-	local text = if row.clock ~= nil then row.text .. " " .. row.clock else row.text
 	local price: HudTypes.AmountSpec? = nil
 	if row.price ~= nil then
 		price =
@@ -100,7 +99,8 @@ local function stackRow(row: SkyCarVipFlow.Row, press: (SkyCarVipFlow.Press) -> 
 	local spec: HudTypes.ButtonSpec = {
 		role = role,
 		main = if row.role == Flow.Role.Robux then true else nil,
-		text = text,
+		text = row.text,
+		clock = row.clock,
 		price = price,
 		state = state,
 		onActivated = function()

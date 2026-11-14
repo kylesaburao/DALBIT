@@ -7,6 +7,7 @@
 --       DESCEND (DOWN held), CRUISE (moving) or HOVER (the car holds its hover, speed 0); UP and DOWN together cancel
 --   SkyCarPilotHudView.states(words) -> { string }     every state word, the state slot's reserve (the board: the slot
 --       holds its widest word, so nothing moves)
+--   SkyCarPilotHudView.metres(studs, metersPerStud) -> number   whole metres, never negative
 --   SkyCarPilotHudView.speed(studs, words, metersPerStud) -> string    "31 M/S": whole metres per second
 --   SkyCarPilotHudView.height(studs, words, metersPerStud) -> string   "310 M": whole metres above the ground
 --   SkyCarPilotHudView.caps(keys, input, prefix) -> Caps    the key caps the desktop panel draws: LOCK's (L) on a keyboard and
@@ -97,9 +98,11 @@ function SkyCarPilotHudView.states(words: Words): { string }
 	return { words.Hover, words.Climb, words.Descend, words.Cruise, words.Boost }
 end
 
-local function metres(studs: number, metersPerStud: number): number
+function SkyCarPilotHudView.metres(studs: number, metersPerStud: number): number
 	return math.floor(math.max(studs, 0) * metersPerStud + 0.5)
 end
+
+local metres = SkyCarPilotHudView.metres
 
 function SkyCarPilotHudView.speed(studs: number, words: Words, metersPerStud: number): string
 	return string.format(words.SpeedFormat, metres(studs, metersPerStud))

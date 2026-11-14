@@ -18,6 +18,8 @@
 --       - face: the role's fill and RingWidth ring (HudChips.ring: inside the face's edge, so the drawn face
 --         is the box and stacked faces stand RowGap apart), fully round, ButtonHeight tall, or ButtonCompactHeight when
 --         `compact` (inside a SlotPill only, item 179.1), centred in the hit box;
+--       - a `clock` (an Unavailable button only, ButtonRoles.state's clock): a VALUE-tier text at the Secondary role, 55
+--         percent, after the words and key cap, the countdown to when the button returns;
 --       - the words: the Action tier's size (Kit.Display.TierActionSize, item 179.3) in the role's text role for the
 --         state, centred, or after the icon (IconSize S) when there is one, one line cut short at the end; a `price`
 --         (an AmountSpec on any role, HudAmountRules' words) follows them: Robux as words by
@@ -78,6 +80,8 @@ type Button = {
 	iconName: string?,
 	key: HudChips.Key?,
 	keyText: string?,
+	clock: TextLabel?, -- an Unavailable button's clock after its words
+	clockText: string?,
 	look: HudNames.ButtonRole,
 	state: HudNames.ButtonState,
 	shown: string, -- the words drawn
@@ -93,7 +97,7 @@ type Button = {
 local SIZE_SUFFIX = "TextSize"
 local CLEAR = 1 -- a fully clear face (Roblox's transparency scale)
 local Z = table.freeze({ Tint = 1, Content = 2 }) -- the tint under the face's content
-local LAYOUT = table.freeze({ Icon = 0, Words = 1, Key = 2 })
+local LAYOUT = table.freeze({ Icon = 0, Words = 1, Key = 2, Clock = 3 })
 local EVENT = table.freeze({ Activated = "Activated" })
 local PROP = table.freeze({ GuiState = "GuiState" })
 
@@ -245,6 +249,26 @@ local function parts(button: Button, spec: HudTypes.ButtonSpec): boolean
 		end
 		button.keyText = spec.key
 	end
+	-- the clock: only an Unavailable button carries it (ButtonRoles.state's clock)
+	local state: HudNames.ButtonState = if spec.state ~= nil then spec.state else HudNames.ButtonState.Rest
+	local clock = if ButtonRoles.state(state).clock then spec.clock else nil
+	if clock ~= button.clockText then
+		if button.clock ~= nil then
+			button.clock:Destroy()
+			button.clock = nil
+		end
+		if clock ~= nil then
+			local size: string = HudType.look(HudNames.Tier.Value).size
+			local role: string = HudText.Role.Secondary
+			local label: TextLabel =
+				HudText.new("TextLabel", button.content, { text = clock, size = size, role = role })
+			label.LayoutOrder = LAYOUT.Clock
+			label.AutomaticSize = Enum.AutomaticSize.XY
+			button.clock = label
+		end
+		button.clockText = clock
+		changed = true
+	end
 	return changed
 end
 
@@ -392,6 +416,8 @@ local function Button(scope: HudProps.Scope, props: HudProps.ButtonProps): TextB
 		iconName = nil,
 		key = nil,
 		keyText = nil,
+		clock = nil,
+		clockText = nil,
 		look = HudNames.ButtonRole.Secondary,
 		state = HudNames.ButtonState.Rest,
 		shown = "",

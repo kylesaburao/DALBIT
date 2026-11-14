@@ -18830,7 +18830,6 @@ do
 				Yes = "YES",
 				Sent = "SENT",
 				NoCarsOut = "NO CARS OUT",
-				SendFailed = "SEND FAILED",
 				-- the indoor marker's label: the car's distance in metres
 				MarkerFormat = "SKY CAR %d M",
 			}),
@@ -18859,8 +18858,8 @@ do
 			-- Roblox's touch thumbstick zone, as shares of the screen's width and height from its left and bottom (the
 			-- boards' dashed box): the touch layout keeps its toast and column clear of it
 			ThumbShare = table.freeze({ W = 0.4, H = 2 / 3 }),
-			-- the staff rows' name column (the boards' Staff 1: wide for the longest Roblox name)
-			NameColumn = 49 * Kit.Display.Unit,
+			-- the pilot panel's width, wide enough for a Half button's words and key cap (the boards' Pilot 1: 288)
+			PanelWidth = 288,
 		}),
 		-- the player-flown cars' rules (brief 69; SkyCarPilotRules and SkyCarPilots take this table as their Config).
 		-- Runtime only: no Build or context constructor reads it

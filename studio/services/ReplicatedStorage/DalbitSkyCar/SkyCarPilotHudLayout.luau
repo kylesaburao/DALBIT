@@ -48,6 +48,7 @@ export type Spec = {
 	KeyPaddingX: number,
 	ColumnWidth: number,
 	PairWidth: number,
+	PanelWidth: number, -- the panel's least width: the boards' 288
 	ButtonSize: number, -- the RUN disc's size (Kit.Display.ButtonSize), at the HUD scale
 	RunGap: number, -- Kit.Player.SprintDiscGap: the RUN disc's gap left of the jump button, a share of its size
 	PillToastHeight: number,
@@ -102,6 +103,7 @@ function SkyCarPilotHudLayout.spec(display: KitTable, lift: KitTable, screens: K
 		KeyPaddingX = D.KeyPaddingX,
 		ColumnWidth = screens.ColumnWidth,
 		PairWidth = screens.PairWidth,
+		PanelWidth = screens.PanelWidth,
 		ButtonSize = D.ButtonSize,
 		RunGap = player.SprintDiscGap,
 		PillToastHeight = D.PillToastHeight,
@@ -152,14 +154,15 @@ function SkyCarPilotHudLayout.size(mode: Mode, texts: Texts, measure: Measure, p
 	-- one width for both modes (the boards: 288 in every state), from every word either can show
 	local titleRow = measure(texts.title, px.title) + b.RowGap + widest(texts.states, px.meta, measure)
 	local need = math.max(
-		b.Width - frame,
+		math.max(b.Width, s.PanelWidth) - frame,
 		titleRow,
 		2 * halfNeed(texts, measure, px, s) + b.RowGap,
 		widest({ texts.pilot }, px.meta, measure)
 	)
 	local factsRow = widest(texts.labels, px.meta, measure) + b.RowGap + widest(texts.values, px.value, measure)
 	need = math.max(need, factsRow)
-	local panelW = math.clamp(math.ceil((need + frame) / b.Unit - 1e-9) * b.Unit, b.Width, b.PaneWidth)
+	local panelW =
+		math.clamp(math.ceil((need + frame) / b.Unit - 1e-9) * b.Unit, math.max(b.Width, s.PanelWidth), b.PaneWidth)
 	local sheetH = SkyCarPilotHudLayout.sheetHeight(mode, s)
 	local contentW = panelW - frame
 	return {
