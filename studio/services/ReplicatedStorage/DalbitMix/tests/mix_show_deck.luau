@@ -361,6 +361,27 @@ test("a published switch seeds its phase (catches a seeded state lit unlike the 
 	end
 end)
 
+test(
+	"a quiet passage keeps its deck lit and a fader at the floor or a crossfader cut does not (catches loudness gating)",
+	function()
+		local quiet = trackOf(flat(0), 0, 0)
+		quiet.curves = { rms = flat(0), bass = flat(0), mid = flat(0), high = flat(0) }
+		local a, b = deck(0, 0), deck(0, 0)
+		local m = mix(a, b, channel(FLAT, OPEN), channel(FLAT, 0), CENTRE)
+		m.trackA, m.trackB = quiet, quiet
+		local log = run(function()
+			return m
+		end, 6)
+		expect(#log == 1 and log[1].change.showDeck == Deck.A, "A stays lit through silence in its curves: " .. #log)
+		local cut = mix(a, b, channel(FLAT, OPEN), channel(FLAT, OPEN), 1)
+		cut.trackA, cut.trackB = quiet, quiet
+		local cutLog = run(function()
+			return cut
+		end, 6)
+		expect(#cutLog == 1 and cutLog[1].change.showDeck == Deck.B, "the crossfader cuts A, so B is lit")
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("mix_show_deck: " .. table.concat(failed, ", "))

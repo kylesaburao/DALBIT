@@ -8,6 +8,7 @@ local MixNames = require("../MixNames")
 local MixState = require("../MixState")
 local DeckMath = require("../DeckMath")
 local MixPanelNames = require("../MixPanelNames")
+local MixPanelClientConfig = require("../MixPanelClientConfig")
 local Rules = require("../MixPanelInputRules")
 
 local Verb, Field, Deck = MixNames.Verb, MixNames.Field, MixNames.Deck
@@ -39,10 +40,12 @@ test(
 	"a knob turns fully over KnobPixels, up raises it, and fine is a quarter (a wrong rate or sign breaks every knob)",
 	function()
 		local px = MixConfig.Input.KnobPixels
-		expect(near(Rules.knobDrag(0, -px, false), 1))
-		expect(near(Rules.knobDrag(1, px, false), 0))
-		expect(near(Rules.knobDrag(0.5, -px, true), 0.5 + MixConfig.Keys.FineScale))
-		expect(Rules.knobDrag(0.9, -3 * px, false) == 1 and Rules.knobDrag(0.1, 3 * px, false) == 0)
+		expect(near(Rules.knobDrag(0, 0, -px, false), 1))
+		expect(near(Rules.knobDrag(1, 0, px, false), 0))
+		expect(near(Rules.knobDrag(0.5, 0, -px, true), 0.5 + MixConfig.Keys.FineScale))
+		expect(Rules.knobDrag(0.9, 0, -3 * px, false) == 1 and Rules.knobDrag(0.1, 0, 3 * px, false) == 0)
+		expect(near(Rules.knobDrag(0, px, 0, false), 1) and near(Rules.knobDrag(1, -px, 0, false), 0)) -- right up, left down
+		expect(near(Rules.knobDrag(0.5, px / 2, -px / 2, false), 1)) -- the two add
 	end
 )
 
@@ -124,15 +127,12 @@ test("the jog nudges up clockwise, down against, wraps across 180 and ignores ti
 	expect(near(Rules.angleOf(0, 0, 0, 1), 90))
 end)
 
-test(
-	"a pad sets when empty, recalls when set, and clears only paused (a clear on air would kill a cue mid-mix)",
-	function()
-		expect(Rules.padVerb(false, true, true) == Verb.HotCueSet)
-		expect(Rules.padVerb(true, false, false) == Verb.HotCueJump)
-		expect(Rules.padVerb(true, false, true) == Verb.HotCueClear)
-		expect(Rules.padVerb(true, true, true) == Verb.HotCueJump)
-	end
-)
+test("a pad sets when empty, recalls when set, and erases on the clear gesture, playing or paused", function()
+	expect(Rules.padVerb(false, true, true) == Verb.HotCueSet)
+	expect(Rules.padVerb(true, false, false) == Verb.HotCueJump)
+	expect(Rules.padVerb(true, false, true) == Verb.HotCueErase)
+	expect(Rules.padVerb(true, true, true) == Verb.HotCueErase)
+end)
 
 test("CUE jumps back while playing, sets while paused away from the cue, previews at it", function()
 	expect(Rules.cueVerb(true, 10, 10) == Verb.Cue and Rules.cueVerb(false, 20, 10) == Verb.Cue)
@@ -276,6 +276,110 @@ test("invite is an Invite request carrying the guest's user id that the server's
 	local parsed, why = MixState.parseRequest(Rules.invite(12345))
 	expect(parsed ~= nil, tostring(why))
 	expect(parsed.verb == Verb.Invite and (parsed :: any).guest == 12345, "the guest was lost")
+end)
+
+-- the jog, at the full panel's jog (Kit-sized by the layout) and a phone's smaller one
+local JOG_HALVES = { 71, 43 }
+local TOP_SHARE = MixPanelClientConfig.Input.JogTopShare
+
+local function usableAt(x: number, y: number, half: number): boolean
+	local _zone, _angle, usable = Rules.jogPoint(0, 0, x, y, half)
+	return usable
+end
+
+local function atRadius(half: number, share: number, degrees: number): (number, number)
+	local r = half * share
+	return r * math.cos(math.rad(degrees)), r * math.sin(math.rad(degrees))
+end
+
+test(
+	"a jog press is top inside JogTopShare and edge outside it out to the corners, at desktop and phone sizes",
+	function()
+		for _, half in JOG_HALVES do
+			local x, y = atRadius(half, TOP_SHARE - 0.01, 30)
+			expect(select(1, Rules.jogPoint(0, 0, x, y, half)) == Rules.JogZone.Top)
+			x, y = atRadius(half, TOP_SHARE + 0.01, 30)
+			expect(select(1, Rules.jogPoint(0, 0, x, y, half)) == Rules.JogZone.Edge)
+			expect(select(1, Rules.jogPoint(0, 0, half, half, half)) == Rules.JogZone.Edge) -- the square's corner
+			expect(not usableAt(0.01, 0.01, half), "the centre's angle is noise")
+			expect(usableAt(half * 0.5, 0, half))
+		end
+	end
+)
+
+-- replays a hand on the edge: moves of `step` degrees each, `count` of them; returns the presses and releases sent
+local function replay(angles: { number }): (number, number)
+	local turn = Rules.newJogTurn(angles[1])
+	local presses, releases = 0, 0
+	for i = 2, #angles do
+		local nudge = Rules.jogNudge(turn, Rules.jogTurn(turn, angles[i]))
+		presses += if nudge.press ~= nil then 1 else 0
+		releases += if nudge.release then 1 else 0
+	end
+	return presses, releases
+end
+
+test(
+	"a slow drag round the edge sends one nudge press and no flicker (the 8 a second limit is never reached)",
+	function()
+		local angles = {}
+		for i = 0, 200 do
+			table.insert(angles, i * 0.5) -- half a degree a move: under JogMinDegrees each, over it together
+		end
+		local presses, releases = replay(angles)
+		expect(presses == 1 and releases == 0, `{presses} presses, {releases} releases`)
+	end
+)
+
+test("a jittery hand under the threshold sends nothing, and a held nudge rides out the jitter", function()
+	local min = MixPanelClientConfig.Input.JogMinDegrees
+	local jitter = {}
+	for i = 0, 100 do
+		table.insert(jitter, if i % 2 == 0 then 0 else min * 0.6)
+	end
+	local presses, releases = replay(jitter)
+	expect(presses == 0 and releases == 0)
+	local held = { 0, min * 2 }
+	for i = 1, 100 do
+		table.insert(held, min * 2 + (if i % 2 == 0 then 0 else -min * 0.6))
+	end
+	presses, releases = replay(held)
+	expect(presses == 1 and releases == 0, `{presses} presses, {releases} releases`)
+end)
+
+test("a hand that turns round and goes back swaps the nudge once, after JogMinDegrees against it", function()
+	local min = MixPanelClientConfig.Input.JogMinDegrees
+	local presses, releases = replay({ 0, min * 2, min * 2 - min * 0.5, min * 2 - min * 2 })
+	expect(presses == 2 and releases == 1, `{presses} presses, {releases} releases`)
+	local turn = Rules.newJogTurn(0)
+	expect(Rules.jogNudge(turn, min * 2).press == Verb.NudgeUp)
+	expect(Rules.jogNudge(turn, -min * 2).press == Verb.NudgeDown)
+end)
+
+test("a hand near the platter's centre sends no nudge from noise: its angle is not usable", function()
+	for _, half in JOG_HALVES do
+		local x, y = atRadius(half, MixPanelClientConfig.Input.JogDeadShare * 0.5, 10)
+		expect(not usableAt(x, y, half))
+		x, y = atRadius(half, MixPanelClientConfig.Input.JogDeadShare * 1.5, 10)
+		expect(usableAt(x, y, half))
+	end
+end)
+
+test("a scrub request carries the target time and the server's parse accepts the control's key", function()
+	local request = Rules.scrub(Deck.A, 12.5, 3)
+	expect(request[Field.Verb] == Verb.Scrub and request[Field.Value] == 12.5 and request[Field.At] == 3)
+	expect(Rules.keyOf(request) == MixNames.controlKey(Verb.Scrub, Deck.A, nil))
+end)
+
+test("a knob's mark follows the pointer's angle on the drawn sweep and a gap goes to the nearer end", function()
+	local sweep = MixPanelClientConfig.Look.KnobSweepDegrees
+	for _, half in JOG_HALVES do
+		expect(near(Rules.knobAngleValue(0, 0, 0, -half), MixConfig.Defaults.Knob)) -- up: centre
+		expect(near(Rules.knobAngleValue(0, 0, half, 0), MixConfig.Defaults.Knob + 90 / sweep)) -- right: a quarter turn on
+		expect(near(Rules.knobAngleValue(0, 0, -half, 0), MixConfig.Defaults.Knob - 90 / sweep))
+		expect(Rules.knobAngleValue(0, 0, half * 0.1, half) == 1 and Rules.knobAngleValue(0, 0, -half * 0.1, half) == 0)
+		expect(Rules.knobOutside(0, 0, half + 1, 0, half) and not Rules.knobOutside(0, 0, half - 1, 0, half))
+	end
 end)
 
 print(`{passed} passed, {#failed} failed`)

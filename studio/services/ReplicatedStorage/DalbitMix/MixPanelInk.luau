@@ -10,7 +10,7 @@
 --       and no role, the selected one the tint with Primary words, the others Secondary words
 --   MixPanelInk.pad(index, cue?, opts) -> Pad   a hot cue pad's words: its number (ChipTextSize) and, set in the full panel,
 --       its cue time (MixNames.Words.Clock, whole seconds); progress: the clear line runs (a touch press held on a pad whose
---       long press clears: MixPanelInputRules.padVerb's HotCueClear)
+--       long press clears: MixPanelInputRules.padVerb's HotCueErase)
 --   MixPanelInk.air(word, onAir) -> Air   the air tag's pill (BC-DJ-13; the Main board): on air the lit ring and Primary
 --       words, else the resting ring and Secondary words; no ring while the tag has no word
 --   MixPanelInk.knob(name, value) -> Knob   an EQ or filter knob (MixPanelNames.KnobOrder): its ring lit while off centre
@@ -140,7 +140,7 @@ function MixPanelInk.pad(index: number, cue: number?, opts: PadOptions): Pad
 		local whole = math.max(0, math.floor(cue))
 		time = string.format(MixNames.Words.Clock, whole // MINUTE, whole % MINUTE)
 	end
-	local clears = MixPanelInputRules.padVerb(cue ~= nil, opts.playing, true) == MixNames.Verb.HotCueClear
+	local clears = MixPanelInputRules.padVerb(cue ~= nil, opts.playing, true) == MixNames.Verb.HotCueErase
 	return { number = tostring(index), time = time, progress = opts.held and opts.longPress and clears }
 end
 

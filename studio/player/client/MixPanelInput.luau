@@ -19,6 +19,10 @@
 --   input.setOpen(open)                  binds the keys while the panel is open (and releases every held control on close)
 --   input.phones(deck) -> boolean, input.phonesLevel() -> number    the local HEADPHONE state, for the view
 --   input.destroy()
+-- The jog (brief 61 items 205 and 209): a press inside the top (Rules.jogPoint) holds the deck (ScrubHold) and the track follows the
+-- hand's turn (Scrub, a continuous target time, then ScrubRelease on lift); a press on the edge nudges the tempo from the
+-- accumulated turn (Rules.jogNudge). A knob drag turns it by up or right, and past the knob's edge its mark follows the
+-- pointer's angle (Rules.knobAngleValue).
 -- Keys work only while no TextBox has focus and are bound above the house prompts (the emote wheel's page keys bind one
 -- above Roblox's High; these bind two) returning Sink. Continuous controls (knobs, faders, the crossfader, the tempo fader)
 -- apply at once and send at MixConfig.Rate.ControlHz, the latest value only. HEADPHONE and HEADPHONE LEVEL never leave the
@@ -29,8 +33,11 @@ local ContextActionService = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local DeckMath = require("../DalbitMix/DeckMath")
+local HudLook = require("./HudLook")
 local MixConfig = require("../DalbitMix/MixConfig")
 local MixJogRules = require("../DalbitMix/MixJogRules")
+local MixScrubRules = require("../DalbitMix/MixScrubRules")
 local MixNames = require("../DalbitMix/MixNames")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
@@ -42,7 +49,7 @@ local Scope = require("../DalbitShared/Scope")
 local Rules = MixPanelInputRules
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
 local Kind, Tab = MixPanelNames.Kind, MixPanelNames.Tab
-local TargetKind = Rules.Kind
+local TargetKind, JogZone = Rules.Kind, Rules.JogZone
 local Verb, Deck = MixNames.Verb, MixNames.Deck
 local MODULE = "MixPanelInput"
 local ACTION_PREFIX = "MixPanel"
@@ -94,6 +101,8 @@ export type Input = {
 	destroy: () -> (),
 }
 
+type PadHold = { name: string, cleared: boolean, timer: thread? }
+
 type Drag = {
 	name: string,
 	target: MixPanelInputRules.Target,
@@ -101,8 +110,9 @@ type Drag = {
 	frame: GuiObject,
 	start: Vector2,
 	startValue: number,
-	lastAngle: number,
-	nudge: string?,
+	turn: MixPanelInputRules.JogTurn?, -- a jog drag's hand angle and nudge
+	zone: string?, -- a jog drag's zone at the press (JogZone)
+	angular: boolean, -- a knob drag past the knob's edge: its mark follows the pointer's angle
 	padTimer: thread?,
 	cleared: boolean,
 	touch: boolean,
@@ -124,6 +134,18 @@ local function fineHeld(): boolean
 	return UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonL1)
 end
 
+local CLEAR_EXTRA_KEYS = { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift }
+
+-- the clear gesture on a hot cue pad: Shift, Ctrl or Cmd held (or a gamepad's LB)
+local function clearHeld(): boolean
+	for _, key in CLEAR_EXTRA_KEYS do
+		if UserInputService:IsKeyDown(key) then
+			return true
+		end
+	end
+	return fineHeld()
+end
+
 local function newInput(deps: Deps): Input
 	local view = deps.view
 	local scope = deps.scope
@@ -136,6 +158,7 @@ local function newInput(deps: Deps): Input
 	local level = MixConfig.Audio.HeadphoneLevel
 	local focus: string? = nil
 	local jogSide: MixJogRules.Side? = nil -- the focused half while the focus is on a jog
+	local padHold: PadHold? = nil -- a gamepad's A held on a hot cue pad
 	local lastDeck = Deck.A
 	local open = false
 	local bound: { string } = {}
@@ -317,6 +340,21 @@ local function newInput(deps: Deps): Input
 		end
 	end
 
+	local function endPadHold(name: string, target: MixPanelInputRules.Target)
+		local hold = padHold
+		padHold = nil
+		if hold == nil then
+			return
+		end
+		if hold.timer ~= nil then
+			task.cancel(hold.timer :: thread)
+		end
+		if not hold.cleared then
+			beginPad(target, false)
+		end
+		view.holdPad(name, false, true)
+	end
+
 	local function endButton(name: string)
 		local target = Rules.target(name)
 		if target ~= nil and target.kind == TargetKind.Deck then
@@ -327,16 +365,70 @@ local function newInput(deps: Deps): Input
 	end
 
 	local function releaseNudge(drag: Drag, id: string)
-		if drag.nudge ~= nil then
-			drag.nudge = nil
+		local turn = drag.turn
+		if turn ~= nil and turn.verb ~= nil then
+			turn.verb = nil
 			press(Verb.NudgeRelease, id)
+		end
+	end
+
+	-- the platter's top follows the hand: the scrub target is the deck's merged position moved by the hand's turn since the
+	-- last move, sent as a continuous control (latest wins)
+	local function scrubTo(id: string, degrees: number)
+		local deck = deckState(id)
+		if deck == nil then
+			return
+		end
+		local now = deps.now()
+		local target = MixScrubRules.follow(
+			DeckMath.position(deck, now, nil),
+			degrees,
+			HudLook.number(MixJogRules.Name.JogTurnSeconds)
+		)
+		local request = Rules.scrub(id, target, now)
+		if deps.set(request) then
+			Rules.put(throttle, Rules.keyOf(request), target)
+			setDriver(true)
+		end
+	end
+
+	local function jogMove(drag: Drag, id: string, turn: MixPanelInputRules.JogTurn, pos: Vector2)
+		local centre = drag.frame.AbsolutePosition + drag.frame.AbsoluteSize / 2
+		local half = math.min(drag.frame.AbsoluteSize.X, drag.frame.AbsoluteSize.Y) / 2
+		local _, angle, usable = Rules.jogPoint(centre.X, centre.Y, pos.X, pos.Y, half)
+		if not usable then
+			return
+		end
+		local degrees = Rules.jogTurn(turn, angle)
+		if drag.zone == JogZone.Top then
+			scrubTo(id, degrees)
+			return
+		end
+		local step = Rules.jogNudge(turn, degrees)
+		if step.release then
+			press(Verb.NudgeRelease, id)
+		end
+		if step.press ~= nil then
+			press(step.press, id)
 		end
 	end
 
 	local function dragMove(drag: Drag, pos: Vector2)
 		local entry, fine = drag.entry, fineHeld()
 		if entry.kind == Kind.Knob then
-			apply(drag.name, Rules.knobDrag(drag.startValue, pos.Y - drag.start.Y, fine), fine)
+			local abs, size = drag.frame.AbsolutePosition, drag.frame.AbsoluteSize
+			local centre = abs + size / 2
+			local radius = math.min(size.X, size.Y) / 2
+			drag.angular = drag.angular or Rules.knobOutside(centre.X, centre.Y, pos.X, pos.Y, radius)
+			if drag.angular then
+				apply(drag.name, Rules.knobAngleValue(centre.X, centre.Y, pos.X, pos.Y), false)
+			else
+				apply(
+					drag.name,
+					Rules.knobDrag(drag.startValue, pos.X - drag.start.X, pos.Y - drag.start.Y, fine),
+					fine
+				)
+			end
 		elseif entry.kind == Kind.Fader then
 			local abs, size = drag.frame.AbsolutePosition, drag.frame.AbsoluteSize
 			if size.X > size.Y then
@@ -353,16 +445,9 @@ local function newInput(deps: Deps): Input
 				)
 			end
 		elseif entry.kind == Kind.Jog and drag.target.deck ~= nil then
-			local centre = drag.frame.AbsolutePosition + drag.frame.AbsoluteSize / 2
-			local angle = Rules.angleOf(centre.X, centre.Y, pos.X, pos.Y)
-			local verb = Rules.jogVerb(Rules.turnDegrees(drag.lastAngle, angle))
-			drag.lastAngle = angle
-			if verb ~= drag.nudge then
-				releaseNudge(drag, drag.target.deck)
-				if verb ~= nil then
-					drag.nudge = verb
-					press(verb, drag.target.deck)
-				end
+			local turn = drag.turn
+			if turn ~= nil then
+				jogMove(drag, drag.target.deck, turn, pos)
 			end
 		end
 	end
@@ -381,6 +466,10 @@ local function newInput(deps: Deps): Input
 		end
 		if drag.entry.kind == Kind.Jog and drag.target.deck ~= nil then
 			releaseNudge(drag, drag.target.deck)
+			if drag.zone == JogZone.Top then
+				flush(math.huge) -- the last scrub value goes before the release
+				press(Verb.ScrubRelease, drag.target.deck)
+			end
 		end
 		if drag.entry.kind == Kind.Button then
 			endButton(drag.name)
@@ -414,8 +503,9 @@ local function newInput(deps: Deps): Input
 					frame = frame,
 					start = Vector2.new(input.Position.X, input.Position.Y),
 					startValue = 0,
-					lastAngle = 0,
-					nudge = nil,
+					turn = nil,
+					zone = nil,
+					angular = false,
 					padTimer = nil,
 					cleared = false,
 					touch = true,
@@ -428,7 +518,7 @@ local function newInput(deps: Deps): Input
 				drags[input] = drag
 				return
 			end
-			beginButton(name, fineHeld())
+			beginButton(name, clearHeld())
 			drags[input] = {
 				name = name,
 				target = target,
@@ -436,8 +526,9 @@ local function newInput(deps: Deps): Input
 				frame = frame,
 				start = Vector2.zero,
 				startValue = 0,
-				lastAngle = 0,
-				nudge = nil,
+				turn = nil,
+				zone = nil,
+				angular = false,
 				padTimer = nil,
 				cleared = false,
 				touch = false,
@@ -456,12 +547,21 @@ local function newInput(deps: Deps): Input
 			frame = frame,
 			start = pos,
 			startValue = view.value(name),
-			lastAngle = Rules.angleOf(abs.X + size.X / 2, abs.Y + size.Y / 2, pos.X, pos.Y),
-			nudge = nil,
+			turn = nil,
+			zone = nil,
+			angular = false,
 			padTimer = nil,
 			cleared = false,
 			touch = input.UserInputType == Enum.UserInputType.Touch,
 		}
+		if entry.kind == Kind.Jog and target.deck ~= nil then
+			local zone, angle =
+				Rules.jogPoint(abs.X + size.X / 2, abs.Y + size.Y / 2, pos.X, pos.Y, math.min(size.X, size.Y) / 2)
+			drag.turn, drag.zone = Rules.newJogTurn(angle), zone
+			if zone == JogZone.Top then
+				press(Verb.ScrubHold, target.deck)
+			end
+		end
 		drags[input] = drag
 		if entry.kind == Kind.Fader and not fineHeld() then
 			dragMove(drag, pos)
@@ -677,8 +777,24 @@ local function newInput(deps: Deps): Input
 				press(if down then verb else Verb.NudgeRelease, target.deck)
 				return
 			end
+			if target ~= nil and target.kind == TargetKind.Pad and not clearHeld() then
+				-- a held A acts on release, or clears after the hold, as a touch does
+				if down then
+					view.holdPad(focus :: string, true, true)
+					local name = focus :: string
+					padHold = { name = name, cleared = false, timer = nil }
+					local hold = padHold :: PadHold
+					hold.timer = task.delay(MixConfig.HotCue.ClearHoldSeconds, function()
+						hold.cleared = true
+						beginPad(target, true)
+					end)
+				else
+					endPadHold(focus :: string, target)
+				end
+				return
+			end
 			if down then
-				beginButton(focus, fineHeld())
+				beginButton(focus, clearHeld())
 			else
 				endButton(focus)
 			end

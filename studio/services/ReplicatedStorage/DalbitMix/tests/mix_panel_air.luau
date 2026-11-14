@@ -27,51 +27,19 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
--- the server's louder deck is the one the levels read louder, unless a test sets it
-local function input(deck: string, a: number, b: number): MixPanelAir.Input
-	local louder = if a > b then Deck.A elseif b > a then Deck.B else nil
-	return {
-		deck = deck,
-		rated = nil,
-		nextDj = false,
-		load = nil,
-		levels = { [Deck.A] = a, [Deck.B] = b },
-		louder = louder,
-	}
+local function input(deck: string, onAir: boolean): MixPanelAir.Input
+	return { deck = deck, rated = nil, nextDj = false, load = nil, onAir = onAir }
 end
 
-test("the louder audible deck reads ON AIR and the other audible deck IN MIX", function()
-	expect(MixPanelAir.word(input(Deck.A, 0.6, 0.3)) == Words.OnAir, "the louder deck is not ON AIR")
-	expect(MixPanelAir.word(input(Deck.B, 0.6, 0.3)) == Words.InMix, "the quieter audible deck is not IN MIX")
-	-- failure caught: both decks reading ON AIR, or the louder deck reading IN MIX
-end)
-
-test(
-	"ON AIR is the server's held louder deck, not the levels this client reads (the panel flipped before the judge's hold)",
-	function()
-		local held = input(Deck.A, 0.3, 0.6)
-		held.louder = Deck.A
-		expect(
-			MixPanelAir.word(held) == Words.OnAir,
-			"the server's louder deck is not ON AIR while the other reads louder"
-		)
-		held.deck = Deck.B
-		expect(MixPanelAir.word(held) == Words.InMix, "the deck the levels read louder is ON AIR before the hold")
-		local none = input(Deck.A, 0.6, 0.3)
-		none.louder = nil
-		expect(MixPanelAir.word(none) == Words.InMix, "an audible deck is ON AIR while the server has no louder deck")
-	end
-)
-
-test("a silent deck reads nothing and a missing level reads nothing", function()
-	expect(MixPanelAir.word(input(Deck.B, 0.6, 0)) == "", "a silent deck shows a tag")
-	local bare = input(Deck.A, 0, 0)
-	bare.levels = {}
-	expect(MixPanelAir.word(bare) == "", "an unknown level shows a tag")
+test("a deck on air reads ON AIR, both decks of a blend alike, and a deck not on air reads nothing", function()
+	expect(MixPanelAir.word(input(Deck.A, true)) == Words.OnAir, "a deck on air is not ON AIR")
+	expect(MixPanelAir.word(input(Deck.B, true)) == Words.OnAir, "the second deck of a blend is not ON AIR")
+	expect(MixPanelAir.word(input(Deck.B, false)) == "", "a deck not on air shows a tag")
+	-- failure caught: ON AIR following loudness, so a quiet passage or the quieter blend deck loses it
 end)
 
 test("a rating beats NEXT DJ beats LOADING beats the air words", function()
-	local both = input(Deck.A, 0.6, 0.3)
+	local both = input(Deck.A, true)
 	both.load = LoadStatus.Loading
 	expect(MixPanelAir.word(both) == Words.Loading, "LOADING does not beat ON AIR")
 	both.nextDj = true
@@ -80,14 +48,11 @@ test("a rating beats NEXT DJ beats LOADING beats the air words", function()
 	expect(MixPanelAir.word(both) == MixNames.Rating.Clean, "the rating does not beat NEXT DJ")
 end)
 
-test("onAir (the jog's lit ring) is the server's louder audible deck, whatever word shows over it", function()
-	local rated = input(Deck.A, 0.6, 0.3)
+test("onAir (the jog's lit ring) is the rule's answer, whatever word shows over it", function()
+	local rated = input(Deck.A, true)
 	rated.rated = MixNames.Rating.Clean
 	expect(MixPanelAir.onAir(rated), "a rating word turns the on-air ring off")
-	expect(not MixPanelAir.onAir(input(Deck.B, 0.6, 0.3)), "the quieter deck is on air")
-	local silent = input(Deck.A, 0, 0)
-	silent.louder = Deck.A
-	expect(not MixPanelAir.onAir(silent), "a silent deck is on air")
+	expect(not MixPanelAir.onAir(input(Deck.B, false)), "a deck not on air is on air")
 	-- failure caught: the ring following the air tag's words, so a rating or NEXT DJ puts it out
 end)
 
