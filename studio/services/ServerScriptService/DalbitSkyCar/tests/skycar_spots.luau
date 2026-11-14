@@ -7,7 +7,9 @@
 -- an exit spot
 -- handed out on top of a body while a clear one is left, or a full row that picks a crowded spot; a board point inside
 -- the car, on the wrong side, off the deck or facing away from its seat; and a Dests attribute out of key order or with
--- the wrong separators. Test data only, no Kit. Run from the repo root:
+-- the wrong separators; a cabin not spanning the floor's footprint up to the dome's top; a character standing in the
+-- cabin left aboard at departure, a seated rider or a character outside the car set out (item 98); and people set out
+-- onto a crowded spot while one is free, or all onto one spot once the row is full. Test data only, no Kit. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitSkyCar/tests/skycar_spots.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local SkyCarModel = require("../SkyCarModel")
@@ -155,6 +157,46 @@ test("boardPoint: out past the seat's side of the car, on the deck, facing the s
 	check(near(left.look, v(1, 0, 0)), "the left point does not face the seat")
 	local rightPoint = SkyCarSpots.boardPoint(v(2, 601.5, 1), centre, right, 5, 600)
 	check(near(rightPoint.pos, v(7, 600, 1)) and near(rightPoint.look, v(-1, 0, 0)), "the right seat's point")
+end)
+
+-- a stand-in car's body in Root's frame (test data, the Lens car's rough proportions): the cabin floor's box and the
+-- dome's
+local FLOOR: SkyCarSpots.Box = { min = v(-5.2, 1, -10.2), max = v(5.2, 1.3, 10.2) }
+local DOME: SkyCarSpots.Box = { min = v(-5.5, 4, -10.5), max = v(5.5, 7.6, 10.5) }
+
+test("cabin: the floor's footprint from its bottom up to the dome's top", function()
+	local cabin = SkyCarSpots.cabin(FLOOR, DOME)
+	check(near(cabin.min, v(-5.2, 1, -10.2)), "not from the floor's bottom corner")
+	check(near(cabin.max, v(5.2, 7.6, 10.2)), "not up to the dome's top over the floor's footprint")
+end)
+
+test("standers: a character standing in the cabin is set out; a seated rider and anyone outside stay", function()
+	local cabin = SkyCarSpots.cabin(FLOOR, DOME)
+	local bodies: { SkyCarSpots.Body } = {
+		{ at = v(0, 4, 3), seated = false }, -- walked in through a door: set out
+		{ at = v(2, 3, -4), seated = true }, -- a rider in this car's seat: stays
+		{ at = v(8, 3, 0), seated = false }, -- beside the car on the deck: stays
+		{ at = v(0, 9, 0), seated = false }, -- over the dome: stays
+		{ at = v(-4, 2, 9), seated = false }, -- at the cabin's far end: set out
+	}
+	local out = SkyCarSpots.standers(cabin, bodies)
+	check(#out == 2 and out[1] == 1 and out[2] == 5, "got " .. table.concat(out, ", "))
+	check(#SkyCarSpots.standers(cabin, {}) == 0, "nobody aboard sets nobody out")
+end)
+
+test("setOutSpots: free spots first, in order; once all are crowded the spots again in order", function()
+	local function spot(x: number): Pose
+		return { pos = v(x, 0, 0), look = v(0, 0, 1), up = SkyCarVec.UP }
+	end
+	local spots = { spot(0), spot(3), spot(6) }
+	local empty = SkyCarSpots.setOutSpots(spots, {}, 1.5, 2)
+	check(#empty == 2 and empty[1] == 1 and empty[2] == 2, "an empty deck: " .. table.concat(empty, ", "))
+	-- a body already on spot 1: spots 2 and 3 first, then 1, 2, ... again
+	local full = SkyCarSpots.setOutSpots(spots, { v(0, 0, 0) }, 1.5, 5)
+	local want = { 2, 3, 1, 2, 3 }
+	for k, i in want do
+		check(full[k] == i, "a full row: " .. table.concat(full, ", "))
+	end
 end)
 
 test("destsText: key Pair NAME, joined by Entry, sorted by key", function()

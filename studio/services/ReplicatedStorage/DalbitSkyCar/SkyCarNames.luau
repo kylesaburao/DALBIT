@@ -38,6 +38,9 @@
 --     .Legs[i]                    { name, Pad, Strut }: LegAL, LegAR, LegBL, LegBR, slide rigs
 --     .Cruise[i]                  { name, Nozzle, Glow, Line }: CruiseA and CruiseB, the cruise thrusters, one at each
 --                                 end (item 70), no rig
+--     .Body                       the body's own pieces, no rig: Shell (BellyShell: the belly with its cabin tub, sills,
+--                                 fairings and door openings), Dome (DomeGlass), Spine (DomeSpine), Hoops (DomeHoops)
+--                                 and Floor (FloorPlate, the cabin floor cut to the tub)
 --   SkyCarNames.Hull              the car's collision hull (item 96): the Names of the pieces that collide, the body's
 --                                 shell, dome, floor, door panels and glass, thruster nozzles and legs; the trim (lines,
 --                                 lights, glows, hinges, gas struts, belts, stitching, rails, the console and benches)
@@ -173,13 +176,20 @@ local Part = table.freeze({
 	Pods = table.freeze({ thruster("PodAL"), thruster("PodAR"), thruster("PodBL"), thruster("PodBR") }),
 	Legs = table.freeze({ leg("LegAL"), leg("LegAR"), leg("LegBL"), leg("LegBR") }),
 	Cruise = table.freeze({ thruster("CruiseA"), thruster("CruiseB") }),
+	Body = table.freeze({
+		Shell = "BellyShell",
+		Dome = "DomeGlass",
+		Spine = "DomeSpine",
+		Hoops = "DomeHoops",
+		Floor = "FloorPlate",
+	}),
 })
 
--- the car's collision hull (item 96): the body pieces that collide, by their recipe names. The body's own (the cabin tub
--- with its sills and fairings, the windscreen dome, its spine and hoops, the cabin floor) are named here once; the rest
--- come from Part: each door's Panel and Glass, each pod's and cruise thruster's Nozzle, each leg's Strut and Pad
+-- the car's collision hull (item 96): the body pieces that collide, all from Part: the body's (Part.Body), each door's
+-- Panel and Glass, each pod's and cruise thruster's Nozzle, each leg's Strut and Pad
 local function hull(): { string }
-	local list = { "BellyShell", "DomeGlass", "DomeSpine", "DomeHoops", "FloorPlate" }
+	local b = Part.Body
+	local list = { b.Shell, b.Dome, b.Spine, b.Hoops, b.Floor }
 	for _, d in Part.Doors do
 		table.insert(list, d.Panel)
 		table.insert(list, d.Glass)

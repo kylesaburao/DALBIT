@@ -26,6 +26,20 @@
 --                                               the first exit spot (SkyCarPads.exitPoints' Poses) with no body within
 --                                               clear of it on the flat; when every spot has one, the spot whose
 --                                               nearest body is farthest. spots must not be empty
+--   SkyCarSpots.setOutSpots(spots, bodies, clear, count) -> { number }
+--                                               the exit spot (an index into spots) for each of count people set out
+--                                               at once, in order: each the first spot freeExit finds with no body,
+--                                               nor anyone set out before it, within clear; once every spot is crowded,
+--                                               the spots again in order (the first crowded one is spot 1)
+--   SkyCarSpots.cabin(floor, dome) -> Box       the cabin's volume in Root's frame, from the car's own pieces' boxes
+--                                               in Root's frame: the floor's footprint (Part.Body.Floor, the cabin
+--                                               floor cut to the tub), from the floor's bottom up to the dome's top
+--                                               (Part.Body.Dome)
+--   SkyCarSpots.standers(cabin, bodies) -> { number }
+--                                               the indices of the bodies (each its root's point in Root's frame and
+--                                               whether it sits in one of this car's seats) whose point is inside the
+--                                               cabin and who are not seated in this car, in their order (item 98: set
+--                                               out before lift-off)
 --   SkyCarSpots.boardPoint(seat, centre, right, out, deck) -> Pose
 --                                               where an NPC guest stands to board a seat: from the seat's centre, out
 --                                               studs further along right on the seat's side of the car's centre (a
@@ -43,6 +57,10 @@ type Pose = SkyCarTypes.Pose
 type Pad = SkyCarTypes.Pad
 
 export type Dest = { key: string, name: string }
+-- an axis-aligned box in Root's frame
+export type Box = { min: Vec, max: Vec }
+-- a character for SkyCarSpots.standers: its root's point in Root's frame, and whether it sits in this car
+export type Body = { at: Vec, seated: boolean }
 export type Separators = { Entry: string, Pair: string }
 
 local UP = SkyCarVec.UP
@@ -126,6 +144,44 @@ function SkyCarSpots.freeExit(spots: { Pose }, bodies: { Vec }, clear: number): 
 		end
 	end
 	return best
+end
+
+function SkyCarSpots.setOutSpots(spots: { Pose }, bodies: { Vec }, clear: number, count: number): { number }
+	local taken, out, again = table.clone(bodies), {}, 0
+	for _ = 1, count do
+		local i = SkyCarSpots.freeExit(spots, taken, clear)
+		local crowded = false
+		for _, body in taken do
+			crowded = crowded or flatDistance(spots[i].pos, body) < clear
+		end
+		if crowded then
+			again += 1
+			i = (again - 1) % #spots + 1
+		end
+		table.insert(out, i)
+		table.insert(taken, spots[i].pos)
+	end
+	return out
+end
+
+function SkyCarSpots.cabin(floor: Box, dome: Box): Box
+	return {
+		min = floor.min,
+		max = SkyCarVec.new(floor.max.x, math.max(floor.max.y, dome.max.y), floor.max.z),
+	}
+end
+
+function SkyCarSpots.standers(cabin: Box, bodies: { Body }): { number }
+	local lo, hi = cabin.min, cabin.max
+	local out = {}
+	for i, body in bodies do
+		local p = body.at
+		local inside = p.x >= lo.x and p.x <= hi.x and p.y >= lo.y and p.y <= hi.y and p.z >= lo.z and p.z <= hi.z
+		if inside and not body.seated then
+			table.insert(out, i)
+		end
+	end
+	return out
 end
 
 function SkyCarSpots.boardPoint(seat: Vec, centre: Vec, right: Vec, out: number, deck: number): Pose

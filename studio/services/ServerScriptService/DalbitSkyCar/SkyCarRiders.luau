@@ -20,6 +20,12 @@
 --                               machine refused the ride or the go, no free seat, no Arrival pad to skip to) is false
 --   riders.carState(car)        the car's state change, fed to every player aboard, then the prompt
 --   riders.setOut(car)          every occupant stood up and moved to the exit spots by the pad the car stands on
+--   riders.clearCabin(car)      item 98, at a departure: every character (a player's or an NPC's: a Model with a
+--                               Humanoid) whose root stands in the cabin and that is not seated in this car is moved
+--                               to the exit spots by the pad the car stands on (SkyCarSpots.setOutSpots, reusing the
+--                               spots in order once all are crowded). The cabin is SkyCarSpots.cabin of the car's own
+--                               Part.Body.Floor and Part.Body.Dome, each part's box taken in Root's frame; the roots in
+--                               it are found by LiftBodies.rootsIn. A car lacking either part is not cleared, warned
 --   riders.forget(player)       a leaving player's riders dropped
 -- The general rules:
 --   - occupancy is the truth: a seat's Occupant sets car.occupants and satAt (and SkyCarCar.guardSeats runs again);
@@ -79,15 +85,16 @@ export type Riders = {
 	event: (car: Car, player: Player, event: SkyCarRide.Event) -> boolean,
 	carState: (car: Car) -> (),
 	setOut: (car: Car) -> (),
+	clearCabin: (car: Car) -> (),
 	forget: (player: Player) -> (),
 }
 
 local C = Kit.SkyCar
-local CAR, EVENT, VERB = SkyCarNames.State, SkyCarNames.Event, SkyCarNames.Verb
+local CAR, EVENT, VERB, PART = SkyCarNames.State, SkyCarNames.Event, SkyCarNames.Verb, SkyCarNames.Part
 local RE, RO = SkyCarRide.Event, SkyCarRide.Output
 local MODULE = "DalbitSkyCar.SkyCarRiders: "
 -- the Roblox names the riders read: the prompt's class and the property a seat's occupancy changes
-local CLASS = table.freeze({ Humanoid = "Humanoid" })
+local CLASS = table.freeze({ Humanoid = "Humanoid", BasePart = "BasePart" })
 local PROP = table.freeze({ Occupant = "Occupant" })
 -- a press is a press: no hold (as the house's doors and lift calls)
 local PRESS = 0
@@ -136,6 +143,39 @@ local function exitFrame(pad: Pad, taken: { SkyCarTypes.Vec }): CFrame
 	local spot = spots[SkyCarSpots.freeExit(spots, taken, EXIT_CLEAR)]
 	table.insert(taken, spot.pos)
 	return SkyCarCar.frame(spot)
+end
+
+-- the part's box in Root's frame (root at rootCf): its centre there, each half extent the part's half size along
+-- Root's axis through the part's turn
+local function boxIn(rootCf: CFrame, part: BasePart): SkyCarSpots.Box
+	local rel = rootCf:ToObjectSpace(part.CFrame)
+	local h = part.Size / 2
+	local x, y, z = rel.XVector, rel.YVector, rel.ZVector
+	local ex = math.abs(x.X) * h.X + math.abs(y.X) * h.Y + math.abs(z.X) * h.Z
+	local ey = math.abs(x.Y) * h.X + math.abs(y.Y) * h.Y + math.abs(z.Y) * h.Z
+	local ez = math.abs(x.Z) * h.X + math.abs(y.Z) * h.Y + math.abs(z.Z) * h.Z
+	local c = rel.Position
+	return { min = SkyCarVec.new(c.X - ex, c.Y - ey, c.Z - ez), max = SkyCarVec.new(c.X + ex, c.Y + ey, c.Z + ez) }
+end
+
+-- whether the humanoid sits in one of the car's seats (occupancy is the truth: the seat's Occupant)
+local function seatedIn(car: Car, humanoid: Humanoid): boolean
+	for _, seat in car.seats do
+		if seat.Occupant == humanoid then
+			return true
+		end
+	end
+	return false
+end
+
+-- the car's body part named name, or nil (warned)
+local function bodyPart(car: Car, name: string): BasePart?
+	local found = car.model:FindFirstChild(name, true)
+	if found == nil or not found:IsA(CLASS.BasePart) then
+		say(car.id .. name, MODULE .. car.id .. " has no " .. name .. "; its cabin is not cleared before lift-off")
+		return nil
+	end
+	return found :: BasePart
 end
 
 -- SKIP: the destination streams in around the rider (bounded), then the rider is freed from the seat and stood there;
@@ -374,6 +414,43 @@ function SkyCarRiders.new(state: State, deps: Deps): Riders
 			if model ~= nil and model:IsA("Model") then
 				LiftBodies.place(model :: Model, exitFrame(car.rest, taken))
 			end
+		end
+	end
+
+	function self.clearCabin(car: Car)
+		local floor, dome = bodyPart(car, PART.Body.Floor), bodyPart(car, PART.Body.Dome)
+		if floor == nil or dome == nil then
+			return
+		end
+		local rootCf = car.root.CFrame
+		local cabin = SkyCarSpots.cabin(boxIn(rootCf, floor), boxIn(rootCf, dome))
+		local lo, hi = cabin.min, cabin.max
+		local centre = Vector3.new((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2)
+		local size = Vector3.new(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
+		local found = LiftBodies.rootsIn(rootCf * CFrame.new(centre), size)
+		local models: { Model } = {}
+		for model in found do
+			table.insert(models, model)
+		end
+		-- in a fixed order, so the spots go the same way each time
+		table.sort(models, function(a: Model, b: Model): boolean
+			return a:GetFullName() < b:GetFullName()
+		end)
+		local list: { SkyCarSpots.Body } = {}
+		for _, model in models do
+			local humanoid = model:FindFirstChildOfClass(CLASS.Humanoid) :: Humanoid?
+			table.insert(list, {
+				at = vec(rootCf:PointToObjectSpace(found[model].Position)),
+				seated = humanoid ~= nil and seatedIn(car, humanoid),
+			})
+		end
+		local standers = SkyCarSpots.standers(cabin, list)
+		if #standers == 0 then
+			return
+		end
+		local spots = SkyCarPads.exitPoints(car.rest, C.Seats, C)
+		for k, i in SkyCarSpots.setOutSpots(spots, bodies(), EXIT_CLEAR, #standers) do
+			LiftBodies.place(models[standers[k]], SkyCarCar.frame(spots[i]))
 		end
 	end
 
