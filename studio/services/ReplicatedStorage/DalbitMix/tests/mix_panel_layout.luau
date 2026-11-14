@@ -1003,6 +1003,31 @@ test("track list: with it open, no two visible elements overlap, containers and 
 	end
 end)
 
+test(
+	"tabs: BPM and TEMPO sit in the time row with the time, under the header, at every tabs size (the WaveStrip board)",
+	function()
+		local checked = 0
+		eachState(false, function(case, result)
+			if result.mode ~= Mode.Tabs or result.tab == Tab.Mixer then
+				return
+			end
+			local id = if result.tab == Tab.DeckA then Deck.A else Deck.B
+			local time = result.elements[MixPanelNames.deck(id, DeckPart.Time)]
+			local bpm = result.elements[MixPanelNames.deck(id, DeckPart.Bpm)]
+			local tempo = result.elements[MixPanelNames.deck(id, DeckPart.Tempo)]
+			local tools = result.elements[MixPanelNames.deck(id, DeckPart.Tools)]
+			checked += 1
+			expect(
+				bpm.rect.y >= time.rect.y - EPS and bpm.rect.y <= time.rect.y + time.rect.h,
+				`{label(case, result)}: BPM is off the time row`
+			)
+			expect(tempo.rect.y == bpm.rect.y, `{label(case, result)}: TEMPO is off BPM's row`)
+			expect(bpm.rect.y > tools.rect.y + tools.rect.h, `{label(case, result)}: BPM is in the header`)
+		end)
+		expect(checked > 0, "no tabs size")
+	end
+)
+
 test("track list: it starts under the strip, which stays whole (brief 61 item 231)", function()
 	for _, case in CASES do
 		for _, id in Deck.Ids do

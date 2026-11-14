@@ -2,7 +2,7 @@
 -- MixLayoutTabs: the hall player DJ panel's tabs mode at its design size (the Tablet and PhoneCompact boards,
 -- docs/detail-notes/61/dj-ui/): the DECK A, MIXER and DECK B tabs track with the DECKS disc, the centre wave strip under the
 -- header on every tab (lanes A and B, their phrase counts, the phase meter), then a deck tab (its header with the track
--- title, BPM and TEMPO on the Tablet board, and the air tag; the time row (with BPM and TEMPO on the PhoneCompact board) with
+-- title, TOOLS and the air tag; the time row (time, BPM and TEMPO) with
 -- the slim overview, the cluster, and its LOAD list under the strip) or the mixer tab (SONG, HYPE and MORE in the header; the
 -- strips at the ends with their knobs four across, the headphone level between them), and both PLAY buttons and the
 -- crossfader pinned along the bottom. Pure numbers, no Roblox
@@ -38,7 +38,6 @@ local addTabsControls, addToolsToggle = MixLayoutDeck.addTabsControls, MixLayout
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
 local readingWidth = MixLayoutParts.readingWidth
 local addWaveStrip, addTempoFader = MixLayoutParts.addWaveStrip, MixLayoutParts.addTempoFader
-local deckReadingsWidth = MixLayoutParts.deckReadingsWidth
 local addList, coverUnder = MixLayoutOverlays.addList, MixLayoutOverlays.coverUnder
 local HOT_TABS_COLUMNS = 2 -- the tabs' hot cues: two columns of two
 local TRANSPORT_TABS_COLUMNS = 3 -- the tabs' transport pads: three columns (CUE spans two)
@@ -87,8 +86,8 @@ local function addDecksDisc(ctx: Ctx, right: number, y: number, band: number): n
 	return right - m.knob - m.gap
 end
 
--- The deck tab's header: tabs, the track title, BPM and TEMPO (tablet only), the air tag and the DECKS disc.
-local function addDeckHeader(ctx: Ctx, id: string, x: number, y: number, w: number, compact: boolean): number
+-- The deck tab's header: tabs, the track title, TOOLS, the air tag and the DECKS disc (BPM and TEMPO are in the time row).
+local function addDeckHeader(ctx: Ctx, id: string, x: number, y: number, w: number): number
 	local m = ctx.m
 	local trackH = m.knob + 2 * m.trackPad
 	local tabsRight = addTabsTrack(ctx, x, y, TAB_ELEMENT[if id == Deck.A then Tab.DeckA else Tab.DeckB])
@@ -96,11 +95,6 @@ local function addDeckHeader(ctx: Ctx, id: string, x: number, y: number, w: numb
 	local rightEdge = right - addAir(ctx, id, right, y, trackH, nil) - m.gap
 	rightEdge -= addToolsToggle(ctx, id, rightEdge, y, trackH) + m.gap
 	local noticeRight = right
-	if not compact then
-		local readingsW = deckReadingsWidth(m)
-		addDeckReadings(ctx, id, rightEdge - readingsW, y, trackH, nil)
-		rightEdge -= readingsW + m.gap
-	end
 	local trackX = tabsRight + m.gap
 	addTrackAndNotice(
 		ctx,
@@ -187,19 +181,10 @@ local function addCluster(ctx: Ctx, id: string, x: number, y: number, w: number,
 	return edges
 end
 
--- The deck tab's body from the strip's foot: the time row (time, BPM and TEMPO on the compact profile, then the slim
+-- The deck tab's body from the strip's foot: the time row (time, BPM and TEMPO, then the slim
 -- overview) and the cluster, a unit between the rows or less where the cluster's two rows of pads would not otherwise fit
 -- (the 315 px compact panel); returns the cluster's column edges (addCluster's).
-local function addDeckBody(
-	ctx: Ctx,
-	id: string,
-	x: number,
-	y: number,
-	w: number,
-	h: number,
-	p: Profile,
-	compact: boolean
-): { number }
+local function addDeckBody(ctx: Ctx, id: string, x: number, y: number, w: number, h: number, p: Profile): { number }
 	local m = ctx.m
 	local rowsH = 2 * m.rowH + m.gap
 	local between = math.clamp((h - m.textRowH - rowsH) / 2, 0, m.unit)
@@ -210,9 +195,7 @@ local function addDeckBody(
 		tone = Tone.Value,
 	})
 	local overX = x + timeW + m.gap
-	if compact then
-		overX = addDeckReadings(ctx, id, overX, timeY, m.textRowH, nil) + m.gap
-	end
+	overX = addDeckReadings(ctx, id, overX, timeY, m.textRowH, nil) + m.gap
 	local overH = MixStripConfig.OverviewH
 	put(
 		ctx,
@@ -257,7 +240,7 @@ local function buildTabs(ctx: Ctx, tab: string, panelW: number, panelH: number):
 	if tab == Tab.Mixer then
 		headerH = addMixerHeader(ctx, pad, pad, inner)
 	else
-		headerH = addDeckHeader(ctx, if tab == Tab.DeckA then Deck.A else Deck.B, pad, pad, inner, compact)
+		headerH = addDeckHeader(ctx, if tab == Tab.DeckA then Deck.A else Deck.B, pad, pad, inner)
 	end
 	-- the wave strip under the header on every tab (one slot, one height), a unit between the rows; the body under it ends
 	-- TargetSpacing over the pinned row, so no control (nor the LOAD list over them) crowds PLAY
@@ -271,7 +254,7 @@ local function buildTabs(ctx: Ctx, tab: string, panelW: number, panelH: number):
 		addMixerBody(ctx, pad, bodyY, inner, bodyH, profile)
 	else
 		local id = if tab == Tab.DeckA then Deck.A else Deck.B
-		local edges = addDeckBody(ctx, id, pad, stripFoot, inner, bodyH + m.unit, profile, compact)
+		local edges = addDeckBody(ctx, id, pad, stripFoot, inner, bodyH + m.unit, profile)
 		if ctx.listDeck == id then
 			-- the LOAD list under the strip over the time row and the cluster's first columns: at least List.Width wide, its
 			-- right edge on a column's, so it covers each control under it whole or none of it
