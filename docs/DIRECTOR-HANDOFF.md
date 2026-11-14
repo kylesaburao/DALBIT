@@ -29,6 +29,13 @@ package worktrees (its record lists the removable ones). sky-car's record: d6b69
 
 **dir1's areas (its lines):**
 **Brief 68, the sky car (dir1; builder sky-car, historical).** Items 1-90 in docs/prompts/68-sky-car.md. The turn (Towers graft with BAYS On plus the car template in ServerStorage) is LIVE AND SAVED (turn68_Towers at main 2033e11c8: 19 units exactly as expected, Towers 94,378 to 95,554; DalbitSkyCarTemplate in ServerStorage, 36 unions and 116 parts; sky mask sums 1fbeac90a; the one-minute error check clean); the squash is sky-car-68-final 8530004e4, proved by check.sh on c19dd7eac (191/191). Area file docs/builders/sky-car.md (pause record sky-car-68-record 303eaf79a). Resume: the next-session Play list in brief 68 (items 85 and 90): both bays built with a car on each Home pad; BOARDING with RIDE TO + E and RIDE NOW's cap at desktop and phone; one flight landing LANDED with prompts back; the gate walk; then brief 68's 7 follow-ups (boxOf for the key width, the jump/RUN gate while seat-locked, the onError nit, SkyCarBuild.missing, REDUCE MOTION, the uncaptured HUD states, the bays' own Play).
+**New bug, before the follow-ups** (the user, 2026-11-13): the car's parts come apart in flight on mobile and desktop.
+The likely cause is that the server and each client both pivot the anchored car. The client's relative
+`Model:PivotTo` keeps the stale per-part poses that replication delivers, and only the rig parts are re-placed
+absolutely. The diagnosis, the confirming Play and the fix directions are in `docs/ROADMAP.md` "Queued". It is not yet
+reproduced.
+**New feature request** (the user, 2026-11-13): player-controllable sky cars, separate from the fleet. The user will
+elaborate next session, so the next director asks the user for it before writing a brief (ROADMAP "Queued").
 **Brief 64 item 37** (dir1's hm-ground diagnosis, dir-1's Site turn): LIVE and saved. Next-session Play: two tower feet. Follow-ups: NEEDLE's 0.5 strip at x 1977, Gust's kerb-line slivers, clusters #3 (the dock ramp mouth) and #18 (mid-stadium). New rule: a Towers turn that changes footprints carries the Site.
 **Brief 65 items 7-8** (HANMADANG lighter): LIVE as runtime Kit values (79c10fd7a, then 0186d5f1d pushed with the user's permission, no gate).
 **Brief 61 DJ fixes** (dir1; dj-stadium, historical): on main. Deck JOIN/TAKE prompt afa67a72c; item 198's OPEN DECKS 859f7afbb; DECKS turntable icon 5be04dc6c. Next-session Play: JOIN and TAKE from the platform, OPEN DECKS, the icon on the rail, whether a TAKE button draws when called up (clue: a "not queued" LEAVE; the WORK chip's JOIN DJ LINE always joins the hall's line), ConsoleDeck's reach from the stage edge.
@@ -39,7 +46,8 @@ package worktrees (its record lists the removable ones). sky-car's record: d6b69
 captures are on the next-session Play list.
 
 **Next-session Play list (one Play, the user picks when):** brief 68 items 85 and 90 (car on each pad, BOARDING and
-RIDE NOW caps desktop and phone, one flight, the gate walk, the updraft on the decks), two tower feet (item 37), the DJ
+RIDE NOW caps desktop and phone, one flight, the gate walk, the updraft on the decks; in that flight, log a body
+part's offset from Root under replication lag, per ROADMAP's sky car bug), two tower feet (item 37), the DJ
 items (JOIN/TAKE at HANMADANG, OPEN DECKS, the turntable icon, TAKE button, ConsoleDeck reach).
 
 **Rules written today (all in the docs):** a patch stays a patch; Delivery mode 6-7; a builder lives only in its
