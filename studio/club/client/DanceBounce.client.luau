@@ -175,7 +175,7 @@ local stepped = RunService.Stepped:Connect(function()
 	if v == nil or #dancers == 0 or (calm ~= nil and player:GetAttribute(calm) == true) then
 		return
 	end
-	local heard, why = VenueHeard.read(v)
+	local heard, why = VenueHeard.song(v)
 	if heard == nil then
 		-- ECLIPSE's streams in with its Rig, and its dancers with it
 		if why == VenueHeard.Why.NoAudio and v.id ~= VenueNames.Default then
@@ -186,6 +186,7 @@ local stepped = RunService.Stepped:Connect(function()
 	if not heard.hyped then
 		return
 	end
+	VenueHeard.beat(v, heard)
 	local key, seconds, grid = heard.key, heard.seconds, heard.grid
 	if grid ~= nil then
 		local beats = grid.at(seconds)

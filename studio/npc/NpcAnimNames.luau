@@ -6,9 +6,9 @@
 -- NpcAnimSwitch, the tag by the code that spawns a body. Plain data that requires nothing, so servers, clients and the offline tests
 -- read it alike.
 --   NpcAnimNames.Slot.<s>     -- the slots: Act (a whole-body action: a dance, a DJ loop, a strum, a keeper's work),
---                             -- Over (an upper-body overlay or seated pose), Shot (a one-shot: a react, a drop move,
---                             -- a throw, a bow, a toast, a bite, a sip, a hiccup), Walk (the walk loop's override: a
---                             -- wobble, an umbrella walk), Pose (a looped hold beside the base and Over: a star's
+--                             -- Over (an upper-body overlay or seated pose: a held umbrella, a glass held up), Shot (a
+--                             -- one-shot: a react, a drop move, a throw, a bow, a toast, a bite, a sip, a hiccup), Walk
+--                             -- (the walk loop's override: a wobble, an anchored body's stride along its Path), Pose (a looped hold beside the base and Over: a star's
 --                             -- photo hold or plating; it never stops the gait, as Act does), Path (an anchored body's
 --                             -- walk), Seed (the dancer's lag seed name, a plain string)
 --   NpcAnimNames.SlotAttr.<s> -- the string attribute on the NPC model each slot is published on: Act, Over, Shot,
