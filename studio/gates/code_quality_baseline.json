@@ -1112,6 +1112,7 @@
   "studio/services/ReplicatedStorage/DalbitMix/MixAudioRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ReplicatedStorage/DalbitMix/MixBeat.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ReplicatedStorage/DalbitMix/MixBind.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
+  "studio/services/ReplicatedStorage/DalbitMix/MixBrakeRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ReplicatedStorage/DalbitMix/MixConfig.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ReplicatedStorage/DalbitMix/MixCrate.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/services/ReplicatedStorage/DalbitMix/MixFadeRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
