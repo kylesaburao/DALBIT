@@ -321,7 +321,7 @@ var SkyBays = (function () {
     m.cyl('Brass', bx0 - 0.7, by + 0.8, (bz0 + bz1) / 2, 0.2, bz1 - bz0 - 0.4, 'z');
     [bz0 + 0.6, (bz0 + bz1) / 2, bz1 - 0.6].forEach(function (z) { m.box('Brass', bx0 - 0.7, bx0, by + 0.74, by + 0.86, z - 0.06, z + 0.06); });
     [169.4, 172.3, 175.2].forEach(function (z) { // three stools
-      var sx = bx0 - 2.2;
+      var sx = bx0 - 1.55;
       m.cyl('Black', sx, by + 0.08, z, 1.5, 0.16, 'y'); m.cyl('Black', sx, by + 1.3, z, 0.24, 2.3, 'y'); m.ring('Brass', sx, by + 0.9, z, 0.75, 0.66);
       m.cyl('Brass', sx, by + 2.42, z, 1.5, 0.1, 'y'); m.cyl('CognacLeather', sx, by + 2.67, z, 1.6, 0.4, 'y');
     });
