@@ -29,6 +29,10 @@ end
 -- stand-ins for the Kit values the HUD passes
 local T: GoalsPillRules.Place = { ScreenMargin = 8, ButtonGap = 8 }
 
+test("hide chip: a glass Secondary chip, not the plateless Tertiary", function()
+	expect(GoalsPillRules.HideRole == HudNames.ButtonRole.Secondary, "secondary")
+	expect(GoalsPillRules.HideRole ~= HudNames.ButtonRole.Tertiary, "not tertiary")
+end)
 test("pill: shown whenever it has words (a passing banner or toast never hides it)", function()
 	expect(GoalsPillRules.shown("FIRST NIGHT"), "words")
 	expect(not GoalsPillRules.shown(""), "no words")
