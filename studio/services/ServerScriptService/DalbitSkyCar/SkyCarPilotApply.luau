@@ -11,10 +11,10 @@
 --   Adopt          the fleet car leaves the fleet (SkyCarFleet.release) with its FLY prompts, takes the player car's
 --                  name, Owner and Plate, rests where it stands (SkyCarPilotFlights.hold) and gets the player car's
 --                  prompts and seats (items 5, 7)
---   Replace        held in glue.replacing with its Home pad's point (from the fleet's bays) until no player car stands on
---                  that pad; SkyCarPilotServer's tick then has SkyCarFleet.replace fly a new fleet car in to it, and it
---                  gets its FLY prompts (item 6). A pad the fleet's bays do not name goes to SkyCarFleet.replace at once,
---                  which warns
+--   Replace        held in glue.replacing with its Home pad (from the fleet's bays) and the flight in to it
+--                  (SkyCarPilotPlace.approach) until no player car is on that flight's path; SkyCarPilotServer's tick
+--                  then has SkyCarFleet.replace fly a new fleet car in to it, and it gets its FLY prompts (items 6 and
+--                  68). A pad the fleet's bays do not name goes to SkyCarFleet.replace at once, which warns
 --   SeatPilot      SkyCarPilotBoard.seatPilot (item 29)
 --   SetLock        the car's Locked attribute (item 13)
 --   SetDown        the car held where it is (its pilot cleared) and its prompts off; with nobody aboard, SetDownDone at
@@ -253,23 +253,24 @@ local function flyOff(glue: Glue, car: PilotCar)
 	SkyCarPilotBoard.settle(glue, car)
 end
 
--- item 6: the replacement for a taken fleet car waits in glue.replacing until its Home pad is clear
+-- items 6 and 68: the replacement for a taken fleet car waits in glue.replacing until its approach is clear
 local function holdReplace(glue: Glue, bay: string, pad: string)
-	local home = glue.fleet.state.bays[bay]
-	local at: Vec? = nil
-	if home ~= nil then
-		for _, h in home.homes do
+	local bays = glue.fleet.state.bays[bay]
+	local home: Pad? = nil
+	if bays ~= nil then
+		for _, h in bays.homes do
 			if h.id == pad then
-				at = h.pos
+				home = h
 			end
 		end
 	end
-	if at == nil then
+	if home == nil then
 		-- no such Home pad: SkyCarFleet.replace warns and makes nothing
 		glue.fleet.replace(bay, pad)
 		return
 	end
-	table.insert(glue.replacing, { bay = bay, pad = pad, at = at })
+	local _, plan = SkyCarPilotPlace.approach(home, C)
+	table.insert(glue.replacing, { bay = bay, pad = pad, home = home, plan = plan, car = nil })
 end
 
 -- the car an effect names, or nil (warned) when it is gone

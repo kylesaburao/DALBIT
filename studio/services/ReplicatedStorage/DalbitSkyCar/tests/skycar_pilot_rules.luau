@@ -5,7 +5,8 @@
 -- from anyone; a staff member with VIP given the VIP plate; a seat taken while the car moves, the pilot's seat taken,
 -- or behind LOCK by a stranger (and LOCK keeping out the owner or one on the owner's friend list); stepping out up
 -- high; a player sending another player's car away, staff not asked to confirm, or an owner asked to; and the summon
--- cooldown's countdown off by its Kit.SkyCar.Pilot time or not rounded up to whole seconds. Kit comes in as source
+-- cooldown's countdown off by its Kit.SkyCar.Pilot time or not rounded up to whole seconds; FLY's pill drawn over
+-- RIDE's or overlapping it (item 68), or apart by other than Kit.Display's RowGap past the two rings, at any scale. Kit comes in as source
 -- text with the stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_pilot_rules.luau \
 --       kit studio/npc/tests/kit.luau
@@ -168,6 +169,19 @@ test("the VIP section: Ready, Wait with whole seconds, Locked with GET VIP", fun
 	check(s.summon == Summon.Locked and s.getVip, "neither: locked, GET VIP")
 	s = SkyCarPilotRules.section(NOBODY, P.SummonCooldown, false)
 	check(s.summon == Summon.Locked and s.wait == 0, "neither: locked even with a wait")
+end)
+
+test("flyDrop: FLY's pill stands under RIDE's, the house rings and RowGap between them, at the scale", function()
+	local D = Kit.Display
+	-- stand-in px heights of the two pills: RIDE with a sub-line is the taller
+	local rideH, flyH = 46, 36
+	for _, scale in { 1, 1.5 } do
+		local drop = SkyCarPilotRules.flyDrop(rideH, flyH, D, scale)
+		check(drop < 0, "FLY drawn over RIDE at scale " .. scale)
+		-- the gap between the pills' facing edges, less the rings drawn outside each
+		local gap = -drop - rideH / 2 - flyH / 2 - 2 * D.RingWidth * scale
+		check(math.abs(gap - D.RowGap * scale) < 1e-9, "not a RowGap between the pills at scale " .. scale)
+	end
 end)
 
 -- ---------------------------------------------------------------- totals

@@ -10,13 +10,23 @@
 --     folder is enabled on this client exactly while the server enables it and the local player may fly
 --     (SkyCarPilotRules.access over the Player's VIP and staff attributes) and its car is no other player's
 --     (SkyCarPilotNames.Attr.Owner nil or the local UserId). The server's own Enabled is learned from each change this
---     script did not write; the server checks every press again either way.
+--     script did not write; the server checks every press again either way;
+--   - FLY's place (item 68): FLY and RIDE share each boarding point's Attachment, so each FLY prompt's UIOffset stands
+--     its house pill under RIDE's, RIDE on top (SkyCarPilotRules.flyDrop of the two pills' heights by
+--     HousePromptRules.size at this client's house prompt scale and row floor: HousePromptRules.fit over the screen as
+--     HousePrompts reads it, through HudViewport and SettingsRules.scale; each cap a key cap, Kit.Display.KeyCapSize,
+--     the tallest a cap is; RIDE with a sub-line when a prompt beside FLY has ObjectText). It is set when a FLY prompt is
+--     found, again when any prompt joins a car and when the screen changes (HudViewport.watchCamera and watch).
 -- With no cars' folder or no pilot remote (no pads in the place: the server makes neither) it waits for them and says
 -- nothing; the actions are wired once the remote arrives. Every connection is in this script's scope, a car's or a
 -- prompt's, and ends with it.
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 
+local HousePromptRules = require("../DalbitPlayer/HousePromptRules")
+local HudViewport = require("../DalbitPlayer/HudViewport")
 local Kit = require("../DalbitShared/Kit")
+local SettingsRules = require("../DalbitPlayer/SettingsRules")
 local Scope = require("../DalbitShared/Scope")
 local SkyCarNames = require("./SkyCarNames")
 local SkyCarPilotNames = require("./SkyCarPilotNames")
@@ -97,6 +107,57 @@ local function settleFly(prompt: ProximityPrompt)
 	end
 end
 
+-- a house prompt pill's px height at scale with the row floor minH: a key cap beside the action, over the sub-line
+-- when sub
+local function pillHeight(scale: number, minH: number, sub: boolean): number
+	local D = Kit.Display
+	local _, h = HousePromptRules.size({
+		capW = D.KeyCapSize,
+		capH = D.KeyCapSize,
+		actionW = 0,
+		actionH = D.ChipTextSize,
+		subW = if sub then 0 else nil,
+		subH = if sub then D.LabelTextSize else nil,
+		padLeft = D.RowGap,
+		gap = D.RowGap,
+		padRight = D.PillLargePaddingX,
+		unit = D.Unit,
+		minH = minH,
+		scale = scale,
+	})
+	return h
+end
+
+-- FLY's pill under RIDE's at this client's house prompt scale (SkyCarPilotRules.flyDrop)
+local function placeFly(prompt: ProximityPrompt)
+	local D = Kit.Display
+	local camera = workspace.CurrentCamera
+	local viewH = HudViewport.height(D.ReferenceHeight)
+	local viewW: number = if camera ~= nil then camera.ViewportSize.X else viewH -- no camera yet: a square screen
+	local touch = HudViewport.touch(UserInputService.TouchEnabled)
+	local scale, minH = HousePromptRules.fit(viewW, viewH, touch, SettingsRules.scale(viewH, D), D.LabelTextSize, D)
+	local rideSub = false
+	local at = prompt.Parent
+	if at ~= nil then
+		for _, other in at:GetChildren() do
+			if other ~= prompt and other:IsA("ProximityPrompt") and other.ObjectText ~= "" then
+				rideSub = true
+			end
+		end
+	end
+	local drop = SkyCarPilotRules.flyDrop(pillHeight(scale, minH, rideSub), pillHeight(scale, minH, false), D, scale)
+	local offset = Vector2.new(0, drop)
+	if prompt.UIOffset ~= offset then
+		prompt.UIOffset = offset
+	end
+end
+
+local function placeFlies()
+	for prompt in flies do
+		placeFly(prompt)
+	end
+end
+
 local function settleAll()
 	for prompt in flies do
 		settleFly(prompt)
@@ -111,7 +172,11 @@ local function settleAll()
 end
 
 local function watchPrompt(inst: Instance, carScope: Scope.Scope)
-	if not inst:IsA("ProximityPrompt") or inst.Name ~= PROMPT.Fly then
+	if not inst:IsA("ProximityPrompt") then
+		return
+	end
+	if inst.Name ~= PROMPT.Fly then
+		placeFlies()
 		return
 	end
 	local prompt = inst :: ProximityPrompt
@@ -127,6 +192,7 @@ local function watchPrompt(inst: Instance, carScope: Scope.Scope)
 	carScope:add(prompt.Destroying:Connect(function()
 		flies[prompt] = nil
 	end))
+	placeFly(prompt)
 	settleFly(prompt)
 end
 
@@ -168,6 +234,12 @@ end
 
 for _, name in { NAMES.vip, NAMES.staff } do
 	scope:add(player:GetAttributeChangedSignal(name):Connect(settleAll))
+end
+for _, c in HudViewport.watchCamera(placeFlies) do
+	scope:add(c)
+end
+for _, c in HudViewport.watch(placeFlies) do
+	scope:add(c)
 end
 scope:add(workspace.ChildAdded:Connect(watchFolder))
 local existing = workspace:FindFirstChild(CAR_FOLDER)

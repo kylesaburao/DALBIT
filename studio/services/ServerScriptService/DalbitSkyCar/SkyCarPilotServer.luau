@@ -22,10 +22,13 @@
 -- the player down to Kit.SkyCar.Flight.HeightProbe) and room for the car under open sky (SkyCarPilotProbe.open); the
 -- first that passes. Indoors the beside spots fail open sky, so the same search finds the nearest open spot outside.
 -- The tick (RunService.Heartbeat): ReserveEnd for each car SkyCarPilots.due names, then each scripted flight
--- (SkyCarPilotFlights.tick), then each held fleet replacement (glue.replacing, item 6) whose Home pad is clear of every
--- player car (SkyCarPilotPlace.padClear over the cars' Roots and the template's extents; a car gone is no longer
--- there) handed to SkyCarFleet.replace, the new car given its FLY prompts. A leaving player fires OwnerLeft (item 31) and is forgotten by the probe; a VIP or staff
--- attribute change pushes their Section. A goal's stat goes to ProfileApi.bump (the DalbitProfile owner API).
+-- (SkyCarPilotFlights.tick), then each fleet replacement (glue.replacing, items 6 and 68) against the player cars'
+-- Roots and the template's extents (a car gone is no longer there): one waiting to start is handed to
+-- SkyCarFleet.replace, the new car given its FLY prompts, once its whole approach is clear
+-- (SkyCarPilotPlace.pathClear over SkyCarPilotPlace.corridor of its plan, chords at most the car's longer flat side
+-- apart); one flying is paused (SkyCarFleet.pause) while a player car is on the rest of its flight from where it is
+-- now, resumed once clear, and dropped once it has landed or left the fleet. A leaving player fires OwnerLeft (item 31)
+-- and is forgotten by the probe; a VIP or staff attribute change pushes their Section. A goal's stat goes to ProfileApi.bump (the DalbitProfile owner API).
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotServer. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotServer.luau.
 local Players = game:GetService("Players")
@@ -259,7 +262,7 @@ local function newGlue(fleet: SkyCarFleet.Fleet, remote: RemoteEvent, folder: In
 	return glue
 end
 
--- item 6: each held replacement flies in once no player car stands on its Home pad
+-- items 6 and 68: each replacement starts once no player car is on its approach, and holds while one is on the rest
 local function replaceWhenClear(glue: Glue)
 	local held = glue.replacing
 	if #held == 0 then
@@ -270,14 +273,28 @@ local function replaceWhenClear(glue: Glue)
 		table.insert(cars, vec(car.root.Position))
 	end
 	local size = vec(glue.state.size)
+	local step = math.max(size.x, size.z)
+	local fleet = glue.fleet
+	local t = now()
 	for i = #held, 1, -1 do
 		local r = held[i]
-		if SkyCarPilotPlace.padClear(r.at, cars, size) then
-			table.remove(held, i)
-			local fresh = glue.fleet.replace(r.bay, r.pad)
-			if fresh ~= nil then
-				glue.fleetFly(fresh)
+		local fleetCar = r.car
+		if fleetCar == nil then
+			if SkyCarPilotPlace.pathClear(SkyCarPilotPlace.corridor(r.plan, 0, step), cars, size) then
+				local fresh = fleet.replace(r.bay, r.pad)
+				r.car = fresh
+				if fresh == nil then
+					table.remove(held, i)
+				else
+					glue.fleetFly(fresh)
+				end
 			end
+		elseif fleet.state.byId[fleetCar.id] ~= fleetCar or fleetCar.plan == nil then
+			table.remove(held, i)
+		else
+			local since = math.max(0, t - fleetCar.start)
+			local rest = SkyCarPilotPlace.corridor(fleetCar.plan, since, step)
+			fleet.pause(fleetCar, not SkyCarPilotPlace.pathClear(rest, cars, size))
 		end
 	end
 end

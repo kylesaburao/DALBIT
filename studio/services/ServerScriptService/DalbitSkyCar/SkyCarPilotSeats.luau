@@ -21,7 +21,9 @@
 -- The prompts: FLY a hold of Kit.SkyCar.Pilot.FlyHold on Kit.SkyCar.Pilot.FlyKey and FlyPad (apart from RIDE's key, so
 -- both show), its text Kit.SkyCar.Pilot.Words.Fly; RIDE a press on the engine's key, Kit.SkyCar.Words.Ride; both reach
 -- SkyCarSpots.reach over the car's seats and boarding points, as the fleet's RIDE does. Every client sees FLY; the
--- local SkyCarPilotLink hides it from a player who may not fly, and the server checks every press again.
+-- local SkyCarPilotLink hides it from a player who may not fly and stands its pill under RIDE's (item 68: the two share
+-- each boarding point), and the server checks every press again. A fleet car's RIDE is the fleet's (SkyCarRiders),
+-- destroyed by SkyCarFleet.release before a player car's own is made, so a car carries one RIDE per boarding point.
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotSeats. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotSeats.luau.
 local RunService = game:GetService("RunService")
