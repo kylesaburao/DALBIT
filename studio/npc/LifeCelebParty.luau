@@ -406,24 +406,7 @@ function Visit.gesture(p: Party, name: string, starId: any?, weight: number?)
 	end
 end
 
--- a star's pose track for name, loaded once (nil: no id, or it did not load)
-local function poseTrack(npc: any, name: string): AnimationTrack?
-	local poses: { [string]: AnimationTrack } = npc.poses or {}
-	local missing: { [string]: true } = npc.posesMissing or {}
-	npc.poses, npc.posesMissing = poses, missing
-	local t: AnimationTrack? = poses[name]
-	if t == nil and missing[name] == nil then
-		t = NpcBody.loadTrack(npc.animator, C.Anim[name], Enum.AnimationPriority.Action, true)
-		if t ~= nil then
-			poses[name] = t
-		else
-			missing[name] = true
-		end
-	end
-	return t
-end
-
--- switch on: the star's Pose slot holds name looped (as Visit.pose, below; a pose with no id plays nothing)
+-- the star's Pose slot holds name looped (Visit.pose, below; a pose with no id plays nothing)
 local function poseOn(npc: any, name: string, seconds: number)
 	if seconds <= 0 then
 		npc.poseUntil = nil
@@ -453,30 +436,13 @@ local function poseOn(npc: any, name: string, seconds: number)
 end
 
 -- a star holding a pose (a player's photo, Kit.Celeb.PhotoHold; the chef's plating): name looped over the base for
--- seconds, then off; seconds 0 stops it now. Switch on: on the Pose slot (NpcAnimNames.Slot.Pose), which holds one
--- pose at a time beside the base and the overlay
+-- seconds, then off; seconds 0 stops it now. On the Pose slot (NpcAnimNames.Slot.Pose), which holds one pose at a
+-- time beside the base and the overlay
 function Visit.pose(p: Party, starId: any, name: string, seconds: number)
 	for _, m in p.members do
 		local npc = m.npc
 		if m.star == starId and npc and npc.model.Parent then
-			if NpcAnimSlots.enabled() then
-				poseOn(npc, name, seconds)
-				continue
-			end
-			local t = poseTrack(npc, name)
-			if t ~= nil and seconds <= 0 then
-				npc.poseUntil = nil
-				t:Stop(C.Fade)
-			elseif t ~= nil then
-				local track: AnimationTrack = t
-				track:Play(C.Fade)
-				npc.poseUntil = os.clock() + seconds
-				task.delay(seconds, function()
-					if os.clock() >= (npc.poseUntil or 0) then
-						track:Stop(C.Fade)
-					end
-				end)
-			end
+			poseOn(npc, name, seconds)
 		end
 	end
 end
