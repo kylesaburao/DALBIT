@@ -7,10 +7,17 @@
 --     same CFrame it writes there), at workspace:GetServerTimeNow() - Start;
 --   - otherwise: Root placed at RestAt raised by SkyCarPose's hover, facing RestAt's flat look. Without RestAt the car
 --     stays where the server put it, warned once;
+--   - a flight's steer-round (brief 69 item 17): Root raised by SkyCarSteer.offset at the server clock, from the car's
+--     Steer and SteerAt (read together when SteerAt changes; the ease before the latest kept until the latest starts),
+--     the offset the server's SkyCarSteering poses its own car by;
 --   - piloted (the car's Piloted attribute set, brief 69): Root is never written; physics, driven by the pilot's
---     client (SkyCarPilot), moves it, and the frame's car.cframe is Root's CFrame. The parts below are still set. When
+--     client (SkyCarPilot), moves it, and the frame's car.cframe is Root's CFrame. The parts below are still set, on
+--     every client, from look.flown (SkyCarFlown's reading of Root's AssemblyLinearVelocity, look and SkyCarProbe's
+--     height past the car and its seated characters, with Kit.SkyCar.Flight's thresholds; SkyCarPose's flown targets):
+--     the legs fold down as it lands, the doors open when landed or stopped low, the glows rise with speed. When
 --     Piloted clears the rules above pose Root again, so the server writes RestAt (and a resting State) for the pose
---     the car is left in before it clears the pilot, or the car would snap back to its last rest;
+--     the car is left in before it clears the pilot, or the car would snap back to its last rest; the hover held at 0
+--     while piloted (SkyCarPose) keeps that first rest pose where the car was;
 --   - the car is one assembly on Root (SkyCarBuild.assemble, on the server at spawn): Root is the one part written, its
 --     CFrame set to the frame's pose (when it differs from what Root holds, the server's replicated pose included), and
 --     every other part follows its joint, so no server update can draw the car split;
@@ -40,7 +47,8 @@
 -- once, so the frame's own work allocates no tables; SkyCarPath.pose returns its Pose and Motion records per call (the
 -- pure path's API). A part, rig or joint that is missing (the car's build lacks it), or a rig lacking its attributes, is
 -- left out, warned once per car: that rig or strut stays where its joint holds it.
---   SkyCarMotion.track(model, cfg, lights, now) -> Car?   nil (warned) for a car with no Root
+--   SkyCarMotion.track(model, cfg, lights, now) -> Car?   nil (warned) for a car with no Root; cfg is Kit.SkyCar
+--                                                          (its Flight read for a piloted car's look)
 --   SkyCarMotion.step(car, now)                            the frame's pose and parts; now is the server clock
 --   car.cframe: CFrame       Root's pose this frame (the camera's car frame)
 --   car.levels               the frame's SkyCarPose.Levels (the sound's levels)
@@ -54,15 +62,20 @@
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarMotion. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarMotion.luau.
 local Scope = require("../DalbitShared/Scope")
+local SkyCarFlight = require("./SkyCarFlight")
+local SkyCarFlown = require("./SkyCarFlown")
 local SkyCarNames = require("./SkyCarNames")
 local SkyCarPadLights = require("./SkyCarPadLights")
 local SkyCarPath = require("./SkyCarPath")
 local SkyCarPose = require("./SkyCarPose")
+local SkyCarProbe = require("./SkyCarProbe")
 local SkyCarRig = require("./SkyCarRig")
+local SkyCarSteer = require("./SkyCarSteer")
 local SkyCarTypes = require("./SkyCarTypes")
 local SkyCarVec = require("./SkyCarVec")
 
-type Config = SkyCarTypes.Config
+-- Kit.SkyCar with its Flight: the pure modules' Config, the flight thresholds and the probe's values
+type Config = SkyCarTypes.Config & { Flight: SkyCarFlight.Config & SkyCarProbe.Config }
 type CarState = SkyCarTypes.CarState
 type Pad = SkyCarTypes.Pad
 
@@ -111,6 +124,14 @@ export type Car = {
 	padChosen: boolean,
 	-- a player pilots it (the Piloted attribute set, brief 69): physics moves Root, so the frame never writes it
 	piloted: boolean,
+	-- a piloted car's reading (look.flown while piloted), its probe and the frame's velocity and look, made once
+	flown: SkyCarFlown.Flown,
+	probe: RaycastParams,
+	vel: SkyCarTypes.Vec,
+	facing: SkyCarTypes.Vec,
+	-- the flight's steer-round: the latest ease and the one before it (SkyCarSteer)
+	steer: SkyCarSteer.Ease?,
+	steerPrev: SkyCarSteer.Ease?,
 	warned: { [string]: boolean },
 }
 
@@ -328,6 +349,29 @@ local function replan(car: Car)
 	car.landFrom, car.landTo, car.padChosen = from.Position, to.Position, false
 end
 
+-- the latest steer-round ease from Steer and SteerAt (written in that order), the one it replaces kept until it starts
+local function readSteer(car: Car)
+	local v, at = car.model:GetAttribute(ATTR.Steer), car.model:GetAttribute(ATTR.SteerAt)
+	if typeof(v) ~= "Vector3" or type(at) ~= "number" then
+		car.steer, car.steerPrev = nil, nil
+		return
+	end
+	car.steerPrev, car.steer = car.steer, { at = at, from = v.X, rate = v.Y, to = v.Z }
+end
+
+-- the probe passes the car and every character seated in it
+local function exclude(car: Car)
+	local list: { Instance } = { car.model }
+	for _, seat in car.seats do
+		local occupant = seat.Occupant
+		local character = if occupant ~= nil then occupant.Parent else nil
+		if character ~= nil then
+			table.insert(list, character)
+		end
+	end
+	car.probe.FilterDescendantsInstances = list
+end
+
 local function readState(car: Car)
 	local v = car.model:GetAttribute(ATTR.State)
 	local state: CarState? = if type(v) == "string" then KNOWN[v] else nil
@@ -350,6 +394,9 @@ local function onAttribute(car: Car, name: string)
 		car.look.near = car.model:GetAttribute(ATTR.Near) == true
 	elseif name == ATTR.Piloted then
 		car.piloted = car.model:GetAttribute(ATTR.Piloted) ~= nil
+		car.flown.landed = false
+	elseif name == ATTR.SteerAt then
+		readSteer(car)
 	end
 end
 
@@ -357,6 +404,7 @@ local function followSeats(car: Car, scope: Scope.Scope)
 	for i, seat in car.seats do
 		local function sat()
 			car.look.seated[i] = if seat.Occupant ~= nil then workspace:GetServerTimeNow() else nil
+			exclude(car)
 		end
 		scope:add(seat:GetPropertyChangedSignal(OCCUPANT):Connect(sat))
 		sat()
@@ -405,9 +453,17 @@ function SkyCarMotion.track(model: Model, cfg: Config, lights: SkyCarPadLights.L
 		landTo = nil,
 		padChosen = false,
 		piloted = model:GetAttribute(ATTR.Piloted) ~= nil,
+		flown = SkyCarFlown.new(),
+		probe = SkyCarProbe.params(),
+		vel = SkyCarVec.new(0, 0, 0),
+		facing = SkyCarVec.new(0, 0, 0),
+		steer = nil,
+		steerPrev = nil,
 		warned = {},
 	}
 	readParts(car)
+	exclude(car)
+	readSteer(car)
 	readState(car)
 	replan(car)
 	followSeats(car, scope)
@@ -486,7 +542,8 @@ local function flightPose(car: Car, now: number): CFrame?
 	local pos, look, up = p.pos, p.look, p.up
 	local back = Vector3.new(-look.x, -look.y, -look.z)
 	local upV = Vector3.new(up.x, up.y, up.z)
-	return CFrame.fromMatrix(Vector3.new(pos.x, pos.y, pos.z), upV:Cross(back), upV, back)
+	local lift = SkyCarSteer.offset(car.steer, car.steerPrev, car.start, now, car.cfg)
+	return CFrame.fromMatrix(Vector3.new(pos.x, pos.y + lift, pos.z), upV:Cross(back), upV, back)
 end
 
 -- Root's pose parked: the rest pad's, raised by the hover
@@ -554,11 +611,29 @@ local function updatePad(car: Car)
 	end
 end
 
+-- a piloted car's reading from its Root this frame, into look.flown
+local function readFlown(car: Car)
+	local root = car.root
+	local v, l = root.AssemblyLinearVelocity, root.CFrame.LookVector
+	local vel, facing = car.vel, car.facing
+	vel.x, vel.y, vel.z = v.X, v.Y, v.Z
+	facing.x, facing.y, facing.z = l.X, l.Y, l.Z
+	local flight = car.cfg.Flight
+	SkyCarFlown.read(car.flown, vel, facing, SkyCarProbe.height(car.probe, root, flight), flight)
+	car.look.flown, car.look.motion = car.flown, nil
+end
+
 function SkyCarMotion.step(car: Car, now: number)
 	local look = car.look
 	look.now = now
 	-- the flight's motion first, so the levels follow this frame's phase; the parked pose reads the stepped hover
-	local flight = flightPose(car, now)
+	local flight: CFrame? = nil
+	if car.piloted then
+		readFlown(car)
+	else
+		look.flown = nil
+		flight = flightPose(car, now)
+	end
 	SkyCarPose.step(car.levels, look, car.cfg)
 	local root = car.root
 	if car.piloted then
