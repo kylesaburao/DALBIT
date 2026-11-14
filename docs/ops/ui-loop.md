@@ -149,6 +149,9 @@ Play or test-place move started for it.
   - The script is `studio/gates/hud_overlap.luau` (its header is the contract): paste it into `execute_luau` on the Play
     client with its last line `return check` replaced by `return check("<ScreenGui or path from PlayerGui>", { <skipped
     root names> })`, once per viewport and state, and report its PASS or FAIL lines with that state's captures.
+- World prompts (house-prompt billboards in PlayerGui) may not show in Studio captures: in TestPlace on 2026-11-13 no
+  pill drew, a control included, though the user saw them in play (brief 61 item 202). Prove a prompt with `PromptShown`
+  and its billboard's live properties, and have the user look if a picture is needed; don't spend Plays chasing it.
 - An Opus verifier compares each capture with its board and the house rules (one row per label, margins and padding,
   12 px text, 44 px targets, nothing clipped or overlapping) and the production UI principles (stage 2), and sends the builder numbered fixes.
 - The builder fixes through an implementer; the playtest recaptures only the states that changed.

@@ -1313,3 +1313,6 @@ Item 199's Play and review (mb2, 2026-11-13) raised these. They were asked as qu
      fix it if the console hides it.
 203. **The rail at the full desktop layout:** "I'll widen Studio". The user widens TestPlace's game view to at least
      1200 px for the next Play.
+     - **Item 202 closed** (the user, 2026-11-13: "It shows, I've seen it"). OPEN DECKS draws for the user's own client.
+       In TestPlace, Studio's screen captures showed no house-prompt pill at all, the control included, while
+       PromptShown fired and every billboard property was correct (mb2's probe, playtest a1ff6c157acb8714a).
