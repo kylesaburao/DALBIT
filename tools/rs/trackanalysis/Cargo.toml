@@ -1,0 +1,21 @@
+[package]
+name = "trackanalysis"
+version = "0.1.0"
+description = "Derives each show venue's track analysis from its band log: writes studio/club/client/Show/TrackData.luau and, from the hall's logs, studio/club/client/HallTrackData.luau."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Python's round(x, ndigits) (geom::pymath::round::pyround), for the analysis's rounded numbers.
+geom = { path = "../geom" }
+# Kit's module list and require form, for the Kit chunk the key printers evaluate.
+kit = { path = "../kit" }
+# The constants read from the Luau modules that own them (TrackCodec's alphabet and widths, ShowNames' tables).
+regex = { workspace = true }
+
+[dev-dependencies]
+# The drift test: the ported constants against the Python's text while the Python exists.
+pysource = { path = "../pysource" }
+
+[lints]
+workspace = true

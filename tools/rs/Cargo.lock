@@ -843,6 +843,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "trackanalysis"
+version = "0.1.0"
+dependencies = [
+ "geom",
+ "kit",
+ "pysource",
+ "regex",
+]
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
