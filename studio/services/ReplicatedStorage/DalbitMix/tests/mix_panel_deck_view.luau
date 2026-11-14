@@ -110,13 +110,13 @@ test("words: the LOOP pad carries the shared size", function()
 end)
 
 test(
-	"empty deck: everything but LOAD, TOOLS and BACK is unavailable, on the face and on the page, and a deck with a track keeps all",
+	"empty deck: everything but LOAD and BACK is unavailable, TOOLS too while its page is closed, and a deck with a track keeps all",
 	function()
 		local mine = { [Deck.A] = true, [Deck.B] = true }
 		local empty: MixPanelAccess.Access =
 			{ mode = MixPanelAccess.Mode.Owner, mine = mine, empty = { [Deck.A] = true } }
 		local loaded: MixPanelAccess.Access = { mode = MixPanelAccess.Mode.Owner, mine = mine, empty = {} }
-		local live = { DeckPart.Load, DeckPart.Tools, DeckPart.Back }
+		local live = { DeckPart.Load, DeckPart.Back }
 		local dead: { string } = {
 			DeckPart.Cue,
 			DeckPart.Play,
@@ -132,6 +132,7 @@ test(
 			DeckPart.Key,
 			DeckPart.Quantize,
 		}
+		table.insert(dead, DeckPart.Tools) -- the page cannot open on an empty deck (the board's face frame)
 		for _, pad in MixPanelNames.PadParts do
 			table.insert(dead, pad)
 		end
@@ -155,6 +156,17 @@ test(
 				`{name} on deck B followed deck A's emptiness`
 			)
 		end
+		-- a deck that empties under its open page keeps the TOOLS button that reads BACK live (the board's empty page frame)
+		local paged: MixPanelAccess.Access =
+			{ mode = MixPanelAccess.Mode.Owner, mine = mine, empty = { [Deck.A] = true }, tools = { [Deck.A] = true } }
+		expect(
+			MixPanelAccess.available(MixPanelNames.deck(Deck.A, DeckPart.Tools), paged),
+			"BACK is refused on an empty deck's open page"
+		)
+		expect(
+			not MixPanelAccess.available(MixPanelNames.deck(Deck.A, DeckPart.Cue), paged),
+			"CUE acts on an empty deck's open page"
+		)
 		expect(
 			MixPanelAccess.available(MixPanelNames.deck(Deck.A, DeckPart.Jog), empty),
 			"the jog went with the empty deck"

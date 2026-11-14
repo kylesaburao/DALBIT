@@ -292,17 +292,19 @@ refreshAccess = function()
 	local mine: { [string]: boolean } = {}
 	local current = state
 	local empty: { [string]: boolean } = {}
+	local tools: { [string]: boolean } = {}
 	local key = accessMode() .. tostring(confirm.isOpen())
 	for _, id in Deck.Ids do
 		mine[id] = current ~= nil and current.decks[id].owner == player.UserId
 		empty[id] = current ~= nil and current.decks[id].track == MixNames.Encoding.NoTrack
-		key ..= tostring(mine[id]) .. tostring(empty[id])
+		key ..= tostring(mine[id]) .. tostring(empty[id]) .. tostring(page.tools()[id] == true)
+		tools[id] = page.tools()[id] == true
 	end
 	if key == accessKey then
 		return
 	end
 	accessKey = key
-	access = { mode = accessMode(), mine = mine, empty = empty }
+	access = { mode = accessMode(), mine = mine, empty = empty, tools = tools }
 	asking = confirm.isOpen()
 	if access.mode == MixPanelAccess.Mode.ReadOnly then
 		listDeck, pickerOpen = nil, false -- a read-only panel's lists close (their rows send on their own path)
@@ -760,6 +762,7 @@ relayout = function()
 		GuiService.SelectedObject = nil -- a closed list's row is not left selected
 	end
 	view.layout(result)
+	refreshAccess() -- TOOLS reads the pages now open
 	input.setLayout(result)
 	input.setOpen(open)
 	local keys = result.elements[Element.KeyRow]

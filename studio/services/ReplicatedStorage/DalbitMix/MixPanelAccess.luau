@@ -6,9 +6,9 @@
 --   MixPanelAccess.mode(owns, lineState) -> ModeName   Owner while the player owns a deck; ReadOnly once their handover is
 --       taken (MixNames.LineState.HandingOver: the incoming DJ holds the decks and this player's last song plays out), until the
 --       line clocks them out; else Closed
---   MixPanelAccess.available(name, access) -> boolean   access: { mode, mine (deck id -> the player owns it), empty? (deck id -> it has no track) }. Owner: every
+--   MixPanelAccess.available(name, access) -> boolean   access: { mode, mine (deck id -> the player owns it), empty? (deck id -> it has no track), tools? (deck id -> its TOOLS page is open) }. Owner: every
 --       control but a deck's or its channel strip's when another player owns that deck (a back to back partner's), whose
---       meter still reads; an empty deck refuses the hot cue pads and the controls of MixPanelDeckView.emptyBlocks, and keeps LOAD, TOOLS and BACK; the crossfader, HYPE and the panel's own controls are shared. ReadOnly: only the way out (MORE,
+--       meter still reads; an empty deck refuses the hot cue pads and the controls of MixPanelDeckView.emptyBlocks, and keeps LOAD and BACK, and refuses TOOLS unless its page is already open (the TOOLS button that reads BACK then closes it, and a deck that empties under an open page keeps BACK live); the crossfader, HYPE and the panel's own controls are shared. ReadOnly: only the way out (MORE,
 --       its menu's LEAVE DECKS and the LEAVE confirm), the tabs and the DECKS disc; every other control, the crossfader
 --       included, is shown and does nothing. Closed: nothing
 --   MixPanelAccess.deckWord(id, holder?) -> string   the deck's name row: DECK A, or DECK B JOON while another player
@@ -20,11 +20,16 @@ local MixPanelInputRules = require("./MixPanelInputRules")
 local MixPanelDeckView = require("./MixPanelDeckView")
 local MixPanelNames = require("./MixPanelNames")
 
-local Element, ChannelPart = MixPanelNames.Element, MixPanelNames.ChannelPart
+local Element, ChannelPart, DeckPart = MixPanelNames.Element, MixPanelNames.ChannelPart, MixPanelNames.DeckPart
 local Words, Deck = MixNames.Words, MixNames.Deck
 
 export type ModeName = "Owner" | "ReadOnly" | "Closed"
-export type Access = { mode: ModeName, mine: { [string]: boolean }, empty: { [string]: boolean }? }
+export type Access = {
+	mode: ModeName,
+	mine: { [string]: boolean },
+	empty: { [string]: boolean }?,
+	tools: { [string]: boolean }?,
+}
 
 local Mode = table.freeze({
 	Owner = "Owner" :: ModeName,
@@ -68,8 +73,13 @@ function MixPanelAccess.available(name: string, access: Access): boolean
 	end
 	local deckId = target.deck :: string
 	local empty = access.empty
-	if empty ~= nil and empty[deckId] == true and MixPanelDeckView.emptyBlocks(target.part) then
-		return false -- a deck with no track has nothing for these to act on (its TOOLS page and LOAD stay live)
+	if empty ~= nil and empty[deckId] == true then
+		local tools = access.tools
+		local pageOpen = tools ~= nil and tools[deckId] == true
+		-- a deck with no track has nothing for these to act on, nor a page to open (an open page's BACK and LOAD stay live)
+		if MixPanelDeckView.emptyBlocks(target.part) or (target.part == DeckPart.Tools and not pageOpen) then
+			return false
+		end
 	end
 	return access.mine[deckId] == true or target.part == ChannelPart.Meter
 end

@@ -13,7 +13,7 @@
 --   loopWord(size) -> string                 the LOOP pad's words at a size (MixPanelNames.Words.Loop)
 --   flipFocus(id, open) -> string            the focus after a page opens (JUMP BACK) or closes (the deck's TOOLS)
 --   emptyBlocks(part) -> boolean             whether a deck part is unavailable while its deck has no track: the hot cue
---                                            pads and every control but LOAD, TOOLS and BACK (the jog and tempo are the deck's)
+--                                            pads and every control but LOAD, TOOLS and BACK (the jog and tempo are the deck's; MixPanelAccess also refuses TOOLS while the page is closed)
 -- Types: State, Outcome. Tested by tests/mix_panel_deck_view.luau.
 local MixGridRules = require("./MixGridRules")
 local MixNames = require("./MixNames")
@@ -27,7 +27,8 @@ export type State = {
 }
 export type Outcome = { relayout: boolean, focus: string? }
 
--- the controls an empty deck refuses: the face and the page but for the ways to LOAD and to flip pages
+-- the controls an empty deck refuses: the face and the page but for the ways to LOAD and to leave the page (TOOLS is
+-- refused too while its page is closed: MixPanelAccess)
 local EMPTY_BLOCKS: { [string]: boolean } = {
 	[DeckPart.Cue] = true,
 	[DeckPart.Play] = true,
