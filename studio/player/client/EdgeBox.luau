@@ -25,6 +25,10 @@
 --   EdgeBox.publish(player, frame, attribute) -> { RBXScriptConnection }   publishes `frame`'s box as above
 --   EdgeBox.read(player, attribute, origin) -> Box?   the box in `attribute` relative to `origin` (a GUI's
 --                                                     AbsolutePosition); nil when none is published
+--   EdgeBox.openLeft(player, openAttribute, boxPrefix, decks, origin) -> number?   the left edge, relative to `origin`, of
+--                                                     the open panel the `openAttribute` names, nil while none is open, the
+--                                                     open panel is `decks` (it hides the HUD rather than being cleared) or it
+--                                                     published no box
 --   EdgeBox.meets(a, b) -> boolean                  two boxes in the same px overlap (touching edges don't)
 --   EdgeBox.clearOf(control, box?) -> boolean       a control off the rail (the touch RUN disc) shows: no open panel's
 --                                                     box, or one that doesn't meet it (board-check R3-7: the compact
@@ -80,6 +84,21 @@ function EdgeBox.read(player: Player, attribute: string, origin: Vector2): Box?
 	end
 	local r = value :: Rect
 	return EdgeBox.box(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y, origin.X, origin.Y)
+end
+
+function EdgeBox.openLeft(
+	player: Player,
+	openAttribute: string,
+	boxPrefix: string,
+	decks: string,
+	origin: Vector2
+): number?
+	local open = player:GetAttribute(openAttribute)
+	if type(open) ~= "string" or open == decks then
+		return nil
+	end
+	local box = EdgeBox.read(player, EdgeBox.name(boxPrefix, open), origin)
+	return if box ~= nil then box.x else nil
 end
 
 function EdgeBox.meets(a: Box, b: Box): boolean
