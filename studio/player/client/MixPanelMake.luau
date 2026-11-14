@@ -19,6 +19,7 @@ local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
 local HudText = require("./HudText")
+local MixPanelClientConfig = require("../DalbitMix/MixPanelClientConfig")
 local MixPanelFocus = require("./MixPanelFocus")
 local MixPanelJog = require("./MixPanelJog")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
@@ -48,6 +49,8 @@ export type Piece = {
 	ring: UIStroke?,
 	mark: Frame?,
 	swing: Frame?, -- a knob's clear dial-sized Frame that turns, carrying its mark about the dial's centre
+	ghostSwing: Frame?, -- a knob's second swing, carrying the ghost stem (hidden until MixPanelView.setGhost)
+	ghost: Frame?, -- a knob's ghost stem: the mark's own look at Look.KnobGhostTransparency
 	handle: Frame?,
 	rail: Frame?,
 	label: TextLabel?,
@@ -109,6 +112,18 @@ local function makeKnob(entry: MixPanelLayout.Entry): Piece
 	swing.Active = false
 	swing.Parent = dial
 	mark.Parent = swing
+	local ghostSwing = Instance.new("Frame")
+	ghostSwing.AnchorPoint, ghostSwing.Position, ghostSwing.Size = swing.AnchorPoint, swing.Position, swing.Size
+	ghostSwing.BackgroundTransparency = CLEAR
+	ghostSwing.Active = false
+	ghostSwing.Visible = false
+	ghostSwing.Parent = dial
+	local ghost = Instance.new("Frame")
+	ghost.BackgroundColor3 = HudLook.color(Name.Led)
+	ghost.BackgroundTransparency = HudLook.number(MixPanelClientConfig.Look.KnobGhostTransparency)
+	ghost.BorderSizePixel = 0
+	ghost.Active = false
+	ghost.Parent = ghostSwing
 	-- the centre-click mark over the dial (an EQ or filter knob's; MixPanelInk.knob), shown by showValue
 	local click = Instance.new("Frame")
 	click.BackgroundColor3 = HudLook.color(Name.Led)
@@ -120,7 +135,16 @@ local function makeKnob(entry: MixPanelLayout.Entry): Piece
 	local label =
 		HudText.new("TextLabel", frame, { text = entry.text, size = HudText.Size.Label, role = HudText.Role.Secondary })
 	label.TextXAlignment = Enum.TextXAlignment.Center
-	return { frame = frame, ring = ring, mark = mark :: Frame, swing = swing, label = label, click = click }
+	return {
+		frame = frame,
+		ring = ring,
+		mark = mark :: Frame,
+		swing = swing,
+		ghostSwing = ghostSwing,
+		ghost = ghost,
+		label = label,
+		click = click,
+	}
 end
 
 local function makeFader(): Piece

@@ -24,6 +24,8 @@
 --     view.value(name)            the value shown on a knob or fader (0..1); before the state gives one, its default
 --                                 (MixPanelPieces.defaultValue)
 --     view.setValue(name, v)      a knob or fader's shown value (the DJ's drag)
+--     view.setGhost(name, v?)     a knob's ghost stem (its mark's look, dimmed) pointing at value v, or hidden for nil
+--     view.dial(name) -> Frame?   a knob's dial frame (its centre and radius are where a pointer aims)
 --     view.holdPad(name, on, touch)  a hot cue pad or HYPE pressed or let go (MixPanelInput): a held recall and HYPE are
 --                                 tinted (MixPanelInk.button), and a touch
 --                                 long press that would clear runs the pad's clear line (MixPanelPads)
@@ -96,6 +98,8 @@ export type View = {
 	render: (MixState.MixState?, number, Extras) -> (),
 	value: (string) -> number,
 	setValue: (string, number) -> (),
+	setGhost: (string, number?) -> (),
+	dial: (string) -> Frame?,
 	setFocus: (string?, MixJogRules.Side?) -> (),
 	holdPad: (string, boolean, boolean) -> (),
 	setAccess: ((string) -> boolean) -> (),
@@ -130,6 +134,11 @@ function MixPanelView.display(): MixPanelLayout.Display
 		MaxScale = HudLook.number(Name.MaxScale),
 		Led = HudLook.color(Name.Led),
 	}
+end
+
+-- a knob's stem turns (v - the centre) x the sweep from the top: the mark and its ghost share it
+local function swingRotation(v: number): number
+	return (v - HALF) * MixPanelClientConfig.Look.KnobSweepDegrees
 end
 
 local function clock(seconds: number): string
@@ -384,6 +393,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		local marks =
 			MixPanelPieces.knobMark(parts.dial.w, { ring = HudLook.number(Name.RingWidth), unit = unit, scale = scale })
 		rect(piece.mark :: Frame, marks.mark)
+		if piece.ghost ~= nil then
+			rect(piece.ghost, marks.mark)
+		end
 		local click = piece.click
 		if click ~= nil then
 			rect(click, marks.click)
@@ -446,10 +458,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			v = MixPanelPieces.defaultValue(name) -- before the state gives one: the control's own default, never 0
 		end
 		if entry.kind == Kind.Knob and piece.swing ~= nil then
-			local sweep = MixPanelClientConfig.Look.KnobSweepDegrees
 			local dial = piece.frame:FindFirstChild(PIECE_CHILD.Dial) :: Frame
 			local swing = piece.swing :: Frame
-			swing.Rotation = (v - HALF) * sweep
+			swing.Rotation = swingRotation(v)
 			dial.Rotation = 0
 			-- the ring lit off centre, the centre-click mark lit at centre (MixPanelInk.knob)
 			local knob = MixPanelInk.knob(name, v)
@@ -746,6 +757,25 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		showValue(name)
 	end
 
+	local function setGhost(name: string, v: number?)
+		local piece = pieces[name]
+		if piece == nil or piece.ghostSwing == nil then
+			return
+		end
+		piece.ghostSwing.Visible = v ~= nil
+		if v ~= nil then
+			piece.ghostSwing.Rotation = swingRotation(v)
+		end
+	end
+
+	local function dial(name: string): Frame?
+		local piece = pieces[name]
+		if piece == nil or piece.swing == nil then
+			return nil
+		end
+		return piece.frame:FindFirstChild(PIECE_CHILD.Dial) :: Frame?
+	end
+
 	local function setFocus(name: string?, side: MixJogRules.Side?)
 		local before = focused
 		focused = name
@@ -821,6 +851,8 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			return v
 		end,
 		setValue = setValue,
+		setGhost = setGhost,
+		dial = dial,
 		setFocus = setFocus,
 		holdPad = holdPad,
 		setAccess = setAccess,
