@@ -26,6 +26,9 @@
 --     through, a car parked on the deck under the glide or far off holding it forever; a
 --     descending replacement held for a car behind it on the glide, or let down onto a car on its pad; a paused
 --     flight's pose moving while paused, or jumping or restarting on resume (SkyCarFleet.pause's Start shift);
+--   - item 69's goal events: Flew or Touchdown dropped as too soon, or another verb let past the limiter; a burst of
+--     one car's events queued as repeats, its rooftop or its most passengers lost in the merge, another car's events
+--     merged into it, or the caller's record changed;
 --   - item 59's prompts: FLY and RIDE left off once a sink rests the car, or once its flight is refused or dropped (the
 --     pilot retaking it mid-sink), or shown while a scripted flight is under way or the car is leaving.
 -- Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
@@ -456,6 +459,40 @@ test("heldStart: a paused flight keeps its pose while paused and goes on from it
 		"the resumed flight is not the rest of the same flight"
 	)
 end)
+
+test("goal events: Flew and Touchdown kept past the gap, every other verb limited", function()
+	check(
+		SkyCarPilotCheck.kept(VERB.Flew) and SkyCarPilotCheck.kept(VERB.Touchdown),
+		"a goal event dropped as too soon"
+	)
+	for _, v in { VERB.Summon, VERB.SendAway, VERB.Lock, VERB.Unlock, VERB.Exit, VERB.Section, VERB.Rows } do
+		check(not SkyCarPilotCheck.kept(v), v .. " let past the limiter")
+	end
+end)
+
+test(
+	"enqueue: a burst of one car's goal events merges into one, losing no goal; another car's waits its turn",
+	function()
+		local queue: { SkyCarPilotCheck.Event } = {}
+		-- land on the street, bounce, land on a roof inside the gap, then EXIT: each checked when it arrived
+		SkyCarPilotCheck.enqueue(queue, { owner = 7, car = 1, riders = 0, roof = false })
+		SkyCarPilotCheck.enqueue(queue, { owner = 7, car = 1, riders = 0, roof = true })
+		SkyCarPilotCheck.enqueue(queue, { owner = 7, car = 1, riders = 0, roof = false })
+		check(#queue == 1, "one car's burst queued as repeats (a goal counted twice)")
+		check(queue[1].roof, "the rooftop landing inside the gap lost")
+		local flew: { SkyCarPilotCheck.Event } = {}
+		SkyCarPilotCheck.enqueue(flew, { owner = 7, car = 1, riders = 5, roof = false })
+		SkyCarPilotCheck.enqueue(flew, { owner = 7, car = 1, riders = 2, roof = false })
+		check(flew[1].riders == 5, "CARRY FIVE FRIENDS lost to a later Flew with fewer aboard")
+		SkyCarPilotCheck.enqueue(flew, { owner = 7, car = 2, riders = 1, roof = false })
+		check(#flew == 2 and flew[2].car == 2, "another car's event merged into the first car's")
+		local event = { owner = 7, car = 3, riders = 1, roof = false }
+		local mine: { SkyCarPilotCheck.Event } = {}
+		SkyCarPilotCheck.enqueue(mine, event)
+		SkyCarPilotCheck.enqueue(mine, { owner = 7, car = 3, riders = 4, roof = true })
+		check(event.riders == 1 and not event.roof, "the caller's event changed by a later merge")
+	end
+)
 
 test("promptsOn: FLY and RIDE live exactly while no scripted flight runs and the car is not leaving", function()
 	check(SkyCarPilotCheck.promptsOn(false, false), "the prompts left off once the sink rests or its flight drops")
