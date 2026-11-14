@@ -6280,6 +6280,8 @@ Kit.ClubLife = {
 	PairRate = { event = 2, normal = 0.25 }, -- pairs a minute across the floor: about two a minute in the event, one
 	                            -- every four minutes or so on a normal night (the user: mostly in event mode)
 	PairBeats = 16,             -- the track's beats a pair lasts: four bars of 4/4
+	PairTurn = 0.5,             -- seconds a pair's turn to face each other takes at FaceResponsiveness: with the clients
+	                            -- playing the NPCs (Kit.Npc.ClientAnim) the pair's move starts on its first loop after it
 	-- the glowsticks, gear held over any dance (brief 18 item 27): a Neon stick in each hand (ClubDance.sticks), for
 	-- the crowd's dancers drawn at a stint's start and for a player who toggles them on (Kit.Emotes.RemoteSticks)
 	StickName = "Glowstick",    -- each stick part's name in the character
