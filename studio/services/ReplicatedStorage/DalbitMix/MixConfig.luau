@@ -328,8 +328,8 @@ local MixConfig: MixConfig = {
 		JumpSeconds = 1.5, -- a gap over this is a jump (a hot cue, a load), not a drag: it snaps
 		ChopVolumeShare = 0.4, -- a chop plays this share of OneShotVolume
 		OneShotVolume = 0.8,
-		BackspinAssetId = nil,
-		ChopAssetId = nil,
+		BackspinAssetId = 78686973939594,
+		ChopAssetId = 82213595634202,
 	}),
 	Keys = table.freeze({
 		Deck = DECK_KEYS,

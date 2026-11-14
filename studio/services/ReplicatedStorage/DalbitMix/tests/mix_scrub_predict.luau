@@ -74,7 +74,7 @@ test(
 )
 
 test(
-	"the one-shot is nil for None, an unknown kind and a kind with no asset id, so no sound is no error (the ids wait for the upload)",
+	"the one-shot is nil for None, an unknown kind and a kind with no asset id, so no sound is no error",
 	function()
 		expect(MixScrubPredict.shot(Kind.None, nil) == nil and MixScrubPredict.shot("Nonsense", nil) == nil)
 		expect(MixScrubPredict.shot(Kind.Backspin, nil) == nil or MixConfig.Scrub.BackspinAssetId ~= nil)
