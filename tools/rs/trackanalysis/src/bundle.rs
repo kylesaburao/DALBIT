@@ -57,8 +57,12 @@ fn run(repo: &Path, printer: &Printer) -> Result<String> {
     let Ok(test_rel) = test_abs.strip_prefix(repo) else {
         return err(format!("{} is not inside the repo {}", printer.test, repo.display()));
     };
-    let text = luaubundle::bundle_text(repo, &luaubundle::source::read(&test_abs).map_err(bundle_error)?, &printer.sources)
-        .map_err(bundle_error)?;
+    let text = luaubundle::bundle_text(
+        repo,
+        &luaubundle::source::read(&test_abs).map_err(bundle_error)?,
+        &printer.sources,
+    )
+    .map_err(bundle_error)?;
     let root = TempDir::new(TEMP_PREFIX).map_err(bundle_error)?;
     let bundle = luaubundle::mirror(repo, root.path(), test_rel).map_err(bundle_error)?;
     fs::write(&bundle, text).map_err(|e| crate::error::Error(format!("{}: {e}", bundle.display())))?;
