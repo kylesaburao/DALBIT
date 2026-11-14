@@ -27,7 +27,7 @@
 --   Scrub       ChopSpeed, BackspinSpeed, ToleranceSeconds, FollowPerSecond, JumpSeconds, ChopVolumeShare, OneShotVolume, BackspinAssetId, ChopAssetId
 --   Keys        the key table: Deck (per deck, by verb), Crossfader (Left, Right, TapTravel, HoldSeconds), FineScale
 --   Input       KnobPixels, TouchTarget, TabsBelowHeight, StickSeconds
---   Wave        WindowSeconds, WindowBars, PlayheadShare, OverviewBars, StateHz, CurveHopSeconds, Colors (Low, Mid; RGB 0..255)
+--   Wave        WindowSeconds, PlayheadShare, OverviewBars, StateHz, Colors (Low, Mid; RGB 0..255)
 --   Judge       SampleSeconds, HoldSeconds, Tempo/Beats/Phrase/Bass/Silence/Length (the clean measures), Smooth (the looser ones), Cut
 --   Rating      ShowSeconds; Set: GreatCleanBlends
 --   Crowd       RadiusStuds, StaggerSeconds
@@ -132,11 +132,9 @@ export type MixConfig = {
 	},
 	Wave: {
 		WindowSeconds: number,
-		WindowBars: number,
 		PlayheadShare: number,
 		OverviewBars: number,
 		StateHz: number,
-		CurveHopSeconds: number,
 		Colors: { Low: Rgb, Mid: Rgb },
 	},
 	Judge: {
@@ -384,11 +382,9 @@ local MixConfig: MixConfig = {
 	}),
 	Wave = table.freeze({
 		WindowSeconds = 16,
-		WindowBars = 64,
 		PlayheadShare = 1 / 3, -- the playhead a third of the way in
 		OverviewBars = 128,
 		StateHz = CONTROL_HZ, -- deck state drives the waveform at 10 Hz
-		CurveHopSeconds = 0.25, -- the hall analysis's curve spacing
 		-- the DJ waveforms' three bands (the user, brief 61 item 116): LOW #3D7BFF, MID #F2A43A; HIGH is the house Led
 		-- (Kit.Display.Led), passed in by the caller so no colour is copied here
 		Colors = table.freeze({

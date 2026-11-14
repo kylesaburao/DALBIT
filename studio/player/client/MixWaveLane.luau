@@ -11,7 +11,8 @@
 --                                    marks take the lane's bottom
 --   MixWaveLane.style(lane, profile, scale)   the lines' and marks' lengths and the bridge's height for a profile and the
 --                                    panel's scale (a change redraws the lines)
---   MixWaveLane.load(lane, track, duration)   a track's waveform and lines, or none (nil): the lane is then empty
+--   MixWaveLane.load(lane, track, duration)   a track's waveform and lines, or none (nil): the lane is then empty; the bar pool
+--                                    grows (never shrinks) to the widest window at the track's own hop
 --   MixWaveLane.show(lane, state)             the ring, the paused fade and whether the strip shows, for a MixStripState.Lane
 --   MixWaveLane.scroll(lane, pos, speed)      the strip to the deck's position at the axis speed (MixStripAxis); bars and lines
 --                                    are drawn as they enter the window, none is written while the window holds
@@ -99,12 +100,12 @@ local function rgbColor(rgb: MixConfig.Rgb): Color3
 end
 
 local function emptyProfile(): MixWaveRules.Profile
-	return { count = 0, peak = 0, rms = {}, low = {}, mid = {}, high = {} }
+	return { hop = 0, count = 0, peak = 0, rms = {}, low = {}, mid = {}, high = {} }
 end
 
-local function segmentPool(parent: Frame, colour: Color3, layer: number, count: number): { Frame }
-	local pool = {}
-	for i = 1, count do
+-- Grows a pool of bar segments to `count` frames (never shrinks); the new ones are hidden.
+local function growPool(pool: { Frame }, parent: Frame, colour: Color3, layer: number, count: number): { Frame }
+	for i = #pool + 1, count do
 		local segment = newFrame(parent, colour, OPAQUE)
 		segment.AnchorPoint = Vector2.new(0, HALF)
 		segment.ZIndex = layer
@@ -189,7 +190,6 @@ function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 	table.insert(make.created, wave)
 	table.insert(make.created, bars)
 	table.insert(make.created, scrolling)
-	local pool = MixStripAxis.poolBins()
 	local seamAnchor = if outerBottom then 0 else FULL
 	local lane: Lane = {
 		frame = frame,
@@ -204,9 +204,9 @@ function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 		make = make,
 		marksOf = MixWaveMarks.new(scrolling, make.created, Layer.Marks, outerBottom),
 		segments = {
-			low = segmentPool(bars, rgbColor(make.colors.Low), Layer.Low, pool),
-			mid = segmentPool(bars, rgbColor(make.colors.Mid), Layer.Mid, pool),
-			high = segmentPool(bars, rgbColor(make.colors.High), Layer.High, pool),
+			low = {},
+			mid = {},
+			high = {},
 		},
 		ticks = linePool(bars, Look.MaxMarks, Line.Width, make.led, seamAnchor),
 		phrases = linePool(bars, Look.MaxPhraseMarks, Line.Phrase, make.led, 0),
@@ -224,7 +224,7 @@ function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 		tickLast = 0,
 		phraseFirst = 1,
 		phraseLast = 0,
-		pool = pool,
+		pool = 0, -- the bins each segment pool holds: grown by load to the track's hop (MixStripAxis.poolBins)
 	}
 	playhead(clip, make.led, make.created)
 	if outerBottom then
@@ -258,7 +258,7 @@ local function drawBin(lane: Lane, bin: number)
 		setVisible(high, false)
 		return
 	end
-	local seconds = MixWaveRules.barSeconds()
+	local seconds = lane.profile.hop
 	local x, width = bin * seconds / lane.duration, seconds * Look.BarFill / lane.duration
 	low.Position, low.Size = UDim2.fromScale(x, HALF), UDim2.fromScale(width, lowH)
 	mid.Position, mid.Size = UDim2.fromScale(x, HALF), UDim2.fromScale(width, midH)
@@ -340,6 +340,7 @@ function MixWaveLane.scroll(lane: Lane, pos: number, speed: number)
 	if track == nil then
 		return
 	end
+	local hop = lane.profile.hop
 	local from, to = MixStripAxis.window(pos, speed)
 	local size = MixStripAxis.stripSize(lane.duration, speed)
 	if size ~= lane.size then
@@ -349,7 +350,10 @@ function MixWaveLane.scroll(lane: Lane, pos: number, speed: number)
 	end
 	local place = UDim2.fromScale(MixStripAxis.stripOffset(pos, speed), 0)
 	lane.bars.Position, lane.scrolling.Position = place, place
-	local lo, hi = MixStripAxis.binRange(from, to)
+	local lo, hi = 0, -1 -- a track with no rms curve has no bars
+	if hop > 0 then
+		lo, hi = MixStripAxis.binRange(from, to, hop)
+	end
 	if lo ~= lane.lo or hi ~= lane.hi then
 		local drawFrom, drawTo = MixWaveRules.enterRange(lane.lo, lane.hi, lo, hi)
 		for bin = drawFrom, drawTo do
@@ -388,6 +392,22 @@ local function clear(lane: Lane)
 	end
 end
 
+-- Holds enough bar segments for the widest window at the track's hop; the pool only grows, so a finer track allocates once.
+local function growBars(lane: Lane, hop: number)
+	if hop <= 0 then
+		return
+	end
+	local need = MixStripAxis.poolBins(hop)
+	if need <= lane.pool then
+		return
+	end
+	local segments = lane.segments
+	growPool(segments.low, lane.bars, rgbColor(lane.make.colors.Low), Layer.Low, need)
+	growPool(segments.mid, lane.bars, rgbColor(lane.make.colors.Mid), Layer.Mid, need)
+	growPool(segments.high, lane.bars, rgbColor(lane.make.colors.High), Layer.High, need)
+	lane.pool = need
+end
+
 function MixWaveLane.load(lane: Lane, track: MixBeat.Track?, duration: number)
 	clear(lane)
 	if track == nil then
@@ -395,6 +415,7 @@ function MixWaveLane.load(lane: Lane, track: MixBeat.Track?, duration: number)
 	end
 	lane.track, lane.duration = track, duration
 	lane.profile = MixWaveRules.profile(track, duration)
+	growBars(lane, lane.profile.hop)
 	lane.phraseStarts = MixBeat.phraseStarts(track, Line.PhraseBeats)
 end
 

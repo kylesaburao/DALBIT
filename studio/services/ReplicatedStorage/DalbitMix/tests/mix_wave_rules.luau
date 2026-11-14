@@ -45,20 +45,28 @@ local SPACING = 0.5
 local BEATS = 400
 local DURATION = (BEATS - 1) * SPACING
 
-local function flat(value: number): MixBeat.Curve
-	return { hop = Wave.CurveHopSeconds, start = 0, values = table.create(BEATS * 2 + 2, value) }
+local HOP = 0.25 -- the synthetic tracks' curve hop unless a test names another
+local function flat(value: number, hop: number): MixBeat.Curve
+	return { hop = hop, start = 0, values = table.create(math.ceil(DURATION / hop) + 2, value) }
 end
-local function trackOf(rms: number, bass: number, mid: number, high: number, offset: number?): MixBeat.Track
+local function trackOf(
+	rms: number,
+	bass: number,
+	mid: number,
+	high: number,
+	offset: number?,
+	hop: number?
+): MixBeat.Track
 	local beats = {}
 	for i = 1, BEATS do
 		beats[i] = (i - 1) * SPACING + (offset or 0)
 	end
 	return MixBeat.track(
 		{ beats = beats, firstBeat = 0, phrases = { 0 } },
-		flat(rms),
-		flat(bass),
-		flat(mid),
-		flat(high)
+		flat(rms, hop or HOP),
+		flat(bass, hop or HOP),
+		flat(mid, hop or HOP),
+		flat(high, hop or HOP)
 	)
 end
 
@@ -111,6 +119,30 @@ test("on a real track the bars use the lane: the loudest fills it and the mean i
 		expect(near(tallest, 1, 1e-9), key .. " the loudest bar does not fill the lane")
 		expect(sum / profile.count > 0.5, key .. " the bars are a sliver of the lane: " .. sum / profile.count)
 	end
+end)
+
+test("the bars follow the curve's own hop: a 0.125 s curve draws 128 bars a window and the pool covers them", function()
+	local fastest = 1 + MixConfig.Tempo.Range + MixConfig.Nudge.Bend
+	for _, hop in { 0.25, 0.125 } do
+		local profile = MixWaveRules.profile(trackOf(0.4, 0.5, 0.3, 0.2, nil, hop), DURATION)
+		expect(profile.hop == hop, `profile hop {profile.hop} is not the curve's {hop}`)
+		expect(profile.count == math.ceil(DURATION / hop), `{hop} s curve: bin count {profile.count}`)
+		local from, to = MixStripAxis.window(100, 1)
+		local lo, hi = MixStripAxis.binRange(from, to, hop)
+		expect(hi - lo == Wave.WindowSeconds / hop, `{hop} s curve: {hi - lo + 1} bars in a window`)
+		from, to = MixStripAxis.window(100, fastest)
+		lo, hi = MixStripAxis.binRange(from, to, hop)
+		expect(hi - lo + 1 <= MixStripAxis.poolBins(hop), `{hop} s curve: the pool is short at the fastest speed`)
+	end
+	expect(Wave.WindowSeconds / 0.125 == 128, "a 0.125 s hop is not 128 bars a 16 s window")
+	expect(MixStripAxis.poolBins(0.125) >= math.ceil(128 * fastest), "the fine pool is below 128 x the fastest speed")
+end)
+
+test("a track with no rms curve has no bins", function()
+	local track = trackOf(0.4, 0.5, 0.3, 0.2)
+	track.curves.rms = nil
+	local profile = MixWaveRules.profile(track, DURATION)
+	expect(profile.count == 0 and profile.hop == 0, "bins without an rms curve")
 end)
 
 test("a silent bin draws no bar, not a divide by zero", function()
@@ -227,7 +259,7 @@ test(
 			moved += frameMoved
 			first, last = f, l
 			expect(poolMatches(visible, first, last), `frame {frame}: the shown ticks are not the window's beats`)
-			local newLo, newHi = MixStripAxis.binRange(ws, ws + Wave.WindowSeconds)
+			local newLo, newHi = MixStripAxis.binRange(ws, ws + Wave.WindowSeconds, HOP)
 			local from, to = MixWaveRules.enterRange(lo, hi, newLo, newHi)
 			bins += math.max(to - from + 1, 0)
 			lo, hi = newLo, newHi
@@ -236,7 +268,7 @@ test(
 		local fill = math.floor(Wave.WindowSeconds / SPACING) + 1
 		expect(flips <= moved, `{flips} tick flips for {moved} ticks entering or leaving`)
 		expect(flips <= fill + 2 * seconds / SPACING + 2, `{flips} tick flips in {seconds} s`)
-		local binBound = Wave.WindowBars + 1 + seconds / MixWaveRules.barSeconds() + 1
+		local binBound = Wave.WindowSeconds / HOP + 1 + seconds / HOP + 1
 		expect(bins <= binBound, `{bins} bars drawn in {seconds} s, over {binBound}`)
 	end
 )
@@ -284,7 +316,8 @@ test("every real track's profile is finite and in range, with an overview of the
 		local curves = analysis.curves
 		local track = MixBeat.track(analysis, curves.rms, curves.bass, curves.mid, curves.high)
 		local profile = MixWaveRules.profile(track, analysis.duration)
-		expect(profile.count == math.ceil(analysis.duration / Wave.CurveHopSeconds), key .. " bin count")
+		expect(profile.hop == curves.rms.hop, key .. " bins are not the rms curve's hop")
+		expect(profile.count == math.ceil(analysis.duration / curves.rms.hop), key .. " bin count")
 		for i = 1, profile.count do
 			local sum = profile.low[i] + profile.mid[i] + profile.high[i]
 			expect(profile.rms[i] >= 0 and profile.rms[i] <= 1, key .. " rms out of range at " .. i)

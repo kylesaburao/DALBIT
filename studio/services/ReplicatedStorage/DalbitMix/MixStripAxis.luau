@@ -1,6 +1,5 @@
 --!strict
--- MixStripAxis: the wave strip's time axis, pure (values passed in, no Roblox API; requires MixBeat, MixConfig, MixStripConfig
--- and MixWaveRules). Both lanes show MixConfig.Wave.WindowSeconds of played time across their width with the playhead
+-- MixStripAxis: the wave strip's time axis, pure (values passed in, no Roblox API; requires MixBeat, MixConfig, MixStripConfig). Both lanes show MixConfig.Wave.WindowSeconds of played time across their width with the playhead
 -- MixConfig.Wave.PlayheadShare in, so a deck playing faster shows fewer song seconds in the same width. Two synced decks
 -- therefore draw their beat lines the same distance apart and a beat of each on one x when their phase is 0, whatever their
 -- tracks' own tempos (the boards' aligned beats across the seam). A song time sits at x = PlayheadShare + (time - pos) /
@@ -11,14 +10,14 @@
 --   stripOffset(pos, speed)      the scrolling strip's Position.X scale: the strip is stripSize of the lane wide
 --   stripSize(duration, speed)   the strip's Size.X scale
 --   laneShare(time, pos, speed)  the share of the lane's width a song time sits at
---   binRange(from, to)           (lo, hi): the first and last waveform bin the window touches
---   poolBins()                   the bins a pool must hold for the widest window (the fastest speed)
+--   binRange(from, to, hop)      (lo, hi): the first and last waveform bin (a bin is hop song seconds, MixWaveRules.Profile.hop) the
+--                                window touches
+--   poolBins(hop)                the bins a pool must hold for the widest window (the fastest speed) at that hop
 --   lineKind(grid, time)         a beat line's kind at the beat time: Kind.Phrase, Kind.Bar or Kind.Beat
 -- Types: none. Tested by tests/mix_strip_axis.luau.
 local MixBeat = require("./MixBeat")
 local MixConfig = require("./MixConfig")
 local MixStripConfig = require("./MixStripConfig")
-local MixWaveRules = require("./MixWaveRules")
 
 local Wave = MixConfig.Wave
 local Line = MixStripConfig.Line
@@ -57,13 +56,12 @@ function MixStripAxis.laneShare(time: number, pos: number, speed: number): numbe
 	return Wave.PlayheadShare + (time - pos) / MixStripAxis.span(speed)
 end
 
-function MixStripAxis.binRange(from: number, to: number): (number, number)
-	local seconds = MixWaveRules.barSeconds()
-	return math.floor(from / seconds), math.floor(to / seconds)
+function MixStripAxis.binRange(from: number, to: number, hop: number): (number, number)
+	return math.floor(from / hop), math.floor(to / hop)
 end
 
-function MixStripAxis.poolBins(): number
-	return math.ceil(Wave.WindowBars * FASTEST) + POOL_SLACK
+function MixStripAxis.poolBins(hop: number): number
+	return math.ceil(Wave.WindowSeconds / hop * FASTEST) + POOL_SLACK
 end
 
 -- The beat number is a whole number at a beat's own time; the phrase position counts from the phrase grid.
