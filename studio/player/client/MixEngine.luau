@@ -19,7 +19,8 @@
 -- CapEndsAt (names.line). Every reader of the DJ's mix (the panel, its input's verb choice, MixWave through the panel, the hall's
 -- lights, the venue rig's on-air source) reads the merged state through this API. The rules are MixAudioRules (pure); this
 -- module is the Roblox glue: it applies them on each burst, on each local press or value and on a Listener.CheckSeconds tick
--- that lives as long as the scope. The chain sits in a local Folder under SoundService; nothing here replicates.
+-- that lives as long as the scope, and on a MixConfig.Brake.StepSeconds step while a deck winds down or spins up (a BRAKE and the PLAY
+-- after it). The chain sits in a local Folder under SoundService; nothing here replicates.
 --   MixEngine.start(scope)                  follow the bound venue (MixBound.watch) and its Configuration for the scope's life
 --   MixEngine.setHeadphone(deck, on, level) PHONES for a deck, local to this client: it is heard only while this player
 --                                           owns the deck and it is on, as a branch from the shifter's output (after the
@@ -506,7 +507,23 @@ function MixEngine.start(scope: Scope.Scope)
 		-- the micro-fades' frame step (MixDeckFade): connected while a ramp runs or a stop waits on one
 		local fadeBeat: RBXScriptConnection? = nil
 		local stepFades: () -> ()
-		local function apply()
+		local alive = true
+		local stepping = false
+		local apply: () -> ()
+		-- while a deck winds down or spins up its rate follows the ramp, so apply runs each Brake.StepSeconds until none does
+		local function stepWhileRamping(ramping: boolean)
+			if not ramping or stepping then
+				return
+			end
+			stepping = true
+			task.delay(MixConfig.Brake.StepSeconds, function()
+				stepping = false
+				if alive then
+					apply()
+				end
+			end)
+		end
+		function apply()
 			route()
 			local durations: { [string]: number } = {}
 			for id, chain in chains do
@@ -522,9 +539,11 @@ function MixEngine.start(scope: Scope.Scope)
 			if targets == nil or state == nil then
 				return
 			end
+			local ramping = false
 			for id, chain in chains do
 				deckStep(id, chain, targets[id], state.decks[id].owner == Players.LocalPlayer.UserId)
 				MixScrubShot.step(chain.shot, state.decks[id].scrubSerial, state.decks[id].scrubKind)
+				ramping = ramping or targets[id].ramping
 			end
 			if fadeBeat == nil then
 				for _, chain in chains do
@@ -534,6 +553,7 @@ function MixEngine.start(scope: Scope.Scope)
 					end
 				end
 			end
+			stepWhileRamping(ramping)
 		end
 		stepFades = function()
 			local now, stopped, running = os.clock(), false, false
@@ -613,7 +633,6 @@ function MixEngine.start(scope: Scope.Scope)
 			mine:clean()
 			session = nil
 		end))
-		local alive = true
 		mine:add(function()
 			alive = false
 		end)

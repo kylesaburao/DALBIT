@@ -30,7 +30,8 @@
 --   Judge       SampleSeconds, HoldSeconds, Tempo/Beats/Phrase/Bass/Silence/Length (the clean measures), Smooth (the looser ones), Cut
 --   Rating      ShowSeconds; Set: GreatCleanBlends
 --   Crowd       RadiusStuds, StaggerSeconds
---   KeyLock     Enabled, MakeupDb, WindowSize (an Enum.AudioWindowSize name, the same on both decks)
+--   KeyLock     Enabled (each deck's KEY starts as this), MakeupDb, WindowSize (an Enum.AudioWindowSize name, the same on both decks)
+--   Brake       Beats (the lengths BRAKE offers, in beats), DefaultBeats, MinRate (the slowest PlaybackSpeed of a wind-down), StepSeconds (the engine's tick while a deck winds)
 --   Audio       HallZone (the Kit.Sound.Playlists zone the mix replaces), FilterQ, FilterTypes (Enum.AudioFilterType names),
 --               EqMid (the equalizer's mid band, Hz), HeadphoneLevel (the HEADPHONE LEVEL knob's start and
 --               top), PhonesShare (PHONES at the knob's top as a share of the deck's hall path level, DeckMath.phonesGain)
@@ -68,6 +69,7 @@ export type MixConfig = {
 	Nudge: { Bend: number, MaxSeconds: number },
 	Sync: { Multipliers: { number } },
 	Loop: { Short: number, Long: number },
+	Brake: { Beats: { number }, DefaultBeats: number, MinRate: number, StepSeconds: number },
 	HotCue: { Count: number, ClearHoldSeconds: number },
 	Load: { ReplaceSeconds: number, GapSeconds: number, TimeoutSeconds: number, FailedSeconds: number },
 	Eq: { MinDb: number, MaxDb: number, CentreKnob: number, CutExponent: number, Bands: { number } },
@@ -249,6 +251,15 @@ local MixConfig: MixConfig = {
 	}),
 	Sync = table.freeze({ Multipliers = table.freeze({ 1, 0.5, 2 }) }), -- SYNC tries the same, half and double tempo, in this order
 	Loop = table.freeze({ Short = 4, Long = 8 }), -- LOOP 4 and LOOP 8, in beats
+	-- BRAKE (brief 61 item 213): the lengths it winds a deck down over, and PLAY spins it back up over, in beats of the deck's
+	-- effective BPM. MinRate keeps PlaybackSpeed off 0 while a deck winds; StepSeconds is how often the engine re-sets the rate
+	-- then (proposal: about two frames at 60 Hz)
+	Brake = table.freeze({
+		Beats = table.freeze({ 0.5, 1, 2, 4 }),
+		DefaultBeats = 1,
+		MinRate = 0.05,
+		StepSeconds = 0.03,
+	}),
 	-- 4 pads per deck, set at the playhead and not snapped to the beat (cues are not snapped); the user chose a row of pads (item 115)
 	-- ClearHoldSeconds: a touch long press clears a pad on a paused deck (item 115); Ctrl/Cmd-click and LB+A are the other gestures
 	HotCue = table.freeze({ Count = 4, ClearHoldSeconds = 0.5 }),
@@ -395,7 +406,7 @@ local MixConfig: MixConfig = {
 	Set = table.freeze({ GreatCleanBlends = 2 }), -- GREAT SET: every blend good and at least this many CLEAN
 	Crowd = table.freeze({ RadiusStuds = 40, StaggerSeconds = 1.5 }),
 	KeyLock = table.freeze({
-		Enabled = true, -- the user, brief 61 item 111: key lock is on
+		Enabled = true, -- the user, brief 61 items 111 and 214: every deck's KEY starts on
 		MakeupDb = 2.4, -- the shifter measured 2.34 to 2.45 dB quiet at 8% off speed; applied only while a deck's speed is not 1 (at 1 the shifter sits at Pitch 1, transparent within 0.04 dB)
 		WindowSize = "Medium", -- one window on both decks, so their delays are equal (the spike's setting)
 	}),

@@ -29,7 +29,8 @@
 --                                            calls accepted(player) for each one applied
 -- Press times go through DeckMath.acceptPress and never before the deck's anchor. A LOAD onto an audible deck arms LOAD AGAIN
 -- TO REPLACE for Load.ReplaceSeconds (the Attr.Flag.LoadAgainUntil timestamp); the second press of the same track inside it
--- loads. A PAUSE, a ScrubHold, or a CUE that stops a playing deck, of a deck the hall hears stamps core.pausedAt (the silence rule's
+-- loads. A BRAKE counts as a PAUSE below. Brake and Play are given DeckMath.brakeSeconds (the deck's brake length at its effective BPM);
+-- KeyLock and BrakeLength (MixState.Settings) work on an empty deck. A PAUSE, a ScrubHold, or a CUE that stops a playing deck, of a deck the hall hears stamps core.pausedAt (the silence rule's
 -- Silence.PauseGraceSeconds, MixDecksWatch). A SYNC that finds no tempo stamps Attr.Flag.SyncRefusedAt and changes nothing. A refusal warns once per reason.
 -- Types are MixDecksTypes'.
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
@@ -224,7 +225,7 @@ local function performTransport<P>(core: Core<P>, flat: Flat, now: number): bool
 		return false
 	end
 	local deck = core.state.decks[deckId]
-	if deck.track == Encoding.NoTrack then
+	if deck.track == Encoding.NoTrack and MixState.Settings[flat.verb] ~= true then
 		core.say(
 			"empty:" .. deckId,
 			MODULE .. flat.verb .. " on empty deck " .. deckId .. " refused: nothing is loaded"
@@ -237,6 +238,7 @@ local function performTransport<P>(core: Core<P>, flat: Flat, now: number): bool
 	local change: DeckMath.Change = { verb = flat.verb :: MixNames.VerbName, value = flat.value, pad = flat.pad }
 	if info ~= nil then
 		change.beats, change.duration = info.analysis.beats, info.duration
+		change.brakeSeconds = DeckMath.brakeSeconds(deck, MixBeat.bpmOf(info.analysis))
 	end
 	if flat.verb == Verb.Sync then
 		change.value = syncTempo(core, deckId, now)
@@ -246,7 +248,12 @@ local function performTransport<P>(core: Core<P>, flat: Flat, now: number): bool
 	end
 	-- a PAUSE, or a CUE that stops a playing deck, of a deck the hall hears is the DJ's own silence: the house fill waits
 	-- Silence.PauseGraceSeconds from it
-	local silences = (flat.verb == Verb.Pause or flat.verb == Verb.Cue or flat.verb == Verb.ScrubHold)
+	local silences = (
+		flat.verb == Verb.Pause
+		or flat.verb == Verb.Cue
+		or flat.verb == Verb.ScrubHold
+		or flat.verb == Verb.Brake
+	)
 		and deck.playing
 		and Core.levels(core, deckId, t).level > MixConfig.Silence.Audible
 	local moved, refusal = DeckMath.reanchor(deck, t, change)

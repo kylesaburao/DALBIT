@@ -681,6 +681,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		local loopBeats = if analysis ~= nil then DeckMath.loopCount(deck.loop, analysis.beats) else nil
 		setLit(MixPanelNames.deck(id, DeckPart.Loop4), loopBeats == MixConfig.Loop.Short)
 		setLit(MixPanelNames.deck(id, DeckPart.Loop8), loopBeats == MixConfig.Loop.Long)
+		setLit(MixPanelNames.deck(id, DeckPart.Brake), deck.braked)
+		setLit(MixPanelNames.deck(id, DeckPart.Key), deck.keyLock)
+		setText(MixPanelNames.deck(id, DeckPart.BrakeLength), MixPanelInputRules.brakeLengthWord(deck.brakeBeats))
 		for index, part in MixPanelNames.PadParts do
 			local name = MixPanelNames.deck(id, part)
 			setLit(name, deck.hotCues[index] ~= nil)

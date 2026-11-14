@@ -49,6 +49,10 @@ local function sample(): MixState.MixState
 		resume = true,
 		scrubSerial = 7,
 		scrubKind = MixNames.ScrubKind.Chop,
+		keyLock = false,
+		brakeBeats = 2,
+		braked = true,
+		ramp = { from = 0.75, to = 0, seconds = 0.375 },
 		owner = 1234,
 	}
 	s.channels.B = { low = 0.1, mid = 0.2, high = 0.3, filter = 0.4, fader = 0.9 }
@@ -190,6 +194,9 @@ test("every verb whose shape carries At is refused without it (a Tempo with no p
 			local raw: { [string]: unknown } = { [Field.Verb] = verb }
 			for _, f in shape do
 				raw[f] = good[f]
+			end
+			if verb == Verb.BrakeLength then
+				raw[Field.Value] = MixConfig.Brake.DefaultBeats -- only the offered lengths parse
 			end
 			local req = MixState.parseRequest(raw)
 			expect(req ~= nil, verb .. " parses with every field")
@@ -458,6 +465,53 @@ test(
 		attrs[Attr.key("A", Attr.Deck.ScrubSerial)] = nil
 		local _, why = MixState.decode(attrs)
 		expect(why ~= nil and string.find(why, Attr.Deck.ScrubSerial, 1, true) ~= nil, tostring(why))
+	end
+)
+
+test(
+	"brake and key lock travel with the deck, and a missing one is refused naming it (a listener must wind down with the DJ)",
+	function()
+		local s = sample()
+		local back = MixState.decode(MixState.encode(s))
+		expect(back ~= nil and not back.decks.A.keyLock and back.decks.A.brakeBeats == 2 and back.decks.A.braked)
+		expect(back ~= nil and back.decks.A.ramp.from == 0.75 and back.decks.A.ramp.seconds == 0.375)
+		local fresh = MixState.empty().decks.A
+		expect(fresh.keyLock == MixConfig.KeyLock.Enabled and fresh.brakeBeats == MixConfig.Brake.DefaultBeats)
+		expect(not fresh.braked and fresh.ramp.seconds == 0)
+		for _, field in
+			{
+				Attr.Deck.KeyLock,
+				Attr.Deck.BrakeBeats,
+				Attr.Deck.Braked,
+				Attr.Deck.RampFrom,
+				Attr.Deck.RampTo,
+				Attr.Deck.RampSeconds,
+			}
+		do
+			local attrs = MixState.encode(s)
+			attrs[Attr.key("A", field)] = nil
+			local _, why = MixState.decode(attrs)
+			expect(why ~= nil and string.find(why, field, 1, true) ~= nil, field .. ": " .. tostring(why))
+		end
+	end
+)
+
+test(
+	"BrakeLength takes only the offered lengths and KeyLock a 0..1 value (a length of 3 beats is no request)",
+	function()
+		for _, beats in MixConfig.Brake.Beats do
+			local req =
+				parse({ [Field.Verb] = Verb.BrakeLength, [Field.Deck] = "A", [Field.Value] = beats, [Field.At] = 1 })
+			expect(req ~= nil and (req :: MixState.SettingRequest).value == beats, "beats " .. beats)
+		end
+		local none, why =
+			parse({ [Field.Verb] = Verb.BrakeLength, [Field.Deck] = "A", [Field.Value] = 3, [Field.At] = 1 })
+		expect(none == nil and why == Reject.Value, tostring(why))
+		local key = parse({ [Field.Verb] = Verb.KeyLock, [Field.Deck] = "A", [Field.Value] = 7, [Field.At] = 1 })
+		expect(key ~= nil and (key :: MixState.SettingRequest).value == 1, "clamped to on")
+		expect(MixState.actOf(Verb.Brake) == MixState.Act.Transport and MixState.Settings[Verb.KeyLock] == true)
+		local press = parse({ [Field.Verb] = Verb.Brake, [Field.Deck] = "B", [Field.At] = 1 })
+		expect(press ~= nil, "a Brake is a press")
 	end
 )
 

@@ -26,11 +26,14 @@
 --   readoutBpm(beats, tempo, nudge)                  a deck's BPM shown: the track's own from its beats, as played
 --                                                    (DeckMath.effectiveBpm: nudge the deck's held nudge, bent by Nudge.Bend)
 --   Throttle: newThrottle(), put(t, key, value), take(t, now)   continuous controls, latest wins, at Rate.ControlHz
---   Requests: press(verb, deck, at), pad(verb, deck, pad, at), tempo(deck, value, at), scrub(deck, targetSeconds, at), channel(deck, control, value),
+--   Requests: press(verb, deck, at), pad(verb, deck, pad, at), setting(verb, deck, value, at), tempo(deck, value, at), scrub(deck, targetSeconds, at), channel(deck, control, value),
 --             crossfader(value), load(deck, track, at), invite(guest), plain(verb)   MixState's shapes, keyed by MixNames.Field
+--   nextBrakeBeats(beats), brakeLengthWord(beats)    the BRAKE length a press of its button picks next (MixConfig.Brake.Beats in order, wrapping),
+--                                                    and the words on that button (MixPanelNames.Words.BrakePart, BrakeOne, BrakeMany)
 --   deckPress(part, deck, state, now) -> Request?   the request a deck button's press makes on that deck's state: PLAY or
 --                                                    PAUSE, CUE (or CueHold at the cue), SYNC, LOOP 4 or 8 (LoopExit while
---                                                    looping), a fine tempo step of Tempo.TouchStep; nil for any other part
+--                                                    looping), BRAKE (refused while the jog is held), the BRAKE length's next
+--                                                    value, KEY toggled, a fine tempo step of Tempo.TouchStep; nil for any other part
 --   padPress(deck, pad, state, clear, now) -> Request   a hot cue pad's press (padVerb on that deck's state)
 --   continuous(name, value, fine, now) -> (Request?, shown)   a knob's, fader's, the tempo fader's or the crossfader's new
 --                                                    value as its request and the value it shows (the tempo fader on the step
@@ -326,6 +329,29 @@ function MixPanelInputRules.press(verb: string, deck: string, at: number): Reque
 	return { [Field.Verb] = verb, [Field.Deck] = deck, [Field.At] = at }
 end
 
+function MixPanelInputRules.setting(verb: string, deck: string, value: number, at: number): Request
+	return { [Field.Verb] = verb, [Field.Deck] = deck, [Field.Value] = value, [Field.At] = at }
+end
+
+-- the BRAKE length after `beats` in MixConfig.Brake.Beats, wrapping from the longest to the shortest; the default when beats is not offered
+function MixPanelInputRules.nextBrakeBeats(beats: number): number
+	local lengths = MixConfig.Brake.Beats
+	local index = table.find(lengths, beats)
+	if index == nil then
+		return MixConfig.Brake.DefaultBeats
+	end
+	return lengths[index % #lengths + 1]
+end
+
+-- the BRAKE length's words on its button: a part of a beat as 1/n BEAT, one beat BEAT, more BEATS
+function MixPanelInputRules.brakeLengthWord(beats: number): string
+	local words = MixPanelNames.Words
+	if beats < 1 then
+		return string.format(words.BrakePart, math.round(1 / beats))
+	end
+	return string.format(if beats == 1 then words.BrakeOne else words.BrakeMany, beats)
+end
+
 function MixPanelInputRules.pad(verb: string, deck: string, pad: number, at: number): Request
 	return { [Field.Verb] = verb, [Field.Deck] = deck, [Field.Pad] = pad, [Field.At] = at }
 end
@@ -365,7 +391,13 @@ function MixPanelInputRules.deckPress(part: string, id: string, deck: MixState.D
 	local Rules = MixPanelInputRules
 	if
 		deck.held
-		and (part == DeckPart.Play or part == DeckPart.Cue or part == DeckPart.Loop4 or part == DeckPart.Loop8)
+		and (
+			part == DeckPart.Play
+			or part == DeckPart.Cue
+			or part == DeckPart.Loop4
+			or part == DeckPart.Loop8
+			or part == DeckPart.Brake
+		)
 	then
 		return nil -- a deck held by the platter's top refuses these until the hand lets go
 	end
@@ -378,6 +410,12 @@ function MixPanelInputRules.deckPress(part: string, id: string, deck: MixState.D
 	elseif part == DeckPart.Loop4 or part == DeckPart.Loop8 then
 		local verb = if part == DeckPart.Loop4 then Verb.Loop4 else Verb.Loop8
 		return Rules.press(if deck.loop ~= nil then Verb.LoopExit else verb, id, now)
+	elseif part == DeckPart.Brake then
+		return Rules.press(Verb.Brake, id, now)
+	elseif part == DeckPart.BrakeLength then
+		return Rules.setting(Verb.BrakeLength, id, Rules.nextBrakeBeats(deck.brakeBeats), now)
+	elseif part == DeckPart.Key then
+		return Rules.setting(Verb.KeyLock, id, if deck.keyLock then 0 else 1, now)
 	elseif part == DeckPart.TempoFineDown or part == DeckPart.TempoFineUp then
 		local direction = if part == DeckPart.TempoFineUp then STEP_UP else STEP_DOWN
 		return Rules.tempo(id, DeckMath.stepTempo(deck.tempo, direction, MixConfig.Tempo.TouchStep), now)
