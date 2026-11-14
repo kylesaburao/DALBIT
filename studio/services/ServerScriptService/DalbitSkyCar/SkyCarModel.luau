@@ -31,8 +31,10 @@
 --       a Rig or lacks its kind's values (a hinge's point, axis and OpenDeg; a swivel's point, axis and a RangeDeg of
 --       either sign that is not 0; a slide's axis and Travel), a rig's piece outside it, a gas strut inside a rig or
 --       without its two ends, a boarding point that is not an Attachment, and
---       a SkyCarNames.Part list whose length is not cfg's count (Kit.SkyCar: Seats, Legs, Nozzles, Thrusters); empty
---       when the list is whole
+--       a SkyCarNames.Part list whose length is not cfg's count (Kit.SkyCar: Seats, Legs, Nozzles, Thrusters); and the
+--       trim (SkyCarNames.Trim: the plates, lamps and landing light) as one optional set: a list with none of it passes (a
+--       template built before it), and a list with any of it needs every one of its names, each once; empty when the
+--       list is whole
 -- Piece: name; kind (a Kind: a Rig is a Model carrying its Rig's attributes); parent (the piece it sits in, nil for the
 -- model itself); size (studs; nil for an Attachment or a Rig); at (its Place); rig (a Rig piece's values); hidden
 -- (invisible); solid (collides and is hit by queries and touches); strut (a gas strut's two ends). A Place is a position
@@ -392,6 +394,25 @@ local function counts(cfg: Counts): { string }
 	return out
 end
 
+-- the trim's problems: none when the list holds none of it, else each name missing or there more than once
+local function trim(byName: { [string]: { Piece } }, problems: { string })
+	local any = false
+	for _, name in SkyCarNames.Trim do
+		any = any or byName[name] ~= nil
+	end
+	if not any then
+		return
+	end
+	for _, name in SkyCarNames.Trim do
+		local found = byName[name]
+		if found == nil then
+			table.insert(problems, name .. " is missing (the trim is there in part)")
+		elseif #found > 1 then
+			table.insert(problems, name .. " is there more than once")
+		end
+	end
+end
+
 function SkyCarModel.missing(pieces: { Piece }, cfg: Counts): { string }
 	local byName: { [string]: { Piece } } = {}
 	for _, p in pieces do
@@ -413,6 +434,7 @@ function SkyCarModel.missing(pieces: { Piece }, cfg: Counts): { string }
 			table.insert(problems, need.name .. " " .. tostring(need.why))
 		end
 	end
+	trim(byName, problems)
 	return problems
 end
 

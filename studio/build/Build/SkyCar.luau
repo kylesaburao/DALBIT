@@ -36,6 +36,16 @@
 --       its Shell: the recipes give the union the seat's name) and every piece of its group (the belt, the buckle, the
 --       stitches). Any other piece stands in the car, a door's gas struts too (outside its rig). Errors on a recipe it
 --       can't place: a rig, seat union, door point or op the recipes lack or don't use.
+--       Then the additions (SkyCarAdditions.entries: the tail plates, the end lamps and the landing light), unions then
+--       parts, each built, finished and stamped as a recipe element is (made with the default fidelity: none is in the
+--       hull), loose in the car, and dressed (brief 69 item 72, the dark fleet car): each lamp's Head and Tail and the
+--       landing Lens built unlit, at Transparency 1 with its lit Transparency in SkyCarNames.Attr.LitTransparency and
+--       casting no shadow, carrying its light (SkyCarNames.Part: Head's SpotLight and the Lens's on their Right side,
+--       Tail's PointLight) at Kit.SkyCar.Lamps' or .Landing's level-1 look, disabled; each plate's Face carrying its
+--       SurfaceGui on its Right side, disabled, at Kit.SkyCar.Plate's Pps, self-lit, with its two sections (WordRow over
+--       PilotRow, Plate's margin, pad and gap filling the face's height, else an error) and in each a TextLabel with no
+--       text (Word in Kit.Display's TextBrass, Pilot in its Led, LabelFont) fitted by Kit.fitLine, its size cap named as
+--       SkyCarNames.Part.Plates' WordFit or PilotFit.
 --   SkyCar.frame() -> CFrame                 the recipes' frame in Root's: a recipes' point p is SkyCar.frame() * p
 --   SkyCar.fingerprint(entry) -> number      the checksum (Snapshot.sum) of the entry's every field in a fixed order
 -- ModuleScript at ServerStorage.DalbitBuild.Build.SkyCar. Mirror of studio/build/Build/SkyCar.luau. Test:
@@ -46,6 +56,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require("../Kit")
+local SkyCarAdditions = require("../SkyCarAdditions")
 local SkyCarRecipes = require("../SkyCarRecipes")
 local Snapshot = require("../Snapshot")
 local SkyCarNames = require(ReplicatedStorage.DalbitSkyCar.SkyCarNames)
@@ -54,9 +65,10 @@ local SkyCarVec = require(ReplicatedStorage.DalbitSkyCar.SkyCarVec)
 local SkyCarModel = require(ServerScriptService.DalbitSkyCar.SkyCarModel)
 
 type Vec = SkyCarTypes.Vec
--- the recipes' records (the fields the build reads): a triple is (x, y, z) in the recipes' frame
-type Triple = { number }
-export type Prim = { shape: string, op: string, size: Triple, pos: Triple, rot: Triple }
+-- the recipes' records (the fields the build reads): a triple is (x, y, z) in the recipes' frame; a primitive is
+-- SkyCarAdditions', the one record shape both lists share
+type Triple = SkyCarAdditions.Triple
+export type Prim = SkyCarAdditions.Prim
 export type Union = {
 	name: string,
 	group: string,
@@ -104,14 +116,25 @@ for _, name in SkyCarNames.Hull do
 end
 table.freeze(HULL)
 local MODULE = "Build/SkyCar: "
--- the recipes' vocabulary: a primitive's op, a shape, a moving rig's kind
-local OP = table.freeze({ Add = "add", Negate = "negate", ToolAdd = "tool-add", ToolNegate = "tool-negate" })
-local SHAPE = table.freeze({ Ball = "Ball", Cylinder = "Cylinder" })
+-- the recipes' vocabulary: a primitive's op and a shape (SkyCarAdditions'), a moving rig's kind
+local OP, SHAPE = SkyCarAdditions.Op, SkyCarAdditions.Shape
 local KIND = table.freeze({ Hinge = "hinge", Swivel = "swivel", Slide = "slide" })
 -- what separates a recipe name's group from its piece (SkyCarNames.piece's)
 local SEP = SkyCarNames.piece("", "")
 -- every piece: no collision, no touch (Kit.finish's decor); no query is set beside it
 local DECOR = table.freeze({ decor = true })
+-- the additions (the trim: SkyCarAdditions), made once from the recipes' unions
+local ADDED = SkyCarAdditions.entries((function(): { SkyCarAdditions.Cutter }
+	local cutters: { SkyCarAdditions.Cutter } = {}
+	for _, u in RECIPES.unions do
+		table.insert(cutters, { name = u.name, prims = u.prims })
+	end
+	return cutters
+end)())
+-- an entry the build makes an element of: a recipe's or an addition's
+type Entry = Union | Part | SkyCarAdditions.Union | SkyCarAdditions.Part
+-- a lit trim part's Transparency as built: unseen (item 72: dark until the runtime lights it)
+local UNLIT = 1
 
 local SkyCar = {}
 
@@ -174,7 +197,7 @@ local function canonical(value: any): string
 	return "{" .. table.concat(out, ",") .. "}"
 end
 
-function SkyCar.fingerprint(entry: Union | Part): number
+function SkyCar.fingerprint(entry: Entry): number
 	return Snapshot.sum(canonical(entry))
 end
 
@@ -230,13 +253,13 @@ local function solid(adds: { BasePart }, negates: { BasePart }, fidelity: Enum.C
 	return if #negates > 0 then join(base, negates, true, fidelity) else base
 end
 
--- the union, its every CSG call made with fidelity
-local function unionOf(u: Union, fidelity: Enum.CollisionFidelity): BasePart
+-- the union named name of prims, its every CSG call made with fidelity
+local function unionOf(name: string, prims: { Prim }, fidelity: Enum.CollisionFidelity): BasePart
 	local stages: { [string]: { BasePart } } =
 		{ [OP.Add] = {}, [OP.Negate] = {}, [OP.ToolAdd] = {}, [OP.ToolNegate] = {} }
-	for _, p in u.prims do
+	for _, p in prims do
 		local list = stages[p.op]
-		assert(list ~= nil, MODULE .. u.name .. " has an op the build doesn't know: " .. p.op)
+		assert(list ~= nil, MODULE .. name .. " has an op the build doesn't know: " .. p.op)
 		table.insert(list, primitive(p, fidelity))
 	end
 	local body = solid(stages[OP.Add], stages[OP.Negate], fidelity)
@@ -270,7 +293,7 @@ local function swatchOf(name: string): any
 end
 
 -- an element finished, named and stamped
-local function finish(p: BasePart, entry: Union | Part, name: string)
+local function finish(p: BasePart, entry: Entry, name: string)
 	local material = assert(Enum.Material:FromName(entry.material), MODULE .. "no material " .. entry.material)
 	if p:IsA("UnionOperation") then
 		(p :: UnionOperation).UsePartColor = true
@@ -421,13 +444,165 @@ local function root(model: Model): BasePart
 	return r
 end
 
+-- ---------------------------------------------------------------- the trim's dressing
+-- a light's look at level 1 (Kit.SkyCar.Lamps' and .Landing's); Angle a SpotLight's
+type LightSpec = { Color: Color3, Brightness: number, Range: number, Shadows: boolean }
+type SpotSpec = LightSpec & { Angle: number }
+-- the plate's labels' face: Kit.Display's in-world displays'
+local LABEL_FACE = Font.new(
+	Kit.Display.LabelFont,
+	assert(
+		Enum.FontWeight:FromName(Kit.Display.LabelFontWeight),
+		MODULE .. "no font weight " .. Kit.Display.LabelFontWeight
+	)
+)
+-- the class Kit.fitLine caps a label's text size with
+local FIT_CLASS = "UITextSizeConstraint"
+-- the plate's canvas may differ from its sections' sum by float error only: under a pixel
+local PIXEL = 1
+
+-- the trim's built part named name
+local function got(trim: { [string]: BasePart }, name: string): BasePart
+	return assert(trim[name], MODULE .. "the additions built no " .. name)
+end
+
+-- a lit trim part built unlit: its lit Transparency kept in LitTransparency, then unseen, casting no shadow over the
+-- light it carries
+local function unlit(p: BasePart): BasePart
+	p:SetAttribute(ATTR.LitTransparency, p.Transparency)
+	p.Transparency = UNLIT
+	p.CastShadow = false
+	return p
+end
+
+-- a light's shared look, disabled (the runtime enables it above level 0), then parented to part
+local function light(l: Light, name: string, spec: LightSpec, part: BasePart)
+	l.Name = name
+	l.Color = spec.Color
+	l.Brightness = spec.Brightness
+	l.Shadows = spec.Shadows
+	l.Enabled = false
+	l.Parent = part
+end
+
+-- a SpotLight on part's Right side (each lit piece's outward or downward face: SkyCarAdditions)
+local function spotLight(part: BasePart, name: string, spec: SpotSpec)
+	local l = Instance.new("SpotLight")
+	l.Face = Enum.NormalId.Right
+	l.Range = spec.Range
+	l.Angle = spec.Angle
+	light(l, name, spec, part)
+end
+
+local function pointLight(part: BasePart, name: string, spec: LightSpec)
+	local l = Instance.new("PointLight")
+	l.Range = spec.Range
+	light(l, name, spec, part)
+end
+
+-- a plate's section: a clear Frame across the canvas inside its margin, top px down, height px high
+local function section(gui: SurfaceGui, name: string, margin: number, top: number, height: number): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.Position = UDim2.fromOffset(margin, top)
+	f.Size = UDim2.new(1, -2 * margin, 0, height)
+	f.BackgroundTransparency = Kit.Palette.Invisible.Transparency
+	f.Parent = gui
+	return f
+end
+
+-- a section's one line, its text empty until the runtime writes it, textPx high inside the section's pad (Kit.fitLine
+-- in a section rowPx high)
+type Line = { name: string, fit: string, textPx: number, rowPx: number, color: Color3, transparency: number }
+local function line(row: Frame, l: Line)
+	local t = Instance.new("TextLabel")
+	t.Name = l.name
+	t.BackgroundTransparency = Kit.Palette.Invisible.Transparency
+	t.FontFace = LABEL_FACE
+	t.TextColor3 = l.color
+	t.TextTransparency = l.transparency
+	t.Text = ""
+	Kit.fitLine(t, l.textPx, l.rowPx)
+	local cap = assert(t:FindFirstChildWhichIsA(FIT_CLASS), MODULE .. "Kit.fitLine made no " .. FIT_CLASS)
+	cap.Name = l.fit
+	t.Parent = row
+end
+
+-- the plate's screen on its Face's Right side, disabled (lit only on a player's car, at the pilot's tail end): the word
+-- (VIP or STAFF) in brass above the pilot's name in LED white, Kit.SkyCar.Plate's spacing, which fills the face's height
+local function plateGui(face: BasePart, names: SkyCarNames.PlateNames)
+	local K, D = C.Plate, Kit.Display
+	local wordH, pilotH = K.WordLine + 2 * K.Pad, K.PilotLine + 2 * K.Pad
+	assert(
+		math.abs(2 * K.Margin + wordH + K.Gap + pilotH - face.Size.Y * K.Pps) < PIXEL,
+		MODULE .. "Kit.SkyCar.Plate's sections don't fill " .. names.Face .. "'s height"
+	)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = names.Gui
+	gui.Face = Enum.NormalId.Right
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = K.Pps
+	gui.LightInfluence = 0 -- self-lit, as the lift displays: lettering lit by the car's lamp, not the night
+	gui.Enabled = false
+	local word = section(gui, names.WordRow, K.Margin, K.Margin, wordH)
+	line(word, {
+		name = names.Word,
+		fit = names.WordFit,
+		textPx = K.WordLine,
+		rowPx = wordH,
+		color = D.TextBrass,
+		transparency = D.TextBrassTransparency,
+	})
+	local pilot = section(gui, names.PilotRow, K.Margin, K.Margin + wordH + K.Gap, pilotH)
+	line(pilot, {
+		name = names.Pilot,
+		fit = names.PilotFit,
+		textPx = K.PilotLine,
+		rowPx = pilotH,
+		color = D.Led,
+		transparency = D.TextPrimaryTransparency,
+	})
+	gui.Parent = face
+end
+
+-- the trim's lights, its lit parts built unlit, and the plates' screens
+local function dress(trim: { [string]: BasePart })
+	for _, lamp in P.Lamps do
+		spotLight(unlit(got(trim, lamp.Head)), lamp.HeadLight, C.Lamps.Head)
+		pointLight(unlit(got(trim, lamp.Tail)), lamp.TailLight, C.Lamps.Tail)
+	end
+	spotLight(unlit(got(trim, P.Landing.Lens)), P.Landing.Light, C.Landing.Light)
+	for _, names in P.Plates do
+		plateGui(got(trim, names.Face), names)
+	end
+end
+
+-- the additions' elements, loose in the car (none in the hull), then dressed
+local function additions(model: Model)
+	local trim: { [string]: BasePart } = {}
+	local function made(built: BasePart, entry: SkyCarAdditions.Union | SkyCarAdditions.Part)
+		assert(HULL[entry.name] == nil, MODULE .. entry.name .. " is trim, never the hull")
+		finish(built, entry, entry.name)
+		built.Parent = model
+		trim[entry.name] = built
+		task.wait()
+	end
+	for _, u in ADDED.unions do
+		made(unionOf(u.name, u.prims, DEFAULT), u)
+	end
+	for _, p in ADDED.parts do
+		made(primitive(p, DEFAULT), p)
+	end
+	dress(trim)
+end
+
 function SkyCar.template(parent: Instance): Model
 	local model, flush = Kit.chunk(C.Names.Template)
 	model.PrimaryPart = root(model)
 	local h = homes(model)
 	for _, u in RECIPES.unions do
 		local into, name = place(h, u)
-		local built = unionOf(u, if HULL[name] then PRECISE else DEFAULT)
+		local built = unionOf(u.name, u.prims, if HULL[name] then PRECISE else DEFAULT)
 		finish(built, u, name)
 		built.Parent = into
 		task.wait()
@@ -441,6 +616,7 @@ function SkyCar.template(parent: Instance): Model
 		built.Parent = into
 		task.wait()
 	end
+	additions(model)
 	local old = parent:FindFirstChild(C.Names.Template)
 	if old ~= nil then
 		old:Destroy()
