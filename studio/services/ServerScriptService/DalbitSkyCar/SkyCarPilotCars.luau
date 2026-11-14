@@ -40,7 +40,7 @@ local SkyCarPilotProbe = require("./SkyCarPilotProbe")
 type Vec = SkyCarTypes.Vec
 type Pad = SkyCarTypes.Pad
 
--- a scripted flight (a drop-in, a set-down, a fly-off): its plan from Start, the pad it ends on and what follows
+-- a scripted flight (a drop-in, a set-down, a sink, a fly-off): its plan from Start, the pad it ends on and what follows
 export type Flight = { plan: SkyCarPath.Plan, start: number, to: Pad, done: () -> () }
 export type PilotCar = {
 	id: number,

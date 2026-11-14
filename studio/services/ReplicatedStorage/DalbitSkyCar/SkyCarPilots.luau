@@ -22,7 +22,7 @@
 -- Ctx: player (the acting player; the leaving owner for OwnerLeft; for events with no actor, Riders, ReserveEnd,
 -- SetDownDone, Flew and Touchdown, the glue passes the car's owner and the rows never read it), access
 -- (SkyCarPilotRules.Access; nil is neither VIP nor staff), car (the player car the event is about), target (Take's
--- car), riders (PilotLeft, Riders and Flew; nil is 0), indoors (Summon), roof (Touchdown: it settled on a tower's roof).
+-- car), riders (PilotLeft, Riders and Flew; nil is 0), high (PilotLeft: the car is not low, so it sinks), indoors (Summon), roof (Touchdown: it settled on a tower's roof).
 -- The rules:
 --   - Summon (VIP or staff, once the cooldown has passed) sends the player's last car off, spawns a car beside them
 --     (Arrive.Beside) or, indoors, at the nearest open spot outside with the on-screen marker (Arrive.Outside; item 9),
@@ -37,13 +37,17 @@
 --     off: the reserve stops, the car is no longer its owner's, and SetDown lands it or sinks it to a safe drop and sets
 --     everyone aboard out (items 27 and 31); the glue fires SetDownDone when done (at once with nobody aboard), and
 --     FlyOff lifts it away and the registry forgets it. SendAway's confirm is the screen's (SkyCarPilotRules.sendAway).
+--   - A pilot dropping out of a car that is high (PilotLeft with ctx.high: a seat leave, a reset or a death; item 59)
+--     leaves it Waiting and reserved as above and gives Sink: the glue sinks it to a safe drop by the set-down's own
+--     descent, its riders aboard; the seats unlock themselves once it is low (item 18: they stay held only up high).
+--     Low, nothing more.
 --   - Lock and Unlock (its owner, while piloting) set the car's LOCK (item 13).
 --   - The MOON goals (items 38 and 41) are reported on edges, one effect each time, for the glue to count: Flew (the
 --     piloted car moves off from stopped) gives FirstFlight, and CarriedFive when every other seat is taken
 --     (cfg.Seats - 1 riders); Touchdown on a roof gives RooftopLanding.
 -- Effect, a tagged union on kind (SkyCarPilots.Out): Spawn (car, owner, plate, at), Adopt (car, fleet: the fleet car's
 -- id, owner, plate), Replace (bay, pad), SeatPilot (car, player), StartReserve (car, endsAt), CancelReserve (car),
--- StartCooldown (player, endsAt), SetLock (car, locked), SetDown (car), FlyOff (car), and the goals (SkyCarPilots.Goal)
+-- StartCooldown (player, endsAt), SetLock (car, locked), SetDown (car), Sink (car), FlyOff (car), and the goals (SkyCarPilots.Goal)
 -- FirstFlight, RooftopLanding and CarriedFive (pilot).
 -- Test: tests/skycar_pilots.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarPilots. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarPilots.luau.
@@ -79,6 +83,7 @@ export type Ctx = {
 	car: number?,
 	target: Target?,
 	riders: number?,
+	high: boolean?,
 	indoors: boolean?,
 	roof: boolean?,
 }
@@ -89,7 +94,7 @@ export type Effect =
 	| { kind: "Replace", bay: string, pad: string }
 	| { kind: "SeatPilot", car: number, player: number }
 	| { kind: "StartReserve", car: number, endsAt: number }
-	| { kind: "CancelReserve" | "SetDown" | "FlyOff", car: number }
+	| { kind: "CancelReserve" | "SetDown" | "FlyOff" | "Sink", car: number }
 	| { kind: "StartCooldown", player: number, endsAt: number }
 	| { kind: "SetLock", car: number, locked: boolean }
 	| { kind: GoalKind, pilot: number }
@@ -152,6 +157,7 @@ local Out = table.freeze({
 	SetLock = "SetLock" :: "SetLock",
 	SetDown = "SetDown" :: "SetDown",
 	FlyOff = "FlyOff" :: "FlyOff",
+	Sink = "Sink" :: "Sink",
 	FirstFlight = Goal.FirstFlight,
 	RooftopLanding = Goal.RooftopLanding,
 	CarriedFive = Goal.CarriedFive,
@@ -308,6 +314,10 @@ end
 local function pilotLeft(reg: Registry, car: Car, ctx: Ctx, now: number, out: { Effect }): string?
 	car.state = State.Waiting
 	settleReserve(reg, car, ridersOf(ctx), now, out)
+	if ctx.high == true then
+		-- item 59: the pilot dropped out up high, so the car sinks to a safe drop and holds reserved
+		table.insert(out, { kind = Out.Sink, car = car.id })
+	end
 	return nil
 end
 

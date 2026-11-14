@@ -18823,6 +18823,15 @@ do
 			-- 31): SkyHeight studs over the spot and SkyOut studs out across, a SkyCarPath flight either way
 			SkyHeight = 300,
 			SkyOut = 400,
+			-- the scripted moves' whole times in seconds (SkyCarPilotPlace.moveConfig keeps the car's LiftTime and
+			-- DescentTime, so each is those two plus its glide; the fleet's FlightTime is untouched). Brisk, since the
+			-- player waits on them (items 23, 27, 31). A summoned car's drop-in: the lift's turn, a short dive across
+			-- SkyOut and down from SkyHeight, then the descent's slow settle beside the player
+			DropTime = liftTime + descentTime + 4,
+			-- a set-down or a sink: the lift's still turn, a short drop straight down to the surface, the settle
+			SetDownTime = liftTime + descentTime + 3,
+			-- a fly-off: the lift up from the spot, a longer climb out across SkyOut and up to SkyHeight, the ease
+			FlyOffTime = liftTime + descentTime + 5,
 			-- studs straight up from the player's head that a collidable part makes them indoors (answer 9)
 			IndoorsProbe = 60,
 			-- studs between the car's side and the player it settles beside (answer 9: "settles next to the player")

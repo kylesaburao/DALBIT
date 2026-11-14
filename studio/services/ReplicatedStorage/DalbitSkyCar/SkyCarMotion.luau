@@ -341,7 +341,14 @@ local function replan(car: Car)
 	end
 	local fromPad, toPad = padOf(ATTR.From, from, fromClimb), padOf(ATTR.To, to, toClimb)
 	local startLook = SkyCarVec.new(rest.LookVector.X, rest.LookVector.Y, rest.LookVector.Z)
-	local ok, res = pcall(SkyCarPath.plan, fromPad, toPad, car.cfg, startLook)
+	-- a scripted move of a player car names its own time (FlightTime); every other flight is the fleet's
+	local cfg = car.cfg
+	local seconds = numberAttr(model, ATTR.FlightTime)
+	if seconds ~= nil then
+		cfg = table.clone(cfg)
+		cfg.FlightTime = seconds
+	end
+	local ok, res = pcall(SkyCarPath.plan, fromPad, toPad, cfg, startLook)
 	if not ok then
 		warnOnce(car, "has a flight SkyCarPath refuses (" .. tostring(res) .. "); it stays put")
 		return

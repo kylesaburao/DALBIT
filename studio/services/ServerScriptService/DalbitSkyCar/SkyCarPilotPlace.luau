@@ -24,6 +24,12 @@
 --       for the pilot (item 11: the pilot's seat stays theirs while they are away)
 --   SkyCarPilotPlace.exitSpots(points, centre, out) -> { Vec }
 --       where riders are set out (items 27 and 31): each boarding point pushed out studs on the flat away from centre
+--   SkyCarPilotPlace.exitPoses(points, centre, out) -> { Pose }
+--       the same spots as standing poses, each facing away from the car (SkyCarCabin.clear's spots)
+--   SkyCarPilotPlace.moveConfig(cfg, seconds) -> Config
+--       cfg with its FlightTime seconds (a scripted move's whole time, Kit.SkyCar.Pilot.DropTime, SetDownTime or
+--       FlyOffTime), its LiftTime, DescentTime and the rest as they are: the config a scripted move's SkyCarPath flight
+--       is planned with, so a fleet flight (cfg itself) keeps its own time. seconds must leave the glide time
 -- Types: PilotPlace, Config.
 -- Test: tests/skycar_pilot_glue.luau. ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotPlace. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotPlace.luau.
@@ -37,11 +43,14 @@ type Pad = SkyCarTypes.Pad
 
 export type PilotPlace = { SpotStep: number, SpotReach: number, SkyOut: number, SkyHeight: number }
 export type Config = { HoverLow: number, Climb: number, Pilot: PilotPlace }
+type Pose = SkyCarTypes.Pose
 
 local V = SkyCarVec
 -- a player car's pads belong to no bay: their bay, name and id are empty
 local NO_BAY = ""
 local UP = V.new(0, 1, 0)
+-- the way a pose faces when its point has no direction away from the centre
+local FORWARD = V.new(0, 0, 1)
 
 local SkyCarPilotPlace = {}
 
@@ -115,13 +124,28 @@ function SkyCarPilotPlace.passengerSeat(taken: { [number]: boolean }, centres: {
 	return false
 end
 
-function SkyCarPilotPlace.exitSpots(points: { Vec }, centre: Vec, out: number): { Vec }
-	local spots: { Vec } = {}
+function SkyCarPilotPlace.exitPoses(points: { Vec }, centre: Vec, out: number): { Pose }
+	local poses: { Pose } = {}
 	for _, p in points do
 		local away = V.unit(V.flat(V.sub(p, centre)))
-		table.insert(spots, if away ~= nil then V.add(p, V.scale(away, out)) else p)
+		local look = if away ~= nil then away else FORWARD
+		table.insert(poses, { pos = V.add(p, V.scale(look, if away ~= nil then out else 0)), look = look, up = UP })
+	end
+	return poses
+end
+
+function SkyCarPilotPlace.exitSpots(points: { Vec }, centre: Vec, out: number): { Vec }
+	local spots: { Vec } = {}
+	for _, pose in SkyCarPilotPlace.exitPoses(points, centre, out) do
+		table.insert(spots, pose.pos)
 	end
 	return spots
+end
+
+function SkyCarPilotPlace.moveConfig(cfg: SkyCarTypes.Config, seconds: number): SkyCarTypes.Config
+	local timed = table.clone(cfg)
+	timed.FlightTime = seconds
+	return table.freeze(timed)
 end
 
 return table.freeze(SkyCarPilotPlace)
