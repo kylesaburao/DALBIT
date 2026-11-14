@@ -76,3 +76,11 @@ Round 6 (2026-11-13; the user asked to keep interviewing):
 23. **A summoned car's arrival:** "Drops from high above (Rec)". Its running lights appear high in the sky; it dives
     in, slows and settles beside the player, legs folding down.
 24. **The tail plate:** "Both". VIP or STAFF, lit in brass, above the pilot's display name.
+
+Round 7 (2026-11-13):
+
+25. **Who sees the VIP section:** "Everyone, with GET VIP (Rec)". VIP holders and staff use it. Everyone else sees
+    the same section, with SUMMON SKY CAR locked and a GET VIP button for brief 61's VIP pass.
+26. **Between summons:** "Short wait (Rec)". About 30 seconds between summons, with the button counting the wait down.
+27. **Staff:** "Yes, from the staff panel (Rec)". Staff can send any player's car away, setting its riders down safely
+    first.
