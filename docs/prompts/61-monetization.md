@@ -1400,3 +1400,8 @@ waveforms with a phase meter)".
        music (the beat lights, lasers, the rig, screens, HallPulse, the club's cue-driven shows) runs on that same
        delayed clock as the listener's audio, never on the raw server time.**
      - (d) **Bends under key lock:** sync's speed bends go through item 214's key lock, so they never wobble pitch.
+220. **The listener buffer:** "0.2 seconds (Rec)". Listeners play 0.2 s behind the DJ: one runtime Kit value, 0 on
+     the DJ's own client, read through one ListenerClock. The precompiled-show compiler doesn't read it.
+221. **Server-timed dancers and effects:** "Delay them too (Rec)". Each listener's client shifts the club NPC dancers'
+     and the server-run effects' timing by the same buffer, so everything a listener sees moves with the sound they
+     hear. It is in the same pass as 219.
