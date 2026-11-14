@@ -108,3 +108,14 @@ Round 9 (2026-11-13):
     beside the usual RIDE prompt, and holding it seats them at the controls. Others see only RIDE.
 36. **Lights:** "Headlights too". Besides the running lights and the cabin glow, a warm landing light shines down
     from the belly when the car is low, and a pair of forward beams shine like a car's.
+
+Round 10 (2026-11-13):
+
+37. **Lamp ends:** "Both ends, switch with pilot (Rec)". Each end has a lamp pair. The end the pilot faces shines
+    white headlights, and the other end glows dim red as tail lights. They swap when a pilot takes the other bench.
+38. **Rewards:** "A few one-time goals (Rec)". Goals such as FIRST FLIGHT, LAND ON A ROOFTOP and CARRY FIVE FRIENDS
+    each pay MOON once. There is no per-minute earning.
+39. **Weather:** "Light gusts up high (Rec)". Above the rooftops in wind or rain, small gusts nudge the car sideways
+    and it rocks a little, and the pilot corrects easily. Low down it is calm.
+40. **Passengers' cameras:** "Same as the ride (Rec)". Their camera turns and leans with the car, and they can look
+    around freely.
