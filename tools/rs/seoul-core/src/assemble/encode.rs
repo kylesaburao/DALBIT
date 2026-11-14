@@ -2,7 +2,8 @@
 //! index into one Strings list interned in the Python's order (each model's name, stream and pivotAttr, its
 //! levelOfDetail when it sets one, then its attrs' names and string values, then its tags; then Parts, Meta and the
 //! per-part keys in `KEYS` order, each row's string cells left to right), each boolean 0 or 1, each reference its
-//! global index. A Models row ends with the levelOfDetail cell only when its model sets one or a world pivot (the
+//! global index (a reference to an element the numbering doesn't hold, under [`Numbering::with_links`], is 0 and an
+//! [`EncodedLink`]). A Models row ends with the levelOfDetail cell only when its model sets one or a world pivot (the
 //! cell `NO_STRING` when it sets no level), then the world pivot's six cells when it sets one, so a model with
 //! neither is the Python's row. An attribute is its kind cell and its value cells: one for a number, string or
 //! boolean (the Python's kinds), six for a CFrame, three for a Color3.
@@ -10,14 +11,17 @@
 use geom::Milli;
 use luaupage::{ElementSpan, Number, Row as PageRow, StringPool};
 
-use crate::assemble::number::Numbering;
-use crate::element::ElementRows;
+use crate::assemble::number::{Index, Numbering};
+use crate::element::{ElementId, ElementRows};
 use crate::error::Result;
 use crate::rows::names::{
     BOOL_FALSE, BOOL_TRUE, ENCODED_KEYS, KEY_META, KEY_MODEL_ATTRS, KEY_MODEL_TAGS, KEY_MODELS, KEY_PARTS, NO_STRING,
     PIVOT_LEN,
 };
 use crate::rows::{AttrValue, Cell, Col, RowKey, Target};
+
+/// A reference cell that names no row (a link's cell before the join fills it).
+pub const NO_REF: u32 = 0;
 
 /// One encoded list: its key, its rows and each element's span of them (elements with no rows left out).
 #[derive(Clone, Debug, Default)]
@@ -52,14 +56,63 @@ impl EncodedList {
     }
 }
 
-/// The encoded row block: every list in [`ENCODED_KEYS`] order (empty ones included; the writer leaves them out) and
-/// the strings.
+/// The encoded row block: every list in [`ENCODED_KEYS`] order (empty ones included; the writer leaves them out), the
+/// strings, and the links (none unless the numbering takes them, [`Numbering::with_links`]).
 #[derive(Clone, Debug)]
 pub struct Encoded {
     /// The lists.
     pub lists: Vec<EncodedList>,
     /// The strings.
     pub strings: StringPool,
+    /// The references to rows of elements the numbering doesn't hold, in list order.
+    pub links: Vec<EncodedLink>,
+}
+
+/// A reference to row `index` (from 1) of element `element`, which the numbering doesn't hold: its cell, at `column` of
+/// row `row` (both from 1) of list `key`, holds 0.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EncodedLink {
+    /// The list.
+    pub key: &'static str,
+    /// The row, from 1.
+    pub row: usize,
+    /// The column, from 1.
+    pub column: usize,
+    /// The element.
+    pub element: ElementId,
+    /// Its row, from 1.
+    pub index: u32,
+}
+
+/// Where a reference cell goes: its list, row and column (from 1), and the links to record it in.
+struct At<'l> {
+    /// The list.
+    key: &'static str,
+    /// The row, from 1.
+    row: usize,
+    /// The column, from 1.
+    column: usize,
+    /// The links.
+    links: &'l mut Vec<EncodedLink>,
+}
+
+impl At<'_> {
+    /// The cell of `index`: the row's index, or 0 with the link recorded.
+    fn cell(self, index: Index) -> Result<Number> {
+        match index {
+            Index::Row(i) => int(i),
+            Index::Link(element, index) => {
+                self.links.push(EncodedLink {
+                    key: self.key,
+                    row: self.row,
+                    column: self.column,
+                    element,
+                    index,
+                });
+                int(NO_REF)
+            }
+        }
+    }
 }
 
 /// An integer cell.
@@ -93,6 +146,7 @@ fn attr_cells(strings: &mut StringPool, v: &AttrValue) -> Result<Vec<Number>> {
 pub fn encode(elements: &[ElementRows], n: &Numbering) -> Result<Encoded> {
     let mut strings = StringPool::new();
     let mut lists: Vec<EncodedList> = ENCODED_KEYS.iter().map(|k| EncodedList::new(k)).collect();
+    let mut links = Vec::new();
     let [models, attrs, tags, parts, meta, rest @ ..] = lists.as_mut_slice() else {
         return Err(layout_error());
     };
@@ -102,14 +156,24 @@ pub fn encode(elements: &[ElementRows], n: &Numbering) -> Result<Encoded> {
         for (i, m) in e.models.iter().enumerate() {
             let place = format!("{id} {KEY_MODELS} {}", i + 1);
             let own = n.first_model(pos) + crate::element::count_u32(i)?;
-            let parent = n.resolve(pos, Target::Model, &m.parent, &place)?;
-            if parent >= own {
+            let parent = n.locate(pos, Target::Model, &m.parent, &place)?;
+            if let Index::Row(parent) = parent
+                && parent >= own
+            {
                 return Err(crate::error::row_error(
                     place,
                     format!("its parent {parent} comes after it ({own}): a parent is written first"),
                 ));
             }
-            let mut row = vec![strings.cell(&m.name)?, int(parent)?, strings.cell(m.stream.name())?];
+            let mut row = vec![strings.cell(&m.name)?];
+            let at = At {
+                key: KEY_MODELS,
+                row: models.rows.len() + 1,
+                column: row.len() + 1,
+                links: &mut links,
+            };
+            row.push(at.cell(parent)?);
+            row.push(strings.cell(m.stream.name())?);
             match &m.pivot {
                 Some(p) => {
                     row.push(strings.cell(&p.attr)?);
@@ -154,7 +218,13 @@ pub fn encode(elements: &[ElementRows], n: &Numbering) -> Result<Encoded> {
             row.push(strings.cell(p.finish.as_str())?);
             row.push(int(n.meta(pos, p.meta, &place)?)?);
             row.push(strings.cell(p.flags.as_str())?);
-            row.push(int(n.resolve(pos, Target::Model, &p.model, &place)?)?);
+            let at = At {
+                key: KEY_PARTS,
+                row: parts.rows.len() + 1,
+                column: row.len() + 1,
+                links: &mut links,
+            };
+            row.push(at.cell(n.locate(pos, Target::Model, &p.model, &place)?)?);
             parts.rows.push(row);
         }
         parts.close_span(e.id.as_str(), start);
@@ -184,30 +254,55 @@ pub fn encode(elements: &[ElementRows], n: &Numbering) -> Result<Encoded> {
             let start = list.rows.len();
             for (i, row) in e.rows(*key).iter().enumerate() {
                 let place = format!("{} {} {}", e.id, key.name(), i + 1);
-                list.rows.push(encode_row(*key, row, pos, n, &mut strings, &place)?);
+                let at = (list.key, list.rows.len() + 1);
+                let cells = Cells {
+                    n,
+                    strings: &mut strings,
+                    links: &mut links,
+                };
+                list.rows.push(encode_row(*key, row, pos, cells, at, &place)?);
             }
             list.close_span(e.id.as_str(), start);
         }
     }
-    Ok(Encoded { lists, strings })
+    Ok(Encoded { lists, strings, links })
 }
 
-/// One per-part row's cells.
+/// What a per-part row's cells are encoded against: the numbering, the strings and the links.
+struct Cells<'c> {
+    /// The numbering.
+    n: &'c Numbering,
+    /// The strings.
+    strings: &'c mut StringPool,
+    /// The links.
+    links: &'c mut Vec<EncodedLink>,
+}
+
+/// One per-part row's cells, the row `at` (its list, and its row from 1).
 fn encode_row(
     key: RowKey,
     row: &[Cell],
     pos: usize,
-    n: &Numbering,
-    strings: &mut StringPool,
+    c: Cells<'_>,
+    at: (&'static str, usize),
     place: &str,
 ) -> Result<PageRow> {
+    let Cells { n, strings, links } = c;
     if !key.fits(row) {
         return Err(crate::error::row_error(place, "the row doesn't fit its key's fields"));
     }
     let mut out = Vec::with_capacity(key.encoded_width() + key.tail().len());
     for ((_, col), cell) in key.fields().iter().chain(key.tail()).zip(row) {
         match (col, cell) {
-            (Col::Ref(t), Cell::Ref(r)) => out.push(int(n.resolve(pos, *t, r, place)?)?),
+            (Col::Ref(t), Cell::Ref(r)) => {
+                let cell = At {
+                    key: at.0,
+                    row: at.1,
+                    column: out.len() + 1,
+                    links: &mut *links,
+                };
+                out.push(cell.cell(n.locate(pos, *t, r, place)?)?);
+            }
             (Col::Num, Cell::Num(m)) => out.push(lat(*m)),
             (Col::Str | Col::OptStr, Cell::Str(s)) => out.push(strings.cell(s)?),
             (Col::Bool, Cell::Bool(b)) => out.push(int(if *b { BOOL_TRUE } else { BOOL_FALSE })?),

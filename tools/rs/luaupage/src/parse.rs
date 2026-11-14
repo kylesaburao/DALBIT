@@ -7,9 +7,12 @@
 //! header  := the leading lines that start with `--` (`--!strict` first, when present)
 //! stmt    := 'local' NAME '=' 'require' '(' STRING ')'
 //!          | JOIN_SOURCE                                  the paging join, byte for byte
+//!          | REJOIN_SOURCE                                the rebasing join, byte for byte (crate::rejoin)
 //!          | 'export' 'type' NAME '=' type 'local' NAME ':' NAME '=' expr     the local typed by that type
 //! expr    := 'nil' | 'true' | 'false' | ['-'] NUMBER | STRING | table
 //!          | 'require' '(' STRING ')' | 'join' '(' '{' slice {',' slice} [','] '}' ')' | NAME
+//!          | 'rejoin' '(' STRING ')' | 'joinStrings' '(' ')' | 'anchor' '(' STRING ',' STRING ',' NUMBER ')'
+//!                                                       the joins' calls, each only in a page defining its join
 //! slice   := NAME '.' NAME
 //! table   := '{' [field {sep field} [sep]] '}'           sep := ',' | ';'
 //! field   := NAME '=' expr | '[' STRING ']' '=' expr | expr     all keyed or all positional
@@ -28,8 +31,28 @@ use crate::layout::{JOIN_FN, REQUIRE_FN};
 use crate::lex::{Kind, Lexer, Token, decode_string, read_error};
 use crate::number::Number;
 use crate::page::{JOIN_SOURCE, Page, Require, TypedLocal};
+use crate::rejoin::{ANCHOR_FN, JOIN_STRINGS_FN, REJOIN_FN, REJOIN_SOURCE};
 
-use crate::value::{Expr, Slice, Value};
+use crate::value::{Anchor, Expr, Slice, Value};
+
+/// The calls a page's expressions may make: each join's, when the page defines it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Calls {
+    /// The paging join's `join`.
+    pub(crate) join: bool,
+    /// The rebasing join's `rejoin`, `joinStrings` and `anchor`.
+    pub(crate) rejoin: bool,
+}
+
+impl Calls {
+    /// The calls `page` defines so far.
+    fn of(page: &Page) -> Self {
+        Self {
+            join: page.join,
+            rejoin: page.rejoin,
+        }
+    }
+}
 
 /// One page's text as a [`Page`].
 pub fn parse_page(text: &str) -> Result<Page> {
@@ -40,17 +63,18 @@ pub fn parse_page(text: &str) -> Result<Page> {
         let t = p.tok;
         match (t.kind, p.text(t)) {
             (Kind::Name, "local") => p.local(&mut page)?,
+            (Kind::Name, "type") => p.rejoin_source(&mut page)?,
             (Kind::Name, "export") => {
-                let typed = p.typed_local(page.join)?;
+                let typed = p.typed_local(Calls::of(&page))?;
                 page.typed.push(typed);
             }
             (Kind::Name, "return") => {
                 p.advance()?;
-                page.ret = p.expr(page.join)?;
+                page.ret = p.expr(Calls::of(&page))?;
                 p.expect_kind(Kind::Eof, "the end of the page")?;
                 return Ok(page);
             }
-            _ => return Err(p.expected("`local`, `export type` or `return`")),
+            _ => return Err(p.expected("`local`, `type`, `export type` or `return`")),
         }
     }
 }
@@ -195,7 +219,7 @@ impl<'a> Parser<'a> {
     }
 
     /// `export type K = <type>` and the `local k: K = <value>` after it.
-    pub(crate) fn typed_local(&mut self, join: bool) -> Result<TypedLocal> {
+    pub(crate) fn typed_local(&mut self, calls: Calls) -> Result<TypedLocal> {
         self.keyword("export")?;
         self.keyword("type")?;
         let type_name = self.name("a type's name")?.to_owned();
@@ -213,7 +237,7 @@ impl<'a> Parser<'a> {
             ));
         }
         self.expect(b'=', "`=`")?;
-        let value = self.expr(join)?;
+        let value = self.expr(calls)?;
         Ok(TypedLocal {
             type_name,
             ty,
@@ -222,14 +246,14 @@ impl<'a> Parser<'a> {
         })
     }
 
-    /// An expression. `join`: whether the page defines the paging join.
-    pub(crate) fn expr(&mut self, join: bool) -> Result<Value> {
+    /// An expression. `calls`: the joins the page defines.
+    pub(crate) fn expr(&mut self, calls: Calls) -> Result<Value> {
         let t = self.tok;
         match t.kind {
-            Kind::Punct(b'{') => Ok(self.table(join)?.into_value()),
+            Kind::Punct(b'{') => Ok(self.table(calls)?.into_value()),
             Kind::Number | Kind::Punct(b'-') => Ok(Value::Number(self.number()?)),
             Kind::Str => Ok(Value::Str(self.string("a string")?)),
-            Kind::Name => self.name_expr(join),
+            Kind::Name => self.name_expr(calls),
             _ => Err(self.expected("a value")),
         }
     }
@@ -248,7 +272,7 @@ impl<'a> Parser<'a> {
     }
 
     /// An expression that starts with a name: a keyword value, a require, a join or a local.
-    pub(crate) fn name_expr(&mut self, join: bool) -> Result<Value> {
+    pub(crate) fn name_expr(&mut self, calls: Calls) -> Result<Value> {
         let word = self.text(self.tok);
         let value = match word {
             "nil" => Value::Nil,
@@ -264,7 +288,10 @@ impl<'a> Parser<'a> {
                         self.expect(b')', "`)`")?;
                         Ok(Value::Expr(Expr::Require(path)))
                     }
-                    Kind::Punct(b'(') if join && word == JOIN_FN => self.join_call(),
+                    Kind::Punct(b'(') if calls.join && word == JOIN_FN => self.join_call(),
+                    Kind::Punct(b'(') if calls.rejoin && word == REJOIN_FN => self.rejoin_call(),
+                    Kind::Punct(b'(') if calls.rejoin && word == JOIN_STRINGS_FN => self.strings_call(),
+                    Kind::Punct(b'(') if calls.rejoin && word == ANCHOR_FN => self.anchor_call(),
                     Kind::Punct(b'(') => Err(self.error(ReadProblem::UnknownCall(word.to_owned()))),
                     Kind::Punct(b'.') => Err(self.error(ReadProblem::SliceOutsideJoin)),
                     _ => {
@@ -296,5 +323,63 @@ impl<'a> Parser<'a> {
         self.advance()?;
         self.expect(b')', "`)`")?;
         Ok(Value::Expr(Expr::Join(slices)))
+    }
+
+    /// The rebasing join's source, from its first `type`: byte for byte [`REJOIN_SOURCE`].
+    pub(crate) fn rejoin_source(&mut self, page: &mut Page) -> Result<()> {
+        let start = self.tok.start;
+        if !self
+            .src
+            .get(start..)
+            .is_some_and(|rest| rest.starts_with(REJOIN_SOURCE))
+        {
+            return Err(read_error(self.src.as_bytes(), start, ReadProblem::UnknownSource));
+        }
+        self.lex.seek(start + REJOIN_SOURCE.len());
+        self.advance()?;
+        page.rejoin = true;
+        Ok(())
+    }
+
+    /// `rejoin("Key")`, from `rejoin`.
+    pub(crate) fn rejoin_call(&mut self) -> Result<Value> {
+        self.advance()?;
+        self.expect(b'(', "`(`")?;
+        let key = self.string("a row list's key")?;
+        self.expect(b')', "`)`")?;
+        Ok(Value::Expr(Expr::Rejoin(key)))
+    }
+
+    /// `joinStrings()`, from `joinStrings`.
+    pub(crate) fn strings_call(&mut self) -> Result<Value> {
+        self.advance()?;
+        self.expect(b'(', "`(`")?;
+        self.expect(b')', "`)`")?;
+        Ok(Value::Expr(Expr::JoinStrings))
+    }
+
+    /// `anchor("<element id>", "<list>", <index>)`, from `anchor`.
+    pub(crate) fn anchor_call(&mut self) -> Result<Value> {
+        self.advance()?;
+        self.expect(b'(', "`(`")?;
+        let element = self.string("an element's id")?;
+        self.expect(b',', "`,`")?;
+        let list = self.string("a row list's key")?;
+        self.expect(b',', "`,`")?;
+        let at = self.tok;
+        let number = self.number()?;
+        let value = number.value();
+        if value.fract() != 0.0 || value < 1.0 {
+            return Err(read_error(
+                self.src.as_bytes(),
+                at.start,
+                ReadProblem::BadNumber(format!("{value}")),
+            ));
+        }
+        self.expect(b')', "`)`")?;
+        // Checked whole and at least 1 above; a row index is far below i64's range.
+        #[allow(clippy::cast_possible_truncation)]
+        let index = value as i64;
+        Ok(Value::Expr(Expr::Anchor(Anchor { element, list, index })))
     }
 }

@@ -1,5 +1,6 @@
 //! A page tree resolved into one value: each `require` replaced by its module's resolved value, each local by its
-//! value, and each paging join by its slices' rows in page order. [`read_tree`] reads an entry file and the modules it
+//! value, each paging join by its slices' rows in page order, and each rebasing join's call by its value
+//! ([`crate::rejoin`]). [`read_tree`] reads an entry file and the modules it
 //! requires from its folder; [`resolve`] takes any loader.
 
 use std::collections::BTreeMap;
@@ -8,6 +9,7 @@ use std::path::Path;
 use crate::error::{Error, ResolveProblem, Result};
 use crate::page::Page;
 use crate::parse::parse_page;
+use crate::rejoin::{self, PAGES_LOCAL, REBASE_LOCAL, Spec};
 use crate::value::{Expr, Row, Slice, Value};
 
 /// A require path's start (`seoul_plan_luau.REQUIRE_PREFIX`): a module beside the requiring one.
@@ -114,6 +116,15 @@ impl Resolver<'_> {
                     })?,
                     Expr::Require(path) => self.require(&path.clone())?,
                     Expr::Join(slices) => join(slices, env, name)?,
+                    Expr::Rejoin(key) => {
+                        let (pages, spec) = rejoined(env, name)?;
+                        Value::Rows(rejoin::rejoin(pages, &spec, key)?)
+                    }
+                    Expr::JoinStrings => Value::List(rejoin::join_strings(local(env, PAGES_LOCAL, name)?)?),
+                    Expr::Anchor(a) => {
+                        let (pages, spec) = rejoined(env, name)?;
+                        Value::Number(rejoin::anchor(pages, &spec, a)?)
+                    }
                 };
             }
             Value::List(items) => {
@@ -130,6 +141,22 @@ impl Resolver<'_> {
         }
         Ok(())
     }
+}
+
+/// A local of the page, resolved.
+fn local<'e>(env: &'e BTreeMap<String, Value>, local: &str, name: &str) -> Result<&'e Value> {
+    env.get(local).ok_or_else(|| Error::Resolve {
+        module: name.to_owned(),
+        problem: ResolveProblem::UnknownLocal(local.to_owned()),
+    })
+}
+
+/// The rebasing join's resolved locals: the pages and the spec.
+fn rejoined<'e>(env: &'e BTreeMap<String, Value>, name: &str) -> Result<(&'e Value, Spec)> {
+    Ok((
+        local(env, PAGES_LOCAL, name)?,
+        Spec::from_value(local(env, REBASE_LOCAL, name)?)?,
+    ))
 }
 
 /// `e` with the module it happened in.

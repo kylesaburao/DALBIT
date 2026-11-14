@@ -5,7 +5,7 @@
 use crate::error::{ReadProblem, Result};
 use crate::lex::{Kind, read_error};
 use crate::number::Number;
-use crate::parse::Parser;
+use crate::parse::{Calls, Parser};
 use crate::value::{Map, Row, Value};
 
 /// What a table's positional and keyed fields have built so far.
@@ -42,7 +42,7 @@ impl Table {
 
 impl Parser<'_> {
     /// A table, from its `{`.
-    pub(crate) fn table(&mut self, join: bool) -> Result<Table> {
+    pub(crate) fn table(&mut self, calls: Calls) -> Result<Table> {
         self.advance()?;
         let mut acc = Acc::Empty;
         while !self.is(b'}') {
@@ -51,20 +51,20 @@ impl Parser<'_> {
             acc = match (acc, key) {
                 (Acc::Empty, Some(k)) => {
                     let mut m = Map::new();
-                    m.insert(k, self.expr(join)?)?;
+                    m.insert(k, self.expr(calls)?)?;
                     Acc::Keyed(m)
                 }
                 (Acc::Keyed(mut m), Some(k)) => {
                     if m.get(&k).is_some() {
                         return Err(read_error(self.src.as_bytes(), at.start, ReadProblem::DuplicateKey(k)));
                     }
-                    m.insert(k, self.expr(join)?)?;
+                    m.insert(k, self.expr(calls)?)?;
                     Acc::Keyed(m)
                 }
                 (Acc::Keyed(_), None) | (_, Some(_)) => {
                     return Err(read_error(self.src.as_bytes(), at.start, ReadProblem::MixedTable));
                 }
-                (acc, None) => self.positional(acc, join)?,
+                (acc, None) => self.positional(acc, calls)?,
             };
             if self.is(b',') || self.is(b';') {
                 self.advance()?;
@@ -101,12 +101,12 @@ impl Parser<'_> {
     }
 
     /// Adds one positional entry to `acc`.
-    pub(crate) fn positional(&mut self, acc: Acc, join: bool) -> Result<Acc> {
+    pub(crate) fn positional(&mut self, acc: Acc, calls: Calls) -> Result<Acc> {
         let at = self.tok.start;
         let src = self.src.as_bytes();
         let mixed = || read_error(src, at, ReadProblem::MixedTable);
         let entry = match self.tok.kind {
-            Kind::Punct(b'{') => self.table(join)?,
+            Kind::Punct(b'{') => self.table(calls)?,
             Kind::Number | Kind::Punct(b'-') => {
                 let n = self.number()?;
                 return Ok(match acc {
@@ -118,7 +118,7 @@ impl Parser<'_> {
                     other => push_item(other, Value::Number(n)).ok_or_else(mixed)?,
                 });
             }
-            _ => Table::Value(self.expr(join)?),
+            _ => Table::Value(self.expr(calls)?),
         };
         Ok(match (acc, entry) {
             (Acc::Empty, Table::Numbers(row)) => Acc::Rows(vec![row]),

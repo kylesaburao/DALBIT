@@ -9,6 +9,7 @@
 //! export type K = <type>                      each typed local: its type, a blank line, then the local
 //!
 //! local k: K = <value>
+//! <REJOIN_SOURCE>                             the rebasing join, when the page rejoins (crate::rejoin)
 //! return <value>
 //! ```
 //!
@@ -19,6 +20,7 @@
 use crate::error::Result;
 use crate::header::Header;
 use crate::layout::{self, Ctx, REQUIRE_FN};
+use crate::rejoin::{REJOIN_COMMENT, REJOIN_SOURCE};
 use crate::text::{LIMIT_LOCAL, LIMIT_RETURN, LIMIT_TYPE_EXPORT, push_string};
 use crate::types::{self, TypeCtx, TypeExpr};
 use crate::value::Value;
@@ -88,6 +90,8 @@ pub struct Page {
     pub requires: Vec<Require>,
     /// Whether the page defines the paging join.
     pub join: bool,
+    /// Whether the page defines the rebasing join ([`crate::rejoin`]), after its typed locals.
+    pub rejoin: bool,
     /// The typed locals, in order.
     pub typed: Vec<TypedLocal>,
     /// The returned value.
@@ -95,13 +99,14 @@ pub struct Page {
 }
 
 impl Page {
-    /// A page that returns `ret`, with no requires, join or typed locals.
+    /// A page that returns `ret`, with no requires, joins or typed locals.
     #[must_use]
     pub fn new(header: Header, ret: Value) -> Self {
         Self {
             header,
             requires: Vec::new(),
             join: false,
+            rejoin: false,
             typed: Vec::new(),
             ret,
         }
@@ -118,8 +123,8 @@ impl Page {
         Ok(out)
     }
 
-    /// Appends everything before the `return`: the header, requires, join and typed locals, each block followed by a
-    /// blank line.
+    /// Appends everything before the `return`: the header, requires, join, typed locals and rebasing join, each block
+    /// followed by a blank line.
     pub(crate) fn write_head(&self, out: &mut String) -> Result<()> {
         self.header.check()?;
         self.header.write(out);
@@ -143,6 +148,11 @@ impl Page {
         }
         for t in &self.typed {
             write_typed(out, t)?;
+        }
+        if self.rejoin {
+            out.push_str(REJOIN_COMMENT);
+            out.push_str(REJOIN_SOURCE);
+            out.push('\n');
         }
         Ok(())
     }

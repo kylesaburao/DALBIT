@@ -21,8 +21,16 @@
 //! has `last = first - 1`). The table sits in the section module, so its size takes part in the paging and its pages
 //! are only known after it: the module is paged with a guess, the pages read back, and paged again until they agree
 //! (at most [`ELEMENT_PAGE_ROUNDS`] times, an error otherwise).
+//!
+//! # Grouped pages
+//!
+//! [`Assembly::write_grouped`] ([`grouped`]) writes the section instead as self-contained pages, one per group of
+//! elements the caller names, each numbering its own rows, which the section module puts back together; a change to one
+//! element rewrites only its page. The Towers write theirs so.
 
+pub mod columns;
 pub mod encode;
+pub mod grouped;
 pub mod headers;
 pub mod ledger;
 pub mod number;
@@ -64,7 +72,7 @@ pub struct ElementEntry {
     pub id: String,
     /// The output hash.
     pub hash: Fingerprint,
-    /// The module holding its Parts rows: 0 the section module, n page n.
+    /// The module holding its Parts rows: 0 the section module, n page n (on grouped pages, its group's page n).
     pub page: usize,
     /// Its first Parts row, from 1.
     pub first: usize,

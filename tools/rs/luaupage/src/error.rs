@@ -139,6 +139,8 @@ pub enum ReadProblem {
     UntypedLocal(String),
     /// A `Page.Key` slice outside a join's argument.
     SliceOutsideJoin,
+    /// A `type` statement other than the rebasing join's exact source.
+    UnknownSource,
 }
 
 /// What didn't resolve in a page tree.
@@ -164,6 +166,8 @@ pub enum ResolveProblem {
         /// The key.
         key: String,
     },
+    /// The rebasing join's data doesn't hold together (a page, its spec, a link or an anchor).
+    Rejoin(String),
 }
 
 impl fmt::Display for Error {
@@ -221,6 +225,7 @@ impl fmt::Display for ReadProblem {
             Self::UnknownFunction => write!(f, "a local function other than the paging join"),
             Self::UntypedLocal(name) => write!(f, "the local {name} isn't typed by the type exported before it"),
             Self::SliceOutsideJoin => write!(f, "a page slice outside a join"),
+            Self::UnknownSource => write!(f, "a type statement other than the rebasing join's source"),
         }
     }
 }
@@ -233,6 +238,7 @@ impl fmt::Display for ResolveProblem {
             Self::Cycle(path) => write!(f, "{path} requires itself"),
             Self::Slice { local, key } => write!(f, "{local}.{key} isn't a list"),
             Self::SliceTaken { local, key } => write!(f, "{local}.{key} is joined twice"),
+            Self::Rejoin(why) => write!(f, "the rebasing join: {why}"),
         }
     }
 }

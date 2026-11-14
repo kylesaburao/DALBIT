@@ -1,6 +1,6 @@
 //! The reader on the committed generated pages: every `studio/context/SeoulPlan*.luau` page and `SeoulShowPlan` reads
 //! and renders back byte for byte; the whole Seoul tree resolves, with each section's Parts rows matching a
-//! `python3 -I` text count of the same files; and the other generators' pages read with sane contents. The read time
+//! text count of the same files, line by line; and the other generators' pages read with sane contents. The read time
 //! of every SeoulPlan page prints (`cargo test --test real_pages -- --nocapture`). Nothing here hard-codes a count or a
 //! page list: the pages regenerate as the plans change.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -9,7 +9,6 @@ mod common;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::process::Command;
 use std::time::Instant;
 
 use common::repo_root;
@@ -26,29 +25,51 @@ const ROOT: &str = "Root";
 const VERSION_LEN: usize = 12;
 const BYTES_PER_MB: f64 = 1_000_000.0;
 
-/// The Python text count: per section, the lines that open a row (`\t\t{`) inside a `\tParts = {` block, over the
-/// section's module and its pages. Prints `<Section> <count>` lines.
-const PY_COUNT: &str = r#"
-import re, sys
-from pathlib import Path
-counts = {}
-for path in sorted(Path(sys.argv[1]).glob("SeoulPlan*.luau")):
-    m = re.fullmatch(r"SeoulPlan([A-Z][A-Za-z]*?)(\d*)\.luau", path.name)
-    if m is None:
-        continue
-    inside = False
-    n = 0
-    for line in path.read_text(encoding="utf-8").split("\n"):
-        if line == "\tParts = {":
-            inside = True
-        elif inside and line == "\t},":
-            inside = False
-        elif inside and line.startswith("\t\t{"):
-            n += 1
-    counts[m.group(1)] = counts.get(m.group(1), 0) + n
-for k, v in sorted(counts.items()):
-    print(k, v)
-"#;
+/// A page file's extension.
+const LUAU_EXT: &str = ".luau";
+/// The block of a section's part rows, in its module or a page.
+const PARTS_BLOCK: &str = "\tParts = {";
+/// A self-contained page's row lists (`luaupage::rejoin`), which hold its part rows one tab deeper.
+const ROWS_BLOCK: &str = "\tRows = {";
+/// A block's last line.
+const BLOCK_END: &str = "\t},";
+
+/// The text count, by line and apart from the reader: per section, the lines that open a row (a `{` one tab deeper)
+/// inside a `\tParts = {` block, or a `\t\tParts = {` block inside a `\tRows = {` block (a self-contained page's), over
+/// the section's module and its pages.
+fn text_counts() -> BTreeMap<String, usize> {
+    let mut counts = BTreeMap::new();
+    for path in seoul_pages() {
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let section = name
+            .strip_prefix(SEOUL_ENTRY)
+            .and_then(|n| n.strip_suffix(LUAU_EXT))
+            .unwrap()
+            .trim_end_matches(|c: char| c.is_ascii_digit())
+            .to_owned();
+        if section.is_empty() {
+            continue;
+        }
+        // The tabs before the open Parts block, and whether a Rows block is open.
+        let mut block: Option<&str> = None;
+        let mut rows = false;
+        let mut n = 0;
+        for line in std::fs::read_to_string(&path).unwrap().split('\n') {
+            match block {
+                None if line == ROWS_BLOCK => rows = true,
+                None if rows && line == BLOCK_END => rows = false,
+                None if line == PARTS_BLOCK && !rows => block = Some(""),
+                None if rows && line.strip_prefix('\t') == Some(PARTS_BLOCK) => block = Some("\t"),
+                None => {}
+                Some(tabs) if line.strip_prefix(tabs) == Some(BLOCK_END) => block = None,
+                Some(tabs) if line.strip_prefix(tabs).is_some_and(|l| l.starts_with("\t\t{")) => n += 1,
+                Some(_) => {}
+            }
+        }
+        *counts.entry(section).or_default() += n;
+    }
+    counts
+}
 
 fn seoul_pages() -> Vec<PathBuf> {
     let dir = repo_root().join(CONTEXT);
@@ -85,7 +106,7 @@ fn seoul_pages_render_back_byte_for_byte() {
 }
 
 #[test]
-fn seoul_tree_reads_with_the_python_counts() {
+fn seoul_tree_reads_with_the_text_counts() {
     let pages = seoul_pages();
     let bytes: usize = pages.iter().map(|p| std::fs::metadata(p).unwrap().len() as usize).sum();
     let start = Instant::now();
@@ -107,26 +128,7 @@ fn seoul_tree_reads_with_the_python_counts() {
     let root = plan.get(ROOT).and_then(Value::as_map).unwrap();
     assert!(matches!(root.get("version"), Some(Value::Str(v)) if v.len() == VERSION_LEN));
 
-    let out = Command::new("python3")
-        .arg("-I")
-        .arg("-c")
-        .arg(PY_COUNT)
-        .arg(repo_root().join(CONTEXT))
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "the python count failed: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let python: BTreeMap<String, usize> = String::from_utf8(out.stdout)
-        .unwrap()
-        .lines()
-        .map(|l| {
-            let (k, v) = l.split_once(' ').unwrap();
-            (k.to_owned(), v.parse().unwrap())
-        })
-        .collect();
+    let text = text_counts();
     let mut rust: BTreeMap<String, usize> = BTreeMap::new();
     for (key, section) in plan.iter().filter(|(k, _)| *k != ROOT) {
         let parts = section.as_map().and_then(|m| m.get(PARTS));
@@ -140,12 +142,12 @@ fn seoul_tree_reads_with_the_python_counts() {
         println!("{key}: {} Parts rows", rows.len());
         rust.insert(key.to_owned(), rows.len());
     }
-    let python_nonzero: BTreeMap<String, usize> = python.into_iter().filter(|(_, n)| *n > 0).collect();
+    let text_nonzero: BTreeMap<String, usize> = text.into_iter().filter(|(_, n)| *n > 0).collect();
     let rust_nonzero: BTreeMap<String, usize> = rust.into_iter().filter(|(_, n)| *n > 0).collect();
     assert!(!rust_nonzero.is_empty(), "no section has Parts rows");
     assert_eq!(
-        rust_nonzero, python_nonzero,
-        "Parts rows per section: the reader against the python text count"
+        rust_nonzero, text_nonzero,
+        "Parts rows per section: the reader against the text count"
     );
 }
 

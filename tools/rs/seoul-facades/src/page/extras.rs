@@ -1,8 +1,10 @@
 //! The Towers section's tables besides its rows, after them in today's order: `Show`, `Lifts`, `LobbyOpenings`,
 //! `Terraces`, `BelowHeads`, `Facade` and `FacadeCount` (`seoul_towers.py`'s `section`).
 //!
-//! - **Show** `{ Venue, Runs = { { Model, Run } } }`: each run's Model by its global Models index (the run element's
-//!   first Models row, its run Model), as `SeoulTowers.read` checks it.
+//! - **Show** `{ Venue, Runs = { { Model, Run } } }`: each run's Model by its Models index in the joined section (the
+//!   run element's first Models row, its run Model), as `SeoulTowers.read` checks it, written as an anchor on the
+//!   element ([`seoul_core::assemble::grouped::anchor`]) for the section module to resolve, as is each Facade tower's
+//!   `model`, its container's.
 //! - **Lifts** `{ [towerKey]: { [floorKey]: row } }`: every lift stop's row (`run::lifts::LiftFact`, the fields
 //!   `LiftTowerRows` reads, a turned lobby's `turn` and `pivot` `{ x, y }` last), lowest first.
 //! - **LobbyOpenings** `{ [towerKey]: { { kind, poly, z0, z1 } } }`: G3b's hall's openings (`run::openings`, the
@@ -20,9 +22,10 @@
 //! SkyFloors, Galleries, Lowest) have no reader in the Luau.
 
 use luaupage::{Map, Number, Value};
+use seoul_core::assemble::grouped::anchor;
 use seoul_core::assemble::{Assembly, SectionExtras};
 use seoul_core::peers::key::{X, Y};
-use seoul_core::rows::names::VENUE_ID;
+use seoul_core::rows::names::{KEY_MODELS, VENUE_ID};
 
 use crate::game::ground::places::key;
 use crate::game::seal::glyphs::hangul;
@@ -73,21 +76,27 @@ pub const BAY_TIE: f64 = 1e-3;
 pub const CHUNK_CAP: i64 = 1000;
 /// A facade rule's count for a tower with no section.
 const NO_FACADE_ROWS: i64 = 0;
+/// An element's first Models row (its run Model, a container's tower Model), from 1.
+const FIRST_MODEL: u32 = 1;
 
-/// The section's extras (module doc), with each Models index from `assembly`'s numbering.
+/// The section's extras (module doc), each Models index an anchor on an element of `assembly`: its first Models row.
 pub fn extras(run: &RunOut, assembly: &Assembly) -> Result<SectionExtras> {
-    let model = |id: &ElementId| -> Result<Number> {
+    let model = |id: &ElementId| -> Result<Value> {
+        let rows = rows_id(id)?;
         let pos = assembly
             .numbering
-            .position(&rows_id(id)?)
+            .position(&rows)
             .ok_or_else(|| RunError::Value(format!("{id}: no element in the section")))?;
-        int(i64::from(assembly.numbering.first_model(pos)))
+        if assembly.elements[pos].models.is_empty() {
+            return Err(RunError::Value(format!("{id}: no Models row to name")));
+        }
+        Ok(anchor(&rows, KEY_MODELS, FIRST_MODEL))
     };
     let mut runs = Vec::new();
     for tower in &run.towers {
         for r in &tower.index.runs {
             runs.push(Value::Map(map(vec![
-                (RUN_MODEL, Value::Number(model(&r.element)?)),
+                (RUN_MODEL, model(&r.element)?),
                 (RUN_ID, Value::str(r.id.clone())),
             ])?));
         }
@@ -223,7 +232,7 @@ fn detail() -> Result<Map> {
 }
 
 /// One tower's Facade row: its names and its empty facade (module doc), its container's Models index `model`.
-fn facade_tower(run: &RunOut, tower: &TowerRun, model: Number) -> Result<Map> {
+fn facade_tower(run: &RunOut, tower: &TowerRun, model: Value) -> Result<Map> {
     let key = tower.tower;
     let row = seoul_towers::towers::row(key);
     let flat: Vec<Value> = tower
@@ -256,7 +265,7 @@ fn facade_tower(run: &RunOut, tower: &TowerRun, model: Number) -> Result<Map> {
         ("lobbyTop", Value::Number(lattice(run.lobby_top)?)),
         ("top", Value::Number(lattice(run.lobby_top)?)),
         ("seed", Value::Number(int(i64::from(tower.seed))?)),
-        ("model", Value::Number(model)),
+        ("model", model),
         ("clearBands", Value::List(Vec::new())),
         ("windows", Value::List(Vec::new())),
     ])
