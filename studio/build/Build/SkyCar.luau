@@ -21,7 +21,10 @@
 --         - a door's gas strut (a part with `strut`): a cylinder of its diameter spanning its `a` to its `b` with the
 --           doors shut, as the preview draws it, carrying StrutFrom and StrutTo;
 --       each finished from its palette name (Kit.Palette, else Kit.Finish) in its recipe material, decor (it neither
---       collides, is touched nor is queried), with its Fingerprint. A piece of a moving rig (a hinge, swivel or
+--       collides, is touched nor is queried), with its Fingerprint. A union of the collision hull (SkyCarNames.Hull,
+--       whose collision the runtime turns on at spawn, item 96) takes CollisionFidelity PreciseConvexDecomposition,
+--       set on the finished union, so it collides as its final shape (item 97); the other unions keep the default
+--       fidelity, and parts collide as their own shapes. A piece of a moving rig (a hinge, swivel or
 --       slide) goes in the rig's Model, named its group (Door1, PodAR, LegAR), which carries the rig's values in
 --       Root's frame: RigPoint and RigAxis (SkyCarModel.fromRecipe and axisFromRecipe), a hinge's RigOpenDeg and a
 --       swivel's RigRangeDeg, the recipes' openDeg and rangeDeg turned by SkyCarModel.turnFromRecipe (SkyCarNames'
@@ -89,6 +92,12 @@ export type Recipes = {
 local RECIPES: Recipes = HttpService:JSONDecode(SkyCarRecipes)
 local C = Kit.SkyCar
 local P, ATTR = SkyCarNames.Part, SkyCarNames.Attr
+-- the collision hull's names (SkyCarNames.Hull), as a set
+local HULL: { [string]: boolean } = {}
+for _, name in SkyCarNames.Hull do
+	HULL[name] = true
+end
+table.freeze(HULL)
 local MODULE = "Build/SkyCar: "
 -- the recipes' vocabulary: a primitive's op, a shape, a moving rig's kind
 local OP = table.freeze({ Add = "add", Negate = "negate", ToolAdd = "tool-add", ToolNegate = "tool-negate" })
@@ -257,7 +266,11 @@ end
 local function finish(p: BasePart, entry: Union | Part, name: string)
 	local material = assert(Enum.Material:FromName(entry.material), MODULE .. "no material " .. entry.material)
 	if p:IsA("UnionOperation") then
-		(p :: UnionOperation).UsePartColor = true
+		local u = p :: UnionOperation
+		u.UsePartColor = true
+		if HULL[name] then
+			u.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
+		end
 	end
 	Kit.finish(p, swatchOf(entry.palette), { material = material, decor = DECOR.decor })
 	p.CanQuery = false

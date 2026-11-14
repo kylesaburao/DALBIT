@@ -44,7 +44,8 @@
 --   SkyCarNames.Hull              the car's collision hull (item 96): the Names of the pieces that collide, the body's
 --                                 shell, dome, floor, door panels and glass, thruster nozzles and legs; the trim (lines,
 --                                 lights, glows, hinges, gas struts, belts, stitching, rails, the console and benches)
---                                 stays out. SkyCarBuild.assemble turns their collision on
+--                                 stays out. SkyCarBuild.assemble turns their collision on at spawn, and the
+--                                 template's build (Build/SkyCar) gives the hull's unions PreciseConvexDecomposition
 --   SkyCarNames.piece(group, name) -> string   a recipe piece's whole Name: group .. "." .. name
 --   SkyCarNames.Joint             the car's joints, made at spawn (SkyCarBuild.assemble), every one in the car's Folder
 --                                 named Joint.Folder: Weld (each body part's Weld to Root, and each rig part's to its
