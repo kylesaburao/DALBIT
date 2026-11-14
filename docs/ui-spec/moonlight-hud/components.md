@@ -645,11 +645,19 @@ primitives and HudText. Instruments are listed here; a new one is added here fir
 
 | Screen | Instruments |
 |---|---|
-| Hall DJ panel (`MixPanel*`) | jog (`MixPanelJog`), the tempo, channel and crossfader faders, the transport and hot cue pads, waveforms and the overview, level meters |
+| Hall DJ panel (`MixPanel*`) | jog (`MixPanelJog`), the tempo, channel and crossfader faders, the transport and hot cue pads, the wave strip (below), level meters |
 | Lift HUD | floor figure and arrows (`LiftGui`) |
 | Emote wheel | the wheel |
 | Photo mode | the CONTROL-tier overlay |
 | Tipsy edge | the screen-edge effect |
+
+### Wave strip (Hall DJ panel instrument, item 217)
+
+Both decks' scrolling waveforms stacked on one playhead (a third of the 16 s window) with a 21-cell phase meter beneath
+(a cell is 1/40 beat; the lit run grows toward the deck whose beat lands first) and a TO PHRASE count per deck. Deck
+tags: A solid chip, B outlined; A hangs its beat lines from its lower edge, B raises them from its upper edge. It has no
+target and no focus stop. Drawn in Components.dc.html section 8; states and metrics in
+`docs/detail-notes/61/dj-ui/WaveStrip.dc.html`. It replaces the per-deck overview.
 
 Example: the MOON item pane (desktop).
 
