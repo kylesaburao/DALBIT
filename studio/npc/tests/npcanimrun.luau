@@ -13,6 +13,7 @@ local NpcGait = require("../NpcGait")
 local NpcAnimSlotRun = require("../client/NpcAnimSlotRun")
 local NpcAnimBase = require("../client/NpcAnimBase")
 local NpcAnimPathRun = require("../client/NpcAnimPathRun")
+local NpcAnimLock = require("../client/NpcAnimLock")
 
 local passed, failed = 0, {}
 
@@ -69,8 +70,9 @@ local function track(length: number): any
 	return t
 end
 
--- a slot run whose tracks are stand-ins made on first load, by id (tracks[id]); lock is the beat lock, if any
-local function slot(shots: boolean, lock: any?): (any, { [number]: any })
+-- a slot run whose tracks are stand-ins made on first load, by id (tracks[id]), of length (0, not loaded, when nil);
+-- lock is the beat lock, if any
+local function slot(shots: boolean, lock: any?, length: number?): (any, { [number]: any })
 	local tracks = {}
 	local deps = {
 		startsIn = NpcAnimPlace.startsIn,
@@ -78,7 +80,7 @@ local function slot(shots: boolean, lock: any?): (any, { [number]: any })
 		music = MUSIC,
 		load = function(id: number)
 			if tracks[id] == nil then
-				tracks[id] = track(0) -- Length reads 0 until loaded
+				tracks[id] = track(if length ~= nil then length else 0) -- Length reads 0 until loaded
 			end
 			return tracks[id]
 		end,
@@ -99,8 +101,19 @@ local function rec(fields: { [string]: any }): any
 	return r
 end
 
+-- a frame's clocks: the server's and, with a song, the heard music (key, song seconds, speed)
 local function now(server: number, song: number?, key: string?, speed: number?): any
-	return { server = server, song = song, key = key, speed = if speed ~= nil then speed else 1 }
+	local heard = if song ~= nil
+		then {
+			key = key,
+			seconds = song,
+			speed = if speed ~= nil then speed else 1,
+			paused = false,
+			downbeat = 0,
+			hyped = true,
+		}
+		else nil
+	return { server = server, heard = heard }
 end
 
 -- ---------------------------------------------------------------- NpcAnimSlotRun
@@ -204,21 +217,28 @@ test("a republished loop of the same id goes on and is placed afresh", function(
 	eq(t.Speed, 2, "at the new rate")
 end)
 
-test("a one-shot already over when its length loads stops; live() is false then", function()
+test("a one-shot waits for its length; one already over is dropped unplayed; live() follows its track", function()
 	local run, tracks = slot(true)
 	NpcAnimSlotRun.set(run, rec({ looped = false }))
 	NpcAnimSlotRun.step(run, now(STAMP + 10))
-	eq(NpcAnimSlotRun.live(run), true, "live while it plays")
 	local t = tracks[7]
+	eq(t.plays, 0, "not played before its length loads")
 	t.Length = LENGTH
 	NpcAnimSlotRun.step(run, now(STAMP + 10))
-	eq(t.IsPlaying, false, "stopped: over")
-	eq(t.stopFade, 0, "at once")
-	eq(NpcAnimSlotRun.live(run), false, "not live")
+	eq(t.plays, 0, "over: never played")
+	NpcAnimSlotRun.step(run, now(STAMP + 11))
+	eq(t.plays, 0, "dropped, not tried again")
+	NpcAnimSlotRun.set(run, rec({ looped = false, start = STAMP + 11, seq = 1 }))
+	NpcAnimSlotRun.step(run, now(STAMP + 12))
+	eq(t.plays, 1, "a fresh one plays")
+	near(t.TimePosition, 1, "placed at once")
+	eq(NpcAnimSlotRun.live(run), true, "live while it plays")
+	t:Stop(0)
+	eq(NpcAnimSlotRun.live(run), false, "not live once its track stops")
 end)
 
 test("the Shot slot's one-shots go on when the next starts; the same id replays", function()
-	local run, tracks = slot(true)
+	local run, tracks = slot(true, nil, LENGTH)
 	NpcAnimSlotRun.set(run, rec({ id = 1, looped = false }))
 	NpcAnimSlotRun.step(run, now(STAMP))
 	NpcAnimSlotRun.set(run, rec({ id = 2, looped = false }))
@@ -248,6 +268,85 @@ test("a stop drops a record still waiting", function()
 	NpcAnimSlotRun.set(run, nil)
 	NpcAnimSlotRun.step(run, now(STAMP + 6))
 	eq(tracks[7], nil, "never started")
+end)
+
+-- ---------------------------------------------------------------- NpcAnimLock
+-- a stand-in DanceTempo: Shuffle is a dance; it records each steerHeard's arguments and heard doubles the bpm
+local function tempo(): (any, { any })
+	local calls = {}
+	return {
+		base = function(name: string)
+			return if name == "Shuffle" then 120 else nil
+		end,
+		heard = function(seconds: number?, song: any, speed: number)
+			return song.bpm * speed, if seconds ~= nil then seconds / speed else nil, song
+		end,
+		steerHeard = function(_track, name, bpm, seconds, grid, downbeat, hyped, lag)
+			table.insert(calls, {
+				name = name,
+				bpm = bpm,
+				seconds = seconds,
+				grid = grid,
+				downbeat = downbeat,
+				hyped = hyped,
+				lag = lag,
+			})
+		end,
+	},
+		calls
+end
+
+local function heard(fields: { [string]: any }): any
+	local h = { key = "A", seconds = 30, speed = 1, paused = false, bpm = 128, downbeat = 2, hyped = true }
+	for k, v in fields do
+		h[k] = v
+	end
+	return h
+end
+
+test("the lock steers a looped dance on the heard beat at the song's own speed", function()
+	local t, calls = tempo()
+	local lock = NpcAnimLock.new(t)
+	eq(lock(track(LENGTH), rec({ name = "Shuffle", lag = 0.1 }), heard({})), true, "locked")
+	local c = calls[1]
+	eq(c.bpm, 128, "the track's bpm")
+	eq(c.seconds, 30, "the song seconds")
+	eq(c.downbeat, 2, "the cue map's downbeat")
+	eq(c.lag, 0.1, "the lag as is")
+end)
+
+test("the lock leaves one-shots, non-dances, no music, a paused song and no bpm to the caller", function()
+	local t, calls = tempo()
+	local lock = NpcAnimLock.new(t)
+	eq(lock(track(LENGTH), rec({ name = "Shuffle", looped = false }), heard({})), false, "a one-shot")
+	eq(lock(track(LENGTH), rec({ name = "Toast" }), heard({})), false, "no dance")
+	eq(lock(track(LENGTH), rec({}), heard({})), false, "no name")
+	eq(lock(track(LENGTH), rec({ name = "Shuffle" }), nil), false, "no music")
+	eq(lock(track(LENGTH), rec({ name = "Shuffle" }), heard({ paused = true })), false, "paused")
+	local noBpm = heard({})
+	noBpm.bpm = nil
+	eq(lock(track(LENGTH), rec({ name = "Shuffle" }), noBpm), false, "no bpm")
+	eq(#calls, 0, "never steered")
+end)
+
+test("under a deck's speed the lock steers on the tempoed beat, the lag over the speed, made once per heard", function()
+	local made = 0
+	local t, calls = tempo()
+	local plain = t.heard
+	t.heard = function(...)
+		made += 1
+		return plain(...)
+	end
+	local lock = NpcAnimLock.new(t)
+	local h = heard({ speed = 2 })
+	lock(track(LENGTH), rec({ name = "Shuffle", lag = 0.4 }), h)
+	lock(track(LENGTH), rec({ name = "Shuffle", lag = 0.4 }), h)
+	local c = calls[1]
+	eq(c.bpm, 256, "the heard bpm")
+	eq(c.seconds, 15, "the heard seconds")
+	near(c.grid.at(32), 64, "the cue map's beat: (32 - 2) x 128 / 60 at 32 song seconds")
+	eq(c.lag, 0.2, "the lag in real seconds")
+	eq(made, 1, "tempoed once for one heard")
 end)
 
 -- ---------------------------------------------------------------- NpcAnimBase
