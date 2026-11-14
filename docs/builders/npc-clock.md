@@ -39,9 +39,9 @@ branch, `DalbitWork/FrontJobs.luau` `nod`, and the `studio/streets` animate call
 
 ## Decisions so far
 - Director's answers (dir2, 2026-11-14): R1 the pair's turn stays on server time (answer 2's "not tied to the beat") and
-  the pair's move is stamped to start once the turn ends; R2 NPC models get `ModelStreamingMode = Atomic`; R3 the phone
-  cost is reported as a proxy (the client runner's ms per frame and the frame time at the stadium at Full), the
-  real-device number is the user's own check; R4 the outside edits above are this item's.
+  the pair's move is stamped to start once the turn ends; R2 NPC models get `ModelStreamingMode = Atomic`; R3 (dir3) the phone
+  cost is not measured: no runner timing hook and no frame time (BUILDER.md "No FPS, frame-time or MicroProfiler
+  checks"); the real device is the user's own check; R4 the outside edits above are this item's.
 - An NPC's thrown stick is client-only (accepted under answer 3, "left to the build"): released on each client's own
   throw track at its Release marker; players' sticks stay shared.
 - **The skeleton (on main, landed 02862f395, gate ALL PASS, 9 new files at 0):** `studio/npc/NpcAnimNames.luau`,
