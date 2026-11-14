@@ -251,6 +251,8 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
 83. **A seated rider in a resting car** (a touch rider on a one-destination route got no panel and no prompt): "Yes,
     always show it". Every seated rider in a resting car sees the panel with RIDE TO <name>, or the pick card when
     there is more than one destination.
+84. **The resting rider's status word** (a rider seated in a docked car who hasn't flown saw an empty status line):
+    "BOARDING". The panel's status line reads BOARDING until the countdown starts.
 
 ## Next
 
