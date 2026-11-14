@@ -21,6 +21,9 @@
 -- freed pad gives PadFreed to each car Holding for that bay, in id order; Depart first sets out anyone standing in the
 -- cabin (SkyCarRiders.clearCabin, item 98: the anchored car would shove them), then starts the flight (below); SetOut is
 -- SkyCarRiders.setOut. Chime is the clients' (they chime on the State attribute); the timers are the machine's.
+-- The cabin is cleared again at the flight's Start, once (car.startCleared: false when depart plans the flight, true at
+-- the first tick posing it): the doors close over DoorTime and Start can follow Depart by up to SinkTime, so a player
+-- may step in between.
 -- Each Heartbeat, per car: a timer that fell due (SkyCarMachine.due) is fired, except that a countdown ending with no
 -- occupant is Emptied, so a car never flies off empty; a flight under way is pivoted to SkyCarPath.pose and its end
 -- fires PathEnd; any other car is parked.
@@ -134,6 +137,7 @@ local function depart(car: Car, from: Pad, to: Pad)
 	local t = now()
 	local start = t + SkyCarPose.readyIn(car.levels, C)
 	car.plan, car.to, car.start = plan, to, start
+	car.startCleared = false
 	local model = car.model
 	model:SetAttribute(ATTR.From, SkyCarCar.padFrame(from))
 	model:SetAttribute(ATTR.To, SkyCarCar.padFrame(to))
@@ -288,6 +292,10 @@ function SkyCarFleet.start(world: SkyCarWorld.World, deps: Deps): Fleet
 			due(car, t)
 			local plan, to = car.plan, car.to
 			if plan ~= nil and to ~= nil and t >= car.start then
+				if not car.startCleared then
+					car.startCleared = true
+					riders.clearCabin(car)
+				end
 				local since = t - car.start
 				if since >= SkyCarPath.duration(plan) then
 					land(car, plan, to)

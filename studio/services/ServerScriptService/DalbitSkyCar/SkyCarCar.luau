@@ -25,7 +25,7 @@
 -- home (SkyCarBuild's, set once); prompts (one RIDE prompt on each boarding point) and reach (their
 -- MaxActivationDistance, SkyCarSpots.reach over the built seats and boarding points), both SkyCarRiders';
 -- machine, rest (the pad it rests on), restLook (the heading it rests with, the next flight's start heading), plan, to,
--- start, levels, look, hover, near, playerNear, held, locked, countdownEnds (SkyCarFleet);
+-- start, startCleared (whether the flight's Start has set out the cabin), levels, look, hover, near, playerNear, held, locked, countdownEnds (SkyCarFleet);
 -- occupants, satAt, riders, promptDest (SkyCarRiders). The cars' connections are in SkyCarFleet's scope.
 -- State's fields: bays, cars (in id order), byId, res (the Arrival pads' reservations), players (in the server, for the
 -- near test), all written by SkyCarFleet.
@@ -62,6 +62,7 @@ export type Car = {
 	plan: SkyCarPath.Plan?,
 	to: Pad?,
 	start: number,
+	startCleared: boolean,
 	levels: SkyCarPose.Levels,
 	look: SkyCarPose.Look,
 	hover: number,
@@ -116,6 +117,7 @@ function SkyCarCar.new(built: SkyCarBuild.Built, home: Pad, now: number): Car
 		plan = nil,
 		to = nil,
 		start = now,
+		startCleared = false,
 		levels = levels,
 		look = look,
 		hover = levels.hover,
