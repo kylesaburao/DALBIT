@@ -17,8 +17,9 @@
 -- Each frame (RunService.PreSimulation) it reads:
 --   - the input (SkyCarPilotInput), the bench sign (the pilot's Seat's look against Root's look: +1 facing Root's
 --     look, item 29 as clarified: the car flies the way the pilot faces);
---   - the height (item 46): SkyCarProbe's ray down from Root, past the car and the pilot's character (every client
---     reads a piloted car's look with the same probe, SkyCarMotion);
+--   - the height (item 46): SkyCarProbe's ray down from Root, past the car and the pilot's character, set at start,
+--     and every person it meets (item 73: SkyCarProbe looks past players and NPCs, for the footing's casts too; every
+--     client reads a piloted car's look with the same probe, SkyCarMotion);
 --   - the legs' footing (item 68), under each leg pad (SkyCarNames.Part.Legs' Pads, their flat offsets from Root and
 --     footprints read at start from their extents in Root's frame, so the legs' fold doesn't move them): the same ray
 --     under its centre, flat when its normal's up component reaches Kit.SkyCar.Pilot.FlatNormal, and

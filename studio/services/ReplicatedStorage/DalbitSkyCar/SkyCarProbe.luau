@@ -5,10 +5,16 @@
 -- Root, meeting only collidable parts (no cloud, zone volume or street decor reads as ground) and none of the params'
 -- excluded instances (the caller's: the car and the characters aboard). Nothing within it reads HeightProbe, so on a
 -- client where the ground below has not streamed in the car reads as high up.
+-- People never hold the car off (item 73): every cast looks past characters, players' and NPCs' alike (a Model holding
+-- a Humanoid, the hit part's nearest Model or the one above it). A cast that meets one adds that Model to the params'
+-- exclusions (RaycastParams:AddToFilter) and runs again, past at most Flight.ProbePeople a cast; the Model stays
+-- excluded, so a crowd beyond that is passed over the next frames, and each caller's exclusions grow only by the
+-- people its car has met until it sets them afresh. This needs no knowledge of where NPCs live and nothing per frame
+-- for a structure hit beyond two ancestor lookups.
 --   SkyCarProbe.params() -> RaycastParams      the probe's params, made once per caller; the caller sets the excluded
 --                                              instances (FilterDescendantsInstances)
 --   SkyCarProbe.height(params, root, cfg) -> number   studs from Root down to the surface below, at most
---                                              cfg.HeightProbe (Config: Kit.SkyCar.Flight's two probe values)
+--                                              cfg.HeightProbe (Config: Kit.SkyCar.Flight's three probe values)
 --   SkyCarProbe.under(params, root, offset, cfg) -> (number, number)   the same ray from the point offset (in Root's
 --                                              frame; a leg pad's centre, item 68): the world height of the surface
 --                                              below and its normal's up component, or (-math.huge, 0) with none
@@ -21,10 +27,21 @@
 --                                              none. A shape cast misses a part the box overlaps where it starts, so
 --                                              the box is thin and starts ProbeLift over Root, above the car's
 --                                              underside
+--   SkyCarProbe.past(cast, a, b, c, params, personOf, exclude, most) -> hit?   the look past people, pure so the
+--                                              offline test reads its stand-in world through it: cast(a, b, c, params)
+--                                              runs, and while its hit is a person's (personOf(hit) gives the person,
+--                                              nil for anything else) and fewer than most have been passed,
+--                                              exclude(params, person) and it runs again; the last hit stands
+--   SkyCarProbe.person(part) -> Model?         the character a part belongs to: its nearest Model or the one above it
+--                                              holding a Humanoid; nil for anything else
 -- Types: Config.
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarProbe. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarProbe.luau.
-export type Config = { ProbeLift: number, HeightProbe: number }
+local SkyCarNames = require("./SkyCarNames")
+
+export type Config = { ProbeLift: number, HeightProbe: number, ProbePeople: number }
+
+local CLASS = SkyCarNames.Class
 
 local SkyCarProbe = {}
 
@@ -36,9 +53,66 @@ function SkyCarProbe.params(): RaycastParams
 	return ray
 end
 
+function SkyCarProbe.past<A, B, C, P, H, M>(
+	cast: (A, B, C, P) -> H?,
+	a: A,
+	b: B,
+	c: C,
+	params: P,
+	personOf: (H) -> M?,
+	exclude: (P, M) -> (),
+	most: number
+): H?
+	local hit = cast(a, b, c, params)
+	for _ = 1, most do
+		if hit == nil then
+			return nil
+		end
+		local who = personOf(hit)
+		if who == nil then
+			return hit
+		end
+		exclude(params, who)
+		hit = cast(a, b, c, params)
+	end
+	return hit
+end
+
+function SkyCarProbe.person(part: Instance): Model?
+	-- FindFirstAncestorWhichIsA(Model) is a Model; the checker types it by the class name's string alone
+	local model = part:FindFirstAncestorWhichIsA(CLASS.Model) :: Model?
+	for _ = 1, 2 do
+		if model == nil then
+			return nil
+		end
+		if model:FindFirstChildOfClass(CLASS.Humanoid) ~= nil then
+			return model
+		end
+		model = model:FindFirstAncestorWhichIsA(CLASS.Model) :: Model?
+	end
+	return nil
+end
+
+local function personOf(hit: RaycastResult): Model?
+	return SkyCarProbe.person(hit.Instance)
+end
+
+local function exclude(params: RaycastParams, who: Model)
+	params:AddToFilter(who)
+end
+
+local function ray(from: Vector3, dir: Vector3, _: nil, params: RaycastParams): RaycastResult?
+	return workspace:Raycast(from, dir, params)
+end
+
+local function block(at: CFrame, size: Vector3, dir: Vector3, params: RaycastParams): RaycastResult?
+	return workspace:Blockcast(at, size, dir, params)
+end
+
 local function cast(params: RaycastParams, at: Vector3, cfg: Config): RaycastResult?
 	local from = at + Vector3.new(0, cfg.ProbeLift, 0)
-	return workspace:Raycast(from, Vector3.new(0, -(cfg.HeightProbe + cfg.ProbeLift), 0), params)
+	local dir = Vector3.new(0, -(cfg.HeightProbe + cfg.ProbeLift), 0)
+	return SkyCarProbe.past(ray, from, dir, nil, params, personOf, exclude, cfg.ProbePeople)
 end
 
 function SkyCarProbe.height(params: RaycastParams, root: BasePart, cfg: Config): number
@@ -55,7 +129,8 @@ function SkyCarProbe.footprint(
 	cfg: Config
 ): number
 	local at = frame * CFrame.new(offset + Vector3.new(0, cfg.ProbeLift, 0))
-	local hit = workspace:Blockcast(at, size, Vector3.new(0, -(cfg.ProbeLift + depth), 0), params)
+	local dir = Vector3.new(0, -(cfg.ProbeLift + depth), 0)
+	local hit = SkyCarProbe.past(block, at, size, dir, params, personOf, exclude, cfg.ProbePeople)
 	return if hit ~= nil then hit.Position.Y else -math.huge
 end
 

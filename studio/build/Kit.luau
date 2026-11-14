@@ -18747,13 +18747,17 @@ do
 			SettleEase = 10,
 			SettleSpeed = 0.5,
 			StillSpeed = 1, -- studs/s: slower than this the car is stopped (answer 13: boarding while stopped)
-			-- the descent onto a deck's edge (item 68): legs whose flat surfaces below lie within LegLevel studs of each
-			-- other stand on one deck (a sill or a curb, never a guard's rail). While a leg is off the deck, the leg soles
-			-- hold HoldAbove studs over the highest surface under any leg (the house balustrade plus a stud, so the belly
-			-- clears a guard it straddles) and the car eases toward the open deck at EaseSpeed studs/s
+			-- the descent onto a deck's edge (items 68, 69 and 73), read by casts under each leg pad's footprint and each
+			-- hull cell's: surfaces within LegLevel studs of one another are one deck (a sill or a curb, never a guard's
+			-- rail). While a pad or a cell is off the deck (a rail, a lower surface or nothing), the leg soles hold
+			-- HoldAbove studs over the highest surface under any of them (the house balustrade plus a stud, so the belly
+			-- clears a guard it straddles) and the car eases toward the pads and cells over deck at EaseSpeed studs/s
 			LegLevel = 1,
 			HoldAbove = Plan.BALUSTRADE_H + 1,
 			EaseSpeed = 4,
+			-- the people (players' and NPCs' characters) one footing or height cast looks past (item 73); each stays
+			-- excluded, so more are passed over the next frames
+			ProbePeople = 4,
 			RoofAbove = 60, -- studs a landing surface stands over the street to count as a rooftop (answer 38's goal)
 			HeightProbe = 800, -- studs the height ray looks down; farther reads as this
 			-- studs above Root the height ray starts, so a car resting on a surface (Root at its soles) still finds it
