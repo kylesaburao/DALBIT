@@ -9,7 +9,7 @@ use std::path::Path;
 
 use checkset::data::Readers;
 use checkset::metadata::{self, Crate, Workspace};
-use checkset::select::{EVERYTHING_FILES, Selection, select, wrapper_crate};
+use checkset::select::{EVERYTHING_FILES, Selection, from_top, select, touched, wrapper_crate};
 
 const FIXTURE: &str = include_str!("fixtures/metadata.json");
 const CODE_QUALITY: &str = "#!/bin/zsh\nset -u\nBIN_NAME=code_quality\nCRATE=gate\n";
@@ -231,31 +231,26 @@ fn programs_of(paths: &[&str]) -> BTreeSet<String> {
 }
 
 #[test]
-fn item_93s_data_tests_the_skycar_programs_and_the_towers_check() {
+fn item_93s_data_tests_the_skycar_programs() {
     let selection = pick_data(&ITEM_93_DATA);
-    let Selection::Programs {
-        krate,
-        programs,
-        files,
-        towers,
-    } = &selection
-    else {
+    let Selection::Programs { krate, programs, files } = &selection else {
         panic!("{selection:?}")
     };
     assert_eq!(krate, FACADES);
     assert_eq!(programs, &programs_of(&ITEM_93_DATA));
     assert!(programs.contains("game_skycar_table"));
     assert_eq!(files, &set(&ITEM_93_DATA));
-    assert!(towers);
     let args = selection.test_args();
     assert_eq!(args[..2], ["-p", FACADES]);
     assert_eq!(args.len(), 2 + 2 * programs.len());
     assert!(args[2..].chunks(2).all(|pair| pair[0] == "--test"));
-    assert_eq!(selection.run_args(), checkset::data::TOWERS_RUN);
-    assert!(
-        selection
-            .line()
-            .ends_with(&format!(", then cargo run {}", checkset::data::TOWERS_RUN.join(" ")))
+    assert_eq!(
+        selection.line(),
+        format!(
+            "testing {FACADES} --test {} (data only: {})",
+            programs.iter().cloned().collect::<Vec<_>>().join(", "),
+            ITEM_93_DATA.join(", ")
+        )
     );
 }
 
@@ -274,15 +269,54 @@ fn data_with_a_source_file_escalates() {
 }
 
 #[test]
-fn the_bays_page_alone_tests_its_programs_without_the_towers_check() {
+fn the_bays_page_alone_tests_its_programs() {
     let selection = pick_data(&[BAYS_PAGE]);
-    let Selection::Programs { programs, towers, .. } = &selection else {
+    let Selection::Programs { programs, .. } = &selection else {
         panic!("{selection:?}")
     };
     assert_eq!(programs, &programs_of(&[BAYS_PAGE]));
-    assert!(!towers);
-    assert!(selection.run_args().is_empty());
     assert!(checkset::data::outside_sources().any(|path| path == BAYS_PAGE));
+}
+
+/// The workspace's path from the repository's top, as `git rev-parse --show-prefix` prints it.
+const PREFIX: &str = "tools/rs/";
+
+fn paths(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+#[test]
+fn a_bays_page_only_range_has_something_to_check() {
+    // b73955f53's files: the page and its html, none in the workspace.
+    let range = paths(&[
+        "docs/detail-notes/68/bays/bays.js",
+        "docs/detail-notes/68/bays/sky-car-bays.html",
+    ]);
+    assert_eq!(touched(PREFIX, &range).as_deref(), Some(BAYS_PAGE));
+}
+
+#[test]
+fn a_workspace_path_has_something_to_check_and_other_paths_nothing() {
+    let range = paths(&["studio/x.luau", "tools/rs/seoul-facades/data/skycar_pieces.json"]);
+    assert_eq!(touched(PREFIX, &range).as_deref(), Some(PREFIX));
+    assert_eq!(
+        touched(PREFIX, &paths(&["studio/x.luau", "docs/a.md", "tools/rsx/y"])),
+        None
+    );
+    assert_eq!(touched(PREFIX, &[]), None);
+}
+
+#[test]
+fn from_top_resolves_parent_components() {
+    assert_eq!(
+        from_top(PREFIX, BAYS_PAGE).as_deref(),
+        Some("docs/detail-notes/68/bays/bays.js")
+    );
+    assert_eq!(
+        from_top(PREFIX, "checkset/src/lib.rs").as_deref(),
+        Some("tools/rs/checkset/src/lib.rs")
+    );
+    assert_eq!(from_top(PREFIX, "../../../x"), None);
 }
 
 #[test]
@@ -305,8 +339,7 @@ fn whole_crate_data_unmapped_files_two_crates_and_wide_files_escalate() {
         pick_data(&[ITEM_93_DATA[0], "seoul-facades/Cargo.toml"]),
         crates(&[FACADES], &[])
     );
-    // An oracle script alone runs its own programs, with no towers check.
+    // An oracle script alone runs its own programs.
     let selection = pick_data(&["seoul-core/oracle/dump_finishes.py"]);
     assert_eq!(selection.test_args(), ["-p", "seoul-core", "--test", "finishes_oracle"]);
-    assert!(selection.run_args().is_empty());
 }

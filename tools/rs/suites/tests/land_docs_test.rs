@@ -1,6 +1,6 @@
 //! `tools/land.sh`'s docs-only landing, end to end on a fixture: a bare origin, a main checkout and a worktree on branch
-//! `feature` holding one commit, with stubs for the gate, which_suites, the suites, the hold reader and the landing
-//! lock's holder, each recording its calls (the holder prints land.sh's own LANDING_TAKEN and holds until its stdin
+//! `feature` holding one commit, with stubs for the gate, which_suites, the suites, the hold reader, check.sh's
+//! `--touches` question and the landing lock's holder, the recorded ones each recording its calls (the holder prints land.sh's own LANDING_TAKEN and holds until its stdin
 //! ends, so the real mhold and the machine's landing queue are never touched). The driver sources land.sh's functions
 //! (every line before its trap loop) and points its tool constants at the stubs, as `land_rebaseline_test` does; the
 //! real gate and baseline are never run or touched. The summary's two docs-only lines are read from land.sh rather
@@ -62,6 +62,7 @@ LANDING_HOLDER=($stubs/landing)
 export LANDING_TAKEN
 PLACES=$stubs/places.sh
 SHOW_GENERATOR=$stubs/generate.py
+RUST_ASK=($stubs/touches)
 land "$@"
 "#;
 
@@ -84,6 +85,9 @@ const LANDING_BODY: &str = "print -r -- \"$LANDING_TAKEN\"\ncat > /dev/null\n";
 const HOLD_BODY: &str = "exit 0\n";
 /// places.sh's DIR table with no served checkout.
 const PLACES_STUB: &str = "DIR=(\n)\n";
+/// land.sh's question to check.sh (RUST_ASK, `<from> <to>`): a line when the range changes the fixture's `tools/rs`,
+/// as checkset answers for a range with no data map source outside it.
+const TOUCHES_STUB: &str = "#!/bin/zsh\ngit diff --name-only $1 $2 -- tools/rs\n";
 
 /// One file the branch's commit changes: written with its text, or deleted.
 enum Change<'a> {
@@ -190,6 +194,7 @@ fn fixture(name: &str, changes: &[Change]) -> Fixture {
     stub(&stubs.join("landing"), &format!("{RECORD}{LANDING_BODY}"));
     write(&stubs.join("places.sh"), PLACES_STUB);
     write(&stubs.join("generate.py"), "");
+    stub(&stubs.join("touches"), TOUCHES_STUB);
     Fixture { dir, wt, origin }
 }
 

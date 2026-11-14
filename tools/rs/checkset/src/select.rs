@@ -8,14 +8,13 @@
 //! - Any other path (the README, a wrapper naming no crate) changes nothing.
 //! - Every crate that depends on a changed crate, transitively by path dependencies of any kind, is tested with it.
 //! - **Data only:** when every changed path is a file in [`crate::data::MAP`] that names its programs, all of one
-//!   crate, only those programs are tested (`--test` each), and the towers check runs once when any of the files is
-//!   towers data. A Rust source, a manifest or lock, `check.sh`, an unmapped file, a file the map tests whole, files of
+//!   crate, only those programs are tested (`--test` each). A Rust source, a manifest or lock, `check.sh`, an unmapped file, a file the map tests whole, files of
 //!   two crates, or data mixed with code take the rules above.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::additive::{self, LOCK_FILE, MANIFEST_FILE, Versions};
-use crate::data::{self, Readers, TOWERS_RUN};
+use crate::data::{self, Readers};
 use crate::metadata::Workspace;
 
 /// The workspace-wide files, relative to the workspace root: a change to any of them tests everything, except a change
@@ -36,6 +35,8 @@ pub const CRATE_KEY: &str = "CRATE=";
 pub const ALL_REASON: &str = "--all";
 /// Separates a relative path's components.
 const SEPARATOR: char = '/';
+/// A path's component for its parent folder.
+const PARENT: &str = "..";
 /// Ends a wrapper's crate value early: a shell comment.
 const COMMENT: char = '#';
 /// The quotes a wrapper's crate value may sit in.
@@ -62,12 +63,6 @@ const PACKAGE_ARG: &str = "-p";
 const TEST_ARG: &str = "--test";
 /// The line's words before the data-only files.
 const DATA_ONLY: &str = "data only";
-/// The line's words before the run that follows the tests.
-const THEN_RUN: &str = "then cargo run";
-/// Starts the binary's line for a `cargo run` after the tests: `check.sh` runs `cargo run` with the words after it.
-pub const RUN_MARK: &str = "+run ";
-/// Joins the run's arguments in the line and after [`RUN_MARK`] (none holds a space).
-pub const RUN_SEPARATOR: &str = " ";
 
 /// What to test.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,8 +89,6 @@ pub enum Selection {
         programs: BTreeSet<String>,
         /// The changed files, sorted.
         files: BTreeSet<String>,
-        /// Whether the towers check runs after the tests.
-        towers: bool,
     },
 }
 
@@ -111,28 +104,11 @@ impl Selection {
                 list(changed),
                 list(dependents)
             ),
-            Selection::Programs {
-                krate, programs, files, ..
-            } => {
-                let mut line = format!(
-                    "{TESTING} {krate} {TEST_ARG} {} ({DATA_ONLY}: {})",
-                    list(programs),
-                    list(files)
-                );
-                let run = self.run_args();
-                if !run.is_empty() {
-                    line.push_str(&format!(", {THEN_RUN} {}", run.join(RUN_SEPARATOR)));
-                }
-                line
-            }
-        }
-    }
-
-    /// The arguments after `cargo run` for the run after the tests: the towers check, or none.
-    pub fn run_args(&self) -> Vec<String> {
-        match self {
-            Selection::Programs { towers: true, .. } => TOWERS_RUN.map(str::to_owned).to_vec(),
-            _ => Vec::new(),
+            Selection::Programs { krate, programs, files } => format!(
+                "{TESTING} {krate} {TEST_ARG} {} ({DATA_ONLY}: {})",
+                list(programs),
+                list(files)
+            ),
         }
     }
 
@@ -226,11 +202,36 @@ pub fn select(
     }
 }
 
+/// What `paths` (from the repository's top) give `check.sh` to check, for a workspace at `prefix` from the top (with
+/// its trailing separator): `prefix` when a path lies in the workspace, else the first changed data map source outside
+/// it (as the map names it), else None.
+pub fn touched(prefix: &str, paths: &[String]) -> Option<String> {
+    if paths.iter().any(|path| path.starts_with(prefix)) {
+        return Some(prefix.to_owned());
+    }
+    data::outside_sources()
+        .find(|source| from_top(prefix, source).is_some_and(|top| paths.contains(&top)))
+        .map(str::to_owned)
+}
+
+/// `path` (from the workspace at `prefix`) from the repository's top, its `..` components resolved; None when it
+/// climbs above the top.
+pub fn from_top(prefix: &str, path: &str) -> Option<String> {
+    let mut parts: Vec<&str> = prefix.split(SEPARATOR).filter(|part| !part.is_empty()).collect();
+    for part in path.split(SEPARATOR) {
+        if part == PARENT {
+            parts.pop()?;
+        } else if !part.is_empty() {
+            parts.push(part);
+        }
+    }
+    Some(parts.join(&SEPARATOR.to_string()))
+}
+
 /// The data-only selection when every path is a mapped file naming its programs, all of one crate (module doc).
 fn data_only(changed: &[String]) -> Option<Selection> {
     let mut krate: Option<&str> = None;
     let mut programs = BTreeSet::new();
-    let mut towers = false;
     for path in changed {
         let entry = data::entry(path)?;
         let Readers::Programs(names) = entry.readers else {
@@ -241,13 +242,11 @@ fn data_only(changed: &[String]) -> Option<Selection> {
         }
         krate = Some(entry.krate);
         programs.extend(names.iter().map(|name| (*name).to_owned()));
-        towers |= entry.towers;
     }
     Some(Selection::Programs {
         krate: krate?.to_owned(),
         programs,
         files: changed.iter().cloned().collect(),
-        towers,
     })
 }
 

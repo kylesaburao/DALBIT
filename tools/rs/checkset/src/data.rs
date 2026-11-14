@@ -9,10 +9,10 @@
 //!   names.
 //! - A page source outside the workspace (a path from the workspace root, starting `..`) is read by no test either: its
 //!   programs are those that check the data made from it names the accepted page.
-//! - [`Entry::towers`] marks the data the towers bake embeds (`seoul-facades`' `build.rs` hashes every `data/` file
-//!   into its code fingerprint, so a change to one reruns the whole bake): such a change also runs [`TOWERS_RUN`] once,
-//!   the check `studio/context/tests/seoul_towers_check.sh` runs. That check is the honest reader for what reaches the
-//!   data only through the full run's pages; the full-run programs that assert on the run's output are mapped too.
+//! - The pages a data file reaches only through the full run are checked by the `context/tests/seoul_towers_check.sh`
+//!   suite (`towers --check`), which `which_suites` selects for any change to `seoul-facades` (its `build.rs` hashes
+//!   every `data/` file into the crate's code fingerprint) and `tools/land.sh` runs once per landing, so the map leaves
+//!   that check out; the full-run programs that assert on the run's output are mapped.
 
 /// The folders in a crate whose non-code files the map holds.
 pub const DATA_DIRS: [&str; 2] = ["data", "oracle"];
@@ -20,11 +20,7 @@ pub const DATA_DIRS: [&str; 2] = ["data", "oracle"];
 pub const CODE_EXT: &str = ".rs";
 /// Starts a map path that lies outside the workspace (relative to its root).
 pub const OUTSIDE: &str = "../";
-/// `cargo run`'s arguments for the towers check: seoul-facades' `towers` binary's `--check`, built in release as the
-/// suite builds it.
-pub const TOWERS_RUN: [&str; 8] = ["--release", "-q", "-p", FACADES, "--bin", "towers", "--", "--check"];
-
-/// The crate whose data the towers bake embeds.
+/// The crates whose files the map holds.
 const FACADES: &str = "seoul-facades";
 const CORE: &str = "seoul-core";
 const PRODUCTION: &str = "seoul-production";
@@ -70,55 +66,50 @@ pub struct Entry {
     pub krate: &'static str,
     /// Who reads it.
     pub readers: Readers,
-    /// Whether a change to it also runs [`TOWERS_RUN`].
-    pub towers: bool,
 }
 
+/// An entry whose programs are `names`.
 const fn programs(path: &'static str, krate: &'static str, names: &'static [&'static str]) -> Entry {
     Entry {
         path,
         krate,
         readers: Readers::Programs(names),
-        towers: false,
     }
 }
 
-const fn whole(path: &'static str, krate: &'static str, towers: bool) -> Entry {
+/// An entry that tests its crate.
+const fn whole(path: &'static str, krate: &'static str) -> Entry {
     Entry {
         path,
         krate,
         readers: Readers::Crate,
-        towers,
     }
 }
 
 /// Every mapped file (the module doc says how each list is found).
 pub const MAP: &[Entry] = &[
     // seoul-facades' data, embedded by its modules and hashed into its code fingerprint.
-    Entry {
-        towers: true,
-        ..programs("seoul-facades/data/skycar_pieces.json", FACADES, SKYCAR_READERS)
-    },
+    programs("seoul-facades/data/skycar_pieces.json", FACADES, SKYCAR_READERS),
     // The study's data (`study::park`, `study::site`, `study::ceiling`) and the spec's sha256 are read by most of the
     // crate's programs, through `tests/support` as well as `src`.
-    whole("seoul-facades/data/park.json", FACADES, true),
-    whole("seoul-facades/data/site.json", FACADES, true),
-    whole("seoul-facades/data/ceil.rle", FACADES, true),
-    whole("seoul-facades/data/spec.sha256", FACADES, true),
+    whole("seoul-facades/data/park.json", FACADES),
+    whole("seoul-facades/data/site.json", FACADES),
+    whole("seoul-facades/data/ceil.rle", FACADES),
+    whole("seoul-facades/data/spec.sha256", FACADES),
     // The tables `game::junction`, `game::hall`, `game::ground::places` and `ground::interface` embed, each reached by
     // the junction, hall, ground and interface programs and the full run: not yet narrowed.
-    whole("seoul-facades/data/junction_pieces.json", FACADES, true),
-    whole("seoul-facades/data/hall_pieces.json", FACADES, true),
-    whole("seoul-facades/data/heads.json", FACADES, true),
-    whole("seoul-facades/data/interface_rows.json", FACADES, true),
+    whole("seoul-facades/data/junction_pieces.json", FACADES),
+    whole("seoul-facades/data/hall_pieces.json", FACADES),
+    whole("seoul-facades/data/heads.json", FACADES),
+    whole("seoul-facades/data/interface_rows.json", FACADES),
     // seoul-facades' oracle: the node harness and its parts write the tower fixtures most programs read.
-    whole("seoul-facades/oracle/harness.js", FACADES, false),
-    whole("seoul-facades/oracle/recorder.js", FACADES, false),
-    whole("seoul-facades/oracle/tris.js", FACADES, false),
-    whole("seoul-facades/oracle/rooms.js", FACADES, false),
-    whole("seoul-facades/oracle/export.js", FACADES, false),
-    whole("seoul-facades/oracle/geom.js", FACADES, false),
-    whole("seoul-facades/oracle/README.md", FACADES, false),
+    whole("seoul-facades/oracle/harness.js", FACADES),
+    whole("seoul-facades/oracle/recorder.js", FACADES),
+    whole("seoul-facades/oracle/tris.js", FACADES),
+    whole("seoul-facades/oracle/rooms.js", FACADES),
+    whole("seoul-facades/oracle/export.js", FACADES),
+    whole("seoul-facades/oracle/geom.js", FACADES),
+    whole("seoul-facades/oracle/README.md", FACADES),
     programs(
         "seoul-facades/oracle/kernel_ref.js",
         FACADES,

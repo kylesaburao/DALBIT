@@ -92,7 +92,8 @@ PLACES=tools/director/places.sh
 RUST_TOOLS=tools/rs/
 RUST_CHECK=tools/rs/check.sh
 RUST_LOG=rust_check.log
-RUST_TOUCHES=--touches  # check.sh's TOUCHES: prints a line when a range has anything for it to check, else nothing
+RUST_ASK=(./$RUST_CHECK --touches)  # check.sh's TOUCHES, given <from> <to>: a line when the range has anything for it
+                                    # to check, else nothing
 TOUCHES_LOG=rust_touches.log  # in the logs folder: that answer; its stderr in TOUCHES_LOG.err
 PROVED_STAMPS="moonlight-proved"  # the stamps' folder in the git common dir, one file per proved tools/rs tree
 PROVED_AT="proved at "            # the summary's text for a skipped check, before the tree and the stamp's sha
@@ -261,10 +262,10 @@ gate_step() {  # step 3's gate: the code-quality gate, once; sets the caller's g
   return 0
 }
 
-rust_touched() {  # whether $2..$3 has anything for $RUST_CHECK (its RUST_TOUCHES answer, logged in $1): 0 yes, 1 no,
-                  # 2 when it can't answer (the caller stops)
+rust_touched() {  # whether $2..$3 has anything for $RUST_CHECK (RUST_ASK's answer, logged in $1): 0 yes, 1 no, 2 when
+                  # it can't answer (the caller stops)
   local logs=$1
-  child ./$RUST_CHECK $RUST_TOUCHES $2 $3 > $logs/$TOUCHES_LOG 2> $logs/$TOUCHES_LOG.err || return 2
+  child ${RUST_ASK[@]} $2 $3 > $logs/$TOUCHES_LOG 2> $logs/$TOUCHES_LOG.err || return 2
   [[ -n $(< $logs/$TOUCHES_LOG) ]]
 }
 
@@ -275,7 +276,7 @@ rust_check() {  # step 3's Rust half when the caller's tested..HEAD has anything
   rc=$?
   (( rc == 1 )) && return 0
   if (( rc != 0 )); then
-    stop 3 "$RUST_CHECK $RUST_TOUCHES failed ($logs/$TOUCHES_LOG.err)"
+    stop 3 "${RUST_ASK[*]} failed ($logs/$TOUCHES_LOG.err)"
     return 1
   fi
   if tree=$(git rev-parse -q --verify "HEAD:${RUST_TOOLS%/}") && [[ -z $(git status --porcelain -- $RUST_TOOLS) ]] \
@@ -440,7 +441,7 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
   case $? in
     0) rust=1 ;;
     1) ;;
-    *) stop 4 "$RUST_CHECK $RUST_TOUCHES failed ($logs/$TOUCHES_LOG.err)"; return 1 ;;
+    *) stop 4 "${RUST_ASK[*]} failed ($logs/$TOUCHES_LOG.err)"; return 1 ;;
   esac
   # a shared DOCS_ONLY file is read by no check, so it only has to rebase cleanly
   shared=$(comm -12 <(git diff --name-only $tested $now | sort) <(git diff --name-only $tested $mine | sort) |
