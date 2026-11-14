@@ -125,3 +125,17 @@ Round 10 (2026-11-13):
     Sonnet agent draws the flying screens and the MOON menu's VIP section as boards for the user's review
     (`docs/ops/ui-loop.md`). The flight code starts on the fixed car. Its UI work runs on Sonnet (the user,
     2026-11-13: "UI work goes to sonnet agents").
+
+Round 11 (2026-11-13; the boards' first round raised these):
+
+43. **Where the VIP section sits:** "Its own VIP tab (Rec)". It is a seventh tab in the MOON menu's tab row, which
+    scrolls with a fade at its edge.
+44. **Desktop EXIT and LOCK:** "Space exits, L locks (Rec)". Space only works when the car is low (item 18).
+45. **Gamepad exit:** "B (Rec)", the house's back-out button.
+46. **HEIGHT:** "Height above ground (Rec)". It is the distance to the nearest surface below the car.
+47. **SEND AWAY's confirm:** "Staff only (Rec)". A player's own send-away is instant, and staff sending another
+    player's car away confirm first.
+48. **The staff panel's rows:** "Plate and pilot (Rec)". Each row shows VIP or STAFF, the pilot's name and how many
+    riders are aboard.
+- The boards' question 7, a marker for a car summoned while indoors, is item 9's on-screen marker. The world marker
+  can reuse the house's YOUR TABLE marker.
