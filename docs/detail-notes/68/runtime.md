@@ -102,13 +102,15 @@ lights up to `Kit.SkyCar.PadLightPeak` times that. A tagged instance that is no 
     (item 97: "ensure the collision hitbox matches the actual final union shape"), passed to the CSG calls that make
     it, since a union keeps the fidelity it was made with and a later write to the property does not stick; the
     other unions are made with Default, and the plain parts collide as their own shapes.
-  - the hull carries the car's whole mass, `Kit.SkyCar.Piloted.Mass` (brief 69 item 92's note): each hull part has
-    mass, at one `CustomPhysicalProperties` density (`SkyCarMass.density`: the mass over the hull parts' volumes, each
-    its `Mass` over its `CurrentPhysicalProperties.Density`; friction and elasticity kept; a density outside the
-    engine's range is warned). Every other part, `Root` included, is `Massless`, so the engine's assembly root is a
-    hull part, not `Root`: the car's mass and centre of mass are `Root.AssemblyMass` and `Root.AssemblyCenterOfMass`,
-    and the centre shifts a little as the rigs move (door panels, nozzles and leg pads are hull). The mass is the same
-    in both modes.
+  - the hull and `Root` carry the car's whole mass, `Kit.SkyCar.Piloted.Mass` (brief 69 item 92's note): each has
+    mass, at one `CustomPhysicalProperties` density (`SkyCarMass.density`: the mass over their volumes, each its
+    `Mass` over its `CurrentPhysicalProperties.Density`; friction and elasticity kept; a density outside the engine's
+    range is warned). `Root`'s small box takes a negligible share. Every other part is `Massless`. `Root` is the
+    assembly's root part in both modes: its `RootPriority` is the engine's ceiling, and the engine picks, after an
+    anchored part, a massive part with the highest `RootPriority`, so a hull piece in a rig (a door panel, nozzle or
+    leg pad) never becomes the root and a client's rig C0 write moves the rig, not the body. The car's mass and centre
+    of mass are `Root.AssemblyMass` and `Root.AssemblyCenterOfMass`; the centre shifts a little as those rigs move.
+    The mass is the same in both modes.
 
   So the server moves `Root` and the welded assembly follows it rigidly, and no client draws the body split from
   `Root` by a partial update. Whether the server's `Model:PivotTo` also sends every other part's CFrame is for Play
@@ -414,7 +416,8 @@ Each pure module has a test, whose header states the failure it catches and its 
   a car `SkyCarBuild.car` assembles (only Root anchored, every part on one joint reaching Root, each rig and strut on
   its Motor6D, the joints solved from Root giving the built pose) and `SkyCarMotion` posing it (one CFrame write,
   Root's; each rig's C0 placing its parts where the rig maths puts them; a missing joint warned), then its mass and
-  modes (the hull carrying `Kit.SkyCar.Piloted.Mass` and every other part Massless; a car assembled `Piloted` with
+  modes (the hull and Root carrying `Kit.SkyCar.Piloted.Mass`, every other part Massless and Root's RootPriority the
+  engine's ceiling; a car assembled `Piloted` with
   nothing anchored; `setMode` both ways keeping every part's pose, Root at rest; `setPilot` setting and clearing the
   owner and `Piloted`, and warning on an anchored car; `riderMass` restoring exactly what it changed), in the
   harness's chunk `sky_car_assembly.luau`. The mock solves no joints, so the harness solves them itself; Play
