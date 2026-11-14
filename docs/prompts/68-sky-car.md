@@ -344,3 +344,8 @@ flight, because the server's per-part moves reach a client split across frames (
     The cabin tub, sills, roll-over arch, windscreen, fan rings, arms and legs collide, so players can't walk through
     the car. Small trim (lights, grilles, belts, blades) may stay non-colliding. This is folded into item 92's weld
     pass, and serves as brief 69's collision hull.
+97. **The hitbox is the final shape** (the user, 2026-11-13: "ensure the collision hitbox matches the actual final
+    union shape, rather than something like rectangles if that is how the original shape was constructed"). Every
+    colliding union in item 96 uses `CollisionFidelity` PreciseConvexDecomposition, and plain parts collide as their
+    own shapes. `CollisionFidelity` can only be set in Edit, not by a game script, so the template's Build sets it.
+    That means a template rebuild in MOONLIGHT (`DalbitSkyCarTemplate`), on a MOONLIGHT turn the director releases.
