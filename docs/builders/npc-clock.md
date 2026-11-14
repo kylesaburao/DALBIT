@@ -128,7 +128,7 @@ the decks): each dancer's TimePosition within about 50 ms of its expected place 
 DanceBounce still work over client-played loops. A moment and the good-blend cheer on the listener's clock; hype DJ drop
 moves and the shout on the client clock; an NPC throw releases at the client track's marker. A B2B or stadium swap walk
 timed on the client with no jitter. Late join by a stream-out and back mid-move, landing on the beat. Reduce motion:
-dances unchanged, bounce off. Cost proxy (R3). Switch off: the legacy path.
+dances unchanged, bounce off. Switch off: the legacy path.
 
 ## Worktrees and branches
 Under `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/4fb6bad3-3607-424f-9b67-f923f88368fb/scratchpad/npcclock/`
