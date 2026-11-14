@@ -134,3 +134,18 @@ per-tower switch (all three on): each tower's seams take its own joint finish (s
   seam at SKY GATE's step goes to the next pass; no invented cap on the lift.
 - **The hook diff for mgate and mhold** (`.claude/hooks`, b4's hooks-wrappers.diff): the user, 2026-11-12: "Not now".
   Gate-slot Part A stays held until it is applied.
+
+7. **Build isolation** (the user, 2026-11-14: "why is the stool change requiring an entire tower rebuild? this seems like a
+   fault in the system designed to isolate build compnents"; then "Start a tooling builder now (Rec)"). Brief 68 item
+   93 added 3 Seats to one element (Gust detail.23.6.0), and that one change:
+   - renumbered the global Towers row list: 13 of 15 SeoulPlanTowers pages changed, 9 of them only in their header
+     row range, while pages 14 and 15 carried about 21,000 renumbered index lines;
+   - made the landing run the full `tools/rs/check.sh`, all 65 seoul-facades test programs, holding main for 20+
+     minutes, though only the sky car tests read `skycar_pieces.json`.
+   The place itself was isolated: the MOONLIGHT turn swaps only the changed element. Fixes, at byte-identical output
+   for unchanged elements:
+   - (a) **Local row numbering:** each page, or each element, numbers its own rows, so a change rewrites only the page
+     it sits on.
+   - (b) **A scoped landing check:** a data-only change runs the test programs that read that data plus one
+     `towers --check`, not the whole crate.
+   - (c) the queued rebase-stable page stamp (`docs/builders/b6-rust-facades.md`, "Queued for the next b6").
