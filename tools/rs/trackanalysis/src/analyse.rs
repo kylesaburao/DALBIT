@@ -204,3 +204,52 @@ pub fn analyse(
             .collect(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+    use crate::config::TRACK_DATA;
+
+    fn kit() -> KitValues {
+        KitValues {
+            tempo_range: (100.0, 200.0),
+            phrase_beats: 32,
+            bar_beats: 4,
+            quiet: 0.0001,
+            tempo: BTreeMap::new(),
+            cues: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn the_gap_span_is_at_most_one_bar_at_the_fastest_tempo() {
+        let kit = kit();
+        assert_eq!(gap_span_cap(&kit), 1.2);
+        for span in [None, Some(0.6), Some(1.2)] {
+            assert!(
+                check_gap_span(
+                    &Output {
+                        gap_span: span,
+                        ..TRACK_DATA
+                    },
+                    &kit
+                )
+                .is_ok(),
+                "{span:?}"
+            );
+        }
+        for span in [1.3, 0.0] {
+            let e = check_gap_span(
+                &Output {
+                    gap_span: Some(span),
+                    ..TRACK_DATA
+                },
+                &kit,
+            )
+            .unwrap_err();
+            assert!(e.0.contains("at most one bar"), "{e}");
+        }
+    }
+}
