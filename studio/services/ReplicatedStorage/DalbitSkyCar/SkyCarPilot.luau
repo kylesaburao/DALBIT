@@ -185,7 +185,7 @@ local function readLegs(pilot: Pilot, model: Model, root: BasePart)
 			table.clear(legs)
 			return
 		end
-		local at = root.CFrame:PointToObjectSpace(pad.Position)
+		local at = root.CFrame:PointToObjectSpace((pad :: BasePart).Position)
 		table.insert(legAt, Vector3.new(at.X, 0, at.Z))
 		table.insert(legs, { x = 0, z = 0, y = -math.huge, flat = false })
 	end
@@ -206,7 +206,8 @@ local function readBelly(pilot: Pilot, model: Model, root: BasePart)
 		warnOnce(pilot, model:GetFullName() .. " has no " .. name .. "; it lands without the belly's footing")
 		return
 	end
-	local at, half = root.CFrame:ToObjectSpace(shell.CFrame), shell.Size / 2
+	local part = shell :: BasePart
+	local at, half = root.CFrame:ToObjectSpace(part.CFrame), part.Size / 2
 	-- the shell's half extents along Root's X and Z: its box turned into Root's frame
 	local ex = math.abs(at.XVector.X) * half.X + math.abs(at.YVector.X) * half.Y + math.abs(at.ZVector.X) * half.Z
 	local ez = math.abs(at.XVector.Z) * half.X + math.abs(at.YVector.Z) * half.Y + math.abs(at.ZVector.Z) * half.Z
