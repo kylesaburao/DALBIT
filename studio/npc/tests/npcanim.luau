@@ -38,7 +38,8 @@ end
 local MUSIC, SERVER = NpcAnimNames.Clock.Music, NpcAnimNames.Clock.Server
 local STAMP = 1763112345.678901 -- a server time's magnitude
 local ID = 102599872092043 -- a 15-digit asset id
-local FIELDS = { "id", "clock", "start", "rate", "looped", "name", "lag", "beats", "weight", "priority", "fade", "seq" }
+local FIELDS =
+	{ "id", "clock", "start", "rate", "looped", "name", "lag", "beats", "weight", "priority", "fade", "seq", "track" }
 
 local function full()
 	return {
@@ -54,6 +55,7 @@ local function full()
 		priority = NpcAnimNames.Priority.Action,
 		fade = 0.2,
 		seq = 3,
+		track = "Neon",
 	}
 end
 
@@ -121,7 +123,7 @@ test("NpcAnimRecord: a bare record round-trips with its optional fields absent",
 	eq(b.clock, MUSIC, "clock")
 	eq(b.start, 312.5, "start")
 	eq(b.looped, false, "looped")
-	for _, k in { "name", "lag", "beats", "weight", "priority", "fade", "seq" } do
+	for _, k in { "name", "lag", "beats", "weight", "priority", "fade", "seq", "track" } do
 		eq(b[k], nil, k)
 	end
 end)
@@ -150,6 +152,8 @@ test("NpcAnimRecord: an out-of-range record is not encoded, and gives the reason
 		{ "a negative fade", "fade", -0.1 },
 		{ "an unknown priority", "priority", "Loud" },
 		{ "a fractional seq", "seq", 1.5 },
+		{ "an empty track", "track", "" },
+		{ "a track with the separator", "track", "a" .. NpcAnimRecord.Sep .. "b" },
 	}
 	for _, c in cases do
 		local r = full() :: any
@@ -170,7 +174,7 @@ test("NpcAnimRecord: malformed, out-of-range and wrong-version text decodes to n
 	end
 	local bad = {
 		[""] = "",
-		["another version"] = with(1, "2"),
+		["another version"] = with(1, "1"),
 		["a field short"] = table.concat(f, NpcAnimRecord.Sep, 1, #f - 1),
 		["a field over"] = good .. NpcAnimRecord.Sep,
 		["nan start"] = with(4, "nan"),
@@ -185,6 +189,7 @@ test("NpcAnimRecord: malformed, out-of-range and wrong-version text decodes to n
 		["nan lag"] = with(8, "nan"),
 		["unknown priority"] = with(11, "Loud"),
 		["fractional seq"] = with(13, "1.5"),
+		["a track with no field after seq"] = table.concat(f, NpcAnimRecord.Sep, 1, 13),
 		["a path"] = NpcAnimRecord.encodePath(path()) :: string,
 	}
 	for what, text in bad do
@@ -212,7 +217,7 @@ test("NpcAnimRecord: a path round-trips exactly; malformed paths decode to nil",
 		g[i] = v
 		return table.concat(g, NpcAnimRecord.Sep)
 	end
-	eq(NpcAnimRecord.decodePath(with(1, "2")), nil, "another version")
+	eq(NpcAnimRecord.decodePath(with(1, "1")), nil, "another version")
 	eq(NpcAnimRecord.decodePath(with(2, "wall")), nil, "unknown clock")
 	eq(NpcAnimRecord.decodePath(with(4, "-1")), nil, "negative duration")
 	eq(NpcAnimRecord.decodePath(with(8, "nan")), nil, "nan yaw")
