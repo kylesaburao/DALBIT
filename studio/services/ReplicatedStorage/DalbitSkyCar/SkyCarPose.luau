@@ -9,6 +9,8 @@
 --   SkyCarPose.settled(look, cfg) -> Levels   the levels already at their targets: a car first seen
 --   SkyCarPose.step(levels, look, cfg)        moves the caller's Levels to look.now in place (nothing is allocated per
 --                                             frame); the caller keeps one Levels per car
+--   SkyCarPose.readyIn(levels, cfg) -> number  seconds until the hover, rising at its pace, reaches cfg.HoverLow (where
+--                                             the path starts): 0 once it is there. A departure's Start waits this long
 -- A rig's level is 0 at its built pose (the recipes build the doors shut and the legs down) and the glue moves it by
 -- level times its rig's range (SkyCarMotion).
 -- The targets, by state (Docked, Boarding, Holding, Flying, Landed, Returning; SkyCarNames.State) and flight phase:
@@ -17,10 +19,12 @@
 --   doorOpen  0 (shut, as built) to 1 (open), eased over cfg.DoorTime: 0 while the seats are locked (Holding, Flying
 --             and Returning), 1 while Docked, Boarding or Landed (item 59: closed for flight)
 --   legsUp    0 (down, as built) to 1 (folded), eased over cfg.LegTime: 0 while the height over the nearer pad is under
---             cfg.LegsBelow; with no motion the car is on its pad
---   hover     studs, the parked car's floor over its pad, eased over cfg.SinkTime: cfg.HoverHigh while Docked with
---             nobody near (look.near) and no seat taken (answer 15), cfg.HoverLow otherwise, where the path starts and
---             ends; the glue applies it only while parked
+--             cfg.LegsBelow; with no motion the car is on its pad, so the legs are down whenever the hover applies
+--   hover     studs, the parked car's Root (the leg pads' soles) over its pad's touchdown point, eased over cfg.SinkTime
+--             between 0 and cfg.HoverLow: cfg.HoverLow while Boarding (answer 15: settled just over the deck to board)
+--             and in Flying and Returning (until Start the car rises to where the path starts), 0 in every other state
+--             (item 94: a car not operating rests on its pad on its legs: Docked, Holding and Landed); the glue applies
+--             it only while parked
 --   swivels[i] -1 to 1, pod i's turn about its RigAxis (look.axes[i], a vector in Root's frame) as a share of its
 --             RigRangeDeg (look.ranges[i], degrees, signed by SkyCarNames' rule: the glue turns the pod right-handed, as
 --             CFrame.fromAxisAngle, by the share times it), capped at 1 either way and slewed over cfg.SwivelTime from
@@ -60,7 +64,7 @@ export type Look = {
 	state: CarState,
 	motion: Motion?,
 	seated: { [number]: number? }, -- when seat i's rider sat (the server clock), nil while it is free
-	near: boolean, -- a player within cfg.BoardReach of the car
+	near: boolean, -- a player within cfg.BoardReach of the car (no level reads it: the hover follows the state)
 	axes: { Vec }, -- each pod's RigAxis, in Root's frame
 	ranges: { number }, -- each pod's RigRangeDeg
 	now: number, -- the clock (seconds)
@@ -87,18 +91,18 @@ export type Levels = {
 
 local PHASE = SkyCarPath.Phase
 
-type Rule = { inFlight: boolean, closed: boolean, belted: boolean, mayRise: boolean }
+type Rule = { inFlight: boolean, closed: boolean, belted: boolean, hovers: boolean }
 
 local State = SkyCarNames.State
 -- per state: whether the car is in flight (the exhausts by phase), whether its doors are closed (the seats locked),
--- whether a seated rider's belt is on, and whether the car may rise to HoverHigh
+-- whether a seated rider's belt is on, and whether the parked car hovers at HoverLow (else it rests on its pad)
 local RULE: { [CarState]: Rule } = table.freeze({
-	[State.Docked] = table.freeze({ inFlight = false, closed = false, belted = true, mayRise = true }),
-	[State.Boarding] = table.freeze({ inFlight = false, closed = false, belted = true, mayRise = false }),
-	[State.Holding] = table.freeze({ inFlight = false, closed = true, belted = true, mayRise = false }),
-	[State.Flying] = table.freeze({ inFlight = true, closed = true, belted = true, mayRise = false }),
-	[State.Landed] = table.freeze({ inFlight = false, closed = false, belted = false, mayRise = false }),
-	[State.Returning] = table.freeze({ inFlight = true, closed = true, belted = true, mayRise = false }),
+	[State.Docked] = table.freeze({ inFlight = false, closed = false, belted = true, hovers = false }),
+	[State.Boarding] = table.freeze({ inFlight = false, closed = false, belted = true, hovers = true }),
+	[State.Holding] = table.freeze({ inFlight = false, closed = true, belted = true, hovers = false }),
+	[State.Flying] = table.freeze({ inFlight = true, closed = true, belted = true, hovers = true }),
+	[State.Landed] = table.freeze({ inFlight = false, closed = false, belted = false, hovers = false }),
+	[State.Returning] = table.freeze({ inFlight = true, closed = true, belted = true, hovers = true }),
 })
 
 local SkyCarPose = {}
@@ -187,15 +191,8 @@ local function doorOpenTarget(look: Look): number
 	return flag(not RULE[look.state].closed)
 end
 
-local function hoverTarget(look: Look, cfg: Config): number
-	local taken = false
-	for i = 1, cfg.Seats do
-		if look.seated[i] ~= nil then
-			taken = true
-			break
-		end
-	end
-	return flag(RULE[look.state].mayRise and not look.near and not taken)
+local function hoverTarget(look: Look): number
+	return flag(RULE[look.state].hovers)
 end
 
 -- the outputs read from the runs, the glow's sound included
@@ -206,7 +203,7 @@ local function finish(levels: Levels, cfg: Config)
 	end
 	levels.doorOpen = ease(runs.doorOpen)
 	levels.legsUp = ease(runs.legsUp)
-	levels.hover = cfg.HoverLow + (cfg.HoverHigh - cfg.HoverLow) * ease(runs.hover)
+	levels.hover = cfg.HoverLow * ease(runs.hover)
 	local span = cfg.GlowSwell - cfg.GlowIdle
 	local s = if span ~= 0 then math.clamp((levels.glow - cfg.GlowIdle) / span, 0, 1) else 0
 	levels.sound.volume = cfg.VolumeLow + (cfg.VolumeHigh - cfg.VolumeLow) * s
@@ -240,7 +237,7 @@ function SkyCarPose.settled(look: Look, cfg: Config): Levels
 			belts = runBelts,
 			doorOpen = doorOpenTarget(look),
 			legsUp = legsUpTarget(look, cfg),
-			hover = hoverTarget(look, cfg),
+			hover = hoverTarget(look),
 		},
 	}
 	finish(levels, cfg)
@@ -257,7 +254,7 @@ function SkyCarPose.step(levels: Levels, look: Look, cfg: Config)
 	end
 	runs.doorOpen = approach(runs.doorOpen, doorOpenTarget(look), 1, cfg.DoorTime, dt)
 	runs.legsUp = approach(runs.legsUp, legsUpTarget(look, cfg), 1, cfg.LegTime, dt)
-	runs.hover = approach(runs.hover, hoverTarget(look, cfg), 1, cfg.SinkTime, dt)
+	runs.hover = approach(runs.hover, hoverTarget(look), 1, cfg.SinkTime, dt)
 	for i = 1, cfg.Nozzles do
 		local target = swivelTarget(look, i, cfg)
 		levels.swivels[i] = approach(levels.swivels[i], target, 1, cfg.SwivelTime, dt)
@@ -271,6 +268,10 @@ function SkyCarPose.step(levels: Levels, look: Look, cfg: Config)
 	end
 	levels.padGlow = approach(levels.padGlow, padGlowTarget(look), 1, cfg.PadGlowTime, dt)
 	finish(levels, cfg)
+end
+
+function SkyCarPose.readyIn(levels: Levels, cfg: Config): number
+	return (1 - levels.runs.hover) * cfg.SinkTime
 end
 
 return table.freeze(SkyCarPose)

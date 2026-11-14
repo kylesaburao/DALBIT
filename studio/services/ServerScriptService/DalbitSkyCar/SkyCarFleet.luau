@@ -23,16 +23,17 @@
 -- Each Heartbeat, per car: a timer that fell due (SkyCarMachine.due) is fired, except that a countdown ending with no
 -- occupant is Emptied, so a car never flies off empty; a flight under way is pivoted to SkyCarPath.pose and its end
 -- fires PathEnd; any other car is parked.
--- Parked: the server computes the hover itself with SkyCarPose (near: a player's root within Kit.SkyCar.BoardReach of
--- the car's Root, or an NPC trip's hold) and pivots the car to its rest pad plus the hover whenever the hover moves, so
--- the server's car is where seated riders sit and where clients draw it.
+-- Parked: the server computes the hover itself with SkyCarPose (by the car's state: on its pad, or at HoverLow while
+-- Boarding and before a flight's Start) and pivots the car to its rest pad plus the hover whenever the hover moves, so
+-- the server's car is where seated riders sit and where clients draw it. Near (a player's root within
+-- Kit.SkyCar.BoardReach of the car's Root, or an NPC trip's hold) is written to the car when it changes.
 -- A departure writes From and To (the pads' CFrames: touchdown point, flat out), FromClimb, ToClimb and Start, then the
 -- State; its plan starts from car.restLook, which is RestAt's look as written, so every client plans from the same
 -- start heading (SkyCarPath.plan's startLook). A touchdown rests the car with the heading it arrived with
 -- (SkyCarPath.restLook: the car has no front, item 70) and writes that rest to RestAt, the pad's touchdown point facing
 -- it; RestAt is written nowhere else but the build, so it holds through each flight.
--- Start is never earlier than the parked car's settling at HoverLow, at most Kit.SkyCar.SinkTime after it began sinking
--- (now plus the hover's run left times SinkTime), so no flight lifts off from HoverHigh; till Start the car stays parked
+-- Start is never earlier than the parked car's rise to HoverLow, at most Kit.SkyCar.SinkTime after it began rising
+-- (SkyCarPose.readyIn), so no flight lifts off from its pad; till Start the car stays parked
 -- and SkyCarPath.pose clamps t, holding the lift's start. Each player aboard is asked to stream the destination
 -- in (RequestStreamAroundAsync under pcall, bounded by the flight's time), so it is in before touchdown opens the doors.
 -- Attributes on each car (SkyCarNames.Attr): State, Dest, DestName, AtName (the bay it stands at or flies from),
@@ -130,7 +131,7 @@ end
 local function depart(car: Car, from: Pad, to: Pad)
 	local plan = SkyCarPath.plan(from, to, C, car.restLook)
 	local t = now()
-	local start = t + car.levels.runs.hover * C.SinkTime
+	local start = t + SkyCarPose.readyIn(car.levels, C)
 	car.plan, car.to, car.start = plan, to, start
 	local model = car.model
 	model:SetAttribute(ATTR.From, SkyCarCar.padFrame(from))
