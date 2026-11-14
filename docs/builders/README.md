@@ -75,6 +75,7 @@ While this trial runs, the director starts it on its own, without asking:
 | gust-lobby | none (offline only) | GUST's ground hall fit-out (brief 64), with room for the house's elevator hall and spawn (brief 66) | `gust-lobby.md` |
 | b7 | none (offline only) | The towers' detail pass (brief 64 item 31.2), and the near-view detail design of MOONLIGHT's facade in J (brief 66) | `b7-tower-detail.md` |
 | g4 | TestPlace3 (34875) | The venue DJ (brief 61), and ECLIPSE's playback through the building frame (brief 66) | `mb4.md` |
+| npc-clock | TestPlace (34874) | NPC animation on each client's clock (brief 61 item 242): one client-played animation system for every NPC body, spanning `studio/npc`, `studio/club` and the NPC body code; started from `b1.md`, `b4.md` and `b6-club.md` as records | `npc-clock.md` |
 
 g1 to g3 report to the gameplay director (`docs/M1-HANDOFF.md`), never to this director. Earlier sessions' files are in
 `history/`.

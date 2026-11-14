@@ -212,3 +212,7 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
     boost speeds"). The player-driven car's cruise and boost speeds are each 1.5 times today's values (cruise about
     32.9 to about 49, boost about 65.9 to about 99; read both from their Kit home, never copy the literal). Boost stays
     2.00x cruise. The fleet cars are unchanged.
+71. **Session dir2's MOONLIGHT release** (the user, 2026-11-14: "Release all three (Recommended)"; end time: "No end
+    time (Recommended)"). Item 68's deck-edge fix and item 70's speeds land on main, which syncs into MOONLIGHT live;
+    item 64's plate and end lamps take the car template rebuild turn; one Play checks all of it. The director notifies
+    the user when the turn is ready to save.
