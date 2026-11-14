@@ -277,23 +277,29 @@ do
 			string.format("phone open at %d x %d: no rail disc under the panel while the STAFF disc stands alone", w, h),
 			function()
 				local jump = EdgeSlot.jumpRule(w, h, Kit.Player)
+				local k = math.clamp(h / D.ReferenceHeight, D.MinScale, D.MaxScale)
+				-- every disc's slot in the GUI's own units (screen px over the HUD scale)
+				local function slotOf(name: string, present: { [string]: boolean }): EdgeSlot.Slot
+					local slot = EdgeSlot.place(D.EdgeButtons, name, present, h, k, spacing, jump.y)
+					assert(slot ~= nil, name .. " has a slot")
+					return EdgeSlot.inUnits(slot, k)
+				end
 				local function discsUnder(present: { [string]: boolean }): number
-					local slot = EdgeSlot.place(D.EdgeButtons, P.EdgeName, present, h, 1, spacing, jump.y)
-					assert(slot ~= nil, "the STAFF disc has a slot")
+					local own = slotOf(P.EdgeName, present)
 					local f = StaffLayout.frame(
-						{ w = w, h = h },
-						{ inset = slot.inset, rise = slot.rise, size = slot.size, right = true },
+						{ w = w / k, h = h / k },
+						{ inset = own.inset, rise = own.rise, size = own.size, right = true },
 						values,
 						true,
 						true,
 						values.ColumnPadding
 					)
 					local under = 0
-					for name in present do
-						local other = EdgeSlot.place(D.EdgeButtons, name, present, h, 1, spacing, jump.y)
-						if other ~= nil and present[name] and name ~= P.EdgeName then
-							local x = w - other.inset - other.size
-							local y = h / 2 - other.rise - other.size / 2
+					for _, name in string.split(D.EdgeButtons, ",") do
+						if name ~= P.EdgeName and present[name] ~= false then
+							local other = slotOf(name, present)
+							local x = w / k - other.inset - other.size
+							local y = h / k / 2 - other.rise - other.size / 2
 							if
 								x < f.panel.x + f.panel.w
 								and f.panel.x < x + other.size
