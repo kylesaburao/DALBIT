@@ -27,9 +27,9 @@
 --   - Summon (VIP or staff, once the cooldown has passed) sends the player's last car off, spawns a car beside them
 --     (Arrive.Beside) or, indoors, at the nearest open spot outside with the on-screen marker (Arrive.Outside; item 9),
 --     starts the cooldown and waits Waiting for its pilot with the reserve running (item 11).
---   - Take (VIP or staff) seats the player at the controls of: a fleet car Docked on its Home pad with nobody aboard
---     (items 5 and 7), which becomes theirs and its bay is due a replacement (Replace, item 6); or their own Waiting car,
---     which stops its reserve. Another player's car and the city's traffic are never taken (items 5 and 11). Taking a
+--   - Take (VIP or staff) seats the player at the controls of: a fleet car Docked on its Home pad, unbooked, with nobody
+--     aboard (items 5 and 7), which becomes theirs and its bay is due a replacement (Replace, item 6); or their own
+--     Waiting car, which stops its reserve. Another player's car and the city's traffic are never taken (items 5 and 11). Taking a
 --     fleet car sends the player's last car off (item 10).
 --   - A car Waiting for its pilot runs its reserve only with nobody aboard (item 11: "two minutes empty"): PilotLeft and
 --     Riders start it at riders 0 and stop it otherwise; ReserveEnd sends the car off.
@@ -69,9 +69,9 @@ export type PilotEvent =
 	| "Touchdown"
 export type Arrive = "Beside" | "Outside"
 -- a fleet car as the glue reads it: its id (SkyCarMachine's), its Home pad's bay and id, whether it is Docked there
--- (SkyCarMachine.State.Docked, which is resting on its Home pad), and everyone aboard, NPC guests included (item 7:
--- "nobody aboard")
-export type Fleet = { id: string, bay: string, pad: string, docked: boolean, riders: number }
+-- (SkyCarMachine.State.Docked, which is resting on its Home pad), whether an NPC party has booked it and is on its way
+-- to board (LifeSkyCar), and everyone aboard, NPC guests included (item 7: "nobody aboard")
+export type Fleet = { id: string, bay: string, pad: string, docked: boolean, booked: boolean, riders: number }
 export type Target = { kind: "Fleet", fleet: Fleet } | { kind: "Player", car: number } | { kind: "Traffic" }
 export type Ctx = {
 	player: number,
@@ -165,6 +165,7 @@ local Refusal = table.freeze({
 	NoTarget = "Take needs a target",
 	Traffic = "the city's traffic is never taken",
 	NotDocked = "a fleet car is taken only while docked at its pad",
+	Booked = "an NPC party has booked the fleet car",
 	Occupied = "a fleet car is taken only with nobody aboard",
 	NotYours = "the car is another player's",
 	NoCar = "no such player car",
@@ -258,6 +259,8 @@ local function guardTake(reg: Registry, ctx: Ctx): string?
 	elseif target.kind == Target.Fleet then
 		if not target.fleet.docked then
 			return Refusal.NotDocked
+		elseif target.fleet.booked then
+			return Refusal.Booked
 		end
 		return if target.fleet.riders > 0 then Refusal.Occupied else nil
 	end
