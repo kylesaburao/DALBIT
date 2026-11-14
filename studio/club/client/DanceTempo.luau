@@ -50,6 +50,16 @@
 --   DanceTempo.steerAt(track, name, bpm, beats?, hyped, scale?) -- steer() toward positionAt (rate() alone when beats
 --                                  -- or bpm is nil)
 --   DanceTempo.dipAt(name, beats)  -- dip() at `beats` on the grid; 0 for an airborne, BounceSkip or no dance
+-- The beat lock, shared by the server's crowd (DanceCrowd.lock) and each client's NPC runner (brief 61 item 242):
+--   DanceTempo.heard(seconds, song, speed) -> (bpm, seconds?, Grid) -- the music as heard at speed (song seconds
+--                                  -- per real second, a player DJ's deck): the tempo times the speed, the seconds over
+--                                  -- it and the song's beat (song: its shared Grid, or its cue map's as one) read at
+--                                  -- real seconds times it, so a rate is the speed times the track's own and a place
+--                                  -- stays on the song's beat
+--   DanceTempo.steerHeard(track, name, bpm, seconds, grid, downbeat, hyped, lag?) -- one dancer's lock: its move steered
+--                                  -- (steerAt on the grid when there is one, else steer from downbeat) at seconds less
+--                                  -- its lag (a moment's ripple behind the beat). bpm, seconds and grid are the music as
+--                                  -- heard (heard's), lag real seconds (a record's lag, in song seconds, over the speed)
 --   DanceTempo.Grid                -- a track's shared beat: { bpm (Track.bpm), at (seconds) -> beats? (ClubBeat.beats) }
 --   DanceTempo.grids(source, isOn, warnOnce) -- (key?) -> Grid?: a ClubBeat Source's tracks as Grids, one kept per
 --                                  -- Track; nil for no key or while isOn() is false; nil for a key with no Track,
@@ -78,6 +88,8 @@
 -- Configuration's ShowBeatDancers is true. The first grid lookup for a venue starts a spawned setup that obtains the
 -- source, so no lookup yields (DanceBounce's is in a per-frame step); until it is ready, grid gives nil (the cue map's
 -- grid for those frames), and a failed setup warns once and leaves that venue on the cue map's grid for good.
+-- Its clock (track's now) is ListenerClock.now, the music each listener hears; on the server while the clients play the
+-- NPCs (ReplicatedStorage.DalbitNpcs.NpcAnimSwitch on), the raw server time, which the server's records are stamped on.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
 local N = require("./ClubClientNames")
@@ -199,6 +211,18 @@ local function placeGrid(
 	end, warnOnce)
 end
 
+-- the track's clock (the header): listen, but the raw server time on the server while the clients play the NPCs
+local function clockOf(listen: () -> number): () -> number
+	if not game:GetService("RunService"):IsServer() then
+		return listen
+	end
+	game:GetService("ReplicatedStorage"):WaitForChild(N.Inst.DalbitNpcs)
+	local NpcAnimSwitch = require("../DalbitNpcs/NpcAnimSwitch")
+	return function(): number
+		return if NpcAnimSwitch.enabled() then workspace:GetServerTimeNow() else listen()
+	end
+end
+
 -- the values from the place: the modules beside it and DalbitSound's, and ReplicatedStorage.ClubLife's attributes
 local function fromPlace(): Deps
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -243,7 +267,7 @@ local function fromPlace(): Deps
 			decay = a(C.BounceDecay),
 			skip = listOf(a(C.BounceSkip)),
 		},
-		now = ListenerClock.now,
+		now = clockOf(ListenerClock.now),
 		-- a venue's shared beat, its setup spawned on the first use (the clients' dances: DanceBounce, DancePlay)
 		grid = function(key: string?, venue: string?): Grid?
 			local id: string = if venue ~= nil then venue else DEFAULT
@@ -491,6 +515,34 @@ function DanceTempo.steerAt(
 )
 	local seconds = if bpm ~= nil and beats ~= nil then DanceTempo.gridSeconds(bpm, beats) else nil
 	DanceTempo.steer(track, name, bpm, seconds, 0, hyped, scale)
+end
+
+function DanceTempo.heard(seconds: number?, song: Grid, speed: number): (number, number?, Grid)
+	local heard: Grid = {
+		bpm = song.bpm * speed,
+		at = function(real: number): number?
+			return song.at(real * speed)
+		end,
+	}
+	return heard.bpm, if seconds ~= nil then seconds / speed else nil, heard
+end
+
+function DanceTempo.steerHeard(
+	track: AnimationTrack, -- a stand-in table offline (the tests), as steer's
+	name: string,
+	bpm: number?,
+	seconds: number?,
+	grid: Grid?,
+	downbeat: number,
+	hyped: boolean,
+	lag: number?
+)
+	local lagged = if seconds ~= nil then seconds - (if lag ~= nil then lag else 0) else nil
+	if grid ~= nil then
+		DanceTempo.steerAt(track, name, bpm, if lagged ~= nil then grid.at(lagged) else nil, hyped)
+	else
+		DanceTempo.steer(track, name, bpm, lagged, downbeat, hyped)
+	end
 end
 
 function DanceTempo.dipAt(name: string, beats: number): number
