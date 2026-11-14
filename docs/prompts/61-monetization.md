@@ -1523,3 +1523,8 @@ waveforms with a phase meter)".
          is updated to match.
        - (b) An empty deck's lane hides the playhead line: "Hide it on an empty deck".
        - (c) BRAKE reads "1 BEAT": "\"1 BEAT\" as now". The board is updated to match.
+240. **A close button on the LOAD list** (the user, 2026-11-14: "The song load list should also have a close button, as
+     there's currently no way to close it other than to exit the entire dj hud"). Answers: "X at the header's right
+     (Rec)": a round X button at the right end of the list's header row in the house button style, with the note text
+     moved to its left. Esc and the gamepad back button also close the list. "Build now, check in Play next session
+     (Rec)": it lands this session, tested offline, and the next Play checks it with MENU and DESK.
