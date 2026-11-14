@@ -29,3 +29,6 @@
 {"id":"sky-car:29","writer":"sky-car","seq":29,"t":"2026-11-14T08:00:29.438Z","task":"sky-car:brief69-motion","kind":"done","result":"pass"}
 {"id":"sky-car:30","writer":"sky-car","seq":30,"t":"2026-11-14T08:12:06.678Z","task":"sky-car:brief69-glue","kind":"done","result":"pass"}
 {"id":"sky-car:31","writer":"sky-car","seq":31,"t":"2026-11-14T08:32:36.330Z","task":"sky-car:brief69-screens","kind":"done","result":"pass"}
+{"id":"sky-car:32","writer":"sky-car","seq":32,"t":"2026-11-14T21:38:12.671Z","task":"land:sky-car-edge-speed","kind":"start","owner":"sky-car","title":"land items 68 edge + 70 speed","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":19713}
+{"id":"sky-car:33","writer":"sky-car","seq":33,"t":"2026-11-14T21:38:12.682Z","task":"brief69-item64-plate","kind":"start","owner":"sky-car","title":"item 64/72 plate, lamps, landing light","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":19713}
+{"id":"sky-car:34","writer":"sky-car","seq":34,"t":"2026-11-14T21:38:12.697Z","task":"land:sky-car-edge-speed","kind":"block","reason":"Blockcast facts check (studio-reader)"}
