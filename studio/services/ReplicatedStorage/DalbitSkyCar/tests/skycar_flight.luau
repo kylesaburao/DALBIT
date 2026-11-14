@@ -15,10 +15,13 @@
 -- 69): a car that rests on a rail straddled between its legs, along the hull or across it, or touches down with that
 -- rail still under its footprint; and the bays' deck Guard as MOONLIGHT's Play met it (the front legs inside, on or past
 -- the outer Guard, the side legs past the side Guard, the corner): a car that comes to rest on its rail or glass, or
--- lands with any of it under a pad or the hull. The stand-in car has the real car's legs, pads and hull, reads the
--- world as the glue does (a ray under Root and each pad's centre, a cast under each pad's footprint and each hull cell
--- of SkyCarFlight.cells) and rests on whatever lies under its pads or its hull, so a surface the reads miss shows as a
--- car resting on it. Kit comes in as source text with the
+-- lands with any of it under a pad or the hull; and item 73: a car with all four pads past the Guard or a railless
+-- edge that eases outward instead of back over the deck, open air held instead of descending, a character (a player
+-- or an NPC, or a crowd more than one cast looks past) under the hull or a pad that holds the car off, or a prop that
+-- doesn't. The stand-in car has the real car's legs, pads and hull, reads the world as the glue does (a ray under Root
+-- and each pad's centre, a cast under each pad's footprint and each hull cell of SkyCarFlight.cells, each looking past
+-- people through SkyCarProbe.past) and rests on whatever solid lies under its pads or its hull (people are pushed
+-- aside), so a surface the reads miss shows as a car resting on it. Kit comes in as source text with the
 -- stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_flight.luau \
 --       kit studio/npc/tests/kit.luau
@@ -29,6 +32,7 @@ local KitLoad = require("../../../../npc/tests/kitload")
 local Plan = require("../../../../build/Plan")
 local Kit = KitLoad.load(kitSrc, stubsHostSrc, Plan)
 local SkyCarFlight = require("../SkyCarFlight")
+local SkyCarProbe = require("../SkyCarProbe")
 
 type Out = SkyCarFlight.Out
 type State = SkyCarFlight.State
@@ -66,9 +70,15 @@ end
 
 -- ---------------------------------------------------------------- the stand-in car
 -- the world under the stand-in car: slabs, each a flat-topped box over world x0..x1 and z0..z1 (math.huge for
--- unbounded) with its top's height and whether that top is flat; nothing lies outside them
-type Slab = { x0: number, x1: number, z0: number, z1: number, y: number, flat: boolean }
+-- unbounded) with its top's height, whether that top is flat, and whether it is a person (a player's or an NPC's
+-- character: the reads look past it through SkyCarProbe.past, as the glue's do, and the car pushes it aside); nothing
+-- lies outside them
+type Slab = { x0: number, x1: number, z0: number, z1: number, y: number, flat: boolean, person: boolean? }
 type World = { Slab }
+-- the people the reads have looked past, kept as the glue's RaycastParams keeps them excluded
+type Skip = { [Slab]: boolean }
+-- a cast's box over world x0..x1 and z0..z1, one record reused
+type Area = { x0: number, x1: number, z0: number, z1: number }
 type Sim = {
 	state: State,
 	out: Out,
@@ -77,6 +87,8 @@ type Sim = {
 	env: Env,
 	yaw: number,
 	world: World,
+	skip: Skip,
+	area: Area,
 }
 
 -- the real car's footing (docs/detail-notes/68/sky-car-lens-recipes.json, in Root's frame at the leg pads' soles): the
@@ -89,35 +101,72 @@ local HULL_X, HULL_Z, UNDER = 5.5, 13.5, 0.9
 -- the hull's cells as the glue lays them
 local CELLS = SkyCarFlight.cells(HULL_X, HULL_Z)
 
--- the highest slab under the point (x, z): its height and flatness, (-math.huge, false) with none
-local function surfaceAt(world: World, x: number, z: number): (number, boolean)
-	local y, flat = -math.huge, false
+-- the highest slab under the point (x, z) that skip doesn't hold, nil with none: a ray's hit
+local function slabAt(world: World, x: number, z: number, skip: Skip): Slab?
+	local top: Slab? = nil
 	for _, s in world do
-		if x >= s.x0 and x < s.x1 and z >= s.z0 and z < s.z1 and s.y > y then
-			y, flat = s.y, s.flat
+		if x >= s.x0 and x < s.x1 and z >= s.z0 and z < s.z1 and skip[s] == nil and (top == nil or s.y > top.y) then
+			top = s
 		end
 	end
-	return y, flat
+	return top
 end
 
--- the highest slab top over the box x0..x1, z0..z1 (-math.huge with none)
-local function topIn(world: World, x0: number, x1: number, z0: number, z1: number): number
-	local y = -math.huge
+local function overlaps(s: Slab, a: Area): boolean
+	return a.x0 < s.x1 and a.x1 > s.x0 and a.z0 < s.z1 and a.z1 > s.z0
+end
+
+-- the highest slab over the area that skip doesn't hold, nil with none: a box cast's hit
+local function slabIn(world: World, area: Area, _: nil, skip: Skip): Slab?
+	local top: Slab? = nil
 	for _, s in world do
-		if x0 < s.x1 and x1 > s.x0 and z0 < s.z1 and z1 > s.z0 then
-			y = math.max(y, s.y)
+		if overlaps(s, area) and skip[s] == nil and (top == nil or s.y > top.y) then
+			top = s
+		end
+	end
+	return top
+end
+
+-- the person a hit is, nil for anything else, and the person's exclusion from the casts after it
+local function personOf(slab: Slab): Slab?
+	return if slab.person == true then slab else nil
+end
+local function exclude(skip: Skip, slab: Slab)
+	skip[slab] = true
+end
+
+-- the reads as the glue makes them, looking past people (SkyCarProbe.past, Kit's ProbePeople a cast)
+local function readAt(s: Sim, x: number, z: number): (number, boolean)
+	local hit = SkyCarProbe.past(slabAt, s.world, x, z, s.skip, personOf, exclude, Kit.SkyCar.Flight.ProbePeople)
+	if hit == nil then
+		return -math.huge, false
+	end
+	return hit.y, hit.flat
+end
+local function readIn(s: Sim, area: Area): number
+	local hit = SkyCarProbe.past(slabIn, s.world, area, nil, s.skip, personOf, exclude, Kit.SkyCar.Flight.ProbePeople)
+	return if hit ~= nil then hit.y else -math.huge
+end
+
+-- the box of half extents (hx, hz) in Root's frame at the flat offset (ox, oz) from Root in world axes, into s.area:
+-- the turned box's bounds, a little wider than the box when the car is turned
+local function areaOf(s: Sim, ox: number, oz: number, hx: number, hz: number): Area
+	local cos, sin = math.abs(math.cos(s.yaw)), math.abs(math.sin(s.yaw))
+	local ax, az = cos * hx + sin * hz, sin * hx + cos * hz
+	local x, z, a = s.car.pos.x + ox, s.car.pos.z + oz, s.area
+	a.x0, a.x1, a.z0, a.z1 = x - ax, x + ax, z - az, z + az
+	return a
+end
+
+-- the highest solid slab top over the box (people are pushed aside), -math.huge with none: where the car rests
+local function solidTop(s: Sim, ox: number, oz: number, hx: number, hz: number): number
+	local area, y = areaOf(s, ox, oz, hx, hz), -math.huge
+	for _, slab in s.world do
+		if slab.person ~= true and overlaps(slab, area) then
+			y = math.max(y, slab.y)
 		end
 	end
 	return y
-end
-
--- the highest surface under a box of half extents (hx, hz) in Root's frame at the flat offset (ox, oz) from Root in
--- world axes: the turned box's bounds, a little wider than the box when the car is turned
-local function boxTop(s: Sim, ox: number, oz: number, hx: number, hz: number): number
-	local cos, sin = math.abs(math.cos(s.yaw)), math.abs(math.sin(s.yaw))
-	local ax, az = cos * hx + sin * hz, sin * hx + cos * hz
-	local x, z = s.car.pos.x + ox, s.car.pos.z + oz
-	return topIn(s.world, x - ax, x + ax, z - az, z + az)
 end
 
 -- a flat offset (u, w) in Root's frame turned into world axes
@@ -130,17 +179,17 @@ end
 -- pad's footprint and each hull cell (to SkyCarFlight.depth under Root)
 local function sense(s: Sim)
 	local c = s.car
-	local cy = surfaceAt(s.world, c.pos.x, c.pos.z)
+	local cy = readAt(s, c.pos.x, c.pos.z)
 	c.height = math.min(c.pos.y - cy, Kit.SkyCar.Flight.HeightProbe)
 	local low = c.pos.y - SkyCarFlight.depth(F)
 	local function cast(ox: number, oz: number, hx: number, hz: number): number
-		local y = boxTop(s, ox, oz, hx, hz)
+		local y = readIn(s, areaOf(s, ox, oz, hx, hz))
 		return if y >= low then y else -math.huge
 	end
 	for i, at in LEGS do
 		local leg = c.legs[i]
 		leg.x, leg.z = turned(s, at[1], at[2])
-		local mid, flat = surfaceAt(s.world, c.pos.x + leg.x, c.pos.z + leg.z)
+		local mid, flat = readAt(s, c.pos.x + leg.x, c.pos.z + leg.z)
 		if mid < c.pos.y - Kit.SkyCar.Flight.HeightProbe then
 			mid, flat = -math.huge, false
 		end
@@ -153,13 +202,13 @@ local function sense(s: Sim)
 	end
 end
 
--- where the stand-in car comes to rest: its soles on the highest surface under a pad, or its hull's lowest piece on
--- the highest under the hull's footprint
+-- where the stand-in car comes to rest: its soles on the highest solid surface under a pad, or its hull's lowest piece
+-- on the highest under the hull's footprint
 local function restY(s: Sim): number
-	local top = boxTop(s, 0, 0, HULL_X, HULL_Z) - UNDER
+	local top = solidTop(s, 0, 0, HULL_X, HULL_Z) - UNDER
 	for _, at in LEGS do
 		local x, z = turned(s, at[1], at[2])
-		top = math.max(top, boxTop(s, x, z, PAD / 2, PAD / 2))
+		top = math.max(top, solidTop(s, x, z, PAD / 2, PAD / 2))
 	end
 	return top
 end
@@ -194,6 +243,8 @@ local function sim(y: number, height: number): Sim
 		env = { cruise = CRUISE, weather = 0, limits = nil, street = nil, now = 0 },
 		yaw = 0,
 		world = { ground(height) },
+		skip = {},
+		area = { x0 = 0, x1 = 0, z0 = 0, z1 = 0 },
 	}
 	sense(s)
 	return s
@@ -673,7 +724,7 @@ end
 test(
 	"the Play's pose A: the front legs just inside the outer Guard, the hull over its rail, eases back and lands",
 	function()
-		-- the front pads' centres 1.1 inside the rail's line: every pad and hull-centre ray reads deck
+		-- the front pads' centres 1.1 inside the rail's line: every pad's ray reads deck
 		local x, z = 129, FRONT - 1.1 - LEG_Z
 		local s = overGuard(x, z)
 		check(
@@ -701,6 +752,129 @@ test("at the Guard's corner, pads straddling both rails ease in and back onto th
 	-- the front pads on the front rail's line, the -X pads on the side rail's: three pads over a rail
 	local s = overGuard(SIDE + LEG_X, FRONT - LEG_Z)
 	check(s.car.pos.x - HULL_X >= SIDE + RAIL_W / 2 or s.car.pos.z + HULL_Z <= FRONT - RAIL_W / 2, "still over a rail")
+end)
+
+-- ---------------------------------------------------------------- back to the deck, open air and people (item 73)
+
+-- descends with DOWN held over the Guard world from Root at (x, z) as overGuard does, checking each step that the car
+-- never moves farther out than it started along the outward way (ox, oz)
+local function backOver(x: number, z: number, ox: number, oz: number): Sim
+	local s = sim(DECK + START, DECK)
+	s.world = GUARD
+	s.car.pos.x, s.car.pos.z = x, z
+	sense(s)
+	s.input.down = true
+	local out0 = x * ox + z * oz
+	for _ = 1, math.floor(SETTLE_TIME / DT) do
+		tick(s)
+		local out = s.car.pos.x * ox + s.car.pos.z * oz
+		check(
+			out <= out0 + EPS,
+			string.format("all four pads past the Guard eased outward instead of back: %.2f", out - out0)
+		)
+		if s.out.landed then
+			break
+		end
+	end
+	check(s.out.landed, "all four pads past the Guard: it never came back over the deck and touched down")
+	check(math.abs(s.car.pos.y - DECK) < F.LandHeight, "it touched down off the deck: y " .. s.car.pos.y)
+	check(restY(s) <= DECK + EPS, "it touched down with the Guard still under a pad or the hull")
+	return s
+end
+
+test("all four pads past the front or side Guard ease back over the deck, then touch down", function()
+	-- the pads' centres past the front rail's line, the hull's inner end still over the rail
+	for _, past in { 1.8, 4, 8 } do
+		local s = backOver(129, FRONT + past + LEG_Z, 0, 1)
+		check(s.car.pos.z + HULL_Z <= FRONT - RAIL_W / 2, "pads " .. past .. " past: the rail is under the hull")
+	end
+	-- and past the side rail's line
+	local s = backOver(SIDE - 1.8 - LEG_X, 215, -1, 0)
+	check(s.car.pos.x - HULL_X >= SIDE + RAIL_W / 2, "past the side: the rail is under the hull: x " .. s.car.pos.x)
+end)
+
+test("all four pads past a railless edge ease back over the deck the hull reads, then touch down", function()
+	local edge = 0
+	local s = sim(START, 0)
+	s.world = edgeAt(edge)
+	s.car.pos.x = edge + LEG_X + 1
+	sense(s)
+	local x0 = s.car.pos.x
+	s.input.down = true
+	for _ = 1, math.floor(SETTLE_TIME / DT) do
+		tick(s)
+		check(s.car.pos.x <= x0 + EPS, "all four pads past the edge eased outward instead of back: x " .. s.car.pos.x)
+		if s.out.landed then
+			break
+		end
+	end
+	check(s.out.landed and math.abs(s.car.pos.y) < F.LandHeight, "it never touched down on the deck")
+	-- every pad's centre over the deck (a cell partly over it reads it)
+	check(s.car.pos.x + LEG_X < edge, "it touched down with a pad past the edge: x " .. s.car.pos.x)
+end)
+
+test("open air: DOWN descends freely with no hold", function()
+	-- nothing within the footing's reach: the street far below
+	local s = sim(START + 200, 0)
+	s.input.down = true
+	run(s, 3)
+	check(s.state.floor == nil and not s.state.onto, "open air held instead of descending")
+	check(math.abs(s.car.vel.y + F.Climb) < F.Climb * SHARE, "open air held instead of descending: vy " .. s.car.vel.y)
+	check(math.abs(s.car.pos.x) < EPS and math.abs(s.car.pos.z) < EPS, "open air eased the car sideways")
+	-- and nothing at all below
+	local t = sim(START, 0)
+	t.world = {}
+	sense(t)
+	t.input.down = true
+	run(t, 3)
+	check(
+		t.state.floor == nil and t.car.pos.y < START - F.Climb,
+		"open air held instead of descending: y " .. t.car.pos.y
+	)
+end)
+
+-- a person standing on the deck at world (x, z): a character's footprint, taller than the hold over the deck
+local function personAt(x: number, z: number): Slab
+	return { x0 = x - 1, x1 = x + 1, z0 = z - 0.5, z1 = z + 0.5, y = 5, flat = true, person = true }
+end
+
+test("people under the hull or a pad never hold the car off: it settles and touches down in place", function()
+	local s = sim(START, 0)
+	-- one under the hull's centre, one under a pad, one under an end cell
+	s.world = { ground(0), personAt(0, 0), personAt(LEG_X, LEG_Z), personAt(0, HULL_Z - 2) }
+	sense(s)
+	local down, lowest, downs = descend(s)
+	check(down and downs == 1, "a character under the hull held the car off: no single touchdown")
+	check(lowest == math.huge, "a character under the hull held the car off: the footing held it")
+	check(math.abs(s.car.pos.x) < EPS and math.abs(s.car.pos.z) < EPS, "a character under the hull eased the car")
+	-- a crowd under one cell, more than one cast looks past: each read passes ProbePeople more, so the hold lasts no
+	-- more steps than the crowd needs reads after the first (the sim's own), and the car lands
+	local reads = 2
+	local c = sim(START, 0)
+	for _ = 1, reads * Kit.SkyCar.Flight.ProbePeople do
+		table.insert(c.world, personAt(-1, -HULL_Z + 2))
+	end
+	sense(c)
+	c.input.down = true
+	local held = 0
+	for _ = 1, math.floor(SETTLE_TIME / DT) do
+		tick(c)
+		held += if c.state.floor ~= nil then 1 else 0
+		if c.out.landed then
+			break
+		end
+	end
+	check(c.out.landed, "a crowd under the hull held the car off")
+	check(held <= reads - 1, "a crowd under the hull held the car off for " .. held .. " steps")
+	-- a prop of the same size is not a person: it still holds the car off
+	local t = sim(START, 0)
+	local prop = personAt(0, 0)
+	prop.person = nil
+	t.world = { ground(0), prop }
+	sense(t)
+	local _, lowest2 = descend(t)
+	check(lowest2 < math.huge, "a prop under the hull didn't hold the car off")
+	check(math.abs(t.car.pos.x) > EPS or math.abs(t.car.pos.z) > EPS, "the car didn't ease off a prop under the hull")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
