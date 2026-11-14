@@ -306,12 +306,16 @@ local function place()
 		local screenW = area.X + origin.X + safeRight
 		-- the right menu column's left edge: the present discs' extent in from the GUI's right (the board's rule)
 		local _, discs = EdgeSlot.index(D.EdgeButtons, "", EdgeSlot.shown(player, D.EdgePresence))
-		local railLeft = area.X - EdgeSlot.extent(discs, area.Y, SettingsRules.scale(viewH, D), D, jump.y, safeRight)
+		local hud = SettingsRules.scale(viewH, D)
+		local railLeft = area.X - EdgeSlot.extent(discs, area.Y, hud, D, jump.y, safeRight)
+		local railTop =
+			EdgeSlot.top(D.EdgeButtons, EdgeSlot.shown(player, D.EdgePresence), area.Y, hud, D, jump.y, safeRight)
 		local t = SkyCarPilotHudLayout.touch({
 			viewH = viewH,
 			guiW = area.X,
 			guiH = area.Y,
 			railLeft = railLeft,
+			railTop = railTop,
 			thumb = SkyCarPilotHudLayout.thumbArea(screenW, viewH, { left = origin.X, top = origin.Y }, SPEC),
 		}, PILL_W, TOAST_W, SPEC)
 		partScale:set(t.scale)

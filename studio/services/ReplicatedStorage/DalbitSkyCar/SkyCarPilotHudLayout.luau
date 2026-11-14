@@ -15,8 +15,10 @@
 --   the readout pill   ScreenMargin in from the left and the top, ButtonHeight tall (SkyCarReadoutPill): SectionGap, the
 --                      state slot (its widest word), SectionGap, a hairline, SectionGap, SPEED and its value, SectionGap,
 --                      HEIGHT and its value, SectionGap
---   LOCK and EXIT      PairWidth each, RowGap apart, ScreenMargin from the right and the top; where the top row leaves less
---                      than their own width between the pill and them (the small phone) they join the column's top instead
+--   LOCK and EXIT      PairWidth each, RowGap apart, ScreenMargin from the top; ScreenMargin from the right where no rail
+--                      disc reaches their row, else their right edge on the column's (RowGap left of the right menu
+--                      column, so no disc covers them); where the top row leaves less than their own width between the
+--                      pill and them (the small phone) they join the column's top instead
 --   the column         UP, DOWN and BOOST (and LOCK and EXIT when joined), ColumnWidth wide, RowGap apart, standing
 --                      from the GUI's bottom up, its right edge RowGap left of the right menu column's left edge
 --                      (`railLeft`, from EdgeSlot.extent: the board's rule on every screen)
@@ -79,8 +81,16 @@ export type Size = {
 	half: number, -- a pair row's Half button
 }
 export type Insets = { left: number, top: number }
--- railLeft: the right menu column's left edge in GUI px (the GUI's width less EdgeSlot.extent)
-export type TouchScreen = { viewH: number, guiW: number, guiH: number, railLeft: number, thumb: Rect }
+-- railLeft: the right menu column's left edge in GUI px (the GUI's width less EdgeSlot.extent); railTop: the highest
+-- present disc's top edge in GUI px (EdgeSlot.top; math.huge with none)
+export type TouchScreen = {
+	viewH: number,
+	guiW: number,
+	guiH: number,
+	railLeft: number,
+	railTop: number,
+	thumb: Rect,
+}
 export type TouchPlacement = {
 	scale: number,
 	pill: Rect,
@@ -215,7 +225,10 @@ function SkyCarPilotHudLayout.touch(screen: TouchScreen, pillW: number, toastW: 
 	local boost: Rect = { x = colL, y = screen.guiH - bh, w = colW, h = bh }
 	local down: Rect = { x = colL, y = boost.y - gap - bh, w = colW, h = bh }
 	local up: Rect = { x = colL, y = down.y - gap - bh, w = colW, h = bh }
-	local pairX = screen.guiW - m - (2 * pairW + gap)
+	-- where a rail disc reaches the pair's row (railTop within the row and the gap under it) the pair stands left of the rail
+	-- like the column; above the discs it stands in the corner
+	local reached = screen.railTop < m + bh + gap
+	local pairX = (if reached then colR else screen.guiW - m) - (2 * pairW + gap)
 	local joined = pairX < pill.x + pill.w + 2 * pairW + gap
 	local lock: Rect, exit: Rect
 	if joined then
