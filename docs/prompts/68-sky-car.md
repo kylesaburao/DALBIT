@@ -253,6 +253,9 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     there is more than one destination.
 84. **The resting rider's status word** (a rider seated in a docked car who hasn't flown saw an empty status line):
     "BOARDING". The panel's status line reads BOARDING until the countdown starts.
+85. **The bays' own Play waits** (the user, 2026-11-13): "Skip the playtest for the landing pads for now, that can
+    happen in the next claude session". The bays' graft Play in TestPlace2 moves to the next session; the bays still
+    build, check and land with the car at the sky car turn, whose own short smoke Play runs as usual.
 
 ## Next
 
