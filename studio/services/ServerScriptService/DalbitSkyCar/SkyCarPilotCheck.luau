@@ -1,0 +1,94 @@
+--!strict
+-- The pilot remote's checks (brief 69; docs/ops/rules.md "Remotes trust nothing"): what a client sent, read into a
+-- typed request or refused, and the server's own truth about a player car that the pilot's reports are checked
+-- against. Pure Luau with no Roblox API: the glue (SkyCarPilotRemotes, SkyCarPilotSeats) measures the car and passes
+-- the numbers in.
+--   SkyCarPilotCheck.request(verb, arg) -> (Request?, string?)
+--       verb a SkyCarPilotNames.Verb, else Refusal.Verb. SendAway's arg is nil (the sender's own car) or a car's
+--       registry number (a whole number from 1: staff naming another player's car), else Refusal.Arg. Touchdown's arg is
+--       a boolean (the pilot's client's roof), else Refusal.Arg. Every other verb takes no arg (anything else is
+--       Refusal.Arg). The request never carries the client's string: verb is the names table's own value
+--   SkyCarPilotCheck.low(height, flight) -> boolean     the surface below within flight.ExitDrop (item 18: step out)
+--   SkyCarPilotCheck.stopped(speed, flight) -> boolean  slower than flight.StillSpeed (item 13: boarding)
+--   SkyCarPilotCheck.roof(surfaceY, street, flight) -> boolean
+--       the surface stands over the street's height by flight.RoofAbove (item 38's LAND ON A ROOFTOP); false with no
+--       street published
+--   SkyCarPilotCheck.touchdown(claim, roof, low) -> boolean?
+--       a Touchdown report checked: nil (refused) unless the car is low by the server's own ray; else the rooftop goal
+--       only where the client's claim and the server's roof agree
+-- These are the same rules SkyCarFlight applies on the pilot's client, by the same Kit.SkyCar.Flight values, measured
+-- again on the server so a client's word alone pays no goal and frees no seat.
+-- Test: tests/skycar_pilot_check.luau. ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotCheck. Mirror of
+-- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotCheck.luau.
+local SkyCarPilotNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilotNames")
+
+type Verb = SkyCarPilotNames.Verb
+
+export type Request = { verb: Verb, car: number?, roof: boolean? }
+export type Flight = { ExitDrop: number, StillSpeed: number, RoofAbove: number }
+
+local VERB = SkyCarPilotNames.Verb
+-- the verbs by their own name: the request carries the names table's value, never the client's string
+local VERBS: { [string]: Verb } = {}
+for _, v in VERB do
+	VERBS[v] = v
+end
+table.freeze(VERBS)
+
+local Refusal = table.freeze({
+	Verb = "no such verb",
+	Arg = "the verb's argument is of the wrong type or out of range",
+})
+
+local SkyCarPilotCheck = {}
+SkyCarPilotCheck.Refusal = Refusal
+
+local function carId(arg: unknown): (boolean, number?)
+	if arg == nil then
+		return true, nil
+	end
+	if type(arg) ~= "number" or arg ~= arg or arg < 1 or arg ~= math.floor(arg) or arg == math.huge then
+		return false, nil
+	end
+	return true, arg
+end
+
+function SkyCarPilotCheck.request(verb: unknown, arg: unknown): (Request?, string?)
+	local known = if type(verb) == "string" then VERBS[verb] else nil
+	if known == nil then
+		return nil, Refusal.Verb
+	end
+	if known == VERB.SendAway then
+		local ok, car = carId(arg)
+		return if ok then { verb = known, car = car } else nil, if ok then nil else Refusal.Arg
+	elseif known == VERB.Touchdown then
+		if type(arg) ~= "boolean" then
+			return nil, Refusal.Arg
+		end
+		return { verb = known, roof = arg }, nil
+	elseif arg ~= nil then
+		return nil, Refusal.Arg
+	end
+	return { verb = known }, nil
+end
+
+function SkyCarPilotCheck.low(height: number, flight: Flight): boolean
+	return height <= flight.ExitDrop
+end
+
+function SkyCarPilotCheck.stopped(speed: number, flight: Flight): boolean
+	return speed <= flight.StillSpeed
+end
+
+function SkyCarPilotCheck.roof(surfaceY: number, street: number?, flight: Flight): boolean
+	return street ~= nil and surfaceY - street >= flight.RoofAbove
+end
+
+function SkyCarPilotCheck.touchdown(claim: boolean, roof: boolean, low: boolean): boolean?
+	if not low then
+		return nil
+	end
+	return claim and roof
+end
+
+return table.freeze(SkyCarPilotCheck)

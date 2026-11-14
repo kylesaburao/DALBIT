@@ -18799,6 +18799,42 @@ do
 			-- the tail plate's word (answers 16 and 24), keyed as SkyCarPilotRules.Plate; the staff panel's rows show it
 			-- too (answer 48)
 			Plates = table.freeze({ Vip = "VIP", Staff = "STAFF" }),
+			-- the server glue (SkyCarPilotServer and its parts; sky-car-69-glue's choices)
+			CarName = "PilotCar", -- a player car Model's name before its registry number
+			-- the pilot remote's verbs' gaps per player, keyed as SkyCarPilotNames.Verb (SkyCarPilotRemotes)
+			Limits = table.freeze({
+				Summon = 1,
+				SendAway = 1,
+				Lock = 0.3,
+				Unlock = 0.3,
+				Exit = 0.5,
+				Flew = 1,
+				Touchdown = 1,
+				Section = 0.5,
+				Rows = 1,
+			}),
+			-- the FLY prompt (answer 35: "a short hold"): its hold in seconds, and its key and gamepad button, apart
+			-- from RIDE's (the engine's default key and button), so a player in reach sees both. Enum.KeyCode names
+			FlyHold = 0.5,
+			FlyKey = "F",
+			FlyPad = "ButtonY",
+			Words = table.freeze({ Fly = "FLY" }), -- the FLY prompt's text; RIDE's is Kit.SkyCar.Words.Ride
+			-- the sky point a car drops in from (answer 23: "drops from high above") and flies off to (answers 11 and
+			-- 31): SkyHeight studs over the spot and SkyOut studs out across, a SkyCarPath flight either way
+			SkyHeight = 300,
+			SkyOut = 400,
+			-- studs straight up from the player's head that a collidable part makes them indoors (answer 9)
+			IndoorsProbe = 60,
+			-- studs between the car's side and the player it settles beside (answer 9: "settles next to the player")
+			BesideMargin = 3,
+			-- the open-spot search round a point (answer 9: "the nearest open spot outside"): rings SpotStep studs
+			-- apart out to SpotReach
+			SpotStep = 12,
+			SpotReach = 120,
+			-- studs a set out rider stands past the boarding point, out from the car (answers 27 and 31)
+			ExitOut = 3,
+			-- seconds a seat request waits for the pilot's character to sit before the car counts as left (answer 11)
+			SitWait = 1,
 		}),
 	})
 	assert(
