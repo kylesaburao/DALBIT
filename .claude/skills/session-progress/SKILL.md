@@ -45,6 +45,23 @@ WAITING ON YOU: <nothing right now | each item, action first>
  Next ask: <the next release or question coming to the user>
 ```
 
+**Runs on the critical path.** When a long run (check.sh, a suite run, a regeneration) is what a turn waits on, add a
+second block for it, read from its log and `ps` rather than asked:
+
+```
+<run> on <commit>                          <earlier steps> ✓  <current step> ↓
+ <group> .......... <done>/<total>  ████████████ done
+ <group> .......... <done>/<total>  ███████████░ <what is running now>
+ <group> .......... 0/<total>       ░░░░░░░░░░░░
+ ───────────────────────────────────────────
+ overall .......... <done>/<total> <units>  ≈ <n>% by count, <failures> failures
+```
+
+- One row per group the run works through in order (a crate, a suite folder), with its unit count (test programs,
+  suites) and a 12-cell bar; the running row names what is running.
+- The overall line gives the count and its percentage, never a time; then one sentence on whether the count
+  understates or overstates the work left (for example, the slow group is done).
+
 - **Rows:** one per MOONLIGHT write turn of the brief, live ones first and then in release order. The owner column is
   `director/builder`.
 - **Every active brief gets its own block with bars.** A brief with no write turn yet has one row per workstream, design and build alike (each
