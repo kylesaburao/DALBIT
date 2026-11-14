@@ -1,20 +1,51 @@
-# sky-car: the sky car (brief 68)
+# sky-car: the sky car (briefs 68 and 69)
 
-Live state only. The builder works under dir1, which reports to dir-1. TestPlace2 (placeId 72231162201649, port 34873)
-was lent for the car's playtest; it is dir-1's to move.
+Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's test place; the director moves it.
 
-## Pause record (2026-11-13, form: pause, the session's close-out)
-- Phase / step: brief 68 delivered: the sky car's MOONLIGHT turn (the car, the HUD and both bays).
-- HEAD: d7eb2a5f3 (the squash on main; 2033e11c8 is the code-quality rebaseline after it); this record lands after it. Uncommitted on purpose: none.
-- Place: MOONLIGHT has the sky car live (turn68_Towers, main 2033e11c8; Towers 95,554 parts; sky mask sums 1fbeac90a),
-  saved by the user. TestPlace2 holds a rebuilt `DalbitSkyCarTemplate` in ServerStorage, unsaved.
-- Transient changes left in the place: none from sky-car (the TestPlace2 stand-in pads and probes were removed).
-- Done this phase: items 82-84 (the HUD's fade, the resting panel, BOARDING); the stage-4 key cap fix; the bays package
-  (items 77-80, 87, 88) with `BAYS` on; the landing and the turn; items 64 and 66, the touch prompts (main 1a3d0a0e0).
-- Half done: none.
-- Waiting on: nothing.
-- Resume: (1) the next-session Play below on MOONLIGHT, one `playtest` subagent; (2) the follow-ups in brief 68
-  "Follow-ups".
+## State (2026-11-14)
+- Main hold: the director holds main until item 93 lands with `--director` (branch `sky-car-93-stools` 2842d3554,
+  rebased on 1382cd908, page commit b73955f53; if main moves first, rerun the sha recipe in BUILDER.md).
+- Then, in order: land `sky-car-97-fidelity` (7a16c4b85; rebase over item 98's SkyCarNames edit); hand the released
+  MOONLIGHT turn (Towers for 93, the car template for 97) to a `moonlight-writer` from main; then the post-turn Sonnet
+  Play in MOONLIGHT (stools face the counter and the bar delivers; the car welded, idle on its pad, colliding, one
+  flight with 0 tears; item 98's set-out; item 85's bay checks, REDUCE MOTION, the Holding, pick card, SKIP FAILED and
+  RIDE FAILED states); tell the director the moment it passes (the user saves).
+- Expected diffs: Towers, Gust detail.23.6.0 only (+3 Seats, 15 parts moved 0.65, 3 leather tops no longer Seats;
+  95,554 to 95,557, regenerate expected-Towers.json with `--diff <pre-landing main>`); template, the 13 hull unions'
+  CollisionFidelity Default to PreciseConvexDecomposition, counts unchanged (36 unions, 116 parts).
+
+## Live on main (this session)
+- Item 95 (one greeting per bubble): d26163152. Items 92, 94, 96 (welded car, idle touchdown, colliding hull):
+  f192d03a0. Item 98 (set standers out at Depart): da2ae9d3d; its second clear at Start: 7d958f20f.
+- Verified in TestPlace2: tearing gone (0 body deviation over two flights), welded rider, idle touchdown, collisions,
+  HUD captures with the FIRST NIGHT pill (docs/sky-car-captures/play92-*.jpg, local), item 97's fidelity (13 precise)
+  and the walk-in (doors open, ends block, nothing sealed).
+
+## Brief 69 in flight (worktrees off main; land after the main hold)
+- `sky-car-69-assembly` c4c83032e, ready: `SkyCarBuild` Mode {Anchored, Piloted}, `setMode`, `setPilot` (Piloted
+  attribute = the pilot's UserId), `riderMass`; mass `Kit.SkyCar.Piloted.Mass` on the hull plus Root; Root massive with
+  RootPriority 127 so it stays the assembly root. Lands first.
+- `sky-car-69-flight` (8b790da82 plus a fix round, running): pure `SkyCarFlight`, `SkyCarCity` limits published as car
+  folder attributes, pilot input and controller, camera, `SkyCarMotion` skips Root for a Piloted car; merged assembly in.
+- `sky-car-69-rules` 3d434ead7, ready: `SkyCarPilotRules` (stateless) and `SkyCarPilots` (state, events, effects incl.
+  goal effects FirstFlight, RooftopLanding, CarriedFive); Fleet input has `booked`; `Kit.SkyCar.Pilot`.
+- `sky-car-69-streets` a9b7b0325, ready: item 15, pedestrians step aside from a moving low car and route round a still
+  one (`studio/streets/StreetDodge*`, `Kit.Streets.SkyCarDodge`). README section 23 needs a line when it lands.
+- Goals (items 38, 41): mb2's branch `mb2-skygoals` adds `Kit.Profile.SkyCounters`; the glue calls
+  `ProfileApi.bump(player, Kit.Profile.SkyCounters[effect.kind], 1)` on every qualifying event.
+- Next: the server glue (Opus): summon and arrival (9, 23), landing on flat ground off the roads (14), fleet
+  replacement (6), send-away, owner leaves (31), reserve (11), FLY and RIDE prompts (35), step-out (18), fleet steering
+  round (17), remotes, goal bumps. Before clearing a pilot the glue writes RestAt to the car's pose and a resting State
+  (else it snaps to its pad); a piloted car's legs, doors and glows must follow the flight's landed, low and speed
+  readout (item 14's legs fold on landing). Then the screens on Sonnet against the boards (fix the stale Parts KeyCap
+  line first), then one TestPlace2 Play with a scripted passenger. Item 24's plate and items 36-37's lamps: a separate
+  later turn with its own note.
+
+## Follow-ups
+- Kit.SkyCar.HoverHigh is unused after item 94. Cut the server's per-frame writes in flight. The server's hover snaps
+  at the first park after landing (levels aren't stepped in flight). Stale comments: SkyCarTrips header lines 16-17,
+  Kit's SinkTime and BoardReach answer-15 notes. `docs/detail-notes/68/bays/check.js` uses the old stool edge 166.6
+  (now 167.25; conservative, passes). Item 98: an NPC set out isn't told it moved (no npc placement API).
 
 ## Area
 
@@ -24,7 +55,11 @@ Sky Garden bay on SKY GATE's park:
 - the car (the accepted Lens recipes, item 76);
 - the two bays (the accepted bays page, items 77-80, 87, 88);
 - the SKY CAR HUD (the accepted boards, item 73; items 82-84);
-- the changes the sky car needs in other areas (`proposals.md` (a) to (d)).
+- the changes the sky car needs in other areas (`proposals.md` (a) to (d));
+- brief 68 items 91-98 (the flight-tear fix and the user's MOONLIGHT findings).
+
+Brief 69 (`docs/prompts/69-player-sky-car.md`, items 1-55): player-flown sky cars for VIP and staff. The flight
+screens' spec is the accepted boards at `sky-car-69-boards` 78423e104 (item 55).
 
 ## Files owned
 
@@ -34,54 +69,7 @@ Sky Garden bay on SKY GATE's park:
 - `Kit.SkyCar` and `Kit.Palette.ThrusterGlow` (item 60);
 - `tools/rs/seoul-facades/src/game/skycar*`, its `tests/game_skycar*.rs` and `data/skycar_pieces.json` (the bays
   package behind the `BAYS` switch; the crate is b6's);
-- `docs/detail-notes/68/`.
+- `docs/detail-notes/68/`;
+- maintained until an owner exists: `studio/streets` (item 15's dodge) and `studio/npc/LifeSpeech.luau`'s greeting
+  rule (item 95, `StaffLines.greetNear`).
 
-## Live
-
-- Landed on main as d7eb2a5f3 (one squash of `sky-car-68-final`: the runtime, the HUD, gust-sky's (a) (b) (d), the
-  player changes, the updraft (c), the template constructor, and the bays package with `BAYS` on and its 16 Towers
-  pages, plus the regenerated numerics). check.sh proof: c19dd7eac, tools/rs tree 897ec90a3.
-- The MOONLIGHT turn (turn68_Towers, run by dir-1's writer, 2026-11-13): live.
-  - The graft was 19 units, exactly the expected list; the trial diff was equal, with 0 differences.
-  - Locks and counts PASS.
-  - `DalbitSkyCarTemplate`: 36 unions, 116 parts, PrimaryPart Root, 0 unanchored.
-  - The sky mask was rebuilt (sums 1fbeac90a).
-  - The one-minute error check (item 90) was clean, and the user saved MOONLIGHT.
-- The Towers graft: 2 elements changed (SkyGate garden_fit.1007.1.0, park.7.1.0), 16 added (Gust detail.23.1-23.11,
-  SkyGate detail.24.1-24.5), 1 removed (Gust detail.20.7.0, the hall's south balcony); Towers parts 94,378 to 95,554.
-  The car template is built at edit time into `ServerStorage` by `Build.SkyCar.template` (36 unions, 116 parts in
-  TestPlace2's trial), with SkyCarNames, SkyCarTypes, SkyCarVec and SkyCarModel loaded fresh.
-
-## Branches
-
-- Every sky car branch is on main: the squash d7eb2a5f3, and `sky-car-68-prompts` (items 64 and 66: house prompts get a
-  44 px tap target on every touch device and 12 px text on phones), rebased over the key cap fix and landed at
-  1a3d0a0e0. Their worktrees are removed, and the branches stay as refs.
-- No sky car worktree is left.
-
-## Next session
-
-The Play checks deferred by items 85 and 90, in one Play on MOONLIGHT:
-1. Both bays built, with a car on each Home pad (4 cars).
-2. A rider seated in a resting car who hasn't flown reads BOARDING with RIDE TO + E (item 84), captured at desktop and
-   phone; the key cap is the boards' 28 square with clear space to the ring.
-3. RIDE NOW's cap is ink on the Primary face, the words centred, captured.
-4. One flight MOONLIGHT to Sky Garden: LANDED, the doors open, house prompts back.
-5. The Sky Garden gate walk has no step (item 87).
-6. Standing on each bay's deck, the updraft doesn't catch the player (the stand boxes).
-7. REDUCE MOTION keeps the horizon level in flight (untested: Studio had no settings profile).
-8. The touch prompts (items 64 and 66): three touch captures (a seat prompt, a lift call panel, the POUR hold).
-9. The HUD states no capture has covered: Holding (WAITING FOR PAD), the pick card, SKIP pending and SKIP FAILED, RIDE
-   FAILED, day glass, and the 844x390, 1280x600 and tablet frames.
-
-## Open items (brief 68 "Follow-ups")
-
-The list is in the brief; each item there names its file.
-
-## In flight (2026-11-13)
-
-- Bug: the car's parts come apart in flight (ROADMAP "Queued"). Confirmed in TestPlace2 at e91007ba0 by a Sonnet
-  playtest with stand-in pads (removed). In two flights (lag 0 and 0.15 s), the whole body was off Root by 11 studs
-  at about 75 studs/s for single frames, then whole again; rig parts held. Fix proposed to the director: the client
-  places every part absolutely each frame (one BulkMoveTo per car) from built offsets the server stamps at spawn
-  (`SkyCarBuild.car`). Waiting on the user's pick.
