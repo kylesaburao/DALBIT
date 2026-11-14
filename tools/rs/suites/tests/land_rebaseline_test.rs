@@ -27,6 +27,9 @@
 //!   stub the branch carries) once in step 3; main then gains a code file outside tools/rs/, so the rerun under the
 //!   lock runs which_suites and the suites but not the Rust check. Catches a check.sh rerun, and its machine slots held
 //!   under the lock, whenever main moved at all.
+//! - `an_outside_page_on_a_stamped_tree_runs_the_rust_check`: main carries the Rust check and its tools/rs tree has a
+//!   stamp, and the branch changes only a page source that RUST_OUTSIDE lists, so step 3 runs the Rust check rather
+//!   than skipping it as proved. Catches a stamp of the tools/rs tree taken as proof for a source outside it.
 //! - `an_earlier_dry_runs_baseline_commit_is_redone`: a dry run leaves the landing's baseline commit on the branch; the
 //!   landing after it finds the baseline unchanged, and when main then moves the baseline it still drops that commit
 //!   and redoes it. Catches a baseline commit recognised only when this run made it, which stops as a shared file.
@@ -98,6 +101,11 @@ const MOVE_SUBJECT: &str = "main: ";
 const RUST_CHECK: &str = "tools/rs/check.sh";
 const RUST_CHECK_STUB: &str = "#!/bin/zsh\nprint -r -- rust >> ${0:A:h:h:h:h}/order\n";
 const RUST_SUBJECT: &str = "feature: rust check";
+/// land.sh's stamps' folder name and its summary text for a skipped Rust check.
+const STAMPS_KEY: &str = "PROVED_STAMPS=";
+const PROVED_KEY: &str = "PROVED_AT=";
+/// A page source outside tools/rs, listed in the fixture's RUST_OUTSIDE.
+const OUTSIDE_PAGE: &str = "docs/page/page.js";
 
 /// Sources land.sh's functions, points its tools at the stubs in `$2`, then lands: `zsh -c DRIVER land <land.sh>
 /// <stubs> <land.sh's arguments>`.
@@ -638,6 +646,38 @@ fn main_moved_without_rust_reruns_no_rust_check() {
         "{}",
         landing.out
     );
+    f.done();
+}
+
+#[test]
+fn an_outside_page_on_a_stamped_tree_runs_the_rust_check() {
+    let f = fixture("outside-stamped");
+    let main = f.dir.join("main");
+    stub(&main.join(RUST_CHECK), RUST_CHECK_STUB);
+    git(&main, &["add", "-A"]);
+    git(&main, &["commit", "-q", "-m", "main: rust check"]);
+    git(&main, &["push", "-q", "origin", "main"]);
+    let rust_tree = git(
+        &main,
+        &[
+            "rev-parse",
+            &format!("HEAD:{}", Path::new(RUST_CHECK).parent().unwrap().display()),
+        ],
+    );
+    let common = git(&main, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    let proved_sha = git(&main, &["rev-parse", "HEAD"]);
+    write(
+        &Path::new(&common).join(constant(STAMPS_KEY)).join(&rust_tree),
+        &format!("{proved_sha} fixture\n"),
+    );
+    write(&f.dir.join("stubs").join("outside.txt"), &format!("{OUTSIDE_PAGE}\n"));
+    write(&f.wt.join(OUTSIDE_PAGE), "page\n");
+    git(&f.wt, &["add", "-A"]);
+    git(&f.wt, &["commit", "-q", "-m", "feature: page"]);
+    let landing = f.land("same", &["--dry-run", BRANCH]);
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    assert_eq!(f.order(), ["which", "gate", "suites", "rust"], "{}", landing.out);
+    assert!(!landing.out.contains(&constant(PROVED_KEY)), "{}", landing.out);
     f.done();
 }
 
