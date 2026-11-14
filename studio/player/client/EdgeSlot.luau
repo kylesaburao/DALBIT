@@ -61,7 +61,7 @@
 --   EdgeSlot.cover(player, attribute, name, on)   a panel's cover on the rail (`attribute`, Kit.Display.EdgeCoverAttribute):
 --                                           `name`, its own disc, while `on` (the panel open on a phone); off, cleared
 --                                           only while it holds `name`, so another panel's cover stays. It writes only
---                                           on a change. The MOON panel's client publishes its cover by it
+--                                           on a change. The MOON, MENU, DESK and STAFF panels' clients publish their covers by it
 --   EdgeSlot.coverOpen(player, open, attribute, name, phone)   EdgeSlot.cover for a panel that is the open edge panel
 --                                           (`open`, Kit.Display.EdgeOpenAttribute, names `name`): on while `phone` and
 --                                           it is open (the settings panel's and the DANCE panel's clients publish by it)

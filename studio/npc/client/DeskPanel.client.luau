@@ -219,6 +219,10 @@ local function place()
 	panel.Position = UDim2.fromOffset(right, top)
 	panel.Size = UDim2.fromOffset(PartyLayout.frame(innerW, D.PanelPadding), h / s)
 	scale.Scale = s
+	-- on a phone the open panel takes the rail's room: its cover leaves its own disc alone in the edge column
+	-- (EdgeSlot.cover; the house rule of every open edge panel)
+	local phone = EdgeSlot.phone(screen.X, screen.Y, D.PhoneShortSide)
+	EdgeSlot.cover(player, D.EdgeCoverAttribute, P.EdgeSelf, panel.Visible and phone)
 end
 session:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
 local cameraScope = Scope.new()
@@ -285,6 +289,7 @@ end
 edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, P.EdgeSelf, function(on: boolean)
 	panel.Visible = on
 	HudModal.shared().hold(P.EdgeSelf, on)
+	place() -- sets or clears the panel's cover
 	if on then
 		render()
 		watchWalk()
@@ -307,6 +312,7 @@ session:add(remote.OnClientEvent:Connect(function(verb: unknown)
 end))
 session:add(function()
 	HudModal.shared().hold(P.EdgeSelf, false)
+	EdgeSlot.cover(player, D.EdgeCoverAttribute, P.EdgeSelf, false)
 end)
 session:add(gui.Destroying:Connect(function()
 	session:clean()
