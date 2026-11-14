@@ -16,7 +16,20 @@
   old format 0 changed of 2,737 elements; the luau dereferenced dump of the joined section and SeoulTowers.read/merge
   identical to main's; 3 parts added to Gust detail.23.6.0 changed only SeoulPlanTowers4.luau. Adding a group start
   renumbers the pages after it; a group past the 700 KB cap is a blocking error naming it.
-- **Worktrees:** scratchpad `b6/iso` and `b6/track`.
+- **Worktrees:** scratchpad `b6/iso` only (removable; every b6 branch of this session is landed).
+
+## Brief 61 items 235 and 237, and land.sh (2026-11-14, the third b6)
+- **trackanalysis landed** (main c60469c92): `tools/rs/trackanalysis`, the Rust port of
+  `docs/detail-notes/show-control/tools/track_analysis.py` at byte parity (TrackData byte-identical; Python and Rust
+  identical on bands plus hall-bands). Per-output `hop` and `gap_span` in `src/config.rs` (mb2's regeneration sets 0.125 s and 0.6 s for both);
+  the span's cap is one bar at the fastest crate tempo, derived from Kit. `--check` and `--gaps`. mb2 owns the
+  regeneration: the flips, the header text, the register_songs.py:115 call swap, MixConfig's hop copy and the 45
+  procedure.
+- **Queued for the next b6** (ROADMAP, the director b51296b44): port register_songs.py to Rust (it imports
+  track_analysis's `read`, `OUT_PATH` and `kit_values`), then delete both Python files and trackanalysis's
+  `tests/drift.rs`.
+- **land.sh landed** (main 5b8a9ba4f): the catch-up reruns the suites only when which_suites selects some for main's
+  moved files (or the Rust check is due).
 
 ## Pause record (2026-11-13, form: pause, docs/PAUSE.md; the second b6 of the day)
 - **Queued for the next b6** (done 2026-11-14, item 7 (c) above): the bays page's blob id in place of its commit sha.
