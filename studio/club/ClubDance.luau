@@ -107,6 +107,11 @@
 -- or pair with no beat to time it, a pair partner's move that does not load, a cue that is not a table. start() warns,
 -- naming the venue, on a missing zone or drop signal and each time the venue's player goes missing (the dancers then
 -- dance at speed 1 from their loops' starts); ClubDance.sticks on a hand a stick has no place in.
+-- The clients' play (brief 61 item 242, DanceCrowd's header): start() hands the controller ClubAnim.anim (the switch,
+-- the clock names, the server's clock, Kit.ClubLife.Anim's ids), and each record it starts marks the body with its venue
+-- (o.venue, ClubAnim.mark: the song its Music records are on, and its lag seed) before NpcBody.setAction publishes it. A
+-- good blend's cheer is a moment stamped at the blend's song seconds (env.music as the bus fires), which each client
+-- places on its own clock.
 -- ModuleScript at ServerScriptService.DalbitClub.ClubDance. Mirror of studio/club/ClubDance.luau in the project folder.
 local ClubDance = {}
 
@@ -114,6 +119,8 @@ local ClubDance = {}
 local DanceCrowd = require("./DanceCrowd")
 -- one glowstick's look (the held sticks' and the thrown ones') and the rig's hands
 local ClubStick = require("./ClubStick")
+-- the club's side of the clients' play
+local ClubAnim = require("./ClubAnim")
 -- the Kit ClubStick builds from (the place's, as ClubDance.sticks requires it)
 type StickKit = ClubStick.Kit
 
@@ -163,7 +170,7 @@ export type PlaceKit = {
 
 -- NpcBody's functions the env calls
 export type Body = {
-	setAction: (Npc, Track?) -> (),
+	setAction: (Npc, Track?, DanceCrowd.Record?) -> (),
 	loadTrack: (Animator, number, Enum.AnimationPriority, boolean) -> Track?,
 	facing: (Vector3, Vector3) -> CFrame,
 }
@@ -310,7 +317,12 @@ local function placeEnv(o: Options, DanceTempo: PlaceTempo, drop: string): Env
 		eventOn = function()
 			return o.clubState:GetAttribute(o.eventAttribute) == true
 		end,
-		setAction = NpcBody.setAction,
+		setAction = function(npc: Npc, track: Track?, rec: DanceCrowd.Record?)
+			if rec ~= nil then
+				ClubAnim.mark(npc, o.venue)
+			end
+			NpcBody.setAction(npc, track, rec)
+		end,
 		load = function(npc, name)
 			return NpcBody.loadTrack(npc.animator, C.Anim[name], Enum.AnimationPriority.Action, true)
 		end,
@@ -345,6 +357,7 @@ local function placeEnv(o: Options, DanceTempo: PlaceTempo, drop: string): Env
 			local bpm = if life ~= nil then life:GetAttribute(C.TempoAttribute .. key) else nil
 			return if type(bpm) == "number" then bpm else nil
 		end,
+		anim = ClubAnim.anim(C),
 	}
 end
 
