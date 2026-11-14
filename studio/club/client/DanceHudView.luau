@@ -16,7 +16,9 @@
 -- HudInputs.switch at the right); the THROW chip across the row (a HudChips Footer), shown only in ECLIPSE with
 -- glowsticks on; the speed slider (its readout a multiple, its rail's labels at each SpeedTickStep); in ECLIPSE the
 -- shake slider (its readout a percent of the tuned shake, no rail labels), both DanceHudSlider's; then the rule
--- (HudLines.rule). Under it the body scrolls when the sheet has no room for it: one grid per tab, only the open tab's
+-- (HudLines.rule): these form the dock under the tab track. The dock stays in the head while the list keeps
+-- MinListRows rows under it (DanceHudLayout.fit); on a short screen it moves under the grids in the list's scroll, so
+-- the moves open first and the controls are a scroll away. Under the head the body scrolls when the sheet has no room for it: one grid per tab, only the open tab's
 -- shown, with its thin scrollbar (ScrollBarWidth at ScrollBarTransparency) SectionGap right of the grid, in the panel's
 -- right padding.
 -- A grid is MoveColumns equal columns RowGap apart (DanceHudLayout.columnWidth), each dance a HudChips Footer chip on the
@@ -38,7 +40,7 @@
 --                                          the GUI's own units, among the discs present by Kit.Display.EdgePresence,
 --                                          on touch over the jump button's box, Kit.Display.EdgeJumpAttribute);
 --                                          the sheet as tall as the head and as much of the body as fits
---                                          (DanceHudLayout.bodyHeight); the panel left of the disc rail (clear of its
+--                                          (DanceHudLayout.fit: bodyHeight, and where the dock stands); the panel left of the disc rail (clear of its
 --                                          columns by ButtonGap, DanceHudLayout.panelInset), its rise kept
 --                                          ScreenMargin inside the screen (DanceHudLayout.panelRise); the panel at its
 --                                          own UIScale (DanceHudLayout.panelScale), laid out at max(PanelMinScale, the
@@ -104,7 +106,7 @@ export type View = {
 	glass: Frame,
 	head: Frame,
 	body: ScrollingFrame,
-	dock: Frame, -- the controls, THROW, sliders and rule: in the head, or at the top of the body's list when that is short
+	dock: Frame, -- the controls, THROW, sliders and rule: in the head, or under the grids in the body's list when short
 	docked: boolean, -- whether the dock is in the head
 	bodyList: UIListLayout,
 	tabs: { DanceHudRules.Tab },
@@ -166,7 +168,7 @@ local function sheet(w: Widgets, c: Config): (Frame, UIScale, Frame, Frame, Scro
 	body.LayoutOrder = 2
 	w.padding(body, c.sectionGap, c.panelPad, c.panelPad, c.sectionGap + c.barThick)
 	local bodyList = w.stack(body)
-	bodyList.Padding = UDim.new(0, c.sectionGap) -- between the dock and the grid when the dock scrolls with it
+	bodyList.Padding = UDim.new(0, c.sectionGap) -- between the grid and the dock when the dock scrolls with it
 	body.Parent = glass
 	return panel, panelScale, glass, head, body, bodyList
 end
@@ -481,7 +483,7 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 		DanceHudLayout.fit(screenPx / panelPx, c.margin, c.border, tabsH, dockH, c.sectionGap, gridsH, pads, minBody)
 	if docked ~= view.docked then
 		view.docked = docked
-		view.dock.LayoutOrder = if docked then view.tabTrack.root.LayoutOrder + 1 else 0
+		view.dock.LayoutOrder = if docked then view.tabTrack.root.LayoutOrder + 1 else #view.tabs + 1
 		view.dock.Parent = if docked then view.head else view.body
 	end
 	local headH = if docked then tabsH + c.sectionGap + dockH else tabsH

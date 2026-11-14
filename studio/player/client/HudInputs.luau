@@ -13,7 +13,7 @@
 --     (HudLayout.switchThumb); off: the resting ring and the thumb at the resting text strength; on: the lit ring (or
 --     `accent`), the thumb full and right. onChange(on) on a press. HudInputs.setOn(switch, on).
 --   HudInputs.slider(parent, opts: SliderOptions) -> Slider: a label row in the Primary role (the label left,
---     readout(value) right), a SliderHitHeight band holding a RailHeight rail (RailFill, a Hairline RailBorder line),
+--     readout(value) right: two boxes, each as wide as its words), a SliderHitHeight band holding a RailHeight rail (RailFill, a Hairline RailBorder line),
 --     an Led (or `accent`) fill and a KnobSize knob (glass, a lit ring) that end at HudLayout.knob; notches (0..1)
 --     on the rail and tick labels under it (HudLayout.tick: first pinned left, last pinned right, the rest on their
 --     notch). Drag by mouse or touch, or tap anywhere along the band; while dragged the value snaps to the nearest

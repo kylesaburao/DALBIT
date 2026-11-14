@@ -14,6 +14,7 @@ local N = require("../client/DanceHudNames")
 local Layout = require("../client/DanceHudLayout")
 local Rules = require("../client/DanceHudRules")
 local HudNames = require("../../player/client/HudNames")
+local Overlap = require("../../player/client/HudOverlapRules")
 local EdgeSlot = require("../../player/client/EdgeSlot")
 local SettingsRules = require("../../player/client/SettingsRules")
 
@@ -282,6 +283,40 @@ test("layout: fit gives the list MinListRows at every screen size", function()
 		end
 	end
 	assert(scrolls >= 1, "a short screen moves the controls into the list")
+	-- no two visible boxes overlap, and each stays on the screen: the stack's boxes (the dock's in the head or past the
+	-- list's end) and the slider rows' title and readout boxes, hand-set widths
+	for _, size in sizes do
+		local h = size[2]
+		local s = SettingsRules.scale(h, D)
+		local screenH = h / math.max(D.PanelMinScale, s)
+		local docked, body =
+			Layout.fit(screenH, D.ScreenMargin, D.RingWidth, tabsH, dockH, D.SectionGap, gridsH, pads, minBody)
+		local contentW = Layout.contentWidth(C.PanelWidth, C.BorderThickness, D.PanelPadding, C.ScrollGutter)
+		local boxes: { Overlap.Rect } = {}
+		local y = D.ScreenMargin
+		local function add(h2: number)
+			table.insert(boxes, { x = 0, y = y, w = contentW, h = h2 })
+			y += h2 + D.SectionGap
+		end
+		add(tabsH)
+		if docked then
+			add(dockH)
+		end
+		add(math.min(body, screenH)) -- the list's window
+		-- a slider row's title at the left, its readout at the right, each as wide as its words
+		local titleW, readoutW = 8 * D.Unit, 6 * D.Unit
+		local leaves: { Overlap.Leaf } = {}
+		for _, box in boxes do
+			table.insert(leaves, { path = "box", box = box, pane = 1 })
+		end
+		table.insert(leaves, { path = "title", box = { x = 0, y = 0, w = titleW, h = D.LabelHeight }, pane = 1 })
+		table.insert(
+			leaves,
+			{ path = "readout", box = { x = contentW - readoutW, y = 0, w = readoutW, h = D.LabelHeight }, pane = 1 }
+		)
+		local faults = Overlap.check(leaves, { { path = "screen", box = { x = 0, y = 0, w = contentW, h = screenH } } })
+		eq(#faults, 0, `{size[1]}x{h}: the panel's boxes overlap or leave the screen`)
+	end
 	local docked = Layout.fit(1000, D.ScreenMargin, D.RingWidth, tabsH, dockH, D.SectionGap, gridsH, pads, minBody)
 	eq(docked, true, "a tall screen keeps the controls in the head")
 	-- a short list is its own height; the controls scroll with it only when it must
