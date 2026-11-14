@@ -32,6 +32,10 @@
 --                                              -- pose in its overlay slot (posing). AnimationPlayed fires because Play
 --                                              -- was called, so the start counts whatever the track's IsPlaying reads
 --                                              -- when the handler runs (a track not loaded yet, a deferred handler)
+--   DinerPoses.slotKind(slot, own, asset) -> string -- with the NPC animation switch on, the Track kind of a record
+--                                              -- just started on a body's slot (NpcAnimNames.Slot): the Walk slot's
+--                                              -- Base; an Over record that is the overlay (own) Own, one an asset
+--                                              -- overlay's (asset) Pose, any other Action; Act, Shot and Pose Action
 --   DinerPoses.stray(track, now) -> boolean    -- a pose track (PoseTrack) to stop now: outside the slot, playing, and
 --                                              -- never stopped or past the end of its last stop's fade
 --   DinerPoses.busy(slotOnce, kinds) -> boolean -- the slot's once-off plays, or any Action track of kinds does
@@ -42,6 +46,7 @@
 -- Kit values: Kit.Npc.SeatPose (Chance, Hold), passed in as cfg.
 -- Mirror of studio/npc/DinerPoses.luau in the project folder.
 local Machine = require("./Machine")
+local NpcAnimNames = require("./NpcAnimNames")
 
 type Rng = Machine.Rng
 
@@ -141,6 +146,18 @@ function DinerPoses.played(kind: string, posing: boolean): string
 		return R.StopPose
 	end
 	return R.None
+end
+
+function DinerPoses.slotKind(slot: string, own: boolean, asset: boolean): string
+	local T, S = DinerPoses.Track, NpcAnimNames.Slot
+	if slot == S.Walk then
+		return T.Base
+	elseif slot ~= S.Over then
+		return T.Action
+	elseif own then
+		return T.Own
+	end
+	return if asset then T.Pose else T.Action
 end
 
 function DinerPoses.busy(slotOnce: boolean, kinds: { string }): boolean

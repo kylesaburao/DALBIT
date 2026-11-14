@@ -12,6 +12,7 @@ local Claims = require("../Claims")
 local Staff = require("../Staff")
 local SeatMemo = require("../SeatMemo")
 local NpcBody = require("../NpcBody")
+local NpcAnimSlots = require("../NpcAnimSlots")
 local NpcWalk = require("../NpcWalk")
 
 -- ---------------------------------------------------------------- harness
@@ -1302,6 +1303,10 @@ test("NpcBody.gait: a taller rig strides further, so its rate and run threshold 
 end)
 
 -- ---------------------------------------------------------------- NpcBody.setWalk and walkSpeed
+-- with the switch off (Kit.Npc.ClientAnim's default): the server plays the tracks, as these fakes log
+NpcAnimSlots.useSwitch(function(): boolean
+	return false
+end)
 -- a fake track that logs its plays and stops; a fake body entered with its default walk (id 1) and a loop (id 2)
 -- already loaded, so setWalk swaps without loading
 local function fakeTrack(log: { string }, name: string)
