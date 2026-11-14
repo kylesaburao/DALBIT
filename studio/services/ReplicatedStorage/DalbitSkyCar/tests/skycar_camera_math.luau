@@ -2,8 +2,12 @@
 -- Offline tests for the sky car camera's rotation (ReplicatedStorage.DalbitSkyCar.SkyCarCameraMath). They catch a jump
 -- at the sit (the rotation not taken from that moment), a turn composed the wrong way round (the sit's rotation not
 -- taken off first), a REDUCE MOTION rotation that keeps the car's bank or pitch or loses or flips its heading, a nose-up
--- or nose-down car with no heading, and a rotation that is not a rotation. Matrices come from the test's own angle
--- builders (Roblox's CFrame.Angles conventions), as plain numbers. Run from the repo root:
+-- or nose-down car with no heading, and a rotation that is not a rotation; and the pilot's chase view (brief 69 items
+-- 19 and 68): a camera inside or under the hull's box, leaned or not, for any zoom, pitch and look point inside the
+-- box, or not behind it; a chase that ignores the zoom where nothing is in the way; a seat view that isn't the zoom's
+-- innermost; a heading off the pilot's facing on either bench; and a heading ease that goes the long way round or
+-- overshoots. The chase's configs are the test's own (the clamp holds for any). Matrices come from the test's own
+-- angle builders (Roblox's CFrame.Angles conventions), as plain numbers. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_camera_math.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local SkyCarCameraMath = require("../SkyCarCameraMath")
@@ -102,6 +106,113 @@ test("set copies", function()
 	local out = SkyCarCameraMath.new()
 	SkyCarCameraMath.set(out, ry(0.5))
 	same(out, ry(0.5), "set")
+end)
+
+-- ---------------------------------------------------------------- the pilot's chase view
+
+type Hull = SkyCarCameraMath.Hull
+type ChaseConfig = SkyCarCameraMath.ChaseConfig
+
+-- the test's own chase configs: one with margins, one with none, one with its pitch limits crossed
+local CONFIGS: { ChaseConfig } = {
+	{ Back = 5, Above = 2, PitchMin = 5, PitchMax = 70, SeatZoom = 1.5, Ease = 0.5 },
+	{ Back = 0, Above = 0, PitchMin = 0, PitchMax = 89, SeatZoom = 0.5, Ease = 0 },
+	{ Back = 2, Above = 1, PitchMin = 40, PitchMax = 20, SeatZoom = 2, Ease = 1 },
+}
+-- the test's own hulls: long, wide, tall, and leaned to a third of a right angle
+local HULLS: { Hull } = {
+	{ length = 9, width = 4, height = 3, tilt = math.rad(15) },
+	{ length = 3, width = 8, height = 2, tilt = 0 },
+	{ length = 5, width = 5, height = 6, tilt = math.pi / 6 },
+}
+local ZOOMS = { 0, 0.5, 1, 4, 15, 60, 400 }
+
+-- the highest a corner of the hull's box rises turned by m about its centre
+local function topOf(hull: Hull, m: Mat): number
+	local most = -math.huge
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local x, y, z = sx * hull.width, sy * hull.height, sz * hull.length
+				most = math.max(most, m[4] * x + m[5] * y + m[6] * z)
+			end
+		end
+	end
+	return most
+end
+
+test("the chase camera is above the hull's box and behind it for any zoom, pitch, lean and look point", function()
+	for _, cfg in CONFIGS do
+		for _, hull in HULLS do
+			-- the box turned by its most lean every way, and by any yaw the eased heading lags
+			local leans = {}
+			for _, a in { -hull.tilt, 0, hull.tilt } do
+				for _, b in { -hull.tilt, 0, hull.tilt } do
+					for _, yaw in { 0, 0.7, -2.1, math.pi } do
+						table.insert(leans, mul(ry(yaw), mul(rx(a), rz(b))))
+					end
+				end
+			end
+			for _, zoom in ZOOMS do
+				for deg = -90, 90, 15 do
+					for _, t in { { 0, 0, 0 }, { 1, hull.height, -hull.length }, { -1, -hull.height, hull.length } } do
+						local x, y, z = SkyCarCameraMath.chase(hull, t[1], t[2], t[3], zoom, math.rad(deg), cfg)
+						assert(x == t[1], "the camera left the look point's line across the car")
+						for _, m in leans do
+							assert(y >= topOf(hull, m), string.format("under or inside the top: zoom %g pitch %d", zoom, deg))
+						end
+						assert(z > hull.length, string.format("not behind the hull: zoom %g pitch %d", zoom, deg))
+						assert(z >= 2 * hull.length + cfg.Back - EPS, "closer than the half-length and Back behind it")
+					end
+				end
+			end
+		end
+	end
+end)
+
+test("where nothing is in the way the chase keeps the zoom at the pitch", function()
+	local cfg, hull = CONFIGS[1], HULLS[1]
+	local zoom, pitch = 200, math.rad(30)
+	local _, y, z = SkyCarCameraMath.chase(hull, 0, 0, 0, zoom, pitch, cfg)
+	assert(math.abs(math.sqrt(y * y + z * z) - zoom) < 1e-9, "the zoom wasn't kept")
+	assert(math.abs(math.atan2(y, z) - pitch) < 1e-9, "the pitch wasn't kept")
+	-- a pitch past the limit is held at it
+	local _, y2, z2 = SkyCarCameraMath.chase(hull, 0, 0, 0, zoom, math.rad(85), cfg)
+	assert(math.abs(math.atan2(y2, z2) - math.rad(cfg.PitchMax)) < 1e-9, "the pitch wasn't held at PitchMax")
+end)
+
+test("the seat view is the zoom's innermost: under SeatZoom", function()
+	for _, cfg in CONFIGS do
+		assert(SkyCarCameraMath.seat(0, cfg) and SkyCarCameraMath.seat(cfg.SeatZoom / 2, cfg), "no seat view zoomed in")
+		assert(not SkyCarCameraMath.seat(cfg.SeatZoom, cfg), "a seat view at SeatZoom")
+		assert(not SkyCarCameraMath.seat(cfg.SeatZoom * 10, cfg), "a seat view zoomed out")
+	end
+end)
+
+test("the chase heading faces the pilot's way on either bench, so behind is away from it", function()
+	for _, yaw in { 0, 0.6, -1.9, 3 } do
+		-- Root's look for the yaw: CFrame.Angles(0, yaw, 0)'s
+		local lx, lz = -math.sin(yaw), -math.cos(yaw)
+		for _, sign in { 1, -1 } do
+			local h = SkyCarCameraMath.heading(lx, lz, sign)
+			-- the frame's look (-Z) is the pilot's facing, sign times Root's look
+			assert(math.abs(-math.sin(h) - sign * lx) < EPS, "the facing's x, bench " .. sign)
+			assert(math.abs(-math.cos(h) - sign * lz) < EPS, "the facing's z, bench " .. sign)
+		end
+	end
+end)
+
+test("the heading eases the short way round the half turn, never past its target, and snaps with no ease", function()
+	local from, to = 3, -3
+	local h = from
+	for _ = 1, 600 do
+		local before = h
+		h = SkyCarCameraMath.ease(h, to, 1 / 60, 0.3)
+		assert(h >= before - EPS, "it turned the long way round")
+	end
+	-- -3 is 2 pi - 3 the short way from 3
+	assert(math.abs(h - (2 * math.pi - 3)) < 1e-6, "it didn't reach the target the short way: " .. h)
+	assert(math.abs(SkyCarCameraMath.ease(1, 2, 1 / 60, 0) - 2) < EPS, "no ease didn't snap")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
