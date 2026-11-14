@@ -1,10 +1,11 @@
 --!strict
 -- MixLayoutTabs: the hall player DJ panel's tabs mode at its design size (the Tablet and PhoneCompact boards,
--- docs/detail-notes/61/dj-ui/): the DECK A, MIXER and DECK B tabs track with the DECKS disc, a deck tab (its header with
--- the track title, BPM and TEMPO on the Tablet board, and the air tag; lanes A and B, the time row (with BPM and TEMPO on
--- the PhoneCompact board) and cluster, and
--- its LOAD list over the body) or the mixer tab (HYPE and MORE; the strips at the ends, SONG, the lanes, phase meter and
--- headphone level between them), and both PLAY buttons and the crossfader pinned along the bottom. Pure numbers, no Roblox
+-- docs/detail-notes/61/dj-ui/): the DECK A, MIXER and DECK B tabs track with the DECKS disc, the centre wave strip under the
+-- header on every tab (lanes A and B, their phrase counts, the phase meter), then a deck tab (its header with the track
+-- title, BPM and TEMPO on the Tablet board, and the air tag; the time row (with BPM and TEMPO on the PhoneCompact board) with
+-- the slim overview, the cluster, and its LOAD list under the strip) or the mixer tab (SONG, HYPE and MORE in the header; the
+-- strips at the ends with their knobs four across, the headphone level between them), and both PLAY buttons and the
+-- crossfader pinned along the bottom. Pure numbers, no Roblox
 -- API; requires MixLayoutCtx, MixLayoutOverlays, MixLayoutParts, MixNames, MixPanelConfig, MixStripConfig and
 -- MixPanelNames.
 --   buildTabs(ctx, tab, panelW, panelH) -> height   the panel from the origin at scale 1, panelW wide and panelH tall

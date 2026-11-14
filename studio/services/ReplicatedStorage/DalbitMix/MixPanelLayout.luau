@@ -8,7 +8,7 @@
 --   MixPanelLayout.compute(input): Result
 --     input    viewport (px), kind (InputKind: mouse, touch, gamepad), display (the Kit.Display values it reads), open,
 --              tab (Tab: which tab shows in the tabs mode), moreOpen (the MORE menu is open), listDeck (the deck whose LOAD list is
---              open: DeckN.TrackList over the deck's column and waveform lane, or its tab's body), pickerOpen (the INVITE B2B
+--              open: DeckN.TrackList under the wave strip over the deck's column, or its tab's body), pickerOpen (the INVITE B2B
 --              guest picker beside the MORE menu); both optional; rail and safe (MixPanelFit's: the right-edge rail's width
 --              and the device's safe insets), optional; topbar (the device's topbar band in px, HudViewport.topbar: the
 --              tabs panel starts under the larger of it and MixPanelConfig.Tabs.Top), optional; hud (the HUD scale,

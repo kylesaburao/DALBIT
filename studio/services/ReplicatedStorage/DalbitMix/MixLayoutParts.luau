@@ -196,14 +196,14 @@ local function knobCellH(m: Metrics): number
 end
 
 -- A strip's knob grid of `cols` columns (the default MixPanelConfig.Count.KnobColumns: two rows of two; four across is one
--- row, the tabs' mixer tab): its width, its height, the gap between its cells and the gap down to HEADPHONE (a unit, not a row
--- gap, where one row leaves the strip no room for more).
+-- row, the tabs' mixer tab): its width, its height, the gap between its cells (a row gap) and the gap down to HEADPHONE (a
+-- unit, not a row gap, where one row leaves the strip no room for more).
 type Grid = { cols: number, w: number, h: number, gapX: number, below: number }
 
 local function knobGrid(m: Metrics, cols: number?): Grid
 	local count = if cols ~= nil then cols else MixPanelConfig.Count.KnobColumns
 	local rows = math.ceil(#MixPanelNames.KnobOrder / count)
-	local gapX = if rows == 1 then m.unit else m.gap
+	local gapX = m.gap
 	return {
 		cols = count,
 		w = count * knobCellW(m) + (count - 1) * gapX,

@@ -176,6 +176,59 @@ test(
 )
 
 test(
+	"fit: every fixed word of the strip fits its box whole at every size (the HUD overlap gate counts a word that overruns)",
+	function()
+		local widest = {
+			[DeckPart.LaneTag] = "B",
+			[DeckPart.PhraseHint] = MixPanelNames.Text[DeckPart.PhraseHint],
+			[DeckPart.PhraseCount] = MixPanelNames.Text[DeckPart.PhraseCount],
+			[DeckPart.PhaseTag] = "B",
+		}
+		for _, case in MATRIX do
+			local r = layout(case, Tab.DeckA)
+			for _, id in Deck.Ids do
+				for part, words in widest do
+					local e = r.elements[name(id, part)]
+					local px = (e.textSize :: number) / r.scale
+					expect(
+						MixPanelText.rowWidth(words, px) * r.scale <= e.rect.w + EPS,
+						`{case.w}x{case.h}: {part} {id} overruns its box`
+					)
+					expect(px * r.scale <= e.rect.h + EPS, `{case.w}x{case.h}: {part} {id} is taller than its box`)
+				end
+			end
+			local readout = r.elements[Element.PhaseReadout]
+			local px = (readout.textSize :: number) / r.scale
+			expect(
+				MixPanelText.rowWidth("B +500 MS", px) * r.scale <= readout.rect.w + EPS,
+				`{case.w}x{case.h}: the readout overruns`
+			)
+		end
+	end
+)
+
+test(
+	"mixer tab: the four knobs of a strip sit a row gap apart, and the headphone level has room for its dial",
+	function()
+		for _, case in MATRIX do
+			if case.mode == Mode.Tabs then
+				local r = layout(case, Tab.Mixer)
+				local high = r.elements[MixPanelNames.channel(Deck.A, MixPanelNames.ChannelPart.High)]
+				local mid = r.elements[MixPanelNames.channel(Deck.A, MixPanelNames.ChannelPart.Mid)]
+				expect(
+					math.abs(mid.rect.x - (high.rect.x + high.rect.w) - DISPLAY.RowGap * r.scale) < EPS,
+					`{case.w}x{case.h}: knob gap`
+				)
+				expect(
+					r.elements[Element.HeadphoneLevel].rect.w >= MixConfig.Input.TouchTarget * r.scale - EPS,
+					"level knob under a target"
+				)
+			end
+		end
+	end
+)
+
+test(
 	"overview: each deck screen keeps a slim row of the board's 14 px, and the strip's lanes carry no overview",
 	function()
 		local full = layout(MATRIX[3], Tab.DeckA)
