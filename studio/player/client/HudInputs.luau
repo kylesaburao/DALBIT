@@ -427,8 +427,19 @@ function HudInputs.slider(parent: Instance?, opts: SliderOptions): Slider
 	row.BackgroundTransparency = 1
 	row.Size = UDim2.new(1, 0, 0, rowH)
 	row.Parent = root
-	label(row, { text = opts.label, size = HudText.Size.Label, role = HudText.Role.Primary }, Enum.TextXAlignment.Left)
+	-- the title at the left and the readout at the right, each as wide as its words: two boxes that never overlap
+	local title = label(
+		row,
+		{ text = opts.label, size = HudText.Size.Label, role = HudText.Role.Primary },
+		Enum.TextXAlignment.Left
+	)
 	local readoutText = label(row, { size = HudText.Size.Label }, Enum.TextXAlignment.Right)
+	for _, t in { title, readoutText } do
+		t.Size = UDim2.fromOffset(0, rowH)
+		t.AutomaticSize = Enum.AutomaticSize.X
+	end
+	readoutText.AnchorPoint = Vector2.new(1, 0)
+	readoutText.Position = UDim2.fromScale(1, 0)
 	local band: TextButton = HudText.new("TextButton", nil)
 	band.BackgroundTransparency = 1
 	band.Position = UDim2.fromOffset(0, rowH)

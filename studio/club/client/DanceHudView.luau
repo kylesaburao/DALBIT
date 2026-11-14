@@ -104,6 +104,8 @@ export type View = {
 	glass: Frame,
 	head: Frame,
 	body: ScrollingFrame,
+	dock: Frame, -- the controls, THROW, sliders and rule: in the head, or at the top of the body's list when that is short
+	docked: boolean, -- whether the dock is in the head
 	bodyList: UIListLayout,
 	tabs: { DanceHudRules.Tab },
 	tabTrack: HudTracks.Tabs,
@@ -164,6 +166,7 @@ local function sheet(w: Widgets, c: Config): (Frame, UIScale, Frame, Frame, Scro
 	body.LayoutOrder = 2
 	w.padding(body, c.sectionGap, c.panelPad, c.panelPad, c.sectionGap + c.barThick)
 	local bodyList = w.stack(body)
+	bodyList.Padding = UDim.new(0, c.sectionGap) -- between the dock and the grid when the dock scrolls with it
 	body.Parent = glass
 	return panel, panelScale, glass, head, body, bodyList
 end
@@ -332,8 +335,15 @@ local function fillHead(w: Widgets, c: Config, head: Frame, spec: Spec)
 		end,
 	})
 	tabTrack.root.LayoutOrder = w.nextOrder()
-	local random, sticks = controls(w, c, head, spec)
-	local throw = HudChips.chip(head, {
+	local dock = Instance.new("Frame")
+	dock.BackgroundTransparency = 1
+	dock.Size = UDim2.fromScale(1, 0)
+	dock.AutomaticSize = Enum.AutomaticSize.Y
+	dock.LayoutOrder = w.nextOrder()
+	w.stack(dock).Padding = UDim.new(0, c.sectionGap)
+	dock.Parent = head
+	local random, sticks = controls(w, c, dock, spec)
+	local throw = HudChips.chip(dock, {
 		text = N.Word.Throw,
 		kind = HudNames.ChipKind.Footer,
 		ink = true,
@@ -342,9 +352,9 @@ local function fillHead(w: Widgets, c: Config, head: Frame, spec: Spec)
 	})
 	throw.root.LayoutOrder = w.nextOrder()
 	throw.root.Visible = false
-	local speed, shake = sliders(w, c, head, spec)
-	HudLines.rule(head).LayoutOrder = w.nextOrder()
-	return tabTrack, random, sticks, throw, speed, shake
+	local speed, shake = sliders(w, c, dock, spec)
+	HudLines.rule(dock).LayoutOrder = w.nextOrder()
+	return tabTrack, dock, random, sticks, throw, speed, shake
 end
 
 function DanceHudView.build(c: Config, spec: Spec): View
@@ -370,7 +380,7 @@ function DanceHudView.build(c: Config, spec: Spec): View
 	local panel, panelScale, glass, head, body, bodyList = sheet(w, c)
 	panel.Parent = gui
 
-	local tabTrack, random, sticks, throw, speed, shake = fillHead(w, c, head, spec)
+	local tabTrack, dock, random, sticks, throw, speed, shake = fillHead(w, c, head, spec)
 	local tabGrids, moveChips = grids(c, body, spec)
 	gui.Parent = playerGui
 	HudViewport.confine(gui)
@@ -384,6 +394,8 @@ function DanceHudView.build(c: Config, spec: Spec): View
 		glass = glass,
 		head = head,
 		body = body,
+		dock = dock,
+		docked = true,
 		bodyList = bodyList,
 		tabs = spec.tabs,
 		tabTrack = tabTrack,
@@ -454,10 +466,25 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 	local k = DanceHudLayout.panelScale(s, c.panelMinScale)
 	view.panelScale.Scale = k
 	local panelPx = s * k
-	local headH = view.head.AbsoluteSize.Y / panelPx
-	local contentH = view.bodyList.AbsoluteContentSize.Y / panelPx
+	local tabsH = c.panelPad + view.tabTrack.root.AbsoluteSize.Y / panelPx -- the head with only its tab track
+	local dockH = view.dock.AbsoluteSize.Y / panelPx
+	local gridsH = 0
+	for _, grid in view.tabGrids do
+		if grid.Visible then
+			gridsH += grid.AbsoluteSize.Y / panelPx
+		end
+	end
 	local pads = c.sectionGap + c.panelPad -- the body's padding above and below its grid
-	local bodyH = DanceHudLayout.bodyHeight(screenPx / panelPx, c.margin, c.border, headH, contentH, pads)
+	local rows = c.minListRows
+	local minBody = DanceHudLayout.gridHeight(rows, c.chipH, c.rowGap) + pads
+	local docked, bodyH =
+		DanceHudLayout.fit(screenPx / panelPx, c.margin, c.border, tabsH, dockH, c.sectionGap, gridsH, pads, minBody)
+	if docked ~= view.docked then
+		view.docked = docked
+		view.dock.LayoutOrder = if docked then view.tabTrack.root.LayoutOrder + 1 else 0
+		view.dock.Parent = if docked then view.head else view.body
+	end
+	local headH = if docked then tabsH + c.sectionGap + dockH else tabsH
 	view.body.Size = UDim2.new(view.body.Size.X, UDim.new(0, bodyH))
 	view.glass.Size = UDim2.new(1, 0, 0, headH + bodyH)
 	local panelH = view.panel.AbsoluteSize.Y / panelPx
