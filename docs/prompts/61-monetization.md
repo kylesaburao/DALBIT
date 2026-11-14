@@ -1324,3 +1324,24 @@ Item 199's Play and review (mb2, 2026-11-13) raised these. They were asked as qu
      - **Item 204's HIDE** (asked as question 57): "Give it a glass chip (Rec)". HIDE beside the FIRST NIGHT pill
        becomes a SECONDARY chip, with the glass face and the Led 40% ring of the ON SHIFT pill beside it, so a world
        light can't wash it out. This is the existing component, with no spec change.
+
+## DJ deck requests (the user, 2026-11-13)
+
+The user's words: "I also want to be able to rotate/scrub the jog wheel freely in order to scrub through a track. Is it
+possible for roblox to simulate playing the jog backspin/forward effect?" and "The audio stems are quite non-intuitive
+to control right now because they are more in-like of a vertical slider. I was also expecting to be able to rotation
+with horizontal movement, or also "dragging" the stem to rotate it where it basically follows where the mouse is
+moving (i.e. the angle follows the projection from the mouse drag locations from the stem's centre".
+The director's answer on feasibility: the decks' `AudioPlayer` takes a settable TimePosition and PlaybackSpeed, so
+forward scrubbing works, but Roblox can't play audio backward.
+
+205. **Jog scrub:** "Top scrubs, edge nudges (Rec)", as on a CDJ in vinyl mode. Grabbing the platter's top makes the
+     track follow the hand, one full turn being about 1.8 s of music. The track pauses while held and resumes on release.
+     Turning the outer edge keeps today's tempo nudge.
+206. **Backward:** "Backspin sound effect (Rec)". A fast backward spin plays a short backspin sound while the position
+     rewinds. Slow backward drags rewind with short quiet chops. The sound is a free Roblox library backspin sound if one
+     fits; otherwise the builder makes it a user upload with a plain name (`USER_REQUIRED_ACTIONS.md`).
+207. **Stem knobs:** "All three ways (Rec)". Dragging up or right turns a knob up, and down or left turns it down. Once
+     the drag passes the knob's edge, its pointer follows the angle from its centre to the cursor or finger. Phone
+     works the same way.
+208. **Listeners:** "Yes, everyone hears it (Rec)". The crowd hears the DJ's scrub and backspin.
