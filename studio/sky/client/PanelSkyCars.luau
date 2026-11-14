@@ -2,7 +2,10 @@
 -- The STAFF panel's SKY CARS category (brief 69 items 27, 47 and 48; the accepted boards
 -- docs/ui-spec/player-sky-car/Staff.dc.html, sky-car-69-boards 78423e104): staff send any player's car away. Its pane
 -- holds the SKY CARS group: one row per player's car out (the pilot's name in its own case, the car's plate Tag, the riders
--- aboard of the car's seats and, under them, the action: SEND AWAY, NO and YES while it asks, or SENT), or NO CARS OUT.
+-- aboard of the car's seats and the action: SEND AWAY, NO and YES while it asks, or SENT), or NO CARS OUT. SkyCarRowLayout
+-- puts a row on one line where the pane holds the longest name beside its columns, else stacked with the action across
+-- the full width under the line (the boards' desktop and phone). YES carries the Danger role's ring; a row sending
+-- pulses its button's outline (ui.pending, REDUCE MOTION as the panel reads it) until the car is gone from the Rows.
 -- The states are SkyCarStaffFlow's (a pure machine, tested): staff send another player's car away, so SEND AWAY asks first
 -- and the rail's state reads SEND AWAY? while a row asks; the rail's state is otherwise the count out (3 OUT). The rows
 -- come from the server's Rows reply (SkyCarPilotRemote), asked when the category opens and answered after a send; the
@@ -21,6 +24,8 @@ local SkyCarNames = require("../DalbitSkyCar/SkyCarNames")
 local SkyCarPilotNames = require("../DalbitSkyCar/SkyCarPilotNames")
 local SkyCarPilotRemote = require("../DalbitSkyCar/SkyCarPilotRemote")
 local SkyCarStaffFlow = require("../DalbitSkyCar/SkyCarStaffFlow")
+local SkyCarRowLayout = require("./SkyCarRowLayout")
+local PendingRules = require("./PendingRules")
 
 local PanelSkyCars = {}
 
@@ -31,6 +36,8 @@ local VERB = SkyCarPilotNames.Verb
 local TICK = 1 -- seconds between the clock's ticks while a row is pending or held
 local CLEAR = 1 -- a clear frame (Roblox's transparency scale)
 local REMOTE_EVENT = "RemoteEvent"
+local HALF = 0.5
+local SLOT_FORMAT = "SkyCar%d" -- a car's pending slot: one per car, steady while its row is drawn again
 
 -- a clear frame in `parent`
 local function frame(ui: PanelUi.Ui, parent: Instance, size: UDim2): Frame
@@ -42,39 +49,92 @@ local function frame(ui: PanelUi.Ui, parent: Instance, size: UDim2): Frame
 	return f
 end
 
--- one car's row: its name, plate and riders on a line, its action(s) under them
-local function carRow(ui: PanelUi.Ui, holder: Frame, row: SkyCarStaffFlow.ShowRow, press: (SkyCarStaffFlow.Press) -> ())
-	local v = ui.values
-	local box = PanelControls.group(ui, holder)
-	local line = frame(ui, box, UDim2.new(1, 0, 0, v.LabelHeight))
-	local ridersW = ui.width(row.riders)
-	local riders = ui.label(line, row.riders, UDim2.new(0, ridersW, 1, 0), N.Role.Secondary)
-	riders.AnchorPoint = Vector2.new(1, 0)
-	riders.Position = UDim2.fromScale(1, 0)
-	riders.TextXAlignment = Enum.TextXAlignment.Right
+-- a label of `text` placed in `box` (a SkyCarRowLayout rect) under `line`, aligned `align`
+local function placeLabel(
+	ui: PanelUi.Ui,
+	line: Frame,
+	text: string,
+	box: SkyCarRowLayout.Rect,
+	role: string,
+	align: Enum.TextXAlignment,
+	keep: string?
+): TextLabel
+	local l = ui.label(line, text, UDim2.fromOffset(box.w, box.h), role, keep)
+	l.Position = UDim2.fromOffset(box.x, box.y)
+	l.TextXAlignment = align
+	return l
+end
+
+-- a chip of `kind` (and `role`, if given) in `parent`, filling `box`
+local function placeChip(
+	ui: PanelUi.Ui,
+	parent: Frame,
+	text: string,
+	kind: PanelControls.Kind,
+	box: SkyCarRowLayout.Rect,
+	onPress: () -> ()
+): PanelUi.Chip
+	local chip = PanelControls.chips(ui, parent, { text }, kind, onPress)[1]
+	chip.root.AutomaticSize = Enum.AutomaticSize.None
+	chip.root.Size = UDim2.fromOffset(box.w, box.h)
+	chip.root.Position = UDim2.fromOffset(box.x, box.y)
+	return chip
+end
+
+-- one car's row in the boxes SkyCarRowLayout gives it: its name, plate and riders, its action(s) (on the line, or under it
+-- where the pane is narrow); while it asks, YES carries the danger ring; while it sends, its button's outline pulses
+local function carRow(
+	ui: PanelUi.Ui,
+	holder: Frame,
+	row: SkyCarStaffFlow.ShowRow,
+	m: SkyCarRowLayout.Measure,
+	press: (SkyCarStaffFlow.Press) -> (),
+	pending: (PanelUi.Chip) -> ()
+)
+	local asking = row.phase == Phase.Confirm
+	local box = SkyCarRowLayout.compute(m, asking)
+	local line = frame(ui, holder, UDim2.new(1, 0, 0, box.height))
+	placeLabel(ui, line, row.pilot, box.name, N.Role.Primary, Enum.TextXAlignment.Left, ui.hud.Keep.Typed).TextTruncate =
+		Enum.TextTruncate.AtEnd
+	placeLabel(ui, line, row.riders, box.riders, N.Role.Secondary, Enum.TextXAlignment.Right, nil)
 	local tag = ui.hudChips.tag(line, row.plate)
 	tag.root.AnchorPoint = Vector2.new(1, 0.5)
-	tag.root.Position = UDim2.new(1, -(ridersW + v.RowGap), 0.5, 0)
-	local tagW = ui.width(row.plate) + 2 * v.ChipPaddingX
-	local nameRoom = UDim2.new(1, -(ridersW + tagW + 2 * v.RowGap), 1, 0)
-	local name = ui.label(line, row.pilot, nameRoom, N.Role.Primary, ui.hud.Keep.Typed)
-	name.TextXAlignment = Enum.TextXAlignment.Left
-	name.TextTruncate = Enum.TextTruncate.AtEnd
-	if row.phase == Phase.Confirm then
-		-- NO | YES: NO is chosen first (the SKIP DJ pattern); YES is the commit
-		local labels = { row.no, row.yes }
-		local chips = PanelControls.chips(ui, box, labels, PanelControls.Kind.Setting, function(index: number)
-			press(if index == 1 then Press.No else Press.Yes)
+	tag.root.Position = UDim2.new(0, box.plate.x + box.plate.w, 0, box.plate.y + box.plate.h * HALF)
+	if asking then
+		-- NO | YES: NO is chosen first (the SKIP DJ pattern); YES, the commit, is the danger role's
+		local halves = box.pair :: { SkyCarRowLayout.Rect }
+		local no = placeChip(ui, line, row.no, PanelControls.Kind.Setting, halves[1], function()
+			press(Press.No)
 		end)
-		for i, chip in chips do
-			PanelControls.setting(ui, chip, i == 1)
-		end
+		PanelControls.setting(ui, no, true)
+		local yes = ui.hudChips.chip(line, {
+			text = row.yes,
+			kind = ui.names.ChipKind.Chip,
+			role = ui.names.ButtonRole.Danger,
+			maxWidth = halves[2].w,
+			onActivated = function()
+				press(Press.Yes)
+			end,
+		})
+		yes.root.AutomaticSize = Enum.AutomaticSize.None
+		yes.root.Size = UDim2.fromOffset(halves[2].w, halves[2].h)
+		yes.root.Position = UDim2.fromOffset(halves[2].x, halves[2].y)
 		return
 	end
-	local chips = PanelControls.chips(ui, box, { row.action }, PanelControls.Kind.Action, function()
-		press(Press.Send)
-	end, { { WORDS.SendAway, WORDS.Sent } })
-	PanelControls.action(ui, chips[1], row.phase ~= Phase.Rest)
+	local action = placeChip(
+		ui,
+		line,
+		row.action,
+		PanelControls.Kind.Action,
+		box.action :: SkyCarRowLayout.Rect,
+		function()
+			press(Press.Send)
+		end
+	)
+	PanelControls.action(ui, action, row.phase ~= Phase.Rest)
+	if row.phase == Phase.Sending then
+		pending(action)
+	end
 end
 
 function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: () -> ()): PanelUi.Section
@@ -101,13 +161,37 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 	holder.AutomaticSize = Enum.AutomaticSize.Y
 	holder.LayoutOrder = ui.nextOrder()
 	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, ui.values.SectionGap)
+	list.Padding = UDim.new(0, ui.values.RowGap)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = holder
 	holder.Parent = group
 	local drawn = "" -- what the group shows now
 	local clock: thread? = nil
 	local changed: () -> () = function() end
+
+	-- the section's measures for SkyCarRowLayout: the widest of each column, in the pane's content width
+	local function measure(rows: { SkyCarStaffFlow.ShowRow }): SkyCarRowLayout.Measure
+		local v = ui.values
+		local pad = 2 * v.ChipPaddingX
+		local name, plate, riders = 0, 0, 0
+		for _, r in rows do
+			name = math.max(name, ui.width(r.pilot, N.Size.Label, ui.hud.Keep.Typed))
+			plate = math.max(plate, ui.width(r.plate) + pad)
+			riders = math.max(riders, ui.width(r.riders, N.Size.Label))
+		end
+		return {
+			width = ui.paneW,
+			name = name,
+			plate = plate,
+			riders = riders,
+			single = math.max(ui.width(WORDS.SendAway), ui.width(WORDS.Sent)) + pad,
+			half = math.max(ui.width(WORDS.No), ui.width(WORDS.Yes)) + pad,
+			gap = v.SectionGap,
+			tight = v.RowGap,
+			chip = v.ChipHeight,
+			line = v.LabelHeight,
+		}
+	end
 
 	local drawing = false -- building the rows yields (text measures): a change meanwhile draws once more after
 	local again = false
@@ -116,7 +200,7 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 		ui.hud.text(count, show.count)
 		local key = show.count
 		for _, r in show.rows do
-			key ..= string.format("|%d,%s,%s,%s", r.car, r.phase, r.action, r.riders)
+			key ..= string.format("|%d,%s,%s,%s,%s,%s", r.car, r.phase, r.action, r.riders, r.pilot, r.plate)
 		end
 		if key == drawn then
 			return
@@ -133,8 +217,17 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 			none.LayoutOrder = ui.nextOrder()
 			return
 		end
+		local m = measure(show.rows)
 		for _, row in show.rows do
-			carRow(ui, holder, row, function(press: SkyCarStaffFlow.Press)
+			local function phaseOf(): string
+				for _, e in flow.entries do
+					if e.row.car == row.car then
+						return PendingRules.token(e.phase)
+					end
+				end
+				return PendingRules.token(nil)
+			end
+			carRow(ui, holder, row, m, function(press: SkyCarStaffFlow.Press)
 				local car = SkyCarStaffFlow.press(flow, press, row.car, workspace:GetServerTimeNow())
 				if car ~= nil then
 					if remote ~= nil then
@@ -142,6 +235,9 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 					end
 				end
 				changed()
+			end, function(chip: PanelUi.Chip)
+				-- the car's Sending ends when the server's Rows say it is gone (or the send was refused)
+				ui.pending.chip(string.format(SLOT_FORMAT, row.car), chip, phaseOf)
 			end)
 		end
 	end
