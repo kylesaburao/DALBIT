@@ -21,6 +21,7 @@
 --   Handover    RearStuds
 --   Rate        TransportPerSecond, TransportWindowSeconds, ControlHz, ControlPerSecond, JoinLeaveSeconds, InviteGapSeconds
 --   Request     MaxTrackKeyLength
+--   Scrub       ChopSpeed, BackspinSpeed, ToleranceSeconds, FollowPerSecond, JumpSeconds, ChopVolumeShare, OneShotVolume, BackspinAssetId, ChopAssetId
 --   Keys        the key table: Deck (per deck, by verb), Crossfader (Left, Right, TapTravel, HoldSeconds), FineScale
 --   Input       KnobPixels, TouchTarget, TabsBelowHeight, StickSeconds
 --   Wave        WindowSeconds, WindowBars, PlayheadShare, OverviewBars, StateHz, CurveHopSeconds, Colors (Low, Mid; RGB 0..255)
@@ -39,6 +40,17 @@ local Verb, Deck = MixNames.Verb, MixNames.Deck
 
 export type Rgb = { r: number, g: number, b: number }
 export type DeckKeys = { [string]: string }
+export type ScrubConfig = {
+	ChopSpeed: number,
+	BackspinSpeed: number,
+	ToleranceSeconds: number,
+	FollowPerSecond: number,
+	JumpSeconds: number,
+	ChopVolumeShare: number,
+	OneShotVolume: number,
+	BackspinAssetId: number?,
+	ChopAssetId: number?,
+}
 export type MixConfig = {
 	Press: { WindowSeconds: number },
 	Listener: { CheckSeconds: number, SeekSeconds: number, BandSeconds: number, BendMax: number, SkewSeconds: number },
@@ -74,6 +86,7 @@ export type MixConfig = {
 	},
 	B2b: { InviteSeconds: number, GuestOffsetStuds: number, DeclinesBlock: number },
 	Silence: { Audible: number, FillSeconds: number, PauseGraceSeconds: number, CutGapSeconds: number },
+	OnAir: { FaderFloor: number, GainFloor: number },
 	Takeback: {
 		FlatBars: number,
 		BeatsPerBar: number,
@@ -86,13 +99,13 @@ export type MixConfig = {
 	Rate: {
 		TransportPerSecond: number,
 		TransportWindowSeconds: number,
-	OnAir: { FaderFloor: number, GainFloor: number },
 		ControlHz: number,
 		ControlPerSecond: number,
 		JoinLeaveSeconds: number,
 		InviteGapSeconds: number,
 	},
 	Request: { MaxTrackKeyLength: number },
+	Scrub: ScrubConfig,
 	Keys: {
 		Deck: { [string]: DeckKeys },
 		Crossfader: { Left: string, Right: string, TapTravel: number, HoldSeconds: number },
@@ -224,7 +237,7 @@ local MixConfig: MixConfig = {
 	Loop = table.freeze({ Short = 4, Long = 8 }), -- LOOP 4 and LOOP 8, in beats
 	-- 4 pads per deck, set at the playhead and not snapped to the beat (cues are not snapped); the user chose a row of pads (item 115)
 	-- ClearHoldSeconds: a touch long press clears a pad on a paused deck (item 115); Ctrl/Cmd-click and LB+A are the other gestures
-	HotCue = table.freeze({ Count = 4, ClearHoldSeconds = 0.8 }),
+	HotCue = table.freeze({ Count = 4, ClearHoldSeconds = 0.5 }),
 	Load = table.freeze({
 		ReplaceSeconds = 2, -- LOAD AGAIN TO REPLACE shows 2 s, and a second press inside it loads over an audible deck (item 93)
 		GapSeconds = 2, -- the most one deck loads: once per 2 s
@@ -278,6 +291,10 @@ local MixConfig: MixConfig = {
 		PauseGraceSeconds = 30, -- after a DJ's PAUSE (or a CUE that stops a playing deck) the house waits this long before it fills: one 16-bar phrase at the hall's tempo
 		CutGapSeconds = 1, -- an incoming deck within this of the outgoing going silent is a cut
 	}),
+	OnAir = table.freeze({
+		FaderFloor = 0.05, -- a channel fader at or under this is down: the deck is not on air
+		GainFloor = 0.05, -- a crossfader gain for the deck at or under this is a cut: the deck is not on air
+	}),
 	Takeback = table.freeze({
 		FlatBars = 2, -- a house-held deck's EQ, filter and loop go flat over this many bars
 		BeatsPerBar = 4, -- a bar of the hall's house and lounge tracks, for the flat time
@@ -291,10 +308,6 @@ local MixConfig: MixConfig = {
 	Handover = table.freeze({ RearStuds = 2.5 }),
 	Rate = table.freeze({
 		TransportPerSecond = 8,
-	OnAir = table.freeze({
-		FaderFloor = 0.05, -- a channel fader at or under this is down: the deck is not on air
-		GainFloor = 0.05, -- a crossfader gain for the deck at or under this is a cut: the deck is not on air
-	}),
 		TransportWindowSeconds = 1, -- the rolling window TransportPerSecond counts over: its "per second"
 		ControlHz = CONTROL_HZ,
 		ControlPerSecond = 30,
@@ -302,6 +315,22 @@ local MixConfig: MixConfig = {
 		InviteGapSeconds = 10,
 	}),
 	Request = table.freeze({ MaxTrackKeyLength = 64 }),
+	-- the jog's top scrub (brief 61 items 205 to 208). Speeds are rewind speeds as multiples of normal play (song seconds moved
+	-- backward per second of the hand's time): a backward step at or over BackspinSpeed plays the backspin sound, one at or over
+	-- ChopSpeed a short quiet chop, a slower one is silent. ToleranceSeconds: the DJ's predicted position is kept while it is
+	-- within this of the published one (MixScrubPredict). The two asset ids are nil until the sounds are uploaded or chosen:
+	-- nil plays nothing and raises no error.
+	Scrub = table.freeze({
+		ChopSpeed = 0.45,
+		BackspinSpeed = 4.5,
+		ToleranceSeconds = 0.05,
+		FollowPerSecond = 12, -- a listener's shown position closes this share of its gap to the published one each second
+		JumpSeconds = 1.5, -- a gap over this is a jump (a hot cue, a load), not a drag: it snaps
+		ChopVolumeShare = 0.4, -- a chop plays this share of OneShotVolume
+		OneShotVolume = 0.8,
+		BackspinAssetId = nil,
+		ChopAssetId = nil,
+	}),
 	Keys = table.freeze({
 		Deck = DECK_KEYS,
 		Crossfader = table.freeze({

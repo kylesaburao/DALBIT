@@ -136,6 +136,9 @@ local function sameDeck(a: MixState.DeckState, b: MixState.DeckState): boolean
 	if not (near(a.anchor, b.anchor) and near(a.pos, b.pos) and near(a.tempo, b.tempo)) then
 		return false
 	end
+	if a.held ~= b.held or a.resume ~= b.resume or a.scrubSerial ~= b.scrubSerial or a.scrubKind ~= b.scrubKind then
+		return false
+	end
 	if a.nudge ~= b.nudge or not near(a.cue, b.cue) then
 		return false
 	end
@@ -571,6 +574,59 @@ test("the release of a held CUE or nudge is never refused by the count", functio
 	local m = merged(l, pub, AT + GAP)
 	expect(m.decks[Deck.A].nudge == 0 and not m.decks[Deck.B].preview, "a release over the count held on")
 end)
+
+test(
+	"a held jog and its scrubs show at once over the published state, with the same serial the server will publish (the DJ's own backspin plays predicted)",
+	function()
+		local l, pub = MixLocal.new(), published()
+		pressed(l, Rules.press(Verb.ScrubHold, Deck.A, AT), pub, AT)
+		local held = merged(l, pub, AT).decks[Deck.A]
+		expect(held.held and not held.playing and held.resume, "the hold did not pause the deck locally")
+		local dt = 1.1 / MixConfig.Rate.ControlPerSecond
+		local back = held.pos - MixConfig.Scrub.BackspinSpeed * dt * 1.01
+		local wire: MixLocal.Wire =
+			{ [Field.Verb] = Verb.Scrub, [Field.Deck] = Deck.A, [Field.Value] = back, [Field.At] = AT + dt }
+		expect(MixLocal.set(l, wire, pub, CTX, AT + dt) == nil, "the scrub was refused")
+		local m = merged(l, pub, AT + dt).decks[Deck.A]
+		expect(
+			near(m.pos, back) and m.scrubSerial == 1 and m.scrubKind == MixNames.ScrubKind.Backspin,
+			"the local scrub did not backspin"
+		)
+		local sent = MixLocal.stamp(l, MixNames.controlKey(Verb.Scrub, Deck.A, nil))
+		expect(sent ~= nil, "the scrub was not stamped for sending")
+		pressed(l, Rules.press(Verb.ScrubRelease, Deck.A, AT + dt * 2), pub, AT + dt * 2)
+		local done = merged(l, pub, AT + dt * 2).decks[Deck.A]
+		expect(
+			not done.held and done.playing and near(done.pos, back),
+			"the release did not resume from the scrubbed position"
+		)
+	end
+)
+
+test(
+	"a scrub is refused locally without a hold and PLAY is refused while the jog is held (the server refuses the same)",
+	function()
+		local l, pub = MixLocal.new(), published()
+		local wire: MixLocal.Wire =
+			{ [Field.Verb] = Verb.Scrub, [Field.Deck] = Deck.A, [Field.Value] = 5, [Field.At] = AT }
+		expect(MixLocal.set(l, wire, pub, CTX, AT) ~= nil, "a scrub with no hold was kept")
+		pressed(l, Rules.press(Verb.ScrubHold, Deck.A, AT), pub, AT)
+		refused(l, Rules.press(Verb.Play, Deck.A, AT + GAP), pub, AT + GAP, nil)
+	end
+)
+
+test(
+	"a ScrubRelease of a held jog is never refused by the count (a refused release would leave the deck held)",
+	function()
+		local l, pub = MixLocal.new(), published()
+		pressed(l, Rules.press(Verb.ScrubHold, Deck.A, AT), pub, AT)
+		for _ = 2, MixConfig.Rate.TransportPerSecond do
+			pressed(l, Rules.pad(Verb.HotCueSet, Deck.A, 1, AT), pub, AT)
+		end
+		pressed(l, Rules.press(Verb.ScrubRelease, Deck.A, AT + GAP), pub, AT + GAP)
+		expect(not merged(l, pub, AT + GAP).decks[Deck.A].held, "the release over the count held on")
+	end
+)
 
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then

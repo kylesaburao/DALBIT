@@ -541,6 +541,128 @@ test(
 	end
 )
 
+test(
+	"ScrubHold pauses a playing deck at its playhead, keeps its resume, drops nudge and loop, and a paused deck holds without a resume (the hold must freeze the audio where the hand is)",
+	function()
+		local playing =
+			deck({ track = "T", playing = true, anchor = 10, pos = 5, nudge = 1, loop = { start = 1, length = 2 } })
+		local held = DeckMath.reanchor(playing, 12, change(Verb.ScrubHold))
+		expect(held.held and held.resume and not held.playing and held.nudge == 0 and held.loop == nil)
+		expect(held.pos == DeckMath.position(playing, 12) and held.anchor == 12)
+		expect(DeckMath.position(held, 99) == held.pos, "a held deck moved")
+		local paused = DeckMath.reanchor(deck({ track = "T", pos = 5 }), 12, change(Verb.ScrubHold))
+		expect(paused.held and not paused.resume)
+		expect(DeckMath.reanchor(held, 13, change(Verb.ScrubHold)) == held, "a second hold changed the deck")
+	end
+)
+
+test(
+	"Scrub moves a held deck to its target inside the track and refuses an unheld one (a scrub of a deck nobody grabbed is a stray request)",
+	function()
+		local held = DeckMath.reanchor(deck({ track = "T", pos = 5 }), 12, change(Verb.ScrubHold))
+		local moved = DeckMath.reanchor(held, 13, change(Verb.Scrub, { value = 40, duration = 100 }))
+		expect(moved.pos == 40 and moved.anchor == 13 and moved.held)
+		expect(DeckMath.reanchor(held, 13, change(Verb.Scrub, { value = 400, duration = 100 })).pos == 100)
+		expect(DeckMath.reanchor(held, 13, change(Verb.Scrub, { value = -4, duration = 100 })).pos == 0)
+		local out, why = DeckMath.reanchor(deck({ track = "T", pos = 5 }), 13, change(Verb.Scrub, { value = 40 }))
+		expect(why ~= nil and out.pos == 5, "an unheld scrub moved the deck")
+		local _, noValue = DeckMath.reanchor(held, 13, change(Verb.Scrub))
+		expect(noValue ~= nil, "a scrub without a value moved the deck")
+	end
+)
+
+test(
+	"a backward step counts a backspin or chop from its speed over the time since the anchor, a forward one counts nothing (the counter drives every client's one-shot)",
+	function()
+		local held = DeckMath.reanchor(deck({ track = "T", pos = 50 }), 100, change(Verb.ScrubHold))
+		local dt = 0.1
+		local fast = DeckMath.reanchor(
+			held,
+			100 + dt,
+			change(Verb.Scrub, { value = 50 - MixConfig.Scrub.BackspinSpeed * dt * 1.01 })
+		)
+		expect(fast.scrubSerial == 1 and fast.scrubKind == MixNames.ScrubKind.Backspin)
+		local slow = DeckMath.reanchor(
+			fast,
+			100 + dt * 2,
+			change(Verb.Scrub, { value = fast.pos - MixConfig.Scrub.ChopSpeed * dt * 1.01 })
+		)
+		expect(slow.scrubSerial == 2 and slow.scrubKind == MixNames.ScrubKind.Chop)
+		local forward = DeckMath.reanchor(slow, 100 + dt * 3, change(Verb.Scrub, { value = slow.pos + 3 }))
+		expect(
+			forward.scrubSerial == 2 and forward.scrubKind == MixNames.ScrubKind.Chop,
+			"a forward step changed the last event"
+		)
+	end
+)
+
+test(
+	"ScrubRelease plays on from the scrubbed position only when the deck played at the hold, and a held deck refuses the verbs that would play it (the hold's resume is the only way back)",
+	function()
+		local playing =
+			DeckMath.reanchor(deck({ track = "T", playing = true, anchor = 10, pos = 5 }), 12, change(Verb.ScrubHold))
+		local scrubbed = DeckMath.reanchor(playing, 13, change(Verb.Scrub, { value = 30 }))
+		local released = DeckMath.reanchor(scrubbed, 14, change(Verb.ScrubRelease))
+		expect(
+			released.playing
+				and not released.held
+				and not released.resume
+				and released.pos == 30
+				and released.anchor == 14
+		)
+		local paused = DeckMath.reanchor(
+			DeckMath.reanchor(deck({ track = "T", pos = 5 }), 12, change(Verb.ScrubHold)),
+			13,
+			change(Verb.ScrubRelease)
+		)
+		expect(not paused.playing and not paused.held)
+		local _, noHold = DeckMath.reanchor(deck({ track = "T" }), 13, change(Verb.ScrubRelease))
+		expect(noHold ~= nil, "a release with no hold was accepted")
+		local extra = { pad = 1, beats = BEATS }
+		local refused: { DeckMath.Change } = {
+			change(Verb.Play, extra),
+			change(Verb.Pause, extra),
+			change(Verb.Cue, extra),
+			change(Verb.CueHold, extra),
+			change(Verb.CueRelease, extra),
+			change(Verb.NudgeDown, extra),
+			change(Verb.NudgeUp, extra),
+			change(Verb.Loop4, extra),
+			change(Verb.Loop8, extra),
+			change(Verb.HotCueJump, extra),
+		}
+		for _, refusedChange in refused do
+			local out, why = DeckMath.reanchor(scrubbed, 14, refusedChange)
+			expect(why ~= nil and out == scrubbed, refusedChange.verb .. " changed a held deck")
+		end
+		local loaded = DeckMath.reanchor(scrubbed, 14, change(Verb.Load, { track = "U" }))
+		expect(
+			not loaded.held and not loaded.resume and loaded.scrubSerial == scrubbed.scrubSerial,
+			"a load kept the hold or reset the serial"
+		)
+	end
+)
+
+test(
+	"CueClear sets the main cue back to the start and HotCueErase empties a pad playing or paused without recalling it (a cue set by mistake must be unsettable)",
+	function()
+		local playing = deck({ track = "T", playing = true, anchor = 10, pos = 5, cue = 8, hotCues = { [2] = 30 } })
+		local cleared = DeckMath.reanchor(playing, 12, change(Verb.CueClear))
+		expect(cleared.cue == 0 and cleared.playing and cleared.pos == DeckMath.position(playing, 12))
+		local erased = DeckMath.reanchor(playing, 12, change(Verb.HotCueErase, { pad = 2 }))
+		expect(
+			erased.hotCues[2] == nil and erased.playing and erased.pos == DeckMath.position(playing, 12),
+			"the erase recalled or kept the pad"
+		)
+		local recalled = DeckMath.reanchor(playing, 12, change(Verb.HotCueClear, { pad = 2 }))
+		expect(recalled.pos == 30 and recalled.hotCues[2] == 30, "HotCueClear on a playing deck changed meaning")
+		local same = DeckMath.reanchor(playing, 12, change(Verb.HotCueErase, { pad = 3 }))
+		expect(same == playing, "erasing an empty pad changed the deck")
+		local _, why = DeckMath.reanchor(playing, 12, change(Verb.HotCueErase, { pad = 0 }))
+		expect(why ~= nil, "a pad out of range was accepted")
+	end
+)
+
 test("loopCount names the loop pad an active loop belongs to, and nothing for no loop or a foreign one", function()
 	local short = DeckMath.reanchor(
 		deck({ playing = true, anchor = 0, pos = 1.2 }),

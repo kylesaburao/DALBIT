@@ -23,7 +23,7 @@
 --   decks:apply(hold)       who owns each deck and how the players of an outgoing turn are locked, as the line projects it
 --                           (MixLineRules.decksOf, MixNames.Lock): only what differs from the decks' own state changes, and
 --                           only what changed is published, so the same hold applied again changes nothing. A deck given a
---                           new owner lets go of what its old owner held (a held nudge, a CUE preview) and drops its NEXT DJ;
+--                           new owner lets go of what its old owner held (a held nudge, a CUE preview, a held jog top) and drops its NEXT DJ;
 --                           the crossfader's last mover is deck A's owner, else deck B's. ReadOnly: every request of that
 --                           player is refused. Idle: once that player's deck that is not on air (not the louder) is
 --                           inaudible it locks for them: its requests are refused and Attr.Flag.NextDj is published for it,
@@ -81,7 +81,7 @@ local MODULE = Core.MODULE
 
 local MixDecks = {}
 
--- a deck changing hands lets go of what its old owner held: a held nudge springs back and a CUE preview stops, at `now`
+-- a deck changing hands lets go of what its old owner held: a held nudge springs back, a CUE preview stops and a held jog top lets go (the deck plays on if it was playing), at `now`
 local function letGo<P>(core: Types.Core<P>, deck: MixNames.DeckId, now: number)
 	local state = core.state.decks[deck]
 	local at = math.max(now, state.anchor)
@@ -90,6 +90,9 @@ local function letGo<P>(core: Types.Core<P>, deck: MixNames.DeckId, now: number)
 	end
 	if state.preview then
 		state = DeckMath.reanchor(state, at, { verb = Verb.CueRelease })
+	end
+	if state.held then
+		state = DeckMath.reanchor(state, at, { verb = Verb.ScrubRelease })
 	end
 	core.state.decks[deck] = state
 	core.nextDj[deck] = nil
