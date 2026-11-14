@@ -18,3 +18,4 @@
 {"id":"sky-car:18","writer":"sky-car","seq":18,"t":"2026-11-14T02:15:41.819Z","task":"sky-car:land:brief68-prompts","kind":"step","stage":"rebase","n":1,"total":3}
 {"id":"sky-car:19","writer":"sky-car","seq":19,"t":"2026-11-14T02:17:01.754Z","task":"sky-car:land:brief68-prompts","kind":"step","stage":"checks","n":2,"total":3}
 {"id":"sky-car:20","writer":"sky-car","seq":20,"t":"2026-11-14T02:17:33.007Z","task":"sky-car:land:brief68-prompts","kind":"step","stage":"land","n":3,"total":3}
+{"id":"sky-car:21","writer":"sky-car","seq":21,"t":"2026-11-14T02:17:58.478Z","task":"sky-car:land:brief68-prompts","kind":"done","result":"pass","sha":"1a3d0a0e0"}
