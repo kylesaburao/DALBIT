@@ -234,6 +234,15 @@ test("status: PAUSED shows off the flags' edge and clear of every box, EMPTY cen
 		local e = placed(v, 100, { [2] = 101 }, nil, EMPTY)
 		expect(e.status.visible and e.statusWord == MixStripConfig.Words.Empty, "no EMPTY tag")
 		expect(math.abs(e.status.x + e.status.w / 2 - v.laneW / 2) < 1, "EMPTY is not centred")
+		expect(e.status.h == v.profile.EmptyH, "the EMPTY plate is not the profile's EmptyH tall")
+		expect(
+			e.status.w
+				== math.ceil(#MixStripConfig.Words.Empty * DISPLAY.LabelTextSize * DISPLAY.TextAdvanceEstimate)
+					+ 2 * Chip.EmptyPad
+					+ Chip.Crescent
+					+ Chip.EmptyGap,
+			"the EMPTY plate is not padding, crescent, gap and word"
+		)
 		for _, flag in e.flags do
 			expect(not flag.visible, "an empty lane keeps a flag")
 		end

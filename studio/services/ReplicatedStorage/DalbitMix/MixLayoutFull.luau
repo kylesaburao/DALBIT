@@ -2,7 +2,7 @@
 -- MixLayoutFull: the hall player DJ panel's full mode at its design size (the Main board, docs/detail-notes/61/dj-ui/):
 -- the header (title, HYPE, MORE), the centre wave strip (lanes A and B, their phrase counts and the phase meter), the two decks (screen, hot cue row, pads,
 -- jog, tempo fader) either side of the mixer (headphone level, the two strips, the crossfader), and an open LOAD list
--- from the strip's top over its deck's column. Pure numbers, no Roblox API; requires MixLayoutCtx, MixLayoutDeck, MixLayoutOverlays,
+-- under the strip over its deck's column. Pure numbers, no Roblox API; requires MixLayoutCtx, MixLayoutDeck, MixLayoutOverlays,
 -- MixLayoutParts, MixNames, MixPanelConfig, MixPanelNames and MixStripConfig.
 --   buildFull(ctx) -> height   the panel from the origin at scale 1, MixPanelConfig.Full.Width by Full.Height (taller only
 --                              if its columns need it); sets the panel's height. The header's title row is the Main
@@ -177,13 +177,8 @@ local function buildFull(ctx: Ctx): number
 	addFullDeck(ctx, Deck.B, deckX[Deck.B], bodyY, deckW, bodyH)
 	local open = ctx.listDeck
 	if open ~= nil then
-		-- over the deck's whole column (the States board's 358 px deck column) and its waveform lane: from the strip's top
-		addList(
-			ctx,
-			deckName(open, DeckPart.TrackList),
-			{ x = deckX[open], y = lanesY, w = deckW, h = 0 },
-			bodyY + bodyH - lanesY
-		)
+		-- over the deck's whole column (the States board's 358 px deck column), under the strip, which stays whole
+		addList(ctx, deckName(open, DeckPart.TrackList), { x = deckX[open], y = bodyY, w = deckW, h = 0 }, bodyH)
 	end
 	local height = bodyY + bodyH + pad
 	ctx.entries[Element.Panel].rect.h = height

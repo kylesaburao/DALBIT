@@ -20,7 +20,6 @@ local MixStripState = require("./MixStripState")
 local Chip, Line, Words = MixStripConfig.Chip, MixStripConfig.Line, MixStripConfig.Words
 local HOT = MixConfig.HotCue.Count
 local LINE_HALF = Line.Hot / 2 -- a hot cue line's half width: its flag keeps FlagOffset from the line's left
-local CRESCENT = Chip.EdgeH -- the EMPTY crescent's side: a chip's height
 local SLIDES = 8 -- boxes a slide can pass: every box in the lane, and one more
 
 export type Box = { x: number, y: number, w: number, h: number, visible: boolean }
@@ -240,8 +239,9 @@ local function placeStatus(input: Input, placed: Placed, left: number, right: nu
 	local word = if lane.empty then Words.Empty else Words.Paused
 	placed.statusWord = word
 	if lane.empty then
-		local w = chipWidth(input, #word) + CRESCENT
-		setBox(status, (input.laneW - w) / 2, (input.profile.Lane - Chip.EdgeH) / 2, w, Chip.EdgeH, true)
+		local h = input.profile.EmptyH
+		local w = math.ceil(#word * input.textSize * input.advance) + 2 * Chip.EmptyPad + Chip.Crescent + Chip.EmptyGap
+		setBox(status, (input.laneW - w) / 2, (input.profile.Lane - h) / 2, w, h, true)
 		return
 	end
 	-- PAUSED: a ring tag, centred between the lane's edges, its words 2 ring widths and StatusPad in from each end
