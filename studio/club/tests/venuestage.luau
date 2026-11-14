@@ -15,19 +15,6 @@
 local kitSrc, stubsHostSrc, stageSrc, bodySrc, danceSrc, venueDanceSrc, speechSrc, spotsSrc = ...
 local partSrcs = { select(9, ...) }
 -- VenueStage's parts, each required by the ones after it
--- ClubAnim with the clients' play off (the server-played path these tests drive): its switch and a controller's hooks
-local CLUB_ANIM_OFF = table.freeze({
-	on = function(): boolean
-		return false
-	end,
-	anim = function(): any
-		return {
-			on = function(): boolean
-				return false
-			end,
-		}
-	end,
-})
 local STAGE_PARTS = table.freeze({
 	"VenueStageParts",
 	"VenueStageDjActs",
@@ -60,7 +47,6 @@ local DanceTempo = require("../client/DanceTempo")
 local DjRoster = require("../DjRoster")
 local DjSwapRoute = require("../DjSwapRoute")
 local DjSwaps = require("../DjSwaps")
-local DjSwapWalk = require("../DjSwapWalk")
 local KeyedRandom = require("../client/Show/KeyedRandom")
 local MixShowStands = require("../../services/ReplicatedStorage/DalbitMix/MixShowStands")
 local MixVenues = require("../../services/ReplicatedStorage/DalbitMix/MixVenues")
@@ -222,6 +208,52 @@ local function newAnimator(): any
 	}
 end
 
+-- the slots each client plays on a body's Animator (the Walk slot and the gait are its runner's own; Path and Seed
+-- are no tracks), by their attribute
+local PLAYED: { [string]: string } = {}
+for _, slot in { NpcAnimNames.Slot.Act, NpcAnimNames.Slot.Over, NpcAnimNames.Slot.Shot, NpcAnimNames.Slot.Pose } do
+	PLAYED[NpcAnimNames.SlotAttr[slot]] = slot
+end
+local ASSET = "rbxassetid://" -- an AnimationId's form
+
+-- a client as far as the tests read it: a published record of a played slot plays the body's track for its id (the
+-- first loaded, else one loaded now) at the record's rate, the slot's last track stopped (the same track again plays
+-- on at the new rate); a removed record stops it
+local function clientPlay(animator: any, playing: { [string]: any }, attr: string, value: any)
+	local slot = PLAYED[attr]
+	if slot == nil then
+		return
+	end
+	local old = playing[slot]
+	if value == nil then
+		if old ~= nil then
+			old:Stop()
+		end
+		playing[slot] = nil
+		return
+	end
+	local rec = assert(NpcAnimRecord.decode(value), "a record")
+	local id = ASSET .. rec.id
+	local track: any = nil
+	for _, t in animator.tracks do
+		if t.id == id then
+			track = t
+			break
+		end
+	end
+	if track == nil then
+		track = animator:LoadAnimation({ AnimationId = id })
+	end
+	if old ~= nil and old ~= track then
+		old:Stop()
+	end
+	if old ~= track or not track.isPlaying then
+		track:Play()
+	end
+	track.Speed = rec.rate
+	playing[slot] = track
+end
+
 -- a look's character, as ClubLooks.build gives it
 local function buildBody(): any
 	local animator = newAnimator()
@@ -246,8 +278,10 @@ local function buildBody(): any
 	function model.GetAttribute(_: any, name: string): any
 		return attributes[name]
 	end
+	local playing: { [string]: any } = {}
 	function model.SetAttribute(_: any, name: string, value: any)
 		attributes[name] = value
+		clientPlay(animator, playing, name, value)
 	end
 	function model.ScaleTo() end
 	model.tags = {}
@@ -493,6 +527,102 @@ local function start(opts: any?): any
 	function workspaceFake.WaitForChild(): any
 		return newInstance()
 	end
+	function workspaceFake.GetServerTimeNow(): number
+		return h.now
+	end
+
+	-- ClubAnim over the fakes: each record published on the body's slot attribute (NpcAnimRecord, as NpcAnimSlots
+	-- publishes NpcBody's), read back by h.record; a walk's legs as ClubAnim.walk runs them, each waiting out its seconds
+	-- on the fake clock (h.frame) with the body set on the leg's start and end poses
+	local shotSeq = 0
+	local function publish(npc: any, slot: string, rec: any)
+		npc.model:SetAttribute(NpcAnimNames.SlotAttr[slot], if rec ~= nil then NpcAnimRecord.encode(rec) else nil)
+	end
+	local function pose(npc: any, feet: any)
+		npc.root.Position = V3.new(feet.X, feet.Y + npc.humanoid.HipHeight + npc.root.Size.Y / 2, feet.Z)
+	end
+	local clubAnim = {
+		names = function(): any
+			return NpcAnimNames
+		end,
+		anim = function(C: any): any
+			return {
+				clock = NpcAnimNames.Clock,
+				priority = NpcAnimNames.Priority.Action,
+				shotPriority = NpcAnimNames.Priority.Action2,
+				serverNow = function(): number
+					return h.now
+				end,
+				id = function(name: string): number?
+					local id = C.Anim[name]
+					return if id ~= nil and id ~= 0 then id else nil
+				end,
+			}
+		end,
+		mark = function() end,
+		play = function(npc: any, _venue: string, slot: string, rec: any)
+			if not rec.looped and rec.seq == nil then
+				shotSeq += 1
+				rec = table.clone(rec)
+				rec.seq = shotSeq
+			end
+			publish(npc, slot, rec)
+		end,
+		shot = function(npc: any, id: number, opts: any)
+			shotSeq += 1
+			publish(npc, NpcAnimNames.Slot.Shot, {
+				id = id,
+				clock = NpcAnimNames.Clock.Server,
+				start = h.now,
+				rate = if opts ~= nil and opts.rate ~= nil then opts.rate else 1,
+				looped = false,
+				name = if opts ~= nil then opts.name else nil,
+				priority = if opts ~= nil then opts.priority else nil,
+				fade = if opts ~= nil then opts.fade else nil,
+				seq = shotSeq,
+			})
+		end,
+		stop = function(npc: any, slot: string)
+			publish(npc, slot, nil)
+		end,
+		pose = function(npc: any, feet: any)
+			pose(npc, feet)
+		end,
+		walk = function(npc: any, legs: { any }, isCurrent: () -> boolean): boolean
+			local w = { co = coroutine.running(), cut = false }
+			npc.fakeWalk = w
+			for _, leg in legs do
+				if leg.seconds > 0 then
+					pose(npc, leg.from)
+					taskFake.delay(leg.seconds, function()
+						if npc.fakeWalk == w and not w.cut then
+							resume(w.co)
+						end
+					end)
+					coroutine.yield()
+					if w.cut or not isCurrent() then
+						return false
+					end
+				end
+				pose(npc, leg.to)
+			end
+			npc.fakeWalk = nil
+			return true
+		end,
+		cancel = function(npc: any)
+			local w = npc.fakeWalk
+			if w ~= nil then
+				npc.fakeWalk = nil
+				w.cut = true
+				resume(w.co)
+			end
+		end,
+	}
+	-- the record a body's slot holds (nil: none)
+	function h.record(npc: any, slot: string): any
+		local text = npc.model:GetAttribute(NpcAnimNames.SlotAttr[slot])
+		return if text ~= nil then NpcAnimRecord.decode(text) else nil
+	end
 
 	local runService: any = {
 		Heartbeat = {
@@ -577,10 +707,6 @@ local function start(opts: any?): any
 		return chunk()
 	end
 
-	-- the switch off (Kit.Npc.ClientAnim's default): the server plays the bodies' tracks, as the fakes log
-	NpcAnimSlots.useSwitch(function(): boolean
-		return false
-	end)
 	local NpcBody = load(bodySrc, "NpcBody", {
 		["./NpcDrive"] = NpcDrive,
 		["./NpcGait"] = NpcGait,
@@ -611,7 +737,7 @@ local function start(opts: any?): any
 		["./DanceCrowd"] = DanceCrowd,
 		["./ClubStick"] = { HANDS = {} },
 		["./ClubLifeNames"] = ClubLifeNames,
-		["./ClubAnim"] = CLUB_ANIM_OFF,
+		["./ClubAnim"] = clubAnim,
 	})
 	local danceView = table.clone(Dance)
 	function danceView.start(options: any): any
@@ -801,7 +927,7 @@ local function start(opts: any?): any
 		["./DanceStint"] = DanceStint,
 		["./ClubCrowdThrow"] = ClubCrowdThrow,
 		["./DanceRecord"] = DanceRecord,
-		["./ClubAnim"] = CLUB_ANIM_OFF,
+		["./ClubAnim"] = clubAnim,
 	})
 	local Spots = load(spotsSrc, "ClubLifeSpots", {
 		["./ClubLifeDeps"] = deps,
@@ -832,7 +958,7 @@ local function start(opts: any?): any
 		},
 		["./VenueDance"] = VenueDance,
 		["./VenueFloor"] = VenueFloor,
-		["./ClubAnim"] = CLUB_ANIM_OFF,
+		["./ClubAnim"] = clubAnim,
 		-- the stadium's door pass (its own test is stadiumdoors.luau): here every walk runs unheld
 		["./StadiumDoorPass"] = {
 			new = function(): any
@@ -849,7 +975,6 @@ local function start(opts: any?): any
 		["./DjRoster"] = DjRoster,
 		["./DjSwapRoute"] = DjSwapRoute,
 		["./DjSwaps"] = DjSwaps,
-		["./DjSwapWalk"] = DjSwapWalk,
 		["./ClubLifeNames"] = ClubLifeNames,
 		["./ClubLifeSpeech"] = Speech,
 		["./ClubLifeVenue"] = ClubLifeVenue,
@@ -1002,7 +1127,7 @@ local function idsOf(names: { string }, anim: { [string]: number }): { [string]:
 	for _, name in names do
 		local id = anim[name]
 		check(id ~= nil and id ~= 0, name .. " has an animation id in Kit.ClubLife.Anim")
-		out["rbxassetid://" .. id] = true
+		out[ASSET .. id] = true
 	end
 	return out
 end
@@ -1283,7 +1408,7 @@ test("a drop's move plays once at Action2 over the hype DJs' looped act, on the 
 	h.tick()
 	eq(#npc.animator.tracks, loaded + 1, "one track loaded for the move")
 	local drop = npc.animator.tracks[loaded + 1]
-	eq(drop.id, "rbxassetid://" .. CL.Anim[DROP_MOVE], "the venue's drop move")
+	eq(drop.id, ASSET .. CL.Anim[DROP_MOVE], "the venue's drop move")
 	eq(drop.Priority, action2(h), "at Action2")
 	eq(drop.Looped, false, "not looped")
 	eq(drop.isPlaying, true, "playing")
@@ -1527,9 +1652,9 @@ test("the DJs on stage dance distinct moves, and a DJ swapped in takes one none 
 	end
 end)
 
--- whether the body's on its spot still, as it spawned
+-- whether the body has left from: set off it, or on a walk under way (its Path legs, which the clients move it along)
 local function moved(h: any, npc: any, from: any): boolean
-	return (npc.root.Position - from).Magnitude > h.NpcBody.rootHeight(npc) / 4
+	return npc.fakeWalk ~= nil or (npc.root.Position - from).Magnitude > h.NpcBody.rootHeight(npc) / 4
 end
 
 test("a swap: the DJ coming sets off before the change, the DJ going at it, the door held and let go", function()
