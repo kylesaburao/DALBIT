@@ -31,8 +31,10 @@ local SkyCarPilotRemote = require("./SkyCarPilotRemote")
 local SkyCarPilotRules = require("./SkyCarPilotRules")
 
 export type Phase = "Rest" | "Summoning" | "Sending" | "Sent" | "Refused"
-export type Press = "Summon" | "SendAway" | "GetVip"
-export type Effect = "Summon" | "SendAway" | "GetVip"
+-- a press and its effect, one of Press's names (Summon, SendAway, GetVip): plain strings, since a literal union exported
+-- beside a table of the same name widens to string across modules
+export type Press = string
+export type Effect = string
 export type Role = "Primary" | "Secondary" | "Robux"
 export type Look = "Rest" | "Unavailable" | "Pending"
 export type Kind = "Button" | "Notice" | "Empty"
@@ -74,7 +76,8 @@ local Phase = table.freeze({
 	Sent = "Sent" :: Phase,
 	Refused = "Refused" :: Phase,
 })
-local Press = table.freeze({ Summon = "Summon" :: Press, SendAway = "SendAway" :: Press, GetVip = "GetVip" :: Press })
+local Press: { Summon: Press, SendAway: Press, GetVip: Press } =
+	table.freeze({ Summon = "Summon", SendAway = "SendAway", GetVip = "GetVip" })
 local Role = table.freeze({ Primary = "Primary" :: Role, Secondary = "Secondary" :: Role, Robux = "Robux" :: Role })
 local Look = table.freeze({ Rest = "Rest" :: Look, Unavailable = "Unavailable" :: Look, Pending = "Pending" :: Look })
 local Kind = table.freeze({ Button = "Button" :: Kind, Notice = "Notice" :: Kind, Empty = "Empty" :: Kind })
