@@ -11,7 +11,7 @@
 -- buttons, by SkyNames.Other's names), makes the kit (PanelUi), the frame (PanelFrame: the disc, the panel, the rail's
 -- column and the pane's), the rail (PanelRail: the categories in PanelLayout.GROUPS, the close button and the build
 -- version at its foot, PanelVersion from this script's folder's BuildVersion value), then each category's page in the
--- pane: TIME (PanelTime), RAIN (PanelRain), DRONES (PanelDrones), BANNER (PanelBanner), MUSIC (PanelMusic), CROWD
+-- pane: TIME (PanelTime), RAIN (PanelRain), DRONES (PanelDrones), SKY CARS (PanelSkyCars: staff send a player's car away), BANNER (PanelBanner), MUSIC (PanelMusic), CROWD
 -- (PanelCrowds: HOUSE's PanelCrowd and each show venue's PanelVenueCrowd), LIGHTS (PanelLights, the club's names from
 -- ReplicatedStorage.DalbitClub), LASERS (PanelLasers), VISIT (PanelVisit) and TELEPORT with the teleport's fade
 -- (PanelTeleport). Pressing a category opens its page in the pane under its title; pressing it again closes the pane,
@@ -52,6 +52,7 @@ local PanelRail = require("./PanelRail")
 local PanelLights = require("./PanelLights")
 local PanelLasers = require("./PanelLasers")
 local PanelBanner = require("./PanelBanner")
+local PanelSkyCars = require("./PanelSkyCars")
 local PanelVisit = require("./PanelVisit")
 local PanelTeleport = require("./PanelTeleport")
 local PanelVersion = require("./PanelVersion")
@@ -107,6 +108,7 @@ local TITLES: { [string]: string } = {
 	[S.Time] = W.Time,
 	[S.Rain] = W.Rain,
 	[S.Drones] = W.Drones,
+	[S.SkyCars] = Kit.SkyCar.Screen.Words.SkyCars,
 	[S.Banner] = W.Banner,
 	[S.Music] = W.Music,
 	[S.Crowd] = W.Crowd,
@@ -187,6 +189,9 @@ local builders: { [string]: (page: Frame) -> PanelUi.Section } = {
 	end,
 	[S.Drones] = function(page: Frame)
 		return PanelDrones.new(ui, page, sync, refresh)
+	end,
+	[S.SkyCars] = function(page: Frame)
+		return PanelSkyCars.new(ui, page, ReplicatedStorage)
 	end,
 	[S.Banner] = function(page: Frame)
 		local made = PanelBanner.new(ui, page, sync, refresh)

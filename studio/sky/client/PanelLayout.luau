@@ -6,7 +6,7 @@
 -- so SkyPanel's parts draw from it and the offline test (studio/sky/tests/panellayout.luau) drives it.
 --   PanelLayout.Section, PanelLayout.Group   the categories' names and the rail groups' names
 --   PanelLayout.GROUPS             the rail: each group's name and its categories, top to bottom (EVERYWHERE: TIME, RAIN,
---                                  DRONES, BANNER; VENUES: MUSIC, CROWD, LIGHTS, LASERS; PEOPLE: VISIT, TELEPORT)
+--                                  DRONES, SKY CARS, BANNER; VENUES: MUSIC, CROWD, LIGHTS, LASERS; PEOPLE: VISIT, TELEPORT)
 --   PanelLayout.toggle(open, pressed) -> string?   the category open after a press on `pressed` with `open` open (nil
 --                                  for none): the pressed one, or none when it was the one open
 --   PanelLayout.venueStart(ids, here) -> number   the venue chip a pane opens on: `here`'s place in ids (the venue the
@@ -90,6 +90,7 @@ PanelLayout.Section = table.freeze({
 	Time = "Time",
 	Rain = "Rain",
 	Drones = "Drones",
+	SkyCars = "SkyCars",
 	Music = "Music",
 	Crowd = "Crowd",
 	Lights = "Lights",
@@ -107,7 +108,7 @@ PanelLayout.Group = table.freeze({
 
 local S, G = PanelLayout.Section, PanelLayout.Group
 PanelLayout.GROUPS = table.freeze({
-	table.freeze({ name = G.Everywhere, sections = table.freeze({ S.Time, S.Rain, S.Drones, S.Banner }) }),
+	table.freeze({ name = G.Everywhere, sections = table.freeze({ S.Time, S.Rain, S.Drones, S.SkyCars, S.Banner }) }),
 	table.freeze({ name = G.Venues, sections = table.freeze({ S.Music, S.Crowd, S.Lights, S.Lasers }) }),
 	table.freeze({ name = G.People, sections = table.freeze({ S.Visit, S.Teleport }) }),
 }) :: { RailGroup }

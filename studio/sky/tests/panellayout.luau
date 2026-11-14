@@ -175,6 +175,7 @@ test("the rail: three groups, every category once, LASERS among the venues", fun
 	eq(seen[S.Lasers], G.Venues, "LASERS among the venues")
 	eq(groups[2].sections[4], S.Lasers, "right after LIGHTS")
 	eq(groups[1].sections[1], S.Time, "TIME first")
+	eq(groups[1].sections[4], S.SkyCars, "SKY CARS right after DRONES")
 	eq(groups[3].sections[2], S.Teleport, "TELEPORT last")
 end)
 
