@@ -231,11 +231,12 @@ test("drive: a refused first event applies nothing; a refused follow-up is heard
 end)
 
 test("goalStat: each goal bumps its Kit.Profile.SkyCounters stat, nothing else bumps", function()
-	local goals: { [string]: string } = SkyCarPilots.Goal
-	for _, kind in goals do
+	for _, goal in SkyCarPilots.Goal do
+		local kind: string = tostring(goal)
 		eq(SkyCarPilotEffects.goalStat(kind, Kit.Profile.SkyCounters), Kit.Profile.SkyCounters[kind], kind)
 	end
-	for _, kind in { SkyCarPilots.Out.Spawn, SkyCarPilots.Out.SetDown, SkyCarPilots.Out.StartCooldown } do
+	local others: { string } = { SkyCarPilots.Out.Spawn, SkyCarPilots.Out.SetDown, SkyCarPilots.Out.StartCooldown }
+	for _, kind in others do
 		eq(SkyCarPilotEffects.goalStat(kind, Kit.Profile.SkyCounters), nil, kind .. " bumps a stat")
 	end
 end)
