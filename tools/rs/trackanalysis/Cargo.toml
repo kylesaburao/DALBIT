@@ -13,5 +13,9 @@ kit = { path = "../kit" }
 # The constants read from the Luau modules that own them (TrackCodec's alphabet and widths, ShowNames' tables).
 regex = { workspace = true }
 
+[dev-dependencies]
+# The bundle tests: the bundle's constants against luau_bundle.py's and kit_source.py's text.
+pysource = { path = "../pysource" }
+
 [lints]
 workspace = true
