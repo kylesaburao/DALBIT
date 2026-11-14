@@ -21,6 +21,8 @@
 --                                          -- it): the Building's floors on Kit.Building, G on the G hall's frame or the
 --                                          -- site's by Kit.Arrival, the Sky Garden on the site's
 --   LifeGeo.floorPoint(p, floor)           -- plan point p on Kit.Lifts floor `floor` (floorWorld), snapped
+--   LifeGeo.PARK_PAGE                      -- the park's page (SkyGateParkPlan) the park's site comes from, or nil
+--                                          -- without it (LifeSkyCar reads its EDGES and JEONGJA_ROUTE)
 --   LifeGeo.SITES                          -- the staff sites (StaffSites.of), frozen: the park's from its page
 --                                          -- (ServerStorage.DalbitContext's PlaceNames.SkyGateParkPlan) when the place
 --                                          -- has it, else none (warned once at load); a page POST or PICKUP outside its
@@ -53,14 +55,18 @@ end
 -- the staff sites, once: the park's from its page in the context folder, found by the build's place names (the one name
 -- of them that table can't give is its own)
 type PlaceNamesT = typeof(require(ServerStorage.DalbitBuild.PlaceNames))
+-- the park's page, its type from its fixed location (never run)
+type ParkPage = typeof(require(ServerStorage.DalbitContext.SkyGateParkPlan))
 local NAMES = table.freeze({ PlaceNames = "PlaceNames", Module = "ModuleScript" })
 local SITES: { StaffSites.Site } = {}
+local PARK_PAGE: ParkPage? = nil
 do
 	local P = require(ServerStorage:WaitForChild(M.DalbitBuild):WaitForChild(NAMES.PlaceNames)) :: PlaceNamesT
 	local context = ServerStorage:FindFirstChild(P.Context)
 	local module = if context ~= nil then context:FindFirstChild(P.SkyGateParkPlan) else nil
 	if context ~= nil and module ~= nil and module:IsA(NAMES.Module) then
-		local page = require(context:WaitForChild(P.SkyGateParkPlan)) :: StaffSites.Page
+		local page = require(context:WaitForChild(P.SkyGateParkPlan)) :: ParkPage
+		PARK_PAGE = page
 		local site, outside = StaffSites.of(Kit.Npc.ParkSite, page, BuildingFrame)
 		for _, name in outside do
 			warn("LifeGeo: the park page's " .. name .. " lies outside its BOX, so it does not read as the park's site")
@@ -151,6 +157,7 @@ LifeGeo.SNAP_ABOVE = SNAP_ABOVE
 LifeGeo.snap = snap
 LifeGeo.floorWorld = floorWorld
 LifeGeo.floorPoint = floorPoint
+LifeGeo.PARK_PAGE = PARK_PAGE
 LifeGeo.SITES = SITES
 LifeGeo.floorAt = floorAt
 LifeGeo.floorNear = floorNear

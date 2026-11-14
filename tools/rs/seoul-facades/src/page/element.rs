@@ -25,6 +25,7 @@ use seoul_core::rows::{AttrValue, ElementWriter, LightSpec, Ref, Stream, attr_nu
 
 use crate::game::RowFlags;
 use crate::game::elements::{ElementModels, Slot, Unwritten, write_models, write_run_model};
+use crate::game::skycar::marks::Marks;
 use crate::names::{ATTR_ELEMENT_ID, ElementId, ElementPart, SHOW_KIND, doors};
 use crate::page::hooks::{GLOW_MODEL, GLOW_MODEL_ROW, Hook, HookValues, SkyGlowHook, TabletPlaceHook};
 use crate::run::error::{Result, RunError};
@@ -96,6 +97,15 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
     let in_lobby = lobby_rows(id, &game.hooks, &models)?;
     let in_heads = heads_rows(id, &game.hooks, &models)?;
     let in_leaves = leaf_models(&mut w, &game.hooks, &models)?;
+    let bores: Vec<(usize, geom::Milli)> = game
+        .hooks
+        .iter()
+        .filter_map(|h| match h {
+            Hook::Marks(m) => Some(m.bores.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
     for (i, row) in game.rows.iter().enumerate() {
         let leaf = in_leaves.iter().find(|(rows, _)| rows.contains(&i));
         let model = match (&in_lobby, &in_heads, leaf) {
@@ -105,7 +115,11 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
             (_, Some((rows, heads)), _) if rows.contains(&i) => heads.clone(),
             _ => models.element.clone(),
         };
-        let at = row.part.write(&mut w, meta, &flags_text(row.flags), model)?;
+        let flags = flags_text(row.flags);
+        let at = match bores.iter().find(|(r, _)| *r == i) {
+            Some((_, inner)) => row.part.write_ring(&mut w, meta, &flags, model, inner.to_f64())?,
+            None => row.part.write(&mut w, meta, &flags, model)?,
+        };
         if let Some(name) = row.name {
             w.name(Ref::Local(at), name)?;
         }
@@ -121,6 +135,7 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
             RunError::Value(format!("{id}: row {i} is past a u32"))
         })?))
     };
+    let mut lights = Vec::with_capacity(game.lights.len());
     for l in &game.lights {
         let spec = LightSpec {
             class: &l.class,
@@ -132,7 +147,7 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
             shadows: l.shadows,
             enabled: l.enabled,
         };
-        w.light(part(l.part)?, &spec)?;
+        lights.push(w.light(part(l.part)?, &spec)?);
     }
     for s in &game.signs {
         w.sign(part(s.part)?, &s.face, &s.text, &s.font, &s.colour, &s.style)?;
@@ -162,6 +177,7 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
                     w.script(glow_model.clone(), SCRIPTS_SKY_GLOW)?;
                 }
             }
+            Hook::Marks(m) => marks(&mut w, m, &part, &lights)?,
             Hook::Heads(_) | Hook::DoorLeaf(_) => {}
         }
     }
@@ -182,7 +198,12 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
 fn lobby_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<Option<(Vec<usize>, Ref)>> {
     let Some(rows) = hooks.iter().find_map(|h| match h {
         Hook::LiftLobby { rows, .. } => Some(rows.clone()),
-        Hook::SkyArtTiles(_) | Hook::Heads(_) | Hook::DoorLeaf(_) | Hook::TabletPlace(_) | Hook::SkyGlow(_) => None,
+        Hook::SkyArtTiles(_)
+        | Hook::Heads(_)
+        | Hook::DoorLeaf(_)
+        | Hook::TabletPlace(_)
+        | Hook::SkyGlow(_)
+        | Hook::Marks(_) => None,
     }) else {
         return Ok(None);
     };
@@ -199,9 +220,12 @@ fn lobby_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<
 fn heads_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<Option<(Vec<usize>, Ref)>> {
     let Some(rows) = hooks.iter().find_map(|h| match h {
         Hook::Heads(rows) => Some(rows.clone()),
-        Hook::SkyArtTiles(_) | Hook::LiftLobby { .. } | Hook::DoorLeaf(_) | Hook::TabletPlace(_) | Hook::SkyGlow(_) => {
-            None
-        }
+        Hook::SkyArtTiles(_)
+        | Hook::LiftLobby { .. }
+        | Hook::DoorLeaf(_)
+        | Hook::TabletPlace(_)
+        | Hook::SkyGlow(_)
+        | Hook::Marks(_) => None,
     }) else {
         return Ok(None);
     };
@@ -253,6 +277,39 @@ fn glow_models(
     Ok(model)
 }
 
+/// Writes a [`Hook::Marks`]: each tagged row's tag, each Attachment on its row with its tags and attributes, and each
+/// marked light's tags and attributes (on the Lights row the writer gave that light, `lights`). The rings' bores are
+/// written with their rows.
+fn marks(w: &mut ElementWriter, m: &Marks, part: &dyn Fn(usize) -> Result<Ref>, lights: &[u32]) -> Result<()> {
+    for (row, tag) in &m.part_tags {
+        w.tag(part(*row)?, tag)?;
+    }
+    for a in &m.attachments {
+        let [x, y, z] = a.offset.map(geom::Milli::to_f64);
+        let at = Ref::Local(w.attach(part(a.row)?, &a.name, geom::Vec3::new(x, y, z))?);
+        for tag in &a.tags {
+            w.attach_tag(at.clone(), tag)?;
+        }
+        for (name, value) in &a.attrs {
+            w.attach_attr(at.clone(), name, value.clone())?;
+        }
+    }
+    for l in &m.lights {
+        let light = Ref::Local(
+            *lights
+                .get(l.light)
+                .ok_or_else(|| RunError::Value(format!("a mark names light {}, past the element's", l.light)))?,
+        );
+        for tag in &l.tags {
+            w.light_tag(light.clone(), tag)?;
+        }
+        for (name, value) in &l.attrs {
+            w.light_attr(light.clone(), name, value.clone())?;
+        }
+    }
+    Ok(())
+}
+
 /// Writes a [`Hook::TabletPlace`]: its TabletPlaces row on the table at its offset, then a TabletSeats row per seat,
 /// each a row of this element.
 fn tablet_place(w: &mut ElementWriter, place: &TabletPlaceHook, part: &dyn Fn(usize) -> Result<Ref>) -> Result<()> {
@@ -261,7 +318,7 @@ fn tablet_place(w: &mut ElementWriter, place: &TabletPlaceHook, part: &dyn Fn(us
         &place.place,
         &place.key,
         &place.title,
-        true,
+        place.tablet,
         place.offset.0.map(geom::Milli::to_f64),
     )?;
     for seat in &place.seats {

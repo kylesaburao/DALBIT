@@ -13,7 +13,10 @@
 --                               face and ring (a role with no face or ring keeps none)
 --   ButtonRoles.filled(tokens) -> boolean     whether a role's face is solid (Primary, SpendMain, RobuxMain): a view's
 --                               main action
--- The house Button (brief 61 item 179; docs/ui-spec/moonlight-hud/components.md section 3): six roles, one height, four
+--   ButtonRoles.keyRole(paint, own) -> text role   a key cap's text role on a face painted `paint`: on a solid face
+--                               the face's own text role (ink on the Led face, the sky car boards' Primary), else `own`
+--                               (the cap's own, Primary); an Unavailable face paints as glass, so it keeps `own`
+-- The house Button (brief 61 item 179; docs/ui-spec/moonlight-hud/components.md section 3): six roles, one height, five
 -- widths.
 --   ButtonRoles.Roles           the six roles a Button takes (HudNames.Role), in components.md's order
 --   ButtonRoles.look(role, main?) -> HudNames.ButtonRole   the look a role draws: Spend and Robux with `main` are filled
@@ -23,7 +26,12 @@
 --                               oneFilled
 --   ButtonRoles.width(width, sizes, wordsPx) -> px   a Button's width (HudNames.Width): Stack the StackWidth, Half the
 --                               stack less RowGap, halved, Row the RowActionWidth, Fit its words' px plus ChipPaddingX
---                               each side and never under ButtonHeight (wordsPx is read for Fit only)
+--                               each side and never under ButtonHeight, Panel the lift-slot Pane's content width
+--                               (sizes.panelWidth) or Fit's where that is wider, the least its Pane gives it (wordsPx is
+--                               read for Fit and Panel only)
+--   ButtonRoles.panelContent(slotWidth, ringWidth, padding) -> px   the lift-slot Pane's content width, a Panel
+--                               Button's least: the slot's width (Kit.Lifts.Hud.Width, its edge line included) less its
+--                               edge line and PanelPadding each side (components.md section 3, "Widths")
 --   ButtonRoles.faceHeight(sizes, compact?) -> px   a Button's face: ButtonHeight, or ButtonCompactHeight when compact
 --                               (inside a SlotPill only, item 179.1); its hit box is ButtonHeight either way
 --   ButtonRoles.RingInside: true, the face's RingWidth ring is drawn inside its edge (components.md section 3
@@ -39,8 +47,10 @@
 --   ButtonRoles.state(state) -> StateLook   a Button's state (HudNames.ButtonState) as paint (the HudNames.State its
 --                               face, ring and words take: Pending paints as Rest), presses (whether a press acts: Rest
 --                               and Lit) and pending (whether the pending pulse runs, after PendingDelay)
---   ButtonRoles.pending(tokens, ink) -> PendingLook   how a role shows pending: outline (a pulsing line inside its edge)
---                               in its ring colour, or `ink` (Kit.Display's InvertInk) over a filled face; a role with no
+--   ButtonRoles.pending(tokens, ink, ringWidth) -> PendingLook   how a role shows pending: outline (a pulsing line
+--                               inside its edge) in its ring colour, or `ink` (Kit.Display's InvertInk) over a filled
+--                               face, inset ringWidth inside the face's edge so it stands inside the face's own ring and
+--                               shows on the fill (components.md section 3 "States", brief 68 item 74); a role with no
 --                               face and no ring (Tertiary) has no outline, its words carry the state
 --   ButtonRoles.Interaction.<i> a pointer on a Button: Idle, Hover, Press (the button's GuiState)
 --   ButtonRoles.interact(tokens, ring, interaction, presses, tints) -> Interact   the tint over a Button's face and
@@ -86,7 +96,7 @@ export type Paint = {
 }
 
 -- a Button's sizes, px at ReferenceHeight (Kit.Display's ButtonHeight, ButtonCompactHeight, StackWidth, RowGap,
--- RowActionWidth and ChipPaddingX)
+-- RowActionWidth and ChipPaddingX, and panelWidth, ButtonRoles.panelContent's)
 export type Sizes = {
 	buttonHeight: number,
 	compactHeight: number,
@@ -94,6 +104,7 @@ export type Sizes = {
 	rowGap: number,
 	rowActionWidth: number,
 	chipPaddingX: number,
+	panelWidth: number,
 }
 
 -- a button of a view, as oneFilled counts it
@@ -177,7 +188,15 @@ function ButtonRoles.width(width: HudNames.Width, sizes: Sizes, wordsPx: number)
 	elseif width == Width.Row then
 		return sizes.rowActionWidth
 	end
-	return math.max(wordsPx + 2 * sizes.chipPaddingX, sizes.buttonHeight)
+	local fit = math.max(wordsPx + 2 * sizes.chipPaddingX, sizes.buttonHeight)
+	if width == Width.Panel then
+		return math.max(sizes.panelWidth, fit)
+	end
+	return fit
+end
+
+function ButtonRoles.panelContent(slotWidth: number, ringWidth: number, padding: number): number
+	return slotWidth - 2 * (ringWidth + padding)
 end
 
 function ButtonRoles.faceHeight(sizes: Sizes, compact: boolean?): number
@@ -222,6 +241,10 @@ function ButtonRoles.filled(t: Tokens): boolean
 	return t.fillTransparency == SOLID
 end
 
+function ButtonRoles.keyRole(p: Paint, own: string): string
+	return if p.fillTransparency == SOLID then p.text else own
+end
+
 function ButtonRoles.oneFilled(roles: { HudNames.ButtonRole }, tokensOf: (HudNames.ButtonRole) -> Tokens): boolean
 	local count = 0
 	for _, role: HudNames.ButtonRole in roles do
@@ -260,14 +283,16 @@ function ButtonRoles.state(state: HudNames.ButtonState): StateLook
 	return look
 end
 
--- how a role shows pending: a pulsing outline in `colour`, or none (its words carry it)
-export type PendingLook = { outline: boolean, colour: Color3 }
+-- how a role shows pending: a pulsing outline in `colour`, `inset` px inside the face's edge, or none (its words
+-- carry it)
+export type PendingLook = { outline: boolean, colour: Color3, inset: number }
 
-function ButtonRoles.pending(t: Tokens, ink: Color3): PendingLook
+function ButtonRoles.pending(t: Tokens, ink: Color3, ringWidth: number): PendingLook
 	local filled = ButtonRoles.filled(t)
 	return {
 		outline = filled or t.ringTransparency < CLEAR,
 		colour = if filled then ink else t.ring,
+		inset = if filled then ringWidth else 0,
 	}
 end
 

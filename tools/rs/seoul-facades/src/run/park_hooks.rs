@@ -77,6 +77,7 @@ pub fn tablet_place(
         place: values.place.clone(),
         key: values.key.clone(),
         title: values.title.clone(),
+        tablet: true,
         seats,
     };
     Ok(Some((element, Hook::TabletPlace(Box::new(hook)))))

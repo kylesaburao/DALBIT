@@ -33,6 +33,16 @@ pub const KEY_TABLET_SEATS: &str = "TabletSeats";
 /// Scripts {model, key}: the allowlisted scripts cloned into a model (SeoulNames.Rows.Key.Scripts). Rust only (the
 /// Python pages never write it).
 pub const KEY_SCRIPTS: &str = "Scripts";
+/// RingBores {part, inner}: a ring part's bore, its inner diameter ([`SHAPE_RING`]). Rust only.
+pub const KEY_RING_BORES: &str = "RingBores";
+/// AttachTags {attachment, tag}: a tag on an Attachments row's Attachment. Rust only.
+pub const KEY_ATTACH_TAGS: &str = "AttachTags";
+/// AttachAttrs {attachment, name, value}: an attribute on an Attachments row's Attachment. Rust only.
+pub const KEY_ATTACH_ATTRS: &str = "AttachAttrs";
+/// LightTags {light, tag}: a tag on a Lights row's Light. Rust only.
+pub const KEY_LIGHT_TAGS: &str = "LightTags";
+/// LightAttrs {light, name, value}: an attribute on a Lights row's Light. Rust only.
+pub const KEY_LIGHT_ATTRS: &str = "LightAttrs";
 /// `KEY_MODEL_ATTRS`: encoded only, a Models row's attrs.
 pub const KEY_MODEL_ATTRS: &str = "ModelAttrs";
 /// `KEY_MODEL_TAGS`: encoded only, a Models row's tags.
@@ -41,7 +51,7 @@ pub const KEY_MODEL_TAGS: &str = "ModelTags";
 pub const KEY_STRINGS: &str = "Strings";
 
 /// `ENCODED_KEYS`: the encoded keys in the order `tables()` writes them (Strings after them).
-pub const ENCODED_KEYS: [&str; 18] = [
+pub const ENCODED_KEYS: [&str; 23] = [
     KEY_MODELS,
     KEY_MODEL_ATTRS,
     KEY_MODEL_TAGS,
@@ -60,6 +70,11 @@ pub const ENCODED_KEYS: [&str; 18] = [
     KEY_TABLET_PLACES,
     KEY_TABLET_SEATS,
     KEY_SCRIPTS,
+    KEY_RING_BORES,
+    KEY_ATTACH_TAGS,
+    KEY_ATTACH_ATTRS,
+    KEY_LIGHT_TAGS,
+    KEY_LIGHT_ATTRS,
 ];
 
 /// The encoded Models columns (`COLUMNS[KEY_MODELS]`), every row's; [`MODEL_COLUMN_LEVEL_OF_DETAIL`] may follow.
@@ -94,8 +109,11 @@ pub const SHAPE_WEDGE: &str = "wedge";
 pub const SHAPE_CYL: &str = "cyl";
 /// `SHAPE_BALL`.
 pub const SHAPE_BALL: &str = "ball";
-/// `SHAPES`.
-pub const SHAPES: [&str; 4] = [SHAPE_BOX, SHAPE_WEDGE, SHAPE_CYL, SHAPE_BALL];
+/// A ring: a cylinder along local x (as [`SHAPE_CYL`]: sx its length, its outer diameter min(sy, sz)) less a coaxial
+/// bore, the inner diameter its one RingBores row gives ([`KEY_RING_BORES`]); built as one union. Rust only.
+pub const SHAPE_RING: &str = "ring";
+/// `SHAPES`, with [`SHAPE_RING`].
+pub const SHAPES: [&str; 5] = [SHAPE_BOX, SHAPE_WEDGE, SHAPE_CYL, SHAPE_BALL, SHAPE_RING];
 
 /// `FLAG_DECOR`: no collide, no touch.
 pub const FLAG_DECOR: char = 'd';

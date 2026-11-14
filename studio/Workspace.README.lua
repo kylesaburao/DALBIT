@@ -3320,15 +3320,40 @@ like ECLIPSE LIFE's, not building geometry.
         chat bubble: the host's greeting, and every line said through
         DalbitNpcs.StaffSpeech from StaffLines' table, rate-limited
         per speaker and per floor by Kit.Npc.Speech).
-  Workspace.DalbitHouse            the customers and the 23 staff, scaled
+  Workspace.DalbitHouse            the customers and the roster's 27
+        staff (the sky car bay's host and bartender only where the bay's
+        posts are built), scaled
         1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
         47 customers, one fewer per player, at least 16; parties of 1-6
         come and go by lift and take a whole table, keeping tables free
-        for players. A party picks its table on arrival in its venue;
+        for players. Now and then (Kit.Npc.SkyCar ArriveShare and
+        LeaveShare, about one in five) a party comes or goes by sky car
+        instead (brief 68 (b); LifeSkyCar, SkyCarPartyRules): an arriving
+        HWA party is made at the park's door point on SKY GATE's park
+        staff site (inside the guard nearest the Sky Garden's bay, its
+        walks Kit.Npc.SkyCar.KeepOut clear of the tea attendant's route),
+        walks to the car's board points, flies to MOONLIGHT's bay, steps
+        out at the exit points and walks to the bay desk's greeting
+        spot, where the bay host bows; a leaving party on the main floor
+        walks to the bay instead of the lift hall, flies out and is
+        removed at the park's door point. While both bays are built and a
+        car is free; players come first (no car booked, the lift). A car
+        not leaving within BoardLimit (or refused) sends the party to the
+        lift; past RideLimit the trip is finished and the guests go on
+        from the far bay; an arriving car party's deadline is
+        Kit.Npc.SkyCar.ArriveLimit. A party picks its table on arrival in its venue;
         one whose table is taken while it walks there (a player sits at
         it, or reserves it) picks another free table, or moves on when
         none is free (brief 29 answer 7). The host bows to HWA parties and to players leaving
-        the main lift core, with "어서 오세요" over "Welcome to MOONLIGHT".
+        the main lift core, with "어서 오세요" over "Welcome to MOONLIGHT";
+        the sky car bay's host (Kit.Npc.Staff SkyCarHost, the host's look)
+        bows to the car's parties at its post. Each sky car bay posts one
+        host and one bartender at the Attachments tagged
+        Kit.SkyCar.Names.PostTag with their Bay and Role (another bay's
+        wearing the same uniforms); the bartender of bay
+        Kit.SkyCar.Bar.Bay (SkyCarBartender) works the bay bar's lane,
+        Bar:SkyBar, and CHECK and tidying at SkyBar. With no post, nobody
+        is posted there.
         Servers take orders and bills on a tablet, carry trays from the
         kitchen pass or the lower service lift, and visit a player who
         sits at a free table. Club guests dance and sit among the dancers.
@@ -3643,30 +3668,47 @@ like ECLIPSE LIFE's, not building geometry.
         tests/run.sh and studio/club/tests/glasshold.luau, the places and
         their seats, the towers' clearance and where a drink lays at
         the bars' booth and banquette seats in build_mock_test.
-  Host desk (brief 29; 6c-design 32-33; HostDesk, HostRules, Kit.Party)
+  Host desk (brief 29, brief 68 (a); 6c-design 32-33; HostDesk, HostDesks,
+  HostRooms, HostCalls, HostRules, Kit.Party)
         A player hold: a table held for players is claimed in Claims by an
         owner HostRules marks as one; NPC parties (and celebrities,
         through Seating.choose) skip its table, every player's Sit still
         shows on it; nobody sitting there, it counts as free for the seat
         reserve (SeatGroups.view's kept seats), so a reservation never
         uses up a zone's free tables nor sends an NPC party home.
-        TABLE FOR N: players at the desk (within DeskReach of the
-        reservation tablet, where HostDesk puts the tagged Attachment
-        HostDeskPoint) who share a Roblox party (Player.PartyId) or are
+        Desks (Kit.Party.Desks): the main desk (Desks.Main, the default
+        wherever a desk is optional) is the reservation tablet; every
+        Attachment tagged Desks.Tag in the Workspace whose attribute
+        Desks.KeyAttribute is a string key is another desk (the sky
+        car's bay stand: Desks.SkyCar, led by the bay's host). HostDesks puts a tagged
+        Attachment HostDeskPoint with its DESK prompt at each (on the
+        tablet; beside each site, moved and gone with it), and
+        HostDesks.at says which desk a player stands at. Grouping, offers
+        and the lead run per desk, one leader per desk; rooms, holds,
+        JOIN MY TABLE, the picker (a player host's tablet takes every
+        desk's requests, and its HOST panel does not show which desk
+        asked), the VIP host's bound (HostDesk.vipBound) and the trail
+        are the house's, the same from every desk. A desk key no desk
+        has is warned once (its parties are sent, not led); of two
+        sites with one key, the first by full name is the desk.
+        TABLE FOR N: players at one desk (within DeskReach of its point,
+        on its floor) who share a Roblox party (Player.PartyId) or are
         friends (Player:IsFriendsWith, cached) reaching it within Window
-        (20 s) of each other are a group; each member's client
-        (ReplicatedStorage.DalbitNpcs.PartyHud) shows TABLE FOR N there
-        on F (gamepad Y), beside the tablet's DESK prompt on E. A press
-        asks for a table (HostDesk.request). With no player host's picker
+        (20 s) of each other are a group, never across desks; each
+        member's client (ReplicatedStorage.DalbitNpcs.PartyHud) shows
+        TABLE FOR N there on F (gamepad Y), beside the desk's DESK prompt
+        on E. A press asks for a table at that desk
+        (HostDesk.request(players, desk)). With no player host's picker
         set (HostDesk.setPicker, builder5's 6c2) the NPC host takes it at
         once: the best-fitting free grill table (HostDesk.freeTables:
         every seat unoccupied and unclaimed, no player's place held
         there, fewest spare seats) is held for the party (HostDesk.assign)
         and each member counts at it before sitting (Setting.lead, the
-        Player attribute LedTable); a table on the host's floor, the host
-        leads them to (to the first seat's approach, LeadPause there, back
-        to its post; no bow while away), one on the other floor they walk
-        to; either way their clients mark it YOUR TABLE (LabelLift over
+        Player attribute LedTable); a table on the desk's floor, that
+        desk's host (HostDesk.setLeader(fn, desk); Life's host at the main
+        desk) leads them to (to the first seat's approach, LeadPause
+        there, back to its post; no bow while away), one on another
+        floor, or from a desk with no leader, they walk to; either way their clients mark it YOUR TABLE (LabelLift over
         the table top, always on top) until their place is there. A request waits RequestTimeout (180 s) for a table, then
         is dropped (a player host's picker or not). The hold judges each
         member alone: one who left, sat elsewhere, finished their place
@@ -3675,9 +3717,10 @@ like ECLIPSE LIFE's, not building geometry.
         member still walking keeps the table after another paid. A party
         that includes a room's booker may be led to that room. While a picker is set
         requests wait for the player host's tablet; setPicker(nil) hands
-        them all to the NPC host. The desk tablet's prompt opens
+        them all to the NPC host. Each desk's DESK prompt opens
         HostDesk.openHost for a player host (HostDesk.isHost), else the
-        DESK panel.
+        DESK panel, which closes when the player walks off the nearest
+        desk point.
         A bench slide passes over or onto player-held seats too.
         JOIN MY TABLE: the MENU panel's JOIN chip (beside CHECK at grill
         and trench tables, while ReplicatedStorage.DalbitFood.PartyClient
@@ -3690,14 +3733,14 @@ like ECLIPSE LIFE's, not building geometry.
         (refused while waiting or held for, or with a place anywhere),
         while the inviter still sits there, holds a free chair of the
         table for them, counts the table as theirs, marks it YOUR SEAT on
-        their client, and the host leads them when they stand at the desk.
+        their client, and the host of the desk they stand at leads them.
         Private rooms: the DESK panel (DeskPanel, an edge panel centred on
         the right as MENU, no close button) lists ROOM 1 to ROOM 4 (the
         north rooms) and the SOBAN ROOM (west room 2), each with a door
         glyph, FREE, BOOKED or BOOKED | YOU, and a row action: BOOK, RELEASE
         (lit) on the player's own, BOOK unavailable on another player's
         room or while the player holds one; one booking per player, booked
-        at the desk.
+        at any desk, and the same room from every desk.
         A booking holds every seat of the room's grill tables (a player
         hold; seats an NPC party still sits in become the booking's as it
         leaves), writes the booker's name on the room's brass door plates
@@ -3705,7 +3748,7 @@ like ECLIPSE LIFE's, not building geometry.
         line in LabelFont at SIGN_LINE, SIGN_MARGIN in, a long name shrunk
         to DOOR_PLATE_MIN_LINE then cut, no ellipsis; every plate of the
         room, washed by the host desk wordmark's washer while booked;
-        no plate, no name) and lights
+        no plate, no name; HostRooms) and lights
         its screens warm (LS12's occupancy glow: Kit.Light.CaseGlow on
         each ScreenFabric and LeafFabric part, toward the corridor). It
         lasts while the booker is in the server, until RELEASE or they
@@ -3731,7 +3774,7 @@ like ECLIPSE LIFE's, not building geometry.
         ReplicatedStorage.DalbitFood.Rooms carries each room's booker
         (name, and <id>By their UserId). The command bar's bridge:
         ServerStorage.DalbitHost.HostCall (Invoke(name, ...), HostDesk.
-        CALLS). The remote: ReplicatedStorage.DalbitFood.Remotes.Party.
+        CALLS, HostCalls' calls). The remote: ReplicatedStorage.DalbitFood.Remotes.Party.
 
 
 15. UI AND BRAND
@@ -4417,6 +4460,9 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                 Palette through Kit.
      Snapshot   one sorted line per part, light and audio instance, with a
                 checksum: proves two builds identical (docs/TOOLING.md).
+     SkyCarRecipes  the accepted Lens sky car's recipes (brief 68 item 76):
+                docs/detail-notes/68/sky-car-lens-recipes.json carried
+                verbatim as one string; never edited by hand.
      Build      Build.building(root) builds, in order: the shell plus the
                 slice's interior, one folder per system in Build.SYSTEMS
                 (Build.system(root, name) builds one); the fit-out, one zone
@@ -4541,6 +4587,14 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   rooms, fit, lobbyPieces, capRuns, runs, stallPanels
        Architecture  the main floor's I2-I6, I9, I10, inlays and mats
                   (main), every piece first as plain data (plan)
+       SkyCar     the sky car's template (brief 68), outside Build.building:
+                  SkyCar.template(parent) builds the accepted Lens car from
+                  SkyCarRecipes at edit time into ServerStorage, named
+                  Kit.SkyCar.Names.Template, each element stamped with its
+                  Fingerprint, each rig a Model carrying its Rig* attributes
+                  by SkyCarNames' sign rule; the runtime
+                  (ServerScriptService.DalbitSkyCar.SkyCarBuild) clones it
+                  per Home pad (docs/detail-notes/68/runtime.md "The cars")
        Props      tableware, cookware, food, bottles, tumblers, shakers,
                   books, menus, DJ gear, a grill table's setting, and
                   ECLIPSE's bottle service, champagne, spirits, sparklers,
@@ -6255,7 +6309,8 @@ Hidden        Every ScreenGui and BillboardGui in PlayerGui that was on
               YOUR TABLE, the seat labels), but its own and Keep's
               (TeleportFade, clear but for a fade; TouchGui, whose
               thumbstick flies the camera on a phone), and every core UI
-              type; the proximity prompts (ProximityPromptService). One
+              type; the proximity prompts (through PromptGate, the one writer of
+              ProximityPromptService.Enabled, holding its PhotoMode reason). One
               added or turned on by its owner meanwhile is turned off
               again (its Enabled's signal) and counted with them; one that
               leaves PlayerGui is dropped. SurfaceGuis in PlayerGui and
@@ -7315,9 +7370,27 @@ Edges         UpdraftRules.edges, from Kit.Detail, SKY GATE's park page
               GUARD.top high on a GUARD.shoe-deep shoe, open up to the visit
               box's top (BOX.z1), sparing nothing, and where the DECK reaches
               the guard its span a step DECK.rise up. With no park page the
-              server warns and the park has no edges. Not fall edges: the
-              portal's ends (inside the ring), the lower floor under the
-              portal (glazed: Facade.lowerLines' LowerSouthPortal and
+              server warns and the park has no edges. Stand boxes (brief 68
+              (c), UpdraftStand): every BasePart tagged Kit.Updraft.StandTag
+              is a box of extra standing ground past a guard (a sky car bay's
+              deck, its walkable top inside its own glass guard), upright,
+              read once at server start and taken into each owner's terms
+              through its frame. It joins the Spared list of every edge whose
+              band or net its footprint meets (out to NetOut and NetOut past
+              its ends; a ring entry's runs share one list),
+              as its footprint along its own axes (the spared box's ux and
+              uy), from its bottom up to that edge's ceiling; and its four
+              faces are fall edges of its owner (the first of
+              UpdraftRules.StandOwners, Building then park, whose edges it
+              meets), each on its face, its floor the box's top, its guard
+              StandGuard high (the house balustrade's), open up to StandHead
+              over it, its hub the box's centre. A face catches only where its
+              owner's other edges already have the root outside their guards,
+              so the side that meets a lobby or a park's gate never catches.
+              A box that meets no edge, or more than one owner's, is warned.
+              With none, the edges are as without the feature. Not fall
+              edges: the portal's ends (inside the ring), the lower floor
+              under the portal (glazed: Facade.lowerLines' LowerSouthPortal and
               LowerNorthPortal), the stair void (it lands on the lower floor),
               the lift shafts (section 22, Void net), the district's deck and
               sunken market (guarded; a fall lands on the street).
@@ -7343,6 +7416,13 @@ Zones         In an edge's terms (along it, out past its guard's centre line,
               plan terms, as are the net's bottom and the carry's and the
               set-down's points and facing, brought back to the world through
               the same frame (BuildingFrame).
+Riders        A player whose Humanoid.SeatPart carries one of
+              Kit.Updraft.ExemptSeatTags (a sky car's seat,
+              Kit.SkyCar.Names.SeatTag; UpdraftRules.exempt) is never caught,
+              carried, netted or set down at any edge: the cars fly out past
+              GUST's ring and the park's guards. The client lets go of any
+              carry its rider is in; the server's scan skips the rider and
+              clears its record.
 Carry         The client script ReplicatedStorage.DalbitPlayer.Updraft carries
               its own player (the client owns its character): a root entering
               a band starts the carry (UpdraftRules.carry), a LinearVelocity
@@ -7405,8 +7485,9 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               (ReplicatedStorage.DalbitShared.Kit). The server publishes
               ReplicatedStorage.DalbitPlayer.UpdraftConfig
               (Kit.Updraft.Config): NetBottom, one Configuration per edge with
-              its fields, Live and a Configuration per spared box, and the
-              Folder Frames (UpdraftNames.Instance.Frames) with a
+              its fields (stand on a stand box's face), Live and a
+              Configuration per spared box (ux and uy where it has an axis),
+              and the Folder Frames (UpdraftNames.Instance.Frames) with a
               Configuration per owner, named by its UpdraftRules.Owner key,
               holding its frame (DalbitShared.FrameAttributes). Offline tests:
               studio/player/tests/updraft.sh (the edges, the zones, nothing
@@ -7415,8 +7496,12 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               chamfers and the park, the sound's envelope, the streaks, a
               client's Direct request and its limiter),
               studio/player/tests/updraft_ring.luau (the ring's runs and their
-              sectors) and studio/player/tests/updraft_owner.luau (OwnerPark
-              is a path the Seoul build makes).
+              sectors), studio/player/tests/updraft_owner.luau (OwnerPark
+              is a path the Seoul build makes) and
+              studio/player/tests/updraft_skycar.luau (a rider exempt; a stand
+              box spared by the ring, on a turned building frame too, and by
+              the park; its faces catching past it, never inside the rail or
+              the park).
 Build         The guards are the built ones: GUST's band rail (the Towers'
               Seoul build) and the park's guards. The zones are script-made,
               with no parts.

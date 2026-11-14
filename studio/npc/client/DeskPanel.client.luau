@@ -3,9 +3,9 @@
 -- drawn to the HUD spec's host desk panel (docs/ui-spec/moonlight-hud/docs/panels/13-party-and-desk.md) with the shared
 -- HUD components (HudChips, HudIcons, HudLines; docs/detail-notes/36/hud-components.md). The server's Verbs.Desk, sent when a player who is not the player host presses the desk tablet's DESK
 -- prompt (HostDesk), opens it, and again closes it; it also closes when the player walks off: as it opens, where the
--- player is already past the prompt's reach (PromptDistance + PromptReach from the desk point, or no body or desk), and
--- while it is open, when the DESK prompt (Kit.Party.DeskPrompt, in the desk point) hides on this client, past its
--- MaxActivationDistance (PromptDistance) or with every prompt off (photo mode); and when another edge panel
+-- player is already past the prompt's reach (PromptDistance + PromptReach from the nearest desk point, or no body or
+-- desk), and while it is open, when the DESK prompt (Kit.Party.DeskPrompt, in that desk point) hides on this client,
+-- past its MaxActivationDistance (PromptDistance) or with every prompt off (photo mode); and when another edge panel
 -- opens (EdgeSlot.panel under Kit.Party.EdgeSelf: one panel at a time, so it has no close button). It stands where the
 -- MENU panel does: centred on the right, clear of the column of edge discs (SettingsRules.panel). While it shows, its
 -- plate's box is published for the HUD that keeps clear of it (EdgeBox.publish under EdgeBox.name(Kit.Display.
@@ -235,14 +235,21 @@ session:add(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCam
 watchCamera()
 
 -- ---------------------------------------------------------------- open and close
--- the desk point (HostDesk's tagged Attachment)
+-- the desk point nearest the player (HostDesks' tagged Attachments, one per desk; with no body, the first)
 local function deskPoint(): Attachment?
+	local character = player.Character
+	local root = if character ~= nil then character.PrimaryPart else nil
+	local best: Attachment?, bestDistance = nil, math.huge
 	for _, at in CollectionService:GetTagged(P.DeskTag) do
 		if at:IsA(CLASS.Attachment) and at:IsDescendantOf(workspace) then
-			return at :: Attachment
+			local point = at :: Attachment
+			local distance = if root ~= nil then (root.Position - point.WorldPosition).Magnitude else 0
+			if distance < bestDistance then
+				best, bestDistance = point, distance
+			end
 		end
 	end
-	return nil
+	return best
 end
 -- whether the player is past the prompt's reach of the desk point (or has no body, or there is no desk)
 local function walkedOff(at: Attachment?): boolean

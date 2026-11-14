@@ -725,6 +725,7 @@ fn on_nothing_of_the_windows_stands_in_js_band() {
         fixed: &fixed,
         stops: &[],
         coplanar: g.coplanar,
+        gate: None,
     };
     let windows = window_detail(&inputs).unwrap();
     assert!(!windows.parts.is_empty(), "GUST has window detail");

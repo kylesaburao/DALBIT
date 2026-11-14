@@ -35,18 +35,23 @@
 --                                    the prompt's UIOffset px at its size in px (shares of the size); 0 on a 0 side
 --   HousePromptRules.keyCap(textW, capSize, padX) -> (w, h): a key cap's box: its words `padX` in from each side, at
 --                                    least `capSize` square (HudChips.key)
+--   HousePromptRules.padLeft(isKey, gap, padX) -> px: the pill's left padding before its cap: `gap` (RowGap) before a
+--                                    key cap, which stands concentric in the round end; `padX` (PillLargePaddingX)
+--                                    before a word (the touch word), as the words stand from the right end (brief 68
+--                                    item 74)
 --   HousePromptRules.size(parts: Parts) -> (w, h): the pill's px size at the HUD scale, from its parts' unscaled px
---                                    sizes: `gap` (RowGap) in on the left, top and bottom and `padRight`
---                                    (PillLargePaddingX) on the right round a row of the cap, `gap`, then a column
---                                    of the action over the sub-line `unit` apart (no sub-line when its size is nil);
---                                    both sides times `scale`, rounded up to whole px
+--                                    sizes: `padLeft` (HousePromptRules.padLeft's) in on the left, `gap` (RowGap) on
+--                                    the top and bottom and `padRight` (PillLargePaddingX) on the right round a row of
+--                                    the cap, `gap`, then a column of the action over the sub-line `unit` apart (no
+--                                    sub-line when its size is nil); both sides times `scale`, rounded up to whole px
 --   HousePromptRules.settled(w, h) -> boolean: whether a measured size is laid out (both sides above 0); a 0 read
 --                                    (a new billboard before its first layout) is not
 --   HousePromptRules.endsHold(same, heldMouse, endedMouse) -> boolean: whether an input ending anywhere on the screen
 --                                    ends the pill's hold: the very input that began it (`same`, a touch), or the
 --                                    primary mouse button when the hold began with it (both `heldMouse` and
 --                                    `endedMouse`), as HudInputs' drag ends
--- Types: Input, Parent, Reason, Parts ({ capW, capH, actionW, actionH, subW?, subH?, gap, padRight, unit, scale }).
+-- Types: Input, Parent, Reason, Parts ({ capW, capH, actionW, actionH, subW?, subH?, padLeft, gap, padRight, unit,
+-- scale }).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HousePromptRules. Mirror of studio/player/client/HousePromptRules.luau
 -- in the project folder.
 
@@ -61,6 +66,7 @@ export type Parts = {
 	actionH: number,
 	subW: number?,
 	subH: number?,
+	padLeft: number,
 	gap: number,
 	padRight: number,
 	unit: number,
@@ -155,13 +161,17 @@ function HousePromptRules.keyCap(textW: number, capSize: number, padX: number): 
 	return math.max(capSize, textW + 2 * padX), capSize
 end
 
+function HousePromptRules.padLeft(isKey: boolean, gap: number, padX: number): number
+	return if isKey then gap else padX
+end
+
 function HousePromptRules.size(parts: Parts): (number, number)
 	local columnW, columnH = parts.actionW, parts.actionH
 	if parts.subW ~= nil and parts.subH ~= nil then
 		columnW = math.max(columnW, parts.subW)
 		columnH += parts.unit + parts.subH
 	end
-	local w = parts.gap + parts.capW + parts.gap + columnW + parts.padRight
+	local w = parts.padLeft + parts.capW + parts.gap + columnW + parts.padRight
 	local h = parts.gap + math.max(parts.capH, columnH) + parts.gap
 	return math.ceil(w * parts.scale), math.ceil(h * parts.scale)
 end

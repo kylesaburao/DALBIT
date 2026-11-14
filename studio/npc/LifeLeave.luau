@@ -8,7 +8,7 @@
 -- stragglers let that car go and call the next (LiftWait at most, LiftTries calls in all). Before the gather, while the
 -- hall has too few free spots for it, the party stays where it is (WaitHold, Kit.Npc.Waiting.Hold at most). The party
 -- carries holdFrom, leaveFloor, waitCar, gatherAt, lateGuests, calling, depart (its ticket), missed, missedAt, liftCalls,
--- boarding.
+-- boarding. A party the sky car takes (LifeSkyCar.leaveStep) walks to MOONLIGHT's bay instead and flies out.
 --
 --   LifeLeave.leaveStep(p, now)  -- the Leave state's step (a club party regroups first: LifeSeek.regroupStep); each pass
 --                                -- the party may hear its goodbye (LifeSpeech.farewellStep)
@@ -31,6 +31,7 @@ local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
 local LifeParties = require(DalbitNpcs.LifeParties) :: any
 local LifeSeek = require(DalbitNpcs.LifeSeek) :: any
 local LifeSpeech = require(DalbitNpcs.LifeSpeech) :: any
+local LifeSkyCar = require("./LifeSkyCar")
 local WaitHold = require("./WaitHold")
 
 local Kit, Machine = D.Kit, D.Machine
@@ -337,7 +338,7 @@ end
 -- (LiftWait at most), LiftTries calls in all
 local function leaveStep(p: Party, now: number)
 	LifeSpeech.farewellStep(p) -- a staff member near says goodbye, once
-	if not p.entered or regroupStep(p, now) then
+	if not p.entered or regroupStep(p, now) or LifeSkyCar.leaveStep(p, now) then
 		return
 	end
 	if #p.members == 0 and not p.calling and not p.depart then

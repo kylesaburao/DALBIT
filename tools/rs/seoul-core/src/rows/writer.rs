@@ -242,8 +242,47 @@ impl ElementWriter {
         count_u32(self.rows.meta.len())
     }
 
-    /// `box`, `wedge`, `cyl` or `ball`: a Parts row; returns its local index.
+    /// `box`, `wedge`, `cyl` or `ball`: a Parts row; returns its local index. A ring is written with its bore by
+    /// [`ElementWriter::ring`].
     pub fn part(&mut self, spec: &PartSpec<'_>) -> Result<u32> {
+        if spec.shape == Shape::Ring {
+            return Err(row_error(
+                spec.shape.name(),
+                "a ring is written with its bore by ring()",
+            ));
+        }
+        self.any_part(spec)
+    }
+
+    /// `ring(spec, inner)`: a Parts row of shape `ring` and its RingBores row, the bore `inner` across, coaxial with
+    /// the part's local x; returns the part's local index. The bore must be positive and narrower than the ring's
+    /// outer diameter, min(sy, sz), on the lattice.
+    pub fn ring(&mut self, spec: &PartSpec<'_>, inner: f64) -> Result<u32> {
+        let what = "ring";
+        if spec.shape != Shape::Ring {
+            return Err(row_error(
+                what,
+                format!("the shape must be ring, got {}", spec.shape.name()),
+            ));
+        }
+        let bore = num(what, "inner", inner)?;
+        let outer = num(what, "a size", spec.size.y.min(spec.size.z))?;
+        if bore.0 <= 0 || bore >= outer {
+            return Err(row_error(
+                what,
+                format!(
+                    "the bore must be positive and under the outer diameter {}, got {inner}",
+                    outer.to_f64()
+                ),
+            ));
+        }
+        let at = self.any_part(spec)?;
+        self.add(RowKey::RingBores, vec![Cell::Ref(Ref::Local(at)), Cell::Num(bore)])?;
+        Ok(at)
+    }
+
+    /// A Parts row of any shape.
+    fn any_part(&mut self, spec: &PartSpec<'_>) -> Result<u32> {
         let what = spec.shape.name();
         let c = [spec.centre.x, spec.centre.y, spec.centre.z];
         let s = [spec.size.x, spec.size.y, spec.size.z];
@@ -309,6 +348,7 @@ impl ElementWriter {
                     crate::rows::schema::Target::Model => self.rows.models.len(),
                     crate::rows::schema::Target::Attachment => self.rows.rows(RowKey::Attachments).len(),
                     crate::rows::schema::Target::TabletPlace => self.rows.rows(RowKey::TabletPlaces).len(),
+                    crate::rows::schema::Target::Light => self.rows.rows(RowKey::Lights).len(),
                 };
                 Self::check_ref(what, r, len, false)?;
             }
@@ -375,6 +415,36 @@ impl ElementWriter {
             Cell::Num(num(what, "oz", offset.z)?),
         ];
         self.add(RowKey::Attachments, row)
+    }
+
+    /// `attach_tag(attachment, tag)`: a tag on an Attachments row's Attachment.
+    pub fn attach_tag(&mut self, attachment: Ref, tag: &str) -> Result<u32> {
+        let tag = text("attach_tag", "tag", tag)?;
+        self.add(RowKey::AttachTags, vec![Cell::Ref(attachment), Cell::Str(tag)])
+    }
+
+    /// `attach_attr(attachment, name, value)`: an attribute on an Attachments row's Attachment.
+    pub fn attach_attr(&mut self, attachment: Ref, name: &str, value: AttrValue) -> Result<u32> {
+        let name = text("attach_attr", "name", name)?;
+        self.add(
+            RowKey::AttachAttrs,
+            vec![Cell::Ref(attachment), Cell::Str(name), Cell::Attr(value)],
+        )
+    }
+
+    /// `light_tag(light, tag)`: a tag on a Lights row's Light.
+    pub fn light_tag(&mut self, light: Ref, tag: &str) -> Result<u32> {
+        let tag = text("light_tag", "tag", tag)?;
+        self.add(RowKey::LightTags, vec![Cell::Ref(light), Cell::Str(tag)])
+    }
+
+    /// `light_attr(light, name, value)`: an attribute on a Lights row's Light.
+    pub fn light_attr(&mut self, light: Ref, name: &str, value: AttrValue) -> Result<u32> {
+        let name = text("light_attr", "name", name)?;
+        self.add(
+            RowKey::LightAttrs,
+            vec![Cell::Ref(light), Cell::Str(name), Cell::Attr(value)],
+        )
     }
 
     /// `emitter(part, kind, enabled)`.

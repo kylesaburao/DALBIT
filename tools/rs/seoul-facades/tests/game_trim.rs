@@ -363,6 +363,7 @@ fn check_detail_rows(t: &Tower, place: &Placement, map: &ElementMap, coplanar: C
         fixed: &fixed,
         stops: &[],
         coplanar,
+        gate: None,
     };
     let parts = vec![
         part([1, 2, 3], Vec3::new(0.0, 0.0, 11.0), [2.0, 2.0, 2.0], Some(NAME)),

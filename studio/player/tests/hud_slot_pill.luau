@@ -65,6 +65,7 @@ local BUTTON: ButtonRoles.Sizes = {
 	rowGap = D.RowGap,
 	rowActionWidth = D.RowActionWidth,
 	chipPaddingX = D.ChipPaddingX,
+	panelWidth = ButtonRoles.panelContent(Kit.Lifts.Hud.Width, D.RingWidth, D.PanelPadding),
 }
 
 -- a tier's text size, px: Kit.Display's Tier<Name>Size names a <Size>TextSize

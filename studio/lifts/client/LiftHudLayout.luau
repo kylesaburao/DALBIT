@@ -17,6 +17,9 @@
 --   LiftHudLayout.arrowHeight(s) -> the title arrow's triangle height
 --   LiftHudLayout.layout(small, floors, labelW, figureW, s, d) -> Layout
 --   LiftHudLayout.slot(l, k, d) -> (x, y, w, h): floor slot k's box in the floors' block (1 the highest)
+--   LiftHudLayout.panelSlot(small, screenW, screenH, panelW, panelH, margin, s, minTop?) -> (left, top): the box the
+--       lift HUD takes on its Side, in whatever one unit the sizes are in; the sky car HUD (SkyCarHudLayout.place) takes
+--       the same slot
 --   LiftHudLayout.place(viewH, usable, width, floors, labelW, figureW, s, d) -> Placement
 --   LiftHudLayout.trail(dir, s) -> { Step }: the arrow's copies, farthest first, the arrow itself last
 --   LiftHudLayout.label(figure, en) -> a floor button's words: its figure and its English name
@@ -179,10 +182,30 @@ function LiftHudLayout.slot(l: Layout, k: number, d: LiftGui.Look): (number, num
 	return col * (l.cellW + d.RowGap), row * (d.ChipHeight + d.RowGap), l.cellW, d.ChipHeight
 end
 
+-- The slot of a panelW x panelH panel on a screen screenW x screenH (one unit for all, `margin` too): `margin` in from
+-- `s`.Side; centred in the height, or in the small layout its bottom SmallBottom of the height up; never nearer the top
+-- or the bottom than `margin` (the top wins on a screen too short for both). minTop, when given, is the least top the
+-- panel may take before that clamp. Returns its left and top. Used by the lift HUD (place) and the sky car HUD.
+function LiftHudLayout.panelSlot(
+	small: boolean,
+	screenW: number,
+	screenH: number,
+	panelW: number,
+	panelH: number,
+	margin: number,
+	s: { Side: string, SmallBottom: number },
+	minTop: number?
+): (number, number)
+	local left = if s.Side == LiftHudLayout.Side.Right then screenW - margin - panelW else margin
+	local top = if small then screenH * (1 - s.SmallBottom) - panelH else (screenH - panelH) / 2
+	if minTop ~= nil then
+		top = math.max(top, minTop)
+	end
+	return left, math.max(margin, math.min(top, screenH - margin - panelH))
+end
+
 -- The panel on a screen: viewH the viewport's height (px; the scale), usable and width the ScreenGui's size under the
--- topbar's inset (px). ScreenMargin in from its Side; centred in the height, or in the small layout its bottom
--- SmallBottom of the height up; never nearer the top or the bottom than ScreenMargin (the top wins on a screen too
--- short for both).
+-- topbar's inset (px). In the panelSlot, ScreenMargin the margin.
 function LiftHudLayout.place(
 	viewH: number,
 	usable: number,
@@ -197,9 +220,7 @@ function LiftHudLayout.place(
 	local small = LiftHudLayout.isSmall(usable, s)
 	local l = LiftHudLayout.layout(small, floors, labelW, figureW, s, d)
 	local screenW, screenH = width / k, usable / k
-	local left = if s.Side == LiftHudLayout.Side.Right then screenW - d.ScreenMargin - l.panelW else d.ScreenMargin
-	local top = if small then screenH * (1 - s.SmallBottom) - l.panelH else (screenH - l.panelH) / 2
-	top = math.max(d.ScreenMargin, math.min(top, screenH - d.ScreenMargin - l.panelH))
+	local left, top = LiftHudLayout.panelSlot(small, screenW, screenH, l.panelW, l.panelH, d.ScreenMargin, s)
 	return { scale = k, small = small, layout = l, left = left, top = top, screenW = screenW, screenH = screenH }
 end
 

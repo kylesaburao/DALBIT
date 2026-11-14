@@ -16,7 +16,10 @@
 --     names. It errors, naming SeoulRows, the key and the row, on: a cell that isn't a finite number; a Strings index
 --     that names no string (or 0 where the string is required); a boolean that isn't 0 or 1; a Models row wider than
 --     its levelOfDetail cell but not exactly as wide as its world pivot; a TabletPlaces row neither as wide as its
---     columns nor as its offset; an attribute kind that isn't an AttrKind, an
+--     columns nor as its offset; a ring part (Shape.Ring) without exactly one RingBores row, a RingBores row on a part
+--     that isn't a ring, a bore that isn't positive and under the ring's outer diameter min(sy, sz), or a ring flagged a
+--     Seat; an AttachTags or AttachAttrs row naming no Attachments row, or a LightTags or LightAttrs row naming no Lights
+--     row; an attribute kind that isn't an AttrKind, an
 --     attribute row whose width isn't its kind's, or a Color3 cell that isn't a whole number in Rgb's
 --     range; a gate width that isn't positive; an index that names no row (1-based; 0 for none only in Parts' meta and
 --     model and Models' parent, which must name an earlier row); an unknown shape, stream, flag (or a repeated one),
@@ -41,8 +44,8 @@
 --   SeoulRowsRead.localFrame(kit, p) -> CFrame: p = {x, y, z, yaw, pitch, roll} in a part's own plan axes (x along sx,
 --     y along sy, z up) as a CFrame in the part's space, composed as frame composes: CFrame.new(x, z, -y) *
 --     Kit.yaw(yaw) * CFrame.Angles(0, 0, rad(pitch)) * CFrame.Angles(rad(roll), 0, 0); a tablet place's offset.
---   SeoulRowsRead.sizeOf(part) -> Vector3: a Parts row's Size: (sx, sz, sy), a cyl's (sx, d, d) with d = min(sy, sz),
---     a ball's (sx, sx, sx).
+--   SeoulRowsRead.sizeOf(part) -> Vector3: a Parts row's Size: (sx, sz, sy), a cyl's or a ring's (sx, d, d) with
+--     d = min(sy, sz) (a ring's outer cylinder), a ball's (sx, sx, sx).
 --   SeoulRowsRead.faceSize(size, face) -> (width, height): a face's size in studs.
 --   SeoulRowsRead.signLine(kit, style, height) -> number: a sign's line height on a face `height` high: "plate", the
 --     house sign's, (height - 2 SIGN_MARGIN) / SIGN_LEADING; "exit", Circulation's exit sign's, EXIT_SIGN_TEXT /
@@ -57,7 +60,9 @@
 --     plan table whose shape isn't known here, for any module that needs one.
 -- Types: Row ({ number }), Strings ({ string }), Tables, AttrValue, Set and one decoded record per row kind (ModelRow,
 -- PartRow, MetaRow, NameRow, TagRow, AttrRow, LightRow, AttachmentRow, BeamRow, GateRow, EmitterRow, SignRow,
--- InteriorRow, TabletPlaceRow, TabletSeatRow, ScriptRow).
+-- InteriorRow, TabletPlaceRow, TabletSeatRow, ScriptRow, MarkTagRow, MarkAttrRow). A Set's bores map each ring part's
+-- index to its bore's diameter; its attachTags, attachAttrs, lightTags and lightAttrs name an attachment's or a light's
+-- row index as `on`.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulRowsRead. Mirror of studio/context/SeoulRowsRead.luau in the
 -- project folder.
 local SeoulNames = require("./SeoulNames")
@@ -160,6 +165,9 @@ export type TabletSeatRow = { list: number, seat: number, name: string }
 -- a Scripts row: its model, its source key, the allowlist's script names (cloned in this order) and the attributes the
 -- model takes (kitAttrs of the source's Kit table; empty without one)
 export type ScriptRow = { model: number, key: string, scripts: { string }, attrs: { [string]: AttrValue } }
+-- a tag or an attribute on an Attachments or a Lights row's instance: `on` is that row's index
+export type MarkTagRow = { on: number, tag: string }
+export type MarkAttrRow = { on: number, name: string, value: AttrValue }
 
 -- every row of a table set, read and checked, with the swatches and faces it names
 export type Set = {
@@ -179,6 +187,11 @@ export type Set = {
 	tabletPlaces: { TabletPlaceRow },
 	tabletSeats: { TabletSeatRow },
 	scripts: { ScriptRow },
+	bores: { [number]: number },
+	attachTags: { MarkTagRow },
+	attachAttrs: { MarkAttrRow },
+	lightTags: { MarkTagRow },
+	lightAttrs: { MarkAttrRow },
 	swatches: { [string]: Swatch },
 	faces: { [string]: Enum.NormalId },
 	strings: Strings,
@@ -551,7 +564,7 @@ end
 
 -- ---------------------------------------------------------------- geometry the checks need
 function SeoulRowsRead.sizeOf(p: PartRow): Vector3
-	if p.shape == S.Cyl then
+	if p.shape == S.Cyl or p.shape == S.Ring then
 		local d = math.min(p.sy, p.sz)
 		return Vector3.new(p.sx, d, d)
 	elseif p.shape == S.Ball then
@@ -654,8 +667,8 @@ local function readParts(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 			flags = flagsOf(c, P.flags),
 			model = index(c, P.model, #set.models, true),
 		}
-		if row.shape == S.Wedge and hasFlag(row.flags, F.Seat) then
-			fail(c.where, `a {S.Wedge} can't be a Seat ({F.Seat})`)
+		if (row.shape == S.Wedge or row.shape == S.Ring) and hasFlag(row.flags, F.Seat) then
+			fail(c.where, `a {row.shape} can't be a Seat ({F.Seat})`)
 		end
 		if not (okX and okY and okZ) then
 			undersized += 1
@@ -724,6 +737,58 @@ local function readLights(set: Set, tables: { [string]: unknown }, kit: SeoulKit
 			enabled = bool(c, P.enabled),
 		})
 	end
+end
+
+-- each ring's bore: one RingBores row per ring part, positive and under its outer diameter; no bore on another shape
+local function readBores(set: Set, tables: { [string]: unknown })
+	local P = C.RingBores
+	for _, c in rowsOf(tables, K.RingBores, set.strings) do
+		local part = index(c, P.part, #set.parts, false)
+		local row, inner = set.parts[part], positive(c, P.inner)
+		if row.shape ~= S.Ring then
+			fail(c.where, `part {part} is a {row.shape}, not a {S.Ring}`)
+		elseif set.bores[part] ~= nil then
+			fail(c.where, `part {part} has a second bore`)
+		elseif inner >= math.min(row.sy, row.sz) then
+			fail(c.where, `the bore {inner} isn't under the ring's outer diameter {math.min(row.sy, row.sz)}`)
+		end
+		set.bores[part] = inner
+	end
+	for i, row in set.parts do
+		if row.shape == S.Ring and set.bores[i] == nil then
+			fail(`{K.Parts} row {i}`, `a {S.Ring} without a {K.RingBores} row`)
+		end
+	end
+end
+
+-- where a marks key's row names its instance, how many rows its list has, and the list its rows go into
+type MarkTarget<T> = { key: string, on: number, count: number, out: { T } }
+
+-- a tags key's rows (its instance's row index, then the tag)
+local function readTags(set: Set, tables: { [string]: unknown }, t: MarkTarget<MarkTagRow>, tagPos: number)
+	for _, c in rowsOf(tables, t.key, set.strings) do
+		table.insert(t.out, { on = index(c, t.on, t.count, false), tag = str(c, tagPos, false) })
+	end
+end
+
+-- an attributes key's rows (its instance's row index, the name, the value by its kind)
+local function readAttrs(set: Set, tables: { [string]: unknown }, space: Space, t: MarkTarget<MarkAttrRow>)
+	local P = C.AttachAttrs
+	for _, c in rowsOf(tables, t.key, set.strings) do
+		local on, name = index(c, t.on, t.count, false), str(c, P.name, false)
+		table.insert(t.out, { on = on, name = name, value = attrValue(c, space, P.kind, P.value) })
+	end
+end
+
+-- the tags and attributes on the attachments' and the lights' instances, each naming a row of its list (the attrs
+-- keys share one column layout, Columns.AttachAttrs's and LightAttrs's)
+local function readMarks(set: Set, tables: { [string]: unknown }, space: Space)
+	local nA, nL = #set.attachments, #set.lights
+	local AT, AA, LT, LA = C.AttachTags, C.AttachAttrs, C.LightTags, C.LightAttrs
+	readTags(set, tables, { key = K.AttachTags, on = AT.attachment, count = nA, out = set.attachTags }, AT.tag)
+	readAttrs(set, tables, space, { key = K.AttachAttrs, on = AA.attachment, count = nA, out = set.attachAttrs })
+	readTags(set, tables, { key = K.LightTags, on = LT.light, count = nL, out = set.lightTags }, LT.tag)
+	readAttrs(set, tables, space, { key = K.LightAttrs, on = LA.light, count = nL, out = set.lightAttrs })
 end
 
 local function readBeams(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
@@ -905,6 +970,11 @@ function SeoulRowsRead.read(tables: { [string]: unknown }, kit: SeoulKit, plan: 
 		tabletPlaces = {},
 		tabletSeats = {},
 		scripts = {},
+		bores = {},
+		attachTags = {},
+		attachAttrs = {},
+		lightTags = {},
+		lightAttrs = {},
 		swatches = {},
 		faces = {},
 		strings = strings,
@@ -914,6 +984,8 @@ function SeoulRowsRead.read(tables: { [string]: unknown }, kit: SeoulKit, plan: 
 	readParts(set, tables, kit)
 	readPartRows(set, tables, space)
 	readLights(set, tables, kit)
+	readBores(set, tables)
+	readMarks(set, tables, space)
 	readBeams(set, tables, kit)
 	readSigns(set, tables, kit)
 	readFixtures(set, tables, kit)

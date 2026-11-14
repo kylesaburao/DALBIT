@@ -21,13 +21,17 @@
 --     "S" (a cyl or ball sets its Shape to Cylinder or Ball). Size is SeoulRowsRead.sizeOf's; CFrame is
 --     SeoulRowsRead.frame of {cx, cy, cz, yaw, pitch, roll} (rows.md "The exact transform"); finish through
 --     Kit.finish ("d" decor, "n" CastShadow false); "s" Kit.structural after (nothing else is locked); meta through
---     SeoulParts.stamp.
+--     SeoulParts.stamp. A ring is one UnionOperation (Rows.Ring.Union): its outer cylinder less a coaxial bore cylinder
+--     its RingBores diameter across, the bore Kit.Detail.CSG_OVERRUN longer at each end, through Kit.subtract; the
+--     union is Locked whatever its flags, its CollisionFidelity Box when decor and Default otherwise, and it is the
+--     part every other row naming that Parts row reaches.
 --   PartNames, PartTags, PartAttrs (each value as decoded, a CFrame or Color3 included); Lights (spot, surface, point:
 --     Brightness, Range, Color from the colour finish, Shadows, Enabled, and a spot's or surface's Angle and Face;
 --     "kit:<kind>" through Kit.light with the face (a kind in Kit.Atmosphere.DayNight.kinds also tags its part through
 --     Kit.dayNight, so the sky's DayNight lights it by the hour), then Enabled and Shadows as the row says);
 --     Attachments (offsets in the part's own plan axes: ox along sx, oy along sy, oz up, so Position = (ox, oz, -oy) as
---     Size is (sx, sz, sy)); Beams (Attachment0 and 1, widths, LightEmission, Segments, FaceCamera, Enabled, Color from
+--     Size is (sx, sz, sy)); AttachTags and AttachAttrs on those Attachments, LightTags and LightAttrs on those Lights
+--     (each value as decoded); Beams (Attachment0 and 1, widths, LightEmission, Segments, FaceCamera, Enabled, Color from
 --     the colour finish, Transparency the row's, unlit by the scene, parented to part0, as Club's head beams); Emitters
 --     ("haze": a ParticleEmitter named SeoulNames.Rows.HazeEmitter filling the part's box as ECLIPSE's wash haze does
 --     (Club.hazeBox's shape, Kit.Detail's HAZE_* values, in LightColorUv; its rate HAZE_WASH_DENSITY times the part's
@@ -65,6 +69,7 @@ type Set = SeoulRowsRead.Set
 type PartRow = SeoulRowsRead.PartRow
 type LightRow = SeoulRowsRead.LightRow
 type SignRow = SeoulRowsRead.SignRow
+type Swatch = SeoulParts.Swatch
 
 export type Counts = { parts: number, lights: number, models: number }
 
@@ -151,12 +156,28 @@ local function newPart(row: PartRow): BasePart
 		return Instance.new("WedgePart")
 	end
 	local p: Part = if hasFlag(row.flags, F.Seat) then Instance.new("Seat") else Instance.new("Part")
-	if row.shape == S.Cyl then
+	if row.shape == S.Cyl or row.shape == S.Ring then
 		p.Shape = Enum.PartType.Cylinder
 	elseif row.shape == S.Ball then
 		p.Shape = Enum.PartType.Ball
 	end
 	return p
+end
+
+-- a ring's union (Rows.Ring): `base`, its outer cylinder, less a coaxial bore `inner` across and CSG_OVERRUN past each
+-- end, finished as the row says, Locked, its collision as fine as its flags need
+local function ring(kit: SeoulKit, base: BasePart, inner: number, swatch: Swatch, opts: PartOpts): BasePart
+	local bore = Instance.new("Part")
+	bore.Name = R.Ring.Bore
+	bore.Shape = Enum.PartType.Cylinder
+	bore.Size = Vector3.new(base.Size.X + 2 * kit.Kit.Detail.CSG_OVERRUN, inner, inner)
+	bore.CFrame = base.CFrame
+	local u: UnionOperation = kit.Kit.subtract(nil, R.Ring.Union, base, { bore }, swatch, opts)
+	u.Locked = true
+	if opts.decor == true then
+		u.CollisionFidelity = Enum.CollisionFidelity.Box
+	end
+	return u
 end
 
 local function buildParts(set: Set, kit: SeoulKit, plan: SeoulPlan, into: { Model }, section: Model, pace: Pacer)
@@ -169,7 +190,12 @@ local function buildParts(set: Set, kit: SeoulKit, plan: SeoulPlan, into: { Mode
 		if hasFlag(row.flags, F.NoShadow) then
 			opts.CastShadow = false
 		end
-		kit.Kit.finish(p, set.swatches[row.finish], opts)
+		local bore = set.bores[i]
+		if bore ~= nil then
+			p = ring(kit, p, bore, set.swatches[row.finish], opts)
+		else
+			kit.Kit.finish(p, set.swatches[row.finish], opts)
+		end
 		if hasFlag(row.flags, F.Structural) then
 			kit.Kit.structural(p)
 		end
@@ -229,6 +255,16 @@ local function buildLight(set: Set, kit: SeoulKit, row: LightRow, part: BasePart
 	return l
 end
 
+-- the tags and attributes rows on their instances (an attachment's or a light's, `on` giving it by its row)
+local function mark(on: (number) -> Instance, tags: { SeoulRowsRead.MarkTagRow }, attrs: { SeoulRowsRead.MarkAttrRow })
+	for _, row in tags do
+		on(row.on):AddTag(row.tag)
+	end
+	for _, row in attrs do
+		on(row.on):SetAttribute(row.name, row.value)
+	end
+end
+
 local function buildPartRows(set: Set, kit: SeoulKit, parts: { BasePart }, pace: Pacer)
 	for _, row in set.names do
 		parts[row.part].Name = row.name
@@ -239,8 +275,9 @@ local function buildPartRows(set: Set, kit: SeoulKit, parts: { BasePart }, pace:
 	for _, row in set.attrs do
 		parts[row.part]:SetAttribute(row.name, row.value)
 	end
-	for _, row in set.lights do
-		buildLight(set, kit, row, parts[row.part])
+	local lights: { Light } = {}
+	for i, row in set.lights do
+		lights[i] = buildLight(set, kit, row, parts[row.part])
 		pace.tick()
 	end
 	local atts: { Attachment } = {}
@@ -252,6 +289,12 @@ local function buildPartRows(set: Set, kit: SeoulKit, parts: { BasePart }, pace:
 		atts[i] = a
 		pace.tick()
 	end
+	mark(function(i: number): Instance
+		return atts[i]
+	end, set.attachTags, set.attachAttrs)
+	mark(function(i: number): Instance
+		return lights[i]
+	end, set.lightTags, set.lightAttrs)
 	for _, row in set.beams do
 		local b = Instance.new("Beam")
 		b.Attachment0, b.Attachment1 = atts[row.att0], atts[row.att1]

@@ -76,7 +76,7 @@ pub fn corners(part: &Part) -> Vec<Vec3> {
             }
             out
         }
-        Shape::Cyl => {
+        Shape::Cyl | Shape::Ring => {
             let r = hy.min(hz);
             local_box(hx, r, r)
         }
@@ -87,14 +87,15 @@ pub fn corners(part: &Part) -> Vec<Vec3> {
 }
 
 /// A row's solid (`seoul_roof_checks_solids.solid_of`): a wedge row a [`Wedge`], any other row the oriented box of
-/// its [`corners`] (a cyl's box sx long and its least cross size across, a ball's sx cube).
+/// its [`corners`] (a cyl's or a ring's box sx long and its least cross size across, a ball's sx cube: a ring reads as
+/// its outer cylinder, never as nothing).
 pub fn solid_of(part: &Part) -> Result<Solid> {
     let s = part.size_f64();
     let f = frame(part);
     Ok(match part.shape {
         Shape::Wedge => Solid::Wedge(Wedge::new(f, Vec3::new(s[0], s[1], s[2]))?),
         Shape::Box => Solid::Block(Block::new(f, Vec3::new(s[0], s[1], s[2]))?),
-        Shape::Cyl => {
+        Shape::Cyl | Shape::Ring => {
             let across = s[1].min(s[2]);
             Solid::Block(Block::new(f, Vec3::new(s[0], across, across))?)
         }
@@ -195,7 +196,7 @@ mod tests {
 
     #[test]
     fn a_solid_has_the_rows_corners() {
-        for shape in [Shape::Box, Shape::Wedge, Shape::Cyl, Shape::Ball] {
+        for shape in Shape::ALL {
             let p = part(shape, [4.0, 2.0, 6.0], [30.0, 15.0, -10.0]);
             let got = match solid_of(&p).unwrap() {
                 Solid::Block(b) => b.corners(),

@@ -5,6 +5,11 @@
 //! closes each gap with the guard's own three pieces, in their finishes, from the guard's end to that solid. A solid
 //! counts when it stands from the floor (its foot within a riser of the kerb's) to the rail's top.
 //!
+//! With the sky car's gate (`game::skycar::ParkGate`), the gated guard's three study pieces' lowered rows are each
+//! parted at the gate ([`gate_split`]): from the guard's west end to the gate and from the gate to its east end, with
+//! the lowering's section and set-back. The study is not cut, so the closers still stand at the guard's ends as
+//! without the gate.
+//!
 //! The closing rail and kerb, over and under the glass that reaches through them, stop a set (`Kit.Detail.COPLANAR_SET`)
 //! short of both ends (the glass runs the whole gap, so it closes it), and the closing kerb stands a set over the
 //! guard's foot, where the forecourt paving's underside lies, so no face of a closer lies in another finish's plane
@@ -12,15 +17,19 @@
 
 use super::ParkValues;
 use super::pieces::{ParkBox, box_row, tag};
-use crate::Result;
+use crate::{FacadeError, Result};
+use geom::Vec3;
+use geom::frame::{Frame, RowAngles};
+
 use crate::game::GameRow;
 use crate::game::ceiling::finish;
+use crate::game::skycar::ParkGate;
 use crate::lower::Placement;
 use crate::lower::boxes::study_boxes;
 use crate::lower::limits::EPS;
 use crate::names::{Builder, Mat};
 use crate::study::park::site;
-use crate::study::{Prim, Tower};
+use crate::study::{PieceTag, Prim, Tower};
 
 use super::WALK_FLAGS;
 
@@ -38,6 +47,9 @@ const ALONG: usize = 0;
 const ACROSS: usize = 2;
 /// The study's up.
 const UP: usize = 1;
+/// Why [`gate_split`] fails: the gate's ends lie at or past a gated guard run's own, which would leave a run with no
+/// length or a negative one.
+pub const GATE_PAST_RUN: &str = "the sky car's gate reaches past the end of a gated guard run";
 
 /// The closing pieces at both ends of every guard in `boxes`, reaching to SKY GATE's solids in `t`.
 pub fn closers(place: &Placement, t: &Tower, boxes: &[ParkBox], v: &ParkValues) -> Result<Vec<GameRow>> {
@@ -123,4 +135,65 @@ fn nearest(t: &Tower, line: f64, end: f64, outward: f64, band: [f64; 2]) -> Opti
     hits.into_iter()
         .filter(|x| (x - end) * outward >= -EPS)
         .min_by(|a, b| ((a - end) * outward).total_cmp(&((b - end) * outward)))
+}
+
+/// The gated guard's study pieces ([`ParkGate::on_line`]): its glass, rail and kerb.
+pub fn gated(boxes: &[ParkBox], gate: &ParkGate) -> Vec<PieceTag> {
+    boxes
+        .iter()
+        .filter(|b| b.site() == site::GUARDS && gate.on_line(b.centre()[ACROSS]))
+        .map(|b| b.tag)
+        .collect()
+}
+
+/// Each lowered row of the gated guard's pieces in `rows` parted at the gate (module doc), in place, the west run
+/// then the east: the glass to the posts' centres, the rail a set (`set`) short of them inside the posts, the kerb to
+/// the gate's stone blocks ([`ParkGate::kerb`]). The rows keep their lowering's section and set-back; only their length
+/// along the guard changes. A gate whose ends reach a run's own is an error ([`GATE_PAST_RUN`]).
+pub fn gate_split(
+    rows: &mut Vec<GameRow>,
+    gated: &[PieceTag],
+    place: &Placement,
+    gate: &ParkGate,
+    set: f64,
+) -> Result<()> {
+    let along = place.vector([1.0, 0.0, 0.0]);
+    let origin = place.point([0.0, 0.0, 0.0]);
+    let (glass, rail) = (finish(PIECES[0].1)?, finish(PIECES[1].1)?);
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows.drain(..) {
+        if !gated.contains(&row.part.tag) {
+            out.push(row);
+            continue;
+        }
+        let p = &row.part;
+        let [yaw, pitch, roll] = p.angles;
+        let axes = Frame::from_row(p.centre, RowAngles { yaw, pitch, roll }).axes();
+        let size = [p.size.x, p.size.y, p.size.z];
+        let k = (0..3)
+            .max_by(|a, b| axes[*a].dot(along).abs().total_cmp(&axes[*b].dot(along).abs()))
+            .unwrap_or(0);
+        let c = (p.centre - origin).dot(along);
+        let (x0, x1) = (c - size[k] / 2.0, c + size[k] / 2.0);
+        let ends = if p.finish == glass {
+            gate.x
+        } else if p.finish == rail {
+            [gate.x[0] - set, gate.x[1] + set]
+        } else {
+            gate.kerb
+        };
+        if ends[0] <= x0 || ends[1] >= x1 {
+            return Err(FacadeError::SkyCar(GATE_PAST_RUN));
+        }
+        for [a, b] in [[x0, ends[0]], [ends[1], x1]] {
+            let mut part = p.clone();
+            let mut s = size;
+            s[k] = b - a;
+            part.size = Vec3::new(s[0], s[1], s[2]);
+            part.centre = p.centre + along * ((a + b) / 2.0 - c);
+            out.push(GameRow { part, ..row.clone() });
+        }
+    }
+    *rows = out;
+    Ok(())
 }

@@ -126,6 +126,7 @@ fn a_tablet_place_hook_writes_its_place_and_its_seats_in_its_own_element() {
         place: PLACE.to_owned(),
         key: KEY.to_owned(),
         title: TITLE.to_owned(),
+        tablet: true,
         seats: SEATS
             .iter()
             .enumerate()

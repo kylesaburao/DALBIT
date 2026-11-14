@@ -11,7 +11,7 @@
 --   Scope           a Fusion scope holding Fusion's constructors (Fusion.scoped(Fusion))
 --   UsedAs<T>       a T or a Fusion state object of T
 --   TextFit, TextProps, AmountProps, ButtonProps, ToggleProps, NoticeProps, StackProps, PriceProps, HeaderProps,
---   ListProps, PaneProps, EdgePanelProps, CardProps, SlotPillProps
+--   ListProps, PaneProps, PaneLayer, FadedPaneProps<T>, EdgePanelProps, CardProps, SlotPillProps
 -- APIs: TypeApi (HudType), AmountApi (HudAmount), ButtonApi (HudButton), ToggleApi (HudToggle), NoticeApi (HudNotice),
 -- ActionStackApi (HudActionStack), PriceBlockApi (HudPriceBlock), PaneHeaderApi (HudPaneHeader), ListApi (HudList),
 -- PaneApi (HudPane), EdgePanelApi (HudEdgePanel), CardApi (HudCard), SlotPillApi (HudSlotPill).
@@ -67,10 +67,29 @@ export type PaneProps = {
 	plate: HudTypes.Plate?, -- default Panel
 	nested: boolean?, -- an EdgePanel's body: no plate, corners or padding of its own
 	scale: UsedAs<number>?, -- the HUD scale; laid out at max(PanelMinScale, s); nil when nested
+	width: UsedAs<number>?, -- the Slot layout's width, px at ReferenceHeight (its screen's); the others ignore it
 	header: Fusion.Child?,
 	preview: Fusion.Child?,
 	price: Fusion.Child?,
 	stack: Fusion.Child?,
+}
+
+-- one text layer of a faded Pane: each slot's child, as a Pane's
+export type PaneLayer = { header: Fusion.Child?, preview: Fusion.Child?, price: Fusion.Child?, stack: Fusion.Child? }
+
+-- a faded Pane (HudPane.Faded): a Pane with its own plate whose words stand in two layers that cross-fade when the
+-- words' key changes (HudPaneRules.fade); layout, height, plate, scale and width as a Pane's
+export type FadedPaneProps<T> = {
+	layout: HudNames.PaneLayout,
+	height: UsedAs<number>,
+	plate: HudTypes.Plate?,
+	scale: UsedAs<number>?,
+	width: UsedAs<number>?,
+	words: UsedAs<T>, -- what the layers draw; the front layer follows it
+	key: (words: T) -> string?, -- the words' state: a new one cross-fades, nil is none (the Pane appears or goes)
+	still: () -> boolean, -- read at each cross-fade: true (the player's reduce motion) makes it a cut
+	time: number, -- the cross-fade's seconds
+	layer: (scope: Scope, words: UsedAs<T>) -> PaneLayer, -- builds one layer's groups on its own words
 }
 
 -- an EdgePanel's disc name is fixed for its life; its size is per tab set
@@ -115,7 +134,11 @@ export type PaneHeaderApi = { PaneHeader: (scope: Scope, props: HeaderProps) -> 
 
 export type ListApi = { List: (scope: Scope, props: ListProps) -> ScrollingFrame }
 
-export type PaneApi = { Pane: (scope: Scope, props: PaneProps) -> Frame }
+export type PaneApi = {
+	Pane: (scope: Scope, props: PaneProps) -> Frame,
+	Faded: <T>(scope: Scope, props: FadedPaneProps<T>) -> Frame,
+	front: (pane: GuiObject) -> GuiObject?,
+}
 
 -- the panel's root and its EdgeSlot.Panel (open, close, toggle, isOpen: the disc calls toggle)
 export type EdgePanelApi = { EdgePanel: (scope: Scope, props: EdgePanelProps) -> (Frame, EdgeSlot.Panel) }

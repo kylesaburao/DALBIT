@@ -300,6 +300,7 @@ local SIZES: ButtonRoles.Sizes = {
 	rowGap = D.RowGap,
 	rowActionWidth = D.RowActionWidth,
 	chipPaddingX = D.ChipPaddingX,
+	panelWidth = ButtonRoles.panelContent(Kit.Lifts.Hud.Width, D.RingWidth, D.PanelPadding),
 }
 
 test("Roles: six, each a HudNames.Role and a Kit.Display button role", function()

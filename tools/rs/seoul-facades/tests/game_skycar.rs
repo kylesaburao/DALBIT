@@ -1,0 +1,197 @@
+//! The sky car's bays (`game::skycar`, brief 68 items 77 to 80) built on GUST and SKY GATE as stage 1 builds them,
+//! with the switch on, against no fixed rows:
+//!
+//! - **Off is nothing:** with the switch off, no rows, marks or tablet place.
+//! - **Part for part:** every page part makes its rows (a box, a turned box, a cylinder, a ring one; a taper two; a cut
+//!   slab its pieces; a text none), each in its group's element; then the markers and the stand box.
+//! - **Rings:** each of the page's rings is one ring row with its bore, 137 in all (22 a pad, 23 the arrival pad's, and
+//!   the three stools' foot rings).
+//! - **The runtime's names:** three pads a bay, each an Attachment tagged `Kit.SkyCar.Names.PadTag` with its bay's key
+//!   and name and its role (two Home, one Arrival); the 48 pad lights a bay, each a LED tagged
+//!   `Kit.SkyCar.PadLightTag` with its bay, its pad's role and its pad's number; on MOONLIGHT's bay the stand's and the
+//!   bar's staff posts and the desk site; and one stand box a bay, tagged `Kit.Updraft.StandTag`, its extent the one
+//!   agreed with the updraft's owner.
+//! - **The bar's tablet place:** on the counter top, its seats the three stools, each named.
+//! - **The signs:** each text on its plate.
+//!
+//! Run: `CARGO_BUILD_JOBS=2 cargo test -p seoul-facades --test game_skycar` from tools/rs.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod game_park_support;
+mod ground_support;
+mod support;
+
+use ground_support::{built, repo};
+use kit::Kit;
+use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::rows::AttrValue;
+use seoul_facades::game::junction::Switch;
+use seoul_facades::game::skycar::frame::Bay;
+use seoul_facades::game::skycar::marks::BAR_STOOLS;
+use seoul_facades::game::skycar::table::{Shape, table};
+use seoul_facades::game::skycar::values::Values;
+use seoul_facades::game::skycar::{BaysInputs, BaysOut, bays};
+use seoul_facades::lower::Coplanar;
+
+/// The page's rings: 22 a pad (the touchdown ring, the number ring, 16 light bezels and four set-down rings), one more
+/// on each Arrival pad, and the bar's three stools' foot rings.
+const RINGS: usize = 137;
+/// A bay's pad lights: 16 a pad.
+const PAD_LIGHTS: usize = 48;
+/// The stand boxes' extents agreed with the updraft's owner (sky-car-updraft, 2026-11-13), the page's frame: x from,
+/// x to, z from, z to, top.
+const MOONLIGHT_STAND: [f64; 5] = [79.55, 178.45, 185.0, 245.45, 32.6];
+/// See [`MOONLIGHT_STAND`].
+const SKY_GARDEN_STAND: [f64; 5] = [0.75, 99.25, 108.2, 186.75, 0.9];
+/// Lengths computed two ways agree this closely.
+const CLOSE: f64 = 1e-3;
+
+fn values() -> &'static Values {
+    static V: std::sync::OnceLock<Values> = std::sync::OnceLock::new();
+    V.get_or_init(|| Values::read(&Kit::load(&repo()).unwrap(), &repo()).unwrap().0)
+}
+
+fn bay_out(tower: TowerKey, on: Switch) -> BaysOut {
+    let b = built(tower);
+    let kit = Kit::load(&repo()).unwrap();
+    let coplanar = Coplanar::read(&kit).unwrap().0;
+    bays(&BaysInputs {
+        bays: on,
+        t: &b.t,
+        tower,
+        place: &b.place,
+        fixed: &[],
+        coplanar,
+        values: Some(values()),
+    })
+    .unwrap()
+}
+
+fn text(v: &AttrValue) -> &str {
+    match v {
+        AttrValue::Str(s) => s,
+        _ => panic!("not a string: {v:?}"),
+    }
+}
+
+#[test]
+fn off_is_nothing() {
+    for tower in [TowerKey::Gust, TowerKey::SkyGate] {
+        assert_eq!(bay_out(tower, Switch::Off), BaysOut::default());
+    }
+}
+
+#[test]
+fn each_bay_is_its_page_part_for_part_with_its_runtime_names() {
+    let t = table().unwrap();
+    let v = values();
+    let mut rings = 0;
+    for bay in Bay::ALL {
+        let out = bay_out(bay.tower(), Switch::On);
+        let page = match bay {
+            Bay::Moonlight => &t.moonlight,
+            Bay::SkyGarden => &t.sky_garden,
+        };
+        let names = match bay {
+            Bay::Moonlight => &v.moonlight,
+            Bay::SkyGarden => &v.sky_garden,
+        };
+        let texts = page
+            .parts
+            .iter()
+            .filter(|p| matches!(p.shape, Shape::Text { .. }))
+            .count();
+        let marks: Vec<_> = out.marks.values().collect();
+        let attachments: Vec<_> = marks.iter().flat_map(|m| &m.attachments).collect();
+        let markers = attachments.len() + 1;
+        let rows: usize = out.out.rows.values().map(Vec::len).sum();
+        let pieces: usize = page
+            .parts
+            .iter()
+            .map(|p| match p.shape {
+                Shape::Text { .. } => 0,
+                Shape::Taper { .. } => 2,
+                _ => 1,
+            })
+            .sum();
+        let cut_extra = rows - markers - pieces;
+        println!("{bay:?}: {rows} rows ({pieces} of the page's parts, {cut_extra} more from cuts, {markers} markers)");
+        assert!(rows >= pieces + markers, "{bay:?}: every page part makes its rows");
+        assert_eq!(
+            out.out.signs.values().map(Vec::len).sum::<usize>(),
+            texts,
+            "{bay:?}: a sign a text"
+        );
+        rings += marks.iter().map(|m| m.bores.len()).sum::<usize>();
+        // The pads.
+        let pads: Vec<_> = attachments.iter().filter(|a| a.tags == [v.pad_tag.clone()]).collect();
+        assert_eq!(pads.len(), page.opt.pads.len(), "{bay:?}: a pad Attachment a pad");
+        for (k, a) in pads.iter().enumerate() {
+            let attr = |name: &str| a.attrs.iter().find(|(n, _)| n == name).map(|(_, v)| text(v).to_owned());
+            assert_eq!(attr(&v.bay_attr).as_deref(), Some(names.key.as_str()));
+            assert_eq!(attr(&v.bay_name_attr).as_deref(), Some(names.name.as_str()));
+            let role = if k < 2 { &v.home } else { &v.arrival };
+            assert_eq!(attr(&v.role_attr).as_ref(), Some(role), "{bay:?}: pad {k}'s role");
+        }
+        // The pad lights.
+        let lights: Vec<_> = marks.iter().flat_map(|m| &m.lights).collect();
+        assert_eq!(lights.len(), PAD_LIGHTS, "{bay:?}: the pad lights");
+        assert!(
+            lights
+                .iter()
+                .all(|l| l.tags == [v.pad_light_tag.clone()] && l.attrs.len() == 3)
+        );
+        // The stand box.
+        let stands: Vec<_> = marks.iter().flat_map(|m| &m.part_tags).collect();
+        assert_eq!(stands.len(), 1, "{bay:?}: one stand box");
+        assert_eq!(stands[0].1, v.stand_tag);
+        let (deck_id, _) = out.marks.iter().find(|(_, m)| !m.part_tags.is_empty()).unwrap();
+        let stand = &out.out.rows[deck_id][stands[0].0].part;
+        let want = match bay {
+            Bay::Moonlight => MOONLIGHT_STAND,
+            Bay::SkyGarden => SKY_GARDEN_STAND,
+        };
+        assert!(
+            (stand.size.x - (want[1] - want[0])).abs() < CLOSE,
+            "{bay:?}: stand box width {}",
+            stand.size.x
+        );
+        assert!(
+            (stand.size.y - (want[3] - want[2])).abs() < CLOSE,
+            "{bay:?}: stand box depth {}",
+            stand.size.y
+        );
+        assert!(!out.out.rows[deck_id][stands[0].0].flags.collide);
+        // MOONLIGHT's posts, desk site and tablet place.
+        if bay == Bay::Moonlight {
+            let posts: Vec<_> = attachments.iter().filter(|a| a.tags == [v.post_tag.clone()]).collect();
+            assert_eq!(posts.len(), 2, "the stand's and the bar's posts");
+            let roles: Vec<String> = posts
+                .iter()
+                .filter_map(|a| {
+                    a.attrs
+                        .iter()
+                        .find(|(n, _)| *n == v.role_attr)
+                        .map(|(_, r)| text(r).to_owned())
+                })
+                .collect();
+            assert_eq!(roles, [v.stand_role.clone(), v.bar_role.clone()]);
+            assert_eq!(
+                attachments.iter().filter(|a| a.tags == [v.desk_tag.clone()]).count(),
+                1,
+                "the desk site"
+            );
+            let (bar, tablet) = out.tablet.clone().unwrap();
+            assert_eq!(tablet.place, v.bar_place);
+            let seats: Vec<&str> = tablet.seats.iter().map(|(_, n)| *n).collect();
+            assert_eq!(seats, BAR_STOOLS);
+            for (row, name) in &tablet.seats {
+                let r = &out.out.rows[&bar][*row];
+                assert!(r.flags.seat && r.name == Some(*name), "a stool's top is a named Seat");
+            }
+        } else {
+            assert!(out.tablet.is_none());
+        }
+    }
+    assert_eq!(rings, RINGS, "every ring one ring row with its bore");
+}

@@ -18,7 +18,9 @@
 --     so far.
 -- A stand-in Instance keeps its properties, children (GetChildren, GetDescendants, FindFirstChild), attributes
 -- (SetAttribute, GetAttribute, GetAttributes), tags (AddTag, RemoveTag, HasTag, GetTags; game's
--- CollectionService:AddTag too) and ancestry (IsDescendantOf); Destroy takes it out of its parent. A part or light
+-- CollectionService:AddTag too) and ancestry (IsDescendantOf); Destroy takes it out of its parent. A part's
+-- SubtractAsync(cutters) answers a UnionOperation stand-in with the part's Size and CFrame, holding the cutters it was
+-- given as its Cutters (a test reads them; Roblox's union keeps the same box). A part or light
 -- answers what studio/build/Snapshot.luau reads: an unset property reads as Roblox's default (a Roblox class default is
 -- the one thing these tables copy), a part's Position and Orientation follow its CFrame (a Position set by itself stays
 -- as set), and IsA("Light") holds for the three light classes. Vector3s, CFrames and Color3s compare by value. A CFrame keeps its position and its rotation (CFrame.new,
@@ -357,6 +359,12 @@ function Inst:FindFirstChild(name)
 end
 function Inst:Destroy()
 	self.Parent = nil
+end
+function Inst:SubtractAsync(cutters)
+	local u = Mock.new("UnionOperation")
+	u.Size, u.CFrame = self.Size, self.CFrame
+	rawset(u, "Cutters", cutters)
+	return u
 end
 function Inst:GetService(name)
 	return self:FindFirstChild(name)

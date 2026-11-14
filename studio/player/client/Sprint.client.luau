@@ -26,6 +26,10 @@
 -- on a phone (Kit.Display.EdgeCoverAttribute set: the DJ panel, the DJ LINE panel; brief 61 items 158 and 165.4) the
 -- Humanoid's Jumping state is also off, which hides the touch jump button (as photo mode does); the thumbstick stays, so
 -- the player still walks. Both come back as they were when it clears.
+-- The disc shows only while the Humanoid's Jumping state is on (SprintRules.disc), the condition Roblox's touch jump
+-- button follows, read on each Humanoid.StateEnabledChanged of Jumping: whatever hides the jump hides RUN with it (a
+-- sky car's locked seat, the boards' R9; the rail's cover above; photo mode), and RUN is back once jumping is (the seat
+-- unlocked or left, a death's release, a respawn's new Humanoid; no character reads as jumping on).
 -- The open edge panel's published box (EdgeBox, the panel Kit.Display.EdgeOpenAttribute names) hides the disc wherever
 -- it meets it, and hiding it turns its sprint off (EdgeBox.clearOf: the compact MOON panel on a phone reaches over it;
 -- board-check R3-7).
@@ -69,6 +73,8 @@ local toggleTouch: (() -> ())? = nil -- the bound character's toggle, nil betwee
 local coverJump: (() -> ())? = nil -- the bound character's: the jump follows the rail's cover
 local releaseTouch: (() -> ())? = nil -- the bound character's: turns the touch disc's sprint off
 local showTouch: (boolean) -> () -- lights the disc's ring (set below)
+local showDisc: (() -> ())? = nil -- shows or hides the disc by its rule (set below)
+local jumper: Humanoid? = nil -- the bound character's Humanoid, whose Jumping state the disc follows
 
 local connections: { RBXScriptConnection } = {}
 local function unbind()
@@ -77,7 +83,11 @@ local function unbind()
 	end
 	table.clear(connections)
 	toggleTouch, releaseTouch, coverJump = nil, nil, nil
+	jumper = nil
 	showTouch(false)
+	if showDisc ~= nil then
+		showDisc()
+	end
 end
 
 -- the wobbly walk's speed for a rig of hipHeight while `level` (the attribute's value) shows it, else nil
@@ -150,6 +160,16 @@ local function bind(character: Model)
 	-- another system putting sprint's value (or the spawn base) back hands the WalkSpeed back to sprint
 	table.insert(connections, humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(apply))
 	table.insert(connections, humanoid:GetPropertyChangedSignal("HipHeight"):Connect(apply))
+	-- the disc follows the Humanoid's Jumping state, as the touch jump button does
+	jumper = humanoid
+	table.insert(
+		connections,
+		humanoid.StateEnabledChanged:Connect(function(state: Enum.HumanoidStateType)
+			if state == Enum.HumanoidStateType.Jumping and showDisc ~= nil then
+				showDisc()
+			end
+		end)
+	)
 	-- the rail's cover on a phone turns the jump off (its touch button hides) and back to what it was
 	local jumpWas: boolean? = nil
 	local function followCover()
@@ -165,6 +185,9 @@ local function bind(character: Model)
 	coverJump = followCover
 	followCover()
 	apply()
+	if showDisc ~= nil then
+		showDisc()
+	end
 end
 
 -- ---------------------------------------------------------------- the touch disc
@@ -251,14 +274,24 @@ local function place()
 	disc.root.Position = UDim2.fromOffset(right - size * cfg(ATTR.SprintDiscGap), middle)
 end
 
--- shown on a touch screen while the last input is a touch and EdgeSlot.clear allows; hiding it turns its sprint off, so no sprint stays on
--- without its disc to turn it off
+-- whether the bound Humanoid's Jumping state is on (no character: on)
+local function canJump(): boolean
+	local h = jumper
+	return h == nil or h:GetStateEnabled(Enum.HumanoidStateType.Jumping)
+end
+
+-- shown by SprintRules.disc: on a touch screen while the last input is a touch, EdgeSlot.clear allows and the jump is
+-- on; hiding it turns its sprint off, so no sprint stays on without its disc to turn it off. The rail's cover sets the
+-- jump first, so the rule reads the jump as the cover leaves it
 local function visible()
+	if coverJump ~= nil then
+		coverJump()
+	end
 	local touching = HudViewport.touch(
 		UserInputService.TouchEnabled and UserInputService:GetLastInputType() == Enum.UserInputType.Touch
 	)
-	local shown = touching
-		and EdgeSlot.clear(NAMES.Gui.Disc, player:GetAttribute(COVER), player:GetAttribute(OPEN), DECKS)
+	local clear = EdgeSlot.clear(NAMES.Gui.Disc, player:GetAttribute(COVER), player:GetAttribute(OPEN), DECKS)
+	local shown = SprintRules.disc(touching, clear, canJump())
 	if touching then
 		place() -- the jump button's box stays published while the disc hides: the rail stands over the jump button
 	else
@@ -267,11 +300,9 @@ local function visible()
 	if not shown and releaseTouch ~= nil then
 		releaseTouch()
 	end
-	if coverJump ~= nil then
-		coverJump()
-	end
 	gui.Enabled = shown
 end
+showDisc = visible
 local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
 gui.Parent = playerGui
 HudViewport.confine(gui)

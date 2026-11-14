@@ -1,7 +1,8 @@
 -- Offline tests for the local player's WalkSpeed rule (the pure module studio/player/client/SprintRules.luau, with the
 -- tipsy walk speed from studio/player/client/Tipsy.luau on the repo's Kit; contract C5,
 -- docs/detail-notes/6b/6b3-c5-tipsy.md), and that every Config attribute name Sprint.client reads
--- (studio/player/client/SprintNames.luau's Attr) is a Kit.Player key. Run from the repo root:
+-- (studio/player/client/SprintNames.luau's Attr) is a Kit.Player key, and when the touch RUN disc shows: a panel's
+-- cover over the rail and a Humanoid with jumping off (a sky car's locked seat, R9) each hide it. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/sprint.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau beside this file). It prints one line
 -- per test and the totals; it exits with an error when a test fails. Every expectation is derived from Kit's values.
@@ -9,6 +10,7 @@ local Kit = require("./kit_arg").load(...)
 local Tipsy = require("../client/Tipsy")
 local SprintRules = require("../client/SprintRules")
 local SprintNames = require("../client/SprintNames")
+local EdgeSlot = require("../client/EdgeSlot")
 
 local R = Kit.Food.Tipsy
 local SCALE = Kit.Player.SprintScale
@@ -78,6 +80,21 @@ test("SprintNames.Attr: each name is a Kit.Player key, as Sprint.server publishe
 		eq(key, name, "Attr." .. key .. " is its own key")
 		assert(Kit.Player[name] ~= nil, "Kit.Player has no " .. name)
 	end
+end)
+
+test("the RUN disc: the rail's cover and a Humanoid with jumping off each hide it, by one rule", function()
+	local disc, decks = SprintNames.Gui.Disc, Kit.Display.EdgeDecks
+	local function clear(cover: string?, open: string?): boolean
+		return EdgeSlot.clear(disc, cover, open, decks)
+	end
+	local other = decks .. "Other" -- a panel covering the rail that keeps a disc other than RUN (test data)
+	eq(SprintRules.disc(true, clear(nil, nil), true), true, "touch, nothing covering it, jumping on: shown")
+	eq(SprintRules.disc(true, clear(other, nil), true), false, "a panel's cover over the rail hides it")
+	eq(SprintRules.disc(true, clear(disc, nil), true), true, "a cover that keeps RUN leaves it")
+	eq(SprintRules.disc(true, clear(nil, decks), true), false, "the hall DJ panel open hides it")
+	eq(SprintRules.disc(true, clear(nil, nil), false), false, "jumping off (a locked sky car seat) hides it")
+	eq(SprintRules.disc(true, clear(other, nil), false), false, "both: hidden")
+	eq(SprintRules.disc(false, clear(nil, nil), true), false, "off touch: hidden")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

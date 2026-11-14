@@ -46,6 +46,8 @@ pub enum FacadeError {
     Junction(&'static str),
     /// The park's runtime hooks (brief 67: the tablet place, the glow's spill) missing what they need: why.
     Park(&'static str),
+    /// The sky car's bays (`game::skycar`, brief 68) missing what they need: why.
+    SkyCar(&'static str),
 }
 
 /// The crate's result.
@@ -79,6 +81,7 @@ impl fmt::Display for FacadeError {
             ),
             Self::Junction(why) => write!(f, "the junction: {why}"),
             Self::Park(why) => write!(f, "the park's runtime hooks: {why}"),
+            Self::SkyCar(why) => write!(f, "the sky car's bays: {why}"),
         }
     }
 }

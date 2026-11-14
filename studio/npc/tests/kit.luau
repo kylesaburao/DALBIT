@@ -55,6 +55,7 @@ script = { Parent = { Plan = "./Plan" } }
 -- END STUBS
 
 local HouseLookData = require("../HouseLookData")
+local LifeNames = require("../LifeNames")
 local ClubLookData = require("../../club/ClubLookData")
 local ClubberLookData = require("../../club/ClubberLookData")
 local Clubbers = require("../Clubbers")
@@ -111,16 +112,17 @@ end
 local N, L, CL = Kit.Npc, Kit.Lifts, Kit.ClubLife
 
 -- the posts LifePlaces.luau resolves (its POSTS table) and the pickups (its PICKUPS), by hand; the park's staff site
--- (Kit.Npc.ParkSite) is its post and pickup both, from the park's page (LifeGeo.SITES)
+-- (Kit.Npc.ParkSite) is its post and pickup both, from the park's page (LifeGeo.SITES); the sky car bays' post key
+-- (Kit.Npc.SkyCar.Post) is post and pickup both, each bay's from its post Attachments (LifeSkyCar)
 local LIFE_POSTS = {
 	HostDesk = true, KitchenLine = true, Pass = true, GlassBar = true, UmbraBar = true, ServiceBar = true,
 	HallDj = true, CoatCheck = true, Podium = true, VipStand = true, Station = true, ServiceLift = true, Cart = true,
-	[N.ParkSite] = true,
+	[N.ParkSite] = true, [N.SkyCar.Post] = true,
 }
-local LIFE_PICKUPS = { Pass = true, ServiceLift = true, Cart = true, [N.ParkSite] = true }
+local LIFE_PICKUPS = { Pass = true, ServiceLift = true, Cart = true, [N.ParkSite] = true, [N.SkyCar.Post] = true }
 -- the roster's size (the user's round 2, brief 14 §5 item 8, brief 22 item 12, the terrace cart's bartender, brief 23
--- item 2, and the park's tea attendant, brief 67)
-local ROSTER = 25
+-- item 2, the park's tea attendant, brief 67, and the sky car bay's host and bartender, brief 68)
+local ROSTER = 27
 -- the 6a restaurant animations
 local RESTAURANT_ANIMS = { "Eat", "Drink", "Chat", "Laugh", "Toast", "Grill", "Bow", "Cook", "Pour", "CarryTray", "Tablet" }
 -- Garments' kinds -> the Kit.Npc.Garments colour entries each reads (Garments.luau: cfg.<entry>), by hand; Cloth is
@@ -248,7 +250,7 @@ test("a Work gap and a Dj loop are consistent", function()
 end)
 
 -- ---------------------------------------------------------------- staff
-test("Kit.Npc.Staff: 23 entries, unique names", function()
+test("Kit.Npc.Staff: 27 entries, unique names", function()
 	eq(#N.Staff, ROSTER, "roster size")
 	local seen = {}
 	for _, e in N.Staff do
@@ -475,7 +477,10 @@ test("the park's tea attendant covers the jeongja's bar lane and the jeongja fro
 			eq(e.pickup, N.ParkSite, e.name .. ": pickup")
 			truthy(e.zones and #e.zones == 2 and e.zones[1] == B.Prefix .. G.Place and e.zones[2] == G.Place,
 				e.name .. ": zones are not { " .. B.Prefix .. G.Place .. ", " .. G.Place .. " }")
-			eq(N.Staff[#N.Staff], e, e.name .. " is the roster's last entry")
+			-- after it come only the sky car bays' staff (each with a bay), so every earlier look is kept
+			for i = (table.find(N.Staff, e) :: number) + 1, #N.Staff do
+				truthy(N.Staff[i].bay ~= nil, N.Staff[i].name .. " follows " .. e.name .. " but has no bay")
+			end
 			for _, other in N.Staff do
 				if other.post == "Cart" then
 					eq(e.look, other.look, e.name .. ": the cart bartender's look")
@@ -489,6 +494,42 @@ test("the park's tea attendant covers the jeongja's bar lane and the jeongja fro
 	for _, kind in { "Plate", "Carry", "Bill", "CollectEmpties", "WipeSpill", "ClearOpenTable" } do
 		truthy(N.JobRoles[kind][B.Role], B.Role .. " may not take " .. kind)
 	end
+end)
+
+-- catches the bay bar's lane missing from the bar places, no roster entry covering it, or a bartender of another bay
+-- given its zones
+test("the sky car bay bar's lane is a bar place and the bartender of its bay alone covers it, from the bay's post", function()
+	local B, S, n = Kit.Food.Kitchen.Bar, Kit.SkyCar.Bar, 0
+	truthy(table.find(string.split(Kit.Food.Menu.BarPlaces, ","), S.Place) ~= nil, "the bay bar's place has no bar")
+	truthy(B.Places[S.Place] and not B.All[S.Place], "the bay bar makes the drinks only")
+	for _, e in N.Staff do
+		local covers = false
+		for _, zone in e.zones or {} do
+			covers = covers or zone == B.Prefix .. S.Place or zone == S.Place
+		end
+		if e.bay == S.Bay and e.role == B.Role then
+			n += 1
+			truthy(e.zones and #e.zones == 2 and e.zones[1] == B.Prefix .. S.Place and e.zones[2] == S.Place,
+				e.name .. ": zones are not { " .. B.Prefix .. S.Place .. ", " .. S.Place .. " }")
+			eq(e.post, N.SkyCar.Post, e.name .. ": post")
+			eq(e.pickup, N.SkyCar.Post, e.name .. ": pickup")
+		else
+			truthy(not covers, e.name .. ": covers the bay bar but is not its bay's bartender")
+		end
+	end
+	eq(n, 1, "roster entries covering the bay bar's lane")
+end)
+
+-- catches the bays' build writing a host role on the stand's post that LifeSkyCar doesn't post there
+test("the sky car bay host's role is LifeNames' host role and the bay's host entry's", function()
+	eq(N.SkyCar.HostRole, LifeNames.Role.Host, "Kit.Npc.SkyCar.HostRole")
+	local n = 0
+	for _, e in N.Staff do
+		if e.post == N.SkyCar.Post and e.role == N.SkyCar.HostRole then
+			n += 1
+		end
+	end
+	eq(n, 1, "roster entries at the bay post in the host role")
 end)
 
 test("the lower bars' bartenders (two glass, one UMBRA, two ECLIPSE) cover their bar's lane from its pickup", function()

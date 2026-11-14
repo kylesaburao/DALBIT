@@ -67,6 +67,8 @@ local CFG = {
 	PlayerNear = 6,
 	FreeTablesFloor = 2,
 	SeatSlack = 0,
+	DeskReach = 6,
+	Desks = { Main = "Main", SkyCar = "SkyCar" },
 }
 
 local function friendsOf(pairs: { { string } })
@@ -604,6 +606,100 @@ test(
 		eq(#got, 2, "two VIP requests")
 		eq(got[1].id, 1, "the first asker decides: request 1 (a VIP with a guest)")
 		eq(got[2].id, 3, "then request 3; request 2 (not a VIP) and 4 (nobody) are not")
+	end
+)
+
+-- ---------------------------------------------------------------- two desks (brief 68 (a))
+-- the main desk at the origin and the sky car's bay desk 100 studs east on the same floor
+local MAIN, BAY = CFG.Desks.Main, CFG.Desks.SkyCar
+local SPOTS = { { key = MAIN, x = 0, y = 20, z = 0 }, { key = BAY, x = 100, y = 20, z = 0 } }
+
+test(
+	"desks: a player is at the nearest desk within DeskReach on its floor; at none between them or a floor down",
+	function()
+		eq(HostRules.deskAt(SPOTS, 3, 23, 4, CFG), MAIN, "5 flat from the main desk")
+		eq(HostRules.deskAt(SPOTS, 96, 23, 0, CFG), BAY, "4 flat from the bay desk")
+		eq(HostRules.deskAt(SPOTS, 50, 23, 0, CFG), nil, "between the two, out of both reaches")
+		eq(HostRules.deskAt(SPOTS, 2, 0, 0, CFG), nil, "under the main desk, a floor down")
+		-- two desks 8 apart: a player 3 from one and 5 from the other is at the nearer
+		local close = { { key = MAIN, x = 0, y = 20, z = 0 }, { key = BAY, x = 8, y = 20, z = 0 } }
+		eq(HostRules.deskAt(close, 5, 20, 0, CFG), BAY, "the nearer of two in reach")
+		eq(HostRules.deskKey(nil, CFG), MAIN, "no desk named: the main desk")
+		eq(HostRules.deskKey(BAY, CFG), BAY, "a named desk")
+	end
+)
+
+test("desks: a group at each desk, never across them, each led by its own desk's leader", function()
+	-- A, B friends at the main desk; C, D friends at the bay; A and C are friends and share a party, at the same moment,
+	-- but at two desks they are not linked: two groups {A, B} and {C, D}
+	local f = friendsOf({ { "A", "B" }, { "C", "D" }, { "A", "C" } })
+	local entries = {
+		{ id = "A", party = "p", at = 0, desk = MAIN },
+		{ id = "C", party = "p", at = 0, desk = BAY },
+		{ id = "B", at = 5, desk = MAIN },
+		{ id = "D", at = 5, desk = BAY },
+	}
+	same(HostRules.groups(entries, f, CFG), { { "A", "B" }, { "C", "D" } })
+	-- each desk's leader leads its own group to a table on the desk's floor; the main desk's leader is the default
+	local function mainHost() end
+	local function bayHost() end
+	local leaders = { [MAIN] = mainHost, [BAY] = bayHost }
+	eq(HostRules.leaderFor(leaders, MAIN, 20, 20.6, CFG), mainHost, "{A, B}: the main desk's host")
+	eq(HostRules.leaderFor(leaders, BAY, 20, 20.6, CFG), bayHost, "{C, D}: the bay's host")
+	eq(HostRules.leaderFor(leaders, nil, 20, 20.6, CFG), mainHost, "no desk named: the main desk's host")
+	eq(HostRules.leaderFor(leaders, BAY, 20, 0.6, CFG), nil, "a table a floor down: sent, not led")
+	eq(HostRules.leaderFor({ [MAIN] = mainHost }, BAY, 20, 20.6, CFG), nil, "a desk with no leader: sent")
+end)
+
+test("desks: one booking is seen from both desks", function()
+	-- A books North1 at the main desk; C at the bay finds it booked; A's party asking at the bay is led to it
+	local b = {}
+	same({ HostRules.book(b, "A", "North1", ROOMS) }, { true }, "A books at the main desk")
+	same({ HostRules.book(b, "C", "North1", ROOMS) }, { false, "Booked" }, "C at the bay: booked")
+	eq(HostRules.bookingOf(b, "A"), "North1", "A's booking, whichever desk asks")
+	local mine = HostRules.hold("Book", { room = "North1", booker = "A" })
+	local t = { { key = "R", seats = seats(4, { [1] = { owner = mine } }) }, { key = "T", seats = seats(4) } }
+	same(HostRules.fits(t, 2, { "A", "B" }), { "R", "T" }, "A's party at either desk: A's room first")
+	same(HostRules.fits(t, 2, { "C", "D" }), { "T" }, "C's party at either desk: R is booked")
+end)
+
+test("desks: an unknown desk key is known only once a desk has it; Kit's keys are always known", function()
+	eq(HostRules.knownDesk(MAIN, CFG, {}), true, "the main desk")
+	eq(HostRules.knownDesk(BAY, CFG, {}), true, "the bay's key, before its site is built")
+	eq(HostRules.knownDesk("Roof", CFG, {}), false, "a key no desk has: HostDesk warns")
+	eq(HostRules.knownDesk("Roof", CFG, { Roof = true }), true, "a site keyed Roof stands now")
+end)
+
+test(
+	"desks: of sites sharing a key the first by name is the desk whatever their order; the rest are skipped",
+	function()
+		local S = HostRules.SiteSkip
+		-- b and a share the bay's key (a first by name); c has the main desk's key; d is no Attachment; e has no key
+		local sites = {
+			{ name = "W.b", attachment = true, key = BAY },
+			{ name = "W.c", attachment = true, key = MAIN },
+			{ name = "W.a", attachment = true, key = BAY },
+			{ name = "W.d", attachment = false, key = "Roof" },
+			{ name = "W.e", attachment = true, key = 7 },
+		}
+		local chosen, skipped = HostRules.deskSites(sites, CFG)
+		eq(chosen[BAY], 3, "W.a is the bay's desk")
+		eq(chosen[MAIN], nil, "no site is the main desk")
+		eq(chosen.Roof, nil, "W.d is no Attachment")
+		local why = {}
+		for _, skip in skipped do
+			why[skip.name] = skip.reason .. (if skip.other ~= nil then " " .. skip.other else "")
+		end
+		same(
+			{ why["W.b"], why["W.c"], why["W.d"], why["W.e"] },
+			{ S.Twice .. " W.a", S.MainKey, S.NotAttachment, S.NoKey },
+			"why each is skipped"
+		)
+		eq(why["W.a"], nil, "W.a, the desk, is not skipped")
+		-- the same two in the other order: still W.a
+		local swapped = { sites[3], sites[1] }
+		local again = HostRules.deskSites(swapped, CFG)
+		eq(again[BAY], 1, "W.a again, now first in the list")
 	end
 )
 

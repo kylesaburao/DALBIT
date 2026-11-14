@@ -25,7 +25,8 @@
 --                          Robux, Danger (ButtonRoles.look maps a role and its `main` to the ButtonRole look it draws)
 --   HudNames.ButtonState.<s>  a Button's state: Rest, Lit, Unavailable, Pending (the outline pulses after PendingDelay)
 --   HudNames.Width.<w>     a Button's width: Stack (StackWidth), Half (a pair row's half), Row (RowActionWidth), Fit (its
---                          words, at least ButtonHeight)
+--                          words, at least ButtonHeight), Panel (the lift-slot Pane's content width, or its words
+--                          where they are wider)
 --   HudNames.Tier.<t>      a text tier (Kit.Display.TextTiers): Figure, Title, Value, Action, Heading, Meta, Control
 --   HudNames.Strength.<s>  a tier's strength: Full (its own role), Rest (Secondary), Dim (Disabled)
 --   HudNames.Align.<a>     a text's alignment: Left, Right
@@ -35,7 +36,8 @@
 --                          balance), Becomes (the balance with a pack), Status
 --   HudNames.NoticeKind.<k>  a Notice: Done, Failed, Info
 --   HudNames.PickState.<s>  a ListRow's or Card's state: Rest, Selected, Unavailable
---   HudNames.PaneLayout.<l>  a Pane's layout: Tall (one column), Compact (header over columns)
+--   HudNames.PaneLayout.<l>  a Pane's layout: Tall (one column), Compact (header over columns), Slot (the lift slot's
+--                          one column: header, preview, stack)
 --   HudNames.Slot.<s>      a SlotPill's screen slot: Emergency, Status, Toast, Bar
 --   HudNames.SlotPartKind.<k>  a SlotPill's words: Heading (HEADING words), Meta (a META label), Value (a VALUE
 --                          clock), Amount
@@ -66,7 +68,7 @@ export type TextSizeName = "Chip" | "Label" | "Title" | "Message" | "Control"
 export type TextRole = "Primary" | "Secondary" | "Disabled" | "Inverted" | "Brass" | "Robux"
 export type Role = "Primary" | "Secondary" | "Tertiary" | "Spend" | "Robux" | "Danger"
 export type ButtonState = "Rest" | "Lit" | "Unavailable" | "Pending"
-export type Width = "Stack" | "Half" | "Row" | "Fit"
+export type Width = "Stack" | "Half" | "Row" | "Fit" | "Panel"
 export type Tier = "Figure" | "Title" | "Value" | "Action" | "Heading" | "Meta" | "Control"
 export type Strength = "Full" | "Rest" | "Dim"
 export type Align = "Left" | "Right"
@@ -75,7 +77,7 @@ export type StackRowKind = "One" | "Pair" | "Notice"
 export type PriceMetaKind = "Left" | "Need" | "Have" | "Becomes" | "Status"
 export type NoticeKind = "Done" | "Failed" | "Info"
 export type PickState = "Rest" | "Selected" | "Unavailable"
-export type PaneLayout = "Tall" | "Compact"
+export type PaneLayout = "Tall" | "Compact" | "Slot"
 export type Slot = "Emergency" | "Status" | "Toast" | "Bar"
 export type SlotPartKind = "Heading" | "Meta" | "Value" | "Amount"
 
@@ -190,11 +192,12 @@ local ButtonState: { Rest: ButtonState, Lit: ButtonState, Unavailable: ButtonSta
 		Pending = "Pending" :: ButtonState,
 	})
 
-local Width: { Stack: Width, Half: Width, Row: Width, Fit: Width } = table.freeze({
+local Width: { Stack: Width, Half: Width, Row: Width, Fit: Width, Panel: Width } = table.freeze({
 	Stack = "Stack" :: Width,
 	Half = "Half" :: Width,
 	Row = "Row" :: Width,
 	Fit = "Fit" :: Width,
+	Panel = "Panel" :: Width,
 })
 
 local Tier: {
@@ -260,9 +263,10 @@ local PickState: { Rest: PickState, Selected: PickState, Unavailable: PickState 
 	Unavailable = "Unavailable" :: PickState,
 })
 
-local PaneLayout: { Tall: PaneLayout, Compact: PaneLayout } = table.freeze({
+local PaneLayout: { Tall: PaneLayout, Compact: PaneLayout, Slot: PaneLayout } = table.freeze({
 	Tall = "Tall" :: PaneLayout,
 	Compact = "Compact" :: PaneLayout,
+	Slot = "Slot" :: PaneLayout,
 })
 
 local Slot: { Emergency: Slot, Status: Slot, Toast: Slot, Bar: Slot } = table.freeze({

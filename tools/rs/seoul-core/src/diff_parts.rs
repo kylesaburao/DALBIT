@@ -14,6 +14,7 @@ pub fn shape(s: Shape) -> plandiff::Shape {
         Shape::Wedge => plandiff::Shape::Wedge,
         Shape::Cyl => plandiff::Shape::Cylinder,
         Shape::Ball => plandiff::Shape::Ball,
+        Shape::Ring => plandiff::Shape::Ring,
     }
 }
 

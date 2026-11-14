@@ -73,7 +73,7 @@ impl Placed {
                 let aabb = Aabb3::from_points(&points)?;
                 ([size.x, size.y, size.z], points, aabb)
             }
-            Shape::Cylinder => {
+            Shape::Cylinder | Shape::Ring => {
                 let solid = Cylinder::from_row(frame, size)?;
                 let half = frame.axes()[0] * (size.x * HALF);
                 let points = vec![frame.position - half, frame.position + half];
@@ -156,7 +156,7 @@ impl Placed {
         let b = &other.rotation;
         match self.shape {
             Shape::Ball => 0.0,
-            Shape::Cylinder => {
+            Shape::Cylinder | Shape::Ring => {
                 let cos = a.column(0).dot(b.column(0)).clamp(-1.0, 1.0);
                 let deg = cos.acos().to_degrees();
                 deg.min(HALF_TURN_DEG - deg)

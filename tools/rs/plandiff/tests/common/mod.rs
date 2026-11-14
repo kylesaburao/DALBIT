@@ -42,6 +42,7 @@ const SHAPE_BOX: &str = "box";
 const SHAPE_WEDGE: &str = "wedge";
 const SHAPE_CYL: &str = "cyl";
 const SHAPE_BALL: &str = "ball";
+const SHAPE_RING: &str = "ring";
 /// Joins an element id's parts, and stands for a part with no Meta.
 pub const ID_JOIN: &str = "/";
 pub const NO_META: &str = "-";
@@ -131,6 +132,7 @@ fn shape(name: &str) -> Shape {
         SHAPE_WEDGE => Shape::Wedge,
         SHAPE_CYL => Shape::Cylinder,
         SHAPE_BALL => Shape::Ball,
+        SHAPE_RING => Shape::Ring,
         other => panic!("unknown shape {other:?}"),
     }
 }

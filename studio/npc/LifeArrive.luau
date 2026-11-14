@@ -7,10 +7,12 @@
 -- none stands on another member's place; its star (Visit.leaderOf) takes the front row's centre and walks there last,
 -- holding where it stands in its car until the rest stand (or StarHold at most), so nobody walks past it. The party
 -- carries arrival (its ticket), entered, greetWalk; each guest its carStep (LifeWalk.carOut's step out of the car).
+-- A party the sky car takes (LifeSkyCar.arrive) comes from the Sky Garden instead, with its own deadline (arriveLimit).
 --
 --   LifeArrive.arriveThread(p)    -- the lift up (arrive) in a pcall: if it errors, every guest not yet in the house
 --                                 -- fails and the party goes on with the rest
---   LifeArrive.arriveStep(p, now) -- the Arrive state's step: removed if not out of the lift by ArriveLimit, then the
+--   LifeArrive.arriveStep(p, now) -- the Arrive state's step: removed if not out of the lift by ArriveLimit (the car's
+--                                 -- p.arriveLimit, Kit.Npc.SkyCar.ArriveLimit, for a party the car took), then the
 --                                 -- greeting walk and its verdict (RegroupWait)
 --   LifeArrive.inArrivalCar(p)    -- whether any of its guests still stands in its arrival's cars (the ticket's aboard)
 -- Kit values: Kit.Npc (Venues, LiftWait, StreetFloor, ArriveEntryWait, Tick, ArriveLimit, SpotReach, RegroupWait,
@@ -27,6 +29,7 @@ local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeParties = require(DalbitNpcs.LifeParties) :: any
 local Visit = require(DalbitNpcs.LifeCelebParty) :: any
 local LifeWalkers = require(DalbitNpcs.LifeWalkers) :: any
+local LifeSkyCar = require("./LifeSkyCar")
 local ArriveSpots = require("./ArriveSpots")
 local FillOrder = require("./FillOrder")
 
@@ -143,6 +146,9 @@ end
 -- the lift up: build the guests, call a lift when they are ready, open it and set them on its spots; a call that times
 -- out leaves the party with nobody in the house, so it fails unseen
 local function arrive(p: Party)
+	if LifeSkyCar.arrive(p) then
+		return
+	end
 	for _, m in p.members do
 		task.spawn(guestThread, m)
 	end
@@ -286,7 +292,7 @@ end
 
 local function arriveStep(p: Party, now: number)
 	-- not out of the lift by ArriveLimit (Arrive is the party's first state, so since is its start): failed and removed
-	if now - p.since >= C.ArriveLimit then
+	if now - p.since >= (p.arriveLimit or C.ArriveLimit) then
 		warn("Life: party " .. p.id .. " never came out of the lift; removed")
 		Machine.handle(p, Event.Failed, now, C, S.rng)
 		return

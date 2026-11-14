@@ -117,7 +117,14 @@ end)
 -- stand-in px for the pill's spacing (gap, right padding, column gap) and a key cap's side and inset
 local GAP, PAD_RIGHT, UNIT, CAP, KEY_PAD = 8, 20, 4, 28, 8
 
-local function parts(capW: number, capH: number, subW: number?, subH: number?, scale: number): HousePromptRules.Parts
+local function parts(
+	capW: number,
+	capH: number,
+	subW: number?,
+	subH: number?,
+	scale: number,
+	isKey: boolean?
+): HousePromptRules.Parts
 	return {
 		capW = capW,
 		capH = capH,
@@ -125,6 +132,7 @@ local function parts(capW: number, capH: number, subW: number?, subH: number?, s
 		actionH = 14,
 		subW = subW,
 		subH = subH,
+		padLeft = HousePromptRules.padLeft(isKey ~= false, GAP, PAD_RIGHT),
 		gap = GAP,
 		padRight = PAD_RIGHT,
 		unit = UNIT,
@@ -155,9 +163,14 @@ test("size: a sub-line widens and deepens the column", function()
 	eq(nw, GAP + CAP + GAP + 60 + PAD_RIGHT, "a narrower sub-line keeps the action's width")
 end)
 
+test("left padding: RowGap before a key cap, the words' padding before the touch word (item 74)", function()
+	eq(HousePromptRules.padLeft(true, GAP, PAD_RIGHT), GAP, "a key cap")
+	eq(HousePromptRules.padLeft(false, GAP, PAD_RIGHT), PAD_RIGHT, "a word")
+end)
+
 test("size: a touch word as the cap", function()
-	local w, h = HousePromptRules.size(parts(25, 12, nil, nil, 1))
-	eq(w, GAP + 25 + GAP + 60 + PAD_RIGHT, "width")
+	local w, h = HousePromptRules.size(parts(25, 12, nil, nil, 1, false))
+	eq(w, PAD_RIGHT + 25 + GAP + 60 + PAD_RIGHT, "width: the word stands in as far as the action's right end")
 	eq(h, GAP + 14 + GAP, "height: the action, taller than the word")
 end)
 

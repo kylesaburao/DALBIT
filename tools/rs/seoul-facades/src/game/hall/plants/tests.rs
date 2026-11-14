@@ -115,7 +115,7 @@ fn extent(part: &Local, foot: Vec3) -> (f64, f64, f64) {
     let across = |p: Vec3| (p.x - foot.x).hypot(p.z - foot.z);
     let half = part.size.map(|s| s / 2.0);
     match part.shape {
-        Shape::Cyl => {
+        Shape::Cyl | Shape::Ring => {
             let (u, radius) = (part.axes[0], half[1]);
             let ends = [part.centre + u * half[0], part.centre - u * half[0]];
             let side = radius * (1.0 - u.y * u.y).max(0.0).sqrt();
@@ -260,7 +260,7 @@ fn exact(shape: Shape, frame: Frame, size: [f64; 3]) -> Solid {
     let [x, y, z] = size;
     match shape {
         Shape::Ball => Solid::Ball(Ball::new(frame.position, x / 2.0).unwrap()),
-        Shape::Cyl => Solid::Cylinder(Cylinder::new(frame, x, y.min(z) / 2.0).unwrap()),
+        Shape::Cyl | Shape::Ring => Solid::Cylinder(Cylinder::new(frame, x, y.min(z) / 2.0).unwrap()),
         Shape::Box => Solid::Block(Block::new(frame, Vec3::new(x, y, z)).unwrap()),
         Shape::Wedge => Solid::Wedge(Wedge::new(frame, Vec3::new(x, y, z)).unwrap()),
     }
@@ -356,6 +356,7 @@ fn every_body_of_a_placed_placement_stands_on_its_foot() {
         coplanar,
         seat_t: seat_t(),
         detail: HallDetailValues::read(&kit).unwrap().0,
+        bays: Switch::Off,
     };
     let out = hall_of(TowerKey::Gust, tag(), &inputs).unwrap();
     let (parts, _) = parts_and_lights(t, &place, TowerKey::Gust, tag(), seat_t(), coplanar).unwrap();
