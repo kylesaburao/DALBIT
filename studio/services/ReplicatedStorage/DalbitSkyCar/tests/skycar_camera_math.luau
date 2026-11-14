@@ -159,7 +159,10 @@ test("the chase camera is above the hull's box and behind it for any zoom, pitch
 						local x, y, z = SkyCarCameraMath.chase(hull, t[1], t[2], t[3], zoom, math.rad(deg), cfg)
 						assert(x == t[1], "the camera left the look point's line across the car")
 						for _, m in leans do
-							assert(y >= topOf(hull, m), string.format("under or inside the top: zoom %g pitch %d", zoom, deg))
+							assert(
+								y >= topOf(hull, m),
+								string.format("under or inside the top: zoom %g pitch %d", zoom, deg)
+							)
 						end
 						assert(z > hull.length, string.format("not behind the hull: zoom %g pitch %d", zoom, deg))
 						assert(z >= 2 * hull.length + cfg.Back - EPS, "closer than the half-length and Back behind it")
