@@ -6,9 +6,10 @@
 -- the player on the decks. A turn-end card the gamepad's B closed (MixLineHudView) stays
 -- closed until its end: the next card, with another end, shows (MixLineView.model's closedEndsAt). A press sends its line
 -- verb to the MixNames.Remote.Request remote as the one-field request MixState.Shape gives it; the server checks it. It also
--- copies the player's own Action word onto the console's one ProximityPrompt of the venue it is bound to (MixBound: under
--- Workspace by the venue's MixVenues names.console, then MixLineNames.Console's Part and Prompt; a change of venue drops it and
--- finds the new venue's), so each player's prompt reads their own words, and turns the prompt off for a player on the decks.
+-- copies the player's own Action word onto every console ProximityPrompt of the venue it is bound to (MixBound: under Workspace
+-- by the venue's MixVenues names.console, then each of MixLineNames.Console's Part and, where the venue has one, DeckPart, then
+-- Prompt; a change of venue drops them and finds the new venue's), so each player's prompts read their own words, and turns
+-- them off for a player on the decks.
 -- It redraws when an attribute changes (coalesced to once a frame) and once on each second boundary of a clock on screen (the
 -- model's refreshAt); nothing runs per frame. Each button's look is its role's (MixLineHudView). Every connection and
 -- instance is the script's scope's.
@@ -92,17 +93,16 @@ local view = MixLineHudView.new(player:WaitForChild(PlayerNames.Roblox.PlayerGui
 }, scope)
 local pending: thread? = nil
 local timed: thread? = nil
-local prompt: ProximityPrompt? = nil
+-- the bound venue's console prompts by their part's name (MixLineNames.Console's Part and DeckPart)
+local prompts: { [string]: ProximityPrompt } = {}
 
 local function syncPrompt(mine: MixLineView.Mine)
-	local target = prompt
-	if target == nil then
-		return
-	end
 	local word = MixLineView.actionWord(mine.action)
-	target.Enabled = word ~= ""
-	if word ~= "" then
-		target.ActionText = word
+	for _, target in prompts do
+		target.Enabled = word ~= ""
+		if word ~= "" then
+			target.ActionText = word
+		end
 	end
 end
 
@@ -145,25 +145,34 @@ end
 watch(player, MixLineNames.Mine)
 
 local Console = MixLineNames.Console
-MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
-	prompt = nil
-	LineWhenChild(Workspace, entry.names.console, bound, function(folder)
-		LineWhenChild(folder, Console.Part, bound, function(part)
-			LineWhenChild(part, Console.Prompt, bound, function(found)
-				if found:IsA("ProximityPrompt") then
-					prompt = found
-					schedule()
-				else
-					warnOnce(
-						"prompt",
-						Console.Prompt
-							.. " is a "
-							.. found.ClassName
-							.. ", not a ProximityPrompt: its words stay the server's"
-					)
-				end
-			end)
+-- the console's parts: the JOIN point's on every venue, the decks' only where the venue's booth has one (its wait stays open)
+local CONSOLE_PARTS = table.freeze({ Console.Part, Console.DeckPart })
+
+local function bindPrompt(folder: Instance, partName: string, bound: Scope.Scope)
+	LineWhenChild(folder, partName, bound, function(part)
+		LineWhenChild(part, Console.Prompt, bound, function(found)
+			if found:IsA("ProximityPrompt") then
+				prompts[partName] = found
+				schedule()
+			else
+				warnOnce(
+					"prompt",
+					Console.Prompt
+						.. " is a "
+						.. found.ClassName
+						.. ", not a ProximityPrompt: its words stay the server's"
+				)
+			end
 		end)
+	end)
+end
+
+MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
+	table.clear(prompts)
+	LineWhenChild(Workspace, entry.names.console, bound, function(folder)
+		for _, partName in CONSOLE_PARTS do
+			bindPrompt(folder, partName, bound)
+		end
 	end)
 end)
 

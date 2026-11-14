@@ -4,7 +4,8 @@
 -- nobody carried), HANMADANG's is on with its zone, show id and plan from Kit.ShowVenues.hanmadang (its DJs booking beside the NPC
 -- DJ, its show deck published), ids are unique and no instance name is shared by two venues, and the stadium's booth stands between
 -- its set's two inner stands with the JOIN prompt on the floor in front of the stage, a guest on the inner stand of their deck's
--- side and the exit on the floor at the JOIN point. ECLIPSE's entry is on and comes after HANMADANG, with its zone Kit.ClubLife's
+-- side, the exit on the floor at the JOIN point and the deck prompt in a DJ's reach on the stand (MixLineConfig.Prompt.Distance),
+-- while the hall's and ECLIPSE's booths have none. ECLIPSE's entry is on and comes after HANMADANG, with its zone Kit.ClubLife's
 -- SoundZone and its own names; MixVenues.clubBooth (on a fake plan and B2B, both facings, and on the real Kit) stands the DJ at
 -- B2B's Deck on the plinth facing the pit, a guest on the waiting spot of their deck's side (deck A's on Kit.ClubLife.Gear.Players'
 -- A end) and the JOIN point and exit on the lower floor in front of the console. No entry build makes has a closed feed;
@@ -127,12 +128,19 @@ test("venue ids are unique and no instance name is shared by two venues", functi
 	end
 end)
 
+-- the stadium's booth over the real show plan, through its entry
+local function stadiumBooth(): MixVenues.Booth?
+	local stadium = MixVenues.find(entries, Id.Hanmadang)
+	assert(stadium ~= nil, "no HANMADANG entry")
+	return stadium.booth(Plan, SeoulShowPlan)
+end
+
 test(
 	"the stadium's booth: between its set's inner stands, facing the set, the JOIN point on the floor at the stage front",
 	function()
 		local stadium = MixVenues.find(entries, Id.Hanmadang)
 		assert(stadium ~= nil, "no HANMADANG entry")
-		local booth = stadium.booth(Plan, SeoulShowPlan)
+		local booth = stadiumBooth()
 		assert(booth ~= nil, "the stadium has a booth")
 		local spots = SeoulShowPlan.Production.Spots
 		local set = nil
@@ -183,6 +191,52 @@ test(
 		near(exit.face[1], booth.stand.DJ_SPOT[1], "the exit faces the stand (x)")
 		near(exit.face[2], booth.stand.DJ_SPOT[2], "the exit faces the stand (y)")
 		expect(stadium.booth(Plan, nil) == nil, "no show plan: no booth")
+	end
+)
+
+test(
+	"the stadium's deck prompt is in a DJ's reach on the stand (catches TAKE THE DECKS shown only on the floor, out of reach)",
+	function()
+		local booth = stadiumBooth()
+		assert(booth ~= nil, "the stadium has a booth")
+		local deck = booth.deckPrompt
+		assert(deck ~= nil, "the stadium has a prompt at the decks")
+		local set = nil
+		for _, candidate in SeoulShowPlan.Production.Spots.Sets do
+			if candidate.Set == MixVenues.Stage.Set then
+				set = candidate
+			end
+		end
+		assert(set ~= nil, "the plan has the stage's set")
+		local a, b = set.Stands[MixVenues.Stage.Stands[1]], set.Stands[MixVenues.Stage.Stands[2]]
+		-- a DJ standing between the stands, measured at a standing avatar's middle as the prompts are
+		local dj = {
+			(a.x + b.x) / 2,
+			(a.y + b.y) / 2,
+			(a.z + b.z) / 2 + SeoulShowPlan.Root.z - Kit.Y0 + Plan.AVATAR_H / 2,
+		}
+		local dx, dy, dz = deck[1] - dj[1], deck[2] - dj[2], deck[3] - dj[3]
+		local reach = math.sqrt(dx * dx + dy * dy + dz * dz)
+		expect(
+			reach <= MixLineConfig.Prompt.Distance,
+			"the deck prompt is "
+				.. tostring(reach)
+				.. " studs from the DJ, past MixLineConfig.Prompt.Distance "
+				.. tostring(MixLineConfig.Prompt.Distance)
+		)
+	end
+)
+
+test(
+	"the hall's and ECLIPSE's booths have no deck prompt (catches a second prompt where the JOIN point reaches)",
+	function()
+		for _, id in { Id.Hall, Id.Eclipse } do
+			local entry = MixVenues.find(entries, id)
+			assert(entry ~= nil, "no " .. id .. " entry")
+			local booth = entry.booth(Plan, nil)
+			assert(booth ~= nil, id .. " has a booth")
+			expect(booth.deckPrompt == nil, id .. " has a deck prompt")
+		end
 	end
 )
 

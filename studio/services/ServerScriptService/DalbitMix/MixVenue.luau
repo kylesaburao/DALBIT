@@ -2,7 +2,8 @@
 -- MixVenue: one venue's player DJ, built from its MixVenues entry (brief 61 items 140 and 146 to 148): its decks (MixDecks over
 -- MixDecksEnv with the venue's state name, beat analysis and claim), its line (MixLine over MixLineDecks, publishing on the venue's
 -- strip Configuration), where a player who takes its decks stands (MixLineSpot.stand over the entry's booth, MixLineStand), its
--- console prompt, and the seams by user id. Roblox glue; Mix.server keeps what the venues share (the limiter, the bus, DeckHooks'
+-- console prompt (the JOIN point's part, and a second at the decks where the booth has a deck prompt: one press handler for
+-- both), and the seams by user id. Roblox glue; Mix.server keeps what the venues share (the limiter, the bus, DeckHooks'
 -- one bind, the request router, presence and the tick) and builds one MixVenue per enabled entry.
 --   MixVenue.build(entry, shared, chip) -> Venue?   chip: the WorkConfig chip the line seats (its id and word: the one DJ chip,
 --       HallDj, for every venue); nil, said once, when the entry's booth cannot be derived (its show plan is missing). The venue's
@@ -18,7 +19,7 @@
 --       - the crowd bus: every venue's crowd fires it with the rating word and the venue's zone (MixVenues.crowd);
 --       - the pause: entry.closed (the server's feed, Mix.server's; nil: open always) read by poll, which pauses or resumes the
 --         line (MixLine.setClosed) only when its answer changes (MixVenues.closedPoll);
---       - the booth's points (stand, exit, prompt) mapped to the world by the venue's place: a Room venue (the hall, ECLIPSE: the
+--       - the booth's points (stand, exit, prompt, deckPrompt) mapped to the world by the venue's place: a Room venue (the hall, ECLIPSE: the
 --         Building's music rooms, MixVenueNames.Presence.Room) through the building frame (BuildingFrame.toWorld in
 --         Kit.Building), a show venue (HANMADANG, on the site) by Kit.world;
 --       - the stand: MixLineSpot.stand over the booth, a guest booth.side aside (else MixConfig.B2b.GuestOffsetStuds); a seat
@@ -421,16 +422,25 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 	line = guarded
 	local mixLine = guarded
 
-	-- the console prompt stands at the booth's prompt point, mapped to the world as the venue's other points
+	-- the console prompt stands at the booth's prompt point and, where the booth has one, at its deck prompt point too, each
+	-- mapped to the world as the venue's other points, with one press handler
 	local console = Instance.new("Folder")
 	console.Name = entry.names.console
 	console.Parent = workspace
 	scope:add(console)
-	scope:add(MixLinePrompt.create(console, world(booth.prompt[1], booth.prompt[2], booth.prompt[3]), function(player)
+	local function onPress(player: Player)
 		if shared.limiter.allow(player, MixLineArgs.Act.JoinLeave, os.clock()) then
 			MixLineAct.prompt(mixLine, player.UserId)
 		end
-	end))
+	end
+	local Console = MixLineNames.Console
+	local points: { { name: string, at: MixVenues.Point3 } } = { { name = Console.Part, at = booth.prompt } }
+	if booth.deckPrompt ~= nil then
+		table.insert(points, { name = Console.DeckPart, at = booth.deckPrompt })
+	end
+	for _, point in points do
+		scope:add(MixLinePrompt.create(console, point.name, world(point.at[1], point.at[2], point.at[3]), onPress))
+	end
 
 	return {
 		id = entry.id,

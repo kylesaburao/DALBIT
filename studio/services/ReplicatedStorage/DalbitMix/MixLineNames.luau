@@ -37,7 +37,8 @@
 --   Action   -- what the console prompt does for a player: Join, Leave, Take (None for a player on the decks)
 --   Bus      -- the BindableEvents under ServerStorage.<Folder>: SetRated (player, set word, zone) and Crowd (rating word,
 --               zone: the venue's zone, fired for every venue)
---   Console  -- the runtime prompt's instance names under Workspace: Folder, Part, Prompt
+--   Console  -- the runtime prompt's instance names under Workspace: Folder, Part (the JOIN point's), DeckPart (the second part
+--               at the decks, where a venue's booth has one: MixVenues.Booth's deckPrompt) and Prompt (on each part)
 --   Path     -- the instance names the server wiring reaches by name: Mix (ReplicatedStorage's folder of this system), Sound and
 --               Playlists (the music's server)
 --   Stat     -- the profile counter a good set bumps: GreatSets
@@ -180,7 +181,8 @@ local PanelMine = table.freeze({
 })
 local Action = table.freeze({ Join = "Join", Leave = "Leave", Take = "Take", None = "None" })
 local Bus = table.freeze({ Folder = "DalbitMix", SetRated = "SetRated", Crowd = "Crowd" })
-local Console = table.freeze({ Folder = "MixLineConsole", Part = "ConsoleFront", Prompt = "LinePrompt" })
+local Console =
+	table.freeze({ Folder = "MixLineConsole", Part = "ConsoleFront", DeckPart = "ConsoleDeck", Prompt = "LinePrompt" })
 local Path = table.freeze({
 	Mix = "DalbitMix",
 	Sound = "DalbitSound",
