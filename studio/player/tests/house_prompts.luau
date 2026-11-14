@@ -239,6 +239,7 @@ local function drawn(key: boolean, sub: boolean, s: number, minH: number): House
 		actionH = D.ChipTextSize,
 		subW = if sub then 90 else nil,
 		subH = if sub then D.LabelTextSize else nil,
+		padLeft = HousePromptRules.padLeft(key, D.RowGap, D.PillLargePaddingX),
 		gap = D.RowGap,
 		padRight = D.PillLargePaddingX,
 		unit = D.Unit,
