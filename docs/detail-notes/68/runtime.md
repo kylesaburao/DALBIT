@@ -90,7 +90,8 @@ lights up to `Kit.SkyCar.PadLightPeak` times that. A tagged instance that is no 
     `SkyCarNames.joint(rig)`: C0 `CFrame.new(RigPoint)` for a hinge or swivel (the identity for a slide), C1 set so the
     built pose holds at that C0;
   - each door's gas strut on its own Motor6D from `Root`, `SkyCarNames.joint(strut)`, C0 its built pose;
-  - `Root` alone anchored, every other part unanchored. Seats stay Seats, and a rider's SeatWeld joins the assembly.
+  - every part but `Root` unanchored, and `Root` anchored by the mode (below). Seats stay Seats, and a rider's
+    SeatWeld joins the assembly.
   - the collision hull collides (item 96: "the car bodies are no-collide. They should be collidable"):
     `SkyCarNames.Hull`, the one list of its pieces by recipe name (the belly shell with its tub, sills and fairings, the
     glass dome, its spine and hoops, the cabin floor, each door's panel and glass, each pod's and cruise thruster's
@@ -101,12 +102,35 @@ lights up to `Kit.SkyCar.PadLightPeak` times that. A tagged instance that is no 
     (item 97: "ensure the collision hitbox matches the actual final union shape"), passed to the CSG calls that make
     it, since a union keeps the fidelity it was made with and a later write to the property does not stick; the
     other unions are made with Default, and the plain parts collide as their own shapes.
+  - the hull carries the car's whole mass, `Kit.SkyCar.Piloted.Mass` (brief 69 item 92's note): each hull part has
+    mass, at one `CustomPhysicalProperties` density (`SkyCarMass.density`: the mass over the hull parts' volumes, each
+    its `Mass` over its `CurrentPhysicalProperties.Density`; friction and elasticity kept; a density outside the
+    engine's range is warned). Every other part, `Root` included, is `Massless`, so the engine's assembly root is a
+    hull part, not `Root`: the car's mass and centre of mass are `Root.AssemblyMass` and `Root.AssemblyCenterOfMass`,
+    and the centre shifts a little as the rigs move (door panels, nozzles and leg pads are hull). The mass is the same
+    in both modes.
 
   So the server moves `Root` and the welded assembly follows it rigidly, and no client draws the body split from
   `Root` by a partial update. Whether the server's `Model:PivotTo` also sends every other part's CFrame is for Play
-  to confirm; the car holds together either way. The assembly's mode (`SkyCarBuild.Mode`) is `Anchored` for the sky car;
-  brief 69's piloted car is the same assembly in another mode (Root unanchored, massless decor, a collision hull, the
-  pilot as network owner), not built yet.
+  to confirm; the car holds together either way.
+- **The modes** (`SkyCarBuild.Mode`). `Anchored` is the sky car's: `Root` anchored, moved by the server on its exact
+  path. `Piloted` is brief 69's player-flown car: the same assembly with nothing anchored, moved by physics, its
+  network owner the pilot.
+  - `SkyCarBuild.setMode(built, mode)` switches a built car (brief 69 item 5: a parked, empty fleet car taken) in its
+    current pose: it sets `Root.Anchored` and zeroes `Root`'s assembly velocities, so the car starts or stops at rest,
+    and going to `Anchored` first hands the car back to the server. The joints and the mass stay as built. A car whose
+    pilot leaves is held where it is by `setMode(built, Anchored)`; clearing the pilot alone leaves it unanchored.
+  - `SkyCarBuild.setPilot(built, player?)` sets `Root:SetNetworkOwner(player)` (nil for the server) and the car's
+    `Piloted` attribute (`SkyCarNames.Attr.Piloted`) to the pilot's UserId, removed for nil. Every client leaves a car
+    with `Piloted` to physics (no Root write), and the pilot's client finds its car by its own UserId, since a client
+    can't read network ownership. It needs `Piloted` mode and the car in Workspace (`Root:CanSetNetworkOwnership`);
+    otherwise it warns and sets no owner. It may be called again with the same pilot, for when a rider joins.
+  - **Riders' mass.** A seated character joins the assembly by its SeatWeld, so its mass would add to the car's and
+    tip it toward the rider's seat. `SkyCarBuild.riderMass(character, seated)` makes a seated rider's parts `Massless`
+    and marks each it changed (`SkyCarNames.Attr.RiderMassless`); on leaving it gives exactly those their mass back,
+    so a part massless before (an accessory's handle) stays so. With it called on each seat's `Occupant` change, the
+    car's assembly mass is `Kit.SkyCar.Piloted.Mass` whoever rides, and the flight needs no rider compensation. The
+    piloted car's seat glue calls it.
 - **The car's names** are the recipes' (`SkyCarNames.Part`, frozen; every other module reads them from there):
   - `Root`, the PrimaryPart, an invisible helper on the car's ground under its centre (the leg pads' soles), facing
     its +look end; the car has no front (item 70), so either end may lead. `ThrustAt`, the thruster sound's
@@ -389,8 +413,12 @@ Each pure module has a test, whose header states the failure it catches and its 
   counts, every runtime name, the rig signs, the template passing SkyCarModel.missing, and Door1 opening outward; then
   a car `SkyCarBuild.car` assembles (only Root anchored, every part on one joint reaching Root, each rig and strut on
   its Motor6D, the joints solved from Root giving the built pose) and `SkyCarMotion` posing it (one CFrame write,
-  Root's; each rig's C0 placing its parts where the rig maths puts them; a missing joint warned). The mock solves no
-  joints, so the harness solves them itself; Play confirms the engine's.
+  Root's; each rig's C0 placing its parts where the rig maths puts them; a missing joint warned), then its mass and
+  modes (the hull carrying `Kit.SkyCar.Piloted.Mass` and every other part Massless; a car assembled `Piloted` with
+  nothing anchored; `setMode` both ways keeping every part's pose, Root at rest; `setPilot` setting and clearing the
+  owner and `Piloted`, and warning on an anchored car; `riderMass` restoring exactly what it changed), in the
+  harness's chunk `sky_car_assembly.luau`. The mock solves no joints, so the harness solves them itself; Play
+  confirms the engine's. `skycar_mass` checks the density maths and the engine's range.
 
 The glue is checked by one Play run (below), once the geometry exists.
 
