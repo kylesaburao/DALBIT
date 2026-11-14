@@ -26,10 +26,10 @@ local function eq(actual: unknown, expected: unknown, what: string)
 	end
 end
 
-local function measure(width: number, name: number): SkyCarRowLayout.Measure
+local function measure(width: number, phone: boolean): SkyCarRowLayout.Measure
 	return {
+		phone = phone,
 		width = width,
-		name = name,
 		plate = 40,
 		riders = 30,
 		single = 100,
@@ -41,9 +41,9 @@ local function measure(width: number, name: number): SkyCarRowLayout.Measure
 	}
 end
 
-test("a wide pane keeps every row on one line, its columns right-aligned to the edge", function()
-	local row = SkyCarRowLayout.compute(measure(400, 150), false)
-	-- fails if a pane with room for the name still stacks, or a column strays from the right edge
+test("a desktop keeps every row on one line, its columns right-aligned to the edge", function()
+	local row = SkyCarRowLayout.compute(measure(400, false), false)
+	-- fails if a desktop row stacks, or a column strays from the right edge
 	eq(row.stacked, false, "stacked")
 	eq(row.height, 40, "height is the chip's")
 	local action = row.action :: SkyCarRowLayout.Rect
@@ -53,9 +53,9 @@ test("a wide pane keeps every row on one line, its columns right-aligned to the 
 	eq(row.name.x + row.name.w + 10, row.plate.x, "the name takes what is left")
 end)
 
-test("a narrow pane stacks every row: the action across the full width under the line", function()
-	local row = SkyCarRowLayout.compute(measure(260, 150), false)
-	-- fails if a row too narrow for its name stays on one line (the name cut to nothing) or the action isn't full width
+test("a phone stacks every row: the action across the full width under the line", function()
+	local row = SkyCarRowLayout.compute(measure(260, true), false)
+	-- fails if a phone row stays on one line (the name cut to nothing) or the action isn't full width
 	eq(row.stacked, true, "stacked")
 	local action = row.action :: SkyCarRowLayout.Rect
 	eq(action.x, 0, "action at the left")
@@ -66,17 +66,15 @@ test("a narrow pane stacks every row: the action across the full width under the
 	eq(row.name.x + row.name.w + 4, row.plate.x, "the name ends a tight gap before the plate")
 end)
 
-test("the decision turns exactly where the name stops fitting", function()
-	local fits = SkyCarRowLayout.compute(measure(400, 400 - 100 - 30 - 40 - 30), false)
-	local over = SkyCarRowLayout.compute(measure(400, 400 - 100 - 30 - 40 - 30 + 1), false)
-	-- fails if the threshold drifts from the name's room (a name cut short, or a stack with room to spare)
-	eq(fits.stacked, false, "a name that just fits stays inline")
-	eq(over.stacked, true, "one px more stacks")
+test("the layout follows phone mode, not the pane's width", function()
+	-- fails if the width decides it: a narrow desktop pane must stay one line, a wide phone pane must stack
+	eq(SkyCarRowLayout.compute(measure(200, false), false).stacked, false, "narrow desktop")
+	eq(SkyCarRowLayout.compute(measure(900, true), false).stacked, true, "wide phone")
 end)
 
 test("a pair sits inside the action column inline, so NO and YES never move the other columns", function()
-	local one = SkyCarRowLayout.compute(measure(400, 150), false)
-	local two = SkyCarRowLayout.compute(measure(400, 150), true)
+	local one = SkyCarRowLayout.compute(measure(400, false), false)
+	local two = SkyCarRowLayout.compute(measure(400, false), true)
 	-- fails if asking changes a column's place or the pair spills out of the single action's width
 	eq(two.riders.x, one.riders.x, "riders stay")
 	eq(two.name.w, one.name.w, "name stays")
@@ -89,7 +87,7 @@ test("a pair sits inside the action column inline, so NO and YES never move the 
 end)
 
 test("a pair stacked splits the full width", function()
-	local row = SkyCarRowLayout.compute(measure(260, 150), true)
+	local row = SkyCarRowLayout.compute(measure(260, true), true)
 	local halves = row.pair :: { SkyCarRowLayout.Rect }
 	-- fails if the stacked pair doesn't fill the row (the board's two halves across the pane)
 	eq(halves[1].x, 0, "NO at the left")
@@ -99,7 +97,7 @@ test("a pair stacked splits the full width", function()
 end)
 
 test("a pair wider than SEND AWAY widens the action column for every row", function()
-	local m = measure(400, 150)
+	local m = measure(400, false)
 	m.half = 60
 	local row = SkyCarRowLayout.compute(m, false)
 	-- fails if the column is sized for the single action only, so a pair overflows it

@@ -3,8 +3,8 @@
 -- docs/ui-spec/player-sky-car/Staff.dc.html, sky-car-69-boards 78423e104): staff send any player's car away. Its pane
 -- holds the SKY CARS group: one row per player's car out (the pilot's name in its own case, the car's plate Tag, the riders
 -- aboard of the car's seats and the action: SEND AWAY, NO and YES while it asks, or SENT), or NO CARS OUT. SkyCarRowLayout
--- puts a row on one line where the pane holds the longest name beside its columns, else stacked with the action across
--- the full width under the line (the boards' desktop and phone). YES carries the Danger role's ring; a row sending
+-- puts a row on one line on a desktop and stacked (the action across the full width under the line) in the panel's phone
+-- mode (ui.phone, redrawn when it changes), as the boards draw them. YES carries the Danger role's ring; a row sending
 -- pulses its button's outline (ui.pending, REDUCE MOTION as the panel reads it) until the car is gone from the Rows.
 -- The states are SkyCarStaffFlow's (a pure machine, tested): staff send another player's car away, so SEND AWAY asks first
 -- and the rail's state reads SEND AWAY? while a row asks; the rail's state is otherwise the count out (3 OUT). The rows
@@ -169,19 +169,18 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 	local clock: thread? = nil
 	local changed: () -> () = function() end
 
-	-- the section's measures for SkyCarRowLayout: the widest of each column, in the pane's content width
+	-- the section's measures for SkyCarRowLayout: phone mode, the widest of each column, in the pane's content width
 	local function measure(rows: { SkyCarStaffFlow.ShowRow }): SkyCarRowLayout.Measure
 		local v = ui.values
 		local pad = 2 * v.ChipPaddingX
-		local name, plate, riders = 0, 0, 0
+		local plate, riders = 0, 0
 		for _, r in rows do
-			name = math.max(name, ui.width(r.pilot, N.Size.Label, ui.hud.Keep.Typed))
 			plate = math.max(plate, ui.width(r.plate) + pad)
 			riders = math.max(riders, ui.width(r.riders, N.Size.Label))
 		end
 		return {
+			phone = ui.phone(),
 			width = ui.paneW,
-			name = name,
 			plate = plate,
 			riders = riders,
 			single = math.max(ui.width(WORDS.SendAway), ui.width(WORDS.Sent)) + pad,
@@ -198,7 +197,7 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 	local function build()
 		local show = SkyCarStaffFlow.show(flow)
 		ui.hud.text(count, show.count)
-		local key = show.count
+		local key = show.count .. tostring(ui.phone())
 		for _, r in show.rows do
 			key ..= string.format("|%d,%s,%s,%s,%s,%s", r.car, r.phase, r.action, r.riders, r.pilot, r.plate)
 		end
@@ -280,6 +279,9 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 			tick()
 		end
 	end
+	ui.onPhone(function()
+		changed()
+	end)
 	ui.scope:add(function()
 		if clock ~= nil then
 			task.cancel(clock)
