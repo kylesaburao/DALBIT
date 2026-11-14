@@ -14,16 +14,24 @@
 --   pills.shift(word)     the shift's role word (rank included), or nil when there is no shift
 --   pills.goal(words)     the goal's words after the role, or nil for none
 --   pills.line(words)     a line to show now
--- Sizes are px at ReferenceHeight under a UIScale of the HUD scale; TopStack sets each pill's top.
+-- Sizes are px at ReferenceHeight under a UIScale of the HUD scale; TopStack sets each pill's top. Each pill is centred on
+-- the screen, or with an edge panel open (other than the hall DJ panel, which hides the stack) in the strip left of it
+-- (MoonRules.toastX: ButtonGap clear of the panel, as the FIRST NIGHT pill stands), re-placed when the panel, a pill or the
+-- screen changes.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkPills. Mirror of studio/player/client/WorkPills.luau in the project
 -- folder.
+local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Scope = require("../DalbitShared/Scope")
 local WorkNames = require("../DalbitWork/WorkNames")
+local EdgeBox = require("./EdgeBox")
 local HudChips = require("./HudChips")
 local HudNames = require("./HudNames")
+local HudLook = require("./HudLook")
 local HudText = require("./HudText")
+local HudViewport = require("./HudViewport")
+local MoonRules = require("./MoonRules")
 local TopStack = require("./TopStack")
 local WorkClientNames = require("./WorkClientNames")
 local WorkState = require("./WorkState")
@@ -178,9 +186,35 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 	end
 	scope:add(ui.rescaled:Connect(place))
 	place()
-	shiftPill.Position = UDim2.fromScale(0.5, 0)
-	goalPill.Position = UDim2.fromScale(0.5, 0)
-	linePill.Position = UDim2.fromScale(0.5, 0)
+	local N = HudLook.Name
+	local EDGE_OPEN, EDGE_BOX = HudLook.text(N.EdgeOpenAttribute), HudLook.text(N.EdgeBoxAttribute)
+	local EDGE_DECKS = HudLook.text(N.EdgeDecks)
+	local PLACE = { ScreenMargin = HudLook.number(N.ScreenMargin), ButtonGap = HudLook.number(N.ButtonGap) }
+	local player = Players.LocalPlayer
+	-- each pill's centre x in the screen's middle or the strip left of the open edge panel (its Y is TopStack's)
+	local function placeX()
+		local s = ui.scale()
+		local panelLeft = EdgeBox.openLeft(player, EDGE_OPEN, EDGE_BOX, EDGE_DECKS, gui.AbsolutePosition)
+		local screenW = HudViewport.area(gui).X
+		for _, pill in { shiftPill, goalPill, linePill } do
+			local x = MoonRules.toastX(screenW, pill.AbsoluteSize.X, panelLeft, s, PLACE)
+			pill.Position = UDim2.new(0, x, pill.Position.Y.Scale, pill.Position.Y.Offset)
+		end
+	end
+	for _, pill in { shiftPill, goalPill, linePill } do
+		scope:add(pill:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeX))
+	end
+	scope:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeX))
+	scope:add(ui.rescaled:Connect(placeX))
+	for _, c in HudViewport.watch(placeX) do
+		scope:add(c)
+	end
+	scope:add(player.AttributeChanged:Connect(function(attribute: string)
+		if attribute == EDGE_OPEN or EdgeBox.isName(EDGE_BOX, attribute) then
+			placeX()
+		end
+	end))
+	placeX()
 	scope:add(TopStack.claim(TopStack.Slot.Shift, shiftPill))
 	scope:add(TopStack.claim(TopStack.Slot.WorkGoal, goalPill))
 	scope:add(TopStack.claim(TopStack.Slot.WorkLine, linePill))

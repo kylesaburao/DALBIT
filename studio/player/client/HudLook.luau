@@ -139,6 +139,7 @@ HudLook.Name = table.freeze({
 	EdgeButtons = "EdgeButtons",
 	EdgePresence = "EdgePresence",
 	EdgeOpenAttribute = "EdgeOpenAttribute",
+	EdgeBoxAttribute = "EdgeBoxAttribute",
 	EdgeJumpAttribute = "EdgeJumpAttribute",
 	EdgeCoverAttribute = "EdgeCoverAttribute",
 	EdgeDecks = "EdgeDecks", -- the hall DJ panel's name among the edge panels

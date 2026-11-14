@@ -121,12 +121,7 @@ local STRIP: GoalsPillRules.Strip = {
 -- the open edge panel's left edge in this GUI's px, nil while none is open (the toast's own clearance); the hall DJ panel
 -- (Kit.Display.EdgeDecks) hides the pill (TopStack), so the pill keeps its centred place for its return
 local function panelLeft(): number?
-	local open = player:GetAttribute(EDGE_OPEN)
-	if type(open) ~= "string" or open == Kit.Display.EdgeDecks then
-		return nil
-	end
-	local box = EdgeBox.read(player, EdgeBox.name(EDGE_BOX, open), gui.AbsolutePosition)
-	return if box ~= nil then box.x else nil
+	return EdgeBox.openLeft(player, EDGE_OPEN, EDGE_BOX, Kit.Display.EdgeDecks, gui.AbsolutePosition)
 end
 
 local function place()
