@@ -14,13 +14,15 @@
 --   SkyCarPilots.carOf(reg, player) -> number?  the player's car (none while it is Leaving)
 --   SkyCarPilots.car(reg, id) -> Car?           a car's record (read-only outside this module)
 --   SkyCarPilots.cooldownLeft(reg, player, now) -> number   seconds until the player's next summon
---   SkyCarPilots.rows(reg, aboard, names, cfg) -> { Row }   the staff panel (item 48): every car not Leaving, by id, with
---                         its plate's word, its owner's name (names[owner]) and its players aboard (aboard[car], the
---                         glue's count, 0 when absent)
+--   SkyCarPilots.rows(reg, aboard, names) -> { Row }   the staff panel (item 48): every car not Leaving, by id, with its
+--                         plate's word, its owner's name (names[owner]) and its riders (aboard[car]: the glue's count of
+--                         players aboard besides the pilot, 0 when absent)
 -- Players are UserIds and cars are the registry's own numbers (Spawn and Adopt give the glue each new one).
--- Ctx: player (the acting player; the leaving owner for OwnerLeft), access (SkyCarPilotRules.Access; nil is neither VIP
--- nor staff), car (the player car the event is about), target (Take's car), riders (the players aboard besides the
--- pilot: PilotLeft, Riders and Flew; nil is 0), indoors (Summon), roof (Touchdown: it settled on a tower's roof).
+-- "Riders" means the players aboard besides the pilot, everywhere in this module.
+-- Ctx: player (the acting player; the leaving owner for OwnerLeft; for events with no actor, Riders, ReserveEnd,
+-- SetDownDone, Flew and Touchdown, the glue passes the car's owner and the rows never read it), access
+-- (SkyCarPilotRules.Access; nil is neither VIP nor staff), car (the player car the event is about), target (Take's
+-- car), riders (PilotLeft, Riders and Flew; nil is 0), indoors (Summon), roof (Touchdown: it settled on a tower's roof).
 -- The rules:
 --   - Summon (VIP or staff, once the cooldown has passed) sends the player's last car off, spawns a car beside them
 --     (Arrive.Beside) or, indoors, at the nearest open spot outside with the on-screen marker (Arrive.Outside; item 9),
@@ -66,8 +68,9 @@ export type PilotEvent =
 	| "Flew"
 	| "Touchdown"
 export type Arrive = "Beside" | "Outside"
--- a fleet car as the glue reads it: its id (SkyCarMachine's), its Home pad's bay and id, whether it is Docked there,
--- and the players aboard
+-- a fleet car as the glue reads it: its id (SkyCarMachine's), its Home pad's bay and id, whether it is Docked there
+-- (SkyCarMachine.State.Docked, which is resting on its Home pad), and everyone aboard, NPC guests included (item 7:
+-- "nobody aboard")
 export type Fleet = { id: string, bay: string, pad: string, docked: boolean, riders: number }
 export type Target = { kind: "Fleet", fleet: Fleet } | { kind: "Player", car: number } | { kind: "Traffic" }
 export type Ctx = {
@@ -490,12 +493,7 @@ function SkyCarPilots.cooldownLeft(reg: Registry, player: number, now: number): 
 	return SkyCarPilotRules.cooldownLeft(reg.summoned[player], now, reg.cfg)
 end
 
-function SkyCarPilots.rows(
-	reg: Registry,
-	aboard: { [number]: number },
-	names: { [number]: string },
-	cfg: Config
-): { Row }
+function SkyCarPilots.rows(reg: Registry, aboard: { [number]: number }, names: { [number]: string }): { Row }
 	local rows: { Row } = {}
 	for id, car in reg.cars do
 		if car.state ~= State.Leaving then
@@ -503,7 +501,7 @@ function SkyCarPilots.rows(
 			local name = names[car.owner]
 			table.insert(rows, {
 				car = id,
-				plate = SkyCarPilotRules.plateWord(car.plate, cfg),
+				plate = SkyCarPilotRules.plateWord(car.plate, reg.cfg),
 				pilot = if name ~= nil then name else "",
 				riders = if riders ~= nil then riders else 0,
 			})
