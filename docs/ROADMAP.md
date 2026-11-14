@@ -83,11 +83,6 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
   plays the NPC tracks on its own ListenerClock from the server's published dance, start stamp and speed. Spec and
   file list: brief 61 items 221 and 224. Eight design questions for the user, recommended options first:
   `docs/detail-notes/npc-listener-clock/questions.md` (32d6a6d51); ask them before any build.
-- **Rust port of `register_songs.py`** (brief 62 "Tooling is Rust"; brief 61 item 235). It imports `track_analysis.py`,
-  so both Python files are deleted together when it lands; owner b6. With it, trackanalysis's hall header names the
-  folder actually passed, not the constant `HALL_FOLDER_ARG`.
-  Also: `which_suites` falls back to the full suite for a file no suite reads (register_songs.py ran all 681 at
-  4a79e1951); a tool file with no suite should select none, as land.sh's catch-up already does.
 - **Moving lifts where the lift is exposed** (the user, 2026-11-13). Lifts come in two kinds: teleporting (the
   enclosed towers' lifts, as now) and moving. An exposed glass lift, such as the park lift on GUST's sky floor (151 to
   2,001, brief 66 21.2), really travels its shaft with the rider aboard, because a teleport there is jarring and obvious.
