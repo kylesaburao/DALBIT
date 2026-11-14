@@ -65,8 +65,16 @@ export type PilotCar = {
 export type Spot = { ground: Vector3, away: Vector3 }
 export type FleetPrompts = { clean: () -> (), prompts: { ProximityPrompt } }
 -- a fleet replacement for a Home pad: the pad's bay and id (SkyCarPilots' Replace), the pad, the flight in to it
--- (SkyCarPilotPlace.approach) and the new fleet car once it flies (nil while it waits to start)
-export type Replacing = { bay: string, pad: string, home: SkyCarTypes.Pad, plan: SkyCarPath.Plan, car: SkyCarCar.Car? }
+-- (SkyCarPilotPlace.approach) and its whole corridor (SkyCarPilotPlace.corridor), and the new fleet car once it flies
+-- (nil while it waits to start)
+export type Replacing = {
+	bay: string,
+	pad: string,
+	home: SkyCarTypes.Pad,
+	plan: SkyCarPath.Plan,
+	path: { Vec },
+	car: SkyCarCar.Car?,
+}
 export type State = {
 	reg: SkyCarPilots.Registry,
 	cars: { [number]: PilotCar },

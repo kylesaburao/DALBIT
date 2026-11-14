@@ -25,8 +25,7 @@
 -- (SkyCarPilotFlights.tick), then each fleet replacement (glue.replacing, items 6 and 68) against the player cars'
 -- Roots and the template's extents (a car gone is no longer there): one waiting to start is handed to
 -- SkyCarFleet.replace, the new car given its FLY prompts, once its whole approach is clear
--- (SkyCarPilotPlace.pathClear over SkyCarPilotPlace.corridor of its plan, chords at most the car's longer flat side
--- apart); one flying is paused (SkyCarFleet.pause) while a player car is on the rest of its flight from where it is
+-- (SkyCarPilotPlace.pathClear over its corridor with Kit.SkyCar.Pilot.ApproachMargin); one flying is paused (SkyCarFleet.pause) while a player car is on the rest of its flight from where it is
 -- now, resumed once clear, and dropped once it has landed or left the fleet. A leaving player fires OwnerLeft (item 31)
 -- and is forgotten by the probe; a VIP or staff attribute change pushes their Section. A goal's stat goes to ProfileApi.bump (the DalbitProfile owner API).
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotServer. Mirror of
@@ -273,14 +272,14 @@ local function replaceWhenClear(glue: Glue)
 		table.insert(cars, vec(car.root.Position))
 	end
 	local size = vec(glue.state.size)
-	local step = math.max(size.x, size.z)
+	local margin = P.ApproachMargin
 	local fleet = glue.fleet
 	local t = now()
 	for i = #held, 1, -1 do
 		local r = held[i]
 		local fleetCar = r.car
 		if fleetCar == nil then
-			if SkyCarPilotPlace.pathClear(SkyCarPilotPlace.corridor(r.plan, 0, step), cars, size) then
+			if SkyCarPilotPlace.pathClear(r.path, cars, size, margin) then
 				local fresh = fleet.replace(r.bay, r.pad)
 				r.car = fresh
 				if fresh == nil then
@@ -293,8 +292,8 @@ local function replaceWhenClear(glue: Glue)
 			table.remove(held, i)
 		else
 			local since = math.max(0, t - fleetCar.start)
-			local rest = SkyCarPilotPlace.corridor(fleetCar.plan, since, step)
-			fleet.pause(fleetCar, not SkyCarPilotPlace.pathClear(rest, cars, size))
+			local rest = SkyCarPilotPlace.corridor(fleetCar.plan, since, size)
+			fleet.pause(fleetCar, not SkyCarPilotPlace.pathClear(rest, cars, size, margin))
 		end
 	end
 end
