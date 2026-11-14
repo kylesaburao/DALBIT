@@ -4,7 +4,7 @@
 -- what is held (CLIMB, DESCEND, BOOST over both) or reads CRUISE for a car that hovers; a readout in studs where the
 -- boards read whole metres; a desktop cap on UP, DOWN or BOOST (item 54 drops them) or a missing L and SPACE cap on a
 -- keyboard, B on a gamepad, any cap on touch; an EXIT that is live up high or dim when low (item 53); touch buttons
--- missing on touch or drawn on desktop; a toast that shows TURN BACK over TOO HIGH or neither; and a passenger panel
+-- missing on touch or drawn on desktop; an indoor marker that doesn't read the distance in metres; a toast that shows TURN BACK over TOO HIGH or neither; and a passenger panel
 -- that carries pilot controls or a state word (Parts section 7).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_pilot_hud_view.luau kit studio/npc/tests/kit.luau
@@ -128,6 +128,13 @@ test("the toast: TOO HIGH answers EXIT, TURN BACK stands at a limit, otherwise n
 	check(SkyCarPilotHudView.toast(true, false, W) == W.TurnBack, "no TURN BACK at a limit")
 	check(SkyCarPilotHudView.toast(false, true, W) == W.TooHigh, "no TOO HIGH")
 	check(SkyCarPilotHudView.toast(true, true, W) == W.TooHigh, "TURN BACK hides the answer to a press")
+end)
+
+test("the indoor marker reads the car's distance in whole metres", function()
+	check(
+		SkyCarPilotHudView.marker(42 / MPS, W, MPS) == string.format(W.MarkerFormat, 42),
+		"marker " .. SkyCarPilotHudView.marker(42 / MPS, W, MPS)
+	)
 end)
 
 test("the passenger panel: title, the pilot's name in its own case, speed and height, nothing more", function()

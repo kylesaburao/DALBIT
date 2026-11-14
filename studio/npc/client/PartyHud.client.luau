@@ -9,7 +9,7 @@
 --     it, and its UIOffset lifts its pill PartyLayout.promptRise (at the HUD scale) over the desk's DESK prompt's pill
 --     at that point, so the two stack apart. Its look is the house prompt renderer's (HousePrompts, which moves a pill
 --     by its prompt's UIOffset);
---   the marker: the server's (Verbs.Lead, key, point, words) puts a label (YOUR TABLE, or YOUR SEAT for an invitee)
+--   the marker: the server's (Verbs.Lead, key, point, words) puts a PartyMarker label (YOUR TABLE, or YOUR SEAT for an invitee)
 --     over the held table at point: PartyLook's brass label with the table glyph before the words, and the brass
 --     chevron under it pointing down, MarkerWidth studs wide, the label MarkerHeight tall (the chevron adds its share
 --     below, the two centred on the point); the brass frame and the chevron's line draw at least RingWidth screen px
@@ -60,7 +60,7 @@ local SettingsRules = require(ReplicatedStorage.DalbitPlayer.SettingsRules)
 local PartyClient = require(ReplicatedStorage.DalbitFood.PartyClient)
 local PartyNames = require("./PartyNames")
 local PartyLayout = require("./PartyLayout")
-local PartyLook = require("./PartyLook")
+local PartyMarker = require("./PartyMarker")
 
 local player = Players.LocalPlayer
 local P, PL, MV, D = Kit.Party, Kit.Food.Place, Kit.Food.Menu, Kit.Display
@@ -174,8 +174,7 @@ end
 session:add(player:GetAttributeChangedSignal(P.OfferAttribute):Connect(refreshPrompts))
 
 -- ---------------------------------------------------------------- the marker
--- a BillboardGui on a client Attachment at the point, over a design frame (the label a chip's height tall, the chevron
--- under it) scaled to the board
+-- a PartyMarker (the house world marker) on a client Attachment at the point
 local markerScope = Scope.new()
 session:add(markerScope)
 local markerKey: string? = nil
@@ -192,48 +191,14 @@ local function checkArrived()
 end
 local function showMarker(key: string, at: Vector3, words: string)
 	dropMarker()
-	local designH = D.ChipHeight
-	local designW = designH * P.MarkerWidth / P.MarkerHeight
-	local tallH = designH + P.ChevronHeight
 	local anchor = markerScope:add(Instance.new("Attachment"))
 	anchor.Name = INST.Marker
 	anchor.WorldPosition = at
 	anchor.Parent = workspace.Terrain
-	local board = markerScope:add(Instance.new("BillboardGui"))
-	board.Name = INST.Marker
-	board.Adornee = anchor
-	board.Size = UDim2.fromScale(P.MarkerWidth, P.MarkerHeight * tallH / designH)
-	board.LightInfluence = 0
-	board.AlwaysOnTop = true
-	board.ResetOnSpawn = false
-	-- hidden while photo mode is on
-	local function photo()
-		board.Enabled = player:GetAttribute(PHOTO) ~= true
-	end
-	photo()
-	markerScope:add(player:GetAttributeChangedSignal(PHOTO):Connect(photo))
-	board.Parent = playerGui
-	local holder = Instance.new("Frame")
-	holder.Name = INST.Canvas
-	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromOffset(designW, tallH)
-	holder.Parent = board
-	local label = PartyLook.brassLabel(holder, words, ICON.table, designH)
-	local chevron = PartyLook.chevron(holder, D.LabelFrame)
-	chevron.root.AnchorPoint = Vector2.new(0.5, 0)
-	chevron.root.Position = UDim2.new(0.5, 0, 0, designH)
-	local scale = Instance.new("UIScale")
-	scale.Parent = holder
-	local function fit()
-		local now = board.AbsoluteSize.X / designW
-		if now == scale.Scale then
-			return
-		end
-		scale.Scale = now
-		PartyLook.weigh(label, chevron, now)
-	end
-	markerScope:add(board:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
-	fit()
+	PartyMarker.show(
+		markerScope,
+		{ player = player, gui = playerGui, adornee = anchor, words = words, icon = ICON.table, photo = PHOTO }
+	)
 	markerKey = key
 	checkArrived()
 end
