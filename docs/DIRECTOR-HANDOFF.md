@@ -8,7 +8,7 @@ session? That's not how claude works"). Every builder named below is history. A 
 "Resume"). Rojo serves and the auto-pull are stopped (`places.sh serve` restarts them; the user reconnects).
 
 **MOONLIGHT, live and saved:** brief 66's turns, the rain mask, the plant turn, the tower-foot ground (brief 64 item 37,
-turn64-37_Site) and the sky car (brief 68, turn68_Towers + DalbitSkyCarTemplate). ServerStorage holds DalbitBuild,
+turn64-37_Site) and the sky car (brief 68, turn68_Towers + DalbitSkyCarTemplate; rebuilt 2026-11-14 from main 29f967d5d with item 93's stools and item 97's precise hull, saved). ServerStorage holds DalbitBuild,
 DalbitContext, DalbitAnims, DalbitSkyCarTemplate, DalbitDistrict_Pre5o (the user's optional removal) and
 __Rojo_SessionLock; no backups. Checkouts at the stop: MOONLIGHT main, TestPlace2 bba709526, TestPlace bbc274f05,
 TestPlace3 afa67a72c (its ECLIPSE rig lacks PitSize: RigCache:133 at Play start; rebuild before its next Play). TestPlace2 holds an
