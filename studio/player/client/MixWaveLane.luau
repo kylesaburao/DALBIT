@@ -1,16 +1,18 @@
 --!strict
 -- MixWaveLane: one deck's lane of the hall DJ panel's centre wave strip (brief 61 item 217; WaveStrip.dc.html): the lane's ring
 -- (the deck's air state), the scrolling 3-band waveform with its beat, bar and phrase lines, the loop, cue and hot cue marks
--- (MixWaveMarks), the paused fade and the playhead. Roblox glue over MixStripAxis, MixStripState and MixWaveRules; it reads
+-- (MixWaveMarks), the paused fade and the playhead with its bridge over the seam. Roblox glue over MixStripAxis, MixStripState and MixWaveRules; it reads
 -- no state itself, MixWave hands it the deck's. Everything inside the lane is made once in a clip Frame inset by the ring, in
--- layers bottom to top: the bars, the paused cover, the marks and lines, the playhead, then MixWaveLabels' words (Layer).
+-- layers bottom to top: the wave (a CanvasGroup the lane's size: the bars and the beat, bar and phrase lines, faded as one when
+-- the deck is paused, each line on a dark halo), the marks, the playhead, then MixWaveLabels' words (Layer). Deck B's lane also
+-- holds the playhead's bridge: the line across the seam and both rings, so the two lanes' playheads read as one.
 --   MixWaveLane.new(frame, make, outerBottom) -> Lane   frame: the lane piece (MixPanelView's DeckN.Lane); make: { created,
 --                                    led, colors, warn }; outerBottom: deck B, whose beat lines rise from the seam and whose
 --                                    marks take the lane's bottom
---   MixWaveLane.style(lane, profile, scale)   the lines' and marks' lengths for a profile and the panel's scale (a change
---                                    redraws the lines)
+--   MixWaveLane.style(lane, profile, scale)   the lines' and marks' lengths and the bridge's height for a profile and the
+--                                    panel's scale (a change redraws the lines)
 --   MixWaveLane.load(lane, track, duration)   a track's waveform and lines, or none (nil): the lane is then empty
---   MixWaveLane.show(lane, state)             the ring, the paused cover and whether the strip shows, for a MixStripState.Lane
+--   MixWaveLane.show(lane, state)             the ring, the paused fade and whether the strip shows, for a MixStripState.Lane
 --   MixWaveLane.scroll(lane, pos, speed)      the strip to the deck's position at the axis speed (MixStripAxis); bars and lines
 --                                    are drawn as they enter the window, none is written while the window holds
 --   MixWaveLane.marks(lane, deck, duration)   the loop, cue and hot cue marks
@@ -31,7 +33,7 @@ local Name, Look, Line = HudLook.Name, MixWaveRules.Look, MixStripConfig.Line
 local Wave = MixConfig.Wave
 local OPAQUE, HALF, FULL = 0, 0.5, 1
 -- the draw order in a lane, bottom to top
-local Layer = table.freeze({ Low = 1, Mid = 2, High = 3, Cover = 4, Marks = 5, Head = 6, Labels = 7 })
+local Layer = table.freeze({ Low = 1, Mid = 2, High = 3, Marks = 5, Head = 6, Labels = 7 })
 local RING_OF = table.freeze({
 	[MixStripState.Ring.Air] = HudText.RingRole.Lit,
 	[MixStripState.Ring.Mix] = HudText.RingRole.Rest,
@@ -48,9 +50,10 @@ type Segments = { low: { Frame }, mid: { Frame }, high: { Frame } }
 export type Lane = {
 	frame: Frame,
 	clip: Frame,
-	bars: Frame, -- the waveform, as wide as the track is long on the axis
-	scrolling: Frame, -- the lines and marks, the same width, over the paused cover
-	cover: Frame,
+	wave: CanvasGroup, -- the lane's size: fades the bars and lines as one
+	bars: Frame, -- the waveform and the beat, bar and phrase lines, as wide as the track is long on the axis
+	scrolling: Frame, -- the marks, the same width
+	bridge: Frame?, -- deck B's: the playhead's line across the seam and both rings
 	ring: UIStroke,
 	outerBottom: boolean,
 	make: Make,
@@ -106,14 +109,26 @@ local function segmentPool(parent: Frame, colour: Color3, layer: number, count: 
 	return pool
 end
 
--- A pool of thin lines, hidden until used: anchored at the seam edge (deck A's lower edge, deck B's upper) for the beat and
--- bar lines, from the top for the phrase lines.
+-- A line on its dark halo: the halo Frame (`width` plus Line.Halo each side, the caller sets its height) holding the lit line's
+-- Frame, full height and `width` wide, so the halo shows at the sides only.
+local function haloed(parent: Instance, colour: Color3, width: number): Frame
+	local halo = newFrame(parent, HudLook.color(Name.InvertInk), OPAQUE)
+	halo.AnchorPoint = Vector2.new(HALF, 0)
+	halo.Size = UDim2.new(0, width + 2 * Line.Halo, FULL, 0)
+	local core = newFrame(halo, colour, OPAQUE)
+	core.AnchorPoint = Vector2.new(HALF, 0)
+	core.Position = UDim2.fromScale(HALF, 0)
+	core.Size = UDim2.new(0, width, FULL, 0)
+	return halo
+end
+
+-- A pool of thin haloed lines, hidden until used: anchored at the seam edge (deck A's lower edge, deck B's upper) for the beat
+-- and bar lines, from the top for the phrase lines.
 local function linePool(parent: Frame, count: number, width: number, colour: Color3, anchorY: number): { Frame }
 	local pool = {}
 	for i = 1, count do
-		local line = newFrame(parent, colour, OPAQUE)
+		local line = haloed(parent, colour, width)
 		line.AnchorPoint = Vector2.new(HALF, anchorY)
-		line.Size = UDim2.new(0, width, FULL, 0)
 		line.ZIndex = Layer.Marks
 		line.Visible = false
 		pool[i] = line
@@ -135,8 +150,18 @@ local function playhead(clip: Frame, led: Color3, created: { Instance })
 	table.insert(created, head)
 end
 
+-- Deck B's bridge: the playhead's line over the ring and seam above the lane and its own top ring, at the playhead's x, haloed
+-- like the lines (MixWaveLane.style sizes it). The lane's frame is not clipped, so it reaches into deck A's ring.
+local function seamBridge(frame: Frame, make: Make): Frame
+	local bridge = haloed(frame, make.led, Line.Playhead)
+	bridge.ZIndex = Layer.Head
+	table.insert(make.created, bridge)
+	return bridge
+end
+
 function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 	local ringWidth = HudLook.number(Name.RingWidth)
+	frame.ClipsDescendants = false -- the clip below clips the lane; deck B's bridge reaches out over the seam
 	local ring = HudText.ring(frame, HudText.RingRole.Disabled)
 	ring.BorderStrokePosition = Enum.BorderStrokePosition.Inner
 	table.insert(make.created, ring)
@@ -145,26 +170,29 @@ function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 	clip.Size = UDim2.new(1, -2 * ringWidth, 1, -2 * ringWidth)
 	clip.ClipsDescendants = true
 	table.insert(make.created, clip)
-	local bars = newFrame(clip, make.led, 1)
+	local wave = Instance.new("CanvasGroup")
+	wave.BackgroundTransparency = 1
+	wave.BorderSizePixel = 0
+	wave.Size = UDim2.fromScale(1, 1)
+	wave.ZIndex = Layer.Low
+	wave.Parent = clip
+	local bars = newFrame(wave, make.led, 1)
 	bars.Size = UDim2.fromScale(1, 1)
 	local scrolling = newFrame(clip, make.led, 1)
 	scrolling.Size = UDim2.fromScale(1, 1)
 	scrolling.ZIndex = Layer.Marks
-	local cover = newFrame(clip, HudLook.color(Name.PlateSolid), MixStripConfig.Line.PausedFade)
-	cover.Size = UDim2.fromScale(1, 1)
-	cover.ZIndex = Layer.Cover
-	cover.Visible = false
-	for _, instance in { bars, scrolling, cover } do
-		table.insert(make.created, instance)
-	end
+	table.insert(make.created, wave)
+	table.insert(make.created, bars)
+	table.insert(make.created, scrolling)
 	local pool = MixStripAxis.poolBins()
 	local seamAnchor = if outerBottom then 0 else FULL
 	local lane: Lane = {
 		frame = frame,
 		clip = clip,
+		wave = wave,
 		bars = bars,
 		scrolling = scrolling,
-		cover = cover,
+		bridge = nil,
 		ring = ring,
 		outerBottom = outerBottom,
 		make = make,
@@ -174,8 +202,8 @@ function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 			mid = segmentPool(bars, rgbColor(make.colors.Mid), Layer.Mid, pool),
 			high = segmentPool(bars, rgbColor(make.colors.High), Layer.High, pool),
 		},
-		ticks = linePool(scrolling, Look.MaxMarks, Line.Width, make.led, seamAnchor),
-		phrases = linePool(scrolling, Look.MaxPhraseMarks, Line.Phrase, make.led, 0),
+		ticks = linePool(bars, Look.MaxMarks, Line.Width, make.led, seamAnchor),
+		phrases = linePool(bars, Look.MaxPhraseMarks, Line.Phrase, make.led, 0),
 		track = nil,
 		duration = 0,
 		profile = emptyProfile(),
@@ -193,6 +221,9 @@ function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 		pool = pool,
 	}
 	playhead(clip, make.led, make.created)
+	if outerBottom then
+		lane.bridge = seamBridge(frame, make)
+	end
 	return lane
 end
 
@@ -255,7 +286,7 @@ local function drawTicks(
 		local line = pool[MixWaveRules.poolSlot(index, #pool)]
 		local kind = MixStripAxis.lineKind(track, times[index])
 		line.Position = UDim2.fromScale(times[index] / lane.duration, if lane.outerBottom then 0 else FULL)
-		line.Size = UDim2.fromOffset(Line.Width, lineLength(lane, kind))
+		line.Size = UDim2.fromOffset(Line.Width + 2 * Line.Halo, lineLength(lane, kind))
 		setVisible(line, kind ~= MixStripAxis.Kind.Phrase)
 	end
 end
@@ -329,6 +360,14 @@ function MixWaveLane.style(lane: Lane, profile: MixStripConfig.Profile, scale: n
 	end
 	lane.sizes, lane.scale = profile, scale
 	MixWaveMarks.size(lane.marksOf, profile, scale)
+	local bridge = lane.bridge
+	if bridge ~= nil then
+		-- from deck A's clip foot to this lane's clip top: A's ring, the seam and this ring
+		local ring = HudLook.number(Name.RingWidth)
+		local height = MixStripConfig.Seam * scale + 2 * ring
+		bridge.Size = UDim2.new(0, Line.Playhead + 2 * Line.Halo, 0, height)
+		bridge.Position = UDim2.new(Wave.PlayheadShare, ring * (1 - 2 * Wave.PlayheadShare), 0, -(height - ring))
+	end
 	hideAll(lane.ticks)
 	lane.tickFirst, lane.tickLast = 1, 0
 	lane.size = nil
@@ -360,7 +399,7 @@ function MixWaveLane.show(lane: Lane, state: MixStripState.Lane)
 	end
 	lane.shown = key
 	HudText.ringRole(lane.ring, RING_OF[state.ring])
-	setVisible(lane.cover, state.paused)
+	lane.wave.GroupTransparency = if state.paused then 1 - MixStripConfig.Line.PausedFade else OPAQUE
 	setVisible(lane.bars, not state.empty)
 	setVisible(lane.scrolling, not state.empty)
 end

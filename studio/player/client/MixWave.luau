@@ -406,6 +406,9 @@ local function drawFrame(ctx: Context, now: number)
 			continue
 		end
 		MixWaveLane.style(lane, profile, scale)
+		if ctx.phase ~= nil then
+			MixWavePhase.style(ctx.phase, scale)
+		end
 		local pos = DeckMath.position(deck, now, view.duration)
 		local speed = MixStripAxis.speed(DeckMath.speed(deck))
 		MixWaveLane.scroll(lane, pos, speed)

@@ -10,7 +10,7 @@
 -- place by place, so a frame allocates nothing.
 --   MixStripMarks.new() -> Placed
 --   MixStripMarks.place(into, input)       rewrites `into`: every box's rect and visible, the edge chips' masks
---   MixStripMarks.edgeText(mask) -> string the edge chip's words for a bit mask of hot cue indices ("< 1 2")
+--   MixStripMarks.edgeText(mask) -> string the edge chip's numbers for a bit mask of hot cue indices ("1 2"; the arrow is drawn)
 -- Types: Box, Edge, Placed, Input. Tested by tests/mix_strip_marks.luau.
 local MixConfig = require("./MixConfig")
 local MixStripAxis = require("./MixStripAxis")
@@ -136,6 +136,11 @@ local function chipWidth(input: Input, chars: number): number
 	return math.ceil(chars * input.textSize * input.advance) + 2 * Chip.EdgePad
 end
 
+-- An edge chip: padding, the drawn arrow, a gap, then the numbers ("1 2": a digit and a space each, the last without one).
+local function edgeWidth(input: Input, cues: number): number
+	return chipWidth(input, 2 * cues - 1) + Chip.ArrowDepth + Chip.Gap
+end
+
 -- Each hot cue's line x; the cues outside the window become the edge chips' masks, the rest are given a flag to place.
 local function readCues(input: Input, placed: Placed, left: number, right: number): number
 	placed.before.mask, placed.after.mask = 0, 0
@@ -162,9 +167,9 @@ end
 
 local function placeEdges(input: Input, placed: Placed, left: number, right: number)
 	local before, after = placed.before, placed.after
-	local w = if before.mask ~= 0 then chipWidth(input, 1 + 2 * count(before.mask)) else 0
+	local w = if before.mask ~= 0 then edgeWidth(input, count(before.mask)) else 0
 	setBox(before, left + Chip.EdgeInset, edgeY(input, Chip.EdgeH, true, Chip.EdgeInset), w, Chip.EdgeH, w > 0)
-	w = if after.mask ~= 0 then chipWidth(input, 1 + 2 * count(after.mask)) else 0
+	w = if after.mask ~= 0 then edgeWidth(input, count(after.mask)) else 0
 	setBox(after, right - Chip.EdgeInset - w, edgeY(input, Chip.EdgeH, true, Chip.EdgeInset), w, Chip.EdgeH, w > 0)
 end
 
@@ -234,15 +239,17 @@ local function placeStatus(input: Input, placed: Placed, left: number, right: nu
 	end
 	local word = if lane.empty then Words.Empty else Words.Paused
 	placed.statusWord = word
-	local w = chipWidth(input, #word) + (if lane.empty then CRESCENT else 0)
 	if lane.empty then
+		local w = chipWidth(input, #word) + CRESCENT
 		setBox(status, (input.laneW - w) / 2, (input.profile.Lane - Chip.EdgeH) / 2, w, Chip.EdgeH, true)
 		return
 	end
+	-- PAUSED: a ring tag, centred between the lane's edges, its words 2 ring widths and StatusPad in from each end
+	local w = math.ceil(#word * input.textSize * input.advance) + 2 * (Chip.StatusPad + input.ring)
 	local start = if placed.before.visible
 		then placed.before.x + placed.before.w + Chip.Gap
 		else left + Chip.StatusInset
-	setBox(status, start, edgeY(input, Chip.EdgeH, false, Chip.EdgeInset), w, Chip.EdgeH, true)
+	setBox(status, start, (input.profile.Lane - Chip.StatusH) / 2, w, Chip.StatusH, true)
 	for _ = 1, SLIDES do
 		local moved = false
 		for _, other in placed.boxes do

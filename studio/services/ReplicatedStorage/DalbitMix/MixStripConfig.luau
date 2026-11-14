@@ -9,7 +9,7 @@
 --   OverviewH, Seam, Columns                    the rows' gap and the columns' gaps, the gutter and its boxes
 --   Phase                            the 21-cell meter: cells, the cells a side, the zone, the gap, the beat a cell is
 --   Line                             the beat, bar, phrase and playhead lines, the cue and hot cue marks
---   Chip                             the flag, the edge chip, the loop chip and the status tag
+--   Chip                             the flag, the edge chip, the loop chip, the status tag and the arrows' size
 --   Words                            the strip's own words (upper case, no middle dot)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixStripConfig. Tested by tests/mix_strip_layout.luau.
 local MixConfig = require("./MixConfig")
@@ -53,8 +53,6 @@ local Words = table.freeze({
 	Zero = "0 MS", -- a phase of nothing names no deck
 	Ms = "MS",
 	Plus = "+",
-	ArrowBefore = "<", -- an edge chip's and a pegged meter's arrows
-	ArrowAfter = ">",
 })
 
 return table.freeze({
@@ -84,6 +82,7 @@ return table.freeze({
 	}),
 	Line = table.freeze({
 		Width = 1, -- a beat or bar line, and a loop edge's halo
+		Halo = 1, -- the dark halo each side of a beat, bar or phrase line, and of the playhead's seam bridge
 		Phrase = 3, -- a phrase line's width: the full lane height
 		Playhead = 2,
 		Outline = 1, -- the playhead's dark outline
@@ -99,7 +98,11 @@ return table.freeze({
 		FlagW = 18,
 		FlagH = 16,
 		FlagOffset = 3, -- a flag's left from its line's left
-		EdgeH = 16, -- the edge chip, the loop chip and the status tag
+		EdgeH = 16, -- the edge chip, the loop chip and the EMPTY tag
+		StatusH = 20, -- the PAUSED tag: a full-round ring tag, centred in the lane
+		StatusPad = 8, -- its side padding inside its ring
+		ArrowDepth = 6, -- the drawn arrows' length (an edge chip's, a pegged meter's), tip to base
+		ArrowBase = 8, -- and their width across the base
 		EdgeInset = 2, -- a chip's gap to the lane's inner edge
 		EdgePad = 4, -- a chip's side padding round its words
 		Radius = 6, -- the deck tag's and the ringed count's corners
