@@ -2451,3 +2451,10 @@ Rust check on 8 of 32 slots) with the hall turn behind it, chose: "Narrow the re
 The two tooling fixes went to b6: `which_suites` runs, for a deleted Kit key, only the suites that name that key; and
 `tools/land.sh` runs its suites, gate and Rust check before taking the landing lock, then under the lock only rebases
 and pushes, rerunning only what main's new commits touch.
+
+The slow seoul-facades tests (the user, 2026-11-13: "I still don't understand why the tests for it take so long... To me
+this says the tests themselves are inefficient"). b6's helper found, reading the tests, that most build all three whole
+towers, often twice or three times, to check one small part (game_rooms 409 s re-reads Kit per room; run_pages 183 s,
+game_trim 173 s, game_ground 166 s, game_junction 64 s, game_garden_fit 46 s, debug). The user chose "After the sky car
+lands": b6 builds each tower once and shares it, builds only what each test checks, byte-identical outputs, test code
+only, one package and one land.sh, with the opt-level measurement in the same pass.
