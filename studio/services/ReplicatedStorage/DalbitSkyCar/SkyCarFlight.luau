@@ -25,9 +25,10 @@
 --            Root), and a leg is over deck when its surface is flat and within LegLevel of it. While a leg within
 --            reach is not over deck (a rail, glass, an edge, nothing below), the car never lands: a floor HoldAbove
 --            over the highest surface under any leg eases its descent to a stop as the settle does and draws it back
---            up from below. A descent that meets that floor (DOWN, or a hold below it) latches: hands off the stick,
+--            up from below. DOWN within reach of that floor latches: hands off the stick (DOWN held or let go),
 --            the car eases toward the legs over deck at EaseSpeed (away from the others when none is), and once all
---            its legs are over deck the hold drops onto the deck so it touches down. The stick or UP ends the latch
+--            its legs are over deck the hold drops onto the deck so it touches down. The stick or UP ends the latch.
+--            A landed car (at rest wherever it was set down) skips the footing until it rises off
 ----   gusts    (item 39) from GustFrom studs above the surface below, full by GustFull, times Env.weather (0 dry to 1,
 --            the rain's level, a storm full): a sideways push of GustSpeed and a rock of GustRock degrees, as two slow
 --            sine waves of the clock (GustPeriod and GustPeriod times the golden ratio), so it is the same on every
@@ -451,7 +452,11 @@ end
 -- the footing (item 68) into state: the deck, and while a leg within reach is not over it, the floor and the unit way
 -- toward open deck: the legs over deck's mean offset, or away from the others' when none is
 local function footing(state: State, car: Car, cfg: Config)
-	state.floor, state.easeX, state.easeZ = nil, 0, 0
+	state.floor, state.deck, state.easeX, state.easeZ = nil, nil, 0, 0
+	if state.landed then
+		-- a car at rest stays put wherever it was set down, until it rises off it
+		return
+	end
 	local deck, top = deckOf(car, cfg)
 	state.deck = deck
 	if top == -math.huge then
@@ -476,13 +481,13 @@ local function footing(state: State, car: Car, cfg: Config)
 	end
 end
 
--- the footing's latch: a descent that meets the floor (DOWN, or a hold below it) with the stick at rest sets it; once
--- all the legs are over deck after it, the hold drops onto the deck so the car touches down. The stick or UP ends it
+-- the footing's latch: DOWN with the stick at rest while the floor holds sets it; once all the legs are over deck after
+-- it, the hold drops onto the deck so the car touches down, DOWN held or not. The stick or UP ends it
 local function latch(state: State, input: Input)
 	local up = input.up and not input.down
 	local floor, held = state.floor, state.holdY
 	if floor ~= nil and not up and input.move == 0 then
-		if input.down or (held ~= nil and held < floor) then
+		if input.down then
 			state.onto = true
 		end
 		return
