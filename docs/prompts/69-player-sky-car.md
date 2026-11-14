@@ -158,3 +158,14 @@ sky-car-69-boards 510f35110):
 59. **The pilot drops out high up** (resetting or dying; item 18 keeps them from stepping out up high): "Sink and
     unlock (Rec)". The car sinks to a safe drop as in item 31, unlocks the seats so passengers can step out, then hovers
     reserved for its owner as in item 11, flying off after two minutes empty.
+
+Round 13 (2026-11-14; the screens' differences from the accepted boards):
+
+60. **The staff panel's sky car rows:** "Match the boards (Rec)". They are rebuilt as drawn, with the DANGER ring on
+    SEND AWAY's YES and the pulsing outline on the pending chip.
+61. **The failure lines:** "Accept (Rec)". Besides NO OPEN SPOT: VIP ONLY, WAIT, CAR BUSY, NOT YOURS, NO CAR, TOO HIGH,
+    CAR MOVING, CAR FULL and SEATS LOCKED, shown the same way.
+62. **The MOON tab order:** "Keep the live order (Rec)". SHOP, STORE, OWNED as live, with GOALS, and VIP as the eighth
+    tab. The boards' SHOP, OWNED, STORE was a drawing slip.
+63. **The phone flight column's edge:** "Accept (Rec)". It lines up with the real RUN button's edge, 5 px right of the
+    board.
