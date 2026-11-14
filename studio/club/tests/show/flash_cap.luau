@@ -932,6 +932,12 @@ test("StadiumLightsCues: every venue with a Config takes the cap's gap for its S
 		["./Show/Laser/LaserNames"] = LaserNames,
 		["./Show/RoomTypes"] = RoomTypes,
 		["./StadiumLightsRules"] = StadiumLightsRules,
+		["../DalbitMix/ListenerClock"] = {
+			-- start never reads the clock, so a fixed one stands in
+			now = function(): number
+				return 0
+			end,
+		},
 		["../DalbitShared/Kit"] = Kit,
 		["../DalbitShared/Scope"] = Scope,
 	}, { game = game })
