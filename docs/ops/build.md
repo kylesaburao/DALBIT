@@ -147,7 +147,11 @@ changing the template.
 **Seoul: swap only the chunks that differ.** The default for a Seoul change
 (`SeoulGraft`, `SeoulFingerprint`). One section per call, in this order:
 
-1. **Fresh tree**, made after the Rojo sync (call 1 below).
+1. **Fresh tree**, made after the Rojo sync (call 1 below). Edit's require cache keeps a module required by service
+   path, so a plain `DalbitBuild:Clone()` still reads the old `ReplicatedStorage.DalbitShared.KitPalette` (and
+   `DalbitSkyCar`'s modules): the tree swaps the cloned `KitPalette` forwarder for a fresh clone of the palette, and
+   puts clones of any service-path folder a constructor requires under same-named folders in the tree (brief 68's turn,
+   2026-11-13: a plain clone failed at `Kit.Palette.ThrusterGlow`; a Studio restart also clears the cache).
 2. **Expected list.** Each section's last match is on the root:
    `SeoulNames.Attr.SectionVersion` (for example `BuildVersion_Stadium`), or
    `BuildVersion` where the root has none. That value is a plan version, so find
