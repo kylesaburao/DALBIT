@@ -5,7 +5,8 @@
 -- club on the navmesh to the front of the booth's entry end, then sidestep through the gap there onto the plinth and on to their waiting spot (scripted: the booth is
 -- closed to guests; B2B.route), and leave the same way, removed in front of the service lift. They appear and go only
 -- while no player sees that spot (ClubLifeSight.unseen). State in the venue's ClubLifeState, S first in every call (S.trips, S.bodies, S.tripSide, S.kinds, S.benched,
--- S.gapLegs, S.early, S.lounging).
+-- S.gapLegs, S.early, S.lounging). With the clients playing the NPCs (ClubAnim.on) a lounge gesture is a Server-clock
+-- one-shot (ClubAnim.shot), and the scripted legs are ClubLifeDj.djWalk's Path records.
 --
 --   ClubLifeTrip.wantedFor(S, key) -> Want
 --       -- where key's body is wanted (ClubLifeRules.wanted): the guest in the booth while its set is under way; a B2B DJ
@@ -33,6 +34,7 @@ local Booth = require("./ClubLifeBooth")
 local Cast = require("./ClubLifeCast")
 local Sight = require("./ClubLifeSight")
 local Doors = require("./ClubLifeDoors")
+local ClubAnim = require("./ClubAnim")
 
 local Kit, NpcBody, NpcWalk, Claims, B2B, EarlyDjs, GuestSet =
 	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.B2B, D.EarlyDjs, D.GuestSet
@@ -46,6 +48,9 @@ local unseen = Sight.unseen
 -- S.geo.pitCenter), with its gestures and their gap
 local LOUNGE = table.freeze({ moves = B.LoungeMoves, gap = B.LoungeGap })
 
+-- a lounge gesture: its track (the server's play) and its animation id (the clients' play, ClubAnim)
+type Gesture = { track: AnimationTrack, id: number }
+
 -- a trip under way: its body, route and place on it, and its lounge spot
 type Trip = {
 	key: State.TripKey,
@@ -58,7 +63,7 @@ type Trip = {
 	looping: boolean,
 	loungeSpot: number?,
 	nextGesture: number,
-	gestures: { AnimationTrack },
+	gestures: { Gesture },
 }
 
 type S = State.State
@@ -140,15 +145,16 @@ local function bodyFor(S: S, key: State.TripKey, route: { D.Point }, start: Vect
 end
 
 -- the lounge's gestures (Kit.Npc.Anim's LoungeMoves), none for a lent body
-local function loadGestures(t: Trip): { AnimationTrack }
+local function loadGestures(t: Trip): { Gesture }
 	local gestures = {}
 	if t.body ~= nil then
 		return gestures
 	end
 	for _, name in LOUNGE.moves do
-		local track = NpcBody.loadTrack(t.npc.animator, Kit.Npc.Anim[name], Enum.AnimationPriority.Action, false)
+		local id = Kit.Npc.Anim[name]
+		local track = NpcBody.loadTrack(t.npc.animator, id, Enum.AnimationPriority.Action, false)
 		if track ~= nil then
-			table.insert(gestures, track)
+			table.insert(gestures, { track = track, id = id })
 		end
 	end
 	return gestures
@@ -159,7 +165,12 @@ local function lounge(S: S, t: Trip)
 	if os.clock() >= t.nextGesture then
 		t.nextGesture = os.clock() + S.rng:NextNumber(LOUNGE.gap[1], LOUNGE.gap[2])
 		if #t.gestures > 0 then
-			t.gestures[S.rng:NextInteger(1, #t.gestures)]:Play(C.Fade)
+			local g = t.gestures[S.rng:NextInteger(1, #t.gestures)]
+			if ClubAnim.on() then
+				ClubAnim.shot(t.npc, g.id, { priority = ClubAnim.names().Priority.Action, fade = C.Fade })
+			else
+				g.track:Play(C.Fade)
+			end
 		end
 	end
 	task.wait(C.Tick)
