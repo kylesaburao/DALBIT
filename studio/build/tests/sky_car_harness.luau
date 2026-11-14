@@ -39,6 +39,8 @@
 --     PreciseConvexDecomposition, and every other union by one given Default (the argument the call takes, read from
 --     the recorded calls; no union's CollisionFidelity property is written); the mock records the arguments only, so
 --     the collision shape itself, and whether it seals an opening, is Play's to see;
+--     each added union is one solid (its first primitive, the only add) less its cuts, so a recipe primitive taken as
+--     a cutter never adds to the car;
 -- (n) the trim's dressing and placement: each lamp's Head and Tail and the landing Lens built unlit (Transparency 1,
 --     its swatch's transparency in LitTransparency, no shadow) carrying its named light (Head's and the Lens's a
 --     SpotLight on the Right side, Tail's a PointLight) at Kit.SkyCar.Lamps' and .Landing's look, disabled; each plate's
@@ -417,6 +419,28 @@ check(
 	"(a, b) the 36 unions and the added, each primitive as its entry (bad: " .. table.concat(bad, ", ") .. ")"
 )
 check(prims == PRIMS, "(b) 199 primitives in the unions (" .. prims .. ")")
+
+-- each added union is its own piece less its cutters: one solid at no depth, every other primitive a cut
+do
+	local wrong = {}
+	for _, u in ADD.unions do
+		local e, solids = element(u), 0
+		for _, l in (if e ~= nil then leaves(e, 0, {}) else {}) do
+			if l.depth == 0 then
+				solids += 1
+			end
+		end
+		if solids ~= 1 then
+			table.insert(wrong, u.name)
+		end
+		for k, pr in u.prims do
+			if (k == 1) ~= (pr.op == "add") then
+				table.insert(wrong, u.name .. "'s " .. k)
+			end
+		end
+	end
+	check(#wrong == 0, "(b) each added union is one solid less its cuts (bad: " .. table.concat(wrong, ", ") .. ")")
+end
 
 local belly = element(R.unions[1])
 local deepest = 0
