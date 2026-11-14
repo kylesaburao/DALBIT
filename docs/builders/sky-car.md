@@ -7,7 +7,7 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
   unions), from turn turn68-93-97; the post-turn Play passed and the user saved.
 - Brief 69's code is all on main (0ac712264): assembly, flight, rules, streets (595d8fbdc); motion, i.e. the fleet
   steer-round (item 17) and a piloted car's legs, doors and glows on every client (item 14) (381b55f8a); the server glue
-  and follow-ups, i.e. the remote "SkyCarPilot" (protocol in SkyCarPilotRemotes' header), prompts, summon, take plus
+  and follow-ups, i.e. the remote "SkyCarPilotEvent" (protocol in SkyCarPilotRemotes' header), prompts, summon, take plus
   fly-in replacement, reserve, send-away, owner leaves, item 59, goals, SkyCarCabin and the FlightTime attribute
   (08ff75f7d); the screens (07499c2a8); the staff rows, item 60, plus the toast-stack Pilot claim (0ac712264). The
   user's rulings on the board differences are brief 69 items 60-63.
