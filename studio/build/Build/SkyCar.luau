@@ -449,13 +449,12 @@ end
 type LightSpec = { Color: Color3, Brightness: number, Range: number, Shadows: boolean }
 type SpotSpec = LightSpec & { Angle: number }
 -- the plate's labels' face: Kit.Display's in-world displays'
-local LABEL_FACE = Font.new(
-	Kit.Display.LabelFont,
-	assert(
-		Enum.FontWeight:FromName(Kit.Display.LabelFontWeight),
-		MODULE .. "no font weight " .. Kit.Display.LabelFontWeight
-	)
+local LABEL_WEIGHT = assert(
+	Enum.FontWeight:FromName(Kit.Display.LabelFontWeight),
+	MODULE .. "no font weight " .. Kit.Display.LabelFontWeight
 )
+-- one argument per name: assert also returns its message, which would land in Font.new's style
+local LABEL_FACE = Font.new(Kit.Display.LabelFont, LABEL_WEIGHT)
 -- the class Kit.fitLine caps a label's text size with
 local FIT_CLASS = "UITextSizeConstraint"
 -- the plate's canvas may differ from its sections' sum by float error only: under a pixel
