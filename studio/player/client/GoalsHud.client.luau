@@ -3,8 +3,9 @@
 -- (ReplicatedStorage.DalbitGoals.View, GoalsNames.Remote) into one GoalsStore, registers the GOALS tab with the MOON panel
 -- (MoonGoalsTab.install), and shows the FIRST NIGHT pill: a small black-glass pill ("FIRST NIGHT 2/6: EAT A MEAL") with a
 -- HIDE chip in one row, its top TopStack's (the Goals slot, under the ON SHIFT pill), centred or in the strip left of an
--- open edge panel other than the hall DJ panel and clear of the lift slot's strip (GoalsPillRules.centreX), hidden once FIRST NIGHT is finished or hidden (the
--- payload's pill is empty), and with the rest of the stack while the hall DJ panel is open (TopStack); a passing message (the
+-- open edge panel other than the hall DJ panel and clear of the lift slot's strip (GoalsPillRules.centreX), hidden once
+-- FIRST NIGHT is finished or hidden (the payload's pill is empty) and while an open panel leaves the row too narrow a
+-- strip (GoalsPillRules.fits), and with the rest of the stack while the hall DJ panel is open (TopStack); a passing message (the
 -- staff's banner, a MOON toast) never hides or moves it. HIDE and a tab's SWAP go to
 -- the goals server's Request remote (GoalsNames.Action).
 -- Connections: every one is held in `connections` and ended when the HUD's GUI is destroyed (it never resets).
@@ -124,22 +125,25 @@ local function panelLeft(): number?
 	return EdgeBox.openLeft(player, EDGE_OPEN, EDGE_BOX, Kit.Display.EdgeDecks, gui.AbsolutePosition)
 end
 
+local hasWords = false
+
 local function place()
 	local s = SettingsRules.scale(HudViewport.height(V.ReferenceHeight), V)
 	scale.Scale = s
-	local x = GoalsPillRules.centreX(HudViewport.area(gui).X, row.AbsoluteSize.X, panelLeft(), s, PLACE, STRIP)
+	local screenW, left, w = HudViewport.area(gui).X, panelLeft(), row.AbsoluteSize.X
+	row.Visible = hasWords and GoalsPillRules.fits(screenW, w, left, s, PLACE, STRIP)
+	local x = GoalsPillRules.centreX(screenW, w, left, s, PLACE, STRIP)
 	row.Position = UDim2.new(0, x, row.Position.Y.Scale, row.Position.Y.Offset)
 end
 
 local function refresh()
 	local payload = store.get()
 	local text = if payload ~= nil then payload.pill else ""
-	local show = GoalsPillRules.shown(text)
-	row.Visible = show
-	if show then
+	hasWords = GoalsPillRules.shown(text)
+	if hasWords then
 		HudChips.text(pill, text)
-		place()
 	end
+	place()
 end
 
 table.insert(connections, store.changed:Connect(refresh))
