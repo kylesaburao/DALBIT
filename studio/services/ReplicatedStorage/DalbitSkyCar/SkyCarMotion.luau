@@ -124,9 +124,10 @@ export type Car = {
 	padChosen: boolean,
 	-- a player pilots it (the Piloted attribute set, brief 69): physics moves Root, so the frame never writes it
 	piloted: boolean,
-	-- a piloted car's reading (look.flown while piloted), its probe and the frame's velocity and look, made once
+	-- a piloted car's reading (look.flown while piloted), its probe (made when first piloted) and the frame's velocity
+	-- and look, made once
 	flown: SkyCarFlown.Flown,
-	probe: RaycastParams,
+	probe: RaycastParams?,
 	vel: SkyCarTypes.Vec,
 	facing: SkyCarTypes.Vec,
 	-- the flight's steer-round: the latest ease and the one before it (SkyCarSteer)
@@ -361,6 +362,10 @@ end
 
 -- the probe passes the car and every character seated in it
 local function exclude(car: Car)
+	local probe = car.probe
+	if probe == nil then
+		return
+	end
 	local list: { Instance } = { car.model }
 	for _, seat in car.seats do
 		local occupant = seat.Occupant
@@ -369,7 +374,7 @@ local function exclude(car: Car)
 			table.insert(list, character)
 		end
 	end
-	car.probe.FilterDescendantsInstances = list
+	probe.FilterDescendantsInstances = list
 end
 
 local function readState(car: Car)
@@ -454,7 +459,7 @@ function SkyCarMotion.track(model: Model, cfg: Config, lights: SkyCarPadLights.L
 		padChosen = false,
 		piloted = model:GetAttribute(ATTR.Piloted) ~= nil,
 		flown = SkyCarFlown.new(),
-		probe = SkyCarProbe.params(),
+		probe = nil,
 		vel = SkyCarVec.new(0, 0, 0),
 		facing = SkyCarVec.new(0, 0, 0),
 		steer = nil,
@@ -462,7 +467,6 @@ function SkyCarMotion.track(model: Model, cfg: Config, lights: SkyCarPadLights.L
 		warned = {},
 	}
 	readParts(car)
-	exclude(car)
 	readSteer(car)
 	readState(car)
 	replan(car)
@@ -611,6 +615,18 @@ local function updatePad(car: Car)
 	end
 end
 
+-- the car's probe, made when it is first piloted
+local function probeOf(car: Car): RaycastParams
+	local probe = car.probe
+	if probe ~= nil then
+		return probe
+	end
+	local made = SkyCarProbe.params()
+	car.probe = made
+	exclude(car)
+	return made
+end
+
 -- a piloted car's reading from its Root this frame, into look.flown
 local function readFlown(car: Car)
 	local root = car.root
@@ -618,8 +634,9 @@ local function readFlown(car: Car)
 	local vel, facing = car.vel, car.facing
 	vel.x, vel.y, vel.z = v.X, v.Y, v.Z
 	facing.x, facing.y, facing.z = l.X, l.Y, l.Z
+	local probe = probeOf(car)
 	local flight = car.cfg.Flight
-	SkyCarFlown.read(car.flown, vel, facing, SkyCarProbe.height(car.probe, root, flight), flight)
+	SkyCarFlown.read(car.flown, vel, facing, SkyCarProbe.height(probe, root, flight), flight)
 	car.look.flown, car.look.motion = car.flown, nil
 end
 
