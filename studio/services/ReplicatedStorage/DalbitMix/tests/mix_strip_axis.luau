@@ -109,15 +109,18 @@ test("axis: the pool holds the widest window (a speed at the top of the tempo ra
 	expect(hi - lo + 1 <= MixStripAxis.poolBins(), "a bar would share a pool slot with another in the window")
 end)
 
-test("axis: a line is a phrase line every 32 beats from the grid, a bar line every 4 and a beat line between", function()
-	local t = track(120, 0)
-	local K = MixStripAxis.Kind
-	expect(MixStripAxis.lineKind(t, t.beats[1]) == K.Phrase, "the first beat is not a phrase line")
-	expect(MixStripAxis.lineKind(t, t.beats[33]) == K.Phrase, "beat 33 is not a phrase line")
-	expect(MixStripAxis.lineKind(t, t.beats[5]) == K.Bar, "beat 5 is not a bar line")
-	expect(MixStripAxis.lineKind(t, t.beats[6]) == K.Beat, "beat 6 is not a plain beat")
-	expect(MixStripAxis.lineKind(t, t.beats[17]) == K.Bar, "beat 17 (16 beats on) is not a bar line")
-end)
+test(
+	"axis: a line is a phrase line every 32 beats from the grid, a bar line every 4 and a beat line between",
+	function()
+		local t = track(120, 0)
+		local K = MixStripAxis.Kind
+		expect(MixStripAxis.lineKind(t, t.beats[1]) == K.Phrase, "the first beat is not a phrase line")
+		expect(MixStripAxis.lineKind(t, t.beats[33]) == K.Phrase, "beat 33 is not a phrase line")
+		expect(MixStripAxis.lineKind(t, t.beats[5]) == K.Bar, "beat 5 is not a bar line")
+		expect(MixStripAxis.lineKind(t, t.beats[6]) == K.Beat, "beat 6 is not a plain beat")
+		expect(MixStripAxis.lineKind(t, t.beats[17]) == K.Bar, "beat 17 (16 beats on) is not a bar line")
+	end
+)
 
 -- A at phase `pa`, B at phase `pb` of their beats, on tracks of the given tempos; the sides the meter reads
 local function sides(bpmA: number, pa: number, bpmB: number, pb: number): (MixWaveRules.Side, MixWaveRules.Side)
@@ -149,7 +152,10 @@ test("phase: deck A ahead lights the cells toward A, names A and agrees with whe
 	expect(phase.text == "A +49 MS", "readout " .. phase.text)
 	expect(lineGap(a, b) > 0, "B's lines are not later than A's when A leads")
 	expect(MixStripPhase.cellInk(phase, 11) == MixStripPhase.Ink.Lit, "the centre cell is not lit")
-	expect(MixStripPhase.cellInk(phase, 7) == MixStripPhase.Ink.Lit and MixStripPhase.cellInk(phase, 6) == "Off", "run wrong")
+	expect(
+		MixStripPhase.cellInk(phase, 7) == MixStripPhase.Ink.Lit and MixStripPhase.cellInk(phase, 6) == "Off",
+		"run wrong"
+	)
 	expect(MixStripPhase.cellInk(phase, 12) == "Off", "a cell toward the trailing deck is lit")
 end)
 
@@ -181,7 +187,10 @@ end)
 test("phase: in phase lights the centre cell alone and reads 0 MS with no deck named", function()
 	local a, b = sides(122, 0.25, 122, 0.25)
 	local phase = MixStripPhase.read(a, b)
-	expect(phase.lead == nil and phase.cells == 0 and not phase.pegged and phase.text == "0 MS", "in phase: " .. phase.text)
+	expect(
+		phase.lead == nil and phase.cells == 0 and not phase.pegged and phase.text == "0 MS",
+		"in phase: " .. phase.text
+	)
 	for index = 1, Cfg.Cells do
 		local lit = MixStripPhase.cellInk(phase, index) == MixStripPhase.Ink.Lit
 		expect(lit == (index == Cfg.PerSide + 1), "a cell other than the centre is lit in phase")

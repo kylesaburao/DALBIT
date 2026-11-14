@@ -15,7 +15,8 @@ local MixPanelText = require("../../../../player/client/MixPanelText")
 local MixStripConfig = require("../MixStripConfig")
 local MixStripLayout = require("../MixStripLayout")
 
-local Element, DeckPart, Tab, Mode = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.Tab, MixPanelNames.Mode
+local Element, DeckPart, Tab, Mode =
+	MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.Tab, MixPanelNames.Mode
 local InputKind = MixPanelNames.InputKind
 local Deck = MixNames.Deck
 local DISPLAY = Kit.Display
@@ -70,85 +71,125 @@ local function name(id: string, part: string): string
 	return MixPanelNames.deck(id, part)
 end
 
-test("slot: the strip is one slot of the same height and place on every tab and in each mode, deck A over deck B", function()
-	for _, case in MATRIX do
-		local first = layout(case, Tab.DeckA)
-		expect(first.mode == case.mode, `{case.w}x{case.h}: mode {first.mode}`)
-		local height = if case.mode == Mode.Full then 102 else 70
-		for _, tab in TABS do
-			local r = layout(case, tab)
-			local a, b = r.elements[name(Deck.A, DeckPart.Lane)], r.elements[name(Deck.B, DeckPart.Lane)]
-			local meter = r.elements[Element.PhaseMeter]
-			expect(a ~= nil and b ~= nil and meter ~= nil, `{case.w}x{case.h} {tab}: the strip is missing a part`)
-			local top, foot = a.rect.y, meter.rect.y + meter.rect.h
-			expect(math.abs((foot - top) / r.scale - height) < EPS, `{case.w}x{case.h} {tab}: the slot is not {height} px`)
-			expect(a.rect.y < b.rect.y and a.rect.x == b.rect.x and a.rect.w == b.rect.w, "lane B is not under lane A")
-			local first = layout(case, Tab.DeckA).elements[name(Deck.A, DeckPart.Lane)]
-			expect(math.abs(first.rect.y - a.rect.y) < EPS, `{case.w}x{case.h} {tab}: the strip moves between tabs`)
-			expect(r.elements["DeckA.Waveform"] == nil, "a deck still has its own waveform")
+test(
+	"slot: the strip is one slot of the same height and place on every tab and in each mode, deck A over deck B",
+	function()
+		for _, case in MATRIX do
+			local first = layout(case, Tab.DeckA)
+			expect(first.mode == case.mode, `{case.w}x{case.h}: mode {first.mode}`)
+			local height = if case.mode == Mode.Full then 102 else 70
+			for _, tab in TABS do
+				local r = layout(case, tab)
+				local a, b = r.elements[name(Deck.A, DeckPart.Lane)], r.elements[name(Deck.B, DeckPart.Lane)]
+				local meter = r.elements[Element.PhaseMeter]
+				expect(a ~= nil and b ~= nil and meter ~= nil, `{case.w}x{case.h} {tab}: the strip is missing a part`)
+				local top, foot = a.rect.y, meter.rect.y + meter.rect.h
+				expect(
+					math.abs((foot - top) / r.scale - height) < EPS,
+					`{case.w}x{case.h} {tab}: the slot is not {height} px`
+				)
+				expect(
+					a.rect.y < b.rect.y and a.rect.x == b.rect.x and a.rect.w == b.rect.w,
+					"lane B is not under lane A"
+				)
+				local first = layout(case, Tab.DeckA).elements[name(Deck.A, DeckPart.Lane)]
+				expect(math.abs(first.rect.y - a.rect.y) < EPS, `{case.w}x{case.h} {tab}: the strip moves between tabs`)
+				expect(r.elements["DeckA.Waveform"] == nil, "a deck still has its own waveform")
+			end
 		end
 	end
-end)
+)
 
 test("matrix: lane and meter cell widths follow the Metrics board's rows at every screen size", function()
 	for _, case in MATRIX do
 		local r = layout(case, Tab.DeckA)
 		local lane = r.elements[name(Deck.A, DeckPart.Lane)]
 		-- the board's lane is the drawn lane inside its 2 px ring in a strip 4 px narrower than ours: ours is 8 px wider
-		local wanted = case.lane + 8 * r.scale
-		expect(math.abs(lane.rect.w - wanted) <= r.scale, `{case.w}x{case.h}: lane {lane.rect.w}, board {wanted}`)
+		-- (compared at scale 1: the tabs panel's own scale rule is older than the strip and not the board's row at 1280 x 600)
+		local wanted = case.lane / case.scale + 8
+		expect(
+			math.abs(lane.rect.w / r.scale - wanted) <= 1,
+			`{case.w}x{case.h}: lane {lane.rect.w / r.scale}, board {wanted}`
+		)
 		local meter = r.elements[Element.PhaseMeter]
 		local cell = ((meter.rect.w / r.scale) - 20 * MixStripConfig.Seam) / MixStripConfig.Phase.Cells
-		expect(math.abs(cell * r.scale - case.cell) <= 0.06 * case.cell + 1, `{case.w}x{case.h}: cell {cell * r.scale}, board {case.cell}`)
+		expect(
+			math.abs(cell - case.cell / case.scale) <= 0.06 * case.cell / case.scale + 1,
+			`{case.w}x{case.h}: cell {cell * r.scale}, board {case.cell}`
+		)
 	end
 end)
 
-test("panel: the strip does not grow the panel: the full panel stays Full.Height and the tabs panel its fitted height", function()
-	local full = layout(MATRIX[3], Tab.DeckA)
-	expect(math.abs(full.panel.h - MixPanelConfig.Full.Height * full.scale) < EPS, `the full panel is {full.panel.h / full.scale}`)
-	for _, case in MATRIX do
-		if case.mode == Mode.Tabs then
-			local r = layout(case, Tab.DeckA)
-			local height = MixPanelFit.tabsHeight(case.h, DISPLAY, nil, nil)
-			expect(math.abs(r.panel.h / r.scale - height) < EPS, `{case.w}x{case.h}: tabs panel {r.panel.h / r.scale}, not {height}`)
-		end
-	end
-end)
-
-test("fixed words: the strip's words are laid out text of at least 12 px, none under another, all inside the panel", function()
-	for _, case in MATRIX do
-		for _, tab in TABS do
-			local r = layout(case, tab)
-			local parts = {
-				name(Deck.A, DeckPart.LaneTag),
-				name(Deck.B, DeckPart.LaneTag),
-				name(Deck.A, DeckPart.PhraseHint),
-				name(Deck.B, DeckPart.PhraseHint),
-				name(Deck.A, DeckPart.PhraseCount),
-				name(Deck.B, DeckPart.PhraseCount),
-				name(Deck.A, DeckPart.PhaseTag),
-				name(Deck.B, DeckPart.PhaseTag),
-				Element.PhaseReadout,
-			}
-			for _, part in parts do
-				local e = r.elements[part]
-				expect(e ~= nil and e.text ~= nil, `{case.w}x{case.h} {tab}: {part} is missing`)
-				expect((e.textSize :: number) >= DISPLAY.LabelTextSize * r.scale - EPS, `{part} is under the label size`)
-				expect(e.rect.x >= r.panel.x - EPS and e.rect.x + e.rect.w <= r.panel.x + r.panel.w + EPS, `{part} leaves the panel`)
+test(
+	"panel: the strip does not grow the panel: the full panel stays Full.Height and the tabs panel its fitted height",
+	function()
+		local full = layout(MATRIX[3], Tab.DeckA)
+		expect(
+			math.abs(full.panel.h - MixPanelConfig.Full.Height * full.scale) < EPS,
+			`the full panel is {full.panel.h / full.scale}`
+		)
+		for _, case in MATRIX do
+			if case.mode == Mode.Tabs then
+				local r = layout(case, Tab.DeckA)
+				local height = MixPanelFit.tabsHeight(case.h, DISPLAY, nil, nil)
+				expect(
+					math.abs(r.panel.h / r.scale - height) < EPS,
+					`{case.w}x{case.h}: tabs panel {r.panel.h / r.scale}, not {height}`
+				)
 			end
 		end
 	end
-end)
+)
 
-test("overview: each deck screen keeps a slim row of the board's 14 px, and the strip's lanes carry no overview", function()
-	local full = layout(MATRIX[3], Tab.DeckA)
-	for _, id in Deck.Ids do
-		local over = full.elements[name(id, DeckPart.Overview)]
-		expect(math.abs(over.rect.h - MixStripConfig.OverviewH) < EPS, `deck {id} overview is {over.rect.h} px`)
+test(
+	"fixed words: the strip's words are laid out text of at least 12 px, none under another, all inside the panel",
+	function()
+		for _, case in MATRIX do
+			for _, tab in TABS do
+				local r = layout(case, tab)
+				local parts = {
+					name(Deck.A, DeckPart.LaneTag),
+					name(Deck.B, DeckPart.LaneTag),
+					name(Deck.A, DeckPart.PhraseHint),
+					name(Deck.B, DeckPart.PhraseHint),
+					name(Deck.A, DeckPart.PhraseCount),
+					name(Deck.B, DeckPart.PhraseCount),
+					name(Deck.A, DeckPart.PhaseTag),
+					name(Deck.B, DeckPart.PhaseTag),
+					Element.PhaseReadout,
+				}
+				for _, part in parts do
+					local e = r.elements[part]
+					expect(e ~= nil and e.text ~= nil, `{case.w}x{case.h} {tab}: {part} is missing`)
+					expect(
+						(e.textSize :: number) >= DISPLAY.LabelTextSize * r.scale - EPS,
+						`{part} is under the label size`
+					)
+					expect(
+						e.rect.x >= r.panel.x - EPS and e.rect.x + e.rect.w <= r.panel.x + r.panel.w + EPS,
+						`{part} leaves the panel`
+					)
+				end
+			end
+		end
 	end
-	local tabs = layout(MATRIX[6], Tab.DeckB)
-	expect(math.abs(tabs.elements[name(Deck.B, DeckPart.Overview)].rect.h - MixStripConfig.OverviewH) < EPS, "tabs overview")
-end)
+)
+
+test(
+	"overview: each deck screen keeps a slim row of the board's 14 px, and the strip's lanes carry no overview",
+	function()
+		local full = layout(MATRIX[3], Tab.DeckA)
+		for _, id in Deck.Ids do
+			local over = full.elements[name(id, DeckPart.Overview)]
+			expect(math.abs(over.rect.h - MixStripConfig.OverviewH) < EPS, `deck {id} overview is {over.rect.h} px`)
+		end
+		local tabs = layout(MATRIX[6], Tab.DeckB)
+		expect(
+			math.abs(tabs.elements[name(Deck.B, DeckPart.Overview)].rect.h - MixStripConfig.OverviewH) < EPS,
+			"tabs overview"
+		)
+	end
+)
 
 test("board: the hint and count boxes are 76 and 28 px, the readout the 112 px gutter, on both profiles", function()
 	local r = layout(MATRIX[3], Tab.DeckA)

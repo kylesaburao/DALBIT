@@ -102,6 +102,7 @@ return table.freeze({
 		EdgeH = 16, -- the edge chip, the loop chip and the status tag
 		EdgeInset = 2, -- a chip's gap to the lane's inner edge
 		EdgePad = 4, -- a chip's side padding round its words
+		Radius = 6, -- the deck tag's and the ringed count's corners
 		StatusInset = 8, -- the PAUSED tag's gap to the lane's inner left
 		Gap = 4, -- between chips, flags and the status tag
 	}),

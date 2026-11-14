@@ -8,6 +8,7 @@ local MixBeat = require("../MixBeat")
 local MixConfig = require("../MixConfig")
 local MixJudge = require("../MixJudge")
 local MixPanelConfig = require("../MixPanelConfig")
+local MixStripAxis = require("../MixStripAxis")
 local MixWaveRules = require("../MixWaveRules")
 
 local Wave = MixConfig.Wave
@@ -35,6 +36,11 @@ local function near(a: number, b: number, eps: number?): boolean
 	return math.abs(a - b) <= (eps or 1e-9)
 end
 
+-- the song time at a lane's left edge at speed 1: the playhead sits PlayheadShare in
+local function windowStart(pos: number): number
+	return pos - Wave.PlayheadShare * Wave.WindowSeconds
+end
+
 local SPACING = 0.5
 local BEATS = 400
 local DURATION = (BEATS - 1) * SPACING
@@ -55,27 +61,6 @@ local function trackOf(rms: number, bass: number, mid: number, high: number, off
 		flat(high)
 	)
 end
-
-test("the window is WindowSeconds across WindowBars bars with the playhead PlayheadShare in", function()
-	expect(near(MixWaveRules.barSeconds(), Wave.CurveHopSeconds), "a bar is not one curve bin")
-	expect(
-		near(MixWaveRules.windowStart(100), 100 - Wave.WindowSeconds * Wave.PlayheadShare),
-		"playhead not a third in"
-	)
-	local lo, hi = MixWaveRules.binRange(MixWaveRules.windowStart(100))
-	expect(hi - lo == Wave.WindowBars, "window does not span WindowBars bins: " .. (hi - lo))
-	expect(near(MixWaveRules.stripOffset(32), -32 / Wave.WindowSeconds), "strip offset wrong")
-end)
-
-test(
-	"the strip's offset puts a song time at its playhead share of the lane (a strip drawn at the wrong scale drifts off the beat)",
-	function()
-		local duration, pos = 200, 80
-		local ws = MixWaveRules.windowStart(pos)
-		local laneX = MixWaveRules.stripOffset(ws) + (pos / duration) * (duration / Wave.WindowSeconds)
-		expect(near(laneX, Wave.PlayheadShare, 1e-9), "playing position not at the playhead: " .. laneX)
-	end
-)
 
 test(
 	"enterRange makes only the entering bins when moving forward, and every bin after a jump or a move back",
@@ -235,14 +220,14 @@ test(
 		local lo: number?, hi: number? = nil, nil
 		local flips, moved, bins = 0, 0, 0
 		for frame = 0, fps * seconds do
-			local ws = MixWaveRules.windowStart(start + frame / fps)
+			local ws = windowStart(start + frame / fps)
 			local f, l = MixWaveRules.markRange(track.beats, ws, ws + Wave.WindowSeconds)
 			local frameFlips, frameMoved = applyMarks(visible, first, last, f, l)
 			flips += frameFlips
 			moved += frameMoved
 			first, last = f, l
 			expect(poolMatches(visible, first, last), `frame {frame}: the shown ticks are not the window's beats`)
-			local newLo, newHi = MixWaveRules.binRange(ws)
+			local newLo, newHi = MixStripAxis.binRange(ws, ws + Wave.WindowSeconds)
 			local from, to = MixWaveRules.enterRange(lo, hi, newLo, newHi)
 			bins += math.max(to - from + 1, 0)
 			lo, hi = newLo, newHi
@@ -280,7 +265,7 @@ test("a window never holds more beat ticks or phrase marks than the pools, on an
 		local starts = MixBeat.phraseStarts(track, MixConfig.Judge.Phrase.Units[1])
 		local t = 0
 		while t < analysis.duration do
-			local ws = MixWaveRules.windowStart(t)
+			local ws = windowStart(t)
 			local first, last = MixWaveRules.markRange(track.beats, ws, ws + Wave.WindowSeconds)
 			worst = math.max(worst, last - first + 1)
 			local pf, pl = MixWaveRules.markRange(starts, ws, ws + Wave.WindowSeconds)
@@ -383,12 +368,6 @@ test(
 	end
 )
 
-test("the phase text names the deck, the sign and whole ms, and never shows -0", function()
-	expect(MixWaveRules.phaseText("B", 12.4) == "B +12 MS", MixWaveRules.phaseText("B", 12.4))
-	expect(MixWaveRules.phaseText("A", -7.6) == "A -8 MS", MixWaveRules.phaseText("A", -7.6))
-	expect(MixWaveRules.phaseText("A", -0.2) == "A +0 MS", MixWaveRules.phaseText("A", -0.2))
-end)
-
 -- BC-DJ-6: the lane's marks as shares of the strip (song seconds over the track's length): the cue point, the loop's span
 -- and each set hot cue, numbered; a mark outside the track is not drawn
 test("lane marks: the cue, the loop span and the hot cues as shares of the track, none outside it", function()
@@ -404,26 +383,6 @@ test("lane marks: the cue, the loop span and the hot cues as shares of the track
 	expect(none.cue ~= nil and near(none.cue, 0) and none.loop == nil and #none.hots == 0, "outside marks drawn")
 	expect(MixWaveRules.laneMarks({ cue = 5, hotCues = {}, loop = nil }, 0).cue == nil, "a track with no length marks")
 end)
-
--- BC-DJ-7: the phase meter's rows light the 16th of the bar each deck's playhead is in, so two decks in phase light the same
--- cell (the Main board's one cell a row)
-test(
-	"phase cells: the 16th of the bar the playhead is in, 1 at the downbeat, the same for two decks in phase",
-	function()
-		local cells = MixPanelConfig.Count.PhaseCells
-		local track = trackOf(0.5, 0.3, 0.3, 0.3)
-		local bar = MixConfig.Takeback.BeatsPerBar * SPACING
-		expect(MixWaveRules.phaseCell(track, 0, cells) == 1, "the downbeat is not cell 1")
-		expect(MixWaveRules.phaseCell(track, bar / 2, cells) == cells / 2 + 1, "mid-bar is not the middle cell")
-		expect(MixWaveRules.phaseCell(track, bar - 0.001, cells) == cells, "the bar's end is not the last cell")
-		expect(
-			MixWaveRules.phaseCell(track, 3 * bar + 0.2, cells) == MixWaveRules.phaseCell(track, 0.2, cells),
-			"a later bar"
-		)
-		local late = trackOf(0.5, 0.3, 0.3, 0.3, 0.1)
-		expect(MixWaveRules.phaseCell(late, 1.1, cells) == MixWaveRules.phaseCell(track, 1.0, cells), "in phase, apart")
-	end
-)
 
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then

@@ -1,12 +1,10 @@
 --!strict
--- MixWaveRules: the arithmetic of the DJ panel's waveforms, overview, level meters and phase meter, pure (values passed in, no
--- Roblox API); requires MixBeat, MixConfig and MixJudge (the grid gap). MixWave (the client glue) draws what these return. Every window number is
+-- MixWaveRules: the arithmetic of the DJ panel's waveform bars, overview, level meters and phase offset, pure (values passed in,
+-- no Roblox API); requires MixBeat, MixConfig and MixJudge (the grid gap). MixWave (the client glue) draws what these return. The
+-- time axis and the strip's own rules are MixStripAxis, MixStripPhase, MixStripState and MixStripMarks. Every window number is
 -- MixConfig.Wave; the HIGH colour is passed in (Kit.Display.Led), LOW and MID are MixConfig.Wave.Colors.
 -- docs/detail-notes/61/dj-workflow.md "The waveform", brief 61 items 116 and 117.
 --   barSeconds()                          -- WindowSeconds / WindowBars: the song time one bar spans (the curves' 0.25 s hop)
---   windowStart(pos)                      -- the song time at the strip's left edge: the playhead sits PlayheadShare in
---   stripOffset(windowStartSeconds)       -- the strip's Position.X scale: the strip is duration / WindowSeconds of the lane wide
---   binRange(windowStartSeconds)          -- (lo, hi): the first and last bin the window touches (bin k spans k x barSeconds on)
 --   enterRange(oldLo, oldHi, lo, hi)      -- (from, to): the bins to draw when the window moves from the old range to the new one
 --                                            (only the entering ones when it moved forward, all when it jumped or moved back)
 --   poolSlot(index, size)                 -- the pool slot (1..size) a mark index draws into, the same while it stays in the window
@@ -32,10 +30,6 @@
 --                                            deck's beats (-0.5..0.5) and in ms, positive when late; the half or double tempo
 --                                            pairing the judge's cut uses (the Sync.Multipliers nearest the tempos), so the
 --                                            meter and the judge read the same gap
---   phaseCell(track, songTime, cells)     -- the phase meter cell (1..cells) a deck's row lights: the share of its bar
---                                            (MixConfig.Takeback.BeatsPerBar beats on the phrase grid) the time is in, so two
---                                            decks in phase light the same cell (the Main board's 16 cells a row)
---   phaseText(deckId, ms)                 -- "B +12 MS": the deck, its sign and the whole ms
 --   laneMarks(deck, duration)             -- LaneMarks: the cue point, the loop's span (x, w) and each set hot cue (index, x), in
 --                                            pad order, as shares of the track (the strip's width); nil or left out when
 --                                            outside it (the Main board's lane marks, BC-DJ-6)
@@ -63,43 +57,20 @@ export type LaneMarks = { cue: number?, loop: { x: number, w: number }?, hots: {
 local MS = 1000
 local Wave = MixConfig.Wave
 
--- The panel's own drawing numbers; they follow the boards (docs/detail-notes/61/dj-ui/Main and Metrics).
+-- The overview's and waveform's own drawing numbers; the strip's lines and marks are MixStripConfig's.
 local Look = table.freeze({
 	BarFill = 0.8, -- the share of a bin's width a bar fills, the rest the gap between bars
-	TickPixels = 1, -- a beat tick's width in px (and a loop edge's)
-	TickShare = 0.25, -- a beat tick's length from the lane's top: the Main board's 8 px of its 32 px lane
-	PhrasePixels = 3, -- a phrase mark's width in px
-	CuePixels = 2, -- the cue point's and a hot cue line's width in px (the Main board)
-	CueShare = 0.3125, -- the cue point's height from the lane's foot: the Main board's 10 px of its 32 px lane
-	DotPixels = 4, -- a hot cue's dot over the overview, square (the Main board)
-	HotTagShare = 0.5, -- a hot cue's number tag: the Main board's 16 px of its 32 px lane, square
-	LoopFillTransparency = 0.92, -- the loop region's Led fill at 8% (the Main board), between its two lit edges
+	CuePixels = 2, -- the overview's cue line width in px
+	DotPixels = 4, -- a hot cue's dot over the overview, square
 	PlayedTransparency = 0.65, -- the overview's played part
-	PhaseGapPixels = 3, -- px between the phase meter's cells and between its two rows (the Main board)
-	PhaseCellRadius = 2, -- px of a phase meter cell's corners (the Main board)
-	MaxMarks = 64, -- beat ticks drawn at once: 16 s holds 54 beats at 200 BPM
+	MaxMarks = 64, -- beat lines drawn at once: 16 s at the fastest speed (MixStripAxis) holds 60 beats at 200 BPM
 	MaxPhraseMarks = 4,
 })
--- The word after a phase readout's number.
-local Words = table.freeze({ Ms = "MS", Plus = "+", Minus = "-" })
 
-local MixWaveRules = { Look = Look, Words = Words }
+local MixWaveRules = { Look = Look }
 
 function MixWaveRules.barSeconds(): number
 	return Wave.WindowSeconds / Wave.WindowBars
-end
-
-function MixWaveRules.windowStart(pos: number): number
-	return pos - Wave.PlayheadShare * Wave.WindowSeconds
-end
-
-function MixWaveRules.stripOffset(windowStartSeconds: number): number
-	return -windowStartSeconds / Wave.WindowSeconds
-end
-
-function MixWaveRules.binRange(windowStartSeconds: number): (number, number)
-	local seconds = MixWaveRules.barSeconds()
-	return math.floor(windowStartSeconds / seconds), math.floor((windowStartSeconds + Wave.WindowSeconds) / seconds)
 end
 
 function MixWaveRules.enterRange(oldLo: number?, oldHi: number?, lo: number, hi: number): (number, number)
@@ -233,18 +204,6 @@ function MixWaveRules.phaseOffset(incoming: Side, other: Side): PhaseOffset
 	-- below it the two read the other grid ahead of the incoming one, the same
 	local beats = if multiplier >= 1 then -gap else gap
 	return { beats = beats, ms = beats * beatSeconds * MS }
-end
-
-function MixWaveRules.phaseCell(track: MixBeat.Track, songTime: number, cells: number): number
-	local beats = MixConfig.Takeback.BeatsPerBar
-	local share = MixBeat.phrasePosition(track, songTime, beats) / beats
-	return math.clamp(math.floor(share * cells) + 1, 1, cells)
-end
-
-function MixWaveRules.phaseText(deckId: string, ms: number): string
-	local whole = math.floor(math.abs(ms) + 0.5)
-	local sign = if ms < 0 and whole > 0 then Words.Minus else Words.Plus
-	return `{deckId} {sign}{whole} {Words.Ms}`
 end
 
 local function share(seconds: number, duration: number): number?

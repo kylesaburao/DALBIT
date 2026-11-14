@@ -132,7 +132,12 @@ local function addWaveStrip(ctx: Ctx, x: number, y: number, w: number, profile: 
 	end
 	for _, id in Deck.Ids do
 		place(deckName(id, DeckPart.Lane), Kind.Graphic, layout.lane[id])
-		place(deckName(id, DeckPart.LaneTag), Kind.Text, layout.tag[id], { text = id, tone = Tone.Value, align = Align.Center })
+		place(
+			deckName(id, DeckPart.LaneTag),
+			Kind.Text,
+			layout.tag[id],
+			{ text = id, tone = Tone.Value, align = Align.Center }
+		)
 		place(deckName(id, DeckPart.PhraseHint), Kind.Text, layout.hint[id], {
 			text = Text[DeckPart.PhraseHint],
 			tone = Tone.Label,
@@ -142,7 +147,12 @@ local function addWaveStrip(ctx: Ctx, x: number, y: number, w: number, profile: 
 			tone = Tone.Value,
 			align = Align.Center,
 		})
-		place(deckName(id, DeckPart.PhaseTag), Kind.Text, layout.zone[id], { text = id, tone = Tone.Label, align = Align.Center })
+		place(
+			deckName(id, DeckPart.PhaseTag),
+			Kind.Text,
+			layout.zone[id],
+			{ text = id, tone = Tone.Label, align = Align.Center }
+		)
 	end
 	place(Element.PhaseMeter, Kind.Graphic, layout.cells)
 	place(Element.PhaseReadout, Kind.Text, layout.readout, { text = Text[Element.PhaseReadout] })
@@ -284,7 +294,9 @@ end
 -- the words takes Text.HeadphoneLevelShort.
 local function addHeadphoneLevelStacked(ctx: Ctx, x: number, y: number, w: number)
 	local m = ctx.m
-	local words = if textWidth(m, Text[Element.HeadphoneLevel]) <= w then Text[Element.HeadphoneLevel] else Text.HeadphoneLevelShort
+	local words = if textWidth(m, Text[Element.HeadphoneLevel]) <= w
+		then Text[Element.HeadphoneLevel]
+		else Text.HeadphoneLevelShort
 	put(ctx, Element.HeadphoneLevel, Kind.Knob, x, y, w, m.knob + m.textRowH, { text = words })
 end
 

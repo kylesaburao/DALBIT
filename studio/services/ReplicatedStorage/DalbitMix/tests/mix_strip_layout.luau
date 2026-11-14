@@ -56,18 +56,24 @@ test("columns: tag, lane, gutter in one row; lane A over lane B over the phase r
 		local gutterX = a.x + a.w + MixStripConfig.Columns.Gap
 		expect(l.hint[Deck.A].x == gutterX and l.hint[Deck.B].x == gutterX, "the hints do not share a left edge")
 		expect(l.count[Deck.A].x == l.count[Deck.B].x, "the counts do not share a left edge")
-		expect(l.count[Deck.A].x + l.count[Deck.A].w <= gutterX + MixStripConfig.Columns.Gutter, "the count leaves the gutter")
+		expect(
+			l.count[Deck.A].x + l.count[Deck.A].w <= gutterX + MixStripConfig.Columns.Gutter,
+			"the count leaves the gutter"
+		)
 		expect(l.readout.x == gutterX and l.readout.w == MixStripConfig.Columns.Gutter, "the readout is not the gutter")
 		expect(l.readout.x + l.readout.w == 730, "the gutter does not end at the strip's right edge")
 	end
 end)
 
-test("hint and count: the count's box is 28 x 20 and 4 px after the 76 px TO PHRASE box, 108 of the 112 px gutter", function()
-	local l = MixStripLayout.build(Profile.Desktop, 1120)
-	local h, c = l.hint[Deck.A], l.count[Deck.A]
-	expect(h.w == 76 and c.w == 28 and c.h == 20, "the hint or count box is not the board's")
-	expect(c.x - (h.x + h.w) == 4 and c.x + c.w - h.x == 108, "the count is not 4 px after the hint, 108 px in all")
-end)
+test(
+	"hint and count: the count's box is 28 x 20 and 4 px after the 76 px TO PHRASE box, 108 of the 112 px gutter",
+	function()
+		local l = MixStripLayout.build(Profile.Desktop, 1120)
+		local h, c = l.hint[Deck.A], l.count[Deck.A]
+		expect(h.w == 76 and c.w == 28 and c.h == 20, "the hint or count box is not the board's")
+		expect(c.x - (h.x + h.w) == 4 and c.x + c.w - h.x == 108, "the count is not 4 px after the hint, 108 px in all")
+	end
+)
 
 test("meter: 21 cells across the lane less the 24 px A and B zones, 3 px apart, the board's cell widths", function()
 	local l = MixStripLayout.build(Profile.Desktop, 1120)
@@ -78,7 +84,10 @@ test("meter: 21 cells across the lane less the 24 px A and B zones, 3 px apart, 
 	-- the panel's 2 px edge; ours is 1120 wide with no edge, so its lane is 4 px wider
 	expect(near(laneW, 960 + 4) and near(l.cell, 40.6, 0.3), "lane " .. laneW .. " cell " .. l.cell)
 	local rows = MixStripLayout.build(Profile.Phone, 730)
-	expect(near(rows.lane[Deck.A].w, 574 + 4) and near(rows.cell, 22.2, 0.8), "the phone's lane or cell is not the board's")
+	expect(
+		near(rows.lane[Deck.A].w, 574 + 4) and near(rows.cell, 22.2, 0.8),
+		"the phone's lane or cell is not the board's"
+	)
 end)
 
 test("zones: the A letter at the meter's left end, the B letter at its right, level with the cells", function()
@@ -109,19 +118,28 @@ local function grid(): MixBeat.Grid
 	return { beats = beats, firstBeat = 1, phrases = { 1 } }
 end
 
-test("count: 32 at the phrase line and down each beat to 1, ringed from 4, '--' without a grid, frozen when not playing", function()
-	local g = grid()
-	local unit = MixConfig.Judge.Phrase.Units[1]
-	expect(MixStripState.count(g, g.beats[1], true).text == tostring(unit), "the count is not the unit at the line")
-	expect(MixStripState.count(g, g.beats[2] + 0.01, true).text == tostring(unit - 1), "the count does not step each beat")
-	local late = MixStripState.count(g, g.beats[unit] + 0.01, true)
-	expect(late.text == "1" and late.ringed, "the last beat is not 1 in a ring")
-	local ring = MixStripState.count(g, g.beats[unit - 3] + 0.01, true)
-	expect(ring.text == "4" and ring.ringed, "4 beats out is not ringed")
-	expect(not MixStripState.count(g, g.beats[unit - 4] + 0.01, true).ringed, "5 beats out is ringed")
-	expect(MixStripState.count(nil, 0, true).text == "--", "no grid does not read --")
-	expect(MixStripState.count(g, 3, false).frozen and not MixStripState.count(g, 3, true).frozen, "frozen follows playing")
-end)
+test(
+	"count: 32 at the phrase line and down each beat to 1, ringed from 4, '--' without a grid, frozen when not playing",
+	function()
+		local g = grid()
+		local unit = MixConfig.Judge.Phrase.Units[1]
+		expect(MixStripState.count(g, g.beats[1], true).text == tostring(unit), "the count is not the unit at the line")
+		expect(
+			MixStripState.count(g, g.beats[2] + 0.01, true).text == tostring(unit - 1),
+			"the count does not step each beat"
+		)
+		local late = MixStripState.count(g, g.beats[unit] + 0.01, true)
+		expect(late.text == "1" and late.ringed, "the last beat is not 1 in a ring")
+		local ring = MixStripState.count(g, g.beats[unit - 3] + 0.01, true)
+		expect(ring.text == "4" and ring.ringed, "4 beats out is not ringed")
+		expect(not MixStripState.count(g, g.beats[unit - 4] + 0.01, true).ringed, "5 beats out is ringed")
+		expect(MixStripState.count(nil, 0, true).text == "--", "no grid does not read --")
+		expect(
+			MixStripState.count(g, 3, false).frozen and not MixStripState.count(g, 3, true).frozen,
+			"frozen follows playing"
+		)
+	end
+)
 
 if #failed > 0 then
 	error(`{#failed} failed: {table.concat(failed, "; ")}`)
