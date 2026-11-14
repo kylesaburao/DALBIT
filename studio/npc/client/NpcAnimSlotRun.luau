@@ -26,8 +26,9 @@
 -- the heard speed for a Music record) would move it (this client taking or leaving a deck shifts ListenerClock by the
 -- listener buffer; a seek moves the song), except while the song is paused.
 -- Speed: a Music record at rate x the heard speed (song seconds per real second; its rate is track seconds per song
--- second), a Server one at rate. deps.lock, when given, may take a playing Music record's speed instead (the beat lock,
--- NpcAnimLock: it returns true when it set the speed). A speed is written only when it changes.
+-- second; NpcAnimLock.songSpeed: the song's own while it is paused, so a paused song's loop keeps moving as the server's
+-- crowd lock kept it), a Server one at rate. deps.lock, when given, may take a playing Music record's speed instead
+-- (the beat lock, NpcAnimLock: it returns true when it set the speed). A speed is written only when it changes.
 -- Now: server (ListenerClock.now(): a Server record's clock), dt (real seconds since the last step) and heard (the
 -- body's venue's music on this client, NpcAnimLock.Heard: its key, its song seconds on this client's clock and its
 -- speed; nil when none is heard).
@@ -141,7 +142,7 @@ end
 
 local function speedOf(run: Run, rec: Rec, now: Now): number
 	local heard = now.heard
-	return if rec.clock == run.deps.music and heard ~= nil then rec.rate * heard.speed else rec.rate
+	return if rec.clock == run.deps.music and heard ~= nil then rec.rate * NpcAnimLock.songSpeed(heard) else rec.rate
 end
 
 local function start(run: Run, rec: Rec, now: Now)
@@ -228,7 +229,7 @@ local function watchJump(run: Run, rec: Rec, now: Now)
 		if heard.paused then
 			return
 		end
-		rate = heard.speed
+		rate = NpcAnimLock.songSpeed(heard)
 	end
 	if math.abs((t - last) - now.dt * rate) > run.deps.jump then
 		run.placed = false

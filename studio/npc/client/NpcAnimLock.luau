@@ -3,6 +3,10 @@
 -- of the music this client hears in the body's venue, as the server's crowd lock (DanceCrowd.lock) kept it before.
 -- Pure: DanceTempo (its base, heard and steerHeard) is passed in, so the offline test drives it with a stand-in.
 --   NpcAnimLock.new(tempo) -> Lock         -- the lock over DanceTempo
+--   NpcAnimLock.songSpeed(heard) -> number -- the song's seconds per real second to play at: heard.speed, or 1 (the song's
+--                                          -- own) for a paused song (a stopped deck's PlaybackSpeed carries its BRAKE
+--                                          -- wind-down, which the loops do not follow) and for a speed that is no
+--                                          -- positive number
 --   lock(track, rec, heard?) -> boolean    -- steers track (rec's) toward its place on the heard beat and true; false
 --                                          -- (the caller sets the speed) for a one-shot, a record whose name is no
 --                                          -- DanceTempo dance, no heard music, a paused song or a track with no bpm.
@@ -65,9 +69,14 @@ local function cueGrid(bpm: number, downbeat: number): Grid
 	}
 end
 
--- whether speed is a song speed the heard maths takes (a positive finite number other than 1)
-local function bent(speed: number): boolean
-	return speed ~= 1 and speed > 0 and speed < math.huge
+local OWN_SPEED = 1 -- a song at its own speed: song seconds per real second
+
+function NpcAnimLock.songSpeed(heard: Heard): number
+	local speed = heard.speed
+	if heard.paused or not (speed > 0 and speed < math.huge) then
+		return OWN_SPEED
+	end
+	return speed
 end
 
 function NpcAnimLock.new(tempo: Tempo): Lock
@@ -86,8 +95,8 @@ function NpcAnimLock.new(tempo: Tempo): Lock
 		if songBpm == nil then
 			return false
 		end
-		local speed = heard.speed
-		if not bent(speed) then
+		local speed = NpcAnimLock.songSpeed(heard)
+		if speed == OWN_SPEED then
 			tempo.steerHeard(track, name, songBpm, heard.seconds, grid, heard.downbeat, heard.hyped, rec.lag)
 			return true
 		end

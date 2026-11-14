@@ -300,6 +300,25 @@ test("a seek in a playing song places a Music record again; a paused song does n
 	eq(t.TimePosition, 99, "paused: left alone")
 end)
 
+test("a paused song's loop keeps moving at the song's own speed; the heard speed returns on resume", function()
+	local run, tracks = slot(false, nil, LENGTH * 100, 0.1)
+	NpcAnimSlotRun.set(run, rec({ clock = MUSIC, start = 100, rate = 1.25 }))
+	NpcAnimSlotRun.step(run, now(STAMP, 101, "A", 2, 0.5))
+	local t = tracks[7]
+	near(t.Speed, 2.5, "playing on a deck at speed 2")
+	t.TimePosition = 99
+	local paused = now(STAMP, 102, "A", 0.05, 0.5) -- a braked deck's PlaybackSpeed, stopped
+	paused.heard.paused = true
+	NpcAnimSlotRun.step(run, paused)
+	near(t.Speed, 1.25, "paused: rate at the song's own speed, not the deck's")
+	eq(t.stops, 0, "not stopped")
+	eq(t.TimePosition, 99, "not placed again")
+	NpcAnimSlotRun.step(run, now(STAMP, 102, "A", 2, 0.5))
+	near(t.Speed, 2.5, "resumed: the heard speed again")
+	NpcAnimSlotRun.step(run, now(STAMP, 102.5, "A", 0, 0.5))
+	near(t.Speed, 1.25, "a speed that is no positive number: the song's own")
+end)
+
 test("the Shot slot keeps every waiting one-shot; another slot keeps only the latest", function()
 	local shots, shotTracks = slot(true, nil, LENGTH)
 	NpcAnimSlotRun.set(shots, rec({ id = 1, looped = false, start = STAMP + 0.2 }))
