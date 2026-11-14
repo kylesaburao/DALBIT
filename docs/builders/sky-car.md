@@ -31,18 +31,41 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
   observed), the whole phone layout, the VIP, toast and staff captures. Captures: docs/sky-car-captures/play69b10-*.jpg
   (local). Review (docs/reviews/69-play-b10-captures.md): the pilot
   HUD captures match the Pilot board (panel, padding, rows, LOCK/EXIT pair, EXIT dim up high and live low); no fix.
-- Not started: item 24's tail plate and items 36-37's lamps (item 64: deferred to next session, a template rebuild on a
-  MOONLIGHT turn).
-
+- Session dir2 (2026-11-14; brief 69 items 70-72, the user's release with no end time), closed at the user's
+  shutdown before anything landed. Pushed, unmerged branches (worktrees in session dir2's scratchpad, which may be cleared; check out
+  the branches fresh):
+  - sky-car-edge 5f1d0fd3d (item 68's deck-edge FAIL; implementer opus): cause, from skycar_pieces.json, is that the
+    point rays miss the Guard's 0.4-wide Metal top rail (top 36.10, deck 32.6, 0.3 inside the slab edge) between the
+    1.5-wide pads and the three hull-centre points. Fix: SkyCarProbe.footprint (a level downward Blockcast) under each
+    pad and under 6 cells tiling the 11 x 27 hull (SkyCarFlight.cells, thirds along, halves across); Leg gains mid;
+    the deck is the level nearest Root's surface (ties to more legs); the kept-spot code is gone. Tests replay poses A
+    and B, the line, 0.3 and 1.8 past, the corner and the hull-centre rail on the real Guard boxes; 8 suites pass and
+    the gate is ALL PASS. Open: with all four pads past the Guard it eases outward (the "away from the others" rule)
+    and DOWN keeps descending, so decide whether it should steer back toward deck; ACROSS, ALONG = 2, 3 are literals
+    with their reason (rule on Kit); Blockcast's start-overlap miss, hit height and distance cap are from memory, not
+    verified; anything under the hull (a player, an NPC, a prop) now holds the car off; Kit.SkyCar.Flight's footing
+    comment and item 69's "ray at the hull centre" wording describe the old probe.
+  - sky-car-speed 0fb53385b (item 70; implementer sonnet): Kit.SkyCar.Flight.CruiseShare = 1.5, applied once in
+    SkyCarLimits.publishCruise (the pilot client is the Cruise attribute's only reader, so the fleet is unchanged; boost
+    stays Boost x). Tests and gate pass; no suite covers publishCruise itself.
+  - sky-car-plate 0e690ffde (item 64/72): no code yet. The design (Fable pass plus the template implementer's
+    corrections and the landing light) is docs/detail-notes/68/item64-design.md; item 72 holds the user's answers.
 ## Open items (next session)
-- The deck edge FAIL above: the footing must treat the Guard's top rail (and glass) as not-deck for the legs and belly,
-  for front legs over the outer edge and for side rails; ease, then touch down on deck.
-- Rerun what didn't run: the prompt stack on screen, the indoor failure toast with no cooldown (force no spot), goal
-  delivery (a recorder on the goal handler), camera (a), findings (b) and (c), the phone 844 x 390 checks (VIP tab Ready
-  after a summon, LOCK/EXIT clear of the rail discs, staff rows' cover) and the VIP, toast and staff captures.
-- The reviewer read the key caps' side padding as 6 px, accepted "under item 66", but item 66 keeps 8 px
-  (Kit.DisplayGrid KeyPaddingX): to be checked at the next phone/desktop capture.
-- The plate and end lamps turn (item 64).
+- First action: merge sky-car-edge and sky-car-speed to main together (items 68 and 70; neither reads the other; no
+  studio/build except Kit's runtime-only CruiseShare, which merges with its script). Run the Rojo folder check first.
+- Then item 64/72 on sky-car-plate from docs/detail-notes/68/item64-design.md: a template implementer (opus), deciding
+  its point 8 (a recommended) first, then a runtime implementer (sonnet): a server Tail attribute (the pilot's bench
+  end, written in SkyCarPilotBoard), the clients' lamp, plate and landing-light levels in SkyCarMotion, the plate's Word
+  from the Plate attribute and Pilot from the Owner's DisplayName. Then ask the director for the template rebuild turn
+  (moonlight-writer, opus).
+- Then ONE MOONLIGHT Play (playtest sonnet) for item 71: the edge landings (a cast over the rail reads 36.10; pose A
+  eases about 8 or more studs, pose B about 5 or more; the corner and the hull-centre rail; at rest Root Y, a sole Y and
+  the BellyShell underside Y; a plain pad landing and an open-ground landing still touch down), both speeds from the
+  attribute and Kit (cruise = attribute, boost = Boost x, the fleet's trip time unchanged), and one capture of the plate
+  and lamps for the user's acceptance (item 72). Tell the director before the turn and when the Play passes.
+- Not rerun from the b10 Play (only if the director adds them): the prompt stack on screen, the indoor failure toast
+  with no cooldown, goal delivery, camera (a), findings (b) and (c), the phone 844 x 390 checks and the VIP, toast and
+  staff captures. The key caps' 6 vs 8 px side padding (item 66) is to be checked at the next capture.
 
 ## Live on main (brief 68)
 - Items 92-98 are live, and item 97 has been rebuilt in MOONLIGHT.
