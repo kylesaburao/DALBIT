@@ -45,9 +45,9 @@ steps and its lean Play run are in b1's `docs/detail-notes/5o/place-runbook.md` 
    difference is caught before anything ships. This ends `PASS`:
 
 
-       python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check --plain
+       tools/rs/bin/numerics check --plain
 
-   The delivery's own steps are `generate_numerics.py --plain` and `sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>`
+   The delivery's own steps are `generate_numerics.py --plain`, `tools/rs/bin/numerics stamp` and `sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>`
    against its base ([the procedure](../detail-notes/45-precomputed-shows/README.md#generation-and-required-validation)).
    A failure: stop and report (the save waits for the plain generation).
 

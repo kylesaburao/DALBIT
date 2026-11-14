@@ -110,12 +110,8 @@ pub const SEOUL_CHECK: Check = Check {
 /// The show numerics check (docs/ops/gates.md, the numerics generation block).
 pub const NUMERICS: Check = Check {
     name: "numerics",
-    about: "generate_numerics.py --check",
-    argv: &[
-        "python3",
-        "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py",
-        "--check",
-    ],
+    about: "numerics check",
+    argv: &["tools/rs/bin/numerics", "check"],
     arg_flag: None,
     workdir: ROOT_DIR,
     slots: Slots::Fixed(1),
@@ -125,13 +121,8 @@ pub const NUMERICS: Check = Check {
 /// The show numerics check on the plain interpreter (docs/ops/gates.md; docs/ops/release-check.md).
 pub const NUMERICS_PLAIN: Check = Check {
     name: "numerics-plain",
-    about: "generate_numerics.py --check --plain",
-    argv: &[
-        "python3",
-        "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py",
-        "--check",
-        "--plain",
-    ],
+    about: "numerics check --plain",
+    argv: &["tools/rs/bin/numerics", "check", "--plain"],
     arg_flag: None,
     workdir: ROOT_DIR,
     slots: Slots::Fixed(1),

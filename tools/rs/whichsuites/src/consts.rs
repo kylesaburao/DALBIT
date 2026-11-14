@@ -83,9 +83,9 @@ pub const FULL_SUITE_FILES: [&str; 6] = [
     "studio/club/tests/KitShim.luau",
 ];
 /// Listed for every Kit change (`EVERY_KIT_FIELD`): its check compares the digests of the Kit values the show compiler
-/// reads (generate_numerics.py's `Kit.luau#reads` entry), and which values those are only a compiler run can say, so no
+/// reads (the numerics manifest's `Kit.luau#reads` entry), and which values those are only a compiler run can say, so no
 /// changed field's name can rule it out.
-pub const EVERY_KIT_FIELD: [&str; 1] = ["club/tests/prepared_freshness.py"];
+pub const EVERY_KIT_FIELD: [&str; 1] = ["club/tests/prepared_freshness.sh"];
 /// The Seoul suites' name prefix (studio/context/tests/seoul_*): docs/BUILDER.md "Heavy runs" item 3a runs them for a
 /// Kit change only when a touched section is build-read.
 pub const SEOUL_SUITES_PREFIX: &str = "context/tests/seoul_";
