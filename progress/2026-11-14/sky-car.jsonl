@@ -4,3 +4,4 @@
 {"id":"sky-car:4","writer":"sky-car","seq":4,"t":"2026-11-14T00:50:11.308Z","task":"sky-car:turn:brief68-prep","kind":"step","stage":"squash","n":1,"total":5}
 {"id":"sky-car:5","writer":"sky-car","seq":5,"t":"2026-11-14T00:50:29.161Z","task":"sky-car:turn:brief68-prep","kind":"step","stage":"numerics","n":2,"total":5}
 {"id":"sky-car:6","writer":"sky-car","seq":6,"t":"2026-11-14T00:51:57.500Z","task":"sky-car:turn:brief68-prep","kind":"step","stage":"land-dry-run","n":3,"total":5}
+{"id":"sky-car:7","writer":"sky-car","seq":7,"t":"2026-11-14T00:52:10.013Z","task":"sky-car:turn:brief68-prep","kind":"note","text":"land.sh --dry-run pid 56192 log scratchpad/sky-car/turn-prep/land-dry-run.log"}
