@@ -3,11 +3,12 @@
 -- items 5-7, 9-11, 26, 27, 31, 38, 47 and 48). Each row of the transition table runs, with its effects in the order the
 -- glue applies them, and the last test fails when a row went untested or a pair that has no row was accepted. They
 -- catch: a player without VIP or staff getting a car; a summon inside the cooldown; an indoor summon with no marker; a
--- second car per player; a fleet car taken away from its pad, with someone aboard, or with no replacement due; the city's
--- traffic or another pilot's reserved car taken; a reserve timer that runs with someone aboard, keeps running when its
--- pilot returns, or ends before Kit.SkyCar.Pilot.ReserveTime; a send-off that skips setting riders down; a player sending
--- another's car away; a leaving owner's car left behind; LOCK set by anyone but the owner; the goals missed or reported
--- on the wrong edge; staff rows for a leaving car; and a refused event that changes the registry. Kit comes in as source
+-- second car per player; a fleet car taken away from its pad, booked by an NPC party, with someone aboard, or with no
+-- replacement due; the city's traffic or another pilot's reserved car taken; a reserve timer that runs with someone
+-- aboard, keeps running when its pilot returns, or ends before Kit.SkyCar.Pilot.ReserveTime; a send-off that skips
+-- setting riders down; a player sending another's car away; a leaving owner's car left behind; LOCK set by anyone but
+-- the owner; the goals missed or reported on the wrong edge; staff rows for a leaving car; and a refused event that
+-- changes the registry. Kit comes in as source
 -- text with the stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_pilots.luau \
 --       kit studio/npc/tests/kit.luau
@@ -139,7 +140,7 @@ local function flat(e: Effect): Flat
 	return f
 end
 
-type FleetOver = { docked: boolean?, riders: number? }
+type FleetOver = { docked: boolean?, booked: boolean?, riders: number? }
 local function fleet(over: FleetOver?): Fleet
 	local o: FleetOver = if over ~= nil then over else {}
 	return {
@@ -147,6 +148,7 @@ local function fleet(over: FleetOver?): Fleet
 		bay = BAY,
 		pad = PAD,
 		docked = if o.docked ~= nil then o.docked else true,
+		booked = if o.booked ~= nil then o.booked else false,
 		riders = if o.riders ~= nil then o.riders else 0,
 	}
 end
@@ -227,6 +229,9 @@ test("take a fleet car: docked and empty only; it becomes hers and the bay is du
 	local ctx = { player = ALICE, access = VIP, target = { kind = Target.Fleet, fleet = fleet({ docked = false }) } }
 	local out, refusal = fire(reg, Event.Take, ctx, T0)
 	check(#out == 0 and refusal == Refusal.NotDocked, "away from its pad")
+	ctx.target = { kind = Target.Fleet, fleet = fleet({ booked = true }) }
+	out, refusal = fire(reg, Event.Take, ctx, T0)
+	check(#out == 0 and refusal == Refusal.Booked, "booked by an NPC party on its way")
 	ctx.target = { kind = Target.Fleet, fleet = fleet({ riders = 1 }) }
 	out, refusal = fire(reg, Event.Take, ctx, T0)
 	check(#out == 0 and refusal == Refusal.Occupied, "someone aboard")
