@@ -1,0 +1,58 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-13T12:00:00Z"
+  },
+  "title": "PLAYER SKY CAR",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Pilot.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 4456,
+      "h": 7600,
+      "title": "The pilot HUD and what passengers see: 13 states at desktop and phone"
+    },
+    "Menu.dc.html": {
+      "x": 0,
+      "y": 7720,
+      "w": 4456,
+      "h": 5200,
+      "title": "The MOON menu VIP section: 10 states at desktop and phone"
+    },
+    "Staff.dc.html": {
+      "x": 4576,
+      "y": 7720,
+      "w": 4456,
+      "h": 3400,
+      "title": "The staff panel send-away: 5 states at desktop and phone"
+    },
+    "Parts.dc.html": {
+      "x": 4576,
+      "y": 0,
+      "w": 1440,
+      "h": 4200,
+      "title": "Parts, metrics and rules"
+    }
+  },
+  "order": [
+    "Pilot.dc.html",
+    "Menu.dc.html",
+    "Staff.dc.html",
+    "Parts.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": 0,
+      "y": -260,
+      "text": "PLAYER SKY CAR (brief 69), UI loop stage 2",
+      "kind": "title1",
+      "maxW": 9000
+    }
+  },
+  "designSystems": []
+}
