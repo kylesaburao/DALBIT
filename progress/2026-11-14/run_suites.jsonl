@@ -4626,3 +4626,4 @@
 {"id":"run_suites:11069","writer":"run_suites","seq":11069,"t":"2026-11-14T09:26:12.711Z","task":"suites:50877-1794648334","kind":"step","stage":"suites, last club/tests/rave_room.sh 37.4s, slot wait 0.0s","n":257,"total":262}
 {"id":"run_suites:11070","writer":"run_suites","seq":11070,"t":"2026-11-14T09:26:17.438Z","task":"suites:50877-1794648334","kind":"step","stage":"suites, last club/tests/rave_hook.sh 42.1s, slot wait 0.0s","n":258,"total":262}
 {"id":"run_suites:11071","writer":"run_suites","seq":11071,"t":"2026-11-14T09:26:30.416Z","task":"suites:50877-1794648334","kind":"step","stage":"suites, last context/tests/seoul_fingerprint.luau 50.1s, slot wait 0.2s","n":259,"total":262}
+{"id":"run_suites:11072","writer":"run_suites","seq":11072,"t":"2026-11-14T09:26:49.714Z","task":"suites:50877-1794648334","kind":"step","stage":"suites, last club/tests/rave_bus.sh 74.0s, slot wait 0.0s","n":260,"total":262}
