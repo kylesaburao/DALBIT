@@ -119,6 +119,9 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
   3. Reports follow "Reporting" below. Peers get facts that change their work, nothing else.
   4. Read new brief answers yourself at each step start; the director messages only the owner an answer changes.
   5. Area files are updated at the close-out, not mid-session.
+     A MOONLIGHT turn waits only on what it builds: runtime-only work beside it lands through main on its own and
+     is checked in the turn's post-turn Play, not held in front of the turn (2026-11-13: brief 68 item 98 was held in
+     front of the Towers and template turn it doesn't touch).
   6. **Check once, at the end** (the user, 2026-11-03: "I think the agents are being inefficient constantly rerunning
      tests"). An implementer runs its section's suites and `--check` once, when its change is done, not after each edit.
      A builder sends a candidate after one green run and doesn't rerun it after a clean merge of branches that touch
