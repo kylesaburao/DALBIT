@@ -152,7 +152,7 @@ docs/g2-r6-captures/01..14, local, verifier notes in the session scratchpad `v7`
    with no fine tempo (Tablet keeps 96 px cells, centred); the desktop tile's picture 4 px from its edge (board 6).
 No board: the EVENT OFF state; the phase readout's empty room while deck B is empty. Unmeasured: the compact 670 width
 (needs real phone insets) and HALL DECKS whole (needs at least 1200x640; the boards draw the title only in the full
-layout). The director recommended to the user one round of 1 to 4 with a recapture at a 1200x640+ desktop.
+layout). g2 recommended (to the director, for the user) one round of 1 to 4 with a recapture at a 1200x640+ desktop.
 Then L2 (staff REMOVE DJ, parked until the sky owner's word), then the next-pass list.
 
 Results this session (main): 69df3dee3 WORK frees the mouse in first person (HudModal; the user's zoom trap);
