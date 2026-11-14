@@ -183,6 +183,8 @@ The WORK panel: the FIRST NIGHT pill and HIDE show through its header glass, and
 SECURITY touch the lane bar (the batch verifier, no board check). Settings, PhotoCamera, EmoteWheel, MoonHud and
 DanceHud keep their own watchCamera copies: move them onto HudViewport.watchCamera. EmoteWheel.client is at 921 lines
 (split before growing). The DJ LINE disc sits 0.9 px right of the phone column's axis (sub-pixel, optional).
+At 667x375 the FIRST NIGHT pill overlaps the sky car panel's right edge by about 4 px (dir1). HudChips.key measures its
+text with math.ceil(HudFontMetrics.width) where HudTypeRules.boxOf is the one word-width owner (2df105291).
 
 
 **State (builder g2, 2026-11-12 day session).** g2 owns this area plus the MOON panel, DalbitWork,
