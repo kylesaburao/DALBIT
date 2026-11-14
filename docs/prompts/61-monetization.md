@@ -1418,3 +1418,12 @@ waveforms with a phase meter)".
      animation so each client plays the tracks on its own clock (the server publishes each dancer's dance, start stamp
      and speed, and steers no played track), across NpcBody, DanceCrowd, VenueDance, ClubLifeDancer, ClubLifeMusic,
      ClubLifeDj, VenueStageSwaps and DanceBounce.
+225. **SIZE and the jump arrows** (item 223's face had no room for them): "On the TOOLS page (Rec)". The deck face
+     holds hot cues 1 to 4 and TOOLS in one row, with LOAD, CUE, PLAY, SYNC, one LOOP pad (showing the shared SIZE) and
+     BRAKE. The TOOLS page holds SIZE, the jump arrows, HALVE, DOUBLE, brake length, KEY and QUANTIZE. TOOLS names the
+     MORE page of item 223. The panel doesn't grow.
+226. **Item 217's boards are accepted** (the user, 2026-11-14: "Accept (Rec)"). The canvas
+     https://claude.ai/artifact/65dFSKvRWqpv8uRgPu41qp, boards at mb2-wave217 791dfc41a
+     (`docs/detail-notes/61/dj-ui/WaveStrip.dc.html` and its regenerated Main, Phone, PhoneDeck and PhoneCompact), is
+     the spec for the stacked strip, the slim overviews, the deck face and the TOOLS page (`docs/ops/rules.md`
+     "Building in the place").
