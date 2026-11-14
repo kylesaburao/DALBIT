@@ -18,10 +18,14 @@
 --              the passengers aboard by the seats; Touchdown's roof is SkyCarPilotCheck.touchdown of the client's claim
 --              against SkyCarPilotProbe's low and roof; each fired when the remote delivers it
 --   Section, Rows   answered (Rows only for staff: else Failed NoAccess)
--- findSpot (item 9): SkyCarPilotPlace.candidates round the player's root (beside first, Kit.SkyCar.Pilot.BesideMargin
--- past the car's half width), each tested for flat ground under it (SkyCarPilotProbe.below from the car's height over
--- the player down to Kit.SkyCar.Flight.HeightProbe) and room for the car under open sky (SkyCarPilotProbe.open); the
--- first that passes. Indoors the beside spots fail open sky, so the same search finds the nearest open spot outside.
+-- findSpot (items 9 and 69): SkyCarPilotPlace.pick over SkyCarPilotPlace.candidates round the player's root (beside
+-- first, Kit.SkyCar.Pilot.BesideMargin past the car's half width): each candidate's flat ground (SkyCarPilotProbe.below
+-- from the car's height over the band's top) within Kit.SkyCar.Flight.ExitDrop of the floor under the player (SkyCarPilotProbe.below from the root, any slope, to HeightProbe), room for the car on
+-- it (SkyCarPilotProbe.open's box), and the first of its Kit.SkyCar.Pilot.SkyBearings sky-point bearings whose drop-in
+-- (SkyCarPilotPlace.dropIn) sweeps clear (SkyCarPilotProbe.sweep over SkyCarPilotPlace.corridor), so a canopy over the
+-- deck turns the dive, never sends it to a roof far below. Indoors the box or the sweep fails under the ceiling, so the
+-- same search finds the nearest open spot outside on the player's level. A Summon always answers: a search that finds
+-- nothing, or throws (warned), is Failed NoSpot.
 -- The tick (RunService.Heartbeat): ReserveEnd for each car SkyCarPilots.due names, then each scripted flight
 -- (SkyCarPilotFlights.tick), then each fleet replacement (glue.replacing, items 6 and 68) against the player cars'
 -- Roots and the template's extents (a car gone is no longer there): one waiting to start is handed to
@@ -94,16 +98,33 @@ local function findSpot(glue: Glue, root: BasePart): SkyCarPilotCars.Spot?
 	local across = math.max(size.X, size.Z)
 	local box = Vector3.new(across, size.Y, across)
 	local gap = across / 2 + P.BesideMargin
-	local side = flat(root.CFrame.RightVector)
 	local at = root.Position
-	for _, c in SkyCarPilotPlace.candidates(vec(at), vec(side or Vector3.xAxis), gap, P) do
-		local ground = glue.probe.below(Vector3.new(c.x, c.y + size.Y, c.z), F.HeightProbe)
-		if ground ~= nil and glue.probe.open(ground, box) then
-			local away = flat(ground - at) or flat(root.CFrame.LookVector) or Vector3.zAxis
-			return { ground = ground, away = away }
-		end
+	local floor = glue.probe.below(at, F.HeightProbe, true)
+	if floor == nil then
+		return nil
 	end
-	return nil
+	local side = flat(root.CFrame.RightVector)
+	local candidates = SkyCarPilotPlace.candidates(vec(at), vec(side or Vector3.xAxis), gap, P)
+	local ground, away = SkyCarPilotPlace.pick(candidates, vec(at), vec(floor), F.ExitDrop, P.SkyBearings, {
+		ground = function(c: Vec): Vec?
+			-- from a car's height over the band's top down past its bottom: every flat surface in the band
+			local top = floor.Y + F.ExitDrop + size.Y
+			local hit = glue.probe.below(Vector3.new(c.x, top, c.z), size.Y + 2 * F.ExitDrop)
+			return if hit ~= nil then vec(hit) else nil
+		end,
+		fits = function(g: Vec): boolean
+			return glue.probe.open(Vector3.new(g.x, g.y, g.z), box)
+		end,
+		clear = function(g: Vec, out: Vec): boolean
+			local plan = SkyCarPilotPlace.dropIn(g, out, Kit.SkyCar, P.DropTime)
+			return glue.probe.sweep(SkyCarPilotPlace.corridor(plan, 0, vec(size)), size)
+		end,
+		forward = vec(flat(root.CFrame.LookVector) or Vector3.zAxis),
+	})
+	if ground == nil or away == nil then
+		return nil
+	end
+	return { ground = Vector3.new(ground.x, ground.y, ground.z), away = Vector3.new(away.x, away.y, away.z) }
 end
 
 local function section(glue: Glue, player: Player): { [string]: unknown }
@@ -147,16 +168,27 @@ local function verbs(glue: Glue, remote: RemoteEvent): SkyCarPilotRemotes.Verbs
 	return {
 		[VERB.Summon] = function(player: Player, _r: Request)
 			local a = access(player)
-			local character = player.Character
-			if not SkyCarPilotRules.mayFly(a) then
-				return glue.failed(player, VERB.Summon, REASON.NoAccess)
-			elseif SkyCarPilots.cooldownLeft(glue.state.reg, player.UserId, now()) > 0 then
-				return glue.failed(player, VERB.Summon, REASON.Cooldown)
+			local mayFly = SkyCarPilotRules.mayFly(a)
+			local waitLeft = SkyCarPilots.cooldownLeft(glue.state.reg, player.UserId, now())
+			local early: SkyCarPilotNames.Reason? = SkyCarPilotCheck.summon(mayFly, waitLeft, true)
+			if early ~= nil then
+				return glue.failed(player, VERB.Summon, early)
 			end
+			local character = player.Character
 			local root = if character ~= nil then character.PrimaryPart else nil
-			local spot = if root ~= nil then findSpot(glue, root) else nil
-			if character == nil or spot == nil then
-				return glue.failed(player, VERB.Summon, REASON.NoSpot)
+			local spot: SkyCarPilotCars.Spot? = nil
+			if root ~= nil then
+				local ok, found = pcall(findSpot, glue, root)
+				if ok then
+					spot = found
+				else
+					say(VERB.Summon, MODULE .. "the summon's spot search failed (" .. tostring(found) .. "); NoSpot")
+				end
+			end
+			local refusal: SkyCarPilotNames.Reason? =
+				SkyCarPilotCheck.summon(mayFly, waitLeft, character ~= nil and spot ~= nil)
+			if refusal ~= nil or character == nil or spot == nil then
+				return glue.failed(player, VERB.Summon, refusal or REASON.NoSpot)
 			end
 			glue.spots[player.UserId] = spot
 			local ctx = { player = player.UserId, access = a, indoors = glue.probe.indoors(character) }

@@ -19,6 +19,10 @@
 --   SkyCarPilotCheck.promptsOn(flying, leaving) -> boolean
 --       a player car's FLY and RIDE prompts show exactly while it has no scripted flight under way and is not Leaving
 --       (items 13, 31 and 59: after a sink or a drop-in rests it, or a pilot retakes it mid-sink, they are live again)
+--   SkyCarPilotCheck.summon(mayFly, waitLeft, found) -> Reason?
+--       a SUMMON's answer before it fires (items 26 and 69): NoAccess without VIP or staff, Cooldown while waitLeft is
+--       above 0, NoSpot when no spot was found (none qualifies, no character, or the search threw); nil only when it
+--       may fire, so every refused Summon is answered and starts no cooldown
 --   SkyCarPilotCheck.kept(verb) -> boolean   verb a Verb's name
 --       whether a verb is a goal event kept past the remote's gap rather than dropped (item 69): Flew and Touchdown
 --   SkyCarPilotCheck.enqueue(queue, event)
@@ -147,6 +151,18 @@ end
 
 function SkyCarPilotCheck.promptsOn(flying: boolean, leaving: boolean): boolean
 	return not flying and not leaving
+end
+
+function SkyCarPilotCheck.summon(mayFly: boolean, waitLeft: number, found: boolean): Reason?
+	local reason: Reason? = nil
+	if not mayFly then
+		reason = R.NoAccess
+	elseif waitLeft > 0 then
+		reason = R.Cooldown
+	elseif not found then
+		reason = R.NoSpot
+	end
+	return reason
 end
 
 function SkyCarPilotCheck.kept(verb: string): boolean

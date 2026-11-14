@@ -18,9 +18,13 @@
 --                                                Kit.SkyCar.Pilot.IndoorsProbe straight up from the character's head
 --                                                (its root without one) is a roof over the player
 --   probe.open(ground, size) -> boolean          a car of size (its extents) fits standing on ground (a box query clear
---                                                of collidable parts, raised a stud off the ground) under open sky (a ray
---                                                up from its top to Kit.SkyCar.Pilot.SkyHeight meets nothing), so it can
---                                                drop in there and lift off again
+--                                                of collidable parts, raised LIFT off the ground); the air it comes in
+--                                                through is probe.sweep's
+--   probe.sweep(points, size) -> boolean          item 69: a car of size flies the path through points (a corridor of
+--                                                its Root's, SkyCarPilotPlace.corridor) without meeting a collidable
+--                                                part: its box (size, axis-aligned with its footprint squared to the
+--                                                longer side, so any heading fits) cast along each chord, its bottom
+--                                                LIFT over the Root, as probe.open stands it
 --   probe.friends(player, owner) -> boolean      Player:IsFriendsWithAsync under pcall with one retry, the answer cached
 --                                                per pair; an unreadable answer is not friends (warned) and is asked
 --                                                again next time
@@ -34,6 +38,7 @@ local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
 local SayOnce = require("../../ReplicatedStorage/DalbitShared/SayOnce")
 local SkyCarFlightNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarFlightNames")
 local SkyCarNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
+local SkyCarTypes = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarTypes")
 local SkyCarPilotCheck = require("./SkyCarPilotCheck")
 
 export type Probe = {
@@ -44,6 +49,7 @@ export type Probe = {
 	roof: (root: BasePart) -> boolean,
 	indoors: (character: Model) -> boolean,
 	open: (ground: Vector3, size: Vector3) -> boolean,
+	sweep: (points: { SkyCarTypes.Vec }, size: Vector3) -> boolean,
 	friends: (player: Player, owner: number) -> boolean,
 	forget: (player: Player) -> (),
 }
@@ -131,10 +137,23 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 		overlap.FilterDescendantsInstances = ignored()
 		overlap.RespectCanCollide = true
 		local centre = ground + UP * (LIFT + size.Y / 2)
-		if #workspace:GetPartBoundsInBox(CFrame.new(centre), size, overlap) > 0 then
-			return false
+		return #workspace:GetPartBoundsInBox(CFrame.new(centre), size, overlap) == 0
+	end
+
+	function probe.sweep(points: { SkyCarTypes.Vec }, size: Vector3): boolean
+		local across = math.max(size.X, size.Z)
+		local box = Vector3.new(across, size.Y, across)
+		local rise = UP * (LIFT + size.Y / 2)
+		local params = rayParams()
+		for i = 2, #points do
+			local a, b = points[i - 1], points[i]
+			local from = Vector3.new(a.x, a.y, a.z) + rise
+			local by = Vector3.new(b.x, b.y, b.z) + rise - from
+			if by.Magnitude > 0 and workspace:Blockcast(CFrame.new(from), box, by, params) ~= nil then
+				return false
+			end
 		end
-		return workspace:Raycast(centre + UP * (size.Y / 2), UP * P.SkyHeight, rayParams()) == nil
+		return true
 	end
 
 	function probe.friends(player: Player, owner: number): boolean

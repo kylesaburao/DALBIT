@@ -14,6 +14,21 @@
 --       cfg.Pilot.SkyHeight up, facing back toward the spot, its climb cfg.HoverLow so its lift is still. A drop-in is a
 --       SkyCarPath flight from it to the spot's pad (SkyCarPilotPlace.spotPad, out along away) and a fly-off one from
 --       the spot's pad to it, so the car comes in from, and leaves toward, the same side
+--   SkyCarPilotPlace.inBand(ground, floor, band) -> boolean
+--       a spot's ground stands within band studs (Kit.SkyCar.Flight.ExitDrop, a step in or out) above or below the
+--       floor under the player (item 69), so a summon never targets a roof or a ledge far below or above them
+--   SkyCarPilotPlace.bearings(away, n) -> { Vec }
+--       the n flat ways out a drop-in may come in from (item 69, n Kit.SkyCar.Pilot.SkyBearings): away first, then
+--       the others an n-th of a turn apart, nearest away first, left before right
+--   SkyCarPilotPlace.dropIn(ground, away, cfg, seconds) -> Plan
+--       a summoned car's drop-in as SkyCarPilotApply flies it: the SkyCarPath plan from skyPad(ground, away) to
+--       spotPad(ground, away) with moveConfig(cfg, seconds) (Kit.SkyCar.Pilot.DropTime), its start heading the sky
+--       point's out
+--   SkyCarPilotPlace.pick(candidates, at, floor, band, n, look) -> (Vec?, Vec?)
+--       the summon's spot (items 9 and 69): the first candidate (candidates' order) whose ground (look.ground(c), nil
+--       for none flat) is inBand of floor and fits the car (look.fits(ground)), with the first of its bearings (from
+--       the flat way from at to the ground, look.forward when there is none) whose drop-in is clear
+--       (look.clear(ground, away)): that ground and way out; nil when none qualifies (the summon's NoSpot)
 --   SkyCarPilotPlace.spotPad(at, away, cfg) -> Pad   a pad at a ground point at, facing out along away, climb
 --       cfg.Climb (a sky car pad's own climb when it has none)
 --   SkyCarPilotPlace.centres(seats, perBench) -> { number }   each bench's centre seat (item 29: the pilot's), by index
@@ -63,6 +78,13 @@ type Pad = SkyCarTypes.Pad
 
 export type PilotPlace = { SpotStep: number, SpotReach: number, SkyOut: number, SkyHeight: number }
 export type Config = { HoverLow: number, Climb: number, Pilot: PilotPlace }
+-- the world's answers pick asks for (SkyCarPilotProbe's, in the glue; stand-ins offline)
+export type Look = {
+	ground: (c: Vec) -> Vec?,
+	fits: (ground: Vec) -> boolean,
+	clear: (ground: Vec, away: Vec) -> boolean,
+	forward: Vec,
+}
 type Pose = SkyCarTypes.Pose
 export type Plan = SkyCarPath.Plan
 
@@ -110,6 +132,49 @@ end
 function SkyCarPilotPlace.skyPad(spot: Vec, away: Vec, cfg: Config): Pad
 	local at = V.add(V.add(spot, V.scale(away, cfg.Pilot.SkyOut)), V.scale(UP, cfg.Pilot.SkyHeight))
 	return pad(at, V.scale(away, -1), cfg.HoverLow)
+end
+
+function SkyCarPilotPlace.inBand(ground: Vec, floor: Vec, band: number): boolean
+	return math.abs(ground.y - floor.y) <= band
+end
+
+function SkyCarPilotPlace.bearings(away: Vec, n: number): { Vec }
+	local out = { away }
+	local turn = 2 * math.pi / n
+	for k = 1, n - 1 do
+		-- k = 1, 2, 3, ...: +1, -1, +2, -2 steps, so the nearest to away come first, left before right
+		local step = math.ceil(k / 2) * (if k % 2 == 1 then 1 else -1)
+		table.insert(out, V.rotate(away, UP, step * turn))
+	end
+	return out
+end
+
+function SkyCarPilotPlace.dropIn(ground: Vec, away: Vec, cfg: SkyCarTypes.Config & Config, seconds: number): Plan
+	local sky = SkyCarPilotPlace.skyPad(ground, away, cfg)
+	local to = SkyCarPilotPlace.spotPad(ground, away, cfg)
+	return SkyCarPath.plan(sky, to, SkyCarPilotPlace.moveConfig(cfg, seconds), sky.out)
+end
+
+function SkyCarPilotPlace.pick(
+	candidates: { Vec },
+	at: Vec,
+	floor: Vec,
+	band: number,
+	n: number,
+	look: Look
+): (Vec?, Vec?)
+	for _, c in candidates do
+		local ground = look.ground(c)
+		if ground ~= nil and SkyCarPilotPlace.inBand(ground, floor, band) and look.fits(ground) then
+			local out = V.unit(V.flat(V.sub(ground, at)))
+			for _, away in SkyCarPilotPlace.bearings(if out ~= nil then out else look.forward, n) do
+				if look.clear(ground, away) then
+					return ground, away
+				end
+			end
+		end
+	end
+	return nil, nil
 end
 
 function SkyCarPilotPlace.centres(seats: number, perBench: number): { number }

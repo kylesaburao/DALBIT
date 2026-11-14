@@ -26,6 +26,10 @@
 --     through, a car parked on the deck under the glide or far off holding it forever; a
 --     descending replacement held for a car behind it on the glide, or let down onto a car on its pad; a paused
 --     flight's pose moving while paused, or jumping or restarting on resume (SkyCarFleet.pause's Start shift);
+--   - item 69's summon: a spot outside ExitDrop of the player's floor taken (the Gust tower 695 studs below the deck),
+--     the beside spot losing to an outer ring, a canopy over the straight dive sending the car elsewhere rather than
+--     turning its bearing, bearings tried twice or out of order, a blocked deck or a roofed lobby not ending in NoSpot,
+--     and a refused summon (no access, cooldown, no spot) left unanswered;
 --   - item 69's goal events: Flew or Touchdown dropped as too soon, or another verb let past the limiter; a burst of
 --     one car's events queued as repeats, its rooftop or its most passengers lost in the merge, another car's events
 --     merged into it, or the caller's record changed;
@@ -493,6 +497,132 @@ test(
 		check(event.riders == 1 and not event.roof, "the caller's event changed by a later merge")
 	end
 )
+
+-- the Play's summon from the bay deck (item 69): the player's root and the Gust tower point the old search took
+local DECK_ROOT = V.new(1461.9, 36.4, 37.0)
+local TOWER = V.new(1377.4, -659, -30.3)
+-- a stand-in: the deck's floor 3 studs under the root (the probe measures it in the place)
+local DECK_FLOOR = V.new(DECK_ROOT.x, DECK_ROOT.y - 3, DECK_ROOT.z)
+local EAST = V.new(1, 0, 0)
+
+-- the deck's world, as the probe answers it: flat floor within deckReach of the root, the tower far below past it
+local function deckWorld(deckReach: number, clearFrom: Vec?): SkyCarPilotPlace.Look
+	return {
+		ground = function(c: Vec): Vec?
+			if V.len(V.flat(V.sub(c, DECK_ROOT))) <= deckReach then
+				return V.new(c.x, DECK_FLOOR.y, c.z)
+			end
+			return V.new(c.x, TOWER.y, c.z)
+		end,
+		fits = function(_g: Vec): boolean
+			return true
+		end,
+		-- the canopy over the deck blocks every dive but the one from clearFrom (none: every dive over the deck)
+		clear = function(g: Vec, away: Vec): boolean
+			if g.y < DECK_FLOOR.y - F.ExitDrop then
+				return true -- the open air off the deck
+			end
+			return clearFrom ~= nil and V.len(V.sub(away, clearFrom)) < 1e-6
+		end,
+		forward = EAST,
+	}
+end
+
+test("inBand: a spot within ExitDrop of the player's floor, never the tower far below", function()
+	check(SkyCarPilotPlace.inBand(DECK_FLOOR, DECK_FLOOR, F.ExitDrop), "the player's own deck refused")
+	check(SkyCarPilotPlace.inBand(V.add(DECK_FLOOR, V.new(0, -F.ExitDrop, 0)), DECK_FLOOR, F.ExitDrop), "a step down")
+	check(not SkyCarPilotPlace.inBand(TOWER, DECK_FLOOR, F.ExitDrop), "the Gust tower 695 studs down taken")
+	check(
+		not SkyCarPilotPlace.inBand(V.add(DECK_FLOOR, V.new(0, F.ExitDrop + 1, 0)), DECK_FLOOR, F.ExitDrop),
+		"a ledge above"
+	)
+end)
+
+test("bearings: the way out first, then the rest an n-th of a turn apart, nearest first", function()
+	local list = SkyCarPilotPlace.bearings(EAST, P.SkyBearings)
+	check(#list == P.SkyBearings, "not SkyBearings ways out")
+	near(list[1], EAST, "the way out from the player not tried first")
+	local turn = 2 * math.pi / P.SkyBearings
+	near(list[2], V.rotate(EAST, V.UP, turn), "the second not the next to the left")
+	near(list[3], V.rotate(EAST, V.UP, -turn), "the third not the next to the right")
+	for i = 1, #list do
+		for j = i + 1, #list do
+			check(V.len(V.sub(list[i], list[j])) > 1e-6, "a bearing tried twice")
+		end
+	end
+end)
+
+test("pick, the Play's deck: the beside spot wins through a clear bearing, never the tower below", function()
+	local candidates = SkyCarPilotPlace.candidates(DECK_ROOT, V.new(0, 0, 1), 10, P)
+	local turn = 2 * math.pi / P.SkyBearings
+	-- the canopy blocks the straight dive; the bearing a turn-step to the left is open
+	local beside = candidates[1]
+	local out = V.unit(V.flat(V.sub(beside, DECK_ROOT)))
+	assert(out ~= nil, "the beside spot has no way out")
+	local open = V.rotate(out, V.UP, turn)
+	local ground, away = SkyCarPilotPlace.pick(
+		candidates,
+		DECK_ROOT,
+		DECK_FLOOR,
+		F.ExitDrop,
+		P.SkyBearings,
+		deckWorld(P.SpotReach, open)
+	)
+	check(ground ~= nil and away ~= nil, "no spot on the deck")
+	if ground ~= nil and away ~= nil then
+		near(ground, V.new(beside.x, DECK_FLOOR.y, beside.z), "the beside spot did not win")
+		near(away, open, "the open bearing not the one taken")
+	end
+	-- the old failure: every dive over the deck blocked, the outer rings off its edge over the tower in open air; the
+	-- search must say NoSpot, never drop to the tower
+	local blocked = SkyCarPilotPlace.pick(
+		candidates,
+		DECK_ROOT,
+		DECK_FLOOR,
+		F.ExitDrop,
+		P.SkyBearings,
+		deckWorld(3 * P.SpotStep, nil)
+	)
+	check(blocked == nil, "a blocked deck sent the car to a spot far below")
+end)
+
+test("pick, indoors: the nearest open deck spot on the player's level, or none", function()
+	local lobby = V.new(1462.6, 35.8, -199.8)
+	local floor = V.new(lobby.x, lobby.y - 3, lobby.z)
+	local candidates = SkyCarPilotPlace.candidates(lobby, V.new(1, 0, 0), 10, P)
+	-- under the deck above, no box fits within roof reach; the open deck starts past it
+	local reach = 2 * P.SpotStep
+	local look: SkyCarPilotPlace.Look = {
+		ground = function(c: Vec): Vec?
+			return V.new(c.x, floor.y, c.z)
+		end,
+		fits = function(g: Vec): boolean
+			return V.len(V.flat(V.sub(g, lobby))) > reach
+		end,
+		clear = function(_g: Vec, _a: Vec): boolean
+			return true
+		end,
+		forward = V.new(1, 0, 0),
+	}
+	local ground = SkyCarPilotPlace.pick(candidates, lobby, floor, F.ExitDrop, P.SkyBearings, look)
+	check(ground ~= nil, "no spot outside found from the lobby")
+	check(ground ~= nil and V.len(V.flat(V.sub(ground, lobby))) > reach, "a spot under the roof taken")
+	look.fits = function(_g: Vec): boolean
+		return false
+	end
+	check(
+		SkyCarPilotPlace.pick(candidates, lobby, floor, F.ExitDrop, P.SkyBearings, look) == nil,
+		"a spot with no room"
+	)
+end)
+
+test("summon's answer: every refusal has a reason and starts no cooldown; only a found spot fires", function()
+	check(SkyCarPilotCheck.summon(false, 0, true) == REASON.NoAccess, "no VIP or staff not answered NoAccess")
+	check(SkyCarPilotCheck.summon(true, 1, true) == REASON.Cooldown, "a running cooldown not answered Cooldown")
+	-- the lobby's silent clicks: no spot must answer, never return quietly
+	check(SkyCarPilotCheck.summon(true, 0, false) == REASON.NoSpot, "no spot found not answered NoSpot")
+	check(SkyCarPilotCheck.summon(true, 0, true) == nil, "a summon that may fire refused")
+end)
 
 test("promptsOn: FLY and RIDE live exactly while no scripted flight runs and the car is not leaving", function()
 	check(SkyCarPilotCheck.promptsOn(false, false), "the prompts left off once the sink rests or its flight drops")

@@ -18941,6 +18941,10 @@ do
 			-- apart out to SpotReach
 			SpotStep = 12,
 			SpotReach = 120,
+			-- the sky-point bearings tried round a spot, the way out from the player first (item 69): a drop-in whose
+			-- corridor a canopy or a tower blocks tries the next, so the car glides in under an overhang where the air
+			-- is open. Eight: an eighth of a turn apart
+			SkyBearings = 8,
 			-- the least up-component of a surface's normal a car settles on (answer 14: flat open ground): about 25
 			-- degrees of slope, so a deck, a plaza or a sidewalk's camber, never a wall or a pitched roof
 			FlatNormal = 0.9,
