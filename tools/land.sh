@@ -26,8 +26,9 @@
 #      suites.log); then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/ or a page source in
 #      RUST_OUTSIDE (checkset's data map), which no suite checks,
 #      skipped (`check.sh: proved at <tree> (<sha>)`) when HEAD's clean tools/rs tree has a stamp in the git common
-#      dir's PROVED_STAMPS folder; a pass on a clean tree writes that stamp (`<sha> <date> <log>`, atomically), and so
-#      does --prove for an outside run's log with a `check.sh: PASS` line, no FAIL line, and <sha>'s tree HEAD's.
+#      dir's PROVED_STAMPS folder and the range changes no RUST_OUTSIDE source (a stamp proves only that tree); a
+#      pass on a clean tree writes that stamp (`<sha> <date> <log>`, atomically), and so does --prove for an outside
+#      run's log with a `check.sh: PASS` line, no FAIL line, and <sha>'s tree HEAD's.
 #      While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Landing during a hold") its line prints before step
 #      3; when which_suites' verdict is that the branch lands after the clear, it prints the verdict and stops with
 #      `STOPPED at step 3: hold: <held suites> (<setter>, <reason>)`; otherwise the listed suites run without the held
@@ -260,23 +261,27 @@ gate_step() {  # step 3's gate: the code-quality gate, once; sets the caller's g
   return 0
 }
 
+read_outside() {  # $RUST_OUTSIDE's paths into the caller's `outside` array; nonzero when it can't be read
+  [[ -r $RUST_OUTSIDE ]] || return 1
+  outside=(${(f)"$(< $RUST_OUTSIDE)"})
+}
+
 rust_changed() {  # whether $1..$2 changes $RUST_TOOLS or a $RUST_OUTSIDE source: 0 yes, 1 no, 2 when $RUST_OUTSIDE
                   # can't be read (the caller stops)
   local -a outside
-  [[ -r $RUST_OUTSIDE ]] || return 2
-  outside=(${(f)"$(< $RUST_OUTSIDE)"})
+  read_outside || return 2
   [[ -n $(git diff --name-only $1 $2 -- $RUST_TOOLS $outside) ]]
 }
 
 rust_check() {  # step 3's Rust half when the caller's tested..HEAD changes $RUST_TOOLS or a $RUST_OUTSIDE source:
-                # skipped when the clean HEAD tree of $RUST_TOOLS has a stamp, else $RUST_CHECK, stamped when it
-                # passes; adds to suites_line
+                # skipped when the clean HEAD tree of $RUST_TOOLS has a stamp and no $RUST_OUTSIDE source changed
+                # (a stamp proves only that tree), else $RUST_CHECK, stamped when it passes; adds to suites_line
   local logs=$1 rc tree stamp proved
-  rust_changed $tested HEAD
-  rc=$?
-  (( rc == 1 )) && return 0
-  (( rc == 0 )) || { stop 3 "$RUST_OUTSIDE can't be read"; return 1 }
-  if tree=$(git rev-parse -q --verify "HEAD:${RUST_TOOLS%/}") && [[ -z $(git status --porcelain -- $RUST_TOOLS) ]] \
+  local -a outside
+  read_outside || { stop 3 "$RUST_OUTSIDE can't be read"; return 1 }
+  [[ -n $(git diff --name-only $tested HEAD -- $RUST_TOOLS $outside) ]] || return 0
+  if { (( ! $#outside )) || [[ -z $(git diff --name-only $tested HEAD -- $outside) ]] } \
+    && tree=$(git rev-parse -q --verify "HEAD:${RUST_TOOLS%/}") && [[ -z $(git status --porcelain -- $RUST_TOOLS) ]] \
     && stamp=$(proved_dir)/$tree && [[ -f $stamp ]] && proved=$(head -1 $stamp) && [[ -n ${proved%% *} ]]; then
     suites_line+="; $RUST_CHECK: $PROVED_AT$tree (${proved%% *})"
     return 0

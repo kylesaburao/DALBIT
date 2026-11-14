@@ -10,8 +10,9 @@
 //! - A page source outside the workspace is one line of [`OUTSIDE_FILE`] (`outside.txt` beside the manifest, a path from
 //!   the repository's top per line), the one home of those paths: `tools/land.sh` reads it too, to know a range has
 //!   something for `check.sh`. Its entry ([`entry`] of [`TOP`] and the path, git's pathspec from the top) takes its
-//!   readers from [`OUTSIDE_READERS`], in the file's order. Such a source is read by no test either: its programs are
-//!   those that check the data made from it names the accepted page.
+//!   readers from [`OUTSIDE_READERS`], in the file's order: the programs that check the data made from it against the
+//!   page. A stamp of the tools/rs tree proves none of these sources, so `tools/land.sh` never skips check.sh for a
+//!   range that changes one.
 //! - The pages a data file reaches only through the full run are checked by the `context/tests/seoul_towers_check.sh`
 //!   suite (`towers --check`), which `which_suites` selects for any change to `seoul-facades` (its `build.rs` hashes
 //!   every `data/` file into the crate's code fingerprint) and `tools/land.sh` runs once per landing, so the map leaves
