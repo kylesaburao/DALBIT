@@ -34,6 +34,8 @@
 --                                                    PAUSE, CUE (or CueHold at the cue), SYNC, LOOP 4 or 8 (LoopExit while
 --                                                    looping), BRAKE (refused while the jog is held), the BRAKE length's next
 --                                                    value, KEY toggled, a fine tempo step of Tempo.TouchStep; nil for any other part
+--   grid(verb, deck, settings, at)                   a Loop, JumpBack or JumpFwd with the picked size and QUANTIZE; deckPress(..., grid?) makes LOOP
+--                                                    (LoopExit while looping), HALVE, DOUBLE and the jump arrows when given the settings
 --   padPress(deck, pad, state, clear, now) -> Request   a hot cue pad's press (padVerb on that deck's state)
 --   continuous(name, value, fine, now) -> (Request?, shown)   a knob's, fader's, the tempo fader's or the crossfader's new
 --                                                    value as its request and the value it shows (the tempo fader on the step
@@ -45,6 +47,7 @@
 -- Tested by tests/mix_panel_input.luau.
 local DeckMath = require("./DeckMath")
 local MixConfig = require("./MixConfig")
+local MixGridRules = require("./MixGridRules")
 local MixNames = require("./MixNames")
 local MixPanelClientConfig = require("./MixPanelClientConfig")
 local MixPanelNames = require("./MixPanelNames")
@@ -58,7 +61,7 @@ local SECONDS_PER_MINUTE = 60
 
 export type DoubleClick = { key: string, at: number }
 export type Throttle = { pending: { [string]: number }, order: { string }, last: number }
-export type Request = { [string]: string | number }
+export type Request = { [string]: string | number | boolean }
 export type Sent = { key: string, value: number }
 export type JogTurn = { angle: number, accum: number, verb: string? }
 export type NudgeStep = { release: boolean, press: string? }
@@ -356,6 +359,17 @@ function MixPanelInputRules.pad(verb: string, deck: string, pad: number, at: num
 	return { [Field.Verb] = verb, [Field.Deck] = deck, [Field.Pad] = pad, [Field.At] = at }
 end
 
+-- a Loop, JumpBack or JumpFwd at the DJ's picked size, with QUANTIZE (MixGridRules.Settings)
+function MixPanelInputRules.grid(verb: string, deck: string, grid: MixGridRules.Settings, at: number): Request
+	return {
+		[Field.Verb] = verb,
+		[Field.Deck] = deck,
+		[Field.Size] = grid.size,
+		[Field.Quantize] = grid.quantize,
+		[Field.At] = at,
+	}
+end
+
 function MixPanelInputRules.tempo(deck: string, value: number, at: number): Request
 	return { [Field.Verb] = Verb.Tempo, [Field.Deck] = deck, [Field.Value] = value, [Field.At] = at }
 end
@@ -387,7 +401,13 @@ end
 local DeckPart, Element = MixPanelNames.DeckPart, MixPanelNames.Element
 local STEP_UP, STEP_DOWN = 1, -1
 
-function MixPanelInputRules.deckPress(part: string, id: string, deck: MixState.DeckState, now: number): Request?
+function MixPanelInputRules.deckPress(
+	part: string,
+	id: string,
+	deck: MixState.DeckState,
+	now: number,
+	grid: MixGridRules.Settings?
+): Request?
 	local Rules = MixPanelInputRules
 	if
 		deck.held
@@ -397,6 +417,11 @@ function MixPanelInputRules.deckPress(part: string, id: string, deck: MixState.D
 			or part == DeckPart.Loop4
 			or part == DeckPart.Loop8
 			or part == DeckPart.Brake
+			or part == DeckPart.Loop
+			or part == DeckPart.Halve
+			or part == DeckPart.Double
+			or part == DeckPart.JumpBack
+			or part == DeckPart.JumpFwd
 		)
 	then
 		return nil -- a deck held by the platter's top refuses these until the hand lets go
@@ -416,6 +441,12 @@ function MixPanelInputRules.deckPress(part: string, id: string, deck: MixState.D
 		return Rules.setting(Verb.BrakeLength, id, Rules.nextBrakeBeats(deck.brakeBeats), now)
 	elseif part == DeckPart.Key then
 		return Rules.setting(Verb.KeyLock, id, if deck.keyLock then 0 else 1, now)
+	elseif grid ~= nil and part == DeckPart.Loop then
+		return if deck.loop ~= nil then Rules.press(Verb.LoopExit, id, now) else Rules.grid(Verb.Loop, id, grid, now)
+	elseif part == DeckPart.Halve or part == DeckPart.Double then
+		return Rules.press(if part == DeckPart.Halve then Verb.LoopHalve else Verb.LoopDouble, id, now)
+	elseif grid ~= nil and (part == DeckPart.JumpBack or part == DeckPart.JumpFwd) then
+		return Rules.grid(if part == DeckPart.JumpBack then Verb.JumpBack else Verb.JumpFwd, id, grid, now)
 	elseif part == DeckPart.TempoFineDown or part == DeckPart.TempoFineUp then
 		local direction = if part == DeckPart.TempoFineUp then STEP_UP else STEP_DOWN
 		return Rules.tempo(id, DeckMath.stepTempo(deck.tempo, direction, MixConfig.Tempo.TouchStep), now)

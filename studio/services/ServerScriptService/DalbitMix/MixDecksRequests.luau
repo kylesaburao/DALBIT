@@ -52,6 +52,8 @@ type Flat = {
 	value: number?,
 	control: string?,
 	pad: number?,
+	size: number?,
+	quantize: boolean?,
 	seq: number?,
 }
 -- what one run of a request came to: the line's (not this server's), refused, parked for the next tick, or applied
@@ -235,7 +237,13 @@ local function performTransport<P>(core: Core<P>, flat: Flat, now: number): bool
 	local at = flat.at
 	local t = math.max(if at ~= nil then DeckMath.acceptPress(at, now) else now, deck.anchor)
 	local info = Core.trackOf(core, deckId)
-	local change: DeckMath.Change = { verb = flat.verb :: MixNames.VerbName, value = flat.value, pad = flat.pad }
+	local change: DeckMath.Change = {
+		verb = flat.verb :: MixNames.VerbName,
+		value = flat.value,
+		pad = flat.pad,
+		size = flat.size,
+		quantize = flat.quantize,
+	}
 	if info ~= nil then
 		change.beats, change.duration = info.analysis.beats, info.duration
 		change.brakeSeconds = DeckMath.brakeSeconds(deck, MixBeat.bpmOf(info.analysis))

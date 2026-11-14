@@ -4,7 +4,7 @@
 --   MixNames.Deck        -- the two decks: A, B; Deck.Ids lists them in order
 --   MixNames.Control     -- a channel strip's controls: Low, Mid, High, Filter, Fader (each a knob 0..1)
 --   MixNames.Verb        -- every request the client sends: the transport (Load, Play, Pause, Cue, CueHold, CueRelease, Tempo,
---                           Sync, NudgeDown, NudgeUp, NudgeRelease, ScrubHold, ScrubRelease, Scrub, Loop4, Loop8, LoopExit, HotCueSet, HotCueJump, HotCueClear, HotCueErase, CueClear, Brake, BrakeLength, KeyLock), the mixer (Channel, Crossfader,
+--                           Sync, NudgeDown, NudgeUp, NudgeRelease, ScrubHold, ScrubRelease, Scrub, Loop4, Loop8, Loop, LoopHalve, LoopDouble, JumpBack, JumpFwd, LoopExit, HotCueSet, HotCueJump, HotCueClear, HotCueErase, CueClear, Brake, BrakeLength, KeyLock), the mixer (Channel, Crossfader,
 --                           Hype), and the line and the turn (Leave, Invite, Accept, Decline, JoinLine, LeaveLine, TakeDecks,
 --                           VoteStart, VoteYes, VoteNo)
 --   MixNames.Remote      -- the RemoteEvents under ReplicatedStorage[Remote.Parent]: Request (client to server, every verb) and Rated
@@ -12,7 +12,9 @@
 --                           MixState.Shape[verb]: Tempo, Load, the hot cue verbs and every press carry At (the press
 --                           time), and one missing a field is refused with that field's Reject (a missing At: Value); the
 --                           panel's requests are MixPanelInputRules' builders
---   MixNames.Field       -- the keys of a request table: Verb, Deck, At (the press time), Track, Value, Control, Guest, Pad (a hot cue pad),
+--   MixNames.Field       -- the keys of a request table: Verb, Deck, At (the press time), Track, Value, Control, Guest, Pad (a hot cue pad), Size (the
+--                           beat grid's picked size in beats: Loop, JumpBack and JumpFwd carry it), Quantize (a boolean on Loop,
+--                           JumpBack, JumpFwd and HotCueJump: snap to the beat; absent is off),
 --                           Seq (a MixDecks verb's press sequence number: a whole number from 1, one counter per client session;
 --                           optional, and the line's verbs carry none)
 --   MixNames.controlKey(verb, deck?, control?)   -- one continuous control's key (a Tempo of a deck, a Channel knob of a deck, the
@@ -71,6 +73,11 @@ export type VerbName =
 	| "Scrub"
 	| "Loop4"
 	| "Loop8"
+	| "Loop"
+	| "LoopHalve"
+	| "LoopDouble"
+	| "JumpBack"
+	| "JumpFwd"
 	| "LoopExit"
 	| "HotCueSet"
 	| "HotCueJump"
@@ -130,6 +137,11 @@ local Verb = table.freeze({
 	Scrub = "Scrub" :: "Scrub",
 	Loop4 = "Loop4" :: "Loop4",
 	Loop8 = "Loop8" :: "Loop8",
+	Loop = "Loop" :: "Loop",
+	LoopHalve = "LoopHalve" :: "LoopHalve",
+	LoopDouble = "LoopDouble" :: "LoopDouble",
+	JumpBack = "JumpBack" :: "JumpBack",
+	JumpFwd = "JumpFwd" :: "JumpFwd",
 	LoopExit = "LoopExit" :: "LoopExit",
 	HotCueSet = "HotCueSet" :: "HotCueSet",
 	HotCueJump = "HotCueJump" :: "HotCueJump",
@@ -163,6 +175,8 @@ local Field = table.freeze({
 	Control = "control",
 	Guest = "guest",
 	Pad = "pad",
+	Size = "size",
+	Quantize = "quantize",
 	Seq = "seq",
 })
 local Remote = table.freeze({ Request = "MixRequest", Rated = "MixRated", Parent = "DalbitMix" })

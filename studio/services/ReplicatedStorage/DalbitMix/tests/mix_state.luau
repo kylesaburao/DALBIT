@@ -177,6 +177,44 @@ test("a well-formed press, load, tempo, channel, crossfader, invite and plain re
 	ok({ verb = Verb.VoteYes, extra = "ignored" })
 end)
 
+test(
+	"the grid verbs carry a picked size and an optional Quantize, and refuse a size off the picker (a size of 3 or a text Quantize is no request)",
+	function()
+		for _, verb in { Verb.Loop, Verb.JumpBack, Verb.JumpFwd } do
+			local raw: { [string]: unknown } =
+				{ [Field.Verb] = verb, [Field.Deck] = MixNames.Deck.A, [Field.Size] = 8, [Field.At] = 1 }
+			local plain = MixState.parseRequest(raw)
+			expect(plain ~= nil and (plain :: MixState.GridRequest).size == 8, verb .. " parses")
+			expect(plain ~= nil and (plain :: MixState.GridRequest).quantize == nil, "an absent Quantize stays absent")
+			raw[Field.Quantize] = true
+			local snapped = MixState.parseRequest(raw)
+			expect(snapped ~= nil and (snapped :: MixState.GridRequest).quantize == true, verb .. " keeps Quantize")
+			raw[Field.Quantize] = "yes"
+			local _, why = MixState.parseRequest(raw)
+			expect(why == Reject.Shape, verb .. " with a text Quantize")
+			raw[Field.Quantize] = nil
+			raw[Field.Size] = 3
+			local _, badSize = MixState.parseRequest(raw)
+			expect(badSize == Reject.Value, verb .. " with a size off the picker")
+			expect(MixState.actOf(verb) == MixState.Act.Transport and MixState.Sequenced[verb] == true)
+		end
+		local cue: { [string]: unknown } = {
+			[Field.Verb] = Verb.HotCueJump,
+			[Field.Deck] = MixNames.Deck.B,
+			[Field.Pad] = 2,
+			[Field.At] = 1,
+			[Field.Quantize] = false,
+		}
+		local jump = MixState.parseRequest(cue)
+		expect(jump ~= nil and (jump :: MixState.HotCueRequest).quantize == false)
+		for _, verb in { Verb.LoopHalve, Verb.LoopDouble } do
+			local request =
+				MixState.parseRequest({ [Field.Verb] = verb, [Field.Deck] = MixNames.Deck.A, [Field.At] = 1 })
+			expect(request ~= nil and MixState.actOf(verb) == MixState.Act.Transport, verb .. " is a press")
+		end
+	end
+)
+
 test("every verb whose shape carries At is refused without it (a Tempo with no press time is no request)", function()
 	local good: { [string]: unknown } = {
 		[Field.Deck] = MixNames.Deck.A,
@@ -184,6 +222,7 @@ test("every verb whose shape carries At is refused without it (a Tempo with no p
 		[Field.Value] = 0.01,
 		[Field.Control] = MixNames.Control.Low,
 		[Field.Pad] = 1,
+		[Field.Size] = MixConfig.Grid.DefaultSize,
 		[Field.Guest] = 5,
 		[Field.At] = 1,
 	}

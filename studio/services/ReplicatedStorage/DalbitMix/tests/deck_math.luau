@@ -663,6 +663,87 @@ test(
 	end
 )
 
+test(
+	"Loop takes the picked size from the nearest beat when quantized and from the playhead when not (a free loop must start where the DJ pressed)",
+	function()
+		local d = deck({ playing = false, pos = 1.3 })
+		local snapped = DeckMath.reanchor(d, 0, change(Verb.Loop, { beats = BEATS, size = 2, quantize = true })).loop
+		local free = DeckMath.reanchor(d, 0, change(Verb.Loop, { beats = BEATS, size = 2 })).loop
+		expect(snapped ~= nil and near(snapped.start, 1.5) and near(snapped.length, 1.0))
+		expect(free ~= nil and near(free.start, 1.3) and near(free.length, 1.0))
+		local same, why = DeckMath.reanchor(d, 0, change(Verb.Loop, { beats = BEATS, size = 3 }))
+		expect(same == d and why ~= nil, "a size off the picker is refused")
+		local _, noBeats = DeckMath.reanchor(d, 0, change(Verb.Loop, { size = 4 }))
+		expect(noBeats ~= nil, "no beat list is refused")
+	end
+)
+
+test(
+	"LoopHalve and LoopDouble resize the active loop in place and change nothing without one or at a limit (a no-op must not warn)",
+	function()
+		local d = deck({ pos = 2, loop = { start = 2, length = 2.0 } })
+		local half = DeckMath.reanchor(d, 0, change(Verb.LoopHalve, { beats = BEATS })).loop
+		local double = DeckMath.reanchor(d, 0, change(Verb.LoopDouble, { beats = BEATS })).loop
+		expect(half ~= nil and near(half.length, 1.0) and half.start == 2)
+		expect(double ~= nil and near(double.length, 4.0))
+		local bare, why = DeckMath.reanchor(deck({ pos = 2 }), 0, change(Verb.LoopHalve, { beats = BEATS }))
+		expect(bare.loop == nil and why == nil)
+		local spacing = 0.5
+		local tiny = deck({ loop = { start = 2, length = MixConfig.Grid.MinLoopBeats * spacing } })
+		local same, tinyWhy = DeckMath.reanchor(tiny, 0, change(Verb.LoopHalve, { beats = BEATS }))
+		expect(same == tiny and tinyWhy == nil)
+	end
+)
+
+test(
+	"JumpBack and JumpFwd move the playhead a picked size, keep playing or paused, leave the loop and clamp to the track",
+	function()
+		local playing = deck({ playing = true, anchor = 0, pos = 3.2, loop = { start = 3, length = 1 } })
+		local fwd = DeckMath.reanchor(
+			playing,
+			0,
+			change(Verb.JumpFwd, { beats = BEATS, size = 4, quantize = true, duration = 100 })
+		)
+		expect(fwd.playing and fwd.loop == nil and near(fwd.pos, 5.0), "a quantized jump lands on a beat")
+		local free = DeckMath.reanchor(
+			deck({ pos = 3.2 }),
+			0,
+			change(Verb.JumpBack, { beats = BEATS, size = 2, duration = 100 })
+		)
+		expect(not free.playing and near(free.pos, 2.2), "a free jump keeps its place in the beat")
+		local start = DeckMath.reanchor(
+			deck({ pos = 1.0 }),
+			0,
+			change(Verb.JumpBack, { beats = BEATS, size = 16, quantize = true })
+		)
+		expect(start.pos == 0, "clamped at the start")
+		local past = DeckMath.reanchor(
+			deck({ pos = 6.0 }),
+			0,
+			change(Verb.JumpFwd, { beats = BEATS, size = 16, quantize = true, duration = 7.2 })
+		)
+		expect(past.pos == 7.2, "clamped at the track's end")
+		local preview = deck({ preview = true, playing = true })
+		local same, why = DeckMath.reanchor(preview, 0, change(Verb.JumpFwd, { beats = BEATS, size = 1 }))
+		expect(same == preview and why ~= nil, "refused during a CUE preview")
+	end
+)
+
+test("a held jog refuses the grid verbs (a loop or a jump would leave the hold)", function()
+	local held = deck({ held = true })
+	for _, verb in { Verb.Loop, Verb.LoopHalve, Verb.LoopDouble, Verb.JumpBack, Verb.JumpFwd } do
+		local same, why = DeckMath.reanchor(held, 0, change(verb, { beats = BEATS, size = 4 }))
+		expect(same == held and why ~= nil, verb)
+	end
+end)
+
+test("a quantized hot cue recall lands on the beat nearest the pad; an unquantized one lands on the pad", function()
+	local d = deck({ hotCues = { [1] = 2.3 } })
+	local snapped = DeckMath.reanchor(d, 0, change(Verb.HotCueJump, { pad = 1, beats = BEATS, quantize = true }))
+	local exact = DeckMath.reanchor(d, 0, change(Verb.HotCueJump, { pad = 1, beats = BEATS }))
+	expect(near(snapped.pos, 2.5) and near(exact.pos, 2.3))
+end)
+
 test("loopCount names the loop pad an active loop belongs to, and nothing for no loop or a foreign one", function()
 	local short = DeckMath.reanchor(
 		deck({ playing = true, anchor = 0, pos = 1.2 }),

@@ -19,7 +19,7 @@
 --                                            anchor) in scrubSerial and scrubKind; ScrubRelease plays on from there when `resume`. A held
 --                                            deck refuses Play, Pause, Cue, CueHold, CueRelease, NudgeDown, NudgeUp, Loop4, Loop8 and
 --                                            HotCueJump; a Load clears the hold) | Loop4, Loop8 ({ beats = the track's beat
---                                            times }) | LoopExit | HotCueSet, HotCueJump, HotCueClear, HotCueErase ({ pad = 1..HotCue.Count, duration? = the
+--                                            times }) | Loop ({ beats, size = a MixConfig.Grid size, quantize }: size beats from the nearest beat when quantize, else from the playhead) | LoopHalve, LoopDouble ({ beats }: the active loop's length halved or doubled within MixConfig.Grid's limits; no loop or a limit changes nothing, no refusal) | JumpBack, JumpFwd ({ beats, size, quantize, duration? }: the playhead size beats back or on, from the nearest beat when quantize, else keeping its place in the beat; leaves any loop, keeps playing or paused, ends a brake ramp like HotCueJump, refused during a CUE preview) | LoopExit | HotCueSet, HotCueJump, HotCueClear, HotCueErase ({ pad = 1..HotCue.Count, duration? = the
 --                                            track length, which clamps a set }) | Brake, Play ({ brakeSeconds = DeckMath.brakeSeconds }) | KeyLock
 --                                            ({ value = 1 or 0 }), BrakeLength ({ value = one of MixConfig.Brake.Beats }). Brake stops a playing deck by
 --                                            winding it down over its brake length (playing false, braked true; a stopped deck or a CUE preview
@@ -27,7 +27,7 @@
 --                                            the factor it stopped at, and any other Play starts at once; Pause, Cue, CueHold, CueRelease, Load,
 --                                            HotCueJump and the scrub verbs end the ramp and braked. A held deck refuses Brake.
 --                                            HotCueSet stores the playhead in the pad (an occupied pad is overwritten), playing or paused,
---                                            not snapped to the beat; HotCueJump moves the playhead to the pad and keeps playing or
+--                                            not snapped to the beat; HotCueJump moves the playhead to the pad (the nearest beat to it when change.quantize and beats) and keeps playing or
 --                                            paused as it was, leaves any loop and is refused on an empty pad or during a CUE preview;
 --                                            HotCueClear empties the pad on a PAUSED deck only; on a playing deck it recalls like
 --                                            HotCueJump, and on an empty pad it changes nothing (the deck returned unchanged, no
@@ -60,6 +60,7 @@
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/deck_math.luau.
 local MixBrakeRules = require("./MixBrakeRules")
 local MixConfig = require("./MixConfig")
+local MixGridRules = require("./MixGridRules")
 local MixNames = require("./MixNames")
 local MixScrubRules = require("./MixScrubRules")
 local MixState = require("./MixState")
@@ -75,6 +76,8 @@ export type Change = {
 	pad: number?,
 	duration: number?, -- the loaded track's length, for clamping a set
 	brakeSeconds: number?, -- Brake and Play: the deck's full wind-down length (DeckMath.brakeSeconds)
+	size: number?, -- Loop, JumpBack, JumpFwd: the picked MixConfig.Grid size in beats
+	quantize: boolean?, -- Loop, JumpBack, JumpFwd, HotCueJump: snap to the beat grid (nil is off)
 }
 export type Patch = {
 	track: string?,
@@ -318,16 +321,11 @@ end
 
 -- The loop of `beats` beats from the beat nearest `pos`: its length is the track's own beat spacing there.
 local function loopFrom(beats: { number }, pos: number, count: number): MixState.Loop?
-	local index, start = DeckMath.nearestBeat(beats, pos)
-	if index == nil or start == nil or #beats < 2 then
+	local index = DeckMath.nearestBeat(beats, pos)
+	if index == nil then
 		return nil
 	end
-	local last = beats[index + count]
-	if last == nil then
-		local spacing = (beats[#beats] - beats[1]) / (#beats - 1)
-		last = start + count * spacing
-	end
-	return { start = start, length = last - start }
+	return MixGridRules.loopOf(beats, index, pos, count, true)
 end
 
 -- How many beats (Loop.Short or Loop.Long) an active loop spans on this beat grid: the one whose length a LOOP verb at the loop's own
@@ -435,7 +433,12 @@ local function hotCue(deck: DeckState, t: number, pos: number, change: Change): 
 		if deck.preview then
 			return nil, "HotCueJump during a CUE preview"
 		end
-		return moved(deck, t, stored, { settle = true }, true), nil
+		local target = stored
+		if change.quantize == true and change.beats ~= nil then
+			local _, snapped = DeckMath.nearestBeat(change.beats, stored)
+			target = if snapped ~= nil then snapped else stored
+		end
+		return moved(deck, t, target, { settle = true }, true), nil
 	end
 	local cues: { [number]: number } = table.clone(deck.hotCues)
 	if change.verb == Verb.HotCueSet then
@@ -449,6 +452,52 @@ local function hotCue(deck: DeckState, t: number, pos: number, change: Change): 
 	return moved(deck, t, pos, { hotCues = cues }), nil
 end
 
+-- The beat grid verbs: a loop of the picked size, a loop halved or doubled, a jump of that many beats back or forward. The track's
+-- beats and `size` (a MixConfig.Grid size) come in the change; QUANTIZE (change.quantize) snaps to the beat.
+local function gridVerb(deck: DeckState, t: number, pos: number, change: Change): (DeckState?, string?)
+	local verb, beats = change.verb, change.beats
+	if verb == Verb.LoopHalve or verb == Verb.LoopDouble then
+		local loop = deck.loop
+		if loop == nil or beats == nil then
+			return deck, nil
+		end
+		local resized = MixGridRules.resized(loop, beats, verb == Verb.LoopHalve)
+		if resized == nil then
+			return deck, nil
+		end
+		return moved(deck, t, pos, { loop = resized }), nil
+	end
+	local size = change.size
+	if beats == nil or size == nil or not MixGridRules.validSize(size) then
+		return nil, verb .. " without a beat list and a picked size"
+	end
+	local index = DeckMath.nearestBeat(beats, pos)
+	if index == nil then
+		return nil, verb .. " without a beat list and a picked size"
+	end
+	if verb == Verb.Loop then
+		local loop = MixGridRules.loopOf(beats, index, pos, size, change.quantize == true)
+		if loop == nil then
+			return nil, verb .. " without a beat spacing"
+		end
+		return moved(deck, t, pos, { loop = loop }), nil
+	end
+	if deck.preview then
+		return nil, verb .. " during a CUE preview"
+	end
+	local direction = if verb == Verb.JumpBack then -1 else 1
+	local target = MixGridRules.jumpTarget(beats, index, pos, size, direction, change.quantize == true, change.duration)
+	return moved(deck, t, target, { settle = true }, true), nil
+end
+
+local GRID_VERBS: { [string]: boolean } = {
+	[Verb.Loop] = true,
+	[Verb.LoopHalve] = true,
+	[Verb.LoopDouble] = true,
+	[Verb.JumpBack] = true,
+	[Verb.JumpFwd] = true,
+}
+
 -- the verbs a held deck refuses: the transport and the playhead moves that would play it or leave the hold
 local HELD_REFUSES: { [string]: boolean } = {
 	[Verb.Play] = true,
@@ -460,6 +509,11 @@ local HELD_REFUSES: { [string]: boolean } = {
 	[Verb.NudgeUp] = true,
 	[Verb.Loop4] = true,
 	[Verb.Loop8] = true,
+	[Verb.Loop] = true,
+	[Verb.LoopHalve] = true,
+	[Verb.LoopDouble] = true,
+	[Verb.JumpBack] = true,
+	[Verb.JumpFwd] = true,
 	[Verb.HotCueJump] = true,
 	[Verb.Brake] = true,
 }
@@ -534,6 +588,8 @@ function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckSta
 				return deck, verb .. " without a beat list"
 			end
 			result = moved(deck, t, pos, { loop = loop })
+		elseif GRID_VERBS[verb] == true then
+			result, refusal = gridVerb(deck, t, pos, change)
 		elseif verb == Verb.LoopExit then
 			result = moved(deck, t, pos, {}, true)
 		elseif verb == Verb.Brake then
