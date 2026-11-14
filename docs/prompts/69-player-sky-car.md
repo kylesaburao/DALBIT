@@ -208,3 +208,7 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
     *Follow-ups (recommended option, session b9):* a thin rail between the legs is caught by a ray at the hull
     centre, under the same hold-and-ease rule. The chase camera fix applies as written, since the user gave no camera
     findings.
+70. **Faster player sky cars** (the user, 2026-11-14: "I also want user drivable skycar to be 1.5x faster in normal and
+    boost speeds"). The player-driven car's cruise and boost speeds are each 1.5 times today's values (cruise about
+    32.9 to about 49, boost about 65.9 to about 99; read both from their Kit home, never copy the literal). Boost stays
+    2.00x cruise. The fleet cars are unchanged.

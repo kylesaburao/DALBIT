@@ -1537,3 +1537,7 @@ waveforms with a phase meter)".
        follows the same EdgeCover rule as every other rail disc.
      - **The glass list over hidden controls:** "Keep as is (Rec)". The covered controls stay hidden, so they can't be
        pressed through the list.
+242. **NPC animation on each client's clock: the user's answers** (2026-11-14). The eight answers are recorded in
+     `docs/detail-notes/npc-listener-clock/questions.md` "The user's answers". The headline is "Every NPC in the
+     game": one client-played system for every NPC body, with each player seeing beat-timed motion, throws and
+     shouts timed correctly on their own client. This replaces item 224's club-only scope.

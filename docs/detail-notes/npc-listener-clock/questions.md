@@ -122,3 +122,23 @@ tracks on its own `ListenerClock` and runs the beat lock itself.
    - **ECLIPSE first, the stadium after.** Smaller first step. Cost: two rounds of Play and release, and the
      stadium's crowd stays 0.2 s early in between.
    - **Straight swap, no switch.** Least code. Cost: no way back short of reverting if the first Play shows a problem.
+
+## The user's answers (2026-11-14, session b10)
+
+1. **Reach:** "Every NPC in the game". One client-played animation system for every NPC body: club dancers and DJs,
+   restaurant guests and staff, and street walkers.
+2. **Positions:** "In general I want every player to see it timed correctly on their client". Beat-timed position
+   changes (pair turns, DJ walks timed to a track change) are timed on each client's own ListenerClock, so a listener
+   sees them on the music it hears and the DJ, whose buffer is 0, sees them undelayed. Positions not tied to the beat
+   stay on server time.
+3. **Glowstick throws and the hype DJ's shout:** "In general I want every player to see the correct timing on their
+   client". Each client shows the throw and the shout on its own clock: the stick's flight and the speech bubble are
+   played on each player's computer. Whether a thrown stick stays one shared object is left to the build; a client-only
+   stick costs the shared catch and bump.
+4. **Late join:** "Join mid-move, on the beat (Recommended)".
+5. **Reduce motion:** "Leave the dances as they are (Recommended)".
+6. **Crowd moments and pairs:** "Server picks, each client times it (Recommended)". The good-blend cheer is stamped at
+   the blend's music time.
+7. **Detail:** "Every streamed-in dancer, full detail (Recommended)". The low-end phone cost is measured in Play.
+8. **Switch-over:** "All at once behind a switch (Recommended)". The old path is kept until a Play passes, then
+   deleted.
