@@ -10,11 +10,11 @@ was lent for the car's playtest; it is dir-1's to move.
 - Transient changes left in the place: none from sky-car (the TestPlace2 stand-in pads and probes were removed).
 - Done this phase: items 82-84 (the HUD's fade, the resting panel, BOARDING); the stage-4 key cap fix; the bays package
   (items 77-80, 87, 88) with `BAYS` on; the landing and the turn.
-- Half done: `sky-car-68-prompts` (items 64 and 66) is built and OK'd but not landed; it needs its touch captures
-  (Branches below).
+- Half done: `sky-car-68-prompts` (items 64 and 66) is built and OK'd, but its landing stopped on a rebase conflict
+  with the key cap fix (Branches below).
 - Waiting on: nothing.
 - Resume: (1) the next-session Play below on MOONLIGHT, one `playtest` subagent; (2) the follow-ups in brief 68
-  "Follow-ups"; (3) land `sky-car-68-prompts` with its touch captures.
+  "Follow-ups"; (3) rebase `sky-car-68-prompts` onto main and land it.
 
 ## Area
 
@@ -51,8 +51,11 @@ Sky Garden bay on SKY GATE's park:
 
 - Every sky car branch but one is in the landed squash. Their worktrees are removed, and the branches stay as refs.
 - Not landed: `sky-car-68-prompts` (dee0b478b, worktree `scratchpad/sky-car/p-prompts`), items 64 and 66. It gives
-  house prompts a 44 px tap target and 12 px text on every touch device. g2 OK'd it. It lands on its own, with three
-  touch captures (a seat prompt, a lift call panel, the POUR hold) in a Play slot.
+  house prompts a 44 px tap target and 12 px text on every touch device. g2 OK'd it. Its landing stopped at the rebase
+  (2026-11-13): it conflicts with main in `studio/player/client/HousePromptRules.luau` and `HousePrompts.client.luau`,
+  which the landed key cap fix (`HousePromptRules.keyCap`) also changed. Rebase it by hand onto main, keeping both, then
+  land it through land.sh; its three touch captures (a seat prompt, a lift call panel, the POUR hold) join the next
+  session's Play.
 - `sky-car-68-final` (worktree `scratchpad/sky-car/turn`) and `p-bays` (it holds `expected-Towers.json` for the
   writer) stay until the turn is live.
 
@@ -67,7 +70,8 @@ The Play checks deferred by items 85 and 90, in one Play on MOONLIGHT:
 5. The Sky Garden gate walk has no step (item 87).
 6. Standing on each bay's deck, the updraft doesn't catch the player (the stand boxes).
 7. REDUCE MOTION keeps the horizon level in flight (untested: Studio had no settings profile).
-8. The HUD states no capture has covered: Holding (WAITING FOR PAD), the pick card, SKIP pending and SKIP FAILED, RIDE
+8. Once `sky-car-68-prompts` lands: its three touch captures (a seat prompt, a lift call panel, the POUR hold).
+9. The HUD states no capture has covered: Holding (WAITING FOR PAD), the pick card, SKIP pending and SKIP FAILED, RIDE
    FAILED, day glass, and the 844x390, 1280x600 and tablet frames.
 
 ## Open items (brief 68 "Follow-ups")
