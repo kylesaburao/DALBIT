@@ -37,7 +37,7 @@ export type Reason =
 	| "Locked"
 
 return table.freeze({
-	Remote = "SkyCarPilot",
+	Remote = "SkyCarPilotEvent",
 	Verb = table.freeze({
 		Summon = "Summon" :: Verb,
 		SendAway = "SendAway" :: Verb,
