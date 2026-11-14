@@ -23,7 +23,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - `./check.sh [--all]` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` over the whole
   workspace, then `cargo test` for only the crates the change touches and their reverse dependents, stopping at the
   first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
-  `fmt`, `clippy` or `test`) with the failing step's exit code. Every cargo step runs under 8 machine-pool slots
+  `fmt`, `clippy`, `test` or `run`) with the failing step's exit code. Every cargo step runs under 8 machine-pool slots
   (`mhold slots check`, below), with cargo's jobs and test threads capped at them; a lower `CARGO_BUILD_JOBS` or
   `RUST_TEST_THREADS` from the environment stands: set `CARGO_BUILD_JOBS=2` while the director has announced a delivery
   regeneration (brief 62 rule 5). When the holder can't be built or hold the slots, the line is
@@ -45,6 +45,15 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
     tree), the added crates count as changed. Any other change to them (a version, source, checksum or dependency
     list of an existing package, a removed member, a profile, a workspace dependency, lints) or a file the strict
     reader can't parse tests everything, with the reason after the file names.
+  - **Data only:** when every changed path is a file in checkset's data map (`checkset/src/data.rs`: each file in a
+    crate's `data/` or `oracle/`, and the page sources outside the workspace a data file is made from) that names its
+    test programs, all in one crate, `check.sh: testing <crate> --test <programs> (data only: <files>)` runs
+    `cargo test -p <crate> --test <program> ...`; when a file is the towers bake's data, the line ends
+    `, then cargo run <args>` and check.sh runs that towers check after the tests (step `run`). Any Rust source, a
+    manifest or lock, `check.sh`, a file the map tests whole or doesn't hold, or two crates' files take the rules above;
+    `checkset/tests/data.rs` holds the map to every data and oracle file and to existing programs.
+  - `check.sh --touches <from> <to>` prints a line when the range changes a path in this workspace or a mapped source
+    outside it, else nothing: `tools/land.sh` asks it whether to run check.sh.
   - `check.sh: testing nothing (no crate changed)` runs no test: a change only to this README, a wrapper naming no
     crate or files outside the workspace.
 
