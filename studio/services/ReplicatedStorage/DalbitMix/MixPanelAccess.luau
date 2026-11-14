@@ -6,7 +6,7 @@
 --   MixPanelAccess.mode(owns, lineState) -> ModeName   Owner while the player owns a deck; ReadOnly once their handover is
 --       taken (MixNames.LineState.HandingOver: the incoming DJ holds the decks and this player's last song plays out), until the
 --       line clocks them out; else Closed
---   MixPanelAccess.available(name, access) -> boolean   access: { mode, mine (deck id -> the player owns it), empty? (deck id -> it has no track), tools? (deck id -> its TOOLS page is open) }. Owner: every
+--   MixPanelAccess.available(name, access) -> boolean   access: { mode, mine (deck id -> the player owns it), empty? (deck id -> it has no track), tools? (deck id -> its TOOLS page is open), playhead? (deck id -> position, duration? now: a jump arrow MixPanelDeckView.jumpBlocked blocks is refused) }. Owner: every
 --       control but a deck's or its channel strip's when another player owns that deck (a back to back partner's), whose
 --       meter still reads; an empty deck refuses the hot cue pads and the controls of MixPanelDeckView.emptyBlocks, and keeps LOAD and BACK, and refuses TOOLS unless its page is already open (the TOOLS button that reads BACK then closes it, and a deck that empties under an open page keeps BACK live); the crossfader, HYPE and the panel's own controls are shared. ReadOnly: only the way out (MORE,
 --       its menu's LEAVE DECKS and the LEAVE confirm), the tabs and the DECKS disc; every other control, the crossfader
@@ -29,6 +29,7 @@ export type Access = {
 	mine: { [string]: boolean },
 	empty: { [string]: boolean }?,
 	tools: { [string]: boolean }?,
+	playhead: ((deckId: string) -> (number, number?))?,
 }
 
 local Mode = table.freeze({
@@ -78,6 +79,13 @@ function MixPanelAccess.available(name: string, access: Access): boolean
 		local pageOpen = tools ~= nil and tools[deckId] == true
 		-- a deck with no track has nothing for these to act on, nor a page to open (an open page's BACK and LOAD stay live)
 		if MixPanelDeckView.emptyBlocks(target.part) or (target.part == DeckPart.Tools and not pageOpen) then
+			return false
+		end
+	end
+	local playhead = access.playhead
+	if playhead ~= nil and (target.part == DeckPart.JumpBack or target.part == DeckPart.JumpFwd) then
+		-- an arrow with nowhere to go does nothing, as on an empty deck
+		if MixPanelDeckView.jumpBlocked(target.part, playhead(deckId)) then
 			return false
 		end
 	end

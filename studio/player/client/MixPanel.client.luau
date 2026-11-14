@@ -51,6 +51,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local DeckMath = require("../DalbitMix/DeckMath")
 local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
 local EdgeIcons = require("./EdgeIcons")
@@ -288,6 +289,17 @@ local accessKey = ""
 available = function(name: string): boolean
 	return not asking and MixPanelAccess.available(name, access)
 end
+-- a deck's playhead and its track's length as of now, for the jump arrows' rule (MixPanelAccess.playhead)
+local function playheadOf(id: string): (number, number?)
+	local current = state
+	if current == nil then
+		return 0, nil
+	end
+	local deck = current.decks[id]
+	local analysis = tracks[deck.track]
+	local duration = if analysis ~= nil then analysis.duration else nil
+	return DeckMath.position(deck, workspace:GetServerTimeNow(), duration), duration
+end
 refreshAccess = function()
 	local mine: { [string]: boolean } = {}
 	local current = state
@@ -304,7 +316,7 @@ refreshAccess = function()
 		return
 	end
 	accessKey = key
-	access = { mode = accessMode(), mine = mine, empty = empty, tools = tools }
+	access = { mode = accessMode(), mine = mine, empty = empty, tools = tools, playhead = playheadOf }
 	asking = confirm.isOpen()
 	if access.mode == MixPanelAccess.Mode.ReadOnly then
 		listDeck, pickerOpen = nil, false -- a read-only panel's lists close (their rows send on their own path)
