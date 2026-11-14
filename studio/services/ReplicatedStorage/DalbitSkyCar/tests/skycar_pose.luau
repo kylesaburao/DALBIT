@@ -2,7 +2,8 @@
 -- Offline tests for the sky car's cosmetic levels (ReplicatedStorage.DalbitSkyCar.SkyCarPose), with Kit.SkyCar from the
 -- real Kit. They catch a state mapped to the wrong target for any output (a door open while the seats are locked), a
 -- flight phase given the wrong glow or thrust, a cruise thruster pushing from the leading end (item 70: either end may
--- lead), legs that ignore the height, a pod swivelling the wrong way for either lead or past its range, a belt that never buckles or never comes off at Landed, a hover that ignores a near player or a rider, a pad
+-- lead), legs that ignore the height, a pod swivelling the wrong way for either lead or past its range, a belt that never buckles or never comes off at Landed, a car that hovers while not operating or departs before it has
+-- risen to HoverLow (item 94), a pad
 -- light that brightens before the descent or stays lit after touchdown, and an output that jumps to its target at a
 -- state change instead of following it. Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau
 -- loads it; kit.luau's header says why Kit needs them offline), Plan straight from studio/build. Run from the repo
@@ -117,18 +118,19 @@ end
 
 -- ---------------------------------------------------------------- tests
 test("each output's target per state", function()
-	-- per state: belt on for a seated rider, door open, glow, thrust (no motion: a flight at the lift's start)
-	type Row = { state: CarState, belt: number, open: number, glow: number, thrust: number }
-	local function row(state: CarState, belt: number, open: number, glow: number, thrust: number): Row
-		return { state = state, belt = belt, open = open, glow = glow, thrust = thrust }
+	-- per state: belt on for a seated rider, door open, glow, thrust (no motion: a flight at the lift's start), hover
+	-- (item 94: on the pad unless Boarding or about to lift off)
+	type Row = { state: CarState, belt: number, open: number, glow: number, thrust: number, hover: number }
+	local function row(state: CarState, belt: number, open: number, glow: number, thrust: number, hover: number): Row
+		return { state = state, belt = belt, open = open, glow = glow, thrust = thrust, hover = hover }
 	end
 	local rows: { Row } = {
-		row(State.Docked, 1, 1, C.GlowIdle, C.ThrustIdle),
-		row(State.Boarding, 1, 1, C.GlowIdle, C.ThrustIdle),
-		row(State.Holding, 1, 0, C.GlowIdle, C.ThrustIdle),
-		row(State.Flying, 1, 0, C.GlowSwell, C.ThrustSwell),
-		row(State.Landed, 0, 1, C.GlowIdle, C.ThrustIdle),
-		row(State.Returning, 1, 0, C.GlowSwell, C.ThrustSwell),
+		row(State.Docked, 1, 1, C.GlowIdle, C.ThrustIdle, 0),
+		row(State.Boarding, 1, 1, C.GlowIdle, C.ThrustIdle, C.HoverLow),
+		row(State.Holding, 1, 0, C.GlowIdle, C.ThrustIdle, 0),
+		row(State.Flying, 1, 0, C.GlowSwell, C.ThrustSwell, C.HoverLow),
+		row(State.Landed, 0, 1, C.GlowIdle, C.ThrustIdle, 0),
+		row(State.Returning, 1, 0, C.GlowSwell, C.ThrustSwell, C.HoverLow),
 	}
 	-- every state has its row
 	local count = 0
@@ -143,7 +145,8 @@ test("each output's target per state", function()
 		near(L.belts[2], 0, state .. " belt 2 (free)")
 		near(L.doorOpen, e.open, state .. " door open")
 		near(L.legsUp, 0, state .. " legs down on the pad")
-		near(L.hover, C.HoverLow, state .. " hover with a rider")
+		near(L.hover, e.hover, state .. " hover")
+		near(SkyCarPose.readyIn(L, C), if e.hover > 0 then 0 else C.SinkTime, state .. " time to HoverLow")
 		near(L.glow, e.glow, state .. " glow")
 		for i = 1, C.Thrusters do
 			near(L.thrust[i], e.thrust, state .. " thrust " .. i)
@@ -214,17 +217,33 @@ test("the trailing thruster pushes in each direction; the leading one idles; bot
 	check(SkyCarNames.thrusterEnd(1) == 1 and SkyCarNames.thrusterEnd(2) == -1, "CruiseA is not the +look end's")
 end)
 
-test("the hover: high docked and alone, low with a player near or a rider", function()
-	near(SkyCarPose.settled(look(State.Docked, nil, {}, false, 0), C).hover, C.HoverHigh, "alone")
-	near(SkyCarPose.settled(look(State.Docked, nil, {}, true, 0), C).hover, C.HoverLow, "near")
-	near(SkyCarPose.settled(look(State.Docked, nil, { [2] = 0 }, false, 0), C).hover, C.HoverLow, "seated")
-	near(SkyCarPose.settled(look(State.Landed, nil, {}, false, 0), C).hover, C.HoverLow, "landed")
-	-- the sink takes SinkTime: halfway down at half of it, settled at the end
-	local L = SkyCarPose.settled(look(State.Docked, nil, {}, false, 0), C)
-	SkyCarPose.step(L, look(State.Docked, nil, {}, true, C.SinkTime / 2), C)
-	near(L.hover, (C.HoverHigh + C.HoverLow) / 2, "half the sink")
-	SkyCarPose.step(L, look(State.Docked, nil, {}, true, C.SinkTime), C)
-	near(L.hover, C.HoverLow, "the sink's end")
+test("the hover: on the pad not operating, at HoverLow to board and before lift-off", function()
+	-- a player near or a rider seated keeps a resting car on its pad, legs down
+	for _, seated in { {}, { [2] = 0 } } do
+		for _, isNear in { false, true } do
+			local L = SkyCarPose.settled(look(State.Docked, nil, seated, isNear, 0), C)
+			near(L.hover, 0, "docked on the pad")
+			near(L.legsUp, 0, "docked legs down")
+		end
+	end
+	-- Boarding rises over SinkTime: halfway at half of it, at HoverLow at the end
+	local L = SkyCarPose.settled(look(State.Docked, nil, {}, true, 0), C)
+	SkyCarPose.step(L, look(State.Boarding, nil, {}, true, C.SinkTime / 2), C)
+	near(L.hover, C.HoverLow / 2, "half the rise")
+	near(SkyCarPose.readyIn(L, C), C.SinkTime / 2, "half the rise left before a departure")
+	SkyCarPose.step(L, look(State.Boarding, nil, {}, true, C.SinkTime), C)
+	near(L.hover, C.HoverLow, "the rise's end")
+	near(SkyCarPose.readyIn(L, C), 0, "ready to lift off")
+	-- an instant departure from the pad (an NPC trip): Flying rises to HoverLow by readyIn, then touchdown sinks
+	local D = SkyCarPose.settled(look(State.Docked, nil, {}, false, 0), C)
+	SkyCarPose.step(D, look(State.Flying, nil, {}, false, 0), C)
+	local ready = SkyCarPose.readyIn(D, C)
+	near(ready, C.SinkTime, "a departure from the pad waits SinkTime")
+	SkyCarPose.step(D, look(State.Flying, nil, {}, false, ready), C)
+	near(D.hover, C.HoverLow, "at HoverLow at Start")
+	SkyCarPose.step(D, look(State.Landed, nil, {}, false, ready + C.SinkTime), C)
+	near(D.hover, 0, "Landed settles onto the pad")
+	near(D.legsUp, 0, "Landed legs down")
 end)
 
 test("the belt buckles over BeltTime and unbuckles at Landed", function()
@@ -311,7 +330,7 @@ test("every output follows its target: no jump at any state change", function()
 		belt = EASE_SLOPE / C.BeltTime,
 		doorOpen = EASE_SLOPE / C.DoorTime,
 		legsUp = EASE_SLOPE / C.LegTime,
-		hover = EASE_SLOPE * (C.HoverHigh - C.HoverLow) / C.SinkTime,
+		hover = EASE_SLOPE * C.HoverLow / C.SinkTime,
 		swivel = 1 / C.SwivelTime,
 		glow = glowRate,
 		thrust = thrustSpan / C.GlowTime,

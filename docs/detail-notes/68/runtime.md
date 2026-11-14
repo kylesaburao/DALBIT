@@ -171,7 +171,7 @@ only feeds it events and applies its outputs (`docs/ops/rules.md` "States ... ar
 
 | State | Meaning | Leaves on |
 |---|---|---|
-| Docked | at its Home pad, hovering (below) | Ride(dest) -> Boarding |
+| Docked | at its Home pad, resting on it (below) | Ride(dest) -> Boarding |
 | Boarding | the countdown, `Kit.SkyCar.Countdown` (answer 23); seats are free and riders may stand | Go (any seated rider: RIDE NOW), countdown end -> Holding or Flying; everyone stood up -> Docked at home, Landed (its dwell restarted) at an Arrival pad. A countdown that ends with nobody seated is Emptied, so a car never flies off empty |
 | Holding | the destination's Arrival pad is reserved by another car; seats are locked | the pad freed -> Flying |
 | Flying | seats locked (answer 11), doors closed, belts on; the path runs from `Start` | the path's end -> Landed |
@@ -232,15 +232,17 @@ rests with. The server writes it at the build (facing the pad's out) and at each
 heading, `SkyCarPath.restLook`), so it holds through each flight, and the server plans from the look it wrote, read
 back from that CFrame, so server and clients share the input. A client therefore never needs the far pad streamed in.
 
-**The hover.** A parked car's Root (its ground, the leg pads' soles) sits `Kit.SkyCar.HoverHigh` over its pad while Docked with nobody near and no seat
-taken, and `HoverLow` otherwise (answer 15), easing between them over `Kit.SkyCar.SinkTime`. The server computes the
-hover itself with `SkyCarPose` and pivots the car to its rest pad plus the hover whenever it moves, so the server's car
-is where seated riders sit and where clients draw it. Near is a player's root within `Kit.SkyCar.BoardReach` of the
-car's Root, or an NPC trip's hold; the server writes it to the car's `Near` attribute when it changes, and each client
-reads it for its own hover.
+**The hover** (item 94: "I expected them to be touch down when not operating"). A car that is not operating rests on
+its pad on its four legs, legs down: Docked, Holding and Landed put Root (its ground, the leg pads' soles) on the pad's
+touchdown point. While Boarding it rises to `Kit.SkyCar.HoverLow` (answer 15: settled just over the deck to board),
+and in Flying and Returning before `Start` it rises there too, since the path's lift starts at `HoverLow`. It eases
+between the two over `Kit.SkyCar.SinkTime`, and only the state sets it. The server computes the hover itself with
+`SkyCarPose` and pivots the car to its rest pad plus the hover whenever it moves, so the server's car is where seated
+riders sit and where clients draw it. Near is a player's root within `Kit.SkyCar.BoardReach` of the car's Root, or an
+NPC trip's hold; the server writes it to the car's `Near` attribute when it changes.
 
-**Start ahead of the clock.** A flight never lifts off from `HoverHigh`: `Start` is when the parked car will have
-settled at `HoverLow`, at most `SinkTime` ahead of the departure (the hover's run left times `SinkTime`). Until then
+**Start ahead of the clock.** A flight never lifts off from its pad: `Start` is when the parked car will have risen
+to `HoverLow`, at most `SinkTime` ahead of the departure (`SkyCarPose.readyIn`). Until then
 the server keeps the car parked and each client keeps its rest pose; `SkyCarPath.pose` clamps `t`, holding the lift's
 start.
 
@@ -354,7 +356,7 @@ Each pure module has a test, whose header states the failure it catches and its 
   both climb tops in the glide, the bank toward the turn, reversal, a third pad with no table, either end leading
   with no more yaw than the track's, no turn in the descent, the next flight from the last rest, server and client
   plans agreeing), `skycar_machine` (every state and event once, from the table), `skycar_pads` (bays, malformed
-  bays, destinations, reservations, exit spots), `skycar_pose` (belts, doors, legs, swivels for either lead, glows per
+  bays, destinations, reservations, exit spots), `skycar_pose` (belts, doors, legs, the hover per state, swivels for either lead, glows per
   state, the trailing thruster pushing), `skycar_ride` (the prompt and its words,
   countdown, RIDE NOW, the lock, SKIP and landing, with an injected clock), `skycar_dests`, `skycar_camera_math`,
   `skycar_hud_model`, `skycar_hud_view`, `skycar_hud_layout`,
