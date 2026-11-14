@@ -53,18 +53,14 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
    group, names exactly as in each folder's `upload_list.md`; images need their Image ids, not Decal ids. Fill the id
    column of each `upload_list.md` (or `.tsv`); files under "Already uploaded" are in an earlier folder, upload once.
 
-Brief 61 items 206 and 218 (the DJ backspin, 2026-11-14): upload two sounds and send the director both ids.
-
-- **RecordRewind** and **RecordChop**: `/Users/kyle/Documents/MOONLIGHT/uploads/sounds-61/RecordRewind.mp3` (0.85 s, the
-  backspin) and `RecordChop.mp3` (0.15 s, the rewind chop). They are synthesised with no copied audio, and
-  `gen_sounds.py` there remakes them. Upload each as Audio under its plain name. The decks play nothing for these
-  two until the ids are set in `MixConfig.Scrub`.
-
 ## Coming (not ready yet)
 
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
 
 ## Done
+
+- Brief 61 items 206 and 218, the DJ backspin sounds (2026-11-14): RecordRewind 78686973939594, RecordChop
+  82213595634202. They are set in `MixConfig.Scrub` by mb2.
 
 MOON coin icon (2026-11-12, brief 61 item 171): `MoonCoin`, image id 121785920441531, uploaded by the user; in `Kit.Display.MoonCoinImage` (main 62588ba83).
 
