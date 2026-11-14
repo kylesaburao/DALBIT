@@ -79,7 +79,23 @@ lights up to `Kit.SkyCar.PadLightPeak` times that. A tagged instance that is no 
   Home pad, pivoted on its Root to the pad's rest. `SkyCarModel` keeps the recipes-to-Root map, the sign rule's
   `turnFromRecipe` and a stand-in part list of boxes named, placed and rigged with the recipes' numbers, which the
   offline tests use; `studio/build/tests/sky_car.luau` checks that the template passes `SkyCarModel.missing` and
-  carries the stand-in's rig values. Every part is anchored, the seats included (a rider is welded by the SeatWeld).
+  carries the stand-in's rig values.
+- **The car is one assembly** (item 92). The template's parts are all anchored and unjoined; at spawn
+  `SkyCarBuild.assemble` (in `SkyCarBuild.car`, after the clone and before the pivot and the parent, so the joints
+  take the template's pose) joins the clone on `Root`, its joints in the car's Folder `SkyCarNames.Joint.Folder`:
+  - every body part (the shell, the seats and their pieces, the cruise thrusters) on a `Weld` from `Root`, C0 its built
+    pose in Root's frame (a Weld rather than a WeldConstraint, so the offset is the C0 written, never one captured
+    when the constraint becomes active);
+  - each rig's parts welded to one base part of the rig, and the base on a Motor6D from `Root` named
+    `SkyCarNames.joint(rig)`: C0 `CFrame.new(RigPoint)` for a hinge or swivel (the identity for a slide), C1 set so the
+    built pose holds at that C0;
+  - each door's gas strut on its own Motor6D from `Root`, `SkyCarNames.joint(strut)`, C0 its built pose;
+  - `Root` alone anchored, every other part unanchored. Seats stay Seats, and a rider's SeatWeld joins the assembly.
+
+  So the car replicates as one part: the server moves `Root` and the assembly follows, and no client ever draws the
+  body split from `Root` by a partial update. The assembly's mode (`SkyCarBuild.Mode`) is `Anchored` for the sky car;
+  brief 69's piloted car is the same assembly in another mode (Root unanchored, massless decor, a collision hull, the
+  pilot as network owner), not built yet.
 - **The car's names** are the recipes' (`SkyCarNames.Part`, frozen; every other module reads them from there):
   - `Root`, the PrimaryPart, an invisible helper on the car's ground under its centre (the leg pads' soles), facing
     its +look end; the car has no front (item 70), so either end may lead. `ThrustAt`, the thruster sound's
@@ -118,16 +134,19 @@ lights up to `Kit.SkyCar.PadLightPeak` times that. A tagged instance that is no 
   its share about the recipe's axis, so the car build writes -openDeg and -rangeDeg (`SkyCarModel.turnFromRecipe`,
   after `SkyCarModel.fromRecipe`'s axis map): Door1's +72 opens up and out. A slide moves +travel along its axis, so
   the legs go up in flight. A rig's level from `SkyCarPose` is 0 at its built pose (the recipes build the doors shut
-  and the legs down), and the client (`SkyCarMotion`) pivots the rig's Model from that pose:
+  and the legs down), and the client (`SkyCarMotion`) moves the rig by its Motor6D: C0 is the joint's built C0 (read
+  from the joint when the car is first tracked; the server never changes it) times the level's turn about `RigAxis`
+  or slide along it, written only when the level changes. C0 rather than Transform: it is the joint's own pose,
+  nothing resets it, and it is what the server's joint holds. A car missing a rig's joint is warned once and that rig
+  stays put:
   - a door turns about its hinge (`RigPoint`, `RigAxis`) by `doorOpen` x `RigOpenDeg`: open while
     Docked, Boarding or Landed, shut while the seats are locked (Holding, Flying and Returning; item 59), over
     `Kit.SkyCar.DoorTime`;
   - each door's gas strut runs from its fixed end `StrutFrom` (a Vector3 in Root's frame) to its door end `StrutTo` (in
     Root's frame at the door's level 0, turned with the door), as the recipe's `strut: { a, b, door }` says: re-sized
-    (its length along X) and re-aimed between them (`SkyCarRig.span`) only when its door's level differs from the one
-    it was last aimed at (once when the car is first seen, then each frame the door moves), never on a parked car;
-    otherwise it is held at that pose relative to Root, written only if something moved it (the server's pivots
-    replicate its built pose), as a rig's parts are;
+    (its length along X) and re-aimed between them (`SkyCarRig.span`, its joint's C0) only when its door's level
+    differs from the one it was last aimed at (once when the car is first seen, then each frame the door moves), never
+    on a parked car;
   - a pod's nozzle swivels about its `RigPoint` and `RigAxis` by its signed `swivels[i]` (-1 to 1) x `RigRangeDeg`
     (`SkyCarPose` divides the lean by the signed range, so the turn leans the same way whichever sign the build wrote).
     In the glide the exhaust leans against the car's turn and its acceleration or braking, whichever end leads (the
@@ -203,9 +222,10 @@ Pure means plain numbers: a Pose is a position plus the look and up vectors as `
 it into a CFrame.
 
 **On the server** (`SkyCarFleet`), each Heartbeat a flying car is pivoted to its pose and the path's end fires
-PathEnd. A rider's character is welded to an anchored seat, so it moves with the car on the server too. **On each
-client** (`SkyCarMotion`), every car is pivoted from the same pose every RenderStepped, so the motion is smooth
-whatever the replication rate. The flight's inputs are attributes on the car, set at departure: `From` and `To` (the
+PathEnd; the pivot moves the anchored `Root` and the welded assembly with it. A rider's character is welded to a seat
+in that assembly, so it moves with the car on the server too. **On each client** (`SkyCarMotion`), every car's `Root`
+is set from the same pose every RenderStepped (the one part the client writes; the rest follow their joints), so the
+motion is smooth whatever the replication rate. The flight's inputs are attributes on the car, set at departure: `From` and `To` (the
 pads' CFrames), `FromClimb`, `ToClimb` and `Start` (the server clock, `workspace:GetServerTimeNow()`), with `RestAt`,
 whose look is the start heading. `RestAt` is the car's rest: its pad's touchdown point, facing the heading the car
 rests with. The server writes it at the build (facing the pad's out) and at each touchdown (facing the arrival
@@ -344,7 +364,11 @@ Each pure module has a test, whose header states the failure it catches and its 
 - ServerScriptService.DalbitSkyCar: `skycar_model` (the part list whole; Door1 opens up and out, each strut spans its
   ends at levels 0 and 1, the legs rise in flight, each by the sign rule) and `skycar_spots` (with the prompt's reach
   over the stand-in's seats). studio/build/tests/sky_car.luau builds the template on a mock: the recipe's
-  counts, every runtime name, the rig signs, the template passing SkyCarModel.missing, and Door1 opening outward.
+  counts, every runtime name, the rig signs, the template passing SkyCarModel.missing, and Door1 opening outward; then
+  a car `SkyCarBuild.car` assembles (only Root anchored, every part on one joint reaching Root, each rig and strut on
+  its Motor6D, the joints solved from Root giving the built pose) and `SkyCarMotion` posing it (one CFrame write,
+  Root's; each rig's C0 placing its parts where the rig maths puts them; a missing joint warned). The mock solves no
+  joints, so the harness solves them itself; Play confirms the engine's.
 
 The glue is checked by one Play run (below), once the geometry exists.
 
