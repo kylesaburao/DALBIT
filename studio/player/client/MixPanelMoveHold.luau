@@ -17,14 +17,16 @@
 -- Test (the rule): studio/player/tests/mix_panel_move_hold.luau. ModuleScript at
 -- ReplicatedStorage.DalbitPlayer.MixPanelMoveHold. Mirror of studio/player/client/MixPanelMoveHold.luau in the
 -- project folder.
+local PlayerNames = require("./PlayerNames")
 local Rules = require("./MixPanelMoveHoldRules")
 local Scope = require("../DalbitShared/Scope")
 
 local MODULE = "MixPanelMoveHold"
-local NAME = table.freeze({ Scripts = "PlayerScripts", Module = "PlayerModule", GetControls = "GetControls" })
+local NAME = table.freeze({ Scripts = "PlayerScripts", Module = "PlayerModule" })
 local WAIT_SECONDS = 30
 
 type Controls = { Enable: (Controls) -> (), Disable: (Controls) -> () }
+type PlayerModule = { GetControls: (PlayerModule) -> Controls? }
 
 export type Hold = { set: (open: boolean) -> (), destroy: () -> () }
 
@@ -55,8 +57,9 @@ function MixPanelMoveHold.new(player: Player): Hold
 
 	local function bind(character: Model?)
 		alive = false
-		local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
-		if humanoid ~= nil then
+		local found = if character ~= nil then character:FindFirstChildOfClass(PlayerNames.Roblox.Humanoid) else nil
+		if found ~= nil and found:IsA("Humanoid") then
+			local humanoid: Humanoid = found
 			alive = humanoid.Health > 0
 			scope:add(humanoid.Died:Connect(function()
 				alive = false
@@ -80,8 +83,8 @@ function MixPanelMoveHold.new(player: Player): Hold
 			return
 		end
 		local ok, found = pcall(function()
-			local playerModule = require(module :: ModuleScript) :: any
-			return playerModule[NAME.GetControls](playerModule)
+			local playerModule = require(module :: ModuleScript) :: PlayerModule
+			return playerModule:GetControls()
 		end)
 		if not ok or found == nil then
 			warn(`{MODULE}: the PlayerModule's controls were not found; movement is not held`)
