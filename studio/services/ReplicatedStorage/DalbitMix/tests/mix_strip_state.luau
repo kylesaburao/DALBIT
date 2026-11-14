@@ -49,12 +49,24 @@ test("A on air and B in mix: A's ring is Air and B's is Mix (catches both at one
 	expect(lane(true, false, false).ring == Ring.Mix, "the in-mix lane is not Mix")
 end)
 
-test("the ring tiers read 100%, 40% and 20%: Air the lit ring, Mix the rest ring, Empty the disabled ring", function()
-	local display = Kit.Display :: { [string]: number }
-	local lit, rest, off = display.RingLitTransparency, display.RingRestTransparency, display.RingDisabledTransparency
-	expect(lit == 0, "the lit ring is not fully opaque")
-	expect(lit < rest and rest < off, "the ring tiers do not step down lit, rest, unavailable")
-end)
+test(
+	"each ring draws in its tier: Air at 100%, Mix at 40%, Empty at 20% (catches IN MIX at the lit or the disabled tier)",
+	function()
+		local display = Kit.Display :: { [string]: any }
+		local function opacity(ring: string): number
+			local role = MixStripState.RingRole[ring]
+			expect(string.find(display.RingRoles, role, 1, true) ~= nil, `{role} is not a Kit.Display ring role`)
+			return 1 - display[`Ring{role}Transparency`]
+		end
+		expect(opacity(Ring.Air) == 1, "the on-air ring is not 100%")
+		expect(math.abs(opacity(Ring.Mix) - 0.4) < 1e-9, "the in-mix ring is not 40%")
+		expect(math.abs(opacity(Ring.Empty) - 0.2) < 1e-9, "the empty ring is not 20%")
+		expect(
+			MixStripState.RingRole[lane(true, false, true).ring] == MixStripState.RingRole[Ring.Mix],
+			"the in-mix lane is not drawn in the Mix role"
+		)
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
