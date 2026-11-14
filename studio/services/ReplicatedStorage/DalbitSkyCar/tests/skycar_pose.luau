@@ -471,6 +471,18 @@ test("lamps: the plate is lit at the tail end of any player car, even parked", f
 	check(u.plate[END_B] and not u.plate[END_A], "the tail follows the pilot's bench")
 end)
 
+test("lamps: a fly-off led with its red tail lamps", function()
+	local flight = glide(0, 0)
+	flight.lead = END_A
+	local trailing = SkyCarPose.tailEndOf(true, flight, END_A) -- the Tail attribute names the leading end
+	local t = targets(lampIn(true, false, true, trailing, 0))
+	near(t.head[END_A], C.Lamps.HeadLevel, "the leading end shows white")
+	near(t.tail[END_B], C.Lamps.TailLevel, "the trailing end shows red")
+	check(t.plate[END_B] and not t.plate[END_A], "the plate is at the trailing end")
+	check(SkyCarPose.tailEndOf(false, flight, END_A) == END_A, "parked or piloted keeps the Tail attribute")
+	check(SkyCarPose.tailEndOf(true, nil, END_B) == END_B, "no flight plan keeps the Tail attribute")
+end)
+
 test("lamps: the landing light is on only within its reach", function()
 	near(targets(lampIn(true, true, false, END_A, C.Landing.Light.Range)).landing, 1, "at the reach")
 	near(targets(lampIn(true, true, false, END_A, C.Landing.Light.Range + 0.5)).landing, 0, "beyond the reach")
