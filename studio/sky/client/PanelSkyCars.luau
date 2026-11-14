@@ -99,7 +99,7 @@ local function carRow(
 	placeLabel(ui, line, row.riders, box.riders, N.Role.Secondary, Enum.TextXAlignment.Right, nil)
 	local tag = ui.hudChips.tag(line, row.plate)
 	tag.root.AnchorPoint = Vector2.new(1, 0.5)
-	tag.root.Position = UDim2.new(0, box.plate.x + box.plate.w, 0, box.plate.y + box.plate.h * HALF)
+	tag.root.Position = UDim2.fromOffset(box.plate.x + box.plate.w, box.plate.y + box.plate.h * HALF)
 	if asking then
 		-- NO | YES: NO is chosen first (the SKIP DJ pattern); YES, the commit, is the danger role's
 		local halves = box.pair :: { SkyCarRowLayout.Rect }
