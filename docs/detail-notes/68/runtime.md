@@ -257,6 +257,15 @@ start.
 (`RequestStreamAroundAsync` under pcall, in its own thread, bounded by the time till touchdown), so it is in before
 touchdown opens the doors.
 
+**Nobody stands aboard at departure** (item 98: "Set them out first (Rec)"). The car is anchored, so it carries only
+the characters welded into it, its seated riders; anyone standing in the cabin would be shoved out as it lifts off. At
+the departure (the Depart output, before the first in-flight pose) `SkyCarRiders.clearCabin` finds every character, a
+player's or an NPC's, whose root is in the cabin and who is not seated in this car, and moves each to the exit spots by
+the pad the car stands on, as riders are set out (`SkyCarPads.exitPoints`, `LiftBodies.place`): the free spots first,
+then the spots again in order once all are crowded (`SkyCarSpots.setOutSpots`). The cabin is derived from the car's
+own parts (`SkyCarSpots.cabin`): the cabin floor's box (`Part.Body.Floor`) in Root's frame for the footprint, from the
+floor's bottom up to the dome's top (`Part.Body.Dome`).
+
 ## The rider (`SkyCarRide`, pure, answers 1, 3, 11, 13, 23; item 45)
 
 - **RIDE.** A ProximityPrompt on each of the car's boarding points, `Door1.RideAt` and `Door2.RideAt`, so either side
@@ -371,7 +380,7 @@ Each pure module has a test, whose header states the failure it catches and its 
   its ends), `skycar_names` (the names and Kit.SkyCar in the real Kit) and `skycar_trip` (the modules together over a
   whole trip);
 - ServerScriptService.DalbitSkyCar: `skycar_model` (the part list whole; Door1 opens up and out, each strut spans its
-  ends at levels 0 and 1, the legs rise in flight, each by the sign rule) and `skycar_spots` (with the prompt's reach
+  ends at levels 0 and 1, the legs rise in flight, each by the sign rule) and `skycar_spots` (the cabin and who is set out of it at departure, with the prompt's reach
   over the stand-in's seats). studio/build/tests/sky_car.luau builds the template on a mock: the recipe's
   counts, every runtime name, the rig signs, the template passing SkyCarModel.missing, and Door1 opening outward; then
   a car `SkyCarBuild.car` assembles (only Root anchored, every part on one joint reaching Root, each rig and strut on

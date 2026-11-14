@@ -18,7 +18,8 @@
 --   fleet.stop()                   every connection cleaned
 -- The outputs: StartCountdown and CancelCountdown set car.countdownEnds; LockSeats and UnlockSeats set car.locked, and
 -- SkyCarCar.guardSeats disables the free seats of a locked or held car; ReservePad and FreePad go through SkyCarPads on state.res, and a
--- freed pad gives PadFreed to each car Holding for that bay, in id order; Depart starts the flight (below); SetOut is
+-- freed pad gives PadFreed to each car Holding for that bay, in id order; Depart first sets out anyone standing in the
+-- cabin (SkyCarRiders.clearCabin, item 98: the anchored car would shove them), then starts the flight (below); SetOut is
 -- SkyCarRiders.setOut. Chime is the clients' (they chime on the State attribute); the timers are the machine's.
 -- Each Heartbeat, per car: a timer that fell due (SkyCarMachine.due) is fired, except that a countdown ending with no
 -- occupant is Emptied, so a car never flies off empty; a flight under way is pivoted to SkyCarPath.pose and its end
@@ -191,6 +192,7 @@ function SkyCarFleet.start(world: SkyCarWorld.World, deps: Deps): Fleet
 			SkyCarPads.free(state.res, o.bay, car.id)
 			table.insert(freed, o.bay)
 		elseif o.kind == OUT.Depart then
+			riders.clearCabin(car)
 			depart(car, SkyCarCar.pad(state, car, o.from), SkyCarCar.pad(state, car, o.to))
 		elseif o.kind == OUT.SetOut then
 			riders.setOut(car)
