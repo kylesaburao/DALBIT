@@ -180,7 +180,8 @@ end)
 test(
 	"the grid verbs carry a picked size and an optional Quantize, and refuse a size off the picker (a size of 3 or a text Quantize is no request)",
 	function()
-		for _, verb in { Verb.Loop, Verb.JumpBack, Verb.JumpFwd } do
+		local sized: { string } = { Verb.Loop, Verb.JumpBack, Verb.JumpFwd }
+		for _, verb in sized do
 			local raw: { [string]: unknown } =
 				{ [Field.Verb] = verb, [Field.Deck] = MixNames.Deck.A, [Field.Size] = 8, [Field.At] = 1 }
 			local plain = MixState.parseRequest(raw)
@@ -207,9 +208,10 @@ test(
 		}
 		local jump = MixState.parseRequest(cue)
 		expect(jump ~= nil and (jump :: MixState.HotCueRequest).quantize == false)
-		for _, verb in { Verb.LoopHalve, Verb.LoopDouble } do
-			local request =
-				MixState.parseRequest({ [Field.Verb] = verb, [Field.Deck] = MixNames.Deck.A, [Field.At] = 1 })
+		local presses: { string } = { Verb.LoopHalve, Verb.LoopDouble }
+		for _, verb in presses do
+			local raw: { [string]: unknown } = { [Field.Verb] = verb, [Field.Deck] = MixNames.Deck.A, [Field.At] = 1 }
+			local request = MixState.parseRequest(raw)
 			expect(request ~= nil and MixState.actOf(verb) == MixState.Act.Transport, verb .. " is a press")
 		end
 	end

@@ -731,7 +731,8 @@ test(
 
 test("a held jog refuses the grid verbs (a loop or a jump would leave the hold)", function()
 	local held = deck({ held = true })
-	for _, verb in { Verb.Loop, Verb.LoopHalve, Verb.LoopDouble, Verb.JumpBack, Verb.JumpFwd } do
+	local verbs: { MixNames.VerbName } = { Verb.Loop, Verb.LoopHalve, Verb.LoopDouble, Verb.JumpBack, Verb.JumpFwd }
+	for _, verb in verbs do
 		local same, why = DeckMath.reanchor(held, 0, change(verb, { beats = BEATS, size = 4 }))
 		expect(same == held and why ~= nil, verb)
 	end
