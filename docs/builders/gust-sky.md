@@ -6,6 +6,45 @@ and wrote the plan. From here a new gust-sky on Opus orchestrates the move and c
 physical detail (the user, 2026-11-12: "Fable is reserved for high detail or important physical design work. Opus is
 suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build helpers are Opus; judges are Sonnet.
 
+## Pause record (2026-11-14T02:07Z, form: pause; the user closing out after the sky car save)
+- Phase / step: brief 66's post-move pass done; brief 68 reviews done. Nothing in flight; no worktree but
+  `-gust-sky-h` (kept: `gust-sky-1b-h`, three step 1b commits folded into the close, not on main by patch) and this
+  docs worktree.
+- HEAD: origin/main at landing (this record); nothing uncommitted.
+- Place: no gust-sky writes this session; MOONLIGHT's Plays were read-only (F6e ring, park lift, NPC walk diagnostic).
+- Transient changes left in the place: none (the diagnostic Play's WaitTrace, log hook and UMBRA HoldOpen were Play-only).
+- Done this session (the fifth Opus gust-sky):
+  - F6e (21.37) live 1e79f1f5e; after-the-fact 217 suites and check.sh PASS; MOONLIGHT Play PASS (no catch inside J,
+    rail jumps at the East face middle, its end and the NE chamfer set down on the ring, the pond lap). Section
+    "Handover state (... the fourth ...)" holds the detail.
+  - UpdraftKind cleared once its gust's carry ends: main 2864cc549. The UpdraftRules/tests split: closed, no split.
+  - The park lift's live check PASS (the director's playtest); its "outside the cab" sighting is the rider keep
+    (Kit.Lifts.StrandTimeout, Dispatch Strand, LiftCars.setOut), closed.
+  - Brief 68 owner reviews, all OK: (a) desks 956be2c11; (b) LifeSkyCar 9aa857ab3 (gust-sky the NPC owner's stand-in);
+    (c) updraft stand boxes and rider exemption 6a8d596a6, final abc3e82f2 (meets reads band and net); LiftHudLayout
+    panelSlot 477555d20; Kit.Npc.SkyCar.HostRole fab25d951 (the literal held for the bays' Rust reader, pinned to
+    LifeNames.Role.Host by npc/tests/kit.luau).
+  - The Lifts.luau and Streets.server.luau splits: already done by g2 (3d0a680ad, 77035ed20; 443 and 206 lines).
+- NPC walks (post-move list), by item:
+  - Dancers' NoPath on 150 (Taemin, plan (200.8, 86) to (199, 178)): closed; the run (3b1cf3d08) predates the U-booth
+    fix 75d8898c4. g4's next pass: ClubLifeDancer.luau trySeat (about :265) unseats after a failed slide-in with no
+    stepOff (the director noted it for g4).
+  - Gather NoPath: closed as the booth class (same run; MOONLIGHT's probe 2026-11-13: the 151 south lounger row's 12
+    approaches all reach the lift hall; UMBRA's failing approaches are inner U backs the runtime slides to).
+  - Two approach leads closed (Booth_184's east mouth (198.2, 20.4) and Lounger_150_222's glass side (146.9, 226.0)):
+    a walk falls through to the next approach; reopen only if a Play logs a NoPath whose goal is either point.
+  - Stuck at plan (63, 127) on 150 (the lift hall's west waiting row): watch-only, reopened by any Play line with its
+    start point. If its walker came from another door's waiting spot, the drafted fix is in the session scratchpad's
+    gust-sky-walkplay/impl-briefs.md, restated: a re-gathering guest steps out of the row first
+    (PostSlots.out, as staff since 9a9f1914a; LifeParties, LifeLeave gather, LifeWalk rowOut).
+  - Haewon's Stuck on G ("NpcWalk: Haewon Stuck at plan 1599.3,0.6 to 1699.0,-266.9: waypoint 7 of 79 at plan
+    1603.4,-5.9, 0 bodies within 4.0 of it, formation Alone, floor G, 0 retries, no step out"): the streets owner's,
+    on the director's handoff post-move list.
+- Half done: none.
+- Waiting on: nothing.
+- Resume: 1) read this record and the director's RESUME brief; 2) any watch-only item a later Play reopens; 3) the
+  open points in "Open points for the next gust-sky".
+
 ## The area
 
 - **Owns:** the move of MOONLIGHT (the restaurant's two floors with HWA, UMBRA and ECLIPSE) into GUST's junction
