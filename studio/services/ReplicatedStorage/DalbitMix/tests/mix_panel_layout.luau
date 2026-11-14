@@ -912,6 +912,18 @@ test("track list: it shows the board's four rows when the room allows and fewer 
 	expect(tabs.elements[MixPanelNames.deck(Deck.A, DeckPart.TrackList)].rect.h > 0, "the tabs list has no height")
 end)
 
+test("track list: it starts at the strip's top, over its deck's waveform lane (the States board)", function()
+	for _, case in CASES do
+		for _, id in Deck.Ids do
+			local tab = if id == Deck.A then Tab.DeckA else Tab.DeckB
+			local result = withList(case, tab, id)
+			local list = result.elements[MixPanelNames.deck(id, DeckPart.TrackList)].rect
+			local lane = result.elements[MixPanelNames.deck(Deck.A, DeckPart.Lane)].rect
+			expect(math.abs(list.y - lane.y) <= EPS, `{case.name} deck {id}: list top {list.y}, strip top {lane.y}`)
+		end
+	end
+end)
+
 test(
 	"track list: it covers each control under it whole or none of it, and ends TargetSpacing over the pinned row",
 	function()
