@@ -436,22 +436,22 @@ local divider = scope:New("Frame")({
 	Parent = pill,
 }) :: Frame
 local function standDivider()
-	local heading: TextLabel? = nil
+	local word: TextLabel? = nil
 	for _, d in pill:GetDescendants() do
 		if d:IsA("TextLabel") then
-			heading = d
+			word = d
 			break
 		end
 	end
-	if heading == nil or peek(mode) ~= Mode.Pilot then
+	if word == nil or peek(mode) ~= Mode.Pilot then
 		divider.Visible = false
 		return
 	end
 	local scale = peek(touchScale)
 	local at = (
-		heading.AbsolutePosition
+		word.AbsolutePosition
 		- pill.AbsolutePosition
-		+ Vector2.new(heading.AbsoluteSize.X, heading.AbsoluteSize.Y / 2)
+		+ Vector2.new(word.AbsoluteSize.X, word.AbsoluteSize.Y / 2)
 	) / scale
 	divider.Position = UDim2.fromOffset(at.X + D.RowGap / 2, at.Y)
 	divider.Visible = true
