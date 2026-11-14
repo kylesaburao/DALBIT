@@ -773,6 +773,7 @@
   "studio/player/client/EdgeBox.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/player/client/EdgeDisc.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/player/client/EdgeDiscRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
+  "studio/player/client/EdgeIcons.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/player/client/EdgeSlot.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/player/client/EmoteNames.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/player/client/EmotePages.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
