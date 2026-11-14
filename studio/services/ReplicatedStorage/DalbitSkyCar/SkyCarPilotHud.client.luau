@@ -11,17 +11,19 @@
 --   Desktop and tablet-class: one Slot Pane in the lift HUD's slot (SkyCarPilotHudLayout.place, under the chat's box by
 --   SkyCarChatBox), the pilot's with the state word, SPEED, HEIGHT and the LOCK and EXIT pair (key caps L and SPACE, B on a
 --   gamepad, none for UP, DOWN or BOOST, item 54), the passenger's with the pilot's name, SPEED and HEIGHT only.
---   Touch phone (HudViewport.touch): the readout as a Status SlotPill top left (the state word, SPEED, HEIGHT; a passenger
---   has no state word), LOCK and EXIT top right as Panel Buttons in cells of Kit.SkyCar.Screen.PairWidth (joined to the
---   column on a small phone), and the column of UP, DOWN and BOOST standing where RUN stands (SkyCarPilotHudLayout.touch);
+--   Touch phone (HudViewport.touch): the readout as a SkyCarReadoutPill top left (the state word, SPEED, HEIGHT; a
+--   passenger has no state word), LOCK and EXIT top right as Panel Buttons in cells of Kit.SkyCar.Screen.PairWidth (joined
+--   to the column on a small phone), and the column of UP, DOWN and BOOST left of the right menu column (SkyCarPilotHudLayout.touch);
 --   a column button is held while a touch is down on it (SkyCarPilotState.press) and shows Lit while the readout says it is
 --   held. Roblox's jump button is hidden for the pilot by the seat's NoJump (SkyCarClient), which hides RUN with it.
 --   EXIT: a Button that looks Unavailable up high (item 53) and still answers a press with TOO HIGH (the panel hooks the
 --   hit box); a press low exits (SkyCarPilotState.exit, wired by the pilot rules' glue).
 --   The toast (the Toast SlotPill, HudIcons warn): TURN BACK while the readout's limit holds, TOO HIGH for
---   Kit.SkyCar.Screen.TooHighHold seconds after EXIT is pressed up high; placed by the top-centre toast stack
---   (HudToastStack.Name.Pilot) on a desktop and a phone alike: claimed with the pill's size, shown while it has words,
---   hidden when the stack has no room.
+--   Kit.SkyCar.Screen.TooHighHold seconds after EXIT is pressed up high; claimed in the top-centre toast stack
+--   (HudToastStack.Name.Pilot) with its size and shown while it has words, hidden when the stack has no room. A desktop
+--   lets the stack place it (the top centre, at the panel scale); a touch phone pins it under the readout pill, where the
+--   board draws it (SkyCarPilotHudLayout.toastBox), and pins the pill itself as HudToastStack.Name.Readout so no other
+--   toast covers it.
 -- The HUD stays still (Parts section 7): readouts change in place, nothing rolls, fades or bobs.
 -- Every Instance is in the Fusion scope and every connection in this script's scope; both end with the script.
 local Players = game:GetService("Players")
@@ -65,6 +67,7 @@ local SkyCarPilotHudPanel = require("./SkyCarPilotHudPanel")
 local SkyCarPilotHudView = require("./SkyCarPilotHudView")
 local SkyCarPilotNames = require("./SkyCarPilotNames")
 local SkyCarPilotState = require("./SkyCarPilotState")
+local SkyCarReadoutPill = require("./SkyCarReadoutPill")
 local SkyCarSeatWatch = require("./SkyCarSeatWatch")
 
 local peek, Children, OnEvent = Fusion.peek, Fusion.Children, Fusion.OnEvent
@@ -73,19 +76,13 @@ local SCREEN = Kit.SkyCar.Screen
 local WORDS = SCREEN.Words
 local FLIGHT = Kit.SkyCar.Flight
 local MPS = SCREEN.MetersPerStud
-local SPEC = SkyCarPilotHudLayout.spec(D, Kit.Lifts.Hud, SCREEN, Kit.Player)
+local SPEC = SkyCarPilotHudLayout.spec(D, Kit.Lifts.Hud, SCREEN)
 local Input, Look = SkyCarPilotHudView.Input, SkyCarPilotHudView.Look
 local Tier, Role, BState = HudNames.Tier, HudNames.Role, HudNames.ButtonState
 local PART = HudNames.SlotPartKind
--- a SlotPill's words of one kind
+-- a SlotPill's heading words
 local function heading(text: string): HudTypes.SlotPart
 	return { kind = PART.Heading :: "Heading", text = text }
-end
-local function meta(text: string): HudTypes.SlotPart
-	return { kind = PART.Meta :: "Meta", text = text }
-end
-local function value(text: string): HudTypes.SlotPart
-	return { kind = PART.Value :: "Value", text = text }
 end
 local BUTTON = SkyCarFlightNames.Button
 local OWNER, PILOTED = SkyCarPilotNames.Attr.Owner, SkyCarNames.Attr.Piloted
@@ -98,7 +95,6 @@ local NAME = table.freeze({
 	Passenger = "Passenger",
 	Pill = "Pill",
 	Toast = "Toast",
-	Divider = "Divider",
 })
 local EVENT = table.freeze({ Activated = "Activated", InputBegan = "InputBegan" })
 local PROP = table.freeze({ UserInputState = "UserInputState", AbsoluteSize = "AbsoluteSize" })
@@ -121,6 +117,7 @@ local PX: SkyCarPilotHudLayout.Px = {
 	meta = tierPx(Tier.Meta),
 	action = tierPx(Tier.Action),
 	value = tierPx(Tier.Value),
+	heading = tierPx(Tier.Heading),
 }
 
 -- a text's box as the HUD shows it
@@ -163,6 +160,7 @@ local SIZES = {
 	[Mode.Passenger] = SkyCarPilotHudLayout.size("Passenger", TEXTS, measure, PX, SPEC),
 }
 local PILL_W = SkyCarPilotHudLayout.pillWidth(TEXTS, measure, PX, SPEC)
+local STATE_W = SkyCarPilotHudLayout.stateWidth(TEXTS, measure, PX)
 -- the toast's widest words, a glyph and its padding: its width for the touch layout's clearance
 local TOAST_W = math.max(measure(WORDS.TooHigh, PX.action), measure(WORDS.TurnBack, PX.action))
 	+ D.IconSmall
@@ -255,7 +253,10 @@ local passengerAt: Fusion.Value<UDim2> = scope:Value(UDim2.new())
 local pilotBox: Fusion.Value<UDim2> = scope:Value(UDim2.new())
 local passengerBox: Fusion.Value<UDim2> = scope:Value(UDim2.new())
 local pillAt = scope:Value(UDim2.new())
-local touchScale = scope:Value(1) -- the touch parts' panel scale (SkyCarPilotHudLayout.scale)
+local partScale = scope:Value(1) -- the parts' panel scale (SkyCarPilotHudLayout.scale): the touch parts' and the toast's
+-- the touch pill's and toast's rects in screen px, where HudToastStack pins them (nil on a desktop)
+local pillRect = scope:Value(nil :: SkyCarPilotHudLayout.Rect?)
+local toastRoom = scope:Value(nil :: SkyCarPilotHudLayout.Rect?)
 local toastAt = scope:Value(UDim2.new()) -- the stack's box for the toast, in GUI px
 local toastBoxed = scope:Value(true) -- false while the stack has no room for it
 -- the touch controls' cells, each a box in GUI px
@@ -285,6 +286,11 @@ local function jumpBox(area: Vector2): SkyCarPilotHudLayout.Rect
 	return { x = rule.x, y = rule.y, w = rule.size, h = rule.size }
 end
 
+-- a GUI rect in screen px (the stack's coordinates), `origin` the GUI's top left
+local function screenRect(r: SkyCarPilotHudLayout.Rect, origin: Vector2): SkyCarPilotHudLayout.Rect
+	return { x = r.x + origin.X, y = r.y + origin.Y, w = r.w, h = r.h }
+end
+
 local function place()
 	local area = HudViewport.area(gui)
 	local viewH = HudViewport.height(D.ReferenceHeight)
@@ -295,18 +301,22 @@ local function place()
 		local jump = jumpBox(area)
 		-- the GUI stands inside the safe area: its top left is the insets, and the thumbstick zone is the screen's
 		local origin = gui.AbsolutePosition
-		local screenW = area.X + origin.X + HudViewport.safeRight(gui)
+		local safeRight = HudViewport.safeRight(gui)
+		local screenW = area.X + origin.X + safeRight
+		-- the right menu column's left edge: the present discs' extent in from the GUI's right (the board's rule)
+		local _, discs = EdgeSlot.index(D.EdgeButtons, "", EdgeSlot.shown(player, D.EdgeButtons))
+		local railLeft = area.X - EdgeSlot.extent(discs, area.Y, SettingsRules.scale(viewH, D), D, jump.y, safeRight)
 		local t = SkyCarPilotHudLayout.touch({
 			viewH = viewH,
 			guiW = area.X,
 			guiH = area.Y,
-			jump = jump,
+			railLeft = railLeft,
 			thumb = SkyCarPilotHudLayout.thumbArea(screenW, viewH, { left = origin.X, top = origin.Y }, SPEC),
 		}, PILL_W, TOAST_W, SPEC)
-		touchScale:set(t.scale)
-		-- the Status pill reserves its Tag row (RowGap and TagHeight) above the pill itself
-		local tagRow = (D.RowGap + D.TagHeight) * t.scale
-		pillAt:set(UDim2.fromOffset(t.pill.x, t.pill.y - tagRow))
+		partScale:set(t.scale)
+		pillAt:set(UDim2.fromOffset(t.pill.x, t.pill.y))
+		pillRect:set(screenRect(t.pill, origin))
+		toastRoom:set(screenRect(t.toast, origin))
 		local rects: { [string]: SkyCarPilotHudLayout.Rect } =
 			{ lock = t.lock, exit = t.exit, up = t.up, down = t.down, boost = t.boost }
 		for name, rect in rects do
@@ -314,6 +324,9 @@ local function place()
 		end
 		return
 	end
+	partScale:set(SkyCarPilotHudLayout.scale(viewH, SPEC))
+	pillRect:set(nil)
+	toastRoom:set(nil)
 	local screen: SkyCarHudLayout.Screen = {
 		viewH = viewH,
 		guiW = area.X,
@@ -352,11 +365,9 @@ local function panel(kind: SkyCarPilotHudLayout.Mode, at: Fusion.Value<UDim2>, b
 		onLock = SkyCarPilotState.lock,
 		onExit = SkyCarPilotState.exit,
 	})
-	-- the glass sheet stands its edge line's width in from the box the placement gives
-	local ring = D.RingWidth
+	-- the glass sheet is the box the placement gives, its edge line inside it
 	local plate = pane.BackgroundTransparency
 	scope:Hydrate(pane)({
-		Position = UDim2.fromOffset(ring, ring),
 		BackgroundTransparency = scope:Computed(function(use): number
 			local t = use(glassAt)
 			return if t ~= nil then t else plate
@@ -397,66 +408,33 @@ end)
 
 -- ---------------------------------------------------------------- the touch controls
 
--- a SlotPill's spec for the readout pill: the state word (a pilot's), then SPEED and HEIGHT with their values
-local pillSpec = scope:Computed(function(use): HudTypes.SlotPillSpec?
-	local m = use(mode)
-	if m == Mode.None or not use(touch) then
-		return nil
-	end
-	local words: { HudTypes.SlotPart } = {}
-	if m == Mode.Pilot then
-		table.insert(words, heading(use(stateWord)))
-	end
-	table.insert(words, meta(WORDS.Speed))
-	table.insert(words, value(use(speedWords)))
-	table.insert(words, meta(WORDS.Height))
-	table.insert(words, value(use(heightWords)))
-	return { words = words, icon = nil, actions = nil, confirm = nil, tag = nil, seconds = nil }
-end)
-
-local pill = HudSlotPill.SlotPill(scope, { slot = HudNames.Slot.Status, spec = pillSpec })
-local pillScale = scope:New("UIScale")({ Scale = touchScale }) :: UIScale
-scope:Hydrate(pill)({ Name = NAME.Pill, Position = pillAt, Parent = gui, [Children] = { pillScale } })
-
--- the hairline between the pilot's state word and the facts (the board's divider): a Frame in the pill, stood after the
--- heading's text once the pill has laid it out (the pill is the house SlotPill, which draws no divider of its own)
-local divider = scope:New("Frame")({
-	Name = NAME.Divider,
-	AnchorPoint = Vector2.new(0, 0.5),
-	BackgroundColor3 = HudLook.color(HudLook.Name.Led),
-	BackgroundTransparency = D.RingTransparency,
-	BorderSizePixel = 0,
-	Size = UDim2.fromOffset(D.Hairline, D.LabelHeight),
-	Visible = false,
-	Parent = pill,
-}) :: Frame
-local function standDivider()
-	local word: TextLabel? = nil
-	for _, d in pill:GetDescendants() do
-		if d:IsA("TextLabel") then
-			word = d
-			break
-		end
-	end
-	if word == nil or peek(mode) ~= Mode.Pilot then
-		divider.Visible = false
-		return
-	end
-	local scale = peek(touchScale)
-	local at = (
-		word.AbsolutePosition
-		- pill.AbsolutePosition
-		+ Vector2.new(word.AbsoluteSize.X, word.AbsoluteSize.Y / 2)
-	) / scale
-	divider.Position = UDim2.fromOffset(at.X + D.RowGap / 2, at.Y)
-	divider.Visible = true
+-- the readout pill: a pilot's with the state word, a passenger's with SPEED and HEIGHT only (SkyCarReadoutPill)
+local function readoutPill(kind: string): Frame
+	local pill = SkyCarReadoutPill.Pill(scope, {
+		state = if kind == Mode.Pilot then stateWord else nil,
+		stateWidth = STATE_W,
+		speed = speedWords,
+		height = heightWords,
+		labels = { speed = WORDS.Speed, height = WORDS.Height },
+	})
+	local scaled: { Instance } = { scope:New("UIScale")({ Scale = partScale }) :: UIScale }
+	scope:Hydrate(pill)({
+		Name = NAME.Pill,
+		Position = pillAt,
+		Visible = scope:Computed(function(use): boolean
+			return use(touch) and use(mode) == kind
+		end),
+		Parent = gui,
+		[Children] = scaled,
+	})
+	return pill
 end
-life:add(pill.DescendantAdded:Connect(standDivider))
-life:add(pill:GetPropertyChangedSignal(PROP.AbsoluteSize):Connect(standDivider))
+readoutPill(Mode.Pilot)
+readoutPill(Mode.Passenger)
 
 -- a touch control: a Panel Button in a cell of its own box, shown for a pilot on touch only
 local function cell(name: string, button: TextButton): Frame
-	local parts: { Instance } = { button, scope:New("UIScale")({ Scale = touchScale }) :: UIScale }
+	local parts: { Instance } = { button, scope:New("UIScale")({ Scale = partScale }) :: UIScale }
 	return scope:New("Frame")({
 		Name = NAME.Cell .. name,
 		BackgroundTransparency = CLEAR,
@@ -578,7 +556,7 @@ local toastSpec = scope:Computed(function(use): HudTypes.SlotPillSpec?
 	}
 end)
 local toast = HudSlotPill.SlotPill(scope, { slot = HudNames.Slot.Toast, spec = toastSpec })
-local toastScale = scope:New("UIScale")({ Scale = touchScale }) :: UIScale
+local toastScale = scope:New("UIScale")({ Scale = partScale }) :: UIScale
 scope:Hydrate(toast)({
 	Name = NAME.Toast,
 	Position = toastAt,
@@ -588,7 +566,9 @@ scope:Hydrate(toast)({
 
 -- the toast's place is the stack's (HudToastStack.Name.Pilot): shown with the pill's size while it has words (and again
 -- when its size settles), its box turned into GUI px, hidden where the stack has no room
-local toastClaim = HudToastStack.shared().claim(HudToastStack.Name.Pilot, { w = 0, h = 0 })
+local stack = HudToastStack.shared()
+local toastClaim = stack.claim(HudToastStack.Name.Pilot, { w = 0, h = 0 })
+local readoutClaim = stack.claim(HudToastStack.Name.Readout, { w = 0, h = 0 })
 HudToastStackHost.start()
 local toastOn = scope:Computed(function(use): boolean
 	return use(toastWords) ~= nil and use(mode) == Mode.Pilot
@@ -597,7 +577,10 @@ local function claimToast()
 	if peek(toastOn) then
 		local size = toast.AbsoluteSize
 		if size.X > 0 then -- not yet laid out: its size settling calls this again
-			toastClaim.show({ w = size.X, h = size.Y })
+			-- on a touch phone the toast is pinned where the board draws it, under the pill; on a desktop the stack places it
+			local room = peek(toastRoom)
+			local at = if room ~= nil then SkyCarPilotHudLayout.toastBox(room, size.X, size.Y) else nil
+			toastClaim.show({ w = size.X, h = size.Y }, at)
 		end
 	else
 		toastClaim.hide()
@@ -611,6 +594,20 @@ life:add(toastClaim.onBox(function(box: HudToastStack.Rect?)
 	end
 end))
 life:add(scope:Observer(toastOn):onChange(claimToast))
+life:add(scope:Observer(toastRoom):onChange(claimToast))
+
+-- the touch readout pill is pinned too, so the stack keeps every other toast clear of it
+local function claimReadout()
+	local r = peek(pillRect)
+	if r ~= nil and peek(mode) ~= Mode.None then
+		readoutClaim.show({ w = r.w, h = r.h }, r)
+	else
+		readoutClaim.hide()
+	end
+end
+life:add(scope:Observer(pillRect):onChange(claimReadout))
+life:add(scope:Observer(mode):onChange(claimReadout))
+life:add(readoutClaim.hide)
 life:add(toast:GetPropertyChangedSignal(PROP.AbsoluteSize):Connect(claimToast))
 life:add(toastClaim.hide)
 
@@ -734,6 +731,9 @@ for _, c in HudViewport.watchCamera(place) do
 	life:add(c)
 end
 life:add(player:GetAttributeChangedSignal(D.EdgeJumpAttribute):Connect(place))
+for _, c in EdgeSlot.watch(player, D.EdgeButtons, place) do
+	life:add(c)
+end
 
 gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 life:add(chat.watch(place))
