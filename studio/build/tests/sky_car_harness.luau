@@ -35,7 +35,9 @@
 -- (j) SkyCarBuild.car assembles a car from the template (SkyCarBuild.assemble): only Root anchored; every other part
 --     Part1 of exactly one joint in the car's SkyCarNames.Joint.Folder, its chain reaching Root; each body part on a
 --     Weld from Root; each rig on one Motor6D from Root named SkyCarNames.joint(rig), C0 at its RigPoint unturned (the
---     identity for a slide), its other parts welded to that base; each gas strut on its own Motor6D from Root; no joint
+--     identity for a slide), its other parts welded to that base; each gas strut on its own Motor6D from Root; the
+--     collision hull (SkyCarNames.Hull, each name a part of the car) collides and every other piece but the Seats does
+--     not; no joint
 --     shares a part's name; and the joints, solved from Root (Part1 = Part0 * C0 * C1:Inverse(), the mock solves no
 --     joints itself), put every part at the template's pose relative to Root, so level 0 is the built pose;
 -- (k) SkyCarMotion on that car, its Root moved off by the server before the car is tracked: a step writes one CFrame,
@@ -838,6 +840,25 @@ do
 	check(
 		motorsOk,
 		"(j) each of the " .. #rigList .. " rigs hangs on one Motor6D from Root, C0 at its RigPoint unturned"
+	)
+	-- the hull collides, the trim does not (the Seats are solid as built)
+	local inHull, hullBad = {}, {}
+	for _, name in SkyCarNames.Hull do
+		inHull[name] = true
+	end
+	for _, d in carParts do
+		local collides = d.CanCollide
+		if d.ClassName ~= CLASS.Seat and collides ~= (inHull[d.Name] == true) then
+			table.insert(hullBad, d.Name)
+		end
+	end
+	check(
+		#hullBad == 0 and #SkyCarBuild.hull(model) == #SkyCarNames.Hull,
+		"(j) the "
+			.. #SkyCarNames.Hull
+			.. " hull pieces (SkyCarNames.Hull) collide and every other piece does not (bad: "
+			.. table.concat(hullBad, ", ")
+			.. ")"
 	)
 	local namesOk = true
 	for _, j in m.GetChildren(joints) do
