@@ -342,7 +342,7 @@ local function deckShown(id: string): boolean
 	local result = lastResult
 	return result ~= nil and result.elements[MixPanelNames.deck(id, DeckPart.Jog)] ~= nil
 end
--- the one list close (the X, B, Esc): no deck list and no guest picker; it touches no deck state
+-- the one list close (the X, B): no deck list and no guest picker; it touches no deck state
 local function closeList()
 	local after = MixListHeaderRules.closed({ deck = listDeck, picker = pickerOpen })
 	listDeck = after.deck
