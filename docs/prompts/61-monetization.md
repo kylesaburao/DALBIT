@@ -1491,3 +1491,7 @@ waveforms with a phase meter)".
      bins from Studio frame stalls in the new logs. They are 0.875 s holes in MusicDj, DjSmoothHorizon and DjAfterhours
      and a 0.625 s hole in DjPartyMesmerize, longer than the 0.6 s span, so they stay as real gaps. Those tracks are
      re-logged only if Play (2) shows a visible dip in the strip.
+     *Pause grace (mb2, found by mix_takeover on the regenerated data; recommended option, session b9):* at 0.125 s the
+     hall's sparse breaks show their real hits, so a PAUSE or CUE pressed between two hits read as silent and the house
+     filled after 4 s instead of the grace. A PAUSE or CUE now gets `Silence.PauseGraceSeconds` if the deck was audible
+     at any point in the last `Judge.HoldSeconds` before the press.
