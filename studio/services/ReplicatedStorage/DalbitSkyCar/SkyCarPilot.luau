@@ -19,6 +19,9 @@
 --     look, item 29 as clarified: the car flies the way the pilot faces);
 --   - the height (item 46): SkyCarProbe's ray down from Root, past the car and the pilot's character (every client
 --     reads a piloted car's look with the same probe, SkyCarMotion);
+--   - the legs' footing (item 68): the same ray under each leg pad (SkyCarNames.Part.Legs' Pads, their flat offsets
+--     from Root read at start, so the legs' fold doesn't move them), flat when its normal's up component reaches
+--     Kit.SkyCar.Pilot.FlatNormal; a car with a pad missing is flown without the footing rule, warned once;
 --   - the street's cars (item 15): physics never touches them (CanCollide off, posed on each client), so while lower
 --     than Flight.TrafficBelow a box query over the car's bounds, including only the district's Traffic model
 --     (Workspace[Kit.WorldRoots.District].Traffic), gives SkyCarFlight a contact normal (away from the nearest hit);
@@ -44,6 +47,7 @@ local RainLevel = require("../DalbitSky/RainLevel")
 local SkyNames = require("../DalbitSky/SkyNames")
 local SkyCarFlight = require("./SkyCarFlight")
 local SkyCarFlightNames = require("./SkyCarFlightNames")
+local SkyCarNames = require("./SkyCarNames")
 local SkyCarPilotInput = require("./SkyCarPilotInput")
 local SkyCarPilotState = require("./SkyCarPilotState")
 local SkyCarProbe = require("./SkyCarProbe")
@@ -62,6 +66,8 @@ export type Pilot = {
 	car: SkyCarFlight.Car,
 	env: SkyCarFlight.Env,
 	hit: Vec,
+	-- each leg pad's flat offset from Root in Root's frame, read at start, beside car.legs' records
+	legAt: { Vector3 },
 	model: Model?,
 	root: BasePart?,
 	seat: Seat?,
@@ -105,9 +111,10 @@ function SkyCarPilot.new(cfg: Cfg, player: Player): Pilot
 		flight = SkyCarFlight.new(),
 		out = SkyCarFlight.newOut(),
 		stick = { move = 0, turn = 0, up = false, down = false, boost = false },
-		car = { pos = vec(), vel = vec(), look = vec(), sign = 1, height = 0, hit = nil },
+		car = { pos = vec(), vel = vec(), look = vec(), sign = 1, height = 0, hit = nil, legs = {} },
 		env = { cruise = 0, weather = 0, limits = nil, street = nil, now = 0 },
 		hit = vec(),
+		legAt = {},
 		model = nil,
 		root = nil,
 		seat = nil,
@@ -149,6 +156,25 @@ local function readEnv(pilot: Pilot, folder: Instance)
 	else
 		env.limits = nil
 		warnOnce(pilot, "no flight limits on the cars' folder; the car flies unbounded")
+	end
+end
+
+-- the leg pads' flat offsets from Root and a footing record for each; none when a pad is missing (no footing rule)
+local function readLegs(pilot: Pilot, model: Model, root: BasePart)
+	local legAt, legs = pilot.legAt, pilot.car.legs
+	table.clear(legAt)
+	table.clear(legs)
+	for _, names in SkyCarNames.Part.Legs do
+		local pad = model:FindFirstChild(names.Pad, true)
+		if pad == nil or not pad:IsA("BasePart") then
+			warnOnce(pilot, model:GetFullName() .. " has no " .. names.Pad .. "; it lands without the legs' footing")
+			table.clear(legAt)
+			table.clear(legs)
+			return
+		end
+		local at = root.CFrame:PointToObjectSpace(pad.Position)
+		table.insert(legAt, Vector3.new(at.X, 0, at.Z))
+		table.insert(legs, { x = 0, z = 0, y = -math.huge, flat = false })
 	end
 end
 
@@ -205,6 +231,7 @@ function SkyCarPilot.start(pilot: Pilot, model: Model, seat: Seat)
 	pilot.car.sign = if seat.CFrame.LookVector:Dot(root.CFrame.LookVector) >= 0 then 1 else -1
 	local character = pilot.player.Character
 	pilot.ray.FilterDescendantsInstances = if character ~= nil then { model, character } else { model }
+	readLegs(pilot, model, root)
 	makeDrive(pilot, root)
 	SkyCarPilotInput.bind(pilot.input)
 	pilot.scope:add(RunService.PreSimulation:Connect(function(dt: number)
@@ -279,6 +306,12 @@ local function sense(pilot: Pilot, model: Model, root: BasePart)
 	car.look.x, car.look.y, car.look.z = l.X, l.Y, l.Z
 	car.height = heightOf(pilot, root)
 	car.hit = trafficHit(pilot, model, car.height)
+	local flat = pilot.cfg.Pilot.FlatNormal
+	for i, at in pilot.legAt do
+		local leg, w = car.legs[i], root.CFrame:VectorToWorldSpace(at)
+		local y, up = SkyCarProbe.under(pilot.ray, root, at, pilot.cfg.Flight)
+		leg.x, leg.z, leg.y, leg.flat = w.X, w.Z, y, up >= flat
+	end
 	pilot.env.weather = weather()
 	pilot.env.now = workspace:GetServerTimeNow()
 	local attach = pilot.attach

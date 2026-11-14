@@ -8,8 +8,10 @@
 -- car that can't push a still car; a hover at the landing line that touches down again and again; an exit allowed
 -- high up or refused low; a bench sign that doesn't flip the forward, the pitch and the roll while keeping the turn's
 -- way; a lean away from the turn; flew and touchdown edges that miss or repeat, a landing that strikes the ground,
--- and a rooftop read from the street; the cruise and limits derivations; and the low and stopped classification a
--- passenger's HUD shares. Kit comes in as source text with the
+-- and a rooftop read from the street; the cruise and limits derivations; the low and stopped classification a
+-- passenger's HUD shares; and the deck's edge (item 68): a car that won't land on open deck, comes to rest on a rail,
+-- touches down with a leg over a slope or past the edge, doesn't ease toward open deck, overrides the pilot's stick,
+-- or holds on after all its legs are over deck. Kit comes in as source text with the
 -- stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_flight.luau \
 --       kit studio/npc/tests/kit.luau
@@ -56,10 +58,52 @@ local function check(cond: boolean, what: string)
 end
 
 -- ---------------------------------------------------------------- the stand-in car
-type Sim = { state: State, out: Out, input: Input, car: Car, env: Env, ground: number, yaw: number }
+-- the surface under a world (x, z): its height (-math.huge for none) and whether it is flat
+type Surface = (x: number, z: number) -> (number, boolean)
+type Sim = {
+	state: State,
+	out: Out,
+	input: Input,
+	car: Car,
+	env: Env,
+	yaw: number,
+	surface: Surface,
+}
+
+-- the stand-in car's leg pads, their flat offsets from Root in Root's frame (any car's four corners serve)
+local LEG_X, LEG_Z = 2, 4
+local LEGS = { { -LEG_X, -LEG_Z }, { LEG_X, -LEG_Z }, { -LEG_X, LEG_Z }, { LEG_X, LEG_Z } }
+
+-- the surface under Root and each leg into the car: the probes the glue reads
+local function sense(s: Sim)
+	local c = s.car
+	local cy = s.surface(c.pos.x, c.pos.z)
+	c.height = math.min(c.pos.y - cy, Kit.SkyCar.Flight.HeightProbe)
+	local cos, sin = math.cos(s.yaw), math.sin(s.yaw)
+	for i, at in LEGS do
+		local leg = c.legs[i]
+		leg.x, leg.z = at[1] * cos + at[2] * sin, -at[1] * sin + at[2] * cos
+		leg.y, leg.flat = s.surface(c.pos.x + leg.x, c.pos.z + leg.z)
+	end
+end
+
+-- the highest surface under Root or a leg: where the stand-in car comes to rest
+local function restY(s: Sim): number
+	local c = s.car
+	local top = s.surface(c.pos.x, c.pos.z)
+	for _, leg in c.legs do
+		local y = s.surface(c.pos.x + leg.x, c.pos.z + leg.z)
+		top = math.max(top, y)
+	end
+	return top
+end
 
 local function sim(y: number, ground: number): Sim
-	return {
+	local legs = {}
+	for _ = 1, #LEGS do
+		table.insert(legs, { x = 0, z = 0, y = 0, flat = true })
+	end
+	local s: Sim = {
 		state = SkyCarFlight.new(),
 		out = SkyCarFlight.newOut(),
 		input = { move = 0, turn = 0, up = false, down = false, boost = false },
@@ -70,11 +114,16 @@ local function sim(y: number, ground: number): Sim
 			sign = 1,
 			height = y - ground,
 			hit = nil,
+			legs = legs,
 		},
 		env = { cruise = CRUISE, weather = 0, limits = nil, street = nil, now = 0 },
-		ground = ground,
 		yaw = 0,
+		surface = function(_x: number, _z: number): (number, boolean)
+			return ground, true
+		end,
 	}
+	sense(s)
+	return s
 end
 
 -- one step: the drive meets the targets, the car moves and turns, the ground stops it
@@ -85,14 +134,15 @@ local function tick(s: Sim)
 	c.pos.x += v.x * DT
 	c.pos.y += v.y * DT
 	c.pos.z += v.z * DT
-	if c.pos.y < s.ground then
-		c.pos.y = s.ground
+	local rest = restY(s)
+	if c.pos.y < rest then
+		c.pos.y = rest
 		c.vel.y = 0
 	end
 	s.yaw += s.out.yawRate * DT
 	c.look.x, c.look.z = -math.sin(s.yaw), -math.cos(s.yaw)
-	c.height = c.pos.y - s.ground
 	s.env.now += DT
+	sense(s)
 end
 
 local function run(s: Sim, seconds: number)
@@ -340,6 +390,119 @@ test(
 		check(stoppedAt and not stoppedOver, "stopped at StillSpeed")
 	end
 )
+
+-- ---------------------------------------------------------------- the deck's edge (item 68)
+
+-- the deck at height 0; the house balustrade's glass guard, a strip RAIL_W wide at x = RAIL_AT, flat on top
+local RAIL_H, RAIL_W = Plan.BALUSTRADE_H, 0.3
+-- the descent's start over the deck: within reach of the footing, well above its floor
+local START = F.SettleEase + F.HoldAbove
+-- the longest a held descent may take to ease clear and touch down
+local SETTLE_TIME = 20
+
+local function railAt(at: number): Surface
+	return function(x: number, _z: number): (number, boolean)
+		return (if math.abs(x - at) <= RAIL_W / 2 then RAIL_H else 0), true
+	end
+end
+
+-- the deck for x below edge, nothing past it
+local function edgeAt(edge: number): Surface
+	return function(x: number, _z: number): (number, boolean)
+		if x < edge then
+			return 0, true
+		end
+		return -math.huge, false
+	end
+end
+
+-- descends with DOWN held until touchdown or SETTLE_TIME: (whether it touched down, the lowest Root came over the
+-- highest surface under a leg while a leg was off the deck, and how many touchdowns fired)
+local function descend(s: Sim): (boolean, number, number)
+	s.input.down = true
+	local lowest, downs = math.huge, 0
+	for _ = 1, math.floor(SETTLE_TIME / DT) do
+		tick(s)
+		if s.state.floor ~= nil then
+			lowest = math.min(lowest, s.car.pos.y - restY(s))
+		end
+		downs += if s.out.touchdown then 1 else 0
+		if downs > 0 and s.out.landed then
+			break
+		end
+	end
+	return downs > 0, lowest, downs
+end
+
+test("four legs over open deck settle and touch down with no hold", function()
+	local s = sim(START, 0)
+	local down, lowest, downs = descend(s)
+	check(down and downs == 1, "no single touchdown on open deck")
+	check(lowest == math.huge, "the footing held a car whose legs were all over deck")
+	check(math.abs(s.car.pos.x) < EPS and math.abs(s.car.pos.z) < EPS, "the car eased with nothing to ease from")
+end)
+
+test("a leg over the guard's rail holds the hover, eases toward the open deck, then touches down", function()
+	local s = sim(START, 0)
+	s.surface = railAt(LEG_X)
+	sense(s)
+	local down, lowest = descend(s)
+	check(lowest > F.LandHeight + 2 * F.BobHeight, "it came to rest on the rail: " .. lowest)
+	check(s.car.pos.x < LEG_X - RAIL_W, "it eased the wrong way or not at all: x " .. s.car.pos.x)
+	check(down, "it never touched down once all its legs were over deck")
+	check(math.abs(s.car.pos.y) < F.LandHeight, "it touched down off the deck")
+end)
+
+test("the pilot's stick overrides the ease, and the hold stays", function()
+	local s = sim(START, 0)
+	s.surface = railAt(LEG_X)
+	sense(s)
+	-- forward along the rail with DOWN held: the hold stays, the ease never takes over the stick
+	s.input.down, s.input.move = true, 1
+	run(s, 3)
+	check(s.state.floor ~= nil, "no hold over the rail")
+	check(s.car.vel.z < 0, "the stick doesn't fly the car forward")
+	check(math.abs(s.car.pos.x) < EPS, "the ease fights the stick: x " .. s.car.pos.x)
+	check(not s.out.landed, "landed on the rail under the stick")
+end)
+
+test("no touchdown while a leg's surface isn't flat", function()
+	local s = sim(START, 0)
+	-- a slope under the +X legs at the deck's level: the normal fails, the height doesn't
+	s.surface = function(x: number, _z: number): (number, boolean)
+		return 0, x < LEG_X / 2
+	end
+	sense(s)
+	local _, lowest = descend(s)
+	check(lowest > F.LandHeight + 2 * F.BobHeight, "it settled with a leg on a slope: " .. lowest)
+	check(s.car.pos.x < 0, "it didn't ease toward the flat side")
+end)
+
+test("two legs past the deck's edge hold, then touch down once all four are over deck, hands off", function()
+	-- the edge between the legs: Root over the deck, its +X legs over nothing, the car at its hold
+	local s = sim(F.HoldAbove, 0)
+	s.surface = edgeAt(LEG_X / 2)
+	sense(s)
+	s.input.down = true
+	tick(s)
+	check(s.state.onto and s.state.floor ~= nil, "the descent didn't latch at the hold")
+	-- the pilot lets go: the latch still eases it clear and sets it down
+	s.input.down = false
+	local downs = 0
+	for _ = 1, math.floor(SETTLE_TIME / DT) do
+		tick(s)
+		check(not s.out.landed or s.state.floor == nil, "landed with a leg past the edge")
+		downs += if s.out.touchdown then 1 else 0
+	end
+	check(downs == 1, "touchdown fired " .. downs .. " times once all its legs were over deck")
+	check(s.car.pos.x + LEG_X < LEG_X / 2, "a leg is still past the edge")
+	-- Root itself past the edge: its own height reads nothing below, the legs over deck still lead it in
+	local t = sim(START, 0)
+	t.surface = edgeAt(-LEG_X / 2)
+	sense(t)
+	local down = descend(t)
+	check(down and t.car.pos.x + LEG_X < -LEG_X / 2, "Root past the edge: no ease onto the deck and touchdown")
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

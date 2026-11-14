@@ -18708,6 +18708,13 @@ do
 			SettleEase = 10,
 			SettleSpeed = 0.5,
 			StillSpeed = 1, -- studs/s: slower than this the car is stopped (answer 13: boarding while stopped)
+			-- the descent onto a deck's edge (item 68): legs whose flat surfaces below lie within LegLevel studs of each
+			-- other stand on one deck (a sill or a curb, never a guard's rail). While a leg is off the deck, the leg soles
+			-- hold HoldAbove studs over the highest surface under any leg (the house balustrade plus a stud, so the belly
+			-- clears a guard it straddles) and the car eases toward the open deck at EaseSpeed studs/s
+			LegLevel = 1,
+			HoldAbove = Plan.BALUSTRADE_H + 1,
+			EaseSpeed = 4,
 			RoofAbove = 60, -- studs a landing surface stands over the street to count as a rooftop (answer 38's goal)
 			HeightProbe = 800, -- studs the height ray looks down; farther reads as this
 			-- studs above Root the height ray starts, so a car resting on a surface (Root at its soles) still finds it
@@ -18943,6 +18950,10 @@ do
 	assert(
 		Kit.SkyCar.FlightTime > Kit.SkyCar.LiftTime + Kit.SkyCar.DescentTime,
 		"Kit.SkyCar: FlightTime leaves no time for the glide"
+	)
+	assert(
+		Kit.SkyCar.Flight.HoldAbove > Kit.SkyCar.Flight.LandHeight + 2 * Kit.SkyCar.Flight.BobHeight,
+		"Kit.SkyCar.Flight: a car held off a deck's edge would read as landed"
 	)
 	for _, key in { Kit.SkyCar.Chime, Kit.SkyCar.Wind } do
 		assert(Kit.Sound.Assets[key] ~= nil, "Kit.SkyCar: no asset " .. key)
