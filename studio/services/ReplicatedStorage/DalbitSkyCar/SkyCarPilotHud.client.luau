@@ -95,6 +95,7 @@ local NAME = table.freeze({
 	Passenger = "Passenger",
 	Pill = "Pill",
 	Toast = "Toast",
+	Glass = "Glass",
 })
 local EVENT = table.freeze({ Activated = "Activated", InputBegan = "InputBegan" })
 local PROP = table.freeze({ UserInputState = "UserInputState", AbsoluteSize = "AbsoluteSize" })
@@ -432,9 +433,23 @@ end
 readoutPill(Mode.Pilot)
 readoutPill(Mode.Passenger)
 
--- a touch control: a Panel Button in a cell of its own box, shown for a pilot on touch only
+-- a touch control: a Panel Button over its float glass in a cell of its own box, shown for a pilot on touch only
+-- the glass behind a button over the world: the button's own face (Kit.Display.ButtonTransparency) over this makes the
+-- boards' 95 percent (Kit.SkyCar.Screen.FloatTransparency): transparencies multiply
+local function floatGlass(): Frame
+	return scope:New("Frame")({
+		Name = NAME.Glass,
+		BackgroundColor3 = D.Button,
+		BackgroundTransparency = SCREEN.FloatTransparency / D.ButtonTransparency,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 0,
+		[Children] = { scope:New("UICorner")({ CornerRadius = UDim.new(0.5, 0) }) },
+	}) :: Frame
+end
+
 local function cell(name: string, button: TextButton): Frame
-	local parts: { Instance } = { button, scope:New("UIScale")({ Scale = partScale }) :: UIScale }
+	local parts: { Instance } = { floatGlass(), button, scope:New("UIScale")({ Scale = partScale }) :: UIScale }
 	return scope:New("Frame")({
 		Name = NAME.Cell .. name,
 		BackgroundTransparency = CLEAR,

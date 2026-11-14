@@ -677,11 +677,11 @@ function HudChips.key(parent: Instance?, key: string, opts: KeyOptions?): Key
 end
 
 function HudChips.keyFace(key: Key, role: HudNames.ButtonRole, state: HudNames.State, tween: TweenInfo?)
-	local paint = rolePaint(role, state)
+	local facePaint = rolePaint(role, state)
 	-- an Unavailable face dims its key cap with it (its paint's own text role); a solid face's cap takes the face's
 	local textRole = if state == State.Unavailable
-		then paint.text
-		else ButtonRoles.keyRole(paint, HudText.Role.Primary)
+		then facePaint.text
+		else ButtonRoles.keyRole(facePaint, HudText.Role.Primary)
 	HudText.role(key.label, textRole, tween)
 	local colour, dim = HudLook.textLook(textRole)
 	local ring = HudLook.number(N.KeyRingTransparency)

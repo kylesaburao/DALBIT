@@ -95,18 +95,21 @@ test("a pair stacked splits the full width", function()
 	eq(halves[1].y, 24, "under the line")
 end)
 
-test("the columns are the boards' fixed widths, whatever the words: action 120 (halves 56), riders 44, plate 64", function()
-	local m = measure(500, false)
-	m.tight = 8 -- the house RowGap
-	local row = SkyCarRowLayout.compute(m, true)
-	-- fails if a column's width follows its words again, so a row's phase or a longer name moves the others
-	eq((SkyCarRowLayout.compute(measure(500, false), false).action :: SkyCarRowLayout.Rect).w, 120, "action column")
-	local halves = row.pair :: { SkyCarRowLayout.Rect }
-	eq(halves[1].w, 56, "NO")
-	eq(halves[2].w, 56, "YES")
-	eq(row.riders.w, 44, "riders")
-	eq(row.plate.w, 64, "plate")
-end)
+test(
+	"the columns are the boards' fixed widths, whatever the words: action 120 (halves 56), riders 44, plate 64",
+	function()
+		local m = measure(500, false)
+		m.tight = 8 -- the house RowGap
+		local row = SkyCarRowLayout.compute(m, true)
+		-- fails if a column's width follows its words again, so a row's phase or a longer name moves the others
+		eq((SkyCarRowLayout.compute(measure(500, false), false).action :: SkyCarRowLayout.Rect).w, 120, "action column")
+		local halves = row.pair :: { SkyCarRowLayout.Rect }
+		eq(halves[1].w, 56, "NO")
+		eq(halves[2].w, 56, "YES")
+		eq(row.riders.w, 44, "riders")
+		eq(row.plate.w, 64, "plate")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
