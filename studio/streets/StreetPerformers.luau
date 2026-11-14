@@ -48,6 +48,8 @@ local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Mo
 local DalbitNpcs = ServerScriptService:WaitForChild(N.Module.Npcs)
 local NpcBody = require(DalbitNpcs:WaitForChild(N.Module.NpcBody)) :: NpcBodyApi
 local NpcWalk = require(DalbitNpcs:WaitForChild(N.Module.NpcWalk)) :: NpcWalkApi
+local NpcAnimSlots = require(ServerScriptService.DalbitNpcs.NpcAnimSlots)
+local NpcAnimNames = require(ServerScriptService.DalbitNpcs.NpcAnimNames)
 
 type Npc = StreetGuests.Guest
 type Look = StreetLooks.Look
@@ -183,8 +185,19 @@ local function toss(piece: BasePart)
 	end)
 end
 
+-- one flip: the flip animation (a Shot slot one-shot for a body the slots know, else its loaded track), the food's
+-- toss, the sizzle and the vendor's line
 local function flip(self: Performers, npc: Npc, n: number, track: AnimationTrack?, food: { BasePart }, sizzle: Sound?)
-	if track ~= nil then
+	local slotted = NpcAnimSlots.forModel(npc.model)
+	if slotted ~= nil then
+		if C.Anim.GriddleFlip ~= 0 then
+			NpcAnimSlots.shot(
+				slotted,
+				C.Anim.GriddleFlip,
+				{ priority = NpcAnimNames.Priority.Action, fade = Kit.Npc.Fade }
+			)
+		end
+	elseif track ~= nil then
 		track:Play(Kit.Npc.Fade)
 	end
 	if #food > 0 then
@@ -226,8 +239,9 @@ local function vend(self: Performers, npc: Npc, live: () -> boolean, cookTop: Ve
 		s.Parent = food[1]
 		sizzle = s
 	end
-	local track: AnimationTrack? =
-		NpcBody.loadTrack(npc.animator, C.Anim.GriddleFlip, Enum.AnimationPriority.Action, false)
+	local track: AnimationTrack? = if NpcAnimSlots.forModel(npc.model) == nil
+		then NpcBody.loadTrack(npc.animator, C.Anim.GriddleFlip, Enum.AnimationPriority.Action, false)
+		else nil
 	local n = 0
 	local nextAt = StreetActs.nextAt(os.clock(), 0, V.Jitter, self.rng:NextNumber())
 	while live() do
