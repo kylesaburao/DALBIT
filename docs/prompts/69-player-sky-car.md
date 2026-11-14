@@ -155,3 +155,6 @@ sky-car-69-boards 510f35110):
     CARRY FIVE FRIENDS shows a +25 MOON toast, as a FIRST NIGHT step does, and adds no GOALS tab rows. Each pays
     `GoalsConfig.Points.Step`, and the sky car server reports each one through `ProfileApi.bump` on three new additive
     `Kit.Profile.Counters` stats.
+59. **The pilot drops out high up** (resetting or dying; item 18 keeps them from stepping out up high): "Sink and
+    unlock (Rec)". The car sinks to a safe drop as in item 31, unlocks the seats so passengers can step out, then hovers
+    reserved for its owner as in item 11, flying off after two minutes empty.
