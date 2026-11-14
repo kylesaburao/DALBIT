@@ -13,6 +13,9 @@
 --   LifeClub.clubRoom(members)     -- a celebrity visit's places in the club (HouseRules.clubRoom, in members' order: each
 --                                  -- { guard, star }): the set each takes, the sets by name, the free spots of each set
 --                                  -- by name, and the shortfall where even the pit has too few
+-- With the clients playing the NPCs (NpcAnimSlots.enabled, brief 61 item 242) a guest's dance is published, not played:
+-- a Server-clock record from now at its drawn speed (NpcBody.setAction's third argument), as the club guests' dances
+-- keep no beat.
 -- Kit values: Kit.Npc (SpotSpacing, ClubberBooth, FaceJitter, StartMin, ClubDanceTime, DanceSpeed, MoveChange,
 -- SpotReach, SettleTime, Tick, SeatChoice, TargetTries, ClubSitTime, ClubSitChance, BlockedTime, Dances).
 -- Mirror of studio/npc/LifeClub.luau in the project folder.
@@ -23,6 +26,8 @@ local N = require(DalbitNpcs.LifeNames) :: any
 local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
 local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
+local NpcAnimSlots = require(DalbitNpcs.NpcAnimSlots)
+local NpcAnimNames = require(DalbitNpcs.NpcAnimNames)
 
 local Plan, NpcBody, NpcWalk, Claims, ClubSpots, Clubbers, HouseRules =
 	D.Plan, D.NpcBody, D.NpcWalk, D.Claims, D.ClubSpots, D.Clubbers, D.HouseRules
@@ -119,10 +124,24 @@ local function dance(r: Member, duration: number, want: WantRecord)
 		end
 		if os.clock() >= nextMove then
 			local names = r.danceNames
-			local t = if #names > 0 then r.dances[names[S.rng:NextInteger(1, #names)]] else nil
-			setAction(npc, t)
-			if t then
-				t:AdjustSpeed(S.rng:NextNumber(C.DanceSpeed[1], C.DanceSpeed[2]))
+			local name = if #names > 0 then names[S.rng:NextInteger(1, #names)] else nil
+			local t = if name ~= nil then r.dances[name] else nil
+			if t and NpcAnimSlots.enabled() then
+				setAction(npc, t, {
+					id = npc.cfg.Anim[name],
+					clock = NpcAnimNames.Clock.Server,
+					start = workspace:GetServerTimeNow(),
+					rate = S.rng:NextNumber(C.DanceSpeed[1], C.DanceSpeed[2]),
+					looped = true,
+					name = name,
+					priority = NpcAnimNames.Priority.Action,
+					fade = npc.cfg.Fade,
+				})
+			else
+				setAction(npc, t)
+				if t then
+					t:AdjustSpeed(S.rng:NextNumber(C.DanceSpeed[1], C.DanceSpeed[2]))
+				end
 			end
 			nextMove = os.clock() + S.rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 		end

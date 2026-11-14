@@ -40,8 +40,12 @@
 --   dance.perform(npc, name)    -- plays its act npc.dances[name] at the track's tempo from the beat (o.djs' perform)
 --   dance.dropMove(npc, track, name, onPlay?) -- a one-shot on a drop: the last dance.drop's beat plus ClubDance.lag: still
 --                               -- to come it waits (o.delay; a walk or a removal since, npc.walks moved on, cancels it);
---                               -- passed, it starts that far in. At o.djs' rate, as ClubLifeMusic's hype DJs; onPlay is
---                               -- called as the move starts, never for one cancelled
+--                               -- passed, it starts that far in. At o.djs' rate, as ClubLifeMusic's hype DJs; onPlay
+--                               -- (at?) is called as the move starts, never for one cancelled. With the clients playing
+--                               -- the NPCs (o.anim on, brief 61 item 242) the move is published at once (o.shot) as a
+--                               -- Shot record on the song (DanceRecord: from the drop's time plus the lag; on the Server
+--                               -- clock from now with no drop or song), and onPlay gets at, the server time it starts
+--                               -- (the hype line's stamp); a walk before then stops it (o.stopShot) and calls no onPlay
 --   The music:
 --   dance.music(tick) -> stop   -- the venue's one music tick on tick (the stage's clock): the zone player's track and
 --                               -- place. A new track calls each of dance.onTrack (key); every tick each of dance.onClock
@@ -69,12 +73,16 @@
 -- source), beat (ClubBeat: follow, isPeak, isMajor), seekJump (Kit.ClubLife.Client.SeekJump), the stint's: eventOn, hold,
 -- setAction and animate (NpcBody's), freeSpot (npc, near?) (ClubLifeSpots.freeSpotBy), release (Claims.release), facing
 -- (ClubLifeSpots.facingToward), walkBack (NpcWalk.walkBack), spawn (task.spawn), warn (the venue's warner), and the throw's:
--- faces (the point its crowd faces, the floor's centre), throwFrom, aim (Vector3.new).
+-- faces (the point its crowd faces, the floor's centre), throwFrom, aim (Vector3.new); the clients' play (optional): anim
+-- (DanceCrowd.Anim, ClubAnim.anim's), shot (npc, rec) (the Shot slot plays rec, the body marked with the venue) and
+-- stopShot (npc).
 -- Mirror of studio/club/VenueDance.luau in the project folder.
 local ClubCrowdThrow = require("./ClubCrowdThrow")
 local ClubLifeNames = require("./ClubLifeNames")
 local DanceCrowd = require("./DanceCrowd")
 local DanceStint = require("./DanceStint")
+local DanceRecord = require("./DanceRecord")
+local ClubAnim = require("./ClubAnim")
 
 local VenueDance = {}
 
@@ -130,6 +138,9 @@ export type Opts = {
 	faces: Vector3,
 	throwFrom: (model: Model, aim: Vector3) -> boolean,
 	aim: (x: number, y: number, z: number) -> Vector3,
+	anim: DanceCrowd.Anim?,
+	shot: ((npc: Npc, rec: DanceCrowd.Record) -> ())?,
+	stopShot: ((npc: Npc) -> ())?,
 }
 export type StartOpts = {
 	D: Deps,
@@ -159,7 +170,7 @@ export type Dance = {
 	throwOnDrop: (payload: unknown) -> (),
 	enlist: (npc: Npc) -> (),
 	perform: (npc: Npc, name: string) -> (),
-	dropMove: (npc: Npc, track: AnimationTrack, name: string, onPlay: (() -> ())?) -> (),
+	dropMove: (npc: Npc, track: AnimationTrack, name: string, onPlay: ((at: number?) -> ())?) -> (),
 	music: (tick: (callback: (now: number) -> ()) -> () -> ()) -> () -> (),
 	onTrack: { (key: string) -> () },
 	onDrop: { () -> () },
@@ -267,7 +278,7 @@ function VenueDance.new(o: Opts): Dance
 	}
 
 	-- plays a one-shot at the rate now, into (track seconds of playback) seconds in when given, then calls onPlay
-	local function playShot(track: AnimationTrack, name: string, into: number?, onPlay: (() -> ())?)
+	local function playShot(track: AnimationTrack, name: string, into: number?, onPlay: ((at: number?) -> ())?)
 		local rate = djs:rate(name)
 		track:Play(C.Fade)
 		track:AdjustSpeed(rate)
@@ -277,6 +288,45 @@ function VenueDance.new(o: Opts): Dance
 		if onPlay ~= nil then
 			onPlay()
 		end
+	end
+
+	-- the clients' play: the drop move published at once, its start checked for a walk since (dropMove's header)
+	local function clientDrop(anim: DanceCrowd.Anim, npc: Npc, name: string, onPlay: ((at: number?) -> ())?)
+		local id = anim.id(name)
+		local shot, stopShot = o.shot, o.stopShot
+		if id == nil or shot == nil or stopShot == nil then
+			return
+		end
+		local drop = lastDrop
+		local _, songSeconds, speed = djs.env.music()
+		local now = anim.serverNow()
+		local at = now
+		local spec: DanceRecord.Spec = {
+			id = id,
+			name = name,
+			clock = anim.clock.Server,
+			now = now,
+			position = 0,
+			rate = djs:rate(name),
+			looped = false,
+			priority = anim.shotPriority,
+			fade = C.Fade,
+		}
+		if drop ~= nil and songSeconds ~= nil then
+			local begins = drop.time + o.lag(C, drop.track, drop.time, npc.name)
+			local scale = if speed ~= nil and speed > 0 then speed else 1
+			at = now + (begins - songSeconds) / scale
+			spec.clock, spec.track, spec.now, spec.speed = anim.clock.Music, drop.track, begins, speed
+		end
+		shot(npc, DanceRecord.make(spec))
+		local mine = npc.walks
+		o.delay(math.max(at - now, 0), function()
+			if npc.walks ~= mine then
+				stopShot(npc)
+			elseif onPlay ~= nil then
+				onPlay(at)
+			end
+		end)
 	end
 
 	-- one tick's beat events on track key
@@ -333,7 +383,12 @@ function VenueDance.new(o: Opts): Dance
 		perform = function(npc: Npc, name: string)
 			djs:perform(npc, name)
 		end,
-		dropMove = function(npc: Npc, track: AnimationTrack, name: string, onPlay: (() -> ())?)
+		dropMove = function(npc: Npc, track: AnimationTrack, name: string, onPlay: ((at: number?) -> ())?)
+			local anim = o.anim
+			if anim ~= nil and anim.on() then
+				clientDrop(anim, npc, name, onPlay)
+				return
+			end
 			local drop = lastDrop
 			local _, _, seconds = djs:music()
 			if onAir ~= nil then
@@ -519,6 +574,13 @@ function VenueDance.start(s: StartOpts): Dance
 		faces = s.faces,
 		throwFrom = s.throwFrom,
 		aim = Vector3.new,
+		anim = ClubAnim.anim(C),
+		shot = function(npc: Npc, rec: DanceCrowd.Record)
+			ClubAnim.play(npc, venue.id, ClubAnim.names().Slot.Shot, rec)
+		end,
+		stopShot = function(npc: Npc)
+			ClubAnim.stop(npc, ClubAnim.names().Slot.Shot, C.Fade)
+		end,
 	})
 	table.insert(s.connections, signal.Event:Connect(dance.throwOnDrop))
 	-- the controllers follow the same source as the music tick

@@ -132,9 +132,10 @@ local function djAdapters(st: Stage): VenueDjs.Adapters<Look, Npc>
 				end
 				if track ~= false then
 					-- VenueDjs plays this on its hype DJs alone; a hold since the drop silences a line waiting for its lag
-					st.dance.dropMove(npc, track, moveName, function()
+					-- at: the server time the move starts (the clients' play stamps the line with it; nil: now)
+					st.dance.dropMove(npc, track, moveName, function(at: number?)
 						if speak and not st.held then
-							Speech.hype(st, npc, st.hypeAction)
+							Speech.hype(st, npc, st.hypeAction, at)
 						end
 					end)
 				end
