@@ -376,7 +376,12 @@ local function drive(
 	return aFwd
 end
 
-function SkyCarFlight.classify(speed: number, height: number, wasLanded: boolean, cfg: Config): (boolean, boolean, boolean)
+function SkyCarFlight.classify(
+	speed: number,
+	height: number,
+	wasLanded: boolean,
+	cfg: Config
+): (boolean, boolean, boolean)
 	local stopped = speed <= cfg.StillSpeed
 	-- once landed it stays landed until it rises past a bob over LandHeight, so a hover at the line fires one touchdown
 	local landed = stopped and height <= cfg.LandHeight + (if wasLanded then 2 * cfg.BobHeight else 0)

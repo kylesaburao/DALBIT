@@ -79,7 +79,16 @@ local function look(state: SkyCarTypes.CarState, flown: Flown?, now: number): Lo
 	for i = 1, C.Nozzles do
 		axes[i], ranges[i] = LOOK, 1
 	end
-	return { state = state, motion = nil, seated = { [1] = 0 }, near = false, axes = axes, ranges = ranges, now = now, flown = flown }
+	return {
+		state = state,
+		motion = nil,
+		seated = { [1] = 0 },
+		near = false,
+		axes = axes,
+		ranges = ranges,
+		now = now,
+		flown = flown,
+	}
 end
 
 -- ---------------------------------------------------------------- the reading
@@ -103,8 +112,8 @@ test("the reading's flags are the pilot's own readout's", function()
 	check(low and stopped and landed, "a still car at LandHeight has landed")
 	low, stopped, landed = SkyCarFlight.classify(0, F.LandHeight + F.BobHeight, false, F)
 	check(low and stopped and not landed, "just over LandHeight it has not landed, but is low")
-	_, _, landed = SkyCarFlight.classify(0, F.LandHeight + F.BobHeight, true, F)
-	check(landed, "once landed it stays landed within a bob")
+	local _, _, held = SkyCarFlight.classify(0, F.LandHeight + F.BobHeight, true, F)
+	check(held, "once landed it stays landed within a bob")
 	low = SkyCarFlight.classify(0, F.ExitDrop + 1, false, F)
 	check(not low, "past ExitDrop it is not low")
 end)
@@ -163,21 +172,27 @@ test("the glow rises with speed and idles landed; the leading thruster stays idl
 	end
 end)
 
+-- one State attribute under a piloted car: no hover, and every level the reading's
+local function ignoresState(state: SkyCarTypes.CarState, f: Flown)
+	local L = SkyCarPose.settled(look(state, nil, 0), C)
+	local t = 0
+	while t < C.SinkTime + DT do
+		t += DT
+		SkyCarPose.step(L, look(state, f, t), C)
+		near(L.hover, 0, "no hover while piloted, " .. state)
+	end
+	local ref = SkyCarPose.settled(look(State.Landed, f, 0), C)
+	near(L.doorOpen, ref.doorOpen, "doors by the reading, " .. state)
+	near(L.legsUp, ref.legsUp, "legs by the reading, " .. state)
+	near(L.glow, ref.glow, "glow by the reading, " .. state)
+end
+
 test("a piloted car never hovers and ignores its State attribute", function()
 	local f = reading(vel(0, 0, -F.StillSpeed * 4), HIGH)
-	for _, state in { State.Boarding, State.Flying, State.Landed, State.Docked } do
-		local L = SkyCarPose.settled(look(state, nil, 0), C)
-		local t = 0
-		while t < C.SinkTime + DT do
-			t += DT
-			SkyCarPose.step(L, look(state, f, t), C)
-			near(L.hover, 0, "no hover while piloted, " .. state)
-		end
-		local ref = SkyCarPose.settled(look(State.Landed, f, 0), C)
-		near(L.doorOpen, ref.doorOpen, "doors by the reading, " .. state)
-		near(L.legsUp, ref.legsUp, "legs by the reading, " .. state)
-		near(L.glow, ref.glow, "glow by the reading, " .. state)
-	end
+	ignoresState(State.Boarding, f)
+	ignoresState(State.Flying, f)
+	ignoresState(State.Landed, f)
+	ignoresState(State.Docked, f)
 end)
 
 test("letting go moves no level in a jump", function()
