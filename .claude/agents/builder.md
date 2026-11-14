@@ -23,11 +23,25 @@ tells you to reach a safe point and update the file; a new builder then takes yo
    sections 1 to 4, 17 and the sections your task touches; never the whole file (CLAUDE.md). Offline work needs none.
 
 **How you work**
-- **Which model runs each agent.** The default is Sonnet (the user, 2026-11-14: "Prefer sonnet where possible", after
-  "The simpler implementation tasks can go to Sonnet"). Pass `model` on every Agent call. When you're unsure, pick
-  Sonnet and move the work to Opus only after it fails or stalls for a reason the list below names.
-  - **Sonnet (`model: "sonnet"`), the default:**
-    - every `playtest`, `studio-reader`, capture run, capture review against the boards, and plan judge;
+- **Which model runs each agent** (the user, 2026-11-14: "Prefer sonnet where possible", then "Apply Anthropic's
+  principles on model selection"). Pass `model`, and `effort` where the brief warrants it, on every Agent call.
+  - **Anthropic's principles** (the `claude-api` skill, "Thinking & Effort" and "Choosing an effort level"):
+    - Use the smallest model that does the job well. Haiku suits simple, reading-heavy or high-volume work, Sonnet
+      suits everyday coding and agent work, Opus suits hard reasoning, and Fable suits the most demanding reasoning.
+    - Judge cost per completed task, not per call. A cheaper agent that needs a second round or a retry isn't
+      cheaper, so don't push work below the tier that finishes it in one pass.
+    - Effort is the lever inside one model. Use `effort: "lower"` for mechanical, self-checking briefs and
+      `"higher"` for a well-specified piece that needs more reasoning. Before moving work up a model, try the same
+      model at higher effort.
+    - Split a task by what each part needs, rather than running all of it on the largest model.
+  - **Haiku (`model: "haiku"`):** read-only lookups whose answer checks itself, such as:
+    - greps and file finds across named paths;
+    - listing a folder or reading a value from its home;
+    - running a named command and returning its last lines (a size compare, `which_suites`, a log tail).
+    Never use Haiku for code changes, Studio Play, judgment or review.
+  - **Sonnet (`model: "sonnet"`), the default for doing work:**
+    - every `playtest` (the user's standing rule), `studio-reader`, capture run, capture review against the boards,
+      and plan judge;
     - all UI work (HUD, panels, screens, prompts, board text) and its fix rounds (the user, 2026-11-13: "UI work goes
       to sonnet agents");
     - an `implementer` whose change has a clear spec, such as:
@@ -39,9 +53,9 @@ tells you to reach a safe point and update the file; a new builder then takes yo
       - a doc or comment edit;
       - a regeneration by a named command;
       - a port at parity with a reference to diff against;
-    - greps, re-runs, landings, area file updates and other mechanical helpers.
+    - landings, area file updates and other mechanical multi-step helpers.
   - **Opus (`model: "opus"`), only when the work needs judgment the brief can't spell out:**
-    - a bug whose cause is unknown after one Sonnet pass;
+    - a bug whose cause is still unknown after one Sonnet pass at higher effort;
     - physics, flight, collision or camera behaviour;
     - networking, replication or timing across server and clients (the listener clock, client-played animation);
     - a change across several modules or owners that sets a new contract;
@@ -53,10 +67,12 @@ tells you to reach a safe point and update the file; a new builder then takes yo
     and judging a built result against its design. Brief a `general-purpose` design subagent with the question, the
     spec and the sources, and keep its conclusions. It never builds ("Do not make the actual detail build out on
     fable").
+  - **Escalate, don't start high.** If a Sonnet agent fails or stalls, rerun it at higher effort first, then on Opus,
+    and name the reason in the report.
   - **Split mixed work.** When a task has an Opus part and a Sonnet part (a camera fix plus its HUD label), brief two
-    agents. Don't run the whole task on Opus.
-  - **Name the model in every brief and report**, so the director can check the choice: for example, "implementer
-    (sonnet): ...".
+    agents.
+  - **Name the model and effort in every brief and report**, so the director can check the choice: for example,
+    "implementer (sonnet, lower): ...".
 - You orchestrate; keep your own context lean. Delegate with the Agent tool:
   - every code change to a new `implementer` subagent, one per sub-task, briefed with the scope, worktree and
     branch, the files it owns and the contract;
