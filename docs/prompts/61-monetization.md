@@ -1411,3 +1411,10 @@ waveforms with a phase meter)".
 223. **Where items 213 to 216's controls go:** "MORE sub-page (Rec)". The size picker, the jump arrows and BRAKE sit on
      the deck face. Brake length, KEY, HALVE, DOUBLE and QUANTIZE go on a MORE page each deck flips to. Touch targets
      stay at the house minimum.
+224. **Item 221's dancers** (mb2 found the server animates them and the tracks replicate, so no client can delay them
+     alone): "Rebuild NPC animation system, but for next Claude session (not this one). Leave them as-is in the
+     interim." For now the NPC dancers and the server-run crowd moments stay on server time, 0.2 s ahead of a
+     listener's audio; the lights, lasers, rig and HUD already follow the listener clock. A later session rebuilds NPC
+     animation so each client plays the tracks on its own clock (the server publishes each dancer's dance, start stamp
+     and speed, and steers no played track), across NpcBody, DanceCrowd, VenueDance, ClubLifeDancer, ClubLifeMusic,
+     ClubLifeDj, VenueStageSwaps and DanceBounce.

@@ -75,6 +75,10 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
 
 ## Queued (not yet briefed)
 
+- **NPC animation on each client's clock** (the user, 2026-11-14: "Rebuild NPC animation system, but for next Claude
+  session (not this one)"). The club dancers and server crowd moments follow the 0.2 s listener buffer: each client
+  plays the NPC tracks on its own ListenerClock from the server's published dance, start stamp and speed. Spec and
+  file list: brief 61 items 221 and 224. Start it in the next session.
 - **Moving lifts where the lift is exposed** (the user, 2026-11-13). Lifts come in two kinds: teleporting (the
   enclosed towers' lifts, as now) and moving. An exposed glass lift, such as the park lift on GUST's sky floor (151 to
   2,001, brief 66 21.2), really travels its shaft with the rider aboard, because a teleport there is jarring and obvious.
