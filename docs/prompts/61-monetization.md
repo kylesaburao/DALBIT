@@ -1471,3 +1471,10 @@ waveforms with a phase meter)".
      530 ms, mostly from the loudness averages) is measured on the same tracks before and after, and the report gives
      both numbers. Finer bins remove the quantisation part of the lag; if the averaging windows still dominate, the
      report says so with the numbers.
+     *Before numbers (mb2, offline probe over the band logs, 2026-11-14):* on the precomputed show path the smoothed
+     energy crosses a step a median 179 ms before the music's onset (n 206); drop cues sit 16 ms early (n 122). The
+     analysis leads the music rather than trailing it, so the delay the user notices is in the live path (fixture
+     easing, the playback clock, a reader on server time instead of the 0.2 s listener clock of item 220). The
+     530 ms line was the retired live detector (ROADMAP). *Decision (recommended option, taken under the session b9
+     rule):* the short TestPlace Play adds a live lag read in ECLIPSE, the light-event time against the listener's
+     AudioPlayer TimePosition, before and after the regen; any cue or clock fix waits for that number.
