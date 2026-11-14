@@ -21,9 +21,9 @@
 --   no state of it changes the panel's width or height (R7); the words start again when the panel goes.
 --   The place: the lift HUD's slot by SkyCarHudLayout.place in this ScreenGui (inside the safe area, under the
 --   topbar's inset, Kit.Lifts.Hud.DisplayOrder: the lift HUD's), laid out again when the GUI's size, the camera, the
---   Studio screen override (HudViewport) or the chat's box changes. On a desktop the chat's box is TextChatService's
---   ChatWindowConfiguration and ChatInputBarConfiguration (LeftStackRules.chatBox, read whether chat is open or not);
---   its deepest bottom since the GUI last changed size stands, so opening chat never moves the panel (R8).
+--   Studio screen override (HudViewport) or the chat's box changes. On a desktop the chat's box is SkyCarChatBox's
+--   (read whether chat is open or not; its deepest bottom since the GUI last changed size stands, so opening chat never
+--   moves the panel, R8).
 --   The presses: a Button's press, or the ride's one action by key (R3): the RIDE prompt's KeyboardKeyCode and
 --   GamepadKeyCode (Roblox's own, which the server's prompt keeps: SkyCarRiders sets neither), bound with
 --   ContextActionService at High priority and sunk while a ride's panel shows. A new action ignores every press for
@@ -37,7 +37,6 @@
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
-local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 
 local Fusion = require("../Packages/Fusion")
@@ -50,46 +49,33 @@ local HudText = require("../DalbitPlayer/HudText")
 local HudType = require("../DalbitPlayer/HudType")
 local HudTypeRules = require("../DalbitPlayer/HudTypeRules")
 local HudViewport = require("../DalbitPlayer/HudViewport")
-local LeftStackRules = require("../DalbitPlayer/LeftStackRules")
 local LiftHudLayout = require("../DalbitLifts/LiftHudLayout")
 local MoonGlass = require("../DalbitPlayer/MoonGlass")
 local PlayerNames = require("../DalbitPlayer/PlayerNames")
 local SettingsRules = require("../DalbitPlayer/SettingsRules")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
+local SkyCarChatBox = require("./SkyCarChatBox")
 local SkyCarHudLayout = require("./SkyCarHudLayout")
 local SkyCarHudModel = require("./SkyCarHudModel")
 local SkyCarHudPanel = require("./SkyCarHudPanel")
 local SkyCarHudState = require("./SkyCarHudState")
 local SkyCarHudView = require("./SkyCarHudView")
+local SkyCarInputKind = require("./SkyCarInputKind")
 
 local peek = Fusion.peek
 local D = Kit.Display
 local WORDS, HUD = Kit.SkyCar.Words, Kit.SkyCar.Hud
 local SPEC = SkyCarHudLayout.spec(D, Kit.Lifts.Hud)
 local Kind, Verb = SkyCarHudView.Kind, SkyCarHudView.Verb
-local Input = HousePromptRules.Input
 local Role, BState, Tier = HudNames.Role, HudNames.ButtonState, HudNames.Tier
 local NAME = table.freeze({
 	Gui = "DalbitSkyCarHud",
 	Fader = "Fader", -- the CanvasGroup the panel fades in
 	Action = "DalbitSkyCarHudAction", -- the ContextActionService action of the ride's one key
-	Window = "ChatWindowConfiguration",
-	Bar = "ChatInputBarConfiguration",
 })
-local PROP = table.freeze({ AbsoluteSize = "AbsoluteSize", AbsolutePosition = "AbsolutePosition" })
+local PROP = table.freeze({ AbsoluteSize = "AbsoluteSize" })
 local SIZE_SUFFIX = "TextSize" -- a text size's px: Kit.Display's <Size>TextSize
-local PAD: { [Enum.UserInputType]: boolean } = {
-	[Enum.UserInputType.Gamepad1] = true,
-	[Enum.UserInputType.Gamepad2] = true,
-	[Enum.UserInputType.Gamepad3] = true,
-	[Enum.UserInputType.Gamepad4] = true,
-	[Enum.UserInputType.Gamepad5] = true,
-	[Enum.UserInputType.Gamepad6] = true,
-	[Enum.UserInputType.Gamepad7] = true,
-	[Enum.UserInputType.Gamepad8] = true,
-}
-
 local player = Players.LocalPlayer
 local model = SkyCarHudState.model
 local life = Scope.new()
@@ -131,13 +117,6 @@ local function sizeNow(): SkyCarHudLayout.Size
 	return SkyCarHudLayout.size(texts, ride.picks, measure, PX, SPEC)
 end
 
-local function lastInput(kind: Enum.UserInputType): HousePromptRules.Input
-	if PAD[kind] == true then
-		return Input.Gamepad
-	end
-	return if HudViewport.touch(kind == Enum.UserInputType.Touch) then Input.Touch else Input.Keyboard
-end
-
 -- the key cap for the last input: the key on a keyboard, the button on a gamepad, none on touch
 local function capOf(inputNow: HousePromptRules.Input): string?
 	local text, isKey = HousePromptRules.cap(inputNow, KEYBOARD.Name, GAMEPAD.Name, Kit.Player.PromptTapWord)
@@ -153,7 +132,7 @@ local hudScale = scope:Value(SettingsRules.scale(HudViewport.height(D.ReferenceH
 local position = scope:Value(UDim2.new()) -- the panel's box: its place ...
 local panelBox = scope:Value(UDim2.new()) -- ... and its size, its edge line included
 local inset = scope:Value(UDim2.new()) -- the glass sheet's place in it: the edge line's width in
-local firstCap: string? = capOf(lastInput(UserInputService:GetLastInputType()))
+local firstCap: string? = capOf(SkyCarInputKind.of(UserInputService:GetLastInputType()))
 local cap = scope:Value(firstCap)
 local pending = scope:Value(nil :: number?)
 
@@ -267,42 +246,20 @@ local gui = scope:New("ScreenGui")({
 }) :: ScreenGui
 HudViewport.confine(gui)
 
-local chatDeepest: number? = nil -- the chat box's deepest bottom since the GUI last changed size, GUI px
-
--- a chat configuration's box in px from `origin` (the GUI's AbsolutePosition)
-local function boxOf(p: Vector2, s: Vector2, origin: Vector2): LeftStackRules.Box
-	return { x = p.X - origin.X, y = p.Y - origin.Y, w = s.X, h = s.Y }
-end
-
-local function chatBottom(): number?
-	local window = TextChatService:FindFirstChildOfClass(NAME.Window)
-	local bar = TextChatService:FindFirstChildOfClass(NAME.Bar)
-	if window == nil or bar == nil or not window:IsA(NAME.Window) or not bar:IsA(NAME.Bar) then
-		return chatDeepest
-	end
-	local w, b = window :: ChatWindowConfiguration, bar :: ChatInputBarConfiguration
-	local origin = gui.AbsolutePosition
-	-- whether chat is open or not (R8): the collapsed state is read as open
-	local box = LeftStackRules.chatBox(
-		boxOf(w.AbsolutePosition, w.AbsoluteSize, origin),
-		boxOf(b.AbsolutePosition, b.AbsoluteSize, origin),
-		w.Enabled,
-		true
-	)
-	if box ~= nil then
-		local bottom = box.y + box.h
-		chatDeepest = if chatDeepest ~= nil then math.max(chatDeepest, bottom) else bottom
-	end
-	return chatDeepest
-end
+local chat = SkyCarChatBox.new(gui)
 
 local function place()
 	local area = HudViewport.area(gui)
 	local viewH = HudViewport.height(D.ReferenceHeight)
 	local touch = HudViewport.touch(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 	local sz = peek(size)
-	local screen: SkyCarHudLayout.Screen =
-		{ viewH = viewH, guiW = area.X, guiH = area.Y, touch = touch, chatBottom = if touch then nil else chatBottom() }
+	local screen: SkyCarHudLayout.Screen = {
+		viewH = viewH,
+		guiW = area.X,
+		guiH = area.Y,
+		touch = touch,
+		chatBottom = if touch then nil else chat.bottom(),
+	}
 	local at = SkyCarHudLayout.place(screen, sz.panelW, sz.panelH, SPEC, LiftHudLayout.panelSlot)
 	-- the fader is the panel's box; the glass sheet stands its edge line's width in from it: the line, drawn outside
 	-- the sheet, fills the inset, inside the fader's clip
@@ -452,7 +409,9 @@ local function focus(kind: string, was: string, held: boolean)
 		end
 		return
 	end
-	local arrives = kind == Kind.Pick and was ~= Kind.Pick and PAD[UserInputService:GetLastInputType()] == true
+	local arrives = kind == Kind.Pick
+		and was ~= Kind.Pick
+		and SkyCarInputKind.isPad(UserInputService:GetLastInputType())
 	if arrives or held then
 		task.defer(function()
 			-- a held focus stays where it is while it is in the front layer; it moves once the words have crossed
@@ -512,7 +471,7 @@ end)
 -- ---------------------------------------------------------------- the watches
 
 local function resized()
-	chatDeepest = nil
+	chat.reset()
 	place()
 end
 
@@ -524,30 +483,15 @@ for _, c in HudViewport.watchCamera(resized) do
 	life:add(c)
 end
 life:add(UserInputService.LastInputTypeChanged:Connect(function(kind: Enum.UserInputType)
-	local now = capOf(lastInput(kind))
+	local now = capOf(SkyCarInputKind.of(kind))
 	if now ~= peek(cap) then
 		cap:set(now)
 	end
 end))
 
--- the chat's boxes moving or growing
-local chatScope = life:add(Scope.new())
-local function watchChat()
-	chatScope:clean()
-	for _, name in { NAME.Window, NAME.Bar } do
-		local config = TextChatService:FindFirstChildOfClass(name)
-		if config ~= nil then
-			chatScope:add(config:GetPropertyChangedSignal(PROP.AbsoluteSize):Connect(place))
-			chatScope:add(config:GetPropertyChangedSignal(PROP.AbsolutePosition):Connect(place))
-		end
-	end
-	place()
-end
-life:add(TextChatService.ChildAdded:Connect(watchChat))
-life:add(TextChatService.ChildRemoved:Connect(watchChat))
-
 gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
-watchChat()
+-- the chat's boxes moving or growing
+life:add(chat.watch(place))
 onModel()
 
 life:add(script.Destroying:Connect(function()
