@@ -79,6 +79,7 @@ local MixPanelHeader = require("../DalbitMix/MixPanelHeader")
 local MixPanelLists = require("./MixPanelLists")
 local MixPanelMoveHold = require("./MixPanelMoveHold")
 local MixPanelPage = require("./MixPanelPage")
+local MixListHeaderRules = require("./MixListHeaderRules")
 local MixTrackList = require("../DalbitMix/MixTrackList")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
@@ -341,22 +342,26 @@ local function deckShown(id: string): boolean
 	local result = lastResult
 	return result ~= nil and result.elements[MixPanelNames.deck(id, DeckPart.Jog)] ~= nil
 end
+-- the one list close (the X, B, Esc): no deck list and no guest picker; it touches no deck state
+local function closeList()
+	local after = MixListHeaderRules.closed({ deck = listDeck, picker = pickerOpen })
+	listDeck = after.deck
+	pickerOpen = after.picker
+	relayout()
+end
 local panelHooks: MixPanelInput.PanelHooks = {
 	close = function()
 		if confirm.isOpen() then
 			confirm.back()
 			return
-		elseif listDeck ~= nil then
-			listDeck = nil
-		elseif pickerOpen then
-			pickerOpen = false
+		elseif listDeck ~= nil or pickerOpen then
+			closeList()
+			return
 		elseif page.closeShown(deckShown) then
 			return -- the TOOLS page closed (and the panel was laid out again): back on the face
 		else
 			edge.close()
-			return
 		end
-		relayout()
 	end,
 	toggle = function()
 		edge.toggle()
@@ -642,7 +647,7 @@ lists = MixPanelLists.new(scope, function(name: string, rowId: string)
 			relayout()
 		end
 	end
-end)
+end, closeList)
 
 local function waveSlotsKey(slots: MixPanelView.Slots): string
 	local parts: { string } = {}

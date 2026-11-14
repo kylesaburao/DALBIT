@@ -2,14 +2,14 @@
 -- MixPanelLists: the contents of the DJ panel's two scrolling lists, the deck's LOAD list and the INVITE B2B guest picker, drawn
 -- into the Overlay frames MixPanelLayout places (brief 61 items 93 and 133; the States board) on their Opaque plate. Roblox glue over
 -- plain data: the rows are MixTrackList's or the guest names; a press goes to onPick(listName, rowId). A header row (title left on
--- the VALUE tier, note right) sits over a ScrollingFrame of rows (title over detail), each at least MixConfig.Input.TouchTarget
+-- the VALUE tier, then the note, then the round close X at the row's right end, MixListHeaderRules' boxes) sits over a ScrollingFrame of rows (title over detail), each at least MixConfig.Input.TouchTarget
 -- tall; a list with no rows shows its empty words. A row is the house ListRow's pick row in paint (HudListRules.look): plain at
 -- rest, the Led tint under the pointer and on a press, no ring (a ring means selected); its gamepad focus ring is drawn inside
 -- its edge (HudChips.focus), and the scroll bar keeps its own width at the rows' right (VerticalScrollBarInset), so nothing of a
 -- row is clipped by the list's edges or hidden under the bar. A row's title is cut to whole words to its row (HudTypeRules.cut,
 -- widths HudFontMetrics' at the panel's scale). Rows are rebuilt only when what they say changes. Every connection and instance
 -- is the scope's.
---   MixPanelLists.new(scope, onPick) -> Lists
+--   MixPanelLists.new(scope, onPick, onClose) -> Lists   onClose(): the X was pressed (the panel's one list close)
 --     lists.render(name, frame, spec, scale)   draws spec in frame (the layout element `name`) at the panel's scale; frame nil: nothing
 --     lists.firstRow(name) -> GuiObject?       the first row, for the gamepad's selection
 -- Types: Item, Spec, Lists.
@@ -17,18 +17,21 @@
 local ButtonRoles = require("./ButtonRoles")
 local HudChips = require("./HudChips")
 local HudFontMetrics = require("./HudFontMetrics")
+local HudIcons = require("./HudIcons")
 local HudListRules = require("./HudListRules")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local HudTypeRules = require("./HudTypeRules")
 local MixConfig = require("../DalbitMix/MixConfig")
+local MixListHeaderRules = require("./MixListHeaderRules")
 local Scope = require("../DalbitShared/Scope")
 
 local Name = HudLook.Name
 local CLEAR = 1
 local HEADER = "Header"
 local NOTE = "Note"
+local CLOSE = "Close"
 local SCROLL = "Rows"
 local EMPTY = "Empty"
 local TITLE = "Title"
@@ -65,7 +68,7 @@ local function label(parent: Instance, name: string, role: string, align: Enum.T
 	return text
 end
 
-local function ensureParts(frame: GuiObject)
+local function ensureParts(frame: GuiObject, onClose: () -> ())
 	if frame:FindFirstChild(SCROLL) ~= nil then
 		return
 	end
@@ -74,6 +77,9 @@ local function ensureParts(frame: GuiObject)
 	header.Name = HEADER
 	header.TextXAlignment = Enum.TextXAlignment.Left
 	label(frame, NOTE, HudText.Role.Secondary, Enum.TextXAlignment.Right)
+	local close =
+		HudChips.chip(frame, { kind = HudNames.ChipKind.Square, icon = HudIcons.Name.cross, onActivated = onClose })
+	close.root.Name = CLOSE
 	label(frame, EMPTY, HudText.Role.Secondary, Enum.TextXAlignment.Left)
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = SCROLL
@@ -95,18 +101,21 @@ local function placeParts(frame: GuiObject, scale: number, note: string)
 	local pad = HudLook.number(Name.RowGap) * scale
 	local rowH = MixConfig.Input.TouchTarget * scale
 	local inner = frame.AbsoluteSize.X - 2 * pad
-	-- the header row: the note's box at the right, its own width, and the title's box in the rest, so the two never share a box
+	-- the header row (MixListHeaderRules): the close X at the right end, the note's own-width box left of it, the title's in the rest
 	local px = HudLook.number(HudText.Size.Label .. SIZE_SUFFIX)
 	local noteW =
 		math.min(inner, HudTypeRules.box(HudText.upper(note), px, HudTypeRules.atScale(HudFontMetrics.width, scale)))
-	local headerW = math.max(0, inner - noteW - pad)
+	local boxes = MixListHeaderRules.header(inner, pad, rowH, noteW)
 	local header = frame:FindFirstChild(HEADER) :: TextLabel
-	header.Position = UDim2.fromOffset(pad, pad)
-	header.Size = UDim2.fromOffset(headerW, rowH)
+	header.Position = UDim2.fromOffset(pad + boxes.title.x, pad)
+	header.Size = UDim2.fromOffset(boxes.title.w, rowH)
 	HudText.scale(header, scale)
 	local noteLabel = frame:FindFirstChild(NOTE) :: TextLabel
-	noteLabel.Position = UDim2.fromOffset(pad + inner - noteW, pad)
-	noteLabel.Size = UDim2.fromOffset(noteW, rowH)
+	noteLabel.Position = UDim2.fromOffset(pad + boxes.note.x, pad)
+	noteLabel.Size = UDim2.fromOffset(boxes.note.w, rowH)
+	local close = frame:FindFirstChild(CLOSE) :: TextButton
+	close.Position = UDim2.fromOffset(pad + boxes.close.x, pad)
+	close.Size = UDim2.fromOffset(boxes.close.w, rowH)
 	HudText.scale(noteLabel, scale)
 	local empty = frame:FindFirstChild(EMPTY) :: TextLabel
 	empty.Position = UDim2.fromOffset(pad, pad + rowH)
@@ -174,7 +183,7 @@ local function newRow(
 	end))
 end
 
-function MixPanelLists.new(scope: Scope.Scope, onPick: (string, string) -> ()): Lists
+function MixPanelLists.new(scope: Scope.Scope, onPick: (string, string) -> (), onClose: () -> ()): Lists
 	local widgets: { [string]: Widget } = {}
 
 	local function widgetFor(name: string, frame: GuiObject): Widget
@@ -204,7 +213,7 @@ function MixPanelLists.new(scope: Scope.Scope, onPick: (string, string) -> ()): 
 		end
 		widget.signature = signature
 		widget.rows:clean()
-		ensureParts(frame)
+		ensureParts(frame, onClose)
 		placeParts(frame, scale, spec.note)
 		HudText.text(frame:FindFirstChild(HEADER) :: TextLabel, spec.header)
 		HudText.text(frame:FindFirstChild(NOTE) :: TextLabel, spec.note)
