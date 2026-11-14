@@ -18637,6 +18637,53 @@ do
 			Go = 0.5, -- RIDE NOW
 			Skip = 1, -- SKIP
 		}),
+		-- the player-flown car's flight (brief 69; SkyCarFlight, the pilot's client): every number its pure step reads.
+		-- The cruise speed is the fleet's own (answer 12), derived at server start from the fleet's routes
+		-- (SkyCarFlight.cruise) and published with the limits (SkyCarLimits); the rest are sky-car-69-flight's choices
+		Flight = table.freeze({
+			Boost = 2, -- the run key's (BOOST's) share of the cruise speed: "roughly doubles it" (answer 12)
+			Accel = 12, -- studs/s/s the car speeds up toward the stick's speed
+			Brake = 18, -- studs/s/s it slows toward a lower speed, hands off included (answer 30: it slows to a stop)
+			Climb = 16, -- studs/s up or down while UP or DOWN is held (BOOST scales it too)
+			ClimbAccel = 24, -- studs/s/s the climb rate swings toward its target
+			TurnRate = 60, -- degrees/s of yaw at a full turn input
+			TurnEase = 0.25, -- seconds: the yaw rate's time constant toward the input's
+			LeanGain = 1.5, -- degrees of lean per stud/s/s of turning (lateral) acceleration (answer 3)
+			LeanMax = 15, -- the most lean, degrees
+			PitchGain = 0.5, -- degrees the nose dips per stud/s/s of forward acceleration (rises braking)
+			PitchMax = 6, -- the most pitch, degrees
+			BobHeight = 0.4, -- studs: the hover's gentle bob either side of its held height (answer 30)
+			BobPeriod = 4, -- seconds: one bob
+			HoldGain = 2, -- per second: how fast a hands-off car closes on its held height (and on a limit it crossed)
+			CeilingAbove = 100, -- studs above the tallest tower's top: the ceiling (answer 28: "just above")
+			EdgeBeyond = 200, -- studs past the built city's outermost footprint: the edge (answer 28)
+			LimitEase = 120, -- studs inside a limit over which the outward speed eases to a stop (answer 28)
+			-- gusts (answer 39): from GustFrom studs above the surface below, full by GustFull, scaled by the weather
+			-- (0 dry, 1 a full shower; a storm counts as full)
+			GustFrom = 150,
+			GustFull = 400,
+			GustSpeed = 3, -- studs/s of sideways push at full gust
+			GustRock = 3, -- degrees of rock at full gust
+			GustPeriod = 7, -- seconds: the gust's slow wave (a second wave runs at GustPeriod times the golden ratio)
+			-- bump and slow (answer 8): a sudden drop in speed of BumpKick studs/s against the commanded way is a hit
+			BumpKick = 8,
+			Bounce = 0.4, -- the share of the hit speed sent back out along the hit's normal
+			BumpSlow = 0.35, -- the speed share left just after a hit; it recovers over BumpRecover
+			BumpRecover = 1.5, -- seconds
+			BumpGap = 0.5, -- seconds after a hit before another counts (one jolt, one sound)
+			ExitDrop = 6, -- studs: the surface below within this is low enough to step out (answers 18, 46)
+			LandHeight = 1, -- studs: a still car this near the surface below has landed
+			-- studs above the surface below over which a descent eases, down to SettleSpeed studs/s, so the car settles
+			-- onto the ground rather than striking it (answer 14)
+			SettleEase = 10,
+			SettleSpeed = 0.5,
+			StillSpeed = 1, -- studs/s: slower than this the car is stopped (answer 13: boarding while stopped)
+			RoofAbove = 60, -- studs a landing surface stands over the street to count as a rooftop (answer 38's goal)
+			HeightProbe = 800, -- studs the height ray looks down; farther reads as this
+			TrafficBelow = 40, -- studs: below this height the glue looks for the street's cars (answer 15)
+			ForceAccel = 60, -- studs/s/s of drive force beyond gravity: the drive's MaxForce per unit of mass
+			AlignResponse = 25, -- the orientation drive's AlignOrientation.Responsiveness
+		}),
 		-- server glue (sky-car-server)
 		-- a car Model's name before its number, the n-th Home pad in SkyCarPads.homes' order (runtime.md "The cars")
 		CarName = "SkyCar",
