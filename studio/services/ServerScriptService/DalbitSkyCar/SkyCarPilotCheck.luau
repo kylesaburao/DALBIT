@@ -37,7 +37,19 @@ export type Flight = { ExitDrop: number, StillSpeed: number, RoofAbove: number }
 local VERB = SkyCarPilotNames.Verb
 -- the verbs by their own name: the request carries the names table's value, never the client's string
 local VERBS: { [string]: Verb } = {}
-for _, v in VERB do
+for _, v: Verb in
+	{
+		VERB.Summon,
+		VERB.SendAway,
+		VERB.Lock,
+		VERB.Unlock,
+		VERB.Exit,
+		VERB.Flew,
+		VERB.Touchdown,
+		VERB.Section,
+		VERB.Rows,
+	}
+do
 	VERBS[v] = v
 end
 table.freeze(VERBS)
@@ -77,7 +89,7 @@ local function carId(arg: unknown): (boolean, number?)
 end
 
 function SkyCarPilotCheck.request(verb: unknown, arg: unknown): (Request?, string?)
-	local known = if type(verb) == "string" then VERBS[verb] else nil
+	local known: Verb? = if type(verb) == "string" then VERBS[verb] else nil
 	if known == nil then
 		return nil, Refusal.Verb
 	end
@@ -92,7 +104,8 @@ function SkyCarPilotCheck.request(verb: unknown, arg: unknown): (Request?, strin
 	elseif arg ~= nil then
 		return nil, Refusal.Arg
 	end
-	return { verb = known }, nil
+	local request: Request = { verb = known }
+	return request, nil
 end
 
 function SkyCarPilotCheck.low(height: number, flight: Flight): boolean
@@ -115,8 +128,11 @@ function SkyCarPilotCheck.touchdown(claim: boolean, roof: boolean, low: boolean)
 end
 
 function SkyCarPilotCheck.reason(refusal: string): Reason
-	local reason = REASONS[refusal]
-	return if reason ~= nil then reason else R.NoCar
+	local reason: Reason? = REASONS[refusal]
+	if reason == nil then
+		return R.NoCar
+	end
+	return reason
 end
 
 return table.freeze(SkyCarPilotCheck)

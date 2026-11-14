@@ -21,8 +21,10 @@ type Effect = SkyCarPilots.Effect
 
 export type Fire = { event: SkyCarPilots.PilotEvent, ctx: SkyCarPilots.Ctx }
 
+local GOAL = SkyCarPilots.Goal
 local GOALS: { [string]: boolean } = {}
-for _, kind in SkyCarPilots.Goal do
+local kinds: { string } = { GOAL.FirstFlight :: string, GOAL.RooftopLanding :: string, GOAL.CarriedFive :: string }
+for _, kind in kinds do
 	GOALS[kind] = true
 end
 table.freeze(GOALS)

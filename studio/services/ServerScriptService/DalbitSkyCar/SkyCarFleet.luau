@@ -15,6 +15,14 @@
 --   fleet.hold(car, on)            an NPC trip's hold on a car: it counts as near and offers players no seat
 --   fleet.watch(fn) -> () -> ()    fn(car) after each of a car's state changes; the returned function stops it
 --   fleet.now() -> number          the server clock (workspace:GetServerTimeNow())
+--   fleet.release(car) -> Built    brief 69 item 5, a fleet car a player took: out of the fleet (its list, its tick and
+--                                  its machine), its RIDE prompts destroyed and its connections (car's own scope) cleaned,
+--                                  the fleet's attributes cleared (RELEASED: all but RestAt and State, which the player
+--                                  car's glue writes next); the Built handed to that glue
+--   fleet.replace(bay, pad) -> Car?   brief 69 item 6: a new fleet car for that Home pad, flying in from the sky point
+--                                  over it (SkyCarPilotPlace.skyPad, out along the pad's out) as a flight home
+--                                  (SkyCarCar.new arriving; seats locked until its touchdown docks it); nil, warned,
+--                                  for a pad that is no Home pad
 --   fleet.stop()                   every connection cleaned
 -- The outputs: StartCountdown and CancelCountdown set car.countdownEnds; LockSeats and UnlockSeats set car.locked, and
 -- SkyCarCar.guardSeats disables the free seats of a locked or held car; ReservePad and FreePad go through SkyCarPads on state.res, and a
@@ -61,6 +69,7 @@ local SkyCarRide = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarRide")
 local SkyCarTypes = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarTypes")
 local SkyCarBuild = require("./SkyCarBuild")
 local SkyCarCar = require("./SkyCarCar")
+local SkyCarPilotPlace = require("./SkyCarPilotPlace")
 local SkyCarRiders = require("./SkyCarRiders")
 local SkyCarSpots = require("./SkyCarSpots")
 local SkyCarSteering = require("./SkyCarSteering")
@@ -81,6 +90,8 @@ export type Fleet = {
 	watch: (fn: (car: Car) -> ()) -> () -> (),
 	now: () -> number,
 	stop: () -> (),
+	release: (car: Car) -> SkyCarBuild.Built,
+	replace: (bay: string, pad: string) -> Car?,
 }
 
 local C = Kit.SkyCar
@@ -90,6 +101,21 @@ local OUT = SkyCarMachine.Out
 local MODULE = "DalbitSkyCar.SkyCarFleet: "
 
 local say = SayOnce.new(warn)
+-- the attributes a released car loses: everything the fleet writes but its rest and state
+local RELEASED = table.freeze({
+	ATTR.Dest,
+	ATTR.DestName,
+	ATTR.AtName,
+	ATTR.CountdownEnds,
+	ATTR.Dests,
+	ATTR.HomeName,
+	ATTR.Near,
+	ATTR.From,
+	ATTR.To,
+	ATTR.FromClimb,
+	ATTR.ToClimb,
+	ATTR.Start,
+})
 
 local SkyCarFleet = {}
 
@@ -349,17 +375,76 @@ function SkyCarFleet.start(world: SkyCarWorld.World, deps: Deps): Fleet
 	end
 
 	local folder = SkyCarBuild.folder(workspace)
-	for i, home in world.homes do
-		local built = SkyCarBuild.car(folder, C.CarName .. tostring(i), world.template, SkyCarCar.padFrame(home))
-		local car = SkyCarCar.new(built, home, now())
-		setRest(car, home, home.out)
-		car.model:PivotTo(SkyCarCar.restFrame(home, car.hover, car.restLook))
+	-- each car's own connections' cleanup (its scope's clean), run when it leaves the fleet (release) or the fleet stops
+	local carCleans: { [Car]: () -> () } = {}
+	local function addCar(car: Car, home: Pad)
 		car.model:SetAttribute(ATTR.HomeName, world.bays[home.bay].name)
 		car.model:SetAttribute(ATTR.Near, false)
 		table.insert(state.cars, car)
 		state.byId[car.id] = car
 		publish(state, car)
-		riders.attach(car, scope)
+		local carScope = Scope.new()
+		carCleans[car] = function()
+			carScope:clean()
+		end
+		riders.attach(car, carScope)
+	end
+	for i, home in world.homes do
+		local built = SkyCarBuild.car(folder, C.CarName .. tostring(i), world.template, SkyCarCar.padFrame(home))
+		local car = SkyCarCar.new(built, home, now())
+		setRest(car, home, home.out)
+		car.model:PivotTo(SkyCarCar.restFrame(home, car.hover, car.restLook))
+		addCar(car, home)
+	end
+	scope:add(function()
+		for _, clean in carCleans do
+			clean()
+		end
+	end)
+
+	-- ---------------------------------------------------------------- brief 69: a car taken, a car to replace it
+	local carsMade = #world.homes
+	function fleet.release(car: Car): SkyCarBuild.Built
+		local i = table.find(state.cars, car)
+		if i ~= nil then
+			table.remove(state.cars, i)
+		end
+		state.byId[car.id] = nil
+		local clean = carCleans[car]
+		carCleans[car] = nil
+		if clean ~= nil then
+			clean()
+		end
+		for _, prompt in car.prompts do
+			prompt:Destroy()
+		end
+		table.clear(car.prompts)
+		for _, name in RELEASED do
+			car.model:SetAttribute(name, nil)
+		end
+		return { model = car.model, root = car.root, seats = car.seats, rideAts = car.rideAts }
+	end
+
+	function fleet.replace(bay: string, pad: string): Car?
+		local home: Pad? = nil
+		for _, h in world.homes do
+			if h.bay == bay and h.id == pad then
+				home = h
+			end
+		end
+		if home == nil then
+			say(bay .. pad, MODULE .. "no Home pad " .. pad .. " in bay " .. bay .. " to replace a taken car at")
+			return nil
+		end
+		carsMade += 1
+		local sky = SkyCarPilotPlace.skyPad(home.pos, home.out, C)
+		local made = SkyCarBuild.car(folder, C.CarName .. tostring(carsMade), world.template, SkyCarCar.padFrame(sky))
+		local car = SkyCarCar.new(made, home, now(), true)
+		setRest(car, sky, sky.out)
+		lockSeats(car, true)
+		depart(car, sky, home)
+		addCar(car, home)
+		return car
 	end
 
 	scope:add(Players.PlayerAdded:Connect(function(player: Player)
