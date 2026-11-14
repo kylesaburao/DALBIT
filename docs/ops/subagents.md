@@ -35,6 +35,8 @@ dispatches the work to subagents and keeps only their conclusions.
   regenerations, greps, snapshot checks, Studio reads, capture runs and other
   simple work go to Sonnet subagents.
 - **Play tests always run on a Sonnet subagent** (the user, 2026-10-30).
+- **UI work goes to Sonnet agents** (the user, 2026-11-13): HUD, panel and screen
+  work, its implementers included (`.claude/agents/builder.md`).
 - **Character looks**: a Sonnet subagent judges every NPC or uniform outfit
   against its intended look ([rules.md](rules.md)).
 - Work that needs judgment (design, crop inspection, reviewing captures,
