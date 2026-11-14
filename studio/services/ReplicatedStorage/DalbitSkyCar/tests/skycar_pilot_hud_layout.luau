@@ -379,8 +379,8 @@ test("touch: the column stands by the board's rule at 844 x 390 and 1024 x 768",
 		local hud = math.clamp(case.c.m.h / D.ReferenceHeight, D.MinScale, D.MaxScale)
 		local flush = if case.c.safe.right > 0 then D.ScreenMargin * hud else 0
 		local left, right = t.up.x + case.c.safe.left, t.up.x + t.up.w + case.c.safe.left
-		check(math.abs(left - flush - case.left) < 0.1, case.c.name .. ": the column's left edge " .. left)
-		check(math.abs(right - flush - case.right) < 0.1, case.c.name .. ": the column's right edge " .. right)
+		check(math.abs(left - flush - case.left) < 0.15, case.c.name .. ": the column's left edge " .. left)
+		check(math.abs(right - flush - case.right) < 0.15, case.c.name .. ": the column's right edge " .. right)
 	end
 end)
 

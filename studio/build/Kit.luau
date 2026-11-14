@@ -18870,6 +18870,13 @@ do
 			PanelWidth = 288,
 			-- the readout pill's divider rule (the boards' 22 percent Led) and the phone buttons' glass over the world
 			-- (the boards' 95 percent): Roblox transparency
+			-- the staff rows' columns and name line, px at ReferenceHeight (Staff 1 to 5): the plate's and the riders' columns
+			-- and the line of the pilot's name; a row's action is Kit.Display.RowActionWidth wide
+			Staff = table.freeze({
+				PlateWidth = 16 * Kit.Display.Unit,
+				RidersWidth = 11 * Kit.Display.Unit,
+				LineHeight = 5 * Kit.Display.Unit,
+			}),
 			DividerTransparency = 0.78,
 			FloatTransparency = 0.05,
 		}),

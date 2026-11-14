@@ -2,15 +2,15 @@
 -- The STAFF panel's SKY CARS rows as boxes (brief 69 item 60; the accepted board
 -- docs/ui-spec/player-sky-car/Staff.dc.html): pure Luau on measured widths, no Roblox API. On a desktop every row is one
 -- line, as that board draws it: the name at the left (the room that is left, cut short at its end when it is longer),
--- then the plate, the riders and the action in columns the same width on every row, right-aligned to the pane's edge.
+-- then the plate, the riders and the action in columns of the boards' fixed widths, right-aligned to the pane's edge.
 -- On a phone (the panel's phone mode) every row is stacked, as the phone board draws it: the name left and the plate
 -- and riders at the right on the first line, the action across the full width under them. One decision for the whole
 -- section, so a row's phase never changes its layout.
 --   SkyCarRowLayout.compute(m, pair) -> Row
---     m: Measure, the section's measures: phone (the panel's phone mode), width (the pane's content width), plate (the
---     widest plate's tag), riders (the widest riders text), single (the widest single action's chip: SEND AWAY or
---     SENT), half (the widest of NO and YES, a pair's chip), gap (between inline columns), tight (between stacked lines
---     and inside a pair), chip (a chip's height), line (a label line's height). `pair`: the row asks (NO | YES).
+--     m: Measure, the section's measures: phone (the panel's phone mode), width (the pane's content width), plate and
+--     riders (those columns' widths), action (the inline action column: SEND AWAY, or a pair of halves with `tight`
+--     between, or SENT), gap (between inline columns), tight (between stacked lines and inside a pair), chip (a chip's
+--     height), line (the name's line height). `pair`: the row asks (NO | YES).
 --     Row: stacked, height, and the boxes name, plate (its tag's column; the tag stands at its right), riders, and
 --     either action (a single) or pair (two, NO then YES), each x and y from the row's top left.
 -- Test: tests/skycarrowlayout.luau. ModuleScript at ReplicatedStorage.DalbitSky.SkyCarRowLayout. Mirror of
@@ -22,8 +22,7 @@ export type Measure = {
 	width: number,
 	plate: number,
 	riders: number,
-	single: number,
-	half: number,
+	action: number,
 	gap: number,
 	tight: number,
 	chip: number,
@@ -42,11 +41,6 @@ export type Row = {
 
 local HALF = 0.5
 
--- the action column's width inline: wide enough for a single action and for a pair, so a phase never moves a column
-local function actionWidth(m: Measure): number
-	return math.max(m.single, 2 * m.half + m.tight)
-end
-
 -- the rects of a pair across `w` from `x`, `y` down
 local function pairAt(x: number, y: number, w: number, m: Measure): { Rect }
 	local each = (w - m.tight) * HALF
@@ -55,7 +49,7 @@ end
 
 function SkyCarRowLayout.compute(m: Measure, pair: boolean): Row
 	if not m.phone then
-		local aw = actionWidth(m)
+		local aw = m.action
 		local ax = m.width - aw
 		local rx = ax - m.gap - m.riders
 		local px = rx - m.gap - m.plate

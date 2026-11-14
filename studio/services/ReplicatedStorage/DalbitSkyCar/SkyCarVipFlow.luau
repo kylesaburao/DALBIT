@@ -50,7 +50,7 @@ export type Row = {
 	failed: boolean,
 	press: Press?,
 }
-export type Show = { plate: string, first: Row, second: Row }
+export type Show = { plate: string, held: boolean, first: Row, second: Row }
 export type Cfg = {
 	words: { Summon: string, SendAway: string, GetVip: string, VipOnly: string, CarSentAway: string },
 	failed: { [string]: string },
@@ -249,7 +249,7 @@ function SkyCarVipFlow.show(flow: Flow, now: number): Show
 		local look: Look = if flow.phase == Phase.Sending then Look.Pending else Look.Rest
 		second = button(words.SendAway, Role.Secondary, look, Press.SendAway)
 	end
-	return { plate = plate, first = summon, second = second }
+	return { plate = plate, held = flow.plate ~= nil, first = summon, second = second }
 end
 
 return table.freeze(SkyCarVipFlow)

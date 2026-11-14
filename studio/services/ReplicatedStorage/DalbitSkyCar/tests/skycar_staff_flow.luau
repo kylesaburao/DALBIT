@@ -16,6 +16,7 @@ local W = SCREEN.Words
 local Phase, Press = SkyCarStaffFlow.Phase, SkyCarStaffFlow.Press
 local NOW = 500
 local HOLD = SCREEN.ResultHold
+local GUARD = Kit.Display.ConfirmGuard
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -42,6 +43,7 @@ local function flow(): SkyCarStaffFlow.Flow
 		seats = Kit.SkyCar.Seats,
 		hold = HOLD,
 		pending = Kit.SkyCar.Hud.PendingMax,
+		guard = Kit.Display.ConfirmGuard,
 	})
 end
 local PLATE = Kit.SkyCar.Pilot.Plates
@@ -50,6 +52,17 @@ local THREE = {
 	{ car = 2, plate = PLATE.Vip, pilot = "Dragonfly_Hanwoo_99x", riders = 5 },
 	{ car = 3, plate = PLATE.Staff, pilot = "Sora", riders = 0 },
 }
+
+test("a double press on SEND AWAY never lands on YES: YES takes no press inside the guard, then sends", function()
+	local f = flow()
+	SkyCarStaffFlow.rows(f, THREE, NOW)
+	SkyCarStaffFlow.press(f, Press.Send, 2, NOW)
+	-- fails if the second click of a double click sends another player's car away
+	check(SkyCarStaffFlow.press(f, Press.Yes, 2, NOW) == nil, "YES sent at once")
+	check(SkyCarStaffFlow.press(f, Press.Yes, 2, NOW + GUARD / 2) == nil, "YES sent inside the guard")
+	check(SkyCarStaffFlow.show(f).rows[2].phase == Phase.Confirm, "the pair went away on a guarded press")
+	check(SkyCarStaffFlow.press(f, Press.Yes, 2, NOW + GUARD) == 2, "YES didn't send after the guard")
+end)
 
 test("three cars out: a row each with the plate, the pilot and riders of the seats, SEND AWAY, the count", function()
 	local f = flow()
@@ -87,8 +100,8 @@ test(
 		local f = flow()
 		SkyCarStaffFlow.rows(f, THREE, NOW)
 		SkyCarStaffFlow.press(f, Press.Send, 2, NOW)
-		check(SkyCarStaffFlow.press(f, Press.Yes, 2, NOW) == 2, "YES didn't send car 2")
-		check(SkyCarStaffFlow.press(f, Press.Yes, 2, NOW) == nil, "a second YES")
+		check(SkyCarStaffFlow.press(f, Press.Yes, 2, NOW + GUARD) == 2, "YES didn't send car 2")
+		check(SkyCarStaffFlow.press(f, Press.Yes, 2, NOW + GUARD) == nil, "a second YES")
 		check(SkyCarStaffFlow.show(f).rows[2].phase == Phase.Sending, "not sending")
 		SkyCarStaffFlow.rows(f, { THREE[1], THREE[3] }, NOW + 2)
 		local s = SkyCarStaffFlow.show(f)
@@ -106,11 +119,11 @@ test("a pending send gives up at its limit, and a refusal returns the row to res
 	local f = flow()
 	SkyCarStaffFlow.rows(f, THREE, NOW)
 	SkyCarStaffFlow.press(f, Press.Send, 1, NOW)
-	SkyCarStaffFlow.press(f, Press.Yes, 1, NOW)
-	SkyCarStaffFlow.tick(f, NOW + Kit.SkyCar.Hud.PendingMax)
+	SkyCarStaffFlow.press(f, Press.Yes, 1, NOW + GUARD)
+	SkyCarStaffFlow.tick(f, NOW + GUARD + Kit.SkyCar.Hud.PendingMax)
 	check(SkyCarStaffFlow.show(f).rows[1].phase == Phase.Rest, "still pending")
 	SkyCarStaffFlow.press(f, Press.Send, 1, NOW)
-	SkyCarStaffFlow.press(f, Press.Yes, 1, NOW)
+	SkyCarStaffFlow.press(f, Press.Yes, 1, NOW + GUARD)
 	SkyCarStaffFlow.failed(f, NOW + 1)
 	check(SkyCarStaffFlow.show(f).rows[1].phase == Phase.Rest, "a refusal left it pending")
 end)
