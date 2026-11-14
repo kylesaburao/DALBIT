@@ -8,10 +8,11 @@
 --   NpcAnimNames.Slot.<s>     -- the slots: Act (a whole-body action: a dance, a DJ loop, a strum, a keeper's work),
 --                             -- Over (an upper-body overlay or seated pose), Shot (a one-shot: a react, a drop move,
 --                             -- a throw, a bow, a toast, a bite, a sip, a hiccup), Walk (the walk loop's override: a
---                             -- wobble, an umbrella walk), Path (an anchored body's walk), Seed (the dancer's lag seed
---                             -- name, a plain string)
---   NpcAnimNames.SlotAttr.<s> -- the string attribute on the NPC model each slot is published on: Act, Over, Shot and
---                             -- Walk hold an NpcAnimRecord record, Path an NpcAnimRecord path, Seed the plain name
+--                             -- wobble, an umbrella walk), Pose (a looped hold beside the base and Over: a star's
+--                             -- photo hold or plating; it never stops the gait, as Act does), Path (an anchored body's
+--                             -- walk), Seed (the dancer's lag seed name, a plain string)
+--   NpcAnimNames.SlotAttr.<s> -- the string attribute on the NPC model each slot is published on: Act, Over, Shot,
+--                             -- Walk and Pose hold an NpcAnimRecord record, Path an NpcAnimRecord path, Seed the plain name
 --   NpcAnimNames.Attr.ClientAnim -- the boolean on ReplicatedStorage.DalbitNpcs that says the clients play the NPCs'
 --                             -- animation (NpcAnimSwitch, mirroring Kit.Npc.ClientAnim)
 --   NpcAnimNames.Tag.Body     -- the CollectionService tag for every NPC body (house, club, stadium, street), which
@@ -24,7 +25,7 @@
 -- studio/npc/tests/npcanim.luau.
 
 export type NpcAnimNames = {
-	Slot: { Act: string, Over: string, Shot: string, Walk: string, Path: string, Seed: string },
+	Slot: { Act: string, Over: string, Shot: string, Walk: string, Pose: string, Path: string, Seed: string },
 	SlotAttr: { [string]: string },
 	Attr: { ClientAnim: string },
 	Tag: { Body: string },
@@ -33,12 +34,21 @@ export type NpcAnimNames = {
 }
 
 local NpcAnimNames: NpcAnimNames = table.freeze({
-	Slot = table.freeze({ Act = "Act", Over = "Over", Shot = "Shot", Walk = "Walk", Path = "Path", Seed = "Seed" }),
+	Slot = table.freeze({
+		Act = "Act",
+		Over = "Over",
+		Shot = "Shot",
+		Walk = "Walk",
+		Pose = "Pose",
+		Path = "Path",
+		Seed = "Seed",
+	}),
 	SlotAttr = table.freeze({
 		Act = "NpcAnimAct",
 		Over = "NpcAnimOver",
 		Shot = "NpcAnimShot",
 		Walk = "NpcAnimWalk",
+		Pose = "NpcAnimPose",
 		Path = "NpcAnimPath",
 		Seed = "NpcAnimSeed",
 	}),
