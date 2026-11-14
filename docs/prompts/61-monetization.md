@@ -1361,3 +1361,29 @@ forward scrubbing works, but Roblox can't play audio backward.
      controls are up. Simply fix the dj in place so they can't walk"). While the DJ panel is open, the DJ's character
      can't walk, run or jump. The camera stays free, and closing the panel or leaving the decks frees them. This also
      settles item 211's Shift: RUN can't fire while the DJ is held.
+
+## CDJ improvements (the user, 2026-11-14, from the director's list of ideas)
+
+The user picked "(brake stop), (key lock / master tempo), (phrase countdown, beat jump and loop sizes), (two stacked
+waveforms with a phase meter)".
+
+213. **Brake:** "BRAKE pad, set length (Rec)". A BRAKE button per deck winds the track down to a stop over a chosen
+     length: 1/2, 1, 2 or 4 beats, default 1. PLAY spins it back up over the same length, like a turntable starting.
+214. **Key lock:** "Per deck, on by default (Rec)". A KEY button per deck, lit by default, keeps the key when the tempo
+     changes. Off gives the turntable feel, where speed changes pitch.
+215. **Beat jump and loop sizes:** "One size picker (Rec)". One size picker (1, 2, 4, 8 and 16 beats) is shared by
+     LOOP and the jump arrows, alongside loop HALVE and DOUBLE. QUANTIZE, on by default, snaps cue jumps, loops and
+     jumps to the beat grid.
+216. **Phrase countdown:** "Markers + count only". Phrase lines on the waveform and a "beats to next phrase" count on
+     each deck. The blend judge is unchanged.
+217. **Waveforms:** "Centre strip, both decks (Rec)". Deck A's and deck B's scrolling waveforms are stacked in one
+     strip across the top of the DJ panel, with their beat lines aligned on a shared playhead and a phase meter
+     beneath. This replaces each deck's own waveform. It is a layout change, so boards come before the build
+     (`docs/ops/ui-loop.md`).
+218. **Item 206's sounds:** "Upload my own, but you have to generate with ffmpeg". The free library has no true
+     backspin. The builder generates two plain-named sounds with ffmpeg, RecordRewind (the backspin, about 0.6 to 1 s:
+     a downward pitch glide with vinyl friction) and RecordChop (a 0.05 to 0.3 s rewind chop), from synthesised sources
+     with no copyrighted audio. They go on `USER_REQUIRED_ACTIONS.md` for the user to upload, and the ids are passed
+     back into `MixConfig.Scrub`.
+- **The scrub hold has no cap** (the director, keeping today's build): a real CDJ holds indefinitely, and a stuck hold
+  is freed at handover.
