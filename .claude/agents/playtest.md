@@ -33,8 +33,9 @@ Don't work around it or carry on with the other items.
 - Every `execute_luau` call stays short, a few seconds at most. Never put a long `task.wait` inside a call.
 - For anything that unfolds over minutes (a visit, a set, an NPC evening), install a server-side recorder
   that logs events with timestamps, then read it back with short calls.
-- Wait outside Studio with a background Bash command or a Monitor that ends itself (a DONE line or a condition),
-  never a bare `tail -f`. Never block the foreground: no `sleep`, wait loops or `pgrep` loops (BUILDER.md "Runs and waits").
+- Wait outside Studio with a background Bash command or a Monitor that ends itself (a DONE line or a condition).
+  Never watch a file or folder (`tail -f`/`-F`, a Monitor on a receiver folder): follow the run through
+  `get_console_output` (2026-11-14: two band-log playtests left watchers they couldn't stop at hand-back). Never block the foreground: no `sleep`, wait loops or `pgrep` loops (BUILDER.md "Runs and waits").
   For a game-time event, read its due time from the code and the live state and arm one wait for it, not a chain of
   timed waits; stop every wait still running before the final report, so the report is sent once.
 - Force rare events from a server script (a visit, an order, a flare-up) rather than waiting for chance.
