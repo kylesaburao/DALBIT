@@ -64,10 +64,10 @@ end)
 
 test("names: HudText's roles and sizes are Kit.Display's", function()
 	local roles = string.split(Kit.Display.TextRoles, ",")
-	for _, role in (N.Role :: NameTable) do
+	for _, role in N.Role :: NameTable do
 		assert(table.find(roles, role) ~= nil, "Kit.Display.TextRoles has no " .. role)
 	end
-	for _, size in (N.Size :: NameTable) do
+	for _, size in N.Size :: NameTable do
 		assert(Kit.Display[size .. "TextSize"] ~= nil, "Kit.Display has no " .. size .. "TextSize")
 	end
 end)
@@ -247,6 +247,46 @@ test("layout: panelScale lifts the panel to PanelMinScale and no further", funct
 		local text = D.LabelTextSize * s * Layout.panelScale(s, D.PanelMinScale)
 		assert(text >= D.LabelTextSize - 1e-6, `{h}: label text draws {text} px, under LabelTextSize`)
 	end
+end)
+
+-- the move list always has height: at every screen size of the matrix the list gets at least MinListRows rows of its
+-- grid, the head's controls scroll with it where they would crowd it out, and the stack (tabs, dock, list) stays inside
+-- the screen's margins
+test("layout: fit gives the list MinListRows at every screen size", function()
+	local D, C = Kit.Display, Kit.ClubLife.Client
+	local rows = C.MinListRows
+	assert(rows >= 2, "the list keeps at least two rows")
+	local pads = D.SectionGap + D.PanelPadding
+	local minBody = Layout.gridHeight(rows, D.ChipHeight, D.RowGap) + pads
+	-- the head's worst case: the tab track, then the dock: RANDOM row, THROW, both sliders (ticks) and the rule
+	local tabsH = D.PanelPadding + D.TabHeight + 2 * D.TrackPadding
+	local slider = 2 * D.LabelHeight + D.SliderHitHeight
+	local dockH = 2 * D.ChipHeight + 2 * slider + D.RingWidth + 4 * D.SectionGap
+	local gridsH = Layout.gridHeight(12, D.ChipHeight, D.RowGap) -- a long tab: the list is taller than the room
+	local sizes = { { 1280, 600 }, { 1366, 768 }, { 1920, 1080 }, { 1024, 768 }, { 844, 390 }, { 667, 375 } }
+	local scrolls = 0
+	for _, size in sizes do
+		local h = size[2]
+		local s = SettingsRules.scale(h, D)
+		local screenH = h / math.max(D.PanelMinScale, s) -- the screen in the panel's units
+		local docked, body =
+			Layout.fit(screenH, D.ScreenMargin, D.RingWidth, tabsH, dockH, D.SectionGap, gridsH, pads, minBody)
+		assert(body >= minBody - 1e-6, `{size[1]}x{h}: the list is {body}, under {minBody}`)
+		local stack = tabsH + body + (if docked then D.SectionGap + dockH else 0)
+		assert(
+			stack <= screenH - 2 * (D.ScreenMargin + D.RingWidth) + 1e-6,
+			`{size[1]}x{h}: the panel leaves the screen`
+		)
+		if not docked then
+			scrolls += 1
+		end
+	end
+	assert(scrolls >= 1, "a short screen moves the controls into the list")
+	local docked = Layout.fit(1000, D.ScreenMargin, D.RingWidth, tabsH, dockH, D.SectionGap, gridsH, pads, minBody)
+	eq(docked, true, "a tall screen keeps the controls in the head")
+	-- a short list is its own height; the controls scroll with it only when it must
+	local _, short = Layout.fit(1000, D.ScreenMargin, D.RingWidth, tabsH, dockH, D.SectionGap, 40, pads, minBody)
+	eq(short, 40 + pads, "a list shorter than the room")
 end)
 
 test("layout: valueAt snaps to the step within min..max", function()

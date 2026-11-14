@@ -61,6 +61,7 @@ DanceHudNames.Config = table.freeze({
 	RandomMax = "RandomMax",
 	CheckInterval = "CheckInterval",
 	PanelWidth = "PanelWidth",
+	MinListRows = "MinListRows",
 	ScrollGutter = "ScrollGutter",
 	BorderThickness = "BorderThickness",
 	PanelEdgeTransparency = "PanelEdgeTransparency",

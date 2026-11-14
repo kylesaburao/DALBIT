@@ -6366,6 +6366,9 @@ Kit.ClubLife = {
 		DisplayOrder = Kit.House.HudDisplayOrder, -- the house HUDs' order (Kit.House)
 		MoveColumns = 2, -- a tab's grid's columns, equal widths across the panel's content
 		PanelWidth = 100 * Kit.Display.Unit, -- the panel's fixed outer width, its edge line included
+		-- the fewest dance rows the scrolling list always shows: where the head's controls and sliders would leave it
+		-- less, they scroll with the list instead (DanceHudLayout.fit)
+		MinListRows = 3,
 		-- added to PanelPadding on the panel's right: the dance grid's scrollbar stands in it, SectionGap right of the grid
 		ScrollGutter = 2 * Kit.Display.Unit,
 		-- the panel's edge line, and the shared chips' outward ring each dance's grid cell leaves room for

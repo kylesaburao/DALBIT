@@ -30,6 +30,14 @@
 --                                                       how much of the body (its content and bottom padding) fits
 --                                                       under the head inside the screen's margins and the panel's
 --                                                       inset
+--   DanceHudLayout.fit(screenH, margin, stroke, tabsH, dockH, gap, gridsH, pads, minBody) -> (boolean, number)
+--                                                       how the panel's height is shared: the tab track (head `tabsH`
+--                                                       with its padding), the dock (`dockH`: the controls, THROW,
+--                                                       sliders and rule, `gap` under the tabs) and the list (its grids
+--                                                       `gridsH` and `pads`). The dock stays in the head (true) while
+--                                                       the list keeps at least `minBody` under it, else it scrolls at
+--                                                       the top of the list (false), which gets all the room left under
+--                                                       the tabs; and the list's height (bodyHeight's)
 --   DanceHudLayout.panelRise(screenH, margin, panelH, rise) -> number
 --                                                       the panel's rise off the screen's middle: the disc's, kept so
 --                                                       the panel stays ScreenMargin inside the top and bottom
@@ -131,6 +139,25 @@ function DanceHudLayout.bodyHeight(
 ): number
 	local room = screenH - 2 * (margin + stroke)
 	return math.max(0, math.min(contentH + panelPad, room - headH))
+end
+
+function DanceHudLayout.fit(
+	screenH: number,
+	margin: number,
+	stroke: number,
+	tabsH: number,
+	dockH: number,
+	gap: number,
+	gridsH: number,
+	pads: number,
+	minBody: number
+): (boolean, number)
+	local headH = tabsH + gap + dockH
+	local room = screenH - 2 * (margin + stroke)
+	if room - headH >= minBody then
+		return true, DanceHudLayout.bodyHeight(screenH, margin, stroke, headH, gridsH, pads)
+	end
+	return false, DanceHudLayout.bodyHeight(screenH, margin, stroke, tabsH, dockH + gap + gridsH, pads)
 end
 
 function DanceHudLayout.panelRise(screenH: number, margin: number, panelH: number, rise: number): number
