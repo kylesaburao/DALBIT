@@ -13,8 +13,8 @@
 -- -Z, Y and X). End B's entries are end A's turned a half turn about the car's up (x negated, the turn's Y plus 180, as
 -- the design's correction 4 asks: never mirrored), so every piece faces out on its Right side at both ends and the
 -- plate's text reads true. The cutters that keep a piece out of the car's own shapes are the recipes' own primitives,
--- each found by its union, op, shape and end: the spine's outer ball (DomeSpine's add Ball) and the cabin's hollow
--- (BellyShell's tool-add Ball).
+-- each found by its union, op, shape and end and cut as a negate: the spine's outer ball (DomeSpine's add Ball) and the
+-- cabin's hollow (BellyShell's tool-add Ball).
 --   - Plate (PlateA, PlateB): reclined Tilt degrees on the spine's foot just above the belt line. Its Bezel (brass) is
 --     placed by its centre; its Face (lacquer, carrying the plate's SurfaceGui) sits on the bezel's front, standing half
 --     its own thickness proud; its Plinth (lacquer) is a block on the bezel's back, less the spine's outer ball and less
@@ -145,13 +145,14 @@ local function union(name: string, group: string, f: Finish, prims: { Prim }): U
 	return { name = name, group = group, palette = f.palette, material = f.material, prims = prims }
 end
 
--- the recipes' primitive of union `name` with op and shape at end ends (its x on the end's side); an error if none
+-- the recipes' primitive of union `name` with op and shape at end ends (its x on the end's side), as a cutter: its
+-- shape, size, place and turn, negated; an error if none
 local function cutter(unions: { Cutter }, name: string, op: string, shape: string, ends: number): Prim
 	for _, u in unions do
 		if u.name == name then
 			for _, p in u.prims do
 				if p.op == op and p.shape == shape and math.sign(p.pos[1]) == ends then
-					return p
+					return prim(p.shape, Op.Negate, p.size, p.pos, p.rot)
 				end
 			end
 		end
