@@ -234,3 +234,6 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
       structure still do.
     - Fleet cars at night: "Dark, lit only when flown (Recommended)": built dark (black lamp barrels in brass rims,
       plates off), lit only by the runtime on a player's car.
+74. **Session dir3's MOONLIGHT release** (the user, 2026-11-14: "Release (Recommended)"): one turn for sky-car, the
+    car template rebuild (items 64, 72, 73, 36's landing light) and the Towers page with seat-fix's armchair Seats
+    (f8fc79590), then one MOONLIGHT Play and the plate-and-lamp capture for item 72's acceptance. This session only.
