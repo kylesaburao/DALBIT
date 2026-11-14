@@ -6059,6 +6059,10 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 bodies only from blue hour to dawn (NightCount's
                 night, on SkySync's clock); at dawn one keeps its body till it
                 streams out of view.
+                Sky cars (brief 69 item 15; StreetDodge and
+                StreetDodgePass, Kit.Streets.SkyCarDodge): a walker steps
+                aside from a sky car moving low over its way and routes
+                round a still one.
 Street life     (brief 34; ServerScriptService.DalbitStreets: StreetLifeConfig,
                 StreetActs and StreetRain pure; StreetProps, StreetUmbrellas
                 and StreetPerformers.) In rain (the sky's RainLevel at or

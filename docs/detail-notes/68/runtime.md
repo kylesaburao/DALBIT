@@ -37,6 +37,23 @@ ServerScriptService.DalbitSkyCar:
 - pure: `SkyCarSpots` (the rest pose, the seat a press takes, the RIDE prompt's reach, the free exit spot, an NPC's board
   point, the Dests text).
 
+Brief 69's player-flown car, each module's header its contract:
+- ReplicatedStorage.DalbitSkyCar, pure: `SkyCarFlight` (one step from the pilot's input and the car's state to the
+  drive's targets, every number from `Kit.SkyCar.Flight`), `SkyCarPilotState` (the pilot's one shared client state:
+  the readout and the flight's edges, owned by SkyCarPilot), `SkyCarPilotRules` (the stateless checks: who may fly,
+  the plate, the prompts, seats, stepping out, the send-away kind, the MOON menu's VIP section), `SkyCarPilots` (the
+  player cars' state machine: owners, states, reserve timers and summons, events in and effects out);
+- ReplicatedStorage.DalbitSkyCar, client glue: `SkyCarPilotInput` (the pilot's controls read into SkyCarFlight's
+  input each frame while piloting), `SkyCarPilot` (the flight on the pilot's own client: runs SkyCarFlight and sets
+  the drive on Root);
+- ServerScriptService.DalbitSkyCar: `SkyCarCity` (pure: the built city's footprints and tops from the context's
+  plans), `SkyCarLimits` (the ceiling, the city's edge, the street height and the fleet's cruise speed, published on
+  the cars' folder once at server start).
+- the streets (`studio/streets/`, ServerScriptService.DalbitStreets; item 15): `StreetDodge` (pure: which street
+  bodies step aside from a low moving sky car and where to, and the way round a still one, by
+  `Kit.Streets.SkyCarDodge`), `StreetDodgePass` (the Streets script's glue that reads the cars each tick and sets
+  each body's order).
+
 Each directory has a `tests/` folder beside it; Rojo ignores it. Values live in `Kit.SkyCar`; no Build or context
 constructor reads it. The pure modules take it whole as their `cfg` (typed `SkyCarTypes.Config`) and read every value
 from it by name; none requires Kit, so the offline tests load the real Kit as source and pass `Kit.SkyCar` in.
