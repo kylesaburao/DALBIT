@@ -7,6 +7,8 @@
 --     same CFrame it writes there), at workspace:GetServerTimeNow() - Start;
 --   - otherwise: Root placed at RestAt raised by SkyCarPose's hover, facing RestAt's flat look. Without RestAt the car
 --     stays where the server put it, warned once;
+--   - piloted (the car's Piloted attribute set, brief 69): Root is never written; physics, driven by the pilot's
+--     client (SkyCarPilot), moves it, and the frame's car.cframe is Root's CFrame. The parts below are still set;
 --   - the car is one assembly on Root (SkyCarBuild.assemble, on the server at spawn): Root is the one part written, its
 --     CFrame set to the frame's pose (when it differs from what Root holds, the server's replicated pose included), and
 --     every other part follows its joint, so no server update can draw the car split;
@@ -105,6 +107,8 @@ export type Car = {
 	landFrom: Vector3?,
 	landTo: Vector3?,
 	padChosen: boolean,
+	-- a player pilots it (the Piloted attribute set, brief 69): physics moves Root, so the frame never writes it
+	piloted: boolean,
 	warned: { [string]: boolean },
 }
 
@@ -342,6 +346,8 @@ local function onAttribute(car: Car, name: string)
 		car.rest = cframeAttr(car.model, ATTR.RestAt)
 	elseif name == ATTR.Near then
 		car.look.near = car.model:GetAttribute(ATTR.Near) == true
+	elseif name == ATTR.Piloted then
+		car.piloted = car.model:GetAttribute(ATTR.Piloted) ~= nil
 	end
 end
 
@@ -396,6 +402,7 @@ function SkyCarMotion.track(model: Model, cfg: Config, lights: SkyCarPadLights.L
 		landFrom = nil,
 		landTo = nil,
 		padChosen = false,
+		piloted = model:GetAttribute(ATTR.Piloted) ~= nil,
 		warned = {},
 	}
 	readParts(car)
@@ -551,12 +558,17 @@ function SkyCarMotion.step(car: Car, now: number)
 	-- the flight's motion first, so the levels follow this frame's phase; the parked pose reads the stepped hover
 	local flight = flightPose(car, now)
 	SkyCarPose.step(car.levels, look, car.cfg)
-	local cf = if flight ~= nil then flight else restPose(car)
-	car.cframe = cf
-	-- the one part written: the assembly follows Root
 	local root = car.root
-	if not root.CFrame:FuzzyEq(cf, STILL) then
-		root.CFrame = cf
+	if car.piloted then
+		-- a piloted car: physics (its pilot's drive) moves Root; the frame reads it for the camera and the sound
+		car.cframe = root.CFrame
+	else
+		local cf = if flight ~= nil then flight else restPose(car)
+		car.cframe = cf
+		-- the one part written: the assembly follows Root
+		if not root.CFrame:FuzzyEq(cf, STILL) then
+			root.CFrame = cf
+		end
 	end
 	applyParts(car)
 	updatePad(car)

@@ -357,11 +357,9 @@ local function drive(
 		vyTarget = want.y * cfg.Climb * boost
 		state.holdY = nil
 	else
-		local hold = state.holdY
-		if hold == nil then
-			hold = car.pos.y
-			state.holdY = hold
-		end
+		local held = state.holdY
+		local hold: number = if held ~= nil then held else car.pos.y
+		state.holdY = hold
 		local bob = cfg.BobHeight * math.sin(TAU * env.now / cfg.BobPeriod)
 		vyTarget = clamp((hold + bob - car.pos.y) * cfg.HoldGain, -cfg.Climb, cfg.Climb)
 	end

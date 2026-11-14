@@ -3,14 +3,18 @@
 -- it stays off (silently with no pad, warned when the pads are malformed). Otherwise it makes the remote
 -- (SkyCarRemotes.make in ReplicatedStorage.DalbitSkyCar), starts the fleet (SkyCarFleet.start: the cars, their
 -- machines, riders and prompts, answering a failed verb through SkyCarRemotes.failed), listens to the remote (SkyCarRemotes.listen) and binds SkyCarTrips to the fleet for
--- Life's NPC trips. The fleet's and the remote's connections are cleaned when the script is destroyed.
+-- Life's NPC trips, and publishes the player-flown car's limits and cruise speed on the cars' folder
+-- (SkyCarLimits.publish; brief 69). The fleet's and the remote's connections are cleaned when the script is destroyed.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitSkyCar.SkyCar. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCar.server.luau.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
+
 local SkyCarNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
 local SkyCarTypes = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarTypes")
 local SkyCarFleet = require("./SkyCarFleet")
+local SkyCarLimits = require("./SkyCarLimits")
 local SkyCarRemotes = require("./SkyCarRemotes")
 local SkyCarTrips = require("./SkyCarTrips")
 local SkyCarWorld = require("./SkyCarWorld")
@@ -28,6 +32,12 @@ local fleet = SkyCarFleet.start(world, {
 })
 local remotes = SkyCarRemotes.listen(remote, fleet)
 SkyCarTrips.bind(fleet)
+local carFolder = workspace:FindFirstChild(Kit.SkyCar.Names.CarFolder)
+if carFolder ~= nil then
+	SkyCarLimits.publish(world, carFolder)
+else
+	warn("DalbitSkyCar.SkyCar: no cars' folder after the fleet's start; no flight limits published")
+end
 
 local destroying: RBXScriptConnection
 destroying = script.Destroying:Connect(function()

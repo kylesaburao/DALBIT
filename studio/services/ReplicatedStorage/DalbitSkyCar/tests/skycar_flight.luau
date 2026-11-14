@@ -297,7 +297,11 @@ test("cruise is the fleet's mean glide speed; limits widen the city", function()
 	check(SkyCarFlight.cruise({}, 18) == nil, "a cruise with no route")
 	check(SkyCarFlight.cruise({ 500 }, 0) == nil, "a cruise with no glide time")
 	check(math.abs((SkyCarFlight.cruise({ 500, 600 }, 10) :: number) - 55) < EPS, "not the mean over the glide")
-	local l = SkyCarFlight.limits({ { minX = 0, maxX = 10, minZ = -5, maxZ = 5 }, { minX = -20, maxX = 0, minZ = 0, maxZ = 30 } }, { 100, 300 }, F)
+	local l = SkyCarFlight.limits(
+		{ { minX = 0, maxX = 10, minZ = -5, maxZ = 5 }, { minX = -20, maxX = 0, minZ = 0, maxZ = 30 } },
+		{ 100, 300 },
+		F
+	)
 	check(l ~= nil, "no limits")
 	local lim = l :: SkyCarFlight.Limits
 	check(lim.ceiling == 300 + F.CeilingAbove, "the ceiling")
