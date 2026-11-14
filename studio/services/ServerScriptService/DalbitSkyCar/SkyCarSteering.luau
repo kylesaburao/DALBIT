@@ -1,6 +1,6 @@
 --!strict
 -- The fleet's steer-round on the server (brief 69 item 17; the pure rules are SkyCarSteer's): each flying fleet car
--- looks ahead along its planned flight every Kit.SkyCar.Steer.Every seconds for a piloted car (a Model beside it in the
+-- looks ahead along its planned flight every Kit.SkyCar.SteerRound.LookEvery seconds for a piloted car (a Model beside it in the
 -- car folder with SkyCarNames.Attr.Piloted set) and publishes the ease SkyCarSteer decides as the car's Steer and SteerAt
 -- (Steer first). SkyCarFleet poses its flying cars through frame, so the server's car, where its welded riders sit,
 -- is where every client draws it (SkyCarMotion adds the same offset). The eases are kept per car in this object (weak
@@ -34,8 +34,8 @@ local WEAK = table.freeze({ __mode = "k" })
 local SkyCarSteering = {}
 
 function SkyCarSteering.new(cfg: Config): Steering
-	local s = cfg.Steer
-	local count = math.floor(s.Ahead / s.Sample) + 1
+	local s = cfg.SteerRound
+	local count = math.floor(s.LookAhead / s.LookStep) + 1
 	local records: { [Model]: Record } = {}
 	setmetatable(records, WEAK)
 	local samples: { SkyCarSteer.Sample } = {}
@@ -72,7 +72,7 @@ function SkyCarSteering.new(cfg: Config): Steering
 			return 0
 		end
 		for k = 1, count do
-			local pose, motion = SkyCarPath.pose(plan, since + (k - 1) * s.Sample)
+			local pose, motion = SkyCarPath.pose(plan, since + (k - 1) * s.LookStep)
 			local sample = samples[k]
 			sample.x, sample.y, sample.z, sample.height = pose.pos.x, pose.pos.y, pose.pos.z, motion.height
 		end
@@ -80,7 +80,7 @@ function SkyCarSteering.new(cfg: Config): Steering
 	end
 
 	local function look(car: Car, rec: Record, plan: SkyCarPath.Plan, since: number, t: number)
-		rec.due = t + s.Every
+		rec.due = t + s.LookEvery
 		local cur = rec.cur
 		local held = if cur ~= nil then cur.to else 0
 		local ease = SkyCarSteer.next(cur, rec.prev, rec.start, t, wanted(car, plan, since, held), cfg)
