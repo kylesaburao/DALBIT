@@ -75,8 +75,11 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
 
 ## Queued (not yet briefed)
 
+- **Sky car plate and end lamps turn** (the user, 2026-11-14: "Defer (Plate + end lamps, 224 dancers on the listener
+  clock) to next session"). The template rebuild for brief 69 items 16, 24, 36 and 37 (item 64), owner sky-car.
 - **NPC animation on each client's clock** (the user, 2026-11-14: "Rebuild NPC animation system, but for next Claude
-  session (not this one)"). The club dancers and server crowd moments follow the 0.2 s listener buffer: each client
+  session (not this one)"; deferred again with the plate turn, "Defer (Plate + end lamps, 224 dancers on the
+  listener clock) to next session"). The club dancers and server crowd moments follow the 0.2 s listener buffer: each client
   plays the NPC tracks on its own ListenerClock from the server's published dance, start stamp and speed. Spec and
   file list: brief 61 items 221 and 224. Start it in the next session.
 - **Moving lifts where the lift is exposed** (the user, 2026-11-13). Lifts come in two kinds: teleporting (the
