@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Lands a builder's branch on main from the builder's own worktree (docs/BUILDER.md "Landing on main").
 #   tools/land.sh [--dry-run] [--director] <branch>
+#   tools/land.sh --prove <sha> <check.sh log>  (stamps <sha>'s tools/rs tree from an outside run; see step 3)
 # Run it as a Bash run_in_background job with a log (docs/BUILDER.md "Never block on long runs"). In order, stopping at
 # the first failure with one line:
 #   1. git fetch, then rebase <branch> (checked out here, clean) onto origin/main's sha, pinned as the tested main
@@ -22,7 +23,10 @@
 #      naming the files that entered, went down, left or were filled) goes on the branch before the suites, a dry
 #      run's too, so the push carries it (no suite reads the baseline, so the plan stands); then the listed suites,
 #      through tools/rs/bin/run_suites and its machine lock, with --log (suites.log.status and suites.log.times beside
-#      suites.log); then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/, which no suite checks.
+#      suites.log); then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/, which no suite checks,
+#      skipped (`check.sh: proved at <tree> (<sha>)`) when HEAD's clean tools/rs tree has a stamp in the git common
+#      dir's PROVED_STAMPS folder; a pass on a clean tree writes that stamp (`<sha> <date> <log>`, atomically), and so
+#      does --prove for an outside run's log with a `check.sh: PASS` line, no FAIL line, and <sha>'s tree HEAD's.
 #      While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Landing during a hold") its line prints before step
 #      3; when which_suites' verdict is that the branch lands after the clear, it prints the verdict and stops with
 #      `STOPPED at step 3: hold: <held suites> (<setter>, <reason>)`; otherwise the listed suites run without the held
@@ -87,6 +91,10 @@ PLACES=tools/director/places.sh
 RUST_TOOLS=tools/rs/
 RUST_CHECK=tools/rs/check.sh
 RUST_LOG=rust_check.log
+PROVED_STAMPS="moonlight-proved"  # the stamps' folder in the git common dir, one file per proved tools/rs tree
+PROVED_AT="proved at "            # the summary's text for a skipped check, before the tree and the stamp's sha
+RUST_PASS="check.sh: PASS"        # check.sh's last line on a pass, which --prove needs in the log
+RUST_FAIL="check.sh: FAIL"        # the start of check.sh's line on a failure, which --prove refuses
 OWN_TARGET=tools/rs/target  # this worktree's cargo target, deleted after a push (a real folder, never a link)
 DELETE_ADD_REASON="deletes and adds in "  # director_reasons' reason that calls for the Source-size check
 SIZES=msizes                              # the Source-size check, on PATH (tools/rs/README.md "msizes")
@@ -249,17 +257,58 @@ gate_step() {  # step 3's gate: the code-quality gate, once; sets the caller's g
   return 0
 }
 
-rust_check() {  # step 3's Rust half: $RUST_CHECK when the caller's tested..HEAD touches $RUST_TOOLS; adds to suites_line
-  local logs=$1 rc
+rust_check() {  # step 3's Rust half when the caller's tested..HEAD touches $RUST_TOOLS: skipped when the clean HEAD tree
+                # of $RUST_TOOLS has a stamp, else $RUST_CHECK, stamped when it passes; adds to suites_line
+  local logs=$1 rc tree stamp proved
   [[ -n $(git diff --name-only $tested HEAD -- $RUST_TOOLS) ]] || return 0
+  if tree=$(git rev-parse -q --verify "HEAD:${RUST_TOOLS%/}") && [[ -z $(git status --porcelain -- $RUST_TOOLS) ]] \
+    && stamp=$(proved_dir)/$tree && [[ -f $stamp ]] && proved=$(head -1 $stamp) && [[ -n ${proved%% *} ]]; then
+    suites_line+="; $RUST_CHECK: $PROVED_AT$tree (${proved%% *})"
+    return 0
+  fi
   child ./$RUST_CHECK > $logs/$RUST_LOG 2>&1
   rc=$?
   if (( rc != 0 )); then
     stop 3 "$RUST_CHECK failed, exit $rc ($logs/$RUST_LOG)"
     return 1
   fi
+  stamp_tree HEAD $logs/$RUST_LOG > /dev/null 2>&1  # a stamp that can't be written leaves the next landing to run it
   suites_line+="; $RUST_CHECK: passed"
   return 0
+}
+
+proved_dir() {  # the stamps' folder, shared by every worktree of this repository
+  local common
+  common=$(git rev-parse --path-format=absolute --git-common-dir) || return 1
+  print -r -- $common/$PROVED_STAMPS
+}
+
+stamp_tree() {  # a stamp for $RUST_TOOLS at commit $1, which a check.sh pass logged at $2 proves, when this checkout's
+                # HEAD has the same tree and it's clean (untracked files included): `<sha> <date> <log>`, written atomically
+  local sha tree head dir tmp log=${2:A}
+  sha=$(git rev-parse -q --verify "$1^{commit}") || { print -r -- "not a commit: $1"; return 1 }
+  tree=$(git rev-parse -q --verify "$sha:${RUST_TOOLS%/}") || { print -r -- "$sha has no ${RUST_TOOLS%/}"; return 1 }
+  head=$(git rev-parse -q --verify "HEAD:${RUST_TOOLS%/}") || { print -r -- "HEAD has no ${RUST_TOOLS%/}"; return 1 }
+  [[ $head == $tree ]] || { print -r -- "$sha's ${RUST_TOOLS%/} tree $tree isn't HEAD's $head"; return 1 }
+  [[ -z $(git status --porcelain -- $RUST_TOOLS) ]] || { print -r -- "$RUST_TOOLS has uncommitted or untracked files"; return 1 }
+  dir=$(proved_dir) && mkdir -p $dir && tmp=$(mktemp $dir/.$tree.XXXXXX) || { print -r -- "can't write in $dir"; return 1 }
+  if ! print -r -- "$sha $(date -u +%Y-%m-%dT%H:%M:%SZ) $log" > $tmp || ! mv -f $tmp $dir/$tree; then
+    rm -f -- $tmp
+    print -r -- "can't write $dir/$tree"
+    return 1
+  fi
+  print -r -- "$dir/$tree: $sha"
+}
+
+prove() {  # --prove: stamps commit $1's $RUST_TOOLS tree from an outside check.sh run's log $2 (stamp_tree's rules),
+           # refusing a log with no RUST_PASS line or with a RUST_FAIL line
+  [[ $# == 2 ]] || { print -r -- "usage: tools/land.sh --prove <sha> <check.sh log>"; return 2 }
+  [[ -f $2 ]] || { print -r -- "refused: no log at $2"; return 1 }
+  grep -qxF -- "$RUST_PASS" $2 || { print -r -- "refused: $2 has no '$RUST_PASS' line"; return 1 }
+  ! grep -qF -- "$RUST_FAIL" $2 || { print -r -- "refused: $2 has a '$RUST_FAIL' line"; return 1 }
+  local out
+  out=$(stamp_tree $1 $2) || { print -r -- "refused: $out"; return 1 }
+  print -r -- "proved: $out"
 }
 
 plan_suites() {  # which_suites for the caller's tested..HEAD and the hold's verdict; sets the caller's run (the
@@ -399,6 +448,7 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
 }
 
 land() {
+  [[ ${1-} == --prove ]] && { shift; prove "$@"; return $? }
   local dry=0 cleared=0 branch="" arg
   for arg in "$@"; do
     case $arg in

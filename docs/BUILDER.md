@@ -92,7 +92,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
   5. A failed heavy run is fixed and rerun on the same candidate, never started again on each sub-branch.
   6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
      full suite three times as other merges landed: "Merge if no shared files"). `land.sh` applies this under its landing
-     lock when main moved since its checks. By hand (a train, a fold): merge main in; if the merge is clean and main's
+     lock when main moved since its checks, and skips only `check.sh` for a clean `tools/rs` tree a pass stamped in the
+     git common dir's `moonlight-proved/` (its own pass, or `tools/land.sh --prove <sha> <log>`; the user: "Yes, skip the identical rerun"). By hand (a train, a fold): merge main in; if the merge is clean and main's
      new commits change no file the candidate also changes, rerun only the candidate's own suites (`run_suites --only`) and fast-forward. A
      shared file whose merge is clean and where main changed no line or entry the candidate itself changed (for example
      other entries in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only
