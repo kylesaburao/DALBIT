@@ -13,6 +13,10 @@
 --   PromptGate), so no world prompt shows to a seated rider (the boards' R2); while the rider is also Locked the
 --   Humanoid's Jumping state is off (which hides the touch jump button, R9) and the jump action
 --   (Enum.PlayerActions.CharacterJump, at ContextActionPriority High) is swallowed. Ending a hold undoes it.
+--   The pilot (brief 69): while the local character sits in a car whose Piloted attribute (SkyCarNames.Attr.Piloted)
+--   holds the local player's UserId, SkyCarPilot flies it from that seat (started and stopped by one rule, settlePilot,
+--   on every seat change, the car's Piloted changing and every exit), and the jump hold below is held as for a Locked
+--   rider, so the seat's jump never fires (Space and B are the pilot's EXIT, SkyCarPilotInput).
 --   The HUD: SkyCarHudState.model, set from SkyCarRide.view whenever the rider's or the car's state changes, the car's
 --   names, destinations, countdown or flight change, and each new second of its clock (the countdown's, or the time to
 --   touchdown: SkyCarMotion.arrivesAt). Its presses send the remote's verbs (SkyCarNames.Remote, FireServer(verb,
@@ -35,6 +39,7 @@ local SkyCarHudState = require("./SkyCarHudState")
 local SkyCarMotion = require("./SkyCarMotion")
 local SkyCarNames = require("./SkyCarNames")
 local SkyCarPadLights = require("./SkyCarPadLights")
+local SkyCarPilot = require("./SkyCarPilot")
 local SkyCarRide = require("./SkyCarRide")
 local SkyCarRiderLock = require("./SkyCarRiderLock")
 local SkyCarSound = require("./SkyCarSound")
@@ -76,6 +81,7 @@ local hud = SkyCarHudState.model
 local scope = Scope.new()
 local lights = SkyCarPadLights.new(CFG)
 local camera = SkyCarCamera.new(CFG, player)
+local pilot = SkyCarPilot.new(CFG, player)
 
 local cars: { [Model]: Entry } = {}
 local carFolder: Instance? = nil
@@ -180,9 +186,23 @@ local lock = SkyCarRiderLock.new({
 	},
 })
 
--- the one rule: the prompt gate held exactly while the rider sits in the car, the jump lock while also Locked
+-- the one rule: the prompt gate held exactly while the rider sits in the car, the jump lock while also Locked or
+-- piloting
 local function settleLock(exit: SkyCarRiderLock.Exit)
-	SkyCarRiderLock.settle(lock, riding ~= nil, rider.state == RIDER.Locked, exit)
+	local held = rider.state == RIDER.Locked or SkyCarPilot.piloting(pilot) ~= nil
+	SkyCarRiderLock.settle(lock, riding ~= nil, held, exit)
+end
+
+-- the pilot's one rule: flying exactly while the local character sits in a car piloted by the local player
+local function settlePilot()
+	local entry, h = riding, humanoid
+	local seat = if h ~= nil then h.SeatPart else nil
+	local mine = entry ~= nil and attr(entry, ATTR.Piloted) == player.UserId
+	if entry ~= nil and mine and seat ~= nil and seat:IsA(CLASS.Seat) then
+		SkyCarPilot.start(pilot, entry.car.model, seat :: Seat)
+	else
+		SkyCarPilot.stop(pilot)
+	end
 end
 
 -- ---------------------------------------------------------------- the HUD
@@ -286,6 +306,7 @@ end
 local function leaveCar(exit: SkyCarRiderLock.Exit)
 	riding = nil
 	rider = SkyCarRide.new()
+	SkyCarPilot.stop(pilot)
 	SkyCarRiderLock.release(lock, exit)
 	SkyCarCamera.leave(camera)
 	updateWind()
@@ -310,6 +331,7 @@ local function onSeat()
 		fire({ kind = EVENT.LeftSeat }, EXIT.LeftSeat)
 		-- out of the seat ends the holds, and the camera's frame; a Locked rider stays Locked in SkyCarRide until the
 		-- server seats them again
+		SkyCarPilot.stop(pilot)
 		SkyCarRiderLock.release(lock, EXIT.LeftSeat)
 		SkyCarCamera.leave(camera)
 		local wasLocked = rider.state == RIDER.Locked
@@ -322,6 +344,7 @@ local function onSeat()
 	end
 	if entry ~= nil and entry ~= riding and seat ~= nil then
 		riding = entry
+		settlePilot()
 		fire({ kind = EVENT.Sat, seat = seat.Name }, EXIT.Unlocked)
 		SkyCarCamera.ride(camera, entry.car.cframe)
 	end
@@ -376,6 +399,9 @@ local function addCar(inst: Instance)
 	entry.scope:add(model.AttributeChanged:Connect(function(name: string)
 		if name == ATTR.State then
 			onCarState(entry)
+		elseif name == ATTR.Piloted and riding == entry then
+			settlePilot()
+			settleLock(EXIT.Unlocked)
 		elseif VIEWED[name] and riding == entry then
 			refreshHud()
 		end

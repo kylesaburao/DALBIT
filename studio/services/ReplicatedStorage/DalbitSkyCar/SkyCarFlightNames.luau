@@ -8,9 +8,10 @@
 --                                   Street      the street's world height (a rooftop landing stands RoofAbove over it)
 --                                   Cruise      the fleet's speed, studs/s (item 12; SkyCarFlight.cruise)
 --   SkyCarFlightNames.Action.<a>  the ContextActionService actions the pilot's input binds
---   SkyCarFlightNames.Bind        the pilot's render step
 --   SkyCarFlightNames.Drive.<d>   the drive's instances on the car's Root, made on the pilot's client
 --   SkyCarFlightNames.Button.<b>  the touch HUD's held buttons (SkyCarPilotState.press)
+--   SkyCarFlightNames.Roblox.<r>  the instances SkyCarPilot finds by name: the player's controls (PlayerScripts'
+--                                 PlayerModule) and the street's cars (the district root's Traffic model, Traffic.build's)
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarFlightNames. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarFlightNames.luau.
 
@@ -33,11 +34,16 @@ local SkyCarFlightNames = table.freeze({
 		Lock = "SkyCarPilotLock",
 		Exit = "SkyCarPilotExit",
 	}),
-	Bind = "SkyCarPilot",
 	Drive = table.freeze({
 		Attachment = "PilotDrive",
 		Velocity = "PilotVelocity",
 		Align = "PilotAlign",
+	}),
+	Roblox = table.freeze({
+		PlayerScripts = "PlayerScripts",
+		PlayerModule = "PlayerModule",
+		Traffic = "Traffic",
+		ModuleScript = "ModuleScript",
 	}),
 	Button = table.freeze({
 		Up = "Up" :: Button,
