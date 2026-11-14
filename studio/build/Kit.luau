@@ -18868,6 +18868,10 @@ do
 			ThumbShare = table.freeze({ W = 0.4, H = 2 / 3 }),
 			-- the pilot panel's width, wide enough for a Half button's words and key cap (the boards' Pilot 1: 288)
 			PanelWidth = 288,
+			-- the readout pill's divider rule (the boards' 22 percent Led) and the phone buttons' glass over the world
+			-- (the boards' 95 percent): Roblox transparency
+			DividerTransparency = 0.78,
+			FloatTransparency = 0.05,
 		}),
 		-- the player-flown cars' rules (brief 69; SkyCarPilotRules and SkyCarPilots take this table as their Config).
 		-- Runtime only: no Build or context constructor reads it

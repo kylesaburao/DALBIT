@@ -6,9 +6,11 @@
 -- longest state word, a 20-letter pilot name, three-digit speed and four-digit height, a Half button's words with the
 -- SPACE cap), a pilot panel off the lift HUD's slot or over the chat's box; on the touch screens a control outside the
 -- GUI, two of them overlapping (the pill, LOCK and EXIT, UP, DOWN, BOOST, the toast), one over Roblox's thumbstick zone,
--- BOOST off the GUI's bottom or off the RUN disc's column, a column button under the 44 px target, LOCK and EXIT that
--- stay on the top row where they would crowd the pill, and a toast off the middle of the room between the thumbstick
--- zone and the column.
+-- BOOST off the GUI's bottom, the column off the board's place (the right menu column's left edge less RowGap, at 844 x
+-- 390, 667 x 375 and 1024 x 768), a column button under the 44 px target, LOCK and EXIT that stay on the top row where
+-- the pill leaves less than their own width (the 667 phone, with or without insets), a toast off the middle of the room
+-- between the thumbstick zone and the column or off the pinned box under the pill, a readout pill whose gaps or state slot
+-- are off the boards' (SectionGap each side and between parts, the widest state word reserved).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_pilot_hud_layout.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -25,7 +27,7 @@ local SkyCarPilotHudView = require("../SkyCarPilotHudView")
 
 local D = Kit.Display
 local W = Kit.SkyCar.Screen.Words
-local S = SkyCarPilotHudLayout.spec(D, Kit.Lifts.Hud, Kit.SkyCar.Screen, Kit.Player)
+local S = SkyCarPilotHudLayout.spec(D, Kit.Lifts.Hud, Kit.SkyCar.Screen)
 -- Roblox's default chat window's bottom on a desktop, screen px (the boards' furniture)
 local CHAT_BOTTOM = 258
 local TWENTY = string.rep("W", 20)
@@ -67,6 +69,7 @@ local PX: SkyCarPilotHudLayout.Px = {
 	meta = tierPx(HudNames.Tier.Meta),
 	action = tierPx(HudNames.Tier.Action),
 	value = tierPx(HudNames.Tier.Value),
+	heading = tierPx(HudNames.Tier.Heading),
 }
 local function measure(text: string, px: number): number
 	return HudTypeRules.box(string.upper(text), px, HudFontMetrics.width)
@@ -90,17 +93,21 @@ local TEXTS: SkyCarPilotHudLayout.Texts = {
 local PILOT = SkyCarPilotHudLayout.size("Pilot", TEXTS, measure, PX, S)
 local PASSENGER = SkyCarPilotHudLayout.size("Passenger", TEXTS, measure, PX, S)
 
-test("the sheet's height is the boards' anatomy: 188 for the pilot, 148 for a passenger", function()
+test("the box is the boards' 288 x 188 (passenger 148): the edge line adds nothing, each Half is 120", function()
 	eq(SkyCarPilotHudLayout.sheetHeight("Pilot", S), 188, "the pilot panel's sheet")
 	eq(SkyCarPilotHudLayout.sheetHeight("Passenger", S), 148, "the passenger panel's sheet")
-	eq(PILOT.panelH, PILOT.sheetH + 2 * D.RingWidth, "the edge line outside the sheet")
+	eq(PILOT.panelH, 188, "the pilot box's height")
+	eq(PASSENGER.panelH, 148, "the passenger box's height")
+	eq(PILOT.panelW, Kit.SkyCar.Screen.PanelWidth, "the box's width")
+	eq(PILOT.sheetW, PILOT.panelW, "the edge line inside the sheet")
+	eq(PILOT.half, 120, "each Half")
 end)
 
 test(
 	"the width holds every state's words: the title row, a 20-letter name, the facts, each Half's words and cap",
 	function()
 		local b = S.base
-		local frame = 2 * (b.RingWidth + b.PanelPadding)
+		local frame = 2 * b.PanelPadding
 		for _, size in { PILOT, PASSENGER } do
 			check(
 				size.panelW >= Kit.Lifts.Hud.Width and size.panelW <= D.PaneWidth,
@@ -183,13 +190,25 @@ local function overlaps(a: SkyCarPilotHudLayout.Rect, b: SkyCarPilotHudLayout.Re
 	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 end
 
-local function placement(c: Case): SkyCarPilotHudLayout.TouchPlacement
+-- the right menu column's left edge in GUI px, as the client reads it: `discs` present discs' extent in from the GUI's right
+local function railLeftOf(c: Case, discs: number): number
 	local jump = EdgeSlot.jumpRule(c.m.w, c.m.h, Kit.Player)
+	local hud = math.clamp(c.m.h / D.ReferenceHeight, D.MinScale, D.MaxScale)
+	return c.screen.guiW - EdgeSlot.extent(discs, c.screen.guiH, hud, D, jump.y - c.safe.top, c.safe.right)
+end
+local DISCS = #string.split(D.EdgeButtons, ",")
+local BOARD_DISCS = 5 -- the boards' right menu column: five discs
+
+local function gapK(k: number): number
+	return D.RowGap * k
+end
+
+local function placement(c: Case, discs: number?): SkyCarPilotHudLayout.TouchPlacement
 	local touch: SkyCarPilotHudLayout.TouchScreen = {
 		viewH = c.m.h,
 		guiW = c.screen.guiW,
 		guiH = c.screen.guiH,
-		jump = { x = jump.x - c.safe.left, y = jump.y - c.safe.top, w = jump.size, h = jump.size },
+		railLeft = railLeftOf(c, if discs ~= nil then discs else DISCS),
 		thumb = SkyCarPilotHudLayout.thumbArea(c.m.w, c.m.h, c.safe, S),
 	}
 	local pillW = SkyCarPilotHudLayout.pillWidth(TEXTS, measure, PX, S)
@@ -235,13 +254,17 @@ test(
 					check(not overlaps(r, named[b]), c.name .. ": " .. a .. " overlaps " .. b)
 				end
 			end
-			check(not overlaps(t.toast, thumb), c.name .. ": the toast over the thumbstick zone")
+			-- where the room between the zone and the column holds the toast it keeps clear of both; where it doesn't, it
+			-- keeps clear of the column (checked above) and stands over the zone's edge
+			if t.toast.w + D.RowGap * t.scale <= t.up.x - (thumb.x + thumb.w) then
+				check(not overlaps(t.toast, thumb), c.name .. ": the toast over the thumbstick zone")
+			end
 		end
 	end
 )
 
 test(
-	"touch: BOOST stands on the GUI's bottom, UP and DOWN above it RowGap apart, the column RowGap off the RUN disc",
+	"touch: BOOST stands on the GUI's bottom, UP and DOWN above it RowGap apart, the column RowGap off the right menu column",
 	function()
 		for _, c in TOUCH do
 			local t = placement(c)
@@ -250,10 +273,11 @@ test(
 			near(t.down.y + t.down.h + D.RowGap * k, t.boost.y, c.name .. ": DOWN over BOOST")
 			near(t.up.y + t.up.h + D.RowGap * k, t.down.y, c.name .. ": UP over DOWN")
 			near(t.up.w, Kit.SkyCar.Screen.ColumnWidth * k, c.name .. ": the column's width")
-			local jump = EdgeSlot.jumpRule(c.m.w, c.m.h, Kit.Player)
-			local hud = math.clamp(c.m.h / D.ReferenceHeight, D.MinScale, D.MaxScale)
-			local runLeft = jump.x - c.safe.left - Kit.Player.SprintDiscGap * jump.size - D.ButtonSize * hud
-			near(t.boost.x + t.boost.w + D.RowGap * k, runLeft, c.name .. ": RowGap left of the RUN disc")
+			near(
+				t.boost.x + t.boost.w + D.RowGap * k,
+				railLeftOf(c, DISCS),
+				c.name .. ": RowGap left of the right menu column"
+			)
 		end
 	end
 )
@@ -296,9 +320,13 @@ test(
 			near(t.toast.y, t.pill.y + t.pill.h + D.RowGap * k, c.name .. ": under the pill")
 			local thumb = SkyCarPilotHudLayout.thumbArea(c.m.w, c.m.h, c.safe, S)
 			local mid = (thumb.x + thumb.w + t.up.x) / 2
-			if t.toast.x > D.ScreenMargin * k + 1e-6 then
+			if t.toast.x > D.ScreenMargin * k + 1e-6 and t.toast.w + gapK(k) <= t.up.x - (thumb.x + thumb.w) then
 				near(t.toast.x + t.toast.w / 2, mid, c.name .. ": the toast's centre")
 			end
+			-- the pinned box is the shown toast centred in that room, as tall as it is and on the same row
+			local box = SkyCarPilotHudLayout.toastBox(t.toast, t.toast.w - 20, t.toast.h)
+			near(box.x + box.w / 2, t.toast.x + t.toast.w / 2, c.name .. ": the pinned toast's centre")
+			near(box.y, t.toast.y, c.name .. ": the pinned toast's row")
 		end
 	end
 )
@@ -317,37 +345,72 @@ local function boardPhone(w: number, h: number): Case
 	return { name = m.name, screen = screen, m = m, safe = safe }
 end
 
-test(
-	"the boards' 844 x 390 phone: the pill and the pair on the top row, the column's rows where the board draws them",
-	function()
-		local c = boardPhone(844, 390)
-		local t = placement(c)
-		check(not t.joined, "the pair joined the column")
-		-- the board's screen px less the insets (47 across, 44 down): pill (63, 60), pair 597, UP 221, DOWN 273, BOOST 325
-		near(t.pill.x, 63 - c.safe.left, "pill x")
-		near(t.pill.y, 60 - c.safe.top, "pill y")
-		near(t.lock.x, 597 - c.safe.left - (597 - c.safe.left - t.lock.x), "lock x")
-		near(t.boost.y, 325 - c.safe.top, "BOOST y")
-		near(t.down.y, 273 - c.safe.top, "DOWN y")
-		near(t.up.y, 221 - c.safe.top, "UP y")
-		near(t.exit.x + t.exit.w, 781 - c.safe.left, "EXIT's right edge: ScreenMargin in from the safe area's right")
-	end
-)
-
-test("the boards' 667 x 375 phone joins LOCK and EXIT to the column", function()
-	local t = placement(boardPhone(667, 375))
-	check(t.joined, "the pair stayed on the top row")
-	check(t.lock.y < t.exit.y and t.exit.y < t.up.y, "LOCK over EXIT over UP")
+test("the boards' 844 x 390 phone: the pill and the pair on the top row, the column's rows where the board draws them", function()
+	local c = boardPhone(844, 390)
+	local t = placement(c, BOARD_DISCS)
+	check(not t.joined, "the pair joined the column")
+	-- the board's screen px less the insets (47 across, 44 down): pill (63, 60), pair 597, UP 221, DOWN 273, BOOST 325
+	near(t.pill.x, 63 - c.safe.left, "pill x")
+	near(t.pill.y, 60 - c.safe.top, "pill y")
+	near(t.boost.y, 325 - c.safe.top, "BOOST y")
+	near(t.down.y, 273 - c.safe.top, "DOWN y")
+	near(t.up.y, 221 - c.safe.top, "UP y")
+	near(t.exit.x + t.exit.w, 781 - c.safe.left, "EXIT's right edge: ScreenMargin in from the safe area's right")
 end)
 
-test("the desktop toast: centred, ScreenMargin under the top, PillToastHeight tall", function()
-	for _, c in DESK do
-		local r = SkyCarPilotHudLayout.bandToast(c.screen.guiW, 160, c.screen.viewH, S)
-		local k = SkyCarPilotHudLayout.scale(c.screen.viewH, S)
-		near(r.x + r.w / 2, c.screen.guiW / 2, c.name .. ": centred")
-		near(r.y, D.ScreenMargin * k, c.name .. ": ScreenMargin down")
-		near(r.h, D.PillToastHeight * k, c.name .. ": the toast's height")
+-- the column's span across in screen px (Parts section 2): 561 to 677 at 844 x 390, 806.3 to
+-- 930.1 at 1024 x 768 (a touch tablet, no insets), each RowGap (scaled) off the right menu column (the 667 x 375 frame's
+-- discs stand inside the notch's inset, which no phone can draw, so only the rule is tested there: the BOOST test). The board draws the
+-- notch phones' discs ScreenMargin inside the notch's inset; the house rail (EdgeSlot.margin) stands flush to it, so there
+-- the column stands that much further right, the same RowGap off the real rail
+test("touch: the column stands by the board's rule at 844 x 390 and 1024 x 768", function()
+	local tablet: Case = {
+		name = "1024x768",
+		screen = { viewH = 768, guiW = 1024, guiH = 768, touch = true, chatBottom = nil },
+		m = { name = "1024x768", w = 1024, h = 768, touch = true, phone = false, notch = false },
+		safe = { left = 0, top = 0, right = 0, bottom = 0 },
+	}
+	local cases: { { c: Case, left: number, right: number } } = {
+		{ c = boardPhone(844, 390), left = 561, right = 677 },
+		{ c = tablet, left = 806.3, right = 930.1 },
+	}
+	for _, case in cases do
+		local t = placement(case.c, BOARD_DISCS)
+		local hud = math.clamp(case.c.m.h / D.ReferenceHeight, D.MinScale, D.MaxScale)
+		local flush = if case.c.safe.right > 0 then D.ScreenMargin * hud else 0
+		local left, right = t.up.x + case.c.safe.left, t.up.x + t.up.w + case.c.safe.left
+		check(math.abs(left - flush - case.left) < 0.1, case.c.name .. ": the column's left edge " .. left)
+		check(math.abs(right - flush - case.right) < 0.1, case.c.name .. ": the column's right edge " .. right)
 	end
+end)
+
+test("the boards' 667 x 375 phone joins LOCK and EXIT to the column, with the board's insets and without", function()
+	local t = placement(boardPhone(667, 375), BOARD_DISCS)
+	check(t.joined, "the pair stayed on the top row (insets)")
+	check(t.lock.y < t.exit.y and t.exit.y < t.up.y, "LOCK over EXIT over UP")
+	local bare = boardPhone(667, 375)
+	local m: ScreenMatrix.Screen = { name = "667x375 bare", w = 667, h = 375, touch = true, phone = true, notch = false }
+	local safe = ScreenMatrix.insets(m, D, Kit.MoonPanel.TopbarReference)
+	bare = {
+		name = m.name,
+		screen = { viewH = 375, guiW = 667 - safe.left - safe.right, guiH = 375 - safe.top - safe.bottom, touch = true },
+		m = m,
+		safe = safe,
+	}
+	check(placement(bare, BOARD_DISCS).joined, "the pair stayed on the top row (no insets)")
+end)
+
+test("the readout pill: SectionGap each side and between its parts, the widest state word reserved", function()
+	local b = S.base
+	local state = SkyCarPilotHudLayout.stateWidth(TEXTS, measure, PX)
+	for _, word in TEXTS.states do
+		check(measure(word, PX.heading) <= state + 1e-6, "the state slot is narrower than " .. word)
+	end
+	local label = math.max(measure(W.Speed, PX.meta), measure(W.Height, PX.meta))
+	local value = math.max(measure(TEXTS.values[1], PX.value), measure(TEXTS.values[2], PX.value))
+	local fact = label + b.RowGap + value
+	local w = SkyCarPilotHudLayout.pillWidth(TEXTS, measure, PX, S)
+	eq(w, math.ceil(5 * b.SectionGap + state + b.Hairline + 2 * fact), "the pill's width")
 end)
 
 print(passed .. " passed, " .. #failed .. " failed")

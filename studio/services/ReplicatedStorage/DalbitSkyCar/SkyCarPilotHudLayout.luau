@@ -6,32 +6,36 @@
 -- (SkyCarHudLayout); a text's width comes from the caller's `measure` (the HUD face's box), never a typed width. Every
 -- Rect is GUI px from the GUI's top left (a ScreenGui inside the safe area, under the topbar's inset).
 -- The desktop panel stands in the lift HUD's slot, as the scheduled ride's does (SkyCarHudLayout.place): a Slot Pane,
--- Width wide (wider where its words need it, up to PaneWidth), PanelPadding inside its edge line. Top to bottom:
+-- Width wide (wider where its words need it, up to PaneWidth), PanelPadding inside its box; the boards' box is the glass
+-- sheet and its edge line stands inside it, so the box is the sheet and the line adds nothing to the layout. Top to bottom:
 --   Pilot      the title (ListLineHeight) with the state word at its right; SectionGap; the facts (SPEED, HEIGHT:
 --              ValueRowHeight each, RowGap apart); SectionGap; the pair row (LOCK and EXIT: Half buttons, ButtonHeight)
 --   Passenger  the title, TightGap, the pilot's name (LabelHeight, META); SectionGap; the facts. No state word, no controls
 -- The touch layout keeps the same parts clear of the thumbstick and Roblox's touch controls:
---   the readout pill   ScreenMargin in from the left and the top, ButtonHeight tall (the Status SlotPill)
---   LOCK and EXIT      PairWidth each, RowGap apart, ScreenMargin from the right and the top; when they would come within a
---                      ButtonHeight of the pill (a one-off action never crowds the readout) they join the column's top instead (the small phone)
+--   the readout pill   ScreenMargin in from the left and the top, ButtonHeight tall (SkyCarReadoutPill): SectionGap, the
+--                      state slot (its widest word), SectionGap, a hairline, SectionGap, SPEED and its value, SectionGap,
+--                      HEIGHT and its value, SectionGap
+--   LOCK and EXIT      PairWidth each, RowGap apart, ScreenMargin from the right and the top; where the top row leaves less
+--                      than their own width between the pill and them (the small phone) they join the column's top instead
 --   the column         UP, DOWN and BOOST (and LOCK and EXIT when joined), ColumnWidth wide, RowGap apart, standing
---                      from the GUI's bottom up, its right edge RowGap left of where the RUN disc stands (the touch jump
---                      button's left, less Kit.Player's SprintDiscGap of its size, less the disc: Sprint's place), so BOOST
---                      stands where RUN did
+--                      from the GUI's bottom up, its right edge RowGap left of the right menu column's left edge
+--                      (`railLeft`, from EdgeSlot.extent: the board's rule on every screen)
 --   the toast          the row under the pill (ScreenMargin on a desktop: the top), centred between the thumbstick
---                      area and the column
---   SkyCarPilotHudLayout.spec(display, lift, screens, player) -> Spec   read by name from Kit.Display, Kit.Lifts.Hud,
---       Kit.SkyCar.Screen (ColumnWidth, PairWidth) and Kit.Player (SprintDiscGap)
+--                      area and the column (clear of the column where the room is narrower than the toast); the client pins
+--                      it there (HudToastStack's `at`)
+--   SkyCarPilotHudLayout.spec(display, lift, screens) -> Spec   read by name from Kit.Display, Kit.Lifts.Hud and
+--       Kit.SkyCar.Screen (ColumnWidth, PairWidth)
 --   SkyCarPilotHudLayout.sheetHeight(mode, s) -> px    the Pane's glass sheet's height for a mode
 --   SkyCarPilotHudLayout.size(mode, texts, measure, px, s) -> Size     the panel's box, wide enough for its words in
 --       every state (fixed for the mode, so no state changes it)
 --   SkyCarPilotHudLayout.place(screen, size, s, slot) -> Placement   SkyCarHudLayout.place's: the lift HUD's slot
 --   SkyCarPilotHudLayout.scale(viewH, s) -> number         the panel scale max(PanelMinScale, the HUD scale)
---   SkyCarPilotHudLayout.pillWidth(texts, measure, px, s) -> px   the readout pill's width at scale 1 (the widest state
---       word, SPEED and HEIGHT with their widest values, ChipPaddingX, gaps and a divider)
+--   SkyCarPilotHudLayout.stateWidth(texts, measure, px) -> px   the readout pill's state slot: its widest word
+--   SkyCarPilotHudLayout.pillWidth(texts, measure, px, s) -> px   the readout pill's width at scale 1 (the state slot,
+--       SPEED and HEIGHT with their widest values, SectionGap between the parts and each side, a hairline)
 --   SkyCarPilotHudLayout.touch(screen, pillW, toastW, s) -> TouchPlacement   the touch screen's rects, widths at scale 1
+--   SkyCarPilotHudLayout.toastBox(room, w, h) -> Rect   a toast w x h px centred in the touch placement's toast rect
 --   SkyCarPilotHudLayout.thumbArea(w, h, insets, s) -> Rect   Roblox's thumbstick zone in GUI px (Kit.SkyCar.Screen.ThumbShare)
---   SkyCarPilotHudLayout.bandToast(guiW, toastW, viewH, s) -> Rect    the desktop's toast: centred, ScreenMargin down
 -- Types: Spec, Px, Measure, Mode, Texts, Size, Rect, TouchScreen, TouchPlacement.
 -- Test: tests/skycar_pilot_hud_layout.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarPilotHudLayout. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarPilotHudLayout.luau.
@@ -41,7 +45,7 @@ export type Mode = "Pilot" | "Passenger"
 export type Rect = { x: number, y: number, w: number, h: number }
 export type Measure = SkyCarHudLayout.Measure
 -- the tiers' text sizes, px: the title, a META label, the words of an action
-export type Px = { title: number, meta: number, action: number, value: number }
+export type Px = { title: number, meta: number, action: number, value: number, heading: number }
 export type Spec = {
 	base: SkyCarHudLayout.Spec,
 	LabelHeight: number,
@@ -49,8 +53,6 @@ export type Spec = {
 	ColumnWidth: number,
 	PairWidth: number,
 	PanelWidth: number, -- the panel's least width: the boards' 288
-	ButtonSize: number, -- the RUN disc's size (Kit.Display.ButtonSize), at the HUD scale
-	RunGap: number, -- Kit.Player.SprintDiscGap: the RUN disc's gap left of the jump button, a share of its size
 	PillToastHeight: number,
 	ThumbW: number, -- Roblox's thumbstick zone's share of the screen's width and of its height
 	ThumbH: number,
@@ -69,7 +71,7 @@ export type Texts = {
 }
 export type Size = {
 	mode: Mode,
-	panelW: number, -- the panel, its edge line included
+	panelW: number, -- the panel's box: the glass sheet, its edge line inside it
 	panelH: number,
 	sheetW: number,
 	sheetH: number,
@@ -77,7 +79,8 @@ export type Size = {
 	half: number, -- a pair row's Half button
 }
 export type Insets = { left: number, top: number }
-export type TouchScreen = { viewH: number, guiW: number, guiH: number, jump: Rect, thumb: Rect }
+-- railLeft: the right menu column's left edge in GUI px (the GUI's width less EdgeSlot.extent)
+export type TouchScreen = { viewH: number, guiW: number, guiH: number, railLeft: number, thumb: Rect }
 export type TouchPlacement = {
 	scale: number,
 	pill: Rect,
@@ -95,7 +98,7 @@ type KitTable = { [string]: any }
 
 local SkyCarPilotHudLayout = {}
 
-function SkyCarPilotHudLayout.spec(display: KitTable, lift: KitTable, screens: KitTable, player: KitTable): Spec
+function SkyCarPilotHudLayout.spec(display: KitTable, lift: KitTable, screens: KitTable): Spec
 	local D = display
 	return {
 		base = SkyCarHudLayout.spec(display, lift),
@@ -104,8 +107,6 @@ function SkyCarPilotHudLayout.spec(display: KitTable, lift: KitTable, screens: K
 		ColumnWidth = screens.ColumnWidth,
 		PairWidth = screens.PairWidth,
 		PanelWidth = screens.PanelWidth,
-		ButtonSize = D.ButtonSize,
-		RunGap = player.SprintDiscGap,
 		PillToastHeight = D.PillToastHeight,
 		ThumbW = screens.ThumbShare.W,
 		ThumbH = screens.ThumbShare.H,
@@ -150,7 +151,7 @@ end
 
 function SkyCarPilotHudLayout.size(mode: Mode, texts: Texts, measure: Measure, px: Px, s: Spec): Size
 	local b = s.base
-	local frame = 2 * (b.RingWidth + b.PanelPadding)
+	local frame = 2 * b.PanelPadding
 	-- one width for both modes (the boards: 288 in every state), from every word either can show
 	local titleRow = measure(texts.title, px.title) + b.RowGap + widest(texts.states, px.meta, measure)
 	local need = math.max(
@@ -168,8 +169,8 @@ function SkyCarPilotHudLayout.size(mode: Mode, texts: Texts, measure: Measure, p
 	return {
 		mode = mode,
 		panelW = panelW,
-		panelH = sheetH + 2 * b.RingWidth,
-		sheetW = panelW - 2 * b.RingWidth,
+		panelH = sheetH,
+		sheetW = panelW,
 		sheetH = sheetH,
 		contentW = contentW,
 		half = (contentW - b.RowGap) / 2,
@@ -190,32 +191,32 @@ function SkyCarPilotHudLayout.scale(viewH: number, s: Spec): number
 	return math.max(b.PanelMinScale, math.clamp(viewH / b.ReferenceHeight, b.MinScale, b.MaxScale))
 end
 
+function SkyCarPilotHudLayout.stateWidth(texts: Texts, measure: Measure, px: Px): number
+	return widest(texts.states, px.heading, measure)
+end
+
 function SkyCarPilotHudLayout.pillWidth(texts: Texts, measure: Measure, px: Px, s: Spec): number
 	local b = s.base
-	local state = widest(texts.states, px.meta, measure)
 	local fact = widest(texts.labels, px.meta, measure) + b.RowGap + widest(texts.values, px.value, measure)
-	-- the state word, a hairline divider, the two facts, SectionGap between parts, ChipPaddingX and the ring each side
-	local inner = state + b.Hairline + 2 * fact + 3 * b.SectionGap
-	return math.ceil(inner + 2 * (b.SectionGap + b.RingWidth))
+	-- SectionGap each side and between the parts: the state slot, the hairline, SPEED's fact, HEIGHT's fact
+	local inner = SkyCarPilotHudLayout.stateWidth(texts, measure, px) + b.Hairline + 2 * fact
+	return math.ceil(inner + 5 * b.SectionGap)
 end
 
 function SkyCarPilotHudLayout.touch(screen: TouchScreen, pillW: number, toastW: number, s: Spec): TouchPlacement
 	local b = s.base
 	local k = SkyCarPilotHudLayout.scale(screen.viewH, s)
-	local hud = math.clamp(screen.viewH / b.ReferenceHeight, b.MinScale, b.MaxScale)
 	local m, bh, gap = b.ScreenMargin * k, b.ButtonHeight * k, b.RowGap * k
 	local colW = s.ColumnWidth * k
 	local pairW = s.PairWidth * k
-	-- the RUN disc's left edge: the jump button's, less the gap and the disc
-	local runLeft = screen.jump.x - s.RunGap * screen.jump.w - s.ButtonSize * hud
-	local colR = runLeft - gap
+	local colR = screen.railLeft - gap
 	local colL = colR - colW
 	local pill: Rect = { x = m, y = m, w = pillW * k, h = bh }
 	local boost: Rect = { x = colL, y = screen.guiH - bh, w = colW, h = bh }
 	local down: Rect = { x = colL, y = boost.y - gap - bh, w = colW, h = bh }
 	local up: Rect = { x = colL, y = down.y - gap - bh, w = colW, h = bh }
 	local pairX = screen.guiW - m - (2 * pairW + gap)
-	local joined = pairX < pill.x + pill.w + bh
+	local joined = pairX < pill.x + pill.w + 2 * pairW + gap
 	local lock: Rect, exit: Rect
 	if joined then
 		exit = { x = colL, y = up.y - gap - bh, w = colW, h = bh }
@@ -227,7 +228,9 @@ function SkyCarPilotHudLayout.touch(screen: TouchScreen, pillW: number, toastW: 
 	local toastH = s.PillToastHeight * k
 	local room = { left = screen.thumb.x + screen.thumb.w, right = colL }
 	local toastWidth = toastW * k
-	local toastX = math.max(m, (room.left + room.right) / 2 - toastWidth / 2)
+	-- centred in the room; where it is narrower than the toast, the toast keeps clear of the column and stands over the
+	-- thumbstick zone's edge instead
+	local toastX = math.max(m, math.min((room.left + room.right) / 2 - toastWidth / 2, colL - gap - toastWidth))
 	local toast: Rect = { x = toastX, y = pill.y + pill.h + gap, w = toastWidth, h = toastH }
 	return {
 		scale = k,
@@ -242,15 +245,13 @@ function SkyCarPilotHudLayout.touch(screen: TouchScreen, pillW: number, toastW: 
 	}
 end
 
+function SkyCarPilotHudLayout.toastBox(room: Rect, w: number, h: number): Rect
+	return { x = room.x + (room.w - w) / 2, y = room.y, w = w, h = h }
+end
+
 -- Roblox's thumbstick zone in GUI px, for a screen w x h px whose GUI stands inside `insets`
 function SkyCarPilotHudLayout.thumbArea(w: number, h: number, insets: Insets, s: Spec): Rect
 	return { x = -insets.left, y = h * (1 - s.ThumbH) - insets.top, w = w * s.ThumbW, h = h * s.ThumbH }
-end
-
-function SkyCarPilotHudLayout.bandToast(guiW: number, toastW: number, viewH: number, s: Spec): Rect
-	local k = SkyCarPilotHudLayout.scale(viewH, s)
-	local w = toastW * k
-	return { x = (guiW - w) / 2, y = s.base.ScreenMargin * k, w = w, h = s.PillToastHeight * k }
 end
 
 return table.freeze(SkyCarPilotHudLayout)
