@@ -84,13 +84,16 @@ local function flat(v: Vector3): Vector3?
 end
 
 local function findSpot(glue: Glue, root: BasePart): SkyCarPilotCars.Spot?
+	-- the car's footprint squared to its longer side, so the box fits it whichever way it faces
 	local size = glue.state.size
-	local gap = math.max(size.X, size.Z) / 2 + P.BesideMargin
+	local across = math.max(size.X, size.Z)
+	local box = Vector3.new(across, size.Y, across)
+	local gap = across / 2 + P.BesideMargin
 	local side = flat(root.CFrame.RightVector)
 	local at = root.Position
 	for _, c in SkyCarPilotPlace.candidates(vec(at), vec(side or Vector3.xAxis), gap, P) do
 		local ground = glue.probe.below(Vector3.new(c.x, c.y + size.Y, c.z), F.HeightProbe)
-		if ground ~= nil and glue.probe.open(ground, size) then
+		if ground ~= nil and glue.probe.open(ground, box) then
 			local away = flat(ground - at) or flat(root.CFrame.LookVector) or Vector3.zAxis
 			return { ground = ground, away = away }
 		end
