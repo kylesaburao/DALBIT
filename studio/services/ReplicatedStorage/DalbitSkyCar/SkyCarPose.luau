@@ -54,6 +54,16 @@
 -- hover to cfg.GlowSwell at cfg.Flown.GlowSpeed; thrust cfg.ThrustIdle landed and at the leading end (flown.lead),
 -- the trailing end (both at lead 0) from cfg.ThrustIdle at a hover to cfg.ThrustCruise at cfg.Flown.GlowSpeed.
 -- Motion and its Phase are SkyCarPath's; Flown is SkyCarFlown's.
+-- The trim's lamps and plate (brief 69 items 36, 37, 64 and 72), from look.lamp (nil: a car with none, all dark):
+--   SkyCarPose.lampTargets(into, lamp, cfg)   fills into with the targets, per end of the car (SkyCarNames.thrusterEnd's
+--                                             +1 and -1): on = a player's car with its pilot seated or flying a scripted
+--                                             drop-in or fly-off; the head end (the end opposite lamp.tail) shows head
+--                                             cfg.Lamps.HeadLevel, the tail end tail cfg.Lamps.TailLevel, each 0 while
+--                                             not on; the plate is lit at the tail end whenever it is a player's car; the
+--                                             landing light is 1 while on and the height over the ground is within
+--                                             cfg.Landing.Light.Range (its reach), else 0
+-- levels.lamps follows the targets: head, tail and landing slew over cfg.GlowTime (the head and tail swap cross-fades),
+-- levels.lamps.plate is the plate's target as it stands (the Gui's Enabled).
 -- Test: tests/skycar_pose.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarPose. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarPose.luau.
 local SkyCarFlown = require("./SkyCarFlown")
@@ -76,6 +86,26 @@ export type Look = {
 	ranges: { number }, -- each pod's RigRangeDeg
 	now: number, -- the clock (seconds)
 	flown: SkyCarFlown.Flown?, -- a piloted car's reading (SkyCarFlown), nil otherwise
+	lamp: Lamp?, -- the trim's inputs (lampTargets), nil for a car with no lamps: all dark
+}
+
+-- a car's lamp inputs: whether it is a player's car, its pilot is seated, a scripted drop-in or fly-off is on, the end
+-- its tail is at (SkyCarNames.thrusterEnd's +1 or -1) and its height over the ground below
+export type Lamp = { player: boolean, piloted: boolean, moving: boolean, tail: number, height: number }
+
+-- targets per end (keys +1 and -1) and the landing light's
+export type LampTargets = {
+	head: { [number]: number },
+	tail: { [number]: number },
+	plate: { [number]: boolean },
+	landing: number,
+}
+
+export type LampLevels = {
+	head: { [number]: number },
+	tail: { [number]: number },
+	plate: { [number]: boolean },
+	landing: number,
 }
 
 export type Sound = { volume: number, pitch: number }
@@ -94,6 +124,8 @@ export type Levels = {
 	thrust: { number },
 	sound: Sound,
 	padGlow: number,
+	lamps: LampLevels,
+	aim: LampTargets, -- the lamps' targets of the latest look, made once
 	runs: Runs,
 }
 
@@ -112,6 +144,10 @@ local RULE: { [CarState]: Rule } = table.freeze({
 	[State.Landed] = table.freeze({ inFlight = false, closed = false, belted = false, hovers = false }),
 	[State.Returning] = table.freeze({ inFlight = true, closed = true, belted = true, hovers = true }),
 })
+
+local END_A, END_B = SkyCarNames.thrusterEnd(1), SkyCarNames.thrusterEnd(2)
+local ENDS = table.freeze({ END_A, END_B })
+local DARK: Lamp = table.freeze({ player = false, piloted = false, moving = false, tail = END_B, height = 0 })
 
 local SkyCarPose = {}
 
@@ -198,6 +234,21 @@ local function padGlowTarget(look: Look): number
 	return math.clamp(motion.along, 0, 1)
 end
 
+function SkyCarPose.lampTargets(into: LampTargets, lamp: Lamp, cfg: Config)
+	local on = lamp.player and (lamp.piloted or lamp.moving)
+	for _, e in ENDS do
+		local isTail = e == lamp.tail
+		into.head[e] = if on and not isTail then cfg.Lamps.HeadLevel else 0
+		into.tail[e] = if on and isTail then cfg.Lamps.TailLevel else 0
+		into.plate[e] = lamp.player and isTail
+	end
+	into.landing = flag(on and lamp.height <= cfg.Landing.Light.Range)
+end
+
+local function lampTargetsOf(into: LampTargets, look: Look, cfg: Config)
+	SkyCarPose.lampTargets(into, look.lamp or DARK, cfg)
+end
+
 local function beltTarget(look: Look, i: number): number
 	local flown = look.flown
 	local belted = if flown ~= nil then not flown.landed else RULE[look.state].belted
@@ -257,6 +308,18 @@ function SkyCarPose.settled(look: Look, cfg: Config): Levels
 		thrust = thrust,
 		sound = { volume = 0, pitch = 0 },
 		padGlow = padGlowTarget(look),
+		lamps = {
+			head = { [END_A] = 0, [END_B] = 0 },
+			tail = { [END_A] = 0, [END_B] = 0 },
+			plate = { [END_A] = false, [END_B] = false },
+			landing = 0,
+		},
+		aim = {
+			head = { [END_A] = 0, [END_B] = 0 },
+			tail = { [END_A] = 0, [END_B] = 0 },
+			plate = { [END_A] = false, [END_B] = false },
+			landing = 0,
+		},
 		runs = {
 			belts = runBelts,
 			doorOpen = doorOpenTarget(look),
@@ -264,6 +327,12 @@ function SkyCarPose.settled(look: Look, cfg: Config): Levels
 			hover = hoverTarget(look),
 		},
 	}
+	lampTargetsOf(levels.aim, look, cfg)
+	local lamps, aim = levels.lamps, levels.aim
+	for _, e in ENDS do
+		lamps.head[e], lamps.tail[e], lamps.plate[e] = aim.head[e], aim.tail[e], aim.plate[e]
+	end
+	lamps.landing = aim.landing
 	finish(levels, cfg)
 	return levels
 end
@@ -292,6 +361,14 @@ function SkyCarPose.step(levels: Levels, look: Look, cfg: Config)
 		levels.thrust[i] = approach(levels.thrust[i], thrustTarget(look, i, cfg), thrustSpan, cfg.GlowTime, dt)
 	end
 	levels.padGlow = approach(levels.padGlow, padGlowTarget(look), 1, cfg.PadGlowTime, dt)
+	local aim, lamps = levels.aim, levels.lamps
+	lampTargetsOf(aim, look, cfg)
+	for _, e in ENDS do
+		lamps.head[e] = approach(lamps.head[e], aim.head[e], cfg.Lamps.HeadLevel, cfg.GlowTime, dt)
+		lamps.tail[e] = approach(lamps.tail[e], aim.tail[e], cfg.Lamps.TailLevel, cfg.GlowTime, dt)
+		lamps.plate[e] = aim.plate[e]
+	end
+	lamps.landing = approach(lamps.landing, aim.landing, 1, cfg.GlowTime, dt)
 	finish(levels, cfg)
 end
 

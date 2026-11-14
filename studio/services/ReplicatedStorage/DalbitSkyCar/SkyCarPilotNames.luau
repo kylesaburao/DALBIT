@@ -16,7 +16,10 @@
 --   SkyCarPilotNames.Attr.<a>        on a player car Model: Owner (the owner's UserId, on every player car from its spawn
 --                                    or adoption until it is gone), Plate (the plate's word, Kit.SkyCar.Pilot.Plates),
 --                                    Locked (the pilot's LOCK, item 13), Outside (true while a car summoned from indoors
---                                    waits outside for its owner, the on-screen marker's cue, item 9)
+--                                    waits outside for its owner, the on-screen marker's cue, item 9), Tail (the end
+--                                    the pilot's bench is at, SkyCarNames.thrusterEnd's +1 or -1: the plate and tail
+--                                    lamps light there, the headlights at the other end; -1 from spawn or adoption until
+--                                    a pilot sits, SkyCarPilotBoard)
 --   SkyCarPilotNames.Prompt.<p>      the prompts' Names: Fly (on every takeable car's boarding points) and Ride (a player
 --                                    car's own RIDE)
 -- Test: studio/services/ServerScriptService/DalbitSkyCar/tests/skycar_pilot_glue.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarPilotNames. Mirror of
@@ -71,6 +74,7 @@ return table.freeze({
 		Plate = "Plate",
 		Locked = "Locked",
 		Outside = "Outside",
+		Tail = "Tail",
 	}),
 	Prompt = table.freeze({
 		Fly = "SkyCarFly",
