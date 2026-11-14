@@ -337,3 +337,6 @@ flight, because the server's per-part moves reach a client split across frames (
     It lifts off only to depart. This changes item 15's hover for a parked car.
 95. **The lobby bartender's greeting shows twice** (the user's capture: two stacked "What can I make you" bubbles; the
     user: "Yes, fix it (Rec)"). One greeting per line. Diagnose why it doubles before fixing it.
+    - **Item 93, the user's second capture** (local only, images/2.png in this session's scratchpad), looking down from
+      the counter: all three stools stand beyond the counter's brass foot rail, close to the wall, and a player seated
+      on the third faces away from the counter. The stools should stand at the counter's front, facing it.
