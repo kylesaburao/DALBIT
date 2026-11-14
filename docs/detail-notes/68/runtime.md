@@ -96,7 +96,10 @@ lights up to `Kit.SkyCar.PadLightPeak` times that. A tagged instance that is no 
     glass dome, its spine and hoops, the cabin floor, each door's panel and glass, each pod's and cruise thruster's
     nozzle, each leg's strut and pad), read by `SkyCarBuild.hull`. The trim (lines, lights, glows, hinges, gas
     struts, belts, stitching, rails, the console and benches) keeps the template's no-collide finish, and the Seats are
-    solid as built. A seated rider is in the car's assembly, so it never collides with its own car.
+    solid as built. A seated rider is in the car's assembly, so it never collides with its own car. The template's
+    build (`Build/SkyCar`) gives each union of the same list `CollisionFidelity` PreciseConvexDecomposition (item 97:
+    "ensure the collision hitbox matches the actual final union shape"), which only Edit can set; the plain parts
+    collide as their own shapes.
 
   So the server moves `Root` and the welded assembly follows it rigidly, and no client draws the body split from
   `Root` by a partial update. Whether the server's `Model:PivotTo` also sends every other part's CFrame is for Play

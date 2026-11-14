@@ -32,6 +32,9 @@
 -- (i) Door1 opens outward by the runtime's maths: the stand-in's Door1.Panel point (the mock's CSG leaves a union at
 --     its first block, the car's centre line), turned by SkyCarRig.turn about the template's RigPoint and RigAxis by
 --     its RigOpenDeg as SkyCarMotion applies it, rises and moves away from the centre line;
+-- (l) each union of the collision hull (SkyCarNames.Hull) takes CollisionFidelity PreciseConvexDecomposition and every
+--     other union keeps the default (none set); the mock records the property only, so the collision shape itself,
+--     and whether it seals an opening, is Play's to see;
 -- (j) SkyCarBuild.car assembles a car from the template (SkyCarBuild.assemble): only Root anchored; every other part
 --     Part1 of exactly one joint in the car's SkyCarNames.Joint.Folder, its chain reaching Root; each body part on a
 --     Weld from Root; each rig on one Motor6D from Root named SkyCarNames.joint(rig), C0 at its RigPoint unturned (the
@@ -627,6 +630,36 @@ check(
 		.. string.format("%.3f, %.3f from %.3f, %.3f", ox, oy, panelAt.x, panelAt.y)
 		.. ")"
 )
+
+-- ---------------------------------------------------------------- (l): the hull unions' collision fidelity
+do
+	local isHull, unions, hullUnions, wrong = {}, 0, 0, {}
+	for _, name in SkyCarNames.Hull do
+		isHull[name] = true
+	end
+	for _, d in descendants do
+		if d.ClassName == CLASS.Union then
+			unions += 1
+			local fidelity = d.__props.CollisionFidelity
+			local want = if isHull[d.Name] then Enum.CollisionFidelity.PreciseConvexDecomposition else nil
+			if isHull[d.Name] then
+				hullUnions += 1
+			end
+			if fidelity ~= want then
+				table.insert(wrong, d.Name)
+			end
+		end
+	end
+	check(
+		#wrong == 0 and hullUnions > 0,
+		string.format(
+			"(l) the %d hull unions of %d are PreciseConvexDecomposition, the rest the default (bad: %s)",
+			hullUnions,
+			unions,
+			table.concat(wrong, ", ")
+		)
+	)
+end
 
 -- ---------------------------------------------------------------- (j), (k): a car's assembly and its client pose
 -- in a do block: the harness's top-level locals stay well under Luau's 200 registers
