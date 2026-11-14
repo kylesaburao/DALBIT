@@ -39,7 +39,11 @@ fn the_walk_follows_relative_requires() {
     );
     write(&repo, "s/client/B.luau", "return require(\"./C\")\n");
     write(&repo, "s/client/C/init.luau", "return require('../../shared/D')\n");
-    write(&repo, "s/shared/D.lua", "return require(\"./A\") -- shared/A.luau, not client's\n");
+    write(
+        &repo,
+        "s/shared/D.lua",
+        "return require(\"./A\") -- shared/A.luau, not client's\n",
+    );
     write(&repo, "s/shared/A.luau", "return 1\n");
     write(&repo, "s/client/Gen/Index.luau", "return require(\"./Other\")\n");
     write(&repo, "s/client/Gen/Other.luau", "return 1\n");
@@ -47,7 +51,11 @@ fn the_walk_follows_relative_requires() {
     write(&repo, "B.luau", "return 1\n");
     let roots = BTreeSet::from([repo.join("s/client/A.luau"), repo.join("tool.py")]);
     let sinks = [repo.join("s/client/Gen")];
-    let found: Vec<String> = walk(&repo, roots, &sinks).unwrap().into_iter().map(|(rel, _)| rel).collect();
+    let found: Vec<String> = walk(&repo, roots, &sinks)
+        .unwrap()
+        .into_iter()
+        .map(|(rel, _)| rel)
+        .collect();
     assert_eq!(
         found,
         [

@@ -1,4 +1,5 @@
-//! kit_reads.py `_tokens`: Kit's source as tokens with comments and whitespace gone, each with whether it starts a line.
+//! kit_reads.py `_tokens`: Kit's source as tokens with comments and whitespace gone, each with whether it starts a line;
+//! [`pieces`] is the same matching with every match kept, comments and whitespace as pieces of their own.
 //!
 //! A hand port of kit_reads.py's `_TOKEN` pattern (the `regex` crate has no backreferences), tried in its order at each
 //! position, each alternative falling through as the pattern's does when it can't match:
@@ -44,31 +45,55 @@ pub struct Token<'a> {
 }
 
 /// What one match is.
-#[derive(PartialEq, Eq)]
-enum Kind {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
     Comment,
     Space,
     Kept,
 }
 
-/// The tokens of `text`, comments and whitespace dropped.
-#[must_use]
-pub fn tokens(text: &str) -> Vec<Token<'_>> {
-    let mut out = Vec::new();
+/// One match of the pattern: its byte span in the text, its kind and whether it starts at a line's first column.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Piece {
+    pub start: usize,
+    pub end: usize,
+    pub kind: Kind,
+    pub line_start: bool,
+}
+
+/// Every match of `text` in order, each character in exactly one piece (comments and whitespace included).
+pub fn pieces(text: &str) -> impl Iterator<Item = Piece> + '_ {
     let mut at = 0;
     let mut line_start = 0;
-    while at < text.len() {
-        let (end, kind) = next(text, at);
-        let token = &text[at..end];
-        if kind == Kind::Kept {
-            out.push(Token { text: token, line_start: at == line_start });
+    std::iter::from_fn(move || {
+        if at >= text.len() {
+            return None;
         }
-        if let Some(newline) = token.rfind(NEWLINE) {
+        let (end, kind) = next(text, at);
+        let piece = Piece {
+            start: at,
+            end,
+            kind,
+            line_start: at == line_start,
+        };
+        if let Some(newline) = text[at..end].rfind(NEWLINE) {
             line_start = at + newline + 1;
         }
         at = end;
-    }
-    out
+        Some(piece)
+    })
+}
+
+/// The tokens of `text`, comments and whitespace dropped.
+#[must_use]
+pub fn tokens(text: &str) -> Vec<Token<'_>> {
+    pieces(text)
+        .filter(|piece| piece.kind == Kind::Kept)
+        .map(|piece| Token {
+            text: &text[piece.start..piece.end],
+            line_start: piece.line_start,
+        })
+        .collect()
 }
 
 /// The end and kind of the match at `at` (never empty: every character is whitespace or a symbol).
@@ -81,7 +106,11 @@ fn next(text: &str, at: usize) -> (usize, Kind) {
         let len = after.find(NEWLINE).unwrap_or(after.len());
         return (at + COMMENT.len() + len, Kind::Comment);
     }
-    if let Some(len) = long_bracket(rest).or_else(|| quoted(rest)).or_else(|| name(rest)).or_else(|| number(rest)) {
+    if let Some(len) = long_bracket(rest)
+        .or_else(|| quoted(rest))
+        .or_else(|| name(rest))
+        .or_else(|| number(rest))
+    {
         return (at + len, Kind::Kept);
     }
     let space: usize = rest.chars().take_while(|c| is_space(*c)).map(char::len_utf8).sum();
@@ -121,7 +150,11 @@ fn name(text: &str) -> Option<usize> {
     if !(first.is_ascii_alphabetic() || first == DIGIT_SEPARATOR) {
         return None;
     }
-    Some(text.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == DIGIT_SEPARATOR).count())
+    Some(
+        text.chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == DIGIT_SEPARATOR)
+            .count(),
+    )
 }
 
 /// How many characters at the start of `text` are in `set`.
@@ -135,7 +168,9 @@ fn is_digit_run(c: char) -> bool {
 
 /// The length of an exponent `[eE][+-]?[0-9]+` at the start of `text`, or 0.
 fn exponent(text: &str) -> usize {
-    let Some(rest) = text.strip_prefix(EXPONENTS) else { return 0 };
+    let Some(rest) = text.strip_prefix(EXPONENTS) else {
+        return 0;
+    };
     let sign = usize::from(rest.starts_with(SIGNS));
     let digits = run(&rest[sign..], |c| c.is_ascii_digit());
     if digits == 0 { 0 } else { 1 + sign + digits }

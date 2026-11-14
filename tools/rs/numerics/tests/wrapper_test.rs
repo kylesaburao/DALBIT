@@ -280,9 +280,23 @@ fn the_shared_target_is_refused() {
     stubs(&dir, &top, &wrapper);
     let out = run(&dir, &top, &top, Path::new(&format!("{shared}/")), &wrapper);
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert_eq!(out.status.code(), Some(refused), "{WRAPPER} took the shared target: {stderr}");
-    assert_eq!(stderr.lines().count(), 1, "{WRAPPER}'s refusal isn't one line: {stderr}");
+    assert_eq!(
+        out.status.code(),
+        Some(refused),
+        "{WRAPPER} took the shared target: {stderr}"
+    );
+    assert_eq!(
+        stderr.lines().count(),
+        1,
+        "{WRAPPER}'s refusal isn't one line: {stderr}"
+    );
     assert!(out.stdout.is_empty(), "{WRAPPER} wrote to stdout on a refusal");
-    assert!(record(&dir, HOLD_RECORD).is_empty(), "{WRAPPER} ran its holder before refusing");
-    assert!(record(&dir, CARGO_RECORD).is_empty(), "{WRAPPER} ran cargo before refusing");
+    assert!(
+        record(&dir, HOLD_RECORD).is_empty(),
+        "{WRAPPER} ran its holder before refusing"
+    );
+    assert!(
+        record(&dir, CARGO_RECORD).is_empty(),
+        "{WRAPPER} ran cargo before refusing"
+    );
 }

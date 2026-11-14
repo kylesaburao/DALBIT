@@ -16,8 +16,8 @@ use luaubundle::Source;
 use serde_json::Value;
 
 use crate::error::{self, Error, Result};
-use crate::names::{RECORD_PREFIX, RUNNER, STDERR_NAME, STUBS_HOST, TEMP_PREFIX, VIRTUAL_RUNNER};
 use crate::names::keys;
+use crate::names::{RECORD_PREFIX, RUNNER, STDERR_NAME, STUBS_HOST, TEMP_PREFIX, VIRTUAL_RUNNER};
 use crate::py;
 use crate::pyjson;
 
@@ -33,14 +33,19 @@ pub struct Records {
 
 /// One line on `out`, flushed.
 pub fn say(out: &mut dyn Write, line: &str) -> Result<()> {
-    writeln!(out, "{line}").and_then(|()| out.flush()).map_err(|e| error::os(&e, None))
+    writeln!(out, "{line}")
+        .and_then(|()| out.flush())
+        .map_err(|e| error::os(&e, None))
 }
 
 /// Runs the compiler in `mode` with `extra` data arguments (each a string), plain when asked.
 pub fn run_compiler(repo: &Path, mode: &str, extra: &[&str], plain: bool, out: &mut dyn Write) -> Result<Records> {
     let source = py::read_text(&repo.join(RUNNER))?;
     let bundled = luaubundle::bundle_text(repo, &source, &[Source::Kit, Source::File(STUBS_HOST)])?;
-    let arguments: Vec<String> = std::iter::once(mode).chain(extra.iter().copied()).map(pyjson::dumps_str_unicode).collect();
+    let arguments: Vec<String> = std::iter::once(mode)
+        .chain(extra.iter().copied())
+        .map(pyjson::dumps_str_unicode)
+        .collect();
     let bundled = luaubundle::with_args(&bundled, &arguments);
     let temp = luaubundle::TempDir::new(TEMP_PREFIX)?;
     let script = luaubundle::mirror(repo, temp.path(), Path::new(VIRTUAL_RUNNER))?;
@@ -67,9 +72,17 @@ pub fn run_compiler(repo: &Path, mode: &str, extra: &[&str], plain: bool, out: &
     }
     let stderr_text = String::from_utf8_lossy(&streamed.stderr).into_owned();
     let stderr_text = py::strip(&stderr_text);
-    let status = streamed.status.code().or_else(|| streamed.status.signal().map(|s| -s)).unwrap_or(-1);
+    let status = streamed
+        .status
+        .code()
+        .or_else(|| streamed.status.signal().map(|s| -s))
+        .unwrap_or(-1);
     if status != 0 {
-        let detail = if stderr_text.is_empty() { NO_ERROR_TEXT } else { stderr_text };
+        let detail = if stderr_text.is_empty() {
+            NO_ERROR_TEXT
+        } else {
+            stderr_text
+        };
         return error::value(format!("offline compiler failed with exit {status}: {detail}"));
     }
     if let Some(e) = parse_failure {
@@ -87,7 +100,10 @@ fn take_line(line: &str, records: &mut Records, parse_failure: &mut Option<Error
         return say(out, line);
     };
     let started = Instant::now();
-    say(out, &format!("PHASE parse record start transport_bytes={}", encoded.len()))?;
+    say(
+        out,
+        &format!("PHASE parse record start transport_bytes={}", encoded.len()),
+    )?;
     let mut record: Value = match serde_json::from_str(encoded) {
         Ok(record) => record,
         Err(e) => {
@@ -105,5 +121,8 @@ fn take_line(line: &str, records: &mut Records, parse_failure: &mut Option<Error
     } else {
         records.coverage.push(record);
     }
-    say(out, &format!("PHASE parse record done seconds={:.6}", started.elapsed().as_secs_f64()))
+    say(
+        out,
+        &format!("PHASE parse record done seconds={:.6}", started.elapsed().as_secs_f64()),
+    )
 }
