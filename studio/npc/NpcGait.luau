@@ -1,8 +1,8 @@
 --!strict
 -- An NPC body's gait (brief 61 item 242): which base track a body plays for how fast its root moves, and at what
 -- rate, so the feet keep pace whatever moves the body. Pure (no Roblox API, values passed in), so a server and each
--- client's animation runner pick the same track at the same rate. It gives the same tracks and rates as
--- NpcBody.gait, and the same names as NpcBody.Track (npcgait.luau checks both).
+-- client's animation runner pick the same track at the same rate. NpcBody.gait and NpcBody.Track are this module's
+-- (npcgait.luau checks both).
 --   NpcGait.Track                               -- the base track names: Walk, Run, Idle, Sit
 --   NpcGait.gait(speed, heightScale, hasRun, cfg) -> (track, rate)  -- Idle at rate 1 at cfg.MovingSpeed or under;
 --                                               -- the run above cfg.RunSpeed * heightScale when the rig has one (hasRun),
