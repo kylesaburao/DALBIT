@@ -535,7 +535,9 @@ local function placeDisc()
 	local s, present, jumpTop = railInputs()
 	local guiH, safeRight = HudViewport.area(discGui).Y, safeInsets().right
 	local slot = EdgeSlot.place(D.EdgeButtons, D.EdgeDecks, present, guiH, s, SPACING, jumpTop, safeRight)
-	disc.root.Visible = discShown and slot ~= nil
+	-- while another panel covers the rail on a phone the disc hides (EdgeSlot.shows), as every other disc does
+	local shows = EdgeSlot.shows(D.EdgeDecks, player:GetAttribute(D.EdgeCoverAttribute))
+	disc.root.Visible = discShown and slot ~= nil and shows
 	if slot ~= nil then
 		disc.root.Size = UDim2.fromOffset(slot.size, slot.size)
 		disc.root.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
@@ -551,6 +553,7 @@ do
 	scope:add(connection)
 end
 scope:add(discGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeDisc))
+scope:add(player:GetAttributeChangedSignal(D.EdgeCoverAttribute):Connect(placeDisc))
 
 local chat = MixPanelChat.new(scope)
 local lists: MixPanelLists.Lists
