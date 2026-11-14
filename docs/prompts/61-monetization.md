@@ -1511,3 +1511,15 @@ waveforms with a phase meter)".
        predicate as their look (`MixPanelAccess`: one predicate serves both). The LOAD header and note sit on one row
        as the States board draws them. For deck B's EMPTY over a loaded track, Play (2) reads the console around a LOAD
        onto B while A is on air before any further fix.
+239. **TestPlace Play (2) results and the reviewer's three questions** (session b10, 2026-11-14).
+     - **Results** (mb2): 128 bars and the hall pulse pass, with no visible dip, so no re-log is needed. The
+       like-for-like lag check finds no cue offset: live and offline picks differ by a median of 0 ms (n 6), and the
+       drops fire within 20 ms of their cues. Play (1)'s -470 ms came from that probe's threshold rule. Item 237's lag
+       question is closed with no cue or clock change. MENU and DESK cover the rail at 844 x 390 (d4872b7ee), and the
+       LOAD lists draw as the board's glass (ac591c3e9). Both are unplayed, so the next Play checks them, along with
+       reduced motion.
+     - **The user's answers, to build next session:**
+       - (a) The LOAD list for deck B leaves deck B's lane visible: "Keep the lane visible". The board's intro line
+         is updated to match.
+       - (b) An empty deck's lane hides the playhead line: "Hide it on an empty deck".
+       - (c) BRAKE reads "1 BEAT": "\"1 BEAT\" as now". The board is updated to match.
