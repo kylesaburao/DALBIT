@@ -171,7 +171,7 @@ const partsBody = `
 ${sec('1 WHERE EACH PART STANDS', 'The pilot panel stands in the scheduled ride panel\'s slot (the lift HUD slot): a screen of the same job sits where its peer is. On a touch phone that slot holds the thumbstick the pilot steers with, so the touch layout keeps the same parts and moves them clear of it.', table(['Part', 'Desktop and tablet-class', 'Touch phone', 'Clear of'], [
   R(['Pilot panel / readout pill', 'Lift HUD slot: 16 from the left, under the chat\'s box, 288 wide', 'Top left, 16 inside the left inset, 16 under the topbar; 44 tall', 'Chat (R8); on the phone, the thumbstick area (26 over it)']),
   R(['LOCK and EXIT', 'The panel\'s pair row (Half 120 each, with the L and SPACE key caps)', 'Top right, 88 wide each, 8 apart; on the 667 phone they join the column', 'The right menu column; the readout pill']),
-  R(['UP, DOWN, BOOST', 'Key caps in the panel (E, Q, SHIFT; RT, LT, L3)', 'One column, 116 wide, 8 apart, bottom aligned to the safe area; BOOST where RUN stood', 'The right menu column (8), the hotbar, the thumbstick area']),
+  R(['UP, DOWN, BOOST', 'No key caps drawn (E, Q and SHIFT still work)', 'One column, 116 wide, 8 apart, bottom aligned to the safe area; BOOST where RUN stood', 'The right menu column (8), the hotbar, the thumbstick area']),
   R(['TURN BACK and TOO HIGH', 'Toast slot: centred, ScreenMargin under the topbar', 'Toast, the row under the pill, centred between the thumbstick area and the column', 'The pill, the pair, the thumbstick area']),
   R(['Jump and RUN', 'SPACE exits, only when low; SHIFT is BOOST', 'Hidden for the pilot; passengers get them back when the car is low', '-'])
 ]))}
