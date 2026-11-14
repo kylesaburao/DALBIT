@@ -4,7 +4,9 @@
 -- (SkyCarRemotes.make in ReplicatedStorage.DalbitSkyCar), starts the fleet (SkyCarFleet.start: the cars, their
 -- machines, riders and prompts, answering a failed verb through SkyCarRemotes.failed), listens to the remote (SkyCarRemotes.listen) and binds SkyCarTrips to the fleet for
 -- Life's NPC trips, and publishes the player-flown car's limits and cruise speed on the cars' folder
--- (SkyCarLimits.publish; brief 69). The fleet's and the remote's connections are cleaned when the script is destroyed.
+-- (SkyCarLimits.publish; brief 69), then starts the player-flown cars (SkyCarPilotServer.start: their remote beside the
+-- fleet's, FLY on the fleet's cars; brief 69). The fleet's, the remotes' and the pilots' connections are cleaned when the
+-- script is destroyed.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitSkyCar.SkyCar. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCar.server.luau.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +17,7 @@ local SkyCarNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
 local SkyCarTypes = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarTypes")
 local SkyCarFleet = require("./SkyCarFleet")
 local SkyCarLimits = require("./SkyCarLimits")
+local SkyCarPilotServer = require("./SkyCarPilotServer")
 local SkyCarRemotes = require("./SkyCarRemotes")
 local SkyCarTrips = require("./SkyCarTrips")
 local SkyCarWorld = require("./SkyCarWorld")
@@ -39,9 +42,12 @@ else
 	warn("DalbitSkyCar.SkyCar: no cars' folder after the fleet's start; no flight limits published")
 end
 
+local stopPilots = SkyCarPilotServer.start(fleet, ReplicatedStorage:WaitForChild(SkyCarNames.Folder.SkyCar))
+
 local destroying: RBXScriptConnection
 destroying = script.Destroying:Connect(function()
 	destroying:Disconnect()
 	remotes:clean()
+	stopPilots()
 	fleet.stop()
 end)

@@ -1,0 +1,334 @@
+--!strict
+-- The player-flown sky cars on the server (brief 69): the wiring of the pilot glue. It makes the shared state
+-- (SkyCarPilotCars) and the glue context, the remote (SkyCarPilotRemotes) and its verbs, the fleet cars' FLY prompts, the
+-- tick and the players' comings and goings. SkyCarPilots decides everything; SkyCarPilotApply and SkyCarPilotBoard do it.
+--   SkyCarPilotServer.start(fleet, remoteFolder) -> () -> ()   started after the fleet (SkyCar.server); the returned
+--                                       function cleans every connection
+-- Who may fly (items 1, 25): SkyCarPilotRules.access over the Player's attributes named by
+-- SkyCarPilotRules.accessNames(Kit.Store, Kit.Atmosphere.Staff): brief 61's VIP pass (published by the profile server)
+-- and the staff flag (set by DalbitSky's SkyStaff), read fresh at every press.
+-- The verbs (SkyCarPilotRemotes' header is the protocol):
+--   Summon     refused at once without VIP or staff (NoAccess) or while the cooldown runs (Cooldown); else the spot is
+--              found first (findSpot) and, with none, Failed NoSpot; else Summon fires with indoors from
+--              SkyCarPilotProbe.indoors (item 9's marker)
+--   SendAway   the named car or the sender's own; a staff's send of another's car is answered with Rows too
+--   Lock, Unlock   the sender's own car; Exit SkyCarPilotBoard.exit
+--   Flew, Touchdown   only from the player seated at a car's controls (SkyCarPilotBoard.pilotCar), else warned and
+--              dropped; Flew counts the passengers aboard by the seats; Touchdown's roof is SkyCarPilotCheck.touchdown
+--              of the client's claim against SkyCarPilotProbe's low and roof
+--   Section, Rows   answered (Rows only for staff: else Failed NoAccess)
+-- findSpot (item 9): SkyCarPilotPlace.candidates round the player's root (beside first, Kit.SkyCar.Pilot.BesideMargin
+-- past the car's half width), each tested for flat ground under it (SkyCarPilotProbe.below from the car's height over
+-- the player down to Kit.SkyCar.Flight.HeightProbe) and room for the car under open sky (SkyCarPilotProbe.open); the
+-- first that passes. Indoors the beside spots fail open sky, so the same search finds the nearest open spot outside.
+-- The tick (RunService.Heartbeat): ReserveEnd for each car SkyCarPilots.due names, then each scripted flight
+-- (SkyCarPilotFlights.tick). A leaving player fires OwnerLeft (item 31) and is forgotten by the probe; a VIP or staff
+-- attribute change pushes their Section. A goal's stat goes to ProfileApi.bump (the DalbitProfile owner API).
+-- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotServer. Mirror of
+-- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotServer.luau.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
+local SayOnce = require("../../ReplicatedStorage/DalbitShared/SayOnce")
+local Scope = require("../../ReplicatedStorage/DalbitShared/Scope")
+local SkyCarPilotNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilotNames")
+local SkyCarPilotRules = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilotRules")
+local SkyCarPilots = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPilots")
+local SkyCarTypes = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarTypes")
+local SkyCarVec = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarVec")
+local ProfileApi = require("../DalbitProfile/ProfileApi")
+local SkyCarBuild = require("./SkyCarBuild")
+local SkyCarFleet = require("./SkyCarFleet")
+local SkyCarPilotApply = require("./SkyCarPilotApply")
+local SkyCarPilotBoard = require("./SkyCarPilotBoard")
+local SkyCarPilotCars = require("./SkyCarPilotCars")
+local SkyCarPilotCheck = require("./SkyCarPilotCheck")
+local SkyCarPilotEffects = require("./SkyCarPilotEffects")
+local SkyCarPilotFlights = require("./SkyCarPilotFlights")
+local SkyCarPilotPlace = require("./SkyCarPilotPlace")
+local SkyCarPilotProbe = require("./SkyCarPilotProbe")
+local SkyCarPilotRemotes = require("./SkyCarPilotRemotes")
+
+type Glue = SkyCarPilotCars.Glue
+type Request = SkyCarPilotCheck.Request
+type Vec = SkyCarTypes.Vec
+
+local P, F = Kit.SkyCar.Pilot, Kit.SkyCar.Flight
+local VERB, REPLY, REASON = SkyCarPilotNames.Verb, SkyCarPilotNames.Reply, SkyCarPilotNames.Reason
+local EVENT = SkyCarPilots.Event
+local NAMES = SkyCarPilotRules.accessNames(Kit.Store, Kit.Atmosphere.Staff)
+local MODULE = "DalbitSkyCar.SkyCarPilotServer: "
+
+local say = SayOnce.new(warn)
+
+local SkyCarPilotServer = {}
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function access(player: Player): SkyCarPilotRules.Access
+	return SkyCarPilotRules.access(NAMES, function(name: string): unknown
+		return player:GetAttribute(name)
+	end)
+end
+
+local function vec(v: Vector3): Vec
+	return SkyCarVec.new(v.X, v.Y, v.Z)
+end
+
+local function flat(v: Vector3): Vector3?
+	local f = Vector3.new(v.X, 0, v.Z)
+	return if f.Magnitude > 0 then f.Unit else nil
+end
+
+local function findSpot(glue: Glue, root: BasePart): SkyCarPilotCars.Spot?
+	local size = glue.state.size
+	local gap = math.max(size.X, size.Z) / 2 + P.BesideMargin
+	local side = flat(root.CFrame.RightVector)
+	local at = root.Position
+	for _, c in SkyCarPilotPlace.candidates(vec(at), vec(side or Vector3.xAxis), gap, P) do
+		local ground = glue.probe.below(Vector3.new(c.x, c.y + size.Y, c.z), F.HeightProbe)
+		if ground ~= nil and glue.probe.open(ground, size) then
+			local away = flat(ground - at) or flat(root.CFrame.LookVector) or Vector3.zAxis
+			return { ground = ground, away = away }
+		end
+	end
+	return nil
+end
+
+local function section(glue: Glue, player: Player): { [string]: unknown }
+	local t = now()
+	local left = SkyCarPilots.cooldownLeft(glue.state.reg, player.UserId, t)
+	local car = SkyCarPilots.carOf(glue.state.reg, player.UserId)
+	local s = SkyCarPilotRules.section(access(player), left, car ~= nil)
+	return {
+		summon = s.summon,
+		wait = s.wait,
+		readyAt = if s.summon == SkyCarPilotRules.Summon.Wait then t + left else 0,
+		getVip = s.getVip,
+		sendAway = s.sendAway,
+		car = car,
+	}
+end
+
+local function rows(glue: Glue): { SkyCarPilots.Row }
+	local aboard: { [number]: number } = {}
+	for id, car in glue.state.cars do
+		aboard[id] = SkyCarPilotCars.passengers(car)
+	end
+	local names: { [number]: string } = {}
+	for _, p in Players:GetPlayers() do
+		names[p.UserId] = p.DisplayName
+	end
+	return SkyCarPilots.rows(glue.state.reg, aboard, names)
+end
+
+-- the remote's verbs, each on one checked, rate-limited request
+local function verbs(glue: Glue, remote: RemoteEvent): SkyCarPilotRemotes.Verbs
+	local function refused(player: Player, verb: string, refusal: string?)
+		if refusal ~= nil then
+			glue.failed(player, verb, SkyCarPilotCheck.reason(refusal))
+		end
+	end
+	local function own(player: Player, event: SkyCarPilots.PilotEvent, verb: string)
+		local id = SkyCarPilots.carOf(glue.state.reg, player.UserId)
+		refused(player, verb, glue.fire(event, { player = player.UserId, access = access(player), car = id }))
+	end
+	local function piloted(player: Player, verb: string): SkyCarPilotCars.PilotCar?
+		local car = SkyCarPilotBoard.pilotCar(glue, player)
+		if car == nil then
+			say(verb, MODULE .. "a " .. verb .. " from a player at no car's controls was dropped")
+		end
+		return car
+	end
+	return {
+		[VERB.Summon] = function(player: Player, _r: Request)
+			local a = access(player)
+			local character = player.Character
+			if not SkyCarPilotRules.mayFly(a) then
+				return glue.failed(player, VERB.Summon, REASON.NoAccess)
+			elseif SkyCarPilots.cooldownLeft(glue.state.reg, player.UserId, now()) > 0 then
+				return glue.failed(player, VERB.Summon, REASON.Cooldown)
+			end
+			local root = if character ~= nil then character.PrimaryPart else nil
+			local spot = if root ~= nil then findSpot(glue, root) else nil
+			if character == nil or spot == nil then
+				return glue.failed(player, VERB.Summon, REASON.NoSpot)
+			end
+			glue.spots[player.UserId] = spot
+			local ctx = { player = player.UserId, access = a, indoors = glue.probe.indoors(character) }
+			refused(player, VERB.Summon, glue.fire(EVENT.Summon, ctx))
+			glue.spots[player.UserId] = nil
+		end,
+		[VERB.SendAway] = function(player: Player, r: Request)
+			local id = if r.car ~= nil then r.car else SkyCarPilots.carOf(glue.state.reg, player.UserId)
+			local refusal = glue.fire(EVENT.SendAway, { player = player.UserId, access = access(player), car = id })
+			refused(player, VERB.SendAway, refusal)
+			if refusal == nil and r.car ~= nil then
+				SkyCarPilotRemotes.send(remote, player, REPLY.Rows, rows(glue))
+			end
+		end,
+		[VERB.Lock] = function(player: Player, _r: Request)
+			own(player, EVENT.Lock, VERB.Lock)
+		end,
+		[VERB.Unlock] = function(player: Player, _r: Request)
+			own(player, EVENT.Unlock, VERB.Unlock)
+		end,
+		[VERB.Exit] = function(player: Player, _r: Request)
+			SkyCarPilotBoard.exit(glue, player)
+		end,
+		[VERB.Flew] = function(player: Player, _r: Request)
+			local car = piloted(player, VERB.Flew)
+			if car ~= nil then
+				local ctx = { player = car.owner, car = car.id, riders = SkyCarPilotCars.passengers(car) }
+				glue.fire(EVENT.Flew, ctx)
+			end
+		end,
+		[VERB.Touchdown] = function(player: Player, r: Request)
+			local car = piloted(player, VERB.Touchdown)
+			if car == nil then
+				return
+			end
+			local roof = SkyCarPilotCheck.touchdown(r.roof == true, glue.probe.roof(car.root), glue.probe.low(car.root))
+			if roof == nil then
+				say(VERB.Touchdown, MODULE .. "a Touchdown from a car the server finds up high was dropped")
+				return
+			end
+			glue.fire(EVENT.Touchdown, { player = car.owner, car = car.id, roof = roof })
+		end,
+		[VERB.Section] = function(player: Player, _r: Request)
+			SkyCarPilotRemotes.send(remote, player, REPLY.Section, section(glue, player))
+		end,
+		[VERB.Rows] = function(player: Player, _r: Request)
+			if not access(player).staff then
+				return glue.failed(player, VERB.Rows, REASON.NoAccess)
+			end
+			SkyCarPilotRemotes.send(remote, player, REPLY.Rows, rows(glue))
+		end,
+	}
+end
+
+local function newGlue(fleet: SkyCarFleet.Fleet, remote: RemoteEvent, folder: Instance, template: Model): Glue
+	local glue = {} :: Glue
+	glue.state = SkyCarPilotCars.new(folder, template)
+	glue.fleet = fleet
+	glue.probe = SkyCarPilotProbe.new(folder)
+	glue.now = now
+	glue.dirty = {}
+	glue.spots = {}
+	glue.fleetPrompts = {}
+	glue.access = access
+	function glue.failed(player: Player, what: string, reason: SkyCarPilotNames.Reason)
+		SkyCarPilotRemotes.failed(remote, player, what, reason)
+	end
+	function glue.bump(userId: number, stat: string)
+		local player = Players:GetPlayerByUserId(userId)
+		if player == nil or not ProfileApi.bump(player, stat, 1) then
+			say(stat, MODULE .. "a goal's " .. stat .. " could not be counted (the pilot left, or no profile)")
+		end
+	end
+	function glue.attach(car: SkyCarPilotCars.PilotCar)
+		SkyCarPilotBoard.attach(glue, car)
+	end
+	function glue.fleetFly(fleetCar)
+		SkyCarPilotBoard.fleetFly(glue, fleetCar)
+	end
+	function glue.fire(event: SkyCarPilots.PilotEvent, ctx: SkyCarPilots.Ctx): string?
+		local refusal = SkyCarPilotEffects.drive(glue.state.reg, { event = event, ctx = ctx }, now(), function(e)
+			return SkyCarPilotApply.apply(glue, e)
+		end, function(f, reason: string)
+			say(f.event .. reason, MODULE .. "a follow-up " .. f.event .. " was refused: " .. reason)
+		end)
+		for userId in glue.dirty do
+			local player = Players:GetPlayerByUserId(userId)
+			if player ~= nil then
+				SkyCarPilotRemotes.send(remote, player, REPLY.Section, section(glue, player))
+			end
+		end
+		table.clear(glue.dirty)
+		return refusal
+	end
+	return glue
+end
+
+local function tick(glue: Glue)
+	local t = now()
+	local reg = glue.state.reg
+	for _, id in SkyCarPilots.due(reg, t) do
+		local record = SkyCarPilots.car(reg, id)
+		if record ~= nil then
+			glue.fire(EVENT.ReserveEnd, { player = record.owner, car = id })
+		end
+	end
+	for _, car in glue.state.cars do
+		SkyCarPilotFlights.tick(car, t)
+	end
+end
+
+function SkyCarPilotServer.start(fleet: SkyCarFleet.Fleet, remoteFolder: Instance): () -> ()
+	local scope = Scope.new()
+	local template = SkyCarBuild.template()
+	local folder = workspace:FindFirstChild(Kit.SkyCar.Names.CarFolder)
+	if template == nil or folder == nil then
+		warn(MODULE .. "no car template or no cars' folder; the player-flown cars stay off")
+		return function() end
+	end
+	local remote = SkyCarPilotRemotes.make(remoteFolder)
+	local glue = newGlue(fleet, remote, folder, template)
+	local listening = SkyCarPilotRemotes.listen(remote, verbs(glue, remote), now)
+	scope:add(function()
+		listening:clean()
+	end)
+	for _, fleetCar in fleet.state.cars do
+		glue.fleetFly(fleetCar)
+	end
+	scope:add(fleet.watch(function(fleetCar)
+		SkyCarPilotBoard.docked(glue, fleetCar)
+	end))
+	local playerCleans: { [Player]: () -> () } = {}
+	local function joined(player: Player)
+		local push = function()
+			SkyCarPilotRemotes.send(remote, player, REPLY.Section, section(glue, player))
+		end
+		local a = player:GetAttributeChangedSignal(NAMES.vip):Connect(push)
+		local b = player:GetAttributeChangedSignal(NAMES.staff):Connect(push)
+		playerCleans[player] = function()
+			a:Disconnect()
+			b:Disconnect()
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		joined(player)
+	end
+	scope:add(Players.PlayerAdded:Connect(joined))
+	scope:add(Players.PlayerRemoving:Connect(function(player: Player)
+		local clean = playerCleans[player]
+		playerCleans[player] = nil
+		if clean ~= nil then
+			clean()
+		end
+		glue.probe.forget(player)
+		glue.fire(EVENT.OwnerLeft, { player = player.UserId })
+	end))
+	scope:add(RunService.Heartbeat:Connect(function()
+		tick(glue)
+	end))
+	scope:add(function()
+		for _, clean in playerCleans do
+			clean()
+		end
+		for _, entry in glue.fleetPrompts do
+			entry.clean()
+		end
+		for _, car in glue.state.cars do
+			car.clean()
+		end
+	end)
+	return function()
+		scope:clean()
+	end
+end
+
+return table.freeze(SkyCarPilotServer)
