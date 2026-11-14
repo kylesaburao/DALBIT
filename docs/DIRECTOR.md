@@ -145,7 +145,10 @@ context, or one resumed after compaction. To take it on, read this file and
     input folders no pending sha touches starts now on the current train, and its result stands for the final train
     (rerun only if a later sha touches those folders).
   - **Paper:** the playtest checklist, the release request, the expected diff and the turn's scripts need only the
-    scope, so they are drafted before the last sha lands.
+    scope, so they are drafted before the last sha lands. The release request goes to the user as soon as only
+    checks and fixes remain, as a release in advance: the turn starts when its package lands, and what doesn't stop
+    its gates becomes a follow-up item (the user, 2026-11-13, brief 68 item 89: "Release it now, document any issues
+    for follow up").
   - **Relay:** a finished piece goes to the agent that consumes it at once, whoever received its report.
   Send each starter to its owner with the reason it can start. The delivery owner runs the same walk at each fold
   (BUILDER.md delivery mode 8).
