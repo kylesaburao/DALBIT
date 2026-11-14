@@ -5,8 +5,7 @@
 //! checkset --touches <from> <to>
 //! ```
 //!
-//! Prints the selection's line (`check.sh` puts `check.sh: ` before it), then, for a data-only change that runs the
-//! towers check, one line of [`RUN_MARK`] and `cargo run`'s arguments, then the `cargo test` arguments one per line:
+//! Prints the selection's line (`check.sh` puts `check.sh: ` before it), then the `cargo test` arguments one per line:
 //! none when no crate changed, `--workspace` for everything, `-p` and the crate's name then `--test` and a program's name
 //! per program for a data-only change, else `-p` and a crate's name per crate. The changed paths are the workspace's in
 //! `git diff --name-only --no-renames <base>...HEAD`, its uncommitted changes against HEAD and its untracked files
@@ -30,7 +29,7 @@ use checkset::additive::Versions;
 use checkset::data;
 use checkset::error::Error;
 use checkset::metadata::{self, Workspace};
-use checkset::select::{ALL_REASON, RUN_MARK, RUN_SEPARATOR, Selection, select};
+use checkset::select::{ALL_REASON, Selection, select, touched};
 
 /// The flag asking whether a range has anything to check.
 const TOUCHES_FLAG: &str = "--touches";
@@ -56,8 +55,8 @@ const DIFF_QUIET_ARGS: [&str; 2] = ["diff", "--quiet"];
 const DIFF_CHANGED_EXIT: i32 = 1;
 /// Separates git's revisions from its paths.
 const PATHS: &str = "--";
-/// The workspace's own folder as a git path.
-const WORKSPACE_PATH: &str = ".";
+/// `git diff`'s arguments for changed names from the repository's top, a rename counting as a delete and an add.
+const TOP_DIFF_ARGS: [&str; 3] = ["diff", "--name-only", "--no-renames"];
 /// `git rev-parse`'s arguments for the workspace's path from the repository's top.
 const PREFIX_ARGS: [&str; 2] = ["rev-parse", "--show-prefix"];
 /// git's subcommand for the merge-base.
@@ -130,22 +129,14 @@ enum Output {
     Touches(Option<String>),
 }
 
-/// The workspace (its path from the repository's top) when `from`..`to` changes a path in it, else the first data map
-/// source outside it that changed, or None.
+/// [`touched`] for `git diff <from> <to>`.
 fn touches(from: &str, to: &str) -> Result<Option<String>, Error> {
     let cargo = env::var(CARGO_ENV).unwrap_or_else(|_| CARGO.to_owned());
     let workspace = metadata::parse(&output(Command::new(cargo).args(METADATA_ARGS))?)?;
-    let range = [from, to];
-    if changed_paths(&workspace, &range, WORKSPACE_PATH)? {
-        let prefix = output(git(&workspace).args(PREFIX_ARGS))?;
-        return Ok(Some(prefix.trim().to_owned()));
-    }
-    for source in data::outside_sources() {
-        if changed_paths(&workspace, &range, source)? {
-            return Ok(Some(source.to_owned()));
-        }
-    }
-    Ok(None)
+    let prefix = output(git(&workspace).args(PREFIX_ARGS))?;
+    let paths = output(git(&workspace).args(TOP_DIFF_ARGS).arg(from).arg(to))?;
+    let paths: Vec<String> = paths.lines().map(str::to_owned).collect();
+    Ok(touched(prefix.trim(), &paths))
 }
 
 /// Whether `git diff <revs> -- <path>` (path from the workspace root) shows a change.
@@ -253,10 +244,6 @@ fn output(command: &mut Command) -> Result<String, Error> {
 
 fn print(selection: &Selection) -> i32 {
     let mut lines = vec![selection.line()];
-    let run = selection.run_args();
-    if !run.is_empty() {
-        lines.push(format!("{RUN_MARK}{}", run.join(RUN_SEPARATOR)));
-    }
     lines.extend(selection.test_args());
     print_lines(lines)
 }

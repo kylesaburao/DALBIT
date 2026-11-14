@@ -2,7 +2,7 @@
 //! landing lock, the gate step, which runs the gate as its downward `--rebaseline` and commits a changed baseline on
 //! the branch before the suites, and the catch-up under the lock when main moved, end to end on a fixture: a bare
 //! origin, a main checkout and a worktree on branch `feature` holding one commit, with stubs for the gate,
-//! which_suites, the suites, the hold reader, mcheck and the landing lock's holder (it prints land.sh's own
+//! which_suites, the suites, the hold reader, mcheck, check.sh's `--touches` question and the landing lock's holder (it prints land.sh's own
 //! LANDING_TAKEN and holds until its stdin ends, so the real mhold and the machine's landing queue are never touched).
 //! The driver sources land.sh's functions (every line before its trap loop) and points its tool constants at the
 //! stubs; the gate keeps land.sh's own arguments, so the stub fails unless it is given `--rebaseline`. The baseline
@@ -115,6 +115,7 @@ LANDING_HOLDER=($stubs/landing)
 export LANDING_TAKEN
 PLACES=$stubs/places.sh
 SHOW_GENERATOR=$stubs/generate.py
+RUST_ASK=($stubs/touches)
 land "$@"
 "#;
 
@@ -206,6 +207,9 @@ esac
 const QUIET_STUB: &str = "#!/bin/zsh\nexit 0\n";
 /// places.sh's DIR table with no served checkout.
 const PLACES_STUB: &str = "DIR=(\n)\n";
+/// land.sh's question to check.sh (RUST_ASK, `<from> <to>`): a line when the range changes the fixture's `tools/rs`,
+/// as checkset answers for a range with no data map source outside it.
+const TOUCHES_STUB: &str = "#!/bin/zsh\ngit diff --name-only $1 $2 -- tools/rs\n";
 
 /// One fixture: its folder, the worktree land.sh runs in, the bare origin and main's first commit.
 struct Fixture {
@@ -302,6 +306,7 @@ fn fixture(name: &str) -> Fixture {
     stub(&stubs.join("move"), MOVE_STUB);
     write(&stubs.join("places.sh"), PLACES_STUB);
     write(&stubs.join("generate.py"), "");
+    stub(&stubs.join("touches"), TOUCHES_STUB);
     Fixture { dir, wt, origin, base }
 }
 
