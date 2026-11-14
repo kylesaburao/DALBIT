@@ -19,6 +19,8 @@
 //! - `main_moved_with_disjoint_code_reruns_only_the_suites`: main gains a code file of its own during the suites, so
 //!   under the lock land.sh rebases and reruns which_suites and the suites, not the gate, then lands on top of it.
 //!   Catches a tested main read after the checks (no rerun), a rerun of the gate, or a stop.
+//! - `main_moved_with_files_no_suite_reads_reruns_nothing`: main gains a file the which_suites stub selects no suite for
+//!   (asked with `--files`), so land.sh rebases and pushes with no rerun. Catches a suites rerun for files no suite reads.
 //! - `main_moved_its_baseline_redoes_the_baseline_commit`: main changes the baseline while the branch carries the
 //!   landing's baseline commit, so under the lock land.sh drops that commit, rebases, reruns the gate's rebaseline and
 //!   commits again: one baseline commit, holding main's entry and the branch's. Catches a stop on the baseline as a
@@ -88,6 +90,9 @@ const MOVE_CODE: &str = "code";
 const MOVE_BASELINE: &str = "baseline";
 const MOVE_SHARED_DOC: &str = "shared-doc";
 const MOVE_SHARED_CODE: &str = "shared-code";
+const MOVE_UNREAD: &str = "unread";
+/// A file outside DOCS_ONLY that the which_suites stub selects no suite for.
+const UNREAD_FILE: &str = "tools/unread.csv";
 /// A docs/ .md on main that the branch and main's MOVE_SHARED_DOC commit each edit in one line, far apart.
 const SHARED_DOC: &str = "docs/shared.md";
 const SHARED_DOC_TEXT: &str = "a\nb\nc\nd\ne\nf\ng\n";
@@ -167,6 +172,15 @@ print -r -- "ALL PASS"
 
 /// which_suites' stub: one listed suite, run through the suites stub beside it.
 const WHICH_STUB: &str = r#"#!/bin/zsh
+# --files <paths>: main's moved files; a suite is selected unless every path is UNREAD_FILE (the fixture substitutes it)
+if [[ ${1-} == --files ]]; then
+  shift
+  for f in "$@"; do
+    [[ $f == UNREAD_FILE ]] || { print -r -- "${0:h}/suites --only fixture/tests/run.luau"; exit 0 }
+  done
+  print -r -- "no suites to run"
+  exit 0
+fi
 print -r -- which >> ${0:h:h}/order
 print -r -- "${0:h}/suites --only fixture/tests/run.luau"
 "#;
@@ -202,6 +216,7 @@ cd $root/main
 case $FIXTURE_MOVE in
   docs) mkdir -p docs; print -r -- notes > docs/notes.md ;;
   shared-doc) print -l a b c d e f "g main" > docs/shared.md ;;
+  unread) mkdir -p tools; print -r -- "a,b" > tools/unread.csv ;;
   shared-code) print -r -- "return 9" > studio/x/New.luau ;;
   code) mkdir -p studio/y; print -r -- "return 3" > studio/y/Main.luau ;;
   baseline)
@@ -303,7 +318,7 @@ fn fixture(name: &str) -> Fixture {
     git(&wt, &["commit", "-q", "-m", FEATURE_SUBJECT]);
     let stubs = dir.join("stubs");
     stub(&stubs.join("gate"), GATE_STUB);
-    stub(&stubs.join("which"), WHICH_STUB);
+    stub(&stubs.join("which"), &WHICH_STUB.replace("UNREAD_FILE", UNREAD_FILE));
     stub(&stubs.join("suites"), SUITES_STUB);
     stub(&stubs.join("hold"), QUIET_STUB);
     stub(&stubs.join("mcheck"), QUIET_STUB);
@@ -622,6 +637,25 @@ fn main_moved_with_docs_only_reruns_nothing() {
         landing.out
     );
     assert_eq!(f.gate_calls(), ["--rebaseline"]);
+    f.done();
+}
+
+#[test]
+fn main_moved_with_files_no_suite_reads_reruns_nothing() {
+    let f = fixture("moved-unread");
+    let landing = f.land_moving("same", MOVE_UNREAD, "suites", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_UNREAD);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", "move", &f.holder_line()],
+        "{}",
+        landing.out
+    );
+    assert!(
+        landing.out.contains("main moved with files no suite reads"),
+        "{}",
+        landing.out
+    );
     f.done();
 }
 

@@ -40,8 +40,9 @@
 #      as its place changes), held by tools/rs/bin/mhold land as land.sh's coprocess until land.sh ends, since its
 #      stdin is land.sh's pipe; a docs-only range takes none. Then git fetch; when main moved past the tested main
 #      (catch_up), a rebase onto it that reruns only what its new commits touch: nothing when they change only
-#      DOCS_ONLY files; step 3's suites (not the gate; a docs-only range has none) when they change other files but none
-#      of this branch's, with its Rust check only when they also touch tools/rs/ or a RUST_OUTSIDE source; the gate and the baseline commit
+#      DOCS_ONLY files; step 3's suites (not the gate; a docs-only range has none) when they change other files, none of
+#      this branch's, that which_suites --files selects a suite for (files no suite reads, such as an agent file or a
+#      data CSV, rerun nothing), with its Rust check only when they also touch tools/rs/ or a RUST_OUTSIDE source; the gate and the baseline commit
 #      again, on a rebase without the landing's baseline commit, when they change the baseline that commit changed. A
 #      DOCS_ONLY file both changed reruns nothing (no check reads it); any other shared file stops it, and so does a
 #      conflicting rebase. Then git push origin <branch>:main, a fast-forward or nothing (never forced); a rejected push repeats the fetch, the catch-up and the
@@ -469,8 +470,18 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
   if [[ -n $moved ]] && (( ! docs )); then
     # which_suites on the rebased range also lists main's new suites that read this branch's files; the gate charges
     # each file only its own diagnostics, so disjoint files keep their result
-    print -r -- "main moved with code (${moved%%$'\n'*}...), none of it this branch's: rerunning the suites"
-    suites_step $logs $rust || return 1
+    local plan
+    child ${WHICH[@]} --files ${(f)moved} > $logs/which_moved.txt 2>&1 || { stop 4 "which_suites failed on main's moved files ($logs/which_moved.txt)"; return 1 }
+    plan=$(suite_plan $logs/which_moved.txt)
+    case $plan in
+      BAD\ *) stop 4 "which_suites printed an unexpected first line for main's moved files: ${plan#BAD }"; return 1 ;;
+    esac
+    if [[ $plan == NONE\ * ]] && (( ! rust )); then
+      print -r -- "main moved with files no suite reads (${moved%%$'\n'*}...), none of it this branch's: no rerun"
+    else
+      print -r -- "main moved with code (${moved%%$'\n'*}...), none of it this branch's: rerunning the suites"
+      suites_step $logs $rust || return 1
+    fi
   fi
   sha=$(git rev-parse HEAD)
   return 0
