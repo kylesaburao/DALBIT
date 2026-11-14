@@ -3,7 +3,7 @@
 -- and MORE chips, a deck's air tag and its track title row with the notice over it, a channel strip (knobs, HEADPHONE,
 -- fader, meter), the headphone level, the crossfader, the tempo column, the transport pads, the hot cue pads and the jog,
 -- each at scale 1 into a MixLayoutCtx context. Pure numbers, no Roblox API; requires MixLayoutCtx, MixNames,
--- MixPanelConfig and MixPanelNames.
+-- MixPanelConfig, MixPanelNames and MixWaveRules (the phase meter's row gap).
 --   addHype(ctx, right, y, band) / addMore(ctx, right, y, band) -> width     the chip right-aligned at right, centred in band
 --   addAir(ctx, id, right, y, band, parent) -> width     addTrackAndNotice(ctx, id, rect, parent, tone?, noticeRight)
 --   addReading(ctx, names, keys, x, y, band, parent) -> right   a label (Secondary) and its value (ChipTextSize)
@@ -20,6 +20,7 @@ local MixLayoutCtx = require("./MixLayoutCtx")
 local MixNames = require("./MixNames")
 local MixPanelConfig = require("./MixPanelConfig")
 local MixPanelNames = require("./MixPanelNames")
+local MixWaveRules = require("./MixWaveRules")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
 local Kind, Text, Tone, Align = MixPanelNames.Kind, MixPanelNames.Text, MixPanelNames.Tone, MixPanelNames.Align
@@ -149,17 +150,12 @@ local function addLaneStack(ctx: Ctx, x: number, y: number, w: number, laneH: nu
 	local ny = y + laneH + m.unit
 	if phase then
 		local phaseH = units.Phase * m.unit
-		put(ctx, deckName(Deck.A, DeckPart.PhaseTag), Kind.Text, x, ny, tagW, phaseH / 2, { text = Deck.A })
-		put(
-			ctx,
-			deckName(Deck.B, DeckPart.PhaseTag),
-			Kind.Text,
-			x,
-			ny + phaseH / 2,
-			tagW,
-			phaseH / 2,
-			{ text = Deck.B }
-		)
+		-- each tag is as tall as its meter row (half the meter less half the row gap) and level with it, so the two tags
+		-- are one row pitch apart, as the meter's rows are
+		local rowH = (phaseH - MixWaveRules.Look.PhaseGapPixels) / 2
+		local rowPitch = rowH + MixWaveRules.Look.PhaseGapPixels
+		put(ctx, deckName(Deck.A, DeckPart.PhaseTag), Kind.Text, x, ny, tagW, rowH, { text = Deck.A })
+		put(ctx, deckName(Deck.B, DeckPart.PhaseTag), Kind.Text, x, ny + rowPitch, tagW, rowH, { text = Deck.B })
 		local readoutW = addPhaseReadout(ctx, lx + lw, ny, phaseH)
 		put(ctx, Element.PhaseMeter, Kind.Graphic, lx, ny, lw - readoutW - m.gap, phaseH)
 		ny += phaseH + m.unit
