@@ -1,0 +1,1 @@
+docs/detail-notes/68/bays/bays.js

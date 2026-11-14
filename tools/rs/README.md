@@ -46,14 +46,15 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
     list of an existing package, a removed member, a profile, a workspace dependency, lints) or a file the strict
     reader can't parse tests everything, with the reason after the file names.
   - **Data only:** when every changed path is a file in checkset's data map (`checkset/src/data.rs`: each file in a
-    crate's `data/` or `oracle/`, and the page sources outside the workspace a data file is made from) that names its
-    test programs, all in one crate, `check.sh: testing <crate> --test <programs> (data only: <files>)` runs
+    crate's `data/` or `oracle/`, and the page sources outside the workspace a data file is made from, below) that
+    names its test programs, all in one crate, `check.sh: testing <crate> --test <programs> (data only: <files>)` runs
     `cargo test -p <crate> --test <program> ...` (the towers pages a data file reaches through the full run are the
     `context/tests/seoul_towers_check.sh` suite's, which `which_suites` selects for the change). Any Rust source, a
     manifest or lock, `check.sh`, a file the map tests whole or doesn't hold, or two crates' files take the rules above;
     `checkset/tests/data.rs` holds the map to every data and oracle file and to existing programs.
-  - `check.sh --touches <from> <to>` prints a line when the range changes a path in this workspace or a mapped source
-    outside it, else nothing: `tools/land.sh` asks it whether to run check.sh.
+  - The page sources outside the workspace are the lines of `checkset/outside.txt` (paths from the repository's top),
+    their one home: checkset counts a changed one as `:/<path>`, and `tools/land.sh` runs check.sh for a range that
+    changes `tools/rs/` or one of them (`checkset/tests/data.rs` holds land.sh to reading the file).
   - `check.sh: testing nothing (no crate changed)` runs no test: a change only to this README, a wrapper naming no
     crate or files outside the workspace.
 

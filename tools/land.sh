@@ -23,8 +23,8 @@
 #      naming the files that entered, went down, left or were filled) goes on the branch before the suites, a dry
 #      run's too, so the push carries it (no suite reads the baseline, so the plan stands); then the listed suites,
 #      through tools/rs/bin/run_suites and its machine lock, with --log (suites.log.status and suites.log.times beside
-#      suites.log); then tools/rs/check.sh (fmt, clippy, test) when the range has anything for it, which no suite
-#      checks (its `--touches` answer: a path in tools/rs/, or a source outside it in checkset's data map),
+#      suites.log); then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/ or a page source in
+#      RUST_OUTSIDE (checkset's data map), which no suite checks,
 #      skipped (`check.sh: proved at <tree> (<sha>)`) when HEAD's clean tools/rs tree has a stamp in the git common
 #      dir's PROVED_STAMPS folder; a pass on a clean tree writes that stamp (`<sha> <date> <log>`, atomically), and so
 #      does --prove for an outside run's log with a `check.sh: PASS` line, no FAIL line, and <sha>'s tree HEAD's.
@@ -40,7 +40,7 @@
 #      stdin is land.sh's pipe; a docs-only range takes none. Then git fetch; when main moved past the tested main
 #      (catch_up), a rebase onto it that reruns only what its new commits touch: nothing when they change only
 #      DOCS_ONLY files; step 3's suites (not the gate; a docs-only range has none) when they change other files but none
-#      of this branch's, with its Rust check only when they also have anything for it; the gate and the baseline commit
+#      of this branch's, with its Rust check only when they also touch tools/rs/ or a RUST_OUTSIDE source; the gate and the baseline commit
 #      again, on a rebase without the landing's baseline commit, when they change the baseline that commit changed. A
 #      DOCS_ONLY file both changed reruns nothing (no check reads it); any other shared file stops it, and so does a
 #      conflicting rebase. Then git push origin <branch>:main, a fast-forward or nothing (never forced); a rejected push repeats the fetch, the catch-up and the
@@ -92,9 +92,7 @@ PLACES=tools/director/places.sh
 RUST_TOOLS=tools/rs/
 RUST_CHECK=tools/rs/check.sh
 RUST_LOG=rust_check.log
-RUST_ASK=(./$RUST_CHECK --touches)  # check.sh's TOUCHES, given <from> <to>: a line when the range has anything for it
-                                    # to check, else nothing
-TOUCHES_LOG=rust_touches.log  # in the logs folder: that answer; its stderr in TOUCHES_LOG.err
+RUST_OUTSIDE=tools/rs/checkset/outside.txt  # the page sources outside tools/rs that check.sh checks, one per line
 PROVED_STAMPS="moonlight-proved"  # the stamps' folder in the git common dir, one file per proved tools/rs tree
 PROVED_AT="proved at "            # the summary's text for a skipped check, before the tree and the stamp's sha
 RUST_PASS="check.sh: PASS"        # check.sh's last line on a pass, which --prove needs in the log
@@ -238,7 +236,7 @@ suite_plan() {  # which_suites' output -> `RUN <run_suites command>`, `NONE <why
 }
 
 suites_step() {  # step 3 without the gate (catch_up's rerun): the plan, the listed suites, and the Rust check when $2 is
-                 # 1 (main's new commits have anything for $RUST_CHECK); sets the caller's suites_line
+                 # 1 (main's new commits change $RUST_TOOLS or a $RUST_OUTSIDE source); sets the caller's suites_line
   local logs=$1 rust=$2 hold_note
   local -a run
   plan_suites $logs || return 1
@@ -262,23 +260,22 @@ gate_step() {  # step 3's gate: the code-quality gate, once; sets the caller's g
   return 0
 }
 
-rust_touched() {  # whether $2..$3 has anything for $RUST_CHECK (RUST_ASK's answer, logged in $1): 0 yes, 1 no, 2 when
-                  # it can't answer (the caller stops)
-  local logs=$1
-  child ${RUST_ASK[@]} $2 $3 > $logs/$TOUCHES_LOG 2> $logs/$TOUCHES_LOG.err || return 2
-  [[ -n $(< $logs/$TOUCHES_LOG) ]]
+rust_changed() {  # whether $1..$2 changes $RUST_TOOLS or a $RUST_OUTSIDE source: 0 yes, 1 no, 2 when $RUST_OUTSIDE
+                  # can't be read (the caller stops)
+  local -a outside
+  [[ -r $RUST_OUTSIDE ]] || return 2
+  outside=(${(f)"$(< $RUST_OUTSIDE)"})
+  [[ -n $(git diff --name-only $1 $2 -- $RUST_TOOLS $outside) ]]
 }
 
-rust_check() {  # step 3's Rust half when the caller's tested..HEAD has anything for $RUST_CHECK: skipped when the clean
-                # HEAD tree of $RUST_TOOLS has a stamp, else $RUST_CHECK, stamped when it passes; adds to suites_line
+rust_check() {  # step 3's Rust half when the caller's tested..HEAD changes $RUST_TOOLS or a $RUST_OUTSIDE source:
+                # skipped when the clean HEAD tree of $RUST_TOOLS has a stamp, else $RUST_CHECK, stamped when it
+                # passes; adds to suites_line
   local logs=$1 rc tree stamp proved
-  rust_touched $logs $tested HEAD
+  rust_changed $tested HEAD
   rc=$?
   (( rc == 1 )) && return 0
-  if (( rc != 0 )); then
-    stop 3 "${RUST_ASK[*]} failed ($logs/$TOUCHES_LOG.err)"
-    return 1
-  fi
+  (( rc == 0 )) || { stop 3 "$RUST_OUTSIDE can't be read"; return 1 }
   if tree=$(git rev-parse -q --verify "HEAD:${RUST_TOOLS%/}") && [[ -z $(git status --porcelain -- $RUST_TOOLS) ]] \
     && stamp=$(proved_dir)/$tree && [[ -f $stamp ]] && proved=$(head -1 $stamp) && [[ -n ${proved%% *} ]]; then
     suites_line+="; $RUST_CHECK: $PROVED_AT$tree (${proved%% *})"
@@ -437,12 +434,14 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
   # the landing's baseline commit is left out of the branch's files: a moved baseline redoes it rather than stopping
   own_baseline_commit && mine=HEAD~1
   moved=$(git diff --name-only $tested $now | grep -v -E "$DOCS_ONLY")
-  rust_touched $logs $tested $now
-  case $? in
-    0) rust=1 ;;
-    1) ;;
-    *) stop 4 "${RUST_ASK[*]} failed ($logs/$TOUCHES_LOG.err)"; return 1 ;;
-  esac
+  if [[ -n $moved ]]; then
+    rust_changed $tested $now
+    case $? in
+      0) rust=1 ;;
+      1) ;;
+      *) stop 4 "$RUST_OUTSIDE can't be read"; return 1 ;;
+    esac
+  fi
   # a shared DOCS_ONLY file is read by no check, so it only has to rebase cleanly
   shared=$(comm -12 <(git diff --name-only $tested $now | sort) <(git diff --name-only $tested $mine | sort) |
     grep -v -E "$DOCS_ONLY")

@@ -1,14 +1,17 @@
 //! The data map, the one home of the test programs a data-only change runs: from each non-code file in a crate's
-//! [`DATA_DIRS`] (and each page source outside the workspace a data file is made from) to the crate's test programs
-//! that read it, or [`Readers::Crate`] when too many do to name.
+//! [`DATA_DIRS`] (and each page source outside the workspace a data file is made from, [`OUTSIDE_FILE`]) to the crate's
+//! test programs that read it, or [`Readers::Crate`] when too many do to name.
 //!
 //! - A data file's programs are those that reach the module that embeds or reads it (`include_str!` or a file read in
 //!   `src`, or a read in `tests/`), directly or through `run`, `page` or `game::elements`.
 //! - An oracle script is read by no test: it writes a committed fixture under the crate's `tests/`, a change to which
 //!   is code and tests the crate. Its programs are those that check that output against the crate, which its header
 //!   names.
-//! - A page source outside the workspace (a path from the workspace root, starting `..`) is read by no test either: its
-//!   programs are those that check the data made from it names the accepted page.
+//! - A page source outside the workspace is one line of [`OUTSIDE_FILE`] (`outside.txt` beside the manifest, a path from
+//!   the repository's top per line), the one home of those paths: `tools/land.sh` reads it too, to know a range has
+//!   something for `check.sh`. Its entry ([`entry`] of [`TOP`] and the path, git's pathspec from the top) takes its
+//!   readers from [`OUTSIDE_READERS`], in the file's order. Such a source is read by no test either: its programs are
+//!   those that check the data made from it names the accepted page.
 //! - The pages a data file reaches only through the full run are checked by the `context/tests/seoul_towers_check.sh`
 //!   suite (`towers --check`), which `which_suites` selects for any change to `seoul-facades` (its `build.rs` hashes
 //!   every `data/` file into the crate's code fingerprint) and `tools/land.sh` runs once per landing, so the map leaves
@@ -18,8 +21,10 @@
 pub const DATA_DIRS: [&str; 2] = ["data", "oracle"];
 /// Ends a Rust source's name: never data.
 pub const CODE_EXT: &str = ".rs";
-/// Starts a map path that lies outside the workspace (relative to its root).
-pub const OUTSIDE: &str = "../";
+/// The page sources outside the workspace, one path from the repository's top per line.
+pub const OUTSIDE_FILE: &str = include_str!("../outside.txt");
+/// Starts a changed path that is an [`OUTSIDE_FILE`] line: git's pathspec magic for a path from the repository's top.
+pub const TOP: &str = ":/";
 /// The crates whose files the map holds.
 const FACADES: &str = "seoul-facades";
 const CORE: &str = "seoul-core";
@@ -122,8 +127,6 @@ pub const MAP: &[Entry] = &[
     ),
     programs("seoul-facades/oracle/rooms_ref.js", FACADES, &["rooms_faces"]),
     programs("seoul-facades/oracle/skycar_bays.js", FACADES, SKYCAR_PAGE),
-    // The accepted bays page, which `oracle/skycar_bays.js` makes `data/skycar_pieces.json` from.
-    programs("../../docs/detail-notes/68/bays/bays.js", FACADES, SKYCAR_PAGE),
     // The Python oracles: each dump's own crate's oracle program. Other crates' tests that read a committed dump read
     // its fixture under `tests/`, never the script.
     programs("seoul-core/oracle/dump_finishes.py", CORE, &["finishes_oracle"]),
@@ -147,14 +150,45 @@ pub const MAP: &[Entry] = &[
     programs("seoul-towers/oracle/dump_form_joints.py", TOWERS, &["oracle"]),
 ];
 
-/// The entry for `path` (from the workspace root), if mapped.
-pub fn entry(path: &str) -> Option<&'static Entry> {
-    MAP.iter().find(|entry| entry.path == path)
+/// Each [`OUTSIDE_FILE`] line's crate and programs, in the file's order.
+pub const OUTSIDE_READERS: &[(&str, &[&str])] = &[
+    // The accepted bays page, which `oracle/skycar_bays.js` makes `data/skycar_pieces.json` from.
+    (FACADES, SKYCAR_PAGE),
+];
+const _: () = assert!(
+    lines(OUTSIDE_FILE) == OUTSIDE_READERS.len(),
+    "outside.txt and OUTSIDE_READERS differ in length"
+);
+
+/// The number of lines in `text`, each ended by a newline.
+const fn lines(text: &str) -> usize {
+    let bytes = text.as_bytes();
+    let (mut at, mut count) = (0, 0);
+    while at < bytes.len() {
+        if bytes[at] == b'\n' {
+            count += 1;
+        }
+        at += 1;
+    }
+    count
 }
 
-/// The mapped paths outside the workspace, from its root.
+/// The entry for `path` (from the workspace root, or [`TOP`] and an [`OUTSIDE_FILE`] line), if mapped.
+pub fn entry(path: &str) -> Option<Entry> {
+    if let Some(top) = path.strip_prefix(TOP) {
+        return outside_sources()
+            .zip(OUTSIDE_READERS)
+            .find(|(source, _)| *source == top)
+            .map(|(source, (krate, names))| Entry {
+                path: source,
+                krate,
+                readers: Readers::Programs(names),
+            });
+    }
+    MAP.iter().find(|entry| entry.path == path).copied()
+}
+
+/// The [`OUTSIDE_FILE`] lines, each a path from the repository's top.
 pub fn outside_sources() -> impl Iterator<Item = &'static str> {
-    MAP.iter()
-        .map(|entry| entry.path)
-        .filter(|path| path.starts_with(OUTSIDE))
+    OUTSIDE_FILE.lines()
 }

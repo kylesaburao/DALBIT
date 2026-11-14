@@ -35,8 +35,6 @@ pub const CRATE_KEY: &str = "CRATE=";
 pub const ALL_REASON: &str = "--all";
 /// Separates a relative path's components.
 const SEPARATOR: char = '/';
-/// A path's component for its parent folder.
-const PARENT: &str = "..";
 /// Ends a wrapper's crate value early: a shell comment.
 const COMMENT: char = '#';
 /// The quotes a wrapper's crate value may sit in.
@@ -200,32 +198,6 @@ pub fn select(
         changed: hit,
         dependents,
     }
-}
-
-/// What `paths` (from the repository's top) give `check.sh` to check, for a workspace at `prefix` from the top (with
-/// its trailing separator): `prefix` when a path lies in the workspace, else the first changed data map source outside
-/// it (as the map names it), else None.
-pub fn touched(prefix: &str, paths: &[String]) -> Option<String> {
-    if paths.iter().any(|path| path.starts_with(prefix)) {
-        return Some(prefix.to_owned());
-    }
-    data::outside_sources()
-        .find(|source| from_top(prefix, source).is_some_and(|top| paths.contains(&top)))
-        .map(str::to_owned)
-}
-
-/// `path` (from the workspace at `prefix`) from the repository's top, its `..` components resolved; None when it
-/// climbs above the top.
-pub fn from_top(prefix: &str, path: &str) -> Option<String> {
-    let mut parts: Vec<&str> = prefix.split(SEPARATOR).filter(|part| !part.is_empty()).collect();
-    for part in path.split(SEPARATOR) {
-        if part == PARENT {
-            parts.pop()?;
-        } else if !part.is_empty() {
-            parts.push(part);
-        }
-    }
-    Some(parts.join(&SEPARATOR.to_string()))
 }
 
 /// The data-only selection when every path is a mapped file naming its programs, all of one crate (module doc).
