@@ -103,6 +103,10 @@ branch, `DalbitWork/FrontJobs.luau` `nod`, and the `studio/streets` animate call
   rave_golden.sh once on the tip; then, after b6's sha, the numerics steps above, land, the TestPlace move, size compare
   and the main Play. Check whether the numerics generator loads NpcBody behind a fake env (it would need venuestage's
   additions).
+- **Known differences from legacy, accepted for this pass (dir3):** during a BRAKE wind-down dancers slow with the
+  music (legacy ignores the wind-down; matching it needs the deck's set speed through MixOnAir, ClubMusic.Source and
+  VenueHeard); while paused a nudged-tempo deck plays the loop at 1.0, not the set speed; a delayed pair move or moment
+  published during a pause waits for the resume; while paused the runner plays a flat rate where legacy steers.
 - **E:** once that Play passes, delete the legacy path and the switch, regenerate once, land, short check Play.
 
 ## The main Play checklist (one Sonnet playtest, TestPlace)
@@ -117,6 +121,7 @@ Also: an unloaded one-shot's Length must not leave a guest busy (LifeWalkers 281
 under reduce motion over client-played tracks; an NPC's cloned stick flies without its weld, StickColor tints it, and
 it leaves at the runner's throw track marker; a pair partner on republish takes its own beat place, not the pair's
 shared offset (accepted for this pass: note what it looks like).
+Observation only, not pass/fail: dancers slowing through a BRAKE wind-down (a known difference).
 
 ## Worktrees and branches
 Old scratchpad `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/4fb6bad3-3607-424f-9b67-f923f88368fb/scratchpad/npcclock/`
