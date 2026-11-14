@@ -1079,7 +1079,7 @@
     "studio/club/client/Show/Atmosphere.luau": "42f85e9b206ea6c71f2d58cd46c5857e601abeb2e645185c2c57b80841bf504c",
     "studio/club/client/Show/BaselineScan.luau": "874299f6ba751ac168ee67df7fd1dd9abbe1274ca15a74dd523ea560754eb3ef",
     "studio/club/client/Show/Beat.luau": "43b4ef0a1ec12a9ab085c3b794738971fede7b7fb87d4b1dcb408dd533486e87",
-    "studio/club/client/Show/BeatMap.luau": "c9012a80883702ea505d8f102d06e6eb36b04da0a21f465916164b5003782e60",
+    "studio/club/client/Show/BeatMap.luau": "9ebb618a29f44c7064ead59319de51cdd33bd0434b482c97210e808687f55490",
     "studio/club/client/Show/BreathingCrownFamily.luau": "c05b5ed6fa6780526919b5cb5eddb0a865413e3ab225108295d45d28e26e222b",
     "studio/club/client/Show/Comfort.luau": "2c55a268b0eb90bda18cc940b2dcb82532f476cad686208e311263c0969e2b2e",
     "studio/club/client/Show/Compositor.luau": "c953b7ace805f7a5e3b5276eb026bf9ff6a103df26956872444dd5441dc28df3",
@@ -1159,8 +1159,8 @@
     "studio/club/client/Show/StepMoves.luau": "3bb0b4dc1d3be07fb87449c8313d85c0cd598030f1038318c8d3e0914ccf984b",
     "studio/club/client/Show/TidalFamily.luau": "be47f00ae2e4941c27c993eb0cfd9ffa566105d444373e2486409f5229bcdd77",
     "studio/club/client/Show/Tide.luau": "bec3f66f915906ae79e2df6e92972abbe2b28d13b4d8ab9e7c2390569116076d",
-    "studio/club/client/Show/TrackCodec.luau": "7e4d6baeb5eb4197aea1e10c7cf0aea1d18280571ad51418a56748dd75d73a48",
-    "studio/club/client/Show/TrackCues.luau": "b2abdb1712f547997901bb6db23e8b83faef47a570bf39cfa6a2be4650d72f09",
+    "studio/club/client/Show/TrackCodec.luau": "201b6986e3ce3a958094f2d96cfdd6be9e4580b8d3e11845da70841d3cecc6af",
+    "studio/club/client/Show/TrackCues.luau": "579b0634056c868a4b10aa213a114c4e742b2722224a5e777d8afc01f01fb027",
     "studio/club/client/Show/TrackData.luau": "74eb0ffa36bea279b57b712b82736e32cedc93d6188db92b3bce546e25252986",
     "studio/club/client/Show/Transitions.luau": "aef8e9d0413ade30ac399a14ac2b430d209a42e6f38148026c86c8bd6c307341",
     "studio/club/client/Show/Transport.luau": "0e99b399db53a95d16a84d676b385cceb281f629dcaa0bcf661c2c093280bb2d",
@@ -1170,7 +1170,7 @@
     "studio/club/client/StadiumHeadCap.luau": "d080af7d476423d59c3b77f8b012c9d176deab0116e2e0059482699becc864b3",
     "studio/club/client/VenueBeams.luau": "d526acae4c58fb075cd573cf8aa32335d0505891e80e4f16cf5d8aba9e650204",
     "studio/club/client/VenueHeadLimits.luau": "5fefa36085c2ebbe839c4eb2b48ff734533a8d62f699b6bad7ec02aeec4c1dd0",
-    "studio/club/client/VenueLists.luau": "a58dcdd543d3249aa2e29c7dd949567aea062c86dfecdaae7faa35ce805b64ca",
+    "studio/club/client/VenueLists.luau": "70e7b904aef33acbe7a9ef1c127cf3226c7e095c65cd53de94a4ec38b7591263",
     "studio/club/client/VenueNames.luau": "f3dc12fe46a93a319f45f4b4ac24c363d7f659f6e710b684cf855259586acc1c",
     "studio/club/client/VenueShow.luau": "689c264333784641ddd63c19dd9236dc7f25b5b3540e8111d7e7480e3cb0d38e",
     "studio/club/client/VenueShowNames.luau": "7fe4baf9d44834fba0b76b48e108e371143ffaa113b4f1a3b3484425fa7dee24",
@@ -4132,7 +4132,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "51b25cbd468ede6bf3a6d1d1d8431fe410e92e10d14c1c4b64bd1ec9025babb5"
+      "sha256": "680f4d243b2bb2a8107fff68913423d26c66948a8cb3dd9f4541fcc4d2a1f022"
     },
     "SharedFamilyScene0838f44a3a43ce82.luau": {
       "bytes": 133882,
@@ -4226,7 +4226,7 @@
   "scope": "all",
   "sharedBytes": 1956193,
   "sharedModuleCount": 22,
-  "sourceDigest": "554bb71d01978b5b4586f557713ff3abdced5e44a54dd4127b1bf8c9a58ff99a",
+  "sourceDigest": "21970c1d98db94149413ff11293afeaf97e8a0fddb134ada24aec82fa13c6eea",
   "tracks": [
     {
       "analysisRevision": 2349929157.0,
