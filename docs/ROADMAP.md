@@ -64,6 +64,15 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
 | 6k | Monetization and player shifts | Brief 61 (`docs/prompts/61-monetization.md`, 2026-11-10, m1): MOON stays earnable; Robux passes (VIP, Double MOON, Gift Robux items, Photo extras, Bartender, Chef, DJ), developer products (MOON packs, Gift MOON, the premium line of 12, the drone show and ECLIPSE confetti moments), a STORE tab in the MOON panel, VIP booths first, photo filters and frames, and player shifts (6c2) with the skilled roles unlocked by MOON or a pass. **Paused 2026-11-11: store, shifts and roles, retention, NEW IN SHOP, tableside (offline part) and the mesh switch live, not Play-tested; MIX WIP; uploads with the user; state in `docs/M1-HANDOFF.md`.** | One Play run with test purchases, a scripted second participant and a shift in each role. |
 | 7 | Performance, playtest, publish | **Stopped by the user 2026-11-06. Brief45 implementation delivered to MOONLIGHT via Rojo at43f0dd24; user save/publication pending.** Saved scene numerics replace expensive client warm-up. Isolated34/current168-plan preparation:91.061s baseline to4.816s envelope, zero expensive family planners; natural-arrival improvement unmeasured.44venue/track pairs,68modules,47.824MB source. Source review clear; Rave97/focused60/RaveShow19 and zero-new-debt quality pass.10unchanged geometry failures remain. Geometry/streaming unchanged. | Live current/next integration remains unverified because the MCP probe could not see active registries; follow-up canceled before Studio access. No further work without user request. |
 
+## Status at the 2026-11-13 pause
+
+- **Brief 66** (MOONLIGHT into GUST): done, every turn live and saved, plus the rain mask and the plant turn.
+- **Brief 64 item 37** (the tower-foot ground): live and saved; follow-ups in the handoff.
+- **Brief 68** (the sky car): live and saved (turn68_Towers); its Play checks and 7 follow-ups wait for a session the
+  user picks (items 85, 90).
+- **Brief 61** MOON panel: accepted for now (item 197); DJ item 198 landed, not yet played.
+- **Tooling:** the slow seoul-facades tests (one test program, an optimized profile) first when the user picks it.
+
 ## Queued (not yet briefed)
 
 - **Moving lifts where the lift is exposed** (the user, 2026-11-13). Lifts come in two kinds: teleporting (the
