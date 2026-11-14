@@ -119,3 +119,9 @@ Round 10 (2026-11-13):
     and it rocks a little, and the pilot corrects easily. Low down it is calm.
 40. **Passengers' cameras:** "Same as the ride (Rec)". Their camera turns and leans with the car, and they can look
     around freely.
+
+41. **The goals' MOON:** each pays what the existing one-time goals pay (the director's proposal, no objection).
+42. **Who builds it:** "Done; sky-car builds it (Rec)". sky-car owns it. While its brief 68 item 91 fix lands, a
+    Sonnet agent draws the flying screens and the MOON menu's VIP section as boards for the user's review
+    (`docs/ops/ui-loop.md`). The flight code starts on the fixed car. Its UI work runs on Sonnet (the user,
+    2026-11-13: "UI work goes to sonnet agents").
