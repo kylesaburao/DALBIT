@@ -6,6 +6,9 @@
 -- nothing itself.
 --   SkyCarMachine.new(id, homeBay, homePad, cfg) -> Car   a car Docked on its Home pad (homePad: that pad's id); cfg is
 --                                                          Kit.SkyCar (Countdown, Dwell, StrandTimeout)
+--   SkyCarMachine.returning(id, homeBay, homePad, cfg) -> Car   a new car flying in to its Home pad, Returning with its
+--                                    seats locked (brief 69 item 6: the fleet's replacement for a car a player took);
+--                                    its PathEnd docks it as any flight home does
 --   SkyCarMachine.fire(car, event, ctx, now) -> ({ Output }, string?)
 --                                    applies the event's row and returns its outputs; an event with no row, or one its
 --                                    row's guard turns down, returns no outputs and the reason (a Refusal value), leaves
@@ -116,6 +119,13 @@ function SkyCarMachine.new(id: string, homeBay: string, homePad: string, cfg: Co
 		dest = nil,
 		timer = nil,
 	}
+end
+
+function SkyCarMachine.returning(id: string, homeBay: string, homePad: string, cfg: Config): Car
+	local car = SkyCarMachine.new(id, homeBay, homePad, cfg)
+	car.state = State.Returning
+	car.dest = homeBay
+	return car
 end
 
 local function homeRef(car: Car): PadRef

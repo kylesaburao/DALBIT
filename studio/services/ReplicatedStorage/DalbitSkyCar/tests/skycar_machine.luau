@@ -5,7 +5,8 @@
 -- wrong state or misses an output, a timer whose deadline is not now plus its Kit.SkyCar time, a trip to another bay
 -- that leaves without reserving its Arrival pad (or flies when the pad is busy), a ride home that reserves or holds, an
 -- Arrival pad not freed as the car leaves it, the riders not set out before a stranded car flies home, and an event with
--- no row (or one its guard turns down) that changes the car or throws. Kit comes in as source text with the stubs' host
+-- no row (or one its guard turns down) that changes the car or throws, and a replacement car (returning) that does not
+-- dock on its Home pad at its flight's end. Kit comes in as source text with the stubs' host
 -- (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_machine.luau \
 --       kit studio/npc/tests/kit.luau
@@ -356,6 +357,15 @@ test("Returning + PathEnd: Docked on the Home pad", function()
 	expectKinds(out, { Out.UnlockSeats, Out.Chime })
 	check(SkyCarMachine.state(car) == State.Docked and car.bay == HOME and car.dest == nil, "not Docked at home")
 	check(SkyCarMachine.due(car, math.huge) == nil, "a Docked car has a timer")
+end)
+
+test("returning (a replacement flying in): Returning home, and its PathEnd docks it on the Home pad", function()
+	local car = SkyCarMachine.returning(CAR, HOME, HOME_PAD, C)
+	check(SkyCarMachine.state(car) == State.Returning and car.dest == HOME, "not Returning home")
+	check(SkyCarMachine.due(car, math.huge) == nil, "a car flying in has a timer")
+	local out = ok(car, Event.PathEnd, cx({}), T0)
+	expectKinds(out, { Out.UnlockSeats, Out.Chime })
+	check(SkyCarMachine.state(car) == State.Docked and car.bay == HOME and car.dest == nil, "not Docked at home")
 end)
 
 -- ---------------------------------------------------------------- refusals
