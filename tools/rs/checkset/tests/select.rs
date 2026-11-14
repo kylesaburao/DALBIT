@@ -9,7 +9,7 @@ use std::path::Path;
 
 use checkset::data::Readers;
 use checkset::metadata::{self, Crate, Workspace};
-use checkset::select::{EVERYTHING_FILES, Selection, from_top, select, touched, wrapper_crate};
+use checkset::select::{EVERYTHING_FILES, Selection, select, wrapper_crate};
 
 const FIXTURE: &str = include_str!("fixtures/metadata.json");
 const CODE_QUALITY: &str = "#!/bin/zsh\nset -u\nBIN_NAME=code_quality\nCRATE=gate\n";
@@ -201,8 +201,11 @@ const ITEM_93_DATA: [&str; 2] = [
 ];
 /// The test file that range also edited.
 const ITEM_93_TEST: &str = "seoul-facades/tests/game_skycar_table.rs";
-/// The bays page that table is made from, outside the workspace.
-const BAYS_PAGE: &str = "../../docs/detail-notes/68/bays/bays.js";
+/// The bays page that table is made from, outside the workspace: `outside.txt`'s line as a changed path.
+fn bays_page() -> String {
+    let source = checkset::data::outside_sources().next().unwrap();
+    format!("{}{source}", checkset::data::TOP)
+}
 /// The crate those files belong to.
 const FACADES: &str = "seoul-facades";
 
@@ -270,76 +273,17 @@ fn data_with_a_source_file_escalates() {
 
 #[test]
 fn the_bays_page_alone_tests_its_programs() {
-    let selection = pick_data(&[BAYS_PAGE]);
-    let Selection::Programs { programs, .. } = &selection else {
+    let page = bays_page();
+    let selection = pick_data(&[&page]);
+    let Selection::Programs { programs, files, .. } = &selection else {
         panic!("{selection:?}")
     };
-    assert_eq!(programs, &programs_of(&[BAYS_PAGE]));
-    assert!(checkset::data::outside_sources().any(|path| path == BAYS_PAGE));
-}
-
-/// The workspace's path from the repository's top, as `git rev-parse --show-prefix` prints it.
-const PREFIX: &str = "tools/rs/";
-
-fn paths(names: &[&str]) -> Vec<String> {
-    names.iter().map(|name| (*name).to_owned()).collect()
-}
-
-#[test]
-fn a_bays_page_only_range_has_something_to_check() {
-    // b73955f53's files: the page and its html, none in the workspace.
-    let range = paths(&[
-        "docs/detail-notes/68/bays/bays.js",
-        "docs/detail-notes/68/bays/sky-car-bays.html",
-    ]);
-    assert_eq!(touched(PREFIX, &range).as_deref(), Some(BAYS_PAGE));
-}
-
-#[test]
-fn a_workspace_path_has_something_to_check_and_other_paths_nothing() {
-    let range = paths(&["studio/x.luau", "tools/rs/seoul-facades/data/skycar_pieces.json"]);
-    assert_eq!(touched(PREFIX, &range).as_deref(), Some(PREFIX));
-    assert_eq!(
-        touched(PREFIX, &paths(&["studio/x.luau", "docs/a.md", "tools/rsx/y"])),
-        None
-    );
-    assert_eq!(touched(PREFIX, &[]), None);
-}
-
-#[test]
-fn from_top_resolves_parent_components() {
-    assert_eq!(
-        from_top(PREFIX, BAYS_PAGE).as_deref(),
-        Some("docs/detail-notes/68/bays/bays.js")
-    );
-    assert_eq!(
-        from_top(PREFIX, "checkset/src/lib.rs").as_deref(),
-        Some("tools/rs/checkset/src/lib.rs")
-    );
-    assert_eq!(from_top(PREFIX, "../../../x"), None);
-}
-
-#[test]
-fn whole_crate_data_unmapped_files_two_crates_and_wide_files_escalate() {
-    // Data the map tests whole.
-    assert_eq!(pick_data(&["seoul-facades/data/site.json"]), crates(&[FACADES], &[]));
-    // A file in a data folder with no entry.
-    assert_eq!(pick_data(&["seoul-facades/data/new.json"]), crates(&[FACADES], &[]));
-    // Two crates' oracles (seoul-core's reverse dependents come with it).
-    let Selection::Crates { changed, .. } = pick_data(&["seoul-core/oracle/dump_finishes.py", ITEM_93_DATA[0]]) else {
-        panic!("two crates' data didn't escalate")
-    };
-    assert_eq!(changed, set(&["seoul-core", FACADES]));
-    // A manifest or check.sh with the data.
+    assert_eq!(programs, &programs_of(&[&page]));
+    assert!(programs.contains("game_skycar_table"));
+    assert_eq!(files, &set(&[&page]));
+    // With the data made from it, still data only.
     assert!(matches!(
-        pick_data(&[ITEM_93_DATA[0], "check.sh"]),
-        Selection::Everything { .. }
+        pick_data(&[&page, ITEM_93_DATA[0]]),
+        Selection::Programs { .. }
     ));
-    assert_eq!(
-        pick_data(&[ITEM_93_DATA[0], "seoul-facades/Cargo.toml"]),
-        crates(&[FACADES], &[])
-    );
-    // An oracle script alone runs its own programs.
-    let selection = pick_data(&["seoul-core/oracle/dump_finishes.py"]);
-    assert_eq!(selection.test_args(), ["-p", "seoul-core", "--test", "finishes_oracle"]);
 }

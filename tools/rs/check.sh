@@ -16,10 +16,8 @@
 # RUST_TEST_THREADS from the environment (set CARGO_BUILD_JOBS=2 while the director has announced a delivery
 # regeneration), and the pool's waiting line prints first when it queues. Ends on one line, `check.sh: PASS` or
 # `check.sh: FAIL at <step>` (`target`, `hold`, `select`, `fmt`, `clippy` or `test`), and exits with 0 or the failing
-# step's code. `--touches <from> <to>` (tools/land.sh's question) only builds and runs checkset's TOUCHES_FLAG after
-# the target check, under `slots TOUCH_PROFILE --quiet`, with its output and exit code.
+# step's code.
 # Run: tools/rs/check.sh [--all]
-#      tools/rs/check.sh --touches <from> <to>
 
 WRAPPER=bin/run_suites  # names the machine's shared build folder on its SHARED_KEY line
 SHARED_KEY=SHARED_TARGET=
@@ -30,8 +28,6 @@ CAP=mtargets  # the cargo target cap, installed on PATH (tools/rs/README.md "Ins
 HOLD=bin/mhold  # holds the check's pool slots
 HOLD_PROFILE=check
 HELD_MARK=MOONLIGHT_CHECK_HELD  # set on this script's own run under HOLD
-TOUCHES=--touches  # checkset's TOUCHES_FLAG (checkset/src/main.rs)
-TOUCH_PROFILE=build
 HOLD_FAILED_EXIT=125  # mhold's FAILED_EXIT (mhold/src/main.rs): it couldn't hold the slots or start the check; no step
                       # exits with it (cargo's failures are 1 and 101)
 
@@ -57,10 +53,6 @@ if [[ -n ${CARGO_TARGET_DIR-} && "$(folder $CARGO_TARGET_DIR)" == "$(folder $sha
 runs another checkout's code (docs/BUILDER.md: each checkout builds with its own cargo target): leave \
 CARGO_TARGET_DIR unset for the in-tree target, or use a folder of your own"
   exit $REFUSED_EXIT
-fi
-if [[ ${1-} == $TOUCHES ]]; then
-  ./$HOLD slots $TOUCH_PROFILE --quiet -- cargo run -q -p checkset -- "$@"
-  exit $?
 fi
 if [[ -z ${(P)HELD_MARK-} ]]; then
   command -v $CAP > /dev/null && $CAP --quiet --shared $shared
