@@ -48,8 +48,8 @@ outputs, not editing surfaces.
    must be represented in these sources before a durable delivery: the offline
    compiler cannot discover an unexported change in the live place.
 2. **Regenerate once on the integrated inputs.** In an isolated worktree, run the
-   full `generate_numerics.py --plain` command below, then its full
-   `--check --plain`. Generate
+   full `generate_numerics.py --plain` command below, then `tools/rs/bin/numerics stamp`,
+   then `tools/rs/bin/numerics check --plain`. Generate
    coverage from current Kit/venue lists and configured scenes for both venues;
    do not use a fixed historical song/fixture count as the expected inventory.
    Commit the complete `studio/club/client/PreparedNumerics/` output and
@@ -110,30 +110,41 @@ final generation and check use the plain forms:
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --plain
-PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check --plain
+tools/rs/bin/numerics stamp
+tools/rs/bin/numerics check --plain
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s docs/detail-notes/45-precomputed-shows/tools -p 'test_*.py'
-python3 studio/club/tests/prepared_freshness.py
+sh studio/club/tests/prepared_freshness.sh
 ```
+
+`generate_numerics.py` writes each input file's digest over its raw bytes. `tools/rs/bin/numerics stamp` runs after
+every generation, with or without `--plain`: it rewrites the manifest's `dependencies` and `sourceDigest` and
+`Index.luau`'s `SourceDigest` to digests of each `.luau` input that leave out comments and whitespace (a comment-only or
+layout-only edit in a Show module then leaves `numerics check` passing, and any code edit fails it as stale inputs), and
+refuses a package that is stale for this tree. `numerics check [--plain] [--first]` replaces
+`generate_numerics.py --check` (same lines and exit codes, nothing written). The Python's `--check`, `--from-saved`
+and `--verify-reads` compare raw digests, so each fails on a stamped manifest (`--check` and `--from-saved` as stale
+or changed inputs, `--verify-reads` as `stale numerical inputs; regenerate before verifying the Kit reads`):
+run `--verify-reads` before the stamp, and `--from-saved` on an unstamped manifest, then stamp.
 
 Everyday runs leave out `--plain` and use the default in `studio/gates/luau_bundle.py`,
 `-O2 --codegen`. `--plain` runs Luau's plain interpreter. Native `%` differs from the
 VM's once its operand passes 2^53, so a delivery's final numbers and proofs come from
 the plain interpreter, and a difference is caught before anything ships. The manifest
-records the mode outside every digest: `--check` passes on either and prints a `NOTE`
-on native, `--check --plain` fails on native.
+records the mode outside every digest: `numerics check` passes on either and prints a `NOTE`
+on native, `numerics check --plain` fails on native.
 
 `generate_numerics.py --verify-reads` is run once when the fingerprint's mechanism
-changes, not by a suite: see below.
+changes, not by a suite, and on an unstamped manifest: see below.
 
 `--oracle-first` is an explicit experiment-only extraction of the complete saved
 first-song oracle. Default/check modes do not require it. Full generation uses `generate_numerics.py` without staging flags, followed by
-`generate_numerics.py --check`. Normal generation calls the authoritative offline
+`tools/rs/bin/numerics stamp` and `tools/rs/bin/numerics check`. Normal generation calls the authoritative offline
 compiler and extracts only scene numerics, one track at a time. It never writes
 complete cue/window/room artifacts or prepares work during client/server startup.
 
-`studio/club/tests/prepared_freshness.py` declares its command in its header, so
-existing `studio/gates/run_suites.py` discovery makes publish freshness required.
-It invokes the narrow generator's full everyday `--check`, without a staging bypass:
+`studio/club/tests/prepared_freshness.sh` declares its command in its header, so
+`tools/rs/bin/run_suites` discovery makes publish freshness required.
+It runs the full everyday `tools/rs/bin/numerics check`, without a staging bypass:
 
 ```sh
 tools/rs/bin/run_suites --only prepared_freshness
@@ -153,7 +164,7 @@ comfort, Instances and baseline levels are not saved.
 
 `tools/numerics_manifest.json` records schema/kind/input identity, exact key and
 scene-stage inventory, analysis revision/duration, canonical dependency hashes,
-the Kit values the compiler read and each output's SHA-256/byte count. `--check`
+the Kit values the compiler read and each output's SHA-256/byte count. `numerics check`
 rejects stale compiler/plan/generator inputs, a changed Kit read, missing
 keys/stages, incompatible kind/versions and missing or modified generated files.
 Exact directory validation rejects unlisted files, subdirectories and symlinks,
@@ -167,7 +178,7 @@ Every input file is hashed whole except Kit's two source files. In their place
 the evaluated Kit values the compiler reads, listed per path under `kitReads`. The
 compiler is deterministic and its other inputs are hashed whole, so if every Kit
 value it read is unchanged it reads and writes the same. An edit to a Kit value no
-compile reads, or to a comment, passes `--check` with no regeneration; an edit to
+compile reads, or to a comment, passes `numerics check` with no regeneration; an edit to
 one it reads fails, naming the first read path that changed.
 
 Full generation records the reads (`studio/club/tests/KitReads.luau`). After Kit
@@ -178,7 +189,7 @@ all its values. Tables with a non-string key, a metatable (the Roblox stubs) or 
 entries are recorded whole where they are read; Plan's tables are a token, as
 Plan is hashed as a file. Kit's freezes are deferred until the conversion, then
 applied. Raw `next`/`pairs` on a traced table gets a trap entry that errors when
-used, and any write to a Kit table errors. `--check` evaluates Kit untraced inside
+used, and any write to a Kit table errors. `numerics check` evaluates Kit untraced inside
 its coverage run and recomputes each saved path's value.
 
 A read is any access, not only a value that reaches the output, and the compile's
@@ -199,8 +210,8 @@ saved read paths and compares every module's bytes with the saved package, writi
 nothing. A difference means a read the trace missed mattered. It costs a full
 compile, so it runs once when the mechanism changes, not in a suite.
 
-A reviewed emitter/checker-only change can use `generate_numerics.py --from-saved`:
-it first verifies the exact saved directory and all hashes, permits changed
+A reviewed emitter/checker-only change can use `generate_numerics.py --from-saved`
+(on an unstamped manifest, then `tools/rs/bin/numerics stamp`): it first verifies the exact saved directory and all hashes, permits changed
 inputs only in the three Python emitter helpers, and requires current evaluated
 coverage to match. It then re-emits the verified scene numerics through the same
 serializer/interner with zero expensive preparation calls. Any Luau/compiler,

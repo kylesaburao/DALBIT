@@ -1863,7 +1863,7 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   with no Rave values (a dormant one) runs no session and
                   warns once; everything else stays ClubRig's, with
                   no beat flashes. Before publishing, run
-                  python3 studio/club/tests/prepared_freshness.py; regeneration
+                  sh studio/club/tests/prepared_freshness.sh; regeneration
                   and input coverage are documented in
                   docs/detail-notes/45-precomputed-shows/README.md.
                   Rave, a hard track

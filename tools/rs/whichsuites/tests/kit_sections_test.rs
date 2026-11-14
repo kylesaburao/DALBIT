@@ -71,7 +71,7 @@ const READS_SKY: &str = "studio/sky/tests/reads_sky.luau";
 const SEOUL_SKY: &str = "studio/context/tests/seoul_sky.luau";
 const NAMES_NOTHING: &str = "studio/a/tests/names_nothing.luau";
 const READS_SHAPE: &str = "studio/shape/tests/reads_shape.luau";
-const FRESHNESS: &str = "studio/club/tests/prepared_freshness.py";
+const FRESHNESS: &str = "studio/club/tests/prepared_freshness.sh";
 /// A constructor that reads the lamps, which Kit computes from Blue's ClockTime.
 const LAMP: &str = "studio/build/Build/Lamp.luau";
 /// The row-keyed reads' files (ROW_KEYED_READS), a page of row data (ROW_DATA_PREFIX) and a generator.
