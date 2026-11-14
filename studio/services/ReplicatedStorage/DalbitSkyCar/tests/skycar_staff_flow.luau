@@ -19,7 +19,9 @@ local HOLD = SCREEN.ResultHold
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -65,7 +67,13 @@ test("SEND AWAY asks first: NO and YES on that row, the count reads SEND AWAY?, 
 	SkyCarStaffFlow.rows(f, THREE, NOW)
 	check(SkyCarStaffFlow.press(f, Press.Send, 2, NOW) == nil, "the send skipped its confirm")
 	local s = SkyCarStaffFlow.show(f)
-	check(s.count == W.SendAwayAsk and s.rows[2].phase == Phase.Confirm and s.rows[2].no == W.No and s.rows[2].yes == W.Yes, "no question")
+	check(
+		s.count == W.SendAwayAsk
+			and s.rows[2].phase == Phase.Confirm
+			and s.rows[2].no == W.No
+			and s.rows[2].yes == W.Yes,
+		"no question"
+	)
 	SkyCarStaffFlow.press(f, Press.Send, 3, NOW)
 	local t = SkyCarStaffFlow.show(f)
 	check(t.rows[2].phase == Phase.Rest and t.rows[3].phase == Phase.Confirm, "two rows ask")
@@ -73,23 +81,26 @@ test("SEND AWAY asks first: NO and YES on that row, the count reads SEND AWAY?, 
 	check(SkyCarStaffFlow.show(f).count == string.format(W.OutFormat, 3), "the count stays SEND AWAY? after NO")
 end)
 
-test("YES sends that car once; the row is pending until its car is gone, then SENT for its hold, then leaves", function()
-	local f = flow()
-	SkyCarStaffFlow.rows(f, THREE, NOW)
-	SkyCarStaffFlow.press(f, Press.Send, 2, NOW)
-	check(SkyCarStaffFlow.press(f, Press.Yes, 2, NOW) == 2, "YES didn't send car 2")
-	check(SkyCarStaffFlow.press(f, Press.Yes, 2, NOW) == nil, "a second YES")
-	check(SkyCarStaffFlow.show(f).rows[2].phase == Phase.Sending, "not sending")
-	SkyCarStaffFlow.rows(f, { THREE[1], THREE[3] }, NOW + 2)
-	local s = SkyCarStaffFlow.show(f)
-	check(#s.rows == 3 and s.rows[2].phase == Phase.Sent and s.rows[2].action == W.Sent, "no SENT")
-	check(s.count == string.format(W.OutFormat, 3), "the sent car left the count at once")
-	SkyCarStaffFlow.tick(f, NOW + 2 + HOLD - 0.1)
-	check(#SkyCarStaffFlow.show(f).rows == 3, "the row left early")
-	SkyCarStaffFlow.tick(f, NOW + 2 + HOLD)
-	local after = SkyCarStaffFlow.show(f)
-	check(#after.rows == 2 and after.count == string.format(W.OutFormat, 2), "the sent row stayed")
-end)
+test(
+	"YES sends that car once; the row is pending until its car is gone, then SENT for its hold, then leaves",
+	function()
+		local f = flow()
+		SkyCarStaffFlow.rows(f, THREE, NOW)
+		SkyCarStaffFlow.press(f, Press.Send, 2, NOW)
+		check(SkyCarStaffFlow.press(f, Press.Yes, 2, NOW) == 2, "YES didn't send car 2")
+		check(SkyCarStaffFlow.press(f, Press.Yes, 2, NOW) == nil, "a second YES")
+		check(SkyCarStaffFlow.show(f).rows[2].phase == Phase.Sending, "not sending")
+		SkyCarStaffFlow.rows(f, { THREE[1], THREE[3] }, NOW + 2)
+		local s = SkyCarStaffFlow.show(f)
+		check(#s.rows == 3 and s.rows[2].phase == Phase.Sent and s.rows[2].action == W.Sent, "no SENT")
+		check(s.count == string.format(W.OutFormat, 3), "the sent car left the count at once")
+		SkyCarStaffFlow.tick(f, NOW + 2 + HOLD - 0.1)
+		check(#SkyCarStaffFlow.show(f).rows == 3, "the row left early")
+		SkyCarStaffFlow.tick(f, NOW + 2 + HOLD)
+		local after = SkyCarStaffFlow.show(f)
+		check(#after.rows == 2 and after.count == string.format(W.OutFormat, 2), "the sent row stayed")
+	end
+)
 
 test("a pending send gives up at its limit, and a refusal returns the row to rest", function()
 	local f = flow()
@@ -104,16 +115,19 @@ test("a pending send gives up at its limit, and a refusal returns the row to res
 	check(SkyCarStaffFlow.show(f).rows[1].phase == Phase.Rest, "a refusal left it pending")
 end)
 
-test("a car that leaves on its own drops from the list; a new car joins in order; no cars is the empty state", function()
-	local f = flow()
-	SkyCarStaffFlow.rows(f, THREE, NOW)
-	SkyCarStaffFlow.rows(f, { THREE[3], THREE[1] }, NOW + 1)
-	local s = SkyCarStaffFlow.show(f)
-	check(#s.rows == 2 and s.rows[1].car == 1 and s.rows[2].car == 3, "order or membership")
-	SkyCarStaffFlow.rows(f, {}, NOW + 2)
-	local e = SkyCarStaffFlow.show(f)
-	check(e.empty and e.count == string.format(W.OutFormat, 0), "the empty state")
-end)
+test(
+	"a car that leaves on its own drops from the list; a new car joins in order; no cars is the empty state",
+	function()
+		local f = flow()
+		SkyCarStaffFlow.rows(f, THREE, NOW)
+		SkyCarStaffFlow.rows(f, { THREE[3], THREE[1] }, NOW + 1)
+		local s = SkyCarStaffFlow.show(f)
+		check(#s.rows == 2 and s.rows[1].car == 1 and s.rows[2].car == 3, "order or membership")
+		SkyCarStaffFlow.rows(f, {}, NOW + 2)
+		local e = SkyCarStaffFlow.show(f)
+		check(e.empty and e.count == string.format(W.OutFormat, 0), "the empty state")
+	end
+)
 
 print(passed .. " passed, " .. #failed .. " failed")
 if #failed > 0 then

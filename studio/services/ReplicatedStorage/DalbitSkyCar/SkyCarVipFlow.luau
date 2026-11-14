@@ -105,12 +105,12 @@ end
 function SkyCarVipFlow.section(flow: Flow, section: SkyCarPilotRemote.Section, now: number)
 	local was = flow.section
 	flow.section = section
+	local carGone = not section.sendAway
+		and (flow.phase == Phase.Sending or (flow.phase == Phase.Rest and was ~= nil and was.sendAway))
 	if flow.phase == Phase.Summoning then
 		to(flow, Phase.Rest, 0)
-	elseif flow.phase == Phase.Sending and not section.sendAway then
-		to(flow, Phase.Sent, now + flow.cfg.hold)
-	elseif flow.phase == Phase.Rest and was ~= nil and was.sendAway and not section.sendAway then
-		-- the car went (sent away from the staff panel, flown off after its reserve): the result shows as for a press
+	elseif carGone then
+		-- the car went, by the press or on its own (sent from the staff panel, flown off after its reserve): CAR SENT AWAY
 		to(flow, Phase.Sent, now + flow.cfg.hold)
 	end
 end
@@ -195,11 +195,29 @@ local EMPTY: Row = table.freeze({
 }) :: Row
 
 local function button(text: string, role: Role, look: Look, press: Press): Row
-	return { kind = Kind.Button, text = text, role = role, look = look, clock = nil, price = nil, failed = false, press = press }
+	return {
+		kind = Kind.Button,
+		text = text,
+		role = role,
+		look = look,
+		clock = nil,
+		price = nil,
+		failed = false,
+		press = press,
+	}
 end
 
 local function notice(text: string, failed: boolean): Row
-	return { kind = Kind.Notice, text = text, role = Role.Secondary, look = Look.Rest, clock = nil, price = nil, failed = failed, press = nil }
+	return {
+		kind = Kind.Notice,
+		text = text,
+		role = Role.Secondary,
+		look = Look.Rest,
+		clock = nil,
+		price = nil,
+		failed = failed,
+		press = nil,
+	}
 end
 
 function SkyCarVipFlow.show(flow: Flow, now: number): Show
@@ -211,9 +229,13 @@ function SkyCarVipFlow.show(flow: Flow, now: number): Show
 	if left > 0 and flow.phase ~= Phase.Summoning then
 		summon.clock = clockText(left, cfg.clock)
 	end
-	local second = EMPTY
+	local second: Row = EMPTY
 	if flow.phase == Phase.Refused then
-		return { plate = plate, first = notice(flow.refusal, true), second = button(words.Summon, Role.Primary, Look.Rest, Press.Summon) }
+		return {
+			plate = plate,
+			first = notice(flow.refusal, true),
+			second = button(words.Summon, Role.Primary, Look.Rest, Press.Summon),
+		}
 	elseif flow.phase == Phase.Sent then
 		second = notice(words.CarSentAway, false)
 	elseif s ~= nil and s.getVip then
@@ -221,7 +243,7 @@ function SkyCarVipFlow.show(flow: Flow, now: number): Show
 		get.price = cfg.robux
 		second = get
 	elseif s ~= nil and s.sendAway then
-		local look = if flow.phase == Phase.Sending then Look.Pending else Look.Rest
+		local look: Look = if flow.phase == Phase.Sending then Look.Pending else Look.Rest
 		second = button(words.SendAway, Role.Secondary, look, Press.SendAway)
 	end
 	return { plate = plate, first = summon, second = second }

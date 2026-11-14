@@ -196,12 +196,7 @@ function SkyCarPilotHudLayout.pillWidth(texts: Texts, measure: Measure, px: Px, 
 	return math.ceil(inner + 2 * (b.SectionGap + b.RingWidth))
 end
 
-function SkyCarPilotHudLayout.touch(
-	screen: TouchScreen,
-	pillW: number,
-	toastW: number,
-	s: Spec
-): TouchPlacement
+function SkyCarPilotHudLayout.touch(screen: TouchScreen, pillW: number, toastW: number, s: Spec): TouchPlacement
 	local b = s.base
 	local k = SkyCarPilotHudLayout.scale(screen.viewH, s)
 	local hud = math.clamp(screen.viewH / b.ReferenceHeight, b.MinScale, b.MaxScale)
@@ -231,7 +226,17 @@ function SkyCarPilotHudLayout.touch(
 	local toastWidth = toastW * k
 	local toastX = math.max(m, (room.left + room.right) / 2 - toastWidth / 2)
 	local toast: Rect = { x = toastX, y = pill.y + pill.h + gap, w = toastWidth, h = toastH }
-	return { scale = k, pill = pill, lock = lock, exit = exit, up = up, down = down, boost = boost, toast = toast, joined = joined }
+	return {
+		scale = k,
+		pill = pill,
+		lock = lock,
+		exit = exit,
+		up = up,
+		down = down,
+		boost = boost,
+		toast = toast,
+		joined = joined,
+	}
 end
 
 -- Roblox's thumbstick zone in GUI px, for a screen w x h px whose GUI stands inside `insets`

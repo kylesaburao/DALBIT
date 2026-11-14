@@ -22,7 +22,9 @@ local State = SkyCarPilotHudView.Look
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -80,7 +82,10 @@ end)
 
 test("speed and height read whole metres, never negative, in the units' format", function()
 	local studs = 100 / MPS
-	check(SkyCarPilotHudView.speed(studs, W, MPS) == string.format(W.SpeedFormat, 100), "speed " .. SkyCarPilotHudView.speed(studs, W, MPS))
+	check(
+		SkyCarPilotHudView.speed(studs, W, MPS) == string.format(W.SpeedFormat, 100),
+		"speed " .. SkyCarPilotHudView.speed(studs, W, MPS)
+	)
 	check(SkyCarPilotHudView.height(studs, W, MPS) == string.format(W.HeightFormat, 100), "height")
 	check(SkyCarPilotHudView.speed(-5, W, MPS) == string.format(W.SpeedFormat, 0), "a negative speed shows")
 end)
@@ -126,9 +131,13 @@ test("the toast: TOO HIGH answers EXIT, TURN BACK stands at a limit, otherwise n
 end)
 
 test("the passenger panel: title, the pilot's name in its own case, speed and height, nothing more", function()
-	local p = SkyCarPilotHudView.passenger(readout({ speed = 31 / MPS, height = 310 / MPS }), "Dragonfly_Hanwoo_99x", W, MPS)
+	local p =
+		SkyCarPilotHudView.passenger(readout({ speed = 31 / MPS, height = 310 / MPS }), "Dragonfly_Hanwoo_99x", W, MPS)
 	check(p.title == W.Title and p.pilot == "Dragonfly_Hanwoo_99x", "title or name changed")
-	check(p.speed == string.format(W.SpeedFormat, 31) and p.height == string.format(W.HeightFormat, 310), "readouts wrong")
+	check(
+		p.speed == string.format(W.SpeedFormat, 31) and p.height == string.format(W.HeightFormat, 310),
+		"readouts wrong"
+	)
 end)
 
 print(passed .. " passed, " .. #failed .. " failed")

@@ -90,7 +90,8 @@ function SkyCarPilotRemote.parseSection(payload: unknown): Section?
 	elseif car ~= nil and type(car) ~= "number" then
 		return nil
 	end
-	return { summon = summon, wait = wait, readyAt = readyAt, getVip = getVip, sendAway = sendAway, car = car }
+	local carNumber: number? = if type(car) == "number" then car else nil
+	return { summon = summon, wait = wait, readyAt = readyAt, getVip = getVip, sendAway = sendAway, car = carNumber }
 end
 
 function SkyCarPilotRemote.parseRows(payload: unknown): { Row }?
@@ -103,7 +104,8 @@ function SkyCarPilotRemote.parseRows(payload: unknown): { Row }?
 			return nil
 		end
 		local t = entry :: { [unknown]: unknown }
-		local car, plate, pilot, riders = field(t, FIELD.car), field(t, FIELD.plate), field(t, FIELD.pilot), field(t, FIELD.riders)
+		local car, plate, pilot, riders =
+			field(t, FIELD.car), field(t, FIELD.plate), field(t, FIELD.pilot), field(t, FIELD.riders)
 		if type(car) ~= "number" or type(plate) ~= "string" or type(pilot) ~= "string" or type(riders) ~= "number" then
 			return nil
 		end
