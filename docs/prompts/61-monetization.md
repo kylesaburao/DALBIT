@@ -1446,3 +1446,6 @@ waveforms with a phase meter)".
 233. **Engine limits accepted** ("Accept (Rec)"): an empty deck's lane ring is solid at 20% (Roblox strokes have no
      dash), the compact phone jog is 1 px under its profile size so it keeps 8 px from PLAY, and the edge arrows'
      slanted edges are stepped.
+234. **The strip's waveform detail** (the reviewer: about 64 bars a lane at about 15 px, against the board's finer
+     bars, up to 130, because the track analysis stores quarter-second bins): "Re-analyse for finer bars (Rec)". Every
+     crate track's waveform data is regenerated at a finer step so the strip draws the board's fine bars.
