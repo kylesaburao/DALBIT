@@ -115,9 +115,9 @@ type ChaseConfig = SkyCarCameraMath.ChaseConfig
 
 -- the test's own chase configs: one with margins, one with none, one with its pitch limits crossed
 local CONFIGS: { ChaseConfig } = {
-	{ Back = 5, Above = 2, PitchMin = 5, PitchMax = 70, SeatZoom = 1.5, Ease = 0.5 },
-	{ Back = 0, Above = 0, PitchMin = 0, PitchMax = 89, SeatZoom = 0.5, Ease = 0 },
-	{ Back = 2, Above = 1, PitchMin = 40, PitchMax = 20, SeatZoom = 2, Ease = 1 },
+	{ BehindHull = 5, OverHull = 2, LookDownMin = 5, LookDownMax = 70, SeatZoom = 1.5, HeadingEase = 0.5 },
+	{ BehindHull = 0, OverHull = 0, LookDownMin = 0, LookDownMax = 89, SeatZoom = 0.5, HeadingEase = 0 },
+	{ BehindHull = 2, OverHull = 1, LookDownMin = 40, LookDownMax = 20, SeatZoom = 2, HeadingEase = 1 },
 }
 -- the test's own hulls: long, wide, tall, and leaned to a third of a right angle
 local HULLS: { Hull } = {
@@ -165,7 +165,7 @@ test("the chase camera is above the hull's box and behind it for any zoom, pitch
 							)
 						end
 						assert(z > hull.length, string.format("not behind the hull: zoom %g pitch %d", zoom, deg))
-						assert(z >= 2 * hull.length + cfg.Back - EPS, "closer than the half-length and Back behind it")
+						assert(z >= 2 * hull.length + cfg.BehindHull - EPS, "closer than the half-length and BehindHull behind it")
 					end
 				end
 			end
@@ -181,7 +181,7 @@ test("where nothing is in the way the chase keeps the zoom at the pitch", functi
 	assert(math.abs(math.atan2(y, z) - pitch) < 1e-9, "the pitch wasn't kept")
 	-- a pitch past the limit is held at it
 	local _, y2, z2 = SkyCarCameraMath.chase(hull, 0, 0, 0, zoom, math.rad(85), cfg)
-	assert(math.abs(math.atan2(y2, z2) - math.rad(cfg.PitchMax)) < 1e-9, "the pitch wasn't held at PitchMax")
+	assert(math.abs(math.atan2(y2, z2) - math.rad(cfg.LookDownMax)) < 1e-9, "the pitch wasn't held at LookDownMax")
 end)
 
 test("the seat view is the zoom's innermost: under SeatZoom", function()
