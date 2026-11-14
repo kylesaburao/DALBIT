@@ -378,7 +378,8 @@ do
 	-- the panel glass by daylight (brief 61 item 125): the glass darkens (grows more opaque) while the world behind it
 	-- is bright, so text and rings keep their contrast without raising their own alpha. GlassDaylight.transparency
 	-- picks GlassTransparencyDay while the player is in one of GlassDayAreas (the outdoor places, comma-separated
-	-- Kit.Profile.VisitAreas names; brief 61 item 136) and the sun is up at the sky's ClockTime (Kit.Atmosphere.Sun),
+	-- Kit.Profile.VisitAreas names; brief 61 item 136) or sits in a seat tagged as outdoors (a sky car's, MoonGlass's
+	-- outdoorSeatTags; brief 68), and the sun is up at the sky's ClockTime (Kit.Atmosphere.Sun),
 	-- more than GlassDayMarginHours past sunrise and before sunset; else GlassTransparencyNight (indoors, and by night)
 	D.GlassTransparencyDay = 0.05 -- 95%: the Bright board's glass, the 55% text 4.77:1 over a white world (note n1)
 	D.GlassTransparencyNight = D.GlassTransparency -- the house glass
@@ -9755,6 +9756,14 @@ Kit.SkyGarden = table.freeze({
 	Key = "Jeongja_1",
 })
 
+-- the sky car bay bar's tablet place, the bay it stands in and its MENU title (Kit.SkyCar.Bar, set with the sky car's
+-- values below; Kit.Food.Menu.PlaceNames takes its Name, the bays' build reads it there statically): held
+-- here because Kit.Food.Menu and the roster zones after it read it before Kit.SkyCar exists
+local SKY_CAR_BAR = table.freeze({ Place = "SkyBar", Key = "SkyBar_1", Bay = "Moonlight", Name = "SKY CAR BAR" })
+-- the sky car bays' staff post key (Kit.Npc.SkyCar.Post, set with the sky car's values below): held here because the
+-- roster's bay entries name it before Kit.Npc.SkyCar exists
+local SKY_CAR_POST = "SkyCarBay"
+
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
 -- started by LiftServer; LiftBuild builds the cars, call panels and landing displays into Workspace.DalbitLifts at
@@ -12160,6 +12169,21 @@ Kit.Npc = {
 		-- the bars' bartenders do (Work.Bar)
 		{ name = "TeaAttendant", role = "Bartender", post = PARK_SITE, pickup = PARK_SITE, work = "Bar",
 			look = "CartBar" },
+		-- the sky car bay's host and bartender (brief 68 (b)), after the tea attendant so every earlier look is kept:
+		-- each stands at the bay's post Attachment of its role (post and pickup SKY_CAR_POST: LifeSkyCar finds the posts
+		-- by Kit.SkyCar.Names.PostTag, Bay and Role; with none, neither is posted). The host greets the car's parties at
+		-- desk Kit.Party.Desks.SkyCar and leads its players; the bartender makes and carries the bay bar's lane (zones
+		-- set after Kit.Food below, for bay = Kit.SkyCar.Bar.Bay alone). Another bay's posts take these entries' uniforms
+		{ name = "SkyCarHost", role = "Host", post = SKY_CAR_POST, bay = SKY_CAR_BAR.Bay, look = "HwaHost" },
+		{
+			name = "SkyCarBartender",
+			role = "Bartender",
+			post = SKY_CAR_POST,
+			pickup = SKY_CAR_POST,
+			bay = SKY_CAR_BAR.Bay,
+			work = "Bar",
+			look = "HwaFront",
+		},
 	},
 	-- the staff site of SKY GATE's park (LifePlaces' site): a key that is no Kit.Lifts floor, read where a floor's key
 	-- is (LifeGeo.floorAt inside its box, FoodBus.setRoute), and the tea attendant's post and pickup key
@@ -14648,10 +14672,10 @@ Kit.Food = {
 		-- what an item may be (MenuData.check)
 		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE,AFTER DARK", -- the panel's chips, in order (decision 38; AFTER DARK, 6c-design 31, is a tab MenuData.tabs gates and shows on UMBRA's tablet only)
 		Classes = "Drink,Banchan,Plate,Stew,Dessert,MeatThin,MeatThick,Set", -- the kitchen classes a ticket's jobs follow
-		Places = "Grill,Trench,GlassBar,Umbra,Eclipse,Cart,Jeongja", -- where an item may be ordered: the tablets' Place values (decision 30)
+		Places = "Grill,Trench,GlassBar,Umbra,Eclipse,Cart,Jeongja," .. SKY_CAR_BAR.Place, -- where an item may be ordered: the tablets' Place values (decision 30)
 		-- the places with a bar of their own (decisions 24, 29): the glass bar, UMBRA's, ECLIPSE's service bar, the
-		-- terrace cart and the jeongja (the park's tea attendant's, brief 67)
-		BarPlaces = "GlassBar,Umbra,Eclipse,Cart," .. Kit.SkyGarden.Place,
+		-- terrace cart, the jeongja (the park's tea attendant's, brief 67) and the sky car bay's bar (proposals (d))
+		BarPlaces = "GlassBar,Umbra,Eclipse,Cart," .. Kit.SkyGarden.Place .. "," .. SKY_CAR_BAR.Place,
 		BarClasses = "Drink", -- what a bar makes at its place (MenuData.barMakes): the drinks; food comes from the kitchen
 		                    -- (decision 19)
 		-- the bar places whose bar makes every class on its menu instead of BarClasses (answer 19: the cart's drinks,
@@ -14660,8 +14684,18 @@ Kit.Food = {
 		BarAllPlaces = "Cart," .. Kit.SkyGarden.Place,
 		-- each place's words for the MENU panel's title row at a tablet place (OpenMenu's where.name, unless its
 		-- Attachment names itself: Kit.Food.Table.TabletPlaceTitleAttribute)
-		PlaceNames = { Grill = "GRILL", Trench = "TRENCH", GlassBar = "GLASS BAR", Umbra = "UMBRA", Eclipse = "ECLIPSE",
-			Cart = "THE CART", Jeongja = "JEONGJA" },
+		PlaceNames = {
+			Grill = "GRILL",
+			Trench = "TRENCH",
+			GlassBar = "GLASS BAR",
+			Umbra = "UMBRA",
+			Eclipse = "ECLIPSE",
+			Cart = "THE CART",
+			Jeongja = "JEONGJA",
+			[SKY_CAR_BAR.Place] = SKY_CAR_BAR.Name,
+		},
+		-- the drinks the bay bar lists at its place (MenuData.addBayBar; drinks only, brief 68 item 47)
+		BayBarItems = "Soju,Makgeolli,BarleyTea",
 		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
 		PlaceAttribute = "Place", -- the attribute on a table's tablet naming its place (one of Places); DefaultPlace without it
 		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
@@ -15539,6 +15573,10 @@ for _, e in Kit.Npc.Staff do
 		e.zones = { Kit.Food.Kitchen.Bar.Prefix .. Kit.Cart.Place }
 	elseif e.post == Kit.Npc.ParkSite and e.role == Kit.Food.Kitchen.Bar.Role then
 		e.zones = { Kit.Food.Kitchen.Bar.Prefix .. Kit.SkyGarden.Place, Kit.SkyGarden.Place }
+	elseif e.bay == SKY_CAR_BAR.Bay and e.role == Kit.Food.Kitchen.Bar.Role then
+		-- the bay bar's bartender (brief 68 (b): a roster entry with bay = Kit.SkyCar.Bar.Bay): the stools are seats in no
+		-- group, so their area is their place
+		e.zones = { Kit.Food.Kitchen.Bar.Prefix .. SKY_CAR_BAR.Place, SKY_CAR_BAR.Place }
 	end
 end
 assert(Kit.Lifts.Floors[Kit.Npc.ParkSite] == nil, "Kit.Npc.ParkSite: the park's site key is a Kit.Lifts floor's")
@@ -17598,6 +17636,16 @@ end
 -- seconds between one player's Party messages of a verb (HostDesk's shared limiter, each verb on its own): one a desk
 -- pass. Runtime only: no Build constructor reads it.
 Kit.Party.RequestGap = Kit.Party.Tick
+-- The host desks (brief 68 (a); HostDesks): Main is the reservation tablet's desk above (DeskChunk, DeskTablet), the
+-- default wherever a desk is optional; every other desk is an Attachment tagged Tag in the Workspace whose attribute
+-- KeyAttribute is its key (SkyCar: the sky car's bay stand). Each desk groups, offers and leads alone; rooms, holds and
+-- JOIN MY TABLE are the house's. Runtime only: no Build constructor reads it.
+Kit.Party.Desks = table.freeze({
+	Tag = "DalbitHostDeskSite",
+	KeyAttribute = "Desk",
+	Main = "Main",
+	SkyCar = "SkyCar",
+})
 -- The booking trail (brief 38, the user's answers 1-3): brass chevrons on the floor from each booking party member's
 -- feet to their booked room, flowing toward it in a slow wave (held still under REDUCE MOTION), redrawn as they walk or
 -- stray, ended when they sit in the room, on RELEASE, CHECK or leaving, hidden off the floors it runs over and in photo
@@ -17888,6 +17936,13 @@ Kit.Updraft = {
 		"."
 	),
 	ReduceMotion = Kit.House.ReduceMotion, -- the viewer's reduce motion attribute (Kit.House, set with Kit.Settings)
+	-- the stand boxes (brief 68 (c); UpdraftStand): a Part tagged StandTag is a box of extra standing ground past a
+	-- guard (a sky car bay's deck: its walkable top inside its own guard), read once at server start; its faces are fall
+	-- edges on its top, their guard StandGuard high (the house balustrade's: the decks' glass guard, answer 41), their
+	-- band open up to StandHead over it (a storey's head: J's roof over MOONLIGHT's main floor)
+	StandTag = "DalbitUpdraftStand",
+	StandGuard = Plan.BALUSTRADE_H,
+	StandHead = Plan.Z_DECK_TOP - Plan.Z_MAIN,
 }
 do
 	local U = Kit.Updraft
@@ -18437,6 +18492,211 @@ do
 	E.PostCap = "GatePostCap"
 	E.Clamp = "GuardClamp"
 	E.Threshold = "DeckThreshold"
+end
+
+-- The sky car (brief 68; docs/detail-notes/68/runtime.md, the runtime these values serve): the cars that fly between
+-- the bays' pads, the rider's words, the sounds and the remote's gaps. The car's template constructor (Build/SkyCar)
+-- reads Names.Template, RootSize and Kit.Finish.ThrusterGlow, so a change to those waits for the MOONLIGHT turn that
+-- rebuilds the template. The pure modules in ReplicatedStorage.DalbitSkyCar take it as their Config
+-- (SkyCarTypes.Config). Distances are studs, times seconds, angles degrees and glow levels 0 to 1; an answer is
+-- docs/prompts/68-sky-car.md's.
+-- The cars' thruster glows (the recipes' palette name ThrusterGlow, Kit.Palette's swatch of that name, brief 68 item
+-- 60): the colour the accepted Lens artifact's preview gives the glow in flight (brief 68 item 76; its recipes are
+-- docs/detail-notes/68/sky-car-lens-recipes.json), its brightest, so the built look the runtime fades by level
+-- (SkyCarMotion)
+Kit.Finish.ThrusterGlow = { M.Neon, Kit.Palette.ThrusterGlow[2] }
+do
+	-- the lift from HoverLow to the climb top, and the descent from the far climb top with its half turn
+	local liftTime, descentTime = 3, 4
+	Kit.SkyCar = table.freeze({
+		-- the names other areas share (docs/detail-notes/68/proposals.md); sky-car's own are in SkyCarNames
+		Names = table.freeze({
+			PadTag = "DalbitSkyCarPad", -- a pad's Attachment (runtime.md "Pads")
+			SeatTag = "DalbitSkyCarSeat", -- every Seat in a sky car (built at server start, outside the Building)
+			CarFolder = "DalbitSkyCars", -- Workspace's folder of the cars, outside every Kit.Seats root
+			PostTag = "DalbitSkyCarPost", -- a bay staff post's Attachment (proposals.md (b))
+			BayAttribute = "Bay", -- a pad's or post's bay key (proposals.md)
+			RoleAttribute = "Role", -- a pad's or post's role (proposals.md (b))
+			-- the car's template in ServerStorage: Build/SkyCar builds it at edit time, SkyCarBuild clones it per Home pad
+			Template = "DalbitSkyCarTemplate",
+		}),
+		-- the invisible Root helper's box (studs): it neither shows, collides nor is queried, so any size serves
+		RootSize = Vector3.new(1, 1, 1),
+		Seats = 6, -- the seats in a car (answer 3)
+		SeatsPerBench = 3, -- two benches of three (answer 21)
+		Legs = 4, -- the landing legs (answer 29)
+		Nozzles = 4, -- the vectoring nozzles (items 55-56 in docs/prompts/68-sky-car.md)
+		Thrusters = 2, -- the cruise thrusters, one at each end; the trailing one pushes (items 55-56, 70-72)
+		SinkTime = 1.5, -- the sink from HoverHigh to HoverLow and the rise back (answer 15; sky-car's choice)
+		Countdown = 5, -- from the first RIDE to take-off (answer 23)
+		-- a docked car's Root (its ground under its centre, the leg pads' soles) over its pad with nobody near (answer
+		-- 15; sky-car's choice, runtime.md)
+		HoverHigh = 3,
+		HoverLow = 0.5, -- its Root over the pad when settled for boarding (answer 15; sky-car's choice, runtime.md)
+		BoardReach = 16, -- a player this near a docked car settles it to HoverLow (answer 15; sky-car's choice)
+		Climb = 30, -- a pad's climb without its own Climb (item 58; site-and-route.md section 3c)
+		-- the glide's handles, a share of the climb tops' distance (item 58; site-and-route.md section 3c)
+		TangentShare = 0.6,
+		-- the whole flight, lift-off to settled with its eased ends, whatever its pads: the glide takes what the lift
+		-- and the descent leave (answers 10 and 58: "about 25 s")
+		FlightTime = 25,
+		-- the glide's height eases in and out over this share of its plan length at each end, linear between: a steady
+		-- descent (item 58; site-and-route.md section 3c)
+		EaseShare = 0.15,
+		LiftTime = liftTime, -- the vertical lift's time (answer 10's ride; sky-car's choice, runtime.md)
+		DescentTime = descentTime, -- the vertical descent's time (answer 10's ride; sky-car's choice, runtime.md)
+		BankGain = 2, -- bank per stud/s/s of lateral acceleration (answer 10; sky-car's choice, runtime.md)
+		BankMax = 12, -- the most bank: gentle (answer 10; sky-car's choice, runtime.md)
+		Dwell = 10, -- an empty car's wait on an Arrival pad before it flies home (answer 7; sky-car's choice)
+		StrandTimeout = 60, -- riders still seated on an Arrival pad are set out after this (sky-car's choice)
+		BeltTime = 0.5, -- a lap belt's buckle (answer 30; sky-car's choice, runtime.md)
+		DoorTime = 0.8, -- a door's close or open: closed for flight (item 59; sky-car's choice, runtime.md)
+		LegTime = 1.2, -- the legs' fold (answer 29; sky-car's choice, runtime.md)
+		LegsBelow = 6, -- the legs are down within this height of the pad (answer 29; sky-car's choice, runtime.md)
+		GlowIdle = 0.15, -- the nozzles' exhaust glow while docked (items 55-56; sky-car's choice)
+		GlowCruise = 0.4, -- their glow in the glide (items 55-56; sky-car's choice)
+		GlowSwell = 1, -- their glow at take-off and landing, the brightest (items 55-56; sky-car's choice)
+		ThrustIdle = 0, -- the cruise thrusters' glow while docked: off (items 55-56; sky-car's choice)
+		ThrustCruise = 0.8, -- the trailing one's glow in the glide; the leading one idles (items 55-56, 70-72)
+		ThrustSwell = 0.3, -- their glow at take-off and landing, the nozzles' turn (items 55-56; sky-car's choice)
+		GlowTime = 0.6, -- the glows' and thrusts' swing across their full range (items 55-56; sky-car's choice)
+		SwivelGain = 4, -- a nozzle's degrees per stud/s/s of glide acceleration (items 55-56; sky-car's choice)
+		SwivelTime = 0.5, -- a nozzle's swing from straight down to its pod's RigRangeDeg (items 55-56; sky-car's choice)
+		-- the thruster loop (Thrust, below) follows the nozzles' glow from GlowIdle to GlowSwell, so it swells at
+		-- take-off and landing (answer 37; items 55-56; sky-car's choice, runtime.md)
+		VolumeLow = 0.2, -- its volume at GlowIdle
+		VolumeHigh = 0.8, -- its volume at GlowSwell
+		PitchLow = 0.9, -- its playback speed at GlowIdle
+		PitchHigh = 1.2, -- its playback speed at GlowSwell
+		-- the pad's edge lights' swing across their full range: they rise as a car descends onto the pad and fall
+		-- after touchdown (answer 34; sky-car's choice, runtime.md "Sound ... and lights")
+		PadGlowTime = 2,
+		-- the deck spots a rider is set out on (SKIP, the strand timeout): their row's distance behind the pad's centre
+		-- toward the lobby and their spacing. Placeholders until the car and bay geometry are accepted (answer 1;
+		-- sky-car's choice, runtime.md "The rider")
+		ExitBack = 14,
+		ExitGap = 3,
+		-- the prompt's and the HUD's words, upper case (Kit.Display's text)
+		Words = table.freeze({
+			RideTo = "RIDE TO %s", -- the prompt with one destination: the bay's name (answer 13)
+			Ride = "RIDE", -- the prompt with several destinations: it opens the pick card (item 45)
+			Leaving = "LEAVING IN %d", -- the countdown's seconds left (answer 23)
+			RideNow = "RIDE NOW", -- a seated rider's go at once (answer 23)
+			Skip = "SKIP", -- a rider's arrive at once (answer 1)
+			-- Holding: the destination's Arrival pad is taken (item 46; the director's HUD calls in the brief)
+			Waiting = "WAITING FOR PAD",
+		}),
+		-- the seated rider's panel (SkyCarHud; item 73's boards, docs/ui-spec/sky-car-hud/): its words beside Words',
+		-- its clock and a press's longest pending look; its place and look are the lift slot's (Kit.Lifts.Hud,
+		-- Kit.Display)
+		Hud = table.freeze({
+			Words = table.freeze({
+				Leaving = "LEAVING IN", -- the countdown's label; its seconds stand in the clock's slot
+				Arriving = "ARRIVING IN", -- the flight's label; the time to touchdown stands in the clock's slot
+				Landed = "LANDED",
+				-- a seated rider in a resting car who hasn't flown, until the countdown starts (item 84)
+				Boarding = "BOARDING",
+				-- results in the label's place (the house result words, as BUY FAILED)
+				SkipFailed = "SKIP FAILED",
+				RideFailed = "RIDE FAILED",
+				Pick = "SKY CAR", -- the pick view's title: the vehicle's one word (answer 13)
+			}),
+			Clock = "%d:%02d", -- the clock: minutes and seconds
+			-- seconds a press shows pending at most while the panel shows no change: the server's longest answer, a
+			-- SKIP's wait for the destination to stream in
+			PendingMax = Kit.Lifts.ArrivalLoadMax,
+			-- seconds a result (SKIP FAILED, RIDE FAILED, a pick row's Notice) holds before the panel is back (the
+			-- boards' Main R12 and Metrics section 8)
+			SkipFailHold = 3,
+		}),
+		-- the sounds, existing Kit.Sound.Assets takes (answer 37: no new uploads)
+		Thrust = Kit.Sound.TaxiHum.sounds, -- the taxis' hum, swelling at take-off and landing (answer 37; items 55-56)
+		Chime = "LiftDing", -- the chime at RIDE and at docking: the lifts' soft synth chime (answer 37)
+		Wind = "Gusts", -- the riders' wind in flight: the portal's low blustery gusts (answer 37)
+		-- the remote's verbs' gaps per player, keyed as SkyCarNames.Verb (sky-car's choice, runtime.md "The remote")
+		Limits = table.freeze({
+			Pick = 0.5, -- a destination picked on the card
+			Go = 0.5, -- RIDE NOW
+			Skip = 1, -- SKIP
+		}),
+		-- server glue (sky-car-server)
+		-- a car Model's name before its number, the n-th Home pad in SkyCarPads.homes' order (runtime.md "The cars")
+		CarName = "SkyCar",
+		-- studs from a player to the RIDE prompt on the car's RideAt (its MaxActivationDistance): the lift call
+		-- panels' reach, so a player at the car's sill reaches it (sky-car-server's choice)
+		PromptDistance = Kit.Lifts.CallDistance,
+		-- studs past each seat's centre's distance to its nearer RideAt that a car's RIDE prompt reaches, so a seated
+		-- rider reaches it too (SkyCarSpots.reach over the built car's seats and RideAts; the prompt reaches at least
+		-- PromptDistance): it covers a seated character's root, which stands over its seat's centre, with slack
+		-- (sky-car-states' choice)
+		PromptMargin = 2,
+		-- seconds a SKIP waits at most for the destination to stream in around the rider before it moves them: the
+		-- lifts' bound on an arrival's load (runtime.md "The rider"; sky-car-server's choice)
+		StreamWait = Kit.Lifts.ArrivalLoadMax,
+		-- studs from a held seat's centre out past the car's side to an NPC guest's board point (proposals.md (b)).
+		-- A placeholder until the car's design is accepted (sky-car-server's choice)
+		BoardOut = 5,
+		-- client glue (sky-car-client)
+		-- the pads' edge lights, tagged by the bay build (runtime.md "Sound ... and lights"; answer 34): each a Light
+		-- carrying its pad's Bay, Role and Pad index
+		PadLightTag = "DalbitSkyCarPadLight",
+		-- an edge light's brightness at full padGlow, as a multiple of its built brightness, which is its rest (answer
+		-- 34: they brighten as a car lands; sky-car-client's choice)
+		PadLightPeak = 3,
+		-- the camera in the car's frame (item 54): its undo step this far before Enum.RenderPriority.Camera and its apply
+		-- step this far after, outside Kit.Food.Tipsy.Fx's (RenderUndo, RenderApply) and so outside the lift rumble's and
+		-- ECLIPSE's shake, so the car's rotation is the outermost frame and every offset nests and undoes exactly
+		CameraUndo = Kit.Food.Tipsy.Fx.RenderUndo + 1,
+		CameraApply = Kit.Food.Tipsy.Fx.RenderApply + 1,
+		-- the emitters' roll-off: the thruster loop as the taxis' hum (answer 37: the city's flying craft sound alike),
+		-- the chime as the lifts' chime, whose take it is
+		ThrustRoll = Kit.Sound.TaxiHum,
+		ChimeRoll = Kit.Sound.Zones[Kit.Lifts.HumZone],
+		-- the bay bar (sky-car-bar; brief 68 item 47, proposals (d)): the bay's tablet place, its key and the one bay whose
+		-- bartender works its lane (Kit.Npc.Staff's zones)
+		Bar = SKY_CAR_BAR,
+	})
+	assert(
+		Kit.SkyCar.FlightTime > Kit.SkyCar.LiftTime + Kit.SkyCar.DescentTime,
+		"Kit.SkyCar: FlightTime leaves no time for the glide"
+	)
+	for _, key in { Kit.SkyCar.Chime, Kit.SkyCar.Wind } do
+		assert(Kit.Sound.Assets[key] ~= nil, "Kit.SkyCar: no asset " .. key)
+	end
+end
+
+-- the seats whose riders the updraft never catches, carries, nets or sets down (Kit.Updraft, brief 68 (c);
+-- UpdraftRules.exempt): a sky car's, which fly out past every guard. Set here, after Kit.SkyCar
+Kit.Updraft.ExemptSeatTags = { Kit.SkyCar.Names.SeatTag }
+
+-- NPC parties by sky car (brief 68 (b), answer 39: "now and then"; LifeSkyCar, SkyCarPartyRules): the share of arriving
+-- and of leaving parties that take a car between the Sky Garden's bay and MOONLIGHT's, while both bays are built and a
+-- car is free; the bays' keys (their pads' and posts' Bay); the bay host's role (the stand's post's Role, as
+-- LifeSkyCar matches it: LifeNames.Role.Host, which studio/npc/tests/kit.luau holds it to, held here so the bays' build
+-- reads it statically); the bay staff's post key (Kit.Npc.Staff's bay entries);
+-- a trip's limits, each an existing wait (the walk's patience to the board points, a lift call's wait from go to
+-- Landed: past either the party takes the lift); an arrival's own deadline in Arrive (LifeArrive.arriveStep), the
+-- trip's two limits ahead of the house's whole arrival, so a car party that falls back to the lift still has the
+-- lift's; and the tea attendant's route's keep-out, half an aisle (studs) either side of its legs, which also pulls the
+-- park's door point in from its guard. Runtime only: no Build or context constructor reads it.
+do
+	local N = Kit.Npc
+	N.SkyCar = table.freeze({
+		ArriveShare = 0.2,
+		LeaveShare = 0.2,
+		HouseBay = SKY_CAR_BAR.Bay,
+		ParkBay = "SkyGarden",
+		HostRole = "Host",
+		Post = SKY_CAR_POST,
+		BoardLimit = N.WalkPatience,
+		RideLimit = N.LiftWait,
+		ArriveLimit = N.WalkPatience + N.LiftWait + N.ArriveLimit,
+		KeepOut = N.AisleGap,
+	})
+	assert(
+		N.SkyCar.RideLimit >= Kit.SkyCar.SinkTime + Kit.SkyCar.FlightTime,
+		"Kit.Npc.SkyCar: RideLimit is shorter than the car's settle and flight"
+	)
 end
 
 return Kit

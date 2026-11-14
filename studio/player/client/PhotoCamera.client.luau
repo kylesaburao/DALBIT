@@ -7,12 +7,12 @@
 -- then sets the camera Scriptable, turns the core UI off, and holds the HUD off (PhotoHold): every ScreenGui and
 -- BillboardGui in PlayerGui (PhotoNames.Held: the screen HUDs and the HUD's world markers, the party's YOUR TABLE and
 -- the seat labels) but its own and Keep's (the teleport's fade and Roblox's touch controls), by events: one added or
--- turned on meanwhile is turned off too. The proximity prompts are off (ProximityPromptService), the
+-- turned on meanwhile is turned off too. The proximity prompts are off (PromptGate's PhotoMode reason), the
 -- mouse in its default behaviour, the character still: its HumanoidRootPart anchored locally (the client owns its
 -- character, so everyone sees it hold) and the Humanoid's Jumping state off (which also hides the touch jump button).
 -- The LocalPlayer's Attribute is true, which the dance HUD reads to leave its ScreenGui alone.
 -- Off. Everything goes back as recorded: the held HUD on (PhotoHold: what it turned off, and what an owner turned on
--- meanwhile; one that left PlayerGui is not), each core UI type, the prompts, the mouse, the
+-- meanwhile; one that left PlayerGui is not), each core UI type, the prompts (the reason released), the mouse, the
 -- root's Anchored, the jump, the attribute; the camera's fields last, CameraType last of them (not when another script
 -- took the camera; the subject and CFrame not when the subject has left the game, a respawn's case).
 -- The camera. Bound to the render step at Camera plus RenderAfter, after the lift rumble and ECLIPSE's shake, so it is
@@ -51,7 +51,6 @@
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.PhotoCamera. Mirror of
 -- studio/player/client/PhotoCamera.client.luau in the project folder.
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -75,6 +74,7 @@ local display = ReplicatedStorage:WaitForChild(PLACE.Display)
 local PhotoRules = require("./PhotoRules")
 local PhotoHold = require("./PhotoHold")
 local PhotoExtras = require("./PhotoExtras")
+local PromptGate = require("./PromptGate")
 local SettingsRules = require("./SettingsRules")
 local EdgeSlot = require("./EdgeSlot")
 local EdgeBox = require("./EdgeBox")
@@ -541,7 +541,7 @@ watchViewport()
 local saved: { [string]: any } = {} -- the camera's recorded fields, by name
 local hold: PhotoHold.Hold? = nil -- the HUD held off while photo mode is on
 local coreWas: { [Enum.CoreGuiType]: boolean } = {} -- each core UI type: on
-local promptsWere, mouseWas, iconWas = true, Enum.MouseBehavior.Default, true
+local mouseWas, iconWas = Enum.MouseBehavior.Default, true
 local heldRoot: BasePart? = nil -- the root photo mode anchored, and how it was
 local anchoredWas = false
 local jumper: Humanoid? = nil -- the Humanoid whose jump photo mode turned off, and how it was
@@ -679,8 +679,7 @@ enter = function()
 	-- the UI
 	coreWas = PhotoRules.coreOff(CORE, getCore, setCore, Enum.CoreGuiType.All)
 	hold = PhotoHold.start(playerGui, skip)
-	promptsWere = ProximityPromptService.Enabled
-	ProximityPromptService.Enabled = false
+	PromptGate.hold(PromptGate.Reason.PhotoMode)
 	mouseWas, iconWas = UserInputService.MouseBehavior, UserInputService.MouseIconEnabled
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	-- the character
@@ -725,7 +724,7 @@ leave = function(restoreCamera: boolean)
 		holding.stop()
 	end
 	PhotoRules.coreBack(coreWas, setCore)
-	ProximityPromptService.Enabled = promptsWere
+	PromptGate.release(PromptGate.Reason.PhotoMode)
 	UserInputService.MouseBehavior = mouseWas
 	showOverlay(false)
 	UserInputService.MouseIconEnabled = iconWas

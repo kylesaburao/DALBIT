@@ -23,6 +23,7 @@ use crate::Result;
 use crate::game::layers::DetailLayer;
 use crate::game::park::solids::Local;
 use crate::game::park::{ParkBox, park_boxes};
+use crate::game::skycar::ParkGate;
 use crate::lower::limits::EPS;
 use crate::lower::row::PartRow;
 use crate::lower::{Placement, finish::finish};
@@ -73,7 +74,8 @@ const UP: usize = 1;
 /// The park's fittings.
 pub fn fittings(fit: &mut Fit<'_>) -> Result<()> {
     let boxes = park_boxes(fit.inputs.t);
-    guard_posts(fit, &boxes)?;
+    let gate = fit.inputs.gate;
+    guard_posts(fit, &boxes, gate)?;
     seating_wall(fit, &boxes)?;
     fit.mark("G6 guard posts and seating wall");
     scopes(fit, &boxes)?;
@@ -98,8 +100,8 @@ fn other(k: usize) -> usize {
     GROUND_AXES[usize::from(k == GROUND_AXES[0])]
 }
 
-/// G6: the posts on the glass guards.
-fn guard_posts(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
+/// G6: the posts on the glass guards, none in the sky car's gate (`skycar::ParkGate::meets`).
+fn guard_posts(fit: &mut Fit<'_>, boxes: &[ParkBox], gate: Option<ParkGate>) -> Result<()> {
     let steel = fit.finish(Mat::Dark);
     for glass in pick(boxes, site::GUARDS, Mat::Bglass) {
         let (k, mid) = (long_axis(glass), glass.centre());
@@ -121,6 +123,10 @@ fn guard_posts(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
             } else {
                 [GUARD_POST[1], GUARD_POST[0], head - foot]
             };
+            let gated = |g: &ParkGate| g.on_line(mid[across]) && g.meets(c[k] - size[0] / 2.0, c[k] + size[0] / 2.0);
+            if gate.as_ref().is_some_and(gated) {
+                continue;
+            }
             let post = Local::turned(Vec3::new(c[0], c[1], c[2]), 0.0, size);
             fit.add(glass.tag, post, steel.clone(), FLAGS, DetailLayer::Fitting)?;
         }

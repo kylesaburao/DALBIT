@@ -1,8 +1,8 @@
 //! Hashes the sources whose code shapes the facades into `CODE_HASH`, their code fingerprint: this crate's `src` and that
 //! of every path dependency in its `[dependencies]` closure (`cache::code_closure_of`, read from the manifests), the
-//! data files cut from the study, the interface band's copied rows and the junction's table (`data/`, which the crate
-//! embeds), and the workspace's `Cargo.lock`. Cargo reruns it when any of those folders, files, the closure's manifests
-//! or the lock changes.
+//! data files cut from the study, the interface band's copied rows, the junction's, the hall's and the sky car bays'
+//! tables (`data/`, which the crate embeds), and the workspace's `Cargo.lock`. Cargo reruns it when any of those
+//! folders, files, the closure's manifests or the lock changes.
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -10,8 +10,9 @@ use std::path::PathBuf;
 /// The environment variable the crate reads with `env!`.
 const CODE_HASH_VAR: &str = "CODE_HASH";
 /// The data files cut from the study, the interface band's rows copied from today's Towers page, the junction's
-/// table cut from b7's accepted artifact and the hall's cut from gust-hall's (relative to the crate's folder), each hashed under its path.
-const DATA_FILES: [&str; 7] = [
+/// table cut from b7's accepted artifact, the hall's cut from gust-hall's and the sky car bays' made from the accepted
+/// bays page's model (relative to the crate's folder), each hashed under its path.
+const DATA_FILES: [&str; 8] = [
     "data/park.json",
     "data/ceil.rle",
     "data/site.json",
@@ -19,6 +20,7 @@ const DATA_FILES: [&str; 7] = [
     "data/interface_rows.json",
     "data/junction_pieces.json",
     "data/hall_pieces.json",
+    "data/skycar_pieces.json",
 ];
 
 fn main() -> Result<(), Box<dyn Error>> {

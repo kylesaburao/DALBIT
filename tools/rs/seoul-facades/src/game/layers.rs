@@ -280,7 +280,7 @@ fn stepped(solid: &Solid, k: usize, end: f64, by: f64) -> Solid {
     let mut out = *solid;
     let round = match solid.shape {
         Shape::Ball => vec![0, 1, 2],
-        Shape::Cyl if k != 0 => vec![1, 2],
+        Shape::Cyl | Shape::Ring if k != 0 => vec![1, 2],
         _ => vec![k],
     };
     for axis in round {

@@ -1,7 +1,7 @@
 --!strict
 -- The house Button (brief 61 items 112, 177, 179 and 184; docs/ui-spec/moonlight-hud/components.md section 3
 -- "Button"), a Fusion component: every pressable word or icon in a HUD panel. Six roles (HudNames.Role), one height
--- (Kit.Display.ButtonHeight), four widths (HudNames.Width), four states (HudNames.ButtonState). Its maths and looks are
+-- (Kit.Display.ButtonHeight), five widths (HudNames.Width), four states (HudNames.ButtonState). Its maths and looks are
 -- ButtonRoles' (pure, offline tested): a role's look (ButtonRoles.look, Spend and Robux filled with `main`), its width
 -- and face, a state's paint, press and pulse, the hover and press tints. Its face and ring are painted by HudChips.dress
 -- and its gamepad focus ring by HudChips.focus, each in the role's look; every text is HudText's, every value
@@ -11,7 +11,9 @@
 --       follows the spec state (its role and `main`, words, price, icon, key, state and press all in place):
 --       - the hit box: ButtonHeight tall and as wide as the width rule (ButtonRoles.width: Stack StackWidth, Half the
 --         stack less RowGap halved, Row RowActionWidth, Fit its icon, words and key cap RowGap apart plus ChipPaddingX
---         each side, never under ButtonHeight: an icon alone is a ButtonHeight square); it sinks every press, and runs
+--         each side, never under ButtonHeight: an icon alone is a ButtonHeight square; Panel its parent's full width,
+--         the lift-slot Pane's content, which its Pane sizes to at least ButtonRoles.width's Panel width from
+--         ButtonRoles.panelContent of Kit.Lifts.Hud.Width, so its words are never cut); it sinks every press, and runs
 --         the spec's onActivated only in a state that takes one (Rest, Lit);
 --       - face: the role's fill and RingWidth ring (HudChips.ring: inside the face's edge, so the drawn face
 --         is the box and stacked faces stand RowGap apart), fully round, ButtonHeight tall, or ButtonCompactHeight when
@@ -22,13 +24,15 @@
 --         Kit.MoonPanel.RobuxActionFormat (BUY R$ 199, GIFT R$ 199), MOON as the Amount run (the coin, then the figure,
 --         Amount.into at the words' size and role) by Kit.MoonPanel.SpendActionFormat (UNLOCK, the coin, 2,500), the words
 --         HudAmountRules.action's;
---         a `key` cap (HudChips.key) after them;
+--         a `key` cap (HudChips.key) after them, its drawn width the one the width rule keeps for it, painted for the
+--         face by HudChips.keyFace (ink on a solid face, the words' role there; else Primary);
 --       - hover and press (the root's GuiState): HighlightTransparency and SelectedFillTransparency tints over the face,
 --         InvertInk over a filled face, Led otherwise; a hover lifts a weaker ring to HoverRingTransparency;
 --       - states: Rest, Lit, Unavailable (the glass, the Disabled ring and words; no press) or Pending (no press; after
---         Kit.Display.PendingDelay a HudPulse outline pulses inside the face's edge, on the tint so the face's own ring
---         stays apart, steady with the player's reduce motion on); a new state ends a pending wait or pulse, a spec
---         change that keeps the state leaves it running.
+--         Kit.Display.PendingDelay a HudPulse outline pulses inside the face's edge, over the tint so the face's own
+--         ring stays apart, in the role's ring colour, or on a filled face in InvertInk RingWidth further in, inside the
+--         face's ring, so it shows on the fill (ButtonRoles.pending); steady with the player's reduce motion on); a new
+--         state ends a pending wait or pulse, a spec change that keeps the state leaves it running.
 -- A Fit width is laid out at once at the house estimate (HudLayout.estimateWidth at TextAdvanceEstimate), then again
 -- once HudText.width has measured the words (a MOON price measured as its words, MOON written out, never narrower than
 -- the run). A spec's fault (main on a role it doesn't fill) warns once while it lasts. A view holds at most one filled button: ButtonRoles.looks and
@@ -65,6 +69,7 @@ type Button = {
 	root: TextButton,
 	face: Frame,
 	tint: Frame,
+	outline: Frame, -- the pending outline's box: the face, or inset inside its ring on a filled face
 	ring: UIStroke,
 	content: Frame,
 	words: TextLabel,
@@ -107,6 +112,11 @@ local function sizes(): ButtonRoles.Sizes
 		rowGap = HudLook.number(N.RowGap),
 		rowActionWidth = HudLook.number(N.RowActionWidth),
 		chipPaddingX = HudLook.number(N.ChipPaddingX),
+		panelWidth = ButtonRoles.panelContent(
+			Kit.Lifts.Hud.Width,
+			HudLook.number(N.RingWidth),
+			HudLook.number(N.PanelPadding)
+		),
 	}
 end
 
@@ -143,6 +153,9 @@ local function paint(button: Button)
 	if button.icon ~= nil then
 		HudIcons.tint(button.icon, role)
 	end
+	if button.key ~= nil then
+		HudChips.keyFace(button.key, button.look, st.paint)
+	end
 	local over = ButtonRoles.interact(tokens, button.ring.Transparency, button.interaction, st.presses, tints())
 	button.ring.Transparency = over.ring
 	button.tint.BackgroundColor3 = HudLook.color(if over.ink then N.InvertInk else N.Led)
@@ -160,15 +173,18 @@ local function fit(button: Button, wordsPx: number)
 	if hasWords then
 		table.insert(parts, wordsPx)
 	end
-	if button.key ~= nil then
-		table.insert(parts, HudLook.number(N.KeyCapSize))
+	local key = button.key
+	if key ~= nil then
+		table.insert(parts, key.root.Size.X.Offset)
 	end
 	local content = ButtonRoles.contentWidth(parts, S.rowGap)
 	local w = math.ceil(ButtonRoles.width(button.width, S, content))
-	button.root.Size = UDim2.fromOffset(w, S.buttonHeight)
-	-- a Fit is as wide as its words, so they are never cut; a fixed width cuts them at its room
+	local panel = button.width == HudNames.Width.Panel
+	-- a Panel fills its Pane's content, which is never narrower than its width rule
+	button.root.Size = if panel then UDim2.new(1, 0, 0, S.buttonHeight) else UDim2.fromOffset(w, S.buttonHeight)
+	-- a Fit or a Panel is as wide as its words, so they are never cut; a fixed width cuts them at its room
 	local room = w - 2 * S.chipPaddingX - (content - (if hasWords then wordsPx else 0))
-	local most = if button.width == HudNames.Width.Fit then math.huge else math.max(room, 0)
+	local most = if button.width == HudNames.Width.Fit or panel then math.huge else math.max(room, 0)
 	button.cap.MaxSize = Vector2.new(most, math.huge)
 end
 
@@ -264,9 +280,11 @@ local function setState(button: Button, state: HudNames.ButtonState)
 		if not waiting or not button.live then
 			return
 		end
-		local look = ButtonRoles.pending(HudLook.role(button.look), HudLook.color(N.InvertInk))
+		local look =
+			ButtonRoles.pending(HudLook.role(button.look), HudLook.color(N.InvertInk), HudLook.number(N.RingWidth))
 		if look.outline then
-			local stop = HudPulse.outline(button.tint, look.colour, still())
+			button.outline.Size = UDim2.new(1, -2 * look.inset, 1, -2 * look.inset)
+			local stop = HudPulse.outline(button.outline, look.colour, still())
 			button.pending:add(stop)
 		end
 	end)
@@ -291,14 +309,24 @@ local function apply(button: Button, spec: HudTypes.ButtonSpec)
 	paint(button)
 end
 
--- the face: centred in the hit box, `h` tall, its tint and its content row inside
-local function face(scope: HudProps.Scope, h: number): (Frame, Frame, Frame, UIStroke)
+-- the face: centred in the hit box, `h` tall, its tint (with the pending outline's box over it) and its content row
+-- inside
+local function face(scope: HudProps.Scope, h: number): (Frame, Frame, Frame, UIStroke, Frame)
 	local S = sizes()
+	local outline = scope:New("Frame")({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BorderSizePixel = 0,
+		BackgroundTransparency = CLEAR,
+	}) :: Frame
+	HudLook.corner(outline)
 	local tint = scope:New("Frame")({
 		Size = UDim2.fromScale(1, 1),
 		BorderSizePixel = 0,
 		BackgroundTransparency = CLEAR,
 		ZIndex = Z.Tint,
+		[Children] = { outline },
 	}) :: Frame
 	HudLook.corner(tint)
 	local content = scope:New("Frame")({
@@ -327,7 +355,7 @@ local function face(scope: HudProps.Scope, h: number): (Frame, Frame, Frame, UIS
 		[Children] = { tint, content },
 	}) :: Frame
 	HudLook.corner(f)
-	return f, tint, content, HudChips.ring(f)
+	return f, tint, content, HudChips.ring(f), outline
 end
 
 -- the words: one line at the Action size, as wide as they are up to their room (the constraint, which fit sets), cut
@@ -349,12 +377,13 @@ local function Button(scope: HudProps.Scope, props: HudProps.ButtonProps): TextB
 	local S = sizes()
 	local root: TextButton = HudText.new("TextButton", nil, { text = "" })
 	table.insert(scope, root)
-	local f, tint, content, ring = face(scope, ButtonRoles.faceHeight(S, props.compact))
+	local f, tint, content, ring, outline = face(scope, ButtonRoles.faceHeight(S, props.compact))
 	local words, cap = wordsLabel(scope, content)
 	local button: Button = {
 		root = root,
 		face = f,
 		tint = tint,
+		outline = outline,
 		ring = ring,
 		content = content,
 		words = words,

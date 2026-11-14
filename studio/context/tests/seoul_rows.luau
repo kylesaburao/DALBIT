@@ -17,6 +17,11 @@
 -- row with part of its offset) error naming SeoulRows and the row, building nothing; that a tablet place without an
 -- offset stands at its part's CFrame and one with TabletPlaceTail's offset at it, in the part's plan axes, both parented
 -- to the part, the posed one tagged with its Place, Key, title and four seats.
+-- Rings and marks: a ring row with its RingBores row builds one Locked UnionOperation (Rows.Ring.Union) at the
+-- outer cylinder's size and CFrame, cut by one coaxial bore its diameter across and CSG_OVERRUN past each end, its
+-- CollisionFidelity Box when decor; AttachTags, AttachAttrs, LightTags and LightAttrs land on their Attachment and
+-- Light; a ring without a bore, a bore on another shape, a second bore, a bore not under the outer diameter, a ring
+-- flagged a Seat and a mark naming no row each error naming SeoulRows, building nothing.
 -- Scripts rows: a SkyGlow row clones the allowlist's scripts into its model in order (the Script enabled, the templates
 -- left as they are) and puts Kit.SkyArt's values on it as attributes; SeoulRowsRead.kitAttrs gives exactly the
 -- attribute set SkyCeilingGlow reads; a set without Scripts rows never reads the source folder and builds as before; an unknown
@@ -910,6 +915,96 @@ end)
 failsAfter("a Color3 cell that isn't whole", function(t: Set)
 	lastRow(t, K.PartAttrs)[C.PartAttrs.value + 1] = 0.5
 end)
+
+-- ---------------------------------------------------------------- rings and marks
+local RING_OUTER, RING_BORE, RING_LONG = 4, 3, 0.2
+local MARK_TAG, MARK_ATTR, MARK_VALUE = "SeoulMark", "Bay", "Moonlight"
+-- the base set with a decor ring (its bore), and a tag and an attribute on its first attachment and its third light
+local function marked(): Set
+	local t = base()
+	local ps = t[K.Parts] :: { { number } }
+	table.insert(ps, part(P.Ring, { sx = RING_LONG, sy = RING_OUTER, sz = RING_OUTER, model = 1 }, STONE, "d"))
+	t[K.RingBores] = { row(K.RingBores, { part = #ps, inner = RING_BORE }) }
+	t[K.AttachTags] = { row(K.AttachTags, { attachment = 1, tag = s(MARK_TAG) }) }
+	t[K.AttachAttrs] = {
+		row(K.AttachAttrs, { attachment = 1, name = s(MARK_ATTR), kind = A.String, value = s(MARK_VALUE) }),
+	}
+	t[K.LightTags] = { row(K.LightTags, { light = 3, tag = s(MARK_TAG) }) }
+	t[K.LightAttrs] = { row(K.LightAttrs, { light = 3, name = s(MARK_ATTR), kind = A.Number, value = 2 }) }
+	return t
+end
+do
+	local target = Mock.new("Model")
+	local built = SeoulRows.build(target, marked(), SeoulPlan, kit)
+	check(built.parts == 12, `a ring counts as one part ({built.parts})`)
+	local ring = nil
+	for _, d in target:GetDescendants() do
+		if d.ClassName == "UnionOperation" then
+			ring = d
+		end
+	end
+	check(ring ~= nil and ring.Name == R.Ring.Union, "a ring builds as one UnionOperation named Rows.Ring.Union")
+	if ring ~= nil then
+		local cutters: { any } = rawget(ring, "Cutters") or {}
+		local bore = cutters[1]
+		check(ring.Locked == true, "the ring is Locked")
+		check(
+			tostring(ring.CollisionFidelity) == "Enum.CollisionFidelity.Box",
+			"a decor ring's CollisionFidelity is Box"
+		)
+		check(vnear(ring.Size, RING_LONG, RING_OUTER, RING_OUTER), "the ring keeps its outer cylinder's size")
+		check(bore ~= nil and #cutters == 1, "one cutter: the bore")
+		if bore ~= nil then
+			local long = RING_LONG + 2 * Kit.Detail.CSG_OVERRUN
+			check(
+				vnear(bore.Size, long, RING_BORE, RING_BORE),
+				"the bore is RingBores across, CSG_OVERRUN past each end"
+			)
+			check(bore.CFrame == ring.CFrame, "the bore is coaxial with the ring")
+		end
+	end
+	-- the tagged instances: the first attachment (A0) and the third light (the base set's point light)
+	local tagged = {}
+	for _, d in target:GetDescendants() do
+		if d:HasTag(MARK_TAG) then
+			tagged[d.ClassName] = d
+		end
+	end
+	local att, light = tagged.Attachment, tagged.PointLight
+	check(att ~= nil and att.Name == "A0" and att:GetAttribute(MARK_ATTR) == MARK_VALUE, "AttachTags and AttachAttrs")
+	check(light ~= nil and light.Range == 8 and light:GetAttribute(MARK_ATTR) == 2, "LightTags and LightAttrs")
+end
+local function markFails(what: string, edit: (Set) -> ())
+	local t = marked()
+	edit(t)
+	local target = Mock.new("Model")
+	local ok, err = pcall(SeoulRows.build, target, t, SeoulPlan, kit)
+	local named = not ok and string.find(tostring(err), "SeoulRows", 1, true) ~= nil
+	check(named and #target:GetChildren() == 0, `{what} errors naming SeoulRows, building nothing: {tostring(err)}`)
+end
+markFails("a ring without a bore", function(t: Set)
+	t[K.RingBores] = nil
+end)
+markFails("a bore on a box", function(t: Set)
+	lastRow(t, K.RingBores)[C.RingBores.part] = 1
+end)
+markFails("a second bore", function(t: Set)
+	local bores = t[K.RingBores] :: { { number } }
+	table.insert(bores, table.clone(bores[1]))
+end)
+markFails("a bore as wide as the ring", function(t: Set)
+	lastRow(t, K.RingBores)[C.RingBores.inner] = RING_OUTER
+end)
+markFails("a ring flagged a Seat", function(t: Set)
+	lastRow(t, K.Parts)[C.Parts.flags] = s(R.Flag.Seat)
+end)
+markFails("an AttachTags row past Attachments", function(t: Set)
+	lastRow(t, K.AttachTags)[C.AttachTags.attachment] = 9
+end)
+markFails("a LightAttrs row past Lights", function(t: Set)
+	lastRow(t, K.LightAttrs)[C.LightAttrs.light] = 9
+end)
+
 local walls = kit.Walls
 kit.Walls = nil
 fails("a gate with no Walls", nil, nil, nil)

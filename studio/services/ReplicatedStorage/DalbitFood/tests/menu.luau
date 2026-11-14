@@ -57,6 +57,7 @@ end
 modules.Plan = load(planSrc, "Plan")
 local Kit = load(kitSrc, "Kit")
 local K = Kit.Food.Menu
+MenuData.addBayBar(MenuData.items, K, Kit.SkyCar.Bar.Place) -- as ServerScriptService.DalbitFood.MenuServer does
 
 local passed, failed = 0, {}
 
@@ -527,6 +528,31 @@ test("Kit: the menu is whole: every category has items, and the numbers are as d
 	end
 	for _, name in MenuData.glyphs do
 		truthy(used[name], "glyph " .. name .. " is used")
+	end
+end)
+
+test("Kit: the sky car bay bar lists its drinks only (brief 68 item 47)", function()
+	local place = Kit.SkyCar.Bar.Place
+	truthy(table.find(string.split(K.Places, ","), place), "the bay bar's place is a menu place")
+	truthy(Kit.Food.Kitchen.Bar.Places[place] and not Kit.Food.Kitchen.Bar.All[place], "a bar that makes the drinks only")
+	eq(K.PlaceNames[place], "SKY CAR BAR", "its title words")
+	local keys = string.split(K.BayBarItems, ",")
+	truthy(#keys > 0, "the bay bar lists items")
+	for _, it in MenuData.items do
+		local listed = table.find(it.places, place) ~= nil
+		eq(listed, table.find(keys, it.key) ~= nil, it.key .. ": listed at the bay bar only when BayBarItems names it")
+		if listed then
+			eq(it.class, "Drink", it.key .. ": the bay bar lists drinks only")
+		end
+	end
+	truthy(not pcall(MenuData.addBayBar, MenuData.items, { BayBarItems = "NoSuchItem" }, place), "a key naming no item errors")
+	MenuData.addBayBar(MenuData.items, K, place)
+	for _, it in MenuData.items do
+		local n = 0
+		for _, p in it.places do
+			n += if p == place then 1 else 0
+		end
+		truthy(n <= 1, it.key .. ": the bay bar is listed once")
 	end
 end)
 

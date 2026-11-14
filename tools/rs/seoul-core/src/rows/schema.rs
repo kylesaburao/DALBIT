@@ -1,4 +1,5 @@
-//! The per-part keys (PartNames to TabletSeats, `seoul_rows.KEYS[3:]`, then the Rust-only Scripts), as one schema: each key's fields
+//! The per-part keys (PartNames to TabletSeats, `seoul_rows.KEYS[3:]`, then the Rust-only Scripts, RingBores,
+//! AttachTags, AttachAttrs, LightTags and LightAttrs), as one schema: each key's fields
 //! (`FIELDS`) with what each holds ([`Col`]: a reference, a number, a string, a boolean or an attribute value), so
 //! one encoder, decoder and remapper serve them all. A row is a list of [`Cell`]s in its key's field order, then, for a
 //! key with an optional tail ([`RowKey::tail`]: TabletPlaces' offset), either none of the tail's cells or all of them.
@@ -7,8 +8,9 @@ use geom::Milli;
 use serde::{Deserialize, Serialize};
 
 use crate::rows::names::{
-    KEY_ATTACHMENTS, KEY_BEAMS, KEY_EMITTERS, KEY_GATES, KEY_INTERIORS, KEY_LIGHTS, KEY_PART_ATTRS, KEY_PART_NAMES,
-    KEY_PART_TAGS, KEY_SCRIPTS, KEY_SIGNS, KEY_TABLET_PLACES, KEY_TABLET_SEATS, TABLET_PLACE_COLUMNS_OFFSET,
+    KEY_ATTACH_ATTRS, KEY_ATTACH_TAGS, KEY_ATTACHMENTS, KEY_BEAMS, KEY_EMITTERS, KEY_GATES, KEY_INTERIORS,
+    KEY_LIGHT_ATTRS, KEY_LIGHT_TAGS, KEY_LIGHTS, KEY_PART_ATTRS, KEY_PART_NAMES, KEY_PART_TAGS, KEY_RING_BORES,
+    KEY_SCRIPTS, KEY_SIGNS, KEY_TABLET_PLACES, KEY_TABLET_SEATS, TABLET_PLACE_COLUMNS_OFFSET,
 };
 use crate::rows::value::{AttrValue, Ref, milli};
 
@@ -23,6 +25,8 @@ pub enum Target {
     Attachment,
     /// TabletPlaces.
     TabletPlace,
+    /// Lights.
+    Light,
 }
 
 /// What a column holds.
@@ -89,6 +93,16 @@ pub enum RowKey {
     TabletSeats,
     /// `Scripts` {model, key}: a model's allowlisted scripts (Rust only).
     Scripts,
+    /// `RingBores` {part, inner}: a ring part's inner diameter (Rust only).
+    RingBores,
+    /// `AttachTags` {attachment, tag} (Rust only).
+    AttachTags,
+    /// `AttachAttrs` {attachment, name, value} (Rust only).
+    AttachAttrs,
+    /// `LightTags` {light, tag} (Rust only).
+    LightTags,
+    /// `LightAttrs` {light, name, value} (Rust only).
+    LightAttrs,
 }
 
 /// A part reference column.
@@ -186,10 +200,25 @@ const TABLET_SEATS: &[(&str, Col)] = &[
 ];
 /// Scripts' fields: the model the scripts go into and the source key, one of `SCRIPT_KEYS`.
 const SCRIPTS: &[(&str, Col)] = &[("model", Col::Ref(Target::Model)), ("key", Col::Str)];
+/// RingBores' fields: the ring part and its bore's diameter.
+const RING_BORES: &[(&str, Col)] = &[("part", PART), ("inner", Col::Num)];
+/// An attachment reference column.
+const ATTACHMENT: Col = Col::Ref(Target::Attachment);
+/// AttachTags' fields.
+const ATTACH_TAGS: &[(&str, Col)] = &[("attachment", ATTACHMENT), ("tag", Col::Str)];
+/// AttachAttrs' fields.
+const ATTACH_ATTRS: &[(&str, Col)] = &[("attachment", ATTACHMENT), ("name", Col::Str), ("value", Col::Attr)];
+/// A light reference column.
+const LIGHT: Col = Col::Ref(Target::Light);
+/// LightTags' fields.
+const LIGHT_TAGS: &[(&str, Col)] = &[("light", LIGHT), ("tag", Col::Str)];
+/// LightAttrs' fields.
+const LIGHT_ATTRS: &[(&str, Col)] = &[("light", LIGHT), ("name", Col::Str), ("value", Col::Attr)];
 
 impl RowKey {
-    /// Every key, in `KEYS` order, then Scripts (`ENCODED_KEYS`' order after Meta).
-    pub const ALL: [Self; 13] = [
+    /// Every key, in `KEYS` order, then the Rust-only keys (`ENCODED_KEYS`' order after Meta). A key that references
+    /// another key's rows comes after it, so a reader resolves every reference against rows it has read.
+    pub const ALL: [Self; 18] = [
         Self::PartNames,
         Self::PartTags,
         Self::PartAttrs,
@@ -203,6 +232,11 @@ impl RowKey {
         Self::TabletPlaces,
         Self::TabletSeats,
         Self::Scripts,
+        Self::RingBores,
+        Self::AttachTags,
+        Self::AttachAttrs,
+        Self::LightTags,
+        Self::LightAttrs,
     ];
 
     /// The key's name.
@@ -222,6 +256,11 @@ impl RowKey {
             Self::TabletPlaces => KEY_TABLET_PLACES,
             Self::TabletSeats => KEY_TABLET_SEATS,
             Self::Scripts => KEY_SCRIPTS,
+            Self::RingBores => KEY_RING_BORES,
+            Self::AttachTags => KEY_ATTACH_TAGS,
+            Self::AttachAttrs => KEY_ATTACH_ATTRS,
+            Self::LightTags => KEY_LIGHT_TAGS,
+            Self::LightAttrs => KEY_LIGHT_ATTRS,
         }
     }
 
@@ -248,6 +287,11 @@ impl RowKey {
             Self::TabletPlaces => TABLET_PLACES,
             Self::TabletSeats => TABLET_SEATS,
             Self::Scripts => SCRIPTS,
+            Self::RingBores => RING_BORES,
+            Self::AttachTags => ATTACH_TAGS,
+            Self::AttachAttrs => ATTACH_ATTRS,
+            Self::LightTags => LIGHT_TAGS,
+            Self::LightAttrs => LIGHT_ATTRS,
         }
     }
 
@@ -290,6 +334,7 @@ impl RowKey {
         match self {
             Self::Attachments => Some(Target::Attachment),
             Self::TabletPlaces => Some(Target::TabletPlace),
+            Self::Lights => Some(Target::Light),
             _ => None,
         }
     }
@@ -318,8 +363,20 @@ mod tests {
     #[test]
     fn widths_match_seoul_rows_columns() {
         let widths: Vec<usize> = RowKey::ALL.iter().map(|k| k.encoded_width()).collect();
-        assert_eq!(widths, [2, 2, 4, 9, 5, 12, 10, 3, 6, 2, 5, 3, 2]);
+        assert_eq!(widths, [2, 2, 4, 9, 5, 12, 10, 3, 6, 2, 5, 3, 2, 2, 2, 4, 2, 4]);
         assert_eq!(RowKey::parse("Beams"), Some(RowKey::Beams));
+    }
+
+    #[test]
+    fn every_key_comes_after_the_keys_it_references() {
+        for (i, key) in RowKey::ALL.iter().enumerate() {
+            for (_, col) in key.fields() {
+                if let Col::Ref(t @ (Target::Attachment | Target::TabletPlace | Target::Light)) = col {
+                    let home = RowKey::ALL.iter().position(|k| k.as_target() == Some(*t));
+                    assert!(home.is_some_and(|h| h < i), "{key:?} references {t:?} before its rows");
+                }
+            }
+        }
     }
 
     #[test]

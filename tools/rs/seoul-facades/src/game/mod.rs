@@ -9,7 +9,8 @@
 //! shared keep-out round the rows the show plays and [`layers`] the one table of how their parts leave a plane shared
 //! with another finish.
 //!
-//! GUST's junction storey under MOONLIGHT's move (brief 66) is [`junction`], behind its one switch.
+//! GUST's junction storey under MOONLIGHT's move (brief 66) is [`junction`], behind its one switch; the sky car's bays
+//! (brief 68) are [`skycar`], behind its own.
 //!
 //! The fit-out (brief 64 item 32) is one package per tower floor in [`fitout`], each adding rows, lights and signs
 //! only in elements of kind `Fitout`, from what [`fitout::FitoutInputs`] holds, with the shared furniture of
@@ -30,6 +31,7 @@ pub mod played;
 pub mod rooms;
 pub mod seal;
 pub mod show;
+pub mod skycar;
 pub mod strips;
 pub mod trim;
 
@@ -193,6 +195,9 @@ pub struct DetailInputs<'a> {
     pub stops: &'a [StopVolume],
     /// The coplanar set-back's Kit values.
     pub coplanar: Coplanar,
+    /// The sky car's gate in the park's guard (`skycar::park_gate`), where no guard post stands; `None` with its switch
+    /// off.
+    pub gate: Option<skycar::ParkGate>,
 }
 
 /// A detail package: one tower's inputs to its rows.

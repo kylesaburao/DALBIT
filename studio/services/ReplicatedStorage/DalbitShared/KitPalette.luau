@@ -96,6 +96,9 @@ local Palette: { [string]: Swatch } = {
 	-- and focus ring in screen UI only (Kit.Display's Danger button role; its words stay Led, item 132); never a part's
 	-- finish. SealRed measured under 3:1 on the panel glass; this one about 3.65 to 4.18:1
 	DangerRed = { M.SmoothPlastic, rgb(210, 74, 58) },
+	-- brief 68 item 60 (the user's yes, one new colour: "a pale blue-white light, used only inside the thruster
+	-- nozzles and their exhaust"): the sky car's thruster glow, in those nozzles and their exhaust only; nowhere else
+	ThrusterGlow = { M.Neon, rgb(214, 236, 255) },
 }
 
 return Palette

@@ -124,6 +124,7 @@ fn count_the_towers() {
             fixed: &refs,
             stops: &[],
             coplanar: v,
+            gate: None,
         };
         let g = glazed(&inputs).unwrap();
         let counts: Vec<String> = Item::ALL

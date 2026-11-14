@@ -21,6 +21,12 @@
 //!   `Kit.SkyArt`'s values as attributes (the blocks don't) and the Scripts row `SkyGlow` (the glow and its queue),
 //!   and holds the spill carriers; the tiles, the seams and the carriers tagged `Kit.SkyArt.Tag`.
 //!
+//! - a sky car bay element's marks ([`Hook::Marks`], brief 68): each ring row written as a ring with its bore, the
+//!   stand boxes tagged, the tagged Attachments with their attributes (AttachTags, AttachAttrs) and the pad lights'
+//!   tags and attributes (LightTags, LightAttrs);
+//! - the jeongja's or the sky car bar's tablet place: [`TabletPlaceHook::tablet`] says whether the runtime builds its
+//!   tablet (the bar's is drawn by the bays page, so it builds none).
+//!
 //! L5's ceiling and park rows are the first to need them; the run passes each element's hooks to the writer
 //! ([`super::element`]).
 
@@ -28,6 +34,7 @@ use cache::{Fingerprint, FingerprintBuilder};
 use kit::{Key, Kit, Value};
 use seoul_core::rows::{AttrValue, CFrame, attr_number};
 
+use crate::game::skycar::marks::Marks;
 use crate::names::ElementId;
 use crate::run::error::{Result, RunError};
 
@@ -51,6 +58,8 @@ const HEADS_HOOK: &str = "heads";
 const DOOR_LEAF_HOOK: &str = "door-leaf";
 /// The tablet place hook's text in an element's key (its values are the tower's, in the tower's fingerprint).
 const TABLET_PLACE_HOOK: &str = "tablet-place";
+/// The marks hook's text in an element's key (its names are the tower's, in the tower's fingerprint).
+const MARKS_HOOK: &str = "marks";
 /// The glow hook's text in an element's key, beside `Kit.SkyArt`'s fingerprint.
 const SKY_GLOW_HOOK: &str = "sky-glow";
 /// The painting's glow Model's name.
@@ -81,6 +90,9 @@ pub enum Hook {
     TabletPlace(Box<TabletPlaceHook>),
     /// The painting's glow Model, on each block's and the seams' element.
     SkyGlow(Box<SkyGlowHook>),
+    /// A sky car bay element's marks (`game::skycar::marks`): its rings' bores, its tagged rows, its tagged
+    /// Attachments and its tagged lights.
+    Marks(Box<Marks>),
 }
 
 /// The jeongja's tablet place as its rows write it.
@@ -96,6 +108,8 @@ pub struct TabletPlaceHook {
     pub key: String,
     /// Its MENU title.
     pub title: String,
+    /// Whether the runtime builds its tablet (`Kit.tabletPlace`'s `tablet`).
+    pub tablet: bool,
     /// Its seats, in order.
     pub seats: Vec<SeatRow>,
 }
@@ -152,6 +166,8 @@ pub enum HookKind {
     TabletPlace,
     /// [`Hook::SkyGlow`]: `Kit.SkyArt`.
     SkyGlow,
+    /// [`Hook::Marks`]: no hook value (its names are in the tower's fingerprint).
+    Marks,
 }
 
 impl Hook {
@@ -164,6 +180,7 @@ impl Hook {
             Self::DoorLeaf(_) => HookKind::DoorLeaf,
             Self::TabletPlace(_) => HookKind::TabletPlace,
             Self::SkyGlow(_) => HookKind::SkyGlow,
+            Self::Marks(_) => HookKind::Marks,
         }
     }
 }
@@ -220,6 +237,7 @@ impl HookValues {
                 HookKind::DoorLeaf => f.str(DOOR_LEAF_HOOK),
                 HookKind::TabletPlace => f.str(TABLET_PLACE_HOOK),
                 HookKind::SkyGlow => f.str(SKY_GLOW_HOOK).fingerprint(&self.sky_art_fingerprint),
+                HookKind::Marks => f.str(MARKS_HOOK),
             };
         }
         f.finish()

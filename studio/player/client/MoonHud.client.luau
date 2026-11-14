@@ -232,7 +232,8 @@ local toast = MoonToast.new(panel.gui, look, state, V, sync)
 local playerGui = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 panel.probe.Parent = playerGui
 panel.gui.Parent = playerGui
--- the glass by daylight while open (Kit.Atmosphere.Sun, Kit.Display's glass and outdoor areas, the profile's area tick)
+-- the glass by daylight while open (Kit.Atmosphere.Sun, Kit.Display's glass and outdoor areas, a sky car's seat as an
+-- outdoor seat, the profile's area tick)
 local glass = MoonGlass.new({
 	sun = Kit.Atmosphere.Sun,
 	glass = {
@@ -241,6 +242,7 @@ local glass = MoonGlass.new({
 		marginHours = Kit.Display.GlassDayMarginHours,
 	},
 	outdoorAreas = string.split(Kit.Display.GlassDayAreas, ","),
+	outdoorSeatTags = { Kit.SkyCar.Names.SeatTag },
 	tick = Kit.Profile.AreaTick,
 	paint = panel.paintGlass,
 })

@@ -10,6 +10,13 @@
 --   key, the frame as DalbitShared.FrameAttributes): the Building's Kit.Building, the park's the page's FRAME. With no
 --   park page in the context it warns, and the park has no edges and no frame. The clients read Kit.Updraft from
 --   their own Kit.
+--   Stand boxes: every BasePart tagged Kit.Updraft.StandTag at start (read once, in order of its world position),
+--   taken into each owner's plan terms through that owner's frame (its centre, its three axes and its size), joins
+--   the Spared lists of the edges it meets and adds its faces as its owner's edges (UpdraftRules.edges,
+--   UpdraftStand), published like every edge. A box that meets no edge is left out, and one that meets more than one
+--   owner's takes the first in UpdraftRules.StandOwners, each with a warning.
+--   Riders: a player whose Humanoid.SeatPart carries one of Kit.Updraft.ExemptSeatTags (UpdraftRules.exempt: a sky
+--   car's seat) is skipped by every scan: never announced, netted or set down, and its record is cleared.
 --   Gusts: the server alone announces them, through UpdraftRules.announce (one per carry): the character's
 --   KindAttribute and GustAttribute (the server's time), from which every client plays the sound and the streaks;
 --   the kind is cleared once its gust's carry ends (the gust attribute stays).
@@ -34,6 +41,7 @@
 -- Configuration never changes).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Updraft. Mirror of studio/player/Updraft.server.luau
 -- in the project folder.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -93,12 +101,59 @@ local park: ParkT? = if parkPage ~= nil and parkPage:IsA("ModuleScript") then re
 if park == nil then
 	warn("Updraft: no " .. P.SkyGateParkPlan .. " in " .. P.Context .. ", so SKY GATE's park has no updraft")
 end
-local edges = Rules.edges(Kit.Detail, park, U)
 
 -- each edge owner's frame: the Building's (Kit.Building) and, with its page, the park's (its FRAME)
 local frames: { [string]: Frame } = { [OWNER.Building] = Kit.Building }
 if park ~= nil then
 	frames[OWNER.Park] = park.FRAME
+end
+
+-- the stand boxes, read once, in order of world position, each in every owner's plan terms through its frame
+local standParts: { BasePart } = {}
+for _, inst in CollectionService:GetTagged(U.StandTag) do
+	if inst:IsA("BasePart") then
+		table.insert(standParts, inst)
+	else
+		warn("Updraft: " .. inst:GetFullName() .. " is tagged " .. U.StandTag .. " but is no BasePart; it is left out")
+	end
+end
+table.sort(standParts, function(a: BasePart, b: BasePart): boolean
+	local p, q = a.Position, b.Position
+	if p.X ~= q.X then
+		return p.X < q.X
+	elseif p.Z ~= q.Z then
+		return p.Z < q.Z
+	end
+	return p.Y < q.Y
+end)
+local stands: { Rules.Stand } = {}
+for _, part in standParts do
+	local stand: Rules.Stand = {}
+	local cf = part.CFrame
+	for owner, f in frames do
+		local axes = {}
+		for _, v in { cf.XVector, cf.YVector, cf.ZVector } do
+			table.insert(axes, { BuildingFrame.worldVectorToPlate(f, v.X, v.Y, v.Z) })
+		end
+		local c = { BuildingFrame.toPlate(f, part.Position) }
+		stand[owner] = Rules.standBox(c, axes, { part.Size.X, part.Size.Y, part.Size.Z })
+	end
+	table.insert(stands, stand)
+end
+local edges, standReport = Rules.edges(Kit.Detail, park, U, stands)
+for _, i in standReport.unplaced do
+	warn(
+		"Updraft: stand box " .. standParts[i]:GetFullName() .. " meets no fall edge's catch region, so it is left out"
+	)
+end
+for _, s in standReport.shared do
+	warn(
+		"Updraft: stand box "
+			.. standParts[s.index]:GetFullName()
+			.. " meets more than one owner's edges; its faces are "
+			.. s.owner
+			.. "'s"
+	)
 end
 
 -- a world point in an edge owner's plan terms, and back, and a plan direction as a world direction, by its frame
@@ -147,13 +202,15 @@ for owner, f in frames do
 end
 frameFolder.Parent = config
 local edgeConfigs = {}
--- a spared box's child Configuration under edge Configuration c: named its kind and number i, its fields and its kind
--- (UpdraftRules.CHILD) as attributes
-local function box(c: Configuration, kind: string, i: number, fields: { string }, record: { [string]: number })
+-- a spared box's child Configuration under edge Configuration c: named its kind and number i, its fields (each list
+-- of fields; an absent one sets no attribute) and its kind (UpdraftRules.CHILD) as attributes
+local function box(c: Configuration, kind: string, i: number, fields: { { string } }, record: { [string]: number })
 	local sc = Instance.new("Configuration")
 	sc.Name = kind .. i
-	for _, k in fields do
-		sc:SetAttribute(k, record[k])
+	for _, list in fields do
+		for _, k in list do
+			sc:SetAttribute(k, record[k])
+		end
 	end
 	sc:SetAttribute(Rules.CHILD, kind)
 	sc.Parent = c
@@ -167,8 +224,11 @@ for _, e in edges do
 	for _, k in Rules.NUMBERS do
 		c:SetAttribute(k, e[k])
 	end
+	for _, k in Rules.FLAGS do
+		c:SetAttribute(k, e[k])
+	end
 	for i, b in e.spared do
-		box(c, Rules.Child.Spared, i, Rules.SPARED, b)
+		box(c, Rules.Child.Spared, i, { Rules.SPARED, Rules.SPARED_AXIS }, b)
 	end
 	c.Parent = config
 	edgeConfigs[e] = c
@@ -274,6 +334,11 @@ local function scan()
 		local s = stateOf(p)
 		if now >= s.busyUntil and model:GetAttribute(U.KindAttribute) ~= nil then
 			model:SetAttribute(U.KindAttribute, nil)
+		end
+		local seat = humanoid.SeatPart
+		if seat ~= nil and Rules.exempt(CollectionService:GetTags(seat), U.ExemptSeatTags) then
+			s.inZone, s.netSince, s.outAt, s.rowAt, s.requested = false, nil, nil, nil, nil
+			continue
 		end
 		local at = placeOf(root.Position)
 		local up = humanoid.HipHeight + root.Size.Y / 2

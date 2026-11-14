@@ -9,7 +9,10 @@
 --   past the guard and then on the set-down row (the server announces every other gust itself). The carry lets go
 --   at its end, with the body just over the floor, or when the body is CarryBreak off the curve (moved by something
 --   else: the server's set-down), keeping no more than the curve's own speed (UpdraftRules.release), so a broken carry
---   never throws the body; a body still past the guard (caught on something) starts another.
+--   never throws the body; a body still past the guard (caught on something) starts another. A seated body starts
+--   none, and a sky car rider (Humanoid.SeatPart carrying one of Kit.Updraft.ExemptSeatTags, UpdraftRules.exempt)
+--   is let go of any carry it is in, so the car carries it out past every guard. The edges include the stand boxes'
+--   faces, which the server publishes like every edge.
 --   The gusts: the server marks every character whose carry starts (the attributes GustAttribute and KindAttribute),
 --   and this client plays each one at that character: the gust's sound (an AudioPlayer in its root, wired to an
 --   emitter there, so 3D and in the Mixer's Effects group as a character's sound; swelling over the rise, rising in
@@ -29,6 +32,7 @@
 -- a warning. The gust's sound is preloaded.
 -- LocalScript (RunContext Client) at ReplicatedStorage.DalbitPlayer.Updraft. Mirror of
 -- studio/player/client/Updraft.client.luau in the project folder.
+local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -213,6 +217,11 @@ RunService.Heartbeat:Connect(function()
 	if carry ~= nil and carry.root ~= root then
 		stop()
 	end
+	local seat = humanoid.SeatPart
+	if carry ~= nil and seat ~= nil and Rules.exempt(CollectionService:GetTags(seat), K.ExemptSeatTags) then
+		stop()
+		return
+	end
 	local up = rootUp(humanoid, root)
 	local at = placeOf(root.Position)
 	local c = carry
@@ -234,7 +243,7 @@ RunService.Heartbeat:Connect(function()
 		end
 		return
 	end
-	if root.Anchored or humanoid.SeatPart ~= nil then
+	if root.Anchored or seat ~= nil then
 		return
 	end
 	local zone = Rules.zoneOf(edges, K, at, netBottoms, up)

@@ -10,7 +10,7 @@ use crate::element::ElementId;
 use crate::rows::names::{
     ATTR_KIND_BOOLEAN, ATTR_KIND_CFRAME, ATTR_KIND_COLOR3, ATTR_KIND_NUMBER, ATTR_KIND_STRING, ATTR_SCALAR_LEN,
     COLOR3_LEN, FINISH_KIT, FINISH_KIT_SEP, FINISH_PREFIXES, FINISH_TONE_SEP, FLAGS, PIVOT_LEN, SHAPE_BALL, SHAPE_BOX,
-    SHAPE_CYL, SHAPE_WEDGE, STREAM_ATOMIC, STREAM_DEFAULT, STREAM_NONATOMIC, STREAM_PERSISTENT,
+    SHAPE_CYL, SHAPE_RING, SHAPE_WEDGE, STREAM_ATOMIC, STREAM_DEFAULT, STREAM_NONATOMIC, STREAM_PERSISTENT,
 };
 
 /// Lattice numbers as their integer thousandths, for `#[serde(with = ...)]`.
@@ -62,9 +62,14 @@ pub enum Shape {
     Cyl,
     /// `ball`.
     Ball,
+    /// `ring`: a cylinder along local x less its bore (`SHAPE_RING`).
+    Ring,
 }
 
 impl Shape {
+    /// Every shape.
+    pub const ALL: [Self; 5] = [Self::Box, Self::Wedge, Self::Cyl, Self::Ball, Self::Ring];
+
     /// Its name.
     #[must_use]
     pub fn name(self) -> &'static str {
@@ -73,15 +78,14 @@ impl Shape {
             Self::Wedge => SHAPE_WEDGE,
             Self::Cyl => SHAPE_CYL,
             Self::Ball => SHAPE_BALL,
+            Self::Ring => SHAPE_RING,
         }
     }
 
     /// The shape of a name.
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
-        [Self::Box, Self::Wedge, Self::Cyl, Self::Ball]
-            .into_iter()
-            .find(|s| s.name() == name)
+        Self::ALL.into_iter().find(|s| s.name() == name)
     }
 }
 

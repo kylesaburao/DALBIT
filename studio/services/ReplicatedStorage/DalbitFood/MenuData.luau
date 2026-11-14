@@ -525,6 +525,20 @@ function MenuData.find(items: { Item }, key: any): Item?
 	return nil
 end
 
+-- Lists `place` (the sky car bay bar's tablet place, Kit.SkyCar.Bar.Place) among the places of the items V.BayBarItems
+-- names (brief 68 item 47: its drinks), once each. The server's menu does it before it checks and publishes the items.
+function MenuData.addBayBar(items: { Item }, V: any, place: string)
+	local ordered, keys = words(V.BayBarItems)
+	for _, key in ordered do
+		assert(MenuData.find(items, key) ~= nil, "MenuData.addBayBar: Kit.Food.Menu.BayBarItems names no item " .. key)
+	end
+	for _, item in items do
+		if keys[item.key] and not table.find(item.places, place) then
+			table.insert(item.places, place)
+		end
+	end
+end
+
 -- Whether `place`'s bar makes `item` (decisions 19 and 24): the place has a bar (V.BarPlaces) and the item is of a class a
 -- bar makes (V.BarClasses, the drinks), or the place's bar makes every item on its menu (V.BarAllPlaces, the cart;
 -- answer 19). Everything else ordered there comes from the kitchen.

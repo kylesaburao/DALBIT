@@ -57,6 +57,31 @@ impl PartRow {
         })
     }
 
+    /// Writes it as a ring, its bore `inner` across (`ElementWriter::ring`), as [`PartRow::write`] writes any other.
+    pub fn write_ring(
+        &self,
+        w: &mut ElementWriter,
+        meta: u32,
+        flags: &str,
+        model: Ref,
+        inner: f64,
+    ) -> seoul_core::error::Result<u32> {
+        let finish = self.finish.to_string();
+        w.ring(
+            &PartSpec {
+                shape: self.shape,
+                centre: self.centre,
+                size: self.size,
+                angles: self.angles,
+                finish: &finish,
+                meta,
+                flags,
+                model,
+            },
+            inner,
+        )
+    }
+
     /// Writes it into `w` with the element's Meta row, flags and model (the row takes its finish key's text), giving
     /// the part's index in the element.
     pub fn write(&self, w: &mut ElementWriter, meta: u32, flags: &str, model: Ref) -> seoul_core::error::Result<u32> {

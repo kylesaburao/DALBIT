@@ -15,7 +15,8 @@
 -- What (on ProximityPromptService.PromptShown, gone on PromptHidden and on the prompt's Destroying): a BillboardGui in
 -- the PlayerGui on the prompt's part (its parent, an Attachment or BasePart, or a Model's PrimaryPart), always on top,
 -- moved by the prompt's UIOffset, holding a glass pill (HudText.plate, fully round) at the HUD scale (SettingsRules
--- .scale): RowGap in on the left, top and bottom and PillLargePaddingX on the right, a row RowGap apart of the cap and
+-- .scale): RowGap in on the top and bottom, PillLargePaddingX on the right, and on the left RowGap before a key cap or
+-- PillLargePaddingX before the touch word (HousePromptRules.padLeft), a row RowGap apart of the cap and
 -- a column Unit apart of the ActionText (the chip text size, Primary) over the ObjectText (the label size, Secondary;
 -- none when empty). The billboard is its pill's size from its first frame: before it is parented the pill is measured
 -- from its content (HousePromptRules.size: the cap's box, HousePromptRules.keyCap for a key cap, the words' widths by
@@ -166,12 +167,14 @@ local function stack(parent: Instance, direction: Enum.FillDirection, gap: numbe
 	return f
 end
 
--- the pill's padding: RowGap on the left, top and bottom, PillLargePaddingX on the right
-local function pad(row: Frame)
-	local gap = UDim.new(0, HudLook.number(N.RowGap))
+-- the pill's padding: RowGap on the top and bottom, PillLargePaddingX on the right, and HousePromptRules.padLeft's
+-- on the left (RowGap before a key cap, PillLargePaddingX before a word)
+local function pad(row: Frame, isKey: boolean)
+	local gap, padX = HudLook.number(N.RowGap), HudLook.number(N.PillLargePaddingX)
 	local p = Instance.new("UIPadding")
-	p.PaddingLeft, p.PaddingTop, p.PaddingBottom = gap, gap, gap
-	p.PaddingRight = UDim.new(0, HudLook.number(N.PillLargePaddingX))
+	p.PaddingLeft = UDim.new(0, HousePromptRules.padLeft(isKey, gap, padX))
+	p.PaddingTop, p.PaddingBottom = UDim.new(0, gap), UDim.new(0, gap)
+	p.PaddingRight = UDim.new(0, padX)
 	p.Parent = row
 end
 
@@ -199,6 +202,7 @@ local function measure(prompt: ProximityPrompt, input: HousePromptRules.Input): 
 		actionH = D.ChipTextSize,
 		subW = if line ~= nil then HudText.width(line, HudText.Size.Label) else nil,
 		subH = if line ~= nil then D.LabelTextSize else nil,
+		padLeft = HousePromptRules.padLeft(isKey, HudLook.number(N.RowGap), HudLook.number(N.PillLargePaddingX)),
 		gap = HudLook.number(N.RowGap),
 		padRight = HudLook.number(N.PillLargePaddingX),
 		unit = HudLook.number(N.Unit),
@@ -230,9 +234,9 @@ end
 -- the pill's row: the cap, then the action over its sub-line; returns the action's and sub-line's texts
 local function content(face: Frame, prompt: ProximityPrompt, input: HousePromptRules.Input): (TextLabel, TextLabel)
 	local row = stack(face, Enum.FillDirection.Horizontal, HudLook.number(N.RowGap), 1)
-	pad(row)
 	local text, isKey =
 		HousePromptRules.cap(input, prompt.KeyboardKeyCode.Name, prompt.GamepadKeyCode.Name, Kit.Player.PromptTapWord)
+	pad(row, isKey)
 	if isKey then
 		HudChips.key(row, text).root.LayoutOrder = 1
 	else

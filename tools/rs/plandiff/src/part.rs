@@ -14,6 +14,9 @@ pub enum Shape {
     Cylinder,
     /// A ball `sx` across.
     Ball,
+    /// A ring: a cylinder (as [`Shape::Cylinder`]) less a coaxial bore, built as one union; matched by its outer
+    /// cylinder.
+    Ring,
 }
 
 impl Shape {
@@ -25,6 +28,7 @@ impl Shape {
             Self::Wedge => "wedge",
             Self::Cylinder => "cylinder",
             Self::Ball => "ball",
+            Self::Ring => "ring",
         }
     }
 }

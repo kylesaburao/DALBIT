@@ -10,11 +10,32 @@
 --   HostRules.isPlayerHold(owner)       -- whether a Claims owner is one (any other value, an Instance too, is not)
 --   HostRules.vipBound(pending, isVip)  -- the pending requests whose first player isVip, in order (the VIP host's SEAT)
 --
--- Groups (decision 32): entries are the players at the desk, each { id, party (their PartyId, "" or nil for none),
--- at (when they reached the desk) }, in a stable order; friends(a, b) says whether two ids are friends. Two entries
--- are linked when they share a party, or are friends who reached the desk within cfg.Window of each other; a group is
--- a chain of links (a connected set) of at least cfg.MinGroup, its ids in entry order, the groups ordered by their
--- first member.
+-- Desks (brief 68 (a)): the house has a main desk (key cfg.Desks.Main, the default wherever a desk is optional) and
+-- others by key, each a spot { key, x, y, z } (its point's world position). Each desk groups, offers and leads alone;
+-- rooms, holds and JOIN MY TABLE are the house's, the same from every desk.
+--   HostRules.deskKey(desk?, cfg)       -- the desk's key: desk, else cfg.Desks.Main
+--   HostRules.deskAt(spots, x, y, z, cfg) -- the key of the desk a player at (x, y, z) stands at: within cfg.DeskReach,
+--                                       -- flat, of its spot and on its floor (leads, below), the nearest when two are;
+--                                       -- nil at none
+--   HostRules.leaderFor(leaders, desk?, deskY, goalY, cfg) -- who leads to a goal at goalY from the desk at deskY:
+--                                       -- that desk's own leader (leaders by key), when the goal is on the desk's
+--                                       -- floor (leads); nil sends the party (no leader there, or another floor)
+--   HostRules.knownDesk(key, cfg, present) -- whether key names a desk: one Kit names (cfg.Desks.Main, SkyCar) or one
+--                                       -- in present (the desks there now, by key); HostDesk warns on any other
+--   HostRules.deskSites(sites, cfg)     -- the desk sites to use, from sites = { { name, attachment, key } } (each tagged
+--                                       -- instance in the Workspace: its full name, whether it is an Attachment, its
+--                                       -- key attribute): the chosen site's index by key, and the skipped ones
+--                                       -- { { name, reason (one of SiteSkip), other (Twice: the chosen site's name) } }.
+--                                       -- A site that is no Attachment, has no string key or the main desk's key is
+--                                       -- skipped; of sites sharing a key the one first by name is chosen, the same
+--                                       -- every pass, and the rest skipped
+--   HostRules.SiteSkip                  -- why a site is skipped: NotAttachment, NoKey, MainKey, Twice
+--
+-- Groups (decision 32): entries are the players at the desks, each { id, party (their PartyId, "" or nil for none),
+-- at (when they reached the desk), desk (its key; nil counts as one desk) }, in a stable order; friends(a, b) says
+-- whether two ids are friends. Two entries are linked when they stand at the same desk and share a party, or are
+-- friends who reached it within cfg.Window of each other; a group is a chain of links (a connected set) of at least
+-- cfg.MinGroup, its ids in entry order, the groups ordered by their first member.
 --   HostRules.groups(entries, friends, cfg) -- { { id } }
 --
 -- Tables: a table is { key, seats = { { occupied, disabled, owner } }, held (a player's place is held there,
@@ -86,6 +107,10 @@
 --                                       -- line high; room, the width the plate gives it: the line it is set at (line
 --                                       -- when it fits, else shrunk to fit, not under minLine; whole px, floored) and whether it
 --                                       -- is cut at that size
+-- Names: HostRules.Kind (a player hold's kind: Party, Join, Book) and HostRules.Reason (HostDesk's and HostCalls'
+-- refusals: NoRequest, NotFree, NoPlayer, NotSeated, TooSoon, NoInvite, Gone, Full).
+-- Types: Request and Hold (the records HostDesk keeps, above; HostDesk and HostCalls share them), Seat, TableView,
+-- PartyVerbs, Gaps, DeskSpot, DeskSite, SiteSkipped.
 -- Mirror of studio/npc/HostRules.luau in the project folder.
 local HostRules = {}
 
@@ -104,6 +129,28 @@ export type PartyVerbs = {
 }
 export type Gaps = { [string]: number }
 
+-- a desk's place, a tagged desk site and a skipped one (Desks above)
+export type DeskSpot = { key: string, x: number, y: number, z: number }
+export type DeskSite = { name: string, attachment: boolean, key: unknown }
+export type SiteSkipped = { name: string, reason: string, other: string? }
+
+-- a pending request and a hold as HostDesk keeps them (Requests and Holds above): a request's desk is its desk's key; a
+-- hold's kind is Party or Join, its owner its Claims owner (hold), seat an invitee's chair
+export type Request = { id: number, players: { Player }, party: string, size: number, at: number, desk: string }
+-- a hold as holdStep judges it, its members' ids of any kind (the offline tests' are strings)
+export type HoldOf<M> = { key: string, at: number, members: { M }, arrived: boolean, seated: { [M]: boolean }? }
+export type Hold = {
+	id: number,
+	kind: string,
+	key: string,
+	at: number,
+	members: { Player },
+	arrived: boolean,
+	owner: any,
+	seat: Instance?,
+	seated: { [Player]: boolean }?,
+}
+
 HostRules.Dropped = table.freeze({
 	NotText = "NotText",
 	NoVerb = "NoVerb",
@@ -113,6 +160,30 @@ HostRules.Dropped = table.freeze({
 local DROPPED_SAY: { [string]: string } = table.freeze({
 	[HostRules.Dropped.NotText] = "HostDesk: a Party message whose verb is not text is dropped",
 	[HostRules.Dropped.NoVerb] = "HostDesk: a Party message with no such verb is dropped",
+})
+
+HostRules.Kind = table.freeze({
+	Party = "Party",
+	Join = "Join",
+	Book = "Book",
+})
+
+HostRules.Reason = table.freeze({
+	NoRequest = "NoRequest",
+	NotFree = "NotFree",
+	NoPlayer = "NoPlayer",
+	NotSeated = "NotSeated",
+	TooSoon = "TooSoon",
+	NoInvite = "NoInvite",
+	Gone = "Gone",
+	Full = "Full",
+})
+
+HostRules.SiteSkip = table.freeze({
+	NotAttachment = "NotAttachment",
+	NoKey = "NoKey",
+	MainKey = "MainKey",
+	Twice = "Twice",
 })
 
 HostRules.Ends = table.freeze({
@@ -138,7 +209,7 @@ end
 
 -- ---------------------------------------------------------------- groups
 function HostRules.groups(
-	entries: { { id: any, party: string?, at: number } },
+	entries: { { id: any, party: string?, at: number, desk: string? } },
 	friends: (any, any) -> boolean,
 	cfg
 ): { { any } }
@@ -158,7 +229,8 @@ function HostRules.groups(
 		for j = i + 1, n do
 			local a, b = entries[i], entries[j]
 			local party = a.party ~= nil and a.party ~= "" and a.party == b.party
-			if party or (math.abs(a.at - b.at) <= cfg.Window and friends(a.id, b.id)) then
+			-- friends are asked about only for two at one desk
+			if a.desk == b.desk and (party or (math.abs(a.at - b.at) <= cfg.Window and friends(a.id, b.id))) then
 				local ra, rb = find(i), find(j)
 				if ra ~= rb then
 					root[math.max(ra, rb)] = math.min(ra, rb)
@@ -189,7 +261,7 @@ end
 local function ownBook(owner: any, members: { any }?): boolean
 	return members ~= nil
 		and HostRules.isPlayerHold(owner)
-		and owner.kind == "Book"
+		and owner.kind == HostRules.Kind.Book
 		and owner.booker ~= nil
 		and table.find(members, owner.booker) ~= nil
 end
@@ -243,18 +315,82 @@ function HostRules.leads(deskY: number, goalY: number, cfg): boolean
 	return math.abs(goalY - deskY) <= cfg.LeadRise
 end
 
+-- ---------------------------------------------------------------- desks
+function HostRules.deskKey(desk: string?, cfg): string
+	return if desk ~= nil then desk else cfg.Desks.Main
+end
+
+function HostRules.deskAt(spots: { DeskSpot }, x: number, y: number, z: number, cfg): string?
+	local best, bestFlat = nil, math.huge
+	for _, d in spots do
+		local flat = math.sqrt((x - d.x) ^ 2 + (z - d.z) ^ 2)
+		if flat <= cfg.DeskReach and HostRules.leads(d.y, y, cfg) and flat < bestFlat then
+			best, bestFlat = d.key, flat
+		end
+	end
+	return best
+end
+
+function HostRules.leaderFor<L>(leaders: { [string]: L }, desk: string?, deskY: number, goalY: number, cfg): L?
+	if not HostRules.leads(deskY, goalY, cfg) then
+		return nil
+	end
+	return leaders[HostRules.deskKey(desk, cfg)]
+end
+
+function HostRules.knownDesk(key: string, cfg, present: { [string]: any }): boolean
+	return key == cfg.Desks.Main or key == cfg.Desks.SkyCar or present[key] ~= nil
+end
+
+function HostRules.deskSites(sites: { DeskSite }, cfg): ({ [string]: number }, { SiteSkipped })
+	local chosen: { [string]: number } = {}
+	local skipped: { SiteSkipped } = {}
+	local S = HostRules.SiteSkip
+	local keyed: { [number]: string } = {} -- each usable site's key
+	for i, site in sites do
+		local key = site.key
+		if not site.attachment then
+			table.insert(skipped, { name = site.name, reason = S.NotAttachment })
+		elseif type(key) ~= "string" then
+			table.insert(skipped, { name = site.name, reason = S.NoKey })
+		elseif key == cfg.Desks.Main then
+			table.insert(skipped, { name = site.name, reason = S.MainKey })
+		else
+			keyed[i] = key
+			local j = chosen[key]
+			if j == nil or site.name < sites[j].name then
+				chosen[key] = i
+			end
+		end
+	end
+	for i = 1, #sites do
+		local key = keyed[i]
+		local j = if key ~= nil then chosen[key] else nil
+		if j ~= nil and j ~= i then
+			table.insert(skipped, { name = sites[i].name, reason = S.Twice, other = sites[j].name })
+		end
+	end
+	return chosen, skipped
+end
+
 -- ---------------------------------------------------------------- holds
-function HostRules.holdStep(hold, facts: { [any]: { present: boolean, place: string? } }, now: number, cfg): string?
-	hold.seated = hold.seated or {}
+function HostRules.holdStep<M>(
+	hold: HoldOf<M>,
+	facts: { [M]: { present: boolean, place: string? } },
+	now: number,
+	cfg
+): string?
+	local seated: { [M]: boolean } = hold.seated or {}
+	hold.seated = seated
 	local late = now - hold.at > cfg.ArriveTimeout
 	local kept, timedOut = {}, false
 	for _, id in hold.members do
 		local f = facts[id]
 		if f and f.present and f.place == hold.key then
-			hold.seated[id] = true
+			seated[id] = true
 			hold.arrived = true
 			table.insert(kept, id)
-		elseif f and f.present and f.place == nil and not hold.seated[id] then
+		elseif f and f.present and f.place == nil and not seated[id] then
 			if late then
 				timedOut = true
 			else

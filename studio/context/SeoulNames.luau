@@ -105,6 +105,11 @@ local Rows = table.freeze({
 		TabletPlaces = "TabletPlaces",
 		TabletSeats = "TabletSeats",
 		Scripts = "Scripts",
+		RingBores = "RingBores",
+		AttachTags = "AttachTags",
+		AttachAttrs = "AttachAttrs",
+		LightTags = "LightTags",
+		LightAttrs = "LightAttrs",
 		ModelAttrs = "ModelAttrs",
 		ModelTags = "ModelTags",
 		Strings = "Strings",
@@ -188,6 +193,13 @@ local Rows = table.freeze({
 		TabletPlaces = table.freeze({ part = 1, place = 2, key = 3, name = 4, tablet = 5 }),
 		TabletSeats = table.freeze({ list = 1, seat = 2, name = 3 }),
 		Scripts = table.freeze({ model = 1, key = 2 }),
+		-- a ring part's bore: its inner diameter (seoul-core's RingBores; Rust only)
+		RingBores = table.freeze({ part = 1, inner = 2 }),
+		-- a tag and an attribute on an Attachments row's Attachment and on a Lights row's Light (Rust only)
+		AttachTags = table.freeze({ attachment = 1, tag = 2 }),
+		AttachAttrs = table.freeze({ attachment = 1, name = 2, kind = 3, value = 4 }),
+		LightTags = table.freeze({ light = 1, tag = 2 }),
+		LightAttrs = table.freeze({ light = 1, name = 2, kind = 3, value = 4 }),
 	}),
 	-- a Models row's optional cells after Columns.Models (seoul-core's MODEL_COLUMN_LEVEL_OF_DETAIL and
 	-- MODEL_COLUMNS_WORLD_PIVOT): levelOfDetail (a Strings index, NoString for none), then the world pivot's
@@ -197,7 +209,8 @@ local Rows = table.freeze({
 	-- place's offset from its part, PivotLength cells {x, y, z, yaw, pitch, roll} in the part's own plan axes from
 	-- offset; a row without them puts the place at its part's own CFrame
 	TabletPlaceTail = table.freeze({ offset = 6 }),
-	Shape = table.freeze({ Box = "box", Wedge = "wedge", Cyl = "cyl", Ball = "ball" }),
+	-- a ring is a cyl less a coaxial bore, its inner diameter its one RingBores row's, built as one union
+	Shape = table.freeze({ Box = "box", Wedge = "wedge", Cyl = "cyl", Ball = "ball", Ring = "ring" }),
 	-- a part's flag letters: decor (no collide, no touch), structural (Kit.structural), no shadow, a Seat
 	Flag = table.freeze({ Decor = "d", Structural = "s", NoShadow = "n", Seat = "S" }),
 	Stream = table.freeze({
@@ -219,6 +232,8 @@ local Rows = table.freeze({
 	Sign = table.freeze({ Plate = "plate", Exit = "exit" }),
 	-- a haze emitter's name, as ECLIPSE's wash haze (Club.hazeBox) names its emitters
 	HazeEmitter = "Haze",
+	-- a ring's union's name before any PartNames row names it, and its bore cutter's while it cuts
+	Ring = table.freeze({ Union = "Ring", Bore = "RingBore" }),
 	-- the pivot's length: {x, y, z, yaw, pitch, roll}
 	PivotLength = 6,
 	-- the Strings index of an empty optional string, and a boolean's two numbers

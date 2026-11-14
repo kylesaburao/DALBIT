@@ -245,7 +245,7 @@ fn step_back(
             // The sizes that shrink: a Ball's three, a Cylinder's two across for a side, else the one along the normal.
             let shrink: &[usize] = match shape {
                 Shape::Ball => &BALL_SIZES,
-                Shape::Cyl if k != CYL_AXIS => &CYL_ACROSS,
+                Shape::Cyl | Shape::Ring if k != CYL_AXIS => &CYL_ACROSS,
                 _ => std::slice::from_ref(&k),
             };
             for &j in shrink {

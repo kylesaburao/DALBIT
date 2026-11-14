@@ -201,7 +201,7 @@ pub fn shaped(shape: Shape, f: Frame, s: [f64; 3]) -> Result<Solid> {
     Ok(match shape {
         Shape::Wedge => Solid::Wedge(Wedge::new(f, Vec3::new(s[0], s[1], s[2]))?),
         Shape::Box => Solid::Block(Block::new(f, Vec3::new(s[0], s[1], s[2]))?),
-        Shape::Cyl => {
+        Shape::Cyl | Shape::Ring => {
             let across = s[1].min(s[2]);
             Solid::Block(Block::new(f, Vec3::new(s[0], across, across))?)
         }

@@ -26,6 +26,9 @@
 //! - **The seating wall:** at most 40 long, its top the benches' seat top, on a lawn off every path slab, at least
 //!   6 from the legs, the core, the guards and every stone terrace, and clear of every plant and bollard.
 //!
+//! - **The sky car's gate:** with the gate in the park's guard toward GUST (`game::skycar::park_gate`), the detail is
+//!   the same less the one guard post that stood in the gate, and no post stands in it.
+//!
 //! Run: `cargo test -p seoul-facades --test game_garden_fit` (from `tools/rs`).
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -54,12 +57,14 @@ use seoul_facades::game::garden_fit::stone::{COURSE_H, FACING_T, GROUND_SITES};
 use seoul_facades::game::garden_fit::terrace::gate_site;
 use seoul_facades::game::garden_fit::{PARK_BLOCK, Tally, garden_fit, tally};
 use seoul_facades::game::garden_fit::{TEA_CUSHIONS, element_of as fit_element, seats as fit_seats};
+use seoul_facades::game::junction::Switch;
 use seoul_facades::game::layers::{DetailLayer, Seat};
 use seoul_facades::game::park::jeongja::{Frame, TEA_TABLE};
 use seoul_facades::game::park::{ParkBox, ParkOut, WALK_SITES, lobby_element, park, park_boxes};
 use seoul_facades::game::planting::planting_against;
 use seoul_facades::game::planting::plants::{PlantKind, plants};
 use seoul_facades::game::planting::shapes::{TREE_FOOT, margin, rock_extras, tree_extras};
+use seoul_facades::game::skycar::{ParkGate, park_gate};
 use seoul_facades::game::{DetailInputs, GameOut, GameRow};
 use seoul_facades::lower::finish::finish as lower_finish;
 use seoul_facades::lower::{Coplanar, PartRow, Placement, lower};
@@ -118,6 +123,11 @@ fn layer_step_most() -> f64 {
 
 /// `which` lowered, planted and detailed: unturned on the study's axis, or `turned` and moved as SKY GATE stands.
 fn world(which: StudyTower, turned: bool) -> World {
+    world_gated(which, turned, None)
+}
+
+/// [`world`] with the sky car's gate in the park's guard (`game::skycar::ParkGate`), or none.
+fn world_gated(which: StudyTower, turned: bool, gate: Option<ParkGate>) -> World {
     let t = tower(which);
     let key = which.tower_key();
     let place = if turned {
@@ -164,6 +174,7 @@ fn world(which: StudyTower, turned: bool) -> World {
         fixed: &fixed,
         stops: &[],
         coplanar: coplanar_values(),
+        gate,
     };
     let fit = garden_fit(&inputs).unwrap();
     let tally = tally(&inputs).unwrap();
@@ -508,6 +519,7 @@ fn a_shrub_stays_on_its_step_round_another_finishs_foot() {
         fixed: &fixed,
         stops: &[],
         coplanar: coplanar_values(),
+        gate: None,
     };
     let with = garden_fit(&inputs).unwrap();
     assert_eq!(
@@ -1439,4 +1451,26 @@ fn the_stone_facing_closes_each_lawns_corners() {
     }
     println!("stone facing: {corners} faced corners, each closed");
     assert!(corners > 0);
+}
+
+#[test]
+fn the_sky_cars_gate_takes_out_the_one_guard_post_in_it() {
+    let gap = park_gate(Switch::On).unwrap().unwrap();
+    let gated = world_gated(StudyTower::Gate, false, Some(gap));
+    let rows = |w: &World| -> Vec<GameRow> { w.fit.rows.values().flatten().cloned().collect() };
+    let (all, kept) = (rows(gate()), rows(&gated));
+    let gone: Vec<&GameRow> = all.iter().filter(|r| !kept.contains(r)).collect();
+    assert_eq!(kept.len() + 1, all.len(), "one detail row fewer with the gate");
+    assert_eq!(gone.len(), 1, "the one row gone");
+    // Unturned, plan (x, y) is study (x, -z): the post stood on the gated guard's line, between the gate's posts.
+    let c = gone[0].part.centre;
+    assert!(
+        gap.on_line(-c.y) && gap.meets(c.x, c.x),
+        "the post gone stood in the gate: {c:?}"
+    );
+    let in_gate = kept
+        .iter()
+        .filter(|r| r.part.finish == gone[0].part.finish && r.part.size == gone[0].part.size)
+        .any(|r| gap.on_line(-r.part.centre.y) && gap.meets(r.part.centre.x, r.part.centre.x));
+    assert!(!in_gate, "no guard post stands in the gate");
 }

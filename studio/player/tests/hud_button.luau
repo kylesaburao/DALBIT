@@ -5,12 +5,17 @@
 -- content (never under ButtonHeight), when the compact face isn't ButtonCompactHeight (its hit box still ButtonHeight),
 -- when the ring leaves the face's edge (a drawn face over ButtonHeight, stacked faces under TargetSpacing apart), when a
 -- state presses, paints or pulses wrongly, when pending shows on the wrong line or colour, when hover and press
--- tint the wrong face or lift the wrong ring, or when `main` fills a role it shouldn't. Run from the repo root:
+-- tint the wrong face or lift the wrong ring, when `main` fills a role it shouldn't, when a one-key cap's box
+-- (HousePromptRules.keyCap on the HUD face's advances, which HudChips.key draws and HudButton keeps) leaves the
+-- KeyCapSize square, or when a key cap on the Led Primary face keeps the Led words that vanish on it. Run from the repo
+-- root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/hud_button.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
 local ButtonRoles = require("../client/ButtonRoles")
+local HousePromptRules = require("../client/HousePromptRules")
 local HudActionStackRules = require("../client/HudActionStackRules")
+local HudFontMetrics = require("../client/HudFontMetrics")
 local HudNames = require("../client/HudNames")
 local KitArg = require("./kit_arg")
 
@@ -46,6 +51,7 @@ local SIZES: ButtonRoles.Sizes = {
 	rowGap = D.RowGap,
 	rowActionWidth = D.RowActionWidth,
 	chipPaddingX = D.ChipPaddingX,
+	panelWidth = ButtonRoles.panelContent(Kit.Lifts.Hud.Width, D.RingWidth, D.PanelPadding),
 }
 local TINTS: ButtonRoles.Tints = {
 	hover = D.HighlightTransparency,
@@ -104,6 +110,14 @@ test("the widths: Stack, Half, Row fixed; Fit its content plus padding, at least
 	eq(ButtonRoles.width(Width.Fit, SIZES, wide), wide + 2 * D.ChipPaddingX, "Fit")
 end)
 
+test("the Panel width: the lift-slot Pane's content, or its words and padding where they are wider", function()
+	local content = Kit.Lifts.Hud.Width - 2 * (D.RingWidth + D.PanelPadding)
+	eq(ButtonRoles.panelContent(Kit.Lifts.Hud.Width, D.RingWidth, D.PanelPadding), content, "the slot's content")
+	eq(SIZES.panelWidth, content, "the Sizes' panelWidth")
+	eq(ButtonRoles.width(Width.Panel, SIZES, 0), content, "short words: the content width")
+	eq(ButtonRoles.width(Width.Panel, SIZES, content), content + 2 * D.ChipPaddingX, "wide words: their Fit")
+end)
+
 test("a Fit's content: its parts RowGap apart", function()
 	eq(ButtonRoles.contentWidth({}, D.RowGap), 0, "nothing")
 	eq(ButtonRoles.contentWidth({ D.IconSmall }, D.RowGap), D.IconSmall, "one part, no gap")
@@ -140,15 +154,20 @@ test("each state's paint, press and pulse", function()
 	eq(pcall(ButtonRoles.state, nothing), false, "an unknown state raises")
 end)
 
-test("pending: a ring role's outline in its ring colour, ink over a filled face, none on Tertiary", function()
+test("pending: a ring role's outline in its ring colour at the edge, ink inside the ring on a filled face", function()
 	local ink = D.InvertInk
 	for _, role: HudNames.Role in ButtonRoles.Roles do
 		for _, main in { false, true } do
 			local t = tokens(ButtonRoles.look(role, main))
-			local p = ButtonRoles.pending(t, ink)
+			local p = ButtonRoles.pending(t, ink, D.RingWidth)
 			local filled = ButtonRoles.filled(t)
 			eq(p.outline, role ~= Role.Tertiary, role .. " outline")
 			eq(p.colour, if filled then ink else t.ring, role .. " outline colour")
+			eq(
+				p.inset,
+				if filled then D.RingWidth else 0,
+				role .. " outline inset (item 74: inside a filled face's ring)"
+			)
 		end
 	end
 end)
@@ -178,6 +197,43 @@ test("hover and press: the tints, ink over a filled face, a weak ring lifted on 
 	local off = ButtonRoles.interact(secondary, ring, Interaction.Press, false, TINTS)
 	eq(off.tint, CLEAR, "no tint on a button that takes no press")
 	eq(off.ring, ring, "nor a lifted ring")
+end)
+
+test("a one-key cap is the KeyCapSize square its button keeps for it, never its padding past it", function()
+	for code = string.byte("A"), string.byte("Z") do
+		local key = string.char(code)
+		local w, h =
+			HousePromptRules.keyCap(math.ceil(HudFontMetrics.width(key, D.LabelTextSize)), D.KeyCapSize, D.KeyPaddingX)
+		eq(w, D.KeyCapSize, key .. "'s cap width")
+		eq(h, D.KeyCapSize, key .. "'s cap height")
+	end
+end)
+
+test("a key cap on the Led Primary face takes the face's ink role; on glass it stays Primary", function()
+	local own = "Primary" -- the cap's own text role, HudText.Role.Primary (HudText needs Roblox's services)
+	local off: ButtonRoles.Off = {
+		face = D.Button,
+		faceTransparency = D.ButtonTransparency,
+		ring = D.RingDisabled,
+		ringTransparency = D.RingDisabledTransparency,
+		text = "Disabled",
+	}
+	local primary = tokens(ButtonRoles.look(Role.Primary))
+	local shown: { HudNames.State } = { State.Rest, State.Lit }
+	for _, state: HudNames.State in shown do
+		local paint = ButtonRoles.paint(primary, state, off)
+		local role = ButtonRoles.keyRole(paint, own)
+		eq(role, paint.text, "Primary " .. state .. ": the face's text role")
+		eq(D["Text" .. role] ~= paint.fill, true, "Primary " .. state .. ": the cap's words show on the face")
+	end
+	eq(D["Text" .. own] == primary.fill, true, "a Primary cap on the Led face: the invisible cap this rule replaces")
+	local unavailable = ButtonRoles.paint(primary, State.Unavailable, off)
+	eq(ButtonRoles.keyRole(unavailable, own), own, "Primary Unavailable: the glass, so the cap keeps its own")
+	local secondary = tokens(ButtonRoles.look(Role.Secondary))
+	local every: { HudNames.State } = { State.Rest, State.Lit, State.Unavailable }
+	for _, state: HudNames.State in every do
+		eq(ButtonRoles.keyRole(ButtonRoles.paint(secondary, state, off), own), own, "Secondary " .. state)
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

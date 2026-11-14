@@ -89,9 +89,10 @@ for _, item in MenuData.items do
 end
 
 -- ---------------------------------------------------------------- WorkConfig against the roster and the menu
--- a staff site's worker (the park's tea attendant, posted at Kit.Npc.ParkSite) is in no chip: nobody clocks in for it,
--- since a stand-in walks to a lift floor's service door (LifeClock)
-test("every roster entry but a staff site's stands in one chip, and every chip name is a roster entry", function()
+-- a staff site's worker (the park's tea attendant, posted at Kit.Npc.ParkSite) and a sky car bay's staff (a roster
+-- entry with a bay, posted at its bay's post Attachment by LifeSkyCar, brief 68 (b)) are in no chip: nobody clocks in for
+-- them, since a stand-in walks to a lift floor's service door from a post Life's POSTS knows (LifeClock)
+test("every roster entry but a staff site's or bay's is in one chip, and every chip name is a roster entry", function()
 	local seen = {}
 	for _, chip in W.Chips do
 		for _, name in chip.names or {} do
@@ -102,6 +103,8 @@ test("every roster entry but a staff site's stands in one chip, and every chip n
 	for _, e in N.Staff do
 		if e.post == N.ParkSite then
 			assert(not seen[e.name], "the staff site's " .. e.name .. " in a chip")
+		elseif e.bay ~= nil then
+			assert(not seen[e.name], "the sky car bay's " .. e.name .. " in a chip")
 		else
 			assert(seen[e.name], "roster entry " .. e.name .. " in no chip")
 		end

@@ -120,6 +120,7 @@ fn made(t: &Tower) -> Glazed {
         fixed: &[],
         stops: &[],
         coplanar: coplanar(),
+        gate: None,
     };
     glazed(&inputs).unwrap()
 }
@@ -184,6 +185,7 @@ fn a_packages_parts_become_rows_in_its_kinds_element() {
         fixed: &fixed,
         stops: &[],
         coplanar: v,
+        gate: None,
     };
     let out = detail_rows(KIND, vec![part([1, 2, 3], flush), part([4, 5, 6], apart)], &inputs).unwrap();
     let ids: Vec<ElementId> = out.rows.keys().copied().collect();
@@ -255,6 +257,7 @@ fn a_face_steps_past_the_stack_in_its_plane_and_keeps_off_the_show() {
         fixed: &fixed,
         stops: &[],
         coplanar: v,
+        gate: None,
     };
     let part = |at: u32, centre: Vec3, size: [f64; 3]| DetailPart {
         at: [at, 0, 0],
@@ -477,6 +480,7 @@ fn no_part_reaches_into_a_stops_volume() {
         fixed: &[],
         stops: &stops,
         coplanar: coplanar(),
+        gate: None,
     };
     let g = glazed(&inputs).unwrap();
     assert!(g.counts.stopped > 0, "the stop holds some parts");

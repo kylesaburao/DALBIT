@@ -55,6 +55,10 @@ use crate::game::hall::HALL;
 use crate::game::hall::detail::HallDetailValues;
 use crate::game::junction::GLAZING;
 use crate::game::show::{CHAMFER_SAMPLE_PATHS, ShowRole, chamfer_sample};
+use crate::game::skycar::BAYS;
+use crate::game::skycar::BaysInputs;
+use crate::game::skycar::build::seats as skycar_seats;
+use crate::game::skycar::values::Values as SkyCarValues;
 use crate::keep::plate::PlateValues;
 use crate::lower::section::hull;
 use crate::lower::{Coplanar, Placement};
@@ -195,6 +199,16 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     } else {
         None
     };
+    // The sky car's bays (`game::skycar`): their switch, read here once and carried to the build (`Stage2::bays`), and
+    // the names their runtime finds them by, read only with it on.
+    let bays = BAYS;
+    let skycar = if bays.is_on() {
+        let (values, skycar_fp) = SkyCarValues::read(&kit, inputs.repo)?;
+        kit_fp = kit_fp.fingerprint(&skycar_fp);
+        Some(values)
+    } else {
+        None
+    };
     let kit_fp = kit_fp.finish();
     let pages = inputs.repo.join(checks::PEER_PAGES);
     let mut site = SiteData::load()?;
@@ -295,6 +309,8 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         glazing: GLAZING,
                         hall,
                         hall_detail,
+                        bays,
+                        skycar: skycar.as_ref(),
                         plate: plate.as_ref(),
                         park_runtime: park_runtime.as_ref(),
                         park_plan: inputs.park,
@@ -324,6 +340,15 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         intrusions: game.intrusions.clone(),
                         joint: game.joint.clone(),
                         hall,
+                        bay_seats: skycar_seats(&BaysInputs {
+                            bays,
+                            t: &built.t,
+                            tower: key,
+                            place: &placement,
+                            fixed: &[],
+                            coplanar,
+                            values: skycar.as_ref(),
+                        })?,
                     });
                 }
                 to_cache(cache, &fingerprint, game, &out.hooks)?

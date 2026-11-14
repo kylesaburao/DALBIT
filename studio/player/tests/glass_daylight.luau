@@ -1,9 +1,10 @@
 --!strict
 -- Offline tests for the panel glass by daylight (brief 61 items 125 and 136): the pure chooser
 -- studio/player/client/GlassDaylight.luau (day glass outdoors by the sky's ClockTime against the sun's hours and the
--- margin, night glass otherwise) on stand-in values, and Kit.Display's glass tokens (GlassTransparencyDay,
--- GlassTransparencyNight, GlassDayMarginHours, GlassDayAreas) read from Kit: the day glass the more opaque, the margin
--- leaving some day, Kit's glass outdoors at noon and indoors at night. Run from the repo root:
+-- margin, night glass otherwise; outdoors in an outdoor area or an outdoor seat) on stand-in values, and Kit.Display's
+-- glass tokens (GlassTransparencyDay, GlassTransparencyNight, GlassDayMarginHours, GlassDayAreas) read from Kit: the day
+-- glass the more opaque, the margin leaving some day, Kit's glass outdoors at noon and indoors at night. Run from the
+-- repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/glass_daylight.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
@@ -66,9 +67,18 @@ test("indoors the night glass at every hour", function()
 end)
 
 test("outdoors: only the outdoor areas; no area is not outdoors", function()
-	eq(GlassDaylight.isOutdoors(OUTDOORS, AREAS), true, "an outdoor area")
-	eq(GlassDaylight.isOutdoors(INDOORS, AREAS), false, "an indoor area")
-	eq(GlassDaylight.isOutdoors(nil, AREAS), false, "no area")
+	eq(GlassDaylight.isOutdoors(OUTDOORS, AREAS, false), true, "an outdoor area")
+	eq(GlassDaylight.isOutdoors(INDOORS, AREAS, false), false, "an indoor area")
+	eq(GlassDaylight.isOutdoors(nil, AREAS, false), false, "no area")
+end)
+
+test("outdoors: an outdoor seat counts whatever the area; the day glass by day only", function()
+	eq(GlassDaylight.isOutdoors(OUTDOORS, AREAS, true), true, "seated in an outdoor area")
+	eq(GlassDaylight.isOutdoors(INDOORS, AREAS, true), true, "seated in an indoor area")
+	local outdoors = GlassDaylight.isOutdoors(nil, AREAS, true)
+	eq(outdoors, true, "seated outside every area")
+	eq(GlassDaylight.transparency(12, SUN, GLASS, outdoors), GLASS.day, "seated at noon")
+	eq(GlassDaylight.transparency(0, SUN, GLASS, outdoors), GLASS.night, "seated at midnight")
 end)
 
 test("Kit.Display's glass tokens: the day glass more opaque, a margin that leaves some day", function()
@@ -91,12 +101,16 @@ test("Kit's glass: the day glass outdoors at noon, the night glass indoors and a
 	local areas = string.split(D.GlassDayAreas, ",")
 	local noon = (sun.rise + sun.set) / 2
 	for _, area in areas do
-		eq(GlassDaylight.transparency(noon, sun, glass, GlassDaylight.isOutdoors(area, areas)), glass.day, area)
+		eq(GlassDaylight.transparency(noon, sun, glass, GlassDaylight.isOutdoors(area, areas, false)), glass.day, area)
 	end
 	eq(GlassDaylight.transparency(0, sun, glass, true), glass.night, "outdoors at midnight")
 	for _, area in Kit.Profile.VisitAreas do
 		if table.find(areas, area) == nil then
-			eq(GlassDaylight.transparency(noon, sun, glass, GlassDaylight.isOutdoors(area, areas)), glass.night, area)
+			eq(
+				GlassDaylight.transparency(noon, sun, glass, GlassDaylight.isOutdoors(area, areas, false)),
+				glass.night,
+				area
+			)
 		end
 	end
 end)

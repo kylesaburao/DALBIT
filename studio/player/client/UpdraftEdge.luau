@@ -14,7 +14,9 @@
 -- cx and cy (its hub, or nil: a guard that closes round a hub, each of its runs seen whole from it, catches a root
 -- only in its own sector, between the rays from the hub through its two ends, so nothing inside the closed guard is
 -- caught however a run's line goes on past its ends), spared (boxes in its owner's plan terms, { x0, y0, z0, x1, y1,
--- z1 }, a root inside which is never caught) and live (false while its owner isn't built).
+-- z1 }, a root inside which is never caught: x and y along plan x and y, or, where the box has ux and uy, along that
+-- unit direction and the one a quarter turn counter-clockwise from it, measured from the plan's origin), stand (true
+-- for a stand box's face, UpdraftStand; nil otherwise) and live (false while its owner isn't built).
 --   UpdraftEdge.toLocal(e, x, y, z) -> a, o, h      -- a plan point in e's terms
 --   UpdraftEdge.toPlan(e, a, o, h) -> x, y, z       -- and back
 --   UpdraftEdge.vecLocal(e, dx, dy, dz) -> va, vo, vh -- a plan vector in e's terms (no offset)
@@ -26,7 +28,16 @@
 -- project folder.
 local UpdraftEdge = {}
 
-export type Spared = { x0: number, y0: number, z0: number, x1: number, y1: number, z1: number }
+export type Spared = {
+	x0: number,
+	y0: number,
+	z0: number,
+	x1: number,
+	y1: number,
+	z1: number,
+	ux: number?,
+	uy: number?,
+}
 export type Edge = {
 	name: string,
 	owner: string,
@@ -51,6 +62,7 @@ export type Edge = {
 	cx: number?,
 	cy: number?,
 	spared: { Spared },
+	stand: boolean?,
 	live: boolean?,
 }
 
@@ -94,7 +106,12 @@ function UpdraftEdge.catches(e: Edge, x: number, y: number, z: number): boolean
 		return false
 	end
 	for _, b in e.spared do
-		if b.x0 <= x and x <= b.x1 and b.y0 <= y and y <= b.y1 and b.z0 <= z and z <= b.z1 then
+		local ux, uy = b.ux, b.uy
+		local bx, by = x, y
+		if ux ~= nil and uy ~= nil then
+			bx, by = x * ux + y * uy, y * ux - x * uy
+		end
+		if b.x0 <= bx and bx <= b.x1 and b.y0 <= by and by <= b.y1 and b.z0 <= z and z <= b.z1 then
 			return false
 		end
 	end

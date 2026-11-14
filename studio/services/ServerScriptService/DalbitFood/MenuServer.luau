@@ -63,6 +63,7 @@ local folder = ReplicatedStorage:WaitForChild(V.Folder)
 local MenuData = require(folder:WaitForChild(MODULE.MenuData)) :: MenuDataT
 
 local items = MenuData.items
+MenuData.addBayBar(items, V, Kit.SkyCar.Bar.Place)
 local itemsOk, itemsWhy, itemsWhere = MenuData.checkAll(items, V)
 assert(
 	itemsOk,

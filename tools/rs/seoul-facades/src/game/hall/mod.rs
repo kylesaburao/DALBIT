@@ -64,6 +64,7 @@ use crate::game::ground::check::is_junction_glow;
 use crate::game::junction::{self, ELEMENT_KIND, ELEMENT_T, Switch};
 use crate::game::layers::{self, DetailLayer, Seat};
 use crate::game::park::solids::Local;
+use crate::game::skycar;
 use crate::game::{GameLight, GameOut, GameRow, RowFlags};
 use crate::lower::finish::entry_finish;
 use crate::lower::solid::Solid;
@@ -152,6 +153,9 @@ pub struct HallInputs<'a> {
     pub seat_t: f64,
     /// The fine detail's Kit values ([`detail::HallDetailValues::read`]).
     pub detail: detail::HallDetailValues,
+    /// The sky car's switch (`game::skycar::BAYS`): with it on, the element the bay replaces ([`skycar::hall_cut`])
+    /// comes out after the hall is placed.
+    pub bays: Switch,
 }
 
 /// Where a part comes from, in an element's order: a table piece, a Seat, a planting placement's part.
@@ -306,7 +310,8 @@ pub fn parts_and_lights(
 /// The hall of the inputs' tower as game rows, by element: none with the switch off or on a tower with no warm
 /// junction prism; with it on, every part and light (module doc), placed against the fixed rows with the beds' edging,
 /// then the rest of its fine detail ([`detail`]) placed against those and the hall's rows, after them in their
-/// elements.
+/// elements. With the sky car's switch on, the element its bay replaces ([`skycar::hall_cut`]) comes out last, its
+/// rows, their detail and any light or sign, so every other element is placed exactly as with it off.
 pub fn hall(inputs: &HallInputs<'_>) -> Result<GameOut> {
     if !inputs.switch.is_on() {
         return Ok(GameOut::default());
@@ -329,6 +334,12 @@ fn hall_of(tower: TowerKey, tag: PieceTag, inputs: &HallInputs<'_>) -> Result<Ga
     let mut out = rows(parts, tag, inputs)?;
     detail::add(&mut out, after, tag, inputs)?;
     out.lights = lights;
+    if let Some(key) = skycar::hall_cut(inputs.bays) {
+        let id = element_of_key(tower, key)?;
+        out.rows.remove(&id);
+        out.lights.remove(&id);
+        out.signs.remove(&id);
+    }
     Ok(out)
 }
 

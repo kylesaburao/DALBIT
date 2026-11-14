@@ -6,6 +6,7 @@
 --   descended container's own line, the swap stamp (read by no print), the fields of every class FIELDS names, real
 --   values of each constructor-set class and property group (unions, spawns, sign frames, modules, sign text, emitters,
 --   beams, prompts, a part's pivot), references, the yield pace.
+-- - A ring row (SeoulRows' union of a cylinder less its bore) built twice: equal, its union counted as one part.
 -- - Real sections: the six built twice from this tree by the real constructors (seoul_patch_real.luau), the real Walls
 --   included: equal, 0 unknown classes and 0 cross-chunk references, printing each section's counts and the classes seen.
 -- - The partial-rebuilds report's claim, by running it: Snapshot.rows(BelowSection, true) errors on a name with "/" and
@@ -388,6 +389,39 @@ do
 		"a union and a spawn count alike"
 	)
 	check(parts == SeoulFingerprint.take(probed("Part", "Name", '"Plain"'), DEPS).parts, "and both count as parts")
+end
+-- a ring row built twice by SeoulRows: the two prints are equal and the ring's union counts as one part
+do
+	local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, SeoulPlan = SeoulPlan })
+	local deps = { SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulPlan = SeoulPlan }
+	local SeoulRowsRead = Mock.load(readSrc, "SeoulRowsRead", deps)
+	local SeoulRows = Mock.load(rowsSrc, "SeoulRows", {
+		SeoulNames = SeoulNames,
+		SeoulParts = SeoulParts,
+		SeoulRowsRead = SeoulRowsRead,
+		SeoulPlan = SeoulPlan,
+	})
+	local R = SeoulNames.Rows
+	local PC, BC = R.Columns.Parts, R.Columns.RingBores
+	local ringRow = table.create(PC.model, 0)
+	ringRow[PC.shape], ringRow[PC.finish], ringRow[PC.flags] = 1, 2, R.NoString
+	ringRow[PC.sx], ringRow[PC.sy], ringRow[PC.sz] = 0.2, 4, 4
+	local bore = table.create(BC.inner, 0)
+	bore[BC.part], bore[BC.inner] = 1, 3
+	local function ringed(): any
+		local section = new(MODEL, SECTION, nil)
+		local tables: { [string]: unknown } = {
+			[R.Key.Parts] = { table.clone(ringRow) },
+			[R.Key.RingBores] = { table.clone(bore) },
+			[R.Key.Strings] = { R.Shape.Ring, R.Finish.Palette .. "Brass" },
+		}
+		SeoulRows.build(section, tables, SeoulPlan, Mock.seoulKit(kitSrc))
+		return section
+	end
+	local x, y = ringed(), ringed()
+	local c = compared(x, y)
+	check(c.equal and #c.unknownClasses == 0, "a ring row built twice is equal")
+	check(SeoulFingerprint.take(x, DEPS).parts == 1, "and its union counts as one part")
 end
 -- each Roblox type's values, two that differ
 local TYPED = {

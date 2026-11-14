@@ -3,9 +3,11 @@
 -- staff sharing a post spread along it) in its uniform's look (HouseRules.staffLooks), then either a server of the
 -- service queue (servers, the kitchen's cooks and pass, a bartender whose roster zones cover a bar's lane: a Staff
 -- machine walked by the walker loop) or anchored at its post looping its work (Kit.Npc.Work, and its errand); the host
--- is anchored too (LifeHost drives it). A staff record is { name, entry (its roster entry), post (its place), npc, and
--- for a server m (its Staff machine), since, pickup, kitchen, bar, want, ... }; S.staff holds them all, S.servers the
--- servers.
+-- is anchored too (LifeHost drives it). The sky car bays' staff (roster entries with a bay) stand at the bays' post
+-- Attachments (LifeSkyCar.postings), after the rest, silently none without a post; a bay's host is its bay's greeting
+-- record's (LifeSkyCar.hostPosted). A staff record is { name, entry (its roster entry), post (its place), postFloor (its
+-- post's floor or staff site), npc, and for a server m (its Staff machine), since, pickup, kitchen, bar, want, ... };
+-- S.staff holds them all, S.servers the servers.
 --
 --   LifeStaff.spawnStaff()        -- build the roster, SpawnGap apart (its own thread at start)
 --   LifeStaff.serverStep(s, now)  -- a server's step in the pass: its walk's report (Staff.handle), the machine's update
@@ -39,6 +41,7 @@ local LifeJobs = require("./LifeJobs")
 local TableJobs = require("./TableJobs")
 local LifeSpeech = require("./LifeSpeech")
 local ServeSpot = require("./ServeSpot")
+local LifeSkyCar = require("./LifeSkyCar")
 
 local Kit, Machine, Staff, HouseLooks = D.Kit, D.Machine, D.Staff, D.HouseLooks
 local NpcBody, NpcWalk, HouseRules = D.NpcBody, D.NpcWalk, D.HouseRules
@@ -105,7 +108,7 @@ end
 -- a server's walk for its state's goal; every one halts (walkWant's halt) once a newer want replaces it, which happens
 -- only when the server's state changes, so a server turning for a bill (Staff's preemption) leaves its walk at once
 local function serverWant(s: Staffer, goal: string): WantRecord
-	local postFloor = POSTS[s.entry.post].floor
+	local postFloor = s.postFloor
 	-- a job that JobGiveUp walks failed to reach (Staff.mustReach): a walk to its pickup, the lift or its table that
 	-- gives up too sets the server onto the place, so the job is served
 	local mustReach = s.m.job ~= nil and Staff.mustReach(s.m.job, C)
@@ -533,7 +536,9 @@ local function staffMain(r: Staffer, look: any)
 	else
 		hold(npc, true)
 		animate(npc)
-		if e.role == N.Role.Host then
+		if e.role == N.Role.Host and e.bay ~= nil then
+			LifeSkyCar.hostPosted(r)
+		elseif e.role == N.Role.Host then
 			S.host.npc, S.host.record = npc, r
 		else
 			workLoop(r)
@@ -545,7 +550,9 @@ local function spawnStaff()
 	-- per post key: its staff count, how many are placed, and the plan points given out on it (place's taken)
 	local counts: { [string]: number }, seen: { [string]: number }, given: { [string]: { any } } = {}, {}, {}
 	for _, e in C.Staff do
-		counts[e.post] = (counts[e.post] or 0) + 1
+		if e.bay == nil then
+			counts[e.post] = (counts[e.post] or 0) + 1
+		end
 	end
 	-- each uniform's looks in roster order, worn again past the last by the staff furthest from its wearers
 	local lookOf = HouseRules.staffLooks(C.Staff, function(key)
@@ -564,7 +571,9 @@ local function spawnStaff()
 	end
 	for idx, e in C.Staff do
 		local spec = POSTS[e.post]
-		if not spec then
+		if e.bay ~= nil then
+			continue -- a sky car bay's: posted at its bay's post below
+		elseif not spec then
 			warn("Life: no post " .. tostring(e.post) .. " for " .. tostring(e.name))
 			continue
 		end
@@ -573,7 +582,18 @@ local function spawnStaff()
 		local post = place(spec, seen[e.post], counts[e.post], given[e.post], e.name)
 		local pool, k = HouseLooks.STAFF[e.look], lookOf[idx]
 		local look = if pool and k then pool[k] else nil
-		local r = { name = e.name, entry = e, post = post }
+		local r = { name = e.name, entry = e, post = post, postFloor = spec.floor }
+		table.insert(S.staff, r)
+		task.spawn(staffMain, r, look)
+		task.wait(C.SpawnGap)
+	end
+	-- the sky car bays' host and bartender at their posts, in the uniform of the roster entry each is or copies
+	for _, b in LifeSkyCar.postings() do
+		local idx = table.find(C.Staff, b.source)
+		local pool, k = HouseLooks.STAFF[b.entry.look], if idx ~= nil then lookOf[idx] else nil
+		local look = if pool and k then pool[k] else nil
+		local r =
+			{ name = b.entry.name, entry = b.entry, post = place(b.spec, 1, 1, nil, b.entry.name), postFloor = b.floor }
 		table.insert(S.staff, r)
 		task.spawn(staffMain, r, look)
 		task.wait(C.SpawnGap)

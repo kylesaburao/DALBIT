@@ -28,7 +28,7 @@
 --   PaneSpec        a Pane: its layout, fixed height, plate and whether it is nested (an EdgePanel's body: no plate
 --                   or padding of its own); PaneSlots the frames a Pane hands its groups; PaneParts one state's group
 --                   heights and PaneGaps the spacing, for its one height; PaneOffsets a state's block tops and
---                   PanePlan the height and every state's tops (HudPaneRules)
+--                   PanePlan the height and every state's tops; PaneFade a faded Pane's front layer (HudPaneRules)
 --   CardSpec        a Card in a grid; CardTokens Kit's transparencies and CardLook a state's look (HudCardRules)
 --   SlotPart        a SlotPill's words: Heading (HEADING words), Meta (a META label), Value (a VALUE clock), Amount;
 --                   SlotPillSpec what a slot shows, SlotConfirm its Status confirm pair; SlotRow its one row's sizes
@@ -142,6 +142,9 @@ export type PaneOffsets = { header: number, preview: number, price: number, stac
 -- a Pane's one height and each state's block tops, in the states' order (HudPaneRules.plan)
 export type PanePlan = { height: number, offsets: { PaneOffsets } }
 
+-- a faded Pane's layers (HudPaneRules.fade): the front layer's number and the key of the words it shows (nil: none)
+export type PaneFade = { front: number, key: string? }
+
 export type CardSpec = {
 	preview: Instance,
 	name: string,
@@ -205,6 +208,11 @@ export type PaneRulesApi = {
 	plan: (layout: HudNames.PaneLayout, states: { PaneParts }, gaps: PaneGaps) -> PanePlan,
 	width: (layout: HudNames.PaneLayout, gaps: PaneGaps, stackWidth: number) -> number?,
 	scale: (s: number, panelMinScale: number) -> number,
+	layers: number,
+	fade: (state: PaneFade, key: string?, still: boolean, time: number) -> (PaneFade, number?),
+	goal: (layer: number, front: number) -> number,
+	focusReach: (focusGap: number, ringWidth: number) -> number,
+	clearsFocus: (padding: number, focusGap: number, ringWidth: number) -> boolean,
 }
 
 export type CardRulesApi = {

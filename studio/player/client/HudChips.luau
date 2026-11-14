@@ -66,8 +66,13 @@
 --     `opts.padX?` (px) sets its words' inset from its round ends (default TagPaddingX; the MOON index's NEW pill);
 --     `opts.icon?` (a HudIcons name) draws that glyph at the words' size (LabelTextSize) in their role, TightGap before
 --     them (the MOON header's SAVING OFF); `tag.icon` is it, and hiding the words (tag.label.Visible) leaves it alone.
---   HudChips.key(parent, key, opts?) -> Key: a key cap at least KeyCapSize square, KeyCapRadius corners, a ring at
---     KeyRingTransparency (`strong`: the Strong ring role, over a busy scene), the label size in Primary.
+--   HudChips.key(parent, key, opts?) -> Key: a key cap, its box HousePromptRules.keyCap's (KeyCapSize square, wider
+--     only for words past KeyPaddingX each side, by the HUD face's measured advances, HudFontMetrics), KeyCapRadius
+--     corners, a ring at KeyRingTransparency drawn inside the box's edge, so the drawn cap is its box (`strong`: the
+--     Strong ring role, over a busy scene), the label size in Primary, centred.
+--   HudChips.keyFace(key, role, state, tween?): repaints a key cap for the face of a button in `role` and `state`: its
+--     words in ButtonRoles.keyRole's text role (on a solid face the face's own, ink on the Led face; else Primary) and
+--     its ring that role's colour at KeyRingTransparency; HudButton calls it with every paint.
 --   HudChips.destroy(handle).
 -- Icons are HudIcons' at IconSize.S, before the label, in the label's text role (a pill's fades with it).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudChips. Mirror of studio/player/client/HudChips.luau in the project
@@ -75,6 +80,8 @@
 local TweenService = game:GetService("TweenService")
 
 local ButtonRoles = require("./ButtonRoles")
+local HousePromptRules = require("./HousePromptRules")
+local HudFontMetrics = require("./HudFontMetrics")
 local HudIcons = require("./HudIcons")
 local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
@@ -413,16 +420,17 @@ local function shape(root: TextButton, kind: HudNames.ChipKind, h: number, w: nu
 	end
 end
 
--- the px a chip's row keeps beside its label: ChipPaddingX each side, the icon and the key cap (at least KeyCapSize)
--- with their gaps
+-- the px a chip's row keeps beside its label: ChipPaddingX each side, the icon and the key cap (its drawn width) with
+-- their gaps
 local function besideLabel(chip: Chip): number
 	local gap = HudLook.number(N.RowGap)
 	local kept = 2 * HudLook.number(N.ChipPaddingX)
 	if chip.icon ~= nil then
 		kept += HudLook.iconPx(HudNames.IconSize.S) + gap
 	end
-	if chip.key ~= nil then
-		kept += HudLook.number(N.KeyCapSize) + gap
+	local key = chip.key
+	if key ~= nil then
+		kept += key.root.Size.X.Offset + gap
 	end
 	return kept
 end
@@ -635,12 +643,15 @@ function HudChips.tag(parent: Instance?, text: string, opts: TagOptions?): Tag
 	return { root = root, label = words, ring = ring, icon = icon }
 end
 
+-- the cap's box is set from its words (HousePromptRules.keyCap, the width its callers reserve), never left to the
+-- engine's AutomaticSize, padding and least size
 function HudChips.key(parent: Instance?, key: string, opts: KeyOptions?): Key
-	local cap = HudLook.number(N.KeyCapSize)
-	local root = capsule(cap, HudLook.number(N.KeyPaddingX))
-	local least = Instance.new("UISizeConstraint")
-	least.MinSize = Vector2.new(cap, cap)
-	least.Parent = root
+	local textW = HudFontMetrics.width(HudText.upper(key), HudLook.number(N.LabelTextSize))
+	local w, h = HousePromptRules.keyCap(math.ceil(textW), HudLook.number(N.KeyCapSize), HudLook.number(N.KeyPaddingX))
+	local root = Instance.new("Frame")
+	root.BorderSizePixel = 0
+	root.BackgroundTransparency = CLEAR
+	root.Size = UDim2.fromOffset(w, h)
 	HudLook.corner(root, HudLook.number(N.KeyCapRadius))
 	local ring: UIStroke
 	if opts ~= nil and opts.strong == true then
@@ -649,9 +660,19 @@ function HudChips.key(parent: Instance?, key: string, opts: KeyOptions?): Key
 		local width = HudLook.number(N.RingWidth)
 		ring = HudLook.stroke(root, HudLook.color(N.Led), HudLook.number(N.KeyRingTransparency), width)
 	end
-	local words = label(root, { text = key, size = HudText.Size.Label, role = HudText.Role.Primary })
+	ring.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	local words: TextLabel =
+		HudText.new("TextLabel", root, { text = key, size = HudText.Size.Label, role = HudText.Role.Primary })
+	words.Size = UDim2.fromScale(1, 1)
 	root.Parent = parent
 	return { root = root, label = words, ring = ring }
+end
+
+function HudChips.keyFace(key: Key, role: HudNames.ButtonRole, state: HudNames.State, tween: TweenInfo?)
+	local textRole = ButtonRoles.keyRole(rolePaint(role, state), HudText.Role.Primary)
+	HudText.role(key.label, textRole, tween)
+	local colour = HudLook.textLook(textRole)
+	paintRing(key.ring, colour, HudLook.number(N.KeyRingTransparency), tween)
 end
 
 function HudChips.destroy(handle: Chip | Pill | Tag | Key)

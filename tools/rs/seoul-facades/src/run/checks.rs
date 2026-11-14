@@ -4,8 +4,9 @@
 //! - `towers.study-map`: each tower's stage 1 and its map report;
 //! - `towers.coplanar`: every tower's parts together, at `Kit.Detail.COPLANAR_TOL`, counting pairs of differing looks
 //!   ([`COUNT_TEXTURED_SAME_FINISH`]), the junction's elements standing on the slab (`game::junction::seats`) and, with
-//!   the hall built, the hall's on its slab and floors (`game::hall::seats`), and the garden detail's on the floors its
-//!   shrubs stand on (`game::garden_fit::seats`);
+//!   the hall built, the hall's on its slab and floors (`game::hall::seats`), the garden detail's on the floors its
+//!   shrubs stand on (`game::garden_fit::seats`), and with the sky car's switch on, the bays' on their decks and one
+//!   another's tops (`game::skycar::build::seats`);
 //! - `towers.junction-roofed`: GUST's parts over its junction storey, the footprint the study's warm junction prism
 //!   (`game::ground::check::is_junction_glow`) stands on, placed;
 //! - `towers.clear-stadium-envelope`: the keep-outs reserved from the committed peer pages (`studio/context`), the
@@ -52,6 +53,7 @@ use crate::game::garden_fit::seats as garden_seats;
 use crate::game::ground::check::is_junction_glow;
 use crate::game::hall::seats as hall_seats;
 use crate::game::junction::{GLAZING, Switch, seats as junction_seats};
+use crate::game::layers::Seat;
 use crate::ground::interface::Class;
 use crate::keep::stadium::JointSpan;
 use crate::keep::{Inputs, JUNCTION_FLOOR, JUNCTION_TOP, Junction, KeepError, PeerPages, reserve};
@@ -151,6 +153,8 @@ pub struct TowerCheck<'a> {
     /// The hall's switch the tower was built with (`run::tower::Stage2::hall`, the run's one read of
     /// `game::hall::HALL`).
     pub hall: Switch,
+    /// The floors the sky car's bay's elements stand on (`game::skycar::build::seats`), none without its switch.
+    pub bay_seats: BTreeMap<ElementId, Vec<Seat>>,
 }
 
 /// Every outcome of the checks the run feeds (module doc), over `towers` (their joint records `joints`) and the written
@@ -202,8 +206,11 @@ pub fn outcomes(
             seats.extend(hall_seats(t.tower, &t.place)?);
         }
     }
+    // The garden detail stands on its shrubs' floors (`game::garden_fit::seats`), and the sky car's bays on their decks
+    // and their parts on one another's tops (`game::skycar::build::seats`).
     for t in towers {
         seats.extend(garden_seats(t.t, &t.place)?);
+        seats.extend(t.bay_seats.clone());
     }
     out.extend(coplanar_seated(
         rows,

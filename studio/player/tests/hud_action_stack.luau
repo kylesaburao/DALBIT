@@ -99,6 +99,7 @@ test("widths: a One is a Stack, a Pair two Halves filling the stack, a Notice no
 		rowGap = D.RowGap,
 		rowActionWidth = D.RowActionWidth,
 		chipPaddingX = D.ChipPaddingX,
+		panelWidth = ButtonRoles.panelContent(Kit.Lifts.Hud.Width, D.RingWidth, D.PanelPadding),
 	}
 	local half = ButtonRoles.width(Width.Half, sizes, 0)
 	eq(2 * half + D.RowGap, D.StackWidth, "two halves and the gap fill the stack")

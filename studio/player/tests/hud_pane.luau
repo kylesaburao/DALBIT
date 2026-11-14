@@ -2,9 +2,12 @@
 -- Offline tests for the house Pane's maths (brief 61 items 177.2 and 179; components.md section 5 "Pane" and 1.5
 -- "Scale"): the pure module studio/player/client/HudPaneRules.luau, which HudPane lays out by, on Kit.Display's spacing.
 -- It fails when a Pane's height changes between its states (it must be the tallest state's, the spare room at the
--- bottom), when a gap of the Tall or Compact flow is dropped or doubled, when a nested Pane keeps padding of its own,
+-- bottom), when a gap of the Tall, Compact or Slot flow is dropped or doubled, when a nested Pane keeps padding of its own,
 -- when the Compact profile stops matching components.md's 212 for a header, a PriceBlock and a two-slot stack, when a
--- Tall Pane isn't PaneWidth (StackWidth nested), or when a panel lays out under PanelMinScale. Run from the repo root:
+-- Tall Pane isn't PaneWidth (StackWidth nested), when a panel lays out under PanelMinScale, or when a faded Pane's two
+-- text layers stop cross-fading on a new state only (a tick or a result changes the front layer in place), clip a
+-- focused button's outline (ButtonFocusGap and RingWidth past it, inside PanelPadding) or fade under the player's
+-- reduce motion instead of cutting. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/hud_pane.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
@@ -138,9 +141,70 @@ test("a Tall Pane is PaneWidth padded and StackWidth nested; a Compact one takes
 	eq(HudPaneRules.width(Layout.Compact, PADDED, D.StackWidth), nil, "compact")
 end)
 
+test(
+	"a Slot Pane (the lift slot): header, SectionGap, preview, SectionGap, stack; no price; its screen's width",
+	function()
+		local rule, button = D.Hairline, D.ButtonHeight
+		local parts = { header = HEADER, preview = rule, price = PRICE, stack = button }
+		local h = HudPaneRules.height(Layout.Slot, parts, PADDED)
+		eq(
+			h,
+			2 * D.PanelPadding + HEADER + D.SectionGap + rule + D.SectionGap + button,
+			"its height: the price not counted"
+		)
+		local o = HudPaneRules.offsets(Layout.Slot, parts, PADDED)
+		eq(o.header, D.PanelPadding, "header at the padding")
+		eq(o.preview, o.header + HEADER + D.SectionGap, "preview SectionGap under the header")
+		eq(o.stack, o.preview + rule + D.SectionGap, "stack SectionGap under the preview")
+		eq(o.price, o.stack, "no price block: its top is the stack's")
+		eq(o.stack + button + D.PanelPadding, h, "the stack ends at the height")
+		eq(HudPaneRules.width(Layout.Slot, PADDED, D.StackWidth), nil, "its width is its screen's")
+	end
+)
+
 test("a panel lays out at max(PanelMinScale, s): never under its reference size, larger with the HUD", function()
 	eq(HudPaneRules.scale(D.MinScale, D.PanelMinScale), D.PanelMinScale, "a phone's small HUD scale")
 	eq(HudPaneRules.scale(D.MaxScale, D.PanelMinScale), D.MaxScale, "a large screen")
+end)
+
+test(
+	"a faded Pane's two layers: a new state cross-fades to the other layer; the same state changes in place",
+	function()
+		local time = D.InvertFade
+		eq(HudPaneRules.layers, 2, "two text layers")
+		local shown: HudTypes.PaneFade = { front = 1, key = nil }
+		local s, seconds = HudPaneRules.fade(shown, "Boarding", false, time)
+		eq(s.front, 1, "the words come: they stand in the front layer")
+		eq(seconds, nil, "the words come: a cut (the panel's own fade shows them)")
+		local tick, tickSeconds = HudPaneRules.fade(s, "Boarding", false, time)
+		eq(tick.front, 1, "a tick or a result: the same layer")
+		eq(tickSeconds, nil, "a tick or a result: a cut in place")
+		local holding, crossSeconds = HudPaneRules.fade(s, "Holding", false, time)
+		eq(holding.front, 2, "a new state: the other layer")
+		eq(crossSeconds, time, "a new state: the cross-fade's time")
+		eq(HudPaneRules.goal(2, holding.front), 0, "the new words' layer fades in")
+		eq(HudPaneRules.goal(1, holding.front), 1, "the old words' layer fades out")
+		local flying = HudPaneRules.fade(holding, "Flying", false, time)
+		eq(flying.front, 1, "the next state: back to the first layer")
+		local gone, goneSeconds = HudPaneRules.fade(flying, nil, false, time)
+		eq(gone.front, flying.front, "the words go: the same layer")
+		eq(goneSeconds, nil, "the words go: a cut")
+	end
+)
+
+test("a faded Pane's layer holds a focused button's outline: the padding covers its gap and line", function()
+	local reach = HudPaneRules.focusReach(D.ButtonFocusGap, D.RingWidth)
+	eq(reach, D.ButtonFocusGap + D.RingWidth, "the outline reaches its gap and its line past the button")
+	assert(HudPaneRules.clearsFocus(D.PanelPadding, D.ButtonFocusGap, D.RingWidth), "PanelPadding cuts a focus outline")
+	assert(not HudPaneRules.clearsFocus(reach - 1, D.ButtonFocusGap, D.RingWidth), "a padding under the reach must cut")
+	assert(not HudPaneRules.clearsFocus(0, D.ButtonFocusGap, D.RingWidth), "a layer as tight as its slots cuts it")
+end)
+
+test("a faded Pane under the player's reduce motion: a new state is a cut, not a fade", function()
+	local s = { front = 1, key = "Flying" }
+	local landed, seconds = HudPaneRules.fade(s, "Landed", true, D.InvertFade)
+	eq(landed.front, 2, "the new words still take the other layer")
+	eq(seconds, 0, "no fade")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

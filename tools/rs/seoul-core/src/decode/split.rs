@@ -198,9 +198,12 @@ pub fn split(section: &str, whole: &ElementRows, grouping: Grouping) -> Result<V
     Ok(out)
 }
 
-/// The element of the first part a per-part row names, else of the first model it names (a Scripts row's).
+/// The element of the first part a per-part row names, else of the first model it names (a Scripts row's), else of
+/// the attachment or the light it names (a mark's).
 fn anchor(key: RowKey, row: &[Cell], homes: &BTreeMap<Target, Vec<Home>>, place: &str) -> Result<usize> {
-    for target in [Target::Part, Target::Model] {
+    // A part or a model first; a mark (AttachTags to LightAttrs) names only its attachment or its light, and goes
+    // with that row's element.
+    for target in [Target::Part, Target::Model, Target::Attachment, Target::Light] {
         for ((_, col), cell) in key.fields().iter().zip(row) {
             if let (Col::Ref(t), Cell::Ref(Ref::Local(g))) = (col, cell)
                 && *t == target
@@ -210,7 +213,7 @@ fn anchor(key: RowKey, row: &[Cell], homes: &BTreeMap<Target, Vec<Home>>, place:
             }
         }
     }
-    Err(row_error(place, "the row names no part or model"))
+    Err(row_error(place, "the row names no part, model, attachment or light"))
 }
 
 /// Each part's element id.

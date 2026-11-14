@@ -15,6 +15,14 @@
 --   write(current, lastSet, spawnBase, target) -> number?        the WalkSpeed to write: target when the current value
 --                                                  is sprint's own (lastSet or spawnBase) and differs from it; nil to
 --                                                  leave the WalkSpeed alone
+--   disc(touching, clear, canJump) -> boolean      the touch RUN disc shows: on a touch screen whose last input was a
+--                                                  touch, where the edge panels leave it (EdgeSlot.clear: no panel
+--                                                  covering the rail keeps another disc, the hall DJ panel shut), and
+--                                                  while the Humanoid's Jumping state is on, the condition Roblox's touch
+--                                                  jump button follows: whatever hides the jump (a sky car's locked seat,
+--                                                  the rail's cover, photo mode) hides RUN with it (the SKY CAR HUD
+--                                                  boards' R9), and it is back once jumping is (unseated, a death's
+--                                                  release, a respawn's new Humanoid)
 local SprintRules = {}
 
 function SprintRules.base(spawnBase: number, tipsySpeed: number?): number
@@ -37,6 +45,10 @@ function SprintRules.write(current: number, lastSet: number, spawnBase: number, 
 		return nil
 	end
 	return target
+end
+
+function SprintRules.disc(touching: boolean, clear: boolean, canJump: boolean): boolean
+	return touching and clear and canJump
 end
 
 return table.freeze(SprintRules)

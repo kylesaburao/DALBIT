@@ -10,7 +10,11 @@
 -- catching only in its own sector from GUST's axis) and SKY GATE's park's open guards (UpdraftRules.parkEdges). Inside
 -- GUST's junction storey (J, its court, the hall, the park round MOONLIGHT and the building in it) nothing is caught
 -- (brief 66 21.37, the user: "just disable the safety lift inside gust skyfloor entirely"): every root there is inside
--- the ring's rail.
+-- the ring's rail. Then the stand boxes' faces (UpdraftStand: a box of extra standing ground past a guard, a sky car
+-- bay's deck, joins the Spared lists of the edges it meets and adds its own faces, each catching only where its
+-- owner's other edges already have the root outside).
+-- A sky car rider is never caught (UpdraftRules.exempt): both scripts skip a player whose seat carries one of
+-- Kit.Updraft.ExemptSeatTags.
 -- Each owner has its own frame (a BuildingFrame Frame): the Building's is the building frame (plate terms), the park's
 -- SKY GATE's park page's FRAME, in which the park's guards run along plan x. A root's place is given in each owner's
 -- plan terms (Places: Owner key -> { x, y, z }, the world point taken into the owner's frame), and so is the net's
@@ -25,6 +29,7 @@
 -- project folder.
 local UpdraftEdge = require("./UpdraftEdge")
 local UpdraftRing = require("./UpdraftRing")
+local UpdraftStand = require("./UpdraftStand")
 
 local UpdraftRules = {}
 
@@ -44,6 +49,9 @@ UpdraftRules.Kind = table.freeze({ Band = "Band", Net = "Net", Direct = "Direct"
 UpdraftRules.Owner = table.freeze({ Building = "OwnerBuilding", Park = "OwnerPark" })
 -- the park's edges' names: this then the edge's place in the page's EDGES (ParkEdge1, ParkEdge2)
 UpdraftRules.ParkEdge = "ParkEdge"
+-- the stand boxes' edges' names: this, the stand's place in its list, then UpdraftStand.Face and the face's number
+-- (Stand1Face1)
+UpdraftRules.StandEdge = "Stand"
 UpdraftRules.Axis = table.freeze({ X = "x", Y = "y" })
 -- an edge's published child Configurations by kind, in their CHILD field (UpdraftRules.fromConfig): a spared box,
 -- its Configuration named its kind and its number
@@ -57,9 +65,13 @@ UpdraftRules.Verdict = table.freeze({
 	NotSetDown = "NotSetDown", -- no scan saw the body on a set-down row within NetLatency: refused
 })
 local KIND, OWNER, AXIS = UpdraftRules.Kind, UpdraftRules.Owner, UpdraftRules.Axis
+-- the order in which a stand box takes its owner among those whose edges it meets (UpdraftStand.join)
+UpdraftRules.StandOwners = table.freeze({ OWNER.Building, OWNER.Park })
 
 export type Edge = UpdraftEdge.Edge
 export type Spared = UpdraftEdge.Spared
+export type Stand = UpdraftStand.Stand
+export type StandReport = UpdraftStand.Report
 -- a root's place, and a height, in each owner's plan terms (UpdraftRules.Owner key -> { x, y, z }, -> a plan z)
 export type Places = { [string]: { number } }
 export type Heights = { [string]: number }
@@ -83,9 +95,10 @@ export type Gust = { rise: number, total: number, fade: number }
 -- client's pending Direct request
 export type Announcements = { busyUntil: number, outAt: number?, rowAt: number?, requested: number? }
 
--- the published fields of an edge, by type (a hub's cx and cy absent where it has none), and of each spared box
--- (UpdraftRules.fromConfig)
+-- the published fields of an edge, by type (a hub's cx and cy absent where it has none, stand absent but on a stand
+-- box's face), and of each spared box (its ux and uy absent where it lies along plan x and y) (UpdraftRules.fromConfig)
 UpdraftRules.STRINGS = { "name", "owner" }
+UpdraftRules.FLAGS = { "stand" }
 UpdraftRules.NUMBERS = {
 	"x",
 	"y",
@@ -109,6 +122,8 @@ UpdraftRules.NUMBERS = {
 	"cy",
 }
 UpdraftRules.SPARED = { "x0", "y0", "z0", "x1", "y1", "z1" }
+-- a spared box's axis, published only where it has one (a stand box's footprint)
+UpdraftRules.SPARED_AXIS = { "ux", "uy" }
 
 -- SKY GATE's park's fall edges, from its page (park-local terms): one per EDGES entry, along its axis (the page's x or
 -- y), its line (the guard's centre line) a plan y or x, its outward side and open span the page's; its floor the
@@ -158,15 +173,37 @@ function UpdraftRules.parkEdges(park: Park, detail: PlanData): { Edge }
 	return list
 end
 
--- The fall edges: detail = Kit.Detail, park = SKY GATE's park page (nil without one), K = Kit.Updraft. SKY GATE's
--- park's open edges (UpdraftRules.parkEdges), in the park's own frame, then GUST's ring (UpdraftRing.edges on K.Ring,
--- owner the Building, in plate terms).
-function UpdraftRules.edges(detail: PlanData, park: Park?, K: Tuning): { Edge }
+-- The fall edges: detail = Kit.Detail, park = SKY GATE's park page (nil without one), K = Kit.Updraft, stands the
+-- stand boxes (each in every owner's terms; nil or empty for none). SKY GATE's park's open edges
+-- (UpdraftRules.parkEdges), in the park's own frame, then GUST's ring (UpdraftRing.edges on K.Ring, owner the
+-- Building, in plate terms), then the stands' faces (UpdraftStand.join, which first joins each stand to the Spared
+-- lists of the edges it meets, its owner by StandOwners). Returns the edges and the stands' report (the boxes left
+-- out, and those that met more than one owner), for the caller to warn.
+function UpdraftRules.edges(detail: PlanData, park: Park?, K: Tuning, stands: { Stand }?): ({ Edge }, StandReport)
 	local list: { Edge } = if park ~= nil then UpdraftRules.parkEdges(park, detail) else {}
 	for _, e in UpdraftRing.edges(K.Ring, OWNER.Building) do
 		table.insert(list, e)
 	end
-	return list
+	local faces, report = UpdraftStand.join(list, stands or {}, K, UpdraftRules.StandEdge, UpdraftRules.StandOwners)
+	for _, e in faces do
+		table.insert(list, e)
+	end
+	return list, report
+end
+
+-- Whether a player seated on a seat with seatTags (its CollectionService tags; nil when not seated) is exempt from
+-- the updraft: never caught, carried, netted or set down, at any edge. exemptTags = Kit.Updraft.ExemptSeatTags (a sky
+-- car's seats: the car flies out past the guards).
+function UpdraftRules.exempt(seatTags: { string }?, exemptTags: { string }): boolean
+	if seatTags == nil then
+		return false
+	end
+	for _, tag in seatTags do
+		if table.find(exemptTags, tag) ~= nil then
+			return true
+		end
+	end
+	return false
 end
 
 -- An edge from `get`, which reads its published fields by name (an attribute reader of its Configuration), and
@@ -180,6 +217,9 @@ function UpdraftRules.fromConfig(get: (string) -> any, children: { (string) -> a
 	for _, k in UpdraftRules.NUMBERS do
 		e[k] = get(k)
 	end
+	for _, k in UpdraftRules.FLAGS do
+		e[k] = get(k)
+	end
 	for _, cget in children do
 		local kind = cget(UpdraftRules.CHILD)
 		if kind ~= UpdraftRules.Child.Spared then
@@ -189,10 +229,17 @@ function UpdraftRules.fromConfig(get: (string) -> any, children: { (string) -> a
 		for _, k in UpdraftRules.SPARED do
 			q[k] = cget(k)
 		end
+		for _, k in UpdraftRules.SPARED_AXIS do
+			q[k] = cget(k)
+		end
 		table.insert(e.spared, q)
 	end
 	return e :: Edge
 end
+
+-- a stand box in one owner's plan terms, from its centre, its three axes (plan vectors) and its size along each
+-- (UpdraftStand.box), for the server to build UpdraftRules.edges' stands
+UpdraftRules.standBox = UpdraftStand.box
 
 -- an edge's frame (UpdraftEdge's)
 UpdraftRules.toLocal = UpdraftEdge.toLocal
@@ -223,9 +270,15 @@ function UpdraftRules.catches(e: Edge, p: { number }): boolean
 	return UpdraftEdge.catches(e, p[1], p[2], p[3])
 end
 
+-- Whether edge e of edges may catch a root at p: UpdraftRules.catches, and for a stand box's face only where its
+-- owner's other edges have the root outside their guards (UpdraftStand.outside)
+local function takes(edges: { Edge }, e: Edge, p: { number }): boolean
+	return UpdraftRules.catches(e, p) and (e.stand ~= true or UpdraftStand.outside(edges, e.owner, p[1], p[2]))
+end
+
 -- The zone a root at `at` (its place in each owner's terms), standing rootUp over its feet, is in, of the live edges
 -- (an edge whose `live` is false is skipped; each reads the place and netBottom in its owner's terms; a root the edge
--- doesn't catch, UpdraftRules.catches, is never in its zones), or nil:
+-- doesn't take, UpdraftRules.catches and a stand face's outside rule, is never in its zones), or nil:
 --   Band: past the guard's outer face by BodyHalf, out to BandOut, along the span and BandSide past its ends, from
 --         NetDepth under the floor up to the edge's ceil;
 --   Net:  as far out as NetOut, along the span and NetOut past its ends, from NetDepth under the floor down to where
@@ -241,7 +294,7 @@ function UpdraftRules.zoneOf(edges: { Edge }, K: Tuning, at: Places, netBottom: 
 		end
 		local p = at[e.owner]
 		local z = p[3]
-		if not UpdraftRules.catches(e, p) then
+		if not takes(edges, e, p) then
 			continue
 		end
 		local a, o, h = UpdraftEdge.toLocal(e, p[1], p[2], z)
@@ -436,7 +489,7 @@ end
 -- Whether a root at `at` (its place in each owner's terms), standing rootUp over its feet, is out past a live edge's
 -- guard (each edge in its owner's terms, netBottom too), with its feet over netBottom and at most at the edge's ceil:
 -- past its outer face by BodyHalf, out to NetOut and along its span NetOut past its ends (the band, the net and the
--- open air beside the band between them), where the edge catches it (UpdraftRules.catches).
+-- open air beside the band between them), where the edge takes it (as UpdraftRules.zoneOf).
 function UpdraftRules.pastGuard(edges: { Edge }, K: Tuning, at: Places, netBottom: Heights, rootUp: number): boolean
 	for _, e in edges do
 		if e.live == false then
@@ -453,7 +506,7 @@ function UpdraftRules.pastGuard(edges: { Edge }, K: Tuning, at: Places, netBotto
 			and a >= e.a0 - K.NetOut
 			and a <= e.a1 + K.NetOut
 			and z <= e.ceil
-			and UpdraftRules.catches(e, p)
+			and takes(edges, e, p)
 		if past then
 			return true
 		end

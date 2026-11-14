@@ -33,17 +33,20 @@ use crate::game::ground::{Ground, Inputs as GroundInputs, SKY_GARDEN, StoreyRule
 use crate::game::hall::detail::HallDetailValues;
 use crate::game::hall::{HallInputs, hall as build_hall};
 use crate::game::junction::{JunctionInputs, Switch, junction};
+use crate::game::park::guards::{gate_split, gated};
 use crate::game::park::lobby::names::name::ZONE;
 use crate::game::park::{ParkOut, ParkValues, lobby_element, park, park_boxes};
 use crate::game::planting::planting_against;
 use crate::game::rooms::rooms;
 use crate::game::seal::{SealBlock, seal};
 use crate::game::show::{ShowKit, ShowOut, ShowRole, show_sampled};
+use crate::game::skycar::values::Values as SkyCarValues;
+use crate::game::skycar::{BaysInputs, BaysOut, bays as build_bays, park_gate};
 use crate::game::{DetailInputs, GameLight, GameOut, GameRow, GameSign, detail_pass};
 use crate::keep::Junction;
 use crate::lower::{Coplanar, Lowered, MapReport, PartRow, Placement, lower_switched};
 use crate::names::{ElementId, ElementPart, Mat, StudyTower};
-use crate::page::hooks::Hook;
+use crate::page::hooks::{Hook, SeatRow, TabletPlaceHook};
 use crate::page::park_plan::ParkPlan;
 use crate::run::error::{Result, RunError};
 use crate::run::floors::merge_ground;
@@ -55,6 +58,7 @@ use crate::run::stage1::Built;
 use crate::study::ceiling::ceiling_art;
 use crate::study::rooms::RoomGrid;
 use crate::study::{PieceTag, Tower};
+use seoul_core::rows::cframe;
 
 /// One part's show data: the row it is in its element's rows, its run's id (ShowDomain) and its sample (ShowSample).
 #[derive(Clone, Debug, PartialEq)]
@@ -147,6 +151,11 @@ pub struct Stage2<'a> {
     /// The hall's fine detail's Kit values (`game::hall::detail::HallDetailValues`), read with the hall and the
     /// glazing on; `None` otherwise, when no hall is built.
     pub hall_detail: Option<HallDetailValues>,
+    /// The sky car's switch (`game::skycar::BAYS`), read once by the run: the bays and the changes they key in the
+    /// hall and the park.
+    pub bays: Switch,
+    /// The names the bays' runtime finds them by (`game::skycar::values`), read with the switch on.
+    pub skycar: Option<&'a SkyCarValues>,
     /// The building's plate, the junction's keep-out under the move (`keep::plate`); `None` with the switch off.
     pub plate: Option<&'a Junction>,
     /// The park's runtime hooks' values (`run::park_runtime`); `None` with their switch off.
@@ -242,6 +251,8 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     let shown = show_sampled(t, &t.prims, place, &show_kit)?;
     map.assign_runs(&shown)?;
     let element_of = |tag: &PieceTag| map.element_of(tag);
+    // The sky car's gate in the park's guard (`game::skycar::park_gate`), with its switch on.
+    let gate = park_gate(inputs.bays)?;
     let parked = park_of(t, place, inputs.park)?;
     let core = parked.as_ref().map_or(&[][..], |p| &p.replaced[..]);
     // The ground level first: the lowering cuts the glass at its stops' doors.
@@ -281,6 +292,14 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             })
             .collect();
         out.rows.insert(id, rows);
+    }
+    // The sky car's gate parts the park's guard toward GUST where its lowered rows lie. It stays ahead of the park,
+    // planting and detail merges: garden_fit's guard posts carry the gated glass's tag, so a later split would part them.
+    if let Some(g) = &gate {
+        let gated = gated(&park_boxes(t), g);
+        for rows in out.rows.values_mut() {
+            gate_split(rows, &gated, place, g, inputs.coplanar.set)?;
+        }
     }
     let room_of = |tag: &PieceTag, side: usize| map.rooms(tag, side);
     let lowered_parts: Vec<&PartRow> = out.rows.values().flatten().map(|r| &r.part).collect();
@@ -399,6 +418,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             coplanar: inputs.coplanar,
             seat_t: inputs.park.seat_t,
             detail,
+            bays: inputs.bays,
         })?;
         out.merge(hall_rows);
     }
@@ -412,6 +432,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             fixed: &fixed,
             stops: &ground.stops,
             coplanar: inputs.coplanar,
+            gate,
         };
         detail_pass(&inputs)?
     };
@@ -433,6 +454,20 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     if let Some(rt) = inputs.park_runtime {
         park_hooks::add(&mut hooks, park_hooks::tablet_place(t, place, &mut out, &rt.tablet)?);
     }
+    // The sky car's bay (`game::skycar`), in its own elements, placed against every row made so far.
+    let bays_out = {
+        let fixed: Vec<&PartRow> = out.rows.values().flatten().map(|r| &r.part).collect();
+        build_bays(&BaysInputs {
+            bays: inputs.bays,
+            t,
+            tower,
+            place,
+            fixed: &fixed,
+            coplanar: inputs.coplanar,
+            values: inputs.skycar,
+        })?
+    };
+    skycar_hooks(bays_out, &mut out, &mut hooks)?;
     lifts.sort_by(|a, b| a.z.total_cmp(&b.z).then_with(|| a.floor.cmp(&b.floor)));
     let mut elements: BTreeMap<ElementId, ElementGame> = BTreeMap::new();
     for (id, rows) in out.rows {
@@ -460,6 +495,44 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         intrusions,
         joint,
     })
+}
+
+/// The bays' rows merged into `out` (their elements are their own) and their marks and tablet place as hooks: each
+/// element's [`Hook::Marks`], and the bar's [`Hook::TabletPlace`] at the page's tablet on the counter, its tablet the
+/// page's own (the runtime builds none), its seats the stools.
+fn skycar_hooks(bays: BaysOut, out: &mut GameOut, hooks: &mut BTreeMap<ElementId, Vec<Hook>>) -> Result<()> {
+    let BaysOut {
+        out: rows,
+        marks,
+        tablet,
+    } = bays;
+    if rows.rows.keys().any(|id| out.rows.contains_key(id)) {
+        return Err(RunError::Value("a bay's element is another package's".to_owned()));
+    }
+    out.merge(rows);
+    for (id, m) in marks {
+        hooks.entry(id).or_default().push(Hook::Marks(Box::new(m)));
+    }
+    if let Some((id, t)) = tablet {
+        let table = out
+            .rows
+            .get(&id)
+            .and_then(|rows| rows.get(t.table))
+            .ok_or_else(|| RunError::Value(format!("{id}: the bar's tablet place has no counter")))?;
+        let offset = park_hooks::foot_offset(table, t.out, t.inset)?;
+        let seats = t.seats.into_iter().map(|(row, name)| SeatRow { row, name }).collect();
+        let hook = TabletPlaceHook {
+            table: t.table,
+            offset: cframe("tablet_place", offset)?,
+            place: t.place,
+            key: t.key,
+            title: t.title,
+            tablet: false,
+            seats,
+        };
+        hooks.entry(id).or_default().push(Hook::TabletPlace(Box::new(hook)));
+    }
+    Ok(())
 }
 
 /// The ground level's recorded intrusions, each with the element holding its row (as [`merge_ground`] placed it,

@@ -35,6 +35,7 @@ struct Lens {
     parts: usize,
     attachments: usize,
     tablet_places: usize,
+    lights: usize,
 }
 
 impl Numbering {
@@ -94,6 +95,7 @@ impl Numbering {
                 parts: e.parts.len(),
                 attachments: e.rows(RowKey::Attachments).len(),
                 tablet_places: e.rows(RowKey::TabletPlaces).len(),
+                lights: e.rows(RowKey::Lights).len(),
             });
         }
         Ok(n)
@@ -153,6 +155,7 @@ impl Numbering {
             Target::Part => (self.parts[at], lens.parts),
             Target::Attachment => (self.rows[&RowKey::Attachments][at], lens.attachments),
             Target::TabletPlace => (self.rows[&RowKey::TabletPlaces][at], lens.tablet_places),
+            Target::Light => (self.rows[&RowKey::Lights][at], lens.lights),
         };
         if i == 0 || usize::try_from(i).map_or(true, |i| i > len) {
             return Err(bad_ref(

@@ -1,0 +1,552 @@
+--!strict
+-- One sky car's motion and moving parts on each client (brief 68 items 54-59; docs/detail-notes/68/runtime.md "The cars"
+-- and "The path"). The car's attributes (SkyCarNames.Attr, written by the server) are followed as they change. Each frame
+-- (SkyCarClient's render step, before the camera's) the car is posed and its parts set:
+--   - flying (State Flying or Returning with a flight): Root pivoted to SkyCarPath.pose of the plan made once per
+--     flight from From, To, FromClimb, ToClimb, Start and RestAt's look (the start heading: the server plans from the
+--     same CFrame it writes there), at workspace:GetServerTimeNow() - Start;
+--   - otherwise: Root pivoted to RestAt raised by SkyCarPose's hover, facing RestAt's flat look. Without RestAt the car
+--     stays where the server put it, warned once;
+--   - the car's one SkyCarPose Levels (settled when first seen, then step) applied to the car's names
+--     (SkyCarNames.Part). Each rig (a Model, a child of the car, carrying SkyCarNames.Attr.Rig* in Root's frame) has
+--     its parts moved from their built pose: each door turned about its RigPoint and RigAxis by doorOpen times its RigOpenDeg,
+--     each pod by its signed swivels[i] times its RigRangeDeg, and each leg slid along its RigAxis by legsUp times its
+--     RigTravel (level 0 is the built pose: the doors shut, the legs down, the pods straight down), each by
+--     SkyCarNames' sign rule as the attributes give it. Each door's gas struts (Part.Doors[i].Struts, outside the rig)
+--     run from StrutFrom to StrutTo turned with the door (SkyCarRig): re-aimed and re-sized (length along X) only when
+--     the door's level differs from the one they were last aimed at (at track, and each frame the door moves), and
+--     otherwise held at that pose relative to Root (written only if something moved them, as a rig's parts are). Each seat's Belt
+--     and Buckle fade with belts[i] (the recipes give a belt no rig: it shows buckled and hides unbuckled), each pod's
+--     Glow with the glow and Part.Cruise[i]'s Glow with thrust[i]: level 1 is its built look (transparency
+--     1 - level * (1 - built), its Light at level times its built brightness). The pad being landed on at padGlow:
+--     chosen in the descent (SkyCarPadLights.nearest To, taken only when its lights' centre is nearer To than From, so
+--     lights not yet streamed in never light the pad the car left; tried each frame of the descent until one is taken),
+--     and let go once the glow is back at 0 after the descent, so a later car landing there has it alone.
+--   - Start may lie ahead of the server clock (the server waits for the parked car to settle at HoverLow): until then
+--     the car keeps its rest pose, with no motion.
+-- A part a frame would leave where it is is not written. The per-car records, the Look and the Levels are made once,
+-- so the frame's own work allocates no tables; SkyCarPath.pose returns its Pose and Motion records per call (the pure
+-- path's API). A part or rig that is missing (the car's build lacks it), or a rig lacking its attributes, is left out,
+-- warned once per car.
+--   SkyCarMotion.track(model, cfg, lights, now) -> Car?   nil (warned) for a car with no Root
+--   SkyCarMotion.step(car, now)                            the frame's pose and parts; now is the server clock
+--   car.cframe: CFrame       Root's pose this frame (the camera's car frame)
+--   car.levels               the frame's SkyCarPose.Levels (the sound's levels)
+--   car.look.state           the car's state
+--   SkyCarMotion.arrivesAt(car) -> number?                the server clock this flight touches down at: its Start
+--                                                          plus its plan's duration (SkyCarPath.duration), both from
+--                                                          the car's attributes; nil while it has no flight
+--   SkyCarMotion.destroy(car)                              its connections ended; its pad light back at rest
+-- Types: Car.
+-- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarMotion. Mirror of
+-- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarMotion.luau.
+local Scope = require("../DalbitShared/Scope")
+local SkyCarNames = require("./SkyCarNames")
+local SkyCarPadLights = require("./SkyCarPadLights")
+local SkyCarPath = require("./SkyCarPath")
+local SkyCarPose = require("./SkyCarPose")
+local SkyCarRig = require("./SkyCarRig")
+local SkyCarTypes = require("./SkyCarTypes")
+local SkyCarVec = require("./SkyCarVec")
+
+type Config = SkyCarTypes.Config
+type CarState = SkyCarTypes.CarState
+type Pad = SkyCarTypes.Pad
+
+-- a part a level fades: its built Transparency at level 1, unseen at 0; its Light's brightness with it
+type Fade = { part: BasePart, built: number, light: Light?, bright: number }
+-- a rig: its Model's parts, each with its CFrame in Root's frame as built; per level it turns about point and axis by
+-- range degrees (a hinge or a swivel: turns) or slides along axis by range studs. Each part is placed itself, so no
+-- Model pivot is relied on
+type RigPart = { part: BasePart, rel: CFrame }
+-- a door's gas strut: its part, its two ends in Root's frame (to at the door's level 0), its built thickness, and its
+-- pose relative to Root at the door level it was last aimed at (nil: not yet aimed)
+type Strut = { part: BasePart, from: Vector3, to: Vector3, built: Vector3, rel: CFrame, aimed: number? }
+type Rig = { parts: { RigPart }, point: Vector3, axis: Vector3, range: number, turns: boolean, struts: { Strut } }
+
+export type Car = {
+	model: Model,
+	root: BasePart,
+	cfg: Config,
+	lights: SkyCarPadLights.Lights,
+	-- ends its connections: a closure over its Scope, so no Scope type crosses a module's API
+	clean: () -> (),
+	seats: { [number]: Seat },
+	belts: { [number]: { Fade } },
+	doors: { Rig },
+	legs: { Rig },
+	pods: { [number]: Rig },
+	podGlows: { Fade },
+	cruiseGlows: { [number]: Fade },
+	look: SkyCarPose.Look,
+	levels: SkyCarPose.Levels,
+	plan: SkyCarPath.Plan?,
+	start: number,
+	rest: CFrame?,
+	cframe: CFrame,
+	pad: SkyCarPadLights.Group?,
+	-- this flight's touchdown points, and whether its landing pad's lights are chosen
+	landFrom: Vector3?,
+	landTo: Vector3?,
+	padChosen: boolean,
+	warned: { [string]: boolean },
+}
+
+local MODULE = "SkyCarMotion"
+local ATTR, PART, CLASS, STATE = SkyCarNames.Attr, SkyCarNames.Part, SkyCarNames.Class, SkyCarNames.State
+local OCCUPANT = "Occupant" -- the Seat property followed
+-- the car states that fly a path
+local FLIES: { [string]: boolean } = { [STATE.Flying] = true, [STATE.Returning] = true }
+local KNOWN: { [string]: CarState } = {
+	[STATE.Docked] = STATE.Docked,
+	[STATE.Boarding] = STATE.Boarding,
+	[STATE.Holding] = STATE.Holding,
+	[STATE.Flying] = STATE.Flying,
+	[STATE.Landed] = STATE.Landed,
+	[STATE.Returning] = STATE.Returning,
+}
+
+local SkyCarMotion = {}
+
+local function warnOnce(car: Car, what: string)
+	if not car.warned[what] then
+		car.warned[what] = true
+		warn(MODULE .. ": " .. car.model:GetFullName() .. " " .. what)
+	end
+end
+
+-- a piece by its whole Name, anywhere in the car (SkyCarNames.Part: every Name is unique in a car)
+local function find(model: Model, name: string): Instance?
+	return model:FindFirstChild(name, true)
+end
+
+local function cframeAttr(inst: Instance, name: string): CFrame?
+	local v = inst:GetAttribute(name)
+	return if typeof(v) == "CFrame" then v else nil
+end
+
+local function numberAttr(inst: Instance, name: string): number?
+	local v = inst:GetAttribute(name)
+	return if type(v) == "number" then v else nil
+end
+
+local function vectorAttr(inst: Instance, name: string): Vector3?
+	local v = inst:GetAttribute(name)
+	return if typeof(v) == "Vector3" then v else nil
+end
+
+-- the fade of the part named name, or nil (warned) where the car lacks it
+local function fadeOf(car: Car, name: string): Fade?
+	local part = find(car.model, name)
+	if part == nil or not part:IsA(CLASS.BasePart) then
+		warnOnce(car, "has no " .. name)
+		return nil
+	end
+	local p = part :: BasePart
+	local light = p:FindFirstChildWhichIsA(CLASS.Light) :: Light?
+	return { part = p, built = p.Transparency, light = light, bright = if light ~= nil then light.Brightness else 0 }
+end
+
+-- the rig named name with its range in rangeAttr, or nil (warned) where the car lacks it or its attributes
+local function rigOf(car: Car, name: string, rangeAttr: string, turns: boolean): Rig?
+	local inst = car.model:FindFirstChild(name)
+	if inst == nil or not inst:IsA(CLASS.Model) then
+		warnOnce(car, "has no " .. name .. " rig; it does not move")
+		return nil
+	end
+	local model = inst :: Model
+	local axis, range = vectorAttr(model, ATTR.RigAxis), numberAttr(model, rangeAttr)
+	local point = if turns then vectorAttr(model, ATTR.RigPoint) else Vector3.zero
+	if axis == nil or axis.Magnitude < SkyCarVec.TINY or point == nil or range == nil then
+		local wants = ATTR.RigAxis .. ", " .. rangeAttr .. (if turns then " and " .. ATTR.RigPoint else "")
+		warnOnce(car, "has a " .. name .. " rig without its " .. wants .. "; it does not move")
+		return nil
+	end
+	local parts: { RigPart } = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA(CLASS.BasePart) then
+			local part = d :: BasePart
+			table.insert(parts, { part = part, rel = car.root.CFrame:ToObjectSpace(part:GetPivot()) })
+		end
+	end
+	return {
+		parts = parts,
+		point = point,
+		axis = axis.Unit,
+		range = range,
+		turns = turns,
+		struts = {},
+	}
+end
+
+-- the door's gas struts named, each with its two ends, or left out (warned) where the car lacks one or its ends
+local function readStruts(car: Car, door: Rig, names: { string })
+	for _, name in names do
+		local inst = find(car.model, name)
+		local from = if inst ~= nil then vectorAttr(inst, ATTR.StrutFrom) else nil
+		local to = if inst ~= nil then vectorAttr(inst, ATTR.StrutTo) else nil
+		if inst == nil or not inst:IsA(CLASS.BasePart) or from == nil or to == nil then
+			warnOnce(
+				car,
+				"has no " .. name .. " with its " .. ATTR.StrutFrom .. " and " .. ATTR.StrutTo .. "; it stays"
+			)
+			continue
+		end
+		local part = inst :: BasePart
+		table.insert(door.struts, { part = part, from = from, to = to, built = part.Size, rel = CFrame.identity })
+	end
+end
+
+local function readParts(car: Car)
+	for i, names in PART.Seats do
+		local seat = find(car.model, names.name)
+		if seat ~= nil and seat:IsA(CLASS.Seat) then
+			car.seats[i] = seat :: Seat
+		else
+			warnOnce(car, "has no " .. names.name)
+		end
+		local fades: { Fade } = {}
+		for _, name in { names.Belt, names.Buckle } do
+			local fade = fadeOf(car, name)
+			if fade ~= nil then
+				table.insert(fades, fade)
+			end
+		end
+		car.belts[i] = fades
+	end
+	for _, names in PART.Doors do
+		local door = rigOf(car, names.name, ATTR.RigOpenDeg, true)
+		if door ~= nil then
+			readStruts(car, door, names.Struts)
+			table.insert(car.doors, door)
+		end
+	end
+	for _, names in PART.Legs do
+		local leg = rigOf(car, names.name, ATTR.RigTravel, false)
+		if leg ~= nil then
+			table.insert(car.legs, leg)
+		end
+	end
+	for i, names in PART.Pods do
+		local pod = rigOf(car, names.name, ATTR.RigRangeDeg, true)
+		if pod ~= nil then
+			car.pods[i] = pod
+		end
+		car.look.axes[i] = if pod ~= nil
+			then SkyCarVec.new(pod.axis.X, pod.axis.Y, pod.axis.Z)
+			else SkyCarVec.new(0, 0, 0)
+		car.look.ranges[i] = if pod ~= nil then pod.range else 0
+		local glow = fadeOf(car, names.Glow)
+		if glow ~= nil then
+			table.insert(car.podGlows, glow)
+		end
+	end
+	for i, names in PART.Cruise do
+		local glow = fadeOf(car, names.Glow)
+		if glow ~= nil then
+			car.cruiseGlows[i] = glow
+		end
+	end
+end
+
+-- a pad record for SkyCarPath from a flight attribute's CFrame (its touchdown point and out direction) and climb
+local function padOf(id: string, cf: CFrame, climb: number): Pad
+	local p, look = cf.Position, cf.LookVector
+	return {
+		id = id,
+		bay = "",
+		bayName = "",
+		role = "",
+		pos = SkyCarVec.new(p.X, p.Y, p.Z),
+		out = SkyCarVec.new(look.X, look.Y, look.Z),
+		climb = climb,
+	}
+end
+
+-- the flight's plan, made once per Start; nil while the car does not fly or its flight attributes are incomplete
+local function replan(car: Car)
+	car.plan = nil
+	local model = car.model
+	if not FLIES[car.look.state] then
+		return
+	end
+	local from, to = cframeAttr(model, ATTR.From), cframeAttr(model, ATTR.To)
+	local fromClimb, toClimb = numberAttr(model, ATTR.FromClimb), numberAttr(model, ATTR.ToClimb)
+	local start, rest = numberAttr(model, ATTR.Start), cframeAttr(model, ATTR.RestAt)
+	if from == nil or to == nil or fromClimb == nil or toClimb == nil or start == nil or rest == nil then
+		warnOnce(car, "flies with its flight attributes incomplete; it stays put")
+		return
+	end
+	local fromPad, toPad = padOf(ATTR.From, from, fromClimb), padOf(ATTR.To, to, toClimb)
+	local startLook = SkyCarVec.new(rest.LookVector.X, rest.LookVector.Y, rest.LookVector.Z)
+	local ok, res = pcall(SkyCarPath.plan, fromPad, toPad, car.cfg, startLook)
+	if not ok then
+		warnOnce(car, "has a flight SkyCarPath refuses (" .. tostring(res) .. "); it stays put")
+		return
+	end
+	car.plan, car.start = res :: SkyCarPath.Plan, start
+	car.landFrom, car.landTo, car.padChosen = from.Position, to.Position, false
+end
+
+local function readState(car: Car)
+	local v = car.model:GetAttribute(ATTR.State)
+	local state: CarState? = if type(v) == "string" then KNOWN[v] else nil
+	if state == nil then
+		warnOnce(car, "has no known " .. ATTR.State .. " (" .. tostring(v) .. "); it keeps " .. car.look.state)
+		return
+	end
+	car.look.state = state
+end
+
+local function onAttribute(car: Car, name: string)
+	if name == ATTR.State or name == ATTR.Start then
+		if name == ATTR.State then
+			readState(car)
+		end
+		replan(car)
+	elseif name == ATTR.RestAt then
+		car.rest = cframeAttr(car.model, ATTR.RestAt)
+	elseif name == ATTR.Near then
+		car.look.near = car.model:GetAttribute(ATTR.Near) == true
+	end
+end
+
+local function followSeats(car: Car, scope: Scope.Scope)
+	for i, seat in car.seats do
+		local function sat()
+			car.look.seated[i] = if seat.Occupant ~= nil then workspace:GetServerTimeNow() else nil
+		end
+		scope:add(seat:GetPropertyChangedSignal(OCCUPANT):Connect(sat))
+		sat()
+	end
+end
+
+function SkyCarMotion.track(model: Model, cfg: Config, lights: SkyCarPadLights.Lights, now: number): Car?
+	local root = model.PrimaryPart
+	if root == nil then
+		warn(MODULE .. ": " .. model:GetFullName() .. " has no " .. PART.Root .. " (PrimaryPart); it is left out")
+		return nil
+	end
+	local look: SkyCarPose.Look = {
+		state = STATE.Docked,
+		motion = nil,
+		seated = {},
+		near = model:GetAttribute(ATTR.Near) == true,
+		axes = {},
+		ranges = {},
+		now = now,
+	}
+	local scope = Scope.new()
+	local car: Car = {
+		model = model,
+		root = root,
+		cfg = cfg,
+		lights = lights,
+		clean = function()
+			scope:clean()
+		end,
+		seats = {},
+		belts = {},
+		doors = {},
+		legs = {},
+		pods = {},
+		podGlows = {},
+		cruiseGlows = {},
+		look = look,
+		levels = SkyCarPose.settled(look, cfg),
+		plan = nil,
+		start = 0,
+		rest = cframeAttr(model, ATTR.RestAt),
+		cframe = root.CFrame,
+		pad = nil,
+		landFrom = nil,
+		landTo = nil,
+		padChosen = false,
+		warned = {},
+	}
+	readParts(car)
+	readState(car)
+	replan(car)
+	followSeats(car, scope)
+	-- settled again now the parts, state and seats are read
+	car.levels = SkyCarPose.settled(look, cfg)
+	scope:add(model.AttributeChanged:Connect(function(name: string)
+		onAttribute(car, name)
+	end))
+	return car
+end
+
+-- the place a frame leaves as it is: Roblox keeps a part's CFrame in single floats, so an unchanged pose reads back a
+-- hair off, far under any visible move (studs, and radians for the turn)
+local STILL = 1e-4
+-- a strut steeper than this (its direction's up part) takes the X axis, not up, to fix its turn about its length
+local STEEP = 0.99
+
+local function place(inst: PVInstance, cf: CFrame)
+	if not inst:GetPivot():FuzzyEq(cf, STILL) then
+		inst:PivotTo(cf)
+	end
+end
+
+local function setFade(fade: Fade, level: number)
+	local t = 1 - level * (1 - fade.built)
+	if math.abs(fade.part.Transparency - t) > STILL then
+		fade.part.Transparency = t
+	end
+	local light = fade.light
+	if light ~= nil and math.abs(light.Brightness - fade.bright * level) > STILL then
+		light.Brightness = fade.bright * level
+	end
+end
+
+-- a rig's parts at level, cf being Root's pose this frame
+local function placeRig(rig: Rig, cf: CFrame, level: number)
+	local move = if rig.turns
+		then CFrame.new(rig.point) * CFrame.fromAxisAngle(rig.axis, math.rad(level * rig.range)) * CFrame.new(
+			-rig.point
+		)
+		else CFrame.new(rig.axis * (level * rig.range))
+	local at = cf * move
+	for _, p in rig.parts do
+		place(p.part, at * p.rel)
+	end
+end
+
+-- a strut's pose relative to Root with its door at level: from its fixed end to its door end turned with the door,
+-- its length along X; its Size follows the length
+local function aim(strut: Strut, door: Rig, level: number)
+	local f, t, p, a = strut.from, strut.to, door.point, door.axis
+	local tx, ty, tz = SkyCarRig.turn(p.X, p.Y, p.Z, a.X, a.Y, a.Z, level * door.range, t.X, t.Y, t.Z)
+	local cx, cy, cz, ux, uy, uz, length = SkyCarRig.span(f.X, f.Y, f.Z, tx, ty, tz)
+	local along = Vector3.new(ux, uy, uz)
+	local ref = if math.abs(uy) < STEEP then Vector3.yAxis else Vector3.xAxis
+	local side = along:Cross(ref).Unit
+	strut.rel = CFrame.fromMatrix(Vector3.new(cx, cy, cz), along, side:Cross(along), side)
+	strut.aimed = level
+	local size = Vector3.new(length, strut.built.Y, strut.built.Z)
+	if not strut.part.Size:FuzzyEq(size, STILL) then
+		strut.part.Size = size
+	end
+end
+
+-- a door's struts at level, cf being Root's pose this frame: aimed again only when the level moved since
+local function placeStruts(door: Rig, cf: CFrame, level: number)
+	for _, strut in door.struts do
+		if strut.aimed ~= level then
+			aim(strut, door, level)
+		end
+		place(strut.part, cf * strut.rel)
+	end
+end
+
+-- Root's pose in flight this frame, and the look's motion; nil (no motion) while the car does not fly
+local function flightPose(car: Car, now: number): CFrame?
+	local plan = car.plan
+	if plan == nil or not FLIES[car.look.state] or now < car.start then
+		car.look.motion = nil
+		return nil
+	end
+	local p, motion = SkyCarPath.pose(plan, now - car.start)
+	car.look.motion = motion
+	local pos, look, up = p.pos, p.look, p.up
+	local back = Vector3.new(-look.x, -look.y, -look.z)
+	local upV = Vector3.new(up.x, up.y, up.z)
+	return CFrame.fromMatrix(Vector3.new(pos.x, pos.y, pos.z), upV:Cross(back), upV, back)
+end
+
+-- Root's pose parked: the rest pad's, raised by the hover
+local function restPose(car: Car): CFrame
+	local rest = car.rest
+	if rest == nil then
+		warnOnce(car, "has no " .. ATTR.RestAt .. "; it stays where the server put it")
+		return car.root.CFrame
+	end
+	local flat = Vector3.new(rest.LookVector.X, 0, rest.LookVector.Z)
+	local at = rest.Position + Vector3.yAxis * car.levels.hover
+	if flat.Magnitude < SkyCarVec.TINY then
+		return CFrame.new(at) * rest.Rotation
+	end
+	return CFrame.lookAt(at, at + flat)
+end
+
+local function applyParts(car: Car, cf: CFrame)
+	local levels = car.levels
+	for i, fades in car.belts do
+		for _, fade in fades do
+			setFade(fade, levels.belts[i])
+		end
+	end
+	for _, door in car.doors do
+		placeRig(door, cf, levels.doorOpen)
+		placeStruts(door, cf, levels.doorOpen)
+	end
+	for _, leg in car.legs do
+		placeRig(leg, cf, levels.legsUp)
+	end
+	for i, pod in car.pods do
+		placeRig(pod, cf, levels.swivels[i])
+	end
+	for _, glow in car.podGlows do
+		setFade(glow, levels.glow)
+	end
+	for i, glow in car.cruiseGlows do
+		setFade(glow, levels.thrust[i])
+	end
+end
+
+-- the landing pad's lights: chosen in the descent, at padGlow, let go once back at 0 after it
+local function updatePad(car: Car)
+	local motion = car.look.motion
+	local descending = motion ~= nil and motion.phase == SkyCarPath.Phase.Descent
+	local from, to = car.landFrom, car.landTo
+	if descending and not car.padChosen and from ~= nil and to ~= nil then
+		local group, centre = SkyCarPadLights.nearest(car.lights, to)
+		if group ~= nil and centre ~= nil and (centre - to).Magnitude < (centre - from).Magnitude then
+			local old = car.pad
+			if old ~= nil and old ~= group then
+				SkyCarPadLights.set(car.lights, old, 0)
+			end
+			car.pad, car.padChosen = group, true
+		end
+	end
+	local pad = car.pad
+	if pad == nil then
+		return
+	end
+	SkyCarPadLights.set(car.lights, pad, car.levels.padGlow)
+	if not descending and car.levels.padGlow == 0 then
+		car.pad = nil
+	end
+end
+
+function SkyCarMotion.step(car: Car, now: number)
+	local look = car.look
+	look.now = now
+	-- the flight's motion first, so the levels follow this frame's phase; the parked pose reads the stepped hover
+	local flight = flightPose(car, now)
+	SkyCarPose.step(car.levels, look, car.cfg)
+	local cf = if flight ~= nil then flight else restPose(car)
+	car.cframe = cf
+	-- the model's pivot is Root's CFrame with Root's pivot offset
+	place(car.model, cf * car.root.PivotOffset)
+	applyParts(car, cf)
+	updatePad(car)
+end
+
+function SkyCarMotion.arrivesAt(car: Car): number?
+	local plan = car.plan
+	if plan == nil or not FLIES[car.look.state] then
+		return nil
+	end
+	return car.start + SkyCarPath.duration(plan)
+end
+
+function SkyCarMotion.destroy(car: Car)
+	car.clean()
+	local pad = car.pad
+	if pad ~= nil then
+		SkyCarPadLights.set(car.lights, pad, 0)
+	end
+end
+
+return table.freeze(SkyCarMotion)

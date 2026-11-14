@@ -1,0 +1,939 @@
+<title>Sky Car Bays</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: a drawing sheet. One large stage carries the bay; the option, view and light controls sit above it, the schedule and questions below. */
+:root {
+  --bg: #eceef0; --fg: #1d2227; --muted: #5b646d; --line: #cfd4d9; --accent: #7a5c24; --on-accent: #ffffff; --panel: #e2e5e8;
+  --stage-day: #c3ccd3; --stage-night: #080b10; --rec: #2f6b45;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15181b; --fg: #e6e9ec; --muted: #98a2ab; --line: #343a41; --accent: #c9a465; --on-accent: #1c1508; --panel: #1d2125; --rec: #7fc79a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #15181b; --fg: #e6e9ec; --muted: #98a2ab; --line: #343a41; --accent: #c9a465; --on-accent: #1c1508; --panel: #1d2125; --rec: #7fc79a; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.5;
+  padding-block: 24px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.sheet { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+h1 { font-family: var(--display); font-weight: 600; font-size: 1.75rem; margin: 0; letter-spacing: -0.01em; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 1.125rem; margin: 0 0 8px; text-wrap: balance; }
+h3 { font-family: var(--display); font-weight: 600; font-size: 0.9375rem; margin: 0 0 6px; }
+p { margin: 0; }
+.sub { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+.ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ctl > span { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+.ctl button { font: 500 0.875rem var(--body); color: var(--fg); background: transparent; border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 13px; cursor: pointer; }
+.ctl button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.ctl button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stage { position: relative; background: var(--stage-day); border-radius: 6px; aspect-ratio: 16 / 9; max-width: 100%; overflow: hidden; cursor: grab; touch-action: pan-y; }
+.stage.night { background: var(--stage-night); }
+.stage:active { cursor: grabbing; }
+.stage canvas { display: block; width: 100%; height: 100%; }
+.readout { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline; }
+.readout b { font-family: var(--display); font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.readout span { color: var(--muted); font-size: 0.9375rem; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px 40px; }
+@media (max-width: 820px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.cols > div { min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+td, th { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+th { font-weight: 600; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td + td, th + th { padding-left: 14px; }
+tr.total td { font-weight: 600; border-bottom: 0; }
+.scroll { overflow-x: auto; }
+.scroll table { min-width: 560px; }
+ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 5px; font-size: 0.9375rem; }
+.rec { color: var(--rec); font-weight: 600; }
+.q { background: var(--panel); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.q ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; font-size: 0.9375rem; }
+.foot { color: var(--muted); font-size: 0.875rem; max-width: 90ch; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.8125rem; color: var(--muted); }
+.key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: baseline; }
+</style>
+<div class="sheet">
+  <header>
+    <h1>Sky Car Bays</h1>
+    <p class="sub">The two landing bays for brief 68, drawn part for part in Kit finishes: MOONLIGHT's lobby and deck on GUST's south face, and the Sky Garden deck at SKY GATE's park. Choose a site option for each bay. Drag to turn, scroll to zoom.</p>
+  </header>
+  <div class="bar">
+    <div class="ctl" role="group" aria-label="Bay"><span>Bay</span>
+      <button type="button" id="bay-ml" data-k="bay" data-v="ml">MOONLIGHT</button>
+      <button type="button" id="bay-sg" data-k="bay" data-v="sg">Sky Garden</button></div>
+    <div class="ctl" role="group" aria-label="Site option" id="opts-ml"><span>Pad set</span>
+      <button type="button" id="opt-a" data-k="mlopt" data-v="A">A, open sky (recommended)</button>
+      <button type="button" id="opt-u" data-k="mlopt" data-v="U">U, under the overhang</button>
+      <button type="button" id="opt-b" data-k="mlopt" data-v="B">B, to the east</button></div>
+    <div class="ctl" role="group" aria-label="Site option" id="opts-sg" hidden><span>Site</span>
+      <button type="button" id="opt-ledge" data-k="sgopt" data-v="ledge">Ledge deck (recommended)</button>
+      <button type="button" id="opt-face" data-k="sgopt" data-v="face">Bracketed deck past the face</button></div>
+  </div>
+  <div class="bar">
+    <div class="ctl" role="group" aria-label="View"><span>View</span>
+      <button type="button" id="view-quarter" data-k="view" data-v="quarter">Three-quarter</button>
+      <button type="button" id="view-plan" data-k="view" data-v="plan">Plan</button>
+      <button type="button" id="view-section" data-k="view" data-v="section">Section</button>
+      <button type="button" id="view-below" data-k="view" data-v="below">From below</button>
+      <button type="button" id="view-inside" data-k="view" data-v="inside">Inside the lobby</button></div>
+    <div class="ctl" role="group" aria-label="Light"><span>Light</span>
+      <button type="button" id="time-day" data-k="time" data-v="day">Day</button>
+      <button type="button" id="time-night" data-k="time" data-v="night">Night</button></div>
+    <div class="ctl" role="group" aria-label="Lobby height" id="hts"><span>Lobby</span>
+      <button type="button" id="h-36" data-k="h" data-v="36">36 tall</button>
+      <button type="button" id="h-48" data-k="h" data-v="48">48 tall</button></div>
+    <div class="ctl" role="group" aria-label="Labels"><span>Labels</span>
+      <button type="button" id="lab-on" data-k="lab" data-v="on">On</button>
+      <button type="button" id="lab-off" data-k="lab" data-v="off">Off</button></div>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="readout"><b id="count">0 parts</b><span id="what"></span></div>
+  <div class="key"><span><i style="background:#8fa2b3;opacity:.5"></i>Pale blue volumes are the towers overhead (existing, not counted)</span><span><i style="background:#c8433a"></i>Red is existing tower fabric the option cuts</span><span>The cars are stand-ins at the accepted Lens's size, with its four flank fairings and nozzles, not counted</span></div>
+
+  <div class="cols">
+    <div>
+      <h2>Part count for each bay and option</h2>
+      <div class="scroll"><table id="counts"></table></div>
+      <p class="foot" style="margin-top:8px">New parts only. A tapered member counts as two (a Block over a WedgePart); each brass ring is one union. The 48-tall lobby adds <span id="tall"></span> parts to any MOONLIGHT option. The south balcony's parts come out.</p>
+    </div>
+    <div>
+      <h2>The pad, sized from the Lens</h2>
+      <table>
+        <tr><td>Car</td><td class="n">27 long, 11 wide, 8.0 tall</td></tr>
+        <tr><td>Legs</td><td class="n">8.8 by 5.2 between centres, feet 1.5 across</td></tr>
+        <tr><td>Rest height</td><td class="n">belly 1.5 over the deck; door sill 4.2</td></tr>
+        <tr><td>Brass ring</td><td class="n">13.6 across, 0.6 wide: the four feet land inside it, the four nozzles outside it</td></tr>
+        <tr><td>Thruster plates</td><td class="n">four dark plates 3.4 across, one under each nozzle, 0.9 below its lip</td></tr>
+        <tr><td>Clear zone</td><td class="n">31 by 15: the car plus 2 all round, brass ticks at its corners</td></tr>
+        <tr><td>Edge lights</td><td class="n">16 warm lenses in brass bezels on a 21.6 circle, clear of the nozzles</td></tr>
+        <tr><td>Pad spacing</td><td class="n">30 between centres: 15 of clear deck between zones, on both door sides</td></tr>
+        <tr><td>Deck edge</td><td class="n">20 past each pad's centre</td></tr>
+        <tr><td>Flight envelope</td><td class="n">radius 14.6 (the survey used 12)</td></tr>
+      </table>
+      <p class="foot" style="margin-top:8px">The car's long axis lies along the pad's out-facing, so both long sides, where the two doors are, face clear deck. It can rest either way round. The arrival pad carries a second fine ring.</p>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div>
+      <h2>MOONLIGHT's bay: the three pad sets</h2>
+      <div class="scroll"><table>
+        <tr><th></th><th>A <span class="rec">recommended</span></th><th>U</th><th>B</th></tr>
+        <tr><td>Pads, J (x, z)</td><td>(129, 262) (159, 256) (189, 250)</td><td>(99, 226) (129, 226) (159, 226)</td><td>(170, 235) (200, 235) (230, 235)</td></tr>
+        <tr><td>Deck</td><td>100 by 96.4</td><td>100 by 60.4</td><td>100 by 69.4</td></tr>
+        <tr><td>Reach past GUST's face</td><td>119.5</td><td>83.5</td><td>92.5, and 72.7 east of the face's end</td></tr>
+        <tr><td>Overhead</td><td>Open sky over all three pads</td><td>Under block 3, 60 above the deck; Climb capped near 47</td><td>Open sky at pad 1 by the survey's line, which stops at x 190; pads 2 and 3 lie past it, unchecked</td></tr>
+        <tr><td>Answer 41, "from above"</td><td>Met</td><td>Not met; needs the user's word</td><td>Met</td></tr>
+        <tr><td>Roof post, J x 126.5</td><td>Passes through the deck in a titanium collar, 25.9 west of the deck door</td><td>The same</td><td>Stands free outside the lobby glass, cleated to the lobby's edge beam</td></tr>
+        <tr><td>Brackets</td><td>Three off GUST's mullions, four wing brackets east</td><td>Four off GUST's mullions</td><td>One off a mullion, one off the x 186.75 post, eight wings: 62.7 of sideways cantilever</td></tr>
+      </table></div>
+      <p class="foot" style="margin-top:8px">Sets A and B sit further out than the survey drew them (A by 6, B by 3) because the Lens's envelope is 14.6, not 12. The lobby is the same in every option: x 80.6 to 177.3, three of GUST's bays, with its deck door 32.2 east of the bridge door so the walk between them clears the post.</p>
+    </div>
+    <div>
+      <h2>The Sky Garden bay: the two sites</h2>
+      <div class="scroll"><table>
+        <tr><th></th><th>Ledge deck <span class="rec">recommended</span></th><th>Bracketed deck past the face</th></tr>
+        <tr><td>Pads, study (x, z)</td><td>(20, 160) (50, 160) (80, 160)</td><td>(20, 228) (50, 228) (80, 228)</td></tr>
+        <tr><td>Deck</td><td>100 by 78.85, on the existing ledge</td><td>100 by 60.5 past the face, plus a 12-wide walk 79 long across the ledge</td></tr>
+        <tr><td>What it cuts</td><td>Nothing; one 12 gate in the park's guard</td><td>The gate, and 100 of Bp's band rail and brass lip</td></tr>
+        <tr><td>Cars arrive</td><td>Through the park's mouth, under the lintel 857 up</td><td>In open sky</td></tr>
+        <tr><td>Brackets (answer 35)</td><td>None: the ledge carries the deck</td><td>Five bronze raking brackets from Bp's face, 40 below</td></tr>
+        <tr><td>Walk from the gate to pad 3</td><td>52</td><td>120</td></tr>
+      </table></div>
+      <p class="foot" style="margin-top:8px">Both decks rise 0.9, level with the park's oak observation deck, so the walk through the gate has no step. Both use SKY GATE's granite, paving, bronze and brass, and the park guard's section.</p>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div>
+      <h2>Detail added at MOONLIGHT's bay</h2>
+      <ul>
+        <li><b>Bridge door.</b> The two leaves hang from a titanium track at GUST's mid ring and slide outside the X braces and their light lines. A titanium lining 3.5 deep, a flush threshold, a floor guide, paired pull bars and an approach sensor.</li>
+        <li><b>The braces.</b> Bar B comes up through the lobby floor 6 west of the door, inside a titanium upstand. Bar A leaves through a glass closer strip at the roof, in a titanium collar. Both bars cross the west end wall through a split glass closer with titanium collars. The end walls, the roof beam and the bracket roots all stand outside the braces' light lines.</li>
+        <li><b>Lobby shell.</b> GUST's mullions, sub-mullions, ring transom and panes on three sides, a base sill, corner posts, a steel fascia beam, a titanium drip line and roof seams on the sub-mullion lines.</li>
+        <li><b>Floor and ceiling.</b> Stone jointed on GUST's pane lines. Oak slats at 1.2 with a warm line on each sub-mullion line and a brass pendant over the host stand.</li>
+        <li><b>Host stand.</b> 4 by 2 by 3.6 in black stone on a recessed kick: brass line, wordmark plate, brass SKY CAR plate, tablet on its brass stand, bell, mints, pen pot, menu holder.</li>
+        <li><b>Lounge.</b> Two groups in oak and oatmeal linen with stone-topped tables, and a stone planter.</li>
+        <li><b>Bar.</b> Black counter, black-stone top in a brass edge, glow under the top, brass line and foot rail, order tablet on a brass pad, tea urn, cups, three stools, a glass-front fridge with soju and makgeolli, a back counter.</li>
+        <li><b>Deck.</b> Steel edge beam with a titanium trim, joists at 12, soffit panels, stone jointed at 8 by 8, a titanium collar at each roof post.</li>
+        <li><b>Brackets.</b> Tapered web, top and bottom flanges, stiffeners at 12, a titanium root plate with six bolt heads on two spacers off GUST's mullion, an end plate.</li>
+        <li><b>Guard.</b> The bridges' pane and rail, with a base shoe and a clip at each pane joint. Runs stop each side of a roof post and at the lobby's frame; none passes through a post, a wall or another run.</li>
+        <li><b>Pads.</b> Ring, number ring and brass numeral, four set-down rings for the feet, four dark steel plates under the thruster nozzles, corner ticks, lenses in bezels.</li>
+        <li><b>Signs.</b> SKY CAR in brass on a steel fascia over each door, washed by a warm line.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Detail added at the Sky Garden bay</h2>
+      <ul>
+        <li><b>Gate.</b> Two brass posts with caps on granite blocks, a granite threshold with a brass line.</li>
+        <li><b>Deck top.</b> A granite kerb, paving jointed at 8 by 8, a brass line inside the kerb.</li>
+        <li><b>Guard.</b> The park guard's glass and rail, 4.5 high, with a shoe and joint clips.</li>
+        <li><b>Bench.</b> Three brass-shod granite blocks under five oak slats, a brass line on its back edge.</li>
+        <li><b>Signs.</b> Two granite steles with a brass cap, a brass SKY CAR plate and a warm uplight: one at the gate facing the park, one by the bench facing the pads.</li>
+        <li><b>Past the face only.</b> Raking bronze brackets with a brass line, brass shoes on Bp's face with four bolt heads, a tie boom and hanger under the deck; bronze edge beam and joists; the walk across the ledge with its own kerbs and guards.</li>
+      </ul>
+      <h2 style="margin-top:18px">Choices the answers left open</h2>
+      <ul>
+        <li>The lobby takes three of GUST's bays and has its own deck door, a second sliding pair, east of the post.</li>
+        <li>Lounge upholstery is OatmealLinen on TowerOak, since answer 31 keeps black and brass to the host stand and the bar.</li>
+        <li>Sign letters and pad inlays are brass; sign plates are steel.</li>
+        <li>The lobby floor is carried on the same brackets as the deck. The balcony's rods go.</li>
+        <li>The Sky Garden decks rise 0.9; the survey put the pads at the ledge's own level.</li>
+        <li>The Lens's sill is 4.2 over the deck at rest. The bays add no step; boarding is by the prompt.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="q">
+    <h2>Questions for the user</h2>
+    <ol>
+      <li><b>MOONLIGHT's pad set: A, U or B?</b> <span class="rec">Recommended: A.</span> It is the only set on the door's side that meets "the cars come in from above". It is also the deepest deck, 119.5 past GUST's face.</li>
+      <li><b>The Sky Garden site: the ledge or past the face?</b> <span class="rec">Recommended: the ledge.</span> It cuts nothing of SKY GATE and is <span id="fewer"></span> fewer parts. It has no brackets, which answer 35 asked for.</li>
+      <li><b>Lobby height: 36 or 48?</b> <span class="rec">Recommended: 36.</span> Its roof lands on GUST's upper transom line, so every wall pane is a GUST pane. 48 matches the main floor's volume but ends mid-pane, 11 under GUST's roof slab.</li>
+      <li><b>The brackets' root.</b> Answer 33 puts them at GUST's mid ring, which is 12.4 above the deck floor. <span class="rec">Recommended: as drawn.</span> The brackets root on GUST's mullions below the floor, and the mid ring carries the door's track.</li>
+      <li><b>The ring's size.</b> <span class="rec">Recommended: 13.6 across, as drawn,</span> a touchdown ring under the car, between its feet and its thruster nozzles. A ring round the whole car would be 30 across and need the pads 45 apart.</li>
+      <li><b>The stools' leather.</b> <span class="rec">Recommended: CognacLeather.</span> Black ClubLeather is ECLIPSE's and would need the user's word, as it did for the car.</li>
+    </ol>
+  </div>
+  <p class="foot">Frames: MOONLIGHT's bay is drawn in J (x east, z south, levels above the street less 2,000; the deck is at 2,032.6). The Sky Garden bay is drawn in SKY GATE's study frame (the deck is at 1,701.9). Sources: brief 68's answers and the site survey, docs/detail-notes/68/site-and-route.md. Trees, the band and the towers overhead are drawn simplified.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// Sky car bays as Roblox part lists. Every part names a Kit finish. Part kinds: box, rbox (a turned Block),
+// cyl (Cylinder), taper (a Block over a WedgePart: 2 parts), ring (a union: cylinder less cylinder), text (a SurfaceGui
+// on its plate: 0 parts). ctx parts are existing building, drawn for context and not counted.
+var SkyBays = (function () {
+  // ---- the car (Lens, lens.js): fixed dimensions
+  var CAR = { L: 27, W: 11, UP: 3.3, DOWN: 4.7, REST: 6.2, LEG_ALONG: 4.4, LEG_ACROSS: 2.6, LEG_PAD: 1.5, POD_AT: 7.83, POD_Z: 3.3, NOZZLE: 3.0, NOZZLE_Y: -4.2, FAIRING: 5.2, BELT: 0.5, SILL: 4.2 };
+  // ---- the pad, sized from the car
+  var PAD = { RING_OD: 13.6, RING_W: 0.6, LIGHT_R: 10.8, LIGHTS: 16, ZONE_L: 31, ZONE_W: 15, PITCH: 30, EDGE: 20, PLATE: 3.4 };
+  PAD.ROUTE_R = Math.sqrt(CAR.L * CAR.L + CAR.W * CAR.W) / 2; // the car's half diagonal, for the flight envelope
+
+  function Model() { this.parts = []; this.labels = []; this.g = ''; this.ctx = false; this.info = {}; }
+  Model.prototype.grp = function (g, ctx) { this.g = g; this.ctx = !!ctx; return this; };
+  Model.prototype.add = function (p) { p.g = this.g; p.ctx = this.ctx; if (p.n == null) p.n = p.t === 'taper' ? 2 : p.t === 'text' ? 0 : 1; this.parts.push(p); return p; };
+  Model.prototype.box = function (fin, x0, x1, y0, y1, z0, z1, o) {
+    var p = { t: 'box', fin: fin, c: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], s: [Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)] };
+    for (var k in (o || {})) p[k] = o[k]; return this.add(p);
+  };
+  Model.prototype.rbox = function (fin, c, s, rot, o) { var p = { t: 'rbox', fin: fin, c: c, s: s, rot: rot }; for (var k in (o || {})) p[k] = o[k]; return this.add(p); };
+  Model.prototype.cyl = function (fin, cx, cy, cz, d, len, axis, o) { var p = { t: 'cyl', fin: fin, c: [cx, cy, cz], d: d, len: len, axis: axis || 'y' }; for (var k in (o || {})) p[k] = o[k]; return this.add(p); };
+  // a member whose top is level at yTop and whose depth runs from d0 at a0 to d1 at a1 along axis ('x' or 'z'), b0..b1 across
+  Model.prototype.taper = function (fin, axis, a0, a1, b0, b1, yTop, d0, d1) { return this.add({ t: 'taper', fin: fin, axis: axis, a0: a0, a1: a1, b0: b0, b1: b1, yTop: yTop, d0: d0, d1: d1 }); };
+  Model.prototype.ring = function (fin, cx, y, cz, ro, ri) { return this.add({ t: 'ring', fin: fin, c: [cx, y, cz], ro: ro, ri: ri }); };
+  // text on a plate: c centre, w by h, facing 'n' | 's' | 'e' | 'w' | 'up'
+  Model.prototype.text = function (str, fin, c, w, h, face) { return this.add({ t: 'text', fin: fin, str: str, c: c, w: w, h: h, face: face }); };
+  Model.prototype.label = function (str, x, y, z) { this.labels.push({ str: str, p: [x, y, z] }); };
+
+  // ---- shared pieces ------------------------------------------------------------------------------------------
+  // seven-segment numeral in brass blocks, read by someone looking along +z (dir = 1) or -z (dir = -1)
+  var SEG = { 1: 'bc', 2: 'abged', 3: 'abgcd' };
+  function numeral(m, fin, n, cx, y, cz, dir) {
+    var w = 1.1, h = 2.0, t = 0.26, segs = SEG[n];
+    function put(ux, uz, sx, sz) { m.box(fin, cx - dir * ux - sx / 2, cx - dir * ux + sx / 2, y, y + 0.06, cz + dir * uz - sz / 2, cz + dir * uz + sz / 2); }
+    for (var i = 0; i < segs.length; i++) {
+      var s = segs[i];
+      if (s === 'a') put(0, h / 2, w, t); else if (s === 'g') put(0, 0, w, t); else if (s === 'd') put(0, -h / 2, w, t);
+      else if (s === 'b') put(w / 2, h / 4, t, h / 2 + t); else if (s === 'c') put(w / 2, -h / 4, t, h / 2 + t);
+      else if (s === 'e') put(-w / 2, -h / 4, t, h / 2 + t); else if (s === 'f') put(-w / 2, h / 4, t, h / 2 + t);
+    }
+  }
+  // one pad: the car's long axis lies along z. brass: the bay's brass finish; arrival adds a second fine ring.
+  function pad(m, brass, n, cx, y, cz, arrival, dir, plate) {
+    var ro = PAD.RING_OD / 2;
+    m.ring(brass, cx, y + 0.04, cz, ro, ro - PAD.RING_W);
+    if (arrival) m.ring(brass, cx, y + 0.04, cz, ro - 1.0, ro - 1.2);
+    m.ring(brass, cx, y + 0.04, cz, 2.6, 2.4);
+    numeral(m, brass, n, cx, y, cz, dir);
+    for (var i = 0; i < PAD.LIGHTS; i++) {
+      var a = (i + 0.5) / PAD.LIGHTS * Math.PI * 2, lx = cx + Math.cos(a) * PAD.LIGHT_R, lz = cz + Math.sin(a) * PAD.LIGHT_R;
+      m.cyl('Glow', lx, y - 0.02, lz, 0.6, 0.12, 'y', { padLight: true });
+      m.ring(brass, lx, y + 0.045, lz, 0.5, 0.3);
+    }
+    [1, -1].forEach(function (sx) { [1, -1].forEach(function (sz) { // where the four legs set down
+      m.ring(brass, cx + sx * CAR.LEG_ACROSS, y + 0.04, cz + sz * CAR.LEG_ALONG, 1.0, 0.85);
+      m.cyl(plate, cx + sx * CAR.POD_Z, y - 0.07, cz + sz * CAR.POD_AT, PAD.PLATE, 0.2, 'y'); // a dark plate under each thruster nozzle
+      // clear-zone corner ticks
+      var zx = cx + sx * PAD.ZONE_W / 2, zz = cz + sz * PAD.ZONE_L / 2;
+      m.box(brass, zx - sx * 1.6, zx, y, y + 0.05, zz - 0.1, zz + 0.1);
+      m.box(brass, zx - 0.1, zx + 0.1, y, y + 0.05, zz - sz * 1.6, zz - sz * 0.1);
+    }); });
+    m.label((arrival ? 'Arrival pad ' : 'Home pad ') + n, cx, y + 0.3, cz + dir * 6);
+  }
+  // a guard run from (xa, za) to (xb, zb), axis-aligned: clear panes, a top rail, a base shoe, a clip at each pane joint
+  function guard(m, st, xa, za, xb, zb, y) {
+    var alongX = Math.abs(xb - xa) > Math.abs(zb - za), L = alongX ? Math.abs(xb - xa) : Math.abs(zb - za);
+    if (L < 0.5) return;
+    var n = Math.max(1, Math.ceil(L / 8)), a0 = alongX ? Math.min(xa, xb) : Math.min(za, zb), w = L / n, i;
+    function seg(fin, u0, u1, y0, y1, half) { if (alongX) m.box(fin, u0, u1, y0, y1, za - half, za + half); else m.box(fin, xa - half, xa + half, y0, y1, u0, u1); }
+    for (i = 0; i < n; i++) seg(st.pane, a0 + i * w + 0.03, a0 + (i + 1) * w - 0.03, y + st.shoe, y + st.top - 0.3, 0.1);
+    seg(st.rail, a0, a0 + L, y + st.top - 0.3, y + st.top, 0.2);
+    seg(st.rail2 || st.rail, a0, a0 + L, y, y + st.shoe, 0.25);
+    for (i = 0; i <= n; i++) seg(st.rail, a0 + i * w - 0.12, a0 + i * w + 0.12, y + st.shoe, y + st.shoe + 0.7, 0.18);
+  }
+  // paving joints on a slab: sunk strips every `pitch` both ways
+  function joints(m, fin, x0, x1, z0, z1, y, px, pz, xs) {
+    var v;
+    if (xs) xs.forEach(function (x) { if (x > x0 + 0.5 && x < x1 - 0.5) m.box(fin, x - 0.1, x + 0.1, y - 0.03, y + 0.012, z0, z1); });
+    else for (v = x0 + px; v < x1 - 0.5; v += px) m.box(fin, v - 0.1, v + 0.1, y - 0.03, y + 0.012, z0, z1);
+    for (v = z0 + pz; v < z1 - 0.5; v += pz) m.box(fin, x0, x1, y - 0.03, y + 0.012, v - 0.1, v + 0.1);
+  }
+  // the car, as a drawing stand-in at the Lens's dimensions (not counted): c on the deck, long axis along z
+  function car(m, cx, y, cz) { m.grp('Car', true); m.add({ t: 'car', fin: 'Lacquer', c: [cx, y + CAR.REST, cz], n: 0 }); }
+
+  // =============================================================================================================
+  // MOONLIGHT's bay. Frame J: x east, z south, y = studs above the street less 2,000.
+  // =============================================================================================================
+  var F = 32.6, FACE = 162.5, MX = [48.36, 80.60, 112.84, 145.08, 177.32], PANE = 6.86;
+  var LX0 = MX[1], LX1 = MX[4], FRONT = 185.0, SLAB_Z = 185.6;
+  var POSTS = [63.25, 126.5, 186.75], POST_Z = 187.5;
+  var DOOR_X = 128.96, DOOR_W = 14.52, EXIT_X = 161.2;
+  var BAR_A = { x0: 5.0, y0: 3, x1: 172.3, y1: 90 }, SLOPE = 87 / 167.3;
+  var TI = 'TowerAccentMetalGust', ST = 'TowerSteel', GL = 'TowerClearGlass', STONE = 'TowerConcrete', OAK = 'TowerOak';
+  var GUARD_M = { pane: GL, rail: ST, shoe: 0.3, top: 3.5 };
+  var ML_OPT = {
+    A: { name: 'A: open sky on the door\'s side', x0: 109, x1: 209, z1: 282, pads: [[129, 262], [159, 256], [189, 250]], sect: 129,
+      lines: [[80.60, 186.6], [112.84, 281], [145.08, 281], [177.32, 281]], wings: { from: 177.32, to: 208.4, zs: [200, 226, 252, 278], d0: 7 } },
+    U: { name: 'U: under the overhang', x0: 79, x1: 179, z1: 246, pads: [[99, 226], [129, 226], [159, 226]], sect: 129,
+      lines: [[80.60, 245], [112.84, 245], [145.08, 245], [177.32, 245]], wings: null },
+    B: { name: 'B: open sky to the east', x0: 150, x1: 250, z1: 255, pads: [[170, 235], [200, 235], [230, 235]], sect: 170,
+      lines: [[80.60, 186.6], [112.84, 186.6], [145.08, 186.6], [177.32, 254], [186.75, 254, 'post']], wings: { from: 186.75, to: 249.4, zs: [192, 213, 234, 253], d0: 14, west: 150.6 } }
+  };
+  function subsOf(a, b) { var f = a + 1.2; return [f + PANE + 0.4, f + 2 * PANE + 1.2, f + 3 * PANE + 2.0]; }
+  function barAY(x) { return BAR_A.y0 + (x - BAR_A.x0) * SLOPE; }
+  function barBY(x) { return BAR_A.y0 + (BAR_A.x1 - x) * SLOPE; }
+
+  function mlContext(m) {
+    m.grp('GUST (existing)', true);
+    var i, j, tiers = [[2.5, 31.4], [32.6, 45], [48, 68.4], [69.6, 90]];
+    for (i = 0; i < MX.length; i++) m.box(ST, MX[i] - 1.2, MX[i] + 1.2, 1, 92, FACE - 1.1, FACE + 2.3);
+    for (i = 0; i < MX.length - 1; i++) {
+      var a = MX[i], b = MX[i + 1], subs = subsOf(a, b), door = (i === 2);
+      subs.forEach(function (sx, k) {
+        if (door && k === 1) { m.box(ST, sx - 0.4, sx + 0.4, 2.5, 32.6, FACE - 1.6, FACE); m.box(ST, sx - 0.4, sx + 0.4, 45, 90, FACE - 1.6, FACE); }
+        else m.box(ST, sx - 0.4, sx + 0.4, 2.5, 90, FACE - 1.6, FACE);
+      });
+      [[31.4, 32.6], [45, 48], [68.4, 69.6]].forEach(function (t) { m.box(ST, a + 1.2, b - 1.2, t[0], t[1], FACE - 2.0, FACE); });
+      m.box(ST, a + 1.2, b - 1.2, 90, 92, FACE - 1.1, FACE + 2.3);
+      m.box(STONE, a + 1.2, b - 1.2, 1, 2.5, FACE - 4.6, FACE + 0.1);
+      var edges = [a + 1.2, subs[0] - 0.4, subs[0] + 0.4, subs[1] - 0.4, subs[1] + 0.4, subs[2] - 0.4, subs[2] + 0.4, b - 1.2];
+      for (j = 0; j < 4; j++) tiers.forEach(function (t, k) {
+        if (door && k === 1 && (j === 1 || j === 2)) return;
+        m.box(GL, edges[2 * j], edges[2 * j + 1], t[0], t[1], FACE - 0.6, FACE - 0.2);
+      });
+    }
+    m.box(ST, MX[0], MX[4], 45, 48, FACE, FACE + 3.6); // the mid ring
+    m.box('TowerWarm', MX[0], MX[4], 46.1, 46.9, FACE + 3.6, FACE + 4.2);
+    // the X braces: bar A rises eastward, bar B westward; drawn where they cross these bays
+    var ang = Math.atan2(87, 167.3), len = 188.59, cxm = (BAR_A.x0 + BAR_A.x1) / 2, cym = 46.5;
+    m.rbox(ST, [cxm, cym, FACE + 1.4], [len, 2.6, 2.4], [0, 0, ang], { clipX: [MX[0], MX[4]] });
+    m.rbox(ST, [cxm, cym, FACE + 1.4], [len, 2.6, 2.4], [0, 0, -ang], { clipX: [MX[0], MX[4]] });
+    m.rbox('TowerWarm', [cxm, cym, FACE + 3.0], [len - 4, 0.8, 0.8], [0, 0, ang], { clipX: [MX[0], MX[4]] });
+    m.rbox('TowerWarm', [cxm, cym, FACE + 3.0], [len - 4, 0.8, 0.8], [0, 0, -ang], { clipX: [MX[0], MX[4]] });
+    m.box(ST, 82.66, 94.66, 42.5, 50.5, FACE + 0.9, FACE + 1.9);
+    // the ring (block 2's top) below, the band beyond it, the court's edge inside
+    m.box('TowerSoffit', MX[0] - 6, 222, -3, 1, FACE - 30, 192.5);
+    m.box('TowerBand', MX[0] - 6, 222, -3, 6, 192.5, 221);
+    m.box('TowerLeaf', 146.8, 158.8, 4, 14.5, 170.2, 182.2); m.box('TowerLeaf', 85, 97, 3, 12.8, 170, 182);
+    m.cyl('TowerTrunk', 152.79, 2.5, 176.16, 1.2, 3, 'y'); m.cyl('TowerTrunk', 90.99, 2, 176.02, 1.2, 2, 'y');
+    // roof posts on block 2's line
+    POSTS.forEach(function (px) {
+      m.box(TI, px - 1.5, px + 1.5, 1, 91, POST_Z - 1.5, POST_Z + 1.5);
+      m.box(TI, px - 2.2, px + 2.2, 3.1, 4.6, POST_Z - 2.2, POST_Z + 2.2);
+      m.box(TI, px - 2.2, px + 2.2, 90.6, 92, POST_Z - 2.2, POST_Z + 2.2);
+    });
+    // the south bridge and its head, inside the court
+    m.box(ST, 118.7, 131.5, 30.8, 31.6, 136, 153.3); m.box(OAK, 118.7, 131.5, 31.6, 32, 136, 153.3);
+    m.box(ST, 114.04, 136.82, 31.4, 32.2, 153.3, FACE - 2); m.box(OAK, 114.04, 136.82, 32.2, 32.6, 153.3, FACE - 2);
+    m.box(ST, 114.04, 136.82, 31.4, 32.6, FACE - 2, FACE);
+    guard(m, GUARD_M, 118.9, 136, 118.9, 153.3, 32); guard(m, GUARD_M, 131.3, 136, 131.3, 153.3, 32);
+    guard(m, GUARD_M, 136.72, 153.6, 136.72, FACE - 1.6, 32.6); guard(m, GUARD_M, 114.14, 153.6, 114.14, FACE - 1.1, 32.6);
+    guard(m, GUARD_M, 114.04, 153.4, 118.7, 153.4, 32.6); guard(m, GUARD_M, 131.5, 153.4, 136.82, 153.4, 32.6);
+    // overhead: GUST's roof slab, its eave, and block 3 above it
+    m.grp('Overhead (existing)', true);
+    m.box('Ghost', MX[0] - 6, 222, 92, 100, FACE - 30, 192.5, { over: true });
+    m.box('Ghost', MX[0] - 6, 222, 92, 94, 192.5, 208, { over: true });
+    var c15 = Math.cos(-15 * Math.PI / 180), s15 = Math.sin(-15 * Math.PI / 180), corner = [63.52, 232.97], e1 = 240, e2 = 110;
+    m.rbox('Ghost', [corner[0] + c15 * e1 / 2 + s15 * e2 / 2, 95, corner[1] + s15 * e1 / 2 - c15 * e2 / 2], [e1, 6, e2], [0, 15 * Math.PI / 180, 0], { over: true });
+    m.label('GUST block 3 overhead, from 2,092', 110, 99, 212);
+    m.label('GUST roof slab 2,092', 100, 101, 180);
+    m.label('Roof post, J x 126.5', 126.5, 52, POST_Z + 2);
+    m.label('South bridge', 125, 37, 146);
+  }
+
+  // a wall in the lobby's own frame: GUST's sections with the frame's depth on the lobby side
+  function wall(m, axis, line, a0, a1, inward, mull, doorAt, top48) {
+    var glassT = [[F + 0.6, 45], [48, 68.4]], trans = [[45, 48]];
+    if (top48) { glassT.push([69.6, 80.6]); trans.push([68.4, 69.6]); }
+    var topY = top48 ? 80.6 : 68.4;
+    function b(fin, u0, u1, y0, y1, d0, d1, o) {
+      var p0 = line + inward * d0, p1 = line + inward * d1;
+      if (axis === 'x') m.box(fin, u0, u1, y0, y1, Math.min(p0, p1), Math.max(p0, p1), o); else m.box(fin, Math.min(p0, p1), Math.max(p0, p1), y0, y1, u0, u1, o);
+    }
+    var stops = [a0].concat(mull, [a1]), i;
+    mull.forEach(function (u) { b(ST, u - 1.2, u + 1.2, F, topY, -0.5, 2.0); });
+    for (i = 0; i < stops.length - 1; i++) {
+      var s0 = stops[i] + (i === 0 ? 0 : 1.2), s1 = stops[i + 1] - (i === stops.length - 2 ? 0 : 1.2), span = s1 - s0;
+      var np = Math.round(span / (PANE + 0.8)), pw = (span - (np - 1) * 0.8) / np, k;
+      var hasDoor = doorAt != null && doorAt > s0 && doorAt < s1;
+      for (k = 1; k < np; k++) {
+        var su = s0 + k * pw + (k - 0.5) * 0.8;
+        if (hasDoor && Math.abs(su - doorAt) < 0.5) b(ST, su - 0.4, su + 0.4, 45, topY, -0.3, 1.3);
+        else b(ST, su - 0.4, su + 0.4, F, topY, -0.3, 1.3);
+      }
+      for (k = 0; k < np; k++) {
+        var p0 = s0 + k * (pw + 0.8), p1 = p0 + pw, inDoor = hasDoor && p1 > doorAt - DOOR_W / 2 - 0.5 && p0 < doorAt + DOOR_W / 2 + 0.5;
+        glassT.forEach(function (t, ti) { if (inDoor && ti === 0) return; b(GL, p0, p1, t[0], t[1], -0.2, 0.2); });
+        if (!inDoor) b(ST, p0, p1, F, F + 0.6, -0.3, 1.7);
+      }
+      trans.forEach(function (t) { b(ST, s0, s1, t[0], t[1], -0.3, 1.7); });
+    }
+  }
+  // a pair of sliding glass leaves in titanium frames, half open; along x at leaf plane z
+  function slider(m, xc, z, y0, y1, open) {
+    var lw = DOOR_W / 2 + 0.2, t = 0.2;
+    [-1, 1].forEach(function (s) {
+      var c = xc + s * (lw / 2 + open), a = c - lw / 2, b = c + lw / 2;
+      m.box(TI, a, a + 0.5, y0, y1, z - t, z + t); m.box(TI, b - 0.5, b, y0, y1, z - t, z + t);
+      m.box(TI, a + 0.5, b - 0.5, y1 - 0.5, y1, z - t, z + t); m.box(TI, a + 0.5, b - 0.5, y0, y0 + 0.8, z - t, z + t);
+      m.box(GL, a + 0.5, b - 0.5, y0 + 0.8, y1 - 0.5, z - 0.08, z + 0.08);
+      var hx = s < 0 ? b - 0.25 : a + 0.25;
+      m.cyl(TI, hx, y0 + 4.2, z - 0.42, 0.16, 3.2, 'y'); m.cyl(TI, hx, y0 + 4.2, z + 0.42, 0.16, 3.2, 'y');
+      m.box(TI, c - lw / 4 - 0.3, c - lw / 4 + 0.3, y1, y1 + 0.35, z - 0.15, z + 0.15); m.box(TI, c + lw / 4 - 0.3, c + lw / 4 + 0.3, y1, y1 + 0.35, z - 0.15, z + 0.15);
+    });
+    m.box(TI, xc - 2 * lw - 0.4, xc + 2 * lw + 0.4, y1 + 0.3, y1 + 0.9, z - 0.4, z + 0.4); // the track
+    m.box(TI, xc - 2 * lw - 0.4, xc + 2 * lw + 0.4, y0 - 0.04, y0 + 0.02, z - 0.15, z + 0.15); // the floor guide, flush
+    m.box('Hood', xc - 0.5, xc + 0.5, y1 + 0.9, y1 + 1.2, z - 0.25, z + 0.25); // the approach sensor
+  }
+
+  function mlLobby(m, top48) {
+    var roofB = top48 ? 80.6 : 68.4, i;
+    // ---- shell
+    m.grp('Lobby shell');
+    m.box(ST, LX0 - 1.2, LX1 + 1.2, F - 1.8, F - 0.4, FACE, SLAB_Z, { n: 3, cut: true });                       // steel floor frame
+    m.box(ST, LX0 - 1.2, LX1 + 1.2, F - 2.6, F, SLAB_Z - 0.8, SLAB_Z, { n: 1 });           // edge beam, deck side
+    m.box(ST, LX0 - 1.2, LX0 - 0.4, F - 2.6, F, FACE, SLAB_Z - 0.8); m.box(ST, LX1 + 0.4, LX1 + 1.2, F - 2.6, F, FACE, SLAB_Z - 0.8);
+    m.box('TowerSoffit', LX0 - 0.4, LX1 + 0.4, F - 2.0, F - 1.8, FACE + 2.3, SLAB_Z - 0.8, { n: 3, cut: true }); // soffit panel
+    m.box(STONE, LX0 - 0.4, LX1 + 0.4, F - 0.4, F, FACE, SLAB_Z - 0.8, { n: 3, cut: true });           // GUST's stone, cut round bar B
+    var subLines = []; for (i = 1; i < 4; i++) subLines = subLines.concat([MX[i]], subsOf(MX[i], MX[i + 1]));
+    joints(m, 'TowerJoint', LX0 - 0.4, LX1 + 0.4, FACE + 3.7, SLAB_Z - 0.8, F, 0, 6.9, subLines);
+    // bar B comes up through the floor beside the door; a titanium upstand closes the cut
+    var bx = BAR_A.x1 - (F - BAR_A.y0) / SLOPE, bw = 1.3 / Math.cos(Math.atan(SLOPE)) / SLOPE;
+    m.box(TI, MX[2] + 1.2, bx + bw + 0.4, F, F + 0.6, FACE + 3.45, FACE + 3.6); m.box(TI, bx + bw + 0.1, bx + bw + 0.4, F, F + 0.6, FACE + 0.1, FACE + 3.45, { collar: true });
+    m.label('Brace bar B comes through the floor', bx - 4, F + 5, FACE + 3.5);
+    // walls: GUST's facade carried round three sides
+    wall(m, 'x', FRONT, LX0 + 1.2, LX1 - 1.2, -1, [MX[2], MX[3]], EXIT_X, top48);
+    wall(m, 'z', LX0, FACE + 3.9, FRONT - 1.2, 1, [], null, top48);
+    wall(m, 'z', LX1, FACE + 3.9, FRONT - 1.2, -1, [], null, top48);
+    [LX0, LX1].forEach(function (x) { m.box(ST, x - 0.4, x + 0.4, F, roofB, FACE + 3.5, FACE + 3.9); });
+    var ya = barAY(LX0), yb = barBY(LX0), lo = Math.min(ya, yb), hi = Math.max(ya, yb);
+    [[F, lo - 2.3], [lo + 2.3, hi - 2.3], [hi + 2.3, roofB]].forEach(function (t) { m.box(GL, LX0 - 0.2, LX0 + 0.2, t[0], t[1], FACE + 2.3, FACE + 3.5); });
+    [lo - 2.3, lo + 2.1, hi - 2.3, hi + 2.1].forEach(function (y) { m.box(TI, LX0 - 0.3, LX0 + 0.3, y, y + 0.2, FACE + 2.3, FACE + 3.5, { collar: true }); });
+    m.box(GL, LX1 - 0.2, LX1 + 0.2, F, roofB, FACE + 2.3, FACE + 3.5);
+    [LX0, LX1].forEach(function (x) { m.box(ST, x - 1.2, x + 1.2, F, roofB, FRONT - 1.4, FRONT + 1.0); });
+    // roof: a steel fascia beam on three sides, a titanium drip line, a seamed titanium sheet
+    var r0 = roofB, r1 = roofB + 2.4, zb = FACE + 3.6, zf = FRONT + 0.8;
+    m.box(ST, LX0 - 1.6, LX1 + 1.6, r0, r1, zf - 0.8, zf); m.box(ST, LX0 - 1.6, LX0 - 0.8, r0, r1, zb, zf - 0.8); m.box(ST, LX1 + 0.8, LX1 + 1.6, r0, r1, zb, zf - 0.8);
+    m.box(ST, LX0 - 0.8, LX1 + 0.8, r0, r1, zb, zb + 0.6);
+    m.box(TI, LX0 - 1.7, LX1 + 1.7, r1, r1 + 0.25, zf - 0.9, zf + 0.1); m.box(TI, LX0 - 1.7, LX0 - 0.7, r1, r1 + 0.25, zb, zf - 0.9); m.box(TI, LX1 + 0.7, LX1 + 1.7, r1, r1 + 0.25, zb, zf - 0.9);
+    m.box(TI, LX0 - 0.8, LX1 + 0.8, r1 - 0.5, r1 - 0.2, zb + 0.6, zf - 0.8);
+    subLines.forEach(function (x) { if (x > LX0 + 1 && x < LX1 - 1) m.box(TI, x - 0.12, x + 0.12, r1 - 0.2, r1 + 0.15, zb + 0.6, zf - 0.8); });
+    // the glass closer between the roof and GUST's glass, cut round bar A with a titanium collar
+    var ax = BAR_A.x0 + (r1 - 0.6 - BAR_A.y0) / SLOPE;
+    for (i = 1; i < 4; i++) {
+      var a = MX[i] + 1.2, b = MX[i + 1] - 1.2;
+      if (ax > a && ax < b) { m.box(GL, a, ax - 3.6, r1 - 0.7, r1 - 0.5, FACE - 0.2, zb); m.box(GL, ax + 3.6, b, r1 - 0.7, r1 - 0.5, FACE - 0.2, zb);
+        m.box(TI, ax - 3.6, ax - 3.3, r1 - 1.0, r1 - 0.2, FACE, zb, { collar: true }); m.box(TI, ax + 3.3, ax + 3.6, r1 - 1.0, r1 - 0.2, FACE, zb, { collar: true }); m.box(TI, ax - 3.3, ax + 3.3, r1 - 1.0, r1 - 0.2, zb - 0.15, zb); }
+      else m.box(GL, a, b, r1 - 0.7, r1 - 0.5, FACE - 0.2, zb);
+    }
+    m.label('Brace bar A passes the roof here', ax, r1 + 3, FACE + 2);
+    // ---- ceiling and light
+    m.grp('Ceiling and light');
+    m.box('TowerSoffit', LX0 + 0.4, LX1 - 0.4, r0 + 0.9, r0 + 1.1, zb + 0.6, FRONT - 0.3);
+    var glowX = {}; subLines.forEach(function (x) { glowX[Math.round(x)] = x; });
+    for (var x = LX0 + 1.6; x < LX1 - 1.4; x += 1.2) m.box(OAK, x - 0.2, x + 0.2, r0, r0 + 0.9, zb + 0.6, FRONT - 0.5);
+    subLines.forEach(function (sx) { if (sx > LX0 + 2 && sx < LX1 - 2) m.box('Glow', sx - 0.18, sx + 0.18, r0 + 0.55, r0 + 0.7, zb + 2, FRONT - 2, { lamp: true }); });
+    // ---- the two sliding doors
+    m.grp('Sliding doors');
+    slider(m, DOOR_X, FACE + 3.9, F + 0.05, 44.1, 3.4);
+    m.box(TI, DOOR_X - DOOR_W / 2 - 0.35, DOOR_X - DOOR_W / 2, F, 44.4, FACE, FACE + 3.5); m.box(TI, DOOR_X + DOOR_W / 2, DOOR_X + DOOR_W / 2 + 0.35, F, 44.4, FACE, FACE + 3.5);
+    m.box(TI, DOOR_X - DOOR_W / 2 - 0.35, DOOR_X + DOOR_W / 2 + 0.35, 44.4, 44.75, FACE, FACE + 3.5);
+    m.box(TI, DOOR_X - DOOR_W / 2, DOOR_X + DOOR_W / 2, F - 0.04, F + 0.03, FACE - 2, FACE + 4.4);
+    m.label('Sliding door at the bridge', DOOR_X, 50, FACE + 4);
+    slider(m, EXIT_X, FRONT - 2.4, F + 0.05, 44.1, 3.4);
+    m.box(TI, EXIT_X - DOOR_W / 2 - 0.35, EXIT_X - DOOR_W / 2, F, 45, FRONT - 2.1, FRONT + 0.3); m.box(TI, EXIT_X + DOOR_W / 2, EXIT_X + DOOR_W / 2 + 0.35, F, 45, FRONT - 2.1, FRONT + 0.3);
+    m.box(TI, EXIT_X - DOOR_W / 2, EXIT_X + DOOR_W / 2, F - 0.04, F + 0.03, FRONT - 2.8, SLAB_Z);
+    m.label('Sliding door to the deck', EXIT_X, 50, FRONT + 1);
+    // ---- the host stand: the main desk's smaller twin, 4 by 2 by 3.6
+    m.grp('Host stand');
+    var hx = 154, hz = 169.0, hy = F;
+    m.box('Hood', hx - 1.8, hx + 1.8, hy, hy + 0.3, hz - 0.8, hz + 0.8);
+    m.box('BlackStone', hx - 2, hx + 2, hy + 0.3, hy + 3.6, hz - 1, hz + 1);
+    m.box('Brass', hx - 2.02, hx + 2.02, hy + 3.5, hy + 3.58, hz + 1, hz + 1.05);
+    m.box('BlackStone', hx - 1.4, hx + 1.4, hy + 1.7, hy + 2.7, hz + 1, hz + 1.06);
+    m.text('달빛 MOONLIGHT', 'Brass', [hx, hy + 2.2, hz + 1.07], 2.6, 0.7, 's');
+    m.box('Brass', hx - 2.05, hx - 2, hy + 2.6, hy + 3.1, hz - 0.3, hz + 0.3); m.text('SKY CAR', 'BlackStone', [hx - 2.06, hy + 2.85, hz], 0.56, 0.3, 'w');
+    m.cyl('Brass', hx - 0.9, hy + 3.63, hz + 0.2, 0.7, 0.06, 'y'); m.cyl('Brass', hx - 0.9, hy + 3.95, hz + 0.2, 0.1, 0.6, 'y');
+    m.rbox('Hood', [hx - 0.9, hy + 4.35, hz + 0.25], [1.1, 0.75, 0.06], [-0.5, 0, 0]);
+    m.cyl('Brass', hx + 0.2, hy + 3.68, hz + 0.45, 0.42, 0.16, 'y'); m.cyl('Brass', hx + 0.2, hy + 3.8, hz + 0.45, 0.1, 0.1, 'y');
+    m.cyl('BlackStone', hx + 0.9, hy + 3.7, hz + 0.3, 0.6, 0.2, 'y'); m.cyl('Ceramic', hx + 0.9, hy + 3.8, hz + 0.3, 0.42, 0.08, 'y');
+    m.cyl('BlackStone', hx + 1.5, hy + 3.85, hz - 0.45, 0.3, 0.5, 'y'); m.cyl('Brass', hx + 1.47, hy + 4.2, hz - 0.45, 0.05, 0.5, 'y'); m.cyl('Brass', hx + 1.55, hy + 4.15, hz - 0.42, 0.05, 0.45, 'y');
+    m.box('Walnut', hx + 0.8, hx + 1.9, hy + 3.6, hy + 3.85, hz - 0.1, hz + 0.25);
+    m.box('TowerOak', hx + 0.9, hx + 1.8, hy + 3.85, hy + 4.5, hz - 0.03, hz + 0.05); m.box('TowerOak', hx + 0.9, hx + 1.8, hy + 3.85, hy + 4.45, hz + 0.1, hz + 0.18);
+    m.cyl('Brass', hx, roofB - 0.3, hz + 0.4, 0.1, 0.6, 'y'); m.cyl('Brass', hx, roofB - 0.8, hz + 0.4, 0.8, 0.5, 'y'); m.cyl('Glow', hx, roofB - 1.06, hz + 0.4, 0.6, 0.04, 'y', { lamp: true });
+    m.label('Host stand', hx, hy + 7, hz);
+    // ---- the lounge: two groups in GUST's oak and stone, facing MOONLIGHT across the court
+    m.grp('Lounge');
+    [92, 107].forEach(function (cx) {
+      var sz = 181.2;
+      m.box(OAK, cx - 4.2, cx + 4.2, F + 0.6, F + 1.0, sz - 1.6, sz + 1.6);
+      [-1, 1].forEach(function (s) { m.box(OAK, cx + s * 4.2 - 0.25, cx + s * 4.2 + 0.25, F + 0.6, F + 2.4, sz - 1.6, sz + 1.6); });
+      m.box(OAK, cx - 4.2, cx + 4.2, F + 1.0, F + 3.0, sz + 1.3, sz + 1.6);
+      [-2.65, 0, 2.65].forEach(function (d) {
+        m.box('OatmealLinen', cx + d - 1.28, cx + d + 1.28, F + 1.0, F + 1.6, sz - 1.5, sz + 1.2);
+        m.box('OatmealLinen', cx + d - 1.28, cx + d + 1.28, F + 1.6, F + 2.9, sz + 0.7, sz + 1.3);
+      });
+      [[-3.9, -1.3], [3.9, -1.3], [-3.9, 1.3], [3.9, 1.3]].forEach(function (q) { m.box(ST, cx + q[0] - 0.15, cx + q[0] + 0.15, F, F + 0.6, sz + q[1] - 0.15, sz + q[1] + 0.15); });
+      [-1, 1].forEach(function (s) { // an armchair each side, facing in
+        var ax = cx + s * 5.3, az = 175.4;
+        m.box(OAK, ax - 1.5, ax + 1.5, F + 0.6, F + 1.0, az - 1.5, az + 1.5);
+        m.box(OAK, ax - 1.5, ax + 1.5, F + 1.0, F + 2.3, az - 1.5, az - 1.25); m.box(OAK, ax - 1.5, ax + 1.5, F + 1.0, F + 2.3, az + 1.25, az + 1.5);
+        m.box(OAK, ax + s * 1.25 - 0.13, ax + s * 1.25 + 0.13, F + 1.0, F + 3.0, az - 1.25, az + 1.25);
+        m.box('OatmealLinen', ax - 1.1, ax + 1.1, F + 1.0, F + 1.6, az - 1.2, az + 1.2);
+        m.box('OatmealLinen', ax + s * 0.6, ax + s * 1.1, F + 1.6, F + 2.9, az - 1.2, az + 1.2);
+        [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]].forEach(function (q) { m.box(ST, ax + q[0] - 0.12, ax + q[0] + 0.12, F, F + 0.6, az + q[1] - 0.12, az + q[1] + 0.12); });
+      });
+      m.box(STONE, cx - 2, cx + 2, F + 1.3, F + 1.55, 174.2, 176.6); m.box(OAK, cx - 1.8, cx + 1.8, F + 1.0, F + 1.3, 174.4, 176.4);
+      [[-1.6, -0.8], [1.6, -0.8], [-1.6, 0.8], [1.6, 0.8]].forEach(function (q) { m.box(OAK, cx + q[0] - 0.12, cx + q[0] + 0.12, F, F + 1.0, 175.4 + q[1] - 0.12, 175.4 + q[1] + 0.12); });
+      m.cyl('Ceramic', cx - 0.6, F + 1.75, 175.2, 0.5, 0.4, 'y'); m.cyl('Ceramic', cx + 0.5, F + 1.63, 175.7, 0.7, 0.14, 'y');
+    });
+    m.box(STONE, 97.3, 101.7, F, F + 2.2, 182.2, 184.0); m.box('TowerLeaf', 97.6, 101.4, F + 2.0, F + 3.4, 182.5, 183.7); m.box('TowerJoint', 97.3, 101.7, F + 1.0, F + 1.05, 182.17, 182.2);
+    m.label('Lounge', 99.5, F + 7, 177);
+    // ---- the bar
+    m.grp('Bar');
+    var bx0 = 169.6, bx1 = 172.1, bz0 = 167.8, bz1 = 176.8, by = F;
+    m.box('Hood', bx0 + 0.2, bx1, by, by + 0.3, bz0 + 0.1, bz1 - 0.1);
+    m.box('Black', bx0, bx1, by + 0.3, by + 3.4, bz0, bz1);
+    m.box('BlackStone', bx0 - 0.5, bx1 + 0.1, by + 3.4, by + 3.7, bz0 - 0.3, bz1 + 0.3);
+    m.box('Brass', bx0 - 0.56, bx0 - 0.5, by + 3.4, by + 3.7, bz0 - 0.36, bz1 + 0.36); m.box('Brass', bx1 + 0.1, bx1 + 0.16, by + 3.4, by + 3.7, bz0 - 0.36, bz1 + 0.36);
+    m.box('Brass', bx0 - 0.5, bx1 + 0.1, by + 3.4, by + 3.7, bz0 - 0.36, bz0 - 0.3); m.box('Brass', bx0 - 0.5, bx1 + 0.1, by + 3.4, by + 3.7, bz1 + 0.3, bz1 + 0.36);
+    m.box('Brass', bx0 - 0.03, bx0, by + 2.3, by + 2.38, bz0, bz1);
+    m.box('Glow', bx0 - 0.4, bx0 - 0.1, by + 3.3, by + 3.4, bz0 + 0.2, bz1 - 0.2, { lamp: true });
+    m.cyl('Brass', bx0 - 0.7, by + 0.8, (bz0 + bz1) / 2, 0.2, bz1 - bz0 - 0.4, 'z');
+    [bz0 + 0.6, (bz0 + bz1) / 2, bz1 - 0.6].forEach(function (z) { m.box('Brass', bx0 - 0.7, bx0, by + 0.74, by + 0.86, z - 0.06, z + 0.06); });
+    [169.4, 172.3, 175.2].forEach(function (z) { // three stools
+      var sx = bx0 - 2.2;
+      m.cyl('Black', sx, by + 0.08, z, 1.5, 0.16, 'y'); m.cyl('Black', sx, by + 1.3, z, 0.24, 2.3, 'y'); m.ring('Brass', sx, by + 0.9, z, 0.75, 0.66);
+      m.cyl('Brass', sx, by + 2.42, z, 1.5, 0.1, 'y'); m.cyl('CognacLeather', sx, by + 2.67, z, 1.6, 0.4, 'y');
+    });
+    m.box('Brass', bx0 - 0.3, bx0 + 0.5, by + 3.7, by + 3.74, bz0 + 0.3, bz0 + 1.3); m.rbox('Hood', [bx0 + 0.1, by + 3.95, bz0 + 0.8], [0.06, 0.6, 0.85], [0, 0, 0.5]);
+    // the tea urn
+    var ux = bx1 - 0.8, uz = bz1 - 1.4;
+    m.cyl('Brass', ux, by + 3.78, uz, 1.0, 0.16, 'y'); m.cyl('Brass', ux, by + 4.6, uz, 1.2, 1.5, 'y'); m.cyl('Brass', ux, by + 5.42, uz, 1.0, 0.14, 'y'); m.cyl('Brass', ux, by + 5.6, uz, 0.2, 0.24, 'y');
+    m.cyl('Brass', ux - 0.75, by + 4.2, uz, 0.14, 0.4, 'x'); m.box('Hood', ux - 1.0, ux - 0.9, by + 4.2, by + 4.5, uz - 0.05, uz + 0.05);
+    m.cyl('Brass', ux, by + 4.9, uz - 0.7, 0.12, 0.3, 'z'); m.cyl('Brass', ux, by + 4.9, uz + 0.7, 0.12, 0.3, 'z');
+    m.box('Walnut', bx1 - 1.6, bx1 - 0.2, by + 3.7, by + 3.8, bz0 + 2.4, bz0 + 4.2);
+    [0, 1, 2].forEach(function (k) { m.cyl('Ceramic', bx1 - 1.2, by + 4.0, bz0 + 2.8 + k * 0.5, 0.4, 0.4, 'y'); m.cyl('Ceramic', bx1 - 0.6, by + 4.0, bz0 + 2.8 + k * 0.5, 0.4, 0.4, 'y'); });
+    // the glass-front fridge on the back bar, against the end wall
+    var fx0 = 173.9, fx1 = 175.9, fz0 = 168.4, fz1 = 172.8;
+    m.box('Black', fx1 - 0.15, fx1, by, by + 6.4, fz0, fz1); m.box('Black', fx0, fx1 - 0.15, by, by + 6.4, fz0, fz0 + 0.15); m.box('Black', fx0, fx1 - 0.15, by, by + 6.4, fz1 - 0.15, fz1);
+    m.box('Black', fx0, fx1 - 0.15, by + 6.25, by + 6.4, fz0 + 0.15, fz1 - 0.15); m.box('Black', fx0, fx1 - 0.15, by, by + 0.5, fz0 + 0.15, fz1 - 0.15);
+    m.box('Glass', fx0 - 0.06, fx0, by + 0.5, by + 6.25, fz0 + 0.1, fz1 - 0.1); m.cyl('Brass', fx0 - 0.2, by + 3.4, fz0 + 0.5, 0.12, 2.4, 'y');
+    m.box('Brass', fx0 - 0.07, fx0 - 0.06, by + 6.25, by + 6.33, fz0, fz1);
+    m.box('Glow', fx0 + 0.1, fx0 + 0.2, by + 6.1, by + 6.2, fz0 + 0.3, fz1 - 0.3, { lamp: true });
+    [1.4, 2.9, 4.4].forEach(function (h, ti) {
+      m.box('Stainless', fx0 + 0.1, fx1 - 0.2, by + h, by + h + 0.06, fz0 + 0.15, fz1 - 0.15);
+      if (ti < 2) for (var k = 0; k < 8; k++) m.cyl(ti === 0 ? 'SojuGlass' : 'Ceramic', fx0 + 0.5 + (k % 2) * 0.6, by + h + 0.56, fz0 + 0.6 + Math.floor(k / 2) * 1.05, 0.34, 1.0, 'y');
+    });
+    for (var k2 = 0; k2 < 8; k2++) m.cyl(k2 < 4 ? 'SojuGlass' : 'Ceramic', fx0 + 0.5 + (k2 % 2) * 0.6, by + 1.02, fz0 + 0.6 + Math.floor(k2 / 2) * 1.05, 0.34, 1.0, 'y');
+    m.box('Black', fx0, fx1, by, by + 3.4, fz1 + 0.3, fz1 + 4.2); m.box('BlackStone', fx0 - 0.1, fx1, by + 3.4, by + 3.6, fz1 + 0.2, fz1 + 4.3); m.box('Brass', fx0 - 0.14, fx0 - 0.1, by + 3.4, by + 3.6, fz1 + 0.2, fz1 + 4.3);
+    m.label('Bar', 171, by + 8.5, 172);
+    // ---- signs
+    m.grp('SKY CAR signs');
+    m.box(ST, EXIT_X - 6, EXIT_X + 6, 45.3, 47.7, FRONT + 0.3, FRONT + 0.5); m.text('SKY CAR', 'Brass', [EXIT_X, 46.5, FRONT + 0.52], 9, 1.5, 's');
+    m.box('Glow', EXIT_X - 5.6, EXIT_X + 5.6, 45.05, 45.2, FRONT + 0.3, FRONT + 0.45, { lamp: true });
+    m.box(ST, DOOR_X - 6, DOOR_X + 6, 45.3, 47.7, FACE - 2.3, FACE - 2.1); m.text('SKY CAR', 'Brass', [DOOR_X, 46.5, FACE - 2.32], 9, 1.5, 'n');
+    m.box('Glow', DOOR_X - 5.6, DOOR_X + 5.6, 45.05, 45.2, FACE - 2.25, FACE - 2.1, { lamp: true });
+  }
+
+  // one tapered steel bracket along z on line x: web, flanges, stiffeners, a bolted titanium root plate
+  function bracketZ(m, x, z0, z1, yTop, d0, d1, rootOnPost) {
+    m.taper(ST, 'z', z0, z1, x - 0.4, x + 0.4, yTop, d0, d1);
+    m.box(ST, x - 0.9, x + 0.9, yTop - 0.4, yTop, z0, z1);
+    var L = z1 - z0, sl = Math.atan2(d0 - d1, L), fl = Math.sqrt(L * L + (d0 - d1) * (d0 - d1));
+    m.rbox(ST, [x, yTop - (d0 + d1) / 2 - 0.1, (z0 + z1) / 2], [1.8, 0.4, fl], [-sl, 0, 0]);
+    for (var z = z0 + 10; z < z1 - 4; z += 12) { var d = d0 + (d1 - d0) * (z - z0) / L; if (d > 2.2) m.box(ST, x - 0.85, x + 0.85, yTop - d + 0.2, yTop - 0.4, z - 0.15, z + 0.15); }
+    m.box(TI, x - 1.5, x + 1.5, yTop - d0 - 1, yTop + 0.2, z0 - 0.4, z0);
+    if (!rootOnPost) { m.box(TI, x - 0.9, x + 0.9, yTop - 1.5, yTop, z0 - 1.7, z0 - 0.4); m.box(TI, x - 0.9, x + 0.9, yTop - d0 / 2 - 0.75, yTop - d0 / 2 + 0.75, z0 - 1.7, z0 - 0.4); }
+    [0.15, 0.5, 0.85].forEach(function (f) { [-1.1, 1.1].forEach(function (s) { m.cyl(TI, x + s, yTop - d0 * f, z0 + 0.1, 0.5, 0.5, 'z'); }); });
+    m.box(ST, x - 0.9, x + 0.9, yTop - d1 - 0.3, yTop, z1, z1 + 0.3);
+    if (rootOnPost) { m.box(TI, x - 2.0, x + 2.0, yTop - d0 - 1.6, yTop - d0 - 1, z0 - 3.9, z0, { collar: true }); m.box(TI, x - 2.0, x + 2.0, yTop - 0.2, yTop + 0.4, z0 - 3.9, z0, { collar: true }); }
+  }
+  function bracketX(m, z, x0, x1, yTop, d0, d1) { // x0 is the root
+    var lo = Math.min(x0, x1), hi = Math.max(x0, x1), L = hi - lo;
+    m.taper(ST, 'x', x0, x1, z - 0.3, z + 0.3, yTop, d0, d1);
+    m.box(ST, lo, hi, yTop - 0.3, yTop, z - 0.7, z + 0.7);
+    var sl = Math.atan2(d0 - d1, L) * (x1 > x0 ? 1 : -1), fl = Math.sqrt(L * L + (d0 - d1) * (d0 - d1));
+    m.rbox(ST, [(x0 + x1) / 2, yTop - (d0 + d1) / 2 - 0.1, z], [fl, 0.3, 1.4], [0, 0, sl]);
+    m.box(TI, x0 - 0.2, x0 + 0.2, yTop - d0 - 0.6, yTop, z - 1.1, z + 1.1);
+  }
+
+  function mlDeck(m, key) {
+    var o = ML_OPT[key], x0 = o.x0, x1 = o.x1, z0 = SLAB_Z, z1 = o.z1, i;
+    m.grp('Deck');
+    m.box(ST, x0, x1, F - 2.6, F, z1 - 0.8, z1); m.box(ST, x0, x0 + 0.8, F - 2.6, F, z0, z1 - 0.8); m.box(ST, x1 - 0.8, x1, F - 2.6, F, z0, z1 - 0.8);
+    var lobbyA = Math.max(x0, LX0 - 1.2), lobbyB = Math.min(x1, LX1 + 1.2);
+    function clearOfPosts(a, b) { var out = [], at = a; POSTS.forEach(function (p) { if (p - 1.9 > at && p + 1.9 < b) { out.push([at, p - 1.9]); at = p + 1.9; } }); out.push([at, b]); return out; }
+    function sideStart(x) { return x < LX0 - 2 || x > LX1 + 2 ? z0 : (Math.abs(x - LX0) < 3 || Math.abs(x - LX1) < 3) ? FRONT + 1.3 : FRONT + 0.55; }
+    if (x0 < lobbyA) clearOfPosts(x0 + 0.8, lobbyA).forEach(function (r) { m.box(ST, r[0], r[1], F - 2.6, F, z0, z0 + 0.8); });
+    if (x1 > lobbyB) clearOfPosts(lobbyB, x1 - 0.8).forEach(function (r) { m.box(ST, r[0], r[1], F - 2.6, F, z0, z0 + 0.8); });
+    m.box(TI, x0 - 0.06, x1 + 0.06, F - 0.5, F - 0.2, z1, z1 + 0.06); m.box(TI, x0 - 0.06, x0, F - 0.5, F - 0.2, z0, z1); m.box(TI, x1, x1 + 0.06, F - 0.5, F - 0.2, z0, z1);
+    var postsIn = POSTS.filter(function (p) { return p > x0 && p < x1; });
+    m.box(STONE, x0 + 0.8, x1 - 0.8, F - 0.6, F, z0, z1 - 0.8, { n: 1 + 2 * postsIn.length, cut: true });
+    m.box(ST, x0 + 0.8, x1 - 0.8, F - 1.2, F - 0.6, z0, z1 - 0.8, { n: 1 + 2 * postsIn.length, cut: true });
+    joints(m, 'TowerJoint', x0 + 0.8, x1 - 0.8, POST_Z + 2.1, z1 - 0.8, F, 8, 8);
+    for (var z = z0 + 12; z < z1 - 2; z += 12) m.box(ST, x0 + 0.8, x1 - 0.8, F - 2.4, F - 1.2, z - 0.3, z + 0.3);
+    var lines = o.lines.map(function (l) { return l[0]; }).filter(function (x) { return x > x0 && x < x1; }), stops = [x0 + 0.8].concat(lines, [x1 - 0.8]);
+    for (i = 0; i < stops.length - 1; i++) if (stops[i + 1] - stops[i] > 2) m.box('TowerSoffit', stops[i] + 0.9, stops[i + 1] - 0.9, F - 2.6, F - 2.4, z0 + 0.8, z1 - 0.8, { cut: true });
+    postsIn.forEach(function (p) { // a titanium collar where a roof post passes through the deck
+      m.box(TI, p - 2.0, p + 2.0, F - 0.1, F + 0.25, POST_Z - 2.0, POST_Z - 1.5); m.box(TI, p - 2.0, p + 2.0, F - 0.1, F + 0.25, POST_Z + 1.5, POST_Z + 2.0);
+      m.box(TI, p - 2.0, p - 1.5, F - 0.1, F + 0.25, POST_Z - 1.5, POST_Z + 1.5); m.box(TI, p + 1.5, p + 2.0, F - 0.1, F + 0.25, POST_Z - 1.5, POST_Z + 1.5);
+    });
+    if (!(126.5 > x0 && 126.5 < x1)) m.box(TI, 125.6, 127.4, F - 1.2, F - 0.8, SLAB_Z - 0.2, POST_Z - 1.5); // B: a cleat ties the free post to the lobby's edge beam
+    m.grp('Guard');
+    guard(m, GUARD_M, x0 + 0.3, z1 - 0.3, x1 - 0.3, z1 - 0.3, F); guard(m, GUARD_M, x0 + 0.3, sideStart(x0 + 0.3), x0 + 0.3, z1 - 0.5, F); guard(m, GUARD_M, x1 - 0.3, sideStart(x1 - 0.3), x1 - 0.3, z1 - 0.5, F);
+    if (x0 < lobbyA) clearOfPosts(x0 + 0.5, lobbyA - 0.2).forEach(function (r) { guard(m, GUARD_M, r[0], z0 + 0.3, r[1], z0 + 0.3, F); });
+    if (x1 > lobbyB) clearOfPosts(lobbyB + 0.2, x1 - 0.5).forEach(function (r) { guard(m, GUARD_M, r[0], z0 + 0.3, r[1], z0 + 0.3, F); });
+    m.grp('Pads');
+    o.pads.forEach(function (p, k) { pad(m, 'Brass', k + 1, p[0], F, p[1], k === 2, 1, ST); });
+    m.grp('Brackets');
+    o.lines.forEach(function (l) {
+      var long = l[1] > 200;
+      if (l[2] === 'post') bracketZ(m, l[0], POST_Z + 1.9, l[1], F - 2.6, 12, 1.6, true);
+      else bracketZ(m, l[0], FACE + 4.0, l[1], F - 2.6, long ? 14.6 : 7, 1.6, false);
+    });
+    if (o.wings) o.wings.zs.forEach(function (z) {
+      bracketX(m, z, o.wings.from + 0.5, o.wings.to, F - 2.6, o.wings.d0, 1.2);
+      if (o.wings.west) bracketX(m, z, 177.32 - 0.5, o.wings.west, F - 2.6, 6, 1.2);
+    });
+    var c0 = o.pads[0], c1 = o.pads[1];
+    car(m, c0[0], F, c0[1]); car(m, c1[0], F, c1[1]);
+    m.label('Deck ' + (x1 - x0) + ' by ' + Math.round((z1 - z0) * 100) / 100, (x0 + x1) / 2, F + 0.4, z1 + 5);
+  }
+
+  function moonlight(key, top48) {
+    var m = new Model(); mlContext(m); mlLobby(m, top48); mlDeck(m, key);
+    var o = ML_OPT[key];
+    m.info = { floor: F, bounds: [Math.min(o.x0, LX0) - 4, Math.max(o.x1, LX1) + 4, FACE - 26, o.z1 + 4], sect: o.sect, sectY: [-36, 64], planCut: F + 11,
+      inside: { pos: [118, F + 6.2, 182.4], look: [158, F + 6.5, 172] } };
+    return m;
+  }
+
+  // =============================================================================================================
+  // The Sky Garden bay. SKY GATE's study frame: x along the guard, z out toward GUST, y = studs above the street less 1,701.
+  // =============================================================================================================
+  var BR = 'TowerAccentMetalSkyGate', GUARD_S = { pane: 'TowerGuardGlass', rail: 'TowerRail', shoe: 0.3, top: 4.5 };
+  var GZ = 108.2, FACEZ = 187.5, RISE = 0.9, GATE = [74, 86];
+  var SG_OPT = {
+    ledge: { name: 'Ledge: a raised stone deck on the ledge', z0: 108.65, z1: FACEZ, pads: [[20, 160], [50, 160], [80, 160]] },
+    face: { name: 'Past the face: a bracketed deck', z0: FACEZ, z1: 248, pads: [[20, 228], [50, 228], [80, 228]] }
+  };
+  function sgContext(m, key) {
+    m.grp('SKY GATE (existing)', true);
+    m.box('TowerPave', -200, 200, -2, 0, 40, GZ + 0.45);
+    m.box(OAK, -107.1, 107.1, 0, RISE, 73.8, 107.1);
+    m.box('TowerSoffit', -200, 200, -2, 0, GZ + 0.45, FACEZ);
+    m.box('TowerStone', -200, 200, -60, -2, 40, FACEZ);
+    // the park's guard, with the gate's gap
+    m.box('TowerStone', -161.5, GATE[0], 0, RISE, GZ - 0.45, GZ + 0.45); m.box('TowerStone', GATE[1], 161.5, 0, RISE, GZ - 0.45, GZ + 0.45);
+    guard(m, GUARD_S, -161.5, GZ, GATE[0], GZ, RISE); guard(m, GUARD_S, GATE[1], GZ, 161.5, GZ, RISE);
+    [22.5, 45, 67.5, -22.5, -45, -67.5].forEach(function (x) { m.cyl(BR, x, RISE + 1.6, 104.4, 0.4, 3.2, 'y'); m.cyl('TowerSteel', x, RISE + 3.5, 104.4, 0.9, 2.2, 'z'); });
+    [[29.25, 38.25], [51.75, 60.75], [-38.25, -29.25], [-60.75, -51.75]].forEach(function (b) { m.box('TowerStone', b[0], b[1], RISE, RISE + 1.6, 95.2, 97.4); });
+    // Bp's band past the face: the eave, its rail and its brass lip
+    var cut = key === 'face' ? [0, 100] : null;
+    m.taper('TowerBand', 'z', FACEZ, 206.5, -200, 200, -1, 32, 2.5);
+    m.box('TowerBand', -200, 200, -3, -1, FACEZ, 210.2);
+    function run(fin, y0, y1, za, zb) {
+      if (!cut) { m.box(fin, -200, 200, y0, y1, za, zb); return; }
+      m.box(fin, -200, cut[0], y0, y1, za, zb); m.box(fin, cut[1], 200, y0, y1, za, zb);
+      m.box('Cut', cut[0], cut[1], y0, y1, za, zb);
+    }
+    run('TowerBand', -1, 4, 203.8, 204.5); run(BR, -2, 1.6, 206.5, 210.2);
+    // the legs either side of the opening
+    m.grp('Overhead (existing)', true);
+    m.box('Ghost', 162.5, 200, -60, 110, 40, FACEZ, { over: true }); m.box('Ghost', -200, -162.5, -60, 110, 40, FACEZ, { over: true });
+    m.label('SKY GATE east leg', 172, 40, 150); m.label('SKY GATE west leg', -172, 40, 150); m.label('The park\'s mouth, 325 between the legs', 0, 30, 150); m.label('Observation deck', 20, 4, 90); m.label('The park\'s guard', -30, 7, GZ);
+    m.label('Bp band rail and lip', -40, 7, 206);
+  }
+  function sgGate(m) {
+    m.grp('Gate in the guard');
+    GATE.forEach(function (x) { m.box(BR, x - 0.3, x + 0.3, RISE, RISE + 4.5, GZ - 0.3, GZ + 0.3); m.box(BR, x - 0.4, x + 0.4, RISE + 4.5, RISE + 4.7, GZ - 0.4, GZ + 0.4); m.box('TowerStone', x - 0.5, x + 0.5, 0, RISE, GZ - 0.5, GZ + 0.5); });
+    m.box('TowerStone', GATE[0] + 0.5, GATE[1] - 0.5, 0, RISE, GZ - 0.45, GZ + 0.45); m.box(BR, GATE[0] + 0.5, GATE[1] - 0.5, RISE - 0.03, RISE + 0.02, GZ - 0.1, GZ + 0.1);
+    m.label('Gate, 12 clear', 80, 8, GZ);
+  }
+  function sgSign(m, x, z, face) {
+    m.box('TowerStone', x - 1.4, x + 1.4, RISE, RISE + 8, z - 0.4, z + 0.4); m.box(BR, x - 1.5, x + 1.5, RISE + 8, RISE + 8.2, z - 0.5, z + 0.5);
+    m.box('TowerStone', x - 1.7, x + 1.7, RISE, RISE + 0.5, z - 0.7, z + 0.7);
+    var d = face === 'n' ? -1 : 1;
+    m.box(BR, x - 1.1, x + 1.1, RISE + 4.6, RISE + 7.2, z + d * 0.4, z + d * 0.46); m.text('SKY\nCAR', 'TowerStone', [x, RISE + 5.9, z + d * 0.47], 2.0, 2.3, face);
+    m.box('Glow', x - 1.0, x + 1.0, RISE + 0.5, RISE + 0.6, z + d * 0.45, z + d * 0.6, { lamp: true });
+  }
+  function sgBench(m, x0, x1, z) {
+    [x0 + 1.2, (x0 + x1) / 2, x1 - 1.2].forEach(function (x) { m.box('TowerStone', x - 0.6, x + 0.6, RISE, RISE + 1.3, z - 1.1, z + 1.1); m.box(BR, x - 0.62, x + 0.62, RISE, RISE + 0.12, z - 1.12, z + 1.12); });
+    for (var k = 0; k < 5; k++) m.box(OAK, x0, x1, RISE + 1.3, RISE + 1.6, z - 1.2 + k * 0.5, z - 0.8 + k * 0.5);
+    m.box(BR, x0, x1, RISE + 1.42, RISE + 1.5, z + 1.2, z + 1.24);
+    m.label('Waiting bench', (x0 + x1) / 2 - 4, RISE + 5, z - 5);
+  }
+  function sgDeckTop(m, x0, x1, z0, z1, open) { // the stone top common to both: kerb, paving, joints, a brass line inside the kerb
+    var y = RISE;
+    m.box('TowerStone', x0, x1, 0, y, z1 - 1, z1); m.box('TowerStone', x0, x0 + 1, 0, y, z0, z1 - 1); m.box('TowerStone', x1 - 1, x1, 0, y, z0, z1 - 1);
+    m.box('TowerPave', x0 + 1, x1 - 1, y - 0.5, y, z0, z1 - 1);
+    joints(m, 'TowerJoint', x0 + 1, x1 - 1, z0, z1 - 1, y, 8, 8);
+    m.box(BR, x0 + 1, x1 - 1, y - 0.02, y + 0.02, z1 - 1.25, z1 - 1.05); m.box(BR, x0 + 1.05, x0 + 1.25, y - 0.02, y + 0.02, z0, z1 - 1.25); m.box(BR, x1 - 1.25, x1 - 1.05, y - 0.02, y + 0.02, z0, z1 - 1.25);
+    m.grp('Guard');
+    guard(m, GUARD_S, x0 + 0.5, z1 - 0.5, x1 - 0.5, z1 - 0.5, y); guard(m, GUARD_S, x0 + 0.5, z0 + open, x0 + 0.5, z1 - 0.7, y); guard(m, GUARD_S, x1 - 0.5, z0 + open, x1 - 0.5, z1 - 0.7, y);
+  }
+  function skyGarden(key) {
+    var m = new Model(), o = SG_OPT[key], y = RISE;
+    sgContext(m, key); sgGate(m);
+    if (key === 'ledge') {
+      m.grp('Deck');
+      m.box('TowerStone', 0, 100, 0, y, o.z0, o.z0 + 0.0001, { n: 0 });
+      sgDeckTop(m, 0, 100, o.z0, o.z1, 0.3);
+      m.grp('Deck'); m.box('TowerSoffit', 1, 99, 0, y - 0.5, o.z0, o.z1 - 1);
+      m.grp('Bench and signs'); sgBench(m, 88, 98.5, 137.5); sgSign(m, 70.5, 112.5, 'n'); sgSign(m, 93, 141.5, 's');
+    } else {
+      m.grp('Walk across the ledge');
+      m.box('TowerStone', GATE[0] - 1, GATE[0], 0, y, GZ + 0.45, FACEZ); m.box('TowerStone', GATE[1], GATE[1] + 1, 0, y, GZ + 0.45, FACEZ);
+      m.box('TowerPave', GATE[0], GATE[1], y - 0.5, y, GZ + 0.45, FACEZ); m.box('TowerSoffit', GATE[0], GATE[1], 0, y - 0.5, GZ + 0.45, FACEZ);
+      joints(m, 'TowerJoint', GATE[0], GATE[1], GZ + 0.45, FACEZ, y, 99, 8);
+      m.box(BR, GATE[0] + 0.05, GATE[0] + 0.25, y - 0.02, y + 0.02, GZ + 0.45, FACEZ); m.box(BR, GATE[1] - 0.25, GATE[1] - 0.05, y - 0.02, y + 0.02, GZ + 0.45, FACEZ);
+      guard(m, GUARD_S, GATE[0] - 0.5, GZ + 0.6, GATE[0] - 0.5, FACEZ + 0.3, y); guard(m, GUARD_S, GATE[1] + 0.5, GZ + 0.6, GATE[1] + 0.5, FACEZ + 0.3, y);
+      m.grp('Deck');
+      m.box('TowerBronze', 0, 100, -1.6, 0, o.z1 - 0.8, o.z1); m.box('TowerBronze', 0, 0.8, -1.6, 0, o.z0, o.z1 - 0.8); m.box('TowerBronze', 99.2, 100, -1.6, 0, o.z0, o.z1 - 0.8);
+      m.box('TowerBronze', 0.8, 99.2, -0.6, 0, o.z0, o.z1 - 0.8); m.box('TowerSoffit', 0.8, 99.2, -1.6, -1.4, 210.4, o.z1 - 0.8);
+      for (var z = 222; z < o.z1 - 2; z += 12) m.box('TowerBronze', 0.8, 99.2, -1.4, -0.6, z - 0.3, z + 0.3);
+      sgDeckTop(m, 0, 100, o.z0, o.z1, 0.3);
+      guard(m, GUARD_S, 0.75, o.z0 + 0.5, GATE[0] - 0.75, o.z0 + 0.5, y); guard(m, GUARD_S, GATE[1] + 0.75, o.z0 + 0.5, 99.25, o.z0 + 0.5, y);
+      m.grp('Brackets');
+      [10, 30, 50, 70, 90].forEach(function (x) {
+        var za = FACEZ, ya = -40, zb = o.z1 - 2, yb = -3.4, L = Math.sqrt((zb - za) * (zb - za) + (yb - ya) * (yb - ya)), an = Math.atan2(yb - ya, zb - za);
+        m.rbox('TowerBronze', [x, (ya + yb) / 2, (za + zb) / 2], [1.2, 2.6, L], [-an, 0, 0]);
+        m.rbox(BR, [x, (ya + yb) / 2 - 1.5, (za + zb) / 2 + 0.8], [1.3, 0.14, L - 6], [-an, 0, 0]);
+        m.box(BR, x - 1.4, x + 1.4, ya - 3.5, ya + 3, za, za + 0.6);
+        [-0.9, 0.9].forEach(function (s) { [-2.4, 1.8].forEach(function (h) { m.cyl(BR, x + s, ya + h, za + 0.7, 0.5, 0.3, 'z'); }); });
+        m.box('TowerBronze', x - 0.6, x + 0.6, -3.4, -1.6, 211, zb + 1.2); m.box(BR, x - 0.9, x + 0.9, -4.2, -1.6, zb - 1.2, zb + 1.2);
+        m.box('TowerBronze', x - 0.4, x + 0.4, -11.5, -3.4, 229.6, 230.4);
+      });
+      m.grp('Bench and signs'); sgBench(m, 88, 98.5, 193.5); sgSign(m, 70.5, 112.5, 'n'); sgSign(m, 93, 197.5, 's');
+      m.label('Cut: 100 of Bp\'s band rail and lip', 30, 9, 207);
+    }
+    m.grp('Pads');
+    o.pads.forEach(function (p, k) { pad(m, BR, k + 1, p[0], y, p[1], k === 2, 1, 'TowerBronze'); });
+    car(m, o.pads[0][0], y, o.pads[0][1]); car(m, o.pads[1][0], y, o.pads[1][1]);
+    m.label('Deck 100 by ' + Math.round((o.z1 - o.z0) * 100) / 100, 50, y + 0.4, o.z1 + 5);
+    m.info = { floor: y, bounds: key === 'ledge' ? [-176, 176, 84, o.z1 + 6] : [-14, 114, 84, o.z1 + 6], flat: [-14, 114, 84, o.z1 + 6], zoom: key === 'ledge' ? 0.62 : 1, sect: 50, sectY: [-48, 26], planCut: y + 11 };
+    return m;
+  }
+
+  function count(m) { var by = {}, total = 0; m.parts.forEach(function (p) { if (p.ctx) return; by[p.g] = (by[p.g] || 0) + p.n; total += p.n; }); return { by: by, total: total }; }
+  return { CAR: CAR, PAD: PAD, ML_OPT: ML_OPT, SG_OPT: SG_OPT, moonlight: moonlight, skyGarden: skyGarden, count: count,
+    K: { F: F, FACE: FACE, MX: MX, LX0: LX0, LX1: LX1, FRONT: FRONT, SLAB_Z: SLAB_Z, POSTS: POSTS, POST_Z: POST_Z, DOOR_X: DOOR_X, DOOR_W: DOOR_W, EXIT_X: EXIT_X, RISE: RISE, GATE: GATE } };
+})();
+if (typeof module !== 'undefined') module.exports = SkyBays;
+
+(function () {
+  var FIN = {
+    TowerSteel: [52, 58, 65, 'metal'], TowerAccentMetalGust: [150, 156, 164, 'metal'], TowerClearGlass: [169, 196, 204, 'glass', 0.2], TowerConcrete: [166, 169, 170],
+    TowerJoint: [150, 145, 135], TowerOak: [150, 104, 58], TowerSoffit: [134, 136, 138], TowerWarm: [243, 194, 139, 'neon'], TowerBand: [46, 48, 54, 'metal'],
+    TowerStone: [214, 208, 196], TowerPave: [178, 174, 163], TowerBronze: [78, 56, 36, 'metal'], TowerAccentMetalSkyGate: [176, 140, 72, 'metal'],
+    TowerGuardGlass: [169, 196, 204, 'glass', 0.32], TowerRail: [180, 190, 198, 'metal'], TowerLeaf: [74, 115, 64], TowerTrunk: [74, 58, 44],
+    Brass: [181, 146, 88, 'metal'], BlackStone: [52, 49, 46], Black: [18, 18, 18], Hood: [26, 25, 24], Glow: [128, 106, 82, 'neon'], Glass: [196, 210, 214, 'glass', 0.25],
+    SojuGlass: [90, 150, 100, 'glass', 0.7], Ceramic: [236, 232, 224], Walnut: [104, 74, 52], OatmealLinen: [196, 182, 156], CognacLeather: [92, 58, 38], Stainless: [176, 178, 178, 'metal'],
+    Lacquer: [22, 24, 30, 'gloss'], EclipseGlass: [20, 22, 24, 'glass', 0.55], ThrusterGlow: [200, 225, 255, 'neon'], Ghost: [143, 162, 179, 'ghost', 0.13], Cut: [200, 67, 58, 'glass', 0.75]
+  };
+  var stage = document.getElementById('stage');
+  var S = { bay: 'ml', mlopt: 'A', sgopt: 'ledge', view: 'quarter', time: 'day', h: '36', lab: 'on' };
+  var renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.localClippingEnabled = true; renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.appendChild(renderer.domElement);
+  var scene = new THREE.Scene(), persp = new THREE.PerspectiveCamera(38, 16 / 9, 1, 4000), ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000), cam = persp;
+  var controls = new THREE.OrbitControls(persp, renderer.domElement), root = null, mats = {}, labels = [], model = null, orthoH = 100;
+  var hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.0), sun = new THREE.DirectionalLight(0xffffff, 0.9), fill = new THREE.DirectionalLight(0xffffff, 0.3);
+  sun.position.set(0.5, 1, 0.8); fill.position.set(-0.6, 0.3, -0.5); scene.add(hemi, sun, fill);
+  var night = new THREE.Group(); scene.add(night);
+
+  function mat(fin) {
+    if (mats[fin]) return mats[fin];
+    var f = FIN[fin] || [255, 0, 255], kind = f[3], c = new THREE.Color(f[0] / 255, f[1] / 255, f[2] / 255).convertSRGBToLinear();
+    var o = { color: c, roughness: 0.8, metalness: 0, side: THREE.DoubleSide };
+    if (kind === 'metal') { o.roughness = 0.45; o.metalness = 0.35; }
+    if (kind === 'gloss') { o.roughness = 0.15; o.metalness = 0.2; }
+    if (kind === 'glass' || kind === 'ghost') { o.transparent = true; o.opacity = f[4]; o.depthWrite = false; o.roughness = 0.1; }
+    if (kind === 'neon') { o.emissive = fin === 'Glow' ? new THREE.Color(1, 0.74, 0.46).convertSRGBToLinear() : c.clone(); o.emissiveIntensity = 0.35; }
+    return (mats[fin] = new THREE.MeshStandardMaterial(o));
+  }
+  var UB = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), UC = new THREE.CylinderGeometry(0.5, 0.5, 1, 20).toNonIndexed();
+  function taperGeom(p) {
+    var v = [], y = p.yTop;
+    function P(a, b, yy) { return p.axis === 'z' ? [b, yy, a] : [a, yy, b]; }
+    var A = [P(p.a0, p.b0, y), P(p.a0, p.b1, y), P(p.a1, p.b1, y), P(p.a1, p.b0, y), P(p.a0, p.b0, y - p.d0), P(p.a0, p.b1, y - p.d0), P(p.a1, p.b1, y - p.d1), P(p.a1, p.b0, y - p.d1)];
+    [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]].forEach(function (q) { [q[0], q[1], q[2], q[0], q[2], q[3]].forEach(function (i) { v.push(A[i][0], A[i][1], A[i][2]); }); });
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g;
+  }
+  function textTex(str, col, w, h) {
+    var c = document.createElement('canvas'), k = 96; c.width = Math.max(64, Math.round(w * k)); c.height = Math.max(64, Math.round(h * k));
+    var x = c.getContext('2d'), lines = str.split('\n'), fs = c.height / lines.length * 0.72;
+    x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '600 ' + fs + 'px "Space Grotesk", "Apple SD Gothic Neo", sans-serif';
+    while (x.measureText(lines[0]).width > c.width * 0.94 && fs > 6) { fs *= 0.94; x.font = '600 ' + fs + 'px "Space Grotesk", "Apple SD Gothic Neo", sans-serif'; }
+    lines.forEach(function (l, i) { x.fillText(l, c.width / 2, c.height * (i + 0.5) / lines.length); });
+    var tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding; return tx;
+  }
+  function labelSprite(str) {
+    var c = document.createElement('canvas'), x = c.getContext('2d'), fs = 30; x.font = '500 ' + fs + 'px Inter, sans-serif';
+    var w = Math.ceil(x.measureText(str).width) + 24; c.width = w; c.height = 46;
+    x.font = '500 ' + fs + 'px Inter, sans-serif'; x.fillStyle = 'rgba(16,20,24,0.78)'; x.fillRect(0, 0, w, 46); x.fillStyle = '#f2f4f6'; x.textBaseline = 'middle'; x.fillText(str, 12, 24);
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.userData.ar = w / 46; s.renderOrder = 10; return s;
+  }
+  function carMesh(p) {
+    var g = new THREE.Group(), C = SkyBays.CAR, lac = mat('Lacquer'), gls = mat('EclipseGlass'), br = mat('Brass');
+    [-3, 0, 3].forEach(function (dz) {
+      var lo = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), lac); lo.scale.set(C.W / 2, C.DOWN, 10.5); lo.position.z = dz; g.add(lo);
+      var up = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), gls); up.scale.set(C.W / 2 - 0.1, C.UP, 10.4); up.position.z = dz; g.add(up);
+      var belt = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 2, 0, Math.PI * 2, Math.PI / 2 - 0.02, 0.04), br); belt.scale.set(C.W / 2 + 0.04, C.DOWN, 10.54); belt.position.z = dz; g.add(belt);
+    });
+    [1, -1].forEach(function (sx) { [1, -1].forEach(function (sz) {
+      var fair = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), lac); fair.scale.set(2.2, C.FAIRING / 2, 2.7); fair.position.set(sx * 3.3, C.BELT - C.FAIRING / 2, sz * C.POD_AT); g.add(fair);
+      var noz = new THREE.Mesh(new THREE.SphereGeometry(C.NOZZLE / 2, 16, 10), lac); noz.position.set(sx * C.POD_Z, C.NOZZLE_Y, sz * C.POD_AT); g.add(noz);
+      var gl = new THREE.Mesh(UC, mat('ThrusterGlow')); gl.scale.set(2.1, 0.08, 2.1); gl.position.set(sx * C.POD_Z, C.NOZZLE_Y - 1.2, sz * C.POD_AT); g.add(gl);
+      var leg = new THREE.Mesh(UC, lac); leg.scale.set(0.4, 2.2, 0.4); leg.position.set(sx * C.LEG_ACROSS, -C.REST + 1.1, sz * C.LEG_ALONG); g.add(leg);
+      var ft = new THREE.Mesh(UC, lac); ft.scale.set(C.LEG_PAD, 0.2, C.LEG_PAD); ft.position.set(sx * C.LEG_ACROSS, -C.REST + 0.1, sz * C.LEG_ALONG); g.add(ft);
+    }); });
+    var cabin = new THREE.Mesh(UB, mat('Glow')); cabin.scale.set(0.3, 0.1, 7); cabin.position.y = 2.6; g.add(cabin);
+    g.position.set(p.c[0], p.c[1], p.c[2]); return g;
+  }
+  function build() {
+    if (root) { scene.remove(root); root.traverse(function (o) { if (o.geometry && o.geometry !== UB && o.geometry !== UC) o.geometry.dispose(); }); }
+    root = new THREE.Group(); labels = [];
+    model = S.bay === 'ml' ? SkyBays.moonlight(S.mlopt, S.h === '48') : SkyBays.skyGarden(S.sgopt);
+    var acc = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), sc = new THREE.Vector3();
+    function push(fin, geom, mx) {
+      var a = acc[fin] || (acc[fin] = { p: [], n: [] }), pos = geom.attributes.position, nor = geom.attributes.normal, nm = new THREE.Matrix3().getNormalMatrix(mx), i;
+      for (i = 0; i < pos.count; i++) { v3.fromBufferAttribute(pos, i).applyMatrix4(mx); a.p.push(v3.x, v3.y, v3.z); v3.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize(); a.n.push(v3.x, v3.y, v3.z); }
+    }
+    model.parts.forEach(function (p) {
+      var fin = p.fin, key = p.over ? 'over:' + fin : fin;
+      if (p.t === 'box' || p.t === 'rbox') {
+        var c = p.c.slice(), s = p.s.slice(), r = p.rot || [0, 0, 0];
+        if (p.clipX) { var co = Math.cos(r[2]), x0 = Math.max(p.clipX[0], c[0] - co * s[0] / 2), x1 = Math.min(p.clipX[1], c[0] + co * s[0] / 2), nx = (x0 + x1) / 2; c[1] += Math.tan(r[2]) * (nx - c[0]); c[0] = nx; s[0] = (x1 - x0) / co; }
+        if (s[0] <= 0.0005 && s[2] <= 0.0005) return;
+        m4.compose(v3.set(c[0], c[1], c[2]).clone(), q.setFromEuler(e.set(r[0], r[1], r[2])), sc.set(s[0], s[1], s[2])); push(key, UB, m4);
+      } else if (p.t === 'cyl') {
+        e.set(p.axis === 'z' ? Math.PI / 2 : 0, 0, p.axis === 'x' ? Math.PI / 2 : 0);
+        m4.compose(v3.set(p.c[0], p.c[1], p.c[2]).clone(), q.setFromEuler(e), sc.set(p.d, p.len, p.d)); push(p.padLight ? 'padlight' : key, UC, m4);
+      } else if (p.t === 'taper') { push(key, taperGeom(p), m4.identity()); }
+      else if (p.t === 'ring') { var g = new THREE.RingGeometry(p.ri, p.ro, p.ro > 3 ? 64 : 20).toNonIndexed(); m4.compose(v3.set(p.c[0], p.c[1], p.c[2]).clone(), q.setFromEuler(e.set(-Math.PI / 2, 0, 0)), sc.set(1, 1, 1)); push(key, g, m4); }
+      else if (p.t === 'text') {
+        var f = FIN[p.fin], tm = new THREE.MeshBasicMaterial({ map: textTex(p.str, 'rgb(' + f[0] + ',' + f[1] + ',' + f[2] + ')', p.w, p.h), transparent: true, side: THREE.DoubleSide, depthWrite: false });
+        var pm = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), tm); pm.position.set(p.c[0], p.c[1], p.c[2]);
+        pm.rotation.y = p.face === 'n' ? Math.PI : p.face === 'w' ? -Math.PI / 2 : p.face === 'e' ? Math.PI / 2 : 0; root.add(pm);
+      } else if (p.t === 'car') root.add(carMesh(p));
+    });
+    Object.keys(acc).forEach(function (k) {
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(acc[k].p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(acc[k].n, 3));
+      var over = k.indexOf('over:') === 0, mm;
+      if (k === 'padlight') { mm = mat('Glow').clone(); mats.padlight = mm; } else mm = mat(over ? k.slice(5) : k);
+      var mesh = new THREE.Mesh(g, mm); mesh.userData.over = over; if (mm.transparent) mesh.renderOrder = 2; root.add(mesh);
+      if (over) { var ed = new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), new THREE.LineBasicMaterial({ color: 0x6d8296 })); ed.userData.overEdge = true; root.add(ed); }
+    });
+    model.labels.forEach(function (l) { var s = labelSprite(l.str); s.position.set(l.p[0], l.p[1], l.p[2]); root.add(s); labels.push(s); });
+    scene.add(root);
+    // night lamps
+    while (night.children.length) night.remove(night.children[0]);
+    var pts = [];
+    if (S.bay === 'ml') { var F = SkyBays.K.F; pts = [[95, F + 16, 176, 60], [125, F + 16, 176, 60], [152, F + 14, 174, 60], [171, F + 6, 172, 30]]; SkyBays.ML_OPT[S.mlopt].pads.forEach(function (p) { pts.push([p[0], F + 3, p[1], 34]); }); }
+    else { SkyBays.SG_OPT[S.sgopt].pads.forEach(function (p) { pts.push([p[0], 4, p[1], 34]); }); }
+    pts.forEach(function (p) { var l = new THREE.PointLight(0xffc98a, 0.55, p[3] * 1.6, 1.6); l.position.set(p[0], p[1], p[2]); night.add(l); });
+  }
+  function frame() {
+    var b = model.info.bounds, f = model.info.floor, cx = (b[0] + b[1]) / 2, cz = (b[2] + b[3]) / 2, D = Math.max(b[1] - b[0], b[3] - b[2]) * (model.info.zoom || 1);
+    var w = stage.clientWidth || 1280, h = stage.clientHeight || 720, asp = w / h, v = S.view;
+    if ((v === 'plan' || v === 'section') && model.info.flat) { b = model.info.flat; cx = (b[0] + b[1]) / 2; cz = (b[2] + b[3]) / 2; }
+    if (v === 'inside' && !model.info.inside) v = 'quarter';
+    renderer.clippingPlanes = [];
+    var showOver = true;
+    if (v === 'plan' || v === 'section') {
+      cam = ortho; var need;
+      if (v === 'plan') { need = Math.max((b[3] - b[2]) * 1.08, (b[1] - b[0]) * 1.08 / asp); ortho.position.set(cx, f + 600, cz); ortho.up.set(0, 0, -1); controls.target.set(cx, f, cz);
+        renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), model.info.planCut)]; showOver = false; }
+      else { var y0 = f + model.info.sectY[0], y1 = f + model.info.sectY[1]; need = Math.max((y1 - y0), (b[3] - b[2]) * 1.06 / asp); ortho.position.set(model.info.sect + 600, (y0 + y1) / 2, cz); ortho.up.set(0, 1, 0); controls.target.set(model.info.sect, (y0 + y1) / 2, cz);
+        renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), model.info.sect)]; }
+      orthoH = need; ortho.top = need / 2; ortho.bottom = -need / 2; ortho.left = -need * asp / 2; ortho.right = need * asp / 2; ortho.zoom = 1; ortho.near = 1; ortho.far = 3000;
+    } else {
+      cam = persp; persp.up.set(0, 1, 0); persp.fov = 38;
+      if (v === 'inside') { var I = model.info.inside; persp.fov = 62; persp.position.set(I.pos[0], I.pos[1], I.pos[2]); controls.target.set(I.look[0], I.look[1], I.look[2]); }
+      else if (v === 'below') { persp.position.set(cx + D * 0.75, f - D * 0.42, cz + D * 0.85); controls.target.set(cx, f, cz + D * 0.1); }
+      else { persp.position.set(cx + D * 0.72, f + D * 0.62, cz + D * 0.92); controls.target.set(cx, f + 4, cz + D * 0.06); }
+      persp.aspect = asp;
+    }
+    cam.updateProjectionMatrix(); controls.object = cam; controls.enableRotate = cam === persp; controls.update();
+    root.traverse(function (o) { if (o.userData.over) o.visible = showOver; });
+  }
+  function light() {
+    var n = S.time === 'night';
+    stage.classList.toggle('night', n); scene.background = new THREE.Color(n ? 0x080b10 : 0xc3ccd3);
+    hemi.intensity = n ? 0.22 : 1.0; sun.intensity = n ? 0.06 : 0.9; fill.intensity = n ? 0.05 : 0.3; hemi.color.set(n ? 0x8fa6c8 : 0xffffff); night.visible = n;
+    ['Glow', 'TowerWarm', 'padlight'].forEach(function (k) { if (mats[k]) mats[k].emissiveIntensity = n ? (k === 'padlight' ? 2.4 : 1.7) : 0.35; });
+  }
+  function readout() {
+    var c = SkyBays.count(model), t = S.bay === 'ml' ? 'MOONLIGHT\'s bay, set ' + S.mlopt + ', lobby ' + S.h + ' tall' : 'The Sky Garden bay, ' + (S.sgopt === 'ledge' ? 'ledge deck' : 'bracketed deck past the face');
+    document.getElementById('count').textContent = c.total.toLocaleString('en') + ' new parts';
+    document.getElementById('what').textContent = t + ': ' + Object.keys(c.by).map(function (k) { return k + ' ' + c.by[k]; }).join(', ');
+  }
+  function table() {
+    var cols = [['A', SkyBays.count(SkyBays.moonlight('A', false))], ['U', SkyBays.count(SkyBays.moonlight('U', false))], ['B', SkyBays.count(SkyBays.moonlight('B', false))],
+      ['Ledge', SkyBays.count(SkyBays.skyGarden('ledge'))], ['Past the face', SkyBays.count(SkyBays.skyGarden('face'))]], rows = [];
+    cols.forEach(function (c) { Object.keys(c[1].by).forEach(function (k) { if (rows.indexOf(k) < 0) rows.push(k); }); });
+    var h = '<tr><th></th><th class="n" colspan="3">MOONLIGHT, lobby 36 tall</th><th class="n" colspan="2">Sky Garden</th></tr><tr><th>Group</th>' + cols.map(function (c) { return '<th class="n">' + c[0] + '</th>'; }).join('') + '</tr>';
+    rows.forEach(function (r) { h += '<tr><td>' + r + '</td>' + cols.map(function (c) { return '<td class="n">' + (c[1].by[r] || '') + '</td>'; }).join('') + '</tr>'; });
+    h += '<tr class="total"><td>Total</td>' + cols.map(function (c) { return '<td class="n">' + c[1].total.toLocaleString('en') + '</td>'; }).join('') + '</tr>';
+    document.getElementById('counts').innerHTML = h;
+    document.getElementById('tall').textContent = SkyBays.count(SkyBays.moonlight('A', true)).total - cols[0][1].total;
+    document.getElementById('fewer').textContent = cols[4][1].total - cols[3][1].total;
+  }
+  function sync(rebuild, reframe) {
+    document.querySelectorAll('button[data-k]').forEach(function (b) { b.setAttribute('aria-pressed', String(S[b.dataset.k] === b.dataset.v)); });
+    document.getElementById('opts-ml').hidden = S.bay !== 'ml'; document.getElementById('opts-sg').hidden = S.bay !== 'sg';
+    document.getElementById('hts').hidden = S.bay !== 'ml'; document.getElementById('view-inside').hidden = S.bay !== 'ml';
+    var noBelow = S.bay === 'sg' && S.sgopt === 'ledge'; document.getElementById('view-below').hidden = noBelow; if (noBelow && S.view === 'below') S.view = 'quarter';
+    if (S.bay !== 'ml' && S.view === 'inside') S.view = 'quarter';
+    if (rebuild) build();
+    if (reframe) frame();
+    light(); readout();
+    labels.forEach(function (s) { s.visible = S.lab === 'on' && S.view !== 'inside' && S.view !== 'below'; });
+  }
+  function size() { var w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); frame(); }
+  function tick() {
+    controls.update();
+    var h = cam === persp ? 0.021 : orthoH / cam.zoom * 0.024;
+    labels.forEach(function (s) { s.material.sizeAttenuation = cam !== persp; s.scale.set(h * s.userData.ar, h, 1); });
+    renderer.render(scene, cam); requestAnimationFrame(tick);
+  }
+  function fromHash() {
+    var p = (location.hash || '').replace('#', '').split('-'); if (p.length < 4) return false;
+    S.bay = p[0] === 'sg' ? 'sg' : 'ml';
+    if (S.bay === 'ml') S.mlopt = (p[1] || 'a').toUpperCase(); else S.sgopt = p[1] === 'face' ? 'face' : 'ledge';
+    S.view = p[2]; S.time = p[3] === 'night' ? 'night' : 'day'; S.h = p[4] === 'tall' ? '48' : '36'; S.lab = p[5] === 'plain' ? 'off' : 'on'; return true;
+  }
+  document.querySelectorAll('button[data-k]').forEach(function (b) { b.addEventListener('click', function () {
+    var k = b.dataset.k; S[k] = b.dataset.v; sync(k === 'bay' || k === 'mlopt' || k === 'sgopt' || k === 'h', k !== 'time' && k !== 'lab');
+  }); });
+  window.addEventListener('hashchange', function () { if (fromHash()) sync(true, true); });
+  window.addEventListener('resize', size);
+  fromHash(); table(); build(); renderer.setSize(stage.clientWidth || 1280, stage.clientHeight || 720, false); sync(false, true); tick();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { sync(true, false); });
+})();
+</script>
