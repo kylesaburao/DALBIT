@@ -359,3 +359,7 @@ flight, because the server's per-part moves reach a client split across frames (
       speaker gap. A greeter starts no new greeting while its last bubble is up, and a guest who arrives in that window
       counts as greeted. This applies to every posted greeter. It is a runtime change in `studio/npc`, made by sky-car,
       since no builder holds that area now.
+98. **A person standing in the cabin at departure** (item 92's Play: a standing test dummy was flung out at 111 studs/s,
+    since the anchored car is moved by CFrame and can't carry them; players can walk in through an open end door).
+    The user: "Set them out first (Rec)". Just before lift-off, anyone standing in the cabin who isn't seated is placed
+    on the deck's exit spots (`SkyCarPads.exitPoints`, where riders step off), and then the car leaves.
