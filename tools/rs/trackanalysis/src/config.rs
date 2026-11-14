@@ -1,18 +1,13 @@
 //! Each output's settings: where it is written, the curves' hop and the gap-fill span, and the generator and command
 //! its header names. The two outputs are set apart so either can change alone.
 
-/// The generator and run command the written files' headers name. They hold the Python's text until the regeneration
-/// commit flips the hops and these together (to `tools/rs/trackanalysis` and `cargo run -q --release --manifest-path
-/// tools/rs/Cargo.toml -p trackanalysis --`).
-pub const HEADER_GENERATOR: &str = "docs/detail-notes/show-control/tools/track_analysis.py";
-pub const HEADER_RUN: &str = "python3 -I docs/detail-notes/show-control/tools/track_analysis.py";
-/// What the hall's header names its command's second folder by, since that folder is outside the repo
-/// (track_analysis.py:1126).
-pub const HALL_FOLDER_ARG: &str = "<hall log folder>";
-/// HallTrackData's header names the logs by this, since their folder is outside the repo and its name carries no
-/// meaning (track_analysis.py:105).
-pub const HALL_SOURCE: &str =
-    "the hall's band logs (kept outside the repo; re-logged by the band logger with KEYS set to the hall's Dj keys)";
+/// The generator and run command the written files' headers name.
+pub const HEADER_GENERATOR: &str = "tools/rs/trackanalysis";
+pub const HEADER_RUN: &str = "cargo run -q --release --manifest-path tools/rs/Cargo.toml -p trackanalysis --";
+/// The hall's band-log folder, repo-relative: its header's command names it as the second folder, and its header names
+/// the logs by it.
+pub const HALL_FOLDER_ARG: &str = "docs/detail-notes/eclipse-cues/hall-bands";
+pub const HALL_SOURCE: &str = HALL_FOLDER_ARG;
 
 /// One output's settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,14 +30,18 @@ pub struct Output {
 pub const TRACK_DATA: Output = Output {
     name: "TrackData",
     path: "studio/club/client/Show/TrackData.luau",
-    hop: 0.25,
-    gap_span: None,
+    hop: 0.125,
+    // A fill shorter than one bar at the fastest crate tempo can't erase a real musical break, so the span stays under
+    // that cap (`crate::analyse::gap_span_cap`, checked on every run).
+    gap_span: Some(0.6),
 };
 
 /// The hall's Dj zone tracks' analyses, beside Show/ since the saved show data hashes every file in Show/.
 pub const HALL_TRACK_DATA: Output = Output {
     name: "HallTrackData",
     path: "studio/club/client/HallTrackData.luau",
-    hop: 0.25,
-    gap_span: None,
+    hop: 0.125,
+    // A fill shorter than one bar at the fastest crate tempo can't erase a real musical break, so the span stays under
+    // that cap (`crate::analyse::gap_span_cap`, checked on every run).
+    gap_span: Some(0.6),
 };
