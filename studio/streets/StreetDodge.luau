@@ -10,8 +10,14 @@
 -- to where it will be cfg.AheadTime seconds on at its present horizontal velocity. A threatened body steps to the
 -- capsule's edge, straight out from its axis on the body's own side first, then on the far side; a spot inside
 -- another threatening car's capsule is dropped. A body at the axis steps to the right of the car's travel (to +x for
--- a car with no horizontal travel). A car that is still (parked, landed, hovering in place) orders no one aside:
--- the rule is for a car coming over, and a standing car is left to the walk as any other thing on the street is.
+-- a car with no horizontal travel). A car that is still (parked, landed, hovering in place) orders no one aside;
+-- it is a keep-out instead: a walking body whose way (from its feet to the end of the piece it walks) passes within the
+-- car's footprint radius plus cfg.PassRoom of a still car whose Root is no more than cfg.StillOver over its feet (under
+-- its head) and no more than cfg.LowUnder under them is routed round it without stopping, through one waypoint: where
+-- the tangents to that circle from its feet and from its way's end meet, on the side its way passes nearer (to the
+-- right of its way when it runs through the centre), so both legs only touch the circle. A body inside the circle
+-- steps straight out to its edge; a way whose end is inside it gets no waypoint (nothing to route round to); with
+-- several still cars the first the way meets is routed round, and the next pass routes round the next.
 -- Sky-car (brief 69) maintains this module until the streets have an owner.
 --
 --   StreetDodge.band(bodies, cfg) -> (lo, hi)?  -- the Root heights a car must be within to threaten any of bodies (nil
@@ -19,6 +25,8 @@
 --   StreetDodge.moving(car, cfg) -> boolean     -- whether car moves fast enough to threaten anyone
 --   StreetDodge.asides(cars, bodies, cfg) -> { [K]: { Spot } } -- per threatened body (bodies' keys), its spots to step
 --                                               -- to, best first; an empty list when every spot is in another capsule
+--   StreetDodge.around(cars, from, to, cfg) -> Spot? -- the waypoint round the first still car on the way from body
+--                                               -- from to spot to, or nil when no still car is on it
 -- A Car's y is its Root's height; x and z are its footprint's centre; v its velocity; r its footprint's radius. A Body
 -- is a feet point. Spots are flat (x, z); the caller stands them on the body's floor.
 -- ModuleScript at ServerScriptService.DalbitStreets.StreetDodge. Mirror of studio/streets/StreetDodge.luau in the
@@ -31,6 +39,8 @@ export type Config = {
 	AsideRoom: number, -- studs a body stands clear of a car's footprint radius
 	AheadTime: number, -- seconds ahead a moving car's footprint is projected
 	StillUnder: number, -- studs a second: a car slower than this is still
+	StillOver: number, -- studs: a still car's Root this far above a body's feet, at most, is in its way
+	PassRoom: number, -- studs a routed body passes clear of a still car's footprint radius
 }
 export type Car = { x: number, y: number, z: number, vx: number, vy: number, vz: number, r: number }
 export type Body = { x: number, y: number, z: number }
@@ -148,6 +158,99 @@ function StreetDodge.asides<K>(cars: { Car }, bodies: { [K]: Body }, cfg: Config
 		end
 	end
 	return out
+end
+
+-- the unit tangent from (x, z) to the circle (cx, cz, rad) passing it on side (nx, nz): of the two, the one turned
+-- further toward that side; nil when (x, z) is not outside the circle
+local function tangent(
+	x: number,
+	z: number,
+	cx: number,
+	cz: number,
+	rad: number,
+	nx: number,
+	nz: number
+): (number?, number?)
+	local ax, az = cx - x, cz - z
+	local d = math.sqrt(ax * ax + az * az)
+	if d <= rad then
+		return nil, nil
+	end
+	local ux, uz = ax / d, az / d
+	local sn = rad / d
+	local cs = math.sqrt(1 - sn * sn)
+	local t1x, t1z = ux * cs - uz * sn, ux * sn + uz * cs
+	local t2x, t2z = ux * cs + uz * sn, uz * cs - ux * sn
+	if t1x * nx + t1z * nz >= t2x * nx + t2z * nz then
+		return t1x, t1z
+	end
+	return t2x, t2z
+end
+
+-- the still car the way from (px, pz) to (gx, gz) meets first within its keep-out, with the way's nearest point to it
+local function firstInWay(cars: { Car }, from: Body, gx: number, gz: number, cfg: Config): (Car?, number, number)
+	local px, pz = from.x, from.z
+	local dx, dz = gx - px, gz - pz
+	local len2 = dx * dx + dz * dz
+	local first: Car?, firstT, qx, qz = nil, math.huge, 0, 0
+	for _, car in cars do
+		local dy = car.y - from.y
+		if not StreetDodge.moving(car, cfg) and dy <= cfg.StillOver and dy >= -cfg.LowUnder then
+			local t = if len2 > EPS * EPS then math.clamp(((car.x - px) * dx + (car.z - pz) * dz) / len2, 0, 1) else 0
+			local cx, cz = px + dx * t, pz + dz * t
+			local ox, oz = cx - car.x, cz - car.z
+			-- within the keep-out by more than EPS: a way along a tangent only touches it
+			local rad = car.r + cfg.PassRoom - EPS
+			if ox * ox + oz * oz < rad * rad and t < firstT then
+				first, firstT, qx, qz = car, t, cx, cz
+			end
+		end
+	end
+	return first, qx, qz
+end
+
+function StreetDodge.around(cars: { Car }, from: Body, to: Spot, cfg: Config): Spot?
+	local car, qx, qz = firstInWay(cars, from, to.x, to.z, cfg)
+	if car == nil then
+		return nil
+	end
+	local rad = car.r + cfg.PassRoom
+	local gx, gz = to.x, to.z
+	if (gx - car.x) * (gx - car.x) + (gz - car.z) * (gz - car.z) <= rad * rad then
+		return nil
+	end
+	-- the side: from the car's centre toward the way's nearest point, else the right of the way
+	local nx, nz = qx - car.x, qz - car.z
+	local n = math.sqrt(nx * nx + nz * nz)
+	if n > EPS then
+		nx, nz = nx / n, nz / n
+	else
+		local wx, wz = gx - from.x, gz - from.z
+		local w = math.sqrt(wx * wx + wz * wz)
+		nx, nz = -wz / w, wx / w
+	end
+	local tpx, tpz = tangent(from.x, from.z, car.x, car.z, rad, nx, nz)
+	if tpx == nil or tpz == nil then
+		-- inside the keep-out: straight out to its edge
+		local ox, oz = from.x - car.x, from.z - car.z
+		local o = math.sqrt(ox * ox + oz * oz)
+		if o > EPS then
+			nx, nz = ox / o, oz / o
+		end
+		return { x = car.x + nx * rad, z = car.z + nz * rad }
+	end
+	local tgx, tgz = tangent(gx, gz, car.x, car.z, rad, nx, nz)
+	if tgx == nil or tgz == nil then
+		return nil
+	end
+	-- where from + s * tp meets to + u * tg; tangents too near parallel to meet near the car fall back to the circle's
+	-- edge on the side, from where the next pass routes on
+	local cross = tpx * tgz - tpz * tgx
+	local s = if math.abs(cross) > EPS then ((gx - from.x) * tgz - (gz - from.z) * tgx) / cross else -1
+	if s <= 0 then
+		return { x = car.x + nx * rad, z = car.z + nz * rad }
+	end
+	return { x = from.x + tpx * s, z = from.z + tpz * s }
 end
 
 return table.freeze(StreetDodge)

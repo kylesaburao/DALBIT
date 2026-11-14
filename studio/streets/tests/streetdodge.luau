@@ -4,9 +4,12 @@
 -- moving car low over a body inside its projected footprint orders it to the capsule's edge on its own side first,
 -- then the far side; a car too high, too far below or off to the side orders no one; the projection reaches ahead
 -- along the travel and not behind; a car coming straight down orders a body under it straight out (to +x at its
--- centre); a body on the axis steps to the right of the travel; a spot inside another car's capsule is dropped; and
--- the module table is frozen. The config is the tests' own (Kit does not load offline), its
--- values chosen apart from Kit.Streets.SkyCarDodge's so no test leans on them. Run from the repo root:
+-- centre); a body on the axis steps to the right of the travel; a spot inside another car's capsule is dropped; a
+-- still car orders no one aside and a way through its keep-out gets one waypoint whose two legs clear it, on the
+-- nearer side (the right of a way through its centre), none for a clear way, a car over the head, a moving car or an
+-- end inside it, the edge for a body inside it, and the first of two cars on the way; and the module table is frozen.
+-- The config is the tests' own (Kit does not load offline), its values chosen apart from Kit.Streets.SkyCarDodge's so
+-- no test leans on them. Run from the repo root:
 --     luau studio/streets/tests/streetdodge.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local StreetDodge = require("../StreetDodge")
@@ -14,7 +17,15 @@ local StreetDodge = require("../StreetDodge")
 type Car = StreetDodge.Car
 type Body = StreetDodge.Body
 
-local CFG: StreetDodge.Config = { LowOver = 10, LowUnder = 2, AsideRoom = 3, AheadTime = 2, StillUnder = 0.5 }
+local CFG: StreetDodge.Config = {
+	LowOver = 10,
+	LowUnder = 2,
+	AsideRoom = 3,
+	AheadTime = 2,
+	StillUnder = 0.5,
+	StillOver = 6,
+	PassRoom = 1,
+}
 local NEAR = 1e-6
 
 local passed, failed = 0, {}
@@ -133,6 +144,62 @@ test("a spot inside another moving car's capsule is dropped, and none left is an
 	near(spots[1].z, -(first.r + CFG.AsideRoom), "the far side")
 	local boxed = StreetDodge.asides({ first, second, car(0, 4, -10, 5, 0, 5) }, { a = body(4, 0, 2) }, CFG).a
 	assert(boxed ~= nil and #boxed == 0, "boxed in: no spot")
+end)
+
+-- the least distance from the circle's centre (cx, cz) to the segment from a to b
+local function gap(ax: number, az: number, bx: number, bz: number, cx: number, cz: number): number
+	local dx, dz = bx - ax, bz - az
+	local t = math.clamp(((cx - ax) * dx + (cz - az) * dz) / (dx * dx + dz * dz), 0, 1)
+	local px, pz = ax + dx * t - cx, az + dz * t - cz
+	return math.sqrt(px * px + pz * pz)
+end
+
+test("a car parked on a footway is passed round through one waypoint, and no one is ordered to pause", function()
+	local parked = car(0, 0, 0, 0, 0, 5)
+	local from, to = body(-20, 0, 2), { x = 20, z = 2 }
+	assert(next(StreetDodge.asides({ parked }, { a = from }, CFG)) == nil, "no order to step aside")
+	local w = StreetDodge.around({ parked }, from, to, CFG)
+	assert(w ~= nil, "a waypoint")
+	local rad = parked.r + CFG.PassRoom
+	assert(w.z > 0, "on the side the way passes nearer")
+	assert(gap(from.x, from.z, w.x, w.z, 0, 0) >= rad - 1e-3, "the first leg clears the car")
+	assert(gap(w.x, w.z, to.x, to.z, 0, 0) >= rad - 1e-3, "the second leg clears the car")
+	-- from the waypoint, the way on is clear
+	assert(StreetDodge.around({ parked }, body(w.x, 0, w.z), to, CFG) == nil, "nothing more to route round")
+end)
+
+test("a way through a still car's centre is routed to its right", function()
+	local w = StreetDodge.around({ car(0, 0, 0, 0, 0, 5) }, body(-20, 0, 0), { x = 20, z = 0 }, CFG)
+	assert(w ~= nil and w.z > 0, "to +z, the right of a way along +x")
+end)
+
+test("no waypoint for a way clear of the car, a car over a body's head, a moving car or an end inside it", function()
+	local parked = car(0, 0, 0, 0, 0, 5)
+	local rad = parked.r + CFG.PassRoom
+	assert(StreetDodge.around({ parked }, body(-20, 0, rad + 0.1), { x = 20, z = rad + 0.1 }, CFG) == nil, "clear")
+	local high = car(0, CFG.StillOver + 0.1, 0, 0, 0, 5)
+	assert(StreetDodge.around({ high }, body(-20, 0, 0), { x = 20, z = 0 }, CFG) == nil, "over its head")
+	local moving = car(0, 0, 0, 5, 0, 5)
+	assert(StreetDodge.around({ moving }, body(-20, 0, 0), { x = 20, z = 0 }, CFG) == nil, "moving")
+	assert(StreetDodge.around({ parked }, body(-20, 0, 0), { x = 1, z = 0 }, CFG) == nil, "the end inside")
+end)
+
+test("a body inside a still car's keep-out steps straight out to its edge", function()
+	local parked = car(0, 0, 0, 0, 0, 5)
+	local w = StreetDodge.around({ parked }, body(0, 0, 2), { x = 0, z = 20 }, CFG)
+	assert(w ~= nil, "a waypoint")
+	near(w.x, 0, "straight out in x")
+	near(w.z, parked.r + CFG.PassRoom, "to the edge")
+end)
+
+test("of two still cars on the way, the first is routed round", function()
+	local w = StreetDodge.around(
+		{ car(30, 0, 0, 0, 0, 5), car(0, 0, 0, 0, 0, 5) },
+		body(-20, 0, 1),
+		{ x = 50, z = 1 },
+		CFG
+	)
+	assert(w ~= nil and w.x < 15, "round the nearer car")
 end)
 
 test("the module table is frozen", function()

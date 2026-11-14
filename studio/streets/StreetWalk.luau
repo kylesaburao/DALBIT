@@ -21,8 +21,9 @@
 -- playing busker (StreetPerformers' watch), facing it. A low sky car's order (Walker.dodge, the Streets script's
 -- StreetDodgePass) is obeyed wherever the body is, walking, waiting at a curb or watching: it steps to the order's
 -- point, stands there while the order stands and Kit.Streets.SkyCarDodge.AsideHold more, then walks the halted piece
--- again from where it stands (a curb waiter faces across again). Sky-car (brief 69) maintains the order's handling
--- until the streets have an owner.
+-- again from where it stands (a curb waiter faces across again). A walking body's waypoint round a still sky car
+-- (Walker.around) is walked through without stopping (stepAround), then the halted piece again. Sky-car (brief 69)
+-- maintains this handling until the streets have an owner.
 --
 --   StreetWalk.new(st) -> Walk     -- the walk for the Streets script's state st (StreetState), which owns the object
 --     .body(wk, gen)               -- walk wk's body along its route until it is gone (st.alive false, wk.gen past
@@ -92,8 +93,9 @@ local function laneOn(wk: Walker, leg: StreetRoute.Leg): (number, number?)
 end
 
 -- obey a low sky car's order (wk.dodge, set by StreetDodgePass) if there is one: step to its point with a plain MoveTo
--- (to the edge of the car's projected footprint, the point's room checked when it was ordered), stand there while the order stands (following its point as the
--- car moves on), then stand DODGE.AsideHold seconds more unless a new order comes; true when it stepped aside
+-- (to the edge of the car's projected footprint, the point's room checked when it was ordered), stand there while the
+-- order stands (following its point as the car moves on), then stand DODGE.AsideHold seconds more unless a new order
+-- comes; true when it stepped aside
 local function stepAside(wk: Walker, npc: Npc, live: () -> boolean): boolean
 	local going = wk.dodge
 	if going == nil then
@@ -119,6 +121,16 @@ local function stepAside(wk: Walker, npc: Npc, live: () -> boolean): boolean
 		task.wait(S.Tick)
 	end
 	return true
+end
+
+-- walk through waypoint w round a still sky car (wk.around, StreetDodge.around) without stopping: an exact, quiet walk
+-- (NpcWalk.walkTo through, straight when no path is found), so one that fails costs no reset: the halted piece is
+-- walked again from where the body stands
+local function stepAround(npc: Npc, w: Vector3, keep: () -> boolean)
+	local ok, err: any = pcall(NpcWalk.walkTo, npc, w, S.Reach, true, nil, keep, true, walkOpts(false, true))
+	if not ok then
+		warn("Streets: " .. npc.model.Name .. " could not walk round a sky car: " .. tostring(err))
+	end
 end
 
 function StreetWalk.new(st: StreetState.State): Walk
@@ -192,6 +204,12 @@ function StreetWalk.new(st: StreetState.State): Walk
 		local function onWay(): boolean
 			return live() and wk.dodge == nil
 		end
+		-- on its way with no waypoint round a still sky car to walk through but the one it last walked through (passed)
+		local passed: Vector3? = nil
+		local function onCourse(): boolean
+			local w = wk.around
+			return onWay() and (w == nil or (passed ~= nil and (w - passed).Magnitude <= S.Reach))
+		end
 		while live() do
 			local w = wk.w
 			local leg = route.legs[w.leg]
@@ -263,6 +281,7 @@ function StreetWalk.new(st: StreetState.State): Walk
 						-- a pedestrian in rain (a handed-over guest keeps its own pace)
 						npc.humanoid.WalkSpeed = umbrellas:pace(SPEED, carries)
 					end
+					wk.heading = goal
 					ok, arrived, why = pcall(
 						NpcWalk.walkTo,
 						npc,
@@ -270,17 +289,21 @@ function StreetWalk.new(st: StreetState.State): Walk
 						if through then cfg.WaypointLookahead else S.Reach,
 						through,
 						points,
-						onWay,
+						onCourse,
 						StreetRoute.direct(leg, cfg),
 						walkOpts(not exact)
 					)
+					wk.heading = nil
 					if not ok then
 						arrived, why = false, tostring(arrived)
 					end
-					-- halted while the body lives: only a sky car's order halts a walk then
+					-- halted while the body lives: only a sky car halts a walk then (an order to step aside, or a waypoint
+					-- round a still one)
 					halted = not arrived and why == N.Why.Halted and live()
-					if halted then
-						stepAside(wk, npc, live)
+					local way = wk.around
+					if halted and not stepAside(wk, npc, live) and way ~= nil then
+						passed = way
+						stepAround(npc, way, onWay)
 					end
 				until not halted
 				if not live() then

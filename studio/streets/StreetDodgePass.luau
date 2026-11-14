@@ -6,7 +6,9 @@
 -- StreetDodge.band (its model's bounding box gives the footprint's radius; its velocity is its Root's travel since the
 -- last pass), and sets each body's order (Walker.dodge): the first of StreetDodge's spots with room (NpcWalk.fits), or
 -- where it stands when none has room (warned once until its order ends), or nil when no car threatens it. StreetWalk
--- obeys the order. A pass that errors is warned and clears every order, so no body is held by a stale one. Sky-car
+-- obeys the order. A body walking a piece with no order gets the waypoint round a still car on its way there
+-- (Walker.around, StreetDodge.around from its feet to Walker.heading), or nil. A pass that errors is warned and clears
+-- every order and waypoint, so no body is held by a stale one. Sky-car
 -- (brief 69) maintains this module until the streets have an owner.
 --
 --   StreetDodgePass.new(st) -> Pass  -- the pass for the Streets script's state st (StreetState)
@@ -98,7 +100,7 @@ function StreetDodgePass.new(st: StreetState.State): Pass
 					local p = npc.root.Position
 					bodies[wk] = { x = p.X, y = p.Y - NpcBody.rootHeight(npc), z = p.Z }
 				else
-					wk.dodge = nil
+					wk.dodge, wk.around = nil, nil
 				end
 			end
 		end
@@ -120,6 +122,11 @@ function StreetDodgePass.new(st: StreetState.State): Pass
 			else
 				wk.dodge = orderOf(wk, b.y, spots)
 			end
+			local heading, npc = wk.heading, wk.npc
+			local w = if wk.dodge == nil and heading ~= nil
+				then StreetDodge.around(cars, b, { x = heading.X, z = heading.Z }, DODGE)
+				else nil
+			wk.around = if w ~= nil and npc ~= nil then Vector3.new(w.x, npc.root.Position.Y, w.z) else nil
 		end
 		for wk in warned do
 			if bodies[wk] == nil then
@@ -137,7 +144,7 @@ function StreetDodgePass.new(st: StreetState.State): Pass
 			warn("Streets: the sky car pass failed: " .. tostring(err))
 			for _, list in { st.walkers, st.guests } do
 				for _, wk in list do
-					wk.dodge = nil
+					wk.dodge, wk.around = nil, nil
 				end
 			end
 			seen, seenAt = {}, now

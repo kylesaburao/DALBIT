@@ -92,6 +92,11 @@ export type Walker = {
 	-- a low sky car's order to step aside (StreetDodge): the point to stand at, set every Tick by StreetDodgePass while
 	-- a car threatens the body and nil once none does; StreetWalk obeys it
 	dodge: Vector3?,
+	-- the end of the piece the body is walking (StreetWalk sets it for each piece's walk, nil between), and the
+	-- waypoint round a still sky car on its way there (StreetDodge.around, set every Tick by StreetDodgePass, nil when
+	-- none); StreetWalk walks through the waypoint
+	heading: Vector3?,
+	around: Vector3?,
 }
 -- a shopkeeper (or a street-life post, with its own work and the rule for when it may gain a body): its look, spot and
 -- facing point (plan { x, y, z }) and its stream state
