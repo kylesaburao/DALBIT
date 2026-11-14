@@ -358,8 +358,13 @@ end
 
 -- the panel's size and the list's (MenuShell.place) for the tabs on the track now
 local ordersOpen = false -- YOUR ORDERS opened by a tap on its heading while the fit folds it (answer 24)
+local EDGE_COVER: string, PHONE_SHORT: number = look("EdgeCoverAttribute"), look("PhoneShortSide")
 local function place()
 	shell.place(shownTabs, ordersOpen, grillHere())
+	-- on a phone the open panel takes the rail's room: its cover leaves its own disc alone in the edge column
+	-- (EdgeSlot.cover; the house rule of every open edge panel)
+	local screen = shell.gui.AbsoluteSize
+	EdgeSlot.cover(player, EDGE_COVER, SELF, panel.Visible and EdgeSlot.phone(screen.X, screen.Y, PHONE_SHORT))
 end
 
 -- The tab track (MenuTabs.track): the tabs with something to list here for this player, a gated one only once its
@@ -442,6 +447,7 @@ local function showPanel(on: boolean)
 	else
 		MenuState.close(S)
 		ordersOpen = false
+		place() -- clears the panel's cover
 	end
 end
 -- the one edge panel open at a time (EdgeSlot.panel): another panel opening closes it
