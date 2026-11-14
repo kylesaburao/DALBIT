@@ -18739,6 +18739,17 @@ do
 		Piloted = table.freeze({
 			Mass = 600,
 		}),
+		-- the player-flown cars' rules (brief 69; SkyCarPilotRules and SkyCarPilots take this table as their Config).
+		-- Runtime only: no Build or context constructor reads it
+		Pilot = table.freeze({
+			-- seconds a player's car waits, hovering and reserved for its pilot, with nobody aboard before it flies
+			-- off (answer 11: "after two minutes empty")
+			ReserveTime = 120,
+			SummonCooldown = 30, -- seconds from one SUMMON SKY CAR to the next, per player (answer 26: "about 30")
+			-- the tail plate's word (answers 16 and 24), keyed as SkyCarPilotRules.Plate; the staff panel's rows show it
+			-- too (answer 48)
+			Plates = table.freeze({ Vip = "VIP", Staff = "STAFF" }),
+		}),
 	})
 	assert(
 		Kit.SkyCar.FlightTime > Kit.SkyCar.LiftTime + Kit.SkyCar.DescentTime,
