@@ -1345,3 +1345,7 @@ forward scrubbing works, but Roblox can't play audio backward.
      the drag passes the knob's edge, its pointer follows the angle from its centre to the cursor or finger. Phone
      works the same way.
 208. **Listeners:** "Yes, everyone hears it (Rec)". The crowd hears the DJ's scrub and backspin.
+209. **The nudge is unreliable** (the user, 2026-11-13: "also a bug with the nudge is I can't seem to get it to work
+     consistently. sometimes I have to move and press the mouse in specific spots and the button control doesn't seem
+     to do much or work at all"). Diagnose before fixing, covering both the jog-edge drag's hit area and the nudge
+     buttons' effect, which may be too small to hear or may not register. It is fixed together with 205's edge nudge.
