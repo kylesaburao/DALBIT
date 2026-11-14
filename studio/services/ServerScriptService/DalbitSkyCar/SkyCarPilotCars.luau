@@ -21,9 +21,9 @@
 -- spots (the summon spot found before Summon fires, by owner: SkyCarPilotServer writes it, SkyCarPilotApply takes it),
 -- access (a player's SkyCarPilotRules.Access), bump (a goal's stat bumped for a UserId), attach (SkyCarPilotBoard's: a
 -- player car's prompts and seats), fleetFly (SkyCarPilotBoard's: a fleet car's FLY prompts) and fleetPrompts (each
--- fleet car's FLY prompts and their cleanup, by its id: SkyCarPilotBoard's) and replacing (the fleet replacements held
--- until their Home pad is clear, item 6: SkyCarPilotApply adds each Replace, SkyCarPilotServer's tick calls
--- SkyCarFleet.replace and drops it).
+-- fleet car's FLY prompts and their cleanup, by its id: SkyCarPilotBoard's) and replacing (the fleet replacements until
+-- they land, items 6 and 68: SkyCarPilotApply adds each Replace; SkyCarPilotServer's tick calls SkyCarFleet.replace
+-- once its approach is clear, sets car, pauses and resumes its flight and drops it once landed or gone).
 -- Types: State, PilotCar, Flight, Spot, Replacing, Glue.
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotCars. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotCars.luau.
@@ -64,8 +64,9 @@ export type PilotCar = {
 -- where a summoned car settles: the ground point under its centre and the flat way out from the player
 export type Spot = { ground: Vector3, away: Vector3 }
 export type FleetPrompts = { clean: () -> (), prompts: { ProximityPrompt } }
--- a fleet replacement held for its Home pad: the pad's bay and id (SkyCarPilots' Replace) and its point
-export type Replacing = { bay: string, pad: string, at: Vec }
+-- a fleet replacement for a Home pad: the pad's bay and id (SkyCarPilots' Replace), the pad, the flight in to it
+-- (SkyCarPilotPlace.approach) and the new fleet car once it flies (nil while it waits to start)
+export type Replacing = { bay: string, pad: string, home: SkyCarTypes.Pad, plan: SkyCarPath.Plan, car: SkyCarCar.Car? }
 export type State = {
 	reg: SkyCarPilots.Registry,
 	cars: { [number]: PilotCar },

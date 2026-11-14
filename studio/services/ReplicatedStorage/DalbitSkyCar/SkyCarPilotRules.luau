@@ -14,6 +14,14 @@
 --                                                   else nil (items 16 and 24)
 --   SkyCarPilotRules.plateWord(plate, cfg) -> string   the plate's word, cfg.Pilot.Plates
 --   SkyCarPilotRules.prompts(access) -> Prompts     { fly, ride }: FLY for VIP and staff, RIDE for everyone (item 35)
+--   SkyCarPilotRules.flyDrop(rideH, flyH, d, scale) -> number
+--                                                  the FLY prompt's UIOffset Y (item 68: FLY and RIDE share a boarding
+--                                                  point's Attachment): negative, so the house prompt renderer
+--                                                  (HousePrompts, which moves a pill by its UIOffset) draws FLY's pill
+--                                                  under RIDE's, RIDE on top. The pills' centres stand half of each
+--                                                  pill's px height apart (rideH and flyH, HousePromptRules.size's at
+--                                                  scale), plus each pill's ring outside it (d.RingWidth) and d.RowGap
+--                                                  between them, at scale. d: Kit.Display's values it reads
 --   SkyCarPilotRules.canRide(seat, cfg) -> string?  nil when the player may take a free passenger seat (item 13), else
 --                                                   the Refusal: Moving (the car is not stopped), Full (every seat but
 --                                                   the pilot's taken, cfg.Seats - 1 passengers: the pilot's seat stays
@@ -59,6 +67,8 @@ export type PilotConfig = {
 	Plates: { Vip: string, Staff: string },
 }
 export type Config = { Seats: number, Pilot: PilotConfig }
+-- Kit.Display's values flyDrop reads
+export type PillGaps = { RowGap: number, RingWidth: number }
 
 local Plate = table.freeze({
 	Vip = "Vip" :: "Vip",
@@ -121,6 +131,10 @@ end
 
 function SkyCarPilotRules.prompts(access: Access): Prompts
 	return { fly = SkyCarPilotRules.mayFly(access), ride = true }
+end
+
+function SkyCarPilotRules.flyDrop(rideH: number, flyH: number, d: PillGaps, scale: number): number
+	return -((rideH + flyH) / 2 + (2 * d.RingWidth + d.RowGap) * scale)
 end
 
 function SkyCarPilotRules.canRide(seat: Seat, cfg: Config): string?

@@ -26,18 +26,32 @@
 --       where riders are set out (items 27 and 31): each boarding point pushed out studs on the flat away from centre
 --   SkyCarPilotPlace.exitPoses(points, centre, out) -> { Pose }
 --       the same spots as standing poses, each facing away from the car (SkyCarCabin.clear's spots)
---   SkyCarPilotPlace.padClear(point, cars, size) -> boolean
---       no car's centre (cars: the player cars' Root positions) lies in the volume of the pad at point (item 6): within
---       the car's longer flat side (size: a car's extents) of point on the flat and within its height above or below,
---       so a fleet replacement flies in only to a pad no player car still stands on
+--   SkyCarPilotPlace.approach(home, cfg) -> (Pad, Plan)
+--       a fleet replacement's flight in to its Home pad home (items 6 and 68): the sky point over it (skyPad, away
+--       along home.out) and the SkyCarPath plan from there to home with the fleet's cfg, its start heading the sky
+--       point's out, the heading SkyCarFleet.replace rests the new car with: the flight fleet.replace flies
+--   SkyCarPilotPlace.corridor(plan, since, step) -> { Vec }
+--       the Root's points along the rest of plan, from since seconds after its Start to its end (item 68): the
+--       straight lift and descent by their ends, the glide at times so close that no chord between neighbours is
+--       longer than step studs (its minimum-jerk ease's peak speed is PEAK times its mean)
+--   SkyCarPilotPlace.pathClear(points, cars, size) -> boolean
+--       no car's centre (cars: the player cars' Root positions) lies within a car's room of the path through points
+--       (item 68): the round tube about each chord whose half-width is the car's longer flat side and whose half-height
+--       is its height (size: a car's extents), so a fleet replacement flies in only while no player car is anywhere on
+--       its approach, on its Home pad or beside it under the descent included, and a car on the deck under the glide,
+--       more than a car's height below it, never holds it. One point is the pad's own room
+--   SkyCarPilotPlace.heldStart(start, pausedAt, t) -> number
+--       a paused flight's Start at t (item 68: SkyCarFleet.pause): start moved on by the time since pausedAt, so the
+--       seconds since Start, and the car's pose, stay as they were at pausedAt
 --   SkyCarPilotPlace.moveConfig(cfg, seconds) -> Config
 --       cfg with its FlightTime seconds (a scripted move's whole time, Kit.SkyCar.Pilot.DropTime, SetDownTime or
 --       FlyOffTime), its LiftTime, DescentTime and the rest as they are: the config a scripted move's SkyCarPath flight
 --       is planned with, so a fleet flight (cfg itself) keeps its own time. seconds must leave the glide time
--- Types: PilotPlace, Config.
+-- Types: PilotPlace, Config, Plan.
 -- Test: tests/skycar_pilot_glue.luau. ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotPlace. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotPlace.luau.
 local SkyCarNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
+local SkyCarPath = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarPath")
 local SkyCarSpots = require("./SkyCarSpots")
 local SkyCarTypes = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarTypes")
 local SkyCarVec = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarVec")
@@ -48,6 +62,7 @@ type Pad = SkyCarTypes.Pad
 export type PilotPlace = { SpotStep: number, SpotReach: number, SkyOut: number, SkyHeight: number }
 export type Config = { HoverLow: number, Climb: number, Pilot: PilotPlace }
 type Pose = SkyCarTypes.Pose
+export type Plan = SkyCarPath.Plan
 
 local V = SkyCarVec
 -- a player car's pads belong to no bay: their bay, name and id are empty
@@ -55,6 +70,8 @@ local NO_BAY = ""
 local UP = V.new(0, 1, 0)
 -- the way a pose faces when its point has no direction away from the centre
 local FORWARD = V.new(0, 0, 1)
+-- the minimum-jerk ease's peak speed over its mean: its slope 30 u^2 (1 - u)^2 at u = 1/2
+local PEAK = 15 / 8
 
 local SkyCarPilotPlace = {}
 
@@ -146,14 +163,61 @@ function SkyCarPilotPlace.exitSpots(points: { Vec }, centre: Vec, out: number): 
 	return spots
 end
 
-function SkyCarPilotPlace.padClear(point: Vec, cars: { Vec }, size: Vec): boolean
-	local across = math.max(size.x, size.z)
+function SkyCarPilotPlace.approach(home: Pad, cfg: SkyCarTypes.Config & Config): (Pad, Plan)
+	local sky = SkyCarPilotPlace.skyPad(home.pos, home.out, cfg)
+	return sky, SkyCarPath.plan(sky, home, cfg, sky.out)
+end
+
+function SkyCarPilotPlace.corridor(plan: Plan, since: number, step: number): { Vec }
+	local glideFrom, glideTo = plan.liftTime, plan.liftTime + plan.glideTime
+	local n = math.max(1, math.ceil(PEAK * SkyCarPath.length(plan) / step))
+	local times = { since }
+	for k = 0, n do
+		table.insert(times, glideFrom + plan.glideTime * k / n)
+	end
+	table.insert(times, glideTo)
+	table.insert(times, SkyCarPath.duration(plan))
+	local points: { Vec } = {}
+	local last = -math.huge
+	for _, t in times do
+		if t >= since and t > last then
+			last = t
+			local pose = SkyCarPath.pose(plan, t)
+			table.insert(points, pose.pos)
+		end
+	end
+	return points
+end
+
+-- a point in the space where a car's room is the unit ball: flat by the longer flat side, up by the height
+local function squash(v: Vec, across: number, high: number): Vec
+	return V.new(v.x / across, v.y / high, v.z / across)
+end
+
+-- whether c lies within the unit ball's tube about the chord a to b (all squashed)
+local function nearChord(a: Vec, b: Vec, c: Vec): boolean
+	local ab = V.sub(b, a)
+	local lenSq = V.dot(ab, ab)
+	local u = if lenSq > 0 then math.clamp(V.dot(V.sub(c, a), ab) / lenSq, 0, 1) else 0
+	return V.len(V.sub(c, V.add(a, V.scale(ab, u)))) < 1
+end
+
+function SkyCarPilotPlace.pathClear(points: { Vec }, cars: { Vec }, size: Vec): boolean
+	local across, high = math.max(size.x, size.z), size.y
 	for _, at in cars do
-		if V.len(V.flat(V.sub(at, point))) < across and math.abs(at.y - point.y) < size.y then
-			return false
+		local c = squash(at, across, high)
+		for i, p in points do
+			local q = points[i + 1] or p
+			if nearChord(squash(p, across, high), squash(q, across, high), c) then
+				return false
+			end
 		end
 	end
 	return true
+end
+
+function SkyCarPilotPlace.heldStart(start: number, pausedAt: number, t: number): number
+	return start + (t - pausedAt)
 end
 
 function SkyCarPilotPlace.moveConfig(cfg: SkyCarTypes.Config, seconds: number): SkyCarTypes.Config

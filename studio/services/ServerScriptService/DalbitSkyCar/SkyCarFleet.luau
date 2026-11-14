@@ -23,6 +23,10 @@
 --                                  over it (SkyCarPilotPlace.skyPad, out along the pad's out) as a flight home
 --                                  (SkyCarCar.new arriving; seats locked until its touchdown docks it); nil, warned,
 --                                  for a pad that is no Home pad
+--   fleet.pause(car, on)           brief 69 item 68, a replacement's approach held while a player car is on it: on, a
+--                                  car with a flight holds its pose (each Heartbeat its Start moves on by the time since,
+--                                  SkyCarPilotPlace.heldStart, and is written to the Start attribute, so every client's
+--                                  pose holds too); off, the flight goes on from that pose. A landing or a release ends it
 --   fleet.stop()                   every connection cleaned
 -- The outputs: StartCountdown and CancelCountdown set car.countdownEnds; LockSeats and UnlockSeats set car.locked, and
 -- SkyCarCar.guardSeats disables the free seats of a locked or held car; ReservePad and FreePad go through SkyCarPads on state.res, and a
@@ -92,6 +96,7 @@ export type Fleet = {
 	stop: () -> (),
 	release: (car: Car) -> SkyCarBuild.Built,
 	replace: (bay: string, pad: string) -> Car?,
+	pause: (car: Car, on: boolean) -> (),
 }
 
 local C = Kit.SkyCar
@@ -191,6 +196,8 @@ function SkyCarFleet.start(world: SkyCarWorld.World, deps: Deps): Fleet
 	local scope = Scope.new()
 	local state: State = { bays = world.bays, cars = {}, byId = {}, res = {}, players = Players:GetPlayers() }
 	local watchers: { [{}]: (car: Car) -> () } = {}
+	-- each paused car's flight: the server clock its Start was last moved on at (fleet.pause)
+	local paused: { [Car]: number } = {}
 	local fleet = {} :: Fleet
 	local riders: SkyCarRiders.Riders
 	local steering = SkyCarSteering.new(C)
@@ -290,6 +297,7 @@ function SkyCarFleet.start(world: SkyCarWorld.World, deps: Deps): Fleet
 	end
 
 	local function land(car: Car, plan: SkyCarPath.Plan, to: Pad)
+		paused[car] = nil
 		car.plan, car.to = nil, nil
 		setRest(car, to, SkyCarPath.restLook(plan))
 		car.model:PivotTo(SkyCarCar.restFrame(to, car.levels.hover, car.restLook))
@@ -320,6 +328,12 @@ function SkyCarFleet.start(world: SkyCarWorld.World, deps: Deps): Fleet
 			car.playerNear = playerNear(state, car)
 			due(car, t)
 			local plan, to = car.plan, car.to
+			local heldAt = paused[car]
+			if heldAt ~= nil and plan ~= nil then
+				car.start = SkyCarPilotPlace.heldStart(car.start, heldAt, t)
+				paused[car] = t
+				car.model:SetAttribute(ATTR.Start, car.start)
+			end
 			if plan ~= nil and to ~= nil and t >= car.start then
 				if not car.startCleared then
 					car.startCleared = true
@@ -351,6 +365,17 @@ function SkyCarFleet.start(world: SkyCarWorld.World, deps: Deps): Fleet
 			end
 		end
 		return nil
+	end
+
+	function fleet.pause(car: Car, on: boolean)
+		local heldAt = paused[car]
+		if on and heldAt == nil and car.plan ~= nil then
+			paused[car] = now()
+		elseif not on and heldAt ~= nil then
+			paused[car] = nil
+			car.start = SkyCarPilotPlace.heldStart(car.start, heldAt, now())
+			car.model:SetAttribute(ATTR.Start, car.start)
+		end
 	end
 
 	function fleet.hold(car: Car, on: boolean)
@@ -410,6 +435,7 @@ function SkyCarFleet.start(world: SkyCarWorld.World, deps: Deps): Fleet
 			table.remove(state.cars, i)
 		end
 		state.byId[car.id] = nil
+		paused[car] = nil
 		local clean = carCleans[car]
 		carCleans[car] = nil
 		if clean ~= nil then
