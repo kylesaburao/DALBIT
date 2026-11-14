@@ -23,8 +23,8 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
-local T: TopStackRules.Spacing = { ScreenMargin = 16, ChipHeight = 36, RowGap = 8 }
-local FIRST, GAP = TopStackRules.firstTop(T, 1), TopStackRules.gap(T, 1)
+local ROW_GAP, CHIP_ROW = 8, 36 -- the tests' own RowGap and one-row height: only the stacking arithmetic matters
+local FIRST, GAP = 120, TopStackRules.gap(ROW_GAP, 1) -- a Top column start, the tests' own
 local COLUMN = TopStackRules.Column
 local LEFT_FIRST = 200 -- a Left column start under some chat window (LeftStackRules.firstTop, tested in left_stack.luau)
 local FIRSTS = { [COLUMN.Top] = FIRST, [COLUMN.Left] = LEFT_FIRST }
@@ -41,7 +41,7 @@ local function eachCombination(fn: (rows: { [string]: TopStackRules.Row }) -> ()
 			local rows: { [string]: TopStackRules.Row } = {}
 			local sh, hh = shown, h
 			for _, slot in ORDER do
-				rows[slot] = { visible = sh % 2 == 1, height = HEIGHTS[hh % #HEIGHTS + 1] }
+				rows[slot] = { visible = sh % 2 == 1, width = 100, height = HEIGHTS[hh % #HEIGHTS + 1] }
 				sh, hh = sh // 2, hh // #HEIGHTS
 			end
 			fn(rows)
@@ -98,7 +98,7 @@ test("columns: a row of one column never moves a row of the other, whatever show
 		local before = TopStackRules.tops(rows, FIRSTS, GAP)
 		for _, slot in ORDER do
 			local row = rows[slot]
-			rows[slot] = { visible = not row.visible, height = row.height }
+			rows[slot] = { visible = not row.visible, width = row.width, height = row.height }
 			local after = TopStackRules.tops(rows, FIRSTS, GAP)
 			rows[slot] = row
 			for _, other in ORDER do
@@ -144,7 +144,7 @@ test("messages: a message's arrival and departure leave every control row's top 
 		for _, message in MESSAGES do
 			local before = TopStackRules.tops(rows, FIRSTS, GAP)
 			local row = rows[message]
-			rows[message] = { visible = not row.visible, height = row.height }
+			rows[message] = { visible = not row.visible, width = row.width, height = row.height }
 			local after = TopStackRules.tops(rows, FIRSTS, GAP)
 			rows[message] = row
 			for _, control in CONTROLS do
@@ -196,43 +196,71 @@ test("under: each column's shown messages stack flush under its lowest shown con
 	end)
 end)
 
+test("gap: the row gap is RowGap at the HUD scale", function()
+	for _, s in { 0.7, 1, 1.4 } do
+		expect(TopStackRules.gap(ROW_GAP, s) == ROW_GAP * s, "gap")
+	end
+end)
+
 test(
-	"first: the first shown row is under the toast band (ScreenMargin, a chip row, a RowGap), at any HUD scale",
+	"block: the shown Top rows as one block, as wide as the widest and as tall as all stacked; nil with none",
 	function()
-		for _, s in { 0.7, 1, 1.4 } do
-			local first = TopStackRules.firstTop(T, s)
-			expect(first == (T.ScreenMargin + T.ChipHeight + T.RowGap) * s, "band")
-			local tops = TopStackRules.tops(
-				{ Goals = { visible = true, height = 10 } },
-				{ [COLUMN.Top] = first },
-				TopStackRules.gap(T, s)
-			)
-			expect(tops.Goals == first, "the one shown row starts at the first top")
-			expect(first >= (T.ScreenMargin + T.ChipHeight) * s, "clear of the toast row")
+		expect(TopStackRules.block({}, GAP) == nil, "no rows")
+		expect(
+			TopStackRules.block({ Goals = { visible = false, width = 50, height = 10 } }, GAP) == nil,
+			"a hidden row alone"
+		)
+		local block = TopStackRules.block({
+			Shift = { visible = true, width = 80, height = 20 },
+			WorkLine = { visible = true, width = 200, height = 30 },
+			Goals = { visible = true, width = 120, height = 56 },
+			Dj = { visible = true, width = 500, height = 90 }, -- the Left column's card is not in the Top block
+		}, GAP)
+		expect(block ~= nil, "a block")
+		if block ~= nil then
+			expect(block.w == 200, "widest Top row, not the Left card")
+			expect(block.h == 20 + GAP + 56 + GAP + 30, "controls then messages stacked with the gap: " .. block.h)
 		end
 	end
 )
 
+test("block: every combination's block holds its rows from the block's top, which the rows then stand from", function()
+	eachCombination(function(rows)
+		local block = TopStackRules.block(rows, GAP)
+		local tops = TopStackRules.tops(rows, FIRSTS, GAP)
+		for slot, top in tops do
+			if COLUMNS[slot] == COLUMN.Top then
+				expect(block ~= nil, "a shown Top row without a block")
+				if block ~= nil then
+					local rel = top - FIRST
+					expect(rel >= 0 and rel + rows[slot].height <= block.h, slot .. " outside the block")
+					expect(rows[slot].width <= block.w, slot .. " wider than the block")
+				end
+			end
+		end
+	end)
+end)
+
 test("absent: a slot nobody claimed takes no space", function()
-	local tops = TopStackRules.tops({ Goals = { visible = true, height = 10 } }, FIRSTS, GAP)
+	local tops = TopStackRules.tops({ Goals = { visible = true, width = 10, height = 10 } }, FIRSTS, GAP)
 	expect(tops.Shift == nil and tops.WorkLine == nil and tops.Goals == FIRST and tops.Dj == nil, "absent slots")
 end)
 
 test(
 	"goal: the work goal appearing, completing or clearing under a one-row ON SHIFT pill moves no control (item 155)",
 	function()
-		local pill = T.ChipHeight + 2 * T.RowGap -- one ChipHeight row inside its RowGap inset: the pill's height never changes
+		local pill = CHIP_ROW + 2 * ROW_GAP -- one ChipHeight row inside its RowGap inset: the pill's height never changes
 		-- none, appearing, completing, cleared (a nil hole ends ipairs, so the steps are counted)
 		local goals: { string? } = { nil, "SERVE 3 TABLES 0 OF 3", "SERVE 3 TABLES 3 OF 3", nil }
 		local steps = 4
 		local first: { [string]: number }? = nil
 		for step = 1, steps do
 			local tops = TopStackRules.tops({
-				Shift = { visible = true, height = pill },
-				WorkGoal = { visible = goals[step] ~= nil, height = pill },
-				WorkLine = { visible = true, height = pill },
-				Goals = { visible = true, height = 56 },
-				Dj = { visible = true, height = 90 },
+				Shift = { visible = true, width = 100, height = pill },
+				WorkGoal = { visible = goals[step] ~= nil, width = 100, height = pill },
+				WorkLine = { visible = true, width = 100, height = pill },
+				Goals = { visible = true, width = 100, height = 56 },
+				Dj = { visible = true, width = 100, height = 90 },
 			}, FIRSTS, GAP)
 			if first == nil then
 				first = tops

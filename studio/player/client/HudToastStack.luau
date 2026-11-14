@@ -1,14 +1,16 @@
 --!strict
 -- HudToastStack: the one owner of the top-centre stack of passing messages (the staff banner, the sky car pilot's
--- warning pill, the MOON toast): each claims a name and a size, and the stack asks HudRegions.solve for the boxes, so
+-- warning pill, the MOON toast, the status pills' block): each claims a name and a size, and the stack asks HudRegions.solve for the boxes, so
 -- they stack under the top inset, never overlap and stay in the safe area. Pure Luau on plain numbers, no Roblox API: the
 -- runtime glue (HudToastStackHost) gives it the screen and Kit.Display's spacing. Tested by
 -- studio/player/tests/hud_toast_stack.luau over the screen-size matrix.
 -- The order, top of the stack first (Order, a claim's HudRegions priority): Readout (only pinned: a pill its owner places),
--- Banner (the staff banner), Pilot (the pilot's TOO HIGH and TURN BACK pill), Toast (MoonToast), all HudRegions'
--- TopStack region. A lower one slides down under the higher ones, or hides when no room is left. Boxes are screen px from the
+-- Banner (the staff banner), Pilot (the pilot's TOO HIGH and TURN BACK pill), Toast (MoonToast), Status (TopStack's block
+-- of the status pills: ON SHIFT, the work line, FIRST NIGHT; one box as wide as the widest pill and as tall as the pills
+-- stacked), all HudRegions' TopStack region. The status block is the lowest, so no passing message hides under a status
+-- pill and it hides first when no room is left. A lower one slides down under the higher ones, or hides when no room is left. Boxes are screen px from the
 -- screen's top left (HudRegions.Rect); the caller turns one into its own coordinates.
---   HudToastStack.Name                       the claim names: Readout, Banner, Pilot, Toast
+--   HudToastStack.Name                       the claim names: Readout, Banner, Pilot, Toast, Status
 --   HudToastStack.Order                      each name's priority
 --   HudToastStack.new() -> Stack             an empty stack
 --   HudToastStack.shared() -> Stack          the client's one stack
@@ -52,6 +54,7 @@ local NAME = table.freeze({
 	Banner = "Banner",
 	Pilot = "Pilot",
 	Toast = "Toast",
+	Status = "Status",
 })
 HudToastStack.Name = NAME
 local ORDER: { [string]: number } = table.freeze({
@@ -59,6 +62,7 @@ local ORDER: { [string]: number } = table.freeze({
 	[NAME.Banner] = 3,
 	[NAME.Pilot] = 2,
 	[NAME.Toast] = 1,
+	[NAME.Status] = 0,
 })
 HudToastStack.Order = ORDER
 -- every claim is in the one TopStack region: HudRegions keeps a higher claim clear of the places lower claims of other

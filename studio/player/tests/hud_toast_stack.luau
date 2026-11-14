@@ -185,6 +185,88 @@ test("a claim hides when the screen has no room for it", function()
 	expect(toast.box() == nil, "the lower toast hides")
 end)
 
+-- the status pills' block as TopStack claims it: ON SHIFT, the work line and FIRST NIGHT stacked, each a pill high
+local function statusSize(screen: Screen): HudRegions.Size
+	local rows = 3
+	return {
+		w = math.min(PILL_W * screen.scale, screen.w / 2),
+		h = (rows * D.PillToastHeight + (rows - 1) * D.RowGap) * screen.scale,
+	}
+end
+
+test("the status block is the lowest of the stack: the banner, the pilot's pill and a toast stand above it", function()
+	eachNamed(function(m, screen)
+		local stack = stackOn(screen)
+		local status = stack.claim(NAME.Status, { w = 0, h = 0 })
+		status.show(statusSize(screen))
+		local alone = need(status.box(), m.name .. ": the status block has a place")
+		expect(alone.y == HudRegions.area(screen, SPACING).y, m.name .. ": alone, at the top")
+		local above: { Rect } = {}
+		for _, name in { NAME.Toast, NAME.Pilot, NAME.Banner } do
+			local h = stack.claim(name, { w = 0, h = 0 })
+			h.show(sizeOf(screen, D.PillToastHeight))
+			table.insert(above, need(h.box(), m.name .. ": " .. name .. " keeps its place over the status block"))
+		end
+		local below = status.box()
+		if below ~= nil then
+			for _, b in above do
+				expect(below.y >= b.y + b.h, m.name .. ": the status block under the others")
+			end
+		end
+	end)
+end)
+
+test("the status pills, the pilot's pill and a MOON toast at once stack without overlap inside the area", function()
+	local seen = 0
+	for _, m in ScreenMatrix.Screens do
+		local screen = screenOf(m)
+		local area = HudRegions.area(screen, SPACING)
+		local stack = stackOn(screen)
+		local status = stack.claim(NAME.Status, { w = 0, h = 0 })
+		local pill = stack.claim(NAME.Pilot, { w = 0, h = 0 })
+		local toast = stack.claim(NAME.Toast, { w = 0, h = 0 })
+		status.show(statusSize(screen))
+		pill.show(sizeOf(screen, D.PillToastHeight))
+		toast.show(sizeOf(screen, D.PillToastHeight))
+		local p = need(pill.box(), m.name .. ": the pilot's pill is never hidden by a status pill")
+		expect(p.y == area.y, m.name .. ": the pilot's pill on top")
+		local placed: { Rect } = { p }
+		for _, h in { toast, status } do
+			local b = h.box()
+			if b ~= nil then
+				table.insert(placed, b)
+			end
+		end
+		for i, a in placed do
+			expect(HudRegions.inside(a, area), m.name .. ": box " .. i .. " in the area")
+			for j = i + 1, #placed do
+				expect(
+					not HudRegions.overlaps(a, placed[j], 0),
+					m.name .. ": boxes " .. i .. " and " .. j .. " overlap"
+				)
+			end
+		end
+		-- the lower give way first: the status block never stands while the toast above it hides
+		expect(status.box() == nil or toast.box() ~= nil, m.name .. ": the toast hides before the status block")
+		seen += 1
+	end
+	expect(seen == #ScreenMatrix.Screens and seen > 0, "every matrix screen")
+end)
+
+test("the status block hides first when no room is left, and comes back when the pill leaves", function()
+	local screen = screenOf(ScreenMatrix.Screens[1])
+	local stack = stackOn(screen)
+	local area = HudRegions.area(screen, SPACING)
+	local status = stack.claim(NAME.Status, { w = 0, h = 0 })
+	local pill = stack.claim(NAME.Pilot, { w = 0, h = 0 })
+	status.show({ w = 100, h = 40 })
+	pill.show({ w = 100, h = area.h })
+	need(pill.box(), "the pill stays")
+	expect(status.box() == nil, "the status block hides")
+	pill.hide()
+	expect(status.box() ~= nil, "the status block returns")
+end)
+
 test("an unknown claim name is refused", function()
 	local stack = HudToastStack.new()
 	expect(not pcall(stack.claim, "Nope", { w = 1, h = 1 }), "refused")
