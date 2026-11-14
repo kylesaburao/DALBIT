@@ -1,5 +1,5 @@
 {
-"source":"docs/detail-notes/68/bays/bays.js at 0b8f22adc: SkyBays.moonlight('U', false) and SkyBays.skyGarden('ledge'), every counted part as the model gives it (made by oracle/skycar_bays.js)",
+"source":"docs/detail-notes/68/bays/bays.js at 8d60b07da: SkyBays.moonlight('U', false) and SkyBays.skyGarden('ledge'), every counted part as the model gives it (made by oracle/skycar_bays.js)",
 "CAR":{"L":27,"W":11,"UP":3.3,"DOWN":4.7,"REST":6.2,"LEG_ALONG":4.4,"LEG_ACROSS":2.6,"LEG_PAD":1.5,"POD_AT":7.83,"POD_Z":3.3,"NOZZLE":3,"NOZZLE_Y":-4.2,"FAIRING":5.2,"BELT":0.5,"SILL":4.2},
 "PAD":{"RING_OD":13.6,"RING_W":0.6,"LIGHT_R":10.8,"LIGHTS":16,"ZONE_L":31,"ZONE_W":15,"PITCH":30,"EDGE":20,"PLATE":3.4,"ROUTE_R":14.577379737113251},
 "K":{"F":32.6,"FACE":162.5,"MX":[48.36,80.6,112.84,145.08,177.32],"LX0":80.6,"LX1":177.32,"FRONT":185,"SLAB_Z":185.6,"POSTS":[63.25,126.5,186.75],"POST_Z":187.5,"DOOR_X":128.96,"DOOR_W":14.52,"EXIT_X":161.2,"RISE":0.9,"GATE":[74,86]},

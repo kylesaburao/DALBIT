@@ -7,8 +7,8 @@
 // 36-tall lobby (SkyBays.moonlight('U', false)), the Sky Garden's ledge deck (SkyBays.skyGarden('ledge')).
 // The same model always gives the same bytes, so a rerun followed by `git diff --exit-code` proves the committed file.
 // Usage, from a scratch folder outside the repo:
-//   git -C <repo> show 0b8f22adc:docs/detail-notes/68/bays/bays.js > <scratch>/bays.js
-//   node <crate>/oracle/skycar_bays.js <scratch>/bays.js 0b8f22adc <crate>/data/skycar_pieces.json
+//   git -C <repo> show 8d60b07da:docs/detail-notes/68/bays/bays.js > <scratch>/bays.js
+//   node <crate>/oracle/skycar_bays.js <scratch>/bays.js 8d60b07da <crate>/data/skycar_pieces.json
 'use strict';
 const fs = require('fs'), path = require('path');
 const [SRC, COMMIT, OUT] = process.argv.slice(2);
