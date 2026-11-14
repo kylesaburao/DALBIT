@@ -119,7 +119,10 @@ context, or one resumed after compaction. To take it on, read this file and
    `docs/builders/README.md` (the area map; ask the user when areas must be merged or split to match the number
    of places). Route every new item, bug or migration to its area's builder. Start each builder from its
    `docs/builders/<name>.md`, give each the brief pointer, its test place and port, the other builders' names and roles,
-   and the handoff notes. Record the builders and their places in `DIRECTOR-HANDOFF.md`. When the number of
+   and the handoff notes. Record the builders and their places in `DIRECTOR-HANDOFF.md`. **A builder lives only in the
+   session that started it** (the user, 2026-11-13: "Directors need to stop assuming builders from prior sessions
+   exist"): a name in a handoff, area file or brief from another session is a record, never an agent to route to or
+   wait on. Owner reads and "who knows this" go to a builder started this session, briefed from that area file. When the number of
    test places changes, add or wind down builders to match.
 6. Don't change the place or the plan to orient. Studio reads are fine,
    through a Sonnet subagent, within the director's access
