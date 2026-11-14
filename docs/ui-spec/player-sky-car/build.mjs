@@ -40,12 +40,12 @@ const btnCss = (role, state, main, float) => {
   if (state === 'focus') s += `outline:2px solid ${focusCol};outline-offset:4px;`;
   return s;
 };
-const keycap = (txt, lit) => `<span data-box class="key${lit ? ' lit' : ''}">${txt}</span>`;
+const keycap = (txt, lit, dim) => `<span data-box class="key${lit ? ' lit' : ''}"${dim ? ' style="opacity:.2"' : ''}>${txt}</span>`;
 const btn = ({ role = 'secondary', state = 'rest', text, w, key, clock, main, cls = '', target = true, float }) => {
   const pend = state === 'pending'
     ? `<span aria-hidden="true" style="position:absolute;inset:${role === 'primary' || main ? 2 : -2}px;border-radius:22px;border:2px solid ${role === 'primary' ? INK : LED}"></span>` : '';
   const width = w ? `width:${w}px;` : '';
-  return `<button type="button" ${target ? 'data-target' : ''} class="btn ${cls}" style="${width}${btnCss(role, state === 'pending' ? 'rest' : state, main, float)}"><span>${text}</span>${clock ? `<span class="val" style="color:${S55}">${clock}</span>` : ''}${key ? keycap(key, false) : ''}${pend}</button>`;
+  return `<button type="button" ${target ? 'data-target' : ''} class="btn ${cls}" style="${width}${btnCss(role, state === 'pending' ? 'rest' : state, main, float)}"><span>${text}</span>${clock ? `<span class="val" style="color:${S55}">${clock}</span>` : ''}${key ? keycap(key, false, state === 'unavailable') : ''}${pend}</button>`;
 };
 const tag = (text, ring = true, full = false) => `<span data-box class="tag" style="${ring ? 'border:1px solid rgba(222,228,236,.4);' : ''}color:${full ? LED : S55}">${text}</span>`;
 const rule = () => '<div class="rule"></div>';
@@ -211,11 +211,10 @@ const pilotPanel = (st, o) => {
   return `<section data-hud="pilot panel" aria-label="Sky car pilot" class="glassbox" style="display:flex;flex-direction:column;gap:${T.Sec}px;width:${T.PanelW}px;padding:${T.Pad}px;background:${glass(o.day)}">
 <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;height:24px"><span class="title">SKY CAR</span>${slotWord(st.word, S55)}</div>
 <div style="display:flex;flex-direction:column;gap:8px">${fact('SPEED', num(st.speed, 'M/S'))}${fact('HEIGHT', num(st.height, 'M'))}</div>
-<div style="display:flex;flex-direction:column;gap:8px">${fact('UP', '', { cap: k.up, lit: st.up, h: 28 })}${fact('DOWN', '', { cap: k.down, lit: st.down, h: 28 })}${fact('BOOST', '', { cap: k.boost, lit: st.boost, h: 28 })}</div>
 ${pair}
 </section>`;
 };
-const PILOT_H = 2 * T.Pad + 24 + T.Sec + 48 + T.Sec + 100 + T.Sec + 44; // 304
+const PILOT_H = 2 * T.Pad + 24 + T.Sec + 48 + T.Sec + 44; // 188: title row, the two readouts, the LOCK and EXIT pair
 
 const passPanel = (st, o) => `<section data-hud="passenger panel" aria-label="Sky car passenger" class="glassbox" style="display:flex;flex-direction:column;gap:${T.Sec}px;width:${T.PanelW}px;padding:${T.Pad}px;background:${glass(o.day)}">
 <div style="display:flex;flex-direction:column;gap:4px"><span class="title">SKY CAR</span><span class="meta" style="font-size:12px;line-height:16px;text-transform:none;letter-spacing:.02em">${o.pilot || 'Kimmin_Hanwoo'}</span></div>
@@ -287,14 +286,14 @@ const cellHtml = (c) => `<div class="cell" style="width:2148px"><div class="t">$
 const cells = [];
 const pair = (title, desc, st, o = {}) => cells.push({ title, desc, frames: [frame(SCR.desk, st, { ...o, title }), frame(SCR.phone, st, { ...o, title })] });
 pair('1. HOVERING, HANDS OFF', 'The car holds its hover and bobs; speed reads 0. Nothing is pressed. One panel in the lift HUD slot on desktop; on the phone the readouts stand top left and the buttons clear of the thumbstick and the right menu column.', S.hover);
-pair('2. CLIMBING', 'UP held: its key cap (E) or button lit; the state word CLIMB.', S.climb);
-pair('3. BOOSTING', 'BOOST held (SHIFT, or the BOOST button where RUN stood): lit; speed roughly doubles.', S.boost);
+pair('2. CLIMBING', 'UP held (E, or the UP button on touch): the state word CLIMB; touch shows the UP button lit. The desktop panel draws no UP, DOWN or BOOST key caps.', S.climb);
+pair('3. BOOSTING', 'BOOST held (SHIFT, or the BOOST button where RUN stood, lit on touch): the state word BOOST; speed roughly doubles.', S.boost);
 pair('4. LOW ENOUGH TO EXIT', 'Within the short drop of the ground: EXIT is live (SECONDARY, at rest).', S.low);
-pair('5. TOO HIGH TO EXIT', 'EXIT is Unavailable (20 percent); the seats stay locked.', S.high);
+pair('5. TOO HIGH TO EXIT', 'EXIT is Unavailable (20 percent) with no standing line; the seats stay locked.', S.high);
 pair('6. EXIT PRESSED UP HIGH', 'A press on the unavailable EXIT answers with a toast, so the disabled state says why.', { ...S.high, toastExit: 'TOO HIGH' });
 pair('7. AT A LIMIT', 'The car eases to a stop at the city edge or just above the tallest top; one toast line says TURN BACK, in the Toast slot under the top bar.', S.limit);
 pair('8. LOCK ON', 'The pilot limited the seats to friends: LOCK reads LOCKED and is lit.', S.locked);
-cells.push({ title: '9. GAMEPAD', desc: 'The house gamepad caps beside each action: RT climbs, LT descends, L3 boosts, B exits. The layout is the desktop panel. Left: climbing. Right: low enough to exit.',
+cells.push({ title: '9. GAMEPAD', desc: 'The desktop panel with the gamepad cap on EXIT (B); RT, LT and L3 are undrawn. Left: climbing. Right: low enough to exit.',
   frames: [frame(SCR.desk, S.climb, { input: 'pad', title: 'gamepad climbing' }), frame(SCR.desk, { ...S.low }, { input: 'pad', title: 'gamepad low' })] });
 pair('10. PASSENGER, AIRBORNE', 'A passenger sees no controls: the pilot, the readouts. On the phone the jump button and RUN are hidden while the seat is locked.', { ...S.high }, { role: 'pass' });
 pair('11. PASSENGER, LOW', 'Low enough to step out: on the phone the jump button and RUN return; stepping out is the jump, as on the ride.', { ...S.low }, { role: 'pass' });
