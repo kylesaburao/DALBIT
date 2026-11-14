@@ -1,6 +1,7 @@
 --!strict
 -- The house's host (6b3-L, the Life split): the host greets parties in turn and players stepping out of the main lift
--- core onto the hall (Staff's host machine, S.host.m): a bow and the line over the host on every client (HostLine), not
+-- core onto the hall (Staff's host machine, S.host.m): a bow and the line over the host on every client (HostLine, sent
+-- by StaffSpeech.send, stamped with the client animation switch on), not
 -- while it leads; and it leads players the host desk holds a table for (HostDesk.setLeader, brief 29) to the seat on
 -- its floor and back to its post. Its body is LifeStaff's (S.host.npc); S.inCore is who stood in the core last pass.
 -- Each sky car bay's host (LifeSkyCar.hosts: a greeting record of its own, posted by LifeStaff) greets the parties the
@@ -32,6 +33,7 @@ local LifePlaces = require("./LifePlaces")
 local LifeBodies = require("./LifeBodies")
 local LifeWalk = require("./LifeWalk")
 local LifeSkyCar = require("./LifeSkyCar")
+local StaffSpeech = require("./StaffSpeech")
 
 local Kit, Machine, Staff, SeatGroups, NpcBody, NpcWalk, StaffBus =
 	D.Kit, D.Machine, D.Staff, D.SeatGroups, D.NpcBody, D.NpcWalk, D.StaffBus
@@ -93,7 +95,7 @@ local function greetWith(h: Host, now: number)
 		overlay(h.npc, N.Anim.Bow)
 		local head = h.npc.model:FindFirstChild(N.Inst.Head)
 		if head then
-			S.hostLine:FireAllClients(head)
+			StaffSpeech.send(S.hostLine, head)
 		end
 	end
 	h.greeting = current
@@ -142,7 +144,7 @@ function LifeHost.greet(taker: Player): number?
 	end
 	local head = if taker.Character ~= nil then taker.Character:FindFirstChild(N.Inst.Head) else nil
 	if head ~= nil then
-		S.hostLine:FireAllClients(head)
+		StaffSpeech.send(S.hostLine, head)
 	end
 	if S.partySet[arrival.party] then
 		Machine.handle(arrival.party, Event.Greeted, os.clock(), C, S.rng)
