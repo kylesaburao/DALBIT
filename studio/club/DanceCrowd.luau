@@ -15,14 +15,13 @@
 -- plays as one at its tempo times the speed, its song seconds over the speed in real seconds, so every rate is the speed
 -- times the track's own and every place stays on the song's beat (the cue map's grid becomes the same beat as a shared
 -- one); at speed 1 nothing changes.
--- The clients' play (brief 61 item 242): with env.anim on (NpcAnimSwitch, Kit.Npc.ClientAnim) the server plays no move
--- and steers none. Each start is a record (DanceRecord) handed to env.setAction, which publishes it on the body's Act slot:
--- on the Music clock at the song's seconds, its key and speed (env.music's), the place and rate the server would have
--- set, the dancer's lag and a moment's or pair's beats; with no song, on the Server clock from now. A pair's move starts
--- on its first loop at or after Kit.ClubLife.PairTurn (its turn to face its partner, on the server's time), its time held
--- that much longer. lock() plays nothing then: it publishes a dancer's record again when the track's key or the move's
--- rate has changed since (an event, a hype or a speed change), and each client's runner keeps the beat. Off, everything
--- runs as the server-played path above.
+-- The clients play the moves (brief 61 item 242): the server plays no move and steers none. Each start is a record
+-- (DanceRecord, made with env.anim's names) handed to env.setAction, which publishes it on the body's Act slot: on the
+-- Music clock at the song's seconds, its key and speed (env.music's), the move's place and rate by the rules above, the
+-- dancer's lag and a moment's or pair's beats; with no song, on the Server clock from now. A pair's move starts on its
+-- first loop at or after Kit.ClubLife.PairTurn (its turn to face its partner, on the server's time), its time held
+-- that much longer. lock() plays nothing: it publishes a dancer's record again when the track's key or the move's rate
+-- has changed since (an event, a hype or a speed change), and each client's runner keeps the beat.
 -- No Roblox API but the types and Random.new (ClubDance.lag's default, called only when no newRandom is given).
 -- ModuleScript at ServerScriptService.DalbitClub.DanceCrowd. Mirror of studio/club/DanceCrowd.luau in the project
 -- folder.
@@ -89,18 +88,14 @@ export type Tempo = {
 	hyped: (boolean, string?, { string }?) -> boolean,
 	rate: (string, number?, boolean, number?) -> number,
 	position: (string, number?, number, number, boolean, number?) -> number?,
-	steer: (Track, string, number?, number?, number, boolean, number?) -> (),
 	positionAt: (string, number?, number, boolean, number?) -> number?,
-	steerAt: (Track, string, number?, number?, boolean, number?) -> (),
 	cycle: (string, number?, boolean) -> number?,
 	heard: (number?, Grid, number) -> (number, number?, Grid),
-	steerHeard: (Track, string, number?, number?, Grid?, number, boolean, number?) -> (),
 }
 
--- the clients' play (DanceCrowd's header): the switch, the record's clock and priority names (NpcAnimNames': a move's,
+-- the records' hooks (DanceCrowd's header): the record's clock and priority names (NpcAnimNames': a move's,
 -- and a DJ's drop move's above it), the server clock and a move's animation id (nil: none)
 export type Anim = {
-	on: () -> boolean,
 	clock: { Music: string, Server: string },
 	priority: string,
 	shotPriority: string,
@@ -170,8 +165,8 @@ export type Env = {
 	grid: ((key: string) -> Grid?)?,
 	-- a track's published tempo (ClubLife's Tempo_<key>: its analysis's when Kit.ClubLife.Tempo names none)
 	published: ((key: string) -> number?)?,
-	-- the clients' play (nil: the server plays every move)
-	anim: Anim?,
+	-- the records' names, clock and ids (the clients play every move)
+	anim: Anim,
 }
 
 function DanceCrowd.weights(C: Values, kind: string, boosted: boolean, clubber: boolean): { [string]: number }
@@ -378,17 +373,11 @@ function DanceCrowd.lag(C: Values, key: string, time: number, who: string, newRa
 	return math.min(L.median * math.exp(L.spread * z), L.cap)
 end
 
--- whether the clients play the moves (env.anim on)
-function Crowd.clientAnim(self: Crowd): boolean
-	local anim = self.env.anim
-	return anim ~= nil and anim.on()
-end
-
 -- the clients' record of name starting on npc now (DanceCrowd's header), from offset (the beat-synced place when nil),
 -- after a wait of delay real seconds when given (a pair's turn); nil when name has no animation id (warned once)
 function Crowd.record(self: Crowd, npc: Npc, name: string, offset: number?, delay: number?): Record?
 	local env, C = self.env, self.env.C
-	local anim = env.anim :: Anim
+	local anim = env.anim
 	local id = anim.id(name)
 	if id == nil then
 		self:once("id:" .. name, name .. " has no animation id: its record is its track's own")
@@ -430,32 +419,13 @@ function Crowd.record(self: Crowd, npc: Npc, name: string, offset: number?, dela
 	return rec
 end
 
--- play name on npc at the track's tempo, from offset (the beat-synced one when nil, its moment's lag behind the beat);
--- with the clients playing the moves, its record instead (Crowd.record), delay as there
+-- name on npc at the track's tempo, from offset (the beat-synced place when nil, its moment's lag behind the beat): its
+-- record (Crowd.record, delay as there) published with its track
 function Crowd.perform(self: Crowd, npc: Npc, name: string, offset: number?, delay: number?): Track?
-	local env = self.env
 	local s = stateOf(npc)
 	local t = self:track(npc, name)
-	if self:clientAnim() then
-		s.on, s.onTrack = name, t
-		env.setAction(npc, t, if t ~= nil then self:record(npc, name, offset, delay) else nil)
-		return t
-	end
-	env.setAction(npc, t)
 	s.on, s.onTrack = name, t
-	if t ~= nil then
-		local key, bpm, seconds, grid = self:music()
-		local hyped = env.tempo.hyped(env.eventOn(), key)
-		t:AdjustSpeed(env.tempo.rate(name, bpm, hyped))
-		local at = offset
-		if at == nil and seconds ~= nil then
-			local lagged = seconds - (if s.lag ~= nil then s.lag else 0)
-			at = self:place(name, key, bpm, lagged, grid, hyped)
-		end
-		if at ~= nil then
-			t.TimePosition = at
-		end
-	end
+	self.env.setAction(npc, t, if t ~= nil then self:record(npc, name, offset, delay) else nil)
 	return t
 end
 
@@ -775,29 +745,9 @@ function Crowd.tick(self: Crowd)
 	end
 end
 
--- every dancer's playing move at its rate, phase-locked while hyped (a moment's dancer its lag behind the beat; a move
--- ClubDance did not start is left alone)
+-- each dancer's move ClubDance started published again from the beat when the track's key or the move's rate has
+-- changed since its last record (DanceCrowd's header); each client's runner keeps it on the beat
 function Crowd.lock(self: Crowd)
-	if self:clientAnim() then
-		self:republish()
-		return
-	end
-	local env = self.env
-	local key, bpm, seconds, grid = self:music()
-	local hyped = env.tempo.hyped(env.eventOn(), key)
-	local downbeat = if grid == nil then self:downbeat(key) else 0
-	for _, npc in self.npcs do
-		local s = stateOf(npc)
-		local on, onTrack = s.on, s.onTrack
-		if npc.model.Parent ~= nil and on ~= nil and onTrack ~= nil and npc.action == onTrack then
-			env.tempo.steerHeard(onTrack, on, bpm, seconds, grid, downbeat, hyped, s.lag)
-		end
-	end
-end
-
--- the clients' play: each dancer's move ClubDance started published again from the beat when the track's key or the
--- move's rate has changed since its last record (DanceCrowd's header)
-function Crowd.republish(self: Crowd)
 	local env = self.env
 	local key, bpm = self:music()
 	local hyped = env.tempo.hyped(env.eventOn(), key)
