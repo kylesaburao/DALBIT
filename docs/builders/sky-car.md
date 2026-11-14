@@ -2,7 +2,7 @@
 
 Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's test place; the director moves it.
 
-## State (2026-11-14)
+## State (2026-11-14, session b10)
 - MOONLIGHT is live with items 93 (stools; Towers Gust detail.23.6.0, 95,557 parts) and 97 (template, 13 precise hull
   unions), from turn turn68-93-97; the post-turn Play passed and the user saved.
 - Brief 69's code is all on main (0ac712264): assembly, flight, rules, streets (595d8fbdc); motion, i.e. the fleet
@@ -15,11 +15,34 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
   replacement waits for a clear pad and FLY/RIDE return after a sink (32ea06462); pilot input without PlayerModule,
   i.e. keys and stick through CAS and touch through Humanoid.MoveDirection (6b2a9f0b4); the reviewer's 17 board
   differences (8dcbc649e, review docs/reviews/69-screens-vs-boards.md, rulings items 65-67); EdgeSlot specs (0bd2d25e3).
-- In progress: the last MOONLIGHT Play. At 0bd2d25e3 the size compare and FLY visibility passed. Still to run (a
-  locked screen blocked it): flight, the roof wedge (drive out of the covered bay), the replacement, item 59, summon,
-  send-away, the staff guard, TOO HIGH with the toast, touch, desktop and phone captures; then the reviewer judges
-  the captures against the boards.
-- Not started: item 24's tail plate and items 36-37's lamps (a separate later turn with its own note).
+- Items 68 and 69 (fix rounds from the MOONLIGHT Play at c62701365) are on main: the phone UI (23635ae06), the deck
+  edge footing (f9f8486da), summon spot, replacement corridor and goal-event queue (6d79f0e0d, f7d0b5f10, 4936c8234),
+  the belly rays and chase camera (506030ef4).
+- Last Play: session b10's read-only MOONLIGHT Play at f78c3d576 (Sonnet playtest, 2026-11-14; nothing saved). The size
+  compare matched (DalbitSkyCar 26 + 51 scripts). PASS: the replacement waits for its whole corridor and pauses
+  mid-flight, never pushing the piloted car (item 68); summon on the deck lands 16.9 studs away level with the deck,
+  and from the lobby at the nearest open spot outside (item 69); the chase camera sits above and behind the hull
+  (hull-local (0, 18.7, 31)); a Guard rail under the hull centre eases the car about 14 studs onto deck (item 69
+  follow-up). FAIL (item 68 deck edge): with the front legs over the outer Guard line, the car rests on the Guard's
+  Metal top rail (y 36.10, BellyShell touching), legs 2.3 above deck, no ease; at the side Guard it eases 3.1 studs
+  then rests on the rail with leg pad LegAL on it. NOT RUN or unproven: the FLY/RIDE stack on screen (arithmetic only:
+  FLY UIOffset -51.97, pills 40.2 px, about 11.8 px gap; no capture showed the pills), the camera's occlusion (a) and
+  findings (b) and (c), the indoor failure toast with no cooldown, goal delivery (no "too soon" lines, delivery not
+  observed), the whole phone layout, the VIP, toast and staff captures. Captures: docs/sky-car-captures/play69b10-*.jpg
+  (local). Review (docs/reviews/69-play-b10-captures.md): the pilot
+  HUD captures match the Pilot board (panel, padding, rows, LOCK/EXIT pair, EXIT dim up high and live low); no fix.
+- Not started: item 24's tail plate and items 36-37's lamps (item 64: deferred to next session, a template rebuild on a
+  MOONLIGHT turn).
+
+## Open items (next session)
+- The deck edge FAIL above: the footing must treat the Guard's top rail (and glass) as not-deck for the legs and belly,
+  for front legs over the outer edge and for side rails; ease, then touch down on deck.
+- Rerun what didn't run: the prompt stack on screen, the indoor failure toast with no cooldown (force no spot), goal
+  delivery (a recorder on the goal handler), camera (a), findings (b) and (c), the phone 844 x 390 checks (VIP tab Ready
+  after a summon, LOCK/EXIT clear of the rail discs, staff rows' cover) and the VIP, toast and staff captures.
+- The reviewer read the key caps' side padding as 6 px, accepted "under item 66", but item 66 keeps 8 px
+  (Kit.DisplayGrid KeyPaddingX): to be checked at the next phone/desktop capture.
+- The plate and end lamps turn (item 64).
 
 ## Live on main (brief 68)
 - Items 92-98 are live, and item 97 has been rebuilt in MOONLIGHT.
