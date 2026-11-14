@@ -1,6 +1,7 @@
 # Director handoff
 
 **MOONLIGHT release for session b9** (the user, 2026-11-14: "release to MOONLIGHT is granted for this session"): builders take MOONLIGHT for Plays and turns without asking first, one holder at a time; each tells the director when it takes and releases it. It lapses at this session's end.
+**Recommended option taken for session b9** (the user, 2026-11-14: "From now on take the recommended option for questions automatically and document the choice", then "The recommended option auto take is for this session only"): the director takes the recommended option, records it in the brief as the director's call on this session's rule, and asks only where none is clearly recommended or scope or cost grows. It lapses at this session's end.
 
 ## Pause (2026-11-13 to 14, full stop; the user: "begin coordinating close out after I save the car feature")
 
