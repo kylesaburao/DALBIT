@@ -173,3 +173,6 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
     listener clock) to next session"). The tail plate (items 16, 24) and the lamp pairs at both ends (items 36, 37)
     need a template rebuild on a MOONLIGHT turn; it starts in the next session. This session finishes with brief 69's
     runtime code on main and its Play.
+65. **The touch flight column on every screen** (the reviewer measured it 42 px left of the board at 667 x 375 and
+    92 px left at 1024 x 768): "Match the board everywhere (Rec)". The column is placed by the board's rule on every
+    screen, which replaces item 63's 5 px RUN-edge acceptance.
