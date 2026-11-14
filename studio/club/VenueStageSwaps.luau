@@ -5,6 +5,9 @@
 --
 --   VenueStageSwaps.swapOf(st, cast, onStage?) -> VenueDjs.Swap?: the swaps of the venue's entry; nil (warned) when the
 --       plan's route can't be built. Its frame mover is a Heartbeat connection on st.connections
+-- With the clients playing the NPCs (ClubAnim.on, brief 61 item 242) no frame moves a body: each leg of the route is a
+-- Path record (ClubAnim.walkLeg: the body set on the leg's start pose, then on its end pose once its time, its flat run
+-- over the speed, is up; each client moves it between), and the stride loops on the Walk slot at the speed's rate.
 -- No module state.
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -18,6 +21,7 @@ local N = require("./ClubLifeNames")
 local Parts = require("./VenueStageParts")
 local VenueDjs = require("./VenueDjs")
 local VenueRun = require("./VenueRun")
+local ClubAnim = require("./ClubAnim")
 
 local Kit, NpcBody = D.Kit, D.NpcBody
 local DOOR = D.BuildNames.Doors.Attr
@@ -100,10 +104,47 @@ local function startGait(npc: Npc, speed: number)
 	local name, rate =
 		NpcBody.gait(speed, npc.humanoid.HipHeight / cfg.StrideHipHeight, npc.baseTracks[NpcBody.Track.Run] ~= nil, cfg)
 	NpcBody.setBase(npc, name)
+	if ClubAnim.on() then
+		local id = cfg.Default[name]
+		if id ~= nil and id ~= 0 then
+			ClubAnim.walk(npc, id, rate)
+		end
+		return
+	end
 	local track = npc.baseTracks[name]
 	if track ~= nil then
 		track:AdjustSpeed(rate)
 	end
+end
+
+-- the clients' play: the walk from points[from] on to points[upto] as Path legs (the header), done called on arrival;
+-- a later walk or the body's removal (npc.walks moved on) ends it where it is
+local function clientWalk(npc: Npc, points: { Point }, from: number, upto: number, speed: number, done: () -> ())
+	local mine = npc.walks
+	local look: Vector3? = nil
+	local last = Kit.world(points[from].x, points[from].y, points[from].z)
+	for leg = from + 1, upto do
+		local p = points[leg]
+		local feet = Kit.world(p.x, p.y, p.z)
+		local run = Vector3.new(feet.X - last.X, 0, feet.Z - last.Z)
+		if run.Magnitude > 0 then
+			look = run.Unit
+		end
+		local seconds = if speed > 0 then run.Magnitude / speed else 0
+		if look ~= nil and seconds > 0 then
+			ClubAnim.walkLeg(npc, last, feet, look, seconds)
+			task.wait(seconds)
+			if npc.walks ~= mine or npc.model.Parent == nil then
+				return
+			end
+		end
+		last = feet
+	end
+	if look ~= nil then
+		ClubAnim.land(npc, last, look)
+	end
+	ClubAnim.stop(npc, ClubAnim.names().Slot.Walk, C.Fade)
+	done()
 end
 
 -- a swap walk's adapters and the door's: VenueDjs' o.swap
@@ -131,7 +172,11 @@ local function swapAdapters(st: Stage, holdDoor, releaseDoor): DjSwaps.Adapters<
 			local mine = npc.walks
 			task.spawn(function()
 				waitIn(npc)
-				if npc.walks == mine then
+				if npc.walks == mine and ClubAnim.on() then
+					DjActs.markRole(npc, false)
+					startGait(npc, speed)
+					clientWalk(npc, points, from, upto, speed, done)
+				elseif npc.walks == mine then
 					DjActs.markRole(npc, false)
 					startGait(npc, speed)
 					table.insert(moving, {
