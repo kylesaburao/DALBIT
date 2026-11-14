@@ -1,15 +1,19 @@
 --!strict
--- Offline tests for the glowstick throw's pure parts: ClubThrowRules (studio/club/ClubThrowRules.luau: the gap, the
--- floor's cap oldest first, the launch velocity, the NPC count and aim), a crowd's throw on a peak (ClubCrowdThrow), the venue test it uses (VenueHereRules.at over
+-- Offline tests for the glowstick throw's pure parts: ClubThrowRules (studio/club/ClubThrowRules.luau: the gap, the NPC
+-- count and aim), ClubThrowFlight (studio/club/client/ClubThrowFlight.luau: the floor's cap oldest first, the launch
+-- velocity), ClubNpcThrow (an NPC's client-only throw: its packing and its release time), a crowd's throw on a peak
+-- (ClubCrowdThrow), the venue test it uses (VenueHereRules.at over
 -- ClubZone.inClub: any show venue's box less its vestibule), ClubThrowNames and ClubThrowConfig. Run from the repo root:
 --     luau studio/club/tests/clubthrow.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The numbers are the
--- tests' own, hand-worked, not ClubThrowConfig's, so a tune doesn't move them.
+-- tests' own, hand-worked, not ClubThrowConfig's or ClubThrowFlight's, so a tune doesn't move them.
 -- Not covered: ClubThrow's runtime (the stick, its flight, the animation and the timers), which needs the place.
 local Rules = require("../ClubThrowRules")
 local Config = require("../ClubThrowConfig")
 local CrowdThrow = require("../ClubCrowdThrow")
 local Names = require("../client/ClubThrowNames")
+local Flight = require("../client/ClubThrowFlight")
+local NpcThrow = require("../client/ClubNpcThrow")
 local ClubZone = require("../client/ClubZone")
 local VenueHereRules = require("../client/VenueHereRules")
 
@@ -50,18 +54,18 @@ test("gap: refused inside the gap, ready at and after it", function()
 end)
 
 test("cap: nothing fades up to the cap, the excess past it, oldest first by count", function()
-	eq(Rules.overflow(0, 30), 0, "empty")
-	eq(Rules.overflow(30, 30), 0, "at the cap")
-	eq(Rules.overflow(31, 30), 1, "one over")
-	eq(Rules.overflow(35, 30), 5, "five over")
+	eq(Flight.overflow(0, 30), 0, "empty")
+	eq(Flight.overflow(30, 30), 0, "at the cap")
+	eq(Flight.overflow(31, 30), 1, "one over")
+	eq(Flight.overflow(35, 30), 5, "five over")
 end)
 
 test("velocity: speed along the aim plus the arc up", function()
-	local x, y, z = Rules.velocity(0.6, 0, 0.8, 10, 4)
+	local x, y, z = Flight.velocity(0.6, 0, 0.8, 10, 4)
 	near(x, 6, "x")
 	near(y, 4, "y")
 	near(z, 8, "z")
-	x, y, z = Rules.velocity(0, 1, 0, 10, 4)
+	x, y, z = Flight.velocity(0, 1, 0, 10, 4)
 	near(x, 0, "x up")
 	near(y, 14, "y up")
 	near(z, 0, "z up")
@@ -120,20 +124,67 @@ end)
 
 test("config: positive times and counts, a sane NPC range", function()
 	eq(table.isfrozen(Config), true, "frozen")
+	eq(table.isfrozen(Flight), true, "the flight's frozen")
 	local positive: { [string]: number } = {
 		Gap = Config.Gap,
-		MaxOnFloor = Config.MaxOnFloor,
-		Glow = Config.Glow,
-		FadeTime = Config.FadeTime,
-		Speed = Config.Speed,
-		ReleaseTime = Config.ReleaseTime,
+		MaxOnFloor = Flight.MaxOnFloor,
+		Glow = Flight.Glow,
+		FadeTime = Flight.FadeTime,
+		Speed = Flight.Speed,
+		ReleaseTime = Flight.ReleaseTime,
 		WarnGap = Config.WarnGap,
 	}
 	for key, value in positive do
 		eq(value > 0, true, key)
 	end
 	eq(Config.NpcThrows.min >= 1 and Config.NpcThrows.max >= Config.NpcThrows.min, true, "NpcThrows")
-	eq(Config.AnimId >= 0, true, "AnimId")
+	eq(Flight.AnimId >= 0, true, "AnimId")
+	local servers: { [string]: boolean } = {}
+	for key in Config do
+		if type(key) == "string" then
+			servers[key] = true
+		end
+	end
+	for key in Flight do
+		if type(key) == "string" then
+			eq(servers[key], nil, key .. " has one home")
+		end
+	end
+end)
+
+test("npc throw: packed and read back exactly, a stamp near 1.8e9 included", function()
+	local t = { at = 1763112345.678901, ax = 0.6, ay = 0.28, az = -0.8 }
+	local text = NpcThrow.pack(t)
+	local back = NpcThrow.unpack(text)
+	assert(back ~= nil, "read back")
+	eq(back.at, t.at, "at")
+	eq(back.ax, t.ax, "ax")
+	eq(back.ay, t.ay, "ay")
+	eq(back.az, t.az, "az")
+	local tiny = NpcThrow.unpack(NpcThrow.pack({ at = 1, ax = 1e-7, ay = 0, az = -1 }))
+	assert(tiny ~= nil, "an exponent reads back")
+	eq(tiny.ax, 1e-7, "tiny ax")
+end)
+
+test("npc throw: malformed text reads as nothing", function()
+	local sep = NpcThrow.Sep
+	eq(NpcThrow.unpack(""), nil, "empty")
+	eq(NpcThrow.unpack(table.concat({ "1", "2", "3" }, sep)), nil, "three fields")
+	eq(NpcThrow.unpack(table.concat({ "1", "2", "3", "4", "5" }, sep)), nil, "five fields")
+	eq(NpcThrow.unpack(table.concat({ "1", "nan", "0", "1" }, sep)), nil, "nan")
+	eq(NpcThrow.unpack(table.concat({ "1", "inf", "0", "1" }, sep)), nil, "inf")
+	eq(NpcThrow.unpack(table.concat({ "0x10", "0", "0", "1" }, sep)), nil, "hex")
+	eq(NpcThrow.unpack(table.concat({ " 1", "0", "0", "1" }, sep)), nil, "a space")
+	eq(NpcThrow.unpack(table.concat({ "1", "", "0", "1" }, sep)), nil, "an empty field")
+end)
+
+test("npc throw: released a wind-up after its stamp, at once when late, never when a wind-up later", function()
+	near(assert(NpcThrow.releaseIn(100, 0.5, 99.8), "ahead"), 0.7, "a listener's clock behind the stamp")
+	near(assert(NpcThrow.releaseIn(100, 0.5, 100.2), "fresh"), 0.3, "fresh")
+	eq(NpcThrow.releaseIn(100, 0.5, 100.5), 0, "at the release")
+	eq(NpcThrow.releaseIn(100, 0.5, 100.9), 0, "a slow packet: at once")
+	eq(NpcThrow.releaseIn(100, 0.5, 101), 0, "one wind-up late: still thrown")
+	eq(NpcThrow.releaseIn(100, 0.5, 101.1), nil, "later: the stick has flown")
 end)
 
 test("venue box: a throw's zone is any show venue, the stadium's inverted vestibule refusing nobody", function()
