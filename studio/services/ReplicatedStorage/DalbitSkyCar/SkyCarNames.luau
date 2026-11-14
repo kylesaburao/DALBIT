@@ -80,7 +80,10 @@
 --                                 the flight started with, SkyCarPath.plan's startLook on the server and every client)
 --                                 and Dests (its destinations as one string: key Pair name, each Entry apart, by
 --                                 SkyCarNames.Dests); on a piloted car (brief 69) Piloted (the pilot's UserId while a
---                                 player pilots it, SkyCarBuild.setPilot; clients leave its Root to physics); on a
+--                                 player pilots it, SkyCarBuild.setPilot; clients leave its Root to physics); on a fleet car steering
+--                                 round a player's car (brief 69 item 17) Steer (a Vector3: an SkyCarSteer.Ease's from,
+--                                 rate and to) and SteerAt (its at, the server clock; written after Steer, so a client
+--                                 reads both on SteerAt), SkyCarSteering's; on a
 --                                 seated rider's part RiderMassless (true where SkyCarBuild.riderMass made it Massless,
 --                                 so leaving the seat restores exactly those)
 --   SkyCarNames.Dests.<s>         the Dests attribute's separators: Entry between destinations, Pair between a bay key
@@ -263,6 +266,8 @@ local SkyCarNames = table.freeze({
 		RestAt = "RestAt",
 		Dests = "Dests",
 		Piloted = "Piloted",
+		Steer = "Steer",
+		SteerAt = "SteerAt",
 		RiderMassless = "RiderMassless",
 	}),
 	Dests = table.freeze({
