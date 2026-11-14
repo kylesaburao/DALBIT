@@ -1316,3 +1316,8 @@ Item 199's Play and review (mb2, 2026-11-13) raised these. They were asked as qu
      - **Item 202 closed** (the user, 2026-11-13: "It shows, I've seen it"). OPEN DECKS draws for the user's own client.
        In TestPlace, Studio's screen captures showed no house-prompt pill at all, the control included, while
        PromptShown fired and every billboard property was correct (mb2's probe, playtest a1ff6c157acb8714a).
+204. **mb2's small findings** (the user, 2026-11-13: "The small findings (Rec)"), from items 199-203's review (mb2's
+     area file dd2403786): the phone tools slot is about 39 px against 44; a phone panel label may be under 12 px;
+     a light bar crosses the bare HIDE; the DECKS panel's A/B lane labels are cramped; and the two-column rail on
+     non-phone screens (1280x600, 1000x585) is untested with DANCE open. These are small fixes on Sonnet agents, with
+     one Play.
