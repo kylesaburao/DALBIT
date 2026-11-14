@@ -224,8 +224,7 @@ end
 
 local function refreshHud()
 	local entry = riding
-	-- a player's car carries no RIDE TO panel: its pilot and passengers have the flying screens (SkyCarPilotHud)
-	if entry == nil or entry.car.model:GetAttribute(PILOT_OWNER) ~= nil then
+	if entry == nil then
 		shownSecond = nil
 		SkyCarHudModel.setView(hud, nil)
 		return
@@ -238,6 +237,7 @@ local function refreshHud()
 		destName = stringAttr(entry, ATTR.DestName) or "",
 		atName = stringAttr(entry, ATTR.AtName) or "",
 		dests = destsOf(entry),
+		owned = entry.car.model:GetAttribute(PILOT_OWNER) ~= nil,
 	}, workspace:GetServerTimeNow(), CFG.Words)
 	local _, least = clockOf(entry)
 	shownSecond, shownLeast = if view ~= nil then SkyCarRide.clock(view) else nil, least

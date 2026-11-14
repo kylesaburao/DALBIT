@@ -44,12 +44,14 @@ local HudTypeRules = require("../DalbitPlayer/HudTypeRules")
 local HudTypes = require("../DalbitPlayer/HudTypes")
 local HudViewport = require("../DalbitPlayer/HudViewport")
 local LiftHudLayout = require("../DalbitLifts/LiftHudLayout")
+local MoonGlass = require("../DalbitPlayer/MoonGlass")
 local PlayerNames = require("../DalbitPlayer/PlayerNames")
 local SettingsRules = require("../DalbitPlayer/SettingsRules")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local SkyCarChatBox = require("./SkyCarChatBox")
 local SkyCarFlightNames = require("./SkyCarFlightNames")
+local SkyCarFlight = require("./SkyCarFlight")
 local SkyCarGround = require("./SkyCarGround")
 local SkyCarHudLayout = require("./SkyCarHudLayout")
 local SkyCarInputKind = require("./SkyCarInputKind")
@@ -93,8 +95,10 @@ local NAME = table.freeze({
 	Passenger = "Passenger",
 	Pill = "Pill",
 	Toast = "Toast",
+	Divider = "Divider",
 })
-local EVENT = table.freeze({ Activated = "Activated", InputBegan = "InputBegan", InputEnded = "InputEnded" })
+local EVENT = table.freeze({ Activated = "Activated", InputBegan = "InputBegan" })
+local PROP = table.freeze({ UserInputState = "UserInputState", AbsoluteSize = "AbsoluteSize" })
 local Mode = table.freeze({ None = "None", Pilot = "Pilot", Passenger = "Passenger" })
 -- the input types a column button's hold starts and ends on
 local HOLD: { [Enum.UserInputType]: boolean } =
@@ -248,6 +252,7 @@ local passengerAt: Fusion.Value<UDim2> = scope:Value(UDim2.new())
 local pilotBox: Fusion.Value<UDim2> = scope:Value(UDim2.new())
 local passengerBox: Fusion.Value<UDim2> = scope:Value(UDim2.new())
 local pillAt = scope:Value(UDim2.new())
+local touchScale = scope:Value(1) -- the touch parts' panel scale (SkyCarPilotHudLayout.scale)
 local toastAt = scope:Value(UDim2.new())
 -- the touch controls' cells, each a box in GUI px
 local function emptyCell(): Fusion.Value<{ UDim2 }>
@@ -261,8 +266,9 @@ local cells: { [string]: Fusion.Value<{ UDim2 }> } = {
 	boost = emptyCell(),
 }
 
-local function boxOf(r: SkyCarPilotHudLayout.Rect): { UDim2 }
-	return { UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h) }
+local function boxOf(r: SkyCarPilotHudLayout.Rect, scale: number): { UDim2 }
+	-- the cell's Size is at reference px: its UIScale (the touch scale) makes it the rect
+	return { UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w / scale, r.h / scale) }
 end
 
 -- the touch jump button's box in GUI px: the one Sprint publishes, else Roblox's small-screen place
@@ -293,12 +299,15 @@ local function place()
 			jump = jump,
 			thumb = SkyCarPilotHudLayout.thumbArea(screenW, viewH, { left = origin.X, top = origin.Y }, SPEC),
 		}, PILL_W, TOAST_W, SPEC)
-		pillAt:set(UDim2.fromOffset(t.pill.x, t.pill.y))
+		touchScale:set(t.scale)
+		-- the Status pill reserves its Tag row (RowGap and TagHeight) above the pill itself
+		local tagRow = (D.RowGap + D.TagHeight) * t.scale
+		pillAt:set(UDim2.fromOffset(t.pill.x, t.pill.y - tagRow))
 		toastAt:set(UDim2.fromOffset(t.toast.x + t.toast.w / 2, t.toast.y))
 		local rects: { [string]: SkyCarPilotHudLayout.Rect } =
 			{ lock = t.lock, exit = t.exit, up = t.up, down = t.down, boost = t.boost }
 		for name, rect in rects do
-			cells[name]:set(boxOf(rect))
+			cells[name]:set(boxOf(rect, t.scale))
 		end
 		return
 	end
@@ -323,6 +332,8 @@ end
 
 -- ---------------------------------------------------------------- the desktop panels
 
+local glassAt = scope:Value(nil :: number?) -- the Pane's glass by daylight (R11); nil: the plate's own
+
 local function panel(kind: SkyCarPilotHudLayout.Mode, at: Fusion.Value<UDim2>, box: Fusion.Value<UDim2>): Frame
 	local pane = SkyCarPilotHudPanel.Panel(scope, {
 		mode = kind,
@@ -342,7 +353,14 @@ local function panel(kind: SkyCarPilotHudLayout.Mode, at: Fusion.Value<UDim2>, b
 	})
 	-- the glass sheet stands its edge line's width in from the box the placement gives
 	local ring = D.RingWidth
-	scope:Hydrate(pane)({ Position = UDim2.fromOffset(ring, ring) })
+	local plate = pane.BackgroundTransparency
+	scope:Hydrate(pane)({
+		Position = UDim2.fromOffset(ring, ring),
+		BackgroundTransparency = scope:Computed(function(use): number
+			local t = use(glassAt)
+			return if t ~= nil then t else plate
+		end),
+	})
 	local parts: { Instance } = { pane }
 	return scope:New("Frame")({
 		Name = if kind == "Pilot" then NAME.Pilot else NAME.Passenger,
@@ -360,6 +378,21 @@ end
 
 panel("Pilot", pilotAt, pilotBox)
 panel("Passenger", passengerAt, passengerBox)
+
+-- the glass by daylight (R11): MoonGlass with the sky car's seat as an outdoor seat, read while a desktop panel shows
+local glass = MoonGlass.new({
+	sun = Kit.Atmosphere.Sun,
+	glass = { day = D.GlassTransparencyDay, night = D.GlassTransparencyNight, marginHours = D.GlassDayMarginHours },
+	outdoorAreas = string.split(D.GlassDayAreas, ","),
+	outdoorSeatTags = { Kit.SkyCar.Names.SeatTag },
+	tick = Kit.Profile.AreaTick,
+	paint = function(t: number)
+		glassAt:set(t)
+	end,
+})
+life:add(function()
+	glass.destroy()
+end)
 
 -- ---------------------------------------------------------------- the touch controls
 
@@ -381,11 +414,48 @@ local pillSpec = scope:Computed(function(use): HudTypes.SlotPillSpec?
 end)
 
 local pill = HudSlotPill.SlotPill(scope, { slot = HudNames.Slot.Status, spec = pillSpec })
-scope:Hydrate(pill)({ Name = NAME.Pill, Position = pillAt, Parent = gui })
+local pillScale = scope:New("UIScale")({ Scale = touchScale }) :: UIScale
+scope:Hydrate(pill)({ Name = NAME.Pill, Position = pillAt, Parent = gui, [Children] = { pillScale } })
+
+-- the hairline between the pilot's state word and the facts (the board's divider): a Frame in the pill, stood after the
+-- heading's text once the pill has laid it out (the pill is the house SlotPill, which draws no divider of its own)
+local divider = scope:New("Frame")({
+	Name = NAME.Divider,
+	AnchorPoint = Vector2.new(0, 0.5),
+	BackgroundColor3 = HudLook.color(HudLook.Name.Led),
+	BackgroundTransparency = D.RingTransparency,
+	BorderSizePixel = 0,
+	Size = UDim2.fromOffset(D.Hairline, D.LabelHeight),
+	Visible = false,
+	Parent = pill,
+}) :: Frame
+local function standDivider()
+	local heading: TextLabel? = nil
+	for _, d in pill:GetDescendants() do
+		if d:IsA("TextLabel") then
+			heading = d
+			break
+		end
+	end
+	if heading == nil or peek(mode) ~= Mode.Pilot then
+		divider.Visible = false
+		return
+	end
+	local scale = peek(touchScale)
+	local at = (
+		heading.AbsolutePosition
+		- pill.AbsolutePosition
+		+ Vector2.new(heading.AbsoluteSize.X, heading.AbsoluteSize.Y / 2)
+	) / scale
+	divider.Position = UDim2.fromOffset(at.X + D.RowGap / 2, at.Y)
+	divider.Visible = true
+end
+life:add(pill.DescendantAdded:Connect(standDivider))
+life:add(pill:GetPropertyChangedSignal(PROP.AbsoluteSize):Connect(standDivider))
 
 -- a touch control: a Panel Button in a cell of its own box, shown for a pilot on touch only
 local function cell(name: string, button: TextButton): Frame
-	local parts: { Instance } = { button }
+	local parts: { Instance } = { button, scope:New("UIScale")({ Scale = touchScale }) :: UIScale }
 	return scope:New("Frame")({
 		Name = NAME.Cell .. name,
 		BackgroundTransparency = CLEAR,
@@ -450,14 +520,20 @@ local function held(
 	local hit = pressed(used, noop)
 	scope:Hydrate(hit)({
 		[OnEvent(EVENT.InputBegan)] = function(io: InputObject)
-			if HOLD[io.UserInputType] == true then
-				SkyCarPilotState.press(button, true)
+			if HOLD[io.UserInputType] ~= true then
+				return
 			end
-		end,
-		[OnEvent(EVENT.InputEnded)] = function(io: InputObject)
-			if HOLD[io.UserInputType] == true then
-				SkyCarPilotState.press(button, false)
-			end
+			SkyCarPilotState.press(button, true)
+			-- the hold ends with this input itself, wherever the finger is when it lifts
+			local ended: RBXScriptConnection? = nil
+			ended = io:GetPropertyChangedSignal(PROP.UserInputState):Connect(function()
+				if io.UserInputState == Enum.UserInputState.End or io.UserInputState == Enum.UserInputState.Cancel then
+					SkyCarPilotState.press(button, false)
+					if ended ~= nil then
+						ended:Disconnect()
+					end
+				end
+			end)
 		end,
 	})
 	cell(name, hit)
@@ -501,7 +577,14 @@ local toastSpec = scope:Computed(function(use): HudTypes.SlotPillSpec?
 	}
 end)
 local toast = HudSlotPill.SlotPill(scope, { slot = HudNames.Slot.Toast, spec = toastSpec })
-scope:Hydrate(toast)({ Name = NAME.Toast, AnchorPoint = Vector2.new(0.5, 0), Position = toastAt, Parent = gui })
+local toastScale = scope:New("UIScale")({ Scale = touchScale }) :: UIScale
+scope:Hydrate(toast)({
+	Name = NAME.Toast,
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = toastAt,
+	Parent = gui,
+	[Children] = { toastScale },
+})
 
 local tooHighTurn = 0 -- the latest EXIT-up-high answer; an older one's end clears nothing
 life:add(SkyCarPilotState.onTooHigh(function()
@@ -538,6 +621,7 @@ local function renamePilot(car: Model)
 	pilotName:set(name)
 end
 
+local sampled = "" -- the words last sampled
 local function sample(car: Model)
 	local root = car.PrimaryPart
 	if root == nil then
@@ -546,7 +630,22 @@ local function sample(car: Model)
 	local character = player.Character
 	ground.FilterDescendantsInstances = if character ~= nil then { car, character } else { car }
 	local height = SkyCarGround.height(ground, root, FLIGHT)
-	show(SkyCarPassenger.readout(root.AssemblyLinearVelocity.Magnitude, height, FLIGHT))
+	local speed = root.AssemblyLinearVelocity.Magnitude
+	-- nothing is made unless a shown whole metre or a flag changed
+	local key = SkyCarPilotHudView.speed(speed, WORDS, MPS)
+		.. SkyCarPilotHudView.height(height, WORDS, MPS)
+		.. tostring(SkyCarFlight.low(height, FLIGHT))
+		.. tostring(SkyCarFlight.stopped(speed, FLIGHT))
+	if key ~= sampled then
+		sampled = key
+		show(SkyCarPassenger.readout(speed, height, FLIGHT))
+	end
+end
+
+-- the mode shown; the daylight glass is read while a screen shows
+local function setMode(now: string)
+	mode:set(now)
+	glass.setOpen(now ~= Mode.None)
 end
 
 local function settle()
@@ -555,13 +654,13 @@ local function settle()
 	local car = watch.car()
 	local mine = SkyCarPilotState.readout.piloting
 	if mine then
-		mode:set(Mode.Pilot)
+		setMode(Mode.Pilot)
 		show(readoutNow())
 		return
 	end
 	-- a passenger of a player's car; the scheduled ride's riders have no Owner and keep SkyCarHud's panel
 	if car ~= nil and car:GetAttribute(OWNER) ~= nil then
-		mode:set(Mode.Passenger)
+		setMode(Mode.Passenger)
 		renamePilot(car)
 		carScope:add(car:GetAttributeChangedSignal(PILOTED):Connect(function()
 			renamePilot(car)
@@ -571,7 +670,7 @@ local function settle()
 		end))
 		return
 	end
-	mode:set(Mode.None)
+	setMode(Mode.None)
 end
 
 life:add(watch.onChanged(settle))

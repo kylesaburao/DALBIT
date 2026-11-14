@@ -99,6 +99,14 @@ local COLOUR_TOKENS = { Token.Fill, Token.Ring, Token.Focus }
 local NUMBER_TOKENS = { Token.FillTransparency, Token.RingTransparency, Token.RingLitTransparency, Token.Height }
 local TEXT_TOKENS = { Token.TextRest, Token.TextLit }
 
+test("states: only Unavailable carries a clock, and only Rest and Lit take a press", function()
+	-- catches: a clock drawn on a live button (a countdown on SUMMON when it can be pressed), or a clock lost on the
+	-- Unavailable one (brief 69 Parts section 8's Button addition)
+	for state, clock in { Rest = false, Lit = false, Unavailable = true, Pending = false } do
+		eq(ButtonRoles.state(state :: HudNames.ButtonState).clock, clock, state .. " clock")
+	end
+end)
+
 test("the roles: HudNames, ButtonRoles.List and Kit.Display.ButtonRoles name the same roles, in order", function()
 	local kitList = string.split(D.ButtonRoles, ",")
 	eq(#kitList, #ButtonRoles.List, "count")

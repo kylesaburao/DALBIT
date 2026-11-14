@@ -21,6 +21,7 @@ local SkyCarPilotNames = require("./SkyCarPilotNames")
 
 local SCREEN = Kit.SkyCar.Screen
 local OWNER, OUTSIDE = SkyCarPilotNames.Attr.Owner, SkyCarPilotNames.Attr.Outside
+local PRIMARY = "PrimaryPart" -- the car's root arrives after the Model
 
 local player = Players.LocalPlayer
 local life = Scope.new()
@@ -52,16 +53,17 @@ local function show(car: Model, root: BasePart)
 		icon = HudIcons.Name.pin,
 		photo = Kit.PhotoMode.Attribute,
 	})
-	local last = words
+	local lastMetres = SkyCarPilotHudView.metres(distance(root) or 0, SCREEN.MetersPerStud)
 	shown:add(RunService.Heartbeat:Connect(function()
 		local studs = distance(root)
 		if studs == nil then
 			return
 		end
-		local now = SkyCarPilotHudView.marker(studs, SCREEN.Words, SCREEN.MetersPerStud)
-		if now ~= last then
-			last = now
-			marker.setWords(now)
+		-- the words are made only when the whole metres change
+		local metres = SkyCarPilotHudView.metres(studs, SCREEN.MetersPerStud)
+		if metres ~= lastMetres then
+			lastMetres = metres
+			marker.setWords(SkyCarPilotHudView.marker(studs, SCREEN.Words, SCREEN.MetersPerStud))
 		end
 	end))
 end
@@ -89,6 +91,9 @@ local function watchCar(inst: Instance)
 		settle(car)
 	end))
 	carScope:add(car:GetAttributeChangedSignal(OUTSIDE):Connect(function()
+		settle(car)
+	end))
+	carScope:add(car:GetPropertyChangedSignal(PRIMARY):Connect(function()
 		settle(car)
 	end))
 	carScope:add(car.AncestryChanged:Connect(function()

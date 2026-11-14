@@ -27,7 +27,8 @@
 --       the HUD's view model (the boards docs/ui-spec/sky-car-hud/, rule R1: a view only for a seated rider). car:
 --       { state, countdownEnds (the clock the countdown ends at), arrivesAt (the clock the flight touches down at:
 --       its Start plus its plan's duration), destName (the destination's upper-case name), atName (the bay's it
---       stands at), dests (the bays a ride from here may name, with their names) }. Each view's title is a bay's name:
+--       stands at), dests (the bays a ride from here may name, with their names), owned (a player's car, brief 69: no
+--       view, its pilot and passengers have the flying screens) }. Each view's title is a bay's name:
 --         Countdown  Seated in a counting Boarding car: the destination; seconds left, the ceiling, never below 1 (text
 --                    Words.Leaving); RIDE NOW (answer 23)
 --         Waiting    Locked while Holding: the destination; text Words.Waiting; SKIP
@@ -101,6 +102,7 @@ export type ViewCar = {
 	destName: string,
 	atName: string,
 	dests: { Dest },
+	owned: boolean, -- a player's car (its Owner attribute): the fleet's RIDE TO panels are not for it
 }
 export type View =
 	{ kind: "Countdown", title: string, seconds: number, canGo: true, text: string }
@@ -371,6 +373,9 @@ local function restView(rider: Rider, car: ViewCar, words: Words): View?
 end
 
 local function view(rider: Rider, car: ViewCar, now: number, words: Words): View?
+	if car.owned then
+		return nil
+	end
 	if rider.state == State.Seated and car.state == CAR.Boarding and car.countdownEnds ~= nil then
 		local seconds = math.max(1, math.ceil(car.countdownEnds - now))
 		local text = string.format(words.Leaving, seconds)

@@ -65,6 +65,7 @@ export type ButtonSpec = {
 	price: AmountSpec?, -- a price (any role) after the words: BUY R$ 199, GIFT R$ 199; UNLOCK, the coin, 2,500
 	icon: string?, -- a HudIcons.Name glyph at IconSize.S before the words; alone, a square ButtonHeight button
 	key: string?, -- a KeyCap after the words
+	clock: string?, -- Unavailable only: a VALUE clock at 55 percent after the words, a countdown to when it returns
 	state: HudNames.ButtonState?, -- default Rest
 	onActivated: () -> (),
 }

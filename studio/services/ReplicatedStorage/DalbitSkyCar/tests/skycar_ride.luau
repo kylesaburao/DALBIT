@@ -303,6 +303,7 @@ local function viewCar(state: CarState, dests: { SkyCarRide.Dest }): SkyCarRide.
 		destName = AWAY.name,
 		atName = HOME.name,
 		dests = dests,
+		owned = false,
 	}
 end
 
@@ -370,6 +371,14 @@ test("every seated rider in a resting car gets the panel, however they sat (item
 		SkyCarRide.view(riderIn(S.Outside), viewCar(CAR.Docked, BOTH), 5, WORDS) == nil,
 		"standing: no pick view (R1)"
 	)
+end)
+
+test("a player's car (owned) has no fleet view, whatever the rider's state", function()
+	-- catches: the fleet's RIDE TO / SKIP panels showing on a car a player flies (brief 69)
+	local car = viewCar(CAR.Landed, ONE)
+	car.owned = true
+	check(SkyCarRide.view(riderIn(S.Landed), car, 5, WORDS) == nil, "a view for a player's car")
+	check(SkyCarRide.view(riderIn(S.Seated), car, 5, WORDS) == nil, "a seated view for a player's car")
 end)
 
 test("the clocks round up: the countdown never below 1, the flight's never below 0", function()

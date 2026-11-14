@@ -191,7 +191,7 @@ local builders: { [string]: (page: Frame) -> PanelUi.Section } = {
 		return PanelDrones.new(ui, page, sync, refresh)
 	end,
 	[S.SkyCars] = function(page: Frame)
-		return PanelSkyCars.new(ui, page, ReplicatedStorage)
+		return PanelSkyCars.new(ui, page, ReplicatedStorage, refresh)
 	end,
 	[S.Banner] = function(page: Frame)
 		local made = PanelBanner.new(ui, page, sync, refresh)

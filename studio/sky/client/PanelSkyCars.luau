@@ -7,7 +7,7 @@
 -- and the rail's state reads SEND AWAY? while a row asks; the rail's state is otherwise the count out (3 OUT). The rows
 -- come from the server's Rows reply (SkyCarPilotRemote), asked when the category opens and answered after a send; the
 -- group is drawn anew only when what it shows changes.
---   PanelSkyCars.new(ui, page, root) -> PanelUi.Section
+--   PanelSkyCars.new(ui, page, root, refresh) -> PanelUi.Section   refresh: the panel's, called when the rail's state changes
 --     ui: PanelUi's kit; page: the category's page in the pane; root: ReplicatedStorage, where the sky car's folder
 --     (SkyCarNames.Folder.SkyCar) and its pilot RemoteEvent (SkyCarPilotNames.Remote) are waited for on a thread of its own
 --     (ui.spawn), so the panel never waits on them; its connections and its one-second clock are in ui.scope
@@ -77,7 +77,7 @@ local function carRow(ui: PanelUi.Ui, holder: Frame, row: SkyCarStaffFlow.ShowRo
 	PanelControls.action(ui, chips[1], row.phase ~= Phase.Rest)
 end
 
-function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance): PanelUi.Section
+function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: () -> ()): PanelUi.Section
 	local flow = SkyCarStaffFlow.new({
 		words = WORDS,
 		seats = Kit.SkyCar.Seats,
@@ -86,7 +86,15 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance): PanelUi.
 	})
 	local remote: SkyCarPilotRemote.Client? = nil -- once the pilot remote is there
 	local isOpen = false
-	local group = PanelControls.group(ui, page, WORDS.SkyCars)
+	local group = PanelControls.group(ui, page)
+	-- the header: SKY CARS at the left, the count (3 OUT, or SEND AWAY? while a row asks) at the right edge
+	local head = frame(ui, group, UDim2.new(1, 0, 0, ui.values.LabelHeight))
+	local title = ui.label(head, WORDS.SkyCars, UDim2.fromScale(0.5, 1), N.Role.Primary)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	local count = ui.label(head, "", UDim2.fromScale(0.5, 1), N.Role.Secondary)
+	count.AnchorPoint = Vector2.new(1, 0)
+	count.Position = UDim2.fromScale(1, 0)
+	count.TextXAlignment = Enum.TextXAlignment.Right
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = CLEAR
 	holder.Size = UDim2.fromScale(1, 0)
@@ -101,8 +109,11 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance): PanelUi.
 	local clock: thread? = nil
 	local changed: () -> () = function() end
 
-	local function draw()
+	local drawing = false -- building the rows yields (text measures): a change meanwhile draws once more after
+	local again = false
+	local function build()
 		local show = SkyCarStaffFlow.show(flow)
+		ui.hud.text(count, show.count)
 		local key = show.count
 		for _, r in show.rows do
 			key ..= string.format("|%d,%s,%s,%s", r.car, r.phase, r.action, r.riders)
@@ -133,6 +144,19 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance): PanelUi.
 				changed()
 			end)
 		end
+	end
+	local function draw()
+		if drawing then
+			again = true
+			return
+		end
+		drawing = true
+		repeat
+			again = false
+			build()
+		until not again
+		drawing = false
+		refresh()
 	end
 
 	-- whether a row is pending or held, which a one-second clock then ends

@@ -46,7 +46,8 @@
 --   ButtonRoles.takesMain(role) -> boolean   whether `main` changes a role's look (Spend, Robux)
 --   ButtonRoles.state(state) -> StateLook   a Button's state (HudNames.ButtonState) as paint (the HudNames.State its
 --                               face, ring and words take: Pending paints as Rest), presses (whether a press acts: Rest
---                               and Lit) and pending (whether the pending pulse runs, after PendingDelay)
+--                               and Lit), pending (whether the pending pulse runs, after PendingDelay) and clock (whether a
+--                               spec's clock shows: Unavailable only, a countdown to when the button returns)
 --   ButtonRoles.pending(tokens, ink, ringWidth) -> PendingLook   how a role shows pending: outline (a pulsing line
 --                               inside its edge) in its ring colour, or `ink` (Kit.Display's InvertInk) over a filled
 --                               face, inset ringWidth inside the face's edge so it stands inside the face's own ring and
@@ -266,13 +267,18 @@ end
 local ButtonState = HudNames.ButtonState
 
 -- a Button's state as its paint, whether a press acts and whether the pending pulse runs
-export type StateLook = { paint: HudNames.State, presses: boolean, pending: boolean }
+export type StateLook = { paint: HudNames.State, presses: boolean, pending: boolean, clock: boolean }
 
 local STATES: { [HudNames.ButtonState]: StateLook } = table.freeze({
-	[ButtonState.Rest] = table.freeze({ paint = State.Rest, presses = true, pending = false }),
-	[ButtonState.Lit] = table.freeze({ paint = State.Lit, presses = true, pending = false }),
-	[ButtonState.Unavailable] = table.freeze({ paint = State.Unavailable, presses = false, pending = false }),
-	[ButtonState.Pending] = table.freeze({ paint = State.Rest, presses = false, pending = true }),
+	[ButtonState.Rest] = table.freeze({ paint = State.Rest, presses = true, pending = false, clock = false }),
+	[ButtonState.Lit] = table.freeze({ paint = State.Lit, presses = true, pending = false, clock = false }),
+	[ButtonState.Unavailable] = table.freeze({
+		paint = State.Unavailable,
+		presses = false,
+		pending = false,
+		clock = true,
+	}),
+	[ButtonState.Pending] = table.freeze({ paint = State.Rest, presses = false, pending = true, clock = false }),
 })
 
 function ButtonRoles.state(state: HudNames.ButtonState): StateLook
