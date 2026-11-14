@@ -254,6 +254,7 @@ end
 -- an NPC's client-only throw: its stamp and aim on the model, the throw animation as its Shot record from the same
 -- stamp, and the hand busy ReleaseTime (the header)
 local function clientThrow(npcAnim: NpcAnim, npc: SlotNpc, model: Model, aim: Vector3)
+	ClubThrow.start() -- the floor folder each client's stick lands in
 	local start = workspace:GetServerTimeNow()
 	model:SetAttribute(Names.Attr.Throw, NpcThrow.pack({ at = start, ax = aim.X, ay = aim.Y, az = aim.Z }))
 	local names = npcAnim.names
