@@ -38,7 +38,7 @@
 -- ReplicatedStorage.DalbitFood.Hotbar and AwayTimer (the AWAY disc), TopStack's scale, EmoteWheel (both GUIs),
 -- PhotoCamera, Sprint, ReplicatedStorage.DalbitClub.DanceHudView and DanceHud, ReplicatedStorage.DalbitSky.PanelFrame
 -- (STAFF, through SkyPanel's Edge), GoalsHud, MixLineHudView (the DJ line's cards) and WorkUi's GUIs (WorkHud, BarHud,
--- DecksHud, HostHud), DjLine (the DJ LINE disc and panel) and HousePrompts (height and touch for its pill's fit; its
+-- DecksHud, HostHud), DjLine (the DJ LINE disc and panel), MenuPanel and DeskPanel (their edge cover's phone test) and HousePrompts (height and touch for its pill's fit; its
 -- width is the camera's, as there is no width reading). Any other HUD reads the real screen.
 -- A capture is of the whole Studio viewport: the override's screen is its top-left width x height px, and the Studio
 -- viewport must be at least that large. The core UI (chat, topbar), BillboardGuis and ProximityPrompts are not confined.

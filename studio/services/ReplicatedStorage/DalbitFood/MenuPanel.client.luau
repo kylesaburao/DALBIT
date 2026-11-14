@@ -72,6 +72,7 @@ local NAMES = table.freeze({
 	EdgeBox = "EdgeBox",
 	HudModal = "HudModal",
 	HudText = "HudText",
+	HudViewport = "HudViewport",
 	SettingsRules = "SettingsRules",
 	MenuData = "MenuData",
 	MenuLayout = "MenuLayout",
@@ -125,6 +126,7 @@ type EdgeSlotT = typeof(require(game.ReplicatedStorage.DalbitPlayer.EdgeSlot))
 type EdgeBoxT = typeof(require(game.ReplicatedStorage.DalbitPlayer.EdgeBox))
 type HudModalT = typeof(require(game.ReplicatedStorage.DalbitPlayer.HudModal))
 type HudTextT = typeof(require(game.ReplicatedStorage.DalbitPlayer.HudText))
+type HudViewportT = typeof(require(game.ReplicatedStorage.DalbitPlayer.HudViewport))
 type SettingsRulesT = typeof(require(game.ReplicatedStorage.DalbitPlayer.SettingsRules))
 type KitT = typeof(require(game.ReplicatedStorage.DalbitShared.Kit))
 type MenuPartsT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuParts))
@@ -134,6 +136,7 @@ local EdgeSlot = require(playerFolder:WaitForChild(NAMES.EdgeSlot)) :: EdgeSlotT
 local EdgeBox = require(playerFolder:WaitForChild(NAMES.EdgeBox)) :: EdgeBoxT
 local HudModal = require(playerFolder:WaitForChild(NAMES.HudModal)) :: HudModalT
 local HudText = require(playerFolder:WaitForChild(NAMES.HudText)) :: HudTextT
+local HudViewport = require(playerFolder:WaitForChild(NAMES.HudViewport)) :: HudViewportT
 local SettingsRules = require(playerFolder:WaitForChild(NAMES.SettingsRules)) :: SettingsRulesT
 local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: KitT
 local MenuParts = require(folder:WaitForChild(NAMES.MenuParts)) :: MenuPartsT
@@ -363,7 +366,7 @@ local function place()
 	shell.place(shownTabs, ordersOpen, grillHere())
 	-- on a phone the open panel takes the rail's room: its cover leaves its own disc alone in the edge column
 	-- (EdgeSlot.cover; the house rule of every open edge panel)
-	local screen = shell.gui.AbsoluteSize
+	local screen = HudViewport.area(shell.gui)
 	EdgeSlot.cover(player, EDGE_COVER, SELF, panel.Visible and EdgeSlot.phone(screen.X, screen.Y, PHONE_SHORT))
 end
 
@@ -413,6 +416,9 @@ local function watchCamera()
 	place()
 end
 own(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera))
+for _, connection in HudViewport.watch(relayout) do
+	own(connection)
+end
 watchCamera()
 
 -- ---------------------------------------------------------------- unlocks
