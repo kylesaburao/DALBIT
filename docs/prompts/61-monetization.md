@@ -1456,3 +1456,8 @@ waveforms with a phase meter)".
      TestPlace2 with the band logger (`docs/ops/adding-music.md` section 3; HttpEnabled on for that run only, off
      before its report), keeps the logs in the repo, then regenerates `HallTrackData.luau` with the Rust tool and grows
      the strip's bar pool.
+236. **The hall band-log run** (the permission system refused the playtest that turns HttpEnabled on): "Yes, run it"
+     (the user, 2026-11-14). One TestPlace2 Play records the six hall tracks with the band logger as item 235 says:
+     the receiver on 127.0.0.1:8791, the relay script added before Play and deleted after, HttpEnabled on for this run
+     only and back off, both confirmed before the report. The logs go to
+     `docs/detail-notes/eclipse-cues/hall-bands/<key>.csv`.
