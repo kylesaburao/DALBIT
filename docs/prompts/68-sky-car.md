@@ -340,3 +340,7 @@ flight, because the server's per-part moves reach a client split across frames (
     - **Item 93, the user's second capture** (local only, images/2.png in this session's scratchpad), looking down from
       the counter: all three stools stand beyond the counter's brass foot rail, close to the wall, and a player seated
       on the third faces away from the counter. The stools should stand at the counter's front, facing it.
+96. **The car's body collides** (the user, 2026-11-13: "the car bodies are no-collide. They should be collidable").
+    The cabin tub, sills, roll-over arch, windscreen, fan rings, arms and legs collide, so players can't walk through
+    the car. Small trim (lights, grilles, belts, blades) may stay non-colliding. This is folded into item 92's weld
+    pass, and serves as brief 69's collision hull.
