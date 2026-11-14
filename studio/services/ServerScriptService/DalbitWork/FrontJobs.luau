@@ -30,6 +30,7 @@
 -- Types: FrontJobs, Worker, Ctx, Hooks.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's sibling (ctx.Kit is DalbitBuild's)
@@ -431,6 +432,16 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 
 	local function nod(npc: Npc)
 		local body, m = hooks.body, modelOf(npc)
+		-- an NPC's bow is a Shot slot one-shot; required here so the module loads offline
+		local slots = require(ServerScriptService.DalbitNpcs.NpcAnimSlots)
+		local slotted = if m ~= nil then slots.forModel(m) else nil
+		if slotted ~= nil then
+			if Kit.Npc.Anim.Bow ~= 0 then
+				local names = require(ServerScriptService.DalbitNpcs.NpcAnimNames)
+				slots.shot(slotted, Kit.Npc.Anim.Bow, { priority = names.Priority.Action })
+			end
+			return
+		end
 		local found = if m ~= nil then m:FindFirstChildWhichIsA(WorkPaths.Class.Animator, true) else nil
 		local animator = if found ~= nil and found:IsA("Animator") then found else nil
 		if body ~= nil and animator ~= nil then

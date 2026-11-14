@@ -24,7 +24,8 @@
 --     fires (key, players {Player} in it, count of everyone in it, NPCs included, kind, meals): meals[i] is
 --     players[i]'s served meal's MealComplete id (bind's mealOf), or false when they have none (the profile pays the
 --     toast's MOON only during a meal).
---   Toast.gesture(model, id)           -- plays an animation once at Action on the model's Humanoid's Animator
+--   Toast.gesture(model, id)           -- plays an animation once at Action: an NPC's through NpcAnimSlots' Shot slot,
+--                                      -- any other model's on its Humanoid's Animator
 --   Toast.busy(model)                  -> true while the model is in a toast (from its start to `settle` after its cue)
 --   Toast.bind(cueRemote, defaults, doneEvent, mealOf?) -> Runner   the ToastCue RemoteEvent, the default opts, the
 --                                      ToastDone BindableEvent and mealOf(player) -> the player's served meal's id or nil
@@ -128,10 +129,19 @@ end
 
 local live: Runner? = nil
 
--- Toast.gesture(model, id): a gesture played once at Action on the model's Humanoid's Animator, loaded once per
--- animator and id (an NPC's Toast here; Eat's NPC bites, sips and pours)
+-- Toast.gesture(model, id): a gesture played once at Action. An NPC's goes through NpcAnimSlots' Shot slot; any other
+-- model's plays on its Humanoid's Animator, loaded once per animator and id (an NPC's Toast here; Eat's NPC bites,
+-- sips and pours)
 local tracks: { [any]: { [number]: any } } = setmetatable({}, { __mode = "k" }) :: any
 function Toast.gesture(model: Model, id: number)
+	local ServerScriptService = game:GetService("ServerScriptService")
+	local NpcAnimSlots = require(ServerScriptService.DalbitNpcs.NpcAnimSlots)
+	local NpcAnimNames = require(ServerScriptService.DalbitNpcs.NpcAnimNames)
+	local npc = NpcAnimSlots.forModel(model)
+	if npc ~= nil then
+		NpcAnimSlots.shot(npc, id, { priority = NpcAnimNames.Priority.Action })
+		return
+	end
 	local humanoid = model:FindFirstChildOfClass(CLASS.Humanoid)
 	local animator = if humanoid ~= nil then humanoid:FindFirstChildOfClass(CLASS.Animator) else nil
 	if animator == nil then
