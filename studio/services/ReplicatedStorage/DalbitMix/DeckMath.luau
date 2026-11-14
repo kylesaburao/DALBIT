@@ -7,15 +7,22 @@
 --   reanchor(deck, t, change)             -- (new deck, nil), or (the deck unchanged, a refusal reason): re-anchors at t. A Change is
 --                                            { verb = Load, track } | Play | Pause | Cue | CueHold | CueRelease | Tempo, Sync
 --                                            ({ value = the tempo fraction }, clamped to Tempo.Range; Sync takes DeckMath.sync's)
---                                            | NudgeDown | NudgeUp | NudgeRelease | Loop4, Loop8 ({ beats = the track's beat
---                                            times }) | LoopExit | HotCueSet, HotCueJump, HotCueClear ({ pad = 1..HotCue.Count, duration? = the
+--                                            | NudgeDown | NudgeUp | NudgeRelease | ScrubHold, ScrubRelease, Scrub (the jog top's scrub: ScrubHold pauses
+--                                            the deck at its playhead, drops its nudge and loop and keeps whether it played in `resume`;
+--                                            Scrub moves a held deck to { value = the target song time } clamped to 0..duration and counts a
+--                                            backward Backspin or Chop step (MixScrubRules.kind of the step over the time since the deck's
+--                                            anchor) in scrubSerial and scrubKind; ScrubRelease plays on from there when `resume`. A held
+--                                            deck refuses Play, Pause, Cue, CueHold, CueRelease, NudgeDown, NudgeUp, Loop4, Loop8 and
+--                                            HotCueJump; a Load clears the hold) | Loop4, Loop8 ({ beats = the track's beat
+--                                            times }) | LoopExit | HotCueSet, HotCueJump, HotCueClear, HotCueErase ({ pad = 1..HotCue.Count, duration? = the
 --                                            track length, which clamps a set }).
 --                                            HotCueSet stores the playhead in the pad (an occupied pad is overwritten), playing or paused,
 --                                            not snapped to the beat; HotCueJump moves the playhead to the pad and keeps playing or
 --                                            paused as it was, leaves any loop and is refused on an empty pad or during a CUE preview;
 --                                            HotCueClear empties the pad on a PAUSED deck only; on a playing deck it recalls like
 --                                            HotCueJump, and on an empty pad it changes nothing (the deck returned unchanged, no
---                                            refusal). Load clears every pad.
+--                                            refusal). HotCueErase empties the pad playing or paused, never recalling it (a pad already empty: the deck
+--                                            unchanged); CueClear sets the main cue back to 0 (the start), playing or paused. Load clears every pad.
 --   acceptPress(at, now)                  -- the press time the server uses: at when 0 to Press.WindowSeconds old, else now
 --   nudgeEndsAt(deck)                     -- when a held nudge is released at the latest, or nil
 --   effectiveBpm(baseBpm, tempo, nudge)   -- baseBpm x (1 + tempo + nudge x Nudge.Bend): the deck's BPM as played at its speed,
@@ -43,6 +50,7 @@
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/deck_math.luau.
 local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
+local MixScrubRules = require("./MixScrubRules")
 local MixState = require("./MixState")
 
 local Verb, Filter = MixNames.Verb, MixNames.Filter
@@ -65,6 +73,10 @@ export type Patch = {
 	cue: number?,
 	hotCues: { [number]: number }?,
 	loop: MixState.Loop?,
+	held: boolean?,
+	resume: boolean?,
+	scrubSerial: number?,
+	scrubKind: string?,
 }
 export type FilterSetting = { mode: MixNames.FilterMode, cutoffHz: number? }
 
@@ -251,6 +263,10 @@ local function moved(deck: DeckState, t: number, pos: number, patch: Patch, drop
 		cue = pick(patch.cue, deck.cue),
 		hotCues = pick(patch.hotCues, deck.hotCues),
 		loop = loop,
+		held = pick(patch.held, deck.held),
+		resume = pick(patch.resume, deck.resume),
+		scrubSerial = pick(patch.scrubSerial, deck.scrubSerial),
+		scrubKind = pick(patch.scrubKind, deck.scrubKind),
 		owner = deck.owner,
 	}
 end
@@ -315,11 +331,11 @@ local function hotCue(deck: DeckState, t: number, pos: number, change: Change): 
 		return nil, change.verb .. " without a pad in range"
 	end
 	local stored = deck.hotCues[pad]
-	local clearing = change.verb == Verb.HotCueClear
+	local clearing = change.verb == Verb.HotCueClear or change.verb == Verb.HotCueErase
 	if clearing and stored == nil then
 		return deck, nil
 	end
-	if change.verb == Verb.HotCueJump or (clearing and deck.playing) then
+	if change.verb == Verb.HotCueJump or (change.verb == Verb.HotCueClear and deck.playing) then
 		if stored == nil then
 			return nil, "HotCueJump on an empty pad"
 		end
@@ -340,22 +356,73 @@ local function hotCue(deck: DeckState, t: number, pos: number, change: Change): 
 	return moved(deck, t, pos, { hotCues = cues }), nil
 end
 
+-- the verbs a held deck refuses: the transport and the playhead moves that would play it or leave the hold
+local HELD_REFUSES: { [string]: boolean } = {
+	[Verb.Play] = true,
+	[Verb.Pause] = true,
+	[Verb.Cue] = true,
+	[Verb.CueHold] = true,
+	[Verb.CueRelease] = true,
+	[Verb.NudgeDown] = true,
+	[Verb.NudgeUp] = true,
+	[Verb.Loop4] = true,
+	[Verb.Loop8] = true,
+	[Verb.HotCueJump] = true,
+}
+
+-- the scrub verbs: the hold, a step to the target, the release
+local function scrub(deck: DeckState, t: number, pos: number, change: Change): (DeckState?, string?)
+	local verb = change.verb
+	if verb == Verb.ScrubHold then
+		if deck.held then
+			return deck, nil
+		end
+		return moved(
+			deck,
+			t,
+			pos,
+			{ playing = false, preview = false, nudge = 0, held = true, resume = deck.playing and not deck.preview },
+			true
+		),
+			nil
+	elseif not deck.held then
+		return nil, verb .. " without a hold"
+	elseif verb == Verb.ScrubRelease then
+		return moved(deck, t, pos, { playing = deck.resume, held = false, resume = false }), nil
+	elseif change.value == nil then
+		return nil, verb .. " without a value"
+	end
+	local target = MixScrubRules.clampTarget(change.value, change.duration)
+	local kind = MixScrubRules.kind(target - pos, t - deck.anchor)
+	if kind == MixNames.ScrubKind.None then
+		return moved(deck, t, target, {}), nil
+	end
+	return moved(deck, t, target, { scrubSerial = deck.scrubSerial + 1, scrubKind = kind }), nil
+end
+
 function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckState, string?)
 	local verb = change.verb
 	local pos = DeckMath.position(deck, t)
+	if deck.held and HELD_REFUSES[verb] == true then
+		return deck, verb .. " while the jog is held"
+	end
 	local result, refusal = transport(deck, t, pos, verb)
 	if result == nil and refusal == nil then
-		if verb == Verb.Load then
+		if verb == Verb.ScrubHold or verb == Verb.ScrubRelease or verb == Verb.Scrub then
+			result, refusal = scrub(deck, t, pos, change)
+		elseif verb == Verb.Load then
 			if change.track == nil then
 				return deck, "Load without a track"
 			end
-			result = moved(
-				deck,
-				t,
-				0,
-				{ track = change.track, playing = false, preview = false, cue = 0, hotCues = {} },
-				true
-			)
+			result = moved(deck, t, 0, {
+				track = change.track,
+				playing = false,
+				preview = false,
+				cue = 0,
+				hotCues = {},
+				held = false,
+				resume = false,
+			}, true)
 		elseif verb == Verb.Tempo or verb == Verb.Sync then
 			if change.value == nil then
 				return deck, verb .. " without a value"
@@ -373,7 +440,14 @@ function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckSta
 			result = moved(deck, t, pos, { loop = loop })
 		elseif verb == Verb.LoopExit then
 			result = moved(deck, t, pos, {}, true)
-		elseif verb == Verb.HotCueSet or verb == Verb.HotCueJump or verb == Verb.HotCueClear then
+		elseif verb == Verb.CueClear then
+			result = moved(deck, t, pos, { cue = 0 })
+		elseif
+			verb == Verb.HotCueSet
+			or verb == Verb.HotCueJump
+			or verb == Verb.HotCueClear
+			or verb == Verb.HotCueErase
+		then
 			result, refusal = hotCue(deck, t, pos, change)
 		else
 			return deck, "not a transport change: " .. verb

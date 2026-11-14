@@ -287,13 +287,15 @@ local function freeSlot(l: Local, now: number): number?
 	return nil
 end
 
--- whether a release lets go of something the deck holds (a CUE preview, a nudge): then it is never counted
+-- whether a release lets go of something the deck holds (a CUE preview, a nudge, the jog's top): then it is never counted
 local function releasesHeld(state: MixState.MixState, flat: Flat): boolean
 	local deck = if flat.deck ~= nil then state.decks[flat.deck] else nil
 	if deck == nil then
 		return false
 	elseif flat.verb == Verb.CueRelease then
 		return deck.preview
+	elseif flat.verb == Verb.ScrubRelease then
+		return deck.held
 	end
 	return deck.nudge ~= 0
 end

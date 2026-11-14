@@ -1008,6 +1008,160 @@ test(
 	end
 )
 
+-- the jog top's scrub through the server (brief 61 items 205 and 206): the DJ's deck A plays track t1
+local function scrubTo(h: Harness, player: P, deck: string, seconds: number)
+	send(h, player, { [Field.Verb] = Verb.Scrub, [Field.Deck] = deck, [Field.Value] = seconds })
+end
+local function heldDeck(): Harness
+	local h = started()
+	load(h, DJ, Deck.A, "t1")
+	press(h, DJ, Verb.Play, Deck.A)
+	advance(h, 3)
+	press(h, DJ, Verb.ScrubHold, Deck.A)
+	return h
+end
+
+test(
+	"a held jog pauses the deck where it is, the scrub moves it inside the track and the release plays on from there (a hold that kept playing would fight the hand)",
+	function()
+		local h = heldDeck()
+		expect(
+			attr(h, Deck.A, Attr.Deck.Held) == true and attr(h, Deck.A, Attr.Deck.Playing) == false,
+			"the hold did not pause"
+		)
+		expect(attr(h, Deck.A, Attr.Deck.Resume) == true, "a playing deck did not mark its resume")
+		local held = attr(h, Deck.A, Attr.Deck.Pos) :: number
+		advance(h, 1)
+		tickFor(h, 1)
+		expect(attr(h, Deck.A, Attr.Deck.Pos) == held, "a held deck moved on its own")
+		advance(h, 1)
+		scrubTo(h, DJ, Deck.A, held + 5)
+		expect(attr(h, Deck.A, Attr.Deck.Pos) == held + 5, "the scrub did not move the deck to the target")
+		scrubTo(h, DJ, Deck.A, -50)
+		advance(h, 1)
+		scrubTo(h, DJ, Deck.A, TRACKS.t1.duration * 3)
+		expect(
+			attr(h, Deck.A, Attr.Deck.Pos) == TRACKS.t1.duration,
+			"a scrub past the end was not held inside the track"
+		)
+		advance(h, 1)
+		scrubTo(h, DJ, Deck.A, 20)
+		press(h, DJ, Verb.ScrubRelease, Deck.A)
+		expect(
+			attr(h, Deck.A, Attr.Deck.Held) == false and attr(h, Deck.A, Attr.Deck.Playing) == true,
+			"the release did not play on"
+		)
+		expect(attr(h, Deck.A, Attr.Deck.Pos) == 20, "the release did not resume from the scrubbed position")
+	end
+)
+
+test(
+	"a scrub needs the owner and a hold, and a deck paused before the hold stays paused at the release (a stranger or an unheld scrub would move a deck nobody grabbed)",
+	function()
+		local h = started()
+		load(h, DJ, Deck.A, "t1")
+		press(h, DJ, Verb.Pause, Deck.A)
+		local pos = attr(h, Deck.A, Attr.Deck.Pos)
+		scrubTo(h, DJ, Deck.A, 30)
+		expect(attr(h, Deck.A, Attr.Deck.Pos) == pos, "a scrub with no hold moved the deck")
+		press(h, STRANGER, Verb.ScrubHold, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Held) == false, "a stranger held the jog")
+		press(h, DJ, Verb.ScrubHold, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Resume) == false, "a paused deck marked a resume")
+		scrubTo(h, STRANGER, Deck.A, 30)
+		expect(attr(h, Deck.A, Attr.Deck.Pos) == pos, "a stranger scrubbed the deck")
+		press(h, DJ, Verb.Play, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "PLAY started a held deck")
+		press(h, DJ, Verb.ScrubRelease, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "the release played a deck that was paused")
+	end
+)
+
+test(
+	"a fast backward scrub step counts a backspin, a slow one a chop and a forward one nothing, and every client reads the counter (the listeners' one-shots come from it)",
+	function()
+		local h = heldDeck()
+		local pos = attr(h, Deck.A, Attr.Deck.Pos) :: number
+		local serial = attr(h, Deck.A, Attr.Deck.ScrubSerial) :: number
+		local dt = 1.1 / MixConfig.Rate.ControlPerSecond -- a step a little over the control gap, so each applies at once
+		advance(h, dt)
+		scrubTo(h, DJ, Deck.A, pos + 1)
+		expect(attr(h, Deck.A, Attr.Deck.ScrubSerial) == serial, "a forward step counted an event")
+		advance(h, dt)
+		scrubTo(h, DJ, Deck.A, pos + 1 - MixConfig.Scrub.BackspinSpeed * dt * 1.01)
+		expect(attr(h, Deck.A, Attr.Deck.ScrubSerial) == serial + 1, "a fast backward step did not count")
+		expect(
+			attr(h, Deck.A, Attr.Deck.ScrubKind) == MixNames.ScrubKind.Backspin,
+			"a fast backward step was not a backspin"
+		)
+		local at = attr(h, Deck.A, Attr.Deck.Pos) :: number
+		advance(h, dt)
+		scrubTo(h, DJ, Deck.A, at - MixConfig.Scrub.ChopSpeed * dt * 1.01)
+		expect(attr(h, Deck.A, Attr.Deck.ScrubSerial) == serial + 2, "a slow backward step did not count")
+		expect(attr(h, Deck.A, Attr.Deck.ScrubKind) == MixNames.ScrubKind.Chop, "a slow backward step was not a chop")
+		local slow = attr(h, Deck.A, Attr.Deck.Pos) :: number
+		advance(h, dt)
+		scrubTo(h, DJ, Deck.A, slow - MixConfig.Scrub.ChopSpeed * dt * 0.5)
+		expect(attr(h, Deck.A, Attr.Deck.ScrubSerial) == serial + 2, "a very slow drag counted an event")
+	end
+)
+
+test(
+	"a scrub over the control limit parks and the latest value applies on the next tick, and the hold's release is never counted (a dropped release would leave the deck held)",
+	function()
+		local h = heldDeck()
+		local pos = attr(h, Deck.A, Attr.Deck.Pos) :: number
+		scrubTo(h, DJ, Deck.A, pos + 1)
+		scrubTo(h, DJ, Deck.A, pos + 2)
+		scrubTo(h, DJ, Deck.A, pos + 3)
+		expect(attr(h, Deck.A, Attr.Deck.Pos) == pos + 1, "the first scrub did not apply at once")
+		tickFor(h, 1 / MixConfig.Rate.ControlPerSecond * 2)
+		expect(attr(h, Deck.A, Attr.Deck.Pos) == pos + 3, "the parked scrub was not the latest")
+		for _ = 1, MixConfig.Rate.TransportPerSecond do
+			press(h, DJ, Verb.Sync, Deck.A)
+		end
+		press(h, DJ, Verb.ScrubRelease, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Held) == false, "the release was dropped by the transport count")
+	end
+)
+
+test(
+	"a deck that changes hands lets go of a held jog and plays on if it was playing (the new owner would otherwise start on a frozen deck)",
+	function()
+		local h = heldDeck()
+		own(h, GUEST, DJ, { [DJ] = Lock.Idle })
+		expect(
+			attr(h, Deck.A, Attr.Deck.Held) == false and attr(h, Deck.A, Attr.Deck.Playing) == true,
+			"the hold outlived its owner"
+		)
+	end
+)
+
+test(
+	"CueClear sets the main cue back to the start and HotCueErase empties a pad on a playing deck without recalling it (the cues a DJ sets must be unsettable)",
+	function()
+		local h = started()
+		load(h, DJ, Deck.A, "t1")
+		press(h, DJ, Verb.Cue, Deck.A)
+		advance(h, 1)
+		send(h, DJ, { [Field.Verb] = Verb.HotCueSet, [Field.Deck] = Deck.A, [Field.Pad] = 1 })
+		advance(h, 1)
+		press(h, DJ, Verb.Play, Deck.A)
+		advance(h, 2)
+		expect(h.attrs[Attr.hotCue(Deck.A, 1)] ~= MixNames.Encoding.NoHotCue, "the pad was never set")
+		send(h, DJ, { [Field.Verb] = Verb.CueClear, [Field.Deck] = Deck.A })
+		expect(attr(h, Deck.A, Attr.Deck.Cue) == 0, "the main cue was not cleared")
+		local pos = attr(h, Deck.A, Attr.Deck.Pos)
+		send(h, DJ, { [Field.Verb] = Verb.HotCueErase, [Field.Deck] = Deck.A, [Field.Pad] = 1 })
+		expect(h.attrs[Attr.hotCue(Deck.A, 1)] == MixNames.Encoding.NoHotCue, "the pad was not erased")
+		expect(
+			attr(h, Deck.A, Attr.Deck.Pos) == pos and attr(h, Deck.A, Attr.Deck.Playing) == true,
+			"the erase moved or stopped the deck"
+		)
+		send(h, STRANGER, { [Field.Verb] = Verb.CueClear, [Field.Deck] = Deck.B })
+	end
+)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))

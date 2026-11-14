@@ -5,11 +5,11 @@
 -- line verbs (join, leave, invite, vote, take) are MixLine's and are ignored here without a warning or a limit spent.
 -- Transport (MixState.actOf's classes): at most Rate.TransportPerSecond presses in any rolling Rate.TransportWindowSeconds per
 -- player, across both decks and every verb. The limiter holds that count as Rate.TransportPerSecond slot acts with a gap of
--- Rate.TransportWindowSeconds each; a press takes the first free slot. A release (CueRelease, NudgeRelease) of something the deck holds (a CUE preview, a nudge) is never limited, so
+-- Rate.TransportWindowSeconds each; a press takes the first free slot. A release (CueRelease, NudgeRelease, ScrubRelease) of something the deck holds (a CUE preview, a nudge) is never limited, so
 -- a held CUE or nudge always lets go; each such release follows an allowed press. A release with nothing held counts as a press.
 -- A release from a player who does not own its deck (any more) is nothing to do, with no warning: the deck let go of their
 -- holds when it changed hands (MixDecks' apply).
--- Continuous values (Tempo, Channel, Crossfader): at most Rate.ControlPerSecond per second per player and per control
+-- Continuous values (Tempo, Scrub, Channel, Crossfader): at most Rate.ControlPerSecond per second per player and per control
 -- (MixNames.controlKey), so two controls moved at once both apply; a value over its control's limit is parked and applied on
 -- the next tick, the latest per control.
 -- The echo (docs/detail-notes/61/dj-latency-audit.md "Local-first contract", section 1 "Echo"): a request with a Seq
@@ -29,7 +29,7 @@
 --                                            calls accepted(player) for each one applied
 -- Press times go through DeckMath.acceptPress and never before the deck's anchor. A LOAD onto an audible deck arms LOAD AGAIN
 -- TO REPLACE for Load.ReplaceSeconds (the Attr.Flag.LoadAgainUntil timestamp); the second press of the same track inside it
--- loads. A PAUSE, or a CUE that stops a playing deck, of a deck the hall hears stamps core.pausedAt (the silence rule's
+-- loads. A PAUSE, a ScrubHold, or a CUE that stops a playing deck, of a deck the hall hears stamps core.pausedAt (the silence rule's
 -- Silence.PauseGraceSeconds, MixDecksWatch). A SYNC that finds no tempo stamps Attr.Flag.SyncRefusedAt and changes nothing. A refusal warns once per reason.
 -- Types are MixDecksTypes'.
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
@@ -93,6 +93,7 @@ function Requests.gaps(): { [string]: number }
 	for _, id in Deck.Ids do
 		gaps[Requests.loadAct(id)] = MixConfig.Load.GapSeconds
 		gaps[Requests.controlAct(Verb.Tempo, id, nil)] = controlGap
+		gaps[Requests.controlAct(Verb.Scrub, id, nil)] = controlGap
 		for _, control in MixNames.Control.Ids do
 			gaps[Requests.controlAct(Verb.Channel, id, control)] = controlGap
 		end
@@ -110,7 +111,7 @@ local function allowPress<P>(core: Core<P>, player: P, now: number): boolean
 	return false
 end
 
--- whether a release lets go of something its deck holds (a CUE preview, a nudge)
+-- whether a release lets go of something its deck holds (a CUE preview, a nudge, the jog's top)
 local function releasesHeld<P>(core: Core<P>, flat: Flat): boolean
 	local deckId = flat.deck
 	local deck = if deckId ~= nil then core.state.decks[deckId] else nil
@@ -118,6 +119,8 @@ local function releasesHeld<P>(core: Core<P>, flat: Flat): boolean
 		return false
 	elseif flat.verb == Verb.CueRelease then
 		return deck.preview
+	elseif flat.verb == Verb.ScrubRelease then
+		return deck.held
 	end
 	return deck.nudge ~= 0
 end
@@ -243,7 +246,7 @@ local function performTransport<P>(core: Core<P>, flat: Flat, now: number): bool
 	end
 	-- a PAUSE, or a CUE that stops a playing deck, of a deck the hall hears is the DJ's own silence: the house fill waits
 	-- Silence.PauseGraceSeconds from it
-	local silences = (flat.verb == Verb.Pause or flat.verb == Verb.Cue)
+	local silences = (flat.verb == Verb.Pause or flat.verb == Verb.Cue or flat.verb == Verb.ScrubHold)
 		and deck.playing
 		and Core.levels(core, deckId, t).level > MixConfig.Silence.Audible
 	local moved, refusal = DeckMath.reanchor(deck, t, change)

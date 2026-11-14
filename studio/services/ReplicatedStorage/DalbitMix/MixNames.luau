@@ -4,7 +4,7 @@
 --   MixNames.Deck        -- the two decks: A, B; Deck.Ids lists them in order
 --   MixNames.Control     -- a channel strip's controls: Low, Mid, High, Filter, Fader (each a knob 0..1)
 --   MixNames.Verb        -- every request the client sends: the transport (Load, Play, Pause, Cue, CueHold, CueRelease, Tempo,
---                           Sync, NudgeDown, NudgeUp, NudgeRelease, Loop4, Loop8, LoopExit, HotCueSet, HotCueJump, HotCueClear), the mixer (Channel, Crossfader,
+--                           Sync, NudgeDown, NudgeUp, NudgeRelease, ScrubHold, ScrubRelease, Scrub, Loop4, Loop8, LoopExit, HotCueSet, HotCueJump, HotCueClear, HotCueErase, CueClear), the mixer (Channel, Crossfader,
 --                           Hype), and the line and the turn (Leave, Invite, Accept, Decline, JoinLine, LeaveLine, TakeDecks,
 --                           VoteStart, VoteYes, VoteNo)
 --   MixNames.Remote      -- the RemoteEvents under ReplicatedStorage[Remote.Parent]: Request (client to server, every verb) and Rated
@@ -35,6 +35,7 @@
 --                           Echo.decode(value) -> Echo? (nil for anything that isn't one)
 --   MixNames.Encoding    -- NoTrack (the Track attribute's value for an empty deck) and NoLoop (LoopLength's value for no loop) and NoHotCue (a hot cue pad's value when empty) and NoDeck (Louder's value with no louder deck)
 --                           and NoSeq (the echo's parked with nothing parked; below every Seq)
+--   MixNames.ScrubKind   -- a scrub step's sound: None, Chop, Backspin (the deck's ScrubKind attribute holds the last Chop or Backspin)
 --   MixNames.LoadStatus  -- a deck's track load as the local audio sees it: Loading, Failed
 --   MixNames.Filter      -- what the filter knob does: Lowpass, Highpass, Flat
 --   MixNames.Reject      -- why a request is refused: Shape, Verb, Deck, Control, Value, Track, Guest, Pad, Seq
@@ -65,12 +66,17 @@ export type VerbName =
 	| "NudgeDown"
 	| "NudgeUp"
 	| "NudgeRelease"
+	| "ScrubHold"
+	| "ScrubRelease"
+	| "Scrub"
 	| "Loop4"
 	| "Loop8"
 	| "LoopExit"
 	| "HotCueSet"
 	| "HotCueJump"
 	| "HotCueClear"
+	| "HotCueErase"
+	| "CueClear"
 	| "Channel"
 	| "Crossfader"
 	| "Hype"
@@ -116,12 +122,17 @@ local Verb = table.freeze({
 	NudgeDown = "NudgeDown" :: "NudgeDown",
 	NudgeUp = "NudgeUp" :: "NudgeUp",
 	NudgeRelease = "NudgeRelease" :: "NudgeRelease",
+	ScrubHold = "ScrubHold" :: "ScrubHold",
+	ScrubRelease = "ScrubRelease" :: "ScrubRelease",
+	Scrub = "Scrub" :: "Scrub",
 	Loop4 = "Loop4" :: "Loop4",
 	Loop8 = "Loop8" :: "Loop8",
 	LoopExit = "LoopExit" :: "LoopExit",
 	HotCueSet = "HotCueSet" :: "HotCueSet",
 	HotCueJump = "HotCueJump" :: "HotCueJump",
 	HotCueClear = "HotCueClear" :: "HotCueClear",
+	HotCueErase = "HotCueErase" :: "HotCueErase",
+	CueClear = "CueClear" :: "CueClear",
 	Channel = "Channel" :: "Channel",
 	Crossfader = "Crossfader" :: "Crossfader",
 	Hype = "Hype" :: "Hype",
@@ -164,6 +175,10 @@ local DeckAttr = table.freeze({
 	LoopLength = "LoopLength",
 	Owner = "Owner",
 	HotCue = "HotCue",
+	Held = "Held",
+	Resume = "Resume",
+	ScrubSerial = "ScrubSerial",
+	ScrubKind = "ScrubKind",
 })
 local FlagAttr = table.freeze({ LoadAgainUntil = "LoadAgainUntil", SyncRefusedAt = "SyncRefusedAt", NextDj = "NextDj" })
 local SEPARATOR = "_"
@@ -193,6 +208,10 @@ local Attr = table.freeze({
 local function controlKey(verb: string, deck: string?, control: string?): string
 	return verb .. SEPARATOR .. tostring(deck) .. SEPARATOR .. tostring(control)
 end
+
+-- what one jog scrub step sounds as (MixScrubRules.kind): None (a forward step or a slow drag), Chop (a slow backward drag) or
+-- Backspin (a fast backward spin); the deck's ScrubKind attribute holds the last Chop or Backspin
+local ScrubKind = table.freeze({ None = "None", Chop = "Chop", Backspin = "Backspin" })
 
 -- A deck's track load as this client's audio sees it (MixEngine.loadStatus): still loading, or failed
 local LoadStatus = table.freeze({ Loading = "Loading", Failed = "Failed" })
@@ -410,6 +429,7 @@ local MixNames = table.freeze({
 	Encoding = Encoding,
 	Echo = Echo,
 	LoadStatus = LoadStatus,
+	ScrubKind = ScrubKind,
 	Filter = Filter,
 	Reject = Reject,
 	Rating = Rating,

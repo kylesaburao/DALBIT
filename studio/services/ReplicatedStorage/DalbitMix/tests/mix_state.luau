@@ -28,6 +28,10 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
+local function parse(fields: { [string]: unknown }): (MixState.Request?, string?)
+	return MixState.parseRequest(fields)
+end
+
 local function sample(): MixState.MixState
 	local s = MixState.empty()
 	s.decks.A = {
@@ -41,6 +45,10 @@ local function sample(): MixState.MixState
 		cue = 3.5,
 		hotCues = { [1] = 0, [3] = 61.75 },
 		loop = { start = 10.5, length = 2.25 },
+		held = true,
+		resume = true,
+		scrubSerial = 7,
+		scrubKind = MixNames.ScrubKind.Chop,
 		owner = 1234,
 	}
 	s.channels.B = { low = 0.1, mid = 0.2, high = 0.3, filter = 0.4, fader = 0.9 }
@@ -394,6 +402,62 @@ test(
 			expect(MixState.actOf(verb) ~= nil, verb .. " has no act")
 		end
 		expect(MixState.actOf(Verb.Invite) == nil and MixState.actOf(Verb.TakeDecks) == nil, "a line verb has an act")
+	end
+)
+
+test(
+	"the scrub verbs parse: a Scrub keeps its song time unclamped, the hold and release are presses, and the cue clears carry a deck and a time",
+	function()
+		local scrub = parse({
+			[Field.Verb] = Verb.Scrub,
+			[Field.Deck] = "A",
+			[Field.Value] = 123.5,
+			[Field.At] = 1,
+		})
+		expect(scrub ~= nil and (scrub :: any).value == 123.5, "a Scrub's song time was clamped")
+		expect(
+			parse({ [Field.Verb] = Verb.Scrub, [Field.Deck] = "A", [Field.At] = 1 }) == nil,
+			"a Scrub without a value parsed"
+		)
+		local pressVerbs: { string } = { Verb.ScrubHold, Verb.ScrubRelease, Verb.CueClear }
+		for _, verb in pressVerbs do
+			expect(parse({ [Field.Verb] = verb, [Field.Deck] = "B", [Field.At] = 1 }) ~= nil, verb .. " did not parse")
+		end
+		local erase = parse({
+			[Field.Verb] = Verb.HotCueErase,
+			[Field.Deck] = "A",
+			[Field.Pad] = 2,
+			[Field.At] = 1,
+		})
+		expect(erase ~= nil and (erase :: any).pad == 2)
+		expect(parse({
+			[Field.Verb] = Verb.HotCueErase,
+			[Field.Deck] = "A",
+			[Field.Pad] = 0,
+			[Field.At] = 1,
+		}) == nil)
+		expect(
+			MixState.actOf(Verb.Scrub) == MixState.Act.Continuous
+				and MixState.actOf(Verb.ScrubHold) == MixState.Act.Transport
+		)
+		expect(
+			MixState.actOf(Verb.ScrubRelease) == MixState.Act.Release
+				and MixState.actOf(Verb.CueClear) == MixState.Act.Transport
+		)
+	end
+)
+
+test(
+	"the scrub fields travel with the deck and a missing one is refused naming it (a listener without the serial would never play the backspin)",
+	function()
+		local s = sample()
+		local back = MixState.decode(MixState.encode(s))
+		expect(back ~= nil and back.decks.A.held and back.decks.A.resume and back.decks.A.scrubSerial == 7)
+		expect(back ~= nil and back.decks.A.scrubKind == MixNames.ScrubKind.Chop)
+		local attrs = MixState.encode(s)
+		attrs[Attr.key("A", Attr.Deck.ScrubSerial)] = nil
+		local _, why = MixState.decode(attrs)
+		expect(why ~= nil and string.find(why, Attr.Deck.ScrubSerial, 1, true) ~= nil, tostring(why))
 	end
 )
 

@@ -6,6 +6,8 @@
 -- AudioPitchShifter, AudioEqualizer, low-pass and high-pass AudioFilter, channel AudioFader and crossfader AudioFader, the
 -- last wired to what the venue zone's player is wired to (MusicFade.outputs), so the zone's fader still scales the mix. A
 -- change of venue tears the chain down (its folder and the Player attributes below cleared) and builds the new venue's.
+-- Each deck also has a scrub one-shot player (MixScrubShot) wired into its channel fader, played from the merged deck's
+-- scrubSerial and scrubKind: the DJ's predicted event and the published one share a serial, so each sounds once on any client.
 -- Each chain wire lives under its target node, so the Channel-to-Crossfader wire is a child of the crossfader; the
 -- crossfader's output wires are tracked apart (Chain.outs) and only they are rewired. No Configuration: nothing is built
 -- and the venue's own music is untouched.
@@ -70,6 +72,7 @@ local MixLineView = require("../DalbitMix/MixLineView")
 local MixLocal = require("../DalbitMix/MixLocal")
 local MixLocalSession = require("../DalbitMix/MixLocalSession")
 local MixNames = require("../DalbitMix/MixNames")
+local MixScrubShot = require("./MixScrubShot")
 local MixState = require("../DalbitMix/MixState")
 local MusicFade = require("../DalbitSound/MusicFade")
 local MusicState = require("../DalbitSound/MusicState")
@@ -103,6 +106,7 @@ type Chain = {
 	startedAt: number?, -- the clock time the current track was set while it is still loading
 	failedAt: number?, -- the clock time the current track failed to load
 	phones: { fader: AudioFader, out: AudioDeviceOutput }?,
+	shot: MixScrubShot.Shot, -- the deck's scrub one-shot (MixScrubShot), wired into channel
 	outs: { Wire }, -- the crossfader's wires to the venue zone's outputs, replaced whenever route() rewires
 }
 
@@ -262,19 +266,21 @@ end
 
 local function build(id: string, folder: Folder, windowSize: Enum.AudioWindowSize): Chain
 	local deck = placed(Instance.new("Folder"), id, folder)
+	local channel = placed(Instance.new("AudioFader"), Node.Channel, deck)
 	local chain: Chain = {
 		player = placed(Instance.new("AudioPlayer"), Node.Player, deck),
 		shifter = placed(Instance.new("AudioPitchShifter"), Node.Shifter, deck),
 		low = placed(Instance.new("AudioEqualizer"), Node.Equalizer, deck),
 		lowpass = placed(Instance.new("AudioFilter"), Node.Lowpass, deck),
 		highpass = placed(Instance.new("AudioFilter"), Node.Highpass, deck),
-		channel = placed(Instance.new("AudioFader"), Node.Channel, deck),
+		channel = channel,
 		crossfader = placed(Instance.new("AudioFader"), Node.Crossfader, deck),
 		track = MixNames.Encoding.NoTrack,
 		level = 1,
 		startedAt = nil,
 		failedAt = nil,
 		phones = nil,
+		shot = MixScrubShot.attach(deck, channel),
 		outs = {},
 	}
 	chain.player.Looping = false
@@ -496,6 +502,7 @@ function MixEngine.start(scope: Scope.Scope)
 			end
 			for id, chain in chains do
 				deckStep(id, chain, targets[id], state.decks[id].owner == Players.LocalPlayer.UserId)
+				MixScrubShot.step(chain.shot, state.decks[id].scrubSerial, state.decks[id].scrubKind)
 			end
 		end
 		-- one pass per burst of the state's attribute changes: decode and echo, merge, apply, then the change signal
