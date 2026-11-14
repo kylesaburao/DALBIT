@@ -36,6 +36,7 @@ type NamesT = typeof(require(ReplicatedStorage.DalbitGoals.GoalsNames))
 type GoalRulesT = typeof(require(ReplicatedStorage.DalbitGoals.GoalRules))
 type FirstNightT = typeof(require(ReplicatedStorage.DalbitGoals.FirstNightRules))
 type MilestoneT = typeof(require(ReplicatedStorage.DalbitGoals.MilestoneRules))
+type FlightT = typeof(require(ReplicatedStorage.DalbitGoals.FlightRules))
 type ConfigT = typeof(require(ReplicatedStorage.DalbitGoals.GoalsConfig))
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
@@ -60,6 +61,7 @@ local rules: GoalsTypes.Rules = {
 	GoalRules = require(goalsFolder:WaitForChild(M.GoalRules)) :: GoalRulesT,
 	FirstNightRules = require(goalsFolder:WaitForChild(M.FirstNightRules)) :: FirstNightT,
 	MilestoneRules = require(goalsFolder:WaitForChild(M.MilestoneRules)) :: MilestoneT,
+	FlightRules = require(goalsFolder:WaitForChild(M.FlightRules)) :: FlightT,
 	Config = require(goalsFolder:WaitForChild(M.GoalsConfig)) :: ConfigT,
 	Names = N,
 }
@@ -145,6 +147,7 @@ local run = GoalsRun.new(rules, {
 	end,
 	daySeconds = Kit.Profile.DaySeconds,
 	sets = GoalsContext.sets(rules, Kit.Celeb),
+	flightStats = Kit.Profile.SkyCounters,
 	playersAt = playersAt,
 	isFriend = isFriend,
 	publish = function(player, payload)

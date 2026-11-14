@@ -49,6 +49,7 @@ export type Rules = {
 	GoalRules: typeof(require("../../ReplicatedStorage/DalbitGoals/GoalRules")),
 	FirstNightRules: typeof(require("../../ReplicatedStorage/DalbitGoals/FirstNightRules")),
 	MilestoneRules: typeof(require("../../ReplicatedStorage/DalbitGoals/MilestoneRules")),
+	FlightRules: typeof(require("../../ReplicatedStorage/DalbitGoals/FlightRules")),
 	Config: typeof(require("../../ReplicatedStorage/DalbitGoals/GoalsConfig")),
 	Names: typeof(require("../../ReplicatedStorage/DalbitGoals/GoalsNames")),
 }

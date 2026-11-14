@@ -17,11 +17,18 @@ local rules: GoalsTypes.Rules = {
 	GoalRules = require("../../../ReplicatedStorage/DalbitGoals/GoalRules"),
 	FirstNightRules = require("../../../ReplicatedStorage/DalbitGoals/FirstNightRules"),
 	MilestoneRules = require("../../../ReplicatedStorage/DalbitGoals/MilestoneRules"),
+	FlightRules = require("../../../ReplicatedStorage/DalbitGoals/FlightRules"),
 	Config = require("../../../ReplicatedStorage/DalbitGoals/GoalsConfig"),
 	Names = require("../../../ReplicatedStorage/DalbitGoals/GoalsNames"),
 }
 local C, N = rules.Config, rules.Names
 local G = N.Grant
+-- stand-in stat spellings, keyed as Kit.Profile.SkyCounters is (the runtime is passed the table, never a spelling)
+local FLIGHT_STATS: { [string]: string } = {
+	[N.Flight.FirstFlight] = "statA",
+	[N.Flight.RooftopLanding] = "statB",
+	[N.Flight.CarriedFive] = "statC",
+}
 
 local passed, failed = 0, 0
 local function expect(cond: any, what: string?)
@@ -57,7 +64,7 @@ local sets = GoalsContext.sets(rules, celeb)
 
 type Env = {
 	run: GoalsRun.Run,
-	paid: { { kind: string, id: string, points: number } },
+	paid: { { kind: string, id: string, points: number, word: string } },
 	sections: { [string]: { [string]: any } },
 	view: GoalsTypes.View,
 	published: { GoalsTypes.Payload },
@@ -91,12 +98,12 @@ local function newEnv(meals: number, roles: { string }?): Env
 	}
 	local api: GoalsTypes.Api = {
 		Kind = kinds,
-		grantFixed = function(_, id, points, _)
-			table.insert(env.paid, { kind = "fixed", id = id, points = points })
+		grantFixed = function(_, id, points, word)
+			table.insert(env.paid, { kind = "fixed", id = id, points = points, word = word })
 			return true
 		end,
-		grantPlay = function(_, id, points, _)
-			table.insert(env.paid, { kind = "play", id = id, points = points })
+		grantPlay = function(_, id, points, word)
+			table.insert(env.paid, { kind = "play", id = id, points = points, word = word })
 			return true
 		end,
 		section = function(_, name)
@@ -116,6 +123,7 @@ local function newEnv(meals: number, roles: { string }?): Env
 		end,
 		daySeconds = 86400,
 		sets = sets,
+		flightStats = FLIGHT_STATS,
 		playersAt = function(_)
 			return env.at
 		end,
@@ -561,6 +569,82 @@ test("orders: an accepted order pays SIT AND ORDER, with the meal fallback kept"
 	env.run.granted(me, { kind = G.Order, points = 0, id = "o1", tableKey = "T1" })
 	expect(table.find(paidIds(env, "fixed"), string.format(N.RewardId.First, N.First.Order)) ~= nil, "the step paid")
 	expect(table.find(C.First[N.First.Order].kinds, N.Kind.Meal) ~= nil, "a meal also counts")
+end)
+
+local function flightIds(): { string }
+	local ids: { string } = {}
+	for _, key in C.Flight.Order do
+		table.insert(ids, string.format(N.RewardId.Flight, C.Flight.Goals[key].id))
+	end
+	return ids
+end
+test("flight: each sky car stat pays its goal Points.Step once as grantFixed, with its words", function()
+	local env = newEnv(3)
+	env.run.load(me)
+	for i, key in C.Flight.Order do
+		local before = #env.paid
+		env.run.stat(me, FLIGHT_STATS[key], 1)
+		expect(#env.paid == before + 1, "one payment for " .. key)
+		local p = env.paid[#env.paid]
+		expect(p.kind == "fixed" and p.points == C.Points.Step, "fixed, Points.Step")
+		expect(p.id == flightIds()[i], "the goal's id")
+		expect(p.word == C.Flight.Goals[key].words, "the toast's word is the goal's words")
+		env.run.stat(me, FLIGHT_STATS[key], 3)
+		expect(#env.paid == before + 1, "a second bump pays nothing")
+	end
+end)
+test("flight: other stats and no count pay nothing", function()
+	local env = newEnv(3)
+	env.run.load(me)
+	local before = #env.paid
+	env.run.stat(me, N.Stat.PerfectPieces, 1)
+	env.run.stat(me, N.Stat.PhotoTaken, 1)
+	env.run.stat(me, FLIGHT_STATS[N.Flight.FirstFlight], 0)
+	expect(#env.paid == before, "nothing paid")
+end)
+test("flight: done flags are saved and a reload or re-join never pays again", function()
+	local env = newEnv(3)
+	env.run.load(me)
+	env.run.stat(me, FLIGHT_STATS[N.Flight.CarriedFive], 1)
+	local saved = env.sections[N.Section.Saved][N.Field.Flight] :: { [string]: boolean }
+	expect(saved[N.Flight.CarriedFive] == true and saved[N.Flight.FirstFlight] == nil, "only that goal saved")
+	env.run.leave(me)
+	local before = #env.paid
+	env.run.stat(me, FLIGHT_STATS[N.Flight.CarriedFive], 1)
+	expect(#env.paid == before, "paid once across a re-join")
+	env.run.stat(me, FLIGHT_STATS[N.Flight.FirstFlight], 1)
+	expect(#env.paid == before + 1, "another goal still pays")
+end)
+test("flight: a saved section without the field (older saves) loads with none done", function()
+	local env = newEnv(3)
+	env.run.load(me)
+	env.sections[N.Section.Saved][N.Field.Flight] = nil
+	env.run.leave(me)
+	env.run.stat(me, FLIGHT_STATS[N.Flight.FirstFlight], 1)
+	expect(table.find(paidIds(env, "fixed"), flightIds()[1]) ~= nil, "pays")
+end)
+test("flight: no view rows, no pill words, FIRST NIGHT's steps and bonus unchanged", function()
+	local env = newEnv(0)
+	env.run.load(me)
+	local function rowCount(payload: GoalsTypes.Payload): number
+		local n = 0
+		for _, section in payload.view.sections do
+			n += #section.rows
+		end
+		return n
+	end
+	local rowsBefore = rowCount(env.published[#env.published])
+	local pillBefore = env.published[#env.published].pill
+	for _, key in C.Flight.Order do
+		env.run.stat(me, FLIGHT_STATS[key], 1)
+	end
+	local payload = env.published[#env.published]
+	expect(rowCount(payload) == rowsBefore and payload.pill == pillBefore, "view and pill unchanged")
+	local first = (env.sections[N.Section.Saved][N.Field.State] :: any).first
+	expect(first ~= nil and first.allPaid == false, "no all-done bonus")
+	for _, id in paidIds(env, "fixed") do
+		expect(id ~= N.RewardId.FirstAll, "no FIRST NIGHT bonus")
+	end
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))

@@ -12,14 +12,15 @@
 --                                   other entry point loads first, so a signal before load still counts
 --   run.granted(player, grant)      a ProfileApi.granted payload: its event to GoalRules.apply, FirstNightRules.apply, then
 --                                   the milestones; a Meal at a table also checks WITH FRIENDS (once per meal)
---   run.stat(player, stat, delta)   a ProfileApi.stat payload
+--   run.stat(player, stat, delta)   a ProfileApi.stat payload: the first count of a sky car stat (deps.flightStats) pays that
+--                                   one-time goal (FlightRules) with a toast, then the stat is an event as any other
 --   run.purchased(player, currency, gift)   a ProfileApi.purchased payload
 --   run.song(player)                a danced ECLIPSE song (GoalsDance): a Song event
 --   run.setRated(player)            a set rated GOOD or better (DalbitMix): a Set event
 --   run.request(player, action, slot?)   an admitted request (GoalsRequests.admit): SWAP a TONIGHT slot, or HIDE the pill
 --   run.leave(player)               drops the player's state; every change was saved as it happened
 -- Every goal, FIRST NIGHT, NIGHTS OUT and set reward is paid with api.grantFixed (never multiplied), WITH FRIENDS with
--- api.grantPlay. The saved section is { state, hidden } (GoalsNames.Field). Types: Deps, Run.
+-- api.grantPlay. The saved section is { state, hidden, flight } (GoalsNames.Field). Types: Deps, Run.
 local GoalsContext = require("./GoalsContext")
 local GoalsFriends = require("./GoalsFriends")
 local GoalsSignals = require("./GoalsSignals")
@@ -36,6 +37,7 @@ export type Deps = {
 	now: () -> number,
 	daySeconds: number,
 	sets: GoalsContext.Sets,
+	flightStats: { [string]: string }, -- GoalsNames.Flight -> stat (Kit.Profile.SkyCounters)
 	playersAt: (tableKey: string) -> { Who },
 	isFriend: (a: Who, b: Who) -> boolean,
 	publish: (player: Who, payload: GoalsTypes.Payload) -> (),
@@ -55,7 +57,7 @@ export type Run = {
 	leave: (player: Who) -> (),
 }
 
-type Entry = { state: State, hidden: boolean, meals: { [string]: boolean } }
+type Entry = { state: State, hidden: boolean, flight: { [string]: boolean }, meals: { [string]: boolean } }
 type Reward = { id: string, points: number, word: string }
 
 local GoalsRun = {}
@@ -103,7 +105,11 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 	end
 
 	local function save(player: Who, entry: Entry)
-		api.setSection(player, N.Section.Saved, { [N.Field.State] = entry.state, [N.Field.Hidden] = entry.hidden })
+		api.setSection(player, N.Section.Saved, {
+			[N.Field.State] = entry.state,
+			[N.Field.Hidden] = entry.hidden,
+			[N.Field.Flight] = entry.flight,
+		})
 		deps.publish(player, GoalsText.payload(rules, entry.state, entry.hidden))
 		local workText, workId = GoalsText.work(rules, entry.state)
 		deps.setWork(player, workText, workId)
@@ -152,9 +158,11 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		local section = api.section(player, N.Section.Saved)
 		local state: State? = nil
 		local hidden = false
+		local flight = rules.FlightRules.new()
 		if section ~= nil then
 			state = decode(rules, section[N.Field.State])
 			hidden = section[N.Field.Hidden] == true
+			flight = rules.FlightRules.decode(section[N.Field.Flight])
 			if state == nil then
 				deps.say(
 					REASON.Decode,
@@ -180,7 +188,7 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 				)
 			end
 		end
-		local made: Entry = { state = fresh, hidden = hidden, meals = {} }
+		local made: Entry = { state = fresh, hidden = hidden, flight = flight, meals = {} }
 		entries[player] = made
 		settle(player, made, milestones(fresh, view, nil))
 		return made
@@ -267,6 +275,13 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 	end
 
 	function run.stat(player: Who, stat: string, delta: number)
+		local entry = entryOf(player)
+		if entry ~= nil then
+			local _, rewards = rules.FlightRules.apply(entry.flight, deps.flightStats, stat, delta)
+			if #rewards > 0 then
+				settle(player, entry, rewards)
+			end
+		end
 		local event = GoalsSignals.eventOfStat(rules, stat, delta)
 		if event ~= nil then
 			advance(player, event)

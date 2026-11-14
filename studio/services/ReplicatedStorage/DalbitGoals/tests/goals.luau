@@ -9,6 +9,7 @@ local GoalMatch = require("../GoalMatch")
 local GoalRules = require("../GoalRules")
 local GoalsConfig = require("../GoalsConfig")
 local GoalsNames = require("../GoalsNames")
+local FlightRules = require("../FlightRules")
 local MilestoneRules = require("../MilestoneRules")
 
 local K, S, T, W, F = GoalsNames.Kind, GoalsNames.Slot, GoalsNames.Tonight, GoalsNames.Week, GoalsNames.First
@@ -610,6 +611,55 @@ test("PLAY A GOOD SET is drawn only with the HALL DJ chip usable and takes one S
 	expect(not drawnWith({}), "no role")
 	expect(not drawnWith({ GoalsNames.Role.Cook, GoalsNames.Role.Host }), "other roles")
 	expect(drawnWith({ GoalsNames.Role.HallDj }), "HALL DJ")
+end)
+
+local FLIGHT_STATS: { [string]: string } = {
+	[GoalsNames.Flight.FirstFlight] = "statA",
+	[GoalsNames.Flight.RooftopLanding] = "statB",
+	[GoalsNames.Flight.CarriedFive] = "statC",
+}
+test("flight: each goal pays Points.Step once on its stat's first count", function()
+	local done = FlightRules.new()
+	for _, key in GoalsConfig.Flight.Order do
+		local _, rewards = FlightRules.apply(done, FLIGHT_STATS, FLIGHT_STATS[key], 1)
+		expect(#rewards == 1, "one reward for " .. key)
+		local def = GoalsConfig.Flight.Goals[key]
+		expect(rewards[1].points == GoalsConfig.Points.Step, "Points.Step")
+		expect(rewards[1].id == string.format(GoalsNames.RewardId.Flight, def.id), "id")
+		expect(rewards[1].word == def.words, "words")
+		local _, again = FlightRules.apply(done, FLIGHT_STATS, FLIGHT_STATS[key], 5)
+		expect(#again == 0, "a second count pays nothing")
+	end
+end)
+test("flight: other stats and a delta of nothing pay nothing", function()
+	local done = FlightRules.new()
+	local _, a = FlightRules.apply(done, FLIGHT_STATS, "meals", 1)
+	local _, b = FlightRules.apply(done, FLIGHT_STATS, FLIGHT_STATS[GoalsNames.Flight.FirstFlight], 0)
+	expect(#a == 0 and #b == 0 and next(done) == nil, "nothing")
+end)
+test("flight: decode keeps known done goals only", function()
+	local done = FlightRules.decode({
+		[GoalsNames.Flight.FirstFlight] = true,
+		junk = true,
+		[GoalsNames.Flight.CarriedFive] = "yes",
+	})
+	expect(
+		done[GoalsNames.Flight.FirstFlight] == true and done.junk == nil and done[GoalsNames.Flight.CarriedFive] == nil,
+		"kept"
+	)
+	expect(next(FlightRules.decode(nil)) == nil and next(FlightRules.decode(3)) == nil, "bad input is none")
+	local _, rewards = FlightRules.apply(done, FLIGHT_STATS, FLIGHT_STATS[GoalsNames.Flight.FirstFlight], 1)
+	expect(#rewards == 0, "a saved goal never pays again")
+end)
+test("flight: the goals are not FIRST NIGHT steps and add no GOALS rows", function()
+	local state = FirstNightRules.start({ hasSection = false, meals = 0 })
+	expect(state ~= nil, "starts")
+	local count = #GoalsConfig.FirstOrder
+	FlightRules.apply(FlightRules.new(), FLIGHT_STATS, FLIGHT_STATS[GoalsNames.Flight.FirstFlight], 1)
+	expect(#FirstNightRules.rows(state :: FirstNightRules.State) == count, "FIRST NIGHT's steps unchanged")
+	for _, key in GoalsConfig.Flight.Order do
+		expect(GoalsConfig.First[key] == nil and GoalsConfig.Flight.Goals[key].id ~= nil, "separate from the steps")
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

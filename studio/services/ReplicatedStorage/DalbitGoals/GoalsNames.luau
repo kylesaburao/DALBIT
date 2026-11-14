@@ -14,6 +14,8 @@
 --   Set        the photocard sets
 --   Title      the title ids the view names (the earn rule is the Catalogue's, not this system's)
 --   Need       what a goal needs from the player's context to be drawn
+--   Flight     the sky car's one-time goals, keyed by the sky car's effect kinds (Kit.Profile.SkyCounters' keys, whose values are
+--              their stats)
 --   Tonight, Week, First   the goals' and steps' ids
 --   Grant      ProfileApi.Kind's spellings the runtime reads (Daily is a milestone trigger, not a goal event)
 --   Remote, Action, Field, Attr   the retention runtime's remotes under ReplicatedStorage, the request's actions, the
@@ -61,7 +63,7 @@ local GoalsNames = table.freeze({
 	}),
 	Remote = table.freeze({ Folder = "DalbitGoals", View = "View", Request = "Request" }),
 	Action = table.freeze({ Swap = "Swap", Hide = "Hide" }),
-	Field = table.freeze({ State = "state", Hidden = "hidden" }),
+	Field = table.freeze({ State = "state", Hidden = "hidden", Flight = "flight" }),
 	Attr = table.freeze({ Work = "GoalsWork", WorkId = "GoalsWorkId" }),
 	Gui = table.freeze({ Hud = "DalbitGoals" }), -- the goals HUD's ScreenGui
 	Tab = "Goals", -- the MOON panel tab the goals draw in (MoonTabs.register)
@@ -88,6 +90,7 @@ local GoalsNames = table.freeze({
 		GoalRules = "GoalRules",
 		FirstNightRules = "FirstNightRules",
 		MilestoneRules = "MilestoneRules",
+		FlightRules = "FlightRules",
 		GoalsConfig = "GoalsConfig",
 		GoalsNames = "GoalsNames",
 	}),
@@ -160,6 +163,11 @@ local GoalsNames = table.freeze({
 		PerfectDishes = "WeekPerfectDishes",
 		Set = "WeekSet",
 	}),
+	Flight = table.freeze({
+		FirstFlight = "FirstFlight",
+		RooftopLanding = "RooftopLanding",
+		CarriedFive = "CarriedFive",
+	}),
 	First = table.freeze({
 		Order = "Order",
 		Meal = "Meal",
@@ -178,6 +186,7 @@ local GoalsNames = table.freeze({
 		FirstAll = "first:all",
 		Nights = "nights:%d",
 		Set = "set:%s",
+		Flight = "flight:%s",
 	}),
 })
 
