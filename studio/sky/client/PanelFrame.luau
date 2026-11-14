@@ -259,6 +259,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 		local at = { inset = slot.inset, rise = slot.rise, size = slot.size, right = true }
 		local touchFirst = screenOf.touch(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 		local phone = phoneMode(gui, touchFirst, { w = px.X, h = px.Y }, at, v, k.RingWidth)
+		ui.setPhone(phone)
 		local paneH = paneList.AbsoluteContentSize.Y / s
 		local contentH = if phone
 			then (if isOpen then paneH else railH)

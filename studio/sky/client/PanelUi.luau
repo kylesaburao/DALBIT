@@ -16,6 +16,10 @@
 --   ui.ask(name, value)            fires the request (name, value) on the remote
 --   ui.pending                     the pressed controls' pending outlines (PanelPending; the Panel's PendingSeconds): a
 --                                  category calls its method just before ui.ask, with its slot (a frame of its own)
+--   ui.phone() -> boolean          whether the panel is in phone mode (PanelFrame's decision, one column at a time); a
+--                                  category that lays out differently there reads it and watches it with ui.onPhone
+--   ui.setPhone(on)                PanelFrame's one write of it: calls what ui.onPhone holds when it changes
+--   ui.onPhone(fn)                 fn(on) when phone mode changes, for the panel's lifetime
 --   ui.fadeOver(seconds) -> TweenInfo   the panel's one easing over `seconds` (ui.fade is it over FadeTime)
 --   ui.spawn(fn) -> thread         fn on a thread of its own (a wait for another system's instance), cancelled with
 --                                  ui.scope if it is still waiting then
@@ -171,6 +175,9 @@ export type Ui = {
 	hudLines: HudLinesApi,
 	ask: (name: string, value: string) -> (),
 	pending: PanelPending.Pending,
+	phone: () -> boolean,
+	setPhone: (on: boolean) -> (),
+	onPhone: (fn: (on: boolean) -> ()) -> (),
 	fadeOver: (seconds: number) -> TweenInfo,
 	spawn: (fn: () -> ()) -> thread,
 	subscope: () -> Scope,
@@ -247,6 +254,8 @@ function PanelUi.new(
 		l.Size = size
 		return l
 	end
+	local phoneOn = false
+	local phoneWatchers: { (on: boolean) -> () } = {}
 	return {
 		values = values,
 		look = look,
@@ -262,6 +271,24 @@ function PanelUi.new(
 			remote:FireServer(name, value)
 		end,
 		pending = PanelPending.new(values.PendingSeconds, reduced, comps.chips, comps.pulse, look.Led, scope),
+		phone = function(): boolean
+			return phoneOn
+		end,
+		setPhone = function(on: boolean)
+			if on == phoneOn then
+				return
+			end
+			phoneOn = on
+			for _, fn in phoneWatchers do
+				fn(on)
+			end
+		end,
+		onPhone = function(fn: (on: boolean) -> ())
+			table.insert(phoneWatchers, fn)
+			scope:add(function()
+				table.clear(phoneWatchers)
+			end)
+		end,
 		fadeOver = fadeOver,
 		spawn = function(fn: () -> ()): thread
 			local thread = task.spawn(fn)
