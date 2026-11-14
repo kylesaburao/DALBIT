@@ -38,6 +38,11 @@
 --     .Cruise[i]                  { name, Nozzle, Glow, Line }: CruiseA and CruiseB, the cruise thrusters, one at each
 --                                 end (item 70), no rig
 --   SkyCarNames.piece(group, name) -> string   a recipe piece's whole Name: group .. "." .. name
+--   SkyCarNames.Joint             the car's joints, made at spawn (SkyCarBuild.assemble), every one in the car's Folder
+--                                 named Joint.Folder: Weld (each body part's Weld to Root, and each rig part's to its
+--                                 rig's base), and SkyCarNames.joint(name), the Motor6D from Root that poses the rig or
+--                                 gas strut named name; none is a recipe name, so a piece found by Name is never a joint
+--   SkyCarNames.joint(name) -> string   the Motor6D's Name for the rig or gas strut named name: name .. ".Joint"
 --   SkyCarNames.thrusterEnd(i)    the end of the car Part.Cruise[i] sits at, as SkyCarPath's lead: +1 for the +look end
 --                                 (CruiseA), -1 for the -look end (CruiseB)
 --   The rigs' sign rule (one rule for every rig): RigOpenDeg and RigRangeDeg are the right-handed angles the motion
@@ -70,9 +75,9 @@
 --                                 and its name
 --   SkyCarNames.Bind.<b>          the client's render steps and action: Motion (the cars' pose), CameraUndo and
 --                                 CameraApply (the camera in the car's frame), NoJump (the locked rider's jump swallowed)
---   SkyCarNames.Class.<c>         the Roblox class and character part names the client glue checks: BasePart,
---                                 PVInstance, Attachment, Model, Seat, Light, Humanoid,
---                                 RemoteEvent
+--   SkyCarNames.Class.<c>         the Roblox class and character part names the glue checks or makes: BasePart,
+--                                 PVInstance, Attachment, Model, Seat, Light, Humanoid, RemoteEvent, Folder, Weld,
+--                                 Motor6D
 --   SkyCarNames.Sound.<s>         the client's sound instances: Thrust and ThrustEmitter (on ThrustAt), Chime and
 --                                 ChimeEmitter (the chime on each RideAt), Wind and WindEmitter (on the rider's root part)
 --   SkyCarNames.Role.<r>          a pad's Role values: Home, Arrival
@@ -108,6 +113,7 @@ local Piece = table.freeze({
 	Pad = "Pad",
 	Strut = "Strut",
 	Shell = "Shell",
+	Joint = "Joint",
 })
 
 local function piece(group: string, name: string): string
@@ -177,6 +183,13 @@ local SkyCarNames = table.freeze({
 	}),
 	Part = Part,
 	piece = piece,
+	Joint = table.freeze({
+		Folder = "Joints",
+		Weld = "Weld",
+	}),
+	joint = function(name: string): string
+		return piece(name, Piece.Joint)
+	end,
 	thrusterEnd = function(i: number): number
 		return if i == 1 then 1 else -1
 	end,
@@ -248,6 +261,9 @@ local SkyCarNames = table.freeze({
 		Light = "Light",
 		Humanoid = "Humanoid",
 		RemoteEvent = "RemoteEvent",
+		Folder = "Folder",
+		Weld = "Weld",
+		Motor6D = "Motor6D",
 	}),
 	Sound = table.freeze({
 		Thrust = "Thrust",

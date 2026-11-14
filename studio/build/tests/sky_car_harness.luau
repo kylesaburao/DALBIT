@@ -2,7 +2,8 @@
 -- mock has built the Building. Not a suite: sky_car.luau runs it. It gets the mock's context and the test's sources (by
 -- key, as MockSources keys them), sets the sky car's modules in the mock where the place holds them
 -- (ReplicatedStorage.DalbitSkyCar's SkyCarNames, SkyCarRig, SkyCarTypes and SkyCarVec,
--- ServerScriptService.DalbitSkyCar's SkyCarModel), gives the mock's HttpService a JSONDecode (a plain JSON parser, below), records each UnionAsync and
+-- ServerScriptService.DalbitSkyCar's SkyCarModel and SkyCarBuild, the client's SkyCarMotion and what it requires, and
+-- ReplicatedStorage.DalbitShared's Kit, Plan and Scope), gives the mock's HttpService a JSONDecode (a plain JSON parser, below), records each UnionAsync and
 -- SubtractAsync call (its base and its other parts) beside the mock's own, builds the template (Build/SkyCar.template)
 -- into ServerStorage twice, and checks, against the recipes decoded here and SkyCarModel's map:
 -- (a) every recipe element is built once, stamped with its fingerprint: the 36 unions and 73 parts, 109 in all;
@@ -30,7 +31,19 @@
 --     stand-in's (SkyCarModel.pieces), so the build, the stand-in and the runtime agree;
 -- (i) Door1 opens outward by the runtime's maths: the stand-in's Door1.Panel point (the mock's CSG leaves a union at
 --     its first block, the car's centre line), turned by SkyCarRig.turn about the template's RigPoint and RigAxis by
---     its RigOpenDeg as SkyCarMotion applies it, rises and moves away from the centre line.
+--     its RigOpenDeg as SkyCarMotion applies it, rises and moves away from the centre line;
+-- (j) SkyCarBuild.car assembles a car from the template (SkyCarBuild.assemble): only Root anchored; every other part
+--     Part1 of exactly one joint in the car's SkyCarNames.Joint.Folder, its chain reaching Root; each body part on a
+--     Weld from Root; each rig on one Motor6D from Root named SkyCarNames.joint(rig), C0 at its RigPoint unturned (the
+--     identity for a slide), its other parts welded to that base; each gas strut on its own Motor6D from Root; no joint
+--     shares a part's name; and the joints, solved from Root (Part1 = Part0 * C0 * C1:Inverse(), the mock solves no
+--     joints itself), put every part at the template's pose relative to Root, so level 0 is the built pose;
+-- (k) SkyCarMotion on that car, its Root moved off by the server before the car is tracked: a step writes one CFrame,
+--     Root's, at the frame's pose (RestAt raised by the hover), and no other part's; each rig's Motor6D C0 is its built
+--     C0 times the level's turn or slide, so the solved car puts each rig part where the runtime's maths puts it (Root's
+--     pose times the turn about RigPoint and RigAxis, or the slide, times its template pose: the doors open, a non-zero
+--     level), and each gas strut on its span; a second step at the same clock writes nothing; a car whose Door2 joint is
+--     gone is warned and its Door2 stays put.
 -- Prints one line per check, the template's instance count, and returns 0; errors on the first failure.
 local ctx, sources = ...
 local env, m, req, kit = ctx.env, ctx.methods, ctx.requireModule, ctx.kit
@@ -47,7 +60,18 @@ local SHARED = {
 	SkyCarRig = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarRig.luau",
 	SkyCarNames = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarNames.luau",
 }
-local SERVER = { SkyCarModel = "../services/ServerScriptService/DalbitSkyCar/SkyCarModel.luau" }
+local SERVER = {
+	SkyCarModel = "../services/ServerScriptService/DalbitSkyCar/SkyCarModel.luau",
+	SkyCarBuild = "../services/ServerScriptService/DalbitSkyCar/SkyCarBuild.luau",
+}
+-- the client's car motion and its requires, beside SHARED in ReplicatedStorage.DalbitSkyCar
+local MOTION = {
+	SkyCarMotion = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarMotion.luau",
+	SkyCarPadLights = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarPadLights.luau",
+	SkyCarPath = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarPath.luau",
+	SkyCarPose = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarPose.luau",
+}
+local SCOPE_KEY = "../services/ReplicatedStorage/DalbitShared/Scope.luau"
 -- the recipes' counts (brief 68 item 76: the accepted Lens car)
 local UNIONS, PRIMS, PARTS = 36, 199, 73
 -- each op's cuts deep in the built union: the adds none, the negates and the tool-adds one, the tool-negates two
@@ -600,6 +624,367 @@ check(
 		.. string.format("%.3f, %.3f from %.3f, %.3f", ox, oy, panelAt.x, panelAt.y)
 		.. ")"
 )
+
+-- ---------------------------------------------------------------- (j), (k): a car's assembly and its client pose
+-- in a do block: the harness's top-level locals stay well under Luau's 200 registers
+do
+	local PlaceNames = req(m.FindFirstChild(kit, "PlaceNames"))
+	local CF_KIND, V3_KIND = getmetatable(env.CFrame.new()), getmetatable(Vector3.new())
+	local JOINT, CLASS_J = SkyCarNames.Joint, SkyCarNames.Class
+	-- the Roblox API SkyCarBuild and SkyCarMotion use that the mock lacks: FuzzyEq, a Model's PivotTo moving its parts
+	-- (as a welded assembly moves whole), a Model's unset PrimaryPart, the server clock, the signals (never fired here)
+	-- and a Seat's Occupant (nobody)
+	local OCCUPANT, PRIMARY, MODEL = "Occupant", "PrimaryPart", "Model"
+	function V3_KIND.FuzzyEq(a, b, eps)
+		return math.abs(a.X - b.X) <= eps and math.abs(a.Y - b.Y) <= eps and math.abs(a.Z - b.Z) <= eps
+	end
+	function CF_KIND.FuzzyEq(a, b, eps)
+		return a.p:FuzzyEq(b.p, eps) and a.rx:FuzzyEq(b.rx, eps) and a.ry:FuzzyEq(b.ry, eps) and a.rz:FuzzyEq(b.rz, eps)
+	end
+	local pivotTo = m.PivotTo
+	m.PivotTo = function(o, c)
+		local primary = o.__props.PrimaryPart
+		if o.ClassName ~= MODEL or primary == nil then
+			pivotTo(o, c)
+			return
+		end
+		local delta = c * primary.CFrame:Inverse()
+		for _, d in m.GetDescendants(o) do
+			if ctx.BASEPART[d.ClassName] then
+				d.CFrame = delta * d.CFrame
+			end
+		end
+	end
+	local clock = 1000
+	m.GetServerTimeNow = function()
+		return clock
+	end
+	local signal = {
+		Connect = function()
+			return { Disconnect = function() end }
+		end,
+	}
+	m.AttributeChanged = signal
+	m.GetPropertyChangedSignal = function()
+		return signal
+	end
+	local Inst = getmetatable(template)
+	local index, newindex = Inst.__index, Inst.__newindex
+	Inst.__index = function(o, k)
+		if k == OCCUPANT or (k == PRIMARY and o.ClassName == MODEL) then
+			return o.__props[k]
+		end
+		return index(o, k)
+	end
+	-- each property write while recording: { o, k }
+	local writes = nil
+	Inst.__newindex = function(o, k, v)
+		if writes ~= nil then
+			table.insert(writes, { o = o, k = k })
+		end
+		return newindex(o, k, v)
+	end
+	local warned = {}
+	env.warn = function(...)
+		table.insert(warned, table.concat({ ... }, " "))
+	end
+
+	local rs = m.GetService(game, "ReplicatedStorage")
+	local lib = new("Folder")
+	lib.Name = PlaceNames.Shared
+	lib.Parent = rs
+	for _, name in { PlaceNames.Kit, PlaceNames.Plan, PlaceNames.KitPalette } do
+		local found = m.FindFirstChild(kit, name)
+		if found ~= nil then
+			m.Clone(found).Parent = lib
+		end
+	end
+	module("Scope", SCOPE_KEY, lib)
+	for name, key in MOTION do
+		module(name, key, shared)
+	end
+	local SkyCarBuild = req(m.FindFirstChild(server, "SkyCarBuild"))
+	local SkyCarMotion = req(m.FindFirstChild(shared, "SkyCarMotion"))
+
+	local function nearCF(a, b)
+		return a:FuzzyEq(b, 1e-6)
+	end
+	local function partsOf(model)
+		local list = {}
+		for _, d in m.GetDescendants(model) do
+			if ctx.BASEPART[d.ClassName] then
+				table.insert(list, d)
+			end
+		end
+		return list
+	end
+
+	-- (j) the assembly
+	local tRoot = one(P.Root)
+	local cars = new("Folder")
+	cars.Parent = workspace
+	local rest = CFrame.new(120, 40, -35) * CFrame.Angles(0, 0.7, 0)
+	local built = SkyCarBuild.car(cars, "SkyCarTest", template, rest)
+	local model, carRoot = built.model, built.root
+	local carParts = partsOf(model)
+	local joints = m.FindFirstChild(model, JOINT.Folder)
+	assert(joints ~= nil and joints.ClassName == CLASS_J.Folder, "SkyCarBuild: no " .. JOINT.Folder .. " folder")
+	local anchoredOk = carRoot.__props.Anchored == true
+	for _, d in carParts do
+		anchoredOk = anchoredOk and (d == carRoot or d.__props.Anchored == false)
+	end
+	check(
+		anchoredOk and #carParts == #partsOf(template),
+		"(j) of the car's " .. #carParts .. " parts only Root is anchored"
+	)
+
+	-- each part's joint (the one whose Part1 it is) and how many it has
+	local jointOf, jointCount = {}, {}
+	for _, j in m.GetChildren(joints) do
+		local p1 = j.__props.Part1
+		jointOf[p1] = j
+		jointCount[p1] = (jointCount[p1] or 0) + 1
+	end
+	-- the rig a part sits in (its ancestor Model, a child of the car), and each gas strut's door
+	local function rigOf(d)
+		local node = d.__props.Parent
+		while node ~= nil and node ~= model do
+			if node.ClassName == MODEL and node.__props.Parent == model then
+				return node
+			end
+			node = node.__props.Parent
+		end
+		return nil
+	end
+	local strutDoor = {}
+	for _, d in P.Doors do
+		for _, name in d.Struts do
+			strutDoor[name] = d.name
+		end
+	end
+	local function reachesRoot(d)
+		for _ = 1, 3 do
+			local j = jointOf[d]
+			if j == nil then
+				return false
+			end
+			d = j.__props.Part0
+			if d == carRoot then
+				return true
+			end
+		end
+		return false
+	end
+	local badJoint = {}
+	for _, d in carParts do
+		local j = jointOf[d]
+		local rig = rigOf(d)
+		local ok
+		if d == carRoot then
+			ok = j == nil
+		elseif jointCount[d] ~= 1 or not reachesRoot(d) then
+			ok = false
+		elseif rig ~= nil then
+			local motor = m.FindFirstChild(joints, SkyCarNames.joint(rig.Name))
+			ok = motor ~= nil
+				and (j == motor or (j.ClassName == CLASS_J.Weld and j.__props.Part0 == motor.__props.Part1))
+		elseif strutDoor[d.Name] ~= nil then
+			ok = j.ClassName == CLASS_J.Motor6D and j.Name == SkyCarNames.joint(d.Name) and j.__props.Part0 == carRoot
+		else
+			ok = j.ClassName == CLASS_J.Weld and j.Name == JOINT.Weld and j.__props.Part0 == carRoot
+		end
+		if not ok then
+			table.insert(badJoint, d.Name)
+		end
+	end
+	check(
+		#badJoint == 0,
+		"(j) every part but Root has one joint reaching Root: body parts a Weld from Root, gas struts their Motor6D, rig "
+			.. "parts their rig's (bad: "
+			.. table.concat(badJoint, ", ")
+			.. ")"
+	)
+
+	local rigList = {}
+	for _, d in P.Doors do
+		table.insert(rigList, { name = d.name, turns = true, level = "doorOpen" })
+	end
+	for i, pod in P.Pods do
+		table.insert(rigList, { name = pod.name, turns = true, level = "swivels", i = i })
+	end
+	for _, leg in P.Legs do
+		table.insert(rigList, { name = leg.name, turns = false, level = "legsUp" })
+	end
+	local motorsOk = true
+	for _, r in rigList do
+		local rig = m.FindFirstChild(model, r.name)
+		local motor = m.FindFirstChild(joints, SkyCarNames.joint(r.name))
+		local c0 = motor ~= nil and motor.__props.C0
+		local want = if r.turns then CFrame.new(rig.__attr[ATTR.RigPoint]) else CFrame.identity
+		local motorCount = 0
+		for _, j in m.GetChildren(joints) do
+			if j.ClassName == CLASS_J.Motor6D and rigOf(j.__props.Part1) == rig then
+				motorCount += 1
+			end
+		end
+		motorsOk = motorsOk
+			and motor ~= nil
+			and motor.ClassName == CLASS_J.Motor6D
+			and motor.__props.Part0 == carRoot
+			and rigOf(motor.__props.Part1) == rig
+			and motorCount == 1
+			and nearCF(c0, want)
+	end
+	check(
+		motorsOk,
+		"(j) each of the " .. #rigList .. " rigs hangs on one Motor6D from Root, C0 at its RigPoint unturned"
+	)
+	local namesOk = true
+	for _, j in m.GetChildren(joints) do
+		namesOk = namesOk and byName[j.Name] == nil
+	end
+	check(namesOk, "(j) no joint carries a name the template's instances carry")
+
+	-- every part's CFrame solved from Root through its joint
+	local function solve(at)
+		local out = { [carRoot] = at }
+		local function place(d)
+			if out[d] == nil then
+				local j = jointOf[d]
+				out[d] = place(j.__props.Part0) * j.__props.C0 * j.__props.C1:Inverse()
+			end
+			return out[d]
+		end
+		for _, d in carParts do
+			place(d)
+		end
+		return out
+	end
+	local function templateRel(d)
+		return tRoot.CFrame:ToObjectSpace(one(d.Name).CFrame)
+	end
+	local solved, builtOk = solve(rest), nearCF(carRoot.CFrame, rest)
+	for _, d in carParts do
+		builtOk = builtOk and nearCF(solved[d], rest * templateRel(d)) and nearCF(d.CFrame, solved[d])
+	end
+	check(builtOk, "(j) the joints solved from Root put every part at its template pose: level 0 is the built pose")
+
+	-- (k) the server moves Root before the client tracks the car
+	local STATE = SkyCarNames.State
+	local restAt = CFrame.new(-60, 12, 80) * CFrame.Angles(0, -1.2, 0)
+	m.SetAttribute(model, ATTR.RestAt, restAt)
+	m.SetAttribute(model, ATTR.State, STATE.Docked)
+	carRoot.CFrame = CFrame.new(-60, 30, 80)
+	local lights = { groups = {}, groupOf = {}, peak = 1, clean = function() end }
+	local car = assert(SkyCarMotion.track(model, Kit.SkyCar, lights, clock), "SkyCarMotion.track: no car")
+	writes = {}
+	SkyCarMotion.step(car, clock)
+	local stepWrites = writes
+	writes = nil
+	local rootWrites, otherParts = 0, {}
+	for _, w in stepWrites do
+		if w.k == "CFrame" and w.o == carRoot then
+			rootWrites += 1
+		elseif ctx.BASEPART[w.o.ClassName] and w.k ~= "Size" and w.k ~= "Transparency" then
+			table.insert(otherParts, w.o.Name .. "." .. w.k)
+		end
+	end
+	local hovered = restAt.Position + Vector3.yAxis * car.levels.hover
+	check(
+		rootWrites == 1
+			and #otherParts == 0
+			and car.cframe.Position:FuzzyEq(hovered, 1e-6)
+			and nearCF(carRoot.CFrame, car.cframe),
+		"(k) a step writes Root's CFrame once, at RestAt raised by the hover, and no other part's place (others: "
+			.. table.concat(otherParts, ", ")
+			.. ")"
+	)
+	check(car.levels.doorOpen > 0, "(k) the doors stand open while Docked (level " .. car.levels.doorOpen .. ")")
+
+	local function levelOf(r)
+		local v = car.levels[r.level]
+		return if r.i ~= nil then v[r.i] else v
+	end
+	local function strutOk(at, d)
+		local strutRig = m.FindFirstChild(model, strutDoor[d.Name])
+		local a = strutRig.__attr
+		local f, t, hp, ax = d.__attr[ATTR.StrutFrom], d.__attr[ATTR.StrutTo], a[ATTR.RigPoint], a[ATTR.RigAxis].Unit
+		local deg = car.levels.doorOpen * a[ATTR.RigOpenDeg]
+		local tx, ty, tz = SkyCarRig.turn(hp.X, hp.Y, hp.Z, ax.X, ax.Y, ax.Z, deg, t.X, t.Y, t.Z)
+		local cx, cy, cz = SkyCarRig.span(f.X, f.Y, f.Z, tx, ty, tz)
+		return at:ToObjectSpace(solved[d]).Position:FuzzyEq(Vector3.new(cx, cy, cz), 1e-6)
+	end
+	solved = solve(carRoot.CFrame)
+	local posedBad, moved = {}, 0
+	for _, r in rigList do
+		local rig = m.FindFirstChild(model, r.name)
+		local a, level = rig.__attr, levelOf(r)
+		local move
+		if r.turns then
+			local rigPoint = a[ATTR.RigPoint]
+			local deg = level * (a[ATTR.RigOpenDeg] or a[ATTR.RigRangeDeg])
+			move = CFrame.new(rigPoint)
+				* CFrame.fromAxisAngle(a[ATTR.RigAxis].Unit, math.rad(deg))
+				* CFrame.new(-rigPoint)
+		else
+			move = CFrame.new(a[ATTR.RigAxis].Unit * (level * a[ATTR.RigTravel]))
+		end
+		if level ~= 0 then
+			moved += 1
+		end
+		for _, d in partsOf(rig) do
+			if not nearCF(solved[d], carRoot.CFrame * move * templateRel(d)) then
+				table.insert(posedBad, d.Name)
+			end
+		end
+	end
+	for name in strutDoor do
+		if not strutOk(carRoot.CFrame, m.FindFirstChild(model, name, true)) then
+			table.insert(posedBad, name)
+		end
+	end
+	check(
+		#posedBad == 0 and moved > 0,
+		"(k) each rig's C0 is its built C0 times the level's move: "
+			.. moved
+			.. " rigs off level 0 stand where the runtime's maths puts them, the struts on their spans (bad: "
+			.. table.concat(posedBad, ", ")
+			.. ")"
+	)
+	writes = {}
+	SkyCarMotion.step(car, clock)
+	local again = #writes
+	writes = nil
+	check(again == 0, "(k) a second step at the same clock writes nothing (" .. again .. " writes)")
+	SkyCarMotion.destroy(car)
+
+	-- a car whose Door2 joint is gone: warned, and Door2 stays put
+	local lone = SkyCarBuild.car(cars, "SkyCarTestLone", template, rest)
+	local loneJoints = m.FindFirstChild(lone.model, JOINT.Folder)
+	local door2 = P.Doors[2].name
+	local gone = m.FindFirstChild(loneJoints, SkyCarNames.joint(door2))
+	gone.Parent = nil
+	m.SetAttribute(lone.model, ATTR.RestAt, restAt)
+	m.SetAttribute(lone.model, ATTR.State, STATE.Docked)
+	local before = #warned
+	local loneCar = assert(SkyCarMotion.track(lone.model, Kit.SkyCar, lights, clock), "SkyCarMotion.track: no car")
+	writes = {}
+	SkyCarMotion.step(loneCar, clock)
+	local touched = false
+	for _, w in writes do
+		touched = touched or w.o == gone
+	end
+	writes = nil
+	local said = #warned > before and string.find(warned[#warned], SkyCarNames.joint(door2), 1, true) ~= nil
+	check(
+		said
+			and not touched
+			and #loneCar.doors == #P.Doors - 1
+			and nearCF(gone.__props.C0, CFrame.new(m.FindFirstChild(lone.model, door2).__attr[ATTR.RigPoint])),
+		"(k) a car without its " .. SkyCarNames.joint(door2) .. " is warned and its " .. door2 .. " stays put"
+	)
+	SkyCarMotion.destroy(loneCar)
+end
 
 print(string.format("Template: %d instances (%d descendants and the Model)", #descendants + 1, #descendants))
 print(string.format("ALL PASS (%d checks)", passed))

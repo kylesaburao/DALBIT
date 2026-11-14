@@ -2,20 +2,28 @@
 -- One sky car's motion and moving parts on each client (brief 68 items 54-59; docs/detail-notes/68/runtime.md "The cars"
 -- and "The path"). The car's attributes (SkyCarNames.Attr, written by the server) are followed as they change. Each frame
 -- (SkyCarClient's render step, before the camera's) the car is posed and its parts set:
---   - flying (State Flying or Returning with a flight): Root pivoted to SkyCarPath.pose of the plan made once per
+--   - flying (State Flying or Returning with a flight): Root placed at SkyCarPath.pose of the plan made once per
 --     flight from From, To, FromClimb, ToClimb, Start and RestAt's look (the start heading: the server plans from the
 --     same CFrame it writes there), at workspace:GetServerTimeNow() - Start;
---   - otherwise: Root pivoted to RestAt raised by SkyCarPose's hover, facing RestAt's flat look. Without RestAt the car
+--   - otherwise: Root placed at RestAt raised by SkyCarPose's hover, facing RestAt's flat look. Without RestAt the car
 --     stays where the server put it, warned once;
+--   - the car is one assembly on Root (SkyCarBuild.assemble, on the server at spawn): Root is the one part written, its
+--     CFrame set to the frame's pose (when it differs from what Root holds, the server's replicated pose included), and
+--     every other part follows its joint, so no server update can draw the car split;
 --   - the car's one SkyCarPose Levels (settled when first seen, then step) applied to the car's names
---     (SkyCarNames.Part). Each rig (a Model, a child of the car, carrying SkyCarNames.Attr.Rig* in Root's frame) has
---     its parts moved from their built pose: each door turned about its RigPoint and RigAxis by doorOpen times its RigOpenDeg,
---     each pod by its signed swivels[i] times its RigRangeDeg, and each leg slid along its RigAxis by legsUp times its
---     RigTravel (level 0 is the built pose: the doors shut, the legs down, the pods straight down), each by
---     SkyCarNames' sign rule as the attributes give it. Each door's gas struts (Part.Doors[i].Struts, outside the rig)
---     run from StrutFrom to StrutTo turned with the door (SkyCarRig): re-aimed and re-sized (length along X) only when
---     the door's level differs from the one they were last aimed at (at track, and each frame the door moves), and
---     otherwise held at that pose relative to Root (written only if something moved them, as a rig's parts are). Each seat's Belt
+--     (SkyCarNames.Part). Each rig (a Model, a child of the car, carrying SkyCarNames.Attr.Rig* in Root's frame) is
+--     moved by its Motor6D from Root (SkyCarNames.joint(rig), in the car's SkyCarNames.Joint.Folder): its C0 is the
+--     built C0 (read from the joint at track; the server never changes it) times the level's move, written when the
+--     level changes: each door turned about RigAxis by doorOpen times its RigOpenDeg, each pod by its signed swivels[i]
+--     times its RigRangeDeg, and each leg slid along its RigAxis by legsUp times its RigTravel (level 0 is the built
+--     pose: the doors shut, the legs down, the pods straight down), each by SkyCarNames' sign rule as the attributes
+--     give it. The built C0 sits at the rig's RigPoint unturned (SkyCarBuild), so the turn about C0's axis is the turn
+--     about RigPoint and RigAxis in Root's frame. C0, not Transform: the move is the joint's own pose, written only
+--     when the level changes and never reset by anything, and C0 is what the server's built joint holds. Each door's
+--     gas struts (Part.Doors[i].Struts, outside the rig, each on its own Motor6D from Root) run from StrutFrom to
+--     StrutTo turned with the door (SkyCarRig): the joint's C0 re-aimed and the part re-sized (length along X) only
+--     when the door's level differs from the one they were last aimed at (at track, and each frame the door moves).
+--     Each seat's Belt
 --     and Buckle fade with belts[i] (the recipes give a belt no rig: it shows buckled and hides unbuckled), each pod's
 --     Glow with the glow and Part.Cruise[i]'s Glow with thrust[i]: level 1 is its built look (transparency
 --     1 - level * (1 - built), its Light at level times its built brightness). The pad being landed on at padGlow:
@@ -24,10 +32,10 @@
 --     and let go once the glow is back at 0 after the descent, so a later car landing there has it alone.
 --   - Start may lie ahead of the server clock (the server waits for the parked car to settle at HoverLow): until then
 --     the car keeps its rest pose, with no motion.
--- A part a frame would leave where it is is not written. The per-car records, the Look and the Levels are made once,
--- so the frame's own work allocates no tables; SkyCarPath.pose returns its Pose and Motion records per call (the pure
--- path's API). A part or rig that is missing (the car's build lacks it), or a rig lacking its attributes, is left out,
--- warned once per car.
+-- A part or joint a frame would leave where it is is not written. The per-car records, the Look and the Levels are made
+-- once, so the frame's own work allocates no tables; SkyCarPath.pose returns its Pose and Motion records per call (the
+-- pure path's API). A part, rig or joint that is missing (the car's build lacks it), or a rig lacking its attributes, is
+-- left out, warned once per car: that rig or strut stays where its joint holds it.
 --   SkyCarMotion.track(model, cfg, lights, now) -> Car?   nil (warned) for a car with no Root
 --   SkyCarMotion.step(car, now)                            the frame's pose and parts; now is the server clock
 --   car.cframe: CFrame       Root's pose this frame (the camera's car frame)
@@ -36,7 +44,8 @@
 --   SkyCarMotion.arrivesAt(car) -> number?                the server clock this flight touches down at: its Start
 --                                                          plus its plan's duration (SkyCarPath.duration), both from
 --                                                          the car's attributes; nil while it has no flight
---   SkyCarMotion.destroy(car)                              its connections ended; its pad light back at rest
+--   SkyCarMotion.destroy(car)                              its connections ended; its pad light back at rest; each
+--                                                          rig's joint back at its built C0, so a later track reads it
 -- Types: Car.
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarMotion. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarMotion.luau.
@@ -55,14 +64,21 @@ type Pad = SkyCarTypes.Pad
 
 -- a part a level fades: its built Transparency at level 1, unseen at 0; its Light's brightness with it
 type Fade = { part: BasePart, built: number, light: Light?, bright: number }
--- a rig: its Model's parts, each with its CFrame in Root's frame as built; per level it turns about point and axis by
--- range degrees (a hinge or a swivel: turns) or slides along axis by range studs. Each part is placed itself, so no
--- Model pivot is relied on
-type RigPart = { part: BasePart, rel: CFrame }
--- a door's gas strut: its part, its two ends in Root's frame (to at the door's level 0), its built thickness, and its
--- pose relative to Root at the door level it was last aimed at (nil: not yet aimed)
-type Strut = { part: BasePart, from: Vector3, to: Vector3, built: Vector3, rel: CFrame, aimed: number? }
-type Rig = { parts: { RigPart }, point: Vector3, axis: Vector3, range: number, turns: boolean, struts: { Strut } }
+-- a door's gas strut: its part and Motor6D from Root, its two ends in Root's frame (to at the door's level 0), its built
+-- thickness, and the door level it was last aimed at (nil: not yet aimed)
+type Strut = { part: BasePart, joint: Motor6D, from: Vector3, to: Vector3, built: Vector3, aimed: number? }
+-- a rig: its Motor6D from Root and that joint's built C0; per level it turns about axis by range degrees (a hinge or a
+-- swivel: turns) or slides along axis by range studs; the level its C0 was last set for (nil: not yet set)
+type Rig = {
+	joint: Motor6D,
+	built: CFrame,
+	point: Vector3,
+	axis: Vector3,
+	range: number,
+	turns: boolean,
+	struts: { Strut },
+	level: number?,
+}
 
 export type Car = {
 	model: Model,
@@ -94,6 +110,7 @@ export type Car = {
 
 local MODULE = "SkyCarMotion"
 local ATTR, PART, CLASS, STATE = SkyCarNames.Attr, SkyCarNames.Part, SkyCarNames.Class, SkyCarNames.State
+local JOINT = SkyCarNames.Joint
 local OCCUPANT = "Occupant" -- the Seat property followed
 -- the car states that fly a path
 local FLIES: { [string]: boolean } = { [STATE.Flying] = true, [STATE.Returning] = true }
@@ -147,7 +164,21 @@ local function fadeOf(car: Car, name: string): Fade?
 	return { part = p, built = p.Transparency, light = light, bright = if light ~= nil then light.Brightness else 0 }
 end
 
--- the rig named name with its range in rangeAttr, or nil (warned) where the car lacks it or its attributes
+-- the Motor6D named for the rig or strut name in the car's joints, or nil (warned) where the car lacks it
+local function jointOf(car: Car, name: string): Motor6D?
+	local joints = car.model:FindFirstChild(JOINT.Folder)
+	local found = if joints ~= nil then joints:FindFirstChild(SkyCarNames.joint(name)) else nil
+	if found == nil or not found:IsA(CLASS.Motor6D) then
+		warnOnce(
+			car,
+			"has no " .. SkyCarNames.joint(name) .. " in its " .. JOINT.Folder .. "; " .. name .. " stays put"
+		)
+		return nil
+	end
+	return found :: Motor6D
+end
+
+-- the rig named name with its range in rangeAttr, or nil (warned) where the car lacks it, its attributes or its joint
 local function rigOf(car: Car, name: string, rangeAttr: string, turns: boolean): Rig?
 	local inst = car.model:FindFirstChild(name)
 	if inst == nil or not inst:IsA(CLASS.Model) then
@@ -162,20 +193,19 @@ local function rigOf(car: Car, name: string, rangeAttr: string, turns: boolean):
 		warnOnce(car, "has a " .. name .. " rig without its " .. wants .. "; it does not move")
 		return nil
 	end
-	local parts: { RigPart } = {}
-	for _, d in model:GetDescendants() do
-		if d:IsA(CLASS.BasePart) then
-			local part = d :: BasePart
-			table.insert(parts, { part = part, rel = car.root.CFrame:ToObjectSpace(part:GetPivot()) })
-		end
+	local joint = jointOf(car, name)
+	if joint == nil then
+		return nil
 	end
 	return {
-		parts = parts,
+		joint = joint,
+		built = joint.C0,
 		point = point,
 		axis = axis.Unit,
 		range = range,
 		turns = turns,
 		struts = {},
+		level = nil,
 	}
 end
 
@@ -192,8 +222,12 @@ local function readStruts(car: Car, door: Rig, names: { string })
 			)
 			continue
 		end
+		local joint = jointOf(car, name)
+		if joint == nil then
+			continue
+		end
 		local part = inst :: BasePart
-		table.insert(door.struts, { part = part, from = from, to = to, built = part.Size, rel = CFrame.identity })
+		table.insert(door.struts, { part = part, joint = joint, from = from, to = to, built = part.Size })
 	end
 end
 
@@ -382,12 +416,6 @@ local STILL = 1e-4
 -- a strut steeper than this (its direction's up part) takes the X axis, not up, to fix its turn about its length
 local STEEP = 0.99
 
-local function place(inst: PVInstance, cf: CFrame)
-	if not inst:GetPivot():FuzzyEq(cf, STILL) then
-		inst:PivotTo(cf)
-	end
-end
-
 local function setFade(fade: Fade, level: number)
 	local t = 1 - level * (1 - fade.built)
 	if math.abs(fade.part.Transparency - t) > STILL then
@@ -399,21 +427,20 @@ local function setFade(fade: Fade, level: number)
 	end
 end
 
--- a rig's parts at level, cf being Root's pose this frame
-local function placeRig(rig: Rig, cf: CFrame, level: number)
-	local move = if rig.turns
-		then CFrame.new(rig.point) * CFrame.fromAxisAngle(rig.axis, math.rad(level * rig.range)) * CFrame.new(
-			-rig.point
-		)
-		else CFrame.new(rig.axis * (level * rig.range))
-	local at = cf * move
-	for _, p in rig.parts do
-		place(p.part, at * p.rel)
+-- a rig's joint at level: its built C0 turned about its axis or slid along it, set when the level changed
+local function placeRig(rig: Rig, level: number)
+	if rig.level == level then
+		return
 	end
+	rig.level = level
+	local move = if rig.turns
+		then CFrame.fromAxisAngle(rig.axis, math.rad(level * rig.range))
+		else CFrame.new(rig.axis * (level * rig.range))
+	rig.joint.C0 = rig.built * move
 end
 
--- a strut's pose relative to Root with its door at level: from its fixed end to its door end turned with the door,
--- its length along X; its Size follows the length
+-- a strut's joint C0 (its pose relative to Root) with its door at level: from its fixed end to its door end turned with
+-- the door, its length along X; its Size follows the length
 local function aim(strut: Strut, door: Rig, level: number)
 	local f, t, p, a = strut.from, strut.to, door.point, door.axis
 	local tx, ty, tz = SkyCarRig.turn(p.X, p.Y, p.Z, a.X, a.Y, a.Z, level * door.range, t.X, t.Y, t.Z)
@@ -421,7 +448,7 @@ local function aim(strut: Strut, door: Rig, level: number)
 	local along = Vector3.new(ux, uy, uz)
 	local ref = if math.abs(uy) < STEEP then Vector3.yAxis else Vector3.xAxis
 	local side = along:Cross(ref).Unit
-	strut.rel = CFrame.fromMatrix(Vector3.new(cx, cy, cz), along, side:Cross(along), side)
+	strut.joint.C0 = CFrame.fromMatrix(Vector3.new(cx, cy, cz), along, side:Cross(along), side)
 	strut.aimed = level
 	local size = Vector3.new(length, strut.built.Y, strut.built.Z)
 	if not strut.part.Size:FuzzyEq(size, STILL) then
@@ -429,13 +456,12 @@ local function aim(strut: Strut, door: Rig, level: number)
 	end
 end
 
--- a door's struts at level, cf being Root's pose this frame: aimed again only when the level moved since
-local function placeStruts(door: Rig, cf: CFrame, level: number)
+-- a door's struts at level: aimed again only when the level moved since
+local function placeStruts(door: Rig, level: number)
 	for _, strut in door.struts do
 		if strut.aimed ~= level then
 			aim(strut, door, level)
 		end
-		place(strut.part, cf * strut.rel)
 	end
 end
 
@@ -469,7 +495,7 @@ local function restPose(car: Car): CFrame
 	return CFrame.lookAt(at, at + flat)
 end
 
-local function applyParts(car: Car, cf: CFrame)
+local function applyParts(car: Car)
 	local levels = car.levels
 	for i, fades in car.belts do
 		for _, fade in fades do
@@ -477,14 +503,14 @@ local function applyParts(car: Car, cf: CFrame)
 		end
 	end
 	for _, door in car.doors do
-		placeRig(door, cf, levels.doorOpen)
-		placeStruts(door, cf, levels.doorOpen)
+		placeRig(door, levels.doorOpen)
+		placeStruts(door, levels.doorOpen)
 	end
 	for _, leg in car.legs do
-		placeRig(leg, cf, levels.legsUp)
+		placeRig(leg, levels.legsUp)
 	end
 	for i, pod in car.pods do
-		placeRig(pod, cf, levels.swivels[i])
+		placeRig(pod, levels.swivels[i])
 	end
 	for _, glow in car.podGlows do
 		setFade(glow, levels.glow)
@@ -527,9 +553,12 @@ function SkyCarMotion.step(car: Car, now: number)
 	SkyCarPose.step(car.levels, look, car.cfg)
 	local cf = if flight ~= nil then flight else restPose(car)
 	car.cframe = cf
-	-- the model's pivot is Root's CFrame with Root's pivot offset
-	place(car.model, cf * car.root.PivotOffset)
-	applyParts(car, cf)
+	-- the one part written: the assembly follows Root
+	local root = car.root
+	if not root.CFrame:FuzzyEq(cf, STILL) then
+		root.CFrame = cf
+	end
+	applyParts(car)
 	updatePad(car)
 end
 
@@ -543,6 +572,11 @@ end
 
 function SkyCarMotion.destroy(car: Car)
 	car.clean()
+	for _, list in { car.doors, car.legs, car.pods } do
+		for _, rig in list do
+			rig.joint.C0 = rig.built
+		end
+	end
 	local pad = car.pad
 	if pad ~= nil then
 		SkyCarPadLights.set(car.lights, pad, 0)
