@@ -66,6 +66,10 @@ local MOTION = {
 	SkyCarPadLights = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarPadLights.luau",
 	SkyCarPath = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarPath.luau",
 	SkyCarPose = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarPose.luau",
+	SkyCarFlight = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarFlight.luau",
+	SkyCarFlown = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarFlown.luau",
+	SkyCarProbe = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarProbe.luau",
+	SkyCarSteer = "../services/ReplicatedStorage/DalbitSkyCar/SkyCarSteer.luau",
 }
 local SCOPE_KEY = "../services/ReplicatedStorage/DalbitShared/Scope.luau"
 -- the recipes' counts (brief 68 item 76: the accepted Lens car)
