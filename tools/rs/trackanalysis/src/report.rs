@@ -1,5 +1,4 @@
-//! The comparison report against Kit.ClubLife.Tempo and the cue maps (track_analysis.py `derived_events`,
-//! `fold_label`, `report`), and the optional gap-bin line.
+//! The comparison report against Kit.ClubLife.Tempo and the cue maps, and the optional gap-bin line.
 
 use crate::analyse::Analysis;
 use crate::consts::{CUE_BREAK, CUE_DROP, LABEL_DROP, MATCH_WINDOW, SECONDS};
@@ -7,7 +6,7 @@ use crate::error::{Result, err};
 use crate::inputs::KitValues;
 use crate::py::{self, fixed};
 
-/// The tempo folds the report names, in the order a tie keeps (track_analysis.py:1021).
+/// The tempo folds the report names, in the order a tie keeps.
 const FOLDS: [(&str, f64); 3] = [("half", 0.5), ("same", 1.0), ("double", 2.0)];
 /// Percent of a share.
 const PERCENT: f64 = 100.0;

@@ -1,7 +1,7 @@
 """The loudness logger's receiver: writes each POST's body to <out_dir>/<file name in the URL path>.
 
-Run on this machine before the relay starts (docs/ops/adding-music.md, "Log it"); register_songs.py
-(docs/detail-notes/show-control/tools/) runs it for the registration path:
+Run on this machine before the relay starts (docs/ops/adding-music.md, "Log it"); the Rust registersongs tool
+(tools/rs/registersongs) runs it for the registration path:
     python3 -I docs/detail-notes/eclipse-cues/tools/recv.py <out_dir> [port] [--until NAME]
 Input: POSTs from log_relay.server.luau (one per batch of rows, one at a time, the URL path being "<key>.csv", the
 batch's number in the SEQ_HEADER header). Output: one file per track in out_dir, whatever its columns

@@ -1,6 +1,6 @@
 --!strict
 -- TrackCodec: decodes the compact strings of the generated track analyses (Show/TrackData.luau, written by
--- docs/detail-notes/show-control/tools/track_analysis.py) once, at require time. A curve's values and a track's beat
+-- tools/rs/trackanalysis) once, at require time. A curve's values and a track's beat
 -- knots as Luau number literals would make TrackData several hundred kilobytes and too complex for the type checker,
 -- so the generator writes each as a string of base-64 digits in ALPHABET (a digit's value is its position, from 0),
 -- and these functions turn them back into arrays. The generator reads ALPHABET, LEVEL_DIGITS, TIME_DIGITS and

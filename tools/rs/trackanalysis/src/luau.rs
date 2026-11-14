@@ -1,6 +1,4 @@
-//! The Luau file: each analysis encoded with TrackCodec, laid out as StyLua lays it out, under the header
-//! (track_analysis.py `digits`, `encode_levels`, `encode_times`, `number`, `call`, `items`, `track_lines`, `HEADER`,
-//! `write_luau`).
+//! The Luau file: each analysis encoded with TrackCodec, laid out as StyLua lays it out, under the header.
 
 use std::path::Path;
 
@@ -11,25 +9,25 @@ use crate::error::{Result, err};
 use crate::inputs::{Codec, KitValues, field};
 use crate::py;
 
-/// The header, a Python format string (`{name}` fields, `{{` and `}}` for braces): track_analysis.py:893's HEADER,
-/// its command line's `python3 -I {command}` written `{command}` with the run named by [`HEADER_RUN`].
+/// The header, a format string (`{name}` fields, `{{` and `}}` for braces); its `{command}` field is the run named by
+/// [`HEADER_RUN`].
 ///
 /// [`HEADER_RUN`]: crate::config::HEADER_RUN
 const HEADER: &str = include_str!("header.luau.txt");
-/// The placeholder each track's revision is written as before its CRC is known (track_analysis.py:866).
+/// The placeholder each track's revision is written as before its CRC is known.
 const REVISION: &str = "REVISION";
-/// The Reason alias, written only when a track names a reason so the file has no unused local (track_analysis.py:995).
+/// The Reason alias, written only when a track names a reason so the file has no unused local.
 const REASON_LOCAL: &str = "local Reason = ShowNames.Reason\n";
 /// What every line that names a reason holds.
 const REASON_USE: &str = "Reason.";
-/// The places a file inside Show/ and one beside it give their module path and requires (track_analysis.py:992-993).
+/// The places a file inside Show/ and one beside it give their module path and requires.
 const SHOW_PLACE: &str = "Show.";
 const SHOW_PLACE_PATH: &str = "Show/";
 const SHOW_REQUIRES: &str = "./";
 const BESIDE_REQUIRES: &str = "./Show/";
 /// The Luau module extension.
 const LUAU_EXT: &str = ".luau";
-/// The decimals a written number keeps (track_analysis.py:836) and a first knot's (track_analysis.py:828).
+/// The decimals a written number keeps and a first knot's.
 const NUMBER_DIGITS: i32 = 3;
 const FIRST_KNOT_DIGITS: i32 = 5;
 

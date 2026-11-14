@@ -1,4 +1,4 @@
-//! One track's analysis from its rows (track_analysis.py `analyse`), at its output's hop and gap-fill span.
+//! One track's analysis from its rows, at its output's hop and gap-fill span.
 
 use crate::beats::{beat_agreement, beat_knots, grid_shapes, local_beats, tempo};
 use crate::config::Output;

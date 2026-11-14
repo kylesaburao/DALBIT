@@ -1,5 +1,5 @@
 //! The curves: measured levels per hop bin on the energy scale, the beat's pulse, the musical energy, the gap fill and
-//! the placeholders (track_analysis.py `binned`, `pulse_depth`, `drive_energy`, `filled`).
+//! the placeholders.
 
 use crate::consts::{DB, GRID, MIN_COVERAGE, PULSE_FLOOR, PULSE_HIGH, PULSE_LOW};
 use crate::error::Result;

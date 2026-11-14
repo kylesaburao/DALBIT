@@ -1,5 +1,4 @@
-//! Onset envelopes and the FFT (track_analysis.py `grid`, `onset`, `fft`, `autocorrelation`, `at`, `smoothed`,
-//! `band_lag`), with Python's arithmetic step for step.
+//! Onset envelopes and the FFT, and the band lag, with CPython's arithmetic step for step.
 
 use std::f64::consts::PI;
 

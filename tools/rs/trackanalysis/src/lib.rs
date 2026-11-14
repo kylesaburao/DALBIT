@@ -1,8 +1,7 @@
 //! `trackanalysis`: derives each show venue's track analysis from its band log and writes
 //! `studio/club/client/Show/TrackData.luau`, and with a second folder the hall's Dj zone tracks' into
 //! `studio/club/client/HallTrackData.luau`; on stdout, the comparison report against Kit.ClubLife.Tempo and the cue
-//! maps. `docs/detail-notes/show-control/tools/track_analysis.py` ported whole: at each output's hop (`config`) its
-//! outputs and report are the Python's byte for byte. Run from the repo root (the repo is the working folder's git top
+//! maps. Each output has its own hop and gap fill (`config`). Run from the repo root (the repo is the working folder's git top
 //! folder; `luau` on PATH):
 //!
 //! ```text
@@ -23,11 +22,11 @@
 //!   ShowNames' label, curve and reason names, TrackCodec's alphabet and widths, and the cue picker's step ratio
 //!   (`consts::STEP`).
 //!
-//! The method (track_analysis.py's docstring gives it in full), one module each: the log (`log`), onset envelopes and
+//! The method, one module each: the log (`log`), onset envelopes and
 //! the FFT (`envelope`), the beat and its drift (`beats`), bars, boundaries and labelled sections (`sections`), the
 //! curves on the absolute energy scale with the musical energy and the gap fill (`curves`), one track (`analyse`), the
-//! Luau file (`luau`) and the report (`report`). Python's arithmetic is kept step for step (`py`: its compensated
-//! `sum`, `pow`, `round`, `repr` and `%`-formatting), so the bits match.
+//! Luau file (`luau`) and the report (`report`). The arithmetic follows CPython's step for step (`py`: its compensated
+//! `sum`, `pow`, `round`, `repr` and `%`-formatting), so the written numbers are reproducible bit for bit.
 
 pub mod analyse;
 pub mod beats;

@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the track analyses' codec (studio/club/client/Show/TrackCodec.luau): levels, beat times and steps
--- decode to the values the generator (docs/detail-notes/show-control/tools/track_analysis.py) encodes, and a bad
+-- decode to the values the generator (tools/rs/trackanalysis) encodes, and a bad
 -- string errors instead of decoding to wrong data. Run from the repo root:
 --     luau studio/club/tests/show/trackcodec.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The strings are the

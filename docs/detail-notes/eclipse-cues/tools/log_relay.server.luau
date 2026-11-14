@@ -1,5 +1,5 @@
 -- The loudness and band logger's relay (docs/ops/adding-music.md, "Log it"). Run in TestPlace2 during Play with
--- execute_luau, datamodel Server, after recv.py is listening on this machine (register_songs.py starts it) and before
+-- execute_luau, datamodel Server, after recv.py is listening on this machine (the Rust registersongs tool starts it) and before
 -- log_tracks.client.luau; TestPlace2's Rojo worktree must be at the commit with the tracks' Kit entries
 -- (and ReplicatedStorage.DalbitClub.VenueLists). HTTP requests
 -- must be allowed in TestPlace2: the playtest that runs the band logger in TestPlace2 may set HttpService.HttpEnabled

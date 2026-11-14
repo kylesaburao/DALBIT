@@ -1,4 +1,4 @@
-//! Python's numeric and text semantics where the port's outputs depend on them bit for bit: CPython 3.12+'s `sum` of
+//! Python's numeric and text semantics where the outputs depend on them bit for bit: CPython 3.12+'s `sum` of
 //! floats (Neumaier's compensated sum), `x ** 2` (the C library's `pow`), two-argument `max` and `min` (the first wins
 //! a tie), `int(x)` and `round(x)` on a float, `repr` of a float, `%`-formatting of a float, `float(text)`,
 //! `str.strip`'s whitespace, a text file's universal newlines, `str.splitlines` and `zlib.crc32`.

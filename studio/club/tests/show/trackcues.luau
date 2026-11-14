@@ -401,7 +401,7 @@ local SUMMARY: CueParams = table.freeze({
 	peakMargin = 0.02,
 	-- Kit.ClubLife.CuePeaks
 	peakMax = 2,
-	-- pick.py's step ratio in dB over track_analysis.py's energy span
+	-- pick.py's step ratio in dB over trackanalysis's ENERGY_SPAN_DB
 	burstRise = 0.095,
 	-- pick.py's step window's far end
 	burstWindow = 2.6,

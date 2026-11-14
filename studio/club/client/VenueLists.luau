@@ -7,7 +7,7 @@
 -- set (playlists[Lists.Club]) and then its hard set (party[Lists.Hard], when it names one), in list order. A key
 -- already listed is not listed again, so a venue that repeats another's tracks adds only its own.
 -- Users: docs/detail-notes/eclipse-cues/tools/log_relay.server.luau (the logger's default keys),
--- docs/detail-notes/show-control/tools/track_analysis.py (through studio/club/tests/show/venuekeys.luau),
+-- tools/rs/trackanalysis (through studio/club/tests/show/venuekeys.luau),
 -- studio/club/tests/show/trackdata.luau and studio/club/tests/cues.luau.
 -- Test: studio/club/tests/show/venuelists.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueLists. Mirror of studio/club/client/VenueLists.luau.

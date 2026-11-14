@@ -1,5 +1,4 @@
-//! A band log: its rows `t,rms,peak,bass,mid,high,wall` read, deduplicated by text and sorted by t
-//! (track_analysis.py `load_log`, `shifted`, `coverage`).
+//! A band log: its rows `t,rms,peak,bass,mid,high,wall` read, deduplicated by text and sorted by t.
 
 use std::collections::HashSet;
 use std::fs;

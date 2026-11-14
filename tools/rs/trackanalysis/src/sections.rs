@@ -1,5 +1,4 @@
-//! Per-beat levels, the bar phase, boundaries, sections and their labels (track_analysis.py `mean_db`, `spans`,
-//! `mean_known`, `bar_phase`, `boundaries`, `energy_of`, `known_share`, `label_sections`, `sections_of`).
+//! Per-beat levels, the bar phase, boundaries, sections and their labels.
 
 use std::collections::HashSet;
 
@@ -173,7 +172,7 @@ fn label_sections(sections: &mut [Section]) -> Result<()> {
         .filter_map(|s| s.db)
         .fold(None, |m: Option<f64>, d| Some(m.map_or(d, |m| py::max2(m, d))))
     else {
-        // track_analysis.py stops here with a KeyError: a track no section of which has a level has no analysis
+        // a track no section of which has a level has no analysis
         return err("no section has a level");
     };
     let (step, high, low) = (step_db(), high_margin_db(), break_margin_db());

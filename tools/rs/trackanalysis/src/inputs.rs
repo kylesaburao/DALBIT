@@ -12,39 +12,39 @@ use crate::bundle;
 use crate::error::{Error, Result, err};
 use crate::py;
 
-/// ShowNames, whose constant tables give the label, curve and reason names (track_analysis.py:94).
+/// ShowNames, whose constant tables give the label, curve and reason names.
 pub const NAMES_PATH: &str = "studio/club/client/Show/ShowNames.luau";
-/// TrackCodec, whose alphabet and widths the encoding uses (track_analysis.py:95).
+/// TrackCodec, whose alphabet and widths the encoding uses.
 pub const CODEC_PATH: &str = "studio/club/client/Show/TrackCodec.luau";
-/// ShowNames' tables (track_analysis.py:1107-1109).
+/// ShowNames' tables.
 pub const SECTION_LABEL_TABLE: &str = "SECTION_LABEL";
 pub const REASON_TABLE: &str = "REASON";
 pub const CURVE_TABLE: &str = "CURVE";
 
-/// Kit's entry module, whose text the values are read from (track_analysis.py:93). They are read from the text, as
-/// track_analysis.py reads them: the `kit` crate's static reading marks all of Kit.ClubLife unknown (a loop in Kit
+/// Kit's entry module, whose text the values are read from. They are read from the text:
+/// the `kit` crate's static reading marks all of Kit.ClubLife unknown (a loop in Kit
 /// may change it), while each entry read here is a literal.
 const KIT_PATH: &str = "studio/build/Kit.luau";
 /// Kit.ClubLife.B2B.TempoRange, Kit.ClubLife.PhraseBeats, Kit.ClubLife.BarBeats and Kit.Detail.CLUB_QUIET, each the
-/// first match in Kit's text (track_analysis.py:191-196).
+/// first match in Kit's text.
 const TEMPO_RANGE_PATTERN: &str = r"\n\s*TempoRange = \{ ([\d.]+), ([\d.]+) \}";
 const PHRASE_BEATS_PATTERN: &str = r"\n\s*PhraseBeats = (\d+)";
 const BAR_BEATS_PATTERN: &str = r"\n\s*BarBeats = (\d+)";
 const CLUB_QUIET_PATTERN: &str = r"\n\s*CLUB_QUIET\s*=\s*([\d.]+)";
 /// Kit.ClubLife.Tempo's and Kit.ClubLife.Cues' blocks (from the opener to the next line that closes a table at the
-/// start of a line) and their entries (track_analysis.py:162-165, 198-199).
+/// start of a line) and their entries.
 const TEMPO_OPENER: &str = "Kit.ClubLife.Tempo = {";
 const CUES_OPENER: &str = "Kit.ClubLife.Cues = {";
 const BLOCK_END: &str = "\n}";
 const TEMPO_ENTRY_PATTERN: &str = r"\n\t(\w+) = ([\d.]+),";
 const CUE_ENTRY_PATTERN: &str = r#"\n\t(\w+) = "([^"]*)""#;
 
-/// TrackCodec's locals (track_analysis.py:214-217).
+/// TrackCodec's locals.
 const ALPHABET_PATTERN: &str = r#"\nlocal ALPHABET = "([^"]+)""#;
 const LEVEL_DIGITS_PATTERN: &str = r"\nlocal LEVEL_DIGITS = (\d+)";
 const TIME_DIGITS_PATTERN: &str = r"\nlocal TIME_DIGITS = (\d+)";
 const TIME_UNIT_PATTERN: &str = r"\nlocal TIME_UNIT = ([\de.-]+)";
-/// A ShowNames table entry, `Field = "value"` (track_analysis.py:208), and where a table's block ends.
+/// A ShowNames table entry, `Field = "value"`, and where a table's block ends.
 const NAME_PATTERN: &str = r#"(\w+) = "(\w+)""#;
 const NAMES_END: &str = "ShowNames.";
 

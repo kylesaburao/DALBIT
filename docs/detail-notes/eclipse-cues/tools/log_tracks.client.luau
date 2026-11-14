@@ -35,7 +35,7 @@
 -- track plus the loads and any re-logs. The output (get_console_output) prints per track "loaded <key> true TimeLength
 -- <s>" (cues.md's length), its "bins" line once it plays and "done <key> <reached> <wall> lost <n>" once its group's
 -- batches are answered. Last it posts the summary DONE_FILE, one "<key> <lost>" line per track it logged with its last
--- run's lost batches (-1 for a track that never loaded), which ends register_songs.py's wait, and prints "ALL DONE"
+-- run's lost batches (-1 for a track that never loaded), which ends the Rust registersongs tool's wait, and prints "ALL DONE"
 -- once the relay has answered it. Stop Play only after "ALL DONE": stopping earlier drops the relay's queued batches.
 local KEYS = {}
 local GROUP_SIZE = 3 -- tracks sampled at once (the user, 2026-11-02): ten at once overloaded Studio
@@ -67,7 +67,7 @@ local LISTED_ATTRIBUTE = "Listed"
 local ASSET_PREFIX = "Asset_"
 local VOLUME_PREFIX = "Volume_"
 local FILE_SUFFIX = ".csv" -- recv.py writes each post to the file its URL names
-local DONE_FILE = "ALL-DONE.txt" -- the run's summary, register_songs.py's DONE_FILE
+local DONE_FILE = "ALL-DONE.txt" -- the run's summary, the Rust registersongs tool's done file
 local NOT_LOADED = -1 -- the summary's lost count for a track that never loaded
 local FOLDER_NAME = "CueLog"
 -- Show/TrackData's place in ReplicatedStorage (its header), for the default keys

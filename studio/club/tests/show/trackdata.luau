@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the generated track analyses (studio/club/client/Show/TrackData.luau, written by
--- docs/detail-notes/show-control/tools/track_analysis.py): every key a show venue plays has one, BeatMap takes each, and
+-- tools/rs/trackanalysis): every key a show venue plays has one, BeatMap takes each, and
 -- each keeps the contract (ShowTypes.TrackAnalysis): beats strictly increasing from firstBeat, downbeats and phrases on
 -- whole bar and phrase steps, sections covering [firstBeat, last knot) without overlap, every energy in [0, 1] or nil
 -- with a reason, curves in [0, 1] with sorted gaps inside them, every absent curve's reason in missing, and each
@@ -33,7 +33,7 @@ local expected: { keys: { string }, barBeats: number, phraseBeats: number } = {
 	phraseBeats = Kit.ClubLife.PhraseBeats,
 }
 
--- track_analysis.py's report on the committed logs ("tempo: derived <BPM> BPM (mean over the knots ...)"), as it
+-- trackanalysis's report on the committed logs ("tempo: derived <BPM> BPM (mean over the knots ...)"), as it
 -- prints it (two decimals), per logged track: BeatMap.meanBpm must print the same
 local REPORTED_BPM: { [string]: string } = table.freeze({
 	MusicEclipse = "120.00",
