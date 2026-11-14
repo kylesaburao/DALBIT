@@ -11,7 +11,7 @@
 -- and a rooftop read from the street; the cruise and limits derivations; the low and stopped classification a
 -- passenger's HUD shares; and the deck's edge (item 68): a car that won't land on open deck, comes to rest on a rail,
 -- touches down with a leg over a slope or past the edge, doesn't ease toward open deck, overrides the pilot's stick,
--- or holds on after all its legs are over deck. Kit comes in as source text with the
+-- holds on after all its legs are over deck, or moves a resting car or a hands-off hover by itself. Kit comes in as source text with the
 -- stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_flight.luau \
 --       kit studio/npc/tests/kit.luau
@@ -502,6 +502,26 @@ test("two legs past the deck's edge hold, then touch down once all four are over
 	sense(t)
 	local down = descend(t)
 	check(down and t.car.pos.x + LEG_X < -LEG_X / 2, "Root past the edge: no ease onto the deck and touchdown")
+end)
+
+test("a car at rest with a leg on a slope stays put, and a hands-off hover by an edge never eases by itself", function()
+	-- set down where a leg stands on a slope (a summoned set-down takes any slope): no rise, no slide
+	local s = sim(0, 0)
+	s.surface = function(x: number, _z: number): (number, boolean)
+		return 0, x < LEG_X / 2
+	end
+	sense(s)
+	s.state.landed = true
+	run(s, 3)
+	check(math.abs(s.car.pos.y) < F.LandHeight and s.out.landed, "a resting car rose off its set-down spot")
+	check(math.abs(s.car.pos.x) < EPS, "a resting car slid by itself")
+	-- hovering hands off with two legs past the edge: the hold lifts it clear, but only DOWN starts the ease
+	local t = sim(F.HoldAbove, 0)
+	t.surface = edgeAt(LEG_X / 2)
+	sense(t)
+	run(t, 3)
+	check(not t.state.onto and math.abs(t.car.pos.x) < EPS, "a hands-off hover eased by itself")
+	check(not t.out.landed, "a hover with legs past the edge reads landed")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
