@@ -30,12 +30,14 @@
 -- Press times go through DeckMath.acceptPress and never before the deck's anchor. A LOAD onto an audible deck arms LOAD AGAIN
 -- TO REPLACE for Load.ReplaceSeconds (the Attr.Flag.LoadAgainUntil timestamp); the second press of the same track inside it
 -- loads. A BRAKE counts as a PAUSE below. Brake and Play are given DeckMath.brakeSeconds (the deck's brake length at its effective BPM);
--- KeyLock and BrakeLength (MixState.Settings) work on an empty deck. A PAUSE, a ScrubHold, or a CUE that stops a playing deck, of a deck the hall hears stamps core.pausedAt (the silence rule's
+-- KeyLock and BrakeLength (MixState.Settings) work on an empty deck. A PAUSE, a ScrubHold, or a CUE that stops a playing deck, of a deck the hall heard within
+-- the last Judge.HoldSeconds of song time (MixJudge.heardWithin, so a press between two hits counts) stamps core.pausedAt (the silence rule's
 -- Silence.PauseGraceSeconds, MixDecksWatch). A SYNC that finds no tempo stamps Attr.Flag.SyncRefusedAt and changes nothing. A refusal warns once per reason.
 -- Types are MixDecksTypes'.
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
 local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
+local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
 local MixState = require("../../ReplicatedStorage/DalbitMix/MixState")
 local Core = require("./MixDecksCore")
@@ -254,8 +256,8 @@ local function performTransport<P>(core: Core<P>, flat: Flat, now: number): bool
 			return true
 		end
 	end
-	-- a PAUSE, or a CUE that stops a playing deck, of a deck the hall hears is the DJ's own silence: the house fill waits
-	-- Silence.PauseGraceSeconds from it
+	-- a PAUSE, or a CUE that stops a playing deck, of a deck the hall heard within the last Judge.HoldSeconds of song time is the
+	-- DJ's own silence: the house fill waits Silence.PauseGraceSeconds from it
 	local silences = (
 		flat.verb == Verb.Pause
 		or flat.verb == Verb.Cue
@@ -263,7 +265,7 @@ local function performTransport<P>(core: Core<P>, flat: Flat, now: number): bool
 		or flat.verb == Verb.Brake
 	)
 		and deck.playing
-		and Core.levels(core, deckId, t).level > MixConfig.Silence.Audible
+		and MixJudge.heardWithin(deckId, core.state, Core.trackOf(core, deckId), t, MixConfig.Judge.HoldSeconds)
 	local moved, refusal = DeckMath.reanchor(deck, t, change)
 	if refusal ~= nil then
 		core.say("refusal:" .. refusal, MODULE .. "request refused: " .. refusal)

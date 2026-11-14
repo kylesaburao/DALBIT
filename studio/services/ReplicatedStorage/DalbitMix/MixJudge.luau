@@ -11,6 +11,9 @@
 --   MixJudge.levelsAt(id, state, info, t)                     -- { level, bass } of the state's deck `id` at server time t: deckLevels
 --       over info's curves at the deck's position (held at info.duration); with no analysis (info nil) a deck heard (playing, not
 --       previewing, loaded) reads UNANALYSED_LEVEL, else 0. The server's silence and LOAD rules and the DJ's client call this one rule
+--   MixJudge.heardWithin(id, state, info, t, seconds)          -- true when that deck read audible at t or at any rms knot of the
+--       `seconds` of song time before it (the curve's own hop), through its strip and crossfader at t: the pause grace's "the hall
+--       heard it", so a PAUSE between two hits of a sparse section is still the DJ's own silence
 --   MixJudge.new()                                              -- a fresh judge: { phase, onAir, ... }, mutated by step
 --   MixJudge.step(judge, sample)                                -- Sample = { time, decks = { [DeckId]: DeckInput } }: one look at
 --       both decks, every Judge.SampleSeconds. DeckInput = { track, pos (song seconds), bpm (effective), level, bass }. Returns an
@@ -169,6 +172,49 @@ function MixJudge.levelsAt(id: DeckId, state: MixState.MixState, info: TrackInfo
 	end
 	local curves = MixBeat.curvesAt(info.analysis, DeckMath.position(deck, t, info.duration))
 	return MixJudge.deckLevels(id, deck, curves, state.channels[id], state.crossfader)
+end
+
+-- Whether the state's deck `id` read audible (isAudible) at any point of the `seconds` of song time up to its position at server
+-- time t: levelsAt at t, then deckLevel at the window's start and at every knot of the rms curve (its own hop) inside the window,
+-- through the deck's strip and crossfader as they are at t. The rms curve is linear between knots, so a hit between two quiet
+-- knots is read at its knot whatever the curve's spacing. A window reaching back past the curve's start begins there; with no
+-- analysis the deck reads as levelsAt has it.
+function MixJudge.heardWithin(
+	id: DeckId,
+	state: MixState.MixState,
+	info: TrackInfo?,
+	t: number,
+	seconds: number
+): boolean
+	if MixJudge.isAudible(MixJudge.levelsAt(id, state, info, t).level) then
+		return true
+	end
+	if info == nil then
+		return false
+	end
+	local track = info.analysis
+	local rms = track.curves.rms
+	if rms == nil or rms.hop <= 0 or #rms.values == 0 then
+		return false
+	end
+	local deck, channel = state.decks[id], state.channels[id]
+	local pos = DeckMath.position(deck, t, info.duration)
+	local from = math.max(pos - seconds, rms.start)
+	local function heardAt(songTime: number): boolean
+		local curves = MixBeat.curvesAt(track, songTime)
+		return MixJudge.isAudible(MixJudge.deckLevel(id, deck, curves, channel, state.crossfader))
+	end
+	if heardAt(from) then
+		return true
+	end
+	local first = math.max(math.ceil((from - rms.start) / rms.hop), 0)
+	local last = math.min(math.floor((pos - rms.start) / rms.hop), #rms.values - 1)
+	for knot = first, last do
+		if heardAt(rms.start + knot * rms.hop) then
+			return true
+		end
+	end
+	return false
 end
 
 function MixJudge.new(): Judge
