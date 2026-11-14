@@ -1226,6 +1226,9 @@ test("nothing empty is drawn: the chat window and key row are regions with no su
 	end
 	expect(MixPanelPieces.surface(Element.Panel, Kind.Container) == MixPanelPieces.Surface.Panel, "the panel")
 	for _, id in Deck.Ids do
+		-- the LOAD list is the board's glass (fill 0.15, edge 0.7), not the opaque plate's near-white edge
+		local list = MixPanelNames.deck(id, DeckPart.TrackList)
+		expect(MixPanelPieces.surface(list, Kind.Overlay) == MixPanelPieces.Surface.Panel, `{list} is not glass`)
 		local lane = MixPanelNames.deck(id, DeckPart.Lane)
 		expect(MixPanelPieces.surface(lane, Kind.Graphic) == MixPanelPieces.Surface.Well, `{lane} is not a well`)
 		local over = MixPanelNames.deck(id, DeckPart.Overview)
