@@ -272,6 +272,13 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     document any issues for follow up"): the MOONLIGHT turn (the car, the HUD and both bays) starts as soon as its
     package lands, with no second ask. An issue that doesn't stop the turn's gates is written down as a follow-up item
     here and the turn carries on.
+90. **The turn's Play is a one-minute error check** (the user, 2026-11-13: "what does the smoke play entail? I thought I
+    said defer play tests for next session"; answer "One-minute error check"): after the swap, Play starts on MOONLIGHT,
+    the Server and Client consoles are read for script errors, and Play stops; no checklist or captures. Deferred to
+    the next session's Play: the car (both bays built with a car on each Home pad; BOARDING with RIDE TO + E and RIDE
+    NOW's cap at desktop and phone; one flight landing LANDED with prompts back; the gate walk), two tower feet for
+    brief 64 item 37, and brief 61's DJ checks (JOIN and TAKE from HANMADANG's platform, OPEN DECKS, the DECKS icon,
+    whether a TAKE button draws when called up, ConsoleDeck's reach from the stage edge).
 
 ## Next
 
