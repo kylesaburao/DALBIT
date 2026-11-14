@@ -23,8 +23,8 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
-local ROW_GAP, CHIP_ROW = 8, 36 -- the tests' own RowGap and one-row height: only the stacking arithmetic matters
-local FIRST, GAP = 120, TopStackRules.gap(ROW_GAP, 1) -- a Top column start, the tests' own
+local T: TopStackRules.Spacing = { ScreenMargin = 16, ChipHeight = 36, RowGap = 8 }
+local FIRST, GAP = TopStackRules.firstTop(T, 1), TopStackRules.gap(T, 1)
 local COLUMN = TopStackRules.Column
 local LEFT_FIRST = 200 -- a Left column start under some chat window (LeftStackRules.firstTop, tested in left_stack.luau)
 local FIRSTS = { [COLUMN.Top] = FIRST, [COLUMN.Left] = LEFT_FIRST }
@@ -196,11 +196,23 @@ test("under: each column's shown messages stack flush under its lowest shown con
 	end)
 end)
 
-test("gap: the row gap is RowGap at the HUD scale", function()
-	for _, s in { 0.7, 1, 1.4 } do
-		expect(TopStackRules.gap(ROW_GAP, s) == ROW_GAP * s, "gap")
+test(
+	"first: the first shown row is under the toast band (ScreenMargin, a chip row, a RowGap), at any HUD scale",
+	function()
+		for _, s in { 0.7, 1, 1.4 } do
+			local first = TopStackRules.firstTop(T, s)
+			expect(first == (T.ScreenMargin + T.ChipHeight + T.RowGap) * s, "band")
+			expect(TopStackRules.gap(T, s) == T.RowGap * s, "gap")
+			local tops = TopStackRules.tops(
+				{ Goals = { visible = true, width = 10, height = 10 } },
+				{ [COLUMN.Top] = first },
+				TopStackRules.gap(T, s)
+			)
+			expect(tops.Goals == first, "the one shown row starts at the first top")
+			expect(first >= (T.ScreenMargin + T.ChipHeight) * s, "clear of the toast row")
+		end
 	end
-end)
+)
 
 test(
 	"block: the shown Top rows as one block, as wide as the widest and as tall as all stacked; nil with none",
@@ -249,7 +261,7 @@ end)
 test(
 	"goal: the work goal appearing, completing or clearing under a one-row ON SHIFT pill moves no control (item 155)",
 	function()
-		local pill = CHIP_ROW + 2 * ROW_GAP -- one ChipHeight row inside its RowGap inset: the pill's height never changes
+		local pill = T.ChipHeight + 2 * T.RowGap -- one ChipHeight row inside its RowGap inset: the pill's height never changes
 		-- none, appearing, completing, cleared (a nil hole ends ipairs, so the steps are counted)
 		local goals: { string? } = { nil, "SERVE 3 TABLES 0 OF 3", "SERVE 3 TABLES 3 OF 3", nil }
 		local steps = 4

@@ -6,7 +6,8 @@
 -- slot with its row; the row's top is worked out by TopStackRules in its slot's column (the controls from the shown controls
 -- above them, so a passing message never moves one; the messages under the controls). The Top column is one block, which
 -- TopStack claims in HudToastStack.shared() (HudToastStack.Name.Status: as wide as the widest shown row, as tall as the rows
--- stacked, the lowest of the top stack, so it never overlaps the staff banner, the pilot's pill or the MOON toast); its rows
+-- stacked, the lowest of the top stack: it stands at TopStackRules.firstTop under the band the staff banner, the pilot's pill
+-- and the MOON toast take, and below them only when they need more; it never overlaps them); its rows
 -- stand from the box the stack gives it, and wait hidden in their holders while the stack has no room for it. The tops are re-worked when any claimed row's
 -- Visible or AbsoluteSize changes, or the chat's boxes or the window's Enabled do, or GuiService's TopbarInset does, and once
 -- CHAT_SETTLE_SECONDS after the client starts (the chat lays itself out after the HUD). The Top column starts at
@@ -76,6 +77,15 @@ local chatWatched: ChatWindowConfiguration? = nil -- the chat window whose chang
 local chatConnections: { RBXScriptConnection } = {} -- its watch, ended when it leaves TextChatService
 local barWatched: ChatInputBarConfiguration? = nil -- the chat's input bar whose changes restack
 local barConnections: { RBXScriptConnection } = {} -- its watch, ended when it leaves TextChatService
+
+local function spacing(): TopStackRules.Spacing
+	local N = HudLook.Name
+	return {
+		ScreenMargin = HudLook.number(N.ScreenMargin),
+		ChipHeight = HudLook.number(N.ChipHeight),
+		RowGap = HudLook.number(N.RowGap),
+	}
+end
 
 local statusClaim = HudToastStack.shared().claim(HudToastStack.Name.Status, { w = 0, h = 0 })
 local statusBox: HudToastStack.Rect? = nil -- the stack's box for the Top column's block; nil: hidden or no room
@@ -199,7 +209,7 @@ local function restack()
 		local size = claim.row.AbsoluteSize
 		rows[slot] = { visible = claim.row.Visible, width = size.X, height = size.Y }
 	end
-	local gap = TopStackRules.gap(HudLook.number(HudLook.Name.RowGap), s)
+	local gap = TopStackRules.gap(spacing(), s)
 	-- the Top column's block in the stack: its rows stand from the box it gets
 	local block = if hidden then nil else TopStackRules.block(rows, gap)
 	statusWanted = block ~= nil

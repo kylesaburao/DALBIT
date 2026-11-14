@@ -7,15 +7,18 @@
 -- The order, top of the stack first (Order, a claim's HudRegions priority): Readout (only pinned: a pill its owner places),
 -- Banner (the staff banner), Pilot (the pilot's TOO HIGH and TURN BACK pill), Toast (MoonToast), Status (TopStack's block
 -- of the status pills: ON SHIFT, the work line, FIRST NIGHT; one box as wide as the widest pill and as tall as the pills
--- stacked), all HudRegions' TopStack region. The status block is the lowest, so no passing message hides under a status
--- pill and it hides first when no room is left. A lower one slides down under the higher ones, or hides when no room is left. Boxes are screen px from the
+-- stacked), the others all HudRegions' TopStack region. The status block is the lowest and stands at the band's bottom (the
+-- `band` the glue gives: the y under the band the passing messages take), never higher, so it does not move while they stay
+-- inside the band; when they reach lower it stands a RowGap (at least TargetSpacing) under the lowest of them, and it hides
+-- when that leaves it outside the area, so no passing message hides under a status pill. Only Status is placed by this
+-- module; the others are HudRegions' solve. A lower one slides down under the higher ones, or hides when no room is left. Boxes are screen px from the
 -- screen's top left (HudRegions.Rect); the caller turns one into its own coordinates.
 --   HudToastStack.Name                       the claim names: Readout, Banner, Pilot, Toast, Status
 --   HudToastStack.Order                      each name's priority
 --   HudToastStack.new() -> Stack             an empty stack
 --   HudToastStack.shared() -> Stack          the client's one stack
---   stack.setScreen(screen, spacing)         the screen and Kit.Display's spacing (HudRegions'), set by the glue; boxes
---                                            are solved from the first call
+--   stack.setScreen(screen, spacing, band)   the screen, Kit.Display's spacing (HudRegions') and the band's bottom (screen y
+--                                            px), set by the glue; boxes are solved from the first call
 --   stack.claim(name, size) -> Handle        a claim by name (one per name; a second returns the first's handle)
 --   handle.show(size, at)                    shown (or resized); `at` pins the box to a rect its owner placed
 --   handle.hide()                            hidden
@@ -35,7 +38,7 @@ export type Handle = {
 	onBox: (fn: (box: Rect?) -> ()) -> () -> (),
 }
 export type Stack = {
-	setScreen: (screen: HudRegions.Screen, spacing: HudRegions.Spacing) -> (),
+	setScreen: (screen: HudRegions.Screen, spacing: HudRegions.Spacing, band: number) -> (),
 	claim: (name: string, size: Size) -> Handle,
 }
 
@@ -76,11 +79,35 @@ local function same(a: Rect?, b: Rect?): boolean
 	return a.x == b.x and a.y == b.y and a.w == b.w and a.h == b.h
 end
 
+-- the status block's box: centred, at the band's bottom or a gap under the lowest placed box of the rest if that is lower;
+-- nil when that is outside the area (its top may stand in the margin, as the band's bottom does)
+local function statusBox(
+	screen: HudRegions.Screen,
+	spacing: HudRegions.Spacing,
+	band: number,
+	boxes: { [string]: Rect },
+	size: Size
+): Rect?
+	local area = HudRegions.area(screen, spacing)
+	local gap = math.max(spacing.RowGap * screen.scale, spacing.TargetSpacing)
+	local top = band
+	for _, box in boxes do
+		top = math.max(top, box.y + box.h + gap)
+	end
+	local rect: Rect = { x = area.x + (area.w - size.w) / 2, y = top, w = size.w, h = size.h }
+	-- the band's bottom may stand above the area's top margin: the block keeps its place there, and must fit below and aside
+	local reach = math.min(area.y, band)
+	return if HudRegions.inside(rect, { x = area.x, y = reach, w = area.w, h = area.h + area.y - reach })
+		then rect
+		else nil
+end
+
 function HudToastStack.new(): Stack
 	local entries: { [string]: Entry } = {}
 	local handles: { [string]: Handle } = {}
 	local screen: HudRegions.Screen? = nil
 	local spacing: HudRegions.Spacing? = nil
+	local band = 0 -- the status block's least top, screen y px
 
 	local function resolve()
 		if screen == nil or spacing == nil then
@@ -88,9 +115,19 @@ function HudToastStack.new(): Stack
 		end
 		local claims: { [string]: HudRegions.Claim } = {}
 		for name, e in entries do
-			claims[name] = { region = REGION, size = e.size, priority = ORDER[name], visible = e.visible, at = e.at }
+			if name ~= NAME.Status then
+				claims[name] =
+					{ region = REGION, size = e.size, priority = ORDER[name], visible = e.visible, at = e.at }
+			end
 		end
 		local boxes = HudRegions.solve(screen, claims, spacing)
+		local status = entries[NAME.Status]
+		if status ~= nil then
+			local box = if status.visible then statusBox(screen, spacing, band, boxes, status.size) else nil
+			if box ~= nil then
+				boxes[NAME.Status] = box
+			end
+		end
 		for name, e in entries do
 			local box = boxes[name]
 			if not same(box, e.box) then
@@ -104,8 +141,8 @@ function HudToastStack.new(): Stack
 
 	local stack = {} :: Stack
 
-	function stack.setScreen(s: HudRegions.Screen, sp: HudRegions.Spacing)
-		screen, spacing = s, sp
+	function stack.setScreen(s: HudRegions.Screen, sp: HudRegions.Spacing, b: number)
+		screen, spacing, band = s, sp, b
 		resolve()
 	end
 
