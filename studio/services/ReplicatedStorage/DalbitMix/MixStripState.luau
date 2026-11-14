@@ -7,6 +7,7 @@
 -- Phase.RingAt beats out and frozen while the deck is paused.
 --   MixStripState.lane(input) -> Lane          input: { loaded, audible, onAir, looping }; audible is the deck playing or
 --                                              winding down (DeckMath.audible), onAir the air rule (MixAirRule.onAir)
+--   MixStripState.headShown(lane) -> boolean   the playhead shows unless the lane is empty (the EMPTY plate's predicate)
 --   MixStripState.count(grid, pos, audible) -> Count   grid nil: no track
 --   MixStripState.Ring, MixStripState.RingRole   the ring names and the Kit.Display ring role each is drawn in
 -- Types: LaneInput, Lane, Count, Ring. Tested by tests/mix_strip_state.luau.
@@ -39,6 +40,10 @@ function MixStripState.lane(input: LaneInput): Lane
 		looping = input.looping,
 		ring = if input.onAir then Ring.Air else Ring.Mix,
 	}
+end
+
+function MixStripState.headShown(lane: Lane): boolean
+	return not lane.empty
 end
 
 function MixStripState.count(grid: MixBeat.Grid?, pos: number, audible: boolean): Count

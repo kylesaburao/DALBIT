@@ -13,7 +13,7 @@
 --                                    panel's scale (a change redraws the lines)
 --   MixWaveLane.load(lane, track, duration)   a track's waveform and lines, or none (nil): the lane is then empty; the bar pool
 --                                    grows (never shrinks) to the widest window at the track's own hop
---   MixWaveLane.show(lane, state)             the ring, the paused fade and whether the strip shows, for a MixStripState.Lane
+--   MixWaveLane.show(lane, state)             the ring, the paused fade and whether the strip and the playhead (with deck B's bridge) show, for a MixStripState.Lane
 --   MixWaveLane.scroll(lane, pos, speed)      the strip to the deck's position at the axis speed (MixStripAxis); bars and lines
 --                                    are drawn as they enter the window, none is written while the window holds
 --   MixWaveLane.marks(lane, deck, duration)   the loop, cue and hot cue marks
@@ -54,7 +54,8 @@ export type Lane = {
 	fade: Tween?, -- the fade in flight
 	bars: Frame, -- the waveform and the beat, bar and phrase lines, as wide as the track is long on the axis
 	scrolling: Frame, -- the marks, the same width
-	bridge: Frame?, -- deck B's: the playhead's line across the seam and both rings
+	head: Frame, -- the playhead's line, hidden while the lane is empty
+	bridge: Frame?, -- deck B's: the playhead's line across the seam and both rings, hidden with the playhead
 	ring: UIStroke,
 	outerBottom: boolean,
 	make: Make,
@@ -137,7 +138,7 @@ local function linePool(parent: Frame, count: number, width: number, colour: Col
 	return pool
 end
 
-local function playhead(clip: Frame, led: Color3, created: { Instance })
+local function playhead(clip: Frame, led: Color3, created: { Instance }): Frame
 	local head = newFrame(clip, led, OPAQUE)
 	head.AnchorPoint = Vector2.new(HALF, 0)
 	head.Position = UDim2.fromScale(Wave.PlayheadShare, 0)
@@ -149,6 +150,7 @@ local function playhead(clip: Frame, led: Color3, created: { Instance })
 	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	outline.Parent = head
 	table.insert(created, head)
+	return head
 end
 
 -- Deck B's bridge: the playhead's line over the ring and seam above the lane and its own top ring, at the playhead's x, haloed
@@ -186,6 +188,7 @@ function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 	table.insert(make.created, bars)
 	table.insert(make.created, scrolling)
 	local seamAnchor = if outerBottom then 0 else FULL
+	local head = playhead(clip, make.led, make.created)
 	local lane: Lane = {
 		frame = frame,
 		clip = clip,
@@ -193,6 +196,7 @@ function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 		fade = nil,
 		bars = bars,
 		scrolling = scrolling,
+		head = head,
 		bridge = nil,
 		ring = ring,
 		outerBottom = outerBottom,
@@ -221,7 +225,6 @@ function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 		phraseLast = 0,
 		pool = 0, -- the bins each segment pool holds: grown by load to the track's hop (MixStripAxis.poolBins)
 	}
-	playhead(clip, make.led, make.created)
 	if outerBottom then
 		lane.bridge = seamBridge(frame, make)
 	end
@@ -449,6 +452,11 @@ function MixWaveLane.show(lane: Lane, state: MixStripState.Lane)
 	fadeTo(lane, if state.paused then 1 - MixStripConfig.Line.PausedFade else OPAQUE)
 	setVisible(lane.bars, not state.empty)
 	setVisible(lane.scrolling, not state.empty)
+	local headShown = MixStripState.headShown(state)
+	setVisible(lane.head, headShown)
+	if lane.bridge ~= nil then
+		setVisible(lane.bridge, headShown)
+	end
 end
 
 function MixWaveLane.marks(lane: Lane, deck: MixWaveRules.MarkDeck?, duration: number)
