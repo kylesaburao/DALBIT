@@ -34,6 +34,8 @@ distance through walls. Only `SkyCycle` (studio/sky/client) writes Lighting.
    pitch black now, and it compounds worse at night. Just lighten it up a bit"; answer "A bit lighter"): the Stadium
    entry keeps a quarter of the ambient (LiftHall's 0.25) with no exposure drop; no Play ("simple task with no
    playtest required, just get it in").
+8. **Lighter again** (the user, 2026-11-13: "Raise the lighting in the stadium again"): the Stadium entry keeps 0.4 of
+   the ambient and half the sky's diffuse light (EnvironmentDiffuseScale 0.5), still with no exposure drop.
 
 ## Build state (b3, 2026-11-11)
 
