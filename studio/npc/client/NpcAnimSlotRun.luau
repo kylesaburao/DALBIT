@@ -6,8 +6,10 @@
 -- the place, a table with the same members offline.
 --   NpcAnimSlotRun.new(deps, shots) -> Run  -- a slot that plays nothing; shots: the Shot slot, whose one-shots go on
 --                                           -- when the next starts (the others' previous track stops at the new fade)
---   NpcAnimSlotRun.set(run, rec?)           -- the slot's attribute changed: rec (decoded) waits to start; nil stops
---                                           -- the slot's track at the last record's fade (deps.fade without one)
+--   NpcAnimSlotRun.set(run, rec?)           -- the slot's attribute changed: rec (decoded) waits to start, in place of
+--                                           -- the one waiting (the Shot slot's queue behind it, so no one-shot is
+--                                           -- lost to the next); nil drops the waiting ones and stops the slot's track
+--                                           -- at the last record's fade (deps.fade without one)
 --   NpcAnimSlotRun.step(run, now)           -- each frame: starts a waiting record once it is due, places a started
 --                                           -- track once its Length has loaded, and keeps its speed
 --   NpcAnimSlotRun.live(run) -> boolean     -- whether the slot plays a record now: a looped one until stopped, a
@@ -19,12 +21,16 @@
 -- the caller) is set up (deps.setup: looped and priority), plays at its fade and weight (1 when nil) and is placed at
 -- NpcAnimPlace.at once its Length reads above 0 (a looped one's at once, its place when it loads). A looped track whose id
 -- is the playing one goes on and is placed afresh (a republish on a new key or rate); a one-shot replays. A Music
--- record is placed again when the song heard changes to its track (a listener reaching the new song, a seek).
+-- record is placed again when the song heard changes to its track (a listener reaching the new song). Any record is
+-- placed again when its clock jumps: it moved by more than deps.jump from what the frame's real seconds (now.dt, times
+-- the heard speed for a Music record) would move it (this client taking or leaving a deck shifts ListenerClock by the
+-- listener buffer; a seek moves the song), except while the song is paused.
 -- Speed: a Music record at rate x the heard speed (song seconds per real second; its rate is track seconds per song
 -- second), a Server one at rate. deps.lock, when given, may take a playing Music record's speed instead (the beat lock,
 -- NpcAnimLock: it returns true when it set the speed). A speed is written only when it changes.
--- Now: server (ListenerClock.now(): a Server record's clock) and heard (the body's venue's music on this client,
--- NpcAnimLock.Heard: its key, its song seconds on this client's clock and its speed; nil when none is heard).
+-- Now: server (ListenerClock.now(): a Server record's clock), dt (real seconds since the last step) and heard (the
+-- body's venue's music on this client, NpcAnimLock.Heard: its key, its song seconds on this client's clock and its
+-- speed; nil when none is heard).
 -- ModuleScript at ReplicatedStorage.DalbitNpcs.NpcAnimSlotRun. Tested by studio/npc/tests/npcanimrun.luau.
 local NpcAnimLock = require("./NpcAnimLock")
 
@@ -46,7 +52,7 @@ export type Rec = {
 
 type Heard = NpcAnimLock.Heard
 
-export type Now = { server: number, heard: Heard? }
+export type Now = { server: number, dt: number, heard: Heard? }
 
 export type Deps = {
 	-- NpcAnimPlace's startsIn and at
@@ -57,6 +63,7 @@ export type Deps = {
 	setup: (track: AnimationTrack, rec: Rec) -> (), -- Looped and Priority from rec
 	lock: ((track: AnimationTrack, rec: Rec, heard: Heard?) -> boolean)?,
 	fade: number, -- a stop's fade when the record names none (Kit.Npc.Fade)
+	jump: number, -- seconds a clock may stray from the frame's real seconds before the track is placed again
 }
 
 export type Run = {
@@ -66,13 +73,23 @@ export type Run = {
 	track: AnimationTrack?,
 	placed: boolean,
 	key: string?,
-	pending: Rec?,
+	last: number?, -- the playing record's clock at the last step
+	waiting: { Rec }, -- the records waiting to start, oldest first (one at most but on the Shot slot)
 }
 
 local WEIGHT = 1 -- a record's weight when it names none (AnimationTrack.Play's own default)
 
 function NpcAnimSlotRun.new(deps: Deps, shots: boolean): Run
-	return { deps = deps, shots = shots, rec = nil, track = nil, placed = false, key = nil, pending = nil }
+	return {
+		deps = deps,
+		shots = shots,
+		rec = nil,
+		track = nil,
+		placed = false,
+		key = nil,
+		last = nil,
+		waiting = {},
+	}
 end
 
 local function fadeOf(run: Run, rec: Rec?): number
@@ -82,15 +99,18 @@ end
 
 function NpcAnimSlotRun.set(run: Run, rec: Rec?)
 	if rec ~= nil then
-		run.pending = rec
+		if not run.shots then
+			table.clear(run.waiting)
+		end
+		table.insert(run.waiting, rec)
 		return
 	end
-	run.pending = nil
+	table.clear(run.waiting)
 	local track = run.track
 	if track ~= nil then
 		track:Stop(fadeOf(run, run.rec))
 	end
-	run.rec, run.track, run.placed, run.key = nil, nil, false, nil
+	run.rec, run.track, run.placed, run.key, run.last = nil, nil, false, nil, nil
 end
 
 -- the heard song's key; nil when none is heard
@@ -125,7 +145,6 @@ local function speedOf(run: Run, rec: Rec, now: Now): number
 end
 
 local function start(run: Run, rec: Rec, now: Now)
-	run.pending = nil
 	local track = run.deps.load(rec.id)
 	if track == nil then
 		return -- the slot keeps what it played; deps.load warned
@@ -135,7 +154,7 @@ local function start(run: Run, rec: Rec, now: Now)
 	if old ~= nil and old ~= track and not run.shots then
 		old:Stop(fadeOf(run, rec))
 	end
-	run.rec, run.track, run.placed, run.key = rec, track, false, keyOf(now)
+	run.rec, run.track, run.placed, run.key, run.last = rec, track, false, keyOf(now), nil
 	if not same then
 		run.deps.setup(track, rec)
 		track:Play(fadeOf(run, rec), if rec.weight ~= nil then rec.weight else WEIGHT, speedOf(run, rec, now))
@@ -157,31 +176,68 @@ local function place(run: Run, rec: Rec, track: AnimationTrack, now: Now)
 	track.TimePosition = position
 end
 
--- whether a due record starts now: a looped one at once; a one-shot once its Length has loaded, dropped (nothing
--- started) when it does not load or is already over
-local function loadedOrLooped(run: Run, rec: Rec, now: Now): boolean
-	if rec.looped then
-		return true
+-- what a waiting record does now: START it, WAIT, or DROP it (a one-shot whose track does not load or that is over
+-- once its Length has loaded); a looped one starts once due, a one-shot once due and loaded
+local START, WAIT, DROP = 1, 2, 3
+local function fate(run: Run, rec: Rec, now: Now): number
+	if not due(run, rec, now) then
+		return WAIT
+	elseif rec.looped then
+		return START
 	end
 	local track = run.deps.load(rec.id)
 	local t = clockOf(run, rec, now)
 	if track == nil or t == nil then
-		run.pending = nil
-		return false
+		return DROP
 	elseif track.Length <= 0 then
-		return false
+		return WAIT
 	end
 	local _, ended = run.deps.at(rec, t, track.Length)
-	if ended then
-		run.pending = nil
+	return if ended then DROP else START
+end
+
+-- starts the waiting records that are due, oldest first; the others wait on
+local function startDue(run: Run, now: Now)
+	local waiting = run.waiting
+	local i = 1
+	while i <= #waiting do
+		local rec = waiting[i]
+		local f = fate(run, rec, now)
+		if f == WAIT then
+			i += 1
+		else
+			table.remove(waiting, i)
+			if f == START then
+				start(run, rec, now)
+			end
+		end
 	end
-	return not ended
+end
+
+-- marks the playing record for placing again when its clock jumped (the header's rule)
+local function watchJump(run: Run, rec: Rec, now: Now)
+	local t = clockOf(run, rec, now)
+	local last = run.last
+	run.last = t
+	if t == nil or last == nil then
+		return
+	end
+	local heard = now.heard
+	local rate = 1
+	if rec.clock == run.deps.music and heard ~= nil then
+		if heard.paused then
+			return
+		end
+		rate = heard.speed
+	end
+	if math.abs((t - last) - now.dt * rate) > run.deps.jump then
+		run.placed = false
+	end
 end
 
 function NpcAnimSlotRun.step(run: Run, now: Now)
-	local pending = run.pending
-	if pending ~= nil and due(run, pending, now) and loadedOrLooped(run, pending, now) then
-		start(run, pending, now)
+	if #run.waiting > 0 then
+		startDue(run, now)
 	end
 	local rec, track = run.rec, run.track
 	if rec == nil or track == nil then
@@ -195,6 +251,7 @@ function NpcAnimSlotRun.step(run: Run, now: Now)
 			run.placed = false -- the song heard changed to the record's: place it again
 		end
 	end
+	watchJump(run, rec, now)
 	if not run.placed then
 		place(run, rec, track, now)
 	end
