@@ -183,12 +183,13 @@
 --   LifeArrive, LifeSeek, LifeLeave, LifePartyStep, LifeWarm -- a party's steps by state, its step, the warm start
 --   LifeStaff, LifeHost, LifeVisits     -- the staff, the host, visits, walla and doors
 --   LifeController                      -- the pass and the teardown
--- At start it publishes the NPC animation switch (NpcAnimSwitch.publish, Kit.Npc.ClientAnim) before anything spawns.
+-- At start it publishes the NPC animation switch for the clients (NpcAnimSwitch.publish, Kit.Npc.ClientAnim; the
+-- server's own readers read Kit, NpcAnimSlots.enabled).
 -- Mirror of studio/npc/Life.server.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DalbitNpcs = script.Parent
 local C = (require(DalbitNpcs.LifeDeps) :: any).Kit.Npc
--- the switch, published once before any body spawns: whether the clients play the NPCs' animation (Kit.Npc.ClientAnim)
+-- the switch's mirror for the clients: whether they play the NPCs' animation (Kit.Npc.ClientAnim)
 local NpcAnimSwitch = require(ReplicatedStorage.DalbitNpcs.NpcAnimSwitch)
 NpcAnimSwitch.publish(C.ClientAnim == true)
 local S = require(DalbitNpcs.LifeState) :: any

@@ -5,7 +5,7 @@
 -- publishes the Act and Walk slots. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/npc/tests/npcanimslots.luau studio/npc/NpcAnimSlots.luau studio/npc/NpcBody.luau
 -- NpcAnimSlots and NpcBody come in as text and load behind a fake environment (the Luau command line can't give a
--- required module globals): a fake Animator, model, clock and the switch's module. It prints one line per test and
+-- required module globals): a fake Animator, model, clock and Kit (the switch's value). It prints one line per test and
 -- ends with the totals; it exits with an error when a test fails. The values below are the tests' own.
 local slotsSrc, bodySrc = ...
 local NpcAnimNames = require("../NpcAnimNames")
@@ -75,8 +75,8 @@ end
 
 -- a world: the switch, the clock, the warnings, the play log, and NpcAnimSlots and NpcBody loaded behind it
 local function world(on: boolean): any
-	local w: any = { on = on, now = STAMP, warnings = {}, log = {} }
-	local SWITCH = {} -- the switch module's place, as ReplicatedStorage.DalbitNpcs.NpcAnimSwitch reads
+	local w: any = { kit = { Npc = { ClientAnim = on } }, now = STAMP, warnings = {}, log = {} }
+	local KIT = {} -- Kit's place, as ServerStorage.DalbitBuild.Kit reads
 	local priorities = {}
 	for _, name in NpcAnimNames.Priority do
 		table.insert(priorities, { Name = name })
@@ -94,7 +94,7 @@ local function world(on: boolean): any
 		end,
 		game = {
 			GetService = function(): any
-				return { DalbitNpcs = { NpcAnimSwitch = SWITCH } }
+				return { DalbitBuild = { Kit = KIT } }
 			end,
 		},
 		workspace = {
@@ -128,11 +128,7 @@ local function world(on: boolean): any
 		["./NpcAnimSlotBook"] = NpcAnimSlotBook,
 		["./NpcDrive"] = NpcDrive,
 		["./NpcGait"] = NpcGait,
-		[SWITCH] = {
-			enabled = function(): boolean
-				return w.on
-			end,
-		},
+		[KIT] = w.kit,
 	}
 	env.require = function(m: any): any
 		return assert(requires[m], "an unknown module: " .. tostring(m))
@@ -229,11 +225,23 @@ test("NpcAnimSlotBook: a slot's seq runs on from its last one-shot's", function(
 	eq(NpcAnimSlotBook.nextSeq(book, SLOT.Shot), 5, "kept past a stop")
 end)
 
+-- ---------------------------------------------------------------- the switch
+test("the switch is Kit.Npc.ClientAnim, read once and kept, whatever starts first", function()
+	local w = world(true)
+	eq(w.Slots.enabled(), true, "on")
+	w.kit.Npc.ClientAnim = false
+	eq(w.Slots.enabled(), true, "kept")
+	w.Slots.useSwitch(function(): boolean
+		return false
+	end)
+	eq(w.Slots.enabled(), false, "a test's reader")
+end)
+
 -- ---------------------------------------------------------------- the switch off
 test("switch off: a slot plays its track as today, publishing nothing; the next stops it, stop stops it", function()
 	local w = world(false)
 	local npc = body(w)
-	eq(w.Slots.enabled(), false, "read through NpcAnimSwitch")
+	eq(w.Slots.enabled(), false, "Kit.Npc.ClientAnim")
 	w.Slots.play(npc, SLOT.Act, loop(7, STAMP))
 	eq(table.concat(w.log, ","), "play 7", "played")
 	eq(npc.attrs[ATTR.Act], nil, "nothing published")
