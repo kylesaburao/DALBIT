@@ -68,6 +68,15 @@ test(
 	end
 )
 
+test("an empty lane hides the playhead and a loaded one shows it, as soon as a track loads", function()
+	expect(not MixStripState.headShown(lane(false, false, false)), "an empty lane showed the playhead")
+	for _, onAir in { true, false } do
+		for _, audible in { true, false } do
+			expect(MixStripState.headShown(lane(true, onAir, audible)), "a loaded lane hid the playhead")
+		end
+	end
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("mix_strip_state: " .. table.concat(failed, ", "))
