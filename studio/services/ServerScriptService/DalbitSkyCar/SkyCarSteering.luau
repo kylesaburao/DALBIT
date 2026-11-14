@@ -1,10 +1,11 @@
 --!strict
 -- The fleet's steer-round on the server (brief 69 item 17; the pure rules are SkyCarSteer's): each flying fleet car
--- looks ahead along its planned flight every Kit.SkyCar.SteerRound.LookEvery seconds for a piloted car (a Model beside it in the
--- car folder with SkyCarNames.Attr.Piloted set) and publishes the ease SkyCarSteer decides as the car's Steer and SteerAt
--- (Steer first). SkyCarFleet poses its flying cars through frame, so the server's car, where its welded riders sit,
--- is where every client draws it (SkyCarMotion adds the same offset). The eases are kept per car in this object (weak
--- keys: a removed car's go with it); a new flight (a new Start) drops the last flight's and clears both attributes.
+-- looks ahead along its planned flight every Kit.SkyCar.SteerRound.LookEvery seconds for a piloted car (a Model beside
+-- it in the car folder with SkyCarNames.Attr.Piloted set) and publishes the ease SkyCarSteer decides as the car's Steer
+-- and SteerAt (Steer first). SkyCarFleet poses its flying cars through frame, so the server's car, where its welded
+-- riders sit, is where every client draws it (SkyCarMotion adds the same offset). The eases are kept per car in this
+-- object (weak keys: a removed car's go with it); a new flight (a new Start) drops the last flight's and clears both
+-- attributes.
 --   SkyCarSteering.new(cfg) -> Steering           cfg: Kit.SkyCar
 --   steering.frame(car, plan, since, t) -> CFrame   the car's pose at since into its flight (SkyCarPath.pose) raised by
 --                                                   its offset at the server clock t; looks ahead when due

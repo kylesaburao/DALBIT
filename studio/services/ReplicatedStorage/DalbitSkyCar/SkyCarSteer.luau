@@ -5,24 +5,27 @@
 -- (SkyCarSteering) decides and publishes each ease; the server's own pose and every client's (SkyCarMotion) add the same
 -- offset, by SkyCarSteer.offset at the server clock, to SkyCarPath.pose's height.
 -- An Ease is one move of the height offset: from `from` (studs) leaving at `rate` (studs/s) at the server clock `at`, to
--- `to` over SteerRound.PassEase seconds, a cubic Hermite arriving with no speed. Each new ease starts from the curve's height and
--- rate at its own start, so the offset and its speed are continuous across every change (the riders feel no jolt).
+-- `to` over SteerRound.PassEase seconds, a cubic Hermite arriving with no speed. Each new ease starts from the curve's
+-- height and rate at its own start, so the offset and its speed are continuous across every change (the riders feel no
+-- jolt).
 --   SkyCarSteer.offset(cur, prev, start, now, cfg) -> (number, number)   the offset (studs) and its rate (studs/s) at
 --       now on a flight that started at start: prev's curve until cur.at, cur's after; an ease from before start
 --       (an earlier flight's) counts as none, and none gives 0
 --   SkyCarSteer.allowed(since, duration, cfg) -> boolean   whether this point of a flight may steer: only in the glide,
---       past the lift's LiftTime, and early enough that an ease back (decided up to two SteerRound.LookEvery later, starting
---       SteerRound.EaseLead after its decision) is done before the descent's DescentTime, so the offset is exactly 0 through the
---       lift, the descent and the touchdown
+--       past the lift's LiftTime, and early enough that an ease back (decided up to two SteerRound.LookEvery later,
+--       starting SteerRound.EaseLead after its decision) is done before the descent's DescentTime, so the offset is
+--       exactly 0 through the lift, the descent and the touchdown
 --   SkyCarSteer.target(samples, count, others, held, cfg) -> number   the offset wanted: the first count samples are
---       the car's planned positions (no offset) SteerRound.LookStep apart from now, with each one's height over the nearer pad;
---       others are the piloted cars, each moved on along its velocity to the sample's time. One is in the way where it
---       is within SteerRound.PassReach flat and SteerRound.PassClear in height of a sample; then the offset passes every such car by
---       SteerRound.PassClear, above or below: the side held already (held's sign), else the nearer; below only where no sample
---       then falls under SteerRound.PassFloor over its pad. Capped at SteerRound.PassMost either way; 0 with none in the way (rejoin)
+--       the car's planned positions (no offset) SteerRound.LookStep apart from now, with each one's height over the
+--       nearer pad; others are the piloted cars, each moved on along its velocity to the sample's time. Each one within
+--       SteerRound.PassReach flat of a sample rules out the offsets that would pass it closer than SteerRound.PassClear
+--       in height there. The offset is the allowed one nearest: 0 (the route) when it is allowed, else the nearest to
+--       held on held's side, else the nearest to 0 (both sides tried). Allowed offsets lie within SteerRound.PassMost,
+--       and a downward one only where no sample then falls under SteerRound.PassFloor over its pad. With none allowed,
+--       SteerRound.PassMost upward (held's side when held is below)
 --   SkyCarSteer.next(cur, prev, start, now, target, cfg) -> Ease?   the ease to publish for target, starting
---       SteerRound.EaseLead after now from the curve there; nil when the current ease's end is within SteerRound.EaseSettle of target
---       (unless target is 0 and it is not: a return to the route always goes out)
+--       SteerRound.EaseLead after now from the curve there; nil when the current ease's end is within
+--       SteerRound.EaseSettle of target (unless target is 0 and it is not: a return to the route always goes out)
 -- Types: Ease, Sample, Other.
 -- Test: tests/skycar_steer.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarSteer. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarSteer.luau.
@@ -71,35 +74,72 @@ function SkyCarSteer.allowed(since: number, duration: number, cfg: Config): bool
 	return since >= cfg.LiftTime and since + 2 * s.LookEvery + s.EaseLead + s.PassEase <= duration - cfg.DescentTime
 end
 
-function SkyCarSteer.target(samples: { Sample }, count: number, others: { Other }, held: number, cfg: Config): number
+-- the ruled-out offsets into out, as pairs: each piloted car's (lo, hi) at each sample within reach; their count
+local function ruled(samples: { Sample }, count: number, others: { Other }, cfg: Config, out: { number }): number
 	local s = cfg.SteerRound
-	local up, down, lowest = -math.huge, math.huge, math.huge
+	local n = 0
 	for k = 1, count do
 		local p = samples[k]
 		local dt = (k - 1) * s.LookStep
 		for _, o in others do
 			local dx, dz = o.x + o.vx * dt - p.x, o.z + o.vz * dt - p.z
-			local oy = o.y + o.vy * dt
-			if dx * dx + dz * dz < s.PassReach * s.PassReach and math.abs(oy - p.y) < s.PassClear then
-				up = math.max(up, oy + s.PassClear - p.y)
-				down = math.min(down, oy - s.PassClear - p.y)
-				lowest = math.min(lowest, p.height)
+			if dx * dx + dz * dz < s.PassReach * s.PassReach then
+				local rel = o.y + o.vy * dt - p.y
+				out[n + 1], out[n + 2] = rel - s.PassClear, rel + s.PassClear
+				n += 2
 			end
 		end
 	end
-	if up == -math.huge then
+	return n
+end
+
+-- whether offset c passes clear of every ruled-out interval, within PassMost and over PassFloor
+local function clear(c: number, out: { number }, n: number, lowest: number, cfg: Config): boolean
+	local s = cfg.SteerRound
+	if math.abs(c) > s.PassMost + 1e-9 or (c < 0 and lowest + c < s.PassFloor) then
+		return false
+	end
+	for i = 1, n, 2 do
+		if c > out[i] and c < out[i + 1] then
+			return false
+		end
+	end
+	return true
+end
+
+function SkyCarSteer.target(samples: { Sample }, count: number, others: { Other }, held: number, cfg: Config): number
+	local s = cfg.SteerRound
+	local out: { number } = {}
+	local n = ruled(samples, count, others, cfg, out)
+	local lowest = math.huge
+	for k = 1, count do
+		lowest = math.min(lowest, samples[k].height)
+	end
+	if clear(0, out, n, lowest, cfg) then
 		return 0
 	end
-	local canDown = lowest + down >= s.PassFloor
-	local goUp
-	if held > 0 or not canDown then
-		goUp = true
-	elseif held < 0 then
-		goUp = false
-	else
-		goUp = up <= -down
+	-- the candidates: each interval's edges and the caps
+	local best, bestCost = nil :: number?, math.huge
+	local function try(c: number)
+		if not clear(c, out, n, lowest, cfg) then
+			return
+		end
+		local sameSide = held == 0 or (c > 0) == (held > 0)
+		-- held's side first, then the nearer to held (to 0 while on the route)
+		local cost = math.abs(c - held) + (if sameSide then 0 else 2 * s.PassMost + 1)
+		if cost < bestCost then
+			best, bestCost = c, cost
+		end
 	end
-	return math.clamp(if goUp then up else down, -s.PassMost, s.PassMost)
+	for i = 1, n do
+		try(out[i])
+	end
+	try(s.PassMost)
+	try(-s.PassMost)
+	if best ~= nil then
+		return best
+	end
+	return if held < 0 and clear(-s.PassMost, {}, 0, lowest, cfg) then -s.PassMost else s.PassMost
 end
 
 function SkyCarSteer.next(cur: Ease?, prev: Ease?, start: number, now: number, target: number, cfg: Config): Ease?

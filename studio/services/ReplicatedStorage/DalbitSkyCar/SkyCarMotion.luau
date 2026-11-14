@@ -416,6 +416,31 @@ local function followSeats(car: Car, scope: Scope.Scope)
 	end
 end
 
+-- the car's probe, made when it is first piloted
+local function probeOf(car: Car): RaycastParams
+	local probe = car.probe
+	if probe ~= nil then
+		return probe
+	end
+	local made = SkyCarProbe.params()
+	car.probe = made
+	exclude(car)
+	return made
+end
+
+-- a piloted car's reading from its Root this frame, into look.flown
+local function readFlown(car: Car)
+	local root = car.root
+	local v, l = root.AssemblyLinearVelocity, root.CFrame.LookVector
+	local vel, facing = car.vel, car.facing
+	vel.x, vel.y, vel.z = v.X, v.Y, v.Z
+	facing.x, facing.y, facing.z = l.X, l.Y, l.Z
+	local probe = probeOf(car)
+	local flight = car.cfg.Flight
+	SkyCarFlown.read(car.flown, vel, facing, SkyCarProbe.height(probe, root, flight), flight)
+	car.look.flown, car.look.motion = car.flown, nil
+end
+
 function SkyCarMotion.track(model: Model, cfg: Config, lights: SkyCarPadLights.Lights, now: number): Car?
 	local root = model.PrimaryPart
 	if root == nil then
@@ -471,6 +496,10 @@ function SkyCarMotion.track(model: Model, cfg: Config, lights: SkyCarPadLights.L
 	readState(car)
 	replan(car)
 	followSeats(car, scope)
+	if car.piloted then
+		-- a car first seen piloted settles from its reading, not its resting State
+		readFlown(car)
+	end
 	-- settled again now the parts, state and seats are read
 	car.levels = SkyCarPose.settled(look, cfg)
 	scope:add(model.AttributeChanged:Connect(function(name: string)
@@ -613,31 +642,6 @@ local function updatePad(car: Car)
 	if not descending and car.levels.padGlow == 0 then
 		car.pad = nil
 	end
-end
-
--- the car's probe, made when it is first piloted
-local function probeOf(car: Car): RaycastParams
-	local probe = car.probe
-	if probe ~= nil then
-		return probe
-	end
-	local made = SkyCarProbe.params()
-	car.probe = made
-	exclude(car)
-	return made
-end
-
--- a piloted car's reading from its Root this frame, into look.flown
-local function readFlown(car: Car)
-	local root = car.root
-	local v, l = root.AssemblyLinearVelocity, root.CFrame.LookVector
-	local vel, facing = car.vel, car.facing
-	vel.x, vel.y, vel.z = v.X, v.Y, v.Z
-	facing.x, facing.y, facing.z = l.X, l.Y, l.Z
-	local probe = probeOf(car)
-	local flight = car.cfg.Flight
-	SkyCarFlown.read(car.flown, vel, facing, SkyCarProbe.height(probe, root, flight), flight)
-	car.look.flown, car.look.motion = car.flown, nil
 end
 
 function SkyCarMotion.step(car: Car, now: number)
