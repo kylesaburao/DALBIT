@@ -394,7 +394,7 @@ test("the staff panel's rows: plate, pilot and riders; no leaving car", function
 	local bob = SkyCarPilots.carOf(reg, BOB) :: number
 	fire(reg, Event.SendAway, { player = BOB, access = VIP, car = bob }, T0)
 	local names = { [ALICE] = "Alice", [STAFFER] = "Sam" }
-	local rows = SkyCarPilots.rows(reg, { [alice] = 3 }, names, C)
+	local rows = SkyCarPilots.rows(reg, { [alice] = 3 }, names)
 	eq(#rows, 2, "two cars out")
 	check(rows[1].car == alice and rows[1].plate == P.Plates.Vip and rows[1].pilot == "Alice", "ALICE's row")
 	eq(rows[1].riders, 3, "her riders")

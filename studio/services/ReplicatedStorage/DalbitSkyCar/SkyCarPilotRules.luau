@@ -14,10 +14,11 @@
 --                                                   else nil (items 16 and 24)
 --   SkyCarPilotRules.plateWord(plate, cfg) -> string   the plate's word, cfg.Pilot.Plates
 --   SkyCarPilotRules.prompts(access) -> Prompts     { fly, ride }: FLY for VIP and staff, RIDE for everyone (item 35)
---   SkyCarPilotRules.canRide(seat, cfg) -> string?  nil when the player may take a free seat (item 13), else the
---                                                   Refusal: Moving (the car is not stopped), Full (cfg.Seats aboard,
---                                                   the pilot counted), Locked (the pilot's LOCK is on and the player is
---                                                   neither the car's owner nor the owner's friend)
+--   SkyCarPilotRules.canRide(seat, cfg) -> string?  nil when the player may take a free passenger seat (item 13), else
+--                                                   the Refusal: Moving (the car is not stopped), Full (every seat but
+--                                                   the pilot's taken, cfg.Seats - 1 passengers: the pilot's seat stays
+--                                                   theirs while they are away, item 11), Locked (the pilot's LOCK is on
+--                                                   and the player is neither the car's owner nor in its owner's friends)
 --   SkyCarPilotRules.canExit(low) -> string?        nil when the car is low (landed or within the flight module's safe
 --                                                   drop, item 18), else Refusal.TooHigh (the EXIT press's TOO HIGH)
 --   SkyCarPilotRules.sendAway(by, owner, byStaff) -> (SendAwayKind?, string?)
@@ -39,9 +40,16 @@ export type Access = { vip: boolean, staff: boolean }
 export type AccessNames = { vip: string, staff: string }
 export type Plate = "Vip" | "Staff"
 export type Prompts = { fly: boolean, ride: boolean }
--- a seat asked for: the players aboard (the pilot counted), whether the car is stopped (the flight module's), its LOCK,
--- and whether the asker is the car's owner or the owner's friend (the glue's friend check)
-export type Seat = { riders: number, stopped: boolean, locked: boolean, isOwner: boolean, isFriend: boolean }
+-- a seat asked for: the passengers aboard (the players besides the pilot), whether the car is stopped (the flight
+-- module's), its LOCK, the asking player, the car's owner, and the owner's friends (UserIds, the glue's friend list)
+export type Seat = {
+	passengers: number,
+	stopped: boolean,
+	locked: boolean,
+	player: number,
+	owner: number,
+	friends: { [number]: boolean },
+}
 export type SendAwayKind = "Instant" | "Confirm"
 export type SummonState = "Ready" | "Wait" | "Locked"
 export type Section = { summon: SummonState, wait: number, getVip: boolean, sendAway: boolean }
@@ -119,10 +127,10 @@ function SkyCarPilotRules.canRide(seat: Seat, cfg: Config): string?
 	if not seat.stopped then
 		return Refusal.Moving
 	end
-	if seat.riders >= cfg.Seats then
+	if seat.passengers >= cfg.Seats - 1 then
 		return Refusal.Full
 	end
-	if seat.locked and not (seat.isOwner or seat.isFriend) then
+	if seat.locked and seat.player ~= seat.owner and seat.friends[seat.player] ~= true then
 		return Refusal.Locked
 	end
 	return nil

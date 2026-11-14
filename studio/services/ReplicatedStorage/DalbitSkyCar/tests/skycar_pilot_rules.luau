@@ -2,11 +2,11 @@
 -- Offline tests for the player-flown sky car's checks (ReplicatedStorage.DalbitSkyCar.SkyCarPilotRules; brief 69 items
 -- 1, 13, 18, 24-27, 35, 47 and 48). They catch: access read from other attributes than the VIP pass's and the staff
 -- flag's, or from a truthy value that is not true; a non-VIP non-staff player allowed to fly or shown FLY; RIDE hidden
--- from anyone; a staff member with VIP given the VIP plate; a seat taken while the car moves, past cfg.Seats, or
--- behind LOCK by a stranger (and LOCK keeping out the owner or a friend); stepping out up high; a player sending another
--- player's car away, staff not asked to confirm, or an owner asked to; and the summon cooldown's countdown off by its
--- Kit.SkyCar.Pilot time or not rounded up to whole seconds. Kit comes in as source text with the stubs' host
--- (studio/npc/tests/kitload.luau loads it). Run from the repo root:
+-- from anyone; a staff member with VIP given the VIP plate; a seat taken while the car moves, the pilot's seat taken,
+-- or behind LOCK by a stranger (and LOCK keeping out the owner or one on the owner's friend list); stepping out up
+-- high; a player sending another player's car away, staff not asked to confirm, or an owner asked to; and the summon
+-- cooldown's countdown off by its Kit.SkyCar.Pilot time or not rounded up to whole seconds. Kit comes in as source
+-- text with the stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_pilot_rules.luau \
 --       kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -29,7 +29,7 @@ local NOBODY: Access = { vip = false, staff = false }
 local VIP: Access = { vip = true, staff = false }
 local STAFF: Access = { vip = false, staff = true }
 local BOTH: Access = { vip = true, staff = true }
-local OWNER, OTHER, STAFFER = 101, 202, 303
+local OWNER, OTHER, STAFFER, FRIEND = 101, 202, 303, 404
 -- the clock at a summon
 local T0 = 1000
 -- a moment, well under every Kit.SkyCar.Pilot time, for "just before" a deadline
@@ -61,17 +61,21 @@ local function eq(a: unknown, b: unknown, what: string)
 end
 
 -- a seat request: a free, stopped, unlocked car asked by a stranger, with the fields given replaced
-type SeatOver = { riders: number?, stopped: boolean?, locked: boolean?, isOwner: boolean?, isFriend: boolean? }
+-- the owner's friends, as the glue's friend list gives them
+local FRIENDS: { [number]: boolean } = { [FRIEND] = true }
+type SeatOver = { passengers: number?, stopped: boolean?, locked: boolean?, player: number? }
 local function pick<T>(v: T?, default: T): T
 	return if v ~= nil then v else default
 end
+-- a seat request: a stopped, unlocked car of OWNER's with one passenger, asked by a stranger, with the fields given
 local function seat(over: SeatOver): Seat
 	return {
-		riders = pick(over.riders, 1),
+		passengers = pick(over.passengers, 1),
 		stopped = pick(over.stopped, true),
 		locked = pick(over.locked, false),
-		isOwner = pick(over.isOwner, false),
-		isFriend = pick(over.isFriend, false),
+		player = pick(over.player, OTHER),
+		owner = OWNER,
+		friends = FRIENDS,
 	}
 end
 
@@ -107,20 +111,24 @@ test("the plate: STAFF for staff, with VIP too; VIP for VIP; none for neither", 
 	eq(SkyCarPilotRules.plateWord(Plate.Staff, C), P.Plates.Staff, "STAFF word")
 end)
 
-test("a seat: only while stopped and below cfg.Seats aboard", function()
+test("a seat: only while stopped, and never the pilot's seat (cfg.Seats - 1 passengers)", function()
 	eq(SkyCarPilotRules.canRide(seat({}), C), nil, "a free seat in a stopped car")
 	eq(SkyCarPilotRules.canRide(seat({ stopped = false }), C), Refusal.Moving, "a moving car")
-	eq(SkyCarPilotRules.canRide(seat({ riders = C.Seats - 1 }), C), nil, "the last seat")
-	eq(SkyCarPilotRules.canRide(seat({ riders = C.Seats }), C), Refusal.Full, "a full car")
+	eq(SkyCarPilotRules.canRide(seat({ passengers = C.Seats - 2 }), C), nil, "the last passenger seat")
+	eq(
+		SkyCarPilotRules.canRide(seat({ passengers = C.Seats - 1 }), C),
+		Refusal.Full,
+		"every passenger seat taken: the pilot's seat stays theirs, aboard or away"
+	)
 end)
 
 test("LOCK keeps strangers out, not the owner or the owner's friends", function()
 	eq(SkyCarPilotRules.canRide(seat({ locked = true }), C), Refusal.Locked, "a stranger")
-	eq(SkyCarPilotRules.canRide(seat({ locked = true, isFriend = true }), C), nil, "a friend")
-	eq(SkyCarPilotRules.canRide(seat({ locked = true, isOwner = true }), C), nil, "the owner")
-	eq(SkyCarPilotRules.canRide(seat({ isFriend = false }), C), nil, "unlocked: anyone")
+	eq(SkyCarPilotRules.canRide(seat({ locked = true, player = FRIEND }), C), nil, "a friend")
+	eq(SkyCarPilotRules.canRide(seat({ locked = true, player = OWNER }), C), nil, "the owner")
+	eq(SkyCarPilotRules.canRide(seat({}), C), nil, "unlocked: anyone")
 	eq(
-		SkyCarPilotRules.canRide(seat({ locked = true, isFriend = true, riders = C.Seats }), C),
+		SkyCarPilotRules.canRide(seat({ locked = true, player = FRIEND, passengers = C.Seats - 1 }), C),
 		Refusal.Full,
 		"a friend still needs a free seat"
 	)
