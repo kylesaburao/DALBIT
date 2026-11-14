@@ -17,8 +17,10 @@
 --                             -- security and VIP host, the hall DJ, every bartender, the cart's included): a guest (a
 --                             -- player or a party's guest) coming within PostReach of the worker's post while the worker
 --                             -- stands there is greeted once a visit; a visit ends when the guest walks out of reach or
---                             -- leaves the house. One rate-limited try a pass while the guest stays near
--- Kit values: Kit.Npc.Speech (MaxItems, FarewellReach, PostReach, Greeters), Kit.Food.Table.KitchenClass.
+--                             -- leaves the house. One greeting per line: guests in reach when it is said, and guests
+--                             -- arriving while its bubble is up (BubbleLife), share it. One rate-limited try a pass
+--                             -- while a guest stays near and ungreeted
+-- Kit values: Kit.Npc.Speech (MaxItems, FarewellReach, PostReach, BubbleLife, Greeters), Kit.Food.Table.KitchenClass.
 -- Mirror of studio/npc/LifeSpeech.luau in the project folder.
 
 local DalbitNpcs = script.Parent
@@ -113,14 +115,16 @@ local function guestRoots(players: { Player }): { [any]: BasePart }
 end
 
 -- one posted worker's greetings: a guest within PostReach of its post, while the worker stands there, is greeted once
--- a visit (r.greeted: guest -> true till it walks out of reach or out of the house)
+-- a visit, one greeting per line while its bubble is up (StaffLines.greetNear; r.greeted: seen guest -> true till it
+-- walks out of reach or out of the house, and upto when the bubble ends)
 local function greetStep(r: any, action: string, guests: { [any]: BasePart })
 	local at = r.post.at
-	local seen = r.greeted
-	if seen == nil then
-		seen = {}
-		r.greeted = seen
+	local state = r.greeted
+	if state == nil then
+		state = { seen = {}, upto = 0 }
+		r.greeted = state
 	end
+	local seen = state.seen
 	for key in seen do
 		local present: BasePart? = guests[key]
 		if present == nil then
@@ -130,13 +134,17 @@ local function greetStep(r: any, action: string, guests: { [any]: BasePart })
 	if (r.npc.root.Position - at).Magnitude > SPEECH.PostReach then
 		return
 	end
+	local near = {}
 	for key, root in guests do
 		if (root.Position - at).Magnitude > SPEECH.PostReach then
 			seen[key] = nil
-		elseif seen[key] == nil and StaffSpeech.say(r.npc.model, action) then
-			seen[key] = true
+		else
+			table.insert(near, key)
 		end
 	end
+	StaffLines.greetNear(state, near, os.clock(), SPEECH.BubbleLife, function()
+		return StaffSpeech.say(r.npc.model, action)
+	end)
 end
 
 function LifeSpeech.postStep(players: { Player })

@@ -12529,6 +12529,10 @@ Kit.Npc.Speech = {
 	WarnGap = 30, -- seconds between two of StaffSpeech's warnings for one reason
 	FarewellReach = Kit.Npc.GreetReach, -- a leaving party is said goodbye to by staff within the host's greeting reach
 	PostReach = 10, -- studs from a posted worker's post within which a guest arriving is greeted (once per visit)
+	-- seconds a staff bubble stays up: TextChatService's BubbleChatConfiguration.BubbleDuration default, which the house
+	-- leaves unset (HouseClient shows lines with TextChatService:DisplayBubble); a posted greeter says one greeting
+	-- while it is up (StaffLines.greetNear)
+	BubbleLife = 15,
 	-- the roster roles (Kit.Npc.Staff's role) greeting guests at their posts, and the StaffLines action each says
 	Greeters = {
 		CoatCheck = "CoatCheck",

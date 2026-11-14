@@ -33,6 +33,13 @@
 --                               -- line is cfg.Gap seconds old (or it has none) and fewer than cfg.Max lines were said
 --                               -- on its floor (a Kit.Lifts floor: the main floor, the lower floor) in the last
 --                               -- cfg.Window seconds; a true answer books the line. Speakers are weak keys
+--   StaffLines.greetNear(state, near, now, life, say) -- one posted greeter's pass over the guests within its reach
+--                               -- (near): one greeting per line. A guest not yet greeted is greeted by the line said now
+--                               -- (say() -> whether it was said, the rate limit), and so is every other guest in reach;
+--                               -- while a greeting's bubble (life seconds from when it was said) is up, a guest arriving
+--                               -- counts as greeted by it and no new line is said. A guest the rate limit held back is
+--                               -- tried again on the next pass. state = { seen = guest -> true, upto = when the bubble
+--                               -- ends }; the caller clears seen for a guest out of reach
 -- Kit values (passed in as cfg): Kit.Npc.Speech (Gap, Window, Max, MaxItems).
 -- Mirror of studio/npc/StaffLines.luau in the project folder.
 
@@ -328,6 +335,29 @@ function StaffLines.carry(entries: { Entry }, maxItems: number, rng: Rng): strin
 	end
 	local action = if StaffLines.hot(entries) then ACTION.CarryHot else ACTION.Carry
 	return StaffLines.line(action, rng, phrase) :: string
+end
+
+export type GreetState = { seen: { [any]: boolean }, upto: number }
+
+function StaffLines.greetNear(state: GreetState, near: { any }, now: number, life: number, say: () -> boolean)
+	local fresh = {}
+	for _, key in near do
+		if not state.seen[key] then
+			table.insert(fresh, key)
+		end
+	end
+	if #fresh == 0 then
+		return
+	end
+	if now >= state.upto then
+		if not say() then
+			return
+		end
+		state.upto = now + life
+	end
+	for _, key in near do
+		state.seen[key] = true
+	end
 end
 
 -- the cap's key for a speaker on no known floor
