@@ -51,7 +51,7 @@ const tag = (text, ring = true, full = false) => `<span data-box class="tag" sty
 const rule = () => '<div class="rule"></div>';
 const fact = (label, value, o = {}) => `<div class="fact" style="${o.h ? `height:${o.h}px;` : ''}"><span style="color:${o.lit ? LED : S55}">${label}</span>${o.cap ? keycap(o.cap, o.lit) : `<span class="val" style="color:${LED}">${value}</span>`}</div>`;
 const infoIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.4a2 2 0 0 1 3.4 0l7.4 12.9A2 2 0 0 1 19.4 20.3H4.6a2 2 0 0 1-1.7-3L10.3 4.4z"/><path d="M12 9.5v4.2"/><path d="M12 16.9h.01"/></svg>';
-const pillTrack = (pills, sel, o = {}) => `<div class="track" style="${o.w ? `width:${o.w}px;` : ''}${o.fade ? 'direction:rtl;' : ''}">${o.fade ? '<i class="fadeL" aria-hidden="true"></i>' : ''}<div style="display:flex;gap:4px;direction:ltr;flex:none">${pills.map((p) => `<span data-box class="pill" style="${p === sel ? `color:${LED};background:rgba(222,228,236,.14)` : `color:${S55}`}">${p}</span>`).join('')}</div></div>`;
+const pillTrack = (pills, sel, o = {}) => `<div class="track" style="${o.w ? `width:${o.w}px;` : ''}${o.fade ? 'direction:rtl;' : ''}">${o.fade ? '<i class="fadeL" aria-hidden="true"></i>' : ''}<div style="display:flex;gap:4px;direction:ltr;flex:none">${pills.map((p, i) => `<span data-box ${i < (o.off || 0) ? 'aria-hidden="true" data-offscreen' : ''} class="pill" style="${p === sel ? `color:${LED};background:rgba(222,228,236,.14)` : `color:${S55}`}">${p}</span>`).join('')}</div></div>`;
 
 const CSS = `
 body{margin:0}

@@ -14,7 +14,7 @@ const failIcon = infoIcon;
 const notice = (kind, text, detail) => `<div data-box style="height:44px;display:flex;align-items:center;gap:8px;color:${LED}">${kind === 'done' ? doneIcon : failIcon}<span>${text}</span>${detail ? `<span class="meta">${detail}</span>` : ''}</div>`;
 
 // ================= BOARD 2: the MOON menu's VIP section =================
-const TABS = ['ALBUM', 'STATS', 'EVENTS', 'VIP']; // the track's tail: SHOP, OWNED and STORE are scrolled out of the room; ALBUM's start is under the fade
+const TABS = ['SHOP', 'OWNED', 'STORE', 'ALBUM', 'STATS', 'EVENTS', 'VIP']; // house order, VIP seventh; the track is scrolled to its end, so the first three sit off to the left
 const CAR_FIG = '1,240';
 const stack = (rows) => `<div style="display:flex;flex-direction:column;gap:${T.Row}px;height:${2 * T.Btn + T.Row}px">${rows.join('')}</div>`;
 const vipPane = (m, o) => {
@@ -23,7 +23,7 @@ const vipPane = (m, o) => {
   const rows = m.rows.map((r) => ('html' in r ? r.html : btn({ ...r, w: T.Stack })));
   return `<section data-hud="moon pane" aria-label="MOON pane, VIP tab" class="glassbox" style="width:${w}px;padding:${pad}px;display:flex;flex-direction:column;gap:${T.Sec}px;background:${glass(false)}">
 <div style="display:flex;align-items:baseline;gap:${T.Sec}px;height:56px"><span class="meta" style="font-size:12px">MOON</span><span style="font-size:56px;line-height:56px;letter-spacing:.01em;color:${LED}">${CAR_FIG}</span></div>
-${pillTrack(TABS, 'VIP', { w: 280, fade: true })}
+${pillTrack(TABS, 'VIP', { w: 280, fade: true, off: 3 })}
 <div style="display:flex;flex-direction:column;gap:${T.Row}px"><div style="display:flex;align-items:center;justify-content:space-between;height:24px"><span class="title">SKY CAR</span>${plate}</div>
 ${stack(rows)}</div>
 </section>`;
@@ -54,14 +54,14 @@ const menuFrame = (scr, m, o = {}) => {
 
 const SUMMON = { role: 'primary', text: 'SUMMON SKY CAR' };
 const MENU = [
-  { title: '1. VIP, NO CAR OUT', desc: 'The one PRIMARY is SUMMON SKY CAR. Slot 2 stays empty: SEND AWAY shows only while a car is out.', m: { plate: 'vip', rows: [SUMMON, { html: '' }] } },
+  { title: '1. VIP, NO CAR OUT', desc: 'The one PRIMARY is SUMMON SKY CAR. Slot 2 is empty on purpose: the stack\'s height is fixed (ActionStack), so the pane keeps one height across states and nothing jumps when SEND AWAY appears.', m: { plate: 'vip', rows: [SUMMON, { html: '' }] } },
   { title: '2. SUMMONING', desc: 'Pressed: the outline pulses after PendingDelay; no second press. The car drops from above and settles beside the player.', m: { plate: 'vip', rows: [{ ...SUMMON, state: 'pending' }, { html: '' }] } },
   { title: '3. CAR OUT', desc: 'SEND AWAY appears in slot 2, SECONDARY. SUMMON SKY CAR stays PRIMARY: it sends the last car away and brings a new one.', m: { plate: 'vip', rows: [SUMMON, { text: 'SEND AWAY' }] } },
   { title: '4. BETWEEN SUMMONS', desc: 'About 30 seconds: SUMMON SKY CAR is Unavailable and the button counts the wait down. SEND AWAY stays live.', m: { plate: 'vip', rows: [{ ...SUMMON, state: 'unavailable', clock: '0:24' }, { text: 'SEND AWAY' }] } },
   { title: '5. SENDING AWAY', desc: 'SEND AWAY is instant, with no confirm: pressed, its outline pulses while the car sets its riders down and lifts off, then the Notice of state 6.', m: { plate: 'vip', rows: [SUMMON, { text: 'SEND AWAY', state: 'pending' }] } },
   { title: '6. CAR SENT AWAY', desc: 'The result in place of the button: a Notice, for 3 seconds, then slot 2 is empty again.', m: { plate: 'vip', rows: [SUMMON, { html: notice('done', 'CAR SENT AWAY') }] } },
   { title: '7. SUMMON FAILED', desc: 'The result sits in slot 1; the follow-up action is the PRIMARY in slot 2, as in the house stacks.', m: { plate: 'vip', rows: [{ html: notice('fail', 'NO OPEN SPOT') }, SUMMON] } },
-  { title: '8. NOT VIP', desc: 'Everyone sees the section. SUMMON SKY CAR is Unavailable (no clock: nothing to wait for); the plate says VIP ONLY; GET VIP is the view\'s one filled button: ROBUX, with the Robux price beside it. The free path stays visible: boarding a fleet car or a taken car as a passenger needs no pass.', m: { plate: 'none', rows: [{ ...SUMMON, state: 'unavailable' }, { role: 'robux', main: true, text: 'GET VIP R$ 499' }] } },
+  { title: '8. NOT VIP', desc: 'Everyone sees the section. SUMMON SKY CAR is Unavailable (no clock: nothing to wait for); the plate says VIP ONLY; GET VIP is the view\'s one filled button: the house ROBUX role, main (components.md Button roles: ROBUX spends Robux, a pass, ButtonRobux* from Palette.RobuxGreen; SPEND Brass is for MOON), with the Robux price on the button. The free path stays visible: boarding a fleet car or a taken car as a passenger needs no pass.', m: { plate: 'none', rows: [{ ...SUMMON, state: 'unavailable' }, { role: 'robux', main: true, text: 'GET VIP R$ 499' }] } },
   { title: '9. STAFF VIEW', desc: 'The same section with the STAFF plate; staff use it like VIP and never see GET VIP. Staff send other players\' cars away from the staff panel (Staff board).', m: { plate: 'staff', rows: [SUMMON, { text: 'SEND AWAY' }] } }
 ];
 const menuCells = MENU.map((c) => ({ title: c.title, desc: c.desc, frames: [menuFrame(SCR.desk, c.m, { title: c.title }), menuFrame(SCR.phone, c.m, { title: c.title })] }));
@@ -73,7 +73,7 @@ menuCells.push({ ...MARK, frames: [
 
 const menuBoard = shell('Player sky car MOON menu VIP section', 4456, `
 <div style="display:flex;flex-direction:column;gap:8px"><div class="h1">THE MOON MENU'S VIP SECTION</div>
-<div class="note" style="max-width:4300px">Brief 69 items 1, 9, 20, 25 and 26. A VIP tab at the end of the MOON panel's tab track (the track scrolls where its pills don't fit; the faded left end is the house's ScrollFade). The pane is the house PaneWidth 320 with the stack at StackWidth 280; on the phone it takes the compact inset and stands 8 clear of the thumbstick area and 16 left of the right menu column.</div></div>
+<div class="note" style="max-width:4300px">Brief 69 items 1, 9, 20, 25 and 26. VIP is the SEVENTH of seven tabs, after SHOP, OWNED, STORE, ALBUM, STATS and EVENTS. The track is scrolled to its end: the faded left end is the house's ScrollFade, and SHOP, OWNED and STORE sit off to the left. The pane is the house PaneWidth 320 with the stack at StackWidth 280; on the phone it takes the compact inset and stands 8 clear of the thumbstick area and 16 left of the right menu column.</div></div>
 <div style="display:grid;grid-template-columns:repeat(2,2148px);column-gap:80px;row-gap:48px">${menuCells.map(cellHtml).join('\n')}</div>`);
 writeFileSync(`${HERE}/Menu.dc.html`, menuBoard);
 
@@ -82,8 +82,8 @@ const CARS = [['Kimmin_Hanwoo', '2 / 6', 'VIP'], ['Dragonfly_Hanwoo_99x', '5 / 6
 const staffRow = (c, i, st, wide) => {
   const [name, riders, plate] = c;
   const sel = st.row === i;
-  const nameHtml = sel && st.mode === 'confirm' ? 'SEND AWAY?' : name;
-  const nameCss = sel && st.mode === 'confirm' ? `color:${LED}` : `color:${LED};text-transform:none;letter-spacing:.02em`;
+  const nameHtml = name;
+  const nameCss = `color:${LED};text-transform:none;letter-spacing:.02em`;
   let action;
   if (sel && st.mode === 'confirm') action = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:${wide ? 120 : 280}px">${btn({ text: 'NO', state: 'focus', cls: 'tight' })}${btn({ role: 'danger', text: 'YES', cls: 'tight' })}</div>`;
   else if (sel && st.mode === 'pending') action = btn({ text: 'SEND AWAY', state: 'pending', w: wide ? 120 : 280, cls: 'tight' });
@@ -98,7 +98,7 @@ const staffPane = (st, o) => {
   const body = cars.length
     ? cars.map((c, i) => staffRow(c, i, st, wide)).join('')
     : `<div class="fact" style="min-height:44px"><span class="meta">NO CARS OUT</span></div>`;
-  const count = st.empty ? '0 OUT' : `${cars.length} OUT`;
+  const count = st.empty ? '0 OUT' : st.mode === 'confirm' ? 'SEND AWAY?' : `${cars.length} OUT`;
   const drones = wide ? `<div style="display:flex;flex-direction:column;gap:${T.Row}px"><div style="display:flex;justify-content:space-between;height:20px;align-items:center"><span style="color:${LED}">DRONES</span><span class="meta">LIVE</span></div>${btn({ text: 'STOP', w: wide ? 460 : 280 })}</div>${rule()}` : '';
   return `<section data-hud="staff pane" aria-label="Staff panel" class="glassbox" style="width:${w}px;padding:${pad}px;display:flex;flex-direction:column;gap:${T.Sec}px;background:${glass(false)}">
 <span class="title">STAFF</span>${rule()}${drones}
@@ -122,7 +122,7 @@ const staffFrame = (scr, st, title) => {
 };
 const STAFF = [
   { title: '1. THREE CARS OUT', desc: 'A SKY CARS section in the staff panel: one action row per player\'s car (the pilot\'s name in its own case, the plate VIP or STAFF, riders of six, SEND AWAY). The phone stacks each car: the name over a full-width button.', st: {} },
-  { title: '2. SEND AWAY, CONFIRM', desc: 'Staff send another player\'s car away, so it is asked first (the user\'s answer): the row asks SEND AWAY? and its action becomes NO | YES, focus on NO (the SKIP DJ pattern); YES is the DANGER ring. B is NO.', st: { row: 1, mode: 'confirm' } },
+  { title: '2. SEND AWAY, CONFIRM', desc: 'Staff send another player\'s car away, so it is asked first (the user\'s answer): the row keeps the pilot\'s name, plate and riders so it says whose car, the section\'s count becomes SEND AWAY?, and the row\'s action becomes NO | YES, focus on NO (the SKIP DJ pattern); YES is the DANGER ring. B is NO.', st: { row: 1, mode: 'confirm' } },
   { title: '3. SENDING', desc: 'YES pressed: the row\'s button pulses its outline while the car sets its riders down and lifts off.', st: { row: 1, mode: 'pending' } },
   { title: '4. SENT', desc: 'The row\'s action reads SENT for 3 seconds, then the row leaves the list.', st: { row: 1, mode: 'done' } },
   { title: '5. NO CARS OUT', desc: 'The empty state: one fact row.', st: { empty: true } }
@@ -163,7 +163,7 @@ const matrixRows = MATRIX.map(([w, h, touch]) => {
 const TH = (a) => `<tr>${a.map((x) => `<th>${x}</th>`).join('')}</tr>`;
 const table = (head, rows, w = 1344) => `<table style="width:${w}px;font-size:12px;">${TH(head)}${Array.isArray(rows) ? rows.join('') : rows}</table>`;
 const R = (cells) => `<tr>${cells.map((c, i) => `<td${i === 0 ? ' class="u"' : ''}>${c}</td>`).join('')}</tr>`;
-const sec = (title, intro, body) => `<section style="display:flex;flex-direction:column;gap:16px;padding-top:32px;border-top:1px solid rgba(222,228,236,.18)"><div class="h2">${title}</div>${intro ? `<div class="note" style="max-width:1300px">${intro}</div>` : ''}${body}</section>`;
+const sec = (title, intro, body) => `<section data-frame="Parts: ${title}" aria-label="Parts: ${title}" style="display:flex;flex-direction:column;gap:16px;padding-top:32px;border-top:1px solid rgba(222,228,236,.18)"><div class="h2">${title}</div>${intro ? `<div class="note" style="max-width:1300px">${intro}</div>` : ''}${body}</section>`;
 
 const partsBody = `
 <div style="display:flex;flex-direction:column;gap:8px"><div class="h1">PLAYER SKY CAR: PARTS, METRICS AND RULES</div>
@@ -173,7 +173,7 @@ ${sec('1 WHERE EACH PART STANDS', 'The pilot panel stands in the scheduled ride 
   R(['LOCK and EXIT', 'The panel\'s pair row (Half 120 each, with the L and SPACE key caps)', 'Top right, 88 wide each, 8 apart; on the 667 phone they join the column', 'The right menu column; the readout pill']),
   R(['UP, DOWN, BOOST', 'Key caps in the panel (E, Q, SHIFT; RT, LT, L3)', 'One column, 116 wide, 8 apart, bottom aligned to the safe area; BOOST where RUN stood', 'The right menu column (8), the hotbar, the thumbstick area']),
   R(['TURN BACK and TOO HIGH', 'Toast slot: centred, ScreenMargin under the topbar', 'Toast, the row under the pill, centred between the thumbstick area and the column', 'The pill, the pair, the thumbstick area']),
-  R(['Jump and RUN', 'Space keeps its meaning; SHIFT is BOOST', 'Hidden for the pilot; passengers get them back when the car is low', '-'])
+  R(['Jump and RUN', 'SPACE exits, only when low; SHIFT is BOOST', 'Hidden for the pilot; passengers get them back when the car is low', '-'])
 ]))}
 ${sec('2 SCREEN-SIZE MATRIX (UI LOOP METRIC 1)', 'Computed from Kit.Display: the HUD scale is height / 720 clamped 0.7 to 1.4; the panel lays out at max(PanelMinScale 1, scale), so text stays 12 or more and targets 44 or more at every size. Nothing clips: the clearances are in the last column of the frames\' notes.', table(['Size', 'HUD scale', 'Panel scale', 'Layout', 'Text / target px', 'Clipped'], matrixRows))}
 ${sec('3 WORST CASE CONTENT (METRIC 2)', null, table(['Content', 'Rule', 'Board'], [
@@ -213,7 +213,11 @@ ${sec('7 BUILD RULES THE BOARDS CAN\'T DRAW', null, table(['Rule', 'Detail'], [
   R(['The HUD stays still', 'No part of the pilot HUD rolls, shakes, bobs or leans with the car']),
   R(['Passengers', 'No pilot controls exist for a passenger: the panel is built without them']),
   R(['Phone: jump and RUN', 'Hidden for the pilot (JumpPower 0 hides the jump button); the builder checks the RUN button in Play']),
-  R(['Flight toast', 'TURN BACK stays while at a limit; the car eases to a stop; the readouts keep running'])
+  R(['Flight toast', 'TURN BACK stays while at a limit; the car eases to a stop; the readouts keep running']),
+  R(['Disabled EXIT says why', 'Desktop: EXIT and its SPACE cap dim together, and a SPACE press up high answers TOO HIGH. Phone: the dim EXIT (20 percent) answers a tap with TOO HIGH; a standing reason would be a hint line, which the house bans']),
+  R(['Thumb reach (phone)', 'The held controls (UP, DOWN, BOOST) are in the right thumb\'s reach; LOCK and EXIT are rare and top right on purpose, away from the steering and boosting thumbs so a held control is never next to a one-off action']),
+  R(['Toast and chat', 'The toast is centred at x 640 and the open chat box ends at x 376 at 1280 wide, so they never meet; on the phone the toast stands between the thumbstick area and the control column']),
+  R(['Unavailable contrast', 'The dim SUMMON SKY CAR and EXIT are the house Unavailable state (words and ring at 20 percent, exempt from 4.5:1); their clock stays at 55 percent'])
 ]))}
 ${sec('8 ADDITIONS TO COMPONENTS (components.md "Sky car additions")', 'Each is made in Components.dc.html first, then drawn here.', table(['Component', 'Addition'], [
   R(['KeyCap', 'Grows to its words (SHIFT, RT, L3), 28 tall, at least 28 wide; a Lit state: 14 percent tint and a Led ring (a held key)']),
