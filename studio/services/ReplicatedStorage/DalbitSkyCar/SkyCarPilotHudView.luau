@@ -23,7 +23,9 @@
 -- Test: tests/skycar_pilot_hud_view.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarPilotHudView. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarPilotHudView.luau.
 export type Look = "Rest" | "Lit" | "Unavailable"
-export type Input = "Keyboard" | "Gamepad" | "Touch"
+-- the last input's kind, HousePromptRules.Input's words (Keyboard, Gamepad, Touch): a plain string, since that module's
+-- literal union is its own type and this module loads offline without it
+export type Input = string
 -- the flying readout's fields the screens read (SkyCarPilotState.Readout's)
 export type Readout = {
 	speed: number,
@@ -63,9 +65,11 @@ export type Control = { text: string, state: Look, cap: string? }
 export type Controls = { lock: Control, exit: Control, up: Control?, down: Control?, boost: Control? }
 export type Passenger = { title: string, pilot: string, speed: string, height: string }
 
-local Input = table.freeze({ Keyboard = "Keyboard" :: Input, Gamepad = "Gamepad" :: Input, Touch = "Touch" :: Input })
+local Input: { Keyboard: Input, Gamepad: Input, Touch: Input } =
+	table.freeze({ Keyboard = "Keyboard", Gamepad = "Gamepad", Touch = "Touch" })
 -- a control's look; the glue maps each to the house Button's state (HudNames.ButtonState)
-local Look = table.freeze({ Rest = "Rest" :: Look, Lit = "Lit" :: Look, Unavailable = "Unavailable" :: Look })
+local Look: { Rest: Look, Lit: Look, Unavailable: Look } =
+	table.freeze({ Rest = "Rest" :: Look, Lit = "Lit" :: Look, Unavailable = "Unavailable" :: Look })
 local State = Look
 
 local SkyCarPilotHudView = {}
