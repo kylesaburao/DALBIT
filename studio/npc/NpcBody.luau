@@ -4,7 +4,9 @@
 -- look's builder and a cfg table of values, and the record keeps cfg, so later calls read it from there.
 --
 --   NpcBody.Track                    -- the base track names: Walk, Run, Idle, Sit
---   NpcBody.spawn(look, build, cfg)  -- a new npc record (unparented), or nil and the error when build(look) fails
+--   NpcBody.spawn(look, build, cfg)  -- a new npc record (unparented), or nil and the error when build(look) fails; the
+--                                    -- model carries NpcAnimNames.Tag.Body and streams Atomic, and the body is
+--                                    -- registered with NpcAnimSlots
 --   NpcBody.enter(npc, cf, parent)   -- parent at cf (feet), then load the base tracks (the walk setWalk chose)
 --   NpcBody.rootHeight(npc)          -- the root's height over the feet
 --   NpcBody.own(npc)                 -- the server owns the root's physics (skipped while anchored)
@@ -18,12 +20,22 @@
 --   NpcBody.setWalk(npc, id) -> boolean -- the Walk base track's animation: the loop id (nil: cfg.Default.Walk), loaded
 --                                    -- once at Movement priority and swapped in, playing at once when the body walks;
 --                                    -- before enter it is kept for enter. False when id's track does not load (id 0,
---                                    -- or a failed load, which loadTrack warns): the walk stays as it was
+--                                    -- or a failed load, which loadTrack warns): the walk stays as it was. Switch on:
+--                                    -- another loop than the default is published on the Walk slot (looped, Movement,
+--                                    -- at rate 1: the client's gait sets its rate), the default clears the slot; false
+--                                    -- only for id 0 (the client loads the track)
 --   NpcBody.setWalkSpeed(npc, speed) -- the body's own walking speed: kept on the record and set as its WalkSpeed
 --   NpcBody.walkSpeed(npc, fallback) -- the body's own walking speed, fallback when setWalkSpeed never set one
---   NpcBody.gait(speed, heightScale, hasRun, cfg) -- the base track for a flat root speed and its rate (pure)
+--   NpcBody.gait(speed, heightScale, hasRun, cfg) -- the base track for a flat root speed and its rate (NpcGait.gait)
 --   NpcBody.animate(npc)             -- the state animator: picks the base track from what the humanoid is doing
---   NpcBody.setAction(npc, track)    -- the action track (a dance, a DJ loop) over the base, or none
+--   NpcBody.setAction(npc, track, rec) -- the action track (a dance, a DJ loop) over the base, or none; rec (an
+--                                    -- NpcAnimRecord record, optional) is read only with the switch on
+--
+-- The switch (NpcAnimSlots.enabled, Kit.Npc.ClientAnim): off, the server plays every track above. On, the state is
+-- kept the same (base, walkTracks, walkId, action, acting) and the server plays nothing: each client runs the gait
+-- from the root's velocity, Sit and HipHeight (NpcGait), setWalk publishes the Walk slot, and setAction publishes the
+-- Act slot (rec when given, else a Server-clock record built from the track's animation, priority and Looped, at
+-- cfg.Fade) or, for none, stops it at cfg.Fade. The same track again is nothing new, unless rec is given (republished).
 --
 -- cfg: NpcScale (the whole model's scale), WalkSpeed, NpcHeft (part density over its material's own),
 -- FaceResponsiveness (the facing AlignOrientation), Default (Walk, Run, Idle and Sit animation ids), Anim (name -> id),
@@ -42,6 +54,12 @@
 -- and acting.
 -- Mirror of studio/npc/NpcBody.luau in the project folder.
 local NpcDrive = require("./NpcDrive")
+local NpcGait = require("./NpcGait")
+local NpcAnimNames = require("./NpcAnimNames")
+local NpcAnimRecord = require("./NpcAnimRecord")
+local NpcAnimSlots = require("./NpcAnimSlots")
+
+type Record = NpcAnimRecord.Record
 
 local NpcBody = {}
 
@@ -82,7 +100,7 @@ export type Npc = {
 	[string]: any,
 }
 
-local Track = table.freeze({ Walk = "Walk", Run = "Run", Idle = "Idle", Sit = "Sit" })
+local Track = NpcGait.Track
 NpcBody.Track = Track
 local BASE_ORDER = table.freeze({ Track.Walk, Track.Run, Track.Idle, Track.Sit })
 local MOVING = table.freeze({ [Track.Walk] = true, [Track.Run] = true })
@@ -94,7 +112,9 @@ local NAMES = table.freeze({
 	Animator = "Animator", -- a class name (FindFirstChildOfClass)
 	SeatWeld = "SeatWeld",
 	Facing = "Facing",
+	AssetDigits = "%d+$", -- an AnimationId's asset id: the digits it ends with
 })
+local SLOT = NpcAnimNames.Slot
 
 local function flat(p: Vector3): Vector3
 	return Vector3.new(p.X, 0, p.Z)
@@ -150,6 +170,10 @@ function NpcBody.setBase(npc: Npc, name: string?)
 	if npc.base == name then
 		return
 	end
+	if NpcAnimSlots.enabled() then
+		npc.base = name -- the client plays it
+		return
+	end
 	local cfg = npc.cfg
 	local old = if npc.base ~= nil then npc.baseTracks[npc.base] else nil
 	if old ~= nil then
@@ -177,8 +201,34 @@ local function swapWalk(npc: Npc, track: AnimationTrack)
 	end
 end
 
+-- switch on: the Walk slot holds a loop other than the default; nothing plays here
+local function publishWalk(npc: Npc, id: number?): boolean
+	local default = npc.cfg.Default[Track.Walk]
+	local key = if id ~= nil then id else default
+	if key == nil or key == 0 then
+		return false -- no animation to publish
+	end
+	if key == default then
+		NpcAnimSlots.stop(npc, SLOT.Walk, npc.cfg.Fade)
+		return true
+	end
+	NpcAnimSlots.play(npc, SLOT.Walk, {
+		id = key,
+		clock = NpcAnimNames.Clock.Server,
+		start = workspace:GetServerTimeNow(),
+		rate = 1,
+		looped = true,
+		priority = NpcAnimNames.Priority.Movement,
+		fade = npc.cfg.Fade,
+	})
+	return true
+end
+
 function NpcBody.setWalk(npc: Npc, id: number?): boolean
 	npc.walkId = id
+	if NpcAnimSlots.enabled() then
+		return publishWalk(npc, id)
+	end
 	local tracks = npc.walkTracks
 	if tracks == nil then
 		return true -- not entered yet: enter loads it
@@ -211,17 +261,8 @@ function NpcBody.walkSpeed(npc: Npc, fallback: number): number
 	return if own ~= nil then own else fallback
 end
 
--- The base track for a flat root speed and the rate to play it at: Idle at MovingSpeed or under; the run above
--- RunSpeed times heightScale (when the rig has one); else the walk. A walk or run plays at the rate its stride
--- matches speed on a rig of heightScale; Idle at its own.
-function NpcBody.gait(speed: number, heightScale: number, hasRun: boolean, cfg: Cfg): (string, number)
-	if speed <= cfg.MovingSpeed then
-		return Track.Idle, 1
-	elseif hasRun and speed > cfg.RunSpeed * heightScale then
-		return Track.Run, speed / (cfg.RunStride * heightScale)
-	end
-	return Track.Walk, speed / (cfg.WalkStride * heightScale)
-end
+-- the base track for a flat root speed and the rate to play it at (NpcGait.gait, shared with each client's runner)
+NpcBody.gait = NpcGait.gait
 
 function NpcBody.animate(npc: Npc)
 	if npc.acting then
@@ -238,13 +279,55 @@ function NpcBody.animate(npc: Npc)
 		)
 		NpcBody.setBase(npc, name)
 		local t = npc.baseTracks[name]
-		if t ~= nil then
+		if t ~= nil and not NpcAnimSlots.enabled() then
 			NpcDrive.rate(t, rate, cfg.Drive)
 		end
 	end
 end
 
-function NpcBody.setAction(npc: Npc, track: AnimationTrack?)
+-- switch on: a Server-clock record of track as the action, now (nil when its animation names no asset id: warned)
+local function actionRecord(npc: Npc, track: AnimationTrack): Record?
+	local anim: Animation? = track.Animation
+	local digits = if anim ~= nil then string.match(anim.AnimationId, NAMES.AssetDigits) else nil
+	local id = if digits ~= nil then tonumber(digits) else nil
+	if id == nil then
+		warn("NpcBody: " .. tostring(npc.name) .. "'s action names no animation id; not published")
+		return nil
+	end
+	return {
+		id = id,
+		clock = NpcAnimNames.Clock.Server,
+		start = workspace:GetServerTimeNow(),
+		rate = 1,
+		looped = track.Looped,
+		priority = track.Priority.Name,
+		fade = npc.cfg.Fade,
+	}
+end
+
+-- switch on: the action's state as off, the Act slot published (rec, else the track's own record) or stopped
+local function publishAction(npc: Npc, track: AnimationTrack?, rec: Record?)
+	if npc.action == track and rec == nil then
+		return
+	end
+	npc.action = track
+	npc.acting = track ~= nil
+	if track == nil then
+		NpcAnimSlots.stop(npc, SLOT.Act, npc.cfg.Fade)
+	else
+		local published = if rec ~= nil then rec else actionRecord(npc, track)
+		if published ~= nil then
+			NpcAnimSlots.play(npc, SLOT.Act, published)
+		end
+	end
+	NpcBody.animate(npc)
+end
+
+function NpcBody.setAction(npc: Npc, track: AnimationTrack?, rec: Record?)
+	if NpcAnimSlots.enabled() then
+		publishAction(npc, track, rec)
+		return
+	end
 	if npc.action == track then
 		return
 	end
@@ -359,7 +442,9 @@ function NpcBody.spawn(look: any, build: (any) -> any, cfg: Cfg): (Npc?, any)
 		humanoid:SetStateEnabled(s, false)
 	end
 	weigh(model, cfg.NpcHeft)
-	return {
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model:AddTag(NpcAnimNames.Tag.Body)
+	local npc: Npc = {
 		name = look.name,
 		model = model,
 		humanoid = humanoid,
@@ -369,6 +454,8 @@ function NpcBody.spawn(look: any, build: (any) -> any, cfg: Cfg): (Npc?, any)
 		align = facingAlign(root, cfg.FaceResponsiveness),
 		cfg = cfg,
 	}
+	NpcAnimSlots.register(npc)
+	return npc
 end
 
 -- parent at cf (feet), then load the base tracks (an Animator loads only in the DataModel); the engine settles the
