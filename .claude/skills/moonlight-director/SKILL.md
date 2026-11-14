@@ -53,6 +53,8 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` and `docs/
   2. the folder check in `docs/ops/rojo.md` "Rojo quirks" prints nothing, over the **whole** tree, tests included;
   3. the project files are unchanged;
   4. after `checkout --detach`, `curl :PORT/api/rojo` returns 200.
+  5. the place holder runs the size compare `places.sh move` prints before any Play there (`docs/ops/rojo.md` "Rojo quirks";
+     2026-11-13: TestPlace's Rojo missed a move's new files and a Play was lost).
 
   If the folder check prints anything, stop the serve, move, restart, and ask the user to reconnect.
 - Never restart a connected serve without a reason.
