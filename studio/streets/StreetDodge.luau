@@ -4,13 +4,14 @@
 -- Streets script passes in the cars (read from Workspace[Kit.SkyCar.Names.CarFolder] once a tick), the bodies' feet and
 -- Kit.Streets.SkyCarDodge, and the offline tests (studio/streets/tests/streetdodge.luau) drive it.
 --
--- The rule: a car that is moving (its speed at least cfg.MoveMin) threatens the bodies whose feet stand within cfg.Low
--- below its Root (the car's soles) and no more than cfg.Below above it, inside its projected footprint: the capsule
--- swept by a circle of the car's footprint radius plus cfg.Clear, from where the car is to where it will be cfg.Lead
--- seconds on at its present horizontal velocity. A threatened body steps to the capsule's edge, straight out from the
--- capsule's axis on its own side first, then on the far side; a spot inside another threatening car's capsule is
--- dropped. A body at the axis steps to the right of the car's travel (to +x for a car with no horizontal travel). A car
--- that is still (parked, landed, hovering in place) is an obstacle the walk paths round, so it orders no one aside.
+-- The rule: a car that is moving (its speed at least cfg.StillUnder) threatens the bodies whose feet stand within
+-- cfg.LowOver below its Root (the car's soles) and no more than cfg.LowUnder above it, inside its projected
+-- footprint: the capsule swept by a circle of the car's footprint radius plus cfg.AsideRoom, from where the car is
+-- to where it will be cfg.AheadTime seconds on at its present horizontal velocity. A threatened body steps to the
+-- capsule's edge, straight out from its axis on the body's own side first, then on the far side; a spot inside
+-- another threatening car's capsule is dropped. A body at the axis steps to the right of the car's travel (to +x for
+-- a car with no horizontal travel). A car that is still (parked, landed, hovering in place) is an obstacle the walk
+-- paths round, so it orders no one aside.
 -- Sky-car (brief 69) maintains this module until the streets have an owner.
 --
 --   StreetDodge.band(bodies, cfg) -> (lo, hi)?  -- the Root heights a car must be within to threaten any of bodies (nil
@@ -25,11 +26,11 @@
 local StreetDodge = {}
 
 export type Config = {
-	Low: number, -- studs: a car's Root this far above a body's feet, at most, threatens it
-	Below: number, -- studs: a car's Root this far below a body's feet, at most, threatens it
-	Clear: number, -- studs a body stands clear of a car's footprint radius
-	Lead: number, -- seconds ahead a moving car's footprint is projected
-	MoveMin: number, -- studs a second: a car slower than this is still
+	LowOver: number, -- studs: a car's Root this far above a body's feet, at most, threatens it
+	LowUnder: number, -- studs: a car's Root this far below a body's feet, at most, threatens it
+	AsideRoom: number, -- studs a body stands clear of a car's footprint radius
+	AheadTime: number, -- seconds ahead a moving car's footprint is projected
+	StillUnder: number, -- studs a second: a car slower than this is still
 }
 export type Car = { x: number, y: number, z: number, vx: number, vy: number, vz: number, r: number }
 export type Body = { x: number, y: number, z: number }
@@ -46,8 +47,8 @@ local SIDES = table.freeze({ 1, -1 })
 function StreetDodge.band(bodies: { [any]: Body }, cfg: Config): (number?, number?)
 	local lo, hi = math.huge, -math.huge
 	for _, b in bodies do
-		lo = math.min(lo, b.y - cfg.Below)
-		hi = math.max(hi, b.y + cfg.Low)
+		lo = math.min(lo, b.y - cfg.LowUnder)
+		hi = math.max(hi, b.y + cfg.LowOver)
 	end
 	if lo > hi then
 		return nil, nil
@@ -56,16 +57,16 @@ function StreetDodge.band(bodies: { [any]: Body }, cfg: Config): (number?, numbe
 end
 
 function StreetDodge.moving(car: Car, cfg: Config): boolean
-	return car.vx * car.vx + car.vy * car.vy + car.vz * car.vz >= cfg.MoveMin * cfg.MoveMin
+	return car.vx * car.vx + car.vy * car.vy + car.vz * car.vz >= cfg.StillUnder * cfg.StillUnder
 end
 
 local function capsuleOf(car: Car, cfg: Config): Capsule
 	return {
 		ax = car.x,
 		az = car.z,
-		bx = car.x + car.vx * cfg.Lead,
-		bz = car.z + car.vz * cfg.Lead,
-		rad = car.r + cfg.Clear,
+		bx = car.x + car.vx * cfg.AheadTime,
+		bz = car.z + car.vz * cfg.AheadTime,
+		rad = car.r + cfg.AsideRoom,
 		car = car,
 	}
 end
@@ -101,7 +102,7 @@ end
 
 local function threatens(c: Capsule, b: Body, cfg: Config): boolean
 	local dy = c.car.y - b.y
-	return dy <= cfg.Low and dy >= -cfg.Below
+	return dy <= cfg.LowOver and dy >= -cfg.LowUnder
 end
 
 local function inside(caps: { Capsule }, b: Body, s: Spot, cfg: Config, skip: Capsule): boolean

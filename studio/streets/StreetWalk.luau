@@ -19,10 +19,10 @@
 -- before brief 24 (StreetState.walkOpts). In rain (StreetUmbrellas) each piece's walking speed is StreetUmbrellas'
 -- pace, and a walker at the end of a piece of its walk (not at or across a crossing) sometimes stops to watch the
 -- playing busker (StreetPerformers' watch), facing it. A low sky car's order (Walker.dodge, the Streets script's
--- StreetDodge pass) is obeyed wherever the body is, walking, waiting at a curb or watching: it steps to the order's
--- point, stands there while the order stands and Kit.Streets.SkyCarDodge.Pause more, then walks the halted piece again
--- from where it stands (a curb waiter faces across again). Sky-car (brief 69) maintains the order's handling until the
--- streets have an owner.
+-- StreetDodgePass) is obeyed wherever the body is, walking, waiting at a curb or watching: it steps to the order's
+-- point, stands there while the order stands and Kit.Streets.SkyCarDodge.AsideHold more, then walks the halted piece
+-- again from where it stands (a curb waiter faces across again). Sky-car (brief 69) maintains the order's handling
+-- until the streets have an owner.
 --
 --   StreetWalk.new(st) -> Walk     -- the walk for the Streets script's state st (StreetState), which owns the object
 --     .body(wk, gen)               -- walk wk's body along its route until it is gone (st.alive false, wk.gen past
@@ -91,10 +91,9 @@ local function laneOn(wk: Walker, leg: StreetRoute.Leg): (number, number?)
 	return 0, nil
 end
 
--- obey a low sky car's order (wk.dodge, set by the Streets script's StreetDodge pass) if there is one: step to its
--- point with a plain MoveTo (a short step, its room checked when it was ordered), stand there while the order stands
--- (following its point as the car moves on), then stand DODGE.Pause seconds more unless a new order comes; true when it
--- stepped aside
+-- obey a low sky car's order (wk.dodge, set by StreetDodgePass) if there is one: step to its point with a plain MoveTo
+-- (a short step, its room checked when it was ordered), stand there while the order stands (following its point as the
+-- car moves on), then stand DODGE.AsideHold seconds more unless a new order comes; true when it stepped aside
 local function stepAside(wk: Walker, npc: Npc, live: () -> boolean): boolean
 	local going = wk.dodge
 	if going == nil then
@@ -114,7 +113,7 @@ local function stepAside(wk: Walker, npc: Npc, live: () -> boolean): boolean
 		NpcBody.animate(npc)
 		task.wait(S.Tick)
 	end
-	local done = os.clock() + DODGE.Pause
+	local done = os.clock() + DODGE.AsideHold
 	while live() and wk.dodge == nil and os.clock() < done do
 		NpcBody.animate(npc)
 		task.wait(S.Tick)

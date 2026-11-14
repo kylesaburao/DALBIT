@@ -1,11 +1,11 @@
 --!strict
 -- Offline tests for the street's step aside from a sky car (the pure module studio/streets/StreetDodge.luau; brief 69
--- item 15): band spans every body's feet from Below under to Low over; a still car orders no one aside; a moving car
--- low over a body inside its projected footprint orders it to the capsule's edge on its own side first, then the far
--- side; a car too high, too far below or off to the side orders no one; the projection reaches ahead along the travel
--- and not behind; a body on the axis steps to the right of the travel; a spot inside another car's capsule is dropped;
--- and the module table is frozen. The config is the tests' own (Kit does not load offline), its values chosen apart
--- from Kit.Streets.SkyCarDodge's so no test leans on them. Run from the repo root:
+-- item 15): band spans every body's feet from LowUnder under to LowOver over; a still car orders no one aside; a
+-- moving car low over a body inside its projected footprint orders it to the capsule's edge on its own side first,
+-- then the far side; a car too high, too far below or off to the side orders no one; the projection reaches ahead
+-- along the travel and not behind; a body on the axis steps to the right of the travel; a spot inside another car's
+-- capsule is dropped; and the module table is frozen. The config is the tests' own (Kit does not load offline), its
+-- values chosen apart from Kit.Streets.SkyCarDodge's so no test leans on them. Run from the repo root:
 --     luau studio/streets/tests/streetdodge.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local StreetDodge = require("../StreetDodge")
@@ -13,7 +13,7 @@ local StreetDodge = require("../StreetDodge")
 type Car = StreetDodge.Car
 type Body = StreetDodge.Body
 
-local CFG: StreetDodge.Config = { Low = 10, Below = 2, Clear = 3, Lead = 2, MoveMin = 0.5 }
+local CFG: StreetDodge.Config = { LowOver = 10, LowUnder = 2, AsideRoom = 3, AheadTime = 2, StillUnder = 0.5 }
 local NEAR = 1e-6
 
 local passed, failed = 0, {}
@@ -45,16 +45,16 @@ local function body(x: number, y: number, z: number): Body
 	return { x = x, y = y, z = z }
 end
 
-test("band spans every body from Below under its feet to Low over", function()
+test("band spans every body from LowUnder under its feet to LowOver over", function()
 	local lo, hi = StreetDodge.band({ a = body(0, 5, 0), b = body(9, 20, 9) }, CFG)
 	assert(lo ~= nil and hi ~= nil, "a band for two bodies")
-	near(lo, 5 - CFG.Below, "lo")
-	near(hi, 20 + CFG.Low, "hi")
+	near(lo, 5 - CFG.LowUnder, "lo")
+	near(hi, 20 + CFG.LowOver, "hi")
 	local none = StreetDodge.band({}, CFG)
 	assert(none == nil, "no band with no bodies")
 end)
 
-test("moving is the car's whole speed against MoveMin, a vertical descent included", function()
+test("moving is the car's whole speed against StillUnder, a vertical descent included", function()
 	assert(not StreetDodge.moving(car(0, 0, 0, 0, 0, 1), CFG), "a still car")
 	assert(StreetDodge.moving({ x = 0, y = 0, z = 0, vx = 0, vy = -1, vz = 0, r = 1 }, CFG), "a descending car")
 	assert(StreetDodge.moving(car(0, 0, 0, 1, 0, 1), CFG), "a car on the move")
@@ -71,24 +71,24 @@ test("a low moving car orders a body inside its footprint to the edge, its own s
 	local out = StreetDodge.asides({ c }, { a = body(3, 0, 2) }, CFG)
 	local spots = out.a
 	assert(spots ~= nil and #spots == 2, "two spots")
-	local rad = c.r + CFG.Clear
+	local rad = c.r + CFG.AsideRoom
 	near(spots[1].x, 3, "own side x")
 	near(spots[1].z, rad, "own side z")
 	near(spots[2].x, 3, "far side x")
 	near(spots[2].z, -rad, "far side z")
 end)
 
-test("height: within Low over the feet and Below under them, no further", function()
+test("height: within LowOver over the feet and LowUnder under them, no further", function()
 	local bodies = { a = body(1, 0, 1) }
-	assert(StreetDodge.asides({ car(0, CFG.Low, 0, 5, 0, 5) }, bodies, CFG).a ~= nil, "at Low")
-	assert(StreetDodge.asides({ car(0, CFG.Low + 0.1, 0, 5, 0, 5) }, bodies, CFG).a == nil, "over Low")
-	assert(StreetDodge.asides({ car(0, -CFG.Below, 0, 5, 0, 5) }, bodies, CFG).a ~= nil, "at Below")
-	assert(StreetDodge.asides({ car(0, -CFG.Below - 0.1, 0, 5, 0, 5) }, bodies, CFG).a == nil, "under Below")
+	assert(StreetDodge.asides({ car(0, CFG.LowOver, 0, 5, 0, 5) }, bodies, CFG).a ~= nil, "at LowOver")
+	assert(StreetDodge.asides({ car(0, CFG.LowOver + 0.1, 0, 5, 0, 5) }, bodies, CFG).a == nil, "past LowOver")
+	assert(StreetDodge.asides({ car(0, -CFG.LowUnder, 0, 5, 0, 5) }, bodies, CFG).a ~= nil, "at LowUnder")
+	assert(StreetDodge.asides({ car(0, -CFG.LowUnder - 0.1, 0, 5, 0, 5) }, bodies, CFG).a == nil, "past LowUnder")
 end)
 
-test("the footprint reaches Lead seconds ahead along the travel, never behind or off to the side", function()
+test("the footprint reaches AheadTime seconds ahead along the travel, never behind or off to the side", function()
 	local c = car(0, 4, 0, 10, 0, 2) -- reaches to x = 20, radius 5
-	local rad = c.r + CFG.Clear
+	local rad = c.r + CFG.AsideRoom
 	local out = StreetDodge.asides({ c }, {
 		ahead = body(19, 0, 0),
 		beyond = body(20 + rad + 0.1, 0, 0),
@@ -106,7 +106,7 @@ test("a body on the axis steps to the right of the travel first", function()
 	local c = car(0, 4, 0, 5, 0, 5)
 	local spots = StreetDodge.asides({ c }, { a = body(4, 0, 0) }, CFG).a
 	assert(spots ~= nil and #spots == 2, "two spots")
-	near(spots[1].z, c.r + CFG.Clear, "right of the travel")
+	near(spots[1].z, c.r + CFG.AsideRoom, "right of the travel")
 end)
 
 test("a spot inside another moving car's capsule is dropped, and none left is an empty list", function()
@@ -116,7 +116,7 @@ test("a spot inside another moving car's capsule is dropped, and none left is an
 	local spots = StreetDodge.asides({ first, second }, { a = body(4, 0, 2) }, CFG).a
 	assert(spots ~= nil, "ordered aside")
 	assert(#spots == 1, "only the far side is clear of the second car")
-	near(spots[1].z, -(first.r + CFG.Clear), "the far side")
+	near(spots[1].z, -(first.r + CFG.AsideRoom), "the far side")
 	local boxed = StreetDodge.asides({ first, second, car(0, 4, -10, 5, 0, 5) }, { a = body(4, 0, 2) }, CFG).a
 	assert(boxed ~= nil and #boxed == 0, "boxed in: no spot")
 end)
