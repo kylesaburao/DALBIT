@@ -216,3 +216,13 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
     time (Recommended)"). Item 68's deck-edge fix and item 70's speeds land on main, which syncs into MOONLIGHT live;
     item 64's plate and end lamps take the car template rebuild turn; one Play checks all of it. The director notifies
     the user when the turn is ready to save.
+72. **Plate and end lamps, the user's answers** (2026-11-14, session dir2; on sky-car's Fable design pass for item 64):
+    - Plate spot: "Low on the end, tilted back (Recommended)": on the spine foot just above the belt line, reclined 30
+      degrees, brass bezel, lacquer face.
+    - Plate text: "Name in white (Recommended)": VIP or STAFF in brass on top, the pilot's name in LED white below.
+    - Lamps on: "While piloted (Recommended)": the plate is lit whenever it's a player's car; the lamps are on while a
+      pilot is seated and during the drop-in and fly-off, dark when parked empty; fleet cars dark.
+    - Acceptance: "From the Play capture (Recommended)": built, then accepted from one capture in the MOONLIGHT Play.
+    *Director dir2's calls (from items 16, 29, 36, 37):* one plate at each end, only the pilot's tail end lit (the car is
+    symmetric and the ends swap with the pilot); tail red reuses `Kit.Palette.LaserRed` and white the existing LedWhite
+    (no palette change); item 36's warm belly landing light rides this same template rebuild.
