@@ -14,6 +14,7 @@ local HotbarRules = require("../../services/ReplicatedStorage/DalbitFood/HotbarR
 local HudLayout = require("../client/HudLayout")
 local KitArg = require("./kit_arg")
 local MoonLayout = require("../client/MoonLayout")
+local MoonNames = require("../client/MoonNames")
 local MoonRules = require("../client/MoonRules")
 local SettingsRules = require("../client/SettingsRules")
 
@@ -329,7 +330,14 @@ local function compactHeader(): number
 	local words = HudLayout.estimateWidth(V.ButtonText, D.LabelTextSize, adv)
 		+ D.RowGap
 		+ HudLayout.estimateWidth(MoonLayout.figure(9999999, V), V.CompactFigureSize, adv)
-	local tabs = string.split(V.Tabs, ",")
+	-- the boards' tabs: the sky car's VIP tab (brief 69 item 62) is the eighth, and the track scrolls to it with the edge
+	-- fade, so the 698 panel holds the track of the others
+	local tabs: { string } = {}
+	for _, tab in string.split(V.Tabs, ",") do
+		if tab ~= MoonNames.Tab.Vip then
+			table.insert(tabs, tab)
+		end
+	end
 	local track = 2 * (D.RingWidth + D.TrackPadding) + (#tabs - 1) * D.TrackPadding
 	for _, tab in tabs do
 		track += HudLayout.estimateWidth(V["Tab_" .. tab], D.LabelTextSize, adv) + 2 * V.CompactTabPaddingX
@@ -337,11 +345,14 @@ local function compactHeader(): number
 	return 2 * MoonLayout.inset(MODE.Compact, V, D) + words + V.CompactHeaderGap + track
 end
 
-test("the compact header fits the phone boards' 698 px panel with the worst-case figure", function()
-	local need = compactHeader()
-	print(string.format("      the compact header needs %.1f px", need))
-	assert(need <= 698, string.format("the compact header needs %.1f px of 698", need))
-end)
+test(
+	"the compact header fits the phone boards' 698 px panel with the worst-case figure (the VIP tab scrolls)",
+	function()
+		local need = compactHeader()
+		print(string.format("      the compact header needs %.1f px", need))
+		assert(need <= 698, string.format("the compact header needs %.1f px of 698", need))
+	end
+)
 
 -- BC-MOON-14 (States N): a Full tab may size to its content for now (OWNED with nothing yet)
 test("a tab's sizing now: its `now` wins while it gives one, else the registered sizing", function()
