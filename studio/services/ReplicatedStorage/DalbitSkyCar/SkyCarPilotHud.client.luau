@@ -281,7 +281,6 @@ local function place()
 	local isTouch = HudViewport.touch(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 	touch:set(isTouch)
 	hudScale:set(SettingsRules.scale(viewH, D))
-	local k = SkyCarPilotHudLayout.scale(viewH, SPEC)
 	if isTouch then
 		local jump = jumpBox(area)
 		-- the GUI stands inside the safe area: its top left is the insets, and the thumbstick zone is the screen's
@@ -320,7 +319,6 @@ local function place()
 	end
 	local toast = SkyCarPilotHudLayout.bandToast(area.X, TOAST_W, viewH, SPEC)
 	toastAt:set(UDim2.fromOffset(toast.x + toast.w / 2, toast.y))
-	hudScale:set(k)
 end
 
 -- ---------------------------------------------------------------- the desktop panels
