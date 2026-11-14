@@ -18,7 +18,11 @@ impl TempDir {
     /// A new empty folder in the system's temporary folder, named `prefix`, this process's id and a serial.
     pub fn new(prefix: &str) -> Result<Self> {
         static SERIAL: AtomicUsize = AtomicUsize::new(0);
-        let name = format!("{prefix}{}-{}", std::process::id(), SERIAL.fetch_add(1, Ordering::Relaxed));
+        let name = format!(
+            "{prefix}{}-{}",
+            std::process::id(),
+            SERIAL.fetch_add(1, Ordering::Relaxed)
+        );
         let path = std::env::temp_dir().join(name);
         fs::create_dir(&path).map_err(|e| Error(format!("cannot make {}: {e}", path.display())))?;
         Ok(Self(path))
@@ -95,7 +99,11 @@ pub(crate) mod tests {
         assert_eq!(script, root.path().join("top/tests/x.luau"));
         assert!(script.parent().is_some_and(Path::is_dir));
         let copied = root.path().join("top/sub/b.luau");
-        assert!(!fs::symlink_metadata(&copied).unwrap_or_else(|e| panic!("{e}")).is_symlink());
+        assert!(
+            !fs::symlink_metadata(&copied)
+                .unwrap_or_else(|e| panic!("{e}"))
+                .is_symlink()
+        );
         assert_eq!(fs::read_to_string(copied).unwrap_or_else(|e| panic!("{e}")), "a");
     }
 }

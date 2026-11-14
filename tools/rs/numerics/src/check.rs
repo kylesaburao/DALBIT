@@ -47,9 +47,14 @@ pub fn check_mode(metadata: &Value, plain: bool, out: &mut dyn Write) -> Result<
     }
     let mode = py::str_of(&mode);
     if plain {
-        return error::value(format!("numerics generated on {mode} Luau; a delivery generates them with --plain"));
+        return error::value(format!(
+            "numerics generated on {mode} Luau; a delivery generates them with --plain"
+        ));
     }
-    say(out, &format!("NOTE scene numerical package: generated on {mode} Luau; a delivery regenerates it with --plain"))
+    say(
+        out,
+        &format!("NOTE scene numerical package: generated on {mode} Luau; a delivery regenerates it with --plain"),
+    )
 }
 
 /// generate_numerics.py `compile_tracks` in coverage mode: the coverage records and `{read path: digest}` of Kit's
@@ -104,7 +109,9 @@ pub fn first_changed_read(saved: &Value, current: &BTreeMap<String, String>) -> 
 fn pair(venue: &Value, key: &Value) -> Result<(String, String)> {
     match (venue.as_str(), key.as_str()) {
         (Some(v), Some(k)) => Ok((v.to_owned(), k.to_owned())),
-        _ => Err(error::type_error("'<' not supported between instances of a key that isn't str")),
+        _ => Err(error::type_error(
+            "'<' not supported between instances of a key that isn't str",
+        )),
     }
 }
 
@@ -125,18 +132,29 @@ pub fn validate(coverage: &[Value], tracks: &Value, first: bool) -> Result<()> {
     let tracks = py::iter(tracks)?;
     let mut actual = Vec::new();
     for track in &tracks {
-        actual.push((py::get(track, keys::VENUE_ID)?.clone(), py::get(track, keys::TRACK_KEY)?.clone()));
+        actual.push((
+            py::get(track, keys::VENUE_ID)?.clone(),
+            py::get(track, keys::TRACK_KEY)?.clone(),
+        ));
     }
     let in_actual = |(v, k): &(String, String)| {
-        actual.iter().any(|(a, b)| py::eq(a, &Value::String(v.clone())) && py::eq(b, &Value::String(k.clone())))
+        actual
+            .iter()
+            .any(|(a, b)| py::eq(a, &Value::String(v.clone())) && py::eq(b, &Value::String(k.clone())))
     };
-    let in_expected =
-        |(a, b): &(Value, Value)| expected.iter().any(|(v, k)| a.as_str() == Some(v) && b.as_str() == Some(k));
+    let in_expected = |(a, b): &(Value, Value)| {
+        expected
+            .iter()
+            .any(|(v, k)| a.as_str() == Some(v) && b.as_str() == Some(k))
+    };
     if !expected.iter().all(in_actual) || !actual.iter().all(in_expected) {
         let mut absent: Vec<(String, String)> = expected.iter().filter(|p| !in_actual(p)).cloned().collect();
         absent.sort();
         absent.dedup();
-        return error::value(format!("missing/extra shipped numerical keys: {}", py::repr_pairs(&absent)));
+        return error::value(format!(
+            "missing/extra shipped numerical keys: {}",
+            py::repr_pairs(&absent)
+        ));
     }
     let mut venues: Vec<(&Value, &Value)> = Vec::new();
     for venue in coverage {
@@ -160,7 +178,10 @@ fn check_track(track: &Value, venues: &[(&Value, &Value)]) -> Result<()> {
     let required = py::get_by(py::get(venue, keys::TRACKS)?, key)?;
     let name = || {
         key.as_str().map(str::to_owned).ok_or_else(|| {
-            error::type_error(&format!("can only concatenate str (not \"{}\") to str", py::type_name(key)))
+            error::type_error(&format!(
+                "can only concatenate str (not \"{}\") to str",
+                py::type_name(key)
+            ))
         })
     };
     if !py::eq(py::get(track, keys::SCENES)?, py::get(required, keys::SCENES)?) {
@@ -180,10 +201,18 @@ fn check_track(track: &Value, venues: &[(&Value, &Value)]) -> Result<()> {
 }
 
 /// The saved Kit reads (`metadata.get('kitReads', {})`) and their paths, sorted.
-fn saved_reads(metadata: &Value) -> Result<(Value, Vec<String>)> {
+pub(crate) fn saved_reads(metadata: &Value) -> Result<(Value, Vec<String>)> {
     let saved = match metadata {
-        Value::Object(map) => map.get(keys::KIT_READS).cloned().unwrap_or(Value::Object(serde_json::Map::new())),
-        other => return Err(error::type_error(&format!("'{}' object has no attribute 'get'", py::type_name(other)))),
+        Value::Object(map) => map
+            .get(keys::KIT_READS)
+            .cloned()
+            .unwrap_or(Value::Object(serde_json::Map::new())),
+        other => {
+            return Err(error::type_error(&format!(
+                "'{}' object has no attribute 'get'",
+                py::type_name(other)
+            )));
+        }
     };
     let mut paths: Vec<String> = py::iter(&saved)?.iter().map(py::str_of).collect();
     paths.sort();
@@ -198,7 +227,10 @@ pub fn check_package(repo: &Path, first: bool, plain: bool, digest: FileDigest, 
     let state = dependency_state(repo, &overall_digest(&saved), digest)?;
     let format_ok = py::eq(py::get(&metadata, keys::FORMAT_VERSION)?, &Value::from(FORMAT_VERSION));
     if !format_ok
-        || !py::eq(py::get(&metadata, keys::SOURCE_DIGEST)?, &Value::String(state.digest.clone()))
+        || !py::eq(
+            py::get(&metadata, keys::SOURCE_DIGEST)?,
+            &Value::String(state.digest.clone()),
+        )
         || !py::eq(py::get(&metadata, keys::DEPENDENCIES)?, &dependencies_value(&state))
     {
         return error::value("stale numerical compiler/plan/generator inputs; regenerate saved scene data");
@@ -220,8 +252,14 @@ pub fn check_package(repo: &Path, first: bool, plain: bool, digest: FileDigest, 
 }
 
 /// A state's dependencies as a JSON object.
-fn dependencies_value(state: &State) -> Value {
-    Value::Object(state.dependencies.iter().map(|(k, v)| (k.clone(), Value::String(v.clone()))).collect())
+pub(crate) fn dependencies_value(state: &State) -> Value {
+    Value::Object(
+        state
+            .dependencies
+            .iter()
+            .map(|(k, v)| (k.clone(), Value::String(v.clone())))
+            .collect(),
+    )
 }
 
 /// The state hook: what the check computes from this tree and the saved Kit read paths, as one JSON object

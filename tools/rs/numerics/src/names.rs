@@ -8,6 +8,10 @@ pub const RUNNER: &str = "docs/detail-notes/45-precomputed-shows/tools/extract_n
 pub const OUTPUT: &str = "studio/club/client/PreparedNumerics";
 /// The package's manifest (generate_numerics.py `MANIFEST`).
 pub const MANIFEST: &str = "docs/detail-notes/45-precomputed-shows/tools/numerics_manifest.json";
+/// The generated registry module, and the text before the source digest's literal in it (generate_numerics.py's
+/// `Index.SourceDigest = ` line).
+pub const INDEX_MODULE: &str = "Index.luau";
+pub const INDEX_DIGEST_PREFIX: &str = "Index.SourceDigest = ";
 /// The Kit read tracer the compiler loads (generate_numerics.py `KIT_READS_TRACER`).
 pub const KIT_READS_TRACER: &str = "studio/club/tests/KitReads.luau";
 /// The Python files the numerics state also hashes (generate_numerics.py's own file and `kit_reads.py`).

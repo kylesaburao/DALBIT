@@ -141,7 +141,9 @@ fn is_function(statement: &[&str]) -> bool {
 
 /// `Kit.x = ...`, `function Kit.x` and `local ...` statements write only what they name on their left.
 fn is_read_only_form(statement: &[&str]) -> bool {
-    statement.first() == Some(&LOCAL) || statement.starts_with(&[FUNCTION, KIT_NAME]) || statement.first() == Some(&KIT_NAME)
+    statement.first() == Some(&LOCAL)
+        || statement.starts_with(&[FUNCTION, KIT_NAME])
+        || statement.first() == Some(&KIT_NAME)
 }
 
 fn passes_bare(statement: &[&str], name: &str) -> bool {
@@ -160,7 +162,11 @@ fn writes(statement: &[&str], name: &str) -> bool {
 /// everything it needs, in Kit's order.
 pub fn function_closure<'a>(every: &[Statement<'a>], path: &str) -> std::result::Result<Vec<&'a str>, Fail> {
     let head: Vec<&str> = path.split('.').collect();
-    let form: Vec<&str> = head.iter().flat_map(|piece| [*piece, DOT]).take(head.len() * 2 - 1).collect();
+    let form: Vec<&str> = head
+        .iter()
+        .flat_map(|piece| [*piece, DOT])
+        .take(head.len() * 2 - 1)
+        .collect();
     let mut root = Vec::new();
     for (index, statement) in every.iter().enumerate() {
         let slice = statement.get(1..).unwrap_or(&[]);
@@ -175,9 +181,8 @@ pub fn function_closure<'a>(every: &[Statement<'a>], path: &str) -> std::result:
     if root.len() != 1 {
         return unbounded(format!("{} function statements for {path}", root.len()));
     }
-    let assigns = Regex::new(&format!(r"(^|[^.\w]){}=[^=]", regex::escape(path))).map_err(|e| {
-        Fail::Uncaught(Error::Uncaught(format!("re.error: {e}")))
-    })?;
+    let assigns = Regex::new(&format!(r"(^|[^.\w]){}=[^=]", regex::escape(path)))
+        .map_err(|e| Fail::Uncaught(Error::Uncaught(format!("re.error: {e}"))))?;
     for (index, statement) in every.iter().enumerate() {
         let joined = statement.concat();
         if !root.contains(&index) && joined.contains(path) && assigns.is_match(&joined) {
@@ -194,7 +199,9 @@ pub fn function_closure<'a>(every: &[Statement<'a>], path: &str) -> std::result:
     let mut pending = root;
     while let Some(at) = pending.pop() {
         for name in named(&every[at]) {
-            let Some(declarations) = locals_at.get(name) else { continue };
+            let Some(declarations) = locals_at.get(name) else {
+                continue;
+            };
             if name == KIT_NAME {
                 continue;
             }
@@ -226,7 +233,10 @@ impl<'a> KitText<'a> {
     /// `text` is Kit.luau's, `whole` every Kit source's, concatenated.
     #[must_use]
     pub fn new(text: &'a str, whole: &'a str) -> Self {
-        Self { whole, every: statements(text) }
+        Self {
+            whole,
+            every: statements(text),
+        }
     }
 
     /// kit_reads.py `function_closure(text, path)`: the path's form first, then the statements, then the closure.
@@ -246,7 +256,9 @@ impl<'a> KitText<'a> {
             Ok(tokens) => Ok(tokens.join(" ")),
             Err(Fail::Unbounded(reason)) => {
                 let line = format!("PHASE kit read {path} hashes the whole Kit text: {reason}");
-                writeln!(out, "{line}").and_then(|()| out.flush()).map_err(|e| error::os(&e, None))?;
+                writeln!(out, "{line}")
+                    .and_then(|()| out.flush())
+                    .map_err(|e| error::os(&e, None))?;
                 Ok(self.whole.to_owned())
             }
             Err(Fail::Uncaught(error)) => Err(error),
@@ -270,10 +282,12 @@ pub fn read_digests(rows: &[Value], kit: &KitText<'_>, out: &mut dyn Write) -> R
 
 /// A value the Python joins or keys as a string.
 fn text_of(value: &Value) -> Result<String> {
-    value
-        .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| error::type_error(&format!("sequence item 0: expected str instance, {} found", py::type_name(value))))
+    value.as_str().map(str::to_owned).ok_or_else(|| {
+        error::type_error(&format!(
+            "sequence item 0: expected str instance, {} found",
+            py::type_name(value)
+        ))
+    })
 }
 
 /// kit_reads.py `overall_digest`: sha256 of the reads map as sorted compact JSON.
@@ -322,7 +336,13 @@ mod tests {
     fn declarations_match_the_python() {
         let decl = |text: &str| -> Vec<String> {
             let every = statements(text).unwrap_or_default();
-            every.first().map(|s| declared(s).unwrap_or_default()).unwrap_or_default().into_iter().map(str::to_owned).collect()
+            every
+                .first()
+                .map(|s| declared(s).unwrap_or_default())
+                .unwrap_or_default()
+                .into_iter()
+                .map(str::to_owned)
+                .collect()
         };
         assert_eq!(decl("local a: number, b = 1, 2"), ["a", "b"]);
         assert_eq!(decl("local function f() end"), ["f"]);
@@ -339,8 +359,8 @@ mod tests {
         ]);
         let mut out = Vec::new();
         let kit = KitText::new(KIT, "WHOLE");
-        let digests = read_digests(rows.as_array().map_or(&[], Vec::as_slice), &kit, &mut out)
-            .unwrap_or_else(|e| panic!("{e}"));
+        let digests =
+            read_digests(rows.as_array().map_or(&[], Vec::as_slice), &kit, &mut out).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(
             String::from_utf8_lossy(&out),
             "PHASE kit read Kit.B hashes the whole Kit text: Kit.B needs a statement computed from Kit values: local bad = Kit . A\n"
@@ -348,11 +368,17 @@ mod tests {
         let expected = [
             ("A", "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"),
             ("B", "4369084d8cbccd9e88e3a9df84ba6e381f21604910813ad50c9b0e3e61a7df73"),
-            ("F.g", "6434e9138af74cfa625a4114f26da760aa9a30951fb5921eed0de5be91941bcb"),
+            (
+                "F.g",
+                "6434e9138af74cfa625a4114f26da760aa9a30951fb5921eed0de5be91941bcb",
+            ),
         ];
         let got: Vec<(&str, &str)> = digests.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         assert_eq!(got, expected);
         let map = serde_json::to_value(&digests).unwrap_or(Value::Null);
-        assert_eq!(overall_digest(&map), "a9e57ee8b88fb73c415101ec26305744fc3d25f95a32f9eb033087749b31b348");
+        assert_eq!(
+            overall_digest(&map),
+            "a9e57ee8b88fb73c415101ec26305744fc3d25f95a32f9eb033087749b31b348"
+        );
     }
 }

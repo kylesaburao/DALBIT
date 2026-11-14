@@ -30,9 +30,16 @@ pub fn directory_inventory(output: &Path, expected: &[String]) -> Result<BTreeMa
             actual.insert(name, size);
         }
     }
-    let extras: Vec<&str> = actual.keys().filter(|n| !expected.contains(n)).map(String::as_str).collect();
-    let mut missing: Vec<&str> =
-        expected.iter().filter(|n| !actual.contains_key(*n)).map(String::as_str).collect();
+    let extras: Vec<&str> = actual
+        .keys()
+        .filter(|n| !expected.contains(n))
+        .map(String::as_str)
+        .collect();
+    let mut missing: Vec<&str> = expected
+        .iter()
+        .filter(|n| !actual.contains_key(*n))
+        .map(String::as_str)
+        .collect();
     missing.sort_unstable();
     missing.dedup();
     if !extras.is_empty() || !missing.is_empty() {

@@ -92,7 +92,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `mjob` | `mjob`, `mwait`, `mtargets` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mtargets` is the cap on the machine's cargo targets ("mtargets" below), in this crate so `Cargo.lock`, which every code hash reads, gains no package |
 | `msizes` | `msizes` | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
-| `numerics` | `numerics` (run as `tools/rs/bin/numerics`) | the check of `docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py` (`--check [--plain] [--first]`), at byte parity; its generation stays Python ("numerics" below) |
+| `numerics` | `numerics` (run as `tools/rs/bin/numerics`) | the check of `docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py` (`check [--plain] [--first]`) on comment-blind digests, and `stamp` after each Python generation; its generation stays Python ("numerics" below) |
 | `planar` | none (library) | nothing: planar operations on solids, `cut_panel` (a convex panel less every keep-out's footprint on its slab, as kept and dropped convex pieces) and the coplanar-face overlap test (`seoul_stadium_checks.coplanar`), on `geom` and `poly`, pure, no I/O |
 | `plandiff` | none (library) | nothing: the per-element diff report (brief 62 item 3): two plans' parts matched inside each element (shape, finish, size within a tolerance, then nearest solid), parts added, removed, moved more than `MOVE_TOL` (0.1 stud), turned or reflagged (lock flags differ), joined counts (touching blocks joined as `seoul_rows_compact.py` joins rows), region groups and named cases, as a text report and a CSV, deterministic, pure, no I/O |
 | `poly` | none (library) | nothing: the plan generators' 2D polygon operations on `geom`'s `Vec2` (areas, convexity, point tests, clipping, convex differences, mitred offsets, ear clipping and convex parts, the strip fill, the rect cuts and box algebra), ported by name, pure, no I/O |
@@ -440,15 +440,31 @@ mcheck flush [--if-due | --when-due]
 ### numerics
 
 `tools/rs/bin/numerics check [--plain] [--first]` is `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py
---check [--plain] [--first]` ported whole: the scene-numerics package (`studio/club/client/PreparedNumerics`) against
-its manifest (`numerics_manifest.json` beside the Python), with the same NOTE, PASS and FAIL lines, error messages,
-PHASE lines (their seconds aside) and exit codes. It writes nothing. The wrapper is `bin/hudicons`'s pattern (built from
-the checkout it is run in, under `mhold slots build`; `numerics/tests/wrapper_test.rs`). The input state's per-file
-digest is one seam, `numerics::deps::FileDigest` (`raw_digest`, sha256 of the bytes, is what the manifest records).
-`tools/rs/bin/numerics state [--plain]` prints what the check computes as one JSON object: `dependencies`,
-`sourceDigest` and the current `kitReads`, to compare with the manifest's. The bundle and luau run are `luaubundle`'s.
-Tests: `cargo test -p numerics` (the JSON digest form, Python's `repr` and `==`, the Kit tokenizer, closures and read
-digests against values from kit_reads.py, the closure walk on a fixture tree, the wrapper).
+--check [--plain] [--first]` ported, with one difference: the per-file digests of the input state are comment-blind.
+The scene-numerics package (`studio/club/client/PreparedNumerics`) is checked against its manifest
+(`numerics_manifest.json` beside the Python) with the same NOTE, PASS and FAIL lines, error messages, PHASE lines (their
+seconds aside) and exit codes. It writes nothing. The wrapper is `bin/hudicons`'s pattern (built from the checkout it is
+run in, under `mhold slots build`; `numerics/tests/wrapper_test.rs`).
+
+The input state's per-file digest is one seam, `numerics::deps::FileDigest`. The check and `state` use `blind_digest`:
+for a `.luau` or `.lua` file that is UTF-8, sha256 over the line `moonlight-numerics-luau-tokens-v1` then each code
+token of the file (kit_reads.py's token pattern, from `numerics::tokens::pieces`) and each `--!` directive comment that
+starts a line, as its byte length (u64 little-endian) and its source bytes; comments and whitespace are not in it, so
+a comment-only or layout-only edit in a Show module leaves the check passing and any code edit fails it as stale
+inputs. Any other file is the sha256 of its bytes (`raw_digest`, what the Python generator writes).
+
+`tools/rs/bin/numerics stamp` follows every Python generation (the generator writes raw digests): it runs no compiler and
+compares the manifest with this tree's blind and raw states. Already blind: `SAME ...`, nothing written. Raw, so a fresh
+generation of this tree: it rewrites the manifest's `dependencies` and `sourceDigest` and the `sha256` of its
+`Index.luau` entry, and the one `Index.SourceDigest` literal in `Index.luau`, and prints `STAMPED ...`. Anything else
+(the package is stale for this tree) is a `FAIL` and exit 1 with nothing written, so a stamp never makes a stale package
+pass; it also refuses a manifest that isn't in the form Python's `json.dumps(sort_keys=True, indent=2)` writes
+(`numerics::pyjson::dumps_indented`). `tools/rs/bin/numerics state [--plain]` prints what the check computes as one
+JSON object: `dependencies`, `sourceDigest` and the current `kitReads`, to compare with the manifest's. The bundle and
+luau run are `luaubundle`'s.
+Tests: `cargo test -p numerics` (the JSON digest forms, Python's `repr` and `==`, the Kit tokenizer, the digests, the
+stamp's decision and rewrite, closures and read digests against values from kit_reads.py, the closure walk on a fixture
+tree, the wrapper).
 
 ### mstatus
 
