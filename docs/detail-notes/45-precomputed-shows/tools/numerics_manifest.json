@@ -1188,7 +1188,7 @@
     "studio/npc/NpcBody.luau": "6859bde7e9787d1d972238309b7fbc5f99bdd54c6c77e52334613f41f1e49e0a",
     "studio/npc/NpcDrive.luau": "2a78cee61a2bab8b8192edcc6932e540a63952720478e36201609a64a698ab26",
     "studio/npc/SeatPrompt.luau": "56678b8c7c7ff1d5866b5309ba9eaed6a748abdc68d48b73f03dad850b23023a",
-    "studio/npc/StaffLines.luau": "c3b5102baa3ca7aaec37117c99eb3ab3f50cbe4cff7af1a683a453b04a6521a9",
+    "studio/npc/StaffLines.luau": "30c74a110f328a9a17d7f679b4b3ffaf3e84e22356bf606f737191cb5c5622c5",
     "studio/npc/client/NpcNames.luau": "fbbd2069485bd1d4782aea3dc518a0bcd995ed93e66e5dcb74fd37cbc2ef678b",
     "studio/npc/tests/kit.luau": "a7b87b6e93667eb41bb8acb3b5fa14c015179dfcf8fa4ea7425bca37379fd7c3",
     "studio/npc/tests/kitload.luau": "8e55aa3054995ec652c72e81048f6ea3ec7bee61e4ec449132f443e44e8a6f30",
@@ -4132,7 +4132,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "c67c2d84d5a64b06b73b3828d695cb7d507a3325fc9ad5d2117acfd3f1f804ab"
+      "sha256": "1f3edd733df00adfb3d38acd5e72c240f9ca11eaaea304d95395bc03f38d94cf"
     },
     "SharedFamilyScene0838f44a3a43ce82.luau": {
       "bytes": 133882,
@@ -4226,7 +4226,7 @@
   "scope": "all",
   "sharedBytes": 1956193,
   "sharedModuleCount": 22,
-  "sourceDigest": "a32fd4272c948b03c517b1904709e91128a36b7175884aceef1eb0973ce91808",
+  "sourceDigest": "9dc9b61c8bdafc6b2d730996a19714ec85daeb5281b88b851a6c744f4c023311",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
