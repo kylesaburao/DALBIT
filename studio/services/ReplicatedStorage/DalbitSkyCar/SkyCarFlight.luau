@@ -33,7 +33,7 @@
 --            (a rail or guard the car straddles) blocks like a leg off the deck. It never votes for the deck, it
 --            raises the floor, and the ease leaves it behind: away from the blocked points, toward the legs over deck;
 --            where that has no way (a rail centred under the hull) it eases across the blocked points' line (along
---            the pilot's forward for a single point, else across it, to the pilot's forward side or right). The
+--            the hull's belly line for a single point, to the pilot's forward side or right). The
 --            blocked spot farthest along the ease is kept, so the hold stays until that spot is out from under the
 --            car's footprint (the span of its leg and belly points along the ease and across it), even after the
 --            belly points have passed it. A landed car (at rest wherever it was set down) skips the footing until it
@@ -515,8 +515,9 @@ local function blocks(b: Under, deck: number?, reach: number, cfg: Config): bool
 	return b.y >= reach and (deck == nil or b.y > deck + cfg.LegLevel)
 end
 
--- the unit way across the blocked belly points' line when the ease has none: along the pilot's forward for a single
--- point (or several at one spot), else across their line, to the pilot's forward side, or right where it is square
+-- the unit way across the blocked belly points' line when the ease has none: across their line, or for a single point
+-- (or several at one spot) along the hull's belly line (a rail crossing under the centre), else the pilot's forward;
+-- to the pilot's forward side, or right where it is square
 local function across(car: Car, deck: number?, reach: number, cfg: Config): (number, number)
 	local fx, fz = SkyCarFlight.forward(car.look, car.sign)
 	local first: Under?, last: Under? = nil, nil
@@ -533,10 +534,19 @@ local function across(car: Car, deck: number?, reach: number, cfg: Config): (num
 	end
 	local lx, lz = last.x - first.x, last.z - first.z
 	local n = math.sqrt(lx * lx + lz * lz)
-	if n < TINY then
-		return fx, fz
+	local px, pz
+	if n >= TINY then
+		px, pz = -lz / n, lx / n
+	else
+		-- the hull's own line: its first belly point to its last
+		local a, b = car.belly[1], car.belly[#car.belly]
+		lx, lz = b.x - a.x, b.z - a.z
+		n = math.sqrt(lx * lx + lz * lz)
+		if n < TINY then
+			return fx, fz
+		end
+		px, pz = lx / n, lz / n
 	end
-	local px, pz = -lz / n, lx / n
 	local side = px * fx + pz * fz
 	if math.abs(side) < TINY then
 		-- square to the forward: the pilot's right, (-fz, fx)
