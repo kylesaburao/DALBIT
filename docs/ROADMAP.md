@@ -88,6 +88,45 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
   while queued (the one MOONLIGHT clue is a "not queued" LEAVE refusal, `MixLineQueue.leave`; and the WORK chip's
   JOIN DJ LINE always joins the hall's line, Mix.server's DeckHooks.bind), and whether the deck prompt reaches players
   on the floor at the stage's edge.
+- **Player-controllable sky cars** (the user, 2026-11-13): sky cars a player flies themselves. This is separate from
+  brief 68's fleet, which flies a fixed route between the Sky Garden and GUST. The user will elaborate next session,
+  and it needs its own brief.
+- **Bug: the sky car's parts come apart in flight** (the user, 2026-11-13, on mobile and desktop: "when the ridable
+  sky car flies, it's parts seem to spaz out occasionally as if different parts of it are flying at different rates
+  but occasionally the car comes back together as one unit"). The director's code review is below. It is a hypothesis
+  from reading the code, not reproduced. Brief 68's owner fixes it, under a brief or a follow-up the user picks.
+  - **How the car flies.** It is not animated per part, and it is not physics: the template's parts are all anchored,
+    with no welds. Two writers pose the same parts:
+    - The server (`SkyCarFleet` tick, `SkyCarFleet.luau:292`) calls `PivotTo` on the whole car every Heartbeat in flight.
+    - Every client (`SkyCarMotion.step`, a render step) pivots the same model every frame from the same
+      `SkyCarPath.pose` (`docs/detail-notes/68/runtime.md` "The path").
+  - **Likely cause.** The client moves the body only with `place(car.model, ...)` (`SkyCarMotion.luau` `step` and
+    `place`), and `Model:PivotTo` shifts every part by one delta, keeping whatever offsets the parts already have.
+    - The server's Heartbeat pivot writes all of the car's parts (116 parts and 36 unions), and each part's CFrame
+      replicates on its own.
+    - When the updates for one server tick reach the client split up or late, which is likelier on mobile, some body
+      parts hold an older server pose. The client's next pivot then carries that error along.
+    - The car looks whole again when a full set of one tick's updates lands, or when it parks.
+    - The rig parts (doors, legs, pods, struts) are placed absolutely each frame (`cf * rel`, `placeRig`), so they
+      heal; the hull and the rest don't.
+    - **A secondary risk:** `rigOf` (`SkyCarMotion.luau:169`) reads each rig part's `rel` from its replicated pose
+      when the car is first tracked. A car tracked mid-flight could keep a torn offset in that rig until the client
+      restarts.
+  - **Inefficiency.** In flight, the server replicates every part's CFrame each Heartbeat to every client (the car
+    folder is Persistent), and each client then overwrites it. On top of that, the client does a `GetPivot` check
+    and a `PivotTo` per part for each rig part. The club's clients move their parts with one `workspace:BulkMoveTo`
+    per frame (`StadiumRig`, `RingRipple`).
+  - **Confirming Play** (`playtest`, MOONLIGHT or a test place):
+    - In flight, log one non-rig body part's offset from Root each frame. It should wander while the rig parts hold.
+    - Studio's near-zero latency may hide it, so add incoming replication lag (Studio's network simulation) or check
+      on a phone.
+  - **Fix directions (undecided):**
+    - The client places every body part absolutely from its built offset to Root, captured from the template's
+      known pose rather than a replicated one, in one `BulkMoveTo` per frame. That makes the client immune to the
+      server's writes.
+    - The server writes less in flight, for example only at departure, at phase changes and at touchdown.
+    - The server's pose can't simply be dropped, because seated riders are welded to the car's anchored seats and
+      follow it on the server (runtime.md "The path").
 
 ## Between phases
 
