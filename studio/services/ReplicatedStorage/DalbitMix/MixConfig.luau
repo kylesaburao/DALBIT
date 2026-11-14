@@ -15,6 +15,7 @@
 --   Vote        Seconds, MajorityShare (more than), MinYes, MinVoters, NotBeforeSeconds, BarSeconds, ResultSeconds
 --   B2b         InviteSeconds, GuestOffsetStuds, DeclinesBlock
 --   Silence     Audible, FillSeconds, PauseGraceSeconds, CutGapSeconds
+--   OnAir       FaderFloor, GainFloor (MixAirRule: a deck is on air above both)
 --   Takeback    FlatBars, BeatsPerBar, ChannelSeconds, OtherFadeSeconds, HandLeadSeconds
 --   Afk         StandRadiusStuds
 --   Handover    RearStuds
@@ -85,6 +86,7 @@ export type MixConfig = {
 	Rate: {
 		TransportPerSecond: number,
 		TransportWindowSeconds: number,
+	OnAir: { FaderFloor: number, GainFloor: number },
 		ControlHz: number,
 		ControlPerSecond: number,
 		JoinLeaveSeconds: number,
@@ -289,6 +291,10 @@ local MixConfig: MixConfig = {
 	Handover = table.freeze({ RearStuds = 2.5 }),
 	Rate = table.freeze({
 		TransportPerSecond = 8,
+	OnAir = table.freeze({
+		FaderFloor = 0.05, -- a channel fader at or under this is down: the deck is not on air
+		GainFloor = 0.05, -- a crossfader gain for the deck at or under this is a cut: the deck is not on air
+	}),
 		TransportWindowSeconds = 1, -- the rolling window TransportPerSecond counts over: its "per second"
 		ControlHz = CONTROL_HZ,
 		ControlPerSecond = 30,

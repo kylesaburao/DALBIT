@@ -31,7 +31,7 @@
 -- Playlists and Party keys, timed by the venue's analyses (MixBound.tracks); the played marks are the venue's line strip's
 -- (names.line) Played. While
 -- the panel is open the hall's chat window is resized to the layout's chat rect (MixPanelChat). The deck name rows' air tags and
--- notices come from MixPanelAir, the load status from MixEngine.loadAttribute and the levels from MixWave. The header's SONG is
+-- notices come from MixPanelAir, the load status from MixEngine.loadAttribute. The header's SONG is
 -- MixPanelHeader.song of the played count; TURN CAP is MixPanelHeader.cap of the time left to the strip's CapEndsAt (hidden
 -- with none).
 -- Access (MixPanelAccess; brief 61 items 153.3 and 157 BC-DJ-18): the panel shows while the player owns a deck, and stays,
@@ -76,6 +76,7 @@ local MixPanelEdge = require("./MixPanelEdge")
 local MixPanelFit = require("../DalbitMix/MixPanelFit")
 local MixPanelHeader = require("../DalbitMix/MixPanelHeader")
 local MixPanelLists = require("./MixPanelLists")
+local MixPanelMoveHold = require("./MixPanelMoveHold")
 local MixTrackList = require("../DalbitMix/MixTrackList")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
@@ -97,7 +98,6 @@ local D = Kit.Display
 local DECKS_BOX = EdgeBox.name(D.EdgeBoxAttribute, D.EdgeDecks)
 local InputKind, Tab = MixPanelNames.InputKind, MixPanelNames.Tab
 local Element, DeckPart = MixPanelNames.Element, MixPanelNames.DeckPart
-local NO_LEVELS: { [string]: number } = table.freeze({})
 local Deck, Remote = MixNames.Deck, MixNames.Remote
 local HALF = 0.5
 
@@ -113,6 +113,8 @@ type MixWaveModule = { mount: (MixPanelView.Slots, WaveDeps) -> WaveMount }
 
 local player = Players.LocalPlayer
 local scope = Scope.new()
+local moveHold = MixPanelMoveHold.new(player)
+scope:add(moveHold.destroy)
 local warned: { [string]: boolean } = {}
 local function warnOnce(reason: string)
 	if not warned[reason] then
@@ -233,7 +235,6 @@ local extras: MixPanelView.Extras = {
 	flags = {},
 	rated = rated,
 	phonesOn = {},
-	levels = {},
 	loads = {},
 }
 
@@ -657,8 +658,6 @@ end
 local function paint()
 	state = merged()
 	extras.phonesOn = { [Deck.A] = input.phones(Deck.A), [Deck.B] = input.phones(Deck.B) }
-	local wave = mount
-	extras.levels = if wave ~= nil then wave.levels() else NO_LEVELS
 	for _, id in Deck.Ids do
 		local status = player:GetAttribute(MixEngine.loadAttribute(id))
 		extras.loads[id] = if type(status) == "string" then status else nil
@@ -689,6 +688,7 @@ end
 relayout = function()
 	local size = HudViewport.area(gui)
 	open = hasPanel() and edge.isOpen() and size.X > 0 and size.Y > 0
+	moveHold.set(open)
 	HudModal.shared().hold(D.EdgeDecks, open)
 	if not open then
 		listDeck, pickerOpen, moreOpen = nil, false, false

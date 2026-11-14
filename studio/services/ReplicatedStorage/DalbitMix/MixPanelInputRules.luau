@@ -3,7 +3,9 @@
 -- MixConfig, MixNames, MixPanelClientConfig, MixPanelNames, MixState and DeckMath. MixPanelInput (the glue) feeds it pointers,
 -- keys and clocks, and the deck states it reads are the DJ's merged state (MixEngine.state), so a second press inside one round
 -- trip sees the first. Every rate is MixConfig's (Input.KnobPixels, Keys, Rate.ControlHz, HotCue.ClearHoldSeconds).
---   knobDrag(start, dy, fine)                        a knob's value after a drag of dy px down the screen (up turns it up)
+--   knobDrag(start, dx, dy, fine)                    a knob's value after a drag of dx px right and dy px down (up or right turns it up)
+--   knobOutside(cx, cy, x, y, radius)                whether a pointer is past a knob's edge
+--   knobAngleValue(cx, cy, x, y)                     a knob's value when its mark points at the pointer (the drawn sweep, KnobSweepDegrees)
 --   faderPointer(start, startPos, pos, from, length, flip, fine)  a fader's value: at the pointer, or a quarter-rate drag when fine
 --   tempoFromFader(v, fine), faderFromTempo(t)       the tempo fader (its top is -Tempo.Range, as a CDJ's) and the tempo fraction, on the step grid
 --   crossfaderHeld(start, dir, held, fine)           the crossfader after a key held for `held` s (a tap is TapTravel)
@@ -12,13 +14,19 @@
 --   longPressDue(pressedAt, now)                     whether a touch press has been held HotCue.ClearHoldSeconds
 --   angleOf(cx, cy, x, y), turnDegrees(prev, now)    a pointer's angle round a centre and the wrapped change between two
 --   jogVerb(degrees)                                 NudgeUp for a turn clockwise, NudgeDown against, nil under JogMinDegrees
---   padVerb(set, playing, clear)                     a hot cue pad's verb: set, recall or clear (clear only on a paused deck)
+--   jogPoint(cx, cy, x, y, half) -> (zone, angle, usable)   a press or move on the jog: JogZone.Top inside JogTopShare of the radius,
+--                                                    JogZone.Edge outside it (every point out to the corners); usable is false
+--                                                    inside JogDeadShare, where the angle is noise
+--   newJogTurn(angle), jogTurn(t, angle) -> degrees  a hand's turn round the jog: the wrapped change since the last usable angle
+--   jogNudge(t, degrees) -> NudgeStep                the edge nudge from accumulated turn: press once past JogMinDegrees, hold it, and
+--                                                    swap (release, press) only after JogMinDegrees against it; never on one quiet move
+--   padVerb(set, playing, clear)                     a hot cue pad's verb: set, recall or erase (the clear gesture erases a set pad, playing or paused)
 --   cueVerb(playing, pos, cue)                       a CUE press: Cue, or CueHold at the cue point while paused
 --   playVerb(playing)                                Pause or Play
 --   readoutBpm(beats, tempo, nudge)                  a deck's BPM shown: the track's own from its beats, as played
 --                                                    (DeckMath.effectiveBpm: nudge the deck's held nudge, bent by Nudge.Bend)
 --   Throttle: newThrottle(), put(t, key, value), take(t, now)   continuous controls, latest wins, at Rate.ControlHz
---   Requests: press(verb, deck, at), pad(verb, deck, pad, at), tempo(deck, value, at), channel(deck, control, value),
+--   Requests: press(verb, deck, at), pad(verb, deck, pad, at), tempo(deck, value, at), scrub(deck, targetSeconds, at), channel(deck, control, value),
 --             crossfader(value), load(deck, track, at), invite(guest), plain(verb)   MixState's shapes, keyed by MixNames.Field
 --   deckPress(part, deck, state, now) -> Request?   the request a deck button's press makes on that deck's state: PLAY or
 --                                                    PAUSE, CUE (or CueHold at the cue), SYNC, LOOP 4 or 8 (LoopExit while
@@ -42,12 +50,15 @@ local MixState = require("./MixState")
 local Verb, Field = MixNames.Verb, MixNames.Field
 local FULL_TURN = 360
 local HALF_TURN = 180
+local QUARTER_TURN = 90
 local SECONDS_PER_MINUTE = 60
 
 export type DoubleClick = { key: string, at: number }
 export type Throttle = { pending: { [string]: number }, order: { string }, last: number }
 export type Request = { [string]: string | number }
 export type Sent = { key: string, value: number }
+export type JogTurn = { angle: number, accum: number, verb: string? }
+export type NudgeStep = { release: boolean, press: string? }
 
 export type Target = { kind: string, deck: string?, part: string, pad: number? }
 
@@ -77,8 +88,11 @@ for _, part in listOf(MixPanelNames.Element) do
 	targets[part] = { kind = Kind.Shared, part = part }
 end
 
+local JogZone = table.freeze({ Top = "Top", Edge = "Edge" })
+
 local MixPanelInputRules = {}
 MixPanelInputRules.Kind = Kind
+MixPanelInputRules.JogZone = JogZone
 MixPanelInputRules.listOf = listOf
 
 function MixPanelInputRules.target(name: string): Target?
@@ -96,8 +110,24 @@ local function fineScale(fine: boolean): number
 	return 1
 end
 
-function MixPanelInputRules.knobDrag(start: number, dy: number, fine: boolean): number
-	return clamp01(start - dy / MixConfig.Input.KnobPixels * fineScale(fine))
+function MixPanelInputRules.knobDrag(start: number, dx: number, dy: number, fine: boolean): number
+	return clamp01(start + (dx - dy) / MixConfig.Input.KnobPixels * fineScale(fine))
+end
+
+function MixPanelInputRules.knobOutside(cx: number, cy: number, x: number, y: number, radius: number): boolean
+	local dx, dy = x - cx, y - cy
+	return dx * dx + dy * dy > radius * radius
+end
+
+-- the value whose drawn mark (MixPanelView: (value - Defaults.Knob) x KnobSweepDegrees clockwise from the top) points at the
+-- pointer; the gap under the sweep goes to the nearer end
+function MixPanelInputRules.knobAngleValue(cx: number, cy: number, x: number, y: number): number
+	local sweep = MixPanelClientConfig.Look.KnobSweepDegrees
+	local fromTop = MixPanelInputRules.turnDegrees(0, MixPanelInputRules.angleOf(cx, cy, x, y) + QUARTER_TURN)
+	if math.abs(fromTop) > sweep / 2 then
+		return if fromTop > 0 then 1 else 0
+	end
+	return clamp01(MixConfig.Defaults.Knob + fromTop / sweep)
 end
 
 function MixPanelInputRules.faderPointer(
@@ -186,12 +216,61 @@ function MixPanelInputRules.jogVerb(degrees: number): string?
 	return Verb.NudgeDown
 end
 
-function MixPanelInputRules.padVerb(set: boolean, playing: boolean, clear: boolean): string
+function MixPanelInputRules.jogPoint(
+	cx: number,
+	cy: number,
+	x: number,
+	y: number,
+	half: number
+): (string, number, boolean)
+	local dx, dy = x - cx, y - cy
+	local distance = math.sqrt(dx * dx + dy * dy)
+	local input = MixPanelClientConfig.Input
+	local zone = if distance <= input.JogTopShare * half then JogZone.Top else JogZone.Edge
+	return zone, MixPanelInputRules.angleOf(cx, cy, x, y), distance > input.JogDeadShare * half
+end
+
+function MixPanelInputRules.newJogTurn(angle: number): JogTurn
+	return { angle = angle, accum = 0, verb = nil }
+end
+
+function MixPanelInputRules.jogTurn(t: JogTurn, angle: number): number
+	local degrees = MixPanelInputRules.turnDegrees(t.angle, angle)
+	t.angle = angle
+	return degrees
+end
+
+function MixPanelInputRules.jogNudge(t: JogTurn, degrees: number): NudgeStep
+	local held = t.verb
+	local min = MixPanelClientConfig.Input.JogMinDegrees
+	if held == nil then
+		t.accum += degrees
+		local verb = MixPanelInputRules.jogVerb(t.accum)
+		if verb ~= nil then
+			t.verb, t.accum = verb, 0
+		end
+		return { release = false, press = verb }
+	end
+	local along = if held == Verb.NudgeUp then 1 else -1
+	t.accum += degrees
+	if t.accum * along >= 0 then
+		t.accum = 0 -- moving on with the nudge, or still: nothing owed against it
+		return { release = false, press = nil }
+	end
+	if math.abs(t.accum) < min then
+		return { release = false, press = nil }
+	end
+	local verb = MixPanelInputRules.jogVerb(t.accum)
+	t.verb, t.accum = verb, 0
+	return { release = true, press = verb }
+end
+
+function MixPanelInputRules.padVerb(set: boolean, _playing: boolean, clear: boolean): string
 	if not set then
 		return Verb.HotCueSet
 	end
-	if clear and not playing then
-		return Verb.HotCueClear
+	if clear then
+		return Verb.HotCueErase -- empties the pad, playing or paused, and never recalls it
 	end
 	return Verb.HotCueJump
 end
@@ -255,6 +334,10 @@ function MixPanelInputRules.tempo(deck: string, value: number, at: number): Requ
 	return { [Field.Verb] = Verb.Tempo, [Field.Deck] = deck, [Field.Value] = value, [Field.At] = at }
 end
 
+function MixPanelInputRules.scrub(deck: string, target: number, at: number): Request
+	return { [Field.Verb] = Verb.Scrub, [Field.Deck] = deck, [Field.Value] = target, [Field.At] = at }
+end
+
 function MixPanelInputRules.channel(deck: string, control: string, value: number): Request
 	return { [Field.Verb] = Verb.Channel, [Field.Deck] = deck, [Field.Control] = control, [Field.Value] = value }
 end
@@ -280,6 +363,12 @@ local STEP_UP, STEP_DOWN = 1, -1
 
 function MixPanelInputRules.deckPress(part: string, id: string, deck: MixState.DeckState, now: number): Request?
 	local Rules = MixPanelInputRules
+	if
+		deck.held
+		and (part == DeckPart.Play or part == DeckPart.Cue or part == DeckPart.Loop4 or part == DeckPart.Loop8)
+	then
+		return nil -- a deck held by the platter's top refuses these until the hand lets go
+	end
 	if part == DeckPart.Play then
 		return Rules.press(Rules.playVerb(deck.playing), id, now)
 	elseif part == DeckPart.Cue then

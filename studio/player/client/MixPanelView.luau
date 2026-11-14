@@ -17,7 +17,7 @@
 --                                 before the panel first opens, so the Panel frame has its real size when it first shows
 --     view.render(state, now, extras)  puts the merged state and the flags on the frames: knob and fader values, hot cue
 --                                 pads lit, the PLAY and PHONES lit states, the deck name
---                                 rows (BPM, TEMPO, time, track title, air tag; each row's words fitted as in layout),
+--                                 rows (BPM, TEMPO, time, track title, air tag (MixAirRule: playing, fader up, crossfader through); each row's words fitted as in layout),
 --                                 LOAD AGAIN TO REPLACE while the flag's time is ahead, the SYNC flash, the header's SONG and TURN CAP (hidden without a cap), the rating word, each jog (MixPanelJog: its ring lit on air,
 --                                 MixPanelAir.onAir; unavailable on a deck another player holds). extras: Extras
 --     view.frames[name]           the GuiObject of an element; onCreate(name, frame, entry) is called once as each is made
@@ -51,6 +51,7 @@ local MixPanelMake = require("./MixPanelMake")
 local MixPanelPads = require("./MixPanelPads")
 local MixPanelJog = require("./MixPanelJog")
 local DeckMath = require("../DalbitMix/DeckMath")
+local MixAirRule = require("../DalbitMix/MixAirRule")
 local MixConfig = require("../DalbitMix/MixConfig")
 local MixJogRules = require("../DalbitMix/MixJogRules")
 local MixPanelAir = require("../DalbitMix/MixPanelAir")
@@ -85,7 +86,6 @@ export type Extras = {
 	flags: { [string]: { loadAgainUntil: number, syncRefusedAt: number, nextDj: boolean } }, -- by deck id
 	rated: { [string]: string }, -- the rating word each deck shows now
 	phonesOn: { [string]: boolean },
-	levels: { [string]: number }, -- each deck's level (MixWave's), empty while the waves are not mounted
 	loads: { [string]: string? }, -- each deck's MixNames.LoadStatus from MixEngine, by deck id
 	deckWords: { [string]: string }?, -- each deck's name row (MixPanelAccess.deckWord: DECK B JOON), by deck id
 }
@@ -621,8 +621,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		HudText.role(label, look.text)
 	end
 
-	-- louder: the server's held louder deck (MixState.louder), which ON AIR follows
-	local function renderDeck(id: string, now: number, extras: Extras, deck: MixState.DeckState, louder: string?)
+	-- ON AIR follows MixAirRule over the deck, its channel and the crossfader
+	local function renderDeck(id: string, now: number, extras: Extras, state: MixState.MixState)
+		local deck = state.decks[id]
 		local words = extras.deckWords
 		local deckName = if words ~= nil and words[id] ~= nil
 			then words[id]
@@ -653,8 +654,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			rated = extras.rated[id],
 			nextDj = flags ~= nil and flags.nextDj,
 			load = load,
-			levels = extras.levels,
-			louder = louder,
+			onAir = MixAirRule.onAir(id, deck, state.channels[id], state.crossfader),
 		}
 		local onAir = MixPanelAir.onAir(air)
 		renderAir(MixPanelNames.deck(id, DeckPart.Air), MixPanelAir.word(air), onAir)
@@ -695,7 +695,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			return
 		end
 		for _, id in Deck.Ids do
-			renderDeck(id, now, extras, state.decks[id], state.louder)
+			renderDeck(id, now, extras, state)
 			local channel = state.channels[id]
 			for _, part in MixPanelInputRules.listOf(MixPanelNames.ChannelPart) do
 				local v = channelValue(channel, part)

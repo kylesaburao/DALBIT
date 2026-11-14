@@ -82,7 +82,7 @@ end)
 
 -- BC-DJ-10: a pad's number and, set in the full panel, its time; the clear line on a touch long press that would clear
 test(
-	"pads: the number always, the time when set in the full panel; the clear line only where a long press clears",
+	"pads: the number always, the time when set in the full panel; the clear line only where a long press erases",
 	function()
 		local set = MixPanelInk.pad(2, 64.7, { full = true, playing = false, held = false, longPress = false })
 		expect(set.number == "2" and set.time == "1:04", `a set pad reads {set.number} {tostring(set.time)}`)
@@ -98,7 +98,7 @@ test(
 		expect(MixPanelInk.pad(1, 16, hold).progress, "a touch long press on a paused set pad shows no clear line")
 		expect(not MixPanelInk.pad(1, nil, hold).progress, "an empty pad never clears")
 		hold.playing = true
-		expect(not MixPanelInk.pad(1, 16, hold).progress, "a playing deck's pad recalls, it never clears")
+		expect(MixPanelInk.pad(1, 16, hold).progress, "a playing deck's pad erases on a long press too")
 	end
 )
 

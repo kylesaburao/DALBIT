@@ -1,16 +1,17 @@
 --!strict
 -- MixShowDeck: which deck a venue's lights follow through a player's mix, as one state machine (docs/detail-notes/61/venue-dj-prep.md
--- section 3, "Option 4"). Pure Luau, no Roblox API; requires DeckMath, MixBeat, MixConfig, MixJudge and MixNames. The server feeds
+-- section 3, "Option 4"). Pure Luau, no Roblox API; requires DeckMath, MixAirRule, MixBeat, MixConfig, MixJudge and MixNames. The server feeds
 -- it one Sample on the judge's cadence (MixConfig.Judge.SampleSeconds) and publishes the Change it returns as ShowDeck and ShowAt.
 -- The rule:
 --   - the show deck follows the deck carrying the bassline: each deck is compared by its effective bass (MixJudge.deckLevels: bass
 --     curve x LOW gain x the filter's pass at 100 Hz x fader x crossfader gain), or by its full level when neither bass is audible
---     (MixJudge.isAudible, MixConfig.Silence.Audible); a deck that is stopped or whose level is not audible never leads;
+--     (MixJudge.isAudible, MixConfig.Silence.Audible); a deck that is not on air (MixAirRule: stopped, its fader down or the
+--     crossfader cutting it) never leads, however quiet or loud its passage is;
 --   - when the other deck passes the show deck and stays above it for Config.HoldBeats of its own beats (a kick-for-kick overlap
 --     does not flicker), the switch is set for its next downbeat (MixConfig.Takeback.BeatsPerBar beats a bar, the bar lines on its
 --     analysis grid by MixBeat.phrasePosition), in server time at its speed: at most one bar ahead, now when it sits on one;
 --   - a set switch is published at once (ShowAt ahead of now) and holds until ShowAt, whatever the bass does meanwhile;
---   - when a deck the lights are on is lost (stopped, or its level not audible: the show deck, and while a switch is set the
+--   - when a deck the lights are on is lost (not on air: the show deck, and while a switch is set the
 --     deck still lit as well) the switch is at once, to the leading heard deck, else to none; with no show deck the leading
 --     heard deck takes it at once;
 --   - nothing reads the show deck's position, so a loop or a cue jump on it is no switch (its own show seeks).
@@ -38,6 +39,7 @@
 -- Types: DeckInput, Sample, State, Event, Change. Names: Phase, Kind. Values: Config.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixShowDeck. Tested by tests/mix_show_deck.luau.
 local DeckMath = require("./DeckMath")
+local MixAirRule = require("./MixAirRule")
 local MixBeat = require("./MixBeat")
 local MixConfig = require("./MixConfig")
 local MixJudge = require("./MixJudge")
@@ -59,7 +61,7 @@ local BEATS_PER_BAR = MixConfig.Takeback.BeatsPerBar
 export type DeckInput = {
 	bass: number, -- the effective bass (MixJudge.deckLevels)
 	level: number, -- the full level (MixJudge.deckLevels)
-	playing: boolean, -- playing out, not paused and not a CUE preview
+	onAir: boolean, -- MixAirRule: playing out, its fader up and the crossfader letting it through
 	track: MixBeat.Track, -- its analysis: the beat grid and the bar lines
 	pos: number, -- song seconds at now
 	speed: number, -- DeckMath.speed: song seconds per server second
@@ -103,7 +105,7 @@ function MixShowDeck.deckInput(
 	return {
 		bass = levels.bass,
 		level = levels.level,
-		playing = deck.playing and not deck.preview,
+		onAir = MixAirRule.onAir(id, deck, channel, crossfader),
 		track = track,
 		pos = pos,
 		speed = DeckMath.speed(deck),
@@ -115,7 +117,7 @@ local function otherDeck(id: DeckId): DeckId
 end
 
 local function heard(input: DeckInput?): boolean
-	return input ~= nil and input.playing and MixJudge.isAudible(input.level)
+	return input ~= nil and input.onAir
 end
 
 -- Whether the sample compares by bass: some heard deck's bass is audible.

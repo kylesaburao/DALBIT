@@ -2,7 +2,7 @@
 -- MixPanelClientConfig: the numbers the hall player DJ panel's client decides itself, frozen, each with its reason. Pure
 -- Luau, requires nothing. The drag, key, hold and rate numbers are MixConfig's (Input, Keys, Press, Rate, HotCue); sizes
 -- and colours are Kit.Display's.
---   Input   DoubleClickSeconds, StickDeadzone, JogMinDegrees, CueEpsilonSeconds
+--   Input   DoubleClickSeconds, StickDeadzone, JogMinDegrees, JogTopShare, JogDeadShare, CueEpsilonSeconds
 --   Format  string.format patterns for the readouts (Tempo, Bpm)
 --   Look    KnobSweepDegrees, FlashSeconds, HandleUnits, HandleTabsUnits, HandleRadiusUnits, LaneRadiusUnits
 --           (multiples of Kit.Display.Unit), MarkWidth, MarkStart, KnobClickWidth, KnobClickHeight, KnobClickRise, PadRadius,
@@ -14,7 +14,9 @@ return table.freeze({
 	Input = table.freeze({
 		DoubleClickSeconds = 0.35, -- two presses on one control this close reset it to centre
 		StickDeadzone = 0.15, -- a pad stick's travel under this share is rest (the house's photo mode uses the same)
-		JogMinDegrees = 2, -- a drag round the jog turns the nudge on past this angle between two moves
+		JogMinDegrees = 2, -- a drag round the jog's edge turns the nudge on (or reverses it) once this many degrees have accumulated
+		JogTopShare = 0.6, -- the jog's top (the scrub) is this share of its radius; the rest, out to the corners, is the edge (the nudge)
+		JogDeadShare = 0.1, -- inside this share of the jog's radius the hand's angle is noise and is ignored
 		CueEpsilonSeconds = 0.05, -- a paused playhead this close to the cue point is at it (CUE then previews)
 	}),
 	Format = table.freeze({
