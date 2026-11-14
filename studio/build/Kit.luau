@@ -13047,7 +13047,7 @@ Kit.Streets = {
 -- stand side by side
 Kit.Streets.LaneStep = Kit.Npc.StandRoom
 -- a street body stepping aside from a sky car that comes low over its way (brief 69 item 15; StreetDodge holds the rule
--- and its Config type). The cars are Workspace[Kit.SkyCar.Names.CarFolder]'s; a car's footprint radius is read from its
+-- and its Config type). Their first values, for tuning in Play. The cars are Workspace[Kit.SkyCar.Names.CarFolder]'s; a car's footprint radius is read from its
 -- built model, so no car size is copied here. Sky-car maintains these until the streets have an owner.
 Kit.Streets.SkyCarDodge = {
 	-- studs: a car's Root (its soles) this far over a body's feet, at most, is low over it (about two storeys)
@@ -13060,10 +13060,11 @@ Kit.Streets.SkyCarDodge = {
 	-- seconds ahead a moving car's footprint is projected: four of the street's ticks (Kit.Streets.Tick, the scan's
 	-- period), so a car is seen coming several scans before it arrives, at any speed
 	AheadTime = 4 * Kit.Streets.Tick,
-	-- studs a second: a car slower than this is still (parked, landed or hovering), an obstacle the walk paths round
-	-- rather than one to step aside from
+	-- studs a second: a car slower than this is still (parked, landed or hovering in place) and orders no one aside
 	StillUnder = 1,
-	AsideHold = 1.5, -- seconds a body stands aside after the car has passed, before it walks on
+	-- seconds a body stands on where it stepped once its order ends (it is off the car's projected footprint), before
+	-- it walks on; a body that walks back into the footprint is ordered aside again
+	AsideHold = 1.5,
 }
 -- where the house's leaving guests are released when the street floor's lift hall stands off the site (Kit.ARRIVAL.Gust:
 -- the G elevator hall on Kit.GroundHall): walked out of its core door to this plate point on the hall's frame, at its

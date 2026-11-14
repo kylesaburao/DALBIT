@@ -3,8 +3,9 @@
 -- item 15): band spans every body's feet from LowUnder under to LowOver over; a still car orders no one aside; a
 -- moving car low over a body inside its projected footprint orders it to the capsule's edge on its own side first,
 -- then the far side; a car too high, too far below or off to the side orders no one; the projection reaches ahead
--- along the travel and not behind; a body on the axis steps to the right of the travel; a spot inside another car's
--- capsule is dropped; and the module table is frozen. The config is the tests' own (Kit does not load offline), its
+-- along the travel and not behind; a car coming straight down orders a body under it straight out (to +x at its
+-- centre); a body on the axis steps to the right of the travel; a spot inside another car's capsule is dropped; and
+-- the module table is frozen. The config is the tests' own (Kit does not load offline), its
 -- values chosen apart from Kit.Streets.SkyCarDodge's so no test leans on them. Run from the repo root:
 --     luau studio/streets/tests/streetdodge.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -107,6 +108,19 @@ test("a body on the axis steps to the right of the travel first", function()
 	local spots = StreetDodge.asides({ c }, { a = body(4, 0, 0) }, CFG).a
 	assert(spots ~= nil and #spots == 2, "two spots")
 	near(spots[1].z, c.r + CFG.AsideRoom, "right of the travel")
+end)
+
+test("a car coming straight down orders a body under it straight out, one at its centre to +x", function()
+	local c = { x = 0, y = 4, z = 0, vx = 0, vy = -2, vz = 0, r = 5 }
+	local rad = c.r + CFG.AsideRoom
+	local out = StreetDodge.asides({ c }, { off = body(0, 0, 3), centre = body(0, 0, 0) }, CFG)
+	local off, centre = out.off, out.centre
+	assert(off ~= nil and #off == 2, "the body off centre: two spots")
+	near(off[1].x, 0, "off centre: straight out in x")
+	near(off[1].z, rad, "off centre: straight out in z")
+	assert(centre ~= nil and #centre == 2, "the body at the centre: two spots")
+	near(centre[1].x, rad, "at the centre: to +x")
+	near(centre[1].z, 0, "at the centre: z")
 end)
 
 test("a spot inside another moving car's capsule is dropped, and none left is an empty list", function()

@@ -92,7 +92,7 @@ local function laneOn(wk: Walker, leg: StreetRoute.Leg): (number, number?)
 end
 
 -- obey a low sky car's order (wk.dodge, set by StreetDodgePass) if there is one: step to its point with a plain MoveTo
--- (a short step, its room checked when it was ordered), stand there while the order stands (following its point as the
+-- (to the edge of the car's projected footprint, the point's room checked when it was ordered), stand there while the order stands (following its point as the
 -- car moves on), then stand DODGE.AsideHold seconds more unless a new order comes; true when it stepped aside
 local function stepAside(wk: Walker, npc: Npc, live: () -> boolean): boolean
 	local going = wk.dodge

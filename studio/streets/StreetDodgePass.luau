@@ -6,7 +6,7 @@
 -- StreetDodge.band (its model's bounding box gives the footprint's radius; its velocity is its Root's travel since the
 -- last pass), and sets each body's order (Walker.dodge): the first of StreetDodge's spots with room (NpcWalk.fits), or
 -- where it stands when none has room (warned once until its order ends), or nil when no car threatens it. StreetWalk
--- obeys the order. Sky-car (brief 69) maintains this module until the streets have an owner.
+-- obeys the order. A pass that errors is warned and clears every order, so no body is held by a stale one. Sky-car (brief 69) maintains this module until the streets have an owner.
 --
 --   StreetDodgePass.new(st) -> Pass  -- the pass for the Streets script's state st (StreetState)
 --     .pass(now)                     -- one pass at server time now (workspace:GetServerTimeNow())
@@ -88,7 +88,7 @@ function StreetDodgePass.new(st: StreetState.State): Pass
 		return npc.root.Position
 	end
 
-	local function pass(now: number)
+	local function run(now: number)
 		local bodies: { [Walker]: StreetDodge.Body } = {}
 		local function add(list: { Walker })
 			for _, wk in list do
@@ -124,6 +124,19 @@ function StreetDodgePass.new(st: StreetState.State): Pass
 			if bodies[wk] == nil then
 				warned[wk] = nil
 			end
+		end
+	end
+
+	local function pass(now: number)
+		local ok, err = pcall(run, now)
+		if not ok then
+			warn("Streets: the sky car pass failed: " .. tostring(err))
+			for _, list in { st.walkers, st.guests } do
+				for _, wk in list do
+					wk.dodge = nil
+				end
+			end
+			seen, seenAt = {}, now
 		end
 	end
 
