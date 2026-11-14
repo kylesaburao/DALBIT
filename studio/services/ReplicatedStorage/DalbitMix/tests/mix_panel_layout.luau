@@ -15,7 +15,6 @@ local MixPanelNames = require("../MixPanelNames")
 local MixPanelPieces = require("../MixPanelPieces")
 local MixPanelText = require("../../../../player/client/MixPanelText")
 local MixVenueNames = require("../MixVenueNames")
-local MixWaveRules = require("../MixWaveRules")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
 local Tab, Mode, InputKind, Kind = MixPanelNames.Tab, MixPanelNames.Mode, MixPanelNames.InputKind, MixPanelNames.Kind
