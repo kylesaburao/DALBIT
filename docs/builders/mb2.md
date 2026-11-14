@@ -11,9 +11,15 @@
 - Half done: none. HallPulse d5ccf81d5 on `g2-postmove-hallwarn` is the same patch as 12db37073, already on main (identical
   git patch-id), so nothing is left to land from that branch.
 - Waiting on: nothing.
-- Resume: (1) brief 61 item 197 (the open MOON and DJ panel gaps; the user accepted them for now); (2) the next-pass list
-  below, including HudChips.key's width through HudTypeRules.boxOf (2df105291) and the FIRST NIGHT pill's 4 px overlap of
-  the sky car panel at 667; (3) L2 once the sky owner gives its word.
+- Resume (mb2, 2026-11-14, after the MOON and HUD session): landed d062cd08a (FIRST NIGHT pill clears the lift slot's strip via
+  GoalsPillRules.centreX's Strip; HudChips.key stays math.ceil, commented, the boxOf nit dropped by the director: boxOf's slack
+  widens "W" past the KeyCapSize square). Item 198 played in TestPlace and reviewed against the boards: PASS (DECKS rail disc
+  with turntable glyph, MixPanelReopen prompt `DecksReopenPrompt` enabled while the panel is closed, reopens, off on leave).
+  Not captured: the OPEN DECKS prompt's look, the rail disc at the full desktop layout (Studio viewport was under 1200), the sky
+  car HUD with the pill. Open for others: ON SHIFT bar overlaps the open DANCE panel's top-left corner by about 12x27 px; the lift
+  HUD ignores ViewportOverride (LiftHud gate FAIL 4 at phone sizes); DanceHud's overlap FAIL is a label against itself. The
+  pill's strip is always reserved on narrow screens and sized at the lift HUD's minimum width. Item 197's six board gaps stay
+  accepted. Next: (1) L2 once the sky owner gives its word; (2) the next-pass list below.
 
 **Area:** brief 61 items 39 and 45 to 57 (`docs/prompts/61-monetization.md`). Reports to m1 (the monetization director),
 never to the user or director-1. Every helper runs on Sonnet. No test place: offline only, focused suites and the gate,
