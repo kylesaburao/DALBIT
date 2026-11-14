@@ -653,11 +653,13 @@ primitives and HudText. Instruments are listed here; a new one is added here fir
 
 ### Wave strip (Hall DJ panel instrument, item 217)
 
-Both decks' scrolling waveforms stacked on one playhead (a third of the 16 s window) with a 21-cell phase meter beneath
-(a cell is 1/40 beat; the lit run grows toward the deck whose beat lands first) and a TO PHRASE count per deck. Deck
+Both decks' scrolling waveforms stacked on one playhead (a third of the 16 s window) with a 21-cell phase meter beneath,
+full lane width (a cell is 1/40 beat; the lit run grows toward the deck whose beat lands first) and a TO PHRASE count per
+deck (one phrase is 32 beats; the strip counts and draws only that unit). Deck
 tags: A solid chip, B outlined; A hangs its beat lines from its lower edge, B raises them from its upper edge. It has no
 target and no focus stop. Drawn in Components.dc.html section 8; states and metrics in
-`docs/detail-notes/61/dj-ui/WaveStrip.dc.html`. It replaces the per-deck overview.
+`docs/detail-notes/61/dj-ui/WaveStrip.dc.html`. Each deck keeps its slim whole-track overview row. The deck face (hot cues
+and MORE; LOAD, CUE, PLAY, SYNC, LOOP, BRAKE) and its MORE page are ordinary Buttons on the 44 px height.
 
 Example: the MOON item pane (desktop).
 
