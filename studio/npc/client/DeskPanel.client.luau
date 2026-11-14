@@ -38,6 +38,7 @@ local Kit = require(ReplicatedStorage.DalbitShared.Kit)
 local HudLayout = require(ReplicatedStorage.DalbitShared.HudLayout)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local HudText = require(ReplicatedStorage.DalbitPlayer.HudText)
+local HudViewport = require(ReplicatedStorage.DalbitPlayer.HudViewport)
 local SettingsRules = require(ReplicatedStorage.DalbitPlayer.SettingsRules)
 local EdgeSlot = require(ReplicatedStorage.DalbitPlayer.EdgeSlot)
 local EdgeBox = require(ReplicatedStorage.DalbitPlayer.EdgeBox)
@@ -212,7 +213,7 @@ gui.Parent = playerGui
 -- ---------------------------------------------------------------- the layout
 local function place()
 	local camera = workspace.CurrentCamera
-	local screen = gui.AbsoluteSize
+	local screen = HudViewport.area(gui)
 	local s = HudLayout.scale(if camera ~= nil then camera.ViewportSize.Y else nil, D)
 	local right, top, h =
 		SettingsRules.panel(screen.X - D.ScreenMargin * s, screen.Y / 2, D.ButtonSize * s, contentH * s, screen.Y, s, D)
@@ -236,6 +237,9 @@ local function watchCamera()
 	place()
 end
 session:add(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera))
+for _, connection in HudViewport.watch(place) do
+	session:add(connection)
+end
 watchCamera()
 
 -- ---------------------------------------------------------------- open and close
