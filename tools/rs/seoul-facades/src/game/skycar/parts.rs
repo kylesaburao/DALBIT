@@ -161,6 +161,53 @@ fn flags(p: &Part) -> RowFlags {
     }
 }
 
+/// How near a seat's back must stand to its cushion's top for the back to be that cushion's (the builder's: the page
+/// draws the back's foot on the cushion's top, so any real gap is a different piece).
+const BACK_TOUCH: f64 = 0.05;
+
+/// The level direction (the page's) a flat cushion's sitter looks, when the page draws a back on it: an upright
+/// oatmeal box of its group standing on its top and over it in plan, its thin side the back's face. The sitter looks
+/// away from that back, so a chair faces the way its body does. `None` for a part that is no cushion or has no back.
+fn seat_look(parts: &[Part], p: &Part) -> Option<[f64; 3]> {
+    let (c, s) = match p.shape {
+        Shape::Box { c, s } if p.finish == Finish::OatmealLinen && s[1] < s[0] && s[1] < s[2] => (c, s),
+        _ => return None,
+    };
+    let top = c[1] + s[1] / 2.0;
+    parts.iter().find_map(|q| {
+        let Shape::Box { c: qc, s: qs } = q.shape else {
+            return None;
+        };
+        let upright = q.finish == Finish::OatmealLinen && q.group == p.group && qs[1] > qs[0].min(qs[2]);
+        let on_top = (qc[1] - qs[1] / 2.0 - top).abs() < BACK_TOUCH;
+        let over = [0, 2]
+            .iter()
+            .all(|&k| (qc[k] - c[k]).abs() < (qs[k] + s[k]) / 2.0 - BACK_TOUCH);
+        if !(upright && on_top && over) {
+            return None;
+        }
+        let k = if qs[0] < qs[2] { 0 } else { 2 };
+        let mut look = [0.0; 3];
+        look[k] = if qc[k] > c[k] { -1.0 } else { 1.0 };
+        Some(look)
+    })
+}
+
+/// A box in the page's frame at `c` of sizes `s` (the page's x, up, z) looking along the level `look`: its `u` across
+/// the look, its `v` the look (a Seat's sitter faces it) and `w` up.
+fn facing(bay: Bay, place: &Placement, c: [f64; 3], s: [f64; 3], look: [f64; 3]) -> Solid {
+    let l = v(look);
+    let map = |a: Vec3| bay.vector(place, a.to_array());
+    let along_x = look[0] != 0.0;
+    let (across, deep) = if along_x { (s[2], s[0]) } else { (s[0], s[2]) };
+    Solid {
+        shape: RowShape::Box,
+        centre: bay.point(place, c),
+        axes: [map(l.cross(v(Y))), map(l), map(v(Y))],
+        size: [across, deep, s[1]],
+    }
+}
+
 /// A frame of the page: an axis of it as a vector.
 fn v(a: [f64; 3]) -> Vec3 {
     Vec3::new(a[0], a[1], a[2])
@@ -260,6 +307,8 @@ pub struct Making<'a> {
     pub place: &'a Placement,
     /// The bay's deck top, the page's y, for a ring's thickness.
     pub deck: f64,
+    /// Every part of the bay, which a seat's back is looked up in ([`seat_look`]).
+    pub parts: &'a [Part],
     /// The thinnest part the bays make: a box drawn thinner is made this thick about its middle (the builder's: the
     /// page draws its fridge door trim 0.01 thick).
     pub min: f64,
@@ -269,7 +318,13 @@ pub struct Making<'a> {
 /// [`Making`]), cut round `keep` when the page cuts it, a joint round what `cover`s it (`super::keep::covers`). Text
 /// makes none.
 pub fn made(at: &Making<'_>, source: usize, p: &Part, keep: &[KeepOut], cover: &[KeepOut]) -> Result<Vec<Made>> {
-    let Making { bay, place, deck, min } = *at;
+    let Making {
+        bay,
+        place,
+        deck,
+        parts,
+        min,
+    } = *at;
     let one = |solid: Solid, bore: Option<f64>| -> Result<Made> {
         Ok(Made {
             source,
@@ -290,7 +345,10 @@ pub fn made(at: &Making<'_>, source: usize, p: &Part, keep: &[KeepOut], cover: &
             .into_iter()
             .map(|(c, s)| one(block(bay, place, c, s, axes), None))
             .collect::<Result<Vec<_>>>()?,
-        Shape::Box { c, s } => vec![one(block(bay, place, *c, s.map(|v| v.max(min)), axes), None)?],
+        Shape::Box { c, s } => match seat_look(parts, p) {
+            Some(look) => vec![one(facing(bay, place, *c, *s, look), None)?],
+            None => vec![one(block(bay, place, *c, s.map(|v| v.max(min)), axes), None)?],
+        },
         Shape::Turned { c, s, rot } => vec![one(block(bay, place, *c, *s, turned(*rot)), None)?],
         Shape::Cyl { c, d, len, axis } => vec![one(round(bay, place, RowShape::Cyl, *c, *axis, *len, *d), None)?],
         Shape::Taper { axis, a, b, y_top, d } => taper(bay, place, *axis, *a, *b, *y_top, *d)?

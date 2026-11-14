@@ -15,6 +15,9 @@
 //! - **The bar's stools:** each leather top collides and is no Seat; its Seat is an invisible upright box in it,
 //!   `Kit.Detail.SEAT_T` thick with its top on the leather's top, the leather's diameter square, looking at the
 //!   counter (the opposite of the tablet place's side), so a sitter sits upright facing the counter.
+//! - **The lounge's Seats:** each flat oatmeal cushion of MOONLIGHT's lounge is a Seat looking at the lounge's low
+//!   table across the plan's dominant axis, so an armchair's sitter faces the way the chair does (in, toward the table),
+//!   as a sofa's already did.
 //! - **The signs:** each text on its plate.
 //!
 //! Run: `CARGO_BUILD_JOBS=2 cargo test -p seoul-facades --test game_skycar` from tools/rs.
@@ -256,4 +259,66 @@ fn stools_face_the_counter(
             got.angles
         );
     }
+}
+
+/// The group the lounge is drawn in (the page's `grp('Lounge')`).
+const LOUNGE: &str = "Lounge";
+/// A table top is thinner than this (the page's lounge table top is 0.25 thick; the walls and plinth are not).
+const TABLE_TOP_MAX_T: f64 = 0.5;
+
+/// The lounge's Seats look at its table: for each of the lounge's flat oatmeal cushions, the Seat row at its place has
+/// the angles of an upright box looking along the page's axis (x or z) toward the nearest table top.
+#[test]
+fn lounge_seats_look_at_the_table() {
+    let out = bay_out(Bay::Moonlight.tower(), Switch::On);
+    let place = built(Bay::Moonlight.tower()).place;
+    let map = |a: Vec3| Bay::Moonlight.vector(&place, a.to_array());
+    let oat = finish_key(Finish::OatmealLinen).unwrap();
+    let parts = &table().unwrap().moonlight.parts;
+    let in_lounge = || parts.iter().filter(|p| p.group == LOUNGE);
+    let tables: Vec<[f64; 3]> = in_lounge()
+        .filter(|p| p.finish == Finish::TowerConcrete)
+        .filter_map(|p| match p.shape {
+            Shape::Box { c, s } if s[1] < TABLE_TOP_MAX_T => Some(c),
+            _ => None,
+        })
+        .collect();
+    assert!(!tables.is_empty(), "the lounge has table tops");
+    let rows: Vec<_> = out.out.rows.values().flatten().filter(|r| r.flags.seat && r.part.finish == oat).collect();
+    let mut cushions = 0;
+    for p in in_lounge().filter(|p| p.finish == Finish::OatmealLinen) {
+        let Shape::Box { c, s } = p.shape else { continue };
+        if !(s[1] < s[0] && s[1] < s[2]) {
+            continue;
+        }
+        cushions += 1;
+        let table_c = tables
+            .iter()
+            .min_by(|a, b| {
+                let d = |t: &&[f64; 3]| (t[0] - c[0]).hypot(t[2] - c[2]);
+                d(a).total_cmp(&d(b))
+            })
+            .unwrap();
+        let (dx, dz) = (table_c[0] - c[0], table_c[2] - c[2]);
+        let look = if dx.abs() > dz.abs() { Vec3::X * dx.signum() } else { Vec3::Z * dz.signum() };
+        let want = Solid {
+            shape: seoul_core::rows::Shape::Box,
+            centre: Bay::Moonlight.point(&place, c),
+            axes: [map(look.cross(Vec3::Y)), map(look), map(Vec3::Y)],
+            size: [0.0; 3],
+        };
+        let at = Bay::Moonlight.point(&place, c);
+        let got = rows
+            .iter()
+            .find(|r| (r.part.centre - at).length() < CLOSE)
+            .unwrap_or_else(|| panic!("a Seat at the cushion {c:?}"));
+        let angles = want.angles();
+        assert!(
+            (0..3).all(|k| (got.part.angles[k] - angles[k]).abs() < CLOSE),
+            "the cushion at {c:?} looks at its table: {:?} against {angles:?}",
+            got.part.angles
+        );
+    }
+    assert_eq!(cushions, rows.len(), "every oatmeal Seat is a lounge cushion");
+    assert!(cushions > 0);
 }
