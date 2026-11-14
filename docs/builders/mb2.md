@@ -138,22 +138,9 @@ package goes to land.sh without its own pre-checks (item 6); `which_suites $(git
 landings wait while a MOONLIGHT write turn runs (message the director before land.sh); a word change gets no Play of
 its own (c26019b2e).
 
-**NEXT: waiting on the user's answer** (sent to the director after the last verifier, brief 61 item 196's round on the
-user's word). MOON round 6 and g2-djplay's Play are done; open against the boards (captures
-docs/g2-r6-captures/01..14, local, verifier notes in the session scratchpad `v7`):
-1. At 667 with a 99,999 balance the tab track's last visible pill sits whole under the 24 px end fade (cut 0 to 2 px;
-   9,999,999 cuts 6); components.md and PhoneItem 667 cut the next pill at least 12 px (EVENTS down to its "E").
-   MoonScrollRules' cut rule exists (round 6) but the snap doesn't reach it at that width.
-2. The phone Card's NEW tag is 55x32, 2 px ring, full ink; PhoneShop's Tag is 20 tall, 8 px padding, 1 px ring at .4,
-   text .55 (the strip's NEW and the desktop tile's are right).
-3. The hall DJ panel's hot cue pads 1 to 4 and LOOP 4/8 draw as full pills; Main and Tablet draw 10 px corners
-   (MixPanelClientConfig.Look.PadRadius and MixPanelPieces.corner ask 10; the render is round).
-4. Minor: SHOP's bottom fade shows over about 17 px with cut names at 50%; desktop DJ LOAD/LOOP/CUE cells stretch to 131
-   with no fine tempo (Tablet keeps 96 px cells, centred); the desktop tile's picture 4 px from its edge (board 6).
-No board: the EVENT OFF state; the phase readout's empty room while deck B is empty. Unmeasured: the compact 670 width
-(needs real phone insets) and HALL DECKS whole (needs at least 1200x640; the boards draw the title only in the full
-layout). g2 recommended (to the director, for the user) one round of 1 to 4 with a recapture at a 1200x640+ desktop.
-Then L2 (staff REMOVE DJ, parked until the sky owner's word), then the next-pass list.
+**NEXT (next session):** brief 61 item 197 (the last verifier's open MOON and DJ panel gaps, the unboarded states and
+the 670 inset; the user: accepted for now, to be fixed in a later session). Captures behind it: docs/g2-r6-captures/
+(local). Then L2 (staff REMOVE DJ, parked until the sky owner's word), then the next-pass list.
 
 Results this session (main): 69df3dee3 WORK frees the mouse in first person (HudModal; the user's zoom trap);
 aab5141db one shared HudModal per client held by MENU, DESK, HOST, BAR, the DJ panel, DJ LINE, EMOTE, MOON, settings
