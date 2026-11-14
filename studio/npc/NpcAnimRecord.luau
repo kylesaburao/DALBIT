@@ -17,15 +17,17 @@
 -- name, which the client's beat lock steers by, and the logs), lag (seconds the body starts after start: a crowd
 -- moment's or pair's ripple), beats (a moment's or pair's length in beats), weight (0 or more), priority (an
 -- NpcAnimNames.Priority name), fade (seconds, 0 or more) and seq (a whole number 0 or more, bumped so the same id
--- replays as a new one-shot).
+-- replays as a new one-shot), track (the song a Music record's start is in: its Kit.Sound.Assets key, as the venue's
+-- player publishes it; a client holds the record until its own clock reaches that track, so a record stamped on a new
+-- song is not placed on the old one a listener still hears).
 -- A PathRecord (an anchored body's walk): clock, start, duration (seconds, 0 or more), from and to (Pose: feet x, y, z
 -- in studs and yaw in radians about the vertical, the body upright). The client builds the CFrame.
 -- Packed: fields joined by Sep, numbers by tostring (Luau's shortest form that reads back to the same number, so a
 -- stamp near 1.8e9 round-trips exactly), booleans as 1 and 0, an absent optional field empty:
---   record: Version, id, clock, start, rate, looped, name, lag, beats, weight, priority, fade, seq
+--   record: Version, id, clock, start, rate, looped, name, lag, beats, weight, priority, fade, seq, track
 --   path:   Version, clock, start, duration, from x, y, z, yaw, to x, y, z, yaw
--- e.g. "1,102599872092043,music,312.5,1.25,1,Shuffle,0.12,8,,Action,0.2,3" and
--- "1,server,1763112345.678901,2.5,10,2,30,0,14,2,30,1.5707963267948966".
+-- e.g. "2,102599872092043,music,312.5,1.25,1,Shuffle,0.12,8,,Action,0.2,3,Neon" and
+-- "2,server,1763112345.678901,2.5,10,2,30,0,14,2,30,1.5707963267948966".
 -- ModuleScript at ServerScriptService.DalbitNpcs.NpcAnimRecord and, through the symlink
 -- studio/npc/client/NpcAnimRecord.luau, at ReplicatedStorage.DalbitNpcs.NpcAnimRecord (one source). Tested by
 -- studio/npc/tests/npcanim.luau.
@@ -49,6 +51,7 @@ export type Record = {
 	priority: string?,
 	fade: number?,
 	seq: number?,
+	track: string?,
 }
 
 export type Pose = { x: number, y: number, z: number, yaw: number }
@@ -62,11 +65,11 @@ export type PathRecord = {
 }
 
 local MODULE = "NpcAnimRecord"
-local VERSION = "1"
+local VERSION = "2"
 local SEP = ","
 local TRUE, FALSE = "1", "0"
 local EMPTY = ""
-local RECORD_FIELDS = 13
+local RECORD_FIELDS = 14
 local PATH_FIELDS = 12
 -- a packed number: digits with an optional fraction and exponent (tonumber alone also reads nan, inf, hex and spaces)
 local PLAIN = "^%-?%d+%.?%d*$"
@@ -96,18 +99,25 @@ local function whole(x: number): boolean
 	return finite(x) and x == math.floor(x)
 end
 
+-- a text field: not empty (that reads back as absent) and free of the separator
+local function plainText(text: string): boolean
+	return text ~= EMPTY and string.find(text, SEP, 1, true) == nil
+end
+
 local function validRecord(r: Record): boolean
 	local seq = r.seq
 	local lag = r.lag
 	local beats = r.beats
 	local name = r.name
+	local track = r.track
 	local priority = r.priority
 	return whole(r.id)
 		and r.id > 0
 		and CLOCKS[r.clock] == true
 		and finite(r.start)
 		and atLeast0(r.rate)
-		and (name == nil or (name ~= EMPTY and string.find(name, SEP, 1, true) == nil))
+		and (name == nil or plainText(name))
+		and (track == nil or plainText(track))
 		and (lag == nil or finite(lag))
 		and (beats == nil or (finite(beats) and beats > 0))
 		and atLeast0(r.weight)
@@ -181,6 +191,7 @@ function NpcAnimRecord.encode(r: Record): (string?, string?)
 		if r.priority ~= nil then r.priority else EMPTY,
 		numText(r.fade),
 		numText(r.seq),
+		if r.track ~= nil then r.track else EMPTY,
 	}, SEP)
 end
 
@@ -213,6 +224,7 @@ function NpcAnimRecord.decode(text: string): Record?
 		priority = optText(f[11]),
 		fade = fade,
 		seq = seq,
+		track = optText(f[14]),
 	}
 	return if validRecord(r) then r else nil
 end
