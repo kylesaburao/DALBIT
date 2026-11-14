@@ -8,7 +8,9 @@
 --   - otherwise: Root placed at RestAt raised by SkyCarPose's hover, facing RestAt's flat look. Without RestAt the car
 --     stays where the server put it, warned once;
 --   - piloted (the car's Piloted attribute set, brief 69): Root is never written; physics, driven by the pilot's
---     client (SkyCarPilot), moves it, and the frame's car.cframe is Root's CFrame. The parts below are still set;
+--     client (SkyCarPilot), moves it, and the frame's car.cframe is Root's CFrame. The parts below are still set. When
+--     Piloted clears the rules above pose Root again, so the server writes RestAt (and a resting State) for the pose
+--     the car is left in before it clears the pilot, or the car would snap back to its last rest;
 --   - the car is one assembly on Root (SkyCarBuild.assemble, on the server at spawn): Root is the one part written, its
 --     CFrame set to the frame's pose (when it differs from what Root holds, the server's replicated pose included), and
 --     every other part follows its joint, so no server update can draw the car split;

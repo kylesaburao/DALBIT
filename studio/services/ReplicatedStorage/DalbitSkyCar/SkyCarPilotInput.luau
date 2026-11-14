@@ -105,8 +105,13 @@ end
 
 function SkyCarPilotInput.bind(input: PilotInput)
 	findControls(input)
+	-- held from Begin to End or Cancel; an analog trigger's Change while held changes nothing
 	local function hold(name: string, state: Enum.UserInputState): Enum.ContextActionResult
-		input.held[name] = state == BEGIN
+		if state == BEGIN then
+			input.held[name] = true
+		elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+			input.held[name] = false
+		end
 		return SINK
 	end
 	for _, name in HOLDS do

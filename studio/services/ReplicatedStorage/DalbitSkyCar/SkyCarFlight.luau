@@ -26,14 +26,14 @@
 --            replay and never random. Low down it is calm. The place publishes no wind strength; one would feed
 --            Env.weather the same way
 --   bumps    (item 8) a hit is Car.hit (the glue's own contact normal: the street's cars, which physics never touches,
---            found by query) or a sudden drop of BumpKick studs/s in the car's speed along the way it was going (a
+--            found by query; its speed into the hit is at least BumpKick, so it pushes a still car aside too) or a sudden drop of BumpKick studs/s in the car's speed along the way it was going (a
 --            wall, a tower, another car): the car keeps BumpSlow of its speed, recovering over BumpRecover, its speed
 --            into the hit is dropped and Bounce of the hit speed is sent back out along the normal, fading over
 --            BumpRecover. Out.jolt is true on the step of a hit (the sound); hits closer than BumpGap count once. No
 --            damage
 --   readout  Out.speed (studs/s, the car's), Out.height (Car.height), Out.low (within ExitDrop of the surface below:
 --            step-out allowed, items 18 and 46), Out.stopped (slower than StillSpeed, item 13), Out.landed (stopped
---            within LandHeight); the edges Out.flew (moving off from stopped under the pilot's input) and
+--            within LandHeight; once landed, until it rises past twice BobHeight more, and a landed car doesn't bob); the edges Out.flew (moving off from stopped under the pilot's input) and
 --            Out.touchdown (just landed) with Out.roof (that surface over Env.street by RoofAbove)
 -- API:
 --   SkyCarFlight.new() -> State             a car's flight state, made once when a pilot takes it
@@ -207,9 +207,10 @@ local function findHit(state: State, car: Car, cfg: Config): (number, number, nu
 		local n = math.sqrt(hit.x * hit.x + hit.y * hit.y + hit.z * hit.z)
 		if n >= TINY then
 			local nx, ny, nz = hit.x / n, hit.y / n, hit.z / n
-			-- the speed into it: the larger of the last step's and this one's (the glue may see the contact either side)
+			-- the speed into it: the larger of the last step's and this one's (the glue may see the contact either side),
+			-- and at least BumpKick, so a street car pushes a hovering or resting car aside too
 			local before = -(last.x * nx + last.y * ny + last.z * nz)
-			return nx, ny, nz, math.max(0, before, -(v.x * nx + v.y * ny + v.z * nz))
+			return nx, ny, nz, math.max(cfg.BumpKick, before, -(v.x * nx + v.y * ny + v.z * nz))
 		end
 	end
 	if not state.seen then
@@ -360,7 +361,8 @@ local function drive(
 		local held = state.holdY
 		local hold: number = if held ~= nil then held else car.pos.y
 		state.holdY = hold
-		local bob = cfg.BobHeight * math.sin(TAU * env.now / cfg.BobPeriod)
+		-- no bob for a car resting on the surface below
+		local bob = if car.height <= cfg.LandHeight then 0 else cfg.BobHeight * math.sin(TAU * env.now / cfg.BobPeriod)
 		vyTarget = clamp((hold + bob - car.pos.y) * cfg.HoldGain, -cfg.Climb, cfg.Climb)
 	end
 	state.vy = approach(state.vy, vyTarget, cfg.ClimbAccel * dt)
@@ -374,7 +376,8 @@ local function readout(state: State, input: Input, car: Car, env: Env, cfg: Conf
 	local v = car.vel
 	local speed = math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
 	local stopped = speed <= cfg.StillSpeed
-	local landed = stopped and car.height <= cfg.LandHeight
+	-- once landed it stays landed until it rises past a bob over LandHeight, so a hover at the line fires one touchdown
+	local landed = stopped and car.height <= cfg.LandHeight + (if state.landed then 2 * cfg.BobHeight else 0)
 	local active = input.move ~= 0 or input.up ~= input.down
 	out.speed, out.height = speed, car.height
 	out.low = car.height <= cfg.ExitDrop

@@ -17,8 +17,9 @@
 -- Each frame (RunService.PreSimulation) it reads:
 --   - the input (SkyCarPilotInput), the bench sign (the pilot's Seat's look against Root's look: +1 facing Root's
 --     look, item 29 as clarified: the car flies the way the pilot faces);
---   - the height (item 46): a ray straight down from Root (the leg soles' ground) to Flight.HeightProbe, past the car
---     and the pilot's character; nothing within it reads HeightProbe;
+--   - the height (item 46): a ray straight down from Flight.ProbeLift over Root (the leg soles' ground) to
+--     Flight.HeightProbe below Root, past the car and the pilot's character, meeting only collidable parts (no cloud,
+--     zone volume or street decor reads as ground); nothing within it reads HeightProbe;
 --   - the street's cars (item 15): physics never touches them (CanCollide off, posed on each client), so while lower
 --     than Flight.TrafficBelow a box query over the car's bounds, including only the district's Traffic model
 --     (Workspace[Kit.WorldRoots.District].Traffic), gives SkyCarFlight a contact normal (away from the nearest hit);
@@ -96,6 +97,8 @@ end
 function SkyCarPilot.new(cfg: Cfg, player: Player): Pilot
 	local ray = RaycastParams.new()
 	ray.FilterType = Enum.RaycastFilterType.Exclude
+	-- only what the car can stand on: no cloud, zone volume, rain or street decor reads as ground
+	ray.RespectCanCollide = true
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
 	return {
@@ -223,11 +226,13 @@ function SkyCarPilot.stop(pilot: Pilot)
 	SkyCarPilotState.release()
 end
 
--- the distance from Root down to the surface below, at most HeightProbe
+-- the distance from Root down to the surface below, at most HeightProbe: the ray starts ProbeLift over Root, so a
+-- resting car's surface is found
 local function heightOf(pilot: Pilot, root: BasePart): number
-	local probe = pilot.cfg.Flight.HeightProbe
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -probe, 0), pilot.ray)
-	return if hit ~= nil then root.Position.Y - hit.Position.Y else probe
+	local f = pilot.cfg.Flight
+	local from = root.Position + Vector3.new(0, f.ProbeLift, 0)
+	local hit = workspace:Raycast(from, Vector3.new(0, -(f.HeightProbe + f.ProbeLift), 0), pilot.ray)
+	return if hit ~= nil then math.max(0, root.Position.Y - hit.Position.Y) else f.HeightProbe
 end
 
 -- a street car touching the car's bounds while low: the contact normal into pilot.hit, or nil

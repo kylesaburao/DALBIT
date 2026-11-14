@@ -18680,6 +18680,8 @@ do
 			StillSpeed = 1, -- studs/s: slower than this the car is stopped (answer 13: boarding while stopped)
 			RoofAbove = 60, -- studs a landing surface stands over the street to count as a rooftop (answer 38's goal)
 			HeightProbe = 800, -- studs the height ray looks down; farther reads as this
+			-- studs above Root the height ray starts, so a car resting on a surface (Root at its soles) still finds it
+			ProbeLift = 2,
 			TrafficBelow = 40, -- studs: below this height the glue looks for the street's cars (answer 15)
 			ForceAccel = 60, -- studs/s/s of drive force beyond gravity: the drive's MaxForce per unit of mass
 			AlignResponse = 25, -- the orientation drive's AlignOrientation.Responsiveness
