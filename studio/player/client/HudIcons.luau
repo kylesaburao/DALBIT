@@ -11,7 +11,7 @@
 -- A look is a text role (HudText.Role: Kit.Display's Text<Role> colour and Text<Role>Transparency) or a colour and a
 -- transparency; segments and dots take it as their background, rings and rects on their UIStroke.
 -- API:
---   HudIcons.Name.<glyph>: the 41 glyph names (HudIconShapes.Name).
+--   HudIcons.Name.<glyph>: the glyph names (HudIconShapes.Name).
 --   HudIcons.new(parent, name, opts?) -> Frame: the icon, its Name the glyph's, its Size the icon's px square (you set
 --     Position, AnchorPoint and LayoutOrder). opts (all optional): size (a HudNames.IconSize or a px number; default
 --     HudNames.IconSize.Default), role (a HudText.Role; default Primary), or color with transparency (both together,

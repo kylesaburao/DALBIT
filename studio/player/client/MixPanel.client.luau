@@ -53,8 +53,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
+local EdgeIcons = require("./EdgeIcons")
 local EdgeSlot = require("./EdgeSlot")
-local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
 local HudModal = require("./HudModal")
 local HudText = require("./HudText")
@@ -450,7 +450,7 @@ end)
 
 local disc = EdgeDisc.new(discGui, {
 	name = D.EdgeDecks,
-	icon = HudIcons.Name.note,
+	icon = EdgeIcons.Decks,
 	label = MixNames.Words.Mixer,
 	onActivated = panelHooks.toggle,
 })

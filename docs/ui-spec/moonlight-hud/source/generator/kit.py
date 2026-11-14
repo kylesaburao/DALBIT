@@ -52,6 +52,7 @@ ICONS = {
  'queue': '<circle cx="5" cy="9" r="2.4"/><circle cx="12" cy="9" r="2.4"/><circle cx="19" cy="9" r="2.4"/><path d="M1.5 18a3.5 3.5 0 0 1 7 0"/><path d="M8.5 18a3.5 3.5 0 0 1 7 0"/><path d="M15.5 18a3.5 3.5 0 0 1 7 0"/>',
  'cross': '<path d="M6 6l12 12M18 6L6 18"/>',
  'info': '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+ 'deck': '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="10" cy="12" r="4.6"/><path d="M10 12h.01"/><circle cx="17.5" cy="7.5" r="1.5"/><path d="M17.5 9v4.6l-4.3 1.2"/>',
 }
 
 def ico(name, cls='ico'):

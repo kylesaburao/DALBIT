@@ -3,8 +3,8 @@
 -- spec's dance panel (docs/ui-spec/moonlight-hud/docs/panels/05-dance.md, brief 36 answers 8, 12 and 16). Every
 -- control is a shared HUD component (ReplicatedStorage.DalbitPlayer, docs/detail-notes/36/hud-components.md) with the
 -- accent UvViolet (the AccentColor) wherever it takes one; this module builds the ink sheet around them and places them.
--- The disc: EdgeDisc (the note icon, the hover label DANCE, the violet ring while lit), at its EdgeSlot place on the
--- right edge, clear of the thumbstick (bottom left) and on touch over the jump button (bottom right). It sits under the
+-- The disc: EdgeDisc (its note icon, EdgeIcons.Dance; the hover label DANCE; the violet ring while lit), at its EdgeSlot
+-- place on the right edge, clear of the thumbstick (bottom left) and on touch over the jump button (bottom right). It sits under the
 -- GUI's UIScale, so its root stays ButtonSize, and its place (EdgeSlot.place in screen px at the HUD scale, as every
 -- disc's) is taken into the GUI's own units (EdgeSlot.inUnits).
 -- The panel: a plain transparent Frame (no CanvasGroup, so its controls take the pointer at once) PanelWidth wide,
@@ -66,6 +66,7 @@ local HudInputs = require(playerFolder.HudInputs)
 local HudLines = require(playerFolder.HudLines)
 local HudIcons = require(playerFolder.HudIcons)
 local EdgeDisc = require(playerFolder.EdgeDisc)
+local EdgeIcons = require(playerFolder.EdgeIcons)
 
 local DanceHudView = {}
 
@@ -354,7 +355,7 @@ function DanceHudView.build(c: Config, spec: Spec): View
 	uiScale.Parent = gui
 	local disc = EdgeDisc.new(gui, {
 		name = c.disc,
-		icon = HudIcons.Name.note,
+		icon = EdgeIcons.Dance,
 		label = N.Word.Dance,
 		accent = c.accent,
 		onActivated = spec.onDisc,
