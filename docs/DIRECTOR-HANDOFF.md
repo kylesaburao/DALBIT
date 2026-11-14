@@ -20,7 +20,31 @@ not built). The plate and end lamps turn waits. The user saved MOONLIGHT after b
 - **b6** (`docs/builders/b6.md`): register_songs and track_analysis are Rust (`registersongs`, `trackanalysis`), and both
   Python scripts are deleted (accb21303). which_suites skips docs tools no suite reads (f78c3d576). Queued: the numerics
   digest should ignore comment-only edits (ROADMAP).
-- **Waiting on the user:** the eight NPC listener-clock questions (`docs/detail-notes/npc-listener-clock/questions.md`).
+- **NPC listener-clock answers:** in `docs/detail-notes/npc-listener-clock/questions.md` "The user's answers" (brief 61
+  item 242). The scope is every NPC in the game, with each player seeing beat-timed motion on their own client.
+
+## Handoff to dir2 (2026-11-14, about 9:20; the user: "Handoff director to dir2 and shut your own serves down")
+
+Director b10 has stopped. Its Rojo serves and the auto-pull are stopped (`places.sh stop`). dir2 runs
+`/moonlight-director` "On taking the role": it confirms MOONLIGHT, asks the user which test places are open, starts the
+serves with `places.sh serve`, and starts new builders from the area files. No builder from b10 is running.
+
+**The user's work for dir2** (the user: "I want it to start NPC animations, show data check tooling, sky car plate and
+end lamps, sky car landing at the deck edge. I also want user drivable skycar to be 1.5x faster in normal and boost
+speeds"):
+1. **NPC animations on each client's clock:** brief 61 item 242 and the answers file. The area is new, owner to be
+   named by dir2 (it spans studio/npc, studio/club and NpcBody). Brief it from the answers: client-played animation
+   for every NPC body behind one switch, the old path kept until a Play passes.
+2. **Show data check tooling (b6):** the 45 numerics dependency digest ignores comment-only edits (ROADMAP "Numerics
+   digest ignores comment-only edits").
+3. **Sky car plate and end lamps (sky-car):** brief 69 item 64, a MOONLIGHT build turn that needs the user's release.
+4. **Sky car landing at the deck edge (sky-car):** brief 69 item 68's FAIL. The car rests on the Guard top rail at
+   the outer and side edges (`docs/builders/sky-car.md`), and the fix is checked in one MOONLIGHT Play, which needs
+   the user's release.
+5. **Player sky car 1.5x faster (sky-car):** brief 69 item 70, cruise and boost each 1.5 times. It goes into the same
+   Play as item 4.
+**Model choice** (the user, 2026-11-14: "The simpler implementation tasks can go to Sonnet"): builders send simple
+implementation tasks to Sonnet implementers (BUILDER.md and builder.md already allow it). UI work is Sonnet.
 
 ## Pause (2026-11-13 to 14, full stop; the user: "begin coordinating close out after I save the car feature")
 
