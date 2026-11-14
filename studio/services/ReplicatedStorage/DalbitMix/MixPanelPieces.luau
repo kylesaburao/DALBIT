@@ -2,9 +2,10 @@
 -- MixPanelPieces: how the hall player DJ panel draws each laid out element, pure (values passed in, no Roblox API); requires
 -- MixConfig, MixNames, MixPanelClientConfig, MixPanelInputRules and MixPanelNames. MixPanelView (the client glue) applies
 -- what these return. The boards: docs/detail-notes/61/dj-ui/ (Main, Tablet, PhoneCompact).
---   surface(name, kind) -> Surface    what an element's own frame is drawn as: Panel (the panel's glass), Opaque (an overlay's
---                                     plate), Well (a waveform lane or the tab track: a faint track), Rule (the mixer
---                                     column's hairlines: Led at Kit.Display.RuleTransparency),
+--   surface(name, kind) -> Surface    what an element's own frame is drawn as: Panel (the panel's glass, also a LOAD list's and the
+--                                     guest picker's, as the board draws them), Opaque (another overlay's plate), Well (a
+--                                     waveform lane or the tab track: a faint track), Rule (the mixer column's hairlines:
+--                                     Led at Kit.Display.RuleTransparency),
 --                                     None (a Region, never drawn) or Clear (the rest draw their own parts)
 --   corner(name, kind, radii, scale) -> number?  an element's corner radius in screen px, nil for fully round: the panel
 --                                     and the MORE menu Kit.Display.CornerRadius, the tab track TrackRadius, the LOAD list
@@ -84,6 +85,8 @@ local function surface(name: string, kind: string): string
 	if kind == Kind.Region then
 		return Surface.None
 	elseif name == Element.Panel then
+		return Surface.Panel
+	elseif lists[name] == true then
 		return Surface.Panel
 	elseif kind == Kind.Overlay then
 		return Surface.Opaque
