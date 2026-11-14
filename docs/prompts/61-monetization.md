@@ -1495,3 +1495,15 @@ waveforms with a phase meter)".
      hall's sparse breaks show their real hits, so a PAUSE or CUE pressed between two hits read as silent and the house
      filled after 4 s instead of the grace. A PAUSE or CUE now gets `Silence.PauseGraceSeconds` if the deck was audible
      at any point in the last `Judge.HoldSeconds` before the press.
+238. **TestPlace Play (1) results** (mb2, 2026-11-14, at c62701365; the recommended option for each, taken under the
+     session b9 rule).
+     - **MENU, DESK and STAFF at 844 x 390 lie over the rail discs.** On a phone each publishes the EdgeSlot cover while
+       it's open (`EdgeSlot.coverOpen`), as Settings and the DANCE HUD do, so the rail hides under it. STAFF is
+       rechecked first, because sky-car's 23635ae06 already gave the staff panel the cover.
+     - **Fixes to the accepted boards** (no question asked): Deck B's LOAD list header and note get separate rows, and
+       the TOOLS jump arrows look different lit and unavailable.
+     - **Live lag on EclipseTechnoPulse:** the lights fire on their cue times (drop and wash +39 ms, head flash +117 to
+       +188 ms, head step +31 to +71 ms). But the analyzer's audio onset comes about 470 ms before the cue times, and
+       TimePosition runs 95 ms ahead of the listener clock. Play (2) runs one like-for-like check of cue time against
+       the live sound onset, with the same rule as the offline pick, before any cue or clock change. If it confirms a
+       cue offset, the fix goes to the user for next session.
