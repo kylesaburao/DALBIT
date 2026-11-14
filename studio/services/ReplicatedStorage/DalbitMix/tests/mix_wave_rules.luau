@@ -316,8 +316,9 @@ test("every real track's profile is finite and in range, with an overview of the
 		local curves = analysis.curves
 		local track = MixBeat.track(analysis, curves.rms, curves.bass, curves.mid, curves.high)
 		local profile = MixWaveRules.profile(track, analysis.duration)
-		expect(profile.hop == curves.rms.hop, key .. " bins are not the rms curve's hop")
-		expect(profile.count == math.ceil(analysis.duration / curves.rms.hop), key .. " bin count")
+		local hop = (curves.rms :: MixBeat.Curve).hop
+		expect(profile.hop == hop, key .. " bins are not the rms curve's hop")
+		expect(profile.count == math.ceil(analysis.duration / hop), key .. " bin count")
 		for i = 1, profile.count do
 			local sum = profile.low[i] + profile.mid[i] + profile.high[i]
 			expect(profile.rms[i] >= 0 and profile.rms[i] <= 1, key .. " rms out of range at " .. i)
