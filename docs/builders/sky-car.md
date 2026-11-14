@@ -6,7 +6,8 @@ was lent for the car's playtest; it is dir-1's to move.
 ## Pause record (2026-11-13, form: pause, the session's close-out)
 - Phase / step: brief 68 delivered: the sky car's MOONLIGHT turn (the car, the HUD and both bays).
 - HEAD: 2033e11c8 (the squash on main); this record lands after it. Uncommitted on purpose: none.
-- Place: MOONLIGHT <TURN_RESULT>. TestPlace2 holds a rebuilt `DalbitSkyCarTemplate` in ServerStorage, unsaved.
+- Place: MOONLIGHT has the sky car live (turn68_Towers, main 2033e11c8; Towers 95,554 parts; sky mask sums 1fbeac90a),
+  unsaved at this record (only the user saves). TestPlace2 holds a rebuilt `DalbitSkyCarTemplate` in ServerStorage, unsaved.
 - Transient changes left in the place: none from sky-car (the TestPlace2 stand-in pads and probes were removed).
 - Done this phase: items 82-84 (the HUD's fade, the resting panel, BOARDING); the stage-4 key cap fix; the bays package
   (items 77-80, 87, 88) with `BAYS` on; the landing and the turn; items 64 and 66, the touch prompts (main 1a3d0a0e0).
@@ -40,7 +41,12 @@ Sky Garden bay on SKY GATE's park:
 - Landed on main as 2033e11c8 (one squash of `sky-car-68-final`: the runtime, the HUD, gust-sky's (a) (b) (d), the
   player changes, the updraft (c), the template constructor, and the bays package with `BAYS` on and its 16 Towers
   pages, plus the regenerated numerics). check.sh proof: c19dd7eac, tools/rs tree 897ec90a3.
-- The MOONLIGHT turn: <TURN_RESULT>.
+- The MOONLIGHT turn (turn68_Towers, run by dir-1's writer, 2026-11-13): live.
+  - The graft was 19 units, exactly the expected list; the trial diff was equal, with 0 differences.
+  - Locks and counts PASS.
+  - `DalbitSkyCarTemplate`: 36 unions, 116 parts, PrimaryPart Root, 0 unanchored.
+  - The sky mask was rebuilt (sums 1fbeac90a).
+  - The one-minute error check (item 90) ran in dir-1's session.
 - The Towers graft: 2 elements changed (SkyGate garden_fit.1007.1.0, park.7.1.0), 16 added (Gust detail.23.1-23.11,
   SkyGate detail.24.1-24.5), 1 removed (Gust detail.20.7.0, the hall's south balcony); Towers parts 94,378 to 95,554.
   The car template is built at edit time into `ServerStorage` by `Build.SkyCar.template` (36 unions, 116 parts in
