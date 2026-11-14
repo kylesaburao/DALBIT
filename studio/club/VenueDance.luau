@@ -450,8 +450,8 @@ function VenueDance.start(s: StartOpts): Dance
 		return D.ClubDance.start({
 			Kit = Kit,
 			NpcBody = {
-				setAction = function(npc: DanceCrowd.Npc, track: DanceCrowd.Track?)
-					NpcBody.setAction(npc :: Npc, track)
+				setAction = function(npc: DanceCrowd.Npc, track: DanceCrowd.Track?, rec: DanceCrowd.Record?)
+					NpcBody.setAction(npc :: Npc, track, rec)
 				end,
 				loadTrack = NpcBody.loadTrack,
 				facing = NpcBody.facing,
