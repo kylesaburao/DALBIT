@@ -19,6 +19,12 @@
 --   SkyCarPilotCheck.promptsOn(flying, leaving) -> boolean
 --       a player car's FLY and RIDE prompts show exactly while it has no scripted flight under way and is not Leaving
 --       (items 13, 31 and 59: after a sink or a drop-in rests it, or a pilot retakes it mid-sink, they are live again)
+--   SkyCarPilotCheck.kept(verb) -> boolean   verb a Verb's name
+--       whether a verb is a goal event kept past the remote's gap rather than dropped (item 69): Flew and Touchdown
+--   SkyCarPilotCheck.enqueue(queue, event)
+--       a checked goal event (Event: the car's owner and registry number, its passengers aboard, the checked roof)
+--       added to a sender's queue for one verb, merged into the last waiting one when that is the same car's (the most
+--       passengers aboard, a rooftop if either was), else after it, so no goal is lost and no repeat counts twice
 --   SkyCarPilotCheck.reason(refusal) -> Reason
 --       the Failed reply's reason (SkyCarPilotNames.Reason) for a SkyCarPilots or SkyCarPilotRules refusal: the
 --       machine's sentence never reaches a client. A refusal with no reason of its own (no row in the car's state, no
@@ -35,6 +41,9 @@ type Verb = SkyCarPilotNames.Verb
 type Reason = SkyCarPilotNames.Reason
 
 export type Request = { verb: Verb, car: number?, roof: boolean? }
+-- a goal event checked on arrival: the car's owner and registry number, the passengers aboard (Flew) and the rooftop
+-- (Touchdown, as SkyCarPilotCheck.touchdown gave it)
+export type Event = { owner: number, car: number, riders: number, roof: boolean }
 export type Flight = { ExitDrop: number, StillSpeed: number, RoofAbove: number }
 
 local VERB = SkyCarPilotNames.Verb
@@ -77,6 +86,12 @@ local REASONS: { [string]: Reason } = table.freeze({
 	[RR.Locked] = R.Locked,
 	[RR.TooHigh] = R.TooHigh,
 })
+
+-- the goal events kept past the remote's gap (item 69)
+local KEPT: { [string]: boolean } = {}
+KEPT[VERB.Flew] = true
+KEPT[VERB.Touchdown] = true
+table.freeze(KEPT)
 
 local SkyCarPilotCheck = {}
 SkyCarPilotCheck.Refusal = Refusal
@@ -132,6 +147,20 @@ end
 
 function SkyCarPilotCheck.promptsOn(flying: boolean, leaving: boolean): boolean
 	return not flying and not leaving
+end
+
+function SkyCarPilotCheck.kept(verb: string): boolean
+	return KEPT[verb] == true
+end
+
+function SkyCarPilotCheck.enqueue(queue: { Event }, event: Event)
+	local last = queue[#queue]
+	if last ~= nil and last.car == event.car and last.owner == event.owner then
+		last.riders = math.max(last.riders, event.riders)
+		last.roof = last.roof or event.roof
+	else
+		table.insert(queue, table.clone(event))
+	end
 end
 
 function SkyCarPilotCheck.reason(refusal: string): Reason

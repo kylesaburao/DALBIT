@@ -3,8 +3,12 @@
 -- P3): the one RemoteEvent SkyCarPilotNames.Remote in ReplicatedStorage.DalbitSkyCar, made by the server, its handler
 -- and its replies. Every name below is SkyCarPilotNames'.
 --   SkyCarPilotRemotes.make(folder) -> RemoteEvent   the remote under folder, made once (an existing one is reused)
---   SkyCarPilotRemotes.listen(remote, verbs, now) -> Scope   the handler, held in the returned scope; verbs[verb](player,
---                                                    request) acts on one checked request (SkyCarPilotServer's)
+--   SkyCarPilotRemotes.listen(remote, verbs, goals, now) -> Scope   the handler, held in the returned scope;
+--                                                    verbs[verb](player, request) acts on one checked request, and for
+--                                                    a goal event (SkyCarPilotCheck.kept) goals.check(player, request)
+--                                                    reads it on arrival into a SkyCarPilotCheck.Event (nil: dropped,
+--                                                    the check's own warning) and goals.deliver(player, verb, event)
+--                                                    acts on it (SkyCarPilotServer's)
 --   SkyCarPilotRemotes.send(remote, player, reply, payload)   a Section or Rows reply to one player
 --   SkyCarPilotRemotes.failed(remote, player, what, reason)   a Failed reply to one player
 -- The protocol (for the screens):
@@ -35,7 +39,11 @@
 --                        Reason (NoAccess, Cooldown, NoSpot, Busy, NotYours, NoCar, TooHigh, Moving, Full, Locked)
 -- Each call: SkyCarPilotCheck.request (the verb known, its arg typed and in range), then DalbitShared.Limiter with
 -- Kit.SkyCar.Pilot.Limits, then the verb's handler. A call that is no Verb, has a bad arg or comes too soon is warned
--- once per reason and not answered (the client's value never echoed). A leaving player's limiter record is dropped.
+-- once per reason and not answered (the client's value never echoed). A goal event (Flew, Touchdown; item 69) is never
+-- dropped for coming too soon: it is checked when it arrives (the car the sender pilots then, its roof and low then),
+-- queued per sender and verb (SkyCarPilotCheck.enqueue: the same car's merged), and delivered one at a time as the
+-- limiter lets each through, the next tried its verb's gap later. A leaving player's limiter record and queues are
+-- dropped.
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotRemotes. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotRemotes.luau.
 local Players = game:GetService("Players")
@@ -49,6 +57,11 @@ local SkyCarPilotCheck = require("./SkyCarPilotCheck")
 
 export type Handler = (player: Player, request: SkyCarPilotCheck.Request) -> ()
 export type Verbs = { [string]: Handler }
+type Event = SkyCarPilotCheck.Event
+export type Goals = {
+	check: (player: Player, request: SkyCarPilotCheck.Request) -> Event?,
+	deliver: (player: Player, verb: SkyCarPilotNames.Verb, event: Event) -> (),
+}
 
 local MODULE = "DalbitSkyCar.SkyCarPilotRemotes: "
 -- why a checked call was still dropped
@@ -77,14 +90,57 @@ function SkyCarPilotRemotes.failed(remote: RemoteEvent, player: Player, what: st
 	remote:FireClient(player, SkyCarPilotNames.Reply.Failed, what, reason)
 end
 
-function SkyCarPilotRemotes.listen(remote: RemoteEvent, verbs: Verbs, now: () -> number): Scope.Scope
+function SkyCarPilotRemotes.listen(remote: RemoteEvent, verbs: Verbs, goals: Goals, now: () -> number): Scope.Scope
 	local scope = Scope.new()
-	local limiter = Limiter.new(Kit.SkyCar.Pilot.Limits, say)
+	local gaps = Kit.SkyCar.Pilot.Limits
+	local limiter = Limiter.new(gaps, say)
+	-- each sender's waiting goal events by verb, and whether a delivery is scheduled for that verb
+	local queues: { [Player]: { [string]: { Event } } } = {}
+	local scheduled: { [Player]: { [string]: boolean } } = {}
+
+	local function flush(player: Player, verb: SkyCarPilotNames.Verb)
+		local mine = queues[player]
+		local queue = if mine ~= nil then mine[verb] else nil
+		local marks = scheduled[player]
+		if queue == nil or marks == nil then
+			return
+		end
+		marks[verb] = nil
+		if #queue > 0 and limiter.allow(player, verb, now()) then
+			local first = table.remove(queue, 1) :: Event
+			goals.deliver(player, verb, first)
+		end
+		if #queue > 0 then
+			marks[verb] = true
+			task.delay((gaps :: { [string]: number })[verb], flush, player, verb)
+		end
+	end
+
+	local function keep(player: Player, request: SkyCarPilotCheck.Request)
+		local event = goals.check(player, request)
+		if event == nil then
+			return
+		end
+		local mine = queues[player] or {}
+		queues[player] = mine
+		local marks = scheduled[player] or {}
+		scheduled[player] = marks
+		local queue = mine[request.verb] or {}
+		mine[request.verb] = queue
+		SkyCarPilotCheck.enqueue(queue, event)
+		if not marks[request.verb] then
+			flush(player, request.verb)
+		end
+	end
 
 	scope:add(remote.OnServerEvent:Connect(function(player: Player, verb: unknown, arg: unknown)
 		local request, refusal = SkyCarPilotCheck.request(verb, arg)
 		if request == nil then
 			say(tostring(refusal), MODULE .. "a call was refused: " .. tostring(refusal))
+			return
+		end
+		if SkyCarPilotCheck.kept(request.verb) then
+			keep(player, request)
 			return
 		end
 		if not limiter.allow(player, request.verb, now()) then
@@ -100,6 +156,8 @@ function SkyCarPilotRemotes.listen(remote: RemoteEvent, verbs: Verbs, now: () ->
 	end))
 	scope:add(Players.PlayerRemoving:Connect(function(player: Player)
 		limiter.forget(player)
+		queues[player] = nil
+		scheduled[player] = nil
 	end))
 	return scope
 end
