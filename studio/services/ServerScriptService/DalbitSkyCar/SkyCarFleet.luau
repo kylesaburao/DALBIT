@@ -26,7 +26,8 @@
 -- may step in between.
 -- Each Heartbeat, per car: a timer that fell due (SkyCarMachine.due) is fired, except that a countdown ending with no
 -- occupant is Emptied, so a car never flies off empty; a flight under way is pivoted to SkyCarPath.pose and its end
--- fires PathEnd; any other car is parked.
+-- fires PathEnd (SkyCarSteering.frame: SkyCarPath.pose raised by its steer-round, brief 69 item 17); any other car is
+-- parked.
 -- Parked: the server computes the hover itself with SkyCarPose (by the car's state: on its pad, or at HoverLow while
 -- Boarding and before a flight's Start) and pivots the car to its rest pad plus the hover whenever the hover moves, so
 -- the server's car is where seated riders sit and where clients draw it. Near (a player's root within
@@ -62,6 +63,7 @@ local SkyCarBuild = require("./SkyCarBuild")
 local SkyCarCar = require("./SkyCarCar")
 local SkyCarRiders = require("./SkyCarRiders")
 local SkyCarSpots = require("./SkyCarSpots")
+local SkyCarSteering = require("./SkyCarSteering")
 local SkyCarWorld = require("./SkyCarWorld")
 
 type Car = SkyCarCar.Car
@@ -165,6 +167,7 @@ function SkyCarFleet.start(world: SkyCarWorld.World, deps: Deps): Fleet
 	local watchers: { [{}]: (car: Car) -> () } = {}
 	local fleet = {} :: Fleet
 	local riders: SkyCarRiders.Riders
+	local steering = SkyCarSteering.new(C)
 
 	local function changed(car: Car)
 		publish(state, car)
@@ -300,7 +303,7 @@ function SkyCarFleet.start(world: SkyCarWorld.World, deps: Deps): Fleet
 				if since >= SkyCarPath.duration(plan) then
 					land(car, plan, to)
 				else
-					car.model:PivotTo(SkyCarCar.frame((SkyCarPath.pose(plan, since))))
+					car.model:PivotTo(steering.frame(car, plan, since, t))
 				end
 			else
 				park(car, t)
