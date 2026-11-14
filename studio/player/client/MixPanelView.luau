@@ -12,7 +12,8 @@
 --                                 result.scale (MixPanelPieces: the panel's corners Kit.Display.CornerRadius, buttons round);
 --                                 a Region is never drawn; each text row's words fit its rect (MixPanelMake.RowText: a
 --                                 tier down, then cut to whole words before "...", never wrapped or engine-truncated, the
---                                 row's role kept). Idempotent: a piece render() hid stays hidden, cells keep their state
+--                                 row's role kept); a knob's words are the layout's each time (HEADPHONE LEVEL or LEVEL by the
+--                                 column), and an element the layout marks covered (under an open LOAD list) is hidden. Idempotent: a piece render() hid stays hidden, cells keep their state
 --     view.build(result)          view.layout of an open result with the panel kept hidden: every piece made and placed
 --                                 before the panel first opens, so the Panel frame has its real size when it first shows
 --     view.render(state, now, extras)  puts the merged state and the flags on the frames: knob and fader values, hot cue
@@ -391,7 +392,8 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	end
 
 	-- The dial and its label from MixPanelPieces.knob: the label under the dial, or beside it when the rect is one row.
-	local function arrangeKnob(piece: Piece, r: MixPanelLayout.Rect)
+	local function arrangeKnob(name: string, piece: Piece, entry: MixPanelLayout.Entry)
+		local r = entry.rect
 		local unit = HudLook.number(Name.Unit) * scale
 		local parts = MixPanelPieces.knob({ w = r.w, h = r.h }, {
 			dial = MixConfig.Input.TouchTarget * scale,
@@ -413,6 +415,11 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 		local label = piece.label :: TextLabel
 		rect(label, parts.label)
+		-- the words the layout chose for this size (HEADPHONE LEVEL or LEVEL), as a layout after a resize changes them
+		local words = if rowWords[name] ~= nil then rowWords[name] else entry.text
+		if words ~= nil then
+			HudText.text(label, words)
+		end
 		label.TextXAlignment = if parts.beside then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
 		HudText.scale(label, scale)
 	end
@@ -524,7 +531,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			end
 			local piece = ensure(name, entry)
 			entries[name] = entry
-			piece.frame.Visible = hidden[name] ~= true
+			piece.frame.Visible = hidden[name] ~= true and entry.covered ~= true
 			piece.frame.ZIndex = index
 			rect(piece.frame, entry.rect)
 			local radius = MixPanelPieces.corner(name, entry.kind, panelRadii, scale)
@@ -532,7 +539,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 				piece.corner.CornerRadius = UDim.new(0, radius)
 			end
 			if entry.kind == Kind.Knob then
-				arrangeKnob(piece, entry.rect)
+				arrangeKnob(name, piece, entry)
 			elseif entry.kind == Kind.Fader then
 				arrangeFader(name, piece, entry.rect)
 			elseif entry.kind == Kind.Meter then
@@ -599,8 +606,10 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	local function setVisible(name: string, shown: boolean)
 		hidden[name] = not shown
 		local piece = pieces[name]
-		if piece ~= nil and entries[name] ~= nil and piece.frame.Visible ~= shown then
-			piece.frame.Visible = shown
+		local entry = entries[name]
+		local visible = shown and not (entry ~= nil and entry.covered == true)
+		if piece ~= nil and entry ~= nil and piece.frame.Visible ~= visible then
+			piece.frame.Visible = visible
 		end
 	end
 

@@ -927,6 +927,82 @@ test(
 	end
 )
 
+test("headphone level: at every size and tab its words (12 px) fit the column with RowGap each side", function()
+	local checked = 0
+	eachState(false, function(case, result)
+		local entry = result.elements[Element.HeadphoneLevel]
+		if entry == nil or entry.text == nil then
+			return
+		end
+		checked += 1
+		local need = MixPanelText.rowWidth(entry.text, DISPLAY.LabelTextSize) + 2 * DISPLAY.RowGap
+		expect(
+			need <= entry.rect.w / result.scale + EPS,
+			`{label(case, result)}: {entry.text} needs {need} px in {entry.rect.w / result.scale}`
+		)
+	end)
+	expect(checked > 0, "no size shows the headphone level")
+end)
+
+test(
+	"track list: the controls and words it covers are marked covered, the strip and the tabs' pinned row are not",
+	function()
+		for _, case in CASES do
+			for _, id in Deck.Ids do
+				local tab = if id == Deck.A then Tab.DeckA else Tab.DeckB
+				for _, result in { withList(case, tab, id), withList(case, tab, id, true) } do
+					local name = MixPanelNames.deck(id, DeckPart.TrackList)
+					local list = result.elements[name].rect
+					local marked = 0
+					for other, entry in result.elements do
+						local leaf = entry.kind ~= Kind.Container
+							and entry.kind ~= Kind.Overlay
+							and entry.kind ~= Kind.Region
+						if leaf and other ~= name and overlaps(entry.rect, list) then
+							expect(entry.covered == true, `{case.name} deck {id}: {other} is under the list and shows`)
+							marked += 1
+						elseif entry.covered == true then
+							expect(false, `{case.name} deck {id}: {other} is marked covered but is clear of the list`)
+						end
+					end
+					expect(marked > 0, `{case.name} deck {id}: the list covers nothing`)
+					expect(result.elements[Element.PhaseMeter].covered ~= true, `{case.name}: the strip is covered`)
+					if result.mode == Mode.Tabs then
+						local play = result.elements[MixPanelNames.deck(Deck.A, DeckPart.Play)]
+						expect(play.covered ~= true, `{case.name}: PLAY A is covered`)
+					end
+				end
+			end
+		end
+		local closed = withList(CASES[1], Tab.DeckA, nil)
+		for other, entry in closed.elements do
+			expect(entry.covered ~= true, `closed list: {other} is covered`)
+		end
+	end
+)
+
+test("track list: with it open, no two visible elements overlap, containers and the list's own plate aside", function()
+	for _, case in CASES do
+		for _, id in Deck.Ids do
+			local tab = if id == Deck.A then Tab.DeckA else Tab.DeckB
+			local result = withList(case, tab, id)
+			local names = result.order
+			for i = 1, #names do
+				for j = i + 1, #names do
+					local a, b = result.elements[names[i]], result.elements[names[j]]
+					local solid = a.kind ~= Kind.Overlay and b.kind ~= Kind.Overlay
+					if solid and a.covered ~= true and b.covered ~= true and overlaps(a.rect, b.rect) then
+						expect(
+							isAncestor(result, names[i], names[j]) or isAncestor(result, names[j], names[i]),
+							`{case.name} deck {id}: {names[i]} and {names[j]} overlap`
+						)
+					end
+				end
+			end
+		end
+	end
+end)
+
 test("track list: it starts under the strip, which stays whole (brief 61 item 231)", function()
 	for _, case in CASES do
 		for _, id in Deck.Ids do

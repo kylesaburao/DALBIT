@@ -65,6 +65,7 @@ local function place(ctx: Ctx, scale: number, ox: number, oy: number): { [string
 			cells = entry.cells,
 			tone = entry.tone,
 			align = entry.align,
+			covered = entry.covered,
 		}
 	end
 	return out

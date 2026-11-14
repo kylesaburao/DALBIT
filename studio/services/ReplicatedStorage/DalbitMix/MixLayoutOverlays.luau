@@ -6,6 +6,8 @@
 --                                    taller than maxH (then fewer rows show), area.w wide (the caller's: List.Width, or
 --                                    out to the edge of the controls it covers); its foot then moves down, within maxH,
 --                                    past any control it would cut, so it covers each control under it whole
+--   coverUnder(ctx, listName)        marks covered each control and word the list's rect overlaps (Entry.covered), so the view
+--                                    hides them while the list is open
 --   addMoreMenu(ctx)                 the menu right-aligned under MORE (nothing without MORE); the guest picker at its left
 --                                    while ctx.pickerOpen
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutOverlays. Tested through tests/mix_panel_layout.luau.
@@ -47,6 +49,21 @@ local function addList(ctx: Ctx, name: string, area: Rect, maxH: number)
 	put(ctx, name, Kind.Overlay, area.x, area.y, area.w, h)
 end
 
+-- The controls and words a LOAD list covers are marked covered, for the view to hide while the list is open: the list is a
+-- modal pane over the deck's face, so no two visible elements overlap. A container holding the list, another overlay and a
+-- kept-clear region are left as they are.
+local function coverUnder(ctx: Ctx, listName: string)
+	local list = ctx.entries[listName].rect
+	for name, entry in ctx.entries do
+		local r = entry.rect
+		local leaf = entry.kind ~= Kind.Container and entry.kind ~= Kind.Overlay and entry.kind ~= Kind.Region
+		local across = r.x < list.x + list.w and list.x < r.x + r.w and r.y < list.y + list.h and list.y < r.y + r.h
+		if leaf and across and name ~= listName then
+			entry.covered = true
+		end
+	end
+end
+
 -- The MORE menu opens below the MORE button, right-aligned with it, over whatever is under it.
 local function addMoreMenu(ctx: Ctx)
 	local more = ctx.entries[Element.More]
@@ -81,5 +98,6 @@ end
 
 return table.freeze({
 	addList = addList,
+	coverUnder = coverUnder,
 	addMoreMenu = addMoreMenu,
 })
