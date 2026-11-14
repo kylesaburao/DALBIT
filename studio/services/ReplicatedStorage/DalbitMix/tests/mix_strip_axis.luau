@@ -105,8 +105,10 @@ test(
 test("axis: the pool holds the widest window (a speed at the top of the tempo range and a nudge)", function()
 	local fastest = 1 + MixConfig.Tempo.Range + MixConfig.Nudge.Bend
 	local from, to = MixStripAxis.window(100, fastest)
-	local lo, hi = MixStripAxis.binRange(from, to)
-	expect(hi - lo + 1 <= MixStripAxis.poolBins(), "a bar would share a pool slot with another in the window")
+	for _, hop in { 0.25, 0.125 } do
+		local lo, hi = MixStripAxis.binRange(from, to, hop)
+		expect(hi - lo + 1 <= MixStripAxis.poolBins(hop), `a bar would share a pool slot at a {hop} s hop`)
+	end
 end)
 
 test(

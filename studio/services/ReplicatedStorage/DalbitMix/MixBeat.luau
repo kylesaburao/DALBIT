@@ -18,7 +18,7 @@
 --   MixBeat.phraseStarts(track, unit)       -- the song seconds of every unit-beat phrase line inside the knots, on the analysis's
 --                                              phrase grid (the first listed phrase fixes the offset)
 --   MixBeat.phrasePosition(grid, songTime, unit) -- (a Track or a Grid) beats since the last phrase line of that unit, 0 up to unit
---   MixBeat.curvesAt(track, songTime)       -- { rms, bass, mid, high } from the 0.25 s curves, interpolated, 0 where absent
+--   MixBeat.curvesAt(track, songTime)       -- { rms, bass, mid, high } from the curves, interpolated at each curve's own hop, 0 where absent
 -- Types: Curve, Track, Grid, Curves. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_beat.luau.
 
 export type Curve = { hop: number, start: number, values: { number } }

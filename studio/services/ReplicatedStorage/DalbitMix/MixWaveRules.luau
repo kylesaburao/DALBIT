@@ -4,7 +4,6 @@
 -- time axis and the strip's own rules are MixStripAxis, MixStripPhase, MixStripState and MixStripMarks. Every window number is
 -- MixConfig.Wave; the HIGH colour is passed in (Kit.Display.Led), LOW and MID are MixConfig.Wave.Colors.
 -- docs/detail-notes/61/dj-workflow.md "The waveform", brief 61 items 116 and 117.
---   barSeconds()                          -- WindowSeconds / WindowBars: the song time one bar spans (the curves' 0.25 s hop)
 --   enterRange(oldLo, oldHi, lo, hi)      -- (from, to): the bins to draw when the window moves from the old range to the new one
 --                                            (only the entering ones when it moved forward, all when it jumped or moved back)
 --   poolSlot(index, size)                 -- the pool slot (1..size) a mark index draws into, the same while it stays in the window
@@ -12,8 +11,9 @@
 --                                         -- (hide, draw): when a mark range moves, the pool slots to hide (marks that left, unless
 --                                            an entering mark takes the slot) and the mark indices to draw (the entering ones);
 --                                            marks that stay are untouched, so no mark is hidden and shown again
---   profile(track, duration)              -- Profile: per 0.25 s bin the rms and the bass, mid and high shares, and the track's
---                                            peak rms, made once per track
+--   profile(track, duration)              -- Profile: per bin (one hop of the track's own rms curve, Profile.hop, so a finer analysis
+--                                            draws finer bars) the rms and the bass, mid and high shares, and the track's
+--                                            peak rms, made once per track; count 0 and hop 0 when the track has no rms curve
 --   binLayers(profile, bin)               -- (low, mid, high): one bar's three band layers as shares of the lane's height, each
 --                                            centred on the lane and drawn LOW first, HIGH on top (the Main board's 3-band bar):
 --                                            LOW is the bar's whole height, the rms over the track's peak, so the loudest bin
@@ -41,6 +41,7 @@ local MixJudge = require("./MixJudge")
 export type Rgb = MixConfig.Rgb
 export type Colors = { Low: Rgb, Mid: Rgb, High: Rgb }
 export type Profile = {
+	hop: number, -- the song seconds one bin spans: the rms curve's hop, 0 with no rms curve
 	count: number,
 	peak: number, -- the loudest bin's rms, 0 for a silent track
 	rms: { number },
@@ -55,8 +56,6 @@ export type MarkDeck = { cue: number, hotCues: { [number]: number }, loop: { sta
 export type LaneMarks = { cue: number?, loop: { x: number, w: number }?, hots: { { index: number, x: number } } }
 
 local MS = 1000
-local Wave = MixConfig.Wave
-
 -- The overview's and waveform's own drawing numbers; the strip's lines and marks are MixStripConfig's.
 local Look = table.freeze({
 	BarFill = 0.8, -- the share of a bin's width a bar fills, the rest the gap between bars
@@ -68,10 +67,6 @@ local Look = table.freeze({
 })
 
 local MixWaveRules = { Look = Look }
-
-function MixWaveRules.barSeconds(): number
-	return Wave.WindowSeconds / Wave.WindowBars
-end
 
 function MixWaveRules.enterRange(oldLo: number?, oldHi: number?, lo: number, hi: number): (number, number)
 	if oldLo == nil or oldHi == nil or lo < oldLo or lo > oldHi + 1 then
@@ -109,9 +104,10 @@ function MixWaveRules.markChanges(
 end
 
 function MixWaveRules.profile(track: MixBeat.Track, duration: number): Profile
-	local seconds = MixWaveRules.barSeconds()
-	local count = math.max(math.ceil(duration / seconds), 0)
-	local profile: Profile = { count = count, peak = 0, rms = {}, low = {}, mid = {}, high = {} }
+	local rms = track.curves.rms
+	local seconds = if rms ~= nil then rms.hop else 0
+	local count = if seconds > 0 then math.max(math.ceil(duration / seconds), 0) else 0
+	local profile: Profile = { hop = seconds, count = count, peak = 0, rms = {}, low = {}, mid = {}, high = {} }
 	for index = 1, count do
 		local curves = MixBeat.curvesAt(track, (index - 0.5) * seconds)
 		local total = curves.bass + curves.mid + curves.high
