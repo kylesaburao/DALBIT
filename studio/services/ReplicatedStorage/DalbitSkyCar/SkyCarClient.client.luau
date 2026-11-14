@@ -17,7 +17,8 @@
 --   holds the local player's UserId, SkyCarPilot flies it from that seat (started and stopped by one rule, settlePilot,
 --   on every seat change, the car's Piloted changing and every exit), and the jump hold below is held as for a Locked
 --   rider, so the seat's jump never fires (Space and B are the pilot's EXIT, SkyCarPilotInput).
---   The HUD: SkyCarHudState.model, set from SkyCarRide.view whenever the rider's or the car's state changes, the car's
+--   The HUD: SkyCarHudState.model, set from SkyCarRide.view (none for a player's car, whose Owner attribute
+--   SkyCarPilotNames.Attr.Owner marks it: its pilot and passengers have SkyCarPilotHud's screens) whenever the rider's or the car's state changes, the car's
 --   names, destinations, countdown or flight change, and each new second of its clock (the countdown's, or the time to
 --   touchdown: SkyCarMotion.arrivesAt). Its presses send the remote's verbs (SkyCarNames.Remote, FireServer(verb,
 --   arg)): Go (RIDE NOW), Skip, and Pick with a bay key, from the pick view or the landed panel's RIDE TO; the landed
@@ -40,6 +41,7 @@ local SkyCarMotion = require("./SkyCarMotion")
 local SkyCarNames = require("./SkyCarNames")
 local SkyCarPadLights = require("./SkyCarPadLights")
 local SkyCarPilot = require("./SkyCarPilot")
+local SkyCarPilotNames = require("./SkyCarPilotNames")
 local SkyCarRide = require("./SkyCarRide")
 local SkyCarRiderLock = require("./SkyCarRiderLock")
 local SkyCarSound = require("./SkyCarSound")
@@ -54,6 +56,7 @@ local CFG = Kit.SkyCar
 local ATTR, BIND, CLASS, STATE, VERB =
 	SkyCarNames.Attr, SkyCarNames.Bind, SkyCarNames.Class, SkyCarNames.State, SkyCarNames.Verb
 local EVENT, RIDER = SkyCarRide.Event, SkyCarRide.State
+local PILOT_OWNER = SkyCarPilotNames.Attr.Owner
 local EXIT = SkyCarRiderLock.Exit
 local SEAT_PART = "SeatPart" -- the Humanoid property followed
 local KNOWN: { [string]: CarState } = {
@@ -221,7 +224,8 @@ end
 
 local function refreshHud()
 	local entry = riding
-	if entry == nil then
+	-- a player's car carries no RIDE TO panel: its pilot and passengers have the flying screens (SkyCarPilotHud)
+	if entry == nil or entry.car.model:GetAttribute(PILOT_OWNER) ~= nil then
 		shownSecond = nil
 		SkyCarHudModel.setView(hud, nil)
 		return

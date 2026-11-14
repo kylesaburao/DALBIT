@@ -11364,9 +11364,9 @@ Kit.Profile = {
 		StatsAttribute = "Stats",
 		StarsAttribute = "Stars",
 		EdgeName = "Moon",           -- the disc's name in Kit.Display.EdgeButtons
-		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events" }, -- the panel's tabs in order; EVENTS
+		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events", "Vip" }, -- the panel's tabs in order; EVENTS
 		-- folded in (brief 25 Answers 1). A tab shows only once a module has registered it
-		-- (MoonTabs): GOALS is registered by the goals' own client
+		-- (MoonTabs): GOALS is registered by the goals' own client, VIP by the sky car's (brief 69)
 	},
 	-- the server's area test (ProfileAreas: VISIT, UMBRA found, Sky Garden nights): seconds between reads of each
 	-- player's position. A walk through a doorway counts within a second, and one position read per player a second
@@ -13855,6 +13855,7 @@ do
 		Stats = "STATS",
 		Goals = "GOALS",
 		Events = "EVENTS",
+		Vip = "VIP", -- the sky car's tab (brief 69)
 	}
 	for _, tab in P.Tabs do
 		V["Tab_" .. tab] = assert(words[tab], "Kit.MoonPanel: no word for the tab " .. tab)
@@ -18814,8 +18815,7 @@ do
 				Exit = "EXIT",
 				TooHigh = "TOO HIGH", -- EXIT pressed up high (item 53)
 				TurnBack = "TURN BACK", -- at a limit (item 28)
-				-- the VIP tab
-				Tab = "VIP",
+				-- the VIP tab (its tab word is Kit.MoonPanel's Tab_Vip)
 				Summon = "SUMMON SKY CAR",
 				SendAway = "SEND AWAY",
 				GetVip = "GET VIP",
