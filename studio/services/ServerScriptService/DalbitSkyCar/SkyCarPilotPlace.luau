@@ -59,7 +59,15 @@ function SkyCarPilotPlace.candidates(at: Vec, side: Vec, gap: number, pilot: Pil
 end
 
 local function pad(at: Vec, out: Vec, climb: number): Pad
-	return { id = NO_BAY, bay = NO_BAY, bayName = NO_BAY, role = SkyCarNames.Role.Arrival, pos = at, out = out, climb = climb }
+	return {
+		id = NO_BAY,
+		bay = NO_BAY,
+		bayName = NO_BAY,
+		role = SkyCarNames.Role.Arrival,
+		pos = at,
+		out = out,
+		climb = climb,
+	}
 end
 
 function SkyCarPilotPlace.spotPad(at: Vec, away: Vec, cfg: Config): Pad

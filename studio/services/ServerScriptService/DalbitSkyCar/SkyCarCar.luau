@@ -2,7 +2,9 @@
 -- The sky car server's records (brief 68; docs/detail-notes/68/runtime.md; docs/ops/architecture.md P6): one car's
 -- record, the fleet's shared state, and the small reads every glue module makes of them. SkyCarFleet makes the state
 -- once and owns it; each field names its one writer below.
---   SkyCarCar.new(built, home, now) -> Car   a car Docked on its Home pad, its levels settled
+--   SkyCarCar.new(built, home, now, arriving?) -> Car   a car Docked on its Home pad, its levels settled; arriving, a
+--                                            car flying in to it (SkyCarMachine.returning: a fleet replacement, brief 69
+--                                            item 6)
 --   SkyCarCar.riders(car) -> number          its occupied seats, players and NPCs alike (occupancy is the truth)
 --   SkyCarCar.atArrival(car) -> boolean      it stands at (or flies from) another bay's Arrival pad
 --   SkyCarCar.dests(state, car) -> { Dest }  the bays its prompt may name (SkyCarPads.destinations), with their names
@@ -90,8 +92,10 @@ local ROLE = SkyCarNames.Role
 
 local SkyCarCar = {}
 
-function SkyCarCar.new(built: SkyCarBuild.Built, home: Pad, now: number): Car
-	local machine = SkyCarMachine.new(built.model.Name, home.bay, home.id, C)
+function SkyCarCar.new(built: SkyCarBuild.Built, home: Pad, now: number, arriving: boolean?): Car
+	local machine = if arriving == true
+		then SkyCarMachine.returning(built.model.Name, home.bay, home.id, C)
+		else SkyCarMachine.new(built.model.Name, home.bay, home.id, C)
 	local look: SkyCarPose.Look = {
 		state = machine.state,
 		motion = nil,
