@@ -8,14 +8,10 @@ publish.workspace = true
 [dependencies]
 # Python's round(x, ndigits) (geom::pymath::round::pyround), for the analysis's rounded numbers.
 geom = { path = "../geom" }
-# Kit's module list and require form, for the Kit chunk the key printers evaluate.
-kit = { path = "../kit" }
+# The key printers' bundle, Kit's chunk and the luau run (luau_bundle.py's port, shared with numerics).
+luaubundle = { path = "../luaubundle" }
 # The constants read from the Luau modules that own them (TrackCodec's alphabet and widths, ShowNames' tables).
 regex = { workspace = true }
-
-[dev-dependencies]
-# The bundle tests: the bundle's constants against luau_bundle.py's and kit_source.py's text.
-pysource = { path = "../pysource" }
 
 [lints]
 workspace = true

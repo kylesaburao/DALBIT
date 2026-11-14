@@ -1,0 +1,17 @@
+[package]
+name = "luaubundle"
+version = "0.1.0"
+description = "Runs a Luau script with module sources handed in as its `...`, as studio/gates/luau_bundle.py does: the wrap, Kit's chunk, the private tree and luau's flags."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Kit's module list and require form, for Kit's chunk and files.
+kit = { path = "../kit" }
+
+[dev-dependencies]
+# The constants against luau_bundle.py's and kit_source.py's text.
+pysource = { path = "../pysource" }
+
+[lints]
+workspace = true
