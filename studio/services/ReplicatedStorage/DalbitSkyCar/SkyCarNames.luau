@@ -27,16 +27,21 @@
 --                                 is invisible, on its recipe union's first block; Shell is that union (the leather
 --                                 the rider sees), which the recipes name as the seat itself, so it takes the dotted
 --                                 name in the Seat
---     .Doors[i]                   { name, RideAt, Panel, Struts }: Door1 and Door2, hinge rigs (closed for flight: item
+--     .Doors[i]                   { name, RideAt, Panel, Glass, Struts }: Door1 and Door2, hinge rigs (closed for flight: item
 --                                 59), each with its boarding point outside it, Door1.RideAt and Door2.RideAt (the RIDE
---                                 prompt and the chime), its lower Panel (Door1.Panel, in the rig) and its two gas
---                                 struts, Struts = { Door1.StrutA, Door1.StrutB }, outside the rig: each runs from a
---                                 fixed end on the car to an end that rides with its door (Attr.StrutFrom, StrutTo)
+--                                 prompt and the chime), its lower Panel (Door1.Panel, in the rig), its
+--                                 Glass (Door1.Glass, in the rig) and its two gas struts, Struts = { Door1.StrutA,
+--                                 Door1.StrutB }, outside the rig: each runs from a fixed end on the car to an end that
+--                                 rides with its door (Attr.StrutFrom, StrutTo)
 --     .Pods[i]                    { name, Nozzle, Glow, Line }: PodAL, PodAR, PodBL, PodBR, swivel rigs (the lift
 --                                 thrusters; Nozzle the swivelling ball, Glow its exhaust glow, which may hold a Light)
 --     .Legs[i]                    { name, Pad, Strut }: LegAL, LegAR, LegBL, LegBR, slide rigs
 --     .Cruise[i]                  { name, Nozzle, Glow, Line }: CruiseA and CruiseB, the cruise thrusters, one at each
 --                                 end (item 70), no rig
+--   SkyCarNames.Hull              the car's collision hull (item 96): the Names of the pieces that collide, the body's
+--                                 shell, dome, floor, door panels and glass, thruster nozzles and legs; the trim (lines,
+--                                 lights, glows, hinges, gas struts, belts, stitching, rails, the console and benches)
+--                                 stays out. SkyCarBuild.assemble turns their collision on
 --   SkyCarNames.piece(group, name) -> string   a recipe piece's whole Name: group .. "." .. name
 --   SkyCarNames.Joint             the car's joints, made at spawn (SkyCarBuild.assemble), every one in the car's Folder
 --                                 named Joint.Folder: Weld (each body part's Weld to Root, and each rig part's to its
@@ -94,7 +99,7 @@ type CarEvent = SkyCarTypes.CarEvent
 type Verb = SkyCarTypes.Verb
 
 export type SeatNames = { name: string, Belt: string, Buckle: string, Shell: string }
-export type DoorNames = { name: string, RideAt: string, Panel: string, Struts: { string } }
+export type DoorNames = { name: string, RideAt: string, Panel: string, Glass: string, Struts: { string } }
 export type ThrusterNames = { name: string, Nozzle: string, Glow: string, Line: string }
 export type LegNames = { name: string, Pad: string, Strut: string }
 
@@ -105,6 +110,7 @@ local Piece = table.freeze({
 	Buckle = "Buckle",
 	RideAt = "RideAt",
 	Panel = "Panel",
+	Glass = "Glass",
 	StrutA = "StrutA",
 	StrutB = "StrutB",
 	Nozzle = "Nozzle",
@@ -134,6 +140,7 @@ local function door(name: string): DoorNames
 		name = name,
 		RideAt = piece(name, Piece.RideAt),
 		Panel = piece(name, Piece.Panel),
+		Glass = piece(name, Piece.Glass),
 		Struts = table.freeze({ piece(name, Piece.StrutA), piece(name, Piece.StrutB) }),
 	})
 end
@@ -168,6 +175,27 @@ local Part = table.freeze({
 	Cruise = table.freeze({ thruster("CruiseA"), thruster("CruiseB") }),
 })
 
+-- the car's collision hull (item 96): the body pieces that collide, by their recipe names. The body's own (the cabin tub
+-- with its sills and fairings, the windscreen dome, its spine and hoops, the cabin floor) are named here once; the rest
+-- come from Part: each door's Panel and Glass, each pod's and cruise thruster's Nozzle, each leg's Strut and Pad
+local function hull(): { string }
+	local list = { "BellyShell", "DomeGlass", "DomeSpine", "DomeHoops", "FloorPlate" }
+	for _, d in Part.Doors do
+		table.insert(list, d.Panel)
+		table.insert(list, d.Glass)
+	end
+	for _, group in { Part.Pods, Part.Cruise } do
+		for _, t in group do
+			table.insert(list, t.Nozzle)
+		end
+	end
+	for _, l in Part.Legs do
+		table.insert(list, l.Strut)
+		table.insert(list, l.Pad)
+	end
+	return table.freeze(list)
+end
+
 local SkyCarNames = table.freeze({
 	Folder = table.freeze({
 		SkyCar = "DalbitSkyCar",
@@ -182,6 +210,7 @@ local SkyCarNames = table.freeze({
 		Failed = "Failed",
 	}),
 	Part = Part,
+	Hull = hull(),
 	piece = piece,
 	Joint = table.freeze({
 		Folder = "Joints",

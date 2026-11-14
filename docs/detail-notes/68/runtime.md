@@ -91,6 +91,12 @@ lights up to `Kit.SkyCar.PadLightPeak` times that. A tagged instance that is no 
     built pose holds at that C0;
   - each door's gas strut on its own Motor6D from `Root`, `SkyCarNames.joint(strut)`, C0 its built pose;
   - `Root` alone anchored, every other part unanchored. Seats stay Seats, and a rider's SeatWeld joins the assembly.
+  - the collision hull collides (item 96: "the car bodies are no-collide. They should be collidable"):
+    `SkyCarNames.Hull`, the one list of its pieces by recipe name (the belly shell with its tub, sills and fairings, the
+    glass dome, its spine and hoops, the cabin floor, each door's panel and glass, each pod's and cruise thruster's
+    nozzle, each leg's strut and pad), read by `SkyCarBuild.hull`. The trim (lines, lights, glows, hinges, gas
+    struts, belts, stitching, rails, the console and benches) keeps the template's no-collide finish, and the Seats are
+    solid as built. A seated rider is in the car's assembly, so it never collides with its own car.
 
   So the car replicates as one part: the server moves `Root` and the assembly follows, and no client ever draws the
   body split from `Root` by a partial update. The assembly's mode (`SkyCarBuild.Mode`) is `Anchored` for the sky car;

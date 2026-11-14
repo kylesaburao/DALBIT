@@ -15,6 +15,9 @@
 --       (every client always holds every car) whose PrimaryPart is the Root, each Seat tagged Kit.SkyCar.Names.SeatTag.
 --       The template holds the rest (the rigs' Models with their SkyCarNames.Attr.Rig* attributes, the gas struts with
 --       StrutFrom and StrutTo, the boarding points), so a car is the template as built, joined into one assembly.
+--   SkyCarBuild.hull(model) -> { BasePart }
+--       the car's collision hull: the parts named in SkyCarNames.Hull (item 96), in its order; a name the car lacks, or
+--       one that is no part, is left out, warned. Brief 69's piloted car takes the same hull
 --   SkyCarBuild.assemble(model, root, mode)
 --       joins the car into one assembly on root, in the pose the parts hold now (call it before moving the car), its
 --       joints in a Folder named SkyCarNames.Joint.Folder in the car:
@@ -30,6 +33,8 @@
 --         - every part but root unanchored, root anchored (Mode.Anchored). Seats stay Seats; a rider's SeatWeld joins
 --           the assembly. A rig with no parts, or a gas strut missing or inside a rig, gets no Motor6D, warned (a strut
 --           inside a rig rides that rig).
+--         - the collision hull (SkyCarBuild.hull) collides; every other piece keeps the template's decor finish (no
+--           collision). CanQuery is left as built: Roblox queries any part that collides whatever CanQuery says.
 --       Mode.Anchored is the sky car's: root anchored, moved by the server's PivotTo on its exact path. Brief 69's
 --       piloted car is to take another Mode (root unanchored, massless decor, a collision hull, the pilot as network
 --       owner); only Mode.Anchored is built, and any other mode errors.
@@ -186,6 +191,19 @@ local function assembleRig(
 	joint(CLASS.Motor6D, SkyCarNames.joint(rig.name), root, base, c0, rel:Inverse() * c0, joints)
 end
 
+function SkyCarBuild.hull(model: Model): { BasePart }
+	local out: { BasePart } = {}
+	for _, name in SkyCarNames.Hull do
+		local found = model:FindFirstChild(name, true)
+		if found ~= nil and found:IsA(CLASS.BasePart) then
+			table.insert(out, found :: BasePart)
+		else
+			warn(MODULE .. ": " .. model.Name .. " has no " .. name .. " part; the hull goes without it")
+		end
+	end
+	return out
+end
+
 function SkyCarBuild.assemble(model: Model, root: BasePart, mode: Mode)
 	if mode ~= SkyCarBuild.Mode.Anchored then
 		error(MODULE .. ": assemble has no " .. tostring(mode) .. " mode")
@@ -214,6 +232,9 @@ function SkyCarBuild.assemble(model: Model, root: BasePart, mode: Mode)
 			joint(CLASS.Weld, JOINT.Weld, root, part, root.CFrame:ToObjectSpace(part.CFrame), CFrame.identity, joints)
 		end
 		part.Anchored = part == root
+	end
+	for _, part in SkyCarBuild.hull(model) do
+		part.CanCollide = true
 	end
 	joints.Parent = model
 end
