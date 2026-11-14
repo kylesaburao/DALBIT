@@ -52,6 +52,8 @@ local function change(verb: MixNames.VerbName, extra: { [string]: any }?): DeckM
 	end
 	return c :: any
 end
+local LOOP_SHORT = MixConfig.Grid.DefaultSize
+local LOOP_LONG = MixConfig.Grid.Sizes[#MixConfig.Grid.Sizes - 1] -- a size longer than the default
 local BEATS = { 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0 }
 
 test(
@@ -166,21 +168,25 @@ test(
 )
 
 test(
-	"LOOP 4 and LOOP 8 start on the nearest beat and span that many beats (a loop off the grid would stutter)",
+	"LOOP at sizes 4 and 8 starts on the nearest beat and spans that many beats (a loop off the grid would stutter)",
 	function()
 		local d = deck({ playing = true, anchor = 0, pos = 1.2 })
-		local short = DeckMath.reanchor(d, 0, change(Verb.Loop4, { beats = BEATS }))
+		local short = DeckMath.reanchor(d, 0, change(Verb.Loop, { beats = BEATS, size = LOOP_SHORT, quantize = true }))
 		expect(short.loop ~= nil and near(short.loop.start, 1.0) and near(short.loop.length, 2.0))
-		local long = DeckMath.reanchor(deck({ pos = 1.3, playing = true }), 0, change(Verb.Loop8, { beats = BEATS }))
+		local long = DeckMath.reanchor(
+			deck({ pos = 1.3, playing = true }),
+			0,
+			change(Verb.Loop, { beats = BEATS, size = LOOP_LONG, quantize = true })
+		)
 		expect(long.loop ~= nil and near(long.loop.start, 1.5) and near(long.loop.length, 4.0))
 	end
 )
 
 test("a loop past the beat list extends by the track's beat spacing, and with no beats it is refused", function()
 	local d = deck({ playing = true, pos = 6.9 })
-	local loop = DeckMath.reanchor(d, 0, change(Verb.Loop4, { beats = BEATS })).loop
+	local loop = DeckMath.reanchor(d, 0, change(Verb.Loop, { beats = BEATS, size = LOOP_SHORT, quantize = true })).loop
 	expect(loop ~= nil and near(loop.start, 7.0) and near(loop.length, 2.0))
-	local same, why = DeckMath.reanchor(d, 0, change(Verb.Loop4, { beats = {} }))
+	local same, why = DeckMath.reanchor(d, 0, change(Verb.Loop, { beats = {}, size = LOOP_SHORT, quantize = true }))
 	expect(same == d and why ~= nil)
 end)
 
@@ -618,7 +624,7 @@ test(
 		expect(not paused.playing and not paused.held)
 		local _, noHold = DeckMath.reanchor(deck({ track = "T" }), 13, change(Verb.ScrubRelease))
 		expect(noHold ~= nil, "a release with no hold was accepted")
-		local extra = { pad = 1, beats = BEATS }
+		local extra = { pad = 1, beats = BEATS, size = MixConfig.Grid.DefaultSize, quantize = true }
 		local refused: { DeckMath.Change } = {
 			change(Verb.Play, extra),
 			change(Verb.Pause, extra),
@@ -627,8 +633,7 @@ test(
 			change(Verb.CueRelease, extra),
 			change(Verb.NudgeDown, extra),
 			change(Verb.NudgeUp, extra),
-			change(Verb.Loop4, extra),
-			change(Verb.Loop8, extra),
+			change(Verb.Loop, extra),
 			change(Verb.HotCueJump, extra),
 		}
 		for _, refusedChange in refused do
@@ -758,20 +763,6 @@ test("a quantized hot cue recall lands on the beat nearest the pad; an unquantiz
 	local snapped = DeckMath.reanchor(d, 0, change(Verb.HotCueJump, { pad = 1, beats = BEATS, quantize = true }))
 	local exact = DeckMath.reanchor(d, 0, change(Verb.HotCueJump, { pad = 1, beats = BEATS }))
 	expect(near(snapped.pos, 2.5) and near(exact.pos, 2.3))
-end)
-
-test("loopCount names the loop pad an active loop belongs to, and nothing for no loop or a foreign one", function()
-	local short = DeckMath.reanchor(
-		deck({ playing = true, anchor = 0, pos = 1.2 }),
-		0,
-		change(Verb.Loop4, { beats = BEATS })
-	).loop
-	local long = DeckMath.reanchor(deck({ pos = 1.3, playing = true }), 0, change(Verb.Loop8, { beats = BEATS })).loop
-	expect(DeckMath.loopCount(short, BEATS) == MixConfig.Loop.Short, "a LOOP 4 loop is not Short")
-	expect(DeckMath.loopCount(long, BEATS) == MixConfig.Loop.Long, "a LOOP 8 loop is not Long")
-	expect(DeckMath.loopCount(nil, BEATS) == nil, "no loop lit a pad")
-	expect(DeckMath.loopCount({ start = 1, length = 0.3 }, BEATS) == nil, "a loop of neither length lit a pad")
-	-- failure caught: both loop pads lit at once, or a pad lit with no loop
 end)
 
 print(("%d passed, %d failed"):format(passed, #failed))

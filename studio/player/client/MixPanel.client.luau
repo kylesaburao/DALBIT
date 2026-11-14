@@ -77,6 +77,7 @@ local MixPanelFit = require("../DalbitMix/MixPanelFit")
 local MixPanelHeader = require("../DalbitMix/MixPanelHeader")
 local MixPanelLists = require("./MixPanelLists")
 local MixPanelMoveHold = require("./MixPanelMoveHold")
+local MixPanelPage = require("./MixPanelPage")
 local MixTrackList = require("../DalbitMix/MixTrackList")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
@@ -239,6 +240,10 @@ local extras: MixPanelView.Extras = {
 }
 
 local relayout: () -> ()
+-- each deck's TOOLS page and shared size and QUANTIZE; a flip lays the panel out again
+local page = MixPanelPage.new(function()
+	relayout()
+end)
 local built = false -- the panel's pieces are made (view.build, on the first closed relayout with a real screen)
 local view: MixPanelView.View
 local available: (name: string) -> boolean
@@ -286,16 +291,18 @@ end
 refreshAccess = function()
 	local mine: { [string]: boolean } = {}
 	local current = state
+	local empty: { [string]: boolean } = {}
 	local key = accessMode() .. tostring(confirm.isOpen())
 	for _, id in Deck.Ids do
 		mine[id] = current ~= nil and current.decks[id].owner == player.UserId
-		key ..= tostring(mine[id])
+		empty[id] = current ~= nil and current.decks[id].track == MixNames.Encoding.NoTrack
+		key ..= tostring(mine[id]) .. tostring(empty[id])
 	end
 	if key == accessKey then
 		return
 	end
 	accessKey = key
-	access = { mode = accessMode(), mine = mine }
+	access = { mode = accessMode(), mine = mine, empty = empty }
 	asking = confirm.isOpen()
 	if access.mode == MixPanelAccess.Mode.ReadOnly then
 		listDeck, pickerOpen = nil, false -- a read-only panel's lists close (their rows send on their own path)
@@ -315,6 +322,11 @@ local reopen = MixPanelReopenPrompt.new(function()
 		edge.toggle()
 	end
 end)
+-- whether a deck's controls are on screen now (its jog is in the last layout)
+local function deckShown(id: string): boolean
+	local result = lastResult
+	return result ~= nil and result.elements[MixPanelNames.deck(id, DeckPart.Jog)] ~= nil
+end
 local panelHooks: MixPanelInput.PanelHooks = {
 	close = function()
 		if confirm.isOpen() then
@@ -324,6 +336,8 @@ local panelHooks: MixPanelInput.PanelHooks = {
 			listDeck = nil
 		elseif pickerOpen then
 			pickerOpen = false
+		elseif page.closeShown(deckShown) then
+			return -- the TOOLS page closed (and the panel was laid out again): back on the face
 		else
 			edge.close()
 			return
@@ -427,6 +441,7 @@ input = MixPanelInput.new({
 		return available(name)
 	end,
 	panel = panelHooks,
+	page = page,
 })
 
 -- the DECKS edge disc's own GUI, under the topbar's inset as every other edge disc's, so EdgeSlot's column is theirs
@@ -664,6 +679,8 @@ local function paint()
 	end
 	local mode = accessMode()
 	extras.title = headerTitle()
+	extras.tools = page.tools()
+	extras.grid = { [Deck.A] = page.settings(Deck.A), [Deck.B] = page.settings(Deck.B) }
 	-- a deck another player owns names them while the panel is the player's own (a back to back partner's)
 	local deckWords: { [string]: string } = {}
 	extras.deckWords = deckWords
@@ -692,6 +709,7 @@ relayout = function()
 	HudModal.shared().hold(D.EdgeDecks, open)
 	if not open then
 		listDeck, pickerOpen, moreOpen = nil, false, false
+		page.reset()
 		confirm.close()
 		refreshAccess()
 	end
@@ -709,6 +727,7 @@ relayout = function()
 		moreOpen = moreOpen,
 		listDeck = listDeck,
 		pickerOpen = pickerOpen,
+		tools = page.tools(),
 		rail = rail,
 		safe = safe,
 		topbar = HudViewport.topbar(),

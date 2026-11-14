@@ -223,7 +223,11 @@ end)
 test("a loop on the show deck is no switch (catches a position jump read as a stop or a track change)", function()
 	local a, b = deck(0, 0), deck(OFF_GRID, 0)
 	local loopAt = 5.1
-	local looped = DeckMath.reanchor(a, loopAt, { verb = Verb.Loop4, beats = TRACK.beats })
+	local looped = DeckMath.reanchor(
+		a,
+		loopAt,
+		{ verb = Verb.Loop, beats = TRACK.beats, size = MixConfig.Grid.DefaultSize, quantize = true }
+	)
 	expect(looped.loop ~= nil, "the loop is set")
 	local log = run(function(t)
 		return mix(if t >= loopAt then looped else a, b, channel(FLAT, OPEN), channel(FLAT, 0.5), CENTRE)

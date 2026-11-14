@@ -9,7 +9,7 @@
 --   corner(name, kind, radii, scale) -> number?  an element's corner radius in screen px, nil for fully round: the panel
 --                                     and the MORE menu Kit.Display.CornerRadius, the tab track TrackRadius, the LOAD list
 --                                     and the guest picker ListRadius, a lane MixPanelClientConfig.Look.LaneRadiusUnits,
---                                     the hot cue pads and LOOP 4 and LOOP 8 Look.PadRadius; other buttons, chips, the jog,
+--                                     the hot cue pads, TOOLS and LOOP Look.PadRadius; other buttons, chips, the jog,
 --                                     dials and tags are fully round
 --   knob(size, metrics) -> KnobParts   a knob's dial and label rects inside its own rect: the label under the dial when the
 --                                     rect is tall enough for both, else beside it on the left (HEADPHONE LEVEL), so the two
@@ -59,8 +59,8 @@ local Surface =
 -- Element names by what they are, made once from the deck ids.
 local lanes: { [string]: boolean } = {}
 local lists: { [string]: boolean } = { [Element.GuestPicker] = true }
-local padShaped: { [string]: boolean } = {}
-local tempoFaders: { [string]: boolean } = {} -- the hot cue pads, LOOP 4 and LOOP 8: Look.PadRadius corners
+local padShaped: { [string]: boolean } = {} -- the hot cue pads, TOOLS and LOOP: Look.PadRadius corners
+local tempoFaders: { [string]: boolean } = {}
 local defaults: { [string]: number } = { [Element.Crossfader] = Defaults.Crossfader }
 for _, id in Deck.Ids do
 	lanes[MixPanelNames.deck(id, DeckPart.Lane)] = true
@@ -71,8 +71,8 @@ for _, id in Deck.Ids do
 		padShaped[MixPanelNames.deck(id, part)] = true
 	end
 	tempoFaders[MixPanelNames.deck(id, DeckPart.TempoFader)] = true
-	padShaped[MixPanelNames.deck(id, DeckPart.Loop4)] = true
-	padShaped[MixPanelNames.deck(id, DeckPart.Loop8)] = true
+	padShaped[MixPanelNames.deck(id, DeckPart.Tools)] = true
+	padShaped[MixPanelNames.deck(id, DeckPart.Loop)] = true
 end
 table.freeze(padShaped)
 table.freeze(tempoFaders)

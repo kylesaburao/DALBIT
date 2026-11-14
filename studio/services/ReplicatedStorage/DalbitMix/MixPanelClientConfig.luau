@@ -48,7 +48,7 @@ return table.freeze({
 		MarkWidth = 2,
 		MarkStart = 2,
 		ClearLineRise = 6, -- px from a pad's foot up to its clear line, which runs PadRadius in from each side (States board)
-		PadRadius = 10, -- px of a hot cue pad's and LOOP 4's and LOOP 8's corners, so the deck reads as a player (the Main
+		PadRadius = 10, -- px of a hot cue pad's, the TOOLS pad's and the LOOP pad's corners, so the deck reads as a player (the Main
 		-- and Tablet boards; the other keys are fully round)
 	}),
 })

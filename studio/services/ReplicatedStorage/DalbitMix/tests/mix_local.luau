@@ -50,6 +50,8 @@ local BEATS, LEVEL = 600, 0.8
 local T0 = 100 -- the published decks' anchor
 local AT = T0 + 5 -- the press time of a first press
 local GAP = 0.05 -- between two presses inside one round trip
+local LOOP_SHORT = MixConfig.Grid.DefaultSize
+local LOOP_LONG = MixConfig.Grid.Sizes[#MixConfig.Grid.Sizes - 1] -- a size longer than the default
 local POS_A = 10 -- deck A's song position at T0
 local SPACING_A = 0.5 -- deck A's track t1: a beat every half second
 
@@ -113,6 +115,17 @@ local function pressed(
 	local sent, why = MixLocal.press(l, wire, pub, ctx or CTX, now)
 	expect(sent ~= nil, "refused: " .. tostring(why))
 	return sent :: MixLocal.Wire
+end
+-- the LOOP pad's request at a size (the shared SIZE, QUANTIZE on)
+local function loopRequest(id: string, size: number, at: number): MixLocal.Wire
+	return Rules.grid(Verb.Loop, id, { size = size, quantize = true }, at)
+end
+-- the first press of a case's verb: LOOP at the short size, any other a pad's
+local function firstRequest(verb: string, id: string, at: number): MixLocal.Wire
+	if verb == Verb.Loop then
+		return loopRequest(id, LOOP_SHORT, at)
+	end
+	return Rules.pad(verb, id, 1, at)
 end
 local function refused(
 	l: MixLocal.Local,
@@ -274,14 +287,14 @@ test(
 	end
 )
 
-test("LOOP 4 and LOOP 8 wrap the position inside their beats at once, and the exit plays on", function()
-	local cases: { { verb: string, beats: number } } = {
-		{ verb = Verb.Loop4, beats = MixConfig.Loop.Short },
-		{ verb = Verb.Loop8, beats = MixConfig.Loop.Long },
+test("LOOP at a short and a long size wraps the position inside its beats at once, and the exit plays on", function()
+	local cases: { { beats: number } } = {
+		{ beats = LOOP_SHORT },
+		{ beats = LOOP_LONG },
 	}
 	for _, case in cases do
 		local l, pub = MixLocal.new(), published()
-		pressed(l, Rules.press(case.verb, Deck.A, AT), pub, AT)
+		pressed(l, loopRequest(Deck.A, case.beats, AT), pub, AT)
 		local deck = merged(l, pub, AT).decks[Deck.A]
 		local loop = deck.loop :: MixState.Loop
 		expect(loop ~= nil and near(loop.length, case.beats * SPACING_A), "the loop is not its beats long")
@@ -373,14 +386,16 @@ test(
 			"the pad would set again"
 		)
 		t += GAP
-		local loopVerb = function(): string
-			return if deckB().loop ~= nil then Verb.LoopExit else Verb.Loop4
+		local loopPress = function(): MixLocal.Wire
+			return if deckB().loop ~= nil
+				then Rules.press(Verb.LoopExit, Deck.B, t)
+				else loopRequest(Deck.B, LOOP_SHORT, t)
 		end
-		pressed(l, Rules.press(loopVerb(), Deck.B, t), pub, t)
+		pressed(l, loopPress(), pub, t)
 		t += GAP
-		expect(loopVerb() == Verb.LoopExit, "the second LOOP 4 would loop again")
-		pressed(l, Rules.press(loopVerb(), Deck.B, t), pub, t)
-		expect(deckB().loop == nil, "LOOP 4 then its exit left the loop")
+		expect(deckB().loop ~= nil, "the second LOOP would loop again")
+		pressed(l, loopPress(), pub, t)
+		expect(deckB().loop == nil, "LOOP then its exit left the loop")
 	end
 )
 
@@ -454,12 +469,12 @@ test(
 	"state before Ack: a loop then its exit, PLAY then PAUSE and a jump then PAUSE already published are not replayed again",
 	function()
 		local cases: { { string } } =
-			{ { Verb.Loop4, Verb.LoopExit }, { Verb.Play, Verb.Pause }, { Verb.HotCueJump, Verb.Pause } }
+			{ { Verb.Loop, Verb.LoopExit }, { Verb.Play, Verb.Pause }, { Verb.HotCueJump, Verb.Pause } }
 		for _, verbs in cases do
 			local l, pub = MixLocal.new(), published()
 			local id = if verbs[1] == Verb.Play then Deck.B else Deck.A
 			pub.decks[Deck.A].hotCues[1] = POS_A / 2
-			pressed(l, Rules.pad(verbs[1], id, 1, AT), pub, AT)
+			pressed(l, firstRequest(verbs[1], id, AT), pub, AT)
 			local first = served(l, pub, AT)
 			expect(
 				sameState(merged(l, first, AT), first),
@@ -490,12 +505,12 @@ end)
 test(
 	"Ack before state: PLAY, a loop and a jump stay over the old state until a state at the echo's rev lands, never applied twice",
 	function()
-		local verbs: { string } = { Verb.Play, Verb.Loop4, Verb.HotCueJump }
+		local verbs: { string } = { Verb.Play, Verb.Loop, Verb.HotCueJump }
 		for _, verb in verbs do
 			local l, pub = MixLocal.new(), published()
 			local id = if verb == Verb.Play then Deck.B else Deck.A
 			pub.decks[Deck.A].hotCues[1] = POS_A / 2
-			pressed(l, Rules.pad(verb, id, 1, AT), pub, AT)
+			pressed(l, firstRequest(verb, id, AT), pub, AT)
 			local shown = merged(l, pub, AT)
 			local after = served(l, pub, AT)
 			local early = { seq = 1, rev = REV + 1, parked = Encoding.NoSeq }

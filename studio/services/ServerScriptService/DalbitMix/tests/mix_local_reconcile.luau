@@ -231,9 +231,10 @@ local function script(age: number)
 	for _, verb in nudges do
 		step(r, Rules.press(verb, Deck.A, at()), age)
 	end
-	local loops: { string } = { Verb.Loop4, Verb.LoopExit, Verb.Loop8, Verb.LoopExit }
-	for _, verb in loops do
-		step(r, Rules.press(verb, Deck.A, at()), age)
+	local sizes: { number } = { MixConfig.Grid.DefaultSize, MixConfig.Grid.Sizes[#MixConfig.Grid.Sizes - 1] }
+	for _, size in sizes do
+		step(r, Rules.grid(Verb.Loop, Deck.A, { size = size, quantize = true }, at()), age)
+		step(r, Rules.press(Verb.LoopExit, Deck.A, at()), age)
 	end
 	step(r, Rules.pad(Verb.HotCueSet, Deck.A, 1, at()), age)
 	r.clock.now += 1

@@ -18,6 +18,7 @@
 --     view.render(state, now, extras)  puts the merged state and the flags on the frames: knob and fader values, hot cue
 --                                 pads lit, the PLAY and PHONES lit states, the deck name
 --                                 rows (BPM, TEMPO, time, track title, air tag (MixAirRule: playing, fader up, crossfader through); each row's words fitted as in layout),
+--                                 each deck's LOOP words and lit state, SIZE value, QUANTIZE and BRAKE, KEY and TOOLS lit states (extras.grid and extras.tools: MixPanelPage), a button's words after a layout (setText's, else the layout's),
 --                                 LOAD AGAIN TO REPLACE while the flag's time is ahead, the SYNC flash, the header's SONG and TURN CAP (hidden without a cap), the rating word, each jog (MixPanelJog: its ring lit on air,
 --                                 MixPanelAir.onAir; unavailable on a deck another player holds). extras: Extras
 --     view.frames[name]           the GuiObject of an element; onCreate(name, frame, entry) is called once as each is made
@@ -40,7 +41,7 @@
 --                                 phrase count labels and the meter's cells (bottom up), the phase meter and its readout, and
 --                                 strip(): whether the layout is the full panel and its scale. The pieces persist across layouts
 --     view.destroy()
--- Each piece is made once by MixPanelMake. Slot Frames are never recreated, so a mounted MixWave keeps its Frames when the
+-- Each piece is made once by MixPanelMake (a two-line button's inside is MixPanelStack's). Slot Frames are never recreated, so a mounted MixWave keeps its Frames when the
 -- layout changes.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelView. Mirror of studio/player/client/MixPanelView.luau.
 local Players = game:GetService("Players")
@@ -52,12 +53,15 @@ local HudNames = require("./HudNames")
 local MixPanelFocus = require("./MixPanelFocus")
 local MixPanelMake = require("./MixPanelMake")
 local MixPanelPads = require("./MixPanelPads")
+local MixPanelStack = require("./MixPanelStack")
 local MixPanelJog = require("./MixPanelJog")
 local DeckMath = require("../DalbitMix/DeckMath")
 local MixAirRule = require("../DalbitMix/MixAirRule")
 local MixConfig = require("../DalbitMix/MixConfig")
 local MixJogRules = require("../DalbitMix/MixJogRules")
 local MixPanelAir = require("../DalbitMix/MixPanelAir")
+local MixPanelDeckView = require("../DalbitMix/MixPanelDeckView")
+local MixGridRules = require("../DalbitMix/MixGridRules")
 local MixNames = require("../DalbitMix/MixNames")
 local MixPanelClientConfig = require("../DalbitMix/MixPanelClientConfig")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
@@ -91,6 +95,8 @@ export type Extras = {
 	phonesOn: { [string]: boolean },
 	loads: { [string]: string? }, -- each deck's MixNames.LoadStatus from MixEngine, by deck id
 	deckWords: { [string]: string }?, -- each deck's name row (MixPanelAccess.deckWord: DECK B JOON), by deck id
+	grid: { [string]: MixGridRules.Settings }?, -- each deck's shared size and QUANTIZE (MixPanelPage), by deck id
+	tools: { [string]: boolean }?, -- each deck whose TOOLS page is open (MixPanelPage), by deck id
 }
 export type View = {
 	frames: { [string]: GuiObject },
@@ -258,6 +264,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			HudText.role(button, textRole)
 			if piece.pad ~= nil then
 				padRole[name] = textRole
+			end
+			if piece.stack ~= nil then
+				MixPanelStack.role(piece.stack, textRole)
 			end
 		end
 	end
@@ -482,6 +491,21 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 	end
 
+	-- a button's words: what render gave it (a LOOP's number, a SIZE) else the layout's (TOOLS or BACK on the same button)
+	local function showButtonWords(name: string, piece: Piece, entry: MixPanelLayout.Entry)
+		if entry.kind ~= Kind.Button or piece.pad ~= nil then
+			return
+		end
+		local words = if rowWords[name] ~= nil then rowWords[name] else entry.text
+		if words == nil then
+			return
+		elseif piece.stack ~= nil then
+			MixPanelStack.text(piece.stack, words)
+		else
+			HudText.text(piece.frame, words)
+		end
+	end
+
 	local function place(result: MixPanelLayout.Result, shown: boolean)
 		scale = result.scale
 		mode = result.mode
@@ -527,6 +551,10 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			if piece.pad ~= nil then
 				MixPanelPads.layout(piece.pad, scale)
 			end
+			if piece.stack ~= nil then
+				MixPanelStack.layout(piece.stack, scale)
+			end
+			showButtonWords(name, piece, entry)
 			paintRing(name)
 			paintAccess(name)
 			if focused == name then
@@ -546,7 +574,15 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 
 	local function setText(name: string, text: string)
 		local piece = pieces[name]
-		if piece == nil or piece.label == nil then
+		if piece == nil then
+			return
+		end
+		local button = entries[name]
+		if piece.label == nil then
+			rowWords[name] = text
+			if button ~= nil then
+				showButtonWords(name, piece, button)
+			end
 			return
 		end
 		rowWords[name] = text
@@ -691,9 +727,15 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 		setLit(MixPanelNames.deck(id, DeckPart.Play), deck.playing and not deck.preview)
 		setLit(MixPanelNames.deck(id, DeckPart.Cue), deck.preview)
-		local loopBeats = if analysis ~= nil then DeckMath.loopCount(deck.loop, analysis.beats) else nil
-		setLit(MixPanelNames.deck(id, DeckPart.Loop4), loopBeats == MixConfig.Loop.Short)
-		setLit(MixPanelNames.deck(id, DeckPart.Loop8), loopBeats == MixConfig.Loop.Long)
+		local grid = if extras.grid ~= nil then extras.grid[id] else nil
+		if grid ~= nil then
+			setLit(MixPanelNames.deck(id, DeckPart.Loop), deck.loop ~= nil)
+			setText(MixPanelNames.deck(id, DeckPart.Loop), MixPanelDeckView.loopWord(grid.size))
+			setText(MixPanelNames.deck(id, DeckPart.Size), tostring(grid.size))
+			setLit(MixPanelNames.deck(id, DeckPart.Quantize), grid.quantize)
+		end
+		setLit(MixPanelNames.deck(id, DeckPart.Tools), extras.tools ~= nil and extras.tools[id] == true)
+		setLit(MixPanelNames.deck(id, DeckPart.Back), true)
 		setLit(MixPanelNames.deck(id, DeckPart.Brake), deck.braked)
 		setLit(MixPanelNames.deck(id, DeckPart.Key), deck.keyLock)
 		setText(MixPanelNames.deck(id, DeckPart.BrakeLength), MixPanelInputRules.brakeLengthWord(deck.brakeBeats))

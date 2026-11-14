@@ -6,13 +6,15 @@
 -- the slim overview, the cluster, and its LOAD list under the strip) or the mixer tab (SONG, HYPE and MORE in the header; the
 -- strips at the ends with their knobs four across, the headphone level between them), and both PLAY buttons and the
 -- crossfader pinned along the bottom. Pure numbers, no Roblox
--- API; requires MixLayoutCtx, MixLayoutOverlays, MixLayoutParts, MixNames, MixPanelConfig, MixStripConfig and
+-- API; requires MixLayoutCtx, MixLayoutDeck, MixLayoutOverlays, MixLayoutParts, MixNames, MixPanelConfig, MixStripConfig and
 -- MixPanelNames.
+--   A deck tab's header holds TOOLS beside the air tag (BACK while ctx.tools has the deck's page open, MixLayoutDeck).
 --   buildTabs(ctx, tab, panelW, panelH) -> height   the panel from the origin at scale 1, panelW wide and panelH tall
 --                                           (MixPanelFit.tabsHeight's): the Tablet board's profile, or the PhoneCompact
 --                                           board's (MixPanelConfig.Tabs.Compact) when panelW is under Tabs.Width
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutTabs. Tested through tests/mix_panel_layout.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
+local MixLayoutDeck = require("./MixLayoutDeck")
 local MixLayoutOverlays = require("./MixLayoutOverlays")
 local MixLayoutParts = require("./MixLayoutParts")
 local MixNames = require("./MixNames")
@@ -31,8 +33,8 @@ local addHype, addMore, addAir = MixLayoutParts.addHype, MixLayoutParts.addMore,
 local addTrackAndNotice, addStrip, stripWidth =
 	MixLayoutParts.addTrackAndNotice, MixLayoutParts.addStrip, MixLayoutParts.stripWidth
 local addHeadphoneLevelStacked = MixLayoutParts.addHeadphoneLevelStacked
-local addCrossfader, addTransport = MixLayoutParts.addCrossfader, MixLayoutParts.addTransport
-local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
+local addCrossfader, addJog = MixLayoutParts.addCrossfader, MixLayoutParts.addJog
+local addTabsControls, addToolsToggle = MixLayoutDeck.addTabsControls, MixLayoutDeck.addToolsToggle
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
 local readingWidth = MixLayoutParts.readingWidth
 local addWaveStrip, addTempoFader = MixLayoutParts.addWaveStrip, MixLayoutParts.addTempoFader
@@ -92,6 +94,7 @@ local function addDeckHeader(ctx: Ctx, id: string, x: number, y: number, w: numb
 	local tabsRight = addTabsTrack(ctx, x, y, TAB_ELEMENT[if id == Deck.A then Tab.DeckA else Tab.DeckB])
 	local right = addDecksDisc(ctx, x + w, y, trackH)
 	local rightEdge = right - addAir(ctx, id, right, y, trackH, nil) - m.gap
+	rightEdge -= addToolsToggle(ctx, id, rightEdge, y, trackH) + m.gap
 	local noticeRight = right
 	if not compact then
 		local readingsW = deckReadingsWidth(m)
@@ -147,11 +150,11 @@ local function addCluster(ctx: Ctx, id: string, x: number, y: number, w: number,
 	local function mid(size: number): number
 		return y + (h - size) / 2
 	end
-	addTransport(ctx, id, MixPanelNames.TransportTabs, cx, mid(gridH), cell, false)
+	local gridAt = { x = cx, y = mid(gridH), cell = cell }
 	cx += gridW
 	table.insert(edges, cx)
 	cx += p.Gap
-	addHotPads(ctx, id, cx, mid(gridH), p.Hot, HOT_TABS_COLUMNS)
+	addTabsControls(ctx, id, gridAt, { x = cx, w = hotW, columns = HOT_TABS_COLUMNS })
 	cx += hotW
 	table.insert(edges, cx)
 	cx += p.Gap
