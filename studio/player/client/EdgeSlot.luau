@@ -62,6 +62,9 @@
 --                                           `name`, its own disc, while `on` (the panel open on a phone); off, cleared
 --                                           only while it holds `name`, so another panel's cover stays. It writes only
 --                                           on a change. The MOON panel's client publishes its cover by it
+--   EdgeSlot.coverOpen(player, open, attribute, name, phone)   EdgeSlot.cover for a panel that is the open edge panel
+--                                           (`open`, Kit.Display.EdgeOpenAttribute, names `name`): on while `phone` and
+--                                           it is open (the settings panel's and the DANCE panel's clients publish by it)
 --   EdgeSlot.extent(n, screenH, s, p, jumpTop, safeRight) -> number   the rail's width from its GUI's right edge,
 --                                           screen px: its columns of `n` present discs (EdgeSlot.grid) and the edge
 --                                           column's place (EdgeSlot.place's)
@@ -366,6 +369,10 @@ function EdgeSlot.cover(player: any, attribute: string, name: string, on: boolea
 	elseif not on and current == name then
 		player:SetAttribute(attribute, nil)
 	end
+end
+
+function EdgeSlot.coverOpen(player: any, open: string, attribute: string, name: string, phone: boolean)
+	EdgeSlot.cover(player, attribute, name, phone and player:GetAttribute(open) == name)
 end
 
 function EdgeSlot.clear(name: string, keep: unknown, open: unknown, panel: string): boolean
