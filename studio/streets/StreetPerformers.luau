@@ -11,7 +11,7 @@
 --   - the vendor: behind the counter of the market stall StreetLifeConfig.Vendor.Stall (DistrictPlan PLACES.market,
 --     on the pit's level), its right hand over the griddle (StreetActs.griddle, StreetActs.stand), with the spatula and
 --     the food on the griddle (StreetProps). About every Vendor.Gap seconds while a player is within Vendor.Near it
---     flips: GriddleFlip once, the middle food piece tossed and turned over (TweenService) at the flick, the sizzle
+--     flips: GriddleFlip once (a Shot slot one-shot through NpcAnimSlots), the middle food piece tossed and turned over (TweenService) at the flick, the sizzle
 --     (Vendor.SizzleId, none while 0) and one line in turn (Vendor.Lines) as a chat bubble through the staff's route
 --     (ServerScriptService.DalbitNpcs.StaffSpeech, loaded on first need; no bubble, warned once, while it is absent).
 -- Every animation id may be empty (0): the props still show, warned once at start.
@@ -43,13 +43,15 @@ local StreetGuests = require("./StreetGuests")
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 type NpcBodyApi = typeof(require(ServerScriptService.DalbitNpcs.NpcBody))
 type NpcWalkApi = typeof(require(ServerScriptService.DalbitNpcs.NpcWalk))
+type NpcAnimSlotsApi = typeof(require(ServerScriptService.DalbitNpcs.NpcAnimSlots))
+type NpcAnimNamesApi = typeof(require(ServerScriptService.DalbitNpcs.NpcAnimNames))
 type StaffSpeechApi = typeof(require(ServerScriptService.DalbitNpcs.StaffSpeech))
 local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
 local DalbitNpcs = ServerScriptService:WaitForChild(N.Module.Npcs)
 local NpcBody = require(DalbitNpcs:WaitForChild(N.Module.NpcBody)) :: NpcBodyApi
 local NpcWalk = require(DalbitNpcs:WaitForChild(N.Module.NpcWalk)) :: NpcWalkApi
-local NpcAnimSlots = require(ServerScriptService.DalbitNpcs.NpcAnimSlots)
-local NpcAnimNames = require(ServerScriptService.DalbitNpcs.NpcAnimNames)
+local NpcAnimSlots = require(DalbitNpcs:WaitForChild(N.Module.NpcAnimSlots)) :: NpcAnimSlotsApi
+local NpcAnimNames = require(DalbitNpcs:WaitForChild(N.Module.NpcAnimNames)) :: NpcAnimNamesApi
 
 type Npc = StreetGuests.Guest
 type Look = StreetLooks.Look
