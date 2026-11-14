@@ -51,6 +51,10 @@ local KeyedRandom = require("../client/Show/KeyedRandom")
 local MixShowStands = require("../../services/ReplicatedStorage/DalbitMix/MixShowStands")
 local MixVenues = require("../../services/ReplicatedStorage/DalbitMix/MixVenues")
 local NpcDrive = require("../../npc/NpcDrive")
+local NpcGait = require("../../npc/NpcGait")
+local NpcAnimNames = require("../../npc/NpcAnimNames")
+local NpcAnimRecord = require("../../npc/NpcAnimRecord")
+local NpcAnimSlots = require("../../npc/NpcAnimSlots")
 local RaveLookData = require("../RaveLookData")
 local SeoulNames = require("../../context/SeoulNames")
 local SeoulPlan = require("../../context/SeoulPlan")
@@ -232,6 +236,15 @@ local function buildBody(): any
 		attributes[name] = value
 	end
 	function model.ScaleTo() end
+	model.tags = {}
+	function model.AddTag(self: any, tag: string)
+		self.tags[tag] = true
+	end
+	model.Destroying = {
+		Connect = function(): any
+			return { Disconnect = function() end }
+		end,
+	}
 	function model.FindFirstChildOfClass(): any
 		return humanoid
 	end
@@ -550,7 +563,17 @@ local function start(opts: any?): any
 		return chunk()
 	end
 
-	local NpcBody = load(bodySrc, "NpcBody", { ["./NpcDrive"] = NpcDrive })
+	-- the switch off (Kit.Npc.ClientAnim's default): the server plays the bodies' tracks, as the fakes log
+	NpcAnimSlots.useSwitch(function(): boolean
+		return false
+	end)
+	local NpcBody = load(bodySrc, "NpcBody", {
+		["./NpcDrive"] = NpcDrive,
+		["./NpcGait"] = NpcGait,
+		["./NpcAnimNames"] = NpcAnimNames,
+		["./NpcAnimRecord"] = NpcAnimRecord,
+		["./NpcAnimSlots"] = NpcAnimSlots,
+	})
 	local bodyView = table.clone(NpcBody)
 	function bodyView.spawn(look: any, build: any, cfg: any): (any, any)
 		local npc, err = NpcBody.spawn(look, build, cfg)

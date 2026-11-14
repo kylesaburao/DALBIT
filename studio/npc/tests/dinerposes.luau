@@ -5,6 +5,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The pose keys come
 -- from b3's SeatPoseNames; the chance, hold and fade values below are the tests' own (not Kit's).
 local DinerPoses = require("../DinerPoses")
+local NpcAnimNames = require("../NpcAnimNames")
 local SeatPoseNames = require("../../player/client/SeatPoseNames")
 
 local P = SeatPoseNames.Pose
@@ -265,6 +266,19 @@ end)
 
 test("played: an action started with no pose held does nothing", function()
 	eq(DinerPoses.played(T.Action, false), R.None)
+end)
+
+test("slotKind: a record on a body's slot sorts as its track did (the NPC animation switch on)", function()
+	local S = NpcAnimNames.Slot
+	eq(DinerPoses.slotKind(S.Walk, false, false), T.Base, "the walk loop")
+	eq(DinerPoses.slotKind(S.Over, true, true), T.Own, "the overlay's own pose")
+	eq(DinerPoses.slotKind(S.Over, true, false), T.Own, "the overlay's own once-off")
+	eq(DinerPoses.slotKind(S.Over, false, true), T.Pose, "a pose replaced since it started")
+	eq(DinerPoses.slotKind(S.Over, false, false), T.Action, "an overlay replaced since it started")
+	for _, slot in { S.Act, S.Shot, S.Pose } do
+		eq(DinerPoses.slotKind(slot, false, false), T.Action, slot)
+	end
+	eq(DinerPoses.played(DinerPoses.slotKind(S.Shot, false, false), true), R.StopPose, "a sip stops the pose")
 end)
 
 test("busy: the slot's once-off, or any action outside the slot, is busy", function()
