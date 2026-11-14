@@ -25,10 +25,10 @@
 --   SkyCarCameraMath.chase(hull, tx, ty, tz, zoom, pitch, cfg) -> (x, y, z)   the camera's point in the chase frame,
 --                                                      looking at the target (tx, ty, tz): zoom studs back from it at
 --                                                      the player's pitch (radians, + looking down) held within
---                                                      cfg.PitchMin and PitchMax (degrees), then raised to at least
---                                                      cfg.Above over the hull's top as the most lean (hull.tilt) can
+--                                                      cfg.LookDownMin and LookDownMax (degrees), then raised to at least
+--                                                      cfg.OverHull over the hull's top as the most lean (hull.tilt) can
 --                                                      lift it, and moved back to at least the hull's half-length plus
---                                                      cfg.Back behind its rear bound. So for any zoom, pitch and
+--                                                      cfg.BehindHull behind its rear bound. So for any zoom, pitch and
 --                                                      lean the camera is above the hull's box and behind it, never
 --                                                      inside or under it
 -- Types: Mat, Hull, ChaseConfig.
@@ -39,14 +39,14 @@ export type Mat = { number }
 -- the hull's box's half extents in studs (length along the pilot's facing, width across, height up) and the most it
 -- leans (radians, pitch or roll)
 export type Hull = { length: number, width: number, height: number, tilt: number }
--- Kit.SkyCar.Chase's: studs and degrees as above; Ease (seconds) is the glue's heading ease
+-- Kit.SkyCar.ChaseView's: studs and degrees as above; HeadingEase (seconds) is the glue's heading ease
 export type ChaseConfig = {
-	Back: number,
-	Above: number,
-	PitchMin: number,
-	PitchMax: number,
+	BehindHull: number,
+	OverHull: number,
+	LookDownMin: number,
+	LookDownMax: number,
 	SeatZoom: number,
-	Ease: number,
+	HeadingEase: number,
 }
 
 -- a flat heading shorter than this has no direction: its vector is (nearly) vertical
@@ -118,11 +118,11 @@ function SkyCarCameraMath.chase(
 	pitch: number,
 	cfg: ChaseConfig
 ): (number, number, number)
-	local p = math.clamp(pitch, math.rad(cfg.PitchMin), math.rad(math.max(cfg.PitchMin, cfg.PitchMax)))
+	local p = math.clamp(pitch, math.rad(cfg.LookDownMin), math.rad(math.max(cfg.LookDownMin, cfg.LookDownMax)))
 	local d = math.max(zoom, 0)
 	-- the box's top as the most lean lifts its corners: a turn by tilt raises a corner by at most its reach times sin
-	local top = hull.height + (hull.length + hull.width) * math.sin(math.abs(hull.tilt)) + math.max(cfg.Above, 0)
-	local back = 2 * hull.length + math.max(cfg.Back, 0)
+	local top = hull.height + (hull.length + hull.width) * math.sin(math.abs(hull.tilt)) + math.max(cfg.OverHull, 0)
+	local back = 2 * hull.length + math.max(cfg.BehindHull, 0)
 	return tx, math.max(ty + d * math.sin(p), top), math.max(tz + d * math.cos(p), back)
 end
 

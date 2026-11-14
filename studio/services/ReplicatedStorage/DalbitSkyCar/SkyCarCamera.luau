@@ -13,10 +13,10 @@
 -- camera it found, rotation included, which the next undo takes off).
 -- The pilot (brief 69 items 19 and 68): while chase is set (SkyCarCamera.chase) and the player's zoom (the house
 -- camera's distance to its focus) is out past the seat view (SkyCarCameraMath.seat), the apply step lays the chase view
--- on in place of the rotation: behind the pilot's facing on a level heading eased toward it (Kit.SkyCar.Chase.Ease),
--- at the player's zoom and pitch, clamped above the hull's box as its most lean lifts it and behind its rear bound
--- (SkyCarCameraMath.chase over the car's bounding box read at chase), looking at the house camera's focus; the undo
--- step puts back the house camera's own CFrame. Zoomed in to the seat view the rotation applies as for any rider, so
+-- on in place of the rotation: behind the pilot's facing on a level heading eased toward it
+-- (Kit.SkyCar.ChaseView.HeadingEase), at the player's zoom and pitch, clamped above the hull's box as its most lean
+-- lifts it and behind its rear bound (SkyCarCameraMath.chase over the car's bounding box read at chase), looking at
+-- the house camera's focus; the undo step puts back the house camera's own CFrame. Zoomed in to the seat view the rotation applies as for any rider, so
 -- the seat view leans with the car (level under REDUCE MOTION). Passengers never chase (item 40).
 -- On leaving the seat the last rotation comes off once and its heading is laid back on (SkyCarCameraMath.level), so the
 -- horizon levels and the view keeps facing where it faced; a chase view stays as it is (level, facing the car's way)
@@ -121,7 +121,7 @@ local function chaseView(state: CarCamera, camera: Camera, zoom: number)
 	local focus = camera.Focus.Position
 	local t = frame:PointToObjectSpace(focus)
 	local pitch = math.asin(math.clamp(-camera.CFrame.LookVector.Y, -1, 1))
-	local x, y, z = SkyCarCameraMath.chase(state.hull, t.X, t.Y, t.Z, zoom, pitch, state.cfg.Chase)
+	local x, y, z = SkyCarCameraMath.chase(state.hull, t.X, t.Y, t.Z, zoom, pitch, state.cfg.ChaseView)
 	state.house = camera.CFrame
 	camera.CFrame = CFrame.lookAt(frame:PointToWorldSpace(Vector3.new(x, y, z)), focus)
 	state.laid = LAID.Chase
@@ -134,9 +134,9 @@ local function apply(state: CarCamera, dt: number)
 	end
 	if state.chasing then
 		local look = state.cframe.LookVector
-		local cfg = state.cfg.Chase
+		local cfg = state.cfg.ChaseView
 		local to = SkyCarCameraMath.heading(look.X, look.Z, state.sign)
-		state.heading = SkyCarCameraMath.ease(state.heading, to, dt, cfg.Ease)
+		state.heading = SkyCarCameraMath.ease(state.heading, to, dt, cfg.HeadingEase)
 		local zoom = (camera.CFrame.Position - camera.Focus.Position).Magnitude
 		if not SkyCarCameraMath.seat(zoom, cfg) then
 			chaseView(state, camera, zoom)
