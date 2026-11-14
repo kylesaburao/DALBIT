@@ -14,6 +14,8 @@ local N = require("../client/DanceHudNames")
 local Layout = require("../client/DanceHudLayout")
 local Rules = require("../client/DanceHudRules")
 local HudNames = require("../../player/client/HudNames")
+local EdgeSlot = require("../../player/client/EdgeSlot")
+local SettingsRules = require("../../player/client/SettingsRules")
 
 -- a names table of DanceHudNames: each name keyed by itself
 type NameTable = { [string]: string }
@@ -196,6 +198,42 @@ test("layout: panelRise keeps the panel inside the margins", function()
 	eq(Layout.panelRise(600, 10, 400, 200), 90, "above")
 	eq(Layout.panelRise(600, 10, 400, -200), -90, "below")
 	eq(Layout.panelRise(600, 10, 700, 50), 0, "taller than the screen: centred")
+end)
+
+-- an open DANCE panel's left edge against the rail's: the screen's discs as the DANCE HUD stands them (a phone's open
+-- panel covers the rail, so its disc stands alone: EdgeSlot.standing), in screen px at the HUD scale
+test("layout: the rail stays ButtonGap clear of the open DANCE panel", function()
+	local D = Kit.Display
+	local spacing = {
+		ScreenMargin = D.ScreenMargin,
+		ButtonSize = D.ButtonSize,
+		ButtonGap = D.ButtonGap,
+		RowGap = D.RowGap,
+		TargetSpacing = D.TargetSpacing,
+	}
+	local dance = Kit.ClubLife.Client.EdgeName
+	local discs = string.split(D.EdgeButtons, ",")
+	for _, size in { { 667, 375 }, { 844, 390 }, { 1366, 768 }, { 1920, 1080 } } do
+		local w, h = size[1], size[2]
+		local s = SettingsRules.scale(h, D)
+		local phone = EdgeSlot.phone(w, h, D.PhoneShortSide)
+		local all = {}
+		for _, name in discs do
+			all[name] = true
+		end
+		local shown = EdgeSlot.standing(D.EdgeButtons, dance, all, if phone then dance else nil)
+		local slot = assert(EdgeSlot.place(D.EdgeButtons, dance, shown, h, s, spacing, nil, 0))
+		local panelRight = Layout.panelInset(slot.inset, slot.size, D.ButtonGap * s)
+		local n = 0
+		for _, on in shown do
+			n += if on then 1 else 0
+		end
+		local rail = EdgeSlot.extent(n, h, s, spacing, nil, 0)
+		assert(
+			panelRight - rail >= D.ButtonGap * s - 1e-6,
+			`{w}x{h}: the rail's left edge {rail} is within ButtonGap of the panel's right {panelRight}`
+		)
+	end
 end)
 
 test("layout: valueAt snaps to the step within min..max", function()

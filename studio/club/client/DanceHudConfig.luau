@@ -66,6 +66,7 @@ export type Config = {
 	edgeBoxAttribute: string,
 	edgeJumpAttribute: string,
 	edgeCoverAttribute: string,
+	phoneShortSide: number,
 	disc: string,
 	shake: { min: number, max: number, step: number, default: number },
 	speed: { min: number, max: number, default: number },
@@ -152,6 +153,7 @@ function DanceHudConfig.read(): Config
 		edgeBoxAttribute = look(D.EdgeBoxAttribute),
 		edgeJumpAttribute = look(D.EdgeJumpAttribute),
 		edgeCoverAttribute = look(D.EdgeCoverAttribute),
+		phoneShortSide = look(D.PhoneShortSide),
 		disc = cfg(C.EdgeName),
 		shake = {
 			min = cfg(C.ShakeSliderMin),
