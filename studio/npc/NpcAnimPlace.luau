@@ -3,7 +3,9 @@
 -- one-shot has ended, and where an anchored body's published walk has it. A client that sees a body late (it joins,
 -- or the body streams in) places it from the same stamps, so it joins mid-move on the beat. Pure (no Roblox API):
 -- `now` is the record's own clock, read by the caller: song seconds on the listener's clock for an
--- NpcAnimNames.Clock.Music record, workspace:GetServerTimeNow() for a Server one; the maths is the same.
+-- NpcAnimNames.Clock.Music record; for a Server one (and a path) the server reads workspace:GetServerTimeNow() and a
+-- client ListenerClock.now() (server time less its listener buffer, none for the DJ), so a viewer sees throws, shouts
+-- and walks on the clock it hears the music on; the maths is the same.
 --   NpcAnimPlace.begins(record) -> number   -- when the body's track starts on its clock: start plus lag (a moment's
 --                                           -- or pair's ripple starts later)
 --   NpcAnimPlace.startsIn(record, now) -> number -- seconds until it starts; 0 or less once started (a listener's
