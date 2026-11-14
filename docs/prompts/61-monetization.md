@@ -1405,3 +1405,9 @@ waveforms with a phase meter)".
 221. **Server-timed dancers and effects:** "Delay them too (Rec)". Each listener's client shifts the club NPC dancers'
      and the server-run effects' timing by the same buffer, so everything a listener sees moves with the sound they
      hear. It is in the same pass as 219.
+222. **Item 217's overview** (the boards' first round): "Keep, as a slim row (Rec)". Each deck keeps its own
+     whole-track overview as a slim row beside the stacked strip. The strip's phrase lines use the built 32-beat phrase
+     (`MixConfig.Judge.Phrase.Units`).
+223. **Where items 213 to 216's controls go:** "MORE sub-page (Rec)". The size picker, the jump arrows and BRAKE sit on
+     the deck face. Brake length, KEY, HALVE, DOUBLE and QUANTIZE go on a MORE page each deck flips to. Touch targets
+     stay at the house minimum.
