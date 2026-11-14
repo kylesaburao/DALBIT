@@ -22,6 +22,10 @@
 --   - the legs' footing (item 68): the same ray under each leg pad (SkyCarNames.Part.Legs' Pads, their flat offsets
 --     from Root read at start, so the legs' fold doesn't move them), flat when its normal's up component reaches
 --     Kit.SkyCar.Pilot.FlatNormal; a car with a pad missing is flown without the footing rule, warned once;
+--   - the belly's (item 69): the same ray under the hull's centre (the belly shell's, SkyCarNames.Part.Body.Shell) and,
+--     when the shell is longer than the legs' spread along its long axis, under each of its ends on that axis, their
+--     flat offsets from Root read at start from the shell's extents in Root's frame; a car with no shell is flown
+--     without the belly rule, warned once;
 --   - the street's cars (item 15): physics never touches them (CanCollide off, posed on each client), so while lower
 --     than Flight.TrafficBelow a box query over the car's bounds, including only the district's Traffic model
 --     (Workspace[Kit.WorldRoots.District].Traffic), gives SkyCarFlight a contact normal (away from the nearest hit);
@@ -35,6 +39,8 @@
 --   SkyCarPilot.stop(pilot)                     piloting ends: input unbound, drive destroyed, the readout off
 --   SkyCarPilot.step(pilot, dt)                 one frame (bound by start; the tests of the glue are Play's)
 --   SkyCarPilot.piloting(pilot) -> Model?       the car piloted, or nil
+--   SkyCarPilot.bench(pilot) -> number          the pilot's bench sign: +1 facing Root's look, -1 the other way
+--                                               (the chase camera's behind, SkyCarCamera.chase)
 -- Types: Pilot.
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarPilot. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarPilot.luau.
@@ -66,8 +72,10 @@ export type Pilot = {
 	car: SkyCarFlight.Car,
 	env: SkyCarFlight.Env,
 	hit: Vec,
-	-- each leg pad's flat offset from Root in Root's frame, read at start, beside car.legs' records
+	-- each leg pad's and belly point's flat offset from Root in Root's frame, read at start, beside car.legs' and
+	-- car.belly's records
 	legAt: { Vector3 },
+	bellyAt: { Vector3 },
 	model: Model?,
 	root: BasePart?,
 	seat: Seat?,
@@ -111,10 +119,11 @@ function SkyCarPilot.new(cfg: Cfg, player: Player): Pilot
 		flight = SkyCarFlight.new(),
 		out = SkyCarFlight.newOut(),
 		stick = { move = 0, turn = 0, up = false, down = false, boost = false },
-		car = { pos = vec(), vel = vec(), look = vec(), sign = 1, height = 0, hit = nil, legs = {} },
+		car = { pos = vec(), vel = vec(), look = vec(), sign = 1, height = 0, hit = nil, legs = {}, belly = {} },
 		env = { cruise = 0, weather = 0, limits = nil, street = nil, now = 0 },
 		hit = vec(),
 		legAt = {},
+		bellyAt = {},
 		model = nil,
 		root = nil,
 		seat = nil,
@@ -132,6 +141,10 @@ end
 
 function SkyCarPilot.piloting(pilot: Pilot): Model?
 	return pilot.model
+end
+
+function SkyCarPilot.bench(pilot: Pilot): number
+	return pilot.car.sign
 end
 
 local function number(inst: Instance, name: string): number?
@@ -166,7 +179,7 @@ local function readLegs(pilot: Pilot, model: Model, root: BasePart)
 	table.clear(legs)
 	for _, names in SkyCarNames.Part.Legs do
 		local pad = model:FindFirstChild(names.Pad, true)
-		if pad == nil or not pad:IsA("BasePart") then
+		if pad == nil or not pad:IsA(SkyCarNames.Class.BasePart) then
 			warnOnce(pilot, model:GetFullName() .. " has no " .. names.Pad .. "; it lands without the legs' footing")
 			table.clear(legAt)
 			table.clear(legs)
@@ -175,6 +188,42 @@ local function readLegs(pilot: Pilot, model: Model, root: BasePart)
 		local at = root.CFrame:PointToObjectSpace(pad.Position)
 		table.insert(legAt, Vector3.new(at.X, 0, at.Z))
 		table.insert(legs, { x = 0, z = 0, y = -math.huge, flat = false })
+	end
+end
+
+-- the belly points' flat offsets from Root and a record for each: the shell's centre, and its ends along its long axis
+-- when it is longer than the legs' spread there; none without the shell or the legs
+local function readBelly(pilot: Pilot, model: Model, root: BasePart)
+	local bellyAt, belly = pilot.bellyAt, pilot.car.belly
+	table.clear(bellyAt)
+	table.clear(belly)
+	if #pilot.legAt == 0 then
+		return
+	end
+	local name = SkyCarNames.Part.Body.Shell
+	local shell = model:FindFirstChild(name, true)
+	if shell == nil or not shell:IsA(SkyCarNames.Class.BasePart) then
+		warnOnce(pilot, model:GetFullName() .. " has no " .. name .. "; it lands without the belly's footing")
+		return
+	end
+	local at, half = root.CFrame:ToObjectSpace(shell.CFrame), shell.Size / 2
+	-- the shell's half extents along Root's X and Z: its box turned into Root's frame
+	local ex = math.abs(at.XVector.X) * half.X + math.abs(at.YVector.X) * half.Y + math.abs(at.ZVector.X) * half.Z
+	local ez = math.abs(at.XVector.Z) * half.X + math.abs(at.YVector.Z) * half.Y + math.abs(at.ZVector.Z) * half.Z
+	local centre = Vector3.new(at.X, 0, at.Z)
+	local axis = if ex >= ez then Vector3.xAxis else Vector3.zAxis
+	local length = math.max(ex, ez)
+	local spread = 0
+	for _, leg in pilot.legAt do
+		spread = math.max(spread, math.abs((leg - centre):Dot(axis)))
+	end
+	table.insert(bellyAt, centre)
+	if length > spread then
+		table.insert(bellyAt, centre + axis * length)
+		table.insert(bellyAt, centre - axis * length)
+	end
+	for _ in bellyAt do
+		table.insert(belly, { x = 0, z = 0, y = -math.huge })
 	end
 end
 
@@ -232,6 +281,7 @@ function SkyCarPilot.start(pilot: Pilot, model: Model, seat: Seat)
 	local character = pilot.player.Character
 	pilot.ray.FilterDescendantsInstances = if character ~= nil then { model, character } else { model }
 	readLegs(pilot, model, root)
+	readBelly(pilot, model, root)
 	makeDrive(pilot, root)
 	SkyCarPilotInput.bind(pilot.input)
 	pilot.scope:add(RunService.PreSimulation:Connect(function(dt: number)
@@ -311,6 +361,10 @@ local function sense(pilot: Pilot, model: Model, root: BasePart)
 		local leg, w = car.legs[i], root.CFrame:VectorToWorldSpace(at)
 		local y, up = SkyCarProbe.under(pilot.ray, root, at, pilot.cfg.Flight)
 		leg.x, leg.z, leg.y, leg.flat = w.X, w.Z, y, up >= flat
+	end
+	for i, at in pilot.bellyAt do
+		local b, w = car.belly[i], root.CFrame:VectorToWorldSpace(at)
+		b.x, b.z, b.y = w.X, w.Z, (SkyCarProbe.under(pilot.ray, root, at, pilot.cfg.Flight))
 	end
 	pilot.env.weather = weather()
 	pilot.env.now = workspace:GetServerTimeNow()

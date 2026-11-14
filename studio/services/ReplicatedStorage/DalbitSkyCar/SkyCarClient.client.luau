@@ -16,7 +16,8 @@
 --   The pilot (brief 69): while the local character sits in a car whose Piloted attribute (SkyCarNames.Attr.Piloted)
 --   holds the local player's UserId, SkyCarPilot flies it from that seat (started and stopped by one rule, settlePilot,
 --   on every seat change, the car's Piloted changing and every exit), and the jump hold below is held as for a Locked
---   rider, so the seat's jump never fires (Space and B are the pilot's EXIT, SkyCarPilotInput).
+--   rider, so the seat's jump never fires (Space and B are the pilot's EXIT, SkyCarPilotInput); the same rule sets
+--   SkyCarCamera's chase view for the car flown, and ends it when flying stops.
 --   The HUD: SkyCarHudState.model, set from SkyCarRide.view (none for a player's car, whose Owner attribute
 --   SkyCarPilotNames.Attr.Owner marks it: its pilot and passengers have SkyCarPilotHud's screens) whenever the rider's or the car's state changes, the car's
 --   names, destinations, countdown or flight change, and each new second of its clock (the countdown's, or the time to
@@ -206,6 +207,7 @@ local function settlePilot()
 	else
 		SkyCarPilot.stop(pilot)
 	end
+	SkyCarCamera.chase(camera, SkyCarPilot.piloting(pilot), SkyCarPilot.bench(pilot))
 end
 
 -- ---------------------------------------------------------------- the HUD

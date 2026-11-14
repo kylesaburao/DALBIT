@@ -11,7 +11,10 @@
 -- and a rooftop read from the street; the cruise and limits derivations; the low and stopped classification a
 -- passenger's HUD shares; and the deck's edge (item 68): a car that won't land on open deck, comes to rest on a rail,
 -- touches down with a leg over a slope or past the edge, doesn't ease toward open deck, overrides the pilot's stick,
--- holds on after all its legs are over deck, or moves a resting car or a hands-off hover by itself. Kit comes in as source text with the
+-- holds on after all its legs are over deck, or moves a resting car or a hands-off hover by itself; and the belly
+-- (item 69): a car that rests on a rail straddled between its legs, along the hull or across it, or touches down with
+-- that rail still under its footprint. The stand-in car rests on whatever lies under its whole footprint, so a rail
+-- under the belly that the rays miss shows as a car held off the deck. Kit comes in as source text with the
 -- stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_flight.luau \
 --       kit studio/npc/tests/kit.luau
@@ -73,6 +76,11 @@ type Sim = {
 -- the stand-in car's leg pads, their flat offsets from Root in Root's frame (any car's four corners serve)
 local LEG_X, LEG_Z = 2, 4
 local LEGS = { { -LEG_X, -LEG_Z }, { LEG_X, -LEG_Z }, { -LEG_X, LEG_Z }, { LEG_X, LEG_Z } }
+-- its hull, longer than the legs' spread along Z, and its belly points: the centre and each end along Z
+local HULL_Z = 6
+local BELLY = { { 0, 0 }, { 0, -HULL_Z }, { 0, HULL_Z } }
+-- the footprint's sample spacing where the stand-in car comes to rest: finer than the thinnest surface laid down
+local FOOT_STEP = 0.1
 
 -- the surface under Root and each leg into the car: the probes the glue reads
 local function sense(s: Sim)
@@ -85,23 +93,37 @@ local function sense(s: Sim)
 		leg.x, leg.z = at[1] * cos + at[2] * sin, -at[1] * sin + at[2] * cos
 		leg.y, leg.flat = s.surface(c.pos.x + leg.x, c.pos.z + leg.z)
 	end
+	for i, at in BELLY do
+		local b = c.belly[i]
+		b.x, b.z = at[1] * cos + at[2] * sin, -at[1] * sin + at[2] * cos
+		b.y = s.surface(c.pos.x + b.x, c.pos.z + b.z)
+	end
 end
 
--- the highest surface under Root or a leg: where the stand-in car comes to rest
+-- the highest surface under the car's whole footprint (the legs' span across, the hull's along): where the stand-in
+-- car comes to rest
 local function restY(s: Sim): number
 	local c = s.car
-	local top = s.surface(c.pos.x, c.pos.z)
-	for _, leg in c.legs do
-		local y = s.surface(c.pos.x + leg.x, c.pos.z + leg.z)
-		top = math.max(top, y)
+	local cos, sin = math.cos(s.yaw), math.sin(s.yaw)
+	local top = -math.huge
+	for i = 0, math.ceil(2 * LEG_X / FOOT_STEP) do
+		local u = math.min(-LEG_X + i * FOOT_STEP, LEG_X)
+		for j = 0, math.ceil(2 * HULL_Z / FOOT_STEP) do
+			local w = math.min(-HULL_Z + j * FOOT_STEP, HULL_Z)
+			local y = s.surface(c.pos.x + u * cos + w * sin, c.pos.z - u * sin + w * cos)
+			top = math.max(top, y)
+		end
 	end
 	return top
 end
 
 local function sim(y: number, ground: number): Sim
-	local legs = {}
+	local legs, belly = {}, {}
 	for _ = 1, #LEGS do
 		table.insert(legs, { x = 0, z = 0, y = 0, flat = true })
+	end
+	for _ = 1, #BELLY do
+		table.insert(belly, { x = 0, z = 0, y = 0 })
 	end
 	local s: Sim = {
 		state = SkyCarFlight.new(),
@@ -115,6 +137,7 @@ local function sim(y: number, ground: number): Sim
 			height = y - ground,
 			hit = nil,
 			legs = legs,
+			belly = belly,
 		},
 		env = { cruise = CRUISE, weather = 0, limits = nil, street = nil, now = 0 },
 		yaw = 0,
@@ -522,6 +545,40 @@ test("a car at rest with a leg on a slope stays put, and a hands-off hover by an
 	run(t, 3)
 	check(not t.state.onto and math.abs(t.car.pos.x) < EPS, "a hands-off hover eased by itself")
 	check(not t.out.landed, "a hover with legs past the edge reads landed")
+end)
+
+-- ---------------------------------------------------------------- the belly (item 69)
+
+-- the guard's rail across Z (a strip RAIL_W wide at z = at), the other way to railAt's
+local function railAcross(at: number): Surface
+	return function(_x: number, z: number): (number, boolean)
+		return (if math.abs(z - at) <= RAIL_W / 2 then RAIL_H else 0), true
+	end
+end
+
+test("a rail along the hull between the legs holds the hover, eases off across it, then touches down", function()
+	-- all four legs over deck, the rail under every belly point
+	local s = sim(START, 0)
+	s.surface = railAt(0)
+	sense(s)
+	local down, lowest = descend(s)
+	check(lowest > F.LandHeight + 2 * F.BobHeight, "it came to rest on the rail: " .. lowest)
+	check(down, "it never touched down off the rail")
+	check(math.abs(s.car.pos.y) < F.LandHeight, "it touched down off the deck: y " .. s.car.pos.y)
+	check(math.abs(s.car.pos.x) > LEG_X + RAIL_W / 2, "the rail is still between its legs: x " .. s.car.pos.x)
+end)
+
+test("a rail across the hull under its centre alone holds the hover, eases off along it, then touches down", function()
+	-- the rail under the centre point only: the ends and all four legs over deck
+	local s = sim(START, 0)
+	s.surface = railAcross(0)
+	sense(s)
+	local down, lowest = descend(s)
+	check(lowest > F.LandHeight + 2 * F.BobHeight, "it came to rest on the rail: " .. lowest)
+	check(down, "it never touched down off the rail")
+	check(math.abs(s.car.pos.y) < F.LandHeight, "it touched down off the deck: y " .. s.car.pos.y)
+	check(math.abs(s.car.pos.z) > HULL_Z + RAIL_W / 2, "the rail is still under the hull: z " .. s.car.pos.z)
+	check(s.car.pos.z < 0, "it eased against the pilot's forward: z " .. s.car.pos.z)
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

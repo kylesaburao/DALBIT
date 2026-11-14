@@ -18791,6 +18791,18 @@ do
 		-- ECLIPSE's shake, so the car's rotation is the outermost frame and every offset nests and undoes exactly
 		CameraUndo = Kit.Food.Tipsy.Fx.RenderUndo + 1,
 		CameraApply = Kit.Food.Tipsy.Fx.RenderApply + 1,
+		-- the pilot's chase view (brief 69 items 19 and 68; SkyCarCameraMath.chase, SkyCarCamera). Runtime only: no Build
+		-- or context constructor reads it (sky-car-69-fix5's choice)
+		Chase = table.freeze({
+			Back = 4, -- studs behind the hull's rear bound, beyond its half-length, the camera stays at least
+			Above = 3, -- studs over the hull's top (as its most lean lifts it) the camera stays at least
+			PitchMin = 8, -- degrees down the chase looks at least, from the player's own pitch
+			PitchMax = 60, -- degrees down it looks at most
+			-- studs from the camera to its focus under which the zoom is the seat view: the house camera's first-person
+			-- threshold (the PlayerModule's BaseCamera FIRST_PERSON_DISTANCE_THRESHOLD)
+			SeatZoom = 1,
+			Ease = 0.35, -- seconds: the chase heading's time constant toward the pilot's facing
+		}),
 		-- the emitters' roll-off: the thruster loop as the taxis' hum (answer 37: the city's flying craft sound alike),
 		-- the chime as the lifts' chime, whose take it is
 		ThrustRoll = Kit.Sound.TaxiHum,
