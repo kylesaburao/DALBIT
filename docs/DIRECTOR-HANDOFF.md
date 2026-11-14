@@ -1,7 +1,9 @@
 # Director handoff
 
-**MOONLIGHT release for session b9** (the user, 2026-11-14: "release to MOONLIGHT is granted for this session"): builders take MOONLIGHT for Plays and turns without asking first, one holder at a time; each tells the director when it takes and releases it. It lapses at this session's end.
-**Recommended option taken for session b9** (the user, 2026-11-14: "From now on take the recommended option for questions automatically and document the choice", then "The recommended option auto take is for this session only"): the director takes the recommended option, records it in the brief as the director's call on this session's rule, and asks only where none is clearly recommended or scope or cost grows. It lapses at this session's end.
+**Session b10 began 2026-11-14** (the user: "Treat this point as the new session threshold"; chosen: fresh builders,
+start the deferred work, end the session-only grants). Session b9's MOONLIGHT release and its recommended-option rule
+have lapsed: the director asks every design question and every MOONLIGHT release again. b9's builders (sky-car, mb2,
+b6) are stopped; new ones start from their area files.
 
 ## Pause (2026-11-13 to 14, full stop; the user: "begin coordinating close out after I save the car feature")
 

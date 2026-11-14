@@ -10,6 +10,12 @@ before the director stops or compacts. A new builder for an area starts from tha
 
 ## Replacing a builder
 
+**An idle builder past the cache window is replaced, not woken** (the user, 2026-11-14: "the duration since the last
+time the builders have been active is beyond token cache duration so if possible use new builders, unless the builder
+itself has state or knowledge that cannot be recovered without waking it up"). Before resuming a builder that has been
+idle longer than the prompt cache lasts, the director checks its area file and main. If they hold its state, the
+director starts a new builder from them.
+
 A subagent can't be compacted (the user tested it, 2026-10-31). A builder owns its area for a while, and when
 its context grows too large the user asks the director to switch to its replacement (the user: "a builder owns
 a given area for a while, and I ask you to switch over to its replacement once its context window gets too
