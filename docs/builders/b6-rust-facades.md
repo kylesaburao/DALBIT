@@ -1,6 +1,10 @@
 # b6: the Rust tower facades (brief 64)
 
 ## Pause record (2026-11-13, form: pause, docs/PAUSE.md; the second b6 of the day)
+- **Queued for the next b6** (the director, 2026-11-13, from sky-car's item 93): the skycar oracle JSON and
+  `game_skycar_table` ACCEPTED name the bays page's commit sha, which every rebase changes. Stamp the page file's git
+  blob id instead, which a rebase leaves alone, and have the test compare it with the file on disk (BUILDER.md
+  "Generated data that names a commit's sha").
 - **Area:** unchanged (below), plus the landing tooling this session: `tools/land.sh`, `tools/rs/whichsuites`' Kit rule
   and the seoul-facades test speed. b6 is the reviewer of record for others' diffs to seoul-facades, seoul-core's rows
   and SeoulRows/SeoulRowsRead (b5 isn't running), with item 7's single read alongside the checks.
