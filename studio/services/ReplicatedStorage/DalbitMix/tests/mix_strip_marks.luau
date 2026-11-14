@@ -169,6 +169,17 @@ test(
 	end
 )
 
+test("edge chips: the width is padding, the drawn arrow, a gap and the numbers, a digit and a space each", function()
+	for _, v in VARIANTS do
+		local one = placed(v, 100, { [1] = 80 }, nil, PLAYING).before
+		local two = placed(v, 100, { [1] = 80, [3] = 70 }, nil, PLAYING).before
+		local digit = DISPLAY.LabelTextSize * DISPLAY.TextAdvanceEstimate
+		local fixed = 2 * Chip.EdgePad + Chip.ArrowDepth + Chip.Gap
+		expect(math.abs(one.w - (fixed + math.ceil(digit))) < 1e-6, `one cue chip {one.w}`)
+		expect(math.abs(two.w - (fixed + math.ceil(3 * digit))) < 1e-6, `two cue chip {two.w}`)
+	end
+end)
+
 test("worst case: playhead, cue and three hot cues on one x pack side by side, none over another", function()
 	for _, v in VARIANTS do
 		local pos = 100
@@ -215,6 +226,11 @@ test("status: PAUSED shows off the flags' edge and clear of every box, EMPTY cen
 		local p = placed(v, 100, { [1] = 80, [2] = 101, [3] = 101.2 }, { start = 99, length = 6 }, PAUSED)
 		expect(p.status.visible and p.statusWord == MixStripConfig.Words.Paused, "no PAUSED tag")
 		clear(v, p, "paused")
+		expect(p.status.h == Chip.StatusH, "the PAUSED tag is not the board's StatusH tall")
+		expect(
+			math.abs(p.status.y - (v.profile.Lane - Chip.StatusH) / 2) < 1e-6,
+			"the PAUSED tag is not centred between the lane's edges"
+		)
 		local e = placed(v, 100, { [2] = 101 }, nil, EMPTY)
 		expect(e.status.visible and e.statusWord == MixStripConfig.Words.Empty, "no EMPTY tag")
 		expect(math.abs(e.status.x + e.status.w / 2 - v.laneW / 2) < 1, "EMPTY is not centred")
