@@ -59,8 +59,8 @@ the same logs write byte-identical files. After a run, check the outputs from th
     luau studio/club/tests/show/trackcodec.luau
     stylua --check studio/club/client/Show/TrackData.luau
 
-`studio/club/tests/show/fixtures/trackkeys.luau` is retired: nothing writes or reads it, and the trackdata test takes
-the keys from live Kit.
+`studio/club/tests/show/fixtures/trackkeys.luau` is a hand-kept test fixture: the trackcues test checks the cues of
+each track it lists. The trackdata test takes the keys from live Kit.
 
 ## registersongs (Rust)
 
