@@ -23,3 +23,13 @@ Round 1 (2026-11-13):
    leans into turns on its own. Phone: the thumbstick plus UP and DOWN buttons.
 4. **Who rides along:** "Pilot plus five (Rec)". It is the same six-seat car: the pilot drives from one seat, and up to
    five other players can hop in.
+
+Round 2 (2026-11-13):
+
+5. **Which cars can be taken:** "Detailed sky cars, the bay's fleet, and the fly car the player summoned themselves".
+   The city's background flying traffic is not included.
+6. **The fleet's gap:** "A new one flies in (Rec)". The taken car becomes the player's, and a fresh fleet car flies
+   in to that pad, so each bay keeps two cars.
+7. **When a fleet car can be taken:** "Parked and empty (Rec)". Only while it sits at its pad with nobody aboard.
+8. **Collisions:** "Bump and slow (Rec)". It bounces off and loses speed, with a jolt and a sound. There is no
+   damage and nobody falls out. It can't go inside buildings.
