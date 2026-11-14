@@ -139,6 +139,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
        - Every run writes its whole output to a log (never through `head` or another cap) and takes its exit code from
          the run, not the pipe (`${pipestatus[1]}` in zsh). Read the FAILs grouped, one line per distinct check:
          `grep FAIL <log> | sed -E 's/[0-9.-]+/#/g' | sort | uniq -c | sort -rn`.
+       - In zsh, brace a variable before a colon: `git show "${v}:studio/..."`, never `"$v:studio/..."`, where zsh reads
+         `:s` as a modifier and shows the commit instead of the file (a false "identical" comparison, brief 68).
        - Before a full run, run the touched modules' own suites (seconds each): a crash costs the whole run.
      - **Unit tests are not done**: a fix
        is called done only after one run of its section on the real plan; the full `--check` stays for the final run.
