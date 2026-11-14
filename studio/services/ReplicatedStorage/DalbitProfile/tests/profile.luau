@@ -1152,6 +1152,28 @@ test("stats: the three groups' rows", function()
 end)
 
 -- ---------------------------------------------------------------- Kit, as published
+test("Kit.Profile.SkyCounters: each sky car goal stat is a Counter once, under the goals' keys", function()
+	local GoalsNames = require("../../DalbitGoals/GoalsNames")
+	local P = Kit.Profile
+	local goalKeys = 0
+	for key in GoalsNames.Flight do
+		goalKeys += 1
+		local stat = P.SkyCounters[key]
+		truthy(stat ~= nil, key .. " has a stat")
+		local n = 0
+		for _, c in P.Counters do
+			if c == stat then
+				n += 1
+			end
+		end
+		eq(n, 1, key .. "'s stat is in Counters once")
+	end
+	local keys = 0
+	for _ in P.SkyCounters do
+		keys += 1
+	end
+	eq(keys, goalKeys, "the same keys")
+end)
 test("Kit.Profile: the design's values", function()
 	local P = Kit.Profile
 	eq(P.Store, "DalbitProfile", "the store")

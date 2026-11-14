@@ -11475,6 +11475,23 @@ Kit.Profile.Actions = table.freeze({
 	UnlockRole = "UnlockRole", -- (lock key): spends the lock's MOON to open its roles
 })
 Kit.Profile.Client.ServerGap = Kit.Profile.Client.RequestGap * Kit.Profile.Client.ServerGapShare
+-- the sky car's one-time goal stats (DalbitGoals pays each goal once on the stat's first count), keyed by the sky car's
+-- effect kind; each is a Counter, appended here from the table so no spelling is typed twice
+Kit.Profile.SkyCounters = table.freeze({
+	FirstFlight = "skyFirstFlights",
+	RooftopLanding = "skyRooftopLandings",
+	CarriedFive = "skyCarriedFive",
+})
+do
+	local sky: { string } = {}
+	for _, stat in Kit.Profile.SkyCounters do
+		table.insert(sky, stat)
+	end
+	table.sort(sky)
+	for _, stat in sky do
+		table.insert(Kit.Profile.Counters, stat)
+	end
+end
 
 -- The Robux store (brief 61): what MOONLIGHT sells for Robux, read by the server's Store (ServerScriptService.
 -- DalbitProfile.Store, the one owner of MarketplaceService) and by the clients (ReplicatedStorage.DalbitProfile.

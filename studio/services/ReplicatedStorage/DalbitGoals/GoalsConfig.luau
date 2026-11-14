@@ -81,6 +81,15 @@ local GoalsConfig = {
 		WeekAll = 100,
 		Set = { [N.Set.Unbroken] = 150, [N.Set.All] = 300 },
 	},
+	-- the sky car's one-time goals (FlightRules): each pays Points.Step once, with its words on the toast, and draws no row
+	Flight = {
+		Order = { N.Flight.FirstFlight, N.Flight.RooftopLanding, N.Flight.CarriedFive },
+		Goals = {
+			[N.Flight.FirstFlight] = { id = "SkyCarFirstFlight", words = "FIRST FLIGHT" },
+			[N.Flight.RooftopLanding] = { id = "SkyCarRooftop", words = "LAND ON A ROOFTOP" },
+			[N.Flight.CarriedFive] = { id = "SkyCarCarryFive", words = "CARRY FIVE FRIENDS" },
+		},
+	},
 	Friends = { Id = "friends:%s", Points = 10, Word = "WITH FRIENDS" }, -- a play grant (multiplied), once a meal
 	-- the goal event kind each ProfileApi grant kind becomes (Daily is absent: it only moves NIGHTS OUT)
 	GrantEvents = {
