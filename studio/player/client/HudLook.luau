@@ -143,6 +143,7 @@ HudLook.Name = table.freeze({
 	EdgeJumpAttribute = "EdgeJumpAttribute",
 	EdgeCoverAttribute = "EdgeCoverAttribute",
 	EdgeDecks = "EdgeDecks", -- the hall DJ panel's name among the edge panels
+	PhoneShortSide = "PhoneShortSide", -- a phone's short side, px (EdgeSlot.phone)
 	-- timings (seconds)
 	BreathePeriod = "BreathePeriod",
 	PulsePeriod = "PulsePeriod",

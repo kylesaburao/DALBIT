@@ -609,6 +609,35 @@ test("phones: an open MOON claim leaves one disc on the rail and disables the ju
 	end
 end)
 
+-- item 186.1 for the settings panel, as its client publishes its cover (EdgeSlot.coverOpen): on a phone only its own gear
+-- stays on the rail and its box overlaps no disc or touch control
+test(
+	"phones: an open settings claim leaves its own disc on the rail and overlaps no rail disc or control (item 186.1)",
+	function()
+		for _, name in { "844x390 phone", "667x375 phone" } do
+			local screen = find(name)
+			local own = OWN_DISC[PANEL.Settings]
+			expect(railCount(screen, PANEL.Settings) == 1, `{name}: the settings disc stands alone`)
+			local out = HudRegions.solve(screen, claimsOf(screen, PANEL.Settings, false), SPACING)
+			local discs = table.concat(railDiscs(out), ",")
+			expect(discs == own, `{name}: the rail keeps {discs}, not {own} alone`)
+			local panel = out[N.Panel]
+			expect(panel ~= nil, `{name}: the panel shows`)
+			for _, disc in DISC_NAMES do
+				local box = out[discClaimName(disc)]
+				expect(
+					box == nil or not HudRegions.overlaps(panel, box, 0),
+					`{name}: the panel overlaps the {disc} disc`
+				)
+			end
+			for _, control in { N.Jump, N.Run, N.Thumbstick } do
+				local box = out[control]
+				expect(box == nil or not HudRegions.overlaps(panel, box, 0), `{name}: the panel overlaps {control}`)
+			end
+		end
+	end
+)
+
 test("desktop: the DJ panel stands ButtonGap left of the rail, which stays (item 158)", function()
 	local out = HudRegions.solve(DESKTOP, claimsOf(DESKTOP, PANEL.Decks, false), SPACING)
 	local panel, rail = out[N.Panel], railShown(out)

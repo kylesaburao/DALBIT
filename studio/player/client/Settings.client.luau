@@ -266,7 +266,9 @@ end
 -- ---------------------------------------------------------------- open and close
 local EDGE: string, PRESENCE: string, SELF: string = kit(LOOK.EdgeButtons), kit(LOOK.EdgePresence), cfg(A.EdgeSelf)
 local JUMP: string = kit(LOOK.EdgeJumpAttribute) -- the touch jump button's box, which the discs stand over
+local OPEN: string = kit(LOOK.EdgeOpenAttribute) -- the open edge panel's name
 local COVER: string = kit(LOOK.EdgeCoverAttribute) -- the disc a panel covering the rail keeps (EdgeSlot.shows)
+local PHONE_SHORT: number = kit(LOOK.PhoneShortSide) -- a phone's short side, px (EdgeSlot.phone)
 local STATE = HudNames.State
 -- the one edge panel open at a time (EdgeSlot.panel, set below): the disc toggles it, another disc's panel closes it
 local edge: EdgeSlot.Panel
@@ -294,7 +296,7 @@ local function show(open: boolean)
 	HudModal.shared().hold(SELF, open)
 	discState()
 end
-edge = EdgeSlot.panel(player, kit(LOOK.EdgeOpenAttribute), PRESENCE, SELF, show)
+edge = EdgeSlot.panel(player, OPEN, PRESENCE, SELF, show)
 -- its box while it shows, for the HUD that keeps clear of it (EdgeBox: the tools' hotbar); script-lifetime, as the
 -- panel's own GUI
 EdgeBox.publish(player, panel, EdgeBox.name(Kit.Display.EdgeBoxAttribute, SELF))
@@ -306,13 +308,17 @@ local function place()
 	local s = SettingsRules.scale(HudViewport.height(P.ReferenceHeight), P)
 	local jump = EdgeBox.read(player, JUMP, gui.AbsolutePosition)
 	local jumpTop = if jump ~= nil then jump.y else nil
-	local shown = EdgeSlot.shown(player, PRESENCE)
+	-- on a phone the open panel takes the rail's room: its cover leaves the gear alone in the edge column (EdgeSlot.cover,
+	-- standing), so no other column runs under the panel
+	EdgeSlot.coverOpen(player, OPEN, COVER, SELF, EdgeSlot.phone(screen.X, screen.Y, PHONE_SHORT))
+	local keep = player:GetAttribute(COVER)
+	local shown = EdgeSlot.standing(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), keep)
 	local slot = EdgeSlot.place(EDGE, SELF, shown, screen.Y, s, P, jumpTop, HudViewport.safeRight(gui))
 	if slot == nil then
 		warnOnce("the gear has no place: EdgeSelf " .. SELF .. " is not in EdgeButtons")
 		return
 	end
-	disc.root.Visible = EdgeSlot.shows(SELF, player:GetAttribute(COVER))
+	disc.root.Visible = EdgeSlot.shows(SELF, keep)
 	local right, centre, size = screen.X - slot.inset, screen.Y / 2 - slot.rise, slot.size
 	disc.root.Position = UDim2.fromOffset(right, centre)
 	disc.root.Size = UDim2.fromOffset(size, size)
@@ -327,6 +333,7 @@ local function place()
 end
 -- script-lifetime: the presence attributes and the panel's own GUI live for the whole session
 EdgeSlot.watch(player, PRESENCE, place, JUMP, COVER)
+player:GetAttributeChangedSignal(OPEN):Connect(place) -- the panel opening or closing sets or clears its cover
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(place)
 HudViewport.watch(place) -- script-lifetime: Studio's screen override

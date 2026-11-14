@@ -447,7 +447,7 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 	-- on a phone the open panel takes the rail's room: its cover leaves its own disc standing alone in the edge column
 	-- (EdgeSlot.cover, standing; the house rule, as the MOON panel's), so no other column runs under the panel
 	local phone = EdgeSlot.phone(area.X, area.Y, c.phoneShortSide)
-	EdgeSlot.cover(player, c.edgeCoverAttribute, c.disc, phone and player:GetAttribute(c.edgeOpenAttribute) == c.disc)
+	EdgeSlot.coverOpen(player, c.edgeOpenAttribute, c.edgeCoverAttribute, c.disc, phone)
 	local keep = player:GetAttribute(c.edgeCoverAttribute)
 	local shown = EdgeSlot.standing(c.edgeButtons, c.disc, EdgeSlot.shown(player, c.edgePresence), keep)
 	local jump = EdgeBox.read(player, c.edgeJumpAttribute, view.gui.AbsolutePosition)

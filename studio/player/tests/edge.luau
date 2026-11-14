@@ -1004,6 +1004,28 @@ test("cover: an open panel on a phone covers the rail with its own disc, which s
 	truthy(player:GetAttribute(COVER) == DECKS, "another panel's cover stays")
 end)
 
+-- the settings panel's and the DANCE panel's cover (EdgeSlot.coverOpen): set only on a phone while its panel is the open
+-- edge panel, cleared when it closes or the screen is no phone
+test("coverOpen: a phone's open panel covers the rail, closed or off a phone it does not", function()
+	local COVER: string = Kit.Display.EdgeCoverAttribute
+	local OPEN: string = Kit.Display.EdgeOpenAttribute
+	local gear: string = Kit.Settings.Client.EdgeSelf
+	local player = fakePlayer()
+	EdgeSlot.coverOpen(player, OPEN, COVER, gear, true)
+	truthy(player:GetAttribute(COVER) == nil, "panel closed: no cover")
+	player:SetAttribute(OPEN, gear)
+	EdgeSlot.coverOpen(player, OPEN, COVER, gear, false)
+	truthy(player:GetAttribute(COVER) == nil, "open off a phone: no cover")
+	EdgeSlot.coverOpen(player, OPEN, COVER, gear, true)
+	truthy(player:GetAttribute(COVER) == gear, "open on a phone: the cover names its disc")
+	for _, disc in string.split(Kit.Display.EdgeButtons, ",") do
+		truthy(EdgeSlot.shows(disc, player:GetAttribute(COVER)) == (disc == gear), disc .. ": only the gear shows")
+	end
+	player:SetAttribute(OPEN, Kit.MoonPanel.EdgeSelf)
+	EdgeSlot.coverOpen(player, OPEN, COVER, gear, true)
+	truthy(player:GetAttribute(COVER) == nil, "another panel open: the cover clears")
+end)
+
 -- item 186: the edge column's right edge stands flush to the device's safe inset at the right where it is wider than
 -- ScreenMargin x s (the phone boards' discs, flush to the notch's 47 px), else ScreenMargin x s in from the screen's
 -- edge (desktops and tablets, no inset: today's place); the rail's extent follows
