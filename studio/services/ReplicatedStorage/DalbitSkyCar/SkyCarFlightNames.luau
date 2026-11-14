@@ -10,8 +10,8 @@
 --   SkyCarFlightNames.Action.<a>  the ContextActionService actions the pilot's input binds
 --   SkyCarFlightNames.Drive.<d>   the drive's instances on the car's Root, made on the pilot's client
 --   SkyCarFlightNames.Button.<b>  the touch HUD's held buttons (SkyCarPilotState.press)
---   SkyCarFlightNames.Roblox.<r>  the instances SkyCarPilot finds by name: the player's controls (PlayerScripts'
---                                 PlayerModule) and the street's cars (the district root's Traffic model, Traffic.build's)
+--   SkyCarFlightNames.Roblox.<r>  the instances the pilot's modules find by name: the pilot's Humanoid (SkyCarPilotInput)
+--                                 and the street's cars (the district root's Traffic model, Traffic.build's)
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarFlightNames. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarFlightNames.luau.
 
@@ -33,6 +33,11 @@ local SkyCarFlightNames = table.freeze({
 		Boost = "SkyCarPilotBoost",
 		Lock = "SkyCarPilotLock",
 		Exit = "SkyCarPilotExit",
+		Forward = "SkyCarPilotForward",
+		Back = "SkyCarPilotBack",
+		Left = "SkyCarPilotLeft",
+		Right = "SkyCarPilotRight",
+		Stick = "SkyCarPilotStick",
 	}),
 	Drive = table.freeze({
 		Attachment = "PilotDrive",
@@ -40,10 +45,8 @@ local SkyCarFlightNames = table.freeze({
 		Align = "PilotAlign",
 	}),
 	Roblox = table.freeze({
-		PlayerScripts = "PlayerScripts",
-		PlayerModule = "PlayerModule",
+		Humanoid = "Humanoid",
 		Traffic = "Traffic",
-		ModuleScript = "ModuleScript",
 	}),
 	Button = table.freeze({
 		Up = "Up" :: Button,

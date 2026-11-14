@@ -34,6 +34,7 @@ local MODULES = {
 	"SkyCarPassenger",
 	"SkyCarPath",
 	"SkyCarPilot",
+	"SkyCarPilotAxes",
 	"SkyCarPilotHud",
 	"SkyCarPilotHudLayout",
 	"SkyCarPilotHudPanel",
