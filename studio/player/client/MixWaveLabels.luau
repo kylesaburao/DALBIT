@@ -23,9 +23,10 @@ local MixWaveLane = require("./MixWaveLane")
 
 local Name, Chip, Words = HudLook.Name, MixStripConfig.Chip, MixStripConfig.Words
 local LAYER = MixWaveLane.Layer.Labels
-local CORNER = 2 -- a chip's corner radius, px
+local CORNER = 2 -- the LOOP chip's corner radius, px
+local SQUARE, FULL = UDim.new(0, 0), UDim.new(0.5, 0) -- the status plate's corners
 
-type Plate = { label: TextLabel, x: number, y: number, w: number, h: number, shown: boolean }
+type Plate = { label: TextLabel, corner: UICorner, x: number, y: number, w: number, h: number, shown: boolean }
 export type Labels = {
 	flags: { Plate },
 	before: Plate,
@@ -36,6 +37,7 @@ export type Labels = {
 	status: Plate,
 	ring: UIStroke, -- the status tag's ring (PAUSED)
 	moon: Frame, -- the EMPTY crescent
+	statusPad: UIPadding, -- the status plate's right padding (EMPTY's words stand off its edge)
 	placed: MixStripMarks.Placed,
 	masks: { before: number, after: number },
 	word: string,
@@ -46,7 +48,7 @@ export type Labels = {
 local MixWaveLabels = {}
 
 -- one label on a dark plate (a flag, a chip), shown by its box
-local function plate(clip: Frame, created: { Instance }, text: string, filled: boolean): Plate
+local function plate(clip: Frame, created: { Instance }, text: string, filled: boolean, radius: number?): Plate
 	local label: TextLabel = HudText.new("TextLabel", clip, { text = text, size = HudText.Size.Label })
 	label.ZIndex = LAYER
 	label.Visible = false
@@ -55,16 +57,32 @@ local function plate(clip: Frame, created: { Instance }, text: string, filled: b
 		label.BackgroundTransparency = HudLook.number(Name.PlateSolidTransparency)
 	end
 	label.BorderSizePixel = 0
-	HudLook.corner(label, CORNER)
+	local corner = HudLook.corner(label, if radius ~= nil then radius else CORNER)
 	table.insert(created, label)
-	return { label = label, x = 0, y = 0, w = 0, h = 0, shown = false }
+	return { label = label, corner = corner, x = 0, y = 0, w = 0, h = 0, shown = false }
 end
 
-function MixWaveLabels.new(clip: Frame, make: { created: { Instance } }): Labels
+-- A hot cue flag: a plate with Chip.FlagRadius corners on its far side from the lane's outer edge and square corners on it (a
+-- UICorner rounds all four, so a square strip of the plate's colour, FlagRadius deep, covers the two on the outer edge).
+local function flagPlate(clip: Frame, created: { Instance }, text: string, outerBottom: boolean): Plate
+	local flag = plate(clip, created, text, true, Chip.FlagRadius)
+	local square = Instance.new("Frame")
+	square.BackgroundColor3 = flag.label.BackgroundColor3
+	square.BackgroundTransparency = flag.label.BackgroundTransparency
+	square.BorderSizePixel = 0
+	square.AnchorPoint = Vector2.new(0, if outerBottom then 1 else 0)
+	square.Position = UDim2.fromScale(0, if outerBottom then 1 else 0)
+	square.Size = UDim2.new(1, 0, 0, Chip.FlagRadius)
+	square.Parent = flag.label
+	table.insert(created, square)
+	return flag
+end
+
+function MixWaveLabels.new(clip: Frame, make: { created: { Instance } }, outerBottom: boolean): Labels
 	local created = make.created
 	local flags: { Plate } = {}
 	for index = 1, MixConfig.HotCue.Count do
-		flags[index] = plate(clip, created, tostring(index), true)
+		flags[index] = flagPlate(clip, created, tostring(index), outerBottom)
 	end
 	local status = plate(clip, created, Words.Paused, false)
 	-- PAUSED is a ring tag: a full-round dark plate with a 55% ring (the secondary words' share), shown with the word
@@ -72,13 +90,17 @@ function MixWaveLabels.new(clip: Frame, make: { created: { Instance } }): Labels
 	ring.Transparency = HudLook.number(Name.TextSecondaryTransparency)
 	ring.Enabled = false
 	table.insert(created, ring)
-	table.insert(created, HudLook.corner(status.label))
+	status.label.TextXAlignment = Enum.TextXAlignment.Center
 	status.label.BackgroundColor3 = HudLook.color(Name.PlateSolid)
-	local moon = HudIcons.new(clip, HudIcons.Name.moon, { size = Chip.EdgeH })
+	local statusPad = Instance.new("UIPadding")
+	statusPad.Parent = status.label
+	table.insert(created, statusPad)
+	local moon = HudIcons.new(clip, HudIcons.Name.moon, { size = Chip.Crescent })
 	moon.ZIndex = LAYER
 	moon.Visible = false
 	table.insert(created, moon)
-	local before, after = plate(clip, created, "", true), plate(clip, created, "", true)
+	local before = plate(clip, created, "", true, Chip.FlagRadius)
+	local after = plate(clip, created, "", true, Chip.FlagRadius)
 	local led = HudLook.color(Name.Led)
 	local arrows =
 		{ MixWaveArrow.new(before.label, true, led, created), MixWaveArrow.new(after.label, false, led, created) }
@@ -97,6 +119,7 @@ function MixWaveLabels.new(clip: Frame, make: { created: { Instance } }): Labels
 		status = status,
 		ring = ring,
 		moon = moon,
+		statusPad = statusPad,
 		placed = MixStripMarks.new(),
 		masks = { before = 0, after = 0 },
 		word = "",
@@ -157,7 +180,7 @@ local function rescale(self: Labels, scale: number)
 		HudText.scale(p.label, scale)
 		p.w, p.h = -1, -1 -- sized again
 	end
-	self.moon.Size = UDim2.fromOffset(Chip.EdgeH * scale, Chip.EdgeH * scale)
+	self.moon.Size = UDim2.fromOffset(Chip.Crescent * scale, Chip.Crescent * scale)
 	-- the arrow at the chip's far end inside its padding, the numbers at the other side
 	local pad = UDim.new(0, Chip.EdgePad * scale)
 	self.pads[1].PaddingRight, self.pads[2].PaddingLeft = pad, pad
@@ -168,19 +191,28 @@ local function rescale(self: Labels, scale: number)
 	end
 end
 
--- EMPTY: the crescent at the box's left and the word after it; PAUSED: the word on a plate in a ring.
+-- EMPTY: an opaque dark plate with square corners, the crescent at its left and the word after it; PAUSED: the word on a
+-- full-round plate in a ring.
 local function updateStatus(self: Labels, box: MixStripMarks.Box, word: string)
-	local status = self.status
+	local status, label = self.status, self.status.label
 	local empty = word == Words.Empty
-	local crescent = if empty then Chip.EdgeH else 0
-	putRect(self, status, box.x + crescent, box.y, box.w - crescent, box.h, box.visible)
+	putRect(self, status, box.x, box.y, box.w, box.h, box.visible)
 	self.ring.Enabled = box.visible and not empty
-	local fill = if box.visible and not empty then HudLook.number(Name.PlateSolidTransparency) else 1
-	if status.label.BackgroundTransparency ~= fill then
-		status.label.BackgroundTransparency = fill
+	local fill = if not box.visible then 1 elseif empty then 0 else HudLook.number(Name.PlateSolidTransparency)
+	if label.BackgroundTransparency ~= fill then
+		label.BackgroundTransparency = fill
 	end
+	local align = if empty then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
+	if label.TextXAlignment ~= align then
+		label.TextXAlignment = align
+	end
+	local round = if empty then SQUARE else FULL
+	if status.corner.CornerRadius ~= round then
+		status.corner.CornerRadius = round
+	end
+	self.statusPad.PaddingRight = UDim.new(0, if empty then Chip.EmptyPad * self.scale else 0)
 	if word ~= "" then
-		setWords(status.label, word)
+		setWords(label, word)
 	end
 	local show = box.visible and empty
 	if self.moon.Visible ~= show then
@@ -189,8 +221,8 @@ local function updateStatus(self: Labels, box: MixStripMarks.Box, word: string)
 	if show then
 		local ring = self.ringWidth
 		self.moon.Position = UDim2.fromOffset(
-			math.floor((box.x - ring) * self.scale + 0.5),
-			math.floor((box.y - ring) * self.scale + 0.5)
+			math.floor((box.x - ring + Chip.EmptyPad) * self.scale + 0.5),
+			math.floor((box.y - ring + (box.h - Chip.Crescent) / 2) * self.scale + 0.5)
 		)
 	end
 end

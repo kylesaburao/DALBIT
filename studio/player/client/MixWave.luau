@@ -204,7 +204,7 @@ local function newView(ctx: Context, id: string, slots: DeckSlots): View
 		}
 		local drawn = MixWaveLane.new(lane, make, view.input.outerBottom)
 		view.lane = drawn
-		view.labels = MixWaveLabels.new(drawn.clip, make)
+		view.labels = MixWaveLabels.new(drawn.clip, make, view.input.outerBottom)
 	end
 	if slots.overview ~= nil then
 		buildOverview(ctx, view, slots.overview)

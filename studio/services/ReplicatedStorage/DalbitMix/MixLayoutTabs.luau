@@ -3,7 +3,7 @@
 -- docs/detail-notes/61/dj-ui/): the DECK A, MIXER and DECK B tabs track with the DECKS disc, the centre wave strip under the
 -- header on every tab (lanes A and B, their phrase counts, the phase meter), then a deck tab (its header with the track
 -- title, BPM and TEMPO on the Tablet board, and the air tag; the time row (with BPM and TEMPO on the PhoneCompact board) with
--- the slim overview, the cluster, and its LOAD list from the strip's top) or the mixer tab (SONG, HYPE and MORE in the header; the
+-- the slim overview, the cluster, and its LOAD list under the strip) or the mixer tab (SONG, HYPE and MORE in the header; the
 -- strips at the ends with their knobs four across, the headphone level between them), and both PLAY buttons and the
 -- crossfader pinned along the bottom. Pure numbers, no Roblox
 -- API; requires MixLayoutCtx, MixLayoutDeck, MixLayoutOverlays, MixLayoutParts, MixNames, MixPanelConfig, MixStripConfig and
@@ -273,9 +273,8 @@ local function buildTabs(ctx: Ctx, tab: string, panelW: number, panelH: number):
 		local id = if tab == Tab.DeckA then Deck.A else Deck.B
 		local edges = addDeckBody(ctx, id, pad, stripFoot, inner, bodyH + m.unit, profile, compact)
 		if ctx.listDeck == id then
-			-- the LOAD list from the strip's top (the States board: over its deck's waveform lane) over the time row and the
-			-- cluster's first columns: at least List.Width wide, its right edge on a column's, so it covers each control under
-			-- it whole or none of it
+			-- the LOAD list under the strip over the time row and the cluster's first columns: at least List.Width wide, its
+			-- right edge on a column's, so it covers each control under it whole or none of it
 			local right = pad + inner
 			for _, edge in edges do
 				if edge - pad >= MixPanelConfig.List.Width then
@@ -283,12 +282,7 @@ local function buildTabs(ctx: Ctx, tab: string, panelW: number, panelH: number):
 					break
 				end
 			end
-			addList(
-				ctx,
-				deckName(id, DeckPart.TrackList),
-				{ x = pad, y = stripY, w = right - pad, h = 0 },
-				bodyY + bodyH - stripY
-			)
+			addList(ctx, deckName(id, DeckPart.TrackList), { x = pad, y = bodyY, w = right - pad, h = 0 }, bodyH)
 		end
 	end
 	addPinned(ctx, pad, pinnedY, inner)

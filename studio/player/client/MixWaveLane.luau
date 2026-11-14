@@ -1,7 +1,7 @@
 --!strict
 -- MixWaveLane: one deck's lane of the hall DJ panel's centre wave strip (brief 61 item 217; WaveStrip.dc.html): the lane's ring
 -- (the deck's air state), the scrolling 3-band waveform with its beat, bar and phrase lines, the loop, cue and hot cue marks
--- (MixWaveMarks), the paused fade and the playhead with its bridge over the seam. Roblox glue over MixStripAxis, MixStripState and MixWaveRules; it reads
+-- (MixWaveMarks), the paused fade (over Line.FadeSeconds, at once under reduce motion) and the playhead with its bridge over the seam. Roblox glue over MixStripAxis, MixStripState and MixWaveRules; it reads
 -- no state itself, MixWave hands it the deck's. Everything inside the lane is made once in a clip Frame inset by the ring, in
 -- layers bottom to top: the wave (a CanvasGroup the lane's size: the bars and the beat, bar and phrase lines, faded as one when
 -- the deck is paused, each line on a dark halo), the marks, the playhead, then MixWaveLabels' words (Layer). Deck B's lane also
@@ -19,6 +19,9 @@
 --   lane.clip                                 the Frame MixWaveLabels draws its words into, at ZIndex Layer.Labels
 -- Cost: every Frame is made once; no Visible is written unless it changes (MixWaveRules.markChanges).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixWaveLane. Mirror of studio/player/client/MixWaveLane.luau.
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
 local HudLook = require("./HudLook")
 local HudText = require("./HudText")
 local MixBeat = require("../DalbitMix/MixBeat")
@@ -26,6 +29,7 @@ local MixConfig = require("../DalbitMix/MixConfig")
 local MixStripAxis = require("../DalbitMix/MixStripAxis")
 local MixStripConfig = require("../DalbitMix/MixStripConfig")
 local MixStripState = require("../DalbitMix/MixStripState")
+local Kit = require("../DalbitShared/Kit")
 local MixWaveMarks = require("./MixWaveMarks")
 local MixWaveRules = require("../DalbitMix/MixWaveRules")
 
@@ -51,6 +55,7 @@ export type Lane = {
 	frame: Frame,
 	clip: Frame,
 	wave: CanvasGroup, -- the lane's size: fades the bars and lines as one
+	fade: Tween?, -- the fade in flight
 	bars: Frame, -- the waveform and the beat, bar and phrase lines, as wide as the track is long on the axis
 	scrolling: Frame, -- the marks, the same width
 	bridge: Frame?, -- deck B's: the playhead's line across the seam and both rings
@@ -190,6 +195,7 @@ function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 		frame = frame,
 		clip = clip,
 		wave = wave,
+		fade = nil,
 		bars = bars,
 		scrolling = scrolling,
 		bridge = nil,
@@ -392,6 +398,31 @@ function MixWaveLane.load(lane: Lane, track: MixBeat.Track?, duration: number)
 	lane.phraseStarts = MixBeat.phraseStarts(track, Line.PhraseBeats)
 end
 
+-- whether the player has reduce motion on (the attribute Kit.House.ReduceMotion names, as HudButton reads it)
+local function still(): boolean
+	local player = Players.LocalPlayer
+	return player ~= nil and player:GetAttribute(Kit.House.ReduceMotion) == true
+end
+
+-- The wave's fade to `transparency` over Line.FadeSeconds, at once under reduce motion.
+local function fadeTo(lane: Lane, transparency: number)
+	if lane.fade ~= nil then
+		lane.fade:Cancel()
+		lane.fade = nil
+	end
+	if still() then
+		lane.wave.GroupTransparency = transparency
+		return
+	end
+	local fade = TweenService:Create(
+		lane.wave,
+		TweenInfo.new(MixStripConfig.Line.FadeSeconds),
+		{ GroupTransparency = transparency }
+	)
+	lane.fade = fade
+	fade:Play()
+end
+
 function MixWaveLane.show(lane: Lane, state: MixStripState.Lane)
 	local key = `{state.ring}{state.paused}{state.empty}`
 	if key == lane.shown then
@@ -399,7 +430,7 @@ function MixWaveLane.show(lane: Lane, state: MixStripState.Lane)
 	end
 	lane.shown = key
 	HudText.ringRole(lane.ring, RING_OF[state.ring])
-	lane.wave.GroupTransparency = if state.paused then 1 - MixStripConfig.Line.PausedFade else OPAQUE
+	fadeTo(lane, if state.paused then 1 - MixStripConfig.Line.PausedFade else OPAQUE)
 	setVisible(lane.bars, not state.empty)
 	setVisible(lane.scrolling, not state.empty)
 end

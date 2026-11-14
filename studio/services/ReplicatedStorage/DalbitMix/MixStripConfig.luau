@@ -21,6 +21,7 @@ export type Profile = {
 	BeatLine: number, -- a beat line's length from its seam edge
 	BarLine: number, -- a bar line's
 	CueNotch: number, -- the cue point's notch, from the lane's outer edge
+	EmptyH: number, -- the EMPTY plate's height
 	LoopChip: boolean, -- the LOOP chip is drawn in the looping lane
 }
 
@@ -31,6 +32,7 @@ local Desktop: Profile = table.freeze({
 	BeatLine = 8,
 	BarLine = 14,
 	CueNotch = 10,
+	EmptyH = 30,
 	LoopChip = true,
 })
 local Phone: Profile = table.freeze({
@@ -40,6 +42,7 @@ local Phone: Profile = table.freeze({
 	BeatLine = 5,
 	BarLine = 9,
 	CueNotch = 7,
+	EmptyH = 16,
 	LoopChip = false, -- a 24 px lane has no room for it; the lit LOOP pad names the loop
 })
 
@@ -91,6 +94,7 @@ return table.freeze({
 		LoopCap = 7, -- a loop's bracket caps: a shape no phrase line has
 		LoopFill = 0.22, -- the loop region's Led share
 		PausedFade = 0.55, -- a paused waveform's and its count's share
+		FadeSeconds = 0.15, -- the waveform's fade to and from it (the board's motion table); at once under reduce motion
 		BarBeats = MixConfig.Takeback.BeatsPerBar, -- a bar line every this many beats from the phrase grid
 		PhraseBeats = MixConfig.Judge.Phrase.Units[1], -- a phrase line every this many beats
 	}),
@@ -98,7 +102,11 @@ return table.freeze({
 		FlagW = 18,
 		FlagH = 16,
 		FlagOffset = 3, -- a flag's left from its line's left
-		EdgeH = 16, -- the edge chip, the loop chip and the EMPTY tag
+		EdgeH = 16, -- the edge chip and the loop chip
+		EmptyPad = 10, -- the EMPTY plate's side padding, an opaque dark plate with square corners
+		EmptyGap = 8, -- between its crescent and its word
+		Crescent = 12, -- the crescent's side
+		FlagRadius = 4, -- the flags' and edge chips' corners (a flag's two outer-edge corners are square)
 		StatusH = 20, -- the PAUSED tag: a full-round ring tag, centred in the lane
 		StatusPad = 8, -- its side padding inside its ring
 		ArrowDepth = 6, -- the drawn arrows' length (an edge chip's, a pegged meter's), tip to base
