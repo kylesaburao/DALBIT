@@ -5,7 +5,9 @@
 -- streams out (the models stream Atomic, so a body arrives whole). Server-clock records and walks are placed on
 -- ListenerClock.now() (server time less this client's listener buffer, none for the DJ); a body's Music records on the
 -- music this client hears in its venue (NpcAnimNames.Attr.Venue, read through VenueHeard, one reader per venue, read
--- once a frame), its looped dances kept on that beat by the beat lock (NpcAnimLock over DanceTempo). Heartbeat steps
+-- once a frame), its looped dances kept on that beat by the beat lock (NpcAnimLock over DanceTempo). A track is placed
+-- again when its clock jumps by more than half the listener buffer (MixConfig.Listener.BufferSeconds: this client taking
+-- or leaving a deck moves ListenerClock by the whole buffer). Heartbeat steps
 -- the slots and the gait; RenderStepped moves the anchored bodies along their walks. Switch off: it does nothing. The
 -- player's reduce motion leaves the dances as they are (the bounce over them is DanceBounce's, which turns it off).
 -- Kit values: Kit.Npc (Default, Fade, Drive.Rate and the gait's MovingSpeed, RunSpeed, WalkStride, RunStride,
@@ -41,8 +43,7 @@ type Running = {
 	readers: { [string]: () -> NpcAnimLock.Heard? },
 	nows: { [string]: NpcAnimSlotRun.Now },
 	plain: NpcAnimSlotRun.Now, -- a body with no venue: the server clock alone
-	beat: NpcAnimLock.Lock,
-	warnOnce: (reason: string, detail: string?) -> (),
+	env: NpcAnimBody.Env,
 }
 local running: Running? = nil
 -- VenueHeard.of: a venue's music reader
@@ -56,7 +57,7 @@ local function nowOf(r: Running, venue: string, readerOf: ReaderOf): NpcAnimSlot
 	end
 	local read = readerOf(venue, r.scope)
 	r.readers[venue] = read
-	local made: NpcAnimSlotRun.Now = { server = r.plain.server, heard = read() }
+	local made: NpcAnimSlotRun.Now = { server = r.plain.server, dt = r.plain.dt, heard = read() }
 	r.nows[venue] = made
 	return made
 end
@@ -69,20 +70,25 @@ local function start()
 	local DanceTempo = require("../DalbitClub/DanceTempo")
 	local ClubWarn = require("../DalbitClub/ClubWarn")
 	local ListenerClock = require("../DalbitMix/ListenerClock")
-	local warnOnce = ClubWarn.new(MODULE, warn)
+	local MixConfig = require("../DalbitMix/MixConfig")
 	local r: Running = {
 		scope = Scope.new(),
 		bodies = {},
 		readers = {},
 		nows = {},
-		plain = { server = ListenerClock.now(), heard = nil },
-		beat = NpcAnimLock.new(DanceTempo),
-		warnOnce = warnOnce,
+		plain = { server = ListenerClock.now(), dt = 0, heard = nil },
+		env = {
+			kit = Kit.Npc,
+			beat = NpcAnimLock.new(DanceTempo),
+			-- halfway between a steady clock (0) and a deck change (the whole buffer)
+			jump = MixConfig.Listener.BufferSeconds / 2,
+			warnOnce = ClubWarn.new(MODULE, warn),
+		},
 	}
 	running = r
 	local function add(inst: Instance)
 		if inst:IsA(NAMES.Model) and r.bodies[inst :: Model] == nil then
-			local body = NpcAnimBody.new(inst :: Model, Kit.Npc, r.beat, warnOnce)
+			local body = NpcAnimBody.new(inst :: Model, r.env)
 			if body ~= nil then
 				r.bodies[inst :: Model] = body
 			end
@@ -100,11 +106,11 @@ local function start()
 	for _, inst in CollectionService:GetTagged(TAG) do
 		add(inst)
 	end
-	r.scope:add(RunService.Heartbeat:Connect(function()
+	r.scope:add(RunService.Heartbeat:Connect(function(dt: number)
 		local server = ListenerClock.now()
-		r.plain.server = server
+		r.plain.server, r.plain.dt = server, dt
 		for venue, now in r.nows do
-			now.server, now.heard = server, r.readers[venue]()
+			now.server, now.dt, now.heard = server, dt, r.readers[venue]()
 		end
 		for _, body in r.bodies do
 			local venue = NpcAnimBody.venue(body)

@@ -1,6 +1,8 @@
 -- Offline tests for the client runner's pure parts, over stand-in tracks: NpcAnimSlotRun (the hold rule on both clocks,
 -- a listener's late start, the song's track, placing once loaded, a late one-shot, a republished loop, the Shot slot's
--- one-shots going on, stops at the record's fade, the speed on the song's speed and the beat lock taking it),
+-- one-shots going on and queueing, stops at the record's fade, the speed on the song's speed, the beat lock taking it
+-- and a clock's jump or a seek placing again), NpcAnimLock (a looped dance steered on the heard beat, what it leaves
+-- to the caller, a deck's speed: the tempoed beat made once and the lag in real seconds),
 -- NpcAnimBase (idle, walk, run and sit, none while acting, the Walk slot's loop, the rate's tolerance, a rig with no
 -- run) and NpcAnimPathRun (before, during and at the end of a walk, the end written once, the walk's speed). Run from
 -- the repo root:
@@ -71,8 +73,8 @@ local function track(length: number): any
 end
 
 -- a slot run whose tracks are stand-ins made on first load, by id (tracks[id]), of length (0, not loaded, when nil);
--- lock is the beat lock, if any
-local function slot(shots: boolean, lock: any?, length: number?): (any, { [number]: any })
+-- lock is the beat lock, if any; jump the clock's tolerance (none, so the other tests' clocks may move freely, when nil)
+local function slot(shots: boolean, lock: any?, length: number?, jump: number?): (any, { [number]: any })
 	local tracks = {}
 	local deps = {
 		startsIn = NpcAnimPlace.startsIn,
@@ -89,6 +91,7 @@ local function slot(shots: boolean, lock: any?, length: number?): (any, { [numbe
 		end,
 		lock = lock,
 		fade = FADE,
+		jump = if jump ~= nil then jump else math.huge,
 	}
 	return NpcAnimSlotRun.new(deps :: any, shots), tracks
 end
@@ -101,8 +104,9 @@ local function rec(fields: { [string]: any }): any
 	return r
 end
 
--- a frame's clocks: the server's and, with a song, the heard music (key, song seconds, speed)
-local function now(server: number, song: number?, key: string?, speed: number?): any
+-- a frame's clocks: the server's, the real seconds since the last (dt, 0 when nil) and, with a song, the heard music
+-- (key, song seconds, speed)
+local function now(server: number, song: number?, key: string?, speed: number?, dt: number?): any
 	local heard = if song ~= nil
 		then {
 			key = key,
@@ -113,7 +117,7 @@ local function now(server: number, song: number?, key: string?, speed: number?):
 			hyped = true,
 		}
 		else nil
-	return { server = server, heard = heard }
+	return { server = server, dt = if dt ~= nil then dt else 0, heard = heard }
 end
 
 -- ---------------------------------------------------------------- NpcAnimSlotRun
@@ -260,6 +264,55 @@ test("a stop ends the slot's track at its record's fade, else the default", func
 	NpcAnimSlotRun.step(run, now(STAMP))
 	NpcAnimSlotRun.set(run, nil)
 	eq(tracks[8].stopFade, FADE, "the default fade")
+end)
+
+test(
+	"a jump of the clock (a deck taken: the listener buffer gone) places the track again; a steady clock does not",
+	function()
+		local run, tracks = slot(false, nil, LENGTH * 100, 0.1)
+		NpcAnimSlotRun.set(run, rec({ start = 10 })) -- a small clock, so the sums are exact
+		NpcAnimSlotRun.step(run, now(11, nil, nil, nil, 1 / 60))
+		local t = tracks[7]
+		near(t.TimePosition, 1, "placed")
+		t.TimePosition = 99
+		NpcAnimSlotRun.step(run, now(11 + 1 / 60, nil, nil, nil, 1 / 60))
+		eq(t.TimePosition, 99, "a steady frame: not placed again")
+		NpcAnimSlotRun.step(run, now(11.2 + 2 / 60, nil, nil, nil, 1 / 60))
+		near(t.TimePosition, 1.2 + 2 / 60, "0.2 s ahead in one frame: placed again")
+	end
+)
+
+test("a seek in a playing song places a Music record again; a paused song does not", function()
+	local run, tracks = slot(false, nil, LENGTH * 100, 0.1)
+	NpcAnimSlotRun.set(run, rec({ clock = MUSIC, start = 100 }))
+	NpcAnimSlotRun.step(run, now(STAMP, 101, "A", 2, 0.5))
+	local t = tracks[7]
+	near(t.TimePosition, 1, "placed")
+	t.TimePosition = 99
+	NpcAnimSlotRun.step(run, now(STAMP, 102, "A", 2, 0.5))
+	eq(t.TimePosition, 99, "1 song second in 0.5 s at speed 2: steady")
+	NpcAnimSlotRun.step(run, now(STAMP, 150, "A", 2, 0.5))
+	near(t.TimePosition, 50, "a seek: placed again")
+	t.TimePosition = 99
+	local paused = now(STAMP, 150, "A", 2, 0.5)
+	paused.heard.paused = true
+	NpcAnimSlotRun.step(run, paused)
+	eq(t.TimePosition, 99, "paused: left alone")
+end)
+
+test("the Shot slot keeps every waiting one-shot; another slot keeps only the latest", function()
+	local shots, shotTracks = slot(true, nil, LENGTH)
+	NpcAnimSlotRun.set(shots, rec({ id = 1, looped = false, start = STAMP + 0.2 }))
+	NpcAnimSlotRun.set(shots, rec({ id = 2, looped = false, start = STAMP + 0.2 }))
+	NpcAnimSlotRun.step(shots, now(STAMP + 0.3))
+	eq(shotTracks[1].plays, 1, "the first plays")
+	eq(shotTracks[2].plays, 1, "the second plays")
+	local act, actTracks = slot(false, nil, LENGTH)
+	NpcAnimSlotRun.set(act, rec({ id = 1, start = STAMP + 0.2 }))
+	NpcAnimSlotRun.set(act, rec({ id = 2, start = STAMP + 0.2 }))
+	NpcAnimSlotRun.step(act, now(STAMP + 0.3))
+	eq(actTracks[1], nil, "the replaced one never loads")
+	eq(actTracks[2].plays, 1, "the latest plays")
 end)
 
 test("a stop drops a record still waiting", function()
@@ -451,6 +504,19 @@ test("a walk moves the body from its start to its end, then holds the end writte
 	eq(NpcAnimPathRun.step(run, STAMP + 3), nil, "the end held, not written again")
 	NpcAnimPathRun.set(run, walkPath())
 	near((NpcAnimPathRun.step(run, STAMP + 3) :: any).x, 6, "a new record: the end once more (a late join)")
+end)
+
+test("the next leg waits for its start, the current one playing on; a removal stops at once", function()
+	local run = NpcAnimPathRun.new(NpcAnimPlace.pathAt)
+	NpcAnimPathRun.set(run, walkPath())
+	local leg = walkPath()
+	leg.start, leg.from, leg.to = STAMP + 2, walkPath().to, { x = 6, y = 5, z = 18, yaw = 1 }
+	NpcAnimPathRun.set(run, leg)
+	near((NpcAnimPathRun.step(run, STAMP + 1) :: any).x, 3, "the first leg plays on")
+	near((NpcAnimPathRun.step(run, STAMP + 3) :: any).z, 13, "the next leg, halfway")
+	NpcAnimPathRun.set(run, nil)
+	eq(NpcAnimPathRun.step(run, STAMP + 3.5), nil, "removed: nothing written")
+	eq(NpcAnimPathRun.speed(run, STAMP + 3.5), nil, "removed: no speed")
 end)
 
 test("a walk's speed is its distance over its duration while it runs", function()
