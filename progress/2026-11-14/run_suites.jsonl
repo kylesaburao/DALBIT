@@ -2208,3 +2208,4 @@
 {"id":"run_suites:8651","writer":"run_suites","seq":8651,"t":"2026-11-14T07:33:55.180Z","task":"suites:60681-1794641534","kind":"step","stage":"suites, last context/tests/seoul_fingerprint.luau 73.2s, slot wait 4.2s","n":298,"total":302}
 {"id":"run_suites:8652","writer":"run_suites","seq":8652,"t":"2026-11-14T07:33:56.144Z","task":"suites:60681-1794641534","kind":"step","stage":"suites, last club/tests/rave_bus.sh 100.9s, slot wait 0.0s","n":299,"total":302}
 {"id":"run_suites:8653","writer":"run_suites","seq":8653,"t":"2026-11-14T07:34:04.847Z","task":"suites:60681-1794641534","kind":"step","stage":"suites, last club/tests/show/flash_cap.luau 106.3s, slot wait 0.0s","n":300,"total":302}
+{"id":"run_suites:8654","writer":"run_suites","seq":8654,"t":"2026-11-14T07:34:27.777Z","task":"suites:60681-1794641534","kind":"step","stage":"suites, last context/tests/seoul_patch.luau 105.2s, slot wait 3.9s","n":301,"total":302}
