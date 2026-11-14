@@ -11,13 +11,13 @@
 --   MixBeat.check(track)                    -- nil when the track can be read, else the reason it can't (fewer than 2 beats)
 --   MixBeat.beats(track)                    -- the beat knots' song seconds
 --   MixBeat.bpmOf(track)                    -- 60 x (knots - 1) / (last knot - first knot): the track's own tempo
---   MixBeat.beatNumberAt(track, songTime)   -- the fractional beat number at the time (firstBeat at the first knot), extended past
+--   MixBeat.beatNumberAt(grid, songTime)    -- (a Track or a Grid) the fractional beat number at the time (firstBeat at the first knot), extended past
 --                                              either end at the end interval's pace
 --   MixBeat.beatIndexAt(track, songTime)    -- the whole beat number the time is in
 --   MixBeat.phaseAt(track, songTime)        -- 0..1 of the way to the next beat
 --   MixBeat.phraseStarts(track, unit)       -- the song seconds of every unit-beat phrase line inside the knots, on the analysis's
 --                                              phrase grid (the first listed phrase fixes the offset)
---   MixBeat.phrasePosition(track, songTime, unit) -- beats since the last phrase line of that unit, 0 up to unit
+--   MixBeat.phrasePosition(grid, songTime, unit) -- (a Track or a Grid) beats since the last phrase line of that unit, 0 up to unit
 --   MixBeat.curvesAt(track, songTime)       -- { rms, bass, mid, high } from the 0.25 s curves, interpolated, 0 where absent
 -- Types: Curve, Track, Grid, Curves. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_beat.luau.
 
@@ -75,7 +75,7 @@ local function knotAtOrBefore(beats: { number }, songTime: number): number
 	return lo
 end
 
-function MixBeat.beatNumberAt(track: Track, songTime: number): number
+function MixBeat.beatNumberAt(track: Grid, songTime: number): number
 	local beats = track.beats
 	local count = #beats
 	local i = knotAtOrBefore(beats, songTime)
@@ -93,7 +93,7 @@ function MixBeat.phaseAt(track: Track, songTime: number): number
 end
 
 -- The beat number a unit-beat phrase line falls on, mod unit.
-local function phraseOffset(track: Track, unit: number): number
+local function phraseOffset(track: Grid, unit: number): number
 	local first = track.phrases[1]
 	if first == nil then
 		first = track.firstBeat
@@ -101,7 +101,7 @@ local function phraseOffset(track: Track, unit: number): number
 	return first % unit
 end
 
-function MixBeat.phrasePosition(track: Track, songTime: number, unit: number): number
+function MixBeat.phrasePosition(track: Grid, songTime: number, unit: number): number
 	return (MixBeat.beatNumberAt(track, songTime) - phraseOffset(track, unit)) % unit
 end
 
