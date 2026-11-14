@@ -1507,3 +1507,7 @@ waveforms with a phase meter)".
        TimePosition runs 95 ms ahead of the listener clock. Play (2) runs one like-for-like check of cue time against
        the live sound onset, with the same rule as the offline pick, before any cue or clock change. If it confirms a
        cue offset, the fix goes to the user for next session.
+     - *uifix follow-ups (recommended option, session b9):* the jump arrows' input follows the same `jumpBlocked`
+       predicate as their look (`MixPanelAccess`: one predicate serves both). The LOAD header and note sit on one row
+       as the States board draws them. For deck B's EMPTY over a loaded track, Play (2) reads the console around a LOAD
+       onto B while A is on air before any further fix.
