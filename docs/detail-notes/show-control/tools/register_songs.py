@@ -40,6 +40,7 @@ TOOL = "docs/detail-notes/show-control/tools/register_songs.py"
 RECV = os.path.join(REPO, "docs", "detail-notes", "eclipse-cues", "tools", "recv.py")
 ANALYSIS = os.path.join(HERE, "track_analysis.py")
 LOGS = os.path.join(REPO, "docs", "detail-notes", "eclipse-cues", "bands")  # the committed band logs
+HALL_LOGS = os.path.join(REPO, "docs", "detail-notes", "eclipse-cues", "hall-bands")  # the hall's committed band logs
 DONE_FILE = "ALL-DONE.txt"  # log_tracks.client.luau's DONE_FILE
 LOG_SUFFIX = ".csv"  # log_tracks.client.luau's FILE_SUFFIX
 GROUP_SIZE = 3  # log_tracks.client.luau's GROUP_SIZE, for the printed group count
@@ -112,7 +113,8 @@ def main() -> None:
     kept = keep_logs(scratch, read_summary(os.path.join(scratch, DONE_FILE)))
     print("kept %d logs in %s: %s" % (len(kept), os.path.relpath(LOGS, REPO), " ".join(kept) or "none"),
           flush=True)
-    subprocess.run([sys.executable, "-I", ANALYSIS, LOGS], check=True, cwd=REPO)
+    subprocess.run(["cargo", "run", "-q", "--release", "--manifest-path", "tools/rs/Cargo.toml", "-p", "trackanalysis",
+                    "--", LOGS, HALL_LOGS], check=True, cwd=REPO)
     print("then check, from the repo root:\n    " + "\n    ".join(CHECKS))
     print("DONE")
 
