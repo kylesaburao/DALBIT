@@ -176,3 +176,7 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
 65. **The touch flight column on every screen** (the reviewer measured it 42 px left of the board at 667 x 375 and
     92 px left at 1024 x 768): "Match the board everywhere (Rec)". The column is placed by the board's rule on every
     screen, which replaces item 63's 5 px RUN-edge acceptance.
+66. **Key cap padding:** "Keep 8 px (Rec)". Key caps keep the house grid's 8 px side padding (`Kit.DisplayGrid`
+    KeyPaddingX). The SPACE cap is 4 px wider than drawn, and the components note says 8.
+67. **The touch column at 844 x 390:** "Accept 11 px (Rec)". It lines up with the house right-edge rail, 11 px right of
+    the board, which drew the rail one margin further in from the notch.
