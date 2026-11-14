@@ -619,6 +619,41 @@ test(
 	end
 )
 
+-- heardWithin: one hit over Audible at HIT_AT in a quiet curve, read at the curve's own hop (the analysis's spacing and half of it)
+local HIT_AT = MixConfig.Judge.HoldSeconds * 2
+test(
+	"heardWithin counts a press between hits whose last hit is inside Judge.HoldSeconds, and not one after HoldSeconds of quiet (a PAUSE between two hits of a sparse section lost its grace)",
+	function()
+		local audible, hold = MixConfig.Silence.Audible, MixConfig.Judge.HoldSeconds
+		for _, hop in { KNOT, KNOT / 2 } do
+			local track = trackOf()
+			local hitKnot = math.floor(HIT_AT / hop + 0.5) + 1
+			local values: { number } = {}
+			for i = 1, math.floor((HIT_AT + hold * 2) / hop) + 1 do
+				values[i] = if i == hitKnot then audible * 2 else audible / 2
+			end
+			track.curves.rms = { hop = hop, start = 0, values = values }
+			local info: MixJudge.TrackInfo = { analysis = track, duration = HIT_AT + hold * 2 }
+			local state = MixState.empty()
+			state.channels[Deck.A], state.crossfader = OPEN_STRIP, 0
+			local function pressAt(songTime: number): (boolean, number)
+				local d = deckState()
+				d.track, d.anchor, d.pos = "t1", CENTRE, songTime
+				state.decks[Deck.A] = d
+				return MixJudge.heardWithin(Deck.A, state, info, CENTRE, hold),
+					MixJudge.levelsAt(Deck.A, state, info, CENTRE).level
+			end
+			local between, level = pressAt(HIT_AT + hold / 2 + hop / 2)
+			expect(level < audible, "the press between hits is not quiet at its instant (hop " .. hop .. ")")
+			expect(between, "a hit inside HoldSeconds before the press was not heard (hop " .. hop .. ")")
+			local after, quiet = pressAt(HIT_AT + hold + hop)
+			expect(quiet < audible, "the press after the quiet is not quiet at its instant (hop " .. hop .. ")")
+			expect(not after, "a hit HoldSeconds or more before the press was heard (hop " .. hop .. ")")
+			expect((pressAt(HIT_AT)), "a press on the hit itself was not heard (hop " .. hop .. ")")
+		end
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
