@@ -16,8 +16,9 @@
 -- on in place of the rotation: behind the pilot's facing on a level heading eased toward it
 -- (Kit.SkyCar.ChaseView.HeadingEase), at the player's zoom and pitch, clamped above the hull's box as its most lean
 -- lifts it and behind its rear bound (SkyCarCameraMath.chase over the car's bounding box read at chase), looking at
--- the house camera's focus; the undo step puts back the house camera's own CFrame. Zoomed in to the seat view the rotation applies as for any rider, so
--- the seat view leans with the car (level under REDUCE MOTION). Passengers never chase (item 40).
+-- the house camera's focus; the undo step puts back the house camera's own CFrame. Zoomed in to the seat view the
+-- rotation applies as for any rider, so the seat view leans with the car (level under REDUCE MOTION). Passengers never
+-- chase (item 40).
 -- On leaving the seat the last rotation comes off once and its heading is laid back on (SkyCarCameraMath.level), so the
 -- horizon levels and the view keeps facing where it faced; a chase view stays as it is (level, facing the car's way)
 -- and the house camera carries on from it. The house camera then holds the camera alone.
