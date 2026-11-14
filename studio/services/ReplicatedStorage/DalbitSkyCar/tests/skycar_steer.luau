@@ -1,11 +1,12 @@
 --!strict
 -- Offline tests for a fleet car steering round a player's car (ReplicatedStorage.DalbitSkyCar.SkyCarSteer; brief 69
--- item 17), with the real Kit.SkyCar. They catch: a car that does not pass a player's car in its way by SteerRound.PassClear,
--- or steers for one out of reach, behind it or far above; one that flips sides mid-pass, dives under SteerRound.PassFloor or
--- goes past SteerRound.PassMost; one that stays off its route once the way is clear; an offset or its speed that jumps when an
--- ease replaces another (a jolt for the riders); an ease from an earlier flight applied to this one; a retarget for a
--- change under SteerRound.EaseSettle, or a return to the route held back by it; and, over a whole flight steered as the server
--- does it, any offset in the lift, the descent or at touchdown. Kit comes in as source text with the stubs' host
+-- item 17), with the real Kit.SkyCar. They catch: a car that does not pass a player's car in its way by
+-- SteerRound.PassClear, or steers for one out of reach, behind it or far above; a pass that clears one car into
+-- another; one that flips sides mid-pass, dives under SteerRound.PassFloor or goes past SteerRound.PassMost; one that
+-- stays off its route once the way is clear; an offset or its speed that jumps when an ease replaces another (a jolt
+-- for the riders); an ease from an earlier flight applied to this one; a retarget for a change under
+-- SteerRound.EaseSettle, or a return to the route held back by it; and, over a whole flight steered as the server does
+-- it, any offset in the lift, the descent or at touchdown. Kit comes in as source text with the stubs' host
 -- (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_steer.luau \
 --       kit studio/npc/tests/kit.luau
@@ -108,6 +109,17 @@ test("the side held is kept, a dive under Floor goes over, Most caps it", functi
 	-- two cars stacked: the pass is capped at Most
 	t = SkyCarSteer.target(samples, COUNT, { other(30, 500 + S.PassClear - 1, 0), other(30, 499, 0) }, 1, C)
 	check(t <= S.PassMost + EPS, "capped at Most")
+end)
+
+test("a pass clears every car in the way, not just the one on the route", function()
+	local samples = route(0, 500, CRUISE, 10)
+	-- one just below the route, one above where passing over the first would meet it
+	local cars = { other(30, 495, 0), other(30, 500 + S.PassClear + 5, 0) }
+	local t = SkyCarSteer.target(samples, COUNT, cars, 0, C)
+	for i, o in cars do
+		check(math.abs(500 + t - o.y) >= S.PassClear - EPS, "car " .. i .. " passed by " .. math.abs(500 + t - o.y))
+	end
+	check(math.abs(t) <= S.PassMost + EPS, "within Most")
 end)
 
 -- ---------------------------------------------------------------- the ease
