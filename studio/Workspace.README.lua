@@ -3149,7 +3149,7 @@ does not build them, so the Building snapshot is unchanged.
         keeps on the beat (DanceTempo.heard, steerHeard) in place of
         ClubDance's lock. A pair's move starts on its first loop at or after
         Kit.ClubLife.PairTurn (the turn to face each other), its time
-        held that long. DanceBounce reads the venue through VenueHeard.
+        held that long.
         Crowd moments: on a peak (the drop signal's peak flag),
         in the event always, else at Kit.ClubLife.MomentChance, every free
         clubber and MomentShare of the other free dancers play the track
