@@ -165,7 +165,10 @@ test("the chase camera is above the hull's box and behind it for any zoom, pitch
 							)
 						end
 						assert(z > hull.length, string.format("not behind the hull: zoom %g pitch %d", zoom, deg))
-						assert(z >= 2 * hull.length + cfg.BehindHull - EPS, "closer than the half-length and BehindHull behind it")
+						assert(
+							z >= 2 * hull.length + cfg.BehindHull - EPS,
+							"closer than the half-length and BehindHull behind it"
+						)
 					end
 				end
 			end
