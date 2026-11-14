@@ -160,7 +160,7 @@ local MODULE = "SkyCarMotion"
 local ATTR, PART, CLASS, STATE = SkyCarNames.Attr, SkyCarNames.Part, SkyCarNames.Class, SkyCarNames.State
 local JOINT = SkyCarNames.Joint
 local OCCUPANT = "Occupant" -- the Seat property followed
-local GUI, LABEL = "SurfaceGui", "TextLabel" -- the plate's classes (SkyCarNames.Class names neither)
+local GUI, LABEL = SkyCarNames.Class.SurfaceGui, SkyCarNames.Class.TextLabel -- the plate's classes
 local OWNER, PLATE, TAIL = SkyCarPilotNames.Attr.Owner, SkyCarPilotNames.Attr.Plate, SkyCarPilotNames.Attr.Tail
 local TAIL_DEFAULT = SkyCarNames.thrusterEnd(#PART.Cruise) -- the tail end before the server writes one
 -- the car states that fly a path
