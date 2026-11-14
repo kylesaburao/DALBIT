@@ -151,3 +151,7 @@ sky-car-69-boards 510f35110):
 55. **The boards are accepted** (the user, 2026-11-13: "Accept (Rec)"). The redrawn canvas
     https://claude.ai/artifact/JBj3aoGzidRSQi7Jsh549s, boards at sky-car-69-boards 78423e104, is the spec for the
     flight screens (`docs/ops/rules.md` "Building in the place": an accepted design artifact is the spec).
+58. **The goals' display** (mb2's question): "Toast only for now (Rec)". Completing FIRST FLIGHT, LAND ON A ROOFTOP or
+    CARRY FIVE FRIENDS shows a +25 MOON toast, as a FIRST NIGHT step does, and adds no GOALS tab rows. Each pays
+    `GoalsConfig.Points.Step`, and the sky car server reports each one through `ProfileApi.bump` on three new additive
+    `Kit.Profile.Counters` stats.
