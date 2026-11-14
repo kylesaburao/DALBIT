@@ -18,7 +18,11 @@
 -- points. While the A/B knob Kit.Streets.MannersOff is true on the NPCs' stats folder, every street walk walks as
 -- before brief 24 (StreetState.walkOpts). In rain (StreetUmbrellas) each piece's walking speed is StreetUmbrellas'
 -- pace, and a walker at the end of a piece of its walk (not at or across a crossing) sometimes stops to watch the
--- playing busker (StreetPerformers' watch), facing it.
+-- playing busker (StreetPerformers' watch), facing it. A low sky car's order (Walker.dodge, the Streets script's
+-- StreetDodge pass) is obeyed wherever the body is, walking, waiting at a curb or watching: it steps to the order's
+-- point, stands there while the order stands and Kit.Streets.SkyCarDodge.Pause more, then walks the halted piece again
+-- from where it stands (a curb waiter faces across again). Sky-car (brief 69) maintains the order's handling until the
+-- streets have an owner.
 --
 --   StreetWalk.new(st) -> Walk     -- the walk for the Streets script's state st (StreetState), which owns the object
 --     .body(wk, gen)               -- walk wk's body along its route until it is gone (st.alive false, wk.gen past
@@ -50,6 +54,7 @@ type Holder = StreetState.Holder
 export type Walk = { body: (wk: Walker, gen: number) -> () }
 
 local S = Kit.Streets
+local DODGE = S.SkyCarDodge
 local walkOpts = StreetState.walkOpts
 -- a piece's kept-path key in a lane: its place in the leg's stops, this, then the lane's index
 local LANE_KEY_SEP = N.Key.LaneSep
@@ -84,6 +89,37 @@ local function laneOn(wk: Walker, leg: StreetRoute.Leg): (number, number?)
 		return lane.off, lane.i
 	end
 	return 0, nil
+end
+
+-- obey a low sky car's order (wk.dodge, set by the Streets script's StreetDodge pass) if there is one: step to its
+-- point with a plain MoveTo (a short step, its room checked when it was ordered), stand there while the order stands
+-- (following its point as the car moves on), then stand DODGE.Pause seconds more unless a new order comes; true when it
+-- stepped aside
+local function stepAside(wk: Walker, npc: Npc, live: () -> boolean): boolean
+	local going = wk.dodge
+	if going == nil then
+		return false
+	end
+	faceDone(npc)
+	npc.humanoid:MoveTo(going)
+	while live() do
+		local order = wk.dodge
+		if order == nil then
+			break
+		end
+		if (order - going).Magnitude > S.Reach then
+			going = order
+			npc.humanoid:MoveTo(order)
+		end
+		NpcBody.animate(npc)
+		task.wait(S.Tick)
+	end
+	local done = os.clock() + DODGE.Pause
+	while live() and wk.dodge == nil and os.clock() < done do
+		NpcBody.animate(npc)
+		task.wait(S.Tick)
+	end
+	return true
 end
 
 function StreetWalk.new(st: StreetState.State): Walk
@@ -153,6 +189,10 @@ function StreetWalk.new(st: StreetState.State): Walk
 		local function live(): boolean
 			return st.alive and wk.gen == gen and npc.model.Parent ~= nil
 		end
+		-- live with no sky car's order standing: a walk or a watch stops for one (stepAside)
+		local function onWay(): boolean
+			return live() and wk.dodge == nil
+		end
 		while live() do
 			local w = wk.w
 			local leg = route.legs[w.leg]
@@ -162,11 +202,15 @@ function StreetWalk.new(st: StreetState.State): Walk
 				local _, holds = laneOn(wk, leg)
 				local kept = wk.lane
 				local lane = if holds ~= nil and kept ~= nil then kept else takeLane(wk, gen, leg)
-				face(npc, worldOf(StreetRoute.shift(leg, leg.b, lane.off)))
+				local across = worldOf(StreetRoute.shift(leg, leg.b, lane.off))
+				face(npc, across)
 				while
 					live()
 					and StreetSignal.waitFor(SIGNALS, S.WalkPhase, workspace:GetServerTimeNow(), leg.len, SPEED) > 0
 				do
+					if stepAside(wk, npc, live) then
+						face(npc, across)
+					end
 					NpcBody.animate(npc)
 					task.wait(S.Tick)
 				end
@@ -198,38 +242,48 @@ function StreetWalk.new(st: StreetState.State): Walk
 					key = k .. LANE_KEY_SEP .. lane.i
 				end
 				local goal = worldOf(endAt)
-				local here = npc.root.Position
-				local points: any = nil
-				if
-					fromStart
-					and Vector3.new(here.X - start.X, 0, here.Z - start.Z).Magnitude <= cfg.WaypointSpacing
-				then
-					points = StreetRoute.kept(pieces, w, key, function()
-						return NpcWalk.waypoints(cfg, start, goal)
-					end)
-				end
 				-- a piece in a crossing's lane, or to its spot at a curb, walks without manners (NpcWalk.walkTo's opts): the
 				-- lanes are the street's own keep-right (StreetRoute.lanes, the right-hand halves), and a curb spot is exact
 				local exact = laneIndex ~= nil or not through
-				local carries = wk.carries
-				if carries ~= nil then
-					-- a pedestrian in rain (a handed-over guest keeps its own pace)
-					npc.humanoid.WalkSpeed = umbrellas:pace(SPEED, carries)
-				end
-				local ok, arrived, why = pcall(
-					NpcWalk.walkTo,
-					npc,
-					goal,
-					if through then cfg.WaypointLookahead else S.Reach,
-					through,
-					points,
-					live,
-					StreetRoute.direct(leg, cfg),
-					walkOpts(not exact)
-				)
-				if not ok then
-					arrived, why = false, tostring(arrived)
-				end
+				local points: any, ok: boolean, arrived: any, why: any = nil, false, false, nil
+				-- the piece is walked again from where the body stands after each time a sky car's order halts it
+				local halted = false
+				repeat
+					local here = npc.root.Position
+					points = nil
+					if
+						fromStart
+						and Vector3.new(here.X - start.X, 0, here.Z - start.Z).Magnitude <= cfg.WaypointSpacing
+					then
+						points = StreetRoute.kept(pieces, w, key, function()
+							return NpcWalk.waypoints(cfg, start, goal)
+						end)
+					end
+					local carries = wk.carries
+					if carries ~= nil then
+						-- a pedestrian in rain (a handed-over guest keeps its own pace)
+						npc.humanoid.WalkSpeed = umbrellas:pace(SPEED, carries)
+					end
+					ok, arrived, why = pcall(
+						NpcWalk.walkTo,
+						npc,
+						goal,
+						if through then cfg.WaypointLookahead else S.Reach,
+						through,
+						points,
+						onWay,
+						StreetRoute.direct(leg, cfg),
+						walkOpts(not exact)
+					)
+					if not ok then
+						arrived, why = false, tostring(arrived)
+					end
+					-- halted while the body lives: only a sky car's order halts a walk then
+					halted = not arrived and why == N.Why.Halted and live()
+					if halted then
+						stepAside(wk, npc, live)
+					end
+				until not halted
 				if not live() then
 					-- the body was dropped (streamed out) or removed: its walk halts at once (keep is live), and only a walk
 					-- that gave up before the drop warns, telling where
@@ -283,7 +337,7 @@ function StreetWalk.new(st: StreetState.State): Walk
 				end
 				w.s = d
 				if through and laneIndex == nil and not leg.crossing and live() then
-					watchBusker(npc, live)
+					watchBusker(npc, onWay)
 				end
 			end
 			if live() then

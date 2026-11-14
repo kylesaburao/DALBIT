@@ -13046,6 +13046,24 @@ Kit.Streets = {
 -- studs between the lanes across a crossing (StreetRoute.lanes): a standing body's width, so bodies waiting at one curb
 -- stand side by side
 Kit.Streets.LaneStep = Kit.Npc.StandRoom
+-- a street body stepping aside from a sky car that comes low over its way (brief 69 item 15; StreetDodge holds the rule
+-- and its Config type). The cars are Workspace[Kit.SkyCar.Names.CarFolder]'s; a car's footprint radius is read from its
+-- built model, so no car size is copied here. Sky-car maintains these until the streets have an owner.
+Kit.Streets.SkyCarDodge = {
+	Low = 24, -- studs: a car's Root (its soles) this far over a body's feet, at most, is low over it (about two storeys)
+	-- studs: a car's Root this far under a body's feet, at most: a car settling on the road beside a raised footway still
+	-- counts, one on a level well below (a road under a deck) does not
+	Below = 4,
+	-- studs a body steps clear of a car's footprint: its own standing room and the path agent's radius
+	Clear = Kit.Npc.StandRoom + Kit.Npc.AgentRadius,
+	-- seconds ahead a moving car's footprint is projected: four of the street's ticks (Kit.Streets.Tick, the scan's
+	-- period), so a car is seen coming several scans before it arrives, at any speed
+	Lead = 4 * Kit.Streets.Tick,
+	-- studs a second: a car slower than this is still (parked, landed or hovering), an obstacle the walk paths round
+	-- rather than one to step aside from
+	MoveMin = 1,
+	Pause = 1.5, -- seconds a body stands aside after the car has passed, before it walks on
+}
 -- where the house's leaving guests are released when the street floor's lift hall stands off the site (Kit.ARRIVAL.Gust:
 -- the G elevator hall on Kit.GroundHall): walked out of its core door to this plate point on the hall's frame, at its
 -- finished floor's level, and removed there, counted out (StreetRoute.hallRelease, Streets). The middle of

@@ -62,6 +62,7 @@ StreetNames.Inst = table.freeze({
 
 StreetNames.Class = table.freeze({
 	ModuleScript = "ModuleScript",
+	Model = "Model", -- a sky car in Workspace[Kit.SkyCar.Names.CarFolder] (StreetDodge's cars)
 })
 
 StreetNames.Group = table.freeze({

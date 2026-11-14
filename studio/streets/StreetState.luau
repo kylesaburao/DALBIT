@@ -89,6 +89,9 @@ export type Walker = {
 	lane: Lane?,
 	carries: boolean?, -- a pedestrian's umbrella in rain (StreetRain.carries); nil for a handed-over guest
 	out: { Vector3 }?, -- a handed-over guest's step out of its lift car (StreetGuests.stepOut), until walked
+	-- a low sky car's order to step aside (StreetDodge): the point to stand at, set every Tick by StreetDodgePass while
+	-- a car threatens the body and nil once none does; StreetWalk obeys it
+	dodge: Vector3?,
 }
 -- a shopkeeper (or a street-life post, with its own work and the rule for when it may gain a body): its look, spot and
 -- facing point (plan { x, y, z }) and its stream state
