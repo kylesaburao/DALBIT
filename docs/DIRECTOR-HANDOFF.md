@@ -23,6 +23,14 @@ not built). The plate and end lamps turn waits. The user saved MOONLIGHT after b
 - **NPC listener-clock answers:** in `docs/detail-notes/npc-listener-clock/questions.md` "The user's answers" (brief 61
   item 242). The scope is every NPC in the game, with each player seeing beat-timed motion on their own client.
 
+## Session dir2 (2026-11-14, live)
+
+Serves up: MOONLIGHT 34872 (auto-pull on), TestPlace2 34873 (4966944ca), TestPlace 34874 (6c6aa18ad); the user
+connected all three. Release (brief 69 item 71): "Release all three (Recommended)"; "No end time (Recommended)".
+Builders (this session): **sky-car** (TestPlace2; items 68 edge, 70 speed, 64 plate and lamps turn, one MOONLIGHT Play),
+**npc-clock** (TestPlace; brief 61 item 242; new area file `docs/builders/npc-clock.md`; sends a plan first),
+**b6** (offline; numerics digest ignores comment-only edits). Model rule: builder.md f64387bdc.
+
 ## Handoff to dir2 (2026-11-14, about 9:20; the user: "Handoff director to dir2 and shut your own serves down")
 
 Director b10 has stopped. Its Rojo serves and the auto-pull are stopped (`places.sh stop`). dir2 runs
