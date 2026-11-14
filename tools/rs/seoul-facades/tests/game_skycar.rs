@@ -11,7 +11,10 @@
 //!   `Kit.SkyCar.PadLightTag` with its bay, its pad's role and its pad's number; on MOONLIGHT's bay the stand's and the
 //!   bar's staff posts and the desk site; and one stand box a bay, tagged `Kit.Updraft.StandTag`, its extent the one
 //!   agreed with the updraft's owner.
-//! - **The bar's tablet place:** on the counter top, its seats the three stools, each named.
+//! - **The bar's tablet place:** on the counter top, its seats the three stools' Seats, each named.
+//! - **The bar's stools:** each leather top collides and is no Seat; its Seat is an invisible upright box in it,
+//!   `Kit.Detail.SEAT_T` thick with its top on the leather's top, the leather's diameter square, looking at the
+//!   counter (the opposite of the tablet place's side), so a sitter sits upright facing the counter.
 //! - **The signs:** each text on its plate.
 //!
 //! Run: `CARGO_BUILD_JOBS=2 cargo test -p seoul-facades --test game_skycar` from tools/rs.
@@ -21,17 +24,21 @@ mod game_park_support;
 mod ground_support;
 mod support;
 
+use geom::Vec3;
 use ground_support::{built, repo};
 use kit::Kit;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::AttrValue;
 use seoul_facades::game::junction::Switch;
+use seoul_facades::game::park::seats::SEAT_FINISH;
 use seoul_facades::game::skycar::frame::Bay;
 use seoul_facades::game::skycar::marks::BAR_STOOLS;
-use seoul_facades::game::skycar::table::{Shape, table};
+use seoul_facades::game::skycar::parts::finish_key;
+use seoul_facades::game::skycar::table::{Finish, Shape, group, table};
 use seoul_facades::game::skycar::values::Values;
 use seoul_facades::game::skycar::{BaysInputs, BaysOut, bays};
 use seoul_facades::lower::Coplanar;
+use seoul_facades::lower::solid::Solid;
 
 /// The page's rings: 22 a pad (the touchdown ring, the number ring, 16 light bezels and four set-down rings), one more
 /// on each Arrival pad, and the bar's three stools' foot rings.
@@ -187,11 +194,66 @@ fn each_bay_is_its_page_part_for_part_with_its_runtime_names() {
             assert_eq!(seats, BAR_STOOLS);
             for (row, name) in &tablet.seats {
                 let r = &out.out.rows[&bar][*row];
-                assert!(r.flags.seat && r.name == Some(*name), "a stool's top is a named Seat");
+                assert!(r.flags.seat && r.name == Some(*name), "a stool's Seat is a named Seat");
             }
+            stools_face_the_counter(&out, bar, &tablet);
         } else {
             assert!(out.tablet.is_none());
         }
     }
     assert_eq!(rings, RINGS, "every ring one ring row with its bore");
+}
+
+/// The bar's stools on MOONLIGHT's bay (module doc): the leather tops are no Seats and unnamed, and each named Seat is
+/// the invisible upright box the leather top's place and size say, looking at the counter.
+fn stools_face_the_counter(
+    out: &BaysOut,
+    bar: seoul_facades::names::ElementId,
+    tablet: &seoul_facades::game::skycar::marks::Tablet,
+) {
+    let t = table().unwrap();
+    let place = built(Bay::Moonlight.tower()).place;
+    let map = |a: Vec3| Bay::Moonlight.vector(&place, a.to_array());
+    let rows = &out.out.rows[&bar];
+    let leather_key = finish_key(Finish::CognacLeather).unwrap();
+    let leather = rows.iter().filter(|r| r.part.finish == leather_key);
+    assert!(leather.clone().count() == BAR_STOOLS.len());
+    assert!(
+        leather
+            .clone()
+            .all(|r| !r.flags.seat && r.flags.collide && r.name.is_none())
+    );
+    assert_eq!(rows.iter().filter(|r| r.flags.seat).count(), BAR_STOOLS.len());
+    let tops = t
+        .moonlight
+        .parts
+        .iter()
+        .filter(|p| p.group == group::BAR && p.finish == Finish::CognacLeather);
+    let look = map(Vec3::X);
+    assert!((look + tablet.out).length() < CLOSE, "a sitter looks at the counter");
+    let seat_t = values().seat_t;
+    for ((row, _), p) in tablet.seats.iter().zip(tops) {
+        let Shape::Cyl { c, d, len, .. } = p.shape else {
+            panic!("a stool's leather top is a cylinder");
+        };
+        let want = Solid {
+            shape: seoul_core::rows::Shape::Box,
+            centre: Bay::Moonlight.point(&place, [c[0], c[1] + len / 2.0 - seat_t / 2.0, c[2]]),
+            axes: [map(Vec3::Z), look, map(Vec3::Y)],
+            size: [d, d, seat_t],
+        };
+        let got = &rows[*row].part;
+        assert_eq!(got.finish.to_string(), SEAT_FINISH, "a stool's Seat is invisible");
+        assert!(
+            (got.centre - want.centre).length() < CLOSE,
+            "a stool's Seat's top on the leather's"
+        );
+        assert!((got.size - Vec3::new(d, d, seat_t)).length() < CLOSE);
+        let angles = want.angles();
+        assert!(
+            (0..3).all(|k| (got.angles[k] - angles[k]).abs() < CLOSE),
+            "a stool's Seat stands upright looking at the counter: {:?} against {angles:?}",
+            got.angles
+        );
+    }
 }

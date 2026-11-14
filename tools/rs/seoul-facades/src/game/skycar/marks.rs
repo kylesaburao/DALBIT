@@ -10,11 +10,15 @@
 //!   role and its pad's number ([`LightMark`]); the page's lamps each its group's light ([`lamp_kind`]);
 //! - **the stand boxes**: each deck's walking top inside its guard, an invisible part tagged as the updraft's standing
 //!   ground (`proposals.md` (c)), its top the deck's top, its inner edge on the guard or the lobby front it adjoins;
+//! - **the bar's stools' Seats**: one in each leather top, an invisible upright box Seat (the park's Seat flags and
+//!   finish), `Kit.Detail.SEAT_T` thick with its top on the leather's top, the leather's diameter square, its front
+//!   (its `v`, the sitter's look) toward the counter;
 //! - **the bar's tablet place** ([`Tablet`]): on the counter's top at the page's tablet, looking across the counter
-//!   at the stools, its seats the three stools' leather tops, each named from [`BAR_STOOLS`];
+//!   at the stools, its seats the three stools' Seats, each named from [`BAR_STOOLS`];
 //! - **the signs**: each of the page's texts on its plate, in the house's label font, lit as a plate.
 //!
-//! Markers and stand boxes are invisible, so they are not placed by layer: nothing can be seen to fight them.
+//! Markers, stand boxes and the stools' Seats are invisible, so they are not placed by layer: nothing can be seen to
+//! fight them.
 
 use geom::Milli;
 use seoul_core::rows::AttrValue;

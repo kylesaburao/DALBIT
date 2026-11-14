@@ -14,8 +14,9 @@
 //! ([`super::keep`]): the slab parted into the pieces either side, none entering it.
 //!
 //! **Flags** (the builder's, which the page does not draw): a ring, a pad light, a lamp, a light line and a paving joint
-//! are decor; everything else collides. A flat cushion (lower than it is wide and deep) and a stool's leather top are
-//! Seats. Lamps and lights cast no shadow.
+//! are decor; everything else collides. A flat cushion (lower than it is wide and deep) is a Seat; a stool's leather
+//! top collides as a part, its Seat an invisible box in it (`super::marks`), since a Cylinder stood upright turns its
+//! up sideways. Lamps and lights cast no shadow.
 //!
 //! **Layers** (`game::layers`, ranked by [`RANKING`]): five, by finish, the thinnest nearest a shared plane, so the
 //! page's fine proud and inset pieces keep their depth and no step is more than a few sets: the joints, light lines and
@@ -153,7 +154,7 @@ fn flags(p: &Part) -> RowFlags {
         DECOR_DARK
     } else if matches!(p.shape, Shape::Ring { .. }) || p.finish == Finish::TowerJoint {
         DECOR
-    } else if p.finish == Finish::CognacLeather || (p.finish == Finish::OatmealLinen && flat) {
+    } else if p.finish == Finish::OatmealLinen && flat {
         SEAT
     } else {
         WALK_FLAGS

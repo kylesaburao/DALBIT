@@ -10,7 +10,8 @@
 //!   (`Kit.Food.Kitchen.Bar.Role`), the two LifeSkyCar matches its posts by;
 //! - **the desk site:** on the stand's tablet, tagged `Kit.Party.Desks.Tag` with its key `Kit.Party.Desks.SkyCar`;
 //! - **the bar's tablet place:** `Kit.SkyCar.Bar`'s place, key and name, its MENU title;
-//! - **the stand boxes:** each deck's walking top, tagged `Kit.Updraft.StandTag`.
+//! - **the stand boxes:** each deck's walking top, tagged `Kit.Updraft.StandTag`;
+//! - **the bar stools' Seats:** each `Kit.Detail.SEAT_T` thick.
 //!
 //! [`Values::read`] reads them with the fingerprint of every entry read, so the bays' elements rebuild when one
 //! changes.
@@ -81,6 +82,8 @@ pub struct Values {
     pub stand_tag: String,
     /// `Kit.Npc.AisleGap`: how far behind the stand its host stands.
     pub aisle_gap: f64,
+    /// `Kit.Detail.SEAT_T`: a bar stool's Seat's thickness.
+    pub seat_t: f64,
 }
 
 /// Paths into Kit.
@@ -103,6 +106,7 @@ const BAR_KEY: [&str; 3] = ["SkyCar", "Bar", "Key"];
 const BAR_TITLE: [&str; 3] = ["SkyCar", "Bar", "Name"];
 const STAND_TAG: [&str; 2] = ["Updraft", "StandTag"];
 const AISLE_GAP: [&str; 2] = ["Npc", "AisleGap"];
+const SEAT_T: [&str; 2] = ["Detail", "SEAT_T"];
 /// Paths into SkyCarNames.
 const BAY_NAME_ATTR: [&str; 2] = ["Attr", "BayName"];
 const PAD_ATTR: [&str; 2] = ["Attr", "Pad"];
@@ -160,8 +164,10 @@ impl Values {
             bar_place,
             stand_tag: k.text(&STAND_TAG)?,
             aisle_gap: kit.number(&AISLE_GAP)?,
+            seat_t: kit.number(&SEAT_T)?,
         };
         k.print = k.print.fingerprint(&kit.fingerprint(&AISLE_GAP)?);
+        k.print = k.print.fingerprint(&kit.fingerprint(&SEAT_T)?);
         let mut n = Reader {
             module: &names,
             print: k.print,
