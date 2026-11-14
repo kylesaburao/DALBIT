@@ -18789,6 +18789,72 @@ do
 		Piloted = table.freeze({
 			Mass = 600,
 		}),
+		-- the player-flown cars' screens (brief 69; the boards docs/ui-spec/player-sky-car/ at sky-car-69-boards 78423e104):
+		-- the pilot HUD, the MOON menu's VIP tab, the staff panel's SKY CARS section and the indoor marker. Words are upper
+		-- case (Kit.Display's text); runtime only, no Build or context constructor reads it
+		Screen = table.freeze({
+			-- metres in one stud, the project's scale: the readouts' M and M/S
+			MetersPerStud = Kit.ClubLife.Show.MetersPerStud,
+			Words = table.freeze({
+				Title = "SKY CAR",
+				-- the pilot HUD's state word, one at a time; BOOST is also the touch button's
+				Hover = "HOVER",
+				Climb = "CLIMB",
+				Descend = "DESCEND",
+				Cruise = "CRUISE",
+				Boost = "BOOST",
+				Up = "UP",
+				Down = "DOWN",
+				Speed = "SPEED",
+				Height = "HEIGHT",
+				SpeedFormat = "%d M/S",
+				HeightFormat = "%d M",
+				Lock = "LOCK",
+				Locked = "LOCKED",
+				Exit = "EXIT",
+				TooHigh = "TOO HIGH", -- EXIT pressed up high (item 53)
+				TurnBack = "TURN BACK", -- at a limit (item 28)
+				-- the VIP tab
+				Tab = "VIP",
+				Summon = "SUMMON SKY CAR",
+				SendAway = "SEND AWAY",
+				GetVip = "GET VIP",
+				VipOnly = "VIP ONLY",
+				CarSentAway = "CAR SENT AWAY",
+				-- the staff panel's SKY CARS section
+				SkyCars = "SKY CARS",
+				OutFormat = "%d OUT",
+				RidersFormat = "%d / %d", -- riders aboard of the car's seats
+				SendAwayAsk = "SEND AWAY?",
+				No = "NO",
+				Yes = "YES",
+				Sent = "SENT",
+				NoCarsOut = "NO CARS OUT",
+				SendFailed = "SEND FAILED",
+				-- the indoor marker's label: the car's distance in metres
+				MarkerFormat = "SKY CAR %d M",
+			}),
+			-- a refused verb's result words, keyed as SkyCarPilotNames.Reason (the glue's Failed reply)
+			Failed = table.freeze({
+				NoAccess = "VIP ONLY",
+				Cooldown = "WAIT",
+				NoSpot = "NO OPEN SPOT",
+				Busy = "CAR BUSY",
+				NotYours = "NOT YOURS",
+				NoCar = "NO CAR",
+				TooHigh = "TOO HIGH",
+				Moving = "CAR MOVING",
+				Full = "CAR FULL",
+				Locked = "SEATS LOCKED",
+			}),
+			TooHighHold = 2, -- seconds the TOO HIGH toast shows (Parts section 6)
+			ResultHold = 3, -- seconds a result Notice (CAR SENT AWAY, a refusal) and a staff row's SENT hold
+			-- the touch layout's control sizes, px at Kit.Display.ReferenceHeight (Parts section 1)
+			ColumnWidth = 29 * Kit.Display.Unit, -- UP, DOWN and BOOST
+			PairWidth = 22 * Kit.Display.Unit, -- LOCK and EXIT, top right
+			-- the staff rows' name column (the boards' Staff 1: wide for the longest Roblox name)
+			NameColumn = 49 * Kit.Display.Unit,
+		}),
 		-- the player-flown cars' rules (brief 69; SkyCarPilotRules and SkyCarPilots take this table as their Config).
 		-- Runtime only: no Build or context constructor reads it
 		Pilot = table.freeze({

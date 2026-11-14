@@ -303,7 +303,7 @@ function SkyCarPilot.step(pilot: Pilot, dt: number)
 	velocity.MaxForce = root.AssemblyMass * (workspace.Gravity + pilot.cfg.Flight.ForceAccel)
 	pilot.heading += out.yawRate * dt
 	align.CFrame = CFrame.Angles(0, pilot.heading, 0) * CFrame.Angles(out.pitch, 0, out.roll)
-	SkyCarPilotState.publish(out)
+	SkyCarPilotState.publish(out, pilot.stick)
 	if out.flew then
 		SkyCarPilotState.flew()
 	end

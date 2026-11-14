@@ -3,7 +3,7 @@
 -- an EXIT up high that reaches the exit action or misses the TOO HIGH flash, an EXIT low that doesn't reach it; a
 -- LOCK that misses its action; onChanged firing on every frame's fraction of a stud or missing a flag or whole-stud
 -- change; a release that leaves a touch button held or piloting on; a disconnect that keeps listening; and the edges
--- that miss their listeners. Test data only, no Kit. Run from the repo root:
+-- that miss their listeners; a held UP, DOWN or BOOST that the readout misses or keeps after release. Test data only, no Kit. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_pilot_state.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local SkyCarFlightNames = require("../SkyCarFlightNames")
@@ -41,6 +41,9 @@ SkyCarPilotState.wire({
 	end,
 })
 
+-- no climb or boost held
+local IDLE: SkyCarPilotState.Held = { up = false, down = false, boost = false }
+
 local function fields(speed: number, height: number, low: boolean): SkyCarPilotState.Fields
 	return { speed = speed, height = height, limit = false, low = low, stopped = false }
 end
@@ -50,14 +53,14 @@ test("EXIT up high flashes TOO HIGH and never exits; low it exits", function()
 	local stop = SkyCarPilotState.onTooHigh(function()
 		high += 1
 	end)
-	SkyCarPilotState.publish(fields(0, 50, false))
+	SkyCarPilotState.publish(fields(0, 50, false), IDLE)
 	SkyCarPilotState.exit()
 	check(high == 1 and exits == 0, "up high: " .. high .. " flashes, " .. exits .. " exits")
-	SkyCarPilotState.publish(fields(0, 1, true))
+	SkyCarPilotState.publish(fields(0, 1, true), IDLE)
 	SkyCarPilotState.exit()
 	check(high == 1 and exits == 1, "low: " .. high .. " flashes, " .. exits .. " exits")
 	stop()
-	SkyCarPilotState.publish(fields(0, 50, false))
+	SkyCarPilotState.publish(fields(0, 50, false), IDLE)
 	SkyCarPilotState.exit()
 	check(high == 1, "a disconnected listener still hears")
 end)
@@ -68,19 +71,35 @@ test("LOCK reaches its action", function()
 end)
 
 test("onChanged fires on whole studs and flags, not on fractions", function()
-	SkyCarPilotState.publish(fields(10.2, 20.2, false))
+	SkyCarPilotState.publish(fields(10.2, 20.2, false), IDLE)
 	local n = 0
 	local stop = SkyCarPilotState.onChanged(function()
 		n += 1
 	end)
-	SkyCarPilotState.publish(fields(10.7, 20.9, false))
+	SkyCarPilotState.publish(fields(10.7, 20.9, false), IDLE)
 	check(n == 0, "fired on a fraction")
-	SkyCarPilotState.publish(fields(11.1, 20.9, false))
+	SkyCarPilotState.publish(fields(11.1, 20.9, false), IDLE)
 	check(n == 1, "missed a whole stud of speed")
-	SkyCarPilotState.publish(fields(11.1, 20.9, true))
+	SkyCarPilotState.publish(fields(11.1, 20.9, true), IDLE)
 	check(n == 2, "missed a flag")
 	SkyCarPilotState.setLocked(true)
 	check(n == 3 and SkyCarPilotState.readout.locked, "missed the lock")
+	stop()
+end)
+
+test("the readout carries the held UP, DOWN and BOOST and onChanged fires on each (the HUD's state word)", function()
+	SkyCarPilotState.publish(fields(0, 50, false), IDLE)
+	local n = 0
+	local stop = SkyCarPilotState.onChanged(function()
+		n += 1
+	end)
+	SkyCarPilotState.publish(fields(0, 50, false), { up = true, down = false, boost = false })
+	check(n == 1 and SkyCarPilotState.readout.up and not SkyCarPilotState.readout.down, "missed UP held")
+	SkyCarPilotState.publish(fields(0, 50, false), { up = true, down = false, boost = true })
+	check(n == 2 and SkyCarPilotState.readout.boost, "missed BOOST held")
+	SkyCarPilotState.release()
+	local r = SkyCarPilotState.readout
+	check(n == 3 and not (r.up or r.down or r.boost), "release left a held flag on")
 	stop()
 end)
 

@@ -11,7 +11,8 @@
 -- Pure Luau, no Roblox API.
 --   SkyCarPilotState.readout: Readout   piloting, speed (studs/s), height (studs to the surface below, item 46), limit
 --                                       (TURN BACK, item 28), low (EXIT allowed, item 18), stopped (item 13), locked
---                                       (item 13's LOCK); read only
+--                                       (item 13's LOCK), up, down and boost (the pilot's UP, DOWN and BOOST held, by
+--                                       key, trigger or touch button: the HUD's state word); read only
 --   SkyCarPilotState.onChanged(fn) -> () -> ()   fn() when piloting, a flag, or the whole studs of speed or height
 --                                       change; returns its disconnect
 --   SkyCarPilotState.press(button, down)   a touch button (SkyCarFlightNames.Button) held or let go
@@ -22,7 +23,8 @@
 --   SkyCarPilotState.wire(actions)      { lock: () -> (), exit: () -> () }; until wired a press warns and does nothing
 --   SkyCarPilotState.setLocked(on)      the seats' lock as the rules hold it
 --   SkyCarPilotState.onTooHigh(fn), .onFlew(fn), .onTouchdown(fn(roof))   -> disconnect
---   SkyCarPilotState.publish(fields)    the owner's frame: piloting and the flight's readout fields; fires onChanged
+--   SkyCarPilotState.publish(fields, held)   the owner's frame: piloting, the flight's readout fields and the held UP,
+--                                       DOWN and BOOST; fires onChanged
 --   SkyCarPilotState.flew(), .touchdown(roof)   the owner's edges
 --   SkyCarPilotState.release()          the owner's end of piloting: every held button let go, piloting off
 -- Types: Readout, Actions, Fields.
@@ -40,7 +42,12 @@ export type Readout = {
 	low: boolean,
 	stopped: boolean,
 	locked: boolean,
+	up: boolean,
+	down: boolean,
+	boost: boolean,
 }
+-- the pilot's held climb and boost inputs (SkyCarFlight.Input's)
+export type Held = { up: boolean, down: boolean, boost: boolean }
 export type Actions = { lock: () -> (), exit: () -> () }
 export type Fields = { speed: number, height: number, limit: boolean, low: boolean, stopped: boolean }
 
@@ -54,6 +61,9 @@ local readout: Readout = {
 	low = false,
 	stopped = true,
 	locked = false,
+	up = false,
+	down = false,
+	boost = false,
 }
 local buttons: { [Button]: boolean } = {}
 local actions: Actions? = nil
@@ -134,7 +144,7 @@ function SkyCarPilotState.exit()
 	a.exit()
 end
 
-local function set(piloting: boolean, f: Fields?)
+local function set(piloting: boolean, f: Fields?, held: Held?)
 	local r = readout
 	local was = r.piloting ~= piloting
 	r.piloting = piloting
@@ -146,6 +156,13 @@ local function set(piloting: boolean, f: Fields?)
 			or r.low ~= f.low
 			or r.stopped ~= f.stopped
 		r.speed, r.height, r.limit, r.low, r.stopped = f.speed, f.height, f.limit, f.low, f.stopped
+	end
+	if held ~= nil then
+		was = was or r.up ~= held.up or r.down ~= held.down or r.boost ~= held.boost
+		r.up, r.down, r.boost = held.up, held.down, held.boost
+	elseif not piloting then
+		was = was or r.up or r.down or r.boost
+		r.up, r.down, r.boost = false, false, false
 	end
 	if was then
 		fire(changed)
@@ -159,8 +176,8 @@ function SkyCarPilotState.setLocked(on: boolean)
 	end
 end
 
-function SkyCarPilotState.publish(f: Fields)
-	set(true, f)
+function SkyCarPilotState.publish(f: Fields, held: Held)
+	set(true, f, held)
 end
 
 function SkyCarPilotState.flew()
@@ -175,7 +192,7 @@ end
 
 function SkyCarPilotState.release()
 	table.clear(buttons)
-	set(false, nil)
+	set(false, nil, nil)
 end
 
 return table.freeze(SkyCarPilotState)
