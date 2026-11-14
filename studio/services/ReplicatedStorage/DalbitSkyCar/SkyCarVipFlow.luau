@@ -236,6 +236,7 @@ function SkyCarVipFlow.show(flow: Flow, now: number): Show
 	if flow.phase == Phase.Refused then
 		return {
 			plate = plate,
+			held = flow.plate ~= nil,
 			first = notice(flow.refusal, true),
 			second = button(words.Summon, Role.Primary, Look.Rest, Press.Summon),
 		}

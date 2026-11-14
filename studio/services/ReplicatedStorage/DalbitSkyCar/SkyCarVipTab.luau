@@ -186,11 +186,8 @@ function SkyCarVipTab.new(deps: Deps): Tab
 			[Children] = headerParts,
 		}) :: Frame
 		-- a held plate (VIP, STAFF) in full Led with its ring; VIP ONLY at the rest strength with no ring (Menu 1 to 9)
-		local tag = HudChips.tag(
-			header,
-			show.plate,
-			if show.held then { role = HudText.Role.Primary } else { ring = false }
-		)
+		local tag =
+			HudChips.tag(header, show.plate, if show.held then { role = HudText.Role.Primary } else { ring = false })
 		tag.root.Name = NAME.Tag
 		tag.root.AnchorPoint = Vector2.new(1, 0.5)
 		tag.root.Position = UDim2.fromScale(1, 0.5)

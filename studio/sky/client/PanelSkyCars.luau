@@ -18,6 +18,7 @@
 -- folder.
 local GuiService = game:GetService("GuiService")
 
+local HudNames = require("../DalbitPlayer/HudNames")
 local N = require("./SkyNames")
 local PanelControls = require("./PanelControls")
 local PanelUi = require("./PanelUi")
@@ -75,7 +76,7 @@ local function placeChip(
 	text: string,
 	box: SkyCarRowLayout.Rect,
 	onPress: () -> (),
-	role: string?
+	role: HudNames.ButtonRole?
 ): PanelUi.Chip
 	local chip = ui.hudChips.chip(parent, {
 		text = text,

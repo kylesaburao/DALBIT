@@ -57,7 +57,9 @@ local function row(scope: Scope, name: string, gap: number, parts: { Instance })
 			Padding = UDim.new(0, gap),
 		}),
 	}
-	table.move(parts, 1, #parts, #list + 1, list)
+	for _, part in parts do
+		table.insert(list, part)
+	end
 	return scope:New("Frame")({
 		Name = name,
 		BackgroundTransparency = CLEAR,
@@ -110,7 +112,9 @@ local function Pill(scope: Scope, props: Props): Frame
 		}),
 		scope:New("UIPadding")({ PaddingLeft = UDim.new(0, section), PaddingRight = UDim.new(0, section) }),
 	}
-	table.move(parts, 1, #parts, #children + 1, children)
+	for _, part in parts do
+		table.insert(children, part)
+	end
 	local pill = scope:New("Frame")({
 		Name = NAME.Pill,
 		BorderSizePixel = 0,

@@ -345,18 +345,21 @@ local function boardPhone(w: number, h: number): Case
 	return { name = m.name, screen = screen, m = m, safe = safe }
 end
 
-test("the boards' 844 x 390 phone: the pill and the pair on the top row, the column's rows where the board draws them", function()
-	local c = boardPhone(844, 390)
-	local t = placement(c, BOARD_DISCS)
-	check(not t.joined, "the pair joined the column")
-	-- the board's screen px less the insets (47 across, 44 down): pill (63, 60), pair 597, UP 221, DOWN 273, BOOST 325
-	near(t.pill.x, 63 - c.safe.left, "pill x")
-	near(t.pill.y, 60 - c.safe.top, "pill y")
-	near(t.boost.y, 325 - c.safe.top, "BOOST y")
-	near(t.down.y, 273 - c.safe.top, "DOWN y")
-	near(t.up.y, 221 - c.safe.top, "UP y")
-	near(t.exit.x + t.exit.w, 781 - c.safe.left, "EXIT's right edge: ScreenMargin in from the safe area's right")
-end)
+test(
+	"the boards' 844 x 390 phone: the pill and the pair on the top row, the column's rows where the board draws them",
+	function()
+		local c = boardPhone(844, 390)
+		local t = placement(c, BOARD_DISCS)
+		check(not t.joined, "the pair joined the column")
+		-- the board's screen px less the insets (47 across, 44 down): pill (63, 60), pair 597, UP 221, DOWN 273, BOOST 325
+		near(t.pill.x, 63 - c.safe.left, "pill x")
+		near(t.pill.y, 60 - c.safe.top, "pill y")
+		near(t.boost.y, 325 - c.safe.top, "BOOST y")
+		near(t.down.y, 273 - c.safe.top, "DOWN y")
+		near(t.up.y, 221 - c.safe.top, "UP y")
+		near(t.exit.x + t.exit.w, 781 - c.safe.left, "EXIT's right edge: ScreenMargin in from the safe area's right")
+	end
+)
 
 -- the column's span across in screen px (Parts section 2): 561 to 677 at 844 x 390, 806.3 to
 -- 930.1 at 1024 x 768 (a touch tablet, no insets), each RowGap (scaled) off the right menu column (the 667 x 375 frame's
@@ -389,7 +392,8 @@ test("the boards' 667 x 375 phone joins LOCK and EXIT to the column, with the bo
 	check(t.joined, "the pair stayed on the top row (insets)")
 	check(t.lock.y < t.exit.y and t.exit.y < t.up.y, "LOCK over EXIT over UP")
 	local bare = boardPhone(667, 375)
-	local m: ScreenMatrix.Screen = { name = "667x375 bare", w = 667, h = 375, touch = true, phone = true, notch = false }
+	local m: ScreenMatrix.Screen =
+		{ name = "667x375 bare", w = 667, h = 375, touch = true, phone = true, notch = false }
 	local safe = ScreenMatrix.insets(m, D, Kit.MoonPanel.TopbarReference)
 	bare = {
 		name = m.name,
