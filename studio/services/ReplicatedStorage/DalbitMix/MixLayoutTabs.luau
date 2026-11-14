@@ -158,7 +158,9 @@ local function addCluster(ctx: Ctx, id: string, x: number, y: number, w: number,
 	cx += hotW
 	table.insert(edges, cx)
 	cx += p.Gap
-	addJog(ctx, id, cx, mid(p.Jog), p.Jog)
+	-- never taller than the cluster, so it keeps TargetSpacing from the pinned row under it
+	local jog = math.min(p.Jog, h)
+	addJog(ctx, id, cx + (p.Jog - jog) / 2, mid(jog), jog)
 	cx += p.Jog
 	table.insert(edges, cx)
 	cx += p.Gap
