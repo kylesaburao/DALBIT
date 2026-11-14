@@ -15,6 +15,8 @@ local KeyedRandom = require("../client/Show/KeyedRandom")
 local SoundNames = require("../../sound/client/SoundNames")
 local Transport = require("../../sound/client/Transport")
 local VenueDance = require("../VenueDance")
+local NpcAnimNames = require("../../npc/NpcAnimNames")
+local NpcAnimPlace = require("../../npc/NpcAnimPlace")
 
 local CL = Kit.ClubLife
 local ID = "testvenue"
@@ -23,6 +25,8 @@ local TRACK = "TestTrack" -- a key of the tests' own: on no list unless a test's
 local BPM = 128 -- the tests' own tempo
 local HARD_BPM = 150
 local LAG = 0.25 -- the tests' own ClubDance.lag
+local SERVER_NOW = 1763112345.5 -- the clients' play's server clock: a server time's magnitude
+local SHOT_ID = 4242 -- the clients' play's drop move's animation id
 local SHARE_SAMPLES = 3000 -- arrivals drawn for the clubbers' share
 local SHARE_TOLERANCE = 0.03
 local CLOSE = 1e-9
@@ -120,7 +124,7 @@ local function newNpc(name: string): any
 end
 
 -- a venue's dancing on a real controller. h.roll is every rng draw's unit value; h.gap each MoveChange gap's seconds
-local function harness(hard: { string }?): any
+local function harness(hard: { string }?, clientAnim: boolean?): any
 	local h: any = {
 		now = 0,
 		key = TRACK,
@@ -317,7 +321,30 @@ local function harness(hard: { string }?): any
 		aim = function(x: number, y: number, z: number): any
 			return { x, y, z }
 		end,
+		anim = if clientAnim == true
+			then {
+				on = function(): boolean
+					return true
+				end,
+				clock = NpcAnimNames.Clock,
+				priority = NpcAnimNames.Priority.Action,
+				shotPriority = NpcAnimNames.Priority.Action2,
+				serverNow = function(): number
+					return SERVER_NOW
+				end,
+				id = function(): number?
+					return SHOT_ID
+				end,
+			}
+			else nil,
+		shot = function(npc: any, rec: any)
+			table.insert(h.shots, { npc = npc, rec = rec })
+		end,
+		stopShot = function(npc: any)
+			table.insert(h.stopped, npc)
+		end,
 	})
+	h.shots, h.stopped = {}, {}
 	return h
 end
 
@@ -755,6 +782,46 @@ test("a DJ's drop move calls onPlay as it starts, after the lag, and not when a 
 	dj.walks += 1
 	h.delays[2].fn()
 	eq(said, 2, "the walk cancels it")
+end)
+
+test("clients' play: a DJ's drop move is a Shot record on the song at once, onPlay stamped, a walk stops it", function()
+	local h = harness(nil, true)
+	local dj = enlisted(h, "Dj", CL.DjLoops[1])
+	local move = CL.B2B.DropMove
+	local shot = newTrack(move)
+	shot.Looped = false
+	local stamps: { number } = {}
+	h.dance.music(function(callback: any): () -> ()
+		h.tickFn = callback
+		return function() end
+	end)
+	table.insert(h.dance.onDrop, function()
+		h.dance.dropMove(dj, shot, move, function(at: number?)
+			table.insert(stamps, at :: number)
+		end)
+	end)
+	-- to come: published now, on the song from the drop's time plus the lag
+	h.seconds = 20
+	table.insert(h.events, { kind = "peak", time = 20 })
+	h.tickFn(0)
+	eq(#h.shots, 1, "published at once")
+	local rec = h.shots[1].rec
+	eq(rec.clock, NpcAnimNames.Clock.Music, "clock")
+	eq(rec.looped, false, "a one-shot")
+	eq(rec.id, SHOT_ID, "id")
+	eq(rec.priority, NpcAnimNames.Priority.Action2, "priority")
+	eq(NpcAnimPlace.begins(rec), 20 + LAG, "starts at the drop plus the lag")
+	eq(shot.plays, 0, "the server played the move")
+	eq(#stamps, 0, "onPlay before the move starts")
+	h.delays[1].fn()
+	eq(stamps[1], SERVER_NOW + LAG, "onPlay stamped with the server time it starts")
+	-- a walk before it starts stops it
+	table.insert(h.events, { kind = "peak", time = 20 })
+	h.tickFn(0)
+	dj.walks += 1
+	h.delays[2].fn()
+	eq(#stamps, 1, "the walk cancels its line")
+	eq(h.stopped[1], dj, "the walk stops the move")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -15,6 +15,19 @@
 local kitSrc, stubsHostSrc, stageSrc, bodySrc, danceSrc, venueDanceSrc, speechSrc, spotsSrc = ...
 local partSrcs = { select(9, ...) }
 -- VenueStage's parts, each required by the ones after it
+-- ClubAnim with the clients' play off (the server-played path these tests drive): its switch and a controller's hooks
+local CLUB_ANIM_OFF = table.freeze({
+	on = function(): boolean
+		return false
+	end,
+	anim = function(): any
+		return {
+			on = function(): boolean
+				return false
+			end,
+		}
+	end,
+})
 local STAGE_PARTS = table.freeze({
 	"VenueStageParts",
 	"VenueStageDjActs",
@@ -42,6 +55,7 @@ local ClubWarn = require("../client/ClubWarn")
 local DanceBeats = require("../client/DanceBeats")
 local DanceCrowd = require("../DanceCrowd")
 local DanceStint = require("../DanceStint")
+local DanceRecord = require("../DanceRecord")
 local DanceTempo = require("../client/DanceTempo")
 local DjRoster = require("../DjRoster")
 local DjSwapRoute = require("../DjSwapRoute")
@@ -597,6 +611,7 @@ local function start(opts: any?): any
 		["./DanceCrowd"] = DanceCrowd,
 		["./ClubStick"] = { HANDS = {} },
 		["./ClubLifeNames"] = ClubLifeNames,
+		["./ClubAnim"] = CLUB_ANIM_OFF,
 	})
 	local danceView = table.clone(Dance)
 	function danceView.start(options: any): any
@@ -785,6 +800,8 @@ local function start(opts: any?): any
 		["./DanceCrowd"] = DanceCrowd,
 		["./DanceStint"] = DanceStint,
 		["./ClubCrowdThrow"] = ClubCrowdThrow,
+		["./DanceRecord"] = DanceRecord,
+		["./ClubAnim"] = CLUB_ANIM_OFF,
 	})
 	local Spots = load(spotsSrc, "ClubLifeSpots", {
 		["./ClubLifeDeps"] = deps,
@@ -815,6 +832,7 @@ local function start(opts: any?): any
 		},
 		["./VenueDance"] = VenueDance,
 		["./VenueFloor"] = VenueFloor,
+		["./ClubAnim"] = CLUB_ANIM_OFF,
 		-- the stadium's door pass (its own test is stadiumdoors.luau): here every walk runs unheld
 		["./StadiumDoorPass"] = {
 			new = function(): any
