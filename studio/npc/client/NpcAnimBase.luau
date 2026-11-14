@@ -38,11 +38,12 @@ export type Base = {
 	deps: Deps,
 	name: string?, -- the playing base track's name and the track
 	track: AnimationTrack?,
-	loaded: { [number]: AnimationTrack | false }, -- by animation id; false when it did not load
+	loaded: { [number]: AnimationTrack }, -- by animation id
+	failed: { [number]: boolean }, -- the ids that did not load
 }
 
 function NpcAnimBase.new(deps: Deps): Base
-	return { deps = deps, name = nil, track = nil, loaded = {} }
+	return { deps = deps, name = nil, track = nil, loaded = {}, failed = {} }
 end
 
 -- the track for name (the walk: walkId's loop, else the default walk); nil with no id or a failed load
@@ -52,13 +53,17 @@ local function trackFor(base: Base, name: string, walkId: number?): AnimationTra
 	if id == nil or id == 0 then
 		return nil
 	end
-	local known = base.loaded[id]
-	if known == nil then
-		local track = deps.load(id, name)
-		known = if track ~= nil then track else false
-		base.loaded[id] = known
+	local known: AnimationTrack? = base.loaded[id]
+	if known ~= nil or base.failed[id] then
+		return known
 	end
-	return if known ~= false then known else nil
+	local track = deps.load(id, name)
+	if track ~= nil then
+		base.loaded[id] = track
+	else
+		base.failed[id] = true
+	end
+	return track
 end
 
 function NpcAnimBase.step(
