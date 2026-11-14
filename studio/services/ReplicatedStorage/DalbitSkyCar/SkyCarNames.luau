@@ -460,6 +460,8 @@ local SkyCarNames = table.freeze({
 		Folder = "Folder",
 		Weld = "Weld",
 		Motor6D = "Motor6D",
+		SurfaceGui = "SurfaceGui",
+		TextLabel = "TextLabel",
 	}),
 	Sound = table.freeze({
 		Thrust = "Thrust",
