@@ -3,12 +3,13 @@
 -- (ReplicatedStorage.DalbitGoals.View, GoalsNames.Remote) into one GoalsStore, registers the GOALS tab with the MOON panel
 -- (MoonGoalsTab.install), and shows the FIRST NIGHT pill: a small black-glass pill ("FIRST NIGHT 2/6: EAT A MEAL") with a
 -- HIDE chip in one row, its top TopStack's (the Goals slot, under the ON SHIFT pill), centred or in the strip left of an
--- open edge panel other than the hall DJ panel (GoalsPillRules.centreX), hidden once FIRST NIGHT is finished or hidden (the
+-- open edge panel other than the hall DJ panel and clear of the lift slot's strip (GoalsPillRules.centreX), hidden once FIRST NIGHT is finished or hidden (the
 -- payload's pill is empty), and with the rest of the stack while the hall DJ panel is open (TopStack); a passing message (the
 -- staff's banner, a MOON toast) never hides or moves it. HIDE and a tab's SWAP go to
 -- the goals server's Request remote (GoalsNames.Action).
 -- Connections: every one is held in `connections` and ended when the HUD's GUI is destroyed (it never resets).
--- Values: Kit.MoonPanel (the Moon Configuration beside this script) and Kit.Display (HudLook, the shared Kit); names: GoalsNames.
+-- Values: Kit.MoonPanel (the Moon Configuration beside this script), Kit.Display (HudLook, the shared Kit) and Kit.Lifts.Hud
+-- (the lift slot); names: GoalsNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.GoalsHud. Mirror of
 -- studio/player/client/GoalsHud.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -22,6 +23,7 @@ local GoalsStore = require("./GoalsStore")
 local HudChips = require("./HudChips")
 local HudLook = require("./HudLook")
 local HudViewport = require("./HudViewport")
+local LiftHudLayout = require("../DalbitLifts/LiftHudLayout")
 local HudNames = require("./HudNames")
 local MoonGoalsTab = require("./MoonGoalsTab")
 local PlayerNames = require("./PlayerNames")
@@ -109,6 +111,13 @@ local PLACE: GoalsPillRules.Place = {
 	ButtonGap = V.ButtonGap,
 }
 
+-- the lift HUD's and the sky car panel's slot (LiftHudLayout.panelSlot), which the pill stands clear of
+local STRIP: GoalsPillRules.Strip = {
+	Left = Kit.Lifts.Hud.Side == LiftHudLayout.Side.Left,
+	Width = Kit.Lifts.Hud.Width,
+	MinScale = Kit.Display.PanelMinScale,
+}
+
 -- the open edge panel's left edge in this GUI's px, nil while none is open (the toast's own clearance); the hall DJ panel
 -- (Kit.Display.EdgeDecks) hides the pill (TopStack), so the pill keeps its centred place for its return
 local function panelLeft(): number?
@@ -123,7 +132,7 @@ end
 local function place()
 	local s = SettingsRules.scale(HudViewport.height(V.ReferenceHeight), V)
 	scale.Scale = s
-	local x = GoalsPillRules.centreX(HudViewport.area(gui).X, row.AbsoluteSize.X, panelLeft(), s, PLACE)
+	local x = GoalsPillRules.centreX(HudViewport.area(gui).X, row.AbsoluteSize.X, panelLeft(), s, PLACE, STRIP)
 	row.Position = UDim2.new(0, x, row.Position.Y.Scale, row.Position.Y.Offset)
 end
 
