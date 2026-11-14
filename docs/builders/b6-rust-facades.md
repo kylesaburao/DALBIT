@@ -1,10 +1,25 @@
 # b6: the Rust tower facades (brief 64)
 
+## Brief 62 item 7, build isolation (2026-11-14, the third b6)
+- **(c) landed** (main b1ca5c8d2): skycar_pieces.json's `source` names `docs/detail-notes/68/bays/bays.js blob <oid>`;
+  `oracle/skycar_bays.js <bays.js> <out>` computes it, and `game_skycar_table` hashes the page on disk (`sha1` dev-dep).
+- **(b) landed** (main cb0feb202): checkset's `src/data.rs` maps each data or oracle file to the test programs that read
+  it (the one home of those names), and a data-only range tests only them; `towers --check` comes from which_suites'
+  `seoul_towers_check.sh`. `tools/rs/checkset/outside.txt` lists page sources outside tools/rs (bays.js); land.sh reads it
+  with git diff (no build) and skips a proved tree only when none changed. Open: 8 seoul-facades data files (park, site,
+  junction and hall pieces, heads, interface_rows, ceil.rle, spec.sha256) and the harness oracles still map to the
+  whole crate.
+- **(a) built, landing with the director** (b6-iso-pages, tip b8813779f on cb0feb202): Towers write 26 self-contained
+  pages from fixed group starts (`seoul-facades/src/page/groups.rs`), each with its own rows, Strings and Elements rows;
+  cross-page refs are links by element id; the section module's join rebases page-local refs on schema columns
+  (luaupage `rejoin.rs`, seoul-core `assemble/grouped.rs`; Site and Below unchanged). Proof: `towers --diff` against the
+  old format 0 changed of 2,737 elements; the luau dereferenced dump of the joined section and SeoulTowers.read/merge
+  identical to main's; 3 parts added to Gust detail.23.6.0 changed only SeoulPlanTowers4.luau. Adding a group start
+  renumbers the pages after it; a group past the 700 KB cap is a blocking error naming it.
+- **Worktrees:** scratchpad `b6/iso` (b6-iso-area), `b6/pages`, `b6/stamp`, `b6/scope` (the last two removable).
+
 ## Pause record (2026-11-13, form: pause, docs/PAUSE.md; the second b6 of the day)
-- **Queued for the next b6** (the director, 2026-11-13, from sky-car's item 93): the skycar oracle JSON and
-  `game_skycar_table` ACCEPTED name the bays page's commit sha, which every rebase changes. Stamp the page file's git
-  blob id instead, which a rebase leaves alone, and have the test compare it with the file on disk (BUILDER.md
-  "Generated data that names a commit's sha").
+- **Queued for the next b6** (done 2026-11-14, item 7 (c) above): the bays page's blob id in place of its commit sha.
 - **Area:** unchanged (below), plus the landing tooling this session: `tools/land.sh`, `tools/rs/whichsuites`' Kit rule
   and the seoul-facades test speed. b6 is the reviewer of record for others' diffs to seoul-facades, seoul-core's rows
   and SeoulRows/SeoulRowsRead (b5 isn't running), with item 7's single read alongside the checks.
