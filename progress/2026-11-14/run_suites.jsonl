@@ -2420,3 +2420,4 @@
 {"id":"run_suites:8863","writer":"run_suites","seq":8863,"t":"2026-11-14T07:42:06.068Z","task":"suites:790-1794642051","kind":"step","stage":"suites, last club/tests/stadium_render_fixtures.luau 72.7s, slot wait 0.1s","n":99,"total":103}
 {"id":"run_suites:8864","writer":"run_suites","seq":8864,"t":"2026-11-14T07:42:32.322Z","task":"suites:790-1794642051","kind":"step","stage":"suites, last club/tests/rave_room.sh 98.9s, slot wait 0.1s","n":100,"total":103}
 {"id":"run_suites:8865","writer":"run_suites","seq":8865,"t":"2026-11-14T07:42:47.635Z","task":"suites:790-1794642051","kind":"step","stage":"suites, last club/tests/rave_hook.sh 114.1s, slot wait 0.3s","n":101,"total":103}
+{"id":"run_suites:8866","writer":"run_suites","seq":8866,"t":"2026-11-14T07:44:54.936Z","task":"suites:790-1794642051","kind":"step","stage":"suites, last club/tests/show/flash_cap.luau 241.4s, slot wait 0.3s","n":102,"total":103}
