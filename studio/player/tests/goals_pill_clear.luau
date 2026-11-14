@@ -106,6 +106,48 @@ test("a wide screen keeps the pill centred; no strip keeps it centred", function
 	assert(GoalsPillRules.centreX(300, 200, nil, 1, PLACE, nil) == 150, "no strip: centred")
 end)
 
+-- a screen's GUI width, HUD scale and the DANCE-width panel's left edge (Kit.MoonPanel.PanelWidth at the right edge, as
+-- work_pills_clear); a desktop window has no side insets
+local function panelLeftOn(screenW: number, screenH: number, notch: boolean): (number, number, number)
+	local guiW = screenW - if notch then 2 * D.NotchSide else 0
+	local s = math.clamp(screenH / D.ReferenceHeight, D.MinScale, D.MaxScale)
+	return guiW, s, guiW - Kit.MoonPanel.PanelWidth * s
+end
+
+test("667x375 with the DANCE panel open the row hides; closed it shows clear of the lift strip", function()
+	local guiW, s, left = panelLeftOn(667, 375, false)
+	local w = widestRow() * s
+	assert(not GoalsPillRules.fits(guiW, w, left, s, PLACE, STRIP), "hidden beside the panel")
+	assert(GoalsPillRules.fits(guiW, w, nil, s, PLACE, STRIP), "shown with the panel closed")
+	local x = GoalsPillRules.centreX(guiW, w, nil, s, PLACE, STRIP)
+	assert(
+		x - w / 2 >= (D.ScreenMargin + LIFT.Width + D.ButtonGap) * math.max(D.PanelMinScale, s),
+		"clear of the strip"
+	)
+end)
+test("844x390 and 1115x658 with the panel open: shown exactly when the row fits the free strip", function()
+	local cases: { { name: string, w: number, h: number, notch: boolean } } = {
+		{ name = "844x390", w = 844, h = 390, notch = true },
+		{ name = "1115x658", w = 1115, h = 658, notch = false },
+	}
+	for _, case in cases do
+		local name = case.name
+		local guiW, s, left = panelLeftOn(case.w, case.h, case.notch)
+		local w = widestRow() * s
+		local free = left
+			- D.ButtonGap * s
+			- math.max(D.ScreenMargin * s, (D.ScreenMargin + LIFT.Width + D.ButtonGap) * math.max(D.PanelMinScale, s))
+		assert(
+			GoalsPillRules.fits(guiW, w, left, s, PLACE, STRIP) == (w <= free),
+			name .. ": the rule follows the free strip"
+		)
+		if GoalsPillRules.fits(guiW, w, left, s, PLACE, STRIP) then
+			local x = GoalsPillRules.centreX(guiW, w, left, s, PLACE, STRIP)
+			assert(x + w / 2 <= left - D.ButtonGap * s + 1e-6, name .. ": shown row clears the panel")
+		end
+	end
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("tests failed")
