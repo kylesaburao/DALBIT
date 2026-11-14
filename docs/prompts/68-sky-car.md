@@ -335,3 +335,5 @@ flight, because the server's per-part moves reach a client split across frames (
 94. **Idle cars touch down** (the user: "the sky cars are hovering in idle state. I expected them to be touch down
     when not operating"). A car that isn't flying or boarding rests on its pad on its four legs, with the legs down.
     It lifts off only to depart. This changes item 15's hover for a parked car.
+95. **The lobby bartender's greeting shows twice** (the user's capture: two stacked "What can I make you" bubbles; the
+    user: "Yes, fix it (Rec)"). One greeting per line. Diagnose why it doubles before fixing it.
