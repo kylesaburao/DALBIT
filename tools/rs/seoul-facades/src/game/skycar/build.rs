@@ -2,7 +2,7 @@
 //! (`super::parts`; the Sky Garden's gate stone filled level to the observation deck, `gate_filled`), cut round the
 //! keep-outs reserved first and asserted clear of them (`super::keep`), placed once by their layers against every row
 //! made before the package, standing on the deck (`game::layers::place_ranked`), then the markers, the stand box, the
-//! lights, the signs and the tablet place (`super::marks`).
+//! lights, the signs, the bar stools' Seats and the tablet place (`super::marks`).
 //!
 //! **Elements:** each of the page's groups is its own `Detail` element of the bay's tower (`names::DetailOwner::SkyCar`:
 //! `b` the bay's, `f` one past the group's place in the page's order, `t` the junction's), so one group's fingerprint
@@ -22,12 +22,12 @@ use super::marks::{BAR_STOOLS, LightMark, Mark, Marks, PAD_LIGHT, SIGN_FONT, SIG
 use super::parts::{self, Made, RANKING};
 use super::table::{self, Finish, HOME_PADS, Part, Shape, group};
 use super::values::Values;
-use crate::game::garden_fit::seat_finish;
+use crate::game::garden_fit::{SEAT, seat_finish};
 use crate::game::hall::lift::MARKER;
 use crate::game::junction::{ELEMENT_KIND, ELEMENT_T, Switch};
 use crate::game::layers::{self, Seat};
 use crate::game::park::{DECOR_DARK, ParkBox, park_boxes};
-use crate::game::{GameLight, GameOut, GameRow, GameSign};
+use crate::game::{GameLight, GameOut, GameRow, GameSign, RowFlags};
 use crate::lower::solid::Solid;
 use crate::lower::{Coplanar, PartRow, Placed, Placement};
 use crate::names::{Builder, DetailOwner, ElementId, Helper, detail_b};
@@ -49,6 +49,9 @@ pub const OFF_LATTICE: &str = "a bay's value is not a finite number on the latti
 pub const SKYCAR_SITE: u32 = 0;
 /// A marker's attachment: its tag (and name), its attributes and its offset from the marker's centre.
 type MarkAt = (String, Vec<(String, AttrValue)>, [Milli; 3]);
+/// The page's direction from the bar's stools to its counter: the counter stands at +x of them, so a stool's sitter
+/// looks along it and the bar's post and tablet place look back along its opposite.
+const TO_COUNTER: [f64; 3] = [1.0, 0.0, 0.0];
 
 /// What the package reads.
 #[derive(Clone, Copy)]
@@ -154,19 +157,48 @@ fn first(parts: &[Part], group: &str, finish: Finish) -> Result<(usize, [f64; 3]
         .ok_or(FacadeError::SkyCar(NO_HOST))
 }
 
-/// A marker (module doc of `super::marks`): an invisible cube standing on `foot` (the page), looking along `look`.
-fn marker(bay: Bay, place: &Placement, foot: [f64; 3], look: [f64; 3]) -> Solid {
+/// An upright box at `c` (the page) looking along the level `look`, its sizes across the look, along it and up: its `v`
+/// is the look, Roblox's LookVector, the way a Seat's sitter faces.
+fn facing(bay: Bay, place: &Placement, c: [f64; 3], size: [f64; 3], look: [f64; 3]) -> Solid {
     let l = Vec3::new(look[0], look[1], look[2]);
     let up = Vec3::Y;
     let u = l.cross(up);
-    let c = [foot[0], foot[1] + MARKER / 2.0, foot[2]];
     let map = |a: Vec3| bay.vector(place, a.to_array());
     Solid {
         shape: seoul_core::rows::Shape::Box,
         centre: bay.point(place, c),
         axes: [map(u), map(l), map(up)],
-        size: [MARKER; 3],
+        size,
     }
+}
+
+/// A marker (module doc of `super::marks`): an invisible cube standing on `foot` (the page), looking along `look`.
+fn marker(bay: Bay, place: &Placement, foot: [f64; 3], look: [f64; 3]) -> Solid {
+    let c = [foot[0], foot[1] + MARKER / 2.0, foot[2]];
+    facing(bay, place, c, [MARKER; 3], look)
+}
+
+/// A bar stool's Seat (module doc of `super::marks`): for the page's leather top `p`, an upright cushion with its axis
+/// up, an invisible box `seat_t` thick (`Kit.Detail.SEAT_T`) with its top on the top's, the top's diameter square,
+/// looking at the counter ([`TO_COUNTER`]).
+fn stool_seat(bay: Bay, place: &Placement, p: &Part, seat_t: f64) -> Result<Solid> {
+    let Shape::Cyl {
+        c,
+        d,
+        len,
+        axis: table::Axis::Y,
+    } = p.shape
+    else {
+        return Err(FacadeError::SkyCar(NO_HOST));
+    };
+    let top = c[1] + len / 2.0;
+    Ok(facing(
+        bay,
+        place,
+        [c[0], top - seat_t / 2.0, c[2]],
+        [d, d, seat_t],
+        TO_COUNTER,
+    ))
 }
 
 /// One bay's page, its deck's top (the page's y) and its names in `v`.
@@ -519,7 +551,7 @@ fn nearest_pad(pads: &[[f64; 2]], c: [f64; 3]) -> usize {
         .map_or(0, |(k, _)| k)
 }
 
-/// The markers, the stand box and the tablet place (module doc of `super::marks`).
+/// The markers, the stand box, the bar stools' Seats and the tablet place (module doc of `super::marks`).
 #[allow(clippy::too_many_arguments)]
 fn runtime_marks(
     out: &mut BaysOut,
@@ -541,25 +573,26 @@ fn runtime_marks(
         ]
     };
     let foot = [lattice(0.0)?, lattice(0.0)?, lattice(-MARKER / 2.0)?];
-    let put = |out: &mut BaysOut, id: ElementId, solid: Solid, mark: Option<MarkAt>| -> Result<usize> {
-        let rows = out.out.rows.entry(id).or_default();
-        let row = rows.len();
-        rows.push(GameRow {
-            part: PartRow::of_min(&solid, &invisible, src, i.coplanar.set)?,
-            flags: DECOR_DARK,
-            name: None,
-        });
-        if let Some((tag, attrs, offset)) = mark {
-            out.marks.entry(id).or_default().attachments.push(Mark {
-                row,
-                name: tag.clone(),
-                offset,
-                tags: vec![tag],
-                attrs,
+    let put =
+        |out: &mut BaysOut, id: ElementId, solid: Solid, flags: RowFlags, mark: Option<MarkAt>| -> Result<usize> {
+            let rows = out.out.rows.entry(id).or_default();
+            let row = rows.len();
+            rows.push(GameRow {
+                part: PartRow::of_min(&solid, &invisible, src, i.coplanar.set)?,
+                flags,
+                name: None,
             });
-        }
-        Ok(row)
-    };
+            if let Some((tag, attrs, offset)) = mark {
+                out.marks.entry(id).or_default().attachments.push(Mark {
+                    row,
+                    name: tag.clone(),
+                    offset,
+                    tags: vec![tag],
+                    attrs,
+                });
+            }
+            Ok(row)
+        };
     // The pads: two Home pads, then the Arrival pad, each looking out (+z).
     let pads = element_of(group::PADS)?;
     for (k, p) in page.opt.pads.iter().enumerate() {
@@ -567,7 +600,7 @@ fn runtime_marks(
         let mut attrs = bay_attrs(role);
         attrs.push((v.bay_name_attr.clone(), AttrValue::Str(names.name.clone())));
         let solid = marker(bay, i.place, [p[0], deck, p[1]], [0.0, 0.0, 1.0]);
-        put(out, pads, solid, Some((v.pad_tag.clone(), attrs, foot)))?;
+        put(out, pads, solid, DECOR_DARK, Some((v.pad_tag.clone(), attrs, foot)))?;
     }
     // MOONLIGHT's stand, its desk site and its post, and the bar's post and tablet place.
     if bay == Bay::Moonlight {
@@ -579,6 +612,7 @@ fn runtime_marks(
             out,
             stand,
             solid,
+            DECOR_DARK,
             Some((v.post_tag.clone(), bay_attrs(&v.stand_role), foot)),
         )?;
         let tablet = page
@@ -594,19 +628,36 @@ fn runtime_marks(
             [0.0, 0.0, 1.0],
         );
         let desk = vec![(v.desk_attr.clone(), AttrValue::Str(v.desk_key.clone()))];
-        put(out, stand, solid, Some((v.desk_tag.clone(), desk, [lattice(0.0)?; 3])))?;
+        put(
+            out,
+            stand,
+            solid,
+            DECOR_DARK,
+            Some((v.desk_tag.clone(), desk, [lattice(0.0)?; 3])),
+        )?;
         let bar = element_of(group::BAR)?;
         let (top, tc, ts) = first(&page.parts, group::BAR, Finish::BlackStone)?;
         let (_, gc, gs) = first(&page.parts, group::BAR, Finish::Glass)?;
         let post = [(tc[0] + ts[0] / 2.0 + gc[0] - gs[0] / 2.0) / 2.0, deck, tc[2]];
-        let solid = marker(bay, i.place, post, [-1.0, 0.0, 0.0]);
+        let solid = marker(bay, i.place, post, TO_COUNTER.map(|a| -a));
         put(
             out,
             bar,
             solid,
+            DECOR_DARK,
             Some((v.post_tag.clone(), bay_attrs(&v.bar_role), foot)),
         )?;
-        let tablet = bar_tablet(bay, i, page, row_of, top, tc, ts, v)?;
+        // The stools' Seats, one in each leather top, in the page's order.
+        let mut stools = Vec::new();
+        for p in page
+            .parts
+            .iter()
+            .filter(|p| p.group == group::BAR && p.finish == Finish::CognacLeather)
+        {
+            let solid = stool_seat(bay, i.place, p, v.seat_t)?;
+            stools.push(put(out, bar, solid, SEAT, None)?);
+        }
+        let tablet = bar_tablet(bay, i, page, row_of, top, tc, ts, v, stools)?;
         if let Some(rows) = out.out.rows.get_mut(&bar) {
             for (row, name) in &tablet.seats {
                 rows[*row].name = Some(name);
@@ -635,7 +686,7 @@ fn runtime_marks(
         axes: [Vec3::X, -Vec3::Z, Vec3::Y].map(|a| bay.vector(i.place, a.to_array())),
         size: [s[0], s[2], s[1]],
     };
-    let row = put(out, deck_id, solid, None)?;
+    let row = put(out, deck_id, solid, DECOR_DARK, None)?;
     out.marks
         .entry(deck_id)
         .or_default()
@@ -691,7 +742,8 @@ fn guard_inside(parts: &[Part]) -> Result<[f64; 3]> {
 }
 
 /// The bar's tablet place (module doc of `super::marks`): on the counter top (the page part `top`) at the page's
-/// tablet, its side toward the stools, its seats the stools' leather tops, each named.
+/// tablet, its side toward the stools, its seats the stools' Seats (`stools`, their rows in the bar's element), each
+/// named.
 #[allow(clippy::too_many_arguments)]
 fn bar_tablet(
     bay: Bay,
@@ -702,6 +754,7 @@ fn bar_tablet(
     tc: [f64; 3],
     ts: [f64; 3],
     v: &Values,
+    stools: Vec<usize>,
 ) -> Result<Tablet> {
     let tablet = page
         .parts
@@ -710,19 +763,12 @@ fn bar_tablet(
         .and_then(boxed)
         .ok_or(FacadeError::SkyCar(NO_HOST))?;
     let row = |k: usize| row_of[k].map(|(_, r)| r).ok_or(FacadeError::SkyCar(NO_HOST));
-    let stools: Vec<usize> = page
-        .parts
-        .iter()
-        .enumerate()
-        .filter(|(_, p)| p.group == group::BAR && p.finish == Finish::CognacLeather)
-        .map(|(k, _)| row(k))
-        .collect::<Result<_>>()?;
     if stools.len() != BAR_STOOLS.len() {
         return Err(FacadeError::SkyCar(NO_HOST));
     }
     Ok(Tablet {
         table: row(top)?,
-        out: bay.vector(i.place, [-1.0, 0.0, 0.0]),
+        out: bay.vector(i.place, TO_COUNTER.map(|a| -a)),
         inset: tablet.0[0] - (tc[0] - ts[0] / 2.0),
         place: v.bar_place.clone(),
         key: v.bar_key.clone(),
