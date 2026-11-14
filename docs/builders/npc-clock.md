@@ -95,19 +95,35 @@ branch, `DalbitWork/FrontJobs.luau` `nod`, and the `studio/streets` animate call
 - **C(d), stick and shout: done**, `npc-clock/stick` 4a0cd43a0 (5caad5415 shout, 364d6f585 throw). StaffSpeech.say/send
   and `ClubLifeSpeech.hype(venue, npc, action?, at?)` take a server-time stamp; HouseClient waits for ListenerClock.
 - **C(e), the outside reroutes: done**, `npc-clock/reroutes` 5d8e0cde7 (on slots 8431a9d3a).
-- **D, in progress:** an integration branch stacks slots, stick, reroutes, then club, then runner (the runner needs
-  club's VenueHeard); README lines (section 13 MOTION; section 14 SOUND: the clients' play behind ClientAnim,
-  PairTurn, DanceBounce on VenueHeard, DanceTempo.heard/steerHeard; the glowstick throw paragraph; the DalbitHouse
-  HostLine paragraph); the paused-song check (C(b) and C(c) disagree; the call is to match the legacy path, where the
-  loop keeps moving); confirm the runner keeps no reference to VenueHeard's refilled table across frames; eclipse_proofs.sh and
-  rave_golden.sh once on the tip; then, after b6's sha, the numerics steps above, land, the TestPlace move, size compare
-  and the main Play. Check whether the numerics generator loads NpcBody behind a fake env (it would need venuestage's
-  additions).
+- **D: landed.** `npc-clock/integ` landed e90ee2f7e (land.sh --director after the show data was cleared: generate
+  --plain, verify-reads, stamp 2e6546056433, check --plain PASS; eclipse_proofs and rave_golden against origin/main SAME;
+  89 suites, gate ALL PASS). fix1 landed eac8f6523: a streamed-in body's placing counts as landed only once the track
+  reads at its place, else it is snapped again (NpcAnimSlotRun; npcanimrun 28).
+- **The main Play (playtest, sonnet, TestPlace at e90ee2f7e, size compare clean): partial.** Switch turned on by
+  editing the Kit Sources with ScriptEditorService:UpdateSourceAsync (Kit is over Source's 200000 limit) and reverted.
+  PASS: 200 bodies, 0 server tracks; house, ECLIPSE and stadium bodies animate on the client; dancers within 4.2 ms
+  (ECLIPSE) and 45 ms (stadium); the hype Jump Shot on the client clock. FAIL 1 (open, not diagnosed): stadium DJ loops
+  sit a constant 1.173 s (Saebom, Dain, Ahyoung, Lumi; Length 2) and 0.439 s (Kai, Junho) off the probe's place, Yeseo
+  3 ms; not the lock's whole-beat phase (loops are 0.5 track-s per beat), not drift; suspects: the server's and client's
+  hype differ for the DJ controller, the probe read another track, or another input. FAIL 2 (stream-in up to 0.84 s for
+  about 10 s): fixed by fix1, to confirm live. NOT RUN: throw, shouts, moment and cheer, swap/B2B walk, reduce motion
+  (switch it through the settings panel: Settings.client restores the attribute), one-shot guestIdle, umbrella, pair
+  partner, BRAKE observation, player-DJ repeat (take the Hanmadang decks per docs/builders/mb2.md: a floor part under
+  the console, ConsoleFront.LinePrompt). Street walkers count as read-only proven (seen live in MOONLIGHT after E).
+  Items without a cheap trigger go to the MOONLIGHT check after E; no test-only triggers.
 - **Known differences from legacy, accepted for this pass (dir3):** during a BRAKE wind-down dancers slow with the
   music (legacy ignores the wind-down; matching it needs the deck's set speed through MixOnAir, ClubMusic.Source and
   VenueHeard); while paused a nudged-tempo deck plays the loop at 1.0, not the set speed; a delayed pair move or moment
   published during a pause waits for the resume; while paused the runner plays a flat rate where legacy steers.
-- **E:** once that Play passes, delete the legacy path and the switch, regenerate once, land, short check Play.
+- **E: WIP, not landed**, `npc-clock/e` d06eab4c1 (from e90ee2f7e; worktree scratchpad/e). Done: the switch deleted
+  (Kit.Npc.ClientAnim, Attr.ClientAnim, NpcAnimSlots.enabled/useSwitch, NpcAnimSwitch.luau, ClubAnim.on,
+  DanceCrowd.Anim.on), the server-played paths deleted across npc, club and streets, DjSwapWalk.luau deleted (no folder
+  vanishes); dinerposes, npcanimslots, npc run, dance, venuedance, djswaps pass. Left: venuestage 10 failing (its fake
+  client must restart non-looped records on a new seq; drop-line tests need h.frame(0) after the drop tick; the swap
+  walk adapter never starts in the fake; the drop-lag test should check the record's begin time); clubthrow,
+  clublifeexit, guest; the README passages; luau-lsp and stylua; the folder check; the gate; rebase onto eac8f6523
+  (fix1 touched NpcAnimSlotRun only); one regeneration and stamp at landing (NpcBody, NpcAnimSlots, NpcAnimNames, Kit,
+  ClubClientNames changed).
 
 ## The main Play checklist (one Sonnet playtest, TestPlace)
 Clear `DalbitClub.SeoulLookData`, size compare. Switch on: every body type animates on the client, and the server's
@@ -127,7 +143,11 @@ Observation only, not pass/fail: dancers slowing through a BRAKE wind-down (a kn
 Old scratchpad `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/4fb6bad3-3607-424f-9b67-f923f88368fb/scratchpad/npcclock/`
 holds slots, club, stick, reroutes; dir3's scratchpad
 `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/f78d1241-21a3-4c84-becd-477c4da75d65/scratchpad/`
-holds runner and the integration worktree. Every branch is pushed; work from the pushed branches if a scratchpad is gone.
+holds runner, integ, pause, fix1 and e (integ, pause and fix1 are landed or merged). Every branch is pushed; work from the pushed branches if a scratchpad is gone.
 
 ## First action next session
-Continue D from the integration branch `npc-clock/integ` (pushed).
+Stopped at the user's word (usage limit, 2026-11-14): no follow-up Play, no E landing. Next: (1) a short follow-up
+Play on TestPlace (move to main first, size compare) that logs, per stadium DJ, the record string, act name, Speed,
+Length, heard.hyped, the lock's target and the record's age, settles FAIL 1, confirms fix1's stream-in, and drives only
+the not-run items with a cheap trigger; (2) fix FAIL 1; (3) finish E from d06eab4c1 (the list above), land it with one
+regeneration and stamp (proofs against origin/main), then the MOONLIGHT check after E's release.
