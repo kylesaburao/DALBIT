@@ -84,3 +84,13 @@ Round 7 (2026-11-13):
 26. **Between summons:** "Short wait (Rec)". About 30 seconds between summons, with the button counting the wait down.
 27. **Staff:** "Yes, from the staff panel (Rec)". Staff can send any player's car away, setting its riders down safely
     first.
+
+Round 8 (2026-11-13):
+
+28. **Limits:** "To the city's edge, just above the tallest top (Rec)". It can climb to a little above the tallest
+    tower and fly out to the edge of the built city. At a limit it eases to a stop and a short line says TURN BACK.
+29. **The pilot's seat:** "Forward bench, centre (Rec)". The middle seat of the forward-facing bench gets a small
+    brass control column, and the pilot sees straight ahead past the windscreen.
+30. **Hands off in the air:** "Holds its hover (Rec)". It slows to a stop and hovers in place, bobbing gently.
+31. **The owner leaves the server:** "Sets riders down, flies off (Rec)". It lands at the nearest open spot, or sinks
+    to a safe drop, unlocks the seats, then lifts off and disappears into the sky.
