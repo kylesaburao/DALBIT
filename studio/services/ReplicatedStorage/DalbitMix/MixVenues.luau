@@ -21,16 +21,18 @@
 --       listener reacts only to its own zone)
 --   MixVenues.hallBooth(plan, gap) -> Booth   the hall's booth: Plan.DJ_SPOT, DJ_FRONT and Z_MAIN as the stand (MixLineSpot.stand),
 --       the JOIN prompt MixLineSpot.prompt(plan, gap) (gap: MixLineConfig.Prompt.FrontGap); no side (a guest stands
---       MixConfig.B2b.GuestOffsetStuds aside) and no exit (nobody is carried when a seat ends)
+--       MixConfig.B2b.GuestOffsetStuds aside), no exit (nobody is carried when a seat ends) and no deck prompt (the JOIN point
+--       reaches the stand across the console)
 --   MixVenues.stageBooth(plan, show, y0) -> Booth?   the stadium's booth from its show plan (SeoulShowPlan, the clients' copy of
 --       SeoulPlan.Production; Kit.ShowVenues.hanmadang.Plan names it): the stand at the middle of Stage.Set's stands
 --       Stage.Stands (Set01's stands 2 and 3), facing the set's Facing (degrees counter-clockwise from plan +x); the JOIN prompt
 --       on the floor (Spots.Floor) on the line from the floor's Centre through that stand, Stage.JoinGapStuds out from the
 --       floor's InnerR, at a standing avatar's middle (plan.AVATAR_H / 2); a back to back guest's side the distance from the
 --       middle to either stand (so a guest stands on the one of Stage.Stands' stands on their deck's side, MixLineSpot's Left
---       for deck A and Right for deck B); the exit on the floor at the JOIN point, facing the stand. The show
---       plan's z is raised by its Root.z, less y0 (Kit.Y0), so Kit.world maps every point. nil when the plan has no such set or
---       stand
+--       for deck A and Right for deck B); the exit on the floor at the JOIN point, facing the stand; the deck prompt at the
+--       stand, a standing avatar's middle above its floor, since the JOIN point is out of a DJ's reach from the stage. The
+--       show plan's z is raised by its Root.z, less y0 (Kit.Y0), so Kit.world maps every point. nil when the plan has no such
+--       set or stand
 --   MixVenues.clubBooth(plan, b2b) -> Booth   the club's booth from Kit.ClubLife.B2B: the stand at its Deck (the primary DJ's
 --       spot) on the DJ plinth (plan.Z_LOWER + plan.DJ_PLINTH, as ClubLife stands its DJs), facing its Facing (toward the pit);
 --       the JOIN prompt on the lower floor in front of the console (plan.DJ_CLUB), MixLineConfig.Prompt.FrontGap out from its
@@ -38,7 +40,7 @@
 --       (plan.AVATAR_H / 2); a back to back guest's side the distance from Deck to B2B.Wait's first spot (the south one, deck
 --       A's end by Kit.ClubLife.Gear.Players: facing the pit, the DJ's left, MixLineSpot's Left), so a guest stands on the
 --       waiting spot of their deck's side; the exit on the lower floor at the JOIN point, facing the stand (no path reaches
---       the booth, DECISIONS 5q-b4-8, so a seat end carries the player off it)
+--       the booth, DECISIONS 5q-b4-8, so a seat end carries the player off it); no deck prompt
 --   MixVenues.Stage   the stadium's booth values: Set (the DJ set the player plays at), Stands (the two stands the player stands
 --       between), NpcStepBackStuds (how far the NPC DJs at those stands step back while a player holds the decks),
 --       JoinGapStuds (the JOIN point's distance onto the floor from its InnerR)
@@ -59,9 +61,16 @@ export type Point3 = MixLineSpot.Point3
 -- prompt's folder; request and rated: the remotes the venue names (the hall's are the shared ones; nil: it uses those)
 export type Names = { state: string, line: string, audio: string, console: string, request: string?, rated: string? }
 -- where a player DJs: the stand (MixLineSpot.stand's plan: DJ_SPOT the DJ's feet, DJ_FRONT a point they face, Z_MAIN the
--- stand's floor), the JOIN prompt's point, a back to back guest's side offset in studs (nil: MixConfig.B2b.GuestOffsetStuds)
--- and where a player whose seat ended is carried (nil: nobody is moved)
-export type Booth = { stand: MixLineSpot.StandPlan, prompt: Point3, side: number?, exit: MixLineSpot.Stand? }
+-- stand's floor), the JOIN prompt's point, a back to back guest's side offset in studs (nil: MixConfig.B2b.GuestOffsetStuds),
+-- where a player whose seat ended is carried (nil: nobody is moved) and the point of the same prompt's second part at the decks
+-- (nil: the JOIN point's is the venue's only one)
+export type Booth = {
+	stand: MixLineSpot.StandPlan,
+	prompt: Point3,
+	side: number?,
+	exit: MixLineSpot.Stand?,
+	deckPrompt: Point3?,
+}
 export type HallPlan = MixLineSpot.PlanLike & MixLineSpot.StandPlan
 -- the club booth's plan values: the club console (DJ_CLUB, a plan rect x0, y0, x1, y1), the lower floor's height (Z_LOWER),
 -- the DJ plinth's rise above it (DJ_PLINTH) and a standing avatar's height (AVATAR_H)
@@ -128,6 +137,7 @@ function MixVenues.hallBooth(plan: HallPlan, gap: number): Booth
 		prompt = MixLineSpot.prompt(plan, gap),
 		side = nil,
 		exit = nil,
+		deckPrompt = nil,
 	}
 end
 
@@ -154,15 +164,17 @@ function MixVenues.stageBooth(plan: HallPlan, show: ShowPlan, y0: number): Booth
 	local joinX, joinY, floorZ =
 		floor.Centre.x + dx / length * reach, floor.Centre.y + dy / length * reach, floor.Z + raise
 	local hx, hy = (b.x - a.x) / 2, (b.y - a.y) / 2
+	local standZ = (a.z + b.z) / 2 + raise
 	return {
 		stand = {
 			DJ_SPOT = { x, y },
 			DJ_FRONT = { x + math.cos(facing), y + math.sin(facing) },
-			Z_MAIN = (a.z + b.z) / 2 + raise,
+			Z_MAIN = standZ,
 		},
 		prompt = { joinX, joinY, floorZ + plan.AVATAR_H / 2 },
 		side = math.sqrt(hx * hx + hy * hy),
 		exit = { at = { joinX, joinY, floorZ }, face = { x, y, floorZ } },
+		deckPrompt = { x, y, standZ + plan.AVATAR_H / 2 },
 	}
 end
 
@@ -181,6 +193,7 @@ function MixVenues.clubBooth(plan: ClubPlan, b2b: ClubB2b): Booth
 		prompt = { joinX, joinY, floorZ + plan.AVATAR_H / 2 },
 		side = math.sqrt(wx * wx + wy * wy),
 		exit = { at = { joinX, joinY, floorZ }, face = { x, y, floorZ } },
+		deckPrompt = nil,
 	}
 end
 
