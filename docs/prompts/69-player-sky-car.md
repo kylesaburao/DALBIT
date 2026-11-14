@@ -205,3 +205,6 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
       EXIT and the staff row's riders uncovered, as the boards draw them.
     Touch input, riders set down on a staff send-away, and the non-friend refusal can't run in Studio with one Player
     and no touch input. They're checked offline, and the report says so.
+    *Follow-ups (recommended option, session b9):* a thin rail between the legs is caught by a ray at the hull
+    centre, under the same hold-and-ease rule. The chase camera fix applies as written, since the user gave no camera
+    findings.
