@@ -1272,3 +1272,17 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
    glass fill, the 4 px Card gap against 8, no 24 px bottom fade on the phone SHOP, the STATS/GOALS body bar's alpha and
    inset, the 674/670 compact width and the pill boxes equal to their text): "One more round, 1-6". g2 fixes all six to
    the boards, then a new playtest recaptures only those states. The preview ring's brightness (advisory) stays as is.
+197. **MOON after round 6: accepted for now** (the user, 2026-11-13, after round 6's recapture passed and the last verifier
+   found six gaps against the boards): "Accept currently FOR NOW, and document to be fixed in a later session". Shipped as
+   built; a later session fixes them to the boards, with one recapture of those states at a desktop of at least 1200x640
+   (which also checks HALL DECKS, drawn only in the full layout):
+   1. At 667 with a 99,999 balance the track's last visible pill sits whole under the fade; PhoneItem cuts the next pill
+      by at least 12 px.
+   2. The phone Card's NEW tag is 55x32 with a 2 px ring at full ink; PhoneShop draws a 20 px Tag, 1 px ring at .4, text
+      at .55.
+   3. The DJ hot cue pads 1-4 and LOOP 4/8 render as full pills; the boards (and Kit) draw 10 px corners.
+   4. The SHOP bottom fade covers about 17 px, and cut names show at about 50%.
+   5. On desktop the DJ LOAD, LOOP and CUE cells stretch to 131 px; Tablet draws 96 px cells, centred.
+   6. The desktop tile's picture is 4 px from the edge; the board has 6.
+   Also open: no board for the EVENT OFF state or the phase readout's empty space while deck B is empty; the 670 width
+   needs real phone insets.
