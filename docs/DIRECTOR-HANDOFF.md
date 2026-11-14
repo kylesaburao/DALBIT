@@ -14,8 +14,8 @@ not built). The plate and end lamps turn waits. The user saved MOONLIGHT after b
   on the top rail (item 68), held for next session because main serves MOONLIGHT live. Not run: the prompts on screen,
   camera occlusion, the indoor failure toast, the phone set. Key cap padding read 6 px against item 66's 8 px; check at
   the next capture. Then the plate and end lamps turn (item 64).
-- **mb2** (`docs/builders/mb2.md`): brief 61 items 234-241 are on main, apart from item 241 (drop Esc, DECKS disc under covers),
-  which is landing. The light-lag question is closed with no cue offset (item 239). TestPlace has a leftover
+- **mb2** (`docs/builders/mb2.md`, 6c16732fe): brief 61 items 234-241 are on main (item 241 at 6c6aa18ad) and played in
+  TestPlace (Plays 2-4). Open: LOAD pressed again with the list open, and gamepad B (no simulated input). The light-lag question is closed with no cue offset (item 239). TestPlace has a leftover
   `DalbitClub.SeoulLookData` to clear.
 - **b6** (`docs/builders/b6.md`): register_songs and track_analysis are Rust (`registersongs`, `trackanalysis`), and both
   Python scripts are deleted (accb21303). which_suites skips docs tools no suite reads (f78c3d576). Queued: the numerics
