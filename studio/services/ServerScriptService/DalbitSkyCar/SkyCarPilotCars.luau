@@ -21,8 +21,10 @@
 -- spots (the summon spot found before Summon fires, by owner: SkyCarPilotServer writes it, SkyCarPilotApply takes it),
 -- access (a player's SkyCarPilotRules.Access), bump (a goal's stat bumped for a UserId), attach (SkyCarPilotBoard's: a
 -- player car's prompts and seats), fleetFly (SkyCarPilotBoard's: a fleet car's FLY prompts) and fleetPrompts (each
--- fleet car's FLY prompts and their cleanup, by its id: SkyCarPilotBoard's).
--- Types: State, PilotCar, Flight, Spot, Glue.
+-- fleet car's FLY prompts and their cleanup, by its id: SkyCarPilotBoard's) and replacing (the fleet replacements held
+-- until their Home pad is clear, item 6: SkyCarPilotApply adds each Replace, SkyCarPilotServer's tick calls
+-- SkyCarFleet.replace and drops it).
+-- Types: State, PilotCar, Flight, Spot, Replacing, Glue.
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotCars. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotCars.luau.
 local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
@@ -62,6 +64,8 @@ export type PilotCar = {
 -- where a summoned car settles: the ground point under its centre and the flat way out from the player
 export type Spot = { ground: Vector3, away: Vector3 }
 export type FleetPrompts = { clean: () -> (), prompts: { ProximityPrompt } }
+-- a fleet replacement held for its Home pad: the pad's bay and id (SkyCarPilots' Replace) and its point
+export type Replacing = { bay: string, pad: string, at: Vec }
 export type State = {
 	reg: SkyCarPilots.Registry,
 	cars: { [number]: PilotCar },
@@ -84,6 +88,7 @@ export type Glue = {
 	attach: (car: PilotCar) -> (),
 	fleetFly: (fleetCar: SkyCarCar.Car) -> (),
 	fleetPrompts: { [string]: FleetPrompts },
+	replacing: { Replacing },
 }
 
 local SkyCarPilotCars = {}

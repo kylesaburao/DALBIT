@@ -26,6 +26,10 @@
 --       where riders are set out (items 27 and 31): each boarding point pushed out studs on the flat away from centre
 --   SkyCarPilotPlace.exitPoses(points, centre, out) -> { Pose }
 --       the same spots as standing poses, each facing away from the car (SkyCarCabin.clear's spots)
+--   SkyCarPilotPlace.padClear(point, cars, size) -> boolean
+--       no car's centre (cars: the player cars' Root positions) lies in the volume of the pad at point (item 6): within
+--       the car's longer flat side (size: a car's extents) of point on the flat and within its height above or below,
+--       so a fleet replacement flies in only to a pad no player car still stands on
 --   SkyCarPilotPlace.moveConfig(cfg, seconds) -> Config
 --       cfg with its FlightTime seconds (a scripted move's whole time, Kit.SkyCar.Pilot.DropTime, SetDownTime or
 --       FlyOffTime), its LiftTime, DescentTime and the rest as they are: the config a scripted move's SkyCarPath flight
@@ -140,6 +144,16 @@ function SkyCarPilotPlace.exitSpots(points: { Vec }, centre: Vec, out: number): 
 		table.insert(spots, pose.pos)
 	end
 	return spots
+end
+
+function SkyCarPilotPlace.padClear(point: Vec, cars: { Vec }, size: Vec): boolean
+	local across = math.max(size.x, size.z)
+	for _, at in cars do
+		if V.len(V.flat(V.sub(at, point))) < across and math.abs(at.y - point.y) < size.y then
+			return false
+		end
+	end
+	return true
 end
 
 function SkyCarPilotPlace.moveConfig(cfg: SkyCarTypes.Config, seconds: number): SkyCarTypes.Config
