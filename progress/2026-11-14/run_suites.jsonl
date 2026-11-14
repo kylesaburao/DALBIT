@@ -2307,3 +2307,5 @@
 {"id":"run_suites:8750","writer":"run_suites","seq":8750,"t":"2026-11-14T07:36:30.588Z","task":"suites:82644-1794641768","kind":"step","stage":"suites, last club/tests/stadium_render_heads.luau 20.8s, slot wait 0.1s","n":94,"total":103}
 {"id":"run_suites:8751","writer":"run_suites","seq":8751,"t":"2026-11-14T07:36:31.125Z","task":"suites:82644-1794641768","kind":"step","stage":"suites, last club/tests/stadium_render_lasers.luau 21.3s, slot wait 0.1s","n":95,"total":103}
 {"id":"run_suites:8752","writer":"run_suites","seq":8752,"t":"2026-11-14T07:36:37.050Z","task":"suites:82644-1794641768","kind":"step","stage":"suites, last npc/tests/servespot.luau 21.9s, slot wait 1.6s","n":96,"total":103}
+{"id":"run_suites:8753","writer":"run_suites","seq":8753,"t":"2026-11-14T07:36:46.083Z","task":"suites:82644-1794641768","kind":"step","stage":"suites, last build/tests/on_frame.luau 36.4s, slot wait 0.0s","n":97,"total":103}
+{"id":"run_suites:8754","writer":"run_suites","seq":8754,"t":"2026-11-14T07:36:47.085Z","task":"suites:82644-1794641768","kind":"step","stage":"suites, last club/tests/golden_compare_test.py 37.4s, slot wait 0.0s","n":98,"total":103}
