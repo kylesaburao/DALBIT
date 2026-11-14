@@ -321,7 +321,7 @@ end
 
 -- the tools' hotbar with all its slots, by HotbarRules.layout, and its name pill's band over it
 local function hotbarSize(screen: Screen): (number, number)
-	local s = screen.scale
+	local s = HotbarRules.scale(screen.scale, D.PanelMinScale)
 	local layout = HotbarRules.layout(HOTBAR, TOOLS, screen.w, screen.h, s, {})
 	return layout.width * s, (layout.height + HOTBAR.Gap + HOTBAR.NameHeight) * s
 end

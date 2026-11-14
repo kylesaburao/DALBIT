@@ -35,6 +35,7 @@ end
 local V = {
 	Slot = 50,
 	Gap = 10,
+	ObstacleGap = 14,
 	Margin = 20,
 	NameSeconds = 2,
 	Keys = { "K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K0" },
@@ -208,6 +209,12 @@ test("in HUD px under the UIScale", function()
 	near(l.y, 600 - 20 - 50)
 end)
 
+test("the bar's scale never drops under the floor, so a phone's slot keeps its size", function()
+	near(HotbarRules.scale(0.5, 1), 1, "a phone's HUD scale lifted to the floor")
+	near(HotbarRules.scale(1.4, 1), 1.4, "a large screen keeps the HUD's")
+	near(HotbarRules.layout(V, 1, 400, 300, HotbarRules.scale(0.5, 1), {}).height * 1, V.Slot, "a slot's side")
+end)
+
 test("a phone shows as many slots as fit and scrolls the rest (45)", function()
 	-- 400 - 2 * 20 = 360: (360 + 10) / 60 fits 6
 	local l = HotbarRules.layout(V, 10, 400, 300, 1, {})
@@ -221,7 +228,7 @@ end)
 test("sits above an open order bar it would touch, never over it (26, 56)", function()
 	local orderBar = { x = 400, y = 500, w = 300, h = 80 }
 	local l = HotbarRules.layout(V, 3, 1000, 600, 1, { orderBar })
-	near(l.y + l.height, 500 - 10, "Gap above the bar")
+	near(l.y + l.height, 500 - 14, "ObstacleGap above the bar")
 	local aside = { x = 900, y = 300, w = 80, h = 280 }
 	near(HotbarRules.layout(V, 3, 1000, 600, 1, { aside }).y, 600 - 20 - 50, "a panel to the side leaves it")
 end)
@@ -230,17 +237,17 @@ test("lifted above stacked obstacles it meets on the way", function()
 	local low = { x = 450, y = 540, w = 100, h = 40 }
 	local high = { x = 300, y = 470, w = 400, h = 40 }
 	local l = HotbarRules.layout(V, 3, 1000, 600, 1, { low, high })
-	near(l.y + l.height, 470 - 10, "above both")
+	near(l.y + l.height, 470 - 14, "above both")
 	local screen = { x = 400 * 2, y = 500 * 2, w = 300 * 2, h = 80 * 2 }
-	near(HotbarRules.layout(V, 3, 2000, 1200, 2, { screen }).y + 50, 490, "obstacles given in screen px")
+	near(HotbarRules.layout(V, 3, 2000, 1200, 2, { screen }).y + 50, 500 - 14, "obstacles given in screen px")
 end)
 
 -- the bar in HUD px clears `panel` (screen px) by Gap and stays inside the screen's margins
 local function clears(l: HotbarRules.Layout, panel: HotbarRules.Rect, viewW: number, viewH: number, scale: number)
 	local px, pw = panel.x / scale, panel.w / scale
 	local py, ph = panel.y / scale, panel.h / scale
-	local apart = px - (l.x + l.width) >= V.Gap - 1e-9 or l.x - (px + pw) >= V.Gap - 1e-9
-	local above = py - (l.y + l.height) >= V.Gap - 1e-9 or l.y - (py + ph) >= V.Gap - 1e-9
+	local apart = px - (l.x + l.width) >= V.ObstacleGap - 1e-9 or l.x - (px + pw) >= V.ObstacleGap - 1e-9
+	local above = py - (l.y + l.height) >= V.ObstacleGap - 1e-9 or l.y - (py + ph) >= V.ObstacleGap - 1e-9
 	eq(apart or above, true, "clear of the panel")
 	eq(l.covered, false, "not covered")
 	eq(l.x >= V.Margin - 1e-9 and l.x + l.width <= viewW / scale - V.Margin + 1e-9, true, "inside the side margins")
@@ -265,7 +272,7 @@ test("a panel as tall as the screen moves the bar sideways, not off the top (56;
 	end
 	local three = HotbarRules.layout(V, 3, viewW, viewH, scale, { panel })
 	eq(three.shown, 3, "three fit left of the panel")
-	near(three.x + three.width, panel.x / scale - V.Gap, "as near the centre as the stretch allows")
+	near(three.x + three.width, panel.x / scale - V.ObstacleGap, "as near the centre as the stretch allows")
 end)
 
 test("a tall panel at a desktop's scale clears the bar too (review M1, 1920 x 1080)", function()
@@ -279,15 +286,15 @@ test("a tall panel at a desktop's scale clears the bar too (review M1, 1920 x 10
 end)
 
 test("sideways, the stretch showing the most slots wins; nearest the centre on a tie", function()
-	-- a tall panel leaves 20..290 (four slots) on the left and 410..980 (nine) on the right of a 1000 x 600 screen
+	-- a tall panel leaves 20..286 (four slots) on the left and 414..980 (nine) on the right of a 1000 x 600 screen
 	local a = { x = 300, y = 20, w = 100, h = 560 }
 	local l = HotbarRules.layout(V, 6, 1000, 600, 1, { a })
 	eq(l.shown, 6, "the wide right stretch holds all six")
-	eq(l.x >= 410 - 1e-9, true, "on the right")
+	eq(l.x >= 414 - 1e-9, true, "on the right")
 	-- both sides hold two; the left one's bar ends nearer the centre
 	local mid = { x = 480, y = 20, w = 60, h = 560 }
 	local tie = HotbarRules.layout(V, 2, 1000, 600, 1, { mid })
-	near(tie.x + tie.width, 470, "the left, flush to the panel's gap")
+	near(tie.x + tie.width, 466, "the left, flush to the panel's gap")
 end)
 
 test("with no stretch holding a slot the bar stays at the bottom, covered", function()
@@ -320,8 +327,8 @@ test("beside a full-height panel the bar never stands under the disc column", fu
 	local rail = HotbarRules.rail(discs, viewW, viewH) :: HotbarRules.Rect
 	for _, span in { 1, 3, 10 } do
 		local l = HotbarRules.layout(V, span, viewW, viewH, 1, HotbarRules.obstacles(panel, nil, rail))
-		local apart = rail.x - (l.x + l.width) >= V.Gap - 1e-9 or l.x - (rail.x + rail.w) >= V.Gap - 1e-9
-		local above = rail.y - (l.y + l.height) >= V.Gap - 1e-9 or l.y - (rail.y + rail.h) >= V.Gap - 1e-9
+		local apart = rail.x - (l.x + l.width) >= V.ObstacleGap - 1e-9 or l.x - (rail.x + rail.w) >= V.ObstacleGap - 1e-9
+		local above = rail.y - (l.y + l.height) >= V.ObstacleGap - 1e-9 or l.y - (rail.y + rail.h) >= V.ObstacleGap - 1e-9
 		eq(l.covered or apart or above, true, "clear of the disc column")
 		clears(l, panel, viewW, viewH, 1)
 	end

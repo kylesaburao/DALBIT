@@ -16192,6 +16192,7 @@ Kit.Food.Tools = table.freeze({
 		Slot = 14 * Kit.Display.Unit, -- a slot's side: a rounded square of the house glass (answer 34)
 		Corner = Kit.Display.CornerRadius, -- a slot's corners: a panel's (answer 34)
 		Gap = Kit.Display.RowGap, -- between slots, and between the bar and what it sits above: control to control
+		ObstacleGap = Kit.Display.ButtonGap, -- between the bar and an open panel, the edge discs or the jump button, as a disc's from a panel
 		Margin = Kit.Display.ScreenMargin, -- from the screen's bottom and sides to the bar
 		RingWidth = Kit.Display.RingWidth, -- the slot's ring, split into one segment per bite or sip (answer 35)
 		SegmentGap = Kit.Display.Unit, -- px along the ring between two bite segments: plainly apart, still a ring
