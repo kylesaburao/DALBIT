@@ -20,6 +20,8 @@
 --   - a scrolling tab track that leaves its selected tab out of view or under its end fade (667 x 375);
 --   - a scrolling tab track whose faded end cuts no tab's words (the next tab unseen: the 99,999 capture at 667 x 375),
 --     at any balance width on any compact header or at any region width, or a tab it can't bring into view;
+--   - the full track with the VIP tab (the eighth, brief 69 item 62) fitting whole at 844 x 390, the boards' track
+--     scrolling there, or VIP selected out of view or under the end fade;
 --   - a section title shown partly at the STATS body's scroll edges (667 x 375).
 -- The portrait phone (390 x 844) is left out: no board draws the MOON panel in portrait.
 -- Run from the repo root:
@@ -990,6 +992,66 @@ test("the cut rule holds at every region width", function()
 	end
 	assert(checked > 0, "no region checked")
 end)
+
+-- The tab track at 844 x 390 with the sky car's VIP tab (brief 69 item 62: VIP is the EIGHTH tab, which supersedes
+-- brief item 43's "seventh"; the counts come from Kit's tab list and MoonNames, no literal). The phone boards draw the
+-- track without VIP, whole; with it the track scrolls and VIP is its last, scrolled-to tab. It catches: the track
+-- showing all of its tabs at 844 x 390 (VIP squeezed in, or the scroll never reached), the boards' tabs no longer
+-- fitting whole, VIP not the last tab, and VIP selected out of view or under the end fade or with the fade cutting no
+-- tab's words (the case the other tests cover only from the tabs they pick)
+test(
+	"844 x 390: the full track with VIP scrolls, the boards' track fits whole, and VIP selected shows clear of the fade",
+	function()
+		local texts = tabTexts()
+		local names = string.split(V.Tabs, ",")
+		local last = #names
+		eq(names[last], MoonNames.Tab.Vip, "VIP is the last tab")
+		local boards: { number } = {}
+		for i, tab in names do
+			if tab ~= MoonNames.Tab.Vip then
+				table.insert(boards, texts[i])
+			end
+		end
+		eq(#boards, last - 1, "the boards' tabs are every tab but VIP")
+		local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
+		local words = balanceAt(V.CompactFigureSize)
+		local checked = 0
+		for _, sc in SCREENS do
+			if sc.w ~= 844 or sc.h ~= 390 then
+				continue
+			end
+			local c = caseOf(sc)
+			if c.mode ~= MODE.Compact then
+				continue
+			end
+			local function headerOf(list: { number }): MoonLayout.HeaderFit
+				return MoonLayout.headerFit({
+					room = c.panelRoomW - 2 * COMPACT_INSET,
+					words = words,
+					gap = V.CompactHeaderGap,
+					texts = list,
+					height = D.TargetHeight,
+					spacing = spacing,
+				})
+			end
+			eq(headerOf(boards).scrolls, false, sc.name .. ": the boards' tabs fit whole")
+			local fit = headerOf(texts)
+			eq(fit.scrolls, true, sc.name .. ": the track with VIP scrolls")
+			local bare, _, view, canvas = trackModel(texts, fit.track)
+			for _, from in { 0, math.max(0, canvas - view) } do
+				local ok, why = selectedOk(texts, bare, view, canvas, last, from)
+				assert(ok, sc.name .. ", VIP selected from " .. from .. ": " .. why)
+				checked += 1
+			end
+			eq(
+				MoonScrollRules.cutsWords(canvas - view, view, texts, D.TargetHeight, bare, bare.padX, V.ScrollFade),
+				true,
+				sc.name .. ": the faded end cuts a tab's words"
+			)
+		end
+		assert(checked > 0, "no 844 x 390 screen checked")
+	end
+)
 
 -- board-check's capture run 4 (STATS' OUT AND ABOUT cut through its letters at 667 x 375): the compact STATS body as
 -- MoonPanel sizes it, scrolled from its top to its end; at each scroll the titles shown are whole, a title partly past
