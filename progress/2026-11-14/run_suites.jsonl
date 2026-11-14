@@ -2418,3 +2418,5 @@
 {"id":"run_suites:8861","writer":"run_suites","seq":8861,"t":"2026-11-14T07:41:39.626Z","task":"suites:790-1794642051","kind":"step","stage":"suites, last build/tests/on_frame.luau 46.3s, slot wait 0.1s","n":97,"total":103}
 {"id":"run_suites:8862","writer":"run_suites","seq":8862,"t":"2026-11-14T07:41:51.622Z","task":"suites:790-1794642051","kind":"step","stage":"suites, last club/tests/golden_compare_test.py 58.2s, slot wait 0.2s","n":98,"total":103}
 {"id":"run_suites:8863","writer":"run_suites","seq":8863,"t":"2026-11-14T07:42:06.068Z","task":"suites:790-1794642051","kind":"step","stage":"suites, last club/tests/stadium_render_fixtures.luau 72.7s, slot wait 0.1s","n":99,"total":103}
+{"id":"run_suites:8864","writer":"run_suites","seq":8864,"t":"2026-11-14T07:42:32.322Z","task":"suites:790-1794642051","kind":"step","stage":"suites, last club/tests/rave_room.sh 98.9s, slot wait 0.1s","n":100,"total":103}
+{"id":"run_suites:8865","writer":"run_suites","seq":8865,"t":"2026-11-14T07:42:47.635Z","task":"suites:790-1794642051","kind":"step","stage":"suites, last club/tests/rave_hook.sh 114.1s, slot wait 0.3s","n":101,"total":103}
