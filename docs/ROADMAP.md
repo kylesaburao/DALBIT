@@ -70,6 +70,9 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
   enclosed towers' lifts, as now) and moving. An exposed glass lift, such as the park lift on GUST's sky floor (151 to
   2,001, brief 66 21.2), really travels its shaft with the rider aboard, because a teleport there is jarring and obvious.
   For a future session; needs its own brief.
+- **Bug: no way to take the DJ decks at HANMADANG** (the user, 2026-11-13: "I can't seem to take DJ control in
+  HAMADANG stadium. I can click the UI to join the DJ queue but there's no option to actually take control while I'm in
+  the stadium's DJ platform"). Being diagnosed in the background (dir1's dj-stadium).
 
 ## Between phases
 
