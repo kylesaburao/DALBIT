@@ -414,7 +414,8 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 	local viewH = HudViewport.height(referenceH)
 	view.uiScale.Scale = DanceHudLayout.scale(viewH, referenceH, c.live(N.Config.MinScale), c.live(N.Config.MaxScale))
 	local s = view.uiScale.Scale -- as the UIScale holds it
-	local screenPx = HudViewport.area(view.gui).Y
+	local area = HudViewport.area(view.gui)
+	local screenPx = area.Y
 	local screenH = screenPx / s
 	local spacing = {
 		ScreenMargin = c.margin,
@@ -423,7 +424,12 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 		RowGap = c.rowGap,
 		TargetSpacing = c.targetSpacing,
 	}
-	local shown = EdgeSlot.shown(player, c.edgePresence)
+	-- on a phone the open panel takes the rail's room: its cover leaves its own disc standing alone in the edge column
+	-- (EdgeSlot.cover, standing; the house rule, as the MOON panel's), so no other column runs under the panel
+	local phone = EdgeSlot.phone(area.X, area.Y, c.phoneShortSide)
+	EdgeSlot.cover(player, c.edgeCoverAttribute, c.disc, phone and player:GetAttribute(c.edgeOpenAttribute) == c.disc)
+	local keep = player:GetAttribute(c.edgeCoverAttribute)
+	local shown = EdgeSlot.standing(c.edgeButtons, c.disc, EdgeSlot.shown(player, c.edgePresence), keep)
 	local jump = EdgeBox.read(player, c.edgeJumpAttribute, view.gui.AbsolutePosition)
 	local jumpTop, safeRight = if jump ~= nil then jump.y else nil, HudViewport.safeRight(view.gui)
 	local px = EdgeSlot.place(c.edgeButtons, c.disc, shown, screenPx, s, spacing, jumpTop, safeRight)
@@ -436,7 +442,7 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 		return
 	end
 	view.disc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
-	view.disc.root.Visible = EdgeSlot.shows(c.disc, player:GetAttribute(c.edgeCoverAttribute))
+	view.disc.root.Visible = EdgeSlot.shows(c.disc, keep)
 	local headH = view.head.AbsoluteSize.Y / s
 	local contentH = view.bodyList.AbsoluteContentSize.Y / s
 	local pads = c.sectionGap + c.panelPad -- the body's padding above and below its grid
@@ -445,7 +451,7 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 	view.glass.Size = UDim2.new(1, 0, 0, headH + bodyH)
 	local panelH = view.panel.AbsoluteSize.Y / s
 	local rise = DanceHudLayout.panelRise(screenH, c.margin, panelH, slot.rise)
-	view.panel.Position = UDim2.new(1, -(slot.inset + slot.size + c.buttonGap), 0.5, -rise)
+	view.panel.Position = UDim2.new(1, -DanceHudLayout.panelInset(slot.inset, slot.size, c.buttonGap), 0.5, -rise)
 end
 
 return table.freeze(DanceHudView)

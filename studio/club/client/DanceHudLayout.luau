@@ -33,6 +33,9 @@
 --   DanceHudLayout.panelRise(screenH, margin, panelH, rise) -> number
 --                                                       the panel's rise off the screen's middle: the disc's, kept so
 --                                                       the panel stays ScreenMargin inside the top and bottom
+--   DanceHudLayout.panelInset(inset, size, gap) -> number
+--                                                       the panel's right edge from the GUI's right edge: past its
+--                                                       disc (the disc's `inset` and `size`) by `gap`
 --   DanceHudLayout.valueAt(fraction, min, max, step?) -> number     a slider's value at a fraction, snapped to step
 --                                                       within min..max (smooth with no step)
 --   DanceHudLayout.fractionOf(value, min, max) -> number            a value's place along the rail
@@ -129,6 +132,10 @@ end
 function DanceHudLayout.panelRise(screenH: number, margin: number, panelH: number, rise: number): number
 	local reach = math.max(0, screenH / 2 - margin - panelH / 2) -- how far the panel's centre may stand off the middle
 	return math.clamp(rise, -reach, reach)
+end
+
+function DanceHudLayout.panelInset(inset: number, size: number, gap: number): number
+	return inset + size + gap
 end
 
 function DanceHudLayout.valueAt(fraction: number, min: number, max: number, step: number?): number

@@ -77,6 +77,7 @@ DanceHudNames.Display = table.freeze({
 	EdgeBoxAttribute = "EdgeBoxAttribute",
 	EdgeJumpAttribute = "EdgeJumpAttribute",
 	EdgeCoverAttribute = "EdgeCoverAttribute",
+	PhoneShortSide = "PhoneShortSide",
 })
 
 DanceHudNames.Emotes = table.freeze({

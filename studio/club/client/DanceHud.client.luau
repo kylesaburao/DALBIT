@@ -39,7 +39,8 @@
 -- screen's height inside ScreenMargin; beyond that the tab's dances scroll under the tabs, the toggles and the speed
 -- slider, which stay. While the panel shows, its box (the panel frame's Rect) is published through
 -- ReplicatedStorage.DalbitPlayer.EdgeBox under Kit.Display.EdgeBoxAttribute and EdgeName, so the tools' hotbar keeps
--- clear of it; DanceHudLook.showPanel, EdgeSlot.panel's apply, shows the frame before EdgeSlot names the panel open.
+-- clear of it; on a phone, while open, it covers the rail (Kit.Display.EdgeCoverAttribute, EdgeSlot.cover: the other discs
+-- hide and its own stands alone, as every open edge panel's on a phone); DanceHudLook.showPanel, EdgeSlot.panel's apply, shows the frame before EdgeSlot names the panel open.
 -- This script is the wiring; the parts are its sibling modules in ReplicatedStorage.DalbitClub, each with its contract:
 --   DanceHudNames (every name), DanceHudConfig (the values and instances), DanceHudLayout and DanceHudRules (pure
 --   geometry and rules, tested offline by studio/club/tests/dancehud.luau), DanceHudWidgets (the sheet's blocks),
@@ -339,6 +340,7 @@ local function wirePresence()
 	table.insert(connections, view.head:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
 	table.insert(connections, view.bodyList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale))
 	hold(EdgeSlot.watch(player, c.edgePresence, rescale, c.edgeJumpAttribute, c.edgeCoverAttribute))
+	table.insert(connections, player:GetAttributeChangedSignal(c.edgeOpenAttribute):Connect(rescale))
 	hold(HudViewport.watch(rescale))
 	refresh()
 end
@@ -362,6 +364,7 @@ table.insert(
 	connections,
 	view.gui.Destroying:Connect(function()
 		alive = false
+		EdgeSlot.cover(player, c.edgeCoverAttribute, c.disc, false)
 		for _, connection in connections do
 			connection:Disconnect()
 		end
