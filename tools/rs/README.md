@@ -293,8 +293,8 @@ The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the tab
 | `full-suite` | `tools/rs/bin/run_suites --log <jobdir>/run_suites.log` | 0 (it takes its own) |
 | `gate` | `zsh tools/rs/bin/code_quality` | 0 (it takes its own) |
 | `seoul-check` | `python3 studio/context/seoul_plan.py --check` | `WORKERS_MAX` of the job's `studio/context/seoul_fork.py` (an error if missing) |
-| `numerics` | `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check` | 1 |
-| `numerics-plain` | the same with `--check --plain` | 1 |
+| `numerics` | `tools/rs/bin/numerics check` | 1 |
+| `numerics-plain` | the same with `--plain` | 1 |
 | `district` | in `studio/context`: `python3 district_plan.py <jobdir>/District.svg <jobdir>/DistrictPlan.luau` | 1 |
 
 Extra arguments are appended to the command (each after `--only`, for `suites`).
@@ -445,6 +445,9 @@ The scene-numerics package (`studio/club/client/PreparedNumerics`) is checked ag
 (`numerics_manifest.json` beside the Python) with the same NOTE, PASS and FAIL lines, error messages, PHASE lines (their
 seconds aside) and exit codes. It writes nothing. The wrapper is `bin/hudicons`'s pattern (built from the checkout it is
 run in, under `mhold slots build`; `numerics/tests/wrapper_test.rs`).
+The suite `studio/club/tests/prepared_freshness.sh` runs `check`. Its `CRATE=numerics` line selects it (`which_suites`,
+"whichsuites" below) when `numerics` or a crate it builds from (`kit`, `luaubundle`) changes, and it names the generator
+(`generate_numerics.py`), so what the generator's imports and literal paths reach, and every Kit change, select it.
 
 The input state's per-file digest is one seam, `numerics::deps::FileDigest`. The check and `state` use `blind_digest`:
 for a `.luau` or `.lua` file that is UTF-8, sha256 over the line `moonlight-numerics-luau-tokens-v1` then each code
