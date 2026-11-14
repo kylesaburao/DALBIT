@@ -33,7 +33,11 @@ pub fn is_plain(asked: bool) -> bool {
 /// luau's flags for a run (luau_bundle.py `luau_flags`).
 #[must_use]
 pub fn luau_flags(asked_plain: bool) -> &'static [&'static str] {
-    if is_plain(asked_plain) { &PLAIN_FLAGS } else { &LUAU_FLAGS }
+    if is_plain(asked_plain) {
+        &PLAIN_FLAGS
+    } else {
+        &LUAU_FLAGS
+    }
 }
 
 /// The mode a run computes on (luau_bundle.py `luau_mode`).
@@ -80,14 +84,17 @@ pub fn stream(mut command: Command, stderr_path: &Path, mut on_line: impl FnMut(
     let mut chunk = Vec::new();
     loop {
         chunk.clear();
-        let read = reader.read_until(LF, &mut chunk).map_err(|e| Error(format!("{LUAU}: {e}")))?;
+        let read = reader
+            .read_until(LF, &mut chunk)
+            .map_err(|e| Error(format!("{LUAU}: {e}")))?;
         if read == 0 {
             break;
         }
         universal_lines(&String::from_utf8_lossy(&chunk), &mut on_line);
     }
     let status = child.wait().map_err(|e| Error(format!("{LUAU}: {e}")))?;
-    let stderr = std::fs::read(stderr_path).map_err(|e| Error(format!("cannot read {}: {e}", stderr_path.display())))?;
+    let stderr =
+        std::fs::read(stderr_path).map_err(|e| Error(format!("cannot read {}: {e}", stderr_path.display())))?;
     Ok(Streamed { status, stderr })
 }
 

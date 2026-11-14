@@ -67,9 +67,14 @@ pub fn kit_chunk(repo: &Path) -> Result<String> {
         let expr = require_text(path);
         let count = chunk.matches(&expr).count();
         if count != 1 {
-            return Err(Error(format!("{entry} requires {expr} {count} times; kit_chunk inlines one")));
+            return Err(Error(format!(
+                "{entry} requires {expr} {count} times; kit_chunk inlines one"
+            )));
         }
-        chunk = chunk.replace(&expr, &INLINE_FORM.replacen(PLACEHOLDER, text.trim_end_matches(NEWLINE), 1));
+        chunk = chunk.replace(
+            &expr,
+            &INLINE_FORM.replacen(PLACEHOLDER, text.trim_end_matches(NEWLINE), 1),
+        );
     }
     Ok(chunk)
 }

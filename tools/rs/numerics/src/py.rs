@@ -50,7 +50,11 @@ const FIRST_INVALID: u8 = 0xf5;
 /// Python's `repr(text)`.
 #[must_use]
 pub fn repr_str(text: &str) -> String {
-    let quote = if text.contains(SINGLE) && !text.contains(DOUBLE) { DOUBLE } else { SINGLE };
+    let quote = if text.contains(SINGLE) && !text.contains(DOUBLE) {
+        DOUBLE
+    } else {
+        SINGLE
+    };
     let mut out = String::with_capacity(text.len() + 2);
     out.push(quote);
     for c in text.chars() {
@@ -100,14 +104,21 @@ pub fn float_repr(x: f64) -> String {
     let count = i32::try_from(digits.len()).unwrap_or(i32::MAX);
     if !(EXP_LOW..EXP_HIGH).contains(&exponent) {
         let (head, rest) = digits.split_at(1);
-        let rest = if rest.is_empty() { String::new() } else { format!(".{rest}") };
+        let rest = if rest.is_empty() {
+            String::new()
+        } else {
+            format!(".{rest}")
+        };
         let esign = if exponent < 0 { '-' } else { '+' };
         return format!("{sign}{head}{rest}e{esign}{:02}", exponent.abs());
     }
     let body = if exponent < 0 {
         format!("0.{}{digits}", "0".repeat(usize::try_from(-exponent - 1).unwrap_or(0)))
     } else if exponent >= count - 1 {
-        format!("{digits}{}.0", "0".repeat(usize::try_from(exponent - count + 1).unwrap_or(0)))
+        format!(
+            "{digits}{}.0",
+            "0".repeat(usize::try_from(exponent - count + 1).unwrap_or(0))
+        )
     } else {
         let point = usize::try_from(exponent + 1).unwrap_or(0);
         format!("{}.{}", &digits[..point], &digits[point..])
@@ -131,7 +142,10 @@ pub fn repr(value: &Value) -> String {
         Value::String(text) => repr_str(text),
         Value::Array(items) => format!("[{}]", items.iter().map(repr).collect::<Vec<_>>().join(", ")),
         Value::Object(map) => {
-            let pairs: Vec<String> = map.iter().map(|(k, v)| format!("{}: {}", repr_str(k), repr(v))).collect();
+            let pairs: Vec<String> = map
+                .iter()
+                .map(|(k, v)| format!("{}: {}", repr_str(k), repr(v)))
+                .collect();
             format!("{{{}}}", pairs.join(", "))
         }
     }
@@ -149,7 +163,10 @@ pub fn str_of(value: &Value) -> String {
 /// Python's `repr` of a list of string pairs (`[('a', 'b')]`).
 #[must_use]
 pub fn repr_pairs(pairs: &[(String, String)]) -> String {
-    let items: Vec<String> = pairs.iter().map(|(a, b)| format!("({}, {})", repr_str(a), repr_str(b))).collect();
+    let items: Vec<String> = pairs
+        .iter()
+        .map(|(a, b)| format!("({}, {})", repr_str(a), repr_str(b)))
+        .collect();
     format!("[{}]", items.join(", "))
 }
 
@@ -232,7 +249,10 @@ pub fn get<'a>(value: &'a Value, key: &str) -> Result<&'a Value> {
     match value {
         Value::Object(map) => map.get(key).ok_or_else(|| error::key(key)),
         Value::Array(_) => Err(error::type_error("list indices must be integers or slices, not str")),
-        other => Err(error::type_error(&format!("'{}' object is not subscriptable", type_name(other)))),
+        other => Err(error::type_error(&format!(
+            "'{}' object is not subscriptable",
+            type_name(other)
+        ))),
     }
 }
 
@@ -251,7 +271,10 @@ pub fn iter(value: &Value) -> Result<Vec<Value>> {
         Value::Array(items) => Ok(items.clone()),
         Value::Object(map) => Ok(map.keys().map(|k| Value::String(k.clone())).collect()),
         Value::String(text) => Ok(text.chars().map(|c| Value::String(c.to_string())).collect()),
-        other => Err(error::type_error(&format!("'{}' object is not iterable", type_name(other)))),
+        other => Err(error::type_error(&format!(
+            "'{}' object is not iterable",
+            type_name(other)
+        ))),
     }
 }
 
@@ -293,7 +316,9 @@ pub fn decode(bytes: Vec<u8>) -> Result<String> {
         } else {
             "invalid continuation byte"
         };
-        Error::Value(format!("'{CODEC}' codec can't decode byte 0x{byte:02x} in position {at}: {reason}"))
+        Error::Value(format!(
+            "'{CODEC}' codec can't decode byte 0x{byte:02x} in position {at}: {reason}"
+        ))
     })
 }
 
@@ -305,7 +330,11 @@ pub fn read_bytes(path: &Path) -> Result<Vec<u8>> {
 /// `path.read_text()`: UTF-8 with universal newlines (`\r\n` and a lone `\r` read as `\n`).
 pub fn read_text(path: &Path) -> Result<String> {
     let text = decode(read_bytes(path)?)?;
-    Ok(if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n") } else { text })
+    Ok(if text.contains('\r') {
+        text.replace("\r\n", "\n").replace('\r', "\n")
+    } else {
+        text
+    })
 }
 
 #[cfg(test)]

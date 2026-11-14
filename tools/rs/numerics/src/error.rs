@@ -94,7 +94,10 @@ mod tests {
             os(&missing, Some(Path::new("/nonexist/x"))).to_string(),
             "[Errno 2] No such file or directory: '/nonexist/x'"
         );
-        assert_eq!(os(&io::Error::from_raw_os_error(32), None).to_string(), "[Errno 32] Broken pipe");
+        assert_eq!(
+            os(&io::Error::from_raw_os_error(32), None).to_string(),
+            "[Errno 32] Broken pipe"
+        );
         assert_eq!(key("formatVersion").to_string(), "'formatVersion'");
     }
 }

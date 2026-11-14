@@ -19,7 +19,10 @@ pub fn bundle_text(repo: &Path, script: &str, sources: &[Source<'_>]) -> Result<
     for source in sources {
         args.push(long_string(&source_text(repo, *source)?));
     }
-    Ok(format!("{WRAP_OPEN}{script}{WRAP_CLOSE}{}{WRAP_END}", args.join(ARG_JOIN)))
+    Ok(format!(
+        "{WRAP_OPEN}{script}{WRAP_CLOSE}{}{WRAP_END}",
+        args.join(ARG_JOIN)
+    ))
 }
 
 /// `bundled` with the Luau expressions `args` added after its sources, before its closing call (generate.py
