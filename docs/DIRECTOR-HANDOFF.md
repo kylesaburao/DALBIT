@@ -20,6 +20,17 @@ delete the turn-3 backups (b5's word). g2's items 1 (12db37073), 3 (5fab49e08), 
 is live, g2 lands the DJ-local duck g2-phones-duck2 108b62717 (PhonesShare 0.5, the user: "Headphones at most half"). Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
 hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
 
+**Latest (2026-11-13, late):** THE TOWER-FOOT GROUND (brief 64 item 37, turn64-37_Site, main bbea95807, page
+3c185eefd) LIVE AND SAVED: Site 18,002 to 19,363 parts, the 16 holes closed (10,875 points to 0), sky mask rebuilt
+(sums d41ff7345); follow-ups NEEDLE 0.5 strip, GUST kerb slivers, clusters #3 and #18 (dir1's hm-ground). The SKY CAR
+TURN is released (brief 68 item 89, confirmed to me directly): sky-car's squash sky-car-68-final lands by my
+`land.sh --director --prove`, then a moonlight-writer (brief staged in scratchpad/skycar-turn/writer-brief.md, Towers
+graft only, expected-Towers.json from sky-car) and one smoke Play (scratchpad/skycar-turn/play-checklist.md: car 1-7,
+two tower feet, DJ item 198 checks), then the user's save. MOON round 6 landed and accepted for now (brief 61 item 197);
+item 198 (DJ reopen prompt + DECKS icon) landed. b6: land.sh `--prove` stamp landing; the slow-test package
+(609be9aaf) and the which_suites Kit line-map bug wait for the car. g2 ~370k: reads only, then replace from mb2.md.
+New rules today: a builder lives only in its session; no stray jobs; a proven tools/rs tree skips check.sh.
+
 **Status (2026-11-13, night):** LIVE AND SAVED today: turn A, walls, spawn (21.36), turn B, THE HALL AND PARK (21.39,
 50b9f54de), THE RAIN MASK (21.42, c9826f615; budget 50 ms 21.43; Play 6/6 PASS; Building_PreGustRoom deleted). Brief 66:
 7 of 7 turns live, plus THE PLANT TURN (21.40/21.41 on the fast path 21.44, 0ce5505b0; Play PASS; backups deleted)
