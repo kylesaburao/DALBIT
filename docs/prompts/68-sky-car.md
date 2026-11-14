@@ -267,6 +267,11 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     larger stands as drawn and the smaller steps by a few sets; paving joints part round the thresholds over them;
     the gate's kerb runs end at its stone blocks and the rail a set short of the posts; the 0.2 pad markers are
     invisible; a ring is as thick as the lesser of its width and twice its height over the deck.
+89. **The sky car turn is released in advance** (the user, 2026-11-13: "Please just expedite on efficiency of the
+    flying car feature as a whole. It's been almost 5 hours and it's still not shipped"; answer "Release it now,
+    document any issues for follow up"): the MOONLIGHT turn (the car, the HUD and both bays) starts as soon as its
+    package lands, with no second ask. An issue that doesn't stop the turn's gates is written down as a follow-up item
+    here and the turn carries on.
 
 ## Next
 
