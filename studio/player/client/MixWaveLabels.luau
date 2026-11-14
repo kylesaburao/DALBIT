@@ -1,6 +1,6 @@
 --!strict
 -- MixWaveLabels: the words inside one lane of the hall DJ panel's wave strip (brief 61 item 217; WaveStrip.dc.html): the hot
--- cue flags, the edge chips for cues outside the window, the LOOP chip and the PAUSED or EMPTY tag. Roblox glue over
+-- cue flags, the edge chips for cues outside the window (a drawn arrow and the numbers), the LOOP chip and the PAUSED or EMPTY tag. Roblox glue over
 -- MixStripMarks, which decides every box (inside the lane, none over another); this copies a box to its label, so a label that
 -- is not shown is Visible false (the HUD overlap gate counts every visible label) and none is ever parked off the lane. Every
 -- word is HudText's, every look value Kit.Display's through HudLook.
@@ -18,6 +18,7 @@ local MixConfig = require("../DalbitMix/MixConfig")
 local MixPanelText = require("./MixPanelText")
 local MixStripConfig = require("../DalbitMix/MixStripConfig")
 local MixStripMarks = require("../DalbitMix/MixStripMarks")
+local MixWaveArrow = require("./MixWaveArrow")
 local MixWaveLane = require("./MixWaveLane")
 
 local Name, Chip, Words = HudLook.Name, MixStripConfig.Chip, MixStripConfig.Words
@@ -29,6 +30,8 @@ export type Labels = {
 	flags: { Plate },
 	before: Plate,
 	after: Plate,
+	arrows: { Frame }, -- the edge chips' drawn arrows (before, after), each a child of its chip
+	pads: { UIPadding }, -- the edge chips' padding at the arrow's side (before, after)
 	loop: Plate,
 	status: Plate,
 	ring: UIStroke, -- the status tag's ring (PAUSED)
@@ -64,17 +67,32 @@ function MixWaveLabels.new(clip: Frame, make: { created: { Instance } }): Labels
 		flags[index] = plate(clip, created, tostring(index), true)
 	end
 	local status = plate(clip, created, Words.Paused, false)
+	-- PAUSED is a ring tag: a full-round dark plate with a 55% ring (the secondary words' share), shown with the word
 	local ring = HudText.ring(status.label, HudText.RingRole.Rest)
+	ring.Transparency = HudLook.number(Name.TextSecondaryTransparency)
 	ring.Enabled = false
 	table.insert(created, ring)
+	table.insert(created, HudLook.corner(status.label))
+	status.label.BackgroundColor3 = HudLook.color(Name.PlateSolid)
 	local moon = HudIcons.new(clip, HudIcons.Name.moon, { size = Chip.EdgeH })
 	moon.ZIndex = LAYER
 	moon.Visible = false
 	table.insert(created, moon)
+	local before, after = plate(clip, created, "", true), plate(clip, created, "", true)
+	local led = HudLook.color(Name.Led)
+	local arrows =
+		{ MixWaveArrow.new(before.label, true, led, created), MixWaveArrow.new(after.label, false, led, created) }
+	before.label.TextXAlignment, after.label.TextXAlignment = Enum.TextXAlignment.Right, Enum.TextXAlignment.Left
+	local pads = { Instance.new("UIPadding"), Instance.new("UIPadding") }
+	pads[1].Parent, pads[2].Parent = before.label, after.label
+	table.insert(created, pads[1])
+	table.insert(created, pads[2])
 	return {
 		flags = flags,
-		before = plate(clip, created, Words.ArrowBefore, true),
-		after = plate(clip, created, Words.ArrowAfter, true),
+		before = before,
+		after = after,
+		arrows = arrows,
+		pads = pads,
 		loop = plate(clip, created, Words.Loop, true),
 		status = status,
 		ring = ring,
@@ -90,7 +108,7 @@ end
 -- The px per character the strip's words take: the widest of them, in the HUD face.
 function MixWaveLabels.advance(textSize: number): number
 	local widest = 0
-	for _, words in { Words.Loop, Words.Paused, Words.Empty, `{Words.ArrowBefore} 1 2 3 4` } do
+	for _, words in { Words.Loop, Words.Paused, Words.Empty, "1 2 3 4" } do
 		widest = math.max(widest, MixPanelText.rowWidth(words, textSize) / #words)
 	end
 	return widest / textSize
@@ -140,15 +158,27 @@ local function rescale(self: Labels, scale: number)
 		p.w, p.h = -1, -1 -- sized again
 	end
 	self.moon.Size = UDim2.fromOffset(Chip.EdgeH * scale, Chip.EdgeH * scale)
+	-- the arrow at the chip's far end inside its padding, the numbers at the other side
+	local pad = UDim.new(0, Chip.EdgePad * scale)
+	self.pads[1].PaddingRight, self.pads[2].PaddingLeft = pad, pad
+	for index, arrow in self.arrows do
+		arrow.Size = MixWaveArrow.size(scale)
+		arrow.AnchorPoint = Vector2.new(if index == 1 then 0 else 1, 0.5)
+		arrow.Position = UDim2.new(if index == 1 then 0 else 1, (if index == 1 then 1 else -1) * pad.Offset, 0.5, 0)
+	end
 end
 
--- EMPTY: the crescent at the box's left and the word after it; PAUSED: the word in a ring.
+-- EMPTY: the crescent at the box's left and the word after it; PAUSED: the word on a plate in a ring.
 local function updateStatus(self: Labels, box: MixStripMarks.Box, word: string)
 	local status = self.status
 	local empty = word == Words.Empty
 	local crescent = if empty then Chip.EdgeH else 0
 	putRect(self, status, box.x + crescent, box.y, box.w - crescent, box.h, box.visible)
 	self.ring.Enabled = box.visible and not empty
+	local plate = if box.visible and not empty then HudLook.number(Name.PlateSolidTransparency) else 1
+	if status.label.BackgroundTransparency ~= plate then
+		status.label.BackgroundTransparency = plate
+	end
 	if word ~= "" then
 		setWords(status.label, word)
 	end
@@ -178,11 +208,11 @@ function MixWaveLabels.update(self: Labels, input: MixStripMarks.Input, scale: n
 	put(self, self.after, placed.after)
 	if placed.before.mask ~= self.masks.before then
 		self.masks.before = placed.before.mask
-		setWords(self.before.label, `{Words.ArrowBefore} {MixStripMarks.edgeText(placed.before.mask)}`)
+		setWords(self.before.label, MixStripMarks.edgeText(placed.before.mask))
 	end
 	if placed.after.mask ~= self.masks.after then
 		self.masks.after = placed.after.mask
-		setWords(self.after.label, `{MixStripMarks.edgeText(placed.after.mask)} {Words.ArrowAfter}`)
+		setWords(self.after.label, MixStripMarks.edgeText(placed.after.mask))
 	end
 	put(self, self.loop, placed.loop)
 	updateStatus(self, placed.status, placed.statusWord)
