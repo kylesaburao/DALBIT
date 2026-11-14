@@ -9,14 +9,14 @@
   with git diff (no build) and skips a proved tree only when none changed. Open: 8 seoul-facades data files (park, site,
   junction and hall pieces, heads, interface_rows, ceil.rle, spec.sha256) and the harness oracles still map to the
   whole crate.
-- **(a) built, landing with the director** (b6-iso-pages, tip b8813779f on cb0feb202): Towers write 26 self-contained
+- **(a) landed** (main 58c324c24, by the director): Towers write 26 self-contained
   pages from fixed group starts (`seoul-facades/src/page/groups.rs`), each with its own rows, Strings and Elements rows;
   cross-page refs are links by element id; the section module's join rebases page-local refs on schema columns
   (luaupage `rejoin.rs`, seoul-core `assemble/grouped.rs`; Site and Below unchanged). Proof: `towers --diff` against the
   old format 0 changed of 2,737 elements; the luau dereferenced dump of the joined section and SeoulTowers.read/merge
   identical to main's; 3 parts added to Gust detail.23.6.0 changed only SeoulPlanTowers4.luau. Adding a group start
   renumbers the pages after it; a group past the 700 KB cap is a blocking error naming it.
-- **Worktrees:** scratchpad `b6/iso` (b6-iso-area), `b6/pages`, `b6/stamp`, `b6/scope` (the last two removable).
+- **Worktrees:** scratchpad `b6/iso` and `b6/track`.
 
 ## Pause record (2026-11-13, form: pause, docs/PAUSE.md; the second b6 of the day)
 - **Queued for the next b6** (done 2026-11-14, item 7 (c) above): the bays page's blob id in place of its commit sha.
