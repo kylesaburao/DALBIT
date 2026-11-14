@@ -43,8 +43,9 @@ speeds"):
    the user's release.
 5. **Player sky car 1.5x faster (sky-car):** brief 69 item 70, cruise and boost each 1.5 times. It goes into the same
    Play as item 4.
-**Model choice** (the user, 2026-11-14: "The simpler implementation tasks can go to Sonnet"): builders send simple
-implementation tasks to Sonnet implementers (BUILDER.md and builder.md already allow it). UI work is Sonnet.
+**Model choice** (the user, 2026-11-14: "The simpler implementation tasks can go to Sonnet", then "Prefer sonnet where
+possible"): builder.md "How you work" makes Sonnet the default for implementers and helpers, with Opus only where the
+work needs it.
 
 ## Pause (2026-11-13 to 14, full stop; the user: "begin coordinating close out after I save the car feature")
 

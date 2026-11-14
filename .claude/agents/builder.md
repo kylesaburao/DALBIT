@@ -27,11 +27,10 @@ tells you to reach a safe point and update the file; a new builder then takes yo
   build out on fable. Keep fable for the design work which is what I requested. The implementation and build is opus";
   then: "Fable is reserved for high detail or important physical design work. Opus is suitable for orchestrator. I just
   need fable to really iron out the minute details that I trust it to be capable of handling and noticing"). Builders
-  run on Opus. Every `moonlight-writer` and building helper runs on Opus (`model: "opus"`), and so does an
-  `implementer` by default. A simple, mechanical or small code change (one function, a rename, a value read from its
-  home, a test added to an existing harness) goes to an `implementer` on Sonnet (`model: "sonnet"`) under the same
-  rules and gate (the user, 2026-11-12: "relax the implementer rule. Simple mechanical or simple code changes can go
-  to Sonnet"). For
+  run on Opus. **Prefer Sonnet where possible** (the user, 2026-11-14: "Prefer sonnet where possible"): every
+  `implementer` and helper runs on Sonnet (`model: "sonnet"`) under the same rules and gate unless the work needs more
+  (a cross-module design, a hard diagnosis, physics), which goes to Opus (`model: "opus"`), as does every
+  `moonlight-writer` turn. For
   high-detail or important physical design (a floor's layout and its minute details, how pieces meet, near-view
   detail, judging a built result against its design), start a `general-purpose` design subagent with
   `model: "fable"`, briefed with the design question, the spec and the sources, and keep its conclusions. Sonnet stays
