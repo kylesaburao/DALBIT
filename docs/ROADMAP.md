@@ -72,7 +72,9 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
   For a future session; needs its own brief.
 - **Bug: no way to take the DJ decks at HANMADANG** (the user, 2026-11-13: "I can't seem to take DJ control in
   HAMADANG stadium. I can click the UI to join the DJ queue but there's no option to actually take control while I'm in
-  the stadium's DJ platform"). Being diagnosed in the background (dir1's dj-stadium).
+  the stadium's DJ platform"). Being fixed in the background (dir1's dj-stadium): the stage-front prompt is out of
+  reach from the platform (about 14 studs against a reach of 10). The user (2026-11-13: "Yes, add it at the decks"):
+  the same JOIN/TAKE prompt is added at the DJ set, keeping the floor one (brief 61 item 147.3); runtime-only.
 
 ## Between phases
 
