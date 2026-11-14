@@ -27,7 +27,7 @@
 --   Arriving restarts a DJ's act (adapters.settle); the one coming first takes a move no DJ at a stand uses
 --   (adapters.pickAct).
 -- One swap runs at a time: a change while a swap is under way waits, and its swap starts, change passed, as that one ends.
--- The walks are the server's (adapters.walk: DjSwapWalk along the route's points), so the timing is exact and no walk fails.
+-- The walks are the server's (adapters.walk: Path legs along the route's points), so the timing is exact and no walk fails.
 -- The door: held by route position, doorTime before the walker reaches the Path's holdBefore point (a walker starting nearer
 -- than that waits out the difference, which the lead counts), let go as the walker reaches its releaseAfter point; a DoorHold
 -- counts those holding it, so two walkers share one hold.
@@ -51,7 +51,7 @@ DjSwaps.REASON = table.freeze({
 export type Adapters<Body> = {
 	-- body's walking speed, studs a second
 	speedOf: (body: Body) -> number,
-	-- moves body along points[from] .. points[upto] at speed (DjSwapWalk), then done
+	-- moves body along points[from] .. points[upto] at speed, then done
 	walk: (body: Body, points: { Point }, from: number, upto: number, speed: number, done: () -> ()) -> (),
 	-- calls fn after seconds
 	delay: (seconds: number, fn: () -> ()) -> (),

@@ -14,12 +14,12 @@
 --       -- attributes it publishes on its Configuration; one not published holds nobody), within
 --       -- Gap seconds of that player's last throw, or with a throw already in hand; else true
 --   ClubThrow.throwFrom(model, aim) -> boolean -- any body's throw (a character or a crowd NPC), no zone or gap check:
---       -- false with a throw already in its hand. With the client animation switch on (NpcAnimSlots.enabled, brief 61
---       -- item 242) a body NpcAnimSlots holds (an NPC's) throws on the clients alone: the throw (ClubNpcThrow: the
---       -- server time and the aim) is written on its model's ClubThrowNames.Attr.Throw, the throw animation published
---       -- as its Shot record at the same time, and each client releases its own stick at its own track's Release
---       -- marker (ClubNpcSticks); the server makes no stick, and holds the hand busy ReleaseTime. An NPC the switch
---       -- finds unregistered throws as below, warned. Otherwise the OverarmThrow animation (AnimId) plays on its Animator and the
+--       -- false with a throw already in its hand. A body NpcAnimSlots holds (an NPC's, brief 61 item 242) throws on
+--       -- the clients alone: the throw (ClubNpcThrow: the server time and the aim) is written on its model's
+--       -- ClubThrowNames.Attr.Throw, the throw animation published as its Shot record at the same time, and each
+--       -- client releases its own stick at its own track's Release marker (ClubNpcSticks); the server makes no stick,
+--       -- and holds the hand busy ReleaseTime. An NPC NpcAnimSlots does not hold throws as below, warned. Otherwise
+--       -- (a player's character) the OverarmThrow animation (AnimId) plays on its Animator and the
 --       -- stick leaves the right hand at the animation's Release marker, or ReleaseTime after the start if no marker
 --       -- comes first; with no Animator, or an animation that does not load, it leaves at ReleaseTime (warned); with
 --       -- AnimId 0 it leaves at once
@@ -233,14 +233,14 @@ local function npcAnimOf(): NpcAnim?
 	return found
 end
 
--- with the switch on, model's NPC body and the modules that publish its throw; nil for a player's character, with
--- the switch off, or for a body NpcAnimSlots does not hold (warned: it throws as the server's)
+-- model's NPC body and the modules that publish its throw; nil for a player's character, or for a body NpcAnimSlots
+-- does not hold (warned: it throws as the server's)
 local function clientBody(model: Model): (SlotNpc?, NpcAnim?)
 	if Players:GetPlayerFromCharacter(model) ~= nil then
 		return nil, nil
 	end
 	local npcAnim = npcAnimOf()
-	if npcAnim == nil or not npcAnim.slots.enabled() then
+	if npcAnim == nil then
 		return nil, nil
 	end
 	local npc = npcAnim.slots.forModel(model)
