@@ -2,8 +2,10 @@
 -- The glowstick throw (docs/detail-notes/b4-features-design.md item 6, "Club only"): the owner of the thrown sticks on
 -- a show venue's floor (Kit.ShowVenues; one folder for every venue). A player's throw comes through the player system's sticks remote (Kit.Emotes.RemoteSticks, which
 -- checks the verb, the aim, its own limiter, the Glowsticks attribute and a live character, then calls throw); the
--- crowds' come from ClubCrowdThrow on a peak drop, each venue's on this same floor (throwFrom). Values ClubThrowConfig; rules ClubThrowRules; names
--- ClubThrowNames (ReplicatedStorage.DalbitClub); the stick's look ClubStick, the held sticks' own. It requires none of
+-- crowds' come from ClubCrowdThrow on a peak drop, each venue's on this same floor (throwFrom). Values ClubThrowConfig
+-- (the gap, the crowd's) and ClubThrowFlight (the flight and the floor, ReplicatedStorage.DalbitClub's); rules
+-- ClubThrowRules; names ClubThrowNames (ReplicatedStorage.DalbitClub); the floor's keeper ClubStickFloor; the stick's
+-- look ClubStick, the held sticks' own. It requires none of
 -- the ClubLife graph (ClubLifeDeps waits for the NPC and sound modules): Kit by a typed require, the venues' boxes through
 -- VenueHere (each venue's published ClubNames.Geometry attributes), read at each throw.
 --
@@ -12,7 +14,12 @@
 --       -- attributes it publishes on its Configuration; one not published holds nobody), within
 --       -- Gap seconds of that player's last throw, or with a throw already in hand; else true
 --   ClubThrow.throwFrom(model, aim) -> boolean -- any body's throw (a character or a crowd NPC), no zone or gap check:
---       -- false with a throw already in its hand. The OverarmThrow animation (AnimId) plays on its Animator and the
+--       -- false with a throw already in its hand. With the client animation switch on (NpcAnimSlots.enabled, brief 61
+--       -- item 242) a body NpcAnimSlots holds (an NPC's) throws on the clients alone: the throw (ClubNpcThrow: the
+--       -- server time and the aim) is written on its model's ClubThrowNames.Attr.Throw, the throw animation published
+--       -- as its Shot record at the same time, and each client releases its own stick at its own track's Release
+--       -- marker (ClubNpcSticks); the server makes no stick, and holds the hand busy ReleaseTime. An NPC the switch
+--       -- finds unregistered throws as below, warned. Otherwise the OverarmThrow animation (AnimId) plays on its Animator and the
 --       -- stick leaves the right hand at the animation's Release marker, or ReleaseTime after the start if no marker
 --       -- comes first; with no Animator, or an animation that does not load, it leaves at ReleaseTime (warned); with
 --       -- AnimId 0 it leaves at once
@@ -23,18 +30,19 @@
 --       -- and the folder with its sticks (ClubLifeSetup.teardown)
 --
 -- A thrown stick: one ClubStick (lit), physics alone (no venue's floor height is assumed), HandOffset ahead of the right hand along the aim, unanchored and collidable, the
--- server its network owner, launched at Speed along the aim plus Arc up (ClubThrowRules.velocity) and tumbling at
+-- server its network owner, launched at Speed along the aim plus Arc up (ClubThrowFlight.velocity) and tumbling at
 -- Spin. It lands and lies loose, so anyone can kick it; there is no pickup. It glows Glow seconds, then fades over
--- FadeTime and is destroyed. At most MaxOnFloor glow at once: one more and the oldest fades first. The floor sticks
+-- FadeTime and is destroyed. At most MaxOnFloor of the server's glow at once (ClubStickFloor): one more and the oldest
+-- fades first; the NPCs' client-only sticks are each client's own pool and never count here. The floor sticks
 -- outlive their thrower (a player who leaves only loses the gap record). Each client colours them with the club's wash
 -- (StickColor).
 -- State: this module owns `state` (below), written here alone: the folder, its connections, each player's last throw,
--- the glowing sticks oldest first, every stick record with its timer, the throws in hand and the warnings' times.
+-- the floor's keeper, the throws in hand, the NPC animation modules once found and the warnings' times.
 -- ModuleScript at ServerScriptService.DalbitClub.ClubThrow. Mirror of studio/club/ClubThrow.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
-local TweenService = game:GetService("TweenService")
 
 local LifeNames = require("./ClubLifeNames")
 local ClubStick = require("./ClubStick")
@@ -47,10 +55,19 @@ type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
 type VenueNames = typeof(require(ReplicatedStorage.DalbitClub.VenueNames))
 type ThrowNames = typeof(require(ReplicatedStorage.DalbitClub.ClubThrowNames))
 type VenueHere = typeof(require(ReplicatedStorage.DalbitClub.VenueHere))
+type Flight = typeof(require(ReplicatedStorage.DalbitClub.ClubThrowFlight))
+type StickFloor = typeof(require(ReplicatedStorage.DalbitClub.ClubStickFloor))
+type NpcThrow = typeof(require(ReplicatedStorage.DalbitClub.ClubNpcThrow))
+type NpcAnimSlots = typeof(require(ServerScriptService.DalbitNpcs.NpcAnimSlots))
+type NpcAnimNames = typeof(require(ServerScriptService.DalbitNpcs.NpcAnimNames))
+type SlotNpc = typeof(assert(require(ServerScriptService.DalbitNpcs.NpcAnimSlots).forModel(nil :: never), "a body"))
 local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
 local VenueNames = require(Shared:WaitForChild(M.VenueNames)) :: VenueNames
 local Names = require(Shared:WaitForChild(M.ClubThrowNames)) :: ThrowNames
 local VenueHere = require(Shared:WaitForChild(M.VenueHere)) :: VenueHere
+local Flight = require(Shared:WaitForChild(Names.Module.ClubThrowFlight)) :: Flight
+local StickFloor = require(Shared:WaitForChild(Names.Module.ClubStickFloor)) :: StickFloor
+local NpcThrow = require(Shared:WaitForChild(Names.Module.ClubNpcThrow)) :: NpcThrow
 
 local Kit = require(ServerStorage:WaitForChild(M.DalbitBuild):WaitForChild(M.Kit)) :: Kit
 local CLASS = Names.Class
@@ -65,12 +82,14 @@ local WHY = table.freeze({
 	Busy = "busy",
 	Hand = "hand",
 	Anim = "anim",
+	Unheld = "unheld",
 })
 
 local ClubThrow = {}
 
--- a stick on the floor and its timer (its glow's end, then its fade's)
-type Stick = { part: Part, light: PointLight?, timer: thread? }
+-- the NPC animation modules (ServerScriptService.DalbitNpcs'), found on the first throw
+type NpcAnim = { slots: NpcAnimSlots, names: NpcAnimNames }
+type Floor = typeof(StickFloor.new(nil :: never))
 -- a throw in hand, waiting for its release
 type Pending = { connections: { RBXScriptConnection }, timer: thread? }
 
@@ -78,8 +97,8 @@ local state = {
 	folder = nil :: Folder?,
 	connections = {} :: { RBXScriptConnection },
 	last = {} :: { [Player]: number },
-	glowing = {} :: { Stick },
-	sticks = {} :: { [Stick]: boolean },
+	floor = nil :: Floor?,
+	npcAnim = nil :: NpcAnim?,
 	pending = {} :: { [Model]: Pending },
 	warned = {} :: { [string]: number },
 }
@@ -109,6 +128,7 @@ function ClubThrow.start(): Folder
 	made:SetAttribute(Names.Attr.Gap, Config.Gap)
 	made.Parent = workspace
 	state.folder = made
+	state.floor = StickFloor.new(Flight)
 	table.insert(
 		state.connections,
 		Players.PlayerRemoving:Connect(function(player: Player)
@@ -131,44 +151,6 @@ function ClubThrow.start(): Folder
 	return made
 end
 
--- the stick fades out, then is gone
-local function fade(s: Stick)
-	local i = table.find(state.glowing, s)
-	if i ~= nil then
-		table.remove(state.glowing, i)
-	end
-	local part = s.part
-	local info = TweenInfo.new(Config.FadeTime)
-	TweenService:Create(part, info, { Transparency = 1 }):Play()
-	if s.light ~= nil then
-		TweenService:Create(s.light, info, { Brightness = 0 }):Play()
-	end
-	s.timer = task.delay(Config.FadeTime, function()
-		s.timer = nil
-		state.sticks[s] = nil
-		part:Destroy()
-	end)
-end
-
--- the stick is on the floor: it glows Glow seconds, and the oldest fade past MaxOnFloor
-local function keep(part: Part)
-	local s: Stick = { part = part, light = ClubStick.light(part), timer = nil }
-	state.sticks[s] = true
-	table.insert(state.glowing, s)
-	for _ = 1, Rules.overflow(#state.glowing, Config.MaxOnFloor) do
-		local oldest = state.glowing[1]
-		if oldest.timer ~= nil then
-			task.cancel(oldest.timer)
-			oldest.timer = nil
-		end
-		fade(oldest)
-	end
-	s.timer = task.delay(Config.Glow, function()
-		s.timer = nil
-		fade(s)
-	end)
-end
-
 -- the right hand (R15's, else R6's arm)
 local function handOf(model: Model): BasePart?
 	local hand = model:FindFirstChild(RIGHT.hand) or model:FindFirstChild(RIGHT.arm)
@@ -186,7 +168,7 @@ local function release(model: Model, aim: Vector3)
 		say(WHY.Hand, model.Name .. " has no right hand: its throw is lost")
 		return
 	end
-	local at = hand.Position + aim * Config.HandOffset
+	local at = hand.Position + aim * Flight.HandOffset
 	local stick = ClubStick.new(Kit, true)
 	stick.Anchored = false
 	stick.CanCollide = true
@@ -194,10 +176,13 @@ local function release(model: Model, aim: Vector3)
 	stick.CFrame = CFrame.lookAt(at, at + aim)
 	stick.Parent = folder
 	stick:SetNetworkOwner(nil)
-	local vx, vy, vz = Rules.velocity(aim.X, aim.Y, aim.Z, Config.Speed, Config.Arc)
+	local vx, vy, vz = Flight.velocity(aim.X, aim.Y, aim.Z, Flight.Speed, Flight.Arc)
 	stick.AssemblyLinearVelocity = Vector3.new(vx, vy, vz)
-	stick.AssemblyAngularVelocity = stick.CFrame.RightVector * Config.Spin
-	keep(stick)
+	stick.AssemblyAngularVelocity = stick.CFrame.RightVector * Flight.Spin
+	local floor = state.floor
+	if floor ~= nil then
+		floor:keep(stick)
+	end
 end
 
 -- the throw animation on model's Animator, loaded and played; nil (warned) when it cannot play
@@ -209,7 +194,7 @@ local function playThrow(model: Model): AnimationTrack?
 		return nil
 	end
 	local anim = Instance.new(CLASS.Animation) :: Animation
-	anim.AnimationId = Names.AssetPrefix .. tostring(Config.AnimId)
+	anim.AnimationId = Names.AssetPrefix .. tostring(Flight.AnimId)
 	local ok, loaded = pcall(function(): AnimationTrack
 		return (animator :: Animator):LoadAnimation(anim)
 	end)
@@ -227,13 +212,80 @@ local function playThrow(model: Model): AnimationTrack?
 	return track
 end
 
+-- the NPC animation modules, found once (nil, warned, while ServerScriptService.DalbitNpcs lacks them)
+local function npcAnimOf(): NpcAnim?
+	local found = state.npcAnim
+	if found ~= nil then
+		return found
+	end
+	local npcs = ServerScriptService:FindFirstChild(M.DalbitNpcs)
+	local slots = if npcs ~= nil then npcs:FindFirstChild(Names.Module.NpcAnimSlots) else nil
+	local names = if npcs ~= nil then npcs:FindFirstChild(Names.Module.NpcAnimNames) else nil
+	if slots == nil or names == nil then
+		say(WHY.Unheld, "ServerScriptService.DalbitNpcs has no NpcAnimSlots: every throw is the server's")
+		return nil
+	end
+	found = {
+		slots = require(slots :: ModuleScript) :: NpcAnimSlots,
+		names = require(names :: ModuleScript) :: NpcAnimNames,
+	}
+	state.npcAnim = found
+	return found
+end
+
+-- with the switch on, model's NPC body and the modules that publish its throw; nil for a player's character, with
+-- the switch off, or for a body NpcAnimSlots does not hold (warned: it throws as the server's)
+local function clientBody(model: Model): (SlotNpc?, NpcAnim?)
+	if Players:GetPlayerFromCharacter(model) ~= nil then
+		return nil, nil
+	end
+	local npcAnim = npcAnimOf()
+	if npcAnim == nil or not npcAnim.slots.enabled() then
+		return nil, nil
+	end
+	local npc = npcAnim.slots.forModel(model)
+	if npc == nil then
+		say(WHY.Unheld, model.Name .. " is no body NpcAnimSlots holds: its stick is the server's")
+		return nil, nil
+	end
+	return npc, npcAnim
+end
+
+-- an NPC's client-only throw: its stamp and aim on the model, the throw animation as its Shot record from the same
+-- stamp, and the hand busy ReleaseTime (the header)
+local function clientThrow(npcAnim: NpcAnim, npc: SlotNpc, model: Model, aim: Vector3)
+	local start = workspace:GetServerTimeNow()
+	model:SetAttribute(Names.Attr.Throw, NpcThrow.pack({ at = start, ax = aim.X, ay = aim.Y, az = aim.Z }))
+	local names = npcAnim.names
+	npcAnim.slots.play(npc, names.Slot.Shot, {
+		id = Flight.AnimId,
+		clock = names.Clock.Server,
+		start = start,
+		rate = 1,
+		looped = false,
+	})
+	local p: Pending = { connections = {}, timer = nil }
+	state.pending[model] = p
+	p.timer = task.delay(Flight.ReleaseTime, function()
+		p.timer = nil
+		if state.pending[model] == p then
+			state.pending[model] = nil
+		end
+	end)
+end
+
 function ClubThrow.throwFrom(model: Model, aim: Vector3): boolean
 	if state.pending[model] ~= nil then
 		say(WHY.Busy, model.Name .. " already has a throw in hand: this one is refused")
 		return false
 	end
-	if Config.AnimId == 0 then
+	if Flight.AnimId == 0 then
 		release(model, aim)
+		return true
+	end
+	local npc, npcAnim = clientBody(model)
+	if npc ~= nil and npcAnim ~= nil then
+		clientThrow(npcAnim, npc, model, aim)
 		return true
 	end
 	local track = playThrow(model)
@@ -266,7 +318,7 @@ function ClubThrow.throwFrom(model: Model, aim: Vector3): boolean
 			end
 		end)
 	)
-	p.timer = task.delay(Config.ReleaseTime, function()
+	p.timer = task.delay(Flight.ReleaseTime, function()
 		p.timer = nil
 		go()
 	end)
@@ -317,13 +369,11 @@ function ClubThrow.stop()
 		end
 	end
 	table.clear(state.pending)
-	for s in state.sticks do
-		if s.timer ~= nil then
-			task.cancel(s.timer)
-		end
+	local floor = state.floor
+	state.floor = nil
+	if floor ~= nil then
+		floor:clear()
 	end
-	table.clear(state.sticks)
-	table.clear(state.glowing)
 	table.clear(state.last)
 	local folder = state.folder
 	state.folder = nil
