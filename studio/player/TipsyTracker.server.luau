@@ -14,8 +14,8 @@
 --     clock are untouched.
 -- Every write (0 included) also calls TipsyLook.apply, so the cheeks replicate to every client. While the level shows
 -- the hiccups (Tipsy.effects' Hiccups) the model hiccups every Tipsy.hiccupGap seconds: HiccupHop at Action priority on
--- its Animator and the hiccup sound from its head (a legacy Sound named Hiccup.SoundName there, which the Mixer puts in
--- its LegacyGroup). An animation or sound id of 0 (a stand-in until the user's upload) is
+-- its Animator (an NPC's through NpcAnimSlots' Shot slot) and the hiccup sound from its head (a legacy Sound named
+-- Hiccup.SoundName there, which the Mixer puts in its LegacyGroup). An animation or sound id of 0 (a stand-in until the user's upload) is
 -- skipped with a warning at most every Kit.Food.Tipsy.WarnGap seconds. NPCs fire the same DrinkEvent with their model;
 -- the wobbly walk is each walker's own (TipsyWalk for the local player, the NPC side for NPCs).
 -- A model's state, timers and connections go when it is destroyed or leaves the DataModel (a player leaving or
@@ -23,6 +23,7 @@
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.TipsyTracker. Mirror of
 -- studio/player/TipsyTracker.server.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local NAMES = table.freeze({
@@ -31,6 +32,9 @@ local NAMES = table.freeze({
 	Player = "DalbitPlayer",
 	Tipsy = "Tipsy",
 	Look = "TipsyLook",
+	Npcs = "DalbitNpcs",
+	AnimSlots = "NpcAnimSlots",
+	AnimNames = "NpcAnimNames",
 	Humanoid = "Humanoid",
 	Animator = "Animator",
 	AssetPrefix = "rbxassetid://",
@@ -40,12 +44,17 @@ local NAMES = table.freeze({
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type TipsyT = typeof(require(ReplicatedStorage.DalbitPlayer.Tipsy))
 type TipsyLookT = typeof(require(ReplicatedStorage.DalbitPlayer.TipsyLook))
+type SlotsT = typeof(require(ServerScriptService.DalbitNpcs.NpcAnimSlots))
+type AnimNamesT = typeof(require(ServerScriptService.DalbitNpcs.NpcAnimNames))
 type TipsyState = typeof(require(ReplicatedStorage.DalbitPlayer.Tipsy).new())
 
 local playerFolder = ReplicatedStorage:WaitForChild(NAMES.Player)
 local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: KitT
 local Tipsy = require(playerFolder:WaitForChild(NAMES.Tipsy)) :: TipsyT
 local TipsyLook = require(playerFolder:WaitForChild(NAMES.Look)) :: TipsyLookT
+local npcFolder = ServerScriptService:WaitForChild(NAMES.Npcs)
+local NpcAnimSlots = require(npcFolder:WaitForChild(NAMES.AnimSlots)) :: SlotsT
+local NpcAnimNames = require(npcFolder:WaitForChild(NAMES.AnimNames)) :: AnimNamesT
 
 local RULES = Kit.Food.Tipsy
 local LEVEL: string = RULES.LevelAttribute
@@ -114,6 +123,11 @@ end
 local function play(entry: Entry, id: number, what: string)
 	if id == 0 then
 		warnLimited(what, what .. " has no uploaded animation id yet (0 in Kit.Food.Tipsy); not played")
+		return
+	end
+	local npc = NpcAnimSlots.forModel(entry.model)
+	if npc ~= nil then
+		NpcAnimSlots.shot(npc, id, { priority = NpcAnimNames.Priority.Action })
 		return
 	end
 	local track = trackFor(entry, id, what)
