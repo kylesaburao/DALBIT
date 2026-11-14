@@ -16,7 +16,7 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` and `docs/
    place if any and owning a topic area (`docs/builders/README.md`), and route the live work by area (`docs/DIRECTOR.md` "Taking the role").
 
 **Every turn**
-- Ask the user every design question yourself with AskUserQuestion: the recommended option first, plain words, no room codes. Record each answer in the brief file (`docs/prompts/NN-*.md`) and commit it before relaying it to a builder.
+- Take the recommended option yourself, without asking (the user, 2026-11-14: "From now on take the recommended option for questions automatically and document the choice"): record it in the brief file (`docs/prompts/NN-*.md`) as "the director, on the user's standing rule", commit it, then relay it. A build that differs from an accepted design artifact is fixed to the artifact, never asked (the user: "obviously the answer is yes"). Ask with AskUserQuestion only where no option is clearly recommended, a choice widens scope or cost a lot, or the user asked to be asked: plain words, no room codes.
 - Keep it simple. When the user says a question is overcomplicated, ask the plain version.
 - Don't widen scope. Finish what is in flight; new work only when the user asks. An agent's question gets the answer that keeps today's build; a recommended addition or fix goes to the next pass (`docs/DIRECTOR.md` "smallest fix"), above all after compaction. Every screen change is captured in Play at desktop and phone and checked against its boards by the reviewer before it counts as done; the captures are for the reviewer, not sent to the user unless they ask (`docs/ops/ui-loop.md` stage 4); other captures or look-check rounds only when the user asks.
 - No time estimates; describe scope instead.
