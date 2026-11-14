@@ -1461,3 +1461,13 @@ waveforms with a phase meter)".
      the receiver on 127.0.0.1:8791, the relay script added before Play and deleted after, HttpEnabled on for this run
      only and back off, both confirmed before the report. The logs go to
      `docs/detail-notes/eclipse-cues/hall-bands/<key>.csv`.
+237. **Finer analysis for ECLIPSE and the Hanmadang stadium** (the user, 2026-11-14: "Enable the resolution improvement
+     to eclipse and hanmadang stadium. I notice the delay and was wondering if it could be improved"). The show output
+     (`Show/TrackData.luau`: the ECLIPSE and stadium tracks, from the band logs in
+     `docs/detail-notes/eclipse-cues/bands/`) takes the same finer hop as the hall (0.125 s), regenerated with b6's
+     Rust port of `track_analysis.py`. Every show reader then follows the saved procedure in
+     `docs/detail-notes/45-precomputed-shows/README.md` ("Stage and fixture changes: required update procedure"), so
+     the exported show plans and generated movement data agree. The light-to-music lag (ROADMAP: a median of about
+     530 ms, mostly from the loudness averages) is measured on the same tracks before and after, and the report gives
+     both numbers. Finer bins remove the quantisation part of the lag; if the averaging windows still dominate, the
+     report says so with the numbers.
