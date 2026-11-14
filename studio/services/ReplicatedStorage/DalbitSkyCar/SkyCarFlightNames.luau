@@ -1,0 +1,49 @@
+--!strict
+-- The player-flown sky car's flight names (brief 69): every name the flight's modules share, so none writes one as a
+-- literal. Pure Luau, no Roblox API. The car's own names (its parts, Piloted) are SkyCarNames'.
+--   SkyCarFlightNames.Attr.<a>    the attributes SkyCarLimits sets once at server start on the cars' folder
+--                                 (Workspace[Kit.SkyCar.Names.CarFolder]) and the pilot's client reads:
+--                                   Ceiling     the world height the car climbs to at most (item 28)
+--                                   EdgeMinX, EdgeMaxX, EdgeMinZ, EdgeMaxZ   the built city's edge in world X and Z
+--                                   Street      the street's world height (a rooftop landing stands RoofAbove over it)
+--                                   Cruise      the fleet's speed, studs/s (item 12; SkyCarFlight.cruise)
+--   SkyCarFlightNames.Action.<a>  the ContextActionService actions the pilot's input binds
+--   SkyCarFlightNames.Bind        the pilot's render step
+--   SkyCarFlightNames.Drive.<d>   the drive's instances on the car's Root, made on the pilot's client
+--   SkyCarFlightNames.Button.<b>  the touch HUD's held buttons (SkyCarPilotState.press)
+-- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarFlightNames. Mirror of
+-- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarFlightNames.luau.
+
+export type Button = "Up" | "Down" | "Boost"
+
+local SkyCarFlightNames = table.freeze({
+	Attr = table.freeze({
+		Ceiling = "FlightCeiling",
+		EdgeMinX = "FlightEdgeMinX",
+		EdgeMaxX = "FlightEdgeMaxX",
+		EdgeMinZ = "FlightEdgeMinZ",
+		EdgeMaxZ = "FlightEdgeMaxZ",
+		Street = "FlightStreet",
+		Cruise = "FlightCruise",
+	}),
+	Action = table.freeze({
+		Up = "SkyCarPilotUp",
+		Down = "SkyCarPilotDown",
+		Boost = "SkyCarPilotBoost",
+		Lock = "SkyCarPilotLock",
+		Exit = "SkyCarPilotExit",
+	}),
+	Bind = "SkyCarPilot",
+	Drive = table.freeze({
+		Attachment = "PilotDrive",
+		Velocity = "PilotVelocity",
+		Align = "PilotAlign",
+	}),
+	Button = table.freeze({
+		Up = "Up" :: Button,
+		Down = "Down" :: Button,
+		Boost = "Boost" :: Button,
+	}),
+})
+
+return SkyCarFlightNames
