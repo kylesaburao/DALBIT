@@ -10,7 +10,7 @@ const PROGRAM: &str = "trackanalysis";
 /// The options.
 const CHECK: &str = "--check";
 const GAPS: &str = "--gaps";
-/// The exit codes: done, a failed check or run (track_analysis.py's `sys.exit` with a message is 1 too).
+/// The exit codes: done, a failed check or run.
 const OK_EXIT: i32 = 0;
 const FAIL_EXIT: i32 = 1;
 

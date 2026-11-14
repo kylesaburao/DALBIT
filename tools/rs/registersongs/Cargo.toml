@@ -1,0 +1,19 @@
+[package]
+name = "registersongs"
+version = "0.1.0"
+description = "Registers show venues' songs: receives the band logger's logs, keeps each complete one and regenerates TrackData and HallTrackData from them."
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "register_songs"
+path = "src/main.rs"
+
+[dependencies]
+# The run: the listed keys, TrackData's path, the repo root and the analysis itself, in process.
+trackanalysis = { path = "../trackanalysis" }
+# The key line in TrackData.luau and the summary's lines.
+regex = { workspace = true }
+
+[lints]
+workspace = true

@@ -4,10 +4,6 @@
 /// The generator and run command the written files' headers name.
 pub const HEADER_GENERATOR: &str = "tools/rs/trackanalysis";
 pub const HEADER_RUN: &str = "cargo run -q --release --manifest-path tools/rs/Cargo.toml -p trackanalysis --";
-/// The hall's band-log folder, repo-relative: its header's command names it as the second folder, and its header names
-/// the logs by it.
-pub const HALL_FOLDER_ARG: &str = "docs/detail-notes/eclipse-cues/hall-bands";
-pub const HALL_SOURCE: &str = HALL_FOLDER_ARG;
 
 /// One output's settings.
 #[derive(Clone, Copy, Debug, PartialEq)]

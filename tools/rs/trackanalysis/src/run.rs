@@ -1,12 +1,12 @@
 //! A run: every listed key's log analysed and reported, then each output written or, with `check`, compared with the
-//! committed file (track_analysis.py `source_name`, `analyse_keys`, `main`, `write_hall`).
+//! committed file; each header names the logs' folders the run read.
 
 use std::fs;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 
 use crate::analyse::{Analysis, analyse, check_gap_span};
-use crate::config::{HALL_FOLDER_ARG, HALL_SOURCE, HALL_TRACK_DATA, HEADER_RUN, Output, TRACK_DATA};
+use crate::config::{HALL_TRACK_DATA, HEADER_RUN, Output, TRACK_DATA};
 use crate::consts::ENERGY_FIELD;
 use crate::error::{Error, Result, err};
 use crate::inputs::{CURVE_TABLE, Codec, KitValues, REASON_TABLE, SECTION_LABEL_TABLE, hall_keys, names, venue_keys};
@@ -94,16 +94,38 @@ impl Out {
     }
 }
 
-/// The logs' folder as a header names it: repo-relative, or a warning that the run can't be reproduced from the repo.
-fn source_name(out: &mut Out, folder: &Path, repo: &Path) -> Result<String> {
+/// The logs' folder as a header names it: repo-relative, or, outside the repo, a name that says so with the WARN line
+/// the run prints for it (naming `output`, the file whose header can't name a reproducible source).
+pub fn header_source(folder: &Path, repo: &Path, output: &Output) -> (String, Option<String>) {
     if let Some(rel) = relative(folder, repo) {
-        return Ok(rel);
+        return (rel, None);
     }
-    out.line("WARN the logs' folder is outside the repo, so TrackData's header can't name a reproducible source")?;
+    let warn = format!(
+        "WARN the logs' folder is outside the repo, so {}'s header can't name a reproducible source",
+        output.name
+    );
     let base = folder
         .file_name()
         .map_or(String::new(), |b| b.to_string_lossy().into_owned());
-    Ok(format!("a folder outside the repo ({base})"))
+    (format!("a folder outside the repo ({base})"), Some(warn))
+}
+
+/// The run command a header names: [`HEADER_RUN`] with the venue logs' source and, for the hall's output, the hall
+/// logs' source.
+pub fn header_command(source: &str, hall_source: Option<&str>) -> String {
+    match hall_source {
+        Some(hall) => format!("{HEADER_RUN} {source} {hall}"),
+        None => format!("{HEADER_RUN} {source}"),
+    }
+}
+
+/// [`header_source`], its WARN line printed.
+fn source_name(out: &mut Out, folder: &Path, repo: &Path, output: &Output) -> Result<String> {
+    let (source, warn) = header_source(folder, repo, output);
+    if let Some(warn) = warn {
+        out.line(&warn)?;
+    }
+    Ok(source)
 }
 
 /// The analyses of the keys that have a log in `folder`, reported; a key with no usable log is warned and left out.
@@ -203,8 +225,8 @@ pub fn run(repo: &Path, options: &Options) -> Result<Outcome> {
     };
     let mut ok = true;
     let analyses = analyse_keys(&mut out, &keys, &options.folder, &inputs, &TRACK_DATA, options.gaps)?;
-    let source = source_name(&mut out, &options.folder, repo)?;
-    let command = format!("{HEADER_RUN} {source}");
+    let source = source_name(&mut out, &options.folder, repo, &TRACK_DATA)?;
+    let command = header_command(&source, None);
     let text = file_text(
         &analyses,
         &inputs.codec,
@@ -227,15 +249,15 @@ pub fn run(repo: &Path, options: &Options) -> Result<Outcome> {
                 hall.display()
             ))?;
         } else {
-            let source = source_name(&mut out, &options.folder, repo)?;
-            let command = format!("{HEADER_RUN} {source} {HALL_FOLDER_ARG}");
+            let hall_source = source_name(&mut out, hall, repo, &HALL_TRACK_DATA)?;
+            let command = header_command(&source, Some(&hall_source));
             let text = file_text(
                 &analyses,
                 &inputs.codec,
                 &inputs.kit,
                 &fields,
                 &HALL_TRACK_DATA,
-                HALL_SOURCE,
+                &hall_source,
                 &command,
             )?;
             ok &= deliver(&mut out, repo, &HALL_TRACK_DATA, &text, analyses.len(), options.check)?;
