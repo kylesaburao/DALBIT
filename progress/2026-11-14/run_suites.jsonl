@@ -8158,3 +8158,6 @@
 {"id":"run_suites:14601","writer":"run_suites","seq":14601,"t":"2026-11-14T22:49:09.139Z","task":"suites:38115-1794696528","kind":"step","stage":"suites, last club/tests/rave_room.sh 20.3s, slot wait 0.0s","n":85,"total":89}
 {"id":"run_suites:14602","writer":"run_suites","seq":14602,"t":"2026-11-14T22:49:12.295Z","task":"suites:38115-1794696528","kind":"step","stage":"suites, last club/tests/rave_hook.sh 23.5s, slot wait 0.0s","n":86,"total":89}
 {"id":"run_suites:14603","writer":"run_suites","seq":14603,"t":"2026-11-14T22:49:18.248Z","task":"suites:38115-1794696528","kind":"step","stage":"suites, last club/tests/show/prepared_parity_repertoire.luau 29.4s, slot wait 0.0s","n":87,"total":89}
+{"id":"run_suites:14604","writer":"run_suites","seq":14604,"t":"2026-11-14T22:49:22.044Z","task":"suites:38115-1794696528","kind":"step","stage":"suites, last club/tests/rave_bus.sh 33.3s, slot wait 0.0s","n":88,"total":89}
+{"id":"run_suites:14605","writer":"run_suites","seq":14605,"t":"2026-11-14T22:49:29.602Z","task":"suites:38115-1794696528","kind":"step","stage":"suites, last club/tests/show/flash_cap.luau 40.8s, slot wait 0.0s","n":89,"total":89}
+{"id":"run_suites:14606","writer":"run_suites","seq":14606,"t":"2026-11-14T22:49:29.606Z","task":"suites:38115-1794696528","kind":"done","result":"pass","sha":"01e9eb02280e4db0bb65abe746733ebae79db449"}
