@@ -18852,6 +18852,10 @@ do
 			-- the touch layout's control sizes, px at Kit.Display.ReferenceHeight (Parts section 1)
 			ColumnWidth = 29 * Kit.Display.Unit, -- UP, DOWN and BOOST
 			PairWidth = 22 * Kit.Display.Unit, -- LOCK and EXIT, top right
+			-- the longest text the readouts and the pilot's name can hold, for the panel's width to fit: Roblox's display
+			-- name limit, and the digits of a speed and of a height (the boards' worst case: 128 M/S, 742 M)
+			NameLength = 20,
+			Digits = table.freeze({ Speed = 3, Height = 4 }),
 			-- Roblox's touch thumbstick zone, as shares of the screen's width and height from its left and bottom (the
 			-- boards' dashed box): the touch layout keeps its toast and column clear of it
 			ThumbShare = table.freeze({ W = 0.4, H = 2 / 3 }),
