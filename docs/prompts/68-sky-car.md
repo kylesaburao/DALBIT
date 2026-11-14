@@ -316,3 +316,11 @@ flight, because the server's per-part moves reach a client split across frames (
     offset to Root, which the server stamps at spawn from the untouched template, in one `BulkMoveTo` per car. The
     server keeps moving the car as now (riders are welded to its seats). Cutting the server's in-flight writes stays
     a separate follow-up.
+
+92. **Item 91 replaced: the welded car** (the user, 2026-11-13: "why is the game logic placing each individual part?
+    Would it make more sense to weld the entire vehicle, and move it with a velocity vector etc?", then "Weld it now
+    (Rec)"). A weld pass at spawn (`SkyCarBuild.car`) welds every non-rig part to Root. Each rig gets a Motor6D on
+    Root, and each strut gets its own joint. The fleet keeps Root anchored on its exact path, so one replicated part
+    replaces about 150, and each client poses Root and the rig joints. No rebuild or MOONLIGHT turn is needed. Brief
+    69's piloted car is the same assembly, unanchored, with massless decor, a collision hull and the pilot as network
+    owner. Item 91's per-part stamps are dropped (WIP sky-car-91-place stays unlanded).
