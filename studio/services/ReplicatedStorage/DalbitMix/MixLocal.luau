@@ -74,6 +74,8 @@ type Flat = {
 	value: number?,
 	control: string?,
 	pad: number?,
+	size: number?,
+	quantize: boolean?,
 	seq: number?,
 }
 type Entry = {
@@ -188,6 +190,8 @@ local function changeOf(entry: Entry, state: MixState.MixState, ctx: Context): D
 		value = if flat.verb == Verb.Sync then entry.tempo else flat.value,
 		track = flat.track,
 		pad = flat.pad,
+		size = flat.size,
+		quantize = flat.quantize,
 	}
 	local info = if flat.deck ~= nil then trackInfo(state, flat.deck, ctx) else nil
 	if info ~= nil then

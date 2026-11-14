@@ -18,8 +18,8 @@
 -- Types: Settings. Tested by tests/mix_grid_rules.luau.
 local MixBeat = require("./MixBeat")
 local MixConfig = require("./MixConfig")
-local MixState = require("./MixState")
 
+export type Loop = { start: number, length: number } -- the shape of MixState.Loop
 export type Settings = { size: number, quantize: boolean }
 
 local LIMIT_EPSILON = 1e-6 -- beats: a loop at a limit is this close to it
@@ -65,13 +65,7 @@ function MixGridRules.beatTime(beats: { number }, index: number): number
 	return beats[1] + (index - 1) * spacing
 end
 
-function MixGridRules.loopOf(
-	beats: { number },
-	index: number,
-	pos: number,
-	size: number,
-	quantize: boolean
-): MixState.Loop?
+function MixGridRules.loopOf(beats: { number }, index: number, pos: number, size: number, quantize: boolean): Loop?
 	if MixGridRules.spacing(beats) == nil then
 		return nil
 	end
@@ -80,7 +74,7 @@ function MixGridRules.loopOf(
 	return { start = if quantize then from else pos, length = length }
 end
 
-function MixGridRules.resized(loop: MixState.Loop, beats: { number }, halve: boolean): MixState.Loop?
+function MixGridRules.resized(loop: Loop, beats: { number }, halve: boolean): Loop?
 	local spacing = MixGridRules.spacing(beats)
 	if spacing == nil then
 		return nil

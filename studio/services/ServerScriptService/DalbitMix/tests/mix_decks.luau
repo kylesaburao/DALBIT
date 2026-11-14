@@ -732,6 +732,30 @@ test(
 )
 
 test(
+	"the grid verbs reach the deck with their size and Quantize (a size or a Quantize dropped on the way would loop or jump the wrong length)",
+	function()
+		local h = started()
+		local size = MixConfig.Grid.Sizes[2]
+		send(h, DJ, {
+			[Field.Verb] = Verb.Loop,
+			[Field.Deck] = Deck.A,
+			[Field.Size] = size,
+			[Field.Quantize] = true,
+			[Field.At] = h.clock.now,
+		})
+		local length = attr(h, Deck.A, Attr.Deck.LoopLength)
+		expect(type(length) == "number" and math.abs((length :: number) - size * SPACING) < 1e-6, "the loop length")
+		advance(h, 0.2)
+		press(h, DJ, Verb.LoopHalve, Deck.A)
+		local halved = attr(h, Deck.A, Attr.Deck.LoopLength)
+		expect(type(halved) == "number" and math.abs((halved :: number) - size * SPACING / 2) < 1e-6, "HALVE")
+		advance(h, 0.2)
+		press(h, DJ, Verb.LoopExit, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.LoopLength) == MixNames.Encoding.NoLoop, "the loop was not left")
+	end
+)
+
+test(
 	"a cap lock refuses an owner's transport and loop-in, keeps the mixer and HYPE, and frees a held loop at its end (an endless loop would hold the room while the line waits)",
 	function()
 		local h = started()

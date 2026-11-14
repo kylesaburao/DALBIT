@@ -382,6 +382,36 @@ test("a knob's mark follows the pointer's angle on the drawn sweep and a gap goe
 	end
 end)
 
+test(
+	"the grid buttons send the picked size and QUANTIZE, LOOP exits a running loop and a held deck refuses them",
+	function()
+		local MixGridRules = require("../MixGridRules")
+		local settings = MixGridRules.new()
+		local d = MixState.empty().decks.A
+		local loop = Rules.deckPress("Loop", "A", d, 1, settings)
+		expect(loop ~= nil and loop[MixNames.Field.Verb] == MixNames.Verb.Loop)
+		expect(
+			loop ~= nil
+				and loop[MixNames.Field.Size] == settings.size
+				and loop[MixNames.Field.Quantize] == settings.quantize
+		)
+		local jump = Rules.deckPress("JumpBack", "A", d, 1, settings)
+		expect(jump ~= nil and jump[MixNames.Field.Verb] == MixNames.Verb.JumpBack)
+		local halve = Rules.deckPress("Halve", "A", d, 1, settings)
+		expect(halve ~= nil and halve[MixNames.Field.Verb] == MixNames.Verb.LoopHalve)
+		local looping = table.clone(d)
+		looping.loop = { start = 1, length = 2 }
+		local exit = Rules.deckPress("Loop", "A", looping, 1, settings)
+		expect(exit ~= nil and exit[MixNames.Field.Verb] == MixNames.Verb.LoopExit)
+		local held = table.clone(d)
+		held.held = true
+		expect(
+			Rules.deckPress("JumpFwd", "A", held, 1, settings) == nil
+				and Rules.deckPress("Halve", "A", held, 1, settings) == nil
+		)
+	end
+)
+
 print(`{passed} passed, {#failed} failed`)
 if #failed > 0 then
 	error(table.concat(failed, "\n"))

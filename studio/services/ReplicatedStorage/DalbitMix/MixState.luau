@@ -32,6 +32,7 @@
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_state.luau.
 local MixConfig = require("./MixConfig")
 local MixBrakeRules = require("./MixBrakeRules")
+local MixGridRules = require("./MixGridRules")
 local MixNames = require("./MixNames")
 
 local Attr, Encoding, Field, Reject, Verb =
@@ -85,7 +86,22 @@ export type ScrubRequest = { verb: "Scrub", deck: DeckId, value: number, at: num
 export type ChannelRequest = { verb: "Channel", deck: DeckId, control: ControlName, value: number, seq: number? }
 export type CrossfaderRequest = { verb: "Crossfader", value: number, seq: number? }
 export type SettingRequest = { verb: PressVerb, deck: DeckId, value: number, at: number, seq: number? }
-export type HotCueRequest = { verb: PressVerb, deck: DeckId, pad: number, at: number, seq: number? }
+export type HotCueRequest = {
+	verb: PressVerb,
+	deck: DeckId,
+	pad: number,
+	at: number,
+	quantize: boolean?,
+	seq: number?,
+}
+export type GridRequest = {
+	verb: PressVerb,
+	deck: DeckId,
+	size: number,
+	at: number,
+	quantize: boolean?,
+	seq: number?,
+}
 export type InviteRequest = { verb: "Invite", guest: number }
 export type PlainRequest = { verb: PlainVerb, seq: number? } -- seq: Hype's; the line's plain verbs carry none
 export type Request =
@@ -97,6 +113,7 @@ export type Request =
 	| ChannelRequest
 	| CrossfaderRequest
 	| HotCueRequest
+	| GridRequest
 	| InviteRequest
 	| PlainRequest
 
@@ -116,6 +133,9 @@ local Shape: { [string]: { string } } = {
 	[Verb.Channel] = { Field.Deck, Field.Control, Field.Value },
 	[Verb.Crossfader] = { Field.Value },
 	[Verb.Invite] = { Field.Guest },
+	[Verb.Loop] = { Field.Deck, Field.Size, Field.At },
+	[Verb.JumpBack] = { Field.Deck, Field.Size, Field.At },
+	[Verb.JumpFwd] = { Field.Deck, Field.Size, Field.At },
 	[Verb.HotCueSet] = { Field.Deck, Field.Pad, Field.At },
 	[Verb.HotCueJump] = { Field.Deck, Field.Pad, Field.At },
 	[Verb.HotCueClear] = { Field.Deck, Field.Pad, Field.At },
@@ -136,6 +156,8 @@ local PRESS_VERBS: { string } = {
 	Verb.CueClear,
 	Verb.Loop4,
 	Verb.Loop8,
+	Verb.LoopHalve,
+	Verb.LoopDouble,
 	Verb.LoopExit,
 	Verb.Brake,
 }
@@ -201,6 +223,11 @@ local TRANSPORT_VERBS: { string } = {
 	Verb.CueClear,
 	Verb.Loop4,
 	Verb.Loop8,
+	Verb.Loop,
+	Verb.LoopHalve,
+	Verb.LoopDouble,
+	Verb.JumpBack,
+	Verb.JumpFwd,
 	Verb.LoopExit,
 	Verb.Brake,
 	Verb.KeyLock,
@@ -510,6 +537,9 @@ local function readField(raw: { [string]: unknown }, name: string): (unknown, Re
 		local n = finite(v)
 		local ok = n ~= nil and n == math.floor(n) and n >= 1 and n <= MixConfig.HotCue.Count
 		return v, if ok then nil else Reject.Pad
+	elseif name == Field.Size then
+		local n = finite(v)
+		return v, if n ~= nil and MixGridRules.validSize(n) then nil else Reject.Value
 	elseif name == Field.Guest then
 		local n = finite(v)
 		return v, if n ~= nil and n > 0 and n == math.floor(n) then nil else Reject.Guest
@@ -520,6 +550,14 @@ local function readField(raw: { [string]: unknown }, name: string): (unknown, Re
 	end
 	return n, nil
 end
+
+-- the verbs that may carry the optional Quantize boolean (snap to the beat; absent is off)
+local QUANTIZED: { [string]: boolean } = {
+	[Verb.Loop] = true,
+	[Verb.JumpBack] = true,
+	[Verb.JumpFwd] = true,
+	[Verb.HotCueJump] = true,
+}
 
 -- a Seq as the remote sent it: a whole number from 1, or nil
 local function readSeq(v: unknown): number?
@@ -539,8 +577,16 @@ end
 
 -- The checked fields as the Request of `verb` (with its checked seq), or nil when a field the shape needs is not there.
 local function buildRequest(verb: string, v: { [string]: unknown }, seq: number?): Request?
-	local deck, at, value, track, control, guest, pad =
-		v[Field.Deck], v[Field.At], v[Field.Value], v[Field.Track], v[Field.Control], v[Field.Guest], v[Field.Pad]
+	local deck, at, value, track, control, guest, pad, size =
+		v[Field.Deck],
+		v[Field.At],
+		v[Field.Value],
+		v[Field.Track],
+		v[Field.Control],
+		v[Field.Guest],
+		v[Field.Pad],
+		v[Field.Size]
+	local quantize = v[Field.Quantize]
 	if verb == Verb.Load then
 		if type(deck) == "string" and type(track) == "string" and type(at) == "number" then
 			return { verb = Verb.Load, deck = deck, track = track, at = at, seq = seq }
@@ -573,8 +619,27 @@ local function buildRequest(verb: string, v: { [string]: unknown }, seq: number?
 		or verb == Verb.HotCueErase
 	then
 		if type(deck) == "string" and type(pad) == "number" and type(at) == "number" then
-			local cue: HotCueRequest = { verb = verb, deck = deck, pad = pad, at = at, seq = seq }
+			local cue: HotCueRequest = {
+				verb = verb,
+				deck = deck,
+				pad = pad,
+				at = at,
+				quantize = if type(quantize) == "boolean" then quantize else nil,
+				seq = seq,
+			}
 			return cue
+		end
+	elseif verb == Verb.Loop or verb == Verb.JumpBack or verb == Verb.JumpFwd then
+		if type(deck) == "string" and type(size) == "number" and type(at) == "number" then
+			local grid: GridRequest = {
+				verb = verb,
+				deck = deck,
+				size = size,
+				at = at,
+				quantize = if type(quantize) == "boolean" then quantize else nil,
+				seq = seq,
+			}
+			return grid
 		end
 	elseif verb == Verb.Invite then
 		if type(guest) == "number" then
@@ -607,6 +672,13 @@ function MixState.parseRequest(raw: unknown): (Request?, RejectReason?)
 			return nil, reason
 		end
 		out[name] = value
+	end
+	local quantize = args[Field.Quantize]
+	if QUANTIZED[verb :: string] == true and quantize ~= nil then
+		if type(quantize) ~= "boolean" then
+			return nil, Reject.Shape
+		end
+		out[Field.Quantize] = quantize
 	end
 	local value = out[Field.Value]
 	if verb == Verb.BrakeLength and type(value) == "number" and not MixBrakeRules.isBeats(value) then

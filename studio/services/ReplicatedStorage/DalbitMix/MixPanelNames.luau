@@ -86,6 +86,14 @@ local DeckPart = table.freeze({
 	Sync = "Sync",
 	Loop4 = "Loop4",
 	Loop8 = "Loop8",
+	-- the beat grid's controls (MixGridRules): not placed in a layout yet, so no element carries them
+	Size = "Size",
+	Loop = "Loop",
+	Halve = "Halve",
+	Double = "Double",
+	JumpBack = "JumpBack",
+	JumpFwd = "JumpFwd",
+	Quantize = "Quantize",
 	TempoFader = "TempoFader",
 	TempoTop = "TempoTop", -- the tempo fader's top word: -Tempo.Range in percent
 	TempoFoot = "TempoFoot", -- its foot word: +Tempo.Range in percent
