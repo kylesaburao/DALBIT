@@ -3,7 +3,10 @@
 **Session b10 began 2026-11-14** (the user: "Treat this point as the new session threshold"; chosen: fresh builders,
 start the deferred work, end the session-only grants). Session b9's MOONLIGHT release and its recommended-option rule
 have lapsed: the director asks every design question and every MOONLIGHT release again. b9's builders (sky-car, mb2,
-b6) are stopped; new ones start from their area files.
+b6) are stopped; new ones start from their area files. The user, 2026-11-14 08:30: "Try to limit work to end before 9:30 AM". The b10 answers
+were: MOONLIGHT "Release for the Play only" (sky-car's read-only Play over brief 69 items 68 and 69, nothing saved);
+deferred work started: "b6: register_songs port" and "Dancers and NPC animation: design notes" (questions for the user,
+not built). The plate and end lamps turn waits.
 
 ## Pause (2026-11-13 to 14, full stop; the user: "begin coordinating close out after I save the car feature")
 
