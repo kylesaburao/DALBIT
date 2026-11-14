@@ -125,34 +125,49 @@ attempt, superseded. mb2-line, mb2-perfect, mb2-shop, mb2-retention, mb2-debtfix
   - HallPulse, the hall lights client driven by the mix (e5a3eaa53): HallPulseRules, HallPulseFixtures, MixConfig.Lights.
 - Not verified in Studio or Play: the DJ stack, HallPulse (the user play-tests, item 137).
 
-**Hand-over (builder g2, 2026-11-13, at a safe point; the next g2 starts here, then the State below).** Nothing
-running. Test places: TestPlace is gust-room's; TestPlace3 (34875) is at main 35d8b526f but fails the error gate once the
-hall decks are taken (place state, below), so g2's Play runs are in MOONLIGHT on the director's grant. Phone layouts
-are forced with the client's ViewportOverride attribute (the playtest skill; docs/ops/ui-loop.md "Phone captures in
-Studio" also has the turned-GuiObject end-point formula). Sync checks use `msizes snippet --digest` first.
+**Hand-over (builder g2, the replacement, 2026-11-13 late, at a safe point; the next g2 starts here, then the State
+below).** Nothing running: no helpers, no jobs, no worktrees, no Studio session. Test places: none of g2's; TestPlace3
+fails the error gate once the hall decks are taken (place state, below), so g2's Play runs are read-only slots in
+MOONLIGHT on the director's grant, each on a new Sonnet playtest with a sync check first (script_grep for a string the
+landing added) and the error gate. Phone layouts are forced with the client's ViewportOverride attribute (ui-loop.md
+"Phone captures in Studio"); Studio's desktop viewport is about 1115x658, which is the compact MOON and tabs-mode DJ
+layout: a full-layout check (HALL DECKS title, the wide MOON boards) needs a viewport of at least 1200x640.
+Rules picked up this session: DJ Plays check the look, the controls and the sound only, song-time items offline with
+fake-clock mix_line* tests (c3e06afe3); owner review runs alongside the checks (BUILDER.md Delivery mode item 7); a
+package goes to land.sh without its own pre-checks (item 6); `which_suites $(git merge-base origin/main HEAD)`; Kit
+landings wait while a MOONLIGHT write turn runs (message the director before land.sh); a word change gets no Play of
+its own (c26019b2e).
 
-**NEXT (builder g2, 2026-11-13 evening, the replacement g2).** In flight: `origin/g2-moonr5`, MOON stage-4 round 2 of 3
-(the batch verifier's six fixes: 844 item preview ring clipped at the bottom (blocking); the phone panel's top ring; 667
-tab spacing kept, the track scrolling inside a round cap; every MOON scroller's bar inside the edge; even slot-pill gaps;
-the header balance box from the engine's text width, 96 in 95 at 9,999,999). It touches Kit.luau (a comment), so it lands
-only on the director's word that the current MOONLIGHT writer has released; then a recapture in the next read-only slot
-(brief: the session scratchpad `g2-run/brief-batch.md`, E only plus the probe below), then a stage-4 verifier.
-Owed in the next Play: with HudModal's FreeMouse shown in first person, UserInputService.MouseBehavior still reads
-LockCenter (the WORK zoom-out worked); probe GetMouseLocation after a real mouse move to settle whether the mouse is free.
-MENU's first-person check (needs a seat) and the photo-mode drag with WORK open are unconfirmed.
-DJ Plays (rule c3e06afe3): the look, the controls and the sound only; song-time items go offline (mix_line* tests with a
-fake clock). Send g2-djplay's scope to the director with that split before starting.
+**NEXT: waiting on the user's answer** (sent to the director after the last verifier, brief 61 item 196's round on the
+user's word). MOON round 6 and g2-djplay's Play are done; open against the boards (captures
+docs/g2-r6-captures/01..14, local, verifier notes in the session scratchpad `v7`):
+1. At 667 with a 99,999 balance the tab track's last visible pill sits whole under the 24 px end fade (cut 0 to 2 px;
+   9,999,999 cuts 6); components.md and PhoneItem 667 cut the next pill at least 12 px (EVENTS down to its "E").
+   MoonScrollRules' cut rule exists (round 6) but the snap doesn't reach it at that width.
+2. The phone Card's NEW tag is 55x32, 2 px ring, full ink; PhoneShop's Tag is 20 tall, 8 px padding, 1 px ring at .4,
+   text .55 (the strip's NEW and the desktop tile's are right).
+3. The hall DJ panel's hot cue pads 1 to 4 and LOOP 4/8 draw as full pills; Main and Tablet draw 10 px corners
+   (MixPanelClientConfig.Look.PadRadius and MixPanelPieces.corner ask 10; the render is round).
+4. Minor: SHOP's bottom fade shows over about 17 px with cut names at 50%; desktop DJ LOAD/LOOP/CUE cells stretch to 131
+   with no fine tempo (Tablet keeps 96 px cells, centred); the desktop tile's picture 4 px from its edge (board 6).
+No board: the EVENT OFF state; the phase readout's empty room while deck B is empty. Unmeasured: the compact 670 width
+(needs real phone insets) and HALL DECKS whole (needs at least 1200x640; the boards draw the title only in the full
+layout). The director recommended to the user one round of 1 to 4 with a recapture at a 1200x640+ desktop.
+Then L2 (staff REMOVE DJ, parked until the sky owner's word), then the next-pass list.
 
-Results this evening (main): 69df3dee3 WORK frees the mouse in first person (HudModal, HudModalRules, hud_modal test;
-the user's zoom trap); aab5141db one shared HudModal per client held by MENU (MenuPanel), DESK, HOST, BAR, the DJ panel,
-DJ LINE, EMOTE, MOON, settings and WORK while each shows; 5f6d59cfa HudViewport.watchCamera re-places the DJ LINE and
-DECKS discs (the user's small off-axis DJ disc: no camera ViewportSize watch since 061786c61; verified live, 58/44 px
-like its siblings); aab453929 MOON round 4 (844 track cap, item panel 298, content-sized tabs with SAVING OFF in words,
-GOALS gaps, the hotbar treats the rail as an obstacle and hides beside a full-height panel, the phone SHOP's PhoneShop
-Cards, the user's ruling item 195). Item 194.1 closed with no knob commit: the +135 phone bug did not reproduce, and the
-verifier passed the knobs at real values. Reviews for the director: sky-car-68-player (PromptGate, GlassDaylight; the
-car's client must release SkyCar on death, CharacterRemoving, unseat and cleanup) and sky-car-68-prompts, both OK.
-Results this session (main shas):
+Results this session (main): 69df3dee3 WORK frees the mouse in first person (HudModal; the user's zoom trap);
+aab5141db one shared HudModal per client held by MENU, DESK, HOST, BAR, the DJ panel, DJ LINE, EMOTE, MOON, settings
+and WORK while each shows (verified: GetMouseLocation follows a real move with MOON open in first person; MouseBehavior
+still reads LockCenter); 5f6d59cfa HudViewport.watchCamera re-places the DJ LINE and DECKS discs (the user's small
+off-axis DJ disc; verified 58/44 px like its siblings); aab453929 MOON round 4; 6df5ace06 MOON round 5; 74ebc547e MOON
+round 6 (item 196: the track's fade cut rule and Kit.MoonPanel.ScrollFade 24, Card glass fill and inner ring, phone
+bottom fades, one scroll bar rule at .4 and 14 in, compact width 670, HudTypeRules.boxOf the one word-width owner, the
+Card picture 8 inside its ring). Item 194.1 closed with no knob commit (the +135 phone bug did not reproduce; knobs pass
+at real values). g2-djplay2 was already on main (cc9b43fea); its Play passed the first open's size (1011x438 from the
+first frame). Owner reviews for the director, all OK: sky-car's PromptGate and GlassDaylight, the house prompt touch
+floor, the work.luau bay exemption, HudPane's Slot layout and CanvasGroup layers, SprintRules.disc and padLeft.
+Local branch trap: an old local `g2-handover` (cb356a2e1) exists; use a new branch name for docs.
+Results of the earlier g2 session (main shas):
 - Brief 66 answer 25 (post-move): item 1 HallPulse's warning only after time in the hall gate 12db37073 (the pulse
   verified live); item 2 the communal trench sizzles (answer 26) live with turn A; item 3 NPC class tickets show a menu
   item 5fab49e08; item 4 closed ("not reproduced at a player-only table; NPC and staff takes near 45 s are by design").
@@ -172,8 +187,6 @@ Results this session (main shas):
   RigCache:133 (`a(R.PitSize) / 2`) errors there once the hall decks are taken. Its stale DalbitClub leftovers
   (RaveRigLasers, TowerShapes, StadiumBaseLasers) and DalbitSky.PanelWidth were deleted in the place (unsaved).
 
-After MOON round 5, in order: g2-djplay, then L2 (both in the State below; ask the director for g2-djplay's current
-scope before starting).
 
 Next-pass list (small): Streets' warnings still say "Streets:"; StreetNames.Key has no test; LiftState's requests is
 typed by its shape; LiftBanks' comments name "Lifts' loadRide" (now LiftCars); MixLayoutTabs.luau:226 and
