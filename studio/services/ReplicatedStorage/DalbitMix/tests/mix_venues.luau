@@ -19,6 +19,9 @@ local Kit = require("../../../../player/tests/kit_arg").load(...)
 local Plan = require("../../../../build/Plan")
 local SeoulShowPlan = require("../../DalbitShared/SeoulShowPlan")
 local MixAudioRules = require("../MixAudioRules")
+local HallTrackData = require("../../../../club/client/HallTrackData")
+local ShowTrackData = require("../../../../club/client/Show/TrackData")
+local MixBeat = require("../MixBeat")
 local MixConfig = require("../MixConfig")
 local MixLineConfig = require("../MixLineConfig")
 local MixLineNames = require("../MixLineNames")
@@ -423,6 +426,24 @@ test(
 		expect(hall.zone == MixConfig.Audio.HallZone, "the hall's crowd zone is MixConfig.Audio.HallZone")
 	end
 )
+
+test("every track a venue's decks can hold has an analysis MixWave loads, under the same key", function()
+	for _, entry in entries do
+		if not entry.enabled then
+			continue
+		end
+		local data = if entry.analysis == MixVenueNames.Analysis.Show then ShowTrackData else HallTrackData
+		for _, list in { Kit.Sound.Playlists, Kit.Sound.Party } do
+			for _, key in ((list :: any)[entry.zone] or {}) :: { string } do
+				local analysis = (data :: { [string]: any })[key]
+				expect(analysis ~= nil, `{entry.id}: no analysis for track {key}`)
+				local curves = analysis.curves
+				local track = MixBeat.track(analysis, curves.rms, curves.bass, curves.mid, curves.high)
+				expect(MixBeat.check(track) == nil, `{entry.id}: track {key} is unreadable`)
+			end
+		end
+	end
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

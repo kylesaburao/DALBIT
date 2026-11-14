@@ -14,6 +14,9 @@
 --   flipFocus(id, open) -> string            the focus after a page opens (JUMP BACK) or closes (the deck's TOOLS)
 --   emptyBlocks(part) -> boolean             whether a deck part is unavailable while its deck has no track: the hot cue
 --                                            pads and every control but LOAD, TOOLS and BACK (the jog and tempo are the deck's; MixPanelAccess also refuses TOOLS while the page is closed)
+--   jumpBlocked(part, position, duration) -> boolean   whether a jump arrow (JumpBack, JumpFwd) has nowhere to go: the
+--                                            playhead is at the start (back) or the end (forward) of the loaded track; false for any
+--                                            other part, and while the length is unknown (no track: emptyBlocks says so)
 -- Types: State, Outcome. Tested by tests/mix_panel_deck_view.luau.
 local MixGridRules = require("./MixGridRules")
 local MixNames = require("./MixNames")
@@ -88,6 +91,15 @@ end
 
 function MixPanelDeckView.emptyBlocks(part: string): boolean
 	return EMPTY_BLOCKS[part] == true
+end
+
+function MixPanelDeckView.jumpBlocked(part: string, position: number, duration: number?): boolean
+	if part == DeckPart.JumpBack then
+		return position <= 0
+	elseif part == DeckPart.JumpFwd then
+		return duration ~= nil and position >= duration
+	end
+	return false
 end
 
 function MixPanelDeckView.press(state: State, part: string, id: string): Outcome?

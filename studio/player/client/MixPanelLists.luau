@@ -91,16 +91,23 @@ local function ensureParts(frame: GuiObject)
 	layout.Parent = scroll
 end
 
-local function placeParts(frame: GuiObject, scale: number)
+local function placeParts(frame: GuiObject, scale: number, note: string)
 	local pad = HudLook.number(Name.RowGap) * scale
 	local rowH = MixConfig.Input.TouchTarget * scale
 	local inner = frame.AbsoluteSize.X - 2 * pad
-	for _, name in { HEADER, NOTE } do
-		local text = frame:FindFirstChild(name) :: TextLabel
-		text.Position = UDim2.fromOffset(pad, pad)
-		text.Size = UDim2.fromOffset(inner, rowH)
-		HudText.scale(text, scale)
-	end
+	-- the header row: the note's box at the right, its own width, and the title's box in the rest, so the two never share a box
+	local px = HudLook.number(HudText.Size.Label .. SIZE_SUFFIX)
+	local noteW =
+		math.min(inner, HudTypeRules.box(HudText.upper(note), px, HudTypeRules.atScale(HudFontMetrics.width, scale)))
+	local headerW = math.max(0, inner - noteW - pad)
+	local header = frame:FindFirstChild(HEADER) :: TextLabel
+	header.Position = UDim2.fromOffset(pad, pad)
+	header.Size = UDim2.fromOffset(headerW, rowH)
+	HudText.scale(header, scale)
+	local noteLabel = frame:FindFirstChild(NOTE) :: TextLabel
+	noteLabel.Position = UDim2.fromOffset(pad + inner - noteW, pad)
+	noteLabel.Size = UDim2.fromOffset(noteW, rowH)
+	HudText.scale(noteLabel, scale)
 	local empty = frame:FindFirstChild(EMPTY) :: TextLabel
 	empty.Position = UDim2.fromOffset(pad, pad + rowH)
 	empty.Size = UDim2.fromOffset(inner, rowH)
@@ -198,7 +205,7 @@ function MixPanelLists.new(scope: Scope.Scope, onPick: (string, string) -> ()): 
 		widget.signature = signature
 		widget.rows:clean()
 		ensureParts(frame)
-		placeParts(frame, scale)
+		placeParts(frame, scale, spec.note)
 		HudText.text(frame:FindFirstChild(HEADER) :: TextLabel, spec.header)
 		HudText.text(frame:FindFirstChild(NOTE) :: TextLabel, spec.note)
 		local scroll = frame:FindFirstChild(SCROLL) :: ScrollingFrame

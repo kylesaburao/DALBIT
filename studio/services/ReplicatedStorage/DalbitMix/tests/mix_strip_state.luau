@@ -1,0 +1,62 @@
+--!strict
+-- Offline test of the wave strip's lane state (DalbitMix/MixStripState.luau): which ring a lane wears (ON AIR the lit tier at
+-- 100%, IN MIX the rest tier at 40%, EMPTY the unavailable tier) and that EMPTY means no track and nothing else. Each test
+-- names the failure it catches. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitMix/tests/mix_strip_state.luau kit studio/npc/tests/kit.luau
+local Kit = require("../../../../player/tests/kit_arg").load(...)
+local MixStripState = require("../MixStripState")
+
+local Ring = MixStripState.Ring
+local passed, failed = 0, {}
+local function expect(ok: boolean, what: string)
+	if not ok then
+		error(what, 2)
+	end
+end
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function(): string?
+		fn()
+		return nil
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function lane(loaded: boolean, onAir: boolean, audible: boolean)
+	return MixStripState.lane({ loaded = loaded, audible = audible, onAir = onAir, looping = false })
+end
+
+test("a loaded deck is never empty, on air or not, playing or not (catches EMPTY over a held track)", function()
+	for _, onAir in { true, false } do
+		for _, audible in { true, false } do
+			expect(not lane(true, onAir, audible).empty, "a loaded lane read empty")
+		end
+	end
+end)
+
+test("only a deck with no track is empty, and wears the empty ring", function()
+	local state = lane(false, true, true)
+	expect(state.empty and state.ring == Ring.Empty, "no track is not the empty lane")
+end)
+
+test("A on air and B in mix: A's ring is Air and B's is Mix (catches both at one tier)", function()
+	expect(lane(true, true, true).ring == Ring.Air, "the on-air lane is not Air")
+	expect(lane(true, false, false).ring == Ring.Mix, "the in-mix lane is not Mix")
+end)
+
+test("the ring tiers read 100%, 40% and 20%: Air the lit ring, Mix the rest ring, Empty the disabled ring", function()
+	local display = Kit.Display :: { [string]: number }
+	local lit, rest, off = display.RingLitTransparency, display.RingRestTransparency, display.RingDisabledTransparency
+	expect(lit == 0, "the lit ring is not fully opaque")
+	expect(lit < rest and rest < off, "the ring tiers do not step down lit, rest, unavailable")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("mix_strip_state: " .. table.concat(failed, ", "))
+end

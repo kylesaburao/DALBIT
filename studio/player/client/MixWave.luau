@@ -336,15 +336,18 @@ local function updateLane(ctx: Context, view: View, state: MixState.MixState, no
 	local audible = DeckMath.audible(deck, now)
 	local channel = state.channels[view.id]
 	view.laneState = MixStripState.lane({
-		loaded = view.track ~= nil,
+		loaded = deck.track ~= Encoding.NoTrack, -- a held track reads as loaded even when its analysis is missing: EMPTY means no track
 		audible = audible,
 		onAir = MixAirRule.onAir(view.id, deck, channel, state.crossfader),
 		looping = deck.loop ~= nil,
 	})
 	MixWaveLane.show(lane, view.laneState)
-	MixWaveLane.marks(lane, deck, view.duration)
+	-- a track with no analysis has no length to place marks on: the lane rests without bars or marks
+	local marked = if view.track ~= nil then deck else nil
+	MixWaveLane.marks(lane, marked, view.duration)
 	local input = view.input
-	input.lane, input.hotCues, input.loop, input.duration = view.laneState, deck.hotCues, deck.loop, view.duration
+	input.lane, input.duration = view.laneState, view.duration
+	input.hotCues, input.loop = if marked ~= nil then marked.hotCues else {}, if marked ~= nil then marked.loop else nil
 	local phase = ctx.phase
 	if phase ~= nil then
 		local pos = DeckMath.position(deck, now, view.duration)

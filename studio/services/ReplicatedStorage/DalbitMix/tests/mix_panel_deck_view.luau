@@ -232,6 +232,26 @@ test(
 	end
 )
 
+test(
+	"a jump arrow with nowhere to go is blocked: back at the start, forward at the end, neither mid-track or for other parts",
+	function()
+		local duration = 200
+		expect(MixPanelDeckView.jumpBlocked(DeckPart.JumpBack, 0, duration), "JUMP BACK at 0:00 reads available")
+		expect(not MixPanelDeckView.jumpBlocked(DeckPart.JumpBack, 1, duration), "JUMP BACK mid-track reads blocked")
+		expect(
+			not MixPanelDeckView.jumpBlocked(DeckPart.JumpBack, duration, duration),
+			"JUMP BACK at the end reads blocked"
+		)
+		expect(
+			MixPanelDeckView.jumpBlocked(DeckPart.JumpFwd, duration, duration),
+			"JUMP FWD at the end reads available"
+		)
+		expect(not MixPanelDeckView.jumpBlocked(DeckPart.JumpFwd, 0, duration), "JUMP FWD at the start reads blocked")
+		expect(not MixPanelDeckView.jumpBlocked(DeckPart.JumpFwd, 0, nil), "JUMP FWD with no length reads blocked")
+		expect(not MixPanelDeckView.jumpBlocked(DeckPart.Loop, 0, duration), "another part reads blocked")
+	end
+)
+
 print(`{passed} passed, {#failed} failed`)
 if #failed > 0 then
 	error("tests failed: " .. table.concat(failed, ", "))
