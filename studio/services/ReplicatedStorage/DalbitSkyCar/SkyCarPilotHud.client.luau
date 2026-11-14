@@ -305,7 +305,7 @@ local function place()
 		local safeRight = HudViewport.safeRight(gui)
 		local screenW = area.X + origin.X + safeRight
 		-- the right menu column's left edge: the present discs' extent in from the GUI's right (the board's rule)
-		local _, discs = EdgeSlot.index(D.EdgeButtons, "", EdgeSlot.shown(player, D.EdgeButtons))
+		local _, discs = EdgeSlot.index(D.EdgeButtons, "", EdgeSlot.shown(player, D.EdgePresence))
 		local railLeft = area.X - EdgeSlot.extent(discs, area.Y, SettingsRules.scale(viewH, D), D, jump.y, safeRight)
 		local t = SkyCarPilotHudLayout.touch({
 			viewH = viewH,
@@ -745,8 +745,7 @@ end
 for _, c in HudViewport.watchCamera(place) do
 	life:add(c)
 end
-life:add(player:GetAttributeChangedSignal(D.EdgeJumpAttribute):Connect(place))
-for _, c in EdgeSlot.watch(player, D.EdgeButtons, place) do
+for _, c in EdgeSlot.watch(player, D.EdgePresence, place, D.EdgeJumpAttribute) do
 	life:add(c)
 end
 
