@@ -7,6 +7,10 @@ from their area files: **npc-clock** on TestPlace (34874; critical path: move to
 C), **sky-car** on TestPlace2 (34873; land edge+speed, then plate; the MOONLIGHT release has expired, so ask the user
 again when its turn is ready), **b6** on TestPlace3 (34875; offline numerics Rust port; its regeneration lands after
 npc-clock's A+C landing). The user picked all three areas and all three test places.
+Since: b6 landed the numerics Rust check (58f565553) and was wound down on the user's word ("Wind b6 down"); 27 spent b6
+worktrees removed on the user's yes (k-bbq-roblox-b6-20 kept: untracked docs/builders/b6-club.md). seat-fix (sonnet
+helper) owns the user's sky car lobby armchair bug (landing branch seat-fix-armchairs). sky-car's plate landing waits for
+npc-clock's A+C landing; then one MOONLIGHT turn (car template + Towers page) needs the user's release.
 
 ## Close-up, session dir2 (2026-11-14; the user: "Begin shutting down. get all work documented then close the session")
 
