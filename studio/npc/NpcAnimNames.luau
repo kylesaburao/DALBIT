@@ -14,6 +14,9 @@
 --                             -- Walk hold an NpcAnimRecord record, Path an NpcAnimRecord path, Seed the plain name
 --   NpcAnimNames.Attr.ClientAnim -- the boolean on ReplicatedStorage.DalbitNpcs that says the clients play the NPCs'
 --                             -- animation (NpcAnimSwitch, mirroring Kit.Npc.ClientAnim)
+--   NpcAnimNames.Attr.Venue   -- the string attribute on a club or stadium NPC model naming the venue (a VenueNames id:
+--                             -- VenueNames.Default for ECLIPSE, else its Kit.ShowVenues id) whose song its Music
+--                             -- records are on; set by the venue's server code, read by each client's runner
 --   NpcAnimNames.Tag.Body     -- the CollectionService tag for every NPC body (house, club, stadium, street), which
 --                             -- the client runner finds bodies by; no body carries it until the spawn adds it (NpcNames.Tag.Npc is the house's and
 --                             -- the streets' own, read by the food and bar scripts)
@@ -26,7 +29,7 @@
 export type NpcAnimNames = {
 	Slot: { Act: string, Over: string, Shot: string, Walk: string, Path: string, Seed: string },
 	SlotAttr: { [string]: string },
-	Attr: { ClientAnim: string },
+	Attr: { ClientAnim: string, Venue: string },
 	Tag: { Body: string },
 	Clock: { Music: string, Server: string },
 	Priority: { [string]: string },
@@ -42,7 +45,7 @@ local NpcAnimNames: NpcAnimNames = table.freeze({
 		Path = "NpcAnimPath",
 		Seed = "NpcAnimSeed",
 	}),
-	Attr = table.freeze({ ClientAnim = "NpcClientAnim" }),
+	Attr = table.freeze({ ClientAnim = "NpcClientAnim", Venue = "NpcAnimVenue" }),
 	Tag = table.freeze({ Body = "DalbitNpcBody" }),
 	Clock = table.freeze({ Music = "music", Server = "server" }),
 	Priority = table.freeze({
