@@ -148,7 +148,7 @@ LifeNames.Module = keyed({
 	"SprintRules",
 	"SeatPoseNames",
 })
-LifeNames.Class = keyed({ "Humanoid" })
+LifeNames.Class = keyed({ "Humanoid", "BubbleChatConfiguration" })
 LifeNames.Post = keyed({ "Photo" })
 LifeNames.Stage = table.freeze({ Ride = "ride" })
 LifeNames.GuestName = "Guest"
