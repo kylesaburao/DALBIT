@@ -1551,3 +1551,4 @@
 {"id":"run_suites:7994","writer":"run_suites","seq":7994,"t":"2026-11-14T07:00:16.497Z","task":"suites:60958-1794639600","kind":"step","stage":"suites, last gates/tests/build_mock_test.py 13.1s, slot wait 0.0s","n":49,"total":53}
 {"id":"run_suites:7995","writer":"run_suites","seq":7995,"t":"2026-11-14T07:00:19.705Z","task":"suites:60958-1794639600","kind":"step","stage":"suites, last club/tests/stadium_render_fixtures.luau 18.9s, slot wait 0.0s","n":50,"total":53}
 {"id":"run_suites:7996","writer":"run_suites","seq":7996,"t":"2026-11-14T07:00:30.297Z","task":"suites:60958-1794639600","kind":"step","stage":"suites, last context/tests/seoul_fingerprint.luau 29.4s, slot wait 0.1s","n":51,"total":53}
+{"id":"run_suites:7997","writer":"run_suites","seq":7997,"t":"2026-11-14T07:00:52.636Z","task":"suites:60958-1794639600","kind":"step","stage":"suites, last context/tests/seoul_patch.luau 51.8s, slot wait 0.1s","n":52,"total":53}
