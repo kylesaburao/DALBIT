@@ -20,24 +20,25 @@
 --            flying back in or down from the ceiling is never slowed
 --   settle   (item 14) within SettleEase of the surface below the descent is capped the same way, down to
 --            SettleSpeed, so the car settles onto the ground and never strikes it (no bump)
---   footing  (item 68) Car.legs, the surface under each leg pad: the deck is the flat level the most legs within reach
---            share (reach: SettleEase plus HoldAbove under Root; a tie goes to the level nearest the surface under
---            Root), and a leg is over deck when its surface is flat and within LegLevel of it. While a leg within
---            reach is not over deck (a rail, glass, an edge, nothing below), the car never lands: a floor HoldAbove
---            over the highest surface under any leg eases its descent to a stop as the settle does and draws it back
---            up from below. DOWN within reach of that floor latches: hands off the stick (DOWN held or let go),
+--   footing  (item 68) Car.legs, under each leg pad the highest surface under its whole footprint and the surface under
+--            its centre: a leg stands level when the centre's surface is flat and the footprint's highest is within
+--            LegLevel of it (a pad half on a rail or half over an edge doesn't). The deck is the level a level leg
+--            within reach stands on nearest the surface under Root (reach: SettleEase plus HoldAbove under Root; a tie
+--            goes to the level more level legs share), so a rail some pads straddle never outvotes the deck the car's
+--            centre is over, and a leg is over deck when it stands level within LegLevel of it. While a leg
+--            within reach is not over deck (a rail, glass, an edge, nothing below), the car never lands: a floor
+--            HoldAbove over the highest surface under any leg eases its descent to a stop as the settle does and draws
+--            it back up from below. DOWN within reach of that floor latches: hands off the stick (DOWN held or let go),
 --            the car eases toward the legs over deck at EaseSpeed (away from the others when none is), and once all
 --            its legs are over deck the hold drops onto the deck so it touches down. The stick or UP ends the latch.
---            Car.belly, the surface under each belly point (the hull's centre and ends, item 69), catches what lies
---            between the legs: a belly point whose surface stands within reach and more than LegLevel over the deck
---            (a rail or guard the car straddles) blocks like a leg off the deck. It never votes for the deck, it
---            raises the floor, and the ease leaves it behind: away from the blocked points, toward the legs over deck;
---            where that has no way (a rail centred under the hull) it eases across the blocked points' line (along
---            the hull's belly line for a single point, to the pilot's forward side or right). The
---            blocked spot farthest along the ease is kept, so the hold stays until that spot is out from under the
---            car's footprint (the span of its leg and belly points along the ease and across it), even after the
---            belly points have passed it. A landed car (at rest wherever it was set down) skips the footing until it
---            rises off
+--            Car.belly (item 69), the highest surface under each of the hull's cells (SkyCarFlight.cells), which tile
+--            its footprint so nothing under the hull slips between them: a cell whose surface stands within reach and
+--            more than LegLevel over the deck (a rail or guard the car straddles) blocks like a leg off the deck. It
+--            never votes for the deck, it raises the floor, and the ease leaves it behind: away from the blocked
+--            cells, toward the legs over deck; where that has no way (a rail centred under the hull) it eases across
+--            the blocked cells' line (along the hull when they spread across it or sit at one spot, across it when
+--            they spread along it), to the pilot's forward side, or right where that is square. A landed car (at rest
+--            wherever it was set down) skips the footing until it rises off
 ----   gusts    (item 39) from GustFrom studs above the surface below, full by GustFull, times Env.weather (0 dry to 1,
 --            the rain's level, a storm full): a sideways push of GustSpeed and a rock of GustRock degrees, as two slow
 --            sine waves of the clock (GustPeriod and GustPeriod times the golden ratio), so it is the same on every
@@ -63,11 +64,17 @@
 --   SkyCarFlight.cruise(lengths, glide) -> number?    the fleet's mean glide speed: the routes' glide lengths' mean
 --                                           over the glide's seconds; nil with no route or no glide time
 --   SkyCarFlight.forward(look, sign) -> (x, z)        the pilot's flat forward: sign times look made flat and unit
+--   SkyCarFlight.depth(cfg) -> number      how far under Root the footing reads (the glue's casts): its reach plus
+--                                           LegLevel; nothing lower changes the step
+--   SkyCarFlight.cells(halfX, halfZ) -> { Cell }   the hull's cells from its footprint's half extents along Root's X
+--                                           and Z: thirds along its longer axis and halves across, so a rail under the
+--                                           centre blocks the middle third alone and a rail along one side its half;
+--                                           made once per car
 --   SkyCarFlight.classify(speed, height, wasLanded, cfg) -> (low, stopped, landed)   the readout's three flags from
 --                                           a speed (studs/s), a height over the surface below and whether it was
 --                                           landed the step before; every client reads a piloted car's look by it too
 --                                           (SkyCarFlown)
--- Types: Config, Limits, Box, Input, Car, Env, Out, State.
+-- Types: Config, Limits, Box, Input, Leg, Under, Cell, Car, Env, Out, State.
 -- Test: tests/skycar_flight.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarFlight. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarFlight.luau.
 local SkyCarTypes = require("./SkyCarTypes")
@@ -116,15 +123,18 @@ export type Limits = { ceiling: number, minX: number, maxX: number, minZ: number
 export type Box = { minX: number, maxX: number, minZ: number, maxZ: number }
 -- move: forward (+) and back (-), -1..1; turn: the pilot's right (+) and left (-), -1..1
 export type Input = { move: number, turn: number, up: boolean, down: boolean, boost: boolean }
--- a leg pad's footing: x, z its flat offset from Root in world axes; y the world height of the surface under it
--- (-math.huge with none); flat whether that surface is flat enough to stand on
-export type Leg = { x: number, z: number, y: number, flat: boolean }
--- a belly point's: x, z its flat offset from Root in world axes; y the world height of the surface under it
--- (-math.huge with none)
+-- a leg pad's footing: x, z its flat offset from Root in world axes; y the world height of the highest surface under
+-- its whole footprint and mid of the surface under its centre (-math.huge with none); flat whether the centre's surface
+-- is flat enough to stand on
+export type Leg = { x: number, z: number, y: number, mid: number, flat: boolean }
+-- a hull cell's: x, z its centre's flat offset from Root in world axes; y the world height of the highest surface under
+-- the cell (-math.huge with none)
 export type Under = { x: number, z: number, y: number }
+-- a hull cell in Root's frame: its centre's offset along Root's X and Z and its half extents there
+export type Cell = { x: number, z: number, halfX: number, halfZ: number }
 -- pos: Root's world position; vel: its velocity; look: Root's look; sign: the pilot's bench (+1 or -1); height: to the
 -- surface below; hit: a contact normal the glue found (pointing away from the obstacle), or nil; legs: each leg pad's
--- footing (none: no footing rule); belly: each belly point's (none: no belly rule)
+-- footing (none: no footing rule); belly: each hull cell's (none: no belly rule)
 export type Car = {
 	pos: Vec,
 	vel: Vec,
@@ -176,13 +186,6 @@ export type State = {
 	easeX: number,
 	easeZ: number,
 	onto: boolean,
-	-- the blocked belly spot kept until it is out from under the car: its world x, z and surface height (nil with
-	-- none), and the unit flat way the car eases off it
-	spotX: number,
-	spotZ: number,
-	spotY: number?,
-	spotDX: number,
-	spotDZ: number,
 }
 
 local TAU = 2 * math.pi
@@ -228,11 +231,6 @@ function SkyCarFlight.new(): State
 		easeX = 0,
 		easeZ = 0,
 		onto = false,
-		spotX = 0,
-		spotZ = 0,
-		spotY = nil,
-		spotDX = 0,
-		spotDZ = 0,
 	}
 end
 
@@ -451,163 +449,94 @@ local function drive(
 	return aFwd
 end
 
--- the legs within LegLevel of the height y on a flat surface
+-- how far under Root the footing reaches: SettleEase plus HoldAbove
+local function reachOf(cfg: Config): number
+	return cfg.SettleEase + cfg.HoldAbove
+end
+
+function SkyCarFlight.depth(cfg: Config): number
+	return reachOf(cfg) + cfg.LegLevel
+end
+
+-- whether a leg stands level: its centre's surface flat, its footprint's highest within LegLevel of it
+local function level(leg: Leg, cfg: Config): boolean
+	return leg.flat and leg.mid > -math.huge and leg.y - leg.mid <= cfg.LegLevel
+end
+
+-- the level legs within LegLevel of the height y
 local function sharing(legs: { Leg }, y: number, cfg: Config): number
 	local n = 0
 	for _, leg in legs do
-		if leg.flat and math.abs(leg.y - y) <= cfg.LegLevel then
+		if level(leg, cfg) and math.abs(leg.y - y) <= cfg.LegLevel then
 			n += 1
 		end
 	end
 	return n
 end
 
--- the deck's level among the legs within reach (the flat level the most of them share, a tie to the one nearest the
--- surface under Root) and the highest surface under any of them; (nil, -math.huge) with no leg within reach
+-- the deck's level among the legs within reach (the level a level leg stands on nearest the surface under Root, a tie
+-- to the one more level legs share) and the highest surface under any of them; (nil, -math.huge) with no leg within
+-- reach
 local function deckOf(car: Car, cfg: Config): (number?, number)
-	local reach = car.pos.y - cfg.SettleEase - cfg.HoldAbove
+	local reach = car.pos.y - reachOf(cfg)
 	local under = car.pos.y - car.height
-	local top, deck, most = -math.huge, nil :: number?, 0
+	local top, deck, near, most = -math.huge, nil :: number?, math.huge, 0
 	for _, leg in car.legs do
 		if leg.y >= reach then
 			top = math.max(top, leg.y)
-			local n = if leg.flat then sharing(car.legs, leg.y, cfg) else 0
-			if
-				n > most or (n > 0 and n == most and deck ~= nil and math.abs(leg.y - under) < math.abs(deck - under))
-			then
-				deck, most = leg.y, n
+			if level(leg, cfg) then
+				local d, n = math.abs(leg.y - under), sharing(car.legs, leg.y, cfg)
+				if d < near or (d == near and n > most) then
+					deck, near, most = leg.y, d, n
+				end
 			end
 		end
 	end
 	return deck, top
 end
 
--- the span (lo, hi) of the car's leg and belly points' offsets along the flat unit way (dx, dz)
-local function span(car: Car, dx: number, dz: number): (number, number)
-	local lo, hi = math.huge, -math.huge
-	for _, leg in car.legs do
-		local d = leg.x * dx + leg.z * dz
-		lo, hi = math.min(lo, d), math.max(hi, d)
-	end
-	for _, b in car.belly do
-		local d = b.x * dx + b.z * dz
-		lo, hi = math.min(lo, d), math.max(hi, d)
-	end
-	return lo, hi
-end
-
--- whether the flat offset (rx, rz) from Root is under the car's footprint: within its points' span along the unit
--- way (dx, dz) and across it
-local function under(car: Car, rx: number, rz: number, dx: number, dz: number): boolean
-	local lo, hi = span(car, dx, dz)
-	local along = rx * dx + rz * dz
-	if along < lo or along > hi then
-		return false
-	end
-	lo, hi = span(car, -dz, dx)
-	local across = -rx * dz + rz * dx
-	return across >= lo and across <= hi
-end
-
--- a belly point blocks when its surface is within reach and stands more than LegLevel over the deck (any surface
--- within reach blocks with no deck)
+-- a hull cell blocks when its surface is within reach and stands more than LegLevel over the deck (any surface within
+-- reach blocks with no deck)
 local function blocks(b: Under, deck: number?, reach: number, cfg: Config): boolean
 	return b.y >= reach and (deck == nil or b.y > deck + cfg.LegLevel)
 end
 
--- the unit way across the blocked belly points' line when the ease has none: across their line, or for a single point
--- (or several at one spot) along the hull's belly line (a rail crossing under the centre), else the pilot's forward;
--- to the pilot's forward side, or right where it is square
+-- the unit way across the blocked cells' line when the ease has none: along the hull's look when they spread across it
+-- or sit at one spot (a rail under the centre), across it when they spread along it; to the pilot's forward side, or
+-- right where that is square
 local function across(car: Car, deck: number?, reach: number, cfg: Config): (number, number)
 	local fx, fz = SkyCarFlight.forward(car.look, car.sign)
-	local first: Under?, last: Under? = nil, nil
+	local aLo, aHi, cLo, cHi = math.huge, -math.huge, math.huge, -math.huge
 	for _, b in car.belly do
 		if blocks(b, deck, reach, cfg) then
-			if first == nil then
-				first = b
-			end
-			last = b
+			-- along the pilot's forward and across it (the right is (-fz, fx))
+			local a, c = b.x * fx + b.z * fz, -b.x * fz + b.z * fx
+			aLo, aHi = math.min(aLo, a), math.max(aHi, a)
+			cLo, cHi = math.min(cLo, c), math.max(cHi, c)
 		end
 	end
-	if first == nil or last == nil then
-		return fx, fz
+	if aHi - aLo > cHi - cLo then
+		return -fz, fx
 	end
-	local lx, lz = last.x - first.x, last.z - first.z
-	local n = math.sqrt(lx * lx + lz * lz)
-	local px, pz
-	if n >= TINY then
-		px, pz = -lz / n, lx / n
-	else
-		-- the hull's own line: its first belly point to its last
-		local a, b = car.belly[1], car.belly[#car.belly]
-		lx, lz = b.x - a.x, b.z - a.z
-		n = math.sqrt(lx * lx + lz * lz)
-		if n < TINY then
-			return fx, fz
-		end
-		px, pz = lx / n, lz / n
-	end
-	local side = px * fx + pz * fz
-	if math.abs(side) < TINY then
-		-- square to the forward: the pilot's right, (-fz, fx)
-		side = -px * fz + pz * fx
-	end
-	if side < 0 then
-		return -px, -pz
-	end
-	return px, pz
+	return fx, fz
 end
 
--- the kept spot into state's floor and ease while it is still under the car; dropped once it is out
-local function keptSpot(state: State, car: Car, cfg: Config)
-	local y = state.spotY
-	if y == nil then
-		return
-	end
-	local dx, dz = state.spotDX, state.spotDZ
-	if not under(car, state.spotX - car.pos.x, state.spotZ - car.pos.z, dx, dz) then
-		state.spotY = nil
-		return
-	end
-	local floor = state.floor
-	state.floor = math.max(if floor ~= nil then floor else -math.huge, y + cfg.HoldAbove)
-	if floor == nil then
-		state.easeX, state.easeZ = dx, dz
-	end
-end
-
--- the blocked belly point farthest along the ease (unit dx, dz) kept as the spot
-local function keepSpot(state: State, car: Car, deck: number?, reach: number, dx: number, dz: number, cfg: Config)
-	local best: Under?, most = nil, -math.huge
-	for _, b in car.belly do
-		local d = b.x * dx + b.z * dz
-		if blocks(b, deck, reach, cfg) and d > most then
-			best, most = b, d
-		end
-	end
-	if best ~= nil then
-		state.spotX, state.spotZ, state.spotY = car.pos.x + best.x, car.pos.z + best.z, best.y
-		state.spotDX, state.spotDZ = dx, dz
-	end
-end
-
--- the footing (items 68 and 69) into state: the deck, and while a leg within reach is not over it or a belly point
--- blocks, the floor and the unit way toward open deck: from the blocked points' mean toward the legs over deck's
--- (away from the blocked points' when no leg is over deck, across their line when that has no way); a blocked belly
--- spot is kept until it is out from under the car
+-- the footing (items 68 and 69) into state: the deck, and while a leg within reach is not over it or a hull cell
+-- blocks, the floor and the unit way toward open deck: from the mean of the legs off the deck and the blocked cells
+-- toward the legs over deck's (away from the former when no leg is over deck, across the blocked cells' line when
+-- that has no way)
 local function footing(state: State, car: Car, cfg: Config)
 	state.floor, state.deck, state.easeX, state.easeZ = nil, nil, 0, 0
 	if state.landed or #car.legs == 0 then
 		-- a car at rest stays put wherever it was set down, until it rises off it; no legs, no footing
-		state.spotY = nil
 		return
 	end
 	local deck, top = deckOf(car, cfg)
 	state.deck = deck
-	local reach = car.pos.y - cfg.SettleEase - cfg.HoldAbove
+	local reach = car.pos.y - reachOf(cfg)
 	local gx, gz, bx, bz, good, bad, blocked = 0, 0, 0, 0, 0, 0, 0
 	for _, leg in car.legs do
-		if deck ~= nil and leg.flat and math.abs(leg.y - deck) <= cfg.LegLevel then
+		if deck ~= nil and level(leg, cfg) and math.abs(leg.y - deck) <= cfg.LegLevel then
 			gx, gz, good = gx + leg.x, gz + leg.z, good + 1
 		else
 			bx, bz, bad = bx + leg.x, bz + leg.z, bad + 1
@@ -620,7 +549,6 @@ local function footing(state: State, car: Car, cfg: Config)
 		end
 	end
 	if top == -math.huge or (good == #car.legs and blocked == 0) then
-		keptSpot(state, car, cfg)
 		return
 	end
 	state.floor = top + cfg.HoldAbove
@@ -637,11 +565,6 @@ local function footing(state: State, car: Car, cfg: Config)
 		dx, dz = 0, 0
 	end
 	state.easeX, state.easeZ = dx, dz
-	if blocked > 0 then
-		keepSpot(state, car, deck, reach, dx, dz, cfg)
-	else
-		keptSpot(state, car, cfg)
-	end
 end
 
 -- the footing's latch: DOWN with the stick at rest while the floor holds sets it; once all the legs are over deck after
@@ -731,6 +654,26 @@ function SkyCarFlight.step(state: State, input: Input, car: Car, env: Env, cfg: 
 	local last = state.lastVel
 	last.x, last.y, last.z = car.vel.x, car.vel.y, car.vel.z
 	state.seen = true
+end
+
+-- the hull's cells: two across (its sides) and three along (its ends and centre), so a rail under the centre blocks
+-- the middle cells alone
+local ACROSS, ALONG = 2, 3
+
+function SkyCarFlight.cells(halfX: number, halfZ: number): { Cell }
+	local alongX = halfX >= halfZ
+	local nx, nz = if alongX then ALONG else ACROSS, if alongX then ACROSS else ALONG
+	local hx, hz = halfX / nx, halfZ / nz
+	local cells = {}
+	for i = 1, nx do
+		for j = 1, nz do
+			table.insert(
+				cells,
+				{ x = -halfX + (2 * i - 1) * hx, z = -halfZ + (2 * j - 1) * hz, halfX = hx, halfZ = hz }
+			)
+		end
+	end
+	return cells
 end
 
 function SkyCarFlight.limits(boxes: { Box }, tops: { number }, cfg: Config): Limits?
