@@ -44,8 +44,9 @@
 --     Root's, at the frame's pose (RestAt raised by the hover), and no other part's; each rig's Motor6D C0 is its built
 --     C0 times the level's turn or slide, so the solved car puts each rig part where the runtime's maths puts it (Root's
 --     pose times the turn about RigPoint and RigAxis, or the slide, times its template pose: the doors open, a non-zero
---     level), and each gas strut on its span; a second step at the same clock writes nothing; a car whose Door2 joint is
---     gone is warned and its Door2 stays put.
+--     level), and each gas strut on its span; a second step at the same clock writes nothing; a car tracked at its
+--     departure and stepped to its flight's middle has Root on the flight's pose, its legs slid up and every rig and
+--     strut where that maths puts them; a car whose Door2 joint is gone is warned and its Door2 stays put.
 -- Prints one line per check, the template's instance count, and returns 0; errors on the first failure.
 local ctx, sources = ...
 local env, m, req, kit = ctx.env, ctx.methods, ctx.requireModule, ctx.kit
@@ -922,53 +923,76 @@ do
 	)
 	check(car.levels.doorOpen > 0, "(k) the doors stand open while Docked (level " .. car.levels.doorOpen .. ")")
 
-	local function levelOf(r)
-		local v = car.levels[r.level]
-		return if r.i ~= nil then v[r.i] else v
-	end
-	local function strutOk(at, d)
-		local strutRig = m.FindFirstChild(model, strutDoor[d.Name])
-		local a = strutRig.__attr
-		local f, t, hp, ax = d.__attr[ATTR.StrutFrom], d.__attr[ATTR.StrutTo], a[ATTR.RigPoint], a[ATTR.RigAxis].Unit
-		local deg = car.levels.doorOpen * a[ATTR.RigOpenDeg]
-		local tx, ty, tz = SkyCarRig.turn(hp.X, hp.Y, hp.Z, ax.X, ax.Y, ax.Z, deg, t.X, t.Y, t.Z)
-		local cx, cy, cz = SkyCarRig.span(f.X, f.Y, f.Z, tx, ty, tz)
-		return at:ToObjectSpace(solved[d]).Position:FuzzyEq(Vector3.new(cx, cy, cz), 1e-6)
-	end
-	solved = solve(carRoot.CFrame)
-	local posedBad, moved = {}, 0
-	for _, r in rigList do
-		local rig = m.FindFirstChild(model, r.name)
-		local a, level = rig.__attr, levelOf(r)
-		local move
-		if r.turns then
-			local rigPoint = a[ATTR.RigPoint]
-			local deg = level * (a[ATTR.RigOpenDeg] or a[ATTR.RigRangeDeg])
-			move = CFrame.new(rigPoint)
-				* CFrame.fromAxisAngle(a[ATTR.RigAxis].Unit, math.rad(deg))
-				* CFrame.new(-rigPoint)
-		else
-			move = CFrame.new(a[ATTR.RigAxis].Unit * (level * a[ATTR.RigTravel]))
+	-- every part of a car solved from its Root through its own joints
+	local function solveCar(mdl, mdlRoot)
+		local byPart = {}
+		for _, j in m.GetChildren(m.FindFirstChild(mdl, JOINT.Folder)) do
+			byPart[j.__props.Part1] = j
 		end
-		if level ~= 0 then
-			moved += 1
+		local out = { [mdlRoot] = mdlRoot.CFrame }
+		local function place(d)
+			if out[d] == nil then
+				local j = byPart[d]
+				out[d] = place(j.__props.Part0) * j.__props.C0 * j.__props.C1:Inverse()
+			end
+			return out[d]
 		end
-		for _, d in partsOf(rig) do
-			if not nearCF(solved[d], carRoot.CFrame * move * templateRel(d)) then
-				table.insert(posedBad, d.Name)
+		for _, d in partsOf(mdl) do
+			place(d)
+		end
+		return out
+	end
+	-- the parts of car c (its model mdl) that its joints, solved from Root, put off the runtime's maths at c's levels:
+	-- each rig part at Root times its rig's turn or slide times its template pose, each gas strut on its span; and how
+	-- many turning and sliding rigs stand off level 0
+	local function posedOff(c, mdl, mdlRoot)
+		local at, s = mdlRoot.CFrame, solveCar(mdl, mdlRoot)
+		local off, turned, slid = {}, 0, 0
+		for _, r in rigList do
+			local rig = m.FindFirstChild(mdl, r.name)
+			local a = rig.__attr
+			local level = c.levels[r.level]
+			level = if r.i ~= nil then level[r.i] else level
+			local move
+			if r.turns then
+				local rigPoint = a[ATTR.RigPoint]
+				local deg = level * (a[ATTR.RigOpenDeg] or a[ATTR.RigRangeDeg])
+				move = CFrame.new(rigPoint)
+					* CFrame.fromAxisAngle(a[ATTR.RigAxis].Unit, math.rad(deg))
+					* CFrame.new(-rigPoint)
+			else
+				move = CFrame.new(a[ATTR.RigAxis].Unit * (level * a[ATTR.RigTravel]))
+			end
+			if level ~= 0 then
+				turned += if r.turns then 1 else 0
+				slid += if r.turns then 0 else 1
+			end
+			for _, d in partsOf(rig) do
+				if not nearCF(s[d], at * move * templateRel(d)) then
+					table.insert(off, d.Name)
+				end
 			end
 		end
-	end
-	for name in strutDoor do
-		if not strutOk(carRoot.CFrame, m.FindFirstChild(model, name, true)) then
-			table.insert(posedBad, name)
+		for name, doorName in strutDoor do
+			local d = m.FindFirstChild(mdl, name, true)
+			local a = m.FindFirstChild(mdl, doorName).__attr
+			local f, t, hp = d.__attr[ATTR.StrutFrom], d.__attr[ATTR.StrutTo], a[ATTR.RigPoint]
+			local ax = a[ATTR.RigAxis].Unit
+			local deg = c.levels.doorOpen * a[ATTR.RigOpenDeg]
+			local tx, ty, tz = SkyCarRig.turn(hp.X, hp.Y, hp.Z, ax.X, ax.Y, ax.Z, deg, t.X, t.Y, t.Z)
+			local cx, cy, cz = SkyCarRig.span(f.X, f.Y, f.Z, tx, ty, tz)
+			if not at:ToObjectSpace(s[d]).Position:FuzzyEq(Vector3.new(cx, cy, cz), 1e-6) then
+				table.insert(off, name)
+			end
 		end
+		return off, turned, slid
 	end
+	local posedBad, turnedDocked = posedOff(car, model, carRoot)
 	check(
-		#posedBad == 0 and moved > 0,
-		"(k) each rig's C0 is its built C0 times the level's move: "
-			.. moved
-			.. " rigs off level 0 stand where the runtime's maths puts them, the struts on their spans (bad: "
+		#posedBad == 0 and turnedDocked > 0,
+		"(k) docked, each rig's C0 is its built C0 times the level's move: "
+			.. turnedDocked
+			.. " turned rigs off level 0 stand where the runtime's maths puts them, the struts on their spans (bad: "
 			.. table.concat(posedBad, ", ")
 			.. ")"
 	)
@@ -978,6 +1002,45 @@ do
 	writes = nil
 	check(again == 0, "(k) a second step at the same clock writes nothing (" .. again .. " writes)")
 	SkyCarMotion.destroy(car)
+
+	-- a car in flight, tracked at its departure and stepped to its flight's middle: Root on the flight's pose, the legs
+	-- slid up and every rig and strut where the runtime's maths puts them
+	local flying = SkyCarBuild.car(cars, "SkyCarTestFlying", template, rest)
+	local fromPad = CFrame.lookAt(Vector3.new(0, 600, 0), Vector3.new(0, 600, -1))
+	local toPad = CFrame.lookAt(Vector3.new(-300, 400, -250), Vector3.new(-299, 400, -250))
+	for k, v in
+		{
+			[ATTR.From] = fromPad,
+			[ATTR.To] = toPad,
+			[ATTR.FromClimb] = Kit.SkyCar.Climb,
+			[ATTR.ToClimb] = Kit.SkyCar.Climb,
+			[ATTR.Start] = clock,
+			[ATTR.RestAt] = fromPad,
+			[ATTR.State] = STATE.Flying,
+		}
+	do
+		m.SetAttribute(flying.model, k, v)
+	end
+	local flyCar = assert(SkyCarMotion.track(flying.model, Kit.SkyCar, lights, clock), "SkyCarMotion.track: no car")
+	local landsAt = assert(SkyCarMotion.arrivesAt(flyCar), "SkyCarMotion.arrivesAt: no flight")
+	SkyCarMotion.step(flyCar, (clock + landsAt) / 2)
+	local flyOff, flyTurned, flySlid = posedOff(flyCar, flying.model, flying.root)
+	check(
+		#flyOff == 0
+			and flyCar.levels.legsUp > 0
+			and flySlid == #P.Legs
+			and nearCF(flying.root.CFrame, flyCar.cframe)
+			and not flyCar.cframe.Position:FuzzyEq(fromPad.Position, 1),
+		string.format(
+			"(k) mid-flight, Root on the flight's pose, the %d legs slid up (level %.3f) and %d turned rigs where the "
+				.. "runtime's maths puts them (bad: %s)",
+			flySlid,
+			flyCar.levels.legsUp,
+			flyTurned,
+			table.concat(flyOff, ", ")
+		)
+	)
+	SkyCarMotion.destroy(flyCar)
 
 	-- a car whose Door2 joint is gone: warned, and Door2 stays put
 	local lone = SkyCarBuild.car(cars, "SkyCarTestLone", template, rest)

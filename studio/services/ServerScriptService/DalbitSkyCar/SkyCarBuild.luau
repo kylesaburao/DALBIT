@@ -34,7 +34,7 @@
 --           the assembly. A rig with no parts, or a gas strut missing or inside a rig, gets no Motor6D, warned (a strut
 --           inside a rig rides that rig).
 --         - the collision hull (SkyCarBuild.hull) collides; every other piece keeps the template's decor finish (no
---           collision). CanQuery is left as built: Roblox queries any part that collides whatever CanQuery says.
+--           collision). CanQuery is left as built (off).
 --       Mode.Anchored is the sky car's: root anchored, moved by the server's PivotTo on its exact path. Brief 69's
 --       piloted car is to take another Mode (root unanchored, massless decor, a collision hull, the pilot as network
 --       owner); only Mode.Anchored is built, and any other mode errors.

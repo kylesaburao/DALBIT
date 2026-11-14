@@ -98,8 +98,9 @@ lights up to `Kit.SkyCar.PadLightPeak` times that. A tagged instance that is no 
     struts, belts, stitching, rails, the console and benches) keeps the template's no-collide finish, and the Seats are
     solid as built. A seated rider is in the car's assembly, so it never collides with its own car.
 
-  So the car replicates as one part: the server moves `Root` and the assembly follows, and no client ever draws the
-  body split from `Root` by a partial update. The assembly's mode (`SkyCarBuild.Mode`) is `Anchored` for the sky car;
+  So the server moves `Root` and the welded assembly follows it rigidly, and no client draws the body split from
+  `Root` by a partial update. Whether the server's `Model:PivotTo` also sends every other part's CFrame is for Play
+  to confirm; the car holds together either way. The assembly's mode (`SkyCarBuild.Mode`) is `Anchored` for the sky car;
   brief 69's piloted car is the same assembly in another mode (Root unanchored, massless decor, a collision hull, the
   pilot as network owner), not built yet.
 - **The car's names** are the recipes' (`SkyCarNames.Part`, frozen; every other module reads them from there):
@@ -383,7 +384,7 @@ The glue is checked by one Play run (below), once the geometry exists.
 ## Play checklist (one run, once the geometry exists)
 
 One Play run covers the glue on the main path; each item says what to see. Watch the output throughout.
-1. **RIDE at MOONLIGHT.** Walking up to a docked car, it sinks to the deck. The prompt reads RIDE TO SKY GARDEN; the
+1. **RIDE at MOONLIGHT.** A docked car rests on its pad, legs down, and rises just over it once boarding starts. The prompt reads RIDE TO SKY GARDEN; the
    press seats you, the belt buckles, the chime plays and the HUD shows LEAVING IN N counting down with RIDE NOW.
 2. **The countdown and RIDE NOW.** Standing up during the countdown empties the car: the countdown stops and the car
    rests Docked. Pressing RIDE again starts a new countdown and chime. Pressing the prompt's key while seated departs
