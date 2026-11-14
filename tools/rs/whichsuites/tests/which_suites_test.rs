@@ -95,6 +95,8 @@ const FIXTURE: &str = "studio/g/tests/fixtures/shape.luau";
 const NAMES_RUST: &str = "studio/h/tests/names_rust.py";
 const LEAF: &str = "studio/b/Leaf.luau";
 const UNREAD: &str = "studio/f/Unread.luau";
+const DOCS_TOOL_READ: &str = "docs/x/tools/read_by_a_suite.py";
+const DOCS_TOOL_UNREAD: &str = "docs/x/tools/read_by_none.py";
 /// Runs b/tests/transitive.luau's script: it reaches that suite.
 const WRAPS: &str = "studio/i/tests/wraps.luau";
 const WRAPS_NAME: &str = "i/tests/wraps.luau";
@@ -144,6 +146,8 @@ fn files() -> BTreeMap<String, String> {
         ),
         ("studio/e/Built.luau", "return 2\n"),
         (UNREAD, "return 3\n"),
+        (DOCS_TOOL_READ, "print(1)\n"),
+        (DOCS_TOOL_UNREAD, "print(2)\n"),
         (
             USES_FIXTURE,
             "local Shape = require(\"./fixtures/shape\")\nprint(Shape)\n",
@@ -736,5 +740,32 @@ fn a_sys_path_entry_is_not_a_folder_read() {
         data.folders.contains(&("studio/lib".to_owned(), false)),
         "a join outside sys.path stops counting as a folder read: {:?}",
         data.folders
+    );
+}
+
+#[test]
+fn a_docs_tool_no_suite_reads_selects_none_and_other_unread_code_runs_all() {
+    let f = Fixture::new();
+    let (got, result) = f.picks(&[DOCS_TOOL_UNREAD], None);
+    let lines = report_lines(&result);
+    assert!(
+        got.is_empty() && result.full.is_empty() && result.unread.is_empty() && lines[0] == "no suites to run",
+        "an unread docs tool selects nothing: {lines:?}"
+    );
+    let (_, result) = f.picks(&[UNREAD], None);
+    assert!(
+        result.unread == [UNREAD] && report_lines(&result)[0] == RUN_LINE,
+        "an unread studio file still runs the full suite"
+    );
+    let mut list = suites();
+    list.push((
+        "i/tests/reads_docs_tool.py".to_owned(),
+        format!("python3 {DOCS_TOOL_READ}"),
+    ));
+    let result = f.analyze_with(&list, &[DOCS_TOOL_READ], None);
+    let names: Vec<&str> = result.picks.iter().map(|p| p.name.as_str()).collect();
+    assert!(
+        names == ["i/tests/reads_docs_tool.py"] && result.unread.is_empty(),
+        "a docs tool a suite reads selects that suite: {names:?}"
     );
 }

@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use crate::consts::{
-    ATTRIBUTED_EXTS, DOCS_PREFIX, DOCS_TOOLS, KIT_ENTRY, ends_with_any, is_dash_tool, is_full_suite_file, is_kit_file,
+    ATTRIBUTED_EXTS, DOCS_PREFIX, KIT_ENTRY, ends_with_any, is_dash_tool, is_full_suite_file, is_kit_file,
     is_process_script, is_rust_tool, is_seoul_suite,
 };
 use crate::kitmap::{self, KitChange};
@@ -243,8 +243,10 @@ fn in_suite_order(order: &[&str], picks: Vec<Pick>, added: &[Pick]) -> Vec<Pick>
     all
 }
 
+/// Whether an unread changed file forces the full run: a code or data file outside docs/. A file under docs/
+/// (a docs tool included) that no suite reads selects no suite.
 fn needs_a_reader(path: &str) -> bool {
-    ends_with_any(path, &ATTRIBUTED_EXTS) && (!path.starts_with(DOCS_PREFIX) || path.contains(DOCS_TOOLS))
+    ends_with_any(path, &ATTRIBUTED_EXTS) && !path.starts_with(DOCS_PREFIX)
 }
 
 /// The changed paths a suite is picked by.
