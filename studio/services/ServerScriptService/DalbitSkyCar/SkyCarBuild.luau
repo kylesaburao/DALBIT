@@ -33,14 +33,17 @@
 --         - every part but root unanchored, and root anchored by the mode (below). Seats stay Seats; a rider's SeatWeld
 --           joins the assembly. A rig with no parts, or a gas strut missing or inside a rig, gets no Motor6D, warned (a
 --           strut inside a rig rides that rig).
---         - the collision hull (SkyCarBuild.hull) collides and carries the car's whole mass, Kit.SkyCar.Piloted.Mass:
---           each hull part not Massless, with one CustomPhysicalProperties density (SkyCarMass.density over the hull
---           parts' volumes, each its Mass over its CurrentPhysicalProperties' Density; friction and elasticity kept;
---           a density outside the engine's range is warned, and the engine clamps it). Every other part, root
---           included, is Massless and keeps the template's decor finish (no collision). Root being Massless, the
---           engine's AssemblyRootPart is a hull part: the car's mass and centre of mass are Root.AssemblyMass and
---           Root.AssemblyCenterOfMass, and the centre moves a little as the rigs move (door panels, nozzles and leg
---           pads are hull). CanQuery is left as built (off). The mass is the same in both modes.
+--         - the collision hull (SkyCarBuild.hull) collides, and it and root carry the car's whole mass,
+--           Kit.SkyCar.Piloted.Mass: each not Massless, with one CustomPhysicalProperties density (SkyCarMass.density
+--           over their volumes, each its Mass over its CurrentPhysicalProperties' Density; friction and elasticity
+--           kept; a density outside the engine's range is warned, and the engine clamps it). Root's small box takes a
+--           negligible share and still neither collides nor shows. Every other part is Massless and keeps the
+--           template's decor finish (no collision). Root is the assembly's root part in both modes: its RootPriority
+--           is the engine's ceiling, and the engine picks a massive part with the highest RootPriority (after an
+--           anchored part), so a rig piece in the hull (a door panel, nozzle or leg pad) is never the root and a
+--           client's rig C0 write moves the rig, not the body. The car's mass and centre of mass are
+--           Root.AssemblyMass and Root.AssemblyCenterOfMass; the centre moves a little as those rigs move. CanQuery
+--           is left as built (off). The mass is the same in both modes.
 --       The Mode: Anchored, the sky car's: root anchored, moved by the server's PivotTo on its exact path. Piloted
 --       (brief 69): nothing anchored, the assembly moved by physics, its network owner the pilot (setPilot).
 --   SkyCarBuild.setMode(built, mode)
@@ -80,6 +83,8 @@ export type Mode = "Anchored" | "Piloted"
 local C = Kit.SkyCar
 local P, CLASS, ATTR, JOINT = SkyCarNames.Part, SkyCarNames.Class, SkyCarNames.Attr, SkyCarNames.Joint
 local MODULE = "SkyCarBuild"
+-- the engine's ceiling on BasePart.RootPriority (Roblox's own, not a game value): root outranks every hull part
+local ROOT_PRIORITY = 127
 
 local SkyCarBuild = {}
 SkyCarBuild.Mode = table.freeze({ Anchored = "Anchored" :: Mode, Piloted = "Piloted" :: Mode })
@@ -234,31 +239,36 @@ local function checkMode(mode: Mode)
 	end
 end
 
--- the hull collides and carries the car's whole mass at one density; every other part is massless
-local function weigh(model: Model)
+-- the hull collides; it and root carry the car's whole mass at one density, root the assembly's root part; every
+-- other part is massless
+local function weigh(model: Model, root: BasePart)
 	local hull = SkyCarBuild.hull(model)
-	local inHull: { [BasePart]: boolean } = {}
+	if #hull == 0 then
+		warn(MODULE .. ": " .. model.Name .. " has no hull part; its mass sits in its Root alone")
+	end
+	local carriers: { BasePart } = table.clone(hull)
+	table.insert(carriers, root)
+	local carries: { [BasePart]: boolean } = {}
 	local volumes: { number } = {}
-	for _, part in hull do
-		inHull[part] = true
-		part.CanCollide = true
+	for _, part in carriers do
+		carries[part] = true
 		part.Massless = false
 		table.insert(volumes, part.Mass / part.CurrentPhysicalProperties.Density)
 	end
+	for _, part in hull do
+		part.CanCollide = true
+	end
 	for _, part in partsIn(model) do
-		if not inHull[part] then
+		if not carries[part] then
 			part.Massless = true
 		end
 	end
-	if #hull == 0 then
-		warn(MODULE .. ": " .. model.Name .. " has no hull part; it has no mass")
-		return
-	end
+	root.RootPriority = ROOT_PRIORITY
 	local density, inRange = SkyCarMass.density(C.Piloted.Mass, volumes)
 	if not inRange then
 		warn(MODULE .. ": " .. model.Name .. "'s hull density " .. density .. " is outside the engine's range")
 	end
-	for _, part in hull do
+	for _, part in carriers do
 		local was = part.CurrentPhysicalProperties
 		part.CustomPhysicalProperties =
 			PhysicalProperties.new(density, was.Friction, was.Elasticity, was.FrictionWeight, was.ElasticityWeight)
@@ -292,7 +302,7 @@ function SkyCarBuild.assemble(model: Model, root: BasePart, mode: Mode)
 		end
 		part.Anchored = part == root and mode == SkyCarBuild.Mode.Anchored
 	end
-	weigh(model)
+	weigh(model, root)
 	joints.Parent = model
 end
 

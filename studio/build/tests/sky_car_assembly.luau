@@ -212,8 +212,7 @@ for _, d in carParts do
 		ok = false
 	elseif rig ~= nil then
 		local motor = m.FindFirstChild(joints, SkyCarNames.joint(rig.Name))
-		ok = motor ~= nil
-			and (j == motor or (j.ClassName == CLASS_J.Weld and j.__props.Part0 == motor.__props.Part1))
+		ok = motor ~= nil and (j == motor or (j.ClassName == CLASS_J.Weld and j.__props.Part0 == motor.__props.Part1))
 	elseif strutDoor[d.Name] ~= nil then
 		ok = j.ClassName == CLASS_J.Motor6D and j.Name == SkyCarNames.joint(d.Name) and j.__props.Part0 == carRoot
 	else
@@ -261,10 +260,7 @@ for _, r in rigList do
 		and motorCount == 1
 		and nearCF(c0, want)
 end
-check(
-	motorsOk,
-	"(j) each of the " .. #rigList .. " rigs hangs on one Motor6D from Root, C0 at its RigPoint unturned"
-)
+check(motorsOk, "(j) each of the " .. #rigList .. " rigs hangs on one Motor6D from Root, C0 at its RigPoint unturned")
 -- the hull collides, the trim does not (the Seats are solid as built)
 local inHull, hullBad = {}, {}
 for _, name in SkyCarNames.Hull do
@@ -499,6 +495,7 @@ do
 	for _, d in SkyCarBuild.hull(model) do
 		hullOf[d] = true
 	end
+	hullOf[carRoot] = true
 	local massBad, hullMass = {}, 0
 	for _, d in carParts do
 		if hullOf[d] then
@@ -512,13 +509,19 @@ do
 	check(
 		#massBad == 0 and math.abs(hullMass - carMass) < 1e-6 * carMass,
 		string.format(
-			"(l) the hull carries the car's whole mass, %.3f of Kit.SkyCar.Piloted.Mass %.3f, and every other part, Root "
-				.. "included, is Massless (bad: %s)",
+			"(l) the hull and Root carry the car's whole mass, %.3f of Kit.SkyCar.Piloted.Mass %.3f, and every other "
+				.. "part is Massless (bad: %s)",
 			hullMass,
 			carMass,
 			table.concat(massBad, ", ")
 		)
 	)
+	-- Root outranks every part for the assembly's root: the engine's ceiling, above every other part's (default 0)
+	local priorityOk = carRoot.__props.RootPriority == 127
+	for _, d in carParts do
+		priorityOk = priorityOk and (d == carRoot or (d.__props.RootPriority or 0) < carRoot.__props.RootPriority)
+	end
+	check(priorityOk, "(l) Root's RootPriority is the engine's ceiling, 127, above every other part's")
 
 	-- a car assembled Piloted: nothing anchored, the same mass
 	local piloted = m.Clone(template)
