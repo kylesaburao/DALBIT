@@ -11,7 +11,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const T = {
   Row: 8, Sec: 16, Block: 32, Btn: 44, Chip: 12, Key: 28, KeyR: 6, Pad: 20, Ring: 2, Corner: 12, Margin: 16,
   Stack: 280, PaneW: 320, Tag: 20, Toast: 36, Pill: 44, TrackPad: 4, Value: 20, FactPitch: 28, Title: 24,
-  PanelW: 260, // the pilot panel: Panel-width buttons in a lift-slot Pane, wide enough for a Half with a KeyCap
+  PanelW: 288, // the pilot panel: Panel-width buttons in a lift-slot Pane, wide enough for a Half with a KeyCap
   RowAction: 120, Spacing: 8
 };
 const LED = '#DEE4EC', INK = '#121212', S55 = 'rgba(222,228,236,.55)', S20 = 'rgba(222,228,236,.2)';
@@ -202,12 +202,12 @@ const EXIT_LOW = 12; // sample: the short drop (item 18) is the build's number; 
 const exitOk = (st) => st.height <= EXIT_LOW;
 const num = (v, unit) => `${v} ${unit}`;
 
-const keysFor = (input) => input === 'pad' ? { up: 'RT', down: 'LT', boost: 'L3', exit: 'B' } : { up: 'E', down: 'Q', boost: 'SHIFT' };
+const keysFor = (input) => input === 'pad' ? { up: 'RT', down: 'LT', boost: 'L3', exit: 'B' } : { up: 'E', down: 'Q', boost: 'SHIFT', lock: 'L', exit: 'SPACE' };
 
 const pilotPanel = (st, o) => {
   const k = keysFor(o.input);
   const exitState = st.exitPressed ? 'pressed' : exitOk(st) ? 'rest' : 'unavailable';
-  const pair = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn({ state: st.lock ? 'lit' : 'rest', text: st.lock ? 'LOCKED' : 'LOCK', cls: 'half' })}${btn({ state: exitState, text: 'EXIT', key: k.exit, cls: 'half' })}</div>`;
+  const pair = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${btn({ state: st.lock ? 'lit' : 'rest', text: st.lock ? 'LOCKED' : 'LOCK', key: k.lock, cls: 'half' })}${btn({ state: exitState, text: 'EXIT', key: k.exit, cls: 'half' })}</div>`;
   return `<section data-hud="pilot panel" aria-label="Sky car pilot" class="glassbox" style="display:flex;flex-direction:column;gap:${T.Sec}px;width:${T.PanelW}px;padding:${T.Pad}px;background:${glass(o.day)}">
 <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;height:24px"><span class="title">SKY CAR</span>${slotWord(st.word, S55)}</div>
 <div style="display:flex;flex-direction:column;gap:8px">${fact('SPEED', num(st.speed, 'M/S'))}${fact('HEIGHT', num(st.height, 'M'))}</div>
@@ -305,7 +305,7 @@ cells.push({ title: '13. SHORT DESKTOP 1280 X 600 AND SMALL PHONE 667 X 375', de
 
 const pilotBoard = shell('Player sky car pilot HUD', 4456, `
 <div style="display:flex;flex-direction:column;gap:8px"><div class="h1">THE PILOT HUD AND WHAT PASSENGERS SEE</div>
-<div class="note" style="max-width:4300px">Brief 69 items 18, 20, 28, 30, 33, 34 and 40. Every state at desktop 1280 x 720 (keyboard and mouse) and phone 844 x 390 (touch; safe insets: the topbar's 44 on top, 47 px sides, 21 px bottom). The panel stands in the lift HUD slot, the scheduled ride's own (docs/ui-spec/sky-car-hud): ScreenMargin in from the left, centred in the usable height, under the chat's box. Sample numbers (speed, height, the exit drop) stand for the build's own values.</div></div>
+<div class="note" style="max-width:4300px">Brief 69 items 18, 20, 28, 30, 33, 34, 40 and the user's round 11 answers: keyboard E up, Q down, SHIFT boost, L lock, SPACE exit only when low; gamepad B exits. Every state at desktop 1280 x 720 (keyboard and mouse) and phone 844 x 390 (touch; safe insets: the topbar's 44 on top, 47 px sides, 21 px bottom). The panel stands in the lift HUD slot, the scheduled ride's own (docs/ui-spec/sky-car-hud): ScreenMargin in from the left, centred in the usable height, under the chat's box. Sample numbers (speed, height, the exit drop) stand for the build's own values.</div></div>
 <div style="display:grid;grid-template-columns:repeat(2,2148px);column-gap:80px;row-gap:48px">${cells.map(cellHtml).join('\n')}</div>`);
 
 export const out = { pilotBoard, SCR, T, btn, tag, rule, fact, keycap, pillTrack, glass, cellHtml, shell, el, P, px, r1, env, scene, frame, place, scaleOf, PILOT_H, PASS_H, infoIcon, BRASS, ROBUX, DANGER, LED, INK, S55, S20, EDGE };
