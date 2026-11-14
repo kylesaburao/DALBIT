@@ -92,8 +92,8 @@ test(
 					a.rect.y < b.rect.y and a.rect.x == b.rect.x and a.rect.w == b.rect.w,
 					"lane B is not under lane A"
 				)
-				local first = layout(case, Tab.DeckA).elements[name(Deck.A, DeckPart.Lane)]
-				expect(math.abs(first.rect.y - a.rect.y) < EPS, `{case.w}x{case.h} {tab}: the strip moves between tabs`)
+				local top0 = first.elements[name(Deck.A, DeckPart.Lane)]
+				expect(math.abs(top0.rect.y - a.rect.y) < EPS, `{case.w}x{case.h} {tab}: the strip moves between tabs`)
 				expect(r.elements["DeckA.Waveform"] == nil, "a deck still has its own waveform")
 			end
 		end
