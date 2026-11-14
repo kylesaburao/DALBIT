@@ -1449,3 +1449,10 @@ waveforms with a phase meter)".
 234. **The strip's waveform detail** (the reviewer: about 64 bars a lane at about 15 px, against the board's finer
      bars, up to 130, because the track analysis stores quarter-second bins): "Re-analyse for finer bars (Rec)". Every
      crate track's waveform data is regenerated at a finer step so the strip draws the board's fine bars.
+235. **How item 234 is done** (mb2: the six hall tracks' raw band logs are gone, and the analysis tool is Python only):
+     "Do it all this session". b6 ports `docs/detail-notes/show-control/tools/track_analysis.py` to a Rust crate at
+     byte-identical parity ("Tooling is Rust"), then gives the hall output its own finer hop (0.125 s gives 128 bars in
+     the 16 s window), leaving `Show/TrackData.luau` byte-identical. mb2 re-records the six hall tracks' band logs in
+     TestPlace2 with the band logger (`docs/ops/adding-music.md` section 3; HttpEnabled on for that run only, off
+     before its report), keeps the logs in the repo, then regenerates `HallTrackData.luau` with the Rust tool and grows
+     the strip's bar pool.
