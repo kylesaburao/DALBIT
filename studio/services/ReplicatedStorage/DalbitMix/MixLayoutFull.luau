@@ -1,8 +1,8 @@
 --!strict
 -- MixLayoutFull: the hall player DJ panel's full mode at its design size (the Main board, docs/detail-notes/61/dj-ui/):
--- the header (title, HYPE, MORE), the parallel waveforms with the phase meter, the two decks (screen, hot cue row, pads,
+-- the header (title, HYPE, MORE), the centre wave strip (lanes A and B, their phrase counts and the phase meter), the two decks (screen, hot cue row, pads,
 -- jog, tempo fader) either side of the mixer (headphone level, the two strips, the crossfader), and an open LOAD list
--- over its deck's column and waveform lane. Pure numbers, no Roblox API; requires MixLayoutCtx, MixLayoutOverlays,
+-- under the strip over its deck's column. Pure numbers, no Roblox API; requires MixLayoutCtx, MixLayoutOverlays,
 -- MixLayoutParts, MixNames, MixPanelConfig and MixPanelNames.
 --   buildFull(ctx) -> height   the panel from the origin at scale 1, MixPanelConfig.Full.Width by Full.Height (taller only
 --                              if its columns need it); sets the panel's height. The header's title row is the Main
@@ -16,6 +16,7 @@ local MixLayoutParts = require("./MixLayoutParts")
 local MixNames = require("./MixNames")
 local MixPanelConfig = require("./MixPanelConfig")
 local MixPanelNames = require("./MixPanelNames")
+local MixStripConfig = require("./MixStripConfig")
 
 local Element, DeckPart, Kind, Text =
 	MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.Kind, MixPanelNames.Text
@@ -32,7 +33,7 @@ local addTaggedCrossfader, addTempoColumn, addTransport =
 local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
 local readingWidth = MixLayoutParts.readingWidth
-local addLaneStack = MixLayoutParts.addLaneStack
+local addWaveStrip = MixLayoutParts.addWaveStrip
 local addList = MixLayoutOverlays.addList
 local FULL_TRANSPORT_ROWS = 3 -- the full panel's transport pads: two columns of three
 
@@ -40,7 +41,7 @@ type Ctx = MixLayoutCtx.Ctx
 type Metrics = MixLayoutCtx.Metrics
 
 local function screenHeight(m: Metrics): number
-	return 2 * m.textRowH + 2 * m.unit + MixPanelConfig.Units.Overview * m.unit
+	return 2 * m.textRowH + 2 * m.unit + MixStripConfig.OverviewH
 end
 
 local function transportFullWidth(m: Metrics): number
@@ -86,7 +87,7 @@ local function addFullDeck(ctx: Ctx, id: string, x: number, y: number, w: number
 		tone = Tone.Value,
 		align = Align.Right,
 	})
-	local overH = MixPanelConfig.Units.Overview * m.unit
+	local overH = MixStripConfig.OverviewH
 	put(
 		ctx,
 		deckName(id, DeckPart.Overview),
@@ -115,11 +116,6 @@ local function addFullDeck(ctx: Ctx, id: string, x: number, y: number, w: number
 	local jog = math.min(w - gridW - m.knob - 2 * m.gap, clusterH)
 	addJog(ctx, id, x + gridW + m.gap, clusterY + (clusterH - jog) / 2, jog)
 	addTempoColumn(ctx, id, x + w - m.knob, clusterY, clusterH)
-end
-
--- The parallel waveforms A and B with the phase meter between them, each tagged at the left.
-local function addLanes(ctx: Ctx, x: number, y: number, w: number): number
-	return addLaneStack(ctx, x, y, w, MixPanelConfig.Units.Lane * ctx.m.unit, true)
 end
 
 local function addFullMixer(ctx: Ctx, x: number, y: number, w: number, h: number)
@@ -179,7 +175,7 @@ local function buildFull(ctx: Ctx): number
 	put(ctx, Element.Panel, Kind.Container, 0, 0, full.Width, 0)
 	addFullHeader(ctx, pad, pad, inner)
 	local lanesY = pad + m.knob + m.gap
-	local lanesH = addLanes(ctx, pad, lanesY, inner)
+	local lanesH = addWaveStrip(ctx, pad, lanesY, inner, MixStripConfig.Profile.Desktop)
 	local bodyY = lanesY + lanesH + m.gap
 	local mixerMin = 2 * (m.knob + m.gap) + stripMinHeight(m)
 	-- the Main board's height, the body taking what the rows over it leave; never under what its columns need
@@ -190,13 +186,8 @@ local function buildFull(ctx: Ctx): number
 	addFullDeck(ctx, Deck.B, deckX[Deck.B], bodyY, deckW, bodyH)
 	local open = ctx.listDeck
 	if open ~= nil then
-		-- over the deck's whole column (the States board's 358 px deck column) and its waveform lane
-		addList(
-			ctx,
-			deckName(open, DeckPart.TrackList),
-			{ x = deckX[open], y = lanesY, w = deckW, h = 0 },
-			bodyY + bodyH - lanesY
-		)
+		-- over the deck's whole column (the States board's 358 px deck column), under the strip, which stays whole
+		addList(ctx, deckName(open, DeckPart.TrackList), { x = deckX[open], y = bodyY, w = deckW, h = 0 }, bodyH)
 	end
 	local height = bodyY + bodyH + pad
 	ctx.entries[Element.Panel].rect.h = height

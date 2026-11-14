@@ -261,13 +261,12 @@ test("tiers: values at ChipTextSize, their labels Secondary, as the Main board d
 			"full: the time is not right-aligned"
 		)
 	end
-	for _, name in { Element.Title, Element.Song, Element.Cap, Element.PhaseReadout } do
+	for _, name in { Element.Title, Element.Song, Element.Cap } do
 		expectTone(full, name, Tone.Value, "full header")
 	end
 	for _, name in { Element.SongLabel, Element.CapLabel } do
 		expectTone(full, name, Tone.Label, "full header")
 	end
-	expect(full.elements[Element.PhaseReadout].align == Align.Right, "full: the phase readout is not right-aligned")
 	local mixer = layout(1024, 768, InputKind.Mouse, Tab.Mixer)
 	expectTone(mixer, Element.Song, Tone.Value, "mixer tab")
 	expectTone(mixer, Element.SongLabel, Tone.Label, "mixer tab")
@@ -296,58 +295,6 @@ test("compact: BPM and TEMPO move to the time row (PhoneCompact board), between 
 		expect(math.abs(e.rect.y - time.rect.y) < EPS, `compact: {part} is not on the time row`)
 		expect(e.rect.x >= time.rect.x + time.rect.w - EPS, `compact: {part} is not after the time`)
 		expect(e.rect.x + e.rect.w <= over.rect.x + EPS, `compact: {part} runs into the overview`)
-	end
-end)
-
--- BC-DJ-5 and the lane tags of BC-DJ-6: a deck tab draws both lanes, and every lane carries its deck's tag
-test("lanes: every deck tab draws lanes A and B, each tagged, the jog at its profile's size under them", function()
-	eachState(false, function(case, result)
-		if result.mode ~= Mode.Tabs or result.tab == Tab.Mixer then
-			return
-		end
-		local where = label(case, result)
-		for _, id in Deck.Ids do
-			local lane = result.elements[MixPanelNames.deck(id, DeckPart.Waveform)]
-			local tag = result.elements[MixPanelNames.deck(id, DeckPart.LaneTag)]
-			expect(lane ~= nil, `{where}: no lane {id}`)
-			expect(tag ~= nil and tag.text == id, `{where}: lane {id} has no tag {id}`)
-			expect(tag.rect.x + tag.rect.w <= lane.rect.x + EPS, `{where}: tag {id} runs into its lane`)
-		end
-		local deck = if result.tab == Tab.DeckA then Deck.A else Deck.B
-		local jog = result.elements[MixPanelNames.deck(deck, DeckPart.Jog)]
-		local compact = result.panel.w / result.scale < MixPanelConfig.Tabs.Width - EPS
-		local profile = if compact then MixPanelConfig.Tabs.Compact else MixPanelConfig.Tabs.Tablet
-		expect(
-			math.abs(jog.rect.w / result.scale - profile.Jog) < EPS,
-			`{where}: the jog is {jog.rect.w / result.scale}`
-		)
-	end)
-end)
-
-test("lanes: the full panel and the mixer tab tag both lanes, and the phase row A over B", function()
-	for _, r in { layout(1280, 720, InputKind.Mouse), layout(1024, 768, InputKind.Mouse, Tab.Mixer) } do
-		for _, id in Deck.Ids do
-			local tag = r.elements[MixPanelNames.deck(id, DeckPart.LaneTag)]
-			expect(tag ~= nil and tag.text == id, `{r.mode}: lane {id} untagged`)
-		end
-		local a, b =
-			r.elements[MixPanelNames.deck(Deck.A, DeckPart.PhaseTag)],
-			r.elements[MixPanelNames.deck(Deck.B, DeckPart.PhaseTag)]
-		local meter = r.elements[Element.PhaseMeter]
-		expect(a ~= nil and b ~= nil and a.text == Deck.A and b.text == Deck.B, `{r.mode}: the phase row is untagged`)
-		expect(a.rect.y < b.rect.y and a.rect.y >= meter.rect.y - EPS, `{r.mode}: A is not over B by the meter`)
-		-- the tags sit on the meter's two rows (MixWaveRules.Look.PhaseGapPixels apart), one row pitch from each other
-		local gap = MixWaveRules.Look.PhaseGapPixels * r.scale
-		local rowH = (meter.rect.h - gap) / 2
-		expect(
-			math.abs(a.rect.h - rowH) < EPS and math.abs(b.rect.h - rowH) < EPS,
-			`{r.mode}: a phase tag is not a row tall`
-		)
-		expect(
-			math.abs(b.rect.y - a.rect.y - (rowH + gap)) < EPS,
-			`{r.mode}: the phase tags are {b.rect.y - a.rect.y} apart, not a meter row pitch`
-		)
-		expect(math.abs(a.rect.y - meter.rect.y) < EPS, `{r.mode}: tag A is not level with the meter's top row`)
 	end
 end)
 
@@ -727,7 +674,7 @@ test("tabs: the tab buttons exist and each tab shows only its own deck or the mi
 		end
 		local deckA = result.elements[MixPanelNames.deck(Deck.A, DeckPart.Overview)] ~= nil
 		local deckB = result.elements[MixPanelNames.deck(Deck.B, DeckPart.Overview)] ~= nil
-		local mixer = result.elements[Element.PhaseMeter] ~= nil
+		local mixer = result.elements[Element.HeadphoneLevel] ~= nil
 		expect(
 			deckA == (tab == Tab.DeckA) and deckB == (tab == Tab.DeckB) and mixer == (tab == Tab.Mixer),
 			`{tab}: wrong content`
@@ -755,7 +702,7 @@ test("content: 4 hot cue pads and a 15-cell meter per channel, fine tempo button
 			expect(pads == MixConfig.HotCue.Count and pads == 4, `{case.name}: deck {id} has {pads} pads`)
 			local meter = all[MixPanelNames.channel(id, ChannelPart.Meter)]
 			expect(meter ~= nil and meter.cells == 15, `{case.name}: channel {id} meter is not 15 cells`)
-			for _, part in { DeckPart.Jog, DeckPart.Waveform, DeckPart.Overview, DeckPart.TempoFader, DeckPart.Sync } do
+			for _, part in { DeckPart.Jog, DeckPart.Lane, DeckPart.Overview, DeckPart.TempoFader, DeckPart.Sync } do
 				expect(all[MixPanelNames.deck(id, part)] ~= nil, `{case.name}: deck {id} lacks {part}`)
 			end
 			local fine = all[MixPanelNames.deck(id, DeckPart.TempoFineDown)] ~= nil
@@ -1112,7 +1059,7 @@ test("nothing empty is drawn: the chat window and key row are regions with no su
 	end
 	expect(MixPanelPieces.surface(Element.Panel, Kind.Container) == MixPanelPieces.Surface.Panel, "the panel")
 	for _, id in Deck.Ids do
-		local lane = MixPanelNames.deck(id, DeckPart.Waveform)
+		local lane = MixPanelNames.deck(id, DeckPart.Lane)
 		expect(MixPanelPieces.surface(lane, Kind.Graphic) == MixPanelPieces.Surface.Well, `{lane} is not a well`)
 		local over = MixPanelNames.deck(id, DeckPart.Overview)
 		expect(MixPanelPieces.surface(over, Kind.Graphic) == MixPanelPieces.Surface.Clear, `{over} has a plate`)
@@ -1232,7 +1179,7 @@ test("knob: the label is never under the dial; HEADPHONE LEVEL's sits beside it,
 						and parts.label.h >= size - EPS,
 					`{label(case, result)}: {name}'s label has no room for its words`
 				)
-				if name == Element.HeadphoneLevel then
+				if name == Element.HeadphoneLevel and result.mode == Mode.Full then
 					expect(parts.beside, `{label(case, result)}: HEADPHONE LEVEL's label is not beside its dial`)
 				end
 			end
