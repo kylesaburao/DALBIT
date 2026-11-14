@@ -18725,6 +18725,27 @@ do
 				Exit = table.freeze({ "Space", "ButtonB" }),
 			}),
 		}),
+		-- a piloted car's moving parts on every client (brief 69 item 14; SkyCarFlown and SkyCarPose, read from its Root
+		-- with Flight's thresholds). Runtime only: no Build or context constructor reads it (sky-car-69-motion's choice)
+		Flown = table.freeze({
+			-- studs/s at which an airborne piloted car's exhaust glow reaches GlowSwell from GlowCruise at a hover, so
+			-- the glow and the hum that follows it rise with speed (items 22 and 36)
+			GlowSpeed = 60,
+		}),
+		-- a fleet car steering round a player's car (brief 69 item 17, "Fleet steers around"; SkyCarSteer, the server's
+		-- SkyCarSteering). Runtime only: no Build or context constructor reads it (sky-car-69-motion's choice)
+		Steer = table.freeze({
+			Every = 0.5, -- seconds between one fleet car's looks ahead for a player's car
+			Ahead = 6, -- seconds of its planned flight it looks ahead
+			Sample = 0.5, -- seconds between the planned poses it checks within Ahead
+			Reach = 40, -- studs apart flat within which a player's car is in its way
+			Clear = 25, -- studs of height it passes a player's car by
+			Most = 40, -- the most studs it eases up or down off its route
+			Floor = 20, -- studs: it never eases down below this height over the nearer pad
+			Ease = 3, -- seconds one ease up, down or back onto its route takes
+			Lead = 0.3, -- seconds after the server's decision an ease begins, so every client has it before it starts
+			Settle = 4, -- studs a new decision must differ from the ease under way to replace it
+		}),
 		-- server glue (sky-car-server)
 		-- a car Model's name before its number, the n-th Home pad in SkyCarPads.homes' order (runtime.md "The cars")
 		CarName = "SkyCar",
