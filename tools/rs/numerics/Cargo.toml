@@ -1,0 +1,25 @@
+[package]
+name = "numerics"
+version = "0.1.0"
+description = "Checks the scene-numerics package (studio/club/client/PreparedNumerics and its manifest) as generate_numerics.py --check does."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Kit's module list (kit_source.py `KIT_MODULES`).
+kit = { path = "../kit" }
+# The compiler's bundle, Kit's files and the luau run (luau_bundle.py's port, shared with trackanalysis).
+luaubundle = { path = "../luaubundle" }
+# generate.py's REQUIRE pattern and kit_reads.py's assignment search.
+regex = { workspace = true }
+# The manifest and the compiler's records.
+serde_json = { workspace = true }
+# The sha256 digests of files, Kit reads and JSON.
+sha2 = { workspace = true }
+
+[dev-dependencies]
+# The constants against generate.py's and generate_numerics.py's text.
+pysource = { path = "../pysource" }
+
+[lints]
+workspace = true
