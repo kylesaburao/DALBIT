@@ -14,8 +14,8 @@ npc-clock's A+C landing; then one MOONLIGHT turn (car template + Towers page) ne
 **Stopped at usage 98% (the user: "Please do not further expand scope").** npc-clock: A+C landed e90ee2f7e, fix1
 eac8f6523; switch still off; next steps in docs/builders/npc-clock.md (FAIL 1 stadium DJ offset open, E WIP d06eab4c1).
 sky-car: turn69-74 swapped into MOONLIGHT (template +48, 4 armchair Seats); Play PASS except item 72 lamps dark
-(SkyCarMotion gates on "LandingLight"; one-line fix, then a lamps-only Play and a night capture). The user chose "Save,
-fix next session"; the user saves MOONLIGHT. Next: docs/builders/sky-car.md (5d322a4c5).
+fixed at 1e031c2dc on the user's word ("make the one line fix and just deliver without playtest"; synced into
+MOONLIGHT, unplayed). Next: a night capture of the lit plate and lamps for item 72's acceptance. Next: docs/builders/sky-car.md (5d322a4c5).
 
 ## Close-up, session dir2 (2026-11-14; the user: "Begin shutting down. get all work documented then close the session")
 
