@@ -11,6 +11,11 @@ Since: b6 landed the numerics Rust check (58f565553) and was wound down on the u
 worktrees removed on the user's yes (k-bbq-roblox-b6-20 kept: untracked docs/builders/b6-club.md). seat-fix (sonnet
 helper) owns the user's sky car lobby armchair bug (landing branch seat-fix-armchairs). sky-car's plate landing waits for
 npc-clock's A+C landing; then one MOONLIGHT turn (car template + Towers page) needs the user's release.
+**Stopped at usage 98% (the user: "Please do not further expand scope").** npc-clock: A+C landed e90ee2f7e, fix1
+eac8f6523; switch still off; next steps in docs/builders/npc-clock.md (FAIL 1 stadium DJ offset open, E WIP d06eab4c1).
+sky-car: turn69-74 swapped into MOONLIGHT (template +48, 4 armchair Seats); Play PASS except item 72 lamps dark
+(SkyCarMotion gates on "LandingLight"; one-line fix, then a lamps-only Play and a night capture). The user chose "Save,
+fix next session"; the user saves MOONLIGHT. Next: docs/builders/sky-car.md (5d322a4c5).
 
 ## Close-up, session dir2 (2026-11-14; the user: "Begin shutting down. get all work documented then close the session")
 
