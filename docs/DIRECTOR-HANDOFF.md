@@ -1,6 +1,10 @@
 # Director handoff
 
-## Live, session dir3 (2026-11-14)
+## Close-up, session dir3 (2026-11-14; the user: "Shutdown session now")
+
+MOONLIGHT saved by the user after the sky car turn and the lamp fix. No builder survives; serves and auto-pull stopped
+(`places.sh stop`). Checkouts at the stop: MOONLIGHT main, TestPlace e90ee2f7e, TestPlace2 39f58a568.
+
 
 Serves running (`places.sh serve 34872 34874 34873 34875`, the user connected all four). Builders started this session
 from their area files: **npc-clock** on TestPlace (34874; critical path: move to main, symlink check, spike Play B, then
