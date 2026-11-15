@@ -3,7 +3,7 @@
 ## Close-up, session dir3 (2026-11-14; the user: "Shutdown session now")
 
 MOONLIGHT saved by the user after the sky car turn and the lamp fix. No builder survives; serves and auto-pull stopped
-(`places.sh stop`). Checkouts at the stop: MOONLIGHT main, TestPlace e90ee2f7e, TestPlace2 39f58a568.
+(`places.sh stop`). Checkouts at the stop: MOONLIGHT main, TestPlace e90ee2f7e, TestPlace2 24e6635c1, TestPlace3 afa67a72c.
 
 
 Serves running (`places.sh serve 34872 34874 34873 34875`, the user connected all four). Builders started this session
