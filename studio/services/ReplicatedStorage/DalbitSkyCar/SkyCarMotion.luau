@@ -383,7 +383,7 @@ local function readParts(car: Car)
 		end
 	end
 	-- a template built before the trim has none of it: nothing to follow, and no warning
-	if find(car.model, PART.Landing.name) ~= nil then
+	if find(car.model, PART.Landing.Lens) ~= nil then
 		readLamps(car)
 		readPlates(car)
 	end
