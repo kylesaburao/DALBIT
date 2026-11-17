@@ -27,6 +27,7 @@ local SkyCarPilotHudView = require("../SkyCarPilotHudView")
 
 local D = Kit.Display
 local W = Kit.SkyCar.Screen.Words
+local MPS = Kit.SkyCar.Screen.MetersPerStud
 local S = SkyCarPilotHudLayout.spec(D, Kit.Lifts.Hud, Kit.SkyCar.Screen)
 -- Roblox's default chat window's bottom on a desktop, screen px (the boards' furniture)
 local CHAT_BOTTOM = 258
@@ -89,6 +90,7 @@ local TEXTS: SkyCarPilotHudLayout.Texts = {
 	},
 	labels = { W.Speed, W.Height },
 	values = { string.format(W.SpeedFormat, 999), string.format(W.HeightFormat, 9999) },
+	notes = { SkyCarPilotHudView.clearance(Kit.SkyCar.Screen.ClearanceReach, W, MPS, Kit.SkyCar.Screen.ClearanceReach) },
 }
 local PILOT = SkyCarPilotHudLayout.size("Pilot", TEXTS, measure, PX, S)
 local PASSENGER = SkyCarPilotHudLayout.size("Passenger", TEXTS, measure, PX, S)
@@ -126,6 +128,14 @@ test(
 				"facts row, " .. label
 			)
 		end
+		-- the clearance line stands centred in HEIGHT's row: it clears the label and the value from both sides
+		local label = measure(W.Height, PX.meta)
+		local value = measure(TEXTS.values[2], PX.value)
+		local note = measure(TEXTS.notes[1], PX.meta)
+		check(
+			2 * math.max(label, value) + note + 2 * b.RowGap <= PILOT.contentW,
+			"the centred clearance line overlaps HEIGHT's label or value"
+		)
 		for _, half in TEXTS.halves do
 			local cap = half.cap :: string
 			local capW = math.max(b.KeyCapSize, math.ceil(measure(cap, PX.meta)) + 2 * S.KeyPaddingX)
@@ -482,7 +492,8 @@ test("the readout pill: SectionGap each side and between its parts, the widest s
 	local value = math.max(measure(TEXTS.values[1], PX.value), measure(TEXTS.values[2], PX.value))
 	local fact = label + b.RowGap + value
 	local w = SkyCarPilotHudLayout.pillWidth(TEXTS, measure, PX, S)
-	eq(w, math.ceil(5 * b.SectionGap + state + b.Hairline + 2 * fact), "the pill's width")
+	local note = b.RowGap + measure(TEXTS.notes[1], PX.meta)
+	eq(w, math.ceil(5 * b.SectionGap + state + b.Hairline + 2 * fact + note), "the pill's width")
 end)
 
 print(passed .. " passed, " .. #failed .. " failed")

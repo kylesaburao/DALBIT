@@ -8,6 +8,7 @@
 --       props.state       the state word (a state), or nil for a passenger's pill
 --       props.stateWidth  the state slot's width, px at ReferenceHeight (SkyCarPilotHudLayout.stateWidth)
 --       props.speed, props.height   the two values' words (states)
+--       props.clearance   the clearance line's words (a state), after HEIGHT's value; "" hides it (it takes no room)
 --       props.labels      { speed: string, height: string } the facts' labels
 -- Kit values (Kit.Display through HudLook, Kit.SkyCar.Screen): ButtonHeight, SectionGap, RowGap, Hairline, LabelHeight,
 -- Led, and Screen.DividerTransparency.
@@ -30,6 +31,7 @@ export type Props = {
 	stateWidth: number,
 	speed: UsedAs<string>,
 	height: UsedAs<string>,
+	clearance: UsedAs<string>,
 	labels: { speed: string, height: string },
 }
 
@@ -70,8 +72,17 @@ local function row(scope: Scope, name: string, gap: number, parts: { Instance })
 	}) :: Frame
 end
 
-local function fact(scope: Scope, label: string, value: UsedAs<string>): Frame
+local function fact(scope: Scope, label: string, value: UsedAs<string>, note: UsedAs<string>?): Frame
 	local parts: { Instance } = { text(scope, Tier.Meta, label), text(scope, Tier.Value, value, Align.Right) }
+	if note ~= nil then
+		local line = text(scope, Tier.Meta, note)
+		scope:Hydrate(line)({
+			Visible = scope:Computed(function(use): boolean
+				return #use(note) > 0
+			end),
+		})
+		table.insert(parts, line)
+	end
 	return row(scope, NAME.Fact, HudLook.number(N.RowGap), parts)
 end
 
@@ -101,7 +112,7 @@ local function Pill(scope: Scope, props: Props): Frame
 		table.insert(parts, rule)
 	end
 	table.insert(parts, fact(scope, props.labels.speed, props.speed))
-	table.insert(parts, fact(scope, props.labels.height, props.height))
+	table.insert(parts, fact(scope, props.labels.height, props.height, props.clearance))
 	local children: { Fusion.Child } = {
 		scope:New("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
 		scope:New("UIListLayout")({
