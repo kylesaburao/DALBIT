@@ -75,6 +75,7 @@ type Fake = {
 	db: { [string]: any },
 	queue: { thread }, -- the threads waiting to run: a wait, a delay, an UpdateAsync in flight, in order
 	lostReplies: number, -- the next UpdateAsyncs that commit and then fail
+	failLanded: boolean, -- the landed callback errors
 	warned: { string },
 	outcomes: { ProfileSaves.Outcome },
 	world: ProfileSaves.World,
@@ -97,6 +98,7 @@ local function newFake(): Fake
 		db = {},
 		queue = {},
 		lostReplies = 0,
+		failLanded = false,
 		warned = {},
 		outcomes = {},
 		world = {
@@ -165,6 +167,9 @@ local function giverSaves(f: Fake, balance: number)
 		end,
 		publish = function(_player: string, _s: ProfileState.State) end,
 		landed = function(_player: string, s: ProfileState.State, outcome: ProfileSaves.Outcome)
+			if f.failLanded then
+				error("landed failed")
+			end
 			table.insert(f.outcomes, outcome)
 			for _, g in outcome.deliver do
 				ProfileRules.refund(s.session, g)
@@ -248,6 +253,41 @@ test("write: a paid payment whose committed reply was lost is delivered once at 
 	eq(#f.outcomes, 1, "one outcome")
 	eq(#f.outcomes[1].deliver, 1, "delivered")
 	eq(#f.outcomes[1].cancelled, 0, "not cancelled")
+end)
+
+-- brief 70 item 4: a landed callback that errors is warned once and never strands the leave
+test("leave: a landed that errors is warned once, and the leave still settles", function()
+	local f = newFake()
+	local saves, giver, states = giverSaves(f, 500)
+	f.failLanded = true
+	go(function()
+		saves.leave(GIVER, giver)
+	end)
+	drain(f)
+	truthy(giver.left, "the leave settled")
+	eq(states[GIVER], nil, "the state gone")
+	eq(#f.warned, 1, "one warning")
+	truthy(string.find(f.warned[1], GIVER, 1, true) ~= nil, "naming the player")
+end)
+
+-- brief 70 item 4: the payment committed but every leave write lost its reply, so the leave released the gift and
+-- nobody delivers it; the giver's next session gets the MOON back
+test("leave: a paid gift whose every reply was lost is refunded once at the giver's next session", function()
+	local f = newFake()
+	local saves, giver = giverSaves(f, 500)
+	f.lostReplies = SAVES.LeaveTries
+	go(function()
+		saves.leave(GIVER, giver)
+	end)
+	drain(f)
+	truthy(giver.left, "the leave gave up")
+	eq(#f.outcomes, 0, "no reply, no outcome: the gift released undelivered")
+	eq(storedBalance(f), 500 - PRICE, "the payment committed")
+	local later = ProfileRules.session("job:9:0", ProfileRules.decode(f.db[GIVER], R), true, 1)
+	eq(#ProfileRules.settleOwed(later), 1, "the next session settles it")
+	local back = ProfileRules.merge(later.stored, later.ledger, R)
+	eq(back.balance, 500, "refunded in full")
+	eq(next(back.giving), nil, "nothing still owed")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

@@ -81,6 +81,7 @@ local KNOWN = {
 	lastFreeMoment = true,
 	owedOut = true,
 	owedMoon = true,
+	giving = true,
 }
 
 local function set(list)
@@ -174,6 +175,7 @@ function ProfileRules.fresh()
 		lastFreeMoment = nil,
 		owedOut = {},
 		owedMoon = {},
+		giving = {},
 	}
 end
 
@@ -446,7 +448,7 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 			e.item, e.from = nil, nil
 			e.bought = e.ownedBought
 		end
-		if e.settleOwed ~= nil then
+		if ProfileOwed.settling(e) then
 			e = ProfileOwed.take(out, e) -- settled from the stored record, or nothing when it is gone
 			if e == nil then
 				continue
@@ -652,8 +654,9 @@ function ProfileRules.owns(session, id: string, R): boolean
 	return ProfileShop.owns(ProfileRules.view(session, R), session.memory.incoming, id)
 end
 
--- A session's state goes with gifts still held (a leave that couldn't save their payments): each hold ends, so its
--- recipient may buy or be given the item; the unsaved payment is never charged. Returns the gifts released.
+-- A session's state goes with gifts still held (a leave whose writes failed or lost their replies): each hold ends, so
+-- its recipient may buy or be given the item; a payment that did commit is refunded at the giver's next session (its
+-- `giving` record, ProfileOwed). Returns the gifts released.
 function ProfileRules.release(session): { ProfileShop.Held }
 	local released = {}
 	for paidId in table.clone(session.memory.gifts) do
@@ -665,15 +668,15 @@ function ProfileRules.release(session): { ProfileShop.Held }
 	return released
 end
 
--- A loaded session's MOON owed back for dropped gifts (its stored `owedMoon`, ProfileOwed): one settle entry per record,
--- each refunding the record's amount once in the merge that clears it. Returns the entries added (none: nothing owed, or
--- each already in the ledger).
+-- A loaded session's MOON owed back (ProfileOwed): one settle entry per stored `owedMoon` record (a dropped gift) and per
+-- `giving` record another session paid (a gift never settled), each refunding the record's amount once in the merge that
+-- clears it. Returns the entries added (none: nothing owed, or each already in the ledger).
 function ProfileRules.settleOwed(session): { any }
 	local added = {}
 	if not session.ledger.loaded then
 		return added
 	end
-	for _, e in ProfileOwed.settles(session.stored) do
+	for _, e in ProfileOwed.settles(session.stored, session.id) do
 		local ok, entry = ProfileRules.record(session, e.kind, e.fields, e.id)
 		if ok then
 			table.insert(added, entry)
