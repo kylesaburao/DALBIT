@@ -434,11 +434,17 @@ first.
 
 **Held for a MOONLIGHT turn** (the director asks the user):
 - **q70-dupes** e3d2a93fb: StreetSoundNames owns the names. It changes studio/context and gates.md.
-- **q70-buildperf** c50ead487 or later, while its RigSession implementer finishes:
-  - ClubRig and Ambient gating, F13-03 (Ambient's weak tables) and RigSession gating;
-  - DalbitShared/ProximityGate and `Kit.ClientGate`;
-  - suites and gate unconfirmed: land.sh runs them.
-  - lasers (a815d745800699e06) wants a message before it lands; it may touch RigSession and RigStadium.
+- **q70-buildperf** c50ead487, complete:
+  - ClubRig and Ambient gating, F13-03 (Ambient's weak tables), DalbitShared/ProximityGate and `Kit.ClientGate`.
+  - RigSession gating: the new `studio/club/client/RigSight.luau` gates RaveRig's sessions on camera distance;
+    RigClub sleeps while ClubRig's `Dormant` is true; stadium rigs read `Kit.ClientGate.Stadium` (Margin 400,
+    Hysteresis 50, Interval 0.5). Those three values are unchecked and need a Play check that the LED wall and cones
+    stay on in view.
+  - Also touches RigSession, RigClub, RigStadium, RigStadiumSetup, RaveRig.client and the rave harness.
+  - Suites 210 passed, 0 failed; rave_golden SAME; `--check-new` ALL PASS.
+  - Still ungated: ClubBlastsWire, StickColor, DjScreens and StadiumDjLights.
+  - Play steps: Dormant when far and near, waking with no flash, and the stadium margin.
+  - Tell lasers (a815d745800699e06) before it lands: it edits RigStadiumSetup values too.
 - **q70-ledge** 0725e6824: Ledge SetDown anchors (113 Attachments, 0 parts), Tables set-down registry, LedgeSpots, and
   Stand spots taken from ledges. Gate ALL PASS. It merges q70-spots, so land spots first.
 
