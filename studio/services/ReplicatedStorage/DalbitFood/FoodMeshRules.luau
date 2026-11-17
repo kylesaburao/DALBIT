@@ -23,9 +23,14 @@
 --       most specific selector that matches (each of its attrs equal, each of its absent names unset); nil without a
 --       match (no reason: a parts-only entry), or with the reason when two items match alike
 --   FoodMeshRules.uploads(item) -> { Mesh }              each upload once (by name), in stage order: what the build makes
+--   FoodMeshRules.parts(item) -> { Part }                every part a meshed model holds: each placement (upload, nested
+--       model, frame) once, with the stages it shows at, in stage order. A model holds every stage's parts and a stage
+--       change only shows and hides them, so a held copy's PrimaryPart, welds and scale stay as built
+--   FoodMeshRules.joinStages(stages) -> string / FoodMeshRules.showsAt(joined, stage) -> boolean   a part's stages as
+--       one attribute value (STAGE_SEP between names) and whether it shows at a stage
 --   FoodMeshRules.placement(mesh) -> Placement           where one mesh of a stage stands and what it carries
 --   FoodMeshRules.components(frame) -> { number }        a Frame as CFrame.new's 12 components (position, rotation by row)
--- Types: Vec, Frame, Maps, Mesh, Stage, Keep, Selector, Item, Names, Context, Index, Placement.
+-- Types: Vec, Frame, Maps, Mesh, Stage, Keep, Selector, Item, Names, Context, Index, Part, Placement.
 -- Values: Kit.Food.Models.Levels (ctx.levels), Kit.Food.Stew (ctx.stew), the attribute names (ctx.names: Kit.Food.Detail
 -- .Attr's Level, DishLeft, Fill, Kit.Food.Table.PiecesAttribute, Hand.ATTR's bites names), the server time (ctx.now).
 -- Owner: the food area (the runtime switch, brief 72). ModuleScript at ReplicatedStorage.DalbitFood.FoodMeshRules.
@@ -60,6 +65,8 @@ FoodMeshRules.RIDES = table.freeze({ [ROLE.Liquid] = true, [ROLE.Rider] = true }
 
 -- the stage name's prefix and its amount
 local STAGE_PATTERN = "^(%a+)(%d+)$"
+-- between the stage names of a part's stages attribute (stage names are letters and digits)
+FoodMeshRules.STAGE_SEP = " "
 
 export type Vec = { x: number, y: number, z: number }
 -- a frame in the item's frame (its WorldPivot): a position and a rotation, 9 numbers by row
@@ -95,6 +102,7 @@ export type Names = { level: string, dishLeft: string, fill: string, pieces: str
 export type Context = { names: Names, levels: { string }, stew: Stew.Config, now: number }
 type Candidate = { id: string, selector: Selector, weight: number }
 export type Index = { [string]: { Candidate } }
+export type Part = { mesh: Mesh, stages: { string } }
 export type Placement = {
 	name: string, -- the part's name: its runtime name (Liquid, Foam) or its upload name
 	frame: { number }, -- CFrame.new's components relative to the item's pivot
@@ -263,6 +271,51 @@ function FoodMeshRules.uploads(item: Item): { Mesh }
 		end
 	end
 	return out
+end
+
+-- one placement's key: its upload, its nested model and its frame's components
+local function placeKey(m: Mesh): string
+	local key = { m.name, m.model or "" }
+	for _, v in FoodMeshRules.components(m.cf) do
+		table.insert(key, tostring(v))
+	end
+	return table.concat(key, FoodMeshRules.STAGE_SEP)
+end
+
+function FoodMeshRules.parts(item: Item): { Part }
+	local byKey: { [string]: Part } = {}
+	local out: { Part } = {}
+	for _, name in item.order do
+		local stage = item.stages[name]
+		if stage ~= nil then
+			for _, m in stage.meshes do
+				local key = placeKey(m)
+				local part = byKey[key]
+				if part == nil then
+					part = { mesh = m, stages = {} }
+					byKey[key] = part
+					table.insert(out, part)
+				end
+				if part.stages[#part.stages] ~= name then
+					table.insert(part.stages, name)
+				end
+			end
+		end
+	end
+	return out
+end
+
+function FoodMeshRules.joinStages(stages: { string }): string
+	return table.concat(stages, FoodMeshRules.STAGE_SEP)
+end
+
+function FoodMeshRules.showsAt(joined: string, stage: string): boolean
+	for name in string.gmatch(joined, "[^" .. FoodMeshRules.STAGE_SEP .. "]+") do
+		if name == stage then
+			return true
+		end
+	end
+	return false
 end
 
 -- ---------------------------------------------------------------- placement

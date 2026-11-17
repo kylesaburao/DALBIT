@@ -241,6 +241,25 @@ test("uploads: each upload once across stages (a pot's 9 stages share their pot)
 	eq(table.concat(names, ","), "Pot,Stew2,Stew1,Ring")
 end)
 
+test("parts: a placement shared by stages is one part with each stage; a moved upload is another part", function()
+	local pot = item({ st("s2", 2, "Pot", "Stew2"), st("s1", 1, "Pot", "Stew1"), st("s0", 0, "Pot", "Ring") })
+	local moved = mesh("Stew1")
+	moved.cf = { pos = { x = 0, y = 1, z = 0 }, rot = IDENTITY }
+	table.insert(pot.stages.s0.meshes, moved)
+	local got = {}
+	for _, p in Rules.parts(pot) do
+		table.insert(got, p.mesh.name .. "=" .. Rules.joinStages(p.stages))
+	end
+	eq(table.concat(got, ","), "Pot=s2 s1 s0,Stew2=s2,Stew1=s1,Ring=s0,Stew1=s0")
+end)
+
+test("showsAt: a part shows only at the stages it names, not at a name it merely contains", function()
+	local joined = Rules.joinStages({ "fill3", "fill2" })
+	eq(Rules.showsAt(joined, "fill2"), true)
+	eq(Rules.showsAt(joined, "fill1"), false)
+	eq(Rules.showsAt(Rules.joinStages({ "p10" }), "p1"), false)
+end)
+
 test("placement: a liquid keeps its runtime name, RelCF and FullH; a rider rides; a solid does not", function()
 	local liquid = mesh("GlassFill", Rules.ROLE.Liquid)
 	liquid.part = "Liquid"
