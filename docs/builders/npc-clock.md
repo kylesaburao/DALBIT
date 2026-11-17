@@ -1,7 +1,7 @@
 # npc-clock: NPC animation on each client's clock (brief 61 item 242)
 
 Live state only. Builder npc-clock, started by director dir2 (2026-11-14), resumed by dir3 the same day.
-Test place: TestPlace (placeId 135283198056591, port 34874), served checkout `../k-bbq-roblox-testplace` at 2c161ba74
+Test place: TestPlace (placeId 135283198056591, port 34874), served checkout `../k-bbq-roblox-testplace` at fb4c7b7cb
 (moved by npc-clock with `places.sh move`, size compare clean; the leftover `DalbitClub.SeoulLookData` is deleted).
 The player spawn there has no floor under it: Play briefs teleport the player onto the building.
 
@@ -99,31 +99,23 @@ branch, `DalbitWork/FrontJobs.luau` `nod`, and the `studio/streets` animate call
   --plain, verify-reads, stamp 2e6546056433, check --plain PASS; eclipse_proofs and rave_golden against origin/main SAME;
   89 suites, gate ALL PASS). fix1 landed eac8f6523: a streamed-in body's placing counts as landed only once the track
   reads at its place, else it is snapped again (NpcAnimSlotRun; npcanimrun 28).
-- **The main Play (playtest, sonnet, TestPlace at e90ee2f7e, size compare clean): partial.** Switch turned on by
-  editing the Kit Sources with ScriptEditorService:UpdateSourceAsync (Kit is over Source's 200000 limit) and reverted.
-  PASS: 200 bodies, 0 server tracks; house, ECLIPSE and stadium bodies animate on the client; dancers within 4.2 ms
-  (ECLIPSE) and 45 ms (stadium); the hype Jump Shot on the client clock. FAIL 1 (open, not diagnosed): stadium DJ loops
-  sit a constant 1.173 s (Saebom, Dain, Ahyoung, Lumi; Length 2) and 0.439 s (Kai, Junho) off the probe's place, Yeseo
-  3 ms; not the lock's whole-beat phase (loops are 0.5 track-s per beat), not drift; suspects: the server's and client's
-  hype differ for the DJ controller, the probe read another track, or another input. FAIL 2 (stream-in up to 0.84 s for
-  about 10 s): fixed by fix1, to confirm live. NOT RUN: throw, shouts, moment and cheer, swap/B2B walk, reduce motion
-  (switch it through the settings panel: Settings.client restores the attribute), one-shot guestIdle, umbrella, pair
-  partner, BRAKE observation, player-DJ repeat (take the Hanmadang decks per docs/builders/mb2.md: a floor part under
-  the console, ConsoleFront.LinePrompt). Street walkers count as read-only proven (seen live in MOONLIGHT after E).
-  Items without a cheap trigger go to the MOONLIGHT check after E; no test-only triggers.
+- **The main Play (playtest, sonnet, TestPlace at e90ee2f7e) and the follow-ups (dir4, 2026-11-16, TestPlace at
+  fb4c7b7cb, switch pasted on and reverted):** 200 bodies, 0 server tracks; house, ECLIPSE and stadium bodies animate on
+  the client; dancers within 4.2 ms (ECLIPSE) and 45 ms (stadium); the hype Jump Shot on the client clock. FAIL 1 (stadium
+  DJ offsets) did not reproduce: all 7 DJs within 46 ms, Speed equal to the record's rate; closed. Stream-in: fix1 and
+  fix2 did not hold; the trace showed the engine stepping a landed track short through stream-in hitches. fix3
+  (`NpcAnimSlotRun.checkPlace`: a placed playing track off its place by more than jump x rate is placed again each step)
+  converges by s5 (s1 9% of samples over 50 ms, 0% from s6); the hitch-frame transient in the first 4 s was accepted
+  (dir4, brief 61 item 243). Snap churn: 1 re-place in 28 s over 90 hyped bodies, 0 in 34.6 s over 97 hype-off.
+  NOT RUN, left to the MOONLIGHT check: throw, shouts, moment and cheer, swap and B2B walk, reduce motion, guestIdle,
+  umbrella, pair partner, BRAKE observation, player-DJ repeat.
 - **Known differences from legacy, accepted for this pass (dir3):** during a BRAKE wind-down dancers slow with the
-  music (legacy ignores the wind-down; matching it needs the deck's set speed through MixOnAir, ClubMusic.Source and
-  VenueHeard); while paused a nudged-tempo deck plays the loop at 1.0, not the set speed; a delayed pair move or moment
+  music; while paused a nudged-tempo deck plays the loop at 1.0, not the set speed; a delayed pair move or moment
   published during a pause waits for the resume; while paused the runner plays a flat rate where legacy steers.
-- **E: WIP, not landed**, `npc-clock/e` d06eab4c1 (from e90ee2f7e; worktree scratchpad/e). Done: the switch deleted
-  (Kit.Npc.ClientAnim, Attr.ClientAnim, NpcAnimSlots.enabled/useSwitch, NpcAnimSwitch.luau, ClubAnim.on,
-  DanceCrowd.Anim.on), the server-played paths deleted across npc, club and streets, DjSwapWalk.luau deleted (no folder
-  vanishes); dinerposes, npcanimslots, npc run, dance, venuedance, djswaps pass. Left: venuestage 10 failing (its fake
-  client must restart non-looped records on a new seq; drop-line tests need h.frame(0) after the drop tick; the swap
-  walk adapter never starts in the fake; the drop-lag test should check the record's begin time); clubthrow,
-  clublifeexit, guest; the README passages; luau-lsp and stylua; the folder check; the gate; rebase onto eac8f6523
-  (fix1 touched NpcAnimSlotRun only); one regeneration and stamp at landing (NpcBody, NpcAnimSlots, NpcAnimNames, Kit,
-  ClubClientNames changed).
+- **E: released** (brief 61 item 243, the user: "Release it"), `npc-clock/e` 37626c507 on fb4c7b7cb: the switch and every
+  server-played path deleted (DjSwapWalk.luau and NpcAnimSwitch.luau removed, folders survive), fix3, the README
+  passages. Full suites on 2f7b69e45 687 of 688 (prepared_freshness, cleared by the landing's regeneration);
+  --check-new ALL PASS. Lands with land.sh --director, one regeneration and stamp; then one MOONLIGHT check Play.
 
 ## The main Play checklist (one Sonnet playtest, TestPlace)
 Clear `DalbitClub.SeoulLookData`, size compare. Switch on: every body type animates on the client, and the server's
@@ -143,11 +135,13 @@ Observation only, not pass/fail: dancers slowing through a BRAKE wind-down (a kn
 Old scratchpad `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/4fb6bad3-3607-424f-9b67-f923f88368fb/scratchpad/npcclock/`
 holds slots, club, stick, reroutes; dir3's scratchpad
 `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/f78d1241-21a3-4c84-becd-477c4da75d65/scratchpad/`
-holds runner, integ, pause, fix1 and e (integ, pause and fix1 are landed or merged). Every branch is pushed; work from the pushed branches if a scratchpad is gone.
+holds runner, integ, pause, fix1 and e (all landed or merged once E lands). Every branch is pushed; work from the pushed branches if a scratchpad is gone.
 
 ## First action next session
-Stopped at the user's word (usage limit, 2026-11-14): no follow-up Play, no E landing. Next: (1) a short follow-up
-Play on TestPlace (move to main first, size compare) that logs, per stadium DJ, the record string, act name, Speed,
-Length, heard.hyped, the lock's target and the record's age, settles FAIL 1, confirms fix1's stream-in, and drives only
-the not-run items with a cheap trigger; (2) fix FAIL 1; (3) finish E from d06eab4c1 (the list above), land it with one
-regeneration and stamp (proofs against origin/main), then the MOONLIGHT check after E's release.
+If E is not on main: land it (above). Then the MOONLIGHT check Play (a new playtest, read-only, no saves: the fix3 Play
+items at MOONLIGHT scale plus a clean console); the director asks the user to save. Then the queue from dir4, in order:
+F4-06 (a celebrity lent to the club returns after 10 minutes, a Kit value, `LifePartyStep.luau:138`); the strict-typing
+and gate-baseline debt in `studio/npc` (`docs/builders/quality.md` step 1 item 4); npc-efficiency A1, B2, B3 (same file,
+item 2); F4-05 (arrival deadline split into a lift-stage and a walk limit, `LifeArrive.luau:278`) and F4-07 (no split of
+a ticket with a filled tray, `Kitchen.canSplit`), from quality's review; staff clearing extended to Ledge set-down spots
+on quality's q70-ledge hook; answer the food builder's Kitchen/FoodBus hook request if it comes.
