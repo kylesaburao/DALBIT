@@ -9688,7 +9688,30 @@ Kit.LaserEngine = table.freeze({
 		-- brief 76 items 3 and 14: the room-level shapes' tuning, one block per draw module (LaserChaseShapes,
 		-- LaserSnapShapes), each typed by its own module
 		Room = table.freeze({
-			Chase = table.freeze({}),
+			-- the chase shapes (Show/Laser/LaserChaseShapes; brief 76 items 3 and 14): steps in beats, angles in degrees
+			Chase = table.freeze({
+				-- room chase (item 3: "one beam fires laser by laser round the whole venue in beat time ... then
+				-- doubling and reversing"): laps the single beam runs forward before the doubled pair runs back as
+				-- many; starting value
+				RoomChaseLaps = 1,
+				-- call and response (item 3: "the left half fires, the right half answers, then everything hits
+				-- together, in bar phrases"): each part's bars; starting values
+				CallBars = 1,
+				AnswerBars = 1,
+				TogetherBars = 2,
+				-- lightning zig-zag (item 14: "on sixteenth notes"): a jump's length
+				ZigzagStepBeats = 1 / 4,
+				-- waterfall (item 14: "each laser's beams cascade from high to low in turn, round the room"): the
+				-- cascade's height either way of the meeting point, a share of Fan.Wave (the height wave's rise and
+				-- fall), and the chase steps between one laser's cascade starting and the next one's; starting values
+				WaterfallFallShare = 1,
+				WaterfallLagSteps = 1,
+				-- starfield (item 14: "single beams flick on and off in a fixed sparkling order across the whole room,
+				-- calm but alive"): beats between one star's start and the next, and the steps one star glows, rising
+				-- and fading (BeamOut.level, a soft flicker); starting values
+				StarfieldStepBeats = 1 / 2,
+				StarfieldTwinkleSteps = 3,
+			}),
 			Snap = table.freeze({}),
 		}),
 	}),
