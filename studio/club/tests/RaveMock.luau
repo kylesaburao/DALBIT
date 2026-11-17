@@ -210,7 +210,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		BeamFadeSteps = 8,
 		-- the older ClubRigs the comparisons run (BASE, PREV, SPLIT) read the floor's rate here; today's build writes none
 		FlashMaxRate = Kit.Detail.FLASH_CALM_RATE,
-		FlashOn = Kit.Detail.FLASH_ON,
+		FlashOn = Kit.ClubLife.Show.Flash.OnSeconds, -- the older ClubRigs read this attribute; today's reads Kit
 		StrobeBrightness = 5,
 		LevelSmooth = 0.1,
 		PeakFall = 0.1,

@@ -135,7 +135,7 @@ local function rig(warnings: { string })
 		flashMaxRate = SHOW.Flash.MaxRate,
 		emitters = FlashGuard.emitters(),
 		calmRate = SHOW.Flash.CalmRate,
-		flashOn = Kit.Detail.FLASH_ON,
+		flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 		warn = warn,
 	})
 	return bus, session, levels
@@ -243,7 +243,7 @@ local function peakRate(
 		flashMaxRate = SHOW.Flash.MaxRate,
 		emitters = FlashGuard.emitters(),
 		calmRate = SHOW.Flash.CalmRate,
-		flashOn = Kit.Detail.FLASH_ON,
+		flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 		warn = function() end,
 	})
 	local window = RATE_WINDOW
@@ -328,7 +328,7 @@ test("at speed 1 every output is the same as with no speed", function()
 			flashMaxRate = SHOW.Flash.MaxRate,
 			emitters = FlashGuard.emitters(),
 			calmRate = SHOW.Flash.CalmRate,
-			flashOn = Kit.Detail.FLASH_ON,
+			flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 			warn = function() end,
 		})
 	end
@@ -373,7 +373,7 @@ test("each head's beat flash passes its own limiter: a head refused shows none w
 			flashMaxRate = SHOW.Flash.MaxRate,
 			emitters = state,
 			calmRate = SHOW.Flash.CalmRate,
-			flashOn = Kit.Detail.FLASH_ON,
+			flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 			warn = function() end,
 		})
 	end
@@ -454,7 +454,7 @@ local function twoDrops(gap: number): (any, VenueHeadLevels.Levels)
 			flashMaxRate = SHOW.Flash.MaxRate,
 			emitters = FlashGuard.emitters(),
 			calmRate = SHOW.Flash.CalmRate,
-			flashOn = Kit.Detail.FLASH_ON,
+			flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 			warn = function() end,
 		})
 end
@@ -468,7 +468,10 @@ test("the flash gate is the cap's: a drop inside the floor's gap flashes, one in
 	local between = (capGap + floorGap) / 2
 	local bus, levels = twoDrops(between)
 	truthy(flashing(levels, bus, START), "the first drop flashes")
-	truthy(not flashing(levels, bus, START + (Kit.Detail.FLASH_ON + between) / 2), "its flash ends before the second")
+	truthy(
+		not flashing(levels, bus, START + (Kit.ClubLife.Show.Flash.OnSeconds + between) / 2),
+		"its flash ends before the second"
+	)
 	truthy(flashing(levels, bus, START + between), "a drop between the cap's gap and the floor's flashes")
 	local inside = capGap / 2
 	bus, levels = twoDrops(inside)
@@ -480,7 +483,10 @@ test("at the deck's top speed a drop inside the cap's wall gap is left out; told
 	local capGap = 1 / SHOW.Flash.MaxRate
 	-- a song gap over the cap's but under it at the top speed in wall time: capGap * TOP_SPEED song seconds
 	local between = capGap * (1 + TOP_SPEED) / 2
-	truthy(between / TOP_SPEED < capGap and Kit.Detail.FLASH_ON < between, "the gap sits inside the cap's wall gap")
+	truthy(
+		between / TOP_SPEED < capGap and Kit.ClubLife.Show.Flash.OnSeconds < between,
+		"the gap sits inside the cap's wall gap"
+	)
 	local function flashing(levels: VenueHeadLevels.Levels, bus: any, t: number, speed: number?): boolean
 		VenueHeadLevels.write(levels, bus, HARD_KEY, t, 1, false, false, speed)
 		return VenueHeadLevels.flashBoost(levels, true, false) ~= nil
@@ -566,7 +572,7 @@ test("lasersTakeAccent is the level's fixtures, true with no level", function()
 		flashMaxRate = SHOW.Flash.MaxRate,
 		emitters = FlashGuard.emitters(),
 		calmRate = SHOW.Flash.CalmRate,
-		flashOn = Kit.Detail.FLASH_ON,
+		flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 		warn = function() end,
 	})
 	VenueHeadLevels.write(noLasers, bus, HARD_KEY, START, 0, false, false)
@@ -750,7 +756,7 @@ local function momentLevels(): (any, VenueHeadLevels.Levels)
 			flashMaxRate = SHOW.Flash.MaxRate,
 			emitters = FlashGuard.emitters(),
 			calmRate = SHOW.Flash.CalmRate,
-			flashOn = Kit.Detail.FLASH_ON,
+			flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 			warn = noWarn,
 			momentFactor = FACTOR,
 		})
