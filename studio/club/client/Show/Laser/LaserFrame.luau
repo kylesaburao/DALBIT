@@ -19,30 +19,49 @@
 -- Step.accentFallbacks: the layer's previous shapes, latest first) for that frame, warned with the shape
 -- (Reason.Fallback); with none that lights it stays dark, warned with the shape (Reason.Dark; brief 55 item 15 and its
 -- "no dark stretches"; hitAt's onset scan draws the same and warns nothing). Out.hero,
--- Out.accent and Out.epoch stay the stretch's own. A drop's first HitBeats of a beat are one shared hit on every lit
--- beam (item 55). A hit is a flash (white, item 47) only where the stretch has white hits, REDUCE MOTION is
--- off and the flash gate (the room's FlashGuard, item 61) accepts the hit's onset; otherwise the beam keeps its layer's
--- colour. A lit beam LaserDraw.aim refuses (its target outside its aim span) stays dark (item 92), warned with the
+-- Out.accent and Out.epoch stay the stretch's own. Each frame draws its stretch's own sync mode (Step.sync into
+-- Frame.sync; nil, together, between tracks, under REDUCE MOTION and under a force).
+-- Firing (brief 76 items 1, 2 and 5): a stretch with a firing record (Step.fire: main, build and drop) lights its drawn
+-- beams only in its bursts (LaserFire), after drawing and its fallbacks, and only where the flash gate accepts the
+-- burst's onset (LaserPlanOnsets: every burst start is a flash on each laser it lights); a refused burst stays dark. A
+-- layer whose shape fires its own beams (the Chase family, the strobe lattice and the shockwave: UNCHOPPED) isn't
+-- chopped. A burst that starts and ends between two frames shows on the later one (Engine.lastBeat, cleared by a seek
+-- back), so a slow client still shows each fired pulse. REDUCE MOTION, a force and between tracks stay steady.
+-- Hits (items 7 and 17): every drop downbeat's first HitBeats is one shared hit, a white flash on every lit beam, when
+-- the stretch has white hits, REDUCE MOTION is off, no force holds and the flash gate accepts the downbeat's onset; with
+-- the stretch's whole-rig hit layer (Step.hit, Kit.LaserEngine.Engine.DownbeatHitWholeRig) it lights the hero's shape on
+-- every laser, past the beam cap, as the peak burst does. A refused hit draws the stretch's own layers and fires as
+-- they do. A beam's own hit (a chase's, item 55) is white only where the gate accepts the onset holding the beat. Each
+-- lit beam flares (BeamOut.flare, item 9) from 1 at an accepted drop downbeat down to 0 over Flare.Beats; BeamOut.level
+-- is the drawn beam's own level (LaserField's Beam.level: a calm fade, the starfield's flicker), 1 when unset. A lit beam LaserDraw.aim refuses (its target outside its aim span) stays dark (item 92), warned with the
 -- emitter's id (the caller's warn says each reason and detail once). Each lit beam carries its layer's index
 -- (BeamOut.layer) and every frame its shapes' epoch (Out.epoch, the stretch part's, REDUCE MOTION stretch's, force's or between's;
 -- LaserDraw's contract).
 --
 -- API:
 --   LaserFrame.evaluate(engine, ctx, gate) -> Out     the frame, in engine.out (the same tables every frame)
---   LaserFrame.hitAt(engine, beat, emitters?) -> boolean   whether any drawn beam is in a hit at a beat, before aims
---                                                      and gates (engine.out.hero names the shape): the source of the
---                                                      flash onsets (LaserPlan). With emitters, it appends the id of
---                                                      each laser with a lit beam in the hit (emit's test: the beams a
---                                                      flash whitens), once per laser
+--   LaserFrame.hitAt(engine, beat, emitters?) -> boolean   whether any drawn beam that shows (in a burst, or not
+--                                                      chopped) is in a hit at a beat, before aims and gates
+--                                                      (engine.out.hero names the shape): a source of the flash onsets
+--                                                      (LaserPlanOnsets). With emitters, it appends the id of each laser
+--                                                      with a lit beam in the hit (emit's test: the beams a flash
+--                                                      whitens), once per laser
+--   LaserFrame.litAt(engine, beat, chopped, free) -> boolean   whether any drawn beam shows at a beat, before aims
+--                                                      and gates; appends the id of each laser with one, once per laser,
+--                                                      to free when its layer fires its own beams, else to chopped (the
+--                                                      bursts' onsets, LaserPlanOnsets)
+--   LaserFrame.isChopped(shape) -> boolean             whether a layer of this shape fires by its stretch's bursts (the
+--                                                      header: false for UNCHOPPED)
 --   LaserFrame.Reason                                  the warnings' reasons: Fallback (a layer's shape lit nothing and
 --                                                      a fallback is drawn), Dark (nor did any fallback: it stays dark)
 -- Pure: no Roblox API, no Kit, and no random source anywhere it requires (the engine's suite scans that). Allocation:
--- none but hitAt's emitters. State: the engine's buffers, rewritten every frame. ModuleScript at
+-- none but hitAt's and litAt's emitters. State: the engine's buffers, rewritten every frame, and Engine.lastBeat. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserFrame. Mirror of studio/club/client/Show/Laser/LaserFrame.luau. Test:
 -- studio/club/tests/show/laser_engine.luau.
 local BeatMap = require("../BeatMap")
 local LaserDraw = require("./LaserDraw")
 local LaserField = require("./LaserField")
+local LaserFire = require("./LaserFire")
 local LaserNames = require("./LaserNames")
 local RoomTypes = require("../RoomTypes")
 
@@ -56,6 +75,18 @@ local COLOUR = LaserNames.Colour
 local LAYERS = LaserDraw.Layers
 -- no fallbacks (the build's narrowing sweep)
 local NONE: { Layer } = table.freeze({})
+-- the shapes that fire their own beams, so their layers take no chop (the header): the Chase family's (each switches its
+-- beams on and off by its own steps), the strobe lattice (its own flashes) and the shockwave (lit only after each
+-- downbeat)
+local UNCHOPPED: { [string]: boolean } = {}
+for shape, family in LaserNames.FamilyOf do
+	if family == LaserNames.Family.Chase then
+		UNCHOPPED[shape] = true
+	end
+end
+UNCHOPPED[LaserNames.Shape.StrobeLattice] = true
+UNCHOPPED[LaserNames.Shape.Shockwave] = true
+table.freeze(UNCHOPPED)
 
 local LaserFrame = {}
 
@@ -165,10 +196,79 @@ local function drawIn(engine: Engine, layer: Layer?, fallbacks: { Layer }, step:
 	end
 end
 
--- the stretch's layers at the beat (the header's order after REDUCE MOTION and force); the drop's shared hit flag
-local function drawStep(engine: Engine, step: Step, beat: number, loud: boolean): boolean
+-- the step holding a beat, nil past the track
+local function stepAt(engine: Engine, beat: number): Step?
+	return engine.steps[indexAt(engine.stepStarts, engine.endBeat, beat)]
+end
+
+-- the downbeat of the bar holding a beat, and the beat's share of a beat past it; nil outside the bars
+local function downbeatOf(engine: Engine, beat: number): (number?, number)
+	local k = indexAt(engine.barStarts, engine.endBeat, beat)
+	if k == 0 then
+		return nil, 0
+	end
+	local start = engine.bars[k].startBeat
+	return start, beat - start
+end
+
+-- whether the gate accepts the onset at exactly this beat (a burst's or a downbeat's start; none there: refused)
+local function acceptedAt(engine: Engine, gate: RoomTypes.FlashGate?, beat: number): boolean
+	if gate == nil then
+		return true
+	end
+	local k = BeatMap.bisectRight(engine.onsetBeats, beat)
+	return k > 0 and engine.onsetBeats[k] == beat and gate(engine.onsetTimes[k])
+end
+
+-- whether the beat holds a drop downbeat's shared hit (the header): a white-hit stretch, and the gate accepts the
+-- downbeat's onset
+local function hitOn(engine: Engine, step: Step?, beat: number, gate: RoomTypes.FlashGate?): boolean
+	if step == nil or step.phase ~= PHASE.Drop or not step.whiteHits then
+		return false
+	end
+	local downbeat, into = downbeatOf(engine, beat)
+	return downbeat ~= nil and into < engine.hitBeats and acceptedAt(engine, gate, downbeat)
+end
+
+-- the flare at a beat (the header): 1 at an accepted white drop downbeat, down to 0 over Flare.Beats
+local function flareAt(engine: Engine, step: Step?, beat: number, gate: RoomTypes.FlashGate?): number
+	if step == nil or step.phase ~= PHASE.Drop or not step.whiteHits then
+		return 0
+	end
+	local beats = engine.rig.tuning.Flare.Beats
+	local downbeat, into = downbeatOf(engine, beat)
+	if downbeat == nil or into >= beats or not acceptedAt(engine, gate, downbeat) then
+		return 0
+	end
+	return 1 - into / beats
+end
+
+-- whether the stretch's bursts light the frame just drawn (the header): inside the burst holding it, or (latch) a burst
+-- that started after the last frame; and the gate accepts the burst's onset
+local function burstOn(engine: Engine, step: Step?, beat: number, gate: RoomTypes.FlashGate?, last: number?): boolean
+	local fire = if step ~= nil then step.fire else nil
+	if fire == nil then
+		return true
+	end
+	local f = engine.frame
+	local downbeat = downbeatOf(engine, beat)
+	if downbeat == nil then
+		return true
+	end
+	local start, on = LaserFire.burst(engine.rig.tuning.Fire, fire, f)
+	local at = downbeat + start
+	local inside = f.beat - start < on
+	if not inside and not (last ~= nil and at > last) then
+		return false
+	end
+	return acceptedAt(engine, gate, at)
+end
+
+-- the stretch's layers at the beat (the header's order after REDUCE MOTION and force); whether the shared hit shows
+local function drawStep(engine: Engine, step: Step, beat: number, loud: boolean, hit: boolean): boolean
 	local out = engine.out
 	out.phase = step.phase
+	engine.frame.sync = step.sync
 	local first = engine.bars[step.startBar]
 	local inSweep = step.sweep ~= nil and beat >= engine.bars[step.endBar].startBeat
 	local starEpoch, sunburstEpoch, sweepEpoch = step.starEpoch, step.sunburstEpoch, step.sweepEpoch
@@ -189,14 +289,22 @@ local function drawStep(engine: Engine, step: Step, beat: number, loud: boolean)
 		out.hero = layer.shape
 		time(engine, beat, step.startBar, step.shapeBars, step.turnBars, true, false)
 		drawLayer(engine, layer)
-		return beat - first.startBeat < engine.hitBeats
+		return hit
 	end
 	local hero = if inSweep then step.sweep else step.hero
-	drawIn(engine, hero, if inSweep then NONE else step.heroFallbacks, step, beat, loud)
-	drawIn(engine, step.accent, step.accentFallbacks, step, beat, loud)
 	out.hero = if hero ~= nil then hero.shape else nil
 	out.accent = if step.accent ~= nil then step.accent.shape else nil
-	return step.dropStart and beat - first.startBeat < engine.hitBeats
+	local whole = step.hit
+	if hit and whole ~= nil then
+		time(engine, beat, step.shapeBar, step.shapeBars, step.turnBars, true, false)
+		if drawLayer(engine, whole) then
+			return true
+		end
+		undraw(engine, whole)
+	end
+	drawIn(engine, hero, if inSweep then NONE else step.heroFallbacks, step, beat, loud)
+	drawIn(engine, step.accent, step.accentFallbacks, step, beat, loud)
+	return hit
 end
 
 -- the forced layer at the beat, when a force holds it; whether one drew
@@ -210,7 +318,7 @@ local function drawForce(engine: Engine, ctx: LaserDraw.Context): boolean
 	if shape ~= nil then
 		layer = engine.forced[LaserDraw.key(force.level, shape)]
 	else
-		local step = engine.steps[indexAt(engine.stepStarts, engine.endBeat, force.atBeat)]
+		local step = stepAt(engine, force.atBeat)
 		layer = if step ~= nil then step.atLevel[force.level] else nil
 	end
 	if layer == nil then
@@ -258,33 +366,33 @@ end
 
 local function reset(engine: Engine)
 	LaserField.clear(engine.rig.layout)
+	engine.frame.sync = nil
 	local out = engine.out
 	for i, beams in out.beams do
 		engine.owner[i] = nil
 		for _, b in beams do
-			b.lit, b.flash, b.bright, b.layer = false, false, 0, LAYERS.None
+			b.lit, b.flash, b.bright, b.layer, b.flare, b.level = false, false, 0, LAYERS.None, 0, 1
 		end
 	end
 	out.lit, out.hero, out.accent, out.blend = 0, nil, nil, 1
 	out.phase, out.epoch = PHASE.Between, engine.betweenEpoch
 end
 
--- draws the beat's layers; whether the drop's shared hit is on
-local function drawAll(engine: Engine, ctx: LaserDraw.Context): boolean
+-- draws the beat's layers; whether the shared hit shows, and the step whose bursts fire them (nil: steady)
+local function drawAll(engine: Engine, ctx: LaserDraw.Context, step: Step?, hit: boolean): (boolean, Step?)
 	local beat = ctx.beat
 	if ctx.reduceMotion then
 		drawReduced(engine, beat)
-		return false
+		return false, nil
 	end
 	if drawForce(engine, ctx) then
-		return false
+		return false, nil
 	end
-	local step = engine.steps[indexAt(engine.stepStarts, engine.endBeat, beat)]
 	if step == nil or step.phase == PHASE.Between then
 		drawBetween(engine, beat)
-		return false
+		return false, nil
 	end
-	return drawStep(engine, step, beat, ctx ~= engine.scan)
+	return drawStep(engine, step, beat, ctx ~= engine.scan, hit), step
 end
 
 -- whether the gate accepts the flash onset holding the beat
@@ -296,8 +404,14 @@ local function gated(engine: Engine, gate: RoomTypes.FlashGate?, beat: number): 
 	return k > 0 and gate(engine.onsetTimes[k])
 end
 
+-- whether laser i's drawn beams show this frame: in the shared hit, in a burst, or its layer fires its own beams
+local function shows(engine: Engine, i: number, shared: boolean, bursting: boolean): boolean
+	local layer = engine.owner[i]
+	return shared or bursting or (layer ~= nil and UNCHOPPED[layer.shape] == true)
+end
+
 -- one lit beam of the layout into the output
-local function emit(engine: Engine, i: number, k: number, shared: boolean, flashOk: boolean)
+local function emit(engine: Engine, i: number, k: number, shared: boolean, flashOk: boolean, flare: number)
 	local rig = engine.rig
 	local beam = rig.layout.beams[i][k]
 	local b = engine.out.beams[i][k]
@@ -309,7 +423,9 @@ local function emit(engine: Engine, i: number, k: number, shared: boolean, flash
 	end
 	b.x, b.y, b.z, b.dx, b.dy, b.dz = beam.x, beam.y, beam.z, dx, dy, dz
 	b.lit, b.bright, b.colour, b.layer = true, layer.bright, layer.colour, layer.index
-	if (beam.hit or shared) and flashOk then
+	local level = beam.level
+	b.flare, b.level = flare, if level ~= nil then level else 1
+	if shared or (beam.hit and flashOk) then
 		b.flash, b.colour = true, COLOUR.White
 	end
 	engine.out.lit += 1
@@ -317,41 +433,72 @@ end
 
 function LaserFrame.evaluate(engine: Engine, ctx: LaserDraw.Context, gate: RoomTypes.FlashGate?): Out
 	reset(engine)
-	local shared = drawAll(engine, ctx)
-	local step = engine.steps[indexAt(engine.stepStarts, engine.endBeat, ctx.beat)]
-	local white = not ctx.reduceMotion and step ~= nil and step.whiteHits and ctx.force == nil
-	local flashOk = white and gated(engine, gate, ctx.beat)
+	local beat = ctx.beat
+	local last = engine.lastBeat
+	if last ~= nil and beat < last then
+		last = nil
+	end
+	engine.lastBeat = beat
+	local step = stepAt(engine, beat)
+	local plain = not ctx.reduceMotion and ctx.force == nil
+	local shared, fired = drawAll(engine, ctx, step, plain and hitOn(engine, step, beat, gate))
+	local flashOk = plain and step ~= nil and step.whiteHits and gated(engine, gate, beat)
+	local bursting = burstOn(engine, fired, beat, gate, last)
+	local flare = if plain then flareAt(engine, step, beat, gate) else 0
 	local layout = engine.rig.layout
 	for _, i in layout.order do
-		for k, beam in layout.beams[i] do
-			if beam.lit then
-				emit(engine, i, k, shared, flashOk)
+		if shows(engine, i, shared, bursting) then
+			for k, beam in layout.beams[i] do
+				if beam.lit then
+					emit(engine, i, k, shared, flashOk, flare)
+				end
 			end
 		end
 	end
 	return engine.out
 end
 
-function LaserFrame.hitAt(engine: Engine, beat: number, emitters: { string }?): boolean
+-- the scan at a beat (hitAt, litAt): draws it as the onset scan does (no gate, no latch, no warning) and appends each
+-- laser that shows a lit beam (in a hit, when hits) once, to free when its layer fires its own beams and free is given,
+-- else to emitters; whether any does
+local function scan(engine: Engine, beat: number, emitters: { string }?, free: { string }?, hits: boolean): boolean
 	reset(engine)
 	local ctx = engine.scan
 	ctx.beat = beat
-	local shared = drawAll(engine, ctx)
+	local step = stepAt(engine, beat)
+	local shared, fired = drawAll(engine, ctx, step, hitOn(engine, step, beat, nil))
+	local bursting = burstOn(engine, fired, beat, nil, nil)
 	local layout = engine.rig.layout
 	local any = false
 	for _, i in layout.order do
-		for _, beam in layout.beams[i] do
-			if beam.lit and (beam.hit or shared) then
-				if emitters == nil then
-					return true
+		if shows(engine, i, shared, bursting) then
+			for _, beam in layout.beams[i] do
+				if beam.lit and (not hits or beam.hit or shared) then
+					if emitters == nil then
+						return true
+					end
+					any = true
+					local layer = engine.owner[i]
+					local own = free ~= nil and not shared and layer ~= nil and UNCHOPPED[layer.shape] == true
+					table.insert(if own and free ~= nil then free else emitters, layout.emitters[i].id)
+					break
 				end
-				any = true
-				table.insert(emitters, layout.emitters[i].id)
-				break
 			end
 		end
 	end
 	return any
+end
+
+function LaserFrame.hitAt(engine: Engine, beat: number, emitters: { string }?): boolean
+	return scan(engine, beat, emitters, nil, true)
+end
+
+function LaserFrame.litAt(engine: Engine, beat: number, chopped: { string }, free: { string }): boolean
+	return scan(engine, beat, chopped, free, false)
+end
+
+function LaserFrame.isChopped(shape: string): boolean
+	return UNCHOPPED[shape] ~= true
 end
 
 return table.freeze(LaserFrame)
