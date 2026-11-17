@@ -237,3 +237,7 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
 74. **Session dir3's MOONLIGHT release** (the user, 2026-11-14: "Release (Recommended)"): one turn for sky-car, the
     car template rebuild (items 64, 72, 73, 36's landing light) and the Towers page with seat-fix's armchair Seats
     (f8fc79590), then one MOONLIGHT Play and the plate-and-lamp capture for item 72's acceptance. This session only.
+75. **Session dir4's MOONLIGHT Play release** (the user, 2026-11-16: "Release it (Recommended)"): one read-only Play
+    in MOONLIGHT by a new playtest agent for item 72's acceptance (head and tail lamps and the bench swap, plate text,
+    landing light, dark when parked empty and on the fleet, headlights lead a send-away) and one night capture of the lit
+    plate and lamps (SkySync cue "Night") for the user. No writes, no save. This session only.
