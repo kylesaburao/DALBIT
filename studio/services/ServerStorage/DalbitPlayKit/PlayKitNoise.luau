@@ -13,7 +13,7 @@
 --                                  entries, and droppedSample names up to SAMPLE_MAX of the distinct noise patterns
 --                                  dropped, each { name, count }, in first-seen order. Info entries are neither kept
 --                                  nor counted.
---   PlayKitNoise.SAMPLE_MAX        the most patterns droppedSample lists (3); it keeps the reply short
+--   PlayKitNoise.SAMPLE_MAX        the most patterns droppedSample lists; it keeps the reply short
 -- Types: Entry { message, kind (a PlayKitNames.LogKind), timestamp }, Line { message, count, at }, Filtered { errors,
 -- warnings, dropped, droppedSample }, Sample { name, count }.
 -- Adding a pattern: one row below, with the exact text seen in a console, as narrow as the line allows.
