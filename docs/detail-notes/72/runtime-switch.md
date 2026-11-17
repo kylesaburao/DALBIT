@@ -2,8 +2,8 @@
 
 Brief 72 items 14, 15 and 17, and the settled rules of 2026-11-16 (in the meshes brief to the implementer). The contract
 is `mesh-contract.md`. The pure part is `DalbitFood/FoodMeshRules.luau`, tested by `tests/foodmeshrules.luau`, on branch
-`meshes-72-rt`. Line numbers below are from that branch, at main's food files. Status: proposed to builder food for
-agreement. Phase 2 applies it once food agrees.
+`meshes-72-rt`. Line numbers below are from that branch, at main's food files. Status: agreed by builder food and builder
+quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
 
 ## 1. The shape: dress the parts model, then show stages by visibility
 
@@ -15,8 +15,9 @@ agreement. Phase 2 applies it once food agrees.
   - `read` is the identity. ProfileMeshCache is reused as it is.
 - **`dress(model, recipe, attrs) -> boolean`** runs after the constructor has built the parts version. It is a no-op,
   returning false, when `FoodMeshRules.itemFor` finds no item or the template is not ready yet. Otherwise:
-  - It destroys the parts version's BaseParts except the item's `keep` list. A kept part with `show` false is set to
-    Transparency 1. Nested Models stay, so `Piece<i>`, Chopsticks, Spoon and Tongs keep their handles. WorldPivot,
+  - It destroys the parts version's BaseParts except the item's `keep` list. A `keep` entry matches every part with
+    its name and path: the tablet's three ScreenRow parts, which setNote hides by name, and the gift card's two
+    CardPanel parts, each carrying a SurfaceGui. A kept part with `show` false is set to Transparency 1. Nested Models stay, so `Piece<i>`, Chopsticks, Spoon and Tongs keep their handles. WorldPivot,
     PrimaryPart (the tray's Board is kept), and the Screen and Tablet slab are untouched.
   - It adds every `FoodMeshRules.parts(item)` part, which means every stage's parts, each placement once. Each is a clone
     of the template MeshPart for its upload, with:
@@ -27,10 +28,15 @@ agreement. Phase 2 applies it once food agrees.
     - the finish's colour and material on liquid and glow, and the finish's Transparency on a textured mesh with a
       finish;
     - the attributes `MeshStages` (`FoodMeshRules.joinStages`) and `MeshT0` (its shown transparency).
-  - It stamps `MeshItem` on the model, then calls restage.
+  - It stamps `MeshItem` on the model and calls restage.
+  - On an item with a Liquid, it then calls `FoodDrinks.setFill(model, attrs.Fill or 1)`. The constructor sized the
+    parts Liquid from its `fill` option, but the mesh Liquid arrives at full height.
+  - On an item with tinted parts, it paints the raw tint once, as `FoodModels.meat` does for its parts.
 - **`restage(model, attrs) -> changeAt?`** is a no-op on a parts model. On a meshed model it:
   - takes `FoodMeshRules.stageFor` and sets `MeshStage`;
-  - sets each mesh part to MeshT0 when `showsAt` its stage, else to 1;
+  - sets each mesh part to its shown transparency when `showsAt` its stage, else to 1. A part's shown transparency is
+    `MeshT0`, or the tint's last transparency (`MeshTint`, written by paint) on a tinted part, so a sear overlay that
+    a stage shows stays as see-through as its tint;
   - returns `changeAt` (a simmering pot's next spoonful).
 
   No instance is made or destroyed by a stage change. So a held copy keeps its PrimaryPart (`largest`,
@@ -40,7 +46,10 @@ agreement. Phase 2 applies it once food agrees.
   - A part with a SurfaceAppearance gets `SurfaceAppearance.Color = colour` and keeps its material. Contract section 5
     still has this open for Studio: the sear overlay's AlphaMode with a tinted Color.
   - A plain part gets Color and Material as today.
-  - Transparency stays 1 while the part's stage is hidden.
+  - It records the tint's transparency on the part as `MeshTint`, and applies it only while the part's stage shows
+    (else the part stays at 1).
+  - A stage change never depends on paint running again. FoodClient's ColourMemo (q70-foodclient) skips a repaint when
+    the cooking stage has not moved, so restage restores the shown transparency itself.
 - **The stage context**, built once:
   - `names` = Kit.Food.Detail.Attr's Level, DishLeft and Fill, `Kit.Food.Table.PiecesAttribute`, and
     `Hand.ATTR.EntryBitesLeft`;
@@ -108,9 +117,9 @@ the meshes. It is unchanged.
 
 ### 2.3 `FoodModels`, `FoodDrinks`, `FoodDishes`
 
-No change.
+No change to their code.
 - `setFill` (`FoodDrinks.luau:37-55`) finds the mesh Liquid, which is a direct child with RelCF and FullH. Its Size.X
-  stretch is the liquid mesh's height axis (contract section 4).
+  stretch is the liquid mesh's height axis (contract section 4). Dress calls it once after building (section 1).
 - `setLevel` (`FoodDishes.luau:342-373`) finds no Keep parts on a meshed dish and only sets Level. Restage shows the
   stage.
 - `framed` and the facade stay parts-only. Rings and menu cards (MenuCardModel's `{recipe, attrs}` into a recipe's full)
@@ -175,6 +184,10 @@ A meshed held food shows its bite stage instead of being scaled. Parts items kee
 -- EatFood :412 and :747 pass step.left and left
 ```
 
+- `left` is typed, every caller of `trimHeld` passes it (found by grep, not only these two), and both modules' header
+  contracts name the change (quality's condition).
+- EatHeldModel's `CLASS.Part` is `"BasePart"` (`:63`), so `largest`, `parts()`, the welds and HeldSize reach
+  MeshParts.
 - Copies are built from the recipe's full, so they arrive dressed at the entry's stage. A food picked up with kept bites
   arrives at `b<kept>`.
 - A grill piece or wrap still goes at its last bite through `consume`. `b0` is never shown, and an item missing a stage
@@ -218,11 +231,35 @@ No change. The near and far decision stays pure, and the meshed choice is the cl
    nested-table check.
 3. Every flair slot's vessel is a separate mesh, flagged `vessel` (Plate, Cup).
 4. One Liquid mesh at one cf across all of a vessel's stages; riders may differ per stage.
-5. `keep` covers every part that hosts an emitter, light or animated attribute (the stew's Bubble, its steam host).
+5. `keep` covers every part that hosts an emitter, light, SurfaceGui or animated attribute. Meshes reports: the stew
+   keeps only `Stew` (show false, the steam emitter's handle), its bubbles sculpted into each stage, and prop_plate
+   shares the plate's HousePlate mesh.
 
 ## 4. Open
 
 - Studio check (contract section 5): SurfaceAppearance Color on the alpha sear overlay, and MeshPart Transparency over a
   SurfaceAppearance (MeshT0 and the stage toggle rely on it).
+- Studio check: a SurfaceGui still draws on a Transparency 1 part (the gift card's CardPanel).
+- A stew pot carries its Stew attributes only from its first spoonful or splash (`EatFood.luau:236-253`,
+  `FoodWire.luau:116-134`). Until then the server counts it full, and it shows `s8` with no `changeAt`, as the server
+  does.
 - A held copy holds every stage's parts. A 9-stage pot is about 9 times one stage's meshes, against the parts version's
   hundreds of ring parts.
+
+## 5. Conditions of the agreement (2026-11-16)
+
+- Builder food:
+  - Recipe-name literals move to `FoodSides.NAME`.
+  - The NPC eat API writes the same attributes as a player's bite.
+  - Rebase onto brief 73 (food-73: `onSlab` and `FoodMeat.slab` draw a cut bite at its length share). The slab
+    pseudo-recipe scales a bite mesh to that share, or carries a bite stage sized for it.
+  - Apply 2.7 on top of brief 71 (food-71: FoodTablets' order-row publisher, FoodTray's pickup book). Both change
+    again in brief 74.
+  - Kit.Food.Mesh is its own block.
+  - 2.9 waits for a MOONLIGHT turn, so the director is told.
+- Builder quality (FoodClient, EatHeldModel, EatFood):
+  - Rebase onto q70-foodclient (fc06e48c1), which rewrites `colour` and `colourSlab` and adds ColourMemo.
+    FoodMeshModels.paint goes in place of `paint` at its new call sites, so the 2.5 line numbers will move.
+  - Stage changes never rely on per-frame paint (section 1).
+  - `trimHeld`'s `left` is typed, every caller is updated, and the header contracts name the change.
+  - Quality reads the diff while the checks run.
