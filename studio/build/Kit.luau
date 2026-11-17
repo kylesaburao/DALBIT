@@ -15372,6 +15372,7 @@ Kit.Food.OrderRow = {
 	CarryFallback = 10, -- seconds of carry when the tray's position is unknown (a warned fallback)
 	Lift = 0.4, -- studs from the tablet model's top to the row's bottom: clear of the screen
 	GapStuds = 0.15, -- studs between neighbouring icons
+	IconChips = 4, -- an icon's design side, in Display.ChipHeight units: the badge and the +N chip read as small beside it
 	CheckSeconds = 0.25, -- how often a client re-checks which tablets are near: a walk covers little in that time
 	-- the menu item (MenuData key) that stands for each kitchen class on an NPC party's ticket, which carries only
 	-- classes. Each is the item whose model best matches what that class lays (FoodRules.layPieces):
