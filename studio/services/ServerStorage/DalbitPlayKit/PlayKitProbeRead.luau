@@ -33,6 +33,9 @@ local PlayKitProbeRules = require("./PlayKitProbeRules")
 
 export type Options = { offset: number?, limit: number?, maxChars: number? }
 
+-- a names or Kit module's table: its entries are read by the keys the owning module defines
+type Names = { [string]: any }
+
 local Class = PlayKitProbeNames.Class
 local Default = PlayKitProbeNames.Default
 local Service = PlayKitProbeNames.Service
@@ -67,14 +70,14 @@ local function find(path: string): (Instance?, { [string]: any }?)
 end
 
 -- the table a names or Kit module at ReplicatedStorage.<source.folder>.<source.module> returns
-local function load(source: PlayKitProbeNames.Source): any
+local function load(source: PlayKitProbeNames.Source): Names
 	local storage = game:GetService(Service.ReplicatedStorage)
 	local folder = storage:FindFirstChild(source.folder)
 	local module = if folder ~= nil then folder:FindFirstChild(source.module) else nil
 	if module == nil or not module:IsA("ModuleScript") then
 		error("PlayKitProbeRead: " .. source.folder .. "." .. source.module .. " is not in ReplicatedStorage", 3)
 	end
-	return require(module :: ModuleScript)
+	return require(module :: ModuleScript) :: Names
 end
 
 local function playerRoot(): BasePart?
