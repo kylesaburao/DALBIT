@@ -1551,3 +1551,7 @@ waveforms with a phase meter)".
      (client-played NPC animation on for good, through land.sh --director with its regeneration and stamp), then one
      MOONLIGHT check Play by a new playtest agent; the user saves after it passes. The director accepted fix3's
      stream-in result (converges within about 6 s; only hitch frames in the stream-in window are off).
+244. **E is live and saved** (2026-11-17, session dir4): the MOONLIGHT check Play passed items 3-5 (every NPC body
+     animates on the client, 0 server tracks, clean console) and the size compare; items 1-2's timing misses at 2-28 fps
+     in Studio were accepted by the director as below what a dance shows (TestPlace at normal frame rate: 0%). The user
+     saved MOONLIGHT ("Saved").
