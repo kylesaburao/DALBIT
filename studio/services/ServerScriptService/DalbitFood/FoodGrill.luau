@@ -13,8 +13,8 @@
 --       (FoodNames.GRILL_ACT), on its record and its mirrors: place takes a piece off the MeatPlate entry entryId
 --   onRemote(player, action, key, arg)   a player's Grill remote act: seated at that table (anyone seated there, any
 --       piece; a take is credited as a hand's lift is: CHEF and a perfect piece for the piece's actor), Kit.Food.Eat.Gaps.grill apart; forgetPlayer(player) drops their rate record
---   npcGrill(key, rng) -> { action }   an NPC diner's turn (FoodBus.npcGrill): a place when the grill holds fewer than
---       Table.NpcPlaceGap has passed, then Grill.npcStep's flips, takes (onto the plate of an
+--   npcGrill(key, rng) -> { action }   an NPC diner's turn (FoodBus.npcGrill): a strip placed when one fits the grill
+--       and Table.NpcPlaceGap has passed, then Grill.npcStep's flips, takes (onto the plate of an
 --       occupied seat that has one, FoodGrill.takerSeat; with none, the piece stays on the grill) and burns
 --   help(key) -> action?        a passing server's flip (FoodBus.help, Grill.helpStep)
 --   load(key) -> (pieces, plates)   what there is to grill: the pieces on the grill, the MeatPlates with meat left on the table
@@ -25,6 +25,8 @@
 --   takeCredited(key, id, seat) -> piece?   a take onto seat's plate credited as the Grill remote's is (a Done piece's CHEF and a
 --       perfect piece for the piece's actor); the staff visit's take
 --   onClear(fn)                 fn(key) when clearTable ends a table's sitting
+--   freeAt(key, cls, len) -> Pos?   a free place on the grate (GrillLay) for a piece of class cls that is len of its cut
+--       long, nil when none: callers pass it as the piece's point, so a piece is never put where one lies
 --   mirrorPlace(key, piece), forget(key, id), onPlate(key, piece, seat?)   a piece's slab placed, a slab gone, a taken
 --       piece on a seat's plate (FoodMoves moves a grill's pieces with them)
 --   clearTable(key)             every piece off the grill and every entry off the table (a sitting's end)
@@ -48,9 +50,8 @@
 --       its Pieces), placeSide(key, dish, cls, at?, actor) -> ok (a side: a mushroom plate's slice, a garlic dish's or
 --       a kimchi morsel), cut(key, pieceId, at, actor) -> ok (Grill.cut; at 0..1 along the strip), room(key, slots) ->
 --       boolean (Grill.fits), capacity(key) -> slots, douse(key) -> boolean (Grill.douse: water on a flare)
--- Pieces lie at their own point on the plane when they have one (the hand's), else at a free place on the grate
--- (GrillLay, which sets the piece's pos and axis); a cut bite's slab is its share of the strip's length long
--- (FoodModels.slab).
+-- Every piece lies at a point on the plane: the hand's, else a free place on the grate (freeAt, GrillLay); a cut bite's
+-- slab is its share of the strip's length long (FoodModels.slab).
 -- Values: Kit.Food.Table (CutKind, GrillGap, NpcPlaceGap), Kit.Food.Eat (Piece, Gaps), Kit.Food.Grill,
 -- Kit.Food.Models (Cuts, Plate), Kit.Food.Detail (Attr, SlabT).
 local FoodNames = require("./FoodNames")
@@ -90,6 +91,7 @@ export type FoodGrill = {
 	turn: (key: string, id: any, actor: any) -> Piece?,
 	takeCredited: (key: string, id: any, seat: Inst?) -> Piece?,
 	onClear: (fn: ((key: string) -> ())?) -> (),
+	freeAt: (key: string, cls: string, len: number) -> GrillLay.Pos?,
 	mirrorPlace: (key: string, piece: Piece) -> (),
 	forget: (key: string, id: number) -> (),
 	onPlate: (key: string, piece: Piece, seat: Inst?) -> (),
@@ -172,40 +174,36 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		return slab
 	end
 
-	-- the footprints of the pieces lying on key's grill but `except`, for GrillLay
-	local function takenOn(rec: any, except: Piece): { GrillLay.Rect }
+	-- the footprints of the pieces lying on a grill, for GrillLay
+	local function takenOn(rec: any): { GrillLay.Rect }
 		local out: { GrillLay.Rect } = {}
 		for _, p in rec.pieces do
-			if p ~= except and p.pos ~= nil then
+			if p.pos ~= nil then
 				table.insert(out, GrillLay.rectOf(p.pos, p.len, MODELS.Cuts[T.CutKind[p.cls]]))
 			end
 		end
 		return out
 	end
 
-	-- a piece with no point of its own lies on a free place of the grate (GrillLay), along the plane's X as a strip does;
-	-- with none free it goes to the middle, and says so
-	local function lieDown(key: string, rec: any, piece: Piece)
-		local cut = MODELS.Cuts[T.CutKind[piece.cls]]
-		local at = GrillLay.free(shapeOf(key), piece.len, cut, takenOn(rec, piece), T.GrillGap, cell)
-		if at == nil then
-			log("FoodGrill: no free place on " .. key .. "'s grate for piece " .. piece.id .. ": it goes to the middle")
-			at = { x = 0, z = 0 }
+	-- a free place on key's grate for a whole piece of class cls and share len of its cut (GrillLay), nil when none
+	local function freeAt(key: string, cls: string, len: number): GrillLay.Pos?
+		local rec = Tables.grillOf(key)
+		if rec == nil then
+			return nil
 		end
-		Grill.lie(piece, at, { x = 1, z = 0, length = cut.L * piece.len })
+		return GrillLay.free(shapeOf(key), len, MODELS.Cuts[T.CutKind[cls]], takenOn(rec), T.GrillGap, cell)
 	end
 
 	local function mirrorPlace(key: string, piece: Piece)
 		local s = stateOf(key)
 		local plane = Tables.plane(key)
-		-- a piece laid on a free place shows its first side down; one with its own point (the hand's) its Down side
-		local placed = piece.pos == nil
-		if placed then
-			lieDown(key, Tables.grillOf(key), piece)
+		if piece.pos == nil then
+			log("FoodGrill: piece " .. piece.id .. " has no place on " .. key .. "'s grate: it goes to the middle")
+			Grill.lie(piece, { x = 0, z = 0 }, nil)
 		end
 		local x, y, z = planOf(FoodGrillHand.onPlane(plane, piece.pos))
 		s.pieces[piece.id] = buildPiece(world.grillFolder(key), piece, x, y, z, world.bearing(plane.RightVector))
-		s.shownDown[piece.id] = if placed then 1 else piece.down
+		s.shownDown[piece.id] = piece.down
 	end
 
 	-- a cut shortens a piece: its slab is that long about its new centre
@@ -280,7 +278,8 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		if left <= 0 or not G.Classes[cls] then
 			return nil
 		end
-		local piece = Grill.place(rec, source:GetAttribute(A.FoodItem) or "", cls, now())
+		local at = freeAt(key, cls, 1)
+		local piece = if at ~= nil then Grill.place(rec, source:GetAttribute(A.FoodItem) or "", cls, now(), nil, at) else nil
 		if not piece then
 			return nil -- the grill is full
 		end
@@ -352,6 +351,7 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 
 	-- ------------------------------------------------------------ the hand's grill acts, Grill v2's clock and CHEF
 	local hand = FoodGrillHand.new(m, world, {
+		freeAt = freeAt,
 		mirrorPlace = mirrorPlace,
 		mirrorUpdate = mirrorUpdate,
 		forget = forget,
@@ -498,6 +498,7 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		onClear = function(fn: ((key: string) -> ())?)
 			cleared = fn
 		end,
+		freeAt = freeAt,
 		mirrorPlace = mirrorPlace,
 		forget = forget,
 		onPlate = onPlate,

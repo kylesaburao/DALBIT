@@ -1,8 +1,8 @@
 --!strict
 -- Strips, cuts and grate room (phase 6b3-C; brief 22 item 43: "one grill order is 2 long strips, each cut into 4 bite
 -- pieces with the scissors"; "each click cuts where your hand is, so 3 clicks make 4 pieces"; "long meat on the grill
--- is cut into pieces with the scissors before chopsticks can pick it"; "the grill holds a fixed number of pieces
--- (about 8 on a 6-seat grill, 4 on a 2-seat). Full spots stop glowing"). Pure Luau; numbers are cfg.Strip.
+-- is cut into pieces with the scissors before chopsticks can pick it"; "the grill holds a fixed number of pieces ...
+-- Full spots stop glowing"; its slots by table class are cfg.Capacity, brief 73). Pure Luau; numbers are cfg.Strip.
 --
 -- Room: a grill has grill.cap grate slots (cfg.Capacity). A whole piece takes GrillCuts.slotsOf (1, or its class's
 -- Slots: a side takes more); a strip takes cfg.Strip.Pieces, the bites it will be cut into, and each cut shares its
