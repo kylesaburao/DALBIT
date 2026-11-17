@@ -650,7 +650,8 @@ test("Kit.Food.Grill: item 43's times and v2's values satisfy the modules", func
 	eq(K.Capacity.Small, 2 * K.Strip.Pieces, "a 2-top holds 2 strips")
 	eq(K.Capacity.Trench, K.Capacity.Small, "a trench section holds what a 2-top does")
 	for cls, c in K.Classes do
-		eq(Grill.slotsOf(K, cls), if c.Kind == Grill.KIND.Side then 2 * Grill.slotsOf(K, "Thin") else Grill.slotsOf(K, "Thin"), cls .. ": a side takes twice a bite's slots, a meat a bite's")
+		local twice = cls == "Garlic" or cls == "Mushroom"
+		eq(Grill.slotsOf(K, cls), if twice then 2 * Grill.slotsOf(K, "Thin") else Grill.slotsOf(K, "Thin"), cls .. ": garlic and mushroom take twice a bite's slots, the rest a bite's")
 	end
 	truthy(1 / K.Strip.Pieces <= K.Strip.BiteMax and K.Strip.BiteMax < 0.5, "a quarter is a bite, a half is not")
 	truthy(K.SizzleDone < 1 and K.SizzleBurnt < K.SizzleDone, "the sizzle softens at done, more once burnt")
