@@ -43,6 +43,7 @@
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.HandClient. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandClient.client.luau.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -258,7 +259,15 @@ end
 local raycast = RaycastParams.new()
 raycast.FilterType = Enum.RaycastFilterType.Exclude
 
--- the cursor's ray at a screen point (l.ray) and its point on the table top (input.hit, x, z), in the table's frame
+-- an input's position as a viewport point, the one space every ray here starts from (Camera:ViewportPointToRay and
+-- GetMouseLocation). InputObject.Position and TouchTap positions are screen points, without the GUI inset (the top bar)
+-- that a viewport point counts, so a point from either is shifted by the inset once, here.
+local function viewportPoint(position: Vector2 | Vector3): Vector2
+	local inset = GuiService:GetGuiInset()
+	return Vector2.new(position.X + inset.X, position.Y + inset.Y)
+end
+
+-- the cursor's ray at a viewport point (l.ray) and its point on the table top (input.hit, x, z), in the table's frame
 local function aimAt(l: Life, at: Vector2)
 	local camera = workspace.CurrentCamera
 	if camera == nil then
@@ -502,7 +511,7 @@ local function send(l: Life, intent: HandIntent.Intent): number?
 	return seq
 end
 
--- another diner under a screen point: their character, name, and whether they hold a glass
+-- another diner under a viewport point: their character, name, and whether they hold a glass
 local function dinerAt(l: Life, at: Vector2, hit: HandIntent.Hit)
 	local camera = workspace.CurrentCamera
 	if camera == nil then
@@ -610,7 +619,7 @@ local function back(l: Life)
 	end
 end
 
--- a phone tap: the hand jumps to the tapped point and acts there
+-- a phone tap at a viewport point: the hand jumps to the tapped point and acts there
 local function tap(l: Life, at: Vector2)
 	if l.pouring then
 		send(l, HandIntent.release(true))
@@ -632,7 +641,7 @@ local function onInput(l: Life)
 			l.uiUnder = processed
 			l.input.overUi = not reaches(processed)
 			if not l.input.overUi then
-				aimAt(l, Vector2.new(input.Position.X, input.Position.Y))
+				aimAt(l, viewportPoint(input.Position))
 			end
 		end
 	end))
@@ -640,7 +649,7 @@ local function onInput(l: Life)
 		if not reaches(processed) then
 			return -- a UI or photo mode has it
 		end
-		local at = Vector2.new(input.Position.X, input.Position.Y)
+		local at = viewportPoint(input.Position)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			press(l, at, ToolIntent.INPUT.Click)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
@@ -648,7 +657,7 @@ local function onInput(l: Life)
 		end
 	end))
 	l.scope:add(UserInputService.InputEnded:Connect(function(input)
-		local at = Vector2.new(input.Position.X, input.Position.Y)
+		local at = viewportPoint(input.Position)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			send(l, HandIntent.release(l.pouring))
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
@@ -660,7 +669,7 @@ local function onInput(l: Life)
 	end))
 	l.scope:add(UserInputService.TouchTap:Connect(function(positions, processed)
 		if reaches(processed) and positions[1] ~= nil then
-			tap(l, Vector2.new(positions[1].X, positions[1].Y))
+			tap(l, viewportPoint(positions[1]))
 		end
 	end))
 end
