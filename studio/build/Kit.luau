@@ -15653,6 +15653,8 @@ Kit.Food.Spot = {
 		Rest = 0,
 		Grill = 0,
 	},
+	-- studs along each of an Open surface's axes a seat's Stand spot reaches (SpotPlans.stand): as far as the diner's hand
+	StandReach = Kit.Food.Eat.Reach,
 }
 -- the grill class a side lifted off its dish cooks as (Kit.Food.Grill.Classes; item 43's sides), by the dish's recipe
 Kit.Food.Table.SideGrillClass = { GarlicDish = "Garlic", MushroomPlate = "Mushroom", Banchan = "Kimchi" }
