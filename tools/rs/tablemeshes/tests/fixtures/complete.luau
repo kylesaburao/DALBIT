@@ -34,8 +34,15 @@ for _, name in item.order do
 		if m.role == Rules.ROLE.Liquid then
 			local p = Rules.placement(m)
 			print(
-				string.format("liquid %s %s %s fullH %s y %s rgb %s", name, m.name, p.name, tostring(p.fullH), tostring(m.cf.pos.y),
-					tostring(m.look and m.look.rgb[2]))
+				string.format(
+					"liquid %s %s %s fullH %s y %s rgb %s",
+					name,
+					m.name,
+					p.name,
+					tostring(p.fullH),
+					tostring(m.cf.pos.y),
+					tostring(m.look and m.look.rgb[2])
+				)
 			)
 		elseif m.role == Rules.ROLE.Rider then
 			print(string.format("rider %s %s y %s", name, m.name, tostring(m.cf.pos.y)))
@@ -46,7 +53,10 @@ end
 -- the parts a meshed model holds, each with the stages it shows at, and the vessel flag
 local parts = {}
 for _, part in Rules.parts(item) do
-	table.insert(parts, part.mesh.name .. "=" .. Rules.joinStages(part.stages) .. (if part.mesh.vessel then "(vessel)" else ""))
+	table.insert(
+		parts,
+		part.mesh.name .. "=" .. Rules.joinStages(part.stages) .. (if part.mesh.vessel then "(vessel)" else "")
+	)
 end
 print("parts " .. table.concat(parts, ","))
 local rot = item.stages.fill2.meshes[2].cf.rot
