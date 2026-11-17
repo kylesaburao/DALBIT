@@ -224,6 +224,18 @@ test("a giving record never cleared is refunded once by a later session, never b
 	eq(ProfileRules.merge(back, later.ledger, R).balance, PRICE, "merged again: nothing more")
 end)
 
+test("a repayment for a dropped gift clears the payment's giving record, so the gift is never repaid twice", function()
+	local giver, _, g = heldGift(PRICE)
+	local _, out = saveOnto(giver, giver.stored)
+	truthy(out.giving[g.paid] ~= nil, "paid and not settled")
+	local x = ProfileOwed.owe(g.paid, { giver = GIVER, amount = PRICE, item = ITEM }, false)
+	local e = table.clone(x.fields)
+	e.kind, e.id = x.kind, x.id
+	local repaid = ProfileRules.merge(out, ledger({ e }), R)
+	eq(repaid.giving[g.paid], nil, "cleared by the repayment")
+	eq(repaid.owedMoon[g.paid].amount, PRICE, "owed once, through owedMoon")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))

@@ -700,6 +700,7 @@ local function droppedGift(): (any, string)
 	local g = w.outcome[BUYER].deliver[1]
 	truthy(g ~= nil, "the gift to deliver")
 	truthy(ProfileRules.deliver(giver, g, R), "delivered onto the recipient's view (it shows no Robux gift yet)")
+	assert(w.flush(BUYER), "the delivery's GiftDone saved (the giver's giving record cleared)")
 	other.join(STRANGER)
 	other.intent(STRANGER, GILT_PRODUCT, FRIEND)
 	eq(other.receipt(STRANGER, GILT_PRODUCT, "rg1"), DECISION.Granted, "the Robux gift on the other server")

@@ -30,7 +30,8 @@
 --                                        from the stored record, which goes; nil when no record is there (settled already)
 --   ProfileOwed.tag(paid, giver, amount) -> RefundTo
 --   ProfileOwed.receipt(paid) -> string  the receipt id of a giver's repayment
---   ProfileOwed.owe(paid, rec, live) -> Entry   the giver's entry: a Refund at once (live) or an `owedMoon` record
+--   ProfileOwed.owe(paid, rec, live) -> Entry   the giver's entry: a Refund at once (live) or an `owedMoon` record; either
+--                                        clears the payment's `giving` record (the gift is settled by this repayment)
 --   ProfileOwed.sent(paid) -> Entry      the recipient's entry clearing its record
 --   ProfileOwed.settles(stored, session) -> { Entry }   a loaded giver's settle entries, one per `owedMoon` record and one
 --                                        per `giving` record another session paid, each in paid-id order
@@ -147,7 +148,7 @@ function ProfileOwed.receipt(paid: string): string
 end
 
 function ProfileOwed.owe(paid: string, rec: OwedOut, live: boolean): Entry
-	local fields: { [string]: any } = { receipt = ProfileOwed.receipt(paid) }
+	local fields: { [string]: any } = { receipt = ProfileOwed.receipt(paid), givingDone = paid }
 	if live then
 		fields.refund = rec.amount
 		return { kind = KIND.Refund, id = ProfileOwed.receipt(paid), fields = fields }
