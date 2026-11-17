@@ -15363,6 +15363,41 @@ Kit.Food.Hand = {
 	Sounds = { Missed = "HandMissed", Spot = "HandTick" },
 }
 Kit.Food.Hand.Delay = 1.5 / Kit.Food.Hand.SendRate
+-- The order row over each ordering tablet (brief 71; ReplicatedStorage.DalbitFood.OrderRowRules and its server and client
+-- users): a row of item icons, each in a progress ring, floating above the tablet. Studs, seconds, counts. Runtime
+-- only: no Build or context constructor reads it, so it merges with its scripts.
+Kit.Food.OrderRow = {
+	MaxIcons = 6, -- brief 71 item 4: a longer row folds its rest into a +N chip
+	ShowDistance = 24, -- brief 71 item 9: about two tables; also bounds how many 3D views are drawn
+	TurnSeconds = 8, -- brief 71 item 10: one slow turn of an icon's model
+	IconStuds = 1, -- brief 71 item 11: an icon's size in the world
+	LandedFlash = 2, -- brief 71 item 8: how long a landed icon stays full and lit before it fades
+	FadeSeconds = 0.5, -- the fade after the flash: long enough to read as leaving, short enough not to linger
+	Hold = 0.95, -- a ring that outruns its estimate waits here, just short of full, until the real event
+	Detour = 1.3, -- a walk's path over its straight line; tuned in the Play check (design note 71 section 3)
+	CarryFallback = 10, -- seconds of carry when the tray's position is unknown (a warned fallback)
+	Lift = 0.4, -- studs from the tablet model's top to the row's bottom: clear of the screen
+	GapStuds = 0.15, -- studs between neighbouring icons
+	CheckSeconds = 0.25, -- how often a client re-checks which tablets are near: a walk covers little in that time
+	-- the menu item (MenuData key) that stands for each kitchen class on an NPC party's ticket, which carries only
+	-- classes. Each is the item whose model best matches what that class lays (FoodRules.layPieces):
+	ClassItem = {
+		Drink = "Soju", -- the Drink lay's default is the soju bottle and shot glasses (Kit.Food.Table.DrinkLay)
+		Banchan = "RefillBanchan", -- the only Banchan-class item: a table of banchan dishes
+		Plate = "Japchae", -- a cooked plate on the Plate recipe
+		Stew = "KimchiJjigae", -- a stew pot
+		MeatSet = "PorkSet", -- a board of cuts: the lay picks Thin or Thick at random, so no single cut would match
+	},
+	-- the ring and icon look, by reference to the house display values (brief 71 item 13)
+	Look = {
+		Track = Kit.Display.RuleTransparency, -- the ring's track, always drawn
+		Rest = Kit.Display.RingTransparency, -- the cooking pass: present, not lit
+		Lit = 0, -- the carry pass and the landed flash: full strength
+		WaitDim = Kit.Display.LedDim, -- a waiting icon
+		Colour = Kit.Display.Ring, -- the cooking pass and the track
+		LitColour = Kit.Display.RingLit, -- the carry pass and the landed flash
+	},
+}
 -- the tipsy tracker's drink source (C5): the BindableEvents Eat makes in ServerStorage.<Kit.Food.Eat.ServerFolder>.
 -- Set into Kit.Food.Tipsy (b1's table, its rules and names) without replacing it, whichever is defined first
 if Kit.Food.Tipsy == nil then

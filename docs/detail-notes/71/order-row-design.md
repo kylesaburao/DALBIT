@@ -265,15 +265,15 @@ types). S1 and S2 share only the `Entry` type.
 
 Each line gives the options, then the recommendation, which is also the default to build until answered.
 
-- **Q1. NPC icons.** (a) A Kit `ClassItem` representative item per class; (b) the class's `Card.Recipes`, which shows
+- **Q1. NPC icons. ANSWERED (a).** (a) A Kit `ClassItem` representative item per class; (b) the class's `Card.Recipes`, which shows
   a beer glass where a soju bottle lands; (c) an npc change so parties order menu items. Build (a).
 - **Q2. Rail.** (a) Waiting, as the panel's SENT shows; (b) Cooking from `released`, per the caller's sketch. Build (a).
-- **Q3. Carry length.** (a) A food-side straight-line estimate times `Detour`; (b) a cached PathfindingService length,
+- **Q3. Carry length. ANSWERED (a): straight line x `Detour` at walk speed plus the lift ride, `Hold` 0.95.** (a) A food-side straight-line estimate times `Detour`; (b) a cached PathfindingService length,
   async, so the ring jumps; (c) an npc hook exposing NpcWalk's planned path (for example
   `FoodBus.carryPlanned(ticketId, seconds)` from LifeStaff `serverStep`; npc-clock's work). Build (a). It needs the
   user's word, since the brief says "the server's route".
 - **Q4. A tablet place with no tablet.** (a) No row; (b) anchor at the place's Attachment. Build (a).
-- **Q5. The same item on two tickets.** (a) One icon per item per ticket, each with its own ring; (b) one icon per item
+- **Q5. The same item on two tickets. ANSWERED (b): one icon per menu item across the table's open tickets, its count the total, its ring the oldest open ticket's; when that ticket lands it flashes and the ring moves to the next. The published array stays per ticket; `OrderRowRules.row` merges into `Icon`.** (a) One icon per item per ticket, each with its own ring; (b) one icon per item
   across tickets, showing the oldest ticket's ring. Build (a); the brief's "items sent on one ticket move together"
   fits it.
 - **Q6. What +N counts.** (a) The icons folded away; (b) the quantity folded away. Build (a).
