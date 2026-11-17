@@ -3,10 +3,14 @@
 -- Pure Luau: the Roblox values below are recognised by typeof and need no service, so the offline test drives the rest
 -- with plain values. One of the modules stageClient copies to the client (PlayKit's header).
 --   PlayKitJson.encode(value, opts?) -> string   compact JSON of plain values. opts.keys (a list) keeps only those keys of
---                                  a top-level object, in that order; otherwise an object's keys are sorted. When the text
---                                  is longer than opts.maxChars (default DEFAULT_MAX_CHARS) it is cut there and ends with
---                                  TRIM_MARKER (the whole length and a hint to pass keys or a larger maxChars), so a
---                                  trimmed reply is visibly not valid JSON.
+--                                  a top-level object, in that order; otherwise an object's keys are its scalar values'
+--                                  keys sorted, then its table values' keys sorted, so a reply's short fields come before
+--                                  its lists and survive a cut. When the text is longer than opts.maxChars (default
+--                                  DEFAULT_MAX_CHARS) it is cut there and ends with TRIM_MARKER (the kept and whole
+--                                  lengths), so a trimmed reply is visibly not valid JSON; each kit entry takes maxChars.
+--   PlayKitJson.shape(kind, value) -> string?    the encoding of a Roblox value whose typeof is `kind` (the list below),
+--                                  nil for another kind; it reads only the value's fields and methods, so the offline
+--                                  test passes tables
 --   PlayKitJson.round(n) -> number               n to DECIMALS places (the numbers' rounding)
 --   PlayKitJson.DEFAULT_MAX_CHARS, DECIMALS, MAX_DEPTH, TRIM_MARKER
 -- The encoding:
@@ -26,7 +30,7 @@ local DEFAULT_MAX_CHARS = 4000
 -- the decimals kept on a non-integer number (positions to a millimetre)
 local DECIMALS = 3
 local MAX_DEPTH = 12
-local TRIM_MARKER = "...[trimmed at %d of %d chars: pass keys or a larger maxChars]"
+local TRIM_MARKER = "...[trimmed at %d of %d chars]"
 local CYCLE = "<cycle>"
 local DEPTH = "<depth>"
 -- integers above this are written with decimals rather than %d (doubles stay exact to 2^53)
@@ -81,9 +85,7 @@ local function numbers(list: { number }): string
 	return "[" .. table.concat(parts, ",") .. "]"
 end
 
--- a Roblox value's encoding, or nil when it is not one the kit shapes
-local function roblox(value: any): string?
-	local kind = typeof(value)
+function PlayKitJson.shape(kind: string, value: any): string?
 	if kind == "Vector3" then
 		return numbers({ value.X, value.Y, value.Z })
 	elseif kind == "Vector2" then
@@ -119,9 +121,11 @@ local encodeValue: (value: any, seen: { [any]: boolean }, depth: number, keys: {
 local function object(t: { [any]: any }, seen: { [any]: boolean }, depth: number, keys: { string }?): string
 	local names: { string } = {}
 	local byName: { [string]: any } = {}
+	local isList: { [string]: boolean } = {}
 	for k, v in t do
 		local name = tostring(k)
 		byName[name] = v
+		isList[name] = type(v) == "table"
 		table.insert(names, name)
 	end
 	if keys ~= nil then
@@ -132,7 +136,12 @@ local function object(t: { [any]: any }, seen: { [any]: boolean }, depth: number
 			end
 		end
 	else
-		table.sort(names)
+		table.sort(names, function(a: string, b: string): boolean
+			if isList[a] ~= isList[b] then
+				return not isList[a]
+			end
+			return a < b
+		end)
 	end
 	local parts = table.create(#names)
 	for i, name in names do
@@ -152,7 +161,7 @@ function encodeValue(value: any, seen: { [any]: boolean }, depth: number, keys: 
 	elseif kind == "string" then
 		return str(value)
 	elseif kind ~= "table" then
-		return roblox(value) or str(tostring(value))
+		return PlayKitJson.shape(typeof(value), value) or str(tostring(value))
 	end
 	if seen[value] then
 		return str(CYCLE)

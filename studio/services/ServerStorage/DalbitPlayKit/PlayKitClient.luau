@@ -7,7 +7,8 @@
 --   return require(game:GetService("Players").LocalPlayer.PlayerGui.DalbitPlayKitClient.PlayKitClient).log()
 --   PlayKitClient.log(opts?) -> string   JSON { since, errors, warnings, dropped }: the client's log from the folder's
 --                                        mark, noise dropped (PlayKitNoise); errors a list of { message, count, at },
---                                        warnings their count, or their list with opts.warnings = true
+--                                        warnings their count, or their list with opts.warnings = true;
+--                                        opts.maxChars raises the reply's length limit (PlayKitJson)
 --   PlayKitClient.mark() -> string       moves the client's mark to now (on this client's copy of the folder); JSON
 --                                        { since }
 -- Both error outside Studio or Play, and when the module is not in a staged folder (stageClient first).
@@ -20,7 +21,7 @@ local PlayKitJson = require("./PlayKitJson")
 local PlayKitLog = require("./PlayKitLog")
 local PlayKitNames = require("./PlayKitNames")
 
-export type LogOptions = { warnings: boolean? }
+export type LogOptions = { warnings: boolean?, maxChars: number? }
 
 local Attr = PlayKitNames.Attr
 
@@ -46,7 +47,7 @@ function PlayKitClient.log(opts: LogOptions?): string
 		errors = read.errors,
 		warnings = if listWarnings then read.warnings else #read.warnings,
 		dropped = read.dropped,
-	})
+	}, { maxChars = if opts ~= nil then opts.maxChars else nil })
 end
 
 function PlayKitClient.mark(): string
