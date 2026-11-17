@@ -1,0 +1,56 @@
+# Brief 79: GUST sky park lighting
+
+## The user's request (2026-11-16)
+
+"The gust sky park is quite dark at night (and even day, because the building itself is occluding the sun at generally
+all periods except for sunrise or sunset). I would like it to be a bit brighter so it isn't virtually pitch black.
+Furthermore the roof seems unnaturally bright and I would like that resolved"
+
+The user's two captures, described in words because the files are local and may be gone (`docs/ops/captures.md`):
+- At night, from the corridor's end looking down over the park: the park is nearly black. Only a few warm ceiling slots,
+  some small bollards and the sky's edge show; the paving, planting and the stepped seating are barely readable.
+- At dusk, from the park under the roof: the oak ceiling beams glow strong orange, with hard slat shadows across them
+  as if lit from below at a low angle, while the floor and columns around are dark.
+
+## Owner
+
+Interviewed by the interviewer session for the director (k-bbq-roblox-4e). Area: GUST's junction storey hall and park
+(brief 66 answer 21, gust-hall's area: `tools/rs/seoul-facades` hall package, `Kit.Hall`), and the interior zones
+(`Kit.Atmosphere.Interiors`, `studio/sky/client/Interior.luau`, SkyCycle; brief 65's stadium zone is the model).
+Lighting is frozen; this is the user's own change to it inside the park.
+
+## What exists
+
+- The park has no interior zone, so it takes the outdoor lighting, and GUST's own mass blocks the sun except near
+  sunrise and sunset.
+- The hall's ceiling (brief 66 answer 21.12): oak beams along the column grid with hidden light between.
+- The interior zones' entries can scale the ambient (AmbientScale), add an exposure step, and scale Lighting and
+  Atmosphere properties inside (`Scale`), easing over `EaseS` at the edge.
+
+## The user's answers (2026-11-16)
+
+1. **Approach:** "Zone lift + more garden lights (Rec)". A park interior zone lifts the shadows day and night, plus real
+   warm light at night: path bollards, uplights under the trees, and a stronger glow from the hidden lights between the
+   ceiling beams.
+2. **How bright:** "A lit evening garden (Rec)". At night the paths, planting, water and seating read clearly, in pools
+   of warm light that are darker between them; by day the park reads as an evenly lit covered atrium.
+3. **The ceiling:** "Tame the low sun inside (Rec)". The park zone lowers the sun's direct strength inside the park
+   (while lifting the shadows), so a low sun no longer floods the oak ceiling orange. The oak finish is unchanged. The
+   builder confirms the cause first.
+
+## Build items
+
+4. **Confirm the cause** of the orange ceiling before changing anything: captures at sunrise, midday, sunset and night
+   under the ceiling, with the sun's direction noted. If the low sun is not the cause (for example the hidden ceiling
+   lights or a material's reflectance), stop and report to the director with the evidence; the user decides.
+5. **The zone:** a new `Kit.Atmosphere.Interiors.Entries` entry for the park (and the hall it opens into, if one volume:
+   the builder says which, with its bounds), its zone parts built by the hall package as the lift halls' are. Its
+   values (AmbientScale over 1 to lift the shadows, an exposure step if needed, a `Scale` on Lighting's sun strength
+   and EnvironmentDiffuseScale/EnvironmentSpecularScale to tame the low sun) are set by captures against items 2 and 3,
+   then shown to the user before merge. No haze inside (brief 66 answer 21.14) is kept.
+6. **The lights:** path bollards along the paved walk and the park's paths, uplights under the park's trees, and the
+   hidden light between the ceiling beams made stronger, all warm, with Kit values; their count within the part cap
+   (`docs/ops/rules.md` "The part cap") and the place's light budget, on at night only by the sky's clock as the
+   house's other night lights are.
+7. **Checks:** the hall package's tests and the gates; captures from the corridor's end and from inside the park at
+   night, dusk and midday, for the user's yes (an accepted look becomes the spec).
