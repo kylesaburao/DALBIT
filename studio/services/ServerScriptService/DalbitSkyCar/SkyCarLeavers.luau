@@ -8,7 +8,8 @@
 -- LeaveRecheck seconds until then. A placed character is already clear and simply goes back at the window's end. Up
 -- high the seats stay locked (brief 69 item 18), so nobody leaves there and nothing happens.
 -- State: the watched seats' connections and the characters leaving, each with its start and its car's interior parts; this
--- module's start alone writes them. A character that leaves again restarts its window.
+-- module's start alone writes them. A character that leaves again restarts its window; one that sits again is back
+-- in Characters at once. The interior checked is the car the seat is in (a child Model of the cars' folder).
 --   SkyCarLeavers.start() -> Scope    starts watching; the scope's clean stops it and puts every leaving character
 --                                     back in Characters
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarLeavers. Mirror of
@@ -26,20 +27,24 @@ local B = Kit.SkyCar.Bodies
 local CLASS = SkyCarNames.Class
 local TAG = Kit.SkyCar.Names.SeatTag
 local OCCUPANT = "Occupant" -- the Seat property followed
+local FOLDER = Kit.SkyCar.Names.CarFolder
 
 type Leaver = { since: number, interior: { BasePart } }
 
 local SkyCarLeavers = {}
 
--- the car a seat is in: its outermost Model
+-- the car a seat is in: its ancestor that is a child of the cars' folder (Workspace[Kit.SkyCar.Names.CarFolder]);
+-- nil outside it
 local function carOf(seat: Instance): Model?
-	local car: Model? = nil
-	local at = seat:FindFirstAncestorWhichIsA(CLASS.Model) :: Model?
+	local at: Instance? = seat
 	while at ~= nil do
-		car = at
-		at = at:FindFirstAncestorWhichIsA(CLASS.Model) :: Model?
+		local parent = at.Parent
+		if parent ~= nil and parent.Name == FOLDER and parent.Parent == workspace then
+			return if at:IsA(CLASS.Model) then at :: Model else nil
+		end
+		at = parent
 	end
-	return car
+	return nil
 end
 
 -- the car's parts in the interior group
@@ -100,6 +105,14 @@ function SkyCarLeavers.start(): Scope.Scope
 		task.delay(wait, check, character, leaver)
 	end
 
+	-- a leaving character that takes a seat again goes back to Characters at once
+	local function settle(character: Model)
+		if leavers[character] ~= nil then
+			leavers[character] = nil
+			SkyCarBodies.leaving(character, false)
+		end
+	end
+
 	local function leave(character: Model, seat: Seat)
 		local leaver: Leaver = { since = os.clock(), interior = interiorOf(seat) }
 		leavers[character] = leaver
@@ -117,7 +130,16 @@ function SkyCarLeavers.start(): Scope.Scope
 		seats[seat] = seat:GetPropertyChangedSignal(OCCUPANT):Connect(function()
 			local was = sitter
 			sitter = seat.Occupant
-			local character = if was ~= nil and sitter == nil then was.Parent else nil
+			local now = sitter
+			if now ~= nil then
+				-- seated again: the walk out is over
+				local back = now.Parent
+				if back ~= nil and back:IsA(CLASS.Model) then
+					settle(back :: Model)
+				end
+				return
+			end
+			local character = if was ~= nil then was.Parent else nil
 			if character ~= nil and character:IsA(CLASS.Model) then
 				leave(character :: Model, seat)
 			end
