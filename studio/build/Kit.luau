@@ -858,6 +858,20 @@ Kit.Motion = {
 	Range = 120,                    -- studs from the camera within which the script moves anything
 }
 
+-- Runtime gates (ProximityGate, README section 13): how often and how near a client script that runs every frame
+-- decides its work is out of sight. Read by the client scripts at Play only; no Build constructor reads them, so
+-- they are not stamped on any script. Starting values, confirmed in Play.
+Kit.ClientGate = {
+	-- Build.Ambient: seconds between its re-sorts of which tracked pieces are within Kit.Motion.Range of the camera
+	-- (a piece enters or leaves its motion at most this late; the pieces in range still step every frame)
+	Ambient = { ScanInterval = 0.25 },
+	-- Build.ClubRig (the light rig and its VIP inlay): the rig steps every frame while the camera is within Margin
+	-- studs of the rig's bounding box, and stops once it is Hysteresis studs beyond that; the check runs every
+	-- Interval seconds. Margin covers the vestibule, the door's leak and the glass, so the lights are already
+	-- running when the player reaches the door
+	ClubRig = { Margin = 80, Hysteresis = 20, Interval = 0.5 },
+}
+
 -- The player's movement (studio/player; the client script Sprint reads it from ReplicatedStorage.DalbitPlayer.Config).
 -- On a touch screen an icon disc (EdgeDisc, Kit.Display.ButtonSize at the HUD scale) beside Roblox's jump button
 -- (PlayerGui.TouchGui's JumpButton) toggles sprint. The house prompt look (HousePrompts) reads PromptTapWord.

@@ -147,6 +147,9 @@ export type BuildNames = {
 		-- the rig's attribute: the lighting cue, and its value at build
 		Cue: string,
 		CueDefault: string,
+		-- the rig's client-only attribute ClubRig keeps while the camera is far from the rig: true while its frames are
+		-- stopped, false once they run again, unset until the first stop (Kit.ClientGate.ClubRig)
+		Dormant: string,
 		-- the rig's show venue (docs/detail-notes/show-control/venues.md section 2): the attribute naming its venue id (a
 		-- Kit.ShowVenues key) and the CollectionService tag every show rig carries; the club's VenueNames spells both the
 		-- same (Attr.Venue, Tag.Rig), which studio/club/tests/show/venues.luau checks
@@ -368,6 +371,7 @@ local BuildNames: BuildNames = table.freeze({
 		Model = "Rig",
 		Cue = "Cue",
 		CueDefault = "Music",
+		Dormant = "Dormant",
 		Venue = "ShowVenue",
 		Tag = "ShowRig",
 		Music = "Music",

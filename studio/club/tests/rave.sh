@@ -49,6 +49,7 @@ cp studio/build/PlaceNames.luau "$TMP/build/PlaceNames.luau"
 cp studio/build/BuildingFrame.luau "$TMP/build/BuildingFrame.luau"
 mkdir -p "$TMP/services/ReplicatedStorage/DalbitShared"
 cp studio/services/ReplicatedStorage/DalbitShared/Scope.luau "$TMP/services/ReplicatedStorage/DalbitShared/Scope.luau"
+cp studio/services/ReplicatedStorage/DalbitShared/ProximityGate.luau "$TMP/services/ReplicatedStorage/DalbitShared/ProximityGate.luau"
 for module in $SHARED; do
 	cp "studio/club/tests/$module.luau" "$TMP/club/tests/$module.luau"
 done

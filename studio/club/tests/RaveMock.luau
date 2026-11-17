@@ -69,6 +69,7 @@ local LaserVenueInput = require("../client/Show/Laser/LaserVenueInput")
 local RoomShow = require("../client/Show/RoomShow")
 local ShowTypes = require("../client/Show/ShowTypes")
 local Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
+local ProximityGate = require("../../services/ReplicatedStorage/DalbitShared/ProximityGate")
 
 local RaveMock = {}
 
@@ -385,6 +386,11 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		function methods.GetPlayers()
 			return {}
 		end
+		-- the rig's box (ClubRig's distance gate): a unit box at the origin; the world has no camera, so the gate has no
+		-- distance and the frames run
+		function methods.GetBoundingBox()
+			return cframe(v3(0, 0, 0)), v3(1, 1, 1)
+		end
 		local rs = new("ReplicatedStorage", "ReplicatedStorage", game)
 		local players = new("Players", "Players", game)
 		local lp = new("Player", "LocalPlayer", players)
@@ -576,6 +582,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		data[new("ModuleScript", "Kit", shared)].module = if opts.floorCap then atFloor(kit) else kit
 		data[new("ModuleScript", "Plan", shared)].module = Plan
 		data[new("ModuleScript", "Scope", shared)].module = Scope
+		data[new("ModuleScript", "ProximityGate", shared)].module = ProximityGate
 		-- the rig
 		local building = new("Folder", "Building", new("Folder", "Dalbit", ws))
 		local rig = new("Model", "Rig", new("Folder", "Eclipse", building))
