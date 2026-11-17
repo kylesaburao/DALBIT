@@ -46,7 +46,7 @@ other sections:
   <scratch>/sourcemap.json`, a one-shot, not a serve; without it the check shows false "Unknown require" lines and misses
   real ones the gate catches), `selene <file>` and `stylua --check <file>`. They must show no new diagnostic; a new file shows none.
 - **Runs and waits** (`docs/BUILDER.md` "Runs and waits"): short single-file checks run inline. A long run is its own Bash `run_in_background` job,
-  `<job> > <log> 2>&1; echo "DONE exit $?" >> <log>`, with its pid noted; wait on it with `mwait <log> <pid> <deadline>`
+  `<job> > <log> 2>&1; echo "DONE exit $?" >> <log>`, where `<log>` is `<scratchpad>/<your branch>/<name>.log`, never a file at the scratchpad top (2026-11-16: an implementer's `> scratchpad/cq.log` truncated two other runs' logs), with its pid noted; wait on it with `mwait <log> <pid> <deadline>`
   as its own background job (it ends on the DONE line, the pid's exit or the deadline). No `sleep`, no `until`, `while`
   or `pgrep` loops, no bare `tail -f`, and no call just to pass time or check on a run: ending your turn does not end
   your run, and the wait resumes you. Never edit code a running job will read while you need its result. Before you
