@@ -54,6 +54,22 @@ end"
 }
 
 #[test]
+fn an_argument_it_cant_follow_escapes_with_the_kit_tables_it_holds() {
+    let body = format!(
+        "{PROMPTS}
+local function set(list, who)
+\tlist[1].x = who
+end
+for _, n in {{ \"a\" }} do
+\tset({{ Kit.P.Deep }}, \"w\" .. n)
+end"
+    );
+    let kit = load("call-unfollowed-arg", &module(&body)).unwrap();
+    assert!(not_static(kit.value(&["P", "Deep", "x"])));
+    assert_eq!(kit.number(&["Other", "y"]).unwrap(), 2.0);
+}
+
+#[test]
 fn a_call_storing_a_followed_argument_marks_it() {
     let body = format!(
         "{PROMPTS}
