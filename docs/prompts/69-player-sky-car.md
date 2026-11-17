@@ -241,3 +241,6 @@ Round 13 (2026-11-14; the screens' differences from the accepted boards):
     in MOONLIGHT by a new playtest agent for item 72's acceptance (head and tail lamps and the bench swap, plate text,
     landing light, dark when parked empty and on the fleet, headlights lead a send-away) and one night capture of the lit
     plate and lamps (SkySync cue "Night") for the user. No writes, no save. This session only.
+76. **Item 72 accepted** (the user, 2026-11-16: "Accept (Recommended)", from the dir4 MOONLIGHT Play's night capture;
+    all six lamp checks PASS). A player's car parked empty keeps its plate lit, per item 72's "the plate is lit whenever
+    it's a player's car".
