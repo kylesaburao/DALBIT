@@ -11285,7 +11285,7 @@ Kit.Profile = {
 		Umbra = 100,
 		Chef = 10,
 		Perfect = 1, -- brief 74: one PERFECT meat piece, on its first bite (a grant id each, up to Perfect.Cap a meal)
-		Wrap = 5,    -- brief 74: the first time a player makes each classic wrap (the saved book gates it)
+		Wrap = 5, -- brief 74: the first time a player makes each classic wrap (the saved book gates it)
 	},
 	-- PERFECT (brief 74 item 3): the most PERFECT pieces one meal pays; the rule is MealMoon.perfectBite
 	Perfect = { Cap = 10 },
@@ -11346,7 +11346,8 @@ Kit.Profile = {
 	-- the counted stats a session adds to; skyGardenNights (server nights with a Sky Garden visit) is CLOUD WATCHER's,
 	-- not shown
 	Counters = { "meals", "perfectPieces", "burntPieces", "toasts", "refills", "traysCarried", "drinksMixed",
-		"guestsSeated", "tracksPlayed", "greatSets", "nightsOut", "skyGardenNights", "perfectDishes", "wrapsFound" },
+		"guestsSeated", "tracksPlayed", "greatSets", "nightsOut", "skyGardenNights", "perfectDishes",
+		"wrapsFound" },
 	-- the best-ever stats, which a merge keeps the highest of: toastTable, the most at one table in a toast (FULL TABLE)
 	Best = { "toastTable" },
 	-- the shop's emotes (6c, brief 25 item 3; studio/anim/out/Shop, uploaded by the user), played whole-body from the
@@ -16308,8 +16309,16 @@ do
 	-- each reaction's Kit.Npc.Anim key and its LEFT-HANDED one (the same key where the clip is not an arm's); Sounds
 	-- each reaction's Kit.Sound.Assets key (the eater's own client plays it, others hear it through BiteMoment)
 	E.React = {
-		ByKind = { Wrap = "Crunch", Leaf = "Crunch", Morsel = "Crunch", Spoonful = "Slurp", Piece = "Chew", Side = "Chew",
-			Glass = "Sip", Cup = "Sip" },
+		ByKind = {
+			Wrap = "Crunch",
+			Leaf = "Crunch",
+			Morsel = "Crunch",
+			Spoonful = "Slurp",
+			Piece = "Chew",
+			Side = "Chew",
+			Glass = "Sip",
+			Cup = "Sip",
+		},
 		Order = { "Grimace", "Huff", "Nod" },
 		Clips = {
 			Crunch = { Key = "CrispBite", Left = "CrispBite" },
@@ -16328,8 +16337,15 @@ do
 			NpcLaugh = { Key = "Laugh", Left = "Laugh" }, -- an existing clip
 		},
 		Sounds = {
-			Crunch = FS.Wrap, Chew = FS.Bite, Sip = FS.Sip, Slurp = FS.Sip, Huff = FS.Chaser, Blow = FS.Chaser,
-			Grimace = FS.Chaser, Nod = FS.Toast, NewWrap = FS.GlassDown,
+			Crunch = FS.Wrap,
+			Chew = FS.Bite,
+			Sip = FS.Sip,
+			Slurp = FS.Sip,
+			Huff = FS.Chaser,
+			Blow = FS.Chaser,
+			Grimace = FS.Chaser,
+			Nod = FS.Toast,
+			NewWrap = FS.GlassDown,
 		},
 	}
 	-- fullness (item 15; MealMoon.fullness, FullLook): a meal past Bites bites now and then plays a sigh or a pat while
@@ -16344,9 +16360,21 @@ do
 	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range); the tablet pages its rows every
 	-- PageSeconds. The card shows the table's totals; a player's own MOON shows on their tablet only (decision 23)
 	E.Summary = {
-		CardSeconds = 20, CardLift = 3, CardDistance = E.Word.Distance, PageSeconds = 4,
-		Words = { Dishes = "DISHES", Perfect = "PERFECT", Wraps = "WRAPS", NewMark = "NEW", Toasts = "TOASTS",
-			Bond = "TABLE BOND", Spills = "SPILLS", Moon = "MOON EARNED", Title = "MEAL SUMMARY" },
+		CardSeconds = 20,
+		CardLift = 3,
+		CardDistance = E.Word.Distance,
+		PageSeconds = 4,
+		Words = {
+			Dishes = "DISHES",
+			Perfect = "PERFECT",
+			Wraps = "WRAPS",
+			NewMark = "NEW",
+			Toasts = "TOASTS",
+			Bond = "TABLE BOND",
+			Spills = "SPILLS",
+			Moon = "MOON EARNED",
+			Title = "MEAL SUMMARY",
+		},
 	}
 	-- the hints (item 14; HintRules, HintClient), by Kit.Settings.Hints.Ids: Eat by input device (the gamepad's names
 	-- Kit.Food.Tools.Hotbar.Gamepad.Use, R2), the others one text
@@ -16368,38 +16396,169 @@ end
 Kit.Food.Wraps = {
 	BadgeId = 0, -- the Roblox badge SSAM MASTER, awarded with the 20th classic; 0 until the user creates it
 	Ingredients = {
-		Items = { Samgyeopsal = "PorkBelly", Moksal = "PorkNeck", Hangjeongsal = "PorkJowl", Chadolbaegi = "Brisket",
-			HanwooRibeye = "HanwooRibeye", HanwooGalbi = "HanwooGalbi", YangnyeomGalbi = "YangnyeomGalbi",
-			Bulgogi = "Bulgogi", MoonriseCut = "MoonriseCut" },
+		Items = {
+			Samgyeopsal = "PorkBelly",
+			Moksal = "PorkNeck",
+			Hangjeongsal = "PorkJowl",
+			Chadolbaegi = "Brisket",
+			HanwooRibeye = "HanwooRibeye",
+			HanwooGalbi = "HanwooGalbi",
+			YangnyeomGalbi = "YangnyeomGalbi",
+			Bulgogi = "Bulgogi",
+			MoonriseCut = "MoonriseCut",
+		},
 		Sides = { Garlic = "Garlic", Mushroom = "Mushroom", Kimchi = "GrilledKimchi" },
 		Banchan = { "Kimchi", "Spinach", "BeanSprouts", "BraisedPotato" },
 	},
 	Classics = {
-		{ id = "SamgyeopsalSsam", name = "SAMGYEOPSAL SSAM", meats = { "PorkBelly" }, sauce = "Ssamjang", extras = { "Garlic" } },
-		{ id = "KimchiSamgyeopsal", name = "KIMCHI SAMGYEOPSAL", meats = { "PorkBelly" }, sauce = "Ssamjang", extras = { "GrilledKimchi" } },
-		{ id = "SamgyeopsalGireumjang", name = "SAMGYEOPSAL GIREUMJANG", meats = { "PorkBelly" }, sauce = "Gireum", extras = { "BeanSprouts" } },
-		{ id = "ClassicTrio", name = "THE CLASSIC TRIO", meats = { "PorkBelly" }, sauce = "Ssamjang", extras = { "Garlic", "Kimchi" } },
-		{ id = "MoksalSsam", name = "MOKSAL SSAM", meats = { "PorkNeck" }, sauce = "Ssamjang", extras = { "Garlic", "Kimchi" } },
-		{ id = "MoksalGireumjang", name = "MOKSAL GIREUMJANG", meats = { "PorkNeck" }, sauce = "Gireum", extras = { "Mushroom" } },
-		{ id = "HangjeongsalSsam", name = "HANGJEONGSAL SSAM", meats = { "PorkJowl" }, sauce = "Gireum", extras = { "Mushroom" } },
-		{ id = "ChadolSsam", name = "CHADOL SSAM", meats = { "Brisket" }, sauce = "Gireum", extras = { "BeanSprouts" } },
-		{ id = "ChadolKimchi", name = "CHADOL KIMCHI", meats = { "Brisket" }, sauce = "Ssamjang", extras = { "Kimchi" } },
-		{ id = "HanwooRibeyeSsam", name = "HANWOO RIBEYE SSAM", meats = { "HanwooRibeye" }, sauce = "Gireum", extras = { "Garlic" } },
-		{ id = "RibeyeAndMushroom", name = "RIBEYE AND MUSHROOM", meats = { "HanwooRibeye" }, sauce = "Gireum", extras = { "Mushroom" } },
-		{ id = "SaengGalbiSsam", name = "SAENG GALBI SSAM", meats = { "HanwooGalbi" }, sauce = "Ssamjang", extras = { "Garlic" } },
-		{ id = "YangnyeomGalbiSsam", name = "YANGNYEOM GALBI SSAM", meats = { "YangnyeomGalbi" }, sauce = "None", extras = { "Kimchi" } },
+		{
+			id = "SamgyeopsalSsam",
+			name = "SAMGYEOPSAL SSAM",
+			meats = { "PorkBelly" },
+			sauce = "Ssamjang",
+			extras = { "Garlic" },
+		},
+		{
+			id = "KimchiSamgyeopsal",
+			name = "KIMCHI SAMGYEOPSAL",
+			meats = { "PorkBelly" },
+			sauce = "Ssamjang",
+			extras = { "GrilledKimchi" },
+		},
+		{
+			id = "SamgyeopsalGireumjang",
+			name = "SAMGYEOPSAL GIREUMJANG",
+			meats = { "PorkBelly" },
+			sauce = "Gireum",
+			extras = { "BeanSprouts" },
+		},
+		{
+			id = "ClassicTrio",
+			name = "THE CLASSIC TRIO",
+			meats = { "PorkBelly" },
+			sauce = "Ssamjang",
+			extras = { "Garlic", "Kimchi" },
+		},
+		{
+			id = "MoksalSsam",
+			name = "MOKSAL SSAM",
+			meats = { "PorkNeck" },
+			sauce = "Ssamjang",
+			extras = { "Garlic", "Kimchi" },
+		},
+		{
+			id = "MoksalGireumjang",
+			name = "MOKSAL GIREUMJANG",
+			meats = { "PorkNeck" },
+			sauce = "Gireum",
+			extras = { "Mushroom" },
+		},
+		{
+			id = "HangjeongsalSsam",
+			name = "HANGJEONGSAL SSAM",
+			meats = { "PorkJowl" },
+			sauce = "Gireum",
+			extras = { "Mushroom" },
+		},
+		{
+			id = "ChadolSsam",
+			name = "CHADOL SSAM",
+			meats = { "Brisket" },
+			sauce = "Gireum",
+			extras = { "BeanSprouts" },
+		},
+		{
+			id = "ChadolKimchi",
+			name = "CHADOL KIMCHI",
+			meats = { "Brisket" },
+			sauce = "Ssamjang",
+			extras = { "Kimchi" },
+		},
+		{
+			id = "HanwooRibeyeSsam",
+			name = "HANWOO RIBEYE SSAM",
+			meats = { "HanwooRibeye" },
+			sauce = "Gireum",
+			extras = { "Garlic" },
+		},
+		{
+			id = "RibeyeAndMushroom",
+			name = "RIBEYE AND MUSHROOM",
+			meats = { "HanwooRibeye" },
+			sauce = "Gireum",
+			extras = { "Mushroom" },
+		},
+		{
+			id = "SaengGalbiSsam",
+			name = "SAENG GALBI SSAM",
+			meats = { "HanwooGalbi" },
+			sauce = "Ssamjang",
+			extras = { "Garlic" },
+		},
+		{
+			id = "YangnyeomGalbiSsam",
+			name = "YANGNYEOM GALBI SSAM",
+			meats = { "YangnyeomGalbi" },
+			sauce = "None",
+			extras = { "Kimchi" },
+		},
 		{ id = "BulgogiSsam", name = "BULGOGI SSAM", meats = { "Bulgogi" }, sauce = "None", extras = { "Spinach" } },
-		{ id = "BulgogiAndSprouts", name = "BULGOGI AND SPROUTS", meats = { "Bulgogi" }, sauce = "None", extras = { "BeanSprouts" } },
-		{ id = "HangjeongsalManeul", name = "HANGJEONGSAL MANEUL", meats = { "PorkJowl" }, sauce = "Ssamjang", extras = { "Garlic" } },
-		{ id = "MoonriseSsam", name = "MOONRISE SSAM", meats = { "MoonriseCut" }, sauce = "None", extras = { "Garlic", "Mushroom" } },
-		{ id = "MoonlightSsam", name = "MOONLIGHT SSAM", meats = { "PorkBelly", "Brisket" }, sauce = "Ssamjang", extras = {} },
-		{ id = "NamulSsam", name = "NAMUL SSAM", meats = {}, sauce = "Ssamjang", extras = { "Spinach", "BeanSprouts", "BraisedPotato" } },
-		{ id = "MushroomSsam", name = "MUSHROOM SSAM", meats = {}, sauce = "Ssamjang", extras = { "Mushroom", "Garlic" } },
+		{
+			id = "BulgogiAndSprouts",
+			name = "BULGOGI AND SPROUTS",
+			meats = { "Bulgogi" },
+			sauce = "None",
+			extras = { "BeanSprouts" },
+		},
+		{
+			id = "HangjeongsalManeul",
+			name = "HANGJEONGSAL MANEUL",
+			meats = { "PorkJowl" },
+			sauce = "Ssamjang",
+			extras = { "Garlic" },
+		},
+		{
+			id = "MoonriseSsam",
+			name = "MOONRISE SSAM",
+			meats = { "MoonriseCut" },
+			sauce = "None",
+			extras = { "Garlic", "Mushroom" },
+		},
+		{
+			id = "MoonlightSsam",
+			name = "MOONLIGHT SSAM",
+			meats = { "PorkBelly", "Brisket" },
+			sauce = "Ssamjang",
+			extras = {},
+		},
+		{
+			id = "NamulSsam",
+			name = "NAMUL SSAM",
+			meats = {},
+			sauce = "Ssamjang",
+			extras = { "Spinach", "BeanSprouts", "BraisedPotato" },
+		},
+		{
+			id = "MushroomSsam",
+			name = "MUSHROOM SSAM",
+			meats = {},
+			sauce = "Ssamjang",
+			extras = { "Mushroom", "Garlic" },
+		},
 	},
 	Words = {
-		And = " AND ", Suffix = " WRAP", Separator = ", ",
-		Titles = { Garlic = "GRILLED GARLIC", Mushroom = "GRILLED MUSHROOM", GrilledKimchi = "GRILLED KIMCHI",
-			Kimchi = "KIMCHI", BeanSprouts = "BEAN SPROUTS", Spinach = "SPINACH", BraisedPotato = "BRAISED POTATO" },
+		And = " AND ",
+		Suffix = " WRAP",
+		Separator = ", ",
+		Titles = {
+			Garlic = "GRILLED GARLIC",
+			Mushroom = "GRILLED MUSHROOM",
+			GrilledKimchi = "GRILLED KIMCHI",
+			Kimchi = "KIMCHI",
+			BeanSprouts = "BEAN SPROUTS",
+			Spinach = "SPINACH",
+			BraisedPotato = "BRAISED POTATO",
+		},
 		Sauces = { Gireum = "SESAME OIL AND SALT", Ssamjang = "SSAMJANG" },
 	},
 }
