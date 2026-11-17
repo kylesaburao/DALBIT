@@ -10,11 +10,11 @@
 --   scheduled ride's passengers keep SkyCarHud's panel.
 --   Desktop and tablet-class: one Slot Pane in the lift HUD's slot (SkyCarPilotHudLayout.place, under the chat's box by
 --   SkyCarChatBox), the pilot's with the state word, SPEED, HEIGHT (the altitude over the street; the
---   clearance line, for example 4 M BELOW, in its row while a surface lies below within Screen.ClearanceReach) and the LOCK and EXIT pair (key caps L and SPACE, B on a
+--   clearance line, for example 4 M BELOW, on its own line under HEIGHT's row while a surface lies below within Screen.ClearanceReach) and the LOCK and EXIT pair (key caps L and SPACE, B on a
 --   gamepad, none for UP, DOWN or BOOST, item 54), the passenger's with the pilot's name, SPEED and HEIGHT (and its clearance line)
 --   only.
---   Touch phone (HudViewport.touch): the readout as a SkyCarReadoutPill top left (the state word, SPEED, HEIGHT and, after HEIGHT's
---   value while a surface lies below, the clearance line; a passenger has no state word), LOCK and EXIT top right as Panel Buttons in cells of Kit.SkyCar.Screen.PairWidth (joined
+--   Touch phone (HudViewport.touch): the readout as a SkyCarReadoutPill top left (the state word, SPEED, HEIGHT and, under HEIGHT
+--   while a surface lies below, the clearance line; a passenger has no state word), LOCK and EXIT top right as Panel Buttons in cells of Kit.SkyCar.Screen.PairWidth (joined
 --   to the column on a small phone), and the column of UP, DOWN and BOOST left of the right menu column (SkyCarPilotHudLayout.touch);
 --   a column button is held while a touch is down on it (SkyCarPilotState.press) and shows Lit while the readout says it is
 --   held. Roblox's jump button is hidden for the pilot by the seat's NoJump (SkyCarClient), which hides RUN with it.

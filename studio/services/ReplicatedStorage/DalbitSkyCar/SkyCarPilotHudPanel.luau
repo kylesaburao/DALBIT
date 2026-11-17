@@ -3,7 +3,8 @@
 -- states 1 to 12), a Fusion component composed only from the house components: one Slot Pane (HudPane, the lift slot's)
 -- with a header, a preview and a stack (SkyCarPilotHudLayout's anatomy):
 --   Pilot       header: the title at the left and the state word at the right, on one ListLineHeight row; preview: the
---               facts (SPEED and HEIGHT, a META label at the left and a VALUE at the right); stack: the pair row, LOCK
+--               facts (SPEED and HEIGHT, a META label at the left and a VALUE at the right, and while a clearance is
+--               found a line of its own, META at the left, RowGap under HEIGHT's row); stack: the pair row, LOCK
 --               and EXIT, two Half-width cells RowGap apart, each a Panel-wide Button (HudButton) with its key cap
 --   Passenger   header: the title and, TightGap under it, the pilot's name in its own case (META, cut to the width
 --               where it is longer); preview: the facts; no stack, no controls
@@ -13,12 +14,13 @@
 --       props.spec       SkyCarPilotHudLayout.Spec: the rows' heights and gaps
 --       props.scale      the HUD scale (a state); the Pane lays out at max(PanelMinScale, it)
 --       props.title, props.state, props.speed, props.height, props.clearance, props.pilot   the words (states): the
---                        title, the state word, the two readouts, the clearance line ("" hides it: it stands in HEIGHT's
---                        row, centred between the label and the value) and the pilot's name
+--                        title, the state word, the two readouts, the clearance line ("" hides it: it takes no room, and the
+--                        Pane is SkyCarPilotHudLayout.Size.flatH tall instead of sheetH) and the pilot's name
 --       props.labels     { speed: string, height: string } the facts' labels
 --       props.lock, props.exit   the controls (states of SkyCarPilotHudView.Control)
 --       props.onLock, props.onExit   a press; onExit also runs when EXIT looks Unavailable (item 53: the glue answers TOO HIGH)
 -- Kit values (Kit.Display, through props.spec): ListLineHeight, TightGap, LabelHeight, ValueRowHeight, RowGap, ButtonHeight.
+-- The Pane's top is fixed and its bottom moves with the line.
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarPilotHudPanel. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarPilotHudPanel.luau.
 local Fusion = require("../Packages/Fusion")
@@ -68,11 +70,17 @@ local NAME = table.freeze({
 	Header = "Header",
 	Facts = "Facts",
 	Fact = "Fact",
+	Note = "Note",
 	Pair = "Pair",
 	Half = "Half",
 	Activated = "Activated",
 })
 local LEFT, RIGHT = Vector2.new(0, 0.5), Vector2.new(1, 0.5)
+
+-- whether the clearance line has words (a state)
+local function shown(use: Fusion.Use, props: Props): boolean
+	return #use(props.clearance) > 0
+end
 
 -- a clear frame
 local function clear(scope: Scope, name: string, props: { [any]: any }): Frame
@@ -128,31 +136,27 @@ local function header(scope: Scope, props: Props): Frame
 end
 
 -- one fact: a META label at the left, a VALUE at the right edge
-local function fact(
-	scope: Scope,
-	props: Props,
-	label: string,
-	value: UsedAs<string>,
-	order: number,
-	note: UsedAs<string>?
-): Frame
+local function fact(scope: Scope, props: Props, label: string, value: UsedAs<string>, order: number): Frame
 	local left = ended(scope, text(scope, Tier.Meta, label), false)
 	local right = ended(scope, text(scope, Tier.Value, value, Align.Right), true)
 	local parts: { Instance } = { left, right }
-	if note ~= nil then
-		local middle = text(scope, Tier.Meta, note)
-		scope:Hydrate(middle)({
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Visible = scope:Computed(function(use): boolean
-				return #use(note) > 0
-			end),
-		})
-		table.insert(parts, middle)
-	end
 	return clear(scope, NAME.Fact, {
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, props.spec.base.ValueRowHeight),
+		[Children] = parts,
+	})
+end
+
+-- the clearance line: its own row under HEIGHT's, shown only while it has words (a hidden row takes no room)
+local function note(scope: Scope, props: Props, order: number): Frame
+	local line = ended(scope, text(scope, Tier.Meta, props.clearance), false)
+	local parts: { Instance } = { line }
+	return clear(scope, NAME.Note, {
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, props.spec.LabelHeight),
+		Visible = scope:Computed(function(use): boolean
+			return shown(use, props)
+		end),
 		[Children] = parts,
 	})
 end
@@ -166,10 +170,14 @@ local function facts(scope: Scope, props: Props): Frame
 			Padding = UDim.new(0, sp.RowGap),
 		}),
 		fact(scope, props, props.labels.speed, props.speed, 1),
-		fact(scope, props, props.labels.height, props.height, 2, props.clearance),
+		fact(scope, props, props.labels.height, props.height, 2),
+		note(scope, props, 3),
 	}
 	return clear(scope, NAME.Facts, {
-		Size = UDim2.new(1, 0, 0, 2 * sp.ValueRowHeight + sp.RowGap),
+		Size = scope:Computed(function(use): UDim2
+			local words = if shown(use, props) then SkyCarPilotHudLayout.noteHeight(props.spec) else 0
+			return UDim2.new(1, 0, 0, 2 * sp.ValueRowHeight + sp.RowGap + words)
+		end),
 		[Children] = parts,
 	})
 end
@@ -219,7 +227,9 @@ local function Panel(scope: Scope, props: Props): Frame
 	return HudPane.Pane(scope, {
 		layout = HudNames.PaneLayout.Slot,
 		width = props.size.sheetW,
-		height = props.size.sheetH,
+		height = scope:Computed(function(use): number
+			return if shown(use, props) then props.size.sheetH else props.size.flatH
+		end),
 		scale = props.scale,
 		header = header(scope, props),
 		preview = facts(scope, props),
