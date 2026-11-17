@@ -65,6 +65,9 @@ local function modelOf(key: string): Model?
 	if not tried[key] then
 		tried[key] = true
 		local item = MenuData.find(MenuData.items, key)
+		if item == nil then
+			warn("OrderRowClient: the published item " .. key .. " is no menu item; its icon shows no model")
+		end
 		templates[key] = if item ~= nil then buildModel(item) else nil
 	end
 	return templates[key]
@@ -139,7 +142,7 @@ local function ensureView(model: Instance, tablet: Tablet)
 	end
 	local part = model:FindFirstChild(FoodModels.PART.Screen)
 	if part == nil or not part:IsA("BasePart") then
-		return -- not streamed in yet: the next near check or ChildAdded tries again
+		return -- not streamed in yet: the next near check tries again
 	end
 	local view: View = OrderRowView.new({
 		Kit = Kit,
@@ -187,8 +190,7 @@ end
 
 local function checkAll()
 	local character = player.Character
-	local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
-	local at: Vector3? = if root ~= nil and root:IsA("BasePart") then root.Position else nil
+	local at: Vector3? = if character ~= nil then character:GetPivot().Position else nil
 	for model, tablet in tablets do
 		check(model, tablet, at)
 	end

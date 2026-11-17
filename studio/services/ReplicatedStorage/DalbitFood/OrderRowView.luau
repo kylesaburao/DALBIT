@@ -148,6 +148,7 @@ function OrderRowView.new(deps: Deps): View
 				table.insert(live, e)
 			end
 		end
+		entries = live -- a landed entry past its fade stays dropped, so step rebuilds once for it
 		local row = OrderRowRules.row(live, R.MaxIcons)
 		local keep: { [string]: boolean } = {}
 		table.clear(order)
