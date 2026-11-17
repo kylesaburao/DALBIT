@@ -196,7 +196,10 @@ A meshed held food shows its bite stage instead of being scaled. Parts items kee
   MeshParts.
 - Held setFill (`:149-161`) unwelds only `Liquid` and the first `Foam`. It is to run after restage and to unweld and
   reweld every direct child that carries RelCF, since a stage may have several riders. No setFill caller caches the
-  Liquid instance: all of them look it up by name on each call.
+  Liquid instance: all of them look it up by name on each call. The loop also covers parts copies: their Liquid,
+  Foam and FoamCrown already carry RelCF (`FoodModelKit.liquid`, `:315-329`), and setFill moves only parts that carry
+  RelCF. Quality's condition: offline tests for a parts copy at setFill, and for a meshed copy's scale staying the same
+  across its b stages.
 - The fit to `Kit.Food.Eat.Morsel` and HeldScale scale a meshed copy once at build, from its full stage's box, not the
   box of every stage together. Nothing refits at a stage change, since bitten stages are sculpted smaller on purpose.
   Held morsels are one item per source food (`morsel_<food>`).
