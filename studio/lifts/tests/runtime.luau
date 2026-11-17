@@ -739,7 +739,7 @@ local clientFolder = { WaitForChild = function(_, name)
 	return methods.WaitForChild(rs.DalbitLifts, name)
 end, FindFirstChild = function(_, name)
 	return methods.FindFirstChild(rs.DalbitLifts, name)
-end }
+end, ChildAdded = signal() }
 local clientLoaded = {}
 -- the client's Workspace: the shared clock, and DescendantAdded fired by a check as instances stream in
 local descendantAdded = signal()
@@ -796,6 +796,31 @@ for _, panel in getTagged(L.CallTag) do
 	table.insert(panelPrompts, prompt)
 end
 check(#panelPrompts > 0, "client: the call panels carry CallTag")
+-- the mock's instances have no attribute signals: a car state, the Halls and the player get AttributeChanged (the player
+-- also one a name, GetAttributeChangedSignal), fired by SetAttribute as the engine does; Cars gets ChildAdded
+local attributeSignals = {}
+local function attributeSignal(o, name)
+	attributeSignals[o] = attributeSignals[o] or {}
+	attributeSignals[o][name] = attributeSignals[o][name] or signal()
+	return attributeSignals[o][name]
+end
+for _, o in methods.GetChildren(cars) do
+	o.__props.AttributeChanged = signal()
+end
+hallsConfig.__props.AttributeChanged = signal()
+player.__props.AttributeChanged = signal()
+cars.__props.ChildAdded = signal()
+methods.GetAttributeChangedSignal = function(o, name) return attributeSignal(o, name) end
+local setAttribute = methods.SetAttribute
+methods.SetAttribute = function(o, k, v)
+	local changed = o.__attr[k] ~= v
+	setAttribute(o, k, v)
+	if changed then
+		local any = rawget(o, "__props").AttributeChanged
+		if any ~= nil then any.fire(k) end
+		if attributeSignals[o] ~= nil and attributeSignals[o][k] ~= nil then attributeSignals[o][k].fire() end
+	end
+end
 local client = assert(loadstring(srcs.LiftClient, "LiftClient"))
 setfenv(client, setmetatable({ script = { Parent = clientFolder }, game = clientGame,
 	Instance = { new = clientNew }, require = clientReq, workspace = clientWorkspace }, { __index = env }))
