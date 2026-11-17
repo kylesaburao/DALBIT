@@ -150,7 +150,7 @@ LaserField.layout = LaserFieldLayout.layout
 function LaserField.clear(layout: Layout)
 	for _, beams in layout.beams do
 		for _, b in beams do
-			b.lit, b.hit = false, false
+			b.lit, b.hit, b.level = false, false, nil
 		end
 	end
 end

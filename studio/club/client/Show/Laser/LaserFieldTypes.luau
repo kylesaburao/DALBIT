@@ -15,7 +15,9 @@ type Point = RigTypes.Point
 -- an emitter's aim window in the plan frame (LaserAimWorld's Span): the world yaw at its pan's middle, the pan either
 -- side, and its lowest and highest elevation, radians
 export type Window = { centre: number, pan: number, low: number, high: number }
-export type Beam = { x: number, y: number, z: number, lit: boolean, hit: boolean }
+-- level: brief 76's per-beam intensity (calm fades, Starfield's soft flicker), 0..1, nil reads as 1; a shape sets it
+-- after its put, which clears it
+export type Beam = { x: number, y: number, z: number, lit: boolean, hit: boolean, level: number? }
 export type Frame = {
 	bar: number,
 	length: number,
