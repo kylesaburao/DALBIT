@@ -2022,20 +2022,20 @@ Kit.Atmosphere.Interiors = {
 		-- (Kit.Display.Led, 1.5) keeps it bright inside
 		LiftHall = { AmbientScale = 0.25, Exposure = 0 },
 		-- Hanmadang (brief 65, the user: "an enclosed dark stadium fit for a rave"; answer 2, "Yes, a stadium
-		-- zone"): dark and clear of haze inside by day and night, so the rig's light carries the room; 0.4 of the
-		-- ambient with no exposure drop and half the sky's diffuse light (brief 65 items 7-8: "A bit lighter", then
-		-- "Raise the lighting in the stadium again"), so the seats, aisles and floor read at night. AmbientScale and
-		-- Exposure work as LiftHall's (the street's exposure is the
-		-- lower floor's, Client.LowerExposure). Scale: the Atmosphere's Density (the haze drawn by distance through walls,
-		-- the pale veil across the bowl) and Haze (its milkiness); Lighting's EnvironmentDiffuseScale and
-		-- EnvironmentSpecularScale (the sky's light and its reflection on the bowl's metal, which no roof stops).
-		-- Its Shape is set below, from Shapes
+		-- zone"): dark and clear of haze inside by day and night, so the rig's light carries the room, with the
+		-- seats, aisles and floor still readable at night (brief 65 items 7-8: "A bit lighter", then "Raise the
+		-- lighting in the stadium again"; brief 77, the user: "Also increase the brightness in Hanmadang stadium by
+		-- a bit", answer "A bit: 0.55 and 0.65"). AmbientScale and Exposure work as LiftHall's (the street's
+		-- exposure is the lower floor's, Client.LowerExposure), with no exposure drop. Scale: the Atmosphere's
+		-- Density (the haze drawn by distance through walls, the pale veil across the bowl) and Haze (its
+		-- milkiness); Lighting's EnvironmentDiffuseScale and EnvironmentSpecularScale (the sky's light and its
+		-- reflection on the bowl's metal, which no roof stops). Its Shape is set below, from Shapes
 		Stadium = {
-			AmbientScale = 0.4,
+			AmbientScale = 0.55,
 			Exposure = 0,
 			Scale = {
 				Atmosphere = { Density = 0.1, Haze = 0 },
-				Lighting = { EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 0.25 },
+				Lighting = { EnvironmentDiffuseScale = 0.65, EnvironmentSpecularScale = 0.25 },
 			},
 		},
 	},
