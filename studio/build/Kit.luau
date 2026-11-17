@@ -14272,10 +14272,34 @@ Kit.Food = {
 			-- grill sides (item 43): "kimchi and garlic in about 15 s" with no flip; "mushrooms flip like meat". All burn
 			-- if left, the same 20 s past done as the meat. A side takes Slots grate slots, twice a bite (brief 73: "Sides
 			-- take 2 places"); a class without Slots (the meats) takes one
-			Kimchi = { Kind = "side", Slots = 2, Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
-			Garlic = { Kind = "side", Slots = 2, Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			Kimchi = {
+				Kind = "side",
+				Slots = 2,
+				Fatty = false,
+				Flip = false,
+				BrowningAt = 5,
+				DoneAt = 15,
+				DoneWindow = 10,
+			},
+			Garlic = {
+				Kind = "side",
+				Slots = 2,
+				Fatty = false,
+				Flip = false,
+				BrowningAt = 5,
+				DoneAt = 15,
+				DoneWindow = 10,
+			},
 			-- king oyster mushroom slices: a side's 15 s, but on each side, as meat
-			Mushroom = { Kind = "side", Slots = 2, Fatty = false, Flip = true, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			Mushroom = {
+				Kind = "side",
+				Slots = 2,
+				Fatty = false,
+				Flip = true,
+				BrowningAt = 5,
+				DoneAt = 15,
+				DoneWindow = 10,
+			},
 		},
 		CharDelay = 10, -- seconds from the end of the done window to burnt: DoneWindow + CharDelay is item 43's 20 s
 		BurntDeepen = 20, -- seconds a burnt side keeps darkening to full char (it is burnt from the start of this)

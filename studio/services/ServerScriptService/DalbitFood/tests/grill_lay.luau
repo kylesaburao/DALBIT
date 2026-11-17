@@ -250,6 +250,154 @@ test("a grate with no room left has no place", function()
 	error("a Small pan never filled")
 end)
 
+-- ---------------------------------------------------------------- churn: the runtime's sequence of acts
+-- strips go on, are cut into their bites where they lie, bites are taken one by one, sides go on and come off, in a
+-- seeded random order, on the real Grill record at Kit's numbers: no two pieces ever overlap, and a piece goes on only
+-- where GrillLay found it a place
+local Grill = require("../../../ReplicatedStorage/DalbitFood/Grill")
+
+local function rngOf(seed: number)
+	local state = seed % 2147483647
+	if state <= 0 then
+		state += 2147483646
+	end
+	return function(n: number): number
+		state = (state * 48271) % 2147483647
+		return 1 + state % n
+	end
+end
+
+local function rects(g: any, cuts: { [string]: GrillLay.Cut }, classCut: { [string]: string }): { GrillLay.Rect }
+	local out = {}
+	for _, p in g.pieces do
+		table.insert(out, GrillLay.rectOf(p.pos, p.len, cuts[classCut[p.cls]]))
+	end
+	return out
+end
+
+local function churn(grate: { name: string, size: string, shape: GrillLay.Shape }, seed: number): (number, number)
+	local pick = rngOf(seed)
+	local g = Grill.new(grate.size, G)
+	local classCut = { Thick = "thick", Thin = "thin", Garlic = T.CutKind.Garlic }
+	local placed, refused = 0, 0
+	local function freeFor(cls: string, len: number): GrillLay.Pos?
+		return GrillLay.free(grate.shape, len, CUTS[classCut[cls]], rects(g, CUTS, classCut), GAP, CELL)
+	end
+	for step = 1, 400 do
+		local act = pick(5)
+		if act <= 2 then
+			-- a strip, or a side, goes on where there is a place
+			local cls = if act == 1 then "Thick" else "Garlic"
+			local slots = if act == 1 then P else G.Classes.Garlic.Slots
+			if Grill.fits(g, slots) then
+				local at = freeFor(cls, 1)
+				if at == nil then
+					refused += 1
+				else
+					if act == 1 then
+						Grill.placeStrip(g, "x", cls, step, nil, at, { x = 1, z = 0, length = CUTS.thick.L })
+					else
+						Grill.place(g, "x", cls, step, nil, at)
+					end
+					placed += 1
+				end
+			end
+		elseif act == 3 then
+			-- a strip is cut where it lies, in parts of a share each
+			for _, piece in g.pieces do
+				if piece.strip ~= 0 and piece.len > 1 / P + 1e-9 then
+					Grill.cut(g, piece.id, 1 / P / piece.len, step)
+					break
+				end
+			end
+		else
+			-- a part is taken off
+			if #g.pieces > 0 then
+				local piece = g.pieces[pick(#g.pieces)]
+				if piece.len < 1 or piece.slots <= 1 or act == 5 then
+					Grill.take(g, piece.id, step)
+				end
+			end
+		end
+		local laid = rects(g, CUTS, classCut)
+		for i = 1, #laid do
+			for j = i + 1, #laid do
+				if GrillLay.overlap(laid[i], laid[j], 0) then
+					error(string.format("%s, seed %d, step %d: pieces %d and %d overlap", grate.name, seed, step, i, j))
+				end
+			end
+		end
+	end
+	return placed, refused
+end
+
+for _, grate in GRATES do
+	test(grate.name .. ": strips cut in place, bites taken one by one and sides coming and going never overlap", function()
+		local placed, refused = 0, 0
+		for seed = 1, 20 do
+			local p, r = churn(grate, seed)
+			placed += p
+			refused += r
+		end
+		print(string.format("      placed %d, no place found %d", placed, refused))
+		truthy(placed > 0, "pieces were placed")
+	end)
+end
+
+-- ---------------------------------------------------------------- NPC diners with every piece at a point
+test("NPC diners lay strips on free places of a Large pan, flare-ups reach them, and the grill fills and clears", function()
+	local cfg = table.clone(G)
+	cfg.NpcDistractChance = 0 -- attentive diners
+	local large = GRATES[2]
+	local g = Grill.new(large.size, cfg)
+	local classCut = { Thick = "thick", Thin = "thin" }
+	local state = 11
+	local rng = {}
+	function rng:NextNumber(lo: number?, hi: number?): number
+		state = (state * 48271) % 2147483647
+		local a, b = lo or 0, hi or 1
+		return a + (b - a) * (state / 2147483647)
+	end
+	local strips = 3 * (G.Capacity.Large // P)
+	local placed, taken, fullest, flares, boosted = 0, 0, 0, 0, 0
+	for t = 0, 3000 do
+		if placed < strips and Grill.fits(g, P) then
+			local at = GrillLay.free(large.shape, 1, CUTS.thick, rects(g, CUTS, classCut), GAP, CELL)
+			if at ~= nil then
+				Grill.placeStrip(g, "x", "Thick", t, nil, at, { x = 1, z = 0, length = CUTS.thick.L })
+				placed += 1
+			end
+		end
+		fullest = math.max(fullest, Grill.used(g))
+		for _, e in Grill.step(g, t, rng) do
+			if e.kind == Grill.EVENT.FlareStart then
+				flares += 1
+			end
+		end
+		for _, piece in g.pieces do
+			if piece.boost ~= nil then
+				boosted += 1
+			end
+		end
+		for _, a in Grill.npcStep(g, t, rng, cfg) do
+			if a.kind == Grill.ACTION.Cut then
+				Grill.cut(g, a.id, a.at or G.Strip.NpcCutAt, t)
+			elseif a.kind == Grill.ACTION.Flip then
+				Grill.flip(g, a.id, t)
+			elseif a.kind == Grill.ACTION.Take then
+				Grill.take(g, a.id, t)
+				taken += 1
+			end
+		end
+	end
+	eq(placed, strips, "every strip found a place")
+	eq(fullest, G.Capacity.Large, "the grill filled")
+	truthy(flares > 0, "flare-ups started")
+	truthy(boosted > 0, "a flare-up reached pieces lying at their points")
+	eq(#g.pieces, 0, "the grill cleared")
+	eq(taken, strips * P, "every bite was taken")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
