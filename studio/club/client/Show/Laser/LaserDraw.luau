@@ -1,8 +1,8 @@
 --!strict
 -- LaserDraw: what the laser engine's venue record and per-track plan (LaserPlan) and its per-frame evaluation
 -- (LaserFrame) share (brief 51 items 58, 79 and 92): the venue's record, a shape's key by its level, the one dispatch
--- from a level to the module that draws it, the one test a drawn beam takes before it lights, and the renderer's
--- contract (Out, BeamOut).
+-- to the module that draws a shape (by the shape first, brief 76's coordinated shapes; else by its level), the one test
+-- a drawn beam takes before it lights, and the renderer's contract (Out, BeamOut).
 --
 -- The engine selects nothing (item 92): a layer's members are the lasers the layout assigns to its level (LaserPlan),
 -- and a drawn beam lights only when its target is inside its emitter's aim span (LaserAimWorld.solve, no clamp). No ray
@@ -20,27 +20,39 @@
 --   BeamOut.layer  -- the layer that lit the beam: Layers.Hero (the hero, or the only layer), Layers.Accent (a drop's
 --                  -- accent), Layers.None when unlit
 --   Out.hero, Out.accent -- the layers' shape names
+--   BeamOut.flare  -- brief 76 item 9: 0 to 1, how far into a downbeat hit's flare the beam is (brighter by
+--                  -- Kit.LaserEngine.Flare.Bright and thicker by its WidthScale at 1); nil reads as 0, no flare
+--   BeamOut.level  -- brief 76 items 9 and 15: 0 to 1, the beam's own intensity on top of bright (a calm fade, a starfield
+--                  -- flicker); nil reads as 1, full
 --
 -- API:
 --   LaserDraw.Layers                                 { None, Hero, Accent }: BeamOut.layer's values
 --   LaserDraw.key(level, shape) -> string           a shape's key at a level (the venue sweep is the sweep at the venue
 --                                                   level, item 39)
 --   LaserDraw.draw(level, shape, layout, frame, members, oneBeam?) -> boolean
---     the level's module draws the shape into the layout (LaserFanMoves, LaserGroupShapes, LaserVenueShapes); false when
---     that level doesn't draw it or the names aren't a level and a shape; with oneBeam each member lights its fan's
+--     the shape's own module draws it when it has one (LaserChaseShapes, LaserSnapShapes: BY_SHAPE below), else the
+--     level's module (LaserFanMoves, LaserGroupShapes, LaserVenueShapes); false when neither draws it or the names aren't
+--     a level and a shape; with oneBeam each member lights its fan's
 --     middle beam alone (LaserField.fanBeams under layout.oneBeam, set for the call only); the frame's hold step goes
 --     to layout.shift for the call, so put slides an edge-held beam by it (brief 55 item 31)
 --   LaserDraw.levelOf(shape) -> string?             the level a shape (by its text) plays at; nil for no shape
+--   LaserDraw.drawsByShape(shape) -> boolean        whether a shape (by its text) has its own module in the dispatch
+--   LaserDraw.isReady(shape) -> boolean             whether a shape is drawn in full: every level-dispatched shape, and
+--                                                   each shape-dispatched one its module lists in Ready; a venue's record
+--                                                   holds only ready shapes' members (LaserPlanRig)
 --   LaserDraw.aim(rig, i, beam) -> (ok, dx, dy, dz)  the unit world direction from emitter i's lens to the beam's
 --                                                   target, and whether the beam may light (inside its span)
 -- Pure: no Roblox API, no Kit, no random source. Allocation: none. State: none.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserDraw. Mirror of
 -- studio/club/client/Show/Laser/LaserDraw.luau. Test: studio/club/tests/show/laser_engine.luau.
 local LaserAimWorld = require("./LaserAimWorld")
+local LaserChaseShapes = require("./LaserChaseShapes")
 local LaserFanMoves = require("./LaserFanMoves")
 local LaserField = require("./LaserField")
+local LaserFire = require("./LaserFire")
 local LaserGroupShapes = require("./LaserGroupShapes")
 local LaserNames = require("./LaserNames")
+local LaserSnapShapes = require("./LaserSnapShapes")
 local LaserVenueShapes = require("./LaserVenueShapes")
 local RigTypes = require("../../RigTypes")
 local SectionMap = require("./SectionMap")
@@ -136,6 +148,10 @@ export type Step = {
 	sweepEpoch: number?,
 	-- the stretch's shape at each level, for a force that names none
 	atLevel: { [string]: Layer },
+	-- brief 76 items 1 and 14: how its lasers move together (nil: together, LaserSync)
+	sync: LaserNames.Sync?,
+	-- brief 76 item 2: its firing record (LaserFire.isOn; nil: steady, every drawn beam lit throughout)
+	fire: LaserFire.Fire?,
 }
 -- REDUCE MOTION's stretch (item 52): one still layer, its colour fading in from the last stretch's over ReduceFadeBeats;
 -- epoch its Out.epoch
@@ -155,6 +171,10 @@ export type BeamOut = {
 	dx: number,
 	dy: number,
 	dz: number,
+	-- brief 76 item 9 (the header's contract): the flare's share, nil reading as 0
+	flare: number?,
+	-- brief 76 items 9 and 15 (the header's contract): the beam's own intensity, nil reading as 1
+	level: number?,
 }
 -- the evaluated frame, the same tables every frame: beams[i][k] emitter i's beam k (the rig's emitters' order), the lit
 -- count, the shapes' epoch (the header's contract), the stretch's phase and shapes, and a REDUCE MOTION fade (blend from
@@ -224,6 +244,23 @@ DRAW[LEVEL.Fan] = LaserFanMoves.evaluate
 DRAW[LEVEL.Group] = LaserGroupShapes.evaluate
 DRAW[LEVEL.Venue] = LaserVenueShapes.evaluate
 table.freeze(DRAW)
+-- the shapes drawn by their own module (brief 76's coordinated shapes), before the dispatch by level; and which of
+-- them each module draws in full
+type ShapeModule = { Shapes: { Shape }, Ready: { [Shape]: true }, evaluate: Draw }
+local SHAPE_MODULES: { ShapeModule } = { LaserChaseShapes, LaserSnapShapes }
+local BY_SHAPE: { [string]: Draw } = {}
+local READY: { [string]: boolean } = {}
+for _, module in SHAPE_MODULES do
+	for _, shape in module.Shapes do
+		BY_SHAPE[shape] = module.evaluate
+		READY[shape] = false
+	end
+	for shape in module.Ready do
+		READY[shape] = true
+	end
+end
+table.freeze(BY_SHAPE)
+table.freeze(READY)
 
 local LaserDraw = {}
 
@@ -241,7 +278,8 @@ function LaserDraw.draw(
 	members: { number }?,
 	oneBeam: boolean?
 ): boolean
-	local draw, typed = DRAW[level], SHAPE_OF[shape]
+	local byShape, typed = BY_SHAPE[shape], SHAPE_OF[shape]
+	local draw = if byShape ~= nil then byShape else DRAW[level]
 	if draw == nil or typed == nil then
 		return false
 	end
@@ -255,6 +293,15 @@ end
 function LaserDraw.levelOf(shape: string): string?
 	local typed = SHAPE_OF[shape]
 	return if typed ~= nil then LaserNames.LevelOf[typed :: Shape] else nil
+end
+
+function LaserDraw.drawsByShape(shape: string): boolean
+	return BY_SHAPE[shape] ~= nil
+end
+
+function LaserDraw.isReady(shape: string): boolean
+	local ready = READY[shape]
+	return if ready ~= nil then ready else SHAPE_OF[shape] ~= nil
 end
 
 function LaserDraw.aim(rig: Rig, i: number, beam: LaserField.Beam): (boolean, number, number, number)

@@ -24,10 +24,11 @@
 -- distance round the ellipse, or where the ellipse crosses the front half's edge), the stationary points the roots of a
 -- trigonometric polynomial (below).
 --
--- High: the exact maximum, over every shape on the menu (LaserNames.LevelOf and the venue sweep: every live laser is a
--- member of every shape, LaserPlan), every meeting point (LaserField.meetPoint's hops at the layout's meetZ) and every
--- moment of a shape, of the elevation from a lens to a lit beam's target as the engine writes it (LaserDraw.draw: the
--- facing rule, LaserHeadroom's fit, mirrored pairs; a pair is always drawn together, as LaserPlan's units keep it). For
+-- High: the exact maximum, over every ready shape on the menu (LaserNames.LevelOf less the shapes LaserDraw.isReady
+-- refuses, and the venue sweep: every live laser is a member of every shape, LaserPlan), every meeting point
+-- (LaserField.meetPoint's hops at the layout's meetZ) and every moment of a shape, of the elevation from a lens to a
+-- lit beam's target as the engine writes it (LaserDraw.draw: the facing rule, LaserHeadroom's fit, mirrored pairs; a
+-- pair is always drawn together, as LaserPlan's units keep it). For
 -- each shape the moments where the elevation can peak are worked out from its field, then the engine draws exactly those
 -- moments and the lit beams are measured; no moment is sampled. The fit moves only a target's height, and on today's rig
 -- the one bound it applies to a lens under the ring rig is the cap at the rig's underside (rigLow): every windowed
@@ -599,7 +600,7 @@ local function bounded(st: State, method: string, key: string)
 	end
 end
 
--- every shape on the menu at its level: LaserNames.LevelOf and the venue sweep
+-- every ready shape on the menu at its level (LaserDraw.isReady: a shape a venue's record holds) and the venue sweep
 type Entry = { level: string, shape: string }
 local function menuEntry(level: string, shape: string): Entry
 	return { level = level, shape = shape }
@@ -607,7 +608,9 @@ end
 local function menu(): { Entry }
 	local out: { Entry } = {}
 	for shape, level in LaserNames.LevelOf do
-		table.insert(out, menuEntry(level, shape))
+		if LaserDraw.isReady(shape) then
+			table.insert(out, menuEntry(level, shape))
+		end
 	end
 	table.insert(out, menuEntry(LEVEL.Venue, SHAPE.Sweep))
 	table.sort(out, function(a: Entry, b: Entry): boolean
