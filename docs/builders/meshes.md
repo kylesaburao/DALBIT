@@ -34,8 +34,14 @@ contract `docs/detail-notes/72/mesh-contract.md`).
 exists only for what stays on the table; each menu item is modelled as served; the stew pot is wired to its 8
 spoonfuls (9 stages), bubbles and steam unchanged; a meshed item shows its mesh at every distance and the parts keep
 the 50-stud switch; the empty-setting props are in, swapped at run time on clients; the champagne coupes and
-tabletStand are out; a cut bite is a quarter strip long (brief 73). With the user: NPC stages (Q1), drink vessels (Q3),
-a pilot upload (Q8).
+tabletStand are out; a cut bite is a quarter strip long (brief 73). The props swap needs no studio/build change: a
+client finds the Edit-time props by their existing names (a Build change only if truly unavoidable, then at the next
+MOONLIGHT turn). DalbitWork's staff trays (WorkGear, WorkPropsParts; no builder) take the same tray mesh through the
+same switch. Held morsels are one item per source food; the review sheet lists the upload count. User (items 17-19):
+NPC food empties (npc-clock steps levels through food's API); a vessel per drink (survey section 8); sheet first, no
+pilot.
+
+The runtime switch lands on main only after its Play check in TestPlace5 has passed (BUILDER.md, 24de23b85).
 
 **Open items:** design, pipeline extension, modelling batches, review sheet, uploads, runtime switch, Play check
 (brief 72 items 12 to 16).

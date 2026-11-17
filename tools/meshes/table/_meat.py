@@ -1,0 +1,731 @@
+"""The raw meat cuts as meshes (brief 72 item 2; the meshes builder's ruling of 2026-11-16 on the tint split).
+
+A cut is the parts version's piece (FoodMeat.meat): Kit.Food.Models.Cuts[cut] sizes, the wave, the curled ends, the
+ragged outline and, on the thick cut, the fat cap along one long side (plan +y, Roblox -Z, as FoodMeat lays it). Each
+stage of a piece is seven meshes:
+
+- per side (1 the down side, Kit SideDown; 2 the up side, SideUp) a `tone` mesh (the lean) and a `fat` mesh (the fat
+  cap, seams, streaks and flecks) that partition that side's surface exactly (one constrained triangulation, its faces
+  split by region: no stacked or coplanar surfaces). Their colour maps are near-neutral detail with a mean near white,
+  so the runtime's SurfaceAppearance.Color from FoodTone.part (role "tone" or "fat") gives today's ramp colour;
+- per side a `sear` overlay (grill marks and browning in the colour map's alpha), standing off the surface as far as
+  the parts' sear marks' top face (Sear.T x (Proud + 1/2)), faded in by the runtime's transparency (FoodTone "sear");
+- the `solid` cut face: the wall between the two crusts (each SideT deep, part of its side's tone and fat meshes), in
+  the cut's real lean and fat colours, banded as the parts' interior bands.
+
+Pieces: the whole strip as laid or grilled (STRIP_STAGE) and the piece a diner holds, one stage per bite left
+(HELD_STAGE: with k of Bites.Default bites left, (Bites.Default - k)/Bites.Default of its area is gone in a toothed
+arc; at none left it vanishes). A thin slice is held whole, so its held full stage is the strip's own meshes (one upload);
+a thick strip is held as a quarter of its length (brief 73's cut bite).
+
+Every size is read from the values the spec dump carries (Kit.Food.Models, Kit.Food.Eat): see `values(ctx)`. The
+modelling choices below (marbling styles, mesh densities) are this module's own and named where they are set.
+"""
+import math
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils.geometry import delaunay_2d_cdt
+
+from . import _field, _meat_look
+
+STRIP_STAGE = "raw"  # a laid or grilled piece's one stage (the dump's; the tint does the cooking)
+HELD_STAGE = "b%d"  # a held piece's stage by bites left (the dump's b<k>); none at b0, where it vanishes
+SIDE_DOWN_KEY, SIDE_UP_KEY = "SideDown", "SideUp"  # Kit.Food.Models' side numbers, by key
+ROLE_TONE, ROLE_FAT, ROLE_SEAR, ROLE_SOLID = "tone", "fat", "sear", "solid"
+PIECE_STRIP, PIECE_BITE = "strip", "bite"
+BITE_SHARE_OF_STRIP = 0.25  # brief 73: a thick strip is eaten as quarter-strip bites (no Kit value yet)
+
+# ---- modelling choices
+EDGE_ROUND = 0.6  # the rounded rim's radius as a share of the crust depth SideT
+RELIEF_SHARE = 0.4  # surface lumps' amplitude as a share of the crust left beside the rim (SideT - radius)
+RING_SHARES = (0.3, 1.0, 2.2)  # rows of points inside the rim, as shares of its radius (the rounding's profile)
+RING_THIN_AFTER = 1.0  # rings deeper than this share of the radius keep every RING_THIN-th point
+RING_THIN = 3
+CDT_EPS = 1e-7
+WALL_STEP_SHARE = 0.03  # outline point spacing as a share of the piece's width
+CORNER_PASSES = 2  # corner rounding passes on the outline
+END_JAG = 0.012  # an end's raggedness as a share of L
+BITE_RADIUS_OF_W = 0.8  # the bite's jaw arc radius as a share of the piece's width
+TOOTH_SPACING = 0.024  # studs between tooth notches along the bite (about an incisor at the house scale)
+TOOTH_DEPTH = 0.004  # studs a tooth notch reaches into the meat
+SEAR_GRID_SHARE = 0.12  # the sear overlay's point spacing as a share of the width
+SURFACE_GRID_SHARE = 0.09  # the lean/fat surface's background point spacing as a share of the width
+CAP_FACE_SHARE = 0.5  # a cap wall facing +y more than this is the cap's outer face (tinted), not a cut end
+STREAK_STEP = 0.01  # studs, the longest step along a fat thread's centreline
+UV_PAD = 0.012  # atlas UV between islands (12 px at 1024: the bake's dilation stays inside it)
+
+# Marbling styles by (cut, class), the module's own modelling choices:
+# ribbons: fat bands crossing the slice side to side, (spacing range along x, width range, sideways warp), studs;
+# streaks: wandering fat threads, (count, width range, length range (studs), heading (radians; None = any), heading
+# scatter, bend (radians per stud at full noise), branch chance); bottom_*: the down face's own (None = the up face's:
+# a shaved slice's fat shows through both faces); flecks: the share of the Kit's fleck counts (Flecks.Top / Bottom)
+# drawn at Flecks.R times fleck_scale; seams: the Kit's Seams drawn along the strip; grain: the muscle fibres' run.
+STYLES = {
+    ("thin", "Beef"): {  # chadolbaegi (brisket): wavy fat ribbons across the slice, joined by threads
+        "ribbons": ((0.05, 0.085), (0.012, 0.042), 0.035),
+        "streaks": (10, (0.003, 0.008), (0.06, 0.16), math.pi / 2, 0.8, 12.0, 0.3),
+        "bottom_ribbons": None,
+        "bottom_streaks": None,
+        "flecks": 1.0,
+        "fleck_scale": 1.0,
+        "seams": False,
+        "grain": "across",
+    },
+    ("thick", "Beef"): {  # a marbled rib cut: fine lace through the lean, a fat cap
+        "ribbons": None,
+        "streaks": (40, (0.002, 0.007), (0.06, 0.22), None, math.pi, 12.0, 0.5),
+        "bottom_ribbons": None,
+        "bottom_streaks": (18, (0.002, 0.006), (0.05, 0.16), None, math.pi, 12.0, 0.4),
+        "flecks": 5.0,
+        "fleck_scale": 0.4,
+        "seams": False,
+        "grain": "along",
+    },
+    ("thick", "Pork"): {  # samgyeopsal (belly): fat seams along the strip, a few threads and flecks, the fat cap
+        "ribbons": None,
+        "streaks": (5, (0.003, 0.007), (0.08, 0.2), 0.0, 0.35, 8.0, 0.2),
+        "bottom_ribbons": None,
+        "bottom_streaks": (3, (0.003, 0.007), (0.08, 0.2), 0.0, 0.35, 8.0, 0.0),
+        "flecks": 1.0,
+        "fleck_scale": 1.0,
+        "seams": True,
+        "grain": "along",
+    },
+}
+
+LABELS = ("TopLean", "TopFat", "BottomLean", "BottomFat", "CutFace")
+TOP_LEAN, TOP_FAT, BOTTOM_LEAN, BOTTOM_FAT, CUT_FACE = range(len(LABELS))
+SEAR_NAMES = ("TopSear", "BottomSear")
+
+
+def values(ctx):
+    """The dump's Kit values (Models, Eat, ...)."""
+    v = getattr(ctx, "values", None)
+    return v if v is not None else ctx.specs["values"]
+
+
+# ---------------------------------------------------------------- the strip's outline and marbling (plan, studs)
+
+class Cut:
+    """A cut's sizes and its seeded draw, in the strip's frame: x along (centred), y across, z up from the board."""
+
+    def __init__(self, models, cut_kind, cls, seed):
+        c = models["Cuts"][cut_kind]
+        self.kind, self.cls, self.c = cut_kind, cls, c
+        self.L, self.W = c["L"], c["W"]
+        # the parts' end segments overhang L by half their Overlap (FoodMeat: segLen = L / Segments * Overlap)
+        self.reach = self.L * (1 + (c["Overlap"] - 1) / c["Segments"])
+        self.side_t = c["SideT"]
+        self.T = 2 * c["SideT"] + sum(b[1] for b in c["Bands"])
+        self.cap = c.get("FatCap", 0.0)
+        self.lean_w = self.W - self.cap
+        self.radius = EDGE_ROUND * self.side_t
+        self.relief = RELIEF_SHARE * (self.side_t - self.radius)
+        self.noise = _field.Noise(seed)
+        self.rng = np.random.default_rng(seed)
+        self.phase = float(self.rng.random() * 2 * math.pi)
+        self.style = STYLES[(cut_kind, cls)]
+
+    # the long sides: width swells as the parts' outline does (WidthJitter, OutlineSwell, OutlineWaves, AcrossJitter)
+    def sides(self, x):
+        c, n = self.c, self.noise
+        u = np.asarray(x) / self.L + 0.5
+        swell = c["OutlineSwell"] * np.sin(2 * math.pi * u * c["OutlineWaves"] + self.phase) + (
+            1 - c["OutlineSwell"]) * n.signed(u * 6, 1.5)
+        w = self.W + self.lean_w * c["WidthJitter"] * swell
+        centre = c["AcrossJitter"] * self.W * n.signed(u * 3, 7.5)
+        return centre - w / 2, centre + w / 2
+
+    def outline(self):
+        step = WALL_STEP_SHARE * self.W
+        half = self.reach / 2
+        xs = np.linspace(-half, half, max(int(self.reach / step), 8) + 1)
+        lo, hi = self.sides(xs)
+        jag = END_JAG * self.L
+        right = [(half + jag * float(self.noise.signed(9.1, t * 4)), float(y))
+                 for t, y in zip(np.linspace(0, 1, 7)[1:-1], np.linspace(lo[-1], hi[-1], 7)[1:-1])]
+        left = [(-half + jag * float(self.noise.signed(2.3, t * 4)), float(y))
+                for t, y in zip(np.linspace(0, 1, 7)[1:-1], np.linspace(hi[0], lo[0], 7)[1:-1])]
+        loop = [(float(x), float(y)) for x, y in zip(xs, lo)] + right + [
+            (float(x), float(y)) for x, y in zip(xs[::-1], hi[::-1])] + left
+        return _field.ccw(_field.resample(_field.chaikin(loop, CORNER_PASSES), step))
+
+    def cap_polygon(self):
+        """The fat cap: from its jittered inner line out past the +y side (the outline clips it)."""
+        if self.cap <= 0:
+            return None
+        step = WALL_STEP_SHARE * self.W
+        xs = np.linspace(-self.L / 2 - self.W, self.L / 2 + self.W, int((self.L + 2 * self.W) / step) + 1)
+        _, hi = self.sides(xs)
+        inner = hi - self.cap * (1 + self.c["CapJitter"] * self.noise.signed(xs * 9, 4.4))
+        far = float(np.max(hi)) + self.W
+        pts = [(float(x), float(y)) for x, y in zip(xs, inner)] + [(float(xs[-1]), far), (float(xs[0]), far)]
+        return _field.ccw(pts)
+
+    # heights
+    def mid(self, x, y):
+        """The underside's height before the rim rounds it: the parts' wave, and the end segments' curl."""
+        c = self.c
+        u = x / self.L + 0.5
+        amp = c["Wave"]["Amp"]
+        z = amp * (1 + np.sin(2 * math.pi * c["Wave"]["Cycles"] * u + self.phase))
+        z = z + amp * self.noise.fbm(x * 5, y * 5, 2.0, octaves=2)  # a soft billow over the sheet
+        end = self.L / 2 - self.L / c["Segments"]
+        return z + math.tan(math.radians(c["Curl"])) * np.maximum(np.abs(x) - end, 0)
+
+    def heights(self, x, y, d):
+        """(top, bottom, mid) at plan points with their distance d to the piece's outline."""
+        r = self.radius
+        e = r - np.sqrt(np.maximum(r * r - (r - np.minimum(d, r)) ** 2, 0))
+        mid = self.mid(x, y)
+        lump_t = self.relief * (self.noise.fbm(x * 40, y * 40, 5.0) - 0.5) * 2
+        lump_b = self.relief * np.abs(self.noise.fbm(x * 30, y * 30, 9.0) - 0.5)
+        return mid + self.T + lump_t - e, mid + lump_b + e, mid
+
+    # marbling
+    def _streaks(self, spec, xr, yr):
+        count, width, length, heading, scatter, bend, branch = spec
+        rng, n = self.rng, self.noise
+        polys = []
+        for _ in range(count):
+            start = (rng.uniform(*xr), rng.uniform(*yr))
+            a = rng.uniform(0, 2 * math.pi) if heading is None else heading + rng.uniform(-scatter, scatter)
+            ln = rng.uniform(*length)
+            w = rng.uniform(*width)
+            centre = _field.flow(start, a, ln, max(ln / 24, STREAK_STEP), n, bend, 18.0)
+            centre = [p - (centre[len(centre) // 2] - centre[0]) for p in centre]  # centred on its start
+            t = np.linspace(0, 1, len(centre))
+            half = w / 2 * np.sin(math.pi * t) ** 0.6 * (0.6 + 0.8 * n(t * 3 + start[0] * 20, start[1] * 20, 1.1))
+            polys.append(_field.stroke(centre, half))
+            if rng.random() < branch:
+                k = int(rng.integers(len(centre) // 4, 3 * len(centre) // 4))
+                b = _field.flow(centre[k], a + rng.choice((-1, 1)) * rng.uniform(0.4, 0.9), ln * 0.45, ln / 30, n,
+                                bend, 18.0)
+                tb = np.linspace(0, 1, len(b))
+                polys.append(_field.stroke(b, w * 0.3 * np.sin(math.pi * (0.5 + tb / 2)) ** 0.7))
+        return polys
+
+    def _ribbons(self, spec):
+        spacing, width, warp = spec
+        rng, n = self.rng, self.noise
+        xs_probe = np.linspace(-self.L / 2, self.L / 2, 16)
+        lo, hi = self.sides(xs_probe)
+        y0, y1 = float(lo.min()) - self.W * 0.1, float(hi.max()) + self.W * 0.1
+        x = -self.L / 2 - spacing[1] / 2 + rng.uniform(0, spacing[1])
+        polys, k = [], 0
+        while x < self.L / 2 + spacing[1] / 2:
+            ys = np.linspace(y0, y1, 40)
+            slope = rng.uniform(-0.3, 0.3)
+            xc = x + slope * (ys - ys.mean()) + warp * n.signed(x * 7 + k * 1.7, ys * 5)
+            w = rng.uniform(*width)
+            half = w / 2 * (0.2 + 1.3 * n(ys * 8 + k * 3.1, x * 5 + 0.5)) ** 1.6
+            polys.append(_field.stroke(list(zip(xc, ys)), half))
+            x += rng.uniform(*spacing)
+            k += 1
+        return polys
+
+    def _flecks(self, count, xr, yr):
+        fl, rng = self.c["Flecks"], self.rng
+        out = []
+        for _ in range(count):
+            r = rng.uniform(*fl["R"]) * self.style["fleck_scale"]
+            out.append(_field.blob(rng.uniform(*xr), rng.uniform(*yr), r, self.noise, 0.35,
+                                   n=9, stretch=rng.uniform(1.0, 2.2), angle=rng.uniform(0, math.pi)))
+        return out
+
+    def _seams(self):
+        """The parts' pale seams through the top (Seams: Count lines over Spread of the lean width, W widths), drawn
+        as wandering bands along the strip."""
+        sm, rng = self.c["Seams"], self.rng
+        lo, hi = self.sides(np.array([0.0]))
+        lean_mid = float(lo[0]) + self.lean_w / 2
+        polys = []
+        for s in range(sm["Count"]):
+            line = ((s + 0.5) / sm["Count"] - 0.5) * sm["Spread"] * self.lean_w + lean_mid
+            start = (-self.L / 2 - self.W * 0.2, line + rng.uniform(-1, 1) * sm["Drift"])
+            centre = _field.flow(start, math.radians(rng.uniform(-sm["Yaw"], sm["Yaw"]) / 2), self.L + self.W * 0.4,
+                                 self.L / 40, self.noise, math.radians(sm["Yaw"]) * 12, 6.0)
+            t = np.linspace(0, 1, len(centre))
+            w = rng.uniform(*sm["W"])
+            half = w / 2 * (0.65 + 0.7 * self.noise(t * 5 + s * 3.3, 2.2, 6.6))
+            polys.append(_field.stroke(centre, half))
+        return polys
+
+    def marbling(self, side_up):
+        """The fat polygons of one face (plan, strip frame; the cap is cap_polygon's), or None for the down face of a
+        cut whose fat shows through both faces."""
+        st, fl = self.style, self.c["Flecks"]
+        xr = (-self.L / 2, self.L / 2)
+        lo, hi = self.sides(np.array([0.0]))
+        yr = (float(lo[0]), float(hi[0]) - self.cap)
+        if not side_up and st["bottom_streaks"] is None and st["bottom_ribbons"] is None:
+            return None  # the up face's fat shows through the slice
+        ribbons = st["ribbons"] if side_up else st["bottom_ribbons"]
+        spec = st["streaks"] if side_up else st["bottom_streaks"]
+        polys = self._ribbons(ribbons) if ribbons else []
+        polys += self._streaks(spec, xr, yr) if spec else []
+        if st["seams"] and side_up:
+            polys += self._seams()
+        count = fl["Top"] if side_up else fl["Bottom"]
+        polys += self._flecks(int(round(count * st["flecks"])), xr, yr)
+        return polys
+
+
+def bite_polygon(cx, cy, radius, noise):
+    """The bitten-away region: a jaw arc round (cx, cy) with tooth notches bulging into the meat."""
+    n_teeth = max(int(2 * math.pi * radius / TOOTH_SPACING), 6)
+    pts = []
+    steps = n_teeth * 6
+    for i in range(steps):
+        t = 2 * math.pi * i / steps
+        tooth = max(math.cos(n_teeth * t + 0.8 * float(noise.signed(t * 2, 8.8))), 0.0)
+        r = radius + TOOTH_DEPTH * tooth * (0.7 + 0.6 * float(noise(t * 3, 5.5)))
+        pts.append((cx + r * math.cos(t), cy + r * math.sin(t)))
+    return _field.ccw(pts)
+
+
+# ---------------------------------------------------------------- triangulation
+
+def _cdt(points, faces):
+    co, _, tris, _, _, orig = delaunay_2d_cdt([tuple(p) for p in points], [], faces, 0, CDT_EPS, True)
+    return np.array([(v.x, v.y) for v in co]), tris, orig
+
+
+def _boundary_loop(tris):
+    """The kept triangles' outer boundary as an ordered loop of vertex indices (counter-clockwise when the triangles
+    are)."""
+    count = {}
+    for t in tris:
+        for i in range(3):
+            a, b = t[i], t[(i + 1) % 3]
+            count[(a, b)] = count.get((a, b), 0) + 1
+    nxt = {a: b for (a, b) in count if (b, a) not in count}
+    start = min(nxt)
+    loop, v = [start], nxt[start]
+    while v != start:
+        loop.append(v)
+        v = nxt[v]
+    assert len(loop) == len(nxt), "the piece's surface has more than one boundary"
+    return loop
+
+
+def domain(outline, keep=None, cut_away=None, crossing=()):
+    """The piece's outline: `outline` intersected with `keep` (a crop polygon) and less `cut_away` (a bite), with a
+    point wherever one of the `crossing` polygons crosses it (so both faces' triangulations share the rim's points)."""
+    polys = [outline] + [p for p in (keep, cut_away) if p is not None] + list(crossing)
+    pts, faces, at = [], [], 0
+    for p in polys:
+        pts += list(p)
+        faces.append(list(range(at, at + len(p))))
+        at += len(p)
+    co, tris, orig = _cdt(pts, faces)
+    ik = 1 if keep is not None else None
+    ic = (2 if keep is not None else 1) if cut_away is not None else None
+    kept = [t for t, o in zip(tris, orig) if 0 in o and (ik is None or ik in o) and (ic is None or ic not in o)]
+    loop = [tuple(co[i]) for i in _boundary_loop(kept)]
+    return _field.ccw(loop)
+
+
+def _fill_points(loop, spacing, radius):
+    """Points inside the loop: rows just inside the rim (RING_SHARES of the radius) and a jittered grid beyond."""
+    a = np.asarray(loop)
+    lo, hi = a.min(axis=0), a.max(axis=0)
+    gx = np.arange(lo[0], hi[0], spacing)
+    gy = np.arange(lo[1], hi[1], spacing * math.sqrt(3) / 2)
+    grid = np.array([(x + (spacing / 2 if j % 2 else 0), y) for j, y in enumerate(gy) for x in gx])
+    pts = []
+    if len(grid):
+        ok = _field.inside(grid, loop)
+        d, _ = _field.distance(grid[ok], loop)
+        pts.append(grid[ok][d > radius * (RING_SHARES[-1] + 0.5)])
+    # rings: each outline point moved inward along the angle bisector's normal
+    prev, nxt = np.roll(a, 1, axis=0), np.roll(a, -1, axis=0)
+    tang = nxt - prev
+    tang /= np.maximum(np.linalg.norm(tang, axis=1, keepdims=True), 1e-12)
+    inward = np.stack([-tang[:, 1], tang[:, 0]], axis=1)  # left of a counter-clockwise loop
+    for s in RING_SHARES:
+        ring = a + inward * radius * s
+        ok = _field.inside(ring, loop)
+        d, _ = _field.distance(ring, loop)
+        ring = ring[ok & (d > radius * s * 0.6)]
+        pts.append(ring[::RING_THIN] if s > RING_THIN_AFTER else ring)
+    return np.concatenate(pts) if pts else np.zeros((0, 2))
+
+
+class Surface:
+    """A piece's plan triangulation: points, kept triangles, each triangle's side labels, and the outline loop (indices
+    into the points, counter-clockwise)."""
+
+    def __init__(self, loop, polys_by_tag, spacing, radius):
+        fill = _fill_points(loop, spacing, radius)
+        pts = list(loop) + [tuple(p) for p in fill]
+        faces = [list(range(len(loop)))]
+        tags = [None]
+        at = len(pts)
+        for tag, polys in polys_by_tag.items():
+            for p in polys:
+                pts += list(p)
+                faces.append(list(range(at, at + len(p))))
+                tags.append(tag)
+                at += len(p)
+        co, tris, orig = _cdt(pts, faces)
+        self.co = co
+        self.tris, self.tags = [], []
+        for t, o in zip(tris, orig):
+            if 0 in o:
+                if _field.area(co[list(t)]) < 0:
+                    t = t[::-1]
+                self.tris.append(t)
+                self.tags.append({tags[i] for i in o if i})
+        self.loop = _boundary_loop(self.tris)
+
+
+# ---------------------------------------------------------------- a piece's stages
+
+class PieceStage:
+    """One stage's plan: its outline, surface, sear surface and heights, in the piece's frame (x recentred)."""
+
+    def __init__(self, cut, outline, crop, bite, polys, shift):
+        self.cut, self.shift = cut, shift
+        self.loop2d = domain(outline, crop, bite, [p for ps in polys.values() for p in ps])
+        r = cut.radius
+        spacing = SURFACE_GRID_SHARE * cut.W
+        # each face triangulated with its own fat only; the rim's points are shared, so the wall stitches them
+        own = {face: {t: ps for t, ps in polys.items() if t in (face, "both", "cap")} for face in ("top", "bottom")}
+        self.top = Surface(self.loop2d, own["top"], spacing, r)
+        self.bottom = self.top if own["top"] == own["bottom"] else Surface(self.loop2d, own["bottom"], spacing, r)
+        self.sear = Surface(self.loop2d, {}, SEAR_GRID_SHARE * cut.W, r)
+        self.bite = bite
+
+    def lift(self, co):
+        """(top, bottom, mid) for an array of plan points of this stage (strip frame)."""
+        d, _ = _field.distance(co, self.loop2d)
+        return self.cut.heights(co[:, 0], co[:, 1], d)
+
+
+def plan_piece(cut, piece, bites, bitten):
+    """The plans of a whole strip or a bite piece by bites left: Bites.Default (whole) and, when `bitten`, each fewer
+    down to 1."""
+    outline = cut.outline()
+    top = cut.marbling(True)
+    bottom = cut.marbling(False)
+    polys = {"both": top} if bottom is None else {"top": top, "bottom": bottom}
+    cap = cut.cap_polygon()
+    if cap is not None:
+        polys["cap"] = [cap]
+    crop, shift = None, 0.0
+    if piece == PIECE_BITE:
+        half = cut.L * BITE_SHARE_OF_STRIP / 2
+        big = cut.W * 3
+        crop = [(-half, -big), (half, -big), (half, big), (-half, big)]
+    plans = {bites: PieceStage(cut, outline, crop, None, polys, shift)}
+    for left in range(bites - 1, 0, -1) if bitten else ():
+        bite = _solve_bite(cut, outline, crop, plans[bites].loop2d, (bites - left) / bites)
+        plans[left] = PieceStage(cut, outline, crop, bite, polys, shift)
+    for left, p in plans.items():
+        p.key = left
+    return plans
+
+
+def _solve_bite(cut, outline, crop, full_loop, share):
+    """A bite at the +x end taking `share` of the piece's area: its centre moved along x until it does."""
+    a = np.asarray(full_loop)
+    lo, hi = a.min(axis=0), a.max(axis=0)
+    radius = BITE_RADIUS_OF_W * (hi[1] - lo[1])
+    cy = (lo[1] + hi[1]) / 2 + 0.08 * (hi[1] - lo[1])
+    g = 0.004
+    xs, ys = np.meshgrid(np.arange(lo[0], hi[0], g), np.arange(lo[1], hi[1], g))
+    pts = np.stack([xs.ravel(), ys.ravel()], axis=1)
+    pts = pts[_field.inside(pts, full_loop)]
+    left, right = hi[0] - 2 * radius, hi[0] + radius
+    for _ in range(30):
+        cx = (left + right) / 2
+        gone = np.mean(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) < radius)
+        if gone > share:
+            left = cx
+        else:
+            right = cx
+    return bite_polygon((left + right) / 2, cy, radius, cut.noise)
+
+
+# ---------------------------------------------------------------- meshes
+
+class _MeshData:
+    """A mesh being assembled: positions, faces with a label, per-corner uv and attributes."""
+
+    def __init__(self):
+        self.pos, self.faces = [], []
+
+    def vert(self, p):
+        self.pos.append(p)
+        return len(self.pos) - 1
+
+    def face(self, idx, label, uvs, attrs=None):
+        self.faces.append((tuple(idx), label, tuple(uvs), attrs or {}))
+
+
+def _wall_levels(cut, top_e, bot_e, mid):
+    """A rim point's wall rows from the top edge down: the top crust's foot, mid-depth, the bottom crust's top, the
+    bottom edge."""
+    zt = mid + cut.T - cut.side_t
+    zb = mid + cut.side_t
+    return [top_e, min(zt, top_e), mid + cut.T / 2, max(zb, bot_e), bot_e]
+
+
+class Atlas:
+    """Item-made atlas UVs: one rect per surface island (studs), packed once for every stage."""
+
+    def __init__(self, rects):
+        self.scale, self.at = _field.shelf_pack(rects, UV_PAD)
+        self.origin = {}
+
+    def uv(self, rect, du, dv):
+        u0, v0 = self.at[rect]
+        return (u0 + du * self.scale, v0 + dv * self.scale)
+
+
+def _bite_rect(left, k):
+    return "bite%d_%d" % (left, k)
+
+
+def _surface_rects(plans):
+    """Rects for every island: the plan faces and sear overlays (the full stage's box) and the wall chunks."""
+    full = plans[max(plans)]
+    a = np.asarray(full.loop2d)
+    lo, hi = a.min(axis=0), a.max(axis=0)
+    size = hi - lo
+    cut = full.cut
+    wall_h = cut.T + 2 * cut.relief
+    per = _field.perimeter(full.loop2d)
+    chunk = size[0]
+    rects = [(n, size[0], size[1]) for n in ("top", "bottom", "sear_top", "sear_bottom")]
+    rects += [("wall%d" % k, chunk, wall_h) for k in range(int(math.ceil(per / chunk)))]
+    for left, p in plans.items():
+        if p.bite is not None:
+            bite_len = _field.perimeter(p.loop2d)
+            rects += [(_bite_rect(left, k), chunk, wall_h) for k in range(int(math.ceil(bite_len / chunk)))]
+    return rects, lo, chunk
+
+
+def build_stage(cut, plan, atlas, lo, chunk, ref_loop):
+    """The stage's surfaces, wall and cut face as one _MeshData, each face labelled (LABELS)."""
+    md = _MeshData()
+    faces = {}
+    for name, surf, fat_tags, lean_l, fat_l in (("top", plan.top, {"top", "both", "cap"}, TOP_LEAN, TOP_FAT),
+                                                 ("bottom", plan.bottom, {"bottom", "both", "cap"}, BOTTOM_LEAN,
+                                                  BOTTOM_FAT)):
+        co = surf.co
+        top, bot, mid = plan.lift(co)
+        z = top if name == "top" else bot
+        idx = [md.vert((co[i, 0] - plan.shift, co[i, 1], z[i])) for i in range(len(co))]
+        edge = {}
+        for t, tags in zip(surf.tris, surf.tags):
+            fat = bool(tags & fat_tags)
+            tt = t if name == "top" else t[::-1]
+            md.face([idx[v] for v in tt], fat_l if fat else lean_l,
+                    [atlas.uv(name, co[v, 0] - lo[0], co[v, 1] - lo[1]) for v in tt])
+            for k in range(3):
+                edge[(t[k], t[(k + 1) % 3])] = (fat, "cap" in tags)
+        faces[name] = (surf, idx, edge, top, bot, mid)
+    _wall(md, cut, plan, faces, atlas, chunk, ref_loop)
+    return md
+
+
+def _key(p):
+    return (round(float(p[0]), 6), round(float(p[1]), 6))
+
+
+def _wall(md, cut, plan, faces, atlas, chunk, ref_loop):
+    """The rim's wall between the two faces' outlines (the same points), in rows: the top crust (the top face's
+    label at that edge), the interior (the cut face; on the cap's outer face, the two sides' fat), the bottom crust."""
+    s, top_i, top_edge, top, bot, mid = faces["top"]
+    sb, bot_i, bot_edge = faces["bottom"][:3]
+    co, loop = s.co, s.loop
+    n = len(loop)
+    at_bottom = {_key(sb.co[v]): v for v in sb.loop}
+    pair = [at_bottom[_key(co[v])] for v in loop]
+    assert len(sb.loop) == n, "the faces' rims differ: %d and %d points" % (n, len(sb.loop))
+    _, arc = _field.distance(co[loop], ref_loop)
+    near, _ = _field.distance(co[loop], ref_loop)
+    per = _field.perimeter(ref_loop)
+    rows = {}
+    _, bot_z, _ = plan.lift(sb.co)
+    for v, w in zip(loop, pair):
+        lv = _wall_levels(cut, top[v], bot_z[w], mid[v])
+        idx = [top_i[v]] + [md.vert((co[v, 0] - plan.shift, co[v, 1], z)) for z in lv[1:-1]] + [bot_i[w]]
+        rows[v] = (lv, idx)
+    bottom_of = dict(zip(loop, pair))
+    bite_arc = 0.0
+    on_ref_eps = 1e-5
+    for k in range(n):
+        a, b = loop[k], loop[(k + 1) % n]
+        top_fat, in_cap = top_edge[(a, b)]
+        bot_fat, _ = bot_edge[(bottom_of[a], bottom_of[b])]
+        la, ia = rows[a]
+        lb, ib = rows[b]
+        seg = float(np.linalg.norm(co[b] - co[a]))
+        if near[k] < on_ref_eps and near[(k + 1) % n] < on_ref_eps:
+            ua, ub = arc[k], arc[(k + 1) % n]
+            if ub < ua - per / 2:  # the edge crosses the reference loop's start
+                ub += per
+            m = (ua + ub) / 2
+            wraps = math.floor(m / per)
+            ck = int((m - wraps * per) // chunk)
+            base = wraps * per + ck * chunk
+            rect = "wall%d" % ck
+            ua, ub = ua - base, ub - base
+        else:
+            ck = int(bite_arc // chunk)
+            rect = _bite_rect(plan.key, ck)
+            ua, ub = bite_arc - ck * chunk, bite_arc + seg - ck * chunk
+            bite_arc += seg
+        d = co[b] - co[a]
+        outward_y = -d[0] / max(float(np.linalg.norm(d)), 1e-12)  # +y share of the outward normal (right of the loop)
+        top_l, bot_l = (TOP_FAT if top_fat else TOP_LEAN), (BOTTOM_FAT if bot_fat else BOTTOM_LEAN)
+        if in_cap and outward_y > CAP_FACE_SHARE:
+            # the cap's outer face is fat on both sides, split at mid-depth as FatCapUpper and FatCapLower are
+            labels = [top_l, TOP_FAT, BOTTOM_FAT, bot_l]
+        else:
+            labels = [top_l, CUT_FACE, CUT_FACE, bot_l]
+        fat_edge = 1.0 if in_cap else 0.0
+        floor_a, floor_b = la[-1], lb[-1]
+        for r in range(len(labels)):
+            q = (ia[r], ia[r + 1], ib[r + 1], ib[r])  # outward: a counter-clockwise loop's outside is on its right
+            zs = (la[r] - floor_a, la[r + 1] - floor_a, lb[r + 1] - floor_b, lb[r] - floor_b)
+            us = (ua, ua, ub, ub)
+            uvs = [atlas.uv(rect, u, z + cut.relief) for u, z in zip(us, zs)]
+            slab = (la[r] - mid[a], la[r + 1] - mid[a], lb[r + 1] - mid[b], lb[r] - mid[b])
+            md.face(q, labels[r], uvs, {"slab_z": slab, "fat_edge": (fat_edge,) * 4})
+
+
+def sear_data(cut, plan, atlas, lo, side_up):
+    """A side's sear overlay: the stage's coarse surface at the face's height, moved off it along its normals."""
+    s = plan.sear
+    co = s.co
+    top, bot, _ = plan.lift(co)
+    z = top if side_up else bot
+    md = _MeshData()
+    idx = [md.vert((co[i, 0] - plan.shift, co[i, 1], z[i])) for i in range(len(co))]
+    rect = "sear_top" if side_up else "sear_bottom"
+    for t in s.tris:
+        tt = t if side_up else t[::-1]
+        md.face([idx[v] for v in tt], 0, [atlas.uv(rect, co[v, 0] - lo[0], co[v, 1] - lo[1]) for v in tt])
+    return md
+
+
+def to_object(name, md, label=None, offset=0.0):
+    """A Blender object from the faces of `md` with `label` (all when None), its normals the smooth normals of the
+    whole of `md` (so the partition's meshes shade as one surface); `offset` moves it along those normals."""
+    bm = bmesh.new()
+    vs = [bm.verts.new(p) for p in md.pos]
+    bm.verts.ensure_lookup_table()
+    full_faces = []
+    for idx, _, _, _ in md.faces:
+        try:
+            full_faces.append(bm.faces.new([vs[i] for i in idx]))
+        except ValueError:
+            full_faces.append(None)
+    bm.normal_update()
+    normals = np.array([tuple(v.normal) for v in vs])
+    bm.free()
+    keep = [k for k, f in enumerate(md.faces) if label is None or f[1] == label]
+    used = sorted({i for k in keep for i in md.faces[k][0]})
+    remap = {i: j for j, i in enumerate(used)}
+    pos = np.array([md.pos[i] for i in used]) + normals[used] * offset
+    mesh = bpy.data.meshes.new(name)
+    mesh.vertices.add(len(used))
+    mesh.vertices.foreach_set("co", pos.ravel())
+    loops = [remap[i] for k in keep for i in md.faces[k][0]]
+    sizes = [len(md.faces[k][0]) for k in keep]
+    mesh.loops.add(len(loops))
+    mesh.loops.foreach_set("vertex_index", loops)
+    mesh.polygons.add(len(keep))
+    mesh.polygons.foreach_set("loop_start", np.concatenate([[0], np.cumsum(sizes)[:-1]]).astype(np.int32))
+    mesh.polygons.foreach_set("loop_total", sizes)
+    uv = mesh.uv_layers.new(name="UVMap")
+    uv.data.foreach_set("uv", np.array([c for k in keep for c in md.faces[k][2]]).ravel())
+    names = sorted({a for k in keep for a in md.faces[k][3]})
+    for a in names:
+        layer = mesh.attributes.new(a, "FLOAT", "CORNER")
+        layer.data.foreach_set("value", [x for k, sz in zip(keep, sizes) for x in md.faces[k][3].get(a, (0.0,) * sz)])
+    mesh.update()
+    mesh.validate()
+    mesh.polygons.foreach_set("use_smooth", [True] * len(keep))
+    mesh.normals_split_custom_set_from_vertices([tuple(n) for n in normals[used]])
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+# ---------------------------------------------------------------- the item
+
+def meshes(ctx, mesh_prefix, cut_kind, cls, piece, seed, bitten, sear=True):
+    """A piece's meshes by bites left: {left: [(obj, role, side or None)]}, each dressed. mesh_prefix: the meshes'
+    upload names' prefix (an item sharing another's meshes passes that item's). bitten: whether the bitten stages are
+    planned (a strip sharing its meshes with its held piece plans them too, so both lay the same atlas UVs). sear: the
+    sear overlays (a raw plate's pieces have none, as FoodRecipes lays them with sear off)."""
+    v = values(ctx)
+    models = v["Models"]
+    cut = Cut(models, cut_kind, cls, seed)
+    bites = v["Eat"]["Bites"]["Default"]
+    plans = plan_piece(cut, piece, bites, bitten)
+    rects, lo, chunk = _surface_rects(plans)
+    atlas = Atlas(rects)
+    ref = plans[bites].loop2d
+    side_down, side_up = models[SIDE_DOWN_KEY], models[SIDE_UP_KEY]
+    sv = models["Sear"]
+    sear_off = sv["T"] * (sv["Proud"] + 0.5)
+    looks = _meat_look.Looks(models, cut, cls, seed, ref, piece == PIECE_BITE)
+    out = {}
+    for left, p in plans.items():
+        prefix = mesh_prefix + ("" if left == bites else "Bitten%d" % (bites - left))
+        md = build_stage(cut, p, atlas, lo, chunk, ref)
+        row = []
+        for label, lname in enumerate(LABELS):
+            obj = to_object(prefix + lname, md, label)
+            looks.dress(obj, lname)
+            if label == CUT_FACE:
+                row.append((obj, ROLE_SOLID, None))
+            else:
+                side = side_up if lname.startswith("Top") else side_down
+                row.append((obj, ROLE_FAT if lname.endswith("Fat") else ROLE_TONE, side))
+        for up, sname in ((True, SEAR_NAMES[0]), (False, SEAR_NAMES[1])):
+            if sear:
+                obj = to_object(prefix + sname, sear_data(cut, p, atlas, lo, up), None, sear_off)
+                looks.dress(obj, sname)
+                row.append((obj, ROLE_SEAR, side_up if up else side_down))
+        out[left] = row
+    return out, bites
+
+
+# one roughness over each mesh (a shared swatch): its look's
+ROUGHNESS = {ROLE_TONE: _meat_look.LEAN_ROUGHNESS, ROLE_FAT: _meat_look.FAT_ROUGHNESS,
+             ROLE_SOLID: _meat_look.CUT_ROUGHNESS, ROLE_SEAR: _meat_look.SEAR_ROUGHNESS}
+
+
+def tag(ctx, row, stages, model=None):
+    """Tags a stage's meshes for the pipeline."""
+    out = []
+    for obj, role, side in row:
+        maps = ["color"] if role == ROLE_SEAR else ["color", "normal"]
+        kw = {} if side is None else {"side": side}
+        out.append(ctx.tag(obj, role, stages=stages, maps=maps, model=model, uniform={"roughness": ROUGHNESS[role]},
+                           **kw))
+    return out
+
+
+def build(ctx, mesh_prefix, cut_kind, cls, piece, seed, held, bitten):
+    """A strip (held False: its one stage STRIP_STAGE) or a held piece (a stage HELD_STAGE per bite left)."""
+    by_left, bites = meshes(ctx, mesh_prefix, cut_kind, cls, piece, seed, bitten)
+    out = []
+    for left, row in by_left.items():
+        if held:
+            out += tag(ctx, row, [HELD_STAGE % left])
+        elif left == bites:
+            out += tag(ctx, row, [STRIP_STAGE])
+        else:
+            for obj, _, _ in row:  # planned for the shared atlas only
+                bpy.data.objects.remove(obj)
+    return out
