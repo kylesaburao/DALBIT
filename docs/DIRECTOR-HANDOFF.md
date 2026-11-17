@@ -9,8 +9,7 @@ its branches, shas, held work and its first resume action; start new builders fr
 
 **MOONLIGHT:** saved by the user after npc-clock's E landed (brief 61 item 244). Since that save, main synced only
 runtime fixes that passed their Play checks (quality's fix-dead, kit-core, fix-settings, fix-booth, and q70-batch: ten more
-Play-passed fixes, landed at close-up, main 33983bd86). Nothing else was written. At resume, MOONLIGHT needs a save only if the user wants
-those synced fixes saved (no MOONLIGHT turn ran). Rojo serves and the auto-pull are stopped (`places.sh stop`, confirmed: no `rojo serve` left). At the stop the
+Play-passed fixes, landed at close-up, main 33983bd86). Nothing else was written. The user saved MOONLIGHT again at the close-up ("Saved"), after those fixes synced; no MOONLIGHT turn ran. Rojo serves and the auto-pull are stopped (`places.sh stop`, confirmed: no `rojo serve` left). At the stop the
 director also stopped orphaned loops (sky-car and food log watchers) and rust's `rust-62-prodguard` check.sh run
 (cargo test, unfinished: rerun it at resume). No job, lock or hold remains; all 32 pool slots free.
 
