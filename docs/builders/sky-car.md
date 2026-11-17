@@ -36,9 +36,10 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
   head and tail ends with the bench swap, the plate text, the landing light (on at 10 studs, off at 20), dark parked
   empty and on the fleet, the heads lead a send-away; no script errors. An empty parked player car keeps its plate
   lit (lampTargets lights the plate for any player's car). Night capture (local): docs/sky-car-captures/item72-night.jpg,
-  the tail end at night with "STAFF" and the pilot name lit on the plate and two red tail lamps. Waits on the user's
-  acceptance. Night is the SkySync Cue "Night", not Lighting.ClockTime.
+  the tail end at night with "STAFF" and the pilot name lit on the plate and two red tail lamps. Night is the SkySync Cue "Night", not Lighting.ClockTime.
+  DONE: the user accepted item 72 (brief 69 item 76). A player's car keeps its plate lit when parked (item 72's answer).
 - seat-fix-armchairs (979f9b607, b8675bb62, f8fc79590) is on main and live in MOONLIGHT since turn69-74.
+- Item 73 caveats and the cleanup list below stay unstarted until the user picks them; TestPlace2 is idle.
 - Item 73 caveats for later Plays:
   - a deck smaller than the hull keeps the car hovering;
   - physics can rest the car on a person;
