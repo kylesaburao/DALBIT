@@ -10,6 +10,10 @@
 -- something other than an AudioPlayer (a listener, a microphone: voice chat) is left alone. A Wire whose ends or
 -- chain aren't all here yet waits, and is tried again (retry) as Wires arrive or change. Nothing is inserted twice:
 -- a Wire already from a group fader, and the Mixer's own Wires, are passed over.
+-- Every table is strong: a weak-keyed table drops an Instance's entry once no Lua value holds the Instance, though it
+-- is still in the game (nothing on the client holds a server-built player), and its fader would stop hearing the
+-- volume. Each Instance the graph files is released when api.onGone says it left the game (forget), and an Instance
+-- that has left is not seen again: a stream-in brings a new one.
 -- api (MixerGraph.Api):
 --   kind(inst)          MixerGraph.KIND: Player (an AudioPlayer), Output (an emitter or a device output), Node (any
 --                       other audio processor: a fader, a filter), or Other
@@ -18,6 +22,7 @@
 --   fader(source, group) a new local AudioFader in the group, fed by `source` through a new local Wire; returns the
 --                       fader and that Wire
 --   volume(fader, v)    sets the fader's Volume
+--   onGone(inst, fn)    calls fn once when inst leaves the game (destroyed or taken out of it)
 -- consider answers one of MixerGraph.RESULT: Done, Pending or Skip.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixerGraph. Mirror of studio/player/client/MixerGraph.luau in the
 -- project folder.
@@ -48,6 +53,7 @@ export type Api = {
 	classify: (player: any) -> string,
 	fader: (source: any, group: string) -> (any, any),
 	volume: (fader: any, v: number) -> (),
+	onGone: (inst: any, fn: () -> ()) -> (),
 }
 
 -- what is known of a player for classify, and the map's group names
@@ -56,16 +62,20 @@ export type GroupMap = { MusicGroup: string, CharacterGroup: string, DefaultGrou
 
 type Set = { [any]: boolean }
 
+-- a source's group fader, the local Wire that feeds it, and the group
+type Made = { fader: any, wire: any, group: string }
+
 export type Graph = typeof(setmetatable(
 	{} :: {
 		api: Api,
 		into: { [any]: Set },
 		targetOf: { [any]: any },
-		faders: { [any]: any },
+		faders: { [any]: Made },
 		ours: { [any]: string },
 		groups: { [string]: Set },
 		volumes: { [string]: number },
 		pending: Set,
+		hooked: Set,
 	},
 	MixerGraph
 ))
@@ -73,11 +83,6 @@ export type Graph = typeof(setmetatable(
 -- the longest chain followed back from a source: far past any built chain (player, filter, fader, filter), and a
 -- stop for a loop of Wires
 local MAX_DEPTH = 16
-
--- a table whose keys don't keep their instances alive
-local function weak(): any
-	return setmetatable({}, { __mode = "k" })
-end
 
 -- A player's group from what is known of it: tagged (it carries the music tag), character (it is in a model with a
 -- Humanoid), assetGroup (its asset's group, or nil); and the map's names: CharacterGroup and DefaultGroup. Music by
@@ -96,19 +101,65 @@ end
 function MixerGraph.new(api: Api): Graph
 	local self = {
 		api = api,
-		into = weak(), -- an instance -> the set of Wires (not the Mixer's) whose target it is
-		targetOf = weak(), -- a Wire -> the target it is filed under in `into`
-		faders = weak(), -- a source -> its group fader
-		ours = weak(), -- the Mixer's own faders and Wires -> their group
-		groups = {}, -- a group -> the set of its faders (weak)
+		into = {}, -- an instance -> the set of Wires (not the Mixer's) whose target it is
+		targetOf = {}, -- a Wire -> the target it is filed under in `into`
+		faders = {}, -- a source -> its group fader, that fader's Wire and the group
+		ours = {}, -- the Mixer's own faders and Wires -> their group
+		groups = {}, -- a group -> the set of its faders
 		volumes = {}, -- a group -> its volume
-		pending = weak(), -- Wires waiting for their ends or their chain
+		pending = {}, -- Wires waiting for their ends or their chain
+		hooked = {}, -- the instances api.onGone is already watching
 	}
 	return setmetatable(self, MixerGraph)
 end
 
+-- has api.onGone release `inst` when it leaves the game, once
+local function hook(self: Graph, inst: any)
+	if self.hooked[inst] == nil then
+		self.hooked[inst] = true
+		self.api.onGone(inst, function()
+			MixerGraph.forget(self, inst)
+		end)
+	end
+end
+
+-- Drops everything filed under `inst`, in every role it can hold: a Wire (its target filing, its wait), a target (the
+-- Wires filed under it) and a source (its group fader, with that fader's Wire).
+function MixerGraph.forget(self: Graph, inst: any)
+	self.hooked[inst] = nil
+	self.pending[inst] = nil
+	local target = self.targetOf[inst]
+	if target ~= nil then
+		self.targetOf[inst] = nil
+		local set = self.into[target]
+		if set ~= nil then
+			set[inst] = nil
+			if next(set) == nil then
+				self.into[target] = nil
+			end
+		end
+	end
+	local wires = self.into[inst]
+	if wires ~= nil then
+		self.into[inst] = nil
+		for wire in wires do
+			self.targetOf[wire] = nil
+		end
+	end
+	local made = self.faders[inst]
+	if made ~= nil then
+		self.faders[inst] = nil
+		self.ours[made.fader], self.ours[made.wire] = nil, nil
+		local set = self.groups[made.group]
+		if set ~= nil then
+			set[made.fader] = nil
+		end
+	end
+end
+
 -- file `wire` under its current target, for following chains back
 function MixerGraph.index(self: Graph, wire: any)
+	hook(self, wire)
 	local old, new = self.targetOf[wire], self.api.target(wire)
 	if old == new then
 		return
@@ -118,9 +169,10 @@ function MixerGraph.index(self: Graph, wire: any)
 	end
 	self.targetOf[wire] = new
 	if new ~= nil then
+		hook(self, new)
 		local set = self.into[new]
 		if set == nil then
-			set = weak()
+			set = {}
 			self.into[new] = set
 		end
 		set[wire] = true
@@ -158,17 +210,17 @@ end
 
 -- source's group fader, made the first time
 function MixerGraph.faderOf(self: Graph, source: any, group: string): any
-	local fader = self.faders[source]
-	if fader ~= nil then
-		return fader
+	local made = self.faders[source]
+	if made ~= nil then
+		return made.fader
 	end
-	local wire
-	fader, wire = self.api.fader(source, group)
-	self.faders[source] = fader
+	local fader, wire = self.api.fader(source, group)
+	self.faders[source] = { fader = fader, wire = wire, group = group }
+	hook(self, source)
 	self.ours[fader], self.ours[wire] = group, group
 	local set = self.groups[group]
 	if set == nil then
-		set = weak()
+		set = {}
 		self.groups[group] = set
 	end
 	set[fader] = true
