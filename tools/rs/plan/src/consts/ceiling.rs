@@ -66,8 +66,8 @@ lazy! {
     /// render_plan.py:1326 `HWA_CEILING_CLEAR`: the least plan distance from a ceiling service or an exit sign
     /// to a downlight, a hood rod, the duct or a wall.
     HWA_CEILING_CLEAR: Num = SEAT_PITCH / 2;
-    /// render_plan.py:1356 `_overhead`: the downlights, hood rods and exit signs the services keep clear of (with
-    /// render_plan.py:1359's `_overhead += ROOM_DOWNLIGHTS`).
+    /// render_plan.py:1356 `_overhead`: the downlights, hood rods and exit signs the services keep clear of, and
+    /// render_plan.py:1359 `_overhead` adds the room downlights.
     _OVERHEAD: Vec<[Num; 2]> = HWA_DOWN_SEATING
         .iter()
         .chain(HWA_DOWN_WALK.iter())

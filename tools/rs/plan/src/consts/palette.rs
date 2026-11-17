@@ -40,3 +40,47 @@ pub const EMBER: &str = "#d9733a";
 pub const BLACK: &str = "#161514";
 /// render_plan.py:33 `FONT`: the sheet's font stack.
 pub const FONT: &str = "'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif";
+
+/// render_plan.py:702 `DEFS`: the sheet's SVG `<defs>` (hatches, the lawn, the shaft gradient, the glow, the arrow
+/// markers), with the palette's colours.
+pub static DEFS: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    format!(
+        r##"
+<defs>
+  <pattern id="conc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#bdb5a8"/>
+    <line x1="0" y1="0" x2="0" y2="7" stroke="#8f877b" stroke-width="1.1"/>
+  </pattern>
+  <pattern id="conc_lt" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+    <rect width="7" height="7" fill="#dcd5ca"/>
+    <line x1="0" y1="0" x2="0" y2="7" stroke="#b3ab9f" stroke-width="0.9"/>
+  </pattern>
+  <pattern id="mech" patternUnits="userSpaceOnUse" width="10" height="10">
+    <rect width="10" height="10" fill="#e3ddd3"/>
+    <path d="M0,10 L10,0 M0,0 L10,10" stroke="#c4bcaf" stroke-width="0.8"/>
+  </pattern>
+  <pattern id="lawn" patternUnits="userSpaceOnUse" width="6" height="6">
+    <rect width="6" height="6" fill="{LAWN}"/>
+    <circle cx="1.5" cy="1.5" r="0.7" fill="#93ab6c"/><circle cx="4.5" cy="4.5" r="0.7" fill="#93ab6c"/>
+  </pattern>
+  <pattern id="deck" patternUnits="userSpaceOnUse" width="9" height="9" patternTransform="rotate(45)">
+    <rect width="9" height="9" fill="#9d958a"/>
+    <line x1="0" y1="0" x2="0" y2="9" stroke="#6f685f" stroke-width="1.3"/>
+  </pattern>
+  <linearGradient id="shaft_v" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="{LIGHT}" stop-opacity="0.55"/>
+    <stop offset="1" stop-color="{LIGHT}" stop-opacity="1"/>
+  </linearGradient>
+  <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+    <feGaussianBlur stdDeviation="7"/>
+  </filter>
+  <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="{INK}"/>
+  </marker>
+  <marker id="arr_faint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+    <path d="M0,0 L10,5 L0,10 z" fill="{GLASS}"/>
+  </marker>
+</defs>
+"##
+    )
+});
