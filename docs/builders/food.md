@@ -11,7 +11,7 @@ DalbitBars' tablet places, and `Kit.Food`. Earlier owners' records: `history/b2-
 
 Shared edges:
 - `studio/npc` Kitchen, FoodBus, TrayCarry and LifeJobs belong to npc-clock: a hook there is proposed to it first.
-- Builder quality has fixes in flight in DalbitFood and DalbitBars (agreed split, 2026-11-16): ToolServer, HandServer,
+- Builder quality (id aba31838cf4b2ae1f since 2026-11-16) has fixes in flight in DalbitFood and DalbitBars (agreed split, 2026-11-16): ToolServer, HandServer,
   ToolFlip, Eat, EatDrinks, Food.server, Setting, SettingSpots, HandRules, HandClient, HandTools, HandIntent, Hand,
   FoodClient, Interact, Bars.server, BarRules. Message quality before touching any of them.
 
