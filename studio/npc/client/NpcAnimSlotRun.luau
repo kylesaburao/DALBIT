@@ -20,9 +20,10 @@
 -- one already over by then (a late join, a body streamed in) is dropped unplayed. Then its track (deps.load, cached by
 -- the caller) is set up (deps.setup: looped and priority), plays at its fade and weight (1 when nil) and is placed at
 -- NpcAnimPlace.at once its Length reads above 0 (a looped one's at once, its place when it loads). A placing lands only
--- once a later step reads the track at its place (within deps.jump of its clock); until then each step places it
--- again, so a body streaming in snaps to its place within a frame of its track being ready, whatever the engine does
--- with a write it does not keep (a write on the frame the track starts, or before it has loaded). A looped track whose id
+-- once a later step reads the track at its place (within deps.jump of its clock) and moved off the value written (by
+-- over half the frame's advance, now.dt times its speed); until then each step places it again, so a body streaming in
+-- snaps to its place within a frame of its track starting, whatever the engine does with a write it does not keep (one
+-- read back unmoved before the track starts, then dropped as it starts from 0). A looped track whose id
 -- is the playing one goes on and is placed afresh (a republish on a new key or rate); a one-shot replays. A Music
 -- record is placed again when the song heard changes to its track (a listener reaching the new song). Any record is
 -- placed again when its clock jumps: it moved by more than deps.jump from what the frame's real seconds (now.dt, times
@@ -76,7 +77,8 @@ export type Run = {
 	rec: Rec?, -- the record playing, its track, whether placed and the song key it was placed on
 	track: AnimationTrack?,
 	placed: boolean,
-	landed: boolean, -- whether a step since the last placing read the track at its place
+	landed: boolean, -- whether a step since the last placing read the track at its place, moved off the write
+	wrote: number, -- the TimePosition the last placing wrote
 	key: string?,
 	last: number?, -- the playing record's clock at the last step
 	waiting: { Rec }, -- the records waiting to start, oldest first (one at most but on the Shot slot)
@@ -92,6 +94,7 @@ function NpcAnimSlotRun.new(deps: Deps, shots: boolean): Run
 		track = nil,
 		placed = false,
 		landed = false,
+		wrote = 0,
 		key = nil,
 		last = nil,
 		waiting = {},
@@ -180,33 +183,43 @@ local function place(run: Run, rec: Rec, track: AnimationTrack, now: Now)
 		return
 	end
 	track.TimePosition = position
+	run.wrote = position
 end
 
--- whether the playing track reads at its place on rec's clock now: within deps.jump of the clock (times the record's
--- rate, in track seconds), a looped one's distance taken round the loop
-local function atPlace(run: Run, rec: Rec, track: AnimationTrack, t: number): boolean
-	local length = track.Length
-	local position, ended = run.deps.at(rec, t, length)
-	if ended then
-		return true -- a one-shot over: its own end stops it
-	end
-	local off = math.abs(track.TimePosition - position)
+-- the distance from a to b on the track, a looped one's taken round the loop
+local function apart(rec: Rec, length: number, a: number, b: number): number
+	local off = math.abs(a - b)
 	if rec.looped then
 		off %= length
 		off = math.min(off, length - off)
 	end
-	return off <= run.deps.jump * math.abs(rec.rate)
+	return off
 end
 
--- a placing not yet seen to land (the header's rule): landed once the track reads at its place, else placed again;
--- a paused song lands it as it is (the song's seconds stand while the loop plays on)
+-- whether the playing track reads at its place on rec's clock now (within deps.jump of the clock, times the record's
+-- rate, in track seconds) and moved off the value the placing wrote by over half the frame's advance (a write read
+-- back unmoved is not yet kept: the track has not started); a one-shot over is (its own end stops it)
+local function atPlace(run: Run, rec: Rec, track: AnimationTrack, t: number, now: Now): boolean
+	local length = track.Length
+	local position, ended = run.deps.at(rec, t, length)
+	if ended then
+		return true
+	end
+	local read = track.TimePosition
+	local advance = now.dt * math.abs(track.Speed)
+	return apart(rec, length, read, position) <= run.deps.jump * math.abs(rec.rate)
+		and apart(rec, length, read, run.wrote) > advance / 2
+end
+
+-- a placing not yet seen to land (the header's rule): landed once the track reads at its place, moved off the write,
+-- else placed again; a paused song lands it as it is (the song's seconds stand while the loop plays on)
 local function checkLanded(run: Run, rec: Rec, track: AnimationTrack, now: Now)
 	local t = clockOf(run, rec, now)
 	if t == nil or not track.IsPlaying then
 		return
 	end
 	local heard = now.heard
-	if (rec.clock == run.deps.music and heard ~= nil and heard.paused) or atPlace(run, rec, track, t) then
+	if (rec.clock == run.deps.music and heard ~= nil and heard.paused) or atPlace(run, rec, track, t, now) then
 		run.landed = true
 	else
 		run.placed = false
