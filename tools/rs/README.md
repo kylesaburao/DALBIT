@@ -112,6 +112,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `seoul-towers` | none (library) | nothing: the Seoul towers' interface nodes `seoul.towers.form.<Tower>` (each tower's form law placed on its slid pad against the drum's joint line, `seoul_towerkit_form.place_on_pad`), `seoul.towers.joint.<Tower>` (`seoul_towers_joint.joint`, read from the form), `seoul.towers.stone_spec.<Tower>` (each tower module's `base_spec`: bands, collar, proud solids and zones, from the form, Production's rig list and Kit), `seoul.towers.housed.all` (`seoul_roof_fit.housed_ranges`) and `seoul.towers.shoes.all` (`seoul_towers_roof_seat.shoe_pairs`), their sources, the oracle dump `oracle/dump_form_joints.py` with its ignored test, and a drift test of every ported Python constant; context_plan's values come through `datum`, Kit's through `kit` |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
 | `suites` | `run_suites` (run through `bin/run_suites`), `run_suites_parity` | `studio/gates/run_suites.py`, whole: runs every offline suite by its header's command on the machine pool, at byte parity when it switched, with light suites batched on one slot, a per-suite result cache (on unless `--no-cache`) and per-suite times; `run_suites_parity` is its cache harness (replay, uncacheable) |
+| `tablemeshes` | `tablemeshes` | nothing (a new tool, brief 72): the table-mesh pipeline's tools: `dump` writes every table model's parts and consumption stages as one JSON (the constructors run offline in `luau` on the build mock, `tools/meshes/dump_table_specs.luau`), and `blender` runs Blender under machine-pool slots; `tools/meshes` itself stays a Blender script |
 | `trackanalysis` | `trackanalysis` (`cargo run -q --release --manifest-path tools/rs/Cargo.toml -p trackanalysis -- <bands> [<hall bands>]` from the repo root) | `track_analysis.py`, whole (deleted): each show venue's and the hall's track analyses from their band logs (Kit read from its text, the venue and hall keys from Kit evaluated by `luau` on a bundle `luaubundle` builds as `luau_bundle.py` does), each output's hop and gap-fill span its entry in `src/config.rs`, each header naming the logs' folders the run read (`tests/hall_header.rs`); `--check` compares the committed files, `--gaps` prints each track's gap-bin counts |
 | `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects; also the library `suites` takes discovery and closures from |
 
@@ -590,6 +591,35 @@ segment).
 starting with `#` are skipped and a CR before LF is dropped, so pages concatenate. The size is `#Source` (bytes). Each
 `# <total> rows` line (the snippet's first returned line per page) must equal the joined files' row count, so a page left
 out, or a place that changed between pages, is an error (exit 3) rather than a list of missing scripts.
+
+### tablemeshes
+
+```
+tablemeshes dump --out <specs.json> [--repo <root>]
+tablemeshes blender [--slots N] -- <blender args...>
+```
+
+Brief 72 (the table's food, drinks and tableware as Blender meshes); `tools/meshes/README.md` is the Blender side.
+
+- **`dump`** bundles the offline Roblox mock (`studio/gates/tests/build_mock_test.luau` up to its build heading, which it
+  must find exactly once, as `foodmodels.py` does), `tools/meshes/dump_table_specs.luau` and the sources the mock loads
+  (`studio/build`, its `Build/`, the five NPC modules the mock names and every ReplicatedStorage.DalbitFood module) as
+  one chunk (`dump::bundle`, on `luaubundle`'s long strings and Kit chunk), runs it with `luau` (`luaubundle`'s flags)
+  and takes the one `TABLEMESHES_JSON` line the script prints. Every other stdout line is progress. The script builds
+  each item through the real `FoodModels`, `SettingModels` and `Props` constructors and every consumption stage (counts
+  and fills from Kit, `FoodActRules`, `Interact`); a constructor warning fails the run. The JSON is checked by
+  `dump::validate` (stage names, counts falling to 0, a held item's last stage empty, a pot with no level repeating its
+  parts) and written by `dump::canon`, the one home of the number format (compact, keys in byte order, numbers rounded
+  to six places, whole numbers without a point), so equal models give equal bytes. It prints the item, stage and piece
+  counts. Its frame is studs relative to each item's WorldPivot.
+- **`blender`** takes `--slots N` machine-pool slots (default `DEFAULT_BLENDER_SLOTS`, 4) in one `Pool::take_many` call
+  (the multi-slot rule) and runs `/Applications/Blender.app/Contents/MacOS/Blender --threads N <args>`, forwarding its
+  exit code (128 plus the signal when one killed it). The plan is `mhold::caps::plan` and `caps::child_env`, so under an
+  ancestor's slots (`MOONLIGHT_LOCK_HELD`) it takes none and caps the threads at the ancestor's count. Every heavy Blender
+  run of the pipeline goes through it.
+- Tests: `cargo test -p tablemeshes` (the number format, key order and escapes; the validator on fixtures; the bundle's
+  text; the command line; `tests/blender.rs` on its own pool file with a stand-in program; `tests/dump.rs` runs the real
+  dump and checks its stage lists against Kit's values).
 
 ### whichsuites
 
