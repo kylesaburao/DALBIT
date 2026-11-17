@@ -1,3 +1,4 @@
+--!strict
 -- Structural-lock gate (run with execute_luau, datamodel "Edit"; read-only). A part is structural
 -- when Kit.structural has marked it with the attribute named Kit.STRUCTURAL. For every BasePart
 -- under each root (default Workspace.Dalbit.Building and Workspace.DalbitContext) it counts:
@@ -8,18 +9,19 @@
 -- or FAIL. A root with no structural parts fails: it was built without the lock.
 -- Roots parameter: to gate other builds (e.g. sibling rebuilds), set _G.gateRoots to a list of
 -- their folders before running; it is cleared on use, so a later run gates the defaults again.
+type KitApi = typeof(require(game.ServerStorage.DalbitBuild.Kit))
 local MAX_LISTED = 20 -- failures named per root: enough to find the constructor at fault; the counts cover the rest
-local roots = _G.gateRoots or { workspace.Dalbit.Building, workspace.DalbitContext }
+local roots: { Instance } = _G.gateRoots or { workspace.Dalbit.Building, workspace.DalbitContext }
 _G.gateRoots = nil
 -- Kit requires its sibling Plan, so copy the whole kit folder (a fresh require, as clearances.luau)
-local STRUCTURAL = require(game.ServerStorage.DalbitBuild:Clone().Kit).STRUCTURAL
+local STRUCTURAL = (require(game.ServerStorage.DalbitBuild:Clone().Kit) :: KitApi).STRUCTURAL
 assert(STRUCTURAL, "DalbitBuild.Kit has no STRUCTURAL: push the Kit with Kit.structural first")
 
 local out = {}
 for _, root in roots do
 	local structural, locked, anchored, stray, other = 0, 0, 0, 0, 0
 	local failures, failed = {}, 0
-	local function fail(what, p)
+	local function fail(what: string, p: Instance)
 		failed += 1
 		if failed <= MAX_LISTED then
 			table.insert(failures, "  " .. what .. " " .. p:GetFullName())

@@ -1,3 +1,4 @@
+--!strict
 -- Joints gate (run with execute_luau, datamodel "Edit"; read-only). Linear members that meet build
 -- through the Kit joint helper (Kit.run) and pass this gate (phase 5j). Under each root (default
 -- Workspace.Dalbit.Building) every visible Part (block or cylinder) and WedgePart becomes a plain
@@ -35,13 +36,17 @@
 -- A joint's plan point is the world point taken back through the building frame (Kit.Building, converted by
 -- BuildingFrame): the Building's plan terms. For a root off the Building (a lift folder, a context shop) it is the
 -- same point in the Building's plan terms, which are the site's while the frame is the identity.
+type KitApi = typeof(require(game.ServerStorage.DalbitBuild.Kit))
+type FrameApi = typeof(require(game.ServerStorage.DalbitBuild.BuildingFrame))
+type NamesApi = typeof(require(game.ServerStorage.DalbitBuild.BuildNames))
 local MAX_LISTED = 20 -- offenders named per root: enough to find the constructor at fault; the counts cover the rest
-local roots = _G.gateRoots or { workspace.Dalbit.Building }
+local roots: { Instance } = _G.gateRoots or { workspace.Dalbit.Building }
 _G.gateRoots = nil
 -- Kit requires its sibling Plan, so copy the whole kit folder (a fresh require, as clearances.luau)
 local kit = game.ServerStorage.DalbitBuild:Clone()
-local Kit = require(kit.Kit)
-local BuildingFrame = require(kit.BuildingFrame)
+local Kit = require(kit.Kit) :: KitApi
+local BuildingFrame = require(kit.BuildingFrame) :: FrameApi
+local OPEN_YAW = (require(kit.BuildNames) :: NamesApi).Doors.Attr.OpenYaw
 assert(
 	Kit.Joint and Kit.Joint.member,
 	"DalbitBuild.Kit has no Joint.member: push the Kit with the joint helper and its scope first"
@@ -267,7 +272,7 @@ local UNTEXTURED = { SmoothPlastic = true, Neon = true, Glass = true }
 
 -- normal (coplanar overlaps): the shared faces' outward normal, for entries with down = true (facing down within
 -- COPLANAR_TOL, as the coplanar check matches normals)
-local function accepted(list, a, b, normal)
+local function accepted(list: { any }, a: string, b: string, normal: { number }?): number?
 	for i, e in list do
 		local facing = not e.down or (normal ~= nil and normal[2] <= Kit.Detail.COPLANAR_TOL - 1)
 		local named = (string.find(a, e[1]) and string.find(b, e[2])) or (string.find(a, e[2]) and string.find(b, e[1]))
@@ -292,10 +297,10 @@ end
 
 -- The working swing door (Walls.swing: the part or model carrying OpenYaw) a part belongs to, if any: the door is
 -- built parked open, so pairs across its boundary exist only in that state and are not judged (DECISIONS 5j-41)
-local function doorOf(p, root)
-	local x = p
+local function doorOf(p: Instance, root: Instance): string?
+	local x: Instance? = p
 	while x and x ~= root do
-		if x:GetAttribute("OpenYaw") ~= nil then
+		if x:GetAttribute(OPEN_YAW) ~= nil then
 			return x:GetFullName()
 		end
 		x = x.Parent
@@ -369,7 +374,7 @@ for _, root in roots do
 		byKind[o.kind] += 1
 		local rel = string.sub(o.a, #prefix + 1)
 		local first, second = string.match(rel, "^([^%.]+)%.([^%.]+)%.")
-		local zone: string = first and (first .. "/" .. second) or (string.match(rel, "^([^%.]+)") or rel)
+		local zone: string = first and second and (first .. "/" .. second) or (string.match(rel, "^([^%.]+)") or rel)
 		if not byZone[zone] then
 			byZone[zone] = 0
 			table.insert(zones, zone)
