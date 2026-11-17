@@ -700,13 +700,19 @@ def meshes(ctx, mesh_prefix, cut_kind, cls, piece, seed, bitten, sear=True):
     return out, bites
 
 
+# one roughness over each mesh (a shared swatch): its look's
+ROUGHNESS = {ROLE_TONE: _meat_look.LEAN_ROUGHNESS, ROLE_FAT: _meat_look.FAT_ROUGHNESS,
+             ROLE_SOLID: _meat_look.CUT_ROUGHNESS, ROLE_SEAR: _meat_look.SEAR_ROUGHNESS}
+
+
 def tag(ctx, row, stages, model=None):
     """Tags a stage's meshes for the pipeline."""
     out = []
     for obj, role, side in row:
         maps = ["color"] if role == ROLE_SEAR else ["color", "normal"]
         kw = {} if side is None else {"side": side}
-        out.append(ctx.tag(obj, role, stages=stages, maps=maps, model=model, **kw))
+        out.append(ctx.tag(obj, role, stages=stages, maps=maps, model=model, uniform={"roughness": ROUGHNESS[role]},
+                           **kw))
     return out
 
 

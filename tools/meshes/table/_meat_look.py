@@ -22,8 +22,8 @@ from . import _field
 LEAN_VALUE = (0.8, 0.98)  # the lean map's grey range (mean about 0.89): the fat reads a little paler beside it
 FAT_VALUE = (0.94, 1.0)
 CUT_GRAIN_VALUE = (0.86, 1.0)  # the cut face's colours are multiplied by this grain range
-FIBRE_SCALE = (320.0, 24.0)  # noise cycles per stud across and along a muscle fibre
-PORE_SCALE = 900.0
+FIBRE_SCALE = (110.0, 14.0)  # noise cycles per stud across and along a muscle fibre (several texels a cycle at 1024)
+PORE_SCALE = 300.0
 FAT_MOTTLE_SCALE = 70.0
 LEAN_ROUGHNESS, FAT_ROUGHNESS, CUT_ROUGHNESS, SEAR_ROUGHNESS = 0.55, 0.42, 0.6, 0.75
 # Principled Specular IOR Level: moist meat, not a coat of lacquer

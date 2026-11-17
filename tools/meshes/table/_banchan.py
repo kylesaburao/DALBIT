@@ -479,16 +479,20 @@ def build(ctx, kind, colours, seed, bowl_name, food_name):
         smear.append(film(disc_points(r, 0.003, noise, 0.3, centre=tuple(c)), smear_z, kind.slot("Smear"), "smear", r))
 
     # the atlas: each piece's island once; the pool and the smear planar over the dish
-    wall = dish.wall
     rects = [("piece%d" % i, p.island[0], p.island[1]) for i, p in enumerate(pieces)]
-    rects += [("pool", 2 * wall, 2 * wall), ("smear", 2 * wall, 2 * wall)]
+    planar = {}  # the sauce islands, each the plan box of every film laid in it
+    for name, films in (("pool", list(pools.values())), ("smear", smear)):
+        pts = np.concatenate([f.v[:, :2] for f in films])
+        lo, hi = pts.min(axis=0), pts.max(axis=0)
+        planar[name] = lo
+        rects.append((name, hi[0] - lo[0], hi[1] - lo[1]))
     scale, at = _field.shelf_pack(rects, UV_PAD)
     index = {id(p): i for i, p in enumerate(pieces)}
 
     def uv_of(p):
-        if p.island in ("pool", "smear"):
-            u0, v0 = at[p.island]
-            return [[(u0 + (u + wall) * scale, v0 + (v + wall) * scale) for u, v in f] for f in p.uv]
+        if p.island in planar:
+            (u0, v0), (x0, y0) = at[p.island], planar[p.island]
+            return [[(u0 + (u - x0) * scale, v0 + (v - y0) * scale) for u, v in f] for f in p.uv]
         u0, v0 = at["piece%d" % index[id(p)]]
         return [[(u0 + u * scale, v0 + v * scale) for u, v in f] for f in p.uv]
 
@@ -499,7 +503,8 @@ def build(ctx, kind, colours, seed, bowl_name, food_name):
         parts = keep + ([pools[left]] if left > 0 else smear)
         obj = _object(food_name + "Food" + stage.capitalize(), parts, uv_of, kind.slot_names())
         looks.dress(obj)
-        out.append(ctx.tag(obj, "solid", stages=[stage], maps=["color", "normal"]))
+        # the sauce is glossier than the food: roughness is baked, not one swatch
+        out.append(ctx.tag(obj, "solid", stages=[stage], maps=["color", "normal", "roughness"]))
     return out
 
 

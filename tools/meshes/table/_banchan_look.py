@@ -20,11 +20,11 @@ from ._banchan_kinds import FOOD, HEAD, POOL, SEED, SMEAR, STEM
 GLAZE_ROUGHNESS = 0.22  # the bowl's glaze
 GLAZE_BUMP = (0.04, 0.002)
 ROUGH = {FOOD: 0.38, STEM: 0.42, HEAD: 0.4, SEED: 0.5, POOL: 0.12, SMEAR: 0.25}
-FLAKE_SCALE = 420.0  # chilli flakes per stud on a kimchi piece
+FLAKE_SCALE = 150.0  # chilli flakes per stud on a kimchi piece (several texels each at 1024)
 PASTE_COVER = 0.8  # the share of a kimchi stem the paste hides
 DRAG_LINES = 70.0  # smear streaks per stud across the drag
 TRACK_GAP = 0.03  # studs between the two chopstick tracks in the smear
-TRACK_W = 0.004  # studs, a track's width
+TRACK_W = 0.006  # studs, a track's width
 
 
 def kit_tone(rgb, step):
