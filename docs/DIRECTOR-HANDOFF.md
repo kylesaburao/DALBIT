@@ -21,6 +21,11 @@ messages briefs (DIRECTOR.md "Who does what"). Brief 71 (order-progress row) wen
 TestPlace4 (34876, served and connected). Rust scope: brief 70 item 7.
 Briefs 72 (table meshes) and 73 (grill capacity; bug first) from the interviewer: 73 to food, 72 to new builder
 **meshes** on TestPlace5 (34877, served and connected). Mesh exception in rules.md and DECISIONS Q2 (8e6f6b1fa).
+Briefs 74 (eating depth) to food, 75 (sky car exit) to sky-car, 76+77 (laser patterns, stadium brightness) to new
+builder **lasers** on TestPlace6 (34878, connected). npc-clock E released (brief 61 item 243): landing, then a MOONLIGHT
+check Play, then ask the user to save. quality's integration Play on TestPlace3 at 1d15d3b93. meshes' open questions
+1, 3, 8 are with the interviewer. Rules added: rojo.md test-place checkouts kept, stale Buildings rebuilt before Play;
+rules.md proven-identical refactors land early (b2826532b); implementer logs per branch.
 
 ## Close-up, session dir3 (2026-11-14; the user: "Shutdown session now")
 
