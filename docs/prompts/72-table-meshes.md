@@ -97,3 +97,28 @@ Round 3, stages of consumption (2026-11-16):
     builder's test place once ids exist: a full meal at a grill table (raw to charred meat, each bite stage, a poured and
     sipped drink to its finished look, a stew down to its pot ring, clearing), the brief 71 rings showing the meshes, and
     the parts version still shown for any item without ids.
+
+## Round 4 (2026-11-16, meshes' questions through the director)
+
+17. **NPC food:** "Yes, NPC food empties" (Rec). NPC diners' dishes and glasses go down through the same consumption
+    stages: npc-clock's eating animation steps the same food levels, so NPC tables show dishes eaten down and their
+    leftovers (item 15).
+18. **Drinks' vessels:** "A vessel per drink now" (against the rec of meshing today's vessels only). Every drink is
+    served in its own vessel in this brief, which changes serving and pouring (`Kit.Food.Table.DrinkLay`, the drink
+    recipes, `PourRules`, the tools). The set, approved by the user ("Approve this set", Rec):
+    - SOJU, GRAPEFRUIT SOJU, YUJA SOJU: the green soju bottle and shot glasses, as now;
+    - BEER, SOMAEK: the beer bottle and beer glass, as now;
+    - MAKGEOLLI: a brass kettle that pours into shallow brass bowls;
+    - BARLEY TEA: a ceramic teapot and handle-less cups;
+    - FULL MOON (highball): a tall highball glass with ice;
+    - ECLIPSE: a coupe;
+    - HALO (no alcohol): a stemmed glass;
+    - MOONWATER (soda): a tall glass with a crescent of ice;
+    - UMBRA OLD FASHIONED: a rocks glass with one big ice cube;
+    - CHAMPAGNE TOWER: its coupes, as now;
+    - the bars' and lounges' other drinks by type the same way.
+    The kettle and the teapot pour into their bowls and cups as the soju bottle pours into shot glasses; the cocktails
+    come poured, one glass each, sipped down with item 10's stage details. Upload names name the vessel, never the drink
+    (rules.md "Asset names").
+19. **Order of work:** "Sheet first as planned" (against the rec of a 3-item pilot). Every item is made and judged, the
+    user reviews the one sheet (item 3), then the whole upload.
