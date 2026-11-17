@@ -2920,10 +2920,13 @@ Kit.Detail = {
 	HEAD_FLASH = 2, -- head brightness scale while it flashes on a drop
 	-- flashes: the user's caps for every flashing fixture in both venues, each laser emitter and each lamp on its own
 	-- (brief 55 items 6 and 7): no count is shared between fixtures
-	FLASH_CAP_RATE = 10, -- flashes per second at most for one emitter or lamp in normal play
+	FLASH_CAP_RATE = 20, -- flashes per second at most for one emitter or lamp in normal play, a gap of 0.05 s (the user,
+	-- brief 76 items 5, 8 and 18: "20 a second per laser", "Lasers and lights", "Yes, everything
+	-- to 20": every laser and lamp, the hall included)
 	FLASH_CALM_RATE = 3, -- flashes per second at most under reduce motion, and the floor every fade, ramp and counted
 	-- beat keeps (their gap, 1 / this, is what "a flash gap" means to a fade)
-	FLASH_ON = 0.05, -- seconds a flash stays lit
+	FLASH_ON = 0.05, -- seconds a flash stays lit as the Build stamps it (ClubRig's FlashOn attribute); runtime lamps
+	-- hold Kit.ClubLife.Show.Flash.OnSeconds, which is under the 1 / FLASH_CAP_RATE gap
 	CLUB_PEAK_FALL = 0.5, -- fraction per second the music's running peak falls: the beat scale adapts within seconds
 	CLUB_QUIET = 0.0001, -- music level (RmsLevel) under which the rig reads no music: its beat scale runs full
 	LEVEL_SMOOTH = 0.15, -- seconds: time constant of the smoothed music level that the lights' brightness follows
@@ -8419,11 +8422,14 @@ Kit.ClubLife.Rave = {
 			},
 		},
 	},
+	-- the lasers' runtime look at Rave and Event (brief 76 item 9, the user: "Brighter, snappier, a touch thicker"): beams
+	-- more solid, brighter and a touch thicker than before, still above the club show's (Show.RoomClub) and Event above
+	-- Rave; starting values for the Play look check. Kit.Detail.LASER_T and LASER_WIDTH stay as built
 	Levels = {
 		Rave = {
-			LaserWidth = 1.5, -- a lit beam's width, times LASER_WIDTH: bolder lines
-			LaserT = Kit.Detail.LASER_T / 2, -- a lit beam's transparency: half the club show's, stronger
-			LaserBrightness = 1.5, -- a beam's Brightness (the club show's is at most 1)
+			LaserWidth = 1.7, -- a lit beam's width, times LASER_WIDTH: bolder lines
+			LaserT = Kit.Detail.LASER_T / 4, -- a lit beam's transparency: a quarter of the built one, solid
+			LaserBrightness = 2.25, -- a beam's Brightness (the club show's is Show.RoomClub's)
 			SweepScale = 1.5, -- the sweep either way of the aim, times LASER_SWEEP: wider
 			SweepBeats = 8, -- beats for a sweep there and back: two bars, faster than LASER_PERIOD
 			TiltBeats = 16, -- beats for a tilt up and back (between LASER_RISE and LASER_TILT, never down)
@@ -8449,9 +8455,9 @@ Kit.ClubLife.Rave = {
 			AccentFixtures = "Wash,Lasers,Halo",
 		},
 		Event = {
-			LaserWidth = 2,
-			LaserT = Kit.Detail.LASER_T / 4,
-			LaserBrightness = 2,
+			LaserWidth = 2.3,
+			LaserT = Kit.Detail.LASER_T / 8,
+			LaserBrightness = 3,
 			SweepScale = 2,
 			SweepBeats = 4, -- one bar
 			TiltBeats = 8,
@@ -9623,12 +9629,12 @@ Kit.ClubLife.Show = table.freeze({
 	}),
 	-- the flash limit (Show/FlashGuard, brief 55 items 6 and 7; RoomSettings reads it): each laser emitter and each
 	-- lamp flashes at most MaxRate times a second on its own, with no room-wide count, and each family's gate accepts a
-	-- frame within Tolerance seconds of an accepted onset: under half of one emitter's gap (1 / MaxRate), so a gate
-	-- never reaches into a neighbouring flash
+	-- frame within Tolerance seconds of an accepted onset: a quarter of one emitter's gap (1 / MaxRate, under half of
+	-- it), so a gate never reaches into a neighbouring flash
 	Flash = table.freeze({
 		MaxRate = Kit.Detail.FLASH_CAP_RATE,
 		CalmRate = Kit.Detail.FLASH_CALM_RATE, -- comfort's rate under reduce motion, and the fades' and beats' floor
-		Tolerance = 1 / 32,
+		Tolerance = 1 / (4 * Kit.Detail.FLASH_CAP_RATE),
 		-- brief 76 (the director's answer to its question 4: "a runtime venue on-time of 0.025 s, no Build turn"): seconds
 		-- a venue lamp's flash stays lit at runtime, inside one emitter's gap (1 / MaxRate; brief 76 items 8 and 18)
 		OnSeconds = 0.025,
@@ -9681,8 +9687,11 @@ Kit.ClubLife.Show = table.freeze({
 		}),
 	}),
 	-- the lasers at Club on the room generators (LaserAims: Rave and Event take their level's values): the club
-	-- show's own beam transparency, its full brightness and built width, and its sweep either way of the aim
-	RoomClub = table.freeze({ LaserT = Kit.Detail.LASER_T, LaserBrightness = 1, LaserWidth = 1, SweepScale = 1 }),
+	-- show's own beam transparency, brightness and width times the built one, and its sweep either way of the aim. Brief
+	-- 76 item 9 (the user: "Brighter, snappier, a touch thicker"): more solid and brighter than the built beam and a touch
+	-- thicker, under Rave.Levels'; starting values for the Play look check. The stadium reads these too (its beams also
+	-- take its Beams' LaserBrightness, already the Beam's documented top)
+	RoomClub = table.freeze({ LaserT = Kit.Detail.LASER_T / 2, LaserBrightness = 1.5, LaserWidth = 1.2, SweepScale = 1 }),
 	-- the atmosphere's calibration for ECLIPSE (Show/Atmosphere's AtmosphereParams, studio/club/client/RoomHaze.luau):
 	-- a density of 1 is today's haze (Rave.Haze's Density of the pit's build rate, Base of it in the pit and the rest
 	-- in the field), so a preset's Target 1 at multiplier 1 is today's look.
@@ -10289,13 +10298,16 @@ do
 				-- the pool ellipse's longest stretch along the beam's lean (1 / cos of the incidence, held here so a
 				-- grazing beam's pool stays a pool)
 				PatchStretchMax = 3,
-				-- the stadium lasers' width over the room's
-				LaserWidth = 4.5,
+				-- the stadium lasers' width over the room's (brief 76 item 9, "a touch thicker": a small rise; a starting
+				-- value for the Play look check)
+				LaserWidth = 5,
 				-- the lasers' Beam.Brightness: its documented top (the Beam reference: 0 to 10000) (answer 1)
 				LaserBrightness = 10000,
 				-- the Beam.Brightness of a laser showing a colour; white keeps LaserBrightness. A Beam washes to white at
 				-- high Brightness (Studio test, 2026-11-06: every colour white at LaserBrightness, LightEmission 0 no
-				-- better); this is where violet, the weakest colour, reads clearly (the user's pick)
+				-- better); this is where violet, the weakest colour, reads clearly (the user's pick). Brief 76 item 9's
+				-- punch for coloured beams comes from RoomClub's lower LaserT, not from a higher value here, which would
+				-- whiten them; a starting value for the Play look check
 				LaserBrightnessColour = 4,
 				-- the lasers' Beam.LightEmission: its top (the Beam reference: 0 to 1), the brightest a beam reads
 				-- (answer 1)

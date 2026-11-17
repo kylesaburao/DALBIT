@@ -20,7 +20,7 @@
 --     deps.emitters      the venue session's flash limiter state (FlashGuard.emitters): each head is its own emitter, its
 --                        key FlashGuard.emitterKey(the heads family, N), made once per head (brief 55 items 6, 7 and 23)
 --     deps.calmRate      the venue's Show.Flash.CalmRate: the beat is counted half time while faster
---     deps.flashOn       seconds a beat flash stays lit (Kit.Detail.FLASH_ON): the time flashBoost holds
+--     deps.flashOn       seconds a beat flash stays lit (Kit.ClubLife.Show.Flash.OnSeconds): the time flashBoost holds
 --     deps.warn          prints one warning line (Roblox's warn at runtime); each reason warned once per track
 --     deps.momentFactor  the circle's turn over the lap's for the moment's lap (StadiumMoments.factor, ClubRave.momentFactor);
 --                        nil: 1, the cap's own lap

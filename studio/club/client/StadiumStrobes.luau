@@ -9,7 +9,7 @@
 --     deps.venueId  the venue's id; deps.bars its lit bars (RoomBus.Bars); deps.watch the session's RigWatch; deps.warn
 --     Roblox's warn. Warned once: no light bound at the first write (not streamed in, or built with none).
 --     deps.emitters the venue session's flash limiter state (FlashGuard.emitters), deps.maxRate the venue's
---     Show.Flash.MaxRate and deps.flashOn the seconds an own flash holds (Kit.Detail.FLASH_ON). Each bar is its own
+--     Show.Flash.MaxRate and deps.flashOn the seconds an own flash holds (Kit.ClubLife.Show.Flash.OnSeconds). Each bar is its own
 --     emitter (brief 55 items 6, 7 and 23): its key FlashGuard.emitterKey(the architecture family, the bar's name), made
 --     once per bar; every on-edge of a bar's lights (the room's, a cue's or an own flash) goes through FlashGuard.emitter
 --     at deps.maxRate on the handle's clock, and a bar refused stays off for that flash while the others light
