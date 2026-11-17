@@ -29,3 +29,11 @@ Builder **quality** (TestPlace3, port 34875).
    and the size digest as a kit module. Each tool's rule doc then points at it.
 3. **Where it lives** (the user: "All places (Recommended)"): synced into MOONLIGHT and the test places; server-only,
    `RunService:IsStudio()`-guarded, never reaching players.
+4. **All cleanups now** (the user, 2026-11-16: "Do all cleanups now"; which: "Sky car follow-ups, Old worktrees,
+   branches, Rest of the survey"):
+   - sky-car: the item 73 caveats and its cleanup list (skycar_names coverage, the harness split, the Font.new mock).
+   - Housekeeping: remove worktrees and local branches already merged into main; parked unmerged ones stay.
+   - The rest of `docs/builders/quality.md` step 1: quality takes the review bugs, duplication, test gaps and per-frame
+     costs; sky-car, after its follow-ups, takes the strict-typing and baseline debt outside `studio/npc`; the
+     `studio/npc` debt and npc-efficiency items go to npc-clock after its in-flight work lands. Items needing the
+     user's word are asked separately and recorded below.
