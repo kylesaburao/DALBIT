@@ -55,6 +55,8 @@ type State = FoodState.State
 type Clear = typeof(TableWatch.newClear())
 
 local RIG, PREFIX, MODULE = FoodNames.RIG, FoodNames.PREFIX, FoodNames.MODULE
+-- between the keys of the set-down record joined to compare it
+local SEP = ","
 
 -- the modules found here that FoodNames does not name: the tablet's screen names (ReplicatedStorage.DalbitFood) and the
 -- NPC runtime's job kinds (ServerScriptService.DalbitNpcs)
@@ -93,6 +95,8 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	-- the set-down keys LedgeSpots has written (the bare ledges' spots)
 	local ledgesWritten: LedgeSpots.Written = {}
 	local ledgeDeps: LedgeSpots.Deps = { Tables = Tables, TableItems = TableItems, Spots = Spots, Kit = Kit }
+	-- the set-down keys as of the last pass, joined
+	local setDownsSeen = ""
 	local DataModel = game
 	local Players, ServerScriptService = DataModel:GetService("Players"), DataModel:GetService("ServerScriptService")
 	-- every warning of this module goes out here
@@ -265,6 +269,16 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		Tables.syncPlaces()
 		Tables.syncSetDowns()
 		LedgeSpots.sync(ledgeDeps, ledgesWritten)
+		-- an Open place's Stand spots may lie on a ledge (SettingSpots.open), so they are written again when the ledges change
+		local setDowns = table.concat(Tables.setDownKeys(), SEP)
+		if setDowns ~= setDownsSeen then
+			setDownsSeen = setDowns
+			for key, had in placeTablets do
+				if had.class == Tables.CLASS.Open then
+					syncExtent(key, had.class, true)
+				end
+			end
+		end
 		local live = {}
 		for _, key in Tables.places() do
 			live[key] = true
@@ -471,6 +485,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		notes = notes,
 		reset = function()
 			LedgeSpots.reset(ledgeDeps, ledgesWritten)
+			setDownsSeen = ""
 			for key, had in placeTablets do
 				syncExtent(key, nil, had.class == Tables.CLASS.Open)
 			end

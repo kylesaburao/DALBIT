@@ -130,6 +130,29 @@ test("stand: on a turned surface the area is turned with it", function()
 	near(area.x, 99, "centre x")
 end)
 
+-- ---------------------------------------------------------------- nearestStand
+-- two 6 by 1 ledges along world X, 4 and 3.5 high, at z 60 and z 56, centred on x 100
+local FAR: SpotPlans.Surface = { box = { cx = 100, cz = 60, ax = 1, az = 0, hx = 3, hz = 0.5 }, top = 4 }
+local NEAR: SpotPlans.Surface = { box = { cx = 100, cz = 56, ax = 1, az = 0, hx = 3, hz = 0.5 }, top = 3.5 }
+
+test("nearestStand: the surface nearest the seat by edge gap, with its area", function()
+	-- a seat at (101, 53): NEAR's edge is 2.5 off (55.5), FAR's 6.5 (reach 3 reaches NEAR only)
+	local surface, area = SpotPlans.nearestStand({ FAR, NEAR }, { x = 101, z = 53 }, 3)
+	check(surface == NEAR, "the near ledge, whichever order they are listed in")
+	local on = area :: SpotPlans.Area
+	near(on.w, 5, "its width: 98..104 clipped to the ledge's 97..103")
+	near(on.x, 100.5, "centre x")
+	near(on.d, 0.5, "depth: the seat's reach 50..56 clipped to the ledge's 55.5..56.5")
+	near(on.z, 55.75, "centre z")
+end)
+
+test("nearestStand: of two within reach the smaller gap wins; none within reach is nil", function()
+	local surface = SpotPlans.nearestStand({ FAR, NEAR }, { x = 100, z = 57.5 }, 3)
+	check(surface == NEAR, "NEAR is 1 off, FAR 2 off")
+	check(SpotPlans.nearestStand({ FAR, NEAR }, { x = 100, z = 80 }, 3) == nil, "20 past both")
+	check(SpotPlans.nearestStand({}, { x = 100, z = 58 }, 3) == nil, "no ledges")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

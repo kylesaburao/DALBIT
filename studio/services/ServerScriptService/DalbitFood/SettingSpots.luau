@@ -17,9 +17,11 @@
 -- An Open surface also gets what its extent frames, when the food server hands over its Settings root (FoodTablets): one
 -- scrap dish (a ScrapDish entry in Settings/<key> with its Scrap spot, SpotPlans.dish: the surface's centre, clear of the
 -- tablet's stand) and one Stand spot per seat of the key (Stand_<the seat's number in Tables.seatsOf>, naming its Seat),
--- the part of the surface within Kit.Food.Spot.StandReach of the seat (SpotPlans.stand). A surface with no room for the
--- dish, and a seat with no surface within reach, get none, each said once. The anchor of a Seat (a stool or sofa seat
--- carrying the place) is no surface: such a key gets neither.
+-- the part of the surface within Kit.Food.Spot.StandReach of the seat (SpotPlans.stand). A seat with no part of the
+-- key's surface within reach takes the nearest bare ledge or rail (Tables.setDownOf) within reach instead
+-- (SpotPlans.nearestStand): its Stand spot is still the key's, on that ledge's top. A surface with no room for the dish,
+-- and a seat with no surface within reach, get none, each said once. The anchor of a Seat (a stool or sofa seat carrying
+-- the place) is no surface: such a key gets neither.
 -- Every extent's Class is the table's (Tables.classOf); a key Tables has no class for is written Assigned, with a
 -- warning.
 -- A point spot's Size is its piece's footprint (FoodModels.footprint, SettingModels.half); capacities are
@@ -332,17 +334,40 @@ local function layDish(m: Mods, key: string, box: any, anchor: Inst, top: number
 	write(m, key, K.Scrap, K.Scrap, pivot, square(m, r), nil)
 end
 
--- an Open surface's Stand spots: one per seat of the key with surface within reach of it
+-- the bare ledges and rails (Tables.setDownOf: their footprint and the height of their tops) as the surfaces a seat's
+-- Stand area may lie on
+local function ledgeSurfaces(m: Mods): { SpotPlans.Surface }
+	local out: { SpotPlans.Surface } = {}
+	for _, ledgeKey in m.Tables.setDownKeys() do
+		local box, setDown = m.Tables.boxOf(ledgeKey), m.Tables.setDownOf(ledgeKey)
+		if box ~= nil and setDown ~= nil then
+			table.insert(out, { box = box, top = setDown.pivot.Position.Y })
+		end
+	end
+	return out
+end
+
+-- an Open surface's Stand spots: one per seat of the key, on the key's own surface within reach of the seat, else on the
+-- nearest bare ledge or rail within reach of it (a seat far from the key's counter, such as a club booth); a seat with
+-- neither gets none
 local function layStands(m: Mods, key: string, box: any, top: number)
 	local G, K = geomOf(m), spotsOf(m).KIND
 	local reach = m.Kit.Food.Spot.StandReach
+	local own: SpotPlans.Surface = { box = box, top = top }
+	local ledges: { SpotPlans.Surface }? = nil
 	local without = 0
 	for n, seat in m.Tables.seatsOf(key) do
-		local area = SpotPlans.stand(box, { x = seat.Position.X, z = seat.Position.Z }, reach)
+		local at = { x = seat.Position.X, z = seat.Position.Z }
+		local surface: SpotPlans.Surface?, area = own, SpotPlans.stand(box, at, reach)
 		if area == nil then
+			ledges = ledges or ledgeSurfaces(m)
+			surface, area = SpotPlans.nearestStand(ledges, at, reach)
+		end
+		if surface == nil or area == nil then
 			without += 1
 		else
-			local pivot = G.frame(G.vec(area.x, top, area.z), G.vec(box.ax, 0, box.az), G.vec(0, 1, 0))
+			local axis = surface.box
+			local pivot = G.frame(G.vec(area.x, surface.top, area.z), G.vec(axis.ax, 0, axis.az), G.vec(0, 1, 0))
 			write(m, key, K.Stand .. SEP .. n, K.Stand, pivot, G.vec(area.w, 0, area.d), seat)
 		end
 	end

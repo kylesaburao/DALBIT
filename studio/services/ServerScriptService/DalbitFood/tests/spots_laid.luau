@@ -73,7 +73,9 @@ local function node(name: string, parent: any?): any
 end
 
 -- the world: the spot store (key/id -> attrs), the extents, Tables' answers and TableItems' entry functions
-local function world(box: any, anchor: any, seats: { any })
+-- ledges: the bare ledges' set-downs, { [key]: { box, top } } (none by default)
+local function world(box: any, anchor: any, seats: { any }, ledges: { [string]: any }?)
+	local ledgeOf: { [string]: any } = ledges or {}
 	local spots: { [string]: any } = {}
 	local extents: { [string]: any } = {}
 	local added: { any } = {}
@@ -100,8 +102,21 @@ local function world(box: any, anchor: any, seats: { any })
 			classOf = function(_key: string): string
 				return CLASS.Open
 			end,
-			boxOf = function(_key: string): any
-				return box
+			boxOf = function(key: string): any
+				local ledge = ledgeOf[key]
+				return if ledge ~= nil then ledge.box else box
+			end,
+			setDownKeys = function(): { string }
+				local keys = {}
+				for key in ledgeOf do
+					table.insert(keys, key)
+				end
+				table.sort(keys)
+				return keys
+			end,
+			setDownOf = function(key: string): any
+				local ledge = ledgeOf[key]
+				return if ledge ~= nil then { pivot = { Position = { Y = ledge.top } } } else nil
 			end,
 			anchorOf = function(_key: string): any
 				return anchor
@@ -276,6 +291,38 @@ test("open: with a root, the dish and one Stand spot per seat in reach, naming t
 	eq(spots["Bar_1/Stand_2"], nil, "a seat 18 past the surface has none")
 	eq(#said, 1, "said once")
 	eq(string.find(said[1], "1 seats have no surface", 1, true) ~= nil, true, "the far seat is said")
+end)
+
+test(
+	"open: a seat far from the key's surface takes the nearest ledge within reach: its Stand spot, on the ledge's top",
+	function()
+		local booth, lost = seatAt(140, 52), seatAt(100, 90)
+		-- two ledges, each 6 by 1: Ledge_A at (140, 55) with its long side along world Z, 4 high, right beside the seat;
+		-- Ledge_B at (143.5, 52.5) along world X, 3.5 high, whose near end is 0.5 from the seat
+		local ledges = {
+			Ledge_A = { box = { cx = 140, cz = 55, ax = 0, az = 1, hx = 3, hz = 0.5 }, top = 4 },
+			Ledge_B = { box = { cx = 143.5, cz = 52.5, ax = 1, az = 0, hx = 3, hz = 0.5 }, top = 3.5 },
+		}
+		local m, spots, _, root = world(BOX, partAnchor(100, 52), { booth, lost }, ledges)
+		table.clear(said)
+		SettingSpots.open(m, "Bar_1", root)
+		local stand = spots["Bar_1/Stand_1"]
+		eq(stand ~= nil, true, "the booth seat has a Stand spot under the key")
+		eq(stand[ATTR.Seat], booth, "naming its seat")
+		eq(stand[ATTR.Pivot].at.Y, 4, "on Ledge_A's top: the seat is beside it (gap 0), 0.5 from Ledge_B")
+		eq(stand[ATTR.Pivot].at.X, 140, "centre x")
+		eq(stand[ATTR.Pivot].right.Z, 1, "turned as the ledge")
+		eq(spots["Bar_1/Stand_2"], nil, "a seat past every surface's and ledge's reach has none")
+		eq(#said, 1, "said once")
+		eq(string.find(said[1], "1 seats have no surface", 1, true) ~= nil, true, "the lost seat is said")
+	end
+)
+
+test("open: a seat with a surface of its own within reach never takes a ledge", function()
+	local ledges = { Ledge_A = { box = { cx = 98, cz = 53, ax = 1, az = 0, hx = 3, hz = 0.5 }, top = 9 } }
+	local m, spots, _, root = world(BOX, partAnchor(100, 52), { seatAt(98, 53) }, ledges)
+	SettingSpots.open(m, "Bar_1", root)
+	eq(spots["Bar_1/Stand_1"][ATTR.Pivot].at.Y, 3, "the key's own surface's top, not the ledge's")
 end)
 
 test("open: the dish slides clear of the tablet's foot at the surface's centre", function()
