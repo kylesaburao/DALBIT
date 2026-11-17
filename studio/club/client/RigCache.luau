@@ -16,8 +16,9 @@
 --   RigCache.gap(c, calm) -> number      the least time between flashes: c.slowGap with reduce motion on, else c.fastest
 --   RigCache.flashRate(c, calm) -> number  the comfort policy's flash rate (Comfort.flashRate of c.flash)
 --   Cache: flash as given, 1 / its MaxRate as fastest (the gate between flashes in normal play) and 1 / its CalmRate as
---     slowGap (reduce motion's gate, and the floor the counted beats keep); the rig's values (ClubRig's: Dim, GlowMin,
---     CoronaGlow, CoronaBrightness, FlashOn, DropTime (a drop's flash time, in seconds) as dropTime, LaserT, the laser
+--     slowGap (reduce motion's gate, and the floor the counted beats keep), Kit.ClubLife.Show.Flash.OnSeconds as flashOn (a
+--     flash's lit time, under fastest); the rig's values (ClubRig's: Dim, GlowMin,
+--     CoronaGlow, CoronaBrightness, DropTime (a drop's flash time, in seconds) as dropTime, LaserT, the laser
 --     angles in radians, LaserMax,
 --     LaserMinY, BeamFadeSteps, the white and violet light and lens colours, VipPeriod, and the pit's box as the Build
 --     stamps it: pitBox its centre and axes on the Building's frame, pitHalf half its size along them, pitY its floor's
@@ -39,6 +40,7 @@
 --   momentAir; the units keep the beams' and lenses' colour keys.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RigCache. Mirror of studio/club/client/RigCache.luau in the project
 -- folder.
+local Kit = require("../DalbitShared/Kit")
 local ClubRave = require("./ClubRave")
 local Comfort = require("./Show/Comfort")
 local HaloShow = require("./HaloShow")
@@ -147,7 +149,7 @@ local function readRig(cs: Instance, rays: RaycastParams, flash: Comfort.FlashRa
 		glowMin = a(R.GlowMin),
 		coronaGlow = a(R.CoronaGlow),
 		coronaBright = a(R.CoronaBrightness),
-		flashOn = a(R.FlashOn),
+		flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 		flash = flash,
 		fastest = 1 / flash.MaxRate,
 		slowGap = 1 / flash.CalmRate,

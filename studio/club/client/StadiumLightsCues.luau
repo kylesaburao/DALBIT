@@ -7,7 +7,8 @@
 --     entry naming no Config warns and returns nil.
 --     It yields nothing: the Config is taken as it arrives, its cue read then (a client arriving mid-cue takes it on the
 --     next frame) and followed by its attribute signal. The values: the burst's period 1 / Show.Flash.MaxRate and a
---     flash's length Kit.Detail.FLASH_ON; each lamp's own flash limit is the session's, where the lamp is written
+--     flash's length Kit.ClubLife.Show.Flash.OnSeconds; each lamp's own flash limit is the session's, where the lamp is
+--     written
 --   StadiumLightsCues.step(h, key, pos, calm) -> StadiumLightsRules.Over?
 --     one frame with music (key the track's, pos its TimePosition, calm the player's reduce motion): what to show on top of
 --     the frame. It sets the local player's ClubLightsNames.Player.Running to the kind running, as ClubLightsRig does, so the
@@ -120,7 +121,7 @@ function StadiumLightsCues.start(deps: Deps): Handle?
 	h = {
 		rules = StadiumLightsRules.new({
 			flashGap = 1 / deps.entry.Show.Flash.MaxRate,
-			flashOn = Kit.Detail.FLASH_ON,
+			flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 			warn = warnOnce,
 		}),
 		scope = Scope.new(),
