@@ -36,7 +36,17 @@
 --                                    -- park's terms): on the park's guard edge (the page's EDGES) nearest at, at at's
 --                                    -- place along it (held margin inside its ends), pulled margin inside it; nil with
 --                                    -- no edge
--- Types: Point { x, y }, Leg { a, b }, Edge (the page's EDGES), Ride, Action, Effects, Link, Found, Entry, Posting.
+--   SkyCarPartyRules.greetSpot(post, face, desk, behind, clear) -> Spot? -- where an arriving party stands at a bay's
+--                                    -- host stand, in one frame (the plan's): post the host's point behind the stand,
+--                                    -- face the direction it looks (toward the guests), desk the stand's desk point
+--                                    -- (on its middle), behind how far the post stands behind the stand's back face
+--                                    -- (Kit.Npc.AisleGap, the post's own offset), clear how far past the stand's front
+--                                    -- face the spot lies. The front face is as far beyond the desk as the desk is past
+--                                    -- the back face; the spot is on the post's line, clear past it, its rows stepping
+--                                    -- away from the stand (dir). nil when face has no length or the desk is not past
+--                                    -- the back face
+-- Types: Point { x, y }, Leg { a, b }, Edge (the page's EDGES), Spot { at, dir }, Ride, Action, Effects, Link, Found,
+-- Entry, Posting.
 -- Values: none of its own (Kit.Npc.SkyCar's are passed in).
 -- Mirror of studio/npc/SkyCarPartyRules.luau in the project folder.
 local SkyCarPartyRules = {}
@@ -57,6 +67,8 @@ export type States = { Waiting: string, Flying: string, Landed: string, Done: st
 export type Link<T> = { tried: boolean, api: T? }
 -- a step's effects (SkyCarPartyRules.run): go seats the guests and calls the car, false when its ride was refused
 export type Effects = { go: () -> boolean, out: () -> (), back: () -> () }
+-- where a party stands at a bay's host stand: the spot and the direction its rows step away from the stand
+export type Spot = { at: Point, dir: Point }
 -- a staff post found in the place: its bay and role (the Attachment's attributes) and full name
 export type Found = { bay: string, role: string, name: string }
 -- a roster entry (Kit.Npc.Staff's) as far as this reads it
@@ -273,6 +285,21 @@ function SkyCarPartyRules.doorPoint(edges: { Edge }, at: Point, margin: number):
 	local along = math.clamp(if best.axis == AXIS.X then at.x else at.y, best.a0 + margin, best.a1 - margin)
 	local across = best.line - best.out * margin
 	return if best.axis == AXIS.X then { x = along, y = across } else { x = across, y = along }
+end
+
+function SkyCarPartyRules.greetSpot(post: Point, face: Point, desk: Point, behind: number, clear: number): Spot?
+	local length = math.sqrt(face.x ^ 2 + face.y ^ 2)
+	if length == 0 then
+		return nil
+	end
+	local dir: Point = { x = face.x / length, y = face.y / length }
+	local toDesk = (desk.x - post.x) * dir.x + (desk.y - post.y) * dir.y
+	if toDesk <= behind then
+		return nil
+	end
+	-- the desk is on the stand's middle: the front face is as far beyond it as it is past the back face
+	local out = 2 * toDesk - behind + clear
+	return { at = { x = post.x + dir.x * out, y = post.y + dir.y * out }, dir = dir }
 end
 
 return table.freeze(SkyCarPartyRules)
