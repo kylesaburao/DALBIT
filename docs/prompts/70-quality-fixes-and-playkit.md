@@ -56,3 +56,9 @@ Builder **quality** (TestPlace3, port 34875).
    - Ledges: "Build them (Recommended)": every ledge and rail on brief 22 item 44's list, sized to each ledge's top,
      in the next MOONLIGHT turn.
    - Director's call (keeps today's look): Bowl, Stand and Ledge show only the existing hover glow, no permanent marker.
+7. **Rust rewrites, scope** (2026-11-16): `tools/meshes` stays a Blender script, out of the Rust rewrites (the user:
+   "Keep it in Blender (Recommended)"). Director's calls: parity is byte-identical on every output (SVG, check lines,
+   Plan.luau, approaches, exit codes); `render_plan.py` stays on disk read-only until build_anims is ported to read
+   Plan.luau, then both retire; `npc_approaches --plan` is dropped; `seoul_plan_diff` retires (plandiff covers it);
+   `mock_snapshot` ports with the gate scripts; the Seoul roof port (removing the `structural_all` fix-up) is rust's,
+   last in order.
