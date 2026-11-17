@@ -9,6 +9,7 @@
 
 pub mod ceiling;
 pub mod core_kitchen;
+pub mod dining;
 pub mod door_plates;
 pub mod eclipse;
 pub mod extras;
@@ -19,6 +20,8 @@ pub mod layout;
 pub mod levels;
 pub mod lower;
 pub mod palette;
+pub mod restrooms;
+pub mod rig;
 pub mod settled;
 pub mod shapes;
 pub mod umbra;
@@ -37,6 +40,7 @@ pub(crate) use lazy;
 
 pub use self::ceiling::*;
 pub use self::core_kitchen::*;
+pub use self::dining::*;
 pub use self::door_plates::*;
 pub use self::eclipse::*;
 pub use self::extras::*;
@@ -47,6 +51,8 @@ pub use self::layout::*;
 pub use self::levels::*;
 pub use self::lower::*;
 pub use self::palette::*;
+pub use self::restrooms::*;
+pub use self::rig::*;
 pub use self::settled::*;
 pub use self::shapes::*;
 pub use self::umbra::*;
