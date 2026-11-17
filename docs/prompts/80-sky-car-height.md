@@ -38,9 +38,9 @@ SkyCarHudPanel), builder sky-car.
    builder checks how streaming affects those flags (for example, near the street the ground is inside the streaming
    radius) and reports; the server's own probe (`SkyCarPilotProbe`, which sees the whole world) stays the authority
    for EXIT and set-down.
-4. One metres-per-stud value for the car's HUD: the car reads `Kit.ClubLife.Show.MetersPerStud` (0.3) while the house
-   scale is `Kit.HallGear.StudsPerMetre` (Plan.AVATAR_H over 1.75 m, about 3.14 studs a metre, 0.318 m a stud). The
-   builder reports the two to the director, who asks the user which the car's readouts use; no change to either until
-   then.
+4. **The metre scale** (the user, 2026-11-16: "The house's avatar scale" (Rec)): the car's HEIGHT, clearance and speed
+   readouts use the house's scale, `Kit.HallGear.StudsPerMetre` (Plan.AVATAR_H over 1.75 m, about 3.14 studs a metre,
+   0.318 m a stud), derived from it rather than copied, instead of `Kit.ClubLife.Show.MetersPerStud` (0.3), which the
+   stadium's show values keep. Readings rise about 6%.
 5. Offline tests for the altitude and the clearance line (hit and miss); a Play check flying from the junction down to
    the street and back, on desktop and a phone, with streaming on: HEIGHT changes smoothly and never sticks.
