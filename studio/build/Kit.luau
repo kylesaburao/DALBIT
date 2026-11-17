@@ -1895,7 +1895,6 @@ Kit.Atmosphere.Rain = {
 		rate = 0.01,                                 -- drops a second per square stud of glass at full rain
 		off = 0.1,                                   -- studs outside the glass face
 		depth = 0.1,                                 -- the carrier's thickness
-		run = 24,                                    -- studs of glass per carrier, so only those near the camera emit
 		reach = 100,                                 -- studs out from a windward pane's top where open sky still wets
 		                                             -- it (WetGlass, brief 66 answer 21.31): past the deepest overhang
 		                                             -- over glass, GUST's 70 to 90 over J's facade, and within one mask
@@ -1918,10 +1917,6 @@ Kit.Atmosphere.Rain = {
 		LightInfluence = 0.5,                        -- half lit, so the streaks still catch the city's glow at night
 		Color = rgb(200, 206, 212),                  -- pale grey rain
 		lean = 10,                                   -- degrees from the vertical toward the wind
-		out = 40,                                    -- studs: the strips run in from this far outside the plate's
-		                                             -- edge, to an inset DalbitSky derives on the sides the wind
-		                                             -- blows toward the plate (no streak over it above the deck)
-		depth = 2,                                   -- the strips' thickness
 		rate = 0.02,                                 -- streaks a second per square stud of strip at full rain
 		run = 80,                                    -- studs of strip per carrier
 	},

@@ -3,7 +3,10 @@
 -- each names table's strings are unique, so two names never collide on one instance or attribute; SkyCarNames copies
 -- none of Kit.SkyCar.Names (the names other areas share have one home); the car's names (SkyCarNames.Part, the Lens
 -- car's recipes') are unique in a car, each piece's is its group's dotted name, each list holds Kit.SkyCar's count and
--- CruiseA is the +look end's; the states, events and verbs are their own
+-- CruiseA is the +look end's; the trim's names (the plates, end lamps and landing light: SkyCarNames.Part.Plates, .Lamps
+-- and .Landing) are unique in the car and apart from its other names, each piece its group's, a plate at each end and
+-- two lamps at each, and SkyCarNames.Trim lists exactly their pieces, with Kit.SkyCar's Plate, Lamps and Landing
+-- looks present; the states, events and verbs are their own
 -- keys; the remote's gaps cover exactly the verbs; the sounds name existing Kit.Sound.Assets takes; and every word is
 -- upper case with no U+00B7. Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it;
 -- kit.luau's header says why Kit needs them offline), Plan straight from studio/build. Run from the repo root:
@@ -162,6 +165,102 @@ test("the car's names: each unique in a car, each piece its group's, each list K
 	check(#P.Legs == C.Legs, "SkyCarNames.Part.Legs does not hold Kit.SkyCar.Legs")
 	check(#P.Cruise == C.Thrusters, "SkyCarNames.Part.Cruise does not hold Kit.SkyCar.Thrusters")
 	check(SkyCarNames.thrusterEnd(1) == 1 and SkyCarNames.thrusterEnd(2) == -1, "CruiseA is not the +look end's")
+end)
+
+-- each trim group's name and its pieces by key (the plates, the lamps, the landing light)
+local function trimGroups(): { { name: string, pieces: { [string]: string } } }
+	local P = SkyCarNames.Part
+	local groups: { { name: string, pieces: { [string]: string } } } = {}
+	local function add(group: { [string]: any })
+		local pieces: { [string]: string } = {}
+		for key, n in group do
+			if type(n) == "string" and key ~= "name" then
+				pieces[key] = n
+			end
+		end
+		table.insert(groups, { name = group.name, pieces = pieces })
+	end
+	for _, plate in P.Plates do
+		add(plate)
+	end
+	for _, lamp in P.Lamps do
+		add(lamp)
+	end
+	add(P.Landing)
+	return groups
+end
+
+test(
+	"the trim's names: each unique in a car and apart from the rest, each piece its group's, each end dressed",
+	function()
+		local P = SkyCarNames.Part
+		-- every name the car's other parts take: the trim adds none of them again
+		local car: { [string]: boolean } = { [P.Root] = true, [P.ThrustAt] = true }
+		local lists: { { { [string]: any } } } =
+			{ P.Seats :: any, P.Doors :: any, P.Pods :: any, P.Cruise :: any, P.Legs :: any }
+		for _, list in lists do
+			for _, g in list do
+				for _, n in g do
+					if type(n) == "string" then
+						car[n] = true
+					end
+				end
+			end
+		end
+		for _, n in strings(P.Body) do
+			car[n] = true
+		end
+		local seen: { [string]: boolean } = {}
+		local function name(n: string)
+			check(seen[n] == nil, "the trim's name " .. n .. " is there twice")
+			check(car[n] == nil, "the trim's name " .. n .. " is also a name of the car's other parts")
+			seen[n] = true
+		end
+		for _, g in trimGroups() do
+			name(g.name)
+			for key, n in g.pieces do
+				name(n)
+				check(n == SkyCarNames.piece(g.name, key), n .. " is not " .. g.name .. "'s " .. key)
+			end
+		end
+		-- a plate at each end of the car and two lamps (its two sides) at each
+		check(#P.Plates == #P.Cruise, "SkyCarNames.Part.Plates does not hold a plate per end")
+		check(#P.Lamps == 2 * #P.Cruise, "SkyCarNames.Part.Lamps does not hold two lamps per end")
+		local lampsAt: { [number]: number } = {}
+		for _, lamp in P.Lamps do
+			lampsAt[lamp.End] = (lampsAt[lamp.End] or 0) + 1
+		end
+		check(
+			lampsAt[SkyCarNames.thrusterEnd(1)] == 2 and lampsAt[SkyCarNames.thrusterEnd(2)] == 2,
+			"SkyCarNames.Part.Lamps does not hold two lamps at each of the thrusters' ends"
+		)
+	end
+)
+
+test("SkyCarNames.Trim lists exactly the trim's pieces; Kit.SkyCar has the trim's looks", function()
+	local want: { [string]: boolean } = {}
+	local wantCount = 0
+	for _, g in trimGroups() do
+		for _, n in g.pieces do
+			want[n] = true
+			wantCount += 1
+		end
+	end
+	check(table.isfrozen(SkyCarNames.Trim), "SkyCarNames.Trim is not frozen")
+	check(#SkyCarNames.Trim == wantCount, "SkyCarNames.Trim holds " .. #SkyCarNames.Trim .. " names, not " .. wantCount)
+	local seen: { [string]: boolean } = {}
+	for _, n in SkyCarNames.Trim do
+		check(want[n] == true, "SkyCarNames.Trim lists " .. n .. ", which is no trim piece")
+		check(seen[n] == nil, "SkyCarNames.Trim lists " .. n .. " twice")
+		seen[n] = true
+	end
+	-- the looks Build/SkyCar dresses the trim with
+	check(type(C.Plate) == "table" and type(C.Plate.Pps) == "number", "Kit.SkyCar.Plate has no Pps")
+	check(
+		type(C.Lamps) == "table" and C.Lamps.Head ~= nil and C.Lamps.Tail ~= nil,
+		"Kit.SkyCar.Lamps has no Head or Tail"
+	)
+	check(type(C.Landing) == "table" and C.Landing.Light ~= nil, "Kit.SkyCar.Landing has no Light")
 end)
 
 test("the remote's gaps cover exactly the verbs", function()

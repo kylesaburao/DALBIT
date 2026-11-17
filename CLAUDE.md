@@ -86,7 +86,8 @@ Then open a topic doc only when your task needs it:
 - The gate's type checker is `luau-lsp` with pinned Roblox definitions, never plain `luau-analyze`
   (`docs/ops/gates.md` "Code quality").
 - `studio/build` merges to main only at its owner's MOONLIGHT turn, except Kit values no Build or context
-  constructor reads, which merge with their scripts, and type-only edits that change no value or built output
+  constructor reads, which merge with their scripts, type-only edits that change no value or built output, and
+  splits or moves `mock_snapshot --ref` proves rebuild identically
   (`docs/ops/rules.md` "When studio/build merges").
 - Asset names (the user, `docs/ops/rules.md` "Asset names"): anything the user uploads (animations, sounds,
   images, meshes) gets a plain name that no safety classifier could flag. Roblox rejected "TipsySway". Name the
