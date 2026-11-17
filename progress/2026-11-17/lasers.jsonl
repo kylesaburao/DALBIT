@@ -1,0 +1,2 @@
+{"id":"lasers:1","writer":"lasers","seq":1,"t":"2026-11-17T05:38:57.669Z","task":"brief76:lasers","kind":"start","owner":"lasers","title":"brief 76 laser patterns","expect_s":18000,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":78930}
+{"id":"lasers:2","writer":"lasers","seq":2,"t":"2026-11-17T05:38:57.689Z","task":"brief77:lasers","kind":"start","owner":"lasers","title":"briefs 77+78 stadium brightness and shake","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":78930}
