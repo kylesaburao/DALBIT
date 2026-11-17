@@ -128,6 +128,22 @@ impl Kit {
         Ok(slot)
     }
 
+    /// The keys of the table at `path`, in [`Key`] order, whether or not its values are static; the empty path lists
+    /// Kit's own (`Kit.<table>`), so a caller can visit every top-level table. Every key the table may hold is listed,
+    /// including one a loop, branch or call may have changed (its value, maybe `nil` when Kit runs, is then
+    /// [`KitError::NotStatic`]); a table they may have given keys kit can't name is [`KitError::NotStatic`].
+    pub fn keys(&self, path: &[&str]) -> Result<Vec<Key>, KitError> {
+        let t = match &self.slot(path)?.val {
+            Val::Table(t) => *t,
+            other => return Err(self.wrong(path, "table", other)),
+        };
+        let table = &self.heap.tables[t];
+        if let Some(u) = &table.taint {
+            return Err(self.not_static(path, u));
+        }
+        Ok(table.entries.keys().cloned().collect())
+    }
+
     /// The static value at `path`, as a [`Value`] tree.
     pub fn value(&self, path: &[&str]) -> Result<Value, KitError> {
         if path.is_empty() {
