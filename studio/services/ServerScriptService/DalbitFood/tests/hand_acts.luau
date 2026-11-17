@@ -63,7 +63,7 @@ local KEY = "G1"
 -- the grill slots a strip takes (Kit.Food.Grill.Strip.Pieces' role), the tests' own; the stand-in grill holds as many
 local STRIP_SLOTS = 4
 -- the slots a side takes on the grill (Kit.Food.Grill.Classes' Slots' role), the tests' own, by grill class
-local SIDE_SLOTS = { Garlic = 2, Kimchi = 2 }
+local SIDE_SLOTS = { Garlic = 2, Kimchi = 1 }
 -- the names a lay writes (EatHandWorld.laidAttrs): Kit.Food.Detail.Attr's shape, the tests' own values
 local LAY_NAMES = {
 	A = { FoodKind = "FoodKind", FoodItem = "FoodItem", Food = "Food", Class = "Class" },

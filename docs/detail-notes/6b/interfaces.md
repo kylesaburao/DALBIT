@@ -557,7 +557,7 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   - `Plate` (a diner's plate; also "another diner's plate"): Piece, Side, Wrap, Morsel (a banchan piece, a spoonful
     stays on the spoon), Leaf. Capacity 6.
   - `Grill` (one per grill, the grill's plane as its Size): Strip (raw), Piece, Side. Capacity is the grill record's
-    slots (C4: a strip takes 4, a piece or side 1); the client counts each slab once per `Grill.ATTR.Slots`; the
+    slots (C4: a strip takes 4, a piece 1, a side 1 or its class's `Slots`: garlic and mushrooms 2); the client counts each slab once per `Grill.ATTR.Slots`; the
     landing point is the hand's, clamped into Size.
   - `Drink` (one per place, plus 2 guest spots per table): Glass, Bottle, Cup. Capacity 1.
   - `Bowl` (the rice bowl's and the stew burner's, by the dish they were laid with): the dish it came from

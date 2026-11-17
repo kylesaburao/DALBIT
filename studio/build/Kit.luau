@@ -14264,17 +14264,9 @@ Kit.Food = {
 				DoneWindow = 10, -- as Thin: 20 s from done to burnt with CharDelay
 			},
 			-- grill sides (item 43): "kimchi and garlic in about 15 s" with no flip; "mushrooms flip like meat". All burn
-			-- if left, the same 20 s past done as the meat. A side takes Slots grate slots, twice a bite (brief 73: "Sides
-			-- take 2 places"); a class without Slots (the meats) takes one
-			Kimchi = {
-				Kind = "side",
-				Slots = 2,
-				Fatty = false,
-				Flip = false,
-				BrowningAt = 5,
-				DoneAt = 15,
-				DoneWindow = 10,
-			},
+			-- if left, the same 20 s past done as the meat. Garlic and mushrooms take Slots grate slots, twice a bite (brief 73:
+			-- "Sides take 2 places"); a class without Slots (the meats, kimchi) takes one
+			Kimchi = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
 			Garlic = {
 				Kind = "side",
 				Slots = 2,
@@ -14298,7 +14290,7 @@ Kit.Food = {
 		CharDelay = 10, -- seconds from the end of the done window to burnt: DoneWindow + CharDelay is item 43's 20 s
 		BurntDeepen = 20, -- seconds a burnt side keeps darkening to full char (it is burnt from the start of this)
 		-- grate slots a grill holds, by the size class of the table it sits on (the runtime maps tables to classes). A
-		-- bite takes one, a strip Strip.Pieces, a side its class's Slots. Brief 73, the user's "Double the spaces": twice
+		-- bite takes one, a strip Strip.Pieces, garlic and mushrooms their class's Slots. Brief 73, the user's "Double the spaces": twice
 		-- the slots of brief 22 item 43's "about 8 on a 6-seat grill, 4 on a 2-seat"
 		Capacity = {
 			Small = 8, -- a 2-top's or a lower 4-top's grill: 2 strips, or 8 bites
