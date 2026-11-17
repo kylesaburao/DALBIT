@@ -1914,8 +1914,6 @@ Kit.Atmosphere.Rain = {
 		LightInfluence = 0.5,                        -- half lit, so the streaks still catch the city's glow at night
 		Color = rgb(200, 206, 212),                  -- pale grey rain
 		lean = 10,                                   -- degrees from the vertical toward the wind
-		rate = 0.02,                                 -- streaks a second per square stud of strip at full rain
-		run = 80,                                    -- studs of strip per carrier
 	},
 	-- rain blowing into the portal's open ends, in the Streak's look: from a strip just outside each end under the
 	-- soffit, slanting in so it lands reach - depth to reach studs inside the end, over the terrace ends and loungers
