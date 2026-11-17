@@ -146,6 +146,17 @@ build1("meat thin", function() return FoodModels.meat(parent, 0, 0, 0, 0, "thin"
 build1("meat thick glazed", function() return FoodModels.meat(parent, 1, 2, 0, 30, "thick", { seed = 4, glaze = true }) end)
 local slab = try("slab", function() return FoodModels.slab(parent, "Slab", "thick", nil, CFrame.new(0, 1, 0)) end)
 check(slab ~= nil and slab.Name == "Slab", "slab: one Part named as asked")
+-- a cut bite is its share of the cut's length long, slab and meat (brief 73)
+do
+	local share = 1 / V.Cuts.thick.Segments
+	local bite = try("slab share", function() return FoodModels.slab(parent, "Bite", "thick", nil, CFrame.new(0, 1, 0), share) end)
+	check(bite ~= nil and slab ~= nil and math.abs(bite.Size.X - slab.Size.X * share) < 1e-9, "slab: a share of the cut's length long")
+	check(bite ~= nil and slab ~= nil and bite.Size.Z == slab.Size.Z, "slab: the cut's width at any share")
+	check(FoodModels.slabLength("thick", nil) == V.Cuts.thick.L, "slabLength: the whole cut with no share")
+	local whole = try("meat whole", function() return FoodModels.meat(parent, 0, 0, 0, 0, "thick", { seed = 3 }) end)
+	local piece = try("meat share", function() return FoodModels.meat(parent, 0, 0, 0, 0, "thick", { seed = 3, share = share }) end)
+	check(whole ~= nil and piece ~= nil and #partsOf(piece.model) < #partsOf(whole.model), "meat: a bite has fewer segments than the whole cut")
+end
 build1("plate", function() return FoodModels.plate(parent, 0, 0, 0, 0) end)
 build1("meatPlate thin 4", function() return FoodModels.meatPlate(parent, 0, 0, 0, 15, "thin", 4, { seed = 2 }) end)
 for i, finish in KitM.Finish.Banchan do

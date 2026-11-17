@@ -4,15 +4,17 @@
 -- is cut into pieces with the scissors before chopsticks can pick it"; "the grill holds a fixed number of pieces
 -- (about 8 on a 6-seat grill, 4 on a 2-seat). Full spots stop glowing"). Pure Luau; numbers are cfg.Strip.
 --
--- Room: a grill has grill.cap grate slots (cfg.Capacity). A whole piece takes 1; a strip takes cfg.Strip.Pieces, the
--- bites it will be cut into, and each cut shares its slots by length, so cutting never needs room and a strip and
--- its pieces always take the same grate. So a 6-seat grill (8) holds one order's 2 strips, and a 2-seat (4) one.
+-- Room: a grill has grill.cap grate slots (cfg.Capacity). A whole piece takes GrillCuts.slotsOf (1, or its class's
+-- Slots: a side takes more); a strip takes cfg.Strip.Pieces, the bites it will be cut into, and each cut shares its
+-- slots by length, so cutting never needs room and a strip and its pieces always take the same grate.
 --
 -- A cut: `at` is a 0..1 fraction along the piece being cut, from its start end (pos - axis * length / 2, the end
 -- nearer the strip's own start). The piece keeps its id and the part before `at`; a new piece takes the rest. Both
 -- keep the side seconds, the side down, downAt, the boost, the last placer and the NPC plan; the new one has the
 -- strip's next cutIndex. A cut leaving a part shorter than cfg.Strip.MinPiece of the strip is refused (REASON.Short).
 --
+--   GrillCuts.slotsOf(cfg, cls)                 -- the slots a whole piece of class cls takes: its class's Slots (a side),
+--                                                -- else GrillCuts.WHOLE_SLOTS
 --   GrillCuts.used(grill)                       -- the slots the pieces take
 --   GrillCuts.fits(grill, slots)                -- true when slots more fit
 --   GrillCuts.actorOf(actor)                    -- the actor to store: nil for nobody (nil or 0)
@@ -33,6 +35,15 @@ local GrillCuts = {}
 
 -- why a place, adopt or cut was refused
 GrillCuts.REASON = table.freeze({ Full = "full", Short = "short", Whole = "whole" })
+
+-- the slots a whole piece takes when its class names none (a bite, a whole slice of meat)
+GrillCuts.WHOLE_SLOTS = 1
+
+function GrillCuts.slotsOf(cfg: GrillPiece.Config, cls: string): number
+	local class = cfg.Classes[cls]
+	local slots = if class ~= nil then class.Slots else nil
+	return if slots ~= nil then slots else GrillCuts.WHOLE_SLOTS
+end
 
 function GrillCuts.used(grill: GrillRecord): number
 	local n = 0
