@@ -14,7 +14,8 @@ mhold = { path = "../mhold" }
 kit = { path = "../kit" }
 # The bundle's wrap constants, Kit's chunk, long strings, the private tree and the streamed luau run.
 luaubundle = { path = "../luaubundle" }
-# The dump's JSON, read, checked and written back in one canonical form.
+# The dump's JSON, read, checked and written back in one canonical form; the manifests are read into typed values.
+serde = { workspace = true }
 serde_json = { workspace = true }
 
 [lints]

@@ -1,0 +1,13 @@
+{"schema":1,"item":"glass","recipe":"SojuGlass","variant":"Soju",
+  "meshes":[
+    {"name":"GlassBody","role":"solid","size":[0.16,0.15,0.16],"finish":"Glass",
+     "maps":{"color":{"upload":"GlassColor"},"roughness":{"upload":"SwatchRoughness005"}}},
+    {"name":"GlassDrink","role":"liquid","size":[0.0998,0.12885,0.12885],"finish":"SojuLiquid","part":"Liquid",
+     "full_h":0.0998,"maps":{}}],
+  "stages":[
+    {"name":"fill1","driver":"Fill","value":1,"show":[
+      {"mesh":"GlassBody","cf":{"pos":[0,0.075,0],"rot":[[1,0,0],[0,1,0],[0,0,1]]}},
+      {"mesh":"GlassDrink","cf":{"pos":[0,0.0829,0],"rot":[[0,-1,0],[1,0,0],[0,0,1]]}}]},
+    {"name":"fill0","driver":"Fill","value":0,"show":[
+      {"mesh":"GlassBody","cf":{"pos":[0,0.075,0],"rot":[[1,0,0],[0,1,0],[0,0,1]]}}]}],
+  "models":{},"keep":[{"name":"Tablet","path":[],"show":false}]}

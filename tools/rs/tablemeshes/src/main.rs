@@ -5,7 +5,7 @@ use std::io::{self, Write};
 use std::process;
 
 use tablemeshes::cli::{self, Action};
-use tablemeshes::{blender, dump};
+use tablemeshes::{blender, dump, generate};
 
 /// The exit code of a bad command line.
 const USAGE_EXIT: i32 = 2;
@@ -22,6 +22,7 @@ fn main() {
         Ok(Action::Dump { out, repo }) => {
             dump::run(&out, repo.as_deref()).map_or_else(|e| fail(&e.to_string()), |()| 0)
         }
+        Ok(Action::Generate(request)) => generate::run(&request).map_or_else(|e| fail(&e), |()| 0),
         Ok(Action::Blender(request)) => blender::run(&request, env).unwrap_or_else(|e| fail(&e.to_string())),
         Err(reason) => {
             eprintln!("{ERROR_PREFIX}{reason}\n{}", cli::usage());

@@ -4,9 +4,12 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use crate::blender::{self, Request};
+use crate::generate;
 
 /// The dump subcommand.
 pub const DUMP: &str = "dump";
+/// The runtime-table generator subcommand.
+pub const GEN: &str = "gen";
 /// The Blender subcommand.
 pub const BLENDER: &str = "blender";
 /// Ends the options of `blender` and starts Blender's own arguments.
@@ -20,6 +23,8 @@ pub enum Action {
     /// `dump`: write the specs JSON to `out`, reading the repo at `repo` (the checkout holding the working folder when
     /// `None`).
     Dump { out: PathBuf, repo: Option<PathBuf> },
+    /// `gen`: write the runtime mesh table.
+    Generate(generate::Request),
     /// `blender`: run Blender under slots.
     Blender(Request),
 }
@@ -28,7 +33,7 @@ pub enum Action {
 #[must_use]
 pub fn usage() -> String {
     format!(
-        "usage:\n  tablemeshes {DUMP} --out <specs.json> [--repo <root>]\n  tablemeshes {BLENDER} [--slots N] {SEPARATOR} <blender args...>\n\
+        "usage:\n  tablemeshes {DUMP} --out <specs.json> [--repo <root>]\n  tablemeshes {GEN} --out <export dir>... [--ids <file>] [--module <file>] [--repo <root>]\n  tablemeshes {BLENDER} [--slots N] {SEPARATOR} <blender args...>\n\
          {BLENDER} takes N machine-pool slots (default {}) in one call and gives Blender --threads N.\n",
         blender::default_slots()
     )
@@ -46,6 +51,7 @@ pub fn parse(args: &[OsString]) -> Result<Action, String> {
     match first.to_str() {
         Some("--help" | "-h") => Ok(Action::Help),
         Some(DUMP) => parse_dump(&args[1..]),
+        Some(GEN) => parse_gen(&args[1..]),
         Some(BLENDER) => parse_blender(&args[1..]),
         _ => Err(format!("unknown command {}", first.to_string_lossy())),
     }
@@ -64,6 +70,31 @@ fn parse_dump(args: &[OsString]) -> Result<Action, String> {
     }
     let out = out.ok_or_else(|| format!("{DUMP}: --out is required"))?;
     Ok(Action::Dump { out, repo })
+}
+
+fn parse_gen(args: &[OsString]) -> Result<Action, String> {
+    let mut request = generate::Request {
+        outs: Vec::new(),
+        ids: None,
+        module: None,
+        repo: None,
+    };
+    let mut at = 0;
+    while at < args.len() {
+        let path = PathBuf::from(value(args, at + 1, &args[at].to_string_lossy())?);
+        match args[at].to_str() {
+            Some("--out") => request.outs.push(path),
+            Some("--ids") => request.ids = Some(path),
+            Some("--module") => request.module = Some(path),
+            Some("--repo") => request.repo = Some(path),
+            _ => return Err(format!("{GEN}: unknown argument {}", args[at].to_string_lossy())),
+        }
+        at += 2;
+    }
+    if request.outs.is_empty() {
+        return Err(format!("{GEN}: at least one --out is required"));
+    }
+    Ok(Action::Generate(request))
 }
 
 fn parse_blender(args: &[OsString]) -> Result<Action, String> {
@@ -125,6 +156,24 @@ mod tests {
         );
         assert!(parse(&os(&["dump"])).is_err());
         assert!(parse(&os(&["dump", "--out"])).is_err());
+    }
+
+    #[test]
+    fn gen_takes_each_out_and_the_optional_paths() {
+        assert_eq!(
+            parse(&os(&[
+                "gen", "--out", "a", "--out", "b", "--ids", "i.json", "--module", "m.luau"
+            ])),
+            Ok(Action::Generate(generate::Request {
+                outs: vec!["a".into(), "b".into()],
+                ids: Some("i.json".into()),
+                module: Some("m.luau".into()),
+                repo: None
+            }))
+        );
+        assert!(parse(&os(&["gen"])).is_err());
+        assert!(parse(&os(&["gen", "--out"])).is_err());
+        assert!(parse(&os(&["gen", "--out", "a", "--bad", "x"])).is_err());
     }
 
     #[test]
