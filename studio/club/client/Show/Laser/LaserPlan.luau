@@ -23,10 +23,11 @@
 --     The energy plan (brief 55 item 18, its steps EnergyStep's) builds in steps: the Calm step (calm sections, intros
 --     and rests) lights at most CalmBeams beams (item 9), one per laser (each member's fan's middle beam,
 --     Layer.oneBeam: a slow venue-wide sheet or halo, answer 3), so up to CalmBeams lasers spread evenly; the Groove
---     step (a main section) one neighbour group's lasers, at most GrooveBeams beams, the group walking round the venue
---     in azimuth order slot by slot; a build's groups join with its steps (item 23: ceil(groups * step / steps) of them
+--     step (a main section) a fan move on every laser at one beam each, up to the cap, while the engine's MainAllLasers
+--     holds (brief 76 item 16, LaserPlanLayers.everyLaser), and any other shape one neighbour group's lasers, at most
+--     GrooveBeams beams, the group walking round the venue in azimuth order slot by slot; a build's groups join with its steps (item 23: ceil(groups * step / steps) of them
 --     from the group after the last groove's), its turn quickening (LaserField.turnBars), its last bar narrowing to one
---     unit's fan sweep and its dark beat before the drop; only a drop lights every laser, to the cap. An intro's slow
+--     unit's fan sweep and its dark beat before the drop; a drop lights every laser, to the cap. An intro's slow
 --     fan is one unit, its ceiling faint (IntroLevel; item 57). A drop's accent (item 29) takes at most AccentShare of
 --     the lit lasers and of the beam budget, the hero the rest; the cap holds both together. A layer whose budget fits
 --     none of its shape's lasers is empty, so its fallback shows;
@@ -41,7 +42,7 @@
 --     accent's beams; an accent its own beams, off the hero's lasers), in this layer's colour and level; those that fit
 --     none are left out; a groove's or build's hero's last fallbacks are its own shape in each other neighbour group
 --     alone, in turn round from its first group, so a groove stays on one group and a build never lights more groups
---     than its step's;
+--     than its step's (none for a groove hero on every laser);
 --   - each stretch's epochs (LaserDraw's contract): consecutive stretches keep one epoch while their hero and accent
 --     shapes are the same, and take a new one where either changes; the burst's star beat, its sunburst and a build's
 --     sweep bar take their own. Between tracks, each REDUCE MOTION stretch and each forceable shape have epochs apart
