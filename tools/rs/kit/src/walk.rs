@@ -5,8 +5,9 @@
 //! - a field assigned (`t.k = v`) as changed, or the whole table when the key isn't static; a local assigned as
 //!   changed; a write through a loop variable as changing the table the loop walks; a write keyed by a loop's key
 //!   variable over a table whose keys are known as changing those fields (`crate::walk_keys`);
-//! - a called Luau function's body as traced too, its parameters standing for the arguments (or the arguments
-//!   escaping, on a second call in the same pass); a function literal as if called.
+//! - a called Luau function's body as traced too, each parameter standing for its argument where the tracer can follow
+//!   it, and the other arguments escaping (every argument, on a second call in the same pass, past the named
+//!   parameters or after a spreading one); a function literal as if called.
 //!
 //! A trace walks its code in passes until a pass marks nothing new (`Machine::walk_to_fixpoint`), so code that may
 //! run more than once reads what its later statements stored.
@@ -294,9 +295,17 @@ impl Machine<'_> {
                 let named = self.heap.funcs.get(f).map_or(0, |func| func.body.params.len());
                 let spread = args.last().is_some_and(spreads);
                 let params: Vec<Option<Res>> = args.iter().map(|a| self.alias(a, ctx)).collect();
-                let followed = params.iter().all(Option::is_some) && args.len() <= named && !spread;
+                let followed: Vec<bool> = params.iter().map(Option::is_some).collect();
                 let read = self.walk_func(f, params.into_iter().map(|p| p.unwrap_or(Res::Local)).collect(), trace);
-                !(read && followed)
+                // The body just read stood for each argument it can follow, marking what it does through it; an
+                // argument it can't follow (a value its parameter only names as made by traced code) escapes.
+                if read && args.len() <= named && !spread {
+                    for (arg, followed) in args.iter().zip(followed) {
+                        self.walk_expr(arg, !followed, ctx, trace);
+                    }
+                    return;
+                }
+                true
             }
             Res::Val(Val::Global(path)) => match arg_use(&path) {
                 ArgUse::Contained => false,
