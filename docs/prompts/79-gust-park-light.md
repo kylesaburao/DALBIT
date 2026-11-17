@@ -54,3 +54,10 @@ Lighting is frozen; this is the user's own change to it inside the park.
    house's other night lights are.
 7. **Checks:** the hall package's tests and the gates; captures from the corridor's end and from inside the park at
    night, dusk and midday, for the user's yes (an accepted look becomes the spec).
+
+## Director's record
+
+- **MOONLIGHT capture release** (the user, 2026-11-16: "Release it (Recommended)"): one read-only Play in MOONLIGHT by
+  a new playtest agent for item 4's cause captures (sunrise, midday, sunset, night under the oak ceiling and from the
+  corridor's end; the hour set by the staff time cue in Play). Nothing written in Edit, no save; it runs after
+  npc-clock's E check Play, never at the same time. This session only.
