@@ -6,8 +6,9 @@
 //! [`Kit::load`] reads the files, parses them whole (Luau's full grammar: a text Luau wouldn't parse is a
 //! [`KitError::Parse`] naming the line) and evaluates them statically. Lookups take a path of keys (`["Detail",
 //! "JOINT_TOL"]`; a segment that is an integer names a list index first, else the string key): [`Kit::value`],
-//! [`Kit::number`], [`Kit::str`], [`Kit::table`], [`Kit::list`] and [`Kit::fingerprint`]. [`Kit::load_module`] reads
-//! another module the same way (a context module's finish table), its requires of modules outside Kit unknown.
+//! [`Kit::number`], [`Kit::str`], [`Kit::table`], [`Kit::list`], [`Kit::keys`] (the empty path lists Kit's own) and
+//! [`Kit::fingerprint`]. [`Kit::load_module`] reads another module the same way (a context module's finish table), its
+//! requires of modules outside Kit unknown.
 //!
 //! # The static subset
 //!
@@ -40,8 +41,12 @@
 //! every write to it (freezing is shallow: the tables it holds are changed as any other, and a `table.clone` of it
 //! isn't frozen). A table they iterate is changed only where they write through its entries; a table
 //! they pass to a function that may keep it, store, alias in a stored place or return is unknown throughout (with
-//! the tables it holds); a field or local they assign is unknown, and a table written with a key known only when Kit
-//! runs is unknown throughout, except a write keyed by a generic `for`'s key variable over a table whose keys are all
+//! the tables it holds). A Luau function they call is traced too, each parameter standing for its argument when that
+//! is a value the trace can follow (a table, an entry of one, a function), so the call marks only what its body does
+//! through them; an argument it can't follow is passed as kept, as is every argument of a second call in the same
+//! reading, of a call passing more arguments than the function names or of one whose last argument spreads; a field
+//! or local they assign is unknown, and a table written with a key known only when Kit runs is unknown throughout,
+//! except a write keyed by a generic `for`'s key variable over a table whose keys are all
 //! known (`for name, v in SIGNATURE do F[name] = v[1] end`, the variable assigned nowhere in the loop): it marks only
 //! those keys' fields, and the tables the value it stores may be are recorded, so a later call or write through one
 //! of those fields marks them. A static assignment after the trace makes that key known again. The traced code is read
