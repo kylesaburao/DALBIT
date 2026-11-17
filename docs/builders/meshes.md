@@ -45,5 +45,8 @@ The runtime switch lands on main only after its Play check in TestPlace5 has pas
 
 **Open items:** design, pipeline extension, modelling batches, review sheet, uploads, runtime switch, Play check
 (brief 72 items 12 to 16).
+- Phase 2 (runtime): grill sides on a Slab or Piece show as their own food (director, 2026-11-17: Mushroom →
+  mushroom_slice, Garlic → morsel_garlic, Kimchi → morsel_leaf), at their own laid size on the slab centre, with a
+  plain darkening tint by the cook stage; the parts keep today's look until the meshes land.
 - Before the final export: fold m2's table/_plated.py and m3's table/_plated_food.py (both define stage_top, share, mix,
   food_material, blob, place) into one helper, re-rendering to confirm the same output.
