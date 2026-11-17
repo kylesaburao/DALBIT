@@ -3,9 +3,9 @@
 -- the house life (LifeSpeech) and for other systems' staff (DalbitClub's, by requiring this module). A line goes over
 -- the speaker's head (its root part where the body has none) on every client through the house's HostLine
 -- (ReplicatedStorage.DalbitHouse.HostLine, made by LifeSetup), and HouseClient shows it with
--- TextChatService:DisplayBubble. StaffLines picks the line and holds the rules of the rate limit. With the client
--- animation switch on (NpcAnimSlots.enabled, brief 61 item 242) the remote also carries a server-time stamp, and each
--- client shows the bubble when its own ListenerClock reaches it; off, it carries none and shows at once.
+-- TextChatService:DisplayBubble. StaffLines picks the line and holds the rules of the rate limit. The remote also
+-- carries a server-time stamp (brief 61 item 242), and each client shows the bubble when its own ListenerClock reaches
+-- it.
 --
 --   StaffSpeech.say(model, action?, text?, at?) -> boolean -- text, else a line of StaffLines' action (StaffSpeech.ACTION),
 --                            -- over model's head, when the rate limit allows: one line per speaker every
@@ -15,9 +15,9 @@
 --                            -- removed model, a missing HostLine, neither text nor action, an action with no lines or a
 --                            -- model with no part to speak from is warned about (rate-limited, Kit.Npc.Speech.WarnGap)
 --                            -- and skipped. at: the server time (workspace:GetServerTimeNow()) the line is said at,
---                            -- now where nil (a hype DJ's line passes its drop move's start); sent only with the switch on
+--                            -- now where nil (a hype DJ's line passes its drop move's start)
 --   StaffSpeech.send(remote, part, line?, at?) -- the one HostLine send, unlimited (say's, and LifeHost's greeting with
---                            -- no line): part and line, plus with the switch on the stamp at (now where nil)
+--                            -- no line): part, line and the stamp at (now where nil)
 --   StaffSpeech.ACTION       -- StaffLines.ACTION, the actions a caller names
 -- State: this module owns the rate limit's book (StaffLines.newBook, speakers as weak keys), its warnings' book and
 -- its own Random; nothing else reads or writes them.
@@ -29,7 +29,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local D = require("./LifeDeps")
 local N = require("./LifeNames")
 local LifeGeo = require("./LifeGeo")
-local NpcAnimSlots = require("./NpcAnimSlots")
 local StaffLines = require("./StaffLines")
 local TableJobs = require("./TableJobs")
 
@@ -77,11 +76,7 @@ local function speakingPart(model: Model): BasePart?
 end
 
 function StaffSpeech.send(remote: RemoteEvent, part: Instance, line: string?, at: number?)
-	if NpcAnimSlots.enabled() then
-		remote:FireAllClients(part, line, if at ~= nil then at else workspace:GetServerTimeNow())
-	else
-		remote:FireAllClients(part, line)
-	end
+	remote:FireAllClients(part, line, if at ~= nil then at else workspace:GetServerTimeNow())
 end
 
 function StaffSpeech.say(model: Model, action: string?, text: string?, at: number?): boolean

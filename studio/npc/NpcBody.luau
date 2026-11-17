@@ -7,7 +7,8 @@
 --   NpcBody.spawn(look, build, cfg)  -- a new npc record (unparented), or nil and the error when build(look) fails; the
 --                                    -- model carries NpcAnimNames.Tag.Body and streams Atomic, and the body is
 --                                    -- registered with NpcAnimSlots
---   NpcBody.enter(npc, cf, parent)   -- parent at cf (feet), then load the base tracks (the walk setWalk chose)
+--   NpcBody.enter(npc, cf, parent)   -- parent at cf (feet), then load the base tracks (never played here: the gait
+--                                    -- reads which loaded) and publish the walk setWalk chose
 --   NpcBody.rootHeight(npc)          -- the root's height over the feet
 --   NpcBody.own(npc)                 -- the server owns the root's physics (skipped while anchored)
 --   NpcBody.hold(npc, anchored)      -- anchor or free the root, then own it
@@ -16,26 +17,22 @@
 --   NpcBody.sitDown(npc, seat)       -- seat it in seat, the only time seating is enabled
 --   NpcBody.loadTrack(animator, id, priority, looped) -- a loaded track, or nil (id nil or 0, or it fails to load)
 --   NpcBody.loadSet(npc, names, priority, looped)     -- name -> track for the names in cfg.Anim that load
---   NpcBody.setBase(npc, name)       -- the base track (Walk, Run, Idle, Sit or nil)
---   NpcBody.setWalk(npc, id) -> boolean -- the Walk base track's animation: the loop id (nil: cfg.Default.Walk), loaded
---                                    -- once at Movement priority and swapped in, playing at once when the body walks;
---                                    -- before enter it is kept for enter. False when id's track does not load (id 0,
---                                    -- or a failed load, which loadTrack warns): the walk stays as it was. Switch on:
+--   NpcBody.setBase(npc, name)       -- the base (Walk, Run, Idle, Sit or nil): its name kept, played by the clients
+--   NpcBody.setWalk(npc, id) -> boolean -- the walk's animation: the loop id (nil: cfg.Default.Walk), kept as walkId;
 --                                    -- another loop than the default is published on the Walk slot (looped, Movement,
---                                    -- at rate 1: the client's gait sets its rate), the default clears the slot; false
+--                                    -- at rate 1: the client's gait sets its rate), the default clears the slot. False
 --                                    -- only for id 0 (the client loads the track)
 --   NpcBody.setWalkSpeed(npc, speed) -- the body's own walking speed: kept on the record and set as its WalkSpeed
 --   NpcBody.walkSpeed(npc, fallback) -- the body's own walking speed, fallback when setWalkSpeed never set one
 --   NpcBody.gait(speed, heightScale, hasRun, cfg) -- the base track for a flat root speed and its rate (NpcGait.gait)
 --   NpcBody.animate(npc)             -- the state animator: picks the base track from what the humanoid is doing
 --   NpcBody.setAction(npc, track, rec) -- the action track (a dance, a DJ loop) over the base, or none; rec (an
---                                    -- NpcAnimRecord record, optional) is read only with the switch on
+--                                    -- NpcAnimRecord record, optional) is the record published for it
 --
--- The switch (NpcAnimSlots.enabled, Kit.Npc.ClientAnim): off, the server plays every track above. On, the state is
--- kept the same (base, walkTracks, walkId, action, acting) and the server plays nothing: each client runs the gait
--- from the root's velocity, Sit and HipHeight (NpcGait), setWalk publishes the Walk slot, and setAction publishes the
--- Act slot (rec when given, else a Server-clock record built from the track's animation, priority and Looped, at
--- cfg.Fade) or, for none, stops it at cfg.Fade. The same track again is nothing new, unless rec is given (republished).
+-- The server plays nothing: it keeps the state (base, walkId, action, acting), each client runs the gait from the
+-- root's velocity, Sit and HipHeight (NpcGait), setWalk publishes the Walk slot, and setAction publishes the Act slot
+-- (rec when given, else a Server-clock record built from the track's animation, priority and Looped, at cfg.Fade) or,
+-- for none, stops it at cfg.Fade. The same track again is nothing new, unless rec is given (republished).
 --
 -- cfg: NpcScale (the whole model's scale), WalkSpeed, NpcHeft (part density over its material's own),
 -- FaceResponsiveness (the facing AlignOrientation), Default (Walk, Run, Idle and Sit animation ids), Anim (name -> id),
@@ -43,13 +40,13 @@
 -- walk's and run's strides match at rate 1 on a rig of StrideHipHeight), StrideHipHeight (a rig's height scale is its
 -- HipHeight over it), RunSpeed (above it, times the height scale, the run plays), Drive (NpcDrive's tolerances).
 --
--- Walking: the walk or run plays by the root's actual flat speed, at the rate its stride matches that speed on this
--- rig (speed / (stride * height scale)), set on an animate call when it differs from the track's speed by more than
--- Drive.Rate (NpcDrive.rate), so the feet keep pace whatever moves the body. A
--- walk loop setWalk swaps in is authored at the default walk's stride (WalkStride), so the same rate fits it.
+-- Walking: animate names the walk or run by the root's actual flat speed (NpcGait.gait), and each client plays it at
+-- the rate its stride matches that speed on this rig (speed / (stride * height scale)), so the feet keep pace whatever
+-- moves the body. A walk loop setWalk publishes is authored at the default walk's stride (WalkStride), so the same rate
+-- fits it.
 --
 -- The record: name, model, humanoid, root, animator, baseTracks, align (an AlignOrientation on the root, off until
--- the caller enables it), cfg; enter adds walkTracks (animation id -> loaded Walk track); setWalk adds walkId,
+-- the caller enables it), cfg; setWalk adds walkId,
 -- setWalkSpeed walkSpeed (NpcWalk.walkTo walks at it and puts it back after a walk); the animator adds base, action
 -- and acting.
 -- Mirror of studio/npc/NpcBody.luau in the project folder.
@@ -91,7 +88,6 @@ export type Npc = {
 	baseTracks: { [string]: AnimationTrack? },
 	align: AlignOrientation,
 	cfg: Cfg,
-	walkTracks: { [number]: AnimationTrack? }?,
 	walkId: number?,
 	walkSpeed: number?,
 	base: string?,
@@ -164,45 +160,15 @@ function NpcBody.loadSet(
 	return out
 end
 
--- The state animator: the base track (Walk, Run, Idle or Sit) by what the humanoid is doing, none while an action
--- (a dance or a DJ loop) plays.
+-- The state animator: the base (Walk, Run, Idle or Sit) by what the humanoid is doing, none while an action (a
+-- dance or a DJ loop) plays; the clients play it
 function NpcBody.setBase(npc: Npc, name: string?)
-	if npc.base == name then
-		return
-	end
-	if NpcAnimSlots.enabled() then
-		npc.base = name -- the client plays it
-		return
-	end
-	local cfg = npc.cfg
-	local old = if npc.base ~= nil then npc.baseTracks[npc.base] else nil
-	if old ~= nil then
-		old:Stop(cfg.Fade)
-	end
 	npc.base = name
-	local t = if name ~= nil then npc.baseTracks[name] else nil
-	if t ~= nil then
-		t:Play(cfg.Fade)
-	end
 end
 
--- the Walk base track becomes track, the old one handed over at once when the body is walking
-local function swapWalk(npc: Npc, track: AnimationTrack)
-	local old = npc.baseTracks[Track.Walk]
-	if old == track then
-		return
-	end
-	npc.baseTracks[Track.Walk] = track
-	if npc.base == Track.Walk then
-		if old ~= nil then
-			old:Stop(npc.cfg.Fade)
-		end
-		track:Play(npc.cfg.Fade)
-	end
-end
-
--- switch on: the Walk slot holds a loop other than the default; nothing plays here
-local function publishWalk(npc: Npc, id: number?): boolean
+-- the Walk slot holds a loop other than the default; nothing plays here
+function NpcBody.setWalk(npc: Npc, id: number?): boolean
+	npc.walkId = id
 	local default = npc.cfg.Default[Track.Walk]
 	local key = if id ~= nil then id else default
 	if key == nil or key == 0 then
@@ -221,33 +187,6 @@ local function publishWalk(npc: Npc, id: number?): boolean
 		priority = NpcAnimNames.Priority.Movement,
 		fade = npc.cfg.Fade,
 	})
-	return true
-end
-
-function NpcBody.setWalk(npc: Npc, id: number?): boolean
-	npc.walkId = id
-	if NpcAnimSlots.enabled() then
-		return publishWalk(npc, id)
-	end
-	local tracks = npc.walkTracks
-	if tracks == nil then
-		return true -- not entered yet: enter loads it
-	end
-	local key = if id ~= nil then id else npc.cfg.Default[Track.Walk]
-	if key == nil or key == 0 then
-		return false -- no animation to load
-	end
-	local kept = tracks[key]
-	if kept ~= nil then
-		swapWalk(npc, kept)
-		return true
-	end
-	local loaded = loadBase(npc, Track.Walk, key)
-	if loaded == nil then
-		return false
-	end
-	tracks[key] = loaded
-	swapWalk(npc, loaded)
 	return true
 end
 
@@ -271,21 +210,17 @@ function NpcBody.animate(npc: Npc)
 		NpcBody.setBase(npc, Track.Sit)
 	else
 		local cfg = npc.cfg
-		local name, rate = NpcBody.gait(
+		local name = NpcBody.gait(
 			flat(npc.root.AssemblyLinearVelocity).Magnitude,
 			npc.humanoid.HipHeight / cfg.StrideHipHeight,
 			npc.baseTracks[Track.Run] ~= nil,
 			cfg
 		)
 		NpcBody.setBase(npc, name)
-		local t = npc.baseTracks[name]
-		if t ~= nil and not NpcAnimSlots.enabled() then
-			NpcDrive.rate(t, rate, cfg.Drive)
-		end
 	end
 end
 
--- switch on: a Server-clock record of track as the action, now (nil when its animation names no asset id: warned)
+-- a Server-clock record of track as the action, now (nil when its animation names no asset id: warned)
 local function actionRecord(npc: Npc, track: AnimationTrack): Record?
 	local anim: Animation? = track.Animation
 	local digits = if anim ~= nil then string.match(anim.AnimationId, NAMES.AssetDigits) else nil
@@ -305,8 +240,8 @@ local function actionRecord(npc: Npc, track: AnimationTrack): Record?
 	}
 end
 
--- switch on: the action's state as off, the Act slot published (rec, else the track's own record) or stopped
-local function publishAction(npc: Npc, track: AnimationTrack?, rec: Record?)
+-- the action's state kept, the Act slot published (rec, else the track's own record) or stopped
+function NpcBody.setAction(npc: Npc, track: AnimationTrack?, rec: Record?)
 	if npc.action == track and rec == nil then
 		return
 	end
@@ -319,25 +254,6 @@ local function publishAction(npc: Npc, track: AnimationTrack?, rec: Record?)
 		if published ~= nil then
 			NpcAnimSlots.play(npc, SLOT.Act, published)
 		end
-	end
-	NpcBody.animate(npc)
-end
-
-function NpcBody.setAction(npc: Npc, track: AnimationTrack?, rec: Record?)
-	if NpcAnimSlots.enabled() then
-		publishAction(npc, track, rec)
-		return
-	end
-	if npc.action == track then
-		return
-	end
-	if npc.action ~= nil then
-		npc.action:Stop(npc.cfg.Fade)
-	end
-	npc.action = track
-	npc.acting = track ~= nil
-	if track ~= nil then
-		track:Play(npc.cfg.Fade)
 	end
 	NpcBody.animate(npc)
 end
@@ -459,8 +375,8 @@ function NpcBody.spawn(look: any, build: (any) -> any, cfg: Cfg): (Npc?, any)
 end
 
 -- parent at cf (feet), then load the base tracks (an Animator loads only in the DataModel); the engine settles the
--- rig a frame after it is parented, so nothing is anchored before then. The walk is the one setWalk chose, when it
--- chose one before this
+-- rig a frame after it is parented, so nothing is anchored before then. The walk is published again: the one setWalk
+-- chose, when it chose one before this
 function NpcBody.enter(npc: Npc, cf: CFrame, parent: Instance)
 	npc.model:PivotTo(cf + Vector3.new(0, NpcBody.rootHeight(npc), 0))
 	npc.model.Parent = parent
@@ -469,8 +385,6 @@ function NpcBody.enter(npc: Npc, cf: CFrame, parent: Instance)
 	for _, name in BASE_ORDER do
 		npc.baseTracks[name] = loadBase(npc, name, npc.cfg.Default[name])
 	end
-	local walk = npc.baseTracks[Track.Walk]
-	npc.walkTracks = if walk ~= nil then { [npc.cfg.Default[Track.Walk]] = walk } else {}
 	if npc.walkId ~= nil and not NpcBody.setWalk(npc, npc.walkId) then
 		warn("NpcBody: " .. tostring(npc.name) .. "'s chosen walk did not load; it walks the default walk")
 	end

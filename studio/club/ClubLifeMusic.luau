@@ -35,20 +35,17 @@
 --   ClubLifeMusic.trackHandovers(S, p) -> { number } -- its handovers: B2B.trackHandoversOn on the phrases with the Npcs
 --       -- switch on, else B2B.trackHandovers
 --   The DJs' tempo, the rule every dancer plays by (DanceTempo, brief 18 item 33) at the track's BPM (its published
---   Tempo_<key>, else Kit.ClubLife.Tempo) and DanceTempo.hyped (the event on, or a hard track); ClubDance plays and
---   locks a hype DJ's dances itself, and an animation DanceBeats lacks plays at 1, unlocked. With the Djs switch on the
---   deck dances run on the shared grid: the Track's bpm and ClubBeat.beats at the song position (DanceTempo.positionAt,
---   steerAt) in place of the bpm, the seconds and the cue map's first downbeat:
+--   Tempo_<key>, else Kit.ClubLife.Tempo) and DanceTempo.hyped (the event on, or a hard track); ClubDance publishes
+--   a hype DJ's dances itself, and an animation DanceBeats lacks plays at 1, unlocked. With the Djs switch on the deck
+--   dances run on the shared grid: the Track's bpm and ClubBeat.beats at the song position (DanceTempo.positionAt) in
+--   place of the bpm, the seconds and the cue map's first downbeat:
 --   ClubLifeMusic.djRate(S, moveName) -> number -- DanceTempo.rate, the speed of a one-shot (the DjReacts, the drop's
 --                                            -- DropMove), played from its start
---   ClubLifeMusic.djStart(S, track, moveName)   -- plays a DJ's own loop (the DjLoops) at that rate from
---                                            -- DanceTempo.position, on the beat
---   ClubLifeMusic.djSteer(S, track, moveName)   -- every LockTick: sets it again and phase-locks it while hyped
---                                            -- (DanceTempo.steer)
---   ClubLifeMusic.djRecord(S, moveName) -> Record? -- with the clients playing the NPCs (ClubAnim.on, brief 61 item 242):
---                                            -- djStart's place and rate as the DJ's loop's record (DanceRecord) on the
---                                            -- song (the Music clock, its key and speed), or on the Server clock from
---                                            -- now with no track; nil when the move has no animation id
+--   ClubLifeMusic.djRecord(S, moveName) -> Record? -- a DJ's own loop (the DjLoops) as its record (DanceRecord, brief
+--                                            -- 61 item 242): at that rate from DanceTempo.position (positionAt on the
+--                                            -- grid), on the beat, on the song (the Music clock, its key and speed),
+--                                            -- or on the Server clock from now with no track; nil when the move has no
+--                                            -- animation id. Each client keeps it on the beat
 --   ClubLifeMusic.dropLoop(S)
 --       -- the drop signal (Kit.ClubLife.DropSignal), till the ClubLife Script goes: each Tick the cue clock (CueClock)
 --       -- takes the playing track's cues whose time this tick passed, and the signal fires once for each, in time
@@ -64,9 +61,8 @@
 --       -- B2B.swapAt, at the track's speed: DjMix.publishEnd), for the clients' DjGear
 --   ClubLifeMusic.onDrop(S, cue)
 --       -- the drop signal's listener: a hype DJ plays its drop move on each drop, from the drop's beat plus its own
---       -- lag (ClubDance.lag, as a moment's dancers): still to come, it waits for it; passed, it starts that far into
---       -- the move, and says its hype line as the move plays (ClubLifeSpeech.hype), but while the zone is handed to a
---       -- player DJ (ClubLifeHold.handed: the DJs animate only, item 190.1). With the clients playing the NPCs the move
+--       -- lag (ClubDance.lag, as a moment's dancers), and says its hype line as the move plays (ClubLifeSpeech.hype),
+--       -- but while the zone is handed to a player DJ (ClubLifeHold.handed: the DJs animate only, item 190.1). The move
 --       -- is published at once as a Shot record on the song, starting at the drop's time plus the lag; as it starts the
 --       -- line is said stamped with that server time (ClubLifeSpeech.hype's at), so each client sees both on its own
 --       -- clock, and a DJ that has started walking since has its move stopped and says nothing
@@ -295,14 +291,6 @@ local function djPlace(S: S, moveName: string): (number, number?, Playing?)
 	return rate, if seconds ~= nil then DanceTempo.position(moveName, bpm, seconds, downbeat, hyped) else nil, p
 end
 
-function ClubLifeMusic.djStart(S: S, track: AnimationTrack, moveName: string)
-	local rate, at = djPlace(S, moveName)
-	track:AdjustSpeed(rate)
-	if at ~= nil then
-		track.TimePosition = at
-	end
-end
-
 -- moveName's animation id (nil for none or 0)
 local function idOf(moveName: string): number?
 	local id = C.Anim[moveName]
@@ -329,17 +317,6 @@ function ClubLifeMusic.djRecord(S: S, moveName: string): DanceRecord.Record?
 		priority = names.Priority.Action,
 		fade = C.Fade,
 	})
-end
-
-function ClubLifeMusic.djSteer(S: S, track: AnimationTrack, moveName: string)
-	local p = ClubLifeMusic.playing(S)
-	local onGrid, gridBpm, beats, gridHyped = djGrid(S, p)
-	if onGrid then
-		DanceTempo.steerAt(track, moveName, gridBpm, beats, gridHyped)
-		return
-	end
-	local bpm, seconds, downbeat, hyped = djBeat(S, p)
-	DanceTempo.steer(track, moveName, bpm, seconds, downbeat, hyped)
 end
 
 -- the drops this tick fires: the semantic stream's peaks the follower crossed (track on the shared beat), else the
@@ -396,22 +373,7 @@ function ClubLifeMusic.dropLoop(S: S)
 	end
 end
 
--- a hype DJ's drop move, into seconds into it (nil: from its start)
-local function playDrop(S: S, d: State.Npc, into: number?)
-	if d.role == CL.DjHype and not d.moving and d.dropTrack ~= nil then
-		local rate = ClubLifeMusic.djRate(S, B.DropMove)
-		d.dropTrack:Play(C.Fade)
-		d.dropTrack:AdjustSpeed(rate)
-		if into ~= nil then
-			d.dropTrack.TimePosition = into * rate
-		end
-		if not Hold.handed(S) then
-			Speech.hype(S, d)
-		end
-	end
-end
-
--- the clients' play (onDrop's header): d's drop move published to start at the drop's song time plus its lag (now on
+-- onDrop's (its header): d's drop move published to start at the drop's song time plus its lag (now on
 -- the Server clock with no track); as it starts, its line stamped with the server time it starts at, or, the DJ walking
 -- since, the move stopped
 local function publishDrop(S: S, d: State.Npc, cue: DropCue, p: Playing?)
@@ -455,7 +417,7 @@ local function publishDrop(S: S, d: State.Npc, cue: DropCue, p: Playing?)
 		})
 	end
 	ClubAnim.play(d, S.venue.id, names.Slot.Shot, rec)
-	-- as the move starts: a DJ walking since stops it (the server-played path skips it), else the line, stamped
+	-- as the move starts: a DJ walking since stops it, else the line, stamped
 	task.delay(math.max(at - now, 0), function()
 		if d.moving then
 			ClubAnim.stop(d, names.Slot.Shot, C.Fade)
@@ -477,25 +439,9 @@ function ClubLifeMusic.onDrop(S: S, payload: unknown)
 		return
 	end
 	local p = ClubLifeMusic.playing(S)
-	if ClubAnim.on() then
-		for _, d in S.djs do
-			if d.role == CL.DjHype and not d.moving and d.dropTrack ~= nil then
-				publishDrop(S, d, cue, p)
-			end
-		end
-		return
-	end
-	local seconds = if p ~= nil then p.pos else nil
 	for _, d in S.djs do
 		if d.role == CL.DjHype and not d.moving and d.dropTrack ~= nil then
-			local late = if seconds ~= nil
-				then seconds - (cue.time + ClubDance.lag(C, cue.track, cue.time, d.name))
-				else nil
-			if late ~= nil and late < 0 then
-				task.delay(-late, playDrop, S, d, nil)
-			else
-				playDrop(S, d, late)
-			end
+			publishDrop(S, d, cue, p)
 		end
 	end
 end

@@ -40,3 +40,10 @@ solid).
 4. Offline tests for the window and the clear check; then a Play check in the player car and a fleet car, from every
    seat including the pilot's: jump, walk out of the door with no catching, the floor holding throughout, and other
    characters' collisions with the car unchanged.
+
+## Round 2 (2026-11-16, sky-car's question through the director)
+
+5. **The lower shell and people:** "Accept it" (Rec). For brief 69 item 73 ("Ignore people") the car's underside stops
+   colliding with characters, and the lower shell is one part that is both the belly and the cabin's lower outer walls.
+   So a person outside passes through a car's lower sides and tub (player and fleet cars); the dome, doors, seats and
+   floor still stop people. No split of the shell and no MOONLIGHT turn for it.

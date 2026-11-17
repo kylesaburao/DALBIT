@@ -1,6 +1,6 @@
 --!strict
 -- The NPCs' glowstick throws on this client (brief 61 item 242; the user's answer 3: each client shows the throw on its
--- own clock). With the client animation switch on, ClubThrow writes an NPC's throw on its model
+-- own clock). ClubThrow writes an NPC's throw on its model
 -- (ClubThrowNames.Attr.Throw, packed by ClubNpcThrow: the server time and the aim) and publishes the throw animation as
 -- its Shot record from the same stamp, which this client's NPC animation runner plays on the body's Animator. Here the
 -- stick leaves the hand at that track's Release marker (the Animator's AnimationPlayed, or a track already playing when

@@ -6275,8 +6275,8 @@ Kit.ClubLife = {
 	PairRate = { event = 2, normal = 0.25 }, -- pairs a minute across the floor: about two a minute in the event, one
 	                            -- every four minutes or so on a normal night (the user: mostly in event mode)
 	PairBeats = 16,             -- the track's beats a pair lasts: four bars of 4/4
-	PairTurn = 0.5,             -- seconds a pair's turn to face each other takes at FaceResponsiveness: with the clients
-	                            -- playing the NPCs (Kit.Npc.ClientAnim) the pair's move starts on its first loop after it
+	PairTurn = 0.5,             -- seconds a pair's turn to face each other takes at FaceResponsiveness: the pair's move
+	                            -- starts on its first loop after it
 	-- the glowsticks, gear held over any dance (brief 18 item 27): a Neon stick in each hand (ClubDance.sticks), for
 	-- the crowd's dancers drawn at a stint's start and for a player who toggles them on (Kit.Emotes.RemoteSticks)
 	StickName = "Glowstick",    -- each stick part's name in the character
@@ -12043,10 +12043,6 @@ Kit.Npc = {
 	BusyAttribute = "NpcBusy",  -- true on a house NPC while it works in place (a server acting at a table, a cook at
 	                            -- the line, a posted worker): the walkers' manners treat it as a standing obstacle
 	CarryAttribute = "NpcCarry", -- true on a server or runner while a tray is in hand: the others give it way
-	-- who plays every NPC body's animation (brief 61 item 242): false, the server, as each NPC script does it; true,
-	-- each client, from the slot records the server publishes (NpcAnimRecord), on its own clock. The server mirrors it
-	-- at start onto ReplicatedStorage.DalbitNpcs (NpcAnimSwitch)
-	ClientAnim = false,
 	-- the 6a animations (studio/anim/README.md, uploaded by the user, group-owned); an id of 0 is skipped. The club's
 	-- (ECLIPSE's dances and Hina's DJ loops) join them below from Kit.ClubLife.Anim, one source.
 	Anim = {

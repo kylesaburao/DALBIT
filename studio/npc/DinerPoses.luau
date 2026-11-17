@@ -15,29 +15,23 @@
 -- action cuts it, a grill act or a stand-up replaces it) counts as left too; its next pick stays when it was, so the
 -- action that cut it plays out.
 --
--- One pose track per body, and none under another action: every track the body's Animator starts is sorted into a
--- Track kind, and played() says what happens to it or to the pose held. Busy is any action playing on the body, the
--- overlay slot's once-off or a track played outside the slot (DalbitFood's NPC sips, bites and toasts). A pose track
--- still playing outside the slot once its own fade is over (a Stop that did not take, a second pose) is a stray, and
--- is stopped wherever the body's pose tracks are swept (each stop of the slot, each pick, the backstop).
+-- One pose per body, and none under another action: every record started on the body's slots is sorted into a Track
+-- kind (slotKind), and played() says what happens to it or to the pose held. Busy is any action playing on the body,
+-- the overlay slot's once-off or another slot's record (DalbitFood's NPC sips, bites and toasts).
 --
 --   DinerPoses.Decision.<d>                    -- Pose, Leave or Skip
---   DinerPoses.Track.<k>                       -- a started track's kind: Base, Own, Pose or Action (below)
---   DinerPoses.Reaction.<r>                    -- what a started track does: None, StopPose or StopTrack
+--   DinerPoses.Track.<k>                       -- a started record's kind: Base, Own, Pose or Action (below)
+--   DinerPoses.Reaction.<r>                    -- what a started record does: None, StopPose or StopTrack
 --   DinerPoses.ready(order, ids) -> (ready, unready) -- order's poses split by whether their id is uploaded (not 0)
 --   DinerPoses.choose(ready, taken, last, rng) -> string? -- a ready pose not in taken and not last, at random
 --   DinerPoses.decide(input, cfg, fade, rng) -> Result -- the pick's decision, its pose and its seconds (a Pose's hold,
 --                                              -- a Leave's fade; 0 for a Skip)
---   DinerPoses.played(kind, posing) -> string -- a Reaction for a track of kind just started on a body that holds a
---                                              -- pose in its overlay slot (posing). AnimationPlayed fires because Play
---                                              -- was called, so the start counts whatever the track's IsPlaying reads
---                                              -- when the handler runs (a track not loaded yet, a deferred handler)
---   DinerPoses.slotKind(slot, own, asset) -> string -- with the NPC animation switch on, the Track kind of a record
+--   DinerPoses.played(kind, posing) -> string -- a Reaction for a record of kind just started on a body that holds a
+--                                              -- pose in its overlay slot (posing)
+--   DinerPoses.slotKind(slot, own, asset) -> string -- the Track kind of a record
 --                                              -- just started on a body's slot (NpcAnimNames.Slot): the Walk slot's
 --                                              -- Base; an Over record that is the overlay (own) Own, one an asset
 --                                              -- overlay's (asset) Pose, any other Action; Act, Shot and Pose Action
---   DinerPoses.stray(track, now) -> boolean    -- a pose track (PoseTrack) to stop now: outside the slot, playing, and
---                                              -- never stopped or past the end of its last stop's fade
 --   DinerPoses.busy(slotOnce, kinds) -> boolean -- the slot's once-off plays, or any Action track of kinds does
 --   DinerPoses.sameTable(a, b) -> boolean      -- two diners' places share a seat group or a table key
 --   DinerPoses.taken(mates, now) -> { [pose]: true } -- the poses held, or still fading at now, by mates
@@ -65,9 +59,6 @@ export type Result = { kind: string, pose: string?, seconds: number }
 export type Place = { group: unknown, key: string? }
 -- a tablemate's pose: the one its slot holds, and the one fading out of it until fadeUntil (os.clock seconds)
 export type Mate = { pose: string?, fading: string?, fadeUntil: number }
--- a body's pose track as the runtime sees it: whether it is the overlay slot's, whether it plays, and the os.clock()
--- its last stop's fade ends (nil when it was never stopped)
-export type PoseTrack = { slot: boolean, playing: boolean, stopUntil: number? }
 
 local DinerPoses = {}
 
@@ -77,19 +68,19 @@ DinerPoses.Decision = table.freeze({
 	Skip = "Skip", -- no pose: the usual activity
 })
 
--- a track just started on a body's Animator
+-- a record just started on one of a body's slots
 DinerPoses.Track = table.freeze({
-	Base = "Base", -- a base track (walk, run, idle, sit)
-	Own = "Own", -- the overlay slot's own track (a pose's own start, or the slot's next overlay)
-	Pose = "Pose", -- a pose track that is not the slot's: a second pose
-	Action = "Action", -- any other track: a once-off or a loop played outside the slot
+	Base = "Base", -- a base (the walk loop)
+	Own = "Own", -- the overlay slot's own record (a pose's own start, or the slot's next overlay)
+	Pose = "Pose", -- a pose record that is no longer the overlay: a replaced pose
+	Action = "Action", -- any other record: a once-off or a loop on another slot
 })
 
--- what a started track does
+-- what a started record does
 DinerPoses.Reaction = table.freeze({
 	None = "None", -- nothing
 	StopPose = "StopPose", -- the pose held in the slot stops now: another action started
-	StopTrack = "StopTrack", -- the started track stops now: a second pose never plays
+	StopTrack = "StopTrack", -- the started record stops: a replaced pose (each client already plays only the slot's current one)
 })
 
 local SKIP: Result = table.freeze({ kind = DinerPoses.Decision.Skip, pose = nil, seconds = 0 })
@@ -170,13 +161,6 @@ function DinerPoses.busy(slotOnce: boolean, kinds: { string }): boolean
 		end
 	end
 	return false
-end
-
-function DinerPoses.stray(track: PoseTrack, now: number): boolean
-	if track.slot or not track.playing then
-		return false
-	end
-	return track.stopUntil == nil or now >= track.stopUntil
 end
 
 function DinerPoses.sameTable(a: Place, b: Place): boolean

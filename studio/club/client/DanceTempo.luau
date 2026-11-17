@@ -88,8 +88,8 @@
 -- Configuration's ShowBeatDancers is true. The first grid lookup for a venue starts a spawned setup that obtains the
 -- source, so no lookup yields (DanceBounce's is in a per-frame step); until it is ready, grid gives nil (the cue map's
 -- grid for those frames), and a failed setup warns once and leaves that venue on the cue map's grid for good.
--- Its clock (track's now) is ListenerClock.now, the music each listener hears; on the server while the clients play the
--- NPCs (ReplicatedStorage.DalbitNpcs.NpcAnimSwitch on), the raw server time, which the server's records are stamped on.
+-- Its clock (track's now) is ListenerClock.now, the music each listener hears; on the server, the raw server time, which
+-- the server's records are stamped on (the clients play the NPCs, brief 61 item 242).
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
 local N = require("./ClubClientNames")
@@ -211,15 +211,13 @@ local function placeGrid(
 	end, warnOnce)
 end
 
--- the track's clock (the header): listen, but the raw server time on the server while the clients play the NPCs
+-- the track's clock (the header): listen, but the raw server time on the server
 local function clockOf(listen: () -> number): () -> number
 	if not game:GetService("RunService"):IsServer() then
 		return listen
 	end
-	game:GetService("ReplicatedStorage"):WaitForChild(N.Inst.DalbitNpcs)
-	local NpcAnimSwitch = require("../DalbitNpcs/NpcAnimSwitch")
 	return function(): number
-		return if NpcAnimSwitch.enabled() then workspace:GetServerTimeNow() else listen()
+		return workspace:GetServerTimeNow()
 	end
 end
 

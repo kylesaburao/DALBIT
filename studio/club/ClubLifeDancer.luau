@@ -35,9 +35,8 @@
 -- checked every Tick), and put down as the stint ends. A drift or shuffle ends on arrival within SpotReach; one that
 -- has not got there by DriftTimeout, or a dancer pushed further than WalkBackReach off its spot (off the floor's
 -- reach), walks back (NpcWalk.walkBack: on the navmesh, set onto the spot only when stuck, the reason warned).
--- With the clients playing the NPCs (ClubAnim.on, brief 61 item 242) the glass arm is the body's Over slot, published
--- as it goes on (looped, at Kit.Bars.GlassHold's priority and fade) and stopped as it goes off; the moves are ClubDance's
--- records.
+-- The glass arm is the body's Over slot (brief 61 item 242), published as it goes on (looped, at Kit.Bars.GlassHold's
+-- priority and fade) and stopped as it goes off; the moves are ClubDance's records.
 -- Mirror of studio/club/ClubLifeDancer.luau in the project folder.
 local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
@@ -80,11 +79,8 @@ function ClubLifeDancer.danceTrack(S: S, npc: State.Npc): (AnimationTrack?, stri
 	return npc.action, if npc.club ~= nil then npc.club.name else nil
 end
 
--- a drink in hand while dancing (6b2, decision 22; GlassHold, Kit.Bars.GlassHold): npc's glass arm on while `dancing`
--- with a glass in its hand (its HeldKind Kit.Bars.HeldKind, as the champagne tower's pour gives one), else off; its
--- holder made the first time
--- the clients' play: the glass arm on the Over slot, changed only when it goes on or off
-local function clientGlass(S: S, npc: State.Npc, want: boolean)
+-- the glass arm on the Over slot, changed only when it goes on or off
+local function publishGlass(S: S, npc: State.Npc, want: boolean)
 	if want == (npc.glassOn == true) then
 		return
 	end
@@ -106,23 +102,14 @@ local function clientGlass(S: S, npc: State.Npc, want: boolean)
 	end
 end
 
+-- a drink in hand while dancing (6b2, decision 22; GlassHold, Kit.Bars.GlassHold): npc's glass arm on while `dancing`
+-- with a glass in its hand (its HeldKind Kit.Bars.HeldKind, as the champagne tower's pour gives one), else off (none
+-- with no priority, warned as this module loads, or no animation)
 local function glassArm(S: S, npc: State.Npc, dancing: boolean)
 	local G = Kit.Bars.GlassHold
-	if npc.glass == nil then
-		npc.glass = GlassHold.new(function()
-			if GLASS_PRIORITY == nil then
-				return nil -- warned once, as this module loads
-			end
-			return NpcBody.loadTrack(npc.animator, G.Anim, GLASS_PRIORITY, true)
-		end)
-	end
 	local held = npc.model:GetAttribute(Kit.Food.Eat.HeldKindAttribute)
 	local want = GlassHold.wants(dancing, true, held, Kit.Bars.HeldKind)
-	if ClubAnim.on() then
-		clientGlass(S, npc, want and GLASS_PRIORITY ~= nil and G.Anim ~= nil and G.Anim ~= 0)
-		return
-	end
-	npc.glass.sync(want, G.Fade)
+	publishGlass(S, npc, want and GLASS_PRIORITY ~= nil and G.Anim ~= nil and G.Anim ~= 0)
 end
 
 -- the stint's calls on this venue's state (DanceStint's Floor)

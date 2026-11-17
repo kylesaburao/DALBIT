@@ -3,8 +3,10 @@
 -- DanceTempo, Kit.ClubLife and DanceBeats, with fake bodies, tracks and music. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/venuedance.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau in as `...`; KitShim (beside this test) loads Kit behind
--- those stubs. VenueDance.start's wiring is driven by studio/club/tests/venuestage.luau. It prints one line per test and
--- ends with the totals; it exits with an error when a test fails.
+-- those stubs. VenueDance.start's wiring is driven by studio/club/tests/venuestage.luau. The controller publishes each
+-- move as a record; the fake setAction sets the move's track where a client places it as it is published
+-- (NpcAnimPlace), so the tests read a move's rate and place off its track. It prints one line per test and ends with
+-- the totals; it exits with an error when a test fails.
 local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local ClubCues = require("../client/ClubCues")
@@ -25,8 +27,8 @@ local TRACK = "TestTrack" -- a key of the tests' own: on no list unless a test's
 local BPM = 128 -- the tests' own tempo
 local HARD_BPM = 150
 local LAG = 0.25 -- the tests' own ClubDance.lag
-local SERVER_NOW = 1763112345.5 -- the clients' play's server clock: a server time's magnitude
-local SHOT_ID = 4242 -- the clients' play's drop move's animation id
+local SERVER_NOW = 1763112345.5 -- the records' server clock: a server time's magnitude
+local SHOT_ID = 4242 -- the records' animation id
 local SHARE_SAMPLES = 3000 -- arrivals drawn for the clubbers' share
 local SHARE_TOLERANCE = 0.03
 local CLOSE = 1e-9
@@ -123,8 +125,21 @@ local function newNpc(name: string): any
 	}
 end
 
+-- the records' names, clock and ids (DanceCrowd.Anim): every move's id SHOT_ID
+local ANIM: DanceCrowd.Anim = {
+	clock = NpcAnimNames.Clock,
+	priority = NpcAnimNames.Priority.Action,
+	shotPriority = NpcAnimNames.Priority.Action2,
+	serverNow = function(): number
+		return SERVER_NOW
+	end,
+	id = function(): number?
+		return SHOT_ID
+	end,
+}
+
 -- a venue's dancing on a real controller. h.roll is every rng draw's unit value; h.gap each MoveChange gap's seconds
-local function harness(hard: { string }?, clientAnim: boolean?): any
+local function harness(hard: { string }?): any
 	local h: any = {
 		now = 0,
 		key = TRACK,
@@ -176,7 +191,7 @@ local function harness(hard: { string }?, clientAnim: boolean?): any
 		eventOn = function(): boolean
 			return h.event
 		end,
-		setAction = function(npc: any, track: any)
+		setAction = function(npc: any, track: any, rec: DanceCrowd.Record?)
 			if npc.action ~= track then
 				if npc.action ~= nil then
 					npc.action:Stop()
@@ -185,6 +200,11 @@ local function harness(hard: { string }?, clientAnim: boolean?): any
 				if track ~= nil then
 					track:Play()
 				end
+			end
+			if track ~= nil and rec ~= nil then
+				local now = if rec.clock == NpcAnimNames.Clock.Music then h.seconds else SERVER_NOW
+				track.Speed = rec.rate
+				track.TimePosition = (now - NpcAnimPlace.begins(rec)) * rec.rate
 			end
 		end,
 		load = function(_: any, name: string): any
@@ -219,6 +239,7 @@ local function harness(hard: { string }?, clientAnim: boolean?): any
 		published = function(): number?
 			return h.bpm
 		end,
+		anim = ANIM,
 	})
 	h.crowd = crowd
 	h.follower = {
@@ -321,22 +342,7 @@ local function harness(hard: { string }?, clientAnim: boolean?): any
 		aim = function(x: number, y: number, z: number): any
 			return { x, y, z }
 		end,
-		anim = if clientAnim == true
-			then {
-				on = function(): boolean
-					return true
-				end,
-				clock = NpcAnimNames.Clock,
-				priority = NpcAnimNames.Priority.Action,
-				shotPriority = NpcAnimNames.Priority.Action2,
-				serverNow = function(): number
-					return SERVER_NOW
-				end,
-				id = function(): number?
-					return SHOT_ID
-				end,
-			}
-			else nil,
+		anim = ANIM,
 		shot = function(npc: any, rec: any)
 			table.insert(h.shots, { npc = npc, rec = rec })
 		end,
@@ -707,85 +713,8 @@ test("hype is the venue's: a track on its own hard list locks at the hard rate",
 	eq(hype, false, "ECLIPSE's own hard set does not hold it")
 end)
 
-test("a DJ's drop move: passed its lag it starts that far in at the rate; to come it waits", function()
+test("a DJ's drop move is a Shot record on the song at once, onPlay stamped, a walk stops it", function()
 	local h = harness()
-	local dj = enlisted(h, "Dj", CL.DjLoops[1])
-	local move = CL.B2B.DropMove
-	local shot = newTrack(move)
-	shot.Looped = false
-	local rate = DanceTempo.rate(move, BPM, false)
-	h.dance.music(function(callback: any): () -> ()
-		h.tickFn = callback
-		return function() end
-	end)
-	table.insert(h.dance.onDrop, function()
-		h.dance.dropMove(dj, shot, move)
-	end)
-	-- passed
-	h.seconds = 10
-	table.insert(h.events, { kind = "peak", time = 9 })
-	h.tickFn(0)
-	eq(shot.plays, 1, "played at once")
-	near(shot.Speed, rate, "at its rate")
-	near(shot.TimePosition, (10 - 9 - LAG) * rate, "that far in")
-	-- to come
-	shot.TimePosition = 0
-	h.seconds = 20
-	table.insert(h.events, { kind = "peak", time = 20 })
-	h.tickFn(0)
-	eq(shot.plays, 1, "it waits")
-	eq(#h.delays, 1, "one delay")
-	near(h.delays[1].seconds, LAG, "the lag")
-	h.delays[1].fn()
-	eq(shot.plays, 2, "it plays")
-	eq(shot.TimePosition, 0, "from its start")
-	-- to come, and a walk starts meanwhile
-	table.insert(h.events, { kind = "peak", time = 20 })
-	h.tickFn(0)
-	dj.walks += 1
-	h.delays[2].fn()
-	eq(shot.plays, 2, "the walk cancels it")
-end)
-
-test("a DJ's drop move calls onPlay as it starts, after the lag, and not when a walk cancels it", function()
-	local h = harness()
-	local dj = enlisted(h, "Dj", CL.DjLoops[1])
-	local move = CL.B2B.DropMove
-	local shot = newTrack(move)
-	shot.Looped = false
-	local said = 0
-	h.dance.music(function(callback: any): () -> ()
-		h.tickFn = callback
-		return function() end
-	end)
-	table.insert(h.dance.onDrop, function()
-		h.dance.dropMove(dj, shot, move, function()
-			said += 1
-			eq(shot.plays, said, "the move is started first")
-		end)
-	end)
-	-- passed
-	h.seconds = 10
-	table.insert(h.events, { kind = "peak", time = 9 })
-	h.tickFn(0)
-	eq(said, 1, "at once")
-	-- to come
-	h.seconds = 20
-	table.insert(h.events, { kind = "peak", time = 20 })
-	h.tickFn(0)
-	eq(said, 1, "it waits with the move")
-	h.delays[1].fn()
-	eq(said, 2, "as the move starts")
-	-- to come, and a walk starts meanwhile
-	table.insert(h.events, { kind = "peak", time = 20 })
-	h.tickFn(0)
-	dj.walks += 1
-	h.delays[2].fn()
-	eq(said, 2, "the walk cancels it")
-end)
-
-test("clients' play: a DJ's drop move is a Shot record on the song at once, onPlay stamped, a walk stops it", function()
-	local h = harness(nil, true)
 	local dj = enlisted(h, "Dj", CL.DjLoops[1])
 	local move = CL.B2B.DropMove
 	local shot = newTrack(move)
