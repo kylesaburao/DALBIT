@@ -610,9 +610,13 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   - `Toast`: as today, raising what you hold.
   - `Wrap, key, leafEntryId`: click a leaf on your plate holding nothing; the leaf and what lies on it fold into a
     held Wrap.
+  - `Douse, key` and `StewWater, key`: the held water bottle clicked on your table's grill (the grill area or a piece on
+    it) or on its stew pot (brief 22 item 43: "putting out a flare-up; thinning the stew"). One splash each, no release:
+    `EatDrinks.douse` and `stewWater` (the bottle's `DouseShots` or `StewShots`, the table must be the diner's own seat's),
+    through the hooks `Grill.douse` (`FoodGrillHand.douse`) and `Stew.water` (`FoodWire.stewWater`) that Food.server wires.
 - Checks on every act (server; the pure rules `HandRules`, ReplicatedStorage): alive; the act's rate
   (`Kit.Food.Hand.Gaps[act]`, per player, HandServer); access for the table acts (`HandRules.TABLE_ACTS`: Pick,
-  Place, Cut, Dip, Wrap, PourBegin, Feed; `HandRules.access`): at an Assigned table `Tables.isMember` and seated at it,
+  Place, Cut, Dip, Wrap, PourBegin, Feed, Douse, StewWater; `HandRules.access`): at an Assigned table `Tables.isMember` and seated at it,
   at an Open table `Tables.inReach`; on foot (seated nowhere) a Place or a PourBegin instead by `HandRules.mayUse`
   (an Open table, or your group's: `Tables.isMember`), a Place's spot within `Kit.Food.Eat.Reach` of the root (else
   `Reach`; a pour's glass is held to it by `Interact.check`); then `HandRules.check`: one thing in hand (Pick, Wrap
