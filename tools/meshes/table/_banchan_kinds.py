@@ -172,34 +172,43 @@ class Cube(_Kind):
     N = 4  # grid cells per face
 
     def piece(self, rng, noise, scale):
+        """One closed, welded rounded cube: each face an N x N grid pushed out to the superellipsoid, outward-facing,
+        its own island (the six laid in a 3 x 2 block)."""
         c = self.pc
         s = c["S"] * _between(rng, c["Size"]) * scale
-        faces = []
-        u, v = _grid(self.N, self.N)
-        a, b = (u * 2 - 1), (v * 2 - 1)
         seed = rng.uniform(0, 30)
-        axes = [(0, 1, 2, 1), (0, 1, 2, -1), (1, 2, 0, 1), (1, 2, 0, -1), (2, 0, 1, 1), (2, 0, 1, -1)]
-        parts = []
-        for i, (ia, ib, ic, sign) in enumerate(axes):
-            p = np.zeros(a.shape + (3,))
-            p[..., ia], p[..., ib], p[..., ic] = a * sign, b, sign
-            norm = (np.abs(p) ** self.ROUND).sum(axis=-1) ** (1 / self.ROUND)
-            p = p / norm[..., None] * s / 2
-            p *= (1 + 0.05 * noise.signed(p[..., 0] * 40 + seed, p[..., 1] * 40, p[..., 2] * 40))[..., None]
-            parts.append(sheet(p, _const(a.shape, 1e-5), (s, s), self.slot(FOOD),
-                               {"zone": _const(a.shape, i / 5), "tone": _const(a.shape, 0.0)}))
-        # a cube's six faces as one closed piece: keep each face's top sheet only (the bottom sheet sits under it)
-        for part in parts:
-            n_half = len(part.v) // 2
-            keep = [k for k, f in enumerate(part.faces) if all(i < n_half for i in f)]
-            part.faces = [part.faces[k] for k in keep]
-            part.uv = [part.uv[k] for k in keep]
-            part.mat = [part.mat[k] for k in keep]
-            part.attr = {n: [vals[k] for k in keep] for n, vals in part.attr.items()}
-            part.island = (s, s)
-        piece = join(parts)
+        n = self.N
+        index, verts, faces, uvs = {}, [], [], []
+
+        def vert(p):
+            key = tuple(np.round(p, 6))
+            if key not in index:
+                q = np.array(p, dtype=np.float64)
+                q = q / (np.abs(q) ** self.ROUND).sum() ** (1 / self.ROUND) * s / 2
+                q *= 1 + 0.05 * float(noise.signed(q[0] * 40 + seed, q[1] * 40, q[2] * 40))
+                index[key] = len(verts)
+                verts.append(q)
+            return index[key]
+
+        for f in range(6):
+            axis, sign = f // 2, 1 if f % 2 == 0 else -1
+            ua, va = (axis + 1) % 3, (axis + 2) % 3
+            col, row = f % 3, f // 3
+            for i in range(n):
+                for j in range(n):
+                    quad = []
+                    for di, dj in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                        p = [0.0, 0.0, 0.0]
+                        p[axis], p[ua], p[va] = sign, (i + di) / n * 2 - 1, (j + dj) / n * 2 - 1
+                        quad.append((vert(p), ((col + (i + di) / n) * s, (row + (j + dj) / n) * s)))
+                    if sign < 0:  # (ua, va, axis) is right-handed, so the -axis face winds the other way to face out
+                        quad = quad[::-1]
+                    faces.append([q[0] for q in quad])
+                    uvs.append([q[1] for q in quad])
+        piece = Part((3 * s, 2 * s))
         t = self.tone(rng)
-        piece.attr["tone"] = [[t] * len(f) for f in piece.faces]
+        piece.add(np.array(verts), faces, uvs, self.slot(FOOD), {"tone": [[t] * 4 for _ in faces],
+                                                                 "zone": [[0.0] * 4 for _ in faces]})
         tilt = math.radians(c["Tilt"])
         piece.transform(_rot(0.0, rng.uniform(-tilt, tilt), rng.uniform(-tilt, tilt)))
         piece.v[:, 2] -= piece.v[:, 2].min()

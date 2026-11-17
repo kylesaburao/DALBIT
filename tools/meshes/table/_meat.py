@@ -28,7 +28,7 @@ import bpy
 import numpy as np
 from mathutils.geometry import delaunay_2d_cdt
 
-from . import _field, _meat_look
+from . import _bite, _field, _meat_look
 
 STRIP_STAGE = "raw"  # a laid or grilled piece's one stage (the dump's; the tint does the cooking)
 HELD_STAGE = "b%d"  # a held piece's stage by bites left (the dump's b<k>); none at b0, where it vanishes
@@ -47,9 +47,7 @@ CDT_EPS = 1e-7
 WALL_STEP_SHARE = 0.03  # outline point spacing as a share of the piece's width
 CORNER_PASSES = 2  # corner rounding passes on the outline
 END_JAG = 0.012  # an end's raggedness as a share of L
-BITE_RADIUS_OF_W = 0.8  # the bite's jaw arc radius as a share of the piece's width
-TOOTH_SPACING = 0.024  # studs between tooth notches along the bite (about an incisor at the house scale)
-TOOTH_DEPTH = 0.004  # studs a tooth notch reaches into the meat
+BITE_ACROSS = 0.08  # the jaw's centre off the piece's middle, as a share of its width (a bite is rarely square)
 SEAR_GRID_SHARE = 0.12  # the sear overlay's point spacing as a share of the width
 SURFACE_GRID_SHARE = 0.09  # the lean/fat surface's background point spacing as a share of the width
 CAP_FACE_SHARE = 0.5  # a cap wall facing +y more than this is the cap's outer face (tinted), not a cut end
@@ -123,6 +121,7 @@ class Cut:
         self.lean_w = self.W - self.cap
         self.radius = EDGE_ROUND * self.side_t
         self.relief = RELIEF_SHARE * (self.side_t - self.radius)
+        self.seed = seed
         self.noise = _field.Noise(seed)
         self.rng = np.random.default_rng(seed)
         self.phase = float(self.rng.random() * 2 * math.pi)
@@ -273,19 +272,6 @@ class Cut:
         return polys
 
 
-def bite_polygon(cx, cy, radius, noise):
-    """The bitten-away region: a jaw arc round (cx, cy) with tooth notches bulging into the meat."""
-    n_teeth = max(int(2 * math.pi * radius / TOOTH_SPACING), 6)
-    pts = []
-    steps = n_teeth * 6
-    for i in range(steps):
-        t = 2 * math.pi * i / steps
-        tooth = max(math.cos(n_teeth * t + 0.8 * float(noise.signed(t * 2, 8.8))), 0.0)
-        r = radius + TOOTH_DEPTH * tooth * (0.7 + 0.6 * float(noise(t * 3, 5.5)))
-        pts.append((cx + r * math.cos(t), cy + r * math.sin(t)))
-    return _field.ccw(pts)
-
-
 # ---------------------------------------------------------------- triangulation
 
 def _cdt(points, faces):
@@ -422,32 +408,11 @@ def plan_piece(cut, piece, bites, bitten):
         crop = [(-half, -big), (half, -big), (half, big), (-half, big)]
     plans = {bites: PieceStage(cut, outline, crop, None, polys, shift)}
     for left in range(bites - 1, 0, -1) if bitten else ():
-        bite = _solve_bite(cut, outline, crop, plans[bites].loop2d, (bites - left) / bites)
+        bite = _bite.solve(plans[bites].loop2d, _bite.left_of(left, bites), cut.seed + left, across=BITE_ACROSS)
         plans[left] = PieceStage(cut, outline, crop, bite, polys, shift)
     for left, p in plans.items():
         p.key = left
     return plans
-
-
-def _solve_bite(cut, outline, crop, full_loop, share):
-    """A bite at the +x end taking `share` of the piece's area: its centre moved along x until it does."""
-    a = np.asarray(full_loop)
-    lo, hi = a.min(axis=0), a.max(axis=0)
-    radius = BITE_RADIUS_OF_W * (hi[1] - lo[1])
-    cy = (lo[1] + hi[1]) / 2 + 0.08 * (hi[1] - lo[1])
-    g = 0.004
-    xs, ys = np.meshgrid(np.arange(lo[0], hi[0], g), np.arange(lo[1], hi[1], g))
-    pts = np.stack([xs.ravel(), ys.ravel()], axis=1)
-    pts = pts[_field.inside(pts, full_loop)]
-    left, right = hi[0] - 2 * radius, hi[0] + radius
-    for _ in range(30):
-        cx = (left + right) / 2
-        gone = np.mean(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) < radius)
-        if gone > share:
-            left = cx
-        else:
-            right = cx
-    return bite_polygon((left + right) / 2, cy, radius, cut.noise)
 
 
 # ---------------------------------------------------------------- meshes
