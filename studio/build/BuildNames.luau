@@ -15,6 +15,38 @@
 -- ReplicatedStorage.DalbitShared.BuildNames. Mirror of studio/build/BuildNames.luau in the project folder.
 
 export type BuildNames = {
+	-- the Building's system folders, one per Build.SYSTEMS entry (Build/init lists their build order); the Sound
+	-- system's folder is Sound.Folder
+	Systems: {
+		Structure: string,
+		Core: string,
+		Stair: string,
+		Envelope: string,
+		Room: string,
+		Main: string,
+		Portal: string,
+		EastWing: string,
+		Lower: string,
+		Lighting: string,
+		Spawn: string,
+	},
+	-- the pieces one of the Build's constructors finds by name in what another built: a lower bar's counter top (Fitout
+	-- names a counter "Counter" and its top part "CounterTop"), ECLIPSE's DJ platform chunk, its console and the console's
+	-- front light, the VIP dance inlay's chunk, and the prefix of Build.sizzle's per-floor chunks and their carriers
+	Pieces: {
+		CounterTop: string,
+		DjPlatform: string,
+		Console: string,
+		DjFront: string,
+		VipDance: string,
+		SizzlePrefix: string,
+	},
+	-- the runtime modules the build reads: ServerScriptService's NPC folder and its seat grouping (the communal
+	-- counter's grill sections)
+	Runtime: {
+		Npcs: string,
+		SeatGroups: string,
+	},
 	-- the template scripts the build clones, children of ServerStorage.DalbitBuild.Build
 	Templates: {
 		DoorSwing: string,
@@ -281,6 +313,31 @@ export type BuildNames = {
 }
 
 local BuildNames: BuildNames = table.freeze({
+	Systems = table.freeze({
+		Structure = "Structure",
+		Core = "Core",
+		Stair = "Stair",
+		Envelope = "Envelope",
+		Room = "Room",
+		Main = "Main",
+		Portal = "Portal",
+		EastWing = "EastWing",
+		Lower = "Lower",
+		Lighting = "Lighting",
+		Spawn = "Spawn",
+	}),
+	Pieces = table.freeze({
+		CounterTop = "CounterTop",
+		DjPlatform = "DjPlatform",
+		Console = "Console",
+		DjFront = "DjFront",
+		VipDance = "VipDance",
+		SizzlePrefix = "Sizzle_",
+	}),
+	Runtime = table.freeze({
+		Npcs = "DalbitNpcs",
+		SeatGroups = "SeatGroups",
+	}),
 	Templates = table.freeze({
 		DoorSwing = "DoorSwing",
 		MusicRooms = "MusicRooms",
