@@ -65,6 +65,20 @@ test("access: an Assigned table needs a member seated there; an Open one needs r
 	eq(select(2, HandRules.access(C.Open, true, true, false)), R.Reach, "out of reach")
 end)
 
+-- a shot mixed into a glass another diner holds out: the holder's own or a tablemate's (the same table key), never a
+-- stranger's (answer 63, the user, 2026-11-16)
+test("mayMixHeld: the holder and a tablemate may mix; a stranger is refused Member", function()
+	eq(HandRules.mayMixHeld(true, "T1", "T1"), true, "the holder")
+	eq(HandRules.mayMixHeld(true, nil, nil), true, "the holder, seated nowhere")
+	eq(HandRules.mayMixHeld(false, "T1", "T1"), true, "a tablemate")
+	local ok, why = HandRules.mayMixHeld(false, "T2", "T1")
+	eq(ok, false, "a stranger at another table")
+	eq(why, R.Member, "its reason")
+	eq(select(2, HandRules.mayMixHeld(false, nil, "T1")), R.Member, "a stranger on foot")
+	eq(select(2, HandRules.mayMixHeld(false, "T1", nil)), R.Member, "a holder seated nowhere")
+	eq(select(2, HandRules.mayMixHeld(false, nil, nil)), R.Member, "both on foot")
+end)
+
 test("check: the table acts judge access when given a class; drinks go anywhere", function()
 	eq(select(2, HandRules.check(A.Pick, facts({ class = C.Assigned, member = false }))), R.Member)
 	eq(HandRules.check(A.Pick, facts({ class = nil, member = false })), true, "no class: judged before")
