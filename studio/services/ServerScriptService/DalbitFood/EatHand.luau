@@ -86,7 +86,13 @@ export type Rules = {
 	Hand: any,
 	HandRules: any,
 	Spots: any,
-	cfg: { lift: any, snap: number, sideClass: { [string]: string }, stripSlots: number },
+	cfg: {
+		lift: any,
+		snap: number,
+		sideClass: { [string]: string },
+		stripSlots: number,
+		slotsOf: (cls: string) -> number,
+	},
 	grill: () -> any?,
 }
 
@@ -295,12 +301,16 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 	end
 
 	-- the slots a held record takes on the grill: a grill piece its own, a platter strip a whole strip's (as
-	-- Grill.placeStrip needs), anything else one
+	-- Grill.placeStrip needs), a side its class's (cfg.slotsOf), anything else one
 	local function grillSlots(rec: Rec): number
 		if rec.grill ~= nil then
 			return rec.grill.piece.slots
 		end
-		return if rec.hand == I.Strip then cfg.stripSlots else 1
+		if rec.hand == I.Strip then
+			return cfg.stripSlots
+		end
+		local cls = cfg.sideClass[world.recipeOf(rec.source) or ""]
+		return if cls ~= nil then cfg.slotsOf(cls) else 1
 	end
 
 	-- the room left on a spot for the held record: the grill's slots, else Capacity less what stands there

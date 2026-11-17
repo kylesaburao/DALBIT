@@ -95,6 +95,7 @@ export type ClassConfig = {
 	BrowningAt: number,
 	DoneAt: number,
 	DoneWindow: number,
+	Slots: number?, -- grate slots a whole piece of this class takes (a side more than a bite); nil takes WHOLE_SLOTS
 }
 
 export type Config = {

@@ -7152,9 +7152,14 @@ Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
              each cut into 4 with the scissors (one click a cut); each
              piece's two sides cook by their seconds down (about 20 s a
              side, burnt about 20 s past done), flipped by placing it again;
-             doneness shows by look and sound only. A grill holds 8 slots
-             at a 6-top, 4 at a 2-top or a trench section (a strip takes
-             4). Fatty cuts flare up about every 2 min (pieces there burn
+             doneness shows by look and sound only. A grill holds 16
+             slots at a 6-top, 8 at a 2-top or a trench section (brief 73:
+             a strip takes 4, a cut bite 1, garlic or a mushroom 2: Kit.Food.Grill
+             Capacity, Strip.Pieces, Classes Slots), so 4 strips at a
+             6-top, 2 elsewhere, or 16 and 8 bites. A cut bite is its
+             share of the strip's length long, its slab and meat too;
+             pieces with no point of their own (an NPC's) lie on a free
+             place of the grate (GrillLay). Fatty cuts flare up about every 2 min (pieces there burn
              twice as fast; water puts it out, else it dies after 10 s);
              burnt pieces dirty the grate and a server swaps it (SwapGrate).
              Garlic and mushrooms are GRILL items laid as their own dish
@@ -7368,9 +7373,11 @@ Hand         Seated, the cursor decides what is hovered and clicked
              chest (HandStand, HandPresence). LEFT-HANDED
              (Kit.Settings) reaches with the left arm. Contract:
              docs/detail-notes/6b/interfaces.md C1 to C8.
-Eating       Put the cursor on your own head or upper body (or the
-             table's near edge) and click to eat or sip (on a phone, tap
-             your character); on another diner it feeds them. Every food takes several bites and empties in steps
+Eating       Take a food or drink tool out and press (a click, a tap or
+             the gamepad's right trigger) anywhere that is not one of
+             your table's spots: a bite, sip or swig (ToolIntent rule 7;
+             the head is no target, brief 37); food held in the hand on
+             another diner feeds them. Every food takes several bites and empties in steps
              (Kit.Food.Eat.Bites: 2, a wrap 3, rice 5; a shared dish gives
              6 portions). A lettuce leaf on your plate with meat on it
              folds into a wrap. Food goes back to the table when you stand;

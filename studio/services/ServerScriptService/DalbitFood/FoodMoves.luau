@@ -118,11 +118,11 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 		end
 	end
 
-	-- the old grill's pieces: Grill.adopt while the new grill has room, the rest onto the player's plate as taken pieces
+	-- the old grill's pieces: Grill.adopt at a free place of the new grate while it has room, the rest onto the player's
+	-- plate as taken pieces
 	local function moveGrill(fromKey: string, toKey: string, toSeat: Inst)
 		local fromRec, toRec = Tables.grillOf(fromKey), Tables.grillOf(toKey)
 		if fromRec and toRec then
-			grill.spotsOf(toKey) -- the new grill's cap: no more pieces than its spots
 			local t = world.now()
 			local ids = {}
 			for _, piece in fromRec.pieces do
@@ -132,7 +132,8 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 			for _, id in ids do
 				local piece = Grill.take(fromRec, id, t)
 				grill.forget(fromKey, id)
-				local adopted = piece and Grill.adopt(toRec, piece, t)
+				local at = if piece ~= nil then grill.freeAt(toKey, piece.cls, piece.len) else nil
+				local adopted = if at ~= nil then Grill.adopt(toRec, piece, t, nil, at) else nil
 				if adopted then
 					grill.mirrorPlace(toKey, adopted)
 				elseif piece then

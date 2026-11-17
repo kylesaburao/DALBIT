@@ -34,6 +34,8 @@
 --                                                -- refill: true when the table's banchan dishes fill again (a refill
 --                                                -- item, or banchan where dishes are already laid; no new dishes then).
 --                                                -- A gift's marks (GiftFrom, GiftName, its GiftCard) are Food's.
+--   FoodRules.grillFits(round, r, hx, hz, at, L, W) -- a piece L by W centred at at lies wholly on the cooking area
+--   FoodRules.grillLattices(round, r, hx, hz, L, W) -- the four offset lattices of such spots, the densest first
 --   FoodRules.grillSpots(round, r, hx, hz, L, W) -- the spots for pieces L by W (L along the plane's X) wholly on a
 --                                                -- cooking area: the pan's circle of radius r (round) or the
 --                                                -- rectangle of half extents hx, hz; a lattice L by W apart, shifted
@@ -612,16 +614,37 @@ function FoodRules.footprintOf(attrs: { [string]: any }, T, A): (string, string?
 	return kind, nil, nil
 end
 
-function FoodRules.grillSpots(round: boolean, r: number, hx: number, hz: number, L: number, W: number): { { x: number, z: number } }
+-- the lattices of L by W cells (the grate's centre, then each half-cell offset along either axis) whose cells lie wholly
+-- on the pan's circle or the section's rectangle, each nearest the centre first, the densest first
+function FoodRules.grillFits(
+	round: boolean,
+	r: number,
+	hx: number,
+	hz: number,
+	at: { x: number, z: number },
+	L: number,
+	W: number
+): boolean
+	local ax, az = math.abs(at.x) + L / 2, math.abs(at.z) + W / 2
+	if round then
+		return ax * ax + az * az <= r * r
+	end
+	return ax <= hx and az <= hz
+end
+
+function FoodRules.grillLattices(
+	round: boolean,
+	r: number,
+	hx: number,
+	hz: number,
+	L: number,
+	W: number
+): { { { x: number, z: number } } }
 	local function fits(x: number, z: number): boolean
-		local ax, az = math.abs(x) + L / 2, math.abs(z) + W / 2
-		if round then
-			return ax * ax + az * az <= r * r
-		end
-		return ax <= hx and az <= hz
+		return FoodRules.grillFits(round, r, hx, hz, { x = x, z = z }, L, W)
 	end
 	local rx, rz = if round then r else hx, if round then r else hz
-	local best = {}
+	local all, order = {}, {}
 	for _, ox in { 0, L / 2 } do
 		for _, oz in { 0, W / 2 } do
 			local out = {}
@@ -634,19 +657,32 @@ function FoodRules.grillSpots(round: boolean, r: number, hx: number, hz: number,
 					end
 				end
 			end
-			if #out > #best then
-				best = out
-			end
+			table.sort(out, function(a, b)
+				local da, db = a.x * a.x + a.z * a.z, b.x * b.x + b.z * b.z
+				if da ~= db then
+					return da < db
+				end
+				return if a.x ~= b.x then a.x < b.x else a.z < b.z
+			end)
+			table.insert(all, out)
+			order[out] = #all
 		end
 	end
-	table.sort(best, function(a, b)
-		local da, db = a.x * a.x + a.z * a.z, b.x * b.x + b.z * b.z
-		if da ~= db then
-			return da < db
-		end
-		return if a.x ~= b.x then a.x < b.x else a.z < b.z
+	table.sort(all, function(a, b)
+		return if #a ~= #b then #a > #b else order[a] < order[b]
 	end)
-	return best
+	return all
+end
+
+function FoodRules.grillSpots(
+	round: boolean,
+	r: number,
+	hx: number,
+	hz: number,
+	L: number,
+	W: number
+): { { x: number, z: number } }
+	return FoodRules.grillLattices(round, r, hx, hz, L, W)[1]
 end
 
 return FoodRules
