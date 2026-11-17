@@ -6,7 +6,8 @@
 -- order (LifeSkyCar itself, Roblox glue, does not load offline): the board, exit and door points, that guests are
 -- removed only on the park's staff site, clear of the tea attendant's route, and each fallback to the lift (the calls
 -- the trip saw); the park's door point and the route's keep-out; the bays' postings; and where the bay lobby
--- is (StaffSites.floorAt, LifeGeo.floorAt's rule, with the real Kit.Npc.FloorLevels). Kit loads offline behind
+-- is (StaffSites.floorAt, LifeGeo.floorAt's rule, with the real Kit.Npc.FloorLevels); and where a party stands at the
+-- bay's host stand (SkyCarPartyRules.greetSpot, with the bay page's stand numbers): fully in front of its front face. Kit loads offline behind
 -- studio/npc/tests/kit.luau's stubs (kitload). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/npc/tests/skycarlife.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -382,6 +383,74 @@ test(
 		eq(HouseRules.floorNear(y, C.FloorLevels, C.FloorBand), nil, "a post on the ledge is near a floor")
 	end
 )
+
+-- MOONLIGHT's bay page (tools/rs/seoul-facades/data/skycar_pieces.json, "Host stand"): the BlackStone box centred
+-- (154, 169) sized 4 by 2 (x 152..156, z 168..170, the front face z 170, guests at +z), its tablet (the desk point) at
+-- (153.1, 169.25); the host's post stands Kit.Npc.AisleGap behind the back face (build.rs), so z 165
+local BAY_STAND = { x0 = 152, x1 = 156, z0 = 168, z1 = 170 }
+local POST: P = { x = 154, y = BAY_STAND.z0 - C.AisleGap }
+local DESK: P = { x = 153.1, y = 169.25 }
+local CLEAR = C.AgentRadius + C.SpotReach
+
+-- the party's standing places for n guests as LifeParties.standing lays them (HouseRules.spread), in the bay's frame
+-- turned by yaw (radians) about the post
+local function greetPlaces(n: number, yaw: number): ({ P }, Rules.Spot)
+	local cos, sin = math.cos(yaw), math.sin(yaw)
+	local function turn(p: P): P
+		local dx, dy = p.x - POST.x, p.y - POST.y
+		return { x = POST.x + dx * cos - dy * sin, y = POST.y + dx * sin + dy * cos }
+	end
+	local face = turn({ x = POST.x, y = POST.y + 1 })
+	local spot =
+		Rules.greetSpot(POST, { x = face.x - POST.x, y = face.y - POST.y }, turn(DESK), C.AisleGap, CLEAR) :: Rules.Spot
+	local out: { P } = {}
+	for k, pt in HouseRules.spread({ spot.at.x, spot.at.y }, { spot.dir.x, spot.dir.y }, n, C.PartyGap, C.PartyRow) do
+		-- back into the bay's frame, to measure against the stand's box
+		local dx, dy = pt[1] - POST.x, pt[2] - POST.y
+		out[k] = { x = POST.x + dx * cos + dy * sin, y = POST.y - dx * sin + dy * cos }
+	end
+	return out, spot
+end
+
+test(
+	"greetSpot: every guest of every party size stands in front of the bay stand, clear of it and reachable",
+	function()
+		for _, yaw in { 0, 0.54, -2.1 } do
+			for n = 1, 2 * C.PartyRow do
+				local places = greetPlaces(n, yaw)
+				eq(#places, n, "places for " .. n)
+				for k, at in places do
+					local what = string.format("guest %d of %d at yaw %.2f", k, n, yaw)
+					truthy(
+						at.y - BAY_STAND.z1 >= C.AgentRadius,
+						what .. " is within the agent's radius of the front face"
+					)
+					truthy(
+						at.y - BAY_STAND.z1 >= C.AgentRadius + C.SpotReach,
+						what .. " stopping its reach short would touch the stand's clearance"
+					)
+					local inside = at.x > BAY_STAND.x0 - C.AgentRadius
+						and at.x < BAY_STAND.x1 + C.AgentRadius
+						and at.y > BAY_STAND.z0 - C.AgentRadius
+						and at.y < BAY_STAND.z1 + C.AgentRadius
+					truthy(not inside, what .. " is inside the stand's footprint inflated by the agent's radius")
+				end
+			end
+		end
+	end
+)
+
+test("greetSpot: on the host's line, its rows step away from the stand, and nil when it cannot be measured", function()
+	local places, spot = greetPlaces(2 * C.PartyRow, 0)
+	eq(spot.dir.x, 0, "rows run along x")
+	eq(spot.dir.y, 1, "rows step away from the stand")
+	eq(spot.at.x, POST.x, "on the host's line")
+	for k = C.PartyRow + 1, 2 * C.PartyRow do
+		truthy(places[k].y > places[k - C.PartyRow].y, "a second row is further from the stand")
+	end
+	eq(Rules.greetSpot(POST, { x = 0, y = 0 }, DESK, C.AisleGap, CLEAR), nil, "a post that faces nowhere")
+	eq(Rules.greetSpot(POST, { x = 0, y = 1 }, POST, C.AisleGap, CLEAR), nil, "a desk not past the stand's back face")
+end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
