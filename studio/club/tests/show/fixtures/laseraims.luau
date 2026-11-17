@@ -57,6 +57,10 @@
 --                   -- nearest and farthest points to the lens the ellipse's stationary points
 --   fixed shapes    -- crossfire, the star, the ceiling and grid ceiling at the top of their bob, the halo at every
 --                   -- place of its wave, the columns at every count of their turns, the group chase at every step
+--   step shapes     -- the chase shapes (LaserChaseShapes): each lit beam's target is its laser's own, fixed at a
+--                   -- meeting point, and the shape only picks which lasers and beams light step by step; every beam
+--                   -- it ever lights is lit at the middle of one step of its cycle (LaserChaseShapes.cycle), so those
+--                   -- steps are drawn
 --   bounded shapes  -- the light walls and the roof shapes (sunburst, vortex): an upper bound from the highest their
 --                   -- targets can stand (rigLow, else Under) and the nearest they can stand in plan; derive fails if a
 --                   -- bound reaches the class's maximum, so a bounded shape never binds. The light walls' targets stand
@@ -80,6 +84,7 @@
 -- that maximum: the High lies between high and that value).
 -- Pure: no Roblox API; Kit's values come in through the layouts. Allocation: derive builds its records.
 local LaserAimGeom = require("./laseraimgeom")
+local LaserChaseShapes = require("../../../client/Show/Laser/LaserChaseShapes")
 local LaserDraw = require("../../../client/Show/Laser/LaserDraw")
 local LaserField = require("../../../client/Show/Laser/LaserField")
 local LaserNames = require("../../../client/Show/Laser/LaserNames")
@@ -139,6 +144,7 @@ local METHOD = table.freeze({
 	Chase = "chase",
 	Walls = "walls",
 	Roof = "roof",
+	Steps = "steps",
 })
 -- each group and venue shape's method; every fan move is METHOD.Fan
 local GROUP_METHOD: { [string]: string } = {
@@ -161,6 +167,15 @@ local VENUE_METHOD: { [string]: string } = {
 	[SHAPE.LightWalls] = METHOD.Walls,
 	[SHAPE.Sunburst] = METHOD.Roof,
 	[SHAPE.Vortex] = METHOD.Roof,
+}
+-- each room shape's method
+local ROOM_METHOD: { [string]: string } = {
+	[SHAPE.RoomChase] = METHOD.Steps,
+	[SHAPE.CallResponse] = METHOD.Steps,
+	[SHAPE.StackUp] = METHOD.Steps,
+	[SHAPE.Zigzag] = METHOD.Steps,
+	[SHAPE.Waterfall] = METHOD.Steps,
+	[SHAPE.Starfield] = METHOD.Steps,
 }
 
 type Trig = LaserAimGeom.Trig
@@ -501,6 +516,17 @@ local function framesOf(st: State, method: string, meet: Point): { Frame }
 	return out
 end
 
+-- the frames a step shape lights every beam it ever lights at (the header): the middle of each step of its cycle
+local function stepFrames(st: State, shape: string, meet: Point): { Frame }
+	local layout, bb = st.input.layout, st.input.barBeats
+	local stepBars, steps = LaserChaseShapes.cycle(shape :: LaserNames.Shape, layout, frameAt(meet, 0, bb), nil)
+	local out: { Frame } = {}
+	for s = 0, steps - 1 do
+		table.insert(out, frameAt(meet, (s + 1 / 2) * stepBars, bb))
+	end
+	return out
+end
+
 -- a lens's plan distance to the nearest point of a circle about c of radius r
 local function nearCircle(p: Point, cx: number, cy: number, r: number): number
 	return math.abs(r - math.sqrt((p.x - cx) ^ 2 + (p.y - cy) ^ 2))
@@ -623,6 +649,7 @@ local function methodOf(level: string, shape: string): string
 	local m = if level == LEVEL.Fan
 		then METHOD.Fan
 		elseif level == LEVEL.Group then GROUP_METHOD[shape]
+		elseif level == LEVEL.Room then ROOM_METHOD[shape]
 		else VENUE_METHOD[shape]
 	if m == nil then
 		error(`laseraims: no derivation for {level} {shape}; add its peaks here`)
@@ -745,6 +772,10 @@ function LaserAims.derive(input: Input): { [string]: Window }
 					affine(st, level, shape, meet, hop)
 				elseif method == METHOD.Arc then
 					arc(st, level, shape, meet, hop)
+				elseif method == METHOD.Steps then
+					for _, frame in stepFrames(st, shape, meet) do
+						measure(st, level, shape, frame, nil, hop)
+					end
 				else
 					for _, frame in framesOf(st, method, meet) do
 						measure(st, level, shape, frame, nil, hop)
