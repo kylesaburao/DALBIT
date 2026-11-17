@@ -81,7 +81,7 @@ local function eq(actual: any, expected: any, what: string?)
 end
 
 -- a classic's own filling as a wrap's contents, its sauce as a dip's (nil for none)
-local function fill(c): { string }
+local function fill(c): any
 	local out = {}
 	for _, t in c.meats do
 		table.insert(out, t)
@@ -91,7 +91,7 @@ local function fill(c): { string }
 	end
 	return out
 end
-local function sauceOf(c): string?
+local function sauceOf(c): any
 	return if c.sauce == NONE then nil else c.sauce
 end
 local function byId(id: string)
