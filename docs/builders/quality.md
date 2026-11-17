@@ -386,6 +386,107 @@ The savings figures are estimates from the counts above.
 Suggested first build: items 1 to 4. They are one new folder, pure Luau, and offline-testable by the pure parts: the
 noise filter, key resolution and JSON shaping. One spike Play in TestPlace3 would prove them.
 
+## Live state at handover (2026-11-16, first quality builder winding down at about 400k tokens)
+
+The new quality builder takes over from this section. Every `q70-*` branch has a worktree at
+`../k-bbq-roblox-q70-<name>`, cut from main or from `q70-kit-core`. Spec: `docs/prompts/70-quality-fixes-and-playkit.md`
+(items 1 to 6), plus brief 74's tool-act share.
+
+**TestPlace3** (port 34875) runs `q70-tp3` at 1d15d3b93: main, every runtime fix, and the PlayKit core. Its Building
+was rebuilt from that checkout; Context and District were not, so NPC staff can't path. The old Building is at
+`ServerStorage.Building_PreTP3Rebuild`. Rule: a test-place Play that reads build attributes rebuilds the Building
+first.
+
+**Play results** (TestPlace3; the details are in the handoff report to the director):
+- **Play A:** all 9 items PASS. That covers:
+  - the PlayKit spike: `open`, `stageClient`, the client log, `log` and `close`;
+  - F7-05, the glowsticks, F2-01, F10-02, F8-02, F6-05 and the ECLIPSE lights.
+- **Play B:**
+  - PASS: F3-05 (non-booth and booth seats), F1-17 grill-table spots, F2-04 colours, and F2-05/F2-07 picks.
+  - Not run: Open-table spots, because TestPlace3 has no Open key. They rest on offline tests.
+  - Blocked: F1-13 douse, because the stew never arrived.
+  - Not run: F1-16, which needs two players. The director lists it for USER_REQUIRED_ACTIONS's two-player tests.
+
+**Landing on main (group A):** started as one sequential land.sh job; log `scratchpad/landA.log`.
+- Landed: kit-core, as 58a698042.
+- Queued in order: fix-settings, fix-dead, tap, dance, playlist, clubtests, weak, lifts, celebwait.
+- Check the log or main to see which of these landed. Rerun any that stopped (`tools/land.sh q70-<name>` in its
+  worktree).
+
+**Group B, Play-passed, to land next** (offline tests cover what Play couldn't reach):
+- q70-fix-booth 36bf9674b
+- q70-fix-mix eb79cae27
+- q70-foodclient fc06e48c1
+- q70-spots 0435c18b8
+
+**Held for the next TestPlace3 Play:**
+- **q70-douse** 9f4902445.
+- **q70-moon** 5313b1a85. f5443a8d3 was in the Play; its newer commits are offline-only. Known open edge cases:
+  - a double refund if both GiftDone and the owed path fail;
+  - a delivered gift refunded when every one of the giver's later writes fails.
+
+**The next Play's plan** (the director's call):
+- Move TestPlace3 to a new integration branch: main, douse, moon, and the PlayKit tools below.
+- Lay a stew pot at the player's table server-side and force a flare-up, then check the water bottle's douse and
+  stew-thin.
+- Check the moon gift paths for regressions.
+- Spike each new PlayKit tool once.
+
+**Held for a MOONLIGHT turn** (the director asks the user):
+- **q70-dupes** e3d2a93fb: StreetSoundNames owns the names. It changes studio/context and gates.md.
+- **q70-buildperf** c50ead487 or later, while its RigSession implementer finishes:
+  - ClubRig and Ambient gating, F13-03 (Ambient's weak tables) and RigSession gating;
+  - DalbitShared/ProximityGate and `Kit.ClientGate`;
+  - suites and gate unconfirmed: land.sh runs them.
+  - lasers (a815d745800699e06) wants a message before it lands; it may touch RigSession and RigStadium.
+- **q70-ledge** 0725e6824: Ledge SetDown anchors (113 Attachments, 0 parts), Tables set-down registry, LedgeSpots, and
+  Stand spots taken from ledges. Gate ALL PASS. It merges q70-spots, so land spots first.
+
+**PlayKit tools built, not yet in any Play** (each passes its suites and `--check-new` unless noted):
+- **pk-probe** 44d7431a8. `cueLog()` is a rig snapshot, because the club has no CueLog. The `click` point's inset
+  needs a check against a known button.
+- **pk-gosky** 4cd9c271f. `skyReady` uses CueAt plus Ease, because server Lighting never eases.
+- **pk-view** fa8b6c404. Adds `Kit.Display.PhoneViewport*`.
+- **pk-gates** c57bf9c87:
+  - hud_overlap and the walk become kit modules, and studio/gates' two files are thin pastes;
+  - gate and suites unconfirmed;
+  - one copied-name choice is noted in the hand-back;
+  - Life can clear the door holds (`holdsLost`).
+- **pk-checks** aeaea5024: seat, audio and stream.
+  - PlayKitGates (locks and joints) is blocked: studio/gates isn't Rojo-mapped, and joints doesn't yield.
+  - Proposal: locks only, moved into the kit with roots passed as a parameter (the pk-gates pattern). Joints stays
+    offline per gates.md.
+- **pk-sizes** 48419f1d0: implementer still running when this was written. Read its hand-back.
+- **mshot** b6776bfde: the Rust capture filer. check.sh passed.
+- **Expect merge conflicts.** Every client tool appends to `PlayKitNames.ClientModules`.
+- **Follow-up:** `PlayKit.log` should return a short sample of the noise lines it dropped (director: yes).
+- **After landing:** add one pointer line in each rule doc listed under "Rules to point at the kit", step 2.
+  DIRECTOR.md edits go through the director.
+
+**Brief 74 share** (the eating-depth tool acts; owner food, a9cf46f523a6b68af):
+- Dip (tool out, for the wrap sauce), Blow, FoodClient's PourAssist layer and EatDrinks' `poured` hook.
+- Feed is cancelled by the user ("Do not reintroduce"). Nothing in DalbitCeleb.
+- Spec: §2 of `docs/detail-notes/74/eating-depth-design.md`, on branch food-74.
+- Branch to use: `q74-acts`, cut from main.
+- Start after group B and douse land, and after food sends its skeleton sha.
+
+**Food's brief 73:** food is applying the grillSlots fix in EatHand.luau and Eat.luau on food-73. I said yes. No
+conflict expected with douse's Eat.HAND rows.
+
+**Open survey items still mine:**
+- Retire the legacy click path in FoodClient (F2-07's real fix direction).
+- `Interact.check`'s pick rule has drifted from `HandRules.mayPick`.
+- FoodClient sends acts (bite, sip, pour, drop) that the server refuses.
+- interfaces.md updates: `live.byKey` (line ~372), the Ledge and Stand wording (q70-ledge hand-back), and C2's
+  Douse and StewWater acts (already in douse).
+- Doc pointers: `ui-loop.md` for hud_overlap; `gates.md` and `release-check.md` for the walk.
+- `captures.md`: the mshot line.
+
+**Waiting on others:**
+- npc-clock (a7194c02790767fa2): F4-05, F4-07, and a staff job that clears ledges (`Tables.setDownKeys`).
+- sky-car (a5958b23ea33574b5): holding DalbitCeleb and DalbitProfile until moon and celebwait land; message it then.
+- food: the brief 74 skeleton sha.
+
 ## Brief 70 (in flight, 2026-11-16)
 
 Spec: `docs/prompts/70-quality-fixes-and-playkit.md`. Each fix has its own `q70-*` branch and worktree
