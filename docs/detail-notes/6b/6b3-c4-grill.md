@@ -36,7 +36,7 @@ name)` (as Tables does), which costs luau-analyze warnings.
 | `strip` | number | The strip it came from (unique on its grill), or 0 for a piece placed whole. |
 | `cutIndex` | number | 0 for a strip's first piece. A piece split off by the strip's nth cut has n. |
 | `len` | number | Its share of the strip's length: 1 uncut, and 1 for a whole piece. |
-| `slots` | number | The grate slots it takes. A whole piece takes 1. A strip takes `cfg.Strip.Pieces`, and its cuts share them by length. |
+| `slots` | number | The grate slots it takes. A whole piece takes its class's `Slots` (garlic and mushrooms 2), else 1 (`GrillCuts.slotsOf`). A strip takes `cfg.Strip.Pieces`, and its cuts share them by length. |
 | `actor` | Actor? | The last to place or flip it. This drives the CHEF credit. nil means nobody. |
 | `cutBy` | Actor? | The last to cut it. |
 | `pos` | { x, z }? | Its centre on the grill plane, in the caller's frame (studs), when the caller gave one. |
@@ -72,12 +72,12 @@ A class (`cfg.Classes[cls]`) has these fields:
 - **Pickable.** `Grill.pickable(piece, cfg)` is false while a strip's piece is longer than `Strip.BiteMax` (0.4 of the
   strip), which `Grill.needsCut` reports. A quarter, or a slightly uneven quarter, can be picked; a half can't.
   - `Grill.take` doesn't check this. The caller checks pickable before a chopstick take.
-- **Capacity.** A grill holds `cap = cfg.Capacity[size]` slots: Large 8, Small 4, Trench 4.
-  - A whole piece needs 1 slot. A strip needs `Strip.Pieces` (4).
+- **Capacity.** A grill holds `cap = cfg.Capacity[size]` slots: Large 16, Small 8, Trench 8.
+  - A bite or a whole piece of meat needs 1 slot, garlic or a mushroom slice 2 (its class's `Slots`). A strip needs `Strip.Pieces` (4).
   - Cuts never need room, because the pieces share the strip's slots.
-  - So a 6-seat grill holds one order's 2 strips, and a 2-seat holds one strip or 4 whole pieces.
+  - So a 6-seat grill holds 4 strips or 16 bites, and a 2-seat or a trench section holds 2 strips or 8 bites.
   - `Grill.full(grill)` is true when not one slot is free. "Full spots stop glowing" maps to `Grill.fits(grill, slots)`
-    for what the hand holds: `Strip.Pieces` for a strip, 1 for a whole piece. The spots' layout is C1's.
+    for what the hand holds: `Strip.Pieces` for a strip, the class's slots for a whole piece. The spots' layout is C1's.
 - **Flare-ups.** Only fatty classes (Thick: pork belly, galbi and the sets) count.
   - The grill banks the seconds a fatty piece has been on it. A flare starts at the exact moment those seconds reach a
     draw from `Flare.Every` (90 to 150 s), whatever the step spacing. No fat seconds count while a flare burns.
@@ -195,7 +195,7 @@ These go on a stew pot's Part (`Stew.ATTR`): StewLevel, StewAt, StewOn, StewScor
 
 ## Kit
 
-- `Kit.Food.Grill` keys: `Classes` (Thin, Thick, Kimchi, Garlic, Mushroom), `CharDelay`, `BurntDeepen`, `Capacity`,
+- `Kit.Food.Grill` keys: `Classes` (Thin, Thick, Kimchi, Garlic, Mushroom; Garlic and Mushroom carry `Slots`), `CharDelay`, `BurntDeepen`, `Capacity`,
   `SmokeDone`, `SizzleRaw`, `SizzleDone`, `SizzleBurnt`, the NPC values, `HelpAfter`, and these sub-tables:
   - `Strip { Pieces, BiteMax, MinPiece, NpcCutAt }`.
   - `Flare { Every, Lasts, Radius, Rate }`.

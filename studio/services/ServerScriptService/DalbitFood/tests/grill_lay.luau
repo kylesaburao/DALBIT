@@ -214,7 +214,7 @@ local ORDERS = { { 1, 2, 3 }, { 3, 2, 1 }, { 2, 1, 3 }, { 3, 1, 2 }, { 2, 3, 1 }
 test("a side takes more slots than a bite, a strip its bites'", function()
 	truthy(G.Classes.Garlic.Slots > 1, "garlic")
 	eq(G.Classes.Mushroom.Slots, G.Classes.Garlic.Slots, "mushroom")
-	eq(G.Classes.Kimchi.Slots, G.Classes.Garlic.Slots, "kimchi")
+	eq(G.Classes.Kimchi.Slots, nil, "kimchi takes the whole-piece default")
 	eq(G.Classes.Thin.Slots, nil, "meat takes the whole-piece default")
 end)
 
