@@ -385,7 +385,7 @@ test(
 	"a track that echoes the write before it starts, then starts from 0, is placed until it moves at its place",
 	function()
 		local FRAME, RATE, ECHOES, FRAMES = 1 / 60, 2, 3, 30
-		local run, tracks = slot(false, nil, LENGTH, 0.1) -- Length known at once: a cached asset streaming back in
+		local run, tracks = slot(false, nil, LENGTH, 0.1) -- Length readable from the first frame
 		local r = rec({ clock = MUSIC, start = 100, rate = RATE })
 		NpcAnimSlotRun.set(run, r)
 		local song = 101
