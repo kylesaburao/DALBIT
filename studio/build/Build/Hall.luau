@@ -1,3 +1,4 @@
+--!strict
 -- The hall, host side and lounge (phase 5c3; docs/detail-notes/5c3/extras.md): the waiting lounge in front of the
 -- wordmark, the meat display fridge (G3) and host desk detail (G8), the coffee and tea bar (C9) with its reeded front,
 -- kit, two-tap tower and brass-framed mirror (C2-C5), the living wall over it (G6), the lit wine wall (G7), the head
@@ -34,21 +35,46 @@ local TAP_BRANDS = { "한빛\nHANBIT", "구름\nGURUM" }
 local LANTERN_TEXT = { "달\n빛", "MOON\nLIGHT" }
 local TURN = 2 * math.pi -- a full turn, in radians
 
+type Point = { number }
+type Rect = { number }
+type Finish = { [number]: Enum.Material | Color3, Transparency: number?, Reflectance: number? }
+type Section = { across: number, z0: number?, z1: number?, depth: number?, normal: Point? }
+type RunEnd = { abut: number, across: Point }
+type RunOpts = { closed: boolean?, start: RunEnd?, finish: RunEnd?, decor: boolean? }
+-- The part options Kit.finish reads.
+type PartOpts = { decor: boolean?, CastShadow: boolean? }
+-- A run spec (Kit.run's arguments).
+type RunSpec = { name: string, finish: Finish, points: { Point }, section: Section, opts: RunOpts }
+-- A label of Hall's signGui: its text, the top and height fractions of the face and the inset.
+type Label = { text: string, top: number, height: number, inset: number? }
+
 -- A run spec (Kit.run's arguments): its part name, finish, points, section and opts.
-local function run(name, finish, points, section, opts)
+local function run(name: string, finish: Finish, points: { Point }, section: Section, opts: RunOpts?): RunSpec
 	return { name = name, finish = finish, points = points, section = section, opts = opts or {} }
 end
 
 -- An open run's end on the near face of a through member `w` wide running along `across`.
-local function abut(w, across)
+local function abut(w: number, across: Point): RunEnd
 	return { abut = w, across = across }
 end
 
 -- A closed run w wide and d deep round the rectangle a0..a1 (along plan `axis`) by z0..z1 in the upright plane
 -- at c (across the axis), its outer edges on the rectangle; `normal` is the plane's normal out of the wall.
-local function frameRun(name, finish, axis, a0, a1, c, z0, z1, w, d, normal)
+local function frameRun(
+	name: string,
+	finish: Finish,
+	axis: string,
+	a0: number,
+	a1: number,
+	c: number,
+	z0: number,
+	z1: number,
+	w: number,
+	d: number,
+	normal: Point
+): RunSpec
 	local h = w / 2
-	local function pt(a, z)
+	local function pt(a: number, z: number): Point
 		return axis == "x" and { a, c, z } or { c, a, z }
 	end
 	return run(
@@ -61,7 +87,7 @@ local function frameRun(name, finish, axis, a0, a1, c, z0, z1, w, d, normal)
 end
 
 -- A closed plan run `across` wide round rect r (its outer edges on r) over the band z0..z1.
-local function rectRun(name, finish, r, across, z0, z1)
+local function rectRun(name: string, finish: Finish, r: Rect, across: number, z0: number, z1: number): RunSpec
 	local h = across / 2
 	return run(
 		name,
@@ -72,13 +98,11 @@ local function rectRun(name, finish, r, across, z0, z1)
 	)
 end
 
-local function build(m, spec, extra)
+local function build(m: Instance, spec: RunSpec, extra: typeof(DECOR)?)
 	local opts = spec.opts
 	if extra then
 		opts = table.clone(opts)
-		for k, v in extra do
-			opts[k] = v
-		end
+		opts.decor = extra.decor
 	end
 	return Kit.run(m, spec.name, spec.points, spec.section, spec.finish, opts)
 end
@@ -247,8 +271,8 @@ end
 -- covers merged into its one bay; horizontals run through every crossing they cross, verticals stop on them; and
 -- the glow sheets behind the hanji ({x0, x1, z0, z1} each), the moon's bay left dark behind the moon. zFloor (the
 -- floor under it), zTop (the field's top) and zMoon (the moon's foot), world heights, default to the main floor's.
-function Hall.hanji(zFloor, zTop, zMoon)
-	zFloor = zFloor or Plan.Z_MAIN
+function Hall.hanji(zFloorIn: number?, zTop: number?, zMoon: number?)
+	local zFloor = zFloorIn or Plan.Z_MAIN
 	local face = Plan.CORE[2]
 	local x0, x1 = Plan.CORE[1], Plan.CORE[3]
 	local z0, z1 = zFloor + D.WALL_DATUM, zTop or zFloor + D.HANJI_Z1
@@ -398,7 +422,7 @@ function Hall.lantern()
 end
 
 -- A head planter on rect r: its top and soil, its rim round the planting and its brass line (runs).
-function Hall.planter(r)
+function Hall.planter(r: Rect)
 	local zTop = Plan.Z_MAIN + D.HEAD_PLANTER_H
 	local zSoil = zTop - D.PLANTER_GRASS_DROP
 	local d = D.BRASS_LINE_D
@@ -465,19 +489,19 @@ end
 -- A text SurfaceGui on `face` of part with one label per {text, top, height, inset} (top and height fractions of the
 -- face's height; inset, given, a fraction of its width kept clear at each side), in the house's sign type (as
 -- Fitout.wordmark and the ECLIPSE plaque), scaled to fit.
-local function signGui(part, face, pps, color, labels)
+local function signGui(part: Instance, face: Enum.NormalId, pps: number, color: Color3, labels: { Label })
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = pps
 	gui.LightInfluence = D.WORDMARK_LIGHT
 	for _, l in labels do
-		local inset = l[4] or 0
+		local inset = l.inset or 0
 		local label = Instance.new("TextLabel")
-		label.Position = UDim2.fromScale(inset, l[2])
-		label.Size = UDim2.fromScale(1 - 2 * inset, l[3])
+		label.Position = UDim2.fromScale(inset, l.top)
+		label.Size = UDim2.fromScale(1 - 2 * inset, l.height)
 		label.BackgroundTransparency = P.Invisible.Transparency
-		label.Text = l[1]
+		label.Text = l.text
 		label.Font = D.SIGN_FONT
 		label.TextScaled = true
 		label.TextColor3 = color
@@ -488,14 +512,14 @@ local function signGui(part, face, pps, color, labels)
 end
 
 -- K3: part leans about pivot on each client (Kit.Motion.SwayTag, BuildNames.Motion.Pivot; Build/Ambient).
-local function sway(p, pivot)
+local function sway(p: BasePart, pivot: CFrame)
 	p:AddTag(Kit.Motion.SwayTag)
 	p:SetAttribute(buildNames().Motion.Pivot, pivot)
 end
 
 -- The waiting lounge (item 8): the sofa and two armchairs (A13 rolled arms, A14 throws, A5 tufted backs) in the main
 -- floor's oatmeal linen on oak, the A7 table on slim legs, and the rug.
-local function waitingLounge(f)
+local function waitingLounge(f: Instance)
 	local zM = Plan.Z_MAIN
 	local L = Hall.lounge()
 	local m, flush = Kit.chunk("WaitingLounge")
@@ -544,7 +568,7 @@ end
 
 -- G3: the meat display fridge beside the host desk, against the core: a stainless vitrine with its glow and shelves
 -- (its trays of cuts are props).
-local function meatFridge(f)
+local function meatFridge(f: Instance)
 	local m, flush = Kit.chunk("MeatFridge")
 	Fitout.vitrine(
 		m,
@@ -561,7 +585,7 @@ end
 
 -- C4: the two-tap tower standing on z at plan (x, y), its taps toward plan -x (the bar's front): a drip tray with a
 -- grate, a column, a head across it, and per brand a spout and a black handle lettered in brass on both faces.
-local function tapTower(m, x, y, z)
+local function tapTower(m: Instance, x: number, y: number, z: number)
 	local n = #TAP_BRANDS
 	local pitch = D.TAP_BRAND_PITCH
 	local w = (n + 1) * pitch
@@ -578,7 +602,7 @@ local function tapTower(m, x, y, z)
 		local bt, bw = D.TAP_BRAND_T / 2, D.TAP_BRAND_W / 2
 		local handle = Kit.box(m, "TapHandle", x - bt, ty - bw, zb, x + bt, ty + bw, zb + D.TAP_BRAND_H, P.Hood, PROP)
 		for _, face in { Fitout.SIDE_FACE.W, Fitout.SIDE_FACE.E } do
-			signGui(handle, face, D.TAP_BRAND_PPS, P.Brass[2], { { TAP_BRANDS[k], 0, 1 } })
+			signGui(handle, face, D.TAP_BRAND_PPS, P.Brass[2], { { text = TAP_BRANDS[k], top = 0, height = 1 } })
 		end
 	end
 end
@@ -587,7 +611,7 @@ end
 -- back panel behind it with the brass-framed bevelled mirror; the espresso machine and grinder; the bar mat with the
 -- tap tower; the drop-in ice well and the glass washer; the wall speed rail behind the taps and the well. Built-in
 -- bar counters stay unlocked (DECISIONS 5s-3).
-local function coffeeBar(f)
+local function coffeeBar(f: Instance)
 	local zM = Plan.Z_MAIN
 	local c = Hall.coffee()
 	local s = D.SEAM_W
@@ -713,7 +737,7 @@ end
 -- G6: the living wall over the coffee bar: its board-formed trough with a brass line and its hidden washer, the dark
 -- bronze frame (open at the trough) and a grid of planting clumps in plant tones, every LIVING_SWAY_EVERY-th
 -- swaying about its root on the wall. A fitting with a light: unlocked.
-local function livingWall(f)
+local function livingWall(f: Instance)
 	local L = Hall.living()
 	local m, flush = Kit.chunk("LivingWall")
 	local t = L.trough
@@ -747,7 +771,7 @@ end
 -- G7: the lit glass cellar on the core's east face: a dark-stone plinth, bronze ends and cap, the back glow (its
 -- CaseGlow lights toward the room), oak uprights and shelves in each bay, the glass front, and the bronze frame and
 -- mullions over it (Kit.run). A fitting, as the back-bars (DECISIONS 5s-3): unlocked. The bottles are props.
-local function wineWall(f)
+local function wineWall(f: Instance)
 	local W = Hall.wine()
 	local r = W.r
 	local m, flush = Kit.chunk("WineWall")
@@ -783,7 +807,7 @@ end
 
 -- A fern rooted at plan (x, y, z): FERN_FRONDS fronds arching out FROND_PITCH from upright, round the compass from
 -- `turn` degrees, swaying about the root (decor).
-local function fern(m, x, y, z, turn)
+local function fern(m: Instance, x: number, y: number, z: number, turn: number)
 	local root = CFrame.new(Kit.world(x, y, z))
 	for k = 0, D.FERN_FRONDS - 1 do
 		local yaw = turn + k * math.deg(TURN) / D.FERN_FRONDS
@@ -798,7 +822,7 @@ end
 -- The head planters (HALL_PLANTERS): board-formed concrete in bands up to the soil, a rim round the planting and a
 -- brass line round the top (Kit.run), low planting, a small tree in the middle (its canopy swaying, Fitout.tree's
 -- spec.sway) and a fern near each end. Planters and trees stay unlocked (DECISIONS 5s-3).
-local function planters(f)
+local function planters(f: Instance)
 	for i, r in Plan.HALL_PLANTERS do
 		local m, flush = Kit.chunk("HeadPlanter_" .. i)
 		local q = Hall.planter(r)
@@ -848,7 +872,7 @@ local function planters(f)
 end
 
 -- The vase plinths (VASE_PLINTHS): dark stone on a recessed kick, a brass line on the face toward the core door.
-local function vasePlinths(f)
+local function vasePlinths(f: Instance)
 	for i, r in Plan.VASE_PLINTHS do
 		local m, flush = Kit.chunk("VasePlinth_" .. i)
 		Fitout.block(
@@ -868,10 +892,10 @@ end
 -- platform, a firebox of four corner posts round its glowing core (its Seokdeung light; both flicker,
 -- Kit.Motion.FlickerTag), the eave, the roof's upper step and the finial. Players may stand on it, as on the cubes. Its
 -- own chunk: not locked with the channel. Returns the glowing core.
-local function seokdeung(m, c, zM, zBed)
+local function seokdeung(m: Instance, c: Rect, zM: number, zBed: number)
 	local cx, cy = (c[1] + c[3]) / 2, (c[2] + c[4]) / 2
 	local s = F.Seokdeung
-	local function square(name, side, z0, z1, finish, opts)
+	local function square(name: string, side: number, z0: number, z1: number, finish: Finish, opts: PartOpts?)
 		local h = side / 2
 		return Kit.box(m, name, cx - h, cy - h, z0, cx + h, cy + h, z1, finish, opts)
 	end
@@ -897,7 +921,7 @@ local function seokdeung(m, c, zM, zBed)
 	return core
 end
 
-local function seokdeungs(f)
+local function seokdeungs(f: Instance)
 	for i, c in Plan.CHANNEL_LANTERNS do
 		local m, flush = Kit.chunk("Seokdeung_" .. i)
 		seokdeung(m, c, Plan.Z_MAIN, Plan.Z_MAIN - Plan.CHANNEL_DROP - D.WATER_T)
@@ -910,7 +934,7 @@ end
 -- off the main floor (the ground district's hall, plaza and streets). Returns m and the glowing core (the fire part,
 -- with its Seokdeung light; both tagged Kit.Motion.FlickerTag).
 local SEOK_SIDE = Plan.CHANNEL_LANTERNS[1][3] - Plan.CHANNEL_LANTERNS[1][1]
-function Hall.seokdeung(m, c, zFloor, side, zBed)
+function Hall.seokdeung(m: Instance, c: Point, zFloor: number, side: number?, zBed: number?)
 	local h = (side or SEOK_SIDE) / 2
 	return m, seokdeung(m, { c[1] - h, c[2] - h, c[1] + h, c[2] + h }, zFloor, zBed or zFloor)
 end
@@ -923,7 +947,7 @@ end
 -- with a light, unlocked. zFloor, zTop, zMoon: Hall.hanji's (default the main floor's); exported for the G lobby hall.
 -- `tag`, when given, is an attribute set true on each of the hanji panels, for a client that drives them (the main
 -- floor's hall passes Kit.HallLights.Names.Panel; a lobby's call leaves them untagged).
-function Hall.moonField(f, zFloor, zTop, zMoon, tag)
+function Hall.moonField(f: Instance, zFloor: number?, zTop: number?, zMoon: number?, tag: string?)
 	local H = Hall.hanji(zFloor, zTop, zMoon)
 	local face = H.face
 	local m, flush = Kit.chunk("HanjiField")
@@ -960,7 +984,7 @@ end
 -- L5: the hanji lantern wordmark hung over the waiting lounge's front: four oak posts and three rings of rails
 -- (Kit.run), the paper lit inside (its Lantern light), lettered "달빛" over "MOON" and "LIGHT" in ink on its south and north
 -- faces, an oak lid and foot, and two fine cables to the soffit. Above head height: decor.
-local function lantern(f)
+local function lantern(f: Instance)
 	local L = Hall.lantern()
 	local m, flush = Kit.chunk("HanjiLantern")
 	local p = D.LANTERN_POST
@@ -991,13 +1015,10 @@ local function lantern(f)
 	-- the posts stand over the paper's last half post at each side: the lettering keeps a further half post clear
 	local inset = p / (2 * o)
 	for _, face in { Fitout.SIDE_FACE.S, Fitout.SIDE_FACE.N } do
-		signGui(
-			paper,
-			face,
-			D.LANTERN_PPS,
-			P.BlackStone[2],
-			{ { LANTERN_TEXT[1], 0, top, inset }, { LANTERN_TEXT[2], 1 - foot, foot, inset } }
-		)
+		signGui(paper, face, D.LANTERN_PPS, P.BlackStone[2], {
+			{ text = LANTERN_TEXT[1], top = 0, height = top, inset = inset },
+			{ text = LANTERN_TEXT[2], top = 1 - foot, height = foot, inset = inset },
+		})
 	end
 	local h = D.LANTERN_W / 2
 	Kit.box(m, "LanternLid", cx - h, cy - h, L.z1, cx + h, cy + h, L.z1 + D.LANTERN_CAP_T, P.Oak, DECOR)
@@ -1021,7 +1042,7 @@ local function lantern(f)
 end
 
 -- Everything above, into the Hall zone's folder.
-function Hall.build(f)
+function Hall.build(f: Instance)
 	waitingLounge(f)
 	meatFridge(f)
 	coffeeBar(f)
@@ -1037,7 +1058,7 @@ end
 -- ---------------------------------------------------------------- props
 
 -- A celadon vase (Kit.Finish.Vase) standing on z at plan (x, y): VASE_PROFILE's discs, scaled. Returns its top.
-local function vase(m, x, y, z, scale)
+local function vase(m: Instance, x: number, y: number, z: number, scale: number): number
 	for _, q in D.VASE_PROFILE do
 		z = Props.disc(m, "Vase", x, y, z, q[1] * scale, q[2] * scale, F.Vase)
 	end
@@ -1045,21 +1066,32 @@ local function vase(m, x, y, z, scale)
 end
 
 -- A cup on its saucer, standing on z at plan (x, y); returns the cup's top.
-local function cup(m, x, y, z)
+local function cup(m: Instance, x: number, y: number, z: number)
 	local zs = Props.disc(m, "Saucer", x, y, z, D.SAUCER_R, D.SAUCER_T, P.Ceramic)
 	return Props.disc(m, "Cup", x, y, zs, D.BAR_CUP_R, D.BAR_CUP_H, P.Ceramic)
 end
 
 -- G8: on the host desk, west to east: the reservation tablet on its brass stand, the pen pot, the stone bowl of
 -- mints, the brass call bell and the walnut menu holder with oak-bound menus standing in it.
-local function deskProps(f)
+local function deskProps(f: Instance)
 	local xs, y, z = Hall.desk()
 	local m, flush = Kit.chunk("HostDeskTop")
 	local st = D.HOST_TABLET_STAND
 	local zf = Props.block(m, "TabletFoot", xs[1], y, z, st, st, D.MAT_T, 0, P.Brass)
 	Props.block(m, "TabletStem", xs[1], y, zf, D.SEAM_W, D.SEAM_W, D.HOST_TABLET_STAND_H, 0, P.Brass)
-	local tablet =
-		Kit.boxAt(m, "Tablet", xs[1], y, zf + D.HOST_TABLET_STAND_H, D.HOST_TABLET_W, D.HOST_TABLET_D, D.HOST_TABLET_T, 0, P.Water, PROP)
+	local tablet = Kit.boxAt(
+		m,
+		"Tablet",
+		xs[1],
+		y,
+		zf + D.HOST_TABLET_STAND_H,
+		D.HOST_TABLET_W,
+		D.HOST_TABLET_D,
+		D.HOST_TABLET_T,
+		0,
+		P.Water,
+		PROP
+	)
 	tablet.CFrame *= CFrame.Angles(math.rad(D.HOST_TABLET_TILT), 0, 0) -- its screen tipped toward the hall
 	local zp = Props.disc(m, "PenPot", xs[2], y, z, D.PENPOT_R, D.PENPOT_H, P.BlackStone)
 	for k = 1, D.PENS do
@@ -1116,7 +1148,7 @@ end
 
 -- G3's trays: on the fridge's floor and each shelf MEAT_TRAYS stainless trays, two cuts on each, beef and pork in
 -- turn.
-local function fridgeProps(f)
+local function fridgeProps(f: Instance)
 	local L = Hall.fridge()
 	local q = L.rect
 	local m, flush = Kit.chunk("MeatTrays")
@@ -1143,7 +1175,7 @@ end
 
 -- The coffee bar's props: the kettle, tea tins and cup stacks in the tea cell, cups warming on the espresso machine,
 -- and the soju and brown bottles standing in the speed rail.
-local function coffeeProps(f)
+local function coffeeProps(f: Instance)
 	local c = Hall.coffee()
 	local zt = c.zTop
 	local m, flush = Kit.chunk("CoffeeKit")
@@ -1177,7 +1209,8 @@ local function coffeeProps(f)
 		P.Brass
 	)
 	for k, x in Props.spread(c.r[1], c.px, D.TINS) do
-		local zz = Props.disc(m, "TeaTin", x, ys[2], zt, D.TEA_TIN_R, D.TEA_TIN_H, k % 2 == 0 and P.Brass or P.BlackStone)
+		local zz =
+			Props.disc(m, "TeaTin", x, ys[2], zt, D.TEA_TIN_R, D.TEA_TIN_H, k % 2 == 0 and P.Brass or P.BlackStone)
 		Props.disc(m, "TinLid", x, ys[2], zz, D.TEA_TIN_R + D.COLLAR_D, D.SAUCER_T, P.Brass)
 	end
 	for _, x in Props.spread(c.r[1], c.px, D.CUP_STACKS) do
@@ -1200,7 +1233,7 @@ end
 
 -- The wine wall's bottles: on each shelf of each bay WINE_PER_ROW bottles lying across the cellar, as long as its
 -- inside is deep, in WineBottles in turn.
-local function wineBottles(f)
+local function wineBottles(f: Instance)
 	local W = Hall.wine()
 	local m, flush = Kit.chunk("WineBottles")
 	local r = D.WINE_BOTTLE_R
@@ -1221,7 +1254,7 @@ end
 -- G5 lotus: in each listed gap of each channel two pads floating on the water, one in each half of the channel
 -- (placed by LOTUS_SEED), and on the larger pad of every other gap a flower with its heart. They float on the
 -- service ripple sheet's reach over the water (Kit.Detail.RIPPLE_REACH, Build/Service).
-local function lotus(f)
+local function lotus(f: Instance)
 	local zPad = Plan.Z_MAIN - Plan.CHANNEL_DROP + D.RIPPLE_REACH
 	local rng = Random.new(D.LOTUS_SEED)
 	local half = (Plan.CHANNEL_CUBE_STEP - Plan.CHANNEL_CUBE) / 2
@@ -1249,7 +1282,7 @@ local function lotus(f)
 end
 
 -- The celadon vases on their plinths, and on the waiting lounge's table a menu stack and a bud vase.
-local function vases(f)
+local function vases(f: Instance)
 	for i, r in Plan.VASE_PLINTHS do
 		local m, flush = Kit.chunk("Vase_" .. i)
 		vase(m, (r[1] + r[3]) / 2, (r[2] + r[4]) / 2, Plan.Z_MAIN + D.VASE_PLINTH_H[i], D.VASE_SCALE[i])
@@ -1266,7 +1299,7 @@ local function vases(f)
 end
 
 -- Every hall prop, into the Hall zone's Props folder.
-function Hall.props(f)
+function Hall.props(f: Instance)
 	deskProps(f)
 	fridgeProps(f)
 	coffeeProps(f)
