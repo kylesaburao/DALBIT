@@ -23,8 +23,14 @@ As `gust-hall.md` "Live state"; brief 79 has nothing live yet.
 
 ## In flight (brief 79)
 
-- Item 4 (confirm the cause): the director released one read-only Play in MOONLIGHT (after npc-clock's E check); waiting
-  on its go.
+- Item 4 (confirm the cause), 2026-11-16: two read-only Plays in MOONLIGHT (the first stopped on my height error: the
+  park's slab is world Y ~1, the ceiling's beam undersides Y 88; heights "2,001" are above the street at Y -2,000). The
+  rerun measured but its captures rendered blank. Sunset's sun is 0.7 degrees up (direction -0.970, 0.013, 0.242), so it
+  can't strike the beams' undersides directly, and rays toward it meet other beams. Every park light is Enabled at night
+  (34 bollards 0.6/10, 47 uplights 1/36, 8 lanterns, 11 steps, 89 Soffits 0.6/52 always on, all 255,196,140); the oak
+  beams are Wood (150,104,58). Cause unconfirmed; the candidates are the sunset sky's diffuse and outdoor-ambient light
+  and the always-on Soffits. Views that work: A camera (1325.5, 10, -288.9) at (1356.3, 87, -340.3); B (1218.3, 12,
+  -236.5) at (1388.0, 30, -344.6); C (1621.3, 40, -286.5) at (1352.0, 5, -342.9). The cue is SkySync's Cue attribute.
 - Survey (2026-11-16): hall and park are one volume (J's inner volume, slab 2,001 to the ceiling, MOONLIGHT's plate
   inside, J frame x -227..227, z -161..161; world through Kit.Building's yaw). The park already has night-only lights
   through Kit.Atmosphere.DayNight: 34 GardenBollard, 47 GardenUplight (15 under trees), 8 GardenLantern, 11
