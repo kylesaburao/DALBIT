@@ -342,7 +342,14 @@ def _image(path):
 
 def baked_material(name, mesh, directory):
     """A material from the exported maps (colour with alpha, normal, roughness, metalness or their swatch value), or
-    from the mesh's finish when it has no maps (a liquid or glow)."""
+    from the mesh's finish when it has no maps (a liquid or glow). Back faces are culled, as Roblox draws a MeshPart
+    (DoubleSided off), so a see-through body's far inner wall doesn't wash over what is inside it."""
+    mat = _baked_material(name, mesh, directory)
+    mat.use_backface_culling = True
+    return mat
+
+
+def _baked_material(name, mesh, directory):
     if not mesh["maps"]:
         return materials.make(name, mesh["look"]) if mesh.get("look") else bpy.data.materials.new(name)
     mat = bpy.data.materials.new(name)
