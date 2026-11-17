@@ -27,11 +27,14 @@
 --     mid-ride never takes a lowered lens for built
 --   LaserFan.writeEngine(fan, l, beams, pair, colours, dt)
 --     the laser engine's frame for this laser (LaserEngine's Out.beams[i], i the laser's emitter): beam k from engine beam
---     k, lit while its bright gives a level over 0 (FixturePose.level at values.steps), its Transparency
---     seq(values.laserT, level), its Brightness values.brightness (showing a colour, not the palette's white:
---     values.brightnessColour where set, as that cap is what keeps the colour; the level's Transparency fades it), its
---     width values.width, its colour VenueColours.laser of its role and pair (the track's LaserNames.ColourPair; a
---     ColorSequence made once per colour), with values.emission as its LightEmission where set. It aims along the beam's
+--     k, lit while its bright times its own level (BeamOut.level, nil 1: a calm fade, the starfield's flicker) gives a
+--     level over 0 (FixturePose.level at values.steps), snapping fully on and off with the engine's frames (brief 76
+--     item 9), its Transparency seq(values.laserT, level), its Brightness values.brightness (showing a colour, not the
+--     palette's white: values.brightnessColour where set, as that cap is what keeps the colour; the level's Transparency
+--     fades it), its width values.width, both scaled by a downbeat hit's flare (BeamOut.flare, nil 0: at 1 the
+--     brightness times Kit.LaserEngine.Engine.Flare.Bright and the width times its WidthScale), its colour
+--     VenueColours.laser of its role and pair (the track's LaserNames.ColourPair; a ColorSequence made once per colour),
+--     with values.emission as its LightEmission where set. It aims along the beam's
 --     plan direction (dx, dy, dz) carried into the world by the venue's frame (VenueFrame.toWorldVector; with no place
 --     the world's (dx, dz, -dy)); a laser on a ring (deps.ringOf) with a place aims instead from its built origin lowered
 --     by its ring's drop now (fan.drops) to the beam's target (x, y, z, a plan point: VenueFrame.toWorld), so the beam
@@ -70,10 +73,13 @@ local LaserDraw = require("./Show/Laser/LaserDraw")
 local LaserNames = require("./Show/Laser/LaserNames")
 local ShowTypes = require("./Show/ShowTypes")
 local BuildNames = require("../DalbitShared/BuildNames")
+local Kit = require("../DalbitShared/Kit")
 
 local R = BuildNames.Rig
 local PREFIX = StadiumRigNames.TargetPrefix
 local NO_LEVEL = -1 -- a level no beam has, so a new look's Transparency lands whatever the beam's level
+-- a downbeat hit's flare (brief 76 item 9): the beam's brightness and width at the flare's height, multiples of its own
+local FLARE = Kit.LaserEngine.Engine.Flare
 
 -- the values a laser reads: its beams' Transparency at full, the Brightness and width scales (brightnessColour, a
 -- coloured beam's Brightness; nil: brightness), the level's steps, the lens's Transparency with no beam lit (dim),
@@ -247,7 +253,8 @@ local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, 
 		u.beams[k].level = NO_LEVEL
 	end
 	local b = beams[k]
-	local q = if b ~= nil and b.lit then FixturePose.level(b.bright, values.steps) else 0
+	local own = if b ~= nil and b.level ~= nil then b.level else 1
+	local q = if b ~= nil and b.lit then FixturePose.level(b.bright * own, values.steps) else 0
 	if b == nil or q <= 0 then
 		e.due = true
 		return
@@ -260,8 +267,10 @@ local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, 
 	out.level = q
 	out.t = seq(values.laserT, q)
 	local tinted = values.brightnessColour
-	out.brightness = if tinted ~= nil and colour ~= colours.palette.white then tinted else values.brightness
-	out.width = values.width
+	local flare = if b.flare ~= nil then b.flare else 0
+	local bright = if tinted ~= nil and colour ~= colours.palette.white then tinted else values.brightness
+	out.brightness = bright * (1 + (FLARE.Bright - 1) * flare)
+	out.width = values.width * (1 + (FLARE.WidthScale - 1) * flare)
 	out.key = keyOf(fan, colour)
 end
 
