@@ -4454,12 +4454,15 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   (Plan Z_MAIN - Z_LOWER) and lit floors with people over
                   its whole height. The sky junction repeats
                   OWN.junction_gap (600) above the deck top and below the
-                  deck bottom. JunctionBelow: decks, the eight ring
+                  deck bottom, and fills MOONLIGHT's old slot between
+                  the deck bands (Plan.Z_DECK_BOT to Z_DECK_TOP). Three
+                  junction storeys: JunctionBelow (decks, the eight ring
                   columns, an inner glass room with a lit ceiling, lawn
-                  and trees. JunctionAbove (floor 181) is the same storey,
-                  closed and out of reach (section 24). It
-                  meets the deck bands face to face, as its own model
-                  outside Workspace.Dalbit.
+                  and trees), JunctionMid (MOONLIGHT's old slot, brief 81)
+                  and JunctionAbove (floor 181), the last two the same
+                  storey, closed and out of reach (section 24). Each
+                  meets its neighbouring segment face to face; the
+                  tower is its own model outside Workspace.Dalbit.
 
 
 17. BUILD WORKFLOW
@@ -5337,7 +5340,8 @@ The skyline's and the own tower's parts are structural and locked (section
              <slot>_Crown and so on).
   OwnTower   A Persistent model: the Base (from the podium up), Below,
              JunctionBelow, Above, JunctionAbove (the closed floor 181
-             storey), Top and Crown chunks.
+             storey), JunctionMid (the closed storey in MOONLIGHT's old
+             slot), Top and Crown chunks.
   Taxis      A Persistent model: the craft (Taxi<route>_<slot>, each a
              Persistent model with the attributes Route and Slot), the
              Routes folder (Route1-Route3, each with the attributes Speed,
@@ -5372,8 +5376,8 @@ LOD          The fine-detail families (mullions, spandrels, lit panels,
              can hide them (phase 7, section 19).
 Parts        Every part anchored, no shadow, and decor (no collision, no
              touch) except within the players' reach (section 26's band:
-             it collides) and JunctionAbove's decks and columns (they
-             collide and cast shadows on the garden).
+             it collides). JunctionAbove and JunctionMid collide nowhere
+             (section 24).
 Kit          ServerStorage.DalbitContext, mirrored byte-for-byte in
              studio/context/ (section 17, item 7): ContextPlan (generated),
              Context (constructors: segment, junction (with its bare
@@ -6163,10 +6167,17 @@ Counts          In MOONLIGHT (main f5de827): 103,260 parts, 484 lights,
                 (DECISIONS 5o-31).
 
 
-24. FLOOR 181: A CLOSED SKY STOREY (brief 67)
----------------------------------------------
+24. FLOOR 181 AND THE OLD SLOT: CLOSED SKY STOREYS (briefs 67, 81)
+------------------------------------------------------------------
+The own tower has three junction storeys, each built by ContextJunction:
+JunctionBelow, JunctionMid in MOONLIGHT's old slot (Plan.Z_DECK_BOT to
+Z_DECK_TOP, one storey tall, meeting the Below and Above segments face to
+face) and JunctionAbove at floor 181. JunctionMid is the same storey as
+JunctionAbove, closed and out of reach, with its trees and benches placed
+from a Random of its own on Kit.OwnTower.MidSeed, so the storeys do not read
+as copies; the slot holds nothing else.
 JunctionAbove at floor 181 is the own tower's upper sky storey, built as
-JunctionBelow is (Context.ownTower through Context.junction, green): its
+JunctionBelow is (ContextOwnTower through ContextJunction, green): its
 decks and columns, a glass balustrade with a brass rail, a glass room with
 a lit ceiling, its core and tables, and a lawn with trees and benches. It is
 seen from outside only: no lift stops there and none of it collides (no
@@ -6193,8 +6204,8 @@ skygarden_plan.py and skyceiling_plan.py; the Rust crate reads them),
 SkyCeilingGlow and SkyCeilingQueue, Kit.SkyGarden.Name (the jeongja's MENU
 title), Kit.SkyArt and the garden's Kit.Light and Kit.Sound entries.
 Offline test: python3 studio/gates/tests/build_mock_test.py (the context
-build makes no SkyGarden; JunctionAbove holds the full storey's pieces,
-none colliding; the park's sound is built from the page's stand-in).
+build makes no SkyGarden; JunctionAbove and JunctionMid hold the full
+storey's pieces, none colliding; the park's sound is built from the page's stand-in).
 
 
 25. FLOORS AND LANDINGS: G, 150, 151 (phase 5o)

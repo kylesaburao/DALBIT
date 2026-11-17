@@ -14608,6 +14608,12 @@ local function towerOver(over: Color3, share: number): Color3
 	)
 end
 
+-- The context's own tower (Context.ownTower): MidSeed seeds the trees of JunctionMid, MOONLIGHT's old slot (brief 81),
+-- apart from ContextPlan.OWN.seed (floor 181's), so the three junction storeys do not read as copies.
+Kit.OwnTower = {
+	MidSeed = 2,
+}
+
 Kit.SeoulTowers = {
 	Finish = {
 		TowerWhite = { M.Neon, rgb(236, 244, 255) },
