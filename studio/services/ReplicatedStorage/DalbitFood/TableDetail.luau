@@ -155,7 +155,7 @@ TableDetail.live = {
 	pieces = setmetatable({}, { __mode = "k" }),
 }
 
-function TableDetail.track(key: string, model: Instance, entry: Instance)
+function TableDetail.track(key: string, model, entry)
 	local live = TableDetail.live
 	live.entryOf[model] = entry
 	local models = live.byKey[key]
@@ -166,7 +166,7 @@ function TableDetail.track(key: string, model: Instance, entry: Instance)
 	models[model] = entry
 end
 
-function TableDetail.untrack(key: string, model: Instance)
+function TableDetail.untrack(key: string, model)
 	local live = TableDetail.live
 	live.entryOf[model] = nil
 	local models = live.byKey[key]

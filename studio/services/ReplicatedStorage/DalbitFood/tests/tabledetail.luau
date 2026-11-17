@@ -40,21 +40,21 @@ test("track and untrack: entryOf and byKey hold the same models, grouped by tabl
 	local live = TableDetail.live
 	local a, b, c = {}, {}, {}
 	local ea, eb, ec = {}, {}, {}
-	TableDetail.track("T1", a :: any, ea :: any)
-	TableDetail.track("T1", b :: any, eb :: any)
-	TableDetail.track("T2", c :: any, ec :: any)
+	TableDetail.track("T1", a, ea)
+	TableDetail.track("T1", b, eb)
+	TableDetail.track("T2", c, ec)
 	eq(live.entryOf[a], ea, "entryOf")
 	eq(live.byKey.T1[a], ea, "T1's first")
 	eq(live.byKey.T1[b], eb, "T1's second")
 	eq(live.byKey.T2[c], ec, "T2's")
 	eq(live.byKey.T1[c], nil, "a model is only in its own table")
-	TableDetail.untrack("T1", a :: any)
+	TableDetail.untrack("T1", a)
 	eq(live.entryOf[a], nil, "forgotten in entryOf")
 	eq(live.byKey.T1[a], nil, "forgotten in byKey")
 	eq(live.byKey.T1[b], eb, "its neighbour stays")
-	TableDetail.untrack("T3", b :: any) -- a table never tracked: nothing to forget, no error
-	TableDetail.untrack("T1", b :: any)
-	TableDetail.untrack("T2", c :: any)
+	TableDetail.untrack("T3", b) -- a table never tracked: nothing to forget, no error
+	TableDetail.untrack("T1", b)
+	TableDetail.untrack("T2", c)
 	eq(next(live.byKey.T1), nil, "T1 empty")
 	eq(next(live.byKey.T2), nil, "T2 empty")
 end)
