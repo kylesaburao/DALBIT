@@ -45,3 +45,5 @@ The runtime switch lands on main only after its Play check in TestPlace5 has pas
 
 **Open items:** design, pipeline extension, modelling batches, review sheet, uploads, runtime switch, Play check
 (brief 72 items 12 to 16).
+- Before the final export: fold m2's table/_plated.py and m3's table/_plated_food.py (both define stage_top, share, mix,
+  food_material, blob, place) into one helper, re-rendering to confirm the same output.
