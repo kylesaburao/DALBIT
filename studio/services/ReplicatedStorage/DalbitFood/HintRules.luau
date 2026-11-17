@@ -1,7 +1,7 @@
 --!strict
--- STUB (brief 74 S4): which hint is due, pure Luau with no Roblox API. Errors "not yet" until S4 builds it.
+-- Which eating hint is due (brief 74 item 14), pure Luau with no Roblox API.
 --
---   HintRules.due(state, seen) -> HintId?   the first hint, in Kit.Settings.Hints.Ids order, whose trigger holds and that
+--   HintRules.due(state, seen) -> HintId?   the first hint, in Kit.Settings.Hints.Ids order (the order below, which the tests hold to Kit's), whose trigger holds and that
 --       is not in seen: Eat, the first food tool out; Wrap, a cooked piece out with a leaf on the player's plate; Blow,
 --       a hot piece out
 --   HintRules.text(id, device, words) -> string   a hint's words (Kit.Food.Eat.Hints): Eat's by device
@@ -17,12 +17,26 @@ export type Words = { Eat: { [string]: string }, Wrap: string, Blow: string }
 
 local HintRules = {}
 
-function HintRules.due(_state: State, _seen: { [string]: boolean }): HintId?
-	error("HintRules.due: not yet")
+local HINT = EatDepthNames.HINT
+
+function HintRules.due(state: State, seen: { [string]: boolean }): HintId?
+	if state.toolOut and not seen[HINT.Eat] then
+		return HINT.Eat
+	elseif state.toolOut and state.cookedPiece and state.leafOnPlate and not seen[HINT.Wrap] then
+		return HINT.Wrap
+	elseif state.toolOut and state.hot and not seen[HINT.Blow] then
+		return HINT.Blow
+	end
+	return nil
 end
 
-function HintRules.text(_id: HintId, _device: Device, _words: Words): string
-	error("HintRules.text: not yet")
+function HintRules.text(id: HintId, device: Device, words: Words): string
+	if id == HINT.Eat then
+		return words.Eat[device]
+	elseif id == HINT.Wrap then
+		return words.Wrap
+	end
+	return words.Blow
 end
 
 return HintRules
