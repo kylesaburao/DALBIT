@@ -33,7 +33,7 @@ local function windowHeights(w: Window, from: Point, x: number, y: number): (num
 end
 
 local function write(b: Beam, x: number, y: number, z: number, lit: boolean, hit: boolean)
-	b.x, b.y, b.z, b.lit, b.hit = x, y, z, lit, hit
+	b.x, b.y, b.z, b.lit, b.hit, b.level = x, y, z, lit, hit, nil
 end
 
 function LaserFieldPut.ahead(layout: Layout, i: number, x: number, y: number): boolean
@@ -261,13 +261,13 @@ end
 function LaserFieldPut.dark(layout: Layout, i: number, k: number)
 	local b = layout.beams[i][k]
 	if b ~= nil then
-		b.lit, b.hit = false, false
+		b.lit, b.hit, b.level = false, false, nil
 	end
 	local j = layout.partner[i]
 	if j ~= nil and layout.member[j] then
 		local other = layout.beams[j][LaserFieldPut.mirrorBeam(layout, k, #layout.beams[i])]
 		if other ~= nil then
-			other.lit, other.hit = false, false
+			other.lit, other.hit, other.level = false, false, nil
 		end
 	end
 end
