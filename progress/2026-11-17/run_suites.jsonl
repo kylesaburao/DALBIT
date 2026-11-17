@@ -359,3 +359,4 @@
 {"id":"run_suites:15394","writer":"run_suites","seq":15394,"t":"2026-11-17T05:45:34.950Z","task":"suites:4906-1794894224","kind":"step","stage":"suites, last club/tests/rave_room.sh 99.8s, slot wait 8.9s","n":62,"total":68}
 {"id":"run_suites:15395","writer":"run_suites","seq":15395,"t":"2026-11-17T05:45:36.890Z","task":"suites:4906-1794894224","kind":"step","stage":"suites, last npc/tests/servespot.luau 22.9s, slot wait 20.1s","n":63,"total":68}
 {"id":"run_suites:15396","writer":"run_suites","seq":15396,"t":"2026-11-17T05:45:39.044Z","task":"suites:4906-1794894224","kind":"step","stage":"suites, last club/tests/rave_hook.sh 109.8s, slot wait 3.0s","n":64,"total":68}
+{"id":"run_suites:15397","writer":"run_suites","seq":15397,"t":"2026-11-17T05:46:14.919Z","task":"suites:4906-1794894224","kind":"step","stage":"suites, last club/tests/prepared_freshness.sh 145.7s, slot wait 3.0s","n":65,"total":68}
