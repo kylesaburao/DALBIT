@@ -33,18 +33,19 @@
 --         - every part but root unanchored, and root anchored by the mode (below). Seats stay Seats; a rider's SeatWeld
 --           joins the assembly. A rig with no parts, or a gas strut missing or inside a rig, gets no Motor6D, warned (a
 --           strut inside a rig rides that rig).
---         - the collision hull (SkyCarBuild.hull) collides, each part in its collision group (SkyCarBodies.car: the
---           underside never meets a character, item 73; the interior never meets one walking out of a seat, brief 75;
---           the cabin floor meets everyone), and it and root carry the car's whole mass, Kit.SkyCar.Piloted.Mass: each
---           not Massless, with one CustomPhysicalProperties density (SkyCarMass.density over their volumes, each its
---           Mass over its CurrentPhysicalProperties' Density; friction and elasticity kept; a density outside the
---           engine's range is warned, and the engine clamps it). Root's small box takes a negligible share and still
---           neither collides nor shows. Every other part is Massless and keeps the template's decor finish (no
---           collision). Root is the assembly's root part in both modes: its RootPriority is the engine's ceiling, and
---           the engine picks a massive part with the highest RootPriority (after an anchored part), so a rig piece in
---           the hull (a door panel, nozzle or leg pad) is never the root and a client's rig C0 write moves the rig, not
---           the body. The car's mass and centre of mass are Root.AssemblyMass and Root.AssemblyCenterOfMass; the centre
---           moves a little as those rigs move. CanQuery is left as built (off). The mass is the same in both modes.
+--         - the collision hull (SkyCarBuild.hull) collides, and every collidable part (the hull and the Seats) is in
+--           its collision group (SkyCarBodies.car: the underside never meets a character, item 73; the interior never
+--           meets one walking out of a seat, brief 75; the cabin floor meets everyone), and the hull and root carry the
+--           car's whole mass, Kit.SkyCar.Piloted.Mass: each not Massless, with one CustomPhysicalProperties density
+--           (SkyCarMass.density over their volumes, each its Mass over its CurrentPhysicalProperties' Density; friction
+--           and elasticity kept; a density outside the engine's range is warned, and the engine clamps it). Root's
+--           small box takes a negligible share and still neither collides nor shows. Every other part is Massless and
+--           keeps the template's decor finish (no collision). Root is the assembly's root part in both modes: its
+--           RootPriority is the engine's ceiling, and the engine picks a massive part with the highest RootPriority
+--           (after an anchored part), so a rig piece in the hull (a door panel, nozzle or leg pad) is never the root
+--           and a client's rig C0 write moves the rig, not the body. The car's mass and centre of mass are
+--           Root.AssemblyMass and Root.AssemblyCenterOfMass; the centre moves a little as those rigs move. CanQuery is
+--           left as built (off). The mass is the same in both modes.
 --       The Mode: Anchored, the sky car's: root anchored, moved by the server's PivotTo on its exact path. Piloted
 --       (brief 69): nothing anchored, the assembly moved by physics, its network owner the pilot (setPilot).
 --   SkyCarBuild.setMode(built, mode)
@@ -260,7 +261,7 @@ local function weigh(model: Model, root: BasePart)
 	for _, part in hull do
 		part.CanCollide = true
 	end
-	SkyCarBodies.car(hull)
+	SkyCarBodies.car(partsIn(model))
 	for _, part in partsIn(model) do
 		if not carries[part] then
 			part.Massless = true

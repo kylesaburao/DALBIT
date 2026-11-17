@@ -2,8 +2,8 @@
 -- mock has built the Building. Not a suite: sky_car.luau runs it. It gets the mock's context and the test's sources (by
 -- key, as MockSources keys them), sets the sky car's modules in the mock where the place holds them
 -- (ReplicatedStorage.DalbitSkyCar's SkyCarNames, SkyCarRig, SkyCarTypes and SkyCarVec,
--- ServerScriptService.DalbitSkyCar's SkyCarModel, SkyCarBuild and SkyCarMass, the client's SkyCarMotion and what it
--- requires, and ReplicatedStorage.DalbitShared's Kit, Plan and Scope), gives the mock's HttpService a JSONDecode (a
+-- ServerScriptService.DalbitSkyCar's SkyCarModel, SkyCarBuild, SkyCarMass, SkyCarBodies and SkyCarBodyGroups, the
+-- client's SkyCarMotion and what it requires, and ReplicatedStorage.DalbitShared's Kit, Plan and Scope), gives the mock's HttpService a JSONDecode (a
 -- plain JSON parser, below), records each UnionAsync and SubtractAsync call (its base and its other parts) beside the
 -- mock's own, builds the template (Build/SkyCar.template) into ServerStorage twice (g: the second build replaces the
 -- first, one template under ServerStorage), and hands its context (the template, its names, the recipes decoded here,
@@ -34,6 +34,8 @@ local SERVER = {
 	SkyCarModel = "../services/ServerScriptService/DalbitSkyCar/SkyCarModel.luau",
 	SkyCarBuild = "../services/ServerScriptService/DalbitSkyCar/SkyCarBuild.luau",
 	SkyCarMass = "../services/ServerScriptService/DalbitSkyCar/SkyCarMass.luau",
+	SkyCarBodies = "../services/ServerScriptService/DalbitSkyCar/SkyCarBodies.luau",
+	SkyCarBodyGroups = "../services/ServerScriptService/DalbitSkyCar/SkyCarBodyGroups.luau",
 }
 -- the client's car motion and its requires, beside SHARED in ReplicatedStorage.DalbitSkyCar
 local MOTION = {
