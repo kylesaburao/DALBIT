@@ -1,17 +1,38 @@
 -- Offline build of the ground district (phase 5o, step A: District.build) with no Roblox runtime: it runs
--- the real Kit (part helpers, Kit.run's joint planner, Kit.structural, Kit.light) and District over plain
--- stand-ins for Instance, Vector3, CFrame, Enum and the services, and counts parts per family (the
+-- the real Kit (part helpers, Kit.run's joint planner, Kit.structural, Kit.light) and District with its sibling
+-- modules over plain stand-ins for Instance, Vector3, CFrame, Enum and the services, and counts parts per family (the
 -- chunk names' last word), lights and locks. It catches runtime errors and the planner's assertions.
 -- Given its source too, it runs the sound (phase 5o atmosphere): DistrictSound through District.build's call (with a
 -- stand-in Traffic model for the street script's clone), and checks its zones, wires and tags.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/context/tests/district.luau kit studio/context/District.luau
--- and with the sound:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/district.luau kit studio/context/District.luau \
---         studio/context/DistrictSound.luau
+--         studio/context/GroundParts.luau studio/context/DistrictNames.luau studio/context/DistrictSinks.luau \
+--         studio/context/DistrictBase.luau studio/context/DistrictDeck.luau studio/context/DistrictPlaza.luau \
+--         studio/context/DistrictMarket.luau studio/context/DistrictFurniture.luau
+-- and with the sound, its source after those:
+--     python3 studio/gates/luau_bundle.py studio/context/tests/district.luau kit studio/context/District.luau \
+--         studio/context/GroundParts.luau studio/context/DistrictNames.luau studio/context/DistrictSinks.luau \
+--         studio/context/DistrictBase.luau studio/context/DistrictDeck.luau studio/context/DistrictPlaza.luau \
+--         studio/context/DistrictMarket.luau studio/context/DistrictFurniture.luau studio/context/DistrictSound.luau
 -- Prints the counts per family and model kind, then "ALL PASS" or the failures; errors on a failure.
-local kitSrc, districtSrc, soundSrc = ...
-assert(kitSrc and districtSrc, "pass Kit.luau and District.luau source as arguments (see the header)")
+local kitSrc, districtSrc = ...
+-- District's sibling modules, in the order each is loaded (each requires only those before it), then the sound's
+local SIBLINGS = {
+	"GroundParts",
+	"DistrictNames",
+	"DistrictSinks",
+	"DistrictBase",
+	"DistrictDeck",
+	"DistrictPlaza",
+	"DistrictMarket",
+	"DistrictFurniture",
+}
+local siblingSrc = { select(3, ...) }
+local soundSrc = siblingSrc[#SIBLINGS + 1]
+assert(
+	kitSrc and districtSrc and siblingSrc[#SIBLINGS],
+	"pass Kit, District.luau and its siblings' sources as arguments (see the header)"
+)
 local Plan = require("../../build/Plan")
 local ContextPlan = require("../ContextPlan")
 local DistrictPlan = require("../DistrictPlan")
@@ -350,11 +371,18 @@ parent.FindFirstChild = function(_, k)
 	-- Shophouse and Traffic are not part of this harness; DistrictSound is when its source is given
 	return if k == "DistrictSound" and modules.DistrictSound then k else nil
 end
+-- a module by its stand-in name, or by a sibling's string path ("./Name")
 local function requireFn(x)
 	if x == nil then
 		error("module absent")
 	end
+	if type(x) == "string" and string.sub(x, 1, 2) == "./" then
+		x = string.sub(x, 3)
+	end
 	return modules[x]
+end
+for i, name in SIBLINGS do
+	modules[name] = load(siblingSrc[i], name, { Parent = parent }, requireFn)
 end
 local District = load(districtSrc, "District", { Parent = parent }, requireFn)
 if soundSrc then
