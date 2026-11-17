@@ -6,6 +6,7 @@
 -- expectations don't move when a venue is tuned. Run from the repo root:
 --     luau studio/club/tests/show/laser_force.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local LaserDraw = require("../../client/Show/Laser/LaserDraw")
 local LaserForce = require("../../client/Show/Laser/LaserForce")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local ClubLightsNames = require("../../client/ClubLightsNames")
@@ -236,6 +237,17 @@ test("running: a force's level from its downbeat until its end, nil before, afte
 	assert(LaserForce.running(force, 23.9) == L.Fan, "until its end")
 	assert(LaserForce.running(force, 24) == nil, "at its end")
 end)
+
+test(
+	"a force names only a shape the engine draws in full (catches a stub shape forced, which draws nothing)",
+	function()
+		for name in LaserNames.LevelOf do
+			eq(LaserForce.forceable(name), LaserDraw.isReady(name), name .. " forceable")
+		end
+		eq(LaserForce.forceable(SHAPE.Sweep), true, "the venue sweep's shape")
+		eq(LaserForce.forceable("no_such_shape"), false, "an unknown shape")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
