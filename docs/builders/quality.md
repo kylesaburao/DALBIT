@@ -385,3 +385,33 @@ The savings figures are estimates from the counts above.
 
 Suggested first build: items 1 to 4. They are one new folder, pure Luau, and offline-testable by the pure parts: the
 noise filter, key resolution and JSON shaping. One spike Play in TestPlace3 would prove them.
+
+## Brief 70 (in flight, 2026-11-16)
+
+Spec: `docs/prompts/70-quality-fixes-and-playkit.md`. Each fix has its own `q70-*` branch and worktree
+(`../k-bbq-roblox-q70-<name>`). `q70-tp3` merges every runtime fix for one TestPlace3 Play before landing.
+
+**Closed on verification (nothing to fix):**
+- DjWord.Eclipse: `MixVenueNames.luau:47` is the only copy, and the chip was retired in 19a9cb47c.
+- 41-show-control-review finding 1: fixed earlier by RoomBus (9a54377de).
+
+**Handed to npc-clock:** F4-05 (the arrival deadline) and F4-07 (a split ticket with filled trays).
+
+**The director's calls:**
+- F1-16: Mix only for the holder's tablemates.
+- F5-01: a 5-minute wait limit (`Kit.Celeb.WaitLimit`).
+- F1-13: build douse and stew-thin.
+- StreetSoundNames: `DalbitSound` owns the names. Held for MOONLIGHT because it touches `studio/context`.
+- F1-17:
+  - Dish placement: the free-spot search in the centre group, with no Kit offset.
+  - Open tables anchored on a Seat get no dish and no Stand.
+  - Stand covers the reach area in front of the seat. Booth seats far from their counter get theirs in q70-ledge's MOONLIGHT turn.
+  - Bowl applies to stew only.
+  - Ledge covers item 44's literal list, nook ledges excluded, with one SetDown per RingTop segment. Ledge keys are registered as Open. Held for MOONLIGHT.
+- MOON follow-ups (a released paid payment, a recipient's last-leave delivery): yes.
+- RigSession gating goes onto q70-buildperf. Held for MOONLIGHT.
+
+**Held for a MOONLIGHT turn:**
+- q70-dupes (StreetSoundNames)
+- q70-buildperf (ClubRig, Ambient and RigSession gating; ProximityGate)
+- q70-ledge
