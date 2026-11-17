@@ -86,3 +86,61 @@ Library (`lib/`): `frames` (axes, boxes), `reference` (the parts version as obje
 Object names are the upload names: plain CamelCase letters and digits, the object not its content ("SmallCup", never a
 drink, intoxication, violence or slang word; `lib/export.py` refuses a list of such words). A map's name is the mesh's
 plus Color, Normal, Roughness or Metalness (`GoldMoonCupColor`).
+
+## Table items (brief 72)
+
+The table's food, drinks and tableware (everything on the table but the grill top) with their consumption stages, on
+the same library. Contract (manifest schema, the generated runtime table, what each role does at run time):
+`docs/detail-notes/72/mesh-contract.md`.
+
+    tablemeshes dump --out <dump.json>          (Rust, tools/rs/tablemeshes: every item, every stage's parts pieces)
+    blender --background --factory-startup --python tools/meshes/build_table.py -- \
+        --items mod1,mod2 --specs <dump.json> --out <dir> [--render] [--export] [--baked] [--tex-size 1024] \
+        [--upload <dir>] [--uploaded <earlier upload dir> ...] [--ids <file>] [--items-dir <dir>]
+
+`tablemeshes` (dump, and `tablemeshes blender --slots N -- <args>` for heavy runs: bakes, many items) is on branch
+meshes-72-rs until it lands; the generator of the runtime table (`tablemeshes gen`, writing `DalbitFood/FoodMeshes.luau`
+from the manifests and `table_ids.json`) is not written yet. Frame: studs (unit 1) in the model's WorldPivot frame
+(foot centre, Roblox axes); Blender axes as above.
+
+- `--render`: per stage `turnaround_<stage>.png` (five views over the parts reference at that stage), `stages.png` (every
+  stage at three-quarter view over its parts reference), `tint.png` for meat (each side at raw, browning, done and burnt
+  from the dump's `tones`, the other side raw), `fit.txt` (per stage, the meshes' box against the parts box; for a
+  liquid, its height against the spec FullH). A liquid and its riders are drawn at each stage's fill as setFill moves
+  them.
+- `--export`: the item atlas (one texture set per item, every stage's textured meshes UV-packed in it, 1024 px), an own
+  set per `own_maps` mesh, one FBX per unique mesh in its own frame (origin at its box centre), `manifest.json`, the
+  batch list and upload folder as for the cosmetics, and the ids in `tools/meshes/table_ids.json`.
+- `--baked`: `baked_stages.png` and `baked_tint.png` drawn from the exported FBX files and maps, each instance placed by
+  its manifest `cf`: what the judge checks the real textures and placements on.
+
+Module contract: `tools/meshes/table/<module>.py` defines `NAME` (the plain CamelCase upload prefix: recipe ids such
+as SojuGlass carry refused words), optionally `ITEM_ID` (the dump item, default the module name), `ATLAS_UV`
+(`"pack"` default: the pipeline packs every atlas mesh's UVs; `"item"`: the module's UVs are the final atlas layout),
+`TEX_SIZE`, `DETAILS`, and `build(ctx) -> [objects]`, called once for all stages. `ctx` (`lib/table_ctx.py`):
+`stages`, `pieces(stage)`, `piece(name, stage, path)`, `find(name, stage)`, `models()`, `tones()`, `meat_class()`,
+`liquid_piece()`, `liquid_frame()` (the Liquid's full cf and FullH), `material(finish)`, `mesh_name(*tokens)`
+(`NAME` + CamelCase tokens: stage meshes are `<Name><Part><Stage>`). Tag every object:
+
+- `ctx.tag(obj, role, stages=..., maps=, uniform=, side=, model=, part=, alpha=, finish=, own_maps=)`: `stages`
+  default every stage, so a mesh unchanged across stages is built once and exported once (the export asserts no two
+  meshes of one item share a shape, role and side). Roles: `solid`; `tone`, `fat`, `sear` (meat, per `side` 1|2: tone
+  and fat partition the side and take the live tint, the map neutral; sear is an alpha overlay faded in); `liquid` (in
+  place at full fill; exported in the Liquid's frame, height along +X); `rider` (`part="Foam"`); `glow` (`finish`);
+  `parts` (renders only). `model` names the nested Model (Chopsticks, Spoon, Tongs, Scissors, Piece<i>). `alpha=True`
+  bakes the colour map's alpha from the material's Alpha input. `own_maps=True` gives a vessel shared by several items
+  its own texture set (named after the mesh, built with the kit's surface UVs so it hashes equal in each item).
+- `ctx.copy(obj, roblox_matrix(offset, yaw_deg, about), stages=, model=)`: the same upload shown again (a meat
+  plate's Piece1..Piece4).
+- `ctx.keep_part(name, path=, show=)`: a real Part the runtime keeps (the tablet's Screen shown; the Tablet slab and the
+  tray's Board kept invisible; a stew's Bubbles).
+
+A liquid keeps its full-fill shape as setFill shortens it (Size.X only), so in a flared vessel its top stays at the
+full-fill radius as the level falls: model the liquid no wider than the vessel's inside at its lowest shown level, or
+accept the overlap the stage strip shows. Finish names in the dump are Kit paths (`Palette.Ceramic`,
+`Food.Models.Finish.Glow`) or null for tinted and jittered parts (`ctx.material` then uses the piece's resolved look).
+
+Shared kit `table/_kit.py`: `lathe` (turned forms with surface UVs), `bowl`, `plate`, `pot`, `glass`, `bottle` (each
+returns its inside profile), `fill` (contents up to a level), `mound`, `scatter`, `piece`, `rng`. Families reuse it
+rather than growing a copy. `table/_sample_bowl.py`, `_sample_glass.py` and `_sample_meat.py` are throwaway proofs over
+the hand fixture `table/_fixture.json` (dump shape), not items.
