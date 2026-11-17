@@ -1,5 +1,5 @@
 --!strict
--- STUB (brief 74 S2): wrap naming and matching, pure Luau with no Roblox API. Errors "not yet" until S2 builds it.
+-- Wrap naming and matching (brief 74 items 5 to 8), pure Luau with no Roblox API.
 --
 --   WrapRules.ingredientOf(src, cfg) -> Ingredient?   the token a wrapped item gives: a Piece's by its MenuData item key
 --       (cfg.Items), a grilled side's by its grill class (cfg.Sides), a banchan morsel's by its Kit.Finish.Banchan index
@@ -20,6 +20,7 @@
 -- Values: Kit.Food.Wraps (Ingredients, Classics, Words); sauce is the latest dip's (decision Q5).
 -- ModuleScript at ReplicatedStorage.DalbitFood.WrapRules. Mirror of studio/services/ReplicatedStorage/DalbitFood/WrapRules.luau.
 local EatDepthNames = require("./EatDepthNames")
+local Hand = require("./Hand")
 
 export type Ingredient = EatDepthNames.Ingredient
 export type Sauce = EatDepthNames.Sauce
@@ -43,40 +44,160 @@ export type Words = {
 export type WrapName = { title: string, line: string, classic: string? }
 export type BookRow = { id: string, name: string, found: boolean }
 
+local SEPARATOR = ","
+
 local WrapRules = {}
 
-function WrapRules.ingredientOf(_src: IngredientSrc, _cfg: IngredientCfg): Ingredient?
-	error("WrapRules.ingredientOf: not yet")
+function WrapRules.ingredientOf(src: IngredientSrc, cfg: IngredientCfg): Ingredient?
+	if src.kind == Hand.ITEM.Piece then
+		return if src.item then cfg.Items[src.item] else nil
+	elseif src.kind == Hand.ITEM.Side then
+		return if src.class then cfg.Sides[src.class] else nil
+	elseif src.kind == Hand.ITEM.Morsel then
+		return if src.food then cfg.Banchan[src.food] else nil
+	end
+	return nil
 end
 
-function WrapRules.sauceAt(_along: number, _dish: DishCfg): Sauce?
-	error("WrapRules.sauceAt: not yet")
+function WrapRules.sauceAt(along: number, dish: DishCfg): Sauce?
+	local off = (dish.R + dish.Bridge) / 2 -- a well's centre from the dish's (SettingModels)
+	if math.abs(math.abs(along) - off) > dish.R then
+		return nil
+	end
+	if along < 0 then
+		return EatDepthNames.SAUCE.Gireum
+	elseif along > 0 then
+		return EatDepthNames.SAUCE.Ssamjang
+	end
+	return nil
 end
 
-function WrapRules.encode(_contents: Contents): string
-	error("WrapRules.encode: not yet")
+function WrapRules.encode(contents: Contents): string
+	return table.concat(contents, SEPARATOR)
 end
 
-function WrapRules.decode(_text: string): Contents
-	error("WrapRules.decode: not yet")
+function WrapRules.decode(text: string): Contents
+	local out: Contents = {}
+	if text == "" then
+		return out
+	end
+	for token in string.gmatch(text, "[^" .. SEPARATOR .. "]+") do
+		table.insert(out, token :: Ingredient)
+	end
+	return out
+end
+
+-- does a classic's slot take this token (Kimchi takes either kimchi, decision Q4)
+local function slotTakes(slot: string, token: string): boolean
+	return slot == token
+		or (slot == EatDepthNames.INGREDIENT.Kimchi and token == EatDepthNames.INGREDIENT.GrilledKimchi)
+end
+
+local function matches(contents: Contents, sauce: Sauce?, c: Classic): boolean
+	local want = if sauce then sauce else EatDepthNames.NONE
+	if want ~= c.sauce then
+		return false
+	end
+	local slots: { Ingredient } = {}
+	for _, t in c.meats do
+		table.insert(slots, t)
+	end
+	for _, t in c.extras do
+		table.insert(slots, t)
+	end
+	if #contents == 0 then
+		return false
+	end
+	for _, token in contents do
+		local ok = false
+		for _, slot in slots do
+			if slotTakes(slot, token) then
+				ok = true
+				break
+			end
+		end
+		if not ok then
+			return false
+		end
+	end
+	for _, slot in slots do
+		local ok = false
+		for _, token in contents do
+			if slotTakes(slot, token) then
+				ok = true
+				break
+			end
+		end
+		if not ok then
+			return false
+		end
+	end
+	return true
+end
+
+function WrapRules.match(contents: Contents, sauce: Sauce?, classics: { Classic }): string?
+	for _, c in classics do
+		if matches(contents, sauce, c) then
+			return c.id
+		end
+	end
+	return nil
 end
 
 function WrapRules.name(
-	_contents: Contents,
-	_sauce: Sauce?,
-	_classics: { Classic },
-	_words: Words,
-	_subtitles: { [string]: string }
+	contents: Contents,
+	sauce: Sauce?,
+	classics: { Classic },
+	words: Words,
+	subtitles: { [string]: string }
 ): WrapName
-	error("WrapRules.name: not yet")
+	local distinct: { Ingredient } = {}
+	local seen: { [string]: boolean } = {}
+	for _, t in contents do
+		if not seen[t] then
+			seen[t] = true
+			table.insert(distinct, t)
+		end
+	end
+	local labels: { string } = {}
+	local meats: { string } = {}
+	local firstExtra: string? = nil
+	for _, t in distinct do
+		if subtitles[t] then
+			table.insert(meats, subtitles[t])
+			table.insert(labels, subtitles[t])
+		else
+			firstExtra = firstExtra or t
+			table.insert(labels, words.Titles[t] or t)
+		end
+	end
+	if sauce then
+		table.insert(labels, words.Sauces[sauce] or sauce)
+	end
+	local line = table.concat(labels, words.Separator)
+	local id = WrapRules.match(contents, sauce, classics)
+	if id then
+		for _, c in classics do
+			if c.id == id then
+				return { title = c.name, line = line, classic = id }
+			end
+		end
+	end
+	local title = ""
+	if #meats > 0 then
+		title = table.concat(meats, words.And)
+	elseif firstExtra then
+		title = (words.Titles[firstExtra] or firstExtra) .. words.Suffix
+	end
+	return { title = title, line = line, classic = nil }
 end
 
-function WrapRules.match(_contents: Contents, _sauce: Sauce?, _classics: { Classic }): string?
-	error("WrapRules.match: not yet")
-end
-
-function WrapRules.book(_found: { [string]: boolean }, _classics: { Classic }): { BookRow }
-	error("WrapRules.book: not yet")
+function WrapRules.book(found: { [string]: boolean }, classics: { Classic }): { BookRow }
+	local rows: { BookRow } = {}
+	for _, c in classics do
+		table.insert(rows, { id = c.id, name = c.name, found = found[c.id] == true })
+	end
+	return rows
 end
 
 return WrapRules
