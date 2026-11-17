@@ -3,7 +3,8 @@
 -- object's keys out of sorted order, or opts.keys not keeping only its keys in its order; an array read as an object or
 -- the reverse; a number not rounded to DECIMALS places, a "-0", or NaN and the infinities not null; a string not
 -- escaped; a cycle or a deep table that never ends; and a long reply not cut at maxChars with the trim marker, or cut
--- inside a UTF-8 character. Test data only. Run from the repo root:
+-- inside a UTF-8 character; an object's lists before its scalar fields, so a cut loses them; and a Roblox kind shaped
+-- wrong (shape, driven with tables). Test data only. Run from the repo root:
 --     luau studio/services/ServerStorage/DalbitPlayKit/tests/playkit_json.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local PlayKitJson = require("../PlayKitJson")
@@ -98,6 +99,42 @@ test("a long reply is cut at maxChars with the trim marker", function()
 		string.sub(default, 1, PlayKitJson.DEFAULT_MAX_CHARS) == string.sub(whole, 1, PlayKitJson.DEFAULT_MAX_CHARS),
 		"the default cut is not at DEFAULT_MAX_CHARS"
 	)
+end)
+
+test("an object's scalar fields come before its tables, so a cut keeps them", function()
+	same(PlayKitJson.encode({ a = { 1 }, z = 1, b = "x", c = {} }), '{"b":"x","z":1,"a":[1],"c":[]}')
+	local errors = {}
+	for i = 1, 400 do
+		errors[i] = { message = "an error line", count = 1, at = i }
+	end
+	local text = PlayKitJson.encode({ errors = errors, ready = true, undone = 3, failed = { "x" } })
+	local marker = string.find(text, "...[trimmed", 1, true)
+	assert(marker ~= nil, "the long reply was not trimmed")
+	for _, field in { '"ready":true', '"undone":3' } do
+		local at = string.find(text, field, 1, true)
+		assert(at ~= nil and at < marker, field .. " is not before the cut")
+	end
+end)
+
+test("shape encodes the Roblox kinds from their fields", function()
+	same(assert(PlayKitJson.shape("Vector3", { X = 1, Y = 2.00049, Z = -3 })), "[1,2,-3]")
+	same(assert(PlayKitJson.shape("Vector2", { X = 0.5, Y = 4 })), "[0.5,4]")
+	same(assert(PlayKitJson.shape("Color3", { R = 1, G = 0.5, B = 0 })), "[255,127.5,0]")
+	local cframe = {
+		Position = { X = 1, Y = 2, Z = 3 },
+		ToEulerAnglesYXZ = function(_self: any): (number, number, number)
+			return 0, math.pi / 2, 0
+		end,
+	}
+	same(assert(PlayKitJson.shape("CFrame", cframe)), "[1,2,3,0,90,0]")
+	local part = {
+		GetFullName = function(_self: any): string
+			return "Workspace.Part"
+		end,
+	}
+	same(assert(PlayKitJson.shape("Instance", part)), '"Workspace.Part"')
+	same(assert(PlayKitJson.shape("EnumItem", { Name = "Custom" })), '"Custom"')
+	assert(PlayKitJson.shape("UDim2", {}) == nil, "an unshaped kind gave an encoding")
 end)
 
 test("a cut never splits a UTF-8 character", function()
