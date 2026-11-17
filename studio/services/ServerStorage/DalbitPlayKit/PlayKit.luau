@@ -11,7 +11,7 @@
 -- In the Client data model, after stageClient (PlayKitClient's header):
 --   return require(game:GetService("Players").LocalPlayer.PlayerGui.DalbitPlayKitClient.PlayKitClient).log()
 --
---   PlayKit.open() -> string        opens the run (PlayKitRun; a repeated call keeps the first mark) and never waits:
+--   PlayKit.open(opts?) -> string   opens the run (PlayKitRun; a repeated call keeps the first mark) and never waits:
 --                                   JSON { ready, player, pos, errors, warnings, dropped, since }. ready is false at once
 --                                   while the first player has no character root, so the agent calls again. errors are
 --                                   the server's whole log history (start-up included, `at` seconds from the mark,
@@ -22,16 +22,19 @@
 --                                   PlayerGui.<PlayKitNames.ClientFolder>, stamped with the run's mark, replacing an
 --                                   earlier copy, and records it for undo: JSON { staged, player, path }. player defaults
 --                                   to the first player; errors with no run open or no PlayerGui
---   PlayKit.close() -> string       undoes everything the run recorded (PlayKitUndo.runAll, newest first), then removes
+--   PlayKit.close(opts?) -> string  undoes everything the run recorded (PlayKitUndo.runAll, newest first), then removes
 --                                   the run folder: JSON { undone, failed, errors, warnings, dropped } with the server's
 --                                   log since the mark. { open = false } with no run
--- Every entry calls PlayKitGuard.assertPlay first (errors outside Studio or outside Play).
+-- Every entry calls PlayKitGuard.assertPlay first (errors outside Studio or outside Play). opts.maxChars on open, log
+-- and close raises the reply's length limit (PlayKitJson.DEFAULT_MAX_CHARS) when a reply ends in PlayKitJson's trim
+-- marker; a reply's scalar fields always come before its lists, so a cut keeps them.
 --
 -- Adding a tool: one new module per tool beside this one (PlayKit<Tool>.luau), each entry calling
 -- PlayKitGuard.assertPlay (or assertStudio for an Edit tool) first. Before each side effect in Play it calls
 -- PlayKitUndo.record(kind, { target, field }) (an attribute or property it changes, an instance it makes), so close()
 -- undoes it; client-visible changes are made from the server through something that replicates (an attribute on the
--- Player, an instance in its PlayerGui). Its names go in PlayKitNames, and it returns PlayKitJson.encode(...). A tool
+-- Player, an instance in its PlayerGui). Its names go in PlayKitNames, and it returns PlayKitJson.encode(...), passing
+-- an opts.maxChars through. A tool
 -- the client runs is added to PlayKitNames.ClientModules with the modules it requires.
 -- Test: the pure parts are tests/playkit_json.luau, tests/playkit_noise.luau and tests/playkit_undo_rules.luau; this
 -- glue is proved by a Play run. ModuleScript at ServerStorage.DalbitPlayKit.PlayKit. Mirror of
@@ -47,7 +50,8 @@ local PlayKitNoise = require("./PlayKitNoise")
 local PlayKitRun = require("./PlayKitRun")
 local PlayKitUndo = require("./PlayKitUndo")
 
-export type LogOptions = { warnings: boolean? }
+export type Options = { maxChars: number? }
+export type LogOptions = { warnings: boolean?, maxChars: number? }
 
 local Attr = PlayKitNames.Attr
 -- no log entry is older than this, so a read from it is the whole history
@@ -55,8 +59,12 @@ local ALL_HISTORY = -math.huge
 
 local PlayKit = {}
 
+local function reply(out: { [string]: any }, opts: Options?): string
+	return PlayKitJson.encode(out, { maxChars = if opts ~= nil then opts.maxChars else nil })
+end
+
 local function closed(): string
-	return PlayKitJson.encode({ open = false })
+	return reply({ open = false }, nil)
 end
 
 local function rootOf(player: Player?): BasePart?
@@ -76,7 +84,7 @@ local function logFields(read: PlayKitNoise.Filtered, listWarnings: boolean): { 
 	}
 end
 
-function PlayKit.open(): string
+function PlayKit.open(opts: Options?): string
 	PlayKitGuard.assertPlay()
 	local run = PlayKitRun.ensure()
 	local since = PlayKitRun.openedAt(run)
@@ -87,7 +95,7 @@ function PlayKit.open(): string
 	out.player = if player ~= nil then player.Name else nil
 	out.pos = if root ~= nil then root.Position else nil
 	out.since = since
-	return PlayKitJson.encode(out)
+	return reply(out, opts)
 end
 
 function PlayKit.log(opts: LogOptions?): string
@@ -99,7 +107,7 @@ function PlayKit.log(opts: LogOptions?): string
 	local since = PlayKitRun.openedAt(run)
 	local out = logFields(PlayKitLog.read(since), opts ~= nil and opts.warnings == true)
 	out.since = since
-	return PlayKitJson.encode(out)
+	return reply(out, opts)
 end
 
 function PlayKit.stageClient(player: Player?): string
@@ -130,10 +138,10 @@ function PlayKit.stageClient(player: Player?): string
 	end
 	PlayKitUndo.record(PlayKitNames.UndoKind.Destroy, { target = folder })
 	folder.Parent = gui
-	return PlayKitJson.encode({ staged = true, player = who.Name, path = folder:GetFullName() })
+	return reply({ staged = true, player = who.Name, path = folder:GetFullName() }, nil)
 end
 
-function PlayKit.close(): string
+function PlayKit.close(opts: Options?): string
 	PlayKitGuard.assertPlay()
 	local run = PlayKitRun.get()
 	if run == nil then
@@ -145,7 +153,7 @@ function PlayKit.close(): string
 	out.undone = tally.done
 	out.failed = tally.failed
 	PlayKitRun.remove()
-	return PlayKitJson.encode(out)
+	return reply(out, opts)
 end
 
 return table.freeze(PlayKit)
