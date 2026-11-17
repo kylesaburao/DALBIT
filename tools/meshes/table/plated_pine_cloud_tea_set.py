@@ -182,3 +182,21 @@ def build(ctx):
             out.append(ctx.tag(_leavings(ctx, s, well, mats, gone, spots), ROLE_SOLID, stages=[s], maps=[MAP_COLOR],
                                uniform={MAP_ROUGHNESS: COOKIE_ROUGH}))
     return out
+
+
+def morsel_inside(dish):
+    inside = pf.food_material("YakgwaInside", pf.look(dish, "FoodCore"), 0.6)
+    pf.surface(inside, 120.0, 0.18, bump=1.0, depth=0.0015)
+    return inside
+
+
+def morsel(dish, ctx, name):
+    """One small yakgwa with its pine nut (pf.morsel_piece), on z 0 in its own frame."""
+    mats = _mats(dish)
+    r = pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0] / (1 + LOBE)
+    body, top_at = pf.slab(name + "Body", r, r * COOKIE_T, rings=8, wobble=0.04, bump=0.0025, bump_freq=60.0,
+                           seed=3.3, z0=0.0, edge_pow=4, lobes=LOBES, lobe_amp=LOBE, dome=0.1)
+    pf.mask(body, lambda co: max(0.0, 1 - math.hypot(co.x, co.y) / (r * 0.45)))
+    body.data.materials.append(mats["cookie"])
+    nut = _nut(name + "Nut", 0.0, 0.0, top_at(0, 0) - 0.002, 0.7, mats)
+    return pf.finish([body, nut], name)
