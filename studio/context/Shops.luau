@@ -1,3 +1,4 @@
+--!strict
 -- Dalbit district shops (phase 5o, step E; 6c1): the seven enterable shop interiors (DistrictPlan.SHOPS, the user's
 -- round 2 Q8 and 6c-design decision 27): a convenience store, a tea shop in the sunken market, a noodle bar, a flower
 -- shop, a bookshop and a phone repair, each about 300 parts, and the MOONLIGHT boutique in the sunken market by the G
@@ -10,17 +11,44 @@
 -- strips are tagged lit all day (Kit.dayNight, Kit.Atmosphere.DayNight.allDay).
 -- Mirror of studio/context/Shops.luau in the project folder.
 local DalbitBuild = require(script.Parent.BuildRoot)
-local Kit = require(DalbitBuild.Kit)
-local BuildModules = DalbitBuild.Build
-local Fitout = require(BuildModules.Fitout)
-local Furniture = require(BuildModules.Furniture)
-local Props = require(BuildModules.Props)
+local Kit = require(DalbitBuild.Kit) :: DalbitBuild.Kit
+local Fitout = require(DalbitBuild.Build.Fitout) :: DalbitBuild.Fitout
+local Furniture = require(DalbitBuild.Build.Furniture) :: DalbitBuild.Furniture
+local Props = require(DalbitBuild.Build.Props) :: DalbitBuild.Props
 local Context = require(script.Parent.Context)
 local DP = require(script.Parent.DistrictPlan)
 local Plan, P, D, F, CF = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish, Context.Finish
 local CollectionService = game:GetService("CollectionService")
 
 local Shops = {}
+
+-- A shop's own tables (Q.kinds[kind], its fittings and levels) differ by kind, so a Spec is read by name.
+type Spec = { [string]: any }
+type Finish = { [string]: any }
+type Opts = { [string]: any }
+type Rect = { number }
+type Frame = (number, number) -> (number, number)
+-- the interior volume Shophouse.shop gives Shops.build (Shops.build's header)
+type Inner = { a0: number, a1: number, d0: number, d1: number, z0: number, z1: number, door: { number }, zd: number }
+-- a wall frame: u along it between u0 and u1, v out from its inside face into the room
+type Wall = { u0: number, u1: number, room: string, along: string, pt: Frame }
+-- what box and the direction helpers need of a context: the model, the frame and the frontage
+type Placement = { m: Instance, pt: Frame, front: string }
+type Ctx = {
+	m: Instance,
+	pt: Frame,
+	front: string,
+	I: Inner,
+	S: Spec,
+	zf: number,
+	zc: number,
+	rng: Random,
+	stool: { seat: Finish, post: Finish },
+	counter: Spec,
+	walls: { [string]: Wall },
+}
+type PackBuilder = (string, number, number, number, number, number, number, Finish) -> ()
+type Filler = (Ctx, Wall, number, number, number, number, number, number) -> ()
 
 local Q = DP.DETAIL_SHOPS
 local X = DP.DETAIL_POLISH.shop -- 5g's polish of the shops (district_plan.py's step 5g SHOPS block)
@@ -35,12 +63,12 @@ local ALL_DAY = Kit.Atmosphere.DayNight.allDay -- the lights' and glow strips' O
 -- finishes by name: a Kit palette entry, a Kit finish, a Context finish or one the boutique composes
 -- (Kit.Profile.Display.Finish)
 local DF = Kit.Profile.Display.Finish
-local function fin(name)
+local function fin(name: string)
 	local f = P[name] or F[name] or CF[name] or DF[name]
 	assert(f, "Shops: no finish " .. tostring(name))
 	return f
 end
-local function fins(names)
+local function fins(names: { string })
 	local out = {}
 	for _, n in names do
 		table.insert(out, fin(n))
@@ -50,7 +78,7 @@ end
 local GOODS = fins(Q.goods)
 local DOWNLIGHT = { ring = P.Hood, glow = P.Glow }
 
-local function pick(rng, list)
+local function pick(rng: Random, list: { any })
 	return list[rng:NextInteger(1, #list)]
 end
 
@@ -70,7 +98,7 @@ local COMPASS = {
 local FACE = { N = Enum.NormalId.Front, S = Enum.NormalId.Back, E = Enum.NormalId.Right, W = Enum.NormalId.Left }
 local OPPOSITE = { ["+a"] = "-a", ["-a"] = "+a", ["+d"] = "-d", ["-d"] = "+d" }
 
-local function frame(r, front)
+local function frame(r: Rect, front: string)
 	local x0, y0, x1, y1 = r[1], r[2], r[3], r[4]
 	if front == "S" then
 		return function(a, d)
@@ -90,33 +118,53 @@ local function frame(r, front)
 	end
 end
 
-local function compass(c, dir)
+local function compass(c: Placement, dir: string)
 	return COMPASS[c.front][dir]
 end
-local function face(c, dir)
+local function face(c: Placement, dir: string)
 	return FACE[compass(c, dir)]
 end
-local function yaw(c, dir)
+local function yaw(c: Placement, dir: string)
 	return Fitout.FACING[compass(c, dir)]
 end
 -- the plan yaw (Props' heading: 0 along plan x) of a direction
 local HEADING = { E = 0, N = 90, W = 180, S = -90 }
-local function heading(c, dir)
+local function heading(c: Placement, dir: string)
 	return HEADING[compass(c, dir)]
 end
 
 -- a box in the shop's frame from (a0, d0, z0) to (a1, d1, z1)
-local function box(c, name, a0, d0, z0, a1, d1, z1, f, opts)
+local function box(
+	c: Placement,
+	name: string,
+	a0: number,
+	d0: number,
+	z0: number,
+	a1: number,
+	d1: number,
+	z1: number,
+	f: Finish,
+	opts: Opts?
+)
 	local xa, ya = c.pt(a0, d0)
 	local xb, yb = c.pt(a1, d1)
-	return Kit.box(c.m, name, math.min(xa, xb), math.min(ya, yb), G + math.min(z0, z1), math.max(xa, xb),
-		math.max(ya, yb), G + math.max(z0, z1), f, opts)
+	return Kit.box(
+		c.m,
+		name,
+		math.min(xa, xb),
+		math.min(ya, yb),
+		G + math.min(z0, z1),
+		math.max(xa, xb),
+		math.max(ya, yb),
+		G + math.max(z0, z1),
+		f,
+		opts
+	)
 end
 
 -- The four wall frames: u along the wall, v out from its inside face (a lining's face; the glass's inside for the
 -- front) into the room. room: the direction into the room; along: the direction of +u.
-local function walls(c)
-	local I = c.I
+local function walls(I: Inner)
 	local aL, aR, dB = I.a0 + FT, I.a1 - FT, I.d1 - FT
 	return {
 		back = {
@@ -158,20 +206,43 @@ local function walls(c)
 	}
 end
 
-local function wbox(c, w, name, u0, v0, z0, u1, v1, z1, f, opts)
+local function wbox(
+	c: Ctx,
+	w: Wall,
+	name: string,
+	u0: number,
+	v0: number,
+	z0: number,
+	u1: number,
+	v1: number,
+	z1: number,
+	f: Finish,
+	opts: Opts?
+)
 	local a0, d0 = w.pt(u0, v0)
 	local a1, d1 = w.pt(u1, v1)
 	return box(c, name, a0, d0, z0, a1, d1, z1, f, opts)
 end
-local function wxy(c, w, u, v)
+local function wxy(c: Ctx, w: Wall, u: number, v: number)
 	return c.pt(w.pt(u, v))
 end
-local function wrect(c, w, u0, v0, u1, v1)
+local function wrect(c: Ctx, w: Wall, u0: number, v0: number, u1: number, v1: number)
 	local xa, ya = wxy(c, w, u0, v0)
 	local xb, yb = wxy(c, w, u1, v1)
 	return { math.min(xa, xb), math.min(ya, yb), math.max(xa, xb), math.max(ya, yb) }
 end
-local function wcyl(c, w, name, u, v, z0, z1, r, f, opts)
+local function wcyl(
+	c: Ctx,
+	w: Wall,
+	name: string,
+	u: number,
+	v: number,
+	z0: number,
+	z1: number,
+	r: number,
+	f: Finish,
+	opts: Opts?
+)
 	local x, y = wxy(c, w, u, v)
 	return Kit.cylinder(c.m, name, x, y, G + z0, G + z1, r, f, opts)
 end
@@ -179,7 +250,7 @@ end
 -- ---------------------------------------------------------------- lettering
 -- SurfaceGui text on a part's face: lines = {{text, share of the face's height}, ...} from the top inside the margin
 -- (the district's sign values), each scaled to fit; painted, so the world's light falls on it.
-local function lettering(part, f, lines, colour)
+local function lettering(part: BasePart, f: Enum.NormalId, lines: { { any } }, colour: Color3)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = f
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -192,7 +263,7 @@ local function lettering(part, f, lines, colour)
 		l.Size = UDim2.fromScale(1 - 2 * SIGN.pad, line[2])
 		l.BackgroundTransparency = P.Invisible.Transparency
 		l.Text = line[1]
-		l.Font = Enum.Font[SIGN.font_painted]
+		l.Font = assert(Enum.Font:FromName(SIGN.font_painted), "Shops: no font " .. SIGN.font_painted)
 		l.TextScaled = true
 		l.TextColor3 = colour
 		l.Parent = gui
@@ -207,14 +278,17 @@ end
 -- height the spacing leaves; sp: margin (inside the face's edge), pad (inside each line's box) and gap (between the
 -- lines' boxes). Returns, per line from the top, { row = its box in the face, text = its text's box in the face } (a
 -- box { x, y, w, h }), so no text meets an edge or another text.
-function Shops.signLayout(W, H, shares, sp)
+function Shops.signLayout(W: number, H: number, shares: { number }, sp: Spec)
 	local total = 0
 	for _, s in shares do
 		total += s
 	end
 	local inner = W - 2 * sp.margin
 	local lines = H - 2 * sp.margin - (#shares - 1) * sp.gap
-	assert(inner > 2 * sp.pad and lines > 2 * sp.pad * #shares, "Shops.signLayout: no room for the text inside the spacing")
+	assert(
+		inner > 2 * sp.pad and lines > 2 * sp.pad * #shares,
+		"Shops.signLayout: no room for the text inside the spacing"
+	)
 	local out = {}
 	local y = sp.margin
 	for _, s in shares do
@@ -229,7 +303,7 @@ function Shops.signLayout(W, H, shares, sp)
 end
 
 -- the size in studs of an unturned part's face f (Kit.box's: Size X along plan x, Y up, Z along plan y)
-local function faceSize(part, f)
+local function faceSize(part: BasePart, f: Enum.NormalId)
 	local s = part.Size
 	if f == Enum.NormalId.Left or f == Enum.NormalId.Right then
 		return s.Z, s.Y
@@ -279,7 +353,7 @@ end
 -- The interior shell (locked): the floor finish over the whole floor, wall linings on the side and back walls (the
 -- side linings run the full depth; the back lining butts between them), a skirting round the three walls from shared
 -- corner points (Kit.trimRun), and the ceiling plate under the ceiling plane.
-local function shell(c)
+local function shell(c: Ctx)
 	local I, S = c.I, c.S
 	local zf, zc = c.zf, c.zc
 	local wall = fin(S.wall)
@@ -302,7 +376,7 @@ local function shell(c)
 end
 
 -- n ceiling downlights (Fitout.downlight, Kit.Light.ShopDown) in a row across the shop at depth d
-local function downlights(c, n, d)
+local function downlights(c: Ctx, n: number, d: number)
 	local I = c.I
 	for _, a in spread(I.a0, I.a1, n) do
 		local x, y = c.pt(a, d)
@@ -313,7 +387,7 @@ end
 -- the goods in a cell u0..u1 (along a run), v0..v1, standing on zb under zt: X.goods.facings packs side by side, a
 -- MULLION apart, each in its own goods colour, Q.fill of the height up to zt and every other one X.goods.low of that
 -- (finer than one block a cell). bx(name, u0, v0, z0, u1, v1, z1, finish) builds one.
-local function packs(c, bx, u0, u1, v0, v1, zb, zt)
+local function packs(c: Ctx, bx: PackBuilder, u0: number, u1: number, v0: number, v1: number, zb: number, zt: number)
 	local g = X.goods
 	local pw = (u1 - u0 - MW) / g.facings
 	for k = 0, g.facings - 1 do
@@ -323,7 +397,7 @@ local function packs(c, bx, u0, u1, v0, v1, zb, zt)
 end
 
 -- the goods (packs) in the cell u0..u1, v0..v1 of wall w, standing on zb under zt
-local function goods(c, w, u0, u1, v0, v1, zb, zt)
+local function goods(c: Ctx, w: Wall, u0: number, u1: number, v0: number, v1: number, zb: number, zt: number)
 	packs(c, function(name, a0, b0, z0, a1, b1, z1, f)
 		wbox(c, w, name, a0, b0, z0, a1, b1, z1, f, DECOR)
 	end, u0, u1, v0, v1, zb, zt)
@@ -333,8 +407,8 @@ end
 -- KICK_H high set back KICK_D, `tiers` boards (the lowest on the kick) and a top board, all between the ends; on each
 -- board, sh.bay-wide bays split `split` ways, each cell filled by fill(c, w, u0, u1, v0, v1, zb, zt) (default goods).
 -- Returns the boards' tops.
-local function shelving(c, w, u0, u1, sh, f, split, fill)
-	fill = fill or goods
+local function shelving(c: Ctx, w: Wall, u0: number, u1: number, sh: Spec, f: Finish, split: number, fill: Filler?)
+	local fillCell: Filler = fill or goods
 	local z0 = c.zf
 	wbox(c, w, "ShelfEnd", u0, 0, z0, u0 + ST, sh.d, z0 + sh.h, f)
 	wbox(c, w, "ShelfEnd", u1 - ST, 0, z0, u1, sh.d, z0 + sh.h, f)
@@ -351,7 +425,7 @@ local function shelving(c, w, u0, u1, sh, f, split, fill)
 		local cw = (u1 - u0 - 2 * ST) / cells
 		for j = 0, cells - 1 do
 			local a = u0 + ST + j * cw
-			fill(c, w, a, a + cw, 0, sh.d, zb + ST, zb + step)
+			fillCell(c, w, a, a + cw, 0, sh.d, zb + ST, zb + step)
 		end
 	end
 	return tops
@@ -361,8 +435,8 @@ end
 -- plinth fr.plinth high and a head fr.head deep at the top, end panels, a Glow back panel (its ShopCase light shines
 -- into the room), doors about fr.door wide between mullions (the ends against the end panels), a glass leaf and a
 -- bar handle on each, and fr.tiers - 1 shelves; each door's tier filled by fill (default goods).
-local function cooler(c, w, u0, u1, fr, split, fill)
-	fill = fill or goods
+local function cooler(c: Ctx, w: Wall, u0: number, u1: number, fr: Spec, split: number, fill: Filler?)
+	local fillCell: Filler = fill or goods
 	local z0, z1 = c.zf + fr.plinth, c.zf + fr.h - fr.head
 	local f = fin(fr.finish)
 	wbox(c, w, "CoolerPlinth", u0, 0, c.zf, u1, fr.d, z0, f)
@@ -390,13 +464,24 @@ local function cooler(c, w, u0, u1, fr, split, fill)
 		end
 		wbox(c, w, "CoolerDoor", g0, vg, z0, g1, vg + GT, z1, P.Glass)
 		local uh = k % 2 == 0 and g1 - MW * 2 or g0 + MW
-		wbox(c, w, "CoolerHandle", uh, vm1, (z0 + z1) / 2 - fr.handle / 2, uh + MW, vm1 + D.HANDLE_D,
-			(z0 + z1) / 2 + fr.handle / 2, P.Stainless, DECOR)
+		wbox(
+			c,
+			w,
+			"CoolerHandle",
+			uh,
+			vm1,
+			(z0 + z1) / 2 - fr.handle / 2,
+			uh + MW,
+			vm1 + D.HANDLE_D,
+			(z0 + z1) / 2 + fr.handle / 2,
+			P.Stainless,
+			DECOR
+		)
 		for t = 0, fr.tiers - 1 do
 			local zb = z0 + t * step
 			local cw = (g1 - g0) / split
 			for j = 0, split - 1 do
-				fill(c, w, g0 + j * cw, g0 + (j + 1) * cw, DT, vm0, zb, zb + step - ST)
+				fillCell(c, w, g0 + j * cw, g0 + (j + 1) * cw, DT, vm0, zb, zb + step - ST)
 			end
 		end
 	end
@@ -406,26 +491,53 @@ end
 -- A counter (Fitout.counter: a body on a kick, its top at `top` above the floor) against wall w from u0 to u1 and
 -- v0 to v1, its kick on the side facing the room; with `doors`, undercounter doors in that finish on that side
 -- (Fitout.doors, about PANEL_W wide)
-local function counter(c, w, name, u0, u1, v0, v1, top, f, doors)
+local function counter(
+	c: Ctx,
+	w: Wall,
+	name: string,
+	u0: number,
+	u1: number,
+	v0: number,
+	v1: number,
+	top: number,
+	f: Finish,
+	doors: Spec?
+)
 	local side = compass(c, w.room)
 	local r = wrect(c, w, u0, v0, u1, v1)
-	Fitout.counter(c.m, name, r, G + c.zf, G + c.zf + top, f,
-		{ kick = { [side] = true }, fronts = doors and { [side] = true } or nil })
+	Fitout.counter(
+		c.m,
+		name,
+		r,
+		G + c.zf,
+		G + c.zf + top,
+		f,
+		{ kick = { [side] = true }, fronts = doors and { [side] = true } or nil }
+	)
 	if doors then
 		local alongX = side == "N" or side == "S"
-		Fitout.doors(c.m, name .. "Door", r, side, alongX and r[1] or r[2], alongX and r[3] or r[4],
-			G + c.zf + D.KICK_H, G + c.zf + top - D.TOP_T - D.SEAM_W, doors)
+		Fitout.doors(
+			c.m,
+			name .. "Door",
+			r,
+			side,
+			alongX and r[1] or r[2],
+			alongX and r[3] or r[4],
+			G + c.zf + D.KICK_H,
+			G + c.zf + top - D.TOP_T - D.SEAM_W,
+			doors
+		)
 	end
 end
 
 -- a stool (Furniture.stool "post", its Seat at BAR_SEAT_Z) at (u, v) on wall w, facing `dir`
-local function stool(c, w, u, v, dir)
+local function stool(c: Ctx, w: Wall, u: number, v: number, dir: string)
 	local x, y = wxy(c, w, u, v)
 	Furniture.stool(c.m, "Stool", x, y, yaw(c, dir), G + c.zf, G + c.zf + Plan.BAR_SEAT_Z, "post", c.stool)
 end
 
 -- stools along a bar front from u0 to u1 at v, STOOL_PITCH apart and centred, facing `dir`; returns their u
-local function stools(c, w, u0, u1, v, dir)
+local function stools(c: Ctx, w: Wall, u0: number, u1: number, v: number, dir: string)
 	local n = math.max(1, math.floor((u1 - u0) / Plan.STOOL_PITCH))
 	local us = spread(u0, u1, n)
 	for _, u in us do
@@ -436,7 +548,7 @@ end
 
 -- A counter along the shopfront glass from u0 to u1, Q.window_d deep, its top at COUNTER_Z: the top, a modesty panel
 -- under it against the glass and a foot rail, with its stools facing the glass (BAR_STOOL_SET out from its front)
-local function windowCounter(c, u0, u1)
+local function windowCounter(c: Ctx, u0: number, u1: number)
 	local w = c.walls.front
 	local zt = c.zf + Plan.COUNTER_Z
 	local f = fin(c.S.window)
@@ -450,14 +562,14 @@ local function windowCounter(c, u0, u1)
 end
 
 -- the span of the front wall each side of the door clear of its parked leaves: {u0, u1} left and right
-local function frontSpans(c)
+local function frontSpans(c: Ctx)
 	local I, w = c.I, c.walls.front
 	local leaf = (I.door[2] - I.door[1]) / 2
 	return { w.u0, I.door[1] - leaf }, { I.door[2] + leaf, w.u1 }
 end
 
 -- vertical slats on wall w from u0 to u1, from sl.z above the floor up to the ceiling, about sl.pitch apart
-local function slats(c, w, u0, u1, sl, f)
+local function slats(c: Ctx, w: Wall, u0: number, u1: number, sl: Spec, f: Finish)
 	local n = math.max(1, math.floor((u1 - u0) / sl.pitch))
 	for _, u in spread(u0, u1, n) do
 		wbox(c, w, "Slat", u - sl.w / 2, 0, c.zf + sl.z, u + sl.w / 2, sl.t, c.zc, f)
@@ -465,14 +577,14 @@ local function slats(c, w, u0, u1, sl, f)
 end
 
 -- a hanging rod (ROD square) at (a, d) from the ceiling down to z
-local function rod(c, a, d, z)
+local function rod(c: Ctx, a: number, d: number, z: number)
 	local h = D.ROD / 2
 	box(c, "HangRod", a - h, d - h, z, a + h, d + h, c.zc, P.Fin, DECOR)
 end
 
 -- A square lantern hung at (a, d) lt.drop under the ceiling: its rod, a bronze cap, a cream fabric body lt.w square
 -- and lt.h high with its ShopLantern light, and a bronze base
-local function lantern(c, a, d, lt)
+local function lantern(c: Ctx, a: number, d: number, lt: Spec)
 	local zt = c.zc - lt.drop
 	local h, b = lt.w / 2, lt.w / 2 - lt.inset
 	rod(c, a, d, zt)
@@ -485,7 +597,7 @@ end
 
 -- the steam off a pot's broth (a Kit.cylinder: its Right face looks up): one faint, slow ParticleEmitter with the
 -- engine's built-in smoke texture and the house's stone-pot steam values (Kit.Motion), running from the build
-local function steam(part)
+local function steam(part: BasePart)
 	local M = Kit.Motion
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Steam"
@@ -508,7 +620,7 @@ end
 -- A fridge wall across the back; a ramen station bar with stools along the left wall; the till counter with the staff's
 -- strip and a goods wall along the right wall; gondolas between, an aisle apart; a window counter with stools left of
 -- the door; aisle signs hung over the gondolas.
-local function convenience(c)
+local function convenience(c: Ctx)
 	local I, S, W = c.I, c.S, c.walls
 	local fr = S.fridge
 	cooler(c, W.back, W.back.u0, W.back.u1, fr, S.split)
@@ -521,8 +633,19 @@ local function convenience(c)
 	local dp = S.dispenser
 	wbox(c, L, "Dispenser", r1 - dp.w, 0, zt, r1, dp.d, zt + dp.h, P.Stainless)
 	wbox(c, L, "DispenserTray", r1 - dp.w, dp.d, zt, r1, dp.d + dp.tray, zt + ST, P.Grate, DECOR)
-	wbox(c, L, "DispenserTap", r1 - dp.w / 2 - MW, dp.d, zt + dp.tap, r1 - dp.w / 2 + MW, dp.d + dp.tray,
-		zt + dp.tap + MW, P.Brass, DECOR)
+	wbox(
+		c,
+		L,
+		"DispenserTap",
+		r1 - dp.w / 2 - MW,
+		dp.d,
+		zt + dp.tap,
+		r1 - dp.w / 2 + MW,
+		dp.d + dp.tray,
+		zt + dp.tap + MW,
+		P.Brass,
+		DECOR
+	)
 	for _, z in S.ramen_shelves do
 		local zb = zt + z
 		wbox(c, L, "RamenShelf", r0, 0, zb - ST, r1 - dp.w, Q.shelf.d, zb, fin(S.counter))
@@ -542,10 +665,31 @@ local function convenience(c)
 	local tl = S.till
 	local um = (t0 + t1) / 2
 	wbox(c, R, "Till", um - tl.w / 2, tv + MW, zt, um + tl.w / 2, tv + MW + tl.d, zt + tl.base, P.Hood)
-	wbox(c, R, "TillScreen", um - tl.w / 2, tv + MW, zt + tl.base, um + tl.w / 2, tv + MW + MW,
-		zt + tl.base + tl.screen, P.Hood)
-	wbox(c, R, "CardReader", um + tl.w / 2 + MW, tv + Q.counter_d - tl.reader - MW, zt, um + tl.w / 2 + MW + tl.reader,
-		tv + Q.counter_d - MW, zt + tl.reader / 2, P.Fin, DECOR)
+	wbox(
+		c,
+		R,
+		"TillScreen",
+		um - tl.w / 2,
+		tv + MW,
+		zt + tl.base,
+		um + tl.w / 2,
+		tv + MW + MW,
+		zt + tl.base + tl.screen,
+		P.Hood
+	)
+	wbox(
+		c,
+		R,
+		"CardReader",
+		um + tl.w / 2 + MW,
+		tv + Q.counter_d - tl.reader - MW,
+		zt,
+		um + tl.w / 2 + MW + tl.reader,
+		tv + Q.counter_d - MW,
+		zt + tl.reader / 2,
+		P.Fin,
+		DECOR
+	)
 	-- gondolas along a between the ramen stools and the till counter, an aisle from each, spread in depth with equal
 	-- aisles between the door's approach and the fridge's
 	local g = S.gondola
@@ -555,8 +699,8 @@ local function convenience(c)
 	local gap = (q - p - g.n * g.d) / math.max(1, g.n - 1)
 	assert(gap >= Q.aisle, "Shops: the convenience store's gondolas leave less than an aisle between them")
 	local f = fin(S.counter)
-	for k = 0, g.n - 1 do
-		local d0 = p + k * (g.d + gap)
+	for gi = 0, g.n - 1 do
+		local d0 = p + gi * (g.d + gap)
 		local d1 = d0 + g.d
 		local dm = (d0 + d1) / 2
 		box(c, "GondolaKick", aLo + ST, d0 + D.KICK_D, c.zf, aHi - ST, d1 - D.KICK_D, c.zf + D.KICK_H, f)
@@ -585,9 +729,19 @@ local function convenience(c)
 		for _, a in { am - sg.w / 2 + MW, am + sg.w / 2 - MW } do
 			rod(c, a, dm, zs)
 		end
-		local panel = box(c, "AisleSign", am - sg.w / 2, dm - ST / 2, zs - sg.h, am + sg.w / 2, dm + ST / 2, zs,
-			P.Charcoal, DECOR)
-		local item = S.aisles[k + 1]
+		local panel = box(
+			c,
+			"AisleSign",
+			am - sg.w / 2,
+			dm - ST / 2,
+			zs - sg.h,
+			am + sg.w / 2,
+			dm + ST / 2,
+			zs,
+			P.Charcoal,
+			DECOR
+		)
+		local item = S.aisles[gi + 1]
 		for _, dir in { "-d", "+d" } do
 			lettering(panel, face(c, dir), { { item[1], SIGN.kr }, { item[2], SIGN.en } }, P.Stone[2])
 		end
@@ -603,8 +757,8 @@ end
 -- An open kitchen along the back wall (the range with its pots, steam over one, the hood with a glow strip, prep trays,
 -- a ladle rail and a noodle rack), a long counter with a raised pass facing it and stools, place settings,
 -- painted menu boards hung over the pass, walnut slats on the side walls and three lanterns over the counter.
-local function noodle(c)
-	local I, S, W = c.I, c.S, c.walls
+local function noodle(c: Ctx)
+	local S, W = c.S, c.walls
 	local B = W.back
 	local zt = c.zf + Plan.COUNTER_Z
 	local steel = P.Stainless
@@ -615,8 +769,18 @@ local function noodle(c)
 		local pt = S.pots
 		wcyl(c, B, "Burner", u, Q.counter_d / 2, zt, zt + MW, pt.r + MW, P.Grate, DECOR)
 		wcyl(c, B, "Pot", u, Q.counter_d / 2, zt + MW, zt + MW + pt.h, pt.r, steel, DECOR)
-		local broth = wcyl(c, B, "Broth", u, Q.counter_d / 2, zt + MW + pt.h - pt.broth - ST, zt + MW + pt.h - pt.broth,
-			pt.r - MW, fin(S.broth), DECOR)
+		local broth = wcyl(
+			c,
+			B,
+			"Broth",
+			u,
+			Q.counter_d / 2,
+			zt + MW + pt.h - pt.broth - ST,
+			zt + MW + pt.h - pt.broth,
+			pt.r - MW,
+			fin(S.broth),
+			DECOR
+		)
 		if i == (#pots + 1) // 2 then
 			steam(broth)
 		end
@@ -639,15 +803,40 @@ local function noodle(c)
 	local hd = S.hood
 	-- matte black, as HWA's hoods: a face this large in Metal mirrors the sky indoors (the TestPlace2 captures)
 	wbox(c, B, "Hood", B.u0, 0, c.zf + hd.z, B.u1, hd.d, c.zc, fin(X.hood))
-	Kit.dayNight(wbox(c, B, "HoodGlow", B.u0 + MW, hd.d - MW - D.GLOW_W, c.zf + hd.z - DT, B.u1 - MW, hd.d - MW,
-		c.zf + hd.z, P.Glow, GLOW), ALL_DAY)
+	Kit.dayNight(
+		wbox(
+			c,
+			B,
+			"HoodGlow",
+			B.u0 + MW,
+			hd.d - MW - D.GLOW_W,
+			c.zf + hd.z - DT,
+			B.u1 - MW,
+			hd.d - MW,
+			c.zf + hd.z,
+			P.Glow,
+			GLOW
+		),
+		ALL_DAY
+	)
 	-- grease filters along the hood's underside behind the glow strip, about PANEL_W each
 	local nf = math.max(1, math.round((B.u1 - B.u0) / D.PANEL_W))
 	local fw = (B.u1 - B.u0 - 2 * MW) / nf
 	for k = 0, nf - 1 do
 		local u = B.u0 + MW + k * fw
-		wbox(c, B, "HoodFilter", u + D.SEAM_W / 2, MW, c.zf + hd.z - DT, u + fw - D.SEAM_W / 2,
-			hd.d - 2 * MW - D.GLOW_W, c.zf + hd.z, P.Grate, DECOR)
+		wbox(
+			c,
+			B,
+			"HoodFilter",
+			u + D.SEAM_W / 2,
+			MW,
+			c.zf + hd.z - DT,
+			u + fw - D.SEAM_W / 2,
+			hd.d - 2 * MW - D.GLOW_W,
+			c.zf + hd.z,
+			P.Grate,
+			DECOR
+		)
 	end
 	-- a ladle rail along the hood's front with ladles hung on it
 	local lr = S.ladles
@@ -667,11 +856,32 @@ local function noodle(c)
 	for _, u in { ra0, ra0 + nr.len } do
 		wbox(c, B, "RackPost", u - MW / 2, kv - MW / 2, c.zf, u + MW / 2, kv + MW / 2, c.zf + nr.h, P.Walnut)
 	end
-	wbox(c, B, "RackRail", ra0 + MW / 2, kv - MW / 2, c.zf + nr.h - MW, ra0 + nr.len - MW / 2, kv + MW / 2, c.zf + nr.h,
-		P.Walnut)
+	wbox(
+		c,
+		B,
+		"RackRail",
+		ra0 + MW / 2,
+		kv - MW / 2,
+		c.zf + nr.h - MW,
+		ra0 + nr.len - MW / 2,
+		kv + MW / 2,
+		c.zf + nr.h,
+		P.Walnut
+	)
 	for _, u in spread(ra0 + MW, ra0 + nr.len - MW, nr.hanks) do
-		wbox(c, B, "Noodles", u - nr.hank / 2, kv - nr.hank / 2, c.zf + nr.h - MW - nr.drop, u + nr.hank / 2,
-			kv + nr.hank / 2, c.zf + nr.h - MW, fin(S.noodles), DECOR)
+		wbox(
+			c,
+			B,
+			"Noodles",
+			u - nr.hank / 2,
+			kv - nr.hank / 2,
+			c.zf + nr.h - MW - nr.drop,
+			u + nr.hank / 2,
+			kv + nr.hank / 2,
+			c.zf + nr.h - MW,
+			fin(S.noodles),
+			DECOR
+		)
 	end
 	-- the long counter: its kitchen face S.kitchen from the back wall, a raised pass on its kitchen side, its customer
 	-- end a staff gap short of the left wall (the way into the kitchen), stools facing the kitchen
@@ -716,8 +926,19 @@ local function noodle(c)
 			local h = D.ROD / 2
 			Kit.box(c.m, "HangRod", xr - h, yr - h, G + zm, xr + h, yr + h, G + c.zc, P.Fin, DECOR)
 		end
-		local board = wbox(c, B, "MenuBoard", u - mb.w / 2, vm - mb.t / 2, zm - mb.h, u + mb.w / 2, vm + mb.t / 2, zm,
-			fin(S.menu_finish), DECOR)
+		local board = wbox(
+			c,
+			B,
+			"MenuBoard",
+			u - mb.w / 2,
+			vm - mb.t / 2,
+			zm - mb.h,
+			u + mb.w / 2,
+			vm + mb.t / 2,
+			zm,
+			fin(S.menu_finish),
+			DECOR
+		)
 		local item = mb.items[i]
 		lettering(board, face(c, B.room), { { item[1], SIGN.kr }, { item[2], SIGN.en } }, P.Walnut[2])
 	end
@@ -726,7 +947,7 @@ local function noodle(c)
 		slats(c, w, w.u0, w.u1 - math.max(Q.counter_d, hd.d), S.slats, P.Walnut)
 	end
 	for _, u in spread(c0, B.u1, S.lanterns) do
-		local a, d = B.pt(u, v1)                         -- over the bar's front edge, clear of the menu boards
+		local a, d = B.pt(u, v1) -- over the bar's front edge, clear of the menu boards
 		lantern(c, a, d, Q.lantern)
 	end
 	-- a noren over the way into the kitchen: a rod from the left wall's slats to the bar's end at the door head, fabric
@@ -734,21 +955,49 @@ local function noodle(c)
 	local nr2 = S.noren
 	local zd = c.zf + Plan.DOOR_H
 	local n0 = B.u0 + S.slats.t
-	wbox(c, B, "NorenRod", n0, v0 + Q.counter_d / 2 - D.ROD / 2, zd - D.ROD, c0, v0 + Q.counter_d / 2 + D.ROD / 2, zd,
-		P.Fin, DECOR)
+	wbox(
+		c,
+		B,
+		"NorenRod",
+		n0,
+		v0 + Q.counter_d / 2 - D.ROD / 2,
+		zd - D.ROD,
+		c0,
+		v0 + Q.counter_d / 2 + D.ROD / 2,
+		zd,
+		P.Fin,
+		DECOR
+	)
 	local pw = (c0 - n0) / nr2.panels
-	for k = 0, nr2.panels - 1 do
-		local u = n0 + k * pw
-		wbox(c, B, "Noren", u + D.SEAM_W / 2, v0 + Q.counter_d / 2 - D.FABRIC_T / 2, zd - D.ROD - nr2.h,
-			u + pw - D.SEAM_W / 2, v0 + Q.counter_d / 2 + D.FABRIC_T / 2, zd - D.ROD, fin(nr2.finish), DECOR)
+	for ni = 0, nr2.panels - 1 do
+		local u = n0 + ni * pw
+		wbox(
+			c,
+			B,
+			"Noren",
+			u + D.SEAM_W / 2,
+			v0 + Q.counter_d / 2 - D.FABRIC_T / 2,
+			zd - D.ROD - nr2.h,
+			u + pw - D.SEAM_W / 2,
+			v0 + Q.counter_d / 2 + D.FABRIC_T / 2,
+			zd - D.ROD,
+			fin(nr2.finish),
+			DECOR
+		)
 	end
 	-- onggi jars along the glass left of the door
 	local left = frontSpans(c)
 	local og = S.onggi
 	for i, u in spread(left[1], left[2], og.n) do
 		local x, y = wxy(c, W.front, u, og.r + MW)
-		Props.onggi(c.m, x, y, G + c.zf, og.r * (i % 2 == 0 and D.ONGGI_SMALL or 1),
-			og.h * (i % 2 == 0 and D.ONGGI_SMALL or 1))
+		Props.onggi(
+			c.m,
+			x,
+			y,
+			G + c.zf,
+			og.r * (i % 2 == 0 and D.ONGGI_SMALL or 1),
+			og.h * (i % 2 == 0 and D.ONGGI_SMALL or 1)
+		)
 	end
 end
 
@@ -756,7 +1005,7 @@ end
 -- A timber counter on the left wall before a tea wall of shelved jars; low tables (soban) with floor cushions; a hanji
 -- screen (Fitout.screen, kumiko) between the counter and the tables; a window garden behind the glass either side of
 -- the door; oak slats on the right wall; a lantern over the counter and two downlights.
-local function tea(c)
+local function tea(c: Ctx)
 	local I, S, W = c.I, c.S, c.walls
 	local L = W.left
 	local k = c.counter
@@ -774,14 +1023,35 @@ local function tea(c)
 	local ts = S.teaset
 	local um = (t0 + t1) / 2
 	local vm = tv + Q.counter_d / 2
-	wbox(c, L, "TeaTray", um - ts.tray / 2, vm - ts.tray / 2, zt, um + ts.tray / 2, vm + ts.tray / 2, zt + ts.t,
-		P.Walnut, DECOR)
+	wbox(
+		c,
+		L,
+		"TeaTray",
+		um - ts.tray / 2,
+		vm - ts.tray / 2,
+		zt,
+		um + ts.tray / 2,
+		vm + ts.tray / 2,
+		zt + ts.t,
+		P.Walnut,
+		DECOR
+	)
 	wcyl(c, L, "TeaPot", um, vm, zt + ts.t, zt + ts.t + ts.pot_h, ts.pot_r, P.Ceramic, DECOR)
 	for _, u in spread(um - ts.tray / 2, um + ts.tray / 2, ts.cups) do
-		wcyl(c, L, "TeaCup", u, vm + ts.tray / 2 - ts.cup_r - MW, zt + ts.t, zt + ts.t + ts.cup_h, ts.cup_r, P.Ceramic,
-			DECOR)
+		wcyl(
+			c,
+			L,
+			"TeaCup",
+			u,
+			vm + ts.tray / 2 - ts.cup_r - MW,
+			zt + ts.t,
+			zt + ts.t + ts.cup_h,
+			ts.cup_r,
+			P.Ceramic,
+			DECOR
+		)
 	end
-	local la, ld = L.pt(um, vm)                           -- over the counter, out of the low ceiling's walkway
+	local la, ld = L.pt(um, vm) -- over the counter, out of the low ceiling's walkway
 	lantern(c, la, ld, Q.lantern)
 	-- the hanji screen across the shop's depth, an aisle out from the counter
 	local sa = I.a0 + FT + tv + Q.counter_d + Q.aisle
@@ -789,11 +1059,29 @@ local function tea(c)
 	local x1, y1 = c.pt(sa, t1)
 	local axis = x0 == x1 and "y" or "x"
 	if axis == "y" then
-		Fitout.screen(c.m, "Hanji", "y", math.min(y0, y1), math.max(y0, y1), x0, G + c.zf, G + c.zf + S.screen_h,
-			{ kumiko = F.ScreenFrame })
+		Fitout.screen(
+			c.m,
+			"Hanji",
+			"y",
+			math.min(y0, y1),
+			math.max(y0, y1),
+			x0,
+			G + c.zf,
+			G + c.zf + S.screen_h,
+			{ kumiko = F.ScreenFrame }
+		)
 	else
-		Fitout.screen(c.m, "Hanji", "x", math.min(x0, x1), math.max(x0, x1), y0, G + c.zf, G + c.zf + S.screen_h,
-			{ kumiko = F.ScreenFrame })
+		Fitout.screen(
+			c.m,
+			"Hanji",
+			"x",
+			math.min(x0, x1),
+			math.max(x0, x1),
+			y0,
+			G + c.zf,
+			G + c.zf + S.screen_h,
+			{ kumiko = F.ScreenFrame }
+		)
 	end
 	-- low tables (soban) in a row along d beyond the screen, each with two floor cushions on each long side
 	local tb = S.table
@@ -826,20 +1114,68 @@ local function tea(c)
 	local F_ = W.front
 	for _, span in { frontSpans(c) } do
 		local u0, u1 = span[1], span[2]
-		local zs = Fitout.planter(c.m, wrect(c, F_, u0, 0, u1, gd.d), G + c.zf,
-			{ box = P.Walnut, lip = P.Oak, soil = P.Bark }) - G
-		wbox(c, F_, "Moss", u0 + D.PLANTER_WALL, D.PLANTER_WALL, zs, u1 - D.PLANTER_WALL, gd.d - D.PLANTER_WALL,
-			zs + gd.moss, P.Lawn, DECOR)
+		local zs = Fitout.planter(
+			c.m,
+			wrect(c, F_, u0, 0, u1, gd.d),
+			G + c.zf,
+			{ box = P.Walnut, lip = P.Oak, soil = P.Bark }
+		) - G
+		wbox(
+			c,
+			F_,
+			"Moss",
+			u0 + D.PLANTER_WALL,
+			D.PLANTER_WALL,
+			zs,
+			u1 - D.PLANTER_WALL,
+			gd.d - D.PLANTER_WALL,
+			zs + gd.moss,
+			P.Lawn,
+			DECOR
+		)
 		for i, u in spread(u0 + gd.d, u1 - gd.d, gd.plants) do
 			local v = gd.d / 2
 			if i % 2 == 0 then
-				wbox(c, F_, "GardenStone", u - gd.stone, v - gd.stone / 2, zs, u + gd.stone, v + gd.stone / 2,
-					zs + gd.stone, pick(c.rng, { P.Stone, P.BlackStone }), DECOR)
+				wbox(
+					c,
+					F_,
+					"GardenStone",
+					u - gd.stone,
+					v - gd.stone / 2,
+					zs,
+					u + gd.stone,
+					v + gd.stone / 2,
+					zs + gd.stone,
+					pick(c.rng, { P.Stone, P.BlackStone }),
+					DECOR
+				)
 			else
-				wbox(c, F_, "ShrubStem", u - MW / 2, v - MW / 2, zs, u + MW / 2, v + MW / 2, zs + gd.shrub, P.Bark,
-					DECOR)
-				wbox(c, F_, "Shrub", u - gd.leaf, v - gd.leaf, zs + gd.shrub - gd.leaf, u + gd.leaf, v + gd.leaf,
-					zs + gd.shrub + gd.leaf, P.Foliage, DECOR)
+				wbox(
+					c,
+					F_,
+					"ShrubStem",
+					u - MW / 2,
+					v - MW / 2,
+					zs,
+					u + MW / 2,
+					v + MW / 2,
+					zs + gd.shrub,
+					P.Bark,
+					DECOR
+				)
+				wbox(
+					c,
+					F_,
+					"Shrub",
+					u - gd.leaf,
+					v - gd.leaf,
+					zs + gd.shrub - gd.leaf,
+					u + gd.leaf,
+					v + gd.leaf,
+					zs + gd.shrub + gd.leaf,
+					P.Foliage,
+					DECOR
+				)
 			end
 		end
 	end
@@ -851,7 +1187,7 @@ end
 -- ---------------------------------------------------------------- the flower shop
 -- Tiered stands of buckets of blooms on both side walls, a chiller of bloom buckets on the back wall, a work table in
 -- the middle, a counter with a till by the back wall, plants hung from the ceiling.
-local function flower(c)
+local function flower(c: Ctx)
 	local I, S, W = c.I, c.S, c.walls
 	local blooms = {}
 	for _, n in S.blooms do
@@ -861,13 +1197,35 @@ local function flower(c)
 	local bk = S.bucket
 	local function bucket(cc, w, u, v, zb)
 		wcyl(cc, w, "Bucket", u, v, zb, zb + bk.h, bk.r, P.Stainless, DECOR)
-		wbox(cc, w, "Stems", u - bk.stems / 2, v - bk.stems / 2, zb + bk.h, u + bk.stems / 2, v + bk.stems / 2,
-			zb + bk.h + bk.stem_h, P.Greens, DECOR)
+		wbox(
+			cc,
+			w,
+			"Stems",
+			u - bk.stems / 2,
+			v - bk.stems / 2,
+			zb + bk.h,
+			u + bk.stems / 2,
+			v + bk.stems / 2,
+			zb + bk.h + bk.stem_h,
+			P.Greens,
+			DECOR
+		)
 		local colour = pick(cc.rng, blooms)
 		for _, s in { -1, 1 } do
 			local o = s * bk.bloom / 2
-			wbox(cc, w, "Bloom", u + o - bk.bloom / 2, v - o - bk.bloom / 2, zb + bk.h + bk.stem_h,
-				u + o + bk.bloom / 2, v - o + bk.bloom / 2, zb + bk.h + bk.stem_h + bk.bloom, colour, DECOR)
+			wbox(
+				cc,
+				w,
+				"Bloom",
+				u + o - bk.bloom / 2,
+				v - o - bk.bloom / 2,
+				zb + bk.h + bk.stem_h,
+				u + o + bk.bloom / 2,
+				v - o + bk.bloom / 2,
+				zb + bk.h + bk.stem_h + bk.bloom,
+				colour,
+				DECOR
+			)
 		end
 	end
 	-- the tiered stands: on each side wall, S.tiers steps rising toward the wall, each a riser and a tread, buckets on
@@ -885,8 +1243,19 @@ local function flower(c)
 			end
 		end
 		-- a brass kick plate along the lowest step's front
-		wbox(c, w, "StandKick", u0, ts.tiers * ts.tread, c.zf, u1, ts.tiers * ts.tread + D.BRASS_LINE_D,
-			c.zf + D.KICK_H, P.Brass, DECOR)
+		wbox(
+			c,
+			w,
+			"StandKick",
+			u0,
+			ts.tiers * ts.tread,
+			c.zf,
+			u1,
+			ts.tiers * ts.tread + D.BRASS_LINE_D,
+			c.zf + D.KICK_H,
+			P.Brass,
+			DECOR
+		)
 	end
 	-- the chiller on the back wall, half an aisle left of the counter (an aisle from the left wall's stand)
 	local B = W.back
@@ -898,8 +1267,19 @@ local function flower(c)
 		local r = math.min(u1 - u0, v1 - v0) / 2 - MW
 		local u, v = (u0 + u1) / 2, (v0 + v1) / 2
 		wcyl(cc, w, "Bucket", u, v, zb, zb + (zt - zb) * Q.fill / 2, r, P.Stainless, DECOR)
-		wbox(cc, w, "Bloom", u - r, v - r, zb + (zt - zb) * Q.fill / 2, u + r, v + r, zb + (zt - zb) * Q.fill,
-			pick(cc.rng, blooms), DECOR)
+		wbox(
+			cc,
+			w,
+			"Bloom",
+			u - r,
+			v - r,
+			zb + (zt - zb) * Q.fill / 2,
+			u + r,
+			v + r,
+			zb + (zt - zb) * Q.fill,
+			pick(cc.rng, blooms),
+			DECOR
+		)
 	end)
 	-- the counter with its till right of the chiller, the staff's strip against the back wall
 	local k0, k1 = k.u0, k.u1
@@ -908,8 +1288,18 @@ local function flower(c)
 	local tl = S.till
 	local km = (k0 + k1) / 2
 	wbox(c, B, "Till", km - tl.w / 2, k.v0 + MW, zt, km + tl.w / 2, k.v0 + MW + tl.d, zt + tl.base, P.Hood)
-	wbox(c, B, "TillScreen", km - tl.w / 2, k.v0 + MW, zt + tl.base, km + tl.w / 2, k.v0 + MW + MW,
-		zt + tl.base + tl.screen, P.Hood)
+	wbox(
+		c,
+		B,
+		"TillScreen",
+		km - tl.w / 2,
+		k.v0 + MW,
+		zt + tl.base,
+		km + tl.w / 2,
+		k.v0 + MW + MW,
+		zt + tl.base + tl.screen,
+		P.Hood
+	)
 	-- the work table in the middle: a top on four legs, a shelf under it, a paper roll, scissors and a bouquet in hand
 	local wt = S.table
 	local am, dm = (I.a0 + I.a1) / 2, (I.d0 + Q.aisle + I.d1 - FT - ch.d - Q.aisle) / 2
@@ -918,8 +1308,17 @@ local function flower(c)
 	for _, sa in { -1, 1 } do
 		for _, sd in { -1, 1 } do
 			local a, d = am + sa * (wt.w / 2 - wt.leg), dm + sd * (wt.d / 2 - wt.leg)
-			box(c, "WorkLeg", a - wt.leg / 2, d - wt.leg / 2, c.zf, a + wt.leg / 2, d + wt.leg / 2, ztop - D.TOP_T,
-				wood)
+			box(
+				c,
+				"WorkLeg",
+				a - wt.leg / 2,
+				d - wt.leg / 2,
+				c.zf,
+				a + wt.leg / 2,
+				d + wt.leg / 2,
+				ztop - D.TOP_T,
+				wood
+			)
 		end
 	end
 	-- the shelf's edges COPLANAR_SET inside the legs' outer faces, so no face is shared
@@ -932,8 +1331,18 @@ local function flower(c)
 	Props.scissors(c.m, xs, ys, G + ztop, heading(c, "+a"))
 	for i, a in spread(am - wt.w / 2 + wt.leg, am, S.bouquet) do
 		box(c, "BouquetStem", a - MW / 2, dm - wt.d / 4, ztop, a + MW / 2, dm + wt.d / 4, ztop + MW, P.Greens, DECOR)
-		box(c, "Bloom", a - bk.bloom / 2, dm + wt.d / 4, ztop, a + bk.bloom / 2, dm + wt.d / 4 + bk.bloom,
-			ztop + bk.bloom, blooms[(i - 1) % #blooms + 1], DECOR)
+		box(
+			c,
+			"Bloom",
+			a - bk.bloom / 2,
+			dm + wt.d / 4,
+			ztop,
+			a + bk.bloom / 2,
+			dm + wt.d / 4 + bk.bloom,
+			ztop + bk.bloom,
+			blooms[(i - 1) % #blooms + 1],
+			DECOR
+		)
 	end
 	-- plants hung from the ceiling over the aisles: a rod, a pot and trailing foliage
 	local hp = S.hanging
@@ -943,10 +1352,30 @@ local function flower(c)
 		rod(c, a, d, zp)
 		local x, y = c.pt(a, d)
 		Kit.cylinder(c.m, "HangingPot", x, y, G + zp - hp.pot, G + zp, hp.pot / 2, P.Ceramic, DECOR)
-		box(c, "Trailing", a - hp.pot / 2, d - hp.pot / 2, zp - hp.pot - hp.trail, a + hp.pot / 2, d + hp.pot / 2,
-			zp - hp.pot, P.Foliage, DECOR)
-		box(c, "Trailing", a - hp.pot / 2 - MW, d - MW, zp - hp.pot - hp.trail / 2, a - hp.pot / 2, d + MW, zp,
-			P.Foliage, DECOR)
+		box(
+			c,
+			"Trailing",
+			a - hp.pot / 2,
+			d - hp.pot / 2,
+			zp - hp.pot - hp.trail,
+			a + hp.pot / 2,
+			d + hp.pot / 2,
+			zp - hp.pot,
+			P.Foliage,
+			DECOR
+		)
+		box(
+			c,
+			"Trailing",
+			a - hp.pot / 2 - MW,
+			d - MW,
+			zp - hp.pot - hp.trail / 2,
+			a - hp.pot / 2,
+			d + MW,
+			zp,
+			P.Foliage,
+			DECOR
+		)
 	end
 	downlights(c, Q.down, dm)
 end
@@ -955,13 +1384,13 @@ end
 -- Tall walnut shelves of book spines on the back and left walls (Fitout.wallShelves) with a rolling ladder on the
 -- back run; a reading nook with a wing armchair, a side table and a lantern in the front right corner; a counter
 -- with its till on the right wall; a display table of books laid flat in the middle.
-local function books(c)
+local function books(c: Ctx)
 	local I, S, W = c.I, c.S, c.walls
 	local frame_ = { frame = fin(S.shelves), board = fin(S.shelves) }
 	local tones = F.Books
 	local bk = S.books
 	-- spines on one shelf level of a Fitout.wallShelves run: varied widths, heights and tones, from alternate ends
-	local function spines(axis, c0, out, lv)
+	local function spines(axis: string, c0: number, out: number, lv: Spec)
 		local b, i = lv.b0 + MW, 0
 		local zmax = math.min(bk.h[2], D.WALL_SHELF_STEP - ST - MW)
 		while true do
@@ -983,7 +1412,7 @@ local function books(c)
 	end
 	-- a shelf run on wall w from u0 to u1 (its plan axis, wall plane and the direction into the room from w); ladder:
 	-- {u0, u1} along w for a rolling ladder's rail on its front
-	local function run(w, u0, u1, ladder)
+	local function run(w: Wall, u0: number, u1: number, ladder: { number }?)
 		local xa, ya = wxy(c, w, u0, 0)
 		local xb, yb = wxy(c, w, u1, 0)
 		local xi, yi = wxy(c, w, u0, 1)
@@ -1004,8 +1433,18 @@ local function books(c)
 			local pa, pb = { wxy(c, w, ladder[1], S.shelf_d) }, { wxy(c, w, ladder[2], S.shelf_d) }
 			local k = axis == "x" and 1 or 2
 			local r0, r1 = math.min(pa[k], pb[k]), math.max(pa[k], pb[k])
-			Fitout.ladder(c.m, axis, r0, r1, (r0 + r1) / 2, c0 + out * S.shelf_d, out, G + c.zf, G + c.zf + S.shelf_h,
-				{ frame = frame_.frame, trim = P.Brass })
+			Fitout.ladder(
+				c.m,
+				axis,
+				r0,
+				r1,
+				(r0 + r1) / 2,
+				c0 + out * S.shelf_d,
+				out,
+				G + c.zf,
+				G + c.zf + S.shelf_h,
+				{ frame = frame_.frame, trim = P.Brass }
+			)
 		end
 	end
 	-- the back run's ladder rail stops a bracket clear of the left run's front (its brackets' tops would share the
@@ -1022,25 +1461,63 @@ local function books(c)
 	local tl = S.till
 	local um = (t0 + t1) / 2
 	wbox(c, R, "Till", um - tl.w / 2, k.v0 + MW, zt, um + tl.w / 2, k.v0 + MW + tl.d, zt + tl.base, P.Hood)
-	wbox(c, R, "TillScreen", um - tl.w / 2, k.v0 + MW, zt + tl.base, um + tl.w / 2, k.v0 + MW + MW,
-		zt + tl.base + tl.screen, P.Hood)
+	wbox(
+		c,
+		R,
+		"TillScreen",
+		um - tl.w / 2,
+		k.v0 + MW,
+		zt + tl.base,
+		um + tl.w / 2,
+		k.v0 + MW + MW,
+		zt + tl.base + tl.screen,
+		P.Hood
+	)
 	-- the display table: a top on a plinth with stacks of books laid flat on it
 	local dt = S.display
 	local am = (I.a0 + FT + S.shelf_d + Q.aisle + I.a1 - FT - k.v1 - Q.aisle) / 2
 	local dm = (I.d0 + Q.aisle + I.d1 - FT - S.shelf_d - Q.aisle) / 2
 	local ztop = c.zf + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T
-	box(c, "DisplayTop", am - dt.w / 2, dm - dt.d / 2, ztop - Plan.TABLE_TOP_T, am + dt.w / 2, dm + dt.d / 2, ztop,
-		fin(S.shelves))
-	box(c, "DisplayPlinth", am - dt.w / 2 + dt.inset, dm - dt.d / 2 + dt.inset, c.zf, am + dt.w / 2 - dt.inset,
-		dm + dt.d / 2 - dt.inset, ztop - Plan.TABLE_TOP_T, fin(S.shelves))
+	box(
+		c,
+		"DisplayTop",
+		am - dt.w / 2,
+		dm - dt.d / 2,
+		ztop - Plan.TABLE_TOP_T,
+		am + dt.w / 2,
+		dm + dt.d / 2,
+		ztop,
+		fin(S.shelves)
+	)
+	box(
+		c,
+		"DisplayPlinth",
+		am - dt.w / 2 + dt.inset,
+		dm - dt.d / 2 + dt.inset,
+		c.zf,
+		am + dt.w / 2 - dt.inset,
+		dm + dt.d / 2 - dt.inset,
+		ztop - Plan.TABLE_TOP_T,
+		fin(S.shelves)
+	)
 	local cols = math.max(1, math.floor(dt.w / dt.pitch))
 	for _, a in spread(am - dt.w / 2, am + dt.w / 2, cols) do
 		for _, d in spread(dm - dt.d / 2, dm + dt.d / 2, 2) do
 			local z = ztop
 			for _ = 1, dt.stack do
 				local t = c.rng:NextNumber(dt.t[1], dt.t[2])
-				box(c, "FlatBook", a - dt.book[1] / 2, d - dt.book[2] / 2, z, a + dt.book[1] / 2, d + dt.book[2] / 2,
-					z + t, tones[c.rng:NextInteger(1, #tones)], DECOR)
+				box(
+					c,
+					"FlatBook",
+					a - dt.book[1] / 2,
+					d - dt.book[2] / 2,
+					z,
+					a + dt.book[1] / 2,
+					d + dt.book[2] / 2,
+					z + t,
+					tones[c.rng:NextInteger(1, #tones)],
+					DECOR
+				)
 				z += t
 			end
 		end
@@ -1056,16 +1533,31 @@ local function books(c)
 	local xb, yb = c.pt(rect[3], rect[4])
 	local chair = Instance.new("Model")
 	chair.Name = "ReadingChair"
-	Fitout.loungeChair(chair, { math.min(xa, xb), math.min(ya, yb), math.max(xa, xb), math.max(ya, yb) },
-		compass(c, "-d"), G + c.zf, G + c.zf + Plan.SEAT_Z, G + c.zf + D.NOOK_WING_H,
+	Fitout.loungeChair(
+		chair,
+		{ math.min(xa, xb), math.min(ya, yb), math.max(xa, xb), math.max(ya, yb) },
+		compass(c, "-d"),
+		G + c.zf,
+		G + c.zf + Plan.SEAT_Z,
+		G + c.zf + D.NOOK_WING_H,
 		{ frame = F.LowerSeat, seat = F.NookLeather, piping = F.HwaPiping, trim = F.HwaTrim, throw = F.HwaThrow },
-		{ shape = "wing", seatD = D.CLUB_SEAT_D, throw = true })
+		{ shape = "wing", seatD = D.CLUB_SEAT_D, throw = true }
+	)
 	chair.Parent = c.m
 	local sa = na0 - nk.table - MW
 	local zs = c.zf + D.SIDEBOARD_H
 	box(c, "SideTable", sa, nd0, zs - ST, sa + nk.table, nd0 + nk.table, zs, P.Walnut)
-	box(c, "SideTableLeg", sa + nk.table / 2 - MW, nd0 + nk.table / 2 - MW, c.zf, sa + nk.table / 2 + MW,
-		nd0 + nk.table / 2 + MW, zs - ST, P.Walnut)
+	box(
+		c,
+		"SideTableLeg",
+		sa + nk.table / 2 - MW,
+		nd0 + nk.table / 2 - MW,
+		c.zf,
+		sa + nk.table / 2 + MW,
+		nd0 + nk.table / 2 + MW,
+		zs - ST,
+		P.Walnut
+	)
 	box(c, "SideTableBase", sa, nd0, c.zf, sa + nk.table, nd0 + nk.table, c.zf + ST, P.Walnut)
 	lantern(c, sa + nk.table / 2, nd0 + nk.table / 2, Q.lantern)
 	downlights(c, Q.down, dm)
@@ -1075,7 +1567,7 @@ end
 -- A glass display counter across the shop (devices on two levels inside, a glow strip under its top), the staff's
 -- strip behind it and a workbench on the back wall (a mat, tools, an opened phone, parts bins on a shelf, a bench
 -- lamp, a stool); a wall of phone cases on the right wall; two waiting stools by the left wall.
-local function phone(c)
+local function phone(c: Ctx)
 	local I, S, W = c.I, c.S, c.walls
 	local B = W.back
 	local ink = P.Hood
@@ -1085,31 +1577,107 @@ local function phone(c)
 	counter(c, B, "Workbench", b0, b1, 0, Q.counter_d, Plan.COUNTER_Z, fin(S.counter))
 	local zt = c.zf + Plan.COUNTER_Z
 	local bm = (b0 + b1) / 2
-	wbox(c, B, "WorkMat", bm - wb.mat[1] / 2, Q.counter_d - wb.mat[2] - MW, zt, bm + wb.mat[1] / 2, Q.counter_d - MW,
-		zt + DT, P.Charcoal, DECOR)
-	wbox(c, B, "OpenPhone", bm - wb.phone[1] / 2, Q.counter_d - wb.mat[2] / 2 - wb.phone[2] / 2, zt + DT,
-		bm + wb.phone[1] / 2, Q.counter_d - wb.mat[2] / 2 + wb.phone[2] / 2, zt + DT + wb.phone[3], P.Fin, DECOR)
-	local sx = bm + wb.phone[1] / 2 + MW                  -- its screen, lifted off, beside it
-	wbox(c, B, "PhoneScreen", sx, Q.counter_d - wb.mat[2] / 2 - wb.phone[2] / 2, zt + DT, sx + wb.phone[1],
-		Q.counter_d - wb.mat[2] / 2 + wb.phone[2] / 2, zt + DT + wb.phone[3] / 2, ink, DECOR)
+	wbox(
+		c,
+		B,
+		"WorkMat",
+		bm - wb.mat[1] / 2,
+		Q.counter_d - wb.mat[2] - MW,
+		zt,
+		bm + wb.mat[1] / 2,
+		Q.counter_d - MW,
+		zt + DT,
+		P.Charcoal,
+		DECOR
+	)
+	wbox(
+		c,
+		B,
+		"OpenPhone",
+		bm - wb.phone[1] / 2,
+		Q.counter_d - wb.mat[2] / 2 - wb.phone[2] / 2,
+		zt + DT,
+		bm + wb.phone[1] / 2,
+		Q.counter_d - wb.mat[2] / 2 + wb.phone[2] / 2,
+		zt + DT + wb.phone[3],
+		P.Fin,
+		DECOR
+	)
+	local sx = bm + wb.phone[1] / 2 + MW -- its screen, lifted off, beside it
+	wbox(
+		c,
+		B,
+		"PhoneScreen",
+		sx,
+		Q.counter_d - wb.mat[2] / 2 - wb.phone[2] / 2,
+		zt + DT,
+		sx + wb.phone[1],
+		Q.counter_d - wb.mat[2] / 2 + wb.phone[2] / 2,
+		zt + DT + wb.phone[3] / 2,
+		ink,
+		DECOR
+	)
 	for i, u in spread(bm - wb.mat[1] / 2, bm - wb.phone[1], wb.tools) do
-		wbox(c, B, i % 2 == 0 and "Tweezers" or "Screwdriver", u - MW / 4, Q.counter_d - wb.mat[2] + MW, zt + DT,
-			u + MW / 4, Q.counter_d - wb.mat[2] + MW + wb.tool, zt + DT + MW / 2, i % 2 == 0 and P.Stainless or P.Brass,
-			DECOR)
+		wbox(
+			c,
+			B,
+			i % 2 == 0 and "Tweezers" or "Screwdriver",
+			u - MW / 4,
+			Q.counter_d - wb.mat[2] + MW,
+			zt + DT,
+			u + MW / 4,
+			Q.counter_d - wb.mat[2] + MW + wb.tool,
+			zt + DT + MW / 2,
+			i % 2 == 0 and P.Stainless or P.Brass,
+			DECOR
+		)
 	end
 	for _, u in spread(b0, bm - wb.mat[1] / 2, wb.trays) do
-		wbox(c, B, "PartsTray", u - wb.tray / 2, MW, zt, u + wb.tray / 2, MW + wb.tray, zt + wb.tray / 2, P.Charcoal,
-			DECOR)
+		wbox(
+			c,
+			B,
+			"PartsTray",
+			u - wb.tray / 2,
+			MW,
+			zt,
+			u + wb.tray / 2,
+			MW + wb.tray,
+			zt + wb.tray / 2,
+			P.Charcoal,
+			DECOR
+		)
 	end
 	-- the bench lamp: a base, an upright, an arm over the mat and its head with the ShopTask light
 	local lp = S.lamp
 	local lu = bm + wb.mat[1] / 2 + lp.base
 	wcyl(c, B, "LampBase", lu, lp.base, zt, zt + ST, lp.base, P.Hood, DECOR)
-	wbox(c, B, "LampPost", lu - MW / 2, lp.base - MW / 2, zt + ST, lu + MW / 2, lp.base + MW / 2, zt + lp.h, P.Hood,
-		DECOR)
+	wbox(
+		c,
+		B,
+		"LampPost",
+		lu - MW / 2,
+		lp.base - MW / 2,
+		zt + ST,
+		lu + MW / 2,
+		lp.base + MW / 2,
+		zt + lp.h,
+		P.Hood,
+		DECOR
+	)
 	wbox(c, B, "LampArm", bm, lp.base - MW / 2, zt + lp.h - MW, lu + MW / 2, lp.base + MW / 2, zt + lp.h, P.Hood, DECOR)
-	local head = wbox(c, B, "LampHead", bm - lp.head / 2, lp.base - lp.head / 2, zt + lp.h - MW - lp.head / 2,
-		bm + lp.head / 2, lp.base + lp.head / 2, zt + lp.h - MW, P.Hood, DECOR)
+	local head = wbox(
+		c,
+		B,
+		"LampHead",
+		bm - lp.head / 2,
+		lp.base - lp.head / 2,
+		zt + lp.h - MW - lp.head / 2,
+		bm + lp.head / 2,
+		lp.base + lp.head / 2,
+		zt + lp.h - MW,
+		P.Hood,
+		DECOR
+	)
 	Kit.light(head, "ShopTask")
 	Kit.dayNight(head, ALL_DAY)
 	-- the parts bins over the bench: a shelf of small drawers
@@ -1120,8 +1688,19 @@ local function phone(c)
 		local z = zb + row * pb.h
 		for _, u in spread(b0, b1, pb.cols) do
 			local w = (b1 - b0) / pb.cols
-			wbox(c, B, "Bin", u - w / 2 + MW / 2, 0, z, u + w / 2 - MW / 2, pb.d, z + pb.h - MW / 2,
-				pick(c.rng, fins(pb.finishes)), DECOR)
+			wbox(
+				c,
+				B,
+				"Bin",
+				u - w / 2 + MW / 2,
+				0,
+				z,
+				u + w / 2 - MW / 2,
+				pb.d,
+				z + pb.h - MW / 2,
+				pick(c.rng, fins(pb.finishes)),
+				DECOR
+			)
 		end
 	end
 	stool(c, B, bm, Q.counter_d + Plan.BAR_STOOL_SET, "+d")
@@ -1139,18 +1718,42 @@ local function phone(c)
 	wbox(c, B, "CaseEnd", c1 - GT, v0 + GT, c.zf + gc.base, c1, v1 - GT, zc - GT, P.Glass)
 	local zs = c.zf + (gc.base + gc.h) / 2
 	wbox(c, B, "CaseShelf", c0 + GT, v0 + GT, zs - GT, c1 - GT, v1 - GT, zs, P.Glass)
-	Kit.dayNight(wbox(c, B, "CaseGlow", c0 + GT, v0 + GT, zc - GT - DT, c1 - GT, v0 + GT + D.GLOW_W, zc - GT, P.Glow,
-		GLOW), ALL_DAY)
+	Kit.dayNight(
+		wbox(c, B, "CaseGlow", c0 + GT, v0 + GT, zc - GT - DT, c1 - GT, v0 + GT + D.GLOW_W, zc - GT, P.Glow, GLOW),
+		ALL_DAY
+	)
 	-- devices on both levels: a phone lying on a small stand, its screen up
 	local dv = S.device
 	local n = math.max(1, math.floor((c1 - c0) / dv.pitch))
 	for _, z in { c.zf + gc.base, zs } do
 		for _, u in spread(c0, c1, n) do
 			for _, vm in spread(v0, v1, dv.rows) do
-				wbox(c, B, "DeviceStand", u - dv.w / 2, vm - dv.l / 2, z, u + dv.w / 2, vm + dv.l / 2, z + dv.stand,
-					P.Stainless, DECOR)
-				wbox(c, B, "Device", u - dv.w / 2 + MW / 2, vm - dv.l / 2 + MW / 2, z + dv.stand, u + dv.w / 2 - MW / 2,
-					vm + dv.l / 2 - MW / 2, z + dv.stand + dv.t, pick(c.rng, fins(dv.finishes)), DECOR)
+				wbox(
+					c,
+					B,
+					"DeviceStand",
+					u - dv.w / 2,
+					vm - dv.l / 2,
+					z,
+					u + dv.w / 2,
+					vm + dv.l / 2,
+					z + dv.stand,
+					P.Stainless,
+					DECOR
+				)
+				wbox(
+					c,
+					B,
+					"Device",
+					u - dv.w / 2 + MW / 2,
+					vm - dv.l / 2 + MW / 2,
+					z + dv.stand,
+					u + dv.w / 2 - MW / 2,
+					vm + dv.l / 2 - MW / 2,
+					z + dv.stand + dv.t,
+					pick(c.rng, fins(dv.finishes)),
+					DECOR
+				)
 			end
 		end
 	end
@@ -1164,8 +1767,19 @@ local function phone(c)
 	for row = 0, rows - 1 do
 		local z = c.zf + cs.z0 + row * cs.row + (cs.row - cs.h) / 2
 		for _, u in spread(u0, u1, cols) do
-			wbox(c, R, "PhoneCase", u - cs.w / 2, cs.board, z, u + cs.w / 2, cs.board + cs.t, z + cs.h,
-				pick(c.rng, fins(cs.finishes)), DECOR)
+			wbox(
+				c,
+				R,
+				"PhoneCase",
+				u - cs.w / 2,
+				cs.board,
+				z,
+				u + cs.w / 2,
+				cs.board + cs.t,
+				z + cs.h,
+				pick(c.rng, fins(cs.finishes)),
+				DECOR
+			)
 		end
 	end
 	-- two waiting stools by the left wall
@@ -1198,7 +1812,7 @@ local FW = D.FRAME_W -- the cases' brass frame members: a picture frame's, fine 
 -- heading `toward` (Props' heading: the viewer's side), indexed 1 .. n
 -- from the highest level down and, on a level, left to right as the viewer facing the case sees them (the order
 -- Displays fills them in)
-local function anchors(slot, places, toward)
+local function anchors(slot: string, places: { { any } }, toward: number)
 	local rx, ry = math.cos(math.rad(toward + 90)), math.sin(math.rad(toward + 90)) -- the viewer's right, in plan
 	table.sort(places, function(p, q)
 		if math.abs(p[4] - q[4]) > D.COPLANAR_SET then
@@ -1222,7 +1836,7 @@ local function anchors(slot, places, toward)
 end
 
 -- the prompt that opens SHOP at `slot`, on part
-local function shopPrompt(part, slot)
+local function shopPrompt(part: BasePart, slot: string)
 	local pr = Instance.new("ProximityPrompt")
 	pr.Name = "ShopPrompt"
 	pr.ActionText = DISPLAY.PromptText
@@ -1237,7 +1851,7 @@ end
 
 -- n items split over levels as evenly as they go, the extra ones on the highest levels (eye level): the count on
 -- each level from the top
-local function perLevel(n, levels)
+local function perLevel(n: number, levels: number)
 	local out = {}
 	for k = 1, levels do
 		out[k] = n // levels + (k <= n % levels and 1 or 0)
@@ -1248,7 +1862,19 @@ end
 -- A brass frame on a rect from z0 to z1: rails w square round its foot and its head from shared corner points (the
 -- rails along a run the full length; those along d butt between them), and with `posts` a post at each corner between
 -- the rings
-local function frameBox(c, name, a0, d0, a1, d1, z0, z1, f, posts, w)
+local function frameBox(
+	c: Ctx,
+	name: string,
+	a0: number,
+	d0: number,
+	a1: number,
+	d1: number,
+	z0: number,
+	z1: number,
+	f: Finish,
+	posts: boolean?,
+	w: number
+)
 	for _, z in { z0, z1 - w } do
 		box(c, name .. "Rail", a0, d0, z, a1, d0 + w, z + w, f)
 		box(c, name .. "Rail", a0, d1 - w, z, a1, d1, z + w, f)
@@ -1265,7 +1891,7 @@ local function frameBox(c, name, a0, d0, a1, d1, z0, z1, f, posts, w)
 end
 
 -- the plan rect of frame rect a0, d0, a1, d1
-local function planRect(c, a0, d0, a1, d1)
+local function planRect(c: Ctx, a0: number, d0: number, a1: number, d1: number)
 	local xa, ya = c.pt(a0, d0)
 	local xb, yb = c.pt(a1, d1)
 	return { math.min(xa, xb), math.min(ya, yb), math.max(xa, xb), math.max(ya, yb) }
@@ -1273,7 +1899,7 @@ end
 
 -- n items in a grid on a pad w across (the viewer's left to right) and d deep: the columns and rows that give each cell
 -- the most room (its smaller side the largest), filled a row at a time; returns cols, rows
-local function flairGrid(n, w, d)
+local function flairGrid(n: number, w: number, d: number)
 	local best, bc = -1, 1
 	for cols = 1, n do
 		local side = math.min(w / cols, d / math.ceil(n / cols))
@@ -1287,11 +1913,20 @@ end
 -- An item's riser on a level's top at z: a black-glass block under a top plate BRASS_LINE_D thick in riser.top (the
 -- ground the item stands on), its share of the place's width and depth, centred on (a, d); returns the plate (the
 -- anchor's part) and its top
-local function riser(c, a, d, ra, rd, z, f)
+local function riser(c: Ctx, a: number, d: number, ra: number, rd: number, z: number, f: Finish)
 	local rs = c.S.riser
 	local block = box(c, SPARE.Riser, a - ra / 2, d - rd / 2, z, a + ra / 2, d + rd / 2, z + rs.h - D.BRASS_LINE_D, f)
-	local top = box(c, SPARE.Top, a - ra / 2, d - rd / 2, z + rs.h - D.BRASS_LINE_D, a + ra / 2, d + rd / 2, z + rs.h,
-		fin(rs.top))
+	local top = box(
+		c,
+		SPARE.Top,
+		a - ra / 2,
+		d - rd / 2,
+		z + rs.h - D.BRASS_LINE_D,
+		a + ra / 2,
+		d + rd / 2,
+		z + rs.h,
+		fin(rs.top)
+	)
 	local link = Instance.new("ObjectValue")
 	link.Name = SPARE.Link
 	link.Value = block
@@ -1301,7 +1936,7 @@ end
 
 -- A slot's case layout: its items a level (per) and its levels' height (level), case.slot_layout's for the slot or
 -- the case's own; and the levels its `items` take
-local function caseLayout(cs, slot, items)
+local function caseLayout(cs: Spec, slot: string, items: number)
 	local own = cs.slot_layout and cs.slot_layout[slot]
 	local per, level = own and own.per_shelf or cs.per_shelf, own and own.level or cs.level
 	return per, level, math.max(1, math.ceil(items / per))
@@ -1313,7 +1948,7 @@ end
 -- (BoutiqueCaseDown); levels apart by the slot's layout (caseLayout: the plinth's top and black-glass shelves, a glow
 -- strip under each shelf's front edge), up to its per items a level, each on a riser with its anchor; and its prompt.
 -- Returns its wall extent { u0, u1, top } along the wall it stands on.
-local function vitrine(c, r, open, slot, items, zMid)
+local function vitrine(c: Ctx, r: Rect, open: string, slot: string, items: number, zMid: number)
 	local S = c.S
 	local cs = S.case
 	local a0, d0, a1, d1 = r[1], r[2], r[3], r[4]
@@ -1324,8 +1959,12 @@ local function vitrine(c, r, open, slot, items, zMid)
 	local brass, body, glass = fin(S.trim), fin(S.counter), fin(cs.glass)
 	-- the plinth: its body set back over a kick on the open side
 	-- the kick's rect: the plinth's, its open side moved KICK_D in
-	local kick = { ["+a"] = { 0, 0, D.KICK_D, 0 }, ["-a"] = { -D.KICK_D, 0, 0, 0 }, ["+d"] = { 0, 0, 0, D.KICK_D },
-		["-d"] = { 0, -D.KICK_D, 0, 0 } }
+	local kick = {
+		["+a"] = { 0, 0, D.KICK_D, 0 },
+		["-a"] = { -D.KICK_D, 0, 0, 0 },
+		["+d"] = { 0, 0, 0, D.KICK_D },
+		["-d"] = { 0, -D.KICK_D, 0, 0 },
+	}
 	local o = kick[open]
 	box(c, "VitrineKick", a0 - o[1], d0 - o[2], c.zf, a1 - o[3], d1 - o[4], c.zf + D.KICK_H, P.Hood)
 	box(c, "VitrinePlinth", a0, d0, c.zf + D.KICK_H, a1, d1, zp, body)
@@ -1335,8 +1974,10 @@ local function vitrine(c, r, open, slot, items, zMid)
 	-- the frame's outer band, butting the posts
 	local alongA = open == "+d" or open == "-d"
 	local band = {
-		["+a"] = { a1 - FW, d0 + FW, a1, d1 - FW }, ["-a"] = { a0, d0 + FW, a0 + FW, d1 - FW },
-		["+d"] = { a0 + FW, d1 - FW, a1 - FW, d1 }, ["-d"] = { a0 + FW, d0, a1 - FW, d0 + FW },
+		["+a"] = { a1 - FW, d0 + FW, a1, d1 - FW },
+		["-a"] = { a0, d0 + FW, a0 + FW, d1 - FW },
+		["+d"] = { a0 + FW, d1 - FW, a1 - FW, d1 },
+		["-d"] = { a0 + FW, d0, a1 - FW, d0 + FW },
 	}
 	local q = band[open]
 	box(c, "VitrineGlass", q[1], q[2], zp + FW, q[3], q[4], zt - FW, glass)
@@ -1349,7 +1990,8 @@ local function vitrine(c, r, open, slot, items, zMid)
 	-- the inside: within the glass front and ends and the back; (u along the case, v from its back to its front)
 	local ia0, id0, ia1, id1 = a0 + FW, d0 + FW, a1 - FW, d1 - FW
 	-- a box inside the case at u0..u1 along it, v0..v1 from its back toward its front
-	local vb, vs = ({ ["+a"] = ia0, ["-a"] = ia1, ["+d"] = id0, ["-d"] = id1 })[open], (open:sub(1, 1) == "+" and 1 or -1)
+	local vb, vs =
+		({ ["+a"] = ia0, ["-a"] = ia1, ["+d"] = id0, ["-d"] = id1 })[open], (open:sub(1, 1) == "+" and 1 or -1)
 	local function cbox(name, u0, u1, v0, v1, z0, z1, f, opts)
 		local w0, w1 = vb + vs * v0, vb + vs * v1
 		if alongA then
@@ -1373,8 +2015,10 @@ local function vitrine(c, r, open, slot, items, zMid)
 		if k < levels then
 			cbox("VitrineShelf", ul0, ul1, 0, depth, zl - ST, zl, body)
 			-- a lit strip under the shelf's front edge, a frame member wide, washing the level below
-			Kit.dayNight(cbox("ShelfGlow", ul0, ul1, depth - FW, depth, zl - ST - DT, zl - ST, fin(cs.light), GLOW),
-				ALL_DAY)
+			Kit.dayNight(
+				cbox("ShelfGlow", ul0, ul1, depth - FW, depth, zl - ST - DT, zl - ST, fin(cs.light), GLOW),
+				ALL_DAY
+			)
 		end
 		local zHead = zl + level - (k == 1 and 0 or ST + DT)
 		local n = counts[k]
@@ -1403,7 +2047,7 @@ end
 -- The wall's brass reveals (S.panel): strips BRASS_LINE_D square proud of the lining at joints about panel.pitch apart
 -- along wall w, from the skirting's top to the ceiling, each broken where a thing on the wall covers it (blocks: { u0,
 -- u1, z0, z1 } in w's frame, z above the street), so a strip ends on a fitting's top or foot
-local function reveals(c, w, blocks, brass)
+local function reveals(c: Ctx, w: Wall, blocks: { Spec }, brass: Finish)
 	local S, t = c.S, D.BRASS_LINE_D
 	local n = math.max(1, math.round((w.u1 - w.u0) / S.panel.pitch))
 	for k = 1, n - 1 do
@@ -1432,11 +2076,11 @@ local function reveals(c, w, blocks, brass)
 	end
 end
 
-local function boutique(c)
+local function boutique(c: Ctx)
 	local S = c.S
 	local brass, body = fin(S.trim), fin(S.counter)
 	local fits = DP.BOUTIQUE.fittings
-	local blocks = { left = {}, right = {}, back = {} }
+	local blocks: { [string]: { Spec } } = { left = {}, right = {}, back = {} }
 	-- the wall vitrines, every case centred on the tallest's middle
 	local cs = S.case
 	local most = 0 -- the tallest case's levels' height
@@ -1480,9 +2124,17 @@ local function boutique(c)
 		if f.name == "flair" then
 			local r = f.frame
 			local ga0, ga1, gd0, gd1 = r[1] + tb.inset, r[3] - tb.inset, d0 + tb.inset, d1 - tb.inset
-			Kit.trimRect(c.m, SPARE.Rim, planRect(c, ga0, gd0, ga1, gd1), G + ztop, G + ztop + tb.tray + edge, edge, brass)
-			local pad = box(c, SPARE.Pad, ga0 + edge, gd0 + edge, ztop, ga1 - edge, gd1 - edge, ztop + tb.tray,
-				fin(tb.pad))
+			Kit.trimRect(
+				c.m,
+				SPARE.Rim,
+				planRect(c, ga0, gd0, ga1, gd1),
+				G + ztop,
+				G + ztop + tb.tray + edge,
+				edge,
+				brass
+			)
+			local pad =
+				box(c, SPARE.Pad, ga0 + edge, gd0 + edge, ztop, ga1 - edge, gd1 - edge, ztop + tb.tray, fin(tb.pad))
 			local pa0, pa1, pd0, pd1 = ga0 + edge, ga1 - edge, gd0 + edge, gd1 - edge
 			local cols, rows = flairGrid(f.items, pa1 - pa0, pd1 - pd0)
 			local rowD = (pd1 - pd0) / rows
@@ -1530,15 +2182,31 @@ local function boutique(c)
 	wbox(c, L, "CounterLine", k.u0, k.v1, zt - D.TOP_T - MW, k.u1, k.v1 + D.RECESS, zt - D.TOP_T, brass, DECOR)
 	local tl, km = S.till, (k.u0 + k.u1) / 2
 	wbox(c, L, "Till", km - tl.w / 2, k.v0 + MW, zt, km + tl.w / 2, k.v0 + MW + tl.d, zt + tl.base, P.Hood)
-	wbox(c, L, "TillScreen", km - tl.w / 2, k.v0 + MW, zt + tl.base, km + tl.w / 2, k.v0 + MW + MW,
-		zt + tl.base + tl.screen, P.Hood)
+	wbox(
+		c,
+		L,
+		"TillScreen",
+		km - tl.w / 2,
+		k.v0 + MW,
+		zt + tl.base,
+		km + tl.w / 2,
+		k.v0 + MW + MW,
+		zt + tl.base + tl.screen,
+		P.Hood
+	)
 	-- the wordmark on the back wall over the middle back vitrine: a brass plate lettered in dark stone
 	local sg, sr = S.sign, DP.BOUTIQUE.sign
 	local B = c.walls.back
 	local zs0, zs1 = c.zf + sg.z - sg.h / 2, c.zf + sg.z + sg.h / 2
 	local plate = wbox(c, B, "Wordmark", sr.frame[1], 0, zs0, sr.frame[3], sg.t, zs1, brass)
-	Shops.signText(plate, face(c, B.room), { { sr.text[1], SIGN.kr }, { sr.text[2], SIGN.en } }, P.BlackStone[2],
-		DISPLAY.Sign.WordmarkPps, false)
+	Shops.signText(
+		plate,
+		face(c, B.room),
+		{ { sr.text[1], SIGN.kr }, { sr.text[2], SIGN.en } },
+		P.BlackStone[2],
+		DISPLAY.Sign.WordmarkPps,
+		false
+	)
 	table.insert(blocks.back, { u0 = sr.frame[1], u1 = sr.frame[3], z0 = zs0, z1 = zs1 })
 	-- the cove along the back wall (polish): its ledge from COVE_DROP under the ceiling, COVE_D out from the wall; the
 	-- ceiling inside it, from the wall to the lip, lined BRASS_LINE_D thick in cove_field, which the cove's light washes
@@ -1546,12 +2214,26 @@ local function boutique(c)
 	local coveWall = X.cove_walls.boutique
 	table.insert(blocks[coveWall], cove)
 	local CW = c.walls[coveWall]
-	wbox(c, CW, "CoveField", CW.u0, 0, c.zc - D.BRASS_LINE_D, CW.u1, D.COVE_D - D.COVE_T, c.zc, fin(S.cove_field), DECOR)
+	wbox(
+		c,
+		CW,
+		"CoveField",
+		CW.u0,
+		0,
+		c.zc - D.BRASS_LINE_D,
+		CW.u1,
+		D.COVE_D - D.COVE_T,
+		c.zc,
+		fin(S.cove_field),
+		DECOR
+	)
 	-- the side walls' ends under the cove's ledge, at the back corner
 	for _, side in { "left", "right" } do
 		if coveWall == "back" then
-			table.insert(blocks[side], { u0 = c.walls[side].u1 - D.COVE_D, u1 = math.huge, z0 = c.zc - D.COVE_DROP,
-				z1 = c.zc })
+			table.insert(
+				blocks[side],
+				{ u0 = c.walls[side].u1 - D.COVE_D, u1 = math.huge, z0 = c.zc - D.COVE_DROP, z1 = c.zc }
+			)
 		end
 	end
 	for name, list in blocks do
@@ -1564,12 +2246,18 @@ end
 -- above the street, standing SIGN.box_d out toward the street, its Glow face a MULLION in from the box's edges and
 -- lettered Korean over English in the house's dark (Shops.signText at the fascia's pps, self-lit); unlocked, as it
 -- lights. Returns the face.
-function Shops.fascia(parent, s, a0, a1, z0, z1, name)
+function Shops.fascia(parent: Instance, s: Spec, a0: number, a1: number, z0: number, z1: number, name: { string })
 	local c = { m = parent, pt = frame(s.rect, s.front), front = s.front }
 	box(c, "SignBox", a0, -SIGN.box_d, z0, a1, 0, z1, P.Fin)
 	local lit = box(c, "SignLight", a0 + MW, -SIGN.box_d - DT, z0 + MW, a1 - MW, -SIGN.box_d, z1 - MW, P.Glow, GLOW)
-	Shops.signText(lit, face(c, "-d"), { { name[1], SIGN.kr }, { name[2], SIGN.en } }, P.Hood[2],
-		Kit.Profile.Display.Sign.FasciaPps, true)
+	Shops.signText(
+		lit,
+		face(c, "-d"),
+		{ { name[1], SIGN.kr }, { name[2], SIGN.en } },
+		P.Hood[2],
+		Kit.Profile.Display.Sign.FasciaPps,
+		true
+	)
 	Kit.dayNight(lit, ALL_DAY)
 	return lit
 end
@@ -1579,7 +2267,7 @@ end
 -- depth, clear of the downlights' middle row; tiling or slats behind the keeper's counter where its wall is free
 -- (X.backs); and a door mat inside the opening.
 local SERVICE = { trim = F.HwaTrim, body = P.Hood, grille = P.Grate }
-local function polish(c, kind)
+local function polish(c: Ctx, kind: string)
 	local I, F_ = c.I, c.walls.front
 	-- the cove: along the shop's cove wall (X.cove_walls, else the front), out into the shop; on the front, from the
 	-- parked door leaves' room face (the tea shop's leaves reach the ceiling)
@@ -1592,7 +2280,8 @@ local function polish(c, kind)
 	local axis = ya == yb and "x" or "y"
 	local at = axis == "x" and ya or xa
 	local out = axis == "x" and (yi > ya and 1 or -1) or (xi > xa and 1 or -1)
-	local lo, hi = axis == "x" and math.min(xa, xb) or math.min(ya, yb), axis == "x" and math.max(xa, xb) or math.max(ya, yb)
+	local lo, hi =
+		axis == "x" and math.min(xa, xb) or math.min(ya, yb), axis == "x" and math.max(xa, xb) or math.max(ya, yb)
 	-- the ledge and lip are fixed to the ceiling (locked); the strip and its light are not
 	local cm = Instance.new("Model")
 	cm.Name = "Cove"
@@ -1635,8 +2324,20 @@ local function polish(c, kind)
 			for i = 0, nu - 1 do
 				for j = 0, nz - 1 do
 					-- named as the floor tiles: a JOINT grout joint between pieces, not a run (the joints gate's Tile)
-					Kit.structural(wbox(c, w, "Tile", u0 + i * tu + D.JOINT / 2, 0, z0 + j * tz + D.JOINT / 2,
-						u0 + (i + 1) * tu - D.JOINT / 2, DT, z0 + (j + 1) * tz - D.JOINT / 2, fin(bk.tiles)))
+					Kit.structural(
+						wbox(
+							c,
+							w,
+							"Tile",
+							u0 + i * tu + D.JOINT / 2,
+							0,
+							z0 + j * tz + D.JOINT / 2,
+							u0 + (i + 1) * tu - D.JOINT / 2,
+							DT,
+							z0 + (j + 1) * tz - D.JOINT / 2,
+							fin(bk.tiles)
+						)
+					)
 				end
 			end
 		end
@@ -1661,7 +2362,7 @@ local BUILD = {
 -- wall's inside face), z0 (the floor's structural top), z1 (the ceiling plane), door = {da0, da1} (the clear
 -- opening along a), zd (the door head)}, as Shophouse.shop gives it. The door's opening and its parked leaves stay
 -- clear an aisle deep.
-function Shops.build(parent, s, inner)
+function Shops.build(parent: Instance, s: Spec, inner: Inner)
 	local S = Q.kinds[s.kind]
 	assert(S, "Shops: no interior for " .. tostring(s.kind))
 	local c = {
@@ -1669,6 +2370,7 @@ function Shops.build(parent, s, inner)
 		pt = frame(s.rect, s.front),
 		front = s.front,
 		I = inner,
+		walls = walls(inner),
 		S = S,
 		zf = inner.z0 + FT,
 		zc = inner.z1 - FT,
@@ -1677,7 +2379,6 @@ function Shops.build(parent, s, inner)
 		-- the keeper's counter in its wall frame (district_plan.py places it with the keeper's spot behind it)
 		counter = DP.KEEPERS[s.kind].counter,
 	}
-	c.walls = walls(c)
 	shell(c)
 	BUILD[s.kind](c)
 	polish(c, s.kind)
