@@ -8,9 +8,9 @@
 --     python3 studio/gates/luau_bundle.py studio/context/tests/district.luau kit studio/context/District.luau
 -- and with the sound:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/district.luau kit studio/context/District.luau \
---         studio/context/DistrictSound.luau
+--         studio/context/DistrictSound.luau studio/sound/client/StreetSoundNames.luau
 -- Prints the counts per family and model kind, then "ALL PASS" or the failures; errors on a failure.
-local kitSrc, districtSrc, soundSrc = ...
+local kitSrc, districtSrc, soundSrc, namesSrc = ...
 assert(kitSrc and districtSrc, "pass Kit.luau and District.luau source as arguments (see the header)")
 local Plan = require("../../build/Plan")
 local ContextPlan = require("../ContextPlan")
@@ -184,6 +184,7 @@ local services = {
 			rawget(inst, "_a")["@tag"] = tag
 		end,
 	},
+	ReplicatedStorage = { DalbitSound = { StreetSoundNames = "StreetSoundNames" } },
 	ServerStorage = {
 		DalbitBuild = { Kit = "Kit", Build = { Fitout = "Fitout", Furniture = "Furniture", Props = "Props", Hall = "Hall" } },
 		FindFirstChild = function()
@@ -358,6 +359,8 @@ local function requireFn(x)
 end
 local District = load(districtSrc, "District", { Parent = parent }, requireFn)
 if soundSrc then
+	assert(namesSrc, "pass StreetSoundNames.luau source after DistrictSound.luau (see the header)")
+	modules.StreetSoundNames = load(namesSrc, "StreetSoundNames", {}, requireFn)
 	modules.DistrictSound = load(soundSrc, "DistrictSound", { Parent = parent }, requireFn)
 end
 
