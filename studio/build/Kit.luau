@@ -9668,6 +9668,17 @@ Kit.LaserEngine = table.freeze({
 			RoofLift = 6, -- sunburst and vortex: a roof beam's end over the ring rig's built height
 			Sweep = 45, -- the venue sweep: every beam's swing either way
 		}),
+		-- brief 76 items 1 and 14: the sync modes' tuning (Show/Laser/LaserSync), here so every shape reads it from
+		-- its layout's tuning
+		Sync = table.freeze({
+			WaveLagBeats = 1 / 8, -- a wave: each laser this far behind the one before it round the room; starting value
+		}),
+		-- brief 76 items 3 and 14: the room-level shapes' tuning, one block per draw module (LaserChaseShapes,
+		-- LaserSnapShapes), each typed by its own module
+		Room = table.freeze({
+			Chase = table.freeze({}),
+			Snap = table.freeze({}),
+		}),
 	}),
 	-- the engine's rules (Show/Laser: LaserPlan, LaserFrame; brief 51 items 1, 22, 29, 51, 52, 56, 57, 61, 66, 79 and
 	-- 92): beats are a beat's share, angles degrees
@@ -9701,10 +9712,6 @@ Kit.LaserEngine = table.freeze({
 		Bright = 1.5, -- the beam's brightness at the flare's height, a multiple of its own; starting value
 		WidthScale = 1.5, -- the beam's width at the flare's height, a multiple of its own (item 9: "about 1.5 times thicker")
 		Beats = 1 / 4, -- the flare's length from the downbeat until it settles; starting value
-	}),
-	-- brief 76 items 1 and 14: the sync modes' tuning (Show/Laser/LaserSync)
-	Sync = table.freeze({
-		WaveLagBeats = 1 / 8, -- a wave: each laser this far behind the one before it round the room; starting value
 	}),
 	-- brief 76 item 16 (the user: "Every laser, 1 beam each"): main sections' venue-wide fan moves use every laser at one
 	-- beam each, within the main sections' beam budget; false keeps the one-group rule (Engine.GrooveBeams)

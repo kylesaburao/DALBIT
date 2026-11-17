@@ -135,7 +135,7 @@ end
 -- on each venue: the unready shapes draw nothing, and the sync offsets and firing rule keep every beam as it is drawn
 -- the layouts' warnings are the shape suites' to check; here they pass unread
 local function warn(_reason: string, _detail: string?) end
-local syncTuning: LaserSync.Tuning = Kit.LaserEngine.Sync
+local syncTuning: LaserSync.Tuning = Kit.LaserEngine.Shapes.Sync
 local fireTuning: LaserFire.Tuning = Kit.LaserEngine.Fire
 for _, case in Shapes.cases(Kit, Plan, warn) do
 	local layout = case.build()
