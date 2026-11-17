@@ -11132,6 +11132,16 @@ Kit.Settings = {
 		SeenPrefix = "FlashSeen_", -- a venue's flag: SeenPrefix .. its Kit.ShowVenues id
 		Seen = {}, -- a venue's id -> its flag's name, filled below
 	},
+	-- the eating hints (brief 74 item 14; HintRules, HintClient): each shows once per player ever, saved as its hidden
+	-- flag in this store like FlashNotice's (Client.Flags, only-true); Ids the hints in HintRules' order of
+	-- precedence, SeenPrefix .. id a hint's flag (Seen, filled below), Reset the SettingsChange name that clears them all
+	-- (SHOW HINTS AGAIN). Their words are Kit.Food.Eat.Hints'
+	Hints = {
+		Ids = { "Eat", "Wrap", "Blow" },
+		SeenPrefix = "HintSeen_",
+		Reset = "ResetHints",
+		Seen = {}, -- a hint's id -> its flag's name, filled below
+	},
 	Client = {
 		Prefix = "Setting_",       -- a setting's player attribute: Prefix .. its name
 		Remote = "SettingsChange", -- the RemoteEvent under ReplicatedStorage.DalbitPlayer
@@ -11171,6 +11181,11 @@ do
 	for id in Kit.ShowVenues do
 		notice.Seen[id] = notice.SeenPrefix .. id
 		table.insert(flags, notice.Seen[id])
+	end
+	local hints = S.Hints
+	for _, id in hints.Ids do
+		hints.Seen[id] = hints.SeenPrefix .. id
+		table.insert(flags, hints.Seen[id])
 	end
 	table.sort(flags)
 	C.Flags = table.concat(flags, ",")
@@ -11269,7 +11284,15 @@ Kit.Profile = {
 		Celeb = 15,
 		Umbra = 100,
 		Chef = 10,
+		Perfect = 1, -- brief 74: one PERFECT meat piece, on its first bite (a grant id each, up to Perfect.Cap a meal)
+		Wrap = 5,    -- brief 74: the first time a player makes each classic wrap (the saved book gates it)
 	},
+	-- PERFECT (brief 74 item 3): the most PERFECT pieces one meal pays; the rule is MealMoon.perfectBite
+	Perfect = { Cap = 10 },
+	-- the table bond (brief 74 items 9 and 10): a polite act adds Polite, a breach takes Breach, and each player's own
+	-- CHECK pays the bond as it stands, clamped to 0..Cap MOON (BondRules.moonFor); the MOON is the bond, so it has no
+	-- Earn row
+	Bond = { Cap = 10, Polite = 1, Breach = 1 },
 	-- MOON a rule takes back (brief 22 item 43): Spill once per meal, never below 0
 	Spend = { Spill = 5 },
 	-- CHEF (brief 22 item 43): at CHECK, MinPieces pieces grilled at least and none burnt, once per meal
@@ -11323,7 +11346,7 @@ Kit.Profile = {
 	-- the counted stats a session adds to; skyGardenNights (server nights with a Sky Garden visit) is CLOUD WATCHER's,
 	-- not shown
 	Counters = { "meals", "perfectPieces", "burntPieces", "toasts", "refills", "traysCarried", "drinksMixed",
-		"guestsSeated", "tracksPlayed", "greatSets", "nightsOut", "skyGardenNights", "perfectDishes" },
+		"guestsSeated", "tracksPlayed", "greatSets", "nightsOut", "skyGardenNights", "perfectDishes", "wrapsFound" },
 	-- the best-ever stats, which a merge keeps the highest of: toastTable, the most at one table in a toast (FULL TABLE)
 	Best = { "toastTable" },
 	-- the shop's emotes (6c, brief 25 item 3; studio/anim/out/Shop, uploaded by the user), played whole-body from the
@@ -11361,7 +11384,7 @@ Kit.Profile = {
 		StatsAttribute = "Stats",
 		StarsAttribute = "Stars",
 		EdgeName = "Moon",           -- the disc's name in Kit.Display.EdgeButtons
-		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events", "Vip" }, -- the panel's tabs in order; EVENTS
+		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events", "Vip", "Wraps" }, -- the panel's tabs in order; EVENTS
 		-- folded in (brief 25 Answers 1). A tab shows only once a module has registered it
 		-- (MoonTabs): GOALS is registered by the goals' own client, VIP by the sky car's (brief 69)
 	},
@@ -11378,7 +11401,7 @@ Kit.Profile = {
 	DebitToast = "-%d MOON %s", -- a rule's debit (SPILL): %d the MOON taken, %s the rule's word
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
 		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL",
-		Pack = "PACK", Unlock = "UNLOCK" }, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
+		Pack = "PACK", Unlock = "UNLOCK", Wrap = "NEW WRAP", Bond = "TABLE BOND" }, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
 	GiftToast = "GIFT FROM %s",
 	RefusedToast = "NOT ENOUGH MOON", -- a purchase or gift the stored balance refused at the save (review F3-03)
 	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
@@ -13857,6 +13880,7 @@ do
 		Goals = "GOALS",
 		Events = "EVENTS",
 		Vip = "VIP", -- the sky car's tab (brief 69)
+		Wraps = "WRAPS", -- the wrap book (brief 74)
 	}
 	for _, tab in P.Tabs do
 		V["Tab_" .. tab] = assert(words[tab], "Kit.MoonPanel: no word for the tab " .. tab)
@@ -16122,6 +16146,10 @@ Kit.Food.Tools = table.freeze({
 		Fill = "ToolFill",
 		Empty = "ToolEmpty",
 		MealKey = "ToolMealKey",
+		-- brief 74: the grade of a piece (EatDepthNames.GRADE, BiteRules.grade) and the server time its heat ends
+		-- (Kit.Food.Eat.Hot.Seconds after it left the grill, or the moment it was blown cool)
+		Grade = "ToolGrade",
+		HotUntil = "ToolHotUntil",
 	}),
 	-- string attribute on a gear Tool (glowsticks and the like): gear never counts toward Max and has no bites (answer 16)
 	GearAttribute = "Gear",
@@ -16232,6 +16260,8 @@ Kit.Food.Tools = table.freeze({
 		Equip = Kit.Food.Hand.Gaps.Pick,
 		Grill = Kit.Food.Hand.Gaps.Place,
 		Scrap = Kit.Food.Hand.Gaps.Place,
+		Dip = Kit.Food.Hand.Gaps.Place, -- a dip is a placing onto the dish's well
+		Blow = Kit.Food.Hand.Gaps.Pick, -- a blow is one held press's end
 	}),
 	-- The tools' hotbar (answers 9, 26, 34 to 45, 56 to 58, 90, 92): a row of glass slots at the bottom centre, drawn
 	-- from ReplicatedStorage.DalbitFood.HotbarRules (slots, keys, layout) and HotbarRing (each slot's ring). Sizes are
@@ -16260,6 +16290,120 @@ Kit.Food.Tools = table.freeze({
 		Gamepad = table.freeze({ Prev = "DPadLeft", Next = "DPadRight", Use = "ButtonR2", PutAway = "ButtonB" }),
 	}),
 })
+
+-- Eating with depth (brief 74; docs/detail-notes/74/eating-depth-design.md). Runtime only: no Build or context constructor
+-- reads these. Hot and the PERFECT word (BiteRules, ToolReact, EatMoments), the wrap book (WrapRules, FoodWraps), the
+-- table bond (BondRules, FoodBond), the meal summary (MealSummaryRules, FoodSummary), the hints (HintRules) and fullness
+-- (MealMoon.fullness, FullLook). The clips named in React are uploaded later (ids 0 until then: a missing one is
+-- skipped with one warning); the sounds are stand-ins from Kit.Food.Sounds until library picks land.
+do
+	local E, FS = Kit.Food.Eat, Kit.Food.Sounds
+	-- HOT (items 1 and 4): a taken piece is hot for Seconds after it leaves the grill (a faint steam shows it); a press
+	-- held HoldSeconds with a hot piece out blows on it (a shorter press is a bite). No penalty either way
+	E.Hot = { Seconds = 5, HoldSeconds = 0.6 }
+	-- the PERFECT word (item 2) over the eater, seen on every client within Distance studs of it for Seconds; Volume the
+	-- share of the pick's own volume its sound plays at
+	E.Word = { Seconds = 1.5, Distance = 40, Text = "PERFECT", Volume = 0.5 }
+	-- reactions (item 4; ToolReact): ByKind the reaction a Hand.ITEM kind gives; Order the grades that override it, the
+	-- first that applies winning (Burnt, then Hot, then Perfect: a perfect piece eaten hot still shows the word); Clips
+	-- each reaction's Kit.Npc.Anim key and its LEFT-HANDED one (the same key where the clip is not an arm's); Sounds
+	-- each reaction's Kit.Sound.Assets key (the eater's own client plays it, others hear it through BiteMoment)
+	E.React = {
+		ByKind = { Wrap = "Crunch", Leaf = "Crunch", Morsel = "Crunch", Spoonful = "Slurp", Piece = "Chew", Side = "Chew",
+			Glass = "Sip", Cup = "Sip" },
+		Order = { "Grimace", "Huff", "Nod" },
+		Clips = {
+			Crunch = { Key = "CrispBite", Left = "CrispBite" },
+			Chew = { Key = "ChewNod", Left = "ChewNod" },
+			Slurp = { Key = "SpoonSlurp", Left = "SpoonSlurp" },
+			Sip = { Key = "SipExhale", Left = "SipExhale" },
+			Huff = { Key = "QuickFan", Left = "QuickFanL" },
+			Grimace = { Key = "WinceShake", Left = "WinceShake" },
+			Nod = { Key = "FirstBiteNod", Left = "FirstBiteNod" }, -- an existing clip
+			Blow = { Key = "BlowCool", Left = "BlowCoolL" },
+			Sigh = { Key = "SlowSigh", Left = "SlowSigh" },
+			Pat = { Key = "SlowPat", Left = "SlowPatL" },
+			PourAssist = { Key = "PourAssist", Left = "PourAssistL" },
+			Aside = { Key = "TurnAsideSip", Left = "TurnAsideSip" },
+			NpcTilt = { Key = "SkepticTilt", Left = "SkepticTilt" },
+			NpcLaugh = { Key = "Laugh", Left = "Laugh" }, -- an existing clip
+		},
+		Sounds = {
+			Crunch = FS.Wrap, Chew = FS.Bite, Sip = FS.Sip, Slurp = FS.Sip, Huff = FS.Chaser, Blow = FS.Chaser,
+			Grimace = FS.Chaser, Nod = FS.Toast, NewWrap = FS.GlassDown,
+		},
+	}
+	-- fullness (item 15; MealMoon.fullness, FullLook): a meal past Bites bites now and then plays a sigh or a pat while
+	-- seated or idle, GapMin to GapMax seconds apart, its chance fading to 0 over FadeSeconds. Look only: nothing is
+	-- ever limited
+	E.Full = { Bites = 20, FadeSeconds = 300, GapMin = 40, GapMax = 90 }
+	-- the hotbar ring's flash on a PERFECT bite or a NEW WRAP, in seconds (any other bite pulses softly)
+	E.Flash = { Seconds = 0.6 }
+	-- drinking etiquette (item 9; BondRules): a refill within RefillSeconds of a glass emptying is polite, later is a breach
+	E.Etiquette = { RefillSeconds = 10 }
+	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card floats CardLift studs over the grill
+	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range); the tablet pages its rows every
+	-- PageSeconds. The card shows the table's totals; a player's own MOON shows on their tablet only (decision 23)
+	E.Summary = {
+		CardSeconds = 20, CardLift = 3, CardDistance = E.Word.Distance, PageSeconds = 4,
+		Words = { Dishes = "DISHES", Perfect = "PERFECT", Wraps = "WRAPS", NewMark = "NEW", Toasts = "TOASTS",
+			Bond = "TABLE BOND", Spills = "SPILLS", Moon = "MOON EARNED", Title = "MEAL SUMMARY" },
+	}
+	-- the hints (item 14; HintRules, HintClient), by Kit.Settings.Hints.Ids: Eat by input device (the gamepad's names
+	-- Kit.Food.Tools.Hotbar.Gamepad.Use, R2), the others one text
+	E.Hints = {
+		Eat = { Keyboard = "CLICK TO EAT", Touch = "TAP TO EAT", Gamepad = "PRESS R2 TO EAT" },
+		Wrap = "BUILD A WRAP",
+		Blow = "BLOW TO COOL",
+	}
+end
+
+-- The wrap book (brief 74 items 5 to 8, 18; WrapRules, FoodWraps, WrapsTab). Runtime only.
+-- Ingredients: the token (EatDepthNames.INGREDIENT) a wrapped item gives, by MenuData key for a grilled meat, by grill
+-- side class (Kit.Food.Grill.Classes) for a grilled side, by Kit.Finish.Banchan index for a banchan morsel (1 kimchi, 2
+-- spinach, 3 bean sprouts, 4 braised potato; Kit.Food.Hand.KimchiBanchan is the kimchi). Classics: the user's 20 wraps,
+-- { id, name, meats, sauce (a sauce token or "None"), extras }; a wrap matches when its set of ingredient tokens
+-- equals meats and extras together and its sauce is the row's (Kimchi in extras takes either kimchi token,
+-- GrilledKimchi only the grilled one). Words: the free wrap's name (the meats' menu lines joined by And, else the first
+-- extra's Titles entry before Suffix) and its line (Separator between the contents and the sauce's name)
+Kit.Food.Wraps = {
+	BadgeId = 0, -- the Roblox badge SSAM MASTER, awarded with the 20th classic; 0 until the user creates it
+	Ingredients = {
+		Items = { Samgyeopsal = "PorkBelly", Moksal = "PorkNeck", Hangjeongsal = "PorkJowl", Chadolbaegi = "Brisket",
+			HanwooRibeye = "HanwooRibeye", HanwooGalbi = "HanwooGalbi", YangnyeomGalbi = "YangnyeomGalbi",
+			Bulgogi = "Bulgogi", MoonriseCut = "MoonriseCut" },
+		Sides = { Garlic = "Garlic", Mushroom = "Mushroom", Kimchi = "GrilledKimchi" },
+		Banchan = { "Kimchi", "Spinach", "BeanSprouts", "BraisedPotato" },
+	},
+	Classics = {
+		{ id = "SamgyeopsalSsam", name = "SAMGYEOPSAL SSAM", meats = { "PorkBelly" }, sauce = "Ssamjang", extras = { "Garlic" } },
+		{ id = "KimchiSamgyeopsal", name = "KIMCHI SAMGYEOPSAL", meats = { "PorkBelly" }, sauce = "Ssamjang", extras = { "GrilledKimchi" } },
+		{ id = "SamgyeopsalGireumjang", name = "SAMGYEOPSAL GIREUMJANG", meats = { "PorkBelly" }, sauce = "Gireum", extras = { "BeanSprouts" } },
+		{ id = "ClassicTrio", name = "THE CLASSIC TRIO", meats = { "PorkBelly" }, sauce = "Ssamjang", extras = { "Garlic", "Kimchi" } },
+		{ id = "MoksalSsam", name = "MOKSAL SSAM", meats = { "PorkNeck" }, sauce = "Ssamjang", extras = { "Garlic", "Kimchi" } },
+		{ id = "MoksalGireumjang", name = "MOKSAL GIREUMJANG", meats = { "PorkNeck" }, sauce = "Gireum", extras = { "Mushroom" } },
+		{ id = "HangjeongsalSsam", name = "HANGJEONGSAL SSAM", meats = { "PorkJowl" }, sauce = "Gireum", extras = { "Mushroom" } },
+		{ id = "ChadolSsam", name = "CHADOL SSAM", meats = { "Brisket" }, sauce = "Gireum", extras = { "BeanSprouts" } },
+		{ id = "ChadolKimchi", name = "CHADOL KIMCHI", meats = { "Brisket" }, sauce = "Ssamjang", extras = { "Kimchi" } },
+		{ id = "HanwooRibeyeSsam", name = "HANWOO RIBEYE SSAM", meats = { "HanwooRibeye" }, sauce = "Gireum", extras = { "Garlic" } },
+		{ id = "RibeyeAndMushroom", name = "RIBEYE AND MUSHROOM", meats = { "HanwooRibeye" }, sauce = "Gireum", extras = { "Mushroom" } },
+		{ id = "SaengGalbiSsam", name = "SAENG GALBI SSAM", meats = { "HanwooGalbi" }, sauce = "Ssamjang", extras = { "Garlic" } },
+		{ id = "YangnyeomGalbiSsam", name = "YANGNYEOM GALBI SSAM", meats = { "YangnyeomGalbi" }, sauce = "None", extras = { "Kimchi" } },
+		{ id = "BulgogiSsam", name = "BULGOGI SSAM", meats = { "Bulgogi" }, sauce = "None", extras = { "Spinach" } },
+		{ id = "BulgogiAndSprouts", name = "BULGOGI AND SPROUTS", meats = { "Bulgogi" }, sauce = "None", extras = { "BeanSprouts" } },
+		{ id = "HangjeongsalManeul", name = "HANGJEONGSAL MANEUL", meats = { "PorkJowl" }, sauce = "Ssamjang", extras = { "Garlic" } },
+		{ id = "MoonriseSsam", name = "MOONRISE SSAM", meats = { "MoonriseCut" }, sauce = "None", extras = { "Garlic", "Mushroom" } },
+		{ id = "MoonlightSsam", name = "MOONLIGHT SSAM", meats = { "PorkBelly", "Brisket" }, sauce = "Ssamjang", extras = {} },
+		{ id = "NamulSsam", name = "NAMUL SSAM", meats = {}, sauce = "Ssamjang", extras = { "Spinach", "BeanSprouts", "BraisedPotato" } },
+		{ id = "MushroomSsam", name = "MUSHROOM SSAM", meats = {}, sauce = "Ssamjang", extras = { "Mushroom", "Garlic" } },
+	},
+	Words = {
+		And = " AND ", Suffix = " WRAP", Separator = ", ",
+		Titles = { Garlic = "GRILLED GARLIC", Mushroom = "GRILLED MUSHROOM", GrilledKimchi = "GRILLED KIMCHI",
+			Kimchi = "KIMCHI", BeanSprouts = "BEAN SPROUTS", Spinach = "SPINACH", BraisedPotato = "BRAISED POTATO" },
+		Sauces = { Gireum = "SESAME OIL AND SALT", Ssamjang = "SSAMJANG" },
+	},
+}
 
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
 -- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks and a
