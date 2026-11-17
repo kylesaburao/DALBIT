@@ -41,5 +41,7 @@ same switch. Held morsels are one item per source food; the review sheet lists t
 NPC food empties (npc-clock steps levels through food's API); a vessel per drink (survey section 8); sheet first, no
 pilot.
 
+The runtime switch lands on main only after its Play check in TestPlace5 has passed (BUILDER.md, 24de23b85).
+
 **Open items:** design, pipeline extension, modelling batches, review sheet, uploads, runtime switch, Play check
 (brief 72 items 12 to 16).
