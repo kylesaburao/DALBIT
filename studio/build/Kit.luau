@@ -6333,12 +6333,13 @@ Kit.ClubLife = {
 	VipLookAttribute = "EventLookIndex",
 	-- published to every client
 	Client = {
-		-- camera shake (ClubShake): starts subtle; the user tunes it live in Play
+		-- camera shake (ClubShake): subtle, tuned live in Play; brief 78, the user: "Make the default club/stadium camera
+		-- shake increase by 1.3x"
 		ShakeClub = 0.25,     -- strength at the club's tables and bar: barely felt
 		ShakePit = 1,         -- strength in the dance pit: full
 		ShakeRim = 0.15,      -- the falloff from pit to club strength past the pit's oval, a fraction of its radii
-		ShakeAngle = 0.503,   -- camera roll and pitch at full strength, degrees
-		ShakeMove = 0.0575,   -- camera offset at full strength, studs
+		ShakeAngle = 0.6539,  -- camera roll and pitch at full strength, degrees
+		ShakeMove = 0.07475,  -- camera offset at full strength, studs
 		ShakeFreq = 9,        -- Hz of the jitter's direction: a buzz, not a sway
 		ShakeSwellMin = 0.4,  -- the beat pulse's scale in quiet passages (1 at full swell), so they still pulse
 		ShakeDrop = 2,        -- a drop's jolt against one beat's pulse, a multiple of ShakeAngle and ShakeMove
