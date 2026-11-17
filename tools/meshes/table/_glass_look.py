@@ -25,7 +25,7 @@ BACKFACE = True  # Roblox draws a mesh's front faces only; an overlay seen both 
 NOISE_MID = 0.5  # a Noise texture's Fac centre
 DROP_EDGE = (0.82, 1.0)  # a bead's edge, as its distance over its radius: soft rim to nothing
 LACE_EDGE = 0.04  # the width of the noise band a lace edge is cut over
-HAZE = 0.12  # condensation's fogging opacity on glass
+HAZE = 0.1  # condensation's fogging opacity on glass
 FOG_ROUGH = 0.55  # fogging is matte; the beads in it are as glossy as glass
 
 
@@ -166,17 +166,21 @@ def condensation(ctx, finish, top, density, size=1.0, seed=1, fade=0.03, haze=No
     mat = _mat("Condensation", rgba(ctx, finish), materials.SURFACE["Glass"][0], alpha=True)
     ck.shift(mat, 1.0, value=0.15, sat=-0.3)
     big_m, big_h = _beads(mat, 70.0 / size, 0.18, 0.42, density, seed)
-    haze_m, haze_h = _beads(mat, 600.0 / size, 0.25, 0.45, min(1.0, density * 1.8), seed + 1)
+    mist_m, mist_h = _beads(mat, 600.0 / size, 0.25, 0.45, min(1.0, density * 1.8), seed + 1)
     run_m, run_h = _beads(mat, 40.0 / size, 0.08, 0.16, max(0.0, density - 0.45) * 0.5, seed + 2,
                           stretch=(1.0, 1.0, 0.18))
     beads = _max(mat, big_m, run_m)
-    h = _max(mat, _max(mat, big_h, run_h), ck.math_op(mat, "MULTIPLY", haze_h, 0.3))
+    h = _max(mat, _max(mat, big_h, run_h), ck.math_op(mat, "MULTIPLY", mist_h, 0.3))
     rim = ck.math_op(mat, "MULTIPLY", beads, ck.math_op(mat, "SUBTRACT", 1.0, h))
     ck.bump(mat, h, 1.0, 0.002 * size, UNIT)
     ck.shift(mat, rim, value=-0.35)  # a bead's rim refracts darker than its crown
     ck.roughness(mat, beads, FOG_ROUGH, materials.SURFACE["Glass"][0])  # matte fog, glossy beads
-    a = _max(mat, ck.math_op(mat, "MULTIPLY", haze_m, HAZE if haze is None else haze),
-             ck.math_op(mat, "MULTIPLY", beads, ck.math_op(mat, "ADD", 0.25, ck.math_op(mat, "MULTIPLY", rim, 0.45))))
+    # the fog: a continuous, cloudy film as dense as the beading, with the finest mist dotted through it
+    cloud = ck.remap(mat, ck.noise(mat, UNIT, 25.0 / size, detail=3.0), 0.3, 0.7, 0.55, 1.0)
+    fog = ck.math_op(mat, "MULTIPLY", cloud, min(1.0, density * 1.5) * (HAZE if haze is None else haze))
+    fog = _max(mat, fog, ck.math_op(mat, "MULTIPLY", mist_m, 0.3))
+    a = _max(mat, fog, ck.math_op(mat, "MULTIPLY", beads, ck.math_op(mat, "ADD", 0.25,
+                                                                      ck.math_op(mat, "MULTIPLY", rim, 0.45))))
     _alpha(mat, ck.math_op(mat, "MULTIPLY", a, ck.height(mat, UNIT, top, top - fade)), 1.0)
     return mat
 
