@@ -1,0 +1,56 @@
+# rust: brief 62's Rust rewrites
+
+The durable state of builder **rust** (`docs/builders/README.md`). The director (session dir4) started it on 2026-11-16 for
+brief 70 item 5 (the user: Rust rewrites as part of the cleanup, "Yes, include them"). It has no test place and works
+offline only. It takes over from `b4-rust.md`, whose held items stay held unless the director says otherwise: the gate
+slot, the client fix, the Python freeze hook and the deploy driver.
+
+## Rules
+- `docs/ops/rules.md` "Tooling is Rust" and `docs/prompts/62-rust-tooling.md` rules 2 to 4.
+- Each tool is rewritten whole, one at a time, to byte-identical parity on every output, and switched only once that
+  parity is proven.
+- If any output would change, stop and report; no MOONLIGHT turn is needed.
+- Heavy runs go through the machine pool, and no workspace-wide suites run while other builders build.
+- The switch commit's edits to CLAUDE.md and `.claude/agents` go to the director as a diff.
+
+## The director's answers (2026-11-16)
+- **The plan tool:** the plan crate switches once parity is proven. `render_plan.py` stays on disk, read-only, until
+  build_anims switches, because build_anims reads it as text through `anims/sources.py` `plan_value`. Its port reads
+  `Plan.luau`, and the two Python tools retire together.
+- **Parity and ownership:** byte parity applies to every output. b5's crates (`geom`, `poly`, `luaupage`, `checks`,
+  `datum`) are rust's to extend.
+- **npc_approaches:** `--plan PATH` is dropped.
+- **Out of scope and retired:** `tools/meshes` stays a Blender script, out of the rewrites (the user). `seoul_plan_diff`
+  is retired, since `plandiff` covers its job.
+- **mock_snapshot** is ported with the gate scripts.
+- **hypot cleanup:** approved (`docs/builders/b5-rust-seoul.md`, the hypot TODO).
+- **The Seoul roof port** (removing the `structural_all` fix-up loop) is rust's and comes last. Its output stays byte
+  for byte the same.
+- **sky-car:** rust owns every generator file. sky-car sends its needs, such as the row types for the generated plans,
+  as specs to build after each port's parity lands, and it messages rust before moving a Kit path that rust's crates
+  read.
+
+## Order
+1. **The plan crate** (`tools/rs/plan`, binary `plan`) replaces render_plan, export_luau and npc_approaches.
+2. **Kit cleanup blockers** for sky-car (the director's priority):
+   - `studio/gates/kit_source.py`, with one home for KIT_MODULES. Today it is also listed in `kit/src/source.rs` and
+     whichsuites' `consts.rs`. The gate scripts that read it move with it.
+   - `circulation_build_test.py` and `build_mock_test.py`: parity first. Then the duplicate Kit name check must fail,
+     not go quiet, once Kit.Detail moves to a sibling.
+   - The `seoul_production*` generators' Kit line-regex reads.
+3. **build_anims**, then retire `render_plan.py`.
+4. **The rest:**
+   - the context `*_plan.py` generators;
+   - the other `studio/gates` scripts (hold, luau_bundle, machine_lock, machine_slot, mock_snapshot);
+   - `tools/dash`;
+   - the hypot cleanup;
+   - last, the Seoul roof port.
+
+## In flight
+- **The plan crate:** worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-rust-plan`, branch `rust-62-plan`.
+  - **Baseline** (main 043af47d5): the committed SVG and `Plan.luau` reproduce byte for byte.
+  - **Python outputs:** 131 check lines and 164 npc_approaches lines.
+  - **Python times:** render 6.5 s, export 0.4 s, approaches 21.6 s.
+  - **Stage 1:** the foundation, the number model, `pyfmt`, the constants and `plan export`.
+  - **Next stages:** the registries and drawing (SVG, TARGETS), the checks, npc_approaches, then FAIL-line parity on
+    mutated plans (the sealed portal and the old bar-lounge row), and the switch.
