@@ -37,10 +37,15 @@ slot, the client fix, the Python freeze hook and the deploy driver.
      whichsuites' `consts.rs`. The gate scripts that read it move with it.
    - `circulation_build_test.py` and `build_mock_test.py`: parity first. Then the duplicate Kit name check must fail,
      not go quiet, once Kit.Detail moves to a sibling.
-   - The `seoul_production*` generators' Kit line-regex reads.
+   - The `seoul_production*` generators' Kit line-regex reads: option B (the director): a Rust guard pins the Kit values
+     Production reads (branch `rust-62-prodguard`, waiting on the kit crate's loop-call fix). The full Production port
+     stays in the queue.
+   - `studio/context/tests/boutique.py` (sky-car): load Shops' sibling modules from a list or glob, not Shops.luau
+     alone. Shops' split waits for it.
 3. **build_anims**, then retire `render_plan.py`.
 4. **The rest:**
-   - the context `*_plan.py` generators;
+   - the context `*_plan.py` generators. context_plan: port at parity, then, after the switch and as a separate
+     commit, raise `OWN_TOWER_REPEATS` from 2 to 3 (gust's brief 81 third junction storey; the director);
    - the other `studio/gates` scripts (hold, luau_bundle, machine_lock, machine_slot, mock_snapshot);
    - `tools/dash`;
    - the hypot cleanup;
@@ -60,6 +65,17 @@ slot, the client fix, the Python freeze hook and the deploy driver.
     - A 4,138-case CPython 3.15 formatting corpus all matches.
     - The drift test, check.sh and `--check-new` all pass.
     - TARGETS stays empty until stage 2a, so `plan export` must not overwrite Plan.luau before then.
+  - **Stage 2a, done** (52dfc6b93 and 3954a73fa, pushed; check.sh and `--check-new` pass):
+    - Plan.luau is byte-identical as a whole file, TARGETS included.
+    - The main and lower floors' SVG elements equal the committed sheet's.
+    - OBST (469 rows), SECTORS (25) and the 334 targets' grouping keys equal the Python's, held by the fixtures
+      `registry.txt` and `target_keys.txt`. Their oracle script stays outside the repo, in the session scratchpad
+      (`plan-oracle/keys_registry.py`).
+    - Left for 2b: `avatar`, `section`, `legend`, `notes`, `north_scale` and `build`'s page assembly (render_plan.py
+      3499 to 3776).
+    - Left for 3: `rect_gap`, `walk_obstacles`, `walk_report`, `clearance_report`, `extras_report` and the other
+      reports.
+    - Num's `/` by zero gives inf where Python raises; the mutated-plan stage must handle that.
   - **Python semantics for the later stages:**
     - `hypot` and `dist` are 3.12 and later's (`geom::pymath::hypot_312`); `sum` is 3.12's (ints, then a Neumaier
       compensated sum).
