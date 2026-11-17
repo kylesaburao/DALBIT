@@ -11,7 +11,7 @@
 --   LifeWalkers.walkerLoop(r, idle) -- the NPC's thread: its newest want, else idle(r), every Tick; a body lent to the club
 --                                   -- (Visit.lend) waits
 --   LifeWalkers.guestIdle(m)        -- a seated guest's activity (Machine.activity) over the sit, Eat by its table's food
---                                   -- (FoodBus.hasFood), or between bites a seated pose (LifePoses.between); a visit's
+--                                   -- (FoodBus.hasFood), each bite and sip calling FoodBus.npcBite (LifeBites), or between bites a seated pose (LifePoses.between); a visit's
 --                                   -- member standing in its place its role's Work, a bodyguard's sidestep first
 --                                   -- (Visit.guardStep); a walk animation while up
 --   LifeWalkers.animateOnly(r)      -- idle by animating only (the servers)
@@ -35,6 +35,7 @@ local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
 local LifeClub = require(DalbitNpcs.LifeClub) :: any
 local Visit = require(DalbitNpcs.LifeCelebParty) :: any
 local LifePoses = require("./LifePoses")
+local LifeBites = require("./LifeBites")
 
 local Kit, Machine, NpcBody, Lifts, FoodBus = D.Kit, D.Machine, D.NpcBody, D.Lifts, D.FoodBus
 local C = Kit.Npc
@@ -259,15 +260,15 @@ local function guestIdle(m: Member)
 		if os.clock() >= (m.nextActivity or 0) and not LifePoses.between(m) then
 			local a = Machine.activity(p, C, S.rng)
 			local fed = if p.grillKey and FoodBus.hasFood then (FoodBus.hasFood :: any)(p.grillKey) else p.fed
-			local anim = a.anim
-			if anim == N.Anim.Eat and FoodBus.hasFood and not fed then
-				anim = C.NoFoodAnim
-			elseif anim == N.Anim.Eat and not m.firstBite then
-				m.firstBite = true
-				anim = C.FirstBite
-			elseif anim == N.Anim.Eat then
-				anim = C.FedEat[S.rng:NextInteger(1, #C.FedEat)]
-			end
+			local anim = LifeBites.pick(FoodBus :: any, a.anim, m, npc.humanoid.SeatPart, {
+				Eat = N.Anim.Eat,
+				Drink = N.Anim.Drink,
+				NoFood = C.NoFoodAnim,
+				FirstBite = C.FirstBite,
+				FedEat = C.FedEat,
+				fed = not (FoodBus.hasFood and not fed),
+				rng = S.rng,
+			})
 			overlay(npc, anim)
 			m.nextActivity = os.clock() + a.duration
 		end

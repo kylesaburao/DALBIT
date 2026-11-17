@@ -77,6 +77,9 @@
 --   FoodBus.npcGrill(key, rng)      -- an NPC party's grilling step at its table: places a piece now and then from a raw
 --                                   -- meat plate, runs Grill.npcStep and applies it (a take goes on a seated diner's
 --                                   -- plate); returns the actions taken ({ kind = "place" | "flip" | "take" | "burn" })
+--   FoodBus.npcBite(character, seat, kind) -- an NPC diner's bite ("bite") or sip ("sip") at its seat, as the
+--                                   -- animation starts: the food side takes the dish or glass down the stages a player's
+--                                   -- bite does; false when nothing is left (LifeBites ends the eat), nil until the runtime fills it
 --   FoodBus.trayFor(ticket)         -- the visible tray (interfaces.md C6): ticket is Kitchen's ticket record (its id,
 --                                   -- key, owner, items and payload are read); returns { Model }, one or two
 --                                   -- unparented walnut trays (the food side decides the split) with PrimaryPart Board,
@@ -193,6 +196,7 @@ FoodBus.keyOf = nil :: ((seat: any) -> string?)?
 FoodBus.placeOf = nil :: ((seat: any) -> (string?, string?))?
 FoodBus.hasFood = nil :: ((key: string) -> boolean)?
 FoodBus.npcGrill = nil :: ((key: string, rng: any) -> { any })?
+FoodBus.npcBite = nil :: ((character: any, seat: any, kind: "bite" | "sip") -> boolean)?
 FoodBus.help = nil :: ((key: string) -> any?)?
 FoodBus.grillSeam = nil :: GrillSeam?
 FoodBus.grillStaff = nil :: (() -> boolean)?
