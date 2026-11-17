@@ -57,7 +57,7 @@ quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
   - `stew` = `Kit.Food.Stew`;
   - `now` = `workspace:GetServerTimeNow()`, the server's clock, as `EatWorld.now`.
 - **New Kit keys (phase 2):**
-  - `Kit.Food.Mesh = { ItemAttribute, StageAttribute, StagesAttribute, T0Attribute, VesselAttribute, SlabRecipe,
+  - `Kit.Food.Mesh = { ItemAttribute, StageAttribute, StagesAttribute, T0Attribute, TintAttribute, VesselAttribute, SlabRecipe,
     TrayRecipe, TabletRecipe }`.
   - These are client and server gameplay values. Build reads only `ItemAttribute`, and only if section 2.9 is taken.
 - **NPC food** goes through the same entry attributes: the NPC eat API writes Level, DishLeft, Fill and Pieces as players'
