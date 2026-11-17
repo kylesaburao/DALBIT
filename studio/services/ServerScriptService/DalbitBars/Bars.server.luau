@@ -160,17 +160,18 @@ local function refreshCast(seat: Seat)
 	castParams.FilterDescendantsInstances = skip
 end
 
--- a seat's furniture: its outermost Model (the Building's holder, as Build.placeSeats names it: a booth, a banquette
+-- a seat's furniture: its outermost Model below the zone's Folder (the Building's holder, as Build.placeSeats names it: a booth, a banquette
 -- run with its tables, a cluster, a lounge group), or nil
 local function holderOf(seat: Seat): Model?
-	local holder, node = nil, seat.Parent
+	local chain, models = {}, {}
+	local node = seat.Parent
 	while node and node ~= workspace do
-		if node:IsA("Model") then
-			holder = node
-		end
+		table.insert(chain, node)
+		table.insert(models, node:IsA("Model"))
 		node = node.Parent
 	end
-	return holder
+	local at = BarRules.chunkIndex(models)
+	return if at then chain[at] :: Model else nil
 end
 
 -- a seat as BarRules takes it: its plate point, its top and the way its sitter faces (in the building frame's plate
@@ -235,21 +236,17 @@ end
 
 -- ---------------------------------------------------------------- the tower
 local function boothOf(seat: Seat)
-	local node = seat.Parent
-	while node and node ~= workspace do
-		if node:IsA("Model") then
-			local at = node:FindFirstChild(TW.PlaceName, true)
-			if at and at:IsA("Attachment") then
-				local seats = {}
-				for _, d in node:GetDescendants() do
-					if d:IsA("Seat") then
-						table.insert(seats, d)
-					end
-				end
-				return { id = node:GetFullName(), at = at.WorldPosition, seats = seats, vip = true }
+	-- only the chunk Model the seat was built in can be its booth (holderOf's), never a model above the zone's Folder
+	local node = holderOf(seat)
+	local mark = node and node:FindFirstChild(TW.PlaceName, true)
+	if node and mark and mark:IsA("Attachment") then
+		local seats = {}
+		for _, d in node:GetDescendants() do
+			if d:IsA("Seat") then
+				table.insert(seats, d)
 			end
 		end
-		node = node.Parent
+		return { id = node:GetFullName(), at = mark.WorldPosition, seats = seats, vip = true }
 	end
 	-- elsewhere: at the seat's place on its top, for the place's seats within reach of it
 	local key = Tables.ofSeat(seat)
