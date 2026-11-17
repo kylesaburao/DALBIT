@@ -37,6 +37,12 @@ quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
   - sets each mesh part to its shown transparency when `showsAt` its stage, else to 1. A part's shown transparency is
     `MeshT0`, or the tint's last transparency (`MeshTint`, written by paint) on a tinted part, so a sear overlay that
     a stage shows stays as see-through as its tint;
+  - hands the fill handles to the shown stage. Parts that ride the fill carry their RelCF as `MeshRelCF`. Restage
+    writes `RelCF` only on the shown stage's riders and liquid, removes it from the others, names the shown stage's
+    liquid `Liquid`, and gives the others `MeshParkedName`. A vessel may then carry its own liquid mesh per stage: a
+    flared coupe, a stemmed glass or a brass bowl, whose single liquid shape would poke through the wall as setFill
+    shortens it. setFill's contract is unchanged: one direct-child Liquid with RelCF and FullH, and riders with RelCF.
+    It never reaches a hidden stage's rider or liquid;
   - returns `changeAt` (a simmering pot's next spoonful).
 
   No instance is made or destroyed by a stage change. So a held copy keeps its PrimaryPart (`largest`,
@@ -57,7 +63,7 @@ quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
   - `stew` = `Kit.Food.Stew`;
   - `now` = `workspace:GetServerTimeNow()`, the server's clock, as `EatWorld.now`.
 - **New Kit keys (phase 2):**
-  - `Kit.Food.Mesh = { ItemAttribute, StageAttribute, StagesAttribute, T0Attribute, TintAttribute, VesselAttribute, SlabRecipe,
+  - `Kit.Food.Mesh = { ItemAttribute, StageAttribute, StagesAttribute, T0Attribute, TintAttribute, RelCFAttribute, ParkedName, VesselAttribute, SlabRecipe,
     TrayRecipe, TabletRecipe }`.
   - These are client and server gameplay values. Build reads only `ItemAttribute`, and only if section 2.9 is taken.
 - **NPC food** goes through the same entry attributes: the NPC eat API writes Level, DishLeft, Fill and Pieces as players'
@@ -74,8 +80,8 @@ Dress right after the constructor, before any flair, and restage in the three up
 +local FoodMeshModels = require("./FoodMeshModels")
 -- :178-185 showLevel, after FoodModels.setLevel(...)
 +	FoodMeshModels.restage(model, attrs)
--- :256-262 fills, after FoodModels.setFill(...)
-+		FoodMeshModels.restage(model, attrs)   -- after setFill, so a hidden stage's Foam stays hidden
+-- :256-262 fills, before FoodModels.setFill(...)
++		FoodMeshModels.restage(model, attrs)   -- before setFill: it hands Liquid, RelCF and FullH to the shown stage
 -- :164-171 trimTo gains attrs; trim and :417/:426 pass them
 +	FoodMeshModels.restage(model, attrs)
 -- every full (:196, :211, :241, :267, :291, :302, :317, :348, :359, :371, :379, :390, :403, :416, :436, :445, :453,
@@ -179,7 +185,7 @@ A meshed held food shows its bite stage instead of being scaled. Parts items kee
 +			FoodMeshModels.restage(meshed, { [m.Hand.ATTR.EntryBitesLeft] = left })
 +			return true
 +		end
--- :138-162 setFill, after FoodModels.setFill(copy, f):   FoodMeshModels.restage(copy, { [A.Fill] = f })
+-- :138-162 setFill, before FoodModels.setFill(copy, f):   FoodMeshModels.restage(copy, { [A.Fill] = f })
 -- :692-697 heldLevel, after FoodModels.setLevel(copy, level):   FoodMeshModels.restage(copy, { [A.Level] = level })
 -- EatFood :412 and :747 pass step.left and left
 ```
@@ -230,7 +236,8 @@ No change. The near and far decision stays pure, and the meshed choice is the cl
 2. The table is typed by FoodMeshRules' types: Item, Stage, Mesh, Frame, Keep, Selector. Fields beyond these fail Luau's
    nested-table check.
 3. Every flair slot's vessel is a separate mesh, flagged `vessel` (Plate, Cup).
-4. One Liquid mesh at one cf across all of a vessel's stages; riders may differ per stage.
+4. A vessel's liquid may differ per stage (its own mesh, cf and full_h), for flared vessels. One liquid across the
+   stages stays the common case. Riders may differ per stage.
 5. `keep` covers every part that hosts an emitter, light, SurfaceGui or animated attribute. Meshes reports: the stew
    keeps only `Stew` (show false, the steam emitter's handle), its bubbles sculpted into each stage, and prop_plate
    shares the plate's HousePlate mesh.
