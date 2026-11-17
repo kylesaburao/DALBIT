@@ -8,8 +8,8 @@
 --   ContextOwnTower.new(segment, junction, crown) -> OwnTower   segment: ContextShaft's segment; junction:
 --                                                               ContextJunction's junction; crown: ContextCrown's crown
 --   OwnTower.ownTower(folder) -> Model   the tower into folder as one Persistent model, in chunks Above,
---     JunctionAbove, Top, Crown, Below, JunctionBelow and Base, the base within the players' reach
---     (DistrictPlan.REACH) colliding
+--     JunctionAbove, JunctionMid (MOONLIGHT's old slot, brief 81), Top, Crown, Below, JunctionBelow and Base, the base
+--     within the players' reach (DistrictPlan.REACH) colliding
 -- ModuleScript at ServerStorage.DalbitContext.ContextOwnTower. Mirror of studio/context/ContextOwnTower.luau in the
 -- project folder.
 local BuildRoot = require(script.Parent.BuildRoot)
@@ -98,6 +98,9 @@ function ContextOwnTower.new(
 		-- floor 181, a closed sky storey seen from outside only (no reach: nothing brings players onto it), its trees drawn
 		-- from a Random of its own on the own tower's seed, so the shared stream every other piece draws from is unchanged
 		junctionFloor("JunctionAbove", upJ, Random.new(O.seed))
+		-- MOONLIGHT's old slot since the move into GUST (brief 66), a closed sky storey seen from outside only like floor
+		-- 181 (no reach, nothing collides, no lift stop); its trees draw from its own seed (brief 81), so it differs from 181
+		junctionFloor("JunctionMid", Plan.Z_DECK_BOT, Random.new(Kit.OwnTower.MidSeed))
 		seg("Top", upJ + jh, O.top - O.crown_h)
 		local m, flush = Kit.chunk("Crown")
 		crown(m, c, h, h, O.top - O.crown_h, O.crown_h, O.mast, true)
