@@ -600,7 +600,7 @@ env = setmetatable({
 	NumberSequence = ctor("NumberSequence"), ColorSequence = ctor("ColorSequence"),
 	NumberSequenceKeypoint = ctor("NumberSequenceKeypoint"), ColorSequenceKeypoint = ctor("ColorSequenceKeypoint"),
 	TweenInfo = ctor("TweenInfo"), Rect = ctor("Rect"), Vector2 = Vector2, BrickColor = ctor("BrickColor"),
-	PhysicalProperties = ctor("PhysicalProperties"), Font = ctor("Font"),
+	PhysicalProperties = ctor("PhysicalProperties"),
 	task = { wait = function() end, spawn = function(f, ...) f(...) end, defer = function() end, delay = function() end },
 	Random = { new = function(seed)
 		local x = (seed or 1) % 2147483647
@@ -615,7 +615,16 @@ env = setmetatable({
 		}
 	end },
 	typeof = typeOf, require = requireModule, tick = os.clock, time = os.clock,
-	Font = { new = function(family, weight) return { Family = family, Weight = weight } end },
+	-- Font.new(family: string, weight: Enum.FontWeight?, style: Enum.FontStyle?), as the pinned Roblox definitions
+	-- (tools/luau/globalTypes.None.d.luau) declare it: a wrong argument count or kind errors as Roblox's does
+	Font = { new = function(...)
+		local family, weight, style = ...
+		assert(select("#", ...) <= 3, "mock: Font.new takes (family, weight?, style?)")
+		assert(type(family) == "string", "mock: Font.new's family is a string")
+		assert(weight == nil or tostring(weight):find("^Enum%.FontWeight%."), "mock: Font.new's weight is an Enum.FontWeight")
+		assert(style == nil or tostring(style):find("^Enum%.FontStyle%."), "mock: Font.new's style is an Enum.FontStyle")
+		return { Family = family, Weight = weight, Style = style }
+	end },
 	warn = function(...) end,
 }, { __index = _G })
 
