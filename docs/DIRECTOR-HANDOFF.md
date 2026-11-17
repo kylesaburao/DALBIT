@@ -29,6 +29,11 @@ rules.md proven-identical refactors land early (b2826532b); implementer logs per
 Later: quality replaced at 400k (new builder took over from quality.md at aea280eb8); brief 74 answers (feeding
 cancelled, DECISIONS 32b88c591) and brief 76 answers (3ca896c89) relayed; host-desk bug (sky car arrivals stand
 behind the desk) queued to npc-clock after E's check Play; rust's Production guard (option B) unblocks sky-car's C7.
+Then: the interviewer wrote briefs 71-81 and their answer rounds and shut down at the user's request (no questions
+pending); builder questions now come to the director. New builder **gust** (no place; briefs 79, 81). E landed at
+51d7f9929; its MOONLIGHT check Play reruns after a symlink probe fix (rojo.md d2a8d076a); then the user saves; then
+gust's tuning Play (released). TestPlace2 at sky-car's 361bbd95b (caveats, 75, 80); TestPlace4 at food's a9ff5c826
+(71+73 Play passed bar Reduce Motion); TestPlace6 at lasers' 832daf710 (77+78, Seoul being built).
 
 ## Close-up, session dir3 (2026-11-14; the user: "Shutdown session now")
 
