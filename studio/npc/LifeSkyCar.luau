@@ -7,10 +7,12 @@
 -- whose arrival floor is the house bay's, the house bay's host posted, both bays ready and a door point clear of the tea
 -- attendant's route): a car is booked at the Sky Garden's bay; the guests are made at the park's door point on SKY GATE's
 -- park staff site (Kit.Npc.ParkSite), walk to the trip's board points, are seated, and the car goes. On Landed they are
--- unseated at their exit points, count as entered and walk to the bay desk's greeting spot (Kit.Npc.GreetGap from the
--- bay host toward the exit points); then the house's arrival goes on (LifeArrive.arriveStep's verdict, Greet), and
--- LifeHost's bay host (desk Kit.Party.Desks.SkyCar) greets them. Until Landed the guests count as not entered, so the
--- house never prunes them off its floors. The party's deadline in Arrive is Kit.Npc.SkyCar.ArriveLimit (p.arriveLimit).
+-- unseated at their exit points, count as entered and walk to the bay desk's greeting spot (SkyCarPartyRules.greetSpot:
+-- in front of the bay stand, on the host's line, clear of its front face by the agent's radius and the spot's reach, its
+-- rows stepping away from the stand; the stand's depth is read from its desk point, HostDesks'); then the house's
+-- arrival goes on (LifeArrive.arriveStep's verdict, Greet), and LifeHost's bay host (desk Kit.Party.Desks.SkyCar)
+-- greets them. Until Landed the guests count as not entered, so the house never prunes them off its floors.
+-- The party's deadline in Arrive is Kit.Npc.SkyCar.ArriveLimit (p.arriveLimit).
 -- Leaving (about LeaveShare, the same eligibility, on the house bay's floor, before any lift gather): a car is booked
 -- at MOONLIGHT's bay, the party's claims go and it walks to the board points; once all stand there the guests are seated
 -- and the car goes, the party leaves the house's books (its members the ride's, p.boarding, Arrived) and the ride walks
@@ -41,8 +43,8 @@
 -- failing to load, car parties are off, warned once, and every party takes the lift; Life loads without it.
 -- State: the posts found, the bays' greeting records, SkyCarTrips' link and the warnings said once,
 -- LifeSkyCar's own.
--- Kit values: Kit.Npc (SkyCar, Venues, Tick, SpotReach, GreetGap, FloorBand, ParkSite, Staff), Kit.SkyCar.Names,
--- Kit.Party.Desks.SkyCar.
+-- Kit values: Kit.Npc (SkyCar, Venues, Tick, SpotReach, AgentRadius, AisleGap, GreetGap, FloorBand, ParkSite, Staff),
+-- Kit.SkyCar.Names, Kit.Party.Desks.SkyCar.
 -- Mirror of studio/npc/LifeSkyCar.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -56,6 +58,7 @@ local LifeParties = require("./LifeParties")
 local LifeWalkers = require("./LifeWalkers")
 local Rules = require("./SkyCarPartyRules")
 local StaffSites = require("./StaffSites")
+local HostDesks = require("./HostDesks")
 
 type Party = { [string]: any }
 type Member = { [string]: any }
@@ -132,6 +135,8 @@ end
 
 -- the warnings said once: a post's (by its full name) and the park's, which also turn car parties off (carsOff)
 local OFF = table.freeze({ Page = "page", Edge = "edge", Route = "route" })
+-- the warning said once when the bay stand's greeting spot cannot be measured
+local WARN = table.freeze({ Greet = "greet" })
 
 local function warnOnce(key: string, text: string)
 	if not said[key] then
@@ -330,22 +335,40 @@ local function backToLift(p: Party, trip: Trip)
 	warn(MODULE .. "party " .. tostring(p.id) .. "'s car did not leave the Sky Garden; it comes up by lift")
 end
 
--- the greeting walk at the bay desk: standing places round the greeting spot, Kit.Npc.GreetGap from the bay host
--- toward the exit points, facing the host
-local function greetWalk(p: Party, h: Host, trip: Trip)
+-- where the party stands at the bay stand, on the Building's plan: SkyCarPartyRules.greetSpot from the host's post, the
+-- way it faces and the stand's desk point, clear of the stand's front face by the agent's radius and the spot's reach
+-- (a walker may stop that far short). With no desk point or no facing, warned once, it stands GreetGap (the main desk's)
+-- clear of the post along the facing, as unmeasured
+local function greetSpot(h: Host, post: Place): Rules.Spot
+	local postAt: Rules.Point = { x = post.plan[1], y = post.plan[2] }
+	local fx, fy = LifeGeo.planVector(post.face - post.at)
+	local face: Rules.Point = { x = fx, y = fy }
+	local clear = C.AgentRadius + C.SpotReach
+	local desk = HostDesks.point(h.desk)
+	local spot: Rules.Spot? = nil
+	if desk ~= nil then
+		local dx, dy = LifeGeo.planOf(desk.WorldPosition)
+		spot = Rules.greetSpot(postAt, face, { x = dx, y = dy }, C.AisleGap, clear)
+	end
+	if spot ~= nil then
+		return spot
+	end
+	warnOnce(WARN.Greet, "the bay stand's desk point or the host's facing is missing: the party stands unmeasured")
+	local length = math.sqrt(fx ^ 2 + fy ^ 2)
+	local dir: Rules.Point = if length > 0 then { x = fx / length, y = fy / length } else { x = 1, y = 0 }
+	local out = C.GreetGap + clear
+	return { at = { x = postAt.x + dir.x * out, y = postAt.y + dir.y * out }, dir = dir }
+end
+
+-- the greeting walk at the bay desk: standing places round the greeting spot in front of the bay stand (greetSpot),
+-- rows stepping away from the stand, facing the host
+local function greetWalk(p: Party, h: Host)
 	local post, floor = h.post, h.floor
 	if post == nil or floor == nil then
 		return
 	end
-	local mid = Vector3.zero
-	for _, cf in trip.exitPoints do
-		mid += cf.Position / #trip.exitPoints
-	end
-	local out = LifeGeo.flat(mid - post.at)
-	local dir = if out.Magnitude > 0 then out.Unit else Vector3.xAxis
-	local gx, gy = LifeGeo.planOf(post.at + dir * C.GreetGap)
-	local dx, dy = LifeGeo.planVector(dir)
-	local places = LifeParties.standing({ gx, gy }, { dx, dy }, #p.members, floor)
+	local spot = greetSpot(h, post)
+	local places = LifeParties.standing({ spot.at.x, spot.at.y }, { spot.dir.x, spot.dir.y }, #p.members, floor)
 	LifeParties.setWants(p, function(_: Member, k: number)
 		return {
 			kind = Want.Walk,
@@ -421,7 +444,7 @@ local function carLeg(p: Party, h: Host, trip: Trip): boolean
 		m.entered = m.npc ~= nil
 		m.inPark = nil
 	end
-	greetWalk(p, h, trip)
+	greetWalk(p, h)
 	p.entered = true
 	return true
 end
