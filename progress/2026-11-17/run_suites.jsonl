@@ -1681,3 +1681,4 @@
 {"id":"run_suites:16716","writer":"run_suites","seq":16716,"t":"2026-11-17T07:17:58.288Z","task":"suites:62117-1794899713","kind":"step","stage":"suites, last club/tests/stadium_render_fixtures.luau 78.5s, slot wait 7.4s","n":207,"total":215}
 {"id":"run_suites:16717","writer":"run_suites","seq":16717,"t":"2026-11-17T07:18:02.814Z","task":"suites:62117-1794899713","kind":"step","stage":"suites, last gates/tests/joints_mock_test.py 39.3s, slot wait 12.7s","n":208,"total":215}
 {"id":"run_suites:16718","writer":"run_suites","seq":16718,"t":"2026-11-17T07:18:02.971Z","task":"suites:62117-1794899713","kind":"step","stage":"suites, last gates/tests/build_mock_test.py 43.4s, slot wait 13.9s","n":209,"total":215}
+{"id":"run_suites:16719","writer":"run_suites","seq":16719,"t":"2026-11-17T07:18:23.247Z","task":"suites:62117-1794899713","kind":"step","stage":"suites, last club/tests/show/prepared_parity_repertoire.luau 127.8s, slot wait 36.5s","n":210,"total":215}
