@@ -67,6 +67,10 @@ export type Tuning = {
 		RoofLift: number,
 		Sweep: number,
 	},
+	-- brief 76: LaserSync's tuning
+	Sync: { WaveLagBeats: number },
+	-- brief 76: the room-level shapes' blocks, each read through its own module's typed accessor
+	Room: { Chase: { [string]: any }, Snap: { [string]: any } },
 }
 export type Warn = (reason: string, detail: string?) -> ()
 export type Layout = {
