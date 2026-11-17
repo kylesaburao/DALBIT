@@ -115,6 +115,8 @@ class Cut:
         c = models["Cuts"][cut_kind]
         self.kind, self.cls, self.c = cut_kind, cls, c
         self.L, self.W = c["L"], c["W"]
+        # the parts' end segments overhang L by half their Overlap (FoodMeat: segLen = L / Segments * Overlap)
+        self.reach = self.L * (1 + (c["Overlap"] - 1) / c["Segments"])
         self.side_t = c["SideT"]
         self.T = 2 * c["SideT"] + sum(b[1] for b in c["Bands"])
         self.cap = c.get("FatCap", 0.0)
@@ -138,12 +140,13 @@ class Cut:
 
     def outline(self):
         step = WALL_STEP_SHARE * self.W
-        xs = np.linspace(-self.L / 2, self.L / 2, max(int(self.L / step), 8) + 1)
+        half = self.reach / 2
+        xs = np.linspace(-half, half, max(int(self.reach / step), 8) + 1)
         lo, hi = self.sides(xs)
         jag = END_JAG * self.L
-        right = [(self.L / 2 + jag * float(self.noise.signed(9.1, t * 4)), float(y))
+        right = [(half + jag * float(self.noise.signed(9.1, t * 4)), float(y))
                  for t, y in zip(np.linspace(0, 1, 7)[1:-1], np.linspace(lo[-1], hi[-1], 7)[1:-1])]
-        left = [(-self.L / 2 + jag * float(self.noise.signed(2.3, t * 4)), float(y))
+        left = [(-half + jag * float(self.noise.signed(2.3, t * 4)), float(y))
                 for t, y in zip(np.linspace(0, 1, 7)[1:-1], np.linspace(hi[0], lo[0], 7)[1:-1])]
         loop = [(float(x), float(y)) for x, y in zip(xs, lo)] + right + [
             (float(x), float(y)) for x, y in zip(xs[::-1], hi[::-1])] + left

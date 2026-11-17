@@ -21,21 +21,17 @@ from lib import materials
 
 from . import _field
 
-STAGE_PREFIX = "p"  # a stage's id: STAGE_PREFIX + portions left (the dump's p6 .. p0)
 DROP_CELL = 0.004  # studs, the height map's cell
+REST_PERCENTILE = 93  # a dropped piece rests on this percentile of its contacts, not the highest
 SINK = 0.25  # a piece settles this share of its thickness into what it lands on
 WALL_GAP = 0.006  # studs a piece keeps off the bowl's inside
-POOL_SHARE = 0.45  # the sauce pool's depth as a share of Pile.BaseH (pieces rest on the floor, half in it)
+POOL_SHARE = 0.25  # the sauce pool's depth as a share of Pile.BaseH (pieces rest on the floor, half in it)
 POOL_LEFT = {6: 1.0, 5: 1.0, 4: 0.85, 3: 0.7, 2: 0.5, 1: 0.32}  # the pool's depth share by portions left (a 6 dish)
 FILM = 0.0025  # studs, the thinnest sauce film
 BIT_SCALE = 0.55  # the last bits are torn pieces this much of a piece's size
 SMEAR_DRAG = 2.2  # the smear's length over its width: dragged by the chopsticks
 DROPLETS = 5
 UV_PAD = 0.01
-
-
-def stage_id(left):
-    return "%s%d" % (STAGE_PREFIX, left)
 
 
 def values(ctx):
@@ -51,20 +47,46 @@ def kit_tone(rgb, step):
 # ---------------------------------------------------------------- the dish
 
 class Dish:
-    """The banchan bowl's inside, from Kit.Food.Models.Banchan as FoodDishes.bowl builds it: the floor's top and the
-    inner radius the pile keeps within (FoodDishes.pile's ri = R - WallT)."""
+    """The banchan bowl's inside: the kit bowl's inside profile (`inner`, [(r, h), ...] from the floor's middle up),
+    and the pile's reach ri = R - WallT as FoodDishes.pile takes it (Kit.Food.Models.Banchan)."""
 
-    def __init__(self, models):
+    def __init__(self, models, inner):
+        from . import _kit
+
         b = models["Banchan"]
-        self.b = b
-        self.floor = b["FootH"] + b["FloorT"]
+        self.inner = inner
+        self.floor = _kit.floor_top(inner)
         self.ri = b["R"] - b["WallT"]
-        self.wall = b["R"] - b["WallT"] / 2  # the wall's inner face
-        self.rim = b["H"]
+        self.wall = max(r for r, _ in inner)
+        self._radius_at = _kit.radius_at
 
     def inside(self, z):
-        """The radius a piece may reach at height z: the wall's inner face less a gap; above the rim, the rim's."""
-        return self.wall - WALL_GAP
+        """The radius a piece may reach at height z, a gap in from the bowl's inside."""
+        return self._radius_at(self.inner, z) - WALL_GAP
+
+    def surface(self, r):
+        """The inside's height at radius r (the floor, then up the belly)."""
+        prof = self.inner
+        if r <= prof[0][0]:
+            return prof[0][1]
+        for (r0, h0), (r1, h1) in zip(prof, prof[1:]):
+            if r0 <= r <= r1 and r1 > r0:
+                return h0 + (h1 - h0) * (r - r0) / (r1 - r0)
+        return prof[-1][1]
+
+
+def bowl(pieces, name):
+    """The shared banchan bowl (one upload, its own texture set) from a dish's parts pieces (the dump's): the lip's
+    outer radius and top, the wall's thickness, the foot's radius and height. Returns (obj, inner)."""
+    from . import _kit
+
+    def named(n):
+        return [p for p in pieces if p["name"] == n]
+
+    lips, walls, foot = named("Lip"), named("Wall"), named("Foot")[0]
+    r = max(math.hypot(p["cf"]["pos"][0], p["cf"]["pos"][2]) + p["size"][0] / 2 for p in lips)
+    h = max(p["cf"]["pos"][1] + p["size"][1] / 2 for p in lips)
+    return _kit.bowl(name, r, h, walls[0]["size"][0], foot["size"][1] / 2, foot["size"][0])
 
 
 # ---------------------------------------------------------------- mesh pieces
@@ -247,22 +269,27 @@ def join(parts, island=None):
 # ---------------------------------------------------------------- dropping pieces into the dish
 
 class HeightMap:
-    def __init__(self, dish, base):
+    """The pile's top so far over the bowl, starting at the bowl's inside."""
+
+    def __init__(self, dish):
         self.dish = dish
         r = dish.wall
         self.n = int(2 * r / DROP_CELL) + 3
         self.o = -r - DROP_CELL
-        self.h = np.full((self.n, self.n), base)
+        c = self.o + (np.arange(self.n) + 0.5) * DROP_CELL
+        rr = np.hypot(c[:, None], c[None, :])
+        self.h = np.vectorize(dish.surface)(rr)
 
     def _ij(self, xy):
         ij = np.floor((xy - self.o) / DROP_CELL).astype(int)
         return np.clip(ij, 0, self.n - 1)
 
     def rest(self, part, sink):
-        """Moves the part down (or up) so its lowest points rest on the map, `sink` into it; then stamps it."""
+        """Moves the part down (or up) so it rests on the map, `sink` into it, its few highest contacts let pass
+        (pieces nest into one another as wilted food does); then stamps it."""
         ij = self._ij(part.v[:, :2])
         under = self.h[ij[:, 0], ij[:, 1]]
-        dz = float(np.max(under - part.v[:, 2])) - sink
+        dz = float(np.percentile(under - part.v[:, 2], REST_PERCENTILE)) - sink
         part.v[:, 2] += dz
         self.stamp(part)
         return part
@@ -348,27 +375,36 @@ class Kind:
         self.v, self.models = v, models
 
 
-def build(ctx, prefix, kind, food_rgb, liner_rgb, portions, seed):
-    """The stage meshes of one banchan item. kind: a Kind; food_rgb / liner_rgb: sRGB 0-255; portions: the dish's
-    Portions.Dish count."""
+def build(ctx, kind, colours, seed, bowl_name, food_name, src=None, only=None):
+    """Every mesh of one banchan item: the shared bowl in every stage, and per stage (the dump's p<k>, its value the
+    portions left) the food mesh, named food_name + Food + stage. kind: a _banchan_kinds Kind; colours: {slot name:
+    sRGB 0-255} (the food's, the sauce's, a stem's...). src: the dump item whose dish and stages the pile follows
+    (default the item's own); only: {src stage: this item's stage} to show just those (a prop dish shows the full
+    dish as its one stage, the same uploads as the dish's)."""
     from . import _banchan_look
 
     v = values(ctx)
     models = v["Models"]
-    dish = Dish(models)
+    src_item = ctx.specs["items"][src or ctx.id]
+    src_stages = src_item["stages"]
+    bowl_obj, inner = bowl(src_stages[0]["pieces"], bowl_name)
+    out = [_banchan_look.dress_bowl(ctx, bowl_obj)]
+    dish = Dish(models, inner)
     pile = models["Pile"]
     counts = pile["Counts"][kind.key]
     rng = np.random.default_rng(seed)
     noise = _field.Noise(seed)
-    pool_z = dish.floor + pile["BaseH"] * POOL_SHARE
-    hm = HeightMap(dish, dish.floor)
+    pool_top = dish.floor + pile["BaseH"] * POOL_SHARE
+    hm = HeightMap(dish)
     ri = dish.ri
+    stages = {s["name"]: int(s["value"]) for s in src_stages}
+    portions = max(stages.values())
 
     def scatter(reach):
         a, rr = rng.uniform(0, 2 * math.pi), math.sqrt(rng.uniform()) * reach * ri
         return rr * math.cos(a), rr * math.sin(a)
 
-    # the last bits by the smear, then the layer, then the mound (FoodDishes.pile's order of building)
+    # the last bits by the smear, then the layer, then the mound (FoodDishes.pile's order)
     a = rng.uniform(0, 2 * math.pi)
     smear_at = np.array([pile["SmearAt"] * ri * math.cos(a), pile["SmearAt"] * ri * math.sin(a)])
     pieces = []
@@ -378,71 +414,80 @@ def build(ctx, prefix, kind, food_rgb, liner_rgb, portions, seed):
             p = kind.piece(rng, noise, BIT_SCALE if band == 3 else 1.0)
             p.transform(_rot(rng.uniform(0, 2 * math.pi)))
             if band == 3:
-                off = (rng.uniform(-0.5, 0.5, 2) * ri * pile["LittleSpread"])
-                x, y = smear_at + off
+                x, y = smear_at + rng.uniform(-0.5, 0.5, 2) * ri * pile["LittleSpread"]
             else:
                 x, y = scatter(reach)
             p.v[:, :2] += (x, y)
             keep_inside(p, dish)
-            hm.rest(p, SINK * kind.sink)
+            thick = float(np.ptp(p.v[:, 2]))
+            hm.rest(p, SINK * kind.sink * min(thick, kind.pc.get("H", thick)))
+            keep_inside(p, dish)
             p.band = band
             p.top = float(p.v[:, 2].max())
             pieces.append(p)
-    # eating order: the mound, then the layer, each from its top; the last bits stay to p0
+    # the heap stands as high as the parts' full dish (the dump's first stage box), pressed down if it would not
+    top_now = max(p.top for p in pieces)
+    top_parts = src_stages[0]["box"]["max"][1]
+    if top_now > top_parts:
+        k = (top_parts - dish.floor) / (top_now - dish.floor)
+        for p in pieces:
+            ground = np.vectorize(dish.surface)(np.hypot(p.v[:, 0], p.v[:, 1]))
+            p.v[:, 2] = ground + np.maximum(p.v[:, 2] - ground, 0) * k
+            p.top = float(p.v[:, 2].max())
     eatable = sorted([p for p in pieces if p.band < 3], key=lambda p: (p.band, -p.top))
     bits = [p for p in pieces if p.band == 3]
 
-    # sauce: the pool under the pile and the p0 smear with its droplets
-    pool_island, smear_island = "pool", "smear"
-    wall = dish.wall
+    # the sauce: a pool under the pile, lower as the dish empties; at none left a dragged smear and droplets
     pools = {}
     for left in range(portions, 0, -1):
         share = POOL_LEFT.get(round(left * 6 / portions), POOL_LEFT[1])
-        depth = max((pool_z - dish.floor) * share, FILM)
-        reach = (dish.inside(dish.floor) - 0.004) * (0.75 + 0.25 * share)
-        outline = disc_points(reach, 0.012, noise, 0.06 * (1 - share), stretch=1.0)
+        level = dish.floor + max((pool_top - dish.floor) * share, FILM)
+        reach = dish.inside(level) - WALL_GAP
+        outline = disc_points(reach, 0.012, noise, 0.04 * (1 - share))
 
-        def z_of(x, y, edge, depth=depth):
-            return dish.floor + FILM + (depth - FILM) * (0.6 + 0.4 * edge) + 0.0015 * noise.signed(x * 20, y * 20)
+        def z_of(x, y, edge, level=level):
+            r = np.hypot(x, y)
+            ground = np.vectorize(dish.surface)(r) + FILM * 0.5
+            return np.maximum(level + 0.0012 * (1 - edge), ground)
 
-        pools[left] = film(outline, z_of, kind.slot("Pool"), pool_island, 0.03)
+        pools[left] = film(outline, z_of, kind.slot("Pool"), "pool", 0.03)
     sm_w = pile["SmearR"] * ri
     drag = math.atan2(smear_at[1], smear_at[0]) + math.pi / 2 + rng.uniform(-0.4, 0.4)
     s_out = disc_points(sm_w, 0.006, noise, 0.25, centre=tuple(smear_at), stretch=SMEAR_DRAG / 1.5, angle=drag)
 
     def smear_z(x, y, edge):
-        return dish.floor + FILM * (0.5 + 0.8 * edge)
+        return np.vectorize(dish.surface)(np.hypot(x, y)) + FILM * (0.4 + 0.8 * edge)
 
-    smear = [film(s_out, smear_z, kind.slot("Smear"), smear_island, 0.012)]
+    smear = [film(s_out, smear_z, kind.slot("Smear"), "smear", 0.012)]
     for _ in range(DROPLETS):
         c = smear_at + rng.uniform(-1, 1, 2) * sm_w * 1.8
         r = rng.uniform(0.004, 0.012)
-        smear.append(film(disc_points(r, 0.003, noise, 0.3, centre=tuple(c)), smear_z, kind.slot("Smear"),
-                          smear_island, r))
+        smear.append(film(disc_points(r, 0.003, noise, 0.3, centre=tuple(c)), smear_z, kind.slot("Smear"), "smear", r))
 
-    # the atlas: every piece's island once, the pool and smear islands planar over the dish
+    # the atlas: each piece's island once; the pool and the smear planar over the dish
+    wall = dish.wall
     rects = [("piece%d" % i, p.island[0], p.island[1]) for i, p in enumerate(pieces)]
-    rects += [(pool_island, 2 * wall, 2 * wall), (smear_island, 2 * wall, 2 * wall)]
+    rects += [("pool", 2 * wall, 2 * wall), ("smear", 2 * wall, 2 * wall)]
     scale, at = _field.shelf_pack(rects, UV_PAD)
+    index = {id(p): i for i, p in enumerate(pieces)}
 
-    def uv_of(p, i):
-        if p.island == pool_island or p.island == smear_island:
+    def uv_of(p):
+        if p.island in ("pool", "smear"):
             u0, v0 = at[p.island]
             return [[(u0 + (u + wall) * scale, v0 + (v + wall) * scale) for u, v in f] for f in p.uv]
-        u0, v0 = at["piece%d" % i]
+        u0, v0 = at["piece%d" % index[id(p)]]
         return [[(u0 + u * scale, v0 + v * scale) for u, v in f] for f in p.uv]
 
-    looks = _banchan_look.Looks(kind, models, food_rgb, liner_rgb, seed)
-    index = {id(p): i for i, p in enumerate(pieces)}
-    out = []
+    looks = _banchan_look.Looks(kind, colours, drag, smear_at, seed)
     n_eat = len(eatable)
-    for left in range(portions, -1, -1):
+    for stage, left in stages.items():
+        if only is not None and stage not in only:
+            continue
         keep = eatable[n_eat - int(round(n_eat * left / portions)):] + bits
         parts = keep + ([pools[left]] if left > 0 else smear)
-        obj = _object(prefix + "P%d" % left, parts, lambda p: uv_of(p, index.get(id(p))), kind.slot_names())
+        obj = _object(food_name + "Food" + stage.capitalize(), parts, uv_of, kind.slot_names())
         looks.dress(obj)
-        ctx.tag(obj, "solid", stages=(stage_id(left),), maps=["color", "normal"])
-        out.append(obj)
+        out.append(ctx.tag(obj, "solid", stages=[only[stage] if only else stage], maps=["color", "normal"]))
     return out
 
 
@@ -479,7 +524,6 @@ def _object(name, parts, uv_of, slot_names):
     mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
-    obj["slot_names"] = list(slot_names)
     return obj
 
 

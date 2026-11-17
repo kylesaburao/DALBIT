@@ -297,5 +297,5 @@ class Looks:
             mat = sear(name, self.mask(part.startswith("Top")), self.lo, self.hi)
         else:
             m = self.models
-            mat = cut_face(name, self.cut, m["Lean"][self.cls]["rgb"], m["Fat"]["rgb"], self.along_x)
+            mat = cut_face(name, self.cut, _field.rgb(m["Lean"][self.cls]), _field.rgb(m["Fat"]), self.along_x)
         obj.data.materials.append(mat)

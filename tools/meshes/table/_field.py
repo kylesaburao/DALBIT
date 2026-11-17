@@ -195,3 +195,17 @@ def shelf_pack(rects, pad):
         else:
             lo, best = mid, at
     return lo, best
+
+
+# ---------------------------------------------------------------- finishes
+
+def rgb(finish):
+    """A dumped finish's colour, sRGB 0-255: a resolved one's `rgb`, or a composition's (FoodModelKit.with: Base's
+    colour Mix of the way to Toward's)."""
+    if "rgb" in finish:
+        return list(finish["rgb"])
+    base = rgb(finish["Base"])
+    if "Toward" in finish:
+        toward = rgb(finish["Toward"])
+        return [b + (t - b) * finish["Mix"] for b, t in zip(base, toward)]
+    return base
