@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the glowsticks Tool's pure parts: ClubStickToolRules (studio/club/ClubStickToolRules.luau: a set
--- call's act, whether the sticks are held, a flip's step at most once per Kit.Emotes.SticksGap, driven here through
--- bursts of flips as ClubStickTool's sync and its waiting look use it), ClubNames' Tool and Module names, and the Kit
+-- call's act, whether the sticks are held), ToolFlip's step at most once per Kit.Emotes.SticksGap, driven here through
+-- bursts of flips as ClubStickTool's sync and its waiting look use it,, ClubNames' Tool and Module names, and the Kit
 -- gear names the Tool carries (Kit.Food.Tools.GearAttribute and GearDance, which the food hotbar's ToolRules.isGear
 -- reads). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/sticktool.luau kit studio/npc/tests/kit.luau
@@ -12,10 +12,11 @@
 local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local Rules = require("../ClubStickToolRules")
+local ToolFlip = require("../../services/ServerScriptService/DalbitFood/ToolFlip")
 local ClubNames = require("../client/ClubNames")
 
 local ACT = Rules.ACT
-local STEP = Rules.STEP
+local STEP = ToolFlip.STEP
 local GAP = Kit.Emotes.SticksGap
 
 local passed, failed = 0, {}
@@ -75,20 +76,20 @@ test("ACT: three distinct acts, frozen", function()
 end)
 
 test("flip: the state already told does nothing", function()
-	eq((Rules.flip(true, true, 0, GAP / 2, GAP, false)), STEP.None, "on, told on")
-	eq((Rules.flip(false, false, nil, 0, GAP, false)), STEP.None, "off, never told")
+	eq((ToolFlip.flip(true, true, 0, GAP / 2, GAP, false)), STEP.None, "on, told on")
+	eq((ToolFlip.flip(false, false, nil, 0, GAP, false)), STEP.None, "off, never told")
 end)
 
 test("flip: the first change and one a gap after the last apply at once", function()
-	eq((Rules.flip(true, false, nil, 0, GAP, false)), STEP.Apply, "never told")
-	eq((Rules.flip(false, true, 10, 10 + GAP, GAP, false)), STEP.Apply, "a gap after")
+	eq((ToolFlip.flip(true, false, nil, 0, GAP, false)), STEP.Apply, "never told")
+	eq((ToolFlip.flip(false, true, 10, 10 + GAP, GAP, false)), STEP.Apply, "a gap after")
 end)
 
 test("flip: a change within the gap waits out the rest of it, once", function()
-	local step, wait = Rules.flip(false, true, 10, 10 + GAP / 4, GAP, false)
+	local step, wait = ToolFlip.flip(false, true, 10, 10 + GAP / 4, GAP, false)
 	eq(step, STEP.Wait, "within the gap")
 	assert(math.abs(wait - GAP * 3 / 4) < 1e-9, "waits the rest of the gap, got " .. tostring(wait))
-	eq((Rules.flip(false, true, 10, 10 + GAP / 2, GAP, true)), STEP.None, "a look is due already")
+	eq((ToolFlip.flip(false, true, 10, 10 + GAP / 2, GAP, true)), STEP.None, "a look is due already")
 end)
 
 -- ClubStickTool's sync and its waiting look over a list of flips ({ at, want }, in time order): returns the state told
@@ -97,7 +98,7 @@ local function burst(flips: { { at: number, want: boolean } }): (boolean, number
 	local told, toldAt, tells, apart = false, nil :: number?, 0, {}
 	local want, due = false, nil :: number?
 	local function look(now: number)
-		local step, wait = Rules.flip(want, told, toldAt, now, GAP, due ~= nil)
+		local step, wait = ToolFlip.flip(want, told, toldAt, now, GAP, due ~= nil)
 		if step == STEP.Apply then
 			if toldAt ~= nil then
 				table.insert(apart, now - toldAt)
