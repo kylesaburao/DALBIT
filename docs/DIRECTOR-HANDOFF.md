@@ -15,6 +15,10 @@ duplicate code, and all eight PlayKit tools synced into every place. quality is 
 outside studio/npc; quality the rest of the survey plus F5-01 and the scrap spots (F1-17, "Build them"); npc-clock,
 after its in-flight work, F4-06, the npc debt and npc-efficiency; new builder **rust** (no place) the brief 62
 rewrites; a Sonnet helper removes merged worktrees and branches. Gate unchanged (the user's word).
+Housekeeping done (worktrees 393 to 172, branches 1519 to 441); it removed the testplace4/5/8 checkouts, recreated
+at main (rule in rojo.md, 4278e45b6). The **interviewer** peer session interviews the user on new requests and
+messages briefs (DIRECTOR.md "Who does what"). Brief 71 (order-progress row) went to new builder **food** on
+TestPlace4 (34876, served and connected). Rust scope: brief 70 item 7.
 
 ## Close-up, session dir3 (2026-11-14; the user: "Shutdown session now")
 
