@@ -13,8 +13,11 @@ import mathutils
 from items import _cup_kit as cup
 from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
 from table import _plated as pl
+from table import _plated_parts as pp
 
 NAME = "RicePlate"
+MENU_KEY = "SteamedRice"  # Kit.Food.Models.Plated's key, for a morsel built in another item
+MORSEL_KIND = "cube"  # Kit.Food.Models.Plated.SteamedRice.Kind
 ATLAS_UV = "item"
 DETAILS = (  # close-ups for the judge: (label, centre [x, y, z] studs, framed width, azimuth, elevation)
     ("mound, three-quarter", (0.0, 0.15, 0.0), 0.75, 30, 25),
@@ -47,7 +50,7 @@ def build(ctx):
     top = well["top"]
     size = pl.grain_size(ctx)
     look = pl.food_look(ctx)
-    mats = pl.rice_materials(NAME, look, ROUGHNESS, size)
+    mats = pp.rice_materials(NAME, look, ROUGHNESS, size)
     full_r = pl.reach(ctx, "p6")
     grain_patch = pl.patch(0)
     out = [plate]
@@ -57,7 +60,7 @@ def build(ctx):
                        scoops)
         heap.fit_height(pl.stage_top(ctx, stage) - top - size[2] * 0.6)
         n = max(30, int(FULL_GRAINS * rs * rs))
-        parts = pl.rice_heap(ctx.mesh_name("Rice", stage), heap, top, pl.CELLS[stage], grain_patch, mats, n,
+        parts = pp.rice_heap(ctx.mesh_name("Rice", stage), heap, top, pl.CELLS[stage], grain_patch, mats, n,
                              len(stage) * 7 + int(rs * 100), size)
         obj = pl.join_stage(ctx.mesh_name("Rice", stage), parts)
         out.append(ctx.tag(obj, ROLE_SOLID, stages=[stage], maps=[MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]))
@@ -81,7 +84,7 @@ def _finished(ctx, top, size, mats, grain_patch):
         heap = pl.Heap(x, y, pl.outline(r, 0.2, 50 + i), pl.dome(x, y, r, 1.0, 0.6, 0.25, 9 + i))
         heap.fit_height(r * 0.4)
         rect = (um, v0, u1, vm) if i == 0 else (u0, vm, um, v1)
-        parts += pl.rice_heap(ctx.mesh_name("Clump", i), heap, top, rect, grain_patch, mats, 10, 60 + i, size,
+        parts += pp.rice_heap(ctx.mesh_name("Clump", i), heap, top, rect, grain_patch, mats, 10, 60 + i, size,
                               grid=CLUMP_GRID)
     spots = []
     for _ in range(LEFT_GRAINS):
@@ -93,3 +96,17 @@ def _finished(ctx, top, size, mats, grain_patch):
     parts.append(g)
     obj = pl.join_stage(ctx.mesh_name("Rice", "p0"), parts)
     return ctx.tag(obj, ROLE_SOLID, stages=["p0"], maps=[MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS])
+
+
+def morsel_piece(ctx, name):
+    """A spoonful of the rice (table/_plated.py "morsels"): a clump with its grains, sized to the cube morsel."""
+    size = pl.grain_size(ctx)
+    mats = pp.rice_materials(NAME, pl.food_look(ctx, MENU_KEY), ROUGHNESS, size)
+    box, turn = pl.along(pl.morsel_box(ctx, MORSEL_KIND))
+    obj = pp.rice_clump(name, box, mats, size, 5, pl.MORSEL_CELLS[0], pl.MORSEL_CELLS[1])
+    return pl.settle(obj, turn)
+
+
+def morsel_inside(ctx):
+    """The cut face of a spoonful: the rice body."""
+    return pp.rice_materials(NAME, pl.food_look(ctx, MENU_KEY), ROUGHNESS, pl.grain_size(ctx))[0]

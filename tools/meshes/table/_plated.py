@@ -8,6 +8,11 @@ and the pile helpers the plated foods build their stages from. Blender axes (z u
                                         outer radius, and the inside profile [(r, h)] from the centre out to the lip
                                         (for _kit.radius_at).
 
+The pile toolkit (below the plate) lays a stage's atlas cell and patches (ATLAS_UV "item"), reads the dump (stage_top,
+share, reach, food_look, finish_look, cm), builds heaps (Heap, outline, dome, fit_stage), grains, strands and blobs, and
+dispatches morsels for the held items (DISHES, morsel_piece, morsel_inside). The pieces built on it (rice, noodles,
+toppings) are table/_plated_parts.py.
+
 The plate reads only Kit.Food.Models.Plate (the dump's `values`), never an item's pieces, so it is the same mesh with
 the same UVs in every item that shows it (the plated dishes, the bare plate, the Edit-time prop plate): one upload.
 Its UVs are final (the top and the underside as planar discs, the outer edge as two strips): an own_maps mesh keeps
@@ -246,10 +251,11 @@ def share(ctx, stage):
     return float(ctx.stage(stage)["driver"]["DishLeft"])
 
 
-def food_look(ctx):
-    """The item's food look from Kit.Food.Models.Plated (the dump's values): a finish, or Base mixed Toward."""
+def food_look(ctx, key=None):
+    """A menu item's food look from Kit.Food.Models.Plated (the dump's values): a finish, or Base mixed Toward. key is
+    the menu item (default ctx's plated item); an item with no entry takes Default."""
     plated = ctx.values["Models"]["Plated"]
-    entry = plated.get(ctx.item["variant"]["item"]) or plated["Default"]
+    entry = plated.get(key or ctx.item["variant"]["item"]) or plated["Default"]
     f = entry["Food"]
     return mix(f["Base"], f["Toward"], f["Mix"]) if "Base" in f else dict(f)
 
@@ -565,69 +571,11 @@ def join_stage(name, objs):
 # A cooked short-grain rice grain is about 5 x 2.7 x 2.2 mm; the house plate (Kit.Food.Models.Plate.R) is a 26 cm plate,
 # so a grain's size is these shares of the plate's radius.
 GRAIN_SHARE = (0.038, 0.02, 0.017)
-GRAIN_FREQ = 1.0  # rice body cells per grain length (the packed grains between the modelled ones)
-CREVICE = (-0.18, 0.25)  # the gaps between packed grains: value, roughness added
-GRAIN_DEPTH = 0.35  # the packed grains' relief, a share of a grain's thickness
 
 
 def grain_size(ctx):
     r = ctx.values["Models"]["Plate"]["R"]
     return tuple(r * s for s in GRAIN_SHARE)
-
-
-def grain_field(mat, size, seed=0.0):
-    """A packed-grain height (0 in the gaps, 1 on a grain's crown) over object coordinates: three Voronoi fields of
-    grain-shaped cells, each stretched along one axis, blended by a slow noise, so the grains lie every way."""
-    nodes, links = mat.node_tree.nodes, mat.node_tree.links
-    sel = cup.noise(mat, 1.0, 0.6 / size[0], detail=1.0)
-    stretch = size[0] / size[1]
-    bands = ((NOISE_LO, 0.45), (0.45, 0.55), (0.55, NOISE_HI))
-    total = None
-    for axis, (lo, hi) in enumerate(bands):
-        st = [stretch, stretch, stretch]
-        st[axis] = 1.0
-        vor = nodes.new("ShaderNodeTexVoronoi")
-        vor.feature = "F1"
-        vor.inputs["Scale"].default_value = 1.0
-        vor.inputs["Randomness"].default_value = 0.85
-        if "W" in vor.inputs:
-            vor.inputs["W"].default_value = seed
-        links.new(cup.coords(mat, 1.0, GRAIN_FREQ / size[0], stretch=tuple(st)), vor.inputs["Vector"])
-        dome = cup.remap(mat, vor.outputs["Distance"], 0.15, 0.62, 1.0, 0.0, smooth=True)
-        w = cup.math_op(mat, "MULTIPLY", cup.remap(mat, sel, lo - 0.04, lo + 0.04, 0.0, 1.0, smooth=True),
-                        cup.remap(mat, sel, hi + 0.04, hi - 0.04, 0.0, 1.0, smooth=True))
-        part = cup.math_op(mat, "MULTIPLY", dome, w)
-        total = part if total is None else cup.math_op(mat, "ADD", total, part)
-    return total
-
-
-NOISE_LO, NOISE_HI = 0.0, 1.0  # the selector noise's full range
-
-
-def rice_materials(name, look, roughness, size):
-    """(body, grain) materials for rice of a look: the body shows packed grains (crowns lighter, the gaps between them
-    darker and rougher, and their relief), the modelled grains a soft translucent mottle."""
-    body = food_material(name + "Body", look, roughness)
-    field = grain_field(body, size)
-    gap = cup.math_op(body, "SUBTRACT", 1.0, field)
-    cup.shift(body, gap, value=CREVICE[0])
-    cup.mottle(body, 1.0, 9.0, 0.04)
-    cup.roughness(body, gap, roughness, roughness + CREVICE[1])
-    cup.bump(body, field, 1.0, size[2] * GRAIN_DEPTH, 1.0)
-    grain = food_material(name + "Grain", look, roughness * 0.85)
-    cup.mottle(grain, 1.0, 60.0, 0.05)
-    return body, grain
-
-
-def rice_heap(name, heap, top, rect, grain_rect, mats, n, seed, size, grid=(26, 72)):
-    """A rice heap's pieces: the body (grid: its rings and segments) and n modelled grains over it, both in their
-    materials."""
-    body = heap.mesh(name + "Body", top, rect, rings=grid[0], segments=grid[1])
-    body.data.materials.append(mats[0])
-    spots = heap.surface_points(top, n, seed, reach=0.97, lift=size[2] * 0.15)
-    g = grains(name + "Grains", spots, size, seed + 1, grain_rect)
-    g.data.materials.append(mats[1])
-    return [body, g]
 
 
 def reach(ctx, stage):
@@ -640,143 +588,108 @@ def reach(ctx, stage):
 
 
 # ---------------------------------------------------------------- toppings
-def surface_z(heap, top, x, y):
-    """The food's surface height at (x, y): the heap's if there is one, else the well top."""
-    return top + (heap.h(x, y) if heap is not None else 0.0)
-
-
-def drape(name, cx, cy, size, yaw, thick, top, rect, heap=None, lift=0.0, curl=0.0, grid=(10, 6), disc=None):
-    """A thin slice laid over the food (or flat on the well): a slab `size` (length, width) studs turned by yaw
-    (radians), `thick` thick, following the heap's surface `lift` above it, its long ends curling up by `curl` studs.
-    disc: a radius(theta) outline instead of the rectangle (an egg white, a pancake). UVs planar into rect, the top and
-    bottom faces on the same texels."""
-    nx, ny = grid
-    c, s = math.cos(yaw), math.sin(yaw)
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new(kit.UV_NAME)
-    pts = []
-    for i in range(nx + 1):
-        row = []
-        for j in range(ny + 1):
-            a, b = i / nx * 2 - 1, j / ny * 2 - 1
-            if disc is not None:
-                th = math.atan2(b, a)
-                rho = max(abs(a), abs(b))
-                lx, ly = disc(th) * rho * math.cos(th), disc(th) * rho * math.sin(th)
-            else:
-                lx, ly = a * size[0] / 2, b * size[1] / 2
-            x, y = cx + lx * c - ly * s, cy + lx * s + ly * c
-            z = surface_z(heap, top, x, y) + lift + curl * a * a
-            row.append((x, y, z, (a + 1) / 2, (b + 1) / 2))
-        pts.append(row)
-    tops = [[bm.verts.new((x, y, z + thick)) for x, y, z, _, _ in row] for row in pts]
-    bots = [[bm.verts.new((x, y, z)) for x, y, z, _, _ in row] for row in pts]
-    u0, v0, u1, v1 = _inset(rect)
-
-    def put(f, ids):
-        for lp, (i, j) in zip(f.loops, ids):
-            lp[uv].uv = (u0 + (u1 - u0) * pts[i][j][3], v0 + (v1 - v0) * pts[i][j][4])
-
-    for i in range(nx):
-        for j in range(ny):
-            ids = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
-            put(bm.faces.new([tops[a][b] for a, b in ids]), ids)
-            put(bm.faces.new([bots[a][b] for a, b in reversed(ids)]), list(reversed(ids)))
-    ring = [(i, 0) for i in range(nx)] + [(nx, j) for j in range(ny)] + [(i, ny) for i in range(nx, 0, -1)] + \
-        [(0, j) for j in range(ny, 0, -1)]
-    for k in range(len(ring)):
-        a, b = ring[k], ring[(k + 1) % len(ring)]
-        ids = (a, b, b, a)
-        put(bm.faces.new((bots[a[0]][a[1]], bots[b[0]][b[1]], tops[b[0]][b[1]], tops[a[0]][a[1]])), ids)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    obj = kit._object(name, bm)
-    for p in obj.data.polygons:
-        p.use_smooth = True
-    return obj
-
-
-def turned(name, profile, rect, segments=24):
-    """A small turned piece (an egg half, a yolk) from a profile [(r, h)], its surface UVs put in rect."""
-    obj = kit.lathe(name, profile, segments)
-    return fit_uv(obj, rect, keep_aspect=False)
-
-
-def place(obj, x, y, z, yaw=0.0, tilt=(0.0, 0.0), scale=(1.0, 1.0, 1.0)):
-    """Moves a piece built at the origin: scaled, tilted about x then y, turned by yaw, then to (x, y, z)."""
-    import mathutils
-    m = (mathutils.Matrix.Translation((x, y, z)) @ mathutils.Matrix.Rotation(yaw, 4, "Z")
-         @ mathutils.Matrix.Rotation(tilt[1], 4, "Y") @ mathutils.Matrix.Rotation(tilt[0], 4, "X")
-         @ mathutils.Matrix.Diagonal((*scale, 1.0)))
-    obj.data.transform(m)
-    return obj
-
-
-def sticks(name, spots, size, rect, bevel=0.3):
-    """Julienned sticks (cucumber, carrot, scallion): a bevelled box of `size` at each spot (x, y, z, yaw, pitch), every
-    stick on the patch rect."""
-    import mathutils
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new(kit.UV_NAME)
-    u0, v0, u1, v1 = _inset(rect)
-    hx, hy, hz = size[0] / 2, size[1] / 2, size[2] / 2
-    corners = [(-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1), (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)]
-    faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-    for x, y, z, yaw, pitch in spots:
-        m = (mathutils.Matrix.Translation((x, y, z)) @ mathutils.Matrix.Rotation(yaw, 4, "Z")
-             @ mathutils.Matrix.Rotation(pitch, 4, "Y"))
-        vs = [bm.verts.new(m @ mathutils.Vector((a * hx, b * hy, c * hz))) for a, b, c in corners]
-        for fi, f in enumerate(faces):
-            face = bm.faces.new([vs[k] for k in f])
-            for lp, k in zip(face.loops, f):
-                a, b, c = corners[k]
-                along = (a + 1) / 2
-                across = ((b + 1) / 2 if fi in (0, 1) else (c + 1) / 2) * 0.5 + (0.5 if fi in (1, 4) else 0.0)
-                lp[uv].uv = (u0 + (u1 - u0) * along, v0 + (v1 - v0) * across)
-    obj = kit._object(name, bm)
-    mod = obj.modifiers.new("Bevel", "BEVEL")
-    mod.width = min(size[1], size[2]) * bevel
-    mod.segments = 2
-    from lib import geometry
-    geometry.apply_modifiers(obj)
-    for p in obj.data.polygons:
-        p.use_smooth = True
-    return obj
-
-
-def broth(name, well, level, rect, edge_drop=0.008, rings=8, segments=64):
-    """A pool of liquid filling the plate to `level` (a broth, a sauce): flat on top, its edge just past where the
-    plate's inside meets that level and tucked down under it, so it meets the plate with no seam."""
-    import mathutils
-    r = kit.radius_at(well["inner"], level) + edge_drop * 0.5
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new(kit.UV_NAME)
-    c = bm.verts.new((0.0, 0.0, level))
-    grid = []
-    for j in range(segments):
-        th = 2 * math.pi * j / segments
-        row = [bm.verts.new((r * (i / rings) * math.cos(th), r * (i / rings) * math.sin(th), level))
-               for i in range(1, rings + 1)]
-        row.append(bm.verts.new((r * math.cos(th), r * math.sin(th), level - edge_drop)))
-        grid.append(row)
-    for j in range(segments):
-        j1 = (j + 1) % segments
-        bm.faces.new((c, grid[j][0], grid[j1][0]))
-        for i in range(rings):
-            bm.faces.new((grid[j][i], grid[j][i + 1], grid[j1][i + 1], grid[j1][i]))
-    for f in bm.faces:
-        for lp in f.loops:
-            lp[uv].uv = (lp.vert.co.x, lp.vert.co.y)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for f in bm.faces:
-        if f.normal.dot(mathutils.Vector((0, 0, 1))) < 0:
-            f.normal_flip()
-    obj = kit._object(name, bm)
-    for p in obj.data.polygons:
-        p.use_smooth = True
-    return fit_uv(obj, rect)
 
 
 def material_of(obj, mat):
     obj.data.materials.append(mat)
     return obj
+
+
+# ---------------------------------------------------------------- real sizes, noodles
+PLATE_CM = 26.0  # the house plate is a 26 cm Korean restaurant plate: real food sizes in cm scale to its Kit radius
+
+
+def cm(ctx, x):
+    """A real length in cm as studs at the house plate's scale."""
+    return x * 2 * ctx.values["Models"]["Plate"]["R"] / PLATE_CM
+
+
+def noodle_r(ctx):
+    """A noodle's radius (Kit.Food.Models.Pieces.noodle.R)."""
+    return ctx.values["Models"]["Pieces"]["noodle"]["R"]
+
+
+def finish_look(ctx, name):
+    """A Kit.Food.Models.Finish entry's resolved look (Base mixed Toward when it is a blend)."""
+    f = ctx.values["Models"]["Finish"][name]
+    look = mix(f["Base"], f["Toward"], f.get("Mix", 0.0)) if "Base" in f and "Toward" in f else dict(f.get("Base", f))
+    look["material"] = f.get("Material", look["material"])
+    return look
+
+
+FIT_TOL = 0.004  # studs a stage's food may stand above the parts version's top before it is rebuilt lower
+FIT_TRIES = 3
+
+
+def fit_stage(ctx, stage, make):
+    """Builds a stage's pieces with make(over) and, while they stand above the parts version's top at that stage,
+    removes them and rebuilds with `over` (studs) taken off the heap: the toppings ride on the heap, so lowering the
+    heap brings the whole stage to the parts' height."""
+    import bpy
+    from lib import frames
+    target = stage_top(ctx, stage)
+    over = 0.0
+    for _ in range(FIT_TRIES):
+        parts = make(over)
+        hi = frames.bbox_roblox(parts)[1][1]
+        if hi <= target + FIT_TOL:
+            return parts
+        over += hi - target
+        for o in parts:
+            bpy.data.objects.remove(o)
+    return make(over)
+
+
+# ---------------------------------------------------------------- morsels (one bite held up, for the held items)
+# A morsel is built in its own frame (Blender axes, centred on x and y, resting on z = 0), untagged, its UVs in 0..1 on
+# a 2 x 2 grid of cells (the holder fits them into its own atlas).
+MORSEL_CELLS = ((0.0, 0.5, 0.5, 1.0), (0.5, 0.5, 1.0, 1.0), (0.0, 0.0, 0.5, 0.5), (0.5, 0.0, 1.0, 0.5))
+DISHES = {"MidnightNaengmyeon": "plated_midnight_naengmyeon", "Japchae": "plated_japchae",
+                  "KimchiFriedRice": "plated_kimchi_fried_rice", "SteamedRice": "plated_steamed_rice",
+                  "Default": "plated_default"}
+
+
+def _morsel_module(food_key):
+    import importlib
+    return importlib.import_module("table." + DISHES.get(food_key, DISHES["Default"]))
+
+
+def morsel_piece(ctx, food_key, name):
+    """One bite of a plated dish (by its menu key; any other key takes Default's look), in that dish's materials."""
+    return _morsel_module(food_key).morsel_piece(ctx, name)
+
+
+def morsel_inside(ctx, food_key):
+    """The material a bite's cut face takes for that dish."""
+    return _morsel_module(food_key).morsel_inside(ctx)
+
+
+def morsel_box(ctx, kind):
+    """A morsel's size in Blender axes (x, y, z) for a Kit piece kind: the dump's morsel_<kind> box when there is one,
+    else Kit.Food.Eat.Morsel (its length along x)."""
+    item = ctx.specs["items"].get("morsel_" + kind)
+    if item:
+        b = item["stages"][0]["box"]
+        lo, hi = b["min"], b["max"]
+        return (hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1])
+    e = ctx.values["Eat"]["Morsel"]
+    return (e["L"], e["W"], e["H"])
+
+
+def along(box):
+    """(length, width, height) of a Blender-axes box, its long side first; and whether that side is y."""
+    return (max(box[0], box[1]), min(box[0], box[1]), box[2]), box[1] > box[0]
+
+
+def settle(obj, turn):
+    """Centres a morsel on x and y, rests it on z = 0 and, when turn, turns its length from x onto y."""
+    import mathutils
+    if turn:
+        obj.data.transform(mathutils.Matrix.Rotation(math.pi / 2, 4, "Z"))
+    xs = [v.co.x for v in obj.data.vertices]
+    ys = [v.co.y for v in obj.data.vertices]
+    zs = [v.co.z for v in obj.data.vertices]
+    obj.data.transform(mathutils.Matrix.Translation((-(min(xs) + max(xs)) / 2, -(min(ys) + max(ys)) / 2, -min(zs))))
+    return obj
+
+
