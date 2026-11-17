@@ -8,6 +8,9 @@ review or quality tasks". Builders started: **npc-clock** on TestPlace (34874, f
 **sky-car** on TestPlace2 (34873, from docs/builders/sky-car.md; item 72 night capture first; MOONLIGHT release must be
 asked again), **quality** on TestPlace3 (34875, new: read-only survey of deferred review and quality items into
 docs/builders/quality.md; the user picks what to fix).
+Since: item 72 accepted (brief 69 items 75-76); sky-car idle on TestPlace2 (item 73 caveats and cleanup unpicked).
+quality's surveys landed (d73393ca7); the user's picks are brief 70 (99850f0b7): fixes F6-06, F3-05, F1-16, dead and
+duplicate code, and all eight PlayKit tools synced into every place. quality is building both.
 
 ## Close-up, session dir3 (2026-11-14; the user: "Shutdown session now")
 
