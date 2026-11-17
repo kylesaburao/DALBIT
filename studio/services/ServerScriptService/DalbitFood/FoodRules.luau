@@ -616,7 +616,15 @@ end
 
 -- the lattices of L by W cells (the grate's centre, then each half-cell offset along either axis) whose cells lie wholly
 -- on the pan's circle or the section's rectangle, each nearest the centre first, the densest first
-function FoodRules.grillFits(round: boolean, r: number, hx: number, hz: number, at: { x: number, z: number }, L: number, W: number): boolean
+function FoodRules.grillFits(
+	round: boolean,
+	r: number,
+	hx: number,
+	hz: number,
+	at: { x: number, z: number },
+	L: number,
+	W: number
+): boolean
 	local ax, az = math.abs(at.x) + L / 2, math.abs(at.z) + W / 2
 	if round then
 		return ax * ax + az * az <= r * r
@@ -624,7 +632,14 @@ function FoodRules.grillFits(round: boolean, r: number, hx: number, hz: number, 
 	return ax <= hx and az <= hz
 end
 
-function FoodRules.grillLattices(round: boolean, r: number, hx: number, hz: number, L: number, W: number): { { { x: number, z: number } } }
+function FoodRules.grillLattices(
+	round: boolean,
+	r: number,
+	hx: number,
+	hz: number,
+	L: number,
+	W: number
+): { { { x: number, z: number } } }
 	local function fits(x: number, z: number): boolean
 		return FoodRules.grillFits(round, r, hx, hz, { x = x, z = z }, L, W)
 	end
@@ -659,7 +674,14 @@ function FoodRules.grillLattices(round: boolean, r: number, hx: number, hz: numb
 	return all
 end
 
-function FoodRules.grillSpots(round: boolean, r: number, hx: number, hz: number, L: number, W: number): { { x: number, z: number } }
+function FoodRules.grillSpots(
+	round: boolean,
+	r: number,
+	hx: number,
+	hz: number,
+	L: number,
+	W: number
+): { { x: number, z: number } }
 	return FoodRules.grillLattices(round, r, hx, hz, L, W)[1]
 end
 
