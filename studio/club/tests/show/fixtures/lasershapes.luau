@@ -4,7 +4,8 @@
 -- energies and every meeting point. Not a suite: studio/club/tests/show/laser_fan_moves.luau, laser_group_shapes.luau
 -- and laser_venue_shapes.luau require it.
 -- The cases:
---   stadium today    -- the real SeoulShowPlan's laser rows (the sets Kit has live), the fixture's anchors, Kit's Rig;
+--   stadium today    -- the real SeoulShowPlan's laser rows (the sets Kit has live), the fixture's anchors (their stage
+--                    -- front the plan's, LaserVenueInput.stageFront), Kit's Rig;
 --                    -- spans from Rig.Aims about each laser's facing
 --   stadium built    -- the same and the fixture's rows of every set the plan has no row of yet, every set live (their
 --                    -- rebuild), spans from Rig.Aims for the new sets
@@ -17,6 +18,7 @@ local Fixture = require("./laserrig")
 local LaserAimWorld = require("../../../client/Show/Laser/LaserAimWorld")
 local LaserHeadroom = require("../../../client/Show/Laser/LaserHeadroom")
 local LaserField = require("../../../client/Show/Laser/LaserField")
+local LaserVenueInput = require("../../../client/Show/Laser/LaserVenueInput")
 local RigRows = require("../../../client/RigRows")
 local RigTypes = require("../../../client/RigTypes")
 local SeoulPlan = require("../../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
@@ -81,6 +83,7 @@ local function stadiumCases(Kit: any, warn: (string, string?) -> ()): { Case }
 	local rig: RigTypes.KitRig = Kit.ShowVenues.hanmadang.Rig
 	local P = SeoulPlan.Production
 	local anchors = RigRows.stadiumAnchors(Fixture.Stadium.Anchors :: RigTypes.StadiumAnchors)
+	anchors.front = LaserVenueInput.stageFront(SeoulPlan, warn)
 	local today = RigRows.stadium(P, rig, names, warn)
 	local production: RigTypes.StadiumProduction = { Names = Fixture.Stadium.Names, Fixtures = table.clone(P.Fixtures) }
 	-- a set the plan already has rows of keeps the plan's rows; the fixture stands in for the rest

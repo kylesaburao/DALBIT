@@ -1,7 +1,8 @@
 --!strict
 -- LaserPlanFallbacks: each stretch's fallbacks, their contract LaserPlan's header: the earlier stretches' layers of the
 -- same index, latest first, each refitted to the layer's budget, and a groove's or build's hero's own shape in each
--- other neighbour group. Allocation: each stretch's lists. State: none.
+-- other neighbour group (none for a hero that takes every laser, LaserPlanLayers.everyLaser). Allocation: each
+-- stretch's lists. State: none.
 -- Pure: no Roblox API, no Kit. ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserPlanFallbacks. Mirror of
 -- studio/club/client/Show/Laser/LaserPlanFallbacks.luau. Test: studio/club/tests/show/laser_engine.luau.
 local EnergyStep = require("./EnergyStep")
@@ -21,7 +22,8 @@ local LaserPlanFallbacks = {}
 
 -- the fitting rule (LaserFit) and the layers (LaserPlanLayers)
 local whole, groupsFrom, within = LaserFit.whole, LaserFit.groupsFrom, LaserFit.within
-local heroBudget, budgeted = LaserPlanLayers.heroBudget, LaserPlanLayers.budgeted
+local everyLaser, heroBudget, budgeted =
+	LaserPlanLayers.everyLaser, LaserPlanLayers.heroBudget, LaserPlanLayers.budgeted
 
 -- a layer's fallbacks: the earlier layers (latest first) in another shape, each refitted to the budget (within pool,
 -- count lasers, beams beams) in this layer's colour, level and index, one beam per laser in a calm layer or for a roof
@@ -119,7 +121,7 @@ local function fallbacksOf(
 			local calm = EnergyStep.ofPhase(slot.phase) == STEP.Calm
 			local fallbacks = fallbacksFor(rig, hero, heroes, pool, count, beams - accentBeams, calm)
 			local place = places[k]
-			if place ~= nil then
+			if place ~= nil and not everyLaser(rig, slot, hero.level) then
 				fallbacks = table.clone(fallbacks)
 				otherGroups(rig, hero, place, count, beams, fallbacks)
 				table.freeze(fallbacks)
