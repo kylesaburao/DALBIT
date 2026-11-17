@@ -95,14 +95,39 @@ local TEXTS: SkyCarPilotHudLayout.Texts = {
 local PILOT = SkyCarPilotHudLayout.size("Pilot", TEXTS, measure, PX, S)
 local PASSENGER = SkyCarPilotHudLayout.size("Passenger", TEXTS, measure, PX, S)
 
-test("the box is the boards' 288 x 188 (passenger 148): the edge line adds nothing, each Half is 120", function()
-	eq(SkyCarPilotHudLayout.sheetHeight("Pilot", S), 188, "the pilot panel's sheet")
-	eq(SkyCarPilotHudLayout.sheetHeight("Passenger", S), 148, "the passenger panel's sheet")
-	eq(PILOT.panelH, 188, "the pilot box's height")
-	eq(PASSENGER.panelH, 148, "the passenger box's height")
-	eq(PILOT.panelW, Kit.SkyCar.Screen.PanelWidth, "the box's width")
-	eq(PILOT.sheetW, PILOT.panelW, "the edge line inside the sheet")
-	eq(PILOT.half, 120, "each Half")
+test(
+	"the box is the boards' 288 x 188 (passenger 148) with no clearance line: the edge line adds nothing, each Half is 120",
+	function()
+		eq(SkyCarPilotHudLayout.sheetHeight("Pilot", S, false), 188, "the pilot panel's sheet")
+		eq(SkyCarPilotHudLayout.sheetHeight("Passenger", S, false), 148, "the passenger panel's sheet")
+		eq(PILOT.flatH, 188, "the pilot sheet with no line")
+		eq(PASSENGER.flatH, 148, "the passenger sheet with no line")
+		eq(PILOT.panelH, PILOT.sheetH, "the box is the tallest sheet")
+		eq(PILOT.panelW, Kit.SkyCar.Screen.PanelWidth, "the box's width")
+		eq(PILOT.sheetW, PILOT.panelW, "the edge line inside the sheet")
+		eq(PILOT.half, 120, "each Half")
+	end
+)
+
+test("the clearance line: shown adds RowGap and LabelHeight under HEIGHT's row, hidden leaves no gap", function()
+	local add = S.base.RowGap + S.LabelHeight
+	eq(SkyCarPilotHudLayout.noteHeight(S), add, "the line's room")
+	for _, size in { PILOT, PASSENGER } do
+		eq(size.sheetH, size.flatH + add, size.mode .. ": shown is hidden plus the line")
+		eq(SkyCarPilotHudLayout.sheetHeight(size.mode, S, true), size.sheetH, size.mode .. ": sheetHeight shown")
+		eq(SkyCarPilotHudLayout.sheetHeight(size.mode, S, false), size.flatH, size.mode .. ": sheetHeight hidden")
+	end
+	eq(
+		SkyCarPilotHudLayout.sheetHeight("Pilot", S, false),
+		2 * S.base.PanelPadding
+			+ S.base.ListLineHeight
+			+ S.base.SectionGap
+			+ 2 * S.base.ValueRowHeight
+			+ S.base.RowGap
+			+ S.base.SectionGap
+			+ S.base.ButtonHeight,
+		"hidden: the facts are SPEED and HEIGHT only"
+	)
 end)
 
 test(
@@ -128,14 +153,8 @@ test(
 				"facts row, " .. label
 			)
 		end
-		-- the clearance line stands centred in HEIGHT's row: it clears the label and the value from both sides
-		local label = measure(W.Height, PX.meta)
-		local value = measure(TEXTS.values[2], PX.value)
-		local note = measure(TEXTS.notes[1], PX.meta)
-		check(
-			2 * math.max(label, value) + note + 2 * b.RowGap <= PILOT.contentW,
-			"the centred clearance line overlaps HEIGHT's label or value"
-		)
+		-- the clearance line has a row of its own under HEIGHT's
+		check(measure(TEXTS.notes[1], PX.meta) <= PILOT.contentW, "the clearance line is cut")
 		for _, half in TEXTS.halves do
 			local cap = half.cap :: string
 			local capW = math.max(b.KeyCapSize, math.ceil(measure(cap, PX.meta)) + 2 * S.KeyPaddingX)
@@ -492,9 +511,24 @@ test("the readout pill: SectionGap each side and between its parts, the widest s
 	local value = math.max(measure(TEXTS.values[1], PX.value), measure(TEXTS.values[2], PX.value))
 	local fact = label + b.RowGap + value
 	local w = SkyCarPilotHudLayout.pillWidth(TEXTS, measure, PX, S)
-	local note = b.RowGap + measure(TEXTS.notes[1], PX.meta)
-	eq(w, math.ceil(5 * b.SectionGap + state + b.Hairline + 2 * fact + note), "the pill's width")
+	local column = math.max(fact, measure(TEXTS.notes[1], PX.meta))
+	eq(w, math.ceil(5 * b.SectionGap + state + b.Hairline + fact + column), "the pill's width")
 end)
+
+test(
+	"the readout pill: HEIGHT's column with the line fits the pill with room at the top and bottom, without it is one row",
+	function()
+		local shown = SkyCarPilotHudLayout.pillColumnHeight(S, true)
+		local hidden = SkyCarPilotHudLayout.pillColumnHeight(S, false)
+		eq(hidden, S.base.ValueRowHeight, "hidden: HEIGHT's row alone, no gap")
+		eq(shown, S.base.ValueRowHeight + S.base.TightGap + S.LabelHeight, "shown: the row, TightGap, the line")
+		check(shown < S.base.ButtonHeight, "the two lines touch the pill's top or bottom")
+		local note = measure(TEXTS.notes[1], PX.meta)
+		local w = SkyCarPilotHudLayout.pillWidth(TEXTS, measure, PX, S)
+		local state = SkyCarPilotHudLayout.stateWidth(TEXTS, measure, PX)
+		check(w >= 5 * S.base.SectionGap + state + S.base.Hairline + note, "the pill is narrower than the line")
+	end
+)
 
 print(passed .. " passed, " .. #failed .. " failed")
 if #failed > 0 then
