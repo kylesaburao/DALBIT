@@ -1,0 +1,157 @@
+"""setting_utensils: a diner's place utensils (SettingModels.utensils, recipe Utensils), one stage. Korean flat stainless
+chopsticks (a pair in the nested model Chopsticks, which the cosmetic chopsticks flair replaces) and the long sujeo
+spoon (nested model Spoon) lie side by side, their eating ends raised on a glazed white ceramic rest with a raised end
+each side.
+
+Meshes:
+- Rest (root): a saddle bar, its middle at the parts Rest's height where the utensils lie, rising to the RestEnds'
+  height at each end.
+- Chopstick (model Chopsticks): one stick on the parts Grip/Shank/Tip line, tapering to a rounded tip, with a
+  fine cross-ridged grip over the tip's span and an etched diamond band where the parts Band sits; shown twice (the
+  second stick by ctx.copy).
+- Spoon (model Spoon): a flat handle narrowing from its end to the neck, a shallow oval bowl over the two SpoonBowl
+  discs, and the same etched band as the chopsticks at the same distance from the handle's end.
+Surfaces: brushed stainless (colour and normal maps: the etching and ridges), glazed stoneware (colour); one roughness
+and metalness per mesh from its finish."""
+import math
+
+import mathutils
+
+from items import _chop_kit as C
+from lib.table_ctx import MAP_COLOR, MAP_NORMAL, ROLE_SOLID, roblox_matrix
+from table import _setting as S
+
+NAME = "PlaceUtensils"
+CHOPSTICKS, SPOON = "Chopsticks", "Spoon"  # the nested models (SettingModels.utensils)
+STEEL, CERAMIC = "Palette.Stainless", "Palette.Ceramic"
+STATION = 0.01  # studs between a stick's sections
+STICK_CORNER, STICK_SEG = 0.3, 3  # a flat stick's section: corner radius as a share of its thickness, arc segments
+TIP_NARROW = 0.7  # a flat stainless chopstick narrows and thins to about this share of the Tip piece at its point
+TIP_THIN = 0.85  # its thickness at the Tip piece's middle, a share of the grip's
+GRIP_FLAT = 0.6  # the grip keeps its full width over this share of its length, then tapers into the shank
+SPOON_ENDS = (0.25, 0.5)  # the handle keeps its end width over this share, and narrows to midway to the neck's width
+BOWL_SHELL = 0.6  # the pressed bowl's thickness as a share of the handle's
+BOWL_JOIN = 0.012  # studs the neck runs on into the bowl, so the two meet without a gap
+BOWL_GRID = 18  # the bowl's grid, each way
+REST_RISE = (1.6, 0.4)  # the rest's ends rise between these multiples of the RestEnd's length in from its ends
+REST_NOSE = 0.012  # studs at each end of the rest rounded in
+REST_CORNER, REST_SEG = 0.4, 4
+
+DETAILS = (
+    ("chopstick tips on the rest", (0.31, 0.04, 0.1), 0.26, 25, 40),
+    ("handle ends, etched bands", (-0.4, 0.02, 0.03), 0.3, 15, 55),
+    ("spoon bowl", (0.38, 0.04, -0.09), 0.24, 20, 45),
+)
+
+
+def _frame(piece):
+    """A utensil's own frame: the piece's cf, origin moved down to the bar's underside."""
+    return S.cf4(piece) @ mathutils.Matrix.Translation((0.0, -piece["size"][1] / 2, 0.0))
+
+
+def _rgb_mean(piece):
+    return sum(piece["resolved"]["rgb"]) / 3
+
+
+def chopstick(ctx, out):
+    grips = sorted(ctx.find("ChopstickGrip"), key=lambda p: p["cf"]["pos"][2])
+    first = grips[0]
+    frame = _frame(first)
+
+    def along(name):
+        p = min(ctx.find(name), key=lambda q: abs(q["cf"]["pos"][2] - first["cf"]["pos"][2]))
+        return S.local(frame, p["cf"]["pos"]).x, p
+
+    gx, grip = along("ChopstickGrip")
+    sx, shank = along("ChopstickShank")
+    tx, tip = along("ChopstickTip")
+    bx, band = along("ChopstickBand")
+    t_grip = grip["size"][1]
+    g0 = gx - grip["size"][0] / 2
+    t_end = tx + tip["size"][0] / 2
+    knots = [(g0, grip["size"][2], t_grip), (g0 + grip["size"][0] * GRIP_FLAT, grip["size"][2], t_grip),
+             (sx, shank["size"][2], t_grip), (tx, tip["size"][2], t_grip * TIP_THIN),
+             (t_end, tip["size"][2] * TIP_NARROW, t_grip * TIP_NARROW)]
+    obj = S.stick(ctx.mesh_name("Chopstick"), knots, STATION, STICK_CORNER, STICK_SEG)
+    tone = _rgb_mean(band) / _rgb_mean(grip)  # the parts Band's darker steel, as the etching's value
+    S.finish(obj, [S.etched_steel(ctx, STEEL, ctx.name + "ChopstickSteel", (bx, band["size"][0], tone),
+                          (tx - tip["size"][0] / 2, t_end))])
+    S.place(obj, frame)
+    out.append(ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.swatch(ctx, STEEL), model=CHOPSTICKS))
+    for other in grips[1:]:
+        d = mathutils.Vector(other["cf"]["pos"]) - mathutils.Vector(first["cf"]["pos"])
+        ctx.copy(obj, roblox_matrix(tuple(d)), model=CHOPSTICKS)
+    return g0, band, bx
+
+
+def spoon(ctx, out, band_from_end, band, tone):
+    handle = ctx.piece("SpoonHandle", path=[SPOON])
+    neck = ctx.piece("SpoonNeck", path=[SPOON])
+    bowls = sorted(ctx.find("SpoonBowl"), key=lambda p: -p["size"][1])
+    frame = _frame(handle)
+    t = handle["size"][1]
+    hx0 = -handle["size"][0] / 2
+    hx1 = handle["size"][0] / 2
+    nx = S.local(frame, neck["cf"]["pos"]).x
+    nx1 = nx + neck["size"][0] / 2
+    big, small = bowls[0], bowls[-1]
+    bx_big = S.local(frame, big["cf"]["pos"]).x
+    bx_small = S.local(frame, small["cf"]["pos"]).x
+    b_lo = bx_small - small["size"][1] / 2
+    b_hi = bx_big + big["size"][1] / 2
+    a, b = (b_hi - b_lo) / 2, big["size"][1] / 2
+    cx = (b_hi + b_lo) / 2
+    wh, wn = handle["size"][2], neck["size"][2]
+    knots = [(hx0, wh, t), (hx0 + handle["size"][0] * SPOON_ENDS[0], wh, t),
+             (hx1, wh + (wn - wh) * SPOON_ENDS[1], t), (nx, wn, t), (b_lo + BOWL_JOIN, wn, t)]
+    bar = S.stick(ctx.mesh_name("SpoonBar"), knots, STATION, STICK_CORNER, STICK_SEG, flat_end=True)
+    depth = big["size"][0]
+    shell_t = t * BOWL_SHELL
+
+    def bowl_point(u, v):
+        su, sv = 2 * u - 1, 2 * v - 1
+        x = su * math.sqrt(max(1 - sv * sv / 2, 0.0))
+        z = sv * math.sqrt(max(1 - su * su / 2, 0.0))
+        r2 = min(x * x + z * z, 1.0)
+        return (cx + a * x, t - shell_t / 2 - depth * (1 - r2) ** 1.2, b * z)
+
+    cup = S.grid_shell(ctx.mesh_name("SpoonBowl"), BOWL_GRID, BOWL_GRID, bowl_point, shell_t)
+    obj = S.join(ctx.mesh_name("Spoon"), [bar, cup])
+    S.finish(obj, [S.etched_steel(ctx, STEEL, ctx.name + "SpoonSteel", (hx0 + band_from_end, band["size"][0], tone))])
+    S.place(obj, frame)
+    out.append(ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.swatch(ctx, STEEL), model=SPOON))
+
+
+def rest(ctx, out):
+    bar = ctx.piece("Rest")
+    ends = ctx.find("RestEnd")
+    w, h = bar["size"][0], bar["size"][1]
+    reach = max(abs(e["cf"]["pos"][2]) + e["size"][2] / 2 for e in ends)
+    end_l = ends[0]["size"][2]
+    top = max(e["cf"]["pos"][1] + e["size"][1] / 2 for e in ends)
+    n = int(round(2 * reach / STATION))
+    rows = []
+    for i in range(n + 1):
+        s = -reach + 2 * reach * i / n
+        k = abs(s)
+        rise = (k - (reach - REST_RISE[0] * end_l)) / ((REST_RISE[0] - REST_RISE[1]) * end_l)
+        rise = max(0.0, min(rise, 1.0))
+        hh = h + (top - h) * rise * rise * (3 - 2 * rise)
+        nose = math.sqrt(max(1 - ((k - (reach - REST_NOSE)) / REST_NOSE) ** 2, 0.0)) if k > reach - REST_NOSE else 1
+        rows.append((s, 0.0, w * (0.55 + 0.45 * nose), hh * (0.6 + 0.4 * nose), 0.0))
+    obj = S.strip(ctx.mesh_name("Rest"), rows, lambda ww, hh, x: C.rounded_profile(ww, hh, REST_CORNER, REST_SEG))
+    m, tx = S.mat(ctx, CERAMIC, ctx.name + "RestGlaze")
+    S.ceramic(tx)
+    S.finish(obj, [m])
+    S.place(obj, mathutils.Matrix.Translation((bar["cf"]["pos"][0], 0.0, bar["cf"]["pos"][2]))
+            @ mathutils.Matrix.Rotation(math.pi / 2, 4, "Y"))
+    out.append(ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR], uniform=S.swatch(ctx, CERAMIC)))
+
+
+def build(ctx):
+    out = []
+    rest(ctx, out)
+    g0, band, bx = chopstick(ctx, out)
+    tone = _rgb_mean(band) / _rgb_mean(ctx.find("ChopstickGrip")[0])
+    spoon(ctx, out, bx - g0, band, tone)
+    return out
