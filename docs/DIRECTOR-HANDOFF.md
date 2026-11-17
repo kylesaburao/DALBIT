@@ -1,5 +1,14 @@
 # Director handoff
 
+## Live, session dir4 (2026-11-16)
+
+Serves running (`places.sh serve 34872 34874 34873 34875`, the user connected all four), auto-pull up. The user picked
+all three test places and the work: "npc-clock (Recommended), sky-car (Recommended), Check for other deferred code
+review or quality tasks". Builders started: **npc-clock** on TestPlace (34874, from docs/builders/npc-clock.md),
+**sky-car** on TestPlace2 (34873, from docs/builders/sky-car.md; item 72 night capture first; MOONLIGHT release must be
+asked again), **quality** on TestPlace3 (34875, new: read-only survey of deferred review and quality items into
+docs/builders/quality.md; the user picks what to fix).
+
 ## Close-up, session dir3 (2026-11-14; the user: "Shutdown session now")
 
 MOONLIGHT saved by the user after the sky car turn and the lamp fix. No builder survives; serves and auto-pull stopped
