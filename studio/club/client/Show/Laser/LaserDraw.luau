@@ -75,6 +75,8 @@ export type Tuning = {
 	IntroLevel: number,
 	BetweenLevel: number,
 	ReduceFadeBeats: number,
+	MainAllLasers: boolean,
+	DownbeatHitWholeRig: boolean,
 }
 -- a venue's input (LaserPlan.rig): its emitters, anchors, Kit rig and names, each emitter's span by its index
 -- (LaserAimWorld.spans), the shape fields' and the engine's tuning, the bar's beats

@@ -75,7 +75,12 @@ export type Tuning = {
 	Room: { Chase: { [string]: any }, Snap: { [string]: any } },
 }
 export type Warn = (reason: string, detail: string?) -> ()
+-- brief 76: each emitter's place for the sync modes and the room shapes, by emitter index, computed once by
+-- LaserFieldLayout: side 1 / -1 left / right of the stage axis as seen from the stage front; waveRank 0.. round the
+-- room from the stage bearing; quarter the kaleidoscope's sign 1 / -1, 0 with no four-way counterpart (dark)
+export type SyncPlace = { side: { number }, waveRank: { number }, quarter: { number } }
 export type Layout = {
+	syncPlace: SyncPlace?,
 	emitters: { Emitter },
 	beams: { { Beam } },
 	live: { boolean },
