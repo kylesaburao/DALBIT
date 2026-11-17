@@ -1428,6 +1428,9 @@ Kit.Sound.Sync = {
 	tag = "DalbitMusic",
 	tolerance = 0.5,   -- a seek is heard as a skip, so only past half a second
 	loadTimeout = 10,
+	-- a track that didn't load sits out of the draw this long (seconds), doubling per failure in a row up to retryMax
+	retryBase = 60,
+	retryMax = 900,
 }
 -- room for one track to fail to load and the next drawn to load in its place, both before the end
 Kit.Sound.Sync.lead = 2 * Kit.Sound.Sync.loadTimeout

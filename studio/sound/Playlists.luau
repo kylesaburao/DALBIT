@@ -10,9 +10,10 @@
 -- track plays for its TimeLength on the server clock, then the next starts. Kit.Sound.Sync.lead seconds before a
 -- track's end the next is loaded on a silent probe, so it starts at the end with no gap; its asset is published on the
 -- player as NextAsset meanwhile, for the clients to load it too. One that doesn't load within
--- Kit.Sound.Sync.loadTimeout is dropped from that zone's list for the server's life (a withdrawn library track) and the
--- next drawn in its place (if the lead runs out first, the next starts as soon as it loads), and a zone with none left
--- that loads loops its built track. Each start sets the player's Asset and Volume (the track's Kit.Sound.Assets entry)
+-- Kit.Sound.Sync.loadTimeout sits out of that zone's draws for a backoff (LoadRetry: Kit.Sound.Sync.retryBase doubling
+-- to retryMax per failure in a row) and the next is drawn in its place (if the lead runs out first, the next starts as
+-- soon as it loads); a zone with none left that loads loops its built track, with Track, TrackStart and NextAsset
+-- cleared, and tries its list again when the earliest backoff ends. Each start sets the player's Asset and Volume (the track's Kit.Sound.Assets entry)
 -- and its attributes Track (the asset key) and TrackStart (the server time it starts at), which MusicSync reads on each
 -- client to seek to the shared moment. NextStart, also on the player, is the server time the next track starts,
 -- published as soon as it is known (Transport): at each start its natural end, TrackStart plus the track's length; for
@@ -43,7 +44,7 @@
 -- panel shows it (Shuffle.after; wrapping at the end, and after the track a SKIP is still loading, so presses in a row
 -- walk the list) one reach after it loads; pick(zone, key) plays the asset `key` the same way; after either the shuffle
 -- carries on from that track, which is taken out of its round (Shuffle.played), so it isn't drawn again straight after.
--- A SKIP's track that doesn't load is dropped as any other and the next drawn in its place. pause(zone) holds the track
+-- A SKIP's track that doesn't load backs off as any other and the next is drawn in its place. pause(zone) holds the track
 -- where it is: the player's PausedAt attribute is set to the seconds reached (ReplicatedStorage.DalbitSound.Transport)
 -- and then it stops, so every client holds its copy there, and the next track's preload is called off; resume(zone)
 -- carries on from PausedAt: TrackStart is set that far before now, PausedAt cleared and the player started, and the
@@ -124,11 +125,13 @@ local MusicFadeRules = require(ReplicatedStorage.DalbitSound.MusicFadeRules)
 local PlaylistRules = require("./PlaylistRules")
 local PlacedZones = require("./PlacedZones")
 local PlacedChain = require("./PlacedChain")
+local LoadRetry = require("./LoadRetry")
 local S = Kit.Sound
 local rules = PlaylistRules.new(Transport)
 local Act = PlaylistRules.Act
 -- a release's overlap: the house's next track starts this long before the player DJ's decks end (their CROSSFADE default)
 local HAND_FADE = WorkConfig.build(Kit :: WorkConfig.KitView, Plan).Decks.Fade.Default
+local RETRY: LoadRetry.Config = { base = S.Sync.retryBase, max = S.Sync.retryMax }
 local ASSET_URI = "rbxassetid://" -- an uploaded asset's content URI, before its id
 -- a placed player carries its zone under Kit's name for the attribute the Building's players carry as SoundNames'
 if S.PlacedZoneAttribute ~= N.Attr.Zone then
@@ -153,6 +156,7 @@ type Zone = {
 	cued: string?,
 	cuedToken: number,
 	fade: number?, -- the CROSSFADE the zone's DJ set (seconds, see Playlists.fade), nil for none
+	loads: LoadRetry.Record, -- the tracks that failed to load, out of the draw until their retry time
 	handed: boolean?, -- true while a player DJ's decks have the zone (Playlists.hand), else nil
 }
 
@@ -208,7 +212,14 @@ end
 
 -- the next key of the zone's list, after the one playing
 local function draw(z: Zone): string?
-	return Shuffle.draw(z.list, S.Party[z.name], S.PartyShare[z.name], z.now, z.bags, random)
+	return Shuffle.draw(
+		LoadRetry.ready(z.loads, z.list, workspace:GetServerTimeNow()),
+		S.Party[z.name],
+		S.PartyShare[z.name],
+		z.now,
+		z.bags,
+		random
+	)
 end
 
 -- whether the asset `a` loads, and its length: a silent probe player (wired to nothing) loads it while the zone's
@@ -230,8 +241,8 @@ local function probe(z: Zone, a: { id: number }, my: number): (number?, AudioPla
 end
 
 -- the next track that loads, `key` first if given, else drawn: its key, length and probe. A library track can be
--- withdrawn: one that doesn't load is dropped for this server's life and the next drawn; nil once none left loads
--- (or the zone moves on). The next track's asset is published on the player (NextAsset) as soon as it loads, so each
+-- withdrawn or slow: one that doesn't load sits out of the draw for a backoff (LoadRetry) and the next is drawn; nil
+-- once none left that is due loads (or the zone moves on). The next track's asset is published on the player (NextAsset) as soon as it loads, so each
 -- client can load it before it starts (MusicSync).
 local function nextTrack(z: Zone, my: number, first: string?): (string?, number?, AudioPlayer?)
 	local key = first
@@ -240,39 +251,54 @@ local function nextTrack(z: Zone, my: number, first: string?): (string?, number?
 			key = draw(z)
 		end
 		if key == nil then
-			warnOnce(z.name, "its list is empty, so no next track")
+			if #z.list == 0 then
+				warnOnce(z.name, "its list is empty, so no next track")
+			end
 			return nil
 		end
 		local a = S.Assets[key]
 		local length, q = probe(z, a, my)
 		if length ~= nil and q ~= nil then
+			LoadRetry.loaded(z.loads, key)
 			z.player:SetAttribute(N.Attr.NextAsset, q.Asset)
 			return key, length, q
 		elseif z.token ~= my then
 			return nil
 		end
-		local i = table.find(z.list, key)
-		if i == nil or #z.list <= 1 then
-			return nil
-		end
-		table.remove(z.list, i)
-		publish(z)
-		warn("DalbitSound: " .. key .. " (" .. a.id .. ") didn't load; dropped from " .. z.name)
+		LoadRetry.failed(z.loads, RETRY, key, workspace:GetServerTimeNow())
+		warn(
+			"DalbitSound: " .. key .. " (" .. a.id .. ") didn't load in " .. z.name .. "; out of its draws for a while"
+		)
 		key = nil
 	end
 	return nil
 end
 
--- a zone with no track left that loads loops its built track
+local advance: (z: Zone, key: string?) -> () -- below: starts the next track
+
+-- a zone with no track left that loads loops its built track, no list track published as playing, and tries its list
+-- again when the earliest backoff ends (unless a start or staff verb has taken the zone over by then)
 local function fallBack(z: Zone)
 	warn("DalbitSound: no track of " .. z.name .. " loads; looping the built track")
 	local p = z.player
-	z.now, z.length, z.paused, z.cued, z.handed = nil, nil, nil, nil, nil
+	z.now, z.start, z.length, z.paused, z.cued, z.handed = nil, nil, nil, nil, nil, nil
+	p:SetAttribute(N.Attr.Track, nil)
+	p:SetAttribute(N.Attr.TrackStart, nil)
+	p:SetAttribute(N.Attr.NextAsset, nil)
 	p:SetAttribute(N.Attr.PausedAt, nil)
 	p:SetAttribute(N.Attr.NextStart, nil)
 	p.Asset, p.Volume, p.Looping = z.built.asset, z.built.volume, true
 	p:Play()
 	publish(z)
+	local wait = LoadRetry.wait(z.loads, workspace:GetServerTimeNow())
+	if wait ~= nil then
+		local my = z.token
+		task.delay(wait, function()
+			if z.token == my then
+				advance(z, nil)
+			end
+		end)
+	end
 end
 
 local carryOn: (z: Zone, my: number, start: number, length: number) -> () -- below: the next track at the end of this one
@@ -288,6 +314,7 @@ local function play(z: Zone, my: number, key: string, length: number, q: AudioPl
 		p.Asset = ASSET_URI .. a.id
 		p.Volume = volume(z, key)
 	end
+	p.Looping = false -- a retry after the built track looped
 	z.now, z.length, z.paused, z.cued = key, length, nil, nil
 	local go = rules.play(length, offset, at, workspace:GetServerTimeNow())
 	local start = go.start
@@ -347,14 +374,14 @@ end
 -- start `key` (or the next drawn) on the zone's player one reach (Kit.Sound.Sync.PressLead) after it has loaded, that
 -- start published as NextStart once known (cleared meanwhile); any earlier start or preload still running gives way.
 -- A given key (a skip's or pick's) is cued while it loads and taken out of its round (Shuffle.played) once it has.
-local function advance(z: Zone, key: string?)
+function advance(z: Zone, key: string?)
 	z.token += 1
 	local my = z.token
 	z.cued, z.cuedToken = key, my
 	z.player:SetAttribute(N.Attr.NextStart, nil)
 	local nextKey, length, q = nextTrack(z, my, key)
 	if key ~= nil and z.token == my then
-		-- the track that loaded in place of one dropped, so a SKIP meanwhile goes on from it
+		-- the track that loaded in place of one that failed, so a SKIP meanwhile goes on from it
 		z.cued = nextKey
 	end
 	local at: number? = nil
@@ -399,6 +426,7 @@ local function begin(name: string, player: AudioPlayer)
 		cued = nil,
 		cuedToken = 0,
 		fade = nil,
+		loads = LoadRetry.new(),
 		handed = nil,
 	}
 	zones[name] = z
