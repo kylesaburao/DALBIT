@@ -1,7 +1,7 @@
 # The Rust tooling workspace (brief 62, docs/ops/rules.md "Tooling is Rust"). One crate per tool; README.md lists them.
 [workspace]
 resolver = "3"
-members = ["cache", "checks", "checkset", "clash", "common", "datum", "gate", "geom", "graph", "hudicons", "keepout", "kit", "luaubundle", "luaupage", "mcheck", "mhold", "mjob", "msizes", "mstatus", "numerics", "planar", "plandiff", "poly", "pyrandom", "pysource", "registersongs", "seoul", "seoul-below", "seoul-core", "seoul-facades", "seoul-production", "seoul-roof", "seoul-roofshell", "seoul-site", "seoul-stadium", "seoul-towerkit", "seoul-towers", "spatial", "suites", "trackanalysis", "whichsuites"]
+members = ["cache", "checks", "checkset", "clash", "common", "datum", "gate", "geom", "graph", "hudicons", "keepout", "kit", "luaubundle", "luaupage", "mcheck", "mhold", "mjob", "mshot", "msizes", "mstatus", "numerics", "planar", "plandiff", "poly", "pyrandom", "pysource", "registersongs", "seoul", "seoul-below", "seoul-core", "seoul-facades", "seoul-production", "seoul-roof", "seoul-roofshell", "seoul-site", "seoul-stadium", "seoul-towerkit", "seoul-towers", "spatial", "suites", "trackanalysis", "whichsuites"]
 
 [workspace.package]
 edition = "2024"

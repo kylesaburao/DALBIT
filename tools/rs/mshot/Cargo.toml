@@ -1,0 +1,9 @@
+[package]
+name = "mshot"
+version = "0.1.0"
+description = "Files the newest screen_capture image (or an explicit file) into a gitignored docs/<dir>-captures/ folder under a record name."
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

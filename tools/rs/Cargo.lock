@@ -378,6 +378,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mshot"
+version = "0.1.0"
+
+[[package]]
 name = "msizes"
 version = "0.1.0"
 dependencies = [
