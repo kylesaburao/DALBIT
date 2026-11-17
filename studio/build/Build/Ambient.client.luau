@@ -111,8 +111,8 @@ type Effect = {
 -- at `turn`, a rotation about the CFrame `pivot`; CFrame.identity puts them back at rest. A part that has gone from
 -- under a piece is dropped from its offsets, so they hold no more than the parts the piece has
 local function turnAbout(piece: Instance, rest: Rest, pivot: CFrame, turn: CFrame)
-	local known = rest.offsets
-	local offsets: { [BasePart]: CFrame } = if known ~= nil then known else {}
+	local stored = rest.offsets
+	local offsets: { [BasePart]: CFrame } = if stored ~= nil then stored else {}
 	rest.offsets = offsets
 	local held = rest.offsetCount or 0
 	local function place(part: BasePart)
