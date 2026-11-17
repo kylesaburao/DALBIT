@@ -41,7 +41,7 @@ Path shorthand used below:
   chord blocks, so part counts are dominated by rings.
 - Near/far: each client builds an entry with the recipe's `full` within `Kit.Food.Detail.Radius` = 50 studs of the player on the
   player's floor (Hysteresis 10, scan every `Kit.Food.Table.Tick`), else the recipe's `simple` (one plain part; Kit:15692-15745,
-  `D.Simple` :15735-15744, additions :16507-16509, :16560-16562; `FD/TableDetail.luau:113-144`,
+  `D.Simple` :15735-15744, additions :16507-16510, :16607; `FD/TableDetail.luau:113-144`,
   `FD/TableDetailClient.client.luau:1-14`). Held copies on the server always use `full`.
 
 ### 1.1 Meat and stone plates (Kit.Food.Models Cuts/StonePlate: Kit:14438-14469, :14597-14605)
@@ -80,7 +80,7 @@ Shared shapes (one mesh family each, different colour):
 
 | Constructor | Used by | Parts (hand) | Size box | Named parts / attributes | Stage driver |
 |---|---|---|---|---|---|
-| `FoodPot.stewPot` (`FD/FoodPot.luau:25-160`) | recipe `StewPot`: items DoenjangJjigae, KimchiJjigae, GyeranJjim (all class Stew, `LAY.Stew` Level = full, `FS/FoodRules.luau:490-494`); no per-item variants | 97 = Foot, BellyLower, Belly 3 + Neck x14 + Lip x14 + StewFill + Ear x2 + StewOil + Stew + StewSheen + OilSpot x9 + Tofu 4 cubes x 2 + Zucchini 4 x 2 coins + Scallion 6 x 2 + StewPork x3 + Kimchi 3 x 2 + Bubble x14 (plus a `Props.steam` emitter on the `Stew` part) | R 0.32, H 0.30; neck outer radius 0.307; ears out to 0.39 on one axis (footprint `R*WallR + EarW - WallT/2`, `FoodModels.footprint` :161-163) -> 0.78 x 0.614 x 0.30; stew surface at H - 2*FOOT_H = 0.18; inner radius 0.272 | `Stew` (surface, the part steam attaches to: `return .surface`), 14 `Bubble` balls each tagged `FoodStewBubble` (`V.Bubble.Tag`, Kit:14525) with attributes BaseR, Rise, Period, Phase (`FoodPot.luau:143-156`). **No script in studio reads the tag or those attributes** (grep for `FoodStewBubble`, `ATTR.BaseR`, `Bubble.Tag`: only FoodPot, FoodModelKit, Kit; the 2026-11-01 external review pass 02 records the same) | spoonfuls: `Kit.Food.Stew.Spoonfuls` = 8 (Kit:14330-14335), `Portions.Dish.Stew` = Spoonfuls. The server writes the entry `Level` (`EatFood.spoonOff`, `FS/EatFood.luau:273`) but the pot shows none: `R.StewPot.update = noLevel` returns true for Level and changes nothing (`FoodRecipes.luau:342-354`) |
+| `FoodPot.stewPot` (`FD/FoodPot.luau:25-160`) | recipe `StewPot`: items DoenjangJjigae, KimchiJjigae, GyeranJjim (all class Stew, `LAY.Stew` Level = full, `FS/FoodRules.luau:490-494`); no per-item variants | 97 = Foot, BellyLower, Belly 3 + Neck x14 + Lip x14 + StewFill + Ear x2 + StewOil + Stew + StewSheen + OilSpot x9 + Tofu 4 cubes x 2 + Zucchini 4 x 2 coins + Scallion 6 x 2 + StewPork x3 + Kimchi 3 x 2 + Bubble x14 (plus a `Props.steam` emitter on the `Stew` part) | R 0.32, H 0.30; neck outer radius 0.307; ears out to 0.39 on one axis (footprint `R*WallR + EarW - WallT/2`, `FoodModels.footprint` :161-163) -> 0.78 x 0.614 x 0.30; stew surface at H - 2*FOOT_H = 0.18; inner radius 0.272 | `Stew` (surface, the part steam attaches to: `return .surface`), 14 `Bubble` balls each tagged `FoodStewBubble` (`V.Bubble.Tag`, Kit:14525) with attributes BaseR, Rise, Period, Phase (`FoodPot.luau:143-156`). **No script in studio reads the tag or those attributes** (`grep -rn Bubble studio` excluding tests finds only `Kit.Finish.Bubble` Kit:14506, `V.Bubble` :14524, the sound key `StewBubble` Kit:15547/:15572, FoodPot/FoodModelKit, and unrelated hits: chat bubbles in `studio/npc`, a `DalbitWork/WorkPropsCues.luau:124` emitter; so no aliased use; the 2026-11-01 external review pass 02 `docs/reviews/2026-11-01-external-review/passes/02-food-client.md:687-689` records the same). The bubbles are therefore static balls today, with the steam emitter `Props.steam(surf)` (Kit.Motion.SteamTag, driven by the client motion script) | spoonfuls: `Kit.Food.Stew.Spoonfuls` = 8 (Kit:14330-14335), `Portions.Dish.Stew` = Spoonfuls. The server writes the entry `Level` (`EatFood.spoonOff`, `FS/EatFood.luau:273`) but the pot shows none: `R.StewPot.update = noLevel` returns true for Level and changes nothing (`FoodRecipes.luau:342-354`) |
 
 ### 1.4 Drinks vessels (Kit.Food.Models Shot :14566, BeerGlass :14575, Soju :14534, Bead :14554, then WaterBottle :16388, BrownBottle :16555, Spill :16596)
 
@@ -110,7 +110,41 @@ Shared shapes (one mesh family each, different colour):
 | `dish` (`:215-243`) | `Dish` (per diner, Seed) | 13 (DishWell x2, DishBridge, SesameOil, Salt x4, Ssamjang x2, Sesame x3) | 0.51 x 0.26 x ~0.07 | parts as listed | none |
 | `tools` (`:287-311`) | `ToolRest` (table's centre, `Setting.luau:743`) | 35: Tray, TrayLip x4; nested Model `Tongs` (TongArm x2, TongHead x2, TongRidge x6, TongHinge = 11); nested Model `Scissors` (ScissorBlade/Tip/Shank x2 each, ScissorLoop ring of 6 chords x 2 = 12, ScissorPivot = 19) | 1.15 x 0.5 x 0.05 | nested Model `Tongs` is what the Tongs flair replaces (`flairOver(.., S.TableSlot, ..)`, `SettingRecipes.luau:98`); the hand lifts `ToolRest` as the scissors (`HandRules.lift`, `FD/HandRules.luau:242-243`) | Tongs flair |
 | `basket` (`:314-356`) | `Basket` (Seed) | 39: BasketBase, BasketSlat x12, BasketRim x12, 9 leaves (Lettuce 6 + Perilla 3), Garlic x3, Chilli x2 | Ø0.71, H 0.18 plus leaves tilted 36 deg (up to ~0.3) | leaf parts named `Lettuce`/`Perilla`; the hand lifts a `Leaf` from the Basket recipe (`HandRules.luau:244-245`) | none |
-| the empty setting's block props (not FoodModels) | `Props.places`/`spreadSetting` in the Building's `TableSetting_<x>_<y>` chunks (`Kit.Food.Table.SettingPrefix` Kit:14921): `Props.plate` one disc, `Props.banchan` one disc, `Props.chopsticks` one block, `Props.tumbler`, `Props.bottle` (`studio/build/Build/Props.luau:213-250`, :874, :914), hidden while a place is sat (`Setting.hide/show`, `SettingPieces.hidden`, `FS/SettingPieces.luau`) | one part each | PLATE_R/PLATE_T, BANCHAN_R/H, CHOPSTICK_L 1.2 x W 0.12 x T 0.05, TUMBLER 0.2/0.35, BOTTLE | Edit-time build parts, `Kit.Food.Table.KeepVisible` (Kit:14924) lists parts that always stay | n/a |
+| the empty setting's block props (not FoodModels) | see 1.6b | | | | |
+
+#### 1.6b The Edit-time empty setting (block props; the "cutlery holders" and the rest of the place setting before anyone sits)
+
+Built by `studio/build/Build/Props.luau` and `Dining.luau` into the Building's `TableSetting_<x>_<y>` chunks (`Kit.Food.Table.SettingPrefix`, Kit:14921; `Dining.SETTING = { spread = true }`,
+`Dining.luau:73`, :738-740; `Props.tableSetting` `:981-998`). While a diner's place is laid the pieces owned by it are hidden and the live FoodModels/SettingModels pieces take over
+(`Setting.hide/show`, `FS/SettingPieces.luau:1-18`; ownership by `Kit.Food.Table.PlaceReach` 1.45 / `PlaceToward` 0.6, Kit:14925-14935); `Kit.Food.Table.KeepVisible` (Kit:14924) names parts that always
+stay (NumberBase, NumberStem, NumberPlate). Names are Kit.Detail keys (Kit:4142-4192).
+
+| Constructor (Props.luau line) | What it is | Parts | Size box (Kit.Detail) | Notes |
+|---|---|---|---|---|
+| `Props.utensilBox` (:603-621) | the table's **cutlery holder** (a sujeo box): a walnut box with spoon handles and chopsticks standing in it, at the low end of a grill table | 3 (UtensilBox, Spoons, Chopsticks blocks) | L 0.7 x W 0.35 x H 0.35 + stainless blocks standing `UTENSIL_H / 2` = 0.3 above (UTENSIL_H 0.6, Kit:2331), so about 0.65 high | `Props.spreadSetting` end row (`:939-975`); only on spread tables |
+| `Props.chopstickRest` (:505-507) | the per-place **chopstick holder**: a ceramic block the chopsticks lie across | 1 (ChopstickRest) | REST_L 0.3 x REST_W 0.12 x REST_H 0.06 | `Props.places` (:874-910); live equivalent is the `Rest` bar + `RestEnd` x2 of `SettingModels.utensils` (1.6) |
+| `Props.chopsticks` (:237-239) | the per-place chopstick pair as one block | 1 | CHOPSTICK_L 1.2 x W 0.12 x T 0.05 | live: `Utensils` |
+| `Props.spoon` (:496-503) | spoon: bowl disc + handle block | 2 (SpoonBowl, Spoon) | SPOON_L 0.9, BOWL_R 0.1, W 0.05, T 0.03 | |
+| `Props.napkinBox` (:596-600) | napkin holder | 2 (NapkinBox, Napkin) | L 0.6 x W 0.4 x H 0.3 + tuft 0.15 | high-end row |
+| `Props.plate` (:213-215) | place plate, one disc | 1 | PLATE_R 0.55 x 0.08 | live: `Plate` |
+| `Props.riceBowl` (:510-512) | stainless rice bowl (`footed`: foot + body) | 2 | RICE_BOWL_R 0.3 x H 0.25 | no live equivalent in SettingModels |
+| `Props.waterCup` (:515-517) | stainless water cup | 1 | CUP_R 0.18 x CUP_H 0.35 | no live equivalent (the live place glass is `SojuGlass`) |
+| `Props.disc(.., "Shot", ..)` in `places`/`spreadSetting` | empty shot glass | 1 each | SHOT_R 0.08 x SHOT_H 0.15 | live: place glass `SojuGlass` |
+| `Props.sauceTrio` (:541-551) | three ceramic sauce dishes with a sauce disc each | 6 | SAUCE_R 0.14 x SAUCE_H 0.08, pitch 0.38 | live equivalent is the two-well `DippingDish` |
+| `Props.ssam` (:520-536) | walnut basket with 3 fanned leaves | 4 | BASKET_R 0.35 x H 0.15, leaves 0.55 x 0.35 x 0.03 | live: `Basket` (`SettingModels.basket`) |
+| `Props.callButton` (:590-594) | black base + brass button | 2 | CALL_R 0.15 x 0.06 | |
+| `Props.menuCard` (:624-639) | oak card in a slotted walnut base | 2 | 0.5 wide x 0.7 high x 0.03 | |
+| `Props.tableNumber` (:641-662) | brass stand: base, stem, plate; `Dining.numberPlate` puts digits on its faces by SurfaceGui | 3 | base R 0.12, stem 0.35 high, plate 0.3 x 0.2 x 0.03 | named parts `NumberBase`, `NumberStem`, `NumberPlate` (KeepVisible) |
+| `Dining.budVase` (`Dining.luau:545-551`) | 2-top bud vase | 4 (Vase, VaseNeck, Stem, Bloom) | `D.VASE_*` | |
+| `Props.banchan`, `Props.tumbler`, `Props.bottle`, `Props.dolsot` (:232-250, :799-806) | other Edit-time props (one disc each; dolsot = trivet + pot + rim + `Stew` disc with `Props.steam`) | 1-4 | BANCHAN_R/H, TUMBLER, BOTTLE, DOLSOT | used in kitchens, bars and shelves as well as tables |
+
+The brief names "cutlery holders" among the table's items (brief 72 item 1); in code the holders are `Props.utensilBox` and `Props.chopstickRest` (Edit-time) and the `Rest` pieces of
+`SettingModels.utensils` (run-time, `SettingModels.luau:189-194`); the in-hand utensils are separate (next row).
+
+In-hand utensils (not FoodModels constructors): `HeldUtensil.shape` (`FS/HeldUtensil.luau:1-60`) describes the chopsticks and tongs a held food rides on as a pair of plain sticks
+(`Kit.Food.Eat.Chopsticks` L 0.75 x W 0.03, Gap 0.05, Kit:15195; part names `EatNames.PART.Chopstick`/`Tong`, `FS/EatNames.luau:91-92`) and the spoon as one handle (`PART.SpoonHandle`) with a
+`SpoonBowl` disc sized from `Kit.Food.Setting.Pieces.Spoon`; `EatHeldModel` builds them. Parts carrying the utensil attribute (`Kit.Food.Tools.UtensilAttribute`) keep their size when
+the food is trimmed or scaled (`FS/HeldSize.luau:1-40`).
 
 ### 1.7 Where each model is laid (what a delivery lays; for the "menu items using it" column)
 
@@ -118,8 +152,11 @@ Shared shapes (one mesh family each, different colour):
   MeatThin/MeatThick/Set -> `MeatPlate`, n plates per item; grill sides -> `SideRecipe` (`GarlicDish`/`MushroomPlate`); Banchan -> 2 per
   item (`Banchan`, Food cycles 1..4) or a refill (no new model); Plate and Dessert -> `Plate` + FoodItem (plated); Stew -> `StewPot`;
   Drink -> bottles + glasses by `Kit.Food.Table.DrinkLay` (`Beer` -> `BrownBottle` + `BeerGlass`; every other drink item ->
-  `SojuBottle` + `SojuGlass`, Kit:16610-16613). Two menu items have no table model: ChampagneTower (coupes are server parts built by
-  DalbitBars) and LightstickSoda (`Card.GlyphOnly`, Kit:16636-16637).
+  `SojuBottle` + `SojuGlass`, Kit:16610-16613). ChampagneTower's coupes and tower are server parts built by DalbitBars, not by FoodModels
+  (`studio/services/ServerScriptService/DalbitBars/BarModels.luau:1-40`: `BarModels.coupe`, `BarModels.tower`, tray with brass rim, `Coupe_1..`, Kit.Bars.Coupe/Tower;
+  it only borrows `FoodModels.resolve` for finishes, `:30-32`; `Bars.server.luau:207`, :368 call `FoodModels.footprint`). LightstickSoda has
+  no lightstick model anywhere in the services (grep: only `MenuData.luau:375` and `DalbitWork/WorkConfig.luau:491`); `Card.GlyphOnly` (Kit:16636-16637) lists the glyphs `coupe`
+  and `lightstick` whose ordering cards show the glyph instead of a model, and the class-based `LAY.Drink` below still lays LightstickSoda as the soju bottle and glass.
 - Liquid colour is chosen by model, not by item: glasses have two liquid finishes (`SojuLiquid`; `Beer`/`Somaek` for the beer glass only,
   `FoodRecipes.luau:287-297`) and the bottles hold `SojuLiquid`/`Beer`/`Water`. `DrinkLay` names only `Beer`, so every other Drink-class
   item (Soju, GrapefruitSoju, YujaSoju, Somaek, Makgeolli, BarleyTea, Eclipse, FullMoon, Halo, Moonwater, UmbraOldFashioned,
@@ -141,7 +178,10 @@ Shared shapes (one mesh family each, different colour):
 | Soju shot glass | `Eat.Sips.SojuGlass` = 1 | 2 fill states (1, 0) + continuous pour |
 | Beer glass | `Eat.Sips.BeerGlass` = 3 | 4 fill states (1, 2/3, 1/3, 0) + continuous pour |
 | Water cup | `Eat.Sips.WaterCup` = 2 (cup is the SojuGlass model) | 3 |
-| Tower coupe | `Eat.Sips.ChampagneTower` = 3 (server parts, not FoodModels) | n/a |
+| Tower coupe | `Eat.Sips.ChampagneTower` = 3 (server parts in DalbitBars, not FoodModels) | n/a |
+| Meat plate | `Pieces` 4 = `Kit.Food.Table.PlatePieces` (Kit:15637), a piece leaves per grill place (child Model destroyed) | 5 piece-count states (4, 3, 2, 1, 0) |
+| Mushroom plate | `Pieces` 6 = `Kit.Food.Models.Mushroom.Count` | 7 piece-count states |
+| Grill piece on the grill / taken piece | cooking stage per side (section 3), not bites; a taken piece is eaten in 2 bites (Default) and then deleted | 4 stages per side x 2 sides |
 | Bottles | 7 shots soju/brown, 8 water | 8 / 9 fill values (pour by shot: `Interact.pour`, `FD/Interact.luau:238-243`) |
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -195,7 +235,7 @@ Shared shapes (one mesh family each, different colour):
 
 | Function / attribute | Writers | Readers |
 |---|---|---|
-| `Level` on an entry | `EatWorld.setLevel` -> `TableItems.set` (`FS/EatWorld.luau:115-117`) from `EatFood` (`:273`, `:316`, `:398`: stew spoon, portion taken, rice bowl's eaten share); initial laying `FS/FoodRules.luau:492-533`; `Setting.luau:755-765` (banchan laid at Level full) | each client's `TableDetailClient`: `entry.AttributeChanged` (`FD/TableDetailClient.client.luau:188`) -> recipe `update(model, attrs, name)` (`:158-174`); `FoodRecipes.showLevel` -> `FoodModels.setLevel(model, level, stepAt(Levels, level, DishLeft))` (`FD/FoodRecipes.luau:178-185`) |
+| `Level` on an entry | `EatWorld.setLevel` -> `TableItems.set` (`FS/EatWorld.luau:115-117`) from `EatFood` (`:273`, `:316`, `:398`: stew spoon, portion taken, rice bowl's eaten share); initial laying `FS/FoodRules.luau:492-533`; `Setting.luau:755-765` (banchan laid at Level full); the free banchan refill sets every banchan entry's Level back to full (`FS/FoodLay.luau:158-165`, `TableItems.set(entry, { [A.Level] = MODELS.Levels[1] })`; it does not reset `DishLeft`) | each client's `TableDetailClient`: `entry.AttributeChanged` (`FD/TableDetailClient.client.luau:188`) -> recipe `update(model, attrs, name)` (`:158-174`); `FoodRecipes.showLevel` -> `FoodModels.setLevel(model, level, stepAt(Levels, level, DishLeft))` (`FD/FoodRecipes.luau:178-185`) |
 | `DishLeft` | `EatFood.takePortion` via `world.setAttrs` (`FS/EatFood.luau:293-322`) | same recipes (Plate with FoodItem, Banchan, GarlicDish) through `showLevel` |
 | `Fill` on an entry | `EatHeldModel.world.setFill` (`FS/EatHeldModel.luau:138-162`; also writes the holder's `Hand.ATTR.Fill`), called by `EatDrinks` sips (`:306`), pours (`:372-387`), swig/douse/water (`:551`, `:590`, `:638`, `:688`), `ToolDrop` (`FS/ToolDrop.luau:255-261`); the place glass starts at Fill 0 (`Setting.luau:818-821`) | recipes `SojuGlass`, `BeerGlass`, `SojuBottle`, `BrownBottle`, `WaterBottle` `update = fills` -> `FoodModels.setFill(model, attrs.Fill or 1)` (`FoodRecipes.luau:256-262`) |
 | `Pieces` | `EatFood.takePiece`; the grill (`FoodGrill`, place takes a piece off a plate) | recipes MeatPlate, MushroomPlate `update` -> `trimTo` |
@@ -231,7 +271,11 @@ Shared shapes (one mesh family each, different colour):
 
 - The server API is shared: `Eat.pick/bite/sip/pour/eat/feed/toast` take a character Model, players' or NPCs' (`FS/Eat.luau:3-5`,
   `:23-44`), entry writes are the same `TableItems.set` calls.
-- **But a grep over `studio/npc` finds no caller of `Eat.bite/sip/eat/pour/pick/handPick`.** What NPC code does with table food:
+- **But greps over `studio/npc` and `studio/services/ServerScriptService` (excluding tests) found no NPC-side caller of `Eat.bite/sip/eat/pour/pick/handPick`
+  and no write of `Level`, `Fill`, `DishLeft` or `Pieces` outside `DalbitFood`** (patterns tried: `Eat\.(pick|bite|sip|eat|feed|pour|handPick|handPlace)`,
+  `LevelAttribute|A\.Level|FillAttribute|A\.Fill|LeftAttribute|PiecesAttribute|"Level"|"Fill"`; the one NPC use of the tipsy `LevelAttribute` is a different attribute, `studio/npc/LifeBodies.luau:80`;
+  `LifeFood` calls the bus as `(FoodBus.x :: any)(...)`, so the bus surface was checked from the other side: the `FoodBus.<name> =` assignments in `Food.server.luau:203-293` are sendGift, keyOf, placeOf,
+  trayFor, trayForJob, setDown, hasFood, npcGrill, help, none a bite or sip; the bite/sip words in `DinerPoses.luau:9` and `LifePoses.luau:4-7` are about animation scheduling). What NPC code does with table food:
   - it plays eating animations only: `Machine.activity` -> `N.Anim.Eat`, then `C.NoFoodAnim`/`C.FirstBite`/`C.FedEat[...]` by whether
     `FoodBus.hasFood(grillKey)` says food stands on the table (`studio/npc/LifeWalkers.luau:262-270`, `Machine.activity` `studio/npc/Machine.luau:340`, Kit:12943-12949);
   - grills: `FoodBus.npcGrill` (`FS/FoodGrill.luau:356`, wired `Food.server.luau:292`) places, flips and takes pieces for the party
