@@ -9689,7 +9689,25 @@ Kit.LaserEngine = table.freeze({
 				StarfieldStepBeats = 1 / 2,
 				StarfieldTwinkleSteps = 3,
 			}),
-			Snap = table.freeze({}),
+			-- the snap, sheet and radial shapes (Show/Laser/LaserSnapShapes): beats are a beat's share, lengths in
+			-- studs, shares of the halo's radii
+			Snap = table.freeze({
+				-- the strobe lattice (item 3: "crossing sheets of beams over the crowd that flash together"): every
+				-- laser's lattice beam flashes on for OnBeats at the start of every EveryBeats; starting values
+				Lattice = table.freeze({ EveryBeats = 1 / 4, OnBeats = 1 / 8 }),
+				-- the shockwave (item 14: "a ring of beams bursts outward from the room's centre, opening like a
+				-- wave"): the ring opens from From to To of the halo's radii over OpenBeats from each bar's downbeat,
+				-- dark for the rest of the bar; starting values
+				Shockwave = table.freeze({ OpenBeats = 1, From = 0, To = 1 }),
+				-- the pinwheel (item 14: "beams from every laser meet at the stage and rotate round it like a wheel,
+				-- stepping on each beat"): the wheel's rim Radius round the stage point, turning a Steps-th of a turn
+				-- each beat; starting values
+				Pinwheel = table.freeze({ Radius = 8, Steps = 16 }),
+				-- the wipe (item 14: "a sheet of beams wipes across the venue from one side to the other on each bar,
+				-- then back"): the sheet runs along the stage's axis Along of the halo's smaller radius either way and
+				-- crosses Across of it either way of the floor's centre; starting values
+				Wipe = table.freeze({ Across = 0.6, Along = 0.6 }),
+			}),
 		}),
 	}),
 	-- the engine's rules (Show/Laser: LaserPlan, LaserFrame; brief 51 items 1, 22, 29, 51, 52, 56, 57, 61, 66, 79 and
