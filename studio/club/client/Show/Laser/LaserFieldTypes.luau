@@ -5,6 +5,7 @@
 -- Types only: no values, no Roblox API. ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserFieldTypes. Mirror
 -- of studio/club/client/Show/Laser/LaserFieldTypes.luau. Test: studio/club/tests/show/laser_headroom.luau.
 local LaserHeadroom = require("./LaserHeadroom")
+local LaserNames = require("./LaserNames")
 local RigTypes = require("../../RigTypes")
 
 type Anchors = RigTypes.Anchors
@@ -27,6 +28,8 @@ export type Frame = {
 	hold: number,
 	holdBeats: number,
 	shift: number,
+	-- brief 76 items 1 and 14: how the drawn shape's lasers move together (LaserSync; nil: together)
+	sync: LaserNames.Sync?,
 }
 -- Kit.LaserEngine.Shapes
 export type Tuning = {

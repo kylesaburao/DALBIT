@@ -100,6 +100,8 @@ export type Slot = {
 	lastBuildBar: boolean,
 	darkBeat: number?,
 	burst: boolean,
+	-- brief 76 items 1 and 14: how its lasers move together, the keyed pick PICK.Sync (nil: together)
+	sync: LaserNames.Sync?,
 }
 export type ReducedSlot = {
 	startBar: number,
@@ -133,7 +135,8 @@ local COLOUR = LaserNames.Colour
 local LABEL = ShowNames.SectionLabel
 
 -- the keyed picks' field names, each salting one pick on the track key
-local PICK = table.freeze({ Hero = "signature_hero", Colours = "colour_pair", Order = "menu_order" })
+local PICK =
+	table.freeze({ Hero = "signature_hero", Colours = "colour_pair", Order = "menu_order", Sync = "sync_mode" })
 -- the menus' names, the keys of MENUS
 local MENU = table.freeze({
 	Intro = "intro",
