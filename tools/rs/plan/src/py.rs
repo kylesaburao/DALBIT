@@ -190,18 +190,51 @@ pub fn dist(p: (Num, Num), q: (Num, Num)) -> f64 {
     pymath::dist_312(Vec2::new(p.0.f(), p.1.f()), Vec2::new(q.0.f(), q.1.f()))
 }
 
+/// `enumerate(items)`: each item with its index as an int.
+#[allow(clippy::cast_possible_wrap)] // the plan's sequences are far shorter than i64's range
+pub fn enumerate<T>(items: impl IntoIterator<Item = T>) -> impl Iterator<Item = (Num, T)> {
+    items.into_iter().enumerate().map(|(i, t)| (Int(i as i64), t))
+}
+
+/// `items[i]` with Python's index rules: a negative index counts from the end.
+///
+/// # Panics
+/// On a float or out-of-range index (`TypeError`, `IndexError` in Python).
+#[must_use]
+pub fn item<T>(items: &[T], i: Num) -> &T {
+    let Some(k) = i.as_int() else {
+        panic!("TypeError: list indices must be integers or slices, not float");
+    };
+    let len = i64::try_from(items.len()).unwrap_or(i64::MAX);
+    let at = if k < 0 { k + len } else { k };
+    usize::try_from(at)
+        .ok()
+        .and_then(|a| items.get(a))
+        .unwrap_or_else(|| panic!("IndexError: list index out of range: {k} of {len}"))
+}
+
+/// `math.copysign(x, y)`: a float with `y`'s sign.
+#[must_use]
+pub fn copysign(x: Num, y: Num) -> f64 {
+    x.f().copysign(y.f())
+}
+
 /// `math.remainder(x, y)`.
 #[must_use]
 pub fn remainder(x: Num, y: Num) -> f64 {
     pymath::py_remainder(x.f(), y.f())
 }
 
-/// `range(start, stop, step)` of ints (empty for a float or a zero step, which Python rejects).
+/// `range(start, stop, step)` of ints.
+///
+/// # Panics
+/// On a float argument (`TypeError` in Python) or a zero step (`ValueError`), as Python raises.
 #[must_use]
 pub fn range(start: Num, stop: Num, step: Num) -> Vec<Num> {
     let (Some(a), Some(b), Some(s)) = (start.as_int(), stop.as_int(), step.as_int()) else {
-        return Vec::new();
+        panic!("TypeError: 'float' object cannot be interpreted as an integer: range({start}, {stop}, {step})");
     };
+    assert!(s != 0, "ValueError: range() arg 3 must not be zero");
     let mut out = Vec::new();
     let mut k = a;
     while (s > 0 && k < b) || (s < 0 && k > b) {

@@ -5,8 +5,8 @@
 //! Python picks the constants by reflection (every module-level UPPER_CASE name whose value is a number or a nested
 //! tuple or list of numbers, after `build()`); here the set is pinned in [`crate::exported`].
 //!
-//! TARGETS comes from the clearance registries (a later stage); until then the block is written empty, and the
-//! stdout line counts its rows.
+//! TARGETS comes from the clearance registries ([`crate::registry::Registry::export_targets`], filled by
+//! [`crate::build::floors`]); the stdout line counts its rows.
 
 use crate::num::Num;
 use crate::pyfmt;

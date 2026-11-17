@@ -4,6 +4,7 @@
 
 use std::process::ExitCode;
 
+use plan::build::floors;
 use plan::export;
 use plan::exported::exported;
 
@@ -17,7 +18,7 @@ fn main() -> ExitCode {
     match args.as_slice() {
         [cmd, out] if cmd == EXPORT => {
             let values = exported();
-            let targets = Vec::new();
+            let targets = floors().registry.export_targets();
             if let Err(e) = std::fs::write(out, export::page(&values, &targets)) {
                 eprintln!("plan: {out}: {e}");
                 return ExitCode::FAILURE;

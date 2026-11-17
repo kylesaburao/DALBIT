@@ -14,16 +14,25 @@
 //!   `Wd`, `Ws`), and `html.escape`.
 //! - **Constants** ([`consts`]): every module-level constant of render_plan.py, under its Python name, with a
 //!   `render_plan.py:LINE` comment; the drift test (`tests/drift.rs`) holds each to the Python's line and expression.
-//! - **Export** ([`export`], [`exported`]): `plan export OUT.luau` writes what export_luau.py writes; the exported set
-//!   is pinned in [`exported::exported`].
+//! - **Sheet** ([`svg`], [`draw`], [`registry`], [`sector`], [`build`]): `main_plan` and `lower_plan` as the Python's
+//!   5c3 wrappers leave them, statement for statement, each building its SVG elements and registering what it draws in
+//!   a [`registry::Registry`] (the clearance registries as a build context: no globals); a `target` keeps the
+//!   [`registry::Group`] `npc_approaches.py` reads from its caller's locals. Python's raises are panics.
+//! - **Export** ([`export`], [`exported`]): `plan export OUT.luau` writes what export_luau.py writes (constants and the
+//!   TARGETS block); the exported set is pinned in [`exported::exported`].
 //! - No file of the Python is read at run time; tests read the committed outputs as oracles.
 
+pub mod build;
 pub mod consts;
+pub mod draw;
 pub mod export;
 pub mod exported;
 pub mod num;
 pub mod py;
 pub mod pyfmt;
+pub mod registry;
+pub mod sector;
+pub mod svg;
 pub mod value;
 
 pub use num::Num;

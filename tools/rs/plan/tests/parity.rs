@@ -1,12 +1,12 @@
 //! `plan export` against the committed `studio/build/Plan.luau` (export_luau.py's output, the oracle): the exported
-//! set is Plan.luau's names, and the page is byte for byte the committed one up to its TARGETS block. Stage 2 (the
-//! registries) fills TARGETS, and this test then compares the whole file.
+//! set is Plan.luau's names, and the page, constants and TARGETS block, is byte for byte the committed one.
 //! Run: `cargo test -p plan --test parity` from `tools/rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use plan::build::floors;
 use plan::export::{self, TARGETS_OPEN};
 use plan::exported::exported;
 
@@ -63,21 +63,31 @@ fn the_exported_set_is_plan_luaus() {
     );
 }
 
+/// The first line where two pages differ, as a failure message.
+fn difference(ours: &str, theirs: &str) -> String {
+    let first = ours.lines().zip(theirs.lines()).position(|(a, b)| a != b);
+    let line = first.unwrap_or_else(|| ours.lines().count().min(theirs.lines().count()));
+    format!(
+        "first difference at line {}:\n  ours   {:?}\n  theirs {:?}",
+        line + 1,
+        ours.lines().nth(line),
+        theirs.lines().nth(line)
+    )
+}
+
 #[test]
 fn the_constants_block_is_byte_identical() {
     let committed = committed();
     let page = export::page(&exported(), &[]);
     let (ours, theirs) = (before_targets(&page), before_targets(&committed));
-    if ours != theirs {
-        let first = ours.lines().zip(theirs.lines()).position(|(a, b)| a != b);
-        let line = first.unwrap_or_else(|| ours.lines().count().min(theirs.lines().count()));
-        panic!(
-            "first difference at line {}:\n  ours   {:?}\n  theirs {:?}",
-            line + 1,
-            ours.lines().nth(line),
-            theirs.lines().nth(line)
-        );
-    }
+    assert!(ours == theirs, "{}", difference(ours, theirs));
+}
+
+#[test]
+fn the_whole_file_is_byte_identical() {
+    let committed = committed();
+    let page = export::page(&exported(), &floors().registry.export_targets());
+    assert!(page == committed, "{}", difference(&page, &committed));
 }
 
 /// The sheet, render_plan.py's committed output.
@@ -97,8 +107,9 @@ fn the_sheet_holds_defs_after_its_svg_tag() {
 #[test]
 fn the_summary_line_counts_both() {
     let n = exported().len();
+    let targets = floors().registry.targets.len();
     assert_eq!(
-        export::summary(n, 0, "OUT.luau"),
-        format!("{n} constants, 0 targets -> OUT.luau")
+        export::summary(n, targets, "OUT.luau"),
+        "578 constants, 334 targets -> OUT.luau"
     );
 }

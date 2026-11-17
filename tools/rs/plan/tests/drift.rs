@@ -31,64 +31,18 @@ const IMPORT: &str = " import ";
 /// A ported value's tolerance against the Python's literal (the literals read as doubles are exact).
 const EXACT: f64 = 0.0;
 
-/// Python names a later stage ports: the registries, the drawing and the checks (stage 2 onward).
+/// Python names a later stage ports: the rest of the sheet's drawing and the checks (stage 2b onward).
 const LATER: &[&str] = &[
-    // the registries
-    "OBST",
-    "SECTORS",
-    "TARGETS",
-    "reg",
-    "reg_sector",
-    "target",
-    "front_point",
-    "table",
-    "wall_with_openings",
-    "reg_core",
-    // sheet drawing (each plan draws and registers what it draws)
-    "attrs",
-    "View",
-    "stext",
-    "grill_table",
-    "raft",
-    "cross_pts",
-    "columns",
-    "lift_shafts",
-    "core",
-    "facade_fins",
-    "stair_plan",
-    "extras_main",
+    // sheet drawing (the floors' drawing and registries are ported)
     "build",
-    "main_plan",
-    "lower_plan",
     "section",
     "legend",
     "notes",
     "north_scale",
-    "lounge_booth",
-    "club_parts",
-    "umbra_piano_parts",
-    "ledge_box",
-    "pit_ledge_face",
-    "standing_box",
-    "hightop_box",
-    "halo_point",
-    "window_ledge_box",
-    "soban_seats",
-    "dining_plan",
-    "eclipse_fitout",
     "avatar",
-    "_rr_rooms",
-    "_rr_fit",
-    "_lobby_pieces",
-    "_lobby_vitrine_spot",
-    "_rr_register",
-    "_rr_draw",
     // the checks and reports
     "extras_report",
     "rect_gap",
-    "sector_dist",
-    "sector_outline",
-    "sector_rect_gap",
     "walk_obstacles",
     "walk_report",
     "clearance_report",
@@ -101,14 +55,13 @@ const LATER: &[&str] = &[
     "door_plates_report",
 ];
 
-/// Python names never ported: imports, and the 5c3 wrappers' saved originals (the wrappers are ported whole).
-const NOT_PORTED: &[&str] = &[
-    "escape",
-    "Path",
-    "_main_plan_orig",
-    "_lower_plan_orig",
-    "_clearance_orig",
-];
+/// Python names never ported: imports, and the 5c3 `clearance_report` wrapper's saved original (the wrapper is ported
+/// whole, with the checks).
+const NOT_PORTED: &[&str] = &["escape", "Path", "_clearance_orig"];
+
+/// Markers that name a saved original (`_x_orig = x` before the 5c3 wrapper redefines `x`): the marker's name, and the
+/// function whose first `def` it follows.
+const ORIGINALS: &[(&str, &str)] = &[("_main_plan_orig", "main_plan"), ("_lower_plan_orig", "lower_plan")];
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -175,6 +128,23 @@ fn def_text(src: &PySource, line: usize) -> String {
 /// What the port followed for a marker: the assignment's expression, a function's text, or (for an assignment Python
 /// later repeats or augments) the physical line itself. An error says why the marker no longer holds.
 fn followed(src: &PySource, line: usize, name: &str) -> Result<String, String> {
+    if let Some((_, function)) = ORIGINALS.iter().find(|(n, _)| *n == name) {
+        let first = src
+            .text()
+            .lines()
+            .position(|l| {
+                l.strip_prefix(DEF)
+                    .is_some_and(|r| r.starts_with(&format!("{function}(")))
+            })
+            .map(|i| i + 1);
+        return if first == Some(line) {
+            Ok(squeeze(&def_text(src, line)))
+        } else {
+            Err(format!(
+                "the first `def {function}` is at line {first:?}, the port says {line}"
+            ))
+        };
+    }
     if let Some(def) = src.function_line(name) {
         return if def == line {
             Ok(squeeze(&def_text(src, line)))
@@ -188,6 +158,9 @@ fn followed(src: &PySource, line: usize, name: &str) -> Result<String, String> {
         return Ok(squeeze(&src.expr(name).map_err(|e| e.to_string())?));
     }
     let text = src.text().lines().nth(line - 1).unwrap_or_default();
+    if text.starts_with(&format!("class {name}")) {
+        return Ok(squeeze(&def_text(src, line)));
+    }
     let assigns = text
         .split_once('=')
         .is_some_and(|(targets, _)| targets.trim_end_matches('+').split(',').any(|t| t.trim() == name));
