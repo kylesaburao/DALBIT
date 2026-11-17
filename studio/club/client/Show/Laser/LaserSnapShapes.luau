@@ -40,6 +40,8 @@ local LaserSnapShapes = {}
 
 LaserSnapShapes.Shapes = table.freeze(SHAPES)
 LaserSnapShapes.Ready = table.freeze(READY)
+-- the shapes it lights at one beam per laser (LaserDraw.oneBeam): a venue's record budgets them at one
+LaserSnapShapes.OneBeam = table.freeze({}) :: { [Shape]: true }
 
 function LaserSnapShapes.evaluate(_shape: Shape, _layout: Layout, _frame: Frame, _members: { number }?): boolean
 	return false
