@@ -484,7 +484,7 @@ do
 		warn = K.record,
 		emitters = K.modules["Show/FlashGuard"].emitters(),
 		maxRate = K.venue.Show.Flash.MaxRate,
-		flashOn = K.Kit.Detail.FLASH_ON,
+		flashOn = K.Kit.ClubLife.Show.Flash.OnSeconds,
 	})
 	StadiumStrobes.write(noBars, true, true)
 	StadiumStrobes.write(noBars, false, false)
@@ -936,7 +936,7 @@ do
 	-- the strobe lights' own flashes, alone and with the room's, through the real session and head levels
 	local function strobesOwn()
 		local DROP_AT, DT = 20, 1 / 60
-		local DROP_SECONDS, FLASH_ON = K.Kit.Detail.DROP_TIME, K.Kit.Detail.FLASH_ON
+		local DROP_SECONDS, FLASH_ON = K.Kit.Detail.DROP_TIME, K.Kit.ClubLife.Show.Flash.OnSeconds
 		local MAX_RATE = K.venue.Show.Flash.MaxRate
 		local GAP = 1 / MAX_RATE
 		local EPS = 1e-6
