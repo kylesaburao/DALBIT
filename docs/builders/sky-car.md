@@ -31,17 +31,18 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
     -b-head-end.jpg and -c-belly-low.jpg.
 - The session stopped at the user's usage limit; the director asked for no new fixes.
 
-## Open items (next session)
-- First action: the one-line runtime fix. Gate SkyCarMotion's lamp and plate code on PART.Landing.Lens (or the
-  SkyCarNames.Trim set), plus an offline test on the real flat names (implementer sonnet). It lands on main with no
-  rebuild. Then one MOONLIGHT Play (playtest sonnet), lamps only:
+## Open items (session dir4, 2026-11-16)
+- The lamp gate fix is on main at 1e031c2dc (SkyCarMotion gates on the built LandingLight.Lens part), delivered
+  unplayed on the user's word; MOONLIGHT's serve from main carries it. Next: one MOONLIGHT Play (playtest sonnet,
+  waits on the director's release), lamps only:
   - the head and tail ends, and the swap when the pilot switches benches;
   - the plate text;
   - the landing light below 16 studs;
   - dark when parked empty and on the fleet;
   - the heads lead a send-away;
-  - one night capture for the user's acceptance (item 72). The playtest's ClockTime 21 did not show in its capture,
-    so find the sky's own clock (studio/sky) to set night.
+  - one night capture for the user's acceptance (item 72). Set night with the sky's own cue: the SkySync Cue
+    attribute "Night" (Sky.server.luau "Cues", Kit.Atmosphere.Jumps), not Lighting.ClockTime.
+- seat-fix-armchairs (979f9b607, b8675bb62, f8fc79590) is on main and live in MOONLIGHT since turn69-74.
 - Item 73 caveats for later Plays:
   - a deck smaller than the hull keeps the car hovering;
   - physics can rest the car on a person;
@@ -51,9 +52,7 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
   - skycar_names doesn't cover the Plates, Lamps or Landing names;
   - sky_car_harness.luau (941 lines) needs a split;
   - the harness's Font.new mock accepts a third argument.
-- Worktrees in session dir3's scratchpad, sky-car/:
-  - land, plate, plate-rt and plate73: landed; remove them;
-  - area: this file.
+- Worktrees: session dir3's scratchpad sky-car/area (this file); land, plate, plate-rt and plate73 removed (dir4).
 ## Live on main (brief 68)
 - Items 92-98 are live, and item 97 has been rebuilt in MOONLIGHT.
 - Bays page: a bays.js edit needs only `node tools/rs/seoul-facades/oracle/skycar_bays.js
