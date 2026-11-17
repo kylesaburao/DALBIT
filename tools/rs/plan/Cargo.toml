@@ -1,0 +1,20 @@
+[package]
+name = "plan"
+version = "0.1.0"
+description = "The Rust rewrite of plans/render_plan.py, export_luau.py and npc_approaches.py: the plan's values with Python's number types, Python's formatting, and the `plan` binary (`plan export OUT.luau`)."
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "plan"
+path = "src/main.rs"
+
+[dependencies]
+geom = { path = "../geom" }
+luaupage = { path = "../luaupage" }
+
+[dev-dependencies]
+pysource = { path = "../pysource" }
+
+[lints]
+workspace = true
