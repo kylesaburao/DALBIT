@@ -125,7 +125,7 @@ class Heap(_Kind):
 class Sprout(_Kind):
     """Bean sprouts (kongnamul muchim): a pale stem bent once (Split, Bend), lying Lift degrees up off the dish, a
     yellow bean head at its high end and a fine root at its low end (Pieces.sprout L, R, Head, Size, Lift)."""
-    key, density, sink = "sprout", 3.0, 0.6
+    key, density, sink = "sprout", 4.0, 0.6
     slots = (STEM, HEAD, SEED, POOL, SMEAR)
     SIDES = 6
     ROOT_SHARE = 0.25  # the root's length over the stem's

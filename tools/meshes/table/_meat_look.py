@@ -36,7 +36,7 @@ BROWN_VALUE = (0.8, 0.95)  # browning's grey range
 BROWN_RIM = 0.035  # studs from the rim over which browning fades in
 BROWN_RIM_ALPHA, BROWN_BLOTCH_ALPHA = 0.6, 0.4
 MARK_ALPHA = 0.96
-MARK_EDGE = 0.25  # a mark's soft edge as a share of its width
+MARK_EDGE = 0.6  # a mark's soft edge as a share of its width (char fades into browning)
 
 
 def _linear(rgb):
@@ -223,7 +223,10 @@ def sear_mask(cut, ref_loop, lo, hi, side_up, piece_bite, seed):
             half_w, half_l = sear["W"] / 2, reach * w / 2
             ragged = 1 + 0.45 * noise.signed(X * 70, Y * 70) + 0.2 * noise.signed(X * 220, Y * 220)
             across = 1 - _smooth(half_w * (1 - MARK_EDGE), half_w * (1 + MARK_EDGE), np.abs(u) / ragged)
-            along = 1 - _smooth(half_l * 0.8, half_l, np.abs(v) * (1 + 0.15 * noise.signed(Y * 30, X * 30)))
+            # the ends taper (the bar's contact fades where the meat lifts off it)
+            reach_v = np.abs(v) * (1 + 0.2 * noise.signed(Y * 30, X * 30))
+            along = 1 - _smooth(half_l * 0.55, half_l, reach_v)
+            across = across * (1 - 0.5 * _smooth(half_l * 0.4, half_l, reach_v))
             marks = np.maximum(marks, (across * along) ** 0.8)
     blotch = _smooth(0.45, 0.75, noise.fbm(X * 22, Y * 22, 1.0))
     rim = 1 - _smooth(0, BROWN_RIM, d)

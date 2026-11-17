@@ -661,11 +661,11 @@ def to_object(name, md, label=None, offset=0.0):
 
 # ---------------------------------------------------------------- the item
 
-def build(ctx, mesh_prefix, cut_kind, cls, piece, seed, held, bitten):
-    """Every mesh of a piece, tagged for the table pipeline. mesh_prefix: the meshes' upload names' prefix (an item
-    sharing another's meshes passes that item's). held: the held piece's stages (HELD_STAGE per bite left), else the
-    strip's one stage. bitten: whether the bitten stages are planned (a strip sharing its meshes with its held piece
-    plans them too, so both lay the same atlas UVs)."""
+def meshes(ctx, mesh_prefix, cut_kind, cls, piece, seed, bitten, sear=True):
+    """A piece's meshes by bites left: {left: [(obj, role, side or None)]}, each dressed. mesh_prefix: the meshes'
+    upload names' prefix (an item sharing another's meshes passes that item's). bitten: whether the bitten stages are
+    planned (a strip sharing its meshes with its held piece plans them too, so both lay the same atlas UVs). sear: the
+    sear overlays (a raw plate's pieces have none, as FoodRecipes lays them with sear off)."""
     v = values(ctx)
     models = v["Models"]
     cut = Cut(models, cut_kind, cls, seed)
@@ -675,29 +675,51 @@ def build(ctx, mesh_prefix, cut_kind, cls, piece, seed, held, bitten):
     atlas = Atlas(rects)
     ref = plans[bites].loop2d
     side_down, side_up = models[SIDE_DOWN_KEY], models[SIDE_UP_KEY]
-    sear = models["Sear"]
-    sear_off = sear["T"] * (sear["Proud"] + 0.5)
+    sv = models["Sear"]
+    sear_off = sv["T"] * (sv["Proud"] + 0.5)
     looks = _meat_look.Looks(models, cut, cls, seed, ref, piece == PIECE_BITE)
-    out = []
+    out = {}
     for left, p in plans.items():
-        if not held and left != bites:
-            continue
-        stage = HELD_STAGE % left if held else STRIP_STAGE
         prefix = mesh_prefix + ("" if left == bites else "Bitten%d" % (bites - left))
         md = build_stage(cut, p, atlas, lo, chunk, ref)
+        row = []
         for label, lname in enumerate(LABELS):
             obj = to_object(prefix + lname, md, label)
             looks.dress(obj, lname)
             if label == CUT_FACE:
-                ctx.tag(obj, ROLE_SOLID, stages=(stage,), maps=["color", "normal"])
+                row.append((obj, ROLE_SOLID, None))
             else:
                 side = side_up if lname.startswith("Top") else side_down
-                role = ROLE_FAT if lname.endswith("Fat") else ROLE_TONE
-                ctx.tag(obj, role, stages=(stage,), side=side, maps=["color", "normal"])
-            out.append(obj)
+                row.append((obj, ROLE_FAT if lname.endswith("Fat") else ROLE_TONE, side))
         for up, sname in ((True, SEAR_NAMES[0]), (False, SEAR_NAMES[1])):
-            obj = to_object(prefix + sname, sear_data(cut, p, atlas, lo, up), None, sear_off)
-            looks.dress(obj, sname)
-            ctx.tag(obj, ROLE_SEAR, stages=(stage,), side=side_up if up else side_down, alpha=True, maps=["color"])
-            out.append(obj)
+            if sear:
+                obj = to_object(prefix + sname, sear_data(cut, p, atlas, lo, up), None, sear_off)
+                looks.dress(obj, sname)
+                row.append((obj, ROLE_SEAR, side_up if up else side_down))
+        out[left] = row
+    return out, bites
+
+
+def tag(ctx, row, stages, model=None):
+    """Tags a stage's meshes for the pipeline."""
+    out = []
+    for obj, role, side in row:
+        maps = ["color"] if role == ROLE_SEAR else ["color", "normal"]
+        kw = {} if side is None else {"side": side}
+        out.append(ctx.tag(obj, role, stages=stages, maps=maps, model=model, **kw))
+    return out
+
+
+def build(ctx, mesh_prefix, cut_kind, cls, piece, seed, held, bitten):
+    """A strip (held False: its one stage STRIP_STAGE) or a held piece (a stage HELD_STAGE per bite left)."""
+    by_left, bites = meshes(ctx, mesh_prefix, cut_kind, cls, piece, seed, bitten)
+    out = []
+    for left, row in by_left.items():
+        if held:
+            out += tag(ctx, row, [HELD_STAGE % left])
+        elif left == bites:
+            out += tag(ctx, row, [STRIP_STAGE])
+        else:
+            for obj, _, _ in row:  # planned for the shared atlas only
+                bpy.data.objects.remove(obj)
     return out

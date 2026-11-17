@@ -22,6 +22,8 @@ from lib import materials
 from . import _field
 
 DROP_CELL = 0.004  # studs, the height map's cell
+DROP_TRIES = 6  # places tried for each dropped piece
+MOUND_PULL = 0.35  # studs of height a piece trades for each stud nearer the middle (how steep the heap stands)
 REST_PERCENTILE = 93  # a dropped piece rests on this percentile of its contacts, not the highest
 SINK = 0.25  # a piece settles this share of its thickness into what it lands on
 WALL_GAP = 0.006  # studs a piece keeps off the bowl's inside
@@ -62,7 +64,7 @@ class Dish:
 
     def inside(self, z):
         """The radius a piece may reach at height z, a gap in from the bowl's inside."""
-        return self._radius_at(self.inner, z) - WALL_GAP
+        return self._radius_at(self.inner, max(z, self.floor)) - WALL_GAP  # below the floor: the floor's edge
 
     def surface(self, r):
         """The inside's height at radius r (the floor, then up the belly)."""
@@ -284,13 +286,15 @@ class HeightMap:
         ij = np.floor((xy - self.o) / DROP_CELL).astype(int)
         return np.clip(ij, 0, self.n - 1)
 
-    def rest(self, part, sink):
-        """Moves the part down (or up) so it rests on the map, `sink` into it, its few highest contacts let pass
-        (pieces nest into one another as wilted food does); then stamps it."""
+    def lift(self, part, sink):
+        """How far the part must move up (or down) to rest on the map, `sink` into it, its few highest contacts let
+        pass (pieces nest into one another as wilted food does)."""
         ij = self._ij(part.v[:, :2])
         under = self.h[ij[:, 0], ij[:, 1]]
-        dz = float(np.percentile(under - part.v[:, 2], REST_PERCENTILE)) - sink
-        part.v[:, 2] += dz
+        return float(np.percentile(under - part.v[:, 2], REST_PERCENTILE)) - sink
+
+    def rest(self, part, sink):
+        part.v[:, 2] += self.lift(part, sink)
         self.stamp(part)
         return part
 
@@ -375,18 +379,15 @@ class Kind:
         self.v, self.models = v, models
 
 
-def build(ctx, kind, colours, seed, bowl_name, food_name, src=None, only=None):
+def build(ctx, kind, colours, seed, bowl_name, food_name):
     """Every mesh of one banchan item: the shared bowl in every stage, and per stage (the dump's p<k>, its value the
     portions left) the food mesh, named food_name + Food + stage. kind: a _banchan_kinds Kind; colours: {slot name:
-    sRGB 0-255} (the food's, the sauce's, a stem's...). src: the dump item whose dish and stages the pile follows
-    (default the item's own); only: {src stage: this item's stage} to show just those (a prop dish shows the full
-    dish as its one stage, the same uploads as the dish's)."""
+    sRGB 0-255} (the food's, the sauce's, a stem's...)."""
     from . import _banchan_look
 
     v = values(ctx)
     models = v["Models"]
-    src_item = ctx.specs["items"][src or ctx.id]
-    src_stages = src_item["stages"]
+    src_stages = ctx.item["stages"]
     bowl_obj, inner = bowl(src_stages[0]["pieces"], bowl_name)
     out = [_banchan_look.dress_bowl(ctx, bowl_obj)]
     dish = Dish(models, inner)
@@ -413,14 +414,27 @@ def build(ctx, kind, colours, seed, bowl_name, food_name, src=None, only=None):
         for _ in range(int(round(count * kind.density))):
             p = kind.piece(rng, noise, BIT_SCALE if band == 3 else 1.0)
             p.transform(_rot(rng.uniform(0, 2 * math.pi)))
-            if band == 3:
-                x, y = smear_at + rng.uniform(-0.5, 0.5, 2) * ri * pile["LittleSpread"]
-            else:
-                x, y = scatter(reach)
-            p.v[:, :2] += (x, y)
-            keep_inside(p, dish)
+            p.v[:, 2] += dish.floor - float(p.v[:, 2].min())  # from the floor up, until it rests
             thick = float(np.ptp(p.v[:, 2]))
-            hm.rest(p, SINK * kind.sink * min(thick, kind.pc.get("H", thick)))
+            sink = SINK * kind.sink * min(thick, kind.pc.get("H", thick))
+            if band == 3:
+                p.v[:, :2] += smear_at + rng.uniform(-0.5, 0.5, 2) * ri * pile["LittleSpread"]
+                keep_inside(p, dish)
+            else:
+                # a piece settles where it lies lowest among a few tries (a heap slumps instead of towering), pulled
+                # a little toward the middle so it stays a mound
+                base = p.v.copy()
+                best = None
+                for _ in range(DROP_TRIES):
+                    p.v = base.copy()
+                    x, y = scatter(reach)
+                    p.v[:, :2] += (x, y)
+                    keep_inside(p, dish)
+                    z = float(p.v[:, 2].max()) + hm.lift(p, sink) + MOUND_PULL * math.hypot(x, y)
+                    if best is None or z < best[0]:
+                        best = (z, p.v.copy())
+                p.v = best[1]
+            hm.rest(p, sink)
             keep_inside(p, dish)
             p.band = band
             p.top = float(p.v[:, 2].max())
@@ -442,7 +456,7 @@ def build(ctx, kind, colours, seed, bowl_name, food_name, src=None, only=None):
     for left in range(portions, 0, -1):
         share = POOL_LEFT.get(round(left * 6 / portions), POOL_LEFT[1])
         level = dish.floor + max((pool_top - dish.floor) * share, FILM)
-        reach = dish.inside(level) - WALL_GAP
+        reach = min(dish.inside(level) - WALL_GAP, pile["LayerReach"] * ri * (0.8 + 0.25 * share))
         outline = disc_points(reach, 0.012, noise, 0.04 * (1 - share))
 
         def z_of(x, y, edge, level=level):
@@ -481,13 +495,11 @@ def build(ctx, kind, colours, seed, bowl_name, food_name, src=None, only=None):
     looks = _banchan_look.Looks(kind, colours, drag, smear_at, seed)
     n_eat = len(eatable)
     for stage, left in stages.items():
-        if only is not None and stage not in only:
-            continue
         keep = eatable[n_eat - int(round(n_eat * left / portions)):] + bits
         parts = keep + ([pools[left]] if left > 0 else smear)
         obj = _object(food_name + "Food" + stage.capitalize(), parts, uv_of, kind.slot_names())
         looks.dress(obj)
-        out.append(ctx.tag(obj, "solid", stages=[only[stage] if only else stage], maps=["color", "normal"]))
+        out.append(ctx.tag(obj, "solid", stages=[stage], maps=["color", "normal"]))
     return out
 
 
