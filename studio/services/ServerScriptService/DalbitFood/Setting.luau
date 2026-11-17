@@ -18,8 +18,9 @@
 --   left toward the diner; a place that does not fit so takes its side pieces to the other side;
 --   the centre once: the ToolRest (tongs and scissors), the Banchan (Food: its Kit.Finish.Banchan index; FoodKind
 --   Banchan, FoodItem Kit.Food.Setting.BanchanItem, Level full; Banchan at a table, SmallBanchan at a table of at most
---   SmallSeats, TrenchBanchan for every TrenchStools stools at a trench section) and the Basket, each in the free spot
---   nearest the grill.
+--   SmallSeats, TrenchBanchan for every TrenchStools stools at a trench section), the Basket and the scrap dish (a
+--   ScrapDish, SettingSpots.dish: the table's one, which scraps are laid in until a server empties it), each in the free
+--   spot nearest the grill.
 -- One place per diner (brief 22 items 27-29; the rules PlaceRules): a diner (the Player, else the NPC's character) has
 -- a place at the first seat they take at the table, laid there unless that seat has one already; moving to another seat
 -- at the table lays nothing and moves nothing, unless a player chooses SWITCH on their client's card (item 29), which
@@ -775,6 +776,9 @@ local function layCentre(s: State, key: string, layout)
 			{ Seed = rng:NextInteger(1, 1e6) }
 		)
 	end
+	laid.ScrapDish = m.SettingSpots.dish(m, folder, spotFor, function(v: Vector3, yaw: number, r: number): CFrame
+		return pivotAt(footOn(s, v, { { v.X, v.Z, r } }), yaw)
+	end)
 	if #missing > 0 then
 		warn("Setting: no room at " .. key .. " for " .. table.concat(missing, ", "))
 	end
