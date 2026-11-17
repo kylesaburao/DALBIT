@@ -2349,17 +2349,18 @@ City screens      CityScreens (ReplicatedStorage.DalbitSky, RunContext
                   (Hanulgo air taxis, Guksu 9 robot noodles, the Gureum
                   tea house) and Moonlight itself (ScreenConfig.Ads). It
                   redraws only while a screen is streamed in.
-NPC animation    With Kit.Npc.ClientAnim on (off by default: off is the
-(brief 61        server-played path), NpcAnimPlayer (a Script with RunContext
-item 242)        Client, studio/npc/client) plays every body tagged
-                  NpcAnimNames.Tag.Body on each client, all on that client's
+NPC animation    NpcAnimPlayer (a Script with RunContext Client,
+(brief 61        studio/npc/client) plays every body tagged
+item 242)        NpcAnimNames.Tag.Body on each client, all on that client's
                   ListenerClock: the body's slots (Act, Over, Pose, Shot,
                   Walk, Path and Seed, as the server publishes them through
                   NpcAnimSlots), the base gait (NpcGait from the replicated
                   velocity, with Sit, HipHeight and the tipsy sway) and the
                   anchored walks, from their Path records. The server
                   publishes the records and plays nothing; it writes only an
-                  anchored walk's start and end poses. The record format's
+                  anchored walk's start and end poses. A playing track that
+                  is off its place by more than the jump tolerance is
+                  re-placed (NpcAnimSlotRun). The record format's
                   home is NpcAnimRecord (version 2, with a track for a
                   Music record and a venue for the music it follows).
 
@@ -2675,7 +2676,7 @@ does not build them, so the Building snapshot is unchanged.
         VenueRun (their data from the entry and the plan), all pure, with
         offline tests studio/club/tests/crowdflow.luau, venuecrowd.luau,
         djrotation.luau, venuedjs.luau, venuerun.luau and stadium_e2e.luau;
-        DjRoster, DjSwapRoute, DjSwapWalk and DjSwaps (the stadium's DJ swaps,
+        DjRoster, DjSwapRoute and DjSwaps (the stadium's DJ swaps,
         all pure, tests djroster.luau, djswaproute.luau, djswaps.luau):
         Kit.ShowVenues.hanmadang.Djs.OnStage DJs are at counters from the cast
         of 7, the rest wait in the plan's DJ green room. Dain, the headliner,
@@ -3141,13 +3142,12 @@ does not build them, so the Building snapshot is unchanged.
         it; a client's grid waits for its spawned setup, the cue map's
         grid till then. Off, or no shared beat for the track (warned
         once), the grid is Tempo_<key> from the cue map's first cue.
-        With Kit.Npc.ClientAnim on the server plays and steers no dance:
+        The server plays and steers no dance:
         each start is a record on the dancer's Act slot (a Music record, its
         start in song seconds, with the song's track), which each client's
         NpcAnimPlayer holds until that client's clock reaches the record's
         track, then plays at the song's seconds as that client hears them and
-        keeps on the beat (DanceTempo.heard, steerHeard) in place of
-        ClubDance's lock. A pair's move starts on its first loop at or after
+        keeps on the beat (DanceTempo.heard, steerHeard). A pair's move starts on its first loop at or after
         Kit.ClubLife.PairTurn (the turn to face each other), its time
         held that long.
         Crowd moments: on a peak (the drop signal's peak flag),
@@ -3201,9 +3201,8 @@ does not build them, so the Building snapshot is unchanged.
         values (Speed, Arc, Spin, HandOffset, Glow, FadeTime, MaxOnFloor,
         AnimId, ReleaseTime) and the rules both throws read: overflow (how
         many sticks on the floor must fade, oldest first, to keep the cap)
-        and velocity (Speed along the aim plus Arc straight up). With
-        Kit.Npc.ClientAnim on an NPC's throw is client-only: ClubThrow
-        writes ClubThrowNames.Attr.Throw (the server time and the aim) on
+        and velocity (Speed along the aim plus Arc straight up). An NPC's
+        throw is client-only: ClubThrow writes ClubThrowNames.Attr.Throw (the server time and the aim) on
         the model and publishes the throw animation as a Shot record, and
         each client's ClubNpcSticks releases a clone of the thrower's held
         stick at the Release marker of its own track, or at the stamp plus
@@ -3358,10 +3357,10 @@ like ECLIPSE LIFE's, not building geometry.
         host's line) and the RemoteEvent HostLine (every staff
         chat bubble: the host's greeting, and every line said through
         DalbitNpcs.StaffSpeech from StaffLines' table, rate-limited
-        per speaker and per floor by Kit.Npc.Speech). With
-        Kit.Npc.ClientAnim on, HostLine also carries a server-time stamp
-        (StaffSpeech.send and say), and HouseClient shows the bubble when
-        its ListenerClock.now() reaches it; off, it shows at once.
+        per speaker and per floor by Kit.Npc.Speech).
+        HostLine also carries a server-time stamp (StaffSpeech.send and
+        say), and HouseClient shows the bubble when its
+        ListenerClock.now() reaches it.
   Workspace.DalbitHouse            the customers and the roster's 27
         staff (the sky car bay's host and bartender only where the bay's
         posts are built), scaled
