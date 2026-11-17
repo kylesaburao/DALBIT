@@ -20,9 +20,10 @@
 -- SizzleSeated x (1 + SizzleLift x Grill.sizzle); when its last piece goes both are put back (the fader at SizzleSeated
 -- while anyone sits at the table, SizzleRest otherwise, as SeatResponse sets it). A table with only one of the two runs
 -- that one (a table built without smoke still sizzles); one with neither is warned once.
--- Clicks (Interact.click), only while the hand is off (the character's Hand.ATTR.HandOn unset: the hand client,
--- HandClient, takes every click, tap and key at a table, 6b3) and photo mode is off (InputGate, Kit.PhotoMode.Attribute
--- on the LocalPlayer: a drag to look around takes nothing): a mouse click or a tap on the world, within Reach. A click on
+-- Clicks (Interact.click; Interact owns the intents, their names, the click targets and the limiter's keys), only while
+-- the hand is off (the character's Hand.ATTR.HandOn unset: the hand client, HandClient, takes every click, tap and key
+-- at a table, 6b3) and photo mode is off (InputGate, Kit.PhotoMode.Attribute on the LocalPlayer: a drag to look around
+-- takes nothing): a mouse click or a tap on the world, within Reach (HandRules.reaches). A click on
 -- a model TableDetail built (or a held copy) finds its TableKey and ItemId and the entry they name (TableItems.find); one
 -- on a grill piece's slab or the meat on it (TableDetail.live.slabOf) finds the piece. A raw meat plate places a piece
 -- (Grill ("place", key, id)), a piece on the grill flips it, or takes it to the player's plate once both sides are done
@@ -52,6 +53,7 @@ local FoodModelKit = require("./FoodModelKit")
 local FoodTone = require("./FoodTone")
 local Grill = require("./Grill")
 local Hand = require("./Hand")
+local HandRules = require("./HandRules")
 local InputGate = require("./InputGate")
 local Interact = require("./Interact")
 local Scope = require("./Scope")
@@ -79,12 +81,7 @@ local ROBLOX = table.freeze({
 	Fader = "AudioFader",
 	AssetPrefix = "rbxassetid://",
 })
--- Interact's words, which it gives as strings rather than tables: its intents' remotes, the Act remote's acts this script
--- sends itself, the limiter's gap for the Grill remote, the click targets' kinds and the FoodKinds and held kinds they
--- come from
-local INTENT = table.freeze({ Grill = "Grill", Act = "Act", Toast = "toast", Drop = "drop", GrillGap = "grill" })
-local TARGET = table.freeze({ Piece = "piece", Meat = "meat", Food = "food", Glass = "glass", Bottle = "bottle" })
-local FOOD_KIND = table.freeze({ Meat = "Meat", Glass = "Glass", Bottle = "Bottle" })
+local TARGET = Interact.TARGET
 -- the part role a coloured part without one takes (FoodTone.part's base role), and the clink's carrier's name
 local TONE_ROLE = "tone"
 local CLINK_NAME = "ToastClink"
@@ -601,23 +598,11 @@ local function ownerOf(part: Instance): (Instance?, Model?)
 	return nil, nil
 end
 
--- a table item's target kind by its entry's FoodKind: meat, a glass, a bottle, else food (a taken piece on a plate too);
--- none without a FoodKind
-local KIND_TARGET: { [string]: string } = table.freeze({
-	[FOOD_KIND.Meat] = TARGET.Meat,
-	[FOOD_KIND.Glass] = TARGET.Glass,
-	[FOOD_KIND.Bottle] = TARGET.Bottle,
-})
+-- a table item's click target by its entry's FoodKind (a taken piece on a plate is food; a FoodKind that is not a string
+-- is food too); none without a FoodKind
 local function kindOf(item: Instance): string?
-	if item:GetAttribute(PIECE_ID) ~= nil then
-		return TARGET.Food
-	end
 	local kind = item:GetAttribute(KIND)
-	if kind == nil then
-		return nil
-	end
-	local named = if type(kind) == "string" then KIND_TARGET[kind] else nil
-	return if named ~= nil then named else TARGET.Food
+	return Interact.targetOf(if kind ~= nil then tostring(kind) else nil, item:GetAttribute(PIECE_ID) ~= nil)
 end
 
 local function classify(part: Instance, now: number): Clicked?
@@ -657,12 +642,10 @@ if MODIFIER == nil or DROP == nil or TOAST == nil then
 end
 
 local function send(intent: Interact.Intent)
-	local grill = intent.remote == INTENT.Grill
-	local gap = if grill then INTENT.GrillGap else intent.args[1]
-	if not limiter.allow(player, gap, os.clock()) then
+	if not limiter.allow(player, Interact.gapOf(intent), os.clock()) then
 		return
 	end
-	local remote = if grill then grillRemote else actRemote
+	local remote = if intent.remote == Interact.REMOTE.Grill then grillRemote else actRemote
 	remote:FireServer(table.unpack(intent.args))
 	local anim = intent.anim
 	if anim ~= nil then
@@ -704,7 +687,8 @@ local function click(position: Vector2 | Vector3)
 	local part = hitAt(character, camera, position)
 	local target = if part ~= nil then classify(part, workspace:GetServerTimeNow()) else nil
 	local root = rootOf(character)
-	local near = target ~= nil and root ~= nil and (target.at - root.Position).Magnitude <= REACH
+	local distance = if target ~= nil and root ~= nil then (target.at - root.Position).Magnitude else nil
+	local near = HandRules.reaches(distance, REACH)
 	local intent = Interact.click({
 		seated = humanoid.SeatPart ~= nil,
 		near = near,
@@ -722,7 +706,7 @@ session:add(UserInputService.InputBegan:Connect(function(input: InputObject, pro
 	end
 	-- the toast key: with any hand (brief 37 answer 32), the hand client on or off; the server joins whoever may
 	if TOAST ~= nil and input.KeyCode == TOAST then
-		send({ remote = INTENT.Act, args = { INTENT.Toast }, anim = nil })
+		send(Interact.toast())
 		return
 	end
 	if handOn() then
@@ -730,8 +714,11 @@ session:add(UserInputService.InputBegan:Connect(function(input: InputObject, pro
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		click(input.Position)
-	elseif DROP ~= nil and input.KeyCode == DROP and held() ~= nil then
-		send({ remote = INTENT.Act, args = { INTENT.Drop }, anim = nil })
+	elseif DROP ~= nil and input.KeyCode == DROP then
+		local drop = Interact.drop(held())
+		if drop ~= nil then
+			send(drop)
+		end
 	end
 end))
 -- a tap (not a drag of the camera or the thumbstick) is a click
@@ -792,7 +779,7 @@ local function raiseAt(centre: Vector3, anim: number?)
 			root.CFrame = CFrame.lookAt(at, toward)
 		end
 	end
-	if not ToolAnim.raisesOwn(anim, animId(INTENT.Toast)) then
+	if not ToolAnim.raisesOwn(anim, animId(Interact.ACT.toast)) then
 		playId(anim)
 	elseif character ~= nil then
 		raise:play(character, ToolAnim.USE.Toast)
