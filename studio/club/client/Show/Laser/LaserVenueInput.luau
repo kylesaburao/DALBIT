@@ -6,7 +6,11 @@
 --     the stadium's venue (LaserEngine.rig's input; venueId its Kit.ShowVenues key, SeoulRoom.Venue): its emitters
 --     RigRows.stadium over SeoulShowPlan's Production rows with the venue's Rig and Kit.LaserRigNames, its anchors RigRows.stadiumAnchors of Production.Anchors,
 --     each emitter's span LaserAimWorld.spans (its class's Rig.Aims window about its facing, LaserField.facingOf about
---     the anchors' floor centre, its Low the window's or its LowRule's for the lens), and Kit.LaserEngine's Shapes, Engine and Sections.BarBeats
+--     the anchors' floor centre, its Low the window's or its LowRule's for the lens), and Kit.LaserEngine's Shapes, Engine and Sections.BarBeats;
+--     its anchors' front stageFront's
+--   LaserVenueInput.stageFront(plan, warn) -> number?
+--     the stadium's centre stage's front (Anchors.front, brief 76 items 1 and 3: left and right as seen from the stage's
+--     front): the plan yaw, radians, of Production.Spots.Sets' main set's Facing; nil, warned, with no main set
 --   LaserVenueInput.eclipse(plan, kit, venueId, warn) -> RigInput?
 --     ECLIPSE's venue, as stadium builds the stadium's: its emitters RigRows.eclipse over Plan (the booth, wall and stack
 --     sets) with the venue's Rig and Kit.LaserRigNames, its anchors RigRows.eclipseAnchors, each emitter's span
@@ -59,6 +63,19 @@ export type Warn = (reason: string, detail: string?) -> ()
 
 local LaserVenueInput = {}
 
+-- the stadium's main DJ set: Production.Spots.Sets' Set number the DJs gather at (VenueDjs' MAIN_SET)
+local MAIN_SET = 1
+
+function LaserVenueInput.stageFront(plan: StadiumPlan, warn: Warn): number?
+	for _, set in plan.Production.Spots.Sets do
+		if set.Set == MAIN_SET then
+			return math.rad(set.Facing)
+		end
+	end
+	warn("the stadium plan has no main DJ set; its centre stage has no front")
+	return nil
+end
+
 function LaserVenueInput.stadium(plan: StadiumPlan, kit: Kit, venueId: string, warn: Warn): LaserEngine.RigInput
 	local P = plan.Production
 	local venue = kit.ShowVenues[venueId]
@@ -67,6 +84,7 @@ function LaserVenueInput.stadium(plan: StadiumPlan, kit: Kit, venueId: string, w
 		{ Names = { Family = { Laser = P.Names.Family.Laser } }, Fixtures = P.Fixtures, Anchors = P.Anchors }
 	local emitters = RigRows.stadium(production, rig, names, warn)
 	local anchors = RigRows.stadiumAnchors(P.Anchors)
+	anchors.front = LaserVenueInput.stageFront(plan, warn)
 	local engine = kit.LaserEngine
 	return {
 		venue = venueId,

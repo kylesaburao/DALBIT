@@ -82,6 +82,9 @@ export type Anchors = {
 	ceiling: number,
 	ringGaps: { Gap }?,
 	stands: Stands?,
+	-- a centre stage's front (its point over the floor's centre): the plan yaw, radians, its main DJ set faces
+	-- (LaserVenueInput.stageFront); nil where the stage point itself gives the front
+	front: number?,
 }
 
 export type KitSet = {
