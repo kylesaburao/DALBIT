@@ -5,7 +5,7 @@
 -- offline test (studio/club/tests/show/stadium_lights.luau) drives it.
 --   StadiumLightsRules.new(values) -> State
 --     values.flashGap   the burst's period, seconds between its flashes (1 / the venue's Show.Flash.MaxRate)
---     values.flashOn    seconds a flash stays lit
+--     values.flashOn    seconds a flash stays lit (under flashGap, or a lamp at the cap never goes dark)
 --     values.warn       says each reason once (ClubWarn)
 --   StadiumLightsRules.read(s, read)
 --     the published cue read again through read (an attribute by name; ClubLightsNames.Attr's Kind, At and Until)
