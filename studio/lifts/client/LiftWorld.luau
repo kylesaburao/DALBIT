@@ -19,8 +19,8 @@
 --                                            its key
 --   names(key) -> (ko, en)                   a floor's Korean and English names, empty for none
 --   listed(list, key)                        whether key is one of list's keys (LiftNames.Separator)
---   carOf(part), standsAt(s, floor)          a tagged part's car state (its LiftCar); whether car state s stands (not
---                                            riding) at floor
+--   carOf(part), standsAt(s, floor)          a tagged part's car state (its LiftCar, found once per part); whether car
+--                                            state s stands (not riding) at floor
 --   doorFrac(s, t), shown(s, t)              how far car state s's doors are open at server time t; what its counter
 --                                            shows then (the floor label, and the floor whose names go with it: during
 --                                            a ride the number runs from the start floor's to the destination's, and
@@ -34,6 +34,10 @@
 --   leaves, displays, strips, callPanels, leds   the tagged parts present now (LeafTag: leaf -> the CFrame it was first
 --                                            seen at; DisplayTag, HeldTag, CallTag, CallLedTag: part -> true); written
 --                                            only by this module's tag watch
+--   wake                                     which car states, and the player, have per-frame work (LiftWake): marked
+--                                            as a car state's or the player's attribute changes, the Halls' lamps
+--                                            change (and a car named in them keeps its hold), reduce motion turns
+--                                            on or off, or a tagged part arrives; the frame in LiftClient asks it
 --   follow(set, added, removed)              for one of the part -> true sets above: added(part) for each part in it
 --                                            now and as each arrives, removed(part) as each leaves (after the set has
 --                                            dropped it); either may be nil. Called from the tag watch's connections,
@@ -47,6 +51,7 @@ local CollectionService = game:GetService("CollectionService")
 local N = require("./LiftNames")
 local LiftGui = require("./LiftGui")
 local LiftRead = require("./LiftRead")
+local LiftWake = require("./LiftWake")
 
 local ATTR, CONFIG, LOOK = N.Attr, N.Config, N.Look
 
@@ -91,6 +96,7 @@ export type World = {
 	callPanels: { [BasePart]: boolean },
 	leds: { [BasePart]: boolean },
 	follow: (set: PartSet, added: Follower?, removed: Follower?) -> (),
+	wake: LiftWake.Wake,
 }
 
 local NO_TEXT = ""
@@ -162,19 +168,40 @@ local function hooksOf(hooks: { [PartSet]: { Hook } }, set: PartSet): { Hook }
 	return list
 end
 
+-- a leaf, display, held strip or LED arriving: its car's state (every state, for a part with no car) is marked, so the
+-- next frame draws it
+local function touchOf(w: World): Hook
+	return {
+		added = function(part: BasePart)
+			local s = w.carOf(part)
+			if s ~= nil then
+				w.wake.mark(s)
+			else
+				w.wake.markAll()
+			end
+		end,
+	}
+end
+
 -- the tag watches: every tagged part the client draws or toggles, each part -> true set's arrivals and leavings told to
--- its followers (hooks)
+-- its followers (hooks), and a drawn part's arrival to the wake
 local function watchAll(w: World, hooks: { [PartSet]: { Hook } })
 	local cfg = w.cfg
+	local touch = touchOf(w)
+	local function listOf(set: PartSet): { Hook }
+		local list = hooksOf(hooks, set)
+		table.insert(list, 1, touch)
+		return list
+	end
 	watch(w.own, cfg(CONFIG.LeafTag), w.leaves, function(part: BasePart): CFrame
 		return part.CFrame
-	end, {})
-	watch(w.own, cfg(CONFIG.DisplayTag), w.displays, present, hooksOf(hooks, w.displays))
+	end, { touch })
+	watch(w.own, cfg(CONFIG.DisplayTag), w.displays, present, listOf(w.displays))
 	watch(w.own, cfg(CONFIG.CallTag), w.callPanels, present, hooksOf(hooks, w.callPanels))
-	watch(w.own, cfg(CONFIG.HeldTag), w.strips, present, hooksOf(hooks, w.strips))
+	watch(w.own, cfg(CONFIG.HeldTag), w.strips, present, listOf(w.strips))
 	local ledTag = cfg(CONFIG.CallLedTag) -- Lifts' Config publishes it (Kit.Lifts)
 	if ledTag ~= nil then
-		watch(w.own, ledTag, w.leds, present, hooksOf(hooks, w.leds))
+		watch(w.own, ledTag, w.leds, present, listOf(w.leds))
 	end
 end
 
@@ -279,6 +306,70 @@ local function arrived(folder: Instance, name: string): Instance
 	end
 end
 
+-- the names of the cars the lit hall calls name (a lamp's value is its car's name, "" while unassigned)
+local function namedIn(halls: Instance?): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	if halls ~= nil then
+		for _, car in halls:GetAttributes() do
+			if type(car) == "string" and car ~= NO_TEXT then
+				out[car] = true
+			end
+		end
+	end
+	return out
+end
+
+-- the connections that mark the wake: each car state's attributes (and states added later), the Halls' lamps, the
+-- player's PlayerAttribute, ReduceMotion and character
+local function watchChanges(w: World, folder: Instance, setNamed: (Instance?) -> ())
+	local wake, own, player = w.wake, w.own, w.player
+	local function watchCar(s: Instance)
+		wake.track(s)
+		own(s.AttributeChanged:Connect(function()
+			wake.mark(s)
+		end))
+	end
+	for _, s in w.cars:GetChildren() do
+		watchCar(s)
+	end
+	own(w.cars.ChildAdded:Connect(watchCar))
+	local hallsName = w.cfg(CONFIG.HallsName) -- Lifts' Config publishes it (Kit.Lifts)
+	local function named(halls: Instance?)
+		setNamed(halls)
+		wake.markAll()
+	end
+	local function watchHalls(halls: Instance)
+		named(halls)
+		own(halls.AttributeChanged:Connect(function()
+			named(halls)
+		end))
+	end
+	if hallsName ~= nil then
+		own(folder.ChildAdded:Connect(function(child: Instance)
+			if child.Name == hallsName then
+				watchHalls(child)
+			end
+		end))
+		local halls = w.halls()
+		if halls ~= nil then
+			watchHalls(halls)
+		end
+	end
+	local function markPlayer()
+		wake.mark(LiftWake.Player)
+	end
+	wake.track(LiftWake.Player)
+	local carName, motion = w.cfg(CONFIG.PlayerAttribute), w.cfg(CONFIG.ReduceMotion)
+	if carName ~= nil then
+		own(player:GetAttributeChangedSignal(carName):Connect(markPlayer))
+	end
+	if motion ~= nil then
+		own(player:GetAttributeChangedSignal(motion):Connect(wake.markAll))
+	end
+	own(player.CharacterAdded:Connect(markPlayer))
+	own(player.CharacterRemoving:Connect(markPlayer))
+end
+
 function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 	local config = arrived(folder, N.Inst.Config) -- parented last, so Cars, the Halls and LiftRequest are there by now
 	local cars = folder:WaitForChild(N.Inst.Cars)
@@ -304,6 +395,25 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 	local function aboard(): Instance?
 		local name = aboardName()
 		return if name ~= nil then cars:FindFirstChild(name) else nil
+	end
+	local owner: { [Instance]: Instance } = setmetatable({}, { __mode = "k" }) :: any -- part -> its car state, found once
+	local named: { [string]: boolean } = {} -- the cars the lit hall calls name
+	local heldName = cfg(CONFIG.HeldAttribute) -- the attribute a held car carries
+	local function hold(key: any, t: number): number
+		if key == LiftWake.Player then
+			return if aboardName() ~= nil then math.huge else -math.huge
+		end
+		local s = key :: Instance
+		return LiftWake.carHold(
+			attr(s, ATTR.Riding) == true,
+			attr(s, heldName) == true,
+			named[s.Name] == true,
+			attr(s, ATTR.DoorState),
+			attr(s, ATTR.DoorT0),
+			attr(s, ATTR.DoorDuration),
+			t,
+			N.Door
+		)
 	end
 	local hooks: { [PartSet]: { Hook } } = {} -- each set's followers (follow)
 	local function follow(set: PartSet, added: Follower?, removed: Follower?)
@@ -334,7 +444,14 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 			return LiftRead.listed(list, key, N.Separator)
 		end,
 		carOf = function(part: Instance): Instance?
-			return carIn(cars, part)
+			local s: Instance? = owner[part]
+			if s == nil then
+				s = carIn(cars, part)
+				if s ~= nil then
+					owner[part] = s
+				end
+			end
+			return s
 		end,
 		standsAt = standsAt,
 		doorFrac = doorFrac,
@@ -362,7 +479,11 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 		callPanels = {},
 		leds = {},
 		follow = follow,
+		wake = LiftWake.new(kit(LOOK.InvertFade), hold),
 	}
+	watchChanges(w, folder, function(halls: Instance?)
+		named = namedIn(halls)
+	end)
 	watchAll(w, hooks)
 	return w
 end
