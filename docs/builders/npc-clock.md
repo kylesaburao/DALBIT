@@ -112,10 +112,13 @@ branch, `DalbitWork/FrontJobs.luau` `nod`, and the `studio/streets` animate call
 - **Known differences from legacy, accepted for this pass (dir3):** during a BRAKE wind-down dancers slow with the
   music; while paused a nudged-tempo deck plays the loop at 1.0, not the set speed; a delayed pair move or moment
   published during a pause waits for the resume; while paused the runner plays a flat rate where legacy steers.
-- **E: released** (brief 61 item 243, the user: "Release it"), `npc-clock/e` 37626c507 on fb4c7b7cb: the switch and every
-  server-played path deleted (DjSwapWalk.luau and NpcAnimSwitch.luau removed, folders survive), fix3, the README
-  passages. Full suites on 2f7b69e45 687 of 688 (prepared_freshness, cleared by the landing's regeneration);
-  --check-new ALL PASS. Lands with land.sh --director, one regeneration and stamp; then one MOONLIGHT check Play.
+- **E: landed** at 51d7f9929 (stamp b695810f2654, proofs SAME, suites 241/0, gate ALL PASS). MOONLIGHT check Play
+  (playtest, sonnet, 2026-11-17, nothing saved): size compare 0 differ (after the director's probe remedy for the
+  symlinked NpcAnimNames, whose target alone E edited); every body type animates on the client (house 77/77, ECLIPSE
+  22/22, Hanmadang 97/97); 0 server tracks on 203 Animators; console clean. Street walkers NOT COVERED (DalbitStreets
+  empty in that run). Stream-in and snap churn missed the metric with the Studio client at 2-28 fps (tracks 25-75 ms
+  behind, re-places from the engine's per-frame step cap); accepted by the director (a): below what a dance shows,
+  and TestPlace at a normal frame rate showed 0%. The user saves MOONLIGHT.
 
 ## The main Play checklist (one Sonnet playtest, TestPlace)
 Clear `DalbitClub.SeoulLookData`, size compare. Switch on: every body type animates on the client, and the server's
@@ -138,10 +141,11 @@ holds slots, club, stick, reroutes; dir3's scratchpad
 holds runner, integ, pause, fix1 and e (all landed or merged once E lands). Every branch is pushed; work from the pushed branches if a scratchpad is gone.
 
 ## First action next session
-If E is not on main: land it (above). Then the MOONLIGHT check Play (a new playtest, read-only, no saves: the fix3 Play
-items at MOONLIGHT scale plus a clean console); the director asks the user to save. Then the queue from dir4, in order:
-F4-06 (a celebrity lent to the club returns after 10 minutes, a Kit value, `LifePartyStep.luau:138`); the strict-typing
-and gate-baseline debt in `studio/npc` (`docs/builders/quality.md` step 1 item 4); npc-efficiency A1, B2, B3 (same file,
-item 2); F4-05 (arrival deadline split into a lift-stage and a walk limit, `LifeArrive.luau:278`) and F4-07 (no split of
-a ticket with a filled tray, `Kitchen.canSplit`), from quality's review; staff clearing extended to Ledge set-down spots
-on quality's q70-ledge hook; answer the food builder's Kitchen/FoodBus hook request if it comes.
+E is done. In flight: the sky car host-desk fix, `npc-clock/skycar-desk` (greet spot measured from the bay stand's front
+face; Play on TestPlace next). Then the queue from dir4, in order: F4-06 (a celebrity lent to the club returns after 10
+minutes, a Kit value, `LifePartyStep.luau:138`); brief 72 item 17 (NPC food empties: NPC bites and sips call a food
+server API agreed with builder food; send meshes the sha); the strict-typing and gate-baseline debt in `studio/npc`
+(`docs/builders/quality.md` step 1 item 4); npc-efficiency A1, B2, B3 (same file, item 2); F4-05 (arrival deadline split
+into a lift-stage and a walk limit, `LifeArrive.luau:278`) and F4-07 (no split of a ticket with a filled tray,
+`Kitchen.canSplit`); staff clearing on Ledge set-down spots (quality's q70-ledge hook); `SkyCarBodies.join` per NPC
+body once sky-car-70-caveats lands (brief 69 item 73); answer food's Kitchen/FoodBus hook request if it comes.
