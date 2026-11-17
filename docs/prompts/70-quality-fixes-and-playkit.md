@@ -1,0 +1,31 @@
+# Brief 70: deferred review fixes and the PlayKit
+
+## The user's request (2026-11-16, session dir4)
+
+- "Check for other deferred code review or quality tasks" (survey: `docs/builders/quality.md` step 1).
+- "Use the deferred builder to identify ways to improve playtest efficiency, like scripts that execute common
+  sequences of work rather having the agent manually handle the MCP and repeat common work over and over again across
+  sessions" (survey: `docs/builders/quality.md` step 2).
+- "In another project /Users/kyle/Desktop/roblox, it had scripts copied to the game which could be invoked by an agent"
+  (the precedent; read only).
+
+## Owner
+
+Builder **quality** (TestPlace3, port 34875).
+
+## The user's answers
+
+1. **Review fixes now** (the user: "Settings save on leave, Champagne tower booth, Mixing into held glass, Dead and
+   duplicate code"):
+   - F6-06: the settings shutdown save waits for a leave save already running (`studio/player/Settings.server.luau`).
+   - F3-05: a champagne tower ordered at a non-booth ECLIPSE seat stands at the right booth (`DalbitBars/Bars.server.luau` `boothOf`).
+   - F1-16: a Mix into a glass a diner holds is limited to that diner's tablemates (the option the user picked:
+     "limit it to that diner's tablemates").
+   - Remove the unrequired `studio/club/client/LaserGroups.luau`; merge the identical `ToolFlip.flip` and
+     `ClubStickToolRules.flip` into one owner.
+2. **PlayKit scope** (the user: "Everything listed"): all eight tools of `docs/builders/quality.md` step 2: start and
+   finish with the noise list and cleanup, named probes, named teleports, the sky cue set and read-back, the
+   phone/desktop viewport switch plus a Rust capture-naming tool, the gate scripts as kit modules, a standard recorder,
+   and the size digest as a kit module. Each tool's rule doc then points at it.
+3. **Where it lives** (the user: "All places (Recommended)"): synced into MOONLIGHT and the test places; server-only,
+   `RunService:IsStudio()`-guarded, never reaching players.
