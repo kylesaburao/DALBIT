@@ -20,6 +20,10 @@
 --   HandTarget.POURS, HandTarget.GLASSES   the hand-held kinds a pour comes from (the steel water bottle; a soju or beer
 --                                          bottle is a tool, ToolIntent's, brief 37 answer 147), and the kinds it goes
 --                                          into
+--   HandTarget.splashAt(key, rayPick, spots, x, z, inside) -> Act?   the act the held water bottle makes over what the
+--                                          cursor is on at the hand's own table (key; nil on foot: none): StewWater on
+--                                          the stew pot the ray hits, Douse on a grill (a grill piece the ray hits, or
+--                                          the cursor's point on the table top inside a Grill spot's area); nil elsewhere
 --   HandTarget.under(list, rayPick, x, z, inside, kinds?) -> Pickable?   rayPick: the ray's; inside: (x, z) is on the
 --                                          table; kinds: only pickables of those kinds count (nil: all)
 --   HandTarget.heldUnder(pickables, rayPick, x, z, inside, spots, standing, kind, radius) -> Pickable?, Spot?, Point?
@@ -49,12 +53,13 @@ HandTarget.GLASSES = table.freeze({ [I.Glass] = true, [I.Cup] = true } :: Kinds)
 
 -- A thing the hand can take: a TableItems entry (key, id) or a grill piece (key the grill's, pieceId), its footprint's
 -- centre (x, z) and radius, its top (over the table top), its kind (a Hand.ITEM value where known), and whether it
--- lies on the diner's own plate (a leaf there is a Wrap's).
+-- lies on the diner's own plate (a leaf there is a Wrap's); food is the entry's FoodKind where it has one (Hand.FOOD).
 export type Pickable = {
 	key: string,
 	id: string,
 	pieceId: string?,
 	kind: string?,
+	food: string?,
 	x: number,
 	z: number,
 	top: number,
@@ -179,6 +184,38 @@ function HandTarget.heldUnder(
 		spot = HandTarget.spotUnder(spots, at, kind, {}, radius)
 	end
 	return nil, spot, landing
+end
+
+function HandTarget.splashAt(
+	key: string?,
+	rayPick: Pickable?,
+	spots: { Spots.Spot },
+	x: number,
+	z: number,
+	inside: boolean
+): Hand.Act?
+	if key == nil then
+		return nil
+	end
+	if rayPick ~= nil and rayPick.key == key then
+		if rayPick.food == Hand.FOOD.Stew then
+			return Hand.ACT.StewWater
+		elseif rayPick.pieceId ~= nil then
+			return Hand.ACT.Douse
+		end
+	end
+	if not inside then
+		return nil
+	end
+	for _, spot in spots do
+		if spot.kind == Spots.KIND.Grill then
+			local landing = Spots.landing(spot, { x = x, z = z })
+			if landing.x == x and landing.z == z then
+				return Hand.ACT.Douse
+			end
+		end
+	end
+	return nil
 end
 
 function HandTarget.nearEdge(rect: HandAim.Rect, rootX: number, rootZ: number): (boolean, number)
