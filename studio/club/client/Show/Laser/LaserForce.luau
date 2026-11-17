@@ -28,12 +28,16 @@
 --                          positive integer reads as Invalid
 --   LaserForce.running(force, nowBeat) -> Level?
 --     the level a force plays at nowBeat: its level from its atBeat until its untilBeat, nil before, after or with none
+--   LaserForce.forceable(shape) -> boolean
+--     whether a force may name the shape: it is a shape the engine draws in full (LaserDraw.isReady), so a stub shape
+--     that draws nothing is never forced
 --   LaserForce.Why        the reasons, by name
 -- The result is a new table per call. Pure: no Roblox API, no Kit. Test: studio/club/tests/show/laser_force.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserForce. Mirror of
 -- studio/club/client/Show/Laser/LaserForce.luau.
 local BeatMap = require("../BeatMap")
 local ClubLightsNames = require("../../ClubLightsNames")
+local LaserDraw = require("./LaserDraw")
 local LaserNames = require("./LaserNames")
 
 type Level = LaserNames.Level
@@ -56,7 +60,8 @@ export type Why = "none" | "expired" | "invalid" | "no_downbeat"
 local WHY: { None: Why, Expired: Why, Invalid: Why, NoDownbeat: Why } =
 	{ None = "none", Expired = "expired", Invalid = "invalid", NoDownbeat = "no_downbeat" }
 
--- LaserNames' level and shape names, as sets of plain strings: LaserNames.Level's values and LaserNames.LevelOf's keys
+-- LaserNames' level names and the shapes the engine draws in full, as sets of plain strings: LaserNames.Level's values
+-- and the keys of LaserNames.LevelOf that LaserDraw.isReady holds (a stub shape draws nothing, so a force never names one)
 local IS_LEVEL: { [string]: boolean } = {}
 for _, name in LaserNames.Level do
 	if type(name) == "string" then
@@ -66,7 +71,7 @@ end
 table.freeze(IS_LEVEL)
 local IS_SHAPE: { [string]: boolean } = {}
 for name in LaserNames.LevelOf do
-	if type(name) == "string" then
+	if type(name) == "string" and LaserDraw.isReady(name) then
 		IS_SHAPE[name] = true
 	end
 end
@@ -79,7 +84,7 @@ local function levelOf(x: unknown): Level?
 	end
 	return nil
 end
--- the Shape a name names, nil for anything else
+-- the Shape a name names that the engine draws in full, nil for anything else
 local function shapeOf(x: string): Shape?
 	if IS_SHAPE[x] == true then
 		return x :: Shape -- checked against LaserNames.LevelOf's shapes just above
@@ -94,6 +99,10 @@ local SWEEP: Shape = assert(shapeOf(LaserNames.Shape.Sweep), "LaserForce: LaserN
 local LaserForce = {}
 
 LaserForce.Why = table.freeze(WHY)
+
+function LaserForce.forceable(shape: string): boolean
+	return shapeOf(shape) ~= nil
+end
 
 local function finite(x: unknown): number?
 	if type(x) == "number" and BeatMap.isFinite(x) then
