@@ -30,6 +30,8 @@ return table.freeze({
 	ClientModules = table.freeze({
 		"PlayKitClient",
 		"PlayKitGuard",
+		"PlayKitHud",
+		"PlayKitHudRules",
 		"PlayKitJson",
 		"PlayKitLog",
 		"PlayKitNames",
