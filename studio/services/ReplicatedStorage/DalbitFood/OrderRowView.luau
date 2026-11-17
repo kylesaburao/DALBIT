@@ -16,9 +16,9 @@
 --   View.step(now, yaw)      each icon's ring, opacity and badge from the rules at server time `now`; the models at
 --                            `yaw` degrees; a landed icon past its fade is dropped and the row closes up
 --   View.destroy()
--- Sizes: the row is drawn at design px (an icon is `ICON_CHIPS` chip heights across) and the UIScale makes that icon
+-- Sizes: the row is drawn at design px (an icon is `IconChips` chip heights across) and the UIScale makes that icon
 -- IconStuds across in the world, from the BillboardGui's AbsoluteSize when it changes. Kit values: Food.OrderRow
--- (IconStuds, GapStuds, MaxIcons, Look, LandedFlash, FadeSeconds, Hold), Display.ChipHeight.
+-- (IconStuds, IconChips, GapStuds, MaxIcons, Look, LandedFlash, FadeSeconds, Hold), Display.ChipHeight.
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderRowView. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/OrderRowView.luau in the project folder.
 local Fusion = require("../Packages/Fusion")
@@ -44,8 +44,6 @@ export type View = {
 
 local Children, OnChange = Fusion.Children, Fusion.OnChange
 local CLEAR, CENTRE = 1, 0.5
--- an icon's design side, in the chip heights it spans: the badge and the +N chip read as small beside it
-local ICON_CHIPS = 4
 local NAME = table.freeze({ Gui = "OrderRow", Row = "Row", More = "More", MoreChip = "MoreChip" })
 local MORE_ORDER = 1000 -- after every icon in the row's layout
 
@@ -54,7 +52,7 @@ type Slot = { icon: OrderRowIcon.Icon, data: OrderRowRules.Icon }
 function OrderRowView.new(deps: Deps): View
 	local Kit = deps.Kit
 	local R = Kit.Food.OrderRow
-	local side = ICON_CHIPS * Kit.Display.ChipHeight
+	local side = R.IconChips * Kit.Display.ChipHeight
 	local gapPx = R.GapStuds / R.IconStuds * side
 	local scope = Fusion.scoped(Fusion)
 
