@@ -21,6 +21,7 @@ CAKE_H = 0.3  # the cake's height over the dome's radius
 ICE_R = 0.45  # the ice cream's radius over the dome's
 POOL_R = 1.45  # the caramel pool's radius over the dome's
 POOL_T = 0.0035
+POOL_SHADE = 0.8  # the pool's caramel a little darker than the glaze: it lies deeper
 SHELL_ROUGH = 0.2
 # per portions eaten (0 = served .. 6 = finished): (the hole's rim from the crown, a share of a quarter turn; the share
 # of the shell's round left), the cake's share left, the ice cream's size left, shards in the caramel
@@ -48,8 +49,8 @@ def _mats(ctx):
     ice = pf.food_material("VanillaIce", pf.ACCENT["IceCream"], 0.45, sss=0.3)
     pf.surface(ice, 80.0, 0.05, bump=0.5, depth=0.002)
     pf.cup.speckle(ice, 1.0, 260.0, 0.04, value=-0.6)  # vanilla seeds
-    caramel = pf.food_material("CaramelPool", pf.ACCENT["Caramel"], 0.08)
-    pf.surface(caramel, 20.0, 0.15, sat=0.1)
+    caramel = pf.food_material("CaramelPool", pf.scale_rgb(pf.ACCENT["Caramel"], POOL_SHADE), 0.08)
+    pf.surface(caramel, 20.0, 0.12, sat=-0.1)
     pf.blend(caramel, pf.ACCENT["IceCream"], pf.cup.remap(caramel, pf.mask_socket(caramel), 0.0, 1.0, 0.0, 0.8))
     pf.blend(caramel, pf.look(ctx, "Juice"), pf.cup.remap(caramel, pf.mask_socket(caramel), 1.0, 2.0, 0.0, 1.0))
     return {"choc": choc, "cake": cake, "ice": ice, "caramel": caramel}
@@ -98,7 +99,7 @@ def _shell(name, R, wall, rim, keep, z0, seed):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     obj = geometry._object(name, bm)
     top = z0 + R * math.cos(rim * math.pi / 2)
-    pf.mask(obj, lambda co: max(0.0, min(1.0, (co.z - (top - R * 0.35)) / (R * 0.3))))
+    pf.mask(obj, lambda co: max(0.0, min(1.0, (co.z - (top - R * 0.2)) / (R * 0.15))))
     return obj
 
 
@@ -107,7 +108,6 @@ def _shards(ctx, stage, count, R, well, mats):
     out = []
     for k in range(count):
         s = _shell("Shard%s%d" % (stage, k), SHARD * 2.2, WALL, 0.55, rnd.uniform(0.05, 0.09), 0.0, k + 0.5)
-        geometry.bake_transform(s)
         a = rnd.uniform(0, pf.TAU)
         at = R * rnd.uniform(1.0, 1.3)
         pf.place(s, z=-SHARD * 1.4)

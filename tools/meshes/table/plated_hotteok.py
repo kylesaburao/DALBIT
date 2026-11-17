@@ -14,8 +14,8 @@ PANCAKES = 3  # each cut in half: a half per portion
 SPREAD = 0.42  # each pancake's middle from the plate's, over the well's flat radius
 REACH = 0.34  # a pancake's radius over the well's flat radius
 THICK = 0.36  # a pancake's thickness over the full stage's food height above the well
-DOME = 0.35  # the filled middle's rise, a share of the thickness
-GAP = 0.007  # studs between a pancake's two halves
+DOME = 0.22  # the filled middle's rise, a share of the thickness
+GAP = 0.018  # studs between a pancake's two halves
 WOBBLE = 0.06
 NUDGE = 0.016
 NUDGE_TURN = 10.0
@@ -60,7 +60,7 @@ def _halves(ctx, well, mats):
             mid = a0 + math.pi / 2
             off = (cx + GAP / 2 * math.cos(mid), cy + GAP / 2 * math.sin(mid))
             name = ctx.mesh_name("Half", 2 * k + h + 1)
-            body, _ = pf.slab(name, radius, thick, a0=a0, a1=a0 + math.pi, rings=9, wobble=WOBBLE, bump=0.003,
+            body, _ = pf.slab(name, radius, thick, a0=a0, a1=a0 + math.pi, rings=14, wobble=WOBBLE, bump=0.003,
                               bump_freq=20.0, seed=k * 3.1, centre=off, z0=well["top"], dome=DOME, edge_pow=5)
             pf.mask(body, lambda co, o=off: max(0.0, (math.hypot(co.x - o[0], co.y - o[1]) / radius - 0.78) / 0.22))
             pf.materials_of(body, [mats["crust"], mats["syrup"]])

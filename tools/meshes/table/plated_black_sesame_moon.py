@@ -16,13 +16,17 @@ REACH = 0.46  # the pudding's foot radius over the well's flat radius
 TOP_SHARE = 0.86  # its top radius over its foot's
 HIGH = 0.82  # its height over the full stage's food height above the well
 EDGE = 0.18  # the rounded top edge, a share of the height
-SPOON = (0.55, 1.25, 0.95)  # a spoon scoop's half sizes over (a portion's width, the radius, the height)
-SPOON_DEPTH = 0.5  # how far a scoop's middle sits below the top, a share of the height
-POOL = 1.75  # the sauce pool's radius over the pudding's foot
+SPOON = (0.8, 1.35, 0.7)  # a spoon scoop's half sizes over (a portion's width, the radius / SPOON_ACROSS, the height)
+SPOON_ROWS = ((0.85, 1.0), (0.25, 0.6))  # each row of scoops: its middle's height and its depth, shares of the height
+SPOON_ACROSS = 3  # scoops side by side per portion
+POOL = 1.5  # the sauce pool's radius over the pudding's foot
 SAUCE_T = 0.003
 SEEDS = 26
 SEED = 0.007
 PUDDING_ROUGH = 0.22
+INSIDE_ROUGH = 0.55  # a spooned face is matte, the turned-out skin glossy
+INSIDE_LIFT = 0.4  # a spooned face's value lift: the grain catches light the skin doesn't
+MORSEL_HIGH = 0.75  # a spoonful's height over its radius
 CREAM = (246, 240, 226)  # sweet cream: the crescent's colour (no Kit food names it)
 DETAILS = (("whole dish", [0, 0.1, 0], 0.7, 35, 30), ("from above", [0, 0.1, 0], 0.7, 0, 85),
            ("spooned face", [0.05, 0.13, 0], 0.3, 40, 30))
@@ -33,7 +37,7 @@ def _mats(ctx):
     pf.surface(body, 30.0, 0.08)
     pf.cup.speckle(body, 1.0, 260.0, 0.2, value=-0.5)
     pf.cup.speckle(body, 1.0, 180.0, 0.08, value=0.6, sat=-0.2)
-    pf.by_mask(body, value=0.12, sat=-0.05)
+    pf.by_mask(body, value=INSIDE_LIFT, sat=-0.05)
     grain = pf.cup.noise(body, 1.0, 300.0, detail=2.0)
     pf.cup.bump(body, pf.cup.math_op(body, "MULTIPLY", grain, pf.mask_socket(body)), 0.6, 0.0015, 1.0)
     sauce = pf.food_material("SesameSauce", pf.look(ctx, "Juice"), 0.15)
@@ -41,9 +45,14 @@ def _mats(ctx):
     pf.by_mask(sauce, value=0.5)
     cream = pf.food_material("Cream", CREAM, 0.35, sss=0.2)
     pf.surface(cream, 60.0, 0.04, bump=0.3, depth=0.001)
+    inside = pf.food_material("SesameInside", pf.look(ctx, "Food"), INSIDE_ROUGH, sss=0.05)
+    pf.surface(inside, 30.0, 0.08)
+    pf.cup.speckle(inside, 1.0, 260.0, 0.2, value=-0.5)
+    pf.cup.shift(inside, 1.0, value=INSIDE_LIFT, sat=-0.05)
+    pf.cup.bump(inside, pf.cup.noise(inside, 1.0, 300.0, detail=2.0), 0.6, 0.0015, 1.0)
     black = pf.food_material("SeedBlack", pf.look(ctx, "Juice"), 0.3)
     white = pf.food_material("SeedWhite", pf.finish_rgb(ctx, "Food.Models.Finish.Sesame"), 0.4)
-    return {"body": body, "sauce": sauce, "cream": cream, "black": black, "white": white}
+    return {"body": body, "inside": inside, "sauce": sauce, "cream": cream, "black": black, "white": white}
 
 
 def _dims(ctx, well):
@@ -68,16 +77,14 @@ def _pudding(name, ctx, well, mats, scoops):
     width = 2 * r0 / n
     rnd = kit.rng(ctx, "scoops")
     for i in range(scoops):
-        for j in range(3):
-            sx, sy, sz = width * SPOON[0], r0 * SPOON[1] / 2.2, h * SPOON[2]
-            cx = r0 - width * (i + 0.15) - sx * 0.2 + rnd.uniform(-0.1, 0.1) * width
-            cy = (j - 1) * r0 * 0.62 + rnd.uniform(-0.05, 0.05) * r0
-            cut = pf.ellipsoid((cx, cy, z0 + h * (1 - SPOON_DEPTH) + sz * 0.5), (sx, sy, sz),
-                               (rnd.uniform(-0.2, 0.2), rnd.uniform(-0.25, 0.25), rnd.uniform(-0.3, 0.3)))
-            pf.subtract(obj, cut)
-        # everything past the scoop line goes too
-        cut_x = r0 - width * (i + 1)
-        pf.subtract(obj, pf.box_cutter((cut_x + r0 * 1.5 + width * 0.35, 0, z0 + h / 2), (r0 * 3, r0 * 3, h * 3)))
+        for row, (lift, deep) in enumerate(SPOON_ROWS):
+            for j in range(SPOON_ACROSS):
+                sx, sy, sz = width * SPOON[0], r0 * SPOON[1] / SPOON_ACROSS, h * SPOON[2] * deep
+                cx = r0 - width * (i + 0.4) + rnd.uniform(-0.12, 0.12) * width
+                cy = (j - (SPOON_ACROSS - 1) / 2) * 2 * r0 / SPOON_ACROSS + rnd.uniform(-0.06, 0.06) * r0
+                cut = pf.ellipsoid((cx, cy, z0 + h * lift), (sx, sy, sz),
+                                   (rnd.uniform(-0.2, 0.2), rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3)))
+                pf.subtract(obj, cut)
 
     def inner(co):
         rr = math.hypot(co.x, co.y)
@@ -131,11 +138,11 @@ def _sauce(ctx, stage, well, mats, scoops):
     pf.mask(pool, lambda co: 0.0)
     pool.data.materials.append(mats["sauce"])
     parts.append(pool)
-    for k in range(scoops):
+    for k in range(scoops // 2 + (1 if scoops else 0)):
         a = rnd.uniform(-0.6, 0.6)
         x0 = r0 * (0.6 + 0.2 * k / max(1, scoops))
         drag = pf.blob("Drag%s%d" % (stage, k), (x0 + r0 * 0.5 * math.cos(a), r0 * 0.5 * math.sin(a)), r0 * 0.45,
-                       SAUCE_T * 0.8, seed=k + 0.9, z0=well["top"] - SAUCE_T * 0.1, wobble=0.25, squash=(1.0, 0.22),
+                       SAUCE_T * 0.8, seed=k + 0.9, z0=well["top"] - SAUCE_T * 0.1, wobble=0.12, squash=(1.0, 0.32),
                        turn=a)
         pf.mask(drag, lambda co: 0.4)
         drag.data.materials.append(mats["sauce"])
@@ -163,3 +170,26 @@ def build(ctx):
         out.append(ctx.tag(dish, ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: PUDDING_ROUGH}))
     return out
+
+
+def morsel_inside(dish):
+    return _mats(dish)["inside"]
+
+
+def morsel(dish, ctx, name):
+    """A spoonful of the pudding (pf.morsel_piece): a scalloped mound of the spooned grain with a strip of the glossy
+    skin down one side, a sliver of the cream crescent and a few seeds, on z 0 in its own frame."""
+    mats = _mats(dish)
+    kind = ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"]
+    r, _ = pf.piece_size(ctx, kind)
+    h = r * MORSEL_HIGH
+    body = kit.mound(name + "Body", r, h, seed=2.2, bumps=0.1)
+    body.data.materials.append(mats["body"])
+    pf.mask(body, lambda co: 0.0 if co.x < -r * 0.45 else 1.0)
+    sliver = geometry.crescent(name + "Cream", r * 0.45, r * 0.38, r * 0.18, 0.006, segments=24)
+    pf.place(sliver, -r * 0.45, 0.0, h * 0.62, turn=0.3, tilt=(0.0, -0.5))
+    sliver.data.materials.append(mats["cream"])
+    seeds = pf.crumbs(name + "Seed", [(r * 0.1, r * 0.2), (-r * 0.2, -r * 0.3), (r * 0.35, -r * 0.1)], SEED, seed=0.7,
+                      z0=h * 0.85, flat=0.45, jag=0.15)
+    seeds.data.materials.append(mats["white"])
+    return pf.finish([body, sliver, seeds], name)
