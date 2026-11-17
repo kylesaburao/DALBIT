@@ -136,3 +136,28 @@ is the leaf throughout. Names are romanized Korean in upper case; an English lin
 "Kimchi" is either the banchan's or grilled kimchi unless an entry says grilled. The checker's research was thin; its
 notes: marinated meats take no dip; gireumjang is the sesame oil and salt dip's own name; "galbi" alone reads as
 marinated, so the plain rib is saeng galbi.
+
+## Round 5 (2026-11-16, food's questions through the director)
+
+The food builder's design (`docs/detail-notes/74/eating-depth-design.md` section 7, branch food-74 2d9da5379) found
+that players cannot feed today (brief 37 item 7 removed it) and cannot dip with a tool out.
+
+22. **GRILL MASTER:** "Keep counting done pieces" (Rec). The profile's count keeps today's rule; PERFECT is its own
+    reward at the bite.
+23. **PERFECT pay:** "Meat only, once per piece" (Rec). PERFECT is for grilled meat pieces only, paid once per piece on
+    its first bite (item 3's cap of 10 is 10 pieces); a wrap holding a perfect piece pays its eater.
+24. **Feeding is cancelled:** "Cancel the cross-player feeding feature. Do not reintroduce." This replaces item 11:
+    no feeding act, no two-person feeding animation, and no FEED A FRIEND hint (item 14 keeps CLICK TO EAT, BUILD A
+    WRAP and BLOW TO COOL). Dipping with a tool out is still needed for item 5's sauce.
+25. **NPC and celebrity asks:** "Drop the asks". Items 12 and 16 are removed.
+26. **The bond's pay:** "Each CHECK pays the bond as it stands" (Rec). Each player's own CHECK pays the table's bond so
+    far (0 to 10 MOON: +1 per polite act, -1 per breach); a diner alone earns it by refilling their own empty glass in
+    time and by toasting.
+27. **Privacy:** "Keep MOON private" (Rec; decision 23, "points stay private"). The floating card (item 13) shows the
+    table's totals (PERFECT pieces, wraps, toasts, the bond, spills); each player sees their own MOON only on their
+    tablet's summary.
+28. **No per-bite toast:** "No toast, word and flash carry it" (Rec). The PERFECT word, the hotbar flash and the
+    summary show the reward.
+29. **The builder's readings, unopposed:** a classic wrap matches its ingredient set; the latest dip sets the sauce;
+    hints are saved as settings flags; the gamepad hint is PRESS R2 TO EAT; reactions resolve Burnt, then Hot, then
+    Perfect.
