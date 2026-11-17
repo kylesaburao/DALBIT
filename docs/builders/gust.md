@@ -23,8 +23,16 @@ As `gust-hall.md` "Live state"; brief 79 has nothing live yet.
 
 ## In flight (brief 79)
 
-- Item 4 (confirm the cause of the orange ceiling): captures need a place with the hall built; asked the director.
-- A survey of the hall package (bounds, lights, paths, trees, rows) for the zone and the lights.
+- Item 4 (confirm the cause): the director released one read-only Play in MOONLIGHT (after npc-clock's E check); waiting
+  on its go.
+- Survey (2026-11-16): hall and park are one volume (J's inner volume, slab 2,001 to the ceiling, MOONLIGHT's plate
+  inside, J frame x -227..227, z -161..161; world through Kit.Building's yaw). The park already has night-only lights
+  through Kit.Atmosphere.DayNight: 34 GardenBollard, 47 GardenUplight (15 under trees), 8 GardenLantern, 11
+  GardenStep; the ceiling's hidden light is 28 hall + 61 junction Kit.Light.Soffit, always on and shared. A zone part
+  comes from an Interiors row (`seoul-core` writer `interior`, as the lift lobbies' `Hook::LiftLobby`); the hall has no
+  zone hook yet.
+- Agreed: lasers, a `Park` entry with AmbientScale over 1 and Scale on Lighting (Brightness, the Environment scales);
+  sky-car, add to Kit.luau in place with plain Kit.Hall values, gust lands first.
 
 ## Open items
 
