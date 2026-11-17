@@ -558,7 +558,7 @@ function Systems.Lower(f)
 		walls,
 		FLUSH_LEAF,
 		"swing",
-		{ axis = "y", c0 = Plan.INT_X, c1 = iw },
+		{ axis = "y", a0 = cd[1], a1 = cd[2], c0 = Plan.INT_X, c1 = iw },
 		cd[1],
 		cd[2],
 		zL,
