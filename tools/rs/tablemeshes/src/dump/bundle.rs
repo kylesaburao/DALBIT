@@ -62,10 +62,10 @@ fn modules_in(dir: &Path) -> Result<Vec<(String, PathBuf)>, String> {
         let path = entry.map_err(|e| format!("cannot read {}: {e}", dir.display()))?.path();
         let stem = path.file_stem().and_then(|s| s.to_str()).map(str::to_owned);
         let is_module = path.extension().is_some_and(|e| e == LUAU_EXT) && path.is_file();
-        if let (true, Some(stem)) = (is_module, stem) {
-            if !stem.contains('.') {
-                found.push((stem, path));
-            }
+        if let (true, Some(stem)) = (is_module, stem)
+            && !stem.contains('.')
+        {
+            found.push((stem, path));
         }
     }
     found.sort();

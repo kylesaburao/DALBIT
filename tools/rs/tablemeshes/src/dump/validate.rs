@@ -182,9 +182,9 @@ mod tests {
         let p = piece();
         let ok = item(
             vec![
-                stage("p2", 2.0, &[p.clone()]),
-                stage("p1", 1.0, &[p.clone()]),
-                stage("p0", 0.0, &[p.clone()]),
+                stage("p2", 2.0, std::slice::from_ref(&p)),
+                stage("p1", 1.0, std::slice::from_ref(&p)),
+                stage("p0", 0.0, std::slice::from_ref(&p)),
             ],
             false,
             true,
@@ -192,16 +192,16 @@ mod tests {
         assert!(check(&ok).is_empty());
         let skips = item(
             vec![
-                stage("p3", 3.0, &[p.clone()]),
-                stage("p1", 1.0, &[p.clone()]),
-                stage("p0", 0.0, &[p.clone()]),
+                stage("p3", 3.0, std::slice::from_ref(&p)),
+                stage("p1", 1.0, std::slice::from_ref(&p)),
+                stage("p0", 0.0, std::slice::from_ref(&p)),
             ],
             false,
             true,
         );
         assert!(check(&skips).iter().any(|m| m.contains("fall by one")));
         let no_zero = item(
-            vec![stage("p2", 2.0, &[p.clone()]), stage("p1", 1.0, &[p])],
+            vec![stage("p2", 2.0, std::slice::from_ref(&p)), stage("p1", 1.0, &[p])],
             false,
             true,
         );
@@ -213,16 +213,16 @@ mod tests {
         let p = piece();
         let ok = item(
             vec![
-                stage("fill2", 1.0, &[p.clone()]),
-                stage("fill1", 0.5, &[p.clone()]),
-                stage("fill0", 0.0, &[p.clone()]),
+                stage("fill2", 1.0, std::slice::from_ref(&p)),
+                stage("fill1", 0.5, std::slice::from_ref(&p)),
+                stage("fill0", 0.0, std::slice::from_ref(&p)),
             ],
             false,
             true,
         );
         assert!(check(&ok).is_empty());
         let wrong = item(
-            vec![stage("fill1", 1.0, &[p.clone()]), stage("fill0", 0.5, &[p])],
+            vec![stage("fill1", 1.0, std::slice::from_ref(&p)), stage("fill0", 0.5, &[p])],
             false,
             true,
         );
@@ -234,8 +234,8 @@ mod tests {
         let p = piece();
         let ok = item(
             vec![
-                stage("b2", 2.0, &[p.clone()]),
-                stage("b1", 1.0, &[p.clone()]),
+                stage("b2", 2.0, std::slice::from_ref(&p)),
+                stage("b1", 1.0, std::slice::from_ref(&p)),
                 stage("b0", 0.0, &[]),
             ],
             true,
@@ -243,7 +243,10 @@ mod tests {
         );
         assert!(check(&ok).is_empty());
         let kept = item(
-            vec![stage("b1", 1.0, &[p.clone()]), stage("b0", 0.0, &[p.clone()])],
+            vec![
+                stage("b1", 1.0, std::slice::from_ref(&p)),
+                stage("b0", 0.0, std::slice::from_ref(&p)),
+            ],
             true,
             true,
         );
@@ -258,7 +261,10 @@ mod tests {
         let q = json!({ "name": "B", "path": [], "class": "Part", "shape": "Block", "size": [1, 1, 1], "cf": {},
                         "finish": null, "resolved": {}, "attrs": {} });
         let same = item(
-            vec![stage("s1", 1.0, &[p.clone()]), stage("s0", 0.0, &[p.clone()])],
+            vec![
+                stage("s1", 1.0, std::slice::from_ref(&p)),
+                stage("s0", 0.0, std::slice::from_ref(&p)),
+            ],
             false,
             false,
         );
@@ -270,10 +276,10 @@ mod tests {
     #[test]
     fn names_are_lowercase_alphanumerics_and_unique() {
         let p = piece();
-        let bad = item(vec![stage("Raw", 1.0, &[p.clone()])], false, true);
+        let bad = item(vec![stage("Raw", 1.0, std::slice::from_ref(&p))], false, true);
         assert!(check(&bad).iter().any(|m| m.contains("lowercase")));
         let twice = item(
-            vec![stage("full", 1.0, &[p.clone()]), stage("full", 1.0, &[p])],
+            vec![stage("full", 1.0, std::slice::from_ref(&p)), stage("full", 1.0, &[p])],
             false,
             true,
         );
