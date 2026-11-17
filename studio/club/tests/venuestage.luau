@@ -125,6 +125,10 @@ V3.__index = function(v: any, k: string): any
 	if k == "Magnitude" then
 		return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
 	end
+	if k == "Unit" then
+		local m = math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+		return V3.new(v.X / m, v.Y / m, v.Z / m)
+	end
 	return rawget(V3, k)
 end
 V3.__add = function(a: any, b: any): any
@@ -217,13 +221,18 @@ end
 local ASSET = "rbxassetid://" -- an AnimationId's form
 
 -- a client as far as the tests read it: a published record of a played slot plays the body's track for its id (the
--- first loaded, else one loaded now) at the record's rate, the slot's last track stopped (the same track again plays
--- on at the new rate); a removed record stops it
+-- first loaded, else one loaded now) at the record's rate, the slot's last track stopped (the same looped track again
+-- plays on at the new rate; a one-shot's new record, its seq changed, starts it again); a removed record stops it. An
+-- attribute set to the text it holds changes nothing, as in the engine
 local function clientPlay(animator: any, playing: { [string]: any }, attr: string, value: any)
 	local slot = PLAYED[attr]
 	if slot == nil then
 		return
 	end
+	if playing[attr] == value then
+		return
+	end
+	playing[attr] = value
 	local old = playing[slot]
 	if value == nil then
 		if old ~= nil then
@@ -247,7 +256,7 @@ local function clientPlay(animator: any, playing: { [string]: any }, attr: strin
 	if old ~= nil and old ~= track then
 		old:Stop()
 	end
-	if old ~= track or not track.isPlaying then
+	if not rec.looped or old ~= track or not track.isPlaying then
 		track:Play()
 	end
 	track.Speed = rec.rate
@@ -590,6 +599,7 @@ local function start(opts: any?): any
 		end,
 		walk = function(npc: any, legs: { any }, isCurrent: () -> boolean): boolean
 			local w = { co = coroutine.running(), cut = false }
+			w.legs = legs
 			npc.fakeWalk = w
 			for _, leg in legs do
 				if leg.seconds > 0 then
@@ -1449,6 +1459,7 @@ test("a drop's move says each hype DJ's line at a counter: the headliner and the
 	h.tick()
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0) -- the moves start now: their lines are said
 	eq(#h.said, #HYPE, "one line a DJ on stage")
 	for _, name in HYPE do
 		eq(linesOf(h, h.bodies[name]), 1, name .. "'s line")
@@ -1471,6 +1482,7 @@ test("an entry naming no hype action says DjHype, ECLIPSE's", function()
 	h.tick()
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0) -- the moves start now: their lines are said
 	eq(#h.said, #HYPE, "one line a DJ on stage")
 	for _, line in h.said do
 		eq(line.action, StaffLines.ACTION.DjHype, "the line")
@@ -1503,8 +1515,10 @@ test("no staff speech: the line is warned once across DJs and drops, and the mov
 	local loaded = #npc.animator.tracks
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0)
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0)
 	eq(npc.animator.tracks[loaded + 1].plays, 2, "the move plays at each drop")
 	eq(#h.warnings, 1, "one warning: " .. table.concat(h.warnings, "; "))
 	check(string.find(h.warnings[1], "ClubLifeSpeech", 1, true) ~= nil, "it names the module")
@@ -1736,31 +1750,36 @@ test("the track playing while the bodies spawn is not lost: the first change aft
 end)
 
 test(
-	"a swapping DJ walks anchored, upright at its hip height over the route's feet, on its walk track with no act",
+	"a swapping DJ walks anchored, upright at its hip height over the route's feet, on its walk gait with no act",
 	function()
 		local h = start()
 		h.pump()
 		h.tick()
 		local coming = h.bodies[VENUE.Djs.Cast.Hype[VENUE.Djs.OnStage]]
-		local walk = coming.baseTracks[h.NpcBody.Track.Walk]
 		h.left = 0
 		h.tick()
 		h.frame(2)
 		h.frame(1)
 		eq(coming.root.Anchored, true, "anchored")
 		eq(coming.action, nil, "no act")
-		eq(walk.isPlaying, true, "its walk track")
+		-- the gait is the clients' to play: its base the walk's for the speed, and each leg a Path of that speed
 		local speed = coming.humanoid.WalkSpeed
-		check(
-			math.abs(walk.Speed - speed / (CL.WalkStride * coming.humanoid.HipHeight / CL.StrideHipHeight)) < 1e-9,
-			"at the speed's rate"
+		local gait = h.NpcBody.gait(
+			speed,
+			coming.humanoid.HipHeight / coming.cfg.StrideHipHeight,
+			coming.baseTracks[h.NpcBody.Track.Run] ~= nil,
+			coming.cfg
 		)
+		eq(coming.base, gait, "its walk base")
+		local leg = assert(coming.fakeWalk, "a walk under way").legs[1]
+		local run = V3.new(leg.to.X - leg.from.X, 0, leg.to.Z - leg.from.Z).Magnitude
+		check(math.abs(run / leg.seconds - speed) < CLOSE, "its first leg at the walking speed")
 		-- the feet are on the green room's floor, the root its height above
 		local feet = coming.root.Position.Y - h.NpcBody.rootHeight(coming)
 		check(math.abs(feet - h.route.inside.z) < 1e-6, "its feet on the plan's floor: " .. feet)
 		h.left = nil
 		h.landAll()
-		eq(walk.isPlaying, false, "the walk track stops on arrival")
+		eq(coming.base, nil, "the walk base ends on arrival")
 		check(coming.action ~= nil, "and its act plays")
 		eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
 	end
@@ -1878,22 +1897,25 @@ test("a walk clears the act and the lock leaves it; on arrival it is retimed", f
 	near(track.Speed, DanceTempo.rate(npc.actName, BPM, false), "retimed on arrival")
 end)
 
-test("a drop's move plays at the rate, after the DJ's lag when the drop is still in its lag", function()
+test("a drop's move is published at the rate, to begin after the DJ's lag when the drop is still in its lag", function()
 	local h = start()
 	h.pump()
 	h.tick()
 	local npc = h.bodies[HYPE[1]]
-	local loaded = #npc.animator.tracks
 	local key = h.key()
 	publishTempo(h, key)
 	h.pos = 10
 	table.insert(h.events, { kind = PEAK_KIND, time = 10 })
 	h.tick()
-	local drop = npc.animator.tracks[loaded + 1]
-	eq(drop.isPlaying, false, "it waits for its lag")
+	local rec = assert(h.record(npc, NpcAnimNames.Slot.Shot), "the drop's move is published")
+	eq(rec.clock, NpcAnimNames.Clock.Music, "on the song's clock")
+	eq(rec.track, key, "on the playing track")
+	check(rec.start > h.pos, "it begins after the song's place now: " .. rec.start)
+	check(rec.start <= h.pos + CL.MomentLag.cap, "within the lag's cap: " .. rec.start)
+	near(rec.rate, DanceTempo.rate(DROP_MOVE, BPM, false), "at the track's rate")
+	eq(#h.said, 0, "its line waits for it")
 	h.frame(CL.MomentLag.cap + 1)
-	eq(drop.isPlaying, true, "then plays")
-	near(drop.Speed, DanceTempo.rate(DROP_MOVE, BPM, false), "at the track's rate")
+	eq(#h.said, #HYPE, "and is said as it begins")
 end)
 
 test("a stop while a drop's move waits for its lag plays nothing", function()
@@ -2151,6 +2173,7 @@ test("a hold: the DJs dance the drop and say no line, the stage shows the player
 	local loaded = #npc.animator.tracks
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0)
 	eq(#h.said, 0, "no line while held")
 	eq(#npc.animator.tracks, loaded + 1, "the drop move still plays")
 	h.track += 1
@@ -2162,6 +2185,7 @@ test("a hold: the DJs dance the drop and say no line, the stage shows the player
 	h.tick()
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0)
 	check(#h.said > 0, "the lines come back after the hold")
 	eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
 end)
