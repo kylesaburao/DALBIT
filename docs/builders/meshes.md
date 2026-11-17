@@ -1,0 +1,91 @@
+# meshes: the table items' mesh pipeline and runtime switch (brief 72)
+
+## Pause record (2026-11-17, form: pause)
+- Phase / step: brief 72, modelling (items 12-13). Skeleton done; 7 Opus modellers paused mid-family; no item judged
+  yet (0 judge rounds anywhere); no upload, no review sheet; runtime phase 2 not started.
+- HEAD: meshes-72 (docs + pipeline) pushed; every branch below pushed. Nothing on main except this record. Branches (all
+  off meshes-72; each modeller's state is its WIP commit):
+  - meshes-72 (integration: kit, rs, rt merged; own_maps UVs never packed; baked renders cull back faces).
+  - meshes-72-gen 113a6c668 (NOT merged): select per item, morsels per source food, prop selectors, Plate/BeerGlass
+    fallbacks, grill-side selectors, vessel/look in FoodMeshRules. Not run: check.sh, code_quality --check-new; the
+    fixture driver's requires need checking; mesh-contract.md sections 1-3 are stale (update to gen's schema).
+  - m1 9e16970bf meat, pieces, meat plates, banchan, garlic (rendered; meat plate base `stages=[]` option in progress;
+    stopping when paused, its last commit is the state).
+  - m2 214e0dda9 plate (HousePlate) and steamed rice exported+baked; naengmyeon, japchae, fried rice, default rendered.
+  - m3 5fc14eea7 seven plated (pajeon, corn dogs, desserts) rendered (r3 stale: corn dog axis, tea cup, bingsu place).
+  - m4 d856e7202 stews x3, plated stews x3, scrap dish, spill rendered; gyeran-jjim re-render pending.
+  - m5 165473b17 glasses, bottles, props exported+baked but stale (re-run all nine; somaek atlas, steel bottle line).
+  - m6 95b2880a5 utensils and tablet exported+baked; dish, tools, basket, tray, gift card, prop chopsticks rendered.
+  - m7 56a7f8d2c mushroom slice/plate, leaf, wrap, banchan morsels rendered; 15 plated morsels built; needs m2's and
+    m4's morsel APIs.
+  Each modeller's exact next command is in its hand-back, summarised: rerun `--render --export --baked` with
+  `--specs scratchpad/meshes/specs_v2.json --ids <own scratch>/table_ids.json` through `tablemeshes blender --slots 4`.
+  Scratchpad (renders, specs, ids) is session-local and may be gone: rebuild specs with `tablemeshes dump`.
+- Place: TestPlace5 untouched (no Studio writes this phase); MOONLIGHT untouched.
+- Transient changes left in the place: none.
+- Done this phase: survey (docs/detail-notes/72/survey.md), Rust crate tablemeshes (dump, blender pool wrapper, gen),
+  Blender table mode (build_table.py, lib/table_*.py, atlas.py, table/_kit.py), contract (mesh-contract.md), runtime
+  design agreed with food and quality (runtime-switch.md; FoodMeshRules.luau + tests). Briefs for helpers:
+  docs/detail-notes/72/modeller-brief.md, judge-brief.md.
+- Decisions so far: see "Settled" below plus: meat per side = tone + fat partition + alpha sear overlay (7 meshes);
+  bite stages thin full/half, thick quarter bite full/half, whole strip one stage; stew bubbles sculpted, Stew kept
+  hidden; prop_plate/prop_banchan_* show their live item; somaek shares PintGlass; liquid height = FullH; per-stage
+  liquid allowed for flared vessels; kept parts match every part of that name and path; morsels per source food;
+  grill sides as their own food; DalbitWork trays take the tray mesh; drink type mapping (survey section 8).
+- Half done: the modelling above; plated helpers fold (open items).
+- Waiting on: food (drink vessel parts recipes after brief 73; food-71, food-73 and quality q70-foodclient landing
+  before runtime phase 2); npc-clock (NPC eat API, item 17).
+- Resume: 1) merge meshes-72-gen into meshes-72, run check.sh and code_quality --check-new, update mesh-contract.md;
+  2) restart one Opus-high modeller per family from its branch and hand-back (modeller-brief.md), then the Sonnet judge
+  loop (judge-brief.md, flag any item at 6 rounds); 3) start the item-18 drink vessels modeller once food's recipes land.
+
+**Area:** every food, drink and tableware item on a table except the grill top, remodelled as a textured Blender
+mesh with consumption stages (brief 72), and the runtime switch that shows the meshes once an item's ids exist.
+Started by the director (session dir4, 2026-11-16). Test place: TestPlace5 (placeId 87187194299516, Rojo port 34877,
+checkout `k-bbq-roblox-testplace5`).
+
+**Files owned:**
+- The table items' Blender modules and their additions to `tools/meshes/` (shared with the cosmetics pipeline; mb3's
+  cosmetics modules stay as they are).
+- The new Rust crates for the food spec dump driver and the runtime mesh-table generator (in `tools/rs/`; builder rust
+  owns the workspace conventions and is told about each crate).
+- The generated runtime mesh table and the switch's owner module in DalbitFood (to be named at design). Changes to
+  food's files (FoodModels, SettingModels, FoodDrinks and the other Food* models) are agreed with builder food first.
+- Upload folders `/Users/kyle/Documents/MOONLIGHT/uploads/table-<batch>/` (outside git), each with a fill-in list.
+
+**Seams:**
+- food (DalbitFood owner; briefs 71, 73): the switch lands behind FoodModels; brief 71's rings build models through
+  MenuCardModel → FoodRecipes → FoodModels in a ViewportFrame, so that path keeps working, and a mesh model keeps
+  the parts model's PrimaryPart and bounding box. Grill-piece meshes fit brief 73's capacities (Kit.Food.Grill.Capacity).
+- quality: also works in DalbitFood.
+- npc-clock: owns studio/npc (NPC diners' food uses the same stage path).
+- Cosmetics with meshes (CatalogueMeshes cups, plates, chopsticks, tongs) keep theirs.
+
+**Worktrees:** session scratchpad `meshes/wt` on `meshes-72` (integration); `meshes/rs` on `meshes-72-rs` (Rust crate
+`tablemeshes`: dump, the Blender pool wrapper, gen); `meshes/kit` on `meshes-72-kit` (Blender table mode, stages, the
+contract `docs/detail-notes/72/mesh-contract.md`).
+
+**Live:** nothing yet.
+
+**In flight:** the skeleton (dump crate, Blender stage support, contract). Survey: `docs/detail-notes/72/survey.md`.
+
+**Settled (director, 2026-11-16):** meshed held items swap sculpted bite stages instead of scaling, and "finished"
+exists only for what stays on the table; each menu item is modelled as served; the stew pot is wired to its 8
+spoonfuls (9 stages), bubbles and steam unchanged; a meshed item shows its mesh at every distance and the parts keep
+the 50-stud switch; the empty-setting props are in, swapped at run time on clients; the champagne coupes and
+tabletStand are out; a cut bite is a quarter strip long (brief 73). The props swap needs no studio/build change: a
+client finds the Edit-time props by their existing names (a Build change only if truly unavoidable, then at the next
+MOONLIGHT turn). DalbitWork's staff trays (WorkGear, WorkPropsParts; no builder) take the same tray mesh through the
+same switch. Held morsels are one item per source food; the review sheet lists the upload count. User (items 17-19):
+NPC food empties (npc-clock steps levels through food's API); a vessel per drink (survey section 8); sheet first, no
+pilot.
+
+The runtime switch lands on main only after its Play check in TestPlace5 has passed (BUILDER.md, 24de23b85).
+
+**Open items:** design, pipeline extension, modelling batches, review sheet, uploads, runtime switch, Play check
+(brief 72 items 12 to 16).
+- Phase 2 (runtime): grill sides on a Slab or Piece show as their own food (director, 2026-11-17: Mushroom →
+  mushroom_slice, Garlic → morsel_garlic, Kimchi → morsel_leaf), at their own laid size on the slab centre, with a
+  plain darkening tint by the cook stage; the parts keep today's look until the meshes land.
+- Before the final export: fold m2's table/_plated.py and m3's table/_plated_food.py (both define stage_top, share, mix,
+  food_material, blob, place) into one helper, re-rendering to confirm the same output.
