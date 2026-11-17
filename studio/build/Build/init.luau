@@ -2992,7 +2992,8 @@ function Zones.Lower.HwaDecor(f)
 	flush(f)
 	for i, sec in Plan.COL_LEDGE_ARCS do
 		m, flush = Kit.chunk("WrapLedge_" .. i)
-		Fitout.ledgeRing(m, sec[1], sec[2], sec[3] + D.CLAD_PROUD, sec[4], zL, HWA_LEDGE, { arc = { sec[5], sec[6] } })
+		local arc = { arc = { sec[5], sec[6] }, setDown = true }
+		Fitout.ledgeRing(m, sec[1], sec[2], sec[3] + D.CLAD_PROUD, sec[4], zL, HWA_LEDGE, arc)
 		flush(f)
 	end
 	for i, l in Plan.COL_CROSS_LEDGES do
@@ -3000,7 +3001,7 @@ function Zones.Lower.HwaDecor(f)
 		local face = ({ [90] = FACING.N, [270] = FACING.S, [0] = FACING.E, [180] = FACING.W })[l[5]]
 		local s = l[5] == 90 and 1 or -1
 		local yLine = (s > 0 and l[2] or l[4]) + s * D.CLAD_PROUD -- on the cladding's face
-		Fitout.ledge(m, l[1], yLine, l[3], yLine, face, zL, HWA_LEDGE)
+		Fitout.ledge(m, l[1], yLine, l[3], yLine, face, zL, HWA_LEDGE, { setDown = true })
 		flush(f)
 	end
 	-- the scrolls
@@ -3984,17 +3985,18 @@ local function clubFurniture(f)
 	-- leaning ledges and the column rings
 	for i, s in Plan.PIT_LEDGES do
 		m, flush = Kit.chunk("PitLedge_" .. i)
-		Fitout.ledge(m, s[1], s[2], s[3], s[4], s[1] == s[3] and Plan.FACE_W or Plan.FACE_N, zL, CLUB_LEDGE, { posts = true })
+		local face = s[1] == s[3] and Plan.FACE_W or Plan.FACE_N
+		Fitout.ledge(m, s[1], s[2], s[3], s[4], face, zL, CLUB_LEDGE, { posts = true, setDown = true })
 		flush(f)
 	end
 	for i, s in Plan.CLUB_WALL_LEDGES do
 		m, flush = Kit.chunk("WallLedge_" .. i)
-		Fitout.ledge(m, s[1], s[2], s[3], s[4], s[5], zL, CLUB_LEDGE)
+		Fitout.ledge(m, s[1], s[2], s[3], s[4], s[5], zL, CLUB_LEDGE, { setDown = true })
 		flush(f)
 	end
 	for _, c in Plan.CLUB_COL_RINGS do
 		m, flush = Kit.chunk("ColumnRing_" .. c[1] .. "_" .. c[2])
-		Fitout.ledgeRing(m, c[1], c[2], Plan.COL_R, Plan.CLUB_COL_RING_R, zL, CLUB_LEDGE)
+		Fitout.ledgeRing(m, c[1], c[2], Plan.COL_R, Plan.CLUB_COL_RING_R, zL, CLUB_LEDGE, { setDown = true })
 		flush(f)
 	end
 	-- high-tops with their stools, and the standing tops

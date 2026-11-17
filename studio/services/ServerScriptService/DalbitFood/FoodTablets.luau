@@ -16,6 +16,9 @@
 -- which each client's TabletScreenClient draws; the server writes no note on the screen.
 -- Open tables (Tables.classOf Open) get their Spots/<key> extent (SettingSpots.open: Pivot, Size, Class) as their place
 -- is registered or changes, and lose their Spots folder when the place goes, stops being Open, or at reset.
+-- The bare ledges' set-down anchors (Tables.syncSetDowns) get their Open surface and Ledge spot from LedgeSpots as the
+-- places are synced, and lose them on reset; the staff's clearing below walks Tables.places() only, so what is set down
+-- on a ledge stays until that clearing takes Tables.setDownKeys() too.
 -- Open tables: one that holds food (an entry under Tables/<key> not in a hand) with no player
 -- Tables.near for Kit.Food.Open.ClearAfter posts FoodBus.postJob(Service.KIND.ClearOpenTable, key) (TableWatch.
 -- clearStep); on FoodBus.JobDone for it every entry there not in a hand goes (a drink carried off stays its holder's).
@@ -27,11 +30,12 @@
 --   placeTablet(key)            a grill's tablet at its spot (tabletSpot), listing the default place's menu; marks the
 --       key's tablet tried (false) first, so a table with no spot gets none
 --   syncPlaceTablets()          the tablet places' tablets and every tablet place seat's MENU prompt, made to match
---       Tables.syncPlaces
+--       Tables.syncPlaces, and the set-down anchors' Spots made to match Tables.syncSetDowns (LedgeSpots.sync)
 --   placeOf(key) -> string      the place a table serves: a tablet place's own, else its tablet's, else the default
 --   notes(says)                 one pass: each tablet's Screen (and a TableNumber not yet known), then the Open tables'
 --       clearing; says: key -> { onItsWay, checked } over the meals seated now (only checked is read)
---   reset()                     forgets the tablet places' records and the Open tables' clearing (a new Building)
+--   reset()                     forgets the tablet places' records and the Open tables' clearing, and drops the ledges'
+--       spots (a new Building)
 -- Values: Kit.Food.Table (PromptName, ActionText, ObjectText, HoldDuration, Distance, Reach, SeatPromptTag,
 -- TabletInset, ClassAttribute), Kit.Food.Menu (DefaultPlace, PlaceAttribute), Kit.Grills (Key, Tag, TabletAt),
 -- Kit.Detail.GRATE_DROP, Kit.Food.Open.ClearAfter, Kit.Food.Detail.Attr.Held.
@@ -42,6 +46,8 @@ local FoodNames = require("./FoodNames")
 local FoodState = require("./FoodState")
 local TableWatch = require("./TableWatch")
 local SettingSpots = require("./SettingSpots")
+local LedgeSpots = require("./LedgeSpots")
+local EatNames = require("./EatNames")
 
 -- the shared state's types (FoodState's)
 type State = FoodState.State
@@ -56,6 +62,7 @@ local NAMES = table.freeze({ TabletScreen = "TabletScreen", MenuLayout = "MenuLa
 type TabletScreen = typeof(require(game.ReplicatedStorage.DalbitFood.TabletScreen))
 type MenuLayout = typeof(require(game.ReplicatedStorage.DalbitFood.MenuLayout))
 type Service = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
+type Spots = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 
 -- Instances and CFrames, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports only
 -- real problems
@@ -81,6 +88,10 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	local TabletScreen = require(m.shared:WaitForChild(NAMES.TabletScreen)) :: TabletScreen
 	local SCREEN, SCREEN_ATTR = TabletScreen.SCREEN, TabletScreen.ATTR
 	local MenuLayout = require(m.shared:WaitForChild(NAMES.MenuLayout)) :: MenuLayout
+	local Spots = require(m.shared:WaitForChild(EatNames.MODULE.Spots)) :: Spots
+	-- the set-down keys LedgeSpots has written (the bare ledges' spots)
+	local ledgesWritten: LedgeSpots.Written = {}
+	local ledgeDeps: LedgeSpots.Deps = { Tables = Tables, TableItems = TableItems, Spots = Spots, Kit = Kit }
 	local DataModel = game
 	local Players, ServerScriptService = DataModel:GetService("Players"), DataModel:GetService("ServerScriptService")
 	-- every warning of this module goes out here
@@ -251,6 +262,8 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 
 	local function syncPlaceTablets()
 		Tables.syncPlaces()
+		Tables.syncSetDowns()
+		LedgeSpots.sync(ledgeDeps, ledgesWritten)
 		local live = {}
 		for _, key in Tables.places() do
 			live[key] = true
@@ -456,6 +469,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		placeOf = placeOf,
 		notes = notes,
 		reset = function()
+			LedgeSpots.reset(ledgeDeps, ledgesWritten)
 			for key, had in placeTablets do
 				syncExtent(key, nil, had.class == Tables.CLASS.Open)
 			end
