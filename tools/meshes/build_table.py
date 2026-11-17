@@ -100,9 +100,9 @@ def do_export(mod, item_id, specs, d, out, tex_size):
     atlas.pack(ctx, shared)
     atlas_paths = atlas.bake_set(ctx, shared, ctx.name, size, d) if shared else {}
     own = {}
+    # an own_maps mesh is shared across items, so it keeps the UVs its module lays in 0..1 whatever the item's
+    # ATLAS_UV: packing it per item would change its hash between items
     for o in atlas.own_objects(objs):
-        if ctx.atlas_uv == tc.ATLAS_PACK:
-            atlas.pack(ctx, [o])
         own[o.name] = atlas.bake_set(ctx, [o], o.name, size, d)
     m = table_export.export_item(ctx, objs, atlas_paths, own, d, size, os.path.join(out, bake.SWATCH_DIR))
     for mesh in m["meshes"]:

@@ -129,7 +129,8 @@ as SojuGlass carry refused words), optionally `ITEM_ID` (the dump item, default 
   place at full fill; exported in the Liquid's frame, height along +X); `rider` (`part="Foam"`); `glow` (`finish`);
   `parts` (renders only). `model` names the nested Model (Chopsticks, Spoon, Tongs, Scissors, Piece<i>). `alpha=True`
   bakes the colour map's alpha from the material's Alpha input. `own_maps=True` gives a vessel shared by several items
-  its own texture set (named after the mesh, built with the kit's surface UVs so it hashes equal in each item).
+  its own texture set (named after the mesh). Its module lays its final UVs in 0..1 (the kit's surface UVs), never packed
+  by the item, so it hashes equal in every item.
 - `ctx.copy(obj, roblox_matrix(offset, yaw_deg, about), stages=, model=)`: the same upload shown again (a meat
   plate's Piece1..Piece4).
 - `ctx.keep_part(name, path=, show=)`: a real Part the runtime keeps (the tablet's Screen shown; the Tablet slab and the
