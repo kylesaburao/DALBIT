@@ -74,7 +74,7 @@ local function load(source: PlayKitProbeNames.Source): any
 	if module == nil or not module:IsA("ModuleScript") then
 		error("PlayKitProbeRead: " .. source.folder .. "." .. source.module .. " is not in ReplicatedStorage", 3)
 	end
-	return require(module)
+	return require(module :: ModuleScript)
 end
 
 local function playerRoot(): BasePart?
