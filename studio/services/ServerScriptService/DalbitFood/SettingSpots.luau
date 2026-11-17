@@ -360,8 +360,9 @@ local function layStands(m: Mods, key: string, box: any, top: number)
 		local at = { x = seat.Position.X, z = seat.Position.Z }
 		local surface: SpotPlans.Surface?, area = own, SpotPlans.stand(box, at, reach)
 		if area == nil then
-			ledges = ledges or ledgeSurfaces(m)
-			surface, area = SpotPlans.nearestStand(ledges, at, reach)
+			local candidates = ledges or ledgeSurfaces(m)
+			ledges = candidates
+			surface, area = SpotPlans.nearestStand(candidates, at, reach)
 		end
 		if surface == nil or area == nil then
 			without += 1
