@@ -10,9 +10,12 @@
 --                                  LogService's clock), noise dropped: errors and warnings each a list of Line in
 --                                  first-seen order, one Line per distinct message with its count and the seconds after
 --                                  `origin` (default `since`; negative before it) it first came; dropped counts the noise
---                                  entries. Info entries are neither kept nor counted.
+--                                  entries, and droppedSample names up to SAMPLE_MAX of the distinct noise patterns
+--                                  dropped, each { name, count }, in first-seen order. Info entries are neither kept
+--                                  nor counted.
+--   PlayKitNoise.SAMPLE_MAX        the most patterns droppedSample lists (3); it keeps the reply short
 -- Types: Entry { message, kind (a PlayKitNames.LogKind), timestamp }, Line { message, count, at }, Filtered { errors,
--- warnings, dropped }.
+-- warnings, dropped, droppedSample }, Sample { name, count }.
 -- Adding a pattern: one row below, with the exact text seen in a console, as narrow as the line allows.
 -- Test: studio/services/ServerStorage/DalbitPlayKit/tests/playkit_noise.luau. ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitNoise. Mirror of studio/services/ServerStorage/DalbitPlayKit/PlayKitNoise.luau.
@@ -21,10 +24,14 @@ local PlayKitNames = require("./PlayKitNames")
 
 export type Entry = { message: string, kind: PlayKitNames.LogKind, timestamp: number }
 export type Line = { message: string, count: number, at: number }
-export type Filtered = { errors: { Line }, warnings: { Line }, dropped: number }
+export type Sample = { name: string, count: number }
+export type Filtered = { errors: { Line }, warnings: { Line }, dropped: number, droppedSample: { Sample } }
 export type Pattern = { name: string, all: { string } }
 
 local LogKind = PlayKitNames.LogKind
+
+-- the most distinct noise patterns droppedSample lists: the reply stays short
+local SAMPLE_MAX = 3
 
 local Patterns: { Pattern } = table.freeze({
 	-- the avatar loader's line for a character with no layered-clothing cage
@@ -58,6 +65,19 @@ function PlayKitNoise.match(message: string): string?
 	return nil
 end
 
+-- counts a dropped entry under its pattern's name; only the first SAMPLE_MAX distinct names are listed
+local function sample(out: Filtered, index: { [string]: Sample }, name: string)
+	local item = index[name]
+	if item == nil and #out.droppedSample < SAMPLE_MAX then
+		item = { name = name, count = 0 }
+		index[name] = item
+		table.insert(out.droppedSample, item)
+	end
+	if item ~= nil then
+		item.count += 1
+	end
+end
+
 local function add(lines: { Line }, index: { [string]: Line }, entry: Entry, origin: number)
 	local line = index[entry.message]
 	if line ~= nil then
@@ -71,16 +91,19 @@ end
 
 function PlayKitNoise.filter(entries: { Entry }, since: number, origin: number?): Filtered
 	local zero = if origin ~= nil then origin else since
-	local out: Filtered = { errors = {}, warnings = {}, dropped = 0 }
+	local out: Filtered = { errors = {}, warnings = {}, dropped = 0, droppedSample = {} }
 	local errorIndex: { [string]: Line } = {}
 	local warningIndex: { [string]: Line } = {}
+	local sampleIndex: { [string]: Sample } = {}
 	for _, entry in entries do
 		local kept = entry.kind == LogKind.Error or entry.kind == LogKind.Warning
 		if not kept or entry.timestamp < since then
 			continue
 		end
-		if PlayKitNoise.match(entry.message) ~= nil then
+		local noise = PlayKitNoise.match(entry.message)
+		if noise ~= nil then
 			out.dropped += 1
+			sample(out, sampleIndex, noise)
 		elseif entry.kind == LogKind.Error then
 			add(out.errors, errorIndex, entry, zero)
 		else
@@ -91,5 +114,6 @@ function PlayKitNoise.filter(entries: { Entry }, since: number, origin: number?)
 end
 
 PlayKitNoise.Patterns = Patterns
+PlayKitNoise.SAMPLE_MAX = SAMPLE_MAX
 
 return table.freeze(PlayKitNoise)

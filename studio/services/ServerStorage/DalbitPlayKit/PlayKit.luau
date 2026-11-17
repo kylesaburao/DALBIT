@@ -12,18 +12,18 @@
 --   return require(game:GetService("Players").LocalPlayer.PlayerGui.DalbitPlayKitClient.PlayKitClient).log()
 --
 --   PlayKit.open(opts?) -> string   opens the run (PlayKitRun; a repeated call keeps the first mark) and never waits:
---                                   JSON { ready, player, pos, errors, warnings, dropped, since }. ready is false at once
+--                                   JSON { ready, player, pos, errors, warnings, dropped, droppedSample, since }. ready is false at once
 --                                   while the first player has no character root, so the agent calls again. errors are
 --                                   the server's whole log history (start-up included, `at` seconds from the mark,
 --                                   negative before it), noise dropped (PlayKitNoise); warnings their count
---   PlayKit.log(opts?) -> string    JSON { since, errors, warnings, dropped }: the server's log since the mark, noise
+--   PlayKit.log(opts?) -> string    JSON { since, errors, warnings, dropped, droppedSample }: the server's log since the mark, noise
 --                                   dropped; warnings listed with opts.warnings = true. { open = false } with no run
 --   PlayKit.stageClient(player?) -> string   copies the client half (PlayKitNames.ClientModules) into one Folder,
 --                                   PlayerGui.<PlayKitNames.ClientFolder>, stamped with the run's mark, replacing an
 --                                   earlier copy, and records it for undo: JSON { staged, player, path }. player defaults
 --                                   to the first player; errors with no run open or no PlayerGui
 --   PlayKit.close(opts?) -> string  undoes everything the run recorded (PlayKitUndo.runAll, newest first), then removes
---                                   the run folder: JSON { undone, failed, errors, warnings, dropped } with the server's
+--                                   the run folder: JSON { undone, failed, errors, warnings, dropped, droppedSample } with the server's
 --                                   log since the mark. { open = false } with no run
 -- Every entry calls PlayKitGuard.assertPlay first (errors outside Studio or outside Play). opts.maxChars on open, log
 -- and close raises the reply's length limit (PlayKitJson.DEFAULT_MAX_CHARS) when a reply ends in PlayKitJson's trim
@@ -81,6 +81,7 @@ local function logFields(read: PlayKitNoise.Filtered, listWarnings: boolean): { 
 		errors = read.errors,
 		warnings = if listWarnings then read.warnings else #read.warnings,
 		dropped = read.dropped,
+		droppedSample = read.droppedSample,
 	}
 end
 
