@@ -232,7 +232,17 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 		if rec == nil or left <= 0 or G.Classes[cls] == nil then
 			return false, GONE
 		end
-		local piece = Grill.placeStrip(rec, platter:GetAttribute(A.FoodItem) or "", cls, now(), actor, posOf(key, at))
+		-- a strip lies along the plane's X, its cut's length long, so a cut splits it into parts that lie along it
+		local length = Kit.Food.Models.Cuts[Kit.Food.Table.CutKind[cls]].L
+		local piece = Grill.placeStrip(
+			rec,
+			platter:GetAttribute(A.FoodItem) or "",
+			cls,
+			now(),
+			actor,
+			posOf(key, at),
+			{ x = 1, z = 0, length = length }
+		)
 		if piece == nil then
 			return false, FULL
 		end

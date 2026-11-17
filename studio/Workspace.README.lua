@@ -7151,9 +7151,14 @@ Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
              each cut into 4 with the scissors (one click a cut); each
              piece's two sides cook by their seconds down (about 20 s a
              side, burnt about 20 s past done), flipped by placing it again;
-             doneness shows by look and sound only. A grill holds 8 slots
-             at a 6-top, 4 at a 2-top or a trench section (a strip takes
-             4). Fatty cuts flare up about every 2 min (pieces there burn
+             doneness shows by look and sound only. A grill holds 16
+             slots at a 6-top, 8 at a 2-top or a trench section (brief 73:
+             a strip takes 4, a cut bite 1, a side 2: Kit.Food.Grill
+             Capacity, Strip.Pieces, Classes Slots), so 4 strips at a
+             6-top, 2 elsewhere, or 16 and 8 bites. A cut bite is its
+             share of the strip's length long, its slab and meat too;
+             pieces with no point of their own (an NPC's) lie on a free
+             place of the grate (GrillLay). Fatty cuts flare up about every 2 min (pieces there burn
              twice as fast; water puts it out, else it dies after 10 s);
              burnt pieces dirty the grate and a server swaps it (SwapGrate).
              Garlic and mushrooms are GRILL items laid as their own dish

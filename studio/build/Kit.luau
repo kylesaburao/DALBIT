@@ -14264,20 +14264,22 @@ Kit.Food = {
 				DoneWindow = 10, -- as Thin: 20 s from done to burnt with CharDelay
 			},
 			-- grill sides (item 43): "kimchi and garlic in about 15 s" with no flip; "mushrooms flip like meat". All burn
-			-- if left, the same 20 s past done as the meat
-			Kimchi = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
-			Garlic = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			-- if left, the same 20 s past done as the meat. A side takes Slots grate slots, twice a bite (brief 73: "Sides
+			-- take 2 places"); a class without Slots (the meats) takes one
+			Kimchi = { Kind = "side", Slots = 2, Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			Garlic = { Kind = "side", Slots = 2, Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
 			-- king oyster mushroom slices: a side's 15 s, but on each side, as meat
-			Mushroom = { Kind = "side", Fatty = false, Flip = true, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			Mushroom = { Kind = "side", Slots = 2, Fatty = false, Flip = true, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
 		},
 		CharDelay = 10, -- seconds from the end of the done window to burnt: DoneWindow + CharDelay is item 43's 20 s
 		BurntDeepen = 20, -- seconds a burnt side keeps darkening to full char (it is burnt from the start of this)
 		-- grate slots a grill holds, by the size class of the table it sits on (the runtime maps tables to classes). A
-		-- whole piece takes one, a strip Strip.Pieces (item 43: "about 8 on a 6-seat grill, 4 on a 2-seat")
+		-- bite takes one, a strip Strip.Pieces, a side its class's Slots. Brief 73, the user's "Double the spaces": twice
+		-- the slots of brief 22 item 43's "about 8 on a 6-seat grill, 4 on a 2-seat"
 		Capacity = {
-			Small = 4, -- a 2-top's or a lower 4-top's grill: item 43's 2-seat 4, one strip at a time
-			Trench = 4, -- a communal trench section of four stools: as much grate a diner as a lower 4-top's
-			Large = 8, -- a 6-top's grill: item 43's 8, one order's 2 strips cut into 4 each
+			Small = 8, -- a 2-top's or a lower 4-top's grill: 2 strips, or 8 bites
+			Trench = 8, -- a communal trench section of four stools: as much grate a diner as a lower 4-top's
+			Large = 16, -- a 6-top's grill: 4 strips, or 16 bites (two orders' strips cut into 4 each)
 		},
 		-- strips and cuts (item 43: "one grill order is 2 long strips, each cut into 4 bite pieces"; "3 clicks make 4")
 		Strip = {
@@ -14425,9 +14427,9 @@ Kit.Food = {
 		-- Flecks: the fat flecks on the faces, counts per side, R the radius range of a round fleck, BlockShare the
 		-- share that are short blocks instead (BlockL their length range, BlockAspect their width over length), T the thickness
 		-- (mostly sunk), Proud how far it stands off the crust.
-		-- the pieces' size against the prop slice and cut (brief 22 item 23, the user's "Mix"): small enough that a grill
-		-- holds about 4 on a Small pan, 8 on a Large and 6 on a trench section, laid flat side by side
-		-- (FoodRules.grillSpots fits them; the grill's capacity is what fits)
+		-- the pieces' size against the prop slice and cut (brief 22 item 23, the user's "Mix"): small enough that a Small
+		-- pan lays 4 whole pieces flat side by side, a Large pan 8 and a trench section more (GrillLay's cells,
+		-- FoodRules.grillSpots); Kit.Food.Grill.Capacity counts the slots those cells give, a bite being a share of one
 		V.PieceScale = 0.75
 		V.Cuts = {
 			thin = { -- chadolbaegi: a very thin sheet of brisket, wavy, its ends curled
@@ -15004,9 +15006,8 @@ Kit.Food = {
 		                            -- reseat or a slide along a bench does not end the sitting
 		HelpChance = 0.5,           -- the chance a server acting at a grill table flips a neglected piece there (decision 5):
 		                            -- about every other table visit, "sometimes"
-		-- NPC diners place a few pieces at a time (decision 17): at most NpcOnGrill pieces on the grill, one placed
-		-- every NpcPlaceGap seconds, while a raw meat plate has any
-		NpcOnGrill = 4,
+		-- NPC diners place a strip at a time (decision 17), as long as the grill has room for one (its slots,
+		-- Kit.Food.Grill.Capacity), one placed every NpcPlaceGap seconds, while a raw meat plate has any
 		NpcPlaceGap = { 3, 6 },
 	},
 	-- A diner's place, and telling a player their table and seat (brief 22 items 27-29, the user; ServerScriptService.
