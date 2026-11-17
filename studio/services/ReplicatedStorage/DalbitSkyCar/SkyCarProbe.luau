@@ -34,6 +34,14 @@
 --                                              exclude(params, person) and it runs again; the last hit stands
 --   SkyCarProbe.person(part) -> Model?         the character a part belongs to: its nearest Model or the one above it
 --                                              holding a Humanoid; nil for anything else
+--   SkyCarProbe.ray(params, from, dir, most) -> RaycastResult?   workspace:Raycast(from, dir, params) looking past
+--                                              people (SkyCarProbe.past, at most most of them): the one ray every
+--                                              cast here makes, and the server's ground reads (SkyCarPilotProbe)
+--   SkyCarProbe.block(params, at, size, dir, most) -> RaycastResult?   workspace:Blockcast(at, size, dir, params)
+--                                              looking past people the same way (the footprint's cast, and the server's
+--                                              sweep of a flight's corridor)
+--   SkyCarProbe.things(parts) -> boolean      whether any of parts (a box query's) is not a person's: the server's
+--                                              room check looking past people
 -- Types: Config.
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarProbe. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarProbe.luau.
@@ -109,10 +117,27 @@ local function block(at: CFrame, size: Vector3, dir: Vector3, params: RaycastPar
 	return workspace:Blockcast(at, size, dir, params)
 end
 
+function SkyCarProbe.ray(params: RaycastParams, from: Vector3, dir: Vector3, most: number): RaycastResult?
+	return SkyCarProbe.past(ray, from, dir, nil, params, personOf, exclude, most)
+end
+
+function SkyCarProbe.block(params: RaycastParams, at: CFrame, size: Vector3, dir: Vector3, most: number): RaycastResult?
+	return SkyCarProbe.past(block, at, size, dir, params, personOf, exclude, most)
+end
+
+function SkyCarProbe.things(parts: { BasePart }): boolean
+	for _, part in parts do
+		if SkyCarProbe.person(part) == nil then
+			return true
+		end
+	end
+	return false
+end
+
 local function cast(params: RaycastParams, at: Vector3, cfg: Config): RaycastResult?
 	local from = at + Vector3.new(0, cfg.ProbeLift, 0)
 	local dir = Vector3.new(0, -(cfg.HeightProbe + cfg.ProbeLift), 0)
-	return SkyCarProbe.past(ray, from, dir, nil, params, personOf, exclude, cfg.ProbePeople)
+	return SkyCarProbe.ray(params, from, dir, cfg.ProbePeople)
 end
 
 function SkyCarProbe.height(params: RaycastParams, root: BasePart, cfg: Config): number
@@ -130,7 +155,7 @@ function SkyCarProbe.footprint(
 ): number
 	local at = frame * CFrame.new(offset + Vector3.new(0, cfg.ProbeLift, 0))
 	local dir = Vector3.new(0, -(cfg.ProbeLift + depth), 0)
-	local hit = SkyCarProbe.past(block, at, size, dir, params, personOf, exclude, cfg.ProbePeople)
+	local hit = SkyCarProbe.block(params, at, size, dir, cfg.ProbePeople)
 	return if hit ~= nil then hit.Position.Y else -math.huge
 end
 
