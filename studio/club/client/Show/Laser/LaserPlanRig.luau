@@ -53,7 +53,7 @@ local function membersOf(layout: LaserField.Layout, level: Level, shape: Shape):
 		local _, n = LaserField.fanBeams(layout, i)
 		most = math.max(most, n)
 	end
-	if level == LEVEL.Venue and LaserVenueShapes.OneBeam[shape] == true then
+	if (level == LEVEL.Venue and LaserVenueShapes.OneBeam[shape] == true) or LaserDraw.oneBeam(shape) then
 		most = math.min(most, 1)
 	end
 	local out: LaserDraw.Members = { level = level, shape = shape, members = table.freeze(members), perEmitter = most }
