@@ -51,7 +51,8 @@ TestPlace 3464c6a55 (npc-clock desk fix) · TestPlace2 361bbd95b (sky-car caveat
 offline tests: add a check to quality's next Play. ROADMAP has no rows for briefs 70-81 yet: add them at resume. The
 director skill's `msizes disk` line still names the PATH copy; point it at `tools/rs/bin/msizes` once
 `rust-msizes-bin` lands. The stray scratchpad meshes worktrees (m4, m6, rs, rsgen) had uncommitted work, committed by
-the director as "(WIP, paused)" and pushed. TestPlace6's checkout sha 832daf710 predates lasers-77's rebase (the branch
+the director as "(WIP, paused)" and pushed. sky-car's `sky-car-70-shops` (f8abdb838, proven) grows Shops.luau to about 2,334 lines (StyLua), over the length rule:
+split it when rust's boutique.py port lands; `sky-car-70-arch` and `-values2` still need their suites and gate. TestPlace6's checkout sha 832daf710 predates lasers-77's rebase (the branch
 on origin holds the current work).
 
 **Waiting on the user:** the GUST park look (after gust's next Play); the meshes review sheet and uploads; brief 74's
