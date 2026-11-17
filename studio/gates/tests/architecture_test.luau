@@ -3,16 +3,16 @@
 -- cylinders); this plans every run with Kit.Joint.plan, turns every piece into a gate record and audits them all
 -- together with Kit.Joint.audit (the joints gate's geometry): every linear family must close with 0 offenders.
 -- It also checks the locks, the cladding's reach, the service points' exclusions, and prints the part counts per
--- item. Plan.luau, Kit.luau, Facade.luau, Furniture.luau and Architecture.luau are passed in as source text and
--- loaded in a shim environment (as joints_test.luau's; Fitout, used only to build the ceiling services, is a
+-- item. Plan.luau, Kit.luau, Facade.luau, Furniture.luau, Architecture.luau and ArchitectureSpec.luau are passed in as
+-- source text and loaded in a shim environment (as joints_test.luau's; Fitout, used only to build the ceiling services, is a
 -- stand-in). Run from the repo root:
 --   python3 studio/gates/luau_bundle.py studio/gates/tests/architecture_test.luau studio/build/Plan.luau kit \
 --     studio/build/Build/Facade.luau studio/build/Build/Furniture.luau \
---     studio/build/Build/Architecture.luau
+--     studio/build/Build/Architecture.luau studio/build/Build/ArchitectureSpec.luau
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
-local planSrc, kitSrc, facadeSrc, furnitureSrc, archSrc = ...
-assert(planSrc and kitSrc and facadeSrc and furnitureSrc and archSrc,
-	"pass Plan.luau, Kit.luau, Facade.luau, Furniture.luau and Architecture.luau source (see the header)")
+local planSrc, kitSrc, facadeSrc, furnitureSrc, archSrc, specSrc = ...
+assert(planSrc and kitSrc and facadeSrc and furnitureSrc and archSrc and specSrc,
+	"pass Plan.luau, Kit.luau, Facade.luau, Furniture.luau, Architecture.luau and ArchitectureSpec.luau source (see the header)")
 
 -- shims (as joints_test.luau's) ---------------------------------------------------------------------
 local function enumProxy(path)
@@ -55,7 +55,7 @@ end
 -- modules by the stand-in a script path resolves to
 local modules = {}
 local scriptShim =
-	{ Parent = { Plan = "Plan", Facade = "Facade", Fitout = "Fitout", Furniture = "Furniture", Parent = { Kit = "Kit" } } }
+	{ Parent = { Plan = "Plan", Facade = "Facade", Fitout = "Fitout", Furniture = "Furniture", ArchitectureSpec = "ArchitectureSpec", Parent = { Kit = "Kit" } } }
 local function load(src, name)
 	local env = setmetatable({
 		script = scriptShim,
@@ -84,6 +84,7 @@ modules.Facade = load(facadeSrc, "Facade")
 modules.Fitout = {}
 modules.Furniture = load(furnitureSrc, "Furniture")
 local Plan, Kit = modules.Plan, modules.Kit
+modules.ArchitectureSpec = load(specSrc, "ArchitectureSpec")
 local Arch = load(archSrc, "Architecture")
 local J, D, F = Kit.Joint, Kit.Detail, Kit.Finish
 
