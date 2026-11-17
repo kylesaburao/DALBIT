@@ -37,6 +37,7 @@
 --     to layout.shift for the call, so put slides an edge-held beam by it (brief 55 item 31)
 --   LaserDraw.levelOf(shape) -> string?             the level a shape (by its text) plays at; nil for no shape
 --   LaserDraw.drawsByShape(shape) -> boolean        whether a shape (by its text) has its own module in the dispatch
+--   LaserDraw.oneBeam(shape) -> boolean             whether a shape-dispatched shape lights one beam per laser
 --   LaserDraw.isReady(shape) -> boolean             whether a shape is drawn in full: every level-dispatched shape, and
 --                                                   each shape-dispatched one its module lists in Ready; a venue's record
 --                                                   holds only ready shapes' members (LaserPlanRig)
@@ -248,10 +249,12 @@ DRAW[LEVEL.Venue] = LaserVenueShapes.evaluate
 table.freeze(DRAW)
 -- the shapes drawn by their own module (brief 76's coordinated shapes), before the dispatch by level; and which of
 -- them each module draws in full
-type ShapeModule = { Shapes: { Shape }, Ready: { [Shape]: true }, evaluate: Draw }
+-- OneBeam (optional): the shapes the module lights at one beam per laser, so a venue's record budgets them at one
+type ShapeModule = { Shapes: { Shape }, Ready: { [Shape]: true }, OneBeam: { [Shape]: true }?, evaluate: Draw }
 local SHAPE_MODULES: { ShapeModule } = { LaserChaseShapes, LaserSnapShapes }
 local BY_SHAPE: { [string]: Draw } = {}
 local READY: { [string]: boolean } = {}
+local ONE_BEAM: { [string]: boolean } = {}
 for _, module in SHAPE_MODULES do
 	for _, shape in module.Shapes do
 		BY_SHAPE[shape] = module.evaluate
@@ -260,9 +263,13 @@ for _, module in SHAPE_MODULES do
 	for shape in module.Ready do
 		READY[shape] = true
 	end
+	for shape in module.OneBeam or {} do
+		ONE_BEAM[shape] = true
+	end
 end
 table.freeze(BY_SHAPE)
 table.freeze(READY)
+table.freeze(ONE_BEAM)
 
 local LaserDraw = {}
 
@@ -299,6 +306,11 @@ end
 
 function LaserDraw.drawsByShape(shape: string): boolean
 	return BY_SHAPE[shape] ~= nil
+end
+
+-- whether a shape-dispatched shape lights one beam per laser (its module's OneBeam)
+function LaserDraw.oneBeam(shape: string): boolean
+	return ONE_BEAM[shape] == true
 end
 
 function LaserDraw.isReady(shape: string): boolean
