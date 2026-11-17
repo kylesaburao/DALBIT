@@ -67,7 +67,8 @@ other sections:
   fine when your brief calls for it; list each one in your report.
 - Do what the brief asks, at its scope. Don't add tooling, options or tests the brief didn't ask for.
 
-**Report** (your final message), short:
+**Report** (your final message), short. It and every mid-task question or update go to the builder that briefed you
+(SendMessage to its name or id), never to the director (2026-11-16: helpers kept messaging the director, who had to relay):
 - what changed: the files, the public API added or changed, and the new Kit keys;
 - the commit sha and branch;
 - each suite's `PASS`/`FAIL` line and the per-file check results for the files you changed;
