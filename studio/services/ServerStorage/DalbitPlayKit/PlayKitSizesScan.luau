@@ -108,9 +108,11 @@ local function checkList(label: string, list: { string })
 	end
 end
 
--- Source is not in the pinned Roblox definitions (it needs plugin security), so it is read through any
+-- Source is not in the pinned Roblox definitions (it needs plugin security), so the container is read as dynamic
 local function sourceLength(container: LuaSourceContainer): number
-	return #((container :: any).Source :: string)
+	local dynamic: any = container
+	local source: string = dynamic.Source
+	return #source
 end
 
 local function entryOf(container: LuaSourceContainer): Entry
