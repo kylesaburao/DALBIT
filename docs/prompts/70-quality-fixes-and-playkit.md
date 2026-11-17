@@ -47,3 +47,12 @@ Builder **quality** (TestPlace3, port 34875).
    - Rust rewrites (brief 62), "Yes, include them": the owed Python tools are rewritten now, one at a time, to
      byte-identical parity (`docs/ops/rules.md` "Tooling is Rust"); owner: builder **rust** (from
      `docs/builders/b4-rust.md`).
+6. **Scrap and put-back spots (F1-17), the user's answers** (2026-11-16):
+   - Scrap dish on a grill table: "Centre, one per table (Recommended)": beside the tool rest and the lettuce basket,
+     at a Kit offset. Every table gets one, Open tables too (brief 22:534, "a small scrap dish on every table").
+   - Dish look: "Shows the scraps (Recommended)": dropped pieces sit in the dish until a server empties it.
+   - Put-back on Open surfaces: "In front of the diner (Recommended)": one Stand spot per seat or place, on the
+     surface in front of it.
+   - Ledges: "Build them (Recommended)": every ledge and rail on brief 22 item 44's list, sized to each ledge's top,
+     in the next MOONLIGHT turn.
+   - Director's call (keeps today's look): Bowl, Stand and Ledge show only the existing hover glow, no permanent marker.
