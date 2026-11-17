@@ -5,9 +5,10 @@
 -- call comes first registers and nothing depends on script order.
 --   SkyCarBodies.register()                     the groups registered (SkyCarBodyGroups.order) and each pair of
 --                                               SkyCarBodyGroups.rules set apart
---   SkyCarBodies.car(hull)                      each part of a car's collision hull (SkyCarBuild.hull) put in its group
---                                               (SkyCarBodyGroups.groupOf: the underside, the interior, or the cabin
---                                               floor left in the default group)
+--   SkyCarBodies.car(parts)                     each collidable one of a car's parts (its hull and Seats) put in its
+--                                               group (SkyCarBodyGroups.groupOf: the underside, the interior, or the
+--                                               cabin floor left in the default group); a part that doesn't collide is
+--                                               left as it is
 --   SkyCarBodies.join(character) -> RBXScriptConnection   every BasePart in character put in Groups.Characters, now
 --                                               and as parts are added (an appearance or accessory loading later); the
 --                                               returned connection is the caller's to keep in the character's scope
@@ -39,10 +40,10 @@ function SkyCarBodies.register()
 	end
 end
 
-function SkyCarBodies.car(hull: { BasePart })
+function SkyCarBodies.car(parts: { BasePart })
 	SkyCarBodies.register()
-	for _, part in hull do
-		local group = SkyCarBodyGroups.groupOf(part.Name, GROUPS)
+	for _, part in parts do
+		local group = if part.CanCollide then SkyCarBodyGroups.groupOf(part.Name, GROUPS) else nil
 		if group ~= nil then
 			part.CollisionGroup = group
 		end
