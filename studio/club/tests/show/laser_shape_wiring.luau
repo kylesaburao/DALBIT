@@ -136,7 +136,7 @@ end
 -- the layouts' warnings are the shape suites' to check; here they pass unread
 local function warn(_reason: string, _detail: string?) end
 local syncTuning: LaserSync.Tuning = Kit.LaserEngine.Shapes.Sync
-local fireTuning: LaserFire.Tuning = Kit.LaserEngine.Fire
+local fireTuning: LaserFire.Tuning = Kit.LaserEngine.Engine.Fire
 for _, case in Shapes.cases(Kit, Plan, warn) do
 	local layout = case.build()
 	local frames = Shapes.frames(Kit, layout)
