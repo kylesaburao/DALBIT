@@ -3,8 +3,12 @@
 //! - `fixtures/registry.txt`: one line per footprint, `obst` or `sector`, tab-separated, numbers as Python's `repr`;
 //! - `fixtures/target_keys.txt`: per target, its caller function and the grouping key `seat_groups` computes.
 //!
-//! Regenerate both from the frozen Python with a scratch script that runs `npc_approaches.load_plan` (see the stage
-//! 2a note in docs/builders/rust.md); the Rust never reads the Python.
+//! Both come from the frozen Python run once by a scratch script (never in the repo, the Python never edited): it
+//! loads `plans/npc_approaches.py` and calls `load_plan("plans/render_plan.py")`, which runs `build()` with `target`
+//! wrapped to keep the caller's function name and locals; for each target it writes the function name and the key
+//! `seat_groups` computes (`("table", level, name, round(cx, 2), round(cy, 2), seats // 2)` for a `table` call, else
+//! the `GROUP_LOCALS` tuple, `("#", level, name, i)` when a named local is absent, or `("other",)`), and for `OBST`
+//! and `SECTORS` one line per row with every number as its `repr`. The Rust never reads the Python.
 //! Run: `cargo test -p plan --test registry` from `tools/rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 

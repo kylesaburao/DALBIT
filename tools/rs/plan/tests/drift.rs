@@ -7,6 +7,9 @@
 //! - a literal exported constant's value differs from the Python's;
 //! - a top-level Python name is neither ported nor listed in [`LATER`] or [`NOT_PORTED`].
 //!
+//! A marker may name a `class` (its whole text is followed), and a saved original (`_main_plan_orig`, listed in
+//! [`ORIGINALS`]) follows the function's first `def`, before the 5c3 wrapper redefines the name.
+//!
 //! After porting a Python change, rewrite the fixture with
 //! `cargo test -p plan --test drift -- --ignored bless_expressions` (from `tools/rs`). No Python runs.
 #![allow(clippy::unwrap_used, clippy::expect_used)]

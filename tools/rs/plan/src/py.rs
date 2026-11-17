@@ -11,6 +11,9 @@
 //!   `hypot` and `dist` are CPython 3.12 and later's ([`geom::pymath::hypot_312`]), the version that wrote the
 //!   committed outputs.
 //! - [`sorted`] is a stable sort by value (`partial_cmp`, so `-0.0` and `0.0` keep their order).
+//! - [`range`] and [`upto`] give ints and, as Python raises, panic on a float bound or a zero step; [`item`] is a
+//!   list index (negative from the end, out of range a panic) and [`enumerate`] pairs items with int indices;
+//!   [`copysign`] is `math.copysign` (a float).
 
 use std::cmp::Ordering;
 

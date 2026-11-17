@@ -6,8 +6,10 @@
 
 use std::path::{Path, PathBuf};
 
+use plan::consts::BRASS;
 use plan::draw::restrooms::{lower_plan, main_plan};
 use plan::registry::Registry;
+use plan::stext;
 use plan::svg::View;
 
 /// The sheet, relative to the repository's top.
@@ -65,4 +67,12 @@ fn the_lower_floor_matches_the_sheet() {
     let (_, sec_y) = main_plan(&mut reg, &View::new(150, 290, 4.5));
     let out = lower_plan(&mut reg, &View::new(1450, 250, 2.75), sec_y);
     same("lower floor", &out, &lines[start..end]);
+}
+
+#[test]
+fn the_sheets_floor_number_is_stext() {
+    let sheet = sheet();
+    let lines: Vec<&str> = sheet.lines().collect();
+    let theirs = lines[position(&lines, MAIN_CAPTION)];
+    assert_eq!(stext!(150, 1430, "01", size = 26, weight = 700, fill = BRASS), theirs);
 }

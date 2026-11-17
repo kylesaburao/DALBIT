@@ -6,8 +6,13 @@
 //! - [`shell`]: the core, the façade fins and the stair.
 //! - [`dining`]: the dining zones, ledges and platform.
 //! - [`extras`]: the main floor's 5c3 extras.
-//! - [`main_floor`]: `main_plan` as the Python's wrapper leaves it.
-//! - [`restrooms`]: the restroom pair and lift lobby pieces, and the wrapped `main_plan` and `lower_plan`.
+//! - Main floor: [`main_floor`] (`main_plan`'s drawing up to the dining), [`main_portal`] (the portal, east wing and
+//!   façades) and [`main_labels`] (labels, grid, dimension strings and section mark).
+//! - Lower floor: [`lower_floor`] (`lower_plan`: shell, night club and the order of the parts), [`eclipse`] (ECLIPSE's
+//!   fitout and footprint helpers), [`umbra`] (the speakeasy), [`hwa_rooms`] (private rooms, platform, plates, communal
+//!   counter, glass bar) and [`hwa_lounge`] (bar lounge, nook, column wraps, west nook, HWA extras).
+//! - [`restrooms`]: the restroom pair and lift lobby pieces, and the wrapped `main_plan` and `lower_plan` (the
+//!   Python's 5c3 wrappers) that call the two floors' own drawing, then these.
 
 pub mod dining;
 pub mod eclipse;
