@@ -78,6 +78,8 @@ export type Tuning = {
 	ReduceFadeBeats: number,
 	MainAllLasers: boolean,
 	DownbeatHitWholeRig: boolean,
+	Fire: LaserFire.Tuning,
+	Flare: { Bright: number, WidthScale: number, Beats: number },
 }
 -- a venue's input (LaserPlan.rig): its emitters, anchors, Kit rig and names, each emitter's span by its index
 -- (LaserAimWorld.spans), the shape fields' and the engine's tuning, the bar's beats
@@ -142,6 +144,8 @@ export type Step = {
 	star: Layer?,
 	sunburst: Layer?,
 	sweep: Layer?,
+	-- brief 76 item 17: a drop downbeat's whole-rig hit layer (LaserFrame's fire pass builds it), nil for none
+	hit: Layer?,
 	darkBeat: number?,
 	dropStart: boolean,
 	whiteHits: boolean,
@@ -223,6 +227,8 @@ export type Engine = {
 	chaseStep: number,
 	hitBeats: number,
 	onsetBeats: { number },
+	-- brief 76: the last beat LaserFrame evaluated, so a fired pulse shorter than a frame still shows (nil: none yet)
+	lastBeat: number?,
 	onsetTimes: { number },
 	onsetShapes: { string },
 	-- each onset's lasers with a lit beam in its hit, by emitter id (the flash limit's keys)
