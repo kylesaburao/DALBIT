@@ -32,7 +32,10 @@
 --       judged per entry, by the client's id for it, each kind in its own scan), near the set of near ids before; near'
 --       the set now, changed the ids that moved, sorted
 --   TableDetail.live                                          one client's models, shared by its scripts:
---       entryOf [model] = entry; slabOf [model] = slab; pieces [slab] = the near meat model on it
+--       entryOf [model] = entry; byKey [table key][model] = entry (the same models grouped by table, so a scan reads
+--       one table's at a time); slabOf [model] = slab; pieces [slab] = the near meat model on it
+--   TableDetail.track(key, model, entry)                      records an entry's built model in entryOf and byKey
+--   TableDetail.untrack(key, model)                           forgets it in both
 -- Pure Luau at require (no Roblox API but in wear, and warn where it exists), so the offline tests drive it. ModuleScript at
 -- ReplicatedStorage.DalbitFood.TableDetail. Mirror of studio/services/ReplicatedStorage/DalbitFood/TableDetail.luau in
 -- the project folder.
@@ -147,8 +150,29 @@ end
 
 TableDetail.live = {
 	entryOf = setmetatable({}, { __mode = "k" }),
+	byKey = {},
 	slabOf = setmetatable({}, { __mode = "k" }),
 	pieces = setmetatable({}, { __mode = "k" }),
 }
+
+function TableDetail.track(key: string, model: Instance, entry: Instance)
+	local live = TableDetail.live
+	live.entryOf[model] = entry
+	local models = live.byKey[key]
+	if models == nil then
+		models = setmetatable({}, { __mode = "k" })
+		live.byKey[key] = models
+	end
+	models[model] = entry
+end
+
+function TableDetail.untrack(key: string, model: Instance)
+	local live = TableDetail.live
+	live.entryOf[model] = nil
+	local models = live.byKey[key]
+	if models ~= nil then
+		models[model] = nil
+	end
+end
 
 return TableDetail

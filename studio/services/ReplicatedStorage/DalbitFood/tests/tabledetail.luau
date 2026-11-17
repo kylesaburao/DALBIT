@@ -1,7 +1,7 @@
 -- Offline tests for table detail near the player (brief 22 items 22 and 25): TableDetail's near and far decision
--- (near, scan; a table judged as one and one judged per entry) and its recipe and flair registries, and TableItems'
--- pure part (nearestFloor and datumOf; planPoint, planBearing, planDirection, planOf, worldPose and longAxis in a
--- building frame). Run from the repo root (luau_bundle, since TableItems requires DalbitShared.BuildingFrame, a
+-- (near, scan; a table judged as one and one judged per entry), its recipe and flair registries and its live registry
+-- (track, untrack), and TableItems' pure part (nearestFloor and datumOf; planPoint, planBearing, planDirection, planOf,
+-- worldPose and longAxis in a building frame). Run from the repo root (luau_bundle, since TableItems requires DalbitShared.BuildingFrame, a
 -- symlink plain luau does not resolve):
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/tabledetail.luau
 -- The values are the tests' own (not Kit's), so the expectations don't move when Kit is tuned; they are worked out by
@@ -34,6 +34,30 @@ local CFG = { Radius = 50, Hysteresis = 10 }
 local function v(x, y, z)
 	return { X = x, Y = y, Z = z }
 end
+
+-- ---------------------------------------------------------------- the live registry
+test("track and untrack: entryOf and byKey hold the same models, grouped by table key", function()
+	local live = TableDetail.live
+	local a, b, c = {}, {}, {}
+	local ea, eb, ec = {}, {}, {}
+	TableDetail.track("T1", a :: any, ea :: any)
+	TableDetail.track("T1", b :: any, eb :: any)
+	TableDetail.track("T2", c :: any, ec :: any)
+	eq(live.entryOf[a], ea, "entryOf")
+	eq(live.byKey.T1[a], ea, "T1's first")
+	eq(live.byKey.T1[b], eb, "T1's second")
+	eq(live.byKey.T2[c], ec, "T2's")
+	eq(live.byKey.T1[c], nil, "a model is only in its own table")
+	TableDetail.untrack("T1", a :: any)
+	eq(live.entryOf[a], nil, "forgotten in entryOf")
+	eq(live.byKey.T1[a], nil, "forgotten in byKey")
+	eq(live.byKey.T1[b], eb, "its neighbour stays")
+	TableDetail.untrack("T3", b :: any) -- a table never tracked: nothing to forget, no error
+	TableDetail.untrack("T1", b :: any)
+	TableDetail.untrack("T2", c :: any)
+	eq(next(live.byKey.T1), nil, "T1 empty")
+	eq(next(live.byKey.T2), nil, "T2 empty")
+end)
 
 -- ---------------------------------------------------------------- one table
 test("near: within Radius on the same floor; never on another floor", function()
