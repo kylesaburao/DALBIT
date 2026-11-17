@@ -1944,3 +1944,4 @@
 {"id":"run_suites:16979","writer":"run_suites","seq":16979,"t":"2026-11-17T07:24:41.071Z","task":"suites:78875-1794900250","kind":"step","stage":"suites, last club/tests/rave_room.sh 30.1s, slot wait 0.0s","n":121,"total":125}
 {"id":"run_suites:16980","writer":"run_suites","seq":16980,"t":"2026-11-17T07:24:44.247Z","task":"suites:78875-1794900250","kind":"step","stage":"suites, last club/tests/rave_hook.sh 33.3s, slot wait 0.0s","n":122,"total":125}
 {"id":"run_suites:16981","writer":"run_suites","seq":16981,"t":"2026-11-17T07:24:58.035Z","task":"suites:78875-1794900250","kind":"step","stage":"suites, last club/tests/rave_bus.sh 47.1s, slot wait 0.0s","n":123,"total":125}
+{"id":"run_suites:16982","writer":"run_suites","seq":16982,"t":"2026-11-17T07:25:01.760Z","task":"suites:78875-1794900250","kind":"step","stage":"suites, last club/tests/show/flash_cap.luau 50.8s, slot wait 0.0s","n":124,"total":125}
