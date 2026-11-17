@@ -22,11 +22,20 @@ checkout `k-bbq-roblox-testplace5`).
 - npc-clock: owns studio/npc (NPC diners' food uses the same stage path).
 - Cosmetics with meshes (CatalogueMeshes cups, plates, chopsticks, tongs) keep theirs.
 
-**Worktrees:** session scratchpad `meshes/wt` on `meshes-72`.
+**Worktrees:** session scratchpad `meshes/wt` on `meshes-72` (integration); `meshes/rs` on `meshes-72-rs` (Rust crate
+`tablemeshes`: dump, the Blender pool wrapper, gen); `meshes/kit` on `meshes-72-kit` (Blender table mode, stages, the
+contract `docs/detail-notes/72/mesh-contract.md`).
 
 **Live:** nothing yet.
 
-**In flight:** survey of the table items (`docs/detail-notes/72/`).
+**In flight:** the skeleton (dump crate, Blender stage support, contract). Survey: `docs/detail-notes/72/survey.md`.
+
+**Settled (director, 2026-11-16):** meshed held items swap sculpted bite stages instead of scaling, and "finished"
+exists only for what stays on the table; each menu item is modelled as served; the stew pot is wired to its 8
+spoonfuls (9 stages), bubbles and steam unchanged; a meshed item shows its mesh at every distance and the parts keep
+the 50-stud switch; the empty-setting props are in, swapped at run time on clients; the champagne coupes and
+tabletStand are out; a cut bite is a quarter strip long (brief 73). With the user: NPC stages (Q1), drink vessels (Q3),
+a pilot upload (Q8).
 
 **Open items:** design, pipeline extension, modelling batches, review sheet, uploads, runtime switch, Play check
 (brief 72 items 12 to 16).
