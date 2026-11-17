@@ -315,7 +315,14 @@ end
 -- Shops.signLayout at pps pixels per stud with Kit.Profile.Display.Sign's spacing, each line a row Frame with its text
 -- in the house's sign type (SIGN_FONT) scaled to its box. lit: the sign lights itself (a light box), so the world's
 -- light does not dim it. Returns the SurfaceGui.
-function Shops.signText(part, f, lines, colour, pps, lit)
+function Shops.signText(
+	part: BasePart,
+	f: Enum.NormalId,
+	lines: { { any } },
+	colour: Color3,
+	pps: number,
+	lit: boolean?
+)
 	local w, h = faceSize(part, f)
 	local shares = {}
 	for _, line in lines do
