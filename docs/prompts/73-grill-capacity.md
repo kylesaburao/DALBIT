@@ -49,3 +49,5 @@ builder (briefs 71 and 72).
   likely": doubling capacity is the fix; no "fails before" test is required.
 - Sides: "Sides take 2 places (Recommended)": meat strips and bites double; garlic and mushroom take 2 places each, so
   their count stays at today's; no size or grill change.
+- Bite size (food found each cut bite drawn at a whole strip's size): the user, "A quarter of the strip
+  (Recommended)": each cut bite is drawn at its share, a quarter as long; the whole strip keeps its size.
