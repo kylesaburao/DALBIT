@@ -8,6 +8,7 @@
 -- Thin wiring over its parts, each a ModuleScript beside it whose header is its contract:
 --   LiftWorld      the shared context: Config, the car states, Halls, LiftRequest, Kit.Display and the tagged parts
 --   LiftRead       the pure reckoning (door fractions, a ride's counter, list attributes, the held pulse)
+--   LiftWake       which car states, and the player, have per-frame work (the pure decision; LiftWorld marks it)
 --   LiftDoors      the leaves' slide and the held strips
 --   LiftDisplays   the 3D displays over the landing doors and in the cars, and the call LEDs (their words and colour
 --                  set through this script's surface setters)
@@ -16,7 +17,11 @@
 --   LiftRide       the camera's rumble while the player rides
 --   LiftLoad       the arrival's Loaded report once the destination has streamed in
 -- Each frame (RenderStepped), in order: the doors, the displays, the LEDs, the held strips, the HUD, the prompts, the
--- rumble and the load. The session's connections (the tag watches, the HUD's buttons, the character watches, the
+-- rumble and the load. A frame does only the work something changed for (world.wake, LiftWake's header): the doors,
+-- displays and held strips of the cars that are riding, held, calling or settling after a change; the LEDs on a frame
+-- the wake says changed; the HUD, prompts, rumble and load while the player is aboard (or settling after boarding or
+-- leaving, or a ride is watched). With every car idle and the player not aboard, a frame reads the clock and does
+-- nothing else. The session's connections (the tag watches, the HUD's buttons, the character watches, the
 -- arrivals' count and the frame) are held in one DalbitShared Scope for the script's life (the HUD has ResetOnSpawn
 -- off); the character's death watch is the character's, and each call panel's prompt watches are LiftPrompts', dropped
 -- as the panel leaves.
@@ -36,9 +41,12 @@ local LIFT_NAMES = "LiftNames"
 folder:WaitForChild(LIFT_NAMES) -- each sibling module is waited for (it may replicate after this script), then required
 local N = require("./LiftNames")
 local M = N.Module
-for _, name in { M.Gui, M.Rumble, M.Read, M.World, M.Doors, M.Displays, M.Hud, M.HudLayout, M.Ride, M.Prompts, M.Load } do
+for _, name in
+	{ M.Gui, M.Rumble, M.Read, M.Wake, M.World, M.Doors, M.Displays, M.Hud, M.HudLayout, M.Ride, M.Prompts, M.Load }
+do
 	folder:WaitForChild(name)
 end
+local LiftWake = require("./LiftWake")
 local LiftWorld = require("./LiftWorld")
 local LiftDoors = require("./LiftDoors")
 local LiftDisplays = require("./LiftDisplays")
@@ -75,16 +83,32 @@ local prompts = LiftPrompts.new(world)
 local ride = LiftRide.new(world)
 local load = LiftLoad.new(world)
 
+local wake = world.wake
+local PLAYER = LiftWake.Player
+local playerAsleep = true -- the player's parts were not drawn the frame before
 session:add(RunService.RenderStepped:Connect(function()
 	local t = workspace:GetServerTimeNow()
-	local still = world.calm()
-	doors.step(t)
-	displays.boards(t, still)
-	displays.lamps()
-	doors.held(t)
-	local current = world.aboardName()
-	hud.step(current, world.aboard(), t, still)
-	prompts.set(current == nil)
-	ride.step(still)
-	load.step(t)
+	if wake.frame(t) then
+		local still = world.calm()
+		local unresolved = doors.step(t) + displays.boards(t, still)
+		if wake.changed() then
+			unresolved += displays.lamps()
+		end
+		unresolved += doors.held(t)
+		wake.unresolved(unresolved)
+	end
+	if wake.awake(PLAYER) or load.watching() then
+		if playerAsleep then
+			playerAsleep = false
+			load.rest()
+		end
+		local still = world.calm()
+		local current = world.aboardName()
+		hud.step(current, world.aboard(), t, still)
+		prompts.set(current == nil)
+		ride.step(still)
+		load.step(t)
+	else
+		playerAsleep = true
+	end
 end))
