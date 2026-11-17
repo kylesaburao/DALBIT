@@ -29,6 +29,7 @@
 --   OrderRowRules.gone(icon, now, cfg) -> boolean        a landed icon past its fade
 --   OrderRowRules.fillHalves(f) -> Halves                the two half rings' gradient rotations for a ring filling
 --                                                        clockwise from twelve o'clock
+--   OrderRowRules.viewYaw(reduce, rest, turned) -> number  the models' yaw: `rest` while reduce motion is on, else `turned`
 --   row merges by item (Q5): the icon's ring is the oldest open ticket's; landed tickets beside open ones set `flash`;
 --   an item with only landed tickets shows the last to land. fraction is 1 for a plated Cooking icon (done).
 
@@ -348,6 +349,10 @@ local FULL, HALF = 360, 180 -- degrees round, and in a half ring
 function OrderRowRules.fillHalves(f: number): Halves
 	local fill = math.clamp(f, 0, 1)
 	return { right = HALF + FULL * math.min(fill, 0.5), left = FULL * math.max(fill - 0.5, 0) }
+end
+
+function OrderRowRules.viewYaw(reduce: boolean, rest: number, turned: number): number
+	return if reduce then rest else turned
 end
 
 return table.freeze(OrderRowRules)

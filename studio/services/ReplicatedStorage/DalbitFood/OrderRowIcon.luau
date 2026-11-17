@@ -17,7 +17,7 @@
 --   Icon.aim(yaw)    the viewport camera round the model at `yaw` degrees (MenuCardLayout.offset's frame)
 --   Icon.destroy()
 -- Look: lit (the carry colour, else the cooking one), ring (the progress ring's transparency at alpha 1), icon (the
--- model's transparency at alpha 1). Kit values: Display.RingWidth, Food.Menu.Card (the camera), Food.OrderRow.Look.
+-- model's transparency at alpha 1). Kit values: Food.Menu.Card (the camera), Food.OrderRow (RingFraction, ModelFill, BadgeFraction, Look), Display.RowGap.
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderRowIcon. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/OrderRowIcon.luau in the project folder.
 local AwayRingGui = require("./AwayRingGui")
@@ -46,10 +46,11 @@ local NAME = table.freeze({
 	View = "View",
 	Camera = "Camera",
 	Badge = "Count",
+	Backing = "Backing",
 })
 local FULL = 1 -- the track's fill
 -- the viewport sits inside the ring: the ring's width on each side and again as a gap
-local INSET_RINGS = 4
+local INSET_RINGS = 2
 
 -- a transparency `base` scaled by an icon's opacity `alpha`
 local function faded(base: number, alpha: number): number
@@ -85,8 +86,11 @@ end
 
 function OrderRowIcon.new(parent: Instance, deps: Deps): Icon
 	local Kit = deps.Kit
-	local C, L, width = Kit.Food.Menu.Card, Kit.Food.OrderRow.Look, Kit.Display.RingWidth
+	local R = Kit.Food.OrderRow
+	local C, L = Kit.Food.Menu.Card, R.Look
 	local side = deps.side
+	local width = R.RingFraction * side
+	local cameraC = { FieldOfView = C.FieldOfView, Fill = R.ModelFill }
 	local root = Instance.new("Frame")
 	root.Name = NAME.Slot
 	root.BackgroundTransparency = CLEAR
@@ -103,6 +107,18 @@ function OrderRowIcon.new(parent: Instance, deps: Deps): Icon
 	local litHolder = holder(root, NAME.Lit)
 	local lit = AwayRingGui.build(litHolder, side, width, L.LitColour)
 	local litStrokes = strokesOf(litHolder)
+
+	local backing = Instance.new("Frame")
+	backing.Name = NAME.Backing
+	backing.BorderSizePixel = 0
+	backing.BackgroundColor3 = L.Backing
+	backing.AnchorPoint = Vector2.new(CENTRE, CENTRE)
+	backing.Position = UDim2.fromScale(CENTRE, CENTRE)
+	backing.Size = UDim2.new(1, -2 * width, 1, -2 * width)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(CENTRE, 0)
+	round.Parent = backing
+	backing.Parent = root
 
 	local viewport: ViewportFrame? = nil
 	local camera: Camera? = nil
@@ -128,13 +144,16 @@ function OrderRowIcon.new(parent: Instance, deps: Deps): Icon
 		view.Parent = root
 		viewport, camera = view, cam
 		centre = CFrame.new(box.Position) * copy:GetPivot().Rotation
-		distance = MenuCardLayout.distance(size.X, size.Y, size.Z, 1, C)
+		distance = MenuCardLayout.distance(size.X, size.Y, size.Z, 1, cameraC)
 	end
 
-	local badge = HudChips.chip(root, { text = "", face = HudText.Face.World })
+	local badge = HudChips.chip(
+		root,
+		{ text = "", face = HudText.Face.World, size = HudText.Size.Control, height = R.BadgeFraction * side }
+	)
 	badge.root.Name = NAME.Badge
 	badge.root.AnchorPoint = Vector2.new(1, 1)
-	badge.root.Position = UDim2.fromScale(1, 1)
+	badge.root.Position = UDim2.new(1, -Kit.Display.RowGap, 1, -Kit.Display.RowGap)
 	badge.root.Visible = false
 	local shownCount = 0
 
@@ -145,6 +164,7 @@ function OrderRowIcon.new(parent: Instance, deps: Deps): Icon
 		rest.apply(halves)
 		lit.apply(halves)
 		restHolder.Visible, litHolder.Visible = not look.lit, look.lit
+		backing.BackgroundTransparency = faded(L.BackingTransparency, alpha)
 		setStrokes(trackStrokes, faded(L.Track, alpha))
 		setStrokes(restStrokes, faded(look.ring, alpha))
 		setStrokes(litStrokes, faded(look.ring, alpha))
