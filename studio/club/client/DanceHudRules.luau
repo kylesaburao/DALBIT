@@ -16,6 +16,8 @@
 --   DanceHudRules.nameOf(slice, mirror) -> string?  the name a slice's dance plays under (DancePlay's): the pair's
 --                                                   partner half when mirror, an anim dance's key, or a default
 --                                                   dance's emote
+--   DanceHudRules.canDance(health, seated) -> boolean   a dance may start now: a character's Humanoid is there (health
+--                                                   not nil), alive (health above 0) and not seated
 --   DanceHudRules.isActive(panelOpen, dancing, sticksOn) -> boolean   the disc is lit: its panel open, a dance playing
 --                                                   or glowsticks on
 --   DanceHudRules.switchFix(shown, real) -> boolean?   the value a switch is set back to when it differs from the real
@@ -116,6 +118,10 @@ end
 
 function DanceHudRules.nameOf(slice: Slice, mirror: boolean): string?
 	return if mirror then slice.pair elseif slice.key ~= nil then slice.key else slice.emote
+end
+
+function DanceHudRules.canDance(health: number?, seated: boolean): boolean
+	return health ~= nil and health > 0 and not seated
 end
 
 function DanceHudRules.isActive(panelOpen: boolean, dancing: boolean, sticksOn: boolean): boolean

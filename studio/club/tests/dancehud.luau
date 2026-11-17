@@ -515,6 +515,13 @@ test("rules: venueAttributes, on the real Kit's venues", function()
 	eq(next(Rules.venueAttributes({ bare = {} }, "bare")), nil, "an entry with no names writes nothing")
 end)
 
+test("canDance: alive, present and not seated", function()
+	eq(Rules.canDance(100, false), true, "alive and standing")
+	eq(Rules.canDance(100, true), false, "seated")
+	eq(Rules.canDance(0, false), false, "dead")
+	eq(Rules.canDance(nil, false), false, "no Humanoid")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))
