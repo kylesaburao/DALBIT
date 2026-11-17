@@ -36,5 +36,21 @@ Shared edges:
 ## Shared with builder meshes (brief 72, TestPlace5)
 - meshes owns brief 72. Food owns FoodModels, SettingModels and FoodDrinks: meshes agrees each change there with food.
 
+## Decisions (via the director, 2026-11-16)
+- 71 Q1 A: NPC tickets' icons come from a Kit map, one menu item per kitchen class, matching what lands; no npc change.
+- 71 Q3 A: carry length is the straight line x 1.3 at walk speed plus the lift ride; the ring holds at 95% if long.
+- 71 Q5 B: one merged icon per item with the total count; its ring shows the oldest open ticket of that item and
+  moves to the next when that ticket lands.
+- 73: the refused piece was an uncut strip; doubling is the fix (Small 8, Trench 8, Large 16); garlic and mushroom
+  take 2 places each; no size or grill change.
+- TestPlace4: rebuild its Building from the tested checkout before each Play (rojo.md, a5a483c3e).
+
 ## Open items
-- None yet.
+- Brief 72 item 18 (d8f63b1c3): a vessel per drink (makgeolli brass kettle and bowls, barley tea teapot and
+  handle-less cups, each cocktail its own glass). Food owns laying and pouring (DrinkLay, PourRules, the drink tools;
+  kettle and teapot pour like the soju bottle, cocktails come poured) and a parts version of each new vessel until its
+  meshes exist. Agree the contract with meshes; slotted after 73, beside 71 and 74.
+- Brief 72 item 17: food owns an NPC bite and sip API (working name `FoodBus.npcBite(character, place)`, filled by
+  DalbitFood like npcGrill) that takes one portion or sip and writes the same entry attributes a player's bite writes
+  (Level, DishLeft, Fill, Pieces through EatWorld and TableItems.set). npc-clock calls it and chooses the pacing.
+  Spec it to npc-clock before it codes against it.
