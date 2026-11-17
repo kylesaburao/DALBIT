@@ -42,8 +42,15 @@ TestPlace 3464c6a55 (npc-clock desk fix) · TestPlace2 361bbd95b (sky-car caveat
   another landing is queued; check.
 - **gust** (no place): brief 79: find why the park ceiling still reads orange with Soffits at 0.3 and shadows off
   (other ceiling lights? shadows-off not taking?), the pond needs its own light, then one read-only tuning Play in
-  MOONLIGHT for the user's yes (the user's release for that Play is recorded in brief 79). Brief 81
+  MOONLIGHT for the user's yes (it needs a new release: the released Plays were used this session). Brief 81
   (`gust-old-junction` 7c9afedfb) waits for q70-dupes and sky-car's Context split, then its context turn.
+
+**Notes for the next director:** F6-06 (settings shutdown save, landed in q70-fix-settings) had no Play item, only
+offline tests: add a check to quality's next Play. ROADMAP has no rows for briefs 70-81 yet: add them at resume. The
+director skill's `msizes disk` line still names the PATH copy; point it at `tools/rs/bin/msizes` once
+`rust-msizes-bin` lands. The stray scratchpad meshes worktrees (m4, m6, rs, rsgen) had uncommitted work, committed by
+the director as "(WIP, paused)" and pushed. TestPlace6's checkout sha 832daf710 predates lasers-77's rebase (the branch
+on origin holds the current work).
 
 **Waiting on the user:** the GUST park look (after gust's next Play); the meshes review sheet and uploads; brief 74's
 animation uploads; the F1-16 two-player test (USER_REQUIRED_ACTIONS); MOONLIGHT turn releases: quality (ledges, sound

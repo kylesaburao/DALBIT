@@ -23,7 +23,7 @@ The player spawn there has no floor under it: Play briefs teleport the player on
     food: `npcBite(character: Model, seat: Seat, kind) -> boolean`; food chooses the dish); send meshes the sha when
     it lands (their item 16 Play covers an NPC table).
 - HEAD: main f32407eed at writing; the three branches above pushed; no uncommitted work in any worktree.
-- Place: MOONLIGHT at main 51d7f9929+ (E checked; the director asks the user to save). TestPlace served at 3464c6a55
+- Place: MOONLIGHT at main 51d7f9929+ (E checked; the user saved it, brief 61 item 244). TestPlace served at 3464c6a55
   (skycar-desk), probe remedy applied by the director; the desk Play never started (Studio in Edit).
 - Transient changes left in the place: none (every switch and runner paste reverted and hash-checked; no saves).
 - Done this phase: E's tests and rebase; fix3 (stream-in re-place, `NpcAnimSlotRun.checkPlace`); README passages; E
