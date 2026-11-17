@@ -93,8 +93,8 @@ test("the Kit blocks carry their numbers", function()
 	assert(E.Summary.CardSeconds > 0 and E.Summary.PageSeconds > 0, "Summary")
 	assert(P.Earn.Perfect > 0 and P.Earn.Wrap > 0 and P.Perfect.Cap > 0 and P.Bond.Cap > 0, "Profile")
 	assert(
-		table.find(P.Counters, "wrapsFound") ~= nil and table.find(P.Client.Tabs, "Wraps") ~= nil,
-		"wrapsFound or tab"
+		table.find(P.Counters, "wrapsFound") ~= nil,
+		"wrapsFound"
 	)
 end)
 

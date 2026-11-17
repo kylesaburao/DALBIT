@@ -112,8 +112,9 @@ Items 17 and 19 apply throughout: every number is a Kit value, and every rule is
 
 ### Item 8: where
 - **The WRAPS tab:** a food client registers it through `MoonTabs.register(name, render, { sizing = Pane })`
-  (`studio/player/client/MoonTabs.luau:5-30`), as GOALS does (`MoonGoalsTab.luau:326`). Add `"Wraps"` to
-  `Kit.Profile.Client.Tabs` (`Kit.luau:11371`). `RS/WrapsTab.luau` (Fusion) holds 20 cards. A found card shows the
+  (`studio/player/client/MoonTabs.luau:5-30`), as GOALS does (`MoonGoalsTab.luau:326`). Adding `"Wraps"` to
+  `Kit.Profile.Client.Tabs` (`Kit.luau:11371`) and its `MoonPanel` tab word is not in S0: it breaks player's moon, moon_layout and
+  moon_tab_fit suites (they assume VIP is the last of eight tabs), so it needs the player owner's test changes. `RS/WrapsTab.luau` (Fusion) holds 20 cards. A found card shows the
   wrap's model through the MenuCard path (`RS/MenuCardFood.luau`), with its name and line. A locked card shows the same
   model as a black silhouette. The private RemoteEvent `WrapBook` sends the found ids to their player on load and on
   change.

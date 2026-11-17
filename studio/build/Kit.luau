@@ -11384,7 +11384,7 @@ Kit.Profile = {
 		StatsAttribute = "Stats",
 		StarsAttribute = "Stars",
 		EdgeName = "Moon",           -- the disc's name in Kit.Display.EdgeButtons
-		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events", "Vip", "Wraps" }, -- the panel's tabs in order; EVENTS
+		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events", "Vip" }, -- the panel's tabs in order; EVENTS
 		-- folded in (brief 25 Answers 1). A tab shows only once a module has registered it
 		-- (MoonTabs): GOALS is registered by the goals' own client, VIP by the sky car's (brief 69)
 	},
@@ -13880,7 +13880,6 @@ do
 		Goals = "GOALS",
 		Events = "EVENTS",
 		Vip = "VIP", -- the sky car's tab (brief 69)
-		Wraps = "WRAPS", -- the wrap book (brief 74)
 	}
 	for _, tab in P.Tabs do
 		V["Tab_" .. tab] = assert(words[tab], "Kit.MoonPanel: no word for the tab " .. tab)
