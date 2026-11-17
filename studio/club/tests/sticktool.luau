@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the glowsticks Tool's pure parts: ClubStickToolRules (studio/club/ClubStickToolRules.luau: a set
 -- call's act, whether the sticks are held), ToolFlip's step at most once per Kit.Emotes.SticksGap, driven here through
--- bursts of flips as ClubStickTool's sync and its waiting look use it,, ClubNames' Tool and Module names, and the Kit
+-- bursts of flips as ClubStickTool's sync and its waiting look use it, ClubNames' Tool and Module names, and the Kit
 -- gear names the Tool carries (Kit.Food.Tools.GearAttribute and GearDance, which the food hotbar's ToolRules.isGear
 -- reads). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/sticktool.luau kit studio/npc/tests/kit.luau
