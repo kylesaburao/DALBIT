@@ -279,7 +279,9 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 			return nil
 		end
 		local at = freeAt(key, cls, 1)
-		local piece = if at ~= nil then Grill.place(rec, source:GetAttribute(A.FoodItem) or "", cls, now(), nil, at) else nil
+		local piece = if at ~= nil
+			then Grill.place(rec, source:GetAttribute(A.FoodItem) or "", cls, now(), nil, at)
+			else nil
 		if not piece then
 			return nil -- the grill is full
 		end
