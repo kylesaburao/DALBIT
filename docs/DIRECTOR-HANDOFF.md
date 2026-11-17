@@ -11,6 +11,10 @@ docs/builders/quality.md; the user picks what to fix).
 Since: item 72 accepted (brief 69 items 75-76); sky-car idle on TestPlace2 (item 73 caveats and cleanup unpicked).
 quality's surveys landed (d73393ca7); the user's picks are brief 70 (99850f0b7): fixes F6-06, F3-05, F1-16, dead and
 duplicate code, and all eight PlayKit tools synced into every place. quality is building both.
+"Do all cleanups now" (brief 70 items 4-5, 2b9b4167b): sky-car does its item 73 caveats and cleanup, then typing debt
+outside studio/npc; quality the rest of the survey plus F5-01 and the scrap spots (F1-17, "Build them"); npc-clock,
+after its in-flight work, F4-06, the npc debt and npc-efficiency; new builder **rust** (no place) the brief 62
+rewrites; a Sonnet helper removes merged worktrees and branches. Gate unchanged (the user's word).
 
 ## Close-up, session dir3 (2026-11-14; the user: "Shutdown session now")
 
