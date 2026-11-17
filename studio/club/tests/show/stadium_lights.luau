@@ -40,7 +40,7 @@ end
 
 local VENUE = Kit.ShowVenues.hanmadang
 local FLASH_GAP = 1 / VENUE.Show.Flash.MaxRate
-local FLASH_ON = Kit.Detail.FLASH_ON
+local FLASH_ON = Kit.ClubLife.Show.Flash.OnSeconds
 local TRACK = "TestTrack"
 local LEAD, BPM, BAR = 0.5, 120, 4
 local DROP = 40
@@ -189,24 +189,23 @@ local function flashes(dt: number): (number, number)
 	return count, litFrames
 end
 
--- the frames a STROBE BURST is stepped on: a frame time, or a repeating list of them
+-- the frames a STROBE BURST is stepped on: a frame time, or a repeating list of them. The uneven lists are in flash gaps
+-- (scaled by FLASH_GAP below), each cycle a whole number of gaps with a frame in every gap's dark part, from FLASH_ON to
+-- the next gap, so each flash shows as an edge
 local SIXTIETH = 1 / 60
-local UNEVEN: { { number } } = {
-	{ SIXTIETH, SIXTIETH, 4 * SIXTIETH },
-	{ SIXTIETH, 5 * SIXTIETH },
-	{ SIXTIETH, SIXTIETH, SIXTIETH, 5 * SIXTIETH },
-	{
-		SIXTIETH,
-		2 * SIXTIETH,
-		SIXTIETH,
-		3 * SIXTIETH,
-		2 * SIXTIETH,
-		2 * SIXTIETH,
-		4 * SIXTIETH,
-		SIXTIETH,
-		3 * SIXTIETH,
-	},
+local UNEVEN_IN_GAPS: { { number } } = {
+	{ 0.6, 0.4 },
+	{ 0.3, 0.4, 0.3 },
+	{ 0.1, 0.1, 0.7, 0.1 },
+	{ 0.8, 0.3, 0.6, 0.3 },
 }
+local UNEVEN: { { number } } = {}
+for i, inGaps in UNEVEN_IN_GAPS do
+	UNEVEN[i] = {}
+	for k, frac in inGaps do
+		UNEVEN[i][k] = frac * FLASH_GAP
+	end
+end
 
 -- the rises of lit a STROBE BURST shows on the repeating frame times, its first frame phase after At, how many frames it took,
 -- and each rise's flash gap period held to one flash
@@ -234,13 +233,11 @@ local function burstRises(frames: { number }, phase: number): (number, number)
 end
 
 test(
-	"STROBE BURST: one flash a period at the cap, at any frame rate that leaves a dark frame, uneven frames too",
+	"STROBE BURST: one flash a period at the cap, on frames that leave a dark frame in each period, uneven frames too",
 	function()
 		local want = VENUE.Show.Flash.MaxRate * ClubLightsConfig.Span[K.Strobe]
 		local sets: { { number } } = table.clone(UNEVEN)
-		for _, dt in { 1 / 60, 1 / 30, 1 / 24 } do
-			table.insert(sets, { dt })
-		end
+		table.insert(sets, { SIXTIETH })
 		for i, frames in sets do
 			for _, phase in { 0, SIXTIETH / 2 } do
 				local rises = burstRises(frames, phase)
@@ -283,10 +280,13 @@ test("STROBE BURST: the strips flash within the cap for its span, then stop", fu
 	local cap = VENUE.Show.Flash.MaxRate
 	eq(cap, Kit.Detail.FLASH_CAP_RATE, "the venue's cap is ClubRig's")
 	local span = ClubLightsConfig.Span[K.Strobe]
-	for _, dt in { 1 / 240, 1 / 60, 1 / 30 } do
+	for _, dt in { 1 / 240, 1 / 60, 1 / 30, 1 / 24 } do
 		local count, litFrames = flashes(dt)
 		assert(count <= cap * span, "at most the cap: " .. count)
-		assert(count >= cap * span - 1, "at the cap: " .. count)
+		-- a frame with no room for a dark one in each period (longer than the gap less the lit time) lights every other
+		-- period at worst; shorter frames reach the cap
+		local least = if dt <= FLASH_GAP - FLASH_ON then cap * span - 1 else cap * span / 2 - 1
+		assert(count >= least, "at the cap, or every other period: " .. count)
 		assert(litFrames > 0, "lit frames")
 	end
 	local s, read = pressed(K.Strobe)
