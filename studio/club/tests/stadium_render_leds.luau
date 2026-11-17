@@ -402,7 +402,7 @@ local function staffCueChecks()
 		end
 		local rules = K.StadiumLightsRules.new({
 			flashGap = 1 / cap,
-			flashOn = K.D.FLASH_ON,
+			flashOn = K.Kit.ClubLife.Show.Flash.OnSeconds,
 			warn = function() end,
 		})
 		K.StadiumLightsRules.read(rules, cueRead)
