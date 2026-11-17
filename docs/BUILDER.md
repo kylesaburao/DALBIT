@@ -261,6 +261,9 @@ the oldest idle worktrees' targets.
    unparented and offline tests. Land on main with `tools/land.sh`
    ("Landing on main" below): it runs the suites the diff touches and the
    code-quality gate; the full `run_suites` only under "Heavy runs" item 2.
+   A runtime change reaches MOONLIGHT through Rojo the moment it lands, so it lands only after its Play check in a
+   test place has passed (a screen change also after the reviewer's capture check); offline tests alone don't
+   qualify unless the brief says so (2026-11-16: food-71 was stopped mid-landing with no Play).
 3. **The MOONLIGHT turn**, when the director releases it (one holder at a
    time): Rojo has synced main into the place, and a `moonlight-writer`
    subagent builds a sibling, trial-diffs it, swaps it in and runs the gates.
