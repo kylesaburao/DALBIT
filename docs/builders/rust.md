@@ -51,6 +51,25 @@ slot, the client fix, the Python freeze hook and the deploy driver.
   - **Baseline** (main 043af47d5): the committed SVG and `Plan.luau` reproduce byte for byte.
   - **Python outputs:** 131 check lines and 164 npc_approaches lines.
   - **Python times:** render 6.5 s, export 0.4 s, approaches 21.6 s.
-  - **Stage 1:** the foundation, the number model, `pyfmt`, the constants and `plan export`.
+  - **Stage 1, done** (b4c7fafbc to 97bafe4ea, pushed):
+    - The foundation: `Num` (Python int and float with Python's operators), `py` (builtins and `math`), `pyfmt` and
+      `value`.
+    - Every constant, in `consts/*`.
+    - `plan export`: its constants block is byte-identical to Plan.luau (578 names).
+    - DEFS is equal to the Python's.
+    - A 4,138-case CPython 3.15 formatting corpus all matches.
+    - The drift test, check.sh and `--check-new` all pass.
+    - TARGETS stays empty until stage 2a, so `plan export` must not overwrite Plan.luau before then.
+  - **Python semantics for the later stages:**
+    - `hypot` and `dist` are 3.12 and later's (`geom::pymath::hypot_312`); `sum` is 3.12's (ints, then a Neumaier
+      compensated sum).
+    - `LOUNGE_Y` is set twice: `layout::LOUNGE_Y_TWO_GROUPS`, then `restrooms::LOUNGE_Y`. Functions see a name's last
+      value.
+    - `main_plan`, `lower_plan` and `clearance_report` are redefined from render_plan.py:4218 as 5c3 wrappers, and
+      registration order follows the wrappers.
+    - `attrs` keeps the kwargs in call order (`k.rstrip("_").replace("_", "-")`, value through `str`).
+    - Int or float text: a value keeps its Python type through to its text.
+    - Where Python raises, Rust panics with a clear message, never a quiet default (the director).
+    - Inline literals that mirror the Python are fine (the director).
   - **Next stages:** the registries and drawing (SVG, TARGETS), the checks, npc_approaches, then FAIL-line parity on
     mutated plans (the sealed portal and the old bar-lounge row), and the switch.
