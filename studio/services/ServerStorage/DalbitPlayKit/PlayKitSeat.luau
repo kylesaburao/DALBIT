@@ -69,6 +69,7 @@ local NAMES = table.freeze({
 	-- Roblox's own names: the seat's weld and the character's head, and the root part's property the undo restores
 	Part = table.freeze({ Weld = "SeatWeld", Head = "Head" }),
 	Field = table.freeze({ CFrame = "CFrame" }),
+	Class = table.freeze({ Humanoid = "Humanoid" }),
 })
 
 -- the waits, in seconds, for a state the engine reaches in a few frames (a sit taking, a character freed)
@@ -101,7 +102,7 @@ end
 local function body(): (Model, Humanoid, BasePart)
 	local player = Players:GetPlayers()[1]
 	local character = if player ~= nil then player.Character else nil
-	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass(NAMES.Class.Humanoid) else nil
 	local root = if character ~= nil then character:FindFirstChild(PlayKitNames.Part.Root) else nil
 	if player == nil or character == nil or humanoid == nil or root == nil or not root:IsA("BasePart") then
 		error("PlayKitSeat: no test player with a character, a humanoid and a root part yet", 3)
