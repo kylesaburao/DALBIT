@@ -19,7 +19,11 @@
 --     look, item 29 as clarified: the car flies the way the pilot faces);
 --   - the height (item 46): SkyCarProbe's ray down from Root, past the car and the pilot's character, set at start,
 --     and every person it meets (item 73: SkyCarProbe looks past players and NPCs, for the footing's casts too; every
---     client reads a piloted car's look with the same probe, SkyCarMotion);
+--     client reads a piloted car's look with the same probe, SkyCarMotion); the flight's flags read it (a miss reads
+--     SkyCarProbe.missHeight: Root's height over the street, at most HeightProbe), and the HUD's clearance line (nil on
+--     a miss);
+--   - the altitude: Root's height over the street (env.street, nil reading the world's zero plane), no ray, so
+--     streaming cannot break it: the HUD's HEIGHT (SkyCarPilotHudView.altitude);
 --   - the legs' footing (item 68), under each leg pad (SkyCarNames.Part.Legs' Pads, their flat offsets from Root and
 --     footprints read at start from their extents in Root's frame, so the legs' fold doesn't move them): the same ray
 --     under its centre, flat when its normal's up component reaches Kit.SkyCar.Pilot.FlatNormal, and
@@ -58,6 +62,7 @@ local SkyNames = require("../DalbitSky/SkyNames")
 local SkyCarFlight = require("./SkyCarFlight")
 local SkyCarFlightNames = require("./SkyCarFlightNames")
 local SkyCarNames = require("./SkyCarNames")
+local SkyCarPilotHudView = require("./SkyCarPilotHudView")
 local SkyCarPilotInput = require("./SkyCarPilotInput")
 local SkyCarPilotState = require("./SkyCarPilotState")
 local SkyCarProbe = require("./SkyCarProbe")
@@ -76,6 +81,9 @@ export type Pilot = {
 	car: SkyCarFlight.Car,
 	env: SkyCarFlight.Env,
 	hit: Vec,
+	clearance: number?, -- the probe's distance down to the surface below Root, nil on a miss
+	altitude: number, -- Root's height over the street
+	published: SkyCarPilotState.Fields, -- the frame's readout fields, filled and handed to SkyCarPilotState
 	-- each leg pad's and hull cell's flat offset from Root and its cast's box in Root's frame, read at start, beside
 	-- car.legs' and car.belly's records
 	legAt: { Vector3 },
@@ -139,6 +147,9 @@ function SkyCarPilot.new(cfg: Cfg, player: Player): Pilot
 		velocity = nil,
 		align = nil,
 		heading = 0,
+		clearance = nil,
+		altitude = 0,
+		published = { speed = 0, height = 0, limit = false, low = false, stopped = true, altitude = 0, clearance = nil },
 		ray = ray,
 		overlap = overlap,
 		traffic = nil,
@@ -169,6 +180,9 @@ local function readEnv(pilot: Pilot, folder: Instance)
 	end
 	env.cruise = cruise or 0
 	env.street = number(folder, ATTR.Street)
+	if env.street == nil then
+		warnOnce(pilot, "no " .. ATTR.Street .. " on the cars' folder; HEIGHT reads over the world's zero plane")
+	end
 	local ceiling, minX, maxX =
 		number(folder, ATTR.Ceiling), number(folder, ATTR.EdgeMinX), number(folder, ATTR.EdgeMaxX)
 	local minZ, maxZ = number(folder, ATTR.EdgeMinZ), number(folder, ATTR.EdgeMaxZ)
@@ -315,7 +329,12 @@ end
 -- the distance from Root down to the surface below, at most HeightProbe: the ray starts ProbeLift over Root, so a
 -- resting car's surface is found
 local function heightOf(pilot: Pilot, root: BasePart): number
-	return SkyCarProbe.height(pilot.ray, root, pilot.cfg.Flight)
+	local clearance = SkyCarProbe.clearance(pilot.ray, root, pilot.cfg.Flight)
+	pilot.clearance = clearance
+	if clearance ~= nil then
+		return clearance
+	end
+	return SkyCarProbe.missHeight(root.Position.Y, pilot.env.street, pilot.cfg.Flight)
 end
 
 -- a street car touching the car's bounds while low: the contact normal into pilot.hit, or nil
@@ -367,6 +386,7 @@ local function sense(pilot: Pilot, model: Model, root: BasePart)
 	car.vel.x, car.vel.y, car.vel.z = v.X, v.Y, v.Z
 	car.look.x, car.look.y, car.look.z = l.X, l.Y, l.Z
 	car.height = heightOf(pilot, root)
+	pilot.altitude = SkyCarPilotHudView.altitude(p.Y, pilot.env.street)
 	car.hit = trafficHit(pilot, model, car.height)
 	local flight, flat = pilot.cfg.Flight, pilot.cfg.Pilot.FlatNormal
 	-- Root's position turned to its heading alone: the casts' level frame
@@ -406,7 +426,10 @@ function SkyCarPilot.step(pilot: Pilot, dt: number)
 	velocity.MaxForce = root.AssemblyMass * (workspace.Gravity + pilot.cfg.Flight.ForceAccel)
 	pilot.heading += out.yawRate * dt
 	align.CFrame = CFrame.Angles(0, pilot.heading, 0) * CFrame.Angles(out.pitch, 0, out.roll)
-	SkyCarPilotState.publish(out, pilot.stick)
+	local f = pilot.published
+	f.speed, f.height, f.limit, f.low, f.stopped = out.speed, out.height, out.limit, out.low, out.stopped
+	f.altitude, f.clearance = pilot.altitude, pilot.clearance
+	SkyCarPilotState.publish(f, pilot.stick)
 	if out.flew then
 		SkyCarPilotState.flew()
 	end

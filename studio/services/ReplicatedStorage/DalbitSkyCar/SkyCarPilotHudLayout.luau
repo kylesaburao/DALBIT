@@ -9,12 +9,13 @@
 -- Width wide (wider where its words need it, up to PaneWidth), PanelPadding inside its box; the boards' box is the glass
 -- sheet and its edge line stands inside it, so the box is the sheet and the line adds nothing to the layout. Top to bottom:
 --   Pilot      the title (ListLineHeight) with the state word at its right; SectionGap; the facts (SPEED, HEIGHT:
---              ValueRowHeight each, RowGap apart); SectionGap; the pair row (LOCK and EXIT: Half buttons, ButtonHeight)
+--              ValueRowHeight each, RowGap apart; the clearance line stands in HEIGHT's row between its label and its
+--              value, centred, while one is found); SectionGap; the pair row (LOCK and EXIT: Half buttons, ButtonHeight)
 --   Passenger  the title, TightGap, the pilot's name (LabelHeight, META); SectionGap; the facts. No state word, no controls
 -- The touch layout keeps the same parts clear of the thumbstick and Roblox's touch controls:
 --   the readout pill   ScreenMargin in from the left and the top, ButtonHeight tall (SkyCarReadoutPill): SectionGap, the
 --                      state slot (its widest word), SectionGap, a hairline, SectionGap, SPEED and its value, SectionGap,
---                      HEIGHT and its value, SectionGap
+--                      HEIGHT, its value and, RowGap after it while one is found, the clearance line (META), SectionGap
 --   LOCK and EXIT      PairWidth each, RowGap apart, ScreenMargin from the top; ScreenMargin from the right where no rail
 --                      disc reaches their row, else their right edge on the column's (RowGap left of the right menu
 --                      column, so no disc covers them); where the top row leaves less than their own width between the
@@ -62,7 +63,8 @@ export type Spec = {
 -- a pair row's button: its words and the key cap it carries on some input (nil: none)
 export type Half = { text: string, cap: string? }
 -- every text a panel can show: the title, the state words, the widest pilot name, every Half the pair row can hold (LOCK,
--- LOCKED and EXIT, each with each cap it carries), the speed's and height's widest values and their labels
+-- LOCKED and EXIT, each with each cap it carries), the speed's and height's widest values and their labels, and the
+-- clearance line's widest words (notes: META, in HEIGHT's row)
 export type Texts = {
 	title: string,
 	states: { string },
@@ -70,6 +72,7 @@ export type Texts = {
 	halves: { Half },
 	labels: { string },
 	values: { string },
+	notes: { string },
 }
 export type Size = {
 	mode: Mode,
@@ -170,7 +173,9 @@ function SkyCarPilotHudLayout.size(mode: Mode, texts: Texts, measure: Measure, p
 		2 * halfNeed(texts, measure, px, s) + b.RowGap,
 		widest({ texts.pilot }, px.meta, measure)
 	)
-	local factsRow = widest(texts.labels, px.meta, measure) + b.RowGap + widest(texts.values, px.value, measure)
+	-- the clearance line stands centred in HEIGHT's row, so each side of it holds the wider of the label and the value
+	local side = math.max(widest(texts.labels, px.meta, measure), widest(texts.values, px.value, measure))
+	local factsRow = 2 * side + widest(texts.notes, px.meta, measure) + 2 * b.RowGap
 	need = math.max(need, factsRow)
 	local panelW =
 		math.clamp(math.ceil((need + frame) / b.Unit - 1e-9) * b.Unit, math.max(b.Width, s.PanelWidth), b.PaneWidth)
@@ -208,8 +213,10 @@ end
 function SkyCarPilotHudLayout.pillWidth(texts: Texts, measure: Measure, px: Px, s: Spec): number
 	local b = s.base
 	local fact = widest(texts.labels, px.meta, measure) + b.RowGap + widest(texts.values, px.value, measure)
-	-- SectionGap each side and between the parts: the state slot, the hairline, SPEED's fact, HEIGHT's fact
-	local inner = SkyCarPilotHudLayout.stateWidth(texts, measure, px) + b.Hairline + 2 * fact
+	-- SectionGap each side and between the parts: the state slot, the hairline, SPEED's fact, HEIGHT's fact (which holds
+	-- the clearance line after its value, RowGap from it)
+	local note = b.RowGap + widest(texts.notes, px.meta, measure)
+	local inner = SkyCarPilotHudLayout.stateWidth(texts, measure, px) + b.Hairline + 2 * fact + note
 	return math.ceil(inner + 5 * b.SectionGap)
 end
 

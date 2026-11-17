@@ -12,8 +12,9 @@
 --       props.size       SkyCarPilotHudLayout.Size (the sheet and the width every state fits)
 --       props.spec       SkyCarPilotHudLayout.Spec: the rows' heights and gaps
 --       props.scale      the HUD scale (a state); the Pane lays out at max(PanelMinScale, it)
---       props.title, props.state, props.speed, props.height, props.pilot   the words (states): the title, the state word,
---                        the two readouts and the pilot's name
+--       props.title, props.state, props.speed, props.height, props.clearance, props.pilot   the words (states): the
+--                        title, the state word, the two readouts, the clearance line ("" hides it: it stands in HEIGHT's
+--                        row, centred between the label and the value) and the pilot's name
 --       props.labels     { speed: string, height: string } the facts' labels
 --       props.lock, props.exit   the controls (states of SkyCarPilotHudView.Control)
 --       props.onLock, props.onExit   a press; onExit also runs when EXIT looks Unavailable (item 53: the glue answers TOO HIGH)
@@ -44,6 +45,7 @@ export type Props = {
 	state: UsedAs<string>,
 	speed: UsedAs<string>,
 	height: UsedAs<string>,
+	clearance: UsedAs<string>,
 	pilot: UsedAs<string>,
 	labels: { speed: string, height: string },
 	lock: UsedAs<Control>,
@@ -126,10 +128,28 @@ local function header(scope: Scope, props: Props): Frame
 end
 
 -- one fact: a META label at the left, a VALUE at the right edge
-local function fact(scope: Scope, props: Props, label: string, value: UsedAs<string>, order: number): Frame
+local function fact(
+	scope: Scope,
+	props: Props,
+	label: string,
+	value: UsedAs<string>,
+	order: number,
+	note: UsedAs<string>?
+): Frame
 	local left = ended(scope, text(scope, Tier.Meta, label), false)
 	local right = ended(scope, text(scope, Tier.Value, value, Align.Right), true)
 	local parts: { Instance } = { left, right }
+	if note ~= nil then
+		local middle = text(scope, Tier.Meta, note)
+		scope:Hydrate(middle)({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Visible = scope:Computed(function(use): boolean
+				return #use(note) > 0
+			end),
+		})
+		table.insert(parts, middle)
+	end
 	return clear(scope, NAME.Fact, {
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, props.spec.base.ValueRowHeight),
@@ -146,7 +166,7 @@ local function facts(scope: Scope, props: Props): Frame
 			Padding = UDim.new(0, sp.RowGap),
 		}),
 		fact(scope, props, props.labels.speed, props.speed, 1),
-		fact(scope, props, props.labels.height, props.height, 2),
+		fact(scope, props, props.labels.height, props.height, 2, props.clearance),
 	}
 	return clear(scope, NAME.Facts, {
 		Size = UDim2.new(1, 0, 0, 2 * sp.ValueRowHeight + sp.RowGap),
