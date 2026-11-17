@@ -336,3 +336,27 @@ fn bless_expressions() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE);
     std::fs::write(path, lines.join("\n") + "\n").unwrap();
 }
+
+/// export_luau.py, relative to the repository's top.
+const EXPORT_LUAU: &str = "plans/export_luau.py";
+
+/// The exporter's ported values: its two widths and its header lines, as `plan::export` holds them.
+#[test]
+fn export_luau_values_match() {
+    let src = PySource::load(&repo(), EXPORT_LUAU).unwrap();
+    let widths = [
+        ("COLUMN_WIDTH", plan::export::COLUMN_WIDTH),
+        ("TAB_WIDTH", plan::export::TAB_WIDTH),
+    ];
+    for (name, ours) in widths {
+        let theirs = src.number(name, &[]).unwrap();
+        assert!(
+            (theirs - f64::from(u32::try_from(ours).unwrap())).abs() <= EXACT,
+            "{name}: {theirs} vs {ours}"
+        );
+    }
+    for line in plan::export::HEADER {
+        let quoted = format!("\"{line}\"");
+        assert!(src.text().contains(&quoted), "{EXPORT_LUAU} no longer writes {quoted}");
+    }
+}
