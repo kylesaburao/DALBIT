@@ -18,7 +18,7 @@
 --   View.destroy()
 -- Sizes: the row is drawn at design px (an icon is `IconChips` chip heights across) and the UIScale makes that icon
 -- IconStuds across in the world, from the BillboardGui's AbsoluteSize when it changes. Kit values: Food.OrderRow
--- (IconStuds, IconChips, GapStuds, MaxIcons, Look, LandedFlash, FadeSeconds, Hold), Display.ChipHeight.
+-- (IconStuds, IconChips, GapStuds, MaxIcons, BadgeFraction, Look, LandedFlash, FadeSeconds, Hold), Display.ChipHeight.
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderRowView. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/OrderRowView.luau in the project folder.
 local Fusion = require("../Packages/Fusion")
@@ -97,7 +97,10 @@ function OrderRowView.new(deps: Deps): View
 		},
 	}) :: Frame
 	local moreHost = rowFrame:FindFirstChild(NAME.More) :: Frame
-	local moreChip = HudChips.chip(moreHost, { text = "", face = HudText.Face.World })
+	local moreChip = HudChips.chip(
+		moreHost,
+		{ text = "", face = HudText.Face.World, size = HudText.Size.Control, height = R.BadgeFraction * side }
+	)
 	moreChip.root.Name = NAME.MoreChip
 	moreChip.root.AnchorPoint = Vector2.new(CENTRE, CENTRE)
 	moreChip.root.Position = UDim2.fromScale(CENTRE, CENTRE)
@@ -128,8 +131,8 @@ function OrderRowView.new(deps: Deps): View
 	local cfg = R
 	local look = R.Look
 	local LOOK: { [string]: OrderRowIcon.Look } = {
-		Waiting = { lit = false, ring = look.Rest, icon = look.WaitDim },
-		Cooking = { lit = false, ring = look.Rest, icon = look.Lit },
+		Waiting = { lit = false, ring = look.WaitRing, icon = look.WaitDim },
+		Cooking = { lit = false, ring = look.Rest, icon = look.Cooking },
 		Lit = { lit = true, ring = look.Lit, icon = look.Lit },
 	}
 	local P = OrderRowRules.PHASE
