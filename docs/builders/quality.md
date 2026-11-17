@@ -1,0 +1,216 @@
+# Builder quality
+
+**Area** (the user, 2026-11-16: "Check for other deferred code review or quality tasks"): deferred code-review and
+code-quality work across the house. Started by the director in session dir4. Test place: TestPlace3 (placeId
+115358272845375, port 34875, checkout k-bbq-roblox-testplace3 at afa67a72c), held but not needed for the survey.
+
+**Owns:** the open list below, until the user picks items. A picked item's files stay with their area's owner in
+`docs/builders/README.md` "The area map". Where that area has no builder (food, player and sound, club, lifts/sky/streets,
+NPCs, the building code), quality does the fix. A `studio/build` or Build-read Kit change merges only at a MOONLIGHT turn.
+The gate's own code (`tools/rs/gate`) changes only through the user's diff route (`docs/ops/gates.md`).
+
+**Worktrees and branches:** `k-bbq-roblox-quality-1` on `quality-survey` (this file only). **Live:** nothing.
+**In flight:** nothing. The director takes the list to the user, who picks what to fix.
+
+## The open list (survey 2026-11-16, main ea0e3c47d; read-only)
+
+Sources swept: `docs/reviews/*` (including the 2026-11-01 external review's PICKS.md and REVIEW.md),
+`DIRECTOR-HANDOFF*.md`, `M1-HANDOFF.md`, `ROADMAP.md`, `docs/prompts/*`, `docs/builders/**` and
+`studio/gates/code_quality_baseline.json`. The external review holds 414 findings. Only its picked groups were fixed,
+and the rest are "not this session" (the user, 2026-11-01), so about 40 of them were triaged here and the rest are
+untriaged.
+
+How each item was checked. **[v]** means quality read the line on main itself. **[h]** means a Sonnet helper read it on
+main. **[u]** means the item is still listed in a doc but no one has checked it against the code.
+
+### 1. Correctness bugs found by review, still in the code
+
+1. **F1-16, a Mix into a held glass skips the table-access check** [v]. Source: external review 01-food-server.
+   - Open: `ToolServer.luau:207` runs `hand.mayAct(..PourBegin..)` only when `a ~= Hand.TARGET.Held`, so anyone can mix
+     into a glass a diner holds out. The review's question 4 (should "a glass another diner holds out" mean tablemates
+     only?) is unanswered.
+   - Where: `studio/services/ServerScriptService/DalbitFood/ToolServer.luau:198-212`.
+   - Area: food (no builder). Scope: one file.
+2. **F6-06, the settings close doesn't wait for a leave save already running** [v]. Source: external review 06.
+   - Open: `PlayerRemoving` sets `states[player] = nil` before it saves, so `BindToClose` doesn't count that save. The
+     last player's settings can be lost when the server shuts down.
+   - Where: `studio/player/Settings.server.luau:185-216`.
+   - Area: player features (no builder). Scope: one file.
+3. **F3-05, `boothOf` climbs past the zone folder** [v]. Source: external review 03.
+   - Open: the loop runs until `workspace`, so a champagne tower ordered at a non-booth ECLIPSE seat stands at the wrong
+     booth.
+   - Where: `studio/services/ServerScriptService/DalbitBars/Bars.server.luau:237-249`.
+   - Area: food and bars (no builder). Scope: one file.
+4. **F2-01 (High), phone taps land about one topbar height off** [h]. Source: external review 02. It was not picked
+   on 2026-11-01, and the review rates it about 80% likely.
+   - Open: `ViewportPointToRay` runs on `GetMouseLocation` and on tap positions.
+   - Where: `services/ReplicatedStorage/DalbitFood/HandClient.client.luau:267,511`.
+   - Area: food client. Scope: one file. It needs a check on a phone emulator.
+5. **Sessions and timeouts with no end** [h]. Each item needs a user decision on its limit.
+   - F5-01: a celebrity visit waiting for a table never expires (`CelebRuntime.luau` has no deadline).
+   - F4-06: a star lent to the club holds its party's stay with no limit (`studio/npc/LifePartyStep.luau:138-146`).
+   - Area: NPCs and celebrity visits (no builder). Scope: several files.
+6. **Lost retries** [h].
+   - F10-02: one slow track load drops that track for the server's life (`studio/sound/Playlists.luau:197-219`).
+   - F11-01: a street body that fails to build is never retried (`studio/streets/Streets.server.luau:100`). The code
+     comment says this is by design ("not tried again"), so the user decides whether it stays.
+   - Area: sound, streets. Scope: one file each.
+7. **F7-05, the DANCE panel starts a dance on a seated or dead character** [h]. `studio/club/client/DanceHudDance.luau:228`
+   has no check. Area: club (no builder). Scope: one file.
+8. **F13-03 and F6-05, weak Instance-keyed tables can drop entries still in use** [h]. This is the same bug class as
+   F10-01, which is already fixed, so one shared fix covers both.
+   - `studio/build/Build/Ambient.client.luau:92,145,432`. This is Build, so it merges at a MOONLIGHT turn.
+   - `studio/player/client/MixerGraph.luau:77-80`.
+   - Scope: two files.
+9. **F1-17, scrap and put-back spots are never written** [h]. No Scrap, Bowl, Stand or Ledge spot is written
+   (`SettingSpots.luau`; `place` is called only from `Setting.luau:826`).
+   - Open: either build the spots or record the cut (the review's question 6).
+   - Area: food. Scope: several files.
+10. **MOON edge cases** [u]. Source: DIRECTOR-HANDOFF-history, about line 1062.
+    - A refund made during the giver's last leave save can be lost.
+    - A committed `UpdateAsync` whose reply fails can still deliver a refused gift.
+    - Area: DalbitProfile. Scope: one or two files.
+11. **Unverified review items** [u], to read before anyone picks them.
+    - F4-05: the arrival deadline is shorter than the arrival's own waits (`studio/npc/LifeArrive.luau`).
+    - F4-07: a split ticket lays its items at both tables (`Kitchen.luau:467-518`).
+    - F1-13: the water bottle can't douse or thin, because `Eat.douse` may have no caller.
+    - F1-12, F1-06, F4-08, F4-09, F6-02.
+    - 41-show-control-review finding 1 (High): ClubRig bus families have a reader and no writer.
+
+### 2. Per-frame cost (perf findings, still in the code)
+
+12. **F13-01 and F7-04: ClubRig runs its whole rig in RenderStepped on every client wherever it is streamed** [h]
+    (`studio/build/Build/ClubRig.client.luau:158-159`). F13-02: Ambient steps every tracked piece each Heartbeat with
+    no gate (`Ambient.client.luau:468`). Both are Build, so they merge at a MOONLIGHT turn.
+13. **F8-02, the lift client steps every door, display, LED and HUD each frame, even with no car moving** [h]
+    (`studio/lifts/client/LiftClient.client.luau:78-90`). Area: lifts. Scope: several files.
+14. **F2-04 and F2-05, FoodClient re-decodes and recolours every near grill piece each frame** [h]
+    (`FoodClient.client.luau:405`). The hand's scan walks every TableDetail model, but no one checked the scan.
+    Area: food client.
+15. **2026-11-01-npc-efficiency** [u].
+    - A1 (High): about four times Studio's unanchored bodies. Anchoring the dancers is the user's call.
+    - B2: every house walk plans afresh and runs a pocket scan per waypoint.
+    - B3: about 130 polling threads.
+    - A2-A5, B1, B4 and B5 are fixed (540a7724). Area: NPCs.
+
+### 3. Duplication and dead code
+
+16. **`ToolFlip.flip` and `ClubStickToolRules.flip` have identical bodies** [v]. Their diffs match after the module
+    name is swapped.
+    - Where: `DalbitFood/ToolFlip.luau:28` and `studio/club/ClubStickToolRules.luau:55`; test
+      `DalbitFood/tests/tool_flip.luau`.
+    - Area: food and club. Scope: two files plus a test. The shared home has to be on both sides' require paths.
+17. **`studio/club/client/LaserGroups.luau` (114 lines) has no requirer** [v]. Grep finds only the file itself and the
+    baseline. Removing it is a file delete whose folder survives, which is Rojo-safe. Area: club. Scope: one file.
+18. **Drifted duplicates** [u].
+    - F2-07: FoodClient and Interact keep their own click rules.
+    - `studio/sound/client/StreetSoundNames.luau` duplicates the traffic names until a context names table exists (b6.md).
+    - `DjWord.Eclipse` duplicates the EclipseDj chip word (`MixVenues.luau:276`; mb4.md).
+
+### 4. Gate-baseline debt (`studio/gates/code_quality_baseline.json`, 1696 files)
+
+19. The totals:
+    - 81 files are not `--!strict`. Each was checked on disk: none is stale.
+    - Counts: any_casts 210, literals 186, analyze 70, selene_errors 1, selene_warnings 118, stylua_hunks 2769.
+    - Debt by folder, as files carrying any debt (non-strict files):
+
+      | Folder | Files with debt | Non-strict |
+      |---|---|---|
+      | `studio/npc` | 46 | 17 |
+      | ServerScriptService | 20 | 17 |
+      | ReplicatedStorage | 19 | 16 |
+      | `studio/context` | 16 | 14 |
+      | `studio/build` | 15 | 12 |
+      | `studio/gates` | 4 | 4 (clearances, joints, locks, pathfinding) |
+      | `studio/anim` | 1 | 1 |
+      | `studio/player` | 1 | 0 |
+
+    - These folders carry no debt: club, lifts, sky, sound, streets, display and first.
+    - The single selene error is in `DalbitCeleb/CelebRuntime.luau`.
+    - The largest by count are the two Kit copies (952 StyLua hunks each), `Build/init.luau`, `Build/Fitout.luau`,
+      `context/Context.luau`, `Shops`, `Shophouse` and `Build/Club`.
+    - The worst any_casts are `npc/LifeDeps` 24, `LifeController` 18, `LifeFood` 12, `LifeWarm` 11 and
+      `LifePartyStep` 11.
+    - The worst literals are `DalbitBars/Bars.server` 16, `context/TaxiMotion.client` 15, `DalbitFood/Setting` 14,
+      `npc/SeatPrompts.server` 11 and `context/DistrictSound` 10.
+    - Runtime folders can migrate one file at a time. Build and context migrations ride a MOONLIGHT turn.
+20. **Files over the ~1,000-line split rule** (`docs/ops/rules.md:88`).
+    - `DalbitFood/Setting.luau` is 1824 lines, non-strict, with 14 literals and analyze 7. F1-07 says the same.
+    - `DalbitProfile/Profile.server.luau` is 999 lines and non-strict. mb1.md says it "needs a split and a typed rewrite
+      before more is added".
+    - `studio/player/client/MixPanelInput.luau` 1024 and `studio/sky/Sky.server.luau` 1014 (strict).
+    - Near the line: `SkyMask.luau` 935 and `StreetLookData.luau` 916.
+    - Build and context files: `Kit` 19059, `SkyCarRecipes` 6271, `Build/init` 5681, `Fitout` 3238, `Context` 2041,
+      `Shophouse` 1771, `Club` 1710, `Shops` 1687, `Service` 1563, `Circulation` 1439.
+21. **Kit migration (b6.md "The migration plan", steps 4-10, C0b-C10)** [h]. Cross-system, at MOONLIGHT turns.
+    - Kit is not strict, and `typeof(Kit.Display)` infers as `any`.
+    - Runtime sections still need to move to their owners' `<Sys>Config` and `<Sys>Names`.
+    - Constructor-read names still need to move to BuildNames.
+    - The generated `Plan.luau`, `ContextPlan.luau` and `SkyGardenPlan.luau` are non-strict. Their generators must emit
+      row types first.
+22. **`Kit.Room.Detail.HallPave = 0.1` should read `Kit.Hall.PaveT`** [v]. The literal's comment says PaveT is "not on
+    this branch yet", but it now exists. Where: `Kit.luau:18506` and `:13463`; source gust-room.md. Build-read, so it
+    merges at a MOONLIGHT turn.
+23. **Unread values and loose types** [h, partly u].
+    - `Kit.Atmosphere.Rain.Drop.run`, `Streak.out` and `Streak.depth` have no reader found.
+    - `LineConfig.Hud.BarUnits` and `LiftStuds` (`DalbitLine/LineConfig.luau:23-24,86-87`).
+    - `StreetProps.piece` takes `finish: any` (`studio/streets/StreetProps.luau:35`).
+
+### 5. Test gaps
+
+24. `ClubLightsRig` and `EclipseShadow` have no harness (mb4.md) [h]. mb4.md also documents three issues it left
+    unfixed:
+    - `Mix.server` requires DalbitClub statically through MixVenueProbe (`Mix.server.luau:88`).
+    - `ClubLifeMusic.djRate` and `djStart` ignore the deck speed.
+    - `ClubLightsRules` times LASER SWEEP and BLACKOUT DROP in nominal bpm.
+
+### 6. The gate's blind spots (report only: only the user may change the gate)
+
+25. External review F14-01 and F14-02 [h]: the Rust gate's `count_any_casts` (`tools/rs/gate/src/counts.rs`) counts only
+    `:: any`, so it misses `: any` locals and aliases. F14-04 and F14-05 [u]: the ratchet trusts the baseline in the
+    tree, and in-file suppressions or tool configs can zero counts. Any change goes through the user's diff route.
+
+### 7. Tooling debt (brief 62, the Rust rewrites)
+
+26. **Python tools still on main awaiting a Rust rewrite** [h].
+    - `plans/render_plan.py` (4373 lines), `export_luau.py` and `npc_approaches.py`.
+    - `studio/anim/build_anims.py`.
+    - `studio/context/{context,district,maple}_plan.py` and the frozen `seoul*.py` pages.
+    - `studio/gates/*.py` (hold, kit_source, luau_bundle, machine_lock, machine_slot, mock_snapshot).
+    - `tools/dash` and `tools/meshes`.
+    - Area: b4-rust (offline). Its held items wait for the director's word: the gate slot (`b4-62-gateslot`), the client
+      fix (`build_mock_test.py`'s whole-folder read), the Python freeze hook and the deploy driver.
+27. **Smaller tool items** [h]. Owners: b5-rust-seoul, b6, gust-hall and b3.
+    - `seoul_plan_diff.py` crashes on the Models rows.
+    - `mock_snapshot --ref` can't reference an older main when a branch adds modules.
+    - `build_mock`'s EXTRA flag.
+    - The `f64::hypot` TODO: 79 sites in `tools/rs`.
+    - `pysource/src/lib.rs` (323 lines) is due a split.
+    - `seoul_roof.py:888` runs a `structural_all()` fix-up pass against the Construction architecture rule.
+    - `SeoulGraft.luau:67` reaches into `DalbitBuild.SwapStamp`.
+
+### 8. Repo housekeeping
+
+28. **Worktree and branch sprawl** [h]. Plain `git worktree remove` and a merged-only `git branch -d` are the safe
+    routes. Each removal needs the user's yes and an `lsof` check first.
+    - `git worktree list` gives 387 entries. 271 of their branches are fully merged and 104 are ahead of main.
+    - 1513 local branches: 1155 merged and 358 not.
+    - Parked unmerged branches whose landing or drop was deferred: `b6-tspeed-tests`, `b6-64-d1a`,
+      `b6-check-proved-tests`, `gust-hall-cornerbed`, `b5r-66-look` (superseded) and `b5r-62-pr13`.
+
+## Dropped as already fixed (checked on main)
+
+- DryZone convexity: `BowlRoof.luau` has a DentTolerance.
+- `Sky.server` and `HostDesk` are strict, and HostDesk is now 952 lines.
+- The `.kitcheck` copy is gone.
+- The `which_suites` Kit line past the last statement: `kitrule.rs:7`.
+- `RIG_TRUSSES_PENDING` is gone.
+- The numerics digest: 58f565553.
+- The rapid_fire dead code is gone.
+- `LaserPlan` is down to 294 lines.
+- `ClubFront.beatOf` is gone.
+- `VenueStage` is down to 149 lines and `MoonPaneRules` to 591.
+- F1-14 and F8-01.
+- `HudText.width` is now pcall'd.
+- HUD reviews: food H1-H3, M1 and L1-L3 are fixed. M2 and hud-player #3 (gamepad) are declined ("Not now").
+- 61-state-audit and 61-dj-review: brief 61 item 174.
