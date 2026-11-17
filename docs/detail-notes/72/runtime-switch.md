@@ -194,6 +194,12 @@ A meshed held food shows its bite stage instead of being scaled. Parts items kee
   contracts name the change (quality's condition).
 - EatHeldModel's `CLASS.Part` is `"BasePart"` (`:63`), so `largest`, `parts()`, the welds and HeldSize reach
   MeshParts.
+- Held setFill (`:149-161`) unwelds only `Liquid` and the first `Foam`. It is to run after restage and to unweld and
+  reweld every direct child that carries RelCF, since a stage may have several riders. No setFill caller caches the
+  Liquid instance: all of them look it up by name on each call.
+- The fit to `Kit.Food.Eat.Morsel` and HeldScale scale a meshed copy once at build, from its full stage's box, not the
+  box of every stage together. Nothing refits at a stage change, since bitten stages are sculpted smaller on purpose.
+  Held morsels are one item per source food (`morsel_<food>`).
 - Copies are built from the recipe's full, so they arrive dressed at the entry's stage. A food picked up with kept bites
   arrives at `b<kept>`.
 - A grill piece or wrap still goes at its last bite through `consume`. `b0` is never shown, and an item missing a stage
