@@ -23,11 +23,15 @@
 -- LiftGui.ledAt places); dark while it is not lit. Both ways show when both are lit; the server clears a call as its
 -- car opens there.
 --
---   LiftDisplays.new(world, surface) -> Displays   displays.boards(t, still): every display at server time t (still:
---       reduce motion on); displays.lamps(): every call LED. Each property is set only when it changes; a TextLabel's
---       words and colour through surface (text, color), which set them only when they change.
--- State: each display's record (its SurfaceGui's parts and its fade), held by its part in the Displays it was made for
---   until the part leaves (LiftWorld.follow on displays drops it), written only here.
+--   LiftDisplays.new(world, surface) -> Displays   displays.boards(t, still) -> unresolved: the displays of the awake
+--       cars (world.wake) at server time t (still: reduce motion on); displays.lamps() -> unresolved: every call LED.
+--       Each property is set only when it changes; a TextLabel's words and colour through surface (text, color), which
+--       set them only when they change. unresolved counts the displays and LEDs that could not be drawn yet (no
+--       SurfaceGui, or no car state), which keep every car awake until they can; the LEDs are drawn only on a frame the
+--       wake says changed
+-- State: each display's record (its SurfaceGui's parts, its Halls list and its fade) and each LED's (its SurfaceGui and
+--   rows), found once and held by its part in the Displays it was made for until the part leaves (LiftWorld.follow
+--   drops it), written only here.
 -- Types: Displays, Surface.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftDisplays. Mirror of studio/lifts/client/LiftDisplays.luau in the
 -- project folder.
@@ -40,7 +44,7 @@ local ATTR, CONFIG, PART, LOOK = N.Attr, N.Config, N.Part, N.Look
 
 local LiftDisplays = {}
 
-export type Displays = { boards: (t: number, still: boolean) -> (), lamps: () -> () }
+export type Displays = { boards: (t: number, still: boolean) -> number, lamps: () -> number }
 -- a 3D display's text setters: a TextLabel's words (label may be missing or not a TextLabel's) and its colour
 export type Surface = { text: (label: Instance?, text: string) -> (), color: (label: TextLabel?, value: Color3) -> () }
 type World = LiftWorld.World
@@ -57,10 +61,13 @@ type Board = {
 	unit: Instance?,
 	name: Instance?,
 	labels: { TextLabel }, -- every word but the car's number, which may pulse
+	halls: { string }, -- the Halls attributes of the hall calls at its floor (its Halls, split), none for a car's display
 	arrows: { Arrow },
 	on: boolean?, -- the inverted look it is fading to (nil: not drawn yet, so it takes the look at once)
 	t0: number, -- when that fade began
 }
+-- an LED window's SurfaceGui and its rows, found once
+type Lamp = { gui: SurfaceGui, rows: { Instance } }
 -- the inverted look's values (the door states it shows in, the inks and field, and its fade) and the text setters
 type Invert = {
 	states: { [string]: boolean },
@@ -106,14 +113,13 @@ local function invertOf(w: World, inv: Invert, plate: BasePart, s: Instance): bo
 	return state ~= nil and inv.states[state] == true
 end
 
--- whether landing display plate's car (state s) is the one assigned to a hall call at its floor, or standing open for
--- one it served there: one of its Halls names that car
-local function coming(w: World, plate: BasePart, s: Instance, lit: Instance?): boolean
-	local list = w.attr(plate, ATTR.Halls)
-	if lit == nil or list == nil then
+-- whether landing display rec's car (state s) is the one assigned to a hall call at its floor, or standing open for one
+-- it served there: one of its Halls names that car
+local function coming(w: World, rec: Board, s: Instance, lit: Instance?): boolean
+	if lit == nil then
 		return false
 	end
-	for _, name in string.split(list, N.Separator) do
+	for _, name in rec.halls do
 		if w.attr(lit, name) == s.Name then
 			return true
 		end
@@ -139,18 +145,15 @@ local function arrowsOf(w: World, gui: SurfaceGui): { Arrow }
 	return arrows
 end
 
--- display plate's record for its SurfaceGui gui: the one in seen while it is that gui's, else found anew
+-- display plate's record for its SurfaceGui gui, found anew and kept in seen
 local function record(w: World, seen: { [BasePart]: Board }, plate: BasePart, gui: SurfaceGui): Board
-	local found = seen[plate] :: Board?
-	if found ~= nil and found.gui == gui then
-		return found
-	end
 	local labels: { TextLabel } = {}
 	for _, o in gui:GetChildren() do
 		if o:IsA(N.Class.TextLabel) and o.Name ~= PART.Car then
 			table.insert(labels, o :: TextLabel)
 		end
 	end
+	local list = w.attr(plate, ATTR.Halls)
 	local rec: Board = {
 		gui = gui,
 		field = gui:FindFirstChild(PART.Field) :: GuiObject?,
@@ -160,6 +163,7 @@ local function record(w: World, seen: { [BasePart]: Board }, plate: BasePart, gu
 		unit = gui:FindFirstChild(PART.Unit),
 		name = gui:FindFirstChild(PART.Name),
 		labels = labels,
+		halls = if list ~= nil then string.split(list, N.Separator) else {},
 		arrows = arrowsOf(w, gui),
 		on = nil,
 		t0 = -math.huge,
@@ -229,7 +233,7 @@ local function board(
 	if number ~= nil then
 		setText(rec.car, number)
 	end
-	local share = if coming(w, plate, s, lit) then LiftGui.pulse(t, still, w.look) else 1
+	local share = if coming(w, rec, s, lit) then LiftGui.pulse(t, still, w.look) else 1
 	setTextColor(rec.car, field:Lerp(ink, share))
 	floorText(w, inv, rec, plate, s, t)
 	arrowOn(w, rec, s, t, still, field, ink)
@@ -269,30 +273,64 @@ function LiftDisplays.new(w: World, surface: Surface): Displays
 	}
 	-- display part -> its record, dropped as the part leaves (a part streamed in again is a fresh copy, found anew)
 	local seen: { [BasePart]: Board } = {}
+	local lamps: { [BasePart]: Lamp } = {} -- LED part -> its window, dropped the same way
 	w.follow(w.displays, nil, function(plate: BasePart)
 		seen[plate] = nil
 	end)
-	local function boards(t: number, still: boolean)
+	w.follow(w.leds, nil, function(led: BasePart)
+		lamps[led] = nil
+	end)
+	local function boards(t: number, still: boolean): number
 		local lit = w.halls()
+		local unresolved = 0
 		for plate in w.displays do
 			local s = w.carOf(plate)
-			local gui = plate:FindFirstChildOfClass(N.Class.SurfaceGui) :: SurfaceGui?
-			if s ~= nil and gui ~= nil then
-				board(w, inv, record(w, seen, plate, gui), plate, s, lit, t, still)
+			if s == nil then
+				unresolved += 1
+			elseif w.wake.awake(s) then
+				local rec: Board? = seen[plate]
+				if rec == nil or rec.gui.Parent ~= plate then
+					local gui = plate:FindFirstChildOfClass(N.Class.SurfaceGui) :: SurfaceGui?
+					rec = if gui ~= nil then record(w, seen, plate, gui) else nil
+				end
+				if rec == nil then
+					unresolved += 1
+				else
+					board(w, inv, rec, plate, s, lit, t, still)
+				end
 			end
 		end
+		return unresolved
 	end
-	local function lamps()
+	local function lampsOf(led: BasePart): Lamp?
+		local found = lamps[led]
+		if found ~= nil and found.gui.Parent == led then
+			return found
+		end
+		local gui = led:FindFirstChildOfClass(N.Class.SurfaceGui) :: SurfaceGui?
+		if gui == nil then
+			return nil
+		end
+		local fresh: Lamp = { gui = gui, rows = gui:GetChildren() }
+		lamps[led] = fresh
+		return fresh
+	end
+	local function lights(): number
 		local lit = w.halls()
+		local unresolved = 0
 		for led in w.leds do
-			local gui = led:FindFirstChildOfClass(N.Class.SurfaceGui)
-			local rows: { Instance } = if gui ~= nil then gui:GetChildren() else {}
-			for _, row in rows do
-				lampRow(w, surface, row, lit)
+			local lamp = lampsOf(led)
+			if lamp == nil then
+				unresolved += 1
+			else
+				for _, row in lamp.rows do
+					lampRow(w, surface, row, lit)
+				end
 			end
 		end
+		return unresolved
 	end
-	return { boards = boards, lamps = lamps }
+	return { boards = boards, lamps = lights }
 end
 
 return table.freeze(LiftDisplays)
