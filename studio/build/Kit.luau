@@ -10621,6 +10621,13 @@ Kit.LaserEngine = table.freeze({
 		IntroLevel = 1 / 2, -- an intro's faint ceiling, a share of full level (item 57)
 		BetweenLevel = 1 / 2, -- the slow halo between tracks (item 56)
 		ReduceFadeBeats = 4, -- REDUCE MOTION's ceiling fades to its new colour over this many beats (item 52)
+		-- brief 76 item 16 (the user: "Every laser, 1 beam each"): main sections' venue-wide fan moves use every laser at one
+		-- beam each, within the main sections' beam budget; false keeps the one-group rule (Engine.GrooveBeams)
+		MainAllLasers = true,
+		-- brief 76 item 17 (the user: "Downbeat hit is exempt"): a drop's full-room downbeat hit may light the whole rig at
+		-- once, under the peak burst's whole-rig exemption; false holds it to Engine.BeamCap. The strobe lattice and every
+		-- other shape stay within the caps either way (item 12)
+		DownbeatHitWholeRig = true,
 	}),
 	-- brief 76 item 2 (the user: "By section energy"): how fired beams burst on and off by phase (Show/Laser/LaserFire),
 	-- in beats. Intro and calm stay steady and take none of these
@@ -10642,13 +10649,6 @@ Kit.LaserEngine = table.freeze({
 		WidthScale = 1.5, -- the beam's width at the flare's height, a multiple of its own (item 9: "about 1.5 times thicker")
 		Beats = 1 / 4, -- the flare's length from the downbeat until it settles; starting value
 	}),
-	-- brief 76 item 16 (the user: "Every laser, 1 beam each"): main sections' venue-wide fan moves use every laser at one
-	-- beam each, within the main sections' beam budget; false keeps the one-group rule (Engine.GrooveBeams)
-	MainAllLasers = true,
-	-- brief 76 item 17 (the user: "Downbeat hit is exempt"): a drop's full-room downbeat hit may light the whole rig at
-	-- once, under the peak burst's whole-rig exemption; false holds it to Engine.BeamCap. The strobe lattice and every
-	-- other shape stay within the caps either way (item 12)
-	DownbeatHitWholeRig = true,
 })
 -- The haze's swell into each drop in both venues (brief 51 items 28 and 71, studio/club/client/HazeSwell.luau, on
 -- Kit.LaserEngine.Sections' section map): it rises over a build's last bar to the venue's own top and eases back after
