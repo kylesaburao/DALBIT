@@ -97,10 +97,11 @@ the same library. Contract (manifest schema, the generated runtime table, what e
     blender --background --factory-startup --python tools/meshes/build_table.py -- \
         --items mod1,mod2 --specs <dump.json> --out <dir> [--render] [--export] [--baked] [--tex-size 1024] \
         [--upload <dir>] [--uploaded <earlier upload dir> ...] [--ids <file>] [--items-dir <dir>]
-    tablemeshes gen --out <export dir> ...      (Rust: DalbitFood/FoodMeshes.luau from the manifests and table_ids.json)
 
-Heavy runs (bakes, many items) go through `tablemeshes blender --slots N -- <args>`. Frame: studs (unit 1) in the
-model's WorldPivot frame (foot centre, Roblox axes); Blender axes as above.
+`tablemeshes` (dump, and `tablemeshes blender --slots N -- <args>` for heavy runs: bakes, many items) is on branch
+meshes-72-rs until it lands; the generator of the runtime table (`tablemeshes gen`, writing `DalbitFood/FoodMeshes.luau`
+from the manifests and `table_ids.json`) is not written yet. Frame: studs (unit 1) in the model's WorldPivot frame
+(foot centre, Roblox axes); Blender axes as above.
 
 - `--render`: per stage `turnaround_<stage>.png` (five views over the parts reference at that stage), `stages.png` (every
   stage at three-quarter view over its parts reference), `tint.png` for meat (each side at raw, browning, done and burnt
@@ -133,6 +134,11 @@ as SojuGlass carry refused words), optionally `ITEM_ID` (the dump item, default 
   plate's Piece1..Piece4).
 - `ctx.keep_part(name, path=, show=)`: a real Part the runtime keeps (the tablet's Screen shown; the Tablet slab and the
   tray's Board kept invisible; a stew's Bubbles).
+
+A liquid keeps its full-fill shape as setFill shortens it (Size.X only), so in a flared vessel its top stays at the
+full-fill radius as the level falls: model the liquid no wider than the vessel's inside at its lowest shown level, or
+accept the overlap the stage strip shows. Finish names in the dump are Kit paths (`Palette.Ceramic`,
+`Food.Models.Finish.Glow`) or null for tinted and jittered parts (`ctx.material` then uses the piece's resolved look).
 
 Shared kit `table/_kit.py`: `lathe` (turned forms with surface UVs), `bowl`, `plate`, `pot`, `glass`, `bottle` (each
 returns its inside profile), `fill` (contents up to a level), `mound`, `scatter`, `piece`, `rng`. Families reuse it

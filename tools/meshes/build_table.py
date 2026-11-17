@@ -75,6 +75,7 @@ def do_render(mod, item_id, specs, d):
     ctx, objs = build_item(mod, item_id, specs)
     refs = table_render.stage_refs(ctx)
     sets = table_render.stage_sets(ctx, objs)
+    table_render.tint_raw(ctx, objs)
     text = table_render.fit_text(ctx, sets, refs)
     print(text)
     with open(os.path.join(d, table_render.FIT), "w") as f:
@@ -117,9 +118,8 @@ def do_baked(mod, item_id, specs, d):
     ctx = tc.TableCtx(item_id, specs, mod.NAME, getattr(mod, "ATLAS_UV", tc.ATLAS_PACK))
     manifest = json.load(open(os.path.join(d, export.MANIFEST)))
     refs = table_render.stage_refs(ctx)
-    for s in ctx.stages:
-        ctx.pieces(s)  # registers the resolved look of unnamed finishes
-    sets = table_render.baked_sets(ctx, manifest, d, ctx.finishes)
+    sets = table_render.baked_sets(ctx, manifest, d)
+    table_render.tint_raw(ctx, [o for v in sets.values() for o in v])
     with tempfile.TemporaryDirectory() as tmp:
         print("baked strip", table_render.strip(ctx, sets, refs, os.path.join(d, table_render.BAKED_STRIP), tmp,
                                                 "%s   baked maps from the exported files" % item_id))

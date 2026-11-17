@@ -7,8 +7,9 @@ y up, z back). A `cf` is `{pos: [x, y, z], rot: 3x3 row-major}` in that frame.
 
 ## 1. Input: the spec dump (`tablemeshes dump`)
 
-`{items: {<item_id>: {recipe, variant, constructor, class?, models, stages: [{name, driver, value, hidden, box,
-pieces}]}}, finishes, tones, values}`. A stage name is lowercase letters and digits (p6..p0, s8..s0, fill<k>,
+`{items: {<item_id>: {recipe, variant, constructor, held, levelShown, class?, models, other, stages: [{name, driver,
+value, hidden, box, pieces}]}}, finishes, tones, values, meta}`. `variant` and `driver` are objects (for example
+`driver = {DishLeft, Level, PortionsLeft, Step}`); the manifest passes both through verbatim. A stage name is lowercase letters and digits (p6..p0, s8..s0, fill<k>,
 shots<k>, b<k>, n<k>, raw, full), `value` the count left or the fill fraction. A piece is `{name, path (nested model
 names, [] the root), class, shape, size, cf, finish (null for a jittered or tinted part), resolved {material, rgb,
 transparency, reflectance}, attrs {Keep, T0, FoodSide, FoodRole, RelCF, FullH, ...}}`; pieces hidden at a stage are
@@ -31,7 +32,9 @@ omitted. `models[<path joined by />]` is each nested Model's WorldPivot. `tones`
       size: [x, y, z],       box in the mesh's own frame (the MeshPart's Size)
       rot,                   the mesh frame's rotation (identity, or the Liquid's for liquid and rider)
       side?: 1|2,            tone, fat, sear: FoodSide
-      finish?,               liquid and glow: the colour finish; a textured mesh: the finish whose Transparency it takes
+      finish?, look?,        liquid and glow: the colour; a textured mesh: the Transparency it takes. finish is the
+                             Kit finish name or null (a liquid's finish has no Kit name); look is always the resolved
+                             {material, rgb 0-255, transparency, reflectance}, so the runtime needs no look-up
       part?,                 the runtime part name it is found by: Liquid, Foam
       full_h?,               liquid: its height along its frame's X (= size[0])
       triangles, geometry_hash, reimport_error_studs, reimport_ok } ],
@@ -66,13 +69,13 @@ its parts version (brief 72 item 5).
 
 | role | maps | what the runtime does |
 |---|---|---|
-| `solid` | yes | a MeshPart with its SurfaceAppearance; only a stage swap changes it. A `finish` gives it that finish's Transparency (a glass body). |
+| `solid` | yes | a MeshPart with its SurfaceAppearance; only a stage swap changes it. A `look` gives it that Transparency (a glass body). |
 | `tone` | yes | one side's lean (`side`): `SurfaceAppearance.Color = FoodTone.part("tone", side's stage, fraction).Color`; the map is neutral (near white with grain) so the tint gives raw to charred. |
 | `fat` | yes | one side's fat, an exact partition of the side with `tone`: Color from FoodTone.part("fat"). |
 | `sear` | yes, alpha | one side's sear and grill marks just off the surface: Color from FoodTone.part("sear"), MeshPart.Transparency = its Transparency (invisible until browning). |
-| `liquid` | no | a MeshPart named `part` (Liquid), a direct child of the model, Color/Material from `finish`; attributes `RelCF` = its `cf` relative to the pivot and `FullH` = `full_h`, so `FoodDrinks.setFill` scales Size.X and moves it unchanged. The manifest's box is the truth: RelCF and FullH come from the mesh, not the parts Liquid. |
+| `liquid` | no | a MeshPart named `part` (Liquid), a direct child of the model, Color, Material and Transparency from `look`; attributes `RelCF` = its `cf` relative to the pivot and `FullH` = `full_h`, so `FoodDrinks.setFill` scales Size.X and moves it unchanged. The manifest's box is the truth: RelCF and FullH come from the mesh, not the parts Liquid. |
 | `rider` | yes | a direct child named `part` (Foam) with `RelCF` = its `cf`: setFill drops it with the level and hides it at 0. |
-| `glow` | no | colour and material from `finish` at run time (lit bits). |
+| `glow` | no | colour and material from `look` at run time (lit bits). |
 
 Kept parts (`keep`): the parts version's Part at `path`/`name` stays a real Part beside the meshes: `show` true keeps
 it visible (the tablet's lit Screen, which the screen client draws on; a stew's Bubble), false keeps it invisible

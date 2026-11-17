@@ -176,7 +176,7 @@ class _StageView:
 
     def __init__(self, ctx, stage):
         self.id = ctx.id
-        self.item = {"name": "%s   stage %s" % (ctx.id, stage)}
+        self.item = {"name": "stage %s" % stage}
         self.unit = 1.0
         self.details = getattr(ctx, "details", ())
 
@@ -288,6 +288,19 @@ def _set_tint(obj, rgb, opacity):
         m.node_tree.nodes[ALPHA_NODE].inputs[1].default_value = opacity
 
 
+def tint_raw(ctx, objs):
+    """Tints every tone, fat and sear mesh as the game shows it raw (sear invisible), so turnarounds and strips show
+    the meat's look, not its neutral map. Nothing when the dump has no tones or the item no class."""
+    tones, cls = ctx.tones(), ctx.meat_class()
+    if not tones or not cls:
+        return
+    looks = tone_looks(tones, cls, 0)
+    for o in objs:
+        if o.get("role") in tc.SIDED_ROLES:
+            _tintable(o)
+            _set_tint(o, *looks[o["role"]])
+
+
 def tint_strip(ctx, objs, path, tmp, title):
     """Rows: side 1 (from below) and side 2 (from above); columns: FoodTone's stages. The side shown takes the
     column's stage, the other stays raw. None when the item has no tinted meshes or the dump no tones."""
@@ -327,11 +340,11 @@ def _image(path):
     return bpy.data.images.load(path, check_existing=True)
 
 
-def baked_material(name, mesh, directory, finishes):
+def baked_material(name, mesh, directory):
     """A material from the exported maps (colour with alpha, normal, roughness, metalness or their swatch value), or
     from the mesh's finish when it has no maps (a liquid or glow)."""
     if not mesh["maps"]:
-        return materials.make(name, finishes[mesh["finish"]]) if mesh.get("finish") else bpy.data.materials.new(name)
+        return materials.make(name, mesh["look"]) if mesh.get("look") else bpy.data.materials.new(name)
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -355,14 +368,14 @@ def baked_material(name, mesh, directory, finishes):
                 nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
             else:
                 nt.links.new(tex.outputs["Color"], b.inputs["Roughness" if kind == tc.MAP_ROUGHNESS else "Metallic"])
-    fin = finishes.get(mesh.get("finish") or "")
+    fin = mesh.get("look")
     if fin and fin.get("transparency", 0) > 0:
         b.inputs["Alpha"].default_value = 1 - fin["transparency"]
         mat.surface_render_method = "BLENDED"
     return mat
 
 
-def baked_sets(ctx, manifest, directory, finishes):
+def baked_sets(ctx, manifest, directory):
     """{stage: [objects]} from the item's exported FBX files and maps, each instance placed by its manifest cf."""
     from . import export
     templates = {}
@@ -377,7 +390,7 @@ def baked_sets(ctx, manifest, directory, finishes):
                 bpy.data.objects.remove(o)
         geometry_reset(obj)
         obj.data.materials.clear()
-        obj.data.materials.append(baked_material("Baked_" + m["name"], m, directory, finishes))
+        obj.data.materials.append(baked_material("Baked_" + m["name"], m, directory))
         obj["role"] = m["role"]
         if "side" in m:
             obj["side"] = m["side"]

@@ -27,6 +27,7 @@ SIDED_ROLES = (ROLE_TONE, ROLE_FAT, ROLE_SEAR)  # carry a side (FoodSide 1|2)
 LIQUID_FRAME_ROLES = (ROLE_LIQUID, ROLE_RIDER)  # exported in the Liquid piece's frame rotation
 SIDES = (1, 2)  # FoodSide: 1 the side down on the grill when placed, 2 the other
 LIQUID = "Liquid"  # the part FoodDrinks.setFill drives (FoodModelKit.PART.Liquid)
+RESOLVED = "Resolved_"  # the prefix of a stand-in finish name for a piece the dump gives no finish name
 ATTR_RELCF = "RelCF"
 ATTR_FULLH = "FullH"
 ATLAS_PACK = "pack"  # ATLAS_UV: the pipeline packs every atlas mesh's UVs into the item atlas
@@ -85,7 +86,7 @@ class TableCtx:
             if not q.get("finish"):
                 # a colour-jittered or tinted food part has no finish name: its resolved look stands in
                 r = q["resolved"]
-                q["finish"] = "Resolved_%s_%s_%g_%g" % (r["material"], "_".join(str(round(c)) for c in r["rgb"]),
+                q["finish"] = RESOLVED + "%s_%s_%g_%g" % (r["material"], "_".join(str(round(c)) for c in r["rgb"]),
                                                         r.get("transparency", 0), r.get("reflectance", 0))
                 self.finishes.setdefault(q["finish"], r)
             out.append(q)
@@ -115,6 +116,11 @@ class TableCtx:
     def tones(self):
         """The FoodTone ramp the dump carries (top-level `tones`)."""
         return self.specs.get("tones")
+
+    @property
+    def values(self):
+        """The dump's resolved Kit values (Kit.Food.Models, Eat, Pour, Stew, Table)."""
+        return self.specs.get("values") or {}
 
     def meat_class(self):
         return self.item.get("class")
@@ -195,6 +201,8 @@ class TableCtx:
             assert part, "%s: a rider names the part it replaces (Foam)" % obj.name
         if role == ROLE_GLOW:
             assert finish, "%s: a glow mesh names its finish" % obj.name
+        if finish:
+            assert finish in self.finishes or finish.startswith(RESOLVED), "%s: no finish %s" % (obj.name, finish)
         if finish and role != ROLE_LIQUID:
             # a glow mesh's colour; on a textured mesh, the finish whose Transparency the runtime gives it (the glass)
             obj["finish"] = finish

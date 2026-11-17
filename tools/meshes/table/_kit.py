@@ -12,7 +12,9 @@ vessel shared across items or stages hashes equal (docs/builders/mb3.md "Library
     pot(name, r, h, wall, foot_r, foot_h, lip)     -> (obj, inner): a straight-walled pot with a rolled lip
     glass(name, r_foot, r_top, h, wall, base)      -> (obj, inner): a tumbler or shot glass with a thick base
     bottle(name, r, h, shoulder_h, neck_r, neck_h, wall)  -> (obj, inner)
+    radius_at(inner, y), floor_top(inner)         a vessel's inside radius at a height, its inside floor's height
     fill(name, inner, level, gap)                  the contents of a turned vessel up to `level`, flat-topped
+    atlas_grid(objs)                               quick final atlas UVs, one grid cell per object (ATLAS_UV "item")
     mound(name, r, h, seed, bumps, segments)       a lumpy dome of food (a banchan heap, rice) at the origin
     scatter(seed, n, r, gap)                       n points in a disc at least `gap` apart (deterministic)
     piece(name, size, bevel)                       a bevelled box (a cube of radish, a tofu block)
@@ -26,7 +28,7 @@ import bpy
 import mathutils
 from mathutils import noise
 
-from lib import geometry
+from lib import bake, geometry
 
 SEGMENTS = 64  # round forms' segment count
 POLE = 1e-6  # a profile radius at or below this is on the axis
@@ -142,18 +144,36 @@ def bottle(name, r, h, shoulder_h, neck_r, neck_h, wall, segments=SEGMENTS):
     return lathe(name, outside + inside, segments), _inner(inside)
 
 
-def _radius_at(inner, y):
+def radius_at(inner, y):
+    """The inside radius of a turned vessel at height y (its inside profile as bowl, pot, glass or bottle return it)."""
     for (r0, h0), (r1, h1) in zip(inner, inner[1:]):
         if h0 <= y <= h1 and h1 > h0:
             return r0 + (r1 - r0) * (y - h0) / (h1 - h0)
     return inner[-1][0] if y > inner[-1][1] else inner[0][0]
 
 
+def floor_top(inner):
+    """The height of a turned vessel's inside floor."""
+    return inner[0][1]
+
+
+def atlas_grid(objs, margin=0.01):
+    """Final atlas UVs for ATLAS_UV "item": each object smart-unwrapped into its own cell of a square grid, so no two
+    objects share texels (a quick layout; a module that paints by island lays its own)."""
+    n = max(1, math.ceil(math.sqrt(len(objs))))
+    for i, o in enumerate(objs):
+        bake.ensure_uv(o)
+        cu, cv = (i % n) / n, (i // n) / n
+        for d in o.data.uv_layers.active.data:
+            d.uv = (cu + margin + d.uv[0] * (1 / n - 2 * margin), cv + margin + d.uv[1] * (1 / n - 2 * margin))
+    return objs
+
+
 def fill(name, inner, level, gap, rings=6, segments=SEGMENTS):
     """The contents of a turned vessel (a drink, a stew, rice) from its floor up to `level`, following the inside
     profile `gap` in from it, flat on top."""
     floor = inner[0][1] + gap
-    walls = [(max(_radius_at(inner, y) - gap, POLE * 2), y)
+    walls = [(max(radius_at(inner, y) - gap, POLE * 2), y)
              for y in (floor + (level - floor) * k / rings for k in range(rings + 1))]
     return lathe(name, [(0.0, floor)] + walls + [(0.0, level)], segments)
 

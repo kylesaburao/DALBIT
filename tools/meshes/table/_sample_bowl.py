@@ -31,8 +31,8 @@ def dims(ctx):
 def build(ctx):
     d = dims(ctx)
     bowl, inner = kit.bowl(BOWL, d["r"], d["h"], d["wall"], d["foot_r"], d["foot_h"])
-    bowl.data.materials.append(ctx.material("Ceramic"))
-    materials.noise_bump(ctx.material("Ceramic"), scale=60, strength=0.05)
+    bowl.data.materials.append(ctx.material("Palette.Ceramic"))
+    materials.noise_bump(ctx.material("Palette.Ceramic"), scale=60, strength=0.05)
     shade(bowl)
     out = [ctx.tag(bowl, ROLE_SOLID, maps=[MAP_COLOR], uniform={MAP_ROUGHNESS: GLAZE_ROUGHNESS}, own_maps=True)]
     floor = inner[0][1]
@@ -42,14 +42,14 @@ def build(ctx):
         food = kit.mound(ctx.mesh_name("Food", stage), reach * (0.6 + 0.4 * share), (max(tops) - floor) * share,
                          seed=len(stage) + share)
         food.location.z = floor
-        food.data.materials.append(ctx.material("Kimchi"))
+        food.data.materials.append(ctx.material("Food.Models.Finish.Kimchi"))
         shade(food)
         out.append(ctx.tag(food, ROLE_SOLID, stages=[stage], maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: FOOD_ROUGHNESS}))
     smear_piece = ctx.piece("Smear", "p0")
     smear = kit.mound(ctx.mesh_name("Smear", "p0"), smear_piece["size"][1] / 2, SMEAR_T, seed=3, bumps=0.6)
     smear.location.z = floor
-    smear.data.materials.append(ctx.material("Smear"))
+    smear.data.materials.append(ctx.material("Food.Models.Finish.Smear"))
     out.append(ctx.tag(smear, ROLE_SOLID, stages=["p0"], uniform={MAP_ROUGHNESS: FOOD_ROUGHNESS}))
-    materials.noise_bump(ctx.material("Kimchi"), scale=30, strength=0.4)
+    materials.noise_bump(ctx.material("Food.Models.Finish.Kimchi"), scale=30, strength=0.4)
     return out

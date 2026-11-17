@@ -4,9 +4,11 @@ proving the meat paths: per side a tone mesh and a fat mesh (an exact partition 
 in its nested model and its own stages."""
 from lib.table_ctx import MAP_COLOR, MAP_ROUGHNESS, ROLE_FAT, ROLE_SEAR, ROLE_SOLID, ROLE_TONE, roblox_matrix
 from lib import geometry
+from table import _kit as kit
 
 ITEM_ID = "sample_meat"
 NAME = "SampleMeatPlate"
+ATLAS_UV = "item"  # proves the module-made atlas path: kit.atlas_grid lays the final UVs
 FAT_SHARE = 0.2  # the fat strip's share of the piece's length, on +x
 SEAR_LIFT = 0.0015  # studs, how far a sear overlay sits off its side
 MEAT_ROUGHNESS = 0.6
@@ -37,7 +39,7 @@ def _neutral(ctx, finish):
 def _sear(ctx, name, y):
     lo, hi = _span(ctx)
     obj = _box(name, (lo[0], y, lo[2]), (hi[0], y + 0.0005, hi[2]))
-    mat = ctx.material("BeefRaw").copy()
+    mat = ctx.material("Food.Models.Finish.BeefRaw").copy()
     nt = mat.node_tree
     b = nt.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (1, 1, 1, 1)
@@ -62,13 +64,13 @@ def build(ctx):
     slab_p = ctx.piece("Slab")
     s = slab_p["size"]
     slab = geometry.bevelled_box(NAME + "Slab", (s[0], s[2], s[1]), 0.01, centre=(0, 0, slab_p["cf"]["pos"][1]))
-    slab.data.materials.append(ctx.material("Stone"))
+    slab.data.materials.append(ctx.material("Palette.Stone"))
     out = [ctx.tag(slab, ROLE_SOLID, uniform={MAP_ROUGHNESS: STONE_ROUGHNESS})]
     lo, hi = _span(ctx)
     crust = ctx.piece("TopCrust", path=["Piece1"])["size"][1]
     fat_x = hi[0] - (hi[0] - lo[0]) * FAT_SHARE
     held = ["n2", "n1"]
-    tone_mat = _neutral(ctx, "BeefRaw")
+    tone_mat = _neutral(ctx, "Food.Models.Finish.BeefRaw")
     meshes = [
         (_box("SampleCutBottomTone", lo, (fat_x, lo[1] + crust, hi[2])), ROLE_TONE, 1, tone_mat),
         (_box("SampleCutBottomFat", (fat_x, lo[1], lo[2]), (hi[0], lo[1] + crust, hi[2])), ROLE_FAT, 1, tone_mat),
@@ -79,11 +81,12 @@ def build(ctx):
         obj.data.materials.append(mat)
         out.append(ctx.tag(obj, role, side=side, stages=held, model="Piece1", uniform={MAP_ROUGHNESS: MEAT_ROUGHNESS}))
     cut = _box("SampleCutFace", (lo[0], lo[1] + crust, lo[2]), (hi[0], hi[1] - crust, hi[2]))
-    cut.data.materials.append(ctx.material("LeanCut"))
+    cut.data.materials.append(ctx.material("Food.Models.Finish.LeanCut"))
     out.append(ctx.tag(cut, ROLE_SOLID, stages=held, model="Piece1"))
     for side, y in ((1, lo[1] - SEAR_LIFT - 0.0005), (2, hi[1] + SEAR_LIFT)):
         out.append(ctx.tag(_sear(ctx, "SampleCutSear%d" % side, y), ROLE_SEAR, side=side, stages=held,
                            model="Piece1", maps=[MAP_COLOR]))
+    kit.atlas_grid(out)
     p1 = ctx.models()["Piece1"]["pos"]
     p2 = ctx.models()["Piece2"]["pos"]
     move = roblox_matrix(offset=[b - a for a, b in zip(p1, p2)])

@@ -105,7 +105,9 @@ def export_item(ctx, objs, atlas_paths, own_paths, directory, size_px, swatch_di
         if role in tc.SIDED_ROLES:
             entry["side"] = obj["side"]
         if obj.get("finish"):
-            entry["finish"] = obj["finish"]
+            # a finish with no Kit name (a liquid's) is null; look always carries the resolved finish
+            entry["finish"] = None if obj["finish"].startswith(tc.RESOLVED) else obj["finish"]
+            entry["look"] = dict(ctx.finishes[obj["finish"]])
         if obj["part"]:
             entry["part"] = obj["part"]
         if role == tc.ROLE_LIQUID:
