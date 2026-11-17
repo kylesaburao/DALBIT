@@ -83,16 +83,17 @@ function Walls.wall(
 	z0: number,
 	z1: number,
 	finish: Finish,
-	openings: { Opening },
+	openings: { Opening } | { Band },
 	bands: { Band }?
 )
 	local cuts = { z0, z1 }
 	local bandList: { Band } = bands or {}
+	local openingList = openings :: { Opening }
 	for _, b in bandList do
 		table.insert(cuts, b[1])
 		table.insert(cuts, b[2])
 	end
-	for _, o in openings do
+	for _, o in openingList do
 		table.insert(cuts, o[3])
 		table.insert(cuts, o[4])
 	end
@@ -108,7 +109,7 @@ function Walls.wall(
 				end
 			end
 			local open: { Band }, hidden: { Band } = {}, {}
-			for _, o in openings do
+			for _, o in openingList do
 				if o[3] <= za + EPS and o[4] >= zb - EPS then
 					table.insert(o.hidden and hidden or open, { o[1], o[2] })
 				end
