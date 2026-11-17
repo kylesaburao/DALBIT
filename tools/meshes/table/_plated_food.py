@@ -439,7 +439,12 @@ def morsel_piece(ctx, food_key, name):
     its own frame (Blender axes, centred on x and y, resting on z 0), sized to Kit.Food.Models.Pieces[kind] from
     ctx.values. The held morsel items cut their bite from it."""
     mod, dish = _dish(ctx, food_key)
-    return mod.morsel(dish, ctx, name)
+    obj = mod.morsel(dish, ctx, name)
+    vs = [v.co for v in obj.data.vertices]
+    lo = [min(c[i] for c in vs) for i in range(3)]
+    hi = [max(c[i] for c in vs) for i in range(3)]
+    obj.data.transform(mathutils.Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])))
+    return obj
 
 
 def morsel_inside(ctx, food_key):

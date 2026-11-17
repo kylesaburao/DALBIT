@@ -185,3 +185,34 @@ def build(ctx):
         leave = _leavings(ctx, s, pf.gone_after(ctx, s), n, well, mats, radius)
         out.append(ctx.tag(leave, ROLE_SOLID, stages=[s], maps=[MAP_COLOR], uniform={MAP_ROUGHNESS: LEAVINGS_ROUGH}))
     return out
+
+
+def _kind_r(dish, ctx):
+    return pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0]
+
+
+def morsel_inside(dish):
+    return _mats(dish)["cut"]
+
+
+def morsel(dish, ctx, name):
+    """A chopstick-torn piece of the pancake (pf.morsel_piece): crisp-edged, a scallion length and a squid ring
+    pressed in, on z 0 in its own frame."""
+    mats = _mats(dish)
+    r = _kind_r(dish, ctx)
+    thick = (pf.stage_top(dish, dish.stages[0]) - _plated_well_top(dish)) * THICK
+    body, top_at = pf.slab(name + "Body", r, thick, rings=7, wobble=0.18, bump=LUMPS, bump_freq=26.0, seed=4.0,
+                           z0=0.0, dome=0.08)
+    pf.mask(body, lambda co: max(0.0, (math.hypot(co.x, co.y) / r - 0.75) / 0.25))
+    pf.materials_of(body, [mats["crust"], mats["cut"]])
+    rnd = kit.rng(dish, "morsel")
+    parts = [body, _scallion(name + "S", 0.0, r * 0.15, 0.4, top_at(0.0, r * 0.15) - 0.0012, r * 1.3, rnd,
+                             mats["scallion"]),
+             _squid(name + "Q", -r * 0.3, -r * 0.25, top_at(-r * 0.3, -r * 0.25), rnd, mats["squid"])]
+    return pf.finish(parts, name)
+
+
+def _plated_well_top(dish):
+    """The well top the dish's food stands on (the WellStep's top in the dump)."""
+    step = dish.piece("WellStep")
+    return step["cf"]["pos"][1] + step["size"][0] / 2

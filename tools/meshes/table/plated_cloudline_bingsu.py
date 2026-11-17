@@ -170,3 +170,25 @@ def build(ctx):
         out.append(ctx.tag(dish, ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: ICE_ROUGH}))
     return out
+
+
+def morsel_inside(dish):
+    return _mats(dish)["ice"]
+
+
+def morsel(dish, ctx, name):
+    """A spoonful of the shaved ice (pf.morsel_piece): a feathery lump, powder-dusted on top, an injeolmi cube on
+    it, on z 0 in its own frame."""
+    mats = _mats(dish)
+    r = pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0]
+    lump = kit.mound(name + "Ice", r, r * 1.1, seed=5.5, bumps=0.18, segments=48)
+    for v in lump.data.vertices:
+        if v.co.z > 0:
+            v.co.z += 0.003 * pf.n3(v.co.x * 90, v.co.y * 90, v.co.z * 90)
+    pf.mask(lump, lambda co: min(1.0, max(0.0, co.z / (r * 1.1) - 0.3) / 0.4))
+    lump.data.materials.append(mats["ice"])
+    cube = kit.piece(name + "Cube", (CUBE * 0.8, CUBE * 0.8, CUBE * 0.7), CUBE * 0.2)
+    geometry.apply_modifiers(cube)
+    pf.place(cube, r * 0.15, 0.0, r * 1.0, turn=0.5, tilt=(0.3, 0.2))
+    cube.data.materials.append(mats["cake"])
+    return pf.finish([lump, cube], name)

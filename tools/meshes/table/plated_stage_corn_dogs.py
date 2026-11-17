@@ -192,3 +192,26 @@ def build(ctx):
         out.append(ctx.tag(rest, ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: LEAVINGS_ROUGH}))
     return out
+
+
+def morsel_inside(dish):
+    return pf.food_material("CornDogCheese", pf.ACCENT["Mozzarella"], 0.35, sss=0.2)
+
+
+def morsel(dish, ctx, name):
+    """A cut length of corn dog (pf.morsel_piece): the panko crust round, mozzarella at both cut ends, a ketchup and
+    mustard zigzag over it, lying on z 0 in its own frame."""
+    mats = _mats(dish)
+    r = pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0]
+    length = 2 * r
+    body = pf.capsule(name + "Body", length, r, rings=16, segs=26, lump=LUMP, lump_freq=LUMP_FREQ, seed=1.3,
+                      taper=0.0)
+    for v in body.data.vertices:
+        # square off both domed ends into cut faces of cheese
+        v.co.x = min(max(v.co.x, r * 0.25), length - r * 0.25)
+    pf.mask(body, lambda co: 1.0 if (co.x <= r * 0.26 or co.x >= length - r * 0.26) else 0.0)
+    body.data.materials.append(mats["crust"])
+    parts = [body, _zigzag(name + "K", r * 0.3, length - r * 0.6, r, 0.4, mats["ketchup"])]
+    for p in parts:
+        pf.place(p, -length / 2, 0.0, r)
+    return pf.finish(parts, name)

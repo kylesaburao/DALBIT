@@ -178,3 +178,26 @@ def build(ctx):
         out.append(ctx.tag(_dish(ctx, s, well, mats), ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: SHELL_ROUGH}))
     return out
+
+
+def morsel_inside(dish):
+    return _mats(dish)["cake"]
+
+
+def morsel(dish, ctx, name):
+    """A spoonful of the dome (pf.morsel_piece): a block of cake with a shard of the shell on it, a dab of ice cream
+    and a caramel glaze, on z 0 in its own frame."""
+    mats = _mats(dish)
+    r = pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0]
+    cake, _ = pf.slab(name + "Cake", r, r * 0.45, rings=6, wobble=0.15, bump=0.002, seed=3.0, z0=0.0, edge_pow=10)
+    cake.data.materials.append(mats["cake"])
+    shard = _shell(name + "Shard", r * 1.2, WALL, 0.55, 0.12, 0.0, 2.0)
+    pf.place(shard, tilt=(1.45, 0.0), turn=0.4, scale=0.75)
+    lo = [min(v.co[i] for v in shard.data.vertices) for i in range(3)]
+    hi = [max(v.co[i] for v in shard.data.vertices) for i in range(3)]
+    pf.place(shard, r * 0.1 - (lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, r * 0.4 - lo[2])
+    shard.data.materials.append(mats["choc"])
+    ice = kit.mound(name + "Ice", r * 0.45, r * 0.3, seed=1.0, bumps=0.15, segments=32)
+    pf.place(ice, -r * 0.35, r * 0.2, r * 0.5)
+    ice.data.materials.append(mats["ice"])
+    return pf.finish([cake, shard, ice], name)
