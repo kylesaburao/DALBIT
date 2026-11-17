@@ -92,9 +92,13 @@ end
 
 local stepping: RBXScriptConnection? = nil
 local startedAt = os.clock()
+local reduceMotion = player:GetAttribute(Kit.Motion.ReduceMotion) == true
+player:GetAttributeChangedSignal(Kit.Motion.ReduceMotion):Connect(function()
+	reduceMotion = player:GetAttribute(Kit.Motion.ReduceMotion) == true
+end)
+
 local function step()
-	local reduce = player:GetAttribute(Kit.Motion.ReduceMotion) == true
-	local yaw = if reduce then card.Yaw else MenuCardLayout.turn(os.clock() - startedAt, turnView)
+	local yaw = OrderRowRules.viewYaw(reduceMotion, card.Yaw, MenuCardLayout.turn(os.clock() - startedAt, turnView))
 	local now = workspace:GetServerTimeNow()
 	for _, tablet in tablets do
 		if tablet.view ~= nil then

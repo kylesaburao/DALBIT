@@ -142,11 +142,7 @@ function FoodOrderRowModule.new(m: any, world: any, st: State): FoodOrderRow
 		if tray == nil then
 			return nil
 		elseif tablet == nil or tablet == false then
-			warnOnce(
-				"route " .. ticket.id,
-				"FoodOrderRow: ticket " .. ticket.id .. "'s table has no tablet; the fallback length"
-			)
-			return cfg.CarryFallback
+			return cfg.CarryFallback -- no row shows it; warnNoTablet warns where a tablet is expected
 		end
 		local legs = legsOf(ticket, tray:GetPivot().Position, tablet:GetPivot().Position)
 		local seconds = OrderRowFeed.carrySeconds(legs, cfg)

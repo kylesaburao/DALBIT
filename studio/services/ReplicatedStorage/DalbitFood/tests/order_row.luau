@@ -297,6 +297,11 @@ test("fillHalves clamps a fraction outside 0 to 1", function()
 	near(Rules.fillHalves(2).left, 180, "above")
 end)
 
+test("viewYaw holds the rest yaw while reduce motion is on and turns otherwise", function()
+	near(Rules.viewYaw(true, 35, 200), 35, "held")
+	near(Rules.viewYaw(false, 35, 200), 200, "turning")
+end)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
