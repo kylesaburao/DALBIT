@@ -8,8 +8,8 @@ the user opens one (DIRECTOR.md "Who does what"). Each area's pause record (top 
 its branches, shas, held work and its first resume action; start new builders from those files.
 
 **MOONLIGHT:** saved by the user after npc-clock's E landed (brief 61 item 244). Since that save, main synced only
-runtime fixes that passed their Play checks (quality's fix-dead, kit-core, fix-settings, fix-booth; q70-batch, ten more
-Play-passed fixes, was still in land.sh pid 17476 at the stop; check `git log origin/main` for it). Nothing else was written. At resume, MOONLIGHT needs a save only if the user wants
+runtime fixes that passed their Play checks (quality's fix-dead, kit-core, fix-settings, fix-booth, and q70-batch: ten more
+Play-passed fixes, landed at close-up, main 33983bd86). Nothing else was written. At resume, MOONLIGHT needs a save only if the user wants
 those synced fixes saved (no MOONLIGHT turn ran). Rojo serves and the auto-pull are stopped (`places.sh stop`).
 
 **Test places at the stop** (each holds unsaved test state; rebuild the Building before a Play that reads build output):
@@ -25,7 +25,7 @@ TestPlace 3464c6a55 (npc-clock desk fix) · TestPlace2 361bbd95b (sky-car caveat
   TestPlace2 move, car template rebuild, one Play covering caveats 1+3, brief 75 and brief 80, land. Kit cleanup:
   C0d ready (`sky-car-70-train`), C10/C6c/shops/arch/values2 to re-prove and land as one batch; C7 waits for rust's
   Production guard; final empty-diff MOONLIGHT rebuild.
-- **quality** (TestPlace3): confirm q70-batch landed (else rerun land.sh). Next Play: q70-douse (server-laid stew pot)
+- **quality** (TestPlace3): q70-batch landed (33983bd86). Next Play (add an F6-06 check): q70-douse (server-laid stew pot)
   and q70-moon; then q70-pk (PlayKit tools); brief 74 Dip/Blow on q74-acts after food's skeleton. Held for a MOONLIGHT
   turn: q70-ledge, q70-dupes (street sound names), q70-buildperf (club/stadium rig gating).
 - **food** (TestPlace4): gate on `food-play` 8402a5c75, move TestPlace4, recheck Play (Reduce Motion, detour 1.6),
