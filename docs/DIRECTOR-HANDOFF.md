@@ -19,6 +19,8 @@ Housekeeping done (worktrees 393 to 172, branches 1519 to 441); it removed the t
 at main (rule in rojo.md, 4278e45b6). The **interviewer** peer session interviews the user on new requests and
 messages briefs (DIRECTOR.md "Who does what"). Brief 71 (order-progress row) went to new builder **food** on
 TestPlace4 (34876, served and connected). Rust scope: brief 70 item 7.
+Briefs 72 (table meshes) and 73 (grill capacity; bug first) from the interviewer: 73 to food, 72 to new builder
+**meshes** on TestPlace5 (34877, served and connected). Mesh exception in rules.md and DECISIONS Q2 (8e6f6b1fa).
 
 ## Close-up, session dir3 (2026-11-14; the user: "Shutdown session now")
 
