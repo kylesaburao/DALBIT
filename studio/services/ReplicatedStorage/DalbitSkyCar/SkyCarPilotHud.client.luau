@@ -5,14 +5,16 @@
 -- Script (RunContext Client by its meta file) at ReplicatedStorage.DalbitSkyCar.SkyCarPilotHud.
 --   Who sees what: the pilot (SkyCarPilotState.readout.piloting) sees the pilot screen; a passenger of a player car (the
 --   local character sits in a sky car seat of a car with the Owner attribute, SkyCarSeatWatch) sees the passenger screen,
---   its readouts sampled from the car each frame (Root's speed, SkyCarProbe's height, SkyCarPassenger.readout) and the
+--   its readouts sampled from the car each frame (Root's speed and altitude over the street, SkyCarProbe's clearance, SkyCarPassenger.readout) and the
 --   pilot's DisplayName from the car's Piloted attribute (the owner's while nobody pilots); anyone else sees nothing. The
 --   scheduled ride's passengers keep SkyCarHud's panel.
 --   Desktop and tablet-class: one Slot Pane in the lift HUD's slot (SkyCarPilotHudLayout.place, under the chat's box by
---   SkyCarChatBox), the pilot's with the state word, SPEED, HEIGHT and the LOCK and EXIT pair (key caps L and SPACE, B on a
---   gamepad, none for UP, DOWN or BOOST, item 54), the passenger's with the pilot's name, SPEED and HEIGHT only.
---   Touch phone (HudViewport.touch): the readout as a SkyCarReadoutPill top left (the state word, SPEED, HEIGHT; a
---   passenger has no state word), LOCK and EXIT top right as Panel Buttons in cells of Kit.SkyCar.Screen.PairWidth (joined
+--   SkyCarChatBox), the pilot's with the state word, SPEED, HEIGHT (the altitude over the street; the
+--   clearance line, for example 4 M BELOW, in its row while a surface lies below within Screen.ClearanceReach) and the LOCK and EXIT pair (key caps L and SPACE, B on a
+--   gamepad, none for UP, DOWN or BOOST, item 54), the passenger's with the pilot's name, SPEED and HEIGHT (and its clearance line)
+--   only.
+--   Touch phone (HudViewport.touch): the readout as a SkyCarReadoutPill top left (the state word, SPEED, HEIGHT and, after HEIGHT's
+--   value while a surface lies below, the clearance line; a passenger has no state word), LOCK and EXIT top right as Panel Buttons in cells of Kit.SkyCar.Screen.PairWidth (joined
 --   to the column on a small phone), and the column of UP, DOWN and BOOST left of the right menu column (SkyCarPilotHudLayout.touch);
 --   a column button is held while a touch is down on it (SkyCarPilotState.press) and shows Lit while the readout says it is
 --   held. Roblox's jump button is hidden for the pilot by the seat's NoJump (SkyCarClient), which hides RUN with it.
@@ -56,7 +58,6 @@ local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local SkyCarChatBox = require("./SkyCarChatBox")
 local SkyCarFlightNames = require("./SkyCarFlightNames")
-local SkyCarFlight = require("./SkyCarFlight")
 local SkyCarProbe = require("./SkyCarProbe")
 local SkyCarHudLayout = require("./SkyCarHudLayout")
 local SkyCarInputKind = require("./SkyCarInputKind")
@@ -76,6 +77,9 @@ local SCREEN = Kit.SkyCar.Screen
 local WORDS = SCREEN.Words
 local FLIGHT = Kit.SkyCar.Flight
 local MPS = SCREEN.MetersPerStud
+local REACH = SCREEN.ClearanceReach
+local STREET = SkyCarFlightNames.Attr.Street
+local MODULE = "SkyCarPilotHud: "
 local SPEC = SkyCarPilotHudLayout.spec(D, Kit.Lifts.Hud, SCREEN)
 local Input, Look = SkyCarPilotHudView.Input, SkyCarPilotHudView.Look
 local Tier, Role, BState = HudNames.Tier, HudNames.Role, HudNames.ButtonState
@@ -155,6 +159,8 @@ local TEXTS: SkyCarPilotHudLayout.Texts = {
 		string.format(WORDS.SpeedFormat, widest(SCREEN.Digits.Speed)),
 		string.format(WORDS.HeightFormat, widest(SCREEN.Digits.Height)),
 	},
+	-- the clearance line's widest words: a hit at the reach
+	notes = { SkyCarPilotHudView.clearance(REACH, WORDS, MPS, REACH) },
 }
 local SIZES = {
 	[Mode.Pilot] = SkyCarPilotHudLayout.size("Pilot", TEXTS, measure, PX, SPEC),
@@ -172,7 +178,7 @@ local TOAST_W = math.max(measure(WORDS.TooHigh, PX.action), measure(WORDS.TurnBa
 local mode = scope:Value(Mode.None)
 local input: Fusion.Value<SkyCarPilotHudView.Input> =
 	scope:Value(SkyCarInputKind.of(UserInputService:GetLastInputType()))
-local readout = scope:Value(SkyCarPassenger.readout(0, 0, FLIGHT)) -- the readout the screens show
+local readout = scope:Value(SkyCarPassenger.readout(0, FLIGHT.HeightProbe, nil, 0, FLIGHT)) -- the readout the screens show
 local pilotName = scope:Value("")
 local tooHigh = scope:Value(false)
 local touchNow = HudViewport.touch(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
@@ -184,6 +190,8 @@ local function readoutNow(): SkyCarPilotHudView.Readout
 	return {
 		speed = r.speed,
 		height = r.height,
+		altitude = r.altitude,
+		clearance = r.clearance,
 		limit = r.limit,
 		low = r.low,
 		stopped = r.stopped,
@@ -196,7 +204,13 @@ end
 
 local function sameReadout(a: SkyCarPilotHudView.Readout, b: SkyCarPilotHudView.Readout): boolean
 	return math.floor(a.speed * MPS + 0.5) == math.floor(b.speed * MPS + 0.5)
-		and math.floor(a.height * MPS + 0.5) == math.floor(b.height * MPS + 0.5)
+		and math.floor(a.altitude * MPS + 0.5) == math.floor(b.altitude * MPS + 0.5)
+		and SkyCarPilotHudView.clearance(a.clearance, WORDS, MPS, REACH) == SkyCarPilotHudView.clearance(
+			b.clearance,
+			WORDS,
+			MPS,
+			REACH
+		)
 		and a.limit == b.limit
 		and a.low == b.low
 		and a.stopped == b.stopped
@@ -221,7 +235,10 @@ local speedWords = scope:Computed(function(use): string
 	return SkyCarPilotHudView.speed(use(readout).speed, WORDS, MPS)
 end)
 local heightWords = scope:Computed(function(use): string
-	return SkyCarPilotHudView.height(use(readout).height, WORDS, MPS)
+	return SkyCarPilotHudView.height(use(readout).altitude, WORDS, MPS)
+end)
+local clearanceWords = scope:Computed(function(use): string
+	return SkyCarPilotHudView.clearance(use(readout).clearance, WORDS, MPS, REACH)
 end)
 local controls = scope:Computed(function(use): SkyCarPilotHudView.Controls
 	local kind = use(input)
@@ -363,6 +380,7 @@ local function panel(kind: SkyCarPilotHudLayout.Mode, at: Fusion.Value<UDim2>, b
 		state = stateWord,
 		speed = speedWords,
 		height = heightWords,
+		clearance = clearanceWords,
 		pilot = pilotName,
 		labels = { speed = WORDS.Speed, height = WORDS.Height },
 		lock = lockControl,
@@ -413,13 +431,14 @@ end)
 
 -- ---------------------------------------------------------------- the touch controls
 
--- the readout pill: a pilot's with the state word, a passenger's with SPEED and HEIGHT only (SkyCarReadoutPill)
+-- the readout pill: a pilot's with the state word, a passenger's with SPEED, HEIGHT and the clearance line only (SkyCarReadoutPill)
 local function readoutPill(kind: string): Frame
 	local pill = SkyCarReadoutPill.Pill(scope, {
 		state = if kind == Mode.Pilot then stateWord else nil,
 		stateWidth = STATE_W,
 		speed = speedWords,
 		height = heightWords,
+		clearance = clearanceWords,
 		labels = { speed = WORDS.Speed, height = WORDS.Height },
 	})
 	local scaled: { Instance } = { scope:New("UIScale")({ Scale = partScale }) :: UIScale }
@@ -666,6 +685,7 @@ local function renamePilot(car: Model)
 end
 
 local sampled = "" -- the words last sampled
+local warnedStreet = false -- the missing street height is warned once
 local function sample(car: Model)
 	local root = car.PrimaryPart
 	if root == nil then
@@ -673,17 +693,28 @@ local function sample(car: Model)
 	end
 	local character = player.Character
 	ground.FilterDescendantsInstances = if character ~= nil then { car, character } else { car }
-	local height = SkyCarProbe.height(ground, root, FLIGHT)
+	local clearance = SkyCarProbe.clearance(ground, root, FLIGHT)
+	-- the street's height is on the cars' folder; the world's zero plane while it is not
+	local folder = car.Parent
+	local street = if folder ~= nil then folder:GetAttribute(STREET) else nil
+	local streetY = if type(street) == "number" then street else nil
+	if streetY == nil and not warnedStreet then
+		warnedStreet = true
+		warn(MODULE .. "no " .. STREET .. " on the cars' folder; HEIGHT reads over the world's zero plane")
+	end
+	local altitude = SkyCarPilotHudView.altitude(root.Position.Y, streetY)
 	local speed = root.AssemblyLinearVelocity.Magnitude
-	local low, stopped = SkyCarFlight.classify(speed, height, false, FLIGHT)
+	local height = if clearance ~= nil then clearance else SkyCarProbe.missHeight(root.Position.Y, streetY, FLIGHT)
+	local reading = SkyCarPassenger.readout(speed, height, clearance, altitude, FLIGHT)
 	-- nothing is made unless a shown whole metre or a flag changed
 	local key = SkyCarPilotHudView.speed(speed, WORDS, MPS)
-		.. SkyCarPilotHudView.height(height, WORDS, MPS)
-		.. tostring(low)
-		.. tostring(stopped)
+		.. SkyCarPilotHudView.height(altitude, WORDS, MPS)
+		.. SkyCarPilotHudView.clearance(clearance, WORDS, MPS, REACH)
+		.. tostring(reading.low)
+		.. tostring(reading.stopped)
 	if key ~= sampled then
 		sampled = key
-		show(SkyCarPassenger.readout(speed, height, FLIGHT))
+		show(reading)
 	end
 end
 

@@ -9,12 +9,14 @@
 --   - the pilot rules' glue (sky-car-69-rules): sets the lock and exit actions (wire), the locked flag (setLocked), and
 --     follows onFlew and onTouchdown for the MOON goals.
 -- Pure Luau, no Roblox API.
---   SkyCarPilotState.readout: Readout   piloting, speed (studs/s), height (studs to the surface below, item 46), limit
+--   SkyCarPilotState.readout: Readout   piloting, speed (studs/s), height (studs to the surface below, item 46, the flags' own),
+--                                       altitude (Root over the street, the HUD's HEIGHT), clearance (studs to the
+--                                       surface below, nil on a miss: the HUD's clearance line), limit
 --                                       (TURN BACK, item 28), low (EXIT allowed, item 18), stopped (item 13), locked
 --                                       (item 13's LOCK), up, down and boost (the pilot's UP, DOWN and BOOST held, by
 --                                       key, trigger or touch button: the HUD's state word); read only
---   SkyCarPilotState.onChanged(fn) -> () -> ()   fn() when piloting, a flag, or the whole studs of speed or height
---                                       change; returns its disconnect
+--   SkyCarPilotState.onChanged(fn) -> () -> ()   fn() when piloting, a flag, or the whole studs of speed, height, altitude
+--                                       or clearance change; returns its disconnect
 --   SkyCarPilotState.press(button, down)   a touch button (SkyCarFlightNames.Button) held or let go
 --   SkyCarPilotState.held(button) -> boolean   a touch button held (SkyCarPilot reads it with the keys)
 --   SkyCarPilotState.lock()             the pilot's LOCK (L, or the HUD): the wired lock action
@@ -38,6 +40,8 @@ export type Readout = {
 	piloting: boolean,
 	speed: number,
 	height: number,
+	altitude: number,
+	clearance: number?,
 	limit: boolean,
 	low: boolean,
 	stopped: boolean,
@@ -49,7 +53,15 @@ export type Readout = {
 -- the pilot's held climb and boost inputs (SkyCarFlight.Input's)
 export type Held = { up: boolean, down: boolean, boost: boolean }
 export type Actions = { lock: () -> (), exit: () -> () }
-export type Fields = { speed: number, height: number, limit: boolean, low: boolean, stopped: boolean }
+export type Fields = {
+	speed: number,
+	height: number,
+	altitude: number,
+	clearance: number?,
+	limit: boolean,
+	low: boolean,
+	stopped: boolean,
+}
 
 local MODULE = "SkyCarPilotState: "
 
@@ -57,6 +69,8 @@ local readout: Readout = {
 	piloting = false,
 	speed = 0,
 	height = 0,
+	altitude = 0,
+	clearance = nil,
 	limit = false,
 	low = false,
 	stopped = true,
@@ -152,10 +166,14 @@ local function set(piloting: boolean, f: Fields?, held: Held?)
 		was = was
 			or math.floor(r.speed) ~= math.floor(f.speed)
 			or math.floor(r.height) ~= math.floor(f.height)
+			or math.floor(r.altitude) ~= math.floor(f.altitude)
+			or (r.clearance == nil) ~= (f.clearance == nil)
+			or (r.clearance ~= nil and f.clearance ~= nil and math.floor(r.clearance) ~= math.floor(f.clearance))
 			or r.limit ~= f.limit
 			or r.low ~= f.low
 			or r.stopped ~= f.stopped
 		r.speed, r.height, r.limit, r.low, r.stopped = f.speed, f.height, f.limit, f.low, f.stopped
+		r.altitude, r.clearance = f.altitude, f.clearance
 	end
 	if held ~= nil then
 		was = was or r.up ~= held.up or r.down ~= held.down or r.boost ~= held.boost

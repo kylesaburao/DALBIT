@@ -1,10 +1,11 @@
 --!strict
--- A sky car's height over the surface below (brief 69 item 46), one probe for the pilot's flight (SkyCarPilot) and every
--- client's look of a piloted car (SkyCarMotion), so both read the same ground: a ray straight down from
+-- A sky car's clearance over the surface below (brief 69 item 46, brief 80), one probe for the pilot's flight (SkyCarPilot),
+-- the pilot HUD's clearance line and every client's look of a piloted car (SkyCarMotion), so all read the same ground: a ray straight down from
 -- Kit.SkyCar.Flight.ProbeLift over Root (the leg soles' ground, so a resting car finds its surface) to HeightProbe below
 -- Root, meeting only collidable parts (no cloud, zone volume or street decor reads as ground) and none of the params'
--- excluded instances (the caller's: the car and the characters aboard). Nothing within it reads HeightProbe, so on a
--- client where the ground below has not streamed in the car reads as high up.
+-- excluded instances (the caller's: the car and the characters aboard). Nothing within it is a miss: height reads
+-- HeightProbe, so on a client where the ground below has not streamed in the car reads as high up, and clearance is nil.
+-- The HUD's HEIGHT does not read this ray (it is the altitude over the street, SkyCarPilotHudView.altitude).
 -- People never hold the car off (item 73): every cast looks past characters, players' and NPCs' alike (a Model holding
 -- a Humanoid, the hit part's nearest Model or the one above it). A cast that meets one adds that Model to the params'
 -- exclusions (RaycastParams:AddToFilter) and runs again, past at most Flight.ProbePeople a cast; the Model stays
@@ -15,6 +16,10 @@
 --                                              instances (FilterDescendantsInstances)
 --   SkyCarProbe.height(params, root, cfg) -> number   studs from Root down to the surface below, at most
 --                                              cfg.HeightProbe (Config: Kit.SkyCar.Flight's three probe values)
+--   SkyCarProbe.clearance(params, root, cfg) -> number?   the same distance, nil on a miss (height is this or HeightProbe)
+--   SkyCarProbe.missHeight(rootY, street, cfg) -> number   the height the flags read on a miss: Root's height over the
+--                                              street (street nil: unknown) between 0 and HeightProbe, HeightProbe with
+--                                              no street; pure
 --   SkyCarProbe.under(params, root, offset, cfg) -> (number, number)   the same ray from the point offset (in Root's
 --                                              frame; a leg pad's centre, item 68): the world height of the surface
 --                                              below and its normal's up component, or (-math.huge, 0) with none
@@ -140,9 +145,21 @@ local function cast(params: RaycastParams, at: Vector3, cfg: Config): RaycastRes
 	return SkyCarProbe.ray(params, from, dir, cfg.ProbePeople)
 end
 
-function SkyCarProbe.height(params: RaycastParams, root: BasePart, cfg: Config): number
+function SkyCarProbe.clearance(params: RaycastParams, root: BasePart, cfg: Config): number?
 	local hit = cast(params, root.Position, cfg)
-	return if hit ~= nil then math.max(0, root.Position.Y - hit.Position.Y) else cfg.HeightProbe
+	return if hit ~= nil then math.max(0, root.Position.Y - hit.Position.Y) else nil
+end
+
+function SkyCarProbe.missHeight(rootY: number, street: number?, cfg: Config): number
+	if street == nil then
+		return cfg.HeightProbe
+	end
+	return math.min(cfg.HeightProbe, math.max(0, rootY - street))
+end
+
+function SkyCarProbe.height(params: RaycastParams, root: BasePart, cfg: Config): number
+	local clearance = SkyCarProbe.clearance(params, root, cfg)
+	return if clearance ~= nil then clearance else cfg.HeightProbe
 end
 
 function SkyCarProbe.footprint(
