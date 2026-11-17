@@ -1,6 +1,7 @@
 -- Offline tests for the client runner's pure parts, over stand-in tracks: NpcAnimSlotRun (the hold rule on both clocks,
--- a listener's late start, the song's track, placing once loaded and again until it lands, a late one-shot, a republished loop, the Shot slot's
--- one-shots going on and queueing, stops at the record's fade, the speed on the song's speed, the beat lock taking it
+-- a listener's late start, the song's track, placing once loaded and again until it moves at its place, a late
+-- one-shot, a republished loop, the Shot slot's one-shots going on and queueing, stops at the record's fade, the
+-- speed on the song's speed, the beat lock taking it
 -- and a clock's jump or a seek placing again), NpcAnimLock (a looped dance steered on the heard beat, what it leaves
 -- to the caller, a deck's speed: the tempoed beat made once and the lag in real seconds),
 -- NpcAnimBase (idle, walk, run and sit, none while acting, the Walk slot's loop, the rate's tolerance, a rig with no
@@ -186,8 +187,10 @@ test("a Music record is placed again when the song heard comes back to its track
 	t.Length = 100
 	NpcAnimSlotRun.step(run, now(STAMP, 101, "B"))
 	near(t.TimePosition, 1, "placed")
+	t.TimePosition = 1.5 -- the track moved on
+	NpcAnimSlotRun.step(run, now(STAMP, 101.5, "B", 1, 0.5)) -- read at its place, moved: landed
 	NpcAnimSlotRun.step(run, now(STAMP, 5, "C"))
-	near(t.TimePosition, 1, "another song: left alone")
+	near(t.TimePosition, 1.5, "another song: left alone")
 	NpcAnimSlotRun.step(run, now(STAMP, 110, "B"))
 	near(t.TimePosition, 10, "back on its song: placed again")
 end)
@@ -274,12 +277,13 @@ test(
 		NpcAnimSlotRun.step(run, now(11, nil, nil, nil, 1 / 60))
 		local t = tracks[7]
 		near(t.TimePosition, 1, "placed")
-		NpcAnimSlotRun.step(run, now(11)) -- read at its place: landed
+		t.TimePosition = 1 + 1 / 60 -- the track moved on a frame
+		NpcAnimSlotRun.step(run, now(11 + 1 / 60, nil, nil, nil, 1 / 60)) -- read at its place, moved: landed
 		t.TimePosition = 99
-		NpcAnimSlotRun.step(run, now(11 + 1 / 60, nil, nil, nil, 1 / 60))
+		NpcAnimSlotRun.step(run, now(11 + 2 / 60, nil, nil, nil, 1 / 60))
 		eq(t.TimePosition, 99, "a steady frame: not placed again")
-		NpcAnimSlotRun.step(run, now(11.2 + 2 / 60, nil, nil, nil, 1 / 60))
-		near(t.TimePosition, 1.2 + 2 / 60, "0.2 s ahead in one frame: placed again")
+		NpcAnimSlotRun.step(run, now(11.2 + 3 / 60, nil, nil, nil, 1 / 60))
+		near(t.TimePosition, 1.2 + 3 / 60, "0.2 s ahead in one frame: placed again")
 	end
 )
 
@@ -289,9 +293,10 @@ test("a seek in a playing song places a Music record again; a paused song does n
 	NpcAnimSlotRun.step(run, now(STAMP, 101, "A", 2, 0.5))
 	local t = tracks[7]
 	near(t.TimePosition, 1, "placed")
-	NpcAnimSlotRun.step(run, now(STAMP, 101, "A", 2)) -- read at its place: landed
+	t.TimePosition = 2 -- the track moved on 0.5 s at speed 2
+	NpcAnimSlotRun.step(run, now(STAMP, 102, "A", 2, 0.5)) -- read at its place, moved: landed
 	t.TimePosition = 99
-	NpcAnimSlotRun.step(run, now(STAMP, 102, "A", 2, 0.5))
+	NpcAnimSlotRun.step(run, now(STAMP, 103, "A", 2, 0.5))
 	eq(t.TimePosition, 99, "1 song second in 0.5 s at speed 2: steady")
 	NpcAnimSlotRun.step(run, now(STAMP, 150, "A", 2, 0.5))
 	near(t.TimePosition, 50, "a seek: placed again")
@@ -375,6 +380,39 @@ test("a looped track's place is read round the loop; a paused song lands the pla
 	NpcAnimSlotRun.step(paused, frame)
 	eq(p.TimePosition, 2.5, "paused: landed as it is")
 end)
+
+test(
+	"a track that echoes the write before it starts, then starts from 0, is placed until it moves at its place",
+	function()
+		local FRAME, RATE, ECHOES, FRAMES = 1 / 60, 2, 3, 30
+		local run, tracks = slot(false, nil, LENGTH, 0.1) -- Length known at once: a cached asset streaming back in
+		local r = rec({ clock = MUSIC, start = 100, rate = RATE })
+		NpcAnimSlotRun.set(run, r)
+		local song = 101
+		NpcAnimSlotRun.step(run, now(STAMP, song, "A", 1, FRAME))
+		local t = tracks[7]
+		local pending = ECHOES -- engine frames before the track starts: a write reads back, the track does not move
+		for _ = 1, FRAMES do
+			if pending > 0 then
+				pending -= 1
+				if pending == 0 then
+					t.TimePosition = 0 -- the track starts from 0, dropping the echoed write
+				end
+			else
+				t.TimePosition = (t.TimePosition + FRAME * t.Speed) % t.Length
+			end
+			song += FRAME
+			NpcAnimSlotRun.step(run, now(STAMP, song, "A", 1, FRAME))
+		end
+		local place = NpcAnimPlace.at(r, song, LENGTH)
+		local off = math.abs(t.TimePosition - place)
+		off = math.min(off, LENGTH - off)
+		if off > FRAME * RATE then
+			error(string.format("%d frames in: %.3f s off its place", FRAMES, off))
+		end
+		eq(run.landed, true, "landed once it moved at its place")
+	end
+)
 
 test("a stop drops a record still waiting", function()
 	local run, tracks = slot(false)
