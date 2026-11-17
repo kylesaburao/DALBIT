@@ -34,6 +34,8 @@
 
 local OrderRowRules = {}
 
+export type Phase = "Waiting" | "Cooking" | "Carrying" | "Landed"
+
 OrderRowRules.ATTR = table.freeze({ Row = "OrderRow" })
 OrderRowRules.FIELD = table.freeze({
 	Id = "id",
@@ -45,13 +47,12 @@ OrderRowRules.FIELD = table.freeze({
 	Done = "done",
 })
 OrderRowRules.PHASE = table.freeze({
-	Waiting = "Waiting",
-	Cooking = "Cooking",
-	Carrying = "Carrying",
-	Landed = "Landed",
+	Waiting = "Waiting" :: Phase,
+	Cooking = "Cooking" :: Phase,
+	Carrying = "Carrying" :: Phase,
+	Landed = "Landed" :: Phase,
 })
 
-export type Phase = "Waiting" | "Cooking" | "Carrying" | "Landed"
 export type Entry = {
 	id: string,
 	item: string,

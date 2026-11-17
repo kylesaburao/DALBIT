@@ -11,6 +11,34 @@ local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
 
 -- ---------------------------------------------------------------- Kit, offline
+-- the standard globals Kit.luau reads
+local LIBS = {
+	math = math,
+	string = string,
+	table = table,
+	type = type,
+	typeof = typeof,
+	pairs = pairs,
+	ipairs = ipairs,
+	next = next,
+	pcall = pcall,
+	error = error,
+	assert = assert,
+	tostring = tostring,
+	tonumber = tonumber,
+	select = select,
+	setmetatable = setmetatable,
+	getmetatable = getmetatable,
+	rawget = rawget,
+	rawset = rawset,
+	unpack = table.unpack,
+	print = print,
+	warn = warn,
+	os = os,
+	utf8 = utf8,
+	bit32 = bit32,
+	buffer = buffer,
+}
 local function enumProxy(path)
 	return setmetatable({ Name = path }, {
 		__index = function(t, k)
@@ -48,7 +76,7 @@ local function load(src, name)
 		},
 		Enum = enumProxy("Enum"),
 		Vector3 = { new = vector },
-	}, { __index = _G })
+	}, { __index = LIBS })
 	local f = assert(loadstring(src, name))
 	setfenv(f, env)
 	return f()
