@@ -29,7 +29,8 @@
 --   OrderRowRules.gone(icon, now, cfg) -> boolean        a landed icon past its fade
 --   OrderRowRules.fillHalves(f) -> Halves                the two half rings' gradient rotations for a ring filling
 --                                                        clockwise from twelve o'clock
--- Only encode and decode are implemented here; the rest error "not yet" until their own task.
+--   row merges by item (Q5): the icon's ring is the oldest open ticket's; landed tickets beside open ones set `flash`;
+--   an item with only landed tickets shows the last to land. fraction is 1 for a plated Cooking icon (done).
 
 local OrderRowRules = {}
 
@@ -244,24 +245,108 @@ function OrderRowRules.decode(raw: string): ({ Entry }?, string?)
 	return entries, if dropped > 0 then dropped .. " bad entries dropped" else nil
 end
 
-function OrderRowRules.row(_entries: { Entry }, _cap: number): Row
-	error("OrderRowRules.row: not yet")
+-- One item's icon from its entries (oldest ticket first): the oldest open (not Landed) entry stands for the ring and
+-- the open entries' counts add up; `flash` is the latest landed entry's start while some are still open. An item with
+-- only landed entries shows the last to land, with their total.
+local function iconOf(item: string, group: { Entry }): Icon
+	local rep: Entry? = nil
+	local lastLanded: Entry? = nil
+	local openCount, landedCount = 0, 0
+	for _, e in group do
+		if e.phase == P.Landed then
+			landedCount += e.count
+			if lastLanded == nil or e.start > lastLanded.start then
+				lastLanded = e
+			end
+		else
+			openCount += e.count
+			rep = rep or e
+		end
+	end
+	if rep ~= nil then
+		return {
+			item = item,
+			count = openCount,
+			phase = rep.phase,
+			start = rep.start,
+			length = rep.length,
+			done = rep.done,
+			flash = if lastLanded ~= nil then lastLanded.start else nil,
+		}
+	end
+	local last = lastLanded :: Entry
+	return {
+		item = item,
+		count = landedCount,
+		phase = last.phase,
+		start = last.start,
+		length = last.length,
+		done = last.done,
+	}
 end
 
-function OrderRowRules.fraction(_icon: Icon, _now: number, _cfg: Config): number
-	error("OrderRowRules.fraction: not yet")
+function OrderRowRules.row(entries: { Entry }, cap: number): Row
+	local order: { string } = {}
+	local groups: { [string]: { Entry } } = {}
+	for _, e in entries do
+		local group = groups[e.item]
+		if group == nil then
+			group = {}
+			groups[e.item] = group
+			table.insert(order, e.item)
+		end
+		table.insert(group :: { Entry }, e)
+	end
+	local limit = math.max(0, cap)
+	local shown: { Icon } = {}
+	for i = 1, math.min(limit, #order) do
+		shown[i] = iconOf(order[i], groups[order[i]])
+	end
+	return { shown = shown, more = #order - #shown }
 end
 
-function OrderRowRules.alpha(_icon: Icon, _now: number, _cfg: Config): number
-	error("OrderRowRules.alpha: not yet")
+local function landedAge(icon: Icon, now: number): number
+	return math.max(0, now - icon.start)
 end
 
-function OrderRowRules.gone(_icon: Icon, _now: number, _cfg: Config): boolean
-	error("OrderRowRules.gone: not yet")
+-- the ring's fill: Waiting empty; a Cooking icon the kitchen has plated, and a Landed one, full; else the share of
+-- the estimate gone, held at cfg.Hold when it overruns (or has no length) until the real event
+function OrderRowRules.fraction(icon: Icon, now: number, cfg: Config): number
+	if icon.phase == P.Waiting then
+		return 0
+	elseif icon.phase == P.Landed or (icon.phase == P.Cooking and icon.done) then
+		return 1
+	elseif icon.length <= 0 then
+		return cfg.Hold
+	end
+	return math.min(cfg.Hold, math.max(0, now - icon.start) / icon.length)
 end
 
-function OrderRowRules.fillHalves(_f: number): Halves
-	error("OrderRowRules.fillHalves: not yet")
+-- 1 until a Landed icon's flash has run, then linear to 0 over cfg.FadeSeconds
+function OrderRowRules.alpha(icon: Icon, now: number, cfg: Config): number
+	if icon.phase ~= P.Landed then
+		return 1
+	end
+	local past = landedAge(icon, now) - cfg.LandedFlash
+	if past <= 0 then
+		return 1
+	elseif cfg.FadeSeconds <= 0 then
+		return 0
+	end
+	return math.max(0, 1 - past / cfg.FadeSeconds)
+end
+
+function OrderRowRules.gone(icon: Icon, now: number, cfg: Config): boolean
+	return icon.phase == P.Landed and landedAge(icon, now) >= cfg.LandedFlash + cfg.FadeSeconds
+end
+
+local FULL, HALF = 360, 180 -- degrees round, and in a half ring
+
+-- A gradient's rotation r shows the points p with p . (cos r, sin r) > 0 (AwayRing's header): the right half fills
+-- clockwise from twelve to six as r runs 180 to 360, then the left half from six up to twelve as r runs 0 to 180.
+function OrderRowRules.fillHalves(f: number): Halves
+	local fill = math.clamp(f, 0, 1)
+	return { right = HALF + FULL * math.min(fill, 0.5), left = FULL * math.max(fill - 0.5, 0) }
 end
 
 return table.freeze(OrderRowRules)
