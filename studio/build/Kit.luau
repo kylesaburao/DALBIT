@@ -493,6 +493,11 @@ do
 	-- a phone: a screen whose short side is this many px or less (the boards' breakpoint, brief 61 item 186.1;
 	-- EdgeSlot.phone): on a phone an open edge panel keeps only its own disc on the rail
 	D.PhoneShortSide = 500
+	-- the phone screen a Play-test's phone view lays the HUD out for (PlayKitView.viewport; the Phone boards' landscape
+	-- phone): width and height in px, touch 1, the parts of the ViewportOverrideAttribute's Vector3
+	D.PhoneViewportWidth = 844
+	D.PhoneViewportHeight = 390
+	D.PhoneViewportTouch = 1
 	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on HudIconShapes.Grid, answer 4), small
 	-- to large, and its line
 	D.IconSmall = 18
