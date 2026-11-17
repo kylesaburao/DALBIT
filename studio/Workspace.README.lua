@@ -7367,9 +7367,11 @@ Hand         Seated, the cursor decides what is hovered and clicked
              chest (HandStand, HandPresence). LEFT-HANDED
              (Kit.Settings) reaches with the left arm. Contract:
              docs/detail-notes/6b/interfaces.md C1 to C8.
-Eating       Put the cursor on your own head or upper body (or the
-             table's near edge) and click to eat or sip (on a phone, tap
-             your character); on another diner it feeds them. Every food takes several bites and empties in steps
+Eating       Take a food or drink tool out and press (a click, a tap or
+             the gamepad's right trigger) anywhere that is not one of
+             your table's spots: a bite, sip or swig (ToolIntent rule 7;
+             the head is no target, brief 37); food held in the hand on
+             another diner feeds them. Every food takes several bites and empties in steps
              (Kit.Food.Eat.Bites: 2, a wrap 3, rice 5; a shared dish gives
              6 portions). A lettuce leaf on your plate with meat on it
              folds into a wrap. Food goes back to the table when you stand;
