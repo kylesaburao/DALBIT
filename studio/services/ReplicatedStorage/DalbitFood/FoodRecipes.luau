@@ -36,8 +36,9 @@
 -- bottle), Pieces (MeatPlate, MushroomPlate);
 -- any other change rebuilds it.
 --   FoodRecipes.register(TableDetail)      defines them
---   FoodRecipes.onSlab(parent, slab) -> Model?   a grill piece's near meat (FoodModels.meat) on its slab, carrying the
---                                          slab's MeatClass; FoodRecipes.follow(model, slab) moves it with the slab
+--   FoodRecipes.onSlab(parent, slab) -> Model?   a grill piece's near meat (FoodModels.meat, its PieceLen share of the
+--                                          cut's length long) on its slab, carrying the slab's MeatClass;
+--                                          FoodRecipes.follow(model, slab) moves it with the slab
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodRecipes. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodRecipes.luau in the project folder.
 local FoodModelKit = require("./FoodModelKit")
@@ -125,7 +126,7 @@ end
 
 -- a slab coloured as the piece's up side
 local function slabOf(m: Instance, name: string, cutKind: string, class: string?, cf: CFrame, piece: Piece?)
-	local p = FoodModels.slab(m, name, cutKind, class, cf)
+	local p = FoodModels.slab(m, name, cutKind, class, cf, if piece ~= nil then piece.len else nil)
 	if piece then
 		local stage, fraction = Grill.stage(piece, 3 - piece.down, piece.downAt, Kit.Food.Grill)
 		local color, material = FoodModels.tone(cutKind, stage, fraction, class)
@@ -153,7 +154,7 @@ function FoodRecipes.onSlab(parent: Instance, slab: BasePart): Model?
 	if cutKind == nil then
 		return nil
 	end
-	local opts = { name = slab.Name, seed = piece.id, class = slab:GetAttribute(A.MeatClass) }
+	local opts = { name = slab.Name, seed = piece.id, class = slab:GetAttribute(A.MeatClass), share = piece.len }
 	local built = FoodModels.meat(parent, 0, 0, 0, 0, cutKind, opts)
 	built.model:SetAttribute(A.MeatClass, built.class)
 	FoodRecipes.follow(built.model, slab)
@@ -483,7 +484,7 @@ local function recipes(TableDetail: any): { [string]: Recipe }
 				return nil
 			end
 			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
-			local opts = { name = "Piece", seed = attrs[A.Seed], class = attrs[A.MeatClass] }
+			local opts = { name = "Piece", seed = attrs[A.Seed], class = attrs[A.MeatClass], share = piece.len }
 			local built = FoodModels.meat(parent, x, y, z, yaw, cutKind, opts)
 			cooked(built, piece)
 			return built.model

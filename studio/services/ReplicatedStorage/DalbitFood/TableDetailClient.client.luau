@@ -30,7 +30,8 @@ local FoodRecipes = require(folder:WaitForChild("FoodRecipes"))
 
 local D, E = Kit.Food.Detail, Kit.Food.Eat
 local A = D.Attr
-local PIECE_ID = require(folder:WaitForChild("Grill")).ATTR.Id
+local GRILL_ATTR = require(folder:WaitForChild("Grill")).ATTR
+local PIECE_ID, PIECE_LENGTH = GRILL_ATTR.Id, GRILL_ATTR.Length
 local live = TableDetail.live
 local player = Players.LocalPlayer
 
@@ -248,12 +249,17 @@ local function addSlab(slab: Instance, key: string)
 	local rec = { slab = slab, key = key }
 	slabs[slab] = rec
 	slabBuild(rec)
+	-- a cut shortens the piece: its meat is built again at its new length
+	rec.length = slab:GetAttributeChangedSignal(PIECE_LENGTH):Connect(function()
+		slabBuild(rec)
+	end)
 end
 
 local function removeSlab(slab: Instance)
 	local rec = slabs[slab]
 	if rec then
 		slabs[slab] = nil
+		rec.length:Disconnect()
 		slabDrop(rec)
 	end
 end

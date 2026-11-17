@@ -122,7 +122,6 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 	local function moveGrill(fromKey: string, toKey: string, toSeat: Inst)
 		local fromRec, toRec = Tables.grillOf(fromKey), Tables.grillOf(toKey)
 		if fromRec and toRec then
-			grill.spotsOf(toKey) -- the new grill's cap: no more pieces than its spots
 			local t = world.now()
 			local ids = {}
 			for _, piece in fromRec.pieces do
