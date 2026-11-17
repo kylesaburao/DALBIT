@@ -61,3 +61,8 @@ Lighting is frozen; this is the user's own change to it inside the park.
   a new playtest agent for item 4's cause captures (sunrise, midday, sunset, night under the oak ceiling and from the
   corridor's end; the hour set by the staff time cue in Play). Nothing written in Edit, no save; it runs after
   npc-clock's E check Play, never at the same time. This session only.
+- **Second MOONLIGHT Play release** (the user, 2026-11-16: "Release it (Recommended)"): the first capture Play's
+  pictures came back blank; its measurements rule out the low sun's direct beam (the sun stands 0.7 degrees up at
+  sunset) and leave the dusk sky light (OutdoorAmbient, EnvironmentDiffuseScale) or the 89 always-on Soffits. One more
+  read-only Play, after npc-clock's E check Play: pin the cause with client-only A/B captures, then tune the park zone
+  and lights live on the client; the captures go to the user before anything is built. No Edit writes, no save.
