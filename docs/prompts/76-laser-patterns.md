@@ -98,3 +98,18 @@ Round 2 (2026-11-16, the user: "Interview me on more laser firing patterns"):
     beat with synced fans, the room chase and call and response; a build speeding up; a drop's bursts, white downbeat
     hits and same-family accent; the strobe lattice at a peak; REDUCE MOTION with no flashes. Captures from the floor
     and from the stands for the user.
+
+## Round 3 (2026-11-16, lasers' questions through the director)
+
+16. **Main sections' beams:** "Every laser, 1 beam each" (Rec). The venue-wide fan moves use every laser at one beam
+    each, within the main sections' beam budget (the one-group rule of about 16 beams gives way to this).
+17. **Downbeat hits and the cap:** "Downbeat hit is exempt" (against the rec). The full-room downbeat hit may light the
+    whole rig at once, under the peak burst's existing whole-rig exemption; the strobe lattice and every other shape
+    stay within the caps (item 12).
+18. **The hall too:** "Yes, everything to 20" (Rec). The one shared flash limit rises to 20 a second for every lamp,
+    the main hall's beat pulse included.
+19. **Signature looks:** "Re-pick from the bigger set" (against the rec). Each track re-picks its signature hero from
+    all shapes, old and new.
+20. **The builder's readings, unopposed:** chopped coloured beams count as flashes under the 20-a-second limit;
+    chopping on every shape outside intro and calm; "same family" is a family table; kaleidoscope is four mirrored
+    quarters round the floor's centre; the brightness rises at every show level; builds speed up per bar.
