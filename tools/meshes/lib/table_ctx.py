@@ -162,9 +162,11 @@ class TableCtx:
             alpha=False, finish=None, own_maps=False):
         """Marks a mesh object for the table pipeline.
 
-        role: ROLE_*. stages: the stage names it shows in (default every stage). model: the nested Model it sits in at
-        run time ("Chopsticks", "Piece3"; None the item's root). part: the runtime part name the game looks it up by
-        (Liquid and the riders such as Foam; default the upload name).
+        role: ROLE_*. stages: the stage names it shows in (default every stage; [] a base built, hashed and exported in
+        the item's axes but shown only through its ctx.copy placements, so it stays the same upload as another
+        item's: a meat plate's pieces, each at its own Piece pivot, are the meat_* meshes). model: the nested Model it
+        sits in at run time ("Chopsticks", "Piece3"; None the item's root). part: the runtime part name the game looks
+        it up by (Liquid and the riders such as Foam; default the upload name).
         Textured roles: maps to bake (default colour), uniform {roughness|metalness: value} for a one-value map (a
         shared swatch), alpha=True to bake the colour map's alpha from the material's Alpha input (an overlay),
         own_maps=True to give it its own texture set named after the mesh instead of a place in the item atlas (a
@@ -173,7 +175,8 @@ class TableCtx:
         the runtime gives the MeshPart that finish's Transparency (a see-through glass body)."""
         assert role in ROLES, role
         st = list(stages) if stages is not None else list(self.stages)
-        assert st and all(s in self.stages for s in st), "%s: stages %r not in %r" % (obj.name, st, self.stages)
+        assert (st or stages is not None) and all(s in self.stages for s in st), "%s: stages %r not in %r" % (
+            obj.name, st, self.stages)
         obj["role"] = role
         obj["stages"] = st
         obj["model"] = model or ""

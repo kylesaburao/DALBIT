@@ -729,3 +729,33 @@ def build(ctx, mesh_prefix, cut_kind, cls, piece, seed, held, bitten):
             for obj, _, _ in row:  # planned for the shared atlas only
                 bpy.data.objects.remove(obj)
     return out
+
+
+def plate(ctx, strip, stone_name):
+    """A raw meat plate (FoodDishes.meatPlate): the stone slab, and the strip item `strip`'s meshes (its module: the
+    same uploads, no sear, as FoodRecipes lays a plate's pieces) shown at each Piece<i> pivot in the stages that still
+    have that piece (the dump's n<k>)."""
+    from lib import frames
+    from lib.table_ctx import MAP_ROUGHNESS
+
+    from . import _stone
+
+    first = ctx.stages[0]
+    slab = [ctx.piece(n, first) for n in ("Slab", "Inset")] + ctx.find("LipLong", first) + ctx.find("LipShort", first)
+    stone = _stone.stone_plate(ctx, stone_name, slab)
+    out = [ctx.tag(stone, ROLE_SOLID, maps=_stone.MAPS, uniform={MAP_ROUGHNESS: _stone.ROUGHNESS}, own_maps=True)]
+    v = ctx.values
+    cut = v["Models"]["Cuts"]
+    variant = ctx.item["variant"]
+    by_left, bites = meshes(ctx, strip.NAME, variant["cut"], variant.get("class") or cut[variant["cut"]]["Class"],
+                            strip.PIECE, strip.SEED, strip.BITTEN, sear=False)
+    for left, row in by_left.items():
+        if left != bites:
+            for obj, _, _ in row:  # planned for the strip's atlas only
+                bpy.data.objects.remove(obj)
+    base = tag(ctx, by_left[bites], [])
+    for path, cf in sorted(ctx.models().items()):
+        shown = [s["name"] for s in ctx.item["stages"] if any(p["path"] and p["path"][0] == path for p in s["pieces"])]
+        for obj in base:
+            ctx.copy(obj, frames.cf_matrix(cf), stages=shown, model=path)
+    return out + base

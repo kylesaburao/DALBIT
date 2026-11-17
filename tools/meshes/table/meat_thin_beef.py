@@ -4,9 +4,11 @@ from . import _meat
 
 NAME = "MeatThinBeef"
 SEED = 11  # the draw, shared with piece_thin_beef
+PIECE = _meat.PIECE_STRIP
+BITTEN = True  # whether the bitten stages are planned (so the held piece shares the atlas UVs)
 TEX_SIZE = 1024
 ATLAS_UV = "item"
 
 
 def build(ctx):
-    return _meat.build(ctx, NAME, "thin", "Beef", _meat.PIECE_STRIP, SEED, held=False, bitten=True)
+    return _meat.build(ctx, NAME, "thin", "Beef", PIECE, SEED, held=False, bitten=BITTEN)
