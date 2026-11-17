@@ -698,6 +698,7 @@ local function readEntries(self: Scene, character: Model?, seat: Instance?, plac
 				local item, foodKind = e:GetAttribute(Hand.ENTRY.Item), e:GetAttribute(D.Attr.FoodKind)
 				local kind = if type(item) == "string" then item else foodKind
 				p.kind = if type(kind) == "string" then Hand.itemKind(kind) else nil
+				p.food = if type(foodKind) == "string" then foodKind else nil
 				-- the plate spots are this table's (spot ids repeat across tables)
 				p.ownPlate = key == self.key and onOwnPlate(self, e, seat)
 				self.entryOf[p] = e
