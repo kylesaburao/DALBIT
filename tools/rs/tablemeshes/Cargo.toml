@@ -1,0 +1,22 @@
+[package]
+name = "tablemeshes"
+version = "0.1.0"
+description = "The table-mesh pipeline's tools (brief 72): dumps every table model's parts and consumption stages to one JSON for the Blender modellers, and runs Blender under machine-pool slots."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The machine pool a Blender run takes its slots from.
+common = { path = "../common" }
+# The slot and thread plan every holder of several slots follows (mhold's caps), so the rule stays in one place.
+mhold = { path = "../mhold" }
+# Kit's module list (the mock's sources leave Kit's siblings out of its module table).
+kit = { path = "../kit" }
+# The bundle's wrap constants, Kit's chunk, long strings, the private tree and the streamed luau run.
+luaubundle = { path = "../luaubundle" }
+# The dump's JSON, read, checked and written back in one canonical form; the manifests are read into typed values.
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true
