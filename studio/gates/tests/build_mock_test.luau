@@ -1627,9 +1627,9 @@ end
 
 -- the context build (README section 24: floor 181 is a closed sky storey): Build5o.context builds Context.build into
 -- a Folder, as the place build does. Fails on a context build that makes the retired garden model anywhere in it, on a
--- JunctionAbove left bare (its piece kinds, by part name, are not JunctionBelow's: the glass rail, the lawn and trees,
--- the glass room and its lit ceiling) and on a JunctionAbove part that collides (no reach: nothing brings players onto
--- it). The kinds Build5o swaps are the context, district and seoul only.
+-- JunctionAbove or JunctionMid (MOONLIGHT's old slot, brief 81) left bare (its piece kinds, by part name, are not
+-- JunctionBelow's: the glass rail, the lawn and trees, the glass room and its lit ceiling) and on a JunctionAbove or
+-- JunctionMid part that collides (no reach: nothing brings players onto them). The kinds Build5o swaps are the context, district and seoul only.
 -- SKY GATE's park's sound (brief 67): with the park page's stand-in (studio/context/tests/skygatepark_fixture.luau,
 -- bundled by the driver) as DalbitContext.SkyGateParkPlan, the context build makes SkyGateParkSound.Model; fails on a
 -- context build without it (a swap would drop the park's sound), on a zone model that isn't Atomic, on a zone whose
@@ -1705,20 +1705,27 @@ do
 	end
 	local own = methods.FindFirstChild(folder, "OwnTower")
 	local above = own and methods.FindFirstChild(own, "JunctionAbove")
+	local mid = own and methods.FindFirstChild(own, "JunctionMid")
 	local below = own and methods.FindFirstChild(own, "JunctionBelow")
-	if not (above and below) then
-		fail("no OwnTower.JunctionAbove and JunctionBelow")
+	if not (above and mid and below) then
+		fail("no OwnTower.JunctionAbove, JunctionMid and JunctionBelow")
 	else
-		local aNames, aParts, aColliding = pieces(above)
 		local bNames, bParts = pieces(below)
-		if aNames ~= bNames then
-			fail("JunctionAbove's pieces (" .. aNames .. ") are not the full storey's (" .. bNames .. ")")
+		local counts = {}
+		for _, storey in { { "JunctionAbove", above }, { "JunctionMid", mid } } do
+			local label, model = storey[1], storey[2]
+			local kinds, count, colliding = pieces(model)
+			counts[label] = count
+			if kinds ~= bNames then
+				fail(label .. "'s pieces (" .. kinds .. ") are not the full storey's (" .. bNames .. ")")
+			end
+			if colliding > 0 then
+				fail(string.format("%d of %s's parts collide: nothing brings players onto it", colliding, label))
+			end
 		end
-		if aColliding > 0 then
-			fail(string.format("%d of JunctionAbove's parts collide: nothing brings players onto it", aColliding))
-		end
-		print(string.format("Context: OwnTower's JunctionAbove %d parts (JunctionBelow %d), %d colliding; no %s",
-			aParts, bParts, aColliding, GARDEN))
+		local _, ownParts = pieces(own)
+		print(string.format("Context: OwnTower %d parts: JunctionAbove %d, JunctionMid %d, JunctionBelow %d; no %s",
+			ownParts, counts.JunctionAbove, counts.JunctionMid, bParts, GARDEN))
 	end
 	-- SKY GATE's park's sound
 	local P = requireModule(methods.FindFirstChild(kit, "PlaceNames"))
