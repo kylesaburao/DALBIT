@@ -37,6 +37,8 @@
 --       tools' acts on a table (ToolServer: a put back as a Place, a fold as a Wrap)
 --   server.target(char, v, id) -> (target?, key?)   a pour target decoded as Remotes.Hand decodes one: an entry by its
 --       table key and id, or (v Hand.TARGET.Held) a diner within reach by name, with the key of their seat
+--   server.mayMixHeld(char, diner) -> ok, why?   whether char may mix a shot into the glass diner holds out: HandRules.mayMixHeld
+--       over char being diner and the two seats' keys (seatKey), for the tools' Mix into a held glass (ToolServer)
 --   HandServer.entryArg(key, id, Hand, find) -> (entry?, reason?)   the pure decode of an entry argument: find is
 --       TableItems.find; Hand.TARGET.Held, a bad name or an entry not there gives nil and Hand.REASON.Gone
 -- Connections: the remotes', Players' and each player's last as long as the server (this module is wired once).
@@ -60,6 +62,7 @@ export type Server = {
 	onTablet: (fn: (player: Inst, key: string) -> ()) -> (),
 	mayAct: (player: Inst, char: Inst, act: string, key: string, args: { any }) -> (boolean, string?),
 	target: (char: Inst, v: any, id: any) -> (Inst?, string?),
+	mayMixHeld: (char: Inst, diner: Inst) -> (boolean, string?),
 }
 
 local HandServer = {}
@@ -245,6 +248,11 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 			return diner, if diner ~= nil then m.seatKey(diner) else nil
 		end
 		return TableItems.find(v, id), v
+	end
+
+	-- a mix into a diner's held glass: the diner's own, or a tablemate's (seated at the same key)
+	local function mayMixHeld(char: Inst, diner: Inst): (boolean, string?)
+		return HandRules.mayMixHeld(char == diner, m.seatKey(char), m.seatKey(diner))
 	end
 
 	-- decodes values by shapes: the decoded arguments, the table key the act is at (or nil), and nil, or a refused
@@ -476,6 +484,7 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 		end,
 		mayAct = mayAct,
 		target = pourTarget,
+		mayMixHeld = mayMixHeld,
 	}
 end
 
