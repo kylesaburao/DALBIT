@@ -214,3 +214,174 @@ main. **[u]** means the item is still listed in a doc but no one has checked it 
 - `HudText.width` is now pcall'd.
 - HUD reviews: food H1-H3, M1 and L1-L3 are fixed. M2 and hud-player #3 (gamepad) are declined ("Not now").
 - 61-state-audit and 61-dj-review: brief 61 item 174.
+
+## Step 2: playtest efficiency (survey 2026-11-16; read-only, nothing built)
+
+The user, 2026-11-16: "identify ways to improve playtest efficiency, like scripts that execute common sequences of work
+rather having the agent manually handle the MCP and repeat common work over and over again across sessions". The
+addition: "In another project /Users/kyle/Desktop/roblox, it had scripts copied to the game which could be invoked by an
+agent".
+
+### What a Play run costs now
+
+The evidence comes from 159 playtest-subagent transcripts that contain a `start_stop_play` call, covering about three
+weeks of runs and counted with jq.
+
+**Calls per run:**
+- About 76 tool calls on average: a median of 60, a p90 of 156 and a maximum of 292.
+- About 55 of those are Studio MCP calls.
+
+**The largest call totals across the 159 runs:**
+
+| Call | Total | Note |
+|---|---|---|
+| execute_luau | 5,837 | about 37 a run; the payload averages 480 characters, and 181 are over 1,500 characters, rewritten each time |
+| Bash | 2,092 | waits and file work |
+| screen_capture | 625 | |
+| user_mouse_input | 495 | |
+| get_console_output | 445 | |
+| Monitor | 418 | |
+| start_stop_play | 298 | 142 runs have exactly 2 |
+| get_studio_state | 285 | |
+| user_keyboard_input | 285 | |
+
+**Wasted calls:**
+- 279 "is not a valid member" errors, mostly a wrong path, a part not yet streamed in, or the wrong data model.
+- 49 "attempt to index nil".
+- 23 "Infinite yield".
+- 21 timeouts.
+
+**Rewritten every run:**
+- The console noise. "No cage data exists" appears 47 times, and the asset HttpError lines about 15. Each run filters
+  them by eye, because the known-noise list exists only in prose (`playtest.md` "Error gate").
+- `pathfinding.luau` (12 KB) and `hud_overlap.luau` (9 KB), pasted whole into the agent's context on every use.
+
+**Procedures with no snippet at all, only prose:**
+- seat-response (`gates.md` "Seat-response test in Play mode");
+- audio (`gates.md` "Audio checks in Play mode");
+- streaming (`gates.md` "Persistent streaming check in Play mode");
+- the music-playing check (`playtest.md`);
+- the sky cue.
+
+### The precedent (`/Users/kyle/Desktop/roblox`, read only)
+
+**How the scripts get into the place:** a local HTTP proxy, `studio-sync`, prints a one-line bootstrap, and Studio fetches
+the real code over HttpService.
+
+**Where the tools live:**
+- The permanent tools are ModuleScripts in `ServerStorage.Tools`: TestKit, Ride, Audit, Shots, PlacePrecheck and
+  EditCheck. ServerStorage never replicates.
+- Each entry point is guarded by `RunService:IsStudio()`. Some error outside Studio, and the ride host returns early.
+- The test-only stages are named `__Audit*`, and `Audit.cleanup()` removes them.
+
+**How an agent calls them:**
+- A single `execute_luau`, for example `require(ServerStorage.Tools.TestKit).log(since, {dropNoise=true})` or
+  `TestKit.teleportRider(...)`.
+- Every result is returned as `HttpService:JSONEncode` of plain values, because the MCP mangles tables.
+- Client code is staged from the Server first, because a Client data model can't reach the tools.
+
+**Long runs:** they return `{status="started", id}` at once and are read back once with `fresh-result`.
+
+**Its rules, each from a failure:**
+- Never retry a "Target is not reachable" call, because the Luau keeps running in Studio. One retry rebuilt a track
+  three times.
+- A check is a deterministic script written with the change; testers run it and never improvise.
+- Its "Path B" uses `StudioTestService:ExecutePlayModeAsync`, so Play starts and ends inside one Edit call with a JSON
+  report. `screen_capture` can't reach that kind of Play, so captures stay on a normal Play.
+
+### Which of its patterns fit MOONLIGHT
+
+| Pattern | Fits? | Why |
+|---|---|---|
+| HTTP bootstrap to load code | **No** | It breaks the rule against loading code over HTTP or changing `HttpEnabled`. MOONLIGHT doesn't need it: Rojo already serves every place from its checkout, so a Rojo-mapped tool folder replaces the bootstrap |
+| Tools as ModuleScripts in ServerStorage, `IsStudio()`-guarded | **Yes** | The new folder would be `studio/playkit` mapped to `ServerStorage.DalbitPlayKit` (name to be checked). Its new files enter the code-quality gate at strict and 0. Adding a folder is Rojo-safe; removing it later is a folder vanish (`docs/ops/rojo.md`) |
+| The same folder in the live place | **User's call** | `default.project.json` serves MOONLIGHT too, so the kit would sync into the live 18+ place. It would be inert there (server-only, not replicated, every entry errors outside Studio), like the precedent. The other option is a test-place-only project file, a serve change the director owns, but then a MOONLIGHT release Play couldn't use the kit |
+| Client half staged from the Server | **Yes** | A `stageClient()` clones the client module into the test player's PlayerGui during the run, and `close()` removes it, so nothing client-side ships |
+| JSON returns, kept short (`--keys`, `--max-chars`) | **Yes** | Each tool returns one compact JSON line and pages anything long |
+| Detach plus result for long runs | **Yes** | This fits pathfinding (about 40 minutes, already partial and resumable through `_G.walkRows`) and the seat-response cases |
+| Never retry an unreachable call | **Yes, as a rule** | It goes in `playtest.md` and `docs/ops/studio-mcp.md` |
+| Path B (`ExecutePlayModeAsync`) | **Spike first, test places only** | It would cut the start, stop and state calls for checks with no screen. Captures still need a normal Play. It needs one spike Play in a test place |
+| Checks written as scripts with the change | **Process change, user's call** | The kit makes it possible. Requiring it is a rule for the director |
+
+**Rust ("Tooling is Rust"):**
+- A Rust tool can't drive the MCP, because the agent makes those calls.
+- So Rust covers the off-Studio parts: filing captures, generating snippets and the size digest.
+- The in-place kit has to be Luau.
+
+### Proposed tools, ranked by savings
+
+The savings figures are estimates from the counts above.
+
+1. **`PlayKit.open()` and `PlayKit.close()`: the run envelope** (Luau module; Server data model).
+   - `open()` waits for the test character with a bounded wait, then returns its position and the run's
+     `LogService:GetLogHistory()` errors on the server. The known-noise filter comes from a named constant table, so it
+     is no longer prose.
+   - `clientLog()`, run after `stageClient()`, does the same on the client.
+   - `close()` undoes everything the kit registered: the viewport override, MoonBalanceFixture, SkyStaff, recorders,
+     probes and staged client modules. Then it returns the errors since `open()`.
+   - The MCP still makes the calls for listing Studio, the state check, start and stop.
+   - Replaces: the twice-run console gate on both sides with its filter by eye, the forgotten-override and
+     leftover-probe class, and the 116 hand-written `Destroy()` cleanups.
+   - Saves about 4 to 6 calls a run (about 1,000 over the 159 runs) and the noise reading.
+2. **Named probes `PlayKit.probe.*`** (Luau; Server and Client).
+   - The probes: `attrs(path)`, `gui(screenGui)` (the visible buttons and labels with their absolute boxes and the screen
+     point for a `user_mouse_input` click), `prompt(path)`, `music()` (IsPlaying and TimePosition over two samples, the
+     check `playtest.md` requires), `lift(id)`, `cueLog()` and `kit(path)` (a Kit value read from the published copy).
+   - Each one resolves its path with a streamed-in check and a bounded wait, and returns `{missing=...}` instead of
+     throwing.
+   - Replaces: most of the 5,837 hand-written `execute_luau` payloads (GetAttribute 1,487, GetDescendants 2,045,
+     AbsolutePosition/AbsoluteSize 427) and most of the 279 bad-path errors.
+   - Saves about 8 to 15 calls a run and the large rewritten payloads.
+3. **`PlayKit.go(key)`: named teleports** (Server).
+   - Its keys come from the place's own named spots: the SkySync.Panel teleports and Plan keys.
+   - It sets `Sit=false`, waits a frame, runs `PivotTo` and `RequestStreamAroundAsync`, then returns the server-side
+     position.
+   - Replaces: about 418 PivotTo payloads, the stadium, floor and G coordinates typed by hand, and the
+     unseat-then-teleport rule in `/moonlight-playtest`.
+   - Saves 1 to 2 calls and one failure per move.
+4. **`PlayKit.sky(cue)` and `PlayKit.skyReady()`** (Server).
+   - `sky(cue)` sets SkySync on the server, the workaround for negative test UserIds in `release-check.md`, and returns
+     at once.
+   - `skyReady()` reads ClockTime against `SkySync.Keys`, and is called once after an outside wait.
+   - Replaces: the sky payloads (85) and the hand-checked 25 s ease.
+   - Saves about 2 calls each.
+5. **The UI shot pair**: `PlayKit.viewport("phone"|"desktop")` (Client, sizes from `Kit.Display`, registered for
+   `close()`), plus a Rust `mshot <dir> <name> <viewport>`.
+   - `mshot` files the newest `screen_capture` image as `docs/<x>-captures/<name>-<viewport>.jpg` and prints the path.
+   - The capture call stays an MCP call.
+   - Replaces: the 45 hand-typed `Vector3.new(844,390,1)` and their clears, and the `cp` of each capture.
+   - Saves about 2 calls per state and viewport, so a five-state screen drops from about 40 calls to about 25.
+6. **The gate scripts become kit modules.**
+   - `hud_overlap` becomes `PlayKit.hudOverlap(gui, skips)` and `pathfinding` becomes `PlayKit.walk.start()` and
+     `walk.read()`, detached.
+   - Seat-response, audio (RmsLevel) and streaming (the client BasePart count against `context.sums`) become modules
+     too, where today they are prose only.
+   - Replaces: pasting 9 KB and 12 KB into context, and about 6 or more calls for each seat-response case.
+   - Saves context on every UI run, and turns three procedures that exist only as prose into one call each.
+7. **`PlayKit.rec`: a standard recorder** (`start(spec)`, `read()`, `stop()`, registered for `close()`).
+   - Replaces: the hand-written `_G.Rec`, `_G.rt0` and `_G.__chk` recorders (about 111 `_G` uses).
+8. **The size compare without the paste.**
+   - `PlayKit.sizes.digest()` in Edit replaces pasting `msizes snippet --digest`. Its output must match what `msizes`
+     parses, so it is a port at parity and is tested against `msizes`.
+   - Paging stays the same.
+   - Saves 1 to 2 calls and the 100-line paste per compare. This is the lowest saving.
+
+**Rules to point at the kit once it is built** (each pointer replaces prose, so the docs shrink):
+- `.claude/agents/playtest.md`: "Before the run", "Error gate first", "Finishing" and "One Play run at a time".
+- The `/moonlight-playtest` skill: teleport and viewport.
+- `.claude/agents/studio-reader.md`.
+- `docs/ops/studio-mcp.md`: the never-retry rule.
+- `docs/ops/ui-loop.md`: phone captures and hud_overlap.
+- `docs/ops/captures.md`: filing.
+- `docs/ops/gates.md`: the walkability, seat-response, audio and streaming sections.
+- `docs/ops/release-check.md`: the sky cue workaround.
+- `docs/ops/rojo.md`: the size compare.
+- `Workspace.README`: a short section on the kit.
+
+**Questions for the user before any build:**
+1. Ship the kit folder in MOONLIGHT (inert, server-only, Studio-guarded), or test places only (a separate project file)?
+2. Spike Path B (`ExecutePlayModeAsync`) for checks with no screen?
+3. Make "a check is a script written with the change" a rule, as the precedent does?
+
+Suggested first build: items 1 to 4. They are one new folder, pure Luau, and offline-testable by the pure parts: the
+noise filter, key resolution and JSON shaping. One spike Play in TestPlace3 would prove them.
