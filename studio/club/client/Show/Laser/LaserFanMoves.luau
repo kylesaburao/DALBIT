@@ -1,9 +1,12 @@
 --!strict
 -- LaserFanMoves: the fan level's shapes (brief 51 items 7, 9, 13, 30 and 93): one emitter's fan of Tuning.FanBeams
 -- beams, centred on the emitter's facing at the meeting point's elevation (LaserField.fanAim: each laser draws the part
--- of a shape it faces, item 93) and moving about that aim. Each emitter draws its own fan; fans don't mirror (item 6
--- makes mirroring the default for group and venue shapes). A beam's target is on its direction at the meeting point's
--- distance, held to the clearance by LaserField.put. Beams of an emitter outside its fan stay dark.
+-- of a shape it faces, item 93) and moving about that aim. Each emitter draws its own fan, and the fans move venue-wide
+-- by the frame's sync (brief 76 item 1, LaserSync.offset per emitter): together, mirrored (a mirrored laser's move turns
+-- the other way about its aim), as a wave (a lagging laser draws the move at its frame's time less its lag) or as a
+-- kaleidoscope (a laser with no counterpart draws every beam dark); nil sync: together. A beam's target is on its
+-- direction at the meeting point's distance, held to the clearance by LaserField.put. Beams of an emitter outside its
+-- fan stay dark.
 -- The moves (u a beam's place across the fan, -1 to 1; the turn the frame's, item 34; angles from Kit.LaserEngine.Shapes.Fan):
 --   open_close    -- the fan snaps open to Spread on each beat's hit and closes to Narrow of it between (the hit flag
 --                 -- set on the open fan)
@@ -31,6 +34,7 @@
 local LaserField = require("./LaserField")
 local LaserHeadroom = require("./LaserHeadroom")
 local LaserNames = require("./LaserNames")
+local LaserSync = require("./LaserSync")
 
 type Layout = LaserField.Layout
 type Frame = LaserField.Frame
@@ -117,15 +121,16 @@ local function wallDip(layout: Layout, i: number, yaw: number): number
 	return -math.atan2(p.z - layout.bounds.low, run)
 end
 
--- one emitter's fan: its fan beams by the move, the rest dark
-local function drawFan(layout: Layout, frame: Frame, move: Move, i: number, held: boolean)
+-- one emitter's fan: its fan beams by the move, its yaw turned by sign (1, or -1 for the mirror image), the rest dark
+local function drawFan(layout: Layout, frame: Frame, move: Move, i: number, held: boolean, sign: number)
 	local e = layout.emitters[i]
 	local yaw, pitch, reach = LaserField.fanAim(layout, i, frame.meet)
 	local first, n = LaserField.fanBeams(layout, i)
 	for k, b in layout.beams[i] do
 		local c = k - first + 1
 		if c >= 1 and c <= n then
-			local dyaw, dpitch, lit, hit = move(frame, layout, LaserField.spread(LaserField.place(frame, c), n), c, n)
+			local turned, dpitch, lit, hit = move(frame, layout, LaserField.spread(LaserField.place(frame, c), n), c, n)
+			local dyaw = sign * turned
 			local beamPitch = pitch + dpitch
 			if held then
 				beamPitch = math.max(beamPitch, wallDip(layout, i, yaw + dyaw))
@@ -138,6 +143,31 @@ local function drawFan(layout: Layout, frame: Frame, move: Move, i: number, held
 	end
 end
 
+-- every beam of emitter i dark (a laser the sync leaves out)
+local function dark(layout: Layout, i: number)
+	for _, b in layout.beams[i] do
+		b.lit, b.hit = false, false
+	end
+end
+
+-- one emitter's fan under the frame's sync: a lagging laser draws the frame's time less its lag (the frame's bar and
+-- beat set for the call and given back as they were, as LaserDraw.draw sets the layout's), a dark one nothing
+local function drawSynced(layout: Layout, frame: Frame, move: Move, i: number, held: boolean)
+	local lag, sign = LaserSync.offset(layout.tuning.Sync, frame.sync, layout, i)
+	if sign == 0 then
+		dark(layout, i)
+		return
+	end
+	if lag == 0 then
+		drawFan(layout, frame, move, i, held, sign)
+		return
+	end
+	local bar, beat = frame.bar, frame.beat
+	frame.bar, frame.beat = bar - lag / frame.barBeats, (beat - lag) % frame.barBeats
+	drawFan(layout, frame, move, i, held, sign)
+	frame.bar, frame.beat = bar, beat
+end
+
 function LaserFanMoves.evaluate(shape: Shape, layout: Layout, frame: Frame, members: { number }?): boolean
 	local move = MOVES[shape]
 	if move == nil then
@@ -146,7 +176,11 @@ function LaserFanMoves.evaluate(shape: Shape, layout: Layout, frame: Frame, memb
 	local held = HELD[shape] == true
 	for _, i in LaserField.select(layout, members) do
 		if layout.member[i] then
-			drawFan(layout, frame, move, i, held)
+			if frame.sync == nil then
+				drawFan(layout, frame, move, i, held, 1)
+			else
+				drawSynced(layout, frame, move, i, held)
+			end
 		end
 	end
 	return true
