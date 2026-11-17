@@ -26,6 +26,9 @@ builder **lasers** on TestPlace6 (34878, connected). npc-clock E released (brief
 check Play, then ask the user to save. quality's integration Play on TestPlace3 at 1d15d3b93. meshes' open questions
 1, 3, 8 are with the interviewer. Rules added: rojo.md test-place checkouts kept, stale Buildings rebuilt before Play;
 rules.md proven-identical refactors land early (b2826532b); implementer logs per branch.
+Later: quality replaced at 400k (new builder took over from quality.md at aea280eb8); brief 74 answers (feeding
+cancelled, DECISIONS 32b88c591) and brief 76 answers (3ca896c89) relayed; host-desk bug (sky car arrivals stand
+behind the desk) queued to npc-clock after E's check Play; rust's Production guard (option B) unblocks sky-car's C7.
 
 ## Close-up, session dir3 (2026-11-14; the user: "Shutdown session now")
 
