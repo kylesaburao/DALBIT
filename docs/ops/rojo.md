@@ -193,6 +193,7 @@ source for ports, checkouts and placeIds. The steps it runs:
 - **A crashed serve can come back.** It restarts on the same port at once, and the user presses Connect and accepts the
   diff. The plugin doesn't retry by itself. Keeping connections up still saves the user that step.
 
+- **An edit to a symlink's target doesn't sync under a running serve either** (MOONLIGHT, 2026-11-16, npc-clock E: `studio/npc/client/NpcAnimNames.luau` links to `../NpcAnimNames.luau`; the target synced, the link kept its old Source). Every landing that edits a symlinked file's target needs the probe-file remedy in the link's folder on each served checkout, and the Source-size check finds any it missed. `find studio -type l` lists the links.
 - **A new symlink doesn't sync under a running serve** (b6's TestPlace3 Play run, 2026-11-01): a symlink added under a mapped path after `rojo serve` started never reached the place (the regular file beside it did). Don't add symlinks under mapped paths; use a regular file. A new symlink that is already on a served checkout reaches the place with the probe-file remedy above, no restart (brief 66 step 1's `DalbitShared/BuildingFrame`, MOONLIGHT 2026-11-12); the Source-size check before the next write finds it.
 
 ## No more disconnects (the user, 2026-10-31)
