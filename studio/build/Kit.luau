@@ -18569,6 +18569,22 @@ do
 			-- the car's template in ServerStorage: Build/SkyCar builds it at edit time, SkyCarBuild clones it per Home pad
 			Template = "DalbitSkyCarTemplate",
 		}),
+		-- the cars' collision groups and the walk out of a seat, set at server start by the runtime
+		-- (ServerScriptService.DalbitSkyCar.SkyCarBodies, their one owner; brief 69 item 73, brief 75)
+		Bodies = table.freeze({
+			-- the underside (the shell, nozzles, leg struts and pads) never meets a character: people never hold a car
+			-- off; the interior (every other collidable part but the cabin floor) never meets a leaving character
+			Groups = table.freeze({
+				Underside = "SkyCarUnderside",
+				Interior = "SkyCarInterior",
+				Characters = "Characters", -- every player's and NPC's character
+				Leaving = "SkyCarLeaving", -- a character just out of a sky car seat
+			}),
+			-- seconds a character out of a seat passes through the interior (brief 75: "about 2 s"), and how often it is
+			-- checked again while it still overlaps the interior after that (sky-car's choice)
+			LeaveWindow = 2,
+			LeaveRecheck = 0.25,
+		}),
 		-- the invisible Root helper's box (studs): it neither shows, collides nor is queried, so any size serves
 		RootSize = Vector3.new(1, 1, 1),
 		Seats = 6, -- the seats in a car (answer 3)
