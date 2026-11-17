@@ -6,6 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
+use plan::build::{floors, page};
 use plan::consts::BRASS;
 use plan::draw::restrooms::{lower_plan, main_plan};
 use plan::registry::Registry;
@@ -75,4 +76,34 @@ fn the_sheets_floor_number_is_stext() {
     let lines: Vec<&str> = sheet.lines().collect();
     let theirs = lines[position(&lines, MAIN_CAPTION)];
     assert_eq!(stext!(150, 1430, "01", size = 26, weight = 700, fill = BRASS), theirs);
+}
+
+/// Names the first differing byte of the page against the sheet, with the line it falls on.
+fn first_difference(ours: &str, theirs: &str) -> String {
+    let at = ours
+        .bytes()
+        .zip(theirs.bytes())
+        .position(|(a, b)| a != b)
+        .unwrap_or(ours.len().min(theirs.len()));
+    let line = theirs[..at].matches('\n').count() + 1;
+    let from = ours.floor_char_boundary(at.saturating_sub(60));
+    let to = ours.ceil_char_boundary((at + 60).min(ours.len()));
+    let tfrom = theirs.floor_char_boundary(at.saturating_sub(60));
+    let tto = theirs.ceil_char_boundary((at + 60).min(theirs.len()));
+    format!(
+        "byte {at}, line {line}\n  ours:   {}\n  sheet:  {}",
+        &ours[from..to],
+        &theirs[tfrom..tto]
+    )
+}
+
+#[test]
+fn the_whole_page_is_the_sheet_byte_for_byte() {
+    let theirs = sheet();
+    let ours = page(&floors());
+    assert!(
+        ours == theirs,
+        "the page differs from the sheet at {}",
+        first_difference(&ours, &theirs)
+    );
 }

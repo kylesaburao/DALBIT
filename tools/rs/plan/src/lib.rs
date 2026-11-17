@@ -23,6 +23,7 @@
 //! - No file of the Python is read at run time; tests read the committed outputs as oracles.
 
 pub mod build;
+pub mod checks;
 pub mod consts;
 pub mod draw;
 pub mod export;
