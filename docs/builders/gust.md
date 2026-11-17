@@ -40,6 +40,15 @@ As `gust-hall.md` "Live state"; brief 79 has nothing live yet.
 - Agreed: lasers, a `Park` entry with AmbientScale over 1 and Scale on Lighting (Brightness, the Environment scales);
   sky-car, add to Kit.luau in place with plain Kit.Hall values, gust lands first.
 
+- Item 4 result (third MOONLIGHT Play, 2026-11-16, captures under docs/gust79-captures/, local only): the orange,
+  slatted ceiling is the always-on Soffit SurfaceLights over the park (0.6/52, shadows on): at sunset, switching them
+  off removed the flood and the slat shadows, while zeroing the sky's diffuse, cutting the outdoor ambient and the sun
+  (Brightness 0) changed nothing; the night view A looks the same as sunset. Not the low sun: stopped for the user's
+  decision. Tuning seen: ambient x2 with exposure +0.3 and night garden lights (bollard 1.5/16, uplight 2/48, lantern
+  1.5/18, step 1/8) give a lit evening garden from view C; noon reads as an even atrium; sunset needed ambient x3.5 with
+  the sun halved; the pond is flat black in every view; Soffits 1.2 make the ceiling worse, 0.3 still orange and slatted.
+  Captures work with the Studio window in front, camera set Scriptable, 2.5 s, screen_capture with no camera argument.
+
 ## Open items
 
 - gust-hall's open items 1 to 5 (`gust-hall.md`).
