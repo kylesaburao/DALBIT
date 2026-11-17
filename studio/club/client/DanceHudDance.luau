@@ -44,6 +44,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require("./DanceHudNames")
 local DanceHudConfig = require("./DanceHudConfig")
 local DanceHudRules = require("./DanceHudRules")
+local DanceGate = require(ReplicatedStorage.DalbitShared.DanceGate)
 local GlassHold = require("./GlassHold")
 local ProfileState = require(ReplicatedStorage.DalbitPlayer.ProfileState)
 local DancePlay = require(ReplicatedStorage.DalbitPlayer.DancePlay)
@@ -228,7 +229,7 @@ local function controls(env: Env, rng: Random): Controls
 	function ctl.start(slice: Slice, mirror: boolean, sync: Sync?): boolean
 		local humanoid = s.humanoid
 		local seated = humanoid ~= nil and (humanoid.SeatPart ~= nil or humanoid.Sit)
-		if not DanceHudRules.canDance(if humanoid ~= nil then humanoid.Health else nil, seated) then
+		if not DanceGate.canDance(if humanoid ~= nil then humanoid.Health else nil, seated) then
 			ctl.stopTrack(true)
 			return false
 		end
