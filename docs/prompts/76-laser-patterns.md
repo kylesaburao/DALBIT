@@ -65,6 +65,26 @@ before delivery: the exported show plans and generated movement data must agree 
    fade; each downbeat hit flares briefly brighter and about 1.5 times thicker before settling. Calm sections take the
    brightness but keep their smooth fades. Palette and Lighting are unchanged.
 
+Round 2 (2026-11-16, the user: "Interview me on more laser firing patterns"):
+
+14. **Eight more patterns:** "Stack-up, Wipe, Shockwave, Pinwheel" and "Lightning zig-zag, Waterfall, Kaleidoscope,
+    Starfield", each a new shape (Kaleidoscope a sync mode):
+    - **Stack-up:** in a build, lasers join one by one on each beat until the whole room is firing, then the blackout
+      for the drop (the build's dark last beat).
+    - **Wipe:** a sheet of beams wipes across the venue from one side to the other on each bar, then back.
+    - **Shockwave:** on a drop's downbeat, a ring of beams bursts outward from the room's centre, opening like a wave.
+    - **Pinwheel:** beams from every laser meet at the stage and rotate round it like a wheel, stepping on each beat.
+    - **Lightning zig-zag:** one bright beam jumps across the room laser to laser in a zig-zag on sixteenth notes
+      (within the 20-a-second gap per laser).
+    - **Waterfall:** each laser's beams cascade from high to low in turn, round the room.
+    - **Kaleidoscope:** a fourth sync mode beside item 1's together, mirrored and wave: every move happens in four
+      quarters of the room at once, four-way symmetric.
+    - **Starfield:** single beams flick on and off in a fixed sparkling order across the whole room, calm but alive.
+15. **Their placement:** "By energy (as described) (Rec)". Stack-up in builds; Shockwave on drop downbeats; Starfield in
+    breakdowns and calm sections (the one flickering calm look, an exception to item 2's steady calm, and still no
+    flashes under REDUCE MOTION); Wipe, Pinwheel and Waterfall in main sections and drops; Lightning zig-zag in drops;
+    Kaleidoscope used in drops. Both venues, both genres.
+
 ## Build items
 
 10. Every new value (the chop lengths per phase, the build's speed-up, the flare's size and time, the per-emitter gap)
