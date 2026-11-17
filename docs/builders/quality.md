@@ -456,7 +456,11 @@ first.
   - PlayKitGates (locks and joints) is blocked: studio/gates isn't Rojo-mapped, and joints doesn't yield.
   - Proposal: locks only, moved into the kit with roots passed as a parameter (the pk-gates pattern). Joints stays
     offline per gates.md.
-- **pk-sizes** 48419f1d0: implementer still running when this was written. Read its hand-back.
+- **pk-sizes** 48419f1d0: `PlayKitSizes.digest(<opts>)` and `.folder`. It also adds `msizes snippet <tsv> --kit-opts`.
+  - Its output is byte-identical to the msizes snippets on a mock tree, and check.sh passed.
+  - It returns raw text, not JSON, so `msizes compare` parses it unchanged.
+  - `roots` is required.
+  - The rojo.md pointer line is in the hand-back.
 - **mshot** b6776bfde: the Rust capture filer. check.sh passed.
 - **Expect merge conflicts.** Every client tool appends to `PlayKitNames.ClientModules`.
 - **Follow-up:** `PlayKit.log` should return a short sample of the noise lines it dropped (director: yes).
