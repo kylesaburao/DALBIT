@@ -15378,9 +15378,9 @@ Kit.Food.OrderRow = {
 	ClassItem = {
 		Drink = "Soju", -- the Drink lay's default is the soju bottle and shot glasses (Kit.Food.Table.DrinkLay)
 		Banchan = "RefillBanchan", -- the only Banchan-class item: a table of banchan dishes
-		Plate = "Japchae", -- a cooked plate on the Plate recipe
+		Plate = "SteamedRice", -- the cube look of the plain Default plate an NPC's plate gets (Japchae is noodles)
 		Stew = "KimchiJjigae", -- a stew pot
-		MeatSet = "PorkSet", -- a board of cuts: the lay picks Thin or Thick at random, so no single cut would match
+		MeatSet = "PorkSet", -- the MeatPlate recipe, as the lay; the lay picks Thin or Thick at random, a Set shows Thick
 	},
 	-- the ring and icon look, by reference to the house display values (brief 71 item 13)
 	Look = {
