@@ -278,3 +278,5 @@
 {"id":"run_suites:15313","writer":"run_suites","seq":15313,"t":"2026-11-17T05:22:29.062Z","task":"suites:35620-1794892908","kind":"step","stage":"suites, last lifts/tests/towerrun.py 20.3s, slot wait 2.0s","n":46,"total":54}
 {"id":"run_suites:15314","writer":"run_suites","seq":15314,"t":"2026-11-17T05:22:29.337Z","task":"suites:35620-1794892908","kind":"step","stage":"suites, last club/tests/stadium_render_lasers.luau 39.9s, slot wait 0.0s","n":47,"total":54}
 {"id":"run_suites:15315","writer":"run_suites","seq":15315,"t":"2026-11-17T05:22:30.069Z","task":"suites:35620-1794892908","kind":"step","stage":"suites, last context/tests/seat_facing_test.py 40.6s, slot wait 0.1s","n":48,"total":54}
+{"id":"run_suites:15316","writer":"run_suites","seq":15316,"t":"2026-11-17T05:23:09.785Z","task":"suites:35620-1794892908","kind":"step","stage":"suites, last gates/tests/build_mock_test.py 63.6s, slot wait 12.1s","n":49,"total":54}
+{"id":"run_suites:15317","writer":"run_suites","seq":15317,"t":"2026-11-17T05:23:10.798Z","task":"suites:35620-1794892908","kind":"step","stage":"suites, last gates/tests/joints_mock_test.py 64.1s, slot wait 4.0s","n":50,"total":54}
