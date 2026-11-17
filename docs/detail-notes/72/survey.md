@@ -366,3 +366,18 @@ What sits on the grill (in scope or not for the brief is the director's call; fa
 7. `Kit.Food.Eat.Bites.Rice` and the VESSEL path have no laid FoodKind "Rice" behind them (section 1.8).
 8. `FoodModels.tabletStand` has no run-time caller; `opts.glaze` has no non-test caller; `FoodModels.use` swaps values/palette for the TestPlace2 prototype (`FoodModels.luau:67-68`, :86-88).
 9. `CatalogueMeshes` has no ids set in this tree; `tools/meshes` host scripts (`build.py`, `dump_specs.py`, `gen_catalogue_meshes.py`) are Python (per the earlier partial survey).
+
+---------------------------------------------------------------------------------------------------------------------
+## 8. Drinks' vessels (brief 72 item 18; the user, 2026-11-16, and the director's acceptance of the type mapping)
+
+Each drink comes in its own vessel. Food owns the parts constructors, the recipes, DrinkLay, PourRules and the sips; meshes
+owns the vessel meshes.
+- Soju, Grapefruit Soju, Yuja Soju: the green bottle and the shot glasses, as now. Beer and Somaek: the brown bottle and
+  the beer glass, as now.
+- Makgeolli: a BrassKettle that pours into BrassBowls. Barley Tea: a Teapot that pours into handle-less TeaCups. Both pour
+  as the soju bottle does.
+- Served poured, one glass each: Full Moon, a HighballGlass with ice; Eclipse, a Coupe; Halo, a StemGlass; Moonwater, a
+  TallGlass with a crescent of ice; Umbra Old Fashioned, a RocksGlass with one big cube.
+- The other drinks, by type: Oxblood Negroni and Walnut Smoke, a RocksGlass; Gramophone, a Coupe; Blue Hour, a
+  HighballGlass; Lightstick Soda, a TallGlass (with its glow stick).
+- Champagne Tower: its coupes, as now (out of brief 72's meshes).
