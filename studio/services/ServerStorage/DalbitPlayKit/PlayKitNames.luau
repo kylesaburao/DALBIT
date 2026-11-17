@@ -40,6 +40,11 @@ return table.freeze({
 		"PlayKitProbeNames",
 		"PlayKitProbeRead",
 		"PlayKitProbeRules",
+		"PlayKitStaged",
+		"PlayKitAudio",
+		"PlayKitAudioRules",
+		"PlayKitStream",
+		"PlayKitStreamRules",
 	}),
 	Attr = table.freeze({
 		OpenedAt = "OpenedAt",
