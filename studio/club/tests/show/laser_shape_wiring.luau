@@ -68,6 +68,23 @@ do
 	)
 end
 
+-- every shape name of LaserNames has a level, a family and, at the room level, its own draw module: a name added to
+-- LaserNames.Shape without the rest of its wiring
+do
+	local bad: { string } = {}
+	for _, shape in LaserNames.Shape do
+		local level = LaserNames.LevelOf[shape]
+		if
+			level == nil
+			or LaserNames.FamilyOf[shape] == nil
+			or (level == LEVEL.Room and not LaserDraw.drawsByShape(shape))
+		then
+			table.insert(bad, shape)
+		end
+	end
+	check(#bad == 0, `every LaserNames.Shape name is wired: a level, a family, a draw ({table.concat(bad, " ")})`)
+end
+
 -- every shape of LaserNames has a family (brief 76 item 4: any hero's accent comes from its family); every room-level
 -- shape is drawn by its own module, and only those are
 do
