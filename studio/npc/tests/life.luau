@@ -1141,6 +1141,14 @@ test("roomAt: the private room whose rect holds the point, edges included; nil o
 	eq(HouseRules.roomAt({ 60, 150 }, rooms), nil, "the hall")
 end)
 
+test("lentOver: a body lent to the club is taken back only once lent longer than the limit; not lent: never", function()
+	local limit = 100 -- the test's own limit: the decision takes it as an argument
+	eq(HouseRules.lentOver(1000, 1000 + limit - 1, limit), false, "lent for less than the limit stays held")
+	eq(HouseRules.lentOver(1000, 1000 + limit, limit), false, "at the limit exactly")
+	eq(HouseRules.lentOver(1000, 1000 + limit + 1, limit), true, "past the limit it returns")
+	eq(HouseRules.lentOver(nil, 5000, limit), false, "a body already back (no lend time) has no timer")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

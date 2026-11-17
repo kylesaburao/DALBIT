@@ -109,6 +109,8 @@
 --       the club, coming back: "Party" when its want is no longer that walk's (mine false: its party gave it a newer
 --       one, which it carries out), else "Seat" (its party seated with a seat for it), "Club" (its party staying in
 --       the club: it dances again) or "Stand"
+--   HouseRules.lentOver(lentAt, now, limit) -- whether a body lent to the club at lentAt (nil: not lent) has been lent
+--       longer than limit seconds at now, so its party takes it back
 --   HouseRules.ahead(post)             -- the plan point a stud ahead of post { x, y, yaw } (Plan's posts: yaw counter-
 --       clockwise from north, FACE_N 0 and FACE_W 90): the point it faces, as a post's toward
 --   HouseRules.clubRoom(members, free) -- a celebrity visit's places in its ECLIPSE leg: member k's set ("Vip", a
@@ -805,6 +807,10 @@ end
 function HouseRules.ahead(post: { number }): { number }
 	local yaw = math.rad(post[3])
 	return { post[1] - math.sin(yaw), post[2] + math.cos(yaw) }
+end
+
+function HouseRules.lentOver(lentAt: number?, now: number, limit: number): boolean
+	return lentAt ~= nil and now - lentAt > limit
 end
 
 function HouseRules.rejoin(mine: boolean, seated: boolean, clubStay: boolean): string
