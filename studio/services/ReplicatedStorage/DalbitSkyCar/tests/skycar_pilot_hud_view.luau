@@ -15,6 +15,7 @@ local SkyCarPilotHudView = require("../SkyCarPilotHudView")
 
 local W = Kit.SkyCar.Screen.Words
 local MPS = Kit.SkyCar.Screen.MetersPerStud
+local REACH = Kit.SkyCar.Screen.ClearanceReach
 local KEYS = Kit.SkyCar.Flight.Keys
 local PREFIX = HousePromptRules.Name.GamepadPrefix
 local Input = SkyCarPilotHudView.Input
@@ -43,6 +44,8 @@ local function readout(over: { [string]: any }): SkyCarPilotHudView.Readout
 	local r = {
 		speed = 0,
 		height = 0,
+		altitude = 0,
+		clearance = nil,
 		limit = false,
 		low = false,
 		stopped = true,
@@ -138,13 +141,48 @@ test("the indoor marker reads the car's distance in whole metres", function()
 end)
 
 test("the passenger panel: title, the pilot's name in its own case, speed and height, nothing more", function()
-	local p =
-		SkyCarPilotHudView.passenger(readout({ speed = 31 / MPS, height = 310 / MPS }), "Dragonfly_Hanwoo_99x", W, MPS)
+	local p = SkyCarPilotHudView.passenger(
+		readout({ speed = 31 / MPS, altitude = 310 / MPS, clearance = 4 / MPS }),
+		"Dragonfly_Hanwoo_99x",
+		W,
+		MPS,
+		REACH
+	)
 	check(p.title == W.Title and p.pilot == "Dragonfly_Hanwoo_99x", "title or name changed")
 	check(
 		p.speed == string.format(W.SpeedFormat, 31) and p.height == string.format(W.HeightFormat, 310),
 		"readouts wrong"
 	)
+	check(p.clearance == string.format(W.ClearanceFormat, 4), "clearance line wrong: " .. p.clearance)
+end)
+
+test("the metre scale is the house's, derived from Kit.HallGear.StudsPerMetre", function()
+	check(math.abs(MPS * Kit.HallGear.StudsPerMetre - 1) < 1e-9, "MetersPerStud is not 1 over StudsPerMetre")
+	check(MPS ~= Kit.ClubLife.Show.MetersPerStud, "the sky car still reads the stadium's scale")
+end)
+
+test("HEIGHT is Root's height over the street and never reads the probe", function()
+	check(SkyCarPilotHudView.altitude(2000, 1500) == 500, "altitude over the street")
+	check(SkyCarPilotHudView.altitude(1400, 1500) == -100, "below the street is negative")
+	check(SkyCarPilotHudView.altitude(300, nil) == 300, "an unknown street reads the zero plane")
+	-- a probe miss (clearance nil) and a hit leave the same altitude, so HEIGHT never sticks at a probe's reach
+	local miss = SkyCarPilotHudView.passenger(readout({ altitude = 500 }), "", W, MPS, REACH)
+	local hit = SkyCarPilotHudView.passenger(readout({ altitude = 500, clearance = 40 }), "", W, MPS, REACH)
+	check(miss.height == hit.height, "the clearance changed HEIGHT")
+	check(miss.height == string.format(W.HeightFormat, SkyCarPilotHudView.metres(500, MPS)), "HEIGHT words")
+	check(
+		miss.height ~= string.format(W.HeightFormat, SkyCarPilotHudView.metres(Kit.SkyCar.Flight.HeightProbe, MPS)),
+		"HEIGHT stuck at the probe's reach"
+	)
+end)
+
+test("the clearance line: shown on a hit within reach, hidden on a miss or beyond reach", function()
+	local hit = SkyCarPilotHudView.clearance(4 / MPS, W, MPS, REACH)
+	check(hit == string.format(W.ClearanceFormat, 4), "hit: " .. hit)
+	check(SkyCarPilotHudView.clearance(nil, W, MPS, REACH) == "", "a miss shows a line")
+	check(SkyCarPilotHudView.clearance(REACH, W, MPS, REACH) ~= "", "hidden at the reach")
+	check(SkyCarPilotHudView.clearance(REACH + 1, W, MPS, REACH) == "", "shown beyond the reach")
+	check(string.upper(hit) == hit and not string.find(hit, "\u{B7}"), "not upper case or has a middle dot")
 end)
 
 print(passed .. " passed, " .. #failed .. " failed")

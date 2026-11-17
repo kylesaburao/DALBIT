@@ -18943,8 +18943,11 @@ do
 		-- the pilot HUD, the MOON menu's VIP tab, the staff panel's SKY CARS section and the indoor marker. Words are upper
 		-- case (Kit.Display's text); runtime only, no Build or context constructor reads it
 		Screen = table.freeze({
-			-- metres in one stud, the project's scale: the readouts' M and M/S
-			MetersPerStud = Kit.ClubLife.Show.MetersPerStud,
+			-- metres in one stud, the house's scale (an avatar is Kit.HallGear.AvatarMetres tall): the readouts' M and M/S
+			MetersPerStud = 1 / Kit.HallGear.StudsPerMetre,
+			-- the clearance line shows only on a probe hit within this many studs below Root, a landing aid (HEIGHT reads
+			-- the altitude over the street with no ray)
+			ClearanceReach = 300,
 			Words = table.freeze({
 				Title = "SKY CAR",
 				-- the pilot HUD's state word, one at a time; BOOST is also the touch button's
@@ -18959,6 +18962,7 @@ do
 				Height = "HEIGHT",
 				SpeedFormat = "%d M/S",
 				HeightFormat = "%d M",
+				ClearanceFormat = "%d M BELOW", -- the clearance to the surface below Root (the probe's hit)
 				Lock = "LOCK",
 				Locked = "LOCKED",
 				Exit = "EXIT",
