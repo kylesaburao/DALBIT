@@ -31,7 +31,7 @@
 --                                                 into the open one when it is closer than 1/FLASH_CAP_RATE (the larger height wins);
 --                                                 nothing under reduce motion
 --   HallPulseRules.advance(state, dt)          -- the clock
---   HallPulseRules.pulse(state, beatSeconds, params) -- 0..1: rise over FLASH_ON, then an e-fold of a quarter beat
+--   HallPulseRules.pulse(state, beatSeconds, params) -- 0..1: rise over flashOn, then an e-fold of a quarter beat
 --   HallPulseRules.height(weight, level, scale) -- a pulse's height: scale x weight x (HeightBase + HeightLevel x L)
 --   HallPulseRules.lift(beats, beatSeconds, delayBeats, riseBeats, reduce, params) -- 0..1 phrase lift envelope, beats since the
 --                                                 phrase line: rise over max(riseBeats, 1/FLASH_CALM_RATE), hold a bar, fall a bar;
@@ -65,7 +65,7 @@ local MixConfig = require("./MixConfig")
 local MixJudge = require("./MixJudge")
 
 export type Params = {
-	flashOn: number, -- Kit.Detail.FLASH_ON: seconds a flash takes to rise
+	flashOn: number, -- Kit.ClubLife.Show.Flash.OnSeconds: seconds a flash takes to rise
 	capRate: number, -- Kit.Detail.FLASH_CAP_RATE: flashes a second at most
 	calmRate: number, -- Kit.Detail.FLASH_CALM_RATE: the floor of every rise, fade and ramp
 	rest: number, -- Kit.HallLights.Rest: a built light's share of its peak

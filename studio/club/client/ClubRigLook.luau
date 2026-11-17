@@ -2,7 +2,7 @@
 -- ECLIPSE's light rig: the frame's shared looks, which the heads, the haze, the pars, the strobes, the walls and the
 -- lasers each draw from.
 --   ClubRigLook.flashes(s)  -- the flashes: the strobes (s.strobeLit by place) and the heads (s.headOn, s.headLit by
---       place) flash on a drop and under the "Strobe" cue, each FlashOn seconds long; none with reduce motion on (the
+--       place) flash on a drop and under the "Strobe" cue, each cfg.flashOn seconds long; none with reduce motion on (the
 --       heads hold their wash instead). Each lamp has its own limit (brief 55 items 6, 7 and 23): FlashGuard.emitter on
 --       s.emitters under the lamp's key (s.strobeKeys, s.headKeys) at flashRate, a strict gap of 1 / flashRate from
 --       the lamp's last accepted flash, so no lamp's flash takes another's turn and a head and a strobe may start on
@@ -74,7 +74,7 @@ local function raveDownOf(s: State, key: string, gap: number): boolean
 end
 
 -- whether a flashing lamp is lit this frame: a start its limiter accepts now (at flashRate: no lamp flashes with
--- reduce motion on), or its last start within FlashOn
+-- reduce motion on), or its last start within flashOn
 local function litOf(s: State, key: string): boolean
 	return FlashGuard.emitter(s.emitters, key, s.clock, s.cfg.flashRate) or sinceFlash(s, key) < s.cfg.flashOn
 end
