@@ -134,7 +134,7 @@ local function world(box: any, anchor: any, seats: { any })
 					entry.attrs[k] = v
 				end
 			end,
-			add = function(folder: any, recipe: string, pivot: any, attrs: { [string]: any }?): any
+			add = function(folder: any, recipe: string, pivot: any, _attrs: { [string]: any }?): any
 				nextId += 1
 				local entry = node(tostring(nextId), folder)
 				entry.attrs[RECIPE_ATTR], entry.attrs[PIVOT_ATTR] = recipe, pivot
@@ -217,21 +217,24 @@ test("dish: the entry is laid where the free spot finds room, posed by the calle
 end)
 
 -- ---------------------------------------------------------------- the stew pot's Bowl
-test("bowl: the pot's Bowl spot at its Pivot, the pot standing on it; the spot goes when the pot is destroyed", function()
-	local m, spots = world(BOX, partAnchor(0, 0), {})
-	local folder = node("G1")
-	local pot = node("12", folder)
-	pot.attrs[RECIPE_ATTR], pot.attrs[PIVOT_ATTR] = POT, { at = "pot" }
-	SettingSpots.bowl(m, "G1", pot)
-	local s = spots["G1/Bowl_12"]
-	eq(s[ATTR.Kind], KIND.Bowl, "kind")
-	eq(s[ATTR.Pivot].at, "pot", "pivot is the pot's")
-	eq(s[ATTR.Size].X, 2 * POT_R, "the pot's footprint square")
-	eq(s[ATTR.Capacity], 1, "capacity")
-	eq(pot.attrs[ATTR.Spot], "Bowl_12", "the pot stands on its spot")
-	pot.onDestroy()
-	eq(spots["G1/Bowl_12"], nil, "gone with the pot")
-end)
+test(
+	"bowl: the pot's Bowl spot at its Pivot, the pot standing on it; the spot goes when the pot is destroyed",
+	function()
+		local m, spots = world(BOX, partAnchor(0, 0), {})
+		local folder = node("G1")
+		local pot = node("12", folder)
+		pot.attrs[RECIPE_ATTR], pot.attrs[PIVOT_ATTR] = POT, { at = "pot" }
+		SettingSpots.bowl(m, "G1", pot)
+		local s = spots["G1/Bowl_12"]
+		eq(s[ATTR.Kind], KIND.Bowl, "kind")
+		eq(s[ATTR.Pivot].at, "pot", "pivot is the pot's")
+		eq(s[ATTR.Size].X, 2 * POT_R, "the pot's footprint square")
+		eq(s[ATTR.Capacity], 1, "capacity")
+		eq(pot.attrs[ATTR.Spot], "Bowl_12", "the pot stands on its spot")
+		pot.onDestroy()
+		eq(spots["G1/Bowl_12"], nil, "gone with the pot")
+	end
+)
 
 test("bowlMove: the spot leaves the old table and is written at the new one from the new Pivot", function()
 	local m, spots = world(BOX, partAnchor(0, 0), {})

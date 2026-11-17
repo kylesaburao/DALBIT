@@ -776,8 +776,8 @@ local function layCentre(s: State, key: string, layout)
 			{ Seed = rng:NextInteger(1, 1e6) }
 		)
 	end
-	laid.ScrapDish = m.SettingSpots.dish(m, folder, spotFor, function(v: Vector3, yaw: number, r: number): CFrame
-		return pivotAt(footOn(s, v, { { v.X, v.Z, r } }), yaw)
+	laid.ScrapDish = m.SettingSpots.dish(m, folder, spotFor, function(at: Vector3, turn: number, r: number): CFrame
+		return pivotAt(footOn(s, at, { { at.X, at.Z, r } }), turn)
 	end)
 	if #missing > 0 then
 		warn("Setting: no room at " .. key .. " for " .. table.concat(missing, ", "))
