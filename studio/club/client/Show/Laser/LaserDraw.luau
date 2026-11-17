@@ -255,8 +255,8 @@ DRAW[LEVEL.Venue] = LaserVenueShapes.evaluate
 table.freeze(DRAW)
 -- the shapes drawn by their own module (brief 76's coordinated shapes), before the dispatch by level; and which of
 -- them each module draws in full
--- OneBeam (optional): the shapes the module lights at one beam per laser, so a venue's record budgets them at one
-type ShapeModule = { Shapes: { Shape }, Ready: { [Shape]: true }, OneBeam: { [Shape]: true }?, evaluate: Draw }
+-- OneBeam: the shapes the module lights at one beam per laser, so a venue's record budgets them at one
+type ShapeModule = { Shapes: { Shape }, Ready: { [Shape]: true }, OneBeam: { [Shape]: true }, evaluate: Draw }
 local SHAPE_MODULES: { ShapeModule } = { LaserChaseShapes, LaserSnapShapes }
 local BY_SHAPE: { [string]: Draw } = {}
 local READY: { [string]: boolean } = {}
@@ -269,7 +269,7 @@ for _, module in SHAPE_MODULES do
 	for shape in module.Ready do
 		READY[shape] = true
 	end
-	for shape in module.OneBeam or {} do
+	for shape in module.OneBeam do
 		ONE_BEAM[shape] = true
 	end
 end
