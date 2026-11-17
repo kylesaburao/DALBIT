@@ -7290,6 +7290,28 @@ Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              list and the orders' window show whole rows only; on a short
              screen the category chips scroll in one row so the list keeps
              MinListRows; an order's line is its first item and +N MORE.
+             Each tablet Model also carries the attribute OrderRow (brief 71;
+             OrderRowRules.ATTR.Row), the table's open items for the row of
+             icons each client draws over it: a JSON string
+             (OrderRowRules.encode) of one entry per ticket per menu item,
+             oldest ticket first: { id "<ticket>:<item>", item, count, phase
+             Waiting | Cooking | Carrying | Landed, start (server time,
+             workspace:GetServerTimeNow), length (seconds), done }.
+             ServerScriptService.DalbitFood.FoodOrderRow writes it (FoodTablets
+             steps it each food pass; the logic is the pure OrderRowFeed) for
+             every grill tablet and every tablet place's tablet, NPC parties'
+             tickets included, only when it changes; unset until the tablet
+             first has an entry, "[]" once it has had one and has none. Phases
+             follow the panel's word (FoodRules.stateWord): Sent is Waiting;
+             before the plate is made Cooking (cook plus plate seconds from the
+             ticket); plated and not yet picked up Cooking with done; from the
+             server's pickup (FoodTray.pickup, wired by Food.server's
+             tablets.usePickups) Carrying, its length the straight line to the
+             tablet times Kit.Food.OrderRow.Detour at Kit.Npc.WalkSpeed plus,
+             for a lower-floor tray, the legs to the service lift's stands and
+             Kitchen.ride; Landed from FoodBus.Delivered for LandedFlash plus
+             FadeSeconds. An NPC ticket has no basket: each kitchen class
+             shows Kit.Food.OrderRow.ClassItem's menu item.
 House        Service (one job queue) carries Order, Bill, Visit, Cook,
              Plate, Lift and Carry; a party orders as it sits and is Served
              when its last tray lands. At server start a party already
