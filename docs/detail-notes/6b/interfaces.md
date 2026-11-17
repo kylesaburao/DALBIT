@@ -523,15 +523,25 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
     - Class Open.
     The folder goes when the place goes or stops being Open. Readers with no Seat to stand at (the NPC routine's
     job at an Open table) read the folder's Pivot, Size and Class.
-- Written today at a sat grill table: the extent, `Grill` (`Grill`, the cooking plane), `Rest` and `Lettuce` (the tool
-  rest and the basket, the centre's), and per place `Plate_<n>`, `Drink_<n>`, `Rest_<n>` and `Dip_<n>` (n the place's
-  plate entry id; each names its Seat; the place glass stands on its Drink spot). Still to write, by their owners'
-  callers through `TableItems.spot`: `Bowl` (with the rice and stew entries, the tray's FoodLay), `Scrap`, `Bottle`
-  (6b3-F's scrap dish and water bottle, once laid), `Stand` and `Ledge` (B4's and F's anchors).
+- Written today at a sat grill table: the extent, `Grill` (`Grill`, the cooking plane), `Rest`, `Lettuce` and `Scrap` (the
+  tool rest, the basket and the scrap dish, the centre's; the dish is a `ScrapDish` entry in the free spot nearest the
+  grill, `Scrap` its foot's Pivot, scraps laid on it standing on its floor until EmptyScrap clears them), per place
+  `Plate_<n>`, `Drink_<n>`, `Rest_<n>` and `Dip_<n>` (n the place's plate entry id; each names its Seat; the place glass
+  stands on its Drink spot) and per stew pot `Bowl_<n>` (n the pot entry's id, written by FoodLay as the pot is laid, at
+  the pot's Pivot; the pot stands on it; it moves with the pot and goes when the pot does). Still to write, by their
+  owners' callers through `TableItems.spot`: `Bowl` for a rice bowl (no entry is laid for one yet), `Bottle` (the water
+  bottle's, once laid) and `Ledge` (F's anchors).
+  - At an Open surface (`SettingSpots.open(m, key, root)`, from FoodTablets): one `Scrap` spot with its `ScrapDish`
+    entry (under `Settings/<key>`, so ClearOpenTable leaves it), at the surface's centre, slid along its longer side
+    clear of the tablet's foot (`SpotPlans.dish`); one `Stand_<n>` spot per seat of the key (n the seat's place in
+    `Tables.seatsOf`; each names its Seat), the part of the surface within `Kit.Food.Spot.StandReach` of the seat along
+    each of its axes (`SpotPlans.stand`). A key anchored on a seat, a surface narrower than the dish, and a seat with no
+    surface within reach get none, each said once.
   - Open item: `Stand` and `Ledge` spots hang off each surface's own `SetDown` anchor (C8), never a tablet place's
     anchor. One place key can span a zone's surfaces (`Eclipse_1`'s anchor is on the service bar counter while its
     seats are the whole club and its booths; `GlassBar_Lounge` and the cart's serves are anchored on a Seat), so a
-    Stand at the place anchor would glow at the bar from a booth and land a glass far from its diner. No code yet.
+    Stand at the place anchor would glow at the bar from a booth and land a glass far from its diner. A Stand is
+    written only for a seat with the anchor's surface within reach (above); the other seats of such a key have none.
 - An entry carries its hand kind as `Hand.ENTRY.Item` (a `Hand.ITEM` value) where FoodKind doesn't say it (a laid
   morsel, side or leaf); the client reads it before FoodKind.
 - A wrap's contents (`FoodActRules.wrapContents`) are every wrappable entry (`FoodActRules.WRAPPABLE`: a Piece, a
