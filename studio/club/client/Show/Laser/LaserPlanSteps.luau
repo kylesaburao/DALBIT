@@ -254,6 +254,7 @@ local function stepOf(
 		sunburstEpoch = nil,
 		sweepEpoch = nil,
 		atLevel = table.freeze(atLevel),
+		sync = slot.sync,
 	}
 	return step
 end
