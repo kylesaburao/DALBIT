@@ -182,36 +182,37 @@ for _, player in Players:GetPlayers() do
 	task.spawn(load, player)
 end
 
+-- the final saves (a leaving player's, and each player's at shutdown) still running: the close waits for them all
+local finalSaves = 0
+local closeWaiter: thread? = nil -- the close, yielded until the last final save ends
+local function finalSave(player: Player, s: State)
+	finalSaves += 1
+	flush(player, s)
+	save(player, s)
+	finalSaves -= 1
+	local waiter = closeWaiter
+	if finalSaves == 0 and waiter ~= nil then
+		closeWaiter = nil
+		task.spawn(waiter)
+	end
+end
+
 Players.PlayerRemoving:Connect(function(player: Player)
 	local s = states[player]
 	states[player] = nil
 	warned[player] = nil
 	if s ~= nil then
-		flush(player, s)
-		save(player, s)
+		finalSave(player, s)
 	end
 end)
 
--- at shutdown every player's settings save at once, and the close waits for the last
+-- at shutdown every player's settings save at once, and the close waits for the last, leave saves included
 game:BindToClose(function()
-	local closing = coroutine.running()
-	local yielded = false -- the close is waiting, so the last save resumes it
-	local left = 0
-	for _ in states do
-		left += 1
-	end
 	for player, s in states do
-		task.spawn(function()
-			flush(player, s)
-			save(player, s)
-			left -= 1
-			if left == 0 and yielded then
-				task.spawn(closing)
-			end
-		end)
+		task.spawn(finalSave, player, s)
 	end
-	if left > 0 then
-		yielded = true
+	if finalSaves > 0 then
+		closeWaiter = coroutine.running()
 		coroutine.yield()
 	end
 end)
