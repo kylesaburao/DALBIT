@@ -11,8 +11,8 @@
 -- full model when it can; a new Pivot moves it), and holds no model while Held. A near table's grill pieces
 -- get their meat (FoodRecipes.onSlab) on the slab, following it as it turns, the slab hidden here
 -- (LocalTransparencyModifier); a far one's show the slab. Every model carries TableKey and ItemId (the entry's name, a
--- slab's name), and TableDetail.live maps it back (entryOf, slabOf; pieces maps a slab to its meat) for FoodClient's
--- clicks and colours.
+-- slab's name), and TableDetail.live maps it back (entryOf and byKey, slabOf; pieces maps a slab to its meat) for
+-- FoodClient's clicks and colours.
 -- Flair: a build notes the flair slots its recipe asked for with the entry's FlairId (TableDetail.worn); when 6c
 -- registers a slot's builder later (TableDetail.flair, after the first scan), every entry whose build asked for that
 -- slot is built again, so it wears the flair (a Cup on a glass, a Plate on a plate, the setting's slots alike).
@@ -99,7 +99,7 @@ end
 
 local function drop(rec)
 	if rec.model then
-		live.entryOf[rec.model] = nil
+		TableDetail.untrack(rec.key, rec.model)
 		rec.model:Destroy()
 		rec.model = nil
 	end
@@ -129,7 +129,7 @@ local function build(rec)
 		warn("TableDetail: " .. tostring(attrs[A.Recipe]) .. " at " .. rec.key .. ": " .. tostring(model))
 	elseif typeof(model) == "Instance" then
 		stamp(model, rec.key, entry.Name)
-		live.entryOf[model] = entry
+		TableDetail.track(rec.key, model, entry)
 		rec.model = model
 	end
 end
