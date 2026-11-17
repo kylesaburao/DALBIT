@@ -77,10 +77,7 @@ export type Halves = { right: number, left: number }
 
 local F, P = OrderRowRules.FIELD, OrderRowRules.PHASE
 
-local PHASES: { [string]: boolean } = {}
-for _, name in P do
-	PHASES[name] = true
-end
+local PHASES: { [string]: boolean } = { [P.Waiting] = true, [P.Cooking] = true, [P.Carrying] = true, [P.Landed] = true }
 
 -- JSON of one flat record: strings, numbers and booleans only (the shape's whole vocabulary)
 local ESCAPES: { [string]: string } = { ['"'] = '\\"', ["\\"] = "\\\\" }
