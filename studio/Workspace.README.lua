@@ -8561,7 +8561,7 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                strobe, or a staff cue's lit in its place. With Families.Strobes
                on, a drop's first DROP_TIME seconds flash them under a room row
                too (ECLIPSE's room row wins there), and where the strobe is nil
-               the level's beat flashes (Rave, Event) do as well; each FLASH_ON
+               the level's beat flashes (Rave, Event) do as well; each Flash.OnSeconds
                seconds, room and own flashes together spaced by Comfort.flashRate.
                Off under reduce motion and with no music.
                From a peak drop's lead through the ease after it, MomentPools

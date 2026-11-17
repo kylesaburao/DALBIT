@@ -342,7 +342,7 @@ local function levelsOf(
 		flashMaxRate = venue.Show.Flash.MaxRate,
 		emitters = emitters,
 		calmRate = venue.Show.Flash.CalmRate,
-		flashOn = Kit.Detail.FLASH_ON,
+		flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 		warn = deps.warn,
 		momentFactor = StadiumMoments.factor(show.manifest, P.cones, beams, deps.warn),
 	})
@@ -513,7 +513,7 @@ local function strobesOf(
 		warn = deps.warn,
 		emitters = emitters,
 		maxRate = deps.venue.Show.Flash.MaxRate,
-		flashOn = Kit.Detail.FLASH_ON,
+		flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 	})
 end
 

@@ -85,7 +85,7 @@ for _, entry in MixBound.entries() do
 	end
 end
 local params: HallPulseRules.Params = {
-	flashOn = Kit.Detail.FLASH_ON,
+	flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 	capRate = Kit.Detail.FLASH_CAP_RATE,
 	calmRate = Kit.Detail.FLASH_CALM_RATE,
 	rest = Kit.HallLights.Rest,
