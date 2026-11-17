@@ -44,8 +44,9 @@
 --   - calm sections (brief 55 items 3 and 9): every frame of a calm section, intro or rest lights a beam, at most
 --     Engine.CalmBeams, at most one per laser (a venue-wide sheet or halo), and every such stretch turns once in
 --     Shapes.TurnBars.Soft bars (a slow sheet's or halo's sweep);
---   - the groove (brief 55 item 18): every frame of a main section lights at most Engine.GrooveBeams beams, all from one
---     neighbour group, in a fan or group shape;
+--   - the groove (brief 55 item 18, brief 76 item 16): every frame of a main section lights a fan or group shape, either
+--     at most Engine.GrooveBeams beams all from one neighbour group, or, for a fan move while Engine.MainAllLasers holds,
+--     one beam per laser on lasers of every group (the cap above holding the count);
 --   - builds (brief 55 item 18): a fan or group shape, within the cap (the beam limits above); drops alone may light a
 --     venue-wide shape on every laser, to the cap;
 --   - drops (items 1 and 29, brief 55 item 25), on every track of each venue's lists: a drop's hero lights beams, its
@@ -446,6 +447,20 @@ end
 local CALM_SET = { LaserNames.Phase.Calm, LaserNames.Phase.Intro, LaserNames.Phase.Rest }
 local HIGH_SET = { LaserNames.Phase.Build, LaserNames.Phase.Drop }
 
+-- whether some laser lights more than one beam in the frame
+local function doubledIn(out: LaserEngine.Out): boolean
+	for _, beams in out.beams do
+		local lit = 0
+		for _, b in beams do
+			lit += if b.lit then 1 else 0
+		end
+		if lit > 1 then
+			return true
+		end
+	end
+	return false
+end
+
 -- the frame's lit beams into the measure: dark high-energy frames outside a dark beat, dark or crowded calm frames
 local function lightsInto(m: Measure, engine: Engine, step: LaserDraw.Step?, out: LaserEngine.Out, beat: number)
 	if step == nil then
@@ -460,15 +475,7 @@ local function lightsInto(m: Measure, engine: Engine, step: LaserDraw.Step?, out
 	end
 	if table.find(CALM_SET, step.phase) ~= nil then
 		m.darkCalm += if out.lit == 0 then 1 else 0
-		local doubled = false
-		for _, beams in out.beams do
-			local lit = 0
-			for _, b in beams do
-				lit += if b.lit then 1 else 0
-			end
-			doubled = doubled or lit > 1
-		end
-		m.overCalm += if out.lit > TUNING.CalmBeams or doubled then 1 else 0
+		m.overCalm += if out.lit > TUNING.CalmBeams or doubledIn(out) then 1 else 0
 	end
 	if step.phase == LaserNames.Phase.Main then
 		local layout = engine.rig.layout
@@ -484,8 +491,26 @@ local function lightsInto(m: Measure, engine: Engine, step: LaserDraw.Step?, out
 		end
 		local hero = step.hero
 		local venueLevel = hero ~= nil and hero.level == LEVEL.Venue
-		m.groove += if out.lit > TUNING.GrooveBeams or spread or venueLevel then 1 else 0
+		local oneGroup = not spread and out.lit <= TUNING.GrooveBeams
+		local everyLaser = TUNING.MainAllLasers and hero ~= nil and hero.level == LEVEL.Fan and not doubledIn(out)
+		m.groove += if venueLevel or not (oneGroup or everyLaser) then 1 else 0
 	end
+end
+
+-- brief 76 item 16: a main section's fan move takes every laser that can draw it, one beam each, up to the cap; the
+-- main fan steps that don't, and how many main fan steps there are
+local function mainFaults(rig: LaserDraw.Rig, engine: Engine): (number, number)
+	local faults, count = 0, 0
+	for _, step in engine.steps do
+		local hero = step.hero
+		if step.phase == LaserNames.Phase.Main and hero ~= nil and hero.level == LEVEL.Fan then
+			count += 1
+			local found = rig.members[LaserDraw.key(hero.level, hero.shape)]
+			local want = math.min(#found.members, rig.cap)
+			faults += if hero.oneBeam and #hero.members == want then 0 else 1
+		end
+	end
+	return faults, count
 end
 
 -- a build's steps whose shape is at the venue level
@@ -577,8 +602,9 @@ for _, venue in VENUES do
 		sweep = {},
 		groove = {},
 		build = {},
+		main = {},
 	}
-	local maxBeams = 0
+	local maxBeams, mainFans = 0, 0
 	for _, key in venue.keys do
 		local engine = compile(venue, key)
 		local m = measure(venue, engine)
@@ -612,6 +638,11 @@ for _, venue in VENUES do
 		end
 		if m.groove > 0 then
 			table.insert(bad.groove, `{key} ({m.groove})`)
+		end
+		local mains, fans = mainFaults(venue.rig, engine)
+		mainFans += fans
+		if mains > 0 then
+			table.insert(bad.main, `{key} ({mains} of {fans})`)
 		end
 		local builds = buildFaults(engine)
 		if builds > 0 then
@@ -652,11 +683,19 @@ for _, venue in VENUES do
 	)
 	check(
 		#bad.groove == 0,
-		`{venue.name}: a groove lights one group's fan or group shape, at most {TUNING.GrooveBeams} beams{named(
+		`{venue.name}: a groove lights one group's fan or group shape, at most {TUNING.GrooveBeams} beams, or a fan move on every laser at one beam each{named(
 			bad.groove
 		)}`
 	)
 	check(#bad.build == 0, `{venue.name}: a build draws a fan or group shape{named(bad.build)}`)
+	if TUNING.MainAllLasers then
+		check(
+			mainFans > 0 and #bad.main == 0,
+			`{venue.name}: a main section's fan move takes every laser at one beam each, up to the cap ({mainFans} stretches){named(
+				bad.main
+			)}`
+		)
+	end
 	check(
 		#bad.sweep == 0,
 		`{venue.name}: calm sections sweep once in {ENGINE.Shapes.TurnBars.Soft} bars{named(bad.sweep)}`

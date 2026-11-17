@@ -3,7 +3,9 @@
 -- answer: the laser engine (LaserPlan) budgets its layers by it and the stadium's ring LEDs read it. The steps:
 --   Calm   -- intros, breakdowns, outros, quiet main bars, rests and the pickup: up to Kit.LaserEngine.Engine.CalmBeams
 --          -- slow beams (item 9)
---   Groove -- a main section, the steady groove: one neighbour group, up to GrooveBeams beams
+--   Groove -- a main section, the steady groove: its fan moves on every laser at one beam each, to the venue's beam
+--          -- cap (brief 76 item 16, Kit.LaserEngine.Engine.MainAllLasers), any other shape one neighbour group, up to
+--          -- GrooveBeams beams
 --   Build  -- a build: groups join with its steps, faster (brief 51 items 23 and 73)
 --   Drop   -- a drop: the venue-wide shapes, to the venue's beam cap
 -- A bar's step follows its score phase (LaserScore.phaseOf, on SectionMap's bars): between, intro, calm and rest are

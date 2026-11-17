@@ -1,7 +1,9 @@
 --!strict
 -- LaserPlanLayers: a stretch's layers from a shape's members, their contract LaserPlan's header (members, the beam cap
--- and the budgets): shapeOf a wanted shape's members, newLayer, layerOf a capped hero layer, heroColour, heroBudget a
--- slot's budget by its phase, and budgeted a layer from a budget. Allocation: each layer. State: none.
+-- and the budgets): shapeOf a wanted shape's members, newLayer, layerOf a capped hero layer, heroColour, everyLaser
+-- whether a slot's hero takes every laser (brief 76 item 16: a main section's fan move, while the engine's MainAllLasers
+-- holds, takes every laser at one beam each up to the beam cap, its pool set aside), heroBudget a slot's budget by its
+-- phase, and budgeted a layer from a budget. Allocation: each layer. State: none.
 -- Pure: no Roblox API, no Kit. ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserPlanLayers. Mirror of
 -- studio/club/client/Show/Laser/LaserPlanLayers.luau. Test: studio/club/tests/show/laser_engine.luau.
 local EnergyStep = require("./EnergyStep")
@@ -88,6 +90,11 @@ local function heroColour(slot: Slot): Colour
 	return if colour ~= nil then colour :: Colour else COLOUR.Hero
 end
 
+-- whether a slot's hero of a level takes every laser (the header)
+local function everyLaser(rig: Rig, slot: Slot, level: string): boolean
+	return rig.tuning.MainAllLasers and level == LEVEL.Fan and EnergyStep.ofPhase(slot.phase) == STEP.Groove
+end
+
 -- a slot's hero budget by its phase (the header): the members it may use, the most lasers and beams it lights, and
 -- its level
 local function heroBudget(
@@ -104,6 +111,8 @@ local function heroBudget(
 	local oneBeam = calm or whole(level, found.shape)
 	if calm then
 		beams = math.min(rig.cap, rig.tuning.CalmBeams)
+	elseif everyLaser(rig, slot, level) then
+		all, oneBeam = found.members, true
 	elseif energy == STEP.Groove then
 		beams = math.min(rig.cap, rig.tuning.GrooveBeams)
 	end
@@ -140,6 +149,7 @@ LaserPlanLayers.shapeOf = shapeOf
 LaserPlanLayers.newLayer = newLayer
 LaserPlanLayers.layerOf = layerOf
 LaserPlanLayers.heroColour = heroColour
+LaserPlanLayers.everyLaser = everyLaser
 LaserPlanLayers.heroBudget = heroBudget
 LaserPlanLayers.budgeted = budgeted
 
