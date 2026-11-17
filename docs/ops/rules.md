@@ -194,7 +194,10 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
 - **Built-in Roblox materials only, Parts and unions only** (no custom meshes,
   no MaterialVariants, no uploaded textures). The exceptions the user chose:
   6e's uploaded animations, and catalog clothing and accessories for avatar
-  items in 6a (ROADMAP).
+  items in 6a (ROADMAP); and the table's food, drinks and tableware (everything on the
+  table except the grill top) as uploaded Blender meshes with colour and normal
+  maps (brief 72; the user, 2026-11-16: "Convert the food items into meshes made
+  in blender rather than blocks").
 - **Detail over low poly, even for distant context** (the user, 2026-10-28,
   on a 49-part test tower: "Please add more detail. This is too low poly.";
   DECISIONS C3). The world reads as real architecture: fins, floor edges,
