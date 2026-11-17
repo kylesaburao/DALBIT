@@ -9699,26 +9699,26 @@ Kit.LaserEngine = table.freeze({
 		-- once, under the peak burst's whole-rig exemption; false holds it to Engine.BeamCap. The strobe lattice and every
 		-- other shape stay within the caps either way (item 12)
 		DownbeatHitWholeRig = true,
-	}),
-	-- brief 76 item 2 (the user: "By section energy"): how fired beams burst on and off by phase (Show/Laser/LaserFire),
-	-- in beats. Intro and calm stay steady and take none of these
-	Fire = table.freeze({
-		-- a burst's length in each phase: short bursts on, off between (item 1: "synced and chopped"); starting values
-		OnBeats = table.freeze({ Main = 1 / 4, Build = 1 / 8, Drop = 1 / 8 }),
-		-- main: one burst every this many beats (item 2: "beams fire on every beat or half-beat"); starting value
-		EveryBeats = table.freeze({ Main = 1 / 2 }),
-		-- a build's gap between bursts at its first bar and at its last (item 2: "the firing speeds up bar by bar through
-		-- the build"; item 20: per bar); starting values
-		BuildEveryBeats = table.freeze({ From = 1, To = 1 / 4 }),
-		-- a drop's bursts a second per laser (item 2: "rapid bursts up to the flash limit"): the flash limit itself
-		DropBurstRate = Kit.Detail.FLASH_CAP_RATE,
-	}),
-	-- brief 76 item 9 (the user: "Brighter, snappier, a touch thicker"): a downbeat hit's flare "briefly brighter and
-	-- about 1.5 times thicker before settling" (BeamOut.flare)
-	Flare = table.freeze({
-		Bright = 1.5, -- the beam's brightness at the flare's height, a multiple of its own; starting value
-		WidthScale = 1.5, -- the beam's width at the flare's height, a multiple of its own (item 9: "about 1.5 times thicker")
-		Beats = 1 / 4, -- the flare's length from the downbeat until it settles; starting value
+		-- brief 76 item 2 (the user: "By section energy"): how fired beams burst on and off by phase (Show/Laser/LaserFire),
+		-- in beats. Intro and calm stay steady and take none of these
+		Fire = table.freeze({
+			-- a burst's length in each phase: short bursts on, off between (item 1: "synced and chopped"); starting values
+			OnBeats = table.freeze({ Main = 1 / 4, Build = 1 / 8, Drop = 1 / 8 }),
+			-- main: one burst every this many beats (item 2: "beams fire on every beat or half-beat"); starting value
+			EveryBeats = table.freeze({ Main = 1 / 2 }),
+			-- a build's gap between bursts at its first bar and at its last (item 2: "the firing speeds up bar by bar through
+			-- the build"; item 20: per bar); starting values
+			BuildEveryBeats = table.freeze({ From = 1, To = 1 / 4 }),
+			-- a drop's bursts a second per laser (item 2: "rapid bursts up to the flash limit"): the flash limit itself
+			DropBurstRate = Kit.Detail.FLASH_CAP_RATE,
+		}),
+		-- brief 76 item 9 (the user: "Brighter, snappier, a touch thicker"): a downbeat hit's flare "briefly brighter and
+		-- about 1.5 times thicker before settling" (BeamOut.flare)
+		Flare = table.freeze({
+			Bright = 1.5, -- the beam's brightness at the flare's height, a multiple of its own; starting value
+			WidthScale = 1.5, -- the beam's width at the flare's height, a multiple of its own (item 9: "about 1.5 times thicker")
+			Beats = 1 / 4, -- the flare's length from the downbeat until it settles; starting value
+		}),
 	}),
 })
 -- The haze's swell into each drop in both venues (brief 51 items 28 and 71, studio/club/client/HazeSwell.luau, on
