@@ -37,3 +37,13 @@ Builder **quality** (TestPlace3, port 34875).
      costs; sky-car, after its follow-ups, takes the strict-typing and baseline debt outside `studio/npc`; the
      `studio/npc` debt and npc-efficiency items go to npc-clock after its in-flight work lands. Items needing the
      user's word are asked separately and recorded below.
+5. **The cleanup's open decisions** (the user, 2026-11-16):
+   - Time limits, "5 and 10 minutes (Recommended)": a celebrity waiting for a table gives up after 5 minutes (F5-01);
+     a celebrity lent to the club returns to their party after 10 (F4-06). Both as Kit values.
+   - Scrap and put-back spots (F1-17), "Build them": build them as the original brief specified (quality finds that
+     spec; any look question comes to the director).
+   - The gate, "Leave the gate as is (Recommended)": no change to the gate; the blind spots stay noted in
+     `docs/builders/quality.md`.
+   - Rust rewrites (brief 62), "Yes, include them": the owed Python tools are rewritten now, one at a time, to
+     byte-identical parity (`docs/ops/rules.md` "Tooling is Rust"); owner: builder **rust** (from
+     `docs/builders/b4-rust.md`).
