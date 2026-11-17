@@ -141,15 +141,26 @@ function OrderRowView.new(deps: Deps): View
 	local order: { string } = {}
 
 	local function rebuild(now: number)
-		-- an Entry has every field of an Icon but its optional flash, which `gone` never reads of an entry
-		local live: { OrderRowRules.Entry } = {}
-		for _, e in entries do
-			if not OrderRowRules.gone(e :: any, now, cfg) then
-				table.insert(live, e)
+		local row = OrderRowRules.row(entries, R.MaxIcons)
+		-- an icon whose tickets all landed past their fade is dropped for good, so the row closes up once
+		local goneItems: { [string]: boolean } = {}
+		local any = false
+		for _, data in row.shown do
+			if OrderRowRules.gone(data, now, cfg) then
+				goneItems[data.item] = true
+				any = true
 			end
 		end
-		entries = live -- a landed entry past its fade stays dropped, so step rebuilds once for it
-		local row = OrderRowRules.row(live, R.MaxIcons)
+		if any then
+			local live: { OrderRowRules.Entry } = {}
+			for _, e in entries do
+				if not goneItems[e.item] then
+					table.insert(live, e)
+				end
+			end
+			entries = live
+			row = OrderRowRules.row(entries, R.MaxIcons)
+		end
 		local keep: { [string]: boolean } = {}
 		table.clear(order)
 		for i, data in row.shown do
@@ -185,8 +196,8 @@ function OrderRowView.new(deps: Deps): View
 		rebuild(now)
 	end
 	function view.step(now: number, yaw: number)
-		for _, e in entries do
-			if OrderRowRules.gone(e :: any, now, cfg) then
+		for _, item in order do
+			if OrderRowRules.gone(shown[item].data, now, cfg) then
 				rebuild(now)
 				break
 			end
