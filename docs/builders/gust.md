@@ -3,6 +3,55 @@
 Started 2026-11-16 by dir4 as gust-hall's successor (gust-hall's file, `gust-hall.md`, keeps that area's history and
 open items, which this area now owns). No test place of its own: offline work; Studio is lent by the director.
 
+
+## Pause record (2026-11-17, form: pause)
+- Phase / step: brief 79 (GUST sky park lighting) between its final tuning Play and the user's yes on the look; brief 81
+  (JunctionMid in the old megatall's gap) built offline, held for the MOONLIGHT context turn. No builder survives:
+  a new gust starts from this file.
+- HEAD: this record lands on main from `gust-park-light` (docs only). Branches, both pushed:
+  `gust-park-light` (this file only); `gust-old-junction` 7c9afedfb (brief 81, worktree `k-bbq-roblox-gust-81`; from
+  b4c473b85; not landed). Uncommitted on purpose: none (captures are gitignored).
+- Place: MOONLIGHT in Edit after the last Play (the user saved it before that Play); nothing of gust's was ever
+  written in Edit; no sibling, backup or half-built folder of gust's.
+- Transient changes left in the place: none (every Play's client changes discarded at Stop; the sky Cue read back
+  "Cycle"). The last playtest left the client camera Scriptable at Stop, discarded with the Play.
+- Done: brief 79 item 4 (the cause): the orange, slatted ceiling is the always-on Soffit SurfaceLights over the park,
+  not the low sun (above, "In flight"); the user then chose items 8-11 (brief 79 on main 8b15af769): the park's ceiling
+  lights their own Kit kind at about 0.3 with shadows off; no stronger ceiling glow, the garden lights carry the night;
+  the zone only lifts shadows (ambient about x2, exposure +0.3, no sun cut); warm pond-edge lights; one read-only
+  tuning Play for the user's yes before building. rust cleared the seoul-facades changes (follow Hook::LiftLobby for a
+  park zone hook, test beside its tests; extend any hook-kind list); sky-car: add Park and Kit.Hall values in Kit.luau
+  in place, plain values. Brief 81: 7c9afedfb adds JunctionMid in Context.ownTower on its own
+  Random(Kit.OwnTower.MidSeed = 2), mock test over all three junctions (128 parts each, none colliding, OwnTower
+  1987), README 16/20/24; 76 suites pass, --check-new ALL PASS, folder check empty; the old slot had no infill.
+- Half done: brief 79's final tuning Play ran (2026-11-17) but its look is NOT ready for the user, and no reviewer has
+  checked its captures. Its findings (playtest, sonnet; unreviewed):
+  - With 67 park Soffits at 0.3 and shadows off, the zone at ambient x2 and exposure +0.3, the night garden lights
+    (bollard 1.5/16, uplight 2/48, lantern 1.5/18, step 1/8) and 20 pond-edge PointLights (1, range 12, no shadows,
+    1.5 inside the rim at Y 2.0): too dim at all three hours; x3 helps a little and flattens the night.
+  - The ceiling still read orange with hard slat shadows in view A at every hour, which disagrees with the earlier
+    Soffits-off capture (flood and shadows gone): unexplained. Check whether other lights or strips (the playtest
+    named "strip lights") light the beams, and that Shadows=false took.
+  - The day bases differed from the earlier run (noon exposure -0.5 against -0.3 earlier); the earlier tuning at
+    exposure +0.3 over -0.3 read as an even atrium at noon (tune1-noon-A/B).
+  - The pond is one Glass part in Gust `detail-16-9-0`, 58.5 x 55.2, centre (1335.7, 1.5, -306.1), top Y 1.8, rim top
+    about Y 2.1; it reads only as a pale patch at noon, so water needs its own answer (a light under or in the water).
+- Captures (local only, `k-bbq-roblox-gust/docs/gust79-captures/`, may be gone): the cause pair
+  `sunset-A-asis.jpg` (orange flood, hard slat shadows) and `sunset-A-nosoffit.jpg` (Soffits off: ceiling near black,
+  thin slot lines); `sunset-A-nodiffuse/-noambient/-nosun.jpg` (unchanged from asis); `night-*-asis.jpg` (park near
+  black, ceiling orange); `tune1-*`/`tune2-*` (the first tuning, reviewed: night C a lit evening garden at ambient x2
+  with the raised garden lights; noon A/B an even atrium; ceiling still orange); `final1-*` (the last candidate: dim,
+  ceiling orange) and `final2-*-C.jpg` (ambient x3); `baseline-night-B.jpg` (as it is: almost pitch black).
+- Waiting on: nothing from the director; the user's yes on a look (not yet shown).
+- Resume: (1) a new gust has a reviewer (sonnet) check the final1/final2 captures and finds why the ceiling stays
+  orange at Soffit 0.3 without shadows (a studio-reader or the next Play: list every Light under the hall's ceiling
+  by kind); (2) asks the director for one more read-only tuning Play in MOONLIGHT with that fixed and a stronger
+  exposure lift for day (the zone's factors the same at every hour), plus a water light, then shows the user;
+  (3) after the yes, implementers build: Kit kind for the park's ceiling lights (hall/lights.rs, junction ceiling
+  lights, keyed to HALL), the Park Interiors entry and its zone hook, pond lights in DayNight.kinds, garden light
+  values; ask for the MOONLIGHT turn. Brief 81 waits for quality's q70-dupes and sky-car's Context split, then rebases
+  and goes to a context turn (retake context.sums there).
+
 ## The area
 
 - **Owns:** everything `gust-hall.md` owned (J's interior hall and park, brief 66 answer 21; the hall package
