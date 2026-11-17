@@ -815,7 +815,14 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   TABLET prompt and the seat MENU prompts go (F). Its Model `Tablet_<key>` carries `GrillKey`, `Place`, `Class`,
   `TableNumber` (the table's number, or none), and `Screen` (`Tables.SCREEN`: Menu, OnItsWay, ThankYou), written by
   the food server from the table's orders; the client draws TABLE n over MENU, ON ITS WAY, THANK YOU in
-  Kit.Display spacing. The client glows its screen only for a player `isMember` (Assigned) or `inReach` (Open);
+  Kit.Display spacing.
+  It also carries `OrderRow` (brief 71; `OrderRowRules.ATTR.Row`): a JSON string (`OrderRowRules.encode`) of the
+  table's open items for the row each client draws over the tablet, one entry per ticket per menu item, oldest ticket
+  first: `{ id "<ticket>:<item>", item, count, phase (Waiting, Cooking, Carrying, Landed), start (server time,
+  `workspace:GetServerTimeNow`), length (seconds), done }`. `FoodOrderRow` writes it for every grill tablet and every
+  tablet place's tablet, NPC parties' tickets included, only when it changes: unset until the tablet first has an
+  entry, then `"[]"` when it has none. Phases follow `FoodRules.stateWord` (Sent is Waiting); the carry starts at
+  `FoodTray.pickup(ticketId)` (`{ at, trays }`, the latest `trayFor`), wired by `tablets.usePickups`. The client glows its screen only for a player `isMember` (Assigned) or `inReach` (Open);
   a click is the remote `OpenMenu`'s request: `Remotes.Tablet (key)` (client -> server), checked like a Pick, and at a
   free Assigned table it first takes the player a place (as sitting does).
 - Anchors (F builds them at its turn): every Open surface gets a TabletPlace Attachment with `Class = Open` and the
