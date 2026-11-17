@@ -3,7 +3,7 @@
 -- the group names are Kit.SkyCar.Bodies.Groups' (Groups), passed in, and SkyCarBodies applies the rule in the world.
 --   - the underside (the belly shell, each pod's and cruise thruster's Nozzle, each leg's Strut and Pad) never meets a
 --     character, leaving or not: people never hold a car off (item 73: "props and structure still do");
---   - the interior (every other collidable part of the car, the hull's, but the cabin floor: the dome, its spine and
+--   - the interior (every other collidable part of the car but the cabin floor: the Seats, the dome, its spine and
 --     hoops, the doors' panels and glass) never meets a leaving character, so one out of a seat walks out of the door
 --     (brief 75); everyone else meets it as before;
 --   - the cabin floor stays in the default group, so nobody falls through it.
@@ -11,7 +11,7 @@
 --   SkyCarBodyGroups.Underside              the underside's part names (from SkyCarNames.Part)
 --   SkyCarBodyGroups.order(groups) -> { string }   the group names in the order they are registered
 --   SkyCarBodyGroups.rules(groups) -> { Rule }     each pair of groups that does not collide
---   SkyCarBodyGroups.groupOf(name, groups) -> string?   the group of a collision hull part of that name: Underside,
+--   SkyCarBodyGroups.groupOf(name, groups) -> string?   the group of a collidable car part of that name: Underside,
 --                                           Interior, or nil for the cabin floor (left in the default group)
 -- Types: Groups, Rule.
 -- Test: tests/skycar_bodies.luau. ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarBodyGroups. Mirror of
