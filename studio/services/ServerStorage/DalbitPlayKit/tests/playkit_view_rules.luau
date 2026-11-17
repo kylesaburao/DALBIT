@@ -24,33 +24,39 @@ end
 local Fixture = Rules.NAMES.Fixture
 
 test("modes are phone and desktop only", function()
-	assert(Rules.isMode(Rules.NAMES.Mode.Phone))
-	assert(Rules.isMode(Rules.NAMES.Mode.Desktop))
-	assert(not Rules.isMode("tablet"))
-	assert(not Rules.isMode(nil))
+	assert(Rules.isMode(Rules.NAMES.Mode.Phone), "Rules.isMode(Rules.NAMES.Mode.Phone)")
+	assert(Rules.isMode(Rules.NAMES.Mode.Desktop), "Rules.isMode(Rules.NAMES.Mode.Desktop)")
+	assert(not Rules.isMode("tablet"), "not Rules.isMode('tablet')")
+	assert(not Rules.isMode(nil), "not Rules.isMode(nil)")
 end)
 
 test("a MOON balance is a whole number of 0 or more, or nil", function()
-	assert((Rules.checkFixture(Fixture.MoonBalance, 5000)))
-	assert((Rules.checkFixture(Fixture.MoonBalance, 0)))
-	assert((Rules.checkFixture(Fixture.MoonBalance, nil)))
-	assert(not Rules.checkFixture(Fixture.MoonBalance, 1.5))
-	assert(not Rules.checkFixture(Fixture.MoonBalance, -1))
-	assert(not Rules.checkFixture(Fixture.MoonBalance, "5"))
+	assert((Rules.checkFixture(Fixture.MoonBalance, 5000)), "(Rules.checkFixture(Fixture.MoonBalance, 5000))")
+	assert((Rules.checkFixture(Fixture.MoonBalance, 0)), "(Rules.checkFixture(Fixture.MoonBalance, 0))")
+	assert((Rules.checkFixture(Fixture.MoonBalance, nil)), "(Rules.checkFixture(Fixture.MoonBalance, nil))")
+	assert(not Rules.checkFixture(Fixture.MoonBalance, 1.5), "not Rules.checkFixture(Fixture.MoonBalance, 1.5)")
+	assert(not Rules.checkFixture(Fixture.MoonBalance, -1), "not Rules.checkFixture(Fixture.MoonBalance, -1)")
+	assert(not Rules.checkFixture(Fixture.MoonBalance, "5"), "not Rules.checkFixture(Fixture.MoonBalance, '5')")
 end)
 
 test("the staff mark is a boolean, or nil", function()
-	assert((Rules.checkFixture(Fixture.Staff, false)))
-	assert((Rules.checkFixture(Fixture.Staff, true)))
-	assert((Rules.checkFixture(Fixture.Staff, nil)))
-	assert(not Rules.checkFixture(Fixture.Staff, 1))
+	assert((Rules.checkFixture(Fixture.Staff, false)), "(Rules.checkFixture(Fixture.Staff, false))")
+	assert((Rules.checkFixture(Fixture.Staff, true)), "(Rules.checkFixture(Fixture.Staff, true))")
+	assert((Rules.checkFixture(Fixture.Staff, nil)), "(Rules.checkFixture(Fixture.Staff, nil))")
+	assert(not Rules.checkFixture(Fixture.Staff, 1), "not Rules.checkFixture(Fixture.Staff, 1)")
 end)
 
 test("an unknown fixture has no attribute and takes no value", function()
-	assert(Rules.fixtureAttr("Nope", { [Fixture.Staff] = "x" }) == nil)
-	assert(Rules.fixtureAttr(Fixture.Staff, { [Fixture.Staff] = "x" }) == "x")
+	assert(
+		Rules.fixtureAttr("Nope", { [Fixture.Staff] = "x" }) == nil,
+		"Rules.fixtureAttr('Nope', { [Fixture.Staff] = 'x' }) == nil"
+	)
+	assert(
+		Rules.fixtureAttr(Fixture.Staff, { [Fixture.Staff] = "x" }) == "x",
+		"Rules.fixtureAttr(Fixture.Staff, { [Fixture.Staff] = 'x' }) == 'x'"
+	)
 	local ok, why = Rules.checkFixture("Nope", 1)
-	assert(not ok and why ~= nil)
+	assert(not ok and why ~= nil, "not ok and why ~= nil")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
