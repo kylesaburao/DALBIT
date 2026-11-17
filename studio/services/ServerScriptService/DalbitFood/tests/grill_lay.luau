@@ -35,6 +35,30 @@ end
 local function vector(x, y, z)
 	return { X = x or 0, Y = y or 0, Z = z or 0 }
 end
+-- the standard globals Plan and Kit use while loading
+local GLOBALS = {
+	assert = assert,
+	bit32 = bit32,
+	error = error,
+	ipairs = ipairs,
+	math = math,
+	next = next,
+	os = os,
+	pairs = pairs,
+	pcall = pcall,
+	print = print,
+	select = select,
+	setmetatable = setmetatable,
+	string = string,
+	table = table,
+	tonumber = tonumber,
+	tostring = tostring,
+	type = type,
+	typeof = typeof,
+	unpack = table.unpack,
+	utf8 = utf8,
+	warn = warn,
+}
 local modules = {}
 local function load(src, name)
 	local env = setmetatable({
@@ -50,7 +74,7 @@ local function load(src, name)
 		},
 		Enum = enumProxy("Enum"),
 		Vector3 = { new = vector },
-	}, { __index = getfenv(0) })
+	}, { __index = GLOBALS })
 	local f = assert(loadstring(src, name))
 	setfenv(f, env)
 	return f()
@@ -332,71 +356,77 @@ local function churn(grate: { name: string, size: string, shape: GrillLay.Shape 
 end
 
 for _, grate in GRATES do
-	test(grate.name .. ": strips cut in place, bites taken one by one and sides coming and going never overlap", function()
-		local placed, refused = 0, 0
-		for seed = 1, 20 do
-			local p, r = churn(grate, seed)
-			placed += p
-			refused += r
+	test(
+		grate.name .. ": strips cut in place, bites taken one by one and sides coming and going never overlap",
+		function()
+			local placed, refused = 0, 0
+			for seed = 1, 20 do
+				local p, r = churn(grate, seed)
+				placed += p
+				refused += r
+			end
+			print(string.format("      placed %d, no place found %d", placed, refused))
+			truthy(placed > 0, "pieces were placed")
 		end
-		print(string.format("      placed %d, no place found %d", placed, refused))
-		truthy(placed > 0, "pieces were placed")
-	end)
+	)
 end
 
 -- ---------------------------------------------------------------- NPC diners with every piece at a point
-test("NPC diners lay strips on free places of a Large pan, flare-ups reach them, and the grill fills and clears", function()
-	local cfg = table.clone(G)
-	cfg.NpcDistractChance = 0 -- attentive diners
-	local large = GRATES[2]
-	local g = Grill.new(large.size, cfg)
-	local classCut = { Thick = "thick", Thin = "thin" }
-	local state = 11
-	local rng = {}
-	function rng:NextNumber(lo: number?, hi: number?): number
-		state = (state * 48271) % 2147483647
-		local a, b = lo or 0, hi or 1
-		return a + (b - a) * (state / 2147483647)
+test(
+	"NPC diners lay strips on free places of a Large pan, flare-ups reach them, and the grill fills and clears",
+	function()
+		local cfg = table.clone(G)
+		cfg.NpcDistractChance = 0 -- attentive diners
+		local large = GRATES[2]
+		local g = Grill.new(large.size, cfg)
+		local classCut = { Thick = "thick", Thin = "thin" }
+		local state = 11
+		local rng = {}
+		function rng:NextNumber(lo: number?, hi: number?): number
+			state = (state * 48271) % 2147483647
+			local a, b = lo or 0, hi or 1
+			return a + (b - a) * (state / 2147483647)
+		end
+		local strips = 3 * (G.Capacity.Large // P)
+		local placed, taken, fullest, flares, boosted = 0, 0, 0, 0, 0
+		for t = 0, 3000 do
+			if placed < strips and Grill.fits(g, P) then
+				local at = GrillLay.free(large.shape, 1, CUTS.thick, rects(g, CUTS, classCut), GAP, CELL)
+				if at ~= nil then
+					Grill.placeStrip(g, "x", "Thick", t, nil, at, { x = 1, z = 0, length = CUTS.thick.L })
+					placed += 1
+				end
+			end
+			fullest = math.max(fullest, Grill.used(g))
+			for _, e in Grill.step(g, t, rng) do
+				if e.kind == Grill.EVENT.FlareStart then
+					flares += 1
+				end
+			end
+			for _, piece in g.pieces do
+				if piece.boost ~= nil then
+					boosted += 1
+				end
+			end
+			for _, a in Grill.npcStep(g, t, rng, cfg) do
+				if a.kind == Grill.ACTION.Cut then
+					Grill.cut(g, a.id, a.at or G.Strip.NpcCutAt, t)
+				elseif a.kind == Grill.ACTION.Flip then
+					Grill.flip(g, a.id, t)
+				elseif a.kind == Grill.ACTION.Take then
+					Grill.take(g, a.id, t)
+					taken += 1
+				end
+			end
+		end
+		eq(placed, strips, "every strip found a place")
+		eq(fullest, G.Capacity.Large, "the grill filled")
+		truthy(flares > 0, "flare-ups started")
+		truthy(boosted > 0, "a flare-up reached pieces lying at their points")
+		eq(#g.pieces, 0, "the grill cleared")
+		eq(taken, strips * P, "every bite was taken")
 	end
-	local strips = 3 * (G.Capacity.Large // P)
-	local placed, taken, fullest, flares, boosted = 0, 0, 0, 0, 0
-	for t = 0, 3000 do
-		if placed < strips and Grill.fits(g, P) then
-			local at = GrillLay.free(large.shape, 1, CUTS.thick, rects(g, CUTS, classCut), GAP, CELL)
-			if at ~= nil then
-				Grill.placeStrip(g, "x", "Thick", t, nil, at, { x = 1, z = 0, length = CUTS.thick.L })
-				placed += 1
-			end
-		end
-		fullest = math.max(fullest, Grill.used(g))
-		for _, e in Grill.step(g, t, rng) do
-			if e.kind == Grill.EVENT.FlareStart then
-				flares += 1
-			end
-		end
-		for _, piece in g.pieces do
-			if piece.boost ~= nil then
-				boosted += 1
-			end
-		end
-		for _, a in Grill.npcStep(g, t, rng, cfg) do
-			if a.kind == Grill.ACTION.Cut then
-				Grill.cut(g, a.id, a.at or G.Strip.NpcCutAt, t)
-			elseif a.kind == Grill.ACTION.Flip then
-				Grill.flip(g, a.id, t)
-			elseif a.kind == Grill.ACTION.Take then
-				Grill.take(g, a.id, t)
-				taken += 1
-			end
-		end
-	end
-	eq(placed, strips, "every strip found a place")
-	eq(fullest, G.Capacity.Large, "the grill filled")
-	truthy(flares > 0, "flare-ups started")
-	truthy(boosted > 0, "a flare-up reached pieces lying at their points")
-	eq(#g.pieces, 0, "the grill cleared")
-	eq(taken, strips * P, "every bite was taken")
-end)
+)
 
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
