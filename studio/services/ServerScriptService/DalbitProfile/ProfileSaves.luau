@@ -19,11 +19,14 @@
 --   closeAll(): BindToClose's: leaves every state still here and waits (on events, not a poll) until every leave has
 --     settled.
 -- Deps: the store, the key, the server's publish, landed and states, ProfileRules and its values R, StoreRetry,
--- Kit.Profile. landed(player, s, outcome) gets each landed write's outcome (ProfileRules.saved's: a refused purchase's
--- toast, the held gifts to deliver), before the publish.
+-- Kit.Profile, and `world` (the store's UpdateAsync, the task library and warn; nil: d.store's and Roblox's own, the
+-- offline test's fakes otherwise). landed(player, s, outcome) gets each landed write's outcome (ProfileRules.saved's: a refused
+-- purchase's toast, the held gifts to deliver or cancel) while the write still holds the player's ledger: whatever it
+-- adds (a gift's refund) is there before a write waiting on this one, or a leave's next round, looks; a landed
+-- that errors is warned and the waiters still go on. The publish follows.
 -- Owner: the profile server. Values: Kit.Profile (SaveTries, AutosaveEvery, LeaveGrace, LeaveTries, LeaveGap,
 -- LeaveRounds). ModuleScript at ServerScriptService.DalbitProfile.ProfileSaves. Mirror of
--- studio/services/ServerScriptService/DalbitProfile/ProfileSaves.luau.
+-- studio/services/ServerScriptService/DalbitProfile/ProfileSaves.luau. Offline test: tests/profile_saves.luau.
 local ProfileLeave = require("./ProfileLeave")
 local ProfileState = require("./ProfileState")
 
@@ -35,6 +38,7 @@ export type StoreRetry = {
 
 local NO_STORE = "no DataStore"
 local NO_TRANSFORM = "UpdateAsync returned without running the transform"
+local LANDED_FAILED = "DalbitProfile: a landed save's outcome for %s failed (%s)"
 -- the warnings: a refused purchase (the item, the player, its price), a failed scheduled save (the player, the error,
 -- AutosaveEvery) and a failed leave (the player, the error)
 local REFUSED = "DalbitProfile: %s for %s refused at the save: the stored balance can't cover %s MOON (spent elsewhere)"
@@ -48,6 +52,14 @@ local SAVE_WARNING = "save" -- the warned key of a failed scheduled save
 export type State = ProfileState.State
 -- what a landed write settled (ProfileRules.saved): a refusal to toast, the held gifts delivered or cancelled
 export type Outcome = { notEnough: boolean, deliver: { any }, cancelled: { any } }
+-- the store's UpdateAsync on a key, the task library's resume (task.spawn of a thread), delay and wait, and warn
+export type World = {
+	update: ((key: string, transform: (old: any) -> any) -> ())?,
+	resume: (thread: thread) -> (),
+	delay: (seconds: number, fn: () -> ()) -> (),
+	wait: (seconds: number) -> (),
+	warn: (message: string) -> (),
+}
 -- ProfileRules' functions a write calls, with the rules' values R
 export type Rules = {
 	decode: (raw: any, R: any) -> any,
@@ -56,12 +68,13 @@ export type Rules = {
 	saved: (session: any, stored: any, covered: number, refused: { any }) -> Outcome,
 	release: (session: any) -> { any },
 }
-export type Deps = {
+export type Deps<P> = {
 	store: DataStore?,
-	key: (player: Player) -> string,
-	publish: (player: Player, s: State) -> (),
-	landed: (player: Player, s: State, outcome: Outcome) -> (),
-	states: { [Player]: State },
+	world: World?,
+	key: (player: P) -> string,
+	publish: (player: P, s: State) -> (),
+	landed: (player: P, s: State, outcome: Outcome) -> (),
+	states: { [P]: State },
 	Rules: Rules,
 	StoreRetry: StoreRetry,
 	R: any,
@@ -74,24 +87,17 @@ export type Deps = {
 		LeaveRounds: number,
 	},
 }
-export type Saves = {
-	schedule: (player: Player, s: State, delay: number) -> (),
-	leave: (player: Player, s: State) -> (),
+export type Saves<P> = {
+	schedule: (player: P, s: State, delay: number) -> (),
+	leave: (player: P, s: State) -> (),
 	closeAll: () -> (),
-	flush: (player: Player, s: State) -> (boolean, string?),
+	flush: (player: P, s: State) -> (boolean, string?),
 }
 
 -- a thread parked on `list` until wakeAll; the caller rechecks its condition
 local function park(list: { thread })
 	table.insert(list, coroutine.running())
 	coroutine.yield()
-end
-local function wakeAll(list: { thread })
-	local threads = table.clone(list)
-	table.clear(list)
-	for _, thread in threads do
-		task.spawn(thread)
-	end
 end
 
 -- whether a write has anything to do: entries, an equip, or (the store known to hold nothing yet) a first-ever
@@ -101,23 +107,62 @@ local function unsaved(s: State): boolean
 	return #ledger.entries > 0 or s.equipsDirty or (ledger.loaded and s.session.stored == nil)
 end
 
-local function warnRefused(player: Player, refused: { any })
-	for _, e in refused do
-		local item, price = tostring(e.item or e.gave), tostring(e.price)
-		warn(string.format(REFUSED, item, player.Name, price))
+-- Roblox's world: the store's UpdateAsync (none without a store), the task library and warn
+local function robloxWorld(store: DataStore?): World
+	local update = nil
+	if store ~= nil then
+		update = function(key: string, transform: (old: any) -> any)
+			store:UpdateAsync(key, transform)
+		end
 	end
+	return {
+		update = update,
+		resume = function(thread: thread)
+			task.spawn(thread)
+		end,
+		delay = function(seconds: number, fn: () -> ())
+			task.delay(seconds, fn)
+		end,
+		wait = function(seconds: number)
+			task.wait(seconds)
+		end,
+		warn = function(message: string)
+			warn(message)
+		end,
+	}
 end
 
 local ProfileSaves = {}
 
-function ProfileSaves.new(d: Deps): Saves
+function ProfileSaves.new<P>(d: Deps<P>): Saves<P>
 	local K, Rules, R, StoreRetry = d.K, d.Rules, d.R, d.StoreRetry
+	local world = if d.world ~= nil then d.world else robloxWorld(d.store)
 	local saveRetry: Retry = { tries = K.SaveTries, gap = K.LeaveGap } -- the gap is unused at one try
 	local leaveRetry: Retry = { tries = K.LeaveTries, gap = K.LeaveGap }
 	local leaveValues: ProfileLeave.Leave = { grace = K.LeaveGrace, rounds = K.LeaveRounds }
 
+	local function warnRefused(player: P, refused: { any })
+		for _, e in refused do
+			local item, price = tostring(e.item or e.gave), tostring(e.price)
+			world.warn(string.format(REFUSED, item, tostring(player), price))
+		end
+	end
+
+	local function wakeAll(list: { thread })
+		local threads = table.clone(list)
+		table.clear(list)
+		for _, thread in threads do
+			world.resume(thread)
+		end
+	end
+
 	-- one write of what is unsaved now: true when it landed or there was nothing to write, else false and the error
-	local function write(store: DataStore, player: Player, s: State, retry: Retry): (boolean, string?)
+	local function write(
+		update: (key: string, transform: (old: any) -> any) -> (),
+		player: P,
+		s: State,
+		retry: Retry
+	): (boolean, string?)
 		while s.saving do
 			park(s.saveWaiters)
 		end
@@ -138,12 +183,11 @@ function ProfileSaves.new(d: Deps): Saves
 		}
 		local out, welcomed, refused = nil, false, {}
 		local ok, err = StoreRetry.save(function()
-			return store:UpdateAsync(d.key(player), function(old: any): any
+			return update(d.key(player), function(old: any): any
 				out, welcomed, refused = Rules.merge(Rules.decode(old, R), snap, R)
 				return Rules.encode(out, R)
 			end)
-		end, retry, task.wait)
-		s.saving = false
+		end, retry, world.wait)
 		local landed = ok and out ~= nil
 		local outcome: Outcome? = nil
 		if landed then
@@ -152,11 +196,18 @@ function ProfileSaves.new(d: Deps): Saves
 		else
 			s.equipsDirty = s.equipsDirty or equipsDirty
 		end
+		if outcome ~= nil then
+			-- the outcome goes into the ledger while this write still holds it (a refund the leave's next look must see)
+			warnRefused(player, refused)
+			local ran: boolean, why: unknown = pcall(d.landed, player, s, outcome)
+			if not ran then
+				world.warn(string.format(LANDED_FAILED, tostring(player), tostring(why)))
+			end
+		end
 		-- the ledger is settled: a write waiting on this one may start (before the publish, which may fail)
+		s.saving = false
 		wakeAll(s.saveWaiters)
 		if outcome ~= nil then
-			warnRefused(player, refused)
-			d.landed(player, s, outcome)
 			d.publish(player, s)
 		end
 		if ok and out == nil then
@@ -165,30 +216,30 @@ function ProfileSaves.new(d: Deps): Saves
 		return ok, err
 	end
 
-	local schedule: (player: Player, s: State, delay: number) -> ()
+	local schedule: (player: P, s: State, delay: number) -> ()
 
 	-- the scheduled save; a leaver's writes are the leave's
-	local function save(player: Player, s: State)
-		local store = d.store
-		if store == nil or s.leaving then
+	local function save(player: P, s: State)
+		local update = world.update
+		if update == nil or s.leaving then
 			return
 		end
 		s.due = nil
-		local ok, err = write(store, player, s, saveRetry)
+		local ok, err = write(update, player, s, saveRetry)
 		if ok then
 			s.warned[SAVE_WARNING] = nil
 			return
 		end
 		if s.warned[SAVE_WARNING] == nil then
 			s.warned[SAVE_WARNING] = true
-			warn(string.format(NOT_SAVED, player.Name, tostring(err), K.AutosaveEvery))
+			world.warn(string.format(NOT_SAVED, tostring(player), tostring(err), K.AutosaveEvery))
 		end
 		if d.states[player] == s then
 			schedule(player, s, K.AutosaveEvery)
 		end
 	end
 
-	function schedule(player: Player, s: State, delay: number)
+	function schedule(player: P, s: State, delay: number)
 		local at = os.clock() + delay
 		if s.due ~= nil and s.due <= at then
 			return
@@ -196,33 +247,31 @@ function ProfileSaves.new(d: Deps): Saves
 		s.due = at
 		s.token += 1
 		local my = s.token
-		task.delay(delay, function()
+		world.delay(delay, function()
 			if d.states[player] == s and s.token == my then
 				save(player, s)
 			end
 		end)
 	end
 
-	local function leave(player: Player, s: State)
+	local function leave(player: P, s: State)
 		if s.leaving then
 			return
 		end
 		s.leaving = true
-		local store = d.store
-		if store ~= nil then
+		local update = world.update
+		if update ~= nil then
 			local ok, err = ProfileLeave.settle({
 				save = function(): (boolean, string?)
-					return write(store, player, s, leaveRetry)
+					return write(update, player, s, leaveRetry)
 				end,
 				pending = function(): boolean
 					return unsaved(s)
 				end,
-				wait = function(seconds: number)
-					task.wait(seconds)
-				end,
+				wait = world.wait,
 			}, leaveValues)
 			if not ok then
-				warn(string.format(NOT_SAVED_ON_LEAVING, player.Name, tostring(err)))
+				world.warn(string.format(NOT_SAVED_ON_LEAVING, tostring(player), tostring(err)))
 			end
 		end
 		if d.states[player] == s then
@@ -236,7 +285,9 @@ function ProfileSaves.new(d: Deps): Saves
 	local function closeAll()
 		local all = table.clone(d.states)
 		for player, s in all do
-			task.spawn(leave, player, s)
+			world.resume(coroutine.create(function()
+				leave(player, s)
+			end))
 		end
 		for _, s in all do
 			while not s.left do
@@ -246,12 +297,12 @@ function ProfileSaves.new(d: Deps): Saves
 	end
 
 	-- a write of what is unsaved now, waiting for one in flight: true when it landed or there was nothing to write
-	local function flush(player: Player, s: State): (boolean, string?)
-		local store = d.store
-		if store == nil then
+	local function flush(player: P, s: State): (boolean, string?)
+		local update = world.update
+		if update == nil then
 			return false, NO_STORE
 		end
-		return write(store, player, s, saveRetry)
+		return write(update, player, s, saveRetry)
 	end
 
 	return { schedule = schedule, leave = leave, closeAll = closeAll, flush = flush }
