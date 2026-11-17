@@ -7,13 +7,19 @@
 //! values (the first under a descriptive name, [`layout::LOUNGE_Y_TWO_GROUPS`]). Functions run after the module has
 //! loaded, so they see a name's last value.
 
+pub mod ceiling;
 pub mod core_kitchen;
+pub mod door_plates;
+pub mod extras;
 pub mod furniture;
+pub mod hwa_extras;
+pub mod hwa_seating;
 pub mod layout;
 pub mod levels;
 pub mod lower;
 pub mod palette;
 pub mod settled;
+pub mod shapes;
 
 /// Declares `pub static NAME: LazyLock<T>` items, each computed from its expression on first use.
 macro_rules! lazy {
@@ -25,3 +31,17 @@ macro_rules! lazy {
     };
 }
 pub(crate) use lazy;
+
+pub use self::ceiling::*;
+pub use self::core_kitchen::*;
+pub use self::door_plates::*;
+pub use self::extras::*;
+pub use self::furniture::*;
+pub use self::hwa_extras::*;
+pub use self::hwa_seating::*;
+pub use self::layout::*;
+pub use self::levels::*;
+pub use self::lower::*;
+pub use self::palette::*;
+pub use self::settled::*;
+pub use self::shapes::*;

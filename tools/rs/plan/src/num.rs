@@ -150,6 +150,30 @@ impl PartialOrd<f64> for Num {
     }
 }
 
+impl PartialEq<Num> for i64 {
+    fn eq(&self, other: &Num) -> bool {
+        Int(*self) == *other
+    }
+}
+
+impl PartialOrd<Num> for i64 {
+    fn partial_cmp(&self, other: &Num) -> Option<Ordering> {
+        Int(*self).partial_cmp(other)
+    }
+}
+
+impl PartialEq<Num> for f64 {
+    fn eq(&self, other: &Num) -> bool {
+        Float(*self) == *other
+    }
+}
+
+impl PartialOrd<Num> for f64 {
+    fn partial_cmp(&self, other: &Num) -> Option<Ordering> {
+        Float(*self).partial_cmp(other)
+    }
+}
+
 impl Neg for Num {
     type Output = Num;
     fn neg(self) -> Num {
