@@ -82,6 +82,7 @@ sources = [
     "studio/club/client/RaveRigHaze.luau",
     "studio/club/client/DjLight.luau",
     "studio/club/client/RaveRigDj.luau",
+    "studio/club/client/RigSight.luau",
     "studio/club/client/RigSession.luau",
     "studio/club/client/RigClub.luau",
     "studio/club/client/RaveRigVenue.luau",

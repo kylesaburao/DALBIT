@@ -870,6 +870,12 @@ Kit.ClientGate = {
 	-- Interval seconds. Margin covers the vestibule, the door's leak and the glass, so the lights are already
 	-- running when the player reaches the door
 	ClubRig = { Margin = 80, Hysteresis = 20, Interval = 0.5 },
+	-- RaveRig's sessions (RigSight over the rig's bounding box; RigSession hands a session back while the camera is out of
+	-- sight): ECLIPSE's session reads ClubRig's entry above, so it and ClubRig sleep and wake at the same distances, and
+	-- it also sleeps while ClubRig does (the rig's BuildNames.Rig.Dormant attribute). The Seoul stadium's session, a rig
+	-- with no ClubRig script, reads Stadium: Margin is wider, as the wall's LED runs and the cones' shafts are seen from
+	-- the plaza and the street beyond the bowl
+	Stadium = { Margin = 400, Hysteresis = 50, Interval = 0.5 },
 }
 
 -- The player's movement (studio/player; the client script Sprint reads it from ReplicatedStorage.DalbitPlayer.Config).

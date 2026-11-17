@@ -15,6 +15,9 @@
 --                   session alone writes its head levels and whites and its room fields (no ClubRig reads it, so it
 --                   stays inactive)
 --     deps.track    the music player's attribute naming the playing Kit.Sound.Assets key (SoundNames.Attr.Track)
+--     deps.sight    the rig's sight (RigSight.of over Kit.ClientGate.Stadium, the stadium rig's bounding box), or nil:
+--                   RigSession hands the session back while it is false (release, below) and runs no frame until it is
+--                   true again, the music's moved position taken as a seek (VenueStep.jumped)
 --     deps.warn     Roblox's warn
 --     onAir         the rig's music source composer (nil: the house source alone). The music is a Source, a reader
 --                   giving the playing AudioPlayer and its Kit.Sound.Assets key (nil, nil with no music). The house
@@ -751,6 +754,7 @@ function RigStadium.start(deps: Deps, onAir: OnAir?): Session
 		bus = deps.bus,
 		show = show,
 		coverage = RigFamilies.Stadium,
+		sight = deps.sight,
 		warn = deps.warn,
 	}, function(parts: RigSession.Parts): RigSession.Drive
 		return build(deps, show, parts, onAir)
