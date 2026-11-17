@@ -497,7 +497,7 @@ end
 local HEAD_COLOR = rigWrite("Heads%.Head_1%.Pan%.Tilt%.Lens%.SpotLight%.Color")
 local HEAD_BRIGHT = rigWrite("Heads%.Head_1%.Pan%.Tilt%.Lens%.SpotLight%.Brightness")
 local STROBE_LIT = rigWrite("Strobes%.Strobe_1%.Lens%.SpotLight%.Brightness")
-local FLASH_FRAMES = math.ceil(RIG_ATTRS.FlashOn / DT) -- the frames a flash stays lit
+local FLASH_FRAMES = math.ceil(Kit.ClubLife.Show.Flash.OnSeconds / DT) -- the frames a flash stays lit
 
 -- the frames a rig write matched where keep(value) holds
 local function framesOf(lines: { string }, write: RigWrite, keep: (string) -> boolean): { number }
@@ -686,7 +686,8 @@ test(
 		-- a heads' drop's flashes: its drop flash (DropTime), then its beat flashes through the level's FlashBeats (Event's
 		-- the longer, for a peak drop)
 		local beatLen = ClubRave.tempoBeat(120, Kit.Detail.FLASH_CALM_RATE)
-		local span = math.max(CLIENT.Rave_Rave_FlashBeats, CLIENT.Rave_Event_FlashBeats) * beatLen + RIG_ATTRS.FlashOn
+		local span = math.max(CLIENT.Rave_Rave_FlashBeats, CLIENT.Rave_Event_FlashBeats) * beatLen
+			+ Kit.ClubLife.Show.Flash.OnSeconds
 		-- a run of ClubRig (src) with RaveRig, Show.Heads on or off: its writes, the song times RaveRig had headDown true
 		-- and the frames it had any headDown
 		local function run1(src: string, heads: boolean, keep: any): ({ string }, { number }, number, { number })
