@@ -57,6 +57,12 @@
 --                   -- nearest and farthest points to the lens the ellipse's stationary points
 --   fixed shapes    -- crossfire, the star, the ceiling and grid ceiling at the top of their bob, the halo at every
 --                   -- place of its wave, the columns at every count of their turns, the group chase at every step
+--   room shapes     -- beat snaps: every beat of two rounds of its poses (each pose a still, the star's drawers by
+--                   -- round); the pinwheel: every beat of its Steps (the wheel still between beats); the strobe lattice:
+--                   -- the grid ceiling's bob at its foot and top, in a flash. Shockwave and wipe are line shapes: each
+--                   -- beam's plan target runs a straight line at the clearance plane over the motion (the shockwave's
+--                   -- OpenBeats, the wipe's bar), so with the lens over the plane its elevation peaks at the line's
+--                   -- ends or where the line crosses square to the laser's facing (where it stops being lit)
 --   bounded shapes  -- the light walls and the roof shapes (sunburst, vortex): an upper bound from the highest their
 --                   -- targets can stand (rigLow, else Under) and the nearest they can stand in plan; derive fails if a
 --                   -- bound reaches the class's maximum, so a bounded shape never binds. The light walls' targets stand
@@ -83,6 +89,7 @@ local LaserAimGeom = require("./laseraimgeom")
 local LaserDraw = require("../../../client/Show/Laser/LaserDraw")
 local LaserField = require("../../../client/Show/Laser/LaserField")
 local LaserNames = require("../../../client/Show/Laser/LaserNames")
+local LaserSnapShapes = require("../../../client/Show/Laser/LaserSnapShapes")
 local RigTypes = require("../../../client/RigTypes")
 
 type Layout = LaserField.Layout
@@ -139,6 +146,10 @@ local METHOD = table.freeze({
 	Chase = "chase",
 	Walls = "walls",
 	Roof = "roof",
+	Poses = "poses",
+	Lattice = "lattice",
+	Steps = "steps",
+	Line = "line",
 })
 -- each group and venue shape's method; every fan move is METHOD.Fan
 local GROUP_METHOD: { [string]: string } = {
@@ -161,6 +172,14 @@ local VENUE_METHOD: { [string]: string } = {
 	[SHAPE.LightWalls] = METHOD.Walls,
 	[SHAPE.Sunburst] = METHOD.Roof,
 	[SHAPE.Vortex] = METHOD.Roof,
+}
+-- each room shape's method (the header's room shapes)
+local ROOM_METHOD: { [string]: string } = {
+	[SHAPE.BeatSnaps] = METHOD.Poses,
+	[SHAPE.StrobeLattice] = METHOD.Lattice,
+	[SHAPE.Pinwheel] = METHOD.Steps,
+	[SHAPE.Shockwave] = METHOD.Line,
+	[SHAPE.Wipe] = METHOD.Line,
 }
 
 type Trig = LaserAimGeom.Trig
@@ -319,6 +338,13 @@ local function barOf(turn: number): number
 	return (turn % TURN) / TURN
 end
 
+-- frameAt beats into a shape: its whole bars and the beat in its bar
+local function beatFrame(meet: Point, beats: number, barBeats: number): Frame
+	local frame = frameAt(meet, beats // barBeats, barBeats)
+	frame.beat = beats % barBeats
+	return frame
+end
+
 type State = {
 	input: Input,
 	best: { [string]: { [string]: ShapeMax } },
@@ -458,6 +484,56 @@ local function arc(st: State, level: string, shape: string, meet: Point, hop: nu
 	end
 end
 
+-- the line shapes (the header's room shapes): each beam's plan target runs a straight line at one height as its time t
+-- runs 0 to 1 over the shape's motion (lineSpan's beats), read off the raw layout at both ends; its peaks are the ends
+-- and the crossing of the line square to the laser's facing
+local function lineSpan(st: State, shape: string): number
+	local snap: LaserSnapShapes.Tuning = st.input.layout.tuning.Room.Snap
+	return if shape == SHAPE.Shockwave then snap.Shockwave.OpenBeats else st.input.barBeats
+end
+
+local function line(st: State, level: string, shape: string, meet: Point, hop: number)
+	local layout, bb = st.input.layout, st.input.barBeats
+	local span = lineSpan(st, shape)
+	local raw = st.input.raw
+	local ends: { { Vec } } = {}
+	for n, beats in { 0, span } do
+		LaserField.clear(raw)
+		LaserDraw.draw(level, shape, raw, beatFrame(meet, beats, bb), nil)
+		for i, beams in raw.beams do
+			for k, b in beams do
+				local key = (i - 1) * #beams + k
+				ends[key] = ends[key] or {}
+				ends[key][n] = { x = b.x, y = b.y, z = b.z }
+			end
+		end
+	end
+	for _, i in layout.order do
+		if not windowed(layout, i) then
+			continue
+		end
+		local wanted: { number } = { 0, span }
+		local p = layout.emitters[i].position
+		local fx, fy = layout.facingX[i], layout.facingY[i]
+		local beams = #raw.beams[i]
+		for k = 1, beams do
+			local at = ends[(i - 1) * beams + k]
+			local a, b = at[1], at[2]
+			local slope = (b.x - a.x) * fx + (b.y - a.y) * fy
+			if slope ~= 0 then
+				local t = -((a.x - p.x) * fx + (a.y - p.y) * fy) / slope
+				if t > 0 and t < 1 then
+					table.insert(wanted, t * span)
+				end
+			end
+		end
+		local unit = unitOf(layout, i)
+		for _, beats in wanted do
+			measure(st, level, shape, beatFrame(meet, beats, bb), unit, hop)
+		end
+	end
+end
+
 -- the frames a fan move or a fixed, bob, wave, turns or chase shape peaks at (the header), every member drawn
 local function framesOf(st: State, method: string, meet: Point): { Frame }
 	local layout, bb = st.input.layout, st.input.barBeats
@@ -493,10 +569,23 @@ local function framesOf(st: State, method: string, meet: Point): { Frame }
 		for turns = 1, #layout.groupOrder + 1 do
 			table.insert(bars, turns - 1)
 		end
+	elseif method == METHOD.Lattice then
+		-- the grid ceiling's bob at its foot and its top, in a flash
+		table.insert(bars, 0)
+		table.insert(bars, 1 / 2)
 	end
 	local out: { Frame } = {}
 	for _, bar in bars do
 		table.insert(out, frameAt(meet, bar, bb))
+	end
+	-- the beat-stepped room shapes: every beat of their cycle
+	local snap: LaserSnapShapes.Tuning = tuning.Room.Snap
+	local beats = if method == METHOD.Poses
+		then 2 * #LaserSnapShapes.Poses
+		elseif method == METHOD.Steps then snap.Pinwheel.Steps
+		else 0
+	for beat = 0, beats - 1 do
+		table.insert(out, beatFrame(meet, beat, bb))
 	end
 	return out
 end
@@ -623,6 +712,7 @@ local function methodOf(level: string, shape: string): string
 	local m = if level == LEVEL.Fan
 		then METHOD.Fan
 		elseif level == LEVEL.Group then GROUP_METHOD[shape]
+		elseif level == LEVEL.Room then ROOM_METHOD[shape]
 		else VENUE_METHOD[shape]
 	if m == nil then
 		error(`laseraims: no derivation for {level} {shape}; add its peaks here`)
@@ -745,6 +835,8 @@ function LaserAims.derive(input: Input): { [string]: Window }
 					affine(st, level, shape, meet, hop)
 				elseif method == METHOD.Arc then
 					arc(st, level, shape, meet, hop)
+				elseif method == METHOD.Line then
+					line(st, level, shape, meet, hop)
 				else
 					for _, frame in framesOf(st, method, meet) do
 						measure(st, level, shape, frame, nil, hop)
