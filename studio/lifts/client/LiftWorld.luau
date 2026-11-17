@@ -169,9 +169,10 @@ local function hooksOf(hooks: { [PartSet]: { Hook } }, set: PartSet): { Hook }
 end
 
 -- a leaf, display, held strip or LED arriving: its car's state (every state, for a part with no car) is marked, so the
--- next frame draws it
-local function touchOf(w: World): Hook
+-- next frame draws it; leaving, it is passed to forget
+local function touchOf(w: World, forget: Follower): Hook
 	return {
+		removed = forget,
 		added = function(part: BasePart)
 			local s = w.carOf(part)
 			if s ~= nil then
@@ -185,9 +186,9 @@ end
 
 -- the tag watches: every tagged part the client draws or toggles, each part -> true set's arrivals and leavings told to
 -- its followers (hooks), and a drawn part's arrival to the wake
-local function watchAll(w: World, hooks: { [PartSet]: { Hook } })
+local function watchAll(w: World, hooks: { [PartSet]: { Hook } }, forget: Follower)
 	local cfg = w.cfg
-	local touch = touchOf(w)
+	local touch = touchOf(w, forget)
 	local function listOf(set: PartSet): { Hook }
 		local list = hooksOf(hooks, set)
 		table.insert(list, 1, touch)
@@ -396,7 +397,7 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 		local name = aboardName()
 		return if name ~= nil then cars:FindFirstChild(name) else nil
 	end
-	local owner: { [Instance]: Instance } = setmetatable({}, { __mode = "k" }) :: any -- part -> its car state, found once
+	local owner: { [Instance]: Instance } = {} -- part -> its car state, found once, dropped as the part leaves
 	local named: { [string]: boolean } = {} -- the cars the lit hall calls name
 	local heldName = cfg(CONFIG.HeldAttribute) -- the attribute a held car carries
 	local function hold(key: any, t: number): number
@@ -484,7 +485,9 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 	watchChanges(w, folder, function(halls: Instance?)
 		named = namedIn(halls)
 	end)
-	watchAll(w, hooks)
+	watchAll(w, hooks, function(part: BasePart)
+		owner[part] = nil
+	end)
 	return w
 end
 
