@@ -84,6 +84,13 @@ impl Num {
     }
 }
 
+impl Default for Num {
+    /// `int()`: 0.
+    fn default() -> Self {
+        Int(0)
+    }
+}
+
 impl From<i64> for Num {
     fn from(i: i64) -> Self {
         Int(i)

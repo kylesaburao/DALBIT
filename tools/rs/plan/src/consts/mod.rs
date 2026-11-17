@@ -10,6 +10,7 @@
 pub mod ceiling;
 pub mod core_kitchen;
 pub mod door_plates;
+pub mod eclipse;
 pub mod extras;
 pub mod furniture;
 pub mod hwa_extras;
@@ -20,6 +21,8 @@ pub mod lower;
 pub mod palette;
 pub mod settled;
 pub mod shapes;
+pub mod umbra;
+pub mod wraps;
 
 /// Declares `pub static NAME: LazyLock<T>` items, each computed from its expression on first use.
 macro_rules! lazy {
@@ -35,6 +38,7 @@ pub(crate) use lazy;
 pub use self::ceiling::*;
 pub use self::core_kitchen::*;
 pub use self::door_plates::*;
+pub use self::eclipse::*;
 pub use self::extras::*;
 pub use self::furniture::*;
 pub use self::hwa_extras::*;
@@ -45,3 +49,5 @@ pub use self::lower::*;
 pub use self::palette::*;
 pub use self::settled::*;
 pub use self::shapes::*;
+pub use self::umbra::*;
+pub use self::wraps::*;

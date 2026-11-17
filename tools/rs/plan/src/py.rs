@@ -153,6 +153,19 @@ pub fn cos(x: f64) -> f64 {
     x.cos()
 }
 
+/// `x ** y`: an int to a non-negative int power stays an int; otherwise the C library's `pow` on the values
+/// (`f64::powf`, never `powi`, whose bits differ).
+#[must_use]
+pub fn pow(x: Num, y: Num) -> Num {
+    match (x, y) {
+        (Int(a), Int(b)) if b >= 0 => u32::try_from(b)
+            .ok()
+            .and_then(|b| a.checked_pow(b))
+            .map_or_else(|| Float(x.f().powf(y.f())), Int),
+        _ => Float(x.f().powf(y.f())),
+    }
+}
+
 /// `math.sqrt(x)`.
 #[must_use]
 pub fn sqrt(x: Num) -> f64 {
