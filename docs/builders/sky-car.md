@@ -32,16 +32,12 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
 - The session stopped at the user's usage limit; the director asked for no new fixes.
 
 ## Open items (session dir4, 2026-11-16)
-- The lamp gate fix is on main at 1e031c2dc (SkyCarMotion gates on the built LandingLight.Lens part), delivered
-  unplayed on the user's word; MOONLIGHT's serve from main carries it. Next: one MOONLIGHT Play (playtest sonnet,
-  waits on the director's release), lamps only:
-  - the head and tail ends, and the swap when the pilot switches benches;
-  - the plate text;
-  - the landing light below 16 studs;
-  - dark when parked empty and on the fleet;
-  - the heads lead a send-away;
-  - one night capture for the user's acceptance (item 72). Set night with the sky's own cue: the SkySync Cue
-    attribute "Night" (Sky.server.luau "Cues", Kit.Atmosphere.Jumps), not Lighting.ClockTime.
+- Item 72: the lamp gate fix 1e031c2dc passed its MOONLIGHT Play (brief 69 item 75, playtest sonnet, 2026-11-16):
+  head and tail ends with the bench swap, the plate text, the landing light (on at 10 studs, off at 20), dark parked
+  empty and on the fleet, the heads lead a send-away; no script errors. An empty parked player car keeps its plate
+  lit (lampTargets lights the plate for any player's car). Night capture (local): docs/sky-car-captures/item72-night.jpg,
+  the tail end at night with "STAFF" and the pilot name lit on the plate and two red tail lamps. Waits on the user's
+  acceptance. Night is the SkySync Cue "Night", not Lighting.ClockTime.
 - seat-fix-armchairs (979f9b607, b8675bb62, f8fc79590) is on main and live in MOONLIGHT since turn69-74.
 - Item 73 caveats for later Plays:
   - a deck smaller than the hull keeps the car hovering;
