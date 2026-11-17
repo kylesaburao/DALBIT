@@ -18498,8 +18498,7 @@ do
 	-- the fixings' finish: GUST's titanium, J's roof posts' shoes and caps (the user, 21.30)
 	R.Finish.Fixing = Kit.SeoulTowers.Finish.TowerAccentMetalGust
 	R.Detail = {
-		HallPave = 0.1, -- gust-hall's paving top over J's slab (Steps.Base): a kjoint's foot. Its home is gust-hall's
-		-- Kit.Hall.PaveT (agreed 2026-11-13), not on this branch yet; the literal stays until that lands, then Room reads it
+		HallPave = Kit.Hall.PaveT, -- gust-hall's paving top over J's slab (Steps.Base): a kjoint's foot
 		NoseBack = 0.2, -- a nosing line's front back from its edge; the line is JointW wide
 		PlateIn = 0.8, -- a band plate's centre in from the band's top and bottom edges; the plate is CladIn square
 		CleatT = 0.1, -- a pad cleat along the tier, against the pad's end
