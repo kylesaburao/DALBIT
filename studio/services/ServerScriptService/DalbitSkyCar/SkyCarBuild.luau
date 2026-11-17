@@ -33,9 +33,10 @@
 --         - every part but root unanchored, and root anchored by the mode (below). Seats stay Seats; a rider's SeatWeld
 --           joins the assembly. A rig with no parts, or a gas strut missing or inside a rig, gets no Motor6D, warned (a
 --           strut inside a rig rides that rig).
---         - the collision hull (SkyCarBuild.hull) collides, and it and root carry the car's whole mass,
---           Kit.SkyCar.Piloted.Mass: each not Massless, with one CustomPhysicalProperties density (SkyCarMass.density
---           over their volumes, each its Mass over its CurrentPhysicalProperties' Density; friction and elasticity
+--         - the collision hull (SkyCarBuild.hull) collides, its underside never with a character
+--           (SkyCarBodies.underside: the shell, nozzles, leg struts and pads in SkyCarBodyGroups' Underside group, item
+--           73), and it and root carry the car's whole mass, Kit.SkyCar.Piloted.Mass: each not Massless, with one
+--           CustomPhysicalProperties density (SkyCarMass.density over their volumes, each its Mass over its CurrentPhysicalProperties' Density; friction and elasticity
 --           kept; a density outside the engine's range is warned, and the engine clamps it). Root's small box takes a
 --           negligible share and still neither collides nor shows. Every other part is Massless and keeps the
 --           template's decor finish (no collision). Root is the assembly's root part in both modes: its RootPriority
@@ -74,6 +75,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
 local SkyCarNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
+local SkyCarBodies = require("./SkyCarBodies")
 local SkyCarMass = require("./SkyCarMass")
 
 export type Built = { model: Model, root: BasePart, seats: { Seat }, rideAts: { Attachment } }
@@ -258,6 +260,7 @@ local function weigh(model: Model, root: BasePart)
 	for _, part in hull do
 		part.CanCollide = true
 	end
+	SkyCarBodies.underside(hull)
 	for _, part in partsIn(model) do
 		if not carries[part] then
 			part.Massless = true
