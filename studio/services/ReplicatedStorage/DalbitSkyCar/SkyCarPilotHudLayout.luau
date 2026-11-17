@@ -9,13 +9,15 @@
 -- Width wide (wider where its words need it, up to PaneWidth), PanelPadding inside its box; the boards' box is the glass
 -- sheet and its edge line stands inside it, so the box is the sheet and the line adds nothing to the layout. Top to bottom:
 --   Pilot      the title (ListLineHeight) with the state word at its right; SectionGap; the facts (SPEED, HEIGHT:
---              ValueRowHeight each, RowGap apart; the clearance line stands in HEIGHT's row between its label and its
---              value, centred, while one is found); SectionGap; the pair row (LOCK and EXIT: Half buttons, ButtonHeight)
+--              ValueRowHeight each, RowGap apart; while a clearance line is found, RowGap under HEIGHT's row a line of
+--              its own, LabelHeight tall, at the left; with none found the line takes no room); SectionGap; the pair row
+--              (LOCK and EXIT: Half buttons, ButtonHeight)
 --   Passenger  the title, TightGap, the pilot's name (LabelHeight, META); SectionGap; the facts. No state word, no controls
 -- The touch layout keeps the same parts clear of the thumbstick and Roblox's touch controls:
 --   the readout pill   ScreenMargin in from the left and the top, ButtonHeight tall (SkyCarReadoutPill): SectionGap, the
 --                      state slot (its widest word), SectionGap, a hairline, SectionGap, SPEED and its value, SectionGap,
---                      HEIGHT, its value and, RowGap after it while one is found, the clearance line (META), SectionGap
+--                      HEIGHT and its value with, while one is found, the clearance line (META) TightGap under them, the
+--                      two lines stacked and centred in the pill (with none found HEIGHT's row alone), SectionGap
 --   LOCK and EXIT      PairWidth each, RowGap apart, ScreenMargin from the top; ScreenMargin from the right where no rail
 --                      disc reaches their row, else their right edge on the column's (RowGap left of the right menu
 --                      column, so no disc covers them); where the top row leaves less than their own width between the
@@ -28,14 +30,20 @@
 --                      it there (HudToastStack's `at`)
 --   SkyCarPilotHudLayout.spec(display, lift, screens) -> Spec   read by name from Kit.Display, Kit.Lifts.Hud and
 --       Kit.SkyCar.Screen (ColumnWidth, PairWidth)
---   SkyCarPilotHudLayout.sheetHeight(mode, s) -> px    the Pane's glass sheet's height for a mode
+--   SkyCarPilotHudLayout.sheetHeight(mode, s, note) -> px    the Pane's glass sheet's height for a mode, with or
+--       without the clearance line (note)
 --   SkyCarPilotHudLayout.size(mode, texts, measure, px, s) -> Size     the panel's box, wide enough for its words in
---       every state (fixed for the mode, so no state changes it)
+--       every state (fixed for the mode, so no state changes it); its height is the tallest, the clearance line's
+--       (sheetH), and flatH the height with none
+--   SkyCarPilotHudLayout.noteHeight(s) -> px   what the clearance line adds to a panel: RowGap and LabelHeight
+--   SkyCarPilotHudLayout.pillColumnHeight(s, note) -> px   the readout pill's HEIGHT column: its row, and with a
+--       clearance line TightGap and LabelHeight more
 --   SkyCarPilotHudLayout.place(screen, size, s, slot) -> Placement   SkyCarHudLayout.place's: the lift HUD's slot
 --   SkyCarPilotHudLayout.scale(viewH, s) -> number         the panel scale max(PanelMinScale, the HUD scale)
 --   SkyCarPilotHudLayout.stateWidth(texts, measure, px) -> px   the readout pill's state slot: its widest word
 --   SkyCarPilotHudLayout.pillWidth(texts, measure, px, s) -> px   the readout pill's width at scale 1 (the state slot,
---       SPEED and HEIGHT with their widest values, SectionGap between the parts and each side, a hairline)
+--       SPEED and HEIGHT with their widest values, the HEIGHT column at least as wide as the clearance line,
+--       SectionGap between the parts and each side, a hairline)
 --   SkyCarPilotHudLayout.touch(screen, pillW, toastW, s) -> TouchPlacement   the touch screen's rects, widths at scale 1
 --   SkyCarPilotHudLayout.toastBox(room, w, h) -> Rect   a toast w x h px centred in the touch placement's toast rect
 --   SkyCarPilotHudLayout.thumbArea(w, h, insets, s) -> Rect   Roblox's thumbstick zone in GUI px (Kit.SkyCar.Screen.ThumbShare)
@@ -64,7 +72,7 @@ export type Spec = {
 export type Half = { text: string, cap: string? }
 -- every text a panel can show: the title, the state words, the widest pilot name, every Half the pair row can hold (LOCK,
 -- LOCKED and EXIT, each with each cap it carries), the speed's and height's widest values and their labels, and the
--- clearance line's widest words (notes: META, in HEIGHT's row)
+-- clearance line's widest words (notes: META, a line of its own under HEIGHT's row)
 export type Texts = {
 	title: string,
 	states: { string },
@@ -81,6 +89,7 @@ export type Size = {
 	sheetW: number,
 	sheetH: number,
 	contentW: number,
+	flatH: number, -- the sheet's height with no clearance line (sheetH is with it)
 	half: number, -- a pair row's Half button
 }
 export type Insets = { left: number, top: number }
@@ -134,17 +143,31 @@ local function widest(texts: { string }, px: number, measure: Measure): number
 	return w
 end
 
-local function factsHeight(s: Spec): number
-	return 2 * s.base.ValueRowHeight + s.base.RowGap
+function SkyCarPilotHudLayout.noteHeight(s: Spec): number
+	return s.base.RowGap + s.LabelHeight
 end
 
-function SkyCarPilotHudLayout.sheetHeight(mode: Mode, s: Spec): number
+local function factsHeight(s: Spec, note: boolean): number
+	return 2 * s.base.ValueRowHeight + s.base.RowGap + if note then SkyCarPilotHudLayout.noteHeight(s) else 0
+end
+
+function SkyCarPilotHudLayout.sheetHeight(mode: Mode, s: Spec, note: boolean): number
 	local b = s.base
 	if mode == "Pilot" then
-		return 2 * b.PanelPadding + b.ListLineHeight + b.SectionGap + factsHeight(s) + b.SectionGap + b.ButtonHeight
+		return 2 * b.PanelPadding
+			+ b.ListLineHeight
+			+ b.SectionGap
+			+ factsHeight(s, note)
+			+ b.SectionGap
+			+ b.ButtonHeight
 	end
 	local header = b.ListLineHeight + b.TightGap + s.LabelHeight
-	return 2 * b.PanelPadding + header + b.SectionGap + factsHeight(s)
+	return 2 * b.PanelPadding + header + b.SectionGap + factsHeight(s, note)
+end
+
+function SkyCarPilotHudLayout.pillColumnHeight(s: Spec, note: boolean): number
+	local b = s.base
+	return b.ValueRowHeight + if note then b.TightGap + s.LabelHeight else 0
 end
 
 -- a key cap's width: at least KeyCapSize, wider for its words (HousePromptRules.keyCap)
@@ -173,13 +196,12 @@ function SkyCarPilotHudLayout.size(mode: Mode, texts: Texts, measure: Measure, p
 		2 * halfNeed(texts, measure, px, s) + b.RowGap,
 		widest({ texts.pilot }, px.meta, measure)
 	)
-	-- the clearance line stands centred in HEIGHT's row, so each side of it holds the wider of the label and the value
-	local side = math.max(widest(texts.labels, px.meta, measure), widest(texts.values, px.value, measure))
-	local factsRow = 2 * side + widest(texts.notes, px.meta, measure) + 2 * b.RowGap
-	need = math.max(need, factsRow)
+	-- a fact's label and value share a row; the clearance line has a row of its own
+	local factsRow = widest(texts.labels, px.meta, measure) + b.RowGap + widest(texts.values, px.value, measure)
+	need = math.max(need, factsRow, widest(texts.notes, px.meta, measure))
 	local panelW =
 		math.clamp(math.ceil((need + frame) / b.Unit - 1e-9) * b.Unit, math.max(b.Width, s.PanelWidth), b.PaneWidth)
-	local sheetH = SkyCarPilotHudLayout.sheetHeight(mode, s)
+	local sheetH = SkyCarPilotHudLayout.sheetHeight(mode, s, true)
 	local contentW = panelW - frame
 	return {
 		mode = mode,
@@ -188,6 +210,7 @@ function SkyCarPilotHudLayout.size(mode: Mode, texts: Texts, measure: Measure, p
 		sheetW = panelW,
 		sheetH = sheetH,
 		contentW = contentW,
+		flatH = SkyCarPilotHudLayout.sheetHeight(mode, s, false),
 		half = (contentW - b.RowGap) / 2,
 	}
 end
@@ -213,10 +236,10 @@ end
 function SkyCarPilotHudLayout.pillWidth(texts: Texts, measure: Measure, px: Px, s: Spec): number
 	local b = s.base
 	local fact = widest(texts.labels, px.meta, measure) + b.RowGap + widest(texts.values, px.value, measure)
-	-- SectionGap each side and between the parts: the state slot, the hairline, SPEED's fact, HEIGHT's fact (which holds
-	-- the clearance line after its value, RowGap from it)
-	local note = b.RowGap + widest(texts.notes, px.meta, measure)
-	local inner = SkyCarPilotHudLayout.stateWidth(texts, measure, px) + b.Hairline + 2 * fact + note
+	-- SectionGap each side and between the parts: the state slot, the hairline, SPEED's fact, HEIGHT's column (its fact,
+	-- or the clearance line under it where that is wider)
+	local column = math.max(fact, widest(texts.notes, px.meta, measure))
+	local inner = SkyCarPilotHudLayout.stateWidth(texts, measure, px) + b.Hairline + fact + column
 	return math.ceil(inner + 5 * b.SectionGap)
 end
 
