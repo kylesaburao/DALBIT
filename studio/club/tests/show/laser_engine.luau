@@ -26,7 +26,9 @@
 --     studio/club/client/Show/Laser/LaserPlanSteps.luau studio/club/client/Show/Laser/LaserPlanFallbacks.luau \
 --     studio/club/client/Show/Laser/LaserPlanEpochs.luau studio/club/client/Show/Laser/LaserPlanOnsets.luau \
 --     studio/club/client/Show/Laser/LaserChaseShapes.luau studio/club/client/Show/Laser/LaserSnapShapes.luau \
---     studio/club/client/Show/Laser/LaserFire.luau studio/club/client/Show/Laser/LaserSync.luau
+--     studio/club/client/Show/Laser/LaserFire.luau studio/club/client/Show/Laser/LaserSync.luau \
+--     studio/club/client/Show/Laser/LaserChaseCommon.luau studio/club/client/Show/Laser/LaserChaseRuns.luau \
+--     studio/club/client/Show/Laser/LaserChaseFalls.luau
 -- The runner passes Kit's source, the Roblox stubs' host and those modules' texts in as `...` (SCANNED below names them
 -- in that order). It prints one line per check, INFO lines with the measurements, and the totals; it exits with an
 -- error when a check fails.
@@ -122,6 +124,9 @@ local SCANNED = {
 	"Show/Laser/LaserSnapShapes",
 	"Show/Laser/LaserFire",
 	"Show/Laser/LaserSync",
+	"Show/Laser/LaserChaseCommon",
+	"Show/Laser/LaserChaseRuns",
+	"Show/Laser/LaserChaseFalls",
 }
 -- the text a random source needs; the keyed pick (KeyedRandom) is allowed in compile's graph only (item 59)
 local RANDOM_TEXT = { "math%.random", "Random%.new" }
