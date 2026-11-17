@@ -1,0 +1,18 @@
+"""Kimchi jjigae in its earthenware pot (recipe StewPot, item KimchiJjigae), s8..s0 (table/_stew.py): a deep red
+broth under chili-oil droplets and pepper flakes, with kimchi, pork belly slices, tofu slabs, onion and scallion."""
+from table import _stew
+
+NAME = "KimchiStew"
+LOOK = {
+    "kind": "broth",
+    "broth": ("Palette.Kimchi", None, 0.0, 0.72, 1.2),
+    "oil": ("Food.Models.Finish.OilSpot", 0.22),
+    "flecks": ("Palette.Kimchi", "Palette.Bark", 0.4, 0.7, 1.3, 0.1, 90.0),
+    "solids": [("kimchi", 13), ("pork", 7), ("tofu_slab", 5), ("onion", 4), ("scallion", 7)],
+    "leftovers": ["kimchi", "scallion"],
+    "stain": 0.4,
+}
+
+
+def build(ctx):
+    return _stew.build(ctx, LOOK)
