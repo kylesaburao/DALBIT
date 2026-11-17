@@ -30,6 +30,19 @@ pub struct MapEntry {
     pub upload: String,
 }
 
+/// A resolved finish: what a liquid, glow or see-through mesh is drawn with.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Look {
+    /// The material's name.
+    pub material: String,
+    /// The colour, 0 to 255 each.
+    pub rgb: [f64; 3],
+    /// 0 opaque to 1 invisible.
+    pub transparency: f64,
+    /// 0 to 1.
+    pub reflectance: f64,
+}
+
 /// An uploaded mesh of an item (each once).
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct MeshEntry {
@@ -48,6 +61,9 @@ pub struct MeshEntry {
     /// A liquid's or glow's finish, or the finish a textured mesh takes its transparency from.
     #[serde(default)]
     pub finish: Option<String>,
+    /// The finish resolved, for a mesh whose `finish` names none (a liquid, glow or see-through mesh).
+    #[serde(default)]
+    pub look: Option<Look>,
     /// The runtime part name it is found by.
     #[serde(default)]
     pub part: Option<String>,
@@ -220,6 +236,20 @@ mod tests {
         assert_eq!(m.item, "x");
         assert!(m.keep.is_empty() && m.models.is_empty() && m.variant.is_null());
         assert_eq!(m.mesh("A").map(|a| a.size), Some([1.0, 2.0, 3.0]));
+    }
+
+    #[test]
+    fn a_look_reads_when_a_mesh_has_one() {
+        let with = GOOD.replace(
+            "\"size\":[1,2,3]",
+            "\"size\":[1,2,3],\"look\":{\"material\":\"Glass\",\"rgb\":[220,235,235],\"transparency\":0.6,\"reflectance\":0.1}",
+        );
+        let m = Manifest::parse(&with, "x").unwrap_or_else(|e| panic!("{e}"));
+        let look = m.mesh("A").and_then(|a| a.look.clone());
+        assert_eq!(
+            look.map(|l| (l.material, l.rgb, l.transparency)),
+            Some(("Glass".to_owned(), [220.0, 235.0, 235.0], 0.6))
+        );
     }
 
     #[test]

@@ -19,7 +19,7 @@ use serde_json::Value;
 
 use crate::dump::bundle;
 use ids::Ids;
-use manifest::{Frame, Manifest, MeshEntry, Show};
+use manifest::{Frame, Look, Manifest, MeshEntry, Show};
 use render::{Node, render};
 
 /// The ids file, repo-relative.
@@ -50,7 +50,7 @@ const HEADER: &str = "--!strict
 -- centre and frame; `model`: the nested Model it is parented to, absent for the item's root), the MeshPart asset
 -- (`mesh`, nil until uploaded), the map assets it needs (`want` lists every map kind the mesh has; `maps` holds the
 -- kinds whose asset id is set), its box (`size`) and its role (`solid`, `tone`, `fat`, `sear`, `liquid`, `rider` or
--- `glow`) with the role's fields (`side`, `finish`, `part`, `fullH`, `alpha`). `order` is the stage names in the
+-- `glow`) with the role's fields (`side`, `finish`, `look`, `part`, `fullH`, `alpha`). `order` is the stage names in the
 -- dump's order, `driver` and `variant` the dump's, `models` each nested Model's pivot by its path joined with `/`, and
 -- `keep` the real Parts of the parts version the runtime keeps. Lengths are studs in the item's frame (the model's
 -- WorldPivot, Roblox axes); a rotation is 3x3 row-major.
@@ -61,6 +61,7 @@ const HEADER: &str = "--!strict
 export type Vec = { x: number, y: number, z: number }
 export type Rot = { { number } }
 export type Frame = { pos: Vec, rot: Rot }
+export type Look = { material: string, rgb: { number }, transparency: number, reflectance: number }
 export type Maps = { color: string?, normal: string?, roughness: string?, metalness: string? }
 export type Mesh = {
 	name: string,
@@ -72,6 +73,7 @@ export type Mesh = {
 	role: string,
 	side: number?,
 	finish: string?,
+	look: Look?,
 	part: string?,
 	fullH: number?,
 	model: string?,
@@ -135,6 +137,15 @@ fn vec(v: [f64; 3]) -> Node {
     ])
 }
 
+fn look(l: &Look) -> Node {
+    Node::map(vec![
+        ("material", Node::str(&l.material)),
+        ("rgb", Node::array(l.rgb.iter().map(|c| Node::Num(*c)).collect())),
+        ("transparency", Node::Num(l.transparency)),
+        ("reflectance", Node::Num(l.reflectance)),
+    ])
+}
+
 fn frame(f: &Frame) -> Node {
     let rows = f
         .rot
@@ -193,6 +204,9 @@ fn mesh_node(mesh: &MeshEntry, show: &Show, ids: &Ids) -> Node {
     }
     if let Some(finish) = &mesh.finish {
         entries.push(("finish", Node::str(finish)));
+    }
+    if let Some(l) = &mesh.look {
+        entries.push(("look", look(l)));
     }
     if let Some(part) = &mesh.part {
         entries.push(("part", Node::str(part)));
@@ -315,9 +329,10 @@ mod tests {
         {"name":"GlassBody","role":"solid","size":[0.16,0.15,0.16],"finish":"Glass",
          "maps":{"color":{"upload":"GlassColor"},"roughness":{"upload":"SwatchRoughness005"}}},
         {"name":"GlassDrink","role":"liquid","size":[0.0998,0.12885,0.12885],"finish":"SojuLiquid","part":"Liquid",
+         "look":{"material":"Ceramic","rgb":[200,220,200],"transparency":0,"reflectance":0},
          "full_h":0.0998,"maps":{}}],
       "stages":[
-        {"name":"fill1","driver":"Fill","value":1,"show":[
+        {"name":"fill1","driver":{"Fill":1},"value":1,"show":[
           {"mesh":"GlassBody","cf":{"pos":[0,0.075,0],"rot":[[1,0,0],[0,1,0],[0,0,1]]}},
           {"mesh":"GlassDrink","cf":{"pos":[0,0.0829,0],"rot":[[0,-1,0],[1,0,0],[0,0,1]]},"model":"Inner"}]},
         {"name":"fill0","driver":"Fill","value":0,"show":[
@@ -343,6 +358,9 @@ mod tests {
         assert!(text.contains("\t\t\t\t\tmodel = \"Inner\","));
         assert!(text.contains("want = { \"color\", \"roughness\" },"));
         assert!(text.contains("fullH = 0.0998,"));
+        assert!(text.contains("material = \"Ceramic\","));
+        assert!(text.contains("rgb = { 200, 220, 200 },"));
+        assert!(text.contains("driver = { Fill = 1 },"));
         assert!(text.ends_with("return table.freeze(FoodMeshes)\n"));
         assert!(text.contains("function FoodMeshes.complete(id: string): Item?"));
     }
