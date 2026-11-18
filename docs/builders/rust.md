@@ -176,6 +176,9 @@ slot, the client fix, the Python freeze hook and the deploy driver.
    - the other `studio/gates` scripts (hold, luau_bundle, machine_lock, machine_slot, mock_snapshot);
    - `tools/dash`;
    - the hypot cleanup;
+   - **which_suites by Kit section** (dir5, after the guard lands): a key added under `Kit.Food.Detail.Simple` selects
+     the wide Seoul suite set; narrow the selection to the suites that read the changed Kit section;
+   - fold `seoul-facades` `garden_fit/stone.rs`'s own `face_toward` into gust's `game/light_face.rs` (no output change);
    - last, the Seoul roof port.
 
 ## In flight
