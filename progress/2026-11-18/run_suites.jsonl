@@ -11085,3 +11085,4 @@
 {"id":"run_suites:28069","writer":"run_suites","seq":28069,"t":"2026-11-18T06:19:47.246Z","task":"suites:78014-1794982622","kind":"step","stage":"suites, last sky/tests/carriers.luau 0.9s, slot wait 0.0s","n":330,"total":336}
 {"id":"run_suites:28070","writer":"run_suites","seq":28070,"t":"2026-11-18T06:19:47.983Z","task":"suites:78014-1794982622","kind":"step","stage":"suites, last sky/tests/staff.luau 0.7s, slot wait 0.0s","n":331,"total":336}
 {"id":"run_suites:28071","writer":"run_suites","seq":28071,"t":"2026-11-18T06:19:48.627Z","task":"suites:78014-1794982622","kind":"step","stage":"suites, last sky/tests/stafflayout.luau 0.6s, slot wait 0.0s","n":332,"total":336}
+{"id":"run_suites:28072","writer":"run_suites","seq":28072,"t":"2026-11-18T06:20:49.857Z","task":"suites:78014-1794982622","kind":"step","stage":"suites, last club/tests/show/prepared_parity_repertoire.luau 177.7s, slot wait 30.1s","n":333,"total":336}
