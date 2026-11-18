@@ -12339,7 +12339,8 @@ Kit.Profile = {
 	Store = "DalbitProfile", -- its own store: settings are values the player sets, the profile values the server
 	-- grants; a bad write to one can't take the other with it
 	KeyPrefix = Kit.Settings.KeyPrefix, -- the same per-player key as the settings
-	Version = 1, -- the stored table's v: this format
+	-- the stored table's v: this format (2: the TONGS ids and slot retired, ProfileUpgrades' step 1, brief 74 item 36)
+	Version = 2,
 	LoadTries = Kit.Settings.LoadTries, -- as the settings' load: a DataStore hiccup has usually passed by the retry
 	LoadRetry = Kit.Settings.LoadRetry,
 	SaveDelay = 8, -- seconds from the first unsaved change to its save: a burst (a meal's end, its toast,
@@ -12524,9 +12525,9 @@ Kit.Profile = {
 	}, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
 	GiftToast = "GIFT FROM %s",
 	RefusedToast = "NOT ENOUGH MOON", -- a purchase or gift the stored balance refused at the save (review F3-03)
-	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
+	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the three
 	-- sent to the table setting
-	Flair = { CHOPSTICKS = "Chopsticks", CUP = "Cup", PLATE = "Plate", TONGS = "Tongs" },
+	Flair = { CHOPSTICKS = "Chopsticks", CUP = "Cup", PLATE = "Plate" },
 	-- the equipped title under the player's name (decision 23), a BillboardGui on the character's head that everyone
 	-- sees: in the house's LabelFont in Led over a stroke of the panels' black glass, so it reads on a bright floor as
 	-- on the night sky. Sizes in studs: Width fits the longest title (UMBRA INITIATE) at a size read across a table;
@@ -12590,11 +12591,10 @@ Kit.Profile = {
 		FlairReach = 0.06,
 	},
 	-- the house pieces the flair replaces at the diner's place (builder1's live setting on a5-b1: Kit.Food.Setting's
-	-- Chopsticks, Cup, Plate and Tongs; Setting pivots the flair Model onto the house piece's pivot): size, X along the
+	-- Chopsticks, Cup and Plate; Setting pivots the flair Model onto the house piece's pivot): size, X along the
 	-- piece, Y up, Z across, the pivot the foot's centre. Plate and Cup from the house's tableware details (the plate's
 	-- radius out to FoodModels' rolled bead, 0.022 wide; the shot glass's foot flaring a tenth wider than its radius).
-	-- Chopsticks and Tongs are Kit.Food.Setting.Pieces' (a pair 0.95 long of two 0.045 grips 0.025 apart; tongs 1 long
-	-- with a 0.035 hinge and 0.09 heads); the chopsticks lean up from their handles' end over the house rest (0.03 high,
+	-- Chopsticks are Kit.Food.Setting.Pieces' (a pair 0.95 long of two 0.045 grips 0.025 apart); the chopsticks lean up from their handles' end over the house rest (0.03 high,
 	-- a fifth of their length back from the tips), as SettingModels.utensils lays them. To be read from
 	-- Kit.Food.Setting once 6b1 is on main, as Hooks' paths are
 	FlairBase = {
@@ -12603,7 +12603,6 @@ Kit.Profile = {
 		},
 		Cup = { size = Vector3.new(2.2 * Kit.Detail.SHOT_R, Kit.Detail.SHOT_H, 2.2 * Kit.Detail.SHOT_R) },
 		Chopsticks = { size = Vector3.new(0.95, 0.018, 2 * 0.045 + 0.025), lean = math.atan2(0.03, 0.8 * 0.95) },
-		Tongs = { size = Vector3.new(1, 2 * 0.035, 2 * 0.09) },
 	},
 }
 -- The Request remote's actions (Client.Request's contract; ProfileRequests admits only these) and the server's limit:
@@ -12759,7 +12758,6 @@ Kit.Store = {
 	},
 	-- the premium items, by their Catalogue id (Catalogue.Sale.Robux)
 	Items = {
-		jade_tongs = { Robux = 49, Description = "Grill tongs with carved jade handles." },
 		obsidian_chopsticks = { Robux = 49, Description = "Black chopsticks with a softly lit seam." },
 		gold_leaf_plate = { Robux = 79, Description = "A grill plate finished in gold leaf." },
 		starlight_shades = { Robux = 79, Description = "Shades with glinting lenses." },
@@ -16789,9 +16787,8 @@ Kit.Food = {
 		-- the gestures by act, Kit.Npc.Anim keys, each played once (a player's on their own Animator, seated or not; the
 		-- toast's is an NPC's and the cue's default: a player raises with Kit.Food.Tools.UseAnims' Toast at a house toast)
 		Anims = {
-			place = "TongsPlace",
-			flip = "TongsFlip",
-			take = "TongsPlace",
+			place = "ChopsticksPick",
+			take = "ChopsticksPick",
 			bite = "Eat",
 			sip = "Drink",
 			pour = "PourTwoHanded",
@@ -18360,9 +18357,9 @@ Kit.Food.Wraps = {
 }
 
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
--- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks and a
--- spoon on a rest, the place glass, a two-well dipping dish of sesame oil and salt and of ssamjang) and the table's
--- centre (the tongs and scissors on their rest, the banchan, the lettuce basket); delivered food takes the free spots
+-- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks on a
+-- rest, the place glass, a two-well dipping dish of sesame oil and salt and of ssamjang) and the table's
+-- centre (the scissors on their rest, the banchan, the lettuce basket); delivered food takes the free spots
 -- left (Setting.spot). Pieces are FoodModels' where it has them (plate, banchan, the glass) and SettingModels' for the
 -- rest. Sizes are studs at avatar scale (a plate's radius Kit.Detail.PLATE_R).
 Kit.Food.Setting = {
@@ -18440,20 +18437,9 @@ Kit.Food.Setting = {
 			SeedL = 0.022,
 			SeedW = 0.012,
 		},
-		-- the tongs and scissors' rest: a walnut tray with a raised stainless lip, the two tools side by side on it
+		-- the scissors' rest: a walnut tray with a raised stainless lip, the scissors on it (decor: the seated SCISSORS
+		-- are each diner's own Tool, brief 74 item 35)
 		ToolRest = { L = 1.15, W = 0.5, T = 0.03, Lip = 0.02, LipW = 0.025 },
-		Tongs = {
-			L = 1,
-			ShaftW = 0.06,
-			HeadW = 0.09,
-			HeadShare = 0.3,
-			T = 0.02,
-			Spread = 6,
-			HingeR = 0.035,
-			Ridges = 3,
-			RidgeW = 0.015,
-			RidgeH = 0.008,
-		},
 		Scissors = {
 			L = 0.7,
 			BladeW = 0.05,
@@ -18514,7 +18500,8 @@ Kit.Food.Setting = {
 		Chilli = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Hood, Mix = 0.15 },
 	},
 	-- flair (6c): the slots a player's set may fill at their place, in the order a place lays them; TableSlot is the
-	-- table's, from the earliest-seated diner who has it
+	-- table's, from the earliest-seated diner who has it (no Catalogue slot fills it: the TONGS slot is gone, brief 74
+	-- item 36)
 	Slots = { "Chopsticks", "Cup", "Plate" },
 	TableSlot = "Tongs",
 	-- the simple recipes far off (brief 22 item 22; SettingRecipes): one part a piece in these finishes (the utensils
@@ -18533,7 +18520,7 @@ do
 	local Mo, P, Dt, Det = Kit.Food.Models, Kit.Palette, Kit.Detail, Kit.Food.Detail
 	local SF = Kit.Food.Setting.Finish
 	-- finishes (Kit.Food.Models.Finish's form: a Palette entry or a composition)
-	-- the water bottle and the scrap dish: the setting's stainless (its spoon and tongs)
+	-- the water bottle and the scrap dish: the setting's stainless
 	Mo.Finish.Steel = P.Stainless
 	-- the bottle's cap and bands: a darker steel
 	Mo.Finish.SteelCap = { Base = P.Stainless, Toward = P.Hood, Mix = 0.45 }
@@ -19065,14 +19052,13 @@ Kit.Food.Open = {
 do
 	-- each flair slot's house piece, its size (X along its length, Y up, Z across) for 6c's builders to match
 	local S, M = Kit.Food.Setting, Kit.Food.Models
-	local c, t = S.Pieces.Chopsticks, S.Pieces.Tongs
+	local c = S.Pieces.Chopsticks
 	local shot = M.Shot
 	local cupR = math.max(shot.R * (1 + shot.FootR), shot.R + shot.LipR)
 	local plateR = M.Plate.R + M.Plate.BeadT
 	S.Chopsticks = Vector3.new(c.L, c.T, 2 * c.GripW + c.Gap)
 	S.Cup = Vector3.new(2 * cupR, shot.H, 2 * cupR)
 	S.Plate = Vector3.new(2 * plateR, M.Plate.T, 2 * plateR)
-	S.Tongs = Vector3.new(t.L, 2 * t.HingeR, 2 * t.HeadW)
 end
 -- ===== section end: phase 6b1 =====
 

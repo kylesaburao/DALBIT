@@ -31,9 +31,8 @@
 --     from 6b's events (ProfileHooks, Kit.Profile.Hooks), each hooked when it appears, so none needs to be there.
 --   The title under the name (decision 23) and the wearables (decision 25, 6a-14): ProfileLook, set on equip, on respawn
 --     and once the character's appearance has loaded.
---   Table flair: the equipped CHOPSTICKS, CUP, PLATE and TONGS go to builder1's Setting (equip, the set keyed by
---     Kit.Profile.Flair's values), which writes each as the FlairId of the owner's place (the Tongs on the table's
---     ToolRest). TableDetail builds it from that id through ProfileParts.flairs, registered by ProfileFlair: here on the
+--   Table flair: the equipped CHOPSTICKS, CUP and PLATE go to builder1's Setting (equip, the set keyed by
+--     Kit.Profile.Flair's values), which writes each as the FlairId of the owner's place. TableDetail builds it from that id through ProfileParts.flairs, registered by ProfileFlair: here on the
 --     server's TableDetail (a held copy), and on each client's by ProfileFlairClient.
 --   STAFF (brief 25 answer 3): a player with the sky's staff attribute (Kit.Atmosphere.Staff.attribute) may equip and
 --     use every item the shop sells without owning it (ProfileRules.usable): their view shows those equips, the save

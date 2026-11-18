@@ -8,7 +8,8 @@
 --   read from the Tools themselves (world.toolAlive), so a Tool that went with an old character is given again at the
 --   next seat. An NPC (no owner) has none; a Tool that can't be made is warned and the rest still given.
 --   flair(owner, flairId?): the owner's equipped CHOPSTICKS cosmetic (Setting.equip forwards it; nil: the house pair):
---   kept for the next CHOPSTICKS made, and the CHOPSTICKS held now dressed again at once (world.dressSeat).
+--   kept for the next CHOPSTICKS made, and the CHOPSTICKS held now dressed again at once (world.dressSeat). A nil for an
+--   owner with no record (a leaving player's) makes none.
 --   forget(owner): a leaving player's seat Tools go, and their record.
 --   toolOf(owner, gear) -> Tool?: the owner's seat Tool of that ToolNames.GEAR value, while it exists.
 --   flairOf(owner) -> string?: the owner's CHOPSTICKS cosmetic as last forwarded (nil: the house pair).
@@ -112,6 +113,9 @@ function ToolSeats.new(world: World, hasGrill: (key: string) -> boolean): Seats
 	end
 
 	local function flair(owner: any, flairId: string?)
+		if flairId == nil and records[owner] == nil then
+			return -- nothing to clear (Setting.equip's nil as a player leaves): no record is made for it
+		end
 		local rec = recordOf(owner)
 		rec.flair = flairId
 		local tool = rec.tools[CHOPSTICKS]

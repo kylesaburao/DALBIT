@@ -13,7 +13,7 @@
 --                                                            did, else the entry is rebuilt (a simple one always is)
 --       attrs are TableItems.read(entry): Pivot (a CFrame), Seed, Food, FlairId and the rest
 --   TableDetail.recipe(recipe) -> the definition, or nil
---   TableDetail.flair(slot, fn(itemId, attrs) -> Model?)     6c's flair builder for a slot (Chopsticks, Cup, Plate, Tongs);
+--   TableDetail.flair(slot, fn(itemId, attrs) -> Model?)     6c's flair builder for a slot (Chopsticks, Cup, Plate);
 --                                                            then tells every onFlair listener the slot, so a builder
 --                                                            registered after the first scan reaches the pieces built
 --                                                            before it

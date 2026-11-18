@@ -285,6 +285,14 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		return m.Grill.state(piece, world.now(), Kit.Food.Grill) == m.Grill.STATE.Burnt
 	end
 
+	-- the owner's CHOPSTICKS cosmetic, for the pair a carried food rides on (world.flairOf, ToolActs'; nil: house)
+	local function flairOf(carried: Carried): string?
+		local fn = world.flairOf
+		local owner: Player = carried.owner
+		local char = owner.Character
+		return if fn ~= nil and char ~= nil then fn(char) else nil
+	end
+
 	-- the Tool's name, its look and its numbers for a carried item
 	local function dress(tool: Tool, carried: Carried): boolean
 		local entry = carried.entry
@@ -292,7 +300,7 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		local built = if build ~= nil then build() else nil
 		local model = if build ~= nil
 			then (if built ~= nil then world.toolLook(built, carried.kind) else nil)
-			else world.toolModel(entry, carried.utensil, carried.kind)
+			else world.toolModel(entry, carried.utensil, carried.kind, flairOf(carried))
 		if model == nil then
 			return false
 		end

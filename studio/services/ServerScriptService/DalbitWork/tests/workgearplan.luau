@@ -117,9 +117,9 @@ test("letting go of a tool in hand ends the pose unless another tool is out", fu
 	eq(P.poseEnds(false, true), false, "nor with another out")
 end)
 
--- catches: the flair map naming a tool that does not exist
-test("the flair map names known tools", function()
-	for tool in P.FLAIR do
+-- catches: the finish map naming a tool that does not exist
+test("the finish map names known tools", function()
+	for tool in P.FINISH do
 		eq(WorkGearNames.Tool[tool], tool, "a known tool")
 	end
 end)
