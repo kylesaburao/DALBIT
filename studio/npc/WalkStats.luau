@@ -19,6 +19,7 @@ local stats: Stats = {
 	direct = 0,
 	paths = 0,
 	pathHits = 0,
+	planHits = 0,
 	raycasts = 0,
 	floorHits = 0,
 	overlaps = 0,

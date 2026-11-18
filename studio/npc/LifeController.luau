@@ -1,7 +1,7 @@
 --!strict
 -- The house life's controller (6b3-L, the Life split): the pass Life.server runs every Kit.Npc.ControlTick, mirroring
 -- the offline evening (studio/npc/tests/run.luau), and the house's teardown. A pass: a new Building taken (everyone
--- out, the trays reset (Food.resetTrays: the new kitchen's ticket ids start again), the books replaced, the tables found
+-- out, the walks' kept plans dropped (NpcWalk.forgetPlans), the trays reset (Food.resetTrays: the new kitchen's ticket ids start again), the books replaced, the tables found
 -- again, the house filled again), the crowd folder excluded from the floor raycasts, the seat groups' view
 -- (SeatGroups.view), the customers and the club event's dancers counted apart (the event's count written on the club
 -- state), a waiting celebrity visit brought in (Population.starArrival, its handle
@@ -85,6 +85,8 @@ local function newBuilding(b: any)
 		pcall(door.SetAttribute, door, N.Attr.HoldOpen, nil)
 	end
 	table.clear(S.held)
+	-- the walks' kept plans were found on the old Building's navmesh
+	D.NpcWalk.forgetPlans()
 	-- the new kitchen's ticket ids start again at 1: no old tray set, load or hand may meet a new ticket of its id
 	local reset, why = pcall(Food.resetTrays)
 	if not reset then
