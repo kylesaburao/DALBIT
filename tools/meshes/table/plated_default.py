@@ -60,7 +60,8 @@ STAGES = {
 LEFT = dict(c=(0.05, 0.04), r=0.09, thick=0.001, lift=0.25, stretch=1.7, drag=-0.4, crumbs=2, sesame=5)
 CRUMB = (0.3, 0.3, 0.6)  # a crumb's size (a share of a piece), the share of the browning it carries, its roughness
 
-PATCH = {"piece": (0.75, 0.75, 1.0, 1.0), "scallion": pl.patch(4), "sesame": pl.patch(5), "glaze": pl.patch(6)}
+PATCH = {"piece": (0.75, 0.75, 1.0, 1.0), "scallion": pl.patch(4), "sesame": pl.patch(5), "glaze": pl.patch(6),
+         "smear": pl.patch(7)}  # smear: p0's feathered film (its own material, so its own patch)
 
 
 def _mats(ctx):
@@ -158,7 +159,7 @@ def _finished(ctx, top, m):
     size = ctx.values["Models"]["Pieces"]["cube"]["S"]
     film = m["glaze"].copy()
     cup.shift(film, 1.0, value=LEFT["lift"])
-    parts = [pl.smear(ctx, ctx.mesh_name("Glaze", stage), cx, cy, LEFT["r"], top, LEFT["thick"], 21, PATCH["glaze"],
+    parts = [pl.smear(ctx, ctx.mesh_name("Glaze", stage), cx, cy, LEFT["r"], top, LEFT["thick"], 21, PATCH["smear"],
                       film, stretch=LEFT["stretch"], drag=LEFT["drag"])]
     sz = (size * CRUMB[0], size * CRUMB[0] * 0.85, size * CRUMB[0] * 0.7)
     crumb = pl.food_material(NAME + "Crumb", pl.food_look(ctx, MENU_KEY), CRUMB[2])

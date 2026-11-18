@@ -82,7 +82,8 @@ LEFT = dict(r=0.1, thick=0.001, lift=0.3, stretch=1.8, drag=0.5, strands=5, carr
 
 PATCH = {"strand": pl.patch(0), "carrot": pl.patch(1), "spinach": pl.patch(2), "onion": pl.patch(3),
          "shiitake": pl.patch(4), "beef": pl.patch(5), "jidan": pl.patch(6), "pepper": pl.patch(8),
-         "sesame": pl.patch(9), "oil": pl.patch(10)}
+         "sesame": pl.patch(9), "oil": pl.patch(10), "smear": pl.patch(11)}  # smear: p0's feathered film (its own
+# material, so its own patch)
 
 
 def _look(ctx, spec):
@@ -202,7 +203,7 @@ def _finished(ctx, top, r, m):
     lr = LEFT["r"]
     film = m["oil"].copy()
     cup.shift(film, 1.0, value=LEFT["lift"])
-    parts = [pl.smear(ctx, ctx.mesh_name("Oil", stage), cx, cy, lr, top, LEFT["thick"], 23, PATCH["oil"], film,
+    parts = [pl.smear(ctx, ctx.mesh_name("Oil", stage), cx, cy, lr, top, LEFT["thick"], 23, PATCH["smear"], film,
                       stretch=LEFT["stretch"], drag=LEFT["drag"])]
     paths = pp.loose_paths(cx, cy, LEFT["strands"], lr * 0.2, lr * 1.3, top + r, r, 31, points=STRAND_POINTS,
                            dip=0.0, tangle=0.25)

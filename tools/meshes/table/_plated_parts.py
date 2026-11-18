@@ -96,7 +96,7 @@ def drape(name, cx, cy, size, yaw, thick, top, rect, heap=None, lift=0.0, curl=0
         for j in range(ny + 1):
             a, b = i / nx * 2 - 1, j / ny * 2 - 1
             if disc is not None:
-                th = math.atan2(b, a)
+                th = math.atan2(b * size[1], a * size[0])  # the grid laid over the slab's proportions
                 rho = max(abs(a), abs(b))
                 lx, ly = disc(th) * rho * math.cos(th), disc(th) * rho * math.sin(th)
             else:
@@ -197,7 +197,7 @@ def broth(name, well, level, rect, edge_drop=0.008, rings=8, segments=64, menisc
     of radius uv_r about the plate's centre filling rect, so pools at different levels share texels place for place
     (one material bakes the same into every stage's pool)."""
     import mathutils
-    r = kit.radius_at(well["inner"], level) + edge_drop * 0.5
+    r = kit.radius_at(well["inner"], level + meniscus) + edge_drop * 0.5  # the raised edge meets the plate
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new(kit.UV_NAME)
     c = bm.verts.new((0.0, 0.0, level))

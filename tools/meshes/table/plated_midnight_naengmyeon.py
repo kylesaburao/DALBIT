@@ -31,7 +31,8 @@ NOODLE_ROUGH = 0.42  # chilled noodles: matte-wet
 FLECKS = 0.3  # buckwheat's dark specks: their value against the noodle
 NOODLE_PALE = 0.15  # Kit's Plated look is the parts' near-black block tint; chilled buckwheat noodles are a grey-brown:
 NOODLE_LIFT = 0.45  # the look taken this far toward Ceramic, then lightened this much (a value shift)
-STRAND_SIDES, STRAND_POINTS = 6, 28  # a modelled strand's round section and its points along the nest
+STRAND_SIDES = 5  # a modelled strand's round section
+COIL_POINTS, LOOSE_POINTS = 40, 28  # points along a wound strand (over a turn and a half: smooth) and a loose one
 BROTH_ROUGH = 0.05  # a still liquid: a clear sheen
 BROTH_CLEAR = 0.7  # where the broth runs shallow up the rim it shows the glaze: mixed this far toward it at its edge
 BROTH_FAT = (120.0, 0.03, 0.2)  # beef broth's tiny fat beads: cells per stud, density, value
@@ -183,8 +184,8 @@ def _stage(ctx, stage, s, well, top, full, r, m, over=0.0):
     parts.append(pl.material_of(b, m["broth"]))
     body = heap.mesh(ctx.mesh_name("Nest", stage), top, pl.CELLS[stage])
     parts.append(pl.material_of(body, m["body"]))
-    paths = pp.coil_paths(heap, top, s["coil"], r, 30 + seed, points=STRAND_POINTS)
-    paths += pp.loose_paths(cx, cy, s["loose"], nr * 0.85, nr + 0.12, level, r, 40 + seed, points=STRAND_POINTS,
+    paths = pp.coil_paths(heap, top, s["coil"], r, 30 + seed, points=COIL_POINTS)
+    paths += pp.loose_paths(cx, cy, s["loose"], nr * 0.85, nr + 0.12, level, r, 40 + seed, points=LOOSE_POINTS,
                             dip=0.4)
     parts.append(pl.material_of(pl.strands(ctx.mesh_name("Strands", stage), paths, r, PATCH["strand"],
                                            sides=STRAND_SIDES), m["strand"]))
@@ -260,7 +261,7 @@ def _finished(ctx, well, top, r, m):
     parts.append(pl.smear(ctx, ctx.mesh_name("Film", stage), 0.02, -0.03, FILM["r"] * FILM["smear"], top,
                           FILM["thick"], 17, PATCH["film"], m["broth"], stretch=FILM["stretch"], ring=FILM["ring"]))
     paths = pp.loose_paths(0.02, -0.03, FILM["strands"], 0.02, FILM["r"] * 0.8, top + r, r, 90,
-                           points=STRAND_POINTS, dip=0.0, tangle=0.4)
+                           points=LOOSE_POINTS, dip=0.0, tangle=0.4)
     parts.append(pl.material_of(pl.strands(ctx.mesh_name("Strands", stage), paths, r, PATCH["strand"],
                                            sides=STRAND_SIDES), m["strand"]))
     sz = [pl.cm(ctx, CUCUMBER[0] * FILM["bit"])] + [pl.cm(ctx, v) for v in CUCUMBER[1:]]
