@@ -1,7 +1,7 @@
 --!strict
 -- HandTools: the hand client's food and drink tools (brief 37 T9). Thin Roblox glue over ToolHit (what the cursor is
--- on, as ToolIntent's records), ToolIntent (the act a press makes) and ToolAnim with ToolAnimPlayer (the use's gesture
--- and sounds). HandClient makes one and calls it in a few places; every name is Kit's, ToolNames', Hand's or Spots'.
+-- on, as ToolIntent's records), ToolIntent (the act a press makes) and ToolAnim and ToolReact with ToolAnimPlayer (the
+-- use's gesture, reaction and sounds). HandClient makes one and calls it in a few places; every name is Kit's, ToolNames', Hand's or Spots'.
 --   The tool out (out): the character's equipped Tool carrying Kit.Food.Tools.ToolAttr.Kind of a food or drink kind; gear
 -- is none. While one is out the hand targets as empty-handed (the item under the cursor, for a fold, a mix, a bottle
 -- tool's pour or the water bottle's pick) and hover gives the glows: over your own table (seated: the cursor on its
@@ -13,8 +13,9 @@
 -- its tongs: HandGhost), else the model as it is.
 --   A press (press: a click, a tap, the gamepad's trigger, Backspace): ToolIntent.press on the hit. Tools acts go out on
 -- Remotes.Tools (seq, act, ...) as ToolServer reads them: Use (), Drop (), PutBack, Grill, Scrap (key, spotId, at: the
--- landing in the world), Fold (key, leafId), Mix (key, id). A Use plays its gesture and its bite, sip or swig sound at
--- once (answers 5, 54, 84, 148); while it plays a press is ignored (25). The water bottle's pick and a pour (the water
+-- landing in the world), Dip (key, spotId, at: the same, onto the dipping dish), Fold (key, leafId), Mix (key, id). A Use plays its gesture and its bite, sip or swig sound at
+-- once (answers 5, 54, 84, 148; for a kind ToolReact types, its gesture, the reaction clip that follows and the eater's own
+-- sound, ToolAnim's gesture where Kit has no id for the clip); while it plays a press is ignored (25). The water bottle's pick and a pour (the water
 -- bottle's or a bottle tool's, into a held-out glass or, a bottle tool's, a glass on your table: answers 148, 151) go
 -- back to the hand as a HandIntent (Remotes.Hand's Pick, PourBegin, whose server checks reach and table access; the
 -- release is the hand's PourEnd). An empty glass's sip and a mismatched pour tick (Kit.Food.Hand.Sounds.Spot); a full
@@ -42,6 +43,8 @@
 --       ghost's model; with none, heldKind and the ghost's model of heldModel (the character's held item, if any)
 --   tools.press(sense?, diner?, input) -> handled, HandIntent.Intent?   sense nil: a press with no cursor (a key)
 --   tools.pausedUntil() -> number?                    the server time the use's gesture ends
+--   tools.company(character) -> ToolReact.Company    whether anyone else sits at the table the hand is on (HandCompany):
+--       the Occupant of each Seat that table's spots name (Spots.ATTR.Seat), as ToolReact.of reads it
 --   tools.dinerOf(part) -> Model?                     the character a part under the cursor belongs to (its own parts,
 --       or a Tool's or held model's in its hand), nil for none
 --   tools.pourGlow(character, part) -> Instance?      holding the water bottle or with a bottle tool out, the held-out
@@ -55,7 +58,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local Hand = require("./Hand")
 local Spots = require("./Spots")
+local EatDepthNames = require("./EatDepthNames")
 local HandAim = require("./HandAim")
+local HandCompany = require("./HandCompany")
 local HandGhost = require("./HandGhost")
 local HandIntent = require("./HandIntent")
 local HandOutline = require("./HandOutline")
@@ -69,6 +74,7 @@ local ToolAnimPlayer = require("./ToolAnimPlayer")
 local ToolHit = require("./ToolHit")
 local ToolIntent = require("./ToolIntent")
 local ToolNames = require("./ToolNames")
+local ToolReact = require("./ToolReact")
 local ToolRules = require("./ToolRules")
 local WorkStandDown = require("./WorkStandDown")
 
@@ -104,19 +110,35 @@ export type Tools = {
 	hover: (sense: Sense, heldKind: string?, heldModel: Instance?) -> (string?, Instance?),
 	press: (sense: Sense?, diner: Model?, input: ToolIntent.Input) -> (boolean, HandIntent.Intent?),
 	pausedUntil: () -> number?,
+	company: (character: Model) -> ToolReact.Company,
 	dinerOf: (part: Instance?) -> Model?,
 	pourGlow: (character: Model, part: Instance?) -> Instance?,
 }
 
 -- Roblox's own class names
-local ROBLOX = table.freeze({ Tool = "Tool", Model = "Model", Humanoid = "Humanoid" })
+local ROBLOX = table.freeze({
+	Tool = "Tool",
+	Model = "Model",
+	Humanoid = "Humanoid",
+	ObjectValue = "ObjectValue",
+	Seat = "Seat",
+})
 -- the table top's outline among the hand's spot outlines: its id is Hand.ref(key, TOP), apart from every spot's
 local TOP = "Top"
 
 local I, N, W = ToolIntent.INPUT, ToolIntent.INTENT, ToolIntent.WHY
 local ACT = ToolNames.ACT
+-- the Tool's Grade attribute values by value
+local Grade = EatDepthNames.GRADE
+local GRADES: { [string]: EatDepthNames.Grade } = {
+	[Grade.Perfect] = Grade.Perfect :: EatDepthNames.Grade,
+	[Grade.Done] = Grade.Done :: EatDepthNames.Grade,
+	[Grade.Burnt] = Grade.Burnt :: EatDepthNames.Grade,
+	[Grade.Under] = Grade.Under :: EatDepthNames.Grade,
+}
 -- the intents that go out on Remotes.Tools onto a spot of the table
-local ONTO = table.freeze({ [N.PutBack] = true, [N.Grill] = true, [N.Scrap] = true } :: { [string]: boolean })
+local ONTO =
+	table.freeze({ [N.PutBack] = true, [N.Grill] = true, [N.Scrap] = true, [N.Dip] = true } :: { [string]: boolean })
 
 -- the equipped food or drink Tool of a character, or nil
 local function toolOf(character: Model, kindAttr: string): Tool?
@@ -157,6 +179,13 @@ function HandTools.new(deps: Deps): Tools
 	local topId: string? = nil
 	local topOutline: HandOutline.Outline? = nil
 	local warnedTop: { [string]: boolean } = {}
+	local reactCfg: ToolReact.Cfg = {
+		ByKind = E.React.ByKind,
+		Order = E.React.Order,
+		Clips = E.React.Clips,
+		Sounds = E.React.Sounds,
+		Word = E.Word.Text,
+	}
 	local tools = {} :: Tools
 
 	function tools.out(character: Model): (ToolIntent.Tool?, Tool?)
@@ -186,6 +215,24 @@ function HandTools.new(deps: Deps): Tools
 		local root = workspace:FindFirstChild(E.WorkspaceFolder)
 		local spots = if root ~= nil then root:FindFirstChild(H.SpotsFolder) else nil
 		return if spots ~= nil then spots:FindFirstChild(key) else nil
+	end
+
+	function tools.company(character: Model): ToolReact.Company
+		local key = character:GetAttribute(Hand.ATTR.HandKey)
+		local folder = if type(key) == "string" then folderOf(key) else nil
+		local names: { string } = {}
+		local all: { Instance } = if folder ~= nil then folder:GetDescendants() else {}
+		for _, d in all do
+			local seat = if d:IsA(ROBLOX.ObjectValue) and d.Name == Spots.ATTR.Seat
+				then (d :: ObjectValue).Value
+				else nil
+			local occupant = if seat ~= nil and seat:IsA(ROBLOX.Seat) then (seat :: Seat).Occupant else nil
+			local sitter = if occupant ~= nil then occupant.Parent else nil
+			if sitter ~= nil then
+				table.insert(names, sitter.Name)
+			end
+		end
+		return { others = HandCompany.others(names, character.Name) }
 	end
 
 	-- on foot: the listed table whose top's extent holds the ray's point
@@ -383,8 +430,18 @@ function HandTools.new(deps: Deps): Tools
 		return true
 	end
 
-	-- a bite or sip: its gesture and sound at once, then the act
-	local function use(character: Model, tool: Tool, kind: string)
+	local function isLeft(): boolean
+		return player:GetAttribute(H.LeftHandedAttr) == true
+	end
+
+	-- the Tool's Grade attribute as a grade, nil for none or a value that is not one
+	local function gradeOf(tool: Tool): EatDepthNames.Grade?
+		local grade = tool:GetAttribute(A.Grade)
+		return if type(grade) == "string" then GRADES[grade] else nil
+	end
+
+	-- a use of a kind ToolReact doesn't type: the act, the use's own gesture and sound
+	local function useOwn(character: Model, tool: Tool, kind: string)
 		local u: ToolAnim.Use = ToolAnim.useFor(kind, tool:GetAttribute(T.BurntAttribute) == true)
 		if not sendTool(ACT.Use, kind) then
 			return
@@ -393,6 +450,36 @@ function HandTools.new(deps: Deps): Tools
 		local sound = ToolAnim.soundFor(u, T.Sounds)
 		if sound ~= nil then
 			deps.play(sound)
+		end
+	end
+
+	-- a bite or sip, then the act: ToolReact picks the gesture, the reaction that follows it and the eater's own sound
+	-- (others hear BiteMoment, not this). A gesture Kit has no animation id for falls back to the use's own (ToolAnim);
+	-- the reaction starts when the gesture's window ends
+	local function use(character: Model, tool: Tool, kind: string)
+		if reactCfg.ByKind[kind] == nil then
+			useOwn(character, tool, kind) -- a kind ToolReact has no type for (Rice, Bottle): the use's own gesture and sound
+			return
+		end
+		local item = tool:GetAttribute(A.Id)
+		local left = isLeft()
+		local react = ToolReact.of({
+			kind = kind,
+			item = if type(item) == "string" then item else nil,
+			grade = gradeOf(tool),
+			now = workspace:GetServerTimeNow(),
+			left = left,
+		}, tools.company(character), reactCfg)
+		if not sendTool(ACT.Use, kind) then
+			return
+		end
+		if not anim:playClip(character, react.use, false) then
+			anim:play(character, ToolAnim.useFor(kind, tool:GetAttribute(T.BurntAttribute) == true))
+		end
+		deps.play(react.sound)
+		local gestureEnds = anim:pausedUntil()
+		if react.reaction ~= nil and gestureEnds ~= nil then
+			anim:react(character, react.reaction, math.max(0, gestureEnds - workspace:GetServerTimeNow()))
 		end
 	end
 
@@ -413,7 +500,7 @@ function HandTools.new(deps: Deps): Tools
 
 	local function act(s: Sense?, intent: ToolIntent.Intent, rec: ToolIntent.Tool, tool: Tool, character: Model)
 		local name = intent.intent
-		if name == N.Use then
+		if name == N.Use or name == N.Hold then -- a Hold (ToolIntent's hot tool) is a plain press: a bite
 			use(character, tool, rec.kind)
 		elseif name == N.Drop then
 			sendTool(ACT.Drop, rec.kind)
@@ -465,7 +552,7 @@ function HandTools.new(deps: Deps): Tools
 			end
 			pending[n] = nil
 			if ok == true then
-				if sent.act == ACT.PutBack then
+				if sent.act == ACT.PutBack or sent.act == ACT.Dip then
 					deps.play(ToolAnim.placeSound(sent.kind, T.Sounds))
 				end
 				return

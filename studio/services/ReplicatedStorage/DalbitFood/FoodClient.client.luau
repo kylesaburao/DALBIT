@@ -39,6 +39,8 @@
 -- turns to face the centre (brief 37 answer 96: the raise goes toward the middle; seated, the seat keeps its facing).
 -- Every client sounds the clink at the centre (an AudioPlayer wired to an AudioEmitter on a carrier part
 -- of its own, rolling off as a table's sizzle, kept Clink.life seconds).
+-- The pour for another: while this character's Hand.ATTR.Pouring names another diner's glass, the PourAssist loop
+-- (Kit.Food.Eat.React.Clips, its Left key for LEFT-HANDED) plays; no Kit.Npc.Anim id for it means no clip.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.FoodClient. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodClient.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -536,15 +538,101 @@ local function playAct(act: string)
 	playId(animId(act))
 end
 
+-- The pour for another (a loop, the free hand to the pouring arm): from the server's Hand.ATTR.Pouring on this character
+-- (the "<table key>/<id>" ref of the glass being poured into) until it clears, when that glass is another diner's: one
+-- in a hand (Detail.Attr.Held; the server refuses a pour into the pourer's own) or one at another seat (Detail.SeatRef).
+-- The clip is Kit.Food.Eat.React.Clips.PourAssist (its Left key for LEFT-HANDED) as a Kit.Npc.Anim id; with no id
+-- there is no clip and no warning. Its tracks loop, apart from the gestures'.
+local ASSIST = E.React.Clips.PourAssist
+local loops: { [number]: AnimationTrack } = {}
+local assist: AnimationTrack? = nil
+
+local function stopAssist()
+	local running = assist
+	assist = nil
+	if running ~= nil then
+		running:Stop(FADE)
+	end
+end
+
+local function loopFor(loader: Animator, id: number): AnimationTrack?
+	local known: AnimationTrack? = loops[id]
+	if known ~= nil then
+		return known
+	end
+	local animation = Instance.new("Animation")
+	animation.AnimationId = ROBLOX.AssetPrefix .. id
+	local ok, loaded = pcall(loader.LoadAnimation, loader, animation)
+	if not ok then
+		warnOnce(ROBLOX.AssetPrefix .. id, "pour assist " .. id .. " did not load: it doesn't play")
+		return nil
+	end
+	if animator ~= loader then
+		return nil
+	end
+	if PRIORITY ~= nil then
+		loaded.Priority = PRIORITY
+	end
+	loaded.Looped = true
+	loops[id] = loaded
+	return loaded
+end
+
+-- whether the glass the ref names is another diner's
+local function othersGlass(ref: string): boolean
+	local key, id = Hand.unref(ref)
+	local entry = if key ~= nil and id ~= nil then TableItems.find(key, id) else nil
+	if entry == nil then
+		return false
+	end
+	if entry:GetAttribute(Detail.Attr.Held) == true then
+		return true
+	end
+	local seat = entry:FindFirstChild(Detail.SeatRef)
+	local humanoid = if player.Character ~= nil then player.Character:FindFirstChildOfClass(ROBLOX.Humanoid) else nil
+	return seat ~= nil
+		and seat:IsA(ROBLOX.ObjectValue)
+		and (seat :: ObjectValue).Value ~= nil
+		and (humanoid == nil or (seat :: ObjectValue).Value ~= humanoid.SeatPart)
+end
+
+local function syncAssist(character: Model)
+	local ref = stringAttr(character, Hand.ATTR.Pouring)
+	if ref == nil or not othersGlass(ref) then
+		stopAssist()
+		return
+	end
+	local left = player:GetAttribute(Kit.Food.Hand.LeftHandedAttr) == true
+	local ids: { [string]: number } = Kit.Npc.Anim
+	local id = ids[if left then ASSIST.Left else ASSIST.Key]
+	local loader = animator
+	if id == nil or id == 0 or loader == nil then
+		return
+	end
+	local track = loopFor(loader, id)
+	if track ~= nil and assist ~= track then
+		stopAssist()
+		assist = track
+		track:Play(FADE)
+	end
+end
+
 local function bind(character: Model)
 	table.clear(tracks)
+	table.clear(loops)
+	assist = nil
 	animator = nil
 	local humanoid = character:WaitForChild(ROBLOX.Humanoid) :: Humanoid
 	animator = humanoid:WaitForChild(ROBLOX.Animator) :: Animator
+	character:GetAttributeChangedSignal(Hand.ATTR.Pouring):Connect(function()
+		syncAssist(character)
+	end)
 end
 session:add(player.CharacterAdded:Connect(bind))
 session:add(player.CharacterRemoving:Connect(function()
 	table.clear(tracks)
+	table.clear(loops)
+	assist = nil
 	animator = nil
 end))
 if player.Character ~= nil then
