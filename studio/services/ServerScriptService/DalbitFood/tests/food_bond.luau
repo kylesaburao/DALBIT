@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the tables' bonds at runtime (ServerScriptService/DalbitFood/FoodBond.luau) over stand-in deps: a
--- glass's Fill signal is connected once while its table is seated and drops with it; a change to empty starts the
+-- glass's Fill signal is connected once while its table is live and drops with it; a change to empty starts the
 -- refill window and a refill inside it pays, a glass laid empty or gone never breaches; a pour for another, a pour into
 -- your own glass with others seated, the toast and a first drink feed the rules and their reactions reach the table;
 -- the CHECK's payment is the bond clamped to 0..Cap, once per player's meal, never for no meal or an empty bond. Values
@@ -152,19 +152,19 @@ test("a Fill change is Emptied only from above 0 to 0 or below, Refilled only th
 	eq(FoodBond.fillEvent(1, 0.5), nil, "a sip is neither")
 end)
 
-test("a seated table's glass is watched once; the table dropping or resetting stops it", function()
+test("a live table's glass is watched once; the table dropping or resetting stops it", function()
 	-- catches a connection per pass, and a connection that outlives the sitting
 	local h = harness()
 	local glass = h.glass(1)
 	h.bond.step({ KEY }, 0)
 	h.bond.step({ KEY }, 1)
 	assert(glass.onFill ~= nil, "not watched")
-	eq(glass.stops, 0, "kept while seated")
+	eq(glass.stops, 0, "kept while live")
 	h.bond.step({ OTHER }, 2)
-	eq(glass.stops, 1, "stopped once the table is not seated")
+	eq(glass.stops, 1, "stopped once the table is not live")
 	local again = h.glass(1)
 	h.bond.step({ KEY }, 3)
-	assert(again.onFill ~= nil, "watched again when seated again")
+	assert(again.onFill ~= nil, "watched again when live again")
 	h.bond.reset()
 	eq(again.stops, 1, "reset stops it")
 end)

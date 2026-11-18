@@ -1,8 +1,8 @@
 --!strict
 -- The tables' bonds at runtime (brief 74 items 9 and 10; decision 22: each player's own CHECK pays the bond as it
--- stands). It keeps one BondRules state per seated table, feeds the rules their events and applies what they answer; the
--- rules are BondRules'. Pure Luau on injected deps, no Roblox API: FoodBondWorld wires the real ones, the offline test
--- its own.
+-- stands). It keeps one BondRules state per live table (one a meal is at: seated, or held after the diner stood up),
+-- feeds the rules their events and applies what they answer; the rules are BondRules'. Pure Luau on injected deps, no
+-- Roblox API: FoodBondWorld wires the real ones, the offline test its own.
 --
 --   FoodBond.new(deps) -> FoodBond
 --   poured(char, target)    a pour's end (FoodHooks.poured: target a glass entry or a diner): Poured by the pourer, into
@@ -10,9 +10,9 @@
 --   drank(char)             a sip (Eat.onAct): Drank by that diner at the table they sit at
 --   toasted(key)            a toast done at the table (ToastDone's key; nil for a standing toast is ignored): Toasted, and
 --       the table's toast count one higher
---   step(seated, now)       the pass over the tables seated now: each gets a Tick and its glasses' Fill signals connected
---       (a signal per glass entry, connected once and kept while the table stays seated, however the glass moves); a
---       table not in `seated` forgets its state and drops its connections
+--   step(live, now)         the pass over the live tables' keys: each gets a Tick and its glasses' Fill signals connected
+--       (a signal per glass entry, connected once and kept while the table stays live, however the glass moves); a table
+--       not in `live` forgets its state and drops its connections
 --   bondOf(key) -> number, toastsAt(key) -> number   the table's bond now and its toasts this sitting (0 for no state)
 --   moonFor(key) -> number  the MOON a CHECK pays now (BondRules.moonFor)
 --   pay(player, mealId, key) -> number   the CHECK's payment: moonFor(key) through deps.grant as the id Grant.Bond..mealId,
@@ -53,7 +53,7 @@ export type FoodBond = {
 	poured: (char: Inst, target: Inst) -> (),
 	drank: (char: Inst) -> (),
 	toasted: (key: string?) -> (),
-	step: (seated: { string }, now: number) -> (),
+	step: (live: { string }, now: number) -> (),
 	bondOf: (key: string) -> number,
 	toastsAt: (key: string) -> number,
 	moonFor: (key: string) -> number,
@@ -177,9 +177,9 @@ function FoodBondModule.new(deps: Deps): FoodBond
 		end
 	end
 
-	local function step(seated: { string }, now: number)
+	local function step(keys: { string }, now: number)
 		local live: { [string]: boolean } = {}
-		for _, key in seated do
+		for _, key in keys do
 			live[key] = true
 			local rec = recordOf(key)
 			sync(key, rec)

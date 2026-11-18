@@ -461,11 +461,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	local function notes(says: Says)
 		screens(says)
 		clearOpen(world.now())
-		local seated: { string } = {}
-		for key in says do
-			table.insert(seated, key)
-		end
-		bondWorld.step(seated)
+		bondWorld.step()
 	end
 
 	return {
