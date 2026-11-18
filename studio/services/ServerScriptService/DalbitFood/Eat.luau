@@ -411,6 +411,7 @@ local function foodWiring(here: any, shared: any, Kit: any, world: any, modules:
 		[EatFood.SHARED.Spots] = require(shared:WaitForChild(EatFood.SHARED.Spots)) :: SpotsT,
 		[EatFood.SHARED.Stew] = require(shared:WaitForChild(EatFood.SHARED.Stew)) :: StewT,
 		[EatFood.SHARED.Rules] = require(shared:WaitForChild(EatFood.SHARED.Rules)) :: FoodActRulesT,
+		[EatFood.SHARED.Grill] = require(shared:WaitForChild(EatFood.SHARED.Grill)),
 	}
 	local foodDeps = EatFood.deps(function(name: string): any
 		local m = loaded[name]
