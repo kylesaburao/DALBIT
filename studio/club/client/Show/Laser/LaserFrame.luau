@@ -18,7 +18,9 @@
 -- shape whose beams thread no gap, a chase between its lasers) draws its first fallback that lights (Step.heroFallbacks,
 -- Step.accentFallbacks: the layer's previous shapes, latest first) for that frame, warned with the shape
 -- (Reason.Fallback); with none that lights it stays dark, warned with the shape (Reason.Dark; brief 55 item 15 and its
--- "no dark stretches"; hitAt's onset scan draws the same and warns nothing). Out.hero,
+-- "no dark stretches"; hitAt's onset scan draws the same and warns nothing). A shape dark at the frame by its own rule
+-- (LaserSnapShapes.darkByDesign, brief 76 item 14: the shockwave past its opening, the strobe lattice between flashes)
+-- stays dark there, with no fallback and no warning. Out.hero,
 -- Out.accent and Out.epoch stay the stretch's own. Each frame draws its stretch's own sync mode (Step.sync into
 -- Frame.sync; nil, together, between tracks, under REDUCE MOTION and under a force).
 -- Firing (brief 76 items 1, 2 and 5): a stretch with a firing record (Step.fire: main, build and drop) lights its drawn
@@ -64,6 +66,7 @@ local LaserDraw = require("./LaserDraw")
 local LaserField = require("./LaserField")
 local LaserFire = require("./LaserFire")
 local LaserNames = require("./LaserNames")
+local LaserSnapShapes = require("./LaserSnapShapes")
 local RoomTypes = require("../RoomTypes")
 
 type Engine = LaserDraw.Engine
@@ -183,6 +186,9 @@ local function drawIn(engine: Engine, layer: Layer?, fallbacks: { Layer }, step:
 		return
 	end
 	undraw(engine, layer)
+	if LaserSnapShapes.darkByDesign(layer.shape, engine.rig.layout.tuning.Room.Snap, engine.frame) then
+		return
+	end
 	for _, fallback in fallbacks do
 		if drawLayer(engine, fallback) then
 			if loud then
