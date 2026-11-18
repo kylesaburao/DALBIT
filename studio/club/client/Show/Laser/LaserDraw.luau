@@ -236,6 +236,9 @@ export type Engine = {
 	onsetBeats: { number },
 	-- brief 76: the last beat LaserFrame evaluated, so a fired pulse shorter than a frame still shows (nil: none yet)
 	lastBeat: number?,
+	-- brief 76 item 24: whether the last frame LaserFrame evaluated showed its fired beams (nil: none yet), so an off
+	-- frame follows every latched burst
+	lastOn: boolean?,
 	onsetTimes: { number },
 	onsetShapes: { string },
 	-- each onset's lasers with a lit beam in its hit, by emitter id (the flash limit's keys)

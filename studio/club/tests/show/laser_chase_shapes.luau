@@ -269,13 +269,7 @@ local function stepOf(shape: Shape, turnBars: number): number
 end
 
 -- each shape's cycle in beats over a member list
-local function cycleBeats(
-	layout: Layout,
-	shape: Shape,
-	members: { number },
-	turnBars: number,
-	flashOn: number?
-): number
+local function cycleBeats(layout: Layout, shape: Shape, members: { number }, turnBars: number, flashOn: number?): number
 	local bars, steps =
 		LaserChaseShapes.cycle(shape, layout, frameAt(layout, 0, turnBars, BUILD_BARS, flashOn), members)
 	return math.max(1, math.ceil(bars * steps * BAR_BEATS))
@@ -502,7 +496,7 @@ end
 local function shortestRun(layout: Layout, shape: Shape, members: { number }, turnBars: number, flashOn: number): number
 	local beats = 2 * cycleBeats(layout, shape, members, turnBars, flashOn)
 	local least = math.huge
-	local start: { [number]: number } = {}
+	local start: { [number]: number? } = {}
 	local was: { [number]: boolean } = {}
 	for n = 0, beats * RUN_PER_BEAT - 1 do
 		local beat = (n + SAMPLE_AT) / RUN_PER_BEAT
@@ -516,8 +510,11 @@ local function shortestRun(layout: Layout, shape: Shape, members: { number }, tu
 			local before = was[i]
 			if lit and before == false then
 				start[i] = n
-			elseif not lit and before == true and start[i] ~= nil then
-				least = math.min(least, (n - start[i]) / RUN_PER_BEAT)
+			elseif not lit and before == true then
+				local from = start[i]
+				if from ~= nil then
+					least = math.min(least, (n - from) / RUN_PER_BEAT)
+				end
 				start[i] = nil
 			end
 			was[i] = lit

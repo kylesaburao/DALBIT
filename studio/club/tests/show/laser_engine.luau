@@ -74,6 +74,10 @@
 --     show no laser lighting up again sooner than 1 / MaxRate after it last lit up, less one frame's length (the
 --     sampling's own resolution), and a gate that refuses every onset leaves every fired stretch's chopped lasers dark;
 --     with no room show (ctx.steady, brief 76 item 22) no fired stretch's laser is chopped dark, flashes or flares;
+--   - slow frames (brief 76 item 24): the stadium techno track's first drop driven at 12, 17, 30 and 60 frames a second:
+--     every laser it lights shows both lit and dark frames, and none stays lit longer than a burst gap and a frame;
+--   - group_chase's lone lasers (item 24): in EclipseTechnoPulse's group_chase build, a laser alone in its group shows
+--     both lit and dark frames within every two chase steps;
 --   - a STAFF force at the room level with no shape (item 21) draws each stretch's room shape and lights a beam.
 local kitSrc, stubsSrc = ...
 local scanned = { select(3, ...) }
@@ -913,6 +917,23 @@ do
 	check(#roomBad == 0, `a room-level force with no shape draws the stretch's room shape on {key}{named(roomBad)}`)
 end
 
+-- the flash guard's plan of an engine's laser onsets over its whole track, timeOf giving each beat's song time
+local function planOf(engine: Engine, timeOf: (beat: number) -> number): ShowTypes.Outcome<RoomTypes.FlashPlan>
+	local onsets: { ShowTypes.Onset } = {}
+	LaserEngine.onsets(engine, engine.barStarts[1], engine.endBeat, timeOf, 1, onsets)
+	local requests: { RoomTypes.FlashRequest } = {}
+	for _, o in onsets do
+		table.insert(requests, {
+			id = o.id,
+			time = o.time,
+			priority = o.priority,
+			family = RoomNames.RoomFamily.Lasers,
+			emitters = o.emitters,
+		})
+	end
+	return FlashGuard.compile(requests, { maxRate = Kit.ClubLife.Show.Flash.MaxRate }, false)
+end
+
 -- firing (brief 76 items 1, 2, 5, 7, 17 and 24), on each venue's first track (the header)
 do
 	local FLASH = Kit.ClubLife.Show.Flash
@@ -989,19 +1010,7 @@ do
 				`{venue.name}: every fired stretch's bursts hold and keep the flash gap on {key} ({short})`
 			)
 		end
-		local onsets: { ShowTypes.Onset } = {}
-		LaserEngine.onsets(engine, engine.barStarts[1], engine.endBeat, timeOf, 1, onsets)
-		local requests: { RoomTypes.FlashRequest } = {}
-		for _, o in onsets do
-			table.insert(requests, {
-				id = o.id,
-				time = o.time,
-				priority = o.priority,
-				family = RoomNames.RoomFamily.Lasers,
-				emitters = o.emitters,
-			})
-		end
-		local plan = FlashGuard.compile(requests, { maxRate = FLASH.MaxRate }, false)
+		local plan = planOf(engine, timeOf)
 		check(plan.ok, `{venue.name}: the flash guard takes the track's laser onsets on {key}`)
 		if plan.ok then
 			local gate = FlashGuard.gate(plan.value, RoomNames.RoomFamily.Lasers, FLASH.Tolerance)
@@ -1102,6 +1111,159 @@ do
 			)
 		end
 	end
+end
+
+-- slow frames (brief 76 item 24): a client drawing fewer frames a second than the drop has bursts still sees every laser
+-- go off between its bursts: at each frame rate, each laser that lights in the stadium techno track's first drop shows
+-- both lit and dark frames, and no lit run outlasts one burst gap and a frame
+do
+	local FLASH = Kit.ClubLife.Show.Flash
+	local FPS = { 12, 17, 30, 60 }
+	local venue = VENUES[1]
+	local key = "StadiumPeakTimeTechno"
+	local engine = compile(venue, key)
+	local map = BeatMap.fromAnalysis(TrackData[key])
+	assert(map.ok, "no beat map for " .. key)
+	local timeOf = function(b: number): number
+		return BeatMap.timeAt(map.value, b) or 0
+	end
+	local drop: LaserDraw.Step? = nil
+	for _, step in engine.steps do
+		if drop == nil and step.phase == LaserNames.Phase.Drop and step.dropStart and step.fire ~= nil then
+			drop = step
+		end
+	end
+	local plan = planOf(engine, timeOf)
+	check(drop ~= nil and plan.ok, `{venue.name}: {key} has a fired drop to drive at slow frame rates`)
+	if drop ~= nil and plan.ok then
+		local gate = FlashGuard.gate(plan.value, RoomNames.RoomFamily.Lasers, FLASH.Tolerance)
+		local fire = drop.fire
+		assert(fire ~= nil, "a fired drop has its record")
+		local start, stop = timeOf(drop.startBeat), timeOf(drop.endBeat)
+		-- the longest gap between bursts in the stretch, in seconds
+		local longestBeat = 0
+		for b = drop.startBeat, drop.endBeat - 1 do
+			longestBeat = math.max(longestBeat, timeOf(b + 1) - timeOf(b))
+		end
+		local longestEvery = 0
+		for k = drop.startBar, drop.endBar do
+			local every = LaserFire.grid(TUNING.Fire, fire, k - drop.shapeBar)
+			longestEvery = math.max(longestEvery, every)
+		end
+		local ctx: LaserEngine.Context = { beat = 0, songTime = 0, reduceMotion = false, force = nil }
+		for _, fps in FPS do
+			local frame = 1 / fps
+			local ever: { [number]: boolean } = {}
+			local seenOn: { [number]: boolean } = {}
+			local seenOff: { [number]: boolean } = {}
+			local run: { [number]: number } = {}
+			local longest = 0
+			for n = 0, math.floor((stop - start) * fps) - 1 do
+				local beat = BeatMap.beatAt(map.value, start + n * frame)
+				if beat == nil then
+					continue
+				end
+				ctx.beat = beat
+				local out = LaserEngine.evaluate(engine, ctx, gate)
+				for i, beams in out.beams do
+					local lit = false
+					for _, b in beams do
+						lit = lit or b.lit
+					end
+					ever[i] = ever[i] or lit
+					if lit then
+						seenOn[i] = true
+						run[i] = (run[i] or 0) + frame
+						longest = math.max(longest, run[i])
+					else
+						seenOff[i] = true
+						run[i] = 0
+					end
+				end
+			end
+			local steady = 0
+			for i in ever do
+				steady += if seenOn[i] == true and seenOff[i] == true then 0 else 1
+			end
+			check(
+				steady == 0,
+				`{venue.name}: at {fps} frames a second every laser lit in {key}'s first drop also shows an off frame ({steady} stay lit)`
+			)
+			local bound = longestEvery * longestBeat + frame
+			check(
+				longest <= bound + 1e-9,
+				`{venue.name}: at {fps} frames a second no laser stays lit longer than a burst gap and a frame ({longest} s, bound {bound})`
+			)
+		end
+	end
+end
+
+-- group_chase's lone lasers (brief 76 item 24): on EclipseTechnoPulse's build whose hero is group_chase, a laser alone in
+-- its group among the hero's drawing members shows both lit and dark frames within every two chase steps (it steps on
+-- and off on alternate steps instead of staying lit), outside the build's last bar and dark beat
+do
+	local venue = VENUES[2]
+	local key = "EclipseTechnoPulse"
+	local engine = compile(venue, key)
+	local layout = engine.rig.layout
+	-- the build's beats, a sample of the track (the build whose hero is group_chase)
+	local FROM, TO = 64, 88
+	local SAMPLES_PER_STEP = 4
+	local ctx: LaserEngine.Context = { beat = 0, songTime = 0, reduceMotion = false, force = nil }
+	local lone, windows, stuck = 0, 0, 0
+	for _, step in engine.steps do
+		local hero = step.hero
+		if hero == nil or hero.shape ~= SHAPE.GroupChase or step.startBeat >= TO or step.endBeat <= FROM then
+			continue
+		end
+		local counts: { [number]: number } = {}
+		for _, i in hero.members do
+			local g = layout.groupOf[i]
+			counts[g] = (counts[g] or 0) + 1
+		end
+		local alone: { number } = {}
+		for _, i in hero.members do
+			if counts[layout.groupOf[i]] == 1 then
+				table.insert(alone, i)
+			end
+		end
+		lone += #alone
+		local base = engine.bars[step.shapeBar].startBeat
+		local stepBeats = engine.chaseStep * BAR_BEATS
+		local span = 2 * stepBeats
+		local isBuild = step.phase == LaserNames.Phase.Build
+		local lastBar = if isBuild then engine.bars[step.endBar].startBeat else step.endBeat
+		local lo, hi = math.max(step.startBeat, FROM), math.min(lastBar, TO, step.endBeat)
+		local seen: { [string]: { on: boolean, off: boolean } } = {}
+		local beat = lo
+		while beat < hi do
+			ctx.beat = beat
+			local out = LaserEngine.evaluate(engine, ctx, nil)
+			local window = math.floor((beat - base) / span)
+			if base + window * span >= lo and base + (window + 1) * span <= hi then
+				for _, i in alone do
+					local lit = false
+					for _, b in out.beams[i] do
+						lit = lit or b.lit
+					end
+					local id = `{i}:{window}`
+					local mark = seen[id] or { on = false, off = false }
+					mark.on, mark.off = mark.on or lit, mark.off or not lit
+					seen[id] = mark
+				end
+			end
+			beat += stepBeats / SAMPLES_PER_STEP
+		end
+		for _, mark in seen do
+			windows += 1
+			stuck += if mark.on and mark.off then 0 else 1
+		end
+	end
+	check(
+		lone > 0 and windows > 0,
+		`{venue.name}: {key}'s group_chase build has lone-group lasers to check ({lone}, {windows} windows)`
+	)
+	check(stuck == 0, `{venue.name}: a lone-group laser steps on and off within every two chase steps ({stuck} stuck)`)
 end
 
 for reason, n in warned do
