@@ -17,6 +17,7 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
     Kit froze (test studio/build/tests/kit_fresh.luau evaluates Kit twice over one require cache).
   - 7a25af806 is rebased onto 5f0ed182b only (main's brief 74/76 Food, Npc and Settings edits carried into KitFood,
     KitNpc, KitSettings; values dump identical; kit_fresh passes). The runtime is unchanged since the Play.
+- C7 NOW (dir5 closeout, supersedes the steps below where they differ): ready tips 9d89de234 / the director's d34d7e4ea were not pushed; rebase C7 onto main past fdb4f2f81 (food's brief 74 Kit edits move into the matching Kit<Section> siblings) and past the gate change that retires code_quality_baseline.json (drop C7's baseline commit), then kit_fresh, mock_snapshot, folder check, gate and the Kit-reading suites; prepared_freshness fails on main (lasers' regen), ignore it.
 - Resume C7:
   1. In k-bbq-roblox-sky-car-kit: `git fetch origin`, rebase (or merge) onto origin/main (S1 is on main at d2b37f142:
      studio/gates/kit_modules.txt is the one Kit file list). Main's commits after 5f0ed182b touch tools/rs only: take main's
