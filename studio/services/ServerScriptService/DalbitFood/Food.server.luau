@@ -18,6 +18,7 @@
 --                 SwapGrate's or ReplaceWater's load on one) and FoodBus.setDown
 --   FoodMoves     a place moved to another table (Setting.onMoved) or ended (Setting.onEnded)
 --   FoodWire      the 6b3 hooks' pure side: the drinks' hooks (Eat.drinkHooks) and the stew's water
+--   FoodNpcBite   FoodBus.npcBite: an NPC diner's bite or sip taking the nearest unfinished dish or glass down (rules: NpcBite)
 --   FoodNotice    the player's toast when an order is refused, can't be delivered or follows them (m.notice), or a
 --                 hand act is refused for an empty glass or bottle (Eat.connect's notice): sent on
 --                 the MOON toast (ReplicatedStorage.<Kit.Profile.Client.Folder>.<Toast>, found at each send, as the
@@ -103,6 +104,7 @@ local FoodWire = require("./FoodWire")
 local FoodNotice = require("./FoodNotice")
 local FoodGrillFor = require("./FoodGrillFor")
 local FoodTableside = require("./FoodTableside")
+local FoodNpcBite = require("./FoodNpcBite")
 
 -- every warning of this script goes out here, once per reason (the loop's errors by their message)
 local report = FoodWire.sayOnce(warn)
@@ -264,6 +266,8 @@ if eatConnected then
 	}))
 	-- the servers' tidy (brief 37 answers 29, 81): an empty glass or cup laid back is theirs to collect
 	FoodBus.collectEmpty = Eat.collectEmpty
+	-- an NPC diner's bite or sip (brief 72 item 17): the nearest unfinished dish or glass goes down as a player's does
+	FoodBus.npcBite = FoodNpcBite.new(m, world, Eat)
 else
 	report(MODULE.Eat, "Food: Eat is not connected: no drink hooks, no stew beat and no tidy of empty glasses")
 end

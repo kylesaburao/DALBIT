@@ -12,6 +12,8 @@
 --   TableWatch.clearStep(rec, hasFood, anyoneNear, now, after) -> boolean
 --       one pass: true exactly once when the table has held food with nobody near for `after` seconds
 --       (Kit.Food.Open.ClearAfter), the moment to post the job; food gone or someone near starts the wait again
+--   TableWatch.clearKeys(openPlaces, setDownKeys) -> { string }   the keys the staff's clearing walks: the Open places'
+--       keys, then every set-down key (always Open) not already listed
 --   TableWatch.retry(rec, now)       a post that went nowhere: the wait starts again from now (tried again after `after`)
 --   TableWatch.orderLines(baskets, items) -> { { count, name } }   the coming orders' items at a table, for the tablet's
 --       order line (MenuLayout.orderLine): every basket ({ [itemKey] = count }) summed, in the menu's order (`items`,
@@ -52,6 +54,16 @@ function TableWatch.clearStep(rec: Clear, hasFood: boolean, anyoneNear: boolean,
 		return true
 	end
 	return false
+end
+
+function TableWatch.clearKeys(openPlaces: { string }, setDownKeys: { string }): { string }
+	local keys: { string } = table.clone(openPlaces)
+	for _, key in setDownKeys do
+		if not table.find(keys, key) then
+			table.insert(keys, key)
+		end
+	end
+	return keys
 end
 
 function TableWatch.retry(rec: Clear, now: number)

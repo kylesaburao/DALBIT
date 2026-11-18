@@ -20,8 +20,8 @@
 -- (an entry in Settings/<key>, which ClearOpenTable leaves) and a Stand spot per seat as their place is registered or
 -- changes, and lose the spots and the dish when the place goes, stops being Open, or at reset.
 -- The bare ledges' set-down anchors (Tables.syncSetDowns) get their Open surface and Ledge spot from LedgeSpots as the
--- places are synced, and lose them on reset; the staff's clearing below walks Tables.places() only, so what is set down
--- on a ledge stays until that clearing takes Tables.setDownKeys() too.
+-- places are synced, and lose them on reset; the staff's clearing below walks the Open places and Tables.setDownKeys()
+-- (TableWatch.clearKeys), so what is set down on a ledge is cleared like an Open table's.
 -- Open tables: one that holds food (an entry under Tables/<key> not in a hand) with no player
 -- Tables.near for Kit.Food.Open.ClearAfter posts FoodBus.postJob(Service.KIND.ClearOpenTable, key) (TableWatch.
 -- clearStep); on FoodBus.JobDone for it every entry there not in a hand goes (a drink carried off stays its holder's).
@@ -452,12 +452,13 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	end
 
 	local function clearOpen(now: number)
-		local open: { string } = {}
+		local openPlaces: { string } = {}
 		for _, key in Tables.places() do
 			if Tables.classOf(key) == Tables.CLASS.Open then
-				table.insert(open, key)
+				table.insert(openPlaces, key)
 			end
 		end
+		local open = TableWatch.clearKeys(openPlaces, Tables.setDownKeys())
 		for key in clears do
 			if not table.find(open, key) then
 				clears[key] = nil

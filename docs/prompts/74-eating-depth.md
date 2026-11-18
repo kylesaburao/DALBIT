@@ -200,3 +200,21 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
     held models are Blender meshes through brief 72's mesh pipeline (meshes builder, a family of their own), with the
     CHOPSTICKS cosmetics (item 36's converted tongs included) as finishes on the one chopsticks mesh; the user uploads
     them. Until the ids exist the tools use part-built stand-ins behind the same switch as the table items.
+39. **Item 35's open points** (food's contract, food-74-tools b1302924f):
+    - (a) the user: "Loads it into the chopsticks (Recommended)": with the SCISSORS out, a click on any food that is not
+      a strip on the grill loads it into the chopsticks and the hotbar switches back to them.
+    - (c) the user: "Owners only": the five converted chopsticks (item 36) are kept by their owners and no longer sold
+      (a Catalogue field marks an item owner-only).
+    - Director, keeping today's build: (b) rice loads the whole bowl, as it is held today; (d) the table's laid
+      chopsticks hide while the hand holds the pair (one pair); (e) the staff grill tongs keep their jade look by
+      finish, not by the retired item id; (g) seats with no grill get CHOPSTICKS only; (f) the district shop's TONGS
+      vitrine is not regenerated now (district_plan.py is frozen Python): it keeps its built look until the district
+      generator's Rust port, and nothing may fail on the renamed ids meanwhile.
+40. **A natural seated arm:** the user: "Help elaborate better IK arm movement when eating/seated. It looks quite
+    unnatural being able to contort the arm. Maybe the arm only moves when it hovers over something that could be
+    picked up or when placing down?", then chose "On hover over something usable". Seated: (1) the arm rests (elbow low
+    and in, the tool held lightly over the plate) while the cursor is on nothing usable; (2) it eases toward an item
+    the hand may pick up, or, holding something, toward a valid spot, while the cursor is on it, and back to rest when
+    it leaves; (3) natural limits: the elbow bends down and out, never backwards, the shoulder within a forward cone,
+    nothing past arm's length (out of reach is not usable); (4) eased motion, no snapping; (5) a bite stays an
+    animation, never IK. Every limit and time is a Kit value. This replaces "the arm follows the cursor". No Play check for the arm (the user: "skip the IK arm playtest"): it lands on its offline tests.

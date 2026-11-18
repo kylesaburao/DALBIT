@@ -202,6 +202,12 @@ pub fn stops(t: &HallTable, tol: f64) -> Result<Vec<Stop>> {
     }
 }
 
+/// The rows of the two cab floor plates, which the hall builds as markers (module doc).
+pub fn floor_rows(t: &HallTable, tol: f64) -> Result<[usize; 2]> {
+    let [park, upper] = <[Stop; 2]>::try_from(stops(t, tol)?).map_err(|_| FacadeError::Junction(NO_STOPS))?;
+    Ok([park.floor, upper.floor])
+}
+
 /// One marker: its name, its centre on its wall and the ground direction its front faces, J's frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Marker {

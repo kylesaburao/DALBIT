@@ -222,6 +222,13 @@ test("orderLines: the coming baskets summed, in the menu's order, unknown items 
 	eq(#TableWatch.orderLines({}, items), 0, "nothing coming")
 end)
 
+test("clearKeys: a set-down key is walked, so it gets a ClearOpenTable job (never missed as an Open place)", function()
+	local keys = TableWatch.clearKeys({ "open1" }, { "ledgeA", "open1" })
+	eq(#keys, 2, "open place and set-down key, no duplicate")
+	eq(table.find(keys, "ledgeA") ~= nil, true, "set-down key listed")
+	eq(#TableWatch.clearKeys({}, { "ledgeA" }), 1, "set-down key alone")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("open_tables: " .. table.concat(failed, "; "))
