@@ -163,6 +163,16 @@ pub fn render(table: &DiskTable, page: usize, page_size: usize) -> String {
         .replace(COUNT_FIELD, &page_size.to_string())
 }
 
+/// The kit module's field for the root list (`opts.roots` of PlayKitSizes, the Luau side of
+/// [`render_kit_opts`]).
+const KIT_ROOTS_KEY: &str = "roots";
+
+/// The opts table of the PlayKit's size module (`studio/services/ServerStorage/DalbitPlayKit/PlayKitSizes.luau`), the
+/// one thing the snippets embed from the disk TSV: the roots, as a Luau table literal to paste as the call's argument.
+pub fn render_kit_opts(table: &DiskTable) -> String {
+    format!("{{ {KIT_ROOTS_KEY} = {{ {} }} }}\n", roots_list(table))
+}
+
 /// The digest snippet: one line per folder (see [`FNV_OFFSET`]), short enough to paste by hand.
 pub fn render_digest(table: &DiskTable) -> String {
     assemble(
@@ -226,6 +236,14 @@ mod tests {
             "{text}"
         );
         assert!(!text.contains("ReplicatedFirst"));
+    }
+
+    #[test]
+    fn kit_opts_hold_the_roots_the_snippets_embed() {
+        let text = render_kit_opts(&table(1));
+        let expected: Vec<String> = (1..=13).map(|n| format!("\"Root{n}\"")).collect();
+        assert_eq!(text, format!("{{ roots = {{ {} }} }}\n", expected.join(", ")));
+        assert!(render_digest(&table(1)).contains(&format!("local ROOTS = {{ {} }}", expected.join(", "))));
     }
 
     #[test]

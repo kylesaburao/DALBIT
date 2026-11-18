@@ -13,5 +13,9 @@ kit = { path = "../kit" }
 # The constants against luau_bundle.py's and kit_source.py's text.
 pysource = { path = "../pysource" }
 
+[[bin]]
+name = "mockrun"
+path = "src/main.rs"
+
 [lints]
 workspace = true
