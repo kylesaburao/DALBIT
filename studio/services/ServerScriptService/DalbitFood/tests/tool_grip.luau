@@ -63,6 +63,7 @@ local V = {
 	GripPartLeftR6 = "Left Arm",
 	GripAttachment = "TestRightGrip",
 	GripAttachmentLeft = "TestLeftGrip",
+	TipGripShare = 0.1,
 	GripDown = 0.25,
 	GripOut = 0.5,
 	HeldName = "Held",
@@ -647,9 +648,9 @@ test("a platter's strip is a raw, unturned, frozen Piece of the platter's cut an
 end)
 
 -- the tips' grip on an item that keeps its own size (a strip, a leaf, a wrap): the item built `size` long (portionLook's
--- parts), so its extent is size + two spreads along x, and the grip a share of it in from its low end (the tests' own
--- value, as EatHeldModel's TIP_GRIP_SHARE names it)
-local GRIP_SHARE = 0.1
+-- parts), so its extent is size + two spreads along x, and the grip a share of it in from its low end (the stand-in
+-- V's TipGripShare)
+local GRIP_SHARE = V.TipGripShare
 local EXTENT = 2 + 2 * PIECE_SPREAD
 local function longBuilt(source, kind)
 	local world = newWorld()
@@ -689,13 +690,10 @@ test("a platter's strip keeps its size, gripped near one end", function()
 	)
 end)
 
-test("a grill Piece of the whole strip keeps its size, a cut Piece is fitted to a morsel", function()
-	local whole = dish(V.Piece, RECIPE.Piece, { FoodItem = "Galbi", Frozen = true, Length = 1 })
-	keepsSizeGrippedAtEnd(longBuilt(whole, I.Piece), "whole piece")
-	local cut = dish(V.Piece, RECIPE.Piece, { FoodItem = "Galbi", Frozen = true, Length = 0.25 })
-	local k = math.max(V.Morsel.W, V.Morsel.H, V.Morsel.L) / EXTENT
-	for i, p in longBuilt(cut, I.Piece) do
-		eq(p.Size, Vector3.new(2, 0.02, 0.02) * k * HELD_SCALE, "cut piece part " .. i .. " fitted, then at HeldScale")
+test("a grill Piece keeps its size whether whole or cut", function()
+	for length, what in { [1] = "whole piece", [0.25] = "cut piece" } do
+		local piece = dish(V.Piece, RECIPE.Piece, { FoodItem = "Galbi", Frozen = true, Length = length })
+		keepsSizeGrippedAtEnd(longBuilt(piece, I.Piece), what)
 	end
 end)
 

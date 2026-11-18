@@ -6,10 +6,10 @@
 -- with the item's own model at their tips. It owns the bookkeeping of which entry is held by whom and as which copy.
 --   The item at the tips (brief 37 answer 145; brief 74 item 35) is the recipe of what it is carried as, built as the
 -- table draws it (TableDetail's full), at the utensil's tip as a Model named EatNames.PART.Morsel. A morsel-sized
--- item (a Morsel or Side recipe, a grill Piece cut shorter than the strip: its Grill length share under the whole) is
--- fitted to Kit.Food.Eat.Morsel's longest side (never made larger), the tips at its centre; a strip (a platter's, or a
--- grill Piece of the whole strip), a leaf and a wrap (the Piece, Leaf and Wrap recipes) keep their own size, the tips
--- pinching them near their low end along their longest axis (TIP_GRIP_SHARE of it in), the rest reaching out from there.
+-- item (a Morsel or Side recipe: a morsel, a side, a spoonful) is fitted to Kit.Food.Eat.Morsel's longest side (never
+-- made larger), the tips at its centre; a grill piece of any length (a platter's strip, a whole or cut grill Piece), a
+-- leaf and a wrap (the Piece, Leaf and Wrap recipes) keep their own size, the tips pinching them near their low end along
+-- their longest axis (Kit.Food.Eat.TipGripShare of it in), the rest reaching out from there.
 -- By its source: an entry standing as EatNames.KIND.Morsel (a morsel,
 -- side or wrap laid on a plate or minted for a Tool) or as a taken grill piece (Eat.Piece) is its own recipe on its own
 -- attributes; a platter's strip (KIND.Meat) is a Piece on the raw strip's Grill attributes (the platter's cut and class,
@@ -75,10 +75,6 @@ local KIND, PART, RECIPE = EatNames.KIND, EatNames.PART, EatNames.RECIPE
 
 -- Grill.Piece.len of a strip not yet cut: the whole of its length (the Piece type's own definition of the share)
 local WHOLE_STRIP = 1
-
--- how far in from its low end, as a share of its longest side, the tips pinch an item that keeps its own size (a strip,
--- a leaf, a wrap); a value for Kit.Food.Eat (TipGripShare) once food's file takes it
-local TIP_GRIP_SHARE = 0.1
 
 -- the axes of a Vector3, by index
 local AXES = table.freeze({ "X", "Y", "Z" })
@@ -409,17 +405,10 @@ function EatHeldModel.install(world: any, m: any)
 		return attrs
 	end
 
-	-- whether the item at the tips keeps its own size, by its recipe: a leaf, a wrap, and a Piece of the whole strip (its
-	-- Grill length share the whole, as a platter's raw strip is; a Piece that does not decode is a bite) do; a Morsel, a
-	-- Side and a cut Piece are fitted to a morsel
-	local function keepsSize(recipe: string?, attrs: { [string]: any }?): boolean
-		if recipe == RECIPE.Leaf or recipe == RECIPE.Wrap then
-			return true
-		elseif recipe == RECIPE.Piece and attrs ~= nil then
-			local piece = Grill.decode(attrs)
-			return piece ~= nil and piece.len >= WHOLE_STRIP
-		end
-		return false
+	-- whether the item at the tips keeps its own size, by its recipe: a grill Piece of any length, a leaf and a wrap do;
+	-- a Morsel and a Side (a morsel, a side, a spoonful) are fitted to a morsel
+	local function keepsSize(recipe: string?): boolean
+		return recipe == RECIPE.Piece or recipe == RECIPE.Leaf or recipe == RECIPE.Wrap
 	end
 
 	-- the recipe and attributes of the item at the chopsticks' tips, by what its source is: an entry that already stands as
@@ -432,7 +421,7 @@ function EatHeldModel.install(world: any, m: any)
 		local recipe: string?, attrs: { [string]: any }?
 		if sourceKind == KIND.Morsel or sourceKind == V.Piece then
 			recipe, attrs = source:GetAttribute(A.Recipe), TableItems.read(source)
-			return recipe, attrs, keepsSize(recipe, attrs)
+			return recipe, attrs, keepsSize(recipe)
 		elseif sourceKind == KIND.Meat then
 			recipe, attrs = RECIPE.Piece, stripAttrs(source)
 		elseif kind ~= nil and world.laidOf ~= nil then
@@ -446,7 +435,7 @@ function EatHeldModel.install(world: any, m: any)
 		if attrs ~= nil then
 			attrs[A.Pivot], attrs[A.Seed] = CFrame.identity, source:GetAttribute(A.Seed)
 		end
-		return recipe, attrs, keepsSize(recipe, attrs)
+		return recipe, attrs, keepsSize(recipe)
 	end
 
 	-- the item's own piece, built by its recipe as the table draws it, and whether it keeps its own size (tipSpec's); nil
@@ -480,7 +469,7 @@ function EatHeldModel.install(world: any, m: any)
 	end
 
 	-- where the tips pinch a piece that keeps its own size, in its pivot's space: its parts' box's centre, but along its
-	-- longest axis TIP_GRIP_SHARE of that side in from the low end
+	-- longest axis V.TipGripShare of that side in from the low end
 	local function endGrip(list: { Inst }, pivot: any): any
 		local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
 		for _, p in list do
@@ -495,7 +484,7 @@ function EatHeldModel.install(world: any, m: any)
 		end
 		local g = {}
 		for i = 1, #AXES do
-			g[i] = if i == long then lo[i] + (hi[i] - lo[i]) * TIP_GRIP_SHARE else (lo[i] + hi[i]) / 2
+			g[i] = if i == long then lo[i] + (hi[i] - lo[i]) * V.TipGripShare else (lo[i] + hi[i]) / 2
 		end
 		return Vector3.new(g[1], g[2], g[3])
 	end
