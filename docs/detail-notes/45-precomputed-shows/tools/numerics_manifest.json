@@ -1179,7 +1179,7 @@
     "studio/club/tests/KitShim.luau": "e55eed532cd436dca67297ef97e271902bdcbf0f7861571b96500d36bacf1f83",
     "studio/gates/kit_source.py": "4576a8a81f7df1c45f4ca46ae84dd46da3dcc0f98e5a79ea53fa6bd40791996a",
     "studio/gates/luau_bundle.py": "21a3c859901e4763c9d8a355e8052208dcd08d800d2b9f4383977fcfccec67b1",
-    "studio/gates/tests/build_mock_test.py": "e370d7375fc6cf37fcb2810af02557b7f1ed1ce0fabedd8a2f28ef550a8a97bf",
+    "studio/gates/tests/build_mock_test.py": "375d7b0c88413794b6f6e247121d7dd2eb5be95f3b10479b3c55b2ac8d7f1a4b",
     "studio/npc/ClubSpots.luau": "362a9abc167522cdf793eb583deb6c2107a7a8d0572b2d6c3990ed38673988a1",
     "studio/npc/Clubbers.luau": "2cfebb7c6d69432a7b289fe55c4c1a2d58808a37a093e24c5d303e263a87c858",
     "studio/npc/Garments.luau": "db3ad2d429bab9971bfde37aa770cc7b9a64c2a2859c521539a31e7deb8cf93d",
@@ -4138,7 +4138,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "2ee956f4d27dfe32b34c8385a281c100bfdeedae178f6d218e1daef31af08020"
+      "sha256": "e46e9b1da5ffa0c57e5afe42c5178595e20dd0a731a54193fd968ae4dc109978"
     },
     "SharedFamilyScene0838f44a3a43ce82.luau": {
       "bytes": 133882,
@@ -4232,7 +4232,7 @@
   "scope": "all",
   "sharedBytes": 1956193,
   "sharedModuleCount": 22,
-  "sourceDigest": "bbf33968ca73b9d020085691c6ebc0b4a2c068ecb5a0048733b9debf87239ed6",
+  "sourceDigest": "8caf29d08bbfd6605ce70b0bd6bb0e05e0283d8e78bd070f7a46a2e9cdcb48c9",
   "tracks": [
     {
       "analysisRevision": 2349929157.0,
