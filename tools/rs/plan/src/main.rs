@@ -48,7 +48,10 @@ fn main() -> ExitCode {
                 eprintln!("{USAGE}");
                 return ExitCode::FAILURE;
             };
-            print!("{}", approaches::survey(&floors().registry, &label));
+            print!(
+                "{}",
+                approaches::survey(&floors().registry, &label, &approaches::plan_path())
+            );
             ExitCode::SUCCESS
         }
         _ => {

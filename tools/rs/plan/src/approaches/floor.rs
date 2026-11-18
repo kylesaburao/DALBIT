@@ -171,7 +171,9 @@ impl Floor {
             .map(|&[x, y]| format!("column ({}, {})", general(x), general(y)))
             .collect();
         let rings = obstacles.circles.len().saturating_sub(column_names.len());
-        let circle_names = column_names.into_iter().chain(std::iter::repeat_n(CLUB_RING.to_owned(), rings));
+        let circle_names = column_names
+            .into_iter()
+            .chain(std::iter::repeat_n(CLUB_RING.to_owned(), rings));
         let sector_names: Vec<&str> = reg
             .sectors
             .iter()
@@ -183,27 +185,18 @@ impl Floor {
             "walk_obstacles' sector filter changed: update snames"
         );
         let mut items: Vec<Named> = Vec::new();
-        items.extend(
-            obstacles
-                .rects
-                .iter()
-                .zip(rect_names)
-                .map(|(&r, name)| Named { shape: Shape::Rect(r), name: name.to_owned() }),
-        );
-        items.extend(
-            obstacles
-                .circles
-                .iter()
-                .zip(circle_names)
-                .map(|(&c, name)| Named { shape: Shape::Circle(c), name }),
-        );
-        items.extend(
-            obstacles
-                .sectors
-                .iter()
-                .zip(sector_names)
-                .map(|(&s, name)| Named { shape: Shape::Sector(s), name: name.to_owned() }),
-        );
+        items.extend(obstacles.rects.iter().zip(rect_names).map(|(&r, name)| Named {
+            shape: Shape::Rect(r),
+            name: name.to_owned(),
+        }));
+        items.extend(obstacles.circles.iter().zip(circle_names).map(|(&c, name)| Named {
+            shape: Shape::Circle(c),
+            name,
+        }));
+        items.extend(obstacles.sectors.iter().zip(sector_names).map(|(&s, name)| Named {
+            shape: Shape::Sector(s),
+            name: name.to_owned(),
+        }));
         let n = floor_i(PLATE.f() / WALK_STEP.f());
         let cells = usize::try_from((n + 1) * (n + 1)).unwrap_or_default();
         Floor {
@@ -282,7 +275,10 @@ impl Floor {
         self.best[start] = clear[start];
         self.narrowest[start] = s0;
         let mut heap = BinaryHeap::new();
-        heap.push(Entry { neg: -self.best[start], q: s0 });
+        heap.push(Entry {
+            neg: -self.best[start],
+            q: s0,
+        });
         while let Some(Entry { neg, q: p }) = heap.pop() {
             let b = -neg;
             let pi = self.at(p);
@@ -375,7 +371,11 @@ impl Floor {
     fn dists(&self, x: f64, y: f64) -> Vec<(f64, &Named)> {
         self.buckets
             .get(&(floor_i(x / BUCKET), floor_i(y / BUCKET)))
-            .map(|list| list.iter().map(|&k| (self.items[k].dist(x, y), &self.items[k])).collect())
+            .map(|list| {
+                list.iter()
+                    .map(|&k| (self.items[k].dist(x, y), &self.items[k]))
+                    .collect()
+            })
             .unwrap_or_default()
     }
 

@@ -176,10 +176,16 @@ mod tests {
     fn a_tables_targets_group_by_its_centre_and_count_seats() {
         let mut reg = Registry::new();
         for pt in [at(1, 1), at(1, 9)] {
-            let group = Group::of("table").with("cx", Float(23.5)).with("cy", Int(4)).with("seats", Int(6));
+            let group = Group::of("table")
+                .with("cx", Float(23.5))
+                .with("cy", Int(4))
+                .with("seats", Int(6));
             reg.target(Level::Main, "dining table", &pt, group);
         }
-        let group = Group::of("table").with("cx", Int(30)).with("cy", Int(4)).with("seats", Int(4));
+        let group = Group::of("table")
+            .with("cx", Int(30))
+            .with("cy", Int(4))
+            .with("seats", Int(4));
         reg.target(Level::Main, "dining table", &at(5, 5), group);
         let g = seat_groups(&reg);
         assert_eq!(g.groups.len(), 2);
@@ -207,8 +213,18 @@ mod tests {
     #[test]
     fn per_seat_names_count_one_each_and_the_alias_names_the_group() {
         let mut reg = Registry::new();
-        reg.target(Level::Lower, "bar lounge seat", &at(1, 1), Group::of("f").with("tx", Int(1)).with("ty", Int(2)));
-        reg.target(Level::Lower, "bar lounge seat", &at(2, 1), Group::of("f").with("tx", Int(1)).with("ty", Int(2)));
+        reg.target(
+            Level::Lower,
+            "bar lounge seat",
+            &at(1, 1),
+            Group::of("f").with("tx", Int(1)).with("ty", Int(2)),
+        );
+        reg.target(
+            Level::Lower,
+            "bar lounge seat",
+            &at(2, 1),
+            Group::of("f").with("tx", Int(1)).with("ty", Int(2)),
+        );
         reg.target(Level::Main, "communal counter (south side)", &at(1, 1), Group::of("f"));
         reg.target(Level::Main, "communal counter (north side)", &at(1, 2), Group::of("f"));
         let g = seat_groups(&reg);
