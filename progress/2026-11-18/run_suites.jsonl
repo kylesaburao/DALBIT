@@ -13406,3 +13406,4 @@
 {"id":"run_suites:30390","writer":"run_suites","seq":30390,"t":"2026-11-18T06:43:55.048Z","task":"suites:55681-1794984110","kind":"step","stage":"suites, last gates/tests/luau_bundle_mirror_test.py 19.2s, slot wait 19.4s","n":401,"total":406}
 {"id":"run_suites:30391","writer":"run_suites","seq":30391,"t":"2026-11-18T06:44:05.567Z","task":"suites:55681-1794984110","kind":"step","stage":"suites, last npc/tests/servespot.luau 17.4s, slot wait 18.9s","n":402,"total":406}
 {"id":"run_suites:30392","writer":"run_suites","seq":30392,"t":"2026-11-18T06:44:19.903Z","task":"suites:55681-1794984110","kind":"step","stage":"suites, last context/tests/seoul_fingerprint.luau 60.1s, slot wait 41.0s","n":403,"total":406}
+{"id":"run_suites:30393","writer":"run_suites","seq":30393,"t":"2026-11-18T06:45:53.288Z","task":"suites:55681-1794984110","kind":"step","stage":"suites, last context/tests/seoul_patch.luau 149.6s, slot wait 40.4s","n":404,"total":406}
