@@ -11,7 +11,8 @@
 --       car); LiftBanks.tagLeaves(floor, parts, doors, carOf, landing, frame, names), one floor's leaves among parts
 --       (names: the leaves' and seam strips' names, LiftBanks.HOUSE_LEAVES for the house's and the tower banks')
 --   LiftBanks.bank(spec, setups, panels, served, frame, states, now) -> Bank   a bank started on cars and call panels
---       already built (the tower and Moonlight banks', and the park lift's: ParkLift)
+--       already built (the tower and Moonlight banks', and the park lift's: ParkLift); a moving bank's cars each
+--       welded into one assembly, its Cab the anchored root and its leaves apart
 --   LiftBanks.towers() -> { TowerRun }   the tower banks of Kit.Lifts.Towers and the Seoul plan's (SeoulBanks.read:
 --       none where no SeoulPlan is) that are valid (LiftTowers.check) and whose every lobby is in Workspace, each with
 --       its doors, shafts and floors (its frame's local plan numbers) and its frame (LiftTowers.frame); a bank or
@@ -177,8 +178,37 @@ function LiftBanks.moonFloors(): ({ string }, { [string]: Instance })
 	return floors, lobbies
 end
 
+-- the leaf (a part with LiftShut) part belongs to: itself or its nearest such ancestor, or nil
+local function leafOf(part: Instance): BasePart?
+	local node: Instance? = part
+	while node ~= nil do
+		if node:IsA(N.Class.BasePart) and node:GetAttribute(ATTR.LiftShut) ~= nil then
+			return node :: BasePart
+		end
+		node = node.Parent
+	end
+	return nil
+end
+
+-- a moving car's model made one assembly (docs/ops/rules.md "A moving object moves as one unit"): every part welded (a
+-- WeldConstraint under the part) and unanchored onto its root, so code moves only the roots: the Cab (anchored, the
+-- car's root: LiftGlide glides it, a PivotTo of the model still moves it) for every static part, and each leaf (a part
+-- with LiftShut, anchored: LiftDoors sets it from the Cab) for a part under it, so a leaf is its own small assembly
+local function weldToCab(model: Model, cab: BasePart)
+	for _, d in model:GetDescendants() do
+		if d:IsA(N.Class.BasePart) and d ~= cab and d:GetAttribute(ATTR.LiftShut) == nil then
+			local part = d :: BasePart
+			local leaf = leafOf(part)
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = if leaf ~= nil then leaf else cab, part
+			weld.Parent = part
+			part.Anchored = false
+		end
+	end
+end
+
 -- a car's record for bank from its setup: its state Configuration (under states: Bank, Number, Floors, Kind and, for a
--- moving bank, GlideSoft), at its bank's home floor
+-- moving bank, GlideSoft, its model welded into one assembly on its Cab: weldToCab), at its bank's home floor
 local function carRecord(setup: CarSetup, bank: Bank, states: Folder): Car
 	local built = setup.record
 	local state = Instance.new("Configuration")
@@ -190,6 +220,7 @@ local function carRecord(setup: CarSetup, bank: Bank, states: Folder): Car
 	local motion = bank.motion
 	if motion ~= nil then
 		state:SetAttribute(ATTR.GlideSoft, motion.soft)
+		weldToCab(built.model, built.cab)
 	end
 	state.Parent = states
 	-- what LiftBuild built under the car's model: anything else parented there later is cargo (Lifts' carriesCargo)
