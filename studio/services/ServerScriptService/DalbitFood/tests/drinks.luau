@@ -761,7 +761,6 @@ test("the StewWater row thins the table's own stew only, through the wired hook,
 	eq(#thinned, 1, "the other table's pot was not touched")
 end)
 
-<<<<<<< HEAD
 test("a pour's end calls the poured hook once with the holder or the glass; an unset hook is safe", function()
 	local w = newWorld()
 	local me, you = w.diner("me", "T1", 0), w.diner("you", "T1", 2)
@@ -796,8 +795,6 @@ test("a pour's end calls the poured hook once with the holder or the glass; an u
 	eq(calls[2][2], laid, "a laid glass: its entry")
 end)
 
-=======
->>>>>>> origin/main
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("drinks: " .. table.concat(failed, ", "))
