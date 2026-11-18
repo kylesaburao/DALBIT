@@ -3,13 +3,16 @@
 -- object moves as one unit"). Each car state whose Kind is Config's Moving (Kit.Lifts.Kind.Moving) is watched; while it
 -- rides with GlideFrom and GlideTo (the server's: its car model's pivot at the ride's start and end, from RideStart to
 -- RideEnd), each step sets the car's Cab (Workspace.<Config's Folder>.<the state's name>'s PrimaryPart) where the
--- model's pivot is GlideFrom:Lerp(GlideTo, Glide.at(t - RideT0, RideDuration, GlideSoft)), and the Cab's
--- AssemblyLinearVelocity to the glide's (the travel times Glide.speed), so a rider standing in it rides with it. It
--- moves the Cab alone: the car is one assembly, every part but the Cab and its leaves welded to the Cab (the server's
--- LiftBanks), and its leaves, their own assemblies, LiftDoors sets from the Cab's CFrame later in the same frame
--- (LiftClient steps the glide first). The server leaves the car at its start floor until RideEnd, then sets it at
--- GlideTo; as the ride ends here the Cab is set at its last GlideTo and stilled. Client-side only, so nothing
--- replicates.
+-- model's pivot is GlideFrom:Lerp(GlideTo, Glide.at(t - RideT0, RideDuration, GlideSoft)), by its CFrame alone. The
+-- local player aboard that car (their LiftCar) is carried with it in the same step: their character's root moved by the
+-- Cab's vertical move, so their Humanoid never chases a floor that jumps once a frame; other players' characters come
+-- from their own clients. The Cab has no velocity and the root keeps the Humanoid's own: a floor velocity would carry
+-- the rider a second time, and a matched root velocity would add to the move. It moves the Cab alone: the car is one
+-- assembly, every part but the Cab and its leaves welded to the Cab (the server's LiftBanks), and its leaves, their own
+-- assemblies, LiftDoors sets from the Cab's CFrame later in the same frame (LiftClient steps the glide first). The
+-- server leaves the car at its start floor until RideEnd, then sets it at GlideTo; as the ride ends here the Cab is set
+-- at its last GlideTo (the rider carried with that last step). Client-side only, but the rider's own root, which
+-- replicates as their character always does.
 --
 --   LiftGlide.new(world) -> Gliding   gliding.step(t): each frame (LiftClient's RenderStepped, before the doors), the
 --       moving cars at server time t. A car model (or its Cab) not found as its ride starts is warned once per car and
@@ -61,10 +64,23 @@ local function begin(w: World, cars: Cars, s: Instance, to: CFrame): Ride?
 	return { cab = cab, offset = model:GetPivot():ToObjectSpace(cab.CFrame), to = to }
 end
 
--- the car's Cab (its assembly with it) at the model pivot `pivot`, moving at v
-local function place(ride: Ride, pivot: CFrame, v: Vector3)
-	ride.cab.CFrame = pivot * ride.offset
-	ride.cab.AssemblyLinearVelocity = v
+-- the local player's character root, or nil
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass(N.Class.Humanoid) :: Humanoid? else nil
+	return if humanoid ~= nil and humanoid.Health > 0 then humanoid.RootPart else nil
+end
+
+-- car state s's Cab (its assembly with it) at the model pivot `pivot`, and the local player aboard it carried up or
+-- down by the Cab's move
+local function place(w: World, s: Instance, ride: Ride, pivot: CFrame)
+	local before = ride.cab.CFrame
+	local after = pivot * ride.offset
+	ride.cab.CFrame = after
+	local root = if w.aboardName() == s.Name then rootOf(w.player) else nil
+	if root ~= nil then
+		root.CFrame += Vector3.yAxis * (after.Position.Y - before.Position.Y)
+	end
 end
 
 -- car state s at server time t: placed along its glide while it rides, set at its ride's end and stilled as it stops
@@ -79,12 +95,11 @@ local function stepCar(w: World, cars: Cars, s: Instance, t: number)
 		end
 		cars.rides[s] = gliding
 		gliding.to = to
-		local v = ((to :: CFrame).Position - (from :: CFrame).Position) * Glide.speed(t - t0, d, soft)
-		place(gliding, (from :: CFrame):Lerp(to, Glide.at(t - t0, d, soft)), v)
+		place(w, s, gliding, (from :: CFrame):Lerp(to, Glide.at(t - t0, d, soft)))
 	elseif ride ~= nil then
 		cars.rides[s] = nil
 		if ride.cab.Parent ~= nil then
-			place(ride, ride.to, Vector3.zero)
+			place(w, s, ride, ride.to)
 		end
 	end
 end
