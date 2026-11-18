@@ -27,8 +27,9 @@ BAND_SHOULDER = 0.15  # a band's rounded shoulder at each end, a share of its le
 #                       so a narrow band still reads as a ring at table distance
 
 # one kind of accent piece: the dumped piece's name; long: a sleeve, pad or cap (short rounded shoulders, rows spaced
-# by them) rather than a band (BAND_SHOULDER, _chop_kit's rows); crown_of(length) -> crown(t), for ribs or a bead
-Accent = namedtuple("Accent", "piece long crown_of", defaults=(False, None))
+# by them) rather than a band (BAND_SHOULDER, _chop_kit's rows); crown_of(length) -> crown(t), for ribs or a bead;
+# station: item units between a long accent's rows (default SHOULDER / SHOULDER_ROWS, fine enough for ribs)
+Accent = namedtuple("Accent", "piece long crown_of station", defaults=(False, None, None))
 
 
 def item_id(finish):
@@ -132,7 +133,7 @@ def accent_parts(ctx, mat, corner, segments, kinds):
             if a.crown_of:
                 opts["crown"] = a.crown_of(sx)
             if a.long:
-                opts["steps"] = math.ceil(sx * SHOULDER_ROWS / SHOULDER)
+                opts["steps"] = math.ceil(sx / (a.station or SHOULDER / SHOULDER_ROWS))
                 opts["shoulder"] = SHOULDER / sx
             else:
                 opts["shoulder"] = BAND_SHOULDER

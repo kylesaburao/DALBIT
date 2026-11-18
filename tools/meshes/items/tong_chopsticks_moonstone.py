@@ -10,9 +10,14 @@ from items import tongs_moonstone as SOURCE
 FINISH = "moonstone"
 ITEM_ID = T.item_id(FINISH)
 TEX_SIZE = T.TEX_SIZE
-SLEEVES = (T.Accent("Sleeve", long=True, crown_of=T.bead(SOURCE.END_BEAD)),)
-CORNER, CORNER_SEGMENTS = 0.3, 4  # stone sticks: softly rounded edges
-SLEEVE_CORNER, SLEEVE_SEGMENTS = 0.45, 4  # a polished stone sleeve: well rounded
+# a smooth sleeve needs fewer rows than a ribbed pad: two over each rounded shoulder (T.SHOULDER) and a few over the
+# end bead, so the pair stays near the other items' weight
+SLEEVE_STATION = T.SHOULDER / 2
+SLEEVES = (T.Accent("Sleeve", long=True, crown_of=T.bead(SOURCE.END_BEAD), station=SLEEVE_STATION),)
+# softly rounded stone sections; three arc segments a corner read as smooth as four at a stick's few hundredths of a
+# stud
+CORNER, CORNER_SEGMENTS = 0.3, 3
+SLEEVE_CORNER, SLEEVE_SEGMENTS = 0.45, 3
 # the stone: a shade under the finish's near-white so the mottle and veins show, rubbed to a brighter, fuller sheen on
 # its edges (the finish's own hue); the sticks a shade deeper than the sleeves
 STONE = T.tuned(SOURCE.STONE, mottle={"amount": 0.06}, veins={"amount": 0.8},
