@@ -89,7 +89,8 @@ inspected in a crop):
 - **Mutation tests** (`tools/rs/plan/tests/mutations.rs`) prove the checks catch a bug: each mutation (a sealed
   portal, a footprint against a column, a blocked door plate and so on) edits the registry or a report's inputs
   and its golden shows the FAIL, LOW, VIOLATION or UNREACHABLE lines. To prove a new check, add a mutation, its entry
-  in `CATALOGUE` and its goldens (`bless`).
+  in `CATALOGUE` and a test (the `mutation!` macro; `include_str!` needs the goldens to exist), create empty
+  `NAME.checks.out` (and `NAME.approaches.out` for a survey) and run `bless`.
 - SVG text is passed through `html.escape`; an unescaped `&` once broke the whole sheet.
 
 ### The frozen `render_plan.py`
@@ -98,7 +99,7 @@ It is never run for the plan and never edited except to keep a constant equal fo
 its text: build_anims (`studio/anim/anims/sources.py` `plan_value`) and the Seoul Python generators
 (`studio/context/seoul_towers_layout.py` and its siblings, `RP[...]`). `tools/rs/plan/tests/frozen_readers.rs` finds
 the names those sources read and fails with "<reader> reads <NAME> from plans/render_plan.py: change it there too until
-<reader> is ported". It is deleted with `render_plan.py`, when build_anims is ported to read `Plan.luau`.
+<reader> is ported". It is deleted with `render_plan.py`, once build_anims and those generators read `Plan.luau`.
 
 ## `studio/context/context_plan.py`
 

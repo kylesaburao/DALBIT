@@ -132,14 +132,15 @@ fn python_values(names: &[&String]) -> BTreeMap<String, Result<PyValue, String>>
 }
 
 /// One failure line per name whose value here differs from render_plan.py's, or that either side lacks. `who` names
-/// the reader (`build_anims`) and `until` says when it stops reading the file, for the message.
-fn mismatches(who: &str, until: &str, reads: &BTreeMap<String, BTreeSet<String>>) -> Vec<String> {
+/// the reader (`build_anims`) with its `verb` (`reads`) and `until` says when it stops reading the file, for the
+/// message.
+fn mismatches(who: &str, verb: &str, until: &str, reads: &BTreeMap<String, BTreeSet<String>>) -> Vec<String> {
     let python = python_values(&reads.keys().collect::<Vec<_>>());
     let ours: BTreeMap<&str, Value> = exported().into_iter().collect();
     let mut failures = Vec::new();
     for (name, files) in reads {
         let files = files.iter().cloned().collect::<Vec<_>>().join(", ");
-        let fix = format!("{who} reads {name} from {RENDER_PLAN}: change it there too until {until} ({files})");
+        let fix = format!("{who} {verb} {name} from {RENDER_PLAN}: change it there too until {until} ({files})");
         match (ours.get(name.as_str()), &python[name]) {
             (None, _) => failures.push(format!("{fix}: the crate exports no {name}")),
             (_, Err(why)) => failures.push(format!("{fix}: {why}")),
@@ -152,22 +153,23 @@ fn mismatches(who: &str, until: &str, reads: &BTreeMap<String, BTreeSet<String>>
     failures
 }
 
-fn assert_guarded(who: &str, until: &str, dir: &str, pattern: &str) {
+fn assert_guarded(who: &str, verb: &str, until: &str, dir: &str, pattern: &str) {
     let reads = readers(dir, pattern);
     assert!(!reads.is_empty(), "no {who} read of a plan constant found under {dir}");
-    let failures = mismatches(who, until, &reads);
+    let failures = mismatches(who, verb, until, &reads);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[test]
 fn build_anims_reads_what_the_crate_has() {
-    assert_guarded("build_anims", "build_anims is ported", ANIM_DIR, ANIM_READ);
+    assert_guarded("build_anims", "reads", "build_anims is ported", ANIM_DIR, ANIM_READ);
 }
 
 #[test]
 fn the_seoul_generators_read_what_the_crate_has() {
     assert_guarded(
         "the Seoul Python generators",
+        "read",
         "they are ported",
         CONTEXT_DIR,
         CONTEXT_READ,
@@ -194,7 +196,7 @@ fn a_failure_names_the_reader_the_constant_and_the_fix() {
         "NO_SUCH_CONSTANT".to_owned(),
         BTreeSet::from(["studio/anim/x.py".to_owned()]),
     )]);
-    let failures = mismatches("build_anims", "build_anims is ported", &reads);
+    let failures = mismatches("build_anims", "reads", "build_anims is ported", &reads);
     assert_eq!(failures.len(), 1);
     assert!(
         failures[0].starts_with(
