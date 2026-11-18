@@ -167,6 +167,9 @@ its own scope.
   allowed and expected after a fix.
 - **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
   findings feed migration tasks.
+- **Wiring tables are tested whole** (2026-11-17: food's Play stopped at server start because EatFood loaded Grill and
+  Eat never wired it; the offline tests stubbed the loader): a module that receives its dependencies by name through a
+  wiring table has a pure test that every name it loads is wired by its real caller.
 
 ## Architecture patterns (the user approved brief 33, 2026-10-31)
 
