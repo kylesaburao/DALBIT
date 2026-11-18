@@ -161,3 +161,34 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
 29. **The builder's readings, unopposed:** a classic wrap matches its ingredient set; the latest dip sets the sauce;
     hints are saved as settings flags; the gamepad hint is PRESS R2 TO EAT; reactions resolve Burnt, then Hot, then
     Perfect.
+
+## Round 3 (2026-11-17, dir5)
+
+30. **Hints removed:** the user, on seeing the CLICK TO EAT pill in Play: "Remove the \"Click to eat\" UI element. I never
+    asked for that", then "Remove all hints (Recommended)". Item 14 is withdrawn: no CLICK TO EAT / TAP TO EAT / PRESS R2
+    TO EAT, BUILD A WRAP or BLOW TO COOL hint, and no SHOW HINTS AGAIN setting; the saved hint flags go with them.
+31. **No eat cue:** asked how a player knows to eat what they hold once the hints are gone (eating stays a click off
+    the table's spots), the user chose "Leave it as is": no cursor change, button or other cue.
+32. **Too hot dropped:** the user, 2026-11-17: "Drop the too hot blow to cool thing". Item 1 is withdrawn: a grilled
+    piece is never hot, there is no blow to cool (the Blow act, its hold, BlowCool, the steam's HotUntil and the hot
+    reaction go), and the reactions resolve Burnt, then Perfect (item 29). Dip stays.
+33. **Cutting never blocks eating:** asked whether a done but uncut strip (or a one-side-done piece) may be eaten, the
+    user said: "I can't pick up scissors. Cutting should not be a blocker to eat - it should simply make smaller
+    pieces." A strip done on both sides is eaten from the hand or set on the plate, cut or not; an uncut strip takes
+    more bites (its length over Kit.Food.Grill.Strip shares), and cutting only makes smaller pieces. One side done still
+    goes back to the grill (the recommended reading; the user did not change it). The scissors not picking up is a bug.
+34. **No flipping:** the user: "It's also unclear that meat is cooked on one side. It doesn't appear to ever flip", then
+    chose "No flipping needed (Recommended)". Meat cooks through on its own, done in the time both sides take today
+    (the two sides' seconds summed, from Kit), and still burns if left; no side state, no flip by re-placing. This
+    replaces item 33's one-side-done rule: a piece or strip is eaten once done.
+35. **Two seated tools:** the user: "It appears I can use scissors but it's incredibly unobvious. My thinking is when
+    seated, chopstick and scissor become tools loaded and a player can use them on food items. Clicking food with a
+    chopstick, or directly clicking on food \"loads it\" into the chopstick". Then, on the other utensils: "Chopsticks do
+    it all (Recommended)". Seated, the hotbar holds CHOPSTICKS and SCISSORS as Tools. Clicking a food item (with the
+    chopsticks out, or with no tool out) loads it into the chopsticks: raw meat, cooked food, banchan, rice and stew
+    alike; no tongs and no spoon. With the scissors out, clicking a strip on the grill cuts it (item 33: cutting only
+    makes smaller pieces). Placing and eating from the loaded chopsticks stay as today (a click on a spot places, a
+    click off the spots bites). Standing up takes both tools away.
+36. **Tongs cosmetics:** with tongs gone (item 35), the user chose "Become matching chopsticks (Recommended)": each
+    TONGS-slot item (tongs_copper, tongs_moonstone, tongs_titanium, tongs_gilt, jade_tongs) becomes a CHOPSTICKS item in
+    the same finish for everyone who owns it, and the TONGS slot leaves the shop.
