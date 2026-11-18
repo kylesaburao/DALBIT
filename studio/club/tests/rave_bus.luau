@@ -1021,38 +1021,54 @@ test(
 )
 
 test("room vip: the inlay's tiles take the bus's levels through its own flash gate; the rest their own", function()
-	-- tile 1 asked to flash full every other frame: full at most once a flash gap, held-back rises ramping
-	local lines = busRun(rigSrc, function(bus: any, f: any)
-		bus.vip = { if f % 2 == 0 then 1 else 0 }
-	end, TILES_ONLY)
+	local WINDOW = BUS_OFF - BUS_ON
+	local GAP_FRAMES = math.round(FLASH_GAP / DT)
+	truthy(math.abs(FLASH_GAP / DT - GAP_FRAMES) < 1e-6, "the flash gap is whole frames: " .. FLASH_GAP / DT)
 	local own = valuesOf(busRun(rigSrc, nil, TILES_ONLY), RIG_AT .. "VipDance%.DanceTile%.Transparency$")
-	local by = valuesOf(lines, RIG_AT .. "VipDance%.DanceTile%.Transparency$")
-	local full, ramped, last = 0, 0, nil
-	local rampT = fmt(DIM * (1 - DT / RAMP_GAP))
-	for f = BUS_ON, BUS_OFF - 1 do
-		local v = by[f][1]
-		if v == fmt(0) then
-			full += 1
-			truthy(
-				last == nil or (f - last) * DT >= FLASH_GAP - 1e-9,
-				"two tile flashes within a flash gap at frame " .. f
-			)
-			last = f
-		elseif v == rampT then
-			ramped += 1
-		else
-			truthy(v == fmt(DIM), "tile 1 at frame " .. f .. ": " .. v)
+	-- tile 1 asked to flash full once every `every` frames: full at most once a flash gap, held-back rises ramping; the
+	-- flashes it shows and the held-back rises it ramps
+	local function askEvery(every: number): (number, number)
+		local lines = busRun(rigSrc, function(bus: any, f: any)
+			bus.vip = { if f % every == 0 then 1 else 0 }
+		end, TILES_ONLY)
+		local by = valuesOf(lines, RIG_AT .. "VipDance%.DanceTile%.Transparency$")
+		local full, ramped, last = 0, 0, nil
+		local rampT = fmt(DIM * (1 - DT / RAMP_GAP))
+		for f = BUS_ON, BUS_OFF - 1 do
+			local v = by[f][1]
+			if v == fmt(0) then
+				full += 1
+				truthy(
+					last == nil or (f - last) * DT >= FLASH_GAP - 1e-9,
+					"two tile flashes within a flash gap at frame " .. f
+				)
+				last = f
+			elseif v == rampT then
+				ramped += 1
+			else
+				truthy(v == fmt(DIM), "tile 1 at frame " .. f .. ": " .. v)
+			end
+			-- tiles 2 and 3 have no level on the bus: their own glow
+			truthy(by[f][2] == own[f][2] and by[f][3] == own[f][3], "an unset tile off its own glow at frame " .. f)
 		end
-		-- tiles 2 and 3 have no level on the bus: their own glow
-		truthy(by[f][2] == own[f][2] and by[f][3] == own[f][3], "an unset tile off its own glow at frame " .. f)
+		-- after the window, every tile its own again
+		for f = BUS_OFF, BUS_FRAMES - 1 do
+			truthy(by[f][1] == own[f][1], "tile 1 off its own glow after the window at frame " .. f)
+		end
+		return full, ramped
 	end
-	local most = math.floor((BUS_OFF - BUS_ON) * DT / FLASH_GAP) + 1
-	truthy(full >= most - 1 and full <= most, "tile 1's flashes: " .. full .. " of " .. most)
+	-- asks every other frame come faster than a gap: a flash starts on the first ask a whole gap after the last, so
+	-- every askedGap frames (a gap rounded up to the asks), and the asks between are held back and ramp
+	local ASK = 2
+	local askedGap = math.ceil(GAP_FRAMES / ASK) * ASK
+	local reach = math.ceil(WINDOW / askedGap)
+	local full, ramped = askEvery(ASK)
+	truthy(full >= reach - 1 and full <= reach, "tile 1's flashes: " .. full .. " of " .. reach)
 	truthy(ramped > 0, "no held-back rise ramped")
-	-- after the window, every tile its own again
-	for f = BUS_OFF, BUS_FRAMES - 1 do
-		truthy(by[f][1] == own[f][1], "tile 1 off its own glow after the window at frame " .. f)
-	end
+	-- one ask a gap: the gate lets each through
+	local most = math.floor(WINDOW * DT / FLASH_GAP) + 1
+	full = askEvery(GAP_FRAMES)
+	truthy(full >= most - 1 and full <= most, "tile 1's flashes, one ask a gap: " .. full .. " of " .. most)
 	-- a steady level shows as the LED rule
 	local steady = valuesOf(
 		busRun(rigSrc, function(bus: any)
