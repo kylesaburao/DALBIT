@@ -12585,3 +12585,4 @@
 {"id":"run_suites:29569","writer":"run_suites","seq":29569,"t":"2026-11-18T06:34:40.625Z","task":"suites:60805-1794983434","kind":"step","stage":"suites, last sky/tests/carriers.luau 6.0s, slot wait 0.0s","n":332,"total":336}
 {"id":"run_suites:29570","writer":"run_suites","seq":29570,"t":"2026-11-18T06:34:41.657Z","task":"suites:60805-1794983434","kind":"step","stage":"suites, last sky/tests/teleport.luau 9.0s, slot wait 5.6s","n":333,"total":336}
 {"id":"run_suites:29571","writer":"run_suites","seq":29571,"t":"2026-11-18T06:34:46.427Z","task":"suites:60805-1794983434","kind":"step","stage":"suites, last club/tests/show/flash_cap.luau 168.9s, slot wait 60.2s","n":334,"total":336}
+{"id":"run_suites:29572","writer":"run_suites","seq":29572,"t":"2026-11-18T06:35:03.031Z","task":"suites:60805-1794983434","kind":"step","stage":"suites, last context/tests/seoul_patch.luau 95.5s, slot wait 24.3s","n":335,"total":336}
