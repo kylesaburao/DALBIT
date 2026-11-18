@@ -11348,6 +11348,9 @@ for key, f in Kit.Lifts.Floors do
 		f.frame, f.level = Kit.FRAME.Site, f.z
 	end
 end
+-- how a bank's car rides (its car state's Kind): Teleport, the house's stationary ride (the car and its riders moved at
+-- the ride's end), or Moving, the car gliding its shaft with its riders aboard (an exposed lift: Park.Kind)
+Kit.Lifts.Kind = { Teleport = "Teleport", Moving = "Moving" }
 -- The park lift (brief 66 items 21.2, 21.3 and 21.33; docs/detail-notes/66/hall-park-lift.md): a two-stop glass lift in
 -- the hall's tower, from the corridor's north end on 151 down to the park on J's court, a bank of its own on the lifts'
 -- runtime (ServerScriptService.DalbitLifts.ParkLift: its own dispatch, call panels and displays, no NPC tickets) with
