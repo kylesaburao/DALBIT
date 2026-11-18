@@ -6,11 +6,11 @@
 -- (Kit.Food.Eat.ConfigName): the gestures' ids (Anim_<act>) and Kit.Food.Grill as its GrillJson. The ramp is
 -- ReplicatedStorage.DalbitFood.Tones (FoodModelKit.PART.Tones; FoodTone.fromAttributes). It makes no screen text.
 -- Colour. Each grill piece is a slab Part under Workspace.DalbitFood/Grills/<GrillKey> carrying Grill.encode's
--- attributes; the server places and turns it, TableDetail (TableDetailClient) builds the meat on a near one, and this
+-- attributes; the server places it, TableDetail (TableDetailClient) builds the meat on a near one, and this
 -- colours only what TableDetail built and the slabs: each near piece's meat (TableDetail.live.pieces) has its parts
--- coloured by their FoodSide (1 or 2) and FoodRole with FoodTone.part at Grill.look's stages (the up side its top, the
--- down side its edge, on the server's clock), in the slab's meat class (MeatClassAttribute; the ramp's first class
--- where it has none); a slab with no meat on it takes its up side's tone, every frame within ColourRange of the camera
+-- coloured by their FoodSide (1 or 2) and FoodRole with FoodTone.part at Grill.look's stages (the face up its top, the
+-- face down its edge, on the server's clock), in the slab's meat class (MeatClassAttribute; the ramp's first class
+-- where it has none); a slab with no meat on it takes its top's tone, every frame within ColourRange of the camera
 -- and every Kit.Food.Detail.ScanSeconds farther off. A slab is decoded once per attribute change, and a side's parts are
 -- written only when that side's stage or fraction differs from the last it showed, or its meat model, parts or class
 -- changed, or the ramp reloaded (ColourMemo): a side that is not cooking writes nothing.
@@ -26,8 +26,8 @@
 -- takes nothing): a mouse click or a tap on the world, within Reach (HandRules.reaches). A click on
 -- a model TableDetail built (or a held copy) finds its TableKey and ItemId and the entry they name (TableItems.find); one
 -- on a grill piece's slab or the meat on it (TableDetail.live.slabOf) finds the piece. A raw meat plate places a piece
--- (Grill ("place", key, id)), a piece on the grill flips it, or takes it to the player's plate once both sides are done
--- or it has burnt ("flip", "take"); a pick is the hand's alone (Remotes.Hand). Holding food or a glass, a click bites or
+-- (Grill ("place", key, id)), a piece on the grill once done or burnt is taken to the player's plate ("take"), one still
+-- cooking is left to cook; a pick is the hand's alone (Remotes.Hand). Holding food or a glass, a click bites or
 -- sips; holding a bottle, a click on another diner's glass pours. ToastModifier held, a click starts the toast with any
 -- hand (brief 37 answer 32); DropKey puts the held item back. ToastKey starts the toast with any hand, the hand client
 -- on or off (not in photo mode, as every key and click here): this script is its one sender. The server checks every act; the gesture (Grill, Eat,
@@ -278,7 +278,7 @@ local function readSlab(state: SlabState, slab: BasePart): Grill.Piece?
 	return state.piece
 end
 
--- the slab's up side in its tone
+-- the slab's top in its tone
 local function colourSlab(slab: BasePart, state: SlabState, piece: Grill.Piece, now: number)
 	local class = classOr(state.meatClass)
 	if class == nil then
@@ -292,8 +292,8 @@ local function colourSlab(slab: BasePart, state: SlabState, piece: Grill.Piece, 
 	end
 end
 
--- the up side shows the look's top, the down side its edge (a one-sided side shows its cooked face on both); a side's
--- parts are painted only when its stage or fraction has moved since they were last painted
+-- the face up (FoodSide 2) shows the look's top, the face down (FoodSide 1) its edge; a face's parts are painted only
+-- when its stage or fraction has moved since they were last painted
 local function colour(model: Model, state: SlabState, piece: Grill.Piece, now: number)
 	local class = classOr(state.meatClass)
 	if class == nil then
@@ -302,11 +302,7 @@ local function colour(model: Model, state: SlabState, piece: Grill.Piece, now: n
 	local parts = colouredParts(model)
 	ColourMemo.begin(state.memo, toneEpoch, model, parts, class)
 	local look = Grill.look(piece, now, grillCfg)
-	local up = 3 - piece.down
 	local stage1, fraction1, stage2, fraction2 = look.edge, look.edgeFraction, look.top, look.topFraction
-	if up == 1 then
-		stage1, fraction1, stage2, fraction2 = look.top, look.topFraction, look.edge, look.edgeFraction
-	end
 	local paint1 = ColourMemo.changed(state.memo, 1, stage1, fraction1)
 	local paint2 = ColourMemo.changed(state.memo, 2, stage2, fraction2)
 	if not (paint1 or paint2) then

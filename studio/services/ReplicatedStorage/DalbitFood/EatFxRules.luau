@@ -8,7 +8,7 @@
 --     only what only the server knows, a NEW WRAP's;
 --   - everyone else hears the moment's reaction sound, or a NEW WRAP's.
 --   Steam shows on a hot piece, on a Tool's copy (its ToolAttr.HotUntil, server time) and on a frozen grill piece laid
--- on a plate (its entry's Grill.ATTR sides and DownAt, not blown cool). Both ask BiteRules.hotAt.
+-- on a plate (its entry's Grill.ATTR seconds and Since, not blown cool). Both ask BiteRules.hotAt.
 --
 --   EatFxRules.parse(isModel, raw, sounds) -> Moment?        nil for a character that is no Model, a non-table raw, an
 --                                                            unknown kind; a reaction not a key of `sounds` is dropped
@@ -19,7 +19,7 @@
 --   EatFxRules.toolHotUntil(hotUntil, now) -> number?         the Tool's hot end while it is hot at now, else nil
 --   EatFxRules.plateHotUntil(piece, cooledAt, seconds, now) -> number?   a laid grill piece's hot end while it is hot
 --   EatFxRules.entryHotUntil(attrs, cooledName, heldName, seconds, now) -> number?   the same for a table entry's attributes
---                                                            (Grill.decode's Class, sides, Frozen and DownAt; its
+--                                                            (Grill.decode's Class, seconds, Frozen and Since; its
 --                                                            `cooledName` attribute; `heldName` the attribute true
 --                                                            while it is in a hand): nil for an entry that is no
 --                                                            frozen grill piece, or one held in a hand
@@ -98,10 +98,9 @@ function EatFxRules.entryHotUntil(
 	end
 	local bite: BiteRules.Piece = {
 		class = piece.cls,
-		secs1 = piece.secs[1],
-		secs2 = piece.secs[2],
+		secs = piece.secs,
 		frozen = piece.frozen,
-		downAt = piece.downAt,
+		since = piece.since,
 	}
 	return EatFxRules.plateHotUntil(bite, attrs[cooledName], seconds, now)
 end

@@ -15605,58 +15605,63 @@ end
 -- beside the job queue it posts into),
 -- Models (the food models' sizes and finishes), Menu (the menu data and the MENU panel), Table (the live setting
 -- and the tablet), Eat (eating, pouring and the toast).
+-- item 43's seconds to cook one face of a grill class: "about 20 s to brown each side" for the meat, "kimchi and garlic
+-- in about 15 s" for the grill sides. A piece cooks through as one, done in both faces' time (brief 74 item 34)
+local GRILL_SIDE_SECONDS = table.freeze({ Meat = 20, Side = 15 })
 Kit.Food = {
 	-- The pure grill model (ReplicatedStorage.DalbitFood.Grill and its GrillPiece, GrillCuts, GrillFlare, GrillGrate and
-	-- GrillChef; decisions 2, 5, 6, 17, 42; brief 22 item 43; contract C4). A side's seconds against its class: raw
-	-- until BrowningAt, browning until DoneAt, done, then charring, burnt at DoneAt + DoneWindow + CharDelay. A class's
-	-- Kind is "meat" or "side" (Grill.KIND: sides earn no CHEF); Fatty classes feed flare-ups; a class with Flip false
-	-- is one-sided (done when its cooked side is done, no flip needed).
+	-- GrillChef; decisions 2, 5, 6, 17, 42; brief 22 item 43; contract C4). A piece cooks through as one (brief 74 item
+	-- 34: no flipping); its seconds against its class: raw until BrowningAt, browning until DoneAt, done, then charring,
+	-- burnt at DoneAt + DoneWindow + CharDelay. A class's Kind is "meat" or "side" (Grill.KIND: sides earn no CHEF);
+	-- Fatty classes feed flare-ups.
 	Grill = {
 		Classes = {
 			-- chadolbaegi, the wagyu flight: item 43's "about 20 s to brown each side"
 			Thin = {
 				Kind = "meat",
 				Fatty = false, -- lean beef: no flare-ups (item 43 names pork belly, jowl and galbi)
-				Flip = true,
-				BrowningAt = 7, -- the first colour shows after about a third of the time to done
-				DoneAt = 20, -- item 43: about 20 s a side
+				BrowningAt = 7, -- the first colour shows a third of the way to the first face's done
+				DoneAt = GRILL_SIDE_SECONDS.Meat + GRILL_SIDE_SECONDS.Meat, -- both faces' seconds
 				DoneWindow = 10, -- with CharDelay, item 43's "about 20 s more after both sides turns it burnt"
 			},
 			-- samgyeopsal, galbi (and the sets, Kit.Food.Table.GrillClass): the same 20 s a side, and fatty
 			Thick = {
 				Kind = "meat",
 				Fatty = true, -- item 43: "only fatty meats (pork belly, jowl, galbi)" flare up
-				Flip = true,
-				BrowningAt = 7, -- the same third of the time to done
-				DoneAt = 20, -- item 43: about 20 s a side
+				BrowningAt = 7, -- as Thin
+				DoneAt = GRILL_SIDE_SECONDS.Meat + GRILL_SIDE_SECONDS.Meat, -- both faces' seconds
 				DoneWindow = 10, -- as Thin: 20 s from done to burnt with CharDelay
 			},
-			-- grill sides (item 43): "kimchi and garlic in about 15 s" with no flip; "mushrooms flip like meat". All burn
-			-- if left, the same 20 s past done as the meat. Garlic and mushrooms take Slots grate slots, twice a bite (brief 73:
+			-- grill sides (item 43): kimchi and garlic cook in one face's time, mushrooms in both faces' as the meat. All
+			-- burn if left, the same 20 s past done as the meat. Garlic and mushrooms take Slots grate slots, twice a bite (brief 73:
 			-- "Sides take 2 places"); a class without Slots (the meats, kimchi) takes one
-			Kimchi = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			Kimchi = {
+				Kind = "side",
+				Fatty = false,
+				BrowningAt = 5,
+				DoneAt = GRILL_SIDE_SECONDS.Side,
+				DoneWindow = 10,
+			},
 			Garlic = {
 				Kind = "side",
 				Slots = 2,
 				Fatty = false,
-				Flip = false,
 				BrowningAt = 5,
-				DoneAt = 15,
+				DoneAt = GRILL_SIDE_SECONDS.Side,
 				DoneWindow = 10,
 			},
-			-- king oyster mushroom slices: a side's 15 s, but on each side, as meat
+			-- king oyster mushroom slices: both faces' seconds, as the meat
 			Mushroom = {
 				Kind = "side",
 				Slots = 2,
 				Fatty = false,
-				Flip = true,
 				BrowningAt = 5,
-				DoneAt = 15,
+				DoneAt = GRILL_SIDE_SECONDS.Side + GRILL_SIDE_SECONDS.Side,
 				DoneWindow = 10,
 			},
 		},
 		CharDelay = 10, -- seconds from the end of the done window to burnt: DoneWindow + CharDelay is item 43's 20 s
-		BurntDeepen = 20, -- seconds a burnt side keeps darkening to full char (it is burnt from the start of this)
+		BurntDeepen = 20, -- seconds a burnt piece keeps darkening to full char (it is burnt from the start of this)
 		-- grate slots a grill holds, by the size class of the table it sits on (the runtime maps tables to classes). A
 		-- bite takes one, a strip Strip.Pieces, garlic and mushrooms their class's Slots. The counts are generous so a
 		-- table's grill rarely runs out of room mid-meal
@@ -15668,8 +15673,8 @@ Kit.Food = {
 		-- strips and cuts (item 43: "one grill order is 2 long strips, each cut into 4 bite pieces"; "3 clicks make 4")
 		Strip = {
 			Pieces = 4, -- bites a strip is cut into, and the grate slots it takes
-			-- a strip's piece at most this share of the strip may be picked: a quarter and an uneven cut's longer part
-			-- pass, a half does not, so 3 cuts by hand make 4 pickable pieces
+			-- a strip's piece longer than this share of the strip is one an NPC diner cuts before taking it (a player
+			-- may eat any piece, cut or not: brief 74 item 33): a quarter and an uneven cut's longer part pass
 			BiteMax = 0.4,
 			MinPiece = 0.1, -- the shortest share a cut may leave: a click at a strip's very end cuts nothing
 			NpcCutAt = 0.5, -- where an NPC diner's scissors cut a piece: halves, so 3 cuts make 4 even pieces
@@ -15690,14 +15695,14 @@ Kit.Food = {
 		},
 		SmokeDone = 0.3, -- smoke level at done: a thin wisp, so smoke reads as "nearly ready" before it reads as "burning"
 		SizzleRaw = 0.4, -- sizzle level the moment a piece lands: raw meat on a hot grate is already loud
-		SizzleDone = 0.6, -- sizzle once the down side is done: item 43's "the sizzle softens when a side is done"
-		SizzleBurnt = 0.4, -- sizzle once a side has burnt: dried out, quieter still
+		SizzleDone = 0.6, -- sizzle once the piece is done: item 43's "the sizzle softens when a side is done"
+		SizzleBurnt = 0.4, -- sizzle once it has burnt: dried out, quieter still
 		-- NPC diners (decision 17)
-		NpcReact = { 1, 4 }, -- seconds after a side is done before a diner flips or takes it: attentive, not instant
-		NpcDistractChance = 0.08, -- chance per piece that its first side is missed: "mostly well, sometimes a burn"
-		NpcLateReact = { 1, 3 }, -- seconds after a missed side has burnt before the diner reacts
+		NpcReact = { 1, 4 }, -- seconds after a piece is done before a diner cuts or takes it: attentive, not instant
+		NpcDistractChance = 0.08, -- chance per piece that it is missed: "mostly well, sometimes a burn"
+		NpcLateReact = { 1, 3 }, -- seconds after a missed piece has burnt before the diner reacts
 		-- staff help (decision 5)
-		HelpAfter = 8, -- seconds a down side may sit done before staff flip it: above NpcReact's top, so staff don't pre-empt an attentive diner
+		HelpAfter = 8, -- seconds a piece may sit done before a passing server takes it to a plate (Grill.helpStep): above NpcReact's top, so staff don't pre-empt an attentive diner
 		VisitPieces = 3, -- pieces one tableside visit takes to the plates at most (Grill.visitStep; Kit.Food.GrillFor.Pieces): the same as Profile.Chef.MinPieces, its own value
 	},
 	-- TABLESIDE GRILL (brief 61 item 57, docs/detail-notes/61/phase3-design.md; ReplicatedStorage.DalbitTableside): a
@@ -15813,7 +15818,7 @@ Kit.Food = {
 		V.Glaze =
 			{ Base = P.BeefDone, Mix = 0.4, Material = P.Ceramic[1], Reflectance = 0.03, T = 0.006, Inset = 0.012 } -- T the layer's thickness, Inset how far it stops short of the piece's edge
 		-- the attributes every meat part carries for the client (docs/detail-notes/6b/interfaces.md)
-		V.SideAttribute = "FoodSide" -- 1 the Grill side that is down when the piece is placed, 2 the other
+		V.SideAttribute = "FoodSide" -- 1 the face down on the grill (the bottom), 2 the face up
 		V.RoleAttribute = "FoodRole" -- "tone", "fat", "sear" or "glaze": which FoodTone call colours the part
 		V.SideDown, V.SideUp = 1, 2
 		V.BandStep = 0.008 -- each interior band stands this much further in from the cut's edge than the one below it, so
@@ -16622,7 +16627,7 @@ Kit.Food = {
 		-- change shows within a moment
 		SittingGrace = 5, -- seconds a table (or a player's meal) stays sat after its last diner stands: a
 		-- reseat or a slide along a bench does not end the sitting
-		HelpChance = 0.5, -- the chance a server acting at a grill table flips a neglected piece there (decision 5):
+		HelpChance = 0.5, -- the chance a server acting at a grill table takes a neglected piece there (decision 5):
 		-- about every other table visit, "sometimes"
 		-- NPC diners place a strip at a time (decision 17), as long as the grill has room for one (its slots,
 		-- Kit.Food.Grill.Capacity), one placed every NpcPlaceGap seconds, while a raw meat plate has any
@@ -16790,7 +16795,6 @@ Kit.Food = {
 		-- toast's is an NPC's and the cue's default: a player raises with Kit.Food.Tools.UseAnims' Toast at a house toast)
 		Anims = {
 			place = "TongsPlace",
-			flip = "TongsFlip",
 			take = "TongsPlace",
 			bite = "Eat",
 			sip = "Drink",
@@ -17155,19 +17159,6 @@ S6.GrillPlace = {
 	volume = 0.5,
 	window = 1.5,
 }
-S6.GrillFlip = {
-	id = S6.Sizzle2.id,
-	name = S6.Sizzle2.name,
-	why = "a piece flipped: the placing sizzle, louder, over GrillScrape",
-	volume = 0.7,
-	window = 1.5,
-}
-S6.GrillScrape = {
-	id = 9119450831,
-	name = "Spatula Scraping Grill 6 (PSE)",
-	why = "the tongs turning a piece on the grate, under GrillFlip",
-	volume = 0.4,
-}
 S6.GlassDown = {
 	id = 9114595903,
 	name = "Glass Clinks 9 (PSE)",
@@ -17271,8 +17262,6 @@ S6.StewBubble = {
 -- the table sounds' Kit.Sound.Assets keys by use, for their players (the hand's own two are Kit.Food.Hand.Sounds)
 Kit.Food.Sounds = {
 	Place = "GrillPlace",
-	Flip = "GrillFlip",
-	FlipUnder = "GrillScrape",
 	GlassDown = "GlassDown",
 	PlateDown = "PlateDown",
 	UtensilRest = "UtensilRest",

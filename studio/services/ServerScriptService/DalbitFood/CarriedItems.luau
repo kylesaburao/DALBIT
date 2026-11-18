@@ -142,14 +142,13 @@ function CarriedItems.new(m: Deps): Items
 	local Hand = m.Hand
 	local ATTR = EatDepthNames.ATTR
 
-	-- a frozen grill piece as BiteRules reads it (Grill.decode's sides as secs1 and secs2)
+	-- a frozen grill piece as BiteRules reads it
 	local function bitePiece(piece: Grill.Piece): BiteRules.Piece
 		return {
 			class = piece.cls,
-			secs1 = piece.secs[1],
-			secs2 = piece.secs[2],
+			secs = piece.secs,
 			frozen = piece.frozen,
-			downAt = piece.downAt,
+			since = piece.since,
 		}
 	end
 	local function frozenPiece(attrs: { [string]: any }): Grill.Piece?

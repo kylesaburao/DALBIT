@@ -11,6 +11,7 @@ local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local Spots = require("../../../ReplicatedStorage/DalbitFood/Spots")
 local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
 local Rules = require("../../../ReplicatedStorage/DalbitFood/FoodActRules")
+local GrillModel = require("../../../ReplicatedStorage/DalbitFood/Grill")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -69,10 +70,18 @@ local KIT = {
 		Hand = { Gaps = { Pick = 0.25, Eat = 1, Feed = 1, Dip = 0.4, Wrap = 0.5, Return = 0.25 } },
 		Stew = { Spoonfuls = 8, LossEvery = 60, WaterAdds = 2 },
 		Table = { PiecesAttribute = "Pieces" },
+		-- a strip's bite-sized pieces, for a grill piece's bites (Grill.portions)
+		Grill = { Strip = { Pieces = 4 } },
 	},
 }
-local SHARED =
-	{ Hand = Hand, Spots = Spots, Stew = Stew, FoodActRules = Rules, FoodModels = { NAME = { Leaf = LEAF } } }
+local SHARED = {
+	Hand = Hand,
+	Spots = Spots,
+	Stew = Stew,
+	FoodActRules = Rules,
+	FoodModels = { NAME = { Leaf = LEAF } },
+	Grill = GrillModel,
+}
 
 -- ---------------------------------------------------------------- the stand-in world
 -- a diner: { name, player, seat (its table's key), pos }; an entry: { name, attrs, key, pos, holder, Parent }

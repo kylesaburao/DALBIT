@@ -22,7 +22,9 @@
 --       recipe, a taken piece, a glass or a bottle; nil for a shared dish (a morsel or a spoonful comes off it)
 --   FoodActRules.checkBites(bites) -> ok, why?          Kit.Food.Eat.Bites is usable: a Default and every count a whole
 --       number of at least 1
---   FoodActRules.bitesFor(kind, bites) -> number         the bites a held food gives (bites[kind], else bites.Default)
+--   FoodActRules.bitesFor(kind, bites, portions?) -> number   the bites a held food gives: bites[kind], else
+--       bites.Default, times portions (a grill strip's piece, Grill.portions: an uncut strip is several bites' worth,
+--       brief 74 item 33; nil or any other food 1)
 --   FoodActRules.biteStep(f) -> BiteStep                 what one bite does (every bite of every food is one): the bites
 --       left, whether the hand is then empty, a portion off the dish (the first bite of a morsel lifted off a shared
 --       dish), the whole entry gone (the last bite of a WHOLE or wholly held item), the share eaten a VESSEL shows, or
@@ -216,12 +218,12 @@ function FoodActRules.checkBites(bites: Bites): (boolean, string?)
 	return true, nil
 end
 
-function FoodActRules.bitesFor(kind: ItemKind, bites: Bites): number
+function FoodActRules.bitesFor(kind: ItemKind, bites: Bites, portions: number?): number
 	local n = bites[kind]
-	if n ~= nil then
-		return n
+	if n == nil then
+		n = bites[FoodActRules.BITES.Default]
 	end
-	return bites[FoodActRules.BITES.Default]
+	return n * (if portions ~= nil then portions else 1)
 end
 
 function FoodActRules.keptAfter(total: number, taken: number): number?

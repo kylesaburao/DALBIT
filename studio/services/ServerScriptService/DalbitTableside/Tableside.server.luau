@@ -72,14 +72,8 @@ local visit = TablesideVisit.new({
 		local character = player.Character
 		return seam ~= nil and character ~= nil and seam.reach(character, key)
 	end,
-	actorOf = function(player: Player): number
-		return player.UserId
-	end,
 	idOf = function(piece: any): number
 		return piece.id
-	end,
-	turnPick = function(pieces, now: number): number?
-		return Rules.turnPick(pieces, now, cfg)
 	end,
 	takePick = function(pieces, now: number): number?
 		return Rules.takePick(pieces, now, cfg)
@@ -123,7 +117,6 @@ FoodBus.grillCoverSeconds = WorkConfig.build(Kit :: WorkConfig.KitView, Plan).Co
 Hooks.bind({
 	offerable = visit.offerable,
 	start = visit.start,
-	turn = visit.turn,
 	take = visit.take,
 	can = visit.can,
 	done = visit.pressDone,

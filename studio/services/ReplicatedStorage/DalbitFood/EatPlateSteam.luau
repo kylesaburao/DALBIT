@@ -1,7 +1,7 @@
 --!strict
 -- Steam on a frozen grill piece laid on a plate (brief 74 item 1), on every client: a table entry under
--- Workspace.DalbitFood/Tables/<key> that is a piece taken off the grill (EatFxRules.entryHotUntil: Grill.ATTR's sides,
--- Frozen and DownAt, not blown cool, not in a hand) steams from its Pivot until Kit.Food.Eat.Hot.Seconds after it left
+-- Workspace.DalbitFood/Tables/<key> that is a piece taken off the grill (EatFxRules.entryHotUntil: Grill.ATTR's seconds,
+-- Frozen and Since, not blown cool, not in a hand) steams from its Pivot until Kit.Food.Eat.Hot.Seconds after it left
 -- the grill. The steam stands on Terrain at the entry's point, not on its model, which TableDetailClient builds
 -- again whenever the entry changes. An entry's attributes changing, or the entry going, is all that moves it; the
 -- heat's end is EatSteam's timer.

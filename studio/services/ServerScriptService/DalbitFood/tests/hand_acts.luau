@@ -9,6 +9,7 @@ local EatHandWorld = require("../EatHandWorld")
 local EatNames = require("../EatNames")
 local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
 local Rules = require("../../../ReplicatedStorage/DalbitFood/FoodActRules")
+local GrillModel = require("../../../ReplicatedStorage/DalbitFood/Grill")
 local Interact = require("../../../ReplicatedStorage/DalbitFood/Interact")
 local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local HandRules = require("../../../ReplicatedStorage/DalbitFood/HandRules")
@@ -82,10 +83,18 @@ local KIT = {
 		Hand = { Gaps = { Pick = 0.25, Eat = 1, Feed = 1, Dip = 0.4, Wrap = 0.5, Return = 0.25 } },
 		Stew = { Spoonfuls = 8, LossEvery = 60, WaterAdds = 2 },
 		Table = { PiecesAttribute = "Pieces" },
+		-- a strip's bite-sized pieces, for a grill piece's bites (Grill.portions)
+		Grill = { Strip = { Pieces = 4 } },
 	},
 }
-local SHARED =
-	{ Hand = Hand, Spots = Spots, Stew = Stew, FoodActRules = Rules, FoodModels = { NAME = { Leaf = "Leaf" } } }
+local SHARED = {
+	Hand = Hand,
+	Spots = Spots,
+	Stew = Stew,
+	FoodActRules = Rules,
+	FoodModels = { NAME = { Leaf = "Leaf" } },
+	Grill = GrillModel,
+}
 
 -- the stand-in world: an entry { attrs, key, pos, holder, Name }; a spot { id, kind, capacity }; the grill a record of
 -- pieces { id, cut, slots, side, done, needsCut, down } with a slot count

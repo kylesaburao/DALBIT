@@ -14,9 +14,6 @@
 --   TablesideRules.paysVisit(requested, taken, lastPaid, now, cfg) -> boolean   a visit pays when it took cfg.Pieces
 --                                       pieces and either was asked for or is a cfg.TableGap past the table's last
 --                                       paid unrequested visit (lastPaid nil: none yet)
---   TablesideRules.turnPick(pieces, now, cfg) -> number?   the id of the piece to turn: any whose down side is done and
---                                       whose other side is not (Grill.turnOver), the most neglected first, the lowest
---                                       id on a tie; staff may turn any such piece, so cfg.Grill.HelpAfter is not asked
 --   TablesideRules.takePick(pieces, now, cfg) -> number?   the id of the piece to take: a done one (Grill.takeable), the
 --                                       lowest id
 -- Types: Config (TablesideConfig's).
@@ -76,17 +73,6 @@ function TablesideRules.paysVisit(
 		return false
 	end
 	return requested or lastPaid == nil or now - lastPaid >= cfg.TableGap
-end
-
-function TablesideRules.turnPick(pieces: { Grill.Piece }, now: number, cfg: Config): number?
-	local best: number?, bestOver = nil, -math.huge
-	for _, piece in pieces do
-		local over = Grill.turnOver(piece, now, cfg.Grill)
-		if over ~= nil and (over > bestOver or (over == bestOver and best ~= nil and piece.id < best)) then
-			best, bestOver = piece.id, over
-		end
-	end
-	return best
 end
 
 function TablesideRules.takePick(pieces: { Grill.Piece }, now: number, cfg: Config): number?

@@ -47,10 +47,10 @@
 --                                           -- bar); else COOK at the rail, RUN at the lift, TAKE TRAY at the pickup
 --                                           -- while one is open, MIX at the bar and GREET at the desk always (free
 --                                           -- mixing; a greeting finds its own arrival). TABLESIDE GRILL (s.grill = { tables
---                                           -- = { { key, at, start } }, held = { key, at, turn, take, acted }? }): with no job
---                                           -- and the Grill verb, GRILL at each table with start; holding a GrillFor job, TURN
---                                           -- and TAKE at its table as held.turn and held.take say, and GRILL DONE once
---                                           -- held.acted; each of these carries key.
+--                                           -- = { { key, at, start } }, held = { key, at, take, acted }? }): with no job
+--                                           -- and the Grill verb, GRILL at each table with start; holding a GrillFor job,
+--                                           -- TAKE at its table as held.take says, and GRILL DONE once held.acted; each of
+--                                           -- these carries key.
 --                                           -- The tools (brief 61 item 88; mech-design.md sections 2 and 3): an offer slice 1
 --                                           -- converts names its target (a WorkGearRules.targetKey) and its tool
 --                                           -- (WorkGearRules.toolFor; nil when any work tool does): COOK on any Slip; a step on
@@ -127,7 +127,7 @@ export type AtPlaces = {
 	station: ((string) -> any)?,
 }
 export type GrillTable = { key: string, at: any, start: boolean }
-export type GrillHeld = { key: string, at: any, turn: boolean, take: boolean, acted: boolean }
+export type GrillHeld = { key: string, at: any, take: boolean, acted: boolean }
 export type GrillState = { tables: { GrillTable }, held: GrillHeld? }
 -- the open Carries a player may take, by where they are taken: at the pass, off the lift's rack, or by its prompt (no target)
 export type CarryOpen = { pass: boolean, rack: boolean, prompt: boolean }
@@ -417,12 +417,9 @@ local function heldOffers(out: { Offer }, s: OfferState, job: Job, at: AtPlaces,
 	end
 end
 
--- a held GRILL FOR GUESTS: TURN and TAKE at the table as the binder says, DONE once the player has acted
+-- a held GRILL FOR GUESTS: TAKE at the table as the binder says, DONE once the player has acted
 local function grillHeldOffers(out: { Offer }, held: GrillHeld)
 	local at, key = held.at, { key = held.key }
-	if held.turn then
-		offerAt(out, string.format(OfferId.Turn, held.key), OfferName.Turn, at, key)
-	end
 	if held.take then
 		offerAt(out, string.format(OfferId.Take, held.key), OfferName.Take, at, key)
 	end
