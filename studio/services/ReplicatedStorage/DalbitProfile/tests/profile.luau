@@ -165,11 +165,14 @@ test("catalogue: 90 items by slot, in the panel's order", function()
 	end
 	eq(table.concat(Catalogue.Slots, ","), "CHOPSTICKS,CUP,PLATE,PIN,NECK,HEAD,FACE,POCKET,HAND,MOVE,EMOTE,TITLE",
 		"slot order")
+	-- the owner-only items (the old tongs, now CHOPSTICKS) are listed after the sold items
 	local last = 0
 	for _, item in Catalogue.List do
-		local at = table.find(Catalogue.Slots, item.slot)
-		truthy(at >= last, item.id .. " is out of slot order")
-		last = at
+		if item.ownerOnly ~= true then
+			local at = table.find(Catalogue.Slots, item.slot)
+			truthy(at >= last, item.id .. " is out of slot order")
+			last = at
+		end
 	end
 end)
 
@@ -270,7 +273,7 @@ test("decode: nothing, junk, wrong types, unknown fields", function()
 	eq(p.lastDaily, 19999, "lastDaily")
 	eq(table.concat(p.grants, ","), "a,b", "grant ids: strings in order")
 	local back = ProfileRules.encode(p, R)
-	eq(back.v, 1, "encode's v")
+	eq(back.v, K.Version, "encode's v: the current format")
 	eq(back.moonDust, 9, "an unknown field written back")
 	eq(back.future.nested[2], 2, "an unknown table written back")
 	eq(back.extra, nil, "no extra field of its own")
@@ -1259,7 +1262,7 @@ test("Kit.Profile: the design's values", function()
 	local P = Kit.Profile
 	eq(P.Store, "DalbitProfile", "the store")
 	eq(P.KeyPrefix, Kit.Settings.KeyPrefix, "the settings' key")
-	eq(P.Version, 1, "the format")
+	eq(P.Version, 2, "the format")
 	truthy(P.SaveDelay >= 6, "clear of the 6 s write limit")
 	eq(P.DaySeconds, 86400, "a UTC day")
 	local E = P.Earn

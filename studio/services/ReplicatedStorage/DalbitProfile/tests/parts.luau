@@ -706,12 +706,12 @@ test("the set the profile server sends is the shape Setting.equip stores", funct
 	end
 	local player = {}
 	Setting.equip(player, set)
-	local stored = Setting.flairOf(player)
+	local stored = Setting.setOf(player) :: { [string]: string }
 	for _, slot in Kit.Food.Setting.Slots do
 		check(stored[slot] == items[slot], `Setting reads {slot} as {tostring(stored[slot])}`)
 	end
 	Setting.equip(player, ProfileParts.flairSet(Kit, {}))
-	check(next(Setting.flairOf(player)) == nil, "an empty view sends a non-empty set")
+	check(next(Setting.setOf(player) :: { [string]: string }) == nil, "an empty view sends a non-empty set")
 	Setting.equip(player, nil)
 end)
 

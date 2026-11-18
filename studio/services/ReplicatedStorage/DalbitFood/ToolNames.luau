@@ -95,7 +95,7 @@ type GearNames = { Work: string, Chopsticks: SeatGear, Scissors: SeatGear }
 
 ToolNames.GEAR = table.freeze({
 	Work = "Work",
-	Chopsticks = Hand.UTENSIL.Chopsticks :: SeatGear,
+	Chopsticks = (Hand.UTENSIL.Chopsticks :: string) :: SeatGear,
 	Scissors = "Scissors" :: SeatGear,
 }) :: GearNames
 

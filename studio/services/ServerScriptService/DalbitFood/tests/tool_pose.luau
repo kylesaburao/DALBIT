@@ -12,6 +12,7 @@ assert(twSrc ~= nil and tpSrc ~= nil, "pass ToolWorld.luau's and ToolPose.luau's
 
 local PourRules = require("../PourRules")
 local ToolFlip = require("../ToolFlip")
+local ToolNames = require("../../../ReplicatedStorage/DalbitFood/ToolNames")
 local Stage = require("./wrap_stage")
 
 local passed, failed = 0, {}
@@ -72,6 +73,8 @@ local warnings = {}
 local ToolPose = Stage.load(tpSrc, "ToolPose", {}, { Enum = Enum }, warnings)
 local ToolWorld = Stage.load(twSrc, "ToolWorld", {
 	["./CarriedItems"] = {},
+	["./HeldTools"] = {},
+	["../../ReplicatedStorage/DalbitFood/ToolNames"] = ToolNames,
 	["./PourRules"] = PourRules,
 	["./ToolFlip"] = ToolFlip,
 	["./ToolPose"] = ToolPose,
