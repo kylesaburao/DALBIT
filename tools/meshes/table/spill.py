@@ -1,0 +1,142 @@
+"""The spill (FoodDrinks.spill, recipe Spill): a thin puddle where a pour went past full, with a few drops flung beyond
+it, one stage. See-through and reflective: the mesh names the Spill finish, so the runtime gives it that finish's
+Transparency, and its roughness is one low value.
+
+The parts version stacks its Puddle discs one above another (COPLANAR_SET apart) only so they never z-fight; here the
+puddle is one flat height field on the table: the outline is the smooth union of the dump's Puddle discs (centre and
+radius each), its edge a rounded meniscus Spill.T high, and each Drop a small domed bead at its disc. So the mesh box
+is the parts box in plan and the puddle's real thickness in height (fit.txt shows the stack's height as the difference).
+"""
+import math
+
+import bmesh
+import bpy
+import mathutils
+from mathutils import noise
+
+from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
+from items import _cup_kit as cup
+from items._cup_kit import shade
+from table import _shade as sh
+
+NAME = "TablePuddle"
+SPILL = "Food.Models.Finish.Spill"
+CELL = 0.006  # studs, the height field's grid
+UNION_SMOOTH = 0.02  # studs, the smooth-union blend between the puddle's discs (a joined outline, no cusps)
+WOBBLE = (0.018, 14.0)  # the outline's wander: studs, cycles per stud (a liquid's edge is never a clean arc)
+MENISCUS = 2.5  # the meniscus's width over the puddle's thickness: how far in from the edge it reaches full height
+DROP_RISE = 0.55  # a drop's dome height over its radius, before the puddle's thickness caps it
+DROP_CAP = 1.6  # a drop's height cap over the puddle's thickness
+DROP_RINGS = 6
+DROP_SEGMENTS = 20
+GLOSS = 0.04  # a liquid film's roughness
+RIPPLE_FREQ = 30.0
+RIPPLE_DEPTH = 0.0003  # studs, the film's faint ripple
+TINT_FREQ = 12.0
+TINT_SPREAD = 0.06  # the colour's value swing either side of the finish (darker where the film is deeper)
+
+
+def discs(ctx, name):
+    """(x, y, r) in Blender plan axes (Roblox x, -z) of every piece called name."""
+    return [(p["cf"]["pos"][0], -p["cf"]["pos"][2], p["size"][1] / 2) for p in ctx.find(name)]
+
+
+def _smin(a, b, k):
+    h = max(k - abs(a - b), 0.0) / k
+    return min(a, b) - h * h * k / 4
+
+
+def sdf(blobs, x, y):
+    d = None
+    for bx, by, r in blobs:
+        e = math.hypot(x - bx, y - by) - r
+        d = e if d is None else _smin(d, e, UNION_SMOOTH)
+    return d + WOBBLE[0] * noise.noise(mathutils.Vector((x * WOBBLE[1], y * WOBBLE[1], 0.5)))
+
+
+def _height(t, d):
+    """The puddle's height at signed distance d (negative inside): a rounded meniscus rising to t."""
+    w = t * MENISCUS
+    s = min(max(-d / w, 0.0), 1.0)
+    return t * math.sqrt(1 - (1 - s) ** 2)
+
+
+def puddle(name, blobs, t):
+    xs = [b[0] - b[2] for b in blobs] + [b[0] + b[2] for b in blobs]
+    ys = [b[1] - b[2] for b in blobs] + [b[1] + b[2] for b in blobs]
+    x0, x1, y0, y1 = min(xs) - CELL, max(xs) + CELL, min(ys) - CELL, max(ys) + CELL
+    nx, ny = int((x1 - x0) / CELL) + 1, int((y1 - y0) / CELL) + 1
+    bm = bmesh.new()
+    grid, dist = {}, {}
+    for i in range(nx + 1):
+        for j in range(ny + 1):
+            dist[i, j] = sdf(blobs, x0 + i * CELL, y0 + j * CELL)
+    for i in range(nx):
+        for j in range(ny):
+            corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            if all(dist[c] > 0 for c in corners):
+                continue
+            for c in corners:
+                if c not in grid:
+                    x, y, d = x0 + c[0] * CELL, y0 + c[1] * CELL, dist[c]
+                    if d > 0:  # pull an outside corner onto the outline along the field's slope
+                        e = CELL * 0.25
+                        gx = (sdf(blobs, x + e, y) - sdf(blobs, x - e, y)) / (2 * e)
+                        gy = (sdf(blobs, x, y + e) - sdf(blobs, x, y - e)) / (2 * e)
+                        g = math.hypot(gx, gy) or 1.0
+                        x, y = x - gx / g * d, y - gy / g * d
+                    grid[c] = bm.verts.new((x, y, _height(t, min(d, 0.0))))
+            bm.faces.new([grid[c] for c in corners])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=CELL * 0.2)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def drop(bm, x, y, r, t):
+    """A domed bead of liquid on the table at (x, y)."""
+    h = min(r * DROP_RISE, t * DROP_CAP)
+    rings = []
+    for k in range(DROP_RINGS + 1):
+        a = math.pi / 2 * k / DROP_RINGS
+        rr, z = r * math.cos(a), h * math.sin(a)
+        if k == DROP_RINGS:
+            rings.append([bm.verts.new((x, y, h))])
+        else:
+            rings.append([bm.verts.new((x + rr * math.cos(2 * math.pi * s / DROP_SEGMENTS),
+                                        y + rr * math.sin(2 * math.pi * s / DROP_SEGMENTS), z))
+                          for s in range(DROP_SEGMENTS)])
+    for a, b in zip(rings, rings[1:]):
+        for s in range(DROP_SEGMENTS):
+            s1 = (s + 1) % DROP_SEGMENTS
+            if len(b) == 1:
+                bm.faces.new((a[s], a[s1], b[0]))
+            else:
+                bm.faces.new((a[s], a[s1], b[s1], b[s]))
+
+
+def liquid(ctx):
+    c = sh.rgb(ctx, SPILL)
+    mat = sh.new(NAME + "Film", c, GLOSS)
+    cup.mottle(mat, sh.UNIT, TINT_FREQ, TINT_SPREAD, detail=3.0)
+    cup.bump(mat, cup.noise(mat, sh.UNIT, RIPPLE_FREQ, detail=2.0), 1.0, RIPPLE_DEPTH, sh.UNIT)
+    sh.see_through(mat, ctx.finishes[SPILL])
+    return mat
+
+
+def build(ctx):
+    t = ctx.values["Models"]["Spill"]["T"]
+    obj = puddle(NAME, discs(ctx, "Puddle"), t)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    for x, y, r in discs(ctx, "Drop"):
+        drop(bm, x, y, r, t)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.materials.append(liquid(ctx))
+    shade(obj)
+    return [ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform={MAP_ROUGHNESS: GLOSS}, finish=SPILL)]
