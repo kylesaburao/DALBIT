@@ -171,6 +171,13 @@ test("one plan is kept per goal cell, so the memo cannot grow past the floor's c
 	eq(PlanMemo.size(memo), 2, "the floor above is its own cell")
 end)
 
+test("a walk without the memo opt never uses the memo (club, stadium, street walks)", function()
+	eq(PlanMemo.memoable(false, true, false), false, "no opt")
+	eq(PlanMemo.memoable(true, true, false), true, "house walk, planned")
+	eq(PlanMemo.memoable(true, false, false), false, "kept-path, direct or legacy walk")
+	eq(PlanMemo.memoable(true, true, true), false, "formation member")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

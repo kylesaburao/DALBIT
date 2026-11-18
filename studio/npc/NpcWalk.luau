@@ -19,7 +19,7 @@
 --                                    -- lift boarding, a DJ's booth sidestep), party (a NpcWalk.party handle: walk
 --                                    -- in its formation, below), quiet (true: warn no failure line; the caller
 --                                    -- tries again and warns one through reportFail once it gives up: LifeWalk.go)
---                                    -- and legacy (true: walk as before brief 24, for an A/B Play run: no manners,
+--                                    -- memo (true: read and keep PlanMemo's plans; only the house's walks, LifeWalk.go, ask), and legacy (true: walk as before brief 24, for an A/B Play run: no manners,
 --                                    -- no sight gate, no room gate on a player sidestep, a new waypoint counted as
 --                                    -- progress, no wider or narrower plan, step out or step back)
 --   NpcWalk.reportFail(npc, goal, arrived, why, fail, tries, stepOut) -- warn the failure line (WalkFail) for a walk
@@ -578,8 +578,9 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	-- whether the walk has looked for a way out of a pocket before its first plan, and whether it stepped out
 	local lookedOut, steppedOut = legacy, false
 	-- the walk's plan for PlanMemo: read for the first plan of a walk planned from where it stands (not a legacy, direct
-	-- or kept-path walk, nor a formation member's own), kept once that plan is walked to arrival (PlanMemo.settle)
-	local memoable = points == nil and not legacy and not direct and member == nil
+	-- or kept-path walk, nor a formation member's own, and only when opts.memo asks), kept once that plan is walked to arrival (PlanMemo.settle)
+	local memoable =
+		PlanMemo.memoable(opts ~= nil and opts.memo == true, points == nil and not legacy and not direct, member ~= nil)
 	local query: PlanMemo.Query = { wide = widen ~= nil, start = npc.root.Position, goal = goal, reach = reach }
 	local trial: PlanMemo.Trial = { points = {}, read = false, plans = 0 }
 	local function settle(outcome: string)
