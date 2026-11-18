@@ -27,6 +27,8 @@
 --                              -- (nil while walking), and its way back (its seat, its club dancing, or its newer walk)
 --   Visit.inClub(p), Visit.lend(p, starId), Visit.lent(p) -- the party in its ECLIPSE leg; a star's body lent to the
 --                              -- club (no wants started, no idle, the stay held) and whether any is
+--   Visit.reclaim(p, now)      -- each body lent to the club longer than Kit.Celeb.LentLimit goes back to its party
+--                              -- (Visit.back); the number
 --   Visit.takeBack(p)          -- the party leaving: each body lent to the club taken back (warned), each star's away
 --                              -- walk and its claim dropped, so none keeps its party from gathering in the lift hall
 --   Visit.handleFor(p)         -- the visit's party as the runtime sees it (CelebRuntime's handle)
@@ -35,7 +37,7 @@
 --   Visit.stepBack(p, back, stay) -- those bodies step back studs away from where they face, stand stay seconds and walk
 --                              -- to where they stood (the security's HOLD BACK): the number that stepped
 --   Visit.clubSeek(p, venue, now) -- its places in the club (LifeClub.clubRoom); too few even in the pit: moves on
--- Kit values: Kit.Celeb (Sidestep, Food, ArriveAnim, StandSteps), Kit.Npc (Tick, SpotReach, StandRoom, AgentRadius, Anim,
+-- Kit values: Kit.Celeb (Sidestep, Food, ArriveAnim, StandSteps, LentLimit), Kit.Npc (Tick, SpotReach, StandRoom, AgentRadius, Anim,
 -- Fade),
 -- Kit.Lifts (CarName, FrontStep, SpotGap, SpotRow).
 -- Mirror of studio/npc/LifeCelebParty.luau in the project folder.
@@ -640,7 +642,7 @@ function Visit.lend(p: Party, starId: any): any
 	if not m or m.lent then
 		return nil
 	end
-	m.lent = { want = m.want }
+	m.lent = { want = m.want, at = os.clock() }
 	overlay(m.npc, nil)
 	setAction(m.npc, nil)
 	return m.npc
@@ -654,6 +656,16 @@ function Visit.lent(p: Party): boolean
 		end
 	end
 	return false
+end
+
+-- a body lent to the club for longer than Kit.Celeb.LentLimit goes back to its party by the way the club's hand-back
+-- goes (Visit.back); the number taken back
+function Visit.reclaim(p: Party, now: number): number
+	local due = HouseRules.lentToReclaim(p.members, now, CELEB.LentLimit)
+	for _, m in due do
+		Visit.back(p, m.star)
+	end
+	return #due
 end
 
 -- the party leaving (LifePartyStep, on entering Leave): a body still lent to the club starts no want (LifeWalkers'
