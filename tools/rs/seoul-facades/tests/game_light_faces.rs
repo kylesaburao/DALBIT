@@ -24,6 +24,7 @@ use seoul_core::rows::names::LIGHT_KIT;
 use seoul_facades::game::GameOut;
 use seoul_facades::game::elements::ElementMap;
 use seoul_facades::game::hall::detail::HallDetailValues;
+use seoul_facades::game::light_face::FACES;
 use seoul_facades::game::hall::keys::{KeepId, LightKind};
 use seoul_facades::game::hall::table::table as hall_table;
 use seoul_facades::game::hall::{HALL, HallInputs, hall};
@@ -46,9 +47,13 @@ const ALONG: f64 = 1.0 - 1e-6;
 /// J's frame: x and z across, y up.
 const X: usize = 0;
 const Z: usize = 2;
+/// `light_face`'s names for the +v and -v faces: on GUST's turned hosts up is Front and down is Back.
+const FRONT: &str = FACES[1][0];
+const BACK: &str = FACES[1][1];
 /// The design's lights with the hall on (hall-park.md section 8): 61 junction and 28 hall Soffits, all over the
 /// court round the plate; 47 uplights; 2 cab lights; 7 landing step lights and 4 on the pond's rim.
-const SOFFITS: usize = 89;
+const SOFFITS_JUNCTION: usize = 61;
+const SOFFITS_HALL: usize = 28;
 const UPLIGHTS: usize = 47;
 const CABS: usize = 2;
 const STEPS_DOWN: usize = 7;
@@ -68,7 +73,7 @@ fn world(a: [f64; 3], face: &str) -> Vec3 {
 }
 
 /// Counts of the lights read, by kind and the way they shine.
-type Tally = BTreeMap<(String, bool), usize>;
+type Tally = BTreeMap<(String, String), usize>;
 
 /// The plan point `p` in J's frame's x and z.
 fn j_across(place: &Placement, p: Vec3) -> [f64; 2] {
@@ -114,7 +119,7 @@ fn check(out: &GameOut, place: &Placement, hall_on: bool, tally: &mut Tally) {
                 "{id}: a {kind:?} on face {:?} shines {d:?}, not {aim:?}",
                 light.face
             );
-            *tally.entry((kind.as_str().to_owned(), up)).or_default() += 1;
+            *tally.entry((kind.as_str().to_owned(), light.face.clone())).or_default() += 1;
         }
     }
 }
@@ -173,24 +178,28 @@ fn gust() -> Gust {
 fn every_kit_light_shines_its_kinds_aim() {
     let g = gust();
     let [off, on] = &g.junction;
-    let mut hall_off = Tally::new();
-    check(off, &g.place, false, &mut hall_off);
+    let k = |kind: LightKind, face: &str| (kind.as_str().to_owned(), face.to_owned());
+    let tally_of = |out: &GameOut, hall_on: bool| {
+        let mut tally = Tally::new();
+        check(out, &g.place, hall_on, &mut tally);
+        tally
+    };
     assert_eq!(
-        hall_off,
-        Tally::from([((LightKind::Soffit.as_str().to_owned(), false), SOFFITS_HALL_OFF)])
+        tally_of(off, false),
+        Tally::from([(k(LightKind::Soffit, BACK), SOFFITS_HALL_OFF)])
     );
-    let mut tally = Tally::new();
-    check(on, &g.place, true, &mut tally);
-    check(&g.hall, &g.place, true, &mut tally);
-    let k = |kind: LightKind, up: bool| (kind.as_str().to_owned(), up);
     assert_eq!(
-        tally,
+        tally_of(on, true),
+        Tally::from([(k(LightKind::Soffit, FRONT), SOFFITS_JUNCTION)])
+    );
+    assert_eq!(
+        tally_of(&g.hall, true),
         Tally::from([
-            (k(LightKind::Soffit, true), SOFFITS),
-            (k(LightKind::GardenUplight, true), UPLIGHTS),
-            (k(LightKind::LiftCar, false), CABS),
-            (k(LightKind::GardenStep, false), STEPS_DOWN),
-            (k(LightKind::GardenStep, true), STEPS_UP),
+            (k(LightKind::Soffit, FRONT), SOFFITS_HALL),
+            (k(LightKind::GardenUplight, FRONT), UPLIGHTS),
+            (k(LightKind::LiftCar, BACK), CABS),
+            (k(LightKind::GardenStep, BACK), STEPS_DOWN),
+            (k(LightKind::GardenStep, FRONT), STEPS_UP),
         ])
     );
 }

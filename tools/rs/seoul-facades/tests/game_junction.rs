@@ -272,7 +272,10 @@ fn element(group: Group, face: Face) -> ElementId {
 const TODAYS_DIGEST: &str = "092bcea0f154c31506228fcb70e715d13ac2da3f01dec07b64a5be98b195176b";
 
 /// Catches any change to today's junction while the hall is off: with the hall off, the package's output is byte for
-/// byte today's ([`TODAYS_DIGEST`]) but for its lights' faces, which `game::light_face` aims (`game_light_faces`).
+/// byte today's ([`TODAYS_DIGEST`]). Each light's face is blanked before the digest: `game::light_face` now aims
+/// every kit light's face from its host's lowered frame, so faces legitimately differ from b6's, and the digest stays
+/// anchored there to keep proving the hall is switch-gated (nothing else moves with the hall off). `game_light_faces`
+/// pins the faces.
 #[test]
 fn with_the_hall_off_the_output_is_todays() {
     let mut out = glazed().clone();
