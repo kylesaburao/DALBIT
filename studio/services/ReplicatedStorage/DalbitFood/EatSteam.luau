@@ -5,7 +5,7 @@
 --
 --   EatSteam.new(cfg, session) -> Steams   cfg is Kit.Food.Eat.Hot.Steam; session a Scope that ends every steam
 --   steams:show(subject, anchor?)   steam on `subject` as `anchor` says (nil: none). The same parent and heat end as
---                                   already steaming leaves it be
+--                                   already steaming keeps its emitter and moves it to the anchor's point
 --   Anchor: parent (the Instance the emitter's Attachment sits under: a part, or Terrain for a point in the world), at
 --   (the world point the steam rises from) and untilAt (server time, workspace:GetServerTimeNow, its heat ends).
 -- Types: Anchor, Steams.
@@ -37,6 +37,8 @@ function EatSteam.show(self: Steams, subject: Instance, anchor: Anchor?)
 	local record = self.records[subject]
 	if record ~= nil then
 		if anchor ~= nil and record.anchor.parent == anchor.parent and record.anchor.untilAt == anchor.untilAt then
+			record.steam:moveTo(anchor.at)
+			record.anchor = anchor
 			return
 		end
 		record.steam:destroy()

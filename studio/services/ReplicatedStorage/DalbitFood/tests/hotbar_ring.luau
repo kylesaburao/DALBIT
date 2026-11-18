@@ -176,6 +176,7 @@ end)
 -- ---------------------------------------------------------------- a bite's moment (brief 74 item 15)
 local M = HotbarRing.MOMENT
 
+-- catches: a flash that leaves the eaten segments dark, or does not return to the plain ring at level 0
 test("a flash lifts every segment, the eaten ones too, level of the way to lit; level 0 is the plain ring", function()
 	local plain = strengths(HotbarRing.ring(V, food(4, 2), true))
 	eq(strengths(HotbarRing.ring(V, food(4, 2), true, { kind = M.Flash, level = 0 })), plain, "level 0")
@@ -189,6 +190,7 @@ test("a flash lifts every segment, the eaten ones too, level of the way to lit; 
 	near(half.segments[4].transparency, LIT, "a lit one stays lit")
 end)
 
+-- catches: a pulse that dims the eaten segments, or does not reach the resting strength
 test("a pulse dips the remaining segments toward rest and leaves the eaten ones", function()
 	local r = HotbarRing.ring(V, food(4, 2), true, { kind = M.Pulse, level = 1 })
 	eq(strengths(r), row(EATEN, EATEN, REST, REST), "level 1 reaches rest")
@@ -197,6 +199,7 @@ test("a pulse dips the remaining segments toward rest and leaves the eaten ones"
 	near(soft.segments[1].transparency, EATEN, "eaten untouched")
 end)
 
+-- catches: a moment drawn on gear, or a level outside 0..1 overshooting a strength
 test("gear ignores a moment; a level out of range is clamped", function()
 	local gear = { bites = 0, left = 0, vessel = false, gear = true, dance = false, work = false }
 	eq(HotbarRing.ring(V, gear, true, { kind = M.Flash, level = 1 }).segments[1].transparency, LIT)

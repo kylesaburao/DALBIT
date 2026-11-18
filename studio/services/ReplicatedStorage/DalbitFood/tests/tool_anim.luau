@@ -95,6 +95,7 @@ test("the toast cue: a player raises with ToastRaise for the house toast, a visi
 	eq(ToolAnim.animKey(U.Toast, true, ANIMS), "ToastRaiseL", "LEFT-HANDED")
 end)
 
+-- catches: a LEFT-HANDED player's blow playing the right arm, or a key Kit does not list erroring
 test("a clip played by key takes its LEFT-HANDED key, else the key as given", function()
 	local clips = { Blow = { Key = "BlowCool", Left = "BlowCoolL" }, Nod = { Key = "Nod", Left = "Nod" } }
 	eq(ToolAnim.clipKey("BlowCool", false, clips), "BlowCool", "right-handed")

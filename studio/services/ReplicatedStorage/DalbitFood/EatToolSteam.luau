@@ -19,14 +19,14 @@ type KitT = typeof(require("../DalbitShared/Kit")) -- a type only, never run
 
 local EatToolSteam = {}
 
-local TOOL, MODEL = "Tool", "Model"
+local TOOL, MODEL, BASE_PART = "Tool", "Model", "BasePart"
 
 -- the part the copy's steam hangs on: its PrimaryPart, else its first part
 local function partOf(copy: Model): BasePart?
 	if copy.PrimaryPart ~= nil then
 		return copy.PrimaryPart
 	end
-	return copy:FindFirstChildWhichIsA("BasePart", true)
+	return copy:FindFirstChildWhichIsA(BASE_PART, true) :: BasePart?
 end
 
 local function watchTool(kit: KitT, steams: EatSteam.Steams, tool: Tool, scope: Scope.Scope)
@@ -49,7 +49,8 @@ local function watchTool(kit: KitT, steams: EatSteam.Steams, tool: Tool, scope: 
 		steams:show(tool, anchor)
 	end
 	scope:add(tool:GetAttributeChangedSignal(hotName):Connect(refresh))
-	scope:add(tool.ChildAdded:Connect(refresh))
+	-- the copy and its parts may arrive in any order on another client: each arrival asks again
+	scope:add(tool.DescendantAdded:Connect(refresh))
 	scope:add(tool.ChildRemoved:Connect(refresh))
 	scope:add(function()
 		steams:show(tool, nil)
@@ -58,22 +59,32 @@ local function watchTool(kit: KitT, steams: EatSteam.Steams, tool: Tool, scope: 
 end
 
 local function watchCharacter(kit: KitT, steams: EatSteam.Steams, character: Model, scope: Scope.Scope)
-	local tools = Scope.new() -- one per Tool in hand, ended when it leaves
+	local owned: { [Instance]: () -> () } = {} -- one per Tool in hand, dropped when it leaves
 	scope:add(function()
-		tools:clean()
+		for _, clean in owned do
+			clean()
+		end
+		table.clear(owned)
 	end)
+	local function release(tool: Instance)
+		local clean = owned[tool]
+		if clean ~= nil then
+			owned[tool] = nil
+			clean()
+		end
+	end
 	local function adopt(child: Instance)
-		if not child:IsA(TOOL) then
+		if not child:IsA(TOOL) or owned[child] ~= nil then
 			return
 		end
 		local mine = Scope.new()
-		tools:add(function()
+		owned[child] = function()
 			mine:clean()
-		end)
+		end
 		watchTool(kit, steams, child :: Tool, mine)
 		mine:add(child.AncestryChanged:Connect(function()
 			if child.Parent ~= character then
-				mine:clean()
+				release(child)
 			end
 		end))
 	end

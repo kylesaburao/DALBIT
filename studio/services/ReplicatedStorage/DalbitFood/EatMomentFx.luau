@@ -26,14 +26,14 @@ export type Fx = { play: (self: Fx, character: Model, moment: EatFxRules.Moment,
 
 local EatMomentFx = {}
 
-local PART = table.freeze({ Head = "Head", Root = "HumanoidRootPart" })
+local PART = table.freeze({ Head = "Head", Root = "HumanoidRootPart", Class = "BasePart" })
 local ASSET = "rbxassetid://"
 -- the React.Sounds key a NEW WRAP plays (Kit.Food.Eat.React.Sounds), named like its moment
 local NEW_WRAP_SOUND = EatDepthNames.MOMENT.NewWrap
 
 local function partOf(character: Model, name: string): BasePart?
 	local part = character:FindFirstChild(name)
-	return if part ~= nil and part:IsA("BasePart") then part :: BasePart else nil
+	return if part ~= nil and part:IsA(PART.Class) then part :: BasePart else nil
 end
 
 -- studs from this client's character to `part`; 0 when this client has no character yet (nothing is hidden)

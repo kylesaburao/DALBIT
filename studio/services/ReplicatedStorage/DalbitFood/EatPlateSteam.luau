@@ -50,22 +50,32 @@ end
 
 function EatPlateSteam.watch(kit: KitT, steams: EatSteam.Steams, session: Scope.Scope)
 	local E = kit.Food.Eat
-	local entries = Scope.new() -- one per entry, ended when it goes
+	local owned: { [Instance]: () -> () } = {} -- one per entry, dropped when it goes
 	session:add(function()
-		entries:clean()
+		for _, clean in owned do
+			clean()
+		end
+		table.clear(owned)
 	end)
+	local function release(entry: Instance)
+		local clean = owned[entry]
+		if clean ~= nil then
+			owned[entry] = nil
+			clean()
+		end
+	end
 	local function adopt(entry: Instance)
-		if not entry:IsA(CONFIGURATION) then
+		if not entry:IsA(CONFIGURATION) or owned[entry] ~= nil then
 			return
 		end
 		local mine = Scope.new()
-		entries:add(function()
+		owned[entry] = function()
 			mine:clean()
-		end)
+		end
 		watchEntry(kit, steams, entry, mine)
 		mine:add(entry.AncestryChanged:Connect(function()
 			if not entry:IsDescendantOf(workspace) then
-				mine:clean()
+				release(entry)
 			end
 		end))
 	end
