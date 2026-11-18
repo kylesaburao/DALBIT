@@ -19,9 +19,10 @@
 -- release is the hand's PourEnd). An empty glass's sip and a mismatched pour tick (Kit.Food.Hand.Sounds.Spot); a full
 -- spot, or one that can't take the tool, plays nothing and sends nothing (Full, answers 138, 140, 143, 152); a click on
 -- nothing with the water bottle is the hand's own.
---   A hot piece out (brief 74): a press ToolIntent makes a Hold waits on its release (HandHold, tools.beginHold): released
--- before Kit.Food.Eat.Hot.HoldSeconds it is a Use (a bite, its gesture and sound as any), held that long it is a Blow,
--- sent at once. HandClient calls tools.release(input) on every InputEnded.
+--   A hot piece out (brief 74; the Tool's ToolAttr.HotUntil past the server time makes ToolIntent.Tool.hot): where a press
+-- would be a bite, ToolIntent makes it a Hold, which sends nothing and waits on its release (HandHold): released before
+-- Kit.Food.Eat.Hot.HoldSeconds it is a Use (a bite, its gesture and sound as any), held that long it is a Blow, sent at
+-- once. HandClient calls tools.release(input) on every InputEnded.
 --   Remotes.ToolsResult (seq, ok, reason): a refused Use stops its gesture (the server corrects, 84), a put back that
 -- landed clinks or taps (33), Spot ticks. A food or drink Tool that comes into your hand for the first time this session
 -- clinks or taps (a pick-up, 33); a switch plays nothing.
@@ -44,7 +45,6 @@
 --       ghost's model; with none, heldKind and heldModel back unchanged
 --   tools.press(sense?, diner?, input) -> handled, HandIntent.Intent?   sense nil: a press with no cursor (a key)
 --   tools.pausedUntil() -> number?                    the server time the use's gesture ends
---   tools.beginHold(input, kind)                      a Hold press starts waiting on its release (kind: the tool's)
 --   tools.release(input)                              an InputEnded: ends the hold that input began, if any
 --   tools.dinerOf(part) -> Model?                     the character a part under the cursor belongs to (its own parts,
 --       or a Tool's or held model's in its hand), nil for none
@@ -108,7 +108,6 @@ export type Tools = {
 	hover: (sense: Sense, heldKind: string?, heldModel: Instance?) -> (string?, Instance?),
 	press: (sense: Sense?, diner: Model?, input: ToolIntent.Input) -> (boolean, HandIntent.Intent?),
 	pausedUntil: () -> number?,
-	beginHold: (input: ToolIntent.Input, kind: string) -> (),
 	release: (input: InputObject) -> (),
 	dinerOf: (part: Instance?) -> Model?,
 	pourGlow: (character: Model, part: Instance?) -> Instance?,
@@ -122,7 +121,8 @@ local TOP = "Top"
 local I, N, W = ToolIntent.INPUT, ToolIntent.INTENT, ToolIntent.WHY
 local ACT = ToolNames.ACT
 -- the intents that go out on Remotes.Tools onto a spot of the table
-local ONTO = table.freeze({ [N.PutBack] = true, [N.Grill] = true, [N.Scrap] = true } :: { [string]: boolean })
+local ONTO =
+	table.freeze({ [N.PutBack] = true, [N.Grill] = true, [N.Scrap] = true, [N.Dip] = true } :: { [string]: boolean })
 
 -- the equipped food or drink Tool of a character, or nil
 local function toolOf(character: Model, kindAttr: string): Tool?
@@ -179,7 +179,12 @@ function HandTools.new(deps: Deps): Tools
 			fill = t:GetAttribute(A.Fill),
 			id = t:GetAttribute(A.Id),
 		}
-		return ToolHit.tool(attrs, Kit.Food.Pour.SomaekFrom), t
+		local rec = ToolHit.tool(attrs, Kit.Food.Pour.SomaekFrom)
+		if rec ~= nil then
+			local hotUntil = t:GetAttribute(A.HotUntil)
+			rec.hot = type(hotUntil) == "number" and hotUntil > workspace:GetServerTimeNow()
+		end
+		return rec, t
 	end
 
 	function tools.holdsTool(character: Model): boolean
@@ -411,7 +416,7 @@ function HandTools.new(deps: Deps): Tools
 
 	-- a press ToolIntent made a hold of (a hot piece out) starts waiting on its release; the blow goes out when the hold
 	-- length has passed
-	function tools.beginHold(input: ToolIntent.Input, kind: string)
+	local function beginHold(input: ToolIntent.Input, kind: string)
 		hold:begin(input, kind, os.clock())
 		task.delay(E.Hot.HoldSeconds, function()
 			holdResult(hold:step(os.clock()))
@@ -439,7 +444,7 @@ function HandTools.new(deps: Deps): Tools
 			use(character, tool, rec.kind)
 		elseif name == N.Drop then
 			sendTool(ACT.Drop, rec.kind)
-		elseif (ONTO[name] == true or name == ACT.Dip) and s ~= nil then
+		elseif ONTO[name] == true and s ~= nil then
 			onto(s, intent, rec.kind)
 		elseif (name == N.Fold or name == N.Mix) and intent.key ~= nil and intent.id ~= nil then
 			sendTool(name, rec.kind, intent.key, intent.id)
@@ -464,6 +469,9 @@ function HandTools.new(deps: Deps): Tools
 			return true, handIntent(Hand.ACT.PourBegin, intent.key, intent.id, true)
 		elseif name == N.Pick then
 			return true, handIntent(Hand.ACT.Pick, intent.key, intent.id, false)
+		elseif name == N.Hold then
+			beginHold(input, if rec ~= nil then rec.kind else "")
+			return true, nil
 		elseif name == N.None then
 			if intent.why == W.Mismatch or intent.why == W.Empty then
 				deps.play(H.Sounds.Spot)
