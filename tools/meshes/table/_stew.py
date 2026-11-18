@@ -126,7 +126,14 @@ TIDE_BAND = 0.006  # studs, a tide ring's height
 RESIDUE = (14.0, 0.45)  # dried residue patches: cells per stud, noise threshold
 SCRAPE = (22.0, 0.55)  # spoon-scrape arcs in the residue: rings per stud, threshold
 FILM_ROUGH = (0.15, 0.7)  # wet, dried
-FILM_STRENGTH = 0.6  # how far a streak or ring covers the glaze
+FILM_STRENGTH = 0.6  # how far a streak or ring covers the glaze (a look's "film" may set its own, with its band)
+# Bits stuck to the wall as the broth fell past them (a look's "wall_bits"): the j-th sticks at the level of stage
+# n - 1 - WALL_BIT_EVERY * j, WALL_BIT_ABOVE over it, and stays there to s1; they stand round the pot so every side
+# view sees one on the far wall.
+WALL_BIT_EVERY = 2
+WALL_BIT_ABOVE = 0.008  # studs
+SHEET_TILT = 2.0  # a floating sheet (kimchi, pork) leans this many times a solid's tilt: its edges and curl show
+SHEETS = ("kimchi", "pork")
 
 # ---- the steamed egg
 EGG_FILL = 0.5  # the risen egg meets the wall this share of the way from the parts' stew level up to the rim
@@ -328,6 +335,11 @@ def make_pot(ctx, d):
 
 # ------------------------------------------------------------------------------------------- shared surfaces
 
+def curve_of(look):
+    """A broth look's level curve: (its "level_low" or LEVEL_LOW, LEVEL_POW)."""
+    return look.get("level_low", LEVEL_LOW), LEVEL_POW
+
+
 def level_at(d, n, k, curve=(LEVEL_LOW, LEVEL_POW)):
     """The broth's (or with EGG_LEVEL the egg's rim) height with k of n spoonfuls left: curve is (low, power)."""
     low, power = curve
@@ -464,14 +476,16 @@ def broth_material(ctx, look, colour):
     return mat
 
 
-def film_material(ctx, name, colour, d, dried, n):
+def film_material(ctx, look, name, colour, d, dried, n):
     """The wall film (dried, the scraped pot's residue): the glaze streaked with broth, a tide ring at the full level,
-    and when dried fainter rings at each level the broth stood at and spoon scrapes through the residue."""
+    and when dried fainter rings at each level the broth stood at and spoon scrapes through the residue. A look's
+    "film" (strength, band) sets how much of the glaze its film covers."""
+    strength, band = look.get("film", (FILM_STRENGTH, STREAK_BAND))
     glaze = sh.rgb(ctx, POT_FINISH)
     mat = sh.new(name, glaze, FILM_ROUGH[1] if dried else FILM_ROUGH[0])
     streak = cup.noise(mat, sh.UNIT, STREAK[0], detail=3.0, stretch=(1.0, 1.0, STREAK[1]))
-    cover = cup.remap(mat, streak, *STREAK_BAND, 0.0, 1.0, smooth=True)
-    tides = [d["full"]] + ([level_at(d, n, k) for k in range(1, n)] if dried else [])
+    cover = cup.remap(mat, streak, *band, 0.0, 1.0, smooth=True)
+    tides = [d["full"]] + ([level_at(d, n, k, curve_of(look)) for k in range(1, n)] if dried else [])
     for i, z in enumerate(tides):
         band = cup.math_op(mat, "MULTIPLY", cup.height(mat, sh.UNIT, z - TIDE_BAND, z),
                            cup.height(mat, sh.UNIT, z + TIDE_BAND, z))
@@ -486,7 +500,7 @@ def film_material(ctx, name, colour, d, dried, n):
         patch = cup.math_op(mat, "MULTIPLY", patch, scrape)
         cover = cup.math_op(mat, "MAXIMUM", cover, patch)
     dry = sh.tone(colour, 0.55 if dried else 0.8)
-    sh.base(mat, sh.mix(mat, cup.math_op(mat, "MULTIPLY", cover, FILM_STRENGTH), cup._base(mat), dry))
+    sh.base(mat, sh.mix(mat, cup.math_op(mat, "MULTIPLY", cover, strength), cup._base(mat), dry))
     cup.bump(mat, cover, 1.0, 0.0006 if dried else 0.0002, sh.UNIT)
     return mat
 
@@ -495,7 +509,7 @@ def broth_stage(ctx, look, d, inner, n, k, mats, layout, lk):
     """The broth with k spoonfuls left: its surface, still bubbles, the solids still in it, and the wet wall above."""
     pot = ctx.values["Models"]["Pot"]
     bub = ctx.values["Models"]["Bubble"]
-    z = level_at(d, n, k)
+    z = level_at(d, n, k, curve_of(look))
     r_lvl = kit.radius_at(inner, z)
     off = mathutils.Vector((k * 1.7, 0.4, 0.0))
 
@@ -531,12 +545,37 @@ def broth_stage(ctx, look, d, inner, n, k, mats, layout, lk):
         rnd_i = random.Random("%s/%d" % (ctx.id, i))
         for o in _solids.make(kind, lk, pot, rnd_i, "%sSolid%d" % (ctx.mesh_name(k), i)):
             parts.append(o)
-            _place(o, a, f * r_lvl * SOLID_REACH, z, yaw, tilt, inner)
+            _place(o, a, f * r_lvl * SOLID_REACH, z, yaw, tilt * (SHEET_TILT if kind in SHEETS else 1.0), inner)
+    parts += wall_bits(ctx, look, d, inner, n, k, lk)
     if k < n:
         film = wall_film(ctx.mesh_name("Film", k), inner, z - FILM_GAP * 4, d["full"] + FILM_ABOVE)
         film.data.materials.append(mats["film"])
         parts.append(film)
     return parts
+
+
+def wall_bits(ctx, look, d, inner, n, k, lk):
+    """The look's wall_bits still stuck to the wall with k spoonfuls left (see WALL_BIT_EVERY): each a sheet stood up
+    against the inside, its curl following the wall."""
+    pot = ctx.values["Models"]["Pot"]
+    bits = look.get("wall_bits", [])
+    out = []
+    for j, kind in enumerate(bits):
+        since = n - 1 - WALL_BIT_EVERY * j
+        if not 1 <= k <= since:
+            continue
+        a = 2 * math.pi * (j + 0.5) / len(bits)
+        z = level_at(d, n, since, curve_of(look)) + WALL_BIT_ABOVE
+        o = _solids.make(kind, lk, pot, random.Random("%s/wall%d" % (ctx.id, j)), ctx.mesh_name("WallBit", k, j))[0]
+        geometry.apply_modifiers(o)
+        # stand the sheet up (its curl toward -y), then turn its curl to face the axis at angle a
+        stand = mathutils.Matrix.Rotation(math.pi / 2, 4, "X")
+        o.data.transform(mathutils.Matrix.Rotation(a - math.pi / 2, 4, "Z") @ stand)
+        out_reach = max(v.co.x * math.cos(a) + v.co.y * math.sin(a) for v in o.data.vertices)
+        rr = kit.radius_at(inner, z) - FILM_GAP * 2 - out_reach
+        o.location = (rr * math.cos(a), rr * math.sin(a), z)
+        out.append(o)
+    return out
 
 
 def _place(o, a, rr, level, yaw, tilt, inner):
@@ -771,8 +810,8 @@ def build(ctx, look):
     if look["kind"] == "broth":
         mats["broth"] = broth_material(ctx, look, colour)
         mats["bubble"] = sh.new("Bubble", sh.tone(colour, BUBBLE_LIGHT), OIL_ROUGH)
-        mats["film"] = film_material(ctx, "WetFilm", colour, d, False, n)
-        mats["residue"] = film_material(ctx, "Residue", colour, d, True, n)
+        mats["film"] = film_material(ctx, look, "WetFilm", colour, d, False, n)
+        mats["residue"] = film_material(ctx, look, "Residue", colour, d, True, n)
         lay = layout(ctx, look)
     else:
         mats["egg"] = egg_material(ctx, look, colour, d)

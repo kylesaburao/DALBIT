@@ -1,7 +1,7 @@
 """The spill (FoodDrinks.spill, recipe Spill): a thin puddle where a pour went past full, with a few drops flung beyond
-it, one stage. See-through and reflective: the mesh names the Spill finish, so the runtime gives it that finish's
-Transparency, and its roughness is one low value. Its colour map is the finish's clear colour at the thin edge, warming
-toward amber where the film is deepest, with a bright meniscus rim.
+it, one stage, every face looking up (face_up). See-through and reflective: the mesh names the Spill finish, so the
+runtime gives it that finish's Transparency, and its roughness is one low value. Its colour map is the finish's clear
+colour at the thin edge, warming toward amber where the film is deepest, with a bright meniscus rim.
 
 The parts version stacks its Puddle discs one above another (COPLANAR_SET apart) only so they never z-fight; here the
 puddle is one flat height field on the table: the outline is the smooth union of the dump's Puddle discs (centre and
@@ -97,13 +97,22 @@ def puddle(name, blobs, t, cell=CELL, meniscus=MENISCUS):
                     grid[c] = bm.verts.new((x, y, _height(t, min(d, 0.0), meniscus)))
             bm.faces.new([grid[c] for c in corners])
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=cell * 0.2)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    face_up(bm)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
     return obj
+
+
+def face_up(bm):
+    """Turns every face of a film lying on a surface to look up. A film is a height field, so up is its front: an
+    open sheet's normals recalculated by Blender may all face down, and a MeshPart draws front faces only (a downward
+    film renders as a dark slab or not at all)."""
+    bm.normal_update()
+    bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.z < 0])
+    bm.normal_update()
 
 
 def drop(bm, x, y, r, t):
@@ -152,6 +161,7 @@ def build(ctx):
     bm.from_mesh(obj.data)
     for x, y, r in discs(ctx, "Drop"):
         drop(bm, x, y, r, t)
+    face_up(bm)
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.materials.append(liquid(ctx, t))

@@ -15,7 +15,12 @@ LOOK = {
     # plated, the pile is a heap of kimchi leaves (table/_stew_plated.py), bundles of the solids on it
     "plate_heap": "kimchi_leaf",
     "leftovers": ["kimchi", "pork", "scallion"],
-    "stain": 0.3,
+    "stain": 0.4,
+    # a red broth on dark clay: its level stops higher (the side views see it to s1), its film coats the wall more
+    # fully, and kimchi and pork stick to the wall as it falls
+    "level_low": 0.68,
+    "film": (0.85, (0.35, 0.6)),
+    "wall_bits": ["kimchi", "pork", "kimchi"],
 }
 
 
