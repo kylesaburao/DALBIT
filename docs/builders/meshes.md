@@ -1,5 +1,41 @@
 # meshes: the table items' mesh pipeline and runtime switch (brief 72)
 
+## Pause record (2026-11-18 00:20, director session d2, closeout)
+- Stopped at a safe point: every render lane and in-flight Blender call killed (ps shows no Blender or tablemeshes);
+  the m1, m5 and m7 runs were cut mid-family, so their out folders are partial: rerun those families whole. No
+  modeller running; every family branch is clean and pushed (heads below). One Sonnet judge (m8 round 1) was still
+  reading when stopped; its result is not recorded: rejudge m8.
+- Branch heads: meshes-72 1e397f997 (m2, m3, m4, m5, m6 merged; render.py per-view exposure 986c19cef; tint strip
+  both-sides row a9047c453; atlas opaque normal/roughness bakes b40cba774); m1 dbde932f5, m2 b1f8d66e8, m3 6ce275b0c,
+  m4 2becb7c2c, m5 e658b60b1, m6 92107bd95, m7 6e3abe42d, m8 64d4790eb, m9 ab1a77121.
+- Brief 72 suites (foodmeshrules, foodmodels, mesh_cache, mesh_rules, meshes) PASS on meshes-72 0d5c9f8d3; rerun on
+  1e397f997 (m4 merged since).
+- Per family (judge round reached, state):
+  - m2 plate and rice dishes: DONE. plate, steamed rice, default, midnight naengmyeon PASS; japchae accepted by the
+    user after r6 (daefde1b9 render); kimchi fried rice accepted after r6 (minor only).
+  - m3 desserts and pancakes: DONE. corn dogs, sesame, chocolate, tea set, bingsu PASS; pajeon and hotteok accepted by
+    the user after r6.
+  - m4 stews: DONE. doenjang, gyeran and kimchi stews, plated doenjang and gyeran, scrap dish, doenjang and gyeran
+    bites PASS; plated kimchi, spill, kimchi bite accepted after r6 (minor only).
+  - m6 place setting: DONE, all 10 PASS (basket at r5).
+  - m9 tongs-as-chopsticks (brief 74 item 36): copper, titanium, gilt, jade PASS at r2; moonstone (triangle trim)
+    rendered at r3 in scratch/meshes-72-m9/out, not yet judged.
+  - m1 meat, pieces, plates, banchan: r2 judged (cube PASS); r3 code at dbde932f5 (walls, marbling, cut ends, pork
+    trace, banchan looks; includes the tint both-sides row) rendered only 2 of 20 items before the stop: rerun all 20.
+  - m5 glasses and bottles: soju glass, both bottles, both bottle props PASS at r2; r3 code at e658b60b1 (lace, pint
+    colour, water band; needs the atlas fix) cut after soju_glass: rerun all 9 into out_r3.
+  - m7 lettuce, mushroom, bites: lettuce leaf and wrap, mushroom plate and slice PASS at r2; bites judged r1 (cube,
+    default, pajeon, leaf, naengmyeon, tea set, corn dogs PASS); r2 code at 6e3abe42d (per-part bite cut, seating, fit,
+    m4's new kimchi bite) cut at its first item: rerun the 20 bites.
+  - m8 drink vessels (item 18): rendered r1 (all 14, before the atlas fix, so glass normals baked flat), not judged:
+    rerender after merging meshes-72 b40cba774, then judge.
+- Accepted renders are preserved in /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/scratch/accepted/<item>.
+- Before the upload folder: one final full re-export of every item from meshes-72 after all families merge (the atlas
+  fix changes every alpha material's maps, including passed and accepted items; accepted items must re-export
+  unchanged in look), then the review sheet (brief 72 item 3) and the uploads list.
+- Open for the user (through d2): none. Next-pass items: Props.ssam; food's four optional chopsticks spec notes;
+  FoodTone darkening the sear past done (food); runtime phase 2 as before.
+
 ## Resume record (2026-11-17, director session d2; builder meshes restarted)
 - Durable home (outside git, outside /tmp): `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/`.
   - Worktrees `wt/<name>`: wt (meshes-72), m1..m8, dump (detached at origin/food-72v + meshes-72's dump script, for the
