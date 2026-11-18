@@ -36,6 +36,12 @@
 -- Reduce motion: while the local player's reduce motion setting is on (the player attribute that
 -- ReplicatedStorage.ClubLife's ReduceMotion names; Kit.Settings), nothing flashes; read each frame, so it follows the
 -- setting at once (each part's header says what it does instead).
+-- Out of sight: the frames run while the camera is within Kit.ClientGate.ClubRig.Margin studs of the rig's bounding
+-- box and stop once it is Hysteresis beyond that (ProximityGate; the check runs every Interval seconds, and the box is
+-- taken once at the start). Stopped, each handler returns at once, the rig keeps its last look, the club signal's Swell
+-- and Beat are 0 and Burst false (ClubRigLevels.rest), and the rig's BuildNames.Rig.Dormant attribute is true. Running
+-- again, ClubRigLevels.resume re-anchors the clock and the drop averages as joining mid-set does, so the time away is
+-- no drop. No camera yet counts as near; a rig that is not a Model has no box, runs everywhere and says so once.
 -- Nothing it sets replicates. Values are attributes the build wrote on this script (Kit.Detail, Kit.Light, the colours,
 -- and the pit's box on the Building's frame). Template (RunContext Client, disabled): Build clones it into the Eclipse
 -- zone's Rig model. Mirror of studio/build/Build/ClubRig.client.luau in the project folder.
@@ -48,16 +54,23 @@ local Players = game:GetService("Players")
 type ClubNames = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
 type ClubRigNames = typeof(require(ReplicatedStorage.DalbitClub.ClubRigNames))
 type BuildNames = typeof(require(ReplicatedStorage.DalbitShared.BuildNames))
+type Kit = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+type ProximityGate = typeof(require(ReplicatedStorage.DalbitShared.ProximityGate))
 local ClubNames: ClubNames, ClubRigNames: ClubRigNames, BuildNames: BuildNames
+local Kit: Kit, ProximityGate: ProximityGate
 do
 	-- the names this script needs before it has the names: the club's module folder (ClubNames.Inst.DalbitClub) and
-	-- its names modules, and the clients' shared folder (PlaceNames.Shared) and the build's names module in it
+	-- its names modules, and the clients' shared folder (PlaceNames.Shared) with the build's names, Kit and the
+	-- proximity gate in it
 	local CLUB, CLUB_NAMES, RIG_NAMES = "DalbitClub", "ClubNames", "ClubRigNames"
-	local SHARED, BUILD_NAMES = "DalbitShared", "BuildNames"
+	local SHARED, BUILD_NAMES, KIT, GATE = "DalbitShared", "BuildNames", "Kit", "ProximityGate"
 	local club = ReplicatedStorage:WaitForChild(CLUB)
+	local shared = ReplicatedStorage:WaitForChild(SHARED)
 	ClubNames = require(club:WaitForChild(CLUB_NAMES)) :: ClubNames
 	ClubRigNames = require(club:WaitForChild(RIG_NAMES)) :: ClubRigNames
-	BuildNames = require(ReplicatedStorage:WaitForChild(SHARED):WaitForChild(BUILD_NAMES)) :: BuildNames
+	BuildNames = require(shared:WaitForChild(BUILD_NAMES)) :: BuildNames
+	Kit = require(shared:WaitForChild(KIT)) :: Kit
+	ProximityGate = require(shared:WaitForChild(GATE)) :: ProximityGate
 end
 
 -- the parts (P5: each typed from its fixed place, found by ClubRigNames.Module)
@@ -154,10 +167,47 @@ local function frame(dt: number)
 	Levels.signal(s)
 end
 
+-- the rig's box, taken once (the rig streams in whole): the camera's distance to it gates the frames
+local boxFrame: CFrame?, boxHalf: Vector3?
+if rig:IsA("Model") then
+	local at, size = rig:GetBoundingBox()
+	boxFrame, boxHalf = at, size / 2
+else
+	warn("ClubRig: the rig is not a Model, so it has no box; the frames run wherever the camera is")
+end
+
+-- the camera's distance to the rig's box, or nil without a camera or a box
+local function cameraDistance(): number?
+	local camera = workspace.CurrentCamera
+	if camera == nil or boxFrame == nil or boxHalf == nil then
+		return nil
+	end
+	local p = boxFrame:PointToObjectSpace(camera.CFrame.Position)
+	return ProximityGate.boxDistance(p.X, p.Y, p.Z, boxHalf.X, boxHalf.Y, boxHalf.Z)
+end
+
+local near = Kit.ClientGate.ClubRig
+local gate = ProximityGate.new(near.Margin, near.Hysteresis, near.Interval)
+
 local connections = {
-	RunService.RenderStepped:Connect(frame),
 	RunService.RenderStepped:Connect(function(dt: number)
-		Inlay.step(inlay, s, dt)
+		local active, changed = ProximityGate.step(gate, dt, cameraDistance)
+		if changed then
+			rig:SetAttribute(R.Dormant, not active)
+			if active then
+				Levels.resume(s)
+			else
+				Levels.rest(s)
+			end
+		end
+		if active then
+			frame(dt)
+		end
+	end),
+	RunService.RenderStepped:Connect(function(dt: number)
+		if gate.active then
+			Inlay.step(inlay, s, dt)
+		end
 	end),
 }
 -- destroyed (a rebuild): its handlers off

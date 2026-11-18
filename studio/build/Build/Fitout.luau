@@ -1785,14 +1785,18 @@ end
 -- standing LEDGE_POST post at the line with a brace to the board's front (for a rail line), else a wall
 -- bracket (a plate on the wall, an arm under the board and a brace); and a brass f.trim foot rail
 -- LEDGE_RAIL_R round, LEDGE_FOOT_SET out from the line with its top at FOOTREST_Z, on a standoff at each
--- support, with an end cap at each end. About 20 parts per 16 studs.
+-- support, with an end cap at each end. About 20 parts per 16 studs. opts.setDown: the top carries its set-down anchors
+-- (Kit.setDowns, keyed by m's name), for a bare ledge with no seats.
 function Fitout.ledge(m, x0, y0, x1, y1, face, zFloor, f, opts)
 	opts = opts or {}
 	local R = runFrame(x0, y0, x1, y1, face)
 	local d, t, e = Plan.LEDGE_D, D.LEDGE_T, D.LEDGE_EDGE
 	local zTop = zFloor + Plan.COUNTER_Z
 	local zm, zb = zTop - t / 2, zTop - t
-	R.box(m, "LedgeTop", R.a0, R.a1, 0, d, zm, zTop, f.top)
+	local top = R.box(m, "LedgeTop", R.a0, R.a1, 0, d, zm, zTop, f.top)
+	if opts.setDown then
+		Kit.setDowns(top, m.Name)
+	end
 	R.box(m, "LedgeEdge", R.a0, R.a1, 0, d - e, zb, zm, f.frame)
 	R.box(m, "LedgeInlay", R.a0, R.a1, d - e - D.INLAY_W, d - e, zTop, zTop + D.INLAY_STEP, f.trim, { decor = true })
 	local rr = D.LEDGE_RAIL_R
@@ -1839,6 +1843,8 @@ end
 -- tubes LEDGE_FOOT_SET out from the column at FOOTREST_Z, on a standoff at each bracket. About 150 parts.
 -- opts.arc {a0, a1} (brief 21): only the run from plan angle a0 to a1 (degrees anticlockwise from plan east), its
 -- segments and brackets (RING_BRACKETS a turn, at least one) spread over it, its foot rail capped at each end.
+-- opts.setDown: each segment's top carries its set-down anchors (Kit.setDowns, keyed by m's name and the segment's
+-- number), for a bare ledge with no seats.
 function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f, opts)
 	local arc = opts and opts.arc
 	local th0 = arc and math.rad(arc[1]) or 0
@@ -1856,7 +1862,10 @@ function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f, opts)
 		local th = th0 + span * (k + (arc and 1 / 2 or 0)) / n
 		local yaw = math.deg(th)
 		local x, y = polar((rIn + rOut) / 2, th)
-		Kit.boxAt(m, "RingTop", x, y, (zm + zTop) / 2, rOut - rIn, L, zTop - zm, yaw, f.top)
+		local top = Kit.boxAt(m, "RingTop", x, y, (zm + zTop) / 2, rOut - rIn, L, zTop - zm, yaw, f.top)
+		if opts ~= nil and opts.setDown then
+			Kit.setDowns(top, m.Name .. "_" .. (k + 1))
+		end
 		x, y = polar((rIn + rOut - e) / 2, th)
 		Kit.boxAt(m, "RingEdge", x, y, (zb + zm) / 2, rOut - rIn - e, L * (rOut - e) / rOut, zm - zb, yaw, f.frame)
 		x, y = polar(rOut * math.cos(half) + D.BRASS_LINE_D / 2, th)

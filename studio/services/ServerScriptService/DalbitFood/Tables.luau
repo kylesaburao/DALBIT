@@ -51,11 +51,27 @@
 --                               -- with from (a seat's position) and reach, only a tablet whose anchor is within reach
 --                               -- of from: its own, else the nearest
 --
+-- Set-down anchors (C8; Kit.Food.Table's SetDown names, Kit.setDowns writes them): a bare ledge or rail with no seats is
+-- an Attachment named SetDownName, tagged SetDownTag, on its top, with its key (SetDownKeyAttribute) and the area its
+-- Ledge spot takes (SetDownSizeAttribute, a flat Vector3 in the Attachment's axes). Its key is an Open surface of its own:
+-- classOf says Open and boxOf is the Attachment's area, so near, inReach and staffReach answer for it; it has no seats, no
+-- place, no tablet, no grill and is not in all() or places(). A key a grill, a place or an earlier set-down holds is
+-- refused (the registered anchor keeps it).
+--   Tables.syncSetDowns()       -- reads every tagged Attachment and makes the set-downs the registry's (the runtime calls
+--                               -- it every pass beside syncPlaces)
+--   Tables.setDownKeys()        -- the set-down keys, sorted: the keys the staff's clearing of Open surfaces walks beside
+--                               -- places() (FoodTablets.clearOpen's hook)
+--   Tables.setDownOf(key)       -- { key, anchor, pivot (the Attachment's world CFrame, Y up), size (its flat Vector3) }, or nil
+--   Tables.setSetDowns(list)    -- the registry's pure core, which syncSetDowns drives and the offline tests call with
+--                               -- stand-ins (list: { { key, anchor, pivot, size } }); it returns the keys it refused,
+--                               -- key -> "taken"
+--
 -- Classes and access (C8; Kit.Food.Table.Class, Kit.Food.Open):
 --   Tables.CLASS                -- Kit.Food.Table.Class: Assigned, Open
 --   Tables.SCREEN               -- the tablet's Screen values (TabletScreen.SCREEN, their one definition)
 --   Tables.classOf(key)         -- Assigned for a grill's key; a tablet place's class from its Attachment's
---                               -- T.ClassAttribute (Open, or Assigned where it says so or says nothing); nil for no key
+--                               -- T.ClassAttribute (Open, or Assigned where it says so or says nothing); Open for a
+--                               -- set-down's; nil for no key
 --   Tables.isMember(player, key) -- Open: true. Assigned: Setting.assigned (a held place, or the party's lead) or seated
 --                               -- on one of its seats
 --   Tables.staffReach(character, key) -- the root within Kit.Food.Open.Reach of the table's edge, standing or not, seated or
@@ -68,7 +84,7 @@
 --                               -- player's place is held at another: KEEP lays nothing at the new seat, item 38). Open:
 --                               -- near (an order is a press on the MENU, not the hand's)
 --   Tables.boxOf(key)           -- the surface's flat footprint (Box): a grill's Part; a tablet place's Attachment's
---                               -- parent Part, else the anchor as a point
+--                               -- parent Part, else the anchor as a point; a set-down's pivot and size
 -- Pure (plain values; the offline tests drive them):
 --   Tables.memberOf(class, assigned, seatedHere) -> boolean
 --   Tables.orderOf(class, isTabletPlace, assigned, seatedHere, placeElsewhere) -> boolean   memberOf, except a seat at
@@ -120,6 +136,7 @@ export type Box = { cx: number, cz: number, ax: number, az: number, hx: number, 
 export type OpenCfg = { Reach: number, StillSpeed: number }
 
 type Entry = { key: string, part: Inst, seats: { Inst }, size: string, grill: Inst, model: Inst? }
+export type SetDown = { key: string, anchor: Inst, pivot: Inst, size: Inst }
 type Place = {
 	key: string,
 	place: string,
@@ -133,6 +150,7 @@ type Place = {
 local T: any, grillCfg: any, N: any, M: any, O: any, MOTION: any = nil, nil, nil, nil, nil, nil
 local entries: { [string]: Entry } = {}
 local placeEntries: { [string]: Place } = {}
+local setDownEntries: { [string]: SetDown } = {}
 local seatKey: { [Inst]: string } = {}
 local connections: { RBXScriptConnection } = {}
 
@@ -156,6 +174,7 @@ end
 function Tables.reset()
 	table.clear(entries)
 	table.clear(placeEntries)
+	table.clear(setDownEntries)
 	table.clear(seatKey)
 end
 
@@ -230,6 +249,42 @@ function Tables.setPlaces(list: { Place }): { [string]: string }
 		end
 	end
 	return refused
+end
+
+-- the set-downs now, as the registry's: a key a grill, a place or an earlier record in `list` holds is refused, unless the
+-- registered set-down's own anchor carries it (that one is kept)
+function Tables.setSetDowns(list: { SetDown }): { [string]: string }
+	local refused: { [string]: string }, keep: { [string]: SetDown } = {}, {}
+	for _, r in list do
+		local old, kept = setDownEntries[r.key], keep[r.key]
+		local wins = kept == nil or (old ~= nil and old.anchor == r.anchor and kept.anchor ~= r.anchor)
+		if entries[r.key] == nil and placeEntries[r.key] == nil and wins then
+			if kept ~= nil then
+				refused[r.key] = "taken"
+			end
+			keep[r.key] = r
+		else
+			refused[r.key] = "taken"
+		end
+	end
+	table.clear(setDownEntries)
+	for key, r in keep do
+		setDownEntries[key] = { key = key, anchor = r.anchor, pivot = r.pivot, size = r.size }
+	end
+	return refused
+end
+
+function Tables.setDownKeys(): { string }
+	local out = {}
+	for key in setDownEntries do
+		table.insert(out, key)
+	end
+	table.sort(out)
+	return out
+end
+
+function Tables.setDownOf(key: string): SetDown?
+	return setDownEntries[key]
 end
 
 function Tables.places(): { string }
@@ -410,24 +465,33 @@ function Tables.classOf(key: string): Class?
 	end
 	local e = placeEntries[key]
 	if e == nil then
-		return nil
+		return if setDownEntries[key] ~= nil then C.Open else nil
 	end
 	return if e.class == C.Open then C.Open else C.Assigned
 end
 
--- a Part's footprint, flattened
-local function partBox(p: Inst): Box
-	local x = p.CFrame.XVector
+-- the footprint of a frame (a CFrame) and its size, flattened
+local function frameBox(cf: Inst, size: Inst): Box
+	local x = cf.XVector
 	local len = math.sqrt(x.X * x.X + x.Z * x.Z)
 	local ax = if len > 0 then x.X / len else 1
 	local az = if len > 0 then x.Z / len else 0
-	return { cx = p.Position.X, cz = p.Position.Z, ax = ax, az = az, hx = p.Size.X / 2, hz = p.Size.Z / 2 }
+	return { cx = cf.Position.X, cz = cf.Position.Z, ax = ax, az = az, hx = size.X / 2, hz = size.Z / 2 }
+end
+
+-- a Part's footprint, flattened
+local function partBox(p: Inst): Box
+	return frameBox(p.CFrame, p.Size)
 end
 
 function Tables.boxOf(key: string): Box?
 	local e = entries[key]
 	if e ~= nil then
 		return partBox(e.part)
+	end
+	local setDown = setDownEntries[key]
+	if setDown ~= nil then
+		return frameBox(setDown.pivot, setDown.size)
 	end
 	local anchor = Tables.anchorOf(key)
 	if anchor == nil then
@@ -695,6 +759,50 @@ function Tables.syncPlaces()
 	for key in warnedKeys do
 		if refused[key] == nil then
 			warnedKeys[key] = nil
+		end
+	end
+end
+
+-- the set-downs in the Workspace now; one with a bad key or size is left out, with a warning once per reason
+local warnedSetDown: { [Inst]: string } = {}
+local warnedSetDownKeys: { [string]: boolean } = {}
+function Tables.syncSetDowns()
+	local CollectionService = game:GetService("CollectionService")
+	local list: { SetDown } = {}
+	for _, anchor in CollectionService:GetTagged(T.SetDownTag) do
+		if anchor:IsA("Attachment") and anchor.Name == T.SetDownName and anchor:IsDescendantOf(workspace) then
+			local key, size = anchor:GetAttribute(T.SetDownKeyAttribute), anchor:GetAttribute(T.SetDownSizeAttribute)
+			if type(key) == "string" and key ~= "" and typeof(size) == "Vector3" then
+				table.insert(list, { key = key, anchor = anchor, pivot = anchor.WorldCFrame, size = size })
+				warnedSetDown[anchor] = nil
+			elseif warnedSetDown[anchor] == nil then
+				warnedSetDown[anchor] = "bad"
+				warn(
+					"Tables: a set-down left out (its "
+						.. T.SetDownKeyAttribute
+						.. " is no name or its "
+						.. T.SetDownSizeAttribute
+						.. " no Vector3): "
+						.. anchor:GetFullName()
+				)
+			end
+		end
+	end
+	pruneWarned(warnedSetDown)
+	local refused = Tables.setSetDowns(list)
+	for key in refused do
+		if not warnedSetDownKeys[key] then
+			warnedSetDownKeys[key] = true
+			warn(
+				"Tables: a set-down's key "
+					.. key
+					.. " is taken by a grill, a place or another set-down; the first is kept"
+			)
+		end
+	end
+	for key in warnedSetDownKeys do
+		if refused[key] == nil then
+			warnedSetDownKeys[key] = nil
 		end
 	end
 end

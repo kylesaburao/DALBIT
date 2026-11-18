@@ -22,6 +22,7 @@ local CollectionService = game:GetService("CollectionService")
 local DalbitBuild = require(script.Parent.BuildRoot)
 local Kit = require(DalbitBuild.Kit)
 local DP = require(script.Parent.DistrictPlan)
+local N = require(game:GetService("ReplicatedStorage").DalbitSound.StreetSoundNames) -- the street sound names, one owner
 
 local O = Kit.Sound.Outdoor
 local CR = Kit.Sound.Crossing
@@ -158,8 +159,8 @@ function DistrictSound.build(folder)
 		local player = Kit.Audio.player(m, CR.sound, false, false)
 		for i, p in c.points do
 			local carrier, e = Kit.Audio.carrier(m, "Crossing_" .. i, p, p[3], CR)
-			carrier:SetAttribute("Node", c.id)
-			carrier:SetAttribute("Phase", c.phase)
+			carrier:SetAttribute(N.Attr.Node, c.id)
+			carrier:SetAttribute(N.Attr.Phase, c.phase)
 			CollectionService:AddTag(carrier, CR.tag)
 			Kit.Audio.wire(m, player, e)
 		end
@@ -171,14 +172,14 @@ function DistrictSound.build(folder)
 		local s = script.Parent.StreetSound:Clone()
 		for i, key in HUM.sounds do
 			local a = Kit.Sound.Assets[key]
-			s:SetAttribute("HumAsset" .. i, "rbxassetid://" .. a.id)
-			s:SetAttribute("HumVolume" .. i, a.volume)
+			s:SetAttribute(N.Prefix.HumAsset .. i, N.AssetUri .. a.id)
+			s:SetAttribute(N.Prefix.HumVolume .. i, a.volume)
 		end
-		s:SetAttribute("HumMode", HUM.mode.Name)
-		s:SetAttribute("HumNear", HUM.near)
-		s:SetAttribute("HumFar", HUM.far)
-		s:SetAttribute("CrossingTag", CR.tag)
-		s:SetAttribute("CrossingSteady", CR.steady)
+		s:SetAttribute(N.Attr.HumMode, HUM.mode.Name)
+		s:SetAttribute(N.Attr.HumNear, HUM.near)
+		s:SetAttribute(N.Attr.HumFar, HUM.far)
+		s:SetAttribute(N.Attr.CrossingTag, CR.tag)
+		s:SetAttribute(N.Attr.CrossingSteady, CR.steady)
 		s.Enabled = true
 		s.Parent = traffic
 	else

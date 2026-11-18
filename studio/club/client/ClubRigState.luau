@@ -7,15 +7,16 @@
 --                        the rig model, ClubRig's script, ReplicatedStorage.ClubLife, the set's AudioPlayer, the
 --                        analyzer on it, the build values (ClubRigConfig), the lookups (ClubRigFixtures), the rave bus
 --                        (ClubRigBus) and the cue map's reader (ClubCues) (ClubRig, at start)
---   clock, offset, t     seconds of frames, the drift toward the server's clock, the shared clock (ClubRigLevels.clock)
+--   clock, offset, t     seconds of frames, the drift toward the server's clock, the shared clock (ClubRigLevels.clock;
+--                        ClubRigLevels.resume clears offset)
 --   dt, cue, life, calm  this frame's step, the rig's Cue, ClubLife as found this frame and the local player's reduce
 --                        motion (ClubRig's frame)
 --   level, peak, lvl, move, ledLvl, settle, swell, swellLift, heard, fast, slow
 --                        the music's level and its averages; fast and slow start at the first level heard (heard)
---                        (ClubRigLevels.step)
+--                        (ClubRigLevels.step; ClubRigLevels.resume clears heard)
 --   bandHeard, bandFast, bandSlow, lastOnset, beatEnv
 --                        the Beat's low band averages (from the first band heard), its last onset and envelope
---                        (ClubRigLevels.beat)
+--                        (ClubRigLevels.beat; ClubRigLevels.resume clears bandHeard)
 --   said                 the warnings said once, by reason (ClubRigHook.warnOnce)
 --   owns, raving, looping, raveFlash, boostAt, raveAccent, raveAccentLens, cones, calmCap, room, vipLevels
 --                        the rave's ask and the bus's reads this frame (ClubRigHook.ask)

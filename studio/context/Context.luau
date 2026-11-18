@@ -8,6 +8,7 @@ local Kit = require(DalbitBuild.Kit)
 local CP = require(script.Parent.ContextPlan)
 local CityScreens = require(script.Parent.CityScreens) -- the city screens on their towers' faces
 local DP = require(script.Parent.DistrictPlan) -- the ground district: the players' reach on the tower bases
+local N = require(game:GetService("ReplicatedStorage").DalbitSound.StreetSoundNames) -- the street sound names, one owner
 local TaxiMotion = script.Parent.TaxiMotion   -- Script template (RunContext Client), cloned by Context.taxis
 local Plan = Kit.Plan
 local P = Kit.Palette
@@ -1996,12 +1997,12 @@ function Context.taxis(root)
 	local hum = Kit.Sound.TaxiHum
 	for i, key in hum.sounds do
 		local a = Kit.Sound.Assets[key]
-		model:SetAttribute("HumAsset" .. i, "rbxassetid://" .. a.id)
-		model:SetAttribute("HumVolume" .. i, a.volume)
+		model:SetAttribute(N.Prefix.HumAsset .. i, N.AssetUri .. a.id)
+		model:SetAttribute(N.Prefix.HumVolume .. i, a.volume)
 	end
-	model:SetAttribute("HumMode", hum.mode.Name)
-	model:SetAttribute("HumNear", hum.near)
-	model:SetAttribute("HumFar", hum.far)
+	model:SetAttribute(N.Attr.HumMode, hum.mode.Name)
+	model:SetAttribute(N.Attr.HumNear, hum.near)
+	model:SetAttribute(N.Attr.HumFar, hum.far)
 	model.Parent = root
 	local routes = Instance.new("Folder")
 	routes.Name = "Routes"
@@ -2020,7 +2021,7 @@ function Context.taxis(root)
 			local pa, pb = Kit.world(a[1], a[2], a[3]), Kit.world(b[1], b[2], b[3])
 			local craft = Context.taxi(model, string.format("Taxi%d_%d", i, k))
 			craft:SetAttribute("Route", i)
-			craft:SetAttribute("Slot", k)
+			craft:SetAttribute(N.Attr.Slot, k)
 			craft:PivotTo(CFrame.lookAt(pa, pb) * CFrame.Angles(0, math.pi / 2, 0))
 		end
 	end

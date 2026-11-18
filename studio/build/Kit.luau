@@ -863,6 +863,26 @@ Kit.Motion = {
 	Range = 120,                    -- studs from the camera within which the script moves anything
 }
 
+-- Runtime gates (ProximityGate, README section 13): how often and how near a client script that runs every frame
+-- decides its work is out of sight. Read by the client scripts at Play only; no Build constructor reads them, so
+-- they are not stamped on any script. Starting values, confirmed in Play.
+Kit.ClientGate = {
+	-- Build.Ambient: seconds between its re-sorts of which tracked pieces are within Kit.Motion.Range of the camera
+	-- (a piece enters or leaves its motion at most this late; the pieces in range still step every frame)
+	Ambient = { ScanInterval = 0.25 },
+	-- Build.ClubRig (the light rig and its VIP inlay): the rig steps every frame while the camera is within Margin
+	-- studs of the rig's bounding box, and stops once it is Hysteresis studs beyond that; the check runs every
+	-- Interval seconds. Margin covers the vestibule, the door's leak and the glass, so the lights are already
+	-- running when the player reaches the door
+	ClubRig = { Margin = 80, Hysteresis = 20, Interval = 0.5 },
+	-- RaveRig's sessions (RigSight over the rig's bounding box; RigSession hands a session back while the camera is out of
+	-- sight): ECLIPSE's session reads ClubRig's entry above, so it and ClubRig sleep and wake at the same distances, and
+	-- it also sleeps while ClubRig does (the rig's BuildNames.Rig.Dormant attribute). The Seoul stadium's session, a rig
+	-- with no ClubRig script, reads Stadium: Margin is wider, as the wall's LED runs and the cones' shafts are seen from
+	-- the plaza and the street beyond the bowl
+	Stadium = { Margin = 400, Hysteresis = 50, Interval = 0.5 },
+}
+
 -- The player's movement (studio/player; the client script Sprint reads it from ReplicatedStorage.DalbitPlayer.Config).
 -- On a touch screen an icon disc (EdgeDisc, Kit.Display.ButtonSize at the HUD scale) beside Roblox's jump button
 -- (PlayerGui.TouchGui's JumpButton) toggles sprint. The house prompt look (HousePrompts) reads PromptTapWord.
@@ -14993,6 +15013,16 @@ Kit.Food = {
 		-- the way in; a tray with no top at its seat is laid at the tablet of another key of the same place)
 		TabletPlaceTitleAttribute = "Name",
 		TabletPlaceTabletAttribute = "Tablet",
+		-- a set-down anchor (C8: a bare ledge or rail, no seats and no device): an Attachment named SetDownName on the
+		-- ledge's top Part, tagged SetDownTag, at the top face's centre (its Y up), with SetDownKeyAttribute its key
+		-- (SetDownKeyPrefix and the ledge's name: unique among the grills and places, its Spots folder's name) and
+		-- SetDownSizeAttribute (Vector3, flat: X and Z, in the Attachment's own axes) the top's area its Ledge spot
+		-- takes. A top longer than SetDownSpan carries one anchor per SetDownSpan of its length (Kit.setDowns)
+		SetDownTag = "DalbitSetDown",
+		SetDownName = "SetDown",
+		SetDownKeyAttribute = "Key",
+		SetDownSizeAttribute = "Size",
+		SetDownKeyPrefix = "Ledge_",
 		-- every seat of a tablet place carries a MENU prompt of its own (PromptName, the tablet prompt's words and
 		-- look), tagged SeatPromptTag; the client shows it to that seat's occupant only (SeatMenuClient)
 		SeatPromptTag = "DalbitSeatMenu",
@@ -15277,6 +15307,38 @@ function Kit.tabletPlace(part, cf, place, key, name, tablet)
 	a.Parent = part
 	return a, list
 end
+-- Set-down anchors (Kit.Food.Table's SetDown names, docs/detail-notes/6b/interfaces.md C8) on `top`, the Part of a bare
+-- ledge's or rail's top (a box whose Y is up: Kit.box, Kit.boxAt, a Kit.run member with a z0/z1 section): its longer
+-- flat side cut into ceil(length / SetDownSpan) equal runs, one Attachment at each run's centre on the top face, with
+-- the key SetDownKeyPrefix .. `name` (a run of a cut top, then `_` and its number) and Size (the run's length by the
+-- top's width, in the Attachment's axes). Attachments are not parts. Returns them in order along the top.
+function Kit.setDowns(top, name)
+	local TP = Kit.Food.Table
+	local size = top.Size
+	local alongX = size.X >= size.Z
+	local length, width = if alongX then size.X else size.Z, if alongX then size.Z else size.X
+	local n = math.ceil(length / TP.SetDownSpan)
+	local run = length / n
+	local out = {}
+	for i = 1, n do
+		local along = -length / 2 + (i - 1 / 2) * run
+		local a = Instance.new("Attachment")
+		a.Name = TP.SetDownName
+		a.CFrame = CFrame.new(if alongX then along else 0, size.Y / 2, if alongX then 0 else along)
+		a:SetAttribute(TP.SetDownKeyAttribute, TP.SetDownKeyPrefix .. name .. (if n > 1 then "_" .. i else ""))
+		a:SetAttribute(
+			TP.SetDownSizeAttribute,
+			if alongX then Vector3.new(run, 0, width) else Vector3.new(width, 0, run)
+		)
+		a:AddTag(TP.SetDownTag)
+		a.Parent = top
+		table.insert(out, a)
+	end
+	return out
+end
+-- the studs of a set-down anchor's run of top: the hand's reach, so a diner standing anywhere along the run is within
+-- reach of its centre (HandStand.listed and HandServer's on-foot Place judge a spot by its Pivot)
+Kit.Food.Table.SetDownSpan = Kit.Food.Eat.Reach
 -- The hand (phase 6b3-A, brief 22 item 43's hand round; docs/detail-notes/6b/interfaces.md "6b3" C2): the client's IK
 -- arm following the mouse over the table (ReplicatedStorage.DalbitFood.HandClient and its pure helpers HandAim,
 -- HandTarget, HandGlow, HandInterp, HandTap, HandIntent), and the server's checks of its acts and aims. Distances in
