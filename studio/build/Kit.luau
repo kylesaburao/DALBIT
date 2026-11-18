@@ -493,6 +493,11 @@ do
 	-- a phone: a screen whose short side is this many px or less (the boards' breakpoint, brief 61 item 186.1;
 	-- EdgeSlot.phone): on a phone an open edge panel keeps only its own disc on the rail
 	D.PhoneShortSide = 500
+	-- the phone screen a Play-test's phone view lays the HUD out for (PlayKitView.viewport; the Phone boards' landscape
+	-- phone): width and height in px, touch 1, the parts of the ViewportOverrideAttribute's Vector3
+	D.PhoneViewportWidth = 844
+	D.PhoneViewportHeight = 390
+	D.PhoneViewportTouch = 1
 	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on HudIconShapes.Grid, answer 4), small
 	-- to large, and its line
 	D.IconSmall = 18
@@ -15463,12 +15468,15 @@ Kit.Food.Pour = {
 -- press and release inside one tick, meets it; a PourEnd refused there leaves that pour running to its own end
 -- (PourRules.endsAt: full plus SpillAfter, or the bottle dry)
 Kit.Food.Hand.Gaps.PourEnd = Kit.Food.Pour.Tick
+-- the water bottle's splash acts (Douse on the grill, StewWater in the pot) are paced as a pour's start
+Kit.Food.Hand.Gaps.Douse = Kit.Food.Hand.Gaps.PourBegin
+Kit.Food.Hand.Gaps.StewWater = Kit.Food.Hand.Gaps.PourBegin
 -- the drinks acts' rate gaps (Interact.limiter on Kit.Food.Eat.Gaps; EatDrinks' PourRules.ACT names): the hand's
 Kit.Food.Eat.Gaps.pourBegin = Kit.Food.Hand.Gaps.PourBegin
 Kit.Food.Eat.Gaps.pourEnd = Kit.Food.Hand.Gaps.PourEnd
 Kit.Food.Eat.Gaps.swig = Kit.Food.Hand.Gaps.Swig
-Kit.Food.Eat.Gaps.douse = Kit.Food.Hand.Gaps.PourBegin
-Kit.Food.Eat.Gaps.stewWater = Kit.Food.Hand.Gaps.PourBegin
+Kit.Food.Eat.Gaps.douse = Kit.Food.Hand.Gaps.Douse
+Kit.Food.Eat.Gaps.stewWater = Kit.Food.Hand.Gaps.StewWater
 -- soju by volume (brief 31 6b3-D, the user: "By volume"; PourRules.measure): a straight glass of one of ByVolume's
 -- items (nothing else poured on top; PourRules.isStraight) counts toward Tipsy as its volume in shots, the glass's
 -- GlassShots over the ShotGlass recipe's (both Kit.Food.Pour's), so a beer glass of straight soju is that many shots.

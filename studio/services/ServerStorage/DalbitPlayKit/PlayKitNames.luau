@@ -17,6 +17,7 @@
 --   PlayKitNames.LogKind.<k>       a log entry's kind (PlayKitNoise): Error, Warning, Info
 --   PlayKitNames.Part.<p>          the character's root part name (HumanoidRootPart)
 --   PlayKitNames.Class.<c>         the classes the kit finds by class: PlayerGui
+--   PlayKitNames.CueApplyWaitS     seconds PlayKitSky.sky waits for the sky's server to stamp CueAt before it replies
 -- Test: none of its own (constants; the tests in tests/ read it). ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitNames. Mirror of studio/services/ServerStorage/DalbitPlayKit/PlayKitNames.luau.
 
@@ -30,10 +31,21 @@ return table.freeze({
 	ClientModules = table.freeze({
 		"PlayKitClient",
 		"PlayKitGuard",
+		"PlayKitHud",
+		"PlayKitHudRules",
 		"PlayKitJson",
 		"PlayKitLog",
 		"PlayKitNames",
 		"PlayKitNoise",
+		"PlayKitProbeClient",
+		"PlayKitProbeNames",
+		"PlayKitProbeRead",
+		"PlayKitProbeRules",
+		"PlayKitStaged",
+		"PlayKitAudio",
+		"PlayKitAudioRules",
+		"PlayKitStream",
+		"PlayKitStreamRules",
 	}),
 	Attr = table.freeze({
 		OpenedAt = "OpenedAt",
@@ -57,6 +69,7 @@ return table.freeze({
 		Warning = "Warning" :: LogKind,
 		Info = "Info" :: LogKind,
 	}),
+	CueApplyWaitS = 5, -- the same bound as PlayKitGo's StreamWaitS: the server applies a cue within a few frames
 	Part = table.freeze({
 		Root = "HumanoidRootPart",
 	}),

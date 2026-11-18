@@ -146,6 +146,136 @@ fn luau_folder_snippet_lists_only_those_folders() {
     assert!(render_folders(&table, &[]).is_err());
 }
 
+/// The PlayKit's scan module, the place side of the same snippets (`PlayKitSizes` calls it with `game`).
+const KIT_SCAN: &str = "../../../studio/services/ServerStorage/DalbitPlayKit/PlayKitSizesScan.luau";
+/// Its module name, as `require` takes it beside the run file.
+const KIT_SCAN_MODULE: &str = "PlayKitSizesScan";
+
+/// Runs the kit's scan on the mock place and prints what `call` (Luau using `Scan` and `ROOTS`) returns.
+fn run_kit(name: &str, place: &msizes::tsv::DiskTable, roots: &[String], call: &str) -> String {
+    let dir = scratch(name);
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join(KIT_SCAN);
+    fs::copy(&source, dir.join(format!("{KIT_SCAN_MODULE}.luau"))).unwrap();
+    let list: Vec<String> = roots.iter().map(|root| format!("{root:?}")).collect();
+    let file = dir.join("kit.luau");
+    fs::write(
+        &file,
+        format!(
+            "{}\nlocal Scan = require(\"./{KIT_SCAN_MODULE}\")\nlocal ROOTS = {{ {} }}\nprint({call})\n",
+            mock_place(place),
+            list.join(", ")
+        ),
+    )
+    .unwrap();
+    let out = Command::new("luau").arg(&file).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// What the place holds (the rows' sizes are Source lengths), and the disk side: the same rows less the place-only
+/// ones, plus a folder the place lacks, so the snippets get only the disk's roots and folders, as in a real run.
+const PLACE: &str = "\
+#root\tServerStorage
+#root\tWorkspace.README
+ServerStorage.Build.Kit\tModuleScript\t900\tk.luau
+ServerStorage.Build.Twin\tModuleScript\t10\tt.luau
+ServerStorage.Build.Twin\tScript\t20\tt.server.luau
+ServerStorage.Build.Boss\tModuleScript\t5\tb.luau
+ServerStorage.Build.Boss.Kid\tModuleScript\t6\tk.luau
+ServerStorage.Food.Caf\u{e9}\tModuleScript\t3\tc.luau
+ServerStorage.Food.Menu\tModuleScript\t70\tm.luau
+ServerStorage.Extra.PlaceOnly\tScript\t1\tp.luau
+Workspace.README\tScript\t7000\tr.luau
+Workspace.Other\tScript\t2\to.luau
+";
+const DISK_ONLY: &str = "ServerStorage.Gone.Missing\tModuleScript\t4\tg.luau\n";
+/// The place-only rows: the disk doesn't map them.
+const PLACE_ONLY: [&str; 2] = ["ServerStorage.Extra.PlaceOnly", "Workspace.Other"];
+
+#[test]
+fn kit_scan_matches_the_snippets_byte_for_byte() {
+    if !luau_available() {
+        return;
+    }
+    let place = parse_disk(PLACE, "place.tsv").unwrap();
+    let mut disk_text = String::new();
+    for line in PLACE
+        .lines()
+        .filter(|line| !PLACE_ONLY.iter().any(|name| line.starts_with(name)))
+    {
+        disk_text.push_str(line);
+        disk_text.push('\n');
+    }
+    disk_text.push_str(DISK_ONLY);
+    let disk = parse_disk(&disk_text, "disk.tsv").unwrap();
+    let roots = &disk.roots;
+
+    let snippet = run_luau("parity-digest", &place, &render_digest(&disk));
+    let kit = run_kit("kit-digest", &place, roots, "Scan.digest(game, ROOTS)");
+    assert_eq!(kit, snippet);
+    // The digest covers the twins, the script under a script, the non-ASCII name and the place-only folder.
+    for folder in [
+        "ServerStorage.Build\t4\t",
+        "ServerStorage.Build.Boss\t1\t",
+        "ServerStorage.Extra\t1\t",
+    ] {
+        assert!(kit.contains(folder), "{kit}");
+    }
+    assert!(!kit.contains("Workspace.Other") && !kit.contains("Gone"), "{kit}");
+
+    let one = vec!["ServerStorage.Food".to_owned()];
+    let many = vec![
+        "ServerStorage.Build".to_owned(),
+        "ServerStorage.Build.Boss".to_owned(),
+        "ServerStorage.Gone".to_owned(),
+        "Workspace".to_owned(),
+    ];
+    for (name, folders) in [("one", one), ("many", many)] {
+        let list: Vec<String> = folders.iter().map(|folder| format!("{folder:?}")).collect();
+        let snippet = run_luau(
+            &format!("parity-folders-{name}"),
+            &place,
+            &render_folders(&disk, &folders).unwrap(),
+        );
+        let kit = run_kit(
+            &format!("kit-folders-{name}"),
+            &place,
+            roots,
+            &format!("Scan.folders(game, ROOTS, {{ {} }})", list.join(", ")),
+        );
+        assert_eq!(kit, snippet, "{name}");
+    }
+    // The folder the place lacks: a count line and a line feed, the same on both sides.
+    let gone = vec!["ServerStorage.Gone".to_owned()];
+    let snippet = run_luau("parity-gone", &place, &render_folders(&disk, &gone).unwrap());
+    assert_eq!(snippet, "# 0 rows\n\n");
+    assert_eq!(
+        run_kit(
+            "kit-gone",
+            &place,
+            roots,
+            "Scan.folders(game, ROOTS, { \"ServerStorage.Gone\" })"
+        ),
+        snippet
+    );
+}
+
+#[test]
+fn kit_opts_flag_prints_the_roots_argument() {
+    let dir = scratch("kit-opts");
+    let disk = dir.join("d.tsv");
+    fs::write(&disk, DISK).unwrap();
+    let disk_s = disk.to_str().unwrap();
+    assert_eq!(
+        run(&["snippet", disk_s, "--kit-opts"]),
+        (
+            Some(0),
+            "{ roots = { \"ServerStorage\", \"Workspace.README\" } }\n".to_owned()
+        )
+    );
+    assert_eq!(run(&["snippet", disk_s, "--kit-opts", "--digest"]).0, Some(2));
+}
+
 fn run(args: &[&str]) -> (Option<i32>, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_msizes")).args(args).output().unwrap();
     (output.status.code(), String::from_utf8(output.stdout).unwrap())
