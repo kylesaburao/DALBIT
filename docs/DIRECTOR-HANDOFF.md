@@ -4,7 +4,7 @@
 
 d2 directs **lasers**, **meshes**, **rust**, **gust**, each restarted from its pause record (6737cc91a, cd8445007,
 6faea281f, 407f3a3b4); dir5 keeps npc-clock, sky-car, quality, food, every Rojo serve and the MOONLIGHT/Play queue.
-d2 serves only TestPlace5 (34877, meshes) and TestPlace6 (34878, lasers) if the user opens them; none open now.
+d2 may serve TestPlace5 (34877, meshes) if the user opens it; TestPlace6 (34878, lasers) is open and dir5 serves and moves it.
 Agreed with dir5: PreparedNumerics regenerations are serial (lasers' brief 76 vs npc-clock's batch; first ready goes
 first); rust's workspace check.sh/land.sh slot is granted with a ping to dir5 just before it starts. gust: brief 79
 item 12 ("Soft warm glow", de5beec85); `gust-light-faces` in flight, rust's yes with four conditions; the tuning Play
