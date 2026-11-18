@@ -218,3 +218,6 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
     it leaves; (3) natural limits: the elbow bends down and out, never backwards, the shoulder within a forward cone,
     nothing past arm's length (out of reach is not usable); (4) eased motion, no snapping; (5) a bite stays an
     animation, never IK. Every limit and time is a Kit value. This replaces "the arm follows the cursor". No Play check for the arm (the user: "skip the IK arm playtest"): it lands on its offline tests. Reach (the director, keeping today's reach): a larger lean (Kit LeanMax) lets the arm cover the diner's whole setting; past that the arm stays at rest and a click still acts, the server judging reach as today.
+41. **NPCs leave grill room:** at a grill shared with a player, NPC diners stop adding meat when it would leave fewer
+    than 2 free slots (a Kit value), so a player can always lay a side; the user: "NPCs leave 2 spaces free
+    (Recommended)".
