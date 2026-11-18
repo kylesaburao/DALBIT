@@ -1,9 +1,9 @@
 --!strict
 -- The held model in the hand (part of Eat; phase 6b1, brief 22 A6; brief 31 B0): the Roblox side of holding. Holding a
 -- glass or a bottle builds a server copy of its entry from its recipe's full (TableDetail), welded in the hand as Model
--- <Eat.HeldName> carrying TableKey and ItemId, and marks the entry Held (the clients hide theirs); food rides its
--- utensil, built as the Utensil is (HeldUtensil: the chopsticks or the tongs a pair, the spoon a handle and bowl), with
--- a morsel coloured from its dish. It owns the bookkeeping of which entry is held by whom and as which
+-- <Eat.HeldName> carrying TableKey and ItemId, and marks the entry Held (the clients hide theirs); food rides the
+-- chopsticks (brief 74 item 35: they hold every food; a pair of sticks, Kit.Food.Eat.Chopsticks), with a morsel coloured
+-- from its dish. It owns the bookkeeping of which entry is held by whom and as which
 -- copy.
 --   A carried portion (an entry standing as EatNames.KIND.Morsel: a morsel, side, wrap or spoonful laid on a plate or
 -- minted for a Tool) rides its utensil as a real piece of its dish (brief 37 answer 145): its entry's recipe built as
@@ -13,7 +13,7 @@
 --
 --   EatHeldModel.install(world, m)   adds to EatWorld's world: copies ([entry] = its held copy), holders ([entry] = the
 --       character), holderOf(entry), setFill(entry, f) (the entry's Fill, shown on its copy), hold(char, entry) ->
---       entry?, holdFood(char, source, utensil?) -> the utensil's Model? (a Hand.UTENSIL; the chopsticks when nil),
+--       entry?, holdFood(char, source, utensil?) -> the chopsticks' Model? (utensil kept for the callers' shape),
 --       release(char, record),
 --       consume(entry), rebuild(entry) -> boolean (the held copy built again from its entry); the bites (EatFood's):
 --       setBitesLeft(char, left?) (Hand.ATTR.BitesLeft, C3), trimHeld(char, scale) -> shown (the held food at that
@@ -24,7 +24,7 @@
 --       (ReplicatedStorage.DalbitFood.Hand) when the hand is wired: a held glass's or bottle's Fill is also the
 --       holder's Hand.ATTR.Fill (HeldFill, C3)
 --   The tools' (brief 37, brief 40): toolModel(entry, utensil?, kind) -> Model? (a carried item's visible copy, built
---       loose for its Tool: the entry's recipe's full, or with a utensil the morsel on that pair; named Eat.HeldName,
+--       loose for its Tool: the entry's recipe's full, or with a utensil the morsel on the chopsticks; named Eat.HeldName,
 --       unanchored and weightless, not yet in a hand; Kit.Food.Tools.HeldScale times its table size, the utensil kept
 --       its size (HeldSize.set), before any bite records a full size; its grip box and its Hand.ITEM kind kept on it
 --       once, as built: Kit.Food.Tools' GripAttribute, GripSizeAttribute, GripKindAttribute);
@@ -51,14 +51,12 @@
 --       as offline, the right), at the hanging-arm offset (GripDown, GripOut) from the hand's fist (ToolGrip.offset:
 --       its grip attachment, else its centre).
 -- Values: Kit.Food.Eat (GripPart, GripPartR6, GripPartLeft, GripPartLeftR6, GripAttachment, GripAttachmentLeft,
--- GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel), Kit.Food.Hand.Tools, Kit.Food.Hand.Arm,
--- Kit.Food.Hand.LeftHandedAttr, Kit.Food.Setting.Pieces.Spoon (the held spoon's bowl),
+-- GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel), Kit.Food.Hand.Arm, Kit.Food.Hand.LeftHandedAttr,
 -- Kit.Food.Detail.Attr, Kit.Food.Tools (UtensilAttribute, GripAttribute, GripSizeAttribute, GripKindAttribute,
 -- ScaleAttribute, FullSizeAttribute, FullAtAttribute, HeldScale, Grip, HoldPose, Anims), Kit.Npc.Anim, FoodModels.ATTR
 -- (RelCF, FullH), Kit.Finish (Banchan, Stew), Kit.Food.Table.CutKind and Kit.Food.Grill.
 local EatNames = require("./EatNames")
 local HeldSize = require("./HeldSize")
-local HeldUtensil = require("./HeldUtensil")
 local ToolGrip = require("./ToolGrip")
 
 local KIND, PART = EatNames.KIND, EatNames.PART
@@ -414,20 +412,11 @@ function EatHeldModel.install(world: any, m: any)
 		piece.Parent = model
 	end
 
-	-- the utensils' sizes HeldUtensil.shape chooses from: the chopsticks, Kit.Food.Hand.Tools' rows, the table spoon's
-	-- bowl, and Hand.UTENSIL's names when the hand is wired
-	local utensilSizes: HeldUtensil.Sizes = {
-		chopsticks = V.Chopsticks,
-		tools = Kit.Food.Hand.Tools,
-		bowl = Kit.Food.Setting.Pieces.Spoon,
-		names = if m.Hand ~= nil then m.Hand.UTENSIL else nil,
-	}
-
-	-- the food on its utensil at `base` (its foot): the utensil as HeldUtensil.shape makes it for `utensil` (a
-	-- Hand.UTENSIL; the chopsticks when nil), its parts marked as the utensil's; then a portion's piece, else the plain
-	-- morsel, at its tip; its pivot is the base
-	local function utensilModel(source: Entry, utensil: string?, base: any): (Inst, Inst)
-		local shape, M = HeldUtensil.shape(utensil, utensilSizes), V.Morsel
+	-- the food on the chopsticks at `base` (their foot; brief 74 item 35: the chopsticks hold every food): a pair of
+	-- sticks Kit.Food.Eat.Chopsticks L long and W thick, Gap apart along base's -z, each part EatNames.PART.Chopstick
+	-- marked as the utensil's; then a portion's piece, else the plain morsel, at their tip; its pivot is the base
+	local function utensilModel(source: Entry, base: any): (Inst, Inst)
+		local C, M = V.Chopsticks, V.Morsel
 		local model = Instance.new("Model")
 		local function part(name: string, size: any, at: any, material: any, color: any): Inst
 			local p = Instance.new("Part")
@@ -439,29 +428,20 @@ function EatHeldModel.install(world: any, m: any)
 			p.Parent = model
 			return p
 		end
-		local L, W, finish = shape.length, shape.width, shape.finish
-		local stick: Inst? = nil
-		for _, s in shape.sticks do
-			local p = part(s.name, Vector3.new(W, W, L), base * CFrame.new(s.across, 0, -L / 2), finish[1], finish[2])
-			p:SetAttribute(utensilAttr, true)
-			stick = p
-		end
-		local primary: Inst = stick
-		local tip = base * CFrame.new(0, 0, -L)
-		local bowl = shape.bowl
-		if bowl ~= nil then
-			-- a disc lying flat at the tip, its top level with it, so the food sits in it
-			local t, r = bowl.thickness, bowl.radius
+		local L, W = C.L, C.W
+		local primary: Inst = nil
+		for _, across in { -C.Gap / 2, C.Gap / 2 } do
 			local p = part(
-				bowl.name,
-				Vector3.new(t, 2 * r, 2 * r),
-				tip * CFrame.new(0, -t / 2, 0) * CFrame.Angles(0, 0, math.pi / 2),
-				finish[1],
-				finish[2]
+				PART.Chopstick,
+				Vector3.new(W, W, L),
+				base * CFrame.new(across, 0, -L / 2),
+				C.Finish[1],
+				C.Finish[2]
 			)
-			p.Shape = Enum.PartType.Cylinder
 			p:SetAttribute(utensilAttr, true)
+			primary = p
 		end
+		local tip = base * CFrame.new(0, 0, -L)
 		local piece = portionPiece(source)
 		if piece ~= nil then
 			mount(piece, model, tip, primary)
@@ -474,15 +454,15 @@ function EatHeldModel.install(world: any, m: any)
 		return model, primary
 	end
 
-	-- the morsel on its utensil (a Hand.UTENSIL; the chopsticks when nil), in the hand (the left for a LEFT-HANDED
-	-- player)
-	function world.holdFood(char: Diner, source: Entry, utensil: string?): Entry?
+	-- the morsel on the chopsticks, in the hand (the left for a LEFT-HANDED player); utensil is the held record's
+	-- (Hand.utensilFor's: the chopsticks for every food), kept for the callers' shape
+	function world.holdFood(char: Diner, source: Entry, _utensil: string?): Entry?
 		local left = isLeft(char)
 		local grip = handOf(char, left)
 		if grip == nil then
 			return nil
 		end
-		local model, primary = utensilModel(source, utensil, fromFist(grip, left, { 0, 0, -V.GripOut }))
+		local model, primary = utensilModel(source, fromFist(grip, left, { 0, 0, -V.GripOut }))
 		attach(char, model, grip, primary)
 		return model
 	end
@@ -501,10 +481,10 @@ function EatHeldModel.install(world: any, m: any)
 		return model
 	end
 
-	-- a carried item's copy for its Tool, loose: the entry's own copy, or the morsel on that utensil
+	-- a carried item's copy for its Tool, loose: the entry's own copy (utensil nil), or the morsel on the chopsticks
 	function world.toolModel(entry: Entry, utensil: string?, kind: string): Inst?
 		if utensil ~= nil then
-			local model, primary = utensilModel(entry, utensil, CFrame.identity)
+			local model, primary = utensilModel(entry, CFrame.identity)
 			return ready(model, primary, kind)
 		end
 		local copy, primary = copyOf(entry)
