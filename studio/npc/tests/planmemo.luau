@@ -78,10 +78,10 @@ test("the points read are a copy: a walk changing them leaves the kept plan as i
 	local cfg = newCfg()
 	local memo, q = kept(cfg)
 	local got = PlanMemo.lookup(memo, cfg, q)
-	assert(got ~= nil)
+	assert(got ~= nil, "lookup hit")
 	got[2] = pt(99, 99, 99)
 	local again = PlanMemo.lookup(memo, cfg, q)
-	assert(again ~= nil)
+	assert(again ~= nil, "lookup hit again")
 	eq(again[2].X, 10, "still the kept point")
 end)
 
