@@ -62,6 +62,8 @@ local CFG = {
 local KEY = "G1"
 -- the grill slots a strip takes (Kit.Food.Grill.Strip.Pieces' role), the tests' own; the stand-in grill holds as many
 local STRIP_SLOTS = 4
+-- the slots a side takes on the grill (Kit.Food.Grill.Classes' Slots' role), the tests' own, by grill class
+local SIDE_SLOTS = { Garlic = 2, Kimchi = 1 }
 -- the names a lay writes (EatHandWorld.laidAttrs): Kit.Food.Detail.Attr's shape, the tests' own values
 local LAY_NAMES = {
 	A = { FoodKind = "FoodKind", FoodItem = "FoodItem", Food = "Food", Class = "Class" },
@@ -413,7 +415,7 @@ local function newWorld()
 	end
 	function grill.placeSide(key, dish, cls, at, actor)
 		w.side = cls
-		w.used += 1
+		w.used += SIDE_SLOTS[cls]
 		return true, nil
 	end
 	function grill.cut(key, id, at, actor)
@@ -468,6 +470,9 @@ local function newWorld()
 				snap = 0.6,
 				sideClass = { GarlicDish = "Garlic", Banchan = "Kimchi" },
 				stripSlots = STRIP_SLOTS,
+				slotsOf = function(cls: string): number
+					return SIDE_SLOTS[cls]
+				end,
 			},
 			grill = function()
 				return if w.noGrill == true then nil else grill
@@ -846,6 +851,20 @@ test("a side off the garlic dish goes on the grill as its class; a kimchi morsel
 	eq(w.side, "Kimchi")
 end)
 
+test("a side needs its class's slots on the grill: one slot left refuses it with the Spot tick", function()
+	local w = newWorld()
+	local me = diner("a")
+	w.spot("Grill", K.Grill, 0)
+	local garlic = w.entry("GarlicDish", "Side")
+	eq(w.api.handPick(me, KEY, garlic.Name), true)
+	w.used = w.slots - SIDE_SLOTS.Garlic + 1
+	local ok, why = w.api.handPlace(me, KEY, "Grill")
+	eq(ok, false, "one slot short")
+	eq(why, R.Spot, "the tick")
+	w.used = w.slots - SIDE_SLOTS.Garlic
+	eq(w.api.handPlace(me, KEY, "Grill"), true, "its slots free")
+end)
+
 test("a wrap's hidden contents (Held, in no hand of their own) cannot be lifted", function()
 	local w = newWorld()
 	local me = diner("a")
@@ -1198,6 +1217,10 @@ test("a setting's glass goes down at its own table only; another table's spot is
 	glass.setting = KEY
 	w.clock += 1
 	eq(w.api.handPlace(me, KEY, "Drink_1"), true, "at its own table it goes down")
+end)
+
+test("the hand client's stew FoodKind (Hand.FOOD) is the server's", function()
+	eq(Hand.FOOD.Stew, EatNames.KIND.Stew)
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

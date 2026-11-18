@@ -493,6 +493,11 @@ do
 	-- a phone: a screen whose short side is this many px or less (the boards' breakpoint, brief 61 item 186.1;
 	-- EdgeSlot.phone): on a phone an open edge panel keeps only its own disc on the rail
 	D.PhoneShortSide = 500
+	-- the phone screen a Play-test's phone view lays the HUD out for (PlayKitView.viewport; the Phone boards' landscape
+	-- phone): width and height in px, touch 1, the parts of the ViewportOverrideAttribute's Vector3
+	D.PhoneViewportWidth = 844
+	D.PhoneViewportHeight = 390
+	D.PhoneViewportTouch = 1
 	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on HudIconShapes.Grid, answer 4), small
 	-- to large, and its line
 	D.IconSmall = 18
@@ -1917,8 +1922,6 @@ Kit.Atmosphere.Rain = {
 		LightInfluence = 0.5,                        -- half lit, so the streaks still catch the city's glow at night
 		Color = rgb(200, 206, 212),                  -- pale grey rain
 		lean = 10,                                   -- degrees from the vertical toward the wind
-		rate = 0.02,                                 -- streaks a second per square stud of strip at full rain
-		run = 80,                                    -- studs of strip per carrier
 	},
 	-- rain blowing into the portal's open ends, in the Streak's look: from a strip just outside each end under the
 	-- soffit, slanting in so it lands reach - depth to reach studs inside the end, over the terrace ends and loungers
@@ -2022,20 +2025,20 @@ Kit.Atmosphere.Interiors = {
 		-- (Kit.Display.Led, 1.5) keeps it bright inside
 		LiftHall = { AmbientScale = 0.25, Exposure = 0 },
 		-- Hanmadang (brief 65, the user: "an enclosed dark stadium fit for a rave"; answer 2, "Yes, a stadium
-		-- zone"): dark and clear of haze inside by day and night, so the rig's light carries the room; 0.4 of the
-		-- ambient with no exposure drop and half the sky's diffuse light (brief 65 items 7-8: "A bit lighter", then
-		-- "Raise the lighting in the stadium again"), so the seats, aisles and floor read at night. AmbientScale and
-		-- Exposure work as LiftHall's (the street's exposure is the
-		-- lower floor's, Client.LowerExposure). Scale: the Atmosphere's Density (the haze drawn by distance through walls,
-		-- the pale veil across the bowl) and Haze (its milkiness); Lighting's EnvironmentDiffuseScale and
-		-- EnvironmentSpecularScale (the sky's light and its reflection on the bowl's metal, which no roof stops).
-		-- Its Shape is set below, from Shapes
+		-- zone"): dark and clear of haze inside by day and night, so the rig's light carries the room, with the
+		-- seats, aisles and floor still readable at night (brief 65 items 7-8: "A bit lighter", then "Raise the
+		-- lighting in the stadium again"; brief 77, the user: "Also increase the brightness in Hanmadang stadium by
+		-- a bit", answer "A bit: 0.55 and 0.65"). AmbientScale and Exposure work as LiftHall's (the street's
+		-- exposure is the lower floor's, Client.LowerExposure), with no exposure drop. Scale: the Atmosphere's
+		-- Density (the haze drawn by distance through walls, the pale veil across the bowl) and Haze (its
+		-- milkiness); Lighting's EnvironmentDiffuseScale and EnvironmentSpecularScale (the sky's light and its
+		-- reflection on the bowl's metal, which no roof stops). Its Shape is set below, from Shapes
 		Stadium = {
-			AmbientScale = 0.4,
+			AmbientScale = 0.55,
 			Exposure = 0,
 			Scale = {
 				Atmosphere = { Density = 0.1, Haze = 0 },
-				Lighting = { EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 0.25 },
+				Lighting = { EnvironmentDiffuseScale = 0.65, EnvironmentSpecularScale = 0.25 },
 			},
 		},
 	},
@@ -6336,12 +6339,13 @@ Kit.ClubLife = {
 	VipLookAttribute = "EventLookIndex",
 	-- published to every client
 	Client = {
-		-- camera shake (ClubShake): starts subtle; the user tunes it live in Play
+		-- camera shake (ClubShake): subtle, tuned live in Play; brief 78, the user: "Make the default club/stadium camera
+		-- shake increase by 1.3x"
 		ShakeClub = 0.25,     -- strength at the club's tables and bar: barely felt
 		ShakePit = 1,         -- strength in the dance pit: full
 		ShakeRim = 0.15,      -- the falloff from pit to club strength past the pit's oval, a fraction of its radii
-		ShakeAngle = 0.503,   -- camera roll and pitch at full strength, degrees
-		ShakeMove = 0.0575,   -- camera offset at full strength, studs
+		ShakeAngle = 0.6539,  -- camera roll and pitch at full strength, degrees
+		ShakeMove = 0.07475,  -- camera offset at full strength, studs
 		ShakeFreq = 9,        -- Hz of the jitter's direction: a buzz, not a sway
 		ShakeSwellMin = 0.4,  -- the beat pulse's scale in quiet passages (1 at full swell), so they still pulse
 		ShakeDrop = 2,        -- a drop's jolt against one beat's pulse, a multiple of ShakeAngle and ShakeMove
@@ -14308,20 +14312,38 @@ Kit.Food = {
 				DoneWindow = 10, -- as Thin: 20 s from done to burnt with CharDelay
 			},
 			-- grill sides (item 43): "kimchi and garlic in about 15 s" with no flip; "mushrooms flip like meat". All burn
-			-- if left, the same 20 s past done as the meat
+			-- if left, the same 20 s past done as the meat. Garlic and mushrooms take Slots grate slots, twice a bite (brief 73:
+			-- "Sides take 2 places"); a class without Slots (the meats, kimchi) takes one
 			Kimchi = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
-			Garlic = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			Garlic = {
+				Kind = "side",
+				Slots = 2,
+				Fatty = false,
+				Flip = false,
+				BrowningAt = 5,
+				DoneAt = 15,
+				DoneWindow = 10,
+			},
 			-- king oyster mushroom slices: a side's 15 s, but on each side, as meat
-			Mushroom = { Kind = "side", Fatty = false, Flip = true, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			Mushroom = {
+				Kind = "side",
+				Slots = 2,
+				Fatty = false,
+				Flip = true,
+				BrowningAt = 5,
+				DoneAt = 15,
+				DoneWindow = 10,
+			},
 		},
 		CharDelay = 10, -- seconds from the end of the done window to burnt: DoneWindow + CharDelay is item 43's 20 s
 		BurntDeepen = 20, -- seconds a burnt side keeps darkening to full char (it is burnt from the start of this)
 		-- grate slots a grill holds, by the size class of the table it sits on (the runtime maps tables to classes). A
-		-- whole piece takes one, a strip Strip.Pieces (item 43: "about 8 on a 6-seat grill, 4 on a 2-seat")
+		-- bite takes one, a strip Strip.Pieces, garlic and mushrooms their class's Slots. The counts are generous so a
+		-- table's grill rarely runs out of room mid-meal
 		Capacity = {
-			Small = 4, -- a 2-top's or a lower 4-top's grill: item 43's 2-seat 4, one strip at a time
-			Trench = 4, -- a communal trench section of four stools: as much grate a diner as a lower 4-top's
-			Large = 8, -- a 6-top's grill: item 43's 8, one order's 2 strips cut into 4 each
+			Small = 8, -- a 2-top's or a lower 4-top's grill: 2 strips, or 8 bites
+			Trench = 8, -- a communal trench section of four stools: as much grate a diner as a lower 4-top's
+			Large = 16, -- a 6-top's grill: 4 strips, or 16 bites (two orders' strips cut into 4 each)
 		},
 		-- strips and cuts (item 43: "one grill order is 2 long strips, each cut into 4 bite pieces"; "3 clicks make 4")
 		Strip = {
@@ -14469,9 +14491,9 @@ Kit.Food = {
 		-- Flecks: the fat flecks on the faces, counts per side, R the radius range of a round fleck, BlockShare the
 		-- share that are short blocks instead (BlockL their length range, BlockAspect their width over length), T the thickness
 		-- (mostly sunk), Proud how far it stands off the crust.
-		-- the pieces' size against the prop slice and cut (brief 22 item 23, the user's "Mix"): small enough that a grill
-		-- holds about 4 on a Small pan, 8 on a Large and 6 on a trench section, laid flat side by side
-		-- (FoodRules.grillSpots fits them; the grill's capacity is what fits)
+		-- the pieces' size against the prop slice and cut (brief 22 item 23, the user's "Mix"): small enough that a Small
+		-- pan lays 4 whole pieces flat side by side, a Large pan 8 and a trench section more (GrillLay's cells,
+		-- FoodRules.grillSpots); Kit.Food.Grill.Capacity counts the slots those cells give, a bite being a share of one
 		V.PieceScale = 0.75
 		V.Cuts = {
 			thin = { -- chadolbaegi: a very thin sheet of brisket, wavy, its ends curled
@@ -15048,9 +15070,8 @@ Kit.Food = {
 		                            -- reseat or a slide along a bench does not end the sitting
 		HelpChance = 0.5,           -- the chance a server acting at a grill table flips a neglected piece there (decision 5):
 		                            -- about every other table visit, "sometimes"
-		-- NPC diners place a few pieces at a time (decision 17): at most NpcOnGrill pieces on the grill, one placed
-		-- every NpcPlaceGap seconds, while a raw meat plate has any
-		NpcOnGrill = 4,
+		-- NPC diners place a strip at a time (decision 17), as long as the grill has room for one (its slots,
+		-- Kit.Food.Grill.Capacity), one placed every NpcPlaceGap seconds, while a raw meat plate has any
 		NpcPlaceGap = { 3, 6 },
 	},
 	-- A diner's place, and telling a player their table and seat (brief 22 items 27-29, the user; ServerScriptService.
@@ -15401,6 +15422,49 @@ Kit.Food.Hand = {
 	Sounds = { Missed = "HandMissed", Spot = "HandTick" },
 }
 Kit.Food.Hand.Delay = 1.5 / Kit.Food.Hand.SendRate
+-- The order row over each ordering tablet (brief 71; ReplicatedStorage.DalbitFood.OrderRowRules and its server and client
+-- users): a row of item icons, each in a progress ring, floating above the tablet. Studs, seconds, counts. Runtime
+-- only: no Build or context constructor reads it, so it merges with its scripts.
+Kit.Food.OrderRow = {
+	MaxIcons = 6, -- brief 71 item 4: a longer row folds its rest into a +N chip
+	ShowDistance = 24, -- brief 71 item 9: about two tables; also bounds how many 3D views are drawn
+	TurnSeconds = 8, -- brief 71 item 10: one slow turn of an icon's model
+	IconStuds = 1, -- brief 71 item 11: an icon's size in the world
+	LandedFlash = 2, -- brief 71 item 8: how long a landed icon stays full and lit before it fades
+	FadeSeconds = 0.5, -- the fade after the flash: long enough to read as leaving, short enough not to linger
+	Hold = 0.95, -- a ring that outruns its estimate waits here, just short of full, until the real event
+	Detour = 1.6, -- a walk's path over its straight line: a real carry's path runs about this much longer than the straight line, so the ring's estimate matches the walk
+	CarryFallback = 10, -- seconds of carry when the tray's position is unknown (a warned fallback)
+	Lift = 0.7, -- studs from the tablet model's top to the row's bottom: clear of the screen and the table's props
+	RingFraction = 0.035, -- a ring's width as a share of the icon's side, so it scales with the world size
+	ModelFill = 1.55, -- the card camera's Fill for an icon: the model takes about 70 to 75% of the ring's inner diameter
+	BadgeFraction = 0.35, -- the count badge's and the +N chip's height as a share of the icon's side
+	GapStuds = 0.15, -- studs between neighbouring icons
+	IconChips = 4, -- an icon's design side, in Display.ChipHeight units: the badge and the +N chip read as small beside it
+	CheckSeconds = 0.25, -- how often a client re-checks which tablets are near: a walk covers little in that time
+	-- the menu item (MenuData key) that stands for each kitchen class on an NPC party's ticket, which carries only
+	-- classes. Each is the item whose model best matches what that class lays (FoodRules.layPieces):
+	ClassItem = {
+		Drink = "Soju", -- the Drink lay's default is the soju bottle and shot glasses (Kit.Food.Table.DrinkLay)
+		Banchan = "RefillBanchan", -- the only Banchan-class item: a table of banchan dishes
+		Plate = "SteamedRice", -- the cube look of the plain Default plate an NPC's plate gets (Japchae is noodles)
+		Stew = "KimchiJjigae", -- a stew pot
+		MeatSet = "PorkSet", -- the MeatPlate recipe, as the lay; the lay picks Thin or Thick at random, a Set shows Thick
+	},
+	-- the ring and icon look, by reference to the house display values (brief 71 item 13)
+	Look = {
+		Track = Kit.Display.RuleTransparency, -- the ring's track, always drawn
+		Rest = 0.3, -- the cooking pass: clearly present, not lit (a lower transparency than Display.RingTransparency)
+		Lit = 0, -- the carry pass and the landed flash: full strength
+		Cooking = 0.25, -- a cooking icon's model: a step under the landed flash's full strength
+		WaitRing = 0.85, -- a waiting icon's ring: much dimmer than an active one
+		WaitDim = 0.8, -- a waiting icon's model
+		Backing = Kit.Display.PlateSolid, -- the dark disc behind each model: the house panel's colour
+		BackingTransparency = Kit.Display.PlatePanelTransparency, -- and its usual transparency
+		Colour = Kit.Display.Ring, -- the cooking pass and the track
+		LitColour = Kit.Display.RingLit, -- the carry pass and the landed flash
+	},
+}
 -- the tipsy tracker's drink source (C5): the BindableEvents Eat makes in ServerStorage.<Kit.Food.Eat.ServerFolder>.
 -- Set into Kit.Food.Tipsy (b1's table, its rules and names) without replacing it, whichever is defined first
 if Kit.Food.Tipsy == nil then
@@ -15446,12 +15510,15 @@ Kit.Food.Pour = {
 -- press and release inside one tick, meets it; a PourEnd refused there leaves that pour running to its own end
 -- (PourRules.endsAt: full plus SpillAfter, or the bottle dry)
 Kit.Food.Hand.Gaps.PourEnd = Kit.Food.Pour.Tick
+-- the water bottle's splash acts (Douse on the grill, StewWater in the pot) are paced as a pour's start
+Kit.Food.Hand.Gaps.Douse = Kit.Food.Hand.Gaps.PourBegin
+Kit.Food.Hand.Gaps.StewWater = Kit.Food.Hand.Gaps.PourBegin
 -- the drinks acts' rate gaps (Interact.limiter on Kit.Food.Eat.Gaps; EatDrinks' PourRules.ACT names): the hand's
 Kit.Food.Eat.Gaps.pourBegin = Kit.Food.Hand.Gaps.PourBegin
 Kit.Food.Eat.Gaps.pourEnd = Kit.Food.Hand.Gaps.PourEnd
 Kit.Food.Eat.Gaps.swig = Kit.Food.Hand.Gaps.Swig
-Kit.Food.Eat.Gaps.douse = Kit.Food.Hand.Gaps.PourBegin
-Kit.Food.Eat.Gaps.stewWater = Kit.Food.Hand.Gaps.PourBegin
+Kit.Food.Eat.Gaps.douse = Kit.Food.Hand.Gaps.Douse
+Kit.Food.Eat.Gaps.stewWater = Kit.Food.Hand.Gaps.StewWater
 -- soju by volume (brief 31 6b3-D, the user: "By volume"; PourRules.measure): a straight glass of one of ByVolume's
 -- items (nothing else poured on top; PourRules.isStraight) counts toward Tipsy as its volume in shots, the glass's
 -- GlassShots over the ShotGlass recipe's (both Kit.Food.Pour's), so a beer glass of straight soju is that many shots.
@@ -18857,8 +18924,7 @@ do
 	-- the fixings' finish: GUST's titanium, J's roof posts' shoes and caps (the user, 21.30)
 	R.Finish.Fixing = Kit.SeoulTowers.Finish.TowerAccentMetalGust
 	R.Detail = {
-		HallPave = 0.1, -- gust-hall's paving top over J's slab (Steps.Base): a kjoint's foot. Its home is gust-hall's
-		-- Kit.Hall.PaveT (agreed 2026-11-13), not on this branch yet; the literal stays until that lands, then Room reads it
+		HallPave = Kit.Hall.PaveT, -- gust-hall's paving top over J's slab (Steps.Base): a kjoint's foot
 		NoseBack = 0.2, -- a nosing line's front back from its edge; the line is JointW wide
 		PlateIn = 0.8, -- a band plate's centre in from the band's top and bottom edges; the plate is CladIn square
 		CleatT = 0.1, -- a pad cleat along the tier, against the pad's end
@@ -18927,6 +18993,22 @@ do
 			RoleAttribute = "Role", -- a pad's or post's role (proposals.md (b))
 			-- the car's template in ServerStorage: Build/SkyCar builds it at edit time, SkyCarBuild clones it per Home pad
 			Template = "DalbitSkyCarTemplate",
+		}),
+		-- the cars' collision groups and the walk out of a seat, set at server start by the runtime
+		-- (ServerScriptService.DalbitSkyCar.SkyCarBodies, their one owner; brief 69 item 73, brief 75)
+		Bodies = table.freeze({
+			-- the underside (the shell, nozzles, leg struts and pads) never meets a character: people never hold a car
+			-- off; the interior (every other collidable part but the cabin floor) never meets a leaving character
+			Groups = table.freeze({
+				Underside = "SkyCarUnderside",
+				Interior = "SkyCarInterior",
+				Characters = "Characters", -- every player's and NPC's character
+				Leaving = "SkyCarLeaving", -- a character just out of a sky car seat
+			}),
+			-- seconds a character out of a seat passes through the interior (brief 75: "about 2 s"), and how often it is
+			-- checked again while it still overlaps the interior after that (sky-car's choice)
+			LeaveWindow = 2,
+			LeaveRecheck = 0.25,
 		}),
 		-- the invisible Root helper's box (studs): it neither shows, collides nor is queried, so any size serves
 		RootSize = Vector3.new(1, 1, 1),
@@ -19218,8 +19300,11 @@ do
 		-- the pilot HUD, the MOON menu's VIP tab, the staff panel's SKY CARS section and the indoor marker. Words are upper
 		-- case (Kit.Display's text); runtime only, no Build or context constructor reads it
 		Screen = table.freeze({
-			-- metres in one stud, the project's scale: the readouts' M and M/S
-			MetersPerStud = Kit.ClubLife.Show.MetersPerStud,
+			-- metres in one stud, the house's scale (an avatar is Kit.HallGear.AvatarMetres tall): the readouts' M and M/S
+			MetersPerStud = 1 / Kit.HallGear.StudsPerMetre,
+			-- the clearance line shows only on a probe hit within this many studs below Root, a landing aid (HEIGHT reads
+			-- the altitude over the street with no ray)
+			ClearanceReach = 300,
 			Words = table.freeze({
 				Title = "SKY CAR",
 				-- the pilot HUD's state word, one at a time; BOOST is also the touch button's
@@ -19234,6 +19319,7 @@ do
 				Height = "HEIGHT",
 				SpeedFormat = "%d M/S",
 				HeightFormat = "%d M",
+				ClearanceFormat = "%d M BELOW", -- the clearance to the surface below Root (the probe's hit)
 				Lock = "LOCK",
 				Locked = "LOCKED",
 				Exit = "EXIT",

@@ -69,6 +69,9 @@ test("noteSpill: a player's character notes their meal; an NPC's model is skippe
 			table.insert(noted, player)
 			return #noted
 		end,
+		douse = function(_key: string): boolean
+			return false
+		end,
 		stewWater = function(_key: string): boolean
 			return false
 		end,
@@ -87,6 +90,9 @@ test("noteSpill: with no FoodMeals hook a player's spill warns once", function()
 	local hooks = FoodWire.drinkHooks({
 		bus = {},
 		playerOf = playerOf,
+		douse = function(_key: string): boolean
+			return false
+		end,
 		stewWater = function(_key: string): boolean
 			return false
 		end,
@@ -97,12 +103,36 @@ test("noteSpill: with no FoodMeals hook a player's spill warns once", function()
 	eq(#said, 1, "one warning")
 end)
 
+test("douse and stewWater: the hooks are the game's functions, called with the table key", function()
+	local doused, watered = {}, {}
+	local hooks = FoodWire.drinkHooks({
+		bus = {},
+		playerOf = playerOf,
+		douse = function(key: string): boolean
+			table.insert(doused, key)
+			return true
+		end,
+		stewWater = function(key: string): boolean
+			table.insert(watered, key)
+			return false
+		end,
+		say = FoodWire.sayOnce(function() end),
+	})
+	eq(hooks.douse("T1"), true, "the grill's answer")
+	eq(hooks.stewWater("T2"), false, "the pot's answer")
+	eq(doused[1], "T1", "the grill got the key")
+	eq(watered[1], "T2", "the pot got the key")
+end)
+
 test("postJob: read at each call; unset warns once; the id passes on unchanged, a number (C6)", function()
 	local said, warn = recorder()
 	local bus: any = {}
 	local hooks = FoodWire.drinkHooks({
 		bus = bus,
 		playerOf = playerOf,
+		douse = function(_key: string): boolean
+			return false
+		end,
 		stewWater = function(_key: string): boolean
 			return false
 		end,

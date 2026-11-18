@@ -7151,9 +7151,14 @@ Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
              each cut into 4 with the scissors (one click a cut); each
              piece's two sides cook by their seconds down (about 20 s a
              side, burnt about 20 s past done), flipped by placing it again;
-             doneness shows by look and sound only. A grill holds 8 slots
-             at a 6-top, 4 at a 2-top or a trench section (a strip takes
-             4). Fatty cuts flare up about every 2 min (pieces there burn
+             doneness shows by look and sound only. A grill holds 16
+             slots at a 6-top, 8 at a 2-top or a trench section (brief 73:
+             a strip takes 4, a cut bite 1, garlic or a mushroom 2: Kit.Food.Grill
+             Capacity, Strip.Pieces, Classes Slots), so 4 strips at a
+             6-top, 2 elsewhere, or 16 and 8 bites. A cut bite is its
+             share of the strip's length long, its slab and meat too;
+             pieces with no point of their own (an NPC's) lie on a free
+             place of the grate (GrillLay). Fatty cuts flare up about every 2 min (pieces there burn
              twice as fast; water puts it out, else it dies after 10 s);
              burnt pieces dirty the grate and a server swaps it (SwapGrate).
              Garlic and mushrooms are GRILL items laid as their own dish
@@ -7290,6 +7295,28 @@ Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              list and the orders' window show whole rows only; on a short
              screen the category chips scroll in one row so the list keeps
              MinListRows; an order's line is its first item and +N MORE.
+             Each tablet Model also carries the attribute OrderRow (brief 71;
+             OrderRowRules.ATTR.Row), the table's open items for the row of
+             icons each client draws over it: a JSON string
+             (OrderRowRules.encode) of one entry per ticket per menu item,
+             oldest ticket first: { id "<ticket>:<item>", item, count, phase
+             Waiting | Cooking | Carrying | Landed, start (server time,
+             workspace:GetServerTimeNow), length (seconds), done }.
+             ServerScriptService.DalbitFood.FoodOrderRow writes it (FoodTablets
+             steps it each food pass; the logic is the pure OrderRowFeed) for
+             every grill tablet and every tablet place's tablet, NPC parties'
+             tickets included, only when it changes; unset until the tablet
+             first has an entry, "[]" once it has had one and has none. Phases
+             follow the panel's word (FoodRules.stateWord): Sent is Waiting;
+             before the plate is made Cooking (cook plus plate seconds from the
+             ticket); plated and not yet picked up Cooking with done; from the
+             server's pickup (FoodTray.pickup, wired by Food.server's
+             tablets.usePickups) Carrying, its length the straight line to the
+             tablet times Kit.Food.OrderRow.Detour at Kit.Npc.WalkSpeed plus,
+             for a lower-floor tray, the legs to the service lift's stands and
+             Kitchen.ride; Landed from FoodBus.Delivered for LandedFlash plus
+             FadeSeconds. An NPC ticket has no basket: each kitchen class
+             shows Kit.Food.OrderRow.ClassItem's menu item.
 House        Service (one job queue) carries Order, Bill, Visit, Cook,
              Plate, Lift and Carry; a party orders as it sits and is Served
              when its last tray lands. At server start a party already
@@ -7345,9 +7372,10 @@ Hand         Seated, the cursor decides what is hovered and clicked
              chest (HandStand, HandPresence). LEFT-HANDED
              (Kit.Settings) reaches with the left arm. Contract:
              docs/detail-notes/6b/interfaces.md C1 to C8.
-Eating       Put the cursor on your own head or upper body (or the
-             table's near edge) and click to eat or sip (on a phone, tap
-             your character); on another diner it feeds them. Every food takes several bites and empties in steps
+Eating       Take a food or drink tool out and press (a click, a tap or
+             the gamepad's right trigger) anywhere that is not one of
+             your table's spots: a bite, sip or swig (ToolIntent rule 7;
+             the head is no target, brief 37). Every food takes several bites and empties in steps
              (Kit.Food.Eat.Bites: 2, a wrap 3, rice 5; a shared dish gives
              6 portions). A lettuce leaf on your plate with meat on it
              folds into a wrap. Food goes back to the table when you stand;

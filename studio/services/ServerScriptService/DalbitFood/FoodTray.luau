@@ -11,8 +11,9 @@
 --       Service, its welds' name, the grate's and the MeatPlate kind (FoodRules.layPieces' piece kind)
 --   FoodTray.new(m, lay, deps?) -> FoodTray   m: { Kit, Tables, FoodModels, TableItems, shared (ReplicatedStorage.
 --       DalbitFood), npcs (ServerScriptService.DalbitNpcs), FoodBus?, root? (where a seat group's holder path starts;
---       default the DataModel) }; lay: FoodLay's; deps: { TableDetail, Spots, FoodModelKit?, JobKinds? } (default:
---       required from m.shared by NAME; JobKinds Service.KIND from m.npcs' NAME.Service)
+--       default the DataModel) }; lay: FoodLay's; deps: { TableDetail, Spots, FoodModelKit?, JobKinds?, Clock? } (default:
+--       required from m.shared by NAME; JobKinds Service.KIND from m.npcs' NAME.Service; Clock os.clock, the
+--       kitchen's clock)
 --   trayFor(ticket) -> { Model }        ticket: Kitchen's ticket record, of which it reads id, key, owner, items
 --       and payload (FoodLay.plan and FoodRules.layPieces read the last four). One or two unparented tray Models
 --       (FoodModels.tray, seeded by the ticket's id), each with PrimaryPart Board (FoodNames.TRAY.Base); every part
@@ -22,6 +23,10 @@
 --       rectangle (FoodModels.plateSize), any other kind the square round its FoodModels.footprint; it lies as its slot
 --       says (TrayRules' turned: a quarter turn). Pieces no tray holds (TrayRules' overflow, or a piece with no
 --       footprint) ride with the last tray unseen, with a warning; a ticket whose pieces can't be planned gets no tray
+--   pickup(id) -> Pickup?               a ticket's latest pickup (brief 71, the order row's carry start): { at (Clock's
+--       seconds at the trayFor call that filled it), trays (the Models it returned still standing) }. The latest call
+--       for an id replaces the earlier (a tray given back and filled again restarts the carry); a call that returns no
+--       tray stamps nothing; a table job's tray never does. It ends with its last tray's set-down or destruction
 --   trayForJob(kind, key, spotId?) -> { Model }   a table job's tray (C6: SwapGrate, ReplaceWater have no ticket):
 --       one tray as trayFor's (PrimaryPart Board, welded, unanchored, massless), carrying the job's load
 --       (TrayRules.jobLoad) at the board's centre tagged with its spot kind: SwapGrate the clean grate (Kit.Npc.JobProps'
@@ -56,10 +61,14 @@ type Spots = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type FoodModelKit = typeof(require(game.ReplicatedStorage.DalbitFood.FoodModelKit))
 type Service = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
 
-export type Deps = { TableDetail: any, Spots: any, FoodModelKit: any?, JobKinds: any? }
+export type Deps = { TableDetail: any, Spots: any, FoodModelKit: any?, JobKinds: any?, Clock: (() -> number)? }
+
+-- the trays a ticket's latest trayFor filled and when
+export type Pickup = { at: number, trays: { Inst } }
 
 export type FoodTray = {
 	trayFor: (ticket: any) -> { Inst },
+	pickup: (id: number) -> Pickup?,
 	trayForJob: (kind: string, key: string, spotId: string?) -> { Inst },
 	setDown: (ticket: any, tray: Inst) -> boolean,
 }
@@ -129,9 +138,30 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 		}
 	end
 	local TableDetail, Spots, FoodModelKit, jobKinds = d.TableDetail, d.Spots, d.FoodModelKit, d.JobKinds
+	local clock: () -> number = if d.Clock ~= nil then d.Clock else os.clock
 	local A, CFG, V = Kit.Food.Detail.Attr, Kit.Food.Tray, Kit.Food.Models.Tray
 	local board = { l = V.L - 2 * V.Border, w = V.W - 2 * V.Border }
 	local records: { [Inst]: Record } = {}
+	-- each ticket's latest pickup, and the ticket each of its standing trays was filled for
+	local pickups: { [number]: Pickup } = {}
+	local trayTicket: { [Inst]: number } = {}
+
+	-- the tray leaves its ticket's pickup, which ends with its last tray
+	local function leavePickup(tray: Inst)
+		local id = trayTicket[tray]
+		if id == nil then
+			return
+		end
+		trayTicket[tray] = nil
+		local held = pickups[id]
+		local at = if held ~= nil then table.find(held.trays, tray) else nil
+		if held ~= nil and at ~= nil then
+			table.remove(held.trays, at)
+			if #held.trays == 0 then
+				pickups[id] = nil
+			end
+		end
+	end
 
 	local function forget(tray: Inst)
 		local rec = records[tray]
@@ -139,6 +169,7 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 			records[tray] = nil
 			rec.gone:Disconnect()
 		end
+		leavePickup(tray)
 	end
 
 	-- a planned piece built from its recipe's full on the board, its foot at plan (x, y) on the board's top
@@ -282,7 +313,23 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 				table.insert(out, model)
 			end
 		end
+		if #out > 0 and type(ticket.id) == "number" then
+			-- a fill replaces the ticket's earlier pickup: its trays were given back
+			for tray, owner in trayTicket do
+				if owner == ticket.id then
+					trayTicket[tray] = nil
+				end
+			end
+			pickups[ticket.id] = { at = clock(), trays = table.clone(out) }
+			for _, tray in out do
+				trayTicket[tray] = ticket.id
+			end
+		end
 		return out
+	end
+
+	local function pickup(id: number): Pickup?
+		return pickups[id]
 	end
 
 	-- the clean grate a SwapGrate's server brings: the blocks of Kit.Npc.JobProps' fresh grate, standing on the board's
@@ -432,6 +479,7 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 
 	return {
 		trayFor = trayFor,
+		pickup = pickup,
 		trayForJob = trayForJob,
 		setDown = setDown,
 	}

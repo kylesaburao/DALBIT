@@ -34,7 +34,8 @@
 -- Eat.stewStep on every Stew entry under Tables (each pot's ClearPot once it has boiled dry).
 -- The 6b3 hooks (interfaces.md C6, C7): the grill's CHEF tally goes to FoodMeals.noteChef (grill.setChef); once Eat has
 -- connected, Eat.drinkHooks gets FoodWire's postJob (FoodBus.postJob read at each call), noteSpill (FoodMeals.noteSpill
--- for a player's character; an NPC's is skipped) and stewWater (Stew.water on the table's pot). MenuServer's mayOrderAt
+-- for a player's character; an NPC's is skipped), douse (grill.hand.douse on the table's grill) and stewWater (Stew.water on
+-- the table's pot). MenuServer's mayOrderAt
 -- is Tables.mayOrder (FoodHooks). The grate's SwapGrate job (C6) is posted through FoodWire.grateSwap from the grill's
 -- onSwapGrate, at the table's Grill spot, and its FoodBus.JobDone swaps the grate (FoodGrill.swapGrate). Every warning
 -- goes out once per reason (FoodWire.sayOnce).
@@ -257,6 +258,7 @@ if eatConnected then
 			return Players:GetPlayerFromCharacter(char)
 		end,
 		noteSpill = meals.noteSpill,
+		douse = grill.hand.douse,
 		stewWater = stewWater,
 		say = report,
 	}))
@@ -287,6 +289,7 @@ local FoodTray = require("./FoodTray")
 local foodTray = FoodTray.new(m, lay)
 FoodBus.trayFor = foodTray.trayFor
 FoodBus.trayForJob = foodTray.trayForJob
+tablets.usePickups(foodTray.pickup)
 FoodBus.setDown = foodTray.setDown
 FoodBus.hasFood = world.hasFood
 FoodBus.npcGrill = grill.npcGrill

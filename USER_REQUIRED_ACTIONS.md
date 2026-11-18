@@ -63,6 +63,8 @@ A's glass: it is refused and nothing pours. C does the same: it pours. A pours i
 
 ## Done
 
+Eating animations (brief 74): all 16 clips of `studio/anim/out/eating` uploaded by the user 2026-11-17; ids passed to food for Kit.Npc.Anim.
+
 - Brief 61 items 206 and 218, the DJ backspin sounds (2026-11-14): RecordRewind 78686973939594, RecordChop
   82213595634202. They are set in `MixConfig.Scrub` by mb2.
 

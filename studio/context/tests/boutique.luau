@@ -3,9 +3,11 @@
 -- marketFront gives Shops.build for a sunken market unit, then checks on the anchors and prompts the runtime fills
 -- (Kit.Profile.Display) and studio/gates/joints.luau (joints and coplanar faces) on the shop. Context is a stand-in
 -- with no finishes (the boutique's are all Kit's). Run from the repo root:
+--     tools/rs/bin/mockrun boutique
 --     python3 studio/context/tests/boutique.py
 -- The driver bundles build_mock_test's sources with this chunk; its arguments are the mock's context table and a chunk
--- returning { Shops, DistrictPlan, joints } sources. Prints one line per check, the counts and the gate's report, and
+-- returning { Shops, DistrictPlan, joints, DisplayRules } sources, with a Siblings table of the
+-- other modules Shops is split into when the driver has any (luaubundle's boutique::SHOPS_MODULES). Prints one line per check, the counts and the gate's report, and
 -- errors when a check or the gate fails.
 local ctx, SRC = ...
 local env, methods, requireModule, kit = ctx.env, ctx.methods, ctx.requireModule, ctx.kit
@@ -26,15 +28,38 @@ end }
 local DP = assert(loadstring(srcs.DistrictPlan, "DistrictPlan"))()
 local BuildRoot, Context, DistrictPlan = {}, {}, {}
 local stand = { [BuildRoot] = kit, [Context] = { Finish = {} }, [DistrictPlan] = DP }
-local shopsChunk = assert(loadstring(srcs.Shops, "Shops"))
-setfenv(shopsChunk, setmetatable({
-	script = { Parent = { BuildRoot = BuildRoot, Context = Context, DistrictPlan = DistrictPlan } },
+-- the sibling modules of Shops (srcs.Siblings, by name): each is a field of the chunks' script.Parent, and requiring
+-- it loads its source once, through the environment Shops itself runs in
+local parent = { BuildRoot = BuildRoot, Context = Context, DistrictPlan = DistrictPlan }
+local siblingLoaders, siblings = {}, {}
+local chunkEnv
+local function loadModule(name: string, source: string)
+	local chunk = assert(loadstring(source, name))
+	setfenv(chunk, chunkEnv)
+	return chunk
+end
+for name, source in srcs.Siblings or {} do
+	local token = {}
+	parent[name] = token
+	siblingLoaders[token] = function()
+		if siblings[name] == nil then
+			siblings[name] = loadModule(name, source)()
+		end
+		return siblings[name]
+	end
+end
+chunkEnv = setmetatable({
+	script = { Parent = parent },
 	game = services,
 	require = function(m)
+		local loader = siblingLoaders[m]
+		if loader then
+			return loader()
+		end
 		return stand[m] or requireModule(m)
 	end,
-}, { __index = env }))
-local Shops = shopsChunk()
+}, { __index = env })
+local Shops = loadModule("Shops", srcs.Shops)()
 local Kit = requireModule(kit.Kit)
 local X = Kit.Profile.Display
 

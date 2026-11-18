@@ -10,6 +10,7 @@
 --     postJob(kind, key, spot?) -> id?   FoodWire.poster's
 --     noteSpill(char)          the spill on the player's meal (FoodMeals.noteSpill) for a player's character; an NPC's
 --         model (no player) is skipped
+--     douse(key) -> boolean       d.douse (the grill's: FoodGrillHand.douse)
 --     stewWater(key) -> boolean   d.stewWater
 --     [PourRules.HOOK.poured](char, target)   d.poured (FoodHooks.poured), when given
 --   FoodWire.stewWater(d: StewDeps) -> (key) -> boolean   a splash into the table's stew pot: the first Stew entry
@@ -78,6 +79,7 @@ export type DrinkDeps = {
 	bus: Bus,
 	playerOf: (char: Inst) -> Inst?, -- Players:GetPlayerFromCharacter
 	noteSpill: ((player: Inst) -> number?)?, -- FoodMeals' noteSpill
+	douse: (key: string) -> boolean,
 	stewWater: (key: string) -> boolean,
 	poured: ((char: Inst, target: Inst) -> ())?, -- FoodHooks.poured
 	say: Say,
@@ -85,6 +87,7 @@ export type DrinkDeps = {
 export type Hooks = {
 	postJob: Post,
 	noteSpill: (char: Inst) -> (),
+	douse: (key: string) -> boolean,
 	stewWater: (key: string) -> boolean,
 	poured: ((char: Inst, target: Inst) -> ())?,
 }
@@ -106,6 +109,7 @@ function FoodWire.drinkHooks(d: DrinkDeps): Hooks
 	return {
 		postJob = postJob,
 		noteSpill = noteSpill,
+		douse = d.douse,
 		stewWater = d.stewWater,
 		[PourRules.HOOK.poured] = d.poured,
 	}

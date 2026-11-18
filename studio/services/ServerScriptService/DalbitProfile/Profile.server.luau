@@ -45,7 +45,7 @@
 --   ProfileApi (ProfileApiRuntime): the grants, sections and signals other systems use; grant() tells it each grant that
 --     lands, ProfileAreaRun each area entry, and the request and store paths each purchase.
 --   Owed MOON (ProfileOwedRun): a held gift dropped at its recipient's save is repaid to its giver once, at once when
---     they are here, else at their next load, with the line Kit.MoonPanel.Reason_RecipientOwns.
+--     here, else at their next load (Reason_RecipientOwns); a paid one never settled, at the next (Reason_Cancelled).
 --   Result (ProfileResultRuntime, the contract ReplicatedStorage.DalbitProfile.ProfileResult): each Buy, Gift, BuyRobux and
 --     GiftTargets request answered to its sender: pending, ok, failed with a reason, sent, recipient left; GiftTargets
 --     answers who a gift can go to (never the asker, an owner of the item or one it is held for: ProfileRules.owns).
@@ -303,21 +303,19 @@ local result: ProfileResultRuntime.Runtime<Player> -- the Result remote's answer
 local owed: ProfileOwedRun.Run<Player> -- the MOON owed back for dropped gifts (below, once the store exists)
 
 -- a held gift whose payment landed (ProfileRules.saved's deliver): the item into its recipient's ledger, if they are
--- still here (their state stays while they leave) and don't own it already; else the gift is cancelled and the giver
--- refunded (ProfileRules.deliver's or refund's entry, saved with their next save), with a warning and no toast
+-- here and not leaving (a leave's last write may be past) and don't own it already; else the gift is cancelled and the
+-- giver refunded (ProfileRules.deliver's or refund's entry, saved with their next save), with a warning and no toast
 local function deliverGift(player: Player, s, g)
 	local target, ts = nil, nil
 	for other, state in states do
-		if state.session == g.recipient then
+		if state.session == g.recipient and not state.leaving then
 			target, ts = other, state
 		end
 	end
 	if target ~= nil and ts ~= nil and ProfileRules.deliver(s.session, g, R) then
 		schedule(target, ts, K.SaveDelay)
 		publish(target, ts)
-		if not ts.leaving then
-			toast(target, string.format(K.GiftToast, g.entry.from))
-		end
+		toast(target, string.format(K.GiftToast, g.entry.from))
 		result.giftDelivered(g.entry)
 		return
 	end
@@ -522,7 +520,7 @@ owed = ProfileOwedRun.new({
 	liveState = liveState,
 	changed = changed,
 	toast = toast,
-	line = Kit.MoonPanel.Reason_RecipientOwns,
+	lines = { owns = Kit.MoonPanel.Reason_RecipientOwns, cancelled = Kit.MoonPanel.Reason_Cancelled },
 	spawn = task.spawn,
 	say = SayOnce.new(warn),
 })

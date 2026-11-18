@@ -122,3 +122,12 @@ Round 3, stages of consumption (2026-11-16):
     (rules.md "Asset names").
 19. **Order of work:** "Sheet first as planned" (against the rec of a 3-item pilot). Every item is made and judged, the
     user reviews the one sheet (item 3), then the whole upload.
+
+## Round 2 (2026-11-17, dir5, food's item 18 questions)
+
+20. **Somaek's vessels:** the user chose "Beer + soju bottles, beer glass" (the item 18 text said "the beer bottle and
+    beer glass, as now", but the build laid the soju bottle and shots). Somaek lays a beer bottle, a soju bottle and a
+    beer glass.
+21. **Liquid and ice finishes** (director, keeps today's build): the 15 new entries in Kit.Food.Models.Finish mix
+    existing Palette swatches and add no Palette or Kit.Finish entry, so they are within the freeze.
+22. **Menu card glyphs per vessel** (director): not in this pass; the cards keep the BeerGlass glyph. Next pass.
