@@ -17035,6 +17035,32 @@ Kit.Food.Hand = {
 	Sounds = { Missed = "HandMissed", Spot = "HandTick" },
 }
 Kit.Food.Hand.Delay = 1.5 / Kit.Food.Hand.SendRate
+-- The seated arm (brief 74 item 40; HandArmRules, HandSeatArm, HandRig). Studs, seconds, degrees. Runtime only: no Build
+-- or context constructor reads it, so it merges with its scripts.
+Kit.Food.Hand.Seated = {
+	-- at rest (the cursor on nothing usable) the hand waits low over your plate: RestAhead ahead of the shoulder (flat),
+	-- RestIn toward your middle, RestLift over the table top, so the elbow hangs low and in
+	RestAhead = 1.2,
+	RestIn = 0.4,
+	RestLift = 0.6,
+	-- the blend from rest to a usable target closes over ReachEase, back to rest over RestEase (a slower settle), each
+	-- EaseLeft of the gap left by then, as the reach's own ease
+	ReachEase = 0.25,
+	RestEase = 0.4,
+	EaseLeft = Kit.Food.Hand.EaseLeft,
+	-- the shoulder's cone: ConeAngle degrees round the seat's forward dipped ConeDip down (the table lies below the
+	-- shoulder), so the hand never reaches behind, above the head or across the back
+	ConeAngle = 65,
+	ConeDip = 35,
+	-- the hand reaches ArmLength of the arm's own length (upper arm, lower arm, half the hand) from the shoulder, so the
+	-- elbow never locks straight, plus the lean's forward shift; past that a target is out of reach and not usable
+	ArmLength = 0.95,
+	-- the elbow's pole, an Attachment under the upper torso PoleOut to the arm's side and PoleDown below its centre: the
+	-- elbow bends down and out
+	PoleOut = 2,
+	PoleDown = 1.5,
+	PoleName = "HandPole",
+}
 -- The order row over each ordering tablet (brief 71; ReplicatedStorage.DalbitFood.OrderRowRules and its server and client
 -- users): a row of item icons, each in a progress ring, floating above the tablet. Studs, seconds, counts. Runtime
 -- only: no Build or context constructor reads it, so it merges with its scripts.

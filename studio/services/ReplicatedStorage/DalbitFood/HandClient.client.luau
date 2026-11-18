@@ -22,9 +22,10 @@
 -- in photo mode (Kit.PhotoMode.Attribute on the LocalPlayer; InputGate) nothing is targeted, nothing glows, no ghost shows
 -- and no press, tap or right click acts, as over UI; so too while a work tool is out (WorkStandDown: a Tool whose
 -- Kit.Food.Tools.GearAttribute is ToolNames.GEAR.Work; the work client has the press);
--- the mouse icon always stays shown. An IKControl on the right arm (LEFT-HANDED in SETTINGS: the left) only animates
--- toward the cursor: it hovers over what is under it, waits at the table's edge when the cursor is off it and freezes
--- over UI. While Hand.ATTR.HandPause (a server time) is ahead, an animation has the arm: the IK lets go and the target
+-- the mouse icon always stays shown. An IKControl on the right arm (LEFT-HANDED in SETTINGS: the left) rests low over
+-- your plate while the cursor is on nothing usable, and eases toward what it is on while that is usable and in reach
+-- (an item to take, or holding something a spot that takes it), inside the shoulder's cone (HandSeatArm,
+-- HandArmRules); the hand hovers over what is under it and freezes over UI. While Hand.ATTR.HandPause (a server time) is ahead, an animation has the arm: the IK lets go and the target
 -- holds, then eases back in over PauseEase. Clicks and taps send Remotes.Hand (seq, act, ...);
 -- Remotes.HandResult (seq, ok, reason) answers, Missed with the chopsticks' snap and its click, Spot with the soft tick,
 -- except a drink's: a held glass or bottle clicked onto a full spot does nothing (brief 37 answer 138), so a spot the
@@ -67,6 +68,7 @@ local HandArm = require("./HandArm")
 local HandScene = require("./HandScene")
 local HandStand = require("./HandStand")
 local HandRig = require("./HandRig")
+local HandSeatArm = require("./HandSeatArm")
 local HandOutline = require("./HandOutline")
 local HandTools = require("./HandTools")
 local ToolIntent = require("./ToolIntent")
@@ -187,6 +189,7 @@ type Life = {
 	root: BasePart,
 	scene: HandScene.Scene,
 	rig: HandRig.Rig,
+	arm: HandSeatArm.Arm, -- seated: rest, or reach toward what is usable
 	outline: HandOutline.Outline,
 	aim: HandAim.State,
 	input: HandAim.Input,
@@ -381,6 +384,8 @@ local function scan(l: Life)
 	end
 	l.pourTo = if l.pick == nil then tools.pourGlow(l.character, l.rayHit) else nil
 	local glowKind, heldModel = tools.hover(l, kind, l.character:FindFirstChild(E.HeldName))
+	local reachTo = HandSeatArm.targetOf(l.scene, l.pick, l.hovered, l.landing)
+	l.arm:aim(reachTo, reachTo ~= nil and not l.still)
 	local dark = touchOnly or l.still -- a phone shows no hover; photo mode shows nothing
 	HandGlow.spots(l.levels, if dark then nil else glowKind, l.scene.spots, l.hovered, l.scene.standing, T)
 	local landing, hovered = l.landing, l.hovered
@@ -462,11 +467,12 @@ local function frame(l: Life, dt: number)
 	if w >= 1 then
 		HandAim.step(l.aim, l.input, l.scene.rect, dt, T)
 	end
-	local world = l.scene:toWorld(l.aim.x, l.aim.y, l.aim.z)
-	l.rig:set(world, l.aim.lean)
+	local world, blend = l.arm:step(l.aim, dt)
+	local lean = l.aim.lean * blend
+	l.rig:set(world, lean)
 	fadeGlows(l, dt)
-	if HandInterp.shouldSend(l.sender, os.clock(), world.X, world.Y, world.Z, l.aim.lean, T.SendRate, T.MinMove) then
-		sendAim(world, l.aim.lean)
+	if HandInterp.shouldSend(l.sender, os.clock(), world.X, world.Y, world.Z, lean, T.SendRate, T.MinMove) then
+		sendAim(world, lean)
 	end
 end
 
@@ -745,7 +751,8 @@ local function start(character: Model)
 		return
 	end
 	local scene = HandScene.new(key, seat, T)
-	local rig = HandRig.new(character, HandArm.chain(T.Arm, player:GetAttribute(T.LeftHandedAttr)), T)
+	local chain = HandArm.chain(T.Arm, player:GetAttribute(T.LeftHandedAttr))
+	local rig = HandRig.new(character, chain, T)
 	if scene == nil or rig == nil then
 		return
 	end
@@ -764,6 +771,7 @@ local function start(character: Model)
 		root = root,
 		scene = scene,
 		rig = rig,
+		arm = HandSeatArm.new(rig, root, scene, HandArm.side(T.Arm, chain), T.Seated),
 		outline = outline,
 		aim = HandAim.new(),
 		input = { hit = false, x = 0, z = 0, overUi = false, under = 0, sx = 0, sz = 0 },
