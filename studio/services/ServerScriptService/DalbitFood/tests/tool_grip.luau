@@ -190,6 +190,10 @@ local function newWorld(players: any?)
 					Strip = piece.strip,
 				}
 			end,
+			-- a piece's share of its strip, as the attributes name it (the whole strip when none)
+			decode = function(attrs)
+				return { len = attrs.Length or 1 }
+			end,
 		},
 		-- a carried item's recipe builds its piece from the attributes it is given (portionLook); every other recipe a
 		-- drink look 2 tall (hold's copy)
@@ -640,6 +644,86 @@ test("a platter's strip is a raw, unturned, frozen Piece of the platter's cut an
 	eq(attrs.Secs1 + attrs.Secs2, 0, "no seconds on either side: raw")
 	eq(attrs.Slots, KIT.Food.Grill.Strip.Pieces, "a strip's slots")
 	tipsPiece(copy)
+end)
+
+-- the tips' grip on an item that keeps its own size (a strip, a leaf, a wrap): the item built `size` long (portionLook's
+-- parts), so its extent is size + two spreads along x, and the grip a share of it in from its low end (the tests' own
+-- value, as EatHeldModel's TIP_GRIP_SHARE names it)
+local GRIP_SHARE = 0.1
+local EXTENT = 2 + 2 * PIECE_SPREAD
+local function longBuilt(source, kind)
+	local world = newWorld()
+	local real = portionLook
+	portionLook = function(item)
+		return real(item, 2)
+	end
+	local copy = world.toolModel(source, CHOPSTICKS, kind)
+	portionLook = real
+	assert(copy ~= nil, "a copy")
+	return foodParts(copy)
+end
+local function near(actual: number, expected: number, what: string)
+	if math.abs(actual - expected) > 1e-9 then
+		error(string.format("%s: expected %g, got %g", what, expected, actual), 2)
+	end
+end
+-- the piece keeps its built size (HeldScale only) and the tips sit at its low end along x, the rest reaching out
+local function keepsSizeGrippedAtEnd(parts, what: string)
+	eq(#parts, 3, what .. ": the recipe's three parts")
+	local tip = CFrame.new(0, 0, -V.Chopsticks.L)
+	local lo, hi = math.huge, -math.huge
+	for i, p in parts do
+		eq(p.Size, Vector3.new(2, 0.02, 0.02) * HELD_SCALE, what .. ": part " .. i .. " at its built size, HeldScale")
+		local at = tip:ToObjectSpace(p.CFrame)
+		lo, hi = math.min(lo, at.x - p.Size.X / 2), math.max(hi, at.x + p.Size.X / 2)
+	end
+	near(lo, -GRIP_SHARE * EXTENT * HELD_SCALE, what .. ": the low end is the grip share behind the tips")
+	near(hi, (1 - GRIP_SHARE) * EXTENT * HELD_SCALE, what .. ": the rest reaches out past them")
+	assert(hi - lo > math.max(V.Morsel.W, V.Morsel.H, V.Morsel.L), what .. ": longer than a morsel")
+end
+
+test("a platter's strip keeps its size, gripped near one end", function()
+	keepsSizeGrippedAtEnd(
+		longBuilt(dish(KIND.Meat, "MeatPlate", { FoodItem = "Galbi", Class = "Thick" }), I.Strip),
+		"strip"
+	)
+end)
+
+test("a grill Piece of the whole strip keeps its size, a cut Piece is fitted to a morsel", function()
+	local whole = dish(V.Piece, RECIPE.Piece, { FoodItem = "Galbi", Frozen = true, Length = 1 })
+	keepsSizeGrippedAtEnd(longBuilt(whole, I.Piece), "whole piece")
+	local cut = dish(V.Piece, RECIPE.Piece, { FoodItem = "Galbi", Frozen = true, Length = 0.25 })
+	local k = math.max(V.Morsel.W, V.Morsel.H, V.Morsel.L) / EXTENT
+	for i, p in longBuilt(cut, I.Piece) do
+		eq(p.Size, Vector3.new(2, 0.02, 0.02) * k * HELD_SCALE, "cut piece part " .. i .. " fitted, then at HeldScale")
+	end
+end)
+
+test("a leaf and a wrap keep their size, gripped near one end", function()
+	keepsSizeGrippedAtEnd(longBuilt(dish(KIND.Plate, "Basket", {}), I.Leaf), "leaf")
+	keepsSizeGrippedAtEnd(longBuilt(dish(KIND.Plate, "Leaf", {}), I.Wrap), "wrap")
+end)
+
+test("a morsel, a side and a spoonful are still fitted to a morsel, the tips at their centre", function()
+	local k = math.max(V.Morsel.W, V.Morsel.H, V.Morsel.L) / EXTENT
+	local tip = CFrame.new(0, 0, -V.Chopsticks.L)
+	for what, source in
+		{
+			morsel = dish(KIND.Banchan, "Banchan", { Food = 3, FoodItem = "Spinach" }),
+			side = dish(KIND.Side, "GarlicDish", { FoodItem = "Garlic" }),
+			spoonful = dish(KIND.Stew, "Stew", { Food = 2, FoodItem = "KimchiJjigae" }),
+		}
+	do
+		local kind = if what == "side" then I.Side elseif what == "spoonful" then I.Spoonful else I.Morsel
+		for i, p in longBuilt(source, kind) do
+			eq(p.Size, Vector3.new(2, 0.02, 0.02) * k * HELD_SCALE, what .. " part " .. i .. " fitted")
+			near(
+				tip:ToObjectSpace(p.CFrame).x,
+				(i - 2) * PIECE_SPREAD * k * HELD_SCALE,
+				what .. " part " .. i .. " centred"
+			)
+		end
+	end
 end)
 
 test("a frozen grill piece's entry is its own Piece at the tips, in the hand through holdWhole", function()
