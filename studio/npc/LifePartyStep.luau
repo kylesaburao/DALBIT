@@ -30,7 +30,7 @@ local Kit, Machine, Service, Staff = D.Kit, D.Machine, D.Service, D.Staff
 local Kitchen = D.Kitchen
 local C = Kit.Npc
 local CELEB = Kit.Celeb
-local Want, State, Event = N.Want, N.State, N.Event
+local Want, State = N.Want, N.State
 local clubberStay = LifeLinks.clubberStay
 local isClub = LifeBuilding.isClub
 local finishArrival = LifeParties.finishArrival
@@ -114,7 +114,7 @@ local function stepParty(p: Party, view: any, now: number)
 		and p.state ~= State.Leave
 		and p.state ~= State.Gone
 	then
-		Machine.handle(p, Event.Leave, now, C, S.rng)
+		Machine.abandon(p, now)
 		if p.state ~= p.seen then
 			changed(p, p.seen, now)
 		end

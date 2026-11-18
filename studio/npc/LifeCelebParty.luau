@@ -59,6 +59,7 @@ local StandSearch = require("./StandSearch")
 local GuardExits = require("./GuardExits")
 local NpcAnimNames = require("./NpcAnimNames")
 local NpcAnimSlots = require("./NpcAnimSlots")
+local PoseHold = require("./PoseHold")
 
 local Kit, Machine, Claims, NpcBody, HouseRules = D.Kit, D.Machine, D.Claims, D.NpcBody, D.HouseRules
 local NpcWalk, Lifts = D.NpcWalk, D.Lifts
@@ -410,9 +411,15 @@ end
 
 -- the star's Pose slot holds name looped (Visit.pose, below; a pose with no id plays nothing)
 local function poseOn(npc: any, name: string, seconds: number)
+	local held = npc.poseHold
+	if held == nil then
+		held = PoseHold.new()
+		npc.poseHold = held
+	end
 	if seconds <= 0 then
-		npc.poseUntil = nil
-		NpcAnimSlots.stop(npc, POSE_SLOT, C.Fade)
+		if PoseHold.stop(held, name) then
+			NpcAnimSlots.stop(npc, POSE_SLOT, C.Fade)
+		end
 		return
 	end
 	local id = C.Anim[name]
@@ -429,9 +436,9 @@ local function poseOn(npc: any, name: string, seconds: number)
 		priority = NpcAnimNames.Priority.Action,
 		fade = C.Fade,
 	})
-	npc.poseUntil = os.clock() + seconds
+	local ticket = PoseHold.start(held, name)
 	task.delay(seconds, function()
-		if os.clock() >= (npc.poseUntil or 0) then
+		if PoseHold.expire(held, ticket) then
 			NpcAnimSlots.stop(npc, POSE_SLOT, C.Fade)
 		end
 	end)
@@ -439,7 +446,7 @@ end
 
 -- a star holding a pose (a player's photo, Kit.Celeb.PhotoHold; the chef's plating): name looped over the base for
 -- seconds, then off; seconds 0 stops it now. On the Pose slot (NpcAnimNames.Slot.Pose), which holds one pose at a
--- time beside the base and the overlay
+-- time beside the base and the overlay (PoseHold: a newer pose replaces it, and only its own end or stop clears it)
 function Visit.pose(p: Party, starId: any, name: string, seconds: number)
 	for _, m in p.members do
 		local npc = m.npc
@@ -611,12 +618,12 @@ function Visit.back(p: Party, starId: any)
 	end
 	local stands = if how == N.Rejoin.Seat then Visit.standsAt(p, p.group, venue) else {}
 	local slot = 0
-	for k, g in p.members do
+	for _, g in p.members do
 		if g.guard then
 			slot += 1
 			local gw = g.want
 			if not g.dead and gw and gw.kind == Want.Follow and gw.leader == m then
-				local f = stands[k]
+				local f = stands[g.index]
 				g.want = {
 					kind = Want.Follow,
 					leader = m,
