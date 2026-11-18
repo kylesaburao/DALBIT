@@ -1,6 +1,7 @@
 --!strict
 -- Offline tests for the seated arm's rules (ReplicatedStorage/DalbitFood/HandArmRules.luau): the reach, in reach or
--- not, the rest point on each side, the cone and length clamp, the eased blend and the pole. Run from the repo root:
+-- not, the rest point on each side, the cone and length clamp, the eased blend, the pole and a tap's hold. Run from
+-- the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/hand_arm_rules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tuning below is
 -- the tests' own (Kit.Food.Hand.Seated's shape, not its numbers).
@@ -42,6 +43,7 @@ local T: HandArmRules.Tuning = {
 	ArmLength = 1,
 	PoleOut = 2,
 	PoleDown = 1,
+	TapHold = 0.5,
 }
 -- a shoulder 2 over the table top at the origin, facing -z
 local S: HandArmRules.Shoulder = { x = 0, y = 2, z = 0, fx = 0, fz = -1 }
@@ -135,6 +137,12 @@ test("pole: out to the arm's side and down", function()
 	near(y, -T.PoleDown)
 	near(z, 0)
 	near((HandArmRules.pole(-1, T)), -T.PoleOut)
+end)
+
+test("tapHolds: a phone's tap holds the reach TapHold seconds, then rests; no tap, no reach", function()
+	truthy(HandArmRules.tapHolds(10, 10 - T.TapHold / 2, T), "within the hold")
+	truthy(not HandArmRules.tapHolds(10, 10 - T.TapHold * 2, T), "past it")
+	truthy(not HandArmRules.tapHolds(10, nil, T), "no tap yet")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

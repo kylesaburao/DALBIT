@@ -37,8 +37,8 @@
 --   With a food or drink tool out (brief 37), HandTools has the press first (ToolIntent: a bite or sip, a put back, a
 -- fold, a mix, the grill, the scrap dish; the water bottle's pick and a pour come back as the hand's act),
 -- the hover (your table's glow and the ghost of the Tool's model) and a bite's or sip's gesture, while which the IK lets
--- go; seated or on foot a tool out carries nothing and the arm plays only a click's reach, as on foot (the server's hold
--- pose has the arm), and others' arms play it so too.
+-- go; on foot a tool out carries nothing and the arm plays only a click's reach (the server's hold pose has the arm);
+-- seated, with a tool out or not, the arm rests and reaches on hover (HandSeatArm), and others' arms play it so too.
 -- The smoothed target goes out on the unreliable Remotes.HandAim at SendRate, only when moved; others' hands come
 -- back on it (character, target, lean) and play Delay behind on their own local IK arm.
 --   The server side of these remotes is 6b3-B's: until it exists each remote's absence warns once and nothing errors.
@@ -458,8 +458,8 @@ local function frame(l: Life, dt: number)
 	local now = workspace:GetServerTimeNow()
 	local w = HandArm.pauseWeight(now, l.character:GetAttribute(ATTR.HandPause), T.PauseEase)
 	w = math.min(w, HandArm.pauseWeight(now, tools.pausedUntil(), T.PauseEase)) -- a tool's bite or sip has the arm
-	if l.standing or tools.holdsTool(l.character) then
-		frameStanding(l, dt, w) -- seated with a tool out too: only the click's reach (the hold pose has the arm)
+	if l.standing then
+		frameStanding(l, dt, w)
 		fadeGlows(l, dt)
 		return
 	end
@@ -615,7 +615,7 @@ local function press(l: Life, at: Vector2, input: ToolIntent.Input)
 		local kind = heldState(l).kind
 		l.placeSeq = if kind ~= nil and Hand.isDrink(kind :: Hand.ItemKind) then sent else nil
 	end
-	if (l.standing or tools.holdsTool(l.character)) and intent.act ~= nil then
+	if l.standing and intent.act ~= nil then
 		reach(l, reachPoint(l))
 	end
 end
@@ -645,6 +645,7 @@ local function tap(l: Life, at: Vector2)
 		return
 	end
 	aimAt(l, at)
+	l.arm:tapped(os.clock()) -- a tap has no hover: the arm reaches for TapHold, then rests
 	if l.input.hit and not l.standing then
 		local x, z = HandAim.clamp(l.scene.rect, l.input.x, l.input.z)
 		HandTap.land(l.aim, x, z, l.input.under, T)
@@ -771,7 +772,7 @@ local function start(character: Model)
 		root = root,
 		scene = scene,
 		rig = rig,
-		arm = HandSeatArm.new(rig, root, scene, HandArm.side(T.Arm, chain), T.Seated),
+		arm = HandSeatArm.new(rig, root, scene, HandArm.side(T.Arm, chain), touchOnly, T.Seated),
 		outline = outline,
 		aim = HandAim.new(),
 		input = { hit = false, x = 0, z = 0, overUi = false, under = 0, sx = 0, sz = 0 },
@@ -976,8 +977,8 @@ session:add(RunService.RenderStepped:Connect(function()
 			local ok, x, y, z, lean = HandInterp.sample(o.buffer, serverNow, T.Delay)
 			if ok then
 				local pause = HandArm.pauseWeight(serverNow, character:GetAttribute(ATTR.HandPause), T.PauseEase)
-				-- on foot, or seated with a tool out: the standing arm's reach alone (the hold pose has the arm)
-				if character:GetAttribute(ATTR.HandKey) == nil or tools.holdsTool(character) then
+				-- on foot: the standing arm's reach alone; seated, their arm as they send it (HandSeatArm's)
+				if character:GetAttribute(ATTR.HandKey) == nil then
 					local pulse = HandStand.otherPulse(lean, serverNow - o.lastAt, T)
 					otherStanding(character, o.side, rig, pause, Vector3.new(x, y, z), pulse)
 				else

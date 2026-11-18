@@ -20,6 +20,8 @@
 --   HandArmRules.ease(blend, usable, dt, t) -> number            the blend's next value, 0..1
 --   HandArmRules.point(s, side, aim, blend, reach, t) -> x, y, z the arm's target: rest to the aim by the blend, clamped
 --   HandArmRules.pole(side, t) -> x, y, z                        the pole in the upper torso's frame (R15: ahead is -z)
+--   HandArmRules.tapHolds(now, tappedAt, t) -> boolean          a phone (no hover): the last tap still holds the reach,
+--                                                     TapHold seconds (tappedAt nil: no tap yet)
 -- t is Kit.Food.Hand.Seated with Kit.Food.Hand.EaseLeft (Tuning).
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandArmRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandArmRules.luau.
@@ -41,6 +43,7 @@ export type Tuning = {
 	ArmLength: number,
 	PoleOut: number,
 	PoleDown: number,
+	TapHold: number,
 }
 
 -- The shoulder (x, y, z) and the way the seat faces (fx, fz, flat, unit length), in the table's frame.
@@ -135,6 +138,10 @@ end
 
 function HandArmRules.pole(side: number, t: Tuning): (number, number, number)
 	return side * t.PoleOut, -t.PoleDown, 0
+end
+
+function HandArmRules.tapHolds(now: number, tappedAt: number?, t: Tuning): boolean
+	return tappedAt ~= nil and now - tappedAt <= t.TapHold
 end
 
 return table.freeze(HandArmRules)

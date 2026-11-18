@@ -17060,6 +17060,8 @@ Kit.Food.Hand.Seated = {
 	PoleOut = 2,
 	PoleDown = 1.5,
 	PoleName = "HandPole",
+	-- a phone has no hover: after a tap the arm holds its reach TapHold seconds (the dip and the act's answer), then rests
+	TapHold = 0.8,
 }
 -- The order row over each ordering tablet (brief 71; ReplicatedStorage.DalbitFood.OrderRowRules and its server and client
 -- users): a row of item icons, each in a progress ring, floating above the tablet. Studs, seconds, counts. Runtime

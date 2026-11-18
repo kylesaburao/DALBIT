@@ -5,11 +5,14 @@
 -- (step), after HandAim's step. A target out of reach is not usable: the arm stays at rest (the click still goes; the
 -- server judges reach). A bite or a sip stays an animation: the IK's weight (HandArm.pauseWeight) is HandClient's.
 --
---   HandSeatArm.new(rig, root, scene, side, t) -> Arm   side HandArm.side's; t Kit.Food.Hand.Seated
+--   HandSeatArm.new(rig, root, scene, side, touch, t) -> Arm   side HandArm.side's; touch: a phone (no hover);
+--                                                     t Kit.Food.Hand.Seated
 --   HandSeatArm.targetOf(scene, pick, spot, landing) -> Vector3?   what the hand would go to: the pick's model, else the
 --                                                     spot's landing, else nil
 --   arm:aim(target: Vector3?, usable: boolean)        at each scan: the hovered target (world) and whether a click on it
---                                                     acts; nil or false rests the arm
+--                                                     acts; nil or false rests the arm; on a phone only within
+--                                                     TapHold of the last tap (HandArmRules.tapHolds)
+--   arm:tapped(now)                                   a tap at os.clock() now
 --   arm:step(aim, dt) -> Vector3, number              the IK's target (world) from HandAim's point, and the blend 0..1
 --                                                     (rest to reach) the lean scales by
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandSeatArm. Mirror of
@@ -29,6 +32,8 @@ type Fields = {
 	root: BasePart,
 	scene: HandScene.Scene,
 	side: number,
+	touch: boolean,
+	tappedAt: number?,
 	t: HandArmRules.Tuning,
 	shoulder: HandArmRules.Shoulder, -- reused each frame
 	usable: boolean,
@@ -41,6 +46,7 @@ function HandSeatArm.new(
 	root: BasePart,
 	scene: HandScene.Scene,
 	side: number,
+	touch: boolean,
 	t: HandArmRules.Tuning
 ): Arm
 	local self: Fields = {
@@ -48,6 +54,8 @@ function HandSeatArm.new(
 		root = root,
 		scene = scene,
 		side = side,
+		touch = touch,
+		tappedAt = nil,
 		t = t,
 		shoulder = { x = 0, y = 0, z = 0, fx = 0, fz = -1 },
 		usable = false,
@@ -84,13 +92,17 @@ local function sense(self: Arm)
 end
 
 function HandSeatArm.aim(self: Arm, target: Vector3?, usable: boolean)
-	if target == nil or not usable then
+	if target == nil or not usable or (self.touch and not HandArmRules.tapHolds(os.clock(), self.tappedAt, self.t)) then
 		self.usable = false
 		return
 	end
 	sense(self)
 	local x, y, z = self.scene:toLocal(target)
 	self.usable = HandArmRules.inReach(self.shoulder, x, y, z, self.rig:reach())
+end
+
+function HandSeatArm.tapped(self: Arm, now: number)
+	self.tappedAt = now
 end
 
 function HandSeatArm.step(self: Arm, aim: HandArmRules.Point, dt: number): (Vector3, number)
