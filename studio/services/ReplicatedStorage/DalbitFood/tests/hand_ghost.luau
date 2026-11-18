@@ -1,6 +1,6 @@
 -- Offline test of the placement ghost's make-up (ReplicatedStorage/DalbitFood/HandGhost.luau): the ghost of a held food
--- never carries its utensil. A platter strip lifted by hand is a morsel on tongs under the character, with no Tool,
--- and its ghost on the grill showed the tongs lying across the grate beside the meat.
+-- never carries its utensil. A platter strip lifted by hand is a strip on chopsticks under the character, with no
+-- Tool, and its ghost on the grill must not show the chopsticks lying across the grate beside the meat.
 -- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/hand_ghost.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The attribute and part
@@ -85,20 +85,20 @@ local function names(model): { string }
 	return out
 end
 
--- a morsel on tongs, as EatHeldModel.utensilModel builds it: two marked sticks and an unmarked morsel
+-- a morsel on chopsticks, as EatHeldModel.utensilModel builds it: two marked sticks and an unmarked morsel
 local function strip()
 	return node("Model", "Held", nil, {
-		node("BasePart", "Tong", { [MARK] = true }),
-		node("BasePart", "Tong", { [MARK] = true }),
+		node("BasePart", "Stick", { [MARK] = true }),
+		node("BasePart", "Stick", { [MARK] = true }),
 		node("BasePart", "Morsel"),
 	})
 end
 
-test("a strip on tongs has a utensil, so its ghost is made without it", function()
-	eq(HandGhost.hasUtensil(strip(), MARK), true, "tongs marked")
+test("a strip on chopsticks has a utensil, so its ghost is made without it", function()
+	eq(HandGhost.hasUtensil(strip(), MARK), true, "chopsticks marked")
 end)
 
-test("the ghost of a strip on tongs is the morsel alone: no tongs lie across the grate", function()
+test("the ghost of a strip on chopsticks is the morsel alone: no chopsticks lie across the grate", function()
 	local ghost = HandGhost.without(strip(), MARK)
 	local left = names(ghost)
 	eq(#left, 1, "parts left")
@@ -108,13 +108,13 @@ end)
 test("making the ghost leaves the held model whole", function()
 	local held = strip()
 	HandGhost.without(held, MARK)
-	eq(#held:GetDescendants(), 3, "the hand's own model keeps its tongs")
+	eq(#held:GetDescendants(), 3, "the hand's own model keeps its chopsticks")
 end)
 
-test("a spoon's handle and bowl are both left out of a spoonful's ghost", function()
+test("a cosmetic pair's sticks and band are all left out of a spoonful's ghost", function()
 	local held = node("Model", "Held", nil, {
-		node("BasePart", "SpoonHandle", { [MARK] = true }),
-		node("BasePart", "SpoonBowl", { [MARK] = true }),
+		node("BasePart", "Stick", { [MARK] = true }),
+		node("BasePart", "Band", { [MARK] = true }),
 		node("BasePart", "Broth"),
 	})
 	local left = names(HandGhost.without(held, MARK))

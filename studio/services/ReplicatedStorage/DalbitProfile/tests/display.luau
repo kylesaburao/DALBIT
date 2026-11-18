@@ -82,12 +82,12 @@ local COUNT = D.Featured
 
 -- the slots with parts by kind, worked from Catalogue.PartSlots
 local WEAR = { PIN = true, NECK = true, HEAD = true, FACE = true, POCKET = true, HAND = true }
-local FLAIR = { CHOPSTICKS = true, CUP = true, TONGS = true, PLATE = true }
+local FLAIR = { CHOPSTICKS = true, CUP = true, PLATE = true }
 
 -- ---------------------------------------------------------------- the boutique's lists
-test("slots: the ten slots with parts, in Catalogue.Slots' order", function()
+test("slots: the nine slots with parts, in Catalogue.Slots' order", function()
 	local s = DisplayRules.slots(Catalogue)
-	eq(table.concat(s, ","), "CHOPSTICKS,CUP,TONGS,PLATE,PIN,NECK,HEAD,FACE,POCKET,HAND", "slots")
+	eq(table.concat(s, ","), "CHOPSTICKS,CUP,PLATE,PIN,NECK,HEAD,FACE,POCKET,HAND", "slots")
 end)
 
 test("slotItems: a slot's sold items in the catalogue's order", function()

@@ -7004,11 +7004,11 @@ and flair     or HAND item is built from Parts (built-in materials; its
               left hand (the right holds food). Rebuilt on a change, on
               respawn and once the appearance loads. HEAD items stay under
               the title; a larger head's lifts it. The equipped CHOPSTICKS,
-              CUP, PLATE and TONGS go to the food's Setting (Setting.equip,
-              keyed Chopsticks, Cup, Plate, Tongs), which writes each as the
-              FlairId of the owner's Utensils, SojuGlass and Plate entries
-              and the Tongs on the table's ToolRest (the earliest-seated
-              diner's). Each client's TableDetail wears that id in place of
+              CUP and PLATE go to the food's Setting (Setting.equip, keyed
+              Chopsticks, Cup, Plate), which writes each as the FlairId of
+              the owner's Utensils, SojuGlass and Plate entries; the
+              CHOPSTICKS also dress the seated CHOPSTICKS Tool and every
+              pair a held food rides on (HeldTools). Each client's TableDetail wears that id in place of
               the house piece through the builders ProfileFlair registers
               (ProfileParts.flair, pivoted onto the house piece; a cup's
               Liquid filled by the house's pour): ProfileFlairClient on each
@@ -7212,7 +7212,7 @@ Setting      An unsat grill table's empty setting (TableSetting chunks; the
              diner's seat a Plate where the empty setting had one, the
              Utensils on the right toward the grill, the place glass (a
              SojuGlass) and the dipping Dish on the left; once a table, the
-             centre nearest the grill: the ToolRest (tongs and scissors), 6
+             centre nearest the grill: the ToolRest (the scissors, decor), 6
              Banchan (3 at a 2-top; 3 per 2 stools at the trench) and the
              lettuce Basket. A piece goes where its circle clears the grill's
              rim and every piece laid (SettingLayout), on the top (the field
@@ -7357,9 +7357,15 @@ Hand         Seated, the cursor decides what is hovered and clicked
              something the spot under it. The mouse icon stays shown. An
              IK arm (never an animation) only animates toward the cursor,
              waiting at the table's edge when the cursor is off it, and
-             carries its utensil: tongs for raw meat, chopsticks for cooked
-             food, banchan and rice, a spoon for stew and soups, or the
-             glass itself. Click to pick, click to place (nothing held
+             carries chopsticks for every food (raw meat, cooked food,
+             banchan, rice and stew; no tongs, no spoon) or the glass
+             itself. Seated, the hotbar holds two Tools (brief 74 item
+             35): CHOPSTICKS, and SCISSORS at a table with a grill (ToolSeats,
+             SeatToolRules; given on sitting, taken on standing). With the
+             CHOPSTICKS or nothing out, a click on food loads it into the
+             chopsticks; with the SCISSORS out, a click on a strip on the
+             grill cuts it there, and a click on other food loads it and
+             brings the CHOPSTICKS back. Click to pick, click to place (nothing held
              down); right-click puts it back; one thing in hand. With an
              empty hand only the item under the cursor gets a thin brass
              outline; holding something, every valid spot glows faintly and
@@ -9218,9 +9224,14 @@ VIP set       Catalogue items with Sale.Vip, held while the VIP pass is held and
               VIP CRESCENT PIN and MIDNIGHT VELVET SCARF. A Catalogue item has
               exactly one of price (MOON), earn (an earned title) or sale
               (Catalogue.Sale.Robux or Sale.Vip), so the boutique and the vitrine
-              (items with a price) leave the Robux and VIP items out.
+              (items with a price) leave the Robux and VIP items out, or none
+              when ownerOnly: the five TONGS made CHOPSTICKS (COPPER, MOONSTONE,
+              TITANIUM, GILT, JADE; brief 74 item 36), kept by their owners and
+              no longer sold, shown in the boutique's TONGS case (their `case`)
+              only. A stored profile's tongs ids and TONGS equip moved to them
+              once (Kit.Profile.Version 2, ProfileUpgrades).
 Premium items Catalogue items with Sale.Robux, each its own developer product:
-              JADE TONGS and OBSIDIAN CHOPSTICKS 49; GOLD-LEAF GRILL PLATE,
+              OBSIDIAN CHOPSTICKS 49; GOLD-LEAF GRILL PLATE,
               STARLIGHT SHADES and NEON FAN 79; AURORA SCARF and LANTERN UMBRELLA
               99; HOLO LIGHTSTICK 149; MOON HALO 199. Their worn effects
               (ProfileFxRules, ProfileFxClient; values Kit.Profile.Effects, the

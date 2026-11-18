@@ -40,11 +40,13 @@ local ProfileOwed = require("./ProfileOwed")
 local ProfileSections = require("./ProfileSections")
 local ProfileShift = require("./ProfileShift")
 local ProfileShop = require("./ProfileShop")
+local ProfileUpgrades = require("./ProfileUpgrades")
 
 local ProfileRules = {}
 
--- the stored formats older than Kit.Profile.Version, each upgraded one step: [v] = function(raw) -> raw in format v + 1
-ProfileRules.Upgrades = {}
+-- the stored formats older than Kit.Profile.Version, each upgraded one step: [v] = function(raw, R) -> raw in format
+-- v + 1 (ProfileUpgrades' steps: 1, the retired TONGS ids and slot, brief 74 item 36)
+ProfileRules.Upgrades = table.clone(ProfileUpgrades.STEPS)
 
 -- the ledger kinds of the CHEF and SPILL rules (Kit.Profile.ToastWords' keys)
 ProfileRules.KIND = table.freeze({ Chef = ProfileKinds.Kind.Chef, Spill = ProfileKinds.Kind.Spill })
@@ -136,6 +138,7 @@ function ProfileRules.new(K, catalogue, stars, vipPass: string?, store: any?)
 		stars = stars or {},
 		sale = catalogue.Sale or {},
 		vipPass = vipPass,
+		retired = catalogue.Retired, -- the ids and slots gone, for the format steps (ProfileUpgrades)
 		multiplier = if store ~= nil then ProfileMultiplier.new(store) else nil,
 	}
 	for _, name in { MEALS, TOASTS, NIGHTS_OUT, SKY_NIGHTS } do
@@ -215,7 +218,7 @@ function ProfileRules.decode(raw, R)
 	for step = v, R.version - 1 do
 		local up = ProfileRules.Upgrades[step]
 		if up then
-			raw = up(raw)
+			raw = up(raw, R)
 		end
 	end
 	p.balance = count(raw.balance) or 0

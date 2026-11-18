@@ -32,7 +32,6 @@ local A, R, I, U, C, K = Hand.ACT, Hand.REASON, Hand.ITEM, Hand.UTENSIL, Spots.C
 -- the test's own names (not Kit's)
 local CFG: HandRules.LiftCfg = {
 	Piece = "Piece",
-	SpoonItems = { Bingsu = true },
 	Kind = {
 		Glass = "Glass",
 		Bottle = "Bottle",
@@ -44,7 +43,7 @@ local CFG: HandRules.LiftCfg = {
 		Morsel = "Morsel",
 		Rice = "Rice",
 	},
-	Recipe = { ToolRest = "ToolRest", Basket = "Basket", LettuceLeaf = "Leaf", WaterBottle = "WaterBottle" },
+	Recipe = { Basket = "Basket", LettuceLeaf = "Leaf", WaterBottle = "WaterBottle" },
 }
 
 local function facts(over: { [string]: any }?): HandRules.Facts
@@ -93,12 +92,14 @@ test("check: one thing in hand: a pick with a hand full is Busy; place and eat n
 	eq(select(2, HandRules.check(A.Place, facts({ spotKind = K.Plate, room = 1 }))), R.Gone)
 	eq(select(2, HandRules.check(A.Eat, facts())), R.Gone)
 	eq(HandRules.check(A.Toast, facts()), true, "a toast raises an empty hand")
-	eq(HandRules.check(A.Return, facts({ utensil = U.Scissors })), true, "the scissors go back")
+	eq(select(2, HandRules.check(A.Return, facts())), R.Gone, "nothing to send back")
 end)
 
-test("check: a cut needs the scissors and an empty hand", function()
-	eq(select(2, HandRules.check(A.Cut, facts({ utensil = U.Chopsticks }))), R.Busy)
-	eq(HandRules.check(A.Cut, facts({ utensil = U.Scissors })), true)
+test("check: a cut needs the seated SCISSORS out and an empty hand", function()
+	eq(select(2, HandRules.check(A.Cut, facts())), R.Gone, "no scissors out")
+	eq(select(2, HandRules.check(A.Cut, facts({ scissorsOut = false }))), R.Gone, "the scissors put away")
+	eq(HandRules.check(A.Cut, facts({ scissorsOut = true })), true)
+	eq(select(2, HandRules.check(A.Cut, facts({ scissorsOut = true, holding = I.Piece }))), R.Busy, "a full hand")
 end)
 
 test("check: a contested grab: the second diner's pick of a held piece is Missed; a gone one Gone", function()
@@ -178,31 +179,30 @@ test("lift: a wrap or a side the hand laid is carried as itself; a laid morsel a
 	eq((HandRules.lift(t, CFG) :: HandRules.Lift).kind, I.Morsel, "any other laid kind lifts as a morsel")
 end)
 
-test("lift: the utensil follows the item (the auto-swap): tongs, chopsticks, spoon, the glass itself", function()
+test("lift: chopsticks do it all (brief 74 item 35): meat, banchan, stew, a plate dish; the glass itself", function()
 	local function lift(t: HandRules.Target): (string?, string?)
 		local l = HandRules.lift(t, CFG) :: HandRules.Lift
 		return l.kind, l.utensil
 	end
 	local k, u = lift(target("Meat"))
 	eq(k, I.Strip)
-	eq(u, U.Tongs, "raw meat")
+	eq(u, U.Chopsticks, "raw meat")
 	k, u = lift(target("Banchan"))
 	eq(k, I.Morsel)
 	eq(u, U.Chopsticks, "banchan")
 	k, u = lift(target("Stew"))
 	eq(k, I.Spoonful)
-	eq(u, U.Spoon, "stew")
+	eq(u, U.Chopsticks, "stew")
 	k, u = lift(target("Plate", "Plate", "Bingsu"))
-	eq(u, U.Spoon, "bingsu")
+	eq(k, I.Morsel, "a plate dish lifts a morsel")
+	eq(u, U.Chopsticks, "bingsu")
 	k, u = lift(target("Plate", "Plate", "Japchae"))
 	eq(u, U.Chopsticks, "noodles")
 	k, u = lift(target("Glass"))
 	eq(u, U.None, "the glass itself")
 	k, u = lift(target("Bottle", "WaterBottle"))
 	eq(k, I.Water)
-	k, u = lift(target(nil, "ToolRest"))
-	eq(k, nil, "the scissors hold nothing")
-	eq(u, U.Scissors)
+	eq(HandRules.lift(target(nil, "ToolRest"), CFG), nil, "the tool rest is decor")
 	eq(HandRules.lift(target(nil, "Utensils"), CFG), nil, "not pickable")
 end)
 
@@ -212,12 +212,12 @@ test("lift: a kimchi morsel and a garlic dish's slice are grill sides", function
 	eq((HandRules.lift(target("Side", "GarlicDish"), CFG) :: HandRules.Lift).kind, I.Side)
 end)
 
--- catches a piece not yet done leaving the grill as anything but the tongs' Strip, or a done one held as a Strip
-test("grillLift: sides, pieces not yet done with the tongs, done pieces (cut or not) to eat", function()
+-- catches a piece not yet done leaving the grill as anything but a Strip, or a done one held as a Strip
+test("grillLift: sides, pieces not yet done back to the grill, done pieces (cut or not) to eat", function()
 	eq(HandRules.grillLift({ side = true, done = false }), I.Side)
 	eq(HandRules.grillLift({ side = false, done = false }), I.Strip, "a raw or cooking piece or strip")
 	eq(HandRules.grillLift({ side = false, done = true }), I.Piece, "a done piece or uncut strip")
-	eq(Hand.utensilFor(I.Strip :: Hand.ItemKind), U.Tongs)
+	eq(Hand.utensilFor(I.Strip :: Hand.ItemKind), U.Chopsticks)
 end)
 
 -- the user's Play case (brief 74 items 33, 34): a done uncut strip was held as a Strip that only the grill took. It
@@ -377,7 +377,7 @@ test("mayPick then reaches: a zone key's other booth is yours by group but out o
 	eq(HandRules.reaches(15, 10), false, "the other booth")
 end)
 
-test("holdsFood: the hand's own kinds and the scissors; not a photocard, a foreign kind or nothing", function()
+test("holdsFood: the hand's own kinds; not a photocard, a foreign kind or nothing", function()
 	local own: { string } = {
 		I.Strip,
 		I.Piece,
@@ -395,17 +395,11 @@ test("holdsFood: the hand's own kinds and the scissors; not a photocard, a forei
 		I.Dish,
 	}
 	for _, kind in own do
-		eq(HandRules.holdsFood(kind, nil), true, kind)
-		eq(HandRules.holdsFood(kind, U.Chopsticks), true, kind .. " with chopsticks")
+		eq(HandRules.holdsFood(kind), true, kind)
 	end
-	eq(HandRules.holdsFood(I.Glass, U.None), true, "a glass")
-	eq(HandRules.holdsFood(I.Bottle, U.None), true, "a bottle")
-	eq(HandRules.holdsFood(I.Card, nil), false, "a photocard")
-	eq(HandRules.holdsFood(I.Card, U.None), false, "a photocard, no utensil")
-	eq(HandRules.holdsFood("Umbrella", nil), false, "a foreign kind")
-	eq(HandRules.holdsFood(nil, nil), false, "nothing")
-	eq(HandRules.holdsFood(nil, U.Chopsticks), false, "the resting chopsticks")
-	eq(HandRules.holdsFood(nil, U.Scissors), true, "the scissors")
+	eq(HandRules.holdsFood(I.Card), false, "a photocard")
+	eq(HandRules.holdsFood("Umbrella"), false, "a foreign kind")
+	eq(HandRules.holdsFood(nil), false, "nothing")
 end)
 
 -- the hand client's pickable under a ray's hit (HandScene.pickableOf): the hit's ancestors, nearest first, each looked

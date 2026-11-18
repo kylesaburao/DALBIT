@@ -5,6 +5,7 @@
 -- degrees.
 --
 --   HandArm.chain(arms, leftHanded) -> Chain       arms Kit.Food.Hand.Arm; leftHanded the setting's value (nil: right)
+--   HandArm.side(arms, chain) -> number            the chain's side: 1 right, -1 left (HandArmRules' side)
 --   HandArm.leanAngle(lean, maxDegrees) -> number  radians of forward pitch
 --   HandArm.pauseWeight(now, pauseUntil, easeIn) -> number   the IK's weight 0..1 under Hand.ATTR.HandPause
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandArm. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandArm.luau.
@@ -24,6 +25,10 @@ end
 
 -- The IK's weight under a pause (Hand.ATTR.HandPause, a server time Eat sets while ToastRaise or Swig keys the arm):
 -- 0 until the pause ends, then back to 1 over easeIn seconds. A pause that isn't a number is none.
+function HandArm.side(arms: Arms, chain: Chain): number
+	return if chain == arms.Left then -1 else 1
+end
+
 function HandArm.pauseWeight(now: number, pauseUntil: any, easeIn: number): number
 	if type(pauseUntil) ~= "number" then
 		return 1

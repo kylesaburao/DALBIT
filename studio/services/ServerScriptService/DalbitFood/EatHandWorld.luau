@@ -3,12 +3,17 @@
 -- EatWorld's world (with EatHeldModel's held model). Entries are TableItems'; spots are TableItems.spotsOf's (C1); a
 -- grill piece lifted into a hand becomes a frozen Piece entry in the table's Tables/<key> folder, held.
 --
---   EatHandWorld.install(world, m)   adds actor, entryOf, liftFacts, nearestFree, spotInfo, standing, landing, holdTool,
---       holdCarried (an entry carried whole on the utensil: Held, its holder EatHeldModel's, the morsel on it),
---       mintPiece (the frozen Piece entry laid, then held; nil, its entry gone again and warned, when no held copy can be
---       made), pieceOf, isHeld, moveEntry, settingKey, layEntry, setHand, positionOf and distanceTo (EatHand.HandWorld),
---       and tablesFolder(key) -> Folder? (Tables/<key>, made when missing; the carried tools lay there); m: { V (Kit.Food.Eat),
---       A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots, FoodModels }
+--   EatHandWorld.install(world, m)   adds actor, entryOf, liftFacts, nearestFree, spotInfo, standing, landing, laidOf,
+--       holdTool and holdCarried (each takes the lift's Hand.ITEM kind, which EatHeldModel builds the item at the tips
+--       from; holdCarried: an entry carried whole on the utensil: Held, its holder EatHeldModel's, the morsel on it),
+--       mintPiece (the frozen Piece entry laid, then held whole on the chopsticks, its Piece at the tips, EatHeldModel's
+--       holdWhole; nil, its entry gone again and warned, when no held copy can be made), pieceOf, isHeld, moveEntry, settingKey, layEntry, setHand, positionOf, distanceTo and scissorsOut (a Tool
+--       under the character whose Kit.Food.Tools.GearAttribute is ToolNames.GEAR.Scissors: the seated SCISSORS out)
+--       (EatHand.HandWorld), and tablesFolder(key) -> Folder? (Tables/<key>, made when missing; the carried tools lay
+--       there); m: { V (Kit.Food.Eat), A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots, ToolNames,
+--       ToolRules, FoodModels }
+--   world.laidOf(kind, source) -> recipe?, attrs?   what a lay of that Hand.ITEM kind becomes (laidAttrs over
+--       ToolRules.laysAs, with no spot)
 --   EatHandWorld.LAID                 what a lay becomes, by its Hand.ITEM kind: { recipe, carried, classed }
 --   EatHandWorld.laidAttrs(kind, source, spotId, names) -> recipe?, attrs?   pure: a lay's recipe and attributes (nil for
 --       a kind that lays as nothing); source { item, food, recipe } (its dish's FoodItem, Food and Recipe); names
@@ -24,13 +29,16 @@
 -- A point landing on a Plate spot stands on the plate's well (FoodModels.wellTop), on a Scrap spot on the scrap dish's
 -- floor (FoodModels.scrapFloor), not their foot (Spots.raise, which the hand's ghost shares).
 -- Values: Kit.Food.Eat (WorkspaceFolder, TablesFolder, Piece), Kit.Food.Table (SettingsFolder, SideGrillClass),
--- Kit.Food.Hand.KimchiBanchan, Kit.Food.Detail.Attr. A held food's utensil is passed to EatHeldModel's holdFood by its
--- Hand.UTENSIL, which builds it as that utensil (HeldUtensil).
+-- Kit.Food.Hand.KimchiBanchan, Kit.Food.Detail.Attr, Kit.Food.Tools.GearAttribute. A held food's utensil is passed to
+-- EatHeldModel's holdFood by its Hand.UTENSIL.
 -- ModuleScript at ServerScriptService.DalbitFood.EatHandWorld. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/EatHandWorld.luau.
 local EatNames = require("./EatNames")
 
 local RECIPE, KIND = EatNames.RECIPE, EatNames.KIND
+
+-- Roblox's class names read here
+local CLASS = table.freeze({ Tool = "Tool" })
 
 -- Instances and Roblox values, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports
 -- only real problems
@@ -85,6 +93,7 @@ end
 function EatHandWorld.install(world: any, m: any)
 	local V, A, Kit, Tables, Grill, TableItems, Hand, Spots =
 		m.V, m.A, m.Kit, m.Tables, m.Grill, m.TableItems, m.Hand, m.Spots
+	local scissorsGear, gearAttr = m.ToolNames.GEAR.Scissors, Kit.Food.Tools.GearAttribute
 	local H, SA = Kit.Food.Hand, Spots.ATTR
 	-- what a point landing stands on, over its spot's Pivot (the dish's foot): Spots.raise, as the hand's ghost
 	local heights = { well = m.FoodModels.wellTop(), scrap = m.FoodModels.scrapFloor() }
@@ -215,12 +224,18 @@ function EatHandWorld.install(world: any, m: any)
 		return pivot * CFrame.new(math.clamp(rel.X, -hx, hx), 0, math.clamp(rel.Z, -hz, hz))
 	end
 
-	function world.holdTool(char: Inst, source: Inst, utensil: string): Inst?
-		return world.holdFood(char, source, utensil)
+	-- what a lay of this Hand.ITEM kind becomes (ToolRules.laysAs: a spoonful is a morsel), for EatHeldModel to build the
+	-- item at the chopsticks' tips: its recipe and attributes (EatHandWorld.laidAttrs on the lay names), no spot
+	function world.laidOf(kind: string, from: LaySource): (string?, { [string]: any }?)
+		return EatHandWorld.laidAttrs(m.ToolRules.laysAs(kind), from, "", layNames)
 	end
 
-	function world.holdCarried(char: Inst, entry: Inst, utensil: string): Inst?
-		local model = world.holdFood(char, entry, utensil)
+	function world.holdTool(char: Inst, source: Inst, utensil: string, kind: string): Inst?
+		return world.holdFood(char, source, utensil, kind)
+	end
+
+	function world.holdCarried(char: Inst, entry: Inst, utensil: string, kind: string): Inst?
+		local model = world.holdFood(char, entry, utensil, kind)
 		if model == nil then
 			return nil
 		end
@@ -239,7 +254,7 @@ function EatHandWorld.install(world: any, m: any)
 		local attrs = Grill.encode(piece)
 		attrs[A.FoodKind], attrs[A.FoodItem], attrs[A.Seed] = V.Piece, piece.cut, piece.id
 		local entry = TableItems.add(folder, RECIPE.Piece, plane, attrs)
-		local inHand = world.hold(char, entry)
+		local inHand = world.holdWhole(char, entry, Hand.UTENSIL.Chopsticks, Hand.ITEM.Piece)
 		if inHand == nil then
 			-- no held copy (no hand, or the copy failed): the entry goes, so nothing frozen lies at the grill's centre
 			warnOnce(
@@ -291,6 +306,11 @@ function EatHandWorld.install(world: any, m: any)
 	function world.setHand(char: Inst, utensil: string?, from: string?)
 		char:SetAttribute(Hand.ATTR.Utensil, if utensil ~= nil then utensil else Hand.UTENSIL.Chopsticks)
 		char:SetAttribute(Hand.ATTR.HeldFrom, from)
+	end
+
+	function world.scissorsOut(char: Inst): boolean
+		local tool = char:FindFirstChildOfClass(CLASS.Tool)
+		return tool ~= nil and tool:GetAttribute(gearAttr) == scissorsGear
 	end
 
 	function world.positionOf(at: any): any
