@@ -7,7 +7,8 @@
 -- at one (OneBeam); beat snaps moving within a beat or not changing on the beat; a strobe lattice past the venue's beam
 -- cap once fitted to it, or whose beams don't flash together as hits; a shockwave ring that doesn't open outward over
 -- its OpenBeats, or stays lit after; a pinwheel that moves within a beat or doesn't step Steps-th of a turn on the
--- beat; a wipe that doesn't cross the floor one way over a bar and back over the next. Run from the repo root:
+-- beat; a wipe that doesn't cross the floor one way over a bar and back over the next; darkByDesign wrong about where
+-- the shockwave or the lattice is dark, or holding for another shape. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_snap_shapes.luau kit studio/npc/tests/kit.luau studio/club/client/Show/Laser/LaserSnapShapes.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsSrc, moduleSrc = ...
@@ -29,6 +30,9 @@ local TURN = 2 * math.pi
 local EPS = 1e-6
 -- the stadium cases' names start with this (the shape fixture's cases); the rest are ECLIPSE's
 local STADIUM = "stadium"
+-- samples a beat for darkByDesign's check: finer than the lattice's flash (SNAP.Lattice.OnBeats), each sample in the
+-- middle of its slot so none falls on a flash's or the shockwave's edge
+local DARK_SAMPLES = 32
 
 local passed, failed = 0, 0
 local function check(ok: boolean, what: string)
@@ -224,6 +228,25 @@ for _, case in Shapes.cases(Kit, Plan, function() end) do
 		end
 		check(opens, `{name}: the shockwave's ring opens outward from the centre over its OpenBeats, every bar`)
 		check(darkAfter, `{name}: the shockwave is dark after its ring has opened, until the next bar`)
+	end
+
+	-- darkByDesign: over two bars, true exactly where the shockwave or the strobe lattice draws no lit beam, never for
+	-- another shape (LaserFrame draws no fallback where it holds, so a wrong answer hides a shape or blanks the room)
+	do
+		local agrees, othersLit = true, true
+		for k = 0, 2 * BAR_BEATS * DARK_SAMPLES - 1 do
+			local beats = (k + 1 / 2) / DARK_SAMPLES
+			for _, shape in LaserSnapShapes.Shapes do
+				local dark = LaserSnapShapes.darkByDesign(shape, SNAP, frameAt(layout, beats))
+				if shape == SHAPE.Shockwave or shape == SHAPE.StrobeLattice then
+					agrees = agrees and dark == (litCount(draw(shape, layout, beats, nil)) == 0)
+				else
+					othersLit = othersLit and not dark
+				end
+			end
+		end
+		check(agrees, `{name}: darkByDesign holds exactly where the shockwave or the strobe lattice lights nothing`)
+		check(othersLit, `{name}: darkByDesign never holds for another snap shape`)
 	end
 
 	-- the pinwheel: still within a beat; each beat every lit spoke turns a Steps-th of a turn round the stage point
