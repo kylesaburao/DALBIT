@@ -9683,3 +9683,4 @@
 {"id":"run_suites:26667","writer":"run_suites","seq":26667,"t":"2026-11-18T05:34:18.921Z","task":"suites:81584-1794979918","kind":"step","stage":"suites, last club/tests/show/prepared_parity_repertoire.luau 83.7s, slot wait 15.1s","n":211,"total":215}
 {"id":"run_suites:26668","writer":"run_suites","seq":26668,"t":"2026-11-18T05:34:28.677Z","task":"suites:81584-1794979918","kind":"step","stage":"suites, last club/tests/show/flash_cap.luau 117.9s, slot wait 29.5s","n":212,"total":215}
 {"id":"run_suites:26669","writer":"run_suites","seq":26669,"t":"2026-11-18T05:34:37.019Z","task":"suites:81584-1794979918","kind":"step","stage":"suites, last context/tests/seoul_fingerprint.luau 63.3s, slot wait 16.9s","n":213,"total":215}
+{"id":"run_suites:26670","writer":"run_suites","seq":26670,"t":"2026-11-18T05:35:17.480Z","task":"suites:81584-1794979918","kind":"step","stage":"suites, last context/tests/seoul_patch.luau 102.6s, slot wait 16.1s","n":214,"total":215}
