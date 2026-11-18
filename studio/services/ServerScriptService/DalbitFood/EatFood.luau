@@ -13,7 +13,7 @@
 --   (FoodActRules.portionShown, Kit.Food.Eat.Portions.LeftAttribute), a step every portion; a rice bowl is lifted
 --   whole, shows its bites by its Level, then goes back to its spot empty (an empty stays on the table for the next
 --   visit to take). Each bite's act goes to Eat.onAct's listeners with an EatHold.ActInfo (infoOf): the kind, whether it
---   is the item's first bite, a frozen piece's grade and heat (world.depth, CarriedItems' read) and a wrap's contents,
+--   is the item's first bite, a frozen piece's grade (world.depth, CarriedItems' read) and a wrap's contents,
 --   sauce and PERFECT flag, read before the last bite consumes the source.
 -- - bite: the legacy Act remote's bite (Interact's check and rate), the same bite as eat.
 -- - eat: the held food to your own mouth, one bite. A drink is refused with FoodActRules.WHY.Drink: its Eat is a sip.
@@ -151,7 +151,7 @@ export type FoodWorld = {
 	setWrap: (char: Diner, wrap: string?) -> (),
 	-- a carried piece's grade (CarriedItems.depth, set by ToolWorld): nil until set, then a bite's ActInfo has no grade
 	depth: {
-		heat: (entry: Entry) -> (string?, number?),
+		grade: (entry: Entry) -> string?,
 	}?,
 }
 export type FoodActs = {
@@ -399,7 +399,7 @@ local function eatenUp(s: Shared, d: Deps, holder: Diner, kind: string, source: 
 end
 
 -- what a bite tells its listeners (EatHold.ActInfo), read from the source before the last bite consumes it: the kind, whether
--- it is the item's first bite, a frozen piece's grade and heat (world.depth, CarriedItems' read), a wrap's contents,
+-- it is the item's first bite, a frozen piece's grade (world.depth, CarriedItems' read), a wrap's contents,
 -- sauce and PERFECT flag
 local function infoOf(s: Shared, rec: HeldRecord, kind: string, source: Entry, live: boolean): EatHold.ActInfo
 	-- a resumed half-eaten item counts on from the bites its entry kept, so only the item's first bite ever is 1
@@ -410,7 +410,7 @@ local function infoOf(s: Shared, rec: HeldRecord, kind: string, source: Entry, l
 	local world = s.world
 	local depth = world.depth
 	if depth ~= nil then
-		info.grade = depth.heat(source)
+		info.grade = depth.grade(source)
 	end
 	local attrs = world.attrs(source)
 	local ATTR = EatDepthNames.ATTR

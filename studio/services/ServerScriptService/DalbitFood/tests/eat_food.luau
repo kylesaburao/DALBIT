@@ -274,8 +274,8 @@ local function newWorld(withBus: boolean?)
 	end)
 	-- CarriedItems.depth's stand-in: a piece's grade from its StubGrade attribute
 	world.depth = {
-		heat = function(m)
-			return m.attrs.StubGrade, nil
+		grade = function(m)
+			return m.attrs.StubGrade
 		end,
 	}
 
