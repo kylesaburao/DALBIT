@@ -106,6 +106,7 @@ export type Config = {
 	NpcDistractChance: number,
 	NpcLateReact: { number },
 	HelpAfter: number,
+	PlayerRoom: number?, -- slots NPC diners leave free at a grill a player sits at (Grill.npcMayAdd)
 	VisitPieces: number?, -- pieces a tableside visit takes at most (Grill.visitStep)
 	Strip: { Pieces: number, BiteMax: number, MinPiece: number, NpcCutAt: number },
 	Flare: { Every: { number }, Lasts: number, Radius: number, Rate: number },

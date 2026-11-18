@@ -33,6 +33,8 @@
 --   Grill.slotsOf(cfg, cls)                    -- the slots a whole piece of that class takes (GrillCuts)
 --   Grill.used(grill)                          -- the slots taken
 --   Grill.fits(grill, slots)                   -- true when slots more fit (a strip: cfg.Strip.Pieces)
+--   Grill.npcMayAdd(grill, slots, playerSeated, cfg) -- whether an NPC diner adds slots of meat: they fit, and with a
+--                                              -- player seated cfg.PlayerRoom slots stay free after
 --   Grill.times(cls, cfg), Grill.seconds(piece, now), Grill.stage(piece, now, cfg), Grill.tone(piece, now, cfg),
 --   Grill.state(piece, now, cfg), Grill.look(piece, now, cfg), Grill.isSide(piece, cfg), Grill.needsCut(piece, cfg),
 --   Grill.portions(piece, cfg)                 -- GrillPiece's readings
@@ -152,6 +154,14 @@ end
 Grill.used = GrillCuts.used
 Grill.slotsOf = GrillCuts.slotsOf
 Grill.fits = GrillCuts.fits
+
+function Grill.npcMayAdd(grill: GrillRecord, slots: number, playerSeated: boolean, cfg: Config): boolean
+	local room = 0
+	if playerSeated then
+		room = cfg.PlayerRoom or error("Grill.npcMayAdd: cfg has no PlayerRoom (Kit.Food.Grill)", 2)
+	end
+	return GrillCuts.fits(grill, slots + room)
+end
 
 function Grill.full(grill: GrillRecord): boolean
 	return not GrillCuts.fits(grill, 1)
