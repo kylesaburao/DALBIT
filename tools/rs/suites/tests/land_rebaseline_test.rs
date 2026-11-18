@@ -16,19 +16,25 @@
 //!   checks.
 //! - `a_holder_that_ends_before_the_lock_stops_at_step_4`: a holder that prints a queue line and ends stops the
 //!   landing at step 4 with LANDING_ENDED, its queue line printed and nothing pushed.
-//! - `main_moved_with_disjoint_code_reruns_only_the_suites`: main gains a code file of its own during the suites, so
-//!   under the lock land.sh rebases and reruns which_suites and the suites, not the gate, then lands on top of it.
-//!   Catches a tested main read after the checks (no rerun), a rerun of the gate, or a stop.
-//! - `main_moved_with_files_no_suite_reads_reruns_nothing`: main gains a file the which_suites stub selects no suite for
-//!   (asked with `--files`), so land.sh rebases and pushes with no rerun. Catches a suites rerun for files no suite reads.
+//! - `main_moved_with_disjoint_code_reruns_nothing`: main gains a code file of its own during the suites, so under the
+//!   lock land.sh rebases and pushes on top of it with no which_suites, suites or gate call after the move. Catches a
+//!   rerun for moved code, or a stop.
+//! - `main_moved_a_file_the_branch_changed_rebases_clean_and_lands`: main edits a code file the branch also edits, in
+//!   another hunk, so the rebase merges both and lands with no rerun. Catches a stop on a shared file.
 //! - `main_moved_its_baseline_redoes_the_baseline_commit`: main changes the baseline while the branch carries the
-//!   landing's baseline commit, so under the lock land.sh drops that commit, rebases, reruns the gate's rebaseline and
-//!   commits again: one baseline commit, holding main's entry and the branch's. Catches a stop on the baseline as a
-//!   shared file, a redo before the rebase, or a push of the stale commit.
+//!   landing's baseline commit, so under the lock land.sh drops that commit, rebases, reruns the gate's rebaseline once
+//!   and commits again, with no suites: one baseline commit, holding main's entry and the branch's. Catches a stop on
+//!   the baseline as a shared file, a redo before the rebase, a suites rerun, or a push of the stale commit.
+//! - `a_baseline_only_conflict_takes_mains_and_runs_the_gate_once`: the branch hand-edited the baseline in a commit of
+//!   its own and main changed the same line, so the rebase conflicts in the baseline alone; land.sh takes main's,
+//!   continues, runs the gate once (no suites) and lands one baseline commit holding main's entry.
+//! - `a_baseline_conflict_whose_gate_fails_stops`: the same conflict, but the recomputed gate fails, so the landing
+//!   stops at the gate with nothing pushed after main's commit.
+//! - `a_conflict_in_another_file_stops_naming_it`: main adds the branch's own code file, so the rebase conflicts in it
+//!   and the landing stops at step 4 naming it, with nothing pushed and no rerun.
 //! - `main_moved_without_rust_reruns_no_rust_check`: a branch that touches tools/rs/ runs its Rust check (a check.sh
-//!   stub the branch carries) once in step 3; main then gains a code file outside tools/rs/, so the rerun under the
-//!   lock runs which_suites and the suites but not the Rust check. Catches a check.sh rerun, and its machine slots held
-//!   under the lock, whenever main moved at all.
+//!   stub the branch carries) once in step 3; main then gains a code file, so nothing reruns under the lock. Catches a
+//!   check.sh rerun, and its machine slots held under the lock, whenever main moved at all.
 //! - `an_outside_page_on_a_stamped_tree_runs_the_rust_check`: main carries the Rust check and its tools/rs tree has a
 //!   stamp, and the branch changes only a page source that RUST_OUTSIDE lists, so step 3 runs the Rust check rather
 //!   than skipping it as proved. Catches a stamp of the tools/rs tree taken as proof for a source outside it.
@@ -36,12 +42,12 @@
 //!   landing after it finds the baseline unchanged, and when main then moves the baseline it still drops that commit
 //!   and redoes it. Catches a baseline commit recognised only when this run made it, which stops as a shared file.
 //! - `main_moved_a_shared_doc_rebases_and_lands`: main edits a docs/ .md the branch also edits, in another hunk, so
-//!   land.sh rebases (the two edits merge) and pushes with no rerun. Catches a stop, or a rerun, on a shared file no
-//!   check reads.
-//! - `main_moved_a_shared_code_file_stops`: main adds the branch's own code file, so the landing stops at step 4
-//!   naming it, with nothing pushed. Catches a docs exemption that lets a shared file a check reads through.
+//!   land.sh rebases (the two edits merge) and pushes with no rerun.
 //! - `main_moved_with_docs_only_reruns_nothing`: main gains a docs/ .md commit, so land.sh rebases and pushes with no
 //!   gate or suite rerun. Catches a rerun for prose.
+//! - `show_data_lands_with_a_note` and `deletes_and_adds_in_one_folder_land_with_a_note`: a range with a show manifest,
+//!   and one that deletes a file and adds another in one folder, each print a `note:` line and land, not stop for the
+//!   director. A folder that vanishes still stops (land_docs_test's `a_docs_folder_that_vanishes_needs_the_director`).
 //! - `a_new_file_at_zero_commits_the_baseline_and_lands`: the rebaseline adds a file at 0 and lowers a count, so one
 //!   commit of the baseline alone, BASELINE_SUBJECT naming both files, is on the branch when the suites run, and the
 //!   push carries it to origin's main.
@@ -89,15 +95,20 @@ const MOVE_DOCS: &str = "docs";
 const MOVE_CODE: &str = "code";
 const MOVE_BASELINE: &str = "baseline";
 const MOVE_SHARED_DOC: &str = "shared-doc";
+const MOVE_SHARED_EDIT: &str = "shared-edit";
 const MOVE_SHARED_CODE: &str = "shared-code";
-const MOVE_UNREAD: &str = "unread";
-/// A file outside DOCS_ONLY that the which_suites stub selects no suite for.
-const UNREAD_FILE: &str = "tools/unread.csv";
-/// A docs/ .md on main that the branch and main's MOVE_SHARED_DOC commit each edit in one line, far apart.
+/// A docs/ .md on main that the branch and main's MOVE_SHARED_DOC commit each edit in one line, far apart, and a code
+/// file the same way for MOVE_SHARED_EDIT.
 const SHARED_DOC: &str = "docs/shared.md";
+const SHARED_CODE: &str = "studio/x/Shared.luau";
 const SHARED_DOC_TEXT: &str = "a\nb\nc\nd\ne\nf\ng\n";
 const BRANCH_DOC_TEXT: &str = "a branch\nb\nc\nd\ne\nf\ng\n";
 const MERGED_DOC_TEXT: &str = "a branch\nb\nc\nd\ne\nf\ng main";
+/// The branch's hand edit of the baseline, which main's MOVE_BASELINE commit changes on the same line.
+const BRANCH_BASELINE_TEXT: &str = "{\"studio/x/Old.luau\": 1}\n";
+const BASELINE_EDIT_SUBJECT: &str = "feature: baseline edit";
+/// A show manifest (land.sh's SHOW_TOOLS folder) the branch adds, and a folder the branch deletes from and adds to.
+const SHOW_MANIFEST: &str = "docs/detail-notes/45-precomputed-shows/tools/x_manifest.json";
 /// main's own file in MOVE_CODE and MOVE_BASELINE, and the subject of its moving commit (`main: <move>`).
 const MAIN_FILE: &str = "studio/y/Main.luau";
 const MOVE_SUBJECT: &str = "main: ";
@@ -138,6 +149,8 @@ print -r -- gate >> ${0:h:h}/order
 print -r -- "$*" >> ${0:h:h}/gate.calls
 [[ "$*" == --rebaseline ]] || { print -r -- "FAIL stub: given '$*', not --rebaseline"; exit 2 }
 b=gates/fixture_baseline.json
+# late-rise: passes until main's file is in the tree (after the catch-up's rebase), then fails like a rise
+[[ $FIXTURE_CASE == late-rise && -e studio/y/Main.luau ]] && FIXTURE_CASE=rise
 case $FIXTURE_CASE in
   enter)
     print -r -- "ADDED studio/x/New.luau"
@@ -149,7 +162,7 @@ case $FIXTURE_CASE in
     print -r -- "RATCHET DOWN ONLY: no count rose and no new file carries debt; 1 entries lowered"
     print -r -- "  lowered studio/x/Old.luau literals 2 -> 1"
     ;;
-  same|ends)
+  same|ends|late-rise)
     print -r -- '{"studio/x/Old.luau": 2}' > $b
     print -r -- "wrote $b"
     print -r -- "RATCHET DOWN ONLY: no count rose and no new file carries debt; 0 entries lowered"
@@ -172,15 +185,6 @@ print -r -- "ALL PASS"
 
 /// which_suites' stub: one listed suite, run through the suites stub beside it.
 const WHICH_STUB: &str = r#"#!/bin/zsh
-# --files <paths>: main's moved files; a suite is selected unless every path is UNREAD_FILE (the fixture substitutes it)
-if [[ ${1-} == --files ]]; then
-  shift
-  for f in "$@"; do
-    [[ $f == UNREAD_FILE ]] || { print -r -- "${0:h}/suites --only fixture/tests/run.luau"; exit 0 }
-  done
-  print -r -- "no suites to run"
-  exit 0
-fi
 print -r -- which >> ${0:h:h}/order
 print -r -- "${0:h}/suites --only fixture/tests/run.luau"
 "#;
@@ -216,7 +220,7 @@ cd $root/main
 case $FIXTURE_MOVE in
   docs) mkdir -p docs; print -r -- notes > docs/notes.md ;;
   shared-doc) print -l a b c d e f "g main" > docs/shared.md ;;
-  unread) mkdir -p tools; print -r -- "a,b" > tools/unread.csv ;;
+  shared-edit) print -l a b c d e f "g main" > studio/x/Shared.luau ;;
   shared-code) print -r -- "return 9" > studio/x/New.luau ;;
   code) mkdir -p studio/y; print -r -- "return 3" > studio/y/Main.luau ;;
   baseline)
@@ -318,7 +322,7 @@ fn fixture(name: &str) -> Fixture {
     git(&wt, &["commit", "-q", "-m", FEATURE_SUBJECT]);
     let stubs = dir.join("stubs");
     stub(&stubs.join("gate"), GATE_STUB);
-    stub(&stubs.join("which"), &WHICH_STUB.replace("UNREAD_FILE", UNREAD_FILE));
+    stub(&stubs.join("which"), WHICH_STUB);
     stub(&stubs.join("suites"), SUITES_STUB);
     stub(&stubs.join("hold"), QUIET_STUB);
     stub(&stubs.join("mcheck"), QUIET_STUB);
@@ -399,6 +403,13 @@ impl Fixture {
         stub(&self.wt.join(RUST_CHECK), RUST_CHECK_STUB);
         git(&self.wt, &["add", "-A"]);
         git(&self.wt, &["commit", "-q", "-m", RUST_SUBJECT]);
+    }
+
+    /// A branch commit that edits the baseline by hand, so main's baseline change conflicts with it.
+    fn add_baseline_edit(&self) {
+        write(&self.wt.join(BASELINE), BRANCH_BASELINE_TEXT);
+        git(&self.wt, &["add", "-A"]);
+        git(&self.wt, &["commit", "-q", "-m", BASELINE_EDIT_SUBJECT]);
     }
 
     fn done(self) {
@@ -565,22 +576,38 @@ fn assert_landed_on_the_moved_main(f: &Fixture, landing: &Landing, what: &str) {
     assert!(f.clean());
 }
 
+/// No stub ran after main's move beyond the order given: the landing rebased and pushed with no rerun.
 #[test]
-fn main_moved_with_disjoint_code_reruns_only_the_suites() {
+fn main_moved_with_disjoint_code_reruns_nothing() {
     let f = fixture("moved-code");
     let landing = f.land_moving("same", MOVE_CODE, "suites", &[BRANCH]);
     assert_landed_on_the_moved_main(&f, &landing, MOVE_CODE);
     assert_eq!(
         f.order(),
-        ["which", "gate", "suites", "move", &f.holder_line(), "which", "suites"],
+        ["which", "gate", "suites", "move", &f.holder_line()],
         "{}",
         landing.out
     );
     assert_eq!(f.gate_calls(), ["--rebaseline"], "no gate rerun");
-    assert!(
-        landing.out.contains(&format!("main moved with code ({MAIN_FILE}...)")),
-        "{}",
+    f.done();
+}
+
+#[test]
+fn main_moved_a_file_the_branch_changed_rebases_clean_and_lands() {
+    let f = shared_fixture("moved-shared-edit", SHARED_CODE);
+    let landing = f.land_moving("same", MOVE_SHARED_EDIT, "suites", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_SHARED_EDIT);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", "move", &f.holder_line()],
+        "no rerun after the move: {}",
         landing.out
+    );
+    assert_eq!(f.gate_calls(), ["--rebaseline"], "no gate rerun");
+    assert_eq!(
+        git(&f.origin, &["show", &format!("main:{SHARED_CODE}")]),
+        MERGED_DOC_TEXT,
+        "both edits"
     );
     f.done();
 }
@@ -592,16 +619,7 @@ fn main_moved_its_baseline_redoes_the_baseline_commit() {
     assert_landed_on_the_moved_main(&f, &landing, MOVE_BASELINE);
     assert_eq!(
         f.order(),
-        [
-            "which",
-            "gate",
-            "suites",
-            &f.holder_line(),
-            "move",
-            "gate",
-            "which",
-            "suites"
-        ],
+        ["which", "gate", "suites", &f.holder_line(), "move", "gate"],
         "{}",
         landing.out
     );
@@ -641,25 +659,6 @@ fn main_moved_with_docs_only_reruns_nothing() {
 }
 
 #[test]
-fn main_moved_with_files_no_suite_reads_reruns_nothing() {
-    let f = fixture("moved-unread");
-    let landing = f.land_moving("same", MOVE_UNREAD, "suites", &[BRANCH]);
-    assert_landed_on_the_moved_main(&f, &landing, MOVE_UNREAD);
-    assert_eq!(
-        f.order(),
-        ["which", "gate", "suites", "move", &f.holder_line()],
-        "{}",
-        landing.out
-    );
-    assert!(
-        landing.out.contains("main moved with files no suite reads"),
-        "{}",
-        landing.out
-    );
-    f.done();
-}
-
-#[test]
 fn main_moved_without_rust_reruns_no_rust_check() {
     let f = fixture("moved-no-rust");
     f.add_rust_check();
@@ -667,16 +666,7 @@ fn main_moved_without_rust_reruns_no_rust_check() {
     assert_landed_on_the_moved_main(&f, &landing, MOVE_CODE);
     assert_eq!(
         f.order(),
-        [
-            "which",
-            "gate",
-            "suites",
-            "move",
-            "rust",
-            &f.holder_line(),
-            "which",
-            "suites"
-        ],
+        ["which", "gate", "suites", "move", "rust", &f.holder_line()],
         "{}",
         landing.out
     );
@@ -747,25 +737,25 @@ fn an_earlier_dry_runs_baseline_commit_is_redone() {
     f.done();
 }
 
-/// A fixture whose main holds SHARED_DOC and whose branch edits its first line in a second commit.
-fn shared_doc_fixture(name: &str) -> Fixture {
+/// A fixture whose main holds `path` and whose branch edits its first line in a second commit.
+fn shared_fixture(name: &str, path: &str) -> Fixture {
     let mut f = fixture(name);
     let main = f.dir.join("main");
-    write(&main.join(SHARED_DOC), SHARED_DOC_TEXT);
+    write(&main.join(path), SHARED_DOC_TEXT);
     git(&main, &["add", "-A"]);
-    git(&main, &["commit", "-q", "-m", "base: shared doc"]);
+    git(&main, &["commit", "-q", "-m", "base: shared file"]);
     git(&main, &["push", "-q", "origin", "main"]);
     f.base = git(&main, &["rev-parse", "HEAD"]);
     git(&f.wt, &["rebase", "-q", "main"]);
-    write(&f.wt.join(SHARED_DOC), BRANCH_DOC_TEXT);
+    write(&f.wt.join(path), BRANCH_DOC_TEXT);
     git(&f.wt, &["add", "-A"]);
-    git(&f.wt, &["commit", "-q", "-m", "feature: doc"]);
+    git(&f.wt, &["commit", "-q", "-m", "feature: shared edit"]);
     f
 }
 
 #[test]
 fn main_moved_a_shared_doc_rebases_and_lands() {
-    let f = shared_doc_fixture("moved-shared-doc");
+    let f = shared_fixture("moved-shared-doc", SHARED_DOC);
     let landing = f.land_moving("same", MOVE_SHARED_DOC, "holder", &[BRANCH]);
     assert_landed_on_the_moved_main(&f, &landing, MOVE_SHARED_DOC);
     assert_eq!(
@@ -783,11 +773,66 @@ fn main_moved_a_shared_doc_rebases_and_lands() {
 }
 
 #[test]
-fn main_moved_a_shared_code_file_stops() {
+fn a_baseline_only_conflict_takes_mains_and_runs_the_gate_once() {
+    let f = fixture("conflict-baseline");
+    f.add_baseline_edit();
+    let landing = f.land_moving("enter", MOVE_BASELINE, "holder", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_BASELINE);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", &f.holder_line(), "move", "gate"],
+        "one gate call after the move, no suites: {}",
+        landing.out
+    );
+    assert_eq!(f.gate_calls(), ["--rebaseline", "--rebaseline"]);
+    assert_eq!(
+        git(&f.origin, &["show", &format!("main:{BASELINE}")]),
+        format!("{{\"{NEW_FILE}\": 0, \"{OLD_FILE}\": 1, \"{MAIN_FILE}\": 0}}"),
+        "main's entry and the branch's, from the one gate run on the rebased tip"
+    );
+    assert!(
+        landing
+            .out
+            .contains(&format!("main moved the baseline {BASELINE}: redoing the gate")),
+        "{}",
+        landing.out
+    );
+    f.done();
+}
+
+#[test]
+fn a_baseline_conflict_whose_gate_fails_stops() {
+    let f = fixture("conflict-baseline-fails");
+    f.add_baseline_edit();
+    let landing = f.land_moving("late-rise", MOVE_BASELINE, "holder", &[BRANCH]);
+    assert_eq!(landing.code, 1, "{}", landing.out);
+    assert!(
+        landing
+            .out
+            .contains("STOPPED at step 3: code-quality gate failed: 1 FAIL lines, exit 1"),
+        "{}",
+        landing.out
+    );
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", &f.holder_line(), "move", "gate"],
+        "{}",
+        landing.out
+    );
+    assert_eq!(
+        git(&f.origin, &["log", "-1", "--format=%s", "main"]),
+        format!("{MOVE_SUBJECT}{MOVE_BASELINE}"),
+        "nothing pushed after main's commit"
+    );
+    f.done();
+}
+
+#[test]
+fn a_conflict_in_another_file_stops_naming_it() {
     let f = fixture("moved-shared-code");
     let landing = f.land_moving("same", MOVE_SHARED_CODE, "holder", &[BRANCH]);
     assert_eq!(landing.code, 1, "{}", landing.out);
-    let stop = format!("STOPPED at step 4: origin/main moved and changed this branch's {NEW_FILE}; ");
+    let stop = format!("STOPPED at step 4: the rebase onto the moved origin/main conflicts in {NEW_FILE}; ");
     assert!(landing.out.lines().any(|l| l.starts_with(&stop)), "{}", landing.out);
     assert_eq!(
         f.order(),
@@ -801,5 +846,50 @@ fn main_moved_a_shared_code_file_stops() {
         "nothing pushed after main's commit"
     );
     assert!(f.clean());
+    f.done();
+}
+
+/// The landing printed `note:` lines containing `needle` and landed without a stop.
+fn assert_noted_and_landed(f: &Fixture, landing: &Landing, needle: &str) {
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    assert!(
+        landing
+            .out
+            .lines()
+            .any(|l| l.starts_with("note: ") && l.contains(needle)),
+        "{}",
+        landing.out
+    );
+    assert!(!landing.out.contains("needs the director"), "{}", landing.out);
+    assert!(
+        landing.out.contains(&format!("LANDED {BRANCH} on main")),
+        "{}",
+        landing.out
+    );
+    assert_eq!(
+        git(&f.origin, &["rev-parse", "main"]),
+        git(&f.wt, &["rev-parse", "HEAD"])
+    );
+}
+
+#[test]
+fn show_data_lands_with_a_note() {
+    let f = fixture("show-data");
+    write(&f.wt.join(SHOW_MANIFEST), "{}\n");
+    git(&f.wt, &["add", "-A"]);
+    git(&f.wt, &["commit", "-q", "-m", "feature: show manifest"]);
+    let landing = f.land("same", &[BRANCH]);
+    assert_noted_and_landed(&f, &landing, &format!("show data: {SHOW_MANIFEST}"));
+    f.done();
+}
+
+#[test]
+fn deletes_and_adds_in_one_folder_land_with_a_note() {
+    let f = fixture("delete-add");
+    git(&f.wt, &["rm", "-q", OLD_FILE]);
+    git(&f.wt, &["commit", "-q", "-m", "feature: delete"]);
+    let landing = f.land("same", &[BRANCH]);
+    let folder = Path::new(NEW_FILE).parent().unwrap().display().to_string();
+    assert_noted_and_landed(&f, &landing, &format!("deletes and adds in {folder}"));
     f.done();
 }
