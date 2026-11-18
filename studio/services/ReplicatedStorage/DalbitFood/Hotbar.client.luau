@@ -40,12 +40,16 @@
 -- studio/services/ReplicatedStorage/DalbitFood/Hotbar.client.luau.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
+local BiteMomentLink = require("./BiteMomentLink")
+local EatFxRules = require("./EatFxRules")
 local HotbarItem = require("./HotbarItem")
+local HotbarMoment = require("./HotbarMoment")
 local HotbarModel = require("./HotbarModel")
 local HotbarRing = require("./HotbarRing")
 local HotbarRules = require("./HotbarRules")
@@ -187,6 +191,11 @@ type View = { tool: Tool, slot: HotbarSlot.Slot, model: HotbarModel.Picture, cle
 local slots: HotbarRules.Slots<Tool> = {}
 local views: { [Tool]: View } = {}
 local equipped: Tool? = nil
+-- the equipped ring's moment in progress (a bite's flash or pulse, HotbarMoment), its kind and start, and the frame
+-- connection that lives only while it runs
+local momentKind: HotbarRing.MomentKind? = nil
+local momentStart = 0
+local momentStep: RBXScriptConnection? = nil
 local switchedAt: number? = nil
 local hovered: Tool? = nil
 local layout: HotbarRules.Layout? = nil
@@ -255,9 +264,25 @@ end
 
 -- ---------------------------------------------------------------- drawing
 
+-- the moment the equipped ring shows now, nil when none runs or Reduce Motion holds the lit strength
+local function currentMoment(): HotbarRing.Moment?
+	local kind: HotbarRing.MomentKind? = momentKind
+	if kind == nil then
+		return nil
+	end
+	local level = HotbarMoment.level(
+		kind,
+		os.clock() - momentStart,
+		Kit.Food.Eat,
+		player:GetAttribute(Kit.House.ReduceMotion) == true
+	)
+	return if level ~= nil then { kind = kind, level = level } else nil
+end
+
 local function drawSlot(view: View)
 	local item = itemOf(view.tool)
-	local ring = HotbarRing.ring(V, item, view.tool == equipped)
+	local isEquipped = view.tool == equipped
+	local ring = HotbarRing.ring(V, item, isEquipped, if isEquipped then currentMoment() else nil)
 	view.slot.ring(ring)
 	view.model.strength(ring.model)
 	local index = HotbarRules.indexOf(slots, view.tool)
@@ -268,6 +293,37 @@ end
 local function drawAll()
 	for _, view in views do
 		drawSlot(view)
+	end
+end
+
+local function endMoment()
+	momentKind = nil
+	if momentStep ~= nil then
+		momentStep:Disconnect()
+		momentStep = nil
+	end
+	drawAll()
+end
+
+-- a bite of the player's own: its flash or pulse on the equipped ring, drawn each frame until it is over
+local function startMoment(moment: EatFxRules.Moment)
+	if player:GetAttribute(Kit.House.ReduceMotion) == true then
+		return
+	end
+	momentKind = HotbarMoment.kindOf(moment.kind)
+	momentStart = os.clock()
+	if momentStep == nil then
+		momentStep = RunService.Heartbeat:Connect(function()
+			if currentMoment() == nil then
+				endMoment()
+				return
+			end
+			for _, view in views do
+				if view.tool == equipped then
+					drawSlot(view)
+				end
+			end
+		end)
 	end
 end
 
@@ -598,6 +654,15 @@ local function handsFull()
 	end)
 end
 
+-- the player's own bites: Remotes.BiteMoment's character is theirs
+local function listenMoment()
+	BiteMomentLink.listen(folder, Kit, session, function(character: Model, moment: EatFxRules.Moment)
+		if character == player.Character then
+			startMoment(moment)
+		end
+	end)
+end
+
 -- connects to Remotes.ToolsResult once it is there (now, or when the server makes it)
 local function listenResult()
 	local name = ToolNames.REMOTE.ToolsResult
@@ -708,4 +773,5 @@ session:add(UserInputService.LastInputTypeChanged:Connect(function(kind: Enum.Us
 	end
 end))
 listenResult()
+listenMoment()
 watchHolders()
