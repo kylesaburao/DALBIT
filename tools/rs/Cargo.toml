@@ -36,6 +36,9 @@ expect_used = "deny"
 # target small (tools/rs/README.md "mtargets").
 [profile.dev]
 debug = "line-tables-only"
+# Optimised so the tests (debug builds) run at a useful speed; the workspace's own crates at 1 keeps their builds quick.
+opt-level = 1
 
 [profile.dev.package."*"]
 debug = false
+opt-level = 2
