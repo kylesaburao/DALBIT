@@ -317,7 +317,8 @@ one line:
    moved since the checks it rebases first and reruns only what main's new
    commits touch (the suites only when `which_suites --files` selects some for main's moved files; the land.sh header's step 4 says what reruns and what stops). Landings that touch `studio/build/Kit.luau` go
    one at a time across both director sessions, in the order the MOONLIGHT queue's director sets (as regenerations do):
-   ask your director before starting that land.sh;
+   ask your director before starting that land.sh. A landing stopped twice at step 4 by any shared file (the README
+   too) tells its director, who holds landings touching that file on both sides until it lands;
 5. prints five lines: what happened, the suites, the gate, main's sha and
    what the director must do.
 
