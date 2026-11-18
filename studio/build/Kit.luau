@@ -17032,6 +17032,160 @@ do
 		Beer = { Bottle = "BrownBottle", Glass = "BeerGlass" },
 	}
 end
+-- brief 72 item 18, a vessel per drink (FoodDrinks' constructors, FoodRecipes' recipes, FoodRules.layPieces by DrinkLay).
+-- Additive: new keys in Kit.Food.Models, Kit.Food.Detail.Simple, Kit.Food.Table, Kit.Food.Eat.Sips and Kit.Food.Pour, none
+-- read by a Build constructor. Every colour is a composition of existing Palette swatches (no new swatch). Sizes are in
+-- the soju bottle's and beer glass's scale; no vessel is taller than the brown bottle (the tray's clearance).
+do
+	local Mo, P, Det, T = Kit.Food.Models, Kit.Palette, Kit.Food.Detail, Kit.Food.Table
+	-- the recipe (and model) names of the new vessels, the one definition
+	local Vessel = {
+		BrassKettle = "BrassKettle",
+		BrassBowl = "BrassBowl",
+		Teapot = "Teapot",
+		TeaCup = "TeaCup",
+		HighballGlass = "HighballGlass",
+		Coupe = "Coupe",
+		StemGlass = "StemGlass",
+		TallGlass = "TallGlass",
+		RocksGlass = "RocksGlass",
+	}
+	T.Vessel = table.freeze(Vessel)
+	local plain = P.Ceramic[1] -- the liquids and the opaque ware are smooth, as Beer and SojuLiquid are
+	-- a liquid's finish by the menu item it holds (MenuData's item ids); a vessel's own Liquid.Finish names the one it holds
+	-- when no item is given. Opaque: a transparent part vanishes behind Glass
+	Mo.Finish.Makgeolli = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.2, Material = plain } -- milky rice wine
+	Mo.Finish.BarleyTea = { Base = P.BrownGlass, Toward = P.Bark, Mix = 0.45, Material = plain, Transparency = 0 }
+	Mo.Finish.FullMoon = { Base = P.Brass, Toward = P.Ceramic, Mix = 0.4, Material = plain } -- yuja and honey: pale gold
+	Mo.Finish.Eclipse = { Base = P.UvViolet, Toward = P.Hood, Mix = 0.7, Material = plain } -- black soju, violet citrus
+	Mo.Finish.Halo = { Base = P.Pork, Toward = P.Ceramic, Mix = 0.35, Material = plain } -- omija and pear: pale rose
+	Mo.Finish.Moonwater = { Base = P.BlueLed, Toward = P.UvViolet, Mix = 0.6, Material = plain } -- blue to violet
+	Mo.Finish.UmbraOldFashioned = { Base = P.Brass, Toward = P.Walnut, Mix = 0.55, Material = plain } -- bourbon
+	Mo.Finish.OxbloodNegroni = { Base = P.Oxblood, Toward = P.Kimchi, Mix = 0.3, Material = plain }
+	Mo.Finish.WalnutSmoke = { Base = P.Walnut, Toward = P.Brass, Mix = 0.25, Material = plain }
+	Mo.Finish.Gramophone = { Base = P.Oak, Toward = P.Walnut, Mix = 0.45, Material = plain } -- rum, sesame, cream
+	Mo.Finish.BlueHour = { Base = P.BlueLed, Toward = P.Ceramic, Mix = 0.45, Material = plain } -- butterfly pea
+	Mo.Finish.LightstickSoda = { Base = P.Beef, Toward = P.Pork, Mix = 0.55, Material = plain } -- grapefruit
+	Mo.Finish.Ice = { Base = P.Glass, Toward = P.Ceramic, Mix = 0.6, Transparency = 0.35 } -- cloudy ice, see-through
+	Mo.Finish.TeaCeramic = P.Celadon -- the teapot and its cups (small ceramics)
+	Mo.Finish.GlowStick = P.LaserRed -- the LIGHTSTICK SODA's stirrer (the Palette's one exception outside ECLIPSE)
+
+	-- ---- the straight glasses (a thick base, a hollow wall in tiers, the drink and its ice standing in it): the rim ring
+	-- as the beer glass's. Fill is the drink's height over the room above the base; Gap keeps the drink off the wall.
+	-- Ice cubes { x, y, z over the base, edge, yaw }: the top one stands out of the drink; Crescent is one standing arc of
+	-- ice (R its radius, Half its half angle in degrees, Steps, T radial thickness, W width across, Z its lowest point over
+	-- the base); Stick is the glow stick standing in the glass of the item Item (R its radius, Lean its x offset at the
+	-- rim, Z its foot over the base, Over how far it stands above the rim)
+	Mo.Highball = {
+		R = 0.125, H = 0.5, BaseT = 0.05, BaseTransparency = 0.45, Wall = 0.014, Gap = 0.004,
+		Taper = { 0.93, 1 }, LipN = 12, LipR = 0.006, LipT = 0.014, LipH = 0.014, Fill = 0.72,
+		Liquid = { Finish = "FullMoon" },
+		Ice = { { 0.02, 0.01, 0.02, 0.1, 15 }, { -0.03, -0.01, 0.13, 0.1, 40 }, { 0.0, 0.03, 0.26, 0.1, 5 } },
+	}
+	Mo.Tall = {
+		R = 0.105, H = 0.62, BaseT = 0.05, BaseTransparency = 0.45, Wall = 0.012, Gap = 0.004,
+		Taper = { 0.94, 1 }, LipN = 12, LipR = 0.005, LipT = 0.012, LipH = 0.014, Fill = 0.8,
+		Liquid = { Finish = "Moonwater" },
+		Crescent = { R = 0.078, Half = 100, Steps = 7, T = 0.03, W = 0.035, Z = 0.4 },
+		Stick = { Item = "LightstickSoda", R = 0.009, Lean = 0.05, Z = 0.02, Over = 0.1 },
+	}
+	Mo.Rocks = {
+		R = 0.17, H = 0.27, BaseT = 0.08, BaseTransparency = 0.45, Wall = 0.02, Gap = 0.004,
+		Taper = { 0.92, 1 }, LipN = 14, LipR = 0.008, LipT = 0.02, LipH = 0.016, Fill = 0.7,
+		Liquid = { Finish = "UmbraOldFashioned" },
+		Ice = { { 0.0, 0.0, 0.03, 0.15, 20 } },
+	}
+	-- ---- the stemmed glasses: a foot, a stem and a bowl of Steps stacked slices following a curve (radius share
+	-- Base + (1 - Base) * (1 - (1 - t) ^ Curve) ^ (1 / Curve) of R, t the slice's height share), the top Open slices a hollow
+	-- wall and the lower ones solid glass. The drink is one cylinder of Liquid.R (of R), standing on the first slice wide
+	-- enough to hold it (the lens of glass under it is solid), up to Liquid.Top (of the bowl's height). Floor is a solid
+	-- disc under an opaque bowl
+	Mo.Coupe = {
+		R = 0.19, Foot = { R = 0.11, T = 0.02 }, Stem = { R = 0.018, H = 0.2 }, Wall = 0.012, Gap = 0.004,
+		Bowl = { H = 0.19, Steps = 8, Open = 2, Curve = 2, Base = 0, Floor = 0 },
+		LipN = 14, LipR = 0.006, LipT = 0.012, LipH = 0.012, FootTransparency = 0.45,
+		Liquid = { Finish = "Eclipse", R = 0.78, Top = 0.86 },
+	}
+	Mo.Stem = {
+		R = 0.13, Foot = { R = 0.1, T = 0.02 }, Stem = { R = 0.015, H = 0.22 }, Wall = 0.012, Gap = 0.004,
+		Bowl = { H = 0.26, Steps = 8, Open = 2, Curve = 2.6, Base = 0, Floor = 0 },
+		LipN = 12, LipR = 0.005, LipT = 0.01, LipH = 0.012, FootTransparency = 0.45,
+		Liquid = { Finish = "Halo", R = 0.75, Top = 0.82 },
+	}
+	-- ---- the makgeolli bowl and the tea cup: opaque, a foot, a solid floor and a hollow wall flaring from Base of R
+	Mo.Bowl = {
+		R = 0.22, Foot = { R = 0.1, T = 0.02 }, Stem = { R = 0, H = 0 }, Wall = 0.016, Gap = 0.004,
+		Bowl = { H = 0.12, Steps = 4, Open = 4, Curve = 2, Base = 0.55, Floor = 0.025 },
+		LipN = 14, LipR = 0.008, LipT = 0.016, LipH = 0.014, FootTransparency = 0,
+		Liquid = { Finish = "Makgeolli", R = 0.62, Top = 0.85 },
+	}
+	Mo.Cup = {
+		R = 0.13, Foot = { R = 0.075, T = 0.015 }, Stem = { R = 0, H = 0 }, Wall = 0.014, Gap = 0.004,
+		Bowl = { H = 0.2, Steps = 4, Open = 4, Curve = 1.5, Base = 0.7, Floor = 0.02 },
+		LipN = 12, LipR = 0.005, LipT = 0.014, LipH = 0.012, FootTransparency = 0,
+		Liquid = { Finish = "BarleyTea", R = 0.66, Top = 0.85 },
+	}
+	-- ---- the pourers (a solid body of stacked slices, so the drink inside is unseen): Profile the slices' radius shares of
+	-- R from the foot up over BodyH; the lid, its knob, the spout (a strut from inside the belly to its tip: x out, z up),
+	-- and the handle: the kettle's a bail arc over the top (Rise how far above its lugs, which stand Lug proud of the belly
+	-- at height Z), the teapot's a loop
+	-- on the far side (Out its reach, Z0 and Z1 where it joins the belly). Fill is the drink's height over BodyH
+	Mo.Kettle = {
+		R = 0.28, BodyH = 0.4, Wall = 0.02, Fill = 0.8, FootT = 0.02, FootR = 0.6,
+		Profile = { 0.62, 0.84, 0.96, 1, 0.97, 0.88, 0.74, 0.6, 0.5, 0.46 },
+		Lid = { R = 0.15, T = 0.025, Dome = { R = 0.09, T = 0.03 }, Knob = 0.028 },
+		Spout = { In = 0.2, Z0 = 0.1, Out = 0.46, Z1 = 0.34, R = 0.03 },
+		Handle = { Rise = 0.22, Z = 0.3, Steps = 8, Rod = 0.013, Lug = 0.02 },
+		Liquid = { Finish = "Makgeolli" },
+	}
+	Mo.Teapot = {
+		R = 0.24, BodyH = 0.3, Wall = 0.018, Fill = 0.8, FootT = 0.02, FootR = 0.55,
+		Profile = { 0.58, 0.8, 0.94, 1, 0.97, 0.88, 0.74, 0.6 },
+		Lid = { R = 0.13, T = 0.02, Dome = { R = 0.08, T = 0.025 }, Knob = 0.025 },
+		Spout = { In = 0.17, Z0 = 0.07, Out = 0.4, Z1 = 0.25, R = 0.026 },
+		Handle = { In = 0.19, Out = 0.36, Z0 = 0.09, Z1 = 0.27, Steps = 7, Rod = 0.016 },
+		Liquid = { Finish = "BarleyTea" },
+	}
+
+	-- the far looks
+	Det.Simple[Vessel.HighballGlass] = { R = Mo.Highball.R, H = Mo.Highball.H, Finish = Mo.Finish.Glass }
+	Det.Simple[Vessel.TallGlass] = { R = Mo.Tall.R, H = Mo.Tall.H, Finish = Mo.Finish.Glass }
+	Det.Simple[Vessel.RocksGlass] = { R = Mo.Rocks.R, H = Mo.Rocks.H, Finish = Mo.Finish.Glass }
+	local function stemmed(v)
+		return v.Foot.T + v.Stem.H + v.Bowl.Floor + v.Bowl.H
+	end
+	Det.Simple[Vessel.Coupe] = { R = Mo.Coupe.R, H = stemmed(Mo.Coupe), Finish = Mo.Finish.Glass }
+	Det.Simple[Vessel.StemGlass] = { R = Mo.Stem.R, H = stemmed(Mo.Stem), Finish = Mo.Finish.Glass }
+	Det.Simple[Vessel.BrassBowl] = { R = Mo.Bowl.R, H = stemmed(Mo.Bowl), Finish = Mo.Finish.Brass }
+	Det.Simple[Vessel.TeaCup] = { R = Mo.Cup.R, H = stemmed(Mo.Cup), Finish = Mo.Finish.TeaCeramic }
+	Det.Simple[Vessel.BrassKettle] =
+		{ R = Mo.Kettle.R, H = Mo.Kettle.FootT + Mo.Kettle.BodyH + Mo.Kettle.Lid.T, Finish = Mo.Finish.Brass }
+	Det.Simple[Vessel.Teapot] = { R = Mo.Teapot.R, H = Mo.Teapot.FootT + Mo.Teapot.BodyH, Finish = Mo.Finish.TeaCeramic }
+
+	-- what each of these drinks lays: the kettle and the teapot pour into bowls and cups (a bottle for every
+	-- GlassesPerBottle, as the soju bottle); the rest come poured, one glass each, with no bottle
+	local lay = T.DrinkLay
+	lay.Makgeolli = { Bottle = Vessel.BrassKettle, Glass = Vessel.BrassBowl }
+	lay.BarleyTea = { Bottle = Vessel.Teapot, Glass = Vessel.TeaCup }
+	lay.FullMoon = { Glass = Vessel.HighballGlass }
+	lay.BlueHour = { Glass = Vessel.HighballGlass }
+	lay.Eclipse = { Glass = Vessel.Coupe }
+	lay.Gramophone = { Glass = Vessel.Coupe }
+	lay.Halo = { Glass = Vessel.StemGlass }
+	lay.Moonwater = { Glass = Vessel.TallGlass }
+	lay.LightstickSoda = { Glass = Vessel.TallGlass }
+	lay.UmbraOldFashioned = { Glass = Vessel.RocksGlass }
+	lay.OxbloodNegroni = { Glass = Vessel.RocksGlass }
+	lay.WalnutSmoke = { Glass = Vessel.RocksGlass }
+
+	-- sips a full glass gives, and the pour: a bowl draws two shots from a kettle of eight, a cup one from a pot of six
+	local sips, pour = Kit.Food.Eat.Sips, Kit.Food.Pour
+	sips[Vessel.BrassBowl], sips[Vessel.TeaCup] = 2, 2
+	sips[Vessel.HighballGlass], sips[Vessel.TallGlass] = 4, 4
+	sips[Vessel.Coupe], sips[Vessel.StemGlass], sips[Vessel.RocksGlass] = 3, 3, 3
+	pour.GlassShots[Vessel.BrassBowl] = 2
+	pour.BottleShots[Vessel.BrassKettle], pour.BottleShots[Vessel.Teapot] = 8, 6
+end
 -- The ordering cards (brief 31 6b3-F "ordering cards"; ReplicatedStorage.DalbitFood.MenuCard, MenuCardLayout and
 -- MenuCardModel): every ordering screen (the MENU panel) and the MOON panel's SHOP show each item as a card, its real
 -- model in a ViewportFrame over its name and the panel's controls. Read by the clients from ReplicatedStorage.

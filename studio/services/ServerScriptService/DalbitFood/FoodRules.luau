@@ -28,7 +28,8 @@
 --                                                -- plate with Kit.Food.Models.Mushroom.Count Pieces, any other at the
 --                                                -- first Level), per stew a
 --                                                -- StewPot, per plate or dessert a Plate (both at the first Level), per
---                                                -- T.GlassesPerBottle drinks a bottle then per drink a glass, by
+--                                                -- T.GlassesPerBottle drinks a bottle (none where the lay names no
+--                                                -- Bottle: a poured drink) then per drink a glass, by
 --                                                -- T.DrinkLay[item] (else its Default; Fill 1), per banchan item T.BanchanPer Banchan dishes (Food cycling
 --                                                -- Kit.Finish.Banchan, the first Level) when the table has none yet.
 --                                                -- refill: true when the table's banchan dishes fill again (a refill
@@ -500,11 +501,14 @@ function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [st
 		end
 	end
 	-- a drink: its bottle and glasses by T.DrinkLay (a beer's brown bottle and beer glasses; Default the soju bottle and
-	-- shot glasses), a bottle for every GlassesPerBottle glasses
+	-- shot glasses), a bottle for every GlassesPerBottle glasses; a lay with no Bottle serves its glasses poured, one for
+	-- each
 	function LAY.Drink(item: string, n: number)
 		local lay = T.DrinkLay[item] or T.DrinkLay.Default
-		for _ = 1, math.ceil(n / T.GlassesPerBottle) do
-			piece(lay.Bottle, lay.Bottle, item, "Bottle", { [A.Fill] = 1 })
+		if lay.Bottle ~= nil then
+			for _ = 1, math.ceil(n / T.GlassesPerBottle) do
+				piece(lay.Bottle, lay.Bottle, item, "Bottle", { [A.Fill] = 1 })
+			end
 		end
 		for _ = 1, n do
 			piece(lay.Glass, lay.Glass, item, "Glass", { [A.Fill] = 1 })
