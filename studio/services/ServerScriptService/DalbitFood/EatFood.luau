@@ -123,7 +123,7 @@ export type FoodWorld = {
 	setLevel: (entry: Entry, level: string) -> (),
 	setSipAt: (char: Diner, t: number) -> (),
 	consume: (entry: Entry) -> (),
-	holdFood: (char: Diner, source: Entry, utensil: string?) -> Entry?, -- a Hand.UTENSIL; the chopsticks when nil
+	holdFood: (char: Diner, source: Entry, utensil: string?, kind: string?) -> Entry?, -- a Hand.UTENSIL; its Hand.ITEM
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
 	-- the bites (EatHeldModel's in the game): C3's BitesLeft, the held food trimmed to a scale of its full size, a held
 	-- dish's copy at a level
@@ -591,7 +591,8 @@ local function wrapAct(s: Shared): (char: Diner, leaf: Entry) -> (boolean, strin
 		elseif not s.rate(char, d.Hand.ACT.Wrap) then
 			return false, d.Hand.REASON.Rate
 		end
-		local inHand = world.holdFood(char, leaf)
+		local W = d.Hand.ITEM.Wrap
+		local inHand = world.holdFood(char, leaf, nil, W)
 		if inHand == nil then
 			return false, WHY.noHand
 		end
@@ -601,7 +602,6 @@ local function wrapAct(s: Shared): (char: Diner, leaf: Entry) -> (boolean, strin
 			table.insert(keys, world.item(e) or world.idOf(e))
 		end
 		world.hide(leaf, true)
-		local W = d.Hand.ITEM.Wrap
 		local item = world.item(leaf) or W
 		-- the hand's kind too, so the hand's Place takes it (a Wrap entry on a plate, EatHand)
 		local rec: HeldRecord = {
@@ -649,11 +649,11 @@ local function stewActs(s: Shared): ((char: Diner, pot: Entry) -> (boolean, stri
 		if not spoonOff(s, d, pot) then
 			return false, d.Hand.REASON.Gone
 		end
-		local inHand = world.holdFood(char, pot, d.Hand.utensilFor(d.Hand.ITEM.Spoonful))
+		local S = d.Hand.ITEM.Spoonful
+		local inHand = world.holdFood(char, pot, d.Hand.utensilFor(d.Hand.ITEM.Spoonful), S)
 		if inHand == nil then
 			return false, WHY.noHand
 		end
-		local S = d.Hand.ITEM.Spoonful
 		local item = world.item(pot)
 		local rec: HeldRecord =
 			{ kind = S, item = item, recipe = world.recipeOf(pot), model = inHand, source = pot, bites = 0 }

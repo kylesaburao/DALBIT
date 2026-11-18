@@ -100,6 +100,9 @@ local function newWorld()
 		used = 0,
 		nextId = 1,
 		warnings = {},
+		heldAs = {},
+		holdFails = false, -- the held copy can't be made (no hand)
+		noGrill = false, -- no grill wired
 	}
 	local world: any = {}
 	function world.spawn(fn, ...)
@@ -172,8 +175,14 @@ local function newWorld()
 			return
 		end
 		m.holder = nil
+		if m.pair ~= nil then
+			m.pair.destroyed = true -- an entry's held copy goes with its release (EatHeldModel's)
+		end
 	end
 	function world.consume(e)
+		if e.pair ~= nil then
+			e.pair.destroyed = true -- and with its consume
+		end
 		e.gone = true
 		e.holder = nil
 		e.Parent = nil
@@ -278,19 +287,31 @@ local function newWorld()
 	function world.landing(spot, at)
 		return { spot = spot.id, at = at }
 	end
-	function world.holdTool(c, source, utensil)
+	-- what each hold on the chopsticks was told to build at the tips: { source, kind } (the lift's Hand.ITEM kind)
+	function world.holdTool(c, source, utensil, kind)
+		table.insert(w.heldAs, { source = source, kind = kind })
 		return { tool = true, utensil = utensil, holder = c, source = source }
 	end
 	-- a laid entry carried whole on the utensil: the entry is held, the pair is the model
-	function world.holdCarried(c, e, utensil)
+	function world.holdCarried(c, e, utensil, kind)
+		table.insert(w.heldAs, { source = e, kind = kind })
 		e.holder = c
 		return { tool = true, utensil = utensil, holder = c, source = e }
 	end
-	-- EatHandWorld's: the frozen entry laid, then held; a hold that fails takes the entry away again
+	-- EatHeldModel's: an entry held whole on the chopsticks, its pair the entry's held copy (a hold that fails: nil)
+	function world.holdWhole(c, e, utensil, kind)
+		if w.holdFails == true then
+			return nil
+		end
+		table.insert(w.heldAs, { source = e, kind = kind })
+		e.holder, e.pair = c, { tool = true, utensil = utensil }
+		return e
+	end
+	-- EatHandWorld's: the frozen entry laid, then held on the chopsticks; a hold that fails takes the entry away again
 	function world.mintPiece(c, key, piece)
 		local e = w.entry("Piece", "Piece", { Frozen = true, FoodItem = piece.cut })
 		e.piece = piece
-		if world.hold(c, e) == nil then
+		if world.holdWhole(c, e, U.Chopsticks, I.Piece) == nil then
 			world.consume(e)
 			return nil
 		end
@@ -786,6 +807,98 @@ test("a held copy that can't be made: the pick misses and the piece stays on the
 	eq(frozenLeft(w), 0, "no frozen entry left")
 	eq(me.HeldKind, nil)
 end)
+
+test("each pick hands the lift's Hand.ITEM kind to the held model: the item's own model at the tips", function()
+	local w = newWorld()
+	local me = diner("a")
+	local function pickKind(entry)
+		eq(w.api.handPick(me, KEY, entry.Name), true)
+		local told = w.heldAs[#w.heldAs]
+		eq(told.source, entry, "the held source")
+		eq(w.api.handReturn(me), true)
+		return told.kind
+	end
+	eq(pickKind(w.entry("Banchan", "Banchan", { FoodItem = "SPINACH" })), I.Morsel, "a banchan dish's morsel")
+	eq(pickKind(w.entry("Banchan", "Banchan", { Kimchi = true })), I.Side, "a kimchi's side")
+	eq(pickKind(w.entry("Plate", "Plate")), I.Morsel, "a plated dish's morsel")
+	eq(pickKind(w.entry("GarlicDish", "Side")), I.Side, "a grill side dish's side")
+	eq(pickKind(w.entry("Basket", nil, {})), I.Leaf, "a basket's leaf")
+	eq(pickKind(w.entry("MeatPlate", "Meat")), I.Strip, "a platter's strip")
+end)
+
+test("a laid morsel, side or wrap lifted again is told its own kind (carried whole on the chopsticks)", function()
+	local w = newWorld()
+	local me = diner("a")
+	local laidMorsel = w.entry("Morsel", I.Morsel, { [Hand.ENTRY.Item] = I.Morsel })
+	local laidSide = w.entry("Side", I.Morsel, { [Hand.ENTRY.Item] = I.Side })
+	local laidWrap = w.entry("Wrap", I.Morsel, { [Hand.ENTRY.Item] = I.Wrap })
+	for _, pair in { { laidMorsel, I.Morsel }, { laidSide, I.Side }, { laidWrap, I.Wrap } } do
+		eq(w.api.handPick(me, KEY, pair[1].Name), true)
+		eq(w.heldAs[#w.heldAs].kind, pair[2], "told its kind")
+		eq(w.api.handReturn(me), true)
+	end
+end)
+
+-- the frozen Piece entry a grill lift minted that the diner holds
+local function frozenEntry(w, me)
+	for _, e in w.entries do
+		if e.attrs.Frozen == true and e.gone ~= true and e.holder == me then
+			return e
+		end
+	end
+	return nil
+end
+
+test(
+	"a lifted grill piece rides the chopsticks as its Piece; the pair goes with the piece, however the hand ends",
+	function()
+		local w = newWorld()
+		local me = diner("a")
+		w.spot("Plate_1", K.Plate, 6)
+		w.spot("Grill", K.Grill, 0)
+		-- placed on a plate: the entry stays (a laid piece), the pair goes
+		w.piece(7, { done = true })
+		eq(w.api.handPick(me, KEY, "Piece_7", "7"), true)
+		local entry = frozenEntry(w, me)
+		assert(entry ~= nil, "the frozen entry")
+		eq(w.heldAs[#w.heldAs].kind, I.Piece, "told it is a Piece")
+		local pair = entry.pair
+		eq(pair.destroyed, nil, "the pair is in the hand")
+		eq(w.api.handPlace(me, KEY, "Plate_1"), true)
+		eq(pair.destroyed, true, "the pair goes when it is placed on a plate")
+		eq(entry.gone, nil, "and the entry stays")
+		eq(entry.holder, nil, "not held")
+		-- onto the grill, a return, a settle and a leave: the entry goes with the pair
+		for _, ends in
+			{
+				function()
+					eq(w.api.handPlace(me, KEY, "Grill", 2), true)
+				end,
+				function()
+					eq(w.api.handReturn(me), true)
+				end,
+				function()
+					eq(w.api.stand(me), true)
+				end,
+				function()
+					w.api.forget(me)
+				end,
+			}
+		do
+			w.piece(5)
+			eq(w.api.handPick(me, KEY, "Piece_5", "5"), true)
+			local minted = frozenEntry(w, me)
+			assert(minted ~= nil, "a frozen entry")
+			local mintedPair = minted.pair
+			ends()
+			eq(mintedPair.destroyed, true, "the pair goes")
+			eq(minted.gone, true, "and the frozen entry")
+			eq(w.pieces[5] ~= nil, true, "the piece is on the grill again")
+			w.pieces[5] = nil
+			w.used = 0
+		end
+	end
+)
 
 test("a done piece is lifted with chopsticks and may be set on a plate", function()
 	local w = newWorld()

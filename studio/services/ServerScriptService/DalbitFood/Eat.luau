@@ -531,6 +531,7 @@ function Eat.connect(
 		HandRules = require(shared:WaitForChild(MODULE.HandRules)) :: HandRulesT,
 		Spots = require(shared:WaitForChild(MODULE.Spots)) :: SpotsT,
 		ToolNames = require(shared:WaitForChild(MODULE.ToolNames)) :: ToolNamesT,
+		ToolRules = require(shared:WaitForChild(MODULE.ToolRules)) :: ToolRulesT,
 	}
 	local EatHandWorld = require("./EatHandWorld")
 	EatHandWorld.install(world, {
@@ -543,6 +544,7 @@ function Eat.connect(
 		Hand = handModules.Hand,
 		Spots = handModules.Spots,
 		ToolNames = handModules.ToolNames,
+		ToolRules = handModules.ToolRules,
 		FoodModels = FoodModels,
 	})
 	local KIND, RECIPE = EatNames.KIND, EatNames.RECIPE

@@ -16830,6 +16830,9 @@ Kit.Food = {
 		-- takes its colour from the dish
 		Chopsticks = { L = 0.75, W = 0.03, Gap = 0.05, Finish = Kit.Palette.Stainless },
 		Morsel = { L = 0.16, W = 0.1, H = 0.06 },
+		-- where the chopsticks pinch an item that keeps its own size (a grill piece, a leaf, a wrap): this share of its
+		-- longest side in from one end, the rest reaching out from the tips (brief 74 item 35)
+		TipGripShare = 0.1,
 		-- the client's grill: pieces and grills within ColourRange of the camera are coloured and smoke (Ambient's
 		-- range); the table's Smoke emitter runs at SmokeRate times (1 + SmokeLift x the grill's smoke level) and its
 		-- sizzle fader at SizzleSeated times (1 + SizzleLift x the sizzle level) while pieces cook: a thick column as a
