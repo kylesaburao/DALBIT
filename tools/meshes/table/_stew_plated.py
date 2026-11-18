@@ -55,21 +55,24 @@ PILE_STEP = 0.012  # studs each stage's pile stands at least below the one befor
 # A heap (LOOK "plate_heap": its leaf and rib solids): a height field over the cubes' tops in the leaf's material
 # streaked with rib, with bundles on it.
 HEAP_SPREAD = 0.75  # a cube's mound reaches at least this many times its size out from its centre
-HEAP_SLOPE = 1.4  # and at least this many times its height: a heap of leaves slumps (about 35 degrees), no spires
-HEAP_BLEND = 0.04  # studs: the mounds merge smoothly (a smooth maximum) into one rounded heap
+HEAP_SLOPE = 1.0  # and at least this many times its height: a heap of leaves slumps (about 45 degrees), no spires
+HEAP_BLEND = 0.015  # studs: the mounds merge with a little smoothing, each still its own lump
 HEAP_REACH = 0.6  # the heap's disc reaches this many times a cube's size past the farthest mound
 HEAP_RINGS, HEAP_SEGMENTS = 24, 56
 HEAP_TUCK = 0.003  # studs the heap's skirt sits under the plate's well top, so no seam shows
-HEAP_LUMPS = (14.0, 0.006)  # cycles per stud, studs
-HEAP_FOLDS = (22.0, 0.007)  # leaf folds over the heap (ridged noise): cycles per stud, studs
+HEAP_LUMPS = (7.0, 0.018)  # cycles per stud, studs: lumps that break up the heap's outline
+HEAP_FOLDS = (20.0, 0.012)  # leaf folds over the heap (ridged noise): cycles per stud, studs
 FILM_LIFT = 0.0005  # studs a film on the plate stands off the well top, so its thin edge never meets the glaze
 HEAP_SURFACE = 0.6  # a cube whose top is within this share of its size of the heap's surface gets a bundle
 HEAP_PIECE = 1.7  # a surface bundle's plan size over its cube's (leaves lie spread)
 HEAP_WELL = 0.7  # the heap stays within this share of the plate's flat well from its centre: a ring of the broth
 # film shows round it, and a cube farther out lies in the film as a loose piece
 HEAP_MIN = 0.3  # a mound narrower than this share of its cube's size is dropped (its cube lies in the film)
-HEAP_RIB = (18.0, (0.62, 0.7), (1.0, 0.25, 1.0))  # pale rib streaks over the heap: cells per stud, noise band, stretch
-HEAP_SHEEN = (10.0, (0.25, 0.6))  # an uneven sheen: cells per stud, roughness range
+HEAP_RIB = (25.0, (0.66, 0.72), (1.0, 0.12, 1.0))  # thin rib streaks over the heap: cells per stud, noise band, stretch
+HEAP_RIB_WARM = ("Palette.Brass", 0.3, 0.25)  # the rib's colour: toward this by this share, then toward the leaf by
+# this share (a napa rib in chili paste is pale yellow-white flushed red, never grey)
+HEAP_SHEEN = (10.0, (0.4, 0.7))  # an uneven, mostly satin sheen: cells per stud, roughness range
+PLATE_TOFU = ("Palette.Brass", 0.25)  # plated tofu warms toward this by this share (the pot's tofu, under the stew)
 HEAP_RELIEF = (40.0, 0.0015)  # fine leaf creases: cells per stud, studs
 HEAP_SINK = 0.4  # a surface bundle sinks this share of its height into the heap
 
@@ -149,7 +152,9 @@ def _heap_material(ctx, keys, broth, stain):
     mat = _solids.material(ctx, leaf, broth, stain)
     freq, band, stretch = HEAP_RIB
     streak = cup.remap(mat, cup.noise(mat, sh.UNIT, freq, detail=2.0, stretch=stretch), *band, 0.0, 1.0, smooth=True)
-    sh.base(mat, sh.mix(mat, streak, cup._base(mat), _solids.colour(ctx, rib, broth, stain)))
+    rib_c = sh.blend(_solids.colour(ctx, rib, broth, stain), sh.rgb(ctx, HEAP_RIB_WARM[0]), HEAP_RIB_WARM[1])
+    rib_c = sh.blend(rib_c, _solids.colour(ctx, leaf, broth, stain), HEAP_RIB_WARM[2])
+    sh.base(mat, sh.mix(mat, streak, cup._base(mat), rib_c))
     sheen = cup.remap(mat, cup.noise(mat, sh.UNIT, HEAP_SHEEN[0], detail=2.0), 0.3, 0.7, *HEAP_SHEEN[1])
     mat.node_tree.links.new(sheen, cup.principled(mat).inputs["Roughness"])
     cup.bump(mat, cup.noise(mat, sh.UNIT, HEAP_RELIEF[0], detail=3.0), 1.0, HEAP_RELIEF[1], sh.UNIT)
@@ -320,6 +325,10 @@ def build(ctx, look):
     egg = look["kind"] == "egg"
     heap_key = look.get("plate_heap")
     heap_mat = _heap_material(ctx, heap_key, colour, look.get("stain", 0.0)) if heap_key else None
+    if heap_key:  # the tofu on the heap: warmed toward the pot's look
+        tofu = sh.blend(_solids.colour(ctx, "tofu", colour, look.get("stain", 0.0)), sh.rgb(ctx, PLATE_TOFU[0]),
+                        PLATE_TOFU[1])
+        lk["tofu"] = _solids.material_rgb(ctx, "tofu", tofu)
     top = well["top"]
     if egg:
         egg_mat = _stew.custard(ctx, look)

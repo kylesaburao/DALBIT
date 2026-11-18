@@ -867,9 +867,10 @@ def _dish_look(food):
     return importlib.import_module("table." + DISHES[food]).LOOK
 
 
-def stack(kinds, lk, pot, rnd, name, scale=1.0):
+def stack(kinds, lk, pot, rnd, name, scale=1.0, thick=1.0):
     """The solids `kinds` (table/_solids KINDS, or EGG_BITE) laid one on another, bottom to top, each turned a little
-    and sunk BITE_SINK into the one under it, joined into one closed piece: centred on x and y, resting on z 0."""
+    and sunk BITE_SINK into the one under it, joined into one closed piece: centred on x and y, resting on z 0. A
+    sheet's thickness is scaled by `thick`."""
     parts, top = [], 0.0
     for i, kind in enumerate(kinds):
         part = "%sPart%d" % (name, i)
@@ -877,7 +878,7 @@ def stack(kinds, lk, pot, rnd, name, scale=1.0):
             r = pot["TofuSize"] * BITE_EGG[0] * scale
             o = _solids.scoop(part, r, r * BITE_EGG[1], lk[_solids.EGG], rnd)
         else:
-            o = _solids.make(kind, lk, pot, rnd, part, scale=scale)[0]
+            o = _solids.make(kind, lk, pot, rnd, part, scale=scale, thick=thick)[0]
         geometry.apply_modifiers(o)
         turn = math.radians(rnd.uniform(-BITE_TURN, BITE_TURN)) if parts else 0.0
         o.data.transform(mathutils.Euler((math.pi if kind in BITE_DRAPE else 0.0, 0.0, turn)).to_matrix().to_4x4())
@@ -903,7 +904,8 @@ def morsel_piece(ctx, food, name):
     lk = _solids.looks(ctx, colour, look.get("bite_stain", look.get("stain", 0.0)))
     if look["kind"] == "egg":
         lk[_solids.EGG] = custard(ctx, look)
-    obj = stack(look["bite"], lk, ctx.values["Models"]["Pot"], random.Random("bite/" + food), name)
+    obj = stack(look["bite"], lk, ctx.values["Models"]["Pot"], random.Random("bite/" + food), name,
+                thick=look.get("bite_thick", 1.0))
     bake.ensure_uv(fresh_uv(obj))
     return obj
 
