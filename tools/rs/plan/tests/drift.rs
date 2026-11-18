@@ -34,7 +34,7 @@ const IMPORT: &str = " import ";
 /// A ported value's tolerance against the Python's literal (the literals read as doubles are exact).
 const EXACT: f64 = 0.0;
 
-/// Python names a later stage ports: the rest of the sheet's drawing and the checks (stage 2b onward).
+/// Python names a later stage ports: the rest of the sheet's drawing (stage 2b onward).
 const LATER: &[&str] = &[
     // sheet drawing (the floors' drawing and registries are ported)
     "build",
@@ -43,28 +43,18 @@ const LATER: &[&str] = &[
     "notes",
     "north_scale",
     "avatar",
-    // the checks and reports
-    "extras_report",
-    "rect_gap",
-    "walk_obstacles",
-    "walk_report",
-    "clearance_report",
-    "oval_gap",
-    "corona_report",
-    "umbra_spine_report",
-    "overhead_report",
-    "_vitrine_report",
-    "wraps_report",
-    "door_plates_report",
 ];
 
-/// Python names never ported: imports, and the 5c3 `clearance_report` wrapper's saved original (the wrapper is ported
-/// whole, with the checks).
-const NOT_PORTED: &[&str] = &["escape", "Path", "_clearance_orig"];
+/// Python names never ported: imports.
+const NOT_PORTED: &[&str] = &["escape", "Path"];
 
 /// Markers that name a saved original (`_x_orig = x` before the 5c3 wrapper redefines `x`): the marker's name, and the
 /// function whose first `def` it follows.
-const ORIGINALS: &[(&str, &str)] = &[("_main_plan_orig", "main_plan"), ("_lower_plan_orig", "lower_plan")];
+const ORIGINALS: &[(&str, &str)] = &[
+    ("_main_plan_orig", "main_plan"),
+    ("_lower_plan_orig", "lower_plan"),
+    ("_clearance_orig", "clearance_report"),
+];
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
