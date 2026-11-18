@@ -422,12 +422,27 @@ def blend(mat, rgb, fac):
     return mat
 
 
-def on_cut(mat, rgb):
-    """The body material shows `rgb` (the inside) on a slab's cut faces (CUT), whichever slot those faces render
-    with: call it last on the material, after every other colour change."""
-    n = mat.node_tree.nodes.new("ShaderNodeAttribute")
+def on_cut(mat, rgb, rough):
+    """The body material shows the inside on a slab's cut faces (CUT), whichever slot those faces render with: the
+    colour `rgb`, roughness `rough` and no specular there. Call it last on the material, after every other change."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    n = nodes.new("ShaderNodeAttribute")
     n.attribute_name = CUT
-    return blend(mat, rgb, n.outputs["Fac"])
+    fac = n.outputs["Fac"]
+    b = materials.principled(mat)
+    for name, value in (("Roughness", rough), ("Specular IOR Level", 0.0)):
+        sock = b.inputs[name]
+        m = nodes.new("ShaderNodeMix")
+        m.data_type = "FLOAT"
+        links.new(fac, m.inputs["Factor"])
+        a_in, b_in = (next(i for i in m.inputs if i.name == k and i.type == "VALUE") for k in ("A", "B"))
+        if sock.is_linked:
+            links.new(sock.links[0].from_socket, a_in)
+        else:
+            a_in.default_value = sock.default_value
+        b_in.default_value = value
+        links.new(next(o for o in m.outputs if o.type == "VALUE"), sock)
+    return blend(mat, rgb, fac)
 
 
 def by_mask(mat, value=0.0, sat=0.0, lo=0.0, hi=1.0):

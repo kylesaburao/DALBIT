@@ -38,8 +38,9 @@ DRIP_R = 0.06  # a drip where an eaten half lay, over the well's flat radius
 POOL_ROUGH = 0.25  # the syrup on the plate has set a little: satin, not wet glass
 MORSEL_SPAN = 1.1  # radians: a morsel is a wedge this wide off a pancake
 FRY = 0.6  # the crust's colour: the parts' food colour this far toward caramel (griddle-fried dough browns deep)
-DOUGH = 0.6  # the cut dough: the parts' inside colour this far toward cooked batter (pale golden, chewy)
-DOUGH_SHADE = 0.8  # and darker: a cut face tipped toward the key light must not wash out to white
+DOUGH = 0.9  # the cut dough: the parts' inside colour this far toward cooked batter, a warm pale gold (about sRGB
+# 224, 191, 124): clearly yellow, so the cool top light cannot turn it grey
+DOUGH_ROUGH = 0.85  # matte under the bright top light
 DOUGH_SPEC = 0.0  # a dry, matte cut: no glint at any angle
 FILL_REACH = 0.72  # the filling pocket's half width along the cut, over the radius
 FILL_H = 0.3  # its half height at the middle, over the thickness
@@ -61,9 +62,9 @@ def _mats(ctx):
     pf.surface(syrup, 50.0, 0.15, bump=0.3, depth=0.002)
     pf.cup.speckle(syrup, 1.0, 110.0, 0.18, value=0.9, sat=-0.3)  # seeds
     pf.cup.speckle(syrup, 1.0, 55.0, 0.12, value=0.45, sat=-0.1)  # chopped nuts
-    inside = pf.scale_rgb(pf.mix(pf.look(ctx, "FoodCore"), pf.ACCENT["Batter"], DOUGH), DOUGH_SHADE)
-    dough = pf.food_material("HotteokDough", inside, 0.75, spec=DOUGH_SPEC)
-    pf.on_cut(crust, inside)
+    inside = pf.mix(pf.look(ctx, "FoodCore"), pf.ACCENT["Batter"], DOUGH)
+    dough = pf.food_material("HotteokDough", inside, DOUGH_ROUGH, spec=DOUGH_SPEC)
+    pf.on_cut(crust, inside, DOUGH_ROUGH)
     pf.surface(dough, 90.0, 0.08, sat=0.1, bump=0.4, depth=0.001)
     pool = pf.food_material("HotteokPool", pf.ACCENT["Syrup"], POOL_ROUGH)
     pf.surface(pool, 25.0, 0.2)
