@@ -397,7 +397,7 @@ In the repo, run from the repo root:
   part within GROUND_Z - 20 .. + 100, the signal lamps unlocked and tagged,
   the day-night tags), and the street's sound; ends
   `ALL PASS`. It does not run Shophouse or Traffic.
-- `python3 studio/context/tests/boutique.py` (6c1): the MOONLIGHT boutique's
+- `tools/rs/bin/mockrun boutique` (6c1; the suite `studio/context/tests/boutique.sh`): the MOONLIGHT boutique's
   interior (Shops' boutique) on build_mock_test's mock in the volume
   Shophouse's marketFront gives it, its display anchors (a wall vitrine's
   levels, a flair group's row, indexed per slot, upright) and SHOP prompts,
