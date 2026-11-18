@@ -2518,3 +2518,11 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   replays, whole-place mock builds and byte-identical parity tests are deleted, keeping only a few small ones that run
   when their own generator changes; tests that repeat what a Play or a MOONLIGHT update checks are deleted. A landing's
   tests fit in about 2 minutes. The runner enforces the 5 s budget (a suite over it fails).
+
+## Brief 76 (lasers): laser patterns (2026-11-17)
+
+- **The flash limit is 20 a second for every emitter** (the user, 2026-11-16, brief 76 item 5: "20 a second per laser
+  (Rec)"; item 8: "Lasers and lights" (against the rec of lasers only); item 18: "Yes, everything to 20" (Rec)):
+  `Kit.Detail.FLASH_CAP_RATE` 20, a strict gap of 0.05 s per laser and per lamp, the main hall's beat pulse included.
+  No Build or context constructor reads it (its readers are Kit's Show.Flash and LaserEngine derivations and the club
+  client at runtime), so it merges with its scripts; `studio/gates/tests/joints_test.luau`'s CHANGED lists it.
