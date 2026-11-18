@@ -145,10 +145,34 @@ def drape(name, cx, cy, size, yaw, thick, top, rect, heap=None, lift=0.0, curl=0
         put(bm.faces.new((bots[a[0]][a[1]], bots[b[0]][b[1]], tops[b[0]][b[1]], tops[a[0]][a[1]])), ids)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    obj = kit._object(name, bm)
-    for p in obj.data.polygons:
-        p.use_smooth = True
-    return obj
+    # smooth over its faces, crisp where the faces meet its thin edge: smoothing across that edge would round a thin
+    # slice into a bead
+    return cup.shade(kit._object(name, bm))
+
+
+def shreds(name, spots, length, radius, rect, seed, bend=0.3, vary=0.3, sides=5, taper=0.25):
+    """Julienned shreds (carrot, pepper, onion, mushroom, beef, egg ribbon): thin round sticks, each gently curved and
+    tapered, at spots (x, y, z, yaw, pitch); each piece's length and thickness vary by up to `vary` either way, its
+    curve by up to `bend` of its length. Built as pl.strands (one patch, u along the shred)."""
+    import random
+    rnd = random.Random(seed)
+    paths = []
+    for x, y, z, yaw, pitch in spots:
+        ln = length * (1 + rnd.uniform(-vary, vary))
+        arc = ln * bend * rnd.uniform(-1.0, 1.0)
+        c, s = math.cos(yaw), math.sin(yaw)
+        cp = math.cos(pitch)
+        path = []
+        for i in range(SHRED_POINTS):
+            t = i / (SHRED_POINTS - 1) - 0.5
+            along, side = t * ln, arc * (1 - 4 * t * t)
+            path.append((x + along * c * cp - side * s, y + along * s * cp + side * c, z - along * math.sin(pitch)))
+        paths.append(path)
+    r = radius * (1 + rnd.uniform(-vary, vary) * 0.5)
+    return pl.strands(name, paths, r, rect, sides=sides, taper=taper, smooth=1)
+
+
+SHRED_POINTS = 4  # a shred's path points (one rounding pass doubles them)
 
 
 def rings(name, spots, outer, inner, thick, rect, seed, segments=10, ragged=0.15):

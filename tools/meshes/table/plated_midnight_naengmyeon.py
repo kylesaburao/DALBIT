@@ -32,9 +32,12 @@ FLECKS = 0.25  # buckwheat's dark specks: their value against the noodle
 # taken NOODLE_PALE toward Ceramic, then NOODLE_WARM toward Walnut, then lightened NOODLE_LIFT (a value shift)
 NOODLE_PALE, NOODLE_WARM, NOODLE_LIFT = 0.3, 0.25, 0.3
 NOODLE_GAP = -0.15  # the packed nest's gaps: a little darker
-STRAND_SIDES, STRAND_TAPER = 5, 0.1  # a modelled strand's round section, and its ends tapering over this share
-COIL_POINTS, LOOSE_POINTS = 36, 28  # points along a wound strand (over a turn and a half: smooth) and a loose one
-NEST_GRID = (26, 96)  # the nest's rings and segments: a smooth edge
+STRAND_SIDES, STRAND_TAPER = 5, 0.2  # a modelled strand's round section, and its ends tapering over this share
+LOOSE_SIDES = 6  # the loose strands round the nest's edge, seen side on: rounder
+COIL_POINTS, LOOSE_POINTS = 34, 14  # points along a wound strand (over a turn and a half: smooth) and a loose one
+# (rounded by one Chaikin pass, so twice that)
+NEST_GRID = (30, 96)  # the nest's rings and segments: a smooth edge
+NEST_RELIEF = 0.4  # the packed nest's strand relief, a share of a strand's radius: soft, so its edge shows no facets
 BROTH_ROUGH = 0.03  # a still liquid: a clear sheen
 BROTH_RIPPLE = ((9.0, 0.0008), (40.0, 0.0004))  # the surface's ripples: cells per stud, depth (studs)
 BROTH_SEE = 0.04  # the plate's throwing rings seen through the broth: their value swing
@@ -117,7 +120,7 @@ def _mats(ctx, well=None):
     look = pl.mix(pl.mix(pl.food_look(ctx, MENU_KEY), ctx.finishes["Palette.Ceramic"], NOODLE_PALE),
                   ctx.finishes["Palette.Walnut"], NOODLE_WARM)
     body, strand = pp.noodle_materials(NAME + "Noodle", look, NOODLE_ROUGH, r, coil=True, flecks=FLECKS,
-                                       gap=NOODLE_GAP)
+                                       gap=NOODLE_GAP, relief=NEST_RELIEF)
     for mat in (body, strand):
         cup.shift(mat, 1.0, value=NOODLE_LIFT)
     m = {"body": body, "strand": strand}
@@ -189,11 +192,13 @@ def _stage(ctx, stage, s, well, top, full, r, m, over=0.0):
     parts.append(pl.material_of(b, m["broth"]))
     body = heap.mesh(ctx.mesh_name("Nest", stage), top, pl.CELLS[stage], rings=NEST_GRID[0], segments=NEST_GRID[1])
     parts.append(pl.material_of(body, m["body"]))
-    paths = pp.coil_paths(heap, top, s["coil"], r, 30 + seed, points=COIL_POINTS)
-    paths += pp.loose_paths(cx, cy, s["loose"], nr * 0.85, nr + 0.12, level, r, 40 + seed, points=LOOSE_POINTS,
-                            dip=0.4)
-    parts.append(pl.material_of(pl.strands(ctx.mesh_name("Strands", stage), paths, r, PATCH["strand"],
+    coils = pp.coil_paths(heap, top, s["coil"], r, 30 + seed, points=COIL_POINTS)
+    loose = pp.loose_paths(cx, cy, s["loose"], nr * 0.85, nr + 0.12, level, r, 40 + seed, points=LOOSE_POINTS,
+                           dip=0.4)
+    parts.append(pl.material_of(pl.strands(ctx.mesh_name("Strands", stage), coils, r, PATCH["strand"],
                                            sides=STRAND_SIDES, taper=STRAND_TAPER), m["strand"]))
+    parts.append(pl.material_of(pl.strands(ctx.mesh_name("Loose", stage), loose, r, PATCH["strand"],
+                                           sides=LOOSE_SIDES, taper=STRAND_TAPER, smooth=1), m["strand"]))
     peak = (cx, cy, top + heap.h(cx, cy))
     if s["egg"]:
         parts += _egg(ctx, stage, peak, m)
@@ -268,7 +273,7 @@ def _finished(ctx, well, top, r, m):
     paths = pp.loose_paths(0.02, -0.03, FILM["strands"], 0.02, FILM["r"] * 0.8, top + r, r, 90,
                            points=LOOSE_POINTS, dip=0.0, tangle=0.4)
     parts.append(pl.material_of(pl.strands(ctx.mesh_name("Strands", stage), paths, r, PATCH["strand"],
-                                           sides=STRAND_SIDES, taper=STRAND_TAPER), m["strand"]))
+                                           sides=LOOSE_SIDES, taper=STRAND_TAPER, smooth=1), m["strand"]))
     sz = [pl.cm(ctx, CUCUMBER[0] * FILM["bit"])] + [pl.cm(ctx, v) for v in CUCUMBER[1:]]
     st = pp.sticks(ctx.mesh_name("Cucumber", stage), pp.flat_sticks(0.02, -0.03, FILM["cucumber"], FILM["r"] * 0.7,
                                                                      sz, top, 11),
