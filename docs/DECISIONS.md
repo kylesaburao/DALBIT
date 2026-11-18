@@ -2512,3 +2512,9 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
 - **2026-11-17, the optimised Rust test build lands without the full Rust check (the user, a one-off):** "Record the
   decision and push the faster-test change without the full check". A profile change (opt-level only) can't change
   behaviour; a compile-only `cargo test --workspace --no-run` is its proof. land.sh is unchanged.
+
+- **2026-11-17, Luau test budget (the user):** "there's no reason to have 1 hour of luau tests", then "Budget + delete
+  the heavy kinds (Recommended)". Any single test file over 5 s is cut to a small fixture or deleted; whole-show
+  replays, whole-place mock builds and byte-identical parity tests are deleted, keeping only a few small ones that run
+  when their own generator changes; tests that repeat what a Play or a MOONLIGHT update checks are deleted. A landing's
+  tests fit in about 2 minutes. The runner enforces the 5 s budget (a suite over it fails).
