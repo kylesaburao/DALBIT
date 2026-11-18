@@ -2488,3 +2488,11 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   (gate: stylua_hunks 66 > 0). Asked to port it to Rust or allow a fix, the user chose "Allow one small Python fix": a
   one-off exception to the Python freeze, limited to wrapping the generator's output as StyLua does. No other Python
   change; the freeze stands.
+
+- **2026-11-17, landing simplified (the user):** "I think this landing system is overbuilt", then "Yes, simplify
+  (Recommended)". A landing checks once on the branch (the suites the change reaches, the gate; a Play first for runtime),
+  then rebases and pushes at once when the rebase is clean; only a real text conflict stops it, and its owner resolves and
+  pushes. A watcher reruns the affected suites on main after each push; a failure goes straight to the change's owner to
+  fix forward. Retired: the landing queue and lock waits, Kit landing turns, landing holds, the step-4 bump rules and
+  re-runs, `--prove` stamps, and the committed gate baseline (the gate compares against the merge-base, same ratchet).
+  Until rust's rewrite of land.sh lands, the old script runs, but no director holds or orders landings.
