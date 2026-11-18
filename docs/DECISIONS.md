@@ -2465,3 +2465,8 @@ identical rerun"; land.sh then checks it itself so it is never asked again). b6 
 tools/rs tree hash, written by a passing check.sh run; the Luau suites and the gate run as usual.
 
 - **No cross-player feeding** (the user, 2026-11-16, brief 74: "Cancel the cross-player feeding feature. Do not reintroduce."): players never feed another player or an NPC; no feed act, prompt or hint.
+
+- **One Python test fix allowed** (the user, 2026-11-17, through director d2: "Allow this one fix (Recommended)"): an
+  exception to rules.md "Tooling is Rust" for the one-line wait fix in `tools/dash/tests/test_reconcile.py` (its
+  `ready()` also waits for the skipped list), which failed under load. The rule stays in force for everything else;
+  tools/dash keeps its place in the Rust port queue.
