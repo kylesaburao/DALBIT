@@ -8,7 +8,9 @@
 -- top, HandScene's scene.top; on foot: a listed table's spot or item under the ray, else its top's extent) the table's
 -- top outline at GlowDim (the Spots/<key> folder's extent, or at a tablet place the found top's part, HandScene.topPart)
 -- and its spots as for a held item, the landing spot bright with a ghost of the Tool's model (its utensil left out,
--- standing on its foot) where ToolIntent puts it (answers 18, 73, 141); off it nothing glows, since a click eats.
+-- standing on its foot) where ToolIntent puts it (answers 18, 73, 141); off it nothing glows, since a click eats. With
+-- no tool out, the hand-held item's ghost is its model the same way when it rides a utensil (a strip off a platter on
+-- its tongs: HandGhost), else the model as it is.
 --   A press (press: a click, a tap, the gamepad's trigger, Backspace): ToolIntent.press on the hit. Tools acts go out on
 -- Remotes.Tools (seq, act, ...) as ToolServer reads them: Use (), Drop (), PutBack, Grill, Scrap (key, spotId, at: the
 -- landing in the world), Fold (key, leafId), Mix (key, id). A Use plays its gesture and its bite, sip or swig sound at
@@ -37,7 +39,7 @@
 --   tools.holdsTool(character) -> boolean             a food or drink Tool is out (no allocation: per frame)
 --   tools.hover(sense, heldKind, heldModel) -> glowKind?, ghostModel?   at each scan: with a tool out, sets
 --       sense.hovered and sense.landing (ToolIntent's) and the top glow; returns the kind the spots glow for and the
---       ghost's model; with none, heldKind and heldModel back unchanged
+--       ghost's model; with none, heldKind and the ghost's model of heldModel (the character's held item, if any)
 --   tools.press(sense?, diner?, input) -> handled, HandIntent.Intent?   sense nil: a press with no cursor (a key)
 --   tools.pausedUntil() -> number?                    the server time the use's gesture ends
 --   tools.dinerOf(part) -> Model?                     the character a part under the cursor belongs to (its own parts,
@@ -54,6 +56,7 @@ local UserInputService = game:GetService("UserInputService")
 local Hand = require("./Hand")
 local Spots = require("./Spots")
 local HandAim = require("./HandAim")
+local HandGhost = require("./HandGhost")
 local HandIntent = require("./HandIntent")
 local HandOutline = require("./HandOutline")
 local HandScene = require("./HandScene")
@@ -106,7 +109,7 @@ export type Tools = {
 }
 
 -- Roblox's own class names
-local ROBLOX = table.freeze({ Tool = "Tool", BasePart = "BasePart", Model = "Model", Humanoid = "Humanoid" })
+local ROBLOX = table.freeze({ Tool = "Tool", Model = "Model", Humanoid = "Humanoid" })
 -- the table top's outline among the hand's spot outlines: its id is Hand.ref(key, TOP), apart from every spot's
 local TOP = "Top"
 
@@ -125,19 +128,15 @@ local function toolOf(character: Model, kindAttr: string): Tool?
 	return if type(kind) == "string" and ToolNames.KINDS[kind] == true then t :: Tool else nil
 end
 
--- the ghost's model: a copy of the Tool's, its utensil left out, its pivot at the foot of what is left
-local function ghostOf(tool: Tool, heldName: string, utensilAttr: string): Model?
-	local model = tool:FindFirstChild(heldName)
-	if model == nil or not model:IsA(ROBLOX.Model) then
+-- the ghost's model: a copy of `model` with its utensil left out, its pivot at the foot of what is left; nil when no
+-- part is left
+local function ghostOf(model: Model, utensilAttr: string): Model?
+	local copy = HandGhost.without(model, utensilAttr)
+	local box, size = copy:GetBoundingBox()
+	if size == Vector3.zero then
+		copy:Destroy()
 		return nil
 	end
-	local copy = (model :: Model):Clone()
-	for _, d in copy:GetDescendants() do
-		if d:IsA(ROBLOX.BasePart) and d:GetAttribute(utensilAttr) == true then
-			d:Destroy()
-		end
-	end
-	local box, size = copy:GetBoundingBox()
 	copy.WorldPivot = box * CFrame.new(0, -size.Y / 2, 0)
 	return copy
 end
@@ -152,7 +151,9 @@ function HandTools.new(deps: Deps): Tools
 	local seq = 0
 	local pending: { [number]: { act: string, kind: string } } = {}
 	local heard: { [string]: boolean } = {}
-	local ghost: { tool: Tool?, model: Model? } = { tool = nil, model = nil }
+	-- the ghost made of `source`, a model in a Tool or under the character; owned: it is a copy made here, to destroy
+	local ghost: { source: Instance?, model: Model?, owned: boolean } = { source = nil, model = nil, owned = false }
+	local warnedEmptyGhost = false
 	local topId: string? = nil
 	local topOutline: HandOutline.Outline? = nil
 	local warnedTop: { [string]: boolean } = {}
@@ -323,13 +324,29 @@ function HandTools.new(deps: Deps): Tools
 		end
 	end
 
-	local function ghostModel(tool: Tool): Model?
-		if ghost.tool ~= tool then
-			local old = ghost.model
-			if old ~= nil then
-				old:Destroy()
+	-- the ghost's model for `source` (nil: none), kept while the source stands. A Tool's copy is always a copy at its
+	-- foot; a hand-held model is its own ghost unless it rides a utensil
+	local function ghostModel(source: Instance?, ofTool: boolean): Model?
+		if ghost.source == source then
+			return ghost.model
+		end
+		local old = ghost.model
+		if old ~= nil and ghost.owned then
+			old:Destroy()
+		end
+		ghost.source, ghost.model, ghost.owned = source, nil, false
+		if source == nil or not source:IsA(ROBLOX.Model) then
+			return nil
+		end
+		local model = source :: Model
+		if ofTool or HandGhost.hasUtensil(model, T.UtensilAttribute) then
+			ghost.model, ghost.owned = ghostOf(model, T.UtensilAttribute), true
+			if ghost.model == nil and not warnedEmptyGhost then
+				warnedEmptyGhost = true
+				warn("HandTools: a held model has no part left once its utensil is out: it shows no ghost")
 			end
-			ghost.tool, ghost.model = tool, ghostOf(tool, E.HeldName, T.UtensilAttribute)
+		else
+			ghost.model = model
 		end
 		return ghost.model
 	end
@@ -349,7 +366,7 @@ function HandTools.new(deps: Deps): Tools
 		if ONTO[intent.intent] == true then
 			s.hovered, s.landing = intent.spot, intent.at
 		end
-		return rec.kind, ghostModel(tool)
+		return rec.kind, ghostModel(tool:FindFirstChild(E.HeldName), true)
 	end
 
 	local function sendTool(act: string, kind: string, ...: any): boolean
