@@ -30,7 +30,7 @@ end
 
 function BuildRetry.run<T>(
 	spec: Spec,
-	attempt: (plain: boolean) -> (T?, any),
+	attempt: (plain: boolean) -> (T?, unknown),
 	wait: (seconds: number) -> (),
 	say: (line: string) -> ()
 ): T?

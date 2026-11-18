@@ -637,8 +637,8 @@ end)
 
 -- ---------------------------------------------------------------- NpcParty.apart: a leader gives way to no member
 -- Catches F4-08: a member beside the leader (2.5 across, under Pass), a stud ahead and walking slower than the leader
--- (here 4, the formation's slow share of an 8 pace), was a body the leader followed at that speed, and since the member
--- stays ahead of its slot while the leader slows, both stayed at 4.
+-- (here 4, the formation's slow share of an 8 pace), is a body the leader follows at that speed; the member stays
+-- ahead of its slot while the leader slows, so both hold 4.
 local function mate(model: any, ahead: number, across: number, speed: number)
 	return { model = model, x = across, y = 0, z = -ahead, vx = 0, vz = -speed, still = false, carry = false }
 end

@@ -73,13 +73,13 @@ Food.served = served
 -- the roster entries whose post has no body, as postEmpty's
 local emptyPosts: { [any]: boolean } = {}
 
-function Food.postEmpty(entry: any)
+function Food.postEmpty(entry: { name: string })
 	emptyPosts[entry] = true
 	local covered = HouseRules.covered(C.Staff, emptyPosts)
 	for area in served do
 		if not covered[area] then
 			served[area] = nil
-			warn(MODULE .. tostring(area) .. " is served by no body: " .. tostring(entry.name) .. " has none")
+			warn(MODULE .. tostring(area) .. " is served by no body: " .. entry.name .. " has none")
 		end
 	end
 end
