@@ -1,3 +1,4 @@
+--!strict
 -- The house's looks (phase 6a): the customers' pool and the staff's uniforms (HouseLookData's, in NpcLooks' Look
 -- shape) and the code that wears one on a character. Server only. The Life script builds them through build(look);
 -- describe and build are NpcLooks', so a house look and a club look are made the same way, and a uniform's Part

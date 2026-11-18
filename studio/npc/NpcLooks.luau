@@ -1,3 +1,4 @@
+--!strict
 -- Turning a look into a character (phases 6e and 6a), shared by every NPC script's looks (ClubLooks' crowd, the
 -- house's HouseLooks). Server only. A look is data: skin, the six body scales and Roblox-made catalogue items (each
 -- id kept beside its catalogue name), optionally a pair of layered shoes; describe(look, torso) turns it into a
@@ -194,13 +195,13 @@ end
 -- Every part reached from `root` through `edges`, placed so each edge on the way holds; the first edge to reach a part
 -- places it (breadth-first, edges in their order).
 local function solve(root: BasePart, rootCFrame: CFrame, edges: { Edge }): { [BasePart]: CFrame }
-	local placed: { [BasePart]: CFrame } = { [root] = rootCFrame }
+	local placed: { [BasePart]: CFrame? } = { [root] = rootCFrame }
 	local queue = { root }
 	local head = 1
 	while head <= #queue do
 		local key = queue[head]
 		head += 1
-		local cf = placed[key]
+		local cf = placed[key] :: CFrame
 		for _, e in edges do
 			if e.a == key and placed[e.b] == nil then
 				placed[e.b] = cf * e.ca * e.cb:Inverse()
@@ -211,7 +212,7 @@ local function solve(root: BasePart, rootCFrame: CFrame, edges: { Edge }): { [Ba
 			end
 		end
 	end
-	return placed
+	return placed :: { [BasePart]: CFrame }
 end
 
 -- Moves every part the root reaches to its rest place (the root stays).
