@@ -11394,9 +11394,9 @@ Kit.Profile = {
 		StatsAttribute = "Stats",
 		StarsAttribute = "Stars",
 		EdgeName = "Moon",           -- the disc's name in Kit.Display.EdgeButtons
-		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events", "Vip" }, -- the panel's tabs in order; EVENTS
-		-- folded in (brief 25 Answers 1). A tab shows only once a module has registered it
-		-- (MoonTabs): GOALS is registered by the goals' own client, VIP by the sky car's (brief 69)
+		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events", "Wraps", "Vip" }, -- the panel's tabs in order;
+		-- EVENTS folded in (brief 25 Answers 1). A tab shows only once a module has registered it (MoonTabs): GOALS is
+		-- registered by the goals' own client, WRAPS by the food client's (brief 74), VIP by the sky car's (brief 69)
 	},
 	-- the server's area test (ProfileAreas: VISIT, UMBRA found, Sky Garden nights): seconds between reads of each
 	-- player's position. A walk through a doorway counts within a second, and one position read per player a second
@@ -13885,6 +13885,7 @@ do
 		Stats = "STATS",
 		Goals = "GOALS",
 		Events = "EVENTS",
+		Wraps = "WRAPS", -- the wrap book's tab (brief 74; the food client's WrapsTab)
 		Vip = "VIP", -- the sky car's tab (brief 69)
 	}
 	for _, tab in P.Tabs do
