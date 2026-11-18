@@ -5763,10 +5763,16 @@ Park lift       Kit.Lifts.Park (brief 66 items 21.2 and 21.33): a bank of
                 ServerScriptService.DalbitLifts.ParkLift finds them by
                 name at server start (under the Building, then
                 Workspace), hides the markers (Transparency 1, CanQuery
-                and CanTouch off), and builds the car (an invisible Cab
-                on the 151 cab floor, CabH tall, with the hum and chime,
-                and the operating panel at ParkPanel in the cabs' corner
-                by both doors) and each stop's call panel and display on
+                and CanTouch off; the cab floors stop colliding too), and
+                builds the car (an invisible Cab on the 151 cab floor,
+                CabH tall, with the hum and chime, the operating panel at
+                ParkPanel in the cabs' corner by both doors, and the
+                moving glass cab, ParkCab: a TowerSteel floor plate, a
+                TowerHanji ceiling with the LiftCar light, TowerClearGlass
+                walls on the west and south faces and, on the east and
+                north faces, jambs, a head and two car leaves a door that
+                slide with that stop's leaves, all inside the cab floor's
+                footprint) and each stop's call panel and display on
                 its markers, at Kit's heights over its cab floor. Each
                 stop's leaves slide along their own wall. The ride is a
                 moving one (Kind Moving, The ride, above): the runtime
