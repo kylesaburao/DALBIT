@@ -1,12 +1,15 @@
 --!strict
 -- ProfileOwedRun: the profile server's side of the MOON owed back for dropped gifts (ReplicatedStorage.DalbitProfile's
 -- ProfileOwed has the rules). After each landed save and each load of a player:
---   the player as a giver: their stored `owedMoon` records are settled (ProfileRules.settleOwed: a Refund entry each,
---     once), the save is scheduled and they see the line Kit.MoonPanel.Reason_RecipientOwns;
+--   the player as a giver: their stored `owedMoon` records, and the `giving` records of a gift an earlier session paid
+--     and never settled, are settled (ProfileRules.settleOwed: a Refund entry each, once), the save is scheduled and
+--     they see the line Kit.MoonPanel.Reason_Cancelled when a `giving` record was among them, else
+--     Kit.MoonPanel.Reason_RecipientOwns;
 --   the player as a recipient: each record in their stored `owedOut` is forwarded (Store.repay), one at a time per
 --     record, on its own thread (a save's landed callback never yields). A giver live here is refunded at once and sees
---     the line; any other gets the record their next load settles. A forward that didn't land is warned by the store and
---     tried again at the recipient's next landed save or load: the record stays stored until the giver's write landed.
+--     Reason_RecipientOwns; any other gets the record their next load settles. A forward that didn't land is warned by
+--     the store and tried again at the recipient's next landed save or load: the record stays stored until the giver's
+--     write landed.
 --
 --   ProfileOwedRun.new(d) -> Run   d: Deps
 --   run.check(player, s)           the two steps above for a player's state (its session loaded)
@@ -26,7 +29,7 @@ export type Deps<P> = {
 	liveState: (userId: number) -> (P?, ProfileState.State?), -- a loaded player here, not leaving
 	changed: (player: P, s: ProfileState.State) -> (), -- the save scheduled and the State published
 	toast: (player: P, words: string) -> (),
-	line: string, -- Kit.MoonPanel.Reason_RecipientOwns
+	lines: { owns: string, cancelled: string }, -- Kit.MoonPanel.Reason_RecipientOwns and Reason_Cancelled
 	spawn: (fn: () -> ()) -> (),
 	say: (reason: string, message: string) -> (), -- SayOnce's
 }
@@ -46,7 +49,7 @@ function ProfileOwedRun.new<P>(d: Deps<P>): Run<P>
 		elseif ok and live then
 			local giver = d.liveState(rec.giver)
 			if giver ~= nil then
-				d.toast(giver, d.line)
+				d.toast(giver, d.lines.owns)
 			end
 		end
 	end
@@ -55,10 +58,11 @@ function ProfileOwedRun.new<P>(d: Deps<P>): Run<P>
 		if not s.session.ledger.loaded then
 			return
 		end
-		if #d.settleOwed(s.session) > 0 then
+		local settled = d.settleOwed(s.session)
+		if #settled > 0 then
 			d.changed(player, s)
 			if not s.leaving then
-				d.toast(player, d.line)
+				d.toast(player, if ProfileOwed.anyGiving(settled) then d.lines.cancelled else d.lines.owns)
 			end
 		end
 		local stored = s.session.stored

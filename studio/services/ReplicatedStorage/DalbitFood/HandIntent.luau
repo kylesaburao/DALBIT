@@ -4,7 +4,8 @@
 -- The server checks every act; this only picks which one to ask for.
 --   Holding something: at your mouth, Eat (the head is no target, brief 37 answer 8, so the mouth hit is set by no
 -- client); the hand-held pourer (HandTarget.POURS: the steel water bottle) on a glass entry (one standing on the table)
--- or on a diner holding a glass begins a pour (PourBegin; the release is PourEnd); food on another diner feeds them; a
+-- or on a diner holding a glass begins a pour (PourBegin; the release is PourEnd), and on the grill or the stew pot
+-- (hit.splash, your own table's) splashes it (Douse, StewWater: one act, no release); food on another diner feeds them; a
 -- Piece or a Wrap on a dipping dish's spot is a Dip; on a spot that takes it, Place (with the landing for an area spot).
 -- A drink (Hand.isDrink) onto a spot that takes it but is full (hit.full) is no act and silent: nothing is sent and
 -- nothing sounds (answer 138); other kinds still send the Place, and the server's Spot refusal ticks. A spot that won't
@@ -37,7 +38,8 @@ export type HeldState = { kind: string?, utensil: string? }
 
 -- What the hand or the tap is on. diner is another diner's character (any: a Model on the client); dinerGlass is true
 -- when that diner holds a glass; glass is true when the pickable is a glass entry; cut is 0..1 along a grill piece;
--- full is true when the spot has no room left (Spots.room on what stands there).
+-- full is true when the spot has no room left (Spots.room on what stands there); splash is the act the water bottle
+-- makes over what the cursor is on (HandTarget.splashAt: Douse on the grill, StewWater on the stew pot).
 export type Hit = {
 	key: string?,
 	item: HandTarget.Pickable?,
@@ -50,6 +52,7 @@ export type Hit = {
 	dinerName: string?,
 	dinerGlass: boolean,
 	cut: number,
+	splash: Hand.Act?,
 }
 
 export type Intent = {
@@ -94,6 +97,10 @@ local function holding(kind: string, hit: Hit): Intent
 		elseif hit.diner ~= nil and hit.dinerGlass and hit.dinerName ~= nil then
 			local i = act(A.PourBegin)
 			i.key, i.id, i.pour = Hand.TARGET.Held, hit.dinerName, true
+			return i
+		elseif hit.splash ~= nil then
+			local i = act(hit.splash)
+			i.key = hit.key
 			return i
 		end
 	end

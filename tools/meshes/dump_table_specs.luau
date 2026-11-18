@@ -420,6 +420,8 @@ do
 		BanchanPrefix = "prop_banchan_",
 		Chopsticks = "prop_chopsticks",
 		Tumbler = "prop_tumbler",
+		UtensilBox = "prop_utensil_box",
+		ChopstickRest = "prop_chopstick_rest",
 		BottleSoju = "prop_bottle_soju",
 		BottleBrown = "prop_bottle_brown",
 	}
@@ -561,6 +563,17 @@ do
 		end
 		return list
 	end
+	-- a held piece is a share of a strip's length and swaps sculpted stages, never scales: three fixed lengths per cut,
+	-- the shortest a cut may leave (Strip.MinPiece), the longest a bite (Strip.BiteMax) and the midpoint of the two.
+	-- Only the mid item carries the live selector (a selector is unique to one item); the short and long items are
+	-- selected by their own id, and each lists all three in variant.lengths for a runtime to pick the nearest by share
+	local STRIP = Kit.Food.Grill.Strip
+	local LENGTH_SHARE = {
+		short = STRIP.MinPiece,
+		mid = (STRIP.MinPiece + STRIP.BiteMax) / 2,
+		long = STRIP.BiteMax,
+	}
+	local LENGTH_ORDER = { "short", "mid", "long" }
 	for _, c in comboList do
 		local opts = { class = c.class, seed = 1 }
 		item("meat_" .. c.key, {
@@ -573,16 +586,28 @@ do
 			build = atOrigin(FoodModels.meat, c.cut, opts),
 			stages = single("raw"),
 		})
-		item("piece_" .. c.key, {
-			select = meatSelect(RECIPE.Piece, c),
-			constructor = "FoodModels.meat",
-			class = c.class,
-			variant = { cut = c.cut, class = c.class, seed = 1 },
-			held = true,
-			levelShown = true,
-			build = atOrigin(FoodModels.meat, c.cut, { class = c.class, seed = 1, name = "Piece" }),
-			stages = biteStages(Hand.ITEM.Piece),
-		})
+		local lengths = arr({})
+		for _, length in LENGTH_ORDER do
+			table.insert(
+				lengths,
+				{ id = "piece_" .. c.key .. "_" .. length, length = length, share = LENGTH_SHARE[length] }
+			)
+		end
+		for _, length in LENGTH_ORDER do
+			local share = LENGTH_SHARE[length]
+			item("piece_" .. c.key .. "_" .. length, {
+				select = if length == "mid"
+					then meatSelect(RECIPE.Piece, c)
+					else { select_("piece_" .. c.key .. "_" .. length) },
+				constructor = "FoodModels.meat",
+				class = c.class,
+				variant = { cut = c.cut, class = c.class, seed = 1, share = share, length = length, lengths = lengths },
+				held = true,
+				levelShown = true,
+				build = atOrigin(FoodModels.meat, c.cut, { class = c.class, seed = 1, name = "Piece", share = share }),
+				stages = biteStages(Hand.ITEM.Piece),
+			})
+		end
 		item("meat_plate_" .. c.key, {
 			select = meatSelect(RECIPE.MeatPlate, c),
 			constructor = "FoodModels.meatPlate",
@@ -943,6 +968,12 @@ do
 	propItem(PROP.Tumbler, "Props.tumbler", {}, function(m)
 		Props.tumbler(m, 0, 0, 0)
 	end)
+	propItem(PROP.UtensilBox, "Props.utensilBox", {}, function(m)
+		Props.utensilBox(m, 0, 0, 0, 0)
+	end)
+	propItem(PROP.ChopstickRest, "Props.chopstickRest", {}, function(m)
+		Props.chopstickRest(m, 0, 0, 0, 0)
+	end)
 	propItem(PROP.BottleSoju, "Props.bottle", { glass = "SojuGlass" }, function(m)
 		Props.bottle(m, 0, 0, 0, Palette.SojuGlass)
 	end)
@@ -1024,6 +1055,7 @@ do
 		Eat = plain(Eat, 0, {}),
 		Pour = plain(Pour, 0, {}),
 		Stew = plain(Kit.Food.Stew, 0, {}),
+		GrillStrip = plain(Kit.Food.Grill.Strip, 0, {}),
 		Table = plain(T, 0, {}),
 	}
 

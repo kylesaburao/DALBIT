@@ -105,3 +105,15 @@ lights and are void. With the Soffits facing down as designed, the wooden ceilin
     MOONLIGHT with item 12's corrected lights on screen only (four ceiling looks, zone, garden and pond re-tuned,
     captured at night, sunset and noon for the user's pick); nothing saved or built. It runs after sky-car's TestPlace2
     Play reports, on a quiet machine.
+
+## Round 4 (2026-11-17, the tuning Play's results through director d2)
+
+The tuning Play (read-only, 19 captures, reviewed) found none of the four ceiling looks gives warm, dim wood: up, the
+carriers and off all read dark; the side wash at 0.15 is still an orange flood with stripes. The garden at x1.5 showed
+no change from Kit's values (the setting may not have applied); the pond's point lights barely showed and the rim wash
+turned the water a flat beige.
+
+14. **Next step:** "One more short test" (Rec). Another read-only Play in MOONLIGHT, nothing saved, about 8 to 10
+    captures: the side wash much dimmer (about 0.03, 0.05, 0.08), the garden at x1.5 and x2 from the view that shows it
+    (after confirming the setting applies), the pond's warm point lights brighter and more of them, HUD hidden. The
+    user picks from those captures. The user's answer is the release for that read-only Play.
