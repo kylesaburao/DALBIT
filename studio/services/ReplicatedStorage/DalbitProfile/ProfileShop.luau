@@ -6,7 +6,10 @@
 -- A held gift is the sender's (memory.gifts, by the payment's id); the recipient's memory.incoming names it (the
 -- payment's id -> the item) until it settles, so a held item counts as owned (`owns`) for a second gift, the recipient's
 -- own BUY and GiftTargets: one item is never paid for twice (MOON-R1-1). A held gift's entry carries `refundTo` (the
--- sender's session has a userId), so a save that drops it owes the sender the MOON back (ProfileOwed).
+-- sender's session has a userId), so a save that drops it owes the sender the MOON back (ProfileOwed). A held gift's
+-- payment carries `giving` (the item, the sender's session id), so the merge that charges it stores the sender's
+-- `giving` record; the entry that settles the gift clears it (the delivery's GiftDone in the sender's ledger, or the
+-- Refund), and a record never cleared is refunded at the sender's next session (ProfileOwed).
 --
 --   ProfileShop.owns(view, incoming, id) -> boolean   owned in the view, or held for the session (its memory.incoming)
 --   ProfileShop.new(deps) -> Shop
@@ -17,8 +20,9 @@
 --   shop.settle(sender, paidId) -> g?   a held gift's hold ended (its payment saved or refused, or its giver gone): taken
 --                                       from the sender's memory and the recipient's, and returned
 --   shop.deliver(sender, g, R) -> (true, entry) or (false, Why.Owned)   a settled gift's entry into its recipient's
---                                       ledger; a recipient who owns the item already (another path, another server)
---                                       gets nothing and the sender is refunded instead (refund)
+--                                       ledger and its GiftDone into the sender's; a recipient who owns the item
+--                                       already (another path, another server) gets nothing and the sender is refunded
+--                                       instead (refund)
 --   shop.refund(sender, g)
 -- Reasons: ProfileShop.Why (Item, Sale, Earned, Owned, Balance, Self). Types: Deps, Shop, Held.
 -- Owner: ProfileRules (re-exports buy, gift, deliver and refund). Values: Catalogue items through R. Offline test:
@@ -41,8 +45,9 @@ ProfileShop.Why = table.freeze({
 })
 local Why = ProfileShop.Why
 
--- a held gift (the sender's memory.gifts value): its recipient's session, their entry and the price paid
-export type Held = { recipient: any, entry: any, price: number }
+-- a held gift (the sender's memory.gifts value): its recipient's session, their entry, the price paid and the
+-- payment's id
+export type Held = { recipient: any, entry: any, price: number, paid: string }
 export type Deps = {
 	add: (session: any, e: any) -> (boolean, any),
 	newId: (session: any, kind: string) -> string,
@@ -139,7 +144,8 @@ function ProfileShop.new(deps: Deps): Shop
 			if sender.userId ~= nil then
 				got.refundTo = ProfileOwed.tag(paid.id, sender.userId, item.price) -- owed back if a save drops it
 			end
-			sender.memory.gifts[paid.id] = { recipient = recipient, entry = got, price = item.price }
+			paid.giving = { item = id, session = sender.id } -- stored with the charge until the gift settles
+			sender.memory.gifts[paid.id] = { recipient = recipient, entry = got, price = item.price, paid = paid.id }
 			recipient.memory.incoming[paid.id] = id
 			return true, paid, got, true
 		end
@@ -166,14 +172,17 @@ function ProfileShop.new(deps: Deps): Shop
 			refund(sender, g)
 			return false, Why.Owned
 		end
+		deps.add(sender, { id = deps.newId(sender, "giftdone"), kind = KIND.GiftDone, givingDone = g.paid })
 		return deps.add(g.recipient, g.entry)
 	end
 
 	-- A held gift whose payment landed after its recipient left (the user: the gift is cancelled): the payment comes
 	-- back to the giver as a ledger entry of its own, `refund` MOON added to the balance and not to `earned`, counted once
-	-- by its grant id like any entry. `g` is saved's deliver record.
+	-- by its grant id like any entry, and clearing the payment's `giving` record in the same merge. `g` is saved's deliver
+	-- record.
 	function refund(sender, g: Held)
-		return deps.add(sender, { id = deps.newId(sender, "refund"), kind = KIND.Refund, refund = g.price })
+		local e = { id = deps.newId(sender, "refund"), kind = KIND.Refund, refund = g.price, givingDone = g.paid }
+		return deps.add(sender, e)
 	end
 	return { buy = buy, gift = gift, settle = settle, deliver = deliver, refund = refund }
 end

@@ -14,12 +14,12 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - Each worktree builds and tests with its own cargo target, never another checkout's (`CARGO_TARGET_DIR` unset for the
   in-tree `target/`, or a folder of its own): cargo builds a workspace crate as one unit in every checkout that shares a
   target and treats it as fresh by file times, so a shared target can test another tree's code (`docs/BUILDER.md`).
-  `check.sh`, `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons`, `bin/numerics` and `bin/msizes` refuse a `CARGO_TARGET_DIR` that is
+  `check.sh`, `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons`, `bin/numerics`, `bin/mockrun` and `bin/msizes` refuse a `CARGO_TARGET_DIR` that is
   the machine's shared build folder itself (the wrappers' `SHARED_TARGET`, which check.sh reads from `bin/run_suites`; a
   trailing `/` dropped, `/tmp` read as `/private/tmp`) with one line naming this rule and the allowed route, and exit
   with their `REFUSED_EXIT`: check.sh's is `check.sh: FAIL at target: ...` on stdout, a wrapper's is on stderr. The
   wrappers take a folder inside it. `suites/tests/wrapper_tree_test.rs`, `suites/tests/check_target_test.rs` and
-  `mhold/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs` and `msizes/tests/wrapper_test.rs` check it.
+  `mhold/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs` and `msizes/tests/wrapper_test.rs` check it.
 - `./check.sh [--all]` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` over the whole
   workspace, then `cargo test` for only the crates the change touches and their reverse dependents, stopping at the
   first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
@@ -85,9 +85,9 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `hudicons` | `hudicons` | `tools/hud/icon_shapes.py`, whole, at byte parity: generates `studio/player/client/HudIconShapes.luau`, the HUD icons as GUI shapes, from the HUD spec's `ICONS` (`docs/ui-spec/moonlight-hud/source/generator/kit.py`, read from its text by a strict reader of that one expression, never run); run through its wrapper `bin/hudicons` (built from the checkout it is run in under `mhold slots build`, as `bin/which_suites` is; `hudicons/tests/wrapper_test.rs`); `--check` compares the committed file (the `player/tests/hud_icons.sh` suite runs it), `--stats` prints the segment counts |
 | `keepout` | none (library) | nothing: keep-outs for every plan generator (`docs/ops/rules.md` "Construction architecture"): `KeepOut` (owner, a named class, its solid grown by a named clearance), a `Registry` on `spatial`'s grid answering in key order with each solid prepared once, keep-out tiles for the graph (`TileGrid`, tile node ids and inputs through `graph::tile_inputs`, `TileKeepOuts`, merging), placement by construction (`clear_linear` on the prepared solids, `clear_panel`, `first_clear`) and the `violations` assertion, with one overlap predicate shared by placement and checks; serde values for the graph cache (it turns on geom's `serde` feature), pure, no I/O |
 | `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line; `Kit::load_module` reads another module the same way (Context.luau's finish table), and a loop's write keyed by the keys of a known table marks only those fields |
-| `luaubundle` | none (library) | nothing: the part of `studio/gates/luau_bundle.py` and `studio/gates/kit_source.py` the Rust tools that run Luau share (trackanalysis's key printers, numerics' compiler): Kit's files and chunk, a source's text, the wrap of a script as a function of its sources with further argument expressions before its closing call, the private tree (a temporary folder with a copy of the repo's top folder, symlinks replaced by copies) with the script at a virtual path in it, luau's flags (native, or plain when asked or `MOONLIGHT_LUAU_PLAIN` is set) and a streamed run whose stdout lines come as Python's text mode reads them and whose stderr goes to a file |
+| `luaubundle` | `mockrun` (run as `tools/rs/bin/mockrun`) | `studio/context/tests/boutique.py` (`mockrun boutique`) and the library part of `studio/gates/luau_bundle.py` and `studio/gates/kit_source.py` the Rust tools that run Luau share (trackanalysis's key printers, numerics' compiler): Kit's files and chunk, a source's text, the wrap of a script as a function of its sources with further argument expressions before its closing call, the private tree (a temporary folder with a copy of the repo's top folder, symlinks replaced by copies) with the script at a virtual path in it, luau's flags (native, or plain when asked or `MOONLIGHT_LUAU_PLAIN` is set) and a streamed run whose stdout lines come as Python's text mode reads them and whose stderr goes to a file; the offline build mock's bundle (`build_mock_test.py`'s `entries` and `bundle`) and the boutique driver on it (`boutique::SHOPS_MODULES` lists the modules `Shops` is split into, whose sources the harness loads on require) |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
-| `mhold` | `mhold` (run as `tools/rs/bin/mhold`) | nothing (a new tool): the machine's caps from the cost audit of 2026-11-11: pool slots held around cargo's builds and tests (`check.sh`, the builds of `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics` and `bin/msizes`), and the machine's landing lock for `tools/land.sh` |
+| `mhold` | `mhold` (run as `tools/rs/bin/mhold`) | nothing (a new tool): the machine's caps from the cost audit of 2026-11-11: pool slots held around cargo's builds and tests (`check.sh`, the builds of `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun` and `bin/msizes`), and the machine's landing lock for `tools/land.sh` |
 | `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it; `mcheck flush` copies the journals to the append-only `progress` branch, commits and pushes |
 | `mjob` | `mjob`, `mwait`, `mtargets` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mtargets` is the cap on the machine's cargo targets ("mtargets" below), in this crate so `Cargo.lock`, which every code hash reads, gains no package |
 | `msizes` | `msizes` (run as `tools/rs/bin/msizes`) | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
@@ -229,11 +229,11 @@ its own checkout, with nothing on its stdout, which `tools/land.sh`'s coprocess 
   (`held_slots`): a nested holder that took more while its ancestor holds some would hold and wait. `--quiet` drops the
   pool's waiting and taken lines (stdout otherwise). The pool is `MOONLIGHT_POOL_FILE`'s, else the machine's.
   - `check.sh` runs itself again under `slots check`, so its select, fmt, clippy and test share one hold.
-  - `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics` and `bin/msizes` run their build phase (the tree lock, `cargo build`, the
+  - `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun` and `bin/msizes` run their build phase (the tree lock, `cargo build`, the
     link) under `slots build --quiet`, by running themselves again with `MOONLIGHT_WRAPPER_BUILD` set; the binary then
     runs outside the hold (run_suites takes its own slots). The slots come before the tree lock, so nothing waits for
     that lock while holding slots that its holder waits for. `suites/tests/wrapper_tree_test.rs` gives its fixtures a
-    stand-in holder; `hudicons/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs` and `msizes/tests/wrapper_test.rs` give their copies one that records its arguments.
+    stand-in holder; `hudicons/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs` and `msizes/tests/wrapper_test.rs` give their copies one that records its arguments.
 - **`land`** is `tools/land.sh`'s coprocess (step 4, after its checks and before its fetch, catch-up and push): it
   joins the landing queue (`common::machine_lock::LandingQueue`) as `<land.sh's pid> <checkout> <branch>`, prints
   `landing queue: position N of M, held by <pid> <checkout> <branch>` when it starts waiting and whenever that changes (another landing
@@ -357,7 +357,7 @@ deletes the caller's own checkout's targets, a main checkout's (a `.git` folder)
 prints `mtargets: deleted <path> (<size>, <bytes> bytes)` per deletion and a summary of the totals before and after,
 the bytes freed and the cap (`--quiet` prints only when it deleted one or the total stays over the cap), and exits 0
 whatever it freed. `check.sh` runs it before its cargo runs (its lines on stdout); `bin/run_suites`,
-`bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/msizes` and `bin/mhold` (from its own checkout) run it before their builds with its lines
+`bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`, `bin/msizes` and `bin/mhold` (from its own checkout) run it before their builds with its lines
 appended to `<shared>/mtargets.log`, never on their own output, which callers parse. Each runs it only when it is on
 PATH ("Installed binaries"). `tools/land.sh` deletes the landing worktree's own `tools/rs/target` after a push. The workspace's dev profile keeps line tables only, and
 dependencies no debuginfo. Tests: `cargo test -p mjob --test targets`.
@@ -438,6 +438,15 @@ mcheck flush [--if-due | --when-due]
   with the server down every event reaches the branch within about one interval, even with no later call. With the
   server up, the server runs the flushes.
 
+### mockrun
+
+`tools/rs/bin/mockrun boutique` is `python3 studio/context/tests/boutique.py` ported at byte parity: the same bundle (`luaubundle`'s `mock`
+and `boutique`; a test compares it with the Python's byte for byte), run with luau `-O2`, its output and exit code the child's. The wrapper
+is `bin/hudicons`'s pattern (`luaubundle/tests/wrapper_test.rs`). The suite `studio/context/tests/boutique.sh` runs it; its `CRATE=luaubundle`
+line and the paths it names select it. `boutique::SHOPS_MODULES` is the one list of the shop constructor's modules (files of
+`studio/context`): the first is what the harness builds from, each later one a sibling it loads once, through the same environment, when
+a module requires `script.Parent.<Name>`.
+
 ### numerics
 
 `tools/rs/bin/numerics check [--plain] [--first]` is `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py
@@ -508,6 +517,7 @@ and runs rojo. Run it through its wrapper `tools/rs/bin/msizes` (built from the 
 msizes disk [--project <file>] --out <disk.tsv> [<checkout>]
 msizes snippet <disk.tsv> --digest
 msizes compare <disk.tsv> --digest <digest.txt>
+msizes snippet <disk.tsv> --kit-opts
 msizes snippet <disk.tsv> --folder <name>...
 msizes compare <disk.tsv> --folders <place.tsv>...
 msizes snippet <disk.tsv> [--page N] [--page-size S]
@@ -519,8 +529,25 @@ line per folder (`<folder>`, script count, hash), about 100 lines, short enough 
 can't save `execute_luau` output, so the paged rows below cost it about 1,500 retyped lines). `compare --digest` prints
 the folders whose count or hash differ or that one side lacks, then a `rows:` line with the `snippet --folder` command
 for them; its rows (a few folders) are pasted and checked with `compare --folders`. The paged flow stays for a full
-row-level check. The hash is FNV-1a 32-bit over a folder's sorted `name<TAB>class<TAB>size` rows joined by LF, shown as
-8 hex digits (defined once in `snippet.rs`; a folder is a script's parent, its name the full name without the last
+row-level check.
+
+**The kit route replaces pasting the snippet** (brief 70 item 2, tool 8): the PlayKit's `PlayKitSizes` module
+(`studio/services/ServerStorage/DalbitPlayKit/`, synced to ServerStorage, Edit data model) returns the digest's and the
+folder snippet's output byte for byte, so only the roots are passed. `snippet --kit-opts` prints that one argument from the
+disk TSV (`{ roots = { "ServerStorage", ... } }`, the snippet's `ROOTS`; stand-alone, no `--digest`, `--folder` or
+`--page`). The agent runs, with that line as `<opts>`:
+
+```
+return require(game:GetService("ServerStorage").DalbitPlayKit.PlayKitSizes).digest(<opts>)
+return require(game:GetService("ServerStorage").DalbitPlayKit.PlayKitSizes).folder("<folder>", <opts>)
+```
+
+(`folder` also takes a list of names in one call, one call equal to one `snippet --folder a --folder b`). The output goes
+to `compare --digest` and `compare --folders` unchanged. The snippet route stays for a place whose kit is missing or
+stale; `tools/rs/msizes/tests/digest.rs` diffs the kit's output with the snippets' on one mock tree.
+
+The hash is FNV-1a 32-bit over a folder's sorted `name<TAB>class<TAB>size` rows joined by LF, shown as
+8 hex digits (defined in `snippet.rs` and, as the kit's copy, `PlayKitSizesScan.fnv1a`, held equal by the parity test; a folder is a script's parent, its name the full name without the last
 segment).
 
 - **`disk`** runs a one-shot `rojo sourcemap <file> -o <temp>` in the checkout (default the current folder; `<file>`

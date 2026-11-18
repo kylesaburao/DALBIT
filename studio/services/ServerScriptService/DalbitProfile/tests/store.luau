@@ -627,7 +627,8 @@ end)
 -- A held MOON gift whose recipient's stored profile gained the same item from a Robux gift on another server: the
 -- recipient's save drops the gift (claim), and the giver is repaid exactly once, live or at their next load.
 local GILT_PRICE: number = Catalogue.Items.tongs_gilt.price
-local LINE = "the owed line" -- the tests' own stand-in for Kit.MoonPanel.Reason_RecipientOwns
+local LINE = "the owed line" -- the tests' own stand-ins for Kit.MoonPanel.Reason_RecipientOwns and Reason_Cancelled
+local CANCELLED_LINE = "the cancelled line"
 
 -- this server's ProfileOwedRun on the fake world: forwards run at once, toasts and warnings are kept
 local function owedRun(w: any): any
@@ -655,7 +656,7 @@ local function owedRun(w: any): any
 		toast = function(player: any, words: string)
 			table.insert(w.toasts, { userId = player.UserId, words = words })
 		end,
-		line = LINE,
+		lines = { owns = LINE, cancelled = CANCELLED_LINE },
 		spawn = function(fn: () -> ())
 			fn()
 		end,
@@ -699,6 +700,7 @@ local function droppedGift(): (any, string)
 	local g = w.outcome[BUYER].deliver[1]
 	truthy(g ~= nil, "the gift to deliver")
 	truthy(ProfileRules.deliver(giver, g, R), "delivered onto the recipient's view (it shows no Robux gift yet)")
+	assert(w.flush(BUYER), "the delivery's GiftDone saved (the giver's giving record cleared)")
 	other.join(STRANGER)
 	other.intent(STRANGER, GILT_PRODUCT, FRIEND)
 	eq(other.receipt(STRANGER, GILT_PRODUCT, "rg1"), DECISION.Granted, "the Robux gift on the other server")
