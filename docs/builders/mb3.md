@@ -43,7 +43,7 @@ Exports: `/Users/kyle/Documents/MOONLIGHT/mb3-out/out2/<batch>` (the 57 manifest
 `--out` list), scratch upload folders in `mb3-out/uploads2` (never uploaded).
 
 **Live:** tools/meshes and CatalogueMeshes on main; mb1's runtime switch (ProfileMeshes, ProfileMeshRules,
-ProfileMeshCache) on main. Ids filled on `mb3-ids` (2026-11-17 upload), not landed: 45 of 57 items complete.
+ProfileMeshCache) on main. Ids filled on `mb3-ids` (2026-11-17 upload), not landed: 44 of 57 items complete.
 
 **Open items** (2026-11-17):
 - Regenerating: `python3 tools/meshes/gen_catalogue_meshes.py $(cat /Users/kyle/Documents/MOONLIGHT/mb3-out/outs.txt)`.
@@ -53,9 +53,9 @@ ProfileMeshCache) on main. Ids filled on `mb3-ids` (2026-11-17 upload), not land
   rebakes over the user's upload folders). Accept only if the generator with main's all-null ids.json reproduces
   main's CatalogueMeshes byte for byte.
 - Still on parts (no ids): chopsticks_najeon, hand_mugunghwa_bouquet, head_gat_2100, pocket_norigae_charm (the new
-  batch), face_shield_shades_2100 (ShieldVisor), hand_unbroken_lightstick (UnbrokenSteelRoughness),
+  batch), face_shield_shades_2100 (ShieldVisor: uploaded, but its Mesh id was not in the CSV; listed for the user), hand_unbroken_lightstick (UnbrokenSteelRoughness),
   chopsticks_red_lacquer (BrassLine) and moon_halo (HaloGlow): those two came back as Model rows only. The four shop
-  tongs are retired (brief 74 item 36, chopsticks family m9). jade_tongs has all its ids and is complete.
+  tongs are retired (brief 74 item 36, chopsticks family m9); jade_tongs has its ids nulled in ids.json (dir5, 2026-11-17: it becomes jade_chopsticks, which m9 makes).
 - mb2 refits the GAT 2100 parts fallback to the mesh shape (crown radius 0.51 down to 0.475 over y -0.2..0.36, 0.96
   brim, chin strings to y -1.018); the other 3 NEW items' parts are on main (37d0a501c).
 - The first Play run with ids checks the meshes in Studio: AssetService key names, Size scaling and axes, and
