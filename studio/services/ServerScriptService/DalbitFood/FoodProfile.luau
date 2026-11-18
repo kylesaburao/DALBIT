@@ -5,10 +5,8 @@
 --   FoodProfile.find(sayOnce) -> ProfileApi?   ProfileApi under ServerScriptService.DalbitProfile, required once found;
 --       nil while the module is not there yet (the caller looks again later), and nil with a warning once when it does not
 --       load. sayOnce is SayOnce's say (reason, message)
---   FoodProfile.grantQuiet(api, player, id, points, sayOnce) -> boolean   a play grant with no points toast (a PERFECT
---       piece: brief 74 answer 28). ProfileApi.grantPlay has no quiet option yet, so this pays nothing and warns once;
---       the quiet arg of the requested ProfileApi change (docs/detail-notes/74/eating-depth-design.md section 2, Q10) is this
---       function's one line
+--   FoodProfile.grantQuiet(api, player, id, points, word) -> boolean   a play grant with no points toast (a PERFECT
+--       piece: brief 74 answer 28), through ProfileApi.grantPlay's quiet argument: the points land and count, unshown
 -- Types: ProfileApi, Say. Values: FoodNames.MODULE (Profile, ProfileApi).
 -- ModuleScript at ServerScriptService.DalbitFood.FoodProfile. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/FoodProfile.luau.
@@ -18,7 +16,6 @@ export type ProfileApi = typeof(require(game.ServerScriptService.DalbitProfile.P
 export type Say = (reason: string, message: string) -> ()
 
 local MODULE = FoodNames.MODULE
-local NO_QUIET = "ProfileApi has no quiet grant yet: PERFECT is not paid"
 
 local FoodProfile = {}
 
@@ -36,9 +33,8 @@ function FoodProfile.find(sayOnce: Say): ProfileApi?
 	return loaded :: ProfileApi
 end
 
-function FoodProfile.grantQuiet(_api: ProfileApi, _player: Player, _id: string, _points: number, sayOnce: Say): boolean
-	sayOnce("quiet", NO_QUIET)
-	return false
+function FoodProfile.grantQuiet(api: ProfileApi, player: Player, id: string, points: number, word: string): boolean
+	return api.grantPlay(player, id, points, word, true)
 end
 
 return table.freeze(FoodProfile)
