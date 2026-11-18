@@ -77,18 +77,18 @@ local CFG = {
 	Packs = { Moon500 = { Name = "500", Robux = 99, Moon = 500, Description = "d", Id = 11 } },
 	Moments = { Confetti = { Name = "CONFETTI", Robux = 25, Description = "d", Id = 21 } },
 	Items = {
-		jade_tongs = { Robux = 49, Description = "d", Id = 31 },
+		obsidian_chopsticks = { Robux = 49, Description = "d", Id = 31 },
 		aurora_scarf = { Robux = 99, Description = "d", Id = 32 },
 		neon_fan = { Robux = 79, Description = "d" },
-		tongs_gilt = { Robux = 49, Description = "d", Id = 33 }, -- also sold for MOON (the catalogue's price)
+		chopsticks_najeon = { Robux = 49, Description = "d", Id = 33 }, -- also sold for MOON (the catalogue's price)
 	},
 }
 local R = ProfileRules.new(K, Catalogue, {}, CFG.VipPass)
 local rules = StoreRules.new(CFG)
 local KEY = "key"
 local DECISION = { Granted = "GRANTED", NotProcessedYet = "LATER" }
-local JADE_PRODUCT, SCARF_PRODUCT, PACK_PRODUCT, MOMENT_PRODUCT = 31, 32, 11, 21
-local GILT_PRODUCT = CFG.Items.tongs_gilt.Id
+local PREMIUM_PRODUCT, SCARF_PRODUCT, PACK_PRODUCT, MOMENT_PRODUCT = 31, 32, 11, 21
+local NAJEON_PRODUCT = CFG.Items.chopsticks_najeon.Id
 local BUYER, FRIEND, STRANGER = 100, 200, 300
 
 local function copy(v: any): any
@@ -316,34 +316,38 @@ test("a gift to a recipient who left lands in their stored profile and the repla
 	local w = newWorld()
 	w.db[KEY .. FRIEND] = ProfileRules.encode(ProfileRules.fresh(), R) -- a stored profile, the friend not here
 	w.join(BUYER)
-	w.intent(BUYER, JADE_PRODUCT, FRIEND)
+	w.intent(BUYER, PREMIUM_PRODUCT, FRIEND)
 	truthy(w.live[BUYER], "buyer live")
-	eq(w.store.process({ PurchaseId = "g1", PlayerId = BUYER, ProductId = JADE_PRODUCT }), DECISION.Granted, "the gift")
+	eq(
+		w.store.process({ PurchaseId = "g1", PlayerId = BUYER, ProductId = PREMIUM_PRODUCT }),
+		DECISION.Granted,
+		"the gift"
+	)
 	local friend = w.stored(FRIEND)
-	truthy(friend.owned.jade_tongs, "the friend owns the item")
-	eq(friend.gifts.jade_tongs, "Giver", "the ribbon")
+	truthy(friend.owned.obsidian_chopsticks, "the friend owns the item")
+	eq(friend.gifts.obsidian_chopsticks, "Giver", "the ribbon")
 	truthy(friend.receipts.g1, "the receipt in the recipient's profile")
 	local buyer = w.stored(BUYER)
 	truthy(buyer.receipts.g1, "the receipt in the buyer's profile")
-	eq(buyer.pendingGifts[tostring(JADE_PRODUCT)], nil, "the intent cleared")
-	truthy(not buyer.owned.jade_tongs, "the buyer does not get it too")
-	eq(w.receipt(BUYER, JADE_PRODUCT, "g1"), DECISION.Granted, "the replay")
-	truthy(not w.stored(BUYER).owned.jade_tongs, "the replay grants the buyer nothing (intent already gone)")
+	eq(buyer.pendingGifts[tostring(PREMIUM_PRODUCT)], nil, "the intent cleared")
+	truthy(not buyer.owned.obsidian_chopsticks, "the buyer does not get it too")
+	eq(w.receipt(BUYER, PREMIUM_PRODUCT, "g1"), DECISION.Granted, "the replay")
+	truthy(not w.stored(BUYER).owned.obsidian_chopsticks, "the replay grants the buyer nothing (intent already gone)")
 end)
 
 test("a gift whose first write landed but whose buyer write did not replays to the recipient once", function()
 	local w = newWorld()
 	w.db[KEY .. FRIEND] = ProfileRules.encode(ProfileRules.fresh(), R)
 	w.join(BUYER)
-	w.intent(BUYER, JADE_PRODUCT, FRIEND)
+	w.intent(BUYER, PREMIUM_PRODUCT, FRIEND)
 	w.failFlushes = 1 -- the buyer's write fails after the recipient's landed (the buyer is live, the friend direct)
-	eq(w.receipt(BUYER, JADE_PRODUCT, "g2"), DECISION.NotProcessedYet, "the buyer's write failed")
-	truthy(w.stored(FRIEND).owned.jade_tongs, "the recipient already has it")
-	eq(w.receipt(BUYER, JADE_PRODUCT, "g2"), DECISION.Granted, "the delivery after")
+	eq(w.receipt(BUYER, PREMIUM_PRODUCT, "g2"), DECISION.NotProcessedYet, "the buyer's write failed")
+	truthy(w.stored(FRIEND).owned.obsidian_chopsticks, "the recipient already has it")
+	eq(w.receipt(BUYER, PREMIUM_PRODUCT, "g2"), DECISION.Granted, "the delivery after")
 	local friend = w.stored(FRIEND)
 	eq(friend.stats.meals, nil, "no stray stats")
-	eq(w.stored(BUYER).pendingGifts[tostring(JADE_PRODUCT)], nil, "intent cleared by the second delivery")
-	truthy(not w.stored(BUYER).owned.jade_tongs, "the buyer was not granted the gift too")
+	eq(w.stored(BUYER).pendingGifts[tostring(PREMIUM_PRODUCT)], nil, "intent cleared by the second delivery")
+	truthy(not w.stored(BUYER).owned.obsidian_chopsticks, "the buyer was not granted the gift too")
 end)
 
 test("a gift to a recipient with nothing stored credits the welcome once and keeps the receipt", function()
@@ -385,19 +389,19 @@ end)
 test("a gift whose recipient owns the item goes to the buyer, and as MOON when the buyer owns it too", function()
 	local w = newWorld()
 	local friend = ProfileRules.fresh()
-	friend.owned.jade_tongs = true
+	friend.owned.obsidian_chopsticks = true
 	w.db[KEY .. FRIEND] = ProfileRules.encode(friend, R)
 	w.join(BUYER)
-	w.intent(BUYER, JADE_PRODUCT, FRIEND)
-	eq(w.receipt(BUYER, JADE_PRODUCT, "o1"), DECISION.Granted, "recipient owns")
-	truthy(w.stored(BUYER).owned.jade_tongs, "the buyer gets the item")
-	eq(w.stored(BUYER).gifts.jade_tongs, nil, "no ribbon on their own item")
+	w.intent(BUYER, PREMIUM_PRODUCT, FRIEND)
+	eq(w.receipt(BUYER, PREMIUM_PRODUCT, "o1"), DECISION.Granted, "recipient owns")
+	truthy(w.stored(BUYER).owned.obsidian_chopsticks, "the buyer gets the item")
+	eq(w.stored(BUYER).gifts.obsidian_chopsticks, nil, "no ribbon on their own item")
 	-- the buyer owns it now: another gift of it falls to MOON at the Moon500 rate
-	w.intent(BUYER, JADE_PRODUCT, FRIEND)
+	w.intent(BUYER, PREMIUM_PRODUCT, FRIEND)
 	local before = balanceOf(w, BUYER)
-	eq(w.receipt(BUYER, JADE_PRODUCT, "o2"), DECISION.Granted, "both own")
-	eq(balanceOf(w, BUYER) - before, rules.moonForItem("jade_tongs"), "MOON at the pack rate")
-	eq(rules.moonForItem("jade_tongs"), math.floor(500 / 99 * 49), "the rate worked by hand")
+	eq(w.receipt(BUYER, PREMIUM_PRODUCT, "o2"), DECISION.Granted, "both own")
+	eq(balanceOf(w, BUYER) - before, rules.moonForItem("obsidian_chopsticks"), "MOON at the pack rate")
+	eq(rules.moonForItem("obsidian_chopsticks"), math.floor(500 / 99 * 49), "the rate worked by hand")
 end)
 
 test("a cancelled purchase clears the gift intent (a stale intent would send a later self-purchase away)", function()
@@ -409,18 +413,22 @@ test("a cancelled purchase clears the gift intent (a stale intent would send a l
 	w.store.join(BUYER)
 	w.store.join(FRIEND)
 	ProfileRules.record(w.live[BUYER], "Pass", { passes = { GiftItems = true } })
-	local ok, reason = w.store.buy(BUYER, "Item", "jade_tongs", FRIEND)
+	local ok, reason = w.store.buy(BUYER, "Item", "obsidian_chopsticks", FRIEND)
 	truthy(ok, "the gift prompt: " .. tostring(reason))
-	eq(w.prompts[#w.prompts].product, JADE_PRODUCT, "prompted")
-	eq(w.stored(BUYER).pendingGifts[tostring(JADE_PRODUCT)].recipient, FRIEND, "the intent is saved before the prompt")
-	w.finishedProduct(BUYER, JADE_PRODUCT, false)
-	eq(ProfileRules.view(w.live[BUYER], R).pendingGifts[tostring(JADE_PRODUCT)], nil, "cleared on cancel")
+	eq(w.prompts[#w.prompts].product, PREMIUM_PRODUCT, "prompted")
+	eq(
+		w.stored(BUYER).pendingGifts[tostring(PREMIUM_PRODUCT)].recipient,
+		FRIEND,
+		"the intent is saved before the prompt"
+	)
+	w.finishedProduct(BUYER, PREMIUM_PRODUCT, false)
+	eq(ProfileRules.view(w.live[BUYER], R).pendingGifts[tostring(PREMIUM_PRODUCT)], nil, "cleared on cancel")
 	-- a self purchase after a stale intent
-	w.store.buy(BUYER, "Item", "jade_tongs", FRIEND)
-	local ok2 = w.store.buy(BUYER, "Item", "jade_tongs", nil)
+	w.store.buy(BUYER, "Item", "obsidian_chopsticks", FRIEND)
+	local ok2 = w.store.buy(BUYER, "Item", "obsidian_chopsticks", nil)
 	truthy(ok2, "a purchase for oneself")
 	eq(
-		ProfileRules.view(w.live[BUYER], R).pendingGifts[tostring(JADE_PRODUCT)],
+		ProfileRules.view(w.live[BUYER], R).pendingGifts[tostring(PREMIUM_PRODUCT)],
 		nil,
 		"the stale intent cleared before the prompt"
 	)
@@ -431,7 +439,7 @@ test("a gift prompt is refused without the gift pass, with trading off, to onese
 	w.join(BUYER)
 	w.join(FRIEND)
 	local function why(recipient: number?): string?
-		local _, reason = w.store.canPrompt(BUYER, "Item", "jade_tongs", recipient)
+		local _, reason = w.store.canPrompt(BUYER, "Item", "obsidian_chopsticks", recipient)
 		return reason
 	end
 	eq(why(FRIEND), Store.Reason.NoGiftPass, "no pass")
@@ -445,7 +453,7 @@ test("a gift prompt is refused without the gift pass, with trading off, to onese
 	w.store.join(BUYER)
 	w.store.join(FRIEND)
 	eq(why(FRIEND), nil, "all clear")
-	ProfileRules.record(w.live[FRIEND], "Premium", { item = "jade_tongs" })
+	ProfileRules.record(w.live[FRIEND], "Premium", { item = "obsidian_chopsticks" })
 	eq(why(FRIEND), Store.Reason.RecipientOwns, "the recipient owns it")
 	truthy(w.store.mayBuy(BUYER) and not w.store.mayBuy(FRIEND), "the buy policy key")
 end)
@@ -515,19 +523,19 @@ test(
 		-- the intent saved. Without the receipt check the recipient "owns it", so the buyer is granted the item too
 		local w = newWorld()
 		local friend = ProfileRules.fresh()
-		friend.owned.jade_tongs = true
+		friend.owned.obsidian_chopsticks = true
 		friend.receipts.g9 = true
 		table.insert(friend.grants, "receipt:g9")
 		w.db[KEY .. FRIEND] = ProfileRules.encode(friend, R)
 		local buyer = ProfileRules.fresh()
-		buyer.pendingGifts[tostring(JADE_PRODUCT)] = { recipient = FRIEND, from = "Giver" }
+		buyer.pendingGifts[tostring(PREMIUM_PRODUCT)] = { recipient = FRIEND, from = "Giver" }
 		w.db[KEY .. BUYER] = ProfileRules.encode(buyer, R)
-		eq(w.receipt(BUYER, JADE_PRODUCT, "g9"), DECISION.Granted, "the retry")
+		eq(w.receipt(BUYER, PREMIUM_PRODUCT, "g9"), DECISION.Granted, "the retry")
 		local after = w.stored(BUYER)
-		truthy(not after.owned.jade_tongs, "the buyer is not granted the item too")
+		truthy(not after.owned.obsidian_chopsticks, "the buyer is not granted the item too")
 		eq(after.balance, buyer.balance, "nor its MOON")
 		truthy(after.receipts.g9, "the buyer's receipt recorded")
-		eq(after.pendingGifts[tostring(JADE_PRODUCT)], nil, "the intent cleared")
+		eq(after.pendingGifts[tostring(PREMIUM_PRODUCT)], nil, "the intent cleared")
 	end
 )
 
@@ -537,11 +545,11 @@ test(
 		local w = newWorld()
 		w.join(BUYER) -- the session loaded before the other server's grant
 		local other = ProfileRules.fresh()
-		other.owned.jade_tongs = true
+		other.owned.obsidian_chopsticks = true
 		w.db[KEY .. BUYER] = ProfileRules.encode(other, R)
 		local before = w.stored(BUYER).balance
-		eq(w.receipt(BUYER, JADE_PRODUCT, "s1"), DECISION.Granted, "the receipt")
-		eq(w.stored(BUYER).balance - before, rules.moonForItem("jade_tongs"), "MOON at the pack rate")
+		eq(w.receipt(BUYER, PREMIUM_PRODUCT, "s1"), DECISION.Granted, "the receipt")
+		eq(w.stored(BUYER).balance - before, rules.moonForItem("obsidian_chopsticks"), "MOON at the pack rate")
 		truthy(w.stored(BUYER).receipts.s1, "the receipt recorded")
 	end
 )
@@ -553,11 +561,11 @@ test(
 		w.join(BUYER)
 		w.join(FRIEND) -- loaded before the friend got it elsewhere
 		local other = ProfileRules.fresh()
-		other.owned.jade_tongs = true
+		other.owned.obsidian_chopsticks = true
 		w.db[KEY .. FRIEND] = ProfileRules.encode(other, R)
-		w.intent(BUYER, JADE_PRODUCT, FRIEND)
-		eq(w.receipt(BUYER, JADE_PRODUCT, "s2"), DECISION.Granted, "the gift")
-		truthy(w.stored(BUYER).owned.jade_tongs, "the buyer gets the item")
+		w.intent(BUYER, PREMIUM_PRODUCT, FRIEND)
+		eq(w.receipt(BUYER, PREMIUM_PRODUCT, "s2"), DECISION.Granted, "the gift")
+		truthy(w.stored(BUYER).owned.obsidian_chopsticks, "the buyer gets the item")
 		eq(w.stored(FRIEND).receipts.s2, nil, "the recipient has no receipt for it")
 	end
 )
@@ -626,7 +634,7 @@ end)
 -- ---------------------------------------------------------------- MOON owed back (brief 61 item 151)
 -- A held MOON gift whose recipient's stored profile gained the same item from a Robux gift on another server: the
 -- recipient's save drops the gift (claim), and the giver is repaid exactly once, live or at their next load.
-local GILT_PRICE: number = Catalogue.Items.tongs_gilt.price
+local NAJEON_PRICE: number = Catalogue.Items.chopsticks_najeon.price
 local LINE = "the owed line" -- the tests' own stand-ins for Kit.MoonPanel.Reason_RecipientOwns and Reason_Cancelled
 local CANCELLED_LINE = "the cancelled line"
 
@@ -681,7 +689,7 @@ local function toastsTo(w: any, userId: number): number
 	return n
 end
 
--- the giver (BUYER, GILT_PRICE MOON) gives the gilt tongs to FRIEND on this server; the payment lands and the gift is
+-- the giver (BUYER, NAJEON_PRICE MOON) gives the najeon chopsticks to FRIEND on this server; the payment lands and the gift is
 -- delivered onto FRIEND's stale view; then a Robux gift of the same item from STRANGER on another server is written to
 -- FRIEND's key (FRIEND isn't live there); FRIEND's save drops the MOON gift. Returns the world and the gift's paid id.
 local function droppedGift(): (any, string)
@@ -689,11 +697,11 @@ local function droppedGift(): (any, string)
 	local other = newWorld() -- another server, on the same DataStore
 	other.db = w.db
 	local giverStart = ProfileRules.fresh()
-	giverStart.balance = GILT_PRICE
+	giverStart.balance = NAJEON_PRICE
 	w.db[KEY .. BUYER] = ProfileRules.encode(giverStart, R)
 	w.db[KEY .. FRIEND] = ProfileRules.encode(ProfileRules.fresh(), R)
 	local giver, friend = w.join(BUYER), w.join(FRIEND)
-	local gave, _, _, held = ProfileRules.gift(giver, friend, "tongs_gilt", "Giver", 0, R, true)
+	local gave, _, _, held = ProfileRules.gift(giver, friend, "chopsticks_najeon", "Giver", 0, R, true)
 	truthy(gave and held, "the MOON gift held for its payment")
 	assert(w.flush(BUYER), "the payment's save")
 	eq(w.stored(BUYER).balance, 0, "the payment landed")
@@ -702,9 +710,9 @@ local function droppedGift(): (any, string)
 	truthy(ProfileRules.deliver(giver, g, R), "delivered onto the recipient's view (it shows no Robux gift yet)")
 	assert(w.flush(BUYER), "the delivery's GiftDone saved (the giver's giving record cleared)")
 	other.join(STRANGER)
-	other.intent(STRANGER, GILT_PRODUCT, FRIEND)
-	eq(other.receipt(STRANGER, GILT_PRODUCT, "rg1"), DECISION.Granted, "the Robux gift on the other server")
-	truthy(w.stored(FRIEND).owned.tongs_gilt, "written to the recipient's key")
+	other.intent(STRANGER, NAJEON_PRODUCT, FRIEND)
+	eq(other.receipt(STRANGER, NAJEON_PRODUCT, "rg1"), DECISION.Granted, "the Robux gift on the other server")
+	truthy(w.stored(FRIEND).owned.chopsticks_najeon, "written to the recipient's key")
 	assert(w.flush(FRIEND), "the recipient's save")
 	return w, g.entry.refundTo.paid
 end
@@ -714,11 +722,11 @@ test(
 	function()
 		local w, paid = droppedGift()
 		local friend = w.stored(FRIEND)
-		eq(friend.gifts.tongs_gilt, "Giver", "the Robux gift's ribbon stays (no duplicate)")
+		eq(friend.gifts.chopsticks_najeon, "Giver", "the Robux gift's ribbon stays (no duplicate)")
 		local rec = friend.owedOut[paid]
 		truthy(rec ~= nil, "the debt recorded on the recipient")
 		eq(rec.giver, BUYER, "owed to the giver")
-		eq(rec.amount, GILT_PRICE, "the price paid")
+		eq(rec.amount, NAJEON_PRICE, "the price paid")
 	end
 )
 
@@ -726,15 +734,15 @@ test("owed: a giver live here is refunded at once, exactly once, with the line",
 	local w, paid = droppedGift()
 	local run = owedRun(w)
 	run.check(FRIEND)
-	eq(w.stored(BUYER).balance, GILT_PRICE, "the giver's MOON back")
+	eq(w.stored(BUYER).balance, NAJEON_PRICE, "the giver's MOON back")
 	eq(w.stored(BUYER).earned, 0, "a refund isn't earned")
 	eq(toastsTo(w, BUYER), 1, "the giver hears the line once")
 	eq(w.stored(FRIEND).owedOut[paid], nil, "the recipient's record cleared")
 	run.check(FRIEND)
 	run.check(BUYER)
-	local rec = { giver = BUYER, amount = GILT_PRICE, item = "tongs_gilt" }
+	local rec = { giver = BUYER, amount = NAJEON_PRICE, item = "chopsticks_najeon" }
 	truthy(w.store.repay(FRIEND, paid, rec), "a repeated forward lands")
-	eq(w.stored(BUYER).balance, GILT_PRICE, "and refunds nothing more")
+	eq(w.stored(BUYER).balance, NAJEON_PRICE, "and refunds nothing more")
 	eq(toastsTo(w, BUYER), 1, "no second line from the checks")
 end)
 
@@ -745,14 +753,14 @@ test("owed: a giver gone is owed a record, settled once at their next load", fun
 	run.check(FRIEND)
 	local giver = w.stored(BUYER)
 	eq(giver.balance, 0, "nothing refunded yet")
-	eq(giver.owedMoon[paid].amount, GILT_PRICE, "the owed record on the giver")
+	eq(giver.owedMoon[paid].amount, NAJEON_PRICE, "the owed record on the giver")
 	eq(w.stored(FRIEND).owedOut[paid], nil, "the recipient's record cleared")
-	local rec = { giver = BUYER, amount = GILT_PRICE, item = "tongs_gilt" }
+	local rec = { giver = BUYER, amount = NAJEON_PRICE, item = "chopsticks_najeon" }
 	truthy(w.store.repay(FRIEND, paid, rec), "a repeated forward lands")
 	w.join(BUYER)
 	run.check(BUYER)
 	giver = w.stored(BUYER)
-	eq(giver.balance, GILT_PRICE, "the giver's MOON back at their load")
+	eq(giver.balance, NAJEON_PRICE, "the giver's MOON back at their load")
 	eq(giver.earned, 0, "a refund isn't earned")
 	eq(giver.owedMoon[paid], nil, "the record cleared in the same save")
 	eq(toastsTo(w, BUYER), 1, "the line once")
@@ -760,7 +768,7 @@ test("owed: a giver gone is owed a record, settled once at their next load", fun
 	truthy(w.store.repay(FRIEND, paid, rec), "a forward after the settle lands")
 	w.join(BUYER)
 	run.check(BUYER)
-	eq(w.stored(BUYER).balance, GILT_PRICE, "nothing repaid twice")
+	eq(w.stored(BUYER).balance, NAJEON_PRICE, "nothing repaid twice")
 	eq(toastsTo(w, BUYER), 1, "and no second line")
 end)
 
@@ -774,10 +782,10 @@ test("owed: two sessions settling the same record refund it once", function()
 	eq(#ProfileRules.settleOwed(first), 0, "and doesn't add it twice")
 	assert(w.flush(BUYER), "the first save")
 	eq(#ProfileRules.settleOwed(stale), 1, "the stale session tries too")
-	eq(ProfileRules.view(stale, R).balance, GILT_PRICE, "its view counts the refund once")
+	eq(ProfileRules.view(stale, R).balance, NAJEON_PRICE, "its view counts the refund once")
 	w.live[BUYER] = stale
 	assert(w.flush(BUYER), "the stale save")
-	eq(w.stored(BUYER).balance, GILT_PRICE, "refunded once")
+	eq(w.stored(BUYER).balance, NAJEON_PRICE, "refunded once")
 	eq(w.stored(BUYER).owedMoon[paid], nil, "no record left")
 end)
 
@@ -798,7 +806,7 @@ test("owed: a forward that fails keeps the recipient's record and repays once wh
 	eq(w.stored(FRIEND).owedOut[paid], nil, "cleared")
 	w.join(BUYER)
 	run.check(BUYER)
-	eq(w.stored(BUYER).balance, GILT_PRICE, "repaid once")
+	eq(w.stored(BUYER).balance, NAJEON_PRICE, "repaid once")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

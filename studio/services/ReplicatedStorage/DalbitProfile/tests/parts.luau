@@ -432,7 +432,7 @@ test("every wearable and flair item has a spec, and only those", function()
 		check(kindOf(item.slot), "a spec in a slot without parts: " .. id)
 	end
 	-- decision 25's list and brief 61's VIP set and premium line: the first NEW IN SHOP batch: 34 wearables (5 PIN, 9 NECK, 7 HEAD,
-	-- 4 FACE, 2 POCKET, 7 HAND) and 23 flair (7 CHOPSTICKS, 7 CUP, 5 TONGS, 4 PLATE)
+	-- 4 FACE, 2 POCKET, 7 HAND) and 23 flair (12 CHOPSTICKS, 5 of them the TONGS made chopsticks, 7 CUP, 4 PLATE)
 	check(n == 57, "34 wearables and 23 flair items, got " .. n)
 end)
 
@@ -667,7 +667,7 @@ end)
 
 test("Kit.Profile.Flair's slots are Setting's and the food recipes' TableDetail slots, each a house piece", function()
 	local S, D = Kit.Food.Setting, Kit.Food.Detail
-	local want = { [S.TableSlot] = true }
+	local want = {}
 	for _, slot in S.Slots do
 		want[slot] = true
 	end
@@ -706,13 +706,12 @@ test("the set the profile server sends is the shape Setting.equip stores", funct
 	end
 	local player = {}
 	Setting.equip(player, set)
-	local stored = Setting.flairOf(player)
+	local stored = Setting.setOf(player) :: { [string]: string }
 	for _, slot in Kit.Food.Setting.Slots do
 		check(stored[slot] == items[slot], `Setting reads {slot} as {tostring(stored[slot])}`)
 	end
-	check(stored[Kit.Food.Setting.TableSlot] == items[Kit.Food.Setting.TableSlot], "Setting reads no table slot")
 	Setting.equip(player, ProfileParts.flairSet(Kit, {}))
-	check(next(Setting.flairOf(player)) == nil, "an empty view sends a non-empty set")
+	check(next(Setting.setOf(player) :: { [string]: string }) == nil, "an empty view sends a non-empty set")
 	Setting.equip(player, nil)
 end)
 

@@ -374,7 +374,7 @@ end)
 
 test("purchased and the store's events: Robux item for the buyer, gift for the buyer, pack", function()
 	local player, s, _, rt, log = rig(1, true)
-	rt.purchased(player, "jade_tongs", "Moon", false)
+	rt.purchased(player, "obsidian_chopsticks", "Moon", false)
 	eq(log.purchased[1].currency, "Moon", "currency")
 	rt.storeItem(player, s, "aurora_scarf", false, nil)
 	eq(log.granted[1].kind, "Premium", "premium")
@@ -431,12 +431,12 @@ test(
 
 test("read: owns is ownership as of the read (stored or earned), never a VIP pass's use, false for a bad id", function()
 	local player, s, b = rig(1, true)
-	local stored = ProfileRules.decode({ owned = { jade_tongs = true } }, R)
+	local stored = ProfileRules.decode({ owned = { obsidian_chopsticks = true } }, R)
 	stored.passes[STORE.VipPass] = true
 	s.session.stored = stored
 	local before = b.read(player)
-	eq(before.owns("jade_tongs"), true, "stored as owned")
-	eq(before.owns("tongs_copper"), false, "not owned")
+	eq(before.owns("obsidian_chopsticks"), true, "stored as owned")
+	eq(before.owns("chopsticks_lacquer"), false, "not owned")
 	eq(ProfileRules.usable(ProfileRules.view(s.session, R), "gold_moon_chopsticks", false, R), true, "VIP usable")
 	eq(before.owns("gold_moon_chopsticks"), false, "usable through the pass is not owned")
 	eq(before.owns((nil :: any) :: string), false, "a non-string id")

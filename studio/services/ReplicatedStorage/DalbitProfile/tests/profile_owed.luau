@@ -3,7 +3,7 @@
 -- ProfileRules' merge. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitProfile/tests/profile_owed.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The profile's design
--- values are the tests' own; the catalogue is the real one (the gilt tongs' MOON price). The store's side (two servers,
+-- values are the tests' own; the catalogue is the real one (the najeon chopsticks' MOON price). The store's side (two servers,
 -- a live and a gone giver, retries) is tested in ServerScriptService.DalbitProfile's tests/store.luau.
 local ProfileOwed = require("../ProfileOwed")
 local ProfileRules = require("../ProfileRules")
@@ -52,7 +52,7 @@ local K = {
 	Best = { "toastTable" },
 }
 local R = ProfileRules.new(K, Catalogue, {})
-local ITEM = "tongs_gilt"
+local ITEM = "chopsticks_najeon"
 local PRICE: number = Catalogue.Items[ITEM].price
 local GIVER = 100
 

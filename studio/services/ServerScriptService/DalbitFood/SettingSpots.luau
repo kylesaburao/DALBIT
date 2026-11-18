@@ -5,7 +5,7 @@
 --   the table: its top's extent on the Spots/<key> folder (Pivot at the grill's centre on the top, Size the square the
 --     seats reach across) and one Grill spot over the cooking plane (Tables.plane: its half extents doubled; Capacity the
 --     grill record's slots, which Grill v2 counts, C4);
---   the centre: the shared tool rest (Rest, the scissors and tongs), the lettuce basket (Lettuce) and the scrap dish
+--   the centre: the shared tool rest (Rest, the scissors as decor), the lettuce basket (Lettuce) and the scrap dish
 --     (Scrap, the dish's foot as its Pivot; the scraps laid in it stand on its floor, FoodModels.scrapFloor, until a server
 --     empties it);
 --   a place: the diner's plate (Plate), their glass's spot (Drink, which the place glass stands on: its Spots.ATTR.Spot),

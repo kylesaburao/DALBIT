@@ -33,7 +33,7 @@
 -- equipped.
 --   StowFood (22, 87): set, the food tool out goes back to the hotbar and food can't come out; cleared, it comes back.
 --   Respawn (10, 100): every carried item gets a new Tool in the new Backpack (reissue); gear is not here (its owner
--- gives it). Leaving (77): every carried entry and Tool goes (forget). CHECK (75) clears tables only: carried items stay.
+-- gives it). Leaving (77): every carried entry and Tool goes (forget), and the seat Tools. CHECK (75) clears tables only: carried items stay.
 --   Heal (the seated drink bug): a hand act first heals the hand, so a held item never locks the table. A tool record
 -- whose Tool is not out on the character (gone, destroyed, back in the Backpack) or whose carried item is gone leaves
 -- the hand (hold.release); a carried item whose Tool is gone gets a new one in the Backpack, as a respawn's. A player's
@@ -70,6 +70,11 @@
 --                                             table's Dip spot: its Sauce (ToolServer's ACT.Dip, after hand.mayAct as a
 --                                             Place)
 --   tools.heal(char)                          the hand healed before a hand act (Heal above)
+--   tools.seat(char, key?)                    the seated tools (brief 74 item 35, ToolSeats): sat at the table key, or
+--                                             (nil) off every seat; ToolServer calls it on the Humanoid's SeatPart change
+--   tools.flair(owner, flairId?)              the owner's CHOPSTICKS cosmetic (Setting.equip forwards it; nil: house)
+--   tools.seats                               the ToolSeats (toolOf: a seat Tool by its ToolNames.GEAR value)
+--   world.flairOf(char) -> string?            set here: the diner's CHOPSTICKS cosmetic, for every held pair
 --   tools.collectEmpty(npc, vessel) -> boolean   FoodBus.collectEmpty (answers 29, 81): an NPC server takes an empty
 --                                             vessel laid back (tagged): untagged and gone, its spot free; false when it
 --                                             is gone or no longer tagged
@@ -79,6 +84,7 @@
 -- studio/services/ServerScriptService/DalbitFood/ToolActs.luau.
 local EatHold = require("./EatHold")
 local ToolHold = require("./ToolHold")
+local ToolSeats = require("./ToolSeats")
 local ToolStore = require("./ToolStore")
 -- pure shared rules, run here: the entry attribute names and the dippable kinds
 local EatDepthNames = require("../../ReplicatedStorage/DalbitFood/EatDepthNames")
@@ -104,7 +110,7 @@ export type Depth = {
 	grade: (entry: Entry) -> EatDepthNames.Grade?,
 }
 
-export type World = ToolHold.World & {
+export type World = ToolHold.World & ToolSeats.World & {
 	-- the carried folder: a whole entry moved there (a live setting's copied, its own left hidden); a laid-style entry
 	-- made there from its source (a dish, a leaf) for a hand kind; a given drink made there
 	carry: (owner: any, entry: Entry) -> Entry?,
@@ -148,6 +154,8 @@ export type World = ToolHold.World & {
 	now: () -> number,
 	-- nil until ToolWorld sets it
 	depth: Depth?,
+	-- set by ToolActs.new: a diner's CHOPSTICKS cosmetic (ToolSeats.flairOf; nil for an NPC or the house pair)
+	flairOf: ((char: Diner) -> string?)?,
 }
 
 -- EatFood's acts the tools use
@@ -207,6 +215,9 @@ export type Tools = {
 	collectEmpty: (npc: any, vessel: any) -> boolean,
 	heal: (char: Diner) -> (),
 	dip: (char: Diner, key: string, spotId: string, at: any?) -> (boolean, string?),
+	seat: (char: Diner, key: string?) -> (),
+	flair: (owner: any, flairId: string?) -> (),
+	seats: ToolSeats.Seats,
 	hold: ToolHold.Hold,
 }
 
@@ -217,6 +228,16 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 	local R, I, K = Hand.REASON, Hand.ITEM, Spots.KIND
 	local store = deps.store
 	local hold = ToolHold.new(ctx, world, deps)
+	-- the seated tools (brief 74 item 35): SCISSORS only at a table with a grill
+	local seats = ToolSeats.new(world, function(key: string): boolean
+		local g = deps.grill()
+		return g ~= nil and g.capacity(key) > 0
+	end)
+	-- a diner's CHOPSTICKS cosmetic, for every held pair (EatHeldModel's toolModel and holdFood): nil for an NPC
+	world.flairOf = function(char: Diner): string?
+		local owner = world.ownerOf(char)
+		return if owner ~= nil then seats.flairOf(owner) else nil
+	end
 	local function isFood(kind: string): boolean
 		return not hold.isDrink(kind)
 	end
@@ -671,6 +692,9 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 	end
 
 	local function equip(char: Diner, tool: any): (boolean, string?)
+		if seats.equip(char, tool) then
+			return true, nil
+		end
 		local owner = world.ownerOf(char)
 		local carried = if owner ~= nil then store.byTool(owner, tool) else nil
 		if owner == nil or carried == nil then
@@ -684,6 +708,9 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 	end
 
 	local function unequip(char: Diner, tool: any)
+		if seats.unequip(char, tool) then
+			return
+		end
 		local owner = world.ownerOf(char)
 		local carried = if owner ~= nil then store.byTool(owner, tool) else nil
 		if carried ~= nil then
@@ -736,6 +763,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 	end
 
 	local function forget(owner: any)
+		seats.forget(owner)
 		for _, carried in store.forget(owner) do
 			local tool = carried.tool
 			carried.tool = nil
@@ -876,6 +904,9 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		collectEmpty = collectEmpty,
 		heal = heal,
 		dip = dip,
+		seat = seats.seat,
+		flair = seats.flair,
+		seats = seats,
 		hold = hold,
 	}
 end

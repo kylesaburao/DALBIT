@@ -12456,7 +12456,8 @@ Kit.Profile = {
 	Store = "DalbitProfile", -- its own store: settings are values the player sets, the profile values the server
 	-- grants; a bad write to one can't take the other with it
 	KeyPrefix = Kit.Settings.KeyPrefix, -- the same per-player key as the settings
-	Version = 1, -- the stored table's v: this format
+	-- the stored table's v: this format (2: the TONGS ids and slot retired, ProfileUpgrades' step 1, brief 74 item 36)
+	Version = 2,
 	LoadTries = Kit.Settings.LoadTries, -- as the settings' load: a DataStore hiccup has usually passed by the retry
 	LoadRetry = Kit.Settings.LoadRetry,
 	SaveDelay = 8, -- seconds from the first unsaved change to its save: a burst (a meal's end, its toast,
@@ -12641,9 +12642,9 @@ Kit.Profile = {
 	}, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
 	GiftToast = "GIFT FROM %s",
 	RefusedToast = "NOT ENOUGH MOON", -- a purchase or gift the stored balance refused at the save (review F3-03)
-	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
+	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the three
 	-- sent to the table setting
-	Flair = { CHOPSTICKS = "Chopsticks", CUP = "Cup", PLATE = "Plate", TONGS = "Tongs" },
+	Flair = { CHOPSTICKS = "Chopsticks", CUP = "Cup", PLATE = "Plate" },
 	-- the equipped title under the player's name (decision 23), a BillboardGui on the character's head that everyone
 	-- sees: in the house's LabelFont in Led over a stroke of the panels' black glass, so it reads on a bright floor as
 	-- on the night sky. Sizes in studs: Width fits the longest title (UMBRA INITIATE) at a size read across a table;
@@ -12707,11 +12708,10 @@ Kit.Profile = {
 		FlairReach = 0.06,
 	},
 	-- the house pieces the flair replaces at the diner's place (builder1's live setting on a5-b1: Kit.Food.Setting's
-	-- Chopsticks, Cup, Plate and Tongs; Setting pivots the flair Model onto the house piece's pivot): size, X along the
+	-- Chopsticks, Cup and Plate; Setting pivots the flair Model onto the house piece's pivot): size, X along the
 	-- piece, Y up, Z across, the pivot the foot's centre. Plate and Cup from the house's tableware details (the plate's
 	-- radius out to FoodModels' rolled bead, 0.022 wide; the shot glass's foot flaring a tenth wider than its radius).
-	-- Chopsticks and Tongs are Kit.Food.Setting.Pieces' (a pair 0.95 long of two 0.045 grips 0.025 apart; tongs 1 long
-	-- with a 0.035 hinge and 0.09 heads); the chopsticks lean up from their handles' end over the house rest (0.03 high,
+	-- Chopsticks are Kit.Food.Setting.Pieces' (a pair 0.95 long of two 0.045 grips 0.025 apart); the chopsticks lean up from their handles' end over the house rest (0.03 high,
 	-- a fifth of their length back from the tips), as SettingModels.utensils lays them. To be read from
 	-- Kit.Food.Setting once 6b1 is on main, as Hooks' paths are
 	FlairBase = {
@@ -12720,7 +12720,6 @@ Kit.Profile = {
 		},
 		Cup = { size = Vector3.new(2.2 * Kit.Detail.SHOT_R, Kit.Detail.SHOT_H, 2.2 * Kit.Detail.SHOT_R) },
 		Chopsticks = { size = Vector3.new(0.95, 0.018, 2 * 0.045 + 0.025), lean = math.atan2(0.03, 0.8 * 0.95) },
-		Tongs = { size = Vector3.new(1, 2 * 0.035, 2 * 0.09) },
 	},
 }
 -- The Request remote's actions (Client.Request's contract; ProfileRequests admits only these) and the server's limit:
@@ -12876,7 +12875,6 @@ Kit.Store = {
 	},
 	-- the premium items, by their Catalogue id (Catalogue.Sale.Robux)
 	Items = {
-		jade_tongs = { Robux = 49, Description = "Grill tongs with carved jade handles." },
 		obsidian_chopsticks = { Robux = 49, Description = "Black chopsticks with a softly lit seam." },
 		gold_leaf_plate = { Robux = 79, Description = "A grill plate finished in gold leaf." },
 		starlight_shades = { Robux = 79, Description = "Shades with glinting lenses." },
@@ -15821,6 +15819,7 @@ Kit.Food = {
 		NpcLateReact = { 1, 3 }, -- seconds after a missed piece has burnt before the diner reacts
 		-- staff help (decision 5)
 		HelpAfter = 8, -- seconds a piece may sit done before a passing server takes it to a plate (Grill.helpStep): above NpcReact's top, so staff don't pre-empt an attentive diner
+		PlayerRoom = 0, -- slots NPC diners leave free at a grill a player sits at; set from the classes' Slots with Kit.Food.Menu's derived values
 		VisitPieces = 3, -- pieces one tableside visit takes to the plates at most (Grill.visitStep; Kit.Food.GrillFor.Pieces): the same as Profile.Chef.MinPieces, its own value
 	},
 	-- TABLESIDE GRILL (brief 61 item 57, docs/detail-notes/61/phase3-design.md; ReplicatedStorage.DalbitTableside): a
@@ -16913,8 +16912,8 @@ Kit.Food = {
 		-- the gestures by act, Kit.Npc.Anim keys, each played once (a player's on their own Animator, seated or not; the
 		-- toast's is an NPC's and the cue's default: a player raises with Kit.Food.Tools.UseAnims' Toast at a house toast)
 		Anims = {
-			place = "TongsPlace",
-			take = "TongsPlace",
+			place = "ChopsticksPick",
+			take = "ChopsticksPick",
 			bite = "Eat",
 			sip = "Drink",
 			pour = "PourTwoHanded",
@@ -16956,6 +16955,9 @@ Kit.Food = {
 		-- takes its colour from the dish
 		Chopsticks = { L = 0.75, W = 0.03, Gap = 0.05, Finish = Kit.Palette.Stainless },
 		Morsel = { L = 0.16, W = 0.1, H = 0.06 },
+		-- where the chopsticks pinch an item that keeps its own size (a grill piece, a leaf, a wrap): this share of its
+		-- longest side in from one end, the rest reaching out from the tips (brief 74 item 35)
+		TipGripShare = 0.1,
 		-- the client's grill: pieces and grills within ColourRange of the camera are coloured and smoke (Ambient's
 		-- range); the table's Smoke emitter runs at SmokeRate times (1 + SmokeLift x the grill's smoke level) and its
 		-- sizzle fader at SizzleSeated times (1 + SizzleLift x the sizzle level) while pieces cook: a thick column as a
@@ -17081,10 +17083,10 @@ Kit.Food.Hand = {
 	DipTime = 0.18,
 	-- the table's area: the union of its spots, EdgeMargin wider; off it the hand waits at its edge
 	EdgeMargin = 0.25,
-	-- the lean: none until the hand is LeanStart from the shoulder (flat), the full LeanMax degrees at LeanFull
+	-- HandAim's lean share: none until the hand is LeanStart from the shoulder (flat), all of it at LeanFull (the seated
+	-- arm's own lean is Seated.LeanMax's, as far as its reach needs)
 	LeanStart = 2.5,
 	LeanFull = 5,
-	LeanMax = 15,
 	-- targeting (A2): the nearest pickable within SnapRadius of the hand, topmost first; a spot is under the hand within
 	-- SpotRadius of its landing; the mouth within MouthRadius of your head, or within MouthBand of the near edge
 	SnapRadius = 0.6,
@@ -17158,6 +17160,38 @@ Kit.Food.Hand = {
 	Sounds = { Missed = "HandMissed", Spot = "HandTick" },
 }
 Kit.Food.Hand.Delay = 1.5 / Kit.Food.Hand.SendRate
+-- The seated arm (brief 74 item 40; HandArmRules, HandSeatArm, HandRig). Studs, seconds, degrees. Runtime only: no Build
+-- or context constructor reads it, so it merges with its scripts.
+Kit.Food.Hand.Seated = {
+	-- at rest (the cursor on nothing usable) the hand waits low over your plate: RestAhead ahead of the shoulder (flat),
+	-- RestIn toward your middle, RestLift over the table top, so the elbow hangs low and in
+	RestAhead = 1.2,
+	RestIn = 0.4,
+	RestLift = 0.6,
+	-- the blend from rest to a usable target closes over ReachEase, back to rest over RestEase (a slower settle), each
+	-- EaseLeft of the gap left by then, as the reach's own ease
+	ReachEase = 0.25,
+	RestEase = 0.4,
+	EaseLeft = Kit.Food.Hand.EaseLeft,
+	-- the shoulder's cone: ConeAngle degrees round the seat's forward dipped ConeDip down (the table lies below the
+	-- shoulder), so the hand never reaches behind, above the head or across the back
+	ConeAngle = 65,
+	ConeDip = 35,
+	-- the hand reaches ArmLength of the arm's own length (upper arm, lower arm, half the hand) from the shoulder, so the
+	-- elbow never locks straight
+	ArmLength = 0.95,
+	-- the body leans forward at the waist up to LeanMax degrees, only as far as the arm needs: a natural lean at a
+	-- table, never a bow (the director, brief 74 item 40); a target beyond what the arm reaches at this lean is out of
+	-- reach, so the arm rests and the click still acts (the server judges reach)
+	LeanMax = 20,
+	-- the elbow's pole, an Attachment under the upper torso PoleOut to the arm's side and PoleDown below its centre: the
+	-- elbow bends down and out
+	PoleOut = 2,
+	PoleDown = 1.5,
+	PoleName = "HandPole",
+	-- a phone has no hover: after a tap the arm holds its reach TapHold seconds (the dip and the act's answer), then rests
+	TapHold = 0.8,
+}
 -- The order row over each ordering tablet (brief 71; ReplicatedStorage.DalbitFood.OrderRowRules and its server and client
 -- users): a row of item icons, each in a progress ring, floating above the tablet. Studs, seconds, counts. Runtime
 -- only: no Build or context constructor reads it, so it merges with its scripts.
@@ -17405,22 +17439,17 @@ for use, key in Kit.Food.Hand.Sounds do
 end
 -- the hand's server side (6b3-B2): seconds between the server's passes over the players for HandOn (on foot: an item
 -- they may pick within Kit.Food.Eat.Reach, or something held); the raw pieces on the meat platter one lifted strip
--- takes (a row of the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates
--- and desserts eaten with the spoon (item 43: bingsu, rice dishes and soups; the stew pot always is), by MenuData key
+-- takes (a row of the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43)
 Kit.Food.Hand.PresenceTick = 0.25
 -- studs past Kit.Food.Eat.Reach an on-foot hand stays on once on (HandRules.standingReach): no flicker at the edge
 Kit.Food.Hand.StandOffMargin = 1
 Kit.Food.Hand.StripPieces = Kit.Food.Models.StonePlate.Cols
 Kit.Food.Hand.KimchiBanchan = 1
--- the utensils a held morsel rides on besides the chopsticks (Kit.Food.Eat.Chopsticks): the tongs a strip, the spoon a
--- spoonful: the tongs as a pair of sticks L long and W thick, Gap apart; the spoon as one handle L long and W thick with
--- the table spoon's bowl (Kit.Food.Setting.Pieces.Spoon BowlR and BowlT) at its tip (HeldUtensil.shape)
+-- the staff's steel TONGS work tool (DalbitWork.WorkGear, WorkGearPlan.steelTongs): a pair of sticks L long and W
+-- thick, Gap apart (a diner's food rides the chopsticks alone, brief 74 item 35)
 Kit.Food.Hand.Tools = {
 	Tongs = { L = 1, W = 0.04, Gap = 0.08, Finish = Kit.Palette.Stainless },
-	Spoon = { L = 0.7, W = 0.04, Gap = 0, Finish = Kit.Palette.Stainless },
 }
-Kit.Food.Hand.SpoonItems =
-	{ CloudlineBingsu = true, KimchiFriedRice = true, SteamedRice = true, MidnightNaengmyeon = true }
 -- the spots (C1; ReplicatedStorage.DalbitFood.Spots): how many held things each kind of spot takes (the grill's is its
 -- record's slots, C4; Dip and Rest take none by placing). Item 43: a plate 6, a glass a spot, the scrap dish 12
 Kit.Food.Spot = {
@@ -17680,6 +17709,13 @@ do
 	-- REQUEST GRILL presses are rate-limited as CHECK's are; a finished visit has taken the pieces one visit takes
 	V.GrillGap = V.CheckGap
 	Kit.Food.GrillFor.Pieces = Kit.Food.Grill.VisitPieces
+	-- brief 74 item 41, "NPCs leave 2 spaces free": at a grill shared with a player NPC diners add meat only while that
+	-- many slots stay free, the largest side class's Slots, so a player can always lay one (Grill.npcMayAdd)
+	local playerRoom = 1
+	for _, class in Kit.Food.Grill.Classes do
+		playerRoom = math.max(playerRoom, class.Slots or 1)
+	end
+	Kit.Food.Grill.PlayerRoom = playerRoom
 	for _, place in string.split(V.GrillPlaces, ",") do
 		assert(table.find(string.split(V.Places, ","), place), "Kit.Food.Menu: GrillPlaces names no place " .. place)
 	end
@@ -18004,7 +18040,7 @@ Kit.Food.Tools = table.freeze({
 	-- lies in Workspace.DalbitFood/Tables/<LooseSpillKey> and clears after DropSeconds
 	TableBand = Plan.TABLE_TOP_Z * 2,
 	LooseSpillKey = "LooseSpills",
-	-- boolean attribute on a food Tool's utensil parts (its chopsticks or spoon): the hotbar's model leaves them out
+	-- boolean attribute on a food Tool's utensil parts (its chopsticks): the hotbar's model leaves them out
 	UtensilAttribute = "ToolUtensil",
 	-- attributes on a food or drink Tool's visible copy, set once when it is built at HeldScale (EatHeldModel) and kept
 	-- on the copy itself so they last as long as it does: GripAttribute (CFrame), its grip box's centre in its pivot's
@@ -18016,7 +18052,7 @@ Kit.Food.Tools = table.freeze({
 	GripKindAttribute = "ToolGripKind",
 	ScaleAttribute = "ToolScale",
 	-- a food or drink Tool's copy is this many times its table size (brief 40 answer 2): the glass, bottle or dish, or
-	-- the food on a utensil (the chopsticks or spoon keep their size); items on the table, the hotbar picture and
+	-- the food on a utensil (the chopsticks keep their size); items on the table, the hotbar picture and
 	-- dropped items keep their own sizes
 	HeldScale = 1.5,
 	-- how a Tool's copy sits in the hand by its Hand.ITEM kind (brief 40 answer 1; ServerScriptService.DalbitFood
@@ -18037,6 +18073,10 @@ Kit.Food.Tools = table.freeze({
 		Morsel = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
 		Rice = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
 		Spoonful = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
+		-- the seated tools (brief 74 item 35), keyed by their GearAttribute values (ToolNames.GEAR): all utensil, so
+		-- their grip box is empty and gap alone sets the seat: 0 puts the foot (the handle end) at the fist
+		Chopsticks = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0 }),
+		Scissors = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0 }),
 	}),
 	-- Vector3 and CFrame attributes on each part of a held copy (a Tool's or one in the hand) as first trimmed: its full
 	-- size and its place on the copy's PrimaryPart, so every bite scales from the full copy (EatHeldModel.trimHeld)
@@ -18123,6 +18163,17 @@ Kit.Food.Tools = table.freeze({
 		-- trigger takes a bite or sip, B puts the tool away; the mouse wheel is no key here, so it keeps zooming (57)
 		Gamepad = table.freeze({ Prev = "DPadLeft", Next = "DPadRight", Use = "ButtonR2", PutAway = "ButtonB" }),
 	}),
+})
+
+-- The seated tools (brief 74 items 35 and 38; docs/detail-notes/74/two-tools-contract.md): CHOPSTICKS and SCISSORS on
+-- the hotbar while seated at a table (SCISSORS only at a table with a grill). Runtime only: no Build or context
+-- constructor reads these. Words: each Tool's ToolTip and hotbar pill, by its GearAttribute value (ToolNames.GEAR). Mesh:
+-- the recipe key the table items' mesh switch dresses each held model by (HeldTools); until a mesh is there the part
+-- stand-in shows. The held chopsticks are Kit.Food.Eat.Chopsticks' length; the scissors keep the table pair's size
+-- (Kit.Food.Setting.Pieces.Scissors); their grips are Kit.Food.Tools.Grip's rows
+Kit.Food.SeatTools = table.freeze({
+	Words = table.freeze({ Chopsticks = "CHOPSTICKS", Scissors = "SCISSORS" }),
+	Mesh = table.freeze({ Chopsticks = "HeldChopsticks", Scissors = "HeldScissors" }),
 })
 
 -- Eating with depth (brief 74; docs/detail-notes/74/eating-depth-design.md). Runtime only: no Build or context constructor
@@ -18424,9 +18475,9 @@ Kit.Food.Wraps = {
 }
 
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
--- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks and a
--- spoon on a rest, the place glass, a two-well dipping dish of sesame oil and salt and of ssamjang) and the table's
--- centre (the tongs and scissors on their rest, the banchan, the lettuce basket); delivered food takes the free spots
+-- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks on a
+-- rest, the place glass, a two-well dipping dish of sesame oil and salt and of ssamjang) and the table's
+-- centre (the scissors on their rest, the banchan, the lettuce basket); delivered food takes the free spots
 -- left (Setting.spot). Pieces are FoodModels' where it has them (plate, banchan, the glass) and SettingModels' for the
 -- rest. Sizes are studs at avatar scale (a plate's radius Kit.Detail.PLATE_R).
 Kit.Food.Setting = {
@@ -18473,18 +18524,6 @@ Kit.Food.Setting = {
 			BandAt = 0.06,
 			BandL = 0.03,
 		},
-		-- the long stainless spoon: an oval bowl (two overlapping discs) on a neck widening to the handle's end
-		Spoon = {
-			L = 0.95,
-			BowlR = 0.075,
-			BowlStep = 0.035,
-			BowlT = 0.02,
-			NeckW = 0.028,
-			EndW = 0.045,
-			T = 0.016,
-			NeckShare = 0.25,
-			NeckBowl = 0.8,
-		}, -- NeckBowl: the bowl's narrower disc, toward the neck, a share of BowlR
 		-- the ceramic utensil rest under the eating ends (Under: its place from their tips, a share of their length): a
 		-- bar with a raised end each side
 		Rest = { L = 0.3, W = 0.07, H = 0.03, EndL = 0.05, EndH = 0.02, Under = 0.2 },
@@ -18504,20 +18543,9 @@ Kit.Food.Setting = {
 			SeedL = 0.022,
 			SeedW = 0.012,
 		},
-		-- the tongs and scissors' rest: a walnut tray with a raised stainless lip, the two tools side by side on it
+		-- the scissors' rest: a walnut tray with a raised stainless lip, the scissors on it (decor: the seated SCISSORS
+		-- are each diner's own Tool, brief 74 item 35)
 		ToolRest = { L = 1.15, W = 0.5, T = 0.03, Lip = 0.02, LipW = 0.025 },
-		Tongs = {
-			L = 1,
-			ShaftW = 0.06,
-			HeadW = 0.09,
-			HeadShare = 0.3,
-			T = 0.02,
-			Spread = 6,
-			HingeR = 0.035,
-			Ridges = 3,
-			RidgeW = 0.015,
-			RidgeH = 0.008,
-		},
 		Scissors = {
 			L = 0.7,
 			BladeW = 0.05,
@@ -18577,10 +18605,8 @@ Kit.Food.Setting = {
 		Garlic = { Base = Kit.Palette.Ceramic, Toward = Kit.Palette.Oak, Mix = 0.2 },
 		Chilli = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Hood, Mix = 0.15 },
 	},
-	-- flair (6c): the slots a player's set may fill at their place, in the order a place lays them; TableSlot is the
-	-- table's, from the earliest-seated diner who has it
+	-- flair (6c): the slots a player's set may fill at their place, in the order a place lays them
 	Slots = { "Chopsticks", "Cup", "Plate" },
-	TableSlot = "Tongs",
 	-- the simple recipes far off (brief 22 item 22; SettingRecipes): one part a piece in these finishes (the utensils
 	-- none)
 	Simple = {
@@ -18597,7 +18623,7 @@ do
 	local Mo, P, Dt, Det = Kit.Food.Models, Kit.Palette, Kit.Detail, Kit.Food.Detail
 	local SF = Kit.Food.Setting.Finish
 	-- finishes (Kit.Food.Models.Finish's form: a Palette entry or a composition)
-	-- the water bottle and the scrap dish: the setting's stainless (its spoon and tongs)
+	-- the water bottle and the scrap dish: the setting's stainless
 	Mo.Finish.Steel = P.Stainless
 	-- the bottle's cap and bands: a darker steel
 	Mo.Finish.SteelCap = { Base = P.Stainless, Toward = P.Hood, Mix = 0.45 }
@@ -19129,14 +19155,13 @@ Kit.Food.Open = {
 do
 	-- each flair slot's house piece, its size (X along its length, Y up, Z across) for 6c's builders to match
 	local S, M = Kit.Food.Setting, Kit.Food.Models
-	local c, t = S.Pieces.Chopsticks, S.Pieces.Tongs
+	local c = S.Pieces.Chopsticks
 	local shot = M.Shot
 	local cupR = math.max(shot.R * (1 + shot.FootR), shot.R + shot.LipR)
 	local plateR = M.Plate.R + M.Plate.BeadT
 	S.Chopsticks = Vector3.new(c.L, c.T, 2 * c.GripW + c.Gap)
 	S.Cup = Vector3.new(2 * cupR, shot.H, 2 * cupR)
 	S.Plate = Vector3.new(2 * plateR, M.Plate.T, 2 * plateR)
-	S.Tongs = Vector3.new(t.L, 2 * t.HingeR, 2 * t.HeadW)
 end
 -- ===== section end: phase 6b1 =====
 

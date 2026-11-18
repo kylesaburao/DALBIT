@@ -646,6 +646,30 @@ test("Kit.Food.Grill: item 43's times and v2's values satisfy the modules", func
 	truthy(flares >= 7 and flares <= 12, "about one flare per 2 min over 20 min, got " .. flares)
 end)
 
+test("a player at the grill: NPC diners leave Kit's PlayerRoom slots free, with nobody seated they fill it", function()
+	local K = table.clone(Kit.Food.Grill)
+	truthy(K.PlayerRoom >= 2, "Garlic and Mushroom take 2, so PlayerRoom is at least 2")
+	local strip = K.Strip.Pieces
+	local function filled(playerSeated: boolean): number
+		local g = Grill.new("Large", K)
+		local placed = 0
+		while Grill.npcMayAdd(g, strip, playerSeated, K) do
+			Grill.placeStrip(g, "x", "Thick", 0)
+			placed += 1
+		end
+		return Grill.used(g) -- free slots left: K.Capacity.Large - used
+	end
+	local alone = filled(false)
+	eq(alone, K.Capacity.Large, "no player: NPCs fill the grate as before")
+	local shared = filled(true)
+	truthy(K.Capacity.Large - shared >= K.PlayerRoom, "a player seated: at least PlayerRoom slots stay free")
+	-- the failure: a last strip that would leave fewer than PlayerRoom free is skipped
+	local g = Grill.new("Small", K)
+	Grill.placeStrip(g, "x", "Thick", 0)
+	eq(Grill.npcMayAdd(g, strip, true, K), false, "a player seated: the second strip would leave no room")
+	eq(Grill.npcMayAdd(g, strip, false, K), true, "no player: the second strip goes on")
+end)
+
 test("Kit's counts: NPC diners fill a Large grill with strips and clear it; a visit takes at most VisitPieces", function()
 	local K = table.clone(Kit.Food.Grill)
 	K.NpcDistractChance = 0 -- attentive diners: nothing is missed, so nothing is left to burn

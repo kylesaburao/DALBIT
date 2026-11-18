@@ -373,7 +373,8 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 			return {}
 		end
 		local s, t, done = stateOf(key), now(), {}
-		if t >= s.nextPlace and Grill.fits(rec, G.Strip.Pieces) then
+		local playerSeated = #world.seatedPlayers(key) > 0
+		if t >= s.nextPlace and Grill.npcMayAdd(rec, G.Strip.Pieces, playerSeated, G) then
 			local source = meatPlate(key)
 			if source and hand.placeStrip(key, source, nil, nil) then
 				table.insert(done, { kind = DONE.place })

@@ -325,7 +325,7 @@ test(
 		eq(Interact.canToast("Bottle", nil), true)
 		eq(Interact.canToast("Food", true), true, "a food tool, even half eaten")
 		eq(Interact.canToast("Glass", true), true, "an emptied glass tool")
-		eq(Interact.canToast("Food", nil), false, "food on the chopsticks or the tongs")
+		eq(Interact.canToast("Food", nil), false, "food on the chopsticks")
 		eq(Interact.canToast(nil, nil), false)
 	end
 )

@@ -38,7 +38,7 @@
 --                                copy's TableKey to that table); food goes back to the dish
 --   Eat.heldOf(model)            -> HeldKind?, HeldItem?
 --   Eat.onAct(fn)                fn(model, act, item, info?) after every act that stands (the meal's bites and sips);
---                                info is EatHold.ActInfo, set by the acts that have one (a bite's kind, grade, heat)
+--                                info is EatHold.ActInfo, set by the acts that have one (a bite's kind and grade)
 --   Eat.pourBegin(model, target) / Eat.pourEnd(model)   the held pour into a glass entry or a diner's held glass, with
 --                                spills (EatDrinks); Eat.swig(model); Eat.douse(model, key?) and Eat.stewWater(model,
 --                                key?) with the held water bottle; Eat.jobDone(info) for FoodBus.JobDone;
@@ -79,6 +79,7 @@ local EatNames = require("./EatNames")
 local FoodNotice = require("./FoodNotice")
 local EatHand = require("./EatHand")
 local EatGrill = require("./EatGrill")
+local PairInHand = require("./PairInHand")
 local PourRules = require("./PourRules")
 local ToolActs = require("./ToolActs")
 local ToolStore = require("./ToolStore")
@@ -518,6 +519,15 @@ function Eat.connect(
 	local EatHeldModel = require("./EatHeldModel")
 	local world = EatWorld.new(modules)
 	EatHeldModel.install(world, modules)
+	-- a hand holding a pair (the seat CHOPSTICKS out, or a food on the chopsticks) hides the diner's laid pair
+	local inHand = PairInHand.new()
+	function world.pairIn(char: Diner, source: PairInHand.Source, on: boolean)
+		local held = inHand.set(char, source, on)
+		local player = if held ~= nil then Players:GetPlayerFromCharacter(char) else nil
+		if player ~= nil and held ~= nil then
+			Setting.pairHeld(player, held)
+		end
+	end
 	local EatDrinkWorld = require("./EatDrinkWorld")
 	EatDrinkWorld.install(
 		world,
@@ -531,6 +541,8 @@ function Eat.connect(
 		Hand = modules.Hand,
 		HandRules = require(shared:WaitForChild(MODULE.HandRules)) :: HandRulesT,
 		Spots = require(shared:WaitForChild(MODULE.Spots)) :: SpotsT,
+		ToolNames = require(shared:WaitForChild(MODULE.ToolNames)) :: ToolNamesT,
+		ToolRules = require(shared:WaitForChild(MODULE.ToolRules)) :: ToolRulesT,
 	}
 	local EatHandWorld = require("./EatHandWorld")
 	EatHandWorld.install(world, {
@@ -542,6 +554,8 @@ function Eat.connect(
 		TableItems = TableItems,
 		Hand = handModules.Hand,
 		Spots = handModules.Spots,
+		ToolNames = handModules.ToolNames,
+		ToolRules = handModules.ToolRules,
 		FoodModels = FoodModels,
 	})
 	local KIND, RECIPE = EatNames.KIND, EatNames.RECIPE
@@ -552,7 +566,6 @@ function Eat.connect(
 		cfg = {
 			lift = {
 				Piece = V.Piece,
-				SpoonItems = Kit.Food.Hand.SpoonItems,
 				Kind = KIND,
 				Recipe = RECIPE,
 			},
@@ -569,7 +582,7 @@ function Eat.connect(
 	local ToolServer = require("./ToolServer")
 	local toolModules = {
 		ToolRules = require(shared:WaitForChild(MODULE.ToolRules)) :: ToolRulesT,
-		ToolNames = require(shared:WaitForChild(MODULE.ToolNames)) :: ToolNamesT,
+		ToolNames = handModules.ToolNames,
 		Scope = require(shared:WaitForChild(MODULE.Scope)) :: ScopeT,
 	}
 	local toolPrep = if typeof(remotes) == "Instance"
