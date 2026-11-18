@@ -792,9 +792,10 @@ def finish_rgb(ctx, finish):
     return ctx.specs["finishes"][finish]["rgb"]
 
 
-def dressed(ctx, finish, name, rough=None, **opts):
+def dressed(ctx, finish, name, rough=None, value=1.0, sat=1.0, **opts):
     """A copy of a finish's material, named `name`, with dress() wired in at the finish's own roughness (or `rough`)
-    and metalness. opts: dress()'s options; a colour given as (value, saturation) is that tone of the finish."""
+    and metalness. opts: dress()'s options; a colour given as (value, saturation) is that tone of the finish. value and
+    sat shift the whole finish (its base and every such tone) in value and saturation, its hue kept."""
     f_rough, metal = surface(ctx, finish)
     mat = ctx.material(finish).copy()
     mat.name = name
@@ -804,8 +805,8 @@ def dressed(ctx, finish, name, rough=None, **opts):
         if isinstance(o, dict):
             for k in ("colour", "cloud"):
                 if isinstance(o.get(k), tuple) and len(o[k]) == 2:
-                    o[k] = tone(rgb, *o[k])
-    dress(mat, tone(rgb), f_rough if rough is None else rough, metal, **opts)
+                    o[k] = tone(rgb, o[k][0] * value, o[k][1] * sat)
+    dress(mat, tone(rgb, value, sat), f_rough if rough is None else rough, metal, **opts)
     return mat
 
 

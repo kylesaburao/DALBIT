@@ -15,6 +15,8 @@ TEX_SIZE = T.TEX_SIZE
 ACCENTS = (T.Accent("Band"),)
 ACCENTS_PART = "Bands"
 CORNER, CORNER_SEGMENTS = 0.42, 4  # carved stone: generously rounded
+# the jade deepened from the finish's pale celadon to a full green (lower value, fuller saturation; its own hue)
+JADE_TONE = dict(value=0.45, sat=2.0)
 
 DETAILS = (
     ("grips: bands and veins", (-0.3, 0.015, 0.0), 0.34, 25, 50),
@@ -27,7 +29,7 @@ def build(ctx):
     sticks_name, accents_name = T.mesh_names(FINISH, ACCENTS_PART)
     stick_f = T.stick_finish(ctx)
     band_f = T.accent_finish(ctx, ACCENTS)
-    jade = F.dressed(ctx, stick_f, sticks_name, **T.on_grip(ctx, SOURCE.JADE))
+    jade = F.dressed(ctx, stick_f, sticks_name, **JADE_TONE, **T.on_grip(ctx, SOURCE.JADE))
     gold = F.dressed(ctx, band_f, accents_name, **SOURCE.GOLD)
     sticks = T.sticks(ctx, sticks_name, jade, CORNER, CORNER_SEGMENTS)
     bands = T.accents(ctx, accents_name, gold, CORNER, CORNER_SEGMENTS, ACCENTS)

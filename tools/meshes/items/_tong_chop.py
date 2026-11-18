@@ -20,11 +20,13 @@ from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
 TEX_SIZE = 1024  # the user: chopsticks' fine normal detail (stipple, knurl, hammer marks) needs the larger atlas
 STICK_PIECE = "Grip"  # the dumped piece whose finish the sticks wear and whose span the fingers hold
 STATION = 0.012  # item units between a stick's sections
-SHOULDER = 0.012  # item units: a long accent's rounded shoulder at each end (a band's is _chop_kit's share)
+SHOULDER = 0.012  # item units: a long accent's rounded shoulder at each end (a band's: BAND_SHOULDER)
 SHOULDER_ROWS = 4  # rows over a long accent's shoulder, which sets its row spacing
+BAND_SHOULDER = 0.15  # a band's rounded shoulder at each end, a share of its length: it stands full over most of it,
+#                       so a narrow band still reads as a ring at table distance
 
 # one kind of accent piece: the dumped piece's name; long: a sleeve, pad or cap (short rounded shoulders, rows spaced
-# by them) rather than a band (_chop_kit's shoulder share and rows); crown_of(length) -> crown(t), for ribs or a bead
+# by them) rather than a band (BAND_SHOULDER, _chop_kit's rows); crown_of(length) -> crown(t), for ribs or a bead
 Accent = namedtuple("Accent", "piece long crown_of", defaults=(False, None))
 
 
@@ -50,6 +52,15 @@ def on_grip(ctx, opts):
     if "grip" not in opts:
         return dict(opts)
     return dict(opts, grip=dict(opts["grip"], x=grip_span(ctx)))
+
+
+def tuned(opts, **changes):
+    """A tongs finish's dress() options with some of its settings changed: each change a dict merged into that option
+    (tuned(STEEL, streak={"amount": 0.12})), or a whole value."""
+    out = dict(opts)
+    for k, v in changes.items():
+        out[k] = dict(out.get(k) or {}, **v) if isinstance(v, dict) else v
+    return out
 
 
 def stick_finish(ctx):
@@ -107,6 +118,8 @@ def accents(ctx, name, mat, corner, segments, kinds):
             if a.long:
                 opts["steps"] = math.ceil(sx * SHOULDER_ROWS / SHOULDER)
                 opts["shoulder"] = SHOULDER / sx
+            else:
+                opts["shoulder"] = BAND_SHOULDER
             o = K.collar(ctx, a.piece, p, knots, corner, segments, **opts)
             o.data.materials.append(mat)
             parts.append(o)

@@ -15,6 +15,10 @@ TEX_SIZE = T.TEX_SIZE
 ACCENTS = (T.Accent("Band"), T.Accent("Cap", long=True))
 ACCENTS_PART = "Fittings"
 CORNER, CORNER_SEGMENTS = 0.25, 4  # metal sticks: gently rounded edges
+# the fittings: the brass warmed and darkened toward the copper (fuller saturation, lower value; the finish's own hue)
+# with a stronger mottle, so the cap and band read as deliberate dark brass on the copper, not putty
+FITTINGS_TONE = dict(value=0.8, sat=1.6)
+FITTINGS = T.tuned(SOURCE.BRASS, mottle={"amount": 0.1})
 
 DETAILS = (
     ("grips: band, cap and facets", (-0.36, 0.017, 0.0), 0.34, 25, 50),
@@ -28,7 +32,7 @@ def build(ctx):
     stick_f = T.stick_finish(ctx)
     band_f = T.accent_finish(ctx, ACCENTS)
     copper = F.dressed(ctx, stick_f, sticks_name, **T.on_grip(ctx, SOURCE.ARMS))
-    brass = F.dressed(ctx, band_f, accents_name, **SOURCE.BRASS)
+    brass = F.dressed(ctx, band_f, accents_name, **FITTINGS_TONE, **FITTINGS)
     sticks = T.sticks(ctx, sticks_name, copper, CORNER, CORNER_SEGMENTS)
     fittings = T.accents(ctx, accents_name, brass, CORNER, CORNER_SEGMENTS, ACCENTS)
     return [T.tag(ctx, sticks, stick_f, maps=(MAP_COLOR, MAP_ROUGHNESS, MAP_NORMAL)),
