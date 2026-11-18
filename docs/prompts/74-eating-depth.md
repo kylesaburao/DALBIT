@@ -167,3 +167,5 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
 30. **Hints removed:** the user, on seeing the CLICK TO EAT pill in Play: "Remove the \"Click to eat\" UI element. I never
     asked for that", then "Remove all hints (Recommended)". Item 14 is withdrawn: no CLICK TO EAT / TAP TO EAT / PRESS R2
     TO EAT, BUILD A WRAP or BLOW TO COOL hint, and no SHOW HINTS AGAIN setting; the saved hint flags go with them.
+31. **No eat cue:** asked how a player knows to eat what they hold once the hints are gone (eating stays a click off
+    the table's spots), the user chose "Leave it as is": no cursor change, button or other cue.
