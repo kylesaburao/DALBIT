@@ -331,3 +331,21 @@ fn the_bays_page_alone_tests_its_programs() {
         Selection::Programs { .. }
     ));
 }
+
+#[test]
+fn the_shared_build_files_test_everything_and_a_readme_alone_nothing() {
+    for file in [
+        "Cargo.toml",
+        "Cargo.lock",
+        "rust-toolchain.toml",
+        ".cargo/config.toml",
+        ".cargo/config",
+        "clippy.toml",
+        "rustfmt.toml",
+        "check.sh",
+    ] {
+        assert!(EVERYTHING_FILES.contains(&file), "{file}");
+        assert!(matches!(pick(&[file]), Selection::Everything { .. }), "{file}");
+    }
+    assert_eq!(pick(&["README.md"]), Selection::Nothing);
+}

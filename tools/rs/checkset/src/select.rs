@@ -19,12 +19,15 @@ use crate::additive::{self, LOCK_FILE, MANIFEST_FILE, Versions};
 use crate::data::{self, Readers};
 use crate::metadata::Workspace;
 
-/// The workspace-wide files, relative to the workspace root: a change to any of them tests everything, except a change
-/// to the first two that only adds crates.
-pub const EVERYTHING_FILES: [&str; 6] = [
+/// The workspace-wide files, relative to the workspace root, the one home of the list: a change to any of them tests
+/// everything, except a change to the first two that only adds crates. The shared build files are the manifest and
+/// lock, the toolchain, cargo's config, rustfmt's and clippy's, and `check.sh`.
+pub const EVERYTHING_FILES: [&str; 8] = [
     MANIFEST_FILE,
     LOCK_FILE,
     "rust-toolchain.toml",
+    ".cargo/config.toml",
+    ".cargo/config",
     "rustfmt.toml",
     "clippy.toml",
     "check.sh",

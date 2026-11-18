@@ -133,7 +133,7 @@ pub fn apply_hold(
         wider,
         ..result.clone()
     };
-    let needs_full = !result.full.is_empty() || !result.unread.is_empty();
+    let needs_full = !result.full.is_empty();
     let mut lines: Vec<String> = out.into_iter().map(|(_, line)| line).collect();
     lines.push(hold.line());
     lines.push(hold::verdict(hold, needs_full, blockers));

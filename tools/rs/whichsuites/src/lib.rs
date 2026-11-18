@@ -65,8 +65,8 @@
 //! every reader of a block its lines reach. A `kit:` line says which part of the rule applied: the sections and that
 //! they aren't build-read, the deletion, the build-read section and what reads it, or why every Kit reader stays.
 //!
-//! Shared test infrastructure (FULL_SUITE_FILES) means the full suite, and so does a changed code or data file no suite
-//! is found to read, since that can't be attributed. Other docs and assets say nothing. A changed file counts as read
+//! Only the shared runners (FULL_SUITE_FILES: luau_bundle.py and kit_source.py, which no suite names as a read) mean
+//! the full suite; a changed file no suite is found to read, code or data or a doc, selects nothing. A changed file counts as read
 //! when any suite reads it at any tier, whatever tier that suite is listed at: a test fixture its suite requires is
 //! read when the suite's own test file changed too.
 //!
