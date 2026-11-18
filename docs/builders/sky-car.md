@@ -2,32 +2,47 @@
 
 Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's test place; the director moves it.
 
-## Live state (2026-11-17, session dir5)
-- Landed on main 6b4409d5e (sky-car-70-batch, one land.sh): item 73 caveats 1 and 3, brief 75 (walk out of a seat:
-  Kit.SkyCar.Bodies groups, SkyCarBodies the one owner, SkyCarLeavers, studio/player/BodyGroups.server.luau), brief 80
-  (HEIGHT over the street, clearance line on its own line, house metre scale, missHeight), and the Kit batch C0d, values2,
-  ArchitectureSpec split, C10 (Build/init split into 14 strict modules), C6c (GroundParts; District and Shophouse
-  siblings), Shops strict, ShophouseShells typing. Suites 246/0, gate ALL PASS (baseline 925f112b7).
-- Play for it (TestPlace2, d509e6437, playtest sonnet): caveats, 75 and 80 PASS; capture review 4/4 PASS. TestPlace2 had to
-  have the Seoul Towers section grafted first (its saved DalbitSeoul predated the bays). TestPlace2 is closed.
-- The Build modules changed by C0d/C10/arch (mock_snapshot proved identical) wait for an empty-diff MOONLIGHT rebuild,
-  which needs the director's release.
-- In flight:
-  - sky-car-70-shopsplit (worktree k-bbq-roblox-sky-car-shopsplit): Shops split into 13 strict siblings, SHOPS_MODULES
-    extended; boutique.sh identical, mock 0 diff, check.sh PASS. Blocked: the frozen studio/context/tests/boutique.py
-    suite fails on it; its retirement (boutique.py, its suite entry, the parity test
-    the_bundle_is_the_pythons_byte_for_byte) was sent to the director for d2's rust owner. Rebase on that sha and land.
-  - sky-car-70-profile 22a807147: ProfileApi.grantPlay(player, id, points, word, quiet: boolean?) for food's brief 74
-    PERFECT bites (no toast). It lands after food's brief 74 Play checks it (item sent to food's implementer). The full
-    Profile.server split is the next pass (the director, dir5).
-- Next pass (fix list): a player-car summon can land overlapping a docked fleet car (probe.open ignores the cars'
-  folder); the phone's UP/DOWN/BOOST touch column renders blank under a viewport override with keyboard input; the
-  Profile.server split; MixPanelInput and Sky.server splits; C7 when the Production Kit guard lands (d2's rust).
-- Kit map blockers as before: C3/C4 on circulation_build_test's port; C7/C1 on KIT_MODULES and the Production guard;
-  C6b and the Context split on quality's q70-dupes (gust's brief 81 rebases on the Context split); S4b, C8, C9 last.
-- npc-clock has the SkyCarBodies.join spec for NPC bodies (resent this session, after the landing).
-- Worktrees live beside the repo: k-bbq-roblox-sky-car-<name> (height, train, c10, c6c, shops, arch, values2, tp2test,
-  batch, profile, shopsplit, area); the ones landed may be removed once checked clean.
+## Pause record (2026-11-18, closeout, session dir5)
+- Landed on main this session: 6b4409d5e (item 73 caveats 1+3, brief 75, brief 80, Kit batch C0d/values2/arch/C10/C6c/
+  Shops strict), 830139da1 (Context split C6b: ContextOwnTower, ContextJunction and 16 more siblings), 0f29d31e4 (Shops
+  split, 13 siblings in SHOPS_MODULES). Plays passed in TestPlace2 for each runtime change. Nothing runs; no helpers.
+- C7 (Kit sections into siblings), branch `sky-car-70-kit` 7a25af806 (worktree k-bbq-roblox-sky-car-kit), pushed.
+  - 24 sections moved, Palette layout: values in studio/services/ReplicatedStorage/DalbitShared/Kit<X>.luau, forwarders
+    studio/build/Kit<X>.luau over KitForward, PlaceNames entries, SHARED_COPIES in sky_car_assembly.luau. 13 factories
+    (`return function() ... end`, `Kit.X = makeX()`) and 11 builders (`return function(Kit: Kit, ...)`, typed; called as
+    `local applyX = require(...)` then `applyX(...)`). Stayed in Kit.luau: ClubLife, Light, Finish, Palette, ShowVenues,
+    Detail, SeoulTowerKit, Updraft and the sections frozen Python reads as text.
+  - Play PASSED on TestPlace2 at e2bb8dbe5 (Kit loads on server and client, MOON and menu panels, a party seated and
+    served, a sky car summoned). e2bb8dbe5 fixed a Play-found bug: both Kit copies shared one cached sibling table, which
+    Kit froze (test studio/build/tests/kit_fresh.luau evaluates Kit twice over one require cache).
+  - 7a25af806 is rebased onto 5f0ed182b only (main's brief 74/76 Food, Npc and Settings edits carried into KitFood,
+    KitNpc, KitSettings; values dump identical; kit_fresh passes). The runtime is unchanged since the Play.
+- Resume C7:
+  1. In k-bbq-roblox-sky-car-kit: `git fetch origin`, rebase (or merge) onto origin/main (S1 is on main at d2b37f142:
+     studio/gates/kit_modules.txt is the one Kit file list). Main's commits after 5f0ed182b touch tools/rs only: take main's
+     side there. Carry any newer main Kit edit to a moved section into its sibling.
+  2. Append these 24 lines to studio/gates/kit_modules.txt after the KitPalette line (DalbitShared value paths, the order
+     Kit.luau requires them), commit:
+     KitClientGate, KitPlayer, KitVenues, KitEmotes, KitDjScreens, KitPhotoMode, KitSettings, KitProfile, KitStore, KitNpc,
+     KitStreets, KitCityScreen, KitGrills, KitVipBooths, KitSwingDoors, KitStadiumDoors, KitLoading, KitEvents,
+     KitMoonPanel, KitFood, KitCeleb, KitParty, KitHallGear, KitHallLights (each
+     `studio/services/ReplicatedStorage/DalbitShared/<Name>.luau`).
+  3. Re-run the values dump (helper script in the old scratchpad may be gone: compare every evaluated Kit path against
+     origin/main), kit_fresh and the Rojo folder check; then `python3 studio/gates/mock_snapshot.py --ref origin/main` (5
+     same, 0 diff), the which_suites list via run_suites, and `code_quality --check-new`. Send the director the clean tip:
+     builder pushes to main are denied; the director pushes with the user's approval. Then the empty-diff MOONLIGHT
+     rebuild needs the user's release. If the runtime changed in the rebase, rerun the short Play.
+  4. food-tools bumps Kit.Profile.Version 1 -> 2: whichever lands second carries it across (in C7 it lives in KitProfile).
+- Test budget, branch `sky-car-budget` 6c87de369 (worktree k-bbq-roblox-sky-car-budget), pushed, not landed: boutique.sh
+  14.4 s -> 1.15 s (build_mock_test.luau's opt-in EXTRA.build = false, set by tools/rs/luaubundle/src/mock.rs; check.sh
+  PASS). skycar_city 3.96 s and sky_car.luau 4.34 s are under 5 s alone: unchanged. game_skycar_park_walk.rs about 4.9 s
+  CPU (6.2-7.1 s wall under load): re-measure on a quiet machine. Resume: rebase, send the director the tip to push.
+- sky-car-70-profile 22a807147 (ProfileApi.grantPlay's 5th arg `quiet`): lands after food's brief 74 Play checks it.
+- Next pass (parked): a summoned player car can land overlapping a docked fleet car (probe.open ignores the cars'
+  folder); the phone touch column renders blank under a viewport override; the Profile.server split; MixPanelInput and
+  Sky.server splits; check no sky car piece moves part by part (rules.md "A moving object moves as one unit").
+- Worktrees beside the repo: k-bbq-roblox-sky-car-<name>; landed ones (height, train, c10, c6c, shops, arch, values2,
+  tp2test, batch, shopsplit, context, area) may be removed once checked clean.
 
 ## Open items
 - Item 72 is done (accepted, brief 69 item 76). A player's car keeps its plate lit when parked.
