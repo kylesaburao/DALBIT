@@ -665,6 +665,7 @@ def build(ctx, look):
             parts = egg_stage(ctx, d, inner, n, k, mats, lk)
         obj = geometry.join(ctx.mesh_name(stage), parts) if len(parts) > 1 else parts[0]
         obj.name = obj.data.name = ctx.mesh_name(stage)
+        fresh_uv(obj)
         shade(obj)
         out.append(ctx.tag(obj, ROLE_SOLID, stages=[stage], maps=[MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]))
     return out

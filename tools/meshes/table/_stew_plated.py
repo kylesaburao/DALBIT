@@ -8,6 +8,7 @@ solids served onto the plate in a shallow pool of its broth (the egg as soft spo
   set on the cube's bottom so the pile rests as the parts pile does (and empties top first, as setLevel hides it), the
   broth pool under the pile while the dump shows its Juice, the Smear while it shows that, and at p0 that smear dried
   with a scrap left in it (item 11).
+- Its UVs are laid fresh by the pipeline (_stew.fresh_uv), as the pot's stages are.
 - The colours and solids are the stew's own look (the stew_* module's LOOK), so the plate matches the pot.
 """
 import math
@@ -149,6 +150,7 @@ def build(ctx, look):
             continue
         obj = geometry.join(ctx.mesh_name(stage), parts) if len(parts) > 1 else parts[0]
         obj.name = obj.data.name = ctx.mesh_name(stage)
+        _stew.fresh_uv(obj)
         shade(obj)
         out.append(ctx.tag(obj, ROLE_SOLID, stages=[stage], maps=[MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]))
     return out
