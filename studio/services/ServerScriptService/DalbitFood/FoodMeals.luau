@@ -71,7 +71,8 @@
 --       grant id's tail "<mealId>:<n>" (n the piece's number in the meal), or nil, with a warning once until the next meal
 --       when they have no meal, and quietly at Kit.Profile.Perfect.Cap
 -- A meal's bite that takes its count to Kit.Food.Eat.Full.Bites (MealMoon.fullness) sets the player's attribute
--- EatDepthNames.ATTR.MealFullAt to the server clock; a new meal clears it.
+-- EatDepthNames.ATTR.MealFullAt to the server clock; a meal begun afresh clears it (a tab promoted to the meal keeps its
+-- bites, so its mark).
 -- The Spill event is made fresh here, beside MealComplete. Each meal's MOON record (MealMoon) is kept beside the meal
 -- and dropped with it.
 -- noteChef also fires world.perfectEvent (ServerStorage.DalbitFood.PerfectPiece, player) once per grilled piece of a

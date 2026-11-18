@@ -4,6 +4,7 @@
 -- and hears Eat's bites. FoodTablets builds it and hands it the Eat API once Eat connects (FoodHooks.eatConnected).
 --
 --   EatMomentsWorld.new(m, world) -> EatMomentsWorld   m: { Kit }; world: FoodWorld's (its remotes folder)
+--   stop()                      lets go of the connections made here (they otherwise last as long as the server script)
 --   eatConnected(eat, meals)    Eat has connected: every bite with an ActInfo (eat.onAct's 4th argument) gets its moment;
 --       meals is FoodMeals' (notePerfect). Each player's book is sent when their profile loads and with each character
 --       they spawn (the WrapsTab's client may start after the load)
@@ -20,8 +21,10 @@ local EatDepthNames = require("../../ReplicatedStorage/DalbitFood/EatDepthNames"
 local EatMoments = require("./EatMoments")
 local EatNames = require("./EatNames")
 local FoodProfile = require("./FoodProfile")
+local FoodNames = require("./FoodNames")
 local FoodWraps = require("./FoodWraps")
 
+type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
 type SayOnceT = typeof(require(game.ReplicatedStorage.DalbitShared.SayOnce))
 
 -- Instances, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports only real problems
@@ -29,6 +32,7 @@ type Inst = any
 
 export type EatMomentsWorld = {
 	eatConnected: (eat: Inst, meals: Inst) -> (),
+	stop: () -> (),
 }
 
 local EatMomentsWorldModule = {}
@@ -60,6 +64,10 @@ function EatMomentsWorldModule.new(m: any, world: Inst): EatMomentsWorld
 		made.Parent = world.remotes
 		return made
 	end
+	-- the connections made here last as long as the server script (Eat's listener has no disconnect, and a new Building
+	-- changes nothing they hear); stop() lets go of them
+	local Scope = require(m.shared:WaitForChild(FoodNames.MODULE.Scope)) :: ScopeT
+	local scope = Scope.new()
 	local biteMoment, wrapBook = remote(EatDepthNames.REMOTE.BiteMoment), remote(EatDepthNames.REMOTE.WrapBook)
 
 	-- ProfileApi, looked for until it is there; its loaded signal sends a player their book
@@ -70,12 +78,12 @@ function EatMomentsWorldModule.new(m: any, world: Inst): EatMomentsWorld
 			api = FoodProfile.find(sayOnce)
 			local found = api
 			if found ~= nil then
-				found.loaded:Connect(function(player: Inst)
+				scope:add(found.loaded:Connect(function(player: Inst)
 					local book = wraps
 					if book ~= nil then
 						book.send(player)
 					end
-				end)
+				end))
 			end
 		end
 		return api
@@ -161,18 +169,23 @@ function EatMomentsWorldModule.new(m: any, world: Inst): EatMomentsWorld
 		})
 		eat.onAct(moments.onAct)
 		local function watch(player: Inst)
-			player.CharacterAdded:Connect(function()
+			scope:add(player.CharacterAdded:Connect(function()
 				book.send(player)
-			end)
+			end))
 		end
 		for _, player in Players:GetPlayers() do
 			watch(player)
 			book.send(player)
 		end
-		Players.PlayerAdded:Connect(watch)
+		scope:add(Players.PlayerAdded:Connect(watch))
 	end
 
-	return { eatConnected = eatConnected }
+	return {
+		eatConnected = eatConnected,
+		stop = function()
+			scope:clean()
+		end,
+	}
 end
 
 return table.freeze(EatMomentsWorldModule)

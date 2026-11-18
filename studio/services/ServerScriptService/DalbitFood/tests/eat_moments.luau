@@ -52,9 +52,10 @@ local CHAR = { name = "char" }
 -- the moments over stand-ins: notePerfect hands out the suffixes in order (nil entries: the cap), the wrap is new when
 -- wrapNew.value says so
 local function harness(suffixes: { string? }): Harness
-	local h = { grants = {}, fired = {}, noted = {}, suffixes = suffixes, wrapNew = { value = false } } :: any
+	local grants: { { any } }, fired: { { any } }, noted: { number } = {}, {}, {}
+	local wrapNew = { value = false }
 	local nextSuffix = 0
-	h.moments = EatMoments.new({
+	local moments = EatMoments.new({
 		react = {
 			ByKind = React.ByKind,
 			Order = React.Order,
@@ -68,21 +69,21 @@ local function harness(suffixes: { string? }): Harness
 		end,
 		notePerfect = function(_player: any): string?
 			nextSuffix += 1
-			table.insert(h.noted, nextSuffix)
-			return h.suffixes[nextSuffix]
+			table.insert(noted, nextSuffix)
+			return suffixes[nextSuffix]
 		end,
 		grant = function(player: any, id: string, points: number): boolean
-			table.insert(h.grants, { player, id, points })
+			table.insert(grants, { player, id, points })
 			return true
 		end,
 		newWrap = function(_player: any, _info: any): boolean
-			return h.wrapNew.value
+			return wrapNew.value
 		end,
 		fire = function(char: any, moment: any)
-			table.insert(h.fired, { char, moment })
+			table.insert(fired, { char, moment })
 		end,
 	})
-	return h
+	return { moments = moments, grants = grants, fired = fired, noted = noted, suffixes = suffixes, wrapNew = wrapNew }
 end
 
 -- an ActInfo from its fields (the kinds and grades are the real names, not the declared string)

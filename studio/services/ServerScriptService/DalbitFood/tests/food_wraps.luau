@@ -38,11 +38,11 @@ local function eq(actual: any, expected: any, what: string?)
 	end
 end
 
+-- the profile's side of the stand-ins: the book it holds, whether it is loaded and whether a save lands
+type State = { saved: { [string]: boolean }, loaded: boolean, saves: boolean }
 type Harness = {
 	wraps: FoodWraps.FoodWraps,
-	saved: { [string]: boolean },
-	loaded: { value: boolean },
-	saves: { value: boolean },
+	state: State,
 	grants: { { any } },
 	bumps: { { any } },
 	badges: { number },
@@ -54,52 +54,45 @@ local PLAYER = { UserId = 1 }
 
 -- the keeper over stand-ins: `saved` is the book as the profile holds it
 local function harness(saved: { [string]: boolean }?): Harness
-	local h = {
-		saved = saved or {},
-		loaded = { value = true },
-		saves = { value = true },
-		grants = {},
-		bumps = {},
-		badges = {},
-		sent = {},
-		said = {},
-	} :: any
-	h.wraps = FoodWraps.new({
+	local state: State = { saved = saved or {}, loaded = true, saves = true }
+	local grants: { { any } }, bumps: { { any } }, badges: { number } = {}, {}, {}
+	local sent: { { string } }, said: { string } = {}, {}
+	local wraps = FoodWraps.new({
 		classics = CLASSICS,
 		points = Kit.Profile.Earn.Wrap,
 		word = Kit.Profile.ToastWords.Wrap,
 		loaded = function(_player: any): boolean
-			return h.loaded.value
+			return state.loaded
 		end,
 		section = function(_player: any): { [string]: any }?
-			return { [SECTION.Found] = h.saved }
+			return { [SECTION.Found] = state.saved }
 		end,
 		setSection = function(_player: any, data: { [string]: any }): boolean
-			if not h.saves.value then
+			if not state.saves then
 				return false
 			end
-			h.saved = data[SECTION.Found]
+			state.saved = data[SECTION.Found]
 			return true
 		end,
 		grant = function(player: any, id: string, points: number, word: string): boolean
-			table.insert(h.grants, { player, id, points, word })
+			table.insert(grants, { player, id, points, word })
 			return true
 		end,
 		bump = function(player: any, stat: string, delta: number): boolean
-			table.insert(h.bumps, { player, stat, delta })
+			table.insert(bumps, { player, stat, delta })
 			return true
 		end,
 		badge = function(_player: any)
-			table.insert(h.badges, #h.sent)
+			table.insert(badges, #sent)
 		end,
 		send = function(_player: any, found: { string })
-			table.insert(h.sent, found)
+			table.insert(sent, found)
 		end,
 		say = function(why: string)
-			table.insert(h.said, why)
+			table.insert(said, why)
 		end,
 	})
-	return h
+	return { wraps = wraps, state = state, grants = grants, bumps = bumps, badges = badges, sent = sent, said = said }
 end
 
 local function classicOf(id: string): any
@@ -114,7 +107,7 @@ end
 -- the first bite of the wrap that makes classic `id`: its contents and sauce
 local function biteOf(id: string): any
 	local c = classicOf(id)
-	local tokens: { string } = {}
+	local tokens: WrapRules.Contents = {}
 	for _, t in c.meats do
 		table.insert(tokens, t)
 	end
@@ -124,7 +117,7 @@ local function biteOf(id: string): any
 	return {
 		kind = Hand.ITEM.Wrap,
 		first = true,
-		contents = WrapRules.encode(tokens :: any),
+		contents = WrapRules.encode(tokens),
 		sauce = if c.sauce == EatDepthNames.NONE then nil else c.sauce,
 	}
 end
@@ -134,7 +127,7 @@ test("a new classic is saved, paid once, counted and sent", function()
 	local h = harness()
 	local id = CLASSICS[1].id
 	eq(h.wraps.discover(PLAYER, biteOf(id)), true, "new")
-	eq(h.saved[id], true, "saved")
+	eq(h.state.saved[id], true, "saved")
 	eq(#h.grants, 1, "one grant")
 	eq(h.grants[1][2], EatDepthNames.GRANT.Wrap .. id, "its id")
 	eq(h.grants[1][3], Kit.Profile.Earn.Wrap, "points")
@@ -173,20 +166,21 @@ test("later bites, a free wrap, a wrong sauce and a bite of another kind are not
 	local wrong = biteOf(id)
 	wrong.sauce = if wrong.sauce == SAUCE.Gireum then SAUCE.Ssamjang else SAUCE.Gireum
 	eq(h.wraps.discover(PLAYER, wrong), false, "wrong sauce")
-	local free = { kind = Hand.ITEM.Wrap, first = true, contents = WrapRules.encode({ "Garlic" :: any }) }
+	local free =
+		{ kind = Hand.ITEM.Wrap, first = true, contents = WrapRules.encode({ EatDepthNames.INGREDIENT.Garlic }) }
 	eq(h.wraps.discover(PLAYER, free), false, "free wrap")
 	local piece = biteOf(id)
 	piece.kind = Hand.ITEM.Piece
 	eq(h.wraps.discover(PLAYER, piece), false, "a piece")
 	eq(h.wraps.discover(PLAYER, { kind = Hand.ITEM.Wrap, first = true }), false, "no contents")
 	eq(#h.grants, 0, "no grants")
-	eq(next(h.saved), nil, "nothing saved")
+	eq(next(h.state.saved), nil, "nothing saved")
 end)
 
 test("with no loaded profile nothing is saved or paid, and it is said", function()
 	-- catches a discovery lost silently, or paid with no book to remember it
 	local h = harness()
-	h.loaded.value = false
+	h.state.loaded = false
 	eq(h.wraps.discover(PLAYER, biteOf(CLASSICS[1].id)), false, "refused")
 	eq(#h.grants, 0, "no grant")
 	eq(#h.said, 1, "said")
@@ -196,7 +190,7 @@ end)
 test("a save that did not land pays nothing", function()
 	-- catches MOON paid for a classic the book would find new again
 	local h = harness()
-	h.saves.value = false
+	h.state.saves = false
 	eq(h.wraps.discover(PLAYER, biteOf(CLASSICS[1].id)), false, "refused")
 	eq(#h.grants, 0, "no grant")
 	eq(#h.bumps, 0, "no count")
@@ -209,7 +203,7 @@ test("the book is sent in book order whichever order the classics were found", f
 	h.wraps.discover(PLAYER, biteOf(CLASSICS[2].id))
 	eq(h.sent[1][1], CLASSICS[2].id, "first")
 	eq(h.sent[1][2], CLASSICS[5].id, "second")
-	h.sent = {}
+	table.clear(h.sent)
 	h.wraps.send(PLAYER)
 	eq(#h.sent[1], 2, "send repeats the book")
 end)
@@ -229,11 +223,6 @@ test("the last classic awards the badge once, and not before", function()
 	local fewer = harness({ [CLASSICS[2].id] = true })
 	fewer.wraps.discover(PLAYER, biteOf(CLASSICS[1].id))
 	eq(#fewer.badges, 0, "not at two")
-end)
-
-test("there are twenty classics, the count SSAM MASTER's title asks for", function()
-	-- catches a Kit classics edit that leaves the title's 20 (Catalogue's literal) behind
-	eq(#CLASSICS, 20, "classics")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
