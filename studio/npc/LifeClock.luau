@@ -28,6 +28,7 @@ local LifeBodies = require("./LifeBodies")
 local LifeGeo = require("./LifeGeo")
 local LifeWalk = require("./LifeWalk")
 local LifeWalkers = require("./LifeWalkers")
+local LifeWalkerTick = require("./LifeWalkerTick")
 local LifeHost = require("./LifeHost")
 local LifePlaces = require("./LifePlaces")
 local Food = require("./LifeFood")
@@ -52,7 +53,7 @@ function LifeClock.unpost(r: any)
 	end
 	if r.walker ~= true then
 		r.walker = true
-		task.spawn(LifeWalkers.walkerLoop, r, LifeWalkers.animateOnly)
+		task.spawn(LifeWalkerTick.run, r, LifeWalkers.animateOnly, LifeWalkers.runWant)
 	end
 end
 
