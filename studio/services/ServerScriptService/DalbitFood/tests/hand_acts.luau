@@ -687,7 +687,7 @@ test(
 		eq(ok, false, "the second strip has nowhere to go")
 		eq(why, R.Spot, "the full spot's refusal: the client ticks")
 		eq(me.HeldKind, nil, "nothing in hand")
-		eq(me.Utensil, U.Chopsticks, "no swap to the tongs")
+		eq(me.Utensil, U.Chopsticks, "the chopsticks stay")
 		w.clock += 1
 		w.used = 1 -- a quarter left after the rest were eaten: still no room for a whole strip
 		eq(select(2, w.api.handPick(me, KEY, platter.Name)), R.Spot, "a partly full grill refuses too")
@@ -733,7 +733,7 @@ test("a pick and place on the grill moves the piece where it is set; a return la
 	w.spot("Grill", K.Grill, 0)
 	local p = w.piece(5)
 	eq(w.api.handPick(me, KEY, "Piece_5", "5"), true)
-	eq(me.HeldKind, I.Strip, "a raw piece rides the tongs")
+	eq(me.HeldKind, I.Strip, "a raw piece rides the chopsticks")
 	eq(me.HeldFrom, Hand.ref(KEY, "5"))
 	eq(w.api.handPlace(me, KEY, "Grill", 2), true)
 	eq(p.at ~= nil, true, "laid where it was set")
@@ -756,7 +756,7 @@ local function frozenLeft(w): number
 	return n
 end
 
-test("standing with a raw strip in the tongs: it goes back on the grill where it lay", function()
+test("standing with a raw strip on the chopsticks: it goes back on the grill where it lay", function()
 	local w = newWorld()
 	local me = diner("a")
 	local p = w.piece(5)
@@ -780,7 +780,7 @@ test("a return then a stand lands the strip once", function()
 	eq(frozenLeft(w), 0)
 end)
 
-test("dying or leaving with a raw strip in the tongs: it goes back on the grill", function()
+test("dying or leaving with a raw strip on the chopsticks: it goes back on the grill", function()
 	local w = newWorld()
 	local me = diner("a")
 	local p = w.piece(5)

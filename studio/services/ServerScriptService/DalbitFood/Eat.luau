@@ -38,7 +38,7 @@
 --                                copy's TableKey to that table); food goes back to the dish
 --   Eat.heldOf(model)            -> HeldKind?, HeldItem?
 --   Eat.onAct(fn)                fn(model, act, item, info?) after every act that stands (the meal's bites and sips);
---                                info is EatHold.ActInfo, set by the acts that have one (a bite's kind, grade, heat)
+--                                info is EatHold.ActInfo, set by the acts that have one (a bite's kind and grade)
 --   Eat.pourBegin(model, target) / Eat.pourEnd(model)   the held pour into a glass entry or a diner's held glass, with
 --                                spills (EatDrinks); Eat.swig(model); Eat.douse(model, key?) and Eat.stewWater(model,
 --                                key?) with the held water bottle; Eat.jobDone(info) for FoodBus.JobDone;

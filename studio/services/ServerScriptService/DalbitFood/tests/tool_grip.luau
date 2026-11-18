@@ -95,7 +95,6 @@ local KIT = {
 	Npc = { Anim = { [HOLD] = 0, TestHoldLeft = 0 } }, -- not uploaded: the arm hanging (tests set an id to pose it)
 	Finish = { Banchan = { { "Food", "banchan colour" } }, Stew = { "Food", "stew colour" } },
 	Food = {
-		Models = { SideDown = 1 },
 		Grill = { Strip = { Pieces = 4 } },
 		Table = { SideGrillClass = { GarlicDish = "Garlic" } },
 		Tools = {
@@ -181,10 +180,8 @@ local function newWorld(players: any?)
 				return {
 					Cut = piece.cut,
 					Class = piece.cls,
-					Down = piece.down,
-					DownAt = piece.downAt,
-					Secs1 = piece.secs[1],
-					Secs2 = piece.secs[2],
+					Since = piece.since,
+					Secs = piece.secs,
 					Frozen = piece.frozen,
 					Length = piece.len,
 					Slots = piece.slots,
@@ -626,7 +623,7 @@ test("a stew's spoonful is a Morsel of the pot's Food, a basket's leaf a Leaf, a
 	builtAs(RECIPE.Wrap)
 end)
 
-test("a platter's strip is a raw, unturned, frozen Piece of the platter's cut and class", function()
+test("a platter's strip is a raw, frozen Piece of the platter's cut and class", function()
 	local world = newWorld()
 	table.clear(builds)
 	local copy = world.toolModel(
@@ -641,8 +638,7 @@ test("a platter's strip is a raw, unturned, frozen Piece of the platter's cut an
 	eq(attrs.Class, "Thick", "the platter's class")
 	eq(attrs[A.MeatClass], "Beef", "its meat class")
 	eq(attrs.Frozen, true, "frozen")
-	eq(attrs.Down, KIT.Food.Models.SideDown, "unturned")
-	eq(attrs.Secs1 + attrs.Secs2, 0, "no seconds on either side: raw")
+	eq(attrs.Secs, 0, "no seconds: raw")
 	eq(attrs.Slots, KIT.Food.Grill.Strip.Pieces, "a strip's slots")
 	tipsPiece(copy)
 end)

@@ -13,7 +13,7 @@
 -- By its source: an entry standing as EatNames.KIND.Morsel (a morsel,
 -- side or wrap laid on a plate or minted for a Tool) or as a taken grill piece (Eat.Piece) is its own recipe on its own
 -- attributes; a platter's strip (KIND.Meat) is a Piece on the raw strip's Grill attributes (the platter's cut and class,
--- unturned, no seconds, Frozen); any other dish gives what its Hand.ITEM kind lays as (world.laidOf, EatHandWorld's: a
+-- no seconds, Frozen); any other dish gives what its Hand.ITEM kind lays as (world.laidOf, EatHandWorld's: a
 -- banchan or plate a Morsel, a grill side a Side by its Class, a stew's spoonful a Morsel, a leaf a Leaf), with the
 -- source's Seed. Where nothing builds (no kind given and no own model, or a recipe that builds nothing) a plain morsel
 -- coloured from its dish shows (morselLook), warned once.
@@ -62,7 +62,7 @@
 --       as offline, the right), at the hanging-arm offset (GripDown, GripOut) from the hand's fist (ToolGrip.offset:
 --       its grip attachment, else its centre).
 -- Values: Kit.Food.Eat (GripPart, GripPartR6, GripPartLeft, GripPartLeftR6, GripAttachment, GripAttachmentLeft,
--- GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel), Kit.Food.Models.SideDown,
+-- GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel),
 -- Kit.Food.Hand.Arm, Kit.Food.Hand.LeftHandedAttr, Kit.Food.Detail.Attr, Kit.Food.Tools (UtensilAttribute, GripAttribute, GripSizeAttribute, GripKindAttribute,
 -- ScaleAttribute, FullSizeAttribute, FullAtAttribute, HeldScale, Grip, HoldPose, Anims), Kit.Npc.Anim, FoodModels.ATTR
 -- (RelCF, FullH), Kit.Finish (Banchan, Stew), Kit.Food.Table.CutKind and Kit.Food.Grill.
@@ -384,16 +384,15 @@ function EatHeldModel.install(world: any, m: any)
 	end
 
 	-- the raw strip a platter holds, as the Grill's attributes read it: Grill.encode of an uncut (the whole strip's share),
-	-- unturned, raw (no seconds on either side), frozen strip of the platter's cut and class, the platter's meat class on it
+	-- raw (no seconds), frozen strip of the platter's cut and class, the platter's meat class on it
 	local function stripAttrs(platter: Entry): { [string]: any }
 		local cut = platter:GetAttribute(A.FoodItem)
 		local piece = {
 			id = 0,
 			cut = if type(cut) == "string" then cut else "",
 			cls = platter:GetAttribute(A.Class),
-			down = Kit.Food.Models.SideDown,
-			downAt = 0,
-			secs = { 0, 0 },
+			since = 0,
+			secs = 0,
 			frozen = true,
 			strip = 0,
 			cutIndex = 0,
