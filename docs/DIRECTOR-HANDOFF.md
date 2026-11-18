@@ -15,8 +15,6 @@ dir5 keeps npc-clock, sky-car, quality, food, all four Rojo serves, the auto-pul
 (d2 asks dir5 before any MOONLIGHT turn or Play). Cross-session dependencies go director to director.
 Place lending: TestPlace lent to food (a50192c6b) for the 71+73 recheck Play, then back to npc-clock; TestPlace2 at
 d509e6437 (sky-car 75/80 + npc-clock skycar-desk, one Play covering both, since TestPlace lacks the bay stands).
-Director to-do: point the skill's `msizes disk` line at `tools/rs/bin/msizes` once
-`rust-msizes-bin` lands.
 
 ## Close-up, session dir4 (2026-11-17; the user: "Begin closing up this session. We will resume all current work later.")
 
