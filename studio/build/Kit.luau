@@ -1428,6 +1428,9 @@ Kit.Sound.Sync = {
 	tag = "DalbitMusic",
 	tolerance = 0.5,   -- a seek is heard as a skip, so only past half a second
 	loadTimeout = 10,
+	-- a track that didn't load sits out of the draw this long (seconds), doubling per failure in a row up to retryMax
+	retryBase = 60,
+	retryMax = 900,
 }
 -- room for one track to fail to load and the next drawn to load in its place, both before the end
 Kit.Sound.Sync.lead = 2 * Kit.Sound.Sync.loadTimeout
@@ -17145,6 +17148,7 @@ Kit.Celeb = {
 	Who = { Star = 2, Vip = 1 },        -- a visit's kind, weighted: named stars most nights, a VIP now and then (51)
 	Overlap = 3,                        -- celebrity parties in the house at once at most (57), not counting one sent
 	                                    -- home or on its way out (its slot frees at once)
+	WaitLimit = 300,                    -- seconds a visit waits for a table before it gives up and is gone (runtime only)
 	-- where they sit (51): a named star at a lower HWA private room or a terrace grill (zones of Kit.Npc.Zones,
 	-- weighted), often going on to ECLIPSE's VIP booths; an anonymous VIP anywhere, as any party (Kit.Npc.Itineraries).
 	-- Neither takes a table the zone keeps free for players (Kit.Npc.FreeTablesFloor; 69)

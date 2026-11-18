@@ -261,6 +261,9 @@ the oldest idle worktrees' targets.
    unparented and offline tests. Land on main with `tools/land.sh`
    ("Landing on main" below): it runs the suites the diff touches and the
    code-quality gate; the full `run_suites` only under "Heavy runs" item 2.
+   Land Play-passed branches as one batch: squash them onto one branch from origin/main and run one land.sh, never
+   one land.sh per fix; each landing that finds main moved reruns its suites, so per-fix landings multiply that cost
+   (2026-11-17: eight queued land.sh runs held the landing lock for over an hour).
    A runtime change reaches MOONLIGHT through Rojo the moment it lands, so it lands only after its Play check in a
    test place has passed (a screen change also after the reviewer's capture check); offline tests alone don't
    qualify unless the brief says so (2026-11-16: food-71 was stopped mid-landing with no Play).

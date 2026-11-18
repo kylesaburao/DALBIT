@@ -23,7 +23,9 @@
 -- into it gets its group fader as into the output) and leaves the rest of the chain alone, so the fader stays before
 -- the muffle in whatever order the two see a Wire.
 -- It follows Workspace and SoundService as instances arrive (streamed carriers, the clients' own taxis, street cars and
--- NPC footsteps), and a Wire whose ends change. Nothing it makes or sets replicates. Its names: SettingsNames.
+-- NPC footsteps), and a Wire whose ends change, and drops what it holds for an instance as that instance leaves the game
+-- (InstanceGone; its tables are strong, since a weak one loses a server-built player's fader while the player is still
+-- there). Nothing it makes or sets replicates. Its names: SettingsNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Mixer. Mirror of
 -- studio/player/client/Mixer.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -33,6 +35,7 @@ local SoundService = game:GetService("SoundService")
 local folder = script.Parent
 local PlayerNames = require("./PlayerNames")
 local Names = require("./SettingsNames")
+local InstanceGone = require("./InstanceGone")
 local MixerGraph = require("./MixerGraph")
 local SettingsRules = require("./SettingsRules")
 local TipsyMuffle = require("./TipsyMuffle")
@@ -133,6 +136,7 @@ local graph = MixerGraph.new({
 	volume = function(f: AudioFader, v: number)
 		f.Volume = v
 	end,
+	onGone = InstanceGone.when,
 })
 
 -- waiting Wires are tried again once, after the arrivals of the moment
@@ -147,8 +151,8 @@ local function retrySoon()
 	end
 end
 
--- Wires whose ends are followed: each one's connections, which end with it (disconnected as it is destroyed)
-local watched = setmetatable({} :: { [Wire]: { RBXScriptConnection } }, { __mode = "k" })
+-- Wires whose ends are followed: each one's connections, which end with it (disconnected as it leaves the game)
+local watched: { [Wire]: { RBXScriptConnection } } = {}
 local function consider(w: Wire)
 	graph:consider(w)
 	muffle.wrap(w)
@@ -164,15 +168,12 @@ local function watch(w: Wire)
 		w:GetPropertyChangedSignal("TargetInstance"):Connect(changed),
 	}
 	watched[w] = connections
-	table.insert(
-		connections,
-		w.Destroying:Connect(function()
-			for _, connection in connections do
-				connection:Disconnect()
-			end
-			watched[w] = nil
-		end)
-	)
+	InstanceGone.when(w, function()
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		watched[w] = nil
+	end)
 end
 
 local function take(inst: Instance)

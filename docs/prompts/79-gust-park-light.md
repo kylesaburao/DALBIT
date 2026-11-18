@@ -66,3 +66,25 @@ Lighting is frozen; this is the user's own change to it inside the park.
   sunset) and leave the dusk sky light (OutdoorAmbient, EnvironmentDiffuseScale) or the 89 always-on Soffits. One more
   read-only Play, after npc-clock's E check Play: pin the cause with client-only A/B captures, then tune the park zone
   and lights live on the client; the captures go to the user before anything is built. No Edit writes, no save.
+
+## Round 2 (2026-11-16, gust's findings through the director)
+
+The cause (item 4), confirmed by a reviewer from 19 captures: the orange ceiling with hard slat shadows is not the low
+sun but the 64 always-on hidden lights between the oak beams (warm, shadow-casting). Switching them off removed the
+orange and the slat shadows; cutting the sky light, the ambient and the direct sun changed nothing. Captures (local,
+gust's checkout `docs/gust79-captures/`): `sunset-A-asis.jpg` against `sunset-A-nosoffit.jpg` show the ceiling orange
+and slatted with the lights on and plain oak with them off; `tune1-night-C.jpg` a lit evening garden;
+`tune1-noon-B.jpg` the atrium by day; `tune2-sunset-A.jpg` the ceiling lights at 0.3, still slatted.
+
+8. **The ceiling lights:** "Soft glow, no shadows" (Rec). The park's own setting at about 0.3 brightness with shadows
+   off: a soft warm glow on the beams, no hard slats; the oak and the light's colour unchanged. This replaces item 3:
+   the cause is the ceiling lights, not the sun.
+9. **No stronger ceiling glow:** "Drop it, use garden lights" (Rec). Item 1's and item 6's "a stronger glow from the
+   hidden lights between the ceiling beams" is dropped; the night is carried by the raised garden lights (bollards and
+   tree uplights).
+10. **The zone:** "Only lift the shadows" (Rec). No sun cut: the park zone only lifts the shadows (ambient about twice,
+    exposure +0.3), day and night.
+11. **The pond and one more look:** "Pond lights + one more check" (Rec). Warm lights at the pond's edge so it reads at
+    night. Then one more tuning Play in MOONLIGHT with items 8 to 11 applied on screen only (nothing saved), captured at
+    night, sunset and noon for the user's yes before building; the user's answer is the release for that read-only
+    Play.
