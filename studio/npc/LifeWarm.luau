@@ -10,18 +10,17 @@
 -- Mirror of studio/npc/LifeWarm.luau in the project folder.
 local Players = game:GetService("Players")
 
-local DalbitNpcs = script.Parent
-local D = require(DalbitNpcs.LifeDeps) :: any
-local S = require(DalbitNpcs.LifeState) :: any
-local N = require(DalbitNpcs.LifeNames) :: any
-local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
-local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
-local LifeBuilding = require(DalbitNpcs.LifeBuilding) :: any
-local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
-local LifeClub = require(DalbitNpcs.LifeClub) :: any
-local LifeParties = require(DalbitNpcs.LifeParties) :: any
-local LifeWalkers = require(DalbitNpcs.LifeWalkers) :: any
-local Food = require(DalbitNpcs.LifeFood) :: any
+local D = require("./LifeDeps")
+local S = require("./LifeState")
+local N = require("./LifeNames")
+local LifeGeo = require("./LifeGeo")
+local LifeLinks = require("./LifeLinks")
+local LifeBuilding = require("./LifeBuilding")
+local LifePlaces = require("./LifePlaces")
+local LifeClub = require("./LifeClub")
+local LifeParties = require("./LifeParties")
+local LifeWalkers = require("./LifeWalkers")
+local Food = require("./LifeFood")
 
 local Kit, Seating, Population = D.Kit, D.Seating, D.Population
 local Claims, SeatGroups, NpcBody, NpcWalk, HouseRules = D.Claims, D.SeatGroups, D.NpcBody, D.NpcWalk, D.HouseRules
