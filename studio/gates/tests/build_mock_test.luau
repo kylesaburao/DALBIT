@@ -1532,6 +1532,11 @@ do
 	local ctx = new("Folder")
 	ctx.Name = "DalbitContext"
 	ctx.Parent = ss
+	-- ReplicatedStorage.DalbitSound.StreetSoundNames, the street sound names DistrictSound and Context read
+	local soundFolder = new("Folder")
+	soundFolder.Name = "DalbitSound"
+	soundFolder.Parent = methods.GetService(game, "ReplicatedStorage")
+	module("StreetSoundNames", "../sound/client/StreetSoundNames.luau", soundFolder)
 	for _, path in paths do
 		local base, kind = string.match(path, "^%.%./context/([%w]+)%.?(%a*)%.luau$")
 		if base then
