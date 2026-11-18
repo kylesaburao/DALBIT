@@ -134,14 +134,15 @@ function LaserFit.thin(layout: Layout, members: { number }, count: number, turns
 	local all = LaserFit.units(layout, members)
 	local kept: { number }? = nil
 	if turns ~= nil then
-		kept = turns.kept[key]
-		if kept == nil then
-			kept = table.create(#all, 0)
-			turns.kept[key] = kept
+		local held = turns.kept[key]
+		if held == nil then
+			held = table.create(#all, 0)
+			turns.kept[key] = held
 		end
+		kept = held
 	end
 	for n = #all, 1, -1 do
-		local picked = if kept ~= nil then turnUnits(kept, #all, n) else evenUnits(#all, n)
+		local picked: { number } = if kept ~= nil then turnUnits(kept, #all, n) else evenUnits(#all, n)
 		local out = membersOf(all, picked)
 		if #out <= count then
 			if turns ~= nil and kept ~= nil then
