@@ -17,7 +17,6 @@ import math
 import mathutils
 
 from items import _chop_kit as C
-from lib import materials
 from lib.table_ctx import MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
 from table import _kit as kit
 from table import _setting as S
@@ -49,8 +48,11 @@ INNER_REACH = 0.9  # their feet's distance from the middle, a share of the ring 
 # stay inside the ring above their feet
 INNER_WIDTH = 0.6  # their width, a share of the ring leaf's, so the three don't meet across the middle
 INNER_TOP = 0.9  # their tips' height over the floor, a share of the ring's: the pile sits inside the ring's rim
-# a leaf's soft matte sheen, not the parts' SmoothPlastic gloss: the house Wood's roughness, an existing shared swatch
-LEAF_ROUGH = materials.SURFACE["Wood"][0]
+# a leaf's soft matte sheen, so a lit face keeps its green and a thinned edge shows no glint: 0.7, an existing shared
+# swatch value (SwatchRoughness070), not the parts' SmoothPlastic gloss (judge round 4)
+LEAF_ROUGH = 0.7
+INNER_SHADE = 0.9  # the value of a leaf's face toward the basket's middle, a share of its outer face's: it lies in shade
+EDGE_SHADE = 0.85  # a leaf's value at its very edge, a share of its middle's
 PERILLA_TOOTH = 0.05  # a serration's depth, a share of the half width
 VEIN_RELIEF = 0.0012  # studs of relief for the ribs and veins
 SHEET = "Sheet"  # the leaves' point attribute: (along, across, face), _setting.grid_shell
@@ -164,6 +166,10 @@ def _leaf(ctx, piece, kind, centre_dir):
 
     obj = S.grid_shell(ctx.mesh_name(kind, round(piece["cf"]["pos"][0], 3), round(piece["cf"]["pos"][2], 3)),
                        LEAF_GRID[kind][0], LEAF_GRID[kind][1], point, LEAF_T, attr=SHEET, along=along, taper=thin)
+    # the sheet's face component: +1 on the face toward the basket's middle (grid_shell's +1 face is the leaf's +x)
+    face = obj.data.attributes[SHEET].data
+    for d in face:
+        d.vector = (d.vector[0], d.vector[1], d.vector[2] * centre_dir)
     S.to_world(obj, S.cf4(piece))
     return obj
 
@@ -175,7 +181,7 @@ def _leaf_mat(ctx, finish_name, name, lettuce):
     perilla with a fine net between its veins. No multiplier on a leaf's value goes over 1."""
     m, t = S.mat(ctx, finish_name, name)
     C.set_surface(m, LEAF_ROUGH, 0.0)  # the render shows what the uniform swatch bakes
-    u, s, _ = S.attribute(t, SHEET)
+    u, s, face = S.attribute(t, SHEET)
     a = t.math("ABSOLUTE", s)
     rib = t.mul(t.remap(a, RIB[0], RIB[1], 1.0, 0.0), t.remap(u, 0.85, 0.95, 1.0, 0.0))
     n = LATERALS[0] if lettuce else LATERALS[1]
@@ -191,13 +197,14 @@ def _leaf_mat(ctx, finish_name, name, lettuce):
         stem = t.remap(u, 0.0, 0.3, 1.0, 0.0)
         val = t.mul(val, t.math("MULTIPLY_ADD", stem, STEM_PALE[0], 1.0))
         sat = t.mul(sat, t.math("MULTIPLY_ADD", stem, -STEM_PALE[1], 1.0))
-        val = t.mul(t.mul(val, t.remap(a, 0.6, 1.0, 1.0, 0.9)), LETTUCE_TONE[0])
+        val = t.mul(t.mul(val, t.remap(a, 0.6, 1.0, 1.0, EDGE_SHADE)), LETTUCE_TONE[0])
         sat = t.mul(sat, LETTUCE_TONE[1])
         height = t.add(t.mul(veins, 0.4), t.mul(pucker, 0.6))
     else:
         net = t.remap(t.voronoi(t.coords(), 700.0, "DISTANCE_TO_EDGE", "Distance"), 0.0, 0.08, 1.0, 0.0)
         val = t.mul(val, t.math("MULTIPLY_ADD", net, -0.06, 1.0))
         height = t.add(t.mul(veins, 0.7), t.mul(net, 0.15), t.mul(pucker, 0.15))
+    val = t.mul(val, t.remap(face, -1.0, 1.0, 1.0, INNER_SHADE, smooth=False))
     t.colour(val, sat)
     t.bump(height, VEIN_RELIEF)
     return m
