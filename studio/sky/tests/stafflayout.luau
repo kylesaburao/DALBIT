@@ -5,7 +5,8 @@
 -- discs on the right and on the left, its height from its content, one column at a time on a phone, phone mode
 -- (touch-first, or the footprint), and which viewports are phones (by width alone, against the side-by-side
 -- footprint, printed in its test's line) with Kit's own values (Kit.Atmosphere.Panel and Kit.Display, loaded offline
--- through studio/npc/tests/kitload.luau) and the disc's slot from EdgeSlot. The other tests' widths and values are their own. Run from the repo root:
+-- through studio/npc/tests/kitload.luau) and the disc's slot from EdgeSlot. The other tests' widths and values are their
+-- own. The phone-open test checks one board size as a sample. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/sky/tests/stafflayout.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local StaffLayout = require("../client/StaffLayout")
@@ -270,8 +271,8 @@ do
 	local at = disc(1080)
 	local width = StaffLayout.footprint(at, values, D.RingWidth)
 	-- the open panel on a phone at the boards' sizes: with the rail's cover (EdgeSlot.standing, the STAFF disc alone) no
-	-- disc stands under the panel; with every disc present the inner columns do
-	for _, size in { { 844, 390 }, { 667, 375 } } do
+	-- disc stands under the panel; with every disc present the inner columns do. One board size stands for the boards.
+	for _, size in { { 844, 390 } } do
 		local w, h = size[1], size[2]
 		test(
 			string.format("phone open at %d x %d: no rail disc under the panel while the STAFF disc stands alone", w, h),

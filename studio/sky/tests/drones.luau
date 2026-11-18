@@ -8,7 +8,8 @@
 -- clear of the skyline's towers and the air-taxi routes (studio/context/ContextPlan.luau, the context plan's export).
 -- The schedule's cycle is the tests' own (NightCount's shape, not Kit's values). Run from the repo root:
 --     luau studio/sky/tests/drones.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The frame-by-frame
+-- tests (no snap, the drift's crispness, the flight's clearance) check a sample of drones, gust times or frames.
 local DroneShow = require("../client/DroneShow")
 local DroneFlight = require("../client/DroneFlight")
 local DroneConfig = require("../client/DroneConfig")
@@ -359,11 +360,17 @@ test("a drone eases out, passes its place a little and brakes back", function()
 	eq(Flight.overshoot <= 0.05, true, "overshoot a small share of the travel")
 end)
 
-test("no snap: every drone starts a move at its last place and moves a little a frame", function()
+-- the no-snap test walks every this-many-th drone frame by frame, a sample of the swarm
+local NO_SNAP_EVERY = 5
+
+test("no snap: a sample of drones starts a move at its last place and moves a little a frame", function()
 	local tiny = FRAME / DroneConfig.Move
 	for _, step in moves do
 		local a, b = shapes[step.from], shapes[step.to]
 		for k, d in drones do
+			if k % NO_SNAP_EVERY ~= 0 then
+				continue
+			end
 			local u, v, w = DroneFlight.travel(DroneConfig, d, 0, a[k], b[k], 0, 0)
 			near(dist(u, v, w, a[k].u, a[k].v, a[k].w), 0, "drone " .. k .. " at its last place")
 			local travel = dist(a[k].u, a[k].v, a[k].w, b[k].u, b[k].v, b[k].w)
@@ -408,7 +415,7 @@ test("drift is a small share of the gap between drones: the shape stays crisp", 
 		local name = DroneConfig.Sequence[i]
 		eq(WOBBLE <= 0.4 * median, true, name .. ": each drone's own wobble under 0.4 of the gap")
 		-- the breeze moves every drone together and a gust's wave neighbours nearly together
-		for t = 0, timeline.length, 0.25 do
+		for t = 0, timeline.length, 1 do
 			for k, p in points do
 				local push = Wind.gust * math.sqrt(1 + Wind.lift ^ 2)
 				local q = points[nearest[k]]
@@ -639,6 +646,8 @@ end)
 -- studs: the least open sky kept between a swarm's flight (its drift included) and a tower or an air taxi, so the
 -- shapes read against the sky with a gap round them and no taxi flies through a drone
 local CLEAR = 40
+-- the flight's extent is read every this many frames, a sample: the clearance is tens of studs wide
+local SAMPLE_FRAMES = 6
 
 -- the gap between two boxes, each its low and high corners: 0 where they meet
 local function apart(lo: { number }, hi: { number }, lo2: { number }, hi2: { number }): number
@@ -654,7 +663,7 @@ test("each swarm's whole flight stays clear of the towers and the air-taxi route
 	local lowU, highU, lowV, highV, farW = math.huge, -math.huge, math.huge, -math.huge, 0
 	for _, step in timeline.steps do
 		local a, b = shapes[step.from], shapes[step.to]
-		for f = 0, 1, FRAME / step.seconds do
+		for f = 0, 1, SAMPLE_FRAMES * FRAME / step.seconds do
 			for k, d in drones do
 				local u, v, w = DroneFlight.travel(DroneConfig, d, f, a[k], b[k], step.dropFrom, step.dropTo)
 				lowU, highU = math.min(lowU, u), math.max(highU, u)

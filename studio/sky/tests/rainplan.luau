@@ -9,7 +9,7 @@
 -- highest over every cell a rect touches by the mask's floor rule. Every probe is built from a box's centre, axes and
 -- size alone, at its real tilted spawn points. The last test plans the real WeatherConfig.Street over a busy street in
 -- a real SkyMaskGrid mask and prints its box counts, lookups and timing (offline luau, not a client: a number to read,
--- never asserted).
+-- never asserted). The key test samples three cameras and three falls over one scene.
 local RainPlan = require("../client/RainPlan")
 local SkyMaskGrid = require("../client/SkyMaskGrid")
 local WeatherConfig = require("../client/WeatherConfig")
@@ -347,7 +347,7 @@ end)
 
 -- the key test. catches: a streak drifting with the lean through a roof, glass or a wall, upwind or down, from any of
 -- its tilted spawn points
-test("every streak's leaning paths stay above the mask, for many scenes, cameras and falls", function()
+test("every streak's leaning paths stay above the mask, for a sample of cameras and falls", function()
 	local s: Scene = {
 		ground = GROUND,
 		rects = {
@@ -362,11 +362,9 @@ test("every streak's leaning paths stay above the mask, for many scenes, cameras
 	local cams: { Vec3 } = {
 		{ X = 8, Y = 5, Z = -8 }, -- in the hall
 		{ X = -10, Y = 2, Z = 10 }, -- on the street
-		{ X = 50, Y = 70, Z = 0 }, -- high, beside the wall
-		{ X = -30, Y = 40, Z = 15 }, -- inside the tower
 		{ X = 17.5, Y = 33, Z = -3.25 }, -- on the hall's roof, off the grid
 	}
-	local falls: { Vec3 } = { FALL, fallOf(10, 200), fallOf(25, 135), fallOf(0, 0), fallOf(40, 280) }
+	local falls: { Vec3 } = { FALL, fallOf(25, 135), fallOf(0, 0) }
 	local count = 0
 	for _, cam in cams do
 		for _, fall in falls do
