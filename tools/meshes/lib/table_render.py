@@ -17,6 +17,7 @@ from . import table_ctx as tc
 STRIP_VIEW = render.VIEWS[1]  # three-quarter
 LABEL_LINE = 36  # px, a strip column's label
 SIDE_VIEWS = {1: ("side 1 (down)", 35, -55), 2: ("side 2 (up)", 35, 55)}  # (label, azimuth, elevation)
+BOTH_SIDES = (0, "both sides")  # (side key: neither alone, label); drawn from the side 2 view, first in the strip
 TURNAROUND = "turnaround_%s.png"
 STRIP = "stages.png"
 TINT = "tint.png"
@@ -302,8 +303,8 @@ def tint_raw(ctx, objs):
 
 
 def tint_strip(ctx, objs, path, tmp, title):
-    """Rows: side 1 (from below) and side 2 (from above); columns: FoodTone's stages. The side shown takes the
-    column's stage, the other stays raw. None when the item has no tinted meshes or the dump no tones."""
+    """Rows: both sides at the column's stage (as the game shows), then side 1 (from below) and side 2 (from above);
+    columns: FoodTone's stages. In a side row the side shown takes the column's stage, the other stays raw. None when the item has no tinted meshes or the dump no tones."""
     tinted = [o for o in objs if o.get("role") in tc.SIDED_ROLES]
     meat = {o.get("model", "") for o in tinted}
     objs = [o for o in objs if o.get("model", "") in meat]  # the meat only: a plate would hide side 1
@@ -316,11 +317,13 @@ def tint_strip(ctx, objs, path, tmp, title):
     cam = render._camera(sc)
     centre, scale = _bounds([objs])
     rows = []
-    for side, (label, az, el) in SIDE_VIEWS.items():
+    both_key, both_label = BOTH_SIDES
+    views = [(both_key, both_label, *SIDE_VIEWS[2][1:])] + [(k, *v) for k, v in SIDE_VIEWS.items()]
+    for side, label, az, el in views:
         cells = []
         for i, st in enumerate(tones["stages"]):
             for o in tinted:
-                looks = tone_looks(tones, cls, i if o["side"] == side else 0)
+                looks = tone_looks(tones, cls, i if side == both_key or o["side"] == side else 0)
                 _set_tint(o, *looks[o["role"]])
             tile = render._render_view(objs, cam, centre, az, el, scale, render.TILE,
                                        os.path.join(tmp, "t_%d_%d.png" % (side, i)))
