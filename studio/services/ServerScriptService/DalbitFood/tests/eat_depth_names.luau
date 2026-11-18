@@ -100,7 +100,7 @@ test("the UI values of brief 74's S8: the summary page and card, the hints, the 
 	-- tab Kit lists with no word or a card grid of no columns
 	local E, S, M = Kit.Food.Eat, Kit.Settings, Kit.MoonPanel
 	local D = Kit.Display
-	assert(E.Summary.PageRows >= 1 and E.Summary.CardWidth > 0 and E.Summary.CardLift > 0, "Summary")
+	assert(E.Summary.PageRows >= 1 and E.Summary.CardWidth > 0 and E.Summary.CardClearance > E.Summary.CardLift and E.Summary.CardLift > 0, "Summary")
 	assert(E.Summary.LateSeconds > Kit.Food.Place.Hold, "a late grant counts past the place's hold")
 	assert(
 		E.Summary.PageRows * D.LabelHeight + (E.Summary.PageRows - 1) * D.RowGap <= Kit.Food.Tablet.FigureHeight,
