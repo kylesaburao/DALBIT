@@ -29,6 +29,10 @@
 -- Kimchi) is a selector of the item of that side laid off its dish. An item's `recipe` is its first selector's. An Edit-time prop that
 -- looks as a live item does (the plate, a banchan dish) is a selector of that item, not an item.
 --
+-- A checkout whose Kit has Kit.Food.Table.Vessel (brief 72 item 18) adds an item per drink vessel and per drink it holds
+-- whose look differs (highball_glass, tall_glass_lightstick_soda, rocks_glass_oxblood_negroni, coupe, stem_glass,
+-- brass_bowl, tea_cup, brass_kettle, teapot and the rest of their DrinkLay drinks); a checkout without it dumps none.
+--
 -- Counts and stage lists are read from Kit and the rules modules (Kit.Food.Eat, Eat.Portions, Pour, Stew, Interact,
 -- FoodActRules), never written here.
 local WARNINGS = {}
@@ -867,6 +871,73 @@ do
 		build = atOrigin(FoodModels.waterBottle),
 		stages = shotStages(Pour.WaterBottle),
 	})
+	-- the drinks' own vessels (brief 72 item 18; Kit.Food.Table.Vessel, FoodDrinks): one item per vessel and per drink it
+	-- holds whose look differs, emitted only where the recipes exist (a checkout without them dumps the items above alone).
+	-- A vessel's drinks are the DrinkLay entries that lay it as their Glass or Bottle; the one whose liquid finish is the
+	-- vessel's own (Kit.Food.Models' block Liquid.Finish) is the default drink: it is the vessel's id and also takes an entry
+	-- of any other FoodItem (FoodDrinks.liquidFinish falls back to the vessel's finish), as the beer glass does. Another
+	-- drink is `<vessel>_<drink>`, selected by its FoodItem. A kettle and a teapot step per shot (Pour.BottleShots), the
+	-- rest per sip. Their parts are the model blocks' (a Body or Bowl, the Liquid with RelCF and FullH, Ice, a GlowStick).
+	local VESSEL = T.Vessel
+	if VESSEL ~= nil then
+		-- each vessel's FoodModels constructor and Kit.Food.Models block, written once
+		local VESSEL_KIND = {
+			[VESSEL.HighballGlass] = { constructor = "highballGlass", block = "Highball" },
+			[VESSEL.TallGlass] = { constructor = "tallGlass", block = "Tall" },
+			[VESSEL.RocksGlass] = { constructor = "rocksGlass", block = "Rocks" },
+			[VESSEL.Coupe] = { constructor = "coupe", block = "Coupe" },
+			[VESSEL.StemGlass] = { constructor = "stemGlass", block = "Stem" },
+			[VESSEL.BrassBowl] = { constructor = "brassBowl", block = "Bowl" },
+			[VESSEL.TeaCup] = { constructor = "teaCup", block = "Cup" },
+			[VESSEL.BrassKettle] = { constructor = "brassKettle", block = "Kettle" },
+			[VESSEL.Teapot] = { constructor = "teapot", block = "Teapot" },
+		}
+		local drinksOf, bottles = {}, {}
+		for _, drink in sortedKeys(T.DrinkLay) do
+			local lay = T.DrinkLay[drink]
+			for _, bottle in lay.Bottles or { lay.Bottle } do
+				bottles[bottle] = true
+			end
+			for _, recipe in { lay.Glass, lay.Bottle } do
+				if VESSEL_KIND[recipe] ~= nil then
+					drinksOf[recipe] = drinksOf[recipe] or {}
+					table.insert(drinksOf[recipe], drink)
+				end
+			end
+		end
+		for _, name in sortedKeys(VESSEL) do
+			local recipe = VESSEL[name]
+			local kind = assert(VESSEL_KIND[recipe], "dump: no constructor for the vessel " .. recipe)
+			local own = assert(V[kind.block], "dump: no Kit.Food.Models." .. kind.block).Liquid.Finish
+			local drinks = assert(drinksOf[recipe], "dump: no drink lays the vessel " .. recipe)
+			assert(table.find(drinks, own) ~= nil, "dump: no drink of " .. recipe .. " holds its own finish " .. own)
+			local construct = assert(FoodModels[kind.constructor], "dump: FoodModels has no " .. kind.constructor)
+			for _, drink in drinks do
+				local isOwn = drink == own
+				local selectors
+				if #drinks == 1 then
+					selectors = { select_(recipe) }
+				elseif isOwn then
+					selectors = {
+						select_(recipe, { [A.FoodItem] = drink }),
+						select_(recipe, {}, { A.FoodItem }),
+						select_(recipe),
+					}
+				else
+					selectors = { select_(recipe, { [A.FoodItem] = drink }) }
+				end
+				item(snake(recipe) .. (if isOwn then "" else "_" .. snake(drink)), {
+					select = selectors,
+					constructor = "FoodModels." .. kind.constructor,
+					variant = { drink = drink },
+					held = false,
+					levelShown = true,
+					build = atOrigin(construct, { drink = drink }),
+					stages = if bottles[recipe] then shotStages(recipe) else sipStages(recipe),
+				})
+			end
+		end
+	end
 	item("spill", {
 		select = { select_(RECIPE.Spill) },
 		constructor = "FoodModels.spill",
