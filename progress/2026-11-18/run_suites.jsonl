@@ -9767,3 +9767,5 @@
 {"id":"run_suites:26751","writer":"run_suites","seq":26751,"t":"2026-11-18T05:44:39.854Z","task":"suites:40525-1794980404","kind":"step","stage":"suites, last lifts/tests/towerrun.py 11.9s, slot wait 84.3s","n":73,"total":76}
 {"id":"run_suites:26752","writer":"run_suites","seq":26752,"t":"2026-11-18T05:44:40.444Z","task":"suites:40525-1794980404","kind":"step","stage":"suites, last context/tests/seoul_core.luau 5.4s, slot wait 187.5s","n":74,"total":76}
 {"id":"run_suites:26753","writer":"run_suites","seq":26753,"t":"2026-11-18T05:44:55.170Z","task":"suites:40525-1794980404","kind":"step","stage":"suites, last npc/tests/servespot.luau 19.4s, slot wait 58.7s","n":75,"total":76}
+{"id":"run_suites:26754","writer":"run_suites","seq":26754,"t":"2026-11-18T05:47:42.551Z","task":"suites:40525-1794980404","kind":"step","stage":"suites, last context/tests/seoul_patch.luau 240.0s, slot wait 124.4s","n":76,"total":76}
+{"id":"run_suites:26755","writer":"run_suites","seq":26755,"t":"2026-11-18T05:47:42.576Z","task":"suites:40525-1794980404","kind":"done","result":"pass","sha":"4aa6d0cc1c1fef831909af57c838fd605fc3eba1"}
