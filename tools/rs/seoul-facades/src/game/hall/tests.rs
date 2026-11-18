@@ -266,10 +266,17 @@ fn a_light_of_a_runtime_owned_element_is_runtime_owned() {
     table.pieces.retain(|p| p.class == ClassId::CabLight);
     let key = table.pieces[0].key;
     table.pieces.retain(|p| p.key == key);
+    // Past every piece along X: each piece's centre plus its three sizes reaches beyond it, turned or not.
+    let x = table
+        .pieces
+        .iter()
+        .map(|p| p.centre[0] + p.size.iter().sum::<f64>())
+        .fold(f64::NEG_INFINITY, f64::max);
+    let [_, y, z] = table.pieces[0].centre;
     let light = TableLight {
         kind: LightKind::LiftCar,
         key,
-        at: [f64::MAX / 4.0; 3],
+        at: [x, y, z],
     };
     assert_eq!(host(&table, &light, tol()).unwrap(), Host::RuntimeOwned);
 }
