@@ -1,3 +1,1 @@
 docs/detail-notes/68/bays/bays.js
-studio/build/Kit.luau
-studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau
