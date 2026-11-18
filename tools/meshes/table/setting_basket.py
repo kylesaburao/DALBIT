@@ -5,9 +5,10 @@ chillies on its floor. The hand lifts a Leaf from it; nothing in it changes by s
 Meshes:
 - Basket: one turned body on the parts base, slats and rim: a woven wall flaring up to a thick rolled rim, a woven
   floor at the parts base's top (colour and normal maps: the over-under weave).
-- Leaves: a leaf on each parts Lettuce and Perilla piece, its foot on the floor: lettuce obovate with ruffled edges
-  cupped toward the basket's middle and a pale midrib; perilla ovate, flat, with a serrated edge and a net of veins
-  (colour and normal maps).
+- Leaves: a leaf on each parts Lettuce and Perilla piece, its foot on the floor, the ring layered three deep so
+  neighbours overlap without crossing, and three more lettuce leaves standing steeper inside it so the bunch reads
+  full: lettuce obovate with soft scalloped, ruffled edges, cupped a little toward the basket's middle, a pale
+  midrib; perilla ovate, flat, with a serrated edge and a net of veins (colour and normal maps; a matte leaf sheen).
 - Garnish: the garlic slices on the parts Garlic discs and the chillies on the parts Chilli pieces: each chilli curved,
   tapering to a point, with its calyx and stem (colour).
 """
@@ -16,7 +17,8 @@ import math
 import mathutils
 
 from items import _chop_kit as C
-from lib.table_ctx import MAP_COLOR, MAP_NORMAL, ROLE_SOLID
+from lib import materials
+from lib.table_ctx import MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
 from table import _kit as kit
 from table import _setting as S
 
@@ -27,13 +29,24 @@ WEAVE_PITCH = 0.012  # studs: one weaver's height
 WEAVE_RELIEF = 0.003  # studs of relief in the normal map
 FOOT_EASE = 0.008  # studs: the basket's eased bottom edge
 LEAF_T = 0.004  # studs: a leaf's sheet (the parts leaf's 0.012 slab reads as card)
-LEAF_GRID = {"Lettuce": (32, 12), "Perilla": (40, 12)}  # a leaf's grid along and across: at least three stations
-# per edge ruffle or serration along it, so the edge reads as a wave, not a zigzag; the Leaves mesh stays under the
-# import limit (6 lettuce and 3 perilla: about 16,700 triangles)
-LETTUCE_CUP = 0.15  # how far a lettuce leaf's edges curl in, a share of its width
-LETTUCE_RUFFLE = (0.014, 7.0)  # its edge's ruffle: studs, waves along the leaf
-PERILLA_CUP = 0.08
-PERILLA_TEETH = 12  # serrations down each side
+LEAF_GRID = {"Lettuce": (20, 8), "Perilla": (28, 8)}  # a leaf's grid along and across: at least three stations per
+# edge scallop or serration along it, so the edge reads as a wave, not a zigzag (9 lettuce and 3 perilla: about
+# 9,900 triangles)
+LETTUCE_CUP = 0.05  # how far a lettuce leaf's edges curl in, a share of its width: less than the ring's layering
+LETTUCE_RUFFLE = (0.005, 4.0)  # its edge's ruffle out of the sheet: studs, waves along the leaf
+LETTUCE_SCALLOP = (0.07, 4.0)  # its outline's soft scallops: a share of the half width, waves along the leaf
+PERILLA_CUP = 0.03
+PERILLA_TEETH = 9  # serrations down each side
+LAYER = 0.012  # studs between the ring's three layers of leaves (each leaf in the layer after its neighbour's)
+LAYERS = 3  # the ring's leaves cover its round about this many times over, so each layer's leaves don't meet
+INNER = 3  # lettuce leaves standing inside the ring, between the ring's leaves
+INNER_LEAN = math.radians(12.0)  # their lean outward, steeper than the ring's
+INNER_REACH = 0.9  # their feet's distance from the middle, a share of the ring leaves' they come from: steeper, they
+# stay inside the ring above their feet
+INNER_WIDTH = 0.6  # their width, a share of the ring leaf's, so the three don't meet across the middle
+INNER_TOP = 0.9  # their tips' height over the floor, a share of the ring's: the pile sits inside the ring's rim
+# a leaf's soft matte sheen, not the parts' SmoothPlastic gloss: the house Wood's roughness, an existing shared swatch
+LEAF_ROUGH = materials.SURFACE["Wood"][0]
 PERILLA_TOOTH = 0.05  # a serration's depth, a share of the half width
 VEIN_RELIEF = 0.0012  # studs of relief for the ribs and veins
 SHEET = "Sheet"  # the leaves' point attribute: (along, across, face), _setting.grid_shell
@@ -114,7 +127,7 @@ def _leaf(ctx, piece, kind, centre_dir):
             w = 0.22 + 0.78 * math.sin(math.pi * min(0.12 + tt * 0.7, 0.5)) ** 0.8
             if tt > 0.7:
                 w *= math.sqrt(max(1 - ((tt - 0.7) / 0.3) ** 2, 0.0))
-            w *= 1 + 0.06 * math.sin(tt * 34 + phase)
+            w *= 1 + LETTUCE_SCALLOP[0] * math.sin(2 * math.pi * LETTUCE_SCALLOP[1] * tt + phase)
         else:
             w = math.sin(math.pi * tt ** 0.75) ** 0.9 * (0.15 + 0.85 * min(tt / 0.15, 1.0))
             w *= 1 - PERILLA_TOOTH * ((tt * PERILLA_TEETH) % 1.0)
@@ -142,6 +155,7 @@ def _leaf_mat(ctx, finish_name, name, lettuce):
     lateral veins running out and forward from it, the blade puckered between them; lettuce paler toward its stem,
     perilla with a fine net between its veins."""
     m, t = S.mat(ctx, finish_name, name)
+    C.set_surface(m, LEAF_ROUGH, 0.0)  # the render shows what the uniform swatch bakes
     u, s, _ = S.attribute(t, SHEET)
     a = t.math("ABSOLUTE", s)
     rib = t.mul(t.remap(a, 0.025, 0.06, 1.0, 0.0), t.remap(u, 0.85, 0.95, 1.0, 0.0))
@@ -169,24 +183,75 @@ def _leaf_mat(ctx, finish_name, name, lettuce):
     return m
 
 
+def _moved(piece, pos, rot):
+    """A copy of a dumped piece at another cf (pos a Vector, rot a 3x3 Matrix)."""
+    q = dict(piece)
+    q["cf"] = {"pos": list(pos), "rot": [list(r) for r in rot]}
+    return q
+
+
+def _outward(piece):
+    """+1 when the piece's x axis (the leaf's face normal) points away from the basket's middle, else -1."""
+    x = mathutils.Matrix(piece["cf"]["rot"]).col[0]
+    p = piece["cf"]["pos"]
+    return 1.0 if x.x * p[0] + x.z * p[2] > 0 else -1.0
+
+
+def _inner(piece, centre, turn, reach, top):
+    """A lettuce leaf standing inside the ring: the ring leaf `piece` turned by `turn` about the basket's middle,
+    its foot `reach` times as far out, leaning INNER_LEAN and sized so its tip stands at `top`."""
+    rot = mathutils.Matrix(piece["cf"]["rot"])
+    size = list(piece["size"])
+    y, z = rot.col[1], rot.col[2]
+    foot = mathutils.Vector(piece["cf"]["pos"]) - y * size[1] / 2
+    spin = mathutils.Matrix.Rotation(turn, 3, "Y")
+    out = spin @ mathutils.Vector((y.x, 0.0, y.z)).normalized()
+    y2 = mathutils.Vector((out.x * math.sin(INNER_LEAN), math.cos(INNER_LEAN), out.z * math.sin(INNER_LEAN)))
+    z2 = spin @ z
+    x2 = y2.cross(z2)
+    r = foot - centre
+    foot2 = centre + spin @ mathutils.Vector((r.x * reach, 0.0, r.z * reach))
+    foot2.y = foot.y
+    length = (top - foot.y) / math.cos(INNER_LEAN)
+    size[1], size[2] = length, size[2] * INNER_WIDTH
+    q = _moved(piece, foot2 + y2 * length / 2, mathutils.Matrix((x2, y2, z2)).transposed())
+    q["size"] = size
+    return q
+
+
 def leaves(ctx):
     lettuce = ctx.find("Lettuce")
     perilla = ctx.find("Perilla")
+    base = ctx.piece("BasketBase")
+    centre = mathutils.Vector((base["cf"]["pos"][0], 0.0, base["cf"]["pos"][2]))
     m_let = _leaf_mat(ctx, lettuce[0]["finish"], ctx.name + "Lettuce", True)
     m_per = _leaf_mat(ctx, perilla[0]["finish"], ctx.name + "Perilla", False)
+
+    def angle(p):
+        return math.atan2(p["cf"]["pos"][2] - centre.z, p["cf"]["pos"][0] - centre.x)
+
+    ring = sorted([("Lettuce", p, m_let) for p in lettuce] + [("Perilla", p, m_per) for p in perilla],
+                  key=lambda e: angle(e[1]))
+    placed = []
+    for k, (kind, p, m) in enumerate(ring):
+        # each leaf a layer further out than the one before it round the ring, so neighbours overlap like shingles
+        out = mathutils.Matrix(p["cf"]["rot"]).col[0] * _outward(p) * LAYER * (k % LAYERS)
+        placed.append((kind, _moved(p, mathutils.Vector(p["cf"]["pos"]) + out, mathutils.Matrix(p["cf"]["rot"])), m))
+    top = max(p["cf"]["pos"][1] + mathutils.Matrix(p["cf"]["rot"]).col[1].y * p["size"][1] / 2 for p in lettuce)
+    ring_lettuce = [p for kind, p, _ in ring if kind == "Lettuce"]
+    gap = math.pi / len(ring)  # half the ring's spacing: an inner leaf stands between two ring leaves
+    for i in range(INNER):
+        p = ring_lettuce[i * len(ring_lettuce) // INNER]
+        foot_y = p["cf"]["pos"][1] - mathutils.Matrix(p["cf"]["rot"]).col[1].y * p["size"][1] / 2
+        placed.append(("Lettuce", _inner(p, centre, gap, INNER_REACH, foot_y + (top - foot_y) * INNER_TOP), m_let))
     parts = []
-    for kind, pieces, m in (("Lettuce", lettuce, m_let), ("Perilla", perilla, m_per)):
-        for p in pieces:
-            rot = mathutils.Matrix(p["cf"]["rot"])
-            xaxis = rot.col[0]
-            pos = mathutils.Vector(p["cf"]["pos"])
-            toward = -1.0 if (xaxis.x * pos.x + xaxis.z * pos.z) > 0 else 1.0  # curl toward the basket's middle
-            leaf = _leaf(ctx, p, kind, toward)
-            leaf.data.materials.append(m)
-            parts.append(leaf)
+    for kind, p, m in placed:
+        leaf = _leaf(ctx, p, kind, -_outward(p))  # curl toward the basket's middle
+        leaf.data.materials.append(m)
+        parts.append(leaf)
     obj = S.join(ctx.mesh_name("Leaves"), parts)
     S.finish(obj, [], sharp_deg=80.0)
-    return ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.swatch(ctx, lettuce[0]["finish"]))
+    return ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform={MAP_ROUGHNESS: LEAF_ROUGH, MAP_METALNESS: 0.0})
 
 
 def garnish(ctx):

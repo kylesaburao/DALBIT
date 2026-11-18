@@ -9,10 +9,11 @@ Meshes:
 - Chopstick (model Chopsticks): one stick on the parts Grip/Shank/Tip line, tapering to a rounded tip, with a
   fine cross-ridged grip over the tip's span and an etched diamond band where the parts Band sits; shown twice (the
   second stick by ctx.copy).
-- Spoon (model Spoon): a flat handle narrowing from its end to the neck, a shallow oval bowl over the two SpoonBowl
-  discs, and the same etched band as the chopsticks at the same distance from the handle's end.
-Surfaces: brushed stainless (colour and normal maps: the etching and ridges), glazed stoneware (colour); one roughness
-and metalness per mesh from its finish."""
+- Spoon (model Spoon): a flat handle narrowing from its end to the neck, a thin pressed oval bowl over the two
+  SpoonBowl discs, dished and a little wider toward its tip, and the same etched band as the chopsticks at the same
+  distance from the handle's end.
+Surfaces: satin brushed stainless a shade darker than the house steel (colour and normal maps: the etching and ridges;
+_setting.etched_steel and steel_swatch), glazed stoneware (colour)."""
 import math
 
 import mathutils
@@ -29,7 +30,10 @@ TIP_NARROW = 0.7  # a flat stainless chopstick narrows and thins to about this s
 TIP_THIN = 0.85  # its thickness at the Tip piece's middle, a share of the grip's
 GRIP_FLAT = 0.6  # the grip keeps its full width over this share of its length, then tapers into the shank
 SPOON_ENDS = (0.25, 0.5)  # the handle keeps its end width over this share, and narrows to midway to the neck's width
-BOWL_SHELL = 0.6  # the pressed bowl's thickness as a share of the handle's
+BOWL_SHELL = 0.45  # the pressed bowl's thickness as a share of the handle's: thin sheet, so its edge reads as a rim
+BOWL_NARROW = 0.8  # the bowl's width, a share of the parts SpoonBowl's: an oval about one and a half times as long
+BOWL_EGG = 0.08  # it widens by this share toward its tip and narrows as much toward the neck
+BOWL_DEEPEN = 1.25  # its depth, a share of the parts SpoonBowl's thickness: dished, still clear of the rest under it
 BOWL_JOIN = 0.012  # studs the neck runs on into the bowl, so the two meet without a gap
 BOWL_GRID = 18  # the bowl's grid, each way
 REST_RISE = (1.6, 0.4)  # the rest's ends rise between these multiples of the RestEnd's length in from its ends
@@ -84,7 +88,7 @@ def chopstick(ctx, out, form):
     obj = S.stick(ctx.mesh_name("Chopstick"), form["knots"], STATION, STICK_CORNER, STICK_SEG)
     S.finish(obj, [S.etched_steel(ctx, STEEL, ctx.name + "ChopstickSteel", form["band"], form["ridges"])])
     S.place(obj, form["frame"])
-    out.append(ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.swatch(ctx, STEEL), model=CHOPSTICKS))
+    out.append(ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.steel_swatch(), model=CHOPSTICKS))
     first = form["grips"][0]
     for other in form["grips"][1:]:
         d = mathutils.Vector(other["cf"]["pos"]) - mathutils.Vector(first["cf"]["pos"])
@@ -114,15 +118,18 @@ def spoon_form(ctx):
     wh, wn = handle["size"][2], neck["size"][2]
     knots = [(hx0, wh, t), (hx0 + handle["size"][0] * SPOON_ENDS[0], wh, t),
              (hx1, wh + (wn - wh) * SPOON_ENDS[1], t), (nx, wn, t), (b_lo + BOWL_JOIN, wn, t)]
-    return {"frame": frame, "t": t, "knots": knots, "bowl": (cx, a, b, big["size"][0])}
+    return {"frame": frame, "t": t, "knots": knots,
+            "bowl": (cx, a, big["size"][1] / 2 * BOWL_NARROW, big["size"][0] * BOWL_DEEPEN)}
 
 
-def spoon(ctx, out, form, band):
-    """The spoon, its etched band at the chopsticks' distance from the end: band (that distance, length, value)."""
-    knots, t, frame = form["knots"], form["t"], form["frame"]
+def spoon_mesh(name, form, grid=BOWL_GRID, x_from=None, station=STATION, seg=STICK_SEG):
+    """The spoon in its frame's local axes, not placed: the bar from the handle's end (or from x_from, cut flat
+    there: a spoon standing bowl-up in the utensil box) into the bowl, and the bowl on a grid x grid sheet."""
+    knots, t = form["knots"], form["t"]
     cx, a, b, depth = form["bowl"]
-    hx0 = knots[0][0]
-    bar = S.stick(ctx.mesh_name("SpoonBar"), knots, STATION, STICK_CORNER, STICK_SEG, flat_end=True)
+    cut = x_from is not None
+    bar = S.stick(name + "Bar", S.knots_from(knots, x_from) if cut else knots, station, STICK_CORNER, seg,
+                  flat_end=True, at_knots=cut)
     shell_t = t * BOWL_SHELL
 
     def bowl_point(u, v):
@@ -130,13 +137,19 @@ def spoon(ctx, out, form, band):
         x = su * math.sqrt(max(1 - sv * sv / 2, 0.0))
         z = sv * math.sqrt(max(1 - su * su / 2, 0.0))
         r2 = min(x * x + z * z, 1.0)
-        return (cx + a * x, t - shell_t / 2 - depth * (1 - r2) ** 1.2, b * z)
+        return (cx + a * x, t - shell_t / 2 - depth * (1 - r2) ** 1.2, b * z * (1 + BOWL_EGG * x))
 
-    cup = S.grid_shell(ctx.mesh_name("SpoonBowl"), BOWL_GRID, BOWL_GRID, bowl_point, shell_t)
-    obj = S.join(ctx.mesh_name("Spoon"), [bar, cup])
+    cup = S.grid_shell(name + "Bowl", grid, grid, bowl_point, shell_t)
+    return S.join(name, [bar, cup])
+
+
+def spoon(ctx, out, form, band):
+    """The spoon, its etched band at the chopsticks' distance from the end: band (that distance, length, value)."""
+    hx0 = form["knots"][0][0]
+    obj = spoon_mesh(ctx.mesh_name("Spoon"), form)
     S.finish(obj, [S.etched_steel(ctx, STEEL, ctx.name + "SpoonSteel", (hx0 + band[0], band[1], band[2]))])
-    S.place(obj, frame)
-    out.append(ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.swatch(ctx, STEEL), model=SPOON))
+    S.place(obj, form["frame"])
+    out.append(ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.steel_swatch(), model=SPOON))
 
 
 def rest(ctx, out):

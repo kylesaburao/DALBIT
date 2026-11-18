@@ -4,7 +4,8 @@ border capped in brass, a brass hand-bar on each short end and a riveted brass b
 Meshes:
 - Wood: one turned-round-a-rounded-rectangle body: the eased outer wall, the border's inner wall and the floor at the
   parts Board's top (where FoodTray lays the loaded pieces), the planks drawn in the floor as tones and seams from the
-  parts Planks' own colours (colour and normal maps: grain and pores).
+  parts Planks' own colours (colour and normal maps: grain and pores, the grain running along each wall as along
+  the top: _setting.GrainTex).
 - Brass: the cap round the border on the parts Edge strips, the two hand-bars arched a little off the cap on the parts
   Handles, an L bracket on each corner on the parts CornerLong and CornerShort, and a domed rivet on the parts
   CornerRivet.
@@ -50,7 +51,7 @@ def wood(ctx):
     top = border["cf"]["pos"][1] + border["size"][1] / 2
     prof = [(EASE, 0.0), (0.0, EASE), (0.0, top), (rim, top), (rim, thick + EASE), (rim + EASE, thick)]
     obj = S.rrect(ctx.mesh_name("Wood"), length / 2, width / 2, CORNER, prof, cap_bottom=True, cap_top=True)
-    m, t = S.mat(ctx, WALNUT, ctx.name + "Walnut")
+    m, t = S.grain_mat(ctx, WALNUT, ctx.name + "Walnut")  # the walls' grain runs along them, as the top's
     z = t.axis("Z")
     edges = [p["cf"]["pos"][2] - p["size"][2] / 2 for p in planks] + [planks[-1]["cf"]["pos"][2] + planks[-1]["size"][2] / 2]
     tone = 0.0

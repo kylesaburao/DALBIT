@@ -1,15 +1,18 @@
 """prop_utensil_box: the empty setting's cutlery holder (Props.utensilBox, a sujeo box at the low end of a grill table,
 swapped at run time by its existing name), one stage: an oiled walnut box, open at the top, split by a low divider,
-the house's flat stainless spoons standing handle-up in one half and its flat stainless chopsticks grip-up in the
-other, each leaning a little out from its bunch.
+the house's flat stainless spoons in one half (three standing bowl-up, fanned so their bowls show, and three
+handle-up between them) and six pairs of its flat stainless chopsticks grip-up in the other, each leaning a little out
+from its bunch.
 
 Meshes:
 - Box: the walnut box on the parts UtensilBox, its walls rounded over at the top and its inside hollowed to a floor,
-  with a divider between the parts Spoons and Chopsticks blocks (colour and normal maps: grain and pores).
+  with a divider between the parts Spoons and Chopsticks blocks (colour and normal maps: grain and pores, the grain
+  running along each wall: _setting.GrainTex).
 - Utensils: the spoons on the parts Spoons block and the chopsticks on the parts Chopsticks block, their ends at the
-  blocks' top. Each is the place utensil (setting_utensils' chopstick_form and spoon_form, read from that item's parts
-  in the same dump) cut flat where it meets the box's floor, with the same etched band at the same distance from its
-  end (colour and normal maps: brushed steel and the etching)."""
+  blocks' top. Each is the place utensil (setting_utensils' chopstick_form, spoon_form and spoon_mesh, read from that
+  item's parts in the same dump) cut flat where it meets the box's floor; a handle-up one has the same etched band at
+  the same distance from its end, a bowl-up spoon plain steel (colour and normal maps: satin brushed steel, the
+  etching; _setting.etched_steel and steel_swatch)."""
 import math
 
 import mathutils
@@ -30,14 +33,19 @@ LIP = 0.4  # the rounded-over top of a wall, its radius a share of the wall
 FLOOR = 0.15  # the inside floor's height, a share of the box's: a deep box, the utensils standing well down in it
 DIVIDER = (0.012, 0.03)  # studs: the divider's thickness and how far its top stands below the rim
 DIVIDER_EASE = 0.003  # studs: its rounded top edges
-STICK_STATION = 0.05  # studs between a standing utensil's sections (straight, so a few are enough)
-COUNT = {SPOONS: 8, CHOPSTICKS: 12}  # utensils in each bunch: eight spoons, six pairs of chopsticks
-CLEAR = 0.004  # studs kept between two utensils' widest sections
-LEAN = math.radians(4.0)  # the lean of a utensil at the bunch's edge (none at its middle): the bunch fans out a little
+STICK_STATION = 0.1  # studs between a standing utensil's sections: straight, a section at every knot besides
+STICK_SEG = 2  # arc segments in a standing utensil's corners: seen from a little way off, lighter than the place set's
+BOWL_GRID = 10  # a standing spoon's bowl grid, each way
+PAIRS = 6  # pairs of chopsticks
+CLEAR = 0.004  # studs kept between two pairs' widest sections
+LEAN = math.radians(3.0)  # the lean of a pair at the bunch's edge (none at its middle): the bunch fans out a little
+SPOON_FAN = 3  # spoons standing bowl-up, fanned round the bunch's middle, and as many handle-up between them
+BOWL_UP = (0.035, math.radians(6.0))  # a bowl-up spoon's foot from the bunch's middle (studs) and its lean outward
+HANDLE_UP = (0.09, math.radians(3.0))  # a handle-up spoon's foot from the middle and its lean
 WOOD_RELIEF = 0.0008  # studs of grain relief
 
 DETAILS = (
-    ("handle ends, etched bands", (0.0, 0.6, 0.0), 0.5, 25, 35),
+    ("spoon bowls, handle ends, etched bands", (0.0, 0.58, 0.0), 0.5, 25, 30),
     ("walnut corner and rim", (0.33, 0.3, 0.16), 0.16, 35, 25),
     ("inside the box", (0.0, 0.35, 0.0), 0.75, 15, 75),
 )
@@ -70,7 +78,7 @@ def box(ctx, floor):
                       cap_top=True)
     divider.data.transform(mathutils.Matrix.Translation(((xs[0] + xs[1]) / 2, floor, bz)))
     obj = S.join(ctx.mesh_name("Box"), [shell, divider])
-    m, tx = S.mat(ctx, piece["finish"], ctx.name + "Walnut")
+    m, tx = S.grain_mat(ctx, piece["finish"], ctx.name + "Walnut")
     S.wood(tx, bump=WOOD_RELIEF)
     S.finish(obj, [m])
     S.place(obj)
@@ -78,8 +86,8 @@ def box(ctx, floor):
 
 
 def _spots(ctx, block, reach, count):
-    """count bottoms (x, z) on the parts block's footprint: cells of a grid at least one utensil's widest reach plus
-    CLEAR across, chosen at random and jittered within, so no two utensils touch."""
+    """count feet (x, z, yaw) on the parts block's footprint: cells of a grid at least one pair's widest reach plus
+    CLEAR across, chosen at random and jittered within, so no two pairs touch."""
     rnd = kit.rng(ctx, block["name"])
     sx, _, sz = block["size"]
     cell = 2 * reach + CLEAR
@@ -92,48 +100,90 @@ def _spots(ctx, block, reach, count):
             for i, j in cells]
 
 
-def _bunch(ctx, block, knots, floor, count, parts):
-    """The utensils of one bunch, standing on the floor with their ends at the block's top, each a stick from its end
-    (local x 0) cut flat at the floor, leaning out from the bunch's middle in proportion to its distance from it."""
-    top = block["cf"]["pos"][1] + block["size"][1] / 2
+def _stand(obj, foot, out, lean, length, turn):
+    """Stands a utensil built along its local x: turn (4x4) takes it upright with its foot at the origin and its top
+    `length` up; it is then leant by `lean` outward along `out` (a horizontal Vector from the bunch's middle) about its
+    foot and set at `foot` (x, y, z)."""
+    tilt = (mathutils.Matrix.Rotation(lean, 4, mathutils.Vector((out.z, 0.0, -out.x)).normalized())
+            if out.length > 1e-6 and lean else mathutils.Matrix.Identity(4))
+    obj.data.transform(mathutils.Matrix.Translation(foot) @ tilt @ turn)
+    return obj
+
+
+def _grip_up(length, yaw, under):
+    """The turn of a utensil built from its top end (local x 0) down: upright, its top `length` up, turned by yaw
+    about the vertical, its section moved `under` along its thickness first."""
+    return (mathutils.Matrix.Translation((0.0, length, 0.0)) @ mathutils.Matrix.Rotation(yaw, 4, "Y")
+            @ mathutils.Matrix.Rotation(-math.pi / 2, 4, "Z") @ mathutils.Matrix.Translation((0.0, under, 0.0)))
+
+
+def chopsticks(ctx, block, form, floor, top, steel, parts):
+    """The pairs: two sticks face to face, grip up, each pair at its own spot and turn."""
     centre = mathutils.Vector((block["cf"]["pos"][0], 0.0, block["cf"]["pos"][2]))
+    x0 = form["knots"][0][0]
+    knots = [(x - x0, w, h) for x, w, h in form["knots"]]
     w, h = knots[0][1], knots[0][2]
-    reach = math.hypot(w / 2, h / 2)
-    spots = _spots(ctx, block, reach, count)
     edge = math.hypot(block["size"][0] / 2, block["size"][2] / 2)
-    for k, (x, z, yaw) in enumerate(spots):
+    for k, (x, z, yaw) in enumerate(_spots(ctx, block, math.hypot(w / 2, h), PAIRS)):
         out = mathutils.Vector((x, 0.0, z)) - centre
         lean = LEAN * min(out.length / edge, 1.0)
         length = (top - floor) / math.cos(lean)
-        stick = S.stick(ctx.mesh_name(block["name"], k), S.cut_knots(knots, length), STICK_STATION, U.STICK_CORNER,
-                        U.STICK_SEG, flat_end=True)
-        tilt = (mathutils.Matrix.Rotation(lean, 4, mathutils.Vector((out.z, 0.0, -out.x)).normalized())
-                if out.length > 1e-6 else mathutils.Matrix.Identity(4))
-        stick.data.transform(mathutils.Matrix.Translation((x, floor, z)) @ tilt
-                             @ mathutils.Matrix.Translation((0.0, length, 0.0)) @ mathutils.Matrix.Rotation(yaw, 4, "Y")
-                             @ mathutils.Matrix.Rotation(-math.pi / 2, 4, "Z")
-                             @ mathutils.Matrix.Translation((0.0, -h / 2, 0.0)))
-        parts.append(stick)
+        for side, under in enumerate((0.0, -h)):  # the pair's two sticks, either side of its middle
+            stick = S.stick(ctx.mesh_name(CHOPSTICKS, k, side), S.cut_knots(knots, length), STICK_STATION,
+                            U.STICK_CORNER, STICK_SEG, flat_end=True, at_knots=True)
+            stick.data.materials.append(steel)
+            parts.append(_stand(stick, (x, floor, z), out, lean, length, _grip_up(length, yaw, under)))
+
+
+def spoons(ctx, block, form, floor, top, banded, plain, parts):
+    """SPOON_FAN spoons bowl-up round the bunch's middle, their concave sides facing out, and as many handle-up
+    between them, their flat faces across the bunch."""
+    centre = (block["cf"]["pos"][0], block["cf"]["pos"][2])
+    t = form["t"]
+    x0 = form["knots"][0][0]
+    cx, a, _, _ = form["bowl"]
+    tip = cx + a  # the bowl's end along the spoon's x
+    knots = [(x - x0, w, h) for x, w, h in form["knots"]]
+    turn0 = kit.rng(ctx, SPOONS).uniform(0, 2 * math.pi)
+    for k in range(SPOON_FAN):
+        for up, (foot_r, lean) in ((True, BOWL_UP), (False, HANDLE_UP)):
+            theta = turn0 + 2 * math.pi * (k + (0.0 if up else 0.5)) / SPOON_FAN
+            out = mathutils.Vector((math.cos(theta), 0.0, math.sin(theta)))
+            foot = (centre[0] + foot_r * out.x, floor, centre[1] + foot_r * out.z)
+            length = (top - floor) / math.cos(lean)
+            if up:
+                obj = U.spoon_mesh(ctx.mesh_name("SpoonUp", k), form, BOWL_GRID, tip - length, STICK_STATION,
+                                   STICK_SEG)
+                # its x up, its concave side (+y) out along `out`, the cut handle on the floor
+                turn = (mathutils.Matrix.Rotation(math.pi - theta, 4, "Y") @ mathutils.Matrix.Rotation(math.pi / 2, 4, "Z")
+                        @ mathutils.Matrix.Translation((-(tip - length), -t / 2, 0.0)))
+                obj.data.materials.append(plain)
+            else:
+                obj = S.stick(ctx.mesh_name("SpoonDown", k), S.cut_knots(knots, length), STICK_STATION,
+                              U.STICK_CORNER, STICK_SEG, flat_end=True, at_knots=True)
+                turn = _grip_up(length, -theta, -t / 2)
+                obj.data.materials.append(banded)
+            parts.append(_stand(obj, foot, out, lean, length, turn))
 
 
 def utensils(ctx, floor):
     place = tc.TableCtx(PLACE, ctx.specs, U.NAME)
     chop = U.chopstick_form(place)
     spoon = U.spoon_form(place)
-    g0 = chop["knots"][0][0]
     bx, band_l, tone = chop["band"]
-    parts = []
-    for name, form in ((CHOPSTICKS, chop), (SPOONS, spoon)):
-        x0 = form["knots"][0][0]
-        knots = [(x - x0, w, h) for x, w, h in form["knots"]]
-        _bunch(ctx, ctx.piece(name), knots, floor, COUNT[name], parts)
+    finish = ctx.piece(CHOPSTICKS)["finish"]
     top = ctx.piece(CHOPSTICKS)["cf"]["pos"][1] + ctx.piece(CHOPSTICKS)["size"][1] / 2
-    obj = S.join(ctx.mesh_name("Utensils"), parts)
-    steel = ctx.piece(CHOPSTICKS)["finish"]
     # the band at the place utensils' distance from the end, measured down from the ends at the blocks' top
-    S.finish(obj, [S.etched_steel(ctx, steel, ctx.name + "Steel", (top - (bx - g0), band_l, tone), along="Y")])
+    banded = S.etched_steel(ctx, finish, ctx.name + "Steel", (top - (bx - chop["knots"][0][0]), band_l, tone),
+                            along="Y")
+    plain = S.etched_steel(ctx, finish, ctx.name + "PlainSteel", None, along="Y")
+    parts = []
+    chopsticks(ctx, ctx.piece(CHOPSTICKS), chop, floor, top, banded, parts)
+    spoons(ctx, ctx.piece(SPOONS), spoon, floor, top, banded, plain, parts)
+    obj = S.join(ctx.mesh_name("Utensils"), parts)
+    S.finish(obj, [])
     S.place(obj)
-    return ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.swatch(ctx, steel))
+    return ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.steel_swatch())
 
 
 def build(ctx):

@@ -6,7 +6,7 @@ Meshes:
   DishBridge, each well hollowed to a shallow cup with a rolled rim, an unglazed foot ring underneath.
 - Oil: the sesame oil filling its well to just under the rim (the parts oil's finish, so it keeps its see-through
   look).
-- Sauce: coarse salt crystals floating at the oil's surface over the parts Salt spots, the ssamjang mound from the
+- Sauce: coarse salt, irregular opaque white crystals resting proud of the oil's surface over the parts Salt spots, the ssamjang mound from the
   well's floor up to the parts mound's top, and sesame seeds on it (the parts Sesame and a few more round them).
 Surfaces: glazed stoneware (colour), the oil (colour), the paste with its flecks (colour and normal)."""
 import math
@@ -33,6 +33,9 @@ GAP = 0.0015  # studs between contents and the glaze, so they never share a surf
 SALT_SPREAD = 1.6  # crystals scatter this many Salt diameters round each spot
 SALT_GRAINS = 4  # coarse crystals round each parts Salt spot
 SALT_SIZE = (0.35, 0.7)  # a crystal's edge as shares of the parts Salt's diameter
+SALT_JAGGED = 0.22  # each corner of a crystal moved up to this share of its edge, so no two are cubes
+SALT_PROUD = 0.3  # a crystal's middle stands this share of its edge above the oil: it reads as salt, not glass in oil
+SALT_RELIEF = 0.0006  # studs of relief on a crystal's faces
 MOUND_BUMPS = 0.18
 MOUND_ABOVE = 0.6  # the dollop's peak stands this share of the parts mound's height above the rim: it sits in the well
 MOUND_SPREAD = 0.8  # a spooned dollop sits narrower than the parts' lowest disc
@@ -110,7 +113,10 @@ def oil(ctx, inner, floor, h):
 
 def _sauce_mats(ctx):
     salt_m, t = S.mat(ctx, ctx.find("Salt")[0]["finish"], ctx.name + "Salt")
-    t.colour(t.remap(t.noise(t.coords(), 400.0, 2.0, 0.5), 0.3, 0.7, 0.9, 1.04), 0.6)
+    grit = t.noise(t.coords(), 900.0, 3.0, 0.6)
+    chalk = t.noise(t.coords(offset=(2.0, 7.0, 3.0)), 180.0, 2.0, 0.5)
+    t.colour(t.mul(t.remap(chalk, 0.3, 0.7, 0.94, 1.08), t.remap(grit, 0.3, 0.7, 0.96, 1.03)), 0.35)
+    t.bump(grit, SALT_RELIEF)
     paste_m, t = S.mat(ctx, ctx.find("Ssamjang")[0]["finish"], ctx.name + "Paste")
     lumps = t.noise(t.coords(), 160.0, 6.0, 0.6)
     flecks = t.remap(t.noise(t.coords(offset=(3.0, 1.0, 2.0)), 380.0, 2.0, 0.6), 0.68, 0.74, 1.0, 0.55)
@@ -134,10 +140,12 @@ def sauce(ctx, floor, level):
             g = geometry.bevelled_box(ctx.mesh_name("Salt", i, j), (e, e * rnd.uniform(0.6, 0.9), e * rnd.uniform(0.7, 1)),
                                       e * 0.15, 1)
             geometry.apply_modifiers(g)
+            for v in g.data.vertices:
+                v.co += mathutils.Vector([rnd.uniform(-SALT_JAGGED, SALT_JAGGED) * e for _ in range(3)])
             rot = mathutils.Euler([rnd.uniform(0, math.pi) for _ in range(3)]).to_matrix().to_4x4()
             p = s["cf"]["pos"]
             off = (rnd.uniform(-SALT_SPREAD, SALT_SPREAD) * d, 0.0, rnd.uniform(-SALT_SPREAD, SALT_SPREAD) * d)
-            g.data.transform(mathutils.Matrix.Translation((p[0] + off[0], level, p[2] + off[2])) @ rot)
+            g.data.transform(mathutils.Matrix.Translation((p[0] + off[0], level + e * SALT_PROUD, p[2] + off[2])) @ rot)
             g.data.materials.append(salt_m)
             parts.append(g)
     mounds = sorted(ctx.find("Ssamjang"), key=lambda p: -p["size"][1])

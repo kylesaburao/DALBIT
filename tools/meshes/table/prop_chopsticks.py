@@ -43,6 +43,6 @@ def build(ctx):
     base = block["cf"]["pos"][1] - block["size"][1] / 2
     off = (w + width * GAP) / 2
     S.place(obj, mathutils.Matrix.Translation((centre[0], base, centre[2] - off)))
-    out = [ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.swatch(ctx, STEEL))]
+    out = [ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.steel_swatch())]
     ctx.copy(obj, roblox_matrix((0.0, 0.0, 2 * off)))
     return out

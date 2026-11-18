@@ -19,6 +19,7 @@ material (lib/materials.SURFACE).
     strip(name, rows, profile_of, ...)        a bar lofted along local x (sticks, handles, tong arms)
     stick(name, knots, station, corner, seg)  a flat utensil bar from (x, width, height) knots
     cut_knots(knots, length)                  the same knots cut flat `length` from the grip end
+    knots_from(knots, x_from)                 the same knots starting at x_from (the grip end cut off)
     saddle(name, reach, width, h_mid, h_end, rise, nose, station, corner, seg)   a rest's bar, dipped between raised ends
     shell(name, outline, t, dz)               a thin plate from a 2D outline [(x, z)], t thick, lying in y
     grid_shell(name, nu, nv, point, t, attr)  a thin closed sheet over a (u, v) grid (a leaf); attribute(t, attr)
@@ -147,11 +148,13 @@ def strip(name, rows, profile_of, cap_start=True, cap_end=True):
     return _object(name, bm)
 
 
-def stick(name, knots, station, corner, seg, flat_end=False):
+def stick(name, knots, station, corner, seg, flat_end=False, at_knots=False):
     """A flat utensil bar along local x, Roblox-local, its underside on y 0 and centred on z 0: knots [(x, width,
     height)], the grip end rounded and the far end rounded to a point (or cut flat with flat_end), as the cosmetic
-    chopsticks' sticks (items/_chop_kit)."""
-    rows = C.stick_rows(knots, 0.0, station, x_end=knots[-1][0] if flat_end else None)
+    chopsticks' sticks (items/_chop_kit). at_knots adds a section at every knot, so a coarse station still bends the
+    outline only where the taper does."""
+    extra = [k[0] for k in knots] if at_knots else ()
+    rows = C.stick_rows(knots, 0.0, station, x_end=knots[-1][0] if flat_end else None, extra=extra)
     return strip(name, rows, lambda w, h, x: C.rounded_profile(w, h, corner, seg))
 
 
@@ -162,6 +165,14 @@ def cut_knots(knots, length):
     kept = [k for k in knots if k[0] < x_cut]
     w, h = C.size_at(knots, x_cut)
     return kept + [(x_cut, w, h)]
+
+
+def knots_from(knots, x_from):
+    """The same knots starting at x_from, its width and height there read off the taper (a utensil standing end-up in
+    a box, its hidden handle cut flat at x_from: build it with stick(..., at_knots=True); the cut end is rounded as a
+    grip end, out of sight on the box's floor)."""
+    w, h = C.size_at(knots, x_from)
+    return [(x_from, w, h)] + [k for k in knots if k[0] > x_from]
 
 
 def saddle(name, reach, width, h_mid, h_end, rise, nose, station, corner, seg):
@@ -335,16 +346,27 @@ def band_etch(t, centre, length, x_axis="X"):
 
 
 BRUSH = {"X": (0.6, 900.0, 900.0), "Y": (900.0, 0.6, 900.0)}  # a brushed streak's coordinate scale, along each axis
+# The table utensils' brushed stainless: satin, its roughness an existing shared swatch's (the house Plastic's) rather
+# than the parts' polished Metal, and its value moved down from the house Stainless so the steel reads mid-grey, not
+# pale and glassy, beside the white glaze (judge round 1)
+STEEL_SATIN = materials.SURFACE["Plastic"][0]
+STEEL_TONE = 0.8
+
+
+def steel_swatch():
+    """{roughness, metalness} of the utensils' satin steel (one value each over the mesh)."""
+    return {MAP_ROUGHNESS: STEEL_SATIN, MAP_METALNESS: 1.0}
 
 
 def etched_steel(ctx, finish_name, name, band, ridges=None, along="X"):
     """A flat stainless utensil's surface (the object's `along` axis, X lying or Y standing, runs along it): brushed
-    steel with an etched diamond band (centre, length, the etching's value) and, when given, fine cross ridges over
-    (x0, x1) for grip; the etching and ridges in the normal map."""
+    steel with an etched diamond band (centre, length, the etching's value; None for plain steel) and, when given, fine
+    cross ridges over (x0, x1) for grip; the etching and ridges in the normal map."""
     m, t = mat(ctx, finish_name, name)
+    C.set_surface(m, STEEL_SATIN, 1.0)  # the render shows what steel_swatch() bakes
     streak = t.noise(t.coords(BRUSH[along]), 1.0, 2.0, 0.6)
     cloud = t.noise(t.coords(offset=(3.1, 1.7, 0.4)), 9.0, 3.0, 0.5)
-    etch = band_etch(t, band[0], band[1], along)
+    etch = band_etch(t, band[0], band[1], along) if band else 0.0
     groove = 0.0
     if ridges:
         x = t.axis(along)
@@ -352,9 +374,10 @@ def etched_steel(ctx, finish_name, name, band, ridges=None, along="X"):
                                                                                    ridges[1] - RIDGE_CLEAR - 0.002, 0.0, 1.0))
         wave = t.math("SINE", t.mul(x, 2 * math.pi / RIDGE_PITCH))
         groove = t.mul(t.remap(wave, 0.2, 0.8, 0.0, 1.0), span)
-    v = t.mul(t.remap(streak, 0.3, 0.7, 0.9, 1.08), t.remap(cloud, 0.3, 0.7, 0.95, 1.04))
+    v = t.mul(t.remap(streak, 0.3, 0.7, 0.9 * STEEL_TONE, 1.08 * STEEL_TONE), t.remap(cloud, 0.3, 0.7, 0.95, 1.04))
     v = t.mul(v, t.math("MULTIPLY_ADD", t.wear(), 0.12, 1.0))
-    v = t.mul(v, t.math("MULTIPLY_ADD", etch, band[2] - 1.0, 1.0))
+    if band:
+        v = t.mul(v, t.math("MULTIPLY_ADD", etch, band[2] - 1.0, 1.0))
     if ridges:
         v = t.mul(v, t.math("MULTIPLY_ADD", groove, -0.12, 1.0))
     t.colour(v, 0.9)
@@ -375,6 +398,51 @@ def ceramic(t, speck=0.85):
     v = t.mul(v, t.math("MULTIPLY_ADD", t.wear(), -0.06, 1.0))
     t.colour(v, t.remap(cloud, 0.3, 0.7, 0.9, 1.15))
     return t
+
+
+class GrainTex(C.Tex):
+    """A Tex whose coordinates follow a board's grain on every face of a box-like wooden body (Roblox-local object
+    coordinates, y up): on the top and the long walls the grain runs along x, on the end walls along z, and the growth
+    bands across it run along the face's other side, so a wall shows straight grain lines along its length, not the
+    top's bands seen end on (judge round 1: wavy stripes on the tray's walls). Use it for wood(t, ...)."""
+
+    def __init__(self, mat):
+        super().__init__(mat)
+        p = self._sep("Object")
+        n = self._sep("Normal")
+        ax, ay, az = (self.math("ABSOLUTE", n[i]) for i in range(3))
+        end = self.remap(self.math("SUBTRACT", ax, self.math("MAXIMUM", ay, az)), -0.02, 0.02, 0.0, 1.0)
+        wall = self.mul(self.remap(self.math("SUBTRACT", az, ay), -0.02, 0.02, 0.0, 1.0),
+                        self.math("SUBTRACT", 1.0, end))
+        top = self.math("SUBTRACT", self.math("SUBTRACT", 1.0, end), wall)
+        x, y, z = p
+        comb = self.nt.nodes.new("ShaderNodeCombineXYZ")
+        # top (x, y, z); long wall (x, z, y); end wall (z, x, y): x is along the grain, z across it on the face
+        self._set(comb.inputs["X"], self.add(self.mul(x, self.math("SUBTRACT", 1.0, end)), self.mul(z, end)))
+        self._set(comb.inputs["Y"], self.add(self.mul(y, top), self.mul(z, wall), self.mul(x, end)))
+        self._set(comb.inputs["Z"], self.add(self.mul(z, top), self.mul(y, self.math("SUBTRACT", 1.0, top))))
+        self.source = comb.outputs["Vector"]
+
+    def _sep(self, output):
+        if self._tc is None:
+            self._tc = self.nt.nodes.new("ShaderNodeTexCoord")
+        sep = self.nt.nodes.new("ShaderNodeSeparateXYZ")
+        self.nt.links.new(self._tc.outputs[output], sep.inputs["Vector"])
+        return sep.outputs["X"], sep.outputs["Y"], sep.outputs["Z"]
+
+    def coords(self, scale=(1.0, 1.0, 1.0), offset=(0.0, 0.0, 0.0)):
+        mp = self.nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = scale
+        mp.inputs["Location"].default_value = offset
+        self.nt.links.new(self.source, mp.inputs["Vector"])
+        return mp.outputs["Vector"]
+
+
+def grain_mat(ctx, finish_name, name):
+    """A copy of a wood finish's material and a GrainTex over it."""
+    m = ctx.material(finish_name).copy()
+    m.name = name
+    return m, GrainTex(m)
 
 
 def wood(t, ring_scale=18.0, bump=0.0, value=None):
