@@ -516,6 +516,7 @@ and runs rojo. Run it through its wrapper `tools/rs/bin/msizes` (built from the 
 msizes disk [--project <file>] --out <disk.tsv> [<checkout>]
 msizes snippet <disk.tsv> --digest
 msizes compare <disk.tsv> --digest <digest.txt>
+msizes snippet <disk.tsv> --kit-opts
 msizes snippet <disk.tsv> --folder <name>...
 msizes compare <disk.tsv> --folders <place.tsv>...
 msizes snippet <disk.tsv> [--page N] [--page-size S]
@@ -527,8 +528,25 @@ line per folder (`<folder>`, script count, hash), about 100 lines, short enough 
 can't save `execute_luau` output, so the paged rows below cost it about 1,500 retyped lines). `compare --digest` prints
 the folders whose count or hash differ or that one side lacks, then a `rows:` line with the `snippet --folder` command
 for them; its rows (a few folders) are pasted and checked with `compare --folders`. The paged flow stays for a full
-row-level check. The hash is FNV-1a 32-bit over a folder's sorted `name<TAB>class<TAB>size` rows joined by LF, shown as
-8 hex digits (defined once in `snippet.rs`; a folder is a script's parent, its name the full name without the last
+row-level check.
+
+**The kit route replaces pasting the snippet** (brief 70 item 2, tool 8): the PlayKit's `PlayKitSizes` module
+(`studio/services/ServerStorage/DalbitPlayKit/`, synced to ServerStorage, Edit data model) returns the digest's and the
+folder snippet's output byte for byte, so only the roots are passed. `snippet --kit-opts` prints that one argument from the
+disk TSV (`{ roots = { "ServerStorage", ... } }`, the snippet's `ROOTS`; stand-alone, no `--digest`, `--folder` or
+`--page`). The agent runs, with that line as `<opts>`:
+
+```
+return require(game:GetService("ServerStorage").DalbitPlayKit.PlayKitSizes).digest(<opts>)
+return require(game:GetService("ServerStorage").DalbitPlayKit.PlayKitSizes).folder("<folder>", <opts>)
+```
+
+(`folder` also takes a list of names in one call, one call equal to one `snippet --folder a --folder b`). The output goes
+to `compare --digest` and `compare --folders` unchanged. The snippet route stays for a place whose kit is missing or
+stale; `tools/rs/msizes/tests/digest.rs` diffs the kit's output with the snippets' on one mock tree.
+
+The hash is FNV-1a 32-bit over a folder's sorted `name<TAB>class<TAB>size` rows joined by LF, shown as
+8 hex digits (defined in `snippet.rs` and, as the kit's copy, `PlayKitSizesScan.fnv1a`, held equal by the parity test; a folder is a script's parent, its name the full name without the last
 segment).
 
 - **`disk`** runs a one-shot `rojo sourcemap <file> -o <temp>` in the checkout (default the current folder; `<file>`
