@@ -71,6 +71,7 @@ PS_FILE_ENV = "MOONLIGHT_GUARD_PS_FILE"  # tests only: a process list in `ps -Ao
 MAIN_ENV = "MOONLIGHT_GUARD_MAIN"  # tests only: the main checkout, for fixture trees
 
 GATE_RULE = 'docs/ops/rules.md "No working around the gate"'
+GATE_SCRATCH_COPY = os.path.realpath("/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/b0da2e4f-7ba5-4a3e-9ef2-29c30de0361a/scratchpad/rust-land-simple/gatetree")  # the user's one exception, 2026-11-17
 ROJO_QUIRKS = 'docs/ops/rojo.md "Rojo quirks"'
 SEOUL_RULE = 'docs/BUILDER.md "Seoul plan runs"'
 LONG_RUNS = 'docs/BUILDER.md "Never block on long runs"'
@@ -195,6 +196,8 @@ def _protected(word: str, cwd: str, deleting: bool = False) -> str | None:
         if not candidate:
             continue
         full = resolve(candidate, cwd)
+        if os.path.realpath(full).startswith(GATE_SCRATCH_COPY + os.sep):
+            continue
         for p in PROTECTED_FILES:
             if full.endswith(os.sep + p) or candidate == p:
                 return p
