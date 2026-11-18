@@ -217,4 +217,4 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
     the hand may pick up, or, holding something, toward a valid spot, while the cursor is on it, and back to rest when
     it leaves; (3) natural limits: the elbow bends down and out, never backwards, the shoulder within a forward cone,
     nothing past arm's length (out of reach is not usable); (4) eased motion, no snapping; (5) a bite stays an
-    animation, never IK. Every limit and time is a Kit value. This replaces "the arm follows the cursor". No Play check for the arm (the user: "skip the IK arm playtest"): it lands on its offline tests.
+    animation, never IK. Every limit and time is a Kit value. This replaces "the arm follows the cursor". No Play check for the arm (the user: "skip the IK arm playtest"): it lands on its offline tests. Reach (the director, keeping today's reach): a larger lean (Kit LeanMax) lets the arm cover the diner's whole setting; past that the arm stays at rest and a click still acts, the server judging reach as today.
