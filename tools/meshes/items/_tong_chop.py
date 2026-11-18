@@ -4,7 +4,8 @@ with its accents (bands, an end cap, a sleeve or a ribbed pad) turned round the 
 in the procedural finish of the tongs item it comes from (_batch4_forms.dress with that module's own settings), so the
 copper, moonstone, titanium, gilt and jade read as the tongs did, baked on the chopsticks' own UVs.
 
-Each item is two textured meshes, the sticks and the accents (each finish has its own metalness, so its own mesh),
+Each item is one or two textured meshes: the sticks, with any accent of the same metalness joined in under its own
+material (one atlas), and the accents of another metalness as their own mesh (a mesh has one metalness). They are
 placed by CatalogueMeshes in the item's frame (unit: the house pair's length) and welded by the runtime to one root;
 the runtime scales the pair to the held length (Kit.Food.Eat.Chopsticks).
 
@@ -34,10 +35,14 @@ def item_id(finish):
     return C.IDS[finish]
 
 
+def sticks_name(finish):
+    """The sticks mesh's upload name."""
+    return C.UPLOAD[finish]
+
+
 def mesh_names(finish, accents_part):
     """(sticks mesh, accents mesh) upload names: the finish's name, and that plus the accents' part name."""
-    base = C.UPLOAD[finish]
-    return base, base + accents_part
+    return sticks_name(finish), sticks_name(finish) + accents_part
 
 
 def grip_span(ctx):
@@ -74,8 +79,9 @@ def accent_finish(ctx, accents):
     return finishes.pop()
 
 
-def sticks(ctx, name, mat, corner, segments):
-    """The pair's sticks as one mesh in `mat`, with the convexity, Wear and Cavity attributes the finishes read."""
+def sticks(ctx, name, mat, corner, segments, extra=()):
+    """The pair's sticks as one mesh in `mat`, with the convexity, Wear and Cavity attributes the finishes read.
+    extra: (material, parts) groups joined into the same mesh (accents with the sticks' metalness, accent_parts)."""
     knots = K.stick_knots(ctx)
     parts = []
     for i, g in enumerate(K.pieces(ctx, STICK_PIECE)):
@@ -83,7 +89,12 @@ def sticks(ctx, name, mat, corner, segments):
                    lambda w, h, x: K.rounded_profile(w, h, corner, segments))
         o.data.materials.append(mat)
         parts.append(o)
-    return F.wear_attributes(K.finish_mesh(name, parts, (mat,)))
+    mats = [mat]
+    for m, more in extra:
+        if m not in mats:
+            mats.append(m)
+        parts += more
+    return F.wear_attributes(K.finish_mesh(name, parts, tuple(mats)))
 
 
 def ribs(period, depth):
@@ -107,6 +118,11 @@ def bead(amount):
 def accents(ctx, name, mat, corner, segments, kinds):
     """Every dumped piece of each Accent in `kinds`, turned round its stick, as one mesh in `mat`, with the Wear and
     Cavity attributes."""
+    return F.wear_attributes(K.finish_mesh(name, accent_parts(ctx, mat, corner, segments, kinds), (mat,)))
+
+
+def accent_parts(ctx, mat, corner, segments, kinds):
+    """Every dumped piece of each Accent in `kinds`, turned round its stick, in `mat`: the unjoined parts."""
     knots = K.stick_knots(ctx)
     parts = []
     for a in kinds:
@@ -123,7 +139,7 @@ def accents(ctx, name, mat, corner, segments, kinds):
             o = K.collar(ctx, a.piece, p, knots, corner, segments, **opts)
             o.data.materials.append(mat)
             parts.append(o)
-    return F.wear_attributes(K.finish_mesh(name, parts, (mat,)))
+    return parts
 
 
 def tag(ctx, obj, finish, maps=(), rough=None):
