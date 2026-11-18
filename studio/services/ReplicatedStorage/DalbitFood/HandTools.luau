@@ -1,7 +1,7 @@
 --!strict
 -- HandTools: the hand client's food and drink tools (brief 37 T9). Thin Roblox glue over ToolHit (what the cursor is
--- on, as ToolIntent's records), ToolIntent (the act a press makes) and ToolAnim with ToolAnimPlayer (the use's gesture
--- and sounds). HandClient makes one and calls it in a few places; every name is Kit's, ToolNames', Hand's or Spots'.
+-- on, as ToolIntent's records), ToolIntent (the act a press makes) and ToolAnim and ToolReact with ToolAnimPlayer (the
+-- use's gesture, reaction and sounds). HandClient makes one and calls it in a few places; every name is Kit's, ToolNames', Hand's or Spots'.
 --   The tool out (out): the character's equipped Tool carrying Kit.Food.Tools.ToolAttr.Kind of a food or drink kind; gear
 -- is none. While one is out the hand targets as empty-handed (the item under the cursor, for a fold, a mix, a bottle
 -- tool's pour or the water bottle's pick) and hover gives the glows: over your own table (seated: the cursor on its
@@ -13,7 +13,8 @@
 -- Remotes.Tools (seq, act, ...) as ToolServer reads them: Use (), Drop (), PutBack, Grill, Scrap (key, spotId, at: the
 -- landing in the world), Dip (key, spotId, at: the same, onto the dipping dish), Blow (), Fold (key, leafId), Mix (key,
 -- id). A Use plays its gesture and its bite, sip or swig sound at
--- once (answers 5, 54, 84, 148); while it plays a press is ignored (25). The water bottle's pick and a pour (the water
+-- once (answers 5, 54, 84, 148; for a kind ToolReact types, its gesture, the reaction clip that follows and the eater's own
+-- sound, ToolAnim's gesture where Kit has no id for the clip); while it plays a press is ignored (25). The water bottle's pick and a pour (the water
 -- bottle's or a bottle tool's, into a held-out glass or, a bottle tool's, a glass on your table: answers 148, 151) go
 -- back to the hand as a HandIntent (Remotes.Hand's Pick, PourBegin, whose server checks reach and table access; the
 -- release is the hand's PourEnd). An empty glass's sip and a mismatched pour tick (Kit.Food.Hand.Sounds.Spot); a full
@@ -21,8 +22,8 @@
 -- nothing with the water bottle is the hand's own.
 --   A hot piece out (brief 74; the Tool's ToolAttr.HotUntil past the server time makes ToolIntent.Tool.hot): where a press
 -- would be a bite, ToolIntent makes it a Hold, which sends nothing and waits on its release (HandHold): released before
--- Kit.Food.Eat.Hot.HoldSeconds it is a Use (a bite, its gesture and sound as any), held that long it is a Blow, sent at
--- once. HandClient calls tools.release(input) on every InputEnded.
+-- Kit.Food.Eat.Hot.HoldSeconds it is a Use (a bite, its gesture and sound as any), held that long it is a Blow (the BlowCool
+-- clip and its sound), sent at once. HandClient calls tools.release(input) on every InputEnded.
 --   Remotes.ToolsResult (seq, ok, reason): a refused Use stops its gesture (the server corrects, 84), a put back that
 -- landed clinks or taps (33), Spot ticks. A food or drink Tool that comes into your hand for the first time this session
 -- clinks or taps (a pick-up, 33); a switch plays nothing.
@@ -62,6 +63,7 @@ local UserInputService = game:GetService("UserInputService")
 local Hand = require("./Hand")
 local Spots = require("./Spots")
 local BiteRules = require("./BiteRules")
+local EatDepthNames = require("./EatDepthNames")
 local HandAim = require("./HandAim")
 local HandCompany = require("./HandCompany")
 local HandHold = require("./HandHold")
@@ -133,6 +135,14 @@ local TOP = "Top"
 
 local I, N, W = ToolIntent.INPUT, ToolIntent.INTENT, ToolIntent.WHY
 local ACT = ToolNames.ACT
+-- the Tool's Grade attribute values by value
+local Grade = EatDepthNames.GRADE
+local GRADES: { [string]: EatDepthNames.Grade } = {
+	[Grade.Perfect] = Grade.Perfect :: EatDepthNames.Grade,
+	[Grade.Done] = Grade.Done :: EatDepthNames.Grade,
+	[Grade.Burnt] = Grade.Burnt :: EatDepthNames.Grade,
+	[Grade.Under] = Grade.Under :: EatDepthNames.Grade,
+}
 -- the intents that go out on Remotes.Tools onto a spot of the table
 local ONTO =
 	table.freeze({ [N.PutBack] = true, [N.Grill] = true, [N.Scrap] = true, [N.Dip] = true } :: { [string]: boolean })
@@ -179,6 +189,13 @@ function HandTools.new(deps: Deps): Tools
 	local topOutline: HandOutline.Outline? = nil
 	local warnedTop: { [string]: boolean } = {}
 	local hold = HandHold.new(E.Hot.HoldSeconds)
+	local reactCfg: ToolReact.Cfg = {
+		ByKind = E.React.ByKind,
+		Order = E.React.Order,
+		Clips = E.React.Clips,
+		Sounds = E.React.Sounds,
+		Word = E.Word.Text,
+	}
 	local tools = {} :: Tools
 
 	function tools.out(character: Model): (ToolIntent.Tool?, Tool?)
@@ -414,8 +431,18 @@ function HandTools.new(deps: Deps): Tools
 		return true
 	end
 
-	-- a bite or sip: its gesture and sound at once, then the act
-	local function use(character: Model, tool: Tool, kind: string)
+	local function isLeft(): boolean
+		return player:GetAttribute(H.LeftHandedAttr) == true
+	end
+
+	-- the Tool's Grade attribute as a grade, nil for none or a value that is not one
+	local function gradeOf(tool: Tool): EatDepthNames.Grade?
+		local grade = tool:GetAttribute(A.Grade)
+		return if type(grade) == "string" then GRADES[grade] else nil
+	end
+
+	-- a use of a kind ToolReact doesn't type: the act, the use's own gesture and sound
+	local function useOwn(character: Model, tool: Tool, kind: string)
 		local u: ToolAnim.Use = ToolAnim.useFor(kind, tool:GetAttribute(T.BurntAttribute) == true)
 		if not sendTool(ACT.Use, kind) then
 			return
@@ -427,14 +454,52 @@ function HandTools.new(deps: Deps): Tools
 		end
 	end
 
+	-- a bite or sip, then the act: ToolReact picks the gesture, the reaction that follows it and the eater's own sound
+	-- (others hear BiteMoment, not this). A gesture Kit has no animation id for falls back to the use's own (ToolAnim);
+	-- the reaction starts when the gesture's window ends
+	local function use(character: Model, tool: Tool, kind: string)
+		if reactCfg.ByKind[kind] == nil then
+			useOwn(character, tool, kind) -- a kind ToolReact has no type for (Rice, Bottle): the use's own gesture and sound
+			return
+		end
+		local hotUntil, item = tool:GetAttribute(A.HotUntil), tool:GetAttribute(A.Id)
+		local left = isLeft()
+		local react = ToolReact.of({
+			kind = kind,
+			item = if type(item) == "string" then item else nil,
+			grade = gradeOf(tool),
+			hotUntil = if type(hotUntil) == "number" then hotUntil else nil,
+			now = workspace:GetServerTimeNow(),
+			left = left,
+		}, tools.company(character), reactCfg)
+		if not sendTool(ACT.Use, kind) then
+			return
+		end
+		if not anim:playClip(character, react.use, false) then
+			anim:play(character, ToolAnim.useFor(kind, tool:GetAttribute(T.BurntAttribute) == true))
+		end
+		deps.play(react.sound)
+		local gestureEnds = anim:pausedUntil()
+		if react.reaction ~= nil and gestureEnds ~= nil then
+			anim:react(character, react.reaction, math.max(0, gestureEnds - workspace:GetServerTimeNow()))
+		end
+	end
+
+	-- a blow on a hot piece: its act, the BlowCool clip (a use's own gesture while Kit has no id for it) and the sound
+	local function blow(character: Model, tool: Tool, kind: string)
+		if not sendTool(ACT.Blow, kind) then
+			return
+		end
+		if not anim:playClip(character, E.React.Clips.Blow.Key, isLeft()) then
+			anim:play(character, ToolAnim.useFor(kind, tool:GetAttribute(T.BurntAttribute) == true))
+		end
+		deps.play(E.React.Sounds.Blow)
+	end
+
 	-- a held press ends: released early it is a bite (Use, with its gesture), held to Kit.Food.Eat.Hot.HoldSeconds it is a
 	-- blow (Blow), sent at once and not waited on
 	local function holdResult(result: HandHold.Result?)
 		if result == nil then
-			return
-		end
-		if result.act == ACT.Blow then
-			sendTool(ACT.Blow, result.kind)
 			return
 		end
 		local character = player.Character
@@ -442,7 +507,11 @@ function HandTools.new(deps: Deps): Tools
 			return
 		end
 		local _, tool = tools.out(character)
-		if tool ~= nil then
+		if tool == nil then
+			return
+		elseif result.act == ACT.Blow then
+			blow(character, tool, result.kind)
+		else
 			use(character, tool, result.kind)
 		end
 	end
