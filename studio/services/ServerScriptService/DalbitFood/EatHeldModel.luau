@@ -708,10 +708,11 @@ function EatHeldModel.install(world: any, m: any)
 	end
 
 	-- a seat Tool's model (the seated CHOPSTICKS or SCISSORS, brief 74 item 35) welded at the hand by its gear's
-	-- Kit.Food.Tools.Grip row, with no entry held: made ready once (led by its largest part, its pivot kept, its parts
-	-- welded, its grip box and the gear kept on it as a Tool's copy's), then seated as gripModel seats a copy
+	-- Kit.Food.Tools.Grip row, with no entry held: made ready once, while it has no PrimaryPart (led by its largest part,
+	-- its pivot kept, its parts welded, its grip box and the gear kept on it as a Tool's copy's), then seated as
+	-- gripModel seats a copy
 	function world.gripSeat(char: Diner, model: Inst, gear: string, left: boolean?): boolean
-		if model:GetAttribute(gripKindAttr) == nil then
+		if model.PrimaryPart == nil then
 			local copy, primary = lead(model)
 			if copy == nil or primary == nil then
 				warnOnce("seatPrimary", "a " .. gear .. " seat tool has no part: it stays in the Backpack")

@@ -403,6 +403,32 @@ test("a seat Tool's model: gripped at the hand by its gear's row, no entry held,
 	eq(world.gripSeat(char, Instance.new("Model"), CHOPSTICKS), false, "a model with no part")
 end)
 
+test(
+	"a seat Tool's model with a grip kind already on it but no PrimaryPart is made ready and welded (unmarked, as HeldTools builds it)",
+	function()
+		local world = newWorld()
+		local model = seatModel()
+		for _, d in model:GetDescendants() do
+			d:SetAttribute(KIT.Food.Tools.UtensilAttribute, nil)
+		end
+		model:SetAttribute(KIT.Food.Tools.GripKindAttribute, CHOPSTICKS)
+		local tool = toolWith(model)
+		local char = character(CFrame.new(1, 2, 3))
+		local held = tool:FindFirstChild(V.HeldName)
+		eq(held.PrimaryPart, nil, "no PrimaryPart before the first grip")
+		eq(world.gripSeat(char, held, CHOPSTICKS), true, "gripped")
+		assert(held.PrimaryPart ~= nil, "led by a part")
+		eq(grips(held.PrimaryPart), 1, "welded to the hand")
+		local welds = 0
+		for _, d in held:GetDescendants() do
+			if d.Name == PART.HeldWeld then
+				welds += 1
+			end
+		end
+		eq(welds, 1, "the other stick is welded to the lead")
+	end
+)
+
 test("a food's copy on its utensil (toolModel) goes back into a hand from its Tool", function()
 	local world = newWorld()
 	local entry = Instance.new("Folder")

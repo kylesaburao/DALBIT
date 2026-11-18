@@ -79,6 +79,7 @@ local EatNames = require("./EatNames")
 local FoodNotice = require("./FoodNotice")
 local EatHand = require("./EatHand")
 local EatGrill = require("./EatGrill")
+local PairInHand = require("./PairInHand")
 local PourRules = require("./PourRules")
 local ToolActs = require("./ToolActs")
 local ToolStore = require("./ToolStore")
@@ -518,6 +519,15 @@ function Eat.connect(
 	local EatHeldModel = require("./EatHeldModel")
 	local world = EatWorld.new(modules)
 	EatHeldModel.install(world, modules)
+	-- a hand holding a pair (the seat CHOPSTICKS out, or a food on the chopsticks) hides the diner's laid pair
+	local inHand = PairInHand.new()
+	function world.pairIn(char: Diner, source: PairInHand.Source, on: boolean)
+		local held = inHand.set(char, source, on)
+		local player = if held ~= nil then Players:GetPlayerFromCharacter(char) else nil
+		if player ~= nil and held ~= nil then
+			Setting.pairHeld(player, held)
+		end
+	end
 	local EatDrinkWorld = require("./EatDrinkWorld")
 	EatDrinkWorld.install(
 		world,

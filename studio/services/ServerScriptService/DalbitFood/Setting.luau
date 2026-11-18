@@ -111,6 +111,9 @@
 -- A player's tableware flair (6c's, builder5; the clients' TableDetail.flairFor builds it):
 --   Setting.equip(player, set?)     -- the player's set { Chopsticks?, Cup?, Plate? } (item ids); nil clears it; a
 --                                   -- seated player's place changes at once, then the flair hook runs
+--   Setting.pairHeld(player, held)  -- the player's hand holds a pair (PairInHand: the seat CHOPSTICKS out, or a food on
+--                                   -- the chopsticks): their place's laid chopsticks are Held while it does, so the
+--                                   -- clients hide them (brief 74 item 39d); a place laid or moved later keeps it
 --   Setting.setOf(player)           -- the set, or nil
 --   Setting.flairOf(player)         -- the set's Chopsticks id (Kit.Profile.Flair.CHOPSTICKS), or nil: the look of the
 --                                   -- seated CHOPSTICKS Tool (brief 74 item 35)
@@ -155,6 +158,7 @@ local states: { [string]: State } = {}
 local leads: { [any]: string } = {} -- player -> the table the host desk holds for them (Setting.lead)
 local flair: { [any]: any } = {}
 local flairHook: ((player: any, flairId: string?) -> ())? = nil -- Setting.onFlair's
+local pairHeld: { [any]: boolean } = {} -- player -> true while their hand holds a pair (Setting.pairHeld)
 local sitOrder = 0 -- counts sittings, so the earliest-seated diner has the lowest
 
 local function stateOf(key: string): State
@@ -862,6 +866,13 @@ local function dress(s: State, placeSeat: any)
 			m.TableItems.set(entry, { FlairId = if want ~= nil then want else m.TableItems.NONE })
 		end
 	end
+	-- the diner's own pair hides while their hand holds a pair (brief 74 item 39d): the entry is Held, as a held item is
+	local utensils = place[m.Kit.Profile.Flair.CHOPSTICKS]
+	local hidden = diner ~= nil and pairHeld[diner] == true
+	local held = m.Kit.Food.Detail.Attr.Held
+	if utensils ~= nil and utensils.Parent ~= nil and (utensils:GetAttribute(held) == true) ~= hidden then
+		m.TableItems.set(utensils, { [held] = if hidden then true else m.TableItems.NONE })
+	end
 end
 
 local function dressAll(s: State)
@@ -1367,6 +1378,7 @@ function Setting.leave(player: any)
 	publishedKey[player] = nil
 	leads[player] = nil
 	offers[player] = nil
+	pairHeld[player] = nil
 end
 
 -- the player's client records for one table (Setting.unassign's, pure: the tables passed in): their move offer to a
@@ -1799,6 +1811,20 @@ function Setting.equip(player: any, set: any?)
 	end
 	if flairHook ~= nil then
 		flairHook(player, Setting.flairOf(player))
+	end
+end
+
+-- the player's hand holds a pair (PairInHand) or lets it go: their laid chopsticks are hidden or shown again
+function Setting.pairHeld(player: any, held: boolean)
+	if held then
+		pairHeld[player] = true
+	else
+		pairHeld[player] = nil
+	end
+	for _, s in states do
+		if s.owners[player] then
+			dressAll(s)
+		end
 	end
 end
 
