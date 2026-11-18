@@ -12,30 +12,27 @@ lift's hall geometry (the shaft, leaves, door heads, cab pieces and markers in g
 
 ## Worktrees and branches
 
-- `~/Documents/MOONLIGHT/k-bbq-roblox-lifts-82`, branch `lifts-82` (pushed): brief 82, the merge of `lifts-82-motion`
-  (worktree `-lifts-motion`) and `lifts-82-cab` (worktree `-lifts-cab`); remove those two once lifts-82 lands.
+- `~/Documents/MOONLIGHT/k-bbq-roblox-lifts-82`, branch `lifts-82`: landed; free for the next lifts work.
 
 ## Live
 
-Nothing of brief 82 on main yet. The park lift on main: README section 22 "Park lift" (two fixed cabs, the stationary
-ride).
+- Brief 82 landed on main at 3816e2ade. The 215 suites which_suites listed pass and the gate gives ALL PASS.
+  - It shipped f8a40729b's content. The rider-carry commit 92560a00a was reverted: the user, "a tenth of a stud is
+    nothing".
+  - gust's hall change (the cab floors as markers, no cab panels or LiftCar lights) is live in MOONLIGHT.
+- The park lift is a Moving bank.
+  - Kit: `Kit.Lifts.Kind`, `Park.Kind`, `Park.Ride` 8, `Park.Soft` 2, and `Park.Cab`.
+  - `ParkCab` builds a glass cab welded to its anchored Cab: floor, ceiling with the LiftCar light, west and south
+    walls, glass car doors east and north. The 4 car leaves are separate.
+  - Each client's `LiftGlide` moves only the Cab, from GlideFrom/GlideTo along the `Glide` curve, before LiftDoors.
+  - The server holds the car still mid-ride (the aboard set is frozen to `car.boarded`) and sets it at GlideTo at
+    RideEnd, carrying no player. No rumble in a Moving car.
+- The Play in TestPlace (f8a40729b): level arrivals at 32.00 and 1.20; the rider Running; the cab's parts locked
+  together (0.0000 drift). A rider bob of about 0.14 stud on a 0.43 s period, accepted by the user.
 
 ## In flight
 
-- Brief 82 on `lifts-82` (pushed), Play-passed in TestPlace at f8a40729b; it waits to land on dir5's ping after gust's
-  hall turn (item 8), with land.sh. The branch's content is f8a40729b. The rider-carry commit 92560a00a was reverted:
-  the user, "a tenth of a stud is nothing".
-  - The Moving bank kind (`Kit.Lifts.Kind`, `Park.Kind`, `Park.Ride` 8, `Park.Soft` 2) and the pure `Glide` curve.
-  - The car is one assembly: every static part is welded to the anchored Cab, and the 4 car leaves are separate.
-  - Each client's `LiftGlide` sets only the Cab's CFrame and velocity from GlideFrom/GlideTo, first in RenderStepped
-    and before LiftDoors.
-  - The server holds the car still mid-ride (the aboard set is frozen to `car.boarded`) and sets it at GlideTo at
-    RideEnd, carrying no player.
-  - `ParkCab`: floor, ceiling with the LiftCar light, west and south glass walls, glass car doors east and north.
-- Play results (TestPlace):
-  - Both rides: level arrivals (32.00 and 1.20), the rider Running.
-  - Outside watch: the parts stay locked to the Cab (0.0000 drift), smooth.
-  - A rider bob of about 0.14 stud on a 0.43 s period, accepted by the user.
+Nothing.
 
 ## Open items
 
