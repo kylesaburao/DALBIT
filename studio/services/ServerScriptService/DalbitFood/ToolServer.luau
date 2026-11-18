@@ -160,11 +160,10 @@ function ToolServer.prepare(
 	return { tools = tools, result = result, items = items, hooks = hooks, drops = drops }
 end
 
--- the acts of brief 74 ToolActs adds (tools.dip, tools.blow); until it does, the act is refused as Gone
-type DipBlow = {
-	dip: ((char: Model, key: string, spotId: string, at: any?) -> (boolean, string?))?,
-	blow: ((char: Model) -> (boolean, string?))?,
-}
+-- the acts of brief 74 ToolActs adds (tools.dip, tools.blow), read by name; until it has them the act is refused as Gone
+local METHOD = table.freeze({ Dip = "dip", Blow = "blow" })
+type DipAct = (char: Model, key: string, spotId: string, at: any?) -> (boolean, string?)
+type BlowAct = (char: Model) -> (boolean, string?)
 
 -- the act's call, its arguments checked: ok and why, or false and a refused value's reason
 local function dispatch(
@@ -198,8 +197,7 @@ local function dispatch(
 		end
 		return tools.scrap(char, a, b, c)
 	elseif act == ACT.Dip then
-		local extra: DipBlow = tools :: any
-		local dip = extra.dip
+		local dip: DipAct? = rawget(tools, METHOD.Dip)
 		if dip == nil or not validName(a) or not validName(b) or (c ~= nil and not point(c)) then
 			return false, R.Gone
 		end
@@ -209,8 +207,7 @@ local function dispatch(
 		end
 		return dip(char, a, b, c)
 	elseif act == ACT.Blow then
-		local extra: DipBlow = tools :: any
-		local blow = extra.blow
+		local blow: BlowAct? = rawget(tools, METHOD.Blow)
 		if blow == nil then
 			return false, R.Gone
 		end
