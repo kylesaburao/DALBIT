@@ -6,7 +6,8 @@
 -- pos; a strip lies along the plane's right vector.
 --
 --   FoodGrillHand.new(m, world, mirrors) -> Hand   m: FoodGrill's modules; world: FoodWorld's (now, rng); mirrors:
---       { mirrorPlace, mirrorUpdate, forget, log } (FoodGrill's)
+--       { freeAt, mirrorPlace, mirrorUpdate, forget, log } (FoodGrill's); freeAt(key, cls, len) is a free place on the
+--       grate for a piece with no point of its own (a refused place when none)
 --   hand.facts(key, pieceId) -> GrillFacts?         HandRules.grillLift's facts of a piece on the grill
 --   hand.at(key, pieceId) -> Vector3?                where a piece on the grill lies (its pos on the plane), or nil
 --   hand.lift(key, pieceId, actor) -> Piece?         the piece off the grill (Grill.take, frozen), its slab gone; a Done
@@ -40,6 +41,7 @@ type Piece = any
 
 export type GrillFacts = { side: boolean, needsCut: boolean, done: boolean }
 export type Mirrors = {
+	freeAt: (key: string, cls: string, len: number) -> { x: number, z: number }?,
 	mirrorPlace: (key: string, piece: Piece) -> (),
 	mirrorUpdate: (key: string, piece: Piece) -> (),
 	forget: (key: string, id: number) -> (),
@@ -214,7 +216,10 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 			piece.down = 3 - piece.down
 		end
 		local pos = posOf(key, at)
-		local adopted = Grill.adopt(rec, piece, now(), actor, if pos ~= nil then pos else piece.pos)
+		if pos == nil then
+			pos = if piece.pos ~= nil then piece.pos else mirrors.freeAt(key, piece.cls, piece.len)
+		end
+		local adopted = if pos ~= nil then Grill.adopt(rec, piece, now(), actor, pos) else nil
 		if adopted == nil then
 			if flip then
 				piece.down = 3 - piece.down
@@ -232,7 +237,23 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 		if rec == nil or left <= 0 or G.Classes[cls] == nil then
 			return false, GONE
 		end
-		local piece = Grill.placeStrip(rec, platter:GetAttribute(A.FoodItem) or "", cls, now(), actor, posOf(key, at))
+		local pos = posOf(key, at)
+		if pos == nil then
+			pos = mirrors.freeAt(key, cls, 1)
+		end
+		-- a strip lies along the plane's X, its cut's length long, so a cut splits it into parts that lie along it
+		local length = Kit.Food.Models.Cuts[Kit.Food.Table.CutKind[cls]].L
+		local piece = if pos ~= nil
+			then Grill.placeStrip(
+				rec,
+				platter:GetAttribute(A.FoodItem) or "",
+				cls,
+				now(),
+				actor,
+				pos,
+				{ x = 1, z = 0, length = length }
+			)
+			else nil
 		if piece == nil then
 			return false, FULL
 		end
@@ -255,7 +276,13 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 		if pieces ~= nil and pieces <= 0 then
 			return false, GONE
 		end
-		local piece = Grill.place(rec, dish:GetAttribute(A.FoodItem) or cls, cls, now(), actor, posOf(key, at))
+		local pos = posOf(key, at)
+		if pos == nil then
+			pos = mirrors.freeAt(key, cls, 1)
+		end
+		local piece = if pos ~= nil
+			then Grill.place(rec, dish:GetAttribute(A.FoodItem) or cls, cls, now(), actor, pos)
+			else nil
 		if piece == nil then
 			return false, FULL
 		end

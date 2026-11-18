@@ -21,7 +21,9 @@
 --   FoodMeshRules.index(items) -> Index                  the items by the recipes their selectors name
 --   FoodMeshRules.itemFor(index, recipe, attrs) -> (id?, reason?)   the item an entry of `recipe` with `attrs` is: the
 --       most specific selector that matches (each of its attrs equal, each of its absent names unset); nil without a
---       match (no reason: a parts-only entry), or with the reason when two items match alike
+--       match (no reason: a parts-only entry), or with the reason when two items match alike. An Edit-time prop that
+--       looks as a live item does is a selector of that item whose recipe is its prop id, with no attrs: it has no
+--       entry attributes, so stageFor shows the item's full stage
 --   FoodMeshRules.uploads(item) -> { Mesh }              each upload once (by name), in stage order: what the build makes
 --   FoodMeshRules.parts(item) -> { Part }                every part a meshed model holds: each placement (upload, nested
 --       model, frame) once, with the stages it shows at, in stage order. A model holds every stage's parts and a stage
@@ -30,7 +32,7 @@
 --       one attribute value (STAGE_SEP between names) and whether it shows at a stage
 --   FoodMeshRules.placement(mesh) -> Placement           where one mesh of a stage stands and what it carries
 --   FoodMeshRules.components(frame) -> { number }        a Frame as CFrame.new's 12 components (position, rotation by row)
--- Types: Vec, Frame, Maps, Mesh, Stage, Keep, Selector, Item, Names, Context, Index, Part, Placement.
+-- Types: Vec, Frame, Maps, Look, Mesh, Stage, Keep, Value, Selector, Item, Names, Context, Index, Part, Placement.
 -- Values: Kit.Food.Models.Levels (ctx.levels), Kit.Food.Stew (ctx.stew), the attribute names (ctx.names: Kit.Food.Detail
 -- .Attr's Level, DishLeft, Fill, Kit.Food.Table.PiecesAttribute, Hand.ATTR's bites names), the server time (ctx.now).
 -- Owner: the food area (the runtime switch, brief 72). ModuleScript at ReplicatedStorage.DalbitFood.FoodMeshRules.
@@ -72,6 +74,8 @@ export type Vec = { x: number, y: number, z: number }
 -- a frame in the item's frame (its WorldPivot): a position and a rotation, 9 numbers by row
 export type Frame = { pos: Vec, rot: { number } }
 export type Maps = { color: string?, normal: string?, roughness: string?, metalness: string? }
+-- a finish resolved: the colour (0 to 255 each), the material's name and the see-through and shine it takes
+export type Look = { material: string, rgb: { number }, transparency: number, reflectance: number }
 export type Mesh = {
 	name: string, -- the upload name
 	mesh: string?, -- its asset id, nil until set
@@ -82,6 +86,8 @@ export type Mesh = {
 	role: string, -- ROLE
 	side: number?, -- tone, fat, sear: the FoodSide it tints by
 	finish: string?, -- liquid and glow: its Kit finish; a textured mesh: the finish whose Transparency it takes
+	look: Look?, -- the finish resolved, for a mesh whose finish has no Kit name (a liquid's tinted colour)
+	vessel: boolean?, -- the vessel of a flair slot (Plate, Cup): the mesh a worn flair replaces
 	part: string?, -- the part name it is found by (Liquid, Foam)
 	model: string?, -- the nested Model it stands in (its path joined by "/"); nil for the item's root
 	alpha: boolean?, -- its colour map's alpha cuts it

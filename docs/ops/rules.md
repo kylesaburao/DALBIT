@@ -271,6 +271,9 @@ accepted, the game build MUST match it. I am approving what I see in the artifac
   night: "Yes, type-only edits may land"): an annotation, a cast-free local or a nil check that changes no value and no
   built output may land on main with the code that needs it. Grep `studio/build/Build` and `studio/context`
   to confirm before merging.
+  Proven-identical refactors (the user, 2026-11-16, on the Kit cleanup: "Land each when proven (Recommended)"): a
+  split or move in `studio/build` or `studio/context` that `mock_snapshot --ref` shows rebuilds identically (0 diff)
+  lands on main when proven, one step at a time; the root's next MOONLIGHT rebuild then has an empty expected diff.
 - **Keep `Workspace.README` current.** Its mirror `studio/Workspace.README.lua`
   and the module mirrors in `studio/build/` and `studio/context/` reach the
   place through Rojo when merged into main ([rojo.md](rojo.md)); never retype

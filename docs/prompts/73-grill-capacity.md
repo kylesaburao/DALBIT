@@ -42,3 +42,12 @@ builder (briefs 71 and 72).
    levels, brief 72's meshes) keep working at the new counts; their offline tests run at the doubled numbers.
 7. **Play check:** each table class takes its new count (2 strips small, 4 strips at a 6-top, bites up to 8 and 16),
    refuses the next piece with its message, and NPC diners at a 6-top fill and clear the larger grill.
+
+## Round 2 (the director, 2026-11-16, on food's findings)
+
+- The bug: not reproduced (a 6-top held 8 bites in Play; an uncut strip takes 4 places). The user: "Uncut strips,
+  likely": doubling capacity is the fix; no "fails before" test is required.
+- Sides: "Sides take 2 places (Recommended)": meat strips and bites double; garlic and mushroom take 2 places each, so
+  their count stays at today's; no size or grill change.
+- Bite size (food found each cut bite drawn at a whole strip's size): the user, "A quarter of the strip
+  (Recommended)": each cut bite is drawn at its share, a quarter as long; the whole strip keeps its size.

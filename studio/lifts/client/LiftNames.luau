@@ -53,6 +53,7 @@ LiftNames.Module = table.freeze({
 	SayOnce = "SayOnce",
 	-- the client's parts beside LiftClient (each waited for by name, then required)
 	Read = "LiftRead",
+	Wake = "LiftWake",
 	World = "LiftWorld",
 	Doors = "LiftDoors",
 	Displays = "LiftDisplays",

@@ -1185,12 +1185,12 @@
     "studio/npc/Garments.luau": "db3ad2d429bab9971bfde37aa770cc7b9a64c2a2859c521539a31e7deb8cf93d",
     "studio/npc/HouseLookData.luau": "02bb3a9a780d4a17093cbfe9e96beed0f3fa2b7f2d3e8ff00794878e7a84745d",
     "studio/npc/LifeNames.luau": "08957a0f3954a99c2a5d804483752bdf1ede9a349b389f14482965f986cc673b",
-    "studio/npc/NpcAnimNames.luau": "d4e6538913da7128ac66dbde8c8c3c9a8d607ff7efb7a54b0890fe7f1eb3fb58",
+    "studio/npc/NpcAnimNames.luau": "241869c9f2a09603416ab8c3f1e8f6121b16d37eb75d87add8117fadde9591b0",
     "studio/npc/NpcAnimPlace.luau": "e81a1e8af6631b9d6237d6c3e6c04905d691261f76b81a5352b3133e222b582a",
     "studio/npc/NpcAnimRecord.luau": "1b07ce81d2b9c9db43f0a00a7f174d45be54e72e156d692d34b3ae42a1e82139",
     "studio/npc/NpcAnimSlotBook.luau": "41a4f217cf93f158223ee793028be41efbbd7709ee60eec5903b00434e6af304",
-    "studio/npc/NpcAnimSlots.luau": "2face933783be3fb477f8a7c472c5f7e0e5cffbd8fe13885527039e24119db3f",
-    "studio/npc/NpcBody.luau": "82a509b3e540928920066f0f1a0235eabe671064ac8bf84567013d9fd7301b92",
+    "studio/npc/NpcAnimSlots.luau": "e1e64131484cadaf1bd34a6d8e558807cff76f32f457ba00c55fe75ce22475ed",
+    "studio/npc/NpcBody.luau": "edfb7ec9a838b1a12395031a93ec360166e3d52be5b9f7cbf7ac763f6ffcf99a",
     "studio/npc/NpcDrive.luau": "e37e5abf8df591ea7d98a380cab51860f7d1578939d4b30a5d43032430fcdd3d",
     "studio/npc/NpcGait.luau": "061b5cb4c2409eb101dce7c66bb1dcdd35024447f599d408007a7fd2a1bcfc4b",
     "studio/npc/SeatPrompt.luau": "6cec1b4220494f198754ae4d5dc9398fbdb837df6b5a91e98d51b766369b1778",
@@ -4138,7 +4138,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "d85b2cb5e6a8b42d8e1a5fb7c9747033ec0aed6f755f575de1b4da67b5493bca"
+      "sha256": "80900fadb59b0fb8b23547cc5e00d57b77e624c42d73c41ab7510d20c95fadf7"
     },
     "SharedFamilyScene0838f44a3a43ce82.luau": {
       "bytes": 133882,
@@ -4232,7 +4232,7 @@
   "scope": "all",
   "sharedBytes": 1956193,
   "sharedModuleCount": 22,
-  "sourceDigest": "2e6546056433314e4b6332c55bc2effaac332e5a5baff81002011249b52dc0cc",
+  "sourceDigest": "b695810f2654d2619871583fdec1b5cb1e640b3cde6d938ab6ae48f4f1486233",
   "tracks": [
     {
       "analysisRevision": 2349929157.0,

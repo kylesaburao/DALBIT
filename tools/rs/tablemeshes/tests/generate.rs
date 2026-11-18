@@ -1,9 +1,13 @@
-//! `tablemeshes gen` on a fixture manifest: the module it writes loads in `luau` and its `complete(item)` hands the item
-//! out only when every mesh and wanted map has an id.
+//! `tablemeshes gen` on a fixture manifest: the module it writes loads in `luau` beside the real `FoodMeshRules` it
+//! requires, its `complete(item)` hands the item out only when every mesh and wanted map has an id, and the rules read
+//! the generated table (its selectors, stages, parts and placements).
 //!
 //! - `complete_follows_the_ids`: catches a `complete` that hands out an item with no ids, with a mesh or a map id
-//!   missing, or not once everything is set (the fixture's glass wants a colour and a roughness map on its body and a
-//!   mesh for its liquid).
+//!   missing, or not once everything is set (the fixture's glass wants a colour and a roughness map on its body, a
+//!   mesh for each of its two liquids and a colour map on each rider).
+//! - `the_rules_read_the_generated_table`: catches a table `FoodMeshRules` cannot use: a selector that no longer
+//!   picks the item, a rotation that is not nine numbers, a liquid whose FullH is not its box, a stage's own liquid
+//!   or rider lost, a vessel flag or a look missing.
 //! - `a_rerun_changes_nothing`: catches output that differs between runs, or a rerun that rewrites the file.
 //! - `two_items_with_one_id_are_refused`: catches a silent last-wins between two export folders.
 //!
@@ -19,6 +23,9 @@ const MANIFEST: &str = include_str!("fixtures/glass_manifest.json");
 const DRIVER: &str = include_str!("fixtures/complete.luau");
 /// The module's file name, as in the repo.
 const MODULE: &str = "FoodMeshes.luau";
+/// The food modules FoodMeshRules requires (it, FoodActRules, Hand and Stew), copied beside the generated module.
+const FOOD_DIR: &str = "studio/services/ReplicatedStorage/DalbitFood";
+const RULES_MODULES: [&str; 4] = ["FoodMeshRules", "FoodActRules", "Hand", "Stew"];
 
 fn test_dir(name: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
@@ -29,6 +36,11 @@ fn test_dir(name: &str) -> PathBuf {
     }
     fs::create_dir_all(dir.join("out/glass")).unwrap();
     fs::write(dir.join("out/glass/manifest.json"), MANIFEST).unwrap();
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap();
+    for name in RULES_MODULES {
+        let file = format!("{name}.luau");
+        fs::copy(repo.join(FOOD_DIR).join(&file), dir.join(&file)).unwrap();
+    }
     dir
 }
 
@@ -72,21 +84,54 @@ fn complete_follows_the_ids() {
     let text = load(&dir);
     assert!(text.contains("glass false"), "{text}");
     assert!(text.contains("missing false"), "{text}");
-    assert!(text.contains("stages fill1,fill0 1 2 1"), "{text}");
     assert!(text.contains("frozen true"), "{text}");
-    // the body's mesh and one of its two maps, and not the liquid's mesh
+    // the body's mesh and one of its two maps, and not the liquids' meshes
     generate(&dir, r#"{"GlassBody": 11, "GlassColor": 12}"#);
     assert!(load(&dir).contains("glass false"));
-    // everything but one map
-    generate(&dir, r#"{"GlassBody": 11, "GlassColor": 12, "GlassDrink": 13}"#);
+    // everything but the second liquid's mesh
+    let mut ids = r#"{"GlassBody": 11, "GlassColor": 12, "SwatchRoughness005": 14, "GlassDrink": 13, "GlassFoam": 15,
+        "GlassFoamLow": 16"#
+        .to_owned();
+    generate(&dir, &format!("{ids}}}"));
     assert!(load(&dir).contains("glass false"));
-    generate(
-        &dir,
-        r#"{"GlassBody": 11, "GlassColor": 12, "SwatchRoughness005": 14, "GlassDrink": 13}"#,
-    );
+    ids.push_str(r#", "GlassDrinkLow": 17"#);
+    generate(&dir, &format!("{ids}}}"));
     let text = load(&dir);
     assert!(text.contains("glass true"), "{text}");
     assert!(text.contains("missing false"), "{text}");
+}
+
+#[test]
+fn the_rules_read_the_generated_table() {
+    let dir = test_dir("rules");
+    let output = generate(&dir, "{}");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let text = load(&dir);
+    // the selectors pick the glass with a FoodItem Soju and with none, and nothing for another
+    assert!(text.contains("itemFor glass glass nil"), "{text}");
+    // the stage by Fill: none is full, a sip boundary, empty
+    assert!(text.contains("stageFor fill2 fill2 fill1 fill0"), "{text}");
+    assert!(text.contains("order fill2,fill1,fill0"), "{text}");
+    // each filled stage's own liquid and rider: its own box (FullH) and place, the colour from `look`
+    assert!(
+        text.contains("liquid fill2 GlassDrink Liquid fullH 0.0998 y 0.0829 rgb 220"),
+        "{text}"
+    );
+    assert!(
+        text.contains("liquid fill1 GlassDrinkLow Liquid fullH 0.0612 y 0.0567 rgb 220"),
+        "{text}"
+    );
+    assert!(text.contains("rider fill2 GlassFoam y 0.1429"), "{text}");
+    assert!(text.contains("rider fill1 GlassFoamLow y 0.0973"), "{text}");
+    // every placement once with its stages: the body shows in all three and is the vessel
+    assert!(
+        text.contains(
+            "parts GlassBody=fill2 fill1 fill0(vessel),GlassDrink=fill2,GlassFoam=fill2,GlassDrinkLow=fill1,GlassFoamLow=fill1"
+        ),
+        "{text}"
+    );
+    // a rotation is nine numbers by row
+    assert!(text.contains("rot 9 0,-1,0,1,0,0,0,0,1"), "{text}");
 }
 
 #[test]

@@ -17,13 +17,15 @@
 --                 FoodDishes' bowl, pile and piece)
 --
 --   FoodModels.meat(parent, x, y, z, yaw, cutKind, opts)    cutKind "thin" or "thick"; .top / .bottom = { tone, fat, sear, glaze }
---                                                           opts: class, seed, name, sear (default true), glaze (a marinade's gloss)
+--                                                           opts: class, seed, name, sear (default true), glaze (a marinade's gloss),
+--                                                           share (a cut bite's share of the cut's length)
 --   FoodModels.tones()                                      the ramp as FoodTone's data (cached)
 --   FoodModels.publishTones(parent)                         a Configuration "Tones" under parent holding the ramp as attributes
 --   FoodModels.tone(cutKind, stage, fraction, class)        the side's Color3, material name (FoodTone.tone)
 --   FoodModels.fatTone(cutKind, stage, fraction, class)     the same side's fat (FoodTone.fatTone)
 --   FoodModels.recolour(meat, side, stage, fraction)        recolours one side's parts by role (FoodTone.part)
---   FoodModels.slab(parent, name, cutKind, class, cf)      a grill piece as one Part (its far look, the server's)
+--   FoodModels.slab(parent, name, cutKind, class, cf, share?)   a grill piece as one Part (its far look, the server's);
+--                                                           slabLength(cutKind, share?) its length
 --   FoodModels.meatPlate(parent, x, y, z, yaw, cutKind, n, opts)   a grey stone plate with n raw pieces;
 --                                                           plateSize(cutKind, n), platePieceAt(cutKind, n, i), plateTop()
 --   FoodModels.stewPot(parent, x, y, z, yaw, opts)          .bubbles (tagged, for the client), .steam
@@ -115,6 +117,7 @@ end
 FoodModels.tones, FoodModels.publishTones = FoodMeat.tones, FoodMeat.publishTones
 FoodModels.tone, FoodModels.fatTone, FoodModels.recolour = FoodMeat.tone, FoodMeat.fatTone, FoodMeat.recolour
 FoodModels.meat, FoodModels.slab = framed(FoodMeat.meat), FoodMeat.slab
+FoodModels.slabLength = FoodMeat.slabLength
 FoodModels.plate, FoodModels.meatPlate = framed(FoodDishes.plate), framed(FoodDishes.meatPlate)
 FoodModels.banchan = framed(FoodDishes.banchan)
 FoodModels.plateSize, FoodModels.platePieceAt = FoodDishes.plateSize, FoodDishes.platePieceAt

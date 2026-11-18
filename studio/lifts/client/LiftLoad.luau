@@ -9,7 +9,8 @@
 -- then (Kit.Lifts.ArrivalLoadMax at most), the HUD reading LOADING.
 --
 --   LiftLoad.new(world) -> Load   load.step(t): each frame at server time t, the arrivals counted and the ride's
---       destination reported Loaded once it holds
+--       destination reported Loaded once it holds; load.watching(): whether a ride is watched (the frames go on being
+--       stepped); load.rest(): the arrivals counted so far dropped (the frames were not stepped meanwhile)
 -- State: the instances arrived since the last frame, each recent frame's arrivals and the ride watched, held in the
 --   Load it was made for and written only here. Workspace.DescendantAdded's connection is the session's (world.own).
 -- Types: Load.
@@ -22,7 +23,7 @@ local ATTR, CONFIG, ACTION = N.Attr, N.Config, N.Action
 
 local LiftLoad = {}
 
-export type Load = { step: (t: number) -> () }
+export type Load = { step: (t: number) -> (), watching: () -> boolean, rest: () -> () }
 type World = LiftWorld.World
 
 -- a frame's arrivals: its time and the instances that arrived by it
@@ -116,6 +117,13 @@ function LiftLoad.new(w: World): Load
 	return {
 		step = function(t: number)
 			step(w, st, t, quiet, most)
+		end,
+		watching = function(): boolean
+			return st.ride ~= nil
+		end,
+		rest = function()
+			st.added = 0
+			table.clear(st.recent)
 		end,
 	}
 end

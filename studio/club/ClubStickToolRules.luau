@@ -8,14 +8,9 @@
 --                                     -- None otherwise (asking for the state it is in, or on with no living character)
 --   ClubStickToolRules.held(inHand, alive) -> boolean -- whether the sticks are on: the Tool in the character's hand
 --                                     -- and the character alive (a dead character's Tool is off)
---   ClubStickToolRules.STEP.<s>       -- what a flip of the Tool does: Apply, Wait or None
---   ClubStickToolRules.flip(want, told, toldAt, now, gap, waiting) -> (Step, seconds) -- the sticks in the hands follow
---                                     -- the Tool at most once per gap: want is the Tool's state now (held), told the
---                                     -- state last applied and toldAt when (nil: never), waiting whether a later look
---                                     -- is due already. None (0) when want is told or a look is due; Apply (0) when
---                                     -- gap or more has passed since toldAt; else Wait with the seconds left of the
---                                     -- gap, after which the caller looks again and applies the state it finds then
--- Types: Act, Step.
+-- A flip's step (at most once per gap) is ToolFlip's (ServerScriptService.DalbitFood.ToolFlip), which ClubStickTool
+-- calls directly.
+-- Types: Act.
 -- ModuleScript at ServerScriptService.DalbitClub.ClubStickToolRules. Mirror of studio/club/ClubStickToolRules.luau in
 -- the project folder.
 
@@ -41,33 +36,6 @@ end
 
 function ClubStickToolRules.held(inHand: boolean, alive: boolean): boolean
 	return inHand and alive
-end
-
-export type Step = "Apply" | "Wait" | "None"
-
-ClubStickToolRules.STEP = table.freeze({
-	Apply = "Apply" :: Step,
-	Wait = "Wait" :: Step,
-	None = "None" :: Step,
-})
-local STEP = ClubStickToolRules.STEP
-
-function ClubStickToolRules.flip(
-	want: boolean,
-	told: boolean,
-	toldAt: number?,
-	now: number,
-	gap: number,
-	waiting: boolean
-): (Step, number)
-	if want == told then
-		return STEP.None, 0
-	elseif toldAt == nil or now - toldAt >= gap then
-		return STEP.Apply, 0
-	elseif waiting then
-		return STEP.None, 0
-	end
-	return STEP.Wait, toldAt + gap - now
 end
 
 return table.freeze(ClubStickToolRules)

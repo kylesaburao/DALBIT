@@ -20,8 +20,6 @@ export type FlipShares = {
 -- the cook's HUD (studio/player/client/LineHud*): sizes are multiples of Kit.Display.Unit, so they sit on the spacing grid
 export type HudConfig = {
 	RingUnits: number, -- the ring's diameter
-	BarUnits: number, -- FLIP's bar's width
-	LiftStuds: number, -- how far above the station part's centre the HUD floats
 	MaxStuds: number, -- the farthest from the camera it shows
 	TickUnits: number, -- the band ticks' length across the ring's thickness
 	GlintSeconds: number, -- how long a Perfect dish's sheen takes to fade
@@ -83,8 +81,6 @@ local LineConfig: Config = {
 	-- the cook's HUD over the station and the Perfect dish's sheen. All proposed
 	Hud = {
 		RingUnits = 20,
-		BarUnits = 32,
-		LiftStuds = 3,
 		MaxStuds = 40,
 		TickUnits = 1,
 		GlintSeconds = 3,

@@ -346,6 +346,23 @@ test("hold: a card in the hand (HeldItem the id, HeldKind Card), put away; fires
 end)
 
 -- ---------------------------------------------------------------- the night
+test("step: a visit still waiting for a table after Kit.Celeb.WaitLimit gives up and is gone; one brought in stays", function()
+	local R, _, _, clock = runtime()
+	visited(R, "hexa", REASON.Started)
+	visited(R, "lena_kwon", REASON.Started)
+	local hexa = waitingOf(R, "hexa")
+	R.entered(hexa, handle({ stars = { "hexa" } }))
+	clock.t = C.WaitLimit - 1
+	R.step({})
+	eq(#R.waiting(), 1, "before the limit still waiting")
+	clock.t = C.WaitLimit
+	R.step({})
+	eq(#R.waiting(), 0, "at the limit the waiting visit gave up")
+	eq(#R.active(), 1, "the one in the house stays")
+	eq(R.active()[1], hexa, "it is HEXA's")
+	visited(R, "lena_kwon", REASON.Started, "its slot is free: the act may come again")
+end)
+
 test("step: the night's visits when their time comes, once, at most Overlap; a new night draws again", function()
 	local R = runtime({ seed = 3 })
 	local plan = CelebRules.night(3, 1, C)

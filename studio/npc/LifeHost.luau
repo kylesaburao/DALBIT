@@ -1,9 +1,8 @@
 --!strict
 -- The house's host (6b3-L, the Life split): the host greets parties in turn and players stepping out of the main lift
 -- core onto the hall (Staff's host machine, S.host.m): a bow and the line over the host on every client (HostLine, sent
--- by StaffSpeech.send, stamped with the client animation switch on), not
--- while it leads; and it leads players the host desk holds a table for (HostDesk.setLeader, brief 29) to the seat on
--- its floor and back to its post. Its body is LifeStaff's (S.host.npc); S.inCore is who stood in the core last pass.
+-- and stamped by StaffSpeech.send), not while it leads; and it leads players the host desk holds a table for
+-- (HostDesk.setLeader, brief 29) to the seat on its floor and back to its post. Its body is LifeStaff's (S.host.npc); S.inCore is who stood in the core last pass.
 -- Each sky car bay's host (LifeSkyCar.hosts: a greeting record of its own, posted by LifeStaff) greets the parties the
 -- car brought (p.skyCarBay), taken from the house host's queue to its bay's, the same way; the house bay's host leads
 -- for desk LifeSkyCar.HOUSE_DESK (Kit.Party.Desks.SkyCar) as the house's host does for the main desk.

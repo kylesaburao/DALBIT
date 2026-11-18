@@ -15,8 +15,8 @@
 --   ClubLifeDj.djWalk(S, npc, pts, face?)
 --       -- walks a DJ along pts (feet positions, the first where it stands) at WalkSpeed, its walk playing at the
 --       -- stride's rate, facing the way it goes, or the world direction face throughout when given (a sidestep: the
---       -- booth is narrower than a body is wide); then it faces the crowd (atSpot). Its root is anchored: it moves by
---       -- CFrame (a tween per leg). A later walk (cancelWalk) supersedes it
+--       -- booth is narrower than a body is wide); then it faces the crowd (S.geo.boothFacing). Its root is anchored: each leg is
+--       -- a Path record (ClubAnim.walk) each client moves it along. A later walk (cancelWalk) supersedes it
 --   ClubLifeDj.cancelWalk(npc)       -- stops a DJ's scripted walk where it is (the walk returns; the next takes over)
 --   ClubLifeDj.djWalks(S, walks)        -- runs each walk ({ npc, pts, face }) at once and waits for them all
 --
@@ -24,17 +24,13 @@
 -- (the club's Dances, its move changing every MoveChange seconds); either reacts now and then (a DjReacts move,
 -- DjReactChance at each DjReactGap). A walking DJ (moving) leaves its animation to the walk, and picks again once it
 -- stops. These are the base layer: each client's DjGear plays the gear over them (Action3); the deck's DjLoops stop
--- once the gear set is uploaded (B2B.deckLoops), its arms the gear layer's alone. The DJ's own loop is started on the
--- beat and locked to it every LockTick (ClubLifeMusic.djStart, djSteer); a hype DJ's dances are ClubDance's, which
--- plays and locks them.
--- With the clients playing the NPCs (ClubAnim.on, brief 61 item 242) the server plays none of these: the loop is
--- published as its record (ClubLifeMusic.djRecord, through NpcBody.setAction) and again each LockTick its track's key or
--- rate has changed, a react is a Server-clock one-shot (ClubAnim.shot), and a walk's legs are Path records (ClubAnim.walk:
--- the body set on each leg's start pose, and on its end pose once the leg's time is up; each client moves it between and
--- plays its gait from the leg's speed). A cancelled walk stops where its path has it (ClubAnim.cancel).
+-- once the gear set is uploaded (B2B.deckLoops), its arms the gear layer's alone. A hype DJ's dances are ClubDance's.
+-- The clients play all of these (brief 61 item 242): the DJ's own loop is published on the beat as its record
+-- (ClubLifeMusic.djRecord, through NpcBody.setAction) and again each LockTick its track's key or rate has changed, a
+-- react is a Server-clock one-shot (ClubAnim.shot), and a walk's legs are Path records (ClubAnim.walk: the body set on
+-- each leg's start pose, and on its end pose once the leg's time is up; each client moves it between and plays its gait
+-- from the leg's speed). A cancelled walk stops where its path has it (ClubAnim.cancel).
 -- Mirror of studio/club/ClubLifeDj.luau in the project folder.
-local TweenService = game:GetService("TweenService")
-
 local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
 local State = require("./ClubLifeState")
@@ -123,23 +119,15 @@ local function loadAct(npc: State.Npc): Act
 	}
 end
 
--- the DJ's own loop playing (a DjLoops move), started on the beat
+-- the DJ's own loop playing (a DjLoops move), published on the beat
 local function play(S: S, npc: State.Npc, a: Act, track: AnimationTrack?, name: string?)
-	if ClubAnim.on() then
-		local rec = if track ~= nil and name ~= nil then Music.djRecord(S, name) else nil
-		if rec ~= nil then
-			ClubAnim.mark(npc, S.venue.id)
-		end
-		NpcBody.setAction(npc, track, rec)
-		a.playing, a.playingName = track, name
-		a.published = if rec ~= nil then { track = rec.track, rate = rec.rate } else nil
-		return
+	local rec = if track ~= nil and name ~= nil then Music.djRecord(S, name) else nil
+	if rec ~= nil then
+		ClubAnim.mark(npc, S.venue.id)
 	end
-	NpcBody.setAction(npc, track)
+	NpcBody.setAction(npc, track, rec)
 	a.playing, a.playingName = track, name
-	if track ~= nil and name ~= nil then
-		Music.djStart(S, track, name)
-	end
+	a.published = if rec ~= nil then { track = rec.track, rate = rec.rate } else nil
 end
 
 -- a new act: by its role, the next dance (hype) or loop (primary)
@@ -174,31 +162,22 @@ local function actTick(S: S, npc: State.Npc, a: Act)
 		a.nextReact = now + S.rng:NextNumber(C.DjReactGap[1], C.DjReactGap[2])
 		if #a.reactNames > 0 and S.rng:NextNumber() < C.DjReactChance then
 			local name = a.reactNames[S.rng:NextInteger(1, #a.reactNames)]
-			if ClubAnim.on() then
-				ClubAnim.shot(npc, C.Anim[name], {
-					priority = ClubAnim.names().Priority.Action2,
-					fade = C.Fade,
-					rate = Music.djRate(S, name),
-					name = name,
-				})
-			else
-				a.reacts[name]:Play(C.Fade)
-				a.reacts[name]:AdjustSpeed(Music.djRate(S, name))
-			end
+			ClubAnim.shot(npc, C.Anim[name], {
+				priority = ClubAnim.names().Priority.Action2,
+				fade = C.Fade,
+				rate = Music.djRate(S, name),
+				name = name,
+			})
 		end
 	end
-	-- the loop's rate and lock: an event or track change takes at once, drift is pulled back onto the beat
+	-- the loop's rate: an event or track change is published again at once (each client keeps it on the beat)
 	local playing, playingName = a.playing, a.playingName
 	if playing ~= nil and now >= a.nextLock then
 		a.nextLock = now + C.LockTick
-		if ClubAnim.on() then
-			local rec = Music.djRecord(S, playingName :: string)
-			local last = a.published
-			if rec ~= nil and (last == nil or last.track ~= rec.track or last.rate ~= rec.rate) then
-				play(S, npc, a, playing, playingName)
-			end
-		else
-			Music.djSteer(S, playing, playingName :: string)
+		local rec = Music.djRecord(S, playingName :: string)
+		local last = a.published
+		if rec ~= nil and (last == nil or last.track ~= rec.track or last.rate ~= rec.rate) then
+			play(S, npc, a, playing, playingName)
 		end
 	end
 end
@@ -219,19 +198,15 @@ function ClubLifeDj.djLoop(S: S, npc: State.Npc)
 	end
 end
 
--- the walk animation at the stride's rate
+-- the walk's base for the walking speed (each client plays it at the stride's rate)
 local function startGait(npc: State.Npc)
-	local name, rate = NpcBody.gait(C.WalkSpeed, npc.humanoid.HipHeight / C.StrideHipHeight, false, npc.cfg)
+	local name = NpcBody.gait(C.WalkSpeed, npc.humanoid.HipHeight / C.StrideHipHeight, false, npc.cfg)
 	NpcBody.setBase(npc, name)
-	local track = npc.baseTracks[name]
-	if track ~= nil then
-		track:AdjustSpeed(rate)
-	end
 end
 
--- the clients' play: the walk's legs (ClubAnim.walk), then the crowd-facing pose at its end; false when cut short or
+-- the walk's legs (ClubAnim.walk), then the crowd-facing pose at its end; false when cut short or
 -- superseded
-local function clientWalk(S: S, npc: State.Npc, id: number, pts: { Vector3 }, face: Vector3?): boolean
+local function walkLegs(S: S, npc: State.Npc, id: number, pts: { Vector3 }, face: Vector3?): boolean
 	local legs: { ClubAnim.Leg } = {}
 	for i = 2, #pts do
 		local a, b = pts[i - 1], pts[i]
@@ -259,34 +234,8 @@ function ClubLifeDj.djWalk(S: S, npc: State.Npc, pts: { Vector3 }, face: Vector3
 	ClubLifeDj.showSlot(npc)
 	NpcBody.setAction(npc, nil)
 	startGait(npc)
-	local up = Vector3.new(0, NpcBody.rootHeight(npc), 0)
-	if ClubAnim.on() then
-		if not clientWalk(S, npc, id, pts, face) then
-			return
-		end
-		NpcBody.setBase(npc, N.Base.Idle)
-		npc.moving = false
-		ClubLifeDj.showSlot(npc)
+	if not walkLegs(S, npc, id, pts, face) then
 		return
-	end
-	for i = 2, #pts do
-		local a, b = pts[i - 1], pts[i]
-		local d = (b - a).Magnitude
-		if d > 0 and npc.model.Parent ~= nil then
-			local dir = if face ~= nil then face else (b - a).Unit
-			npc.root.CFrame = CFrame.lookAt(a, a + dir) + up
-			local info = TweenInfo.new(d / C.WalkSpeed, Enum.EasingStyle.Linear)
-			local tween = TweenService:Create(npc.root, info, { CFrame = CFrame.lookAt(b, b + dir) + up })
-			npc.tween = tween
-			tween:Play()
-			tween.Completed:Wait()
-			if npc.walkId ~= id then
-				return
-			end
-		end
-	end
-	if npc.model.Parent ~= nil then
-		npc.root.CFrame = ClubLifeDj.atSpot(S, pts[#pts]) + up
 	end
 	NpcBody.setBase(npc, N.Base.Idle)
 	npc.moving = false
@@ -295,13 +244,7 @@ end
 
 function ClubLifeDj.cancelWalk(npc: State.Npc)
 	npc.walkId = (if npc.walkId ~= nil then npc.walkId else 0) + 1
-	if npc.tween ~= nil then
-		npc.tween:Cancel()
-		npc.tween = nil
-	end
-	if ClubAnim.on() then
-		ClubAnim.cancel(npc)
-	end
+	ClubAnim.cancel(npc)
 end
 
 function ClubLifeDj.djWalks(S: S, walks: { Walk })
