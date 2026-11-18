@@ -197,6 +197,13 @@ test("FlashBoost: the beat flashes RaveRig starts are brighter; a drop's own fla
 			if f < ownTo then
 				near(v, base, "a drop's own flash at frame " .. f)
 				own += 1
+			elseif f == ownTo then
+				-- the drop ends DropTime after it starts: at this frame the end is a tie that the clock's
+				-- floating-point sums decide, so a flash lit here is the drop's own or RaveRig's first beat flash
+				truthy(
+					math.abs(v - base) <= 1e-9 or math.abs(v - base * boost) <= 1e-9,
+					"a flash at the drop's end, frame " .. f .. ": " .. v
+				)
 			elseif f < raveTo then
 				near(v, base * boost, "a beat flash at frame " .. f)
 				rave += 1
