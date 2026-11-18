@@ -11143,6 +11143,7 @@ Kit.Settings = {
 		Ids = { "Eat", "Wrap", "Blow" },
 		SeenPrefix = "HintSeen_",
 		Reset = "ResetHints",
+		ResetLabel = "SHOW HINTS AGAIN", -- the settings panel's button that sends Reset (a Footer chip)
 		Seen = {}, -- a hint's id -> its flag's name, filled below
 	},
 	Client = {
@@ -11185,13 +11186,16 @@ do
 		notice.Seen[id] = notice.SeenPrefix .. id
 		table.insert(flags, notice.Seen[id])
 	end
-	local hints = S.Hints
+	local hints, hintFlags = S.Hints, {}
 	for _, id in hints.Ids do
 		hints.Seen[id] = hints.SeenPrefix .. id
 		table.insert(flags, hints.Seen[id])
+		table.insert(hintFlags, hints.Seen[id])
 	end
 	table.sort(flags)
 	C.Flags = table.concat(flags, ",")
+	-- a SettingsChange named Reset clears these flags (SettingsRules.resetOf: SHOW HINTS AGAIN)
+	C.Reset, C.ResetFlags = hints.Reset, table.concat(hintFlags, ",")
 	for name, label in S.Labels do
 		C["Label_" .. name] = label
 	end
