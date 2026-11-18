@@ -4,15 +4,12 @@
 
 use std::collections::BTreeSet;
 
-use crate::consts::{
-    ATTRIBUTED_EXTS, DOCS_PREFIX, KIT_ENTRY, ends_with_any, is_dash_tool, is_full_suite_file, is_kit_file,
-    is_process_script, is_rust_tool, is_seoul_suite,
-};
+use crate::consts::{KIT_ENTRY, is_full_suite_file, is_kit_file, is_process_script, is_rust_tool, is_seoul_suite};
 use crate::kitmap::{self, KitChange};
 use crate::kitreaders::{KitReaders, deletion_hit, field_hit, kit_hit};
 use crate::kitrule::{self, KitRule};
 use crate::patterns::Patterns;
-use crate::process::{dash_picks, is_dash_suite, process_picks};
+use crate::process::{dash_picks, process_picks};
 use crate::py::path::dirname;
 use crate::reads::{Folder, Reader};
 use crate::suites::{Suite, build_suite, takes_kit};
@@ -69,8 +66,6 @@ pub struct Analysis {
     pub total: usize,
     /// The changed shared test infrastructure, sorted.
     pub full: Vec<String>,
-    /// The changed code or data files no suite reads, sorted.
-    pub unread: Vec<String>,
     /// The Kit change, when a Kit file changed.
     pub kit_change: Option<KitChange>,
     /// Suites `--only` would also run for the picks.
@@ -166,11 +161,6 @@ pub fn analyze(
     }
     let not_read: BTreeSet<String> = plain.iter().filter(|p| !read_paths.contains(*p)).cloned().collect();
     let dash = dash_picks(&suites, &not_read, &names_of(&picks));
-    let dash_suites = suites.iter().any(|s| is_dash_suite(&s.name));
-    let unread = not_read
-        .into_iter()
-        .filter(|p| needs_a_reader(p) && !(dash_suites && is_dash_tool(p)))
-        .collect();
     let names: BTreeSet<&str> = suites.iter().map(|s| s.name.as_str()).collect();
     let mut wider = if wide_picks.len() > picks.len() {
         wide_picks
@@ -213,7 +203,6 @@ pub fn analyze(
         picks,
         total: suites.len(),
         full,
-        unread,
         kit_change: kit_touched.then(|| change.clone()),
         wider,
         kit_rule,
@@ -241,12 +230,6 @@ fn in_suite_order(order: &[&str], picks: Vec<Pick>, added: &[Pick]) -> Vec<Pick>
     all.extend(added.iter().cloned());
     all.sort_by_key(|pk| order.iter().position(|n| *n == pk.name));
     all
-}
-
-/// Whether an unread changed file forces the full run: a code or data file outside docs/. A file under docs/
-/// (a docs tool included) that no suite reads selects no suite.
-fn needs_a_reader(path: &str) -> bool {
-    ends_with_any(path, &ATTRIBUTED_EXTS) && !path.starts_with(DOCS_PREFIX)
 }
 
 /// The changed paths a suite is picked by.

@@ -187,8 +187,8 @@ fn a_change_to_a_page_its_glob_matches_selects_it() {
     for other in [OTHER_PAGE, OTHER_MODULE] {
         let result = f.analyze(&[other]);
         assert!(
-            result.picks.is_empty() && result.unread == [other.to_owned()],
-            "a file the glob doesn't match is read: {other}: {:?}",
+            result.picks.is_empty() && result.full.is_empty(),
+            "a file the glob doesn't match selects nothing: {other}: {:?}",
             result.picks
         );
     }
@@ -200,7 +200,7 @@ fn an_unrelated_change_selects_nothing() {
     for path in [DEV_ONLY_SOURCE, UNRELATED_SOURCE, CHECK_SCRIPT, "tools/rs/README.md"] {
         let result = f.analyze(&[path]);
         assert!(
-            result.picks.is_empty() && result.unread.is_empty() && result.full.is_empty(),
+            result.picks.is_empty() && result.full.is_empty(),
             "{path} selects {:?}",
             result.picks
         );

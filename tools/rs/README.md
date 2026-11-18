@@ -20,8 +20,8 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   with their `REFUSED_EXIT`: check.sh's is `check.sh: FAIL at target: ...` on stdout, a wrapper's is on stderr. The
   wrappers take a folder inside it. `suites/tests/wrapper_tree_test.rs`, `suites/tests/check_target_test.rs` and
   `mhold/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs` and `msizes/tests/wrapper_test.rs` check it.
-- `./check.sh [--all]` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` over the whole
-  workspace, then `cargo test` for only the crates the change touches and their reverse dependents, stopping at the
+- `./check.sh [--all]` runs `cargo fmt --check -p <crate>` and `cargo clippy -p <crate> --all-targets -- --no-deps
+  -D warnings`, then `cargo test`, for only the crates the change touches and their reverse dependents, stopping at the
   first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
   `fmt`, `clippy` or `test`) with the failing step's exit code. Every cargo step runs under 8 machine-pool slots
   (`mhold slots check`, below), with cargo's jobs and test threads capped at them; a lower `CARGO_BUILD_JOBS` or
@@ -57,8 +57,12 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
     changes `tools/rs/` or one of them (`checkset/tests/data.rs` holds land.sh to reading the file).
   - A change to a file the wrappers source (`bin/prebuilt`, checkset's `WRAPPER_HELPERS`) changes the crate of each
     wrapper in `bin/` that names it on a `KEY=` line (`PREBUILT=prebuilt`).
-  - `check.sh: testing nothing (no crate changed)` runs no test: a change only to this README, a wrapper naming no
+  - `check.sh: testing nothing (no crate changed)` runs no check: a change only to this README, a wrapper naming no
     crate or files outside the workspace.
+  - **The workspace-wide files** (`checkset::select::EVERYTHING_FILES`, the one home of the list): `Cargo.toml`,
+    `Cargo.lock`, `rust-toolchain.toml`, `.cargo/config.toml`, `.cargo/config`, `rustfmt.toml`, `clippy.toml` and
+    `check.sh`. Only a change to one of them (other than crates added to the manifest and lock) runs the whole
+    workspace's fmt, clippy and tests, as does `--all`; every other change checks only the crates it reaches.
 
 ## Quality bar (brief 62 rule 4)
 
@@ -703,6 +707,11 @@ miss, a warm build is a no-op check, about 1 s; a checkout's first build is cold
 dependencies (about 35 s under load, about 50 MB). The build phase runs under 4 machine-pool slots (`mhold slots
 build`, "mhold" above), silently, before it takes the checkout's lock.
 `suites/tests/wrapper_tree_test.rs` checks the wrappers of `which_suites` and `run_suites` on two fixture checkouts.
+
+A changed file that no suite reads selects no suite, whatever it is: the full suite runs only for `FULL_SUITE_FILES`,
+the two shared runners (`studio/gates/luau_bundle.py`, `studio/gates/kit_source.py`) that no suite names as a read.
+A shared module a suite requires or imports is picked through those suites' reads. `tests/default_base_test.rs` holds
+the default base to the branch's own range (the merge-base with `origin/main`).
 
 A Kit change whose every changed line is a value in a named section (`Block.Key`) runs only its own suites, the
 sections' kit-field readers, `prepared_freshness` and the gate (docs/BUILDER.md "Heavy runs" item 3a): the wide Kit

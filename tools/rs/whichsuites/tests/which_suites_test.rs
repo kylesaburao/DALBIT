@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use whichsuites::analyze::{Analysis, Tier, analyze};
-use whichsuites::consts::{FULL_ONLY, FULL_REASON, FULL_UNREAD, ONLY, RUN_LINE};
+use whichsuites::consts::{BUNDLE_RUNNER, FULL_ONLY, FULL_SUITE_FILES, KIT_SOURCE_FILE, ONLY, RUN_LINE};
 use whichsuites::consts::{NUMERICS_MANIFEST, NUMERICS_README, NUMERICS_SHOW_INPUTS};
 use whichsuites::consts::{RUST_CHECK, RUST_TOOLS_PREFIX};
 use whichsuites::disk::Disk;
@@ -97,6 +97,11 @@ const LEAF: &str = "studio/b/Leaf.luau";
 const UNREAD: &str = "studio/f/Unread.luau";
 const DOCS_TOOL_READ: &str = "docs/x/tools/read_by_a_suite.py";
 const DOCS_TOOL_UNREAD: &str = "docs/x/tools/read_by_none.py";
+/// Data and code outside docs/ that no suite reads, a data file a suite names in its script, and that suite.
+const DATA_UNREAD: &str = "tools/m/ids.json";
+const CODE_UNREAD: &str = "tools/m/gen.py";
+const DATA_READ: &str = "tools/m/table.csv";
+const DATA_SUITE: &str = "i/tests/reads_data.py";
 /// Runs b/tests/transitive.luau's script: it reaches that suite.
 const WRAPS: &str = "studio/i/tests/wraps.luau";
 const WRAPS_NAME: &str = "i/tests/wraps.luau";
@@ -148,6 +153,10 @@ fn files() -> BTreeMap<String, String> {
         (UNREAD, "return 3\n"),
         (DOCS_TOOL_READ, "print(1)\n"),
         (DOCS_TOOL_UNREAD, "print(2)\n"),
+        (DATA_UNREAD, "{}\n"),
+        (CODE_UNREAD, "print(3)\n"),
+        (DATA_READ, "a,b\n"),
+        (DATA_SUITE, "rows = open(\"tools/m/table.csv\")\n"),
         (
             USES_FIXTURE,
             "local Shape = require(\"./fixtures/shape\")\nprint(Shape)\n",
@@ -503,14 +512,14 @@ fn reads_are_found_at_their_tiers() {
         BTreeMap::from([("d/tests/globs.py".to_owned(), Tier::Closure)]),
         "a file-name glob's match is left out"
     );
-    let (got, result) = f.picks(&[USES_FIXTURE, FIXTURE], None);
+    let (got, _) = f.picks(&[USES_FIXTURE, FIXTURE], None);
     assert!(
-        result.unread.is_empty() && got == BTreeMap::from([("g/tests/uses_fixture.luau".to_owned(), Tier::Direct)]),
+        got == BTreeMap::from([("g/tests/uses_fixture.luau".to_owned(), Tier::Direct)]),
         "a fixture edit falls back to the full suite: {got:?}"
     );
-    let (got, result) = f.picks(&[FIXTURE], None);
+    let (got, _) = f.picks(&[FIXTURE], None);
     assert!(
-        result.unread.is_empty() && got == BTreeMap::from([("g/tests/uses_fixture.luau".to_owned(), Tier::Closure)]),
+        got == BTreeMap::from([("g/tests/uses_fixture.luau".to_owned(), Tier::Closure)]),
         "a fixture alone loses its suite: {got:?}"
     );
 }
@@ -524,10 +533,10 @@ fn full_suite_answers_list_no_suite() {
         lines[0] == RUN_LINE && lines[1].contains("run the full suite"),
         "{lines:?}"
     );
-    let (_, result) = f.picks(&[UNREAD], None);
+    let (_, result) = f.picks(&[KIT_SOURCE_FILE], None);
     let lines = report_lines(&result);
     assert!(
-        lines[0] == RUN_LINE && lines[1].contains("run the full suite") && lines[1].contains(UNREAD),
+        lines[0] == RUN_LINE && lines[1].contains("run the full suite") && lines[1].contains(KIT_SOURCE_FILE),
         "{lines:?}"
     );
     assert!(
@@ -536,7 +545,7 @@ fn full_suite_answers_list_no_suite() {
     );
     let (_, result) = f.picks(&["docs/notes.md"], None);
     assert!(
-        result.unread.is_empty() && report_lines(&result)[0] != RUN_LINE,
+        report_lines(&result)[0] != RUN_LINE,
         "every doc edit asks for the full suite"
     );
 }
@@ -567,7 +576,7 @@ fn rust_tools_are_checked_by_the_rust_check_alone() {
     let (got, result) = f.picks(&refs, None);
     let lines = report_lines(&result);
     assert!(
-        got.is_empty() && result.full.is_empty() && result.unread.is_empty() && lines[0] == "no suites to run",
+        got.is_empty() && result.full.is_empty() && lines[0] == "no suites to run",
         "a Rust change runs the Python suites: {lines:?}"
     );
     let reminders = rust_lines(&diff.iter().cloned().collect());
@@ -588,8 +597,8 @@ fn rust_tools_are_checked_by_the_rust_check_alone() {
     let (_, result) = f.picks(&mixed, None);
     let lines = report_lines(&result);
     assert!(
-        result.unread == [UNREAD] && lines[1] == format!("{FULL_REASON}{FULL_UNREAD}{UNREAD}"),
-        "a tools/rs path is called unread: {lines:?}"
+        result.full.is_empty() && lines[0] != RUN_LINE,
+        "a path no suite reads asks for no full run: {lines:?}"
     );
     assert!(
         rust_lines(&BTreeSet::from([LEAF.to_owned()])).is_empty(),
@@ -651,7 +660,7 @@ fn the_hold_leaves_out_held_and_reaching_suites() {
         last.starts_with(VERDICT_WAITS) && last.contains(KIT_PATH),
         "a Kit path lands beside the hold: {last}"
     );
-    let full = f.analyze_with(&list, &[UNREAD], None);
+    let full = f.analyze_with(&list, &[BUNDLE_RUNNER], None);
     let (_, lines) = apply_hold(&full, &held, &BTreeMap::new(), &names, &[]);
     assert_eq!(
         lines.last().unwrap(),
@@ -744,19 +753,22 @@ fn a_sys_path_entry_is_not_a_folder_read() {
 }
 
 #[test]
-fn a_docs_tool_no_suite_reads_selects_none_and_other_unread_code_runs_all() {
+fn a_file_no_suite_reads_selects_nothing_whatever_it_is() {
     let f = Fixture::new();
     let (got, result) = f.picks(&[DOCS_TOOL_UNREAD], None);
     let lines = report_lines(&result);
     assert!(
-        got.is_empty() && result.full.is_empty() && result.unread.is_empty() && lines[0] == "no suites to run",
+        got.is_empty() && result.full.is_empty() && lines[0] == "no suites to run",
         "an unread docs tool selects nothing: {lines:?}"
     );
-    let (_, result) = f.picks(&[UNREAD], None);
-    assert!(
-        result.unread == [UNREAD] && report_lines(&result)[0] == RUN_LINE,
-        "an unread studio file still runs the full suite"
-    );
+    for path in [UNREAD, DATA_UNREAD, CODE_UNREAD] {
+        let (got, result) = f.picks(&[path], None);
+        let lines = report_lines(&result);
+        assert!(
+            got.is_empty() && result.full.is_empty() && lines[0] == "no suites to run",
+            "{path} no suite reads selects nothing, not the full suite: {lines:?}"
+        );
+    }
     let mut list = suites();
     list.push((
         "i/tests/reads_docs_tool.py".to_owned(),
@@ -765,7 +777,31 @@ fn a_docs_tool_no_suite_reads_selects_none_and_other_unread_code_runs_all() {
     let result = f.analyze_with(&list, &[DOCS_TOOL_READ], None);
     let names: Vec<&str> = result.picks.iter().map(|p| p.name.as_str()).collect();
     assert!(
-        names == ["i/tests/reads_docs_tool.py"] && result.unread.is_empty(),
+        names == ["i/tests/reads_docs_tool.py"],
         "a docs tool a suite reads selects that suite: {names:?}"
+    );
+}
+
+#[test]
+fn a_data_file_a_suite_reads_still_selects_that_suite() {
+    let f = Fixture::new();
+    let mut list = suites();
+    list.push((DATA_SUITE.to_owned(), format!("python3 {DATA_SUITE}")));
+    let result = f.analyze_with(&list, &[DATA_READ], None);
+    let names: Vec<&str> = result.picks.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, [DATA_SUITE], "the suite that names the file is picked");
+}
+
+#[test]
+fn only_the_shared_runners_ask_for_the_full_suite() {
+    let f = Fixture::new();
+    for path in FULL_SUITE_FILES {
+        let (_, result) = f.picks(&[path], None);
+        assert_eq!(result.full, [path], "{path}");
+        assert_eq!(report_lines(&result)[0], RUN_LINE, "{path}");
+    }
+    assert!(
+        FULL_SUITE_FILES.contains(&BUNDLE_RUNNER),
+        "the bundle runner is one of them"
     );
 }

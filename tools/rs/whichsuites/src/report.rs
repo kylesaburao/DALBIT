@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use crate::analyze::{Analysis, Pick, Tier, one_reason};
 use crate::consts::{
-    FULL_ONLY, FULL_REASON, FULL_SHARED, FULL_UNREAD, KIT_ENTRY, ONLY, PROOFS, RUN_LINE, RUST_CHECK, STADIUM_DATA,
-    STADIUM_NOTE, is_kit_file, is_rust_tool,
+    FULL_ONLY, FULL_REASON, FULL_SHARED, KIT_ENTRY, ONLY, PROOFS, RUN_LINE, RUST_CHECK, STADIUM_DATA, STADIUM_NOTE,
+    is_kit_file, is_rust_tool,
 };
 use crate::kitmap::{self, KitChange};
 use crate::kitreaders::{KitReaders, kit_hit};
@@ -66,13 +66,8 @@ fn counts(result: &Analysis) -> String {
 
 /// The lines to print, the run line first; a full-suite answer lists no suites (`report_lines`).
 pub fn report_lines(result: &Analysis) -> Vec<String> {
-    if !result.full.is_empty() || !result.unread.is_empty() {
-        let reason = if result.full.is_empty() {
-            format!("{FULL_UNREAD}{}", result.unread.join(COMMA))
-        } else {
-            format!("{FULL_SHARED}{}", result.full.join(COMMA))
-        };
-        let mut lines = full_lines(&reason);
+    if !result.full.is_empty() {
+        let mut lines = full_lines(&format!("{FULL_SHARED}{}", result.full.join(COMMA)));
         lines.push(format!(
             "{} of {} suites read the change, not listed: the full run covers them ({})",
             result.picks.len(),
