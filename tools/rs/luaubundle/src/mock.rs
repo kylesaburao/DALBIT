@@ -127,13 +127,14 @@ pub fn entries(repo: &Path) -> Result<Vec<String>> {
 }
 
 /// The chunk luau runs: build_mock_test.luau in a function whose arguments are the sources and, when a harness is
-/// given, `{ harness = <long string>, gate = <long string> }`.
+/// given, `{ harness = <long string>, gate = <long string>, build = false }`: the harness runs on the mock without the
+/// whole Building built (the mock's `EXTRA.build`), which the drivers that use it don't need.
 pub fn bundle(repo: &Path, extra: Option<(&str, &str)>) -> Result<String> {
     let test = read_text(&repo.join(MOCK_TEST))?;
     let mut args = format!("{TABLE_OPEN}{}{TABLE_CLOSE}", entries(repo)?.join(ENTRY_JOIN));
     if let Some((harness, gate)) = extra {
         args.push_str(&format!(
-            ", {{ harness = {}, gate = {} }}",
+            ", {{ harness = {}, gate = {}, build = false }}",
             long_string(harness),
             long_string(gate)
         ));
