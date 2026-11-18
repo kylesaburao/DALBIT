@@ -226,6 +226,13 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
 
 ## Building in the place
 
+**A moving object moves as one unit** (the user, 2026-11-17: "moving build objects must exist as one logical unit being
+moved, rather than every part individually being animated/repositioned"; the sky car had to be rebuilt as one unit, and
+the moving park lift's 28 separately pivoted parts jittered in Play). Anything that travels (a car, a lift cab, a vehicle,
+a moving platform) is one assembly: its static parts are welded to one root part, and code moves only that root (its
+CFrame, or its velocity for physics). Parts that move relative to it (doors, wheels) are their own small assemblies
+driven from the root. Never loop over the parts to pivot, tween or reposition each one.
+
 **A build doesn't wait on a player-safety mechanism** (the user, 2026-11-13: "we shouldn't be holding back the actual
 physical build on the player safety mechanism"): a building turn ships with a catch, carry or respawn mechanism as it
 stands once the build itself is proven; the mechanism's open fixes follow in their own turn.
@@ -363,6 +370,7 @@ in the repo (for example its `.python-version`), and anything machine-wide is a 
 "Please stop all of these arbitrary checks", on a 90% beam pass share and a 0.54 lit-share floor that no brief asked for. A check, threshold, floor, share or tolerance goes into code, tests or a gate only when it enforces a rule the user answered, or the code-quality gate. Don't invent a number to judge a look or to accept partial failure. If a rule seems to need a number the user never gave, bring it to the director as a question instead of picking one. Don't add in-game work (casting, sampling, preparation) to settle something the data already fixes.
 
 **Don't overdo accuracy** (the user, 2026-11-11: "6 decimals seems like an extremely tiny and imperceptible margin, you are over engineering this"). Precision only needs to be good enough that nothing shows in the game. When a check, oracle or parity test already agrees far below what a player could see, accept it as it is. Never add work to tighten it: no extra outputs or stricter bounds, and no rework.
+A Play's pass mark is what a player would see, never a number the agent sets itself (the user, 2026-11-17: "a tenth of a stud is nothing", after a lift rider check failed a self-set 0.1-stud limit and a fix was started for it).
 
 ## Computed-result cache (the user, 2026-11-11)
 

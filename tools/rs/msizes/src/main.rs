@@ -31,6 +31,7 @@ fn main() {
         Ok(Action::Disk { project, out, checkout }) => run_disk(&project, &out, checkout),
         Ok(Action::Snippet { disk, page, page_size }) => run_snippet(&disk, page, page_size),
         Ok(Action::SnippetDigest { disk }) => run_text(&disk, |table| Ok(snippet::render_digest(table))),
+        Ok(Action::SnippetKitOpts { disk }) => run_text(&disk, |table| Ok(snippet::render_kit_opts(table))),
         Ok(Action::SnippetFolders { disk, folders }) => {
             run_text(&disk, |table| snippet::render_folders(table, &folders))
         }

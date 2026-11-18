@@ -1,7 +1,9 @@
 --!strict
 -- The street soundscape's names (brief 34 item 3; README sections 14 and 23): every string the street sound scripts
 -- (ServerScriptService.DalbitSound.StreetAmbience, the district's StreetSound client script and the pure
--- StreetSoundRules) use as a name, so none of them writes one as a literal. Pure Luau, no Roblox API.
+-- StreetSoundRules) use as a name, so none of them writes one as a literal. It is the single owner of the street and
+-- traffic sound names: the district's context scripts (DistrictSound and Context, which write the attributes, CarMotion,
+-- TaxiMotion and StreetSound, which read them) take them from here too. Pure Luau, no Roblox API.
 --   StreetSoundNames.Module.<m> -- this system's street modules (ReplicatedStorage.DalbitSound and
 --                               -- ServerScriptService.DalbitSound), and CarModel and DistrictPlan, the district's
 --                               -- copies beside the StreetSound script (as Traffic names them)

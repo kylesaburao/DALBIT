@@ -338,8 +338,8 @@ recorded in DECISIONS.
   non-structural parts that are Locked (pass: 0). It names the first
   failures, and a root with no structural parts fails. It reads the
   attribute name from the Kit and keeps no list of its own. To gate sibling
-  builds, set `_G.gateRoots` to a list of their folders first; it is cleared
-  on use. It runs with the snapshot gates.
+  builds, pass their folders: `PlayKitLocks.locks({ roots })` (the reply is JSON
+  `{ verdict, roots }`). It runs with the snapshot gates.
 - **Hand edits** (the user, in the Studio command bar, with the model
   selected in the Explorer). Unlock:
   ```lua
@@ -358,8 +358,8 @@ The rules are the "Joints" and "No z-fighting" process rules in
 [`BUILDER.md`](../BUILDER.md): linear members that meet build through the Kit
 joint helper and pass this gate, and no two parts share a face plane where
 both show. The gate also flags coplanar overlapping faces. It runs with the
-snapshot gates (Edit mode, read-only); `_G.gateRoots` gates sibling builds as
-for the locks gate. What it counts, its tolerances and its exemptions are in
+snapshot gates (Edit mode, read-only); `_G.gateRoots` gates sibling builds (the locks gate takes
+its roots as an argument instead). What it counts, its tolerances and its exemptions are in
 the script's header; each exemption is also a row in DECISIONS (5j). Brief:
 `docs/prompts/12-joints.md`. An accepted coplanar row (`ACCEPT_COPLANAR`) can
 be scoped to faces facing down (`down = true`: undersides on a floor or over a
@@ -391,7 +391,8 @@ tenon pairs.
 In the repo, run from the repo root:
 
 - `luau studio/context/tests/district.luau -a "$(cat studio/build/Kit.luau)" "$(cat
-  studio/context/District.luau)" "$(cat studio/context/DistrictSound.luau)"`: District.build on stand-ins (the
+  studio/context/District.luau)" "$(cat studio/context/DistrictSound.luau)" "$(cat
+  studio/sound/client/StreetSoundNames.luau)"`: District.build on stand-ins (the
   ground: 10,147 parts, 388 lights, 73 models, chunks at most D.chunk, every
   part within GROUND_Z - 20 .. + 100, the signal lamps unlocked and tagged,
   the day-night tags), and the street's sound; ends

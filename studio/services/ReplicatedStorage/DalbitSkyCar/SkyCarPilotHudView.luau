@@ -9,7 +9,12 @@
 --       holds its widest word, so nothing moves)
 --   SkyCarPilotHudView.metres(studs, metersPerStud) -> number   whole metres, never negative
 --   SkyCarPilotHudView.speed(studs, words, metersPerStud) -> string    "31 M/S": whole metres per second
---   SkyCarPilotHudView.height(studs, words, metersPerStud) -> string   "310 M": whole metres above the ground
+--   SkyCarPilotHudView.height(studs, words, metersPerStud) -> string   "310 M": whole metres, the HEIGHT readout of the
+--       altitude (Readout.altitude)
+--   SkyCarPilotHudView.altitude(y, street) -> number   Root's world height y over the street's (nil street: the world's
+--       zero plane): the HEIGHT readout's studs, no ray, so streaming cannot break it
+--   SkyCarPilotHudView.clearance(studs, words, metersPerStud, reach) -> string   "4 M BELOW": the clearance line, whole
+--       metres to the surface below; "" (the line hidden) on a probe miss (nil) or beyond reach studs
 --   SkyCarPilotHudView.caps(keys, input, prefix) -> Caps    the key caps the desktop panel draws: LOCK's (L) on a keyboard and
 --       EXIT's (SPACE on a keyboard, B on a gamepad); none on touch. The UP, DOWN and BOOST caps are never drawn (item 54).
 --       keys: Kit.SkyCar.Flight.Keys (Enum.KeyCode names); prefix: the gamepad names' prefix (HousePromptRules.Name.GamepadPrefix)
@@ -20,8 +25,8 @@
 --       while the car is at a limit, else nil
 --   SkyCarPilotHudView.marker(studs, words, metersPerStud) -> string   the indoor summon marker's label (item 9): "SKY CAR 42 M",
 --       the car's distance in whole metres
---   SkyCarPilotHudView.passenger(r, name, words, metersPerStud) -> Passenger   the passenger panel's words: title, the
---       pilot's name in its own case, speed and height; no state word, no controls (Parts section 7)
+--   SkyCarPilotHudView.passenger(r, name, words, metersPerStud, reach) -> Passenger   the passenger panel's words: title, the
+--       pilot's name in its own case, speed, height and the clearance line; no state word, no controls (Parts section 7)
 -- Names: Input, Look. Types: Look, Input, Readout, Words, Keys, Caps, Controls, Control, Passenger.
 -- Test: tests/skycar_pilot_hud_view.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarPilotHudView. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarPilotHudView.luau.
@@ -33,6 +38,8 @@ export type Input = string
 export type Readout = {
 	speed: number,
 	height: number,
+	altitude: number,
+	clearance: number?,
 	limit: boolean,
 	low: boolean,
 	stopped: boolean,
@@ -55,6 +62,7 @@ export type Words = {
 	Height: string,
 	SpeedFormat: string,
 	HeightFormat: string,
+	ClearanceFormat: string,
 	Lock: string,
 	Locked: string,
 	Exit: string,
@@ -67,7 +75,7 @@ export type Caps = { lock: string?, exit: string? }
 -- one control: its words, its state and its key cap (nil: none)
 export type Control = { text: string, state: Look, cap: string? }
 export type Controls = { lock: Control, exit: Control, up: Control?, down: Control?, boost: Control? }
-export type Passenger = { title: string, pilot: string, speed: string, height: string }
+export type Passenger = { title: string, pilot: string, speed: string, height: string, clearance: string }
 
 local Input: { Keyboard: Input, Gamepad: Input, Touch: Input } =
 	table.freeze({ Keyboard = "Keyboard", Gamepad = "Gamepad", Touch = "Touch" })
@@ -110,6 +118,17 @@ end
 
 function SkyCarPilotHudView.height(studs: number, words: Words, metersPerStud: number): string
 	return string.format(words.HeightFormat, metres(studs, metersPerStud))
+end
+
+function SkyCarPilotHudView.altitude(y: number, street: number?): number
+	return if street ~= nil then y - street else y
+end
+
+function SkyCarPilotHudView.clearance(studs: number?, words: Words, metersPerStud: number, reach: number): string
+	if studs == nil or studs > reach then
+		return ""
+	end
+	return string.format(words.ClearanceFormat, metres(studs, metersPerStud))
 end
 
 -- the first key of `names` that is (or is not) a gamepad button
@@ -171,12 +190,19 @@ function SkyCarPilotHudView.marker(studs: number, words: Words, metersPerStud: n
 	return string.format(words.MarkerFormat, metres(studs, metersPerStud))
 end
 
-function SkyCarPilotHudView.passenger(r: Readout, name: string, words: Words, metersPerStud: number): Passenger
+function SkyCarPilotHudView.passenger(
+	r: Readout,
+	name: string,
+	words: Words,
+	metersPerStud: number,
+	reach: number
+): Passenger
 	return {
 		title = words.Title,
 		pilot = name,
 		speed = SkyCarPilotHudView.speed(r.speed, words, metersPerStud),
-		height = SkyCarPilotHudView.height(r.height, words, metersPerStud),
+		height = SkyCarPilotHudView.height(r.altitude, words, metersPerStud),
+		clearance = SkyCarPilotHudView.clearance(r.clearance, words, metersPerStud, reach),
 	}
 end
 

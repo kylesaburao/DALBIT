@@ -1,3 +1,4 @@
+--!strict
 -- Who holds what (phase 6a): the one registry of the places NPCs reserve, shared by every NPC script on the server
 -- (ClubLife's dancers and the house's customers and staff), so two NPCs never head for the same seat or pit spot.
 -- A ModuleScript is required once per server, so every script that requires it sees the same table. Pure Luau: no

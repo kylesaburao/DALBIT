@@ -2,64 +2,32 @@
 
 Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's test place; the director moves it.
 
-## Pause record (2026-11-17, form: pause; session dir4)
-- Phase / step: brief 70 item 4 (all cleanups), brief 75 (walk out of a seat) and brief 80 (HEIGHT readout), all mid-flight.
-  Nothing written to MOONLIGHT this session except the read-only item 72 Play.
-- HEAD: origin/main f32407eed. Every branch below is pushed to origin; no uncommitted work.
-- Place: MOONLIGHT untouched (its saved state from dir3 plus Rojo-served scripts). TestPlace2's checkout was moved to
-  361bbd95b (sky-car-80-height before its WIP round); no Play run there, nothing written to it, no transient changes.
-- Done this session, on main: item 72 accepted (brief 69 item 76); sky-car-70-tidy bef81fe05 (names coverage,
-  harness split, Font.new mock); sky-car-70-gates 1071a7ecd (studio/gates and gear_points strict); sky-car-70-values
-  27c6d11b0 (StreetProps finish type, LineConfig BarUnits/LiftStuds, Updraft literals, Rain Drop.run/Streak.out/depth);
-  C6a b1e6c45db (BuildRoot strict, typed handles); C2 8f72fdd48 (Architecture, Walls, Hall strict; Dining, Snapshot
-  literals). seat-fix-armchairs was already on main and live.
-- Half done (branches, each in this session's scratchpad sc-<name>; worktrees may be gone, branches are on origin):
-  - sky-car-70-train 67cff96c1: C0d, HallPave reads Hall.PaveT (0.1 = 0.1), mock_snapshot 0 diff. Ready; its landing was
-    stopped at the pause.
-  - sky-car-70-c10 d507fa0c0 (WIP, paused): Build/init split into 14 strict modules (Common, Systems, Sound, Zones*,
-    HwaDetail, UmbraParts, PlaceSeats, PropZones*); proven before rebase (mock 0 diff, 78 suites, gate, rave golden SAME).
-    After land.sh's rebase the gate failed (Systems analyze 1, Walls' WallFace type); fixed in d507fa0c0, not yet re-proven.
-  - sky-car-70-c6c 20c0a0f83: GroundParts helper; District and Shophouse split into strict siblings; mock 0 diff, 54 suites,
-    gate pass before main moved. Needs a rebase and re-proof.
-  - sky-car-70-shops f8abdb838: Shops strict in place (no split: frozen boutique.py hard-lists Shops); mock 0 diff, 26 suites;
-    gate not run. Shops is now about 2,334 lines after StyLua; its split waits for rust's boutique.py port.
-  - sky-car-70-arch 47450d311: ArchitectureSpec split (Architecture 835, Spec 342); mock 0 diff; suites and gate not run.
-  - sky-car-70-values2 0dbfdd24d: Kit.Atmosphere.Rain.Streak.run and .rate deleted (unread); suites and gate not run.
-  - sky-car-70-caveats b2746619c: item 73 caveats 1 and 3 plus brief 75. Probes look past people (SkyCarProbe.ray/block/
-    things, client and server); Kit.SkyCar.Bodies groups (Underside incl. the whole shell, the user's "Accept it",
-    brief 75 item 5; Interior; Characters; Leaving), SkyCarBodies the one owner, studio/player/BodyGroups.server.luau joins
-    players; SkyCarLeavers: leave a seat, Leaving group for LeaveWindow 2 s until clear. 6 suites and gate pass. Unplayed.
-  - sky-car-80-height 527888fed (WIP, paused), on top of caveats: 361bbd95b is the tested commit (HEIGHT = Root over
-    env.street, clearance line "%d M BELOW" on a probe hit within Screen.ClearanceReach 300, readouts at
-    1/Kit.HallGear.StudsPerMetre, SkyCarProbe.missHeight caps a miss by the street; 8 suites and gate pass).
-    527888fed moves the clearance onto its own line under HEIGHT (desktop panel and phone pill), per the director;
-    its layout tests and gate are unrun.
-- Decided this session (in briefs 69/75/80 and from the director): caveat 2 (narrow deck hover) not shipped, known: a
-  deck narrower than the legs' stance keeps the car hovering; caveat 4 is the footing's hold over the Guard (one DOWN
-  lands); open/sweep/indoors also look past people; ClearanceReach 300 stays (director's call); missHeight also in the
-  passenger sampler. R3: steps proven identical by mock_snapshot land as they go, batched in one land.sh; Python stays
-  frozen (R1, R2, R4); C8 moves go with their readers, no re-export; Celeb config is quality's; npc-clock gets its
-  sections as specs.
-- Kit migration map (opus mapper, main 707200be2): C0b, C5 and KitPalette done; C2, C6a done; C0d, C10, C6c in branches.
-  Blocked: C3/C4 (Fitout, Furniture, Service, Circulation, Club splits) on rust's circulation_build_test port; C7/C1 (Kit
-  siblings) on rust's KIT_MODULES (C0c, rust's) and the Production Kit guard; Shops split on boutique.py's port; C6b and
-  the Context split on quality's q70-dupes (then gust's brief 81 rebases on the Context split); S4b, C8 per owner, C9
-  last (about 650 diagnostics on a scratch flip). Build/SkyCar requires a runtime folder (SkyCarModel): fold into S4b.
-- Sent and awaiting others: npc-clock has the SkyCarBodies.join spec (apply after caveats lands, I was to message it
-  then); rust has the port list (KIT_MODULES, circulation_build_test, duplicate_kit_names, seoul_production*, boutique.py)
-  and messages on each landing; lasers owns the LaserEngine/LaserTracks moves; quality holds DalbitCeleb/Profile
-  (the Profile.server split and CelebRuntime selene error wait for its message); gust lands its Kit values first.
-- Waiting on: nothing from the user.
-- Resume:
-  1. Finish sky-car-80-height: run skycar_pilot_hud_layout/view/state and the gate on 527888fed; then ask the director
-     to move TestPlace2 to it, size compare, rebuild TestPlace2's car template, and run one playtest (sonnet) covering
-     caveats 1 and 3, brief 75 (every seat, player and fleet car, walk into a parked car's lower side, six leavers) and
-     brief 80 (HEIGHT smooth junction to street with streaming, clearance line hit/miss, desktop and phone captures
-     for the reviewer); land caveats + height after it passes and message npc-clock.
-  2. Rebase and re-prove the cleanup branches (train, c10, c6c, shops, arch, values2: mock_snapshot, which_suites suites,
-     gate; rave golden for c10) and land them as one batch through one land.sh.
-  3. Continue the Kit map as blockers clear (rust's messages), and the remaining runtime debt (DalbitCeleb, DalbitProfile
-     when quality releases them; MixPanelInput and Sky.server splits).
+## Live state (2026-11-17, session dir5)
+- Landed on main 6b4409d5e (sky-car-70-batch, one land.sh): item 73 caveats 1 and 3, brief 75 (walk out of a seat:
+  Kit.SkyCar.Bodies groups, SkyCarBodies the one owner, SkyCarLeavers, studio/player/BodyGroups.server.luau), brief 80
+  (HEIGHT over the street, clearance line on its own line, house metre scale, missHeight), and the Kit batch C0d, values2,
+  ArchitectureSpec split, C10 (Build/init split into 14 strict modules), C6c (GroundParts; District and Shophouse
+  siblings), Shops strict, ShophouseShells typing. Suites 246/0, gate ALL PASS (baseline 925f112b7).
+- Play for it (TestPlace2, d509e6437, playtest sonnet): caveats, 75 and 80 PASS; capture review 4/4 PASS. TestPlace2 had to
+  have the Seoul Towers section grafted first (its saved DalbitSeoul predated the bays). TestPlace2 is closed.
+- The Build modules changed by C0d/C10/arch (mock_snapshot proved identical) wait for an empty-diff MOONLIGHT rebuild,
+  which needs the director's release.
+- In flight:
+  - sky-car-70-shopsplit (worktree k-bbq-roblox-sky-car-shopsplit): Shops split into 13 strict siblings, SHOPS_MODULES
+    extended; boutique.sh identical, mock 0 diff, check.sh PASS. Blocked: the frozen studio/context/tests/boutique.py
+    suite fails on it; its retirement (boutique.py, its suite entry, the parity test
+    the_bundle_is_the_pythons_byte_for_byte) was sent to the director for d2's rust owner. Rebase on that sha and land.
+  - sky-car-70-profile 22a807147: ProfileApi.grantPlay(player, id, points, word, quiet: boolean?) for food's brief 74
+    PERFECT bites (no toast). It lands after food's brief 74 Play checks it (item sent to food's implementer). The full
+    Profile.server split is the next pass (the director, dir5).
+- Next pass (fix list): a player-car summon can land overlapping a docked fleet car (probe.open ignores the cars'
+  folder); the phone's UP/DOWN/BOOST touch column renders blank under a viewport override with keyboard input; the
+  Profile.server split; MixPanelInput and Sky.server splits; C7 when the Production Kit guard lands (d2's rust).
+- Kit map blockers as before: C3/C4 on circulation_build_test's port; C7/C1 on KIT_MODULES and the Production guard;
+  C6b and the Context split on quality's q70-dupes (gust's brief 81 rebases on the Context split); S4b, C8, C9 last.
+- npc-clock has the SkyCarBodies.join spec for NPC bodies (resent this session, after the landing).
+- Worktrees live beside the repo: k-bbq-roblox-sky-car-<name> (height, train, c10, c6c, shops, arch, values2, tp2test,
+  batch, profile, shopsplit, area); the ones landed may be removed once checked clean.
 
 ## Open items
 - Item 72 is done (accepted, brief 69 item 76). A player's car keeps its plate lit when parked.

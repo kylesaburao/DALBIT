@@ -92,6 +92,10 @@
 --                                   -- own, in a batch of its own, at t's step (its job open, posted now; a riding
 --                                   -- tray's arrives by the ride timer), with t's owner, table, seat, payload and
 --                                   -- times; t keeps the rest. t itself when classes hold all of it, nil when none
+--   Kitchen.canSplit(t, classes, filled) -- whether split may take those classes off t: false when t's trays are
+--                                   -- already filled (filled) and the split would leave part of t behind, since the
+--                                   -- filled trays hold all of t's items and would be laid at both tables; the whole
+--                                   -- ticket (or none of it) always passes
 --   Kitchen.rekey(k, t, to, now)    -- t goes to another table: to { key, seat, zone, floor?, place? } (its area and
 --                                   -- floor as an order there would have them). A bar ticket keeps its lane's zone. A
 --                                   -- new floor changes its lift ride only while its tray is not yet plated; after
@@ -484,6 +488,18 @@ function Kitchen.unclaim(k: Kitchen, t: Ticket)
 	end
 	t.chefPlate = nil
 	t.state = stateOf(t)
+end
+
+function Kitchen.canSplit(t: Ticket, classes: { [string]: number }, filled: boolean): boolean
+	if not filled then
+		return true
+	end
+	for class in t.items do
+		if not classes[class] then
+			return false
+		end
+	end
+	return true
 end
 
 function Kitchen.split(k: Kitchen, t: Ticket, classes: { [string]: number }, now: number): Ticket?

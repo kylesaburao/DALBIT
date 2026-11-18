@@ -182,8 +182,8 @@ changing the template.
    reverts by itself. On anything else pause and report, keeping what was applied ("Keep, resolve, resume", the user,
    2026-11-11, `.claude/agents/moonlight-writer.md`): the issue is resolved and the turn resumes from the pause.
    `SeoulGraft.revert(result, deps)`, which puts the old units and the stamp back, runs only on the user's word.
-6. **Gates on the section:** the locks gate with `_G.gateRoots = { section }`
-   (a section whose kit counts show `structural 0` reads `no structural parts`,
+6. **Gates on the section:** the locks gate, `PlayKitLocks.locks({ section })`
+   (a section whose kit counts show `structural 0` reads a `no structural parts` note,
    as its build does), `Build5o.counts(section)` against the kit's counts from
    step 3 (parts, lights, structural, locked, unanchored 0), and the console.
    Joints stay offline. Part cap as usual.
@@ -249,8 +249,8 @@ return tostring(result.equal) .. " moves " .. #result.moves .. " differs " .. #r
 ```
 
 **The district: the same chunk route.** Steps 1 and 3 to 6 and 8
-above hold, with these differences. The section is `Workspace.<district root>` (the
-first name in the street lobby's path, `Kit.Lifts`), built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
+above hold, with these differences. The section is `Workspace.<district root>`
+(`Kit.WorldRoots.District`), built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
 the plan's chunk, `DistrictPlan.GROUND.D.chunk`. The root
 has no version attribute, so `apply` takes no `stamp` and writes nothing outside the
 section. The kit root must have the live root's name: a differently named district folder
@@ -448,7 +448,7 @@ sync (the runbook's §1.7, `Build5o`'s header; `Build5o.kit()` reads
    `ServerStorage.DalbitContext_Pre5o`);
 3. the same for `"district"` (`Workspace.DalbitDistrict`);
 4. `Build5o.settings()` (FallenPartsDestroyHeight);
-5. the locks gate with `_G.gateRoots` the Building, the Context and the
+5. the locks gate, `PlayKitLocks.locks({ roots })` with the Building, the Context and the
    District, and the part counts per root against the cap; the Building's
    joints and coplanar gate offline. No snapshot rows or `.sums` for the new
    roots (DECISIONS 5o-29).

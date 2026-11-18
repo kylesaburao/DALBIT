@@ -2,7 +2,8 @@
 -- Offline tests for the PlayKit's noise filter (ServerStorage.DalbitPlayKit.PlayKitNoise; brief 70 item 2). They catch:
 -- a known noise line kept as an error, a game error dropped as noise (a pattern too wide, or read as a Lua pattern),
 -- entries before `since` kept, info lines kept or counted, a repeated message listed twice instead of counted, and `at`
--- not measured from the origin. The noise lines are the texts seen in Play consoles. Test data only. Run from the repo
+-- not measured from the origin, and the dropped sample listing a pattern twice, in the wrong order, with a wrong
+-- count, or past SAMPLE_MAX names. The noise lines are the texts seen in Play consoles. Test data only. Run from the repo
 -- root:
 --     luau studio/services/ServerStorage/DalbitPlayKit/tests/playkit_noise.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -93,6 +94,33 @@ test("an origin measures at, and an early since keeps the whole history", functi
 	local out = PlayKitNoise.filter(entries, -math.huge, 100)
 	check(#out.errors == 2, "errors: " .. #out.errors)
 	check(out.errors[1].at == -10 and out.errors[2].at == 10, "at is not from the origin")
+end)
+
+test("droppedSample lists distinct noise names with counts, first-seen, up to SAMPLE_MAX", function()
+	local since = 0
+	local entries: { PlayKitNoise.Entry } = {
+		{ message = ASSET, kind = LogKind.Warning, timestamp = 1 },
+		{ message = CAGE, kind = LogKind.Warning, timestamp = 2 },
+		{ message = ASSET, kind = LogKind.Error, timestamp = 3 },
+		{ message = GAME, kind = LogKind.Error, timestamp = 4 },
+		{ message = CAMERA, kind = LogKind.Error, timestamp = 5 },
+		{ message = DATASTORE, kind = LogKind.Error, timestamp = 6 },
+		{ message = CAGE, kind = LogKind.Error, timestamp = -1 },
+	}
+	local out = PlayKitNoise.filter(entries, since)
+	local sampled = out.droppedSample
+	check(out.dropped == 5, "dropped " .. out.dropped)
+	check(#sampled == PlayKitNoise.SAMPLE_MAX, "sample size " .. #sampled)
+	check(
+		sampled[1].name == PlayKitNoise.match(ASSET) and sampled[1].count == 2,
+		"first sample is not the asset noise x2"
+	)
+	check(
+		sampled[2].name == PlayKitNoise.match(CAGE) and sampled[2].count == 1,
+		"second sample is not the cage noise x1"
+	)
+	check(sampled[3].name == PlayKitNoise.match(CAMERA), "third sample is not the camera noise")
+	check(#PlayKitNoise.filter({}, since).droppedSample == 0, "an empty log has a sample")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

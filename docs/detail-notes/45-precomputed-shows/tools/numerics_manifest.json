@@ -1179,12 +1179,12 @@
     "studio/club/tests/KitShim.luau": "e55eed532cd436dca67297ef97e271902bdcbf0f7861571b96500d36bacf1f83",
     "studio/gates/kit_source.py": "4576a8a81f7df1c45f4ca46ae84dd46da3dcc0f98e5a79ea53fa6bd40791996a",
     "studio/gates/luau_bundle.py": "21a3c859901e4763c9d8a355e8052208dcd08d800d2b9f4383977fcfccec67b1",
-    "studio/gates/tests/build_mock_test.py": "e370d7375fc6cf37fcb2810af02557b7f1ed1ce0fabedd8a2f28ef550a8a97bf",
+    "studio/gates/tests/build_mock_test.py": "375d7b0c88413794b6f6e247121d7dd2eb5be95f3b10479b3c55b2ac8d7f1a4b",
     "studio/npc/ClubSpots.luau": "362a9abc167522cdf793eb583deb6c2107a7a8d0572b2d6c3990ed38673988a1",
     "studio/npc/Clubbers.luau": "2cfebb7c6d69432a7b289fe55c4c1a2d58808a37a093e24c5d303e263a87c858",
     "studio/npc/Garments.luau": "db3ad2d429bab9971bfde37aa770cc7b9a64c2a2859c521539a31e7deb8cf93d",
     "studio/npc/HouseLookData.luau": "02bb3a9a780d4a17093cbfe9e96beed0f3fa2b7f2d3e8ff00794878e7a84745d",
-    "studio/npc/LifeNames.luau": "08957a0f3954a99c2a5d804483752bdf1ede9a349b389f14482965f986cc673b",
+    "studio/npc/LifeNames.luau": "735d56a869870b18f28bc3bbf93e4a6197443012e7e8829e1021b0ce80aabe28",
     "studio/npc/NpcAnimNames.luau": "241869c9f2a09603416ab8c3f1e8f6121b16d37eb75d87add8117fadde9591b0",
     "studio/npc/NpcAnimPlace.luau": "e81a1e8af6631b9d6237d6c3e6c04905d691261f76b81a5352b3133e222b582a",
     "studio/npc/NpcAnimRecord.luau": "1b07ce81d2b9c9db43f0a00a7f174d45be54e72e156d692d34b3ae42a1e82139",
@@ -1196,7 +1196,7 @@
     "studio/npc/SeatPrompt.luau": "6cec1b4220494f198754ae4d5dc9398fbdb837df6b5a91e98d51b766369b1778",
     "studio/npc/StaffLines.luau": "d9f6973aa95e0c23600f398a53d2f7b05444292a4aa883b15755ef6764ebb4cd",
     "studio/npc/client/NpcNames.luau": "eed6c7223db0b9e7064a90e4507ca8c990502db7a5ea7316940e4517de158ba1",
-    "studio/npc/tests/kit.luau": "1059b7c34f6cc5a537b0f30ed2780cdae499415c6f83221dcd250ef329f91c36",
+    "studio/npc/tests/kit.luau": "bb0d0d472f7610e4f088b4a7657654e517a5b32f77d5d23ee138741901cbb987",
     "studio/npc/tests/kitload.luau": "812dba1e245fb3fb5bcdb8899174e8631436ae7534b1ee544d0206ac98212b23",
     "studio/player/client/SprintRules.luau": "1f9bb2e6d316412674efa883f73a08e4a43d263bc63b6935839e691a87a04c8c",
     "studio/player/client/Tipsy.luau": "37a2996ab6b849fe53814c6e02e41b7a6ee18b6072893ecaef285fc7a6c764b8",
@@ -4138,7 +4138,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "80900fadb59b0fb8b23547cc5e00d57b77e624c42d73c41ab7510d20c95fadf7"
+      "sha256": "e46e9b1da5ffa0c57e5afe42c5178595e20dd0a731a54193fd968ae4dc109978"
     },
     "SharedFamilyScene0838f44a3a43ce82.luau": {
       "bytes": 133882,
@@ -4232,7 +4232,7 @@
   "scope": "all",
   "sharedBytes": 1956193,
   "sharedModuleCount": 22,
-  "sourceDigest": "b695810f2654d2619871583fdec1b5cb1e640b3cde6d938ab6ae48f4f1486233",
+  "sourceDigest": "8caf29d08bbfd6605ce70b0bd6bb0e05e0283d8e78bd070f7a46a2e9cdcb48c9",
   "tracks": [
     {
       "analysisRevision": 2349929157.0,

@@ -1,6 +1,75 @@
 # meshes: the table items' mesh pipeline and runtime switch (brief 72)
 
-## Pause record (2026-11-17, form: pause)
+## Resume record (2026-11-17, director session d2; builder meshes restarted)
+- Durable home (outside git, outside /tmp): `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/`.
+  - Worktrees `wt/<name>`: wt (meshes-72), m1..m8, dump (detached at origin/food-72v + meshes-72's dump script, for the
+    vessel dump), pause (area-file commits: detach at origin/main, push HEAD:main), gen, kit, rs, rsgen, rt.
+  - `scratch/`: specs_v2.json (stale: main and food-72v moved), specs.json (v1), survey.md, sec8.md,
+    modeller-common.md (the restart brief every modeller reads: paths, ownership, run lane, classifier rule), and
+    `scratch/meshes-72-m<N>/` per family (out/, logs/, table_ids.json, next_run.sh).
+  - tablemeshes binary: `wt/wt/tools/rs/target/debug/tablemeshes` (meshes-72's build).
+- meshes-72 = c98904e15: main merged (34511b6e9), m2 merged (shared plate helpers), tag(stages=[]) (c485f319d), dump:
+  piece_<cut>_short|mid|long at Kit.Food.Grill.Strip shares + values.GrillStrip + prop_utensil_box,
+  prop_chopstick_rest (4ac307af9, 6371678fc).
+- Families (one Opus-high modeller each; file ownership as in the dir5 record below, plus m8 = item 18 vessels in
+  table/_vessels.py and its vessel modules): code round done and pushed, nothing run yet (director's run lane): m1
+  abfcf1ac3 (20 items: nine piece lengths), m2 8a0bb1500, m3 48a524fe7, m4 6063e92af, m5 ff1abaa94 (merged into
+  meshes-72), m6 a526468e7 (10 items with the two holder props), m7 697da60c1 (24), m8 59e91f6a4 (14 vessel items).
+  Each has scratch/meshes-72-m<N>/next_run.sh; m2, m3, m4, m7 read specs from their run.sh (repoint to specs_v3).
+  Morsel APIs: m2 _plated, m3 _plated_food, m4 _stew (morsel_piece, morsel_inside, DISHES); m7 wires all 20 morsels.
+- meshes-72 = b4d404d3d: + m5 merged (cbb531f90), dump vessel items when Kit.Food.Table.Vessel exists (14 ids matching
+  m8's). wt/dump = origin/food-72v 8aecbe2f2 + meshes-72's dump script (for the vessel part of specs_v3).
+- To fix in the judge round: `vessel=True` only where a flair slot exists (Plate, SojuGlass per FoodRecipes): m5's
+  PintGlassBody and m8's bodies should drop it.
+- Judge rounds (round 1 judged on specs_v3): m2 plate PASS, plated_steamed_rice PASS, plated_japchae 1 (MINOR),
+  plated_default 1 (MINOR); m4 all 8 at 1 (stews and plated stews failed export on the Palette gap; kimchi s8 MAJOR
+  20,724 tris); everything else 0. Rendered awaiting judge: m3 sesame, chocolate, corn dogs, tea set.
+- Run-lane state: specs_v3.json (98 items; r1 copy specs_v3_r1.json) to be re-dumped with the full Palette (meshes-72
+  9250e7857) via scratch/lane/dump.sh (dumps + merge.py) before the next family. Run scripts pass
+  `--python-exit-code 1` (Blender otherwise exits 0 after a traceback). Queue left: m3 bingsu, pajeon, hotteok; m2
+  and m4 reruns after their fix rounds; m1, m6, m7, m5, m8.
+- Run lane (approved): on the director's "run", one queue job runs strictly one tablemeshes call at a time: specs_v3
+  dump from meshes-72, vessel dump from wt/dump, then each family's next_run.sh on specs_v3 (m2, m4, m3, m1, m6, m7,
+  m5, m8), a Sonnet judge after each family.
+- Decisions (d2, 2026-11-17): m8 for item 18 vessels; somaek (item 20) to m5; cutlery holders utensilBox and
+  chopstickRest are m6 prop items; held/grill pieces at three fixed lengths, runtime picks the nearest (phase 2,
+  FoodMeshRules), never scales.
+- Open: Props.ssam (next pass); meshes-72 README line for stages=[] under ctx.copy; a ringed-surface option for
+  _kit.fill (m3's workaround stays in its module); phase 2 runtime as before.
+
+## Pause record (2026-11-17, session dir5, form: pause; area moves to director session d2)
+- Done in dir5: resume step 1. meshes-72-gen merged into meshes-72 (13e167d5f); then tablemeshes cargo fmt and
+  mesh-contract.md sections 1-3 updated to gen's schema (select, vessel, per-stage liquid, morsel_<food>, props as
+  selectors). meshes-72 = 5c390bbee, pushed. Checks on 5c390bbee: tools/rs/check.sh PASS; the fixture driver's requires
+  resolve and `tablemeshes dump` writes 76 items, 320 stages, identical to specs_v2.json (so specs_v2 is current, with
+  `select`); suites foodmeshrules, foodmodels, mesh_cache, mesh_rules, meshes PASS (which_suites gives no suite for
+  tools/meshes, so they were named by hand); code_quality --check-new ALL PASS.
+- Main drift checked: main since meshes-72 changed no model constructor (FoodModels, FoodDishes, FoodRecipes,
+  SettingModels unchanged; q70 spots and client work only), so specs_v2 stands.
+- Not started (held): the modellers, the judge loop, the review sheet, the uploads list. No helper running.
+- Branch heads (all pushed): meshes-72 5c390bbee; m1 9e16970bf; m2 214e0dda9; m3 5fc14eea7; m4 6b96ec839 (WIP
+  commit; its tools/meshes/table/_plated.py is a copy, m2 owns that file); m5 165473b17; m6 7d18453c1 (WIP); m7
+  56a7f8d2c; rs 908f07162 and rs-gen e4e9a92f8 (WIP: a Cargo.lock line only; both already in meshes-72).
+- Inputs all live in session 035226ac's scratchpad (/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/
+  035226ac-9951-41ff-8e5d-66e8e6db5ace/scratchpad/): worktrees meshes/{wt,gen,kit,m1..m7,rs,rsgen,rt}, specs_v2.json,
+  the tablemeshes binary at meshes/rs/tools/rs/target/debug/tablemeshes (blender subcommand fine; rebuild from
+  meshes-72 before using gen), each modeller's renders in meshes-72-m<N>/out (stale: re-render before judging) and
+  table_ids.json in m1, m2, m5, m6. If /private/tmp is cleared: re-dump with `tablemeshes dump` from meshes-72.
+- File owners (by the family whose commit created the file; others read only and send changes through meshes): m1
+  _meat*, _banchan*, _field, meat_*, piece_*, meat_plate_*, banchan_*, garlic_dish; m2 plate, _plated, _plated_parts,
+  plated_{default,japchae,kimchi_fried_rice,midnight_naengmyeon,steamed_rice}; m3 _plated_food and its seven plated;
+  m4 _stew*, _shade, _solids, stews, plated stews, scrap_dish, spill; m5 _bottles, _glass*, glasses, bottles, props;
+  m6 _setting, setting_*, tablet, tray, gift_card, prop_chopsticks; m7 _bite, _held, _stone, _lettuce, _mushroom,
+  _morsel, lettuce_*, mushroom_*, morsel_*.
+- First resume action: restart one modeller per family (general-purpose, opus, effort high) on its worktree and
+  branch: first `git merge meshes-72` (vessel=True for flair-slot vessels: m2's plate, m5's glasses), read
+  docs/detail-notes/72/modeller-brief.md, re-render every item of the family once (`--render --export --baked`,
+  specs_v2, own table_ids.json, `tablemeshes blender --slots 4`), redo the stale ones named below; m2 and m4 commit
+  their morsel API first and tell meshes, which relays to m7. Then the Sonnet judge (judge-brief.md) on new renders
+  only, per-item round counts kept in this file, flag at 6 rounds. Then the review sheet (brief 72 item 3: each item
+  turning beside its parts version, every stage) and the uploads list for USER_REQUIRED_ACTIONS through the director.
+
+## Pause record (2026-11-17, session dir4, form: pause)
 - Phase / step: brief 72, modelling (items 12-13). Skeleton done; 7 Opus modellers paused mid-family; no item judged
   yet (0 judge rounds anywhere); no upload, no review sheet; runtime phase 2 not started.
 - HEAD: meshes-72 (docs + pipeline) pushed; every branch below pushed. Nothing on main except this record. Branches (all
@@ -61,8 +130,8 @@ checkout `k-bbq-roblox-testplace5`).
 - npc-clock: owns studio/npc (NPC diners' food uses the same stage path).
 - Cosmetics with meshes (CatalogueMeshes cups, plates, chopsticks, tongs) keep theirs.
 
-**Worktrees:** session scratchpad `meshes/wt` on `meshes-72` (integration); `meshes/rs` on `meshes-72-rs` (Rust crate
-`tablemeshes`: dump, the Blender pool wrapper, gen); `meshes/kit` on `meshes-72-kit` (Blender table mode, stages, the
+**Worktrees:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/wt/wt` on `meshes-72` (integration); `wt/rs` on `meshes-72-rs` (Rust crate
+`tablemeshes`: dump, the Blender pool wrapper, gen); `wt/kit` on `meshes-72-kit` (Blender table mode, stages, the
 contract `docs/detail-notes/72/mesh-contract.md`).
 
 **Live:** nothing yet.

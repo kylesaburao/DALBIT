@@ -492,6 +492,28 @@ test("gift: held until its payment lands; a refused payment gives the recipient 
 	truthy(not blindHeld and view(f).owned.tongs_copper, "a failed-load giver's gift lands at once")
 end)
 
+-- a committed UpdateAsync whose reply failed runs the transform again (a retry, or the next save of the entries still in
+-- the ledger) on the value it committed: the decision stored there holds, so a refused gift is never delivered and a
+-- paid one still is
+test("gift: a payment merged again onto the value its first merge committed keeps that merge's decision", function()
+	local function again(holds)
+		local a = loaded(stored({ balance = 300 }), "jobA:1:0")
+		local b = loaded(stored(), "jobA:2:0")
+		ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+		local committed = ProfileRules.merge(stored(holds), a.ledger, R)
+		return save(a, ProfileRules.decode(ProfileRules.encode(committed, R), R))
+	end
+	local refused, out = again({ balance = 100 })
+	eq(#refused.cancelled, 1, "refused at the commit: cancelled again")
+	eq(#refused.deliver, 0, "refused at the commit: nothing to deliver")
+	truthy(refused.notEnough, "refused at the commit: the toast the lost reply never gave")
+	eq(out.balance, 100, "refused at the commit: never charged")
+	local paid, paidOut = again({ balance = 300 })
+	eq(#paid.deliver, 1, "paid at the commit: delivered")
+	eq(#paid.cancelled, 0, "paid at the commit: not cancelled")
+	eq(paidOut.balance, 0, "paid at the commit: charged once")
+end)
+
 -- the user: a gift whose recipient left before its payment landed is cancelled, the giver refunded
 test("gift: the recipient gone when the payment lands: cancelled, the giver refunded", function()
 	local a = loaded(stored({ balance = 300, earned = 400 }), "jobA:1:0")

@@ -2,11 +2,16 @@
 //! reported as static. A trace never runs code; it reads it and marks (`crate::taint`):
 //! - a table that escapes (passed to a function that may keep or change it, put in a table that is kept, assigned,
 //!   returned) as changed throughout, with every table it holds, and the functions it holds as called;
-//! - a field assigned (`t.k = v`) as changed, or the whole table when the key isn't static; a local assigned as
-//!   changed; a write through a loop variable as changing the table the loop walks; a write keyed by a loop's key
-//!   variable over a table whose keys are known as changing those fields (`crate::walk_keys`);
-//! - a called Luau function's body as traced too, its parameters standing for the arguments (or the arguments
-//!   escaping, on a second call in the same pass); a function literal as if called.
+//! - a field assigned (`t.k = v`) as changed, or every key of the table when the key isn't static (the tables it
+//!   holds unchanged); a value stored in a table's field as kept there, reached by a later call or write through the
+//!   field (`crate::walk_keys`); a local assigned as changed; a write keyed by a loop's key variable over a table whose
+//!   keys are known as changing those fields (`crate::walk_keys`);
+//! - a call, write or escape through some entry of a table (a loop variable over it, `t[k]` with `k` unknown) as
+//!   reaching what the table holds, its own keys unchanged; in a function literal or a function reached through a
+//!   value, which may run after later entries are stored, as marking the table throughout (`Machine::reach_entries`);
+//! - a called Luau function's body as traced too, each parameter standing for its argument where the tracer can follow
+//!   it, and the other arguments escaping (every argument, on a second call in the same pass, past the named
+//!   parameters or after a spreading one); a function literal as if called.
 //!
 //! A trace walks its code in passes until a pass marks nothing new (`Machine::walk_to_fixpoint`), so code that may
 //! run more than once reads what its later statements stored.
@@ -115,7 +120,7 @@ impl Machine<'_> {
                 self.walk_literal(body, ctx, trace);
             }
             StmtKind::Assign(targets, exprs) => {
-                if !self.store_narrowed(targets, exprs, ctx, trace) {
+                if !self.store_fields(targets, exprs, ctx, trace) {
                     self.walk_all(exprs, true, ctx, trace);
                 }
                 for target in targets {
@@ -180,20 +185,25 @@ impl Machine<'_> {
         }
     }
 
-    /// A function literal in traced code, read as if called (its parameters made by unknown callers).
+    /// A function literal in traced code, read as if called (its parameters made by unknown callers), as code that
+    /// may run later.
     fn walk_literal(&mut self, body: &Arc<FuncBody>, ctx: &mut Ctx, trace: &mut Trace) {
         let mark = ctx.locals.len();
         let outer = ctx.varargs.take();
+        let deferred = std::mem::replace(&mut trace.deferred, true);
         ctx.bind_made(&body.params);
         self.walk_block(&body.body, ctx, trace);
+        trace.deferred = deferred;
         ctx.locals.truncate(mark);
         ctx.varargs = outer;
     }
 
     /// A Luau function called by traced code, its parameters standing for `params` (missing ones made by its
-    /// callers); read once per pass, in its own scope. Returns whether it was read now.
-    pub(crate) fn walk_func(&mut self, f: FuncId, params: Vec<Res>, trace: &mut Trace) -> bool {
-        if !trace.visited.insert(f) {
+    /// callers); `later` when it is reached through a value rather than called where the code being read runs, so it
+    /// may run later. Read once per pass each way, in its own scope. Returns whether it was read now.
+    pub(crate) fn walk_func(&mut self, f: FuncId, params: Vec<Res>, later: bool, trace: &mut Trace) -> bool {
+        let deferred = trace.deferred || later;
+        if !trace.visited.insert((f, deferred)) {
             return false;
         }
         let Some(func) = self.heap.funcs.get(f) else {
@@ -206,7 +216,9 @@ impl Machine<'_> {
             .iter()
             .map(|p| (p.clone(), params.next().unwrap_or(Res::Local)))
             .collect();
+        let outer = std::mem::replace(&mut trace.deferred, deferred);
         self.walk_block(&body.body, &mut Ctx::new(func.env.clone(), locals), trace);
+        trace.deferred = outer;
         true
     }
 
@@ -294,9 +306,18 @@ impl Machine<'_> {
                 let named = self.heap.funcs.get(f).map_or(0, |func| func.body.params.len());
                 let spread = args.last().is_some_and(spreads);
                 let params: Vec<Option<Res>> = args.iter().map(|a| self.alias(a, ctx)).collect();
-                let followed = params.iter().all(Option::is_some) && args.len() <= named && !spread;
-                let read = self.walk_func(f, params.into_iter().map(|p| p.unwrap_or(Res::Local)).collect(), trace);
-                !(read && followed)
+                let followed: Vec<bool> = params.iter().map(Option::is_some).collect();
+                let params = params.into_iter().map(|p| p.unwrap_or(Res::Local)).collect();
+                let read = self.walk_func(f, params, false, trace);
+                // The body just read stood for each argument it can follow, marking what it does through it; an
+                // argument it can't follow (a value its parameter only names as made by traced code) escapes.
+                if read && args.len() <= named && !spread {
+                    for (arg, followed) in args.iter().zip(followed) {
+                        self.walk_expr(arg, !followed, ctx, trace);
+                    }
+                    return;
+                }
+                true
             }
             Res::Val(Val::Global(path)) => match arg_use(&path) {
                 ArgUse::Contained => false,
@@ -304,7 +325,7 @@ impl Machine<'_> {
                 ArgUse::Escapes => true,
             },
             Res::Dynamic(t) => {
-                self.taint_deep(t, trace);
+                self.reach_entries(t, trace);
                 true
             }
             Res::Val(Val::Unknown(u)) => {
@@ -335,9 +356,9 @@ impl Machine<'_> {
                     Res::Val(Val::Table(t)) => match (self.static_key(key, ctx), self.resolve(key, ctx)) {
                         (Some(k), _) => self.taint_field(t, k, trace),
                         (None, Res::KeyOf(keys)) => self.taint_keys_of(t, keys, trace),
-                        (None, _) => self.taint_deep(t, trace),
+                        (None, _) => self.taint_keys(t, trace),
                     },
-                    Res::Dynamic(t) => self.taint_deep(t, trace),
+                    Res::Dynamic(t) => self.reach_entries(t, trace),
                     Res::Val(Val::Unknown(u)) => self.replay(&u, trace),
                     Res::Val(_) | Res::KeyOf(_) | Res::Local => {}
                 }

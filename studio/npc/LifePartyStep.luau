@@ -2,7 +2,7 @@
 -- One party's step in the controller's pass (6b3-L, the Life split): its guests pruned, its arrival's ticket handed
 -- back once it has moved on, a state changed outside the step caught up, then the step of its state (Arrive: LifeArrive,
 -- Greet: the host's queue, Seek: LifeSeek or a visit's lobby, ToSeats: LifeSeek, Leave: LifeLeave, else Machine.tick
--- but for an event party's or a lent star's stay), what changes with its state, and its stragglers seated.
+-- but for an event party's or a lent star's stay, held at most Kit.Celeb.LentLimit), what changes with its state, and its stragglers seated.
 --
 --   LifePartyStep.stepParty(p, view, now) -- the party's step (view: SeatGroups.view of this pass)
 --   LifePartyStep.changed(p, before, now) -- what changes with the party's state: the host's queue, the service queue
@@ -118,6 +118,10 @@ local function stepParty(p: Party, view: any, now: number)
 		if p.state ~= p.seen then
 			changed(p, p.seen, now)
 		end
+	end
+	-- a star lent to the club past Kit.Celeb.LentLimit goes back to its party, whose stay then runs again
+	if p.state == State.Stay and Visit.lent(p) then
+		Visit.reclaim(p, now)
 	end
 	local before = p.state
 	if before == State.Arrive then

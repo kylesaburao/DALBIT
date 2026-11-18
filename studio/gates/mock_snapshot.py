@@ -82,6 +82,15 @@ for name, src in args.templates do
 	s.Parent = dc
 end
 
+-- ReplicatedStorage.DalbitSound.StreetSoundNames, which DistrictSound and Context read
+local soundFolder = new("Folder")
+soundFolder.Name = "DalbitSound"
+soundFolder.Parent = m.GetService(env.game, "ReplicatedStorage")
+local soundNames = new("ModuleScript")
+soundNames.Name = "StreetSoundNames"
+rawset(soundNames, "__source", args.streetSoundNames)
+soundNames.Parent = soundFolder
+
 -- What Snapshot reads that the mock leaves out: Roblox's own defaults for the properties a constructor leaves unset
 -- (engine defaults, not game values), a part's Orientation from its CFrame (Roblox's YXZ angles in degrees) and a
 -- NumberRange's Min and Max. Read-only, and wrapped round the mock's own lookup once the Building is built; the
@@ -320,7 +329,8 @@ def context_args(repo):
             templates.append("[ %s ] = %s," % (bmt.long_string(name[: -len(TEMPLATE)]), text))
         else:
             sources.append("[ %s ] = %s," % (bmt.long_string(name[: -len(".luau")]), text))
-    return "return { sources = {\n%s\n}, templates = {\n%s\n} }" % ("\n".join(sources), "\n".join(templates))
+    return "return { sources = {\n%s\n}, templates = {\n%s\n}, %s }" % (
+        "\n".join(sources), "\n".join(templates), bmt.street_sound_names_arg(repo))
 
 
 def build(repo):

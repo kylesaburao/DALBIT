@@ -904,6 +904,10 @@ test("Kit.Npc.ArriveLimit == LiftWait + ArriveEntryWait + SettleHold + StarHold 
 	assert(N.ArriveEntryWait > 0, "ArriveEntryWait")
 	eq(N.StarHold, N.StuckTime + N.RegroupWait, "StarHold")
 	eq(N.ArriveLimit, N.LiftWait + N.ArriveEntryWait + L.SettleHold + N.StarHold + N.WalkPatience, "ArriveLimit")
+	-- the lift stage covers every wait the lift stage makes: the build, a summon per car, the ready wait, entry, settle
+	eq(N.ArriveLiftLimit, N.ArriveBuildWait + (N.ArriveCars + 1) * N.LiftWait + N.ArriveEntryWait + L.SettleHold, "ArriveLiftLimit")
+	truthy(N.ArriveLiftLimit > N.LiftWait * 2 + N.ArriveEntryWait + L.SettleHold, "the lift stage outlasts a single car's waits")
+	eq(N.ArriveWalkLimit, N.StarHold + N.WalkPatience, "ArriveWalkLimit")
 	truthy(N.JobCooldown > 0, "JobCooldown is " .. tostring(N.JobCooldown))
 	truthy(N.ThinFloor <= N.Cap, string.format("ThinFloor %s exceeds Cap %s", tostring(N.ThinFloor), tostring(N.Cap)))
 end)

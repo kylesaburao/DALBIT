@@ -6,8 +6,9 @@
 //! [`Kit::load`] reads the files, parses them whole (Luau's full grammar: a text Luau wouldn't parse is a
 //! [`KitError::Parse`] naming the line) and evaluates them statically. Lookups take a path of keys (`["Detail",
 //! "JOINT_TOL"]`; a segment that is an integer names a list index first, else the string key): [`Kit::value`],
-//! [`Kit::number`], [`Kit::str`], [`Kit::table`], [`Kit::list`] and [`Kit::fingerprint`]. [`Kit::load_module`] reads
-//! another module the same way (a context module's finish table), its requires of modules outside Kit unknown.
+//! [`Kit::number`], [`Kit::str`], [`Kit::table`], [`Kit::list`], [`Kit::keys`] (the empty path lists Kit's own) and
+//! [`Kit::fingerprint`]. [`Kit::load_module`] reads another module the same way (a context module's finish table), its
+//! requires of modules outside Kit unknown.
 //!
 //! # The static subset
 //!
@@ -38,13 +39,20 @@
 //! or branch that may return are not run but traced: whatever they may change becomes unknown, so a value is never
 //! one Kit's run would change. A table `table.freeze` froze before them is never changed by them, as Luau refuses
 //! every write to it (freezing is shallow: the tables it holds are changed as any other, and a `table.clone` of it
-//! isn't frozen). A table they iterate is changed only where they write through its entries; a table
-//! they pass to a function that may keep it, store, alias in a stored place or return is unknown throughout (with
-//! the tables it holds); a field or local they assign is unknown, and a table written with a key known only when Kit
-//! runs is unknown throughout, except a write keyed by a generic `for`'s key variable over a table whose keys are all
-//! known (`for name, v in SIGNATURE do F[name] = v[1] end`, the variable assigned nowhere in the loop): it marks only
-//! those keys' fields, and the tables the value it stores may be are recorded, so a later call or write through one
-//! of those fields marks them. A static assignment after the trace makes that key known again. The traced code is read
+//! isn't frozen). A table they iterate, or read by a key known only when Kit runs, keeps its own keys: a call, write
+//! or escape through one of its entries reaches what it holds (the tables throughout, the functions as called), except
+//! in a function literal or a function reached through a value, which may run after later entries are stored and so
+//! marks the table throughout. A table they pass to a function that may keep it, store where the trace can't follow,
+//! alias in a stored place or return is unknown throughout (with the tables it holds). A Luau function they call is traced too, each parameter standing for
+//! its argument when that is a value the trace can follow (a table, an entry of one, a function), so the call marks
+//! only what its body does through them; an argument it can't follow is passed as kept, as is every argument of a
+//! second call in the same reading, of a call passing more arguments than the function names or of one whose last
+//! argument spreads. A field or local they assign is unknown, and a table written with a key known only when Kit runs
+//! has every key unknown (the tables it holds unchanged), except a write keyed by a generic `for`'s key variable over
+//! a table whose keys are all known (`for name, v in SIGNATURE do F[name] = v[1] end`, the variable assigned nowhere in
+//! the loop), which marks only those keys' fields. A value such writes store in a table's field (a name or field read)
+//! is kept there, not escaped: the tables it may be are recorded, so a later call or write through one of those
+//! fields marks them. A static assignment after the trace makes that key known again. The traced code is read
 //! again until a reading marks nothing new, so code that may run more than once (a loop body) writes through what its
 //! later statements stored. A call or write through a value known only when Kit runs repeats the marks of the trace
 //! that made it and reaches what a field or local that trace overwrote held; a write through a table's entries also
