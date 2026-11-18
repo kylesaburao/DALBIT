@@ -314,7 +314,8 @@ class ServerReconcileTest(unittest.TestCase):
 
         def ready(s: dict) -> bool:
             runs = (s.get(watch.PART_UNTRACKED) or {}).get("runs", [])
-            return bool((s.get(watch.PART_RUNSTATUS) or {}).get("tasks", {}).get("suite")
+            rs = s.get(watch.PART_RUNSTATUS) or {}
+            return bool(rs.get("tasks", {}).get("suite") and rs.get("skipped")
                         and any(r["pid"] == holder.pid and r["status"] for r in runs)
                         and (s.get(watch.PART_MAIN) or {}).get("red"))
         state = self.state_when(ready)
