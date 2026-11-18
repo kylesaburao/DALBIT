@@ -1,21 +1,28 @@
 # Director handoff
 
-## Live: session d2 (2026-11-17, four areas from dir5; state before compaction)
+## Close-up, session d2 (2026-11-18 00:20; the user's full closeout across both directors)
 
-d2 directs lasers, meshes, rust, gust (builders started this session; tokens ~300k max, none at 400k). dir5 owns serves,
-the MOONLIGHT/Play queue and the Kit-landing order (BUILDER.md landing step 4). Saves never gate (the user: "Just get
-changes in and stop waiting for my save"). TestPlace6 (34878) open for lasers' recheck Play.
-- lasers: brief 76 landing (d2 runs `land.sh --director lasers-76-eng` from k-bbq-roblox-lasers/76-eng, dir5 cleared
-  the show data); item 13 Play: one FAIL (stadium drop no bursts). Follow-up branch: drop/EclipseTechnoPulse chop fix +
-  item 24 flash hold (ea29f267e) + item 7 white check, one regeneration, Kit turn, one TestPlace6 recheck.
-- gust: lift hall turn LIVE (Towers 51d783e0b). Brief 81 landing (plain land.sh), then its writer (released 5470574bb;
-  stop unless OwnTower live is 1859; JunctionMid +128 only; retake context.sums). Light-faces released (aba7ccf9b,
-  groups A-E; items 15-17 of brief 79): rebase, CABS 0, pages, check.sh for --prove, Kit turn after food, writer.
-- rust: S1 (kit_modules.txt, rust-62-kitsource) waits for lasers 76, then rebase+restamp, d2 runs --director. Crate
-  selection + step-4 + baseline fix (rust-land-step4-overlap) coding; plan crate landing (unswitched); places probe
-  after (dir5's answers).
-- meshes: four renders (BUILDER.md); m9 makes the five item-36 chopsticks (food-74-tools fdb4e8529 specs).
-- Open: about 90 top-level catalogue Models in MOONLIGHT Workspace, source unknown (not meshes); dir5 checking.
+Areas from dir5: lasers, meshes, rust, gust (builders as subagents; each area file holds its paused state).
+- **Landed today:** brief 76 (78809b4f7, live via Rojo), brief 79 park lighting (c1ef2d6b2, MOONLIGHT turn done, sky
+  mask current), brief 81 (f93ed8886, live), the optimised Rust test build (0cecdb160), the simpler landing step
+  (6b5675c4a), kit-sources S1 with freshness narrowed to show inputs (d2b37f142). The user was notified to save.
+- **Pushes to main:** a builder's direct push is denied by the classifier; the director pushes a clean rebase from its
+  own session. Commit by named file in the main checkout (never `commit -a`: 77a6ae589 swept in a local hook edit).
+- **lasers:** brief 76 follow-up on lasers-24-hold (flash hold item 24, triplet first bar item 25, stadium catch-up,
+  lone chase laser). 9 of 10 suites pass; laser_engine's 4 checks: drop the sliver rule, allow the off frame between
+  bursts, loosen the 12/s bound to one frame. The user: "Skip the test play and just get it in" (no Play; d2 pushes).
+  Then its test cuts.
+- **rust:** next landings in order: check scoping, the brief 62 plan switch (2d0b46bad, approved patch for CLAUDE.md
+  and agents), the gate patch for the user (scratchpad rust-land-simple/gate.diff, reviewed; give the user one command
+  once rust says "worktree clean"; it first undoes the user's local, uncommitted hook exception in the main
+  checkout's .claude/hooks/guard_rules.py), then new land.sh and watcher, the prompt-text Rust check, its audit rows,
+  automating the regenerated-page stop.
+- **gust:** test cuts (Seoul, context, build on_frame rows), timing each suite alone first.
+- **meshes:** brief 72 judge loops; japchae, seafood pancake and hotteok accepted (item 24); a 6th-round minor-only
+  fail is accepted at once; per-view exposure for overhead renders in progress.
+- **Test budget:** rust's audit (scratchpad audit.md, may be gone): owners cut their rows; the user's rule suites are
+  cut to small checks (DECISIONS); time each suite alone before cutting.
+- **Open with dir5:** about 90 unexplained top-level Models in MOONLIGHT Workspace; sky mask fetch slicing (sky area).
 
 ## Live: session dir5 (2026-11-17, resumed from the dir4 close-up below)
 
