@@ -1,6 +1,6 @@
 //! The `mockrun` binary: the drivers that run a harness on the offline build mock (`studio/gates/tests/
-//! build_mock_test.luau`), each at the parity of its Python driver.
-//!   mockrun boutique   studio/context/tests/boutique.py: the boutique's interior and the joints gate on it
+//! build_mock_test.luau`).
+//!   mockrun boutique   the boutique's interior and the joints gate on it
 //! Run from inside the checkout; the exit code is luau's.
 
 use std::path::PathBuf;

@@ -7035,7 +7035,7 @@ Items on show Decision 27. Empty Attachments tagged
               prompts tagged PromptTag (SHOP) open the MOON panel's SHOP at
               their item (MoonHud, ProfileState.openShop). Offline tests:
               ReplicatedStorage/DalbitProfile/tests/display.luau,
-              studio/context/tests/boutique.py.
+              studio/context/tests/boutique.sh.
 ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
               centred, CardAspect (4:3) tall, keeping their current words
               (brief 36 answer 11: no new art): the stars without a group by

@@ -1,5 +1,6 @@
-//! The boutique driver (studio/context/tests/boutique.py): `studio/context/tests/boutique.luau` on the build mock, with
-//! the sources of the shop constructor, the district plan, the joints gate and the display rules as its gate chunk.
+//! The boutique driver (the suite `studio/context/tests/boutique.sh`): `studio/context/tests/boutique.luau` on the build
+//! mock, with the sources of the shop constructor, the district plan, the joints gate and the display rules as its gate
+//! chunk.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -72,30 +73,6 @@ pub fn run_boutique(repo: &Path) -> Result<i32> {
 mod tests {
     use super::*;
     use crate::tree::tests::repo;
-
-    /// The Python driver's bundle, written to `out` by running its `main` with `run` replaced.
-    const CAPTURE: &str = "import sys; sys.path.insert(0, 'studio/context/tests'); import boutique as b; \
-        b.bmt.run = lambda chunk, flags=(): open(sys.argv[1], 'w', encoding='utf-8', newline='').write(chunk) and 0; \
-        b.main()";
-
-    /// With only `Shops` listed, the chunk is boutique.py's, byte for byte.
-    #[test]
-    fn the_bundle_is_the_pythons_byte_for_byte() {
-        let repo = repo();
-        let dir = crate::tree::TempDir::new("boutique-parity-").unwrap_or_else(|e| panic!("{e}"));
-        let out = dir.path().join("python_bundle.luau");
-        let status = std::process::Command::new("python3")
-            .args(["-I", "-c", CAPTURE])
-            .arg(&out)
-            .current_dir(&repo)
-            .env("PYTHONPATH", repo.join("studio/gates/tests"))
-            .status()
-            .unwrap_or_else(|e| panic!("python3: {e}"));
-        assert!(status.success(), "boutique.py's bundle capture failed");
-        let python = std::fs::read(&out).unwrap_or_else(|e| panic!("{e}"));
-        let rust = chunk(&repo, &["Shops"], &Overrides::new()).unwrap_or_else(|e| panic!("{e}"));
-        assert!(python == rust.as_bytes(), "the Rust bundle differs from boutique.py's");
-    }
 
     #[test]
     fn siblings_add_a_field_and_none_adds_nothing() {
