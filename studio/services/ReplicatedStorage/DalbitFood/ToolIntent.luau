@@ -26,14 +26,12 @@
 --      one that can't take it, nothing happens (Full: no tick, nothing sent, never the nearest spot; answers 138, 140,
 --      143, 152);
 --   7. anywhere else, on nothing included, a bite, sip or swig (Use, answers 2, 17, 27, 148); an empty glass or cup has
---      nothing to sip (Empty, answer 23); a hot tool (Tool.hot, brief 74) is held for a blow instead (Hold): only where
---      the press would be a bite, so a hot piece still folds, goes back on the grill, is scrapped, dipped or put back.
+--      nothing to sip (Empty, answer 23).
 -- The grill's and the scrap dish's room is the server's to judge, as HandIntent's Place.
 --
 --   ToolIntent.INTENT      the intents by name; each value is the act it sends: ToolNames.ACT's on Remotes.Tools (Use,
 --                          PutBack, Mix, Fold, Grill, Scrap, Dip, Drop), Hand.ACT's on Remotes.Hand (Pour: PourBegin; Pick: the
---                          water bottle, with stow set), None, and Hold (sends nothing: a hot tool's press waits for the
---                          release, which sends Use before Kit.Food.Eat.Hot.HoldSeconds or Blow at it; HandTools times it)
+--                          water bottle, with stow set), and None
 --   ToolIntent.WHY         why an intent is None: Busy (ToolNames.REASON's), Full (a spot that is full or can't take the
 --                          tool: silent), Empty, Mismatch, Nothing
 --   ToolIntent.INPUT       the inputs: Click, Tap, Gamepad (the right trigger), Backspace
@@ -57,13 +55,12 @@ local ToolRules = require("./ToolRules")
 
 local ToolIntent = {}
 
-export type IntentName = ToolNames.ToolAct | Hand.Act | "None" | "Hold"
+export type IntentName = ToolNames.ToolAct | Hand.Act | "None"
 export type Why = Hand.Reason | "Full" | "Empty" | "Mismatch" | "Nothing"
 export type Input = "Click" | "Tap" | "Gamepad" | "Backspace"
 
--- The tool out: its Hand.ITEM kind, whether it is an empty glass or cup, whether it is a full soju shot, and whether it
--- is hot (a freshly grilled piece not yet blown cool, BiteRules.hot; nil is cold; the caller judges it).
-export type Tool = { kind: string, empty: boolean, fullShot: boolean, hot: boolean? }
+-- The tool out: its Hand.ITEM kind, whether it is an empty glass or cup, and whether it is a full soju shot.
+export type Tool = { kind: string, empty: boolean, fullShot: boolean }
 
 -- What is held: the tool out (nil: none), whether the hand holds the steel water bottle, and whether a bite, sip or swig
 -- is still playing.
@@ -114,7 +111,6 @@ ToolIntent.INTENT = table.freeze({
 	Drop = ACT.Drop :: IntentName,
 	Pour = Hand.ACT.PourBegin :: IntentName,
 	Pick = Hand.ACT.Pick :: IntentName,
-	Hold = "Hold" :: IntentName,
 	None = "None" :: IntentName,
 })
 
@@ -216,12 +212,12 @@ local function mix(hit: Hit): Intent?
 	return nil
 end
 
--- off every spot: a bite, sip or swig (a hot tool is held for a blow), or nothing to sip from an empty glass or cup
+-- off every spot: a bite, sip or swig, or nothing to sip from an empty glass or cup
 local function useOrEmpty(tool: Tool): Intent
 	if tool.empty then
 		return none(W.Empty)
 	end
-	return make(if tool.hot == true then N.Hold else N.Use)
+	return make(N.Use)
 end
 
 -- on your own table: fold, grill, scrap, dip, put back on the spot under the cursor, or a bite, sip or swig off every spot

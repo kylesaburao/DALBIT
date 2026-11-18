@@ -1,6 +1,6 @@
 --!strict
--- Offline test that brief 74's names tables and Kit blocks load and agree (EatDepthNames, ToolNames.ACT's Dip and Blow,
--- Kit.Food.Eat's Hot, Word, React, Full, Flash, Etiquette and Summary, Kit.Food.Wraps,
+-- Offline test that brief 74's names tables and Kit blocks load and agree (EatDepthNames, ToolNames.ACT's Dip,
+-- Kit.Food.Eat's Word, React, Full, Flash, Etiquette and Summary, Kit.Food.Wraps,
 -- Kit.Profile's Perfect and Bond), with the real Kit. Kit comes in as source text with the stubs' host
 -- (studio/npc/tests/kitload.luau loads it), Plan straight from studio/build. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/eat_depth_names.luau \
@@ -38,10 +38,12 @@ local function valuesOf(names: { [string]: any }): { [string]: boolean }
 	return set
 end
 
-test("the tool acts Dip and Blow exist and nothing feeds", function()
-	assert(ToolNames.ACT.Dip == "Dip" and ToolNames.ACT.Blow == "Blow", "Dip or Blow missing")
+test("the tool act Dip exists and nothing feeds or blows", function()
+	assert(ToolNames.ACT.Dip == "Dip", "Dip missing")
 	assert(rawget(ToolNames.ACT, "Feed") == nil, "a Feed act came back")
-	assert(Kit.Food.Tools.Gaps.Dip ~= nil and Kit.Food.Tools.Gaps.Blow ~= nil, "no Gaps for Dip or Blow")
+	assert(rawget(ToolNames.ACT, "Blow") == nil, "a Blow act came back")
+	assert(Kit.Food.Tools.Gaps.Dip ~= nil, "no Gaps for Dip")
+	assert(rawget(Kit.Food.Tools.Gaps, "Blow") == nil, "a Gaps for Blow came back")
 end)
 
 test("the remotes and their classes agree", function()
@@ -73,7 +75,6 @@ end)
 
 test("the Kit blocks carry their numbers", function()
 	local E, P = Kit.Food.Eat, Kit.Profile
-	assert(E.Hot.Seconds > 0 and E.Hot.HoldSeconds > 0, "Hot")
 	assert(E.Word.Seconds > 0 and E.Word.Distance > 0 and E.Word.Text ~= nil, "Word")
 	assert(E.Full.Bites > 0 and E.Full.GapMax >= E.Full.GapMin, "Full")
 	assert(E.Etiquette.RefillSeconds > 0 and E.Flash.Seconds > 0, "Etiquette or Flash")

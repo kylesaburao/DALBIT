@@ -48,7 +48,7 @@ local CFG = {
 }
 local KEY = "G1"
 -- eating with depth (brief 74): the wrap's ingredient map, the dipping dish (its wells' centres at -1 and +1 along the
--- Dip spot, each 1 across) and a piece's hot seconds; a stand-in entry is PERFECT by its own Perfect flag
+-- Dip spot, each 1 across); a stand-in entry is PERFECT by its own Perfect flag
 local DEPTH = {
 	Ingredients = {
 		Items = { Brisket = "Brisket", Samgyeopsal = "PorkBelly" },
@@ -56,7 +56,6 @@ local DEPTH = {
 		Banchan = { "Kimchi", "Spinach" },
 	},
 	Dish = { R = 1, Bridge = 1, OilR = 0.5, MoundR = { 0.5 } },
-	HotSeconds = 5,
 	-- the grill's classes as BiteRules.grade reads them: a flipped cut done at 10 s a side, perfect for 5 s more, burnt 20 s on
 	Grill = {
 		Classes = { Cut = { Kind = "Cut", Flip = true, DoneAt = 10, DoneWindow = 5 } },
@@ -473,28 +472,22 @@ local function newWorld()
 		end
 		return e
 	end
-	-- CarriedItems' depth: the well under a point (at: studs along the Dip spot) and a piece's heat (its DownAt and
-	-- CooledAt) and grade (its Class, Secs1 and Secs2, judged on DEPTH.Grill)
+	-- CarriedItems' depth: the well under a point (at: studs along the Dip spot) and a piece's grade (its Class,
+	-- Secs1 and Secs2, judged on DEPTH.Grill)
 	local function bitePiece(e)
 		return {
 			class = e.attrs.Class or "",
 			secs1 = e.attrs.Secs1 or 0,
 			secs2 = e.attrs.Secs2 or 0,
-			frozen = e.attrs.Frozen == true,
-			downAt = e.attrs.DownAt,
 		}
 	end
 	world.depth = {
 		sauceAt = function(_spot, at)
 			return WrapRules.sauceAt(at, DEPTH.Dish)
 		end,
-		hot = function(e, now)
-			local hotUntil = BiteRules.hotUntil(bitePiece(e), DEPTH.HotSeconds)
-			return BiteRules.hotAt(hotUntil, e.attrs[EatDepthNames.ATTR.CooledAt], now)
-		end,
-		heat = function(e)
+		grade = function(e)
 			local piece = if e.attrs.Frozen == true then bitePiece(e) else nil
-			return BiteRules.toolHeat(piece, e.attrs[EatDepthNames.ATTR.CooledAt], DEPTH.Grill, DEPTH.HotSeconds)
+			return BiteRules.toolGrade(piece, DEPTH.Grill)
 		end,
 	}
 	function world.mintGiven(owner, recipe, attrs)
@@ -515,11 +508,11 @@ local function newWorld()
 	function world.untagEmpty(e)
 		e.tagged = nil
 	end
-	-- ToolWorld's dress: a piece's Tool shows its grade and heat's end (Grade and HotUntil), any other item's none
-	local function dressHeat(tool, carried)
-		tool.attrs.Grade, tool.attrs.HotUntil = nil, nil
+	-- ToolWorld's dress: a piece's Tool shows its grade (Grade), any other item's none
+	local function dressGrade(tool, carried)
+		tool.attrs.Grade = nil
 		if carried.kind == Hand.ITEM.Piece then
-			tool.attrs.Grade, tool.attrs.HotUntil = world.depth.heat(carried.entry)
+			tool.attrs.Grade = world.depth.grade(carried.entry)
 		end
 	end
 	function world.makeTool(carried)
@@ -527,14 +520,14 @@ local function newWorld()
 			return nil
 		end
 		local tool = { carried = carried, attrs = {} }
-		dressHeat(tool, carried)
+		dressGrade(tool, carried)
 		table.insert(w.tools, tool)
 		return tool
 	end
 	function world.retool(tool, carried)
 		tool.carried = carried
 		tool.dressed = (tool.dressed or 0) + 1
-		dressHeat(tool, carried)
+		dressGrade(tool, carried)
 		return true
 	end
 	function world.dropTool(tool)

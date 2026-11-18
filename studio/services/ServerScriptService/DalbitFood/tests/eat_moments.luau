@@ -3,7 +3,7 @@
 -- player's bite with an ActInfo says anything; the first bite of a PERFECT meat piece (or of a wrap holding one) pays
 -- once with the meal's id and never again for its other bites, a grill side never pays, the meal's cap and a missing meal
 -- stop the pay but not the word, a new classic wrap is the bite's moment, and the reaction the others hear follows Kit's
--- order (Burnt, hot, PERFECT). Values come from the real Kit. Run from the repo root:
+-- order (Burnt, PERFECT). Values come from the real Kit. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/eat_moments.luau \
 --       kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -91,8 +91,8 @@ local function info(fields: any): any
 	return fields
 end
 
-local function piece(grade: string, first: boolean?, hot: boolean?): any
-	return { kind = Hand.ITEM.Piece, grade = grade, first = first ~= false, hot = hot == true }
+local function piece(grade: string, first: boolean?): any
+	return { kind = Hand.ITEM.Piece, grade = grade, first = first ~= false }
 end
 
 test("a PERFECT piece's first bite pays once with the meal's id and says Perfect with a Nod", function()
@@ -180,7 +180,7 @@ test("an NPC diner's bite says nothing and pays nothing", function()
 	eq(#h.grants, 0, "no grant")
 end)
 
-test("the reaction follows Kit's order: Burnt Grimace, hot Huff, PERFECT Nod, else none", function()
+test("the reaction follows Kit's order: Burnt Grimace, PERFECT Nod, else none", function()
 	-- catches a reaction order that differs from the eater's own clip (ToolReact), so the others hear another sound
 	local cfg = {
 		ByKind = React.ByKind,
@@ -189,14 +189,13 @@ test("the reaction follows Kit's order: Burnt Grimace, hot Huff, PERFECT Nod, el
 		Sounds = React.Sounds,
 		Word = Kit.Food.Eat.Word.Text,
 	}
-	local function of(grade: string?, hot: boolean): string?
-		return EatMoments.reactionOf({ kind = Hand.ITEM.Piece, grade = grade, hot = hot }, cfg)
+	local function of(grade: string?): string?
+		return EatMoments.reactionOf({ kind = Hand.ITEM.Piece, grade = grade }, cfg)
 	end
-	eq(of(GRADE.Burnt, true), "Grimace", "burnt over hot")
-	eq(of(GRADE.Perfect, true), "Huff", "hot over PERFECT")
-	eq(of(GRADE.Perfect, false), "Nod", "PERFECT")
-	eq(of(GRADE.Done, false), nil, "Done")
-	eq(of(nil, false), nil, "no grade")
+	eq(of(GRADE.Burnt), "Grimace", "burnt")
+	eq(of(GRADE.Perfect), "Nod", "PERFECT")
+	eq(of(GRADE.Done), nil, "Done")
+	eq(of(nil), nil, "no grade")
 	eq(EatMoments.reactionOf({ kind = "Unknown" }, cfg), nil, "a kind with no food type")
 	eq(EatMoments.reactionOf({}, cfg), nil, "no kind")
 end)

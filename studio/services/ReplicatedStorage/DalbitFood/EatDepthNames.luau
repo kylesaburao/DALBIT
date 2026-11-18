@@ -1,14 +1,13 @@
 --!strict
 -- The names eating with depth shares (brief 74; docs/detail-notes/74/eating-depth-design.md): the attributes it writes,
 -- its remotes, the moments a bite sends, the sauces, the grades and the wrap ingredient tokens. Pure Luau with no Roblox
--- API; it requires only Hand, whose remote class it reuses. The values behind the names are Kit.Food.Eat (Hot, Word,
--- React, Full, Flash, Etiquette, Summary), Kit.Food.Wraps, Kit.Food.Tools.ToolAttr (Grade, HotUntil) and
+-- API; it requires only Hand, whose remote class it reuses. The values behind the names are Kit.Food.Eat (Word,
+-- React, Full, Flash, Etiquette, Summary), Kit.Food.Wraps, Kit.Food.Tools.ToolAttr (Grade) and
 -- Kit.Profile (Earn, Perfect, Bond).
 --
 --   EatDepthNames.ATTR        attribute names: on a carried piece or wrap entry WrapOf (the encoded contents,
---                             WrapRules.encode), Sauce (a SAUCE value, the latest dip's), CooledAt (server time a hot piece
---                             was blown cool) and WrapPerfect (a PERFECT piece is inside); on a tablet Model Summary (JSON)
---                             and SummaryAt (server time it was written); on a player MealFullAt (server time the meal
+--                             WrapRules.encode), Sauce (a SAUCE value, the latest dip's) and WrapPerfect (a PERFECT piece is
+--                             inside); on a tablet Model Summary (JSON) and SummaryAt (server time it was written); on a player MealFullAt (server time the meal
 --                             passed Kit.Food.Eat.Full.Bites)
 --   EatDepthNames.REMOTE      the remotes under ReplicatedStorage.DalbitFood.Remotes: BiteMoment (server to all clients:
 --                             (char, Moment)), WrapBook (server to its own player: the found classic ids) and OwnMoon
@@ -62,7 +61,6 @@ local EatDepthNames = {}
 EatDepthNames.ATTR = table.freeze({
 	WrapOf = "WrapOf",
 	Sauce = "Sauce",
-	CooledAt = "CooledAt",
 	WrapPerfect = "WrapPerfect",
 	Summary = "Summary",
 	SummaryAt = "SummaryAt",

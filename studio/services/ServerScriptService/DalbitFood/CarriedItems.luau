@@ -17,15 +17,14 @@
 --   forget(owner): the player's folder and every entry in it go (leaving, answer 77).
 --   depth (ToolActs.Depth, world.depth through ToolWorld): sauceAt(spot, at), the dipping dish's well under the world
 -- point at (WrapRules.sauceAt along the Dip spot's pivot X, where SettingModels.dish puts the wells: -X Gireum, +X
--- Ssamjang); hot(entry, now), the entry's frozen grill piece hot at now and not blown cool (BiteRules.hotAt on its
--- hotUntil and CooledAt); heat(entry), a frozen piece's grade and heat's end as its Tool shows them (BiteRules.toolHeat),
--- nil, nil for any other entry.
+-- Ssamjang); grade(entry), a frozen piece's grade as its Tool shows it (BiteRules.toolGrade), nil for any other
+-- entry.
 --
 --   CarriedItems.new(m) -> Items   m: { Kit, TableItems, Spots, Hand, ToolRules, tablesFolder (EatHandWorld's
 --       world.tablesFolder) }
 -- Values: Kit.Food.Tools (CarriedFolder, EmptyTag, SpotKeyAttribute), Kit.Food.Detail.Attr (Pivot, Held, FoodItem,
 -- Class, Food), Kit.Food.Table (SettingsFolder, SideGrillClass), Kit.Food.Wraps.Ingredients, Kit.Food.Grill,
--- Kit.Food.Eat.Hot.Seconds, Kit.Food.Setting.Pieces.Dish.
+-- Kit.Food.Setting.Pieces.Dish.
 -- ModuleScript at ServerScriptService.DalbitFood.CarriedItems. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/CarriedItems.luau.
 local CollectionService = game:GetService("CollectionService")
@@ -148,8 +147,6 @@ function CarriedItems.new(m: Deps): Items
 			class = piece.cls,
 			secs1 = piece.secs[1],
 			secs2 = piece.secs[2],
-			frozen = piece.frozen,
-			downAt = piece.downAt,
 		}
 	end
 	local function frozenPiece(attrs: { [string]: any }): Grill.Piece?
@@ -258,25 +255,9 @@ function CarriedItems.new(m: Deps): Items
 			local along = (pivot :: CFrame):PointToObjectSpace(at :: Vector3).X
 			return WrapRules.sauceAt(along, Kit.Food.Setting.Pieces.Dish)
 		end,
-		hot = function(entry: Instance, now: number): boolean
-			local attrs = entry:GetAttributes()
-			local piece = frozenPiece(attrs)
-			local cooled = attrs[ATTR.CooledAt]
-			local hotUntil = if piece ~= nil
-				then BiteRules.hotUntil(bitePiece(piece), Kit.Food.Eat.Hot.Seconds)
-				else nil
-			return BiteRules.hotAt(hotUntil, if type(cooled) == "number" then cooled else nil, now)
-		end,
-		heat = function(entry: Instance): (EatDepthNames.Grade?, number?)
-			local attrs = entry:GetAttributes()
-			local piece = frozenPiece(attrs)
-			local cooled = attrs[ATTR.CooledAt]
-			return BiteRules.toolHeat(
-				if piece ~= nil then bitePiece(piece) else nil,
-				if type(cooled) == "number" then cooled else nil,
-				Kit.Food.Grill,
-				Kit.Food.Eat.Hot.Seconds
-			)
+		grade = function(entry: Instance): EatDepthNames.Grade?
+			local piece = frozenPiece(entry:GetAttributes())
+			return BiteRules.toolGrade(if piece ~= nil then bitePiece(piece) else nil, Kit.Food.Grill)
 		end,
 	}
 

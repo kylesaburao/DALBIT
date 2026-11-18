@@ -1,6 +1,6 @@
 --!strict
--- Offline tests for PERFECT and hot (ReplicatedStorage/DalbitFood/BiteRules.luau), with the real Kit.Food.Grill classes
--- and Kit.Food.Eat.Hot. Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it),
+-- Offline tests for PERFECT (ReplicatedStorage/DalbitFood/BiteRules.luau), with the real Kit.Food.Grill classes.
+-- Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it),
 -- Plan straight from studio/build. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/bite_rules.luau \
 --       kit studio/npc/tests/kit.luau
@@ -47,7 +47,7 @@ end
 local meatName, meat = classOf("meat", true)
 local sideName, side = classOf("side", false)
 local function piece(class: string, s1: number, s2: number): any
-	return { class = class, secs1 = s1, secs2 = s2, frozen = true, downAt = 0 }
+	return { class = class, secs1 = s1, secs2 = s2 }
 end
 local burntAt = meat.DoneAt + meat.DoneWindow + cfg.CharDelay
 
@@ -98,55 +98,10 @@ test("an unknown class is Under", function()
 	eq(BiteRules.grade(piece("NoSuchClass", 99, 99), cfg), GRADE.Under, "unknown")
 end)
 
-test("hot lasts Kit.Food.Eat.Hot.Seconds from downAt, frozen only, never once cooled", function()
-	local s = Kit.Food.Eat.Hot.Seconds
-	local p = piece(meatName, 0, 0)
-	eq(BiteRules.hot(p, s - 0.01, nil, s), true, "just inside")
-	eq(BiteRules.hot(p, s, nil, s), false, "at the limit")
-	eq(BiteRules.hot(p, 1, 1, s), false, "blown cool")
-	p.frozen = false
-	eq(BiteRules.hot(p, 1, nil, s), false, "not frozen")
-	p.frozen, p.downAt = true, nil
-	eq(BiteRules.hot(p, 1, nil, s), false, "no downAt")
-end)
-
--- catches: the client's ToolAttr.HotUntil test and the server's blow disagreeing (one helper for both), a hotUntil not
--- downAt + seconds, or a cooled or missing hotUntil reading hot
-test("hotUntil is downAt + seconds for a frozen piece only; hotAt is before it and not cooled", function()
-	local s = Kit.Food.Eat.Hot.Seconds
-	local p = piece(meatName, 0, 0)
-	p.downAt = 3
-	eq(BiteRules.hotUntil(p, s), 3 + s, "downAt + seconds")
-	eq(BiteRules.hotAt(3 + s, nil, 3 + s - 0.01), true, "just before")
-	eq(BiteRules.hotAt(3 + s, nil, 3 + s), false, "at it")
-	eq(BiteRules.hotAt(3 + s, 4, 4), false, "blown cool")
-	eq(BiteRules.hotAt(nil, nil, 0), false, "no hotUntil")
-	p.frozen = false
-	eq(BiteRules.hotUntil(p, s), nil, "not frozen")
-	p.frozen, p.downAt = true, nil
-	eq(BiteRules.hotUntil(p, s), nil, "no downAt")
-end)
-
--- catches: a Tool's HotUntil that outlives CooledAt (a blown piece still reading hot to the client), a cooledAt that
--- invents a heat end for a piece with none, a grade missing, and a nil piece giving values
-test("toolHeat is the grade and hotUntil capped at cooledAt; a nil piece gives nil, nil", function()
-	local s = Kit.Food.Eat.Hot.Seconds
-	local p = piece(meatName, meat.DoneAt, meat.DoneAt)
-	p.downAt = 3
-	local grade, hotUntil = BiteRules.toolHeat(p, nil, cfg, s)
-	eq(grade, GRADE.Perfect, "the grade")
-	eq(hotUntil, 3 + s, "uncooled: downAt + seconds")
-	_, hotUntil = BiteRules.toolHeat(p, 4, cfg, s)
-	eq(hotUntil, 4, "blown at 4: ends there")
-	eq(BiteRules.hotAt(hotUntil, nil, 4), false, "cool at once")
-	_, hotUntil = BiteRules.toolHeat(p, 3 + s + 1, cfg, s)
-	eq(hotUntil, 3 + s, "cooled after the heat ended: the heat's own end")
-	p.downAt = nil
-	_, hotUntil = BiteRules.toolHeat(p, 4, cfg, s)
-	eq(hotUntil, nil, "no downAt: no heat end, cooled or not")
-	local none, noneUntil = BiteRules.toolHeat(nil, 4, cfg, s)
-	eq(none, nil, "no piece, no grade")
-	eq(noneUntil, nil, "no piece, no heat")
+-- catches: a missing grade on a Tool's piece, and a nil piece giving one
+test("toolGrade is the piece's grade; a nil piece gives nil", function()
+	eq(BiteRules.toolGrade(piece(meatName, meat.DoneAt, meat.DoneAt), cfg), GRADE.Perfect, "the grade")
+	eq(BiteRules.toolGrade(nil, cfg), nil, "no piece, no grade")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
