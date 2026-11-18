@@ -9,7 +9,9 @@
 //! - `seoul_production.py` `_kit_number`: `Detail.LASER_HEAD_CLEAR` and the `Show`/`Cones` pan, tilt and acceleration.
 //! - `_rams.py`: `ShowVenues.hanmadang.Ripple.Travel`.
 //! - `_kitrig.py`: `ShowVenues.hanmadang.Rig` (every leaf) and `LaserRigNames` (every leaf).
-//! - `_checks.py`: the names of every `Kit.<table>.Finish` entry and of `Kit.Palette`'s entries.
+//! - `_checks.py`: the names of `Kit.Palette`'s entries and of the `Finish` entries of the Kit tables a Production
+//!   finish names (`FINISH_TABLES`). The Python reads every table's `Finish` names, but looks up only the finishes
+//!   Production names, so a table none of them names can't change a page.
 //!
 //! `Detail.Fixture` is read from the Production tables (the plan), not from Kit.luau text, so it isn't pinned here.
 //!
@@ -22,7 +24,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use kit::{Kit, Table, Value};
+use kit::{Key, Kit, Table, Value};
 
 /// The committed snapshot: one `path = value` line per pinned value.
 const SNAPSHOT: &str = "tests/fixtures/kit_inputs.txt";
@@ -59,11 +61,14 @@ const NUMBERS: &[&[&str]] = &[
 ];
 const LEAF_TABLES: &[&[&str]] = &[&["ShowVenues", "hanmadang", "Rig"], &["LaserRigNames"]];
 const FINISH: &str = "Finish";
+/// The Kit tables whose `Finish` entries a Production finish names (`seoul_production.py` `FINISH`, the `K:` values).
+const FINISH_TABLES: &[&str] = &["SeoulTowers"];
 const PALETTE: &str = "Palette";
 
 fn show(v: &Value) -> String {
     match v {
         Value::Number(n) => n.to_string(),
+        Value::Bool(b) => b.to_string(),
         Value::Str(s) => format!("{s:?}"),
         other => format!("{other:?}"),
     }
@@ -86,20 +91,30 @@ fn leaves(prefix: &str, table: &Table, out: &mut BTreeMap<String, String>) {
     }
 }
 
-fn names(table: &Table) -> String {
-    let all: Vec<String> = table.entries.keys().map(ToString::to_string).collect();
-    format!("[{}]", all.join(" ").replace('.', ""))
+/// A table's key names, space separated, in Key order.
+fn names(keys: &[Key]) -> String {
+    let all: Vec<String> = keys
+        .iter()
+        .map(|key| match key {
+            Key::Name(name) => name.clone(),
+            Key::Index(i) => format!("[{i}]"),
+        })
+        .collect();
+    format!("[{}]", all.join(" "))
 }
 
-fn collect(kit: &Kit) -> BTreeMap<String, String> {
+/// Every pinned value as `path -> value`, and each path Kit couldn't read as a message: a path that fails here is a
+/// path the guard would otherwise stop pinning.
+fn collect(kit: &Kit) -> (BTreeMap<String, String>, Vec<String>) {
     let mut out = BTreeMap::new();
+    let mut errors = Vec::new();
     for name in DETAIL {
         let path = ["Detail", name];
         match kit.value(&path) {
             Ok(v) => {
                 out.insert(dotted(&path), show(&v));
             }
-            Err(e) => println!("ERR {} {e:?}", dotted(&path)),
+            Err(e) => errors.push(format!("{} can't be read: {e:?}", dotted(&path))),
         }
     }
     for light in LIGHTS {
@@ -114,34 +129,28 @@ fn collect(kit: &Kit) -> BTreeMap<String, String> {
             Ok(v) => {
                 out.insert(dotted(path), show(&v));
             }
-            Err(e) => println!("ERR {} {e:?}", dotted(path)),
+            Err(e) => errors.push(format!("{} can't be read: {e:?}", dotted(path))),
         }
     }
     for path in LEAF_TABLES {
-        leaves(&format!("{}", dotted(path)), &kit.table(path).unwrap(), &mut out);
+        leaves(&dotted(path), &kit.table(path).unwrap(), &mut out);
     }
     let pal = Kit::load_module(&support::repo(), kit::KIT_MODULES[1], "KitPalette").unwrap();
-    match pal.table(&[]) {
-        Ok(t) => {
-            out.insert(format!("{ROOT}.{PALETTE} names"), names(&t));
+    match pal.keys(&[]) {
+        Ok(keys) => {
+            out.insert(format!("{ROOT}.{PALETTE} names"), names(&keys));
         }
-        Err(e) => println!("ERR palette module {e:?}"),
+        Err(e) => errors.push(format!("{ROOT}.{PALETTE} can't be read: {e:?}")),
     }
-    let top = match kit.table(&[]) {
-        Ok(t) => t,
-        Err(e) => {
-            println!("ERR top {e:?}");
-            return out;
-        }
-    };
-    for (key, value) in &top.entries {
-        if let Value::Table(t) = value
-            && let Some(Value::Table(finish)) = t.field(FINISH)
-        {
-            out.insert(format!("{ROOT}{key}.{FINISH} names"), names(finish));
+    for table in FINISH_TABLES {
+        match kit.keys(&[table, FINISH]) {
+            Ok(entries) => {
+                out.insert(format!("{ROOT}.{table}.{FINISH} names"), names(&entries));
+            }
+            Err(e) => errors.push(format!("{ROOT}.{table}.{FINISH} can't be read: {e:?}")),
         }
     }
-    out
+    (out, errors)
 }
 
 fn snapshot() -> BTreeMap<String, String> {
@@ -154,10 +163,11 @@ fn snapshot() -> BTreeMap<String, String> {
 
 #[test]
 fn the_kit_values_production_reads_are_the_pages() {
-    let now = collect(&Kit::load(&support::repo()).unwrap());
+    let (now, errors) = collect(&Kit::load(&support::repo()).unwrap());
     for (path, value) in &now {
         println!("{path} = {value}");
     }
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
     let then = snapshot();
     let mut changed = Vec::new();
     for path in now.keys().chain(then.keys()).collect::<std::collections::BTreeSet<_>>() {
