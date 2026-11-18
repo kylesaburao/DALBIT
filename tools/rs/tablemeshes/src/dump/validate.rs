@@ -117,15 +117,22 @@ fn selector_key(selector: &Value) -> Result<String, String> {
         .as_str()
         .filter(|r| !r.is_empty())
         .ok_or("a selector has no recipe")?;
-    let attrs = selector["attrs"].as_object().ok_or("a selector's attrs is not an object")?;
+    let attrs = selector["attrs"]
+        .as_object()
+        .ok_or("a selector's attrs is not an object")?;
     if let Some((name, _)) = attrs
         .iter()
         .find(|(_, v)| !(v.is_string() || v.is_number() || v.is_boolean()))
     {
-        return Err(format!("a selector's attribute {name} is not text, a number or a boolean"));
+        return Err(format!(
+            "a selector's attribute {name} is not text, a number or a boolean"
+        ));
     }
     let mut absent: Vec<&str> = Vec::new();
-    for name in selector["absent"].as_array().ok_or("a selector's absent is not a list")? {
+    for name in selector["absent"]
+        .as_array()
+        .ok_or("a selector's absent is not a list")?
+    {
         absent.push(name.as_str().ok_or("a selector's absent holds a non-name")?);
     }
     absent.sort_unstable();
@@ -355,7 +362,11 @@ mod tests {
     #[test]
     fn an_item_has_selectors_of_text_number_or_boolean_attributes() {
         let ok = with_selectors(
-            vec![selector("Banchan", json!({ "Food": 1, "Held": false, "Class": "Thin" }), &["Seed"])],
+            vec![selector(
+                "Banchan",
+                json!({ "Food": 1, "Held": false, "Class": "Thin" }),
+                &["Seed"],
+            )],
             vec![selector("Banchan", json!({ "Food": 2 }), &[])],
         );
         assert!(check(&ok).is_empty());
@@ -386,7 +397,10 @@ mod tests {
             vec![selector("R", json!({}), &[]), selector("R", json!({}), &[])],
             vec![selector("S", json!({}), &[])],
         );
-        assert!(check(&repeated).is_empty(), "an item repeating its own selector is no tie");
+        assert!(
+            check(&repeated).is_empty(),
+            "an item repeating its own selector is no tie"
+        );
     }
 
     #[test]

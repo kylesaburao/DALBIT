@@ -95,19 +95,30 @@ fn every_item_names_the_entries_it_is() {
     let items = dump["items"].as_object().unwrap();
     for (id, item) in items {
         assert!(!item["select"].as_array().unwrap().is_empty(), "{id} has no selector");
-        assert_eq!(item["recipe"], item["select"][0]["recipe"], "{id}: recipe is its first selector's");
+        assert_eq!(
+            item["recipe"], item["select"][0]["recipe"],
+            "{id}: recipe is its first selector's"
+        );
     }
     // a morsel item per source food, each with its three bite stages; the old pile-kind items are gone
     let banchan_foods = items.keys().filter(|id| id.starts_with("banchan_")).count();
     let plated = dump["values"]["Models"]["Plated"].as_object().unwrap().len();
     let morsels: Vec<&String> = items.keys().filter(|id| id.starts_with("morsel_")).collect();
-    assert_eq!(morsels.len(), banchan_foods + plated + 1, "banchan foods, plated dishes and the garlic dish: {morsels:?}");
+    assert_eq!(
+        morsels.len(),
+        banchan_foods + plated + 1,
+        "banchan foods, plated dishes and the garlic dish: {morsels:?}"
+    );
     assert!(!items.contains_key("morsel_round") && !items.contains_key("morsel_noodle"));
     assert_eq!(stage_names(&dump, "morsel_japchae"), ["b2", "b1", "b0"]);
     let japchae = selectors(&dump, "morsel_japchae");
     assert_eq!(
         japchae,
-        [("Morsel".to_owned(), serde_json::json!({ "FoodItem": "Japchae" }), vec!["Food".to_owned()])]
+        [(
+            "Morsel".to_owned(),
+            serde_json::json!({ "FoodItem": "Japchae" }),
+            vec!["Food".to_owned()]
+        )]
     );
     // a banchan food's morsel is named by its Food; the first is also the kimchi side's and the default
     let leaf = selectors(&dump, "morsel_leaf");
@@ -118,7 +129,11 @@ fn every_item_names_the_entries_it_is() {
     assert!(selectors(&dump, "plate").iter().any(|s| s.0 == "prop_plate"));
     let banchan = selectors(&dump, "banchan_leaf");
     assert!(banchan.iter().any(|s| s.0 == "prop_banchan_leaf"));
-    assert!(banchan.iter().any(|s| s.0 == "Banchan" && s.1 == serde_json::json!({}) && s.2 == ["Food"]));
+    assert!(
+        banchan
+            .iter()
+            .any(|s| s.0 == "Banchan" && s.1 == serde_json::json!({}) && s.2 == ["Food"])
+    );
     assert!(items.contains_key("prop_chopsticks") && items.contains_key("prop_bottle_soju"));
     // the cut's own class is an entry with no MeatClass; the other class selects by its MeatClass
     let thin = selectors(&dump, "meat_thin_beef");
@@ -126,7 +141,11 @@ fn every_item_names_the_entries_it_is() {
     assert_eq!(thin[1].2, ["MeatClass"]);
     assert_eq!(selectors(&dump, "meat_thick_beef").len(), 1);
     // a grill side (a slab or a piece of its class) is the item of that side laid off its dish
-    for (id, class) in [("mushroom_slice", "Mushroom"), ("morsel_garlic", "Garlic"), ("morsel_leaf", "Kimchi")] {
+    for (id, class) in [
+        ("mushroom_slice", "Mushroom"),
+        ("morsel_garlic", "Garlic"),
+        ("morsel_leaf", "Kimchi"),
+    ] {
         for recipe in ["Slab", "Piece"] {
             let side = selectors(&dump, id);
             assert!(

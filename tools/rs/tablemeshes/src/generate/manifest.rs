@@ -287,7 +287,10 @@ mod tests {
 
     #[test]
     fn a_manifest_without_selectors_or_with_a_table_attribute_is_refused() {
-        let none = GOOD.replace(r#""select":[{"recipe":"R","attrs":{"Food":1,"Class":"Thin","Held":false},"absent":["Seed"]}],"#, "");
+        let none = GOOD.replace(
+            r#""select":[{"recipe":"R","attrs":{"Food":1,"Class":"Thin","Held":false},"absent":["Seed"]}],"#,
+            "",
+        );
         let why = Manifest::parse(&none, "x").err().unwrap_or_default();
         assert!(why.contains("no select"), "{why}");
         assert!(Manifest::parse(&GOOD.replace(r#""Food":1"#, r#""Food":[1]"#), "x").is_err());
@@ -307,7 +310,9 @@ mod tests {
             r#"{"name":"A","role":"liquid","size":[1,2,3],"full_h":FH}"#,
         );
         assert!(Manifest::parse(&liquid.replace("FH", "1"), "x").is_ok());
-        let why = Manifest::parse(&liquid.replace("FH", "1.5"), "x").err().unwrap_or_default();
+        let why = Manifest::parse(&liquid.replace("FH", "1.5"), "x")
+            .err()
+            .unwrap_or_default();
         assert!(why.contains("full_h"), "{why}");
     }
 

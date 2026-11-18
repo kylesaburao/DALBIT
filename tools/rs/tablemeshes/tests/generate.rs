@@ -113,8 +113,14 @@ fn the_rules_read_the_generated_table() {
     assert!(text.contains("stageFor fill2 fill2 fill1 fill0"), "{text}");
     assert!(text.contains("order fill2,fill1,fill0"), "{text}");
     // each filled stage's own liquid and rider: its own box (FullH) and place, the colour from `look`
-    assert!(text.contains("liquid fill2 GlassDrink Liquid fullH 0.0998 y 0.0829 rgb 220"), "{text}");
-    assert!(text.contains("liquid fill1 GlassDrinkLow Liquid fullH 0.0612 y 0.0567 rgb 220"), "{text}");
+    assert!(
+        text.contains("liquid fill2 GlassDrink Liquid fullH 0.0998 y 0.0829 rgb 220"),
+        "{text}"
+    );
+    assert!(
+        text.contains("liquid fill1 GlassDrinkLow Liquid fullH 0.0612 y 0.0567 rgb 220"),
+        "{text}"
+    );
     assert!(text.contains("rider fill2 GlassFoam y 0.1429"), "{text}");
     assert!(text.contains("rider fill1 GlassFoamLow y 0.0973"), "{text}");
     // every placement once with its stages: the body shows in all three and is the vessel

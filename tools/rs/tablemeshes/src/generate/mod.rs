@@ -343,7 +343,9 @@ mod tests {
     fn a_selector_is_written_whole_even_with_nothing_in_it() {
         let text = text();
         // numbers, booleans and text as written, an empty absent as {}; a short selector on one line
-        assert!(text.contains("\t\t\t\tattrs = { FoodItem = \"Soju\", Held = false, Seed = 3 },\n\t\t\t\tabsent = {},"));
+        assert!(
+            text.contains("\t\t\t\tattrs = { FoodItem = \"Soju\", Held = false, Seed = 3 },\n\t\t\t\tabsent = {},")
+        );
         assert!(text.contains("{ recipe = \"SojuGlass\", attrs = {}, absent = { \"FoodItem\" } },"));
     }
 
@@ -377,7 +379,11 @@ mod tests {
     fn look_is_written_only_where_the_finish_has_no_kit_name_and_vessel_only_when_true() {
         let text = text();
         assert_eq!(text.matches("look = {").count(), 2, "the two liquids, one a stage");
-        assert_eq!(text.matches("finish = \"Palette.Glass\"").count(), 3, "the body in each stage");
+        assert_eq!(
+            text.matches("finish = \"Palette.Glass\"").count(),
+            3,
+            "the body in each stage"
+        );
         assert_eq!(text.matches("vessel = true").count(), 3, "the body in each stage");
         assert!(!text.contains("vessel = false"));
     }
