@@ -88,7 +88,7 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
 - **Moving lifts where the lift is exposed** (the user, 2026-11-13). Lifts come in two kinds: teleporting (the
   enclosed towers' lifts, as now) and moving. An exposed glass lift, such as the park lift on GUST's sky floor (151 to
   2,001, brief 66 21.2), really travels its shaft with the rider aboard, because a teleport there is jarring and obvious.
-  Started 2026-11-17 as brief 82 (`docs/prompts/82-moving-park-lift.md`): the park lift first, 8 s, smooth glide; builder lifts (dir5).
+  Started 2026-11-17 as brief 82 (`docs/prompts/82-moving-park-lift.md`): the park lift first, 8 s, smooth glide; builder lifts (dir5). Done 2026-11-17: hall turn live (gust), runtime landed 3816e2ade.
 - **Bug: no way to take the DJ decks at HANMADANG** (the user, 2026-11-13: "I can't seem to take DJ control in
   HAMADANG stadium. I can click the UI to join the DJ queue but there's no option to actually take control while I'm in
   the stadium's DJ platform"). The stage-front prompt is out of reach from the platform (about 14 studs against a reach
