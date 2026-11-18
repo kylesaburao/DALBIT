@@ -25,19 +25,32 @@ def _rubbed(ctx, finish_of_ground):
     return F.tone(rgb), F.surface(ctx, finish_of_ground)[0]
 
 
-def build(ctx):
-    band_f = F.pieces(ctx, "Band")[0]["finish"]
-    ground, ground_rough = _rubbed(ctx, band_f)
-    leaf = dict(
+def leaf(ctx, ground_finish):
+    """The gold leaf's dress() options, rubbed through to the ground finish, and the ground's roughness (the gilt
+    chopsticks, tong_chopsticks_gilt, wear the same leaf)."""
+    ground, ground_rough = _rubbed(ctx, ground_finish)
+    return dict(
         streak=dict(scale=(260.0, 260.0, 260.0), amount=0.05),
         mottle=dict(scale=8.0, amount=0.07),
         wear=dict(colour=ground, amount=0.85, rough=ground_rough, breakup=120.0),
         cavity=dict(colour=(0.6, 1.05), amount=0.6, rough=0.35),
-    )
-    arms_opts = dict(leaf, grip=dict(x=GRIP, amount=-0.05, rough=ground_rough))
-    arms, hinge = F.tong_core(ctx, ARMS_MESH, HINGE_MESH, PREFIX, arms_opts, leaf, leaf)
-    band_mat = F.dressed(ctx, band_f, PREFIX + "Collar", mottle=dict(scale=9.0, amount=0.05),
-                         wear=dict(colour=(1.3, 0.95), amount=0.7, rough=0.2))
+    ), ground_rough
+
+
+def grip(ground_rough):
+    """The leaf worn through by handling along the grip band (GRIP)."""
+    return dict(x=GRIP, amount=-0.05, rough=ground_rough)
+
+
+COLLAR = dict(mottle=dict(scale=9.0, amount=0.05), wear=dict(colour=(1.3, 0.95), amount=0.7, rough=0.2))
+
+
+def build(ctx):
+    band_f = F.pieces(ctx, "Band")[0]["finish"]
+    leaf_opts, ground_rough = leaf(ctx, band_f)
+    arms_opts = dict(leaf_opts, grip=grip(ground_rough))
+    arms, hinge = F.tong_core(ctx, ARMS_MESH, HINGE_MESH, PREFIX, arms_opts, leaf_opts, leaf_opts)
+    band_mat = F.dressed(ctx, band_f, PREFIX + "Collar", **COLLAR)
     bands = F.dressed_mesh(BAND_MESH, [F.tong_collar(ctx, "Collar", p) for p in F.pieces(ctx, "Band")], (band_mat,))
     metal = F.surface(ctx, F.pieces(ctx, "Shaft")[0]["finish"])[1]
     h_rough, h_metal = F.surface(ctx, F.pieces(ctx, "Hinge")[0]["finish"])

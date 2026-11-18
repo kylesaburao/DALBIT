@@ -392,6 +392,9 @@ def tong_hinge_parts(ctx, barrel_mat, pin_mat):
     return parts
 
 
+SLEEVE_BEAD_RUN = 0.03  # item units from each end over which a sleeve's end bead swells
+
+
 def tong_sleeve(ctx, name, piece, corner=0.45, segments=4, rib=None, end_bead=0.0, station=0.006):
     """A sleeve or pad over a tong shaft: a rounded bar along the piece's slanted axis. rib: (period, depth fraction)
     for fine grip ribs; end_bead: a slight swelling at both ends (fraction); station: item units between rings."""
@@ -411,8 +414,8 @@ def tong_sleeve(ctx, name, piece, corner=0.45, segments=4, rib=None, end_bead=0.
         if d < 0.009:
             s = ramp(((0.0, 0.7), (0.002, 0.9), (0.005, 0.98), (0.009, 1.0)), d)
         sw = 1.0
-        if end_bead and d < 0.03:
-            sw = 1.0 + end_bead * (1 - d / 0.03) ** 2
+        if end_bead and d < SLEEVE_BEAD_RUN:
+            sw = 1.0 + end_bead * (1 - d / SLEEVE_BEAD_RUN) ** 2
         if rib:
             sw *= 1.0 - rib[1] * (0.5 + 0.5 * math.cos(2 * math.pi * (x - x0) / rib[0]))
         z = z0 + (z1 - z0) * (x - x0) / (x1 - x0)
