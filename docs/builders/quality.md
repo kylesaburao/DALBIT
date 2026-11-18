@@ -1,51 +1,30 @@
 # Builder quality
 
-## Pause record (2026-11-17, form: pause)
-- **Phase and step:** brief 70 landings, plus the start of brief 74's share. The second quality builder holds the area
-  (it took over at aea280eb8); "Live state at handover" below still holds, except where this record updates it.
-- **HEAD:** main 627608ff5. Every `q70-*` branch and `q74-acts` is pushed to origin. Nothing is uncommitted.
-- **Place:** TestPlace3 is still on q70-tp3 at 1d15d3b93, its Building rebuilt from that checkout, with
-  `ServerStorage.Building_PreTP3Rebuild` kept. MOONLIGHT is untouched by quality. No Play was running, and no transient
-  test changes were left in either place.
-- **Done:**
-  - Landed on main: q70-kit-core (58a698042), q70-fix-settings (ae1ff05a9), q70-fix-booth and q70-fix-dead (627608ff5:
-    LaserGroups deleted, ClubStickTool uses ToolFlip's flip).
-  - q70-pk 5cbe1c089: the six pk-* tools folded together, `droppedSample` added to the PlayKit replies, PlayKitLocks
-    (locks with roots passed as a parameter; joints stays offline) and four `_G.gateRoots` doc lines fixed. Suites 228
-    passed, gate ALL PASS. It carries the additive `Kit.Display.PhoneViewport*` values. Not landed.
-  - q70-douse 1c5e692a7: q70-foodclient merged in, with the HandScene `readEntries` conflict resolved (douse's
-    `p.food` now goes through foodclient's `addEntry`). Suites 50 passed, gate ALL PASS. Held for the next Play.
-  - Agreed with meshes (brief 72 runtime switch, note `docs/detail-notes/72/runtime-switch.md` §5 on meshes-72-rt
-    81411d063): FoodMeshModels.paint replaces FoodClient's paint, and the stage switch must not depend on per-frame paint
-    (because of ColourMemo). trimHeld gains a typed `left`. The setFill unweld is keyed on RelCF and covers parts copies.
-    Tests: a parts copy at setFill, and the scale stays fixed across the b stages. Its phase 2 diff comes to quality for
-    review.
-- **Half done:**
-  - **q70-batch** 23e1ca53b: ten squashed fixes (tap, dance, playlist, clubtests, weak, lifts, celebwait, fix-mix,
-    foodclient, spots) on a fresh branch from origin/main, landing through one land.sh (pid 17476, log in the quality
-    session's scratchpad `qB/landbatch.log`). It was still running at the pause. On resume, check `git log origin/main`
-    for the squash commits. If they aren't there, rerun `tools/land.sh q70-batch` in `../k-bbq-roblox-q70-batch`.
-  - **q70-tp4** eaac1fe25: main, douse (before its foodclient merge), moon and q70-pk, built for the next TestPlace3
-    Play. It is stale: rebuild it from main after the batch lands, then merge q70-douse 1c5e692a7, q70-moon and
-    q70-pk. Run the Rojo folder check against 1d15d3b93 and ask the director for the move.
-  - **q74-acts** 78cd1a588: food's skeleton 62d4b60b8 plus main and the batch's food branches. q70-douse 1c5e692a7
-    still has to be merged in. Then two implementers: Dip and Blow (ToolServer, HandTools, HandClient, Eat.onAct with
-    the 4th argument, and the `Kit.Food.Tools.Gaps` keys); and PourAssist (FoodClient, the EatDrinks `poured` hook, and
-    the two `Food.server` lines plus brief 71's `usePickups` line). The spec is §2 of
-    `docs/detail-notes/74/eating-depth-design.md` on food-74. Feed is cancelled. Message food before changing any stub
-    signature.
-- **Waiting on:**
-  - food: nothing, the skeleton is in hand.
-  - meshes (brief 72): its phase 2 diff for FoodClient, EatHeldModel and EatFood.
-  - npc-clock: F4-05, F4-07 and the ledge staff job.
-  - sky-car: told once moon and celebwait land.
-  - The director: a MOONLIGHT turn for dupes, buildperf and ledge.
-- **Resume:**
-  1. Confirm q70-batch landed, or rerun it.
-  2. Rebuild q70-tp4 and ask for the TestPlace3 move, then the next Play: the stew pot laid server-side with a forced
-     flare-up (douse and stew-thin), the moon gift paths, and one spike of each new PlayKit tool.
-  3. Merge douse into q74-acts and start its two implementers. After the Play, land douse, moon and q70-pk, then add
-     the rule-doc pointers to the kit.
+## Live state (2026-11-17, dir5)
+- **Phase and step:** brief 70 is done, apart from the open items below. Brief 74: quality's lines wait for food's combined landing.
+- **Landed on main:**
+  - q70-batch (through 528f352f0).
+  - q70-douse 8266372e5, q70-moon 8d890b3c7 and q70-pk 99ec66fe8. PlayKitSky.sky() waits for its cue to apply; that fix is tested offline only.
+  - The MOONLIGHT turn turn70q at 46edd91a5: q70-ledge with its set-down calls in ZonesHwaDecor and ZonesClub, q70-dupes, q70-buildperf, the mock-harness StreetSoundNames, and a numerics regeneration.
+  - q72-eatpass 60d108a2f: Eat.takePortion and portionsLeft, for food's npcbite.
+- **MOONLIGHT:** turn70q is written and saved by the user. Building, context and district are live at 46edd91a5 (District label turn70q_District). The check Play passed, and the turn's backups are deleted. building.sums still names the spawn turn, so the next turn's expected diff starts at 46edd91a5.
+- **In flight:** q74-dipblow a046ebb2f, worktree k-bbq-roblox-q74-dipblow.
+  - It holds all of quality's brief 74 lines:
+    - ToolServer Dip and Blow;
+    - HandHold and HandCompany;
+    - HandTools: ToolReact.of use, playClip on blow, hot from the Tool's HotUntil;
+    - Eat.onAct taking info;
+    - EatFood.biteInto ActInfo, with `first = rec.bites == 1`;
+    - EatDrinks poured, and Food.server eatConnected and the poured dep.
+  - It merges food-74, main 60d108a2f and q74-pour.
+  - Suites: 338 listed, all pass. Gate ALL PASS.
+  - Next: once food-74-land is on main, squash it onto a fresh branch from origin/main and run land.sh.
+- **Open:**
+  - F6-06 is verified offline only; the director accepted that.
+  - The sky-car host greeting hasn't been seen live; it rides along in a later Play.
+  - RigStadium (hanmadang) warned "no music player for zone Hanmadang" during the turn70q check Play, though the rig was lit. Its owner should look.
+  - The PlayKit rule-doc pointers aren't written yet.
+- **Stale worktrees** (merged; remove when cleaning, never the testplace checkouts): q70-tp4, q70-tp5, q70-land2, q70-mlt, q70-mlt-sq (holds q70-mlt2), q72-eatpass, q74-acts, q74-pour, and the older q70-* ones.
 
 
 **Area** (the user, 2026-11-16: "Check for other deferred code review or quality tasks"): deferred code-review and
