@@ -34,7 +34,7 @@
 -- Chase family, the strobe lattice and the shockwave: UNCHOPPED) isn't chopped. A burst that starts and ends between
 -- two frames shows on the later one. A frame in a different burst than the earlier frame showed is off, so an off
 -- frame lies between any two bursts shown, however slow the client (Engine.lastBeat and lastBurst, cleared by a seek
--- back); a slow client still shows each fired pulse. A chopped shape
+-- back or a step of a burst gap or more, which is a jump, not a next frame); a slow client still shows each fired pulse. A chopped shape
 -- whose lit place moves on the chase step (ripple) shows a burst only in the pieces its step boundaries leave that last
 -- at least the stretch's hold (LaserFire.pieceHolds). REDUCE MOTION, a
 -- force, between tracks and a steady frame
@@ -313,11 +313,17 @@ local function burstOn(
 	if downbeat == nil then
 		return true, nil
 	end
-	local start, on = LaserFire.burst(engine.rig.tuning.Fire, fire, f)
+	local tuning = engine.rig.tuning.Fire
+	local start, on = LaserFire.burst(tuning, fire, f)
 	local at = downbeat + start
 	local inside = f.beat - start < on
 	if not inside and not (last ~= nil and at > last) then
 		return false, nil
+	end
+	-- a step of a burst gap or more from the last frame is a jump, not a render frame after it: no burst carries over
+	local every = LaserFire.grid(tuning, fire, f.bar)
+	if shown ~= nil and last ~= nil and beat - last >= every then
+		shown = nil
 	end
 	if shown ~= nil and shown ~= at then
 		return false, nil
