@@ -2504,3 +2504,8 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   other full run needs the user's word. And "Regenerate only on show changes (Recommended)": PreparedNumerics is
   regenerated only when a show input changes (tracks, cue maps, the rig and fixture data the shows read); the source
   fingerprints, the restamp and the freshness check on other Kit changes are retired.
+- **2026-11-17, the gate without a baseline file (the user, asked by director d2):** the gate compares a branch's counts
+  with its merge-base's, with the same ratchet. A count raise the user accepts is written in a protected exceptions
+  file, one line per raise with the user's words: "Protected exceptions file (Recommended)". The gate change itself is
+  made by the user, since the hook blocks every agent from the gate's code: "I make it myself (Recommended)". Until the
+  user's gate commit lands, landings use today's land.sh and gate.
