@@ -7,3 +7,4 @@
 {"id":"food:7","writer":"food","seq":7,"t":"2026-11-18T02:01:56.974Z","task":"food:brief74:s5t","kind":"start","owner":"food","title":"brief 74 S5 tool half: ToolActs dip/blow, wrap WrapOf/Sauce/WrapPerfect","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":4473}
 {"id":"food:8","writer":"food","seq":8,"t":"2026-11-18T02:17:34.135Z","task":"food:brief74:s5t","kind":"done","result":"pass","sha":"2e6ee77e8"}
 {"id":"food:9","writer":"food","seq":9,"t":"2026-11-18T02:26:12.116Z","task":"food:brief74:s6","kind":"start","owner":"food","title":"brief 74 S6: FoodBond and FoodSummary","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-food-74-s6","branch":"food-74-s6","host_pid":17326}
+{"id":"food:10","writer":"food","seq":10,"t":"2026-11-18T02:32:12.702Z","task":"food:brief74:s6","kind":"step","stage":"committed, awaiting run go","n":1,"total":3}
