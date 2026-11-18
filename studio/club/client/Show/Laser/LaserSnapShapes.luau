@@ -34,6 +34,10 @@
 --                                              (LaserDraw.isReady) and the aim windows' derivation counts their beams
 --   LaserSnapShapes.OneBeam: { [Shape]: true } the shapes it lights at one beam per laser: every one
 --   LaserSnapShapes.Poses: { Pose }            beat_snaps' stills in order, each a level and a shape
+--   LaserSnapShapes.darkByDesign(shape, tuning, frame) -> boolean
+--     whether a shape is dark at the frame by its own rule (brief 76 item 14): the shockwave past OpenBeats into its
+--     bar, the strobe lattice between its flashes; false for every other shape. LaserFrame draws no fallback for such a
+--     frame and warns nothing
 --   LaserSnapShapes.evaluate(shape, layout, frame, members) -> boolean
 --     writes every member's beams for the frame (members: emitter indices, nil every live one); false, writing nothing,
 --     for a shape it doesn't draw
@@ -135,13 +139,24 @@ local function rankAlongAxis(layout: Layout, i: number): number
 	return rank
 end
 
+-- whether a shape is dark at the frame by its own rule (the API's darkByDesign)
+local function darkByDesign(shape: string, tuning: Tuning, frame: Frame): boolean
+	if shape == SHAPE.Shockwave then
+		return frame.beat > tuning.Shockwave.OpenBeats
+	elseif shape == SHAPE.StrobeLattice then
+		return beatsInto(frame) % tuning.Lattice.EveryBeats >= tuning.Lattice.OnBeats
+	end
+	return false
+end
+
 local FIELDS: { [Shape]: Field } = {
 	[SHAPE.Shockwave] = function(layout, frame, i)
-		local wave = tuningOf(layout).Shockwave
-		local into = frame.beat
-		local open = math.clamp(into / wave.OpenBeats, 0, 1)
+		local tuning = tuningOf(layout)
+		local wave = tuning.Shockwave
+		local open = math.clamp(frame.beat / wave.OpenBeats, 0, 1)
 		local x, y = onHalo(layout, layout.azimuth[i] + math.pi, wave.From + open * (wave.To - wave.From))
-		return x, y, layout.bounds.low, into <= wave.OpenBeats, LaserField.hit(frame, layout.tuning, true)
+		local lit = not darkByDesign(SHAPE.Shockwave, tuning, frame)
+		return x, y, layout.bounds.low, lit, LaserField.hit(frame, layout.tuning, true)
 	end,
 	[SHAPE.Pinwheel] = function(layout, frame, i)
 		local wheel = tuningOf(layout).Pinwheel
@@ -186,8 +201,7 @@ end
 
 -- the strobe lattice: the grid ceiling's still, every beam in the flash or dark, each lit beam a hit
 local function lattice(layout: Layout, frame: Frame, members: { number }?)
-	local flash = tuningOf(layout).Lattice
-	local on = beatsInto(frame) % flash.EveryBeats < flash.OnBeats
+	local on = not darkByDesign(SHAPE.StrobeLattice, tuningOf(layout), frame)
 	local shift, layoutShift = frame.shift, layout.shift
 	frame.shift, layout.shift = 0, 0
 	LaserVenueShapes.evaluate(SHAPE.GridCeiling, layout, frame, members)
@@ -228,6 +242,7 @@ LaserSnapShapes.Ready = table.freeze(READY)
 -- the shapes it lights at one beam per laser (LaserDraw.oneBeam): a venue's record budgets them at one
 LaserSnapShapes.OneBeam = table.freeze(ONE_BEAM)
 LaserSnapShapes.Poses = table.freeze(POSES)
+LaserSnapShapes.darkByDesign = darkByDesign
 
 function LaserSnapShapes.evaluate(shape: Shape, layout: Layout, frame: Frame, members: { number }?): boolean
 	local field = FIELDS[shape]
