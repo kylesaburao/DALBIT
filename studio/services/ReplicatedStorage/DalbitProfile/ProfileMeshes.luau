@@ -9,10 +9,15 @@
 --                                                the first get for an id starts the build; fault(id, reason) warns
 --                                                once per item; onReady(fn) calls fn(id) when an item's template becomes ready
 --                                                and returns the function that stops the calls
---   ProfileMeshes.build(meshes) -> { MeshPart }  a template's parts, one per mesh in order, each unparented with its
---                                                SurfaceAppearance when it has maps; yields; errors (after destroying
---                                                what it made) when any create call fails
--- Types: Template (the item's meshes and their MeshParts, parallel), Source (the cache's type).
+--   ProfileMeshes.cache(list, read) -> Cache<MeshTemplate<M>>   a new session cache over another mesh table (the table
+--                                                items' FoodMeshes): list(id) gives the item's meshes to build (nil, with
+--                                                the reason to warn or none to stay silent), read(mesh) the fields build
+--                                                makes it from; each template is { meshes, parts }
+--   ProfileMeshes.build(meshes, read) -> { MeshPart }  a template's parts, one per mesh in order, each unparented with
+--                                                its SurfaceAppearance when it has maps; yields; errors (after
+--                                                destroying what it made) when any create call fails
+-- Types: Buildable (what build reads of a mesh), MeshTemplate (an item's meshes and their MeshParts, parallel),
+-- Template (the cosmetics'), Source (the cosmetics' cache's type).
 -- Creation yields, so nothing waits on it: an item built before its template is ready is the parts version and stays
 -- so; items worn, shown or set down after that use the meshes; the boutique and vitrine rebuild a Model on onReady, and a
 -- MOON shop card builds its preview from the meshes the next time it is drawn. An item with no CatalogueMeshes entry is silent; an
@@ -29,7 +34,9 @@ local ProfileMeshCache = require("./ProfileMeshCache")
 local ProfileMeshes = {}
 
 type Mesh = CatalogueMeshes.Mesh
-export type Template = { meshes: { Mesh }, parts: { MeshPart } }
+export type Buildable = { name: string, mesh: string?, maps: CatalogueMeshes.Maps }
+export type MeshTemplate<M> = { meshes: { M }, parts: { MeshPart } }
+export type Template = MeshTemplate<Mesh>
 export type Source = ProfileMeshCache.Cache<Template>
 
 local MAP_KEYS: { [string]: string } = table.freeze({
@@ -39,7 +46,7 @@ local MAP_KEYS: { [string]: string } = table.freeze({
 	metalness = "MetalnessMap",
 })
 
-local function createPart(m: Mesh): MeshPart
+local function createPart(m: Buildable): MeshPart
 	local uri = m.mesh
 	if uri == nil then
 		error(m.name .. " has no mesh id")
@@ -63,10 +70,10 @@ local function createPart(m: Mesh): MeshPart
 	return part
 end
 
-function ProfileMeshes.build(meshes: { Mesh }): { MeshPart }
+function ProfileMeshes.build<M>(meshes: { M }, read: (M) -> Buildable): { MeshPart }
 	local made: { MeshPart } = {}
 	for _, m in meshes do
-		local ok, part = pcall(createPart, m)
+		local ok, part = pcall(createPart, read(m))
 		if not ok then
 			for _, p in made do
 				p:Destroy()
@@ -78,28 +85,37 @@ function ProfileMeshes.build(meshes: { Mesh }): { MeshPart }
 	return made
 end
 
-local session: Source = ProfileMeshCache.new({
-	list = function(id: string): ({ Mesh }?, string?)
-		local entry = CatalogueMeshes.Items[id]
-		if entry == nil then
-			return nil, nil
-		end
-		local meshes = CatalogueMeshes.complete(id)
-		if meshes == nil then
-			return nil, "its mesh or map ids are not all set"
-		end
-		return meshes, nil
-	end,
-	create = function(_id: string, meshes: { Mesh }): Template
-		return { meshes = meshes, parts = ProfileMeshes.build(meshes) }
-	end,
-	spawn = function(fn: () -> ())
-		task.spawn(fn)
-	end,
-	warn = function(message: string)
-		warn(message)
-	end,
-})
+function ProfileMeshes.cache<M>(
+	list: (id: string) -> ({ M }?, string?),
+	read: (M) -> Buildable
+): ProfileMeshCache.Cache<MeshTemplate<M>>
+	return ProfileMeshCache.new({
+		list = list,
+		create = function(_id: string, meshes: { M }): MeshTemplate<M>
+			return { meshes = meshes, parts = ProfileMeshes.build(meshes, read) }
+		end,
+		spawn = function(fn: () -> ())
+			task.spawn(fn)
+		end,
+		warn = function(message: string)
+			warn(message)
+		end,
+	})
+end
+
+local session: Source = ProfileMeshes.cache(function(id: string): ({ Mesh }?, string?)
+	local entry = CatalogueMeshes.Items[id]
+	if entry == nil then
+		return nil, nil
+	end
+	local meshes = CatalogueMeshes.complete(id)
+	if meshes == nil then
+		return nil, "its mesh or map ids are not all set"
+	end
+	return meshes, nil
+end, function(m: Mesh): Buildable
+	return m
+end)
 
 function ProfileMeshes.session(): Source
 	return session
