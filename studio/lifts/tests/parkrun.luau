@@ -19,9 +19,9 @@
 -- warned with one part missing among the rest or one found twice (the bank's warnings before the hall build lands, or a
 -- part it left out or doubled). Prints one line per check and errors on the first failure. The values (the cab floor,
 -- the leaves, the markers) are the tests' own, laid out as docs/detail-notes/66/hall-park-lift.md's geometry. It runs
--- as the second case of towerrun.py's suite, through runtime.py's driver.
+-- as its own suite, through runtime.py's driver, so each lifts' runtime build on the mock stays short.
 -- Run from the repo root:
---     python3 studio/lifts/tests/towerrun.py
+--     python3 studio/lifts/tests/parkrun.py
 local ctx, SRC = ...
 local env, methods, requireModule, kit, root = ctx.env, ctx.methods, ctx.requireModule, ctx.kit, ctx.root
 local srcs = assert(loadstring(SRC))()

@@ -60,8 +60,8 @@ def source(path):
 
 
 def main(harness_file="runtime.luau"):
-    """Runs harness_file (beside this driver) after PROLOGUE on the bundle; towerrun.py runs towerrun.luau and
-    parkrun.luau through here."""
+    """Runs harness_file (beside this driver) after PROLOGUE on the bundle; towerrun.py and parkrun.py run towerrun.luau
+    and parkrun.luau through here."""
     with open(os.path.join(HERE, harness_file), encoding="utf-8") as f:
         harness = PROLOGUE + f.read()
     paths = {name: "studio/lifts/" + name + ".luau"
