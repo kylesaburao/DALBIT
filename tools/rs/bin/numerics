@@ -3,11 +3,8 @@
 # crate of the checkout it is run in, then runs its binary with the caller's arguments in the working directory (its
 # repo is the working directory's git toplevel), so the check of a tree's scene-numerics package is always the one built
 # from that tree.
-#   tools/rs/bin/numerics check [--plain] [--first]   generate_numerics.py --check with comment-blind per-file digests
-#                                                     (the manifest holds them after a stamp); writes nothing
-#   tools/rs/bin/numerics state [--plain]             the dependencies, source digest and current Kit read digests
-#   tools/rs/bin/numerics stamp                       after a Python generation: the manifest's and Index.luau's digests
-#                                                     into the comment-blind form (no compiler run)
+#   tools/rs/bin/numerics check [--plain] [--first]   the package against the show inputs; writes nothing
+#   tools/rs/bin/numerics state [--plain]             the show data files' digests and the current Kit read digests
 # The build goes to a cargo target folder of this checkout's own, TARGET_NAME in its folder (named by its path) under
 # TREES_DIR in one folder shared by every worktree, SHARED_TARGET, outside every checkout so no sandbox that blocks
 # writes into a checkout stops it (CARGO_TARGET_DIR, cargo's own override, replaces SHARED_TARGET when set), with

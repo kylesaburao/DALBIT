@@ -83,7 +83,7 @@ pub const FULL_SUITE_FILES: [&str; 6] = [
     "studio/club/tests/KitShim.luau",
 ];
 /// Listed for every Kit change (`EVERY_KIT_FIELD`): its check compares the digests of the Kit values the show compiler
-/// reads (the numerics manifest's `Kit.luau#reads` entry), and which values those are only a compiler run can say, so no
+/// reads (the numerics manifest's `kitReads`), and which values those are only a compiler run can say, so no
 /// changed field's name can rule it out.
 pub const EVERY_KIT_FIELD: [&str; 1] = ["club/tests/prepared_freshness.sh"];
 /// The Seoul suites' name prefix (studio/context/tests/seoul_*): docs/BUILDER.md "Heavy runs" item 3a runs them for a
@@ -96,6 +96,11 @@ pub const NUMERICS_TOOLS: &str = "docs/detail-notes/45-precomputed-shows/tools";
 pub const NUMERICS_MANIFEST: &str = "docs/detail-notes/45-precomputed-shows/tools/numerics_manifest.json";
 /// `NUMERICS_DEPENDENCIES`.
 pub const NUMERICS_DEPENDENCIES: &str = "dependencies";
+/// The show data files whose change regenerates the numerics, one path per line, `#` lines comments (the list's one
+/// home; the numerics reminder names them).
+pub const NUMERICS_SHOW_INPUTS: &str = "docs/detail-notes/45-precomputed-shows/tools/show_inputs.txt";
+/// The comment mark of a line in NUMERICS_SHOW_INPUTS.
+pub const NUMERICS_LIST_COMMENT: &str = "#";
 /// `NUMERICS_README`.
 pub const NUMERICS_README: &str = "docs/detail-notes/45-precomputed-shows/README.md";
 /// Each ECLIPSE proof with the dump that holds its entry points (`PROOFS`).
