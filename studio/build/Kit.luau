@@ -16389,8 +16389,10 @@ do
 	-- bite pulses softly for Pulse.Seconds, dipping a remaining segment Pulse.Depth of the way to the resting strength
 	E.Flash = { Seconds = 0.6 }
 	E.Pulse = { Seconds = 0.3, Depth = 0.5 }
-	-- drinking etiquette (item 9; BondRules): a refill within RefillSeconds of a glass emptying is polite, later is a breach
-	E.Etiquette = { RefillSeconds = 10 }
+	-- drinking etiquette (item 9; BondRules): a refill within RefillSeconds of a glass emptying is polite, later is a breach;
+	-- ReactAnim names the Kit.Npc.Anim clip an NPC diner plays for each EatDepthNames.NPC_REACT (a clip not in Kit.Npc.Anim
+	-- yet plays nothing)
+	E.Etiquette = { RefillSeconds = 10, ReactAnim = { Laugh = "Laugh", Tilt = "SkepticTilt" } }
 	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card floats CardLift studs over the grill
 	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range); the tablet pages its rows every
 	-- PageSeconds. The card shows the table's totals; a player's own MOON shows on their tablet only (decision 23)
@@ -16430,6 +16432,8 @@ end
 -- extra's Titles entry before Suffix) and its line (Separator between the contents and the sauce's name)
 Kit.Food.Wraps = {
 	BadgeId = 0, -- the Roblox badge SSAM MASTER, awarded with the 20th classic; 0 until the user creates it
+	BadgeTries = 3, -- the award is tried this many times, BadgeGap seconds apart, before it is warned of (EatMomentsWorld)
+	BadgeGap = 2,
 	Ingredients = {
 		Items = {
 			Samgyeopsal = "PorkBelly",

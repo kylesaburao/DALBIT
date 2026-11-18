@@ -10,6 +10,8 @@
 --       othersSeated); a glass empty past the window (Tick, once an emptying); a drink before the first toast (Drank,
 --       once). Toasted marks the first toast. Emptied stamps a glass; a late
 --       Refilled earns nothing and ends that emptying. Each glass's emptying and each diner's early drink breach once
+--   BondRules.forget(state, glass)   a glass that is gone (cleared from the table): its emptying and its breach are forgotten,
+--       so a glass nobody can refill never breaches
 --   BondRules.moonFor(bond, cap) -> number   the MOON each player's CHECK pays: the bond clamped to 0..cap (decision Q8); a solo diner earns it the same way
 -- Types: State, Event, Out, Cfg. Values: cfg is Kit.Food.Eat.Etiquette with Kit.Profile.Bond (Polite, Breach, Cap).
 -- ModuleScript at ServerScriptService.DalbitFood.BondRules. Mirror of
@@ -90,6 +92,11 @@ function BondRules.step(state: State, event: Event, now: number, cfg: Cfg): Out
 		react = EatDepthNames.NPC_REACT.Tilt
 	end
 	return { delta = delta, react = react }
+end
+
+function BondRules.forget(state: State, glass: string)
+	state.empty[glass] = nil
+	state.breached[glass] = nil
 end
 
 function BondRules.moonFor(bond: number, cap: number): number
