@@ -16666,8 +16666,15 @@ do
 	Kit.Food.Table.DrinkLay = {
 		Default = { Bottle = "SojuBottle", Glass = "SojuGlass" },
 		Beer = { Bottle = "BrownBottle", Glass = "BeerGlass" },
-		-- Bottles lays several bottles (each by GlassesPerBottle, as Bottle): somaek is a beer and a soju bottle with beer glasses
-		Somaek = { Bottles = { "BrownBottle", "SojuBottle" }, Glass = "BeerGlass" },
+		-- Bottles lays several bottles (each by GlassesPerBottle, as Bottle): somaek is a beer and a soju bottle with beer glasses.
+		-- BottleItems names the menu item a bottle of that recipe pours where it is not the ordered item (MenuData's ids): the
+		-- brown bottle pours beer and the soju bottle soju, and the glasses are served as the order (somaek); PourRules.mix
+		-- makes somaek of the two in a beer glass
+		Somaek = {
+			Bottles = { "BrownBottle", "SojuBottle" },
+			BottleItems = { BrownBottle = "Beer", SojuBottle = "Soju" },
+			Glass = "BeerGlass",
+		},
 	}
 end
 -- brief 72 item 18, a vessel per drink (FoodDrinks' constructors, FoodRecipes' recipes, FoodRules.layPieces by DrinkLay).

@@ -505,6 +505,22 @@ do
 	check(beerLaid.BrownBottle == 1 and beerLaid.BeerGlass == 2 and beerLaid.SojuBottle == nil,
 		"Beer lays a brown bottle and two beer glasses")
 	check(sojuLaid.SojuBottle == 1 and sojuLaid.SojuGlass == 2, "Soju lays a soju bottle and two shot glasses")
+	-- each Somaek bottle pours its own drink (the brown bottle beer, the soju bottle soju); its glasses are somaek
+	do
+		local tray = { payload = { basket = { Somaek = 2 } }, items = { Drink = 2 } }
+		local itemOf: { [string]: { string } } = {}
+		for _, piece in FoodRules.layPieces(tray, MenuData.items, KitM, false, function() return "Thick" end) do
+			local list = itemOf[piece.recipe] or {}
+			itemOf[piece.recipe] = list
+			table.insert(list, piece.attrs[A.FoodItem])
+		end
+		check(#(itemOf.BrownBottle or {}) == 1 and itemOf.BrownBottle[1] == "Beer", "Somaek's brown bottle carries FoodItem Beer")
+		check(#(itemOf.SojuBottle or {}) == 1 and itemOf.SojuBottle[1] == "Soju", "Somaek's soju bottle carries FoodItem Soju")
+		check(#(itemOf.BeerGlass or {}) == 2 and itemOf.BeerGlass[1] == "Somaek" and itemOf.BeerGlass[2] == "Somaek",
+			"Somaek's beer glasses carry FoodItem Somaek")
+		local beerOnly = laid("Beer")
+		check(beerOnly.BrownBottle == 1, "Beer's own brown bottle still lays")
+	end
 	-- every drink item comes in its vessel (brief 72 item 18, the user's map; the expected table is this test's own, so a
 	-- drink that falls to the soju bottle and shot glass by default, or a vessel moved to another drink, fails here). A
 	-- poured drink lays no bottle. Somaek lays a beer and a soju bottle with beer glasses; the champagne tower lays as it did (the tower's coupes are the bars' parts)
