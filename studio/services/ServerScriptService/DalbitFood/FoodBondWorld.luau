@@ -13,7 +13,7 @@
 --       Spill events (each is looked up until it exists), then FoodBond.step
 --   reset()                     FoodBond and FoodSummary forget their tables, and the connections go (a new Building)
 -- NPC diners seated at a table play the bond's reaction (Toast.gesture with the Kit.Npc.Anim clip Kit.Food.Eat.Etiquette.
--- ReactAnim names; a clip not in Kit.Npc.Anim yet plays nothing). ProfileApi is found under ServerScriptService by name; the
+-- ReactAnim names; a clip not in Kit.Npc.Anim yet plays nothing). ProfileApi is found through FoodProfile; the
 -- bond is not paid, and the summary not tallied, while it is missing, which is warned once.
 -- Values: Kit.Food.Eat (Etiquette, ServerFolder, ToastEvent, Summary), Kit.Food.Table.SpillEvent, Kit.Food.Detail
 -- (Attr, SeatRef), Kit.Profile (Bond, ToastWords), Kit.Food.Wraps.Classics, Kit.Npc.Anim.
@@ -21,13 +21,14 @@
 -- studio/services/ServerScriptService/DalbitFood/FoodBondWorld.luau.
 local FoodBond = require("./FoodBond")
 local FoodNames = require("./FoodNames")
+local FoodProfile = require("./FoodProfile")
 local FoodState = require("./FoodState")
 local FoodSummary = require("./FoodSummary")
 local EatNames = require("./EatNames")
 local ProfileKinds = require("../../ReplicatedStorage/DalbitProfile/ProfileKinds")
 local Toast = require("./Toast")
 
-type ProfileApi = typeof(require(game.ServerScriptService.DalbitProfile.ProfileApi))
+type ProfileApi = FoodProfile.ProfileApi
 type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
 type SayOnceT = typeof(require(game.ReplicatedStorage.DalbitShared.SayOnce))
 
@@ -51,11 +52,8 @@ function FoodBondWorldModule.new(m: any, world: any, st: FoodState.State): FoodB
 	local E, T, D = Kit.Food.Eat, Kit.Food.Table, Kit.Food.Detail
 	local A = D.Attr
 	local DataModel = game
-	local Players, ServerScriptService, ServerStorage, HttpService =
-		DataModel:GetService("Players"),
-		DataModel:GetService("ServerScriptService"),
-		DataModel:GetService("ServerStorage"),
-		DataModel:GetService("HttpService")
+	local Players, ServerStorage, HttpService =
+		DataModel:GetService("Players"), DataModel:GetService("ServerStorage"), DataModel:GetService("HttpService")
 	local function say(why: string)
 		warn("FoodBondWorld: " .. why)
 	end
@@ -218,17 +216,11 @@ function FoodBondWorldModule.new(m: any, world: any, st: FoodState.State): FoodB
 	end
 	local toastConnected, spillConnected = false, false
 	local function connectProfile()
-		local folder = ServerScriptService:FindFirstChild(MODULE.Profile)
-		local module = if folder ~= nil then folder:FindFirstChild(MODULE.ProfileApi) else nil
-		if module == nil then
+		local loaded = FoodProfile.find(sayOnce)
+		if loaded == nil then
 			return
 		end
-		local ok, loaded = pcall(require, module)
-		if not ok then
-			sayOnce("profile", "ProfileApi did not load: " .. tostring(loaded))
-			return
-		end
-		api = loaded :: ProfileApi
+		api = loaded
 		scope:add(loaded.granted:Connect(summary.granted))
 	end
 
