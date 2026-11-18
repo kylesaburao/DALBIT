@@ -58,10 +58,12 @@
 --   LaserVenueShapes.canLight(shape, layout, i) -> boolean
 --     whether emitter i can light the shape at all: false for the halo when its halo point opposite stands behind it
 --     (LaserField.ahead), true for every other shape; LaserPlan.rig leaves a laser that can't out of the shape's members
---   LaserVenueShapes.hitFacing(layout, frame, members)
---     a drop downbeat's whole-rig hit (brief 76 item 17, after the sweep is drawn): each member whose halo point
---     opposite stands behind it (the halo's canLight rule), which can't draw the sweep, fires its fan's middle beam
---     along its facing at the meeting point's height (LaserField.fanAim), so every laser of the rig lights
+--   LaserVenueShapes.facing(layout, frame, members, awayOnly)
+--     the last resort that keeps a laser lit: each member fires its fan's middle beam along its own facing at the
+--     meeting point's height (LaserField.fanAim, always ahead of its lens), its other beams dark; with awayOnly only the
+--     members whose halo point opposite stands behind them (the halo's canLight rule). Brief 76 items 4 and 17: a drop
+--     downbeat's whole-rig hit, after the sweep, with awayOnly (the lasers that can't draw the sweep), so every laser
+--     lights; a drop accent its shape and every fallback leave dark while its hero is lit, on all its lasers
 --   LaserVenueShapes.evaluate(shape, layout, frame, members) -> boolean
 --     writes every member's beams for the frame (members: emitter indices, nil every live one; a roof shape draws only
 --     the members in the core); false, writing nothing, for a shape this level doesn't draw
@@ -363,11 +365,11 @@ local function drawRoof(layout: Layout, frame: Frame, field: Field)
 	end
 end
 
-function LaserVenueShapes.hitFacing(layout: Layout, frame: Frame, members: { number })
+function LaserVenueShapes.facing(layout: Layout, frame: Frame, members: { number }, awayOnly: boolean)
 	local oneBeam = layout.oneBeam
 	layout.oneBeam = true
 	for _, i in LaserField.select(layout, members) do
-		if layout.member[i] and not facesOpposite(layout, i) then
+		if layout.member[i] and not (awayOnly and facesOpposite(layout, i)) then
 			local first, n = LaserField.fanBeams(layout, i)
 			local yaw, pitch, reach = LaserField.fanAim(layout, i, frame.meet)
 			local x, y, z = LaserField.along(layout.emitters[i].position, yaw, pitch, reach)
