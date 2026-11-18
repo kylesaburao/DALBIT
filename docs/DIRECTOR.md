@@ -125,6 +125,10 @@ context, or one resumed after compaction. To take it on, read this file and
    exist"): a name in a handoff, area file or brief from another session is a record, never an agent to route to or
    wait on. Owner reads and "who knows this" go to a builder started this session, briefed from that area file. When the number of
    test places changes, add or wind down builders to match.
+   **Close test places that are no longer needed** (the user, 2026-11-17: "Ideally we shutdown Roblox TestPlaces as
+   they are no longer required, to conserve on memory usage"): after each Play report, if no area (either director's)
+   has a Play queued for that place, stop its serve (kill its pid from `places.sh status`) and ask the user to close it;
+   ask to reopen one when a Play needs it. Queue Plays onto places already open rather than holding extra ones open.
 6. Don't change the place or the plan to orient. Studio reads are fine,
    through a Sonnet subagent, within the director's access
    ([`ops/place.md`](ops/place.md)).
