@@ -25,6 +25,8 @@
 --   Eat.bite(model) / Eat.sip(model)   a bite of the held food (EatFood's, as Eat.eat: every food is several bites,
 --                                Kit.Food.Eat.Bites, shown as Hand.ATTR.BitesLeft and on the held model), a sip of the
 --                                held glass; the dish or glass empties in visible stages (FoodModels.setLevel, setFill)
+--   Eat.takePortion(dish) / Eat.portionsLeft(dish)   a shared dish's one portion taken now / how many it has left
+--                                (EatFood's)
 --   Eat.pour(fromModel, toGlass, bottle?)   fills toGlass from the held bottle, or (an NPC with a free hand) from
 --                                `bottle` or the fullest bottle at its table; the bottle drops a shot
 --   Eat.toast(model)             starts the group toast (brief 37 answers 32, 88, 96): the model raises the tool out, a
@@ -254,6 +256,8 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 		seatInfo = hold.seatInfo,
 		onAct = hold.onAct,
 		bite = food.bite,
+		takePortion = food.takePortion,
+		portionsLeft = food.portionsLeft,
 		sip = drinks.sip,
 		pour = drinks.pour,
 		toast = drinks.toast,
@@ -747,6 +751,12 @@ function Eat.pick(model: Diner, item: Entry): (boolean, string?)
 end
 function Eat.bite(model: Diner): (boolean, string?)
 	return connected().bite(model)
+end
+function Eat.takePortion(dish: Entry): boolean
+	return connected().takePortion(dish)
+end
+function Eat.portionsLeft(dish: Entry): number?
+	return connected().portionsLeft(dish)
 end
 function Eat.sip(model: Diner): (boolean, string?)
 	return connected().sip(model)
