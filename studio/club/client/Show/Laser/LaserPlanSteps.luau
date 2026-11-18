@@ -1,7 +1,8 @@
 --!strict
 -- LaserPlanSteps: a track's stretches, their contract LaserPlan's header (each score slot's layers): poolsOf each
 -- slot's pool of neighbour groups, and stepOf a stretch (its hero by its phase, a drop's accent, the burst, a build's
--- sweep bar, the forceable layer at each other level), its epochs not yet set. Allocation: each stretch. State: none.
+-- sweep bar, the forceable layer at each other level), its epochs not yet set. Levels lists every level a step fills
+-- for a STAFF force that names no shape (every LaserNames.Level). Allocation: each stretch. State: none.
 -- Pure: no Roblox API, no Kit. ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserPlanSteps. Mirror of
 -- studio/club/client/Show/Laser/LaserPlanSteps.luau. Test: studio/club/tests/show/laser_engine.luau.
 local EnergyStep = require("./EnergyStep")
@@ -28,7 +29,7 @@ local LEVEL = LaserNames.Level
 local PHASE = LaserNames.Phase
 local COLOUR = LaserNames.Colour
 local LAYERS = LaserDraw.Layers
-local LEVELS: { string } = { LEVEL.Fan, LEVEL.Group, LEVEL.Venue }
+local LEVELS: { string } = { LEVEL.Fan, LEVEL.Group, LEVEL.Venue, LEVEL.Room }
 local STEP = EnergyStep.Step
 
 local LaserPlanSteps = {}
@@ -259,6 +260,7 @@ local function stepOf(
 	return step
 end
 
+LaserPlanSteps.Levels = table.freeze(table.clone(LEVELS))
 LaserPlanSteps.poolsOf = poolsOf
 LaserPlanSteps.stepOf = stepOf
 
