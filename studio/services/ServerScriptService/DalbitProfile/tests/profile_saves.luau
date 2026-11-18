@@ -5,7 +5,7 @@
 -- the test steps them. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitProfile/tests/profile_saves.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The profile's design
--- values and the save values are the tests' own; the catalogue is the real one (the gilt tongs' MOON price).
+-- values and the save values are the tests' own; the catalogue is the real one (the najeon chopsticks' MOON price).
 local ProfileSaves = require("../ProfileSaves")
 local ProfileState = require("../ProfileState")
 local ProfileRules = require("../../../ReplicatedStorage/DalbitProfile/ProfileRules")
@@ -54,7 +54,7 @@ local K = {
 }
 local SAVES = { SaveTries = 1, AutosaveEvery = 120, LeaveGrace = 1, LeaveTries = 3, LeaveGap = 5, LeaveRounds = 2 }
 local R = ProfileRules.new(K, Catalogue, {})
-local ITEM = "tongs_gilt"
+local ITEM = "chopsticks_najeon"
 local PRICE: number = Catalogue.Items[ITEM].price
 local GIVER = "giver"
 local T0 = 1000
@@ -148,7 +148,7 @@ local function go(fn: () -> ())
 	resume(coroutine.create(fn))
 end
 
--- the giver's state (loaded with `balance`, a held gift of the gilt tongs to a recipient still here) and the saves; the
+-- the giver's state (loaded with `balance`, a held gift of the najeon chopsticks to a recipient still here) and the saves; the
 -- landed callback does what the server's does with a held gift whose recipient is gone: refunds the giver
 local function giverSaves(f: Fake, balance: number)
 	local stored = ProfileRules.fresh()

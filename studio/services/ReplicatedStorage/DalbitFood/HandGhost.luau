@@ -1,7 +1,7 @@
 --!strict
 -- HandGhost: what a placement ghost is made of (the hand client's preview at a spot's landing). The ghost shows the
 -- held food's own shape, never the utensil it rides on: a platter strip or a Tool's portion is a food on chopsticks,
--- tongs or a spoon, and the utensil's parts carry Kit.Food.Tools.UtensilAttribute (EatHeldModel.utensilModel), so a ghost
+-- and the chopsticks' parts carry Kit.Food.Tools.UtensilAttribute (EatHeldModel.utensilModel), so a ghost
 -- of the whole held model would lie the utensil across the grate. HandTools makes every ghost through this, whether the
 -- model sits in a Tool (a food tool out) or under the character (a hand-held item: a strip off a platter, a leaf).
 -- Pure: only methods of the instances passed in (GetDescendants, IsA, GetAttribute, Clone, Destroy), so the offline test

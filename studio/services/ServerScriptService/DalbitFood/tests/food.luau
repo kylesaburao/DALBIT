@@ -539,9 +539,9 @@ test("Setting: flair is stored per player, cleared by nil", function()
 	local p = {}
 	local set = { Chopsticks = "Gold", Cup = "Moon" }
 	Setting.equip(p, set)
-	eq(Setting.flairOf(p), set)
+	eq(Setting.setOf(p), set)
 	Setting.equip(p, nil)
-	eq(Setting.flairOf(p), nil)
+	eq(Setting.setOf(p), nil)
 end)
 
 -- ---------------------------------------------------------------- FoodBus' gift

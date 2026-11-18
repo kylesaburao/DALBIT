@@ -8,8 +8,14 @@
 --   DisplayRules.slotItems(slot, catalogue) -> { string }    the slot's sold items (with a price) in the catalogue's
 --                                                            order: the boutique's anchors of that slot take them in
 --                                                            their Index order, one each
---   DisplayRules.boutiqueItems(slot, catalogue) -> { string }  slotItems less the items Catalogue.inBoutique leaves out:
---                                                            what the boutique's anchors of that slot take
+--   DisplayRules.boutiqueItems(slot, catalogue) -> { string }  slotItems less the items Catalogue.inBoutique leaves out,
+--                                                            then the ownerOnly items whose `case` is that slot (on
+--                                                            show, never for sale: brief 74 item 36): what the
+--                                                            boutique's anchors of that slot take
+--   DisplayRules.cases(catalogue) -> { string }              the cases of slots that have gone (the ownerOnly items'
+--                                                            `case`s, in the catalogue's order), each still filled
+--   DisplayRules.promptItem(slot, catalogue) -> string?      the item a boutique case's prompt opens SHOP at: its
+--                                                            first sold item, nil for a case of display-only items
 --   DisplayRules.featured(day, catalogue, count) -> { string }  the vitrine's items on that day, in its Index order
 --   DisplayRules.monthKey(day) -> string                     the "YYYY-MM" month (UTC) of a UTC day number, the key
 --                                                            Catalogue.isNew compares an item's `new` with
@@ -91,7 +97,31 @@ function DisplayRules.boutiqueItems(slot: string, catalogue): { string }
 			table.insert(out, id)
 		end
 	end
+	for _, item in catalogue.List do
+		if item.ownerOnly == true and item.case == slot then
+			table.insert(out, item.id)
+		end
+	end
 	return out
+end
+
+function DisplayRules.cases(catalogue): { string }
+	local out = {}
+	for _, item in catalogue.List do
+		if item.ownerOnly == true and item.case ~= nil and table.find(out, item.case) == nil then
+			table.insert(out, item.case)
+		end
+	end
+	return out
+end
+
+function DisplayRules.promptItem(slot: string, catalogue): string?
+	for _, id in DisplayRules.boutiqueItems(slot, catalogue) do
+		if catalogue.Items[id].ownerOnly ~= true then
+			return id
+		end
+	end
+	return nil
 end
 
 -- the "YYYY-MM" month of a day number counted from 1970-01-01 (the proleptic Gregorian calendar, Hinnant's civil

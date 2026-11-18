@@ -33,6 +33,8 @@
 -- SwapGrate, each grill Part's Grill.encodeGrill attributes, a burn's CHEF), FoodTablets.syncPlaceTablets (with the Open
 -- tables' extents), then FoodMeals.step, whose seated meals set the tablets' notes (FoodTablets.notes), then
 -- Eat.stewStep on every Stew entry under Tables (each pot's ClearPot once it has boiled dry).
+-- Once Eat has connected, Setting.onFlair gets the tools' flair (tools.flair), so an equip rebuilds the player's seat
+-- CHOPSTICKS in their new look (brief 74 item 35).
 -- The 6b3 hooks (interfaces.md C6, C7): the grill's CHEF tally goes to FoodMeals.noteChef (grill.setChef); once Eat has
 -- connected, Eat.drinkHooks gets FoodWire's postJob (FoodBus.postJob read at each call), noteSpill (FoodMeals.noteSpill
 -- for a player's character; an NPC's is skipped), douse (grill.hand.douse on the table's grill) and stewWater (Stew.water on
@@ -212,12 +214,22 @@ moves.connect()
 local Eat = sibling(MODULE.Eat) :: EatT
 local eatConnected = false
 do
+	local eatApi: any = nil
 	local ok, err = pcall(function()
-		Eat.connect(world.remotes, Tables, Setting, notice, meals.mealIdOf)
+		eatApi = Eat.connect(world.remotes, Tables, Setting, notice, meals.mealIdOf)
 	end)
 	eatConnected = ok
 	if ok then
 		hooks.eatConnected(Eat)
+		-- an equip rebuilds the player's seat CHOPSTICKS in their new look (brief 74 item 35)
+		local tools = eatApi.tools
+		if tools ~= nil then
+			Setting.onFlair(tools.flair)
+			-- a player already equipped when this connects has their look kept too
+			for _, player in Players:GetPlayers() do
+				tools.flair(player, Setting.flairOf(player))
+			end
+		end
 	else
 		local why = "Food: Eat did not connect: " .. tostring(err)
 		report(why, why)

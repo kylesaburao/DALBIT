@@ -13,10 +13,10 @@
 -- Floor (TableItems.table); each client's TableDetail builds them, full near and simple far (SettingRecipes for
 -- Utensils, Dish, ToolRest, Basket; FoodModels' recipes for Plate, SojuGlass, Banchan). Kit.Food.Setting:
 --   a place at each seat as its diner sits: a Plate where the empty setting had its plate nearest that seat (with its
---   seat, TableItems.seat), Utensils (chopsticks and a spoon on a rest) on the diner's right lying toward the grill,
+--   seat, TableItems.seat), Utensils (chopsticks on a rest) on the diner's right lying toward the grill,
 --   the place glass (a SojuGlass: FoodKind Glass, Fill 0, its seat) on the left toward the grill and the Dish on the
 --   left toward the diner; a place that does not fit so takes its side pieces to the other side;
---   the centre once: the ToolRest (tongs and scissors), the Banchan (Food: its Kit.Finish.Banchan index; FoodKind
+--   the centre once: the ToolRest (the scissors, decor), the Banchan (Food: its Kit.Finish.Banchan index; FoodKind
 --   Banchan, FoodItem Kit.Food.Setting.BanchanItem, Level full; Banchan at a table, SmallBanchan at a table of at most
 --   SmallSeats, TrenchBanchan for every TrenchStools stools at a trench section), the Basket and the scrap dish (a
 --   ScrapDish, SettingSpots.dish: the table's one, which scraps are laid in until a server empties it), each in the free
@@ -109,13 +109,19 @@
 --   Setting.show(parts, want, hidden, keep) -- hides the parts in want (but keep's names) and restores the others,
 --                                   -- hidden { [part] = memo entry } kept between calls (pure, as hide)
 -- A player's tableware flair (6c's, builder5; the clients' TableDetail.flairFor builds it):
---   Setting.equip(player, set?)     -- the player's set { Chopsticks?, Cup?, Plate?, Tongs? } (item ids); nil clears
---                                   -- it; a seated player's place changes at once
---   Setting.flairOf(player)         -- the set, or nil
+--   Setting.equip(player, set?)     -- the player's set { Chopsticks?, Cup?, Plate? } (item ids); nil clears it; a
+--                                   -- seated player's place changes at once, then the flair hook runs
+--   Setting.pairHeld(player, held)  -- the player's hand holds a pair (PairInHand: the seat CHOPSTICKS out, or a food on
+--                                   -- the chopsticks): their place's laid chopsticks are Held while it does, so the
+--                                   -- clients hide them (brief 74 item 39d); a place laid or moved later keeps it
+--   Setting.setOf(player)           -- the set, or nil
+--   Setting.flairOf(player)         -- the set's Chopsticks id (Kit.Profile.Flair.CHOPSTICKS), or nil: the look of the
+--                                   -- seated CHOPSTICKS Tool (brief 74 item 35)
+--   Setting.onFlair(fn)             -- fn(player, flairOf(player)) runs after every equip (the food server wires
+--                                   -- ToolActs.flair, which rebuilds the player's seat CHOPSTICKS); one hook, set again
+--                                   -- replaces it
 -- A player's Chopsticks, Cup and Plate (Kit.Food.Setting.Slots) are written as FlairId on their place's Utensils,
--- SojuGlass and Plate entries while the place is theirs; the table's ToolRest carries the Tongs (TableSlot) of the
--- earliest-seated diner sitting there who has them, the next earliest's when they stand, none when none has. Each slot's house size is
--- Kit.Food.Setting.<Slot> (a Vector3).
+-- SojuGlass and Plate entries while the place is theirs. Each slot's house size is Kit.Food.Setting.<Slot> (a Vector3).
 -- Mirror of studio/services/ServerScriptService/DalbitFood/Setting.luau in the project folder.
 local Setting = {}
 local CounterSeats = require("./CounterSeats")
@@ -144,7 +150,6 @@ type State = {
 	numbers: { [any]: number }?, -- seat -> its number (PlaceRules.number), once laid out
 	centre: { [string]: any }?,
 	missing: { string }?, -- the centre pieces with no room (Setting.report)
-	tongs: any?, -- the Tongs id worn on the ToolRest
 	ring: number, -- spots handed out on the fallback ring
 	taken: { [any]: any }, -- player -> the seat holding another diner's place they sit on with none (tellTaken)
 }
@@ -152,6 +157,8 @@ type State = {
 local states: { [string]: State } = {}
 local leads: { [any]: string } = {} -- player -> the table the host desk holds for them (Setting.lead)
 local flair: { [any]: any } = {}
+local flairHook: ((player: any, flairId: string?) -> ())? = nil -- Setting.onFlair's
+local pairHeld: { [any]: boolean } = {} -- player -> true while their hand holds a pair (Setting.pairHeld)
 local sitOrder = 0 -- counts sittings, so the earliest-seated diner has the lowest
 
 local function stateOf(key: string): State
@@ -859,28 +866,12 @@ local function dress(s: State, placeSeat: any)
 			m.TableItems.set(entry, { FlairId = if want ~= nil then want else m.TableItems.NONE })
 		end
 	end
-end
-
--- the table's tongs: the earliest-seated diner sitting there with Tongs, else none
-local function dressTongs(s: State)
-	local rest = s.centre and s.centre.ToolRest
-	if not (rest and rest.Parent) then
-		return
-	end
-	local m = M()
-	local slot = m.Kit.Food.Setting.TableSlot
-	local best, bestAt = nil, math.huge
-	for _, diner in s.seated do
-		local o = s.owners[diner]
-		local set = flair[diner]
-		local at = o and o.at or math.huge
-		if set and set[slot] ~= nil and at < bestAt then
-			best, bestAt = set[slot], at
-		end
-	end
-	if s.tongs ~= best then
-		s.tongs = best
-		m.TableItems.set(rest, { FlairId = if best ~= nil then best else m.TableItems.NONE })
+	-- the diner's own pair hides while their hand holds a pair (brief 74 item 39d): the entry is Held, as a held item is
+	local utensils = place[m.Kit.Profile.Flair.CHOPSTICKS]
+	local hidden = diner ~= nil and pairHeld[diner] == true
+	local held = m.Kit.Food.Detail.Attr.Held
+	if utensils ~= nil and utensils.Parent ~= nil and (utensils:GetAttribute(held) == true) ~= hidden then
+		m.TableItems.set(utensils, { [held] = if hidden then true else m.TableItems.NONE })
 	end
 end
 
@@ -888,7 +879,6 @@ local function dressAll(s: State)
 	for placeSeat in s.places do
 		dress(s, placeSeat)
 	end
-	dressTongs(s)
 end
 
 -- ---------------------------------------------------------------- the diners' places (brief 22 items 27-29)
@@ -1371,7 +1361,6 @@ local function unplace(s: State, key: string, player: any): boolean
 	end
 	s.owners[player] = nil
 	dress(s, o.seat)
-	dressTongs(s)
 	vacate(s, key)
 	showPieces(s, key)
 	return true
@@ -1389,6 +1378,7 @@ function Setting.leave(player: any)
 	publishedKey[player] = nil
 	leads[player] = nil
 	offers[player] = nil
+	pairHeld[player] = nil
 end
 
 -- the player's client records for one table (Setting.unassign's, pure: the tables passed in): their move offer to a
@@ -1710,7 +1700,7 @@ function Setting.clear(key: string)
 		end
 	end
 	M().SettingSpots.clear(M(), key)
-	s.layout, s.top, s.restOn, s.centre, s.missing, s.tongs, s.ring, s.numbers = nil, nil, nil, nil, nil, nil, 0, nil
+	s.layout, s.top, s.restOn, s.centre, s.missing, s.ring, s.numbers = nil, nil, nil, nil, nil, 0, nil
 	s.sat, s.centreAt = false, nil
 	table.clear(s.under)
 	table.clear(s.checked)
@@ -1819,10 +1809,36 @@ function Setting.equip(player: any, set: any?)
 			dressAll(s)
 		end
 	end
+	if flairHook ~= nil then
+		flairHook(player, Setting.flairOf(player))
+	end
 end
 
-function Setting.flairOf(player: any): any?
+-- the player's hand holds a pair (PairInHand) or lets it go: their laid chopsticks are hidden or shown again
+function Setting.pairHeld(player: any, held: boolean)
+	if held then
+		pairHeld[player] = true
+	else
+		pairHeld[player] = nil
+	end
+	for _, s in states do
+		if s.owners[player] then
+			dressAll(s)
+		end
+	end
+end
+
+function Setting.setOf(player: any): any?
 	return flair[player]
+end
+
+function Setting.flairOf(player: any): string?
+	local set = flair[player]
+	return if set ~= nil then set[M().Kit.Profile.Flair.CHOPSTICKS] else nil
+end
+
+function Setting.onFlair(fn: ((player: any, flairId: string?) -> ())?)
+	flairHook = fn
 end
 
 return Setting

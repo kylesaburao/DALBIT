@@ -12,6 +12,7 @@ local HandGlow = require("../HandGlow")
 local HandInterp = require("../HandInterp")
 local HandTap = require("../HandTap")
 local HandIntent = require("../HandIntent")
+local ToolNames = require("../ToolNames")
 local HandArm = require("../HandArm")
 local Scope = require("../Scope")
 
@@ -70,7 +71,7 @@ local T = {
 }
 local RECT: HandAim.Rect = { cx = 0, cz = 0, hx = 3, hz = 2 }
 local FRAME = 1 / 60
-local K, I, A, U = Spots.KIND, Hand.ITEM, Hand.ACT, Hand.UTENSIL
+local K, I, A = Spots.KIND, Hand.ITEM, Hand.ACT
 
 local function input(x: number, z: number): HandAim.Input
 	return { hit = true, x = x, z = z, overUi = false, under = 0, sx = 0, sz = 0 }
@@ -362,17 +363,17 @@ test("intent: the phone flow, tap an item, tap a spot, tap yourself", function()
 	local beef = pk("beef", 0, 0, 0.1, 0.5)
 	local plate: Spots.Spot =
 		{ id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 6 }
-	local i = HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(beef, nil))
+	local i = HandIntent.press({ kind = nil }, hitOn(beef, nil))
 	truthy(i.act == A.Pick and i.key == "G1" and i.id == "beef", "tap an item: pick")
-	i = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, hitOn(nil, plate))
+	i = HandIntent.press({ kind = I.Piece }, hitOn(nil, plate))
 	truthy(i.act == A.Place and i.id == "p1" and i.at == nil, "tap a spot: place, no landing for a point spot")
 	local me = HandIntent.emptyHit()
 	me.mouth = true
-	eq(HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, me).act, A.Eat, "tap yourself: eat")
-	eq(HandIntent.press({ kind = I.Water, utensil = U.None }, me).act, A.Eat, "a drink at the mouth: no swig act")
-	local miss = HandIntent.press({ kind = I.Glass, utensil = U.None }, hitOn(nil, plate))
+	eq(HandIntent.press({ kind = I.Piece }, me).act, A.Eat, "tap yourself: eat")
+	eq(HandIntent.press({ kind = I.Water }, me).act, A.Eat, "a drink at the mouth: no swig act")
+	local miss = HandIntent.press({ kind = I.Glass }, hitOn(nil, plate))
 	truthy(miss.act == nil and miss.tick, "a glass on a plate: nothing, the tick")
-	local nothing = HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(nil, nil))
+	local nothing = HandIntent.press({ kind = nil }, hitOn(nil, nil))
 	truthy(nothing.act == nil and not nothing.tick, "empty on nothing: silent")
 end)
 
@@ -383,19 +384,19 @@ test(
 			{ id = "d1", kind = K.Drink, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 }
 		local full = hitOn(nil, drink)
 		full.full = true
-		local glass = HandIntent.press({ kind = I.Glass, utensil = U.None }, full)
+		local glass = HandIntent.press({ kind = I.Glass }, full)
 		truthy(glass.act == nil and not glass.tick, "a glass onto a full drink spot: nothing, silent")
-		local bottle = HandIntent.press({ kind = I.Water, utensil = U.None }, full)
+		local bottle = HandIntent.press({ kind = I.Water }, full)
 		truthy(bottle.act == nil and not bottle.tick, "the water bottle onto a full drink spot: nothing, silent")
-		local free = HandIntent.press({ kind = I.Glass, utensil = U.None }, hitOn(nil, drink))
+		local free = HandIntent.press({ kind = I.Glass }, hitOn(nil, drink))
 		truthy(free.act == A.Place and free.id == "d1", "with room: the place")
 		local plate: Spots.Spot =
 			{ id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 }
 		local fullPlate = hitOn(nil, plate)
 		fullPlate.full = true
-		local miss = HandIntent.press({ kind = I.Glass, utensil = U.None }, fullPlate)
+		local miss = HandIntent.press({ kind = I.Glass }, fullPlate)
 		truthy(miss.act == nil and miss.tick, "a spot that never takes it still ticks")
-		local piece = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, fullPlate)
+		local piece = HandIntent.press({ kind = I.Piece }, fullPlate)
 		truthy(
 			piece.act == A.Place,
 			"food onto a full plate: the Place as before, the server's Spot refusal ticks (138 is drinks)"
@@ -404,7 +405,7 @@ test(
 			{ id = "g", kind = K.Grill, centre = { x = 0, z = 0 }, size = { x = 2, z = 2 }, capacity = 1 }
 		local fullGrill = hitOn(nil, grill)
 		fullGrill.full = true
-		local strip = HandIntent.press({ kind = I.Strip, utensil = U.Tongs }, fullGrill)
+		local strip = HandIntent.press({ kind = I.Strip }, fullGrill)
 		truthy(strip.act == A.Place, "a strip onto a full grill: the Place as before, its refusal ticks")
 	end
 )
@@ -414,43 +415,52 @@ test("intent: grill, pour, feed, dip, cut, wrap and return", function()
 		{ id = "g", kind = K.Grill, centre = { x = 0, z = 0 }, size = { x = 2, z = 2 }, capacity = 8 }
 	local h = hitOn(nil, grill)
 	h.at = { x = 0.4, z = -0.2 }
-	local i = HandIntent.press({ kind = I.Strip, utensil = U.Tongs }, h)
+	local i = HandIntent.press({ kind = I.Strip }, h)
 	truthy(i.act == A.Place and i.at ~= nil and i.at.x == 0.4, "an area spot takes the landing")
 	local glass = pk("shot", 0, 0, 0.2, 0.2)
 	local g = hitOn(glass, nil)
 	g.glass = true
-	i = HandIntent.press({ kind = I.Water, utensil = U.None }, g)
+	i = HandIntent.press({ kind = I.Water }, g)
 	truthy(i.act == A.PourBegin and i.id == "shot" and i.pour, "the water bottle on a glass: pour")
 	eq(HandIntent.release(true).act, A.PourEnd, "the release ends it")
 	eq(HandIntent.release(false).act, nil, "no pour, no end")
 	local other = HandIntent.emptyHit()
 	other.diner, other.dinerName, other.dinerGlass = {}, "Mina", true
-	i = HandIntent.press({ kind = I.Water, utensil = U.None }, other)
+	i = HandIntent.press({ kind = I.Water }, other)
 	truthy(i.act == A.PourBegin and i.key == Hand.TARGET.Held and i.id == "Mina", "into a diner's held glass")
-	i = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, other)
+	i = HandIntent.press({ kind = I.Piece }, other)
 	truthy(i.act == A.Feed and i.diner == other.diner, "food on a diner: feed")
 	other.dinerGlass = false
-	eq(HandIntent.press({ kind = I.Glass, utensil = U.None }, other).tick, true, "a glass on a diner: nothing")
+	eq(HandIntent.press({ kind = I.Glass }, other).tick, true, "a glass on a diner: nothing")
 	local dip: Spots.Spot =
 		{ id = "dip1", kind = K.Dip, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 }
-	i = HandIntent.press({ kind = I.Wrap, utensil = U.Chopsticks }, hitOn(nil, dip))
+	i = HandIntent.press({ kind = I.Wrap }, hitOn(nil, dip))
 	truthy(i.act == A.Dip and i.id == "dip1", "a wrap in the dip")
-	eq(HandIntent.press({ kind = I.Rice, utensil = U.Chopsticks }, hitOn(nil, dip)).tick, true, "rice can't dip")
+	eq(HandIntent.press({ kind = I.Rice }, hitOn(nil, dip)).tick, true, "rice can't dip")
 	local strip = pk("Piece_1", 0, 0, 0.1, 1)
 	strip.pieceId = "1"
 	local c = hitOn(strip, nil)
 	c.cut = 0.25
-	i = HandIntent.press({ kind = nil, utensil = U.Scissors }, c)
+	local SEAT = ToolNames.GEAR
+	i = HandIntent.press({ kind = nil, tool = SEAT.Scissors }, c)
 	truthy(i.act == A.Cut and i.pieceId == "1" and i.cut == 0.25, "scissors on a strip: cut there")
-	eq(HandIntent.press({ kind = nil, utensil = U.Scissors }, hitOn(glass, nil)).tick, true, "scissors on a glass")
+	eq(HandIntent.press({ kind = nil, tool = SEAT.Chopsticks }, c).act, A.Pick, "chopsticks on a strip: load it")
+	eq(HandIntent.press({ kind = nil }, c).act, A.Pick, "no tool on a strip: load it")
+	eq(
+		HandIntent.press({ kind = nil, tool = SEAT.Scissors }, hitOn(glass, nil)).act,
+		A.Pick,
+		"scissors on a glass: pick"
+	)
 	local leaf = pk("leaf", 0, 0, 0.05, 0.5)
 	leaf.kind, leaf.ownPlate = I.Leaf, true
-	eq(HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(leaf, nil)).act, A.Wrap, "own plate's leaf: wrap")
+	eq(HandIntent.press({ kind = nil }, hitOn(leaf, nil)).act, A.Wrap, "own plate's leaf: wrap")
+	eq(HandIntent.press({ kind = nil, tool = SEAT.Chopsticks }, hitOn(leaf, nil)).act, A.Wrap, "with the chopsticks")
+	eq(HandIntent.press({ kind = nil, tool = SEAT.Scissors }, hitOn(leaf, nil)).act, A.Pick, "the scissors load it")
 	leaf.ownPlate = false
-	eq(HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(leaf, nil)).act, A.Pick, "the basket's: pick")
-	eq(HandIntent.back({ kind = I.Piece, utensil = U.Chopsticks }).act, A.Return, "right click returns")
-	eq(HandIntent.back({ kind = nil, utensil = U.Scissors }).act, A.Return, "and the scissors")
-	eq(HandIntent.back({ kind = nil, utensil = U.Chopsticks }).act, nil, "nothing to return")
+	eq(HandIntent.press({ kind = nil }, hitOn(leaf, nil)).act, A.Pick, "the basket's: pick")
+	eq(HandIntent.back({ kind = I.Piece }).act, A.Return, "right click returns")
+	eq(HandIntent.back({ kind = nil, tool = SEAT.Scissors }).act, nil, "the seated scissors: nothing")
+	eq(HandIntent.back({ kind = nil }).act, nil, "nothing to return")
 	eq(HandIntent.toast().act, A.Toast, "the toast key")
 end)
 
@@ -464,7 +474,7 @@ test("target: the cursor decides, never the arm", function()
 	truthy(s.x == 2 and s.z == -1.5, "the arm sits over far")
 	local hovered = HandTarget.under(list, nil, 0.1, 0, true)
 	eq(hovered, piece, "the hovered item is the one under the cursor")
-	local i = HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(hovered, nil))
+	local i = HandIntent.press({ kind = nil }, hitOn(hovered, nil))
 	truthy(i.act == A.Pick and i.id == "piece", "and the click picks it")
 	eq(HandTarget.under(list, bottle, 0.1, 0, true), bottle, "a ray hit on a tall bottle's side wins over the plate")
 	eq(HandTarget.under(list, bottle, 4, 0, false), bottle, "even with the cursor's point off the table behind it")
@@ -476,20 +486,20 @@ test("target: over empty table or off it, nothing (no snap)", function()
 	eq(HandTarget.under({ a }, nil, 1.5, 1, true), nil, "empty table")
 	eq(HandTarget.under({ a }, nil, 0, 0, false), nil, "a point off the table counts for nothing")
 	local none = HandTarget.under({ a }, nil, 1.5, 1, true)
-	local i = HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(none, nil))
+	local i = HandIntent.press({ kind = nil }, hitOn(none, nil))
 	eq(i.act, nil, "a click on nothing sends nothing")
-	local held = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, HandIntent.emptyHit())
+	local held = HandIntent.press({ kind = I.Piece }, HandIntent.emptyHit())
 	eq(held.act, nil, "holding something, a click on nothing sends nothing")
 	eq(held.tick, false, "and plays no tick")
-	local water = HandIntent.press({ kind = I.Water, utensil = U.None }, hitOn(nil, nil))
+	local water = HandIntent.press({ kind = I.Water }, hitOn(nil, nil))
 	truthy(water.act == nil and not water.tick, "the water bottle on nothing: silent too")
 	local plate: Spots.Spot =
 		{ id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 6 }
-	eq(HandIntent.press({ kind = I.Glass, utensil = U.None }, hitOn(nil, plate)).tick, true, "a wrong spot still ticks")
+	eq(HandIntent.press({ kind = I.Glass }, hitOn(nil, plate)).tick, true, "a wrong spot still ticks")
 end)
 
 test("intent: no hand-held swig (brief 37 answer 148: a soju or beer bottle's swig is its tool's)", function()
-	local water = { kind = I.Water, utensil = U.None }
+	local water = { kind = I.Water }
 	local nothing = HandIntent.press(water, hitOn(nil, nil))
 	truthy(nothing.act == nil and not nothing.tick, "the water bottle on nothing: silent, no swig")
 	local glass = pk("shot", 0, 0, 0.2, 0.2)
@@ -503,9 +513,9 @@ test("intent: no hand-held swig (brief 37 answer 148: a soju or beer bottle's sw
 	local plate = pk("plate", 0, 0, 0.1, 1)
 	local onItem = HandIntent.press(water, hitOn(plate, nil))
 	truthy(onItem.act == nil and not onItem.tick, "the water bottle on a plate: silent")
-	local cup = HandIntent.press({ kind = I.Glass, utensil = U.None }, HandIntent.emptyHit())
+	local cup = HandIntent.press({ kind = I.Glass }, HandIntent.emptyHit())
 	truthy(cup.act == nil and not cup.tick, "a glass on nothing: silent")
-	local food = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, HandIntent.emptyHit())
+	local food = HandIntent.press({ kind = I.Piece }, HandIntent.emptyHit())
 	truthy(food.act == nil and not food.tick, "food on nothing: silent")
 end)
 
@@ -538,7 +548,7 @@ test("target: holding the water bottle, a table glass under the cursor pours, wi
 	truthy(s.x == -2 and s.z == -1.5, "the arm sits far from the glass")
 	local item, spot, at = HandTarget.heldUnder(list, nil, 2.05, 0, true, spots, {}, I.Water, 1)
 	truthy(item == glass and spot == nil and at == nil, "the glass beats the drink spot under it")
-	local i = HandIntent.press({ kind = I.Water, utensil = U.None }, hitFrom(item, spot, at))
+	local i = HandIntent.press({ kind = I.Water }, hitFrom(item, spot, at))
 	truthy(i.act == A.PourBegin and i.key == "G1" and i.id == "glass" and i.pour, "a PourBegin on that glass")
 	item = HandTarget.heldUnder(list, glass, 9, 9, false, spots, {}, I.Water, 1)
 	eq(item, glass, "the ray on the glass, the point off the table: still the glass")
@@ -551,14 +561,14 @@ test("target: holding the water bottle, only glasses count", function()
 	item, spot = HandTarget.heldUnder(list, dish, 0, 0, true, spots, {}, I.Water, 1)
 	truthy(item == nil and spot == nil, "over the dish: no item, and a plate spot doesn't take the water bottle")
 	local over = hitFrom(item, spot, nil)
-	local i0 = HandIntent.press({ kind = I.Water, utensil = U.None }, over)
+	local i0 = HandIntent.press({ kind = I.Water }, over)
 	truthy(
 		i0.act == nil and not i0.tick,
 		"a pourer that misses its glass stays in hand, silent (no table-top fallback)"
 	)
 	item, spot = HandTarget.heldUnder(list, nil, -2, 1, true, spots, {}, I.Water, 1)
 	truthy(item == nil and spot ~= nil and spot.id == "b1", "a spot with no glass: the spot")
-	local i = HandIntent.press({ kind = I.Water, utensil = U.None }, hitFrom(item, spot, nil))
+	local i = HandIntent.press({ kind = I.Water }, hitFrom(item, spot, nil))
 	truthy(i.act == A.Place and i.id == "b1", "and the click places the water bottle")
 end)
 
@@ -566,11 +576,11 @@ test("target: holding a non-pourer over a glass, no pour", function()
 	local spots, glass, _, list = pourTable()
 	local item, spot = HandTarget.heldUnder(list, glass, 2, 0, true, spots, {}, I.Glass, 1)
 	truthy(item == nil and spot ~= nil and spot.id == "d1", "a held glass sees the drink spot, not the glass")
-	local i = HandIntent.press({ kind = I.Glass, utensil = U.None }, hitFrom(item, spot, nil))
+	local i = HandIntent.press({ kind = I.Glass }, hitFrom(item, spot, nil))
 	truthy(i.act == A.Place and i.id == "d1", "and places there")
 	item, spot = HandTarget.heldUnder(list, glass, 2, 0, true, spots, {}, I.Piece, 1)
 	truthy(item == nil and spot ~= nil and spot.id == "p1", "food over the glass: no glass, the nearest plate takes it")
-	i = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, hitFrom(item, spot, nil))
+	i = HandIntent.press({ kind = I.Piece }, hitFrom(item, spot, nil))
 	truthy(i.act == A.Place and i.id == "p1", "no pour: a Place on the plate")
 end)
 
@@ -584,7 +594,7 @@ test(
 		local item, spot, at = HandTarget.heldUnder(list, nil, 2.5, 3, true, spots, {}, I.Morsel, 1)
 		truthy(item == nil and spot ~= nil and spot.id == "p1", "the nearer plate, beyond the spot radius")
 		truthy(at ~= nil and at.x == 0 and at.z == 0, "landing at its centre")
-		local i = HandIntent.press({ kind = I.Morsel, utensil = U.Chopsticks }, hitFrom(item, spot, at))
+		local i = HandIntent.press({ kind = I.Morsel }, hitFrom(item, spot, at))
 		truthy(i.act == A.Place and i.key == "G1" and i.id == "p1", "the click places the morsel there")
 		local standing: { Spots.Standing } = {}
 		for _ = 1, spots[1].capacity do
@@ -596,7 +606,7 @@ test(
 		eq(spot and spot.id, "d1", "a glass falls back to the drink spot, never a plate")
 		item, spot, at = HandTarget.heldUnder(list, nil, 2.5, 3, false, spots, {}, I.Morsel, 1)
 		truthy(item == nil and spot == nil and at == nil, "off the table: nothing")
-		i = HandIntent.press({ kind = I.Morsel, utensil = U.Chopsticks }, hitFrom(item, spot, at))
+		i = HandIntent.press({ kind = I.Morsel }, hitFrom(item, spot, at))
 		truthy(i.act == nil and not i.tick, "a click off the table while holding is silent")
 	end
 )
@@ -611,7 +621,7 @@ test("target: a glass under the cursor beats the near edge's mouth band", functi
 	eq(item, glass, "the glass is targeted there")
 	local h = hitFrom(item, nil, nil)
 	h.mouth = item == nil
-	eq(HandIntent.press({ kind = I.Water, utensil = U.None }, h).act, A.PourBegin, "so the click pours, not a swig")
+	eq(HandIntent.press({ kind = I.Water }, h).act, A.PourBegin, "so the click pours, not a swig")
 end)
 
 -- a table for a held raw strip: a Small grill (one strip fills it; the grill's room is its slots, one Standing per slot,
@@ -631,7 +641,7 @@ end
 
 test("target: a held strip over a full grill gives the grill spot, no landing; the press is a Place", function()
 	local spots, full = stripTable()
-	local held = { kind = I.Strip, utensil = U.Tongs }
+	local held = { kind = I.Strip }
 	local item, spot, at = HandTarget.heldUnder({}, nil, 0.3, 0.2, true, spots, full, I.Strip, 1)
 	truthy(item == nil and spot ~= nil and spot.id == "g1", "the full grill under the point")
 	eq(at, nil, "no landing, so no ghost")
@@ -666,7 +676,7 @@ test(
 		truthy(spot ~= nil and spot.id == "d1" and at == nil, "the full drink spot under it")
 		local h = hitFrom(item, spot, at)
 		h.full = true
-		local i = HandIntent.press({ kind = I.Glass, utensil = U.None }, h)
+		local i = HandIntent.press({ kind = I.Glass }, h)
 		truthy(i.act == nil and not i.tick, "a drink onto a full spot: nothing (answer 138)")
 	end
 )
@@ -812,7 +822,7 @@ test("splash: the water bottle on the grill douses and on the stew pot thins it,
 	eq(HandTarget.splashAt("G1", pot, spots, 9, 9, false), A.StewWater, "the stew pot the ray hits")
 	eq(HandTarget.splashAt("G2", pot, spots, 9, 9, false), nil, "another table's pot")
 	eq(HandTarget.splashAt(nil, pot, spots, 0.3, 0.2, true), nil, "on foot: no table of your own")
-	local held = { kind = I.Water, utensil = U.None }
+	local held = { kind = I.Water }
 	local hit = hitOn(nil, nil)
 	hit.splash = A.StewWater
 	local i = HandIntent.press(held, hit)
@@ -826,7 +836,7 @@ test("splash: the water bottle on the grill douses and on the stew pot thins it,
 	hit.splash = nil
 	eq(HandIntent.press(held, hit).act, nil, "over nothing: nothing")
 	hit.splash = A.Douse
-	eq(HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, hit).act, nil, "only a pourer splashes")
+	eq(HandIntent.press({ kind = I.Piece }, hit).act, nil, "only a pourer splashes")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

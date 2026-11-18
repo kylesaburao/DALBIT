@@ -8,10 +8,11 @@
 --       TableItems, TableDetail }; world has now, spawn, alive, isPlayer, seatKey, tableOf, kindOf, distance, level,
 --       setLevel, fill, item, recipeOf, setHeld, setSipAt, play, seats, occupant, glassFor, bottleFor, near and
 --       seatInfo; tableOf and distance read holderOf, which EatHeldModel adds; world.gesture is Toast.gesture, set by
---       Eat.connect
+--       Eat.connect; setHeld also tells world.pairIn (Eat.connect's, PairInHand's) whether the held kind rides on chopsticks
 -- Values: Kit.Food.Eat (WorkspaceFolder, TablesFolder, Piece, Reach, the held attributes, Anims), Kit.Food.Table
 -- .SettingsFolder, Kit.Food.Detail.Attr, Kit.Npc.Anim and Kit.Npc.Tag.
 local EatNames = require("./EatNames")
+local PairInHand = require("./PairInHand")
 
 local KIND, RIG = EatNames.KIND, EatNames.RIG
 
@@ -127,6 +128,10 @@ function EatWorld.new(m: any): any
 	function world.setHeld(char: Diner, item: string?, kind: string?)
 		char:SetAttribute(V.HeldItemAttribute, item)
 		char:SetAttribute(V.HeldKindAttribute, kind)
+		local pairIn = world.pairIn
+		if pairIn ~= nil then
+			pairIn(char, PairInHand.SOURCE.Load, PairInHand.loadOnPair(kind))
+		end
 	end
 	function world.setSipAt(char: Diner, t: number)
 		char:SetAttribute(V.SipAtAttribute, t)

@@ -141,8 +141,8 @@ local function newWorld(withBus: boolean?)
 		m.attrs.Held, m.holder = true, c
 		return m
 	end
-	function world.holdFood(c, source, utensil)
-		w.utensil = utensil
+	function world.holdFood(c, source, utensil, kind)
+		w.utensil, w.heldAs = utensil, kind -- what the held model is told: the Hand.ITEM it builds at the tips
 		return { chopsticks = true, attrs = {}, source = source }
 	end
 	function world.release(c, rec)
@@ -579,6 +579,7 @@ test("wrap: the leaf and what is on its plate fold into a held wrap, eaten in it
 	local leaf, p1, p2, other = wrapTable(w)
 	eq(w.api.wrap(me, leaf), true)
 	eq(me.HeldKind, I.Wrap)
+	eq(w.heldAs, I.Wrap, "told it is a wrap: the folded leaf is at the tips")
 	eq(me.Wrap, Rules.joinWrap({ "SAMGYEOPSAL", "GALBI" }))
 	eq(leaf.attrs.Held, true, "the leaf is in the wrap")
 	eq(p1.attrs.Held, true)
@@ -688,13 +689,14 @@ test("stand: a wrap goes back unwrapped", function()
 end)
 
 -- ---------------------------------------------------------------- the stew
-test("spoon: a spoonful off the pot, in its bites; the pot shows its level", function()
+test("spoon: a spoonful off the pot on the chopsticks, in its bites; the pot shows its level", function()
 	local w = newWorld(true)
 	local me = w.diner("me", true, "T1")
 	local pot = w.item("StewPot", "Stew", "T1", 1, { Level = "full", FoodItem = "KIMCHI_JJIGAE" })
 	eq(w.api.spoon(me, pot), true)
 	eq(me.HeldKind, I.Spoonful)
-	eq(w.utensil, Hand.UTENSIL.Spoon, "held on the spoon, not the chopsticks")
+	eq(w.utensil, Hand.UTENSIL.Chopsticks, "chopsticks do it all")
+	eq(w.heldAs, I.Spoonful, "told it is a spoonful: the item at the tips is the pot's morsel")
 	eq(pot.attrs[Stew.ATTR.Level], 7, "8 less one")
 	eq(w.lastAct(), ACT.Pick)
 	eq(select(2, w.api.spoon(me, pot)), R.Busy)

@@ -15,9 +15,9 @@
 -- The model: an invisible root at the fist (Kit.Detail.CARRIER_T on a side) and the tool's parts welded to it in the
 -- tool's frame (WorkGearConfig: y up the handle, -z ahead), each part's finish Kit.Palette's entry by its key. TRAY is
 -- the walnut board (FoodModels.tray, Kit.Food.Models.Tray; its board FoodNames.TRAY.Base) resting on the fist
--- (WorkGearPlan.trayAt). TONGS is the steel pair (Kit.Food.Hand.Tools.Tongs' size and finish), or, for a player whose
--- profile owns the JADE TONGS (ProfileApi.read(player).owns(WorkGearPlan.FLAIR's id)), that flair (ProfileParts.flair
--- with the session's meshes) scaled to the steel pair's length, its hinge end at the fist. Every part is unanchored,
+-- (WorkGearPlan.trayAt). TONGS is the steel pair (Kit.Food.Hand.Tools.Tongs' size and finish), in jade for a player
+-- whose profile owns the JADE CHOPSTICKS (ProfileApi.read(player).owns(WorkGearPlan.FINISH's item): that row's
+-- Kit.Palette finish). Every part is unanchored,
 -- massless and never collides, touches or is queried (the WorkTools aim ray passes through).
 --
 -- In hand: the model rides in its Tool only while its weld is made. Equipped and Unequipped apply at most once per
@@ -47,8 +47,6 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local FoodModels = require(ReplicatedStorage.DalbitFood.FoodModels)
 local ToolNames = require(ReplicatedStorage.DalbitFood.ToolNames)
-local ProfileMeshes = require(ReplicatedStorage.DalbitProfile.ProfileMeshes)
-local ProfileParts = require(ReplicatedStorage.DalbitProfile.ProfileParts)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
@@ -109,7 +107,7 @@ local CLASS = table.freeze({
 	BasePart = "BasePart",
 	Attachment = "Attachment",
 })
-local QUARTER = math.pi / 2 -- a quarter turn (a cylinder's roll, the flair's length to the handle, the tray flat)
+local QUARTER = math.pi / 2 -- a quarter turn (a cylinder's roll, the tray flat)
 
 local WorkGear = {}
 
@@ -210,50 +208,35 @@ local function builder(d: Deps)
 		end
 	end
 
-	local function steel(model: Model, key: string)
+	-- the steel pair's shape, in its own finish or the given one (an owned item's, WorkGearPlan.FINISH)
+	local function steel(model: Model, key: string, finish: { any }?)
 		for _, shape in WorkGearPlan.steelTongs(tongs) do
-			partFor(model, shape, tongs.Finish, key)
+			partFor(model, shape, if finish ~= nil then finish else tongs.Finish, key)
 		end
 	end
 
-	-- the flair, scaled to the steel pair's length, its -X (hinge) end at the fist and its length up the handle
-	local function flair(model: Model, key: string, id: string): boolean
-		local built = ProfileParts.flair(id, Kit, d.Catalogue, ProfileMeshes.session())
-		if built == nil then
-			d.say("flair:" .. id, "WorkGear: " .. id .. " builds no flair: the steel " .. key .. " are issued")
-			return false
-		end
-		local cf, size = built:GetBoundingBox()
-		local scale = WorkGearPlan.fit(size.X, tongs.L)
-		if scale == nil then
-			d.say(
-				"flairSize:" .. id,
-				"WorkGear: " .. id .. "'s flair has no length: the steel " .. key .. " are issued"
-			)
-			built:Destroy()
-			return false
-		end
-		built:ScaleTo(built:GetScale() * scale)
-		local minX = (cf.X - size.X / 2) * scale
-		built:PivotTo(CFrame.Angles(0, 0, QUARTER) * CFrame.new(-minX, 0, 0))
-		for _, p in built:GetChildren() do
-			p.Parent = model
-		end
-		built:Destroy()
-		return true
-	end
-
-	-- the JADE TONGS' id when the player's profile owns them now, else nil
-	local function ownedFlair(player: Player, key: string): string?
-		local id = WorkGearPlan.FLAIR[key]
-		if id == nil then
+	-- the finish the tool takes for this player (WorkGearPlan.FINISH) when their profile owns its item now, else nil
+	local function ownedFinish(player: Player, key: string): { any }?
+		local row = WorkGearPlan.FINISH[key]
+		if row == nil then
 			return nil
-		elseif (d.Catalogue.Items :: { [string]: any })[id] == nil then
-			d.say("flairId:" .. id, "WorkGear: the Catalogue has no " .. id .. ": every player gets the steel " .. key)
+		elseif (d.Catalogue.Items :: { [string]: any })[row.item] == nil then
+			d.say(
+				"finishId:" .. row.item,
+				"WorkGear: the Catalogue has no " .. row.item .. ": every player gets the steel " .. key
+			)
+			return nil
+		end
+		local finish = palette[row.finish]
+		if finish == nil then
+			d.say(
+				"finish:" .. row.finish,
+				"WorkGear: no Kit.Palette." .. row.finish .. ": every player gets the steel " .. key
+			)
 			return nil
 		end
 		local read = d.profile.read(player)
-		return if read ~= nil and read.owns(id) then id else nil
+		return if read ~= nil and read.owns(row.item) then finish else nil
 	end
 
 	local function tray(model: Model)
@@ -285,10 +268,7 @@ local function builder(d: Deps)
 		if spec.kitModel == Names.KitModel.Tray then
 			tray(model)
 		elseif spec.kitModel == Names.KitModel.Tongs then
-			local id = ownedFlair(player, key)
-			if id == nil or not flair(model, key, id) then
-				steel(model, key)
-			end
+			steel(model, key, ownedFinish(player, key))
 		else
 			fromParts(model, key, spec)
 		end
