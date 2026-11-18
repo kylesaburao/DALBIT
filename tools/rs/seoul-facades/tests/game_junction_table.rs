@@ -26,6 +26,7 @@ use seoul_facades::game::junction::keys::{ClassId, Face, Group, JunctionKey, Pha
 use seoul_facades::game::junction::lights::{SOFFIT_KIND, soffit, soffit_class};
 use seoul_facades::game::junction::table::{DATA_FILE, parse, table};
 use seoul_facades::game::layers::DetailLayer;
+use seoul_facades::game::light_face::FACES;
 use seoul_facades::lower::{PartRow, Placement};
 use seoul_facades::names::{Builder, Helper, StudyTower};
 use seoul_facades::study::PieceTag;
@@ -195,12 +196,13 @@ fn every_light_is_a_soffit_on_a_ceiling_strip() {
     }
     assert!(kit().value(&[LIGHT, SOFFIT_KIND]).is_ok(), "Kit.Light.{SOFFIT_KIND}");
     let at = Vec3::new(1.0, 2.0, 3.0);
-    let light = soffit(4, at);
-    assert_eq!((light.class, light.part, light.at), (soffit_class(), 4, at));
-    assert!(
-        light.face.is_empty() && light.colour.is_empty(),
-        "Kit's face and colour"
+    let face = FACES[0][0];
+    let light = soffit(4, at, face.to_owned());
+    assert_eq!(
+        (light.class, light.part, light.at, light.face.as_str()),
+        (soffit_class(), 4, at, face)
     );
+    assert!(light.colour.is_empty(), "Kit's colour");
     assert!(light.enabled);
 }
 
