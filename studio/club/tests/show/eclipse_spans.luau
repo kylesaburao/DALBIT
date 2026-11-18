@@ -10,8 +10,8 @@
 -- deck target no height holds moves along its line to where its window's edge meets the ring rig's underside;
 -- LaserField.Reason's warnings, counted every time), and per venue no frame of any track is a dark stretch: a layer
 -- whose shape lights no beam with no earlier shape that does (LaserFrame.Reason.Dark, counted every time; brief 55's
--- "no dark stretches", none allowed), but for a room shape's own dark by design (brief 76 item 14: the shockwave past
--- its opening, the strobe lattice between flashes; designedDark). The failures they catch: a drawn beam outside its window, which stays dark and
+-- "no dark stretches", none allowed; a room shape dark by its own rule, LaserSnapShapes.darkByDesign, is no dark stretch
+-- and LaserFrame warns nothing for it). The failures they catch: a drawn beam outside its window, which stays dark and
 -- warns "a drawn beam's target is outside its laser's aim span" in game (seen on ECLIPSE's Stacks and Walls and the
 -- stadium's Centre deck); and a layer whose lit lasers can't draw its shape at a track's opening, so the venue goes
 -- dark (seen on StadiumDreamySynthHouse's opening halo, a Centre deck laser behind its halo point). Each class's
@@ -25,7 +25,6 @@ local LaserAimWorld = require("../../client/Show/Laser/LaserAimWorld")
 local LaserEngine = require("../../client/Show/Laser/LaserEngine")
 local LaserField = require("../../client/Show/Laser/LaserField")
 local LaserFrame = require("../../client/Show/Laser/LaserFrame")
-local LaserNames = require("../../client/Show/Laser/LaserNames")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local RigTypes = require("../../client/RigTypes")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
@@ -60,15 +59,14 @@ end
 -- putPair's reasons) and every dark stretch frame (LaserFrame's), the latter by track and shape, reset per venue
 local warned: { [string]: boolean } = {}
 local darks, stretches = 0, 0
--- the shapes LaserFrame warned dark in the frame being evaluated, judged after it (designedDark)
-local darkShapes: { string } = {}
 local stretchIds: { [string]: boolean } = {}
 local trackKey = ""
 local function warn(reason: string, detail: string?)
 	if reason == LaserField.Reason.Dark or reason == LaserField.Reason.PairDark then
 		darks += 1
 	elseif reason == LaserFrame.Reason.Dark then
-		table.insert(darkShapes, detail or "")
+		stretches += 1
+		stretchIds[`{trackKey} {detail or ""}`] = true
 	end
 	local line = `{reason} {detail or ""}`
 	if not warned[line] then
@@ -78,31 +76,6 @@ local function warn(reason: string, detail: string?)
 end
 
 local names = Kit.LaserRigNames
-local SNAP = Kit.LaserEngine.Shapes.Room.Snap
-
--- whether a room shape is dark by its own design at the frame (brief 76 item 14 and Kit.LaserEngine.Shapes.Room.Snap):
--- the shockwave past its OpenBeats into the bar (dark for the rest of the bar), the strobe lattice between its flashes
--- (on for Lattice.OnBeats at the start of every Lattice.EveryBeats). Only these are exempt from the dark-stretch count
-local function designedDark(shape: string, frame: LaserField.Frame): boolean
-	if shape == LaserNames.Shape.Shockwave then
-		return frame.beat > SNAP.Shockwave.OpenBeats
-	elseif shape == LaserNames.Shape.StrobeLattice then
-		local into = math.floor(frame.bar) * frame.barBeats + frame.beat
-		return into % SNAP.Lattice.EveryBeats >= SNAP.Lattice.OnBeats
-	end
-	return false
-end
-
--- counts the frame's dark-stretch warnings but those its shapes' design makes (designedDark)
-local function judgeDark(frame: LaserField.Frame)
-	for _, shape in darkShapes do
-		if not designedDark(shape, frame) then
-			stretches += 1
-			stretchIds[`{trackKey} {shape}`] = true
-		end
-	end
-	table.clear(darkShapes)
-end
 local ctx: LaserEngine.Context = { beat = 0, songTime = 0, reduceMotion = false, force = nil }
 local step = Kit.LaserEngine.Score.ChaseStep.Fast * Kit.LaserEngine.Sections.BarBeats
 
@@ -193,7 +166,6 @@ local function run(label: string, input: LaserEngine.RigInput, venue: KitVenue &
 		while beat < engine.endBeat do
 			ctx.beat = beat
 			LaserEngine.evaluate(engine, ctx, nil)
-			judgeDark(engine.frame)
 			measure(rig, engine, tallies)
 			beat += step
 		end
