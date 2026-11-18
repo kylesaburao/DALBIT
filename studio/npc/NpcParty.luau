@@ -13,6 +13,8 @@
 --   NpcParty.lay(party, npc, dir, M, sensed) -- the leader lays the slots out for the width it sensed (NpcParty.Sensed)
 --   NpcParty.follow(npc, party, goal, reach, keep, M, since) -- a member's walk in its slot: its End and the last time
 --                                        -- it moved ProgressMin (since when it never did)
+--   NpcParty.apart(party, bodies)        -- the bodies that are not the party's members (NpcSense.Body list, order kept): what
+--                                        -- the leader gives way to, since its own party walks with it and is never given way to
 --   NpcParty.mayRejoin(npc, party, goal) -- whether a released member may rejoin (pure arithmetic, no rays)
 --
 -- The leader walks in its keep-right lane at the party's pace (the slowest member's own walking speed when the handle was
@@ -330,6 +332,20 @@ function NpcParty.follow(
 		NpcBody.animate(npc)
 		task.wait(cfg.Tick)
 	end
+end
+
+function NpcParty.apart(party: Party, bodies: { NpcSense.Body }): { NpcSense.Body }
+	local mine: { [Model]: boolean } = {}
+	for _, member in party.members do
+		mine[member.model] = true
+	end
+	local out = {}
+	for _, b in bodies do
+		if not mine[b.model] then
+			table.insert(out, b)
+		end
+	end
+	return out
 end
 
 function NpcParty.mayRejoin(npc: Npc, party: Party, goal: Vector3): boolean

@@ -13,7 +13,9 @@
 --
 --   LifeBodies.makeBody(look, name, group, build) -- a body for look (a plain one named name when nil; built by build,
 --                                      -- HouseLooks.build when nil), tagged Kit.Npc.Tag and counted in NpcWalk.stats
---                                      -- under group (LifeNames.Group); nil when it could not be built (warned). Its
+--                                      -- under group (LifeNames.Group); a look whose build fails is built again
+--                                      -- (Kit.Npc.BuildRetry), then plain (BuildRetry); nil when even that could not
+--                                      -- be built (warned). Its
 --                                      -- walk follows its tipsy level from birth (tipsyWalk, below)
 --   LifeBodies.overlay(npc, name, weight) -- plays name over the base (nil: none) at weight (0..1, whole where nil); a
 --                                      -- looping one already playing goes on, a once-off one (Kit.Npc.Once) plays again;
@@ -36,12 +38,13 @@
 --                                      -- dropped when the model is destroyed);
 --                                      -- a walk that does not load warns, at most every Kit.Food.Tipsy.WarnGap seconds
 --                                      -- per body, and the usual walk stays
--- Kit values: Kit.Npc (Tag, Anim, Once, Fade); Kit.Food.Tipsy (LevelAttribute, Effects, Walk, WarnGap).
+-- Kit values: Kit.Npc (Tag, Anim, Once, Fade, BuildRetry); Kit.Food.Tipsy (LevelAttribute, Effects, Walk, WarnGap).
 -- Mirror of studio/npc/LifeBodies.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 
 local D = require("./LifeDeps")
 local S = require("./LifeState")
+local BuildRetry = require("./BuildRetry")
 local DinerPoses = require("./DinerPoses")
 local NpcAnimNames = require("./NpcAnimNames")
 local NpcAnimRecord = require("./NpcAnimRecord")
@@ -134,18 +137,24 @@ local function watch(npc: Npc)
 end
 
 -- a body for look (a plain one named name when nil; built by build, HouseLooks.build when nil), counted in
--- NpcWalk.stats under group ("house" or "staff")
+-- NpcWalk.stats under group ("house" or "staff"). A build that fails is tried again, then a plain body takes the
+-- look's place (BuildRetry)
 local function makeBody(look: any, name: string?, group: string, build: any): Npc?
-	local npc, err
-	if look ~= nil then
-		npc, err = NpcBody.spawn(look, if build ~= nil then build else HouseLooks.build, S.cfg)
-	else
-		npc, err = NpcBody.spawn({ name = name }, function(l)
-			return NpcLooks.plain(l.name)
-		end, S.cfg)
-	end
+	local retry = C.BuildRetry
+	local npc = BuildRetry.run({
+		name = tostring(name),
+		look = look ~= nil,
+		tries = retry.Tries,
+		gap = retry.Gap,
+	}, function(plain: boolean)
+		if plain then
+			return NpcBody.spawn({ name = name }, function(l)
+				return NpcLooks.plain(l.name)
+			end, S.cfg)
+		end
+		return NpcBody.spawn(look, if build ~= nil then build else HouseLooks.build, S.cfg)
+	end, task.wait, warn)
 	if npc == nil then
-		warn("Life: skipping " .. tostring(name) .. ": " .. tostring(err))
 		return nil
 	end
 	CollectionService:AddTag(npc.model, C.Tag)
