@@ -25,6 +25,8 @@
 --                  -- clearance plane from Wipe.Across one side of its centre to the other over each bar and back
 --                  -- over the next; the live lasers' beams lie evenly along it in the order their lenses stand along
 --                  -- the axis (main and drops)
+-- A beam whose target no height holds (LaserField.fits: the clearance and the laser's window leave none) stays dark by
+-- the shape's own rule, with no warning, in the shockwave, pinwheel and wipe.
 -- A laser's place in a shape is its place among the live lasers, so a thinned layer draws the same shape with fewer
 -- beams. No shape mirrors (a wipe moving across the axis has no mirror image in itself; the rest are drawn by their
 -- own rule for every laser) and no shape reads frame.sync.
@@ -193,7 +195,12 @@ local function drawField(field: Field, layout: Layout, frame: Frame, members: { 
 		for k, b in layout.beams[i] do
 			if k >= first and k < first + n then
 				local x, y, z, lit, hit = field(layout, frame, i)
-				LaserField.put(layout, i, k, x, y, z, lit, hit, false)
+				-- a target no height holds leaves the beam dark by the shape's own rule, with no warning
+				if LaserField.fits(layout, i, x, y, z, false) then
+					LaserField.put(layout, i, k, x, y, z, lit, hit, false)
+				else
+					b.lit, b.hit = false, false
+				end
 			else
 				b.lit, b.hit = false, false
 			end

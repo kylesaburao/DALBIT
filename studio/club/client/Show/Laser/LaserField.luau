@@ -87,6 +87,10 @@
 --     window), warned with Reason.PairDark when none does; both unlit when either target is behind its emitter; put
 --     alone when the partner isn't a member
 --   LaserField.Reason                                 the warnings' reasons: Dark (put), PairDark (putPair)
+--   LaserField.fits(layout, i, x, y, z, roof) -> boolean   whether put would light emitter i's beam to the point: some
+--                                                    height holds the clearance and its window there (false: put warns
+--                                                    and leaves it dark); a shape that would rather leave such a beam
+--                                                    dark by its own rule asks first
 --   LaserField.dark(layout, i, k)                     emitter i's beam k dark, and its partner's mirrored beam when the
 --                                                    partner is a member (a mirrored shape's beams outside a fan)
 --   LaserField.mirrorPoint(layout, x, y, z) -> (x, y, z)    the mirror image of a point by the rig's rule
@@ -206,6 +210,7 @@ LaserField.fanAim = LaserFieldPut.fanAim
 LaserField.reaches = LaserFieldPut.reaches
 LaserField.wrap = LaserFieldPut.wrap
 LaserField.held = LaserFieldPut.held
+LaserField.fits = LaserFieldPut.fits
 LaserField.put = LaserFieldPut.put
 LaserField.mirrorPoint = LaserFieldPut.mirrorPoint
 LaserField.mirrorBeam = LaserFieldPut.mirrorBeam

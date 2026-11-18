@@ -23,7 +23,7 @@
 -- (Reason.Dark; brief 55 item 15 and its
 -- "no dark stretches"; hitAt's onset scan draws the same and warns nothing). A shape dark at the frame by its own rule
 -- (LaserSnapShapes.darkByDesign, brief 76 item 14: the shockwave past its opening, the strobe lattice between flashes)
--- stays dark there, with no fallback and no warning. Out.hero,
+-- stays dark there, with no fallback and no warning, and a drop's accent stays dark with its hero there (in sync). Out.hero,
 -- Out.accent and Out.epoch stay the stretch's own. Each frame draws its stretch's own sync mode (Step.sync into
 -- Frame.sync; nil, together, between tracks, under REDUCE MOTION and under a force).
 -- Firing (brief 76 items 1, 2, 5, 24 and 25): every frame carries the engine's flash floors (Engine.flashOn and
@@ -32,8 +32,9 @@
 -- drawing and its fallbacks, and only where the flash gate accepts the burst's onset (LaserPlanOnsets: every burst
 -- start is a flash on each laser it lights); a refused burst stays dark. A layer whose shape fires its own beams (the
 -- Chase family, the strobe lattice and the shockwave: UNCHOPPED) isn't chopped. A burst that starts and ends between
--- two frames shows on the later one, unless the earlier frame showed a burst too, so an off frame always follows
--- (Engine.lastBeat and lastOn, cleared by a seek back); a slow client still shows each fired pulse. A chopped shape
+-- two frames shows on the later one. A frame in a different burst than the earlier frame showed is off, so an off
+-- frame lies between any two bursts shown, however slow the client (Engine.lastBeat and lastBurst, cleared by a seek
+-- back); a slow client still shows each fired pulse. A chopped shape
 -- whose lit place moves on the chase step (ripple) shows a burst only in the pieces its step boundaries leave that last
 -- at least the stretch's hold (LaserFire.pieceHolds). REDUCE MOTION, a
 -- force, between tracks and a steady frame
@@ -68,7 +69,7 @@
 --   LaserFrame.Reason                                  the warnings' reasons: Fallback (a layer's shape lit nothing and
 --                                                      a fallback is drawn), Dark (nor did any fallback: it stays dark)
 -- Pure: no Roblox API, no Kit, and no random source anywhere it requires (the engine's suite scans that). Allocation:
--- none but hitAt's and litAt's emitters. State: the engine's buffers, rewritten every frame, and Engine.lastBeat and lastOn. ModuleScript at
+-- none but hitAt's and litAt's emitters. State: the engine's buffers, rewritten every frame, and Engine.lastBeat and lastBurst. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserFrame. Mirror of studio/club/client/Show/Laser/LaserFrame.luau. Test:
 -- studio/club/tests/show/laser_engine.luau.
 local BeatMap = require("../BeatMap")
@@ -292,25 +293,39 @@ local function flareAt(engine: Engine, step: Step?, beat: number, gate: RoomType
 	return 1 - into / beats
 end
 
--- whether the stretch's bursts light the frame just drawn (the header): inside the burst holding it, or (latch) a burst
--- that started after the last frame; and the gate accepts the burst's onset
-local function burstOn(engine: Engine, step: Step?, beat: number, gate: RoomTypes.FlashGate?, last: number?): boolean
+-- whether the stretch's bursts light the frame just drawn (the header), and the burst's start beat when one does: inside
+-- the burst holding it, or (latch) a burst that started after the last frame; the gate accepts the burst's onset; and
+-- it is the burst the previous frame showed (shown), when that one showed a burst, else the frame is off
+local function burstOn(
+	engine: Engine,
+	step: Step?,
+	beat: number,
+	gate: RoomTypes.FlashGate?,
+	last: number?,
+	shown: number?
+): (boolean, number?)
 	local fire = if step ~= nil then step.fire else nil
 	if fire == nil then
-		return true
+		return true, nil
 	end
 	local f = engine.frame
 	local downbeat = downbeatOf(engine, beat)
 	if downbeat == nil then
-		return true
+		return true, nil
 	end
 	local start, on = LaserFire.burst(engine.rig.tuning.Fire, fire, f)
 	local at = downbeat + start
 	local inside = f.beat - start < on
 	if not inside and not (last ~= nil and at > last) then
-		return false
+		return false, nil
 	end
-	return acceptedAt(engine, gate, at)
+	if shown ~= nil and shown ~= at then
+		return false, nil
+	end
+	if not acceptedAt(engine, gate, at) then
+		return false, nil
+	end
+	return true, at
 end
 
 -- the stretch's whole-rig hit layer at the beat, all together (no sync leaves a laser dark, as kaleidoscope's, or out
@@ -371,7 +386,14 @@ local function drawStep(engine: Engine, step: Step, beat: number, loud: boolean,
 		return hit
 	end
 	local heroLit = drawIn(engine, hero, if inSweep then NONE else step.heroFallbacks, step, beat, loud, false)
-	drawIn(engine, step.accent, step.accentFallbacks, step, beat, loud, heroLit)
+	-- a hero dark by its own rule (the lattice between flashes) leaves the accent dark in sync: no fallback, no facing
+	-- beam, no warning (brief 76 item 4: "in sync with it, so they read as one picture")
+	local heroDark = hero ~= nil
+		and not heroLit
+		and LaserSnapShapes.darkByDesign(hero.shape, engine.rig.layout.tuning.Room.Snap, engine.frame)
+	if not heroDark then
+		drawIn(engine, step.accent, step.accentFallbacks, step, beat, loud, heroLit)
+	end
 	return hit
 end
 
@@ -525,7 +547,7 @@ function LaserFrame.evaluate(engine: Engine, ctx: LaserDraw.Context, gate: RoomT
 	local last = engine.lastBeat
 	if last ~= nil and beat < last then
 		last = nil
-		engine.lastOn = nil
+		engine.lastBurst = nil
 	end
 	engine.lastBeat = beat
 	local step = stepAt(engine, beat)
@@ -533,11 +555,12 @@ function LaserFrame.evaluate(engine: Engine, ctx: LaserDraw.Context, gate: RoomT
 	local plain = not ctx.reduceMotion and ctx.force == nil and not steady
 	local shared, fired = drawAll(engine, ctx, step, plain and hitOn(engine, step, beat, gate))
 	local flashOk = plain and step ~= nil and step.whiteHits and gated(engine, gate, beat)
-	-- a burst that began since the last frame latches only after an off frame (the header)
-	local latch = if engine.lastOn == true then nil else last
-	local bursting = steady or burstOn(engine, fired, beat, gate, latch)
+	local bursting, shown = true, nil
+	if not steady then
+		bursting, shown = burstOn(engine, fired, beat, gate, last, engine.lastBurst)
+	end
 	local holds = pieceHolds(engine, fired)
-	engine.lastOn = bursting
+	engine.lastBurst = shown
 	local flare = if plain then flareAt(engine, step, beat, gate) else 0
 	local layout = engine.rig.layout
 	for _, i in layout.order do
@@ -561,7 +584,7 @@ local function scan(engine: Engine, beat: number, emitters: { string }?, free: {
 	ctx.beat = beat
 	local step = stepAt(engine, beat)
 	local shared, fired = drawAll(engine, ctx, step, hitOn(engine, step, beat, nil))
-	local bursting = burstOn(engine, fired, beat, nil, nil)
+	local bursting = burstOn(engine, fired, beat, nil, nil, nil)
 	local holds = pieceHolds(engine, fired)
 	local layout = engine.rig.layout
 	local any = false

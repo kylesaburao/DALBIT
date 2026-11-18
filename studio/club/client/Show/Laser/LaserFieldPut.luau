@@ -1,5 +1,5 @@
 --!strict
--- LaserFieldPut: every beam a shape writes, its contract LaserField's header (put, putPair, dark, Reason, and the
+-- LaserFieldPut: every beam a shape writes, its contract LaserField's header (put, putPair, fits, dark, Reason, and the
 -- window and mirror geometry they hold a target by: wrap, held, ahead, fanAim, reaches, mirrorPoint, mirrorBeam). put
 -- and putPair hold a target to LaserHeadroom's rule and its laser's window and light it only in front of its laser.
 -- LaserField re-exports each one, so callers name them LaserField.x.
@@ -179,6 +179,11 @@ local function target(
 		hx, hy, low, high, ok = toRig(layout, i, hx, hy)
 	end
 	return hx, hy, z, low, high, ok
+end
+
+function LaserFieldPut.fits(layout: Layout, i: number, x: number, y: number, z: number, roof: boolean): boolean
+	local _, _, _, _, _, ok = target(layout, i, x, y, z, roof, 1, true)
+	return ok
 end
 
 function LaserFieldPut.put(
