@@ -1,8 +1,9 @@
 """Black sesame pudding ("black sesame moon") on the house plate: a turned-out pudding, glossy charcoal flecked with
 ground sesame, a pale cream crescent laid on top, black and white seeds, in a pool of dark sesame sauce. Each stage is
-one sculpt of the whole dish: a spoon takes the pudding from the front a portion at a time, leaving scalloped spoon
-faces (matte, the fine grain showing), drag marks in the sauce and a few seeds on the plate. p0 is the sauce smears
-and seeds left on the plate."""
+one sculpt of the whole dish: a spoon takes the pudding from the front a portion at a time, leaving one smooth, gently
+hollowed spoon face (matte, the fine grain showing) that leans back toward the top; once less than half is left the
+spoon has taken its top down too. The sauce pool is dragged out into one smear toward the side the spoon works from,
+with a few seeds on the plate. p0 is the smeared sauce and seeds left on the plate."""
 import math
 
 from lib import geometry
@@ -13,17 +14,27 @@ from table import _plated_food as pf
 
 NAME = "SesamePudding"
 REACH = 0.46  # the pudding's foot radius over the well's flat radius
-TOP_SHARE = 0.86  # its top radius over its foot's
+TOP_SHARE = 0.84  # its top radius over its foot's
 HIGH = 0.82  # its height over the full stage's food height above the well
-EDGE = 0.18  # the rounded top edge, a share of the height
-SPOON = (0.8, 1.35, 0.7)  # a spoon scoop's half sizes over (a portion's width, the radius / SPOON_ACROSS, the height)
-SPOON_ROWS = ((0.85, 1.0), (0.25, 0.6))  # each row of scoops: its middle's height and its depth, shares of the height
-SPOON_ACROSS = 3  # scoops side by side per portion
+EDGE = 0.3  # the soft shoulder, a share of the height
+BELLY = 0.06  # the sides bow out by this share of the foot radius (a turned-out pudding slumps a little)
+SIDE_ROWS = 14  # profile points up the side: the spoon face is drawn from the side's vertices, so they set its detail
+TOP_ROWS = 10  # rings across the top, likewise for a top the spoon takes down
+SEGMENTS = 96
+FACE_LEAN = 0.35  # the spoon face leans back toward the top: the top edge sits this share of the height further in
+FACE_HOLLOW = 0.45  # the face's hollow (the spoon's bowl) at its middle, a share of a portion's width
+FACE_RIDGE = 0.004  # studs: the faint ridges between spoon passes across the face
+FACE_RIDGES = 3  # passes across the face
+FACE_RAG = 0.0015  # studs of grain in the face
+LOW_SHARE = 0.5  # with less than this share left the spoon has taken the top down to the stage's parts height
 POOL = 1.5  # the sauce pool's radius over the pudding's foot
+SMEAR = 0.8  # the spoon's smear: how far it is drawn past the pool at the finish, over the pudding's foot radius
+# (kept inside the well); it is about a third as wide as long
 SAUCE_T = 0.003
 SEEDS = 26
 SEED = 0.007
-PUDDING_ROUGH = 0.22
+SPILT = 3  # seeds dropped on the plate, at most
+PUDDING_ROUGH = 0.32  # satin: the skin's highlights stay small, so the base does not mirror the plate
 INSIDE_ROUGH = 0.55  # a spooned face is matte, the turned-out skin glossy
 INSIDE_LIFT = 0.4  # a spooned face's value lift: the grain catches light the skin doesn't
 MORSEL_HIGH = 0.75  # a spoonful's height over its radius
@@ -61,38 +72,69 @@ def _dims(ctx, well):
     return r, r * TOP_SHARE, h
 
 
-def _pudding(name, ctx, well, mats, scoops):
-    """The pudding less `scoops` spoonfuls taken from +x; None when every portion is gone."""
-    n = pf.portions_left(ctx, ctx.stages[0])
-    if scoops >= n:
-        return None
+def _profile(ctx, well):
+    """The turned-out pudding's section [(r, z)] from the bottom centre round the side and over the top: a slumped bell,
+    sides bowing out a little, a soft shoulder, a flat top in TOP_ROWS rings."""
     r0, r1, h = _dims(ctx, well)
     z0 = well["top"]
     e = h * EDGE
-    prof = [(0.0, z0), (r0, z0), (r0 + (r1 - r0) * 0.5, z0 + h * 0.5), (r1, z0 + h - e)]
-    prof += [(r1 - e + e * math.cos(a), z0 + h - e + e * math.sin(a)) for a in (0.4, 0.8, 1.2)]
-    prof += [(r1 - e, z0 + h), (0.0, z0 + h)]
-    obj = kit.lathe(name, prof, 48)
-    obj.data.materials.append(mats["body"])
-    width = 2 * r0 / n
-    rnd = kit.rng(ctx, "scoops")
-    for i in range(scoops):
-        for row, (lift, deep) in enumerate(SPOON_ROWS):
-            for j in range(SPOON_ACROSS):
-                sx, sy, sz = width * SPOON[0], r0 * SPOON[1] / SPOON_ACROSS, h * SPOON[2] * deep
-                cx = r0 - width * (i + 0.4) + rnd.uniform(-0.12, 0.12) * width
-                cy = (j - (SPOON_ACROSS - 1) / 2) * 2 * r0 / SPOON_ACROSS + rnd.uniform(-0.06, 0.06) * r0
-                cut = pf.ellipsoid((cx, cy, z0 + h * lift), (sx, sy, sz),
-                                   (rnd.uniform(-0.2, 0.2), rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3)))
-                pf.subtract(obj, cut)
+    prof = [(0.0, z0), (r0 * 0.5, z0)]
+    for k in range(SIDE_ROWS + 1):
+        t = k / SIDE_ROWS
+        rr = r0 + (r1 - r0) * t * t + r0 * BELLY * math.sin(math.pi * t)
+        prof.append((rr, z0 + (h - e) * t))
+    for k in range(1, 6):
+        a = math.pi / 2 * k / 5
+        prof.append((r1 - e + e * math.cos(a), z0 + h - e + e * math.sin(a)))
+    top_r = r1 - e
+    prof += [(top_r * (1 - k / TOP_ROWS), z0 + h) for k in range(1, TOP_ROWS)] + [(0.0, z0 + h)]
+    return prof
 
-    def inner(co):
-        rr = math.hypot(co.x, co.y)
-        t = min(1.0, max(0.0, (co.z - z0) / h))
-        skin = r0 + (r1 - r0) * min(1.0, t / (1 - EDGE)) - 0.004
-        return 1.0 if (rr < skin and co.z < z0 + h - 0.004 and co.z > z0 + 0.002) else 0.0
-    pf.mask(obj, inner)
-    return obj
+
+def _face_x(ctx, well, scoops, y, z):
+    """Where the spoon face stands (x) at (y, z): leaning back toward the top, hollowed like a spoon's bowl, a faint
+    ridge between passes."""
+    r0, _, h = _dims(ctx, well)
+    n = pf.portions_left(ctx, ctx.stages[0])
+    width = 2 * r0 / n
+    zr = min(1.0, max(0.0, (z - well["top"]) / h))
+    across = min(1.0, abs(y) / r0)
+    keep = r0 - width * scoops
+    lean = h * FACE_LEAN * (zr - 0.5)
+    hollow = width * FACE_HOLLOW * (1 - across * across) * 4 * zr * (1 - zr)
+    ridge = FACE_RIDGE * math.cos(math.pi * FACE_RIDGES * y / r0)
+    return keep - lean - hollow + ridge + FACE_RAG * pf.n3(y * 120, z * 120, scoops)
+
+
+def _pudding(name, ctx, well, mats, scoops, stage):
+    """The pudding less `scoops` spoonfuls taken from +x; None when every portion is gone. The spoon face and a
+    taken-down top are drawn by moving the side's and top's vertices onto them (no boolean cuts, so no slivers or
+    spikes); those vertices take MASK 1, the matte spooned grain."""
+    n = pf.portions_left(ctx, ctx.stages[0])
+    if scoops >= n:
+        return None
+    _, _, h = _dims(ctx, well)
+    z0 = well["top"]
+    low = pf.share(ctx, stage) < LOW_SHARE
+    top = z0 + min(h, pf.stage_top(ctx, stage) - z0) if low else z0 + h
+    obj = kit.lathe(name, _profile(ctx, well), SEGMENTS)
+    obj.data.materials.append(mats["body"])
+    spooned = []
+    for v in obj.data.vertices:
+        moved = False
+        if scoops:
+            fx = _face_x(ctx, well, scoops, v.co.y, v.co.z)
+            if v.co.x > fx:
+                v.co.x = fx
+                moved = True
+        if v.co.z > top:
+            v.co.z = top + FACE_RAG * pf.n3(v.co.x * 120, v.co.y * 120, 0.5)
+            moved = True
+        spooned.append(1.0 if moved else 0.0)
+    att = obj.data.attributes.new(pf.MASK, "FLOAT", "POINT")
+    for d, m in zip(att.data, spooned):
+        d.value = m
+    return obj, top
 
 
 def _keep_x(ctx, well, scoops):
@@ -102,20 +144,22 @@ def _keep_x(ctx, well, scoops):
     return r0 - 2 * r0 / n * scoops
 
 
-def _toppings(ctx, stage, well, mats, scoops):
+def _toppings(ctx, stage, well, mats, scoops, top):
+    """The cream crescent and seeds on the top, those the spoon has not taken; none once the top is taken down."""
     r0, r1, h = _dims(ctx, well)
-    top = well["top"] + h
-    keep = _keep_x(ctx, well, scoops) - 0.01
+    if top < well["top"] + h:
+        return []
+    keep = _keep_x(ctx, well, scoops) - 0.01 - h * FACE_LEAN / 2
     parts = []
-    cx = -r1 * 0.35
+    cx = -r1 * 0.28  # the crescent lies inside the flat top, clear of the shoulder
     if cx + r1 * 0.2 < keep:
-        moon = geometry.crescent("Moon%s" % stage, r1 * 0.42, r1 * 0.36, r1 * 0.16, 0.01, segments=40, bevel_width=0.003)
+        moon = geometry.crescent("Moon%s" % stage, r1 * 0.4, r1 * 0.34, r1 * 0.15, 0.01, segments=40, bevel_width=0.003)
         geometry.apply_modifiers(moon)
         pf.place(moon, cx, 0.0, top + 0.003, turn=2.4)
         moon.data.materials.append(mats["cream"])
         parts.append(moon)
     rnd = kit.rng(ctx, "seeds")
-    on = [p for p in kit.scatter(len(ctx.id), SEEDS, r1 * 0.75, SEED * 1.5)]
+    on = [p for p in kit.scatter(len(ctx.id), SEEDS, (r1 - h * EDGE) * 0.9, SEED * 1.5)]
     black = [p for k, p in enumerate(on) if k % 3 and p[0] < keep]
     white = [p for k, p in enumerate(on) if not k % 3 and p[0] < keep]
     for pts, mat, key in ((black, mats["black"], "B"), (white, mats["white"], "W")):
@@ -128,30 +172,30 @@ def _toppings(ctx, stage, well, mats, scoops):
 
 
 def _sauce(ctx, stage, well, mats, scoops):
-    """The sauce pool, dragged by the spoon toward +x as portions go; spilt seeds on the plate."""
+    """The sauce pool round the pudding, drawn out by the spoon into one smear toward +x as portions go; a few seeds
+    dropped on the plate along it."""
     r0 = _dims(ctx, well)[0]
     rnd = kit.rng(ctx, "sauce", stage)
     left = pf.share(ctx, stage)
     parts = []
-    pool = pf.blob("Pool%s" % stage, (r0 * 0.2 * (1 - left), 0.0), r0 * POOL * (0.7 + 0.3 * left),
-                   SAUCE_T * (0.6 + 0.4 * left), seed=0.4, z0=well["top"] - SAUCE_T * 0.3, wobble=0.2 + 0.25 * (1 - left))
-    pf.mask(pool, lambda co: 0.0)
+    pool = pf.blob("Pool%s" % stage, (r0 * 0.2 * (1 - left), 0.0), r0 * POOL * (0.75 + 0.25 * left),
+                   SAUCE_T * (0.6 + 0.4 * left), seed=0.4, z0=well["top"] - SAUCE_T * 0.3, wobble=0.12)
     pool.data.materials.append(mats["sauce"])
     parts.append(pool)
-    for k in range(scoops // 2 + (1 if scoops else 0)):
-        a = rnd.uniform(-0.6, 0.6)
-        x0 = r0 * (0.6 + 0.2 * k / max(1, scoops))
-        drag = pf.blob("Drag%s%d" % (stage, k), (x0 + r0 * 0.5 * math.cos(a), r0 * 0.5 * math.sin(a)), r0 * 0.45,
-                       SAUCE_T * 0.8, seed=k + 0.9, z0=well["top"] - SAUCE_T * 0.1, wobble=0.12, squash=(1.0, 0.32),
-                       turn=a)
-        pf.mask(drag, lambda co: 0.4)
-        drag.data.materials.append(mats["sauce"])
-        parts.append(drag)
     if scoops:
-        pts = [(rnd.uniform(0.3, 1.5) * r0, rnd.uniform(-0.8, 0.8) * r0) for _ in range(2 + scoops)]
+        # the smear starts inside the pool and runs out past its edge: one pool drawn out, not a separate shape
+        reach = r0 * SMEAR * (1 - left)
+        cx = r0 * POOL * 0.7 + reach * 0.3
+        smear = pf.blob("Smear%s" % stage, (cx, r0 * 0.15), reach * 0.5 + r0 * 0.25, SAUCE_T * 0.7, seed=1.7,
+                        z0=well["top"] - SAUCE_T * 0.25, wobble=0.15, squash=(1.0, 0.36), turn=0.12)
+        smear.data.materials.append(mats["sauce"])
+        parts.append(smear)
+        k = min(SPILT, scoops)
+        pts = [(cx + rnd.uniform(-0.4, 0.6) * reach, r0 * 0.15 + rnd.uniform(-0.15, 0.15) * reach) for _ in range(k)]
         c = pf.crumbs("Spilt%s" % stage, pts, SEED, seed=scoops, z0=well["top"], flat=0.45, jag=0.15)
         c.data.materials.append(mats["black"])
         parts.append(c)
+    pf.mask(pool, lambda co: 0.0)
     return parts
 
 
@@ -162,9 +206,11 @@ def build(ctx):
     n = pf.portions_left(ctx, ctx.stages[0])
     for s in ctx.stages:
         scoops = n - pf.portions_left(ctx, s)
-        parts = [_pudding("Pudding%s" % s, ctx, well, mats, scoops)]
-        if parts[0] is not None:
-            parts += _toppings(ctx, s, well, mats, scoops)
+        parts = []
+        made = _pudding("Pudding%s" % s, ctx, well, mats, scoops, s)
+        if made is not None:
+            pudding, top = made
+            parts = [pudding] + _toppings(ctx, s, well, mats, scoops, top)
         parts += _sauce(ctx, s, well, mats, scoops)
         dish = pf.finish(parts, ctx.mesh_name("Dish", s))
         out.append(ctx.tag(dish, ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL],

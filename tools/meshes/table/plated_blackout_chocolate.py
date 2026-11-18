@@ -21,7 +21,8 @@ CAKE_H = 0.3  # the cake's height over the dome's radius
 ICE_R = 0.45  # the ice cream's radius over the dome's
 POOL_R = 1.45  # the caramel pool's radius over the dome's
 POOL_T = 0.0035
-POOL_SHADE = 0.8  # the pool's caramel a little darker than the glaze: it lies deeper
+POOL_CARAMEL = 0.15  # the pool is melted dark chocolate: the cake's colour this far toward the caramel stirred in
+POOL_MOTTLE = 0.04  # its tone's swing: a sauce is nearly even
 SHELL_ROUGH = 0.2
 # per portions eaten (0 = served .. 6 = finished): (the hole's rim from the crown, a share of a quarter turn; the share
 # of the shell's round left), the cake's share left, the ice cream's size left, shards in the caramel
@@ -35,6 +36,10 @@ STAGES = (
     (None, 0.0, 0.0, 1),
 )
 SHARD = 0.05  # studs across a shard
+SHARD_AT = (0.55, 1.05)  # a fallen shard's distance from the middle, over the dome's radius: in the pool where the
+# shell has broken away
+SHARD_RING = (1.05, 1.18)  # likewise while the shell's round is whole: in the pool's ring round its foot
+SHARD_SIDE = 1.1  # radians either side of +x (the broken side, away from the cake left) a shard falls within
 DETAILS = (("whole dish", [0, 0.12, 0], 0.8, 35, 30), ("from above", [0, 0.12, 0], 0.8, 0, 85),
            ("melted rim", [0, 0.17, 0], 0.32, 25, 45))
 
@@ -49,8 +54,8 @@ def _mats(ctx):
     ice = pf.food_material("VanillaIce", pf.ACCENT["IceCream"], 0.45, sss=0.3)
     pf.surface(ice, 80.0, 0.05, bump=0.5, depth=0.002)
     pf.cup.speckle(ice, 1.0, 260.0, 0.04, value=-0.6)  # vanilla seeds
-    caramel = pf.food_material("CaramelPool", pf.scale_rgb(pf.ACCENT["Caramel"], POOL_SHADE), 0.08)
-    pf.surface(caramel, 20.0, 0.12, sat=-0.1)
+    caramel = pf.food_material("ChocolatePool", pf.mix(pf.ACCENT["Cake"], pf.ACCENT["Caramel"], POOL_CARAMEL), 0.1)
+    pf.surface(caramel, 12.0, POOL_MOTTLE, sat=-0.05)
     pf.blend(caramel, pf.ACCENT["IceCream"], pf.cup.remap(caramel, pf.mask_socket(caramel), 0.0, 1.0, 0.0, 0.8))
     pf.blend(caramel, pf.look(ctx, "Juice"), pf.cup.remap(caramel, pf.mask_socket(caramel), 1.0, 2.0, 0.0, 1.0))
     return {"choc": choc, "cake": cake, "ice": ice, "caramel": caramel}
@@ -103,13 +108,13 @@ def _shell(name, R, wall, rim, keep, z0, seed):
     return obj
 
 
-def _shards(ctx, stage, count, R, well, mats):
+def _shards(ctx, stage, count, R, well, mats, whole):
     rnd = kit.rng(ctx, "shards", stage)
     out = []
     for k in range(count):
         s = _shell("Shard%s%d" % (stage, k), SHARD * 2.2, WALL, 0.55, rnd.uniform(0.05, 0.09), 0.0, k + 0.5)
-        a = rnd.uniform(0, pf.TAU)
-        at = R * rnd.uniform(1.0, 1.3)
+        a = rnd.uniform(-SHARD_SIDE, SHARD_SIDE)
+        at = R * rnd.uniform(*(SHARD_RING if whole else SHARD_AT))
         pf.place(s, z=-SHARD * 1.4)
         pf.place(s, at * math.cos(a), at * math.sin(a), well["top"] + 0.006, turn=rnd.uniform(0, pf.TAU),
                  tilt=(rnd.uniform(1.0, 1.5), rnd.uniform(-0.3, 0.3)))
@@ -166,7 +171,7 @@ def _dish(ctx, stage, well, mats):
         c = pf.crumbs("Crumbs", pts, 0.014, seed=1.0, z0=z0)
         c.data.materials.append(mats["cake"])
         parts.append(c)
-    parts += _shards(ctx, stage, shards, R, well, mats)
+    parts += _shards(ctx, stage, shards, R, well, mats, shell is not None and shell[1] >= 1.0)
     return pf.finish(parts, ctx.mesh_name("Dish", stage))
 
 

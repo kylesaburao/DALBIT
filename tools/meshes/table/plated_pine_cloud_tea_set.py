@@ -15,7 +15,7 @@ from table import _plated_food as pf
 
 NAME = "PineTeaSet"
 # per portions eaten (0 = served .. 6 = finished): (cookies left, the tea's level as a share of the full pour)
-STAGES = ((5, 1.0), (4, 0.84), (3, 0.68), (3, 0.46), (2, 0.3), (1, 0.15), (0, 0.0))
+STAGES = ((5, 1.0), (4, 0.7), (3, 0.56), (3, 0.42), (2, 0.28), (1, 0.14), (0, 0.0))
 CUP_R = 0.36  # the cup's lip radius over the well's flat radius
 CUP_H = 0.82  # its height over the full stage's food height above the well
 CUP_AT = (-0.42, 0.3)  # its middle on the plate, over the well's flat radius
@@ -33,6 +33,15 @@ SPRIG_AT = (-0.75, -0.05)  # over the well's radius, by the cup's foot
 SPRIG_TURN = -1.2  # radians: it points round the well, away from the cup
 TOP_RINGS = 16  # rings across the tea's surface, so its edge darkening stays a narrow band
 MENISCUS = 0.0012  # studs the tea climbs the cup's wall
+TEA_ROUGH = 0.14
+TEA_SPEC = 0.3
+HONEY_AMBER = 0.6  # the honey trace: the parts' sauce colour this far toward caramel (a thin amber film)
+HONEY_R = 0.07  # a honey trace's radius over the well's flat radius: where a cookie lay, not a cookie's size
+HONEY_T = 0.0012  # studs
+CRUMB_ROUGH = 0.75  # the crumbs are the dry inside, not the glazed crust
+CRUMB_SPEC = 0.2
+CRUMB = 0.006  # studs across a crumb
+CRUMBS_PER = 2  # crumbs where each cookie lay
 NUDGE = 0.006  # studs a cookie may be pushed per later stage (half of it each way; the gaps between cookies are wider)
 NUDGE_TURN = 12.0  # degrees likewise
 NEEDLES = 18
@@ -44,7 +53,8 @@ def _mats(ctx):
     glaze = pf.food_material("CupGlaze", pf.finish_rgb(ctx, "Palette.Ceramic"), GLAZE_ROUGH)
     pf.surface(glaze, 20.0, 0.03)
     pf.cup.speckle(glaze, 1.0, 120.0, 0.03, value=-0.25)
-    tea = pf.food_material("PineTea", pf.ACCENT["PineTea"], 0.04)
+    # satin and low in specular, so the tea reads its own colour from above and from the side alike
+    tea = pf.food_material("PineTea", pf.ACCENT["PineTea"], TEA_ROUGH, spec=TEA_SPEC)
     pf.surface(tea, 15.0, 0.06)
     pf.by_mask(tea, value=-0.35, sat=0.25)
     cookie = pf.food_material("Yakgwa", pf.mix(pf.look(ctx, "Food"), pf.ACCENT["Syrup"], HONEYED), COOKIE_ROUGH)
@@ -53,12 +63,15 @@ def _mats(ctx):
     pf.by_mask(cookie, value=0.25, sat=-0.1)
     nut = pf.food_material("PineNut", pf.ACCENT["PineNut"], 0.45)
     pf.surface(nut, 200.0, 0.06)
-    honey = pf.food_material("Honey", pf.mix(pf.look(ctx, "Juice"), pf.ACCENT["Syrup"], 0.3), 0.06)
-    pf.surface(honey, 30.0, 0.1)
+    honey = pf.food_material("Honey", pf.mix(pf.look(ctx, "Juice"), pf.ACCENT["Caramel"], HONEY_AMBER), 0.05)
+    pf.surface(honey, 30.0, 0.06)
+    crumb = pf.food_material("YakgwaCrumb", pf.look(ctx, "FoodCore"), CRUMB_ROUGH, spec=CRUMB_SPEC)
+    pf.surface(crumb, 150.0, 0.12)
     needle = pf.food_material("PineNeedle", pf.ACCENT["PineNeedle"], 0.4)
     pf.surface(needle, 60.0, 0.12, stretch=(1.0, 1.0, 10.0))
     pf.by_mask(needle, value=0.5, sat=-0.2)
-    return {"glaze": glaze, "tea": tea, "cookie": cookie, "nut": nut, "honey": honey, "needle": needle}
+    return {"glaze": glaze, "tea": tea, "cookie": cookie, "nut": nut, "honey": honey, "needle": needle,
+            "crumb": crumb}
 
 
 def _cup(ctx, well, mats):
@@ -164,14 +177,14 @@ def _leavings(ctx, stage, well, mats, gone, spots):
     crumbs = []
     for i in gone:
         x, y = spots[i]
-        sm = pf.blob("Honey%s%d" % (stage, i), (x, y), well["r"] * 0.13, 0.0022, seed=i + 0.4,
-                     z0=well["top"] - 0.0008, wobble=0.35, squash=(1.0, 0.75), turn=rnd.uniform(0, 3))
+        sm = pf.blob("Honey%s%d" % (stage, i), (x, y), well["r"] * HONEY_R, HONEY_T, seed=i + 0.4,
+                     z0=well["top"] - HONEY_T * 0.4, wobble=0.4, squash=(1.0, 0.5), turn=rnd.uniform(0, 3))
         sm.data.materials.append(mats["honey"])
         parts.append(sm)
-        crumbs += [(x + rnd.uniform(-1, 1) * 0.05, y + rnd.uniform(-1, 1) * 0.05) for _ in range(3)]
-    c = pf.crumbs("Crumb%s" % stage, crumbs, 0.01, seed=len(gone), z0=well["top"])
+        crumbs += [(x + rnd.uniform(-1, 1) * 0.04, y + rnd.uniform(-1, 1) * 0.04) for _ in range(CRUMBS_PER)]
+    c = pf.crumbs("Crumb%s" % stage, crumbs, CRUMB, seed=len(gone), z0=well["top"])
     pf.mask(c, lambda co: 0.0)
-    c.data.materials.append(mats["cookie"])
+    c.data.materials.append(mats["crumb"])
     parts.append(c)
     if len(gone) >= 2:
         x, y = spots[gone[1]]

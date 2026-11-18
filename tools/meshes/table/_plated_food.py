@@ -15,7 +15,7 @@ looks where the parts version has the colour, else from ACCENT below.
     crumbs(...)                   small irregular bits scattered on the well
     capsule(...)                  a rounded rod along +X (a corn dog's body), lumpy by noise
     subtract(obj, cutter)         an exact boolean cut (a spoon's scoop); ellipsoid(), box_cutter() make cutters
-    finish(objs, name)            joins parts into one stage mesh, shaded
+    finish(objs, name)            joins parts into one stage mesh, shaded, smart-unwrapped as a whole
     morsel_piece(ctx, food_key, name), morsel_inside(ctx, food_key)
                                   one bite-sized piece of a dish here, for the held morsel items, and the material
                                   of its bitten face (each dish module's morsel() and morsel_inside())
@@ -31,7 +31,7 @@ import mathutils
 from mathutils import noise
 
 from items import _cup_kit as cup
-from lib import geometry, materials
+from lib import bake, geometry, materials
 from lib import table_ctx as tc
 from lib.table_ctx import ROLE_SOLID, roblox_matrix
 from table import _kit as kit
@@ -54,6 +54,8 @@ BOTTOM_RINGS = 3  # a slab's underside keeps only its outer rings (it lies on th
 SECTOR_SEGS = 10  # a slab's angular steps per radian
 CRUMB_SUBDIV = 1  # icosphere subdivisions of a crumb
 FOOD_IOR = 1.45
+BLOB_RINGS = 4  # a smear's rings: it is thin and flat, a few rings shade it
+BLOB_SEGS = 40  # a smear's steps round its edge at most (its wobble needs no more)
 
 # Colours the parts version has no piece for (the parts pile is one food colour and a sauce disc). Each is the real
 # ingredient's colour under neutral light, sRGB 0-255; nothing else in Kit names these foods.
@@ -122,8 +124,9 @@ def scale_rgb(rgb, k):
     return tuple(min(255.0, c * k) for c in rgb)
 
 
-def food_material(name, rgb, rough, metal=0.0, alpha=1.0, sss=0.0):
-    """A food Principled from an sRGB colour: never metallic (the parts' Metal and Wood stand-ins are looks only)."""
+def food_material(name, rgb, rough, metal=0.0, alpha=1.0, sss=0.0, spec=None):
+    """A food Principled from an sRGB colour: never metallic (the parts' Metal and Wood stand-ins are looks only).
+    spec: the Specular IOR Level (default Blender's), lower for a dry, crumbly face that should not sheen."""
     mat = materials.make(name, {"material": "SmoothPlastic", "rgb": list(rgb), "transparency": 1.0 - alpha,
                                 "reflectance": 0})
     b = materials.principled(mat)
@@ -132,6 +135,8 @@ def food_material(name, rgb, rough, metal=0.0, alpha=1.0, sss=0.0):
     b.inputs["IOR"].default_value = FOOD_IOR
     if sss:
         b.inputs["Subsurface Weight"].default_value = sss
+    if spec is not None:
+        b.inputs["Specular IOR Level"].default_value = spec
     return mat
 
 
@@ -165,21 +170,24 @@ def n3(x, y, z=0.0):
 
 def slab(name, radius, height, a0=0.0, a1=TAU, rings=10, lift=0.0, wobble=0.0, bump=0.0, bump_freq=30.0,
          seed=0.0, cut_mat=1, centre=(0.0, 0.0), z0=0.0, edge_pow=EDGE_POW, dome=0.0, squash=(1.0, 1.0), turn=0.0,
-         lobes=0, lobe_amp=0.0):
+         lobes=0, lobe_amp=0.0, segs=None, fray=0.0, fray_freq=0.0):
     """A flat round food or a sector of one, standing on z0 at `centre`: about `radius` across with its edge wobbled by
     `wobble` (a share of the radius) and scalloped by `lobes` lobes `lobe_amp` deep (a flower cookie), `height`
     thick at the middle falling to a rounded edge (`edge_pow`), the top
     rising by `dome` (a share of height) toward the middle and roughened by `bump` studs. A sector (a0..a1 short of a
     full turn) is closed by cut faces of material index `cut_mat`; every other face is index 0. `squash` scales x and
-    y, `turn` turns it about its centre (radians). Returns (obj, top_at), top_at(x, y) the top's height at a point
-    (centre-relative, before squash and turn) for laying toppings."""
+    y, `turn` turns it about its centre (radians). `segs` sets the steps round the edge (default: by size); `fray` (a
+    share of the radius) roughens the edge at `fray_freq` waves per radian (a lacy crisp edge). Returns (obj, top_at),
+    top_at(x, y) the top's height at a point (centre-relative, before squash and turn) for laying toppings."""
     full = (a1 - a0) >= TAU - 1e-9
-    segs = max(8, int(abs(a1 - a0) * SECTOR_SEGS * max(1.0, radius / 0.1)), lobes * 8)
+    if segs is None:
+        segs = max(8, int(abs(a1 - a0) * SECTOR_SEGS * max(1.0, radius / 0.1)), lobes * 8)
     angles = [a0 + (a1 - a0) * i / segs for i in range(segs if full else segs + 1)]
 
     def rad(a):
         scallop = 1 + lobe_amp * math.cos(lobes * a)
-        return radius * (1 + wobble * n3(math.cos(a) * 1.7, math.sin(a) * 1.7, seed)) * scallop
+        lace = 1 + fray * n3(a * fray_freq, seed * 1.3, 0.7) if fray else 1.0
+        return radius * (1 + wobble * n3(math.cos(a) * 1.7, math.sin(a) * 1.7, seed)) * scallop * lace
 
     def prof(s):
         return math.sqrt(max(0.0, 1 - s ** edge_pow)) * (1 + dome * (1 - s * s))
@@ -240,10 +248,13 @@ def slab(name, radius, height, a0=0.0, a1=TAU, rings=10, lift=0.0, wobble=0.0, b
     return geometry._object(name, bm), top_at
 
 
-def blob(name, centre, radius, thick, seed, z0, wobble=0.35, squash=(1.0, 1.0), turn=0.0, rings=6):
-    """A thin irregular smear lying on z0 (sauce, syrup, a melt puddle): a slab `thick` high with a soft edge."""
+def blob(name, centre, radius, thick, seed, z0, wobble=0.35, squash=(1.0, 1.0), turn=0.0, rings=BLOB_RINGS,
+         segs=None):
+    """A thin irregular smear lying on z0 (sauce, syrup, a melt puddle): a slab `thick` high with a soft edge, at most
+    BLOB_SEGS steps round (a smear is flat: more only costs triangles)."""
+    n = min(BLOB_SEGS, max(12, int(TAU * SECTOR_SEGS * max(1.0, radius / 0.1)))) if segs is None else segs
     obj, _ = slab(name, radius, thick, rings=rings, wobble=wobble, seed=seed, centre=centre, z0=z0, edge_pow=2,
-                  squash=squash, turn=turn)
+                  squash=squash, turn=turn, segs=n)
     return obj
 
 
@@ -336,12 +347,17 @@ def box_cutter(centre, size):
 
 
 def finish(objs, name, sharp_deg=cup.SHARP_DEG):
-    """Joins the parts into one mesh named `name`, smooth shaded with sharp edges kept; one material slot list."""
+    """Joins the parts into one mesh named `name`, smooth shaded with sharp edges kept; one material slot list. Its UVs
+    are smart-unwrapped as a whole: parts built without UVs would otherwise join with every corner at (0, 0) and bake
+    one texel's colour (the atlas only unwraps a mesh with no UV layer at all)."""
     objs = [o for o in objs if o is not None]
     obj = objs[0] if len(objs) == 1 else geometry.join(name, objs)
     obj.name = name
     obj.data.name = name
     cup.shade(obj, sharp_deg)
+    for layer in list(obj.data.uv_layers):
+        obj.data.uv_layers.remove(layer)
+    bake.ensure_uv(obj)
     return obj
 
 

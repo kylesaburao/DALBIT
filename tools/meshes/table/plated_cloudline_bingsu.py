@@ -1,7 +1,8 @@
 """Cloudline bingsu (shaved milk ice with injeolmi) on the house plate: a tall drift of feathery milk snow, its crown
 dusted with roasted soybean powder, injeolmi rice cake cubes and sliced almonds over it. Each stage is one sculpt of
-the whole dish: the drift lower and narrower with spoon hollows taken from the front, the cubes and almonds fewer, and
-a milky melt pool spreading round its foot, browner with powder as it goes. p0 is the melt pool, powder streaks and a
+the whole dish: the drift lower and narrower with spoon hollows taken from the front (their faces frosty, flaked and a
+little translucent: SKIN marks the untouched surface), the cubes and almonds fewer, and a milky melt pool spreading
+round its foot, browner with powder as it goes. p0 is the melt pool, powder streaks and a
 last almond slice."""
 import math
 
@@ -24,6 +25,13 @@ CUBE = 0.034  # studs, an injeolmi cube's side
 ALMONDS = 14
 SCOOPS_PER = 2  # spoon hollows per portion eaten
 POOL_T = 0.003
+SKIN = "Skin"  # a point attribute: 1 on the drift as heaped, 0 on a spoon hollow's face (the cutter has none)
+ICE_COLD = (226, 236, 244)  # shaved milk ice's cool white where it is freshly cut (no Kit colour names it)
+ICY = 0.35  # the heaped ice's colour: the parts' food colour this far toward ICE_COLD
+DUST = (0.42, 0.7, 0.85)  # the powder's cover: noise from, noise to, the most it covers (patchy, not a coat)
+SPARKLE = (420.0, 0.05, 0.35)  # ice crystals catching light: cells per stud, density, value lift
+CUT_BUMP = (230.0, 0.9, 0.004)  # a spooned face's flaked relief: cells per stud, strength, depth
+DUST_FROM = 0.35  # the powder lies on the crown: from this share of the drift's height up
 SCOOP_KEEP = 0.75  # a spoon hollow is skipped if it would leave less than this share of the drift's volume
 ICE_ROUGH = 0.42
 DETAILS = (("whole dish", [0, 0.17, 0], 0.8, 35, 25), ("from above", [0, 0.17, 0], 0.8, 0, 85),
@@ -31,12 +39,23 @@ DETAILS = (("whole dish", [0, 0.17, 0], 0.8, 35, 25), ("from above", [0, 0.17, 0
 
 
 def _mats(ctx):
-    ice = pf.food_material("MilkIce", pf.look(ctx, "Food"), ICE_ROUGH, sss=0.3)
+    ice = pf.food_material("MilkIce", pf.mix(pf.look(ctx, "Food"), ICE_COLD, ICY), ICE_ROUGH, sss=0.3)
     flake = pf.cup.noise(ice, 1.0, 160.0, detail=8.0, rough=0.7, distortion=0.6)
     pf.cup.bump(ice, flake, 0.9, 0.003, 1.0)
     pf.cup.speckle(ice, 1.0, 300.0, 0.15, value=0.08, sat=-0.3)
+    pf.cup.speckle(ice, 1.0, SPARKLE[0], SPARKLE[1], value=SPARKLE[2], sat=-0.4)
+    # pale icy patches where the milk ice shows through
+    pf.cup.shift(ice, pf.cup.remap(ice, pf.cup.noise(ice, 1.0, 9.0, detail=3.0), 0.35, 0.5, 1.0, 0.0, smooth=True),
+                 value=0.06, sat=-0.25)
+    # the spoon hollows: cooler, flaked, a little see-through
+    sk = ice.node_tree.nodes.new("ShaderNodeAttribute")
+    sk.attribute_name = SKIN
+    cut = pf.cup.math_op(ice, "SUBTRACT", 1.0, sk.outputs["Fac"])
+    pf.blend(ice, ICE_COLD, cut)
+    pf.cup.bump(ice, pf.cup.math_op(ice, "MULTIPLY", cut, pf.cup.noise(ice, 1.0, CUT_BUMP[0], detail=10.0,
+                                                                     distortion=0.8)), CUT_BUMP[1], CUT_BUMP[2], 1.0)
     dust = pf.cup.noise(ice, 1.0, 35.0, detail=5.0)
-    fac = pf.cup.math_op(ice, "MULTIPLY", pf.mask_socket(ice), pf.cup.remap(ice, dust, 0.3, 0.55, 0.55, 1.0))
+    fac = pf.cup.math_op(ice, "MULTIPLY", pf.mask_socket(ice), pf.cup.remap(ice, dust, DUST[0], DUST[1], 0.0, DUST[2]))
     pf.blend(ice, pf.ACCENT["Injeolmi"], fac)
     cake = pf.food_material("RiceCake", pf.ACCENT["Injeolmi"], 0.8)
     pf.surface(cake, 120.0, 0.12, bump=0.6, depth=0.001)
@@ -97,6 +116,9 @@ def _drift(name, ctx, stage, well, mats):
         rr = math.hypot(v.co.x, v.co.y) / r
         v.co.z *= 1 + PEAK * (1 - rr) ** 2
     pf.place(obj, z=well["top"])
+    skin = obj.data.attributes.new(SKIN, "FLOAT", "POINT")
+    for d in skin.data:
+        d.value = 1.0
     obj.data.materials.append(mats["ice"])
     rnd = kit.rng(ctx, "scoop", stage)
     for k in range(SCOOPS_PER * (n - left)):
@@ -111,7 +133,7 @@ def _drift(name, ctx, stage, well, mats):
         outer = r * math.sqrt(max(0.0, 1 - min(1.0, z) ** 2)) * 0.8
         if math.hypot(co.x, co.y) < outer - 0.01:
             return 0.0
-        return min(1.0, max(0.0, (z - 0.2) / 0.35))
+        return min(1.0, max(0.0, (z - DUST_FROM) / 0.35))
     pf.mask(obj, dusted)
     return obj, r, h
 
@@ -217,6 +239,9 @@ def morsel(dish, ctx, name):
         if v.co.z > 0:
             v.co.z += 0.003 * pf.n3(v.co.x * 90, v.co.y * 90, v.co.z * 90)
     pf.mask(lump, lambda co: min(1.0, max(0.0, co.z / (r * 1.1) - 0.3) / 0.4))
+    skin = lump.data.attributes.new(SKIN, "FLOAT", "POINT")  # heaped ice: a bite's cut face (no Skin) is the frosty one
+    for d in skin.data:
+        d.value = 1.0
     lump.data.materials.append(mats["ice"])
     cube = kit.piece(name + "Cube", (CUBE * 0.8, CUBE * 0.8, CUBE * 0.7), CUBE * 0.2)
     geometry.apply_modifiers(cube)
