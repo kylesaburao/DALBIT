@@ -1261,7 +1261,7 @@ do
 		local isBuild = step.phase == LaserNames.Phase.Build
 		local lastBar = if isBuild then engine.bars[step.endBar].startBeat else step.endBeat
 		local lo, hi = math.max(step.startBeat, FROM), math.min(lastBar, TO, step.endBeat)
-		local seen: { [string]: { on: boolean, off: boolean } } = {}
+		local seen: { [string]: { on: boolean, off: boolean, n: number } } = {}
 		local beat = lo
 		while beat < hi do
 			ctx.beat = beat
@@ -1276,17 +1276,24 @@ do
 					local id = `{i}:{window}`
 					local mark = seen[id]
 					if mark == nil then
-						mark = { on = false, off = false }
+						mark = { on = false, off = false, n = 0 }
 						seen[id] = mark
 					end
-					mark.on, mark.off = mark.on or lit, mark.off or not lit
+					mark.on, mark.off, mark.n = mark.on or lit, mark.off or not lit, mark.n + 1
 				end
 			end
 			beat += stepBeats / SAMPLES_PER_STEP
 		end
-		for _, mark in seen do
+		-- only windows sampled whole count (the build's edges cut some)
+		for id, mark in seen do
+			if mark.n < 2 * SAMPLES_PER_STEP then
+				continue
+			end
 			windows += 1
-			stuck += if mark.on and mark.off then 0 else 1
+			if not (mark.on and mark.off) then
+				stuck += 1
+				print(`INFO lone-group stuck: window {id} in {step.phase} bars {step.startBar} to {step.endBar}`)
+			end
 		end
 	end
 	check(
