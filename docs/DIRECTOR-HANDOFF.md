@@ -1,5 +1,17 @@
 # Director handoff
 
+## Live: session dir5 (2026-11-17, resumed from the dir4 close-up below)
+
+Places open: MOONLIGHT (34872), TestPlace (34874, 3464c6a55), TestPlace2 (34873, 361bbd95b), TestPlace3 (34875,
+1d15d3b93); serves and the main auto-pull started, the user connected all four. TestPlace4-6 closed.
+Builders started this session from their area files (the user chose all eight areas): **npc-clock** (TestPlace),
+**sky-car** (TestPlace2), **quality** (TestPlace3), and offline **food**, **lasers**, **meshes**, **rust**, **gust**.
+Plays for food (71+73 recheck), lasers (brief 76 item 13) and meshes wait for a place.
+Lasers' open questions answered by the director, keeping today's build: no RoomShow means no gate; STAFF force at
+room level draws (fix stepOf LEVELS); merged onset all-or-nothing and STAFF unchopped accepted; score follows brief 76.
+Director to-dos: ROADMAP rows for briefs 70-81; point the skill's `msizes disk` line at `tools/rs/bin/msizes` once
+`rust-msizes-bin` lands.
+
 ## Close-up, session dir4 (2026-11-17; the user: "Begin closing up this session. We will resume all current work later.")
 
 **No builder and no interviewer survives.** The interviewer peer session shut down at the user's request; do not assume
