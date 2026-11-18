@@ -3,7 +3,7 @@ glass taller than the highball, with a crescent moon of ice standing across it. 
 to the level, thinning; once sipped a rim smudge and drops on the drained wall; the crescent floats down with the level,
 thinner and rounder as it melts, and stands on the floor when the glass is empty; empty, a last film of the drink.
 
-Meshes: the glass body (own_maps, vessel), the drink (liquid), the crescent per stage, one neutral overlay per stage,
+Meshes: the glass body (own_maps), the drink (liquid), the crescent per stage, one neutral overlay per stage,
 the last film, and the glow stick (glow) when the dump stands one in the glass. Sizes from Kit.Food.Models.Tall."""
 from table import _vessels as vs
 

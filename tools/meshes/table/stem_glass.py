@@ -2,7 +2,7 @@
 stem and a domed foot. Stages by fill (three sips): the drink per stage shaped to the bowl; a light chill of
 condensation, thinning; once sipped a rim smudge and drops on the drained bowl; empty, a last pool of the drink.
 
-Meshes: the glass body (own_maps, vessel), the drink per stage (liquid), one neutral overlay per stage, the last film.
+Meshes: the glass body (own_maps), the drink per stage (liquid), one neutral overlay per stage, the last film.
 Sizes from Kit.Food.Models.Stem."""
 from table import _vessels as vs
 

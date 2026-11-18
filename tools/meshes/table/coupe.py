@@ -4,7 +4,7 @@ fill (three sips): the drink in the curved bowl is its own mesh per stage, shape
 chill of condensation on the bowl, thinning; once sipped a rim smudge and drops on the drained bowl; empty, a last
 pool of the drink in the bottom of the bowl (this item's own upload).
 
-Meshes: the glass body (own_maps, vessel), the drink per stage (liquid), one neutral overlay per stage, the last film.
+Meshes: the glass body (own_maps), the drink per stage (liquid), one neutral overlay per stage, the last film.
 Sizes from Kit.Food.Models.Coupe (FoodDrinks.stemmedVessel's foot, stem and bowl curve)."""
 from table import _vessels as vs
 

@@ -3,7 +3,7 @@ glazed jade green with a fine crackle, a sanggam band of white slip lines and ro
 ring left unglazed. Stages by fill (two sips): the tea per stage shaped to the cup; hot, so no condensation; each sip
 leaves a faint tide line where the level stood; empty, a last pool of tea with a roasted barley grain or two.
 
-Meshes: the cup (own_maps, vessel: a flair replaces it as it does a glass), the drink per stage (liquid), an overlay
+Meshes: the cup (own_maps), the drink per stage (liquid), an overlay
 on the stages after the first. Sizes from Kit.Food.Models.Cup."""
 from table import _vessels as vs
 

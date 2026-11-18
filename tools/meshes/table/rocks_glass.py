@@ -3,7 +3,7 @@ short wide tumbler on a heavy base cut with flutes round its foot, one big ice c
 sips): condensation to the level, thinning; once sipped a rim smudge and drops on the drained wall; the cube settles
 to the floor and melts smaller and rounder; empty, the cube in a last film of the drink.
 
-Meshes: the glass body (own_maps, vessel), the drink (liquid), the cube per stage, one neutral overlay per stage, the
+Meshes: the glass body (own_maps), the drink (liquid), the cube per stage, one neutral overlay per stage, the
 last film. Sizes from Kit.Food.Models.Rocks and the dump's Ice piece."""
 from table import _vessels as vs
 

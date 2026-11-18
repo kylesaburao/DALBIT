@@ -4,7 +4,7 @@ out of it. Stages by fill (four sips): the glass beads with condensation up to t
 sipped a smudge on the rim and drops on the drained wall; the cubes settle and melt smaller each stage and lean on
 each other when it is empty; empty, a last film of the drink on the floor (this item's own upload).
 
-Meshes: the glass body (own_maps, vessel), the drink (liquid), the ice per stage, one neutral overlay per stage
+Meshes: the glass body (own_maps), the drink (liquid), the ice per stage, one neutral overlay per stage
 (Wet<stage>), the last film. Sizes from Kit.Food.Models.Highball and the dump's Ice pieces (table/_vessels.py)."""
 from table import _vessels as vs
 

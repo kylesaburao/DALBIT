@@ -13,7 +13,7 @@ celadon, ice and the drinks' residues are here. Blender axes (z up), studs, orig
                                                       stage overlays (condensation, a drip at the spout)
 
 Meshes shared by the drink variants of one vessel (highball_glass and highball_glass_blue_hour) are the same uploads:
-the body (own_maps, vessel), the drink (its look per item in the manifest), the ice and the neutral overlays (one atlas
+the body (own_maps), the drink (its look per item in the manifest), the ice and the neutral overlays (one atlas
 under the module's NAME). What carries a drink's colour on a glass is its last film, its own upload per item (`film`
 names it), as m5's beer_glass does. Single-drink vessels (bowl, cup, kettle, pot) bake their drink's residue into the
 atlas.
@@ -141,6 +141,14 @@ def finish_of(ctx, *names):
 
 def rgb_of(ctx, finish):
     return ctx.finishes[finish]["rgb"]
+
+
+def level_token(stage):
+    """A stage's token in an upload name: Level and the stage's count ("shots8" -> "Level8"), so no name carries a
+    stage prefix such as Shots (rules.md "Asset names": name the vessel, never the drink)."""
+    digits = "".join(c for c in stage if c.isdigit())
+    assert digits, "stage %r has no count" % stage
+    return "Level" + digits
 
 
 def rng(ctx, *keys):
@@ -537,7 +545,7 @@ def _staged_drink(ctx, inner, bottom, top, levels, segments):
     for k, (stage, value) in enumerate(full):
         ys = [bottom + (top - bottom) * (i / LIQ_RINGS) ** LIQ_EASE for i in range(LIQ_RINGS + 1)]
         walls = [(max(kit.radius_at(inner, bottom + (y - bottom) * value) - FILL_GAP, kit.POLE * 2), y) for y in ys]
-        obj = kit.lathe(ctx.mesh_name("Fill", stage), [(0.0, bottom)] + walls + [(0.0, top)], segments)
+        obj = kit.lathe(ctx.mesh_name("Fill", level_token(stage)), [(0.0, bottom)] + walls + [(0.0, top)], segments)
         ck.shade(obj, gw.SHARP_DEG)
         obj.data.materials.append(ctx.material(ctx.liquid_piece()["finish"]))
         out.append(ctx.tag(obj, ROLE_LIQUID, stages=[stage] + (empty if k == len(full) - 1 else [])))
@@ -589,7 +597,7 @@ def _cubes(ctx, pieces, vessel, levels, first, finish):
                 rest = centre.z + max(zs)
             _to_world(cube, mathutils.Matrix.Translation(centre))
             parts.append(cube)
-        mesh = gw.assign(gw.join(ctx.mesh_name("Ice", stage), parts), ice(ctx, finish, i + 1))
+        mesh = gw.assign(gw.join(ctx.mesh_name("Ice", level_token(stage)), parts), ice(ctx, finish, i + 1))
         out.append(ctx.tag(mesh, ROLE_SOLID, stages=[stage], maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: ICE_ROUGH, MAP_METALNESS: 0.0}, finish=finish))
     return out
@@ -658,7 +666,8 @@ def _crescents(ctx, cr, base_t, vessel, levels, first, finish):
         room = kit.radius_at(vessel.inner, y + cr["R"]) - ICE_GAP - t_ / 2
         shape = dict(cr, R=min(cr["R"], room))
         square = CRESCENT_SQUARE - (CRESCENT_SQUARE - 2.0) * (melt / ICE_MELT if ICE_MELT else 0.0)
-        mesh = gw.assign(_crescent(ctx.mesh_name("Ice", stage), shape, y, melt, square), ice(ctx, finish, i + 1))
+        crescent = _crescent(ctx.mesh_name("Ice", level_token(stage)), shape, y, melt, square)
+        mesh = gw.assign(crescent, ice(ctx, finish, i + 1))
         out.append(ctx.tag(mesh, ROLE_SOLID, stages=[stage], maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: ICE_ROUGH, MAP_METALNESS: 0.0}, finish=finish))
     return out
@@ -715,7 +724,7 @@ def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS):
         assert segments % (4 * flutes) == 0, "%s: %d segments do not carry %d flutes" % (ctx.id, segments, flutes)
         gw.knurl(body, flutes, v["Wall"] * FLUTE_DEPTH, 0.0, flute_top)
     gw.assign(gw.final_uvs(body), look.glass(ctx, glass_finish, vessel.floor))
-    out = [ctx.tag(body, ROLE_SOLID, own_maps=True, vessel=True, **_tag_body(ctx, body, WARE_GLASS, glass_finish))]
+    out = [ctx.tag(body, ROLE_SOLID, own_maps=True, **_tag_body(ctx, body, WARE_GLASS, glass_finish))]
 
     drink = gw.liquid(ctx.mesh_name("Fill"), vessel, bottom, top, FILL_GAP, segments=segments)
     drink.data.materials.append(ctx.material(ctx.liquid_piece()["finish"]))
@@ -737,7 +746,7 @@ def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS):
     heel = vessel.outer[0][1]
     for stage, parts in _glass_wet(ctx, vessel, heel, v["LipT"], glass_finish, levels, first, COLD_GLASS, 1.0,
                                    segments, gw.WALL_RINGS):
-        out.append(_overlay(ctx, ctx.mesh_name("Wet", stage), [stage], parts))
+        out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], parts))
     out.append(_film(ctx, film, vessel.inner, vessel.floor, FILM_T, segments))
     return out
 
@@ -821,7 +830,7 @@ def footed(ctx, key, ware, film=None, segments=SEGMENTS, inlay=None, grooves=())
             band = (y, kit.radius_at(vessel.outer, y), inlay[1])
         mat = celadon(ctx, finish, f.foot_top, band)
     gw.assign(gw.final_uvs(body), mat)
-    out = [ctx.tag(body, ROLE_SOLID, own_maps=True, vessel=True, **_tag_body(ctx, body, ware, finish))]
+    out = [ctx.tag(body, ROLE_SOLID, own_maps=True, **_tag_body(ctx, body, ware, finish))]
 
     _, top = gw.span(ctx)
     bottom = vessel.floor + FILL_GAP
@@ -832,7 +841,7 @@ def footed(ctx, key, ware, film=None, segments=SEGMENTS, inlay=None, grooves=())
         cold = COLD_STEM
         for stage, parts in _glass_wet(ctx, vessel, f.heel, v["LipT"], finish, levels, first, cold, 1.0, segments,
                                        SHELL_RINGS):
-            out.append(_overlay(ctx, ctx.mesh_name("Wet", stage), [stage], parts))
+            out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], parts))
         out.append(_film(ctx, film, vessel.inner, vessel.floor, POOL, segments))
         return out
     out += _ware_stages(ctx, vessel, f.heel, finish, ware, levels, first, segments)
@@ -867,7 +876,7 @@ def _ware_stages(ctx, vessel, heel, finish, ware, levels, first, segments):
             if not CHILLED[ware]:
                 parts += _grains(ctx, vessel, rgb)
         if parts:
-            out.append(_overlay(ctx, ctx.mesh_name("Wet", stage), [stage], parts))
+            out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], parts))
     return out
 
 
@@ -1025,7 +1034,7 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
     profile, line = pourer_form(v)
     zb, top = v["FootT"], v["FootT"] + v["BodyH"]
     finish = finish_of(ctx, "Body")
-    # the belly carries the grooves or the inlay band; the lid, spout and handle (which cross those heights) a plain copy
+    # the belly carries the grooves or the inlay band; the lid, spout and handle (crossing those heights) a plain copy
     if ware == WARE_BRASS:
         mat = brass(ctx, finish, [zb + v["BodyH"] * s for s in grooves])
         plain = brass(ctx, finish)
@@ -1065,7 +1074,7 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
                                                     BEAD_METAL, seed=i + 1, fade=LINE, haze=METAL_HAZE))]
             if i > 0:
                 ps += _drip(ctx, path, r, wet(ctx, rgb, 0.85), value > 0)
-            out.append(_overlay(ctx, ctx.mesh_name("Wet", stage), [stage], ps))
+            out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], ps))
         return out
     if poured:
         out.append(_overlay(ctx, ctx.mesh_name("Drip"), poured, _drip(ctx, path, r, wet(ctx, rgb, 0.85), True)))

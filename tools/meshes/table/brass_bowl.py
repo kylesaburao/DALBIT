@@ -4,7 +4,7 @@ shaped to the bowl; chilled, the brass fogs and beads up to the level with a cri
 drained wall keeps the drink's milky coat, streaked down, with a ring where each level stood; empty, the settled lees
 on the floor.
 
-Meshes: the bowl (own_maps, vessel: a flair replaces it as it does a glass), the drink per stage (liquid), one overlay
+Meshes: the bowl (own_maps), the drink per stage (liquid), one overlay
 per stage. Sizes from Kit.Food.Models.Bowl."""
 from table import _vessels as vs
 
