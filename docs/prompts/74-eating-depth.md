@@ -196,3 +196,7 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
     sufficient to read + margin". The card over the table (item 13) shows for at most 12 s (about 8 s to read its six
     lines, plus margin; one Kit value), then fades and is removed; it is also a fixed world size over the table (the
     user's bug report the same day: it scaled with the camera).
+38. **The tools are meshes:** the user, on item 35's tools: "Ensure the tools have meshes". The CHOPSTICKS and SCISSORS
+    held models are Blender meshes through brief 72's mesh pipeline (meshes builder, a family of their own), with the
+    CHOPSTICKS cosmetics (item 36's converted tongs included) as finishes on the one chopsticks mesh; the user uploads
+    them. Until the ids exist the tools use part-built stand-ins behind the same switch as the table items.
