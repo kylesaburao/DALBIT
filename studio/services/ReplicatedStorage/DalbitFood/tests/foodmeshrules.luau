@@ -231,6 +231,15 @@ test("itemFor: several selectors reach one item; an unknown recipe is silent; a 
 	eq(type(why), "string", "the tie's reason")
 end)
 
+test("itemFor: a prop's id is a selector of the live item it looks like, and shows that item's full stage", function()
+	local dish = counted(Rules.PREFIX.Portions, 6)
+	dish.select = { sel("Banchan", nil, "Food", 1), sel("prop_banchan_kimchi") }
+	local index = Rules.index({ banchan_kimchi = dish })
+	eq(Rules.itemFor(index, "prop_banchan_kimchi", {}), "banchan_kimchi")
+	eq(Rules.itemFor(index, "Banchan", { Food = 1 }), "banchan_kimchi")
+	eq(stage(dish, {}), "p6", "a prop has no entry attributes: the first stage")
+end)
+
 -- ---------------------------------------------------------------- uploads and placement
 test("uploads: each upload once across stages (a pot's 9 stages share their pot)", function()
 	local pot = item({ st("s2", 2, "Pot", "Stew2"), st("s1", 1, "Pot", "Stew1"), st("s0", 0, "Pot", "Ring") })

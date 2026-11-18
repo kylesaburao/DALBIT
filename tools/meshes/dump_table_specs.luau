@@ -8,16 +8,26 @@
 -- Not --!strict: it runs inside the mock's function and reads the mock's locals (methods, new, requireModule, kit, env,
 -- typeOf, ENUM_ITEMS, BASEPART, V3), which no standalone analysis sees.
 --
--- Output: { items = { [item id] = { recipe, variant, constructor, held, levelShown, class?, models, other, stages = {
---   { name, value, driver, box?, hidden, pieces = { { name, path, class, shape, size, cf, finish, resolved, attrs } } }
---   } } }, finishes, tones, values, meta }. Frame: studs, relative to the item's WorldPivot (the foot centre), Roblox
--- axes (x right, y up, z back). `path` is the array of nested Model names from the item's root; `models` holds each
--- nested Model's pivot by its path joined with "/". A part hidden at a stage (Transparency 1: setLevel's bands, an
--- empty glass's liquid, a trimmed Piece<i>) is left out of `pieces` and counted in `hidden`. `finish` is the Kit finish
--- name when the part's finish is one Kit names and the part shows it unchanged, else null (a tinted or jittered food
--- part). Stage names are lowercase alphanumerics: a prefix and the count left (p6..p0, s8..s0, fill3..fill0,
--- shots7..shots0, b2..b0, n4..n0) or raw / full; `value` is that count, or the fill fraction. Seeded layouts (piles,
--- flecks, beads, lobes) come from the mock's Random, so they are representative, not the in-game ones.
+-- Output: { items = { [item id] = { recipe, select, variant, constructor, held, levelShown, class?, models, other,
+--   stages = { { name, value, driver, box?, hidden, pieces = { { name, path, class, shape, size, cf, finish, resolved,
+--   attrs } } } } } }, finishes, tones, values, meta }. Frame: studs, relative to the item's WorldPivot (the foot
+-- centre), Roblox axes (x right, y up, z back). `path` is the array of nested Model names from the item's root;
+-- `models` holds each nested Model's pivot by its path joined with "/". A part hidden at a stage (Transparency 1:
+-- setLevel's bands, an empty glass's liquid, a trimmed Piece<i>) is left out of `pieces` and counted in `hidden`.
+-- `finish` is the Kit finish name when the part's finish is one Kit names and the part shows it unchanged, else null
+-- (a tinted or jittered food part). Stage names are lowercase alphanumerics: a prefix and the count left (p6..p0,
+-- s8..s0, fill3..fill0, shots7..shots0, b2..b0, n4..n0) or raw / full; `value` is that count, or the fill fraction.
+-- Seeded layouts (piles, flecks, beads, lobes) come from the mock's Random, so they are representative, not the
+-- in-game ones.
+--
+-- `select` is what picks the item at run time (FoodMeshRules.itemFor): a list of { recipe, attrs, absent }. `recipe`
+-- is the recipe an entry carries (RECIPE's names; MESH_RECIPE's for a grill slab, a tray and a tablet; a prop's id for
+-- an Edit-time prop), `attrs` the entry attributes (Kit.Food.Detail.Attr's names) that must equal these values, and
+-- `absent` the names that must be unset. A default is a selector of its own: an entry with no Food is the first
+-- banchan; with no MeatClass, the cut's own class; a beer glass of any other FoodItem and a plate of an unknown one
+-- are the selector of that recipe with no attributes. A grill side (a Slab or Piece of Class Garlic, Mushroom or
+-- Kimchi) is a selector of the item of that side laid off its dish. An item's `recipe` is its first selector's. An Edit-time prop that
+-- looks as a live item does (the plate, a banchan dish) is a selector of that item, not an item.
 --
 -- Counts and stage lists are read from Kit and the rules modules (Kit.Food.Eat, Eat.Portions, Pour, Stew, Interact,
 -- FoodActRules), never written here.
@@ -372,9 +382,64 @@ do
 	local MenuData = food_("MenuData")
 	local Props = FoodModelKit.Props
 	local Palette = Kit.Palette
+	local A, HandValues, NAME = Kit.Food.Detail.Attr, Kit.Food.Hand, FoodModels.NAME
+	-- the recipes an entry carries (FoodRecipes', SettingRecipes' and Kit.Food.Pour's names): FoodSides.NAME's where it
+	-- holds one, else written here once
+	local RECIPE = {
+		Plate = NAME.Plate,
+		Banchan = "Banchan",
+		GarlicDish = NAME.GarlicDish,
+		ScrapDish = NAME.ScrapDish,
+		MushroomPlate = NAME.MushroomPlate,
+		Leaf = NAME.Leaf,
+		Wrap = NAME.Wrap,
+		Morsel = NAME.Morsel,
+		Side = NAME.Side,
+		SojuGlass = "SojuGlass",
+		BeerGlass = "BeerGlass",
+		SojuBottle = "SojuBottle",
+		BrownBottle = "BrownBottle",
+		WaterBottle = Pour.WaterBottle,
+		Spill = Pour.SpillRecipe,
+		MeatPlate = "MeatPlate",
+		StewPot = "StewPot",
+		Piece = "Piece",
+		GiftCard = "GiftCard",
+		KitchenCard = "KitchenCard",
+		Utensils = "Utensils",
+		Dish = "Dish",
+		ToolRest = "ToolRest",
+		Basket = "Basket",
+	}
+	-- the pseudo-recipes of what no entry's Recipe names: a grill piece's slab, the server's tray and tablet (the food
+	-- runtime's dress calls take them as recipes; Kit.Food.Mesh holds them once it lands)
+	local MESH_RECIPE = { Slab = "Slab", Tray = "Tray", Tablet = "Tablet" }
+	-- the Edit-time props (Build/Props) by id; a prop that looks as a live item is a selector of it
+	local PROP = {
+		Plate = "prop_plate",
+		BanchanPrefix = "prop_banchan_",
+		Chopsticks = "prop_chopsticks",
+		Tumbler = "prop_tumbler",
+		BottleSoju = "prop_bottle_soju",
+		BottleBrown = "prop_bottle_brown",
+	}
+	-- FoodRecipes reads an entry with no Food as the first banchan food; FoodSides.morsel and FoodDishes.plated read a
+	-- source that is none of Kit.Food.Models.Plated's keys as its Default
+	local FIRST_BANCHAN, DEFAULT_PLATED = 1, "Default"
+	-- one selector: an entry of `recipe` whose attributes equal `attrs` and leave every name in `absent` unset
+	local function select_(recipe: string, attrs, absent)
+		assert(recipe ~= nil, "dump: a selector names no recipe")
+		return { recipe = recipe, attrs = attrs or {}, absent = arr(absent or {}) }
+	end
 	local items = {} -- the item defs in the order built
+	local ids = {}
 	local function item(id: string, def)
+		assert(ids[id] == nil, "dump: two items are called " .. id)
+		assert(def.select ~= nil and #def.select > 0, "dump: " .. id .. " has no selector")
+		ids[id] = true
 		def.id = id
+		def.select = arr(def.select)
+		def.recipe = def.select[1].recipe
 		table.insert(items, def)
 		return def
 	end
@@ -473,17 +538,33 @@ do
 			local key = cutKind .. "_" .. string.lower(class)
 			if combos[key] == nil then
 				combos[key] = true
-				table.insert(comboList, { key = key, cut = cutKind, class = class })
+				table.insert(comboList, { key = key, cut = cutKind, class = class, grill = T.GrillClass[it.class] })
 			end
 		end
 	end
 	table.sort(comboList, function(a, b)
 		return a.key < b.key
 	end)
+	-- a side on the grill (a slab or a piece of Class Garlic, Mushroom or Kimchi) shows as its own food, the item of the
+	-- side laid off its dish: `list` is that item's selectors, and the side's slab and piece selectors join them
+	local function withGrillSide(list, class: string)
+		table.insert(list, select_(MESH_RECIPE.Slab, { [A.Class] = class }))
+		table.insert(list, select_(RECIPE.Piece, { [A.Class] = class }))
+		return list
+	end
+	-- an entry's Class is its grill class (Thin, Thick) and its MeatClass its tone class (Beef, Pork); an entry with no
+	-- MeatClass is its cut's own class (Kit.Food.Models.Cuts)
+	local function meatSelect(recipe: string, c)
+		local list = { select_(recipe, { [A.Class] = c.grill, [A.MeatClass] = c.class }) }
+		if c.class == V.Cuts[c.cut].Class then
+			table.insert(list, select_(recipe, { [A.Class] = c.grill }, { A.MeatClass }))
+		end
+		return list
+	end
 	for _, c in comboList do
 		local opts = { class = c.class, seed = 1 }
 		item("meat_" .. c.key, {
-			recipe = "MeatPlate piece / grill slab",
+			select = meatSelect(MESH_RECIPE.Slab, c),
 			constructor = "FoodModels.meat",
 			class = c.class,
 			variant = { cut = c.cut, class = c.class, seed = 1 },
@@ -493,7 +574,7 @@ do
 			stages = single("raw"),
 		})
 		item("piece_" .. c.key, {
-			recipe = "Piece",
+			select = meatSelect(RECIPE.Piece, c),
 			constructor = "FoodModels.meat",
 			class = c.class,
 			variant = { cut = c.cut, class = c.class, seed = 1 },
@@ -503,7 +584,7 @@ do
 			stages = biteStages(Hand.ITEM.Piece),
 		})
 		item("meat_plate_" .. c.key, {
-			recipe = "MeatPlate",
+			select = meatSelect(RECIPE.MeatPlate, c),
 			constructor = "FoodModels.meatPlate",
 			class = c.class,
 			variant = { cut = c.cut, class = c.class, pieces = T.PlatePieces, seed = 1 },
@@ -514,7 +595,7 @@ do
 		})
 	end
 	item("mushroom_plate", {
-		recipe = "MushroomPlate",
+		select = { select_(RECIPE.MushroomPlate) },
 		constructor = "FoodModels.mushroomPlate",
 		variant = { pieces = V.Mushroom.Count },
 		held = false,
@@ -523,7 +604,10 @@ do
 		stages = pieceStages(V.Mushroom.Count),
 	})
 	item("mushroom_slice", {
-		recipe = "Side",
+		select = withGrillSide(
+			{ select_(RECIPE.Side, { [A.Class] = T.SideGrillClass.MushroomPlate }) },
+			T.SideGrillClass.MushroomPlate
+		),
 		constructor = "FoodModels.mushroom",
 		variant = { grill = "Mushroom" },
 		held = true,
@@ -534,7 +618,7 @@ do
 
 	-- dishes
 	item("plate", {
-		recipe = "Plate",
+		select = { select_(RECIPE.Plate, {}, { A.FoodItem }), select_(PROP.Plate) },
 		constructor = "FoodModels.plate",
 		variant = {},
 		held = false,
@@ -549,8 +633,13 @@ do
 		end
 		table.sort(keys)
 		for _, key in keys do
+			-- FoodDishes.plated draws a FoodItem that is none of the keys as the Default: its selector has no attributes
+			local selectors = { select_(RECIPE.Plate, { [A.FoodItem] = key }) }
+			if key == DEFAULT_PLATED then
+				table.insert(selectors, select_(RECIPE.Plate))
+			end
 			item("plated_" .. snake(key), {
-				recipe = "Plate with FoodItem",
+				select = selectors,
 				constructor = "FoodModels.plated",
 				variant = { item = key, kind = V.Plated[key].Kind, seed = 1 },
 				held = false,
@@ -562,8 +651,12 @@ do
 	end
 	for i, banchan in Kit.Finish.Banchan do
 		local kind = V.Banchan.Kind[banchan]
+		local selectors = { select_(RECIPE.Banchan, { [A.Food] = i }), select_(PROP.BanchanPrefix .. kind) }
+		if i == FIRST_BANCHAN then
+			table.insert(selectors, select_(RECIPE.Banchan, {}, { A.Food }))
+		end
 		item("banchan_" .. kind, {
-			recipe = "Banchan",
+			select = selectors,
 			constructor = "FoodModels.banchan",
 			variant = { food = i, finish = nameOf[banchan], kind = kind, seed = i },
 			held = false,
@@ -573,7 +666,7 @@ do
 		})
 	end
 	item("garlic_dish", {
-		recipe = "GarlicDish",
+		select = { select_(RECIPE.GarlicDish) },
 		constructor = "FoodModels.garlicDish",
 		variant = { seed = 1 },
 		held = false,
@@ -582,7 +675,7 @@ do
 		stages = dishStages("Side"),
 	})
 	item("scrap_dish", {
-		recipe = "ScrapDish",
+		select = { select_(RECIPE.ScrapDish) },
 		constructor = "FoodModels.scrapDish",
 		variant = {},
 		held = false,
@@ -599,7 +692,7 @@ do
 			end
 			assert(Eat.Portions.Dish.Stew == spoonfuls, "dump: the stew's portions are not its spoonfuls")
 			item("stew_" .. snake(it.key), {
-				recipe = "StewPot",
+				select = { select_(RECIPE.StewPot, { [A.FoodItem] = it.key }) },
 				constructor = "FoodModels.stewPot",
 				variant = { item = it.key, seed = 1, steam = false },
 				held = false,
@@ -612,7 +705,7 @@ do
 
 	-- lettuce, morsels and sides: held food, a stage per bite left
 	item("lettuce_leaf", {
-		recipe = "Leaf",
+		select = { select_(RECIPE.Leaf) },
 		constructor = "FoodModels.lettuceLeaf",
 		variant = { seed = 1 },
 		held = true,
@@ -621,7 +714,7 @@ do
 		stages = biteStages(Hand.ITEM.Leaf),
 	})
 	item("lettuce_wrap", {
-		recipe = "Wrap",
+		select = { select_(RECIPE.Wrap) },
 		constructor = "FoodModels.lettuceLeaf",
 		variant = { wrap = true, seed = 1 },
 		held = true,
@@ -629,13 +722,22 @@ do
 		build = atOrigin(FoodModels.lettuceLeaf, { wrap = true, seed = 1 }),
 		stages = biteStages(Hand.ITEM.Wrap),
 	})
+	-- a morsel of every source food (FoodSides.morsel): each banchan food's, each plated dish's (a stew's spoonful is its
+	-- plated look) and the garlic dish's slice. An entry names its source by Food (a banchan dish's index, which
+	-- FoodSides.morsel reads first) or FoodItem (a plated dish's key)
 	do
-		local covered = {}
+		local shown = {} -- the piece kinds the items show
 		for i, banchan in Kit.Finish.Banchan do
 			local kind = V.Banchan.Kind[banchan]
-			covered[kind] = true
+			shown[kind] = true
+			local selectors = { select_(RECIPE.Morsel, { [A.Food] = i }) }
+			if i == HandValues.KimchiBanchan then
+				-- the kimchi dish's morsel is lifted and laid as a grill side (HandRules.lift)
+				table.insert(selectors, select_(RECIPE.Side, { [A.Class] = T.SideGrillClass.Banchan, [A.Food] = i }))
+				withGrillSide(selectors, T.SideGrillClass.Banchan)
+			end
 			item("morsel_" .. kind, {
-				recipe = "Morsel",
+				select = selectors,
 				constructor = "FoodModels.morsel",
 				variant = { food = i, kind = kind, seed = 1 },
 				held = true,
@@ -644,53 +746,44 @@ do
 				stages = biteStages(Hand.ITEM.Morsel),
 			})
 		end
-		local kinds, platedKeys = {}, {}
+		for _, key in sortedKeys(V.Plated) do
+			local kind = V.Plated[key].Kind
+			shown[kind] = true
+			local selectors = { select_(RECIPE.Morsel, { [A.FoodItem] = key }, { A.Food }) }
+			if key == DEFAULT_PLATED then
+				table.insert(selectors, select_(RECIPE.Morsel, {}, { A.Food, A.FoodItem }))
+			end
+			item("morsel_" .. snake(key), {
+				select = selectors,
+				constructor = "FoodModels.morsel",
+				variant = { item = key, kind = kind, seed = 1 },
+				held = true,
+				levelShown = true,
+				build = atOrigin(FoodModels.morsel, { item = key, seed = 1 }),
+				stages = biteStages(Hand.ITEM.Morsel),
+			})
+		end
+		local garlic = T.SideGrillClass.GarlicDish
+		shown.garlic = true
+		item("morsel_garlic", {
+			select = withGrillSide({ select_(RECIPE.Side, { [A.Class] = garlic }) }, garlic),
+			constructor = "FoodModels.side",
+			variant = { grill = garlic, seed = 1 },
+			held = true,
+			levelShown = true,
+			build = atOrigin(FoodModels.side, garlic, { seed = 1 }),
+			stages = biteStages(Hand.ITEM.Side),
+		})
 		for kind in V.Pieces do
-			table.insert(kinds, kind)
-		end
-		for key in V.Plated do
-			table.insert(platedKeys, key)
-		end
-		table.sort(kinds)
-		table.sort(platedKeys)
-		for _, kind in kinds do
-			if not covered[kind] then
-				local owner = nil
-				for _, key in platedKeys do
-					if owner == nil and V.Plated[key].Kind == kind then
-						owner = key
-					end
-				end
-				if owner ~= nil then
-					item("morsel_" .. kind, {
-						recipe = "Morsel",
-						constructor = "FoodModels.morsel",
-						variant = { item = owner, kind = kind, seed = 1 },
-						held = true,
-						levelShown = true,
-						build = atOrigin(FoodModels.morsel, { item = owner, seed = 1 }),
-						stages = biteStages(Hand.ITEM.Morsel),
-					})
-				elseif kind == "garlic" then
-					item("side_garlic", {
-						recipe = "Side",
-						constructor = "FoodModels.side",
-						variant = { grill = "Garlic", seed = 1 },
-						held = true,
-						levelShown = true,
-						build = atOrigin(FoodModels.side, T.SideGrillClass.GarlicDish, { seed = 1 }),
-						stages = biteStages(Hand.ITEM.Side),
-					})
-				else
-					table.insert(WARNINGS, "dump: no item shows pieces of kind " .. kind)
-				end
+			if not shown[kind] then
+				table.insert(WARNINGS, "dump: no item shows pieces of kind " .. kind)
 			end
 		end
 	end
 
 	-- drinks
 	item("soju_glass", {
-		recipe = "SojuGlass",
+		select = { select_(RECIPE.SojuGlass) },
 		constructor = "FoodModels.sojuGlass",
 		variant = {},
 		held = false,
@@ -698,8 +791,14 @@ do
 		build = atOrigin(FoodModels.sojuGlass),
 		stages = sipStages("SojuGlass"),
 	})
+	-- a beer glass holds beer unless its entry's FoodItem is Somaek (FoodDrinks.beerGlass): an order's glass carries its
+	-- menu item as FoodItem, a place glass none, and any other FoodItem is beer too (the selector with no attributes)
 	item("beer_glass", {
-		recipe = "BeerGlass",
+		select = {
+			select_(RECIPE.BeerGlass, { [A.FoodItem] = FoodModels.DRINK.Beer }),
+			select_(RECIPE.BeerGlass, {}, { A.FoodItem }),
+			select_(RECIPE.BeerGlass),
+		},
 		constructor = "FoodModels.beerGlass",
 		variant = { drink = "Beer" },
 		held = false,
@@ -708,7 +807,7 @@ do
 		stages = sipStages("BeerGlass"),
 	})
 	item("beer_glass_somaek", {
-		recipe = "BeerGlass",
+		select = { select_(RECIPE.BeerGlass, { [A.FoodItem] = FoodModels.DRINK.Somaek }) },
 		constructor = "FoodModels.beerGlass",
 		variant = { drink = FoodModels.DRINK.Somaek },
 		held = false,
@@ -717,7 +816,7 @@ do
 		stages = sipStages("BeerGlass"),
 	})
 	item("soju_bottle", {
-		recipe = "SojuBottle",
+		select = { select_(RECIPE.SojuBottle) },
 		constructor = "FoodModels.sojuBottle",
 		variant = { seed = 1 },
 		held = false,
@@ -726,7 +825,7 @@ do
 		stages = shotStages("SojuBottle"),
 	})
 	item("brown_bottle", {
-		recipe = "BrownBottle",
+		select = { select_(RECIPE.BrownBottle) },
 		constructor = "FoodModels.brownBottle",
 		variant = { seed = 1 },
 		held = false,
@@ -735,7 +834,7 @@ do
 		stages = shotStages("BrownBottle"),
 	})
 	item("water_bottle", {
-		recipe = Pour.WaterBottle,
+		select = { select_(RECIPE.WaterBottle) },
 		constructor = "FoodModels.waterBottle",
 		variant = {},
 		held = false,
@@ -744,7 +843,7 @@ do
 		stages = shotStages(Pour.WaterBottle),
 	})
 	item("spill", {
-		recipe = Pour.SpillRecipe,
+		select = { select_(RECIPE.Spill) },
 		constructor = "FoodModels.spill",
 		variant = { seed = 1 },
 		held = false,
@@ -755,7 +854,7 @@ do
 
 	-- devices and the place setting
 	item("tray", {
-		recipe = "tray",
+		select = { select_(MESH_RECIPE.Tray) },
 		constructor = "FoodModels.tray",
 		variant = { seed = 1 },
 		held = false,
@@ -764,7 +863,7 @@ do
 		stages = single("full"),
 	})
 	item("tablet", {
-		recipe = "tablet",
+		select = { select_(MESH_RECIPE.Tablet) },
 		constructor = "FoodModels.tablet",
 		variant = {},
 		held = false,
@@ -773,7 +872,7 @@ do
 		stages = single("full"),
 	})
 	item("gift_card", {
-		recipe = "GiftCard",
+		select = { select_(RECIPE.GiftCard), select_(RECIPE.KitchenCard) },
 		constructor = "FoodModels.giftCard",
 		variant = { name = "GUEST" },
 		held = false,
@@ -783,7 +882,7 @@ do
 	})
 	local SettingModels = food_("SettingModels")
 	item("setting_utensils", {
-		recipe = "Utensils",
+		select = { select_(RECIPE.Utensils) },
 		constructor = "SettingModels.utensils",
 		variant = {},
 		held = false,
@@ -792,7 +891,7 @@ do
 		stages = single("full"),
 	})
 	item("setting_dish", {
-		recipe = "Dish",
+		select = { select_(RECIPE.Dish) },
 		constructor = "SettingModels.dish",
 		variant = { seed = 1 },
 		held = false,
@@ -801,7 +900,7 @@ do
 		stages = single("full"),
 	})
 	item("setting_tools", {
-		recipe = "ToolRest",
+		select = { select_(RECIPE.ToolRest) },
 		constructor = "SettingModels.tools",
 		variant = {},
 		held = false,
@@ -810,7 +909,7 @@ do
 		stages = single("full"),
 	})
 	item("setting_basket", {
-		recipe = "Basket",
+		select = { select_(RECIPE.Basket) },
 		constructor = "SettingModels.basket",
 		variant = { seed = 1 },
 		held = false,
@@ -818,10 +917,11 @@ do
 		build = atOrigin(SettingModels.basket, 1),
 		stages = single("full"),
 	})
-	-- the empty setting's Edit-time props (Build/Props), standing at the world origin
+	-- the empty setting's Edit-time props (Build/Props), standing at the world origin. The plate and the banchan dishes
+	-- are selectors of the plate and banchan items, so they are not here
 	local function propItem(id: string, constructor: string, variant, make)
 		item(id, {
-			recipe = "Props",
+			select = { select_(id) },
 			constructor = constructor,
 			variant = variant,
 			held = false,
@@ -837,29 +937,16 @@ do
 			stages = single("full"),
 		})
 	end
-	propItem("prop_plate", "Props.plate", {}, function(m)
-		Props.plate(m, 0, 0, 0)
-	end)
-	for i, banchan in Kit.Finish.Banchan do
-		propItem(
-			"prop_banchan_" .. V.Banchan.Kind[banchan],
-			"Props.banchan",
-			{ food = i, finish = nameOf[banchan] },
-			function(m)
-				Props.banchan(m, 0, 0, 0, banchan)
-			end
-		)
-	end
-	propItem("prop_chopsticks", "Props.chopsticks", {}, function(m)
+	propItem(PROP.Chopsticks, "Props.chopsticks", {}, function(m)
 		Props.chopsticks(m, 0, 0, 0, 0)
 	end)
-	propItem("prop_tumbler", "Props.tumbler", {}, function(m)
+	propItem(PROP.Tumbler, "Props.tumbler", {}, function(m)
 		Props.tumbler(m, 0, 0, 0)
 	end)
-	propItem("prop_bottle_soju", "Props.bottle", { glass = "SojuGlass" }, function(m)
+	propItem(PROP.BottleSoju, "Props.bottle", { glass = "SojuGlass" }, function(m)
 		Props.bottle(m, 0, 0, 0, Palette.SojuGlass)
 	end)
-	propItem("prop_bottle_brown", "Props.bottle", { glass = "BrownGlass" }, function(m)
+	propItem(PROP.BottleBrown, "Props.bottle", { glass = "BrownGlass" }, function(m)
 		Props.bottle(m, 0, 0, 0, Palette.BrownGlass)
 	end)
 
@@ -891,6 +978,7 @@ do
 		counts.stages += #stages
 		out[def.id] = {
 			recipe = def.recipe,
+			select = def.select,
 			variant = def.variant,
 			constructor = def.constructor,
 			held = def.held,
