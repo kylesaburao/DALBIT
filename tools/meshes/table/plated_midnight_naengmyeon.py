@@ -12,7 +12,6 @@ import math
 import random
 
 from items import _cup_kit as cup
-from lib import materials
 from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
 from table import _plated as pl
 from table import _plated_parts as pp
@@ -27,20 +26,25 @@ DETAILS = (  # close-ups for the judge: (label, centre [x, y, z] studs, framed w
 )
 MAPS = [MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]
 
-NOODLE_ROUGH = 0.42  # chilled noodles: matte-wet
-FLECKS = 0.3  # buckwheat's dark specks: their value against the noodle
-NOODLE_PALE = 0.15  # Kit's Plated look is the parts' near-black block tint; chilled buckwheat noodles are a grey-brown:
-NOODLE_LIFT = 0.45  # the look taken this far toward Ceramic, then lightened this much (a value shift)
-STRAND_SIDES = 5  # a modelled strand's round section
-COIL_POINTS, LOOSE_POINTS = 40, 28  # points along a wound strand (over a turn and a half: smooth) and a loose one
-BROTH_ROUGH = 0.05  # a still liquid: a clear sheen
-BROTH_CLEAR = 0.7  # where the broth runs shallow up the rim it shows the glaze: mixed this far toward it at its edge
+NOODLE_ROUGH = 0.55  # chilled noodles: matte, only damp
+FLECKS = 0.25  # buckwheat's dark specks: their value against the noodle
+# Kit's Plated look is the parts' near-black block tint; chilled buckwheat noodles are a light grey-brown: the look
+# taken NOODLE_PALE toward Ceramic, then NOODLE_WARM toward Walnut, then lightened NOODLE_LIFT (a value shift)
+NOODLE_PALE, NOODLE_WARM, NOODLE_LIFT = 0.3, 0.25, 0.3
+NOODLE_GAP = -0.15  # the packed nest's gaps: a little darker
+STRAND_SIDES, STRAND_TAPER = 5, 0.1  # a modelled strand's round section, and its ends tapering over this share
+COIL_POINTS, LOOSE_POINTS = 36, 28  # points along a wound strand (over a turn and a half: smooth) and a loose one
+NEST_GRID = (26, 96)  # the nest's rings and segments: a smooth edge
+BROTH_ROUGH = 0.03  # a still liquid: a clear sheen
+BROTH_RIPPLE = ((9.0, 0.0008), (40.0, 0.0004))  # the surface's ripples: cells per stud, depth (studs)
+BROTH_SEE = 0.04  # the plate's throwing rings seen through the broth: their value swing
+BROTH_CLEAR = 0.85  # where the broth runs shallow up the rim it shows the glaze: mixed this far toward it at its edge
 BROTH_FAT = (120.0, 0.03, 0.2)  # beef broth's tiny fat beads: cells per stud, density, value
 BROTH_MENISCUS = 0.08  # cm: the broth climbing the plate at its edge
 BROTH_RINGS = 12  # the pool's rings: enough for the meniscus to curve
-BROTH_TOWARD = 0.3  # the broth: Kit's Ceramic (the plate seen through it) taken this far toward Brass, a clear beef
+BROTH_TOWARD = 0.15  # the broth: Kit's Ceramic (the plate seen through it) taken this far toward Brass, a clear beef
 # and radish broth's pale amber over a white plate
-BROTH_DEEP = -0.12  # the broth's value where it stands deepest, against its edge
+BROTH_DEEP = -0.05  # the broth's value where it stands deepest, against its edge
 TOPPING_ROUGH = {"egg": 0.45, "yolk": 0.6, "beef": 0.55, "cucumber": 0.45, "radish": 0.4, "pear": 0.4,
                  "sesame": 0.6}  # nothing on a cold plate is glossy: moist at most
 # looks with no Kit finish of their own, made from the nearest Kit looks: (base, toward, mix, value, saturation)
@@ -93,26 +97,26 @@ def _broth_mat(ctx, well):
     on the same texels (pp.broth uv_r), bakes the same."""
     glaze = ctx.finishes["Palette.Ceramic"]
     broth = pl.food_material(NAME + "Broth", pl.mix(glaze, ctx.finishes["Palette.Brass"], BROTH_TOWARD), BROTH_ROUGH)
-    dist, _ = pp.xy_length(broth)
+    dist, xy = pp.xy_length(broth)
     cup.shift(broth, cup.remap(broth, dist, well["r"], 0.1, 0.0, 1.0, smooth=True), value=BROTH_DEEP)
+    rings = pl.throw_rings(broth, xy)
+    cup.shift(broth, rings, value=BROTH_SEE)
+    cup.shift(broth, cup.math_op(broth, "SUBTRACT", 1.0, rings), value=-BROTH_SEE)
     cup.speckle(broth, 1.0, BROTH_FAT[0], BROTH_FAT[1], BROTH_FAT[2])
     clear = cup.remap(broth, dist, well["r"] * 0.9, well["rim_r"], 0.0, BROTH_CLEAR, smooth=True)
-    nodes, links = broth.node_tree.nodes, broth.node_tree.links
-    mx = nodes.new("ShaderNodeMix")
-    mx.data_type = "RGBA"
-    links.new(clear, mx.inputs["Factor"])
-    links.new(cup._base(broth), mx.inputs["A"])
-    mx.inputs["B"].default_value = materials.linear_rgba(glaze["rgb"])
-    links.new(mx.outputs["Result"], materials.principled(broth).inputs["Base Color"])
-    cup.bump(broth, cup.noise(broth, 1.0, 9.0, detail=2.0), 1.0, 0.0006, 1.0)
+    pl.tint(broth, clear, glaze)
+    for freq, depth in BROTH_RIPPLE:
+        cup.bump(broth, cup.noise(broth, 1.0, freq, detail=2.0), 1.0, depth, 1.0)
     return broth
 
 
 def _mats(ctx, well=None):
     """The dish's materials; the broth's only given the plate's well (a morsel has none)."""
     r = pl.noodle_r(ctx)
-    look = pl.mix(pl.food_look(ctx, MENU_KEY), ctx.finishes["Palette.Ceramic"], NOODLE_PALE)
-    body, strand = pp.noodle_materials(NAME + "Noodle", look, NOODLE_ROUGH, r, coil=True, flecks=FLECKS)
+    look = pl.mix(pl.mix(pl.food_look(ctx, MENU_KEY), ctx.finishes["Palette.Ceramic"], NOODLE_PALE),
+                  ctx.finishes["Palette.Walnut"], NOODLE_WARM)
+    body, strand = pp.noodle_materials(NAME + "Noodle", look, NOODLE_ROUGH, r, coil=True, flecks=FLECKS,
+                                       gap=NOODLE_GAP)
     for mat in (body, strand):
         cup.shift(mat, 1.0, value=NOODLE_LIFT)
     m = {"body": body, "strand": strand}
@@ -182,13 +186,13 @@ def _stage(ctx, stage, s, well, top, full, r, m, over=0.0):
     b = pp.broth(ctx.mesh_name("Broth", stage), well, level, PATCH["broth"], rings=BROTH_RINGS,
                  meniscus=pl.cm(ctx, BROTH_MENISCUS), uv_r=well["outer_r"])
     parts.append(pl.material_of(b, m["broth"]))
-    body = heap.mesh(ctx.mesh_name("Nest", stage), top, pl.CELLS[stage])
+    body = heap.mesh(ctx.mesh_name("Nest", stage), top, pl.CELLS[stage], rings=NEST_GRID[0], segments=NEST_GRID[1])
     parts.append(pl.material_of(body, m["body"]))
     paths = pp.coil_paths(heap, top, s["coil"], r, 30 + seed, points=COIL_POINTS)
     paths += pp.loose_paths(cx, cy, s["loose"], nr * 0.85, nr + 0.12, level, r, 40 + seed, points=LOOSE_POINTS,
                             dip=0.4)
     parts.append(pl.material_of(pl.strands(ctx.mesh_name("Strands", stage), paths, r, PATCH["strand"],
-                                           sides=STRAND_SIDES), m["strand"]))
+                                           sides=STRAND_SIDES, taper=STRAND_TAPER), m["strand"]))
     peak = (cx, cy, top + heap.h(cx, cy))
     if s["egg"]:
         parts += _egg(ctx, stage, peak, m)
@@ -263,7 +267,7 @@ def _finished(ctx, well, top, r, m):
     paths = pp.loose_paths(0.02, -0.03, FILM["strands"], 0.02, FILM["r"] * 0.8, top + r, r, 90,
                            points=LOOSE_POINTS, dip=0.0, tangle=0.4)
     parts.append(pl.material_of(pl.strands(ctx.mesh_name("Strands", stage), paths, r, PATCH["strand"],
-                                           sides=STRAND_SIDES), m["strand"]))
+                                           sides=STRAND_SIDES, taper=STRAND_TAPER), m["strand"]))
     sz = [pl.cm(ctx, CUCUMBER[0] * FILM["bit"])] + [pl.cm(ctx, v) for v in CUCUMBER[1:]]
     st = pp.sticks(ctx.mesh_name("Cucumber", stage), pp.flat_sticks(0.02, -0.03, FILM["cucumber"], FILM["r"] * 0.7,
                                                                      sz, top, 11),
@@ -287,7 +291,8 @@ def morsel_piece(ctx, name):
     m = _mats(ctx)
     box, turn = pl.along(pl.morsel_box(ctx, MENU_KEY))
     r = pl.noodle_r(ctx)
-    bundle = pl.material_of(pp.noodle_bundle(name + "Strands", box, r, MORSEL_STRANDS, 3, pl.MORSEL_CELLS[0]),
+    bundle = pl.material_of(pp.noodle_bundle(name + "Strands", box, r, MORSEL_STRANDS, 3, pl.MORSEL_CELLS[0],
+                                             sides=STRAND_SIDES, taper=STRAND_TAPER),
                             m["strand"])
     top = max(v.co.z for v in bundle.data.vertices)
     sz = [min(pl.cm(ctx, CUCUMBER[0]), box[0] * 0.8)] + [pl.cm(ctx, v) for v in CUCUMBER[1:]]

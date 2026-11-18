@@ -178,17 +178,24 @@ def _glaze(ctx, d):
                      d["foot_r"] * (1 - FOOT_W), 0.0, 1.0, smooth=True)
     cup.shift(mat, cup.math_op(mat, "MULTIPLY", foot, ring), value=RAW_CLAY[0], sat=RAW_CLAY[1])
     # relief: throwing rings round the well (radial waves), the glaze's orange-peel
-    wave = nodes.new("ShaderNodeTexWave")
+    in_well = cup.remap(mat, ln.outputs["Value"], d["rim_r"], d["well_r"], 0.0, 1.0, smooth=True)
+    cup.bump(mat, cup.math_op(mat, "MULTIPLY", throw_rings(mat, comb.outputs["Vector"]), in_well), 1.0, THROW_DEPTH,
+             1.0)
+    cup.bump(mat, cup.noise(mat, 1.0, PEEL_FREQ, detail=2.0), 1.0, PEEL_DEPTH, 1.0)
+    return mat
+
+
+def throw_rings(mat, xy):
+    """The house plate's throwing rings as a socket (0..1) in mat: a rings wave over xy, a vector socket in the plate's
+    frame with z 0 (for the glaze's relief, or a liquid over the well showing them through)."""
+    wave = mat.node_tree.nodes.new("ShaderNodeTexWave")
     wave.wave_type = "RINGS"
     wave.rings_direction = "SPHERICAL"
     wave.inputs["Scale"].default_value = 1.0 / THROW_PERIOD
     wave.inputs["Distortion"].default_value = 1.5
     wave.inputs["Detail"].default_value = 1.0
-    links.new(comb.outputs["Vector"], wave.inputs["Vector"])
-    in_well = cup.remap(mat, ln.outputs["Value"], d["rim_r"], d["well_r"], 0.0, 1.0, smooth=True)
-    cup.bump(mat, cup.math_op(mat, "MULTIPLY", wave.outputs["Fac"], in_well), 1.0, THROW_DEPTH, 1.0)
-    cup.bump(mat, cup.noise(mat, 1.0, PEEL_FREQ, detail=2.0), 1.0, PEEL_DEPTH, 1.0)
-    return mat
+    mat.node_tree.links.new(xy, wave.inputs["Vector"])
+    return wave.outputs["Fac"]
 
 
 def house_plate(ctx):
@@ -509,15 +516,31 @@ def grains(name, spots, size, seed, rect, ring_n=5, jitter=0.15):
     return obj
 
 
-def strands(name, paths, radius, rect, sides=4):
+STRAND_TIP = 0.35  # a tapered strand's radius at its very end, a share of its radius
+
+
+def _smooth_path(pts, passes):
+    """Chaikin corner cutting on a 3D polyline, its two ends kept: the turns rounded, no zig-zag."""
+    for _ in range(passes):
+        out = [pts[0]]
+        for a, b in zip(pts, pts[1:]):
+            out += [a.lerp(b, 0.25), a.lerp(b, 0.75)]
+        out.append(pts[-1])
+        pts = out
+    return pts
+
+
+def strands(name, paths, radius, rect, sides=4, taper=0.0, smooth=0):
     """Noodle strands: a tube of `radius` along each path (a list of Blender points), UVs on rect (u along the strand,
-    v round it), every strand sharing the patch."""
+    v round it), every strand sharing the patch. taper: the share of the strand's length at each end over which it
+    narrows to STRAND_TIP (0: only the end rings narrow a little). smooth: Chaikin passes rounding the path's turns
+    (each doubles its points)."""
     import mathutils
     u0, v0, u1, v1 = _inset(rect)
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new(kit.UV_NAME)
     for path in paths:
-        pts = [mathutils.Vector(p) for p in path]
+        pts = _smooth_path([mathutils.Vector(p) for p in path], smooth)
         n = len(pts)
         tang = [(pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized() for i in range(n)]
         ref = mathutils.Vector((0, 0, 1)) if abs(tang[0].z) < 0.95 else mathutils.Vector((1, 0, 0))
@@ -529,9 +552,13 @@ def strands(name, paths, radius, rect, sides=4):
                 if ax.length > 1e-9:
                     side = mathutils.Quaternion(ax.normalized(), tang[i - 1].angle(tang[i])) @ side
             up = tang[i].cross(side).normalized()
-            taper = 1.0 if 0 < i < n - 1 else 0.6
+            if taper:
+                t = min(i, n - 1 - i) / ((n - 1) * taper)
+                thin = STRAND_TIP + (1 - STRAND_TIP) * min(t, 1.0) ** 0.5
+            else:
+                thin = 1.0 if 0 < i < n - 1 else 0.6
             rings.append([bm.verts.new(pts[i] + (side * math.cos(2 * math.pi * k / sides)
-                                                 + up * math.sin(2 * math.pi * k / sides)) * radius * taper)
+                                                 + up * math.sin(2 * math.pi * k / sides)) * radius * thin)
                           for k in range(sides)])
         for i in range(n - 1):
             for k in range(sides):
@@ -664,11 +691,21 @@ def feather(ctx, mat, top, thick, r, drag=0.0, ring=0.0):
         line = cup.math_op(mat, "MULTIPLY", cup.remap(mat, fade, 0.2, 0.45, 0.0, 1.0, smooth=True),
                            cup.remap(mat, fade, 0.7, 0.5, 0.0, 1.0, smooth=True))
         cup.shift(mat, line, value=ring)
+    return tint(mat, fade, ctx.finishes[CERAMIC])
+
+
+def tint(mat, fac, look):
+    """mat's colour mixed toward a resolved look's colour by fac (a socket or a number, 0..1). Unlike a value or
+    saturation shift it moves the hue too (a white browning to gold)."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
     mx = nodes.new("ShaderNodeMix")
     mx.data_type = "RGBA"
-    links.new(fade, mx.inputs["Factor"])
+    if isinstance(fac, (int, float)):
+        mx.inputs["Factor"].default_value = fac
+    else:
+        links.new(fac, mx.inputs["Factor"])
     links.new(cup._base(mat), mx.inputs["A"])
-    mx.inputs["B"].default_value = materials.linear_rgba(ctx.finishes[CERAMIC]["rgb"])
+    mx.inputs["B"].default_value = materials.linear_rgba(look["rgb"])
     links.new(mx.outputs["Result"], materials.principled(mat).inputs["Base Color"])
     return mat
 

@@ -21,6 +21,9 @@ CREVICE = (-0.18, 0.25)  # the gaps between packed grains: value, roughness adde
 GRAIN_DEPTH = 0.35  # the packed grains' relief, a share of a grain's thickness
 
 
+STRAND_RELIEF = 0.8  # packed noodles' relief, a share of a strand's radius
+
+
 def grain_field(mat, size, seed=0.0):
     """A packed-grain height (0 in the gaps, 1 on a grain's crown) over object coordinates: three Voronoi fields of
     grain-shaped cells, each stretched along one axis, blended by a slow noise, so the grains lie every way."""
@@ -81,11 +84,13 @@ def surface_z(heap, top, x, y):
     return top + (heap.h(x, y) if heap is not None else 0.0)
 
 
-def drape(name, cx, cy, size, yaw, thick, top, rect, heap=None, lift=0.0, curl=0.0, grid=(10, 6), disc=None):
+def drape(name, cx, cy, size, yaw, thick, top, rect, heap=None, lift=0.0, curl=0.0, grid=(10, 6), disc=None,
+          wave=0.0, twist=0.0):
     """A thin slice laid over the food (or flat on the well): a slab `size` (length, width) studs turned by yaw
     (radians), `thick` thick, following the heap's surface `lift` above it, its long ends curling up by `curl` studs.
-    disc: a radius(theta) outline instead of the rectangle (an egg white, a pancake). UVs planar into rect, the top and
-    bottom faces on the same texels."""
+    disc: a radius(theta) outline instead of the rectangle (an egg white, a pancake). wave: studs it rumples up and down
+    along its length (a wilted leaf); twist: studs its long edges rise and fall against each other along it. UVs planar
+    into rect, the top and bottom faces on the same texels."""
     nx, ny = grid
     c, s = math.cos(yaw), math.sin(yaw)
     bm = bmesh.new()
@@ -102,7 +107,8 @@ def drape(name, cx, cy, size, yaw, thick, top, rect, heap=None, lift=0.0, curl=0
             else:
                 lx, ly = a * size[0] / 2, b * size[1] / 2
             x, y = cx + lx * c - ly * s, cy + lx * s + ly * c
-            z = surface_z(heap, top, x, y) + lift + curl * a * a
+            z = (surface_z(heap, top, x, y) + lift + curl * a * a + wave * (1 + math.sin(math.pi * (1.7 * a + 0.3)))
+                 + twist * b * math.sin(math.pi * a))
             row.append((x, y, z, (a + 1) / 2, (b + 1) / 2))
         pts.append(row)
     tops = [[bm.verts.new((x, y, z + thick)) for x, y, z, _, _ in row] for row in pts]
@@ -132,6 +138,78 @@ def drape(name, cx, cy, size, yaw, thick, top, rect, heap=None, lift=0.0, curl=0
     return obj
 
 
+def rings(name, spots, outer, inner, thick, rect, seed, segments=10, ragged=0.15):
+    """Sliced rings (scallion): an annulus of radius outer, hole inner, `thick` thick at each spot (x, y, z, yaw,
+    tilt), its edge a little ragged (each rim point moved by up to `ragged` of its radius), lying tipped by tilt. UVs:
+    round the ring along u, from its inner edge (v low) to its outer skin (v high) on rect, top and bottom alike."""
+    import random
+    import mathutils
+    rnd = random.Random(seed)
+    u0, v0, u1, v1 = pl._inset(rect)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new(kit.UV_NAME)
+    for x, y, z, yaw, tilt in spots:
+        m = (mathutils.Matrix.Translation((x, y, z)) @ mathutils.Matrix.Rotation(yaw, 4, "Z")
+             @ mathutils.Matrix.Rotation(tilt, 4, "X"))
+        squash = rnd.uniform(0.8, 1.0)  # a sliced ring is rarely round
+        ro = [outer * (1 + rnd.uniform(-ragged, ragged)) for _ in range(segments)]
+        ri = [inner * (1 + rnd.uniform(-ragged, ragged)) for _ in range(segments)]
+        loops = []
+        for rr, h in ((ro, -1), (ri, -1), (ri, 1), (ro, 1)):
+            loops.append([bm.verts.new(m @ mathutils.Vector((rr[k] * math.cos(2 * math.pi * k / segments),
+                                                              rr[k] * math.sin(2 * math.pi * k / segments) * squash,
+                                                              h * thick / 2))) for k in range(segments)])
+        vs = (1.0, 0.0, 0.0, 1.0)  # the outer skin high in v, the inner edge low (uv_split_material: below, above)
+        for a in range(4):
+            b = (a + 1) % 4
+            for k in range(segments):
+                k1 = (k + 1) % segments
+                f = bm.faces.new((loops[a][k], loops[a][k1], loops[b][k1], loops[b][k]))
+                for lp, (ll, kk) in zip(f.loops, ((a, k), (a, k + 1), (b, k + 1), (b, k))):
+                    lp[uv].uv = (u0 + (u1 - u0) * kk / segments, v0 + (v1 - v0) * (0.1 + 0.8 * vs[ll]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    obj = kit._object(name, bm)
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    return obj
+
+
+SCALLION_RING = (0.4, 0.25, 0.08)  # cm: a sliced scallion ring's outer radius, its hole's radius, its thickness
+SCALLION_ROUGH = 0.65  # fresh scallion: matte
+
+
+def scallion_material(ctx, name, rect):
+    """Sliced scallion's material for rings on rect: Kit's Scallion skin outside, its pale core inside."""
+    mat = pl.food_material(name, ctx.finishes["Food.Models.Finish.Scallion"], SCALLION_ROUGH)
+    uv_split_material(mat, (rect[1], rect[3]), ctx.finishes["Food.Models.Finish.ScallionCore"],
+                      ctx.finishes["Food.Models.Finish.Scallion"])
+    cup.mottle(mat, 1.0, 120.0, 0.06)
+    return mat
+
+
+def scallion(ctx, name, heap, top, n, seed, rect, lift=0.0, reach=0.85, flat=None):
+    """n thin, slightly ragged scallion rings lying on a heap (or flat on the well, flat=(x, y, r)), on rect."""
+    outer, inner, thick = (pl.cm(ctx, v) for v in SCALLION_RING)
+    spots = ring_spots(heap, top, n, thick, seed, reach=reach, lift=lift, flat=flat)
+    return rings(name, spots, outer, inner, thick, rect, seed)
+
+
+def ring_spots(heap, top, n, thick, seed, reach=0.85, lift=0.0, flat=None):
+    """Spots (x, y, z, yaw, tilt) for n rings lying on a heap's surface (or flat on the well around flat=(x, y, r)),
+    a little tipped."""
+    import random
+    rnd = random.Random(seed)
+    if flat:
+        fx, fy, fr = flat
+        pts = []
+        for _ in range(n):
+            a, d = rnd.uniform(0, 2 * math.pi), fr * math.sqrt(rnd.random())
+            pts.append((fx + d * math.cos(a), fy + d * math.sin(a), top))
+    else:
+        pts = [(p.x, p.y, p.z) for p, _ in heap.surface_points(top, n, seed, reach=reach)]
+    return [(x, y, z + thick / 2 + lift, rnd.uniform(0, 2 * math.pi), rnd.uniform(-0.35, 0.35)) for x, y, z in pts]
+
+
 def turned(name, profile, rect, segments=24):
     """A small turned piece (an egg half, a yolk) from a profile [(r, h)], its surface UVs put in rect."""
     obj = kit.lathe(name, profile, segments)
@@ -149,10 +227,11 @@ def place(obj, x, y, z, yaw=0.0, tilt=(0.0, 0.0), scale=(1.0, 1.0, 1.0)):
     return obj
 
 
-def sticks(name, spots, size, rect, bevel=0.3, segments=1, jitter=0.0, seed=0):
+def sticks(name, spots, size, rect, bevel=0.3, segments=1, jitter=0.0, seed=0, vary=0.0):
     """Julienned sticks (cucumber, carrot, scallion) or cut pieces: a bevelled box of `size` at each spot (x, y, z, yaw,
     pitch), every stick on the patch rect. segments: the bevel's rounds (1, a chamfer; more, a softened edge). jitter:
-    each corner moved by up to this share of the box along each axis, so no two pieces are the same cut."""
+    each corner moved by up to this share of the box along each axis, so no two pieces are the same cut. vary: each
+    piece's length and thickness scaled by up to this share either way (a cook's knife, not a machine)."""
     import random
     import mathutils
     rnd = random.Random(seed)
@@ -164,7 +243,8 @@ def sticks(name, spots, size, rect, bevel=0.3, segments=1, jitter=0.0, seed=0):
     faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
     for x, y, z, yaw, pitch in spots:
         m = (mathutils.Matrix.Translation((x, y, z)) @ mathutils.Matrix.Rotation(yaw, 4, "Z")
-             @ mathutils.Matrix.Rotation(pitch, 4, "Y"))
+             @ mathutils.Matrix.Rotation(pitch, 4, "Y")
+             @ mathutils.Matrix.Diagonal((1 + rnd.uniform(-vary, vary), 1.0, 1 + rnd.uniform(-vary, vary), 1.0)))
         vs = [bm.verts.new(m @ mathutils.Vector((a * hx * (1 + rnd.uniform(-jitter, jitter)),
                                                  b * hy * (1 + rnd.uniform(-jitter, jitter)),
                                                  c * hz * (1 + rnd.uniform(-jitter, jitter)))))
@@ -295,16 +375,16 @@ def _tangle(mat, r):
     return total
 
 
-def noodle_materials(name, look, roughness, r, coil=True, flecks=0.0, gap=None):
+def noodle_materials(name, look, roughness, r, coil=True, flecks=0.0, gap=None, relief=STRAND_RELIEF):
     """(body, strand) materials for noodles of a look and radius r: the body shows packed strands (coiled round the
-    nest's axis when coil, else tangled), the gaps between them darker by `gap` (default STRAND_GAP); flecks > 0 adds
-    dark specks (buckwheat)."""
+    nest's axis when coil, else tangled), the gaps between them darker by `gap` (default STRAND_GAP) and `relief` (a
+    share of a strand's radius) deep; flecks > 0 adds dark specks (buckwheat)."""
     body = pl.food_material(name + "Body", look, roughness)
     strand = _strand_waves(body, r, coil)
     cup.shift(body, cup.math_op(body, "SUBTRACT", 1.0, strand), value=STRAND_GAP if gap is None else gap)
     if flecks:
         cup.speckle(body, 1.0, 1.0 / (r * 0.8), 0.05, -flecks)
-    cup.bump(body, strand, 1.0, r * 0.8, 1.0)
+    cup.bump(body, strand, 1.0, r * relief, 1.0)
     cup.roughness(body, cup.math_op(body, "SUBTRACT", 1.0, strand), roughness, roughness + 0.2)
     s = pl.food_material(name + "Strand", look, roughness * 0.9)
     if flecks:
@@ -465,9 +545,9 @@ def torn_outline(length, width, seed, tear=0.18):
     return radius
 
 
-def noodle_bundle(name, box, r, n, seed, rect, twist=1.6, points=30):
+def noodle_bundle(name, box, r, n, seed, rect, twist=1.6, points=30, sides=4, taper=0.0):
     """A twist of n noodle strands lifted in a bite: a bundle along x, `box` (length, width, height), arching up in the
-    middle, the strands winding round its axis; resting on z = 0."""
+    middle, the strands winding round its axis (each `sides` round, tapered as pl.strands); resting on z = 0."""
     import random
     rnd = random.Random(seed)
     length, width, height = box
@@ -485,7 +565,7 @@ def noodle_bundle(name, box, r, n, seed, rect, twist=1.6, points=30):
             path.append((x, rr * math.cos(a) + width * 0.08 * math.sin(3 * t + k),
                          r + rad * 0.9 + arch * 0.5 + rr * math.sin(a) * 0.8))
         paths.append(path)
-    obj = pl.strands(name, paths, r, rect)
+    obj = pl.strands(name, paths, r, rect, sides=sides, taper=taper)
     lo = min(v.co.z for v in obj.data.vertices)
     for v in obj.data.vertices:
         v.co.z -= lo
