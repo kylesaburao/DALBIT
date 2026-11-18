@@ -113,8 +113,16 @@ local function heroLayer(engine: Engine, slot: Slot, pool: Pool?, turns: Turns?)
 end
 
 -- a drop's accent (pick, the accent shape's members) and its hero, the accent at most AccentShare of the lit lasers and
--- of the beams, both within the cap, each thinning taking turns
-local function dropLayers(rig: Rig, slot: Slot, hero: Layer?, pick: LaserDraw.Members, turns: Turns): (Layer?, Layer?)
+-- of the beams, both within the cap, each thinning taking turns: the accent's from its own record (accentTurns), so an
+-- accent's pick never spends the hero's turns
+local function dropLayers(
+	rig: Rig,
+	slot: Slot,
+	hero: Layer?,
+	pick: LaserDraw.Members,
+	turns: Turns,
+	accentTurns: Turns
+): (Layer?, Layer?)
 	if hero == nil then
 		return hero, nil
 	end
@@ -142,7 +150,7 @@ local function dropLayers(rig: Rig, slot: Slot, hero: Layer?, pick: LaserDraw.Me
 	end
 	local count = math.floor(rig.tuning.AccentShare * (#hero.members + #pick.members))
 	local share = math.floor(rig.tuning.AccentShare * math.max(0, beamsLeft)) // math.max(1, pick.perEmitter)
-	local accentMembers = fit(rig.layout, level, shape, from, math.min(count, share), turns)
+	local accentMembers = fit(rig.layout, level, shape, from, math.min(count, share), accentTurns)
 	for _, i in accentMembers do
 		taken[i] = true
 	end
@@ -183,15 +191,16 @@ local function burstLayers(rig: Rig, slot: Slot): (Layer?, Layer?)
 	return star, sunburst
 end
 
--- a stretch, its epochs not yet set (compile's epochs); its thinning takes turns. A drop with an accent thins its hero
--- once, after the accent's pick, so a set it doesn't show takes no turn
+-- a stretch, its epochs not yet set (compile's epochs); its thinning takes turns (a drop's accent from accentTurns). A
+-- drop with an accent thins its hero once, after the accent's pick, so a set it doesn't show takes no turn
 local function stepOf(
 	engine: Engine,
 	score: LaserScore.Score,
 	slot: Slot,
 	sections: SectionMap.Params,
 	pool: Pool?,
-	turns: Turns
+	turns: Turns,
+	accentTurns: Turns
 ): Step
 	local rig, map = engine.rig, sections
 	local isBuild = slot.phase == PHASE.Build
@@ -201,7 +210,7 @@ local function stepOf(
 	local hero = heroLayer(engine, slot, pool, if pick ~= nil then nil else turns)
 	local accent: Layer? = nil
 	if pick ~= nil then
-		hero, accent = dropLayers(rig, slot, hero, pick, turns)
+		hero, accent = dropLayers(rig, slot, hero, pick, turns, accentTurns)
 	end
 	local star, sunburst = nil, nil
 	if slot.burst then
