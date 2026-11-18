@@ -145,14 +145,14 @@ local function meal(session, mealId, seat, bites, start, now)
 end
 
 -- ---------------------------------------------------------------- the catalogue
-test("catalogue: 89 items by slot, in the panel's order", function()
-	eq(#Catalogue.List, 89, "items (decision 25, the VIP set, the premium line, the role titles, the first NEW IN SHOP batch and HEADLINER)")
+test("catalogue: 90 items by slot, in the panel's order", function()
+	eq(#Catalogue.List, 90, "items (decision 25, the VIP set, the premium line, the role titles, the first NEW IN SHOP batch, HEADLINER and SSAM MASTER)")
 	local per = {}
 	for _, item in Catalogue.List do
 		per[item.slot] = (per[item.slot] or 0) + 1
 	end
 	local expect = { CHOPSTICKS = 7, CUP = 7, TONGS = 5, PLATE = 4, PIN = 5, NECK = 9, HEAD = 7, FACE = 4, POCKET = 2,
-		HAND = 7, MOVE = 6, EMOTE = 4, TITLE = 22 }
+		HAND = 7, MOVE = 6, EMOTE = 4, TITLE = 23 }
 	for slot, n in expect do
 		eq(per[slot], n, "items in " .. slot)
 	end
@@ -217,7 +217,7 @@ test("catalogue: names, ids, prices and earn rules", function()
 			end
 		end
 	end
-	eq(earned, 17, "earned titles")
+	eq(earned, 18, "earned titles")
 	eq(bought, 4, "bought titles")
 	truthy(Catalogue.Played.MOVE and Catalogue.Played.EMOTE and not Catalogue.Played.HAND, "played slots")
 	-- the part specs are checked against the items by tests/parts.luau
