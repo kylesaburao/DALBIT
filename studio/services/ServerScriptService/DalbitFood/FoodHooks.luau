@@ -29,6 +29,11 @@
 --   onDelivered(tray)           FoodBus.Delivered: the tray laid (FoodLay.lay, which marks a gift's entries), GiftEvent for
 --       a gift, the meal's tally (FoodMeals.served). A carried tray (tray.carried = true: Life's server set it down
 --       through FoodBus.setDown, FoodTray's, which laid it) lays nothing more; its GiftEvent and tally still run
+--   poured(char: Model, target: Instance)   a pour's end, from EatDrinks through FoodWire.drinkHooks' poured (target: a glass
+--       entry or a diner): forwarded to the listener setPouredListener set (S6's FoodBond), nothing while none is set
+--   setPouredListener(listener: ((char: Model, target: Instance) -> ())?)   sets or clears the listener poured forwards to
+--   eatConnected(eat: any)      Food.server calls it once Eat connects: keeps the Eat API for S6
+--   eatApi() -> any?            the Eat API eatConnected kept, nil before it
 -- onOrder also fires world.orderEvent (ServerStorage.DalbitFood.OrderPlaced) with (player, tableKey) for an order taken.
 -- Values: Kit.Food.Table, Kit.Food.Menu (GiftMaxOpen).
 local FoodNames = require("./FoodNames")
@@ -44,10 +49,16 @@ local GIFT = FoodNames.GIFT
 -- problems
 type Inst = any
 
+export type PouredListener = (char: Model, target: Instance) -> ()
+
 export type FoodHooks = {
 	install: () -> (),
 	sendGift: (from: Inst, key: string, itemKey: string, payload: any) -> (boolean, string?),
 	onDelivered: (tray: any) -> (),
+	poured: (char: Model, target: Instance) -> (),
+	setPouredListener: (listener: PouredListener?) -> (),
+	eatConnected: (eat: any) -> (),
+	eatApi: () -> any?,
 }
 
 local FoodHooksModule = {}
@@ -260,7 +271,26 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		meals.served(tray)
 	end
 
+	local pouredListener: PouredListener? = nil
+	local eatApi: any? = nil
+	local function poured(char: Model, target: Instance)
+		local listener = pouredListener
+		if listener ~= nil then
+			listener(char, target)
+		end
+	end
+
 	return {
+		poured = poured,
+		setPouredListener = function(listener: PouredListener?)
+			pouredListener = listener
+		end,
+		eatConnected = function(eat: any)
+			eatApi = eat
+		end,
+		eatApi = function(): any?
+			return eatApi
+		end,
 		install = install,
 		sendGift = sendGift,
 		onDelivered = onDelivered,

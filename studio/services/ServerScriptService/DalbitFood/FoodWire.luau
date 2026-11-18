@@ -11,6 +11,7 @@
 --     noteSpill(char)          the spill on the player's meal (FoodMeals.noteSpill) for a player's character; an NPC's
 --         model (no player) is skipped
 --     stewWater(key) -> boolean   d.stewWater
+--     [PourRules.HOOK.poured](char, target)   d.poured (FoodHooks.poured), when given
 --   FoodWire.stewWater(d: StewDeps) -> (key) -> boolean   a splash into the table's stew pot: the first Stew entry
 --       at key (d.potsAt), its Stew state read (a pot with none is full as of now, as EatFood reads it), Stew.water,
 --       and the state written back with the Level its fill shows (levelFor over levels); false with no pot or a
@@ -28,6 +29,8 @@
 -- A job's id is one type end to end (C6): JobId, Service's job.id (a number), as FoodBus.postJob returns it and
 -- FoodBus.JobDone's { kind, key, spot, id } carries it back (TableJobs.payload); nothing converts it on the way.
 -- Types: Say, JobId, Post, DrinkDeps, Hooks, StewDeps, GrateDeps, GrateSwap.
+local PourRules = require("./PourRules")
+
 local FoodWire = {}
 
 -- a character, a Player or a TableItems entry: Instances, typed as any so the offline luau-analyze reports only real
@@ -76,12 +79,14 @@ export type DrinkDeps = {
 	playerOf: (char: Inst) -> Inst?, -- Players:GetPlayerFromCharacter
 	noteSpill: ((player: Inst) -> number?)?, -- FoodMeals' noteSpill
 	stewWater: (key: string) -> boolean,
+	poured: ((char: Inst, target: Inst) -> ())?, -- FoodHooks.poured
 	say: Say,
 }
 export type Hooks = {
 	postJob: Post,
 	noteSpill: (char: Inst) -> (),
 	stewWater: (key: string) -> boolean,
+	poured: ((char: Inst, target: Inst) -> ())?,
 }
 
 function FoodWire.drinkHooks(d: DrinkDeps): Hooks
@@ -98,7 +103,12 @@ function FoodWire.drinkHooks(d: DrinkDeps): Hooks
 		end
 		note(player)
 	end
-	return { postJob = postJob, noteSpill = noteSpill, stewWater = d.stewWater }
+	return {
+		postJob = postJob,
+		noteSpill = noteSpill,
+		stewWater = d.stewWater,
+		[PourRules.HOOK.poured] = d.poured,
+	}
 end
 
 export type StewDeps = {
