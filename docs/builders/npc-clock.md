@@ -24,6 +24,17 @@ The player spawn there has no floor under it: Play briefs teleport the player on
 - B3 follow-ups (lift guests, sky car guests, club and streets threads) and A1 are parked by the director.
 - Worktrees live beside the repo: k-bbq-roblox-npc-<name>.
 
+## batch2 (dir5, 2026-11-17)
+- Landing: F4-08 (leader ignores its own members), F4-09 (BuildRetry, Kit.Npc.BuildRetry), F4-10/11/12 (PoseHold,
+  BoardSpots, Machine.abandon), npc debt part 2 (LifeWarm, LifeDeps casts), B2 redo (PlanMemo opt-in, house walks only),
+  SkyCarBodies.join per house body (SkyCarJoin). Numerics check current (BuildRetry not a scene input). TestPlace Play
+  (playtest sonnet): start clean, all 73 house models in Characters, leader pace about 7.2, planHits 7, noPath 0.
+- Next MOONLIGHT check Play items: the sky car bay host greets a car party (no NoPath from the greet spot); house walks out
+  to the street: none stuck near plan (1600,-5) on floor G (TestPlace has no ground district).
+- Watch list: Gun+Kenji oscillating within 3 studs at (1586,14,-208) at speed 2-4 in the batch2 Play (unexplained).
+- Next pass: floor-150 dancer stuck near plan (184,170) (likely crowd boxing on the 4-stud spot grid; one box read of a
+  stalled dancer settles it, then the director brings lane vs give-way to the user); B3 follow-ups; A1 parked.
+
 ## Pause record (2026-11-17, form: pause; dir4, the user: "Begin closing up this session")
 - Phase / step: brief 61 item 242 (E) done and landed (51d7f9929), checked on MOONLIGHT and accepted (dir4 (a)). Three
   branches in flight, each pushed, none landed, none played:
