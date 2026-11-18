@@ -42,7 +42,9 @@
 --     accent's beams; an accent its own beams, off the hero's lasers), in this layer's colour and level; those that fit
 --     none are left out; a groove's or build's hero's last fallbacks are its own shape in each other neighbour group
 --     alone, in turn round from its first group, so a groove stays on one group and a build never lights more groups
---     than its step's (none for a groove hero on every laser);
+--     than its step's (none for a groove hero on every laser); a drop accent's last fallback is its hero's shape on the
+--     accent's own lasers within its beams (brief 76 item 4: the hero's shape stands in for its family), none for a
+--     whole-core hero or one of the accent's shape;
 --   - each stretch's epochs (LaserDraw's contract): consecutive stretches keep one epoch while their hero and accent
 --     shapes are the same, and take a new one where either changes; the burst's star beat, its sunburst and a build's
 --     sweep bar take their own. Between tracks, each REDUCE MOTION stretch and each forceable shape have epochs apart
