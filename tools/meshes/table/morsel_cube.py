@@ -1,0 +1,14 @@
+"""One bite of braised radish (mu jorim) held up on chopsticks (recipe Morsel; the dump's morsel_cube): the dish's own
+piece (table/_banchan_kinds.py and _banchan_look.py), fitted to the parts piece's box, one mesh per bite stage, bitten
+(n - k) / n; gone at b0. See table/_morsel.py."""
+from . import _morsel
+
+ITEM_ID = "morsel_cube"
+NAME = "RadishBite"
+TEX_SIZE = _morsel.TEX_SIZE
+KEY = "cube"  # the banchan piece kind
+SEED = 7  # the piece's draw
+
+
+def build(ctx):
+    return _morsel.held_stages(ctx, lambda name: _morsel.banchan_piece(ctx, name, KEY, SEED))
