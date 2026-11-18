@@ -9,6 +9,11 @@
 --   each rig writes only its venue's bus, and resting or releasing one leaves the other's writes going;
 --   stopping either rig's session (its tag removed) clears its bus and its VenueShows entry and leaves the other running;
 --   a family no writer covers warns once, naming it, through RigSession at its start, and only then;
+--   out of sight (F7-04): RigSight's gate over the rig's box (in sight with no camera, out beyond Margin plus Hysteresis,
+--     held between); RigSession hands a session back once as its sight turns false and runs no hook until it is true; a
+--     rig with no ClubRig script runs on Kit.ClientGate.Stadium; ECLIPSE's RigClub and ClubRig sleep together (RaveRig
+--     withdraws its ask and writes nothing, not even after Rave_HookWait) and wake together, and RigClub sleeps for
+--     ClubRig's Dormant alone;
 --   the mock's log: a line reads as its text however it is stored, and comparing logs by their parts finds every
 --     difference comparing their texts does (frame, writer, target, value, length), so a sameLogs can't pass on a change;
 --   the player DJ's deck on air (a stand-in for DalbitPlayer's MixOnAir, brief 61 item 146): RaveRig asks it for
@@ -30,6 +35,7 @@ local VenueNames = require("../client/VenueNames")
 local VenueShows = require("../client/VenueShows")
 local ClubNames = require("../client/ClubNames")
 local RaveRigNames = require("../client/RaveRigNames")
+local BuildNames = require("../../build/BuildNames")
 
 local suite = RaveSuite.new(...)
 local mock = RaveMock.new(suite)
@@ -84,6 +90,7 @@ local function standIn(worldOf: () -> any, log: Log): any
 				bus = deps.bus,
 				show = deps.show,
 				coverage = RigFamilies.Stadium,
+				sight = deps.sight,
 				warn = deps.warn,
 			}, function(parts: any): any
 				local input: any = {
@@ -282,6 +289,145 @@ test("stopping ECLIPSE leaves the second rig", function()
 	truthy(not busE.active, "nothing writes ECLIPSE's bus after its stop")
 	truthy(log.frames == frames + 60 and VenueShows.of(VENUE_S) ~= nil, "the second rig runs on")
 	truthy(log.releases == 0, "the second rig isn't released")
+end)
+
+-- the camera at x on the world's axis (the rigs' unit boxes stand at the origin), or none
+local function camera(w: any, x: number?)
+	put(w.ws, "CurrentCamera", if x ~= nil then { CFrame = RaveRoblox.cframe(RaveRoblox.v3(x, 0, 0)) } else nil)
+end
+-- clearly in and clearly out of each gate's sight
+local ECLIPSE_GATE, STADIUM_GATE = Kit.ClientGate.ClubRig, Kit.ClientGate.Stadium
+local NEAR = 1
+local FAR_E = ECLIPSE_GATE.Margin + ECLIPSE_GATE.Hysteresis + 100
+local FAR_S = STADIUM_GATE.Margin + STADIUM_GATE.Hysteresis + 100
+-- frames over a gate's Interval, so its next measurement has come
+local function overInterval(gate: any): number
+	return math.ceil(gate.Interval / mock.DT) + 2
+end
+-- the number of lines in a log written by writer
+local function writtenBy(lines: any, writer: string): number
+	local n = 0
+	for _, line in lines do
+		if string.find(line, "^%d+ " .. writer .. " ") ~= nil then
+			n += 1
+		end
+	end
+	return n
+end
+
+test("RigSight: in sight with no camera, out beyond Margin and Hysteresis, held between, in within Margin", function()
+	local w = mock.world({ track = TRACK_S, kit = Kit })
+	local RigSight = mock.envFor(w, w.scripts.RaveRig).require("./RigSight")
+	local gate = ECLIPSE_GATE
+	local sight = RigSight.of(w.rig, gate)
+	local function settle(x: number?): boolean
+		camera(w, x)
+		local seen = false
+		for _ = 1, overInterval(gate) do
+			seen = sight(mock.DT)
+		end
+		return seen
+	end
+	truthy(sight(mock.DT), "no camera is in sight, at the first step")
+	truthy(settle(nil), "and stays so")
+	truthy(not settle(FAR_E), "far: out of sight")
+	truthy(not settle(gate.Margin + gate.Hysteresis / 2), "between Margin and Hysteresis, out stays out")
+	truthy(settle(gate.Margin - 1), "within Margin: in sight")
+	truthy(settle(gate.Margin + gate.Hysteresis / 2), "between, in stays in")
+	-- between measurements the answer holds, whatever the camera does
+	camera(w, FAR_E)
+	truthy(sight(mock.DT), "the last answer holds until the next Interval")
+	truthy(not settle(FAR_E), "then the camera's distance decides")
+	truthy(settle(NEAR), "near again: in sight")
+end)
+
+test("a rig out of sight is handed back once and runs no hook; in sight it runs again", function()
+	local w, _, log = sideBySide()
+	camera(w, NEAR)
+	mock.play(w, FROM, 60)
+	local frames, releases = log.frames, log.releases
+	truthy(frames == 60 and releases == 0, "in sight: every frame runs, none released")
+	camera(w, FAR_S)
+	mock.play(w, FROM + 60, overInterval(STADIUM_GATE) + 60)
+	truthy(log.releases == releases + 1, "handed back once as the sight turned false: " .. log.releases)
+	local at = log.frames
+	truthy(at < frames + overInterval(STADIUM_GATE), "no frame after the measurement that turned it false: " .. at)
+	truthy(next(busS.heads) == nil and busS.wash == nil, "its bus handed back")
+	mock.play(w, FROM + 200, 60)
+	truthy(log.frames == at and log.releases == releases + 1, "out of sight: no frame, no second release")
+	camera(w, NEAR)
+	mock.play(w, FROM + 260, overInterval(STADIUM_GATE) + 60)
+	truthy(log.frames > at + 50, "in sight again: frames run: " .. log.frames)
+	truthy(busS.heads[1] == HEAD_LEVEL, "and write their bus")
+	truthy(log.releases == releases + 1, "no release on the way back")
+end)
+
+test("a rig with no ClubRig script gates on the stadium's Kit.ClientGate entry", function()
+	local w, _, log = sideBySide()
+	-- past ECLIPSE's margin and hysteresis, inside the stadium's: still in sight
+	truthy(FAR_E < STADIUM_GATE.Margin, "the stadium's margin is wider than ECLIPSE's far")
+	camera(w, FAR_E)
+	mock.play(w, FROM, overInterval(STADIUM_GATE) + 60)
+	truthy(
+		log.releases == 0 and log.frames == overInterval(STADIUM_GATE) + 60,
+		"the stadium's rig runs at ECLIPSE's far"
+	)
+end)
+
+test("ECLIPSE out of sight: ClubRig and RaveRig both write nothing, past Rave_HookWait, and wake together", function()
+	local w = sideBySide()
+	camera(w, NEAR)
+	mock.play(w, FROM, 120)
+	local attrs = data[w.rig].attrs
+	truthy(type(attrs[CLIENT.Rave_Own]) == "string" and busE.active, "in sight: RaveRig asks and writes")
+	truthy(attrs[BuildNames.Rig.Dormant] ~= true, "ClubRig runs")
+	camera(w, FAR_E)
+	mock.play(w, FROM + 120, overInterval(ECLIPSE_GATE) + 2)
+	truthy(attrs[BuildNames.Rig.Dormant] == true, "ClubRig sleeps")
+	truthy(attrs[CLIENT.Rave_Own] == false and not busE.active and next(busE.pars) == nil, "RaveRig's ask withdrawn")
+	local from = FROM + 120 + overInterval(ECLIPSE_GATE) + 2
+	mock.openLog()
+	mock.play(w, from, math.ceil((Kit.ClubLife.Rave.HookWait + 1) / mock.DT))
+	local lines = mock.closeLog()
+	truthy(
+		writtenBy(lines, "RaveRig") == 0,
+		"RaveRig writes nothing while out of sight: " .. writtenBy(lines, "RaveRig")
+	)
+	truthy(writtenBy(lines, "ClubRig") == 0, "ClubRig writes nothing while out of sight")
+	truthy(attrs[CLIENT.Rave_Own] == false, "no ask after Rave_HookWait (no OVER takeover)")
+	-- near again: both wake in the one measurement, the ask answered by ClubRig's own frame
+	camera(w, NEAR)
+	mock.play(w, from + 200, overInterval(ECLIPSE_GATE) + 30)
+	truthy(attrs[BuildNames.Rig.Dormant] == false, "ClubRig runs again")
+	truthy(
+		type(attrs[CLIENT.Rave_Own]) == "string" and attrs[CLIENT.Rave_Yield] == attrs[CLIENT.Rave_Own],
+		"asked and answered"
+	)
+	truthy(busE.active, "ECLIPSE's bus written again")
+end)
+
+test("RigClub sleeps while ClubRig is dormant even with the rig in sight, and wakes when it runs", function()
+	local w = sideBySide()
+	camera(w, NEAR)
+	mock.play(w, FROM, 120)
+	local attrs = data[w.rig].attrs
+	truthy(type(attrs[CLIENT.Rave_Own]) == "string", "asked")
+	attrs[BuildNames.Rig.Dormant] = true
+	mock.play(w, FROM + 120, 2)
+	truthy(attrs[CLIENT.Rave_Own] == false and not busE.active, "dormant ClubRig: the ask withdrawn")
+	mock.openLog()
+	mock.play(w, FROM + 122, math.ceil((Kit.ClubLife.Rave.HookWait + 1) / mock.DT))
+	local lines = mock.closeLog()
+	truthy(
+		writtenBy(lines, "RaveRig") == 0,
+		"no write, no takeover after Rave_HookWait: " .. writtenBy(lines, "RaveRig")
+	)
+	attrs[BuildNames.Rig.Dormant] = false
+	mock.play(w, FROM + 300, 60)
+	truthy(
+		type(attrs[CLIENT.Rave_Own]) == "string" and attrs[CLIENT.Rave_Yield] == attrs[CLIENT.Rave_Own],
+		"runs again"
+	)
 end)
 
 -- a coverage without one family, as a Kit family nobody lights

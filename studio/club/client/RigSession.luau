@@ -9,6 +9,8 @@
 --     deps.show                 the venue's show session (RaveRigVenue's handle), or nil when the venue runs none: no input
 --                               is set, no frame is stepped and the hooks' frame is nil
 --     deps.coverage             the venue's RigFamilies coverage
+--     deps.sight                the rig's sight (RigSight.of), or nil for a rig that runs wherever it is: asked once each
+--                               frame, before anything else
 --     deps.warn                 Roblox's warn
 --     make(parts) -> Drive      builds the drive's own parts over parts.scope (the session's lifetime: what it adds is
 --                               cleaned at stop) and parts.roomBus (the venue's room writers, which the drive turns off)
@@ -17,6 +19,11 @@
 --     its Arch and the show's fixtures); the session as the venue's VenueShows entry until stop (this module is the
 --     entry's one writer, and the handle stops with it); make; the frame on RunService.RenderStepped.
 --     Each frame, in order:
+--       deps.sight(dt)                a session out of sight does nothing more: it is handed back at once (drive.release,
+--                                     once, as the sight turns false; the room writers' bus and the drive's parts as at
+--                                     stop) and runs no hook until the sight is true again. Coming back is the join-mid-
+--                                     set path: the music's position has moved on, which the drive's seek check takes
+--                                     as any other jump
 --       drive.input(dt) -> Input?     the music, the comfort's values and everything the drive reads for the frame; nil is
 --                                     no frame this tick: drive.rest(dt), and nothing below runs
 --       drive.comfort                 the show's comfort record from the Input, with or without a show
@@ -50,6 +57,8 @@ local Scope = require("../DalbitShared/Scope")
 type Frame = VenueShow.Frame
 
 export type Venue = RaveRigVenue.Venue
+-- whether the rig is in sight this frame (RigSight.Sight), asked once each frame with its seconds
+export type Sight = (dt: number) -> boolean
 export type Session = { scope: Scope.Scope, release: () -> () }
 -- what the runner hands a drive's start; RigClub's and RigStadium's headers say which fields each reads
 export type RigDeps = {
@@ -62,6 +71,7 @@ export type RigDeps = {
 	track: string,
 	show: RaveRigVenue.Handle?,
 	beams: VenueBeams.Beams,
+	sight: Sight?,
 	warn: (message: string) -> (),
 }
 export type Deps = {
@@ -70,6 +80,7 @@ export type Deps = {
 	bus: RaveBuses.Bus,
 	show: RaveRigVenue.Handle?,
 	coverage: RigFamilies.Coverage,
+	sight: Sight?,
 	warn: (message: string) -> (),
 }
 -- what the session built for the drive
@@ -101,8 +112,27 @@ export type Drive = {
 local RigSession = {}
 
 -- the frame's order (the header's)
-local function frameHandler(show: RaveRigVenue.Handle?, roomBus: RoomBus.Handle, drive: Drive): (dt: number) -> ()
+local function frameHandler(
+	show: RaveRigVenue.Handle?,
+	roomBus: RoomBus.Handle,
+	drive: Drive,
+	sight: Sight?
+): (dt: number) -> ()
+	-- whether the session runs: it starts in sight, and a sight that turns false hands everything back once
+	local seen = true
 	return function(dt: number)
+		if sight ~= nil then
+			local now = sight(dt)
+			if now ~= seen then
+				seen = now
+				if not now then
+					drive.release()
+				end
+			end
+			if not now then
+				return
+			end
+		end
 		local input = drive.input(dt)
 		if input == nil then
 			drive.rest(dt)
@@ -144,7 +174,7 @@ function RigSession.start(deps: Deps, make: (parts: Parts) -> Drive): Session
 		end)
 	end
 	local drive = make({ scope = scope, roomBus = roomBus })
-	scope:add(RunService.RenderStepped:Connect(frameHandler(show, roomBus, drive)))
+	scope:add(RunService.RenderStepped:Connect(frameHandler(show, roomBus, drive, deps.sight)))
 	return { scope = scope, release = drive.release }
 end
 
