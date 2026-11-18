@@ -5,10 +5,12 @@ Meshes:
 - Body: the slab on the parts Tablet's box with rounded corners and eased edges; a black glass front (the screen's
   area a shade deeper than its bezel, a camera dot in the top bezel), a satin graphite frame round its edge and a
   dark back. Its front sits on the parts slab's front, under the kept Screen part.
-- Stand: the brass foot plate, lip and strut on the parts pieces, eased edges.
-Kept parts (docs/detail-notes/72/mesh-contract.md section 4): Screen shown (TabletScreenClient and brief 71 draw on its
-top face), Tablet hidden (the MENU ProximityPrompt hangs on it), the three ScreenRow parts shown (FoodDevices.setNote
-finds them by name and hides them under a note)."""
+- Stand: the brass foot plate, lip and strut on the parts TabletFoot, TabletLip and TabletStrut, eased edges. These are
+  three of the tablet's own parts; the separate FoodDevices.tabletStand (no caller) is out of brief 72 and has no item.
+Kept parts (docs/detail-notes/72/mesh-contract.md section 4): Screen shown (TabletScreenClient draws on its top face;
+brief 71's OrderRowClient finds it by name as a direct child of the model and floats its row over it, clear of the
+model's bounding box, which the meshes keep to the parts box), Tablet hidden (the MENU ProximityPrompt hangs on it),
+the three ScreenRow parts shown (FoodDevices.setNote finds them by name and hides them under a note)."""
 import mathutils
 
 from items import _chop_kit as C

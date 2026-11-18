@@ -27,11 +27,13 @@ WEAVE_PITCH = 0.012  # studs: one weaver's height
 WEAVE_RELIEF = 0.003  # studs of relief in the normal map
 FOOT_EASE = 0.008  # studs: the basket's eased bottom edge
 LEAF_T = 0.004  # studs: a leaf's sheet (the parts leaf's 0.012 slab reads as card)
-LEAF_GRID = (18, 12)  # a leaf's grid along and across
+LEAF_GRID = {"Lettuce": (32, 12), "Perilla": (40, 12)}  # a leaf's grid along and across: at least three stations
+# per edge ruffle or serration along it, so the edge reads as a wave, not a zigzag; the Leaves mesh stays under the
+# import limit (6 lettuce and 3 perilla: about 16,700 triangles)
 LETTUCE_CUP = 0.15  # how far a lettuce leaf's edges curl in, a share of its width
 LETTUCE_RUFFLE = (0.014, 7.0)  # its edge's ruffle: studs, waves along the leaf
 PERILLA_CUP = 0.08
-PERILLA_TEETH = 16  # serrations down each side
+PERILLA_TEETH = 12  # serrations down each side
 PERILLA_TOOTH = 0.05  # a serration's depth, a share of the half width
 VEIN_RELIEF = 0.0012  # studs of relief for the ribs and veins
 SHEET = "Sheet"  # the leaves' point attribute: (along, across, face), _setting.grid_shell
@@ -130,7 +132,7 @@ def _leaf(ctx, piece, kind, centre_dir):
         return (x, -L / 2 + uu * L, s * w)
 
     obj = S.grid_shell(ctx.mesh_name(kind, round(piece["cf"]["pos"][0], 3), round(piece["cf"]["pos"][2], 3)),
-                       LEAF_GRID[0], LEAF_GRID[1], point, LEAF_T, attr=SHEET)
+                       LEAF_GRID[kind][0], LEAF_GRID[kind][1], point, LEAF_T, attr=SHEET)
     S.to_world(obj, S.cf4(piece))
     return obj
 

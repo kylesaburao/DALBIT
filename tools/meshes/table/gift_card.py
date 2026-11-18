@@ -28,9 +28,11 @@ TRIM_BEVEL = 0.003  # studs: the brass strips' eased edges
 CARD_RELIEF = 0.0004  # studs of fibre relief
 WIDTH_STEPS = 24  # the card's sections along its width
 
+# close-ups from just off the card's -z end (azimuth 0 looks from -z, lib/render._aim), so the fold and the feet show
+# in profile with the faces at a glancing angle, not square on to a plain white panel
 DETAILS = (
-    ("fold", (0.0, 0.16, 0.16), 0.1, 70, 15),
-    ("foot and brass", (0.045, 0.01, 0.16), 0.08, 70, 15),
+    ("fold", (0.0, 0.155, -0.16), 0.1, 25, 25),
+    ("foot and brass", (0.045, 0.012, -0.16), 0.08, 30, 20),
 )
 
 
