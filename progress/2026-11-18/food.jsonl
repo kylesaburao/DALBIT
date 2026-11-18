@@ -2,3 +2,4 @@
 {"id":"food:2","writer":"food","seq":2,"t":"2026-11-18T01:51:18.345Z","task":"brief74:merge","kind":"start","owner":"food","title":"brief 74 S1/S3/S4 into food-74","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":10353}
 {"id":"food:3","writer":"food","seq":3,"t":"2026-11-18T01:51:18.360Z","task":"brief72:vessels","kind":"start","owner":"food","title":"72 item 18 drink vessels","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":10353}
 {"id":"food:4","writer":"food","seq":4,"t":"2026-11-18T01:51:41.113Z","task":"brief74:merge","kind":"start","owner":"food","title":"brief 74 merge S1 S3 S4 and main","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-food-74","branch":"food-74","host_pid":13750}
+{"id":"food:5","writer":"food","seq":5,"t":"2026-11-18T01:54:52.568Z","task":"brief74:merge","kind":"done","result":"pass","sha":"6cf1f1256"}
