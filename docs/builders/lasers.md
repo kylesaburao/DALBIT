@@ -1,30 +1,54 @@
 # lasers: the laser and show engine, and the stadium's interior lighting zone
 
-## Current state (2026-11-17, director session d2)
+## Pause record (2026-11-18, closeout for director session d2)
 
-- **Phase / step:** brief 76 (laser patterns) is integrated, fixed and regenerated on `lasers-76-eng`, waiting for
-  d2's go to run the landing set and land.sh. Item 13's Play follows the landing, in TestPlace6 (closed until then;
-  the Building and stadium need a rebuild there by this area's moonlight-writer).
-- **Done this session:**
-  - The six packages cherry-picked in order (cap, sync, score, chase, snap, fire) onto `lasers-76` rebased on main
-    (ad319c375). The laseraims fixture's room methods: chase's `Steps`, snap's `Poses`, `Lattice`, `Wheel`
-    (pinwheel), `Line`.
-  - Three fix packages stacked on `lasers-76-eng`: fixcap (rave_bus and rave_hook test stimuli at the 20/s gap;
-    production unchanged; the reviewer checks them), fixscore (item 21: Room in stepOf's LEVELS; a test bug in the
-    reshuffle check), eng (item 22's steady frame with no RoomShow under the refuse gate;
-    `LaserSnapShapes.darkByDesign`; the whole-rig hit as the venue sweep with the facing rule; the dark-accent
-    facing fallback; LaserFit's even turns, runs keyed by drawn shapes, the accent's own Turns record).
-  - The director's decisions are in brief 76 round 4 and item 20's builder's readings; item 13's Play cut is under
-    item 13.
-  - Narrowed set green (24/0); gate ALL PASS (ab4bacc19); PreparedNumerics regenerated (324de16e1: dependency
-    digests only, the scene numerics unchanged; check PASS).
-  - The dir5-era worktrees: the six package worktrees, `77` and `pause-docs` removed clean. `pause` was
-    force-removed holding an uncommitted older draft of this file, against BUILDER.md "No forced discards"; main
-    held the newer record, so nothing was lost.
-- **Next:** on d2's go, the landing set (which_suites' list) and land.sh (it stops for the show data: send d2 the sha
-  and range; dir5 clears it). Then item 13's Play (3 captures, 4 reads), then this file and the reviewer items.
-- **Reviewer items:** the fixcap test changes; the LaserFit thinning change (kept units on existing tracks after the
-  first run); runs keyed by drawn shapes.
+- **Brief 76 is live on main** (78809b4f7, landed by d2; gate ALL PASS). Item 13's Play ran in TestPlace6 at
+  3978fda97: ECLIPSE main bursts, stadium intro steady, the build quickening and the whole-rig white downbeat hit all
+  passed; REDUCE MOTION showed 0 flashes. The stadium drop failed (it stayed lit between hits); the cause was the
+  engine's catch-up rule at low frame rates, fixed in the follow-up below. A reviewer passed the 3 captures with nits.
+- **The follow-up (brief 76 items 24 and 25, plus the Play's fixes)** is on `lasers-24-hold` at d5ffb8231 (pushed;
+  the fix is cbb87e3ed, d5ffb8231 an empty WIP marker), based on 3978fda97, so it needs a rebase onto main. d2 said
+  the user wants it pushed to main with no Play ("Skip the test play and just get it in") and that d2 rebases and
+  pushes it. It holds:
+  - the flash hold: `Kit.LaserEngine.Engine.Fire` FramesPerSecond 60, HoldFrames 4, PeakHoldFrames 3, OnShare 2/3,
+    PeakDivisors {3, 6} (item 25: triplet steps in a drop's first bar only); OnBeats removed; LaserFire.floors and
+    halving; builds and main snap to whole bursts per bar (LaserFire.onBar);
+  - the stadium drop fix: LaserFrame.burstOn keeps the shown burst (Engine.lastBurst), so an off frame separates two
+    bursts at low frame rates; a step of a burst gap or more is a jump and clears it;
+  - group_chase: a lone laser alternates on and off by chase step (d2's option 1);
+  - a drop accent goes dark with a hero that is dark by design; `LaserField.fits` leaves an unholdable snap beam dark;
+  - the strobe lattice and room chase are floored by the hold;
+  - the sliver rule (pieceHolds) was tried and removed (d2).
+- **Its checks:** laser_engine passes 72/0 run directly (the implementer's log, not run_suites); eclipse_spans and
+  laser_chase_shapes pass; the other suites passed before the last engine changes. Not yet run on the final tip: the
+  ten suites together (laser_fire, laser_engine, laser_snap_shapes, laser_chase_shapes, laser_group_shapes,
+  laser_fan_moves, eclipse_spans, laser_stadium, laser_headroom, laser_shape_wiring) and `code_quality
+  --check-new`. Test changes the reviewer should see: laser_engine's off-frame allowance (partedBursts), the probe
+  across the lattice's dark, the hero-dark rule, and one frame's slack on the slow-frame bound (all d2's orders).
+- **No regeneration needed:** the prepared show data holds no laser timing (the last regeneration changed only
+  digests). The procedure is now generate, `numerics check --plain`, the focused suites and proofs (d2b37f142; no
+  `numerics stamp`); data is stale only when a show input in tools/show_inputs.txt or a Kit value the show compiler
+  reads changes.
+- **Next session, in order:**
+  1. If the follow-up isn't on main yet: rebase `lasers-24-hold` onto main, run the ten suites once and the gate once,
+     push (no Play, the user's word).
+  2. The test cuts (the user's 5 s budget, "Budget + delete the heavy kinds"; rust's audit rows): time each club,
+     show, rave, stadium_render, dance and venuestage suite alone first, cut only those really over 5 s; DELETE rows
+     go, CUT rows get a small fixture, ASK rows (flash_cap, rave_bus, rave_hook, rave_room, laser_engine,
+     laser_fan_moves, eclipse_spans, laser_fit, the rest of laser_*) keep their rule on a small sample (a few bars,
+     one venue). One branch, tests only, no Play, normal landing.
+  3. A read-only look at the Hanmadang "no music player" warning (likely streaming at teleport).
+- **Place:** TestPlace6 holds the Building and stadium rebuilt at 3978fda97 (gates passed, backups removed); three
+  stale scripts Rojo left (LaserGroups, NpcAnimSwitch, DjSwapWalk) were deleted there with d2's yes. MOONLIGHT will
+  need the same size-compare check when this range reaches it.
+- **Worktrees** beside the repo, `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-lasers/`: `24-hold` (the follow-up),
+  `76-eng` (brief 76, landed; removable), `76`, `76-fixcap`, `76-fixscore` (stacked, removable), `diag` (detached,
+  removable), `area` (this record); `tp6-writer-brief.md` and `tp6-play-brief.md` (the TestPlace6 briefs),
+  `76-common.md`, `tp6-old/`. Remove clean ones with plain `git worktree remove`.
+- **Process notes:** the pause worktree was force-removed earlier holding an older uncommitted draft of this file,
+  against BUILDER.md "No forced discards" (main had the newer record; nothing lost). One classifier denial (a
+  rebase plus force-with-lease push) was reported and not retried. `tools/rs/bin/mwait` is missing in checkouts;
+  `~/.cargo/bin/mwait` works.
 
 Started 2026-11-16 by the director (session dir4). Earlier owners' state: `docs/builders/b5-lasers.md` (flash cap,
 rapid firing, tower shapes) and `docs/builders/b6-club.md` (the club and stadium rig, the movement-data procedure).
@@ -113,6 +137,9 @@ rapid firing, tower shapes) and `docs/builders/b6-club.md` (the club and stadium
 - **Hanmadang warning** (quality's MOONLIGHT Play, d2): "RigStadium (hanmadang): no music player for zone Hanmadang;
   the rig rests dark" was logged while the rig was lit. Read-only diagnosis after the brief 76 landing: startup order
   or a real miss, and the smallest fix.
+- **Next-pass nits from item 13** (d2): a lone red beam in the stadium drop; the dark pitch floor; heavy bloom at the
+  downbeat hit; the cross_x accent pair (Laser020/026) can't reach its shape on the stadium (the facing fallback draws
+  it: keep cross_x off the stadium accent menu or fix its aim); the wipe's Laser023/017 "left dark" (13 frames).
 - **STAFF panel room row:** `ClubLightsNames.Laser.LEVELS` has no "room", so a room force can't be pressed (the
   engine draws one, item 21). Next pass, not brief 76 (d2).
 - From b5-lasers: `pattern_probe` and room-wide onset counts; item 61's Play items.
