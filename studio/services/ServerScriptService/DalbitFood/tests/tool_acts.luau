@@ -612,6 +612,52 @@ test("blow: a hot piece out gets CooledAt and is dressed and gripped again; a co
 	eq(select(2, toolsOf(w3).blow(them)), R.Spot, "a glass is not blown")
 end)
 
+-- catches: a piece's Tool with no HotUntil (the hotbar asks Hold for a piece already cool), a HotUntil already past while
+-- the piece is hot, a Grade the grill's seconds do not give, a blown piece whose Tool still reads hot (HotUntil not cut
+-- to CooledAt, also when it is picked up again after the blow), and a non-piece Tool that carries either attribute
+test(
+	"Tool heat: a piece's Tool shows its grade and HotUntil, cut to CooledAt by a blow; a non-piece shows none",
+	function()
+		local BiteRules = require("../../../ReplicatedStorage/DalbitFood/BiteRules")
+		local w = newWorld()
+		local me = player("a")
+		local t = toolsOf(w)
+		local downAt = w.clock
+		pieceOut(w, me, "Brisket", { Class = "Cut", Secs1 = 10, Secs2 = 12 })
+		local tool = carried(w, me).tool
+		eq(tool.attrs.Grade, "Perfect", "both sides in the done window")
+		eq(
+			tool.attrs.HotUntil,
+			downAt + Stage.DEPTH.HotSeconds,
+			"the heat ends the hot seconds after it left the grill"
+		)
+		eq(BiteRules.hotAt(tool.attrs.HotUntil, nil, w.clock), true, "hot now, as the hotbar reads it")
+		w.clock += 1
+		eq(t.blow(me), true)
+		eq(tool.attrs.HotUntil, w.clock, "a blown piece's heat ends at CooledAt")
+		eq(BiteRules.hotAt(tool.attrs.HotUntil, nil, w.clock), false, "cool at once, so no Hold is asked")
+		eq(tool.attrs.Grade, "Perfect", "the blow leaves the grade")
+		local w2 = newWorld()
+		local them = player("b")
+		local downAt2 = w2.clock
+		pieceOut(w2, them, "Brisket", { CooledAt = downAt2 + 2, Class = "Cut", Secs1 = 10, Secs2 = 40 })
+		local blownTool = carried(w2, them).tool
+		eq(blownTool.attrs.HotUntil, downAt2 + 2, "a piece taken up after its blow stays cool")
+		eq(blownTool.attrs.Grade, "Burnt", "a side past the char delay")
+		local wUnder = newWorld()
+		local third = player("c")
+		pieceOut(wUnder, third, "Brisket", { Class = "Cut", Secs1 = 3, Secs2 = 12 })
+		eq(carried(wUnder, third).tool.attrs.Grade, "Under", "a side short of done")
+		local wGlass = newWorld()
+		local you = player("d")
+		local glass = wGlass.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1, DownAt = wGlass.clock })
+		eq(wGlass.api.handPick(you, KEY, glass.Name), true)
+		local glassTool = carried(wGlass, you).tool
+		eq(glassTool.attrs.Grade, nil, "a glass has no grade")
+		eq(glassTool.attrs.HotUntil, nil, "a glass has no heat")
+	end
+)
+
 -- catches: a wrap minted without its contents' tokens, the folded piece's dip lost, a PERFECT piece inside not marked,
 -- or the wrap's own dip not reaching its entry
 test(

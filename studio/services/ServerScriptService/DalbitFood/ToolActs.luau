@@ -99,10 +99,12 @@ type Act = (char: Diner) -> (boolean, string?)
 export type SpotInfo = { id: string, kind: string, capacity: number, pivot: any, size3: any }
 
 -- the eating-depth reads that need Kit and the Roblox side (CarriedItems.depth): the dipping dish's well under a world
--- point on a Dip spot (nil: over neither well), and whether a carried piece's entry is hot at now (server time)
+-- point on a Dip spot (nil: over neither well), whether a carried piece's entry is hot at now (server time), and the
+-- grade and heat's end its Tool shows (nil, nil for an entry that is not a frozen piece)
 export type Depth = {
 	sauceAt: (spot: SpotInfo, at: any) -> EatDepthNames.Sauce?,
 	hot: (entry: Entry, now: number) -> boolean,
+	heat: (entry: Entry) -> (EatDepthNames.Grade?, number?),
 }
 
 export type World = ToolHold.World & {
