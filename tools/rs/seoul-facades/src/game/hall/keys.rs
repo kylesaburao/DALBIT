@@ -8,9 +8,10 @@
 //! ([`super::super::junction::keys::PieceShape`]) and a face is J's ([`Face`]).
 
 use super::super::junction::keys::{Face, JunctionKey};
-use super::super::junction::lights::SOFFIT_KIND;
+use super::super::junction::lights::{PARK_SOFFIT_KIND, SOFFIT_KIND};
 use super::super::park::lights::{BOLLARD_KIND, UPLIGHT_KIND};
 use super::lights::LIFT_CAR_KIND;
+use super::pond::POND_KIND;
 use crate::game::garden_fit::{LANTERN_KIND, STEP_KIND};
 use crate::names::named_enum;
 use crate::{FacadeError, Result};
@@ -150,10 +151,14 @@ named_enum! {
 }
 
 named_enum! {
-    /// A light's `Kit.Light` kind, each named by the module that already emits it (the table writes `kit:<kind>`).
+    /// A light's `Kit.Light` kind, each named by the module that emits it (the table writes `kit:<kind>`; a park
+    /// Soffit is the table's Soffit built as `game::light_face::kit_kind` says, and the pond's lights are
+    /// [`super::pond`]'s).
     pub enum LightKind {
         /// Under the cross beams.
         Soffit => SOFFIT_KIND,
+        /// Under the cross beams over the park, on the beam's side.
+        ParkSoffit => PARK_SOFFIT_KIND,
         /// At a column's foot and under a tall tree.
         GardenUplight => UPLIGHT_KIND,
         /// In a bollard's lamp.
@@ -164,6 +169,8 @@ named_enum! {
         GardenStep => STEP_KIND,
         /// In a lift cab's ceiling panel.
         LiftCar => LIFT_CAR_KIND,
+        /// On the ring over the pond.
+        GardenPond => POND_KIND,
     }
 }
 

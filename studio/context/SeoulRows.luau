@@ -28,7 +28,7 @@
 --   PartNames, PartTags, PartAttrs (each value as decoded, a CFrame or Color3 included); Lights (spot, surface, point:
 --     Brightness, Range, Color from the colour finish, Shadows, Enabled, and a spot's or surface's Angle and Face;
 --     "kit:<kind>" through Kit.light with the face (a kind in Kit.Atmosphere.DayNight.kinds also tags its part through
---     Kit.dayNight, so the sky's DayNight lights it by the hour), then Enabled and Shadows as the row says);
+--     Kit.dayNight, so the sky's DayNight lights it by the hour), then Enabled as the row says, its Shadows the kind's);
 --     Attachments (offsets in the part's own plan axes: ox along sx, oy along sy, oz up, so Position = (ox, oz, -oy) as
 --     Size is (sx, sz, sy)); AttachTags and AttachAttrs on those Attachments, LightTags and LightAttrs on those Lights
 --     (each value as decoded); Beams (Attachment0 and 1, widths, LightEmission, Segments, FaceCamera, Enabled, Color from
@@ -219,9 +219,9 @@ local function buildLight(set: Set, kit: SeoulKit, row: LightRow, part: BasePart
 	local f = if row.face == "" then nil else set.faces[row.face]
 	if string.sub(row.class, 1, #L.Kit) == L.Kit then
 		local kind = string.sub(row.class, #L.Kit + 1)
+		-- Kit.light sets the kind's Shadows; the row's are for the plain classes only
 		local l = kit.Kit.light(part, kind, f)
 		l.Enabled = row.enabled
-		l.Shadows = row.shadows
 		if kit.Kit.Atmosphere.DayNight.kinds[kind] ~= nil then
 			kit.Kit.dayNight(part)
 		end

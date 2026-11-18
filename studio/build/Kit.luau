@@ -985,6 +985,8 @@ Kit.Light = {
 	-- firelight throws the furniture's shadows (the client motion script flickers it)
 	Fireplace = { class = "PointLight", Color = Kit.LightColorEmber, Brightness = 1.2, Range = 10 },
 }
+-- the park's ceiling lights on their beams' long sides: a soft warm glow on the wood, no stripes (brief 79 item 15)
+Kit.Light.ParkSoffit = { class = "SurfaceLight", Brightness = 0.05, Range = Kit.Light.Soffit.Range, Shadows = false }
 
 -- phase 5o step A: the ground district's street lamps (District.luau), a pool on the walk under each head: from a 14
 -- high head (DETAIL_GROUND lamp.h) Range 20 reaches the paving with margin and the wide cone spreads about the
@@ -12156,6 +12158,8 @@ Kit.Light.GardenStep = { class = "SurfaceLight", Brightness = 0.5, Range = 6, An
 Kit.Light.GardenLantern = { class = "PointLight", Brightness = 0.8, Range = 14 }
 -- a feature pine's uplight at its foot, up into the canopy (Range reaches the tallest pine's top), with shadows
 Kit.Light.GardenUplight = { class = "SpotLight", Face = Enum.NormalId.Top, Brightness = 1, Range = 36, Angle = 40 }
+-- the ring of warm lights over GUST's park pond (Kit.Hall.Pond), so the water reads at night (brief 79 item 15)
+Kit.Light.GardenPond = { class = "PointLight", Brightness = 3, Range = 14, Shadows = false }
 
 -- The district's enterable shops (phase 5o, Shops.luau): warm and short, three lights a shop; the boutique's own
 -- lights follow ShopTask.
@@ -13103,6 +13107,7 @@ do
 			GardenStep = garden,
 			GardenBollard = garden,
 			GardenUplight = garden,
+			GardenPond = garden,
 			StreetLamp = street,
 			Lamp = street,
 		},
@@ -14907,6 +14912,9 @@ do
 		PaveFlags = 4, -- (a count) paving flags a lattice bay takes each way: the facade's four panes a bay
 		RodPlate = 1.2, -- a hanger rod's foot and head plate: its side, three rods across, under a rafter's width
 		RodPlateT = Kit.Detail.RING_H, -- its thickness: a stair rod's end under its landing ends flush with it
+		-- the ring of Kit.Light.GardenPond lights over the pond (brief 79 item 15): Count lights, Radius from the water
+		-- piece's centre (between the island and the rim), Lift over the water's top
+		Pond = { Count = 12, Radius = 20, Lift = 0.4 },
 	})
 end
 
