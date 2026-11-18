@@ -9,8 +9,9 @@
 //! (`junction` hands the parts in row order). Where it hangs, `at`, is the light's own point in plan space, along the
 //! beam, not the beam's centre.
 //!
-//! A light row carries no place on its part (`seoul_core`'s light rows), so a SurfaceLight lights its part's whole
-//! Bottom face: the lights on one long beam (W's) give the light per length that lights spaced along it would.
+//! **Its face** is the beam's face along the Soffit's aim (`game::light_face`): down, or up over the park with the hall
+//! built. A light row carries no place on its part (`seoul_core`'s light rows), so a SurfaceLight lights that whole
+//! face: the lights on one long beam (W's) give the light per length that lights spaced along it would.
 
 use std::collections::BTreeMap;
 
@@ -19,6 +20,8 @@ use super::lights::soffit;
 use super::table::{JunctionTable, Piece, TableLight, table};
 use super::{Ctx, JunctionPart, Switch, frame};
 use crate::game::GameLight;
+use crate::game::hall::keys::LightKind;
+use crate::game::light_face::kit_face;
 use crate::lower::Placement;
 use crate::names::ElementId;
 use crate::{FacadeError, Result};
@@ -56,9 +59,9 @@ pub fn on_beams(
             return Err(FacadeError::Junction(NO_BEAM_PART));
         };
         let index = parts[..i].iter().filter(|p| p.element == part.element).count();
-        out.entry(part.element)
-            .or_default()
-            .push(soffit(index, frame::point(place, light.at)));
+        let at = frame::point(place, light.at);
+        let face = kit_face(LightKind::Soffit, &part.solid, at, light.at, hall)?;
+        out.entry(part.element).or_default().push(soffit(index, at, face));
     }
     Ok(out)
 }
