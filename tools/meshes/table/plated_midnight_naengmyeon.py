@@ -34,6 +34,7 @@ NOODLE_PALE, NOODLE_WARM, NOODLE_LIFT = 0.3, 0.25, 0.3
 NOODLE_GAP = -0.15  # the packed nest's gaps: a little darker
 STRAND_SIDES, STRAND_TAPER = 5, 0.2  # a modelled strand's round section, and its ends tapering over this share
 LOOSE_SIDES = 6  # the loose strands round the nest's edge, seen side on: rounder
+COIL_AFLOAT = 0.6  # strand radii a wound strand's axis stays above the broth
 COIL_POINTS, LOOSE_POINTS = 34, 14  # points along a wound strand (over a turn and a half: smooth) and a loose one
 # (rounded by one Chaikin pass, so twice that)
 NEST_GRID = (30, 96)  # the nest's rings and segments: a smooth edge
@@ -192,7 +193,9 @@ def _stage(ctx, stage, s, well, top, full, r, m, over=0.0):
     parts.append(pl.material_of(b, m["broth"]))
     body = heap.mesh(ctx.mesh_name("Nest", stage), top, pl.CELLS[stage], rings=NEST_GRID[0], segments=NEST_GRID[1])
     parts.append(pl.material_of(body, m["body"]))
-    coils = pp.coil_paths(heap, top, s["coil"], r, 30 + seed, points=COIL_POINTS)
+    # the wound strands stay on the broth where the nest meets it: a strand cut by the broth's surface would show its
+    # section there as a flat end
+    coils = pp.coil_paths(heap, top, s["coil"], r, 30 + seed, points=COIL_POINTS, floor=level + r * COIL_AFLOAT)
     loose = pp.loose_paths(cx, cy, s["loose"], nr * 0.85, nr + 0.12, level, r, 40 + seed, points=LOOSE_POINTS,
                            dip=0.4)
     parts.append(pl.material_of(pl.strands(ctx.mesh_name("Strands", stage), coils, r, PATCH["strand"],

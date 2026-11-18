@@ -12,6 +12,7 @@ import random
 import mathutils
 
 from items import _cup_kit as cup
+from lib import materials
 from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
 from table import _plated as pl
 from table import _plated_parts as pp
@@ -30,11 +31,13 @@ GRAIN_SCALE = 0.8  # fried rice's grains against steamed rice's: smaller, dried 
 GRAIN_VARY = (150.0, 0.08)  # the grains' colour variation: cells per stud, value swing
 # the modelled grains, dealt in turn: mostly red-orange, some the paste missed (still cream), some crisped brown
 GRAIN_DEAL = ("red", "cream", "red", "browned", "red", "cream", "pale")
-CREAM = (0.5, 0.62, 0.7, 0.8)  # the body's cream patches (the noise's band, from, to; how far toward Tofu's look),
-# and a cream grain's mix toward it: white rice the paste missed
+CREAM = (0.55, 0.65, 0.35, 0.8)  # the body's paler flecks (a grain-sized noise's band, from, to; how far toward
+# Tofu's look: fine and low in contrast), and a cream grain's mix toward it (the white rice is the modelled grains)
+FLECK = 0.9  # the body's pale flecks: about one grain length across
 PALE = 0.4  # a grain only lightly coated: this far toward Tofu's look
-BODY_MOTTLE = (0.25, 0.1)  # a broad mottle over the body (cells per grain length, value swing): no even clay speckle
+BODY_MOTTLE = (0.6, 0.05)  # a gentle mottle over the body (cells per grain length, value swing)
 BROWNED = (0.62, 0.75, -0.35)  # the body's crisped patches (noise band) and a browned grain's value
+BODY_BROWN = -0.2  # the body's crisped patches' value: lower in contrast than a whole browned grain
 OIL_SHEEN = (0.3, 0.6)  # the rice's roughness where the oil coats it, and where it is dry
 FULL_GRAINS = 260  # modelled grains on the full mound (the body's colour and relief carry the rest)
 POWER = 0.6  # the mound: spooned up, softer than a turned-out bowl
@@ -81,7 +84,7 @@ YOLK_R, YOLK_H = 1.9, 0.8  # a soft yolk slumps: low for its width
 # height and depth as shares of the uncut mound's height), the egg (whole, broken, scrap, none), mix-in counts
 STAGES = {
     "p6": dict(r=1.0, c=(0.0, 0.0), scoops=[], egg="whole", kimchi=26, pork=12, scallion=18, gim=8, sesame=30),
-    "p5": dict(r=1.0, c=(0.0, 0.0), scoops=[(0.15, -0.13, 0.85, 0.14, 0.45)], egg="whole", kimchi=22, pork=10,
+    "p5": dict(r=1.0, c=(0.0, 0.0), scoops=[(0.15, -0.13, 0.85, 0.14, 0.45)], egg="pierced", kimchi=22, pork=10,
                scallion=14, gim=6, sesame=24),
     "p4": dict(r=0.95, c=(0.0, 0.0), scoops=[(0.15, -0.12, 0.8, 0.16, 0.55), (-0.17, -0.05, 0.75, 0.14, 0.5)],
                egg="broken", kimchi=20, pork=9, scallion=12, gim=4, sesame=18),
@@ -99,10 +102,22 @@ SMEAR = (0.6, 0.001, 1.7, 0.3)  # the red oil's smear: its radius (a share of LE
 # the scrap's in the p0 cell, which the finished plate leaves empty (its pieces use the patches)
 PATCH = {"grain": pl.patch(0), "kimchi": pl.patch(1), "pork": pl.patch(2), "scallion": pl.patch(3),
          "gim": pl.patch(4), "sesame": pl.patch(5), "yolk": pl.patch(6), "oil": pl.patch(7)}
-EGG_PATCH = {"whole": (0.75, 0.0, 1.0, 0.25), "broken": (0.75, 0.25, 1.0, 0.5), "scrap": pl.CELLS["p0"]}
-EGG_SHAPE = {"whole": (1.0, 0.15, 1.0), "broken": (0.75, 0.25, 0.8), "scrap": (0.35, 0.3, 0.45)}  # the white's
-# radius (a share of EGG_R), its outline's wobble (torn soft lobes, never shards) and its thickness (a share of EGG_T:
-# a scrap is a thin flat shred)
+# the egg kinds' whites: a pierced egg's white is the whole one's (the same material), its yolk differs and so has its
+# own rect, as does the scrap: the two quarters of the p0 cell (the finished plate's pieces use the patches)
+_P0 = pl.CELLS["p0"]
+_P0_HALF = (_P0[2] - _P0[0]) / 2
+EGG_PATCH = {"whole": (0.75, 0.0, 1.0, 0.25), "pierced": (0.75, 0.0, 1.0, 0.25), "broken": (0.75, 0.25, 1.0, 0.5),
+             "scrap": (_P0[0], _P0[1], _P0[0] + _P0_HALF, _P0[1] + _P0_HALF)}
+YOLK_PATCH = {"whole": PATCH["yolk"], "pierced": (_P0[0] + _P0_HALF, _P0[1], _P0[2], _P0[1] + _P0_HALF)}
+EGG_SHAPE = {"whole": (1.0, 0.15, 1.0), "pierced": (1.0, 0.15, 1.0), "broken": (0.75, 0.25, 1.0),
+             "scrap": (0.35, 0.3, 0.8)}  # the white's radius (a share of EGG_R), its outline's wobble (torn soft lobes,
+# never shards) and its thickness (a share of EGG_T)
+EGG_ROUND = 0.8  # how much of its thickness a white gives up toward its rim: a cooked white's rounded edge
+EGG_BRIDGE = 0.5  # a white spans hollows narrower than this share of its radius (pp.Smoothed): no sharp folds
+SCRAP_CRUMPLE = (0.08, 0.05)  # cm: the leftover scrap's rumple and twist
+YOLK_LOW = {"whole": 1.0, "pierced": 0.7}  # the yolk's height, a share of YOLK_H: pierced, it has slumped
+YOLK_COOKED = (0.15, 0.55, 26.0, 0.0006)  # a pierced yolk: its colour this far toward Ceramic (set), its roughness, its
+# broken skin's wrinkle cells across its radius and their relief (studs)
 EGG_GRID = (16, 16)
 YOLK_PROFILE = [(0.0, 1.0), (0.35, 0.94), (0.6, 0.78), (0.8, 0.52), (0.93, 0.26), (1.0, 0.08), (1.04, 0.0),
                 (0.0, 0.0)]  # a soft yolk's dome (shares of its radius and height): rounded, easing out to the white
@@ -126,10 +141,10 @@ def _mats(ctx):
     cream = ctx.finishes["Food.Models.Finish.Tofu"]
     # the body (each stage's own cell): cream patches the paste missed, crisped brown ones, the oil's sheen in patches
     freq = 1.0 / (size[0] * 2.5)
-    pl.tint(body, cup.remap(body, cup.noise(body, 1.0, freq, detail=1.0), CREAM[0], CREAM[1], 0.0, CREAM[2],
-                            smooth=True), cream)
+    pl.tint(body, cup.remap(body, cup.noise(body, 1.0, 1.0 / (size[0] * FLECK), detail=1.0), CREAM[0], CREAM[1], 0.0,
+                            CREAM[2], smooth=True), cream)
     cup.shift(body, cup.remap(body, cup.noise(body, 1.0, freq * 1.3, detail=1.0), BROWNED[0], BROWNED[1], 0.0, 1.0,
-                              smooth=True), value=BROWNED[2])
+                              smooth=True), value=BODY_BROWN)
     cup.roughness(body, cup.remap(body, cup.noise(body, 1.0, freq / 3), 0.4, 0.6, 0.0, 1.0), OIL_SHEEN[0],
                   OIL_SHEEN[1])
     # the modelled grains share texels: each kind is its own flat material (pp.grain_batches)
@@ -167,15 +182,27 @@ def _shifted(ctx, spec):
     return pl.shifted(_look(ctx, spec), spec[3], spec[4])
 
 
-def _yolk_mat(ctx, x, y, yr):
+def _yolk_mat(ctx, x, y, yr, pierced=False):
     """A standing yolk centred at (x, y), radius yr: warm golden, deeper and darker toward its rim, a wet crown and a
-    duller skin, a faint skin texture."""
+    duller skin, a faint skin texture. pierced: set paler and dull, its skin broken into wrinkles."""
     mat = _mat(ctx, "Yolk", YOLK, YOLK_SKIN[0])
     d, _ = pp.xy_length(mat, x, y)
     rim = cup.remap(mat, d, yr * YOLK_RIM_FROM, yr, 0.0, 1.0, smooth=True)
     cup.shift(mat, rim, value=YOLK_RIM[0], sat=YOLK_RIM[1])
-    cup.roughness(mat, rim, YOLK_SKIN[0], YOLK_SKIN[1])
     cup.mottle(mat, 1.0, YOLK_MOTTLE[0] / yr, YOLK_MOTTLE[1])
+    if pierced:
+        pale, rough, cells, depth = YOLK_COOKED
+        pl.tint(mat, pale, ctx.finishes["Palette.Ceramic"])
+        materials.principled(mat).inputs["Roughness"].default_value = rough
+        wr = mat.node_tree.nodes.new("ShaderNodeTexVoronoi")
+        wr.feature = "DISTANCE_TO_EDGE"
+        wr.inputs["Scale"].default_value = 1.0  # coords() sets the frequency
+        mat.node_tree.links.new(cup.coords(mat, 1.0, cells / yr), wr.inputs["Vector"])
+        crease = cup.remap(mat, wr.outputs["Distance"], 0.0, 0.12, 0.0, 1.0, smooth=True)
+        cup.shift(mat, cup.math_op(mat, "SUBTRACT", 1.0, crease), value=YOLK_RIM[0])
+        cup.bump(mat, crease, 1.0, depth, 1.0)
+        return mat
+    cup.roughness(mat, rim, YOLK_SKIN[0], YOLK_SKIN[1])
     cup.bump(mat, cup.noise(mat, 1.0, 12.0 / yr, detail=3.0), 1.0, 0.0002, 1.0)
     return mat
 
@@ -230,10 +257,12 @@ def _stage(ctx, stage, s, top, full, size, m, over=0.0):
     cx, cy = s["c"]
     r = full * s["r"]
     heap = pl.Heap(cx, cy, pl.outline(r, 0.06, 70 + seed), pl.dome(cx, cy, r, 1.0, POWER, 0.08, 13), s["scoops"])
-    egg_h = pl.cm(ctx, YOLK_H) if s["egg"] == "whole" else 0.0
+    egg_h = pl.cm(ctx, YOLK_H) * YOLK_LOW.get(s["egg"], 0.0)
     heap.fit_height(pl.stage_top(ctx, stage) - top - size[2] - egg_h - over)
+    ex, ey, er = _egg_spot(ctx, s["egg"], heap) if s["egg"] else (0.0, 0.0, 0.0)
     parts = pp.rice_heap(ctx.mesh_name("Rice", stage), heap, top, pl.CELLS[stage], PATCH["grain"],
-                         (m["body"], m["grain"]), max(30, int(FULL_GRAINS * s["r"] ** 2)), 20 + seed, size)
+                         (m["body"], m["grain"]), max(30, int(FULL_GRAINS * s["r"] ** 2)), 20 + seed, size,
+                         clear=(ex, ey, er) if s["egg"] else None)
     parts += _kimchi(ctx, stage, s["kimchi"], heap, top, size, m, 80 + seed * 3)
     if s["pork"]:
         sz = [pl.cm(ctx, v) for v in PORK_BIT]
@@ -286,29 +315,39 @@ def _kimchi(ctx, stage, n, heap, top, size, m, seed, flat=None):
 
 def _egg_lift(ctx, egg, x, y, cx, cy):
     """How far the gim lies above the rice where the egg white is under it."""
-    if egg in ("whole", "broken") and math.hypot(x - cx, y - cy) < pl.cm(ctx, EGG_R) * 0.9:
+    if egg in ("whole", "pierced", "broken") and math.hypot(x - cx, y - cy) < pl.cm(ctx, EGG_R) * 0.9:
         return pl.cm(ctx, EGG_T)
     return 0.0
 
 
+def _egg_spot(ctx, kind, heap):
+    """Where an egg kind's white lies on the mound: (x, y, its radius)."""
+    er = pl.cm(ctx, EGG_R) * EGG_SHAPE[kind][0]
+    return (heap.cx, heap.cy, er) if kind != "scrap" else (heap.cx - 0.08, heap.cy + 0.06, er)
+
+
 def _egg(ctx, stage, kind, heap, top, m):
     """The fried egg on the mound's top: whole (the yolk standing, its colour bleeding into the white round it),
-    broken (the yolk run out over a torn white, painted on it), or a scrap of white."""
-    cx, cy = heap.cx, heap.cy
+    pierced (the yolk slumped and set, its skin broken), broken (the yolk run out over a torn white, painted on it), or
+    a crumpled scrap of white. The white has real thickness and a rounded edge, and spans the mound's hollows."""
     share, wobble, thin = EGG_SHAPE[kind]
-    er = pl.cm(ctx, EGG_R) * share
-    ex, ey = (cx, cy) if kind != "scrap" else (cx - 0.08, cy + 0.06)
+    ex, ey, er = _egg_spot(ctx, kind, heap)
     outline = pl.outline(er, wobble, 11 + len(kind), lobes=(2, 3, 4))
     yr = pl.cm(ctx, YOLK_R)
-    yolk_at = {"whole": (ex + 0.01, ey - 0.01, yr, False), "broken": (ex + 0.02, ey - 0.02, yr, True)}.get(kind)
+    yolk_at = {"whole": (ex + 0.01, ey - 0.01, yr, False), "pierced": (ex + 0.01, ey - 0.01, yr, False),
+               "broken": (ex + 0.02, ey - 0.02, yr, True)}.get(kind)
+    crumple = SCRAP_CRUMPLE if kind == "scrap" else (0.0, 0.0)
     white = pp.drape(ctx.mesh_name("EggWhite", stage), ex, ey, (er * 2, er * 2), 0.3, pl.cm(ctx, EGG_T) * thin, top,
-                     EGG_PATCH[kind], heap=heap, lift=_grain(ctx)[2] * 0.4, grid=EGG_GRID, disc=outline)
+                     EGG_PATCH[kind], heap=pp.Smoothed(heap, er * EGG_BRIDGE), lift=_grain(ctx)[2] * 0.4,
+                     grid=EGG_GRID, disc=outline, round_edge=EGG_ROUND, wave=pl.cm(ctx, crumple[0]),
+                     twist=pl.cm(ctx, crumple[1]))
     parts = [pl.material_of(white, _egg_white(ctx, ex, ey, er, yolk_at))]
-    if kind == "whole":
-        yz = top + heap.h(ex, ey) + pl.cm(ctx, EGG_T)
-        yolk = pp.turned(ctx.mesh_name("Yolk", stage), YOLK_PROFILE, PATCH["yolk"], segments=32)
-        pp.place(yolk, yolk_at[0], yolk_at[1], yz - pl.cm(ctx, EGG_T) * 0.5, scale=(yr, yr, pl.cm(ctx, YOLK_H)))
-        parts.append(pl.material_of(yolk, _yolk_mat(ctx, yolk_at[0], yolk_at[1], yr)))
+    if kind in YOLK_LOW:
+        yz = top + pp.Smoothed(heap, er * EGG_BRIDGE).h(ex, ey) + pl.cm(ctx, EGG_T)
+        yolk = pp.turned(ctx.mesh_name("Yolk", stage), YOLK_PROFILE, YOLK_PATCH[kind], segments=32)
+        pp.place(yolk, yolk_at[0], yolk_at[1], yz - pl.cm(ctx, EGG_T) * 0.5,
+                 scale=(yr, yr, pl.cm(ctx, YOLK_H) * YOLK_LOW[kind]))
+        parts.append(pl.material_of(yolk, _yolk_mat(ctx, yolk_at[0], yolk_at[1], yr, pierced=kind == "pierced")))
     return parts
 
 

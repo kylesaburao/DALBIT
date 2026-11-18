@@ -531,7 +531,7 @@ def grains(name, spots, size, seed, rect, ring_n=5, jitter=0.15):
     return obj
 
 
-STRAND_TIP = 0.35  # a tapered strand's radius at its very end, a share of its radius
+STRAND_TIP = 0.15  # a tapered strand's radius at its very end, a share of its radius: a point, no flat cap
 
 
 def _smooth_path(pts, passes):
