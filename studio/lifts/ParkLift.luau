@@ -10,12 +10,14 @@
 --       the bank's numbers: each stop's level (its cab floor's top), its leaves and seam strips (each piece to the stop
 --       whose cab floor is nearer), its landing door (ParkGeometry.door, from its leaves), doorway and fittings'
 --       markers, the car's footprint, floors and spec. Every marker found is hidden (Transparency 1, CanQuery and
---       CanTouch off: the hall build sets only its collision). Nil, the bank off: silently when the place holds no
+--       CanTouch off: the hall build sets only its collision), and each cab floor, which only gives its stop's level
+--       and the footprint, stops colliding too (the moving cab's floor is the rider's). Nil, the bank off: silently when the place holds no
 --       piece at all (before the hall build lands); warned when some are found and a cab floor or marker is missing
 --       or found more than once, or a stop has no leaf
 --   ParkLift.start(run, folder, states, now) -> Bank   the bank built and started: into folder (Workspace.<Kit.Lifts.
 --       Folder>) the car (CarName: an invisible Cab on the home stop's cab floor, CabH tall, with the hum and chime, and
---       the operating panel at Names.Panel) and a landing per stop (Landing_<stop>: the call panel at its call marker,
+--       the operating panel at Names.Panel, and the moving cab's glass parts: ParkCab's layout, built here; its car
+--       leaves tagged to the car and their stop, each in that stop's doorway) and a landing per stop (Landing_<stop>: the call panel at its call marker,
 --       the floor display at its display marker); its Dispatch, prompts and car state (LiftBanks.bank); each stop's
 --       leaves tagged to the car, sliding along their own door's wall (LiftBanks.tagLeaves, a stop at a time, by the
 --       park lift's leaf names)
@@ -44,6 +46,7 @@ local LiftBodies = require("./LiftBodies")
 local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 local LiftParts = require("./LiftParts")
+local ParkCab = require("./ParkCab")
 local ParkGeometry = require("./ParkGeometry")
 
 local L = Kit.Lifts
@@ -132,6 +135,12 @@ local function hide(marker: BasePart)
 	marker.CanTouch = false
 end
 
+-- a cab floor kept as a marker of its stop's level and the footprint: hidden and not colliding
+local function retire(floor: BasePart)
+	hide(floor)
+	floor.CanCollide = false
+end
+
 -- the middle of a cab floor's top face
 local function topOf(floor: BasePart): Vector3
 	return floor.CFrame * Vector3.new(0, floor.Size.Y / 2, 0)
@@ -151,7 +160,9 @@ local function markers(found: { [string]: { BasePart } }): ({ [string]: { [strin
 				return nil, why
 			end
 			parts[name] = part
-			if name ~= stop.cabFloor then
+			if name == stop.cabFloor then
+				retire(part)
+			else
 				hide(part)
 			end
 		end
@@ -304,6 +315,38 @@ local function setOn(m: Model, marker: BasePart, landing: LiftBodies.Landing)
 	m:PivotTo(CFrame.fromMatrix(p, up:Cross(out), up, out) * ANCHOR:Inverse() * m:GetPivot())
 end
 
+-- the moving cab's parts (ParkCab.layout) built into m on the home stop's level z, each in its kind's finish; the
+-- ceiling carries the LiftCar light and each car leaf is tagged to the car, sliding half the door's span along its wall.
+-- Returns each stop's car leaves
+local function cabParts(m: Model, cab: BasePart, run: Run, z: number): { [string]: { BasePart } }
+	local doors: { [string]: Door } = {}
+	for key, stop in run.stops do
+		doors[key] = stop.door
+	end
+	local leaves: { [string]: { BasePart } } = {}
+	for _, piece in ParkCab.layout(PARK, run.shaft.inner, z, doors, run.served.doorH) do
+		local b = piece.box
+		local part = Kit.box(m, piece.name, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, Kit.SeoulTowers.Finish[piece.finish])
+		if piece.kind == ParkCab.Kind.Ceiling then
+			Kit.light(part, N.Kit.Light)
+		elseif piece.kind == ParkCab.Kind.Leaf then
+			local door = doors[piece.stop :: string]
+			local at = LiftGeometry.at(door, door.x :: number, door.mid)
+			local way = LiftGeometry.at(door, 0, 1)
+			local mid = Kit.world(at[1], at[2], z)
+			local along = Kit.world(way[1], way[2], 0) - Kit.world(0, 0, 0)
+			LiftParts.tagLeaf(part, m.Name, cab, LiftParts.slide(part, mid, along, (door.a1 - door.a0) / 2), piece.stop)
+			local own = leaves[piece.stop :: string]
+			if own == nil then
+				own = {}
+				leaves[piece.stop :: string] = own
+			end
+			table.insert(own, part)
+		end
+	end
+	return leaves
+end
+
 -- the car: its Cab on the home stop's cab floor, a doorway per stop, and the operating panel at its marker; parented
 -- into folder
 local function car(run: Run, folder: Instance): LiftParts.CarRecord
@@ -314,9 +357,10 @@ local function car(run: Run, folder: Instance): LiftParts.CarRecord
 	local z = home.landing.z
 	local cab, hum, chime = LiftParts.cabin(m, run.shaft.inner, z, z + PARK.CabH)
 	-- each stop's doorway in the cab's frame: the ride is a straight rise, so the cab stands to each the same way
+	local leaves = cabParts(m, cab, run, z)
 	local doorways: { LiftParts.Doorway } = {}
 	for key, stop in run.stops do
-		table.insert(doorways, LiftParts.doorway(cab, stop.doorway, z, stop.doorH, {}, { [key] = true }))
+		table.insert(doorways, LiftParts.doorway(cab, stop.doorway, z, stop.doorH, leaves[key], { [key] = true }))
 	end
 	LiftParts.onLanding(m, home.landing)
 	local panel = Instance.new("Model")
