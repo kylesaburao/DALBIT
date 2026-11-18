@@ -138,3 +138,7 @@ frames) at 128 bpm. Asked to mix "fun gameplay, and professional look".
     as a flash can still be seen, about 3 frames on (around 12 a second per laser), with the white downbeat hits and
     strobes on top. The 20-a-second limit stays as the ceiling. Lands as a follow-up right after brief 76 ("Right
     after").
+25. **The first bar's grid** (director d2's reading of item 24, not the user's word): beat halvings can't reach about 12
+    a second at techno tempos with the hold's gaps, so the drop's first bar also uses triplet subdivisions (1/3 and 1/6
+    of a beat), staying on the beat: about 12.8 a second at 128 bpm with 3-frame holds. The rest of the drop keeps the
+    halvings grid.
