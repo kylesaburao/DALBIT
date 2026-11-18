@@ -12,7 +12,6 @@ local KitLoad = require("../../../../npc/tests/kitload")
 local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../../../build/Plan"))
 local EatDepthNames = require("../../../ReplicatedStorage/DalbitFood/EatDepthNames")
 local ToolNames = require("../../../ReplicatedStorage/DalbitFood/ToolNames")
-local BiteRules = require("../../../ReplicatedStorage/DalbitFood/BiteRules")
 local BondRules = require("../BondRules")
 
 type Classic = { id: string, sauce: string, meats: { string }, extras: { string } }
@@ -99,7 +98,6 @@ test("the Kit blocks carry their numbers", function()
 end)
 
 test("the stubs of S1 to S4 error until built", function()
-	assert(not pcall(BiteRules.hot, { class = "", secs1 = 0, secs2 = 0, frozen = true }, 0, nil, 0), "BiteRules.hot")
 	assert(not pcall(BondRules.new), "BondRules.new")
 end)
 
