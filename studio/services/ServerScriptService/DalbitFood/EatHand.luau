@@ -68,8 +68,8 @@ export type HandWorld = {
 	standing: (key: string, spotId: string) -> number,
 	landing: (spot: SpotInfo, at: any) -> any,
 	hold: (char: Diner, entry: Entry) -> Entry?,
-	holdTool: (char: Diner, source: Entry, utensil: string) -> Entry?,
-	holdCarried: (char: Diner, entry: Entry, utensil: string) -> Entry?,
+	holdTool: (char: Diner, source: Entry, utensil: string, kind: string) -> Entry?, -- kind: the lift's Hand.ITEM
+	holdCarried: (char: Diner, entry: Entry, utensil: string, kind: string) -> Entry?,
 	mintPiece: (char: Diner, key: string, piece: any) -> Entry?,
 	pieceOf: (entry: Entry) -> any,
 	moveEntry: (key: string, entry: Entry, at: any, spotId: string) -> (), -- to the spot at key's table
@@ -265,11 +265,11 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		end
 		local inHand
 		if lift.carried then
-			inHand = world.holdCarried(char, entry, lift.utensil)
+			inHand = world.holdCarried(char, entry, lift.utensil, lift.kind)
 		elseif lift.whole then
 			inHand = world.hold(char, entry)
 		else
-			inHand = world.holdTool(char, entry, lift.utensil)
+			inHand = world.holdTool(char, entry, lift.utensil, lift.kind)
 		end
 		if inHand == nil then
 			return false, R.Gone

@@ -18,11 +18,13 @@
 local ehmSrc, hsSrc = ...
 assert(ehmSrc ~= nil and hsSrc ~= nil, "pass EatHeldModel.luau's and HeldSize.luau's sources (see the header)")
 
+local EatHandWorld = require("../EatHandWorld")
 local EatNames = require("../EatNames")
 local ToolGrip = require("../ToolGrip")
 local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
+local ToolRules = require("../../../ReplicatedStorage/DalbitFood/ToolRules")
 local Stage = require("./wrap_stage")
-local PART = EatNames.PART
+local PART, RECIPE = EatNames.PART, EatNames.RECIPE
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -77,6 +79,10 @@ local A = {
 	Food = "Food",
 	FoodKind = "FoodKind",
 	FoodItem = "FoodItem",
+	Pivot = "Pivot",
+	Seed = "Seed",
+	Class = "Class",
+	MeatClass = "MeatClass",
 }
 local KIND = EatNames.KIND
 local CHOPSTICKS = "Chopsticks" -- the utensil every food rides (V.Chopsticks)
@@ -86,7 +92,11 @@ local GRIP_ROW = { yaw = 0, pitch = 0, hold = 0.4, gap = 0.05 }
 local HOLD = "TestHold"
 local KIT = {
 	Npc = { Anim = { [HOLD] = 0, TestHoldLeft = 0 } }, -- not uploaded: the arm hanging (tests set an id to pose it)
+	Finish = { Banchan = { { "Food", "banchan colour" } }, Stew = { "Food", "stew colour" } },
 	Food = {
+		Models = { SideDown = 1 },
+		Grill = { Strip = { Pieces = 4 } },
+		Table = { SideGrillClass = { GarlicDish = "Garlic" } },
 		Tools = {
 			UtensilAttribute = "TestUtensil",
 			GripAttribute = "TestGrip",
@@ -132,6 +142,20 @@ local NONE = table.freeze({}) -- TableItems.NONE: the attribute cleared
 local drinkLook, portionLook -- below
 local PORTION_RECIPE = "PortionRecipe" -- the stand-in recipe a carried portion's entry names
 local seen = {} -- each portion recipe build's FoodItem, in order
+local builds = {} -- each recipe build the tips ask for: { recipe, attrs }, in order
+-- the recipes a carried item at the tips can be (EatNames.RECIPE's lays and the grill's Piece): each builds a piece
+local TIP_RECIPES = { [RECIPE.Morsel] = true, [RECIPE.Side] = true, [RECIPE.Leaf] = true, [RECIPE.Wrap] = true }
+TIP_RECIPES[RECIPE.Piece] = true
+-- EatHandWorld's lay names, as its world.laidOf reads them, and the stand-in of that function on ToolRules.laysAs
+local LAY_NAMES: EatHandWorld.LayNames = {
+	A = { FoodKind = A.FoodKind, FoodItem = A.FoodItem, Food = A.Food, Class = A.Class },
+	spot = "Spot",
+	item = "LaidItem",
+	sideClass = KIT.Food.Table.SideGrillClass,
+}
+local function laidOf(kind, from)
+	return EatHandWorld.laidAttrs(ToolRules.laysAs(kind), from, "", LAY_NAMES)
+end
 -- players: the stand-in Players the LEFT-HANDED hold asks (nil: none, as an offline world)
 local function newWorld(players: any?)
 	local world = {}
@@ -142,6 +166,7 @@ local function newWorld(players: any?)
 	world.tableOf = function()
 		return "T1"
 	end
+	world.laidOf = laidOf
 	EatHeldModel.install(world, {
 		Players = players,
 		V = V,
@@ -149,15 +174,36 @@ local function newWorld(players: any?)
 		Kit = KIT,
 		Hand = Hand,
 		FoodModels = { ATTR = MODEL_ATTR },
-		Grill = {},
-		-- a carried portion's recipe builds its piece (portionLook); every other recipe a drink look 2 tall (hold's copy)
+		-- the Grill's attributes of a piece, under the tests' own names
+		Grill = {
+			encode = function(piece)
+				return {
+					Cut = piece.cut,
+					Class = piece.cls,
+					Down = piece.down,
+					DownAt = piece.downAt,
+					Secs1 = piece.secs[1],
+					Secs2 = piece.secs[2],
+					Frozen = piece.frozen,
+					Length = piece.len,
+					Slots = piece.slots,
+					Strip = piece.strip,
+				}
+			end,
+		},
+		-- a carried item's recipe builds its piece from the attributes it is given (portionLook); every other recipe a
+		-- drink look 2 tall (hold's copy)
 		TableDetail = {
 			recipe = function(name)
 				return {
-					full = function(_, _, entry)
+					full = function(_, attrs)
 						if name == PORTION_RECIPE then
-							table.insert(seen, entry:GetAttribute(A.FoodItem))
-							return portionLook(entry:GetAttribute(A.FoodItem))
+							table.insert(seen, attrs[A.FoodItem])
+							return portionLook(attrs[A.FoodItem])
+						elseif TIP_RECIPES[name] then
+							assert(attrs[A.Pivot] ~= nil, name .. " reads a Pivot")
+							table.insert(builds, { recipe = name, attrs = attrs })
+							return portionLook(attrs[A.FoodItem])
 						end
 						return drinkLook(2)
 					end,
@@ -166,13 +212,16 @@ local function newWorld(players: any?)
 		},
 		TableItems = {
 			NONE = NONE,
-			read = function()
-				return {}
+			read = function(entry)
+				return table.clone(unwrap(entry).attrs)
 			end,
 			set = function(entry, attrs)
 				for k, v in attrs do
 					entry:SetAttribute(k, if v == NONE then nil else v)
 				end
+			end,
+			remove = function(entry)
+				entry:Destroy()
 			end,
 		},
 	})
@@ -499,6 +548,176 @@ test("a portion whose recipe builds nothing shows the plain morsel, warned", fun
 	eq(#warnings, before + 1, "warned")
 end)
 
+-- brief 74 item 35 follow-up: the item's own model at the chopsticks' tips, by what the source is and the Hand.ITEM kind
+-- it is carried as (the lift's kind threads through holdFood and toolModel)
+local I = Hand.ITEM
+-- a dish's entry as the table holds it: its FoodKind, Recipe and the attributes given
+local function dish(foodKind, recipe, attrs)
+	local entry = Instance.new("Configuration")
+	entry:SetAttribute(A.FoodKind, foodKind)
+	entry:SetAttribute(A.Recipe, recipe)
+	entry:SetAttribute(A.Seed, 77)
+	entry:SetAttribute(A.Pivot, CFrame.identity)
+	for k, v in attrs or {} do
+		entry:SetAttribute(k, v)
+	end
+	entry.Parent = Instance.new("Folder")
+	return entry
+end
+-- the one recipe build a tip asked for, its attributes checked
+local function builtAs(recipe)
+	eq(#builds, 1, "one piece built")
+	eq(builds[1].recipe, recipe, "the recipe")
+	eq(builds[1].attrs[A.Seed], 77, "the source's Seed")
+	assert(builds[1].attrs[A.Pivot] ~= nil, "placed at a Pivot")
+	return builds[1].attrs
+end
+-- the plain morsel is not at the tips (the recipe's piece is: its Bit parts)
+local function tipsPiece(copy)
+	eq(copy:FindFirstChild(PART.Morsel):IsA("Model"), true, "the recipe's piece (a Model named Morsel)")
+end
+
+test(
+	"a banchan or plate dish's portion is a Morsel of its Food and FoodItem; a kimchi's is a Side by its Class",
+	function()
+		local world = newWorld()
+		table.clear(builds)
+		local copy =
+			world.toolModel(dish(KIND.Banchan, "Banchan", { Food = 3, FoodItem = "Spinach" }), CHOPSTICKS, I.Morsel)
+		local attrs = builtAs(RECIPE.Morsel)
+		eq(attrs[A.Food], 3, "the banchan's Food")
+		eq(attrs[A.FoodItem], "Spinach", "its FoodItem")
+		tipsPiece(copy)
+		table.clear(builds)
+		world.toolModel(dish(KIND.Plate, "Plate", { FoodItem = "Japchae" }), CHOPSTICKS, I.Morsel)
+		eq(builtAs(RECIPE.Morsel)[A.FoodItem], "Japchae", "a plate's FoodItem")
+		table.clear(builds)
+		world.toolModel(dish(KIND.Banchan, "Banchan", { Food = 1 }), CHOPSTICKS, I.Side)
+		eq(builtAs(RECIPE.Side)[A.Food], 1, "a kimchi's Side carries the banchan's Food")
+	end
+)
+
+test("a grill side dish's portion is a Side of its grill Class", function()
+	local world = newWorld()
+	table.clear(builds)
+	world.toolModel(dish(KIND.Side, "GarlicDish", { FoodItem = "Garlic" }), CHOPSTICKS, I.Side)
+	local attrs = builtAs(RECIPE.Side)
+	eq(attrs[A.Class], KIT.Food.Table.SideGrillClass.GarlicDish, "the recipe's grill Class")
+	eq(attrs[A.FoodItem], "Garlic", "its FoodItem")
+end)
+
+test("a stew's spoonful is a Morsel of the pot's Food, a basket's leaf a Leaf, a wrap's leaf a Wrap", function()
+	local world = newWorld()
+	table.clear(builds)
+	world.toolModel(dish(KIND.Stew, "Stew", { Food = 2, FoodItem = "KimchiJjigae" }), CHOPSTICKS, I.Spoonful)
+	local attrs = builtAs(RECIPE.Morsel)
+	eq(attrs[A.Food], 2, "the pot's Food")
+	eq(attrs[A.FoodItem], "KimchiJjigae", "the pot's FoodItem")
+	table.clear(builds)
+	world.toolModel(dish(KIND.Plate, "Basket", {}), CHOPSTICKS, I.Leaf)
+	builtAs(RECIPE.Leaf)
+	table.clear(builds)
+	world.toolModel(dish(KIND.Plate, "Leaf", {}), CHOPSTICKS, I.Wrap)
+	builtAs(RECIPE.Wrap)
+end)
+
+test("a platter's strip is a raw, unturned, frozen Piece of the platter's cut and class", function()
+	local world = newWorld()
+	table.clear(builds)
+	local copy = world.toolModel(
+		dish(KIND.Meat, "MeatPlate", { FoodItem = "Galbi", Class = "Thick", MeatClass = "Beef" }),
+		CHOPSTICKS,
+		I.Strip
+	)
+	local attrs = builtAs(RECIPE.Piece)
+	eq(attrs.Cut, "Galbi", "the cut")
+	eq(attrs[A.FoodItem], "Galbi", "the FoodItem")
+	eq(attrs[A.FoodKind], V.Piece, "standing as a Piece")
+	eq(attrs.Class, "Thick", "the platter's class")
+	eq(attrs[A.MeatClass], "Beef", "its meat class")
+	eq(attrs.Frozen, true, "frozen")
+	eq(attrs.Down, KIT.Food.Models.SideDown, "unturned")
+	eq(attrs.Secs1 + attrs.Secs2, 0, "no seconds on either side: raw")
+	eq(attrs.Slots, KIT.Food.Grill.Strip.Pieces, "a strip's slots")
+	tipsPiece(copy)
+end)
+
+test("a frozen grill piece's entry is its own Piece at the tips, in the hand through holdWhole", function()
+	local world = newWorld()
+	table.clear(builds)
+	local entry = dish(V.Piece, RECIPE.Piece, { FoodItem = "Galbi", Frozen = true })
+	local char = character(CFrame.identity)
+	eq(world.holdWhole(char, entry, CHOPSTICKS, I.Piece), entry, "the entry is what is held")
+	eq(#builds, 1, "its recipe built once")
+	eq(builds[1].recipe, RECIPE.Piece, "the Piece recipe")
+	eq(builds[1].attrs[A.FoodItem], "Galbi", "on its own attributes")
+	local pair = world.copies[entry]
+	assert(pair ~= nil, "the pair is the entry's held copy")
+	eq(pair.Parent, char, "under the character")
+	eq(world.holders[entry], char, "the character holds it")
+	eq(entry:GetAttribute(A.Held), true, "the entry is Held (the clients hide it)")
+	tipsPiece(pair)
+	eq(world.trimHeld(char, 0.5), true, "a bite trims the piece at the tips")
+	-- the record EatHand keeps: the entry itself, whole
+	local rec = { model = entry, source = entry, whole = true }
+	world.release(char, rec)
+	eq(pair.Parent, nil, "back: the pair goes")
+	eq(entry.Parent ~= nil, true, "the entry stays")
+	eq(entry:GetAttribute(A.Held), nil, "and shows again")
+	eq(world.copies[entry], nil, "no copy")
+end)
+
+test("consume takes a held grill piece's pair and its entry", function()
+	local world = newWorld()
+	local entry = dish(V.Piece, RECIPE.Piece, { FoodItem = "Galbi", Frozen = true })
+	world.holdWhole(character(CFrame.identity), entry, CHOPSTICKS, I.Piece)
+	local pair = world.copies[entry]
+	world.consume(entry)
+	eq(pair.Parent, nil, "the pair goes")
+	eq(entry.Parent, nil, "and the entry")
+end)
+
+test("a food with no kind and no model of its own shows the plain morsel, warned once", function()
+	local world = newWorld()
+	table.clear(builds)
+	local function plainWarnings()
+		local n = 0
+		for _, w in warnings do
+			n += if string.find(w, "plain morsel", 1, true) ~= nil then 1 else 0
+		end
+		return n
+	end
+	local before = plainWarnings()
+	local source = dish(KIND.Banchan, "Banchan", { Food = 1 })
+	for _ = 1, 2 do
+		local copy = world.toolModel(source, CHOPSTICKS, I.Strip)
+		eq(copy:FindFirstChild(PART.Morsel):IsA("BasePart"), true, "the plain morsel")
+	end
+	eq(plainWarnings(), before + 1, "warned once for the kind")
+	-- a pick that names no kind (EatHold's) is the same fallback, warned once for itself
+	for _ = 1, 2 do
+		local held = world.holdFood(character(CFrame.identity), source, nil)
+		eq(held:FindFirstChild(PART.Morsel):IsA("BasePart"), true, "held plain")
+	end
+	eq(plainWarnings(), before + 2, "and once with no kind")
+	eq(#builds, 0, "no recipe built")
+end)
+
+test("a recipe that errors is warned with its message, the plain morsel shown", function()
+	local world = newWorld()
+	local before = #warnings
+	local source = dish(KIND.Plate, "Plate", { FoodItem = "Japchae" })
+	local real = portionLook
+	portionLook = function()
+		error("no pivot to read")
+	end
+	local copy = world.toolModel(source, CHOPSTICKS, I.Morsel)
+	portionLook = real
+	eq(copy:FindFirstChild(PART.Morsel):IsA("BasePart"), true, "the plain morsel")
+	eq(#warnings, before + 1, "warned")
+	assert(string.find(warnings[#warnings], "no pivot to read", 1, true) ~= nil, "says why")
+end)
+
 -- the parts of a held model with this name
 local function named(copy, name)
 	local n = 0
@@ -565,7 +784,7 @@ end)
 
 test("a food's Tool copy keeps its utensil's size and grows only the food at the tip", function()
 	local world = newWorld()
-	local copy = world.toolModel(Instance.new("Folder"), CHOPSTICKS, "Morsel")
+	local copy = world.toolModel(Instance.new("Folder"), CHOPSTICKS, I.Strip) -- a source nothing lays as: the plain morsel
 	local C, M = V.Chopsticks, V.Morsel
 	for _, d in copy:GetDescendants() do
 		if d.Name == PART.Chopstick then
@@ -654,7 +873,7 @@ test("a dropped copy goes back to its table size, once however often asked", fun
 		eq(copy:FindFirstChild(PART.Liquid).Size, Vector3.new(0.8, 1, 0.8), "the liquid at its table size")
 		eq(copy:FindFirstChild(PART.Liquid):GetAttribute(MODEL_ATTR.FullH), 1, "setFill's full height at the table's")
 	end
-	local food = world.toolModel(Instance.new("Folder"), CHOPSTICKS, "Morsel")
+	local food = world.toolModel(Instance.new("Folder"), CHOPSTICKS, I.Strip) -- a source nothing lays as: the plain morsel
 	eq(world.toolScale(food, 1), true, "the food scaled back")
 	local M = V.Morsel
 	eq(food:FindFirstChild(PART.Morsel).Size, Vector3.new(M.W, M.H, M.L), "the morsel at its table size")
@@ -736,8 +955,8 @@ end)
 test("a hand with no grip attachment is warned once, and held from its centre", function()
 	local world = newWorld()
 	local before = #warnings
-	world.holdFood(character(CFrame.identity), Instance.new("Folder"), nil)
-	world.holdFood(character(CFrame.identity), Instance.new("Folder"), nil)
+	world.holdFood(character(CFrame.identity), portionEntry("Japchae"), nil)
+	world.holdFood(character(CFrame.identity), portionEntry("Japchae"), nil)
 	eq(#warnings, before + 1, "warned once")
 	assert(string.find(warnings[#warnings], "grip attachment", 1, true) ~= nil, "says why")
 end)
