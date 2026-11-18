@@ -5446,3 +5446,5 @@
 {"id":"run_suites:22430","writer":"run_suites","seq":22430,"t":"2026-11-18T03:49:43.618Z","task":"suites:92140-1794973749","kind":"step","stage":"suites, last npc/tests/servespot.luau 7.8s, slot wait 8.9s","n":340,"total":345}
 {"id":"run_suites:22431","writer":"run_suites","seq":22431,"t":"2026-11-18T03:49:59.057Z","task":"suites:92140-1794973749","kind":"step","stage":"suites, last context/tests/seoul_fingerprint.luau 36.9s, slot wait 5.3s","n":341,"total":345}
 {"id":"run_suites:22432","writer":"run_suites","seq":22432,"t":"2026-11-18T03:49:59.860Z","task":"suites:92140-1794973749","kind":"step","stage":"suites, last club/tests/rave_bus.sh 49.8s, slot wait 0.0s","n":342,"total":345}
+{"id":"run_suites:22433","writer":"run_suites","seq":22433,"t":"2026-11-18T03:50:10.439Z","task":"suites:92140-1794973749","kind":"step","stage":"suites, last club/tests/show/flash_cap.luau 58.7s, slot wait 1.7s","n":343,"total":345}
+{"id":"run_suites:22434","writer":"run_suites","seq":22434,"t":"2026-11-18T03:50:29.456Z","task":"suites:92140-1794973749","kind":"step","stage":"suites, last context/tests/seoul_patch.luau 71.9s, slot wait 0.2s","n":344,"total":345}
