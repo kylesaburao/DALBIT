@@ -19,13 +19,22 @@
 --                                                    GlowColor)
 --   HotbarRing.perimeter(size, corner) -> number     px round a size-px square with corner-px rounded corners
 --   HotbarRing.arcs(V, n) -> { Arc }                 n segments' spans along the ring, px from twelve o'clock
---   HotbarRing.ring(V, item, equipped) -> Ring       the slot's ring for `item` (Item's type)
+--   HotbarRing.ring(V, item, equipped, moment?) -> Ring   the slot's ring for `item` (Item's type). A bite's moment
+--                                                    (brief 74 item 15; HotbarMoment gives its level) shows on a food or
+--                                                    drink ring: a Flash lifts every segment, the eaten ones too, level of
+--                                                    the way to V.LitTransparency; a Pulse dips each remaining segment
+--                                                    level of the way to V.RestTransparency. Gear ignores it; nil is no moment
 -- The caller maps a tool to an Item from its kind (ToolNames) and its bites; `bites` counts at least one segment.
 -- ModuleScript at ReplicatedStorage.DalbitFood.HotbarRing. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HotbarRing.luau in the project folder.
 local HotbarRing = {}
 
+-- a bite's moment: its kind (Flash for a PERFECT bite or a NEW WRAP, Pulse for any other) and its level, 0 (over) to 1
+export type MomentKind = "Flash" | "Pulse"
+export type Moment = { kind: MomentKind, level: number }
+
 HotbarRing.TONE = table.freeze({ Plain = "Plain", Dance = "Dance", Work = "Work" })
+HotbarRing.MOMENT = table.freeze({ Flash = "Flash" :: MomentKind, Pulse = "Pulse" :: MomentKind })
 
 -- Kit.Food.Tools.Hotbar's values read here
 export type Config = {
@@ -104,7 +113,23 @@ local function gearRing(V: Config, item: Item, equipped: boolean): Ring
 	}
 end
 
-function HotbarRing.ring(V: Config, item: Item, equipped: boolean): Ring
+local function blend(from: number, to: number, level: number): number
+	local share = math.clamp(level, 0, 1)
+	return from * (1 - share) + to * share
+end
+
+-- a segment's strength with the moment on it: a flash lifts any segment, a pulse dips a remaining one
+local function moved(V: Config, base: number, eaten: boolean, moment: Moment?): number
+	if moment == nil then
+		return base
+	end
+	if moment.kind == HotbarRing.MOMENT.Flash then
+		return blend(base, V.LitTransparency, moment.level)
+	end
+	return if eaten then base else blend(base, V.RestTransparency, moment.level)
+end
+
+function HotbarRing.ring(V: Config, item: Item, equipped: boolean, moment: Moment?): Ring
 	if item.gear then
 		return gearRing(V, item, equipped)
 	end
@@ -120,7 +145,7 @@ function HotbarRing.ring(V: Config, item: Item, equipped: boolean): Ring
 			start = arc.start,
 			length = arc.length,
 			eaten = gone,
-			transparency = if gone then V.EatenTransparency else full,
+			transparency = moved(V, if gone then V.EatenTransparency else full, gone, moment),
 		}
 	end
 	return {
@@ -132,4 +157,4 @@ function HotbarRing.ring(V: Config, item: Item, equipped: boolean): Ring
 	}
 end
 
-return HotbarRing
+return table.freeze(HotbarRing)

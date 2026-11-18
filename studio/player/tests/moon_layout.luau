@@ -330,11 +330,11 @@ local function compactHeader(): number
 	local words = HudLayout.estimateWidth(V.ButtonText, D.LabelTextSize, adv)
 		+ D.RowGap
 		+ HudLayout.estimateWidth(MoonLayout.figure(9999999, V), V.CompactFigureSize, adv)
-	-- the boards' tabs: the sky car's VIP tab (brief 69 item 62) is the eighth, and the track scrolls to it with the edge
-	-- fade, so the 698 panel holds the track of the others
+	-- the boards' tabs: the food client's WRAPS tab (brief 74) and the sky car's VIP tab (brief 69 item 62) come after
+	-- them, and the track scrolls to them with the edge fade, so the 698 panel holds the track of the others
 	local tabs: { string } = {}
 	for _, tab in string.split(V.Tabs, ",") do
-		if tab ~= MoonNames.Tab.Vip then
+		if tab ~= MoonNames.Tab.Vip and tab ~= MoonNames.Tab.Wraps then
 			table.insert(tabs, tab)
 		end
 	end
@@ -346,7 +346,7 @@ local function compactHeader(): number
 end
 
 test(
-	"the compact header fits the phone boards' 698 px panel with the worst-case figure (the VIP tab scrolls)",
+	"the compact header fits the phone boards' 698 px panel with the worst-case figure (the WRAPS and VIP tabs scroll)",
 	function()
 		local need = compactHeader()
 		print(string.format("      the compact header needs %.1f px", need))

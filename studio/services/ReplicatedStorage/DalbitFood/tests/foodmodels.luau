@@ -269,6 +269,113 @@ if beer ~= nil and somaek ~= nil then
 	local sm = methods.FindFirstChild(somaek.model, FoodModels.PART.Liquid).Color
 	check(sm.R + sm.G + sm.B > b.R + b.G + b.B, "beerGlass: somaek is paler than beer")
 end
+-- ---------------------------------------------------------------- the drinks' vessels (brief 72 item 18)
+-- Each vessel builds, fills and empties through setFill, stands no taller than the brown bottle (the tray's clearance),
+-- and its drink does not poke through its wall: the Liquid's radius is within every wall part (a disc's radius, a wall
+-- block's inner face) that overlaps its height. Ice stands out of the drink and a glow stick only in its own item's glass.
+do
+	local VESSEL = FoodModels.VESSEL
+	local makers = {
+		[VESSEL.BrassKettle] = FoodModels.brassKettle, [VESSEL.BrassBowl] = FoodModels.brassBowl,
+		[VESSEL.Teapot] = FoodModels.teapot, [VESSEL.TeaCup] = FoodModels.teaCup,
+		[VESSEL.HighballGlass] = FoodModels.highballGlass, [VESSEL.Coupe] = FoodModels.coupe,
+		[VESSEL.StemGlass] = FoodModels.stemGlass, [VESSEL.TallGlass] = FoodModels.tallGlass,
+		[VESSEL.RocksGlass] = FoodModels.rocksGlass,
+	}
+	local function liquidOf(model)
+		for _, p in partsOf(model) do
+			if p.Name == FoodModels.PART.Liquid then
+				return p
+			end
+		end
+		return nil
+	end
+	local function radial(p): number
+		return math.sqrt(p.Position.X ^ 2 + p.Position.Z ^ 2)
+	end
+	-- the wall parts of a vessel that overlap the drink's height must be wider than the drink
+	local function drinkInside(model, liquid): string?
+		local r, lo, hi = liquid.Size.Y / 2, liquid.Position.Y - liquid.Size.X / 2, liquid.Position.Y + liquid.Size.X / 2
+		for _, p in partsOf(model) do
+			if p.Name == "Body" or p.Name == "Bowl" then
+				local isDisc = p.Shape == Enum.PartType.Cylinder
+				local pLo, pHi = p.Position.Y - (if isDisc then p.Size.X else p.Size.Y) / 2, 0
+				pHi = pLo + (if isDisc then p.Size.X else p.Size.Y)
+				if pHi > lo + 1e-6 and pLo < hi - 1e-6 then
+					local reach = if isDisc then p.Size.Y / 2 else radial(p) - p.Size.X / 2
+					if reach < r then
+						return string.format("%s reaches %.3f, the drink %.3f", p.Name, reach, r)
+					end
+				end
+			end
+		end
+		return nil
+	end
+	for name, make in makers do
+		local res = build1(name, function()
+			return make(parent, 0, 0, 0, 0, { fill = 1 })
+		end)
+		fills(name, res)
+		if res ~= nil then
+			check(res.model.Name == name, name .. ": the model is named by its recipe")
+			check(res.z <= V.BrownBottle.H, name .. ": no taller than the brown bottle")
+			local liquid = liquidOf(res.model)
+			local why = if liquid ~= nil then drinkInside(res.model, liquid) else "no Liquid"
+			check(why == nil, name .. ": the drink stays inside its wall" .. (if why ~= nil then " (" .. why .. ")" else ""))
+			local reach = FoodModels.footprint(name)
+			check(reach > 0, name .. ": has a footprint")
+			-- a pourer is swigged by its pours, not sipped
+			local pourer = name == VESSEL.BrassKettle or name == VESSEL.Teapot
+			check(pourer or KitM.Food.Eat.Sips[name] ~= nil, name .. ": has its own Kit.Food.Eat.Sips entry")
+		end
+	end
+	check(KitM.Food.Pour.BottleShots[VESSEL.BrassKettle] ~= nil and KitM.Food.Pour.BottleShots[VESSEL.Teapot] ~= nil,
+		"the kettle and the teapot pour a set number of shots")
+	check(KitM.Food.Pour.GlassShots[VESSEL.BrassBowl] ~= nil, "a bowl draws its own shots from the kettle")
+	-- ice stands out of the drink: some ice part's top (its centre and half its thinnest side) is above the drink's top at full
+	local function iceOut(make, opts): boolean
+		local res = make(parent, 0, 0, 0, 0, opts)
+		local liquid = liquidOf(res.model)
+		local top = liquid.Position.Y + liquid.Size.X / 2
+		for _, p in partsOf(res.model) do
+			if p.Name == "Ice" then
+				if p.Position.Y + math.min(p.Size.X, p.Size.Y, p.Size.Z) / 2 > top then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	check(iceOut(FoodModels.highballGlass, nil), "highballGlass: its top ice stands out of the drink")
+	check(iceOut(FoodModels.tallGlass, nil), "tallGlass: its crescent of ice stands out of the drink")
+	check(iceOut(FoodModels.rocksGlass, nil), "rocksGlass: its big cube stands out of the drink")
+	-- the glow stick is the LIGHTSTICK SODA's alone
+	local function sticks(item: string?): number
+		local res = FoodModels.tallGlass(parent, 0, 0, 0, 0, { drink = item })
+		local n = 0
+		for _, p in partsOf(res.model) do
+			n += if p.Name == "GlowStick" then 1 else 0
+		end
+		return n
+	end
+	check(sticks(V.Tall.Stick.Item) == 1 and sticks("Moonwater") == 0, "tallGlass: a glow stick in the lightstick soda only")
+	-- two drinks in one vessel look different: its liquid's colour follows the item held
+	local function colour(make, item: string)
+		return liquidOf(make(parent, 0, 0, 0, 0, { drink = item }).model).Color
+	end
+	local pairsInOne = {
+		{ FoodModels.coupe, "Eclipse", "Gramophone" }, { FoodModels.highballGlass, "FullMoon", "BlueHour" },
+		{ FoodModels.tallGlass, "Moonwater", "LightstickSoda" },
+		{ FoodModels.rocksGlass, "UmbraOldFashioned", "OxbloodNegroni" },
+		{ FoodModels.rocksGlass, "UmbraOldFashioned", "WalnutSmoke" },
+	}
+	for _, pair in pairsInOne do
+		local a, b = colour(pair[1], pair[2]), colour(pair[1], pair[3])
+		check(r4(a.R) .. r4(a.G) .. r4(a.B) ~= r4(b.R) .. r4(b.G) .. r4(b.B),
+			pair[2] .. " and " .. pair[3] .. " share a vessel but not a colour")
+	end
+end
+
 local garlic = build1(NAME.GarlicDish, function() return FoodModels.garlicDish(parent, 0, 0, 0, 0, { seed = 2 }) end)
 if garlic ~= nil then
 	check(garlic.model.Name == NAME.GarlicDish, "garlicDish: named by FoodModels.NAME")
@@ -398,6 +505,77 @@ do
 	check(beerLaid.BrownBottle == 1 and beerLaid.BeerGlass == 2 and beerLaid.SojuBottle == nil,
 		"Beer lays a brown bottle and two beer glasses")
 	check(sojuLaid.SojuBottle == 1 and sojuLaid.SojuGlass == 2, "Soju lays a soju bottle and two shot glasses")
+	-- each Somaek bottle pours its own drink (the brown bottle beer, the soju bottle soju); its glasses are somaek
+	do
+		local tray = { payload = { basket = { Somaek = 2 } }, items = { Drink = 2 } }
+		local itemOf: { [string]: { string } } = {}
+		for _, piece in FoodRules.layPieces(tray, MenuData.items, KitM, false, function() return "Thick" end) do
+			local list = itemOf[piece.recipe] or {}
+			itemOf[piece.recipe] = list
+			table.insert(list, piece.attrs[A.FoodItem])
+		end
+		check(#(itemOf.BrownBottle or {}) == 1 and itemOf.BrownBottle[1] == "Beer", "Somaek's brown bottle carries FoodItem Beer")
+		check(#(itemOf.SojuBottle or {}) == 1 and itemOf.SojuBottle[1] == "Soju", "Somaek's soju bottle carries FoodItem Soju")
+		check(#(itemOf.BeerGlass or {}) == 2 and itemOf.BeerGlass[1] == "Somaek" and itemOf.BeerGlass[2] == "Somaek",
+			"Somaek's beer glasses carry FoodItem Somaek")
+		local beerOnly = laid("Beer")
+		check(beerOnly.BrownBottle == 1, "Beer's own brown bottle still lays")
+	end
+	-- every drink item comes in its vessel (brief 72 item 18, the user's map; the expected table is this test's own, so a
+	-- drink that falls to the soju bottle and shot glass by default, or a vessel moved to another drink, fails here). A
+	-- poured drink lays no bottle. Somaek lays a beer and a soju bottle with beer glasses; the champagne tower lays as it did (the tower's coupes are the bars' parts)
+	do
+		local SOJU = { bottle = "SojuBottle", glass = "SojuGlass" }
+		local expected = {
+			Soju = SOJU, GrapefruitSoju = SOJU, YujaSoju = SOJU, ChampagneTower = SOJU,
+			Beer = { bottle = "BrownBottle", glass = "BeerGlass" },
+			Somaek = { bottles = { "BrownBottle", "SojuBottle" }, glass = "BeerGlass" },
+			Makgeolli = { bottle = "BrassKettle", glass = "BrassBowl" },
+			BarleyTea = { bottle = "Teapot", glass = "TeaCup" },
+			FullMoon = { glass = "HighballGlass" }, BlueHour = { glass = "HighballGlass" },
+			Eclipse = { glass = "Coupe" }, Gramophone = { glass = "Coupe" },
+			Halo = { glass = "StemGlass" },
+			Moonwater = { glass = "TallGlass" }, LightstickSoda = { glass = "TallGlass" },
+			UmbraOldFashioned = { glass = "RocksGlass" }, OxbloodNegroni = { glass = "RocksGlass" },
+			WalnutSmoke = { glass = "RocksGlass" },
+		}
+		local drinks, wrong = 0, {}
+		for _, it in MenuData.items do
+			if it.class == "Drink" then
+				drinks += 1
+				local want = expected[it.key]
+				local got = laid(it.key)
+				local ok = want ~= nil and got[want.glass] == 2
+				if want ~= nil then
+					local list = want.bottles or (if want.bottle ~= nil then { want.bottle } else {})
+					local bottles = #list * math.ceil(2 / T.GlassesPerBottle)
+					for _, name in list do
+						ok = ok and got[name] == math.ceil(2 / T.GlassesPerBottle)
+					end
+					local count = 0
+					for _, n in got do
+						count += n
+					end
+					ok = ok and count == 2 + bottles
+				end
+				if not ok then
+					table.insert(wrong, it.key)
+				end
+			end
+		end
+		check(drinks > 0 and #wrong == 0, string.format("each of %d drinks lays its own vessel", drinks)
+			.. (if #wrong > 0 then " (not: " .. table.concat(wrong, ", ") .. ")" else ""))
+		-- every vessel in the map has a recipe that builds near and far, and updates its Fill without a rebuild
+		local missing = {}
+		for _, name in FoodModels.VESSEL do
+			local def = TableDetail.recipe(name)
+			if def == nil or def.full == nil or def.simple == nil or def.update == nil then
+				table.insert(missing, name)
+			end
+		end
+		check(#missing == 0, "every vessel has a full, a simple and an update recipe"
+			.. (if #missing > 0 then " (not: " .. table.concat(missing, ", ") .. ")" else ""))
+	end
 	-- a spill entry builds near
 	local spillDef = TableDetail.recipe(KitM.Food.Pour.SpillRecipe)
 	local spilt = if spillDef ~= nil then spillDef.full(new("Model"), { [A.Pivot] = CFrame.new(0, 0, 0) }) else nil

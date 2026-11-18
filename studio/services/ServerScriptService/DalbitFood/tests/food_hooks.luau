@@ -12,6 +12,9 @@
 --     with no place yet orders to the led table's first free seat.
 --   A table holds at most GiftMaxOpen unfinished gifts (on their way, or laid and not finished): a gift past it is
 --     refused (FoodNames.GIFT.TooManyGifts); a gift's entries count not toward the table's open items (openOf).
+--   CHECK hands the tablets (FoodTablets.checked) the player, the table and the meal's id (nil before a ticket is served), so
+--     the bond is paid and the summary written; a pour's end reaches the tablets' bond (FoodTablets.poured) until another
+--     listener is set; eatConnected hands the tablets the Eat API.
 -- The runtime's parts are the test's own stand-ins. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_hooks.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -80,7 +83,15 @@ type Options = {
 }
 
 -- what the stand-ins record: the reasons the player was told, Setting's ordered and release calls
-type Seen = { told: { string }, orders: { { any } }, ordered: number, released: number }
+type Seen = {
+	told: { string },
+	orders: { { any } },
+	ordered: number,
+	released: number,
+	checked: { { any } },
+	pouredTo: { { any } },
+	eatTo: { any },
+}
 
 local function seatedAt(key: string?, seat: any): (any) -> (string?, any)
 	return function()
@@ -143,7 +154,7 @@ end
 -- the hooks installed over stand-ins, with the real FoodMeals as their meals (openOf); returns the hooks, the shared
 -- state, what the stand-ins saw and the FoodHooks (its sendGift)
 local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.FoodHooks)
-	local seen: Seen = { told = {}, orders = {}, ordered = 0, released = 0 }
+	local seen: Seen = { told = {}, orders = {}, ordered = 0, released = 0, checked = {}, pouredTo = {}, eatTo = {} }
 	local MenuServer = { hooks = {} :: any }
 	local Kit = {
 		Food = {
@@ -185,6 +196,9 @@ local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.Foo
 		FoodRules = {
 			classes = function(basket)
 				return basket
+			end,
+			mealId = function(key: string, userId: number, startMs: number): string
+				return key .. ":" .. userId .. ":" .. startMs
 			end,
 			finished = function()
 				return false
@@ -243,6 +257,15 @@ local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.Foo
 	local tablets = {
 		placeOf = function()
 			return "Grill"
+		end,
+		poured = function(char: any, target: any)
+			table.insert(seen.pouredTo, { char, target })
+		end,
+		eatConnected = function(eat: any)
+			table.insert(seen.eatTo, eat)
+		end,
+		checked = function(player: any, key: string, mealId: string?)
+			table.insert(seen.checked, { player, key, mealId })
 		end,
 	}
 	local lay = {
@@ -484,6 +507,60 @@ test("a gift's laid entries count not toward the table's open items (TABLE FULL)
 	local open = hooks.openOf(PLAYER, KEY)
 	eq(open.table, 1, "the table's: the player's meat alone")
 	eq(open.player, 1, "the player's meat")
+end)
+
+test("poured reaches the tablets' bond until another listener is set, and does nothing once cleared", function()
+	-- catches a pour's end that never reaches the table's bond, one that keeps reaching it after a listener replaced it,
+	-- and one that errors while no listener is set
+	local _, _, seen, foodHooks = installed(options())
+	local char, target = {} :: any, {} :: any
+	foodHooks.poured(char, target)
+	eq(#seen.pouredTo, 1, "the tablets' bond heard the pour")
+	eq(seen.pouredTo[1][1], char, "char")
+	eq(seen.pouredTo[1][2], target, "target")
+	local got = {}
+	foodHooks.setPouredListener(function(c: any, t: any)
+		table.insert(got, { c, t })
+	end)
+	foodHooks.poured(char, target)
+	eq(#got, 1, "forwarded once")
+	eq(#seen.pouredTo, 1, "the replaced listener hears nothing")
+	foodHooks.setPouredListener(nil)
+	foodHooks.poured(char, target)
+	eq(#got, 1, "cleared listener hears nothing")
+end)
+
+test("eatConnected keeps the Eat API and hands it to the tablets for the sips", function()
+	-- catches an Eat API the bond never hears sips from
+	local _, _, seen, foodHooks = installed(options())
+	eq(foodHooks.eatApi(), nil, "no Eat API before eatConnected")
+	local eat = {}
+	foodHooks.eatConnected(eat)
+	eq(foodHooks.eatApi(), eat, "the Eat API kept")
+	eq(seen.eatTo[1], eat, "the tablets have it")
+end)
+
+-- ---------------------------------------------------------------- tests: CHECK pays the bond and writes the summary
+test("CHECK hands the tablets the player, the table and the meal's id once a ticket is served", function()
+	-- catches a CHECK that never reaches the bond's payment and the summary, and one that names a meal nothing was served in
+	local hooks, st, seen = installed(options())
+	local meal = FoodState.newMeal(KEY, 0)
+	st.meals[PLAYER] = meal
+	hooks.onCheck(PLAYER, KEY)
+	eq(#seen.checked, 1, "one call")
+	eq(seen.checked[1][1], PLAYER, "player")
+	eq(seen.checked[1][2], KEY, "table")
+	eq(seen.checked[1][3], nil, "no id before a ticket is served")
+	meal.served = 1
+	hooks.onCheck(PLAYER, KEY)
+	eq(#seen.checked, 2, "a second CHECK calls again (the payment is once per meal there)")
+	eq(seen.checked[2][3], KEY .. ":1:" .. meal.startMs, "the served meal's id")
+end)
+
+test("CHECK with no record at the table calls nothing", function()
+	local hooks, _, seen = installed(options())
+	hooks.onCheck(PLAYER, KEY)
+	eq(#seen.checked, 0, "nothing")
 end)
 
 -- ---------------------------------------------------------------- totals

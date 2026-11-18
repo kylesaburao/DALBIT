@@ -36,10 +36,17 @@
 --       Tables.syncPlaces, and the set-down anchors' Spots made to match Tables.syncSetDowns (LedgeSpots.sync)
 --   placeOf(key) -> string      the place a table serves: a tablet place's own, else its tablet's, else the default
 --   notes(says)                 one pass: each tablet's Screen (and a TableNumber not yet known), its order row, then the
---       Open tables' clearing; says: key -> { onItsWay, checked } over the meals seated now (only checked is read)
+--       Open tables' clearing and the bonds' step; says: key -> { onItsWay, checked } over the meals seated now (only
+--       checked is read)
 --   usePickups(pickup)          where FoodTray's pickups are (FoodTray.pickup): the order row's carry starts there
---   reset()                     forgets the tablet places' records, the Open tables' clearing and the order row's
---                               tickets, and drops the ledges' spots (a new Building)
+--   reset()                     forgets the tablet places' records, the Open tables' clearing, the order row's tickets,
+--       the bonds and the meal summaries' tallies, and drops the ledges' spots (a new Building)
+--   poured(char, target)        a pour's end (FoodHooks.poured): a table's bond hears it (FoodBond)
+--   eatConnected(eat, meals)    Eat has connected (FoodHooks.eatConnected; meals is FoodMeals'): the bond hears the sips, and
+--       each bite gets its moment and each wrap its book (EatMomentsWorld)
+--   checked(player, key, mealId?)   a CHECK (FoodHooks.onCheck): the player's bond MOON is paid and the table's meal summary
+--       written on its tablet (FoodBondWorld.checked)
+-- The tables' bonds and meal summaries are FoodBondWorld's (FoodBond, FoodSummary): built here, stepped by notes and reset.
 -- Values: Kit.Food.Table (PromptName, ActionText, ObjectText, HoldDuration, Distance, Reach, SeatPromptTag,
 -- TabletInset, ClassAttribute), Kit.Food.Menu (DefaultPlace, PlaceAttribute), Kit.Grills (Key, Tag, TabletAt),
 -- Kit.Detail.GRATE_DROP, Kit.Food.Open.ClearAfter, Kit.Food.Detail.Attr.Held.
@@ -49,6 +56,8 @@ local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's 
 local FoodNames = require("./FoodNames")
 local FoodOrderRow = require("./FoodOrderRow")
 local FoodState = require("./FoodState")
+local FoodBondWorld = require("./FoodBondWorld")
+local EatMomentsWorld = require("./EatMomentsWorld")
 local TableWatch = require("./TableWatch")
 local SettingSpots = require("./SettingSpots")
 local LedgeSpots = require("./LedgeSpots")
@@ -84,6 +93,9 @@ export type FoodTablets = {
 	notes: (says: Says) -> (),
 	usePickups: (pickup: (id: number) -> FoodOrderRow.Pick?) -> (),
 	reset: () -> (),
+	poured: (char: Inst, target: Inst) -> (),
+	eatConnected: (eat: Inst, meals: Inst) -> (),
+	checked: (player: Inst, key: string, mealId: string?) -> (),
 }
 
 local FoodTabletsModule = {}
@@ -478,6 +490,8 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		end
 	end
 
+	local bondWorld = FoodBondWorld.new(m, world, st)
+	local momentsWorld = EatMomentsWorld.new(m, world)
 	-- the tablets' order rows (brief 71): a failure is reported and leaves the rest of the pass alone
 	local orderRow = FoodOrderRow.new(m, world, st)
 	local function notes(says: Says)
@@ -486,6 +500,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 			report("the order rows: " .. tostring(err))
 		end)
 		clearOpen(world.now())
+		bondWorld.step()
 	end
 
 	return {
@@ -494,10 +509,17 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		placeOf = placeOf,
 		notes = notes,
 		usePickups = orderRow.usePickups,
+		poured = bondWorld.poured,
+		eatConnected = function(eat: Inst, meals: Inst)
+			bondWorld.eatConnected(eat)
+			momentsWorld.eatConnected(eat, meals)
+		end,
+		checked = bondWorld.checked,
 		reset = function()
 			orderRow.reset()
 			LedgeSpots.reset(ledgeDeps, ledgesWritten)
 			setDownsSeen = ""
+			bondWorld.reset()
 			for key, had in placeTablets do
 				syncExtent(key, nil, had.class == Tables.CLASS.Open)
 			end

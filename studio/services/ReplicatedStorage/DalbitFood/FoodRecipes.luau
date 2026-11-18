@@ -11,6 +11,9 @@
 --   BeerGlass   full: FoodModels.beerGlass at its Fill. simple: one cylinder
 --   SojuBottle  full: FoodModels.sojuBottle, Seed, at its Fill. simple: one cylinder
 --   BrownBottle full: FoodModels.brownBottle (a beer order's bottle), Seed, at its Fill. simple: one cylinder
+--   the vessels (FoodModels.VESSEL: BrassKettle, BrassBowl, Teapot, TeaCup, HighballGlass, Coupe, StemGlass, TallGlass,
+--               RocksGlass; brief 72 item 18)  full: its FoodModels constructor at its Fill, holding its FoodItem (the
+--               liquid's finish, the ice or glow stick). simple: one cylinder
 --   Spill       full: FoodModels.spill (Kit.Food.Pour.SpillRecipe), Seed. simple: nothing
 --   MeatPlate   full: FoodModels.meatPlate of Kit.Food.Table.PlatePieces pieces of its Class's cut (MeatClass the
 --               meat's tones, Seed), showing its Pieces left. simple: one slab and one slab per piece left
@@ -68,6 +71,7 @@ local D, M, T = Kit.Food.Detail, Kit.Food.Models, Kit.Food.Table
 local A, S = D.Attr, D.Simple
 local PROP = { decor = true, CastShadow = false }
 local NAME = FoodModels.NAME
+local VESSEL = FoodModels.VESSEL
 
 -- ---------------------------------------------------------------- the simple parts
 local function holder(parent: Instance, name: string, pivot: CFrame): Model
@@ -309,6 +313,31 @@ local function recipes(TableDetail: any): { [string]: Recipe }
 		end,
 		update = fills,
 	}
+
+	-- the drinks' vessels: a glass or pourer at its Fill, holding its FoodItem
+	local vessels: { [string]: (Instance, number, number, number, number, any?) -> any } = {
+		[VESSEL.BrassKettle] = FoodModels.brassKettle,
+		[VESSEL.BrassBowl] = FoodModels.brassBowl,
+		[VESSEL.Teapot] = FoodModels.teapot,
+		[VESSEL.TeaCup] = FoodModels.teaCup,
+		[VESSEL.HighballGlass] = FoodModels.highballGlass,
+		[VESSEL.Coupe] = FoodModels.coupe,
+		[VESSEL.StemGlass] = FoodModels.stemGlass,
+		[VESSEL.TallGlass] = FoodModels.tallGlass,
+		[VESSEL.RocksGlass] = FoodModels.rocksGlass,
+	}
+	for name, build in vessels do
+		R[name] = {
+			full = function(parent: Instance, attrs: Attrs): Model?
+				local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+				return build(parent, x, y, z, yaw, { fill = attrs[A.Fill] or 1, drink = attrs[A.FoodItem] }).model
+			end,
+			simple = function(parent: Instance, attrs: Attrs): Model?
+				return cylinder(parent, name, attrs[A.Pivot], S[name])
+			end,
+			update = fills,
+		}
+	end
 
 	R.MeatPlate = {
 		full = function(parent: Instance, attrs: Attrs): Model?

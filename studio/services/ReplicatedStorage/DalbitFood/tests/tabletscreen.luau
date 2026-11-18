@@ -119,6 +119,39 @@ test("content ThankYou: the message over the figure, no glyph", function()
 	eq(c.sub, nil, "no order line")
 end)
 
+test("content ThankYou with a summary page: its title over its rows, no figure", function()
+	local page = { title = "SUM", rows = { { label = "A", value = "1" } } }
+	local c = TabletScreen.content(S.ThankYou, 12, nil, CW, page)
+	eq(c.message, "SUM", "title")
+	eq(c.rows, page.rows, "rows")
+	eq(c.figure, nil, "no figure")
+	eq(TabletScreen.content(S.Menu, 12, nil, CW, page).rows, nil, "other screens ignore a page")
+end)
+
+test("pages: rows in pages of perPage, in order; none for no rows", function()
+	local rows = {}
+	for i = 1, 5 do
+		table.insert(rows, { label = "L" .. i, value = tostring(i) })
+	end
+	local pages = TabletScreen.pages(rows, 2)
+	eq(#pages, 3, "three pages")
+	eq(#pages[1], 2, "first")
+	eq(pages[3][1].label, "L5", "the last page holds the remainder")
+	eq(#TabletScreen.pages({}, 2), 0, "no rows, no page")
+end)
+
+test("pageAt and nextPageIn: a new page every `seconds`, wrapping, never before the write", function()
+	-- catches a page that skips at a boundary, never wraps, or starts on the wrong page for a late joiner
+	eq(TabletScreen.pageAt(100, 100, 4, 3), 1, "at the write")
+	eq(TabletScreen.pageAt(103.9, 100, 4, 3), 1, "just before the boundary")
+	eq(TabletScreen.pageAt(104, 100, 4, 3), 2, "the boundary belongs to the later page")
+	eq(TabletScreen.pageAt(112, 100, 4, 3), 1, "wraps after the last page")
+	eq(TabletScreen.pageAt(50, 100, 4, 3), 1, "a clock before the write shows the first")
+	eq(TabletScreen.pageAt(130, 100, 4, 1), 1, "one page stays")
+	eq(TabletScreen.nextPageIn(101, 100, 4), 3, "three seconds to go")
+	eq(TabletScreen.nextPageIn(104, 100, 4), 4, "on a boundary the next is a whole page away")
+end)
+
 test("content: no number leaves TABLE n out; an unknown screen shows Menu's", function()
 	local c = TabletScreen.content(S.ThankYou, nil, nil, CW)
 	eq(c.tableName, nil, "no number")
