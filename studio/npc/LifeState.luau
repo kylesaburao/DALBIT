@@ -48,6 +48,8 @@
 --   ticketGroup               -- a player's ticket id -> its table's seat group (a bar ticket's: its seat's)
 --                             -- while the kitchen holds it (LifeFood: dropped on delivery, or pruned once it leaves)
 --   staffBook                 -- the NPCs players stand in for (StaffBus; LifeClock)
+--   walkerTick                -- the walkers parked between wants for the shared walker tick (WalkerTick's Book;
+--                             -- LifeWalkerTick parks and passes them)
 --   menuItems                 -- the menu's items by key (ReplicatedStorage.DalbitFood.MenuData's), LifeLinks.menuItem's
 --                             -- cache: nil until looked for, false where absent
 --   tableJobs                 -- a table job's party (TableJobs.party) -> { key, spot } while it is on the queue
@@ -60,6 +62,7 @@
 --   placeWarned               -- LifePlaces.place's warnings: an NPC's unchecked slot -> true once warned
 --   connections               -- the house's connections on instances it does not own, disconnected at teardown
 -- Mirror of studio/npc/LifeState.luau in the project folder.
+local WalkerTick = require("./WalkerTick")
 
 export type Record = { [string]: any }
 
@@ -118,6 +121,7 @@ export type State = {
 	landings: { [any]: any },
 	ticketGroup: { [number]: any },
 	staffBook: any,
+	walkerTick: WalkerTick.Book<any>,
 	menuItems: any,
 	tableJobs: { [string]: { key: string, spot: string? } },
 	jobWarned: { [string]: number },
@@ -181,6 +185,7 @@ local S: State = {
 	landings = {},
 	ticketGroup = {},
 	staffBook = nil,
+	walkerTick = WalkerTick.new(),
 	menuItems = nil,
 	tableJobs = {},
 	jobWarned = {},
