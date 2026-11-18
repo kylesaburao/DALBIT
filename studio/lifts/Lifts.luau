@@ -107,8 +107,10 @@
 -- (Kit.Lifts.Floors[key].lobby: a path under Workspace.Dalbit.Building, else under Workspace) is built; the other
 -- floors are left out. The service car (Kit.Lifts.Service.CarName) fills SVC_LIFT (Lifts.serviceShaft), built there too
 -- with a call panel beside its door on each of its floors. Every car starts at Kit.Lifts.MAIN. A car's floor is flush
--- with its landing's; it moves only by PivotTo, never visibly: at a ride's end with everyone inside (the stationary
--- ride), and empty when summoned. Whatever is parented under a car's model (the service car's trays) moves with it.
+-- with its landing's; the server moves it only by PivotTo: a teleporting bank's never visibly, at a ride's end with
+-- everyone inside (the stationary ride), and empty when summoned; a moving bank's (Kit.Lifts.Kind.Moving: the park
+-- lift) travels on every client (LiftGlide) while the server holds it at the ride's start, then sets it at GlideTo.
+-- Whatever is parented under a car's model (the service car's trays) moves with it.
 --
 -- Each Heartbeat the dispatches step (time is workspace:GetServerTimeNow(), the clients' clock too) and their events
 -- act:
@@ -151,13 +153,14 @@
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (Moonlight's live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>,
---     En_<key> per floor; Towers, Tower_<bank> and each tower floor's N_, Ko_, En_ and Fig_ (LiftConfig's); GroundN (the street's counter number); LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar, HeldAttribute, HeldTag, HeldPulse,
+--     En_<key> per floor; Towers, Tower_<bank> and each tower floor's N_, Ko_, En_ and Fig_ (LiftConfig's); GroundN (the street's counter number); LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar, HeldAttribute, HeldTag, HeldPulse, Folder, Moving,
 --     InvertStates, LoadQuiet, LoadQuietMost; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; HeldOff and HeldLit (the held strips' colours,
 --     Kit.Finish.LiftHeldOff and LiftHeldLit). The HUD's look is the house UI kit's (ReplicatedStorage.DalbitDisplay,
 --     Kit.Display).
---   Cars.<car> (Configuration per car): Bank; Number (its car number, Kit.Lifts.Numbers); Floors (its bank's floors,
+--   Cars.<car> (Configuration per car): Bank; Kind (Kit.Lifts.Kind's); GlideSoft (a moving car's); Number (its car number, Kit.Lifts.Numbers); Floors (its bank's floors,
 --     lowest first, comma-separated: the HUD's floor buttons); Floor (where it stands; a ride's start floor while
---     riding), Dir (1, -1, 0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); Ride (the ride's number,
+--     riding), Dir (1, -1, 0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); GlideFrom, GlideTo (a
+--     moving car's pivots at the ride's ends, CFrames, riding only); Ride (the ride's number,
 --     from its start while its arrival waits: loadRide); Loading (landed, the doors shut till the ride's arrival is
 --     ready); DoorState (Closed, Opening, Open, Closing),
 --     DoorT0, DoorFrom (the fraction open at DoorT0), DoorDuration (Opening and Closing); Calls (its lit car calls,
