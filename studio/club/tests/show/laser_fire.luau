@@ -23,7 +23,7 @@ local MAX_RATE: number = Kit.ClubLife.Show.Flash.MaxRate
 local BAR_BEATS: number = Kit.LaserEngine.Sections.BarBeats
 -- the tempos checked: a slow and a fast end of the tracks' range, a common one between (samples, not tuning), the club's
 -- range ends and every published club tempo
-local BPMS: { number } = { 90, 128, 174, Kit.ClubLife.B2B.TempoRange[1], Kit.ClubLife.B2B.TempoRange[2] }
+local BPMS: { number } = { 90, 128, 140, 174, Kit.ClubLife.B2B.TempoRange[1], Kit.ClubLife.B2B.TempoRange[2] }
 for _, bpm in Kit.ClubLife.Tempo do
 	table.insert(BPMS, bpm)
 end
@@ -107,6 +107,11 @@ local function bursts(fire: LaserFire.Fire, bars: number): { Burst }
 	return out
 end
 
+-- the gap snapped to the bar: its bar over the whole number of gaps the bar holds, at least as long
+local function onBar(every: number): number
+	return BAR_BEATS / math.max(1, math.floor(BAR_BEATS / every + EPS))
+end
+
 -- a hold of frames frames in seconds, and the least gap that holds it (its share, never under the flash gap)
 local function holdSeconds(frames: number): number
 	return frames / TUNING.FramesPerSecond
@@ -128,7 +133,7 @@ end
 do
 	local function steadyAt(phase: LaserNames.Phase): boolean
 		for _, bpm in BPMS do
-			if LaserFire.record(TUNING, phase, 4, 60 / bpm, false) ~= nil then
+			if LaserFire.record(TUNING, phase, 4, 60 / bpm, false, BAR_BEATS) ~= nil then
 				return false
 			end
 		end
@@ -137,7 +142,10 @@ do
 	local steady = steadyAt(PHASE.Intro) and steadyAt(PHASE.Calm) and steadyAt(PHASE.Rest) and steadyAt(PHASE.Between)
 	check(steady, "intro, calm, rest and between tracks have no firing record")
 	check(#edges(nil, 2) == 1, "a stretch with no record stays lit from its first frame (no chop, no flicker)")
-	check(LaserFire.record(TUNING, PHASE.Drop, 2, 0, true) == nil, "a stretch with no finite beat has no firing record")
+	check(
+		LaserFire.record(TUNING, PHASE.Drop, 2, 0, true, BAR_BEATS) == nil,
+		"a stretch with no finite beat has no firing record"
+	)
 end
 
 -- the floors: a hold's seconds in beats, and the gap that holds it, never under the flash gap
@@ -164,18 +172,19 @@ type Case = { name: string, phase: LaserNames.Phase, bars: number, dropStart: bo
 local CASES: { Case } = {
 	{ name = "main", phase = PHASE.Main, bars = 4, dropStart = false },
 	{ name = "build", phase = PHASE.Build, bars = 4, dropStart = false },
+	{ name = "an 8-bar build", phase = PHASE.Build, bars = 8, dropStart = false },
 	{ name = "a drop's later stretch", phase = PHASE.Drop, bars = 2, dropStart = false },
 	{ name = "a drop's opening stretch", phase = PHASE.Drop, bars = 2, dropStart = true },
 }
 for _, bpm in BPMS do
 	local spb = 60 / bpm
 	for _, case in CASES do
-		local fire = LaserFire.record(TUNING, case.phase, case.bars, spb, case.dropStart)
+		local fire = LaserFire.record(TUNING, case.phase, case.bars, spb, case.dropStart, BAR_BEATS)
 		if fire == nil then
 			check(false, `{case.name} at {bpm} bpm has a firing record`)
 			continue
 		end
-		local gridOk, shareOk, holdOk, rateOk = true, true, true, true
+		local gridOk, shareOk, holdOk, rateOk, wholeBar = true, true, true, true, true
 		for bar = 0, case.bars - 1 do
 			local frames = if case.dropStart and bar == 0 then TUNING.PeakHoldFrames else TUNING.HoldFrames
 			local every, on = LaserFire.grid(TUNING, fire, bar)
@@ -183,6 +192,8 @@ for _, bpm in BPMS do
 			shareOk = shareOk and math.abs(on - TUNING.OnShare * every) < EPS
 			holdOk = holdOk and on * spb >= holdSeconds(frames) - EPS
 			rateOk = rateOk and every * spb >= 1 / MAX_RATE - EPS
+			-- the bar line cuts no burst: a whole number of gaps fills the bar
+			wholeBar = wholeBar and math.abs(BAR_BEATS / every - math.round(BAR_BEATS / every)) < EPS * 1e3
 		end
 		local measured = true
 		for _, burst in bursts(fire, case.bars) do
@@ -196,6 +207,7 @@ for _, bpm in BPMS do
 		check(holdOk, `{case.name} at {bpm} bpm: no burst is under its hold (PeakHoldFrames in a first bar)`)
 		check(measured, `{case.name} at {bpm} bpm: every sampled burst is its grid's length, over its hold`)
 		check(rateOk, `{case.name} at {bpm} bpm: no gap is under the flash gap`)
+		check(wholeBar, `{case.name} at {bpm} bpm: a whole number of bursts fills each bar, so none is cut`)
 		local least = shortest(edges(fire, case.bars)) * spb
 		check(
 			least >= 1 / MAX_RATE - EPS,
@@ -206,9 +218,9 @@ end
 
 -- main fires on its grid, every EveryBeats.Main beats raised to the least gap
 for _, bpm in BPMS do
-	local fire = LaserFire.record(TUNING, PHASE.Main, 4, 60 / bpm, false)
+	local fire = LaserFire.record(TUNING, PHASE.Main, 4, 60 / bpm, false, BAR_BEATS)
 	if fire ~= nil then
-		local every = math.max(TUNING.EveryBeats.Main, leastGap(TUNING.HoldFrames) * bpm / 60)
+		local every = onBar(math.max(TUNING.EveryBeats.Main, leastGap(TUNING.HoldFrames) * bpm / 60))
 		local list = edges(fire, 2)
 		check(
 			#list == math.floor(2 * BAR_BEATS / every + EPS),
@@ -221,7 +233,7 @@ end
 -- the least gap), never slower than the bar before
 for _, bpm in BPMS do
 	local bars = 4
-	local fire = LaserFire.record(TUNING, PHASE.Build, bars, 60 / bpm, false)
+	local fire = LaserFire.record(TUNING, PHASE.Build, bars, 60 / bpm, false, BAR_BEATS)
 	if fire == nil then
 		check(false, `a build at {bpm} bpm has a firing record`)
 	else
@@ -240,8 +252,8 @@ for _, bpm in BPMS do
 		check(ramps, `a build at {bpm} bpm fires no slower in each bar than the bar before`)
 		check(flat, `a build at {bpm} bpm keeps one firing gap through each bar (it speeds up per bar)`)
 		check(
-			math.abs(first - math.max(TUNING.BuildEveryBeats.From, gap)) < EPS
-				and math.abs(last - math.max(TUNING.BuildEveryBeats.To, gap)) < EPS,
+			math.abs(first - onBar(math.max(TUNING.BuildEveryBeats.From, gap))) < EPS
+				and math.abs(last - onBar(math.max(TUNING.BuildEveryBeats.To, gap))) < EPS,
 			`a build at {bpm} bpm runs from BuildEveryBeats.From to .To ({first} to {last})`
 		)
 	end
@@ -252,8 +264,8 @@ end
 -- slower than the rest of the drop and never under its hold, and reaches PEAK_REACH of the rate that hold allows
 for _, bpm in BPMS do
 	local spb = 60 / bpm
-	local rest = LaserFire.record(TUNING, PHASE.Drop, 2, spb, false)
-	local open = LaserFire.record(TUNING, PHASE.Drop, 2, spb, true)
+	local rest = LaserFire.record(TUNING, PHASE.Drop, 2, spb, false, BAR_BEATS)
+	local open = LaserFire.record(TUNING, PHASE.Drop, 2, spb, true, BAR_BEATS)
 	if rest == nil or open == nil then
 		check(false, `a drop at {bpm} bpm has firing records`)
 		continue
@@ -285,11 +297,49 @@ for _, bpm in BPMS do
 	)
 end
 
+-- a chopped shape that moves its lit place on the chase step shows a burst only in pieces that hold (LaserFire.pieceHolds):
+-- at each tempo and each chase step the score gives (Fast at its tempo and over, Slow under it), no lit run of a stepped
+-- shape is shorter than its stretch's hold (a drop's first bar's peak hold), and a chase step holds a flash on its own
+for _, bpm in BPMS do
+	local spb = 60 / bpm
+	local steps = Kit.LaserEngine.Score.ChaseStep
+	local stepBeats = (if bpm >= steps.FastBpm then steps.Fast else steps.Slow) * BAR_BEATS
+	check(
+		stepBeats * spb >= holdSeconds(TUNING.HoldFrames) - EPS,
+		`at {bpm} bpm a chase step holds a flash ({stepBeats * spb} s)`
+	)
+	local ok, runs = true, 0
+	for _, case in CASES do
+		local fire = LaserFire.record(TUNING, case.phase, case.bars, spb, case.dropStart, BAR_BEATS)
+		if fire == nil then
+			continue
+		end
+		local run, was = 0, false
+		for bar = 0, case.bars - 1 do
+			for s = 0, BAR_BEATS * SAMPLES - 1 do
+				local frame = frameAt(bar, s / SAMPLES)
+				local lit = LaserFire.isOn(TUNING, fire, frame) and LaserFire.pieceHolds(TUNING, fire, frame, stepBeats)
+				if lit then
+					run += 1 / SAMPLES
+				elseif was then
+					local peak = fire.peakHoldBeats
+					local need = if peak ~= nil and bar == 0 then peak else fire.holdBeats
+					ok = ok and run >= need - SLACK
+					runs += 1
+					run = 0
+				end
+				was = lit
+			end
+		end
+	end
+	check(ok, `at {bpm} bpm no lit piece of a stepped shape is under its hold ({runs} pieces)`)
+end
+
 -- at the techno tempos the first bar runs faster than the rest and reaches about the rate its hold allows (item 25)
 do
 	local spb = 60 / 128
-	local rest = LaserFire.record(TUNING, PHASE.Drop, 2, spb, false)
-	local open = LaserFire.record(TUNING, PHASE.Drop, 2, spb, true)
+	local rest = LaserFire.record(TUNING, PHASE.Drop, 2, spb, false, BAR_BEATS)
+	local open = LaserFire.record(TUNING, PHASE.Drop, 2, spb, true, BAR_BEATS)
 	if rest ~= nil and open ~= nil then
 		local peak, every = LaserFire.grid(TUNING, open, 0), LaserFire.grid(TUNING, rest, 0)
 		check(peak < every, `at 128 bpm a drop's first bar bursts faster than the rest ({peak} against {every} beat)`)
