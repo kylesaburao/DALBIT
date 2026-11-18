@@ -5641,9 +5641,8 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 every client places the car each frame along it
                 (LiftGlide, its curve Glide: a raised-cosine soft start
                 and stop of Park.Soft, 2 s, a steady cruise between) by
-                its Cab's CFrame alone, and the rider's own client moves
-                their root by the Cab's vertical move in the same step
-                (no floor velocity, so no second carry). A moving car is
+                its Cab alone, giving the Cab the glide's velocity, so a
+                rider's own client carries them with it. A moving car is
                 one assembly (A moving object moves as one unit): at bank
                 start every part but the Cab and its leaves is welded to
                 the Cab (WeldConstraint) and unanchored (LiftBanks), so
