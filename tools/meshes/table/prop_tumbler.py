@@ -11,7 +11,6 @@ TAPER = 0.9  # the foot's outside radius over the rim's
 WALL = 0.05  # the wall at the lip, a share of the rim radius (a sturdy everyday tumbler)
 BASE_WALL = 1.4  # the wall at the floor over the wall at the lip
 BASE = 0.12  # the base's thickness, a share of the height
-GLASS_ROUGH = 0.05  # polished glass, the Glass surface's (lib/materials.SURFACE)
 SEGMENTS = 48  # round the axis: smooth at this size, light enough for a shelf of them
 DETAILS = (("lip and base", (0.0, 0.2, 0.0), 0.45, 30, 25),)
 
@@ -23,4 +22,4 @@ def build(ctx):
     v = gw.tumbler(r * TAPER, r, h, wall * BASE_WALL, wall, h * BASE)
     body = gw.assign(gw.body(ctx.mesh_name("Body"), v, SEGMENTS), look.glass(ctx, p["finish"], v.floor))
     return [ctx.tag(body, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL],
-                    uniform={MAP_ROUGHNESS: GLASS_ROUGH, MAP_METALNESS: 0.0}, finish=p["finish"])]
+                    uniform={MAP_ROUGHNESS: look.GLASS_ROUGH, MAP_METALNESS: 0.0}, finish=p["finish"])]

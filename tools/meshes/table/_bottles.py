@@ -27,8 +27,10 @@ SKIRT = 0.55  # a crown cap's fluted skirt, a share of its height
 LABEL_T = 0.0015  # studs, a label's paper
 WET_OFF = 0.0012  # studs an overlay stands off the bottle
 LEFT = 0.12  # the band of condensation left on an empty bottle, a share of the drink's height
-EMPTY_HAZE = 0.35  # an empty bottle's last fog, a share of a fixed haze: the cold is going, so it is fainter than at
-# the last shot's line just above it
+# an empty bottle with a fixed haze (steel): the fog band gone, only scattered beads left drying up to DRY_REACH of the
+# drink's height at DRY_DENSITY of the cold, unlike the last shot's crisp low band
+DRY_REACH = 0.55
+DRY_DENSITY = 0.3
 DREGS = (0.0025, 0.1, 0.35)  # an empty bottle: the dregs' depth (studs), the clinging drops' density and reach
 FILL_GAP = 0.002
 # a sealed prop bottle's shape over its two dumped pieces (Bottle, BottleNeck): where the shoulder starts and ends as
@@ -40,7 +42,7 @@ PROP_CAP = 0.17
 PROP_FULL = 0.86
 PROP_LABEL = (0.2, 0.68)  # the label's foot and top as shares of the Bottle piece's height
 PROP_LABEL_ARC = 2.6  # radians round the front
-PROP_ROUGH = {"glass": 0.05, "label": 0.55, "cap": 0.35}
+PROP_ROUGH = {"label": 0.55, "cap": 0.35}  # the glass's is look.GLASS_ROUGH
 
 
 def _cap(name, prof, segments):
@@ -108,8 +110,8 @@ def wet_stages(ctx, vessel, finish, cold, size, segments, see_in=True, haze=None
     """[(stage, mesh)]: per stage, condensation on the outside from the heel up to the drink's level, its density
     `cold` x the fill; on the empty stage a last low band of it and, when the inside shows (see_in), the dregs on the
     floor and a few drops clinging inside. Each mesh's shape differs (its band reaches its own level). haze and fade
-    pass to look.condensation (a fixed fog band and a crisp line on opaque steel; the empty stage's fog EMPTY_HAZE of
-    it); None keeps its defaults."""
+    pass to look.condensation (a fixed fog band and a crisp line on opaque steel, where the empty stage drops the fog
+    and keeps only scattered drying beads, DRY_REACH and DRY_DENSITY); None keeps its defaults."""
     edge = {} if fade is None else {"fade": fade}
     bottom, top = gw.span(ctx)
     heel = vessel.outer[0][1]
@@ -123,11 +125,12 @@ def wet_stages(ctx, vessel, finish, cold, size, segments, see_in=True, haze=None
             parts.append(gw.assign(cond, look.condensation(ctx, finish, level, cold * value / first, size,
                                                            seed=i + 1, haze=haze, **edge)))
         else:
-            low = bottom + (top - bottom) * LEFT
+            if haze is None:
+                low, dense, last = bottom + (top - bottom) * LEFT, cold * LEFT, None
+            else:
+                low, dense, last = bottom + (top - bottom) * DRY_REACH, cold * DRY_DENSITY, 0.0
             cond = gw.shell("Cond", vessel.outer, heel, low, WET_OFF, segments=segments)
-            last = None if haze is None else haze * EMPTY_HAZE
-            parts.append(gw.assign(cond, look.condensation(ctx, finish, low, cold * LEFT, size, seed=i + 1, haze=last,
-                                                           **edge)))
+            parts.append(gw.assign(cond, look.condensation(ctx, finish, low, dense, size, seed=i + 1, haze=last)))
             if see_in:
                 r_floor = kit.radius_at(vessel.inner, vessel.floor + FILL_GAP) - FILL_GAP
                 dregs = gw.disc("Dregs", r_floor, vessel.floor + FILL_GAP / 2, DREGS[0], segments)
@@ -136,7 +139,7 @@ def wet_stages(ctx, vessel, finish, cold, size, segments, see_in=True, haze=None
                 cling = gw.shell("Cling", vessel.inner, vessel.floor + DREGS[0], reach, -WET_OFF, segments=segments,
                                  facing="both")
                 parts.append(gw.assign(cling, look.droplets(ctx, drink_rgb, reach, DREGS[1], size)))
-        out.append((stage, gw.join(ctx.mesh_name("Wet", stage), parts)))
+        out.append((stage, gw.join(ctx.mesh_name("Wet", gw.level(stage)), parts)))
     return out
 
 
@@ -161,7 +164,7 @@ def sealed(ctx, look_of, segments):
     look.filled(mat, v.floor + (body_h - v.floor) * PROP_FULL, *look_of["contents"])
     body = gw.assign(gw.body(ctx.mesh_name("Body"), v, segments), mat)
     out = [ctx.tag(body, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL],
-                   uniform={MAP_ROUGHNESS: PROP_ROUGH["glass"], MAP_METALNESS: 0.0}, finish=finish)]
+                   uniform={MAP_ROUGHNESS: look.GLASS_ROUGH, MAP_METALNESS: 0.0}, finish=finish)]
     lab = front_label(ctx, ctx.mesh_name("Label"), r + vals["LabelProud"], body_h * PROP_LABEL[0],
                       body_h * PROP_LABEL[1], PROP_LABEL_ARC, look_of["paper"], look_of["ink"], look_of["band"],
                       look_of["mark"])

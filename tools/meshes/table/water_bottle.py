@@ -47,7 +47,7 @@ def build(ctx):
         parts.append(bt.ring("Band%d" % i, gw.radius(band), gw.lo(band), gw.hi(band), SEGMENTS, inner=r - BAND_IN))
     trim = gw.join(ctx.mesh_name("Trim"), [gw.assign(p, look.steel(ctx, trim_finish)) for p in parts])
     out.append(ctx.tag(trim, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS], uniform={MAP_METALNESS: 1.0}))
-    drink = gw.liquid(ctx.mesh_name("Water"), v, bottom, top, FILL_GAP, segments=SEGMENTS)
+    drink = gw.liquid(ctx.mesh_name(gw.LIQUID_TOKEN), v, bottom, top, FILL_GAP, segments=SEGMENTS)
     drink.data.materials.append(ctx.material(ctx.liquid_piece()["finish"]))
     out.append(ctx.tag(drink, ROLE_LIQUID))
     for stage, mesh in bt.wet_stages(ctx, v, steel_finish, COLD, DROP_SIZE, SEGMENTS, see_in=False, haze=HAZE,

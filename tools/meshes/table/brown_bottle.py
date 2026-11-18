@@ -17,7 +17,6 @@ LABEL_ARC = 2.6  # radians of the body the label covers (about 150 degrees): the
 SEGMENTS = 48  # round the axis: smooth at a bottle's size, light enough for a table of them
 FILL_GAP = 0.002
 CAP_OVER = 0.4  # how far down the lip bead the crown's skirt reaches, a share of the bead
-GLASS_ROUGH = 0.05  # polished glass, the Glass surface's (lib/materials.SURFACE)
 LABEL_ROUGH = 0.55  # coated paper
 METAL_ROUGH = 0.3  # the crown and the foil, plated and smooth
 COLD = 0.6
@@ -40,7 +39,7 @@ def build(ctx):
                   gw.radius(necks[-1]), gw.lo(lip_p), gw.radius(lip_p), bb["Wall"], bottom - FILL_GAP)
     glass_finish = body_p["finish"]
     body = gw.assign(gw.body(ctx.mesh_name("Body"), v, SEGMENTS), look.bottle_glass(ctx, glass_finish, v.floor, HEEL))
-    out = [ctx.tag(body, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform={MAP_ROUGHNESS: GLASS_ROUGH,
+    out = [ctx.tag(body, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform={MAP_ROUGHNESS: look.GLASS_ROUGH,
                                                                            MAP_METALNESS: 0.0}, finish=glass_finish)]
     lab = bt.front_label(ctx, ctx.mesh_name("Label"), r + bb["LabelProud"], gw.lo(label_p), gw.hi(label_p), LABEL_ARC,
                          label_p["finish"], ctx.piece("LabelName")["finish"], ctx.piece("LabelBandLow")["finish"],
@@ -60,7 +59,7 @@ def build(ctx):
                        bb["Crimps"] * 4)
     out.append(ctx.tag(gw.assign(cap, look.paint(ctx, cap_p["finish"])), ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL],
                        uniform=metal))
-    drink = gw.liquid(ctx.mesh_name("Drink"), v, bottom, top, FILL_GAP, segments=SEGMENTS)
+    drink = gw.liquid(ctx.mesh_name(gw.LIQUID_TOKEN), v, bottom, top, FILL_GAP, segments=SEGMENTS)
     drink.data.materials.append(ctx.material(ctx.liquid_piece()["finish"]))
     out.append(ctx.tag(drink, ROLE_LIQUID))
     for stage, mesh in bt.wet_stages(ctx, v, glass_finish, COLD, DROP_SIZE, SEGMENTS):
