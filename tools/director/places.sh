@@ -33,7 +33,7 @@ LOGS=/private/tmp/moonlight-director
 mkdir -p $LOGS
 SIZES=${0:A:h}/../rs/bin/msizes  # the Source-size check, this checkout's wrapper (tools/rs/README.md "msizes")
 SIZES_TSV=sizes  # its disk TSV in $LOGS: <this>-<port>-<short sha>.tsv
-USAGE_LINES=2,29  # the header's command lines, printed for an unknown command
+USAGE_LINES=2,28  # the header's command lines, printed for an unknown command
 LINK_TREE=studio  # the tree whose symlinks are checked after a checkout moves
 PROBE=ZzProbe.luau  # the probe file's name in a link's folder: no real file has it, Rojo maps it as a ModuleScript
 PROBE_BODY="return nil"
