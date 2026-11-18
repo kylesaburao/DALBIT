@@ -15,7 +15,7 @@ local EatDepthNames = require("../../../ReplicatedStorage/DalbitFood/EatDepthNam
 local ProfileKinds = require("../../../ReplicatedStorage/DalbitProfile/ProfileKinds")
 local FoodState = require("../FoodState")
 local FoodSummary = require("../FoodSummary")
-local MealSummaryRules = require("../MealSummaryRules")
+local MealSummaryRules = require("../../../ReplicatedStorage/DalbitFood/MealSummaryRules")
 
 local ATTR, GRANT = EatDepthNames.ATTR, EatDepthNames.GRANT
 local KEY = "t1"
@@ -66,13 +66,19 @@ type Harness = {
 	said: { string },
 	bond: { value: number, toasts: number },
 	hasTablet: { value: boolean },
+	clock: { value: number },
+	sent: { { player: any, at: number, moon: number } },
 }
+
+local LATE = 20 -- the harness's deps.lateSeconds
 
 local function harness(): Harness
 	local st = FoodState.new()
 	local said: { string } = {}
 	local bond = { value = 0, toasts = 0 }
 	local hasTablet = { value = true }
+	local clock = { value = 42 }
+	local sent: { { player: any, at: number, moon: number } } = {}
 	local tablet = {
 		attrs = {} :: { [string]: any },
 		SetAttribute = function(self: any, name: string, value: any)
@@ -83,8 +89,13 @@ local function harness(): Harness
 		st = st,
 		codec = codec,
 		playKind = PLAY,
+		earnKinds = { [PLAY] = true, Meal = true, Chef = true },
+		lateSeconds = LATE,
+		moonChanged = function(player: any, at: number, moon: number)
+			table.insert(sent, { player = player, at = at, moon = moon })
+		end,
 		now = function(): number
-			return 42
+			return clock.value
 		end,
 		tabletOf = function(): any
 			return if hasTablet.value then tablet else nil
@@ -102,7 +113,16 @@ local function harness(): Harness
 			table.insert(said, why)
 		end,
 	})
-	return { st = st, summary = summary, tablet = tablet, said = said, bond = bond, hasTablet = hasTablet }
+	return {
+		st = st,
+		summary = summary,
+		tablet = tablet,
+		said = said,
+		bond = bond,
+		hasTablet = hasTablet,
+		clock = clock,
+		sent = sent,
+	}
 end
 
 local function seat(h: Harness, player: any, startMs: number, items: { [string]: number })
@@ -151,6 +171,72 @@ test("the shared attribute holds no player's own MOON, under any name", function
 	end
 	eq(written(h).moon, 0, "the decoded summary has no MOON")
 	eq(stored[h.tablet.attrs[ATTR.Summary]].moon, nil, "nor does the encoded one")
+end)
+
+test("a CHECK sends the player their own MOON alone, and a later grant of that meal sends it again", function()
+	-- catches MOON sent to the other diner, a CHECK that sends before the meal's grants are in, and a MEAL or CHEF grant
+	-- that lands after the meal ended (its record gone) and is lost
+	local h = harness()
+	seat(h, A, 1000, { Pork = 1 })
+	seat(h, B, 2000, { Pork = 1 })
+	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 3 })
+	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 9 })
+	eq(#h.sent, 0, "nothing sent before a CHECK")
+	eq(h.summary.checked(A, KEY), true, "checked")
+	eq(#h.sent, 1, "one send at the CHECK")
+	eq(h.sent[1].player, A, "to the checking player")
+	eq(h.sent[1].at, h.tablet.attrs[ATTR.SummaryAt], "for the summary just written")
+	eq(h.sent[1].moon, 3, "their own MOON")
+	h.st.meals[A] = nil -- the meal ends
+	h.clock.value += LATE - 1
+	h.summary.granted(A, { kind = "Meal", id = "meal:1", points = 20 })
+	eq(#h.sent, 2, "the late MEAL grant is sent")
+	eq(h.sent[2].moon, 23, "added to the meal's MOON")
+	eq(h.sent[2].at, h.sent[1].at, "for the same summary")
+	eq(h.summary.moonOf(A), 23, "moonOf")
+	eq(h.summary.moonOf(B), 9, "B's own")
+end)
+
+test("a grant after the card's life, or of a kind that earns nothing at a meal, is not counted or sent", function()
+	-- catches a later job's pay shown as the meal's MOON, and a spill or fixed grant counted
+	local h = harness()
+	seat(h, A, 1000, { Pork = 1 })
+	h.summary.checked(A, KEY)
+	h.summary.granted(A, { kind = "Fixed", id = "goal:1", points = 50 })
+	eq(#h.sent, 1, "a Fixed grant is not sent")
+	h.st.meals[A] = nil
+	h.clock.value += LATE + 1
+	h.summary.granted(A, { kind = "Chef", id = "chef:1", points = 8 })
+	eq(#h.sent, 1, "a grant past the card's life is not sent")
+	eq(h.summary.moonOf(A), 0, "nor counted")
+end)
+
+test("a second diner's CHECK re-sends the first diner's MOON for the table's new summary", function()
+	-- catches the first diner's MOON EARNED row vanishing when the table's SummaryAt is rewritten by the second CHECK
+	local h = harness()
+	seat(h, A, 1000, { Pork = 1 })
+	seat(h, B, 2000, { Pork = 1 })
+	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 3 })
+	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 9 })
+	h.summary.checked(A, KEY)
+	h.clock.value += 5
+	h.summary.checked(B, KEY)
+	local latest: { [any]: any } = {}
+	for _, s in h.sent do
+		latest[s.player] = s
+	end
+	eq(latest[A].at, h.tablet.attrs[ATTR.SummaryAt], "A is on the table's newest summary")
+	eq(latest[A].moon, 3, "A's own MOON")
+	eq(latest[B].at, h.tablet.attrs[ATTR.SummaryAt], "B too")
+	eq(latest[B].moon, 9, "B's own MOON")
+	assert(latest[A].moon ~= latest[B].moon, "each is sent their own")
+end)
+
+test("a player with no meal of their own is sent nothing at a CHECK", function()
+	-- catches a send of 0 MOON to a tablet-place tab holder, whose tally the summary does not keep
+	local h = harness()
+	eq(h.summary.checked(A, KEY), true, "the summary is still written")
+	eq(#h.sent, 0, "nothing sent")
 end)
 
 test("a new meal starts the player's tally again, and a grant with no meal or another kind counts nothing", function()

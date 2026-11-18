@@ -11,8 +11,12 @@
 --                             and SummaryAt (server time it was written); on a player MealFullAt (server time the meal
 --                             passed Kit.Food.Eat.Full.Bites)
 --   EatDepthNames.REMOTE      the remotes under ReplicatedStorage.DalbitFood.Remotes: BiteMoment (server to all clients:
---                             (char, Moment)) and WrapBook (server to its own player: the found classic ids)
---   EatDepthNames.REMOTE_CLASS each remote's class (both RemoteEvents)
+--                             (char, Moment)), WrapBook (server to its own player: the found classic ids) and OwnMoon
+--                             (server to its own player alone: (summaryAt, moon), the MOON that player earned at the
+--                             meal whose summary was written at summaryAt; MOON is private, so it never rides the
+--                             shared Summary attribute: FoodBondWorld.checked fires it at CHECK and again as a later
+--                             grant of that meal lands, and the tablet shows it only where its SummaryAt matches)
+--   EatDepthNames.REMOTE_CLASS each remote's class (all RemoteEvents)
 --   EatDepthNames.MOMENT      what a bite was: Perfect, NewWrap or Bite (any other)
 --   EatDepthNames.SAUCE       the dipping dish's wells: Gireum (sesame oil and salt), Ssamjang; NONE the classics' "no sauce"
 --   EatDepthNames.GRADE       a piece's grade (BiteRules.grade): Perfect, Done, Burnt, Under
@@ -70,12 +74,14 @@ EatDepthNames.ATTR = table.freeze({
 EatDepthNames.REMOTE = table.freeze({
 	BiteMoment = "BiteMoment",
 	WrapBook = "WrapBook",
+	OwnMoon = "OwnMoon",
 })
 
 local EVENT = Hand.REMOTE_CLASS[Hand.REMOTE.Hand]
 EatDepthNames.REMOTE_CLASS = table.freeze({
 	[EatDepthNames.REMOTE.BiteMoment] = EVENT,
 	[EatDepthNames.REMOTE.WrapBook] = EVENT,
+	[EatDepthNames.REMOTE.OwnMoon] = EVENT,
 } :: { [string]: string })
 
 EatDepthNames.MOMENT = table.freeze({

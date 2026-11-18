@@ -9,8 +9,8 @@
 --       attribute's JSON (codec the runtime's JSON encoder and decoder). encode never writes moon, since every client
 --       reads the attribute; decode gives moon 0 and nil for text that is not a summary
 -- Types: Summary, WrapLine, Row, Words, View, Codec. Values: words is Kit.Food.Eat.Summary.Words.
--- ModuleScript at ServerScriptService.DalbitFood.MealSummaryRules. Mirror of
--- studio/services/ServerScriptService/DalbitFood/MealSummaryRules.luau.
+-- ModuleScript at ReplicatedStorage.DalbitFood.MealSummaryRules (the tablet client and the card read it). Mirror of
+-- studio/services/ReplicatedStorage/DalbitFood/MealSummaryRules.luau.
 
 -- a wrap made at the meal: its title, whether it is a classic and whether it was new to the player
 export type WrapLine = { title: string, classic: boolean, new: boolean }

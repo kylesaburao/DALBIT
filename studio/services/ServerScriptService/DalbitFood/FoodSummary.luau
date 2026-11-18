@@ -15,19 +15,32 @@
 --   spills   each player's spills of their meal (the Spill event's count, kept by `spilled`)
 -- A player's grants and spills count from the meal's own start: a new meal (another Meal.startMs) starts them again.
 --
+-- The player's own MOON is the private part (decision 23): their tally of the MOON they earned at the meal (the points of
+-- every grant of a kind in deps.earnKinds: the meal's, the toasts', the chef's and the play grants) is kept apart from
+-- the totals, never passes through `totals` or the Summary attribute, and goes out through deps.moonChanged alone
+-- (FoodBondWorld sends it to that player on the OwnMoon remote). It is sent at their CHECK and again whenever a grant
+-- of that meal lands within deps.lateSeconds after it: the meal's own MEAL and CHEF grants land when the meal ends,
+-- after the CHECK, once the player's meal record is gone.
+--
 --   FoodSummary.new(deps) -> FoodSummary
---   granted(player, grant)      ProfileApi.granted's listener: a PERFECT or a new classic wrap of the player's meal is tallied
+--   granted(player, grant)      ProfileApi.granted's listener: a PERFECT or a new classic wrap of the player's meal is tallied,
+--       and the MOON of an earning grant added to their own tally (a late one re-sends it)
 --   spilled(player, count)      the Spill event's: the player's meal has `count` spills
 --   write(key) -> boolean       the table's summary written on its tablet; false, with a warning once per table, when the
 --       table has no tablet
+--   checked(player, key) -> boolean   a CHECK at the table: write(key), then the player's own MOON for the summary just
+--       written sent through deps.moonChanged (not sent for a player with no meal record of their own: a tablet place's tab),
+--       and again to each other diner of the table who has checked already, whose tablet's SummaryAt it replaced
+--   moonOf(player) -> number    the player's own MOON of their latest meal (0 with none)
 --   reset()                     forgets every tally (a new Building)
--- Types: Deps, FoodSummary. Values: deps.codec is the runtime's JSON encoder and decoder, deps.playKind ProfileApi.Kind.Play;
+-- Types: Deps, FoodSummary. Values: deps.codec is the runtime's JSON encoder and decoder, deps.playKind ProfileApi.Kind.Play,
+-- deps.earnKinds the kinds whose points are MOON earned at a meal (a set), deps.lateSeconds Kit.Food.Eat.Summary.LateSeconds;
 -- the attribute names are EatDepthNames.ATTR (Summary, SummaryAt), the grant id prefixes EatDepthNames.GRANT.
 -- ModuleScript at ServerScriptService.DalbitFood.FoodSummary. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/FoodSummary.luau.
 local EatDepthNames = require("../../ReplicatedStorage/DalbitFood/EatDepthNames")
 local FoodState = require("./FoodState")
-local MealSummaryRules = require("./MealSummaryRules")
+local MealSummaryRules = require("../../ReplicatedStorage/DalbitFood/MealSummaryRules")
 
 -- players and the tablet Model: Instances, typed as any so the offline luau-analyze, which has no Roblox type
 -- definitions, reports only real problems
@@ -38,6 +51,9 @@ export type Deps = {
 	st: FoodState.State,
 	codec: MealSummaryRules.Codec,
 	playKind: string, -- the grant kind a PERFECT or wrap grant has (ProfileApi.Kind.Play)
+	earnKinds: { [string]: boolean }, -- the grant kinds whose points are MOON earned at a meal
+	lateSeconds: number, -- how long after a CHECK a grant of that meal still counts and is sent
+	moonChanged: (player: Inst, at: number, moon: number) -> (), -- the player's own MOON for the summary written at `at`
 	now: () -> number,
 	tabletOf: (key: string) -> Inst?, -- the table's tablet Model, nil without one
 	bondOf: (key: string) -> number,
@@ -49,11 +65,21 @@ export type FoodSummary = {
 	granted: (player: Inst, grant: Grant) -> (),
 	spilled: (player: Inst, count: number) -> (),
 	write: (key: string) -> boolean,
+	checked: (player: Inst, key: string) -> boolean,
+	moonOf: (player: Inst) -> number,
 	reset: () -> (),
 }
 
 -- a player's tally for the meal that began at `start`
-type Tally = { start: number, perfect: number, wraps: { MealSummaryRules.WrapLine }, spills: number }
+-- (moon: their own MOON of it; at: SummaryAt of the summary their CHECK wrote, nil before one)
+type Tally = {
+	start: number,
+	perfect: number,
+	wraps: { MealSummaryRules.WrapLine },
+	spills: number,
+	moon: number,
+	at: number?,
+}
 
 local ATTR, GRANT = EatDepthNames.ATTR, EatDepthNames.GRANT
 
@@ -71,20 +97,24 @@ function FoodSummaryModule.new(deps: Deps): FoodSummary
 		end
 		local tally = tallies[player.UserId]
 		if tally == nil or tally.start ~= meal.startMs then
-			tally = { start = meal.startMs, perfect = 0, wraps = {}, spills = 0 }
+			tally = { start = meal.startMs, perfect = 0, wraps = {}, spills = 0, moon = 0, at = nil }
 			tallies[player.UserId] = tally
 		end
 		return tally
 	end
 
-	local function granted(player: Inst, grant: Grant)
-		if grant.kind ~= deps.playKind then
-			return
-		end
+	-- the tally a grant counts in: the player's meal's, else (the meal has ended) the one their CHECK wrote while its card lives
+	local function earningTally(player: Inst): Tally?
 		local tally = tallyOf(player)
-		if tally == nil then
-			return
+		if tally ~= nil then
+			return tally
 		end
+		local late = tallies[player.UserId]
+		local at = if late ~= nil then late.at else nil
+		return if at ~= nil and deps.now() - at <= deps.lateSeconds then late else nil
+	end
+
+	local function tallyPlay(tally: Tally, grant: Grant)
 		if string.sub(grant.id, 1, #GRANT.Perfect) == GRANT.Perfect then
 			tally.perfect += 1
 		elseif string.sub(grant.id, 1, #GRANT.Wrap) == GRANT.Wrap then
@@ -95,6 +125,23 @@ function FoodSummaryModule.new(deps: Deps): FoodSummary
 				return
 			end
 			table.insert(tally.wraps, { title = name, classic = true, new = true })
+		end
+	end
+
+	local function granted(player: Inst, grant: Grant)
+		if deps.earnKinds[grant.kind] ~= true then
+			return
+		end
+		local tally = earningTally(player)
+		if tally == nil then
+			return
+		end
+		if grant.kind == deps.playKind and tallyOf(player) ~= nil then
+			tallyPlay(tally, grant)
+		end
+		tally.moon += grant.points
+		if tally.at ~= nil then
+			deps.moonChanged(player, tally.at, tally.moon)
 		end
 	end
 
@@ -136,17 +183,43 @@ function FoodSummaryModule.new(deps: Deps): FoodSummary
 		return summary
 	end
 
-	local function write(key: string): boolean
+	-- the table's summary on its tablet: the SummaryAt written, nil without a tablet (warned once per table)
+	local function writeAt(key: string): number?
 		local tablet = deps.tabletOf(key)
 		if tablet == nil then
 			if warned[key] ~= true then
 				warned[key] = true
 				deps.say("the table " .. key .. " has no tablet: its meal summary is not shown")
 			end
+			return nil
+		end
+		local at = deps.now()
+		tablet:SetAttribute(ATTR.Summary, MealSummaryRules.encode(totals(key), deps.codec))
+		tablet:SetAttribute(ATTR.SummaryAt, at)
+		return at
+	end
+
+	local function write(key: string): boolean
+		return writeAt(key) ~= nil
+	end
+
+	local function checked(player: Inst, key: string): boolean
+		local at = writeAt(key)
+		if at == nil then
 			return false
 		end
-		tablet:SetAttribute(ATTR.Summary, MealSummaryRules.encode(totals(key), deps.codec))
-		tablet:SetAttribute(ATTR.SummaryAt, deps.now())
+		local tally = tallyOf(player)
+		if tally ~= nil then
+			tally.at = at
+		end
+		-- the table's SummaryAt is new for everyone: each diner of it who has checked already is sent their MOON for it again
+		for diner, meal in deps.st.meals do
+			local theirs = tallies[diner.UserId]
+			if meal.key == key and theirs ~= nil and theirs.start == meal.startMs and theirs.at ~= nil then
+				theirs.at = at
+				deps.moonChanged(diner, at, theirs.moon)
+			end
+		end
 		return true
 	end
 
@@ -154,6 +227,11 @@ function FoodSummaryModule.new(deps: Deps): FoodSummary
 		granted = granted,
 		spilled = spilled,
 		write = write,
+		checked = checked,
+		moonOf = function(player: Inst): number
+			local tally = tallies[player.UserId]
+			return if tally ~= nil then tally.moon else 0
+		end,
 		reset = function()
 			table.clear(tallies)
 			table.clear(warned)

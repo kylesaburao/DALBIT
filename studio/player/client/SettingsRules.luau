@@ -9,9 +9,12 @@
 -- on a step), SettingsRules.snaps(r) (every step's share) and SettingsRules.readout(r, v, format) ("80%").
 -- A flag (Kit.Settings.Client.Flags: FlashNotice's per-venue seen marks) is stored and carried as a setting but is no
 -- setting's row: it stays out of kinds and order, so the panel neither draws nor follows it. It starts false and a
--- change may only turn it on.
+-- change may only turn it on, except through a reset command (Kit.Settings.Client.Reset: SHOW HINTS AGAIN), a
+-- SettingsChange of that name with true, which turns off the flags it names (SettingsRules.resetOf).
 -- Exports: KIND (a setting's kind, the type of its value: Slider, Toggle), the types Rules,
 -- Sizes (the HUD sizes scale and panel read), Bar and Gear (gear's answer), and Scheduler.
+--   SettingsRules.resetOf(r, name, value) -> { string }?  the flags a SettingsChange of `name` with `value` turns off: the
+--                                                 -- reset command's flags for the name and true, else nil
 -- The server's change and save scheduler, one Scheduler per player, its verbs taking the clock (os.clock) as `now` so
 -- the server keeps only the timers and the store: queue a change (applied at once, or after the change gap with each
 -- setting's latest), flush the queued changes, and whether a save is due and may run.
@@ -46,6 +49,7 @@ export type Rules = {
 	step: number,
 	labels: { [string]: string }, -- a setting's own label where its name's words are not its words (LEFT-HANDED)
 	flags: { [string]: boolean }, -- the hidden flags, as a set
+	resets: { [string]: { string } }, -- a reset command's name -> the flags it turns off
 }
 
 -- the HUD sizes scale and panel read by name (Kit.Settings.Client's spacing system)
@@ -100,11 +104,23 @@ function SettingsRules.fromConfig(get: (string) -> any): Rules
 			defaults[name] = false
 		end
 	end
+	local resets: { [string]: { string } } = {}
+	local resetName, resetFlags = get(SettingsNames.Attr.Reset), get(SettingsNames.Attr.ResetFlags)
+	if type(resetName) == "string" and type(resetFlags) == "string" then
+		local cleared: { string } = {}
+		for _, flag in string.split(resetFlags, ",") do
+			if flags[flag] == true then
+				table.insert(cleared, flag)
+			end
+		end
+		resets[resetName] = cleared
+	end
 	return {
 		kinds = kinds,
 		order = order,
 		defaults = defaults,
 		flags = flags,
+		resets = resets,
 		min = get("Min"),
 		max = get("Max"),
 		step = get("Step"),
@@ -138,6 +154,13 @@ function SettingsRules.check(r: Rules, name: any, value: any): (boolean, any)
 		return true, SettingsRules.snap(r, value)
 	end
 	return true, value
+end
+
+function SettingsRules.resetOf(r: Rules, name: any, value: any): { string }?
+	if type(name) ~= "string" or value ~= true then
+		return nil
+	end
+	return r.resets[name]
 end
 
 -- a setting's key in the stored table: its name with the first letter lower-cased (Music -> music)

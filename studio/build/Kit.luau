@@ -11147,6 +11147,9 @@ Kit.Settings = {
 		Ids = { "Eat", "Wrap", "Blow" },
 		SeenPrefix = "HintSeen_",
 		Reset = "ResetHints",
+		ResetLabel = "SHOW HINTS AGAIN", -- the settings panel's button that sends Reset (a Footer chip)
+		Seconds = 6, -- a hint stands this long beside its subject, or until the tool goes; it counts as seen once it shows
+		Lift = 1.2, -- studs the label floats above its subject (the tool, else the head)
 		Seen = {}, -- a hint's id -> its flag's name, filled below
 	},
 	Client = {
@@ -11189,13 +11192,16 @@ do
 		notice.Seen[id] = notice.SeenPrefix .. id
 		table.insert(flags, notice.Seen[id])
 	end
-	local hints = S.Hints
+	local hints, hintFlags = S.Hints, {}
 	for _, id in hints.Ids do
 		hints.Seen[id] = hints.SeenPrefix .. id
 		table.insert(flags, hints.Seen[id])
+		table.insert(hintFlags, hints.Seen[id])
 	end
 	table.sort(flags)
 	C.Flags = table.concat(flags, ",")
+	-- a SettingsChange named Reset clears these flags (SettingsRules.resetOf: SHOW HINTS AGAIN)
+	C.Reset, C.ResetFlags = hints.Reset, table.concat(hintFlags, ",")
 	for name, label in S.Labels do
 		C["Label_" .. name] = label
 	end
@@ -11392,9 +11398,9 @@ Kit.Profile = {
 		StatsAttribute = "Stats",
 		StarsAttribute = "Stars",
 		EdgeName = "Moon",           -- the disc's name in Kit.Display.EdgeButtons
-		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events", "Vip" }, -- the panel's tabs in order; EVENTS
-		-- folded in (brief 25 Answers 1). A tab shows only once a module has registered it
-		-- (MoonTabs): GOALS is registered by the goals' own client, VIP by the sky car's (brief 69)
+		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events", "Wraps", "Vip" }, -- the panel's tabs in order;
+		-- EVENTS folded in (brief 25 Answers 1). A tab shows only once a module has registered it (MoonTabs): GOALS is
+		-- registered by the goals' own client, WRAPS by the food client's (brief 74), VIP by the sky car's (brief 69)
 	},
 	-- the server's area test (ProfileAreas: VISIT, UMBRA found, Sky Garden nights): seconds between reads of each
 	-- player's position. A walk through a doorway counts within a second, and one position read per player a second
@@ -13903,6 +13909,7 @@ do
 		Stats = "STATS",
 		Goals = "GOALS",
 		Events = "EVENTS",
+		Wraps = "WRAPS", -- the wrap book's tab (brief 74; the food client's WrapsTab)
 		Vip = "VIP", -- the sky car's tab (brief 69)
 	}
 	for _, tab in P.Tabs do
@@ -16478,13 +16485,17 @@ do
 	-- yet plays nothing)
 	E.Etiquette = { RefillSeconds = 10, ReactAnim = { Laugh = "Laugh", Tilt = "SkepticTilt" } }
 	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card floats CardLift studs over the grill
-	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range); the tablet pages its rows every
-	-- PageSeconds. The card shows the table's totals; a player's own MOON shows on their tablet only (decision 23)
+	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range) as a CardWidth px card; the tablet pages its rows every
+	-- PageSeconds, PageRows rows to a page (no taller than THANK YOU's figure row, so a tablet's text size does not change:
+	-- asserted with Kit.Food.Tablet). The card shows the table's totals; a player's own MOON shows on their tablet only
+	-- (decision 23)
 	E.Summary = {
 		CardSeconds = 20,
 		CardLift = 3,
 		CardDistance = E.Word.Distance,
+		CardWidth = 60 * Kit.Display.Unit, -- the card's design px across (its rows are as tall as Kit.Display's rows)
 		PageSeconds = 4,
+		PageRows = 2,
 		Words = {
 			Dishes = "DISHES",
 			Perfect = "PERFECT",
@@ -16497,6 +16508,10 @@ do
 			Title = "MEAL SUMMARY",
 		},
 	}
+	-- how long after a CHECK a grant of that meal still counts toward the player's own MOON on their tablet (FoodSummary): the
+	-- meal's MEAL and CHEF grants land when it ends, within the place's Hold of the player leaving the table (a meal kept
+	-- for a carried tool ends later, and its grants are then not shown)
+	E.Summary.LateSeconds = Kit.Food.Place.Hold + E.Summary.CardSeconds
 	-- the hints (item 14; HintRules, HintClient), by Kit.Settings.Hints.Ids: Eat by input device (the gamepad's names
 	-- Kit.Food.Tools.Hotbar.Gamepad.Use, R2), the others one text
 	E.Hints = {
@@ -16668,6 +16683,15 @@ Kit.Food.Wraps = {
 			sauce = "Ssamjang",
 			extras = { "Mushroom", "Garlic" },
 		},
+	},
+	-- the MOON panel's WRAPS tab (WrapsTab): its cards across on a wide and a compact panel and a wide card's height
+	-- (four rows of the 20 fit the wide panel's body; a compact card is Kit.MoonPanel's CompactCardHeight), its words
+	-- (Count is string.format's with the found and all; a locked card shows Locked in place of its name)
+	Tab = {
+		ColumnsWide = 5,
+		ColumnsCompact = 3,
+		CardHeight = 26 * Kit.Display.Unit,
+		Words = { Title = "WRAP BOOK", Count = "%d OF %d", Locked = "LOCKED" },
 	},
 	Words = {
 		And = " AND ",
@@ -16960,6 +16984,11 @@ do
 		MessageHeight = 6 * Dp.Unit, -- a MessageTextSize row: ORDER ON ITS WAY, THANK YOU
 	}
 	assert(Mo.TabletNote.Lines >= 2, "Kit.Food.Tablet: TABLE n over MENU needs two of the note's lines")
+	local pageRows = Kit.Food.Eat.Summary.PageRows
+	assert(
+		pageRows * Dp.LabelHeight + (pageRows - 1) * Dp.RowGap <= Kit.Food.Tablet.FigureHeight,
+		"Kit.Food.Eat.Summary: a summary page is taller than the figure's row on the tablet"
+	)
 end
 -- 6b3-F's brown bottle and spill (brief 22 item 43; FoodDrinks.brownBottle and FoodSides.spill, FoodRecipes' BrownBottle
 -- and Spill), and what a drink order lays by its menu item. Additive: new keys in Kit.Food.Models, Kit.Food.Detail.Simple
