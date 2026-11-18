@@ -110,6 +110,9 @@ open items, which this area now owns). No test place of its own: offline work; S
 ## Live state
 
 As `gust-hall.md` "Live state"; brief 79 has nothing live yet.
+- **Towers (DalbitSeoul) live build: main 51d783e0b** (2026-11-17, brief 82 item 8, gust-park-lift-cab landed at
+  5fe0424ae): GUST's park lift cab floors are markers, the cab ceiling panels and their 2 LiftCar lights gone (the lifts
+  runtime owns the moving cab); Towers 95,555 parts, 368 lights; BuildVersion_Towers 4ba9a42047eb.
 
 ## In flight (brief 79)
 
