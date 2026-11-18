@@ -69,14 +69,27 @@ def rice_materials(name, look, roughness, size):
 
 
 def rice_heap(name, heap, top, rect, grain_rect, mats, n, seed, size, grid=(26, 72)):
-    """A rice heap's pieces: the body (grid: its rings and segments) and n modelled grains over it, both in their
-    materials."""
+    """A rice heap's pieces: the body (grid: its rings and segments) and n modelled grains over it, in mats (body,
+    grain). The grain may be a list of materials: the grains are then dealt among them in turn, each batch on its own
+    strip of grain_rect (the grains share texels, so a batch's colour must be its material's, not a place's)."""
     body = heap.mesh(name + "Body", top, rect, rings=grid[0], segments=grid[1])
     body.data.materials.append(mats[0])
     spots = heap.surface_points(top, n, seed, reach=0.97, lift=size[2] * 0.15)
-    g = pl.grains(name + "Grains", spots, size, seed + 1, grain_rect)
-    g.data.materials.append(mats[1])
-    return [body, g]
+    return [body] + grain_batches(name + "Grains", spots, size, seed + 1, grain_rect, mats[1])
+
+
+def grain_batches(name, spots, size, seed, rect, mats):
+    """Grains (pl.grains) at spots in mats: one material, or a list the grains are dealt among in turn, each batch on
+    its own strip of rect (the grains share texels, so a batch's colour must be its material's, not a place's)."""
+    kinds = mats if isinstance(mats, (list, tuple)) else [mats]
+    u0, v0, u1, v1 = rect
+    out = []
+    for k, mat in enumerate(kinds):
+        strip = (u0, v0 + (v1 - v0) * k / len(kinds), u1, v0 + (v1 - v0) * (k + 1) / len(kinds))
+        batch = spots[k::len(kinds)]
+        if batch:
+            out.append(pl.material_of(pl.grains(name + ("%d" % k if k else ""), batch, size, seed + k, strip), mat))
+    return out
 
 
 def surface_z(heap, top, x, y):
@@ -227,11 +240,13 @@ def place(obj, x, y, z, yaw=0.0, tilt=(0.0, 0.0), scale=(1.0, 1.0, 1.0)):
     return obj
 
 
-def sticks(name, spots, size, rect, bevel=0.3, segments=1, jitter=0.0, seed=0, vary=0.0):
+def sticks(name, spots, size, rect, bevel=0.3, segments=1, jitter=0.0, seed=0, vary=0.0, sharp=None):
     """Julienned sticks (cucumber, carrot, scallion) or cut pieces: a bevelled box of `size` at each spot (x, y, z, yaw,
     pitch), every stick on the patch rect. segments: the bevel's rounds (1, a chamfer; more, a softened edge). jitter:
     each corner moved by up to this share of the box along each axis, so no two pieces are the same cut. vary: each
-    piece's length and thickness scaled by up to this share either way (a cook's knife, not a machine)."""
+    piece's length and thickness scaled by up to this share either way (a cook's knife, not a machine). sharp: edges
+    turning more than this many degrees stay crisp (a julienne's flat cut faces); None shades everything smooth (a
+    rounded piece)."""
     import random
     import mathutils
     rnd = random.Random(seed)
@@ -262,6 +277,8 @@ def sticks(name, spots, size, rect, bevel=0.3, segments=1, jitter=0.0, seed=0, v
     mod.segments = segments
     from lib import geometry
     geometry.apply_modifiers(obj)
+    if sharp is not None:
+        return cup.shade(obj, sharp)
     for p in obj.data.polygons:
         p.use_smooth = True
     return obj

@@ -27,10 +27,12 @@ MAPS = [MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]
 
 RICE_ROUGH = 0.5  # rice fried in a little oil: dry grains with a faint sheen
 GRAIN_SCALE = 0.8  # fried rice's grains against steamed rice's: smaller, dried out in the pan
-RED_TONE = (0.0, -0.1)  # the kimchi's red-orange through the rice, a little softer than Kit's block tint
-GRAIN_VARY = (150.0, 0.1)  # the grains' colour variation: cells per stud, value swing
-CREAM = (0.3, 0.6, 0.45)  # grains the paste missed, still cream (Tofu's look): noise band (from, to), most mixed in
-BROWNED = (0.62, 0.75, -0.35)  # grains crisped on the pan: noise band, value
+GRAIN_VARY = (150.0, 0.08)  # the grains' colour variation: cells per stud, value swing
+# the modelled grains, dealt in turn: mostly red-orange, some the paste missed (still cream), some crisped brown
+GRAIN_DEAL = ("red", "red", "red", "cream", "browned")
+CREAM = (0.58, 0.68, 0.5, 0.6)  # the body's cream patches (the noise's upper tail, from, to; how far toward Tofu's
+# look), and a cream grain's mix toward it
+BROWNED = (0.62, 0.75, -0.35)  # the body's crisped patches (noise band) and a browned grain's value
 OIL_SHEEN = (0.3, 0.6)  # the rice's roughness where the oil coats it, and where it is dry
 FULL_GRAINS = 260  # modelled grains on the full mound (the body's colour and relief carry the rest)
 POWER = 0.6  # the mound: spooned up, softer than a turned-out bowl
@@ -38,9 +40,10 @@ MOUND_R = 0.82  # the mound's radius as a share of the parts' full reach
 # looks with no Kit finish of their own, from the nearest Kit looks: (base, toward, mix, value, saturation)
 PORK = ("Palette.Pork", "Palette.Bark", 0.45, 0.0, -0.1)  # pork belly fried with the rice
 GIM = ("Palette.Hood", "Palette.Greens", 0.2, 0.45, 0.0)  # roasted laver: a dull dark green-black
-YOLK = ("Palette.Brass", "Palette.Kimchi", 0.12, 0.25, 0.3)  # a soft fried yolk: a warm golden yellow
-YOLK_RIM = (-0.2, 0.25)  # the yolk darker and deeper toward its rim (value, saturation), from YOLK_RIM_FROM of its
-# radius
+# a soft fried yolk: a pale warm golden yellow. Value only: a saturation shift works on linear colour, where warm
+# colours are already near full saturation, so it would clamp them to a plastic orange
+YOLK = ("Palette.Brass", "Palette.Kimchi", 0.12, 0.5, 0.0)
+YOLK_RIM = (-0.2, 0.0)  # the yolk darker toward its rim (value, saturation), from YOLK_RIM_FROM of its radius
 YOLK_RIM_FROM = 0.55
 YOLK_SKIN = (0.25, 0.4)  # its roughness: a wet crown, a duller skin toward the rim
 FRIED = ("Palette.Brass", "Palette.Walnut", 0.4)  # the white's crisp fried edge: golden brown (base, toward, mix)
@@ -59,6 +62,7 @@ PORK_ROUGH = 0.6
 SESAME_ROUGH = 0.6
 TEAR = 0.18  # how ragged a torn scrap's edge is (kimchi, laver)
 KIMCHI_REACH = 0.72  # kimchi scraps lie this far out on the mound at most: whole on its top, never folded down its edge
+KIMCHI_FLAT = 0.75  # and only where the mound's surface faces this far up (its normal's z): never on a scoop's wall
 
 # real sizes (cm), scaled to the plate by pl.cm
 KIMCHI = (1.1, 0.8, 0.08)
@@ -115,18 +119,19 @@ def _mats(ctx):
     size = _grain(ctx)
     body, grain = pp.rice_materials(NAME, pl.food_look(ctx, MENU_KEY), RICE_ROUGH, size)
     cream = ctx.finishes["Food.Models.Finish.Tofu"]
-    for mat in (body, grain):
-        cup.shift(mat, 1.0, value=RED_TONE[0], sat=RED_TONE[1])
-        # cream grains the paste missed, crisped brown ones, and the oil's sheen in patches
-        freq = 1.0 / (size[0] * 2.5)
-        pl.tint(mat, cup.remap(mat, cup.noise(mat, 1.0, freq, detail=1.0), CREAM[0], CREAM[1], 0.0, CREAM[2],
-                               smooth=True), cream)
-        cup.shift(mat, cup.remap(mat, cup.noise(mat, 1.0, freq * 1.3, detail=1.0), BROWNED[0], BROWNED[1], 0.0, 1.0,
-                                 smooth=True), value=BROWNED[2])
-        cup.roughness(mat, cup.remap(mat, cup.noise(mat, 1.0, freq / 3), 0.4, 0.6, 0.0, 1.0), OIL_SHEEN[0],
-                      OIL_SHEEN[1])
-    cup.mottle(grain, 1.0, GRAIN_VARY[0], GRAIN_VARY[1], sat=GRAIN_VARY[1])
-    m = {"body": body, "grain": grain}
+    # the body (each stage's own cell): cream patches the paste missed, crisped brown ones, the oil's sheen in patches
+    freq = 1.0 / (size[0] * 2.5)
+    pl.tint(body, cup.remap(body, cup.noise(body, 1.0, freq, detail=1.0), CREAM[0], CREAM[1], 0.0, CREAM[2],
+                            smooth=True), cream)
+    cup.shift(body, cup.remap(body, cup.noise(body, 1.0, freq * 1.3, detail=1.0), BROWNED[0], BROWNED[1], 0.0, 1.0,
+                              smooth=True), value=BROWNED[2])
+    cup.roughness(body, cup.remap(body, cup.noise(body, 1.0, freq / 3), 0.4, 0.6, 0.0, 1.0), OIL_SHEEN[0],
+                  OIL_SHEEN[1])
+    # the modelled grains share texels: each kind is its own flat material (pp.grain_batches)
+    cup.mottle(grain, 1.0, GRAIN_VARY[0], GRAIN_VARY[1])
+    kinds = {"red": grain, "cream": pl.tint(grain.copy(), CREAM[3], cream), "browned": grain.copy()}
+    cup.shift(kinds["browned"], 1.0, value=BROWNED[2])
+    m = {"body": body, "grain": [kinds[k] for k in GRAIN_DEAL]}
     m["kimchi"] = pl.food_material(NAME + "Kimchi", ctx.finishes["Palette.Kimchi"], KIMCHI_ROUGH)
     vein = cup.noise(m["kimchi"], 1.0, KIMCHI_TEXTURE[0], detail=3.0, stretch=(4.0, 1.0, 1.0))
     cup.shift(m["kimchi"], cup.remap(m["kimchi"], vein, 0.55, 0.7, 0.0, 1.0, smooth=True), value=KIMCHI_TEXTURE[1])
@@ -151,12 +156,8 @@ def _grain(ctx):
 
 
 def _shifted(ctx, spec):
-    """A look with its value and saturation shifts applied, as the material's HSV shift makes it (a flat colour)."""
-    import colorsys
-    look = _look(ctx, spec)
-    h, s, v = colorsys.rgb_to_hsv(*[c / 255 for c in look["rgb"]])
-    rgb = colorsys.hsv_to_rgb(h, min(s * (1 + spec[4]), 1.0), min(v * (1 + spec[3]), 1.0))
-    return dict(look, rgb=[c * 255 for c in rgb])
+    """A spec's look with its value and saturation shifts applied, as its material shows it (a flat colour)."""
+    return pl.shifted(_look(ctx, spec), spec[3], spec[4])
 
 
 def _yolk_mat(ctx, x, y, yr):
@@ -263,7 +264,8 @@ def _kimchi(ctx, stage, n, heap, top, size, m, seed, flat=None):
         fx, fy, fr = flat
         spots = [(x, y, top, yaw, 0.0) for x, y, _, yaw, _ in pp.flat_sticks(fx, fy, n, fr, sz, top, seed)]
     else:
-        spots = pp.surface_sticks(heap, top, n, sz, seed, reach=KIMCHI_REACH)
+        spots = [sp for sp in pp.surface_sticks(heap, top, n * 3, sz, seed, reach=KIMCHI_REACH)
+                 if heap.normal(sp[0], sp[1]).z >= KIMCHI_FLAT][:n]
     out = []
     for i, (x, y, _, yaw, _) in enumerate(spots):
         k = rnd.uniform(0.7, 1.15)
@@ -317,8 +319,7 @@ def _finished(ctx, top, size, m):
         a, d = rnd.uniform(0, 2 * math.pi), LEFT["r"] * rnd.random() ** 0.7
         spots.append((mathutils.Vector((cx + d * math.cos(a), cy + d * math.sin(a), top + size[2] * 0.4)),
                       mathutils.Vector((0, 0, 1))))
-    g = pl.grains(ctx.mesh_name("Grains", stage), spots, size, 3, PATCH["grain"])
-    parts.append(pl.material_of(g, m["grain"]))
+    parts += pp.grain_batches(ctx.mesh_name("Grains", stage), spots, size, 3, PATCH["grain"], m["grain"])
     parts += _kimchi(ctx, stage, LEFT["kimchi"], None, top, size, m, 6, flat=(cx, cy, LEFT["r"] * 0.6))
     seeds = []
     for _ in range(LEFT["sesame"]):

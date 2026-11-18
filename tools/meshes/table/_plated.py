@@ -294,6 +294,21 @@ def mix(a, b, t):
             "transparency": 0.0, "reflectance": 0.0}
 
 
+def shifted(look, value=0.0, sat=0.0):
+    """A look with a value and saturation shift applied as cup.shift's HSV node applies it (on the linear colour the
+    material holds), back in sRGB: the flat colour a uv split or a tint paints to match a shifted material."""
+    import colorsys
+    lin = [materials.srgb_to_linear(c) for c in look["rgb"]]
+    h, s, v = colorsys.rgb_to_hsv(*lin)
+    out = colorsys.hsv_to_rgb(h, min(s * (1 + sat), 1.0), v * (1 + value))
+    return dict(look, rgb=[255 * _to_srgb(min(max(c, 0.0), 1.0)) for c in out])
+
+
+def _to_srgb(c):
+    """Linear 0..1 to sRGB 0..1 (the inverse of lib/materials.srgb_to_linear's transfer)."""
+    return c * 12.92 if c <= materials.SRGB_LINEAR_CUT / 12.92 else 1.055 * c ** (1 / 2.4) - 0.055
+
+
 def food_material(name, look, roughness):
     """A food material from a resolved look: never metallic (Kit blends toward Brass are a colour, not a metal), its
     roughness the food's own."""

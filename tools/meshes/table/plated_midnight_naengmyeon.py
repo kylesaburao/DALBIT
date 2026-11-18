@@ -48,7 +48,8 @@ BROTH_DEEP = -0.05  # the broth's value where it stands deepest, against its edg
 TOPPING_ROUGH = {"egg": 0.45, "yolk": 0.6, "beef": 0.55, "cucumber": 0.45, "radish": 0.4, "pear": 0.4,
                  "sesame": 0.6}  # nothing on a cold plate is glossy: moist at most
 # looks with no Kit finish of their own, made from the nearest Kit looks: (base, toward, mix, value, saturation)
-YOLK = ("Palette.Brass", None, 0.0, 0.25, 0.55)  # a hard-boiled yolk: Brass brightened and saturated to yolk yellow
+YOLK = ("Palette.Brass", None, 0.0, 0.25, 0.0)  # a hard-boiled yolk: Brass brightened to a pale yolk yellow (value
+# only: a saturation shift on linear colour clamps a warm colour to plastic)
 BEEF = ("Palette.BeefRaw", "Palette.Bark", 0.35, 0.0, -0.3)  # boiled brisket: raw beef (paled toward Pork by BEEF_PALE)
 # browned and greyed
 BEEF_PALE = 0.5

@@ -26,8 +26,11 @@ DETAILS = (  # close-ups for the judge: (label, centre [x, y, z] studs, framed w
 MAPS = [MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]
 
 NOODLE_ROUGH = 0.3  # soy-glazed glass noodles: a sesame-oil sheen
-NOODLE_LIFT = 0.15  # Kit's Plated look (a soy brown) a little lighter and warmer (value, saturation): amber-brown
-NOODLE_SAT = 0.25
+# soy-glazed glass noodles: Kit's Plated look (a soy brown) taken toward Brass, then a touch toward Kimchi, and a little
+# lighter: a warm amber-brown. Mixes, not saturation shifts: a shift works on linear colour, where warm colours are near
+# full saturation already, and would clamp them to plastic (the same holds for the vegetables' looks below)
+NOODLE_AMBER = (("Palette.Brass", 0.35), ("Palette.Kimchi", 0.1))
+NOODLE_LIFT = 0.1
 CARAMEL = (14.0, 0.14)  # lighter caramel runs along the strands where they are thin: cells per stud across, value
 NOODLE_GAP = -0.05  # the packed noodles under the strands: the same noodle colour, their gaps barely darker
 NOODLE_RELIEF = 0.3  # and only a faint relief, so no separate ribbed dome shows
@@ -42,9 +45,9 @@ VEG_VARY = 0.35  # each julienne's length and thickness vary by up to this share
 VEG_CUT = (0.12, 0.2)  # a julienne's bevel (a share of its thinnest side: flat, cut faces) and corner jitter (ragged
 # ends: no two alike)
 # looks with no Kit finish of their own, from the nearest Kit looks: (base, toward, mix, value, saturation)
-CARROT = ("Palette.Kimchi", "Palette.Brass", 0.45, 0.25, 0.45)  # carrot orange
-PEPPER = ("Palette.Kimchi", None, 0.0, 0.05, 0.2)  # red bell pepper
-YOLK_SHEET = ("Palette.Brass", "Palette.Ceramic", 0.25, 0.3, 0.6)  # the yolk sheet of jidan: a pale bright yellow
+CARROT = ("Palette.Kimchi", "Palette.Brass", 0.45, 0.25, 0.0)  # carrot orange
+PEPPER = ("Palette.Kimchi", None, 0.0, 0.05, 0.0)  # red bell pepper
+YOLK_SHEET = ("Palette.Brass", "Palette.Ceramic", 0.25, 0.3, 0.15)  # the yolk sheet of jidan: a pale bright yellow
 ONION = ("Food.Models.Finish.Tofu", "Palette.Brass", 0.2, 0.0, 0.0)  # onion slivers softened in the pan
 BEEF = ("Palette.BeefRaw", "Palette.Walnut", 0.8, -0.1, 0.0)  # beef stir-fried in soy
 
@@ -113,10 +116,12 @@ def _veg(ctx, key, spec, rough=VEG_ROUGH):
 def _mats(ctx):
     r = pl.noodle_r(ctx)
     look = pl.food_look(ctx, MENU_KEY)
+    for finish, t in NOODLE_AMBER:
+        look = pl.mix(look, ctx.finishes[finish], t)
     body, strand = pp.noodle_materials(NAME + "Noodle", look, NOODLE_ROUGH, r, coil=False, gap=NOODLE_GAP,
                                        relief=NOODLE_RELIEF)
     for mat in (body, strand):
-        cup.shift(mat, 1.0, value=NOODLE_LIFT, sat=NOODLE_SAT)
+        cup.shift(mat, 1.0, value=NOODLE_LIFT)
         cup.mottle(mat, 1.0, CARAMEL[0], CARAMEL[1], stretch=(1.0, 0.25, 1.0))
     m = {"body": body, "strand": strand}
     m["oil"] = pl.food_material(NAME + "Oil", look, OIL_ROUGH)
@@ -144,12 +149,8 @@ def _mats(ctx):
 
 
 def _shifted(ctx, spec):
-    """A look with its value and saturation shifts applied (for a flat colour a uv split paints)."""
-    import colorsys
-    look = _look(ctx, spec)
-    h, s, v = colorsys.rgb_to_hsv(*[c / 255 for c in look["rgb"]])
-    rgb = colorsys.hsv_to_rgb(h, min(s * (1 + spec[4]), 1.0), min(v * (1 + spec[3]), 1.0))
-    return dict(look, rgb=[c * 255 for c in rgb])
+    """A spec's look with its value and saturation shifts applied, as its material shows it (a flat colour)."""
+    return pl.shifted(_look(ctx, spec), spec[3], spec[4])
 
 
 def build(ctx):
@@ -190,11 +191,12 @@ def _stage(ctx, stage, s, top, full, r, m, over=0.0):
         spots = [(x, y, z + (r * 1.2 + sz[2] * VEG_SINK if i % VEG_ON_TOP == 0 else 0.0), yaw, pitch)
                  for i, (x, y, z, yaw, pitch) in enumerate(spots)]
         parts.append(pl.material_of(pp.sticks(ctx.mesh_name(key, stage), spots, sz, PATCH[key], bevel=VEG_CUT[0],
-                                              jitter=VEG_CUT[1], seed=seed * 13 + len(key), vary=VEG_VARY), m[key]))
+                                              jitter=VEG_CUT[1], seed=seed * 13 + len(key), vary=VEG_VARY,
+                                              sharp=cup.SHARP_DEG), m[key]))
     for i, (pos, _) in enumerate(heap.surface_points(top, s["spinach"], 90 + seed, reach=0.75)):
         size = (pl.cm(ctx, SPINACH[0]), pl.cm(ctx, SPINACH[1]))
         leaf = pp.drape(ctx.mesh_name("Spinach", stage, i), pos.x, pos.y, size, i * 2.1 + seed,
-                        pl.cm(ctx, SPINACH[2]), top, PATCH["spinach"], heap=heap, lift=-r * 0.5, grid=(8, 3),
+                        pl.cm(ctx, SPINACH[2]), top, PATCH["spinach"], heap=heap, lift=r * 0.3, grid=(8, 3),
                         disc=pp.torn_outline(*size, 70 + i), wave=pl.cm(ctx, SPINACH_WILT[0]),
                         twist=pl.cm(ctx, SPINACH_WILT[1]) * (1 if i % 2 else -1))
         parts.append(pl.material_of(leaf, m["spinach"]))
@@ -224,7 +226,7 @@ def _finished(ctx, top, r, m):
     for key, size, n, seed in (("carrot", CARROT_STICK, LEFT["carrot"], 5), ("onion", ONION_STICK, LEFT["onion"], 8)):
         sz = [pl.cm(ctx, size[0] * LEFT_BIT)] + [pl.cm(ctx, v) for v in size[1:]]
         st = pp.sticks(ctx.mesh_name(key, stage), pp.flat_sticks(cx, cy, n, lr * 0.9, sz, top, seed), sz, PATCH[key],
-                       bevel=VEG_CUT[0], jitter=VEG_CUT[1] * 2, seed=seed)
+                       bevel=VEG_CUT[0], jitter=VEG_CUT[1] * 2, seed=seed, sharp=cup.SHARP_DEG)
         parts.append(pl.material_of(st, m[key]))
     for i in range(LEFT["spinach"]):
         a = rnd.uniform(0, 2 * math.pi)
