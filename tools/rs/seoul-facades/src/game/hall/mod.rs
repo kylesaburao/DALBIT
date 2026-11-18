@@ -63,6 +63,7 @@ use crate::game::garden_fit::{SEAT, seat_finish};
 use crate::game::ground::check::is_junction_glow;
 use crate::game::junction::{self, ELEMENT_KIND, ELEMENT_T, Switch};
 use crate::game::layers::{self, DetailLayer, Seat};
+use crate::game::park::DECOR_DARK;
 use crate::game::park::solids::Local;
 use crate::game::skycar;
 use crate::game::{GameLight, GameOut, GameRow, RowFlags};
@@ -195,20 +196,28 @@ pub struct HallPart {
 /// Every built row of the table as a part (module doc), in the table's order, asserted clear of its keep-outs.
 pub fn table_parts(t: &HallTable, place: &Placement, tower: TowerKey, tol: f64) -> Result<Vec<HallPart>> {
     let mut out = Vec::new();
+    let floors = lift::floor_rows(t, tol)?;
     for (row, piece) in t.pieces.iter().enumerate() {
         let Status::Built(package) = status(piece.class, piece.key) else {
             continue;
         };
         let class = t.class(piece.class)?;
+        // A cab floor plate is a marker the moving cab's runtime replaces: the Seats' invisible finish, no collision, no
+        // shadow, in the plate's own place and layer.
+        let (finish, flags) = if floors.contains(&row) {
+            (seat_finish()?, DECOR_DARK)
+        } else {
+            (class.finish.clone(), class.flags)
+        };
         let local = frame::piece_local(piece);
         keep::clear(&local, Reader::Class(package), &t.keep, tol)?;
         out.push(HallPart {
             element: element_of_key(tower, piece.key)?,
             local,
             solid: frame::solid(place, piece),
-            finish: class.finish.clone(),
+            finish,
             layer: class.layer,
-            flags: class.flags,
+            flags,
             source: Source::Piece(row),
         });
     }
