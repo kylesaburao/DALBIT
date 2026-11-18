@@ -1,5 +1,13 @@
 # meshes: the table items' mesh pipeline and runtime switch (brief 72)
 
+## Resume record (2026-11-17, director session d2; builder meshes restarted)
+- Durable home (outside git, outside /tmp): `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/`.
+  - Worktrees `wt/<name>` (moved with `git worktree move`): wt (meshes-72), gen, kit, m1..m7, rs, rsgen, rt, pause.
+  - `scratch/`: specs_v2.json (current dump), specs.json (v1), survey.md, sec8.md, and each helper's folder
+    `scratch/meshes-72-<suffix>/` (m1..m7 renders in `out/`, logs; table_ids.json in m1, m2, m5, m6).
+  - tablemeshes binary: `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/wt/wt/tools/rs/target/debug/tablemeshes` (meshes-72's build).
+- meshes-72 = 44a179c15 (modeller-brief.md repointed at the durable paths), pushed.
+
 ## Pause record (2026-11-17, session dir5, form: pause; area moves to director session d2)
 - Done in dir5: resume step 1. meshes-72-gen merged into meshes-72 (13e167d5f); then tablemeshes cargo fmt and
   mesh-contract.md sections 1-3 updated to gen's schema (select, vessel, per-stage liquid, morsel_<food>, props as
@@ -93,8 +101,8 @@ checkout `k-bbq-roblox-testplace5`).
 - npc-clock: owns studio/npc (NPC diners' food uses the same stage path).
 - Cosmetics with meshes (CatalogueMeshes cups, plates, chopsticks, tongs) keep theirs.
 
-**Worktrees:** session scratchpad `meshes/wt` on `meshes-72` (integration); `meshes/rs` on `meshes-72-rs` (Rust crate
-`tablemeshes`: dump, the Blender pool wrapper, gen); `meshes/kit` on `meshes-72-kit` (Blender table mode, stages, the
+**Worktrees:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/wt/wt` on `meshes-72` (integration); `wt/rs` on `meshes-72-rs` (Rust crate
+`tablemeshes`: dump, the Blender pool wrapper, gen); `wt/kit` on `meshes-72-kit` (Blender table mode, stages, the
 contract `docs/detail-notes/72/mesh-contract.md`).
 
 **Live:** nothing yet.
