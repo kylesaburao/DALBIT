@@ -57,7 +57,8 @@ FOOD_IOR = 1.45
 BLOB_RINGS = 4  # a smear's rings: it is thin and flat, a few rings shade it
 BLOB_STEP = 0.012  # studs between a smear's steps round its edge: its outline stays round at any size
 BLOB_SEGS = (16, 120)  # the fewest and most steps round a smear
-CUT = "CutFace"  # a face attribute: 1 on a sector slab's cut faces (materials_of gives them the cut material)
+CUT = "CutFace"  # a float face attribute: 1 on a sector slab's cut faces (materials_of gives them the cut material;
+# on_cut lets the body's own material show the inside there too)
 
 # Colours the parts version has no piece for (the parts pile is one food colour and a sauce disc). Each is the real
 # ingredient's colour under neutral light, sRGB 0-255; nothing else in Kit names these foods.
@@ -240,20 +241,20 @@ def slab(name, radius, height, a0=0.0, a1=TAU, rings=10, lift=0.0, wobble=0.0, b
 
     strip(top_pole, tops, False)
     strip(bot_pole, bots, True)
-    cut_layer = bm.faces.layers.int.new(CUT)
+    cut_layer = bm.faces.layers.float.new(CUT)
     if not full:
         for i in (0, n - 1):
             col = [top_pole] + [r[i] for r in tops] + [r[i] for r in bots[-2::-1]] + [bot_pole]
             f = bm.faces.new(col)
             f.material_index = cut_mat
-            f[cut_layer] = 1
+            f[cut_layer] = 1.0
             bmesh.ops.triangulate(bm, faces=[f], quad_method="BEAUTY", ngon_method="BEAUTY")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if not full:
         # a cut face looks away from the sector's middle (its centroid lies inside the sector)
         mid = sum((v.co for v in bm.verts), mathutils.Vector()) / len(bm.verts)
         for f in bm.faces:
-            if f[cut_layer] and f.normal.dot(f.calc_center_median() - mid) < 0:
+            if f[cut_layer] > 0.5 and f.normal.dot(f.calc_center_median() - mid) < 0:
                 f.normal_flip()
     return geometry._object(name, bm), top_at
 
@@ -388,7 +389,7 @@ def materials_of(obj, mats):
     cut = obj.data.attributes.get(CUT)
     if cut is not None and len(mats) > 1:
         for p, c in zip(obj.data.polygons, cut.data):
-            p.material_index = 1 if c.value else 0
+            p.material_index = 1 if c.value > 0.5 else 0
     return obj
 
 
@@ -419,6 +420,14 @@ def blend(mat, rgb, fac):
     b_in.default_value = materials.linear_rgba(rgb)
     links.new(next(o for o in m.outputs if o.type == "RGBA"), b.inputs["Base Color"])
     return mat
+
+
+def on_cut(mat, rgb):
+    """The body material shows `rgb` (the inside) on a slab's cut faces (CUT), whichever slot those faces render
+    with: call it last on the material, after every other colour change."""
+    n = mat.node_tree.nodes.new("ShaderNodeAttribute")
+    n.attribute_name = CUT
+    return blend(mat, rgb, n.outputs["Fac"])
 
 
 def by_mask(mat, value=0.0, sat=0.0, lo=0.0, hi=1.0):
