@@ -661,15 +661,11 @@ end
 -- a body lent to the club for longer than Kit.Celeb.LentLimit goes back to its party by the way the club's hand-back
 -- goes (Visit.back); the number taken back
 function Visit.reclaim(p: Party, now: number): number
-	local taken = 0
-	for _, m in p.members do
-		local lent = m.lent
-		if lent ~= nil and HouseRules.lentOver(lent.at, now, CELEB.LentLimit) then
-			Visit.back(p, m.star)
-			taken += 1
-		end
+	local due = HouseRules.lentToReclaim(p.members, now, CELEB.LentLimit)
+	for _, m in due do
+		Visit.back(p, m.star)
 	end
-	return taken
+	return #due
 end
 
 -- the party leaving (LifePartyStep, on entering Leave): a body still lent to the club starts no want (LifeWalkers'
