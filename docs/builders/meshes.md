@@ -27,6 +27,11 @@
   plated_japchae at 5 (round 6 on a new approach: noodle pattern baked into the heap), kimchi fried rice at 4 (glassy
   egg). m1 round 1 (20, rerendering), m5 round 1, m7 round 1, m8 and m9 round 1 (rendering). Fresh out folder per
   round (stale manifests fail the shared-mesh check).
+- Judge-loop procedure: an item passes when its judge reports no MAJOR or MINOR. An item whose 6th round fails on
+  MINOR notes only is accepted at once and listed in the step report (the user, via d2); only a MAJOR at 6 rounds goes
+  to d2. Accepted items keep their render folder copied to scratch/accepted/<item>; no later change may alter them.
+- plated_haemul_pajeon and plated_hotteok: accepted by the user after round 6 ("Accept both"), from meshes-72-m3
+  6ce275b0c.
 - plated_japchae: accepted by the user as is after failing judge round 6 (the user, via d2: "Accept it as is"); its
   shipped mesh is the round-6 render from meshes-72-m2 daefde1b9 (scratch/meshes-72-m2/out/plated_japchae); no later
   change may alter its output. Brief 72 suites (foodmeshrules, foodmodels, mesh_cache, mesh_rules, meshes) PASS on
