@@ -77,9 +77,12 @@
 --   FoodBus.npcGrill(key, rng)      -- an NPC party's grilling step at its table: places a piece now and then from a raw
 --                                   -- meat plate, runs Grill.npcStep and applies it (a take goes on a seated diner's
 --                                   -- plate); returns the actions taken ({ kind = "place" | "flip" | "take" | "burn" })
---   FoodBus.npcBite(character, seat, kind) -- an NPC diner's bite ("bite") or sip ("sip") at its seat, as the
---                                   -- animation starts: the food side takes the dish or glass down the stages a player's
---                                   -- bite does; false when nothing is left (LifeBites ends the eat), nil until the runtime fills it
+--   FoodBus.npcBite(character, seat, kind) -- (DalbitFood fills it at start; nil: the food runtime is not running) an NPC diner's
+--                                   -- bite or sip at its seat, as the animation starts: character (Model), seat (Seat), kind
+--                                   -- (BiteKind, FoodBus.BiteKinds.Bite "bite" | .Sip "sip"). The food side takes the nearest
+--                                   -- unfinished dish (bite) or glass (sip) within reach of the seat down the stages a
+--                                   -- player's bite does; true if something was eaten, false if nothing is in reach
+--                                   -- (LifeBites ends the eat as NoFood)
 --   FoodBus.trayFor(ticket)         -- the visible tray (interfaces.md C6): ticket is Kitchen's ticket record (its id,
 --                                   -- key, owner, items and payload are read); returns { Model }, one or two
 --                                   -- unparented walnut trays (the food side decides the split) with PrimaryPart Board,
@@ -139,7 +142,12 @@ export type GrillSeam = {
 	onCleared: (fn: (key: string) -> ()) -> () -> (),
 }
 
+-- What an NPC diner's act takes down: a bite from a dish or a sip from a glass.
+export type BiteKind = "bite" | "sip"
+
 local FoodBus = {}
+
+FoodBus.BiteKinds = { Bite = "bite" :: BiteKind, Sip = "sip" :: BiteKind }
 
 FoodBus.giftRule = nil :: ((from: any, key: string, itemKey: string) -> (boolean, string?))?
 FoodBus.sendGift = nil :: ((from: any, key: string, itemKey: string, payload: any) -> (boolean, string?))?
@@ -196,7 +204,7 @@ FoodBus.keyOf = nil :: ((seat: any) -> string?)?
 FoodBus.placeOf = nil :: ((seat: any) -> (string?, string?))?
 FoodBus.hasFood = nil :: ((key: string) -> boolean)?
 FoodBus.npcGrill = nil :: ((key: string, rng: any) -> { any })?
-FoodBus.npcBite = nil :: ((character: any, seat: any, kind: "bite" | "sip") -> boolean)?
+FoodBus.npcBite = nil :: ((character: Model, seat: Seat, kind: BiteKind) -> boolean)?
 FoodBus.help = nil :: ((key: string) -> any?)?
 FoodBus.grillSeam = nil :: GrillSeam?
 FoodBus.grillStaff = nil :: (() -> boolean)?

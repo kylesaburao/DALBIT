@@ -3,6 +3,7 @@
 --     luau studio/npc/tests/lifebites.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The names below
 -- are the tests' own (not Kit's).
+local FoodBus = require("../FoodBus")
 local LifeBites = require("../LifeBites")
 
 local passed, failed = 0, {}
@@ -24,7 +25,7 @@ local function eq(a: any, b: any, what: string)
 	end
 end
 
-local CHARACTER, SEAT = { name = "character" }, { name = "seat" }
+local CHARACTER: any, SEAT: any = { name = "character" }, { name = "seat" }
 local rng = {
 	NextInteger = function(_self: any, lo: number, _hi: number): number
 		return lo
@@ -44,10 +45,10 @@ end
 local function member(): any
 	return { npc = { model = CHARACTER } }
 end
-local function bus(answer: boolean): (LifeBites.Bus, { { kind: string } })
-	local calls: { { kind: string } } = {}
+local function bus(answer: boolean): (LifeBites.Bus, { { kind: FoodBus.BiteKind } })
+	local calls: { { kind: FoodBus.BiteKind } } = {}
 	return {
-		npcBite = function(character: any, seat: any, kind: "bite" | "sip"): boolean
+		npcBite = function(character: any, seat: any, kind: FoodBus.BiteKind): boolean
 			eq(character, CHARACTER, "character")
 			eq(seat, SEAT, "seat")
 			table.insert(calls, { kind = kind })

@@ -260,7 +260,9 @@ local function guestIdle(m: Member)
 		if os.clock() >= (m.nextActivity or 0) and not LifePoses.between(m) then
 			local a = Machine.activity(p, C, S.rng)
 			local fed = if p.grillKey and FoodBus.hasFood then (FoodBus.hasFood :: any)(p.grillKey) else p.fed
-			local anim = LifeBites.pick(FoodBus :: any, a.anim, m, npc.humanoid.SeatPart, {
+			local seatPart = npc.humanoid.SeatPart
+			local seat = if seatPart and seatPart:IsA("Seat") then seatPart else nil
+			local anim = LifeBites.pick(FoodBus, a.anim, m, seat, {
 				Eat = N.Anim.Eat,
 				Drink = N.Anim.Drink,
 				NoFood = C.NoFoodAnim,
