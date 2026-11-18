@@ -16,8 +16,10 @@ stage of a piece is seven meshes:
 Pieces: the whole strip as laid or grilled (STRIP_STAGE) and the piece a diner holds, one stage per bite left
 (HELD_STAGE: with k of Bites.Default bites left, (Bites.Default - k)/Bites.Default of its area is gone in a toothed
 arc; at none left it vanishes). Every strip is cut into bites on the grill (brief 73), so a held piece of either cut is
-a bite: the strip's middle BITE_SHARE_OF_STRIP of its length, cut square at both ends, in the strip's own draw (the
-same seed: the same marbling and outline).
+a bite: the strip's middle `share` of its length (the dump's variant.share: three fixed lengths per cut, short, mid and
+long, from Kit.Food.Grill.Strip's MinPiece and BiteMax; the runtime shows the nearest, never stretched), cut square at
+both ends, in the strip's own draw (the same seed: the same marbling and outline). A bite is taken into the piece's
+longer side, from its -y end where that is the longer (the thick cut's fat cap, on +y, is eaten last).
 
 Every size is read from the values the spec dump carries (Kit.Food.Models, Kit.Food.Eat): see `values(ctx)`. The
 modelling choices below (marbling styles, mesh densities) are this module's own and named where they are set.
@@ -36,9 +38,6 @@ HELD_STAGE = "b%d"  # a held piece's stage by bites left (the dump's b<k>); none
 SIDE_DOWN_KEY, SIDE_UP_KEY = "SideDown", "SideUp"  # Kit.Food.Models' side numbers, by key
 ROLE_TONE, ROLE_FAT, ROLE_SEAR, ROLE_SOLID = "tone", "fat", "sear", "solid"
 PIECE_STRIP, PIECE_BITE = "strip", "bite"
-# brief 73: a strip is cut into Kit.Food.Grill.Strip.Pieces bites (4), a bite a quarter of it; the dump's values carry
-# no Grill table yet, so the share is written here (FoodMeat.meat draws a cut bite at the piece's own len share)
-BITE_SHARE_OF_STRIP = 0.25
 
 # ---- modelling choices
 EDGE_ROUND = 0.6  # the rounded rim's radius as a share of the crust depth SideT
@@ -399,9 +398,27 @@ class PieceStage:
         return self.cut.heights(co[:, 0], co[:, 1], d)
 
 
-def plan_piece(cut, piece, bites, bitten):
-    """The plans of a whole strip or a bite piece by bites left: Bites.Default (whole) and, when `bitten`, each fewer
-    down to 1."""
+def bite_half(cut, share):
+    """Half a bite's length: as long as FoodMeat.meat draws a cut bite (its `shared` cut): the share of L in max(1,
+    round(Segments x share)) segments, each overhanging by Overlap as the whole strip's do (Cut.reach)."""
+    return cut.L * share * (1 + (cut.c["Overlap"] - 1) / _meat_look.bite_segments(cut.c, share)) / 2
+
+
+def _jaw(loop, share, seed):
+    """The bite taking `share` of the piece's area into its longer side: from +x along a strip, from -y across a cut
+    bite wider than it is long (solved in the plan turned a quarter, -y to +x, and turned back)."""
+    a = np.asarray(loop)
+    ext = a.max(axis=0) - a.min(axis=0)
+    if ext[0] >= ext[1]:
+        return _bite.solve(loop, share, seed, across=BITE_ACROSS)
+    turned = np.stack([-a[:, 1], a[:, 0]], axis=1)  # (x, y) -> (-y, x): -y comes to +x, still counter-clockwise
+    j = np.asarray(_bite.solve(turned, share, seed, across=BITE_ACROSS))
+    return np.stack([j[:, 1], -j[:, 0]], axis=1)
+
+
+def plan_piece(cut, piece, bites, bitten, share=None):
+    """The plans of a whole strip or a bite piece (`share` of the strip's length) by bites left: Bites.Default (whole)
+    and, when `bitten`, each fewer down to 1."""
     outline = cut.outline()
     top = cut.marbling(True)
     bottom = cut.marbling(False)
@@ -411,15 +428,12 @@ def plan_piece(cut, piece, bites, bitten):
         polys["cap"] = [cap]
     crop, shift = None, 0.0
     if piece == PIECE_BITE:
-        # as long as FoodMeat.meat draws a cut bite (its `shared` cut): the share of L in max(1, round(Segments x
-        # share)) segments, each overhanging by Overlap as the whole strip's do (Cut.reach)
-        segs = max(1, math.floor(cut.c["Segments"] * BITE_SHARE_OF_STRIP + 0.5))
-        half = cut.L * BITE_SHARE_OF_STRIP * (1 + (cut.c["Overlap"] - 1) / segs) / 2
+        half = bite_half(cut, share)
         big = cut.W * 3
         crop = [(-half, -big), (half, -big), (half, big), (-half, big)]
     plans = {bites: PieceStage(cut, outline, crop, None, polys, shift)}
     for left in range(bites - 1, 0, -1) if bitten else ():
-        bite = _bite.solve(plans[bites].loop2d, _bite.left_of(left, bites), cut.seed + left, across=BITE_ACROSS)
+        bite = _jaw(plans[bites].loop2d, _bite.left_of(left, bites), cut.seed + left)
         plans[left] = PieceStage(cut, outline, crop, bite, polys, shift)
     for left, p in plans.items():
         p.key = left
@@ -646,14 +660,20 @@ def meshes(ctx, mesh_prefix, cut_kind, cls, piece, seed, bitten, sear=True):
     models = v["Models"]
     cut = Cut(models, cut_kind, cls, seed)
     bites = v["Eat"]["Bites"]["Default"]
-    plans = plan_piece(cut, piece, bites, bitten)
+    share = None
+    if piece == PIECE_BITE:
+        share = ctx.item["variant"]["share"]  # the dump's: one of three fixed lengths, never stretched at run time
+        gs = v["GrillStrip"]
+        assert gs["MinPiece"] <= share <= gs["BiteMax"], "%s: a bite's share %r outside Kit.Food.Grill.Strip's" % (
+            ctx.id, share)
+    plans = plan_piece(cut, piece, bites, bitten, share)
     rects, lo, chunk = _surface_rects(plans)
     atlas = Atlas(rects)
     ref = plans[bites].loop2d
     side_down, side_up = models[SIDE_DOWN_KEY], models[SIDE_UP_KEY]
     sv = models["Sear"]
     sear_off = sv["T"] * (sv["Proud"] + 0.5)
-    looks = _meat_look.Looks(models, cut, cls, seed, ref, piece == PIECE_BITE)
+    looks = _meat_look.Looks(models, cut, cls, seed, ref, share)
     out = {}
     for left, p in plans.items():
         prefix = mesh_prefix + ("" if left == bites else "Bitten%d" % (bites - left))
@@ -690,6 +710,20 @@ def tag(ctx, row, stages, model=None):
         out.append(ctx.tag(obj, role, stages=stages, maps=maps, model=model, uniform={"roughness": ROUGHNESS[role]},
                            **kw))
     return out
+
+
+def piece_name(strip, length):
+    """A held bite's upload prefix from its strip module and length: MeatThickBeef, "short" -> PieceThickBeefShort."""
+    return "Piece" + strip.NAME[len("Meat"):] + length.capitalize()
+
+
+def held(ctx, name, strip, length):
+    """A held bite of the strip module `strip`'s cut (the dump's piece_<cut>_<length>: its variant names the cut, class
+    and share), a stage HELD_STAGE per bite left, in the strip's draw."""
+    variant = ctx.item["variant"]
+    assert variant["length"] == length, "%s: the dump's length %r, the module's %r" % (
+        ctx.id, variant["length"], length)
+    return build(ctx, name, variant["cut"], variant["class"], PIECE_BITE, strip.SEED, held=True, bitten=True)
 
 
 def build(ctx, mesh_prefix, cut_kind, cls, piece, seed, held, bitten):

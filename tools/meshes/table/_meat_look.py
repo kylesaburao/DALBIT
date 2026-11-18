@@ -204,8 +204,15 @@ def _smooth(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
-def sear_mask(cut, ref_loop, lo, hi, side_up, piece_bite, seed):
-    """An RGBA image (float, rows from lo.y up) over the plan box lo..hi: char grey and the mark alpha."""
+def bite_segments(cut_values, share):
+    """The segments FoodMeat.meat draws a cut bite in (its `shared` cut): max(1, round(Segments x share))."""
+    return max(1, math.floor(cut_values["Segments"] * share + 0.5))
+
+
+def sear_mask(cut, ref_loop, lo, hi, side_up, share, seed):
+    """An RGBA image (float, rows from lo.y up) over the plan box lo..hi: char grey and the mark alpha. share: a cut
+    bite's share of the strip (None for the whole strip), its marks laid as FoodMeat lays a bite's (its own segments,
+    the first of Cuts[cut].Sear's counts)."""
     c = cut.c
     sear = cut.models["Sear"]
     rng = np.random.default_rng(seed + (7 if side_up else 13))
@@ -221,10 +228,10 @@ def sear_mask(cut, ref_loop, lo, hi, side_up, piece_bite, seed):
     d = d.reshape(X.shape)
     jitter = lambda a: (rng.random() - 0.5) * 2 * a  # noqa: E731
     marks = np.zeros_like(X)
-    S = c["Segments"]
-    seg_len = cut.L / S
+    S, length = (c["Segments"], cut.L) if share is None else (bite_segments(c, share), cut.L * share)
+    seg_len = length / S
     width_at = lambda x: float(np.diff(np.asarray(cut.sides(np.array([x]))), axis=0)[0, 0])  # noqa: E731
-    layout = [(0.0, 1)] if piece_bite else [((i + 0.5) * seg_len - cut.L / 2, c["Sear"][i]) for i in range(S)]
+    layout = [((i + 0.5) * seg_len - length / 2, c["Sear"][i]) for i in range(S)]
     for cx, n in layout:
         for j in range(n):
             lx = jitter(sear["Wobble"]) if n == 1 else ((j / (n - 1)) - 0.5) * sear["Spread"] * seg_len
@@ -338,9 +345,9 @@ def _overlay(name, rgba, lo, hi, roughness, specular):
 class Looks:
     """Hands each of a piece's meshes its material (one material per mesh, so a render can tint each)."""
 
-    def __init__(self, models, cut, cls, seed, ref_loop, piece_bite):
+    def __init__(self, models, cut, cls, seed, ref_loop, share):
         """ref_loop: the whole piece's outline (the sear's rim browning follows it; a bite's edge has none)."""
-        self.models, self.cut, self.cls, self.seed, self.piece_bite = models, cut, cls, seed, piece_bite
+        self.models, self.cut, self.cls, self.seed, self.share = models, cut, cls, seed, share
         cut.models = models
         self.along_x = cut.style["grain"] == "along"
         a = np.asarray(ref_loop)
@@ -350,7 +357,7 @@ class Looks:
 
     def mask(self, side_up):
         if side_up not in self.masks:
-            self.masks[side_up] = sear_mask(self.cut, self.ref, self.lo, self.hi, side_up, self.piece_bite, self.seed)
+            self.masks[side_up] = sear_mask(self.cut, self.ref, self.lo, self.hi, side_up, self.share, self.seed)
         return self.masks[side_up]
 
     def dress(self, obj, part):

@@ -2,7 +2,7 @@
 from . import _meat
 
 NAME = "MeatThickPork"
-SEED = 21  # the draw, shared with piece_thick_pork (a bite is cut from this strip)
+SEED = 21  # the draw, shared with the piece_thick_pork_* bites (each is cut from this strip)
 PIECE = _meat.PIECE_STRIP
 BITTEN = False  # whether the bitten stages are planned (so the held piece shares the atlas UVs)
 TEX_SIZE = 1024

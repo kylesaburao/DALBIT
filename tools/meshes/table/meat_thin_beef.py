@@ -3,7 +3,7 @@ cooks. See _meat."""
 from . import _meat
 
 NAME = "MeatThinBeef"
-SEED = 11  # the draw, shared with piece_thin_beef (a bite is cut from this strip)
+SEED = 11  # the draw, shared with the piece_thin_beef_* bites (each is cut from this strip)
 PIECE = _meat.PIECE_STRIP
 BITTEN = False  # whether the bitten stages are planned (so the held piece shares the atlas UVs)
 TEX_SIZE = 1024
