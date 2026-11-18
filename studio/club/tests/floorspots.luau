@@ -1,22 +1,25 @@
 --!strict
--- Offline tests of the stadium's crowd spots (FloorSpots.spread, brief 59 item 1) on a small floor built here and
--- Kit's spread values. Run from the repo root:
+-- Offline tests of the stadium's crowd spots (FloorSpots.spread, brief 59 item 1) on the real SeoulPlan and Kit's values.
+-- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/floorspots.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau in as `...`; KitShim (beside this test) loads Kit behind
--- those stubs. The floor is a ring with one box cut out and a few dozen dancers (SMALL_COUNT, as Kit's Low, Night and
--- Full counts are to each other), so the run stays short; the real venue's plan is not loaded. It checks: the rule
--- is keyed and repeats; every spot keeps between the floor's InnerR plus the inset and Spread's Outer and outside the
--- box; the dancers fill from the stage out (the user: "Fill from the stage out"): the list's first are the innermost,
--- the crowd is denser at the stage than at the back (the user: "packed tight there and looser further out"), and a
--- full crowd reaches Outer; the dancers stand clear for a walker (brief 46 item 70: "walkers get through"); each has
--- spots to drift to; pairs can form at every level; and the ring and ECLIPSE's list stay as they are.
+-- those stubs. It checks: the rule is keyed and repeats; every spot keeps between the floor's InnerR plus the inset and
+-- Spread's Outer and off the plan's solid
+-- rows; the dancers fill from the stage out (the user: "Fill from the stage out"): the list's first are the innermost,
+-- the crowd is denser at the stage than at the back, and a full crowd reaches Outer; the dancers stand clear for a
+-- walker (brief 46 item 70: "walkers get through"); each has spots to drift to; pairs can form at every level; and the
+-- ring and ECLIPSE's list stay as they are.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
+local SeoulPlan = require("../../context/SeoulPlan")
+local SeoulNames = require("../../context/SeoulNames")
 local KeyedRandom = require("../client/Show/KeyedRandom")
 local FloorSpots = require("../FloorSpots")
 local VenueCrowd = require("../VenueCrowd")
 local VenueFloor = require("../VenueFloor")
+local VenueGeometry = require("../VenueGeometry")
+local VenueRun = require("../VenueRun")
 
 type Point = FloorSpots.Point
 
@@ -51,40 +54,35 @@ end
 local CL = Kit.ClubLife
 local VENUE = Kit.ShowVenues.hanmadang
 local CROWD = VENUE.Crowd
+local SPREAD = CROWD.Spread
 local COUNTS = CROWD.Counts
+local LEVELS = { COUNTS.Low, COUNTS.Night, COUNTS.Full }
 local INSET = CL.SpotInset
 -- the studs a 4-wide walker and a standing body need between two dancers' centres
 local WALKER_ROOM = 2 * CL.AgentRadius + CL.StandRoom
+-- a part this far over the floor is one a body walks over (the floor's own bands)
+local WALKED_OVER = 0.6
 
--- the small floor: a ring round a centre off the origin (so a spot measured from the origin instead is caught), its
--- spread over a few of the real Far spacings, and one box cut out of it
-local SMALL_COUNT = 30
-local CENTRE = { x = 120, y = -80, z = 0 }
-local INNER_R = 10
-local INNER = INNER_R + INSET
-local SPREAD = table.clone(CROWD.Spread)
-SPREAD.Outer = INNER + 2 * CROWD.Spread.Far
-local CUT = {
-	min = { x = CENTRE.x + INNER + 20, y = CENTRE.y - 6, z = 0 },
-	max = { x = CENTRE.x + INNER + 30, y = CENTRE.y + 6, z = 0 },
-}
-local FLOOR: FloorSpots.Floor = {
-	Centre = CENTRE,
-	InnerR = INNER_R,
-	OuterR = SPREAD.Outer + INSET + 4,
-	Z = 7,
-	Exclusions = { CUT },
-}
--- each level's dancers, in Kit's proportions of Full
-local function scaled(count: number): number
-	return math.floor(count * SMALL_COUNT / COUNTS.Full)
+local function geometry(): VenueRun.Geometry
+	local GEO = VENUE.Geometry
+	local raw, why = VenueGeometry.fromPlan(VenueRun.find(SeoulPlan, GEO.Path), VenueRun.find(SeoulPlan, GEO.Gates))
+	assert(raw ~= nil, why)
+	local base = VenueRun.find(SeoulPlan, GEO.Base)
+	local geo, whyGeo = VenueRun.geometry(raw, base :: number)
+	assert(geo ~= nil, whyGeo)
+	return geo
 end
-local LEVELS = { scaled(COUNTS.Low), scaled(COUNTS.Night), SMALL_COUNT }
+
+local GEOMETRY = geometry()
+local FLOOR = GEOMETRY.Floor
+local CENTRE = FLOOR.Centre
+-- the spots' inner edge: the floor's InnerR (the podium's edge) plus the inset
+local INNER = FLOOR.InnerR + INSET
 
 local function spreadFor(key: string): { Point }
 	return FloorSpots.spread(FLOOR, {
 		values = SPREAD,
-		count = SMALL_COUNT,
+		count = COUNTS.Full,
 		inset = INSET,
 		key = key,
 		unit = KeyedRandom.unit,
@@ -107,30 +105,32 @@ local function partners(a: number, b: number): boolean
 	return hi == lo + 1 and hi % SPREAD.PairEvery == 0
 end
 
--- catches a spread that ignores its key (every venue's crowd alike) or the data path (VenueCrowd.spots) drawing other
--- spots than the rule
-test("the spots are the data path's and repeat for a key", function()
+test("the spots are the real data path's and repeat for a key", function()
 	local warnings = 0
-	local viaData = VenueCrowd.spots({
-		floor = FLOOR,
+	local data = VenueRun.crowd({
+		id = VENUE.Id,
+		crowd = CROWD,
+		geometry = GEOMETRY,
 		spacing = CL.SpotSpacing,
 		inset = INSET,
-		spread = { values = SPREAD, count = SMALL_COUNT, inset = INSET, key = VENUE.Id, unit = KeyedRandom.unit },
-	}, function()
-		warnings += 1
-	end)
+		keyed = KeyedRandom,
+		warn = function()
+			warnings += 1
+		end,
+	})
+	assert(data ~= nil, "the crowd's data")
 	eq(warnings, 0, "warnings")
-	eq(#viaData, #SPOTS, "the data path's spots")
+	eq(#data.spots, #SPOTS, "the data path's spots")
 	for i, p in SPOTS do
-		check(p.x == viaData[i].x and p.y == viaData[i].y, "spot " .. i .. " differs from the data path's")
+		check(p.x == data.spots[i].x and p.y == data.spots[i].y, "spot " .. i .. " differs from the data path's")
 	end
 	local other = spreadFor(VENUE.Id .. "x")
 	check(other[1].x ~= SPOTS[1].x, "another key draws other spots")
 end)
 
 test("the list holds every dancer's spot, then its pod", function()
-	check(#SPOTS > SMALL_COUNT, "pods after the dancers: " .. #SPOTS)
-	check(#SPOTS <= SMALL_COUNT * (1 + SPREAD.Pod), "at most a pod each: " .. #SPOTS)
+	check(#SPOTS > COUNTS.Full, "pods after the dancers: " .. #SPOTS)
+	check(#SPOTS <= COUNTS.Full * (1 + SPREAD.Pod), "at most a pod each: " .. #SPOTS)
 	for _, p in SPOTS do
 		eq(p.z, FLOOR.Z, "on the floor")
 	end
@@ -151,11 +151,46 @@ test("every spot keeps to the radii and outside every box grown by the inset", f
 	end
 end)
 
+test("every spot stands clear of the plan's solid rows by the path agent and a margin", function()
+	local R = SeoulNames.Rows
+	local P = R.Columns.Parts
+	local base = SeoulPlan.Root.z
+	local least = math.huge
+	local sections: { any } = { SeoulPlan.Stadium, SeoulPlan.Production }
+	for _, section in sections do
+		local names = section[R.Key.Strings]
+		for _, row in section[R.Key.Parts] do
+			local flags = names[row[P.flags]]
+			if flags == nil or string.find(flags, R.Flag.Decor, 1, true) == nil then
+				-- SeoulRows' frame: yaw, then pitch about local X's top, then roll; X is sx, up is sz and Z is sy
+				local p, q = math.rad(row[P.pitch]), math.rad(row[P.roll])
+				local c, s = math.abs(math.cos(p)), math.abs(math.sin(p))
+				local cq, sq = math.abs(math.cos(q)), math.abs(math.sin(q))
+				local hz = (s * row[P.sx] + c * cq * row[P.sz] + c * sq * row[P.sy]) / 2
+				local hx = (c * row[P.sx] + s * row[P.sz]) / 2
+				local hy = (sq * c * row[P.sz] + cq * row[P.sy]) / 2
+				local z = row[P.cz] + base - FLOOR.Z
+				if z + hz > WALKED_OVER and z - hz < CL.AgentHeight then
+					local yaw = math.rad(row[P.yaw])
+					local cy, sy = math.cos(yaw), math.sin(yaw)
+					for _, spot in SPOTS do
+						local dx, dy = spot.x - row[P.cx], spot.y - row[P.cy]
+						local u = math.max(math.abs(dx * cy + dy * sy) - hx, 0)
+						local v = math.max(math.abs(-dx * sy + dy * cy) - hy, 0)
+						least = math.min(least, math.sqrt(u * u + v * v))
+					end
+				end
+			end
+		end
+	end
+	check(least >= CL.AgentRadius + CL.VoxelSize - 1, "a spot is " .. least .. " from a solid")
+end)
+
 -- catches arrivals spread over the whole floor: they take the list's first free spot, so a part-full crowd stands
 -- round the stage only when the list runs from the stage out (a pair's partner may stand up to PairGap further)
 test("the dancers run from the stage out, so every level's crowd is the innermost", function()
-	for i = 1, SMALL_COUNT do
-		for j = i + 1, SMALL_COUNT do
+	for i = 1, COUNTS.Full do
+		for j = i + 1, COUNTS.Full do
 			local ri, rj = radius(SPOTS[i]), radius(SPOTS[j])
 			check(
 				ri <= rj + SPREAD.PairGap,
@@ -169,7 +204,7 @@ end)
 test("the full crowd is denser at the stage than at the back", function()
 	local mid = (INNER + SPREAD.Outer) / 2
 	local front, back = 0, 0
-	for i = 1, SMALL_COUNT do
+	for i = 1, COUNTS.Full do
 		if radius(SPOTS[i]) < mid then
 			front += 1
 		else
@@ -185,15 +220,15 @@ end)
 -- at Outer) of Outer
 test("the full crowd reaches Outer", function()
 	local most = 0
-	for i = 1, SMALL_COUNT do
+	for i = 1, COUNTS.Full do
 		most = math.max(most, radius(SPOTS[i]))
 	end
 	check(most >= SPREAD.Outer - SPREAD.Far, "the outermost dancer at r " .. most)
 end)
 
 test("a walker has room between any two dancers but a pair", function()
-	for i = 1, SMALL_COUNT do
-		for j = i + 1, SMALL_COUNT do
+	for i = 1, COUNTS.Full do
+		for j = i + 1, COUNTS.Full do
 			if not partners(i, j) then
 				local d = gap(SPOTS[i], SPOTS[j])
 				check(d >= WALKER_ROOM, "dancers " .. i .. " and " .. j .. " stand " .. d .. " apart")
@@ -205,7 +240,7 @@ end)
 test("every dancer has spots to drift to, at every level's span", function()
 	local reach = CL.DriftReach
 	eq(SPREAD.Reach, reach, "a drift's own reach")
-	for i = 1, SMALL_COUNT do
+	for i = 1, COUNTS.Full do
 		local n = 0
 		for j, q in SPOTS do
 			local d = gap(SPOTS[i], q)
@@ -250,7 +285,7 @@ end)
 test("a floor with no room gives no spots", function()
 	local shut = table.clone(SPREAD)
 	shut.Outer = INNER - 1
-	local opts = { values = shut, count = SMALL_COUNT, inset = INSET, key = VENUE.Id, unit = KeyedRandom.unit }
+	local opts = { values = shut, count = COUNTS.Full, inset = INSET, key = VENUE.Id, unit = KeyedRandom.unit }
 	eq(#FloorSpots.spread(FLOOR, opts), 0, "an empty range")
 	local boxed = table.clone(FLOOR)
 	local all = { x = CENTRE.x, y = CENTRE.y, z = 0 }
