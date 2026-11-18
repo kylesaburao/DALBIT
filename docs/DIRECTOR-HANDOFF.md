@@ -1,5 +1,16 @@
 # Director handoff
 
+## Live: session d2 (2026-11-17, took four areas from dir5)
+
+d2 directs **lasers**, **meshes**, **rust**, **gust**, each restarted from its pause record (6737cc91a, cd8445007,
+6faea281f, 407f3a3b4); dir5 keeps npc-clock, sky-car, quality, food, every Rojo serve and the MOONLIGHT/Play queue.
+d2 serves only TestPlace5 (34877, meshes) and TestPlace6 (34878, lasers) if the user opens them; none open now.
+Agreed with dir5: PreparedNumerics regenerations are serial (lasers' brief 76 vs npc-clock's batch; first ready goes
+first); rust's workspace check.sh/land.sh slot is granted with a ping to dir5 just before it starts. gust: brief 79
+item 12 ("Soft warm glow", de5beec85); `gust-light-faces` in flight, rust's yes with four conditions; the tuning Play
+A/Bs four ceiling looks (Up likely lights little: beams flush to the slab). meshes moves its files out of dir5's old
+scratchpad (035226ac) first.
+
 ## Live: session dir5 (2026-11-17, resumed from the dir4 close-up below)
 
 Places open: MOONLIGHT (34872), TestPlace (34874, 3464c6a55), TestPlace2 (34873, 361bbd95b), TestPlace3 (34875,
