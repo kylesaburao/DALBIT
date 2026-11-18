@@ -1,0 +1,8 @@
+# render only
+# The stair-top target removed: the extras report raises KeyError after the clearance report's lines. Dropping a
+# TARGETS row would misalign npc_approaches' per-target context, so the survey is not run for this one.
+def mutate():
+    TARGETS[:] = [t for t in TARGETS if t[1] != "stair top"]
+
+
+mutate()

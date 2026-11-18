@@ -1,0 +1,3 @@
+# The portal sealed: a solid wall across the whole plate on the portal glass line's east side, so every main-floor
+# target beyond it (the east wing) is unreachable.
+reg("main", "sealed portal", PORTAL_X1 - 8, 0, PORTAL_X1 - 6, PLATE, kind="solid")

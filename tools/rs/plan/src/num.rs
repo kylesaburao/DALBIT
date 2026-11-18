@@ -9,6 +9,7 @@
 //! - [`Num::floordiv`] is `//` and `%` is Python's modulo: int with int stays int, floored (the result takes the
 //!   divisor's sign); with a float they are CPython's `float_divmod` and `float_rem` ([`geom::pymath::py_divmod`],
 //!   [`geom::pymath::py_mod`]).
+//! - `/`, `//` and `%` by zero (an int or a float, `-0.0` too) panic with `ZeroDivisionError`, where Python raises.
 //! - `==` and `<` compare values, int against float exactly (`2 == 2.0`), so `-0.0 == 0.0`.
 //! - The builtins in [`crate::py`] (`round`, `min`, `max`, `sum`, `math.ceil`, ...) keep Python's result types.
 //!
@@ -58,9 +59,14 @@ impl Num {
     }
 
     /// Python's `self // rhs`.
+    ///
+    /// # Panics
+    /// When `rhs` is zero, as Python raises `ZeroDivisionError`.
     #[must_use]
     pub fn floordiv(self, rhs: impl Into<Num>) -> Num {
-        match (self, rhs.into()) {
+        let rhs = rhs.into();
+        nonzero(rhs, "integer division or modulo by zero");
+        match (self, rhs) {
             (Int(a), Int(b)) => Int(a.div_euclid(b) - i64::from(b < 0 && a.rem_euclid(b) != 0)),
             (a, b) => Float(py_divmod(a.f(), b.f()).0),
         }
@@ -191,6 +197,14 @@ impl Neg for Num {
     }
 }
 
+/// Python's `ZeroDivisionError` for a zero divisor.
+///
+/// # Panics
+/// When `divisor` is zero (`-0.0` too).
+fn nonzero(divisor: Num, what: &str) {
+    assert!(divisor != Int(0), "ZeroDivisionError: {what}");
+}
+
 /// Python's int `%`: the remainder takes the divisor's sign.
 fn int_mod(a: i64, b: i64) -> i64 {
     let r = a % b;
@@ -237,8 +251,14 @@ macro_rules! operator {
 operator!(Add, add, |a, b| a.arith(b, |x, y| x + y, |x, y| x + y));
 operator!(Sub, sub, |a, b| a.arith(b, |x, y| x - y, |x, y| x - y));
 operator!(Mul, mul, |a, b| a.arith(b, |x, y| x * y, |x, y| x * y));
-operator!(Div, div, |a, b| Float(a.f() / b.f()));
-operator!(Rem, rem, |a, b| a.arith(b, int_mod, py_mod));
+operator!(Div, div, |a, b| {
+    nonzero(b, "division by zero");
+    Float(a.f() / b.f())
+});
+operator!(Rem, rem, |a, b| {
+    nonzero(b, "integer modulo by zero");
+    a.arith(b, int_mod, py_mod)
+});
 
 impl fmt::Display for Num {
     /// Python's `str(x)` (the same text as `repr` for a number): [`crate::pyfmt::repr`].
@@ -294,6 +314,42 @@ mod tests {
         assert_eq!(Int(7) % -360, Int(-353));
         assert!(Int(7).floordiv(2.0).f() == 3.0 && !Int(7).floordiv(2.0).is_int());
         assert_eq!((Float(-30.0) % 360).f(), 330.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "ZeroDivisionError")]
+    fn true_division_by_zero_panics() {
+        let _ = Int(3) / 0;
+    }
+
+    #[test]
+    #[should_panic(expected = "ZeroDivisionError")]
+    fn float_division_by_negative_zero_panics() {
+        let _ = Float(3.0) / -0.0;
+    }
+
+    #[test]
+    #[should_panic(expected = "ZeroDivisionError")]
+    fn floor_division_by_zero_panics() {
+        let _ = Int(3).floordiv(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "ZeroDivisionError")]
+    fn float_floor_division_by_zero_panics() {
+        let _ = Float(3.0).floordiv(0.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "ZeroDivisionError")]
+    fn modulo_by_zero_panics() {
+        let _ = Int(3) % 0;
+    }
+
+    #[test]
+    #[should_panic(expected = "ZeroDivisionError")]
+    fn float_modulo_by_zero_panics() {
+        let _ = Float(3.0) % 0.0;
     }
 
     #[test]

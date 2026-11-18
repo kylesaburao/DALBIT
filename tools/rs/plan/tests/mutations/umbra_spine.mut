@@ -1,0 +1,8 @@
+# A cabinet in UMBRA's spine: the narrowest clear width falls under CLEAR_PRIMARY (LOW), and the cabinet cuts the
+# speakeasy off the lower walk.
+def mutate():
+    w = INT_X + INT_WALL
+    reg("lower", "mutant cabinet", w + 5, UMBRA_DOOR_LEAF[3], w + 9, PARTITION_Y)
+
+
+mutate()

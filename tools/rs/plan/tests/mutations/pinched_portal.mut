@@ -1,0 +1,8 @@
+# The portal pinched: the same wall with a 7-wide opening (y 108 to 115). A walker of width 6 passes; the sliding
+# opening's own target (width 12) does not, and the telescopes at the portal's ends are cut off.
+def mutate():
+    reg("main", "pinched portal south", PORTAL_X1 - 8, 0, PORTAL_X1 - 6, 108, kind="solid")
+    reg("main", "pinched portal north", PORTAL_X1 - 8, 115, PORTAL_X1 - 6, PLATE, kind="solid")
+
+
+mutate()

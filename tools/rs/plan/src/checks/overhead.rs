@@ -2,6 +2,10 @@
 //! line-array point), :4019 `umbra_spine_report` (UMBRA's spine width) and :4045 `overhead_report` (HWA lower's
 //! overhead pieces against each other, the duct, the walls and the columns).
 //!
+//! The corona and overhead reports read their rig inputs as arguments (`corona_report_with`, `overhead_report_with`),
+//! which `corona_report` and `overhead_report` fill from the constants; a test passes an edited list where the Python's
+//! mutation rebinds the global.
+//!
 //! Corona and overhead sort their gaps by value then name and take `bad` from the sorted list; the spine keeps the
 //! first narrowest width.
 
@@ -72,6 +76,14 @@ fn oval_gap(o: &[Num; 4], x: Num, y: Num) -> f64 {
 /// # Errors
 /// When `out` fails.
 pub fn corona_report(out: &mut impl Write) -> io::Result<()> {
+    corona_report_with(&CLUB_ARRAYS[..], out)
+}
+
+/// `corona_report` over the given line-array points (`CLUB_ARRAYS` when nothing rebinds it).
+///
+/// # Errors
+/// When `out` fails.
+pub fn corona_report_with(club_arrays: &[[Num; 2]], out: &mut impl Write) -> io::Result<()> {
     let mut pts: Vec<(String, [Num; 2])> = HALO_OUTER_CABLES
         .iter()
         .map(|&d| (format!("outer halo cable {}", general(d)), halo_point(&HALO_OUTER, d)))
@@ -82,7 +94,7 @@ pub fn corona_report(out: &mut impl Write) -> io::Result<()> {
             .map(|&d| (format!("inner halo cable {}", general(d)), halo_point(&HALO_INNER, d))),
     );
     pts.extend(
-        CLUB_ARRAYS
+        club_arrays
             .iter()
             .enumerate()
             .map(|(i, &q)| (format!("line array {}", i + 1), q)),
@@ -199,30 +211,62 @@ fn point_text(x: Num, y: Num) -> String {
 /// # Errors
 /// When `out` fails.
 pub fn overhead_report(out: &mut impl Write) -> io::Result<usize> {
+    overhead_report_with(&Overhead::of_consts(), out)
+}
+
+/// The lists `overhead_report` reads as the Python's globals at the call: the exit signs, the ceiling services and the
+/// room downlights (`_OVERHEAD`, which the services and room downlights are measured against, stays as imported).
+#[derive(Clone, Debug)]
+pub struct Overhead {
+    /// `HWA_EXIT_SIGNS`: (x, y, facing).
+    pub exit_signs: Vec<[Num; 3]>,
+    /// `HWA_CEILING_SERVICES`.
+    pub ceiling_services: Vec<[Num; 2]>,
+    /// `ROOM_DOWNLIGHTS`.
+    pub room_downlights: Vec<[Num; 2]>,
+}
+
+impl Overhead {
+    /// The constants' values.
+    #[must_use]
+    pub fn of_consts() -> Overhead {
+        Overhead {
+            exit_signs: HWA_EXIT_SIGNS.to_vec(),
+            ceiling_services: HWA_CEILING_SERVICES.clone(),
+            room_downlights: ROOM_DOWNLIGHTS.clone(),
+        }
+    }
+}
+
+/// `overhead_report` over the given lists.
+///
+/// # Errors
+/// When `out` fails.
+pub fn overhead_report_with(lists: &Overhead, out: &mut impl Write) -> io::Result<usize> {
     let mut gaps: Vec<Named> = Vec::new();
     // an exit sign keeps clear of the downlights, hood rods and room downlights, and the duct alone
     let signs_clear: Vec<[Num; 2]> = HWA_DOWN_SEATING
         .iter()
         .chain(HWA_DOWN_WALK.iter())
         .chain(HWA_HOOD_RODS.iter())
-        .chain(ROOM_DOWNLIGHTS.iter())
+        .chain(lists.room_downlights.iter())
         .copied()
         .collect();
     let duct: Walls = (vec![*HWA_DUCT], Vec::new());
-    for &[x, y, _] in HWA_EXIT_SIGNS.iter() {
+    for &[x, y, _] in &lists.exit_signs {
         gaps.push(Named {
             g: overhead_gap(x, y, &signs_clear, &duct),
             name: format!("exit sign {}", point_text(x, y)),
         });
     }
-    for &[x, y] in HWA_CEILING_SERVICES.iter() {
+    for &[x, y] in &lists.ceiling_services {
         gaps.push(Named {
             g: overhead_gap(x, y, &_OVERHEAD, &_WALLS),
             name: format!("ceiling service {}", point_text(x, y)),
         });
     }
     // each room downlight clears every hood rod, every other overhead piece, the walls and the columns
-    for &[x, y] in ROOM_DOWNLIGHTS.iter() {
+    for &[x, y] in &lists.room_downlights {
         let others: Vec<[Num; 2]> = _OVERHEAD.iter().filter(|q| **q != [x, y]).copied().collect();
         gaps.push(Named {
             g: overhead_gap(x, y, &others, &_WALLS),
