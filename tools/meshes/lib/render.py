@@ -3,6 +3,12 @@
 Views are rendered separately in EEVEE with a transparent film and composited onto the background with numpy, text
 included (rendered as Blender text objects), so the sheet needs nothing outside Blender. Blender's front is +Y, and the
 wearer's front (Roblox -Z) is Blender +Y, so the 'front' camera sits on +Y and sees the item's face.
+
+Exposure: the suns ride the camera, so a steep view meets a horizontal surface far more squarely than the reference
+three-quarter view does, and the 'Standard' transform clips the pale colours to white. Each view's exposure is
+log2(E_ref / E_view) in stops, capped at 0 so no view brightens and 0 for any view no steeper than REF_VIEW: E is the irradiance of an upward-facing surface, the
+world term plus each sun's strength times max(0, -direction.z) in that view's own aim, and E_ref is the same quantity
+for REF_VIEW under the same lights. Only views steeper than the reference are pulled down.
 """
 import math
 import os
@@ -36,6 +42,11 @@ WHITE = (1.0, 1.0, 1.0)
 CLIP_START_SHARE = 0.01  # the near clip as a share of the framed width: the camera sits at twice the width
 DETAIL_SPEC = (4.0, 2.0, 40, -15)  # (strength, sun angle degrees, tilt, pan): a tight light that gives metal sharp highlights
 DETAIL_LABEL_LINE = 30  # px, a detail tile's label strip
+RIG = (KEY, FILL, RIM)  # (strength, tilt, pan) of every camera-parented sun in a main view
+DETAIL_RIG = RIG + ((DETAIL_SPEC[0], DETAIL_SPEC[2], DETAIL_SPEC[3]),)
+REF_VIEW = VIEWS[1]  # the view every other view's brightness is matched to
+SUN_AXIS = mathutils.Vector((0.0, 0.0, -1.0))  # a sun shines along its local -Z
+UP = mathutils.Vector((0.0, 0.0, 1.0))
 
 
 def _setup_scene(res):
@@ -74,11 +85,35 @@ def _camera(sc):
     return cam
 
 
-def _aim(cam, centre, az, el, distance):
+def _view_direction(az, el):
+    """The unit vector from the framed centre toward the camera."""
     a, e = math.radians(az), math.radians(el)
-    direction = mathutils.Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
+    return mathutils.Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
+
+
+def _aim(cam, centre, az, el, distance):
+    direction = _view_direction(az, el)
     cam.location = centre + direction * distance
     cam.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
+
+
+def _up_irradiance(lights, az, el):
+    """What an upward-facing surface receives in a view aimed (az, el): the world term plus each camera-parented sun's
+    strength times its cosine to up. `lights` is (strength, tilt, pan) degrees, as the rig is parented."""
+    cam_rot = (-_view_direction(az, el)).to_track_quat("-Z", "Y").to_matrix()
+    total = WORLD_STRENGTH
+    for strength, tilt, pan in lights:
+        local = mathutils.Euler((math.radians(tilt), 0, math.radians(pan))).to_matrix()
+        total += strength * max(0.0, -(cam_rot @ local @ SUN_AXIS).dot(UP))
+    return total
+
+
+def _exposure(lights, az, el):
+    """Stops that bring a steeper-than-REF_VIEW view's upward-facing brightness down to REF_VIEW's; 0 otherwise."""
+    if el <= REF_VIEW[2]:
+        return 0.0
+    ref = _up_irradiance(lights, REF_VIEW[1], REF_VIEW[2])
+    return min(0.0, math.log2(ref / _up_irradiance(lights, az, el)))
 
 
 def _show_only(objs):
@@ -102,7 +137,7 @@ def _over_bg(rgba):
     return rgba[..., :3] * a + np.array(BG_FLOAT, dtype=np.float32) * (1 - a)
 
 
-def _render_view(objs, cam, centre, az, el, scale, res, path):
+def _render_view(objs, cam, centre, az, el, scale, res, path, lights=RIG):
     sc = bpy.context.scene
     sc.render.resolution_x = sc.render.resolution_y = res
     cam.data.ortho_scale = scale
@@ -111,7 +146,9 @@ def _render_view(objs, cam, centre, az, el, scale, res, path):
     cam.data.clip_start = scale * CLIP_START_SHARE  # Blender's default 0.1 studs clips small close-ups
     _show_only(objs)
     sc.render.filepath = path
+    sc.view_settings.exposure = _exposure(lights, az, el)
     bpy.ops.render.render(write_still=True)
+    sc.view_settings.exposure = 0.0
     return _over_bg(_read(path))
 
 
@@ -193,7 +230,8 @@ def _detail_row(ctx, mesh_set, cam, tmp, width):
     cells = []
     for i, (label, centre, w, az, el) in enumerate(details):
         c = frames.to_blender([v * ctx.unit for v in centre])
-        tile = _render_view(mesh_set, cam, c, az, el, w * ctx.unit, TILE, os.path.join(tmp, "d_%d.png" % i))
+        tile = _render_view(mesh_set, cam, c, az, el, w * ctx.unit, TILE, os.path.join(tmp, "d_%d.png" % i),
+                            DETAIL_RIG)
         cells.append(np.concatenate([_render_text(label, TILE, DETAIL_LABEL_LINE, tmp), tile], axis=0))
     bpy.data.objects.remove(spec)
     blank = np.concatenate([_blank(TILE, DETAIL_LABEL_LINE), _blank(TILE, TILE)], axis=0)

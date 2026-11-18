@@ -1,8 +1,8 @@
 """Blackout chocolate (a melting chocolate dome with hot caramel) on the house plate: a thin glossy dark chocolate
 shell over a round of chocolate cake and a scoop of vanilla ice cream, the caramel poured over it having melted a
 ragged hole in the crown, glazing the melted rim and pooling round the foot. Each stage is one sculpt of the whole
-dish, by portions eaten (STAGES): the shell broken further away, its shards lying in the caramel, the cake cut down by
-the spoon, the ice cream melting into a white swirl. p0 is the caramel and chocolate smears, crumbs and one shard."""
+dish, by portions eaten (STAGES): the shell broken further away, its pieces lying flat in the dark chocolate pool, the
+cake cut down by the spoon, the ice cream melting into a milky swirl. p0 is flat smears and crumbs."""
 import math
 
 import bmesh
@@ -27,6 +27,8 @@ POOL_ROUGH = 0.12  # glossy; the dish bakes a roughness map (the cake stays matt
 POOL_RINGS = 6
 MELT_CREAM = 0.45  # the melted ice cream stirred into the pool: this far toward cream, a milky brown, never plate white
 SHELL_ROUGH = 0.2
+GLAZE_CARAMEL = 0.3  # the melted rim's glaze: the cake's colour this far toward caramel
+GLAZE_COVER = 0.7  # how far the glaze covers the shell's own colour at the rim
 # per portions eaten (0 = served .. 6 = finished): (the hole's rim from the crown, a share of a quarter turn; the share
 # of the shell's round left), the cake's share left, the ice cream's size left, shards in the caramel
 STAGES = (
@@ -36,12 +38,13 @@ STAGES = (
     ((0.62, 0.42), 0.5, 0.38, 5),
     ((0.68, 0.24), 0.34, 0.0, 4),
     ((0.74, 0.12), 0.16, 0.0, 3),
-    (None, 0.0, 0.0, 1),
+    (None, 0.0, 0.0, 0),
 )
 SHARD = (0.95, 0.5, (0.12, 0.18))  # a fallen piece of shell: its radius over the dome's, its rim (as _shell), and the
 # share of the round it spans: big enough to read as broken shell
 SHARD_SMALL = 0.6  # a piece's size while the shell is still whole (a chip from the hole's rim)
-SHARD_TILT = (1.2, 1.45)  # radians a piece is tipped over: it lies on its side in the pool
+SHARD_TILT = (1.3, 1.5)  # radians a piece is tipped about Y: its outside (facing +x as built) turns up, so it lies
+# flat in the pool, curved side up
 SHARD_AT = (0.55, 1.05)  # a fallen shard's distance from the middle, over the dome's radius: in the pool where the
 # shell has broken away
 SHARD_RING = (1.05, 1.18)  # likewise while the shell's round is whole: in the pool's ring round its foot
@@ -53,7 +56,9 @@ DETAILS = (("whole dish", [0, 0.12, 0], 0.8, 35, 30), ("from above", [0, 0.12, 0
 def _mats(ctx):
     choc = pf.food_material("DarkChocolate", pf.look(ctx, "Food"), SHELL_ROUGH)
     pf.surface(choc, 25.0, 0.1, bump=0.15, depth=0.001)
-    pf.blend(choc, pf.ACCENT["Caramel"], pf.cup.remap(choc, pf.mask_socket(choc), 0.0, 1.0, 0.0, 0.85))
+    # the melted rim: glazed with the caramel, but the chocolate shows through it: dark, never copper
+    pf.blend(choc, pf.mix(pf.ACCENT["Cake"], pf.ACCENT["Caramel"], GLAZE_CARAMEL),
+             pf.cup.remap(choc, pf.mask_socket(choc), 0.0, 1.0, 0.0, GLAZE_COVER))
     cake = pf.food_material("ChocolateCake", pf.ACCENT["Cake"], 0.75)
     pf.surface(cake, 140.0, 0.2, bump=1.0, depth=0.002)
     pf.cup.speckle(cake, 1.0, 200.0, 0.1, value=-0.4)
@@ -123,7 +128,7 @@ def _shards(ctx, stage, count, R, well, mats, whole):
     for k in range(count):
         s = _shell("Shard%s%d" % (stage, k), R * size * (SHARD_SMALL if whole else 1.0), WALL, rim,
                    rnd.uniform(*span), 0.0, k + 0.5)
-        pf.place(s, turn=rnd.uniform(0, pf.TAU), tilt=(rnd.uniform(*SHARD_TILT), rnd.uniform(-0.2, 0.2)))
+        pf.place(s, turn=rnd.uniform(0, pf.TAU), tilt=(rnd.uniform(-0.15, 0.15), -rnd.uniform(*SHARD_TILT)))
         a = rnd.uniform(-SHARD_SIDE, SHARD_SIDE)
         at = R * rnd.uniform(*(SHARD_RING if whole else SHARD_AT))
         # centred on its spot, resting on the pool's surface

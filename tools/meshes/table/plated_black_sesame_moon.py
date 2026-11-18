@@ -33,6 +33,8 @@ SMEAR = 0.8  # the spoon's smear: how far it is drawn past the pool at the finis
 SAUCE_T = 0.003
 POOL_RINGS = 7  # the pool's rounded edge catches the light: more rings than a small smear
 SAUCE_ROUGH = 0.06  # the sesame sauce is glossy: the dish bakes a roughness map, not one swatch
+SAUCE_GRAIN = (0.5, 0.0008)  # the sauce's grain relief: strength, depth (studs)
+SAUCE_RIPPLE = 0.0005  # studs of slow ripple in the pool's surface: its rounded body keeps catching light to the end
 SEEDS = 26
 SEED = 0.007
 SPILT = 3  # seeds dropped on the plate, at most
@@ -54,7 +56,9 @@ def _mats(ctx):
     grain = pf.cup.noise(body, 1.0, 300.0, detail=2.0)
     pf.cup.bump(body, pf.cup.math_op(body, "MULTIPLY", grain, pf.mask_socket(body)), 0.6, 0.0015, 1.0)
     sauce = pf.food_material("SesameSauce", pf.look(ctx, "Juice"), SAUCE_ROUGH)
-    pf.surface(sauce, 25.0, 0.06)
+    # ground sesame in the sauce: a fine grain in tone and relief, so the gloss breaks up as it does on the pudding
+    pf.surface(sauce, 25.0, 0.06, bump=SAUCE_GRAIN[0], depth=SAUCE_GRAIN[1])
+    pf.cup.speckle(sauce, 1.0, 260.0, 0.12, value=0.5, sat=-0.2)
     pf.by_mask(sauce, value=0.5)
     cream = pf.food_material("Cream", CREAM, 0.35, sss=0.2)
     pf.surface(cream, 60.0, 0.04, bump=0.3, depth=0.001)
@@ -181,8 +185,8 @@ def _sauce(ctx, stage, well, mats, scoops):
     left = pf.share(ctx, stage)
     parts = []
     pool = pf.blob("Pool%s" % stage, (r0 * 0.2 * (1 - left), 0.0), r0 * POOL * (0.75 + 0.25 * left),
-                   SAUCE_T * (0.6 + 0.4 * left), seed=0.4, z0=well["top"] - SAUCE_T * 0.3, wobble=0.12,
-                   rings=POOL_RINGS)
+                   SAUCE_T, seed=0.4, z0=well["top"] - SAUCE_T * 0.3, wobble=0.12, rings=POOL_RINGS, bump=SAUCE_RIPPLE,
+                   bump_freq=40.0)
     pool.data.materials.append(mats["sauce"])
     parts.append(pool)
     if scoops:

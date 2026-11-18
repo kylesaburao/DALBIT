@@ -57,7 +57,8 @@ FOOD_IOR = 1.45
 BLOB_RINGS = 4  # a smear's rings: it is thin and flat, a few rings shade it
 BLOB_STEP = 0.012  # studs between a smear's steps round its edge: its outline stays round at any size
 BLOB_SEGS = (16, 120)  # the fewest and most steps round a smear
-CUT = "CutFace"  # a face attribute: 1 on a sector slab's cut faces (materials_of gives them the cut material)
+CUT = "CutFace"  # a float face attribute: 1 on a sector slab's cut faces (materials_of gives them the cut material;
+# on_cut lets the body's own material show the inside there too)
 
 # Colours the parts version has no piece for (the parts pile is one food colour and a sauce disc). Each is the real
 # ingredient's colour under neutral light, sRGB 0-255; nothing else in Kit names these foods.
@@ -240,31 +241,32 @@ def slab(name, radius, height, a0=0.0, a1=TAU, rings=10, lift=0.0, wobble=0.0, b
 
     strip(top_pole, tops, False)
     strip(bot_pole, bots, True)
-    cut_layer = bm.faces.layers.int.new(CUT)
+    cut_layer = bm.faces.layers.float.new(CUT)
     if not full:
         for i in (0, n - 1):
             col = [top_pole] + [r[i] for r in tops] + [r[i] for r in bots[-2::-1]] + [bot_pole]
             f = bm.faces.new(col)
             f.material_index = cut_mat
-            f[cut_layer] = 1
+            f[cut_layer] = 1.0
             bmesh.ops.triangulate(bm, faces=[f], quad_method="BEAUTY", ngon_method="BEAUTY")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if not full:
         # a cut face looks away from the sector's middle (its centroid lies inside the sector)
         mid = sum((v.co for v in bm.verts), mathutils.Vector()) / len(bm.verts)
         for f in bm.faces:
-            if f[cut_layer] and f.normal.dot(f.calc_center_median() - mid) < 0:
+            if f[cut_layer] > 0.5 and f.normal.dot(f.calc_center_median() - mid) < 0:
                 f.normal_flip()
     return geometry._object(name, bm), top_at
 
 
 def blob(name, centre, radius, thick, seed, z0, wobble=0.35, squash=(1.0, 1.0), turn=0.0, rings=BLOB_RINGS,
-         segs=None):
+         segs=None, bump=0.0, bump_freq=30.0):
     """A thin irregular smear lying on z0 (sauce, syrup, a melt puddle): a slab `thick` high with a soft edge, a step
-    round its edge every BLOB_STEP studs (within BLOB_SEGS), so a big pool stays round and a drop stays cheap."""
+    round its edge every BLOB_STEP studs (within BLOB_SEGS), so a big pool stays round and a drop stays cheap; `bump`
+    studs of slow ripple on its top."""
     n = min(BLOB_SEGS[1], max(BLOB_SEGS[0], int(TAU * radius / BLOB_STEP))) if segs is None else segs
     obj, _ = slab(name, radius, thick, rings=rings, wobble=wobble, seed=seed, centre=centre, z0=z0, edge_pow=2,
-                  squash=squash, turn=turn, segs=n)
+                  squash=squash, turn=turn, segs=n, bump=bump, bump_freq=bump_freq)
     return obj
 
 
@@ -387,7 +389,7 @@ def materials_of(obj, mats):
     cut = obj.data.attributes.get(CUT)
     if cut is not None and len(mats) > 1:
         for p, c in zip(obj.data.polygons, cut.data):
-            p.material_index = 1 if c.value else 0
+            p.material_index = 1 if c.value > 0.5 else 0
     return obj
 
 
@@ -418,6 +420,29 @@ def blend(mat, rgb, fac):
     b_in.default_value = materials.linear_rgba(rgb)
     links.new(next(o for o in m.outputs if o.type == "RGBA"), b.inputs["Base Color"])
     return mat
+
+
+def on_cut(mat, rgb, rough):
+    """The body material shows the inside on a slab's cut faces (CUT), whichever slot those faces render with: the
+    colour `rgb`, roughness `rough` and no specular there. Call it last on the material, after every other change."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    n = nodes.new("ShaderNodeAttribute")
+    n.attribute_name = CUT
+    fac = n.outputs["Fac"]
+    b = materials.principled(mat)
+    for name, value in (("Roughness", rough), ("Specular IOR Level", 0.0)):
+        sock = b.inputs[name]
+        m = nodes.new("ShaderNodeMix")
+        m.data_type = "FLOAT"
+        links.new(fac, m.inputs["Factor"])
+        a_in, b_in = (next(i for i in m.inputs if i.name == k and i.type == "VALUE") for k in ("A", "B"))
+        if sock.is_linked:
+            links.new(sock.links[0].from_socket, a_in)
+        else:
+            a_in.default_value = sock.default_value
+        b_in.default_value = value
+        links.new(next(o for o in m.outputs if o.type == "VALUE"), sock)
+    return blend(mat, rgb, fac)
 
 
 def by_mask(mat, value=0.0, sat=0.0, lo=0.0, hi=1.0):
