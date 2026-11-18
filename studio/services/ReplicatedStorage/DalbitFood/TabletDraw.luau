@@ -12,7 +12,7 @@
 -- tablet's prompt opens the MENU panel); the hint and the order line are quiet (the line cut at its end when it is
 -- longer than the block); the message and the figure are lit. While it shows, the screen's faint menu rows are hidden
 -- (no text over them).
--- A summary page's rows (the Rows part, brief 74 item 13) are TabletRows', a Fusion subtree in the box: the label quiet
+-- A summary page's rows (the Rows part, brief 74 item 13) are SummaryRows', a Fusion subtree in the box: the label quiet
 -- at its left, the value lit at its right, Kit.Display.LabelHeight tall, RowGap apart. Everything else here is hand-built
 -- Instances: the frame, the header, the glyph, the button and the message, figure and lines.
 -- The glyph comes from the dependency `icon` (TabletScreenClient passes the shared drawn icon set, ReplicatedStorage.
@@ -37,7 +37,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local FoodModelKit = require("./FoodModelKit")
 local Fusion = require("../Packages/Fusion")
 local TabletLayout = require("./TabletLayout")
-local TabletRows = require("./TabletRows")
+local SummaryRows = require("./SummaryRows")
 local TabletScreen = require("./TabletScreen")
 
 -- the player system's folder, its text helper and its shared chips, by name (their one definition here)
@@ -182,7 +182,7 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 
 	-- a summary page's rows (a Fusion subtree) in their box
 	local function summaryRows(scope: Fusion.Scope<typeof(Fusion)>, f: Frame, rows: { TabletScreen.Row })
-		local drawn = TabletRows.Rows(scope, { rows = rows, rowHeight = D.LabelHeight, gap = D.RowGap })
+		local drawn = SummaryRows.Rows(scope, { rows = rows, rowHeight = D.LabelHeight, gap = D.RowGap })
 		drawn.Parent = f
 	end
 

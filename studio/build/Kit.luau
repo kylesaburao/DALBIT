@@ -16360,7 +16360,7 @@ do
 	-- yet plays nothing)
 	E.Etiquette = { RefillSeconds = 10, ReactAnim = { Laugh = "Laugh", Tilt = "SkepticTilt" } }
 	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card floats CardLift studs over the grill
-	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range); the tablet pages its rows every
+	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range) as a CardWidth px card; the tablet pages its rows every
 	-- PageSeconds, PageRows rows to a page (no taller than THANK YOU's figure row, so a tablet's text size does not change:
 	-- asserted with Kit.Food.Tablet). The card shows the table's totals; a player's own MOON shows on their tablet only
 	-- (decision 23)
@@ -16368,6 +16368,7 @@ do
 		CardSeconds = 20,
 		CardLift = 3,
 		CardDistance = E.Word.Distance,
+		CardWidth = 60 * Kit.Display.Unit, -- the card's design px across (its rows are as tall as Kit.Display's rows)
 		PageSeconds = 4,
 		PageRows = 2,
 		Words = {

@@ -1,15 +1,15 @@
 --!strict
--- The tablet's meal-summary rows (brief 74 item 13), a Fusion component the tablet's drawing (TabletDraw) places in the
--- Rows part's box: one page of MealSummaryRules' rows, each a label at its left (quiet) and its value at its right
+-- The meal summary's rows (brief 74 item 13), a Fusion component the tablet's drawing (TabletDraw) places in the Rows
+-- part's box and the meal card (MealCard) under its title: a list of MealSummaryRules' rows, each a label at its left (quiet) and its value at its right
 -- (lit), one row tall each (rowHeight, Kit.Display.LabelHeight), gap apart (Kit.Display.RowGap). The label takes a
 -- share of the row (LABEL_SHARE) and the value the rest, each cut at its end. In-world text, so FoodWorldText's.
 --
---   TabletRows.Rows(scope, props) -> Frame   cleaned with scope; the caller parents and places it
---       props.rows       { { label, value } } the page's rows (TabletScreen.Row)
+--   SummaryRows.Rows(scope, props) -> Frame   cleaned with scope; the caller parents and places it
+--       props.rows       { { label, value } } the rows to list (TabletScreen.Row)
 --       props.rowHeight  px of one row
 --       props.gap        px between rows
--- ModuleScript at ReplicatedStorage.DalbitFood.TabletRows. Mirror of
--- studio/services/ReplicatedStorage/DalbitFood/TabletRows.luau.
+-- ModuleScript at ReplicatedStorage.DalbitFood.SummaryRows. Mirror of
+-- studio/services/ReplicatedStorage/DalbitFood/SummaryRows.luau.
 local Fusion = require("../Packages/Fusion")
 local FoodWorldText = require("./FoodWorldText")
 local HudProps = require("../DalbitPlayer/HudProps")
