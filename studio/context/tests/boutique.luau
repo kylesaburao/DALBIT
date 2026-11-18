@@ -1,5 +1,6 @@
 -- Offline build of the MOONLIGHT boutique's interior (Shops.build's boutique, 6c-design decision 27) on
--- build_mock_test's mock of the Roblox API, with the real Kit and DistrictPlan: the interior volume Shophouse's
+-- build_mock_test's mock of the Roblox API (the mock builds no Building: the driver sets EXTRA.build = false), with the
+-- real Kit and DistrictPlan: the interior volume Shophouse's
 -- marketFront gives Shops.build for a sunken market unit, then checks on the anchors and prompts the runtime fills
 -- (Kit.Profile.Display) and studio/gates/joints.luau (joints and coplanar faces) on the shop. Context is a stand-in
 -- with no finishes (the boutique's are all Kit's). Run from the repo root:

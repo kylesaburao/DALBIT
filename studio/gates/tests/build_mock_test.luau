@@ -19,7 +19,8 @@
 -- A second chunk argument, EXTRA = { harness = <Luau source>, gate = <Luau source> }, makes the run stop once the
 -- Building is built and hand the mock to the harness instead (joints_mock_test.py's): the harness chunk gets the mock's
 -- context table (root, methods, env, requireModule, kit, BASEPART, Enum) and the gate source, and its return value is
--- this chunk's.
+-- this chunk's. A harness that needs no built Building sets EXTRA.build = false: the mock then skips Build.building and
+-- hands over an empty root.
 local SOURCES, EXTRA = ...
 
 -- ---------------------------------------------------------------- Vector3
@@ -702,7 +703,10 @@ if not EXTRA then
 	local siteKit = requireModule(methods.FindFirstChild(kit, "Kit"))
 	siteKit.Building = siteKit.Site
 end
-local ok, err = xpcall(Build.building, debug.traceback, root)
+local ok, err = true, nil
+if not EXTRA or EXTRA.build ~= false then
+	ok, err = xpcall(Build.building, debug.traceback, root)
+end
 if not ok then
 	table.insert(failures, "Build.building: " .. tostring(err))
 end
