@@ -8,7 +8,9 @@
 --                        and hands it to each sibling that builds with it (a sibling can't require Context)
 --   Opts                 a part's options (Kit.finish's opts)
 --   Pt, Pts              a plan point { x, y } and a list of them
---   Piece                an outline piece { c, hx, hy, yaw?, faces?, clear? } or a glass prism { prism = { A, B, C } }
+--   Piece                an outline piece { c, hx, hy, yaw?, faces?, clear? }, or a glass prism
+--                        { c, hx, hy, prism = { A, B, C } } (a prism piece's c, hx and hy are placeholders: the
+--                        outline's centre and 0)
 --   Face                 one face of an outline: a frame (origin o, along unit u, outward unit n) and its half length h
 --   Tier                 a tower's detail values (ContextPlan.TIER)
 --   ShaftTier            the detail values a floor line reads (Tier's, and the own tower's)
