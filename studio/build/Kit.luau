@@ -16390,6 +16390,10 @@ do
 			Title = "MEAL SUMMARY",
 		},
 	}
+	-- how long after a CHECK a grant of that meal still counts toward the player's own MOON on their tablet (FoodSummary): the
+	-- meal's MEAL and CHEF grants land when it ends, within the place's Hold of the player leaving the table (a meal kept
+	-- for a carried tool ends later, and its grants are then not shown)
+	E.Summary.LateSeconds = Kit.Food.Place.Hold + E.Summary.CardSeconds
 	-- the hints (item 14; HintRules, HintClient), by Kit.Settings.Hints.Ids: Eat by input device (the gamepad's names
 	-- Kit.Food.Tools.Hotbar.Gamepad.Use, R2), the others one text
 	E.Hints = {

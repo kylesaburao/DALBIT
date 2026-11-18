@@ -27,6 +27,7 @@ local Scope = require("./Scope")
 local TableItems = require("./TableItems")
 
 local player = Players.LocalPlayer
+local peek = Fusion.peek
 local H, TOOL = Kit.Settings.Hints, Kit.Food.Tools.ToolAttr
 local E, T, D = Kit.Food.Eat, Kit.Food.Table, Kit.Food.Detail
 local ROBLOX = table.freeze({ PlayerGui = "PlayerGui", Handle = "Handle", Head = "Head" })
@@ -37,8 +38,10 @@ local session: { [string]: boolean } = {} -- the hints shown this session, whate
 local lifetime = Fusion.scoped(Fusion)
 local connections = Scope.new() -- this script's connections, which last as long as it does
 local hidden = lifetime:Value(player:GetAttribute(Kit.PhotoMode.Attribute) == true)
+local ask: () -> () -- asks the rule again (below)
 connections:add(player:GetAttributeChangedSignal(Kit.PhotoMode.Attribute):Connect(function()
 	hidden:set(player:GetAttribute(Kit.PhotoMode.Attribute) == true)
+	ask() -- a hint held back while photo mode was on is due again
 end))
 
 local function settingOf(flag: string): any
@@ -99,6 +102,7 @@ end
 
 type Shown = { scope: Fusion.Scope<typeof(Fusion)>, timer: thread? }
 local shown: Shown? = nil
+local measuring = false -- a hint's words are being measured (HudText.width yields): no second one starts meanwhile
 local hotTimer: thread? = nil
 local evaluate: () -> ()
 
@@ -125,20 +129,31 @@ end
 
 local function show(id: string, tool: Tool, character: Model)
 	clear()
+	if peek(hidden) then
+		return -- photo mode is on: not shown, so not marked seen; the end of photo mode asks again
+	end
 	local subject = tool:FindFirstChild(ROBLOX.Handle) or character:FindFirstChild(ROBLOX.Head)
 	if subject == nil or not subject:IsA("BasePart") then
 		warn("HintClient: no part to stand the " .. id .. " hint beside; it is not shown")
 		return
 	end
 	local words = HintRules.text(id :: HintRules.HintId, deviceOf(), E.Hints)
+	measuring = true
 	local width = HudText.width(words, HudText.Size.Label, nil, HudText.Face.World)
+	measuring = false
 	if toolOf(character) ~= tool then
 		return -- the tool went while the words were measured
 	end
 	local scope = Fusion.scoped(Fusion)
 	HintLabel.Label(scope, { adornee = subject, parent = playerGui, text = words, width = width, hidden = hidden })
 	mark(id)
-	shown = { scope = scope, timer = task.delay(H.Seconds, clear) }
+	shown = {
+		scope = scope,
+		timer = task.delay(H.Seconds, function()
+			clear()
+			ask() -- the next hint that is due, if any, shows now
+		end),
+	}
 end
 
 function evaluate()
@@ -172,14 +187,14 @@ function evaluate()
 		hot = hot,
 		leafOnPlate = cooked and not seen[EatDepthNames.HINT.Wrap] and leafOnPlate(character),
 	}, seen)
-	if id ~= nil and shown == nil then
+	if id ~= nil and shown == nil and not measuring then
 		show(id, tool, character)
 	end
 end
 
 -- one evaluation per burst of changes
 local pending = false
-local function ask()
+function ask()
 	if pending then
 		return
 	end
@@ -215,7 +230,12 @@ if player.Character ~= nil then
 	onCharacter(player.Character)
 end
 for _, id in H.Ids do
-	connections:add(player:GetAttributeChangedSignal(CLIENT.Prefix .. H.Seen[id]):Connect(ask))
+	connections:add(player:GetAttributeChangedSignal(CLIENT.Prefix .. H.Seen[id]):Connect(function()
+		if settingOf(H.Seen[id]) == false then
+			session[id] = nil -- SHOW HINTS AGAIN cleared the flag: this session's mark goes too
+		end
+		ask()
+	end))
 end
 connections:add(workspace.DescendantAdded:Connect(function(added: Instance)
 	if added:IsA("Configuration") then

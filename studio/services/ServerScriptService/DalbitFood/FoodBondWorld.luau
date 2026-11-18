@@ -21,7 +21,7 @@
 -- NPC diners seated at a table play the bond's reaction (Toast.gesture with the Kit.Npc.Anim clip Kit.Food.Eat.Etiquette.
 -- ReactAnim names; a clip not in Kit.Npc.Anim yet plays nothing). ProfileApi is found under ServerScriptService by name; the
 -- bond is not paid, and the summary not tallied, while it is missing, which is warned once.
--- Values: Kit.Food.Eat (Etiquette, ServerFolder, ToastEvent, Summary: CardSeconds is how long a late grant still counts),
+-- Values: Kit.Food.Eat (Etiquette, ServerFolder, ToastEvent, Summary: LateSeconds is how long a late grant still counts),
 -- Kit.Food.Table.SpillEvent, Kit.Food.Detail
 -- (Attr, SeatRef), Kit.Profile (Bond, ToastWords), Kit.Food.Wraps.Classics, Kit.Npc.Anim.
 -- ModuleScript at ServerScriptService.DalbitFood.FoodBondWorld. Mirror of
@@ -217,7 +217,7 @@ function FoodBondWorldModule.new(m: any, world: any, st: FoodState.State): FoodB
 	local summary = FoodSummary.new({
 		st = st,
 		earnKinds = earnKinds,
-		lateSeconds = E.Summary.CardSeconds,
+		lateSeconds = E.Summary.LateSeconds,
 		moonChanged = function(player: Inst, at: number, moon: number)
 			ownMoon:FireClient(player, at, moon)
 		end,

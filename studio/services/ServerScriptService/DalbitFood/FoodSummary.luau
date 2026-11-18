@@ -29,11 +29,12 @@
 --   write(key) -> boolean       the table's summary written on its tablet; false, with a warning once per table, when the
 --       table has no tablet
 --   checked(player, key) -> boolean   a CHECK at the table: write(key), then the player's own MOON for the summary just
---       written sent through deps.moonChanged (not sent for a player with no meal record of their own: a tablet place's tab)
+--       written sent through deps.moonChanged (not sent for a player with no meal record of their own: a tablet place's tab),
+--       and again to each other diner of the table who has checked already, whose tablet's SummaryAt it replaced
 --   moonOf(player) -> number    the player's own MOON of their latest meal (0 with none)
 --   reset()                     forgets every tally (a new Building)
 -- Types: Deps, FoodSummary. Values: deps.codec is the runtime's JSON encoder and decoder, deps.playKind ProfileApi.Kind.Play,
--- deps.earnKinds the kinds whose points are MOON earned at a meal (a set), deps.lateSeconds Kit.Food.Eat.Summary.CardSeconds;
+-- deps.earnKinds the kinds whose points are MOON earned at a meal (a set), deps.lateSeconds Kit.Food.Eat.Summary.LateSeconds;
 -- the attribute names are EatDepthNames.ATTR (Summary, SummaryAt), the grant id prefixes EatDepthNames.GRANT.
 -- ModuleScript at ServerScriptService.DalbitFood.FoodSummary. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/FoodSummary.luau.
@@ -210,7 +211,14 @@ function FoodSummaryModule.new(deps: Deps): FoodSummary
 		local tally = tallyOf(player)
 		if tally ~= nil then
 			tally.at = at
-			deps.moonChanged(player, at, tally.moon)
+		end
+		-- the table's SummaryAt is new for everyone: each diner of it who has checked already is sent their MOON for it again
+		for diner, meal in deps.st.meals do
+			local theirs = tallies[diner.UserId]
+			if meal.key == key and theirs ~= nil and theirs.start == meal.startMs and theirs.at ~= nil then
+				theirs.at = at
+				deps.moonChanged(diner, at, theirs.moon)
+			end
 		end
 		return true
 	end

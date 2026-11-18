@@ -211,6 +211,27 @@ test("a grant after the card's life, or of a kind that earns nothing at a meal, 
 	eq(h.summary.moonOf(A), 0, "nor counted")
 end)
 
+test("a second diner's CHECK re-sends the first diner's MOON for the table's new summary", function()
+	-- catches the first diner's MOON EARNED row vanishing when the table's SummaryAt is rewritten by the second CHECK
+	local h = harness()
+	seat(h, A, 1000, { Pork = 1 })
+	seat(h, B, 2000, { Pork = 1 })
+	h.summary.granted(A, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 3 })
+	h.summary.granted(B, { kind = PLAY, id = GRANT.Perfect .. "m:1", points = 9 })
+	h.summary.checked(A, KEY)
+	h.clock.value += 5
+	h.summary.checked(B, KEY)
+	local latest: { [any]: any } = {}
+	for _, s in h.sent do
+		latest[s.player] = s
+	end
+	eq(latest[A].at, h.tablet.attrs[ATTR.SummaryAt], "A is on the table's newest summary")
+	eq(latest[A].moon, 3, "A's own MOON")
+	eq(latest[B].at, h.tablet.attrs[ATTR.SummaryAt], "B too")
+	eq(latest[B].moon, 9, "B's own MOON")
+	assert(latest[A].moon ~= latest[B].moon, "each is sent their own")
+end)
+
 test("a player with no meal of their own is sent nothing at a CHECK", function()
 	-- catches a send of 0 MOON to a tablet-place tab holder, whose tally the summary does not keep
 	local h = harness()
