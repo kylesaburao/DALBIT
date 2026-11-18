@@ -54,6 +54,7 @@
 --                                    -- straight) when direct, else nil (it gives up, "NoPath")
 --   NpcWalk.waypoints(cfg, from, to) -- a path's waypoints from from to to, for a caller to keep, or nil when none
 --   NpcWalk.stats                    -- counts since the server started (below), for the Play run
+--   NpcWalk.forgetPlans()            -- drop every plan the walks kept (PlanMemo; a new Building's walks plan afresh)
 --   NpcWalk.count(name, group)       -- one more of stats[name], and of stats[name .. "_" .. group] for a group
 --   NpcWalk.publish(folder, period)  -- write stats onto folder's attributes every period seconds while it is parented
 --   NpcWalk.walkBack(npc, goal, reach, face) -- walk back to a spot as a plain walk (a dancer pushed off its spot),
@@ -102,8 +103,12 @@
 -- CanCollide, past bodies) reaches the next one at the same height, so it walks through the path's waypoints without
 -- stopping at any and never heads for one through a glass guard (counted as sightHolds; held, it moves on within
 -- WaypointReach); only goal is reached within reach. A walker with no progress (NpcWalk.progress) for BlockedTime
--- re-plans. A walk with manners whose plan passes through a pocket narrower than a body (NpcWalk.pocket: the strip
--- behind the hall's vase plinths, which the navmesh's coarse voxels can pass) plans again with an agent Manners.Body
+-- re-plans. A walk planned from where it stands (not direct, legacy, a kept path or a formation member's own) from a
+-- spot it was planned from before to the same goal follows the plan an earlier walk kept on arriving (PlanMemo: same
+-- goal, reach and kind of plan, a start within WaypointReach), without a plan or a pocket scan (counted as planHits); a
+-- re-plan never reads it, and one that was read and failed to arrive is dropped. A walk with manners whose plan passes
+-- through a pocket narrower than a body (NpcWalk.pocket: the strip behind the hall's vase plinths, which the navmesh's
+-- coarse voxels can pass) plans again with an agent Manners.Body
 -- wider, kept when that finds a path (counted as widened). A plan that finds no path at the cfg's radius plans again
 -- at the narrow agent's (retryRadius: UMBRA's, a 3-wide aisle's), kept when that finds one (counted as narrowPlans);
 -- a cfg already that narrow does not. A walk (not direct) whose plan ends farther than reach from goal, or finds none,
@@ -161,7 +166,8 @@
 -- that found no path and walked straight to the goal instead, a walk's first or a re-plan); each of those five also
 -- per group, as <name>_<group>, for a body whose spawner set npc.group ("street", "club", "house" or
 -- "staff"); paths (ComputeAsync calls: a walk's first and each
--- re-plan, and waypoints'), pathHits (walks begun on a kept path instead), stepOuts (steps out of a pocket to
+-- re-plan, and waypoints'), pathHits (walks begun on a kept path instead), planHits (walks begun on the plan a
+-- earlier walk kept: PlanMemo), stepOuts (steps out of a pocket to
 -- roomNear's point, stepOut's), raycasts (floorUnder's, floorBy's and roomNear's),
 -- floorHits (floorBy calls answered from what was kept), overlaps (clear's box queries) and approaches (calls). The
 -- manners' and parties' (each also per group): sidesteps, yields and follows (a walker starting to step round a body,
@@ -194,6 +200,7 @@ local NpcCast = require("./NpcCast")
 local NpcDrive = require("./NpcDrive")
 local NpcParty = require("./NpcParty")
 local NpcPlan = require("./NpcPlan")
+local PlanMemo = require("./PlanMemo")
 local NpcSense = require("./NpcSense")
 local NpcSlide = require("./NpcSlide")
 local NpcSteer = require("./NpcSteer")
@@ -204,6 +211,9 @@ local NpcWalk = {}
 
 -- the count a step out of a pocket adds to (WalkStats.stats)
 local STEP_OUTS = "stepOuts"
+-- the plans the walks kept (PlanMemo; owner: this module): a walk from a spot it was planned from to the same goal follows
+-- the kept points, and a changed Building drops them all (forgetPlans)
+local planMemo = PlanMemo.new()
 -- a path waypoint's point (NpcPlan.way's at)
 local function waypointAt(w: PathWaypoint): Vector3
 	return w.Position
@@ -567,6 +577,16 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	local lastOn, steppedBack = nil, false
 	-- whether the walk has looked for a way out of a pocket before its first plan, and whether it stepped out
 	local lookedOut, steppedOut = legacy, false
+	-- the walk's plan for PlanMemo: read for the first plan of a walk planned from where it stands (not a legacy, direct
+	-- or kept-path walk, nor a formation member's own), kept once that plan is walked to arrival (PlanMemo.settle)
+	local memoable = points == nil and not legacy and not direct and member == nil
+	local query: PlanMemo.Query = { wide = widen ~= nil, start = npc.root.Position, goal = goal, reach = reach }
+	local trial: PlanMemo.Trial = { points = {}, read = false, plans = 0 }
+	local function settle(outcome: string)
+		if memoable then
+			PlanMemo.settle(planMemo, cfg, query, trial, outcome)
+		end
+	end
 	while true do
 		if keep and not keep() then
 			h:MoveTo(npc.root.Position)
@@ -579,12 +599,31 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 			steppedOut = NpcWalk.stepOut(npc)
 		end
 		local start = npc.root.Position
+		local kept = nil
+		if memoable and trial.plans == 0 and lastOn == nil then
+			query.start = start
+			kept = PlanMemo.lookup(planMemo, cfg, query)
+		end
 		if points then
 			NpcWalk.stats.pathHits += 1
+		elseif kept ~= nil then
+			trial.read, trial.plans = true, 1
+			points = { { Position = start } }
+			for i = 2, #kept do
+				table.insert(points, { Position = kept[i] })
+			end
+			NpcWalk.stats.planHits += 1
 		else
 			local found, foundPath, how = way()
+			trial.plans += 1
 			if found ~= nil then
 				points, planned = found, foundPath
+				if trial.plans == 1 then
+					trial.points = {}
+					for i, w in found do
+						trial.points[i] = waypointAt(w)
+					end
+				end
 				if how ~= nil then
 					NpcWalk.count(how, npc.group)
 				end
@@ -700,6 +739,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 					conn:Disconnect()
 				end
 				NpcWalk.count("stuck", npc.group)
+				settle(PlanMemo.Outcome.Stuck)
 				h:MoveTo(npc.root.Position)
 				return false,
 					WHY.Stuck,
@@ -718,6 +758,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		end
 		-- a re-plan plans afresh from where it stands
 		points = nil
+		settle(if arrived then PlanMemo.Outcome.Arrived else PlanMemo.Outcome.Replanned)
 		if arrived then
 			if not through then
 				h:MoveTo(npc.root.Position)
@@ -765,6 +806,10 @@ function NpcWalk.walkTo(npc, goal, reach, through, points, keep, direct, opts)
 		NpcWalk.reportFail(npc, goal, arrived, why, fail, 1, false)
 	end
 	return arrived, why, fail
+end
+
+function NpcWalk.forgetPlans()
+	PlanMemo.clear(planMemo)
 end
 
 function NpcWalk.publish(folder, period)

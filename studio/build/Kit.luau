@@ -12032,6 +12032,8 @@ Kit.Npc = {
 	                            -- stragglers (they follow); a party leaving by lift waits for everyone
 	SpawnGap = 0.2,             -- seconds between starting characters at server start: the house's builds (its guests
 	                            -- and staff) are spread out rather than asked of the engine at once
+	BuildRetry = { Tries = 2, Gap = 1 }, -- a body whose build fails (a look's asset not loaded yet in the burst of builds at
+	                            -- server start): built again Tries more times, Gap seconds apart, then plain (BuildRetry)
 	AgentRadiusUmbra = 1.5,     -- the path agent into and out of UMBRA's seat groups: its aisles are 3 wide (U10)
 	StatsFolder = "DalbitNpcStats", -- ServerStorage folder whose attributes carry the walking counts (NpcWalk.stats)
 	StatsTick = 5,              -- seconds between writes of those counts

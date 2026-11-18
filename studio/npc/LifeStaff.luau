@@ -499,7 +499,10 @@ end
 
 local function staffMain(r: Staffer, look: any)
 	local npc = makeBody(look, r.name, N.Group.Staff)
-	if not npc or not S.alive then
+	if not npc then
+		Food.postEmpty(r.entry)
+		return
+	elseif not S.alive then
 		return
 	end
 	r.npc = npc
@@ -507,6 +510,7 @@ local function staffMain(r: Staffer, look: any)
 	if not ok then
 		warn("Life: " .. tostring(r.name) .. " could not enter: " .. tostring(err))
 		npc.model:Destroy()
+		Food.postEmpty(r.entry)
 		return
 	end
 	local e = r.entry
