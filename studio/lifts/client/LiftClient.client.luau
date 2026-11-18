@@ -17,12 +17,13 @@
 --   LiftRide       the camera's rumble while the player rides (not in a moving car)
 --   LiftGlide      a moving car's glide along its shaft while it rides (Glide: its soft start, cruise and soft stop)
 --   LiftLoad       the arrival's Loaded report once the destination has streamed in
--- Each frame (RenderStepped), in order: the doors, the displays, the LEDs, the held strips, the HUD, the prompts, the
+-- Each frame (RenderStepped), in order: the moving cars' glide (LiftGlide: each car's Cab, its assembly's root, so the
+-- leaves the doors then set from the Cab follow it in the same frame, and both stand placed before the physics step
+-- their riders stand on them in), the doors, the displays, the LEDs, the held strips, the HUD, the prompts, the
 -- rumble and the load. A frame does only the work something changed for (world.wake, LiftWake's header): the doors,
 -- displays and held strips of the cars that are riding, held, calling or settling after a change; the LEDs on a frame
 -- the wake says changed; the HUD, prompts, rumble and load while the player is aboard (or settling after boarding or
--- leaving, or a ride is watched). The moving cars glide each PreSimulation (LiftGlide), before the physics step their
--- riders stand on them in. With every car idle and the player not aboard, a frame reads the clock and does
+-- leaving, or a ride is watched). With every car idle and the player not aboard, a frame reads the clock and does
 -- nothing else. The session's connections (the tag watches, the HUD's buttons, the character watches, the
 -- arrivals' count and the frame) are held in one DalbitShared Scope for the script's life (the HUD has ResetOnSpawn
 -- off); the character's death watch is the character's, and each call panel's prompt watches are LiftPrompts', dropped
@@ -102,15 +103,12 @@ local ride = LiftRide.new(world)
 local load = LiftLoad.new(world)
 local glide = LiftGlide.new(world)
 
-session:add(RunService.PreSimulation:Connect(function()
-	glide.step(workspace:GetServerTimeNow())
-end))
-
 local wake = world.wake
 local PLAYER = LiftWake.Player
 local playerAsleep = true -- the player's parts were not drawn the frame before
 session:add(RunService.RenderStepped:Connect(function()
 	local t = workspace:GetServerTimeNow()
+	glide.step(t)
 	if wake.frame(t) then
 		local still = world.calm()
 		local unresolved = doors.step(t) + displays.boards(t, still)

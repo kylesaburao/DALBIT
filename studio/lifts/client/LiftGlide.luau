@@ -1,17 +1,22 @@
 --!strict
--- A moving lift's glide on each client (a part of LiftClient, over LiftWorld; brief 82). Each car state whose Kind is
--- Config's Moving (Kit.Lifts.Kind.Moving) is watched; while it rides with GlideFrom and GlideTo (the server's, from
--- RideStart to RideEnd), each step places its car model (Workspace.<Config's Folder>.<the state's name>) at
--- GlideFrom:Lerp(GlideTo, Glide.at(t - RideT0, RideDuration, GlideSoft)) by PivotTo, and gives its parts the glide's
--- velocity (the travel times Glide.speed), so a rider standing in it rides with it. The server leaves the car at its
--- start floor until RideEnd, then sets it at GlideTo; as the ride ends here the car is set at its last GlideTo and its
--- parts stilled. Client-side CFrames and velocities only, so nothing replicates. The car's leaves (LiftDoors: its Cab's
--- CFrame times LiftShut) are parts of the model, so they move with it.
+-- A moving lift's glide on each client (a part of LiftClient, over LiftWorld; brief 82; docs/ops/rules.md "A moving
+-- object moves as one unit"). Each car state whose Kind is Config's Moving (Kit.Lifts.Kind.Moving) is watched; while it
+-- rides with GlideFrom and GlideTo (the server's: its car model's pivot at the ride's start and end, from RideStart to
+-- RideEnd), each step sets the car's Cab (Workspace.<Config's Folder>.<the state's name>'s PrimaryPart) where the
+-- model's pivot is GlideFrom:Lerp(GlideTo, Glide.at(t - RideT0, RideDuration, GlideSoft)), and the Cab's
+-- AssemblyLinearVelocity to the glide's (the travel times Glide.speed), so a rider standing in it rides with it. It
+-- moves the Cab alone: the car is one assembly, every part but the Cab and its leaves welded to the Cab (the server's
+-- LiftBanks), and its leaves, their own assemblies, LiftDoors sets from the Cab's CFrame later in the same frame
+-- (LiftClient steps the glide first). The server leaves the car at its start floor until RideEnd, then sets it at
+-- GlideTo; as the ride ends here the Cab is set at its last GlideTo and stilled. Client-side only, so nothing
+-- replicates.
 --
---   LiftGlide.new(world) -> Gliding   gliding.step(t): each PreSimulation (LiftClient), the moving cars at server time
---       t. A car model not found as its ride starts is warned once per car and skipped for that ride
--- State: the moving cars' states, and each gliding car's model, parts and last GlideTo, held in the Gliding it was made
---   for and written only here. The car states' watch is the session's (world.own).
+--   LiftGlide.new(world) -> Gliding   gliding.step(t): each frame (LiftClient's RenderStepped, before the doors), the
+--       moving cars at server time t. A car model (or its Cab) not found as its ride starts is warned once per car and
+--       skipped for that ride
+-- State: the moving cars' states, and each gliding car's Cab, the Cab's place in the model's pivot frame and last
+--   GlideTo, held in the Gliding it was made for and written only here. The car states' watch is the session's
+--   (world.own).
 -- Types: Gliding.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftGlide. Mirror of studio/lifts/client/LiftGlide.luau in the project
 -- folder.
@@ -25,37 +30,41 @@ local LiftGlide = {}
 
 export type Gliding = { step: (t: number) -> () }
 type World = LiftWorld.World
--- a gliding car: its model, the parts given the glide's velocity, and where its ride ends
-type Ride = { model: Model, parts: { BasePart }, to: CFrame }
+-- a gliding car: its Cab (the assembly's root), the Cab's place in the model's pivot frame and where its ride ends (a
+-- model pivot)
+type Ride = { cab: BasePart, offset: CFrame, to: CFrame }
 -- the watched cars and their rides
 type Cars = { states: { Instance }, rides: { [Instance]: Ride }, warned: { [string]: boolean } }
 
--- the car model of state s as its ride starts, with its parts, or nil (warned once per car)
+-- warns once per car that it does not glide here
+local function skip(cars: Cars, name: string, why: string)
+	if not cars.warned[name] then
+		cars.warned[name] = true
+		warn("LiftGlide: " .. why .. " for " .. name .. "; it does not glide here")
+	end
+end
+
+-- the car of state s as its ride starts: its Cab and the Cab's offset from the model's pivot; or nil
 local function begin(w: World, cars: Cars, s: Instance, to: CFrame): Ride?
 	local folder = workspace:FindFirstChild(w.cfg(CONFIG.Folder))
 	local found = if folder ~= nil then folder:FindFirstChild(s.Name) else nil
 	if found == nil or not found:IsA(N.Class.Model) then
-		if not cars.warned[s.Name] then
-			cars.warned[s.Name] = true
-			warn("LiftGlide: no car model for " .. s.Name .. "; it does not glide here")
-		end
+		skip(cars, s.Name, "no car model")
 		return nil
 	end
 	local model = found :: Model
-	local parts: { BasePart } = {}
-	for _, d in model:GetDescendants() do
-		if d:IsA(N.Class.BasePart) then
-			table.insert(parts, d :: BasePart)
-		end
+	local cab = model.PrimaryPart
+	if cab == nil then
+		skip(cars, s.Name, "no Cab")
+		return nil
 	end
-	return { model = model, parts = parts, to = to }
+	return { cab = cab, offset = model:GetPivot():ToObjectSpace(cab.CFrame), to = to }
 end
 
--- the car's parts given velocity v
-local function move(ride: Ride, v: Vector3)
-	for _, part in ride.parts do
-		part.AssemblyLinearVelocity = v
-	end
+-- the car's Cab (its assembly with it) at the model pivot `pivot`, moving at v
+local function place(ride: Ride, pivot: CFrame, v: Vector3)
+	ride.cab.CFrame = pivot * ride.offset
+	ride.cab.AssemblyLinearVelocity = v
 end
 
 -- car state s at server time t: placed along its glide while it rides, set at its ride's end and stilled as it stops
@@ -70,14 +79,13 @@ local function stepCar(w: World, cars: Cars, s: Instance, t: number)
 		end
 		cars.rides[s] = gliding
 		gliding.to = to
-		gliding.model:PivotTo((from :: CFrame):Lerp(to, Glide.at(t - t0, d, soft)))
-		move(gliding, ((to :: CFrame).Position - (from :: CFrame).Position) * Glide.speed(t - t0, d, soft))
+		local v = ((to :: CFrame).Position - (from :: CFrame).Position) * Glide.speed(t - t0, d, soft)
+		place(gliding, (from :: CFrame):Lerp(to, Glide.at(t - t0, d, soft)), v)
 	elseif ride ~= nil then
 		cars.rides[s] = nil
-		if ride.model.Parent ~= nil then
-			ride.model:PivotTo(ride.to)
+		if ride.cab.Parent ~= nil then
+			place(ride, ride.to, Vector3.zero)
 		end
-		move(ride, Vector3.zero)
 	end
 end
 
