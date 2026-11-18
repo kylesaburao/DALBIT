@@ -161,3 +161,9 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
 29. **The builder's readings, unopposed:** a classic wrap matches its ingredient set; the latest dip sets the sauce;
     hints are saved as settings flags; the gamepad hint is PRESS R2 TO EAT; reactions resolve Burnt, then Hot, then
     Perfect.
+
+## Round 3 (2026-11-17, dir5)
+
+30. **Hints removed:** the user, on seeing the CLICK TO EAT pill in Play: "Remove the \"Click to eat\" UI element. I never
+    asked for that", then "Remove all hints (Recommended)". Item 14 is withdrawn: no CLICK TO EAT / TAP TO EAT / PRESS R2
+    TO EAT, BUILD A WRAP or BLOW TO COOL hint, and no SHOW HINTS AGAIN setting; the saved hint flags go with them.
