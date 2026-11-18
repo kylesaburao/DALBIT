@@ -17931,6 +17931,10 @@ Kit.Food.Tools = table.freeze({
 		Morsel = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
 		Rice = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
 		Spoonful = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0.05 }),
+		-- the seated tools (brief 74 item 35), keyed by their GearAttribute values (ToolNames.GEAR): all utensil, so
+		-- their grip box is empty and gap alone sets the seat: 0 puts the foot (the handle end) at the fist
+		Chopsticks = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0 }),
+		Scissors = table.freeze({ yaw = 0, pitch = 0, hold = 0.5, gap = 0 }),
 	}),
 	-- Vector3 and CFrame attributes on each part of a held copy (a Tool's or one in the hand) as first trimmed: its full
 	-- size and its place on the copy's PrimaryPart, so every bite scales from the full copy (EatHeldModel.trimHeld)
@@ -18018,6 +18022,17 @@ Kit.Food.Tools = table.freeze({
 		-- trigger takes a bite or sip, B puts the tool away; the mouse wheel is no key here, so it keeps zooming (57)
 		Gamepad = table.freeze({ Prev = "DPadLeft", Next = "DPadRight", Use = "ButtonR2", PutAway = "ButtonB" }),
 	}),
+})
+
+-- The seated tools (brief 74 items 35 and 38; docs/detail-notes/74/two-tools-contract.md): CHOPSTICKS and SCISSORS on
+-- the hotbar while seated at a table (SCISSORS only at a table with a grill). Runtime only: no Build or context
+-- constructor reads these. Words: each Tool's ToolTip and hotbar pill, by its GearAttribute value (ToolNames.GEAR). Mesh:
+-- the recipe key the table items' mesh switch dresses each held model by (HeldTools); until a mesh is there the part
+-- stand-in shows. The held chopsticks are Kit.Food.Eat.Chopsticks' length; the scissors keep the table pair's size
+-- (Kit.Food.Setting.Pieces.Scissors); their grips are Kit.Food.Tools.Grip's rows
+Kit.Food.SeatTools = table.freeze({
+	Words = table.freeze({ Chopsticks = "CHOPSTICKS", Scissors = "SCISSORS" }),
+	Mesh = table.freeze({ Chopsticks = "HeldChopsticks", Scissors = "HeldScissors" }),
 })
 
 -- Eating with depth (brief 74; docs/detail-notes/74/eating-depth-design.md). Runtime only: no Build or context constructor
