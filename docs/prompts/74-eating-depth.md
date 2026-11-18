@@ -205,7 +205,7 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
       a strip on the grill loads it into the chopsticks and the hotbar switches back to them.
     - (c) the user: "Owners only": the five converted chopsticks (item 36) are kept by their owners and no longer sold
       (a Catalogue field marks an item owner-only).
-    - Director, keeping today's build: (b) rice loads the whole bowl, as it is held today; (d) the table's laid
+    - Director, keeping today's build: (b) rice loads a spoonful-sized morsel on the chopsticks (corrected 2026-11-18: before item 35 rice lifted one spoonful on the spoon, never the whole bowl, so the spoonful amount is today's build); (d) the table's laid
       chopsticks hide while the hand holds the pair (one pair); (e) the staff grill tongs keep their jade look by
       finish, not by the retired item id; (g) seats with no grill get CHOPSTICKS only; (f) the district shop's TONGS
       vitrine is not regenerated now (district_plan.py is frozen Python): it keeps its built look until the district
