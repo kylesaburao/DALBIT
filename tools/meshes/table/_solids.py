@@ -37,11 +37,16 @@ CHILI_WALL = 0.32  # a chili ring's wall over its radius
 CHILI_R = 0.8  # a chili ring's radius over the scallion's
 SEEDS = 3  # seeds inside a chili ring
 SEED_SIZE = 0.22  # a seed's length over the ring's radius
-LEAF_GRID = (10, 6)  # a kimchi leaf's sheet: cells along and across
+LEAF_GRID = (8, 4)  # a kimchi leaf's sheet: cells along and across (kept low: a full pot holds a dozen)
+PORK_GRID = (8, 6)  # a belly slice's sheet: enough rows across for its fat and lean bands
 LEAF_T = 0.006  # studs, a cabbage leaf's thickness
 LEAF_STEM = 0.4  # the share of a kimchi piece that is the white rib end
 LEAF_CURL = 0.9  # radians a kimchi leaf curls along its length
-LEAF_WRINKLE = 0.004  # studs, a kimchi leaf's wrinkles
+LEAF_WRINKLE = 0.007  # studs, a kimchi leaf's ruffles
+LEAF_TAPER = 0.35  # the leafy end narrows by this share of the piece's width (the rib end is the broad one)
+VEIN = (70.0, 0.04, -0.22)  # a leaf's veins along its length: cells per stud, line width, value in them
+FLAKES = (220.0, 0.06, -0.35, 0.2)  # chili-paste flakes on a leaf: cells per stud, density, value, saturation
+LEAF_GLOW = (0.5, 0.18, -0.15)  # the leaf thins toward its edge and lets light through: mottle cells, value, saturation
 PORK_BANDS = (0.3, 0.25, 0.45)  # a belly slice's layers across its width: fat, lean, fat-streaked lean
 PORK_CURL = 0.35  # radians a cooked belly slice cups
 PORK_STREAK = 0.06  # the fat streak through the lean, a share of the slice's width
@@ -76,14 +81,17 @@ LOOK = {
     "chili_green": (SCALLION, GREENS, 0.5, 0.7, 1.3, 0.25),
     "chili_red": (KIMCHI, None, 0.0, 0.85, 1.35, 0.25),
     "seed": (CERAMIC, BRASS, 0.45, 0.95, 1.2, 0.5),
-    "kimchi_leaf": (KIMCHI, BRASS, 0.15, 0.95, 1.3, 0.3),
-    "kimchi_rib": (BRASS, CERAMIC, 0.45, 1.0, 1.3, 0.3),
-    "pork_fat": (PORK, CERAMIC, 0.5, 0.92, 0.55, 0.35),
-    "pork_lean": (PORK, BARK, 0.5, 0.85, 0.6, 0.55),
+    "kimchi_leaf": (KIMCHI, BRASS, 0.2, 1.05, 1.25, 0.2),
+    "kimchi_rib": (CERAMIC, KIMCHI, 0.18, 1.0, 1.0, 0.2),
+    "pork_fat": (PORK, CERAMIC, 0.75, 1.0, 0.5, 0.3),
+    "pork_lean": (PORK, BARK, 0.65, 0.68, 0.7, 0.55),
 }
 EGG = "egg_skin"  # the steamed egg's spoonfuls, in the stew look's colour
 EGG_ROUGH = 0.5
-STAIN = {"tofu", "potato", "zucchini_flesh", "onion", "pork_fat", "pork_lean", "scallion_core", "kimchi_rib"}  # take the broth's tint
+# the solids that take the broth's tint, and how much of the stew's stain each takes (fat soaks up the chili oil, the
+# lean and the rib less)
+STAIN = {"tofu": 1.0, "potato": 1.0, "zucchini_flesh": 1.0, "onion": 1.0, "pork_fat": 0.7, "pork_lean": 0.4,
+         "scallion_core": 1.0, "kimchi_rib": 0.5}
 GRAIN_FREQ = 140.0  # fine surface grain (tofu curd, potato starch), cells per stud
 GRAIN_DEPTH = 0.0006
 MOTTLE_FREQ = 45.0
@@ -95,19 +103,27 @@ PORE_DEPTH = 0.0012
 KINDS = ("tofu", "tofu_slab", "potato", "zucchini", "onion", "scallion", "chili_green", "chili_red", "kimchi", "pork")
 
 
-def _material(ctx, key, broth_rgb, stain):
+def _material(ctx, key, broth_rgb, stain, rough=None):
     if key == EGG:  # a spoonful of the stew's own egg: its colour is the stew look's
-        c, rough = broth_rgb, EGG_ROUGH
+        c, rough = broth_rgb, EGG_ROUGH if rough is None else rough
     else:
-        base, toward, share, value, sat, rough = LOOK[key]
+        base, toward, share, value, sat, own_rough = LOOK[key]
+        rough = own_rough if rough is None else rough
         c = sh.rgb(ctx, base)
         if toward is not None:
             c = sh.blend(c, sh.rgb(ctx, toward), share)
         c = sh.saturate(sh.tone(c, value), sat)
         if key in STAIN and broth_rgb is not None:
-            c = sh.blend(c, broth_rgb, stain)
+            c = sh.blend(c, broth_rgb, stain * STAIN[key])
     mat = sh.new("Solid_" + key, c, rough)
     cup.mottle(mat, sh.UNIT, MOTTLE_FREQ, MOTTLE_VALUE, detail=3.0)
+    if key == "kimchi_leaf":
+        # a salted cabbage leaf in chili paste: a net of darker veins, flakes of the paste, and thin parts glow
+        # paler where light comes through
+        cup.mottle(mat, sh.UNIT, MOTTLE_FREQ * LEAF_GLOW[0], LEAF_GLOW[1], sat=LEAF_GLOW[2])
+        vein = cup.crackle(mat, sh.UNIT, VEIN[0], VEIN[1])
+        cup.shift(mat, vein, value=VEIN[2])
+        cup.speckle(mat, sh.UNIT, FLAKES[0], FLAKES[1], FLAKES[2], sat=FLAKES[3])
     if key == EGG:
         pore = cup.remap(mat, sh.cells(mat, PORE_FREQ), 0.0, PORE_SIZE, 1.0, 0.0, smooth=True)
         cup.shift(mat, pore, value=-0.12)
@@ -123,9 +139,10 @@ def looks(ctx, broth_rgb, stain, keys=None):
     return {k: _material(ctx, k, broth_rgb, stain) for k in (keys or list(LOOK) + [EGG])}
 
 
-def material(ctx, key, broth_rgb, stain):
-    """One solid's material (a LOOK key, or EGG with broth_rgb its colour), as looks() builds it."""
-    return _material(ctx, key, broth_rgb, stain)
+def material(ctx, key, broth_rgb, stain, rough=None):
+    """One solid's material (a LOOK key, or EGG with broth_rgb its colour), as looks() builds it; rough overrides the
+    look's roughness."""
+    return _material(ctx, key, broth_rgb, stain, rough)
 
 
 def _obj(name, bm, mats):
@@ -204,17 +221,17 @@ def _seeds(name, r, mat, rnd):
     return objs
 
 
-def _sheet(name, length, width, t, mats, rnd, curl, region, wrinkle=LEAF_WRINKLE):
+def _sheet(name, length, width, t, mats, rnd, curl, region, wrinkle=LEAF_WRINKLE, grid=LEAF_GRID, taper=None):
     """A thin curled sheet (a kimchi leaf, a belly slice) along x, with face materials by `region(u, v)` (0..1 across
-    the sheet's length and width) and thickness t."""
-    nu, nv = LEAF_GRID
+    the sheet's length and width) and thickness t; taper(u) scales its width along it (default none)."""
+    nu, nv = grid
     bm = bmesh.new()
     off = rnd.random() * 100
     grid = [[None] * (nv + 1) for _ in range(nu + 1)]
     for i in range(nu + 1):
         for j in range(nv + 1):
             u, v = i / nu, j / nv
-            x, y = (u - 0.5) * length, (v - 0.5) * width
+            x, y = (u - 0.5) * length, (v - 0.5) * width * (taper(u) if taper else 1.0)
             ang = curl * (u - 0.5)
             rad = length / max(abs(curl), 1e-3)
             z = (rad * (1 - math.cos(ang))) if abs(curl) > 1e-3 else 0.0
@@ -266,12 +283,14 @@ def make(kind, lk, pot, rnd, name, scale=1.0):
         stem = rnd.random() < 0.5
         return [_sheet(name, s * 1.3, s * pot["KimchiW"], LEAF_T * scale, [lk["kimchi_leaf"], lk["kimchi_rib"]], rnd,
                        LEAF_CURL * rnd.uniform(0.5, 1.2),
-                       lambda u, v: 1 if (u < LEAF_STEM if stem else u > 1 - LEAF_STEM) else 0)]
+                       lambda u, v: 1 if (u < LEAF_STEM if stem else u > 1 - LEAF_STEM) else 0,
+                       taper=lambda u: 1 - LEAF_TAPER * ((1 - u) if not stem else u))]
     if kind == "pork":
         bands = [sum(PORK_BANDS[:i + 1]) for i in range(len(PORK_BANDS))]
         return [_sheet(name, pot["MeatL"] * scale, pot["MeatW"] * scale, pot["MeatT"] * scale * 0.6,
                        [lk["pork_fat"], lk["pork_lean"]], rnd, PORK_CURL * rnd.uniform(0.3, 1.0),
-                       lambda u, v: 0 if v < bands[0] or bands[1] < v < bands[1] + PORK_STREAK else 1, wrinkle=0.0)]
+                       lambda u, v: 0 if v < bands[0] or bands[1] < v < bands[1] + PORK_STREAK else 1, wrinkle=0.0,
+                       grid=PORK_GRID)]
     raise KeyError(kind)
 
 

@@ -13,7 +13,7 @@ LOOK = {
     "bite": ["pork", "kimchi"],
     "bite_inside": "pork_lean",
     "leftovers": ["kimchi", "scallion"],
-    "stain": 0.4,
+    "stain": 0.3,
 }
 
 
