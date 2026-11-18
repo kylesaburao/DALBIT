@@ -85,10 +85,9 @@ Then open a topic doc only when your task needs it:
   `docs/ops/rules.md` "No working around the gate"; the hook denies the routes.
 - The gate's type checker is `luau-lsp` with pinned Roblox definitions, never plain `luau-analyze`
   (`docs/ops/gates.md` "Code quality").
-- `studio/build` merges to main only at its owner's MOONLIGHT turn, except Kit values no Build or context
-  constructor reads, which merge with their scripts, type-only edits that change no value or built output, and
-  splits or moves `mock_snapshot --ref` proves rebuild identically
-  (`docs/ops/rules.md` "When studio/build merges").
+- `studio/build` lands on main like any other code; there are no landing turns (the user, 2026-11-17, "landing
+  simplified" in `docs/DECISIONS.md`). A MOONLIGHT rebuild takes main as it is, and its expected diff names what
+  changed.
 - Asset names (the user, `docs/ops/rules.md` "Asset names"): anything the user uploads (animations, sounds,
   images, meshes) gets a plain name that no safety classifier could flag. Roblox rejected "TipsySway". Name the
   motion or the object, never intoxication, alcohol, drugs, violence, bodies or slang.
