@@ -320,8 +320,8 @@ mod tests {
     #[test]
     fn the_side_is_level_square_to_the_beam_and_one_handed() {
         for a in [RowAngles::default(), GUST, YAWED] {
-            for long in 0..3 {
-                let along = world(a, PLUS_FACE[long]);
+            for (long, plus) in PLUS_FACE.iter().enumerate() {
+                let along = world(a, plus);
                 if along.z.abs() > NEAR {
                     continue;
                 }
@@ -401,7 +401,7 @@ mod tests {
             kit_kind(LightKind::Soffit, Switch::Off, court).unwrap(),
             LightKind::Soffit
         );
-        for kind in LightKind::ALL {
+        for kind in LightKind::ALL.iter().copied() {
             if kind != LightKind::Soffit {
                 assert_eq!(kit_kind(kind, Switch::On, court).unwrap(), kind);
             }
