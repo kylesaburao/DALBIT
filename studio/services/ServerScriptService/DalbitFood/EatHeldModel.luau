@@ -37,6 +37,10 @@
 --       Kit.Npc.Anim, else the arm hanging. Each grip replaces the last weld and reads only what the build kept, so
 --       every equip seats it alike; false, warned, with no hand, PrimaryPart or grip attributes);
 --       letGo(char, entry) (the copy off the hand and the entry no longer held, the copy kept for the Tool);
+--       gripSeat(char, model, gear, left?) -> boolean (a seat Tool's model, the seated CHOPSTICKS or SCISSORS of brief 74
+--       item 35, welded at the hand as gripModel welds a copy, by its gear's Kit.Food.Tools.Grip row, with no entry held:
+--       its grip box and the gear kept on it the first time; false, warned, with no part or hand) and
+--       letGoSeat(char, model) (that model off the hand, kept for its Tool);
 --       toolLook(model, kind) -> Model? (a model built elsewhere, a given drink's, made ready as toolModel's copy);
 --       toolScale(model, scale) -> boolean (a Tool's copy at that scale of its table size, HeldSize.set: 1 for a dropped
 --       item; false, warned, when it can't be). Whichever model the character holds, a Tool's or one under the
@@ -563,13 +567,10 @@ function EatHeldModel.install(world: any, m: any)
 	-- a Tool's copy welded at the character's hand (the left when left), where it stays in its Tool; the entry held as
 	-- hold's copy is. False (warned once per reason) when the character has no hand, the copy no PrimaryPart or no grip
 	-- attributes
-	function world.gripModel(char: Diner, entry: Entry, model: Inst, left: boolean?): boolean
-		local primary = model.PrimaryPart
-		if primary == nil then
-			warnOnce("gripPrimary", "a tool's copy has no PrimaryPart: it stays in the Backpack")
-			return false
-		end
-		local grip, seat, why = seatOf(char, model, left == true)
+	-- the copy welded at the hand by seatOf, the last weld replaced; false (warned once per reason) without a hand or
+	-- the grip attributes
+	local function seatAt(char: Diner, model: Inst, primary: Inst, left: boolean): boolean
+		local grip, seat, why = seatOf(char, model, left)
 		if grip == nil or seat == nil then
 			local message = if why == NO_GRIP.Hand
 				then "a character has no hand for a tool's copy"
@@ -583,12 +584,53 @@ function EatHeldModel.install(world: any, m: any)
 		end
 		model:PivotTo(grip.CFrame * seat)
 		weld(grip, primary, PART.HeldGrip)
+		return true
+	end
+
+	function world.gripModel(char: Diner, entry: Entry, model: Inst, left: boolean?): boolean
+		local primary = model.PrimaryPart
+		if primary == nil then
+			warnOnce("gripPrimary", "a tool's copy has no PrimaryPart: it stays in the Backpack")
+			return false
+		end
+		if not seatAt(char, model, primary, left == true) then
+			return false
+		end
 		copies[entry], holders[entry], heldModel[char] = model, char, model
 		TableItems.set(entry, { [A.Held] = true })
 		if m.Hand ~= nil then
 			char:SetAttribute(m.Hand.ATTR.Fill, entry:GetAttribute(A.Fill))
 		end
 		return true
+	end
+
+	-- a seat Tool's model (the seated CHOPSTICKS or SCISSORS, brief 74 item 35) welded at the hand by its gear's
+	-- Kit.Food.Tools.Grip row, with no entry held: made ready once (led by its largest part, its pivot kept, its parts
+	-- welded, its grip box and the gear kept on it as a Tool's copy's), then seated as gripModel seats a copy
+	function world.gripSeat(char: Diner, model: Inst, gear: string, left: boolean?): boolean
+		if model:GetAttribute(gripKindAttr) == nil then
+			local copy, primary = lead(model)
+			if copy == nil or primary == nil then
+				warnOnce("seatPrimary", "a " .. gear .. " seat tool has no part: it stays in the Backpack")
+				return false
+			end
+			weldParts(copy, primary)
+			local centre, size = HeldSize.box(copy, sizeNames)
+			copy:SetAttribute(gripAttr, CFrame.new(centre))
+			copy:SetAttribute(gripSizeAttr, size)
+			copy:SetAttribute(gripKindAttr, gear)
+		end
+		local primary = model.PrimaryPart
+		return primary ~= nil and seatAt(char, model, primary, left == true)
+	end
+
+	-- a seat Tool's model off the hand, kept for its Tool
+	function world.letGoSeat(_char: Diner, model: Inst)
+		local primary = model.PrimaryPart
+		local w = if primary ~= nil then primary:FindFirstChild(PART.HeldGrip) else nil
+		if w ~= nil then
+			w:Destroy()
+		end
 	end
 
 	-- the Tool's copy off the hand (kept for its Tool), and the entry no longer held
