@@ -16300,11 +16300,40 @@ Kit.Food.Tools = table.freeze({
 do
 	local E, FS = Kit.Food.Eat, Kit.Food.Sounds
 	-- HOT (items 1 and 4): a taken piece is hot for Seconds after it leaves the grill (a faint steam shows it); a press
-	-- held HoldSeconds with a hot piece out blows on it (a shorter press is a bite). No penalty either way
-	E.Hot = { Seconds = 5, HoldSeconds = 0.6 }
+	-- held HoldSeconds with a hot piece out blows on it (a shorter press is a bite). No penalty either way.
+	-- Steam is the faint look of a hot piece (SteamFx): Rate particles a second, each living LifeMin to LifeMax seconds,
+	-- rising Rise studs/s and widening SizeFrom to SizeTo studs while fading from TransparencyFrom to TransparencyTo,
+	-- spread Spread degrees, starting Lift studs over the piece, in Colour
+	E.Hot = {
+		Seconds = 5,
+		HoldSeconds = 0.6,
+		Steam = {
+			Rate = 6,
+			LifeMin = 0.9,
+			LifeMax = 1.5,
+			Rise = 1.4,
+			SizeFrom = 0.3,
+			SizeTo = 0.9,
+			TransparencyFrom = 0.7,
+			TransparencyTo = 1,
+			Spread = 20,
+			Lift = 0.25,
+			Colour = Kit.Display.Led,
+		},
+	}
 	-- the PERFECT word (item 2) over the eater, seen on every client within Distance studs of it for Seconds; Volume the
-	-- share of the pick's own volume its sound plays at
-	E.Word = { Seconds = 1.5, Distance = 40, Text = "PERFECT", Volume = 0.5 }
+	-- share of the pick's own volume its sound plays at. Its billboard stands Lift studs over the eater's head, Width by
+	-- Height px (Kit.Display.Unit steps), and fades in and out over Fade seconds of the Seconds it shows
+	E.Word = {
+		Seconds = 1.5,
+		Distance = 40,
+		Text = "PERFECT",
+		Volume = 0.5,
+		Lift = 2.5,
+		Width = 24 * Kit.Display.Unit,
+		Height = 6 * Kit.Display.Unit,
+		Fade = 0.2,
+	}
 	-- reactions (item 4; ToolReact): ByKind the reaction a Hand.ITEM kind gives; Order the grades that override it, the
 	-- first that applies winning (Burnt, then Hot, then Perfect: a perfect piece eaten hot still shows the word); Clips
 	-- each reaction's Kit.Npc.Anim key and its LEFT-HANDED one (the same key where the clip is not an arm's); Sounds
@@ -16353,8 +16382,10 @@ do
 	-- seated or idle, GapMin to GapMax seconds apart, its chance fading to 0 over FadeSeconds. Look only: nothing is
 	-- ever limited
 	E.Full = { Bites = 20, FadeSeconds = 300, GapMin = 40, GapMax = 90 }
-	-- the hotbar ring's flash on a PERFECT bite or a NEW WRAP, in seconds (any other bite pulses softly)
+	-- the hotbar ring's moment on a bite (HotbarMoment): a PERFECT bite or a NEW WRAP flashes for Flash.Seconds, any other
+	-- bite pulses softly for Pulse.Seconds, dipping a remaining segment Pulse.Depth of the way to the resting strength
 	E.Flash = { Seconds = 0.6 }
+	E.Pulse = { Seconds = 0.3, Depth = 0.5 }
 	-- drinking etiquette (item 9; BondRules): a refill within RefillSeconds of a glass emptying is polite, later is a breach
 	E.Etiquette = { RefillSeconds = 10 }
 	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card floats CardLift studs over the grill

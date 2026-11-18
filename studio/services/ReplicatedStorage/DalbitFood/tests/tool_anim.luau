@@ -95,6 +95,14 @@ test("the toast cue: a player raises with ToastRaise for the house toast, a visi
 	eq(ToolAnim.animKey(U.Toast, true, ANIMS), "ToastRaiseL", "LEFT-HANDED")
 end)
 
+test("a clip played by key takes its LEFT-HANDED key, else the key as given", function()
+	local clips = { Blow = { Key = "BlowCool", Left = "BlowCoolL" }, Nod = { Key = "Nod", Left = "Nod" } }
+	eq(ToolAnim.clipKey("BlowCool", false, clips), "BlowCool", "right-handed")
+	eq(ToolAnim.clipKey("BlowCool", true, clips), "BlowCoolL", "LEFT-HANDED")
+	eq(ToolAnim.clipKey("Nod", true, clips), "Nod", "a clip that is not an arm's")
+	eq(ToolAnim.clipKey("Unlisted", true, clips), "Unlisted", "a key the clips don't name")
+end)
+
 test("the uses' names are frozen", function()
 	eq(table.isfrozen(ToolAnim.USE), true)
 end)

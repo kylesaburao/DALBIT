@@ -173,6 +173,38 @@ test("other gear: the plain ring (44)", function()
 	eq(r.segments[1].transparency, LIT)
 end)
 
+-- ---------------------------------------------------------------- a bite's moment (brief 74 item 15)
+local M = HotbarRing.MOMENT
+
+test("a flash lifts every segment, the eaten ones too, level of the way to lit; level 0 is the plain ring", function()
+	local plain = strengths(HotbarRing.ring(V, food(4, 2), true))
+	eq(strengths(HotbarRing.ring(V, food(4, 2), true, { kind = M.Flash, level = 0 })), plain, "level 0")
+	eq(
+		strengths(HotbarRing.ring(V, food(4, 2), true, { kind = M.Flash, level = 1 })),
+		row(LIT, LIT, LIT, LIT),
+		"level 1"
+	)
+	local half = HotbarRing.ring(V, food(4, 2), true, { kind = M.Flash, level = 0.5 })
+	near(half.segments[1].transparency, (EATEN + LIT) / 2, "an eaten segment half way")
+	near(half.segments[4].transparency, LIT, "a lit one stays lit")
+end)
+
+test("a pulse dips the remaining segments toward rest and leaves the eaten ones", function()
+	local r = HotbarRing.ring(V, food(4, 2), true, { kind = M.Pulse, level = 1 })
+	eq(strengths(r), row(EATEN, EATEN, REST, REST), "level 1 reaches rest")
+	local soft = HotbarRing.ring(V, food(4, 2), true, { kind = M.Pulse, level = 0.5 })
+	near(soft.segments[3].transparency, (LIT + REST) / 2, "half way")
+	near(soft.segments[1].transparency, EATEN, "eaten untouched")
+end)
+
+test("gear ignores a moment; a level out of range is clamped", function()
+	local gear = { bites = 0, left = 0, vessel = false, gear = true, dance = false, work = false }
+	eq(HotbarRing.ring(V, gear, true, { kind = M.Flash, level = 1 }).segments[1].transparency, LIT)
+	eq(HotbarRing.ring(V, gear, false, { kind = M.Pulse, level = 1 }).segments[1].transparency, REST)
+	near(HotbarRing.ring(V, food(2, 1), true, { kind = M.Pulse, level = 7 }).segments[2].transparency, REST, "high")
+	near(HotbarRing.ring(V, food(2, 1), true, { kind = M.Pulse, level = -3 }).segments[2].transparency, LIT, "low")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
