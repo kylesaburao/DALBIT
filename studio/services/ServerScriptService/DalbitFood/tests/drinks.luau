@@ -10,7 +10,10 @@
 local Eat = require("../Eat")
 local PourRules = require("../PourRules")
 local Interact = require("../../../ReplicatedStorage/DalbitFood/Interact")
+local EatNames = require("../EatNames")
 local FoodWire = require("../FoodWire")
+local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
+local HandRules = require("../../../ReplicatedStorage/DalbitFood/HandRules")
 local Service = require("../../../../npc/Service")
 local TableJobs = require("../../../../npc/TableJobs")
 
@@ -699,6 +702,63 @@ test("only the water bottle splashes; a missing stew hook warns and refuses", fu
 	w.advance(1)
 	eq(w.api.stewWater(me), true)
 	eq(took, 1)
+end)
+
+-- what HandServer does with a row: its call on the character, then the decoded arguments
+local function dispatch(w: any, act: string, who: any, ...: any): (boolean, string?)
+	local row = Eat.HAND[act]
+	return (w.api :: any)[row.call](who, ...)
+end
+
+test("Douse and StewWater are Eat.HAND rows taking the table key, judged as table acts", function()
+	for _, act in { Hand.ACT.Douse, Hand.ACT.StewWater } do
+		local row = Eat.HAND[act]
+		eq(#row.args, 1, act .. ": one argument")
+		eq(row.args[1], EatNames.ARG.Key, act .. ": the table key")
+		eq(HandRules.TABLE_ACTS[act], true, act .. " needs the table's access")
+	end
+end)
+
+test("the Douse row puts out a flare at the diner's table and is paced by its gap", function()
+	local w = newWorld()
+	local me = w.diner("me", "T1", 0)
+	w.api.pick(me, w.item("WaterBottle", "Bottle", "T1", 0, { Fill = 1 }))
+	w.advance(1)
+	eq(
+		select(2, dispatch(w, Hand.ACT.Douse, me, "T1")),
+		PourRules.WHY.noFlare,
+		"no flare: the water stays in the bottle"
+	)
+	w.flare = true
+	w.advance(1)
+	eq(dispatch(w, Hand.ACT.Douse, me, "T1"), true)
+	eq(w.doused[#w.doused], "T1")
+	eq(select(2, dispatch(w, Hand.ACT.Douse, me, "T1")), "rate", "again at once: paced by Gaps.douse")
+	w.advance(1)
+	eq(select(2, dispatch(w, Hand.ACT.Douse, me, "T9")), PourRules.WHY.otherTable, "another table's grill")
+end)
+
+test("the StewWater row thins the table's own stew only, through the wired hook, and is paced by its gap", function()
+	local w = newWorld()
+	local me = w.diner("me", "T1", 0)
+	local steel = w.item("WaterBottle", "Bottle", "T1", 0, { Fill = 1 })
+	w.api.pick(me, steel)
+	local thinned = {}
+	w.api.setHooks({
+		stewWater = function(key)
+			table.insert(thinned, key)
+			return true
+		end,
+	})
+	w.advance(1)
+	local before = steel.attrs.Fill
+	eq(dispatch(w, Hand.ACT.StewWater, me, "T1"), true)
+	eq(thinned[1], "T1")
+	eq(steel.attrs.Fill < before, true, "the splash took water from the bottle")
+	eq(select(2, dispatch(w, Hand.ACT.StewWater, me, "T1")), "rate", "paced by Gaps.stewWater")
+	w.advance(1)
+	eq(select(2, dispatch(w, Hand.ACT.StewWater, me, "T2")), PourRules.WHY.otherTable)
+	eq(#thinned, 1, "the other table's pot was not touched")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
