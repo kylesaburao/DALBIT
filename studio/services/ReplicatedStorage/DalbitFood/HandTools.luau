@@ -45,6 +45,8 @@
 --       ghost's model; with none, heldKind and heldModel back unchanged
 --   tools.press(sense?, diner?, input) -> handled, HandIntent.Intent?   sense nil: a press with no cursor (a key)
 --   tools.pausedUntil() -> number?                    the server time the use's gesture ends
+--   tools.company(character) -> ToolReact.Company    whether anyone else sits at the table the hand is on (HandCompany):
+--       the Occupant of each Seat that table's spots name (Spots.ATTR.Seat), as ToolReact.of reads it
 --   tools.release(input)                              an InputEnded: ends the hold that input began, if any
 --   tools.dinerOf(part) -> Model?                     the character a part under the cursor belongs to (its own parts,
 --       or a Tool's or held model's in its hand), nil for none
@@ -59,7 +61,10 @@ local UserInputService = game:GetService("UserInputService")
 
 local Hand = require("./Hand")
 local Spots = require("./Spots")
+local BiteRules = require("./BiteRules")
+local EatDepthNames = require("./EatDepthNames")
 local HandAim = require("./HandAim")
+local HandCompany = require("./HandCompany")
 local HandHold = require("./HandHold")
 local HandIntent = require("./HandIntent")
 local HandOutline = require("./HandOutline")
@@ -73,6 +78,7 @@ local ToolAnimPlayer = require("./ToolAnimPlayer")
 local ToolHit = require("./ToolHit")
 local ToolIntent = require("./ToolIntent")
 local ToolNames = require("./ToolNames")
+local ToolReact = require("./ToolReact")
 local ToolRules = require("./ToolRules")
 local WorkStandDown = require("./WorkStandDown")
 
@@ -109,12 +115,20 @@ export type Tools = {
 	press: (sense: Sense?, diner: Model?, input: ToolIntent.Input) -> (boolean, HandIntent.Intent?),
 	pausedUntil: () -> number?,
 	release: (input: InputObject) -> (),
+	company: (character: Model) -> ToolReact.Company,
 	dinerOf: (part: Instance?) -> Model?,
 	pourGlow: (character: Model, part: Instance?) -> Instance?,
 }
 
 -- Roblox's own class names
-local ROBLOX = table.freeze({ Tool = "Tool", BasePart = "BasePart", Model = "Model", Humanoid = "Humanoid" })
+local ROBLOX = table.freeze({
+	Tool = "Tool",
+	BasePart = "BasePart",
+	Model = "Model",
+	Humanoid = "Humanoid",
+	ObjectValue = "ObjectValue",
+	Seat = "Seat",
+})
 -- the table top's outline among the hand's spot outlines: its id is Hand.ref(key, TOP), apart from every spot's
 local TOP = "Top"
 
@@ -181,8 +195,12 @@ function HandTools.new(deps: Deps): Tools
 		}
 		local rec = ToolHit.tool(attrs, Kit.Food.Pour.SomaekFrom)
 		if rec ~= nil then
-			local hotUntil = t:GetAttribute(A.HotUntil)
-			rec.hot = type(hotUntil) == "number" and hotUntil > workspace:GetServerTimeNow()
+			local hotUntil, cooledAt = t:GetAttribute(A.HotUntil), t:GetAttribute(EatDepthNames.ATTR.CooledAt)
+			rec.hot = BiteRules.hotAt(
+				if type(hotUntil) == "number" then hotUntil else nil,
+				if type(cooledAt) == "number" then cooledAt else nil,
+				workspace:GetServerTimeNow()
+			)
 		end
 		return rec, t
 	end
@@ -200,6 +218,24 @@ function HandTools.new(deps: Deps): Tools
 		local root = workspace:FindFirstChild(E.WorkspaceFolder)
 		local spots = if root ~= nil then root:FindFirstChild(H.SpotsFolder) else nil
 		return if spots ~= nil then spots:FindFirstChild(key) else nil
+	end
+
+	function tools.company(character: Model): ToolReact.Company
+		local key = character:GetAttribute(Hand.ATTR.HandKey)
+		local folder = if type(key) == "string" then folderOf(key) else nil
+		local names: { string } = {}
+		local all: { Instance } = if folder ~= nil then folder:GetDescendants() else {}
+		for _, d in all do
+			local seat = if d:IsA(ROBLOX.ObjectValue) and d.Name == Spots.ATTR.Seat
+				then (d :: ObjectValue).Value
+				else nil
+			local occupant = if seat ~= nil and seat:IsA(ROBLOX.Seat) then (seat :: Seat).Occupant else nil
+			local sitter = if occupant ~= nil then occupant.Parent else nil
+			if sitter ~= nil then
+				table.insert(names, sitter.Name)
+			end
+		end
+		return { others = HandCompany.others(names, character.Name) }
 	end
 
 	-- on foot: the listed table whose top's extent holds the ray's point
@@ -495,7 +531,7 @@ function HandTools.new(deps: Deps): Tools
 			end
 			pending[n] = nil
 			if ok == true then
-				if sent.act == ACT.PutBack then
+				if sent.act == ACT.PutBack or sent.act == ACT.Dip then
 					deps.play(ToolAnim.placeSound(sent.kind, T.Sounds))
 				end
 				return
