@@ -85,7 +85,7 @@ fn git(dir: &Path, args: &[&str]) {
     assert!(status.success(), "git {args:?}");
 }
 
-/// A fresh fixture repo named `name`, committed.
+/// A fresh fixture repo named `name`, committed, with origin/main at its commit.
 pub fn fixture(name: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("gate-tests").join(name);
     if dir.exists() {
@@ -109,6 +109,11 @@ pub fn fixture(name: &str) -> PathBuf {
     git(&dir, &["init", "-q"]);
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-qm", "fixture"]);
+    // The commit is origin/main's too, so a run's default base (the merge-base with it) is the fixture's commit.
+    git(
+        &dir,
+        &["update-ref", &format!("refs/remotes/{}", gate::run::UPSTREAM), "HEAD"],
+    );
     dir
 }
 

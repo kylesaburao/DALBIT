@@ -1,0 +1,6 @@
+# The code-quality raises the user accepted (docs/ops/rules.md "No working around the gate"). Only the user edits this
+# file; the hook denies every agent's write. One raise per line, five fields separated by tabs:
+#   <path>	<key>	<from>	<to>	<the user's words, with the date>
+# <key> is strict, literals, analyze, selene_errors, selene_warnings, stylua_hunks or any_casts; <from> and <to> are
+# JSON values (3, true, false, "too-complex"). A line applies while the base's value is <from> and allows up to <to>;
+# a new file's <from> is true for strict and 0 for a count. tools/rs/gate/src/exceptions.rs reads it.

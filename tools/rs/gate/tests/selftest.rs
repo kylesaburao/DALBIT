@@ -1,6 +1,6 @@
 //! The self-test's cases pass, and `--self-test` prints exactly `selftest.expected`: the Python gate's `--self-test`
-//! output, byte for byte, with luau-lsp installed (its live batch case prints a different line without it, so the
-//! comparison needs it).
+//! output with the ratchet's cases against a base commit in place of its baseline-entry cases, with luau-lsp installed
+//! (its live batch case prints a different line without it, so the comparison needs it).
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -11,7 +11,7 @@ use std::process::Command;
 use gate::out::{Out, text};
 use gate::proc::System;
 
-/// The Python gate's `--self-test` stdout.
+/// The `--self-test` stdout.
 const EXPECTED: &str = include_str!("selftest.expected");
 /// The checker the live batch case runs.
 const ANALYZE_TOOL: &str = "luau-lsp";

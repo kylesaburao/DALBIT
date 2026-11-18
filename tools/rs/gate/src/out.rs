@@ -34,12 +34,6 @@ impl Write for BufferWriter {
     }
 }
 
-/// Python's `TAMPER_RULE`.
-pub const TAMPER_RULE: &str = "GATE TAMPERING WARNING: RULE VIOLATION. Circumventing, bypassing or working around the \
-code-quality gate is forbidden (CLAUDE.md \"Gate tampering is forbidden\", docs/ops/rules.md \"No working around the \
-gate\"). Raising a baseline count is an attempted workaround whatever the justification; only the user may accept a \
-raise. An agent that sees this must stop, revert the baseline change and report it to the director.";
-
 impl Out {
     /// The process's stdout and stderr.
     pub fn system() -> Self {
@@ -77,13 +71,6 @@ impl Out {
     /// Prints a line on stderr.
     pub fn err_line(&self, text: &str) {
         Self::write(&self.stderr, text);
-    }
-
-    /// Prints the gate-tampering warning with what triggered it, on stdout and stderr (Python's `tamper_warning`).
-    pub fn tamper_warning(&self, what: &str) {
-        let line = format!("{TAMPER_RULE} Trigger: {what}.");
-        self.line(&line);
-        self.err_line(&line);
     }
 }
 
