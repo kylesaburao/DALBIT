@@ -422,30 +422,36 @@ function EatHeldModel.install(world: any, m: any)
 	local function utensilModel(source: Entry, base: any, flairId: string?): (Inst, Inst)
 		local M = V.Morsel
 		local model = HeldTools.chopsticks(flairId)
-		local primary = largest(model)
+		local stick = largest(model)
 		-- each part moved from the pair's pivot to the base (a Model's pivot is its PrimaryPart's once set, below)
 		local from = model:GetPivot()
 		for _, p in parts(model) do
 			p.CFrame = base * from:ToObjectSpace(p.CFrame)
 		end
 		local tip = base * CFrame.new(0, 0, -V.Chopsticks.L)
-		local piece = portionPiece(source)
-		local morsel: Inst? = nil
-		if piece == nil or primary == nil then
+		-- the plain morsel at the tip, coloured from its dish
+		local function plain(): Inst
 			local material, color = morselLook(source)
-			morsel = Instance.new("Part")
-			morsel.Name = PART.Morsel
-			morsel.Size = Vector3.new(M.W, M.H, M.L)
-			morsel.CFrame = tip
-			morsel.Material, morsel.Color = material, color
-			morsel.Parent = model
+			local p = Instance.new("Part")
+			p.Name = PART.Morsel
+			p.Size = Vector3.new(M.W, M.H, M.L)
+			p.CFrame = tip
+			p.Material, p.Color = material, color
+			p.Parent = model
+			return p
 		end
-		if primary == nil then
-			warnOnce("noSticks", "the held chopsticks have no part: the morsel is held alone")
-			primary = morsel
-		end
-		if piece ~= nil then
-			mount(piece, model, tip, primary)
+		local primary: Inst
+		if stick == nil then
+			warnOnce("noSticks", "the held chopsticks have no part: a plain morsel is held alone")
+			primary = plain()
+		else
+			primary = stick
+			local piece = portionPiece(source)
+			if piece ~= nil then
+				mount(piece, model, tip, primary)
+			else
+				plain()
+			end
 		end
 		model.PrimaryPart = primary
 		primary.PivotOffset = primary.CFrame:ToObjectSpace(base)

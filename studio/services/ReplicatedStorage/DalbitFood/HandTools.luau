@@ -126,11 +126,6 @@ local ROBLOX = table.freeze({
 	ObjectValue = "ObjectValue",
 	Seat = "Seat",
 })
--- the seated tools by their gear value
-local SEATED: { [string]: ToolNames.SeatGear } = table.freeze({
-	[ToolNames.GEAR.Chopsticks] = ToolNames.GEAR.Chopsticks,
-	[ToolNames.GEAR.Scissors] = ToolNames.GEAR.Scissors,
-})
 -- the table top's outline among the hand's spot outlines: its id is Hand.ref(key, TOP), apart from every spot's
 local TOP = "Top"
 
@@ -219,7 +214,8 @@ function HandTools.new(deps: Deps): Tools
 	function tools.seated(character: Model): ToolNames.SeatGear?
 		local t = character:FindFirstChildOfClass(ROBLOX.Tool)
 		local gear = if t ~= nil then t:GetAttribute(T.GearAttribute) else nil
-		return if type(gear) == "string" then SEATED[gear] else nil
+		local G = ToolNames.GEAR
+		return if gear == G.Chopsticks then G.Chopsticks elseif gear == G.Scissors then G.Scissors else nil
 	end
 
 	function tools.pausedUntil(): number?
