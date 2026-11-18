@@ -54,8 +54,8 @@
 --                                   -- (trayFor not filled, nil or empty, warned) fires with carried nil and is laid as
 --                                   -- before (Life's TrayCarry)
 -- The food runtime fills (the grills' state and models are its own):
---   FoodBus.visit(key)              -- an NPC server's finished GrillFor job at that grill (TABLESIDE GRILL): FoodGrill.visit turns the
---                                   -- neglected pieces and takes the done ones to the plates; the pieces taken. Life calls it just before
+--   FoodBus.visit(key)              -- an NPC server's finished GrillFor job at that grill (TABLESIDE GRILL): FoodGrill.visit grills,
+--                                   -- then takes the done pieces onto the diners' plates; the pieces taken. Life calls it just before
 --                                   -- JobDone fires, only when the taker is an NPC server (a player's visit is the player's own acts)
 --   FoodBus.grillSeam               -- the grill's side of a staff player's GRILL FOR GUESTS visit (DalbitTableside.Tableside reads it at
 --                                   -- each call; nil until the food runtime fills it): now() (the grill's clock), load(key) (pieces on
