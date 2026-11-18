@@ -211,7 +211,7 @@ value carries its reason in Kit.
 
 - From the brief: `MaxIcons 6` (item 4), `ShowDistance 24` (9), `TurnSeconds 8` (10), `IconStuds 1` (11),
   `LandedFlash 2` (8).
-- Proposed (Q10): `FadeSeconds 0.5`, `Hold 0.95` ("just short of full"), `Detour 1.3` (tuned in Play),
+- Proposed (Q10): `FadeSeconds 0.5`, `Hold 0.95` ("just short of full"), `Detour 1.6` (tuned in Play),
   `CarryFallback 10`, `Lift 0.4` (studs above the tablet's top), `GapStuds 0.15`, `CheckSeconds 0.25`, and
   `ClassItem` (`Drink, Banchan, Plate, Stew, MeatSet` to MenuData item keys picked to match the lay; Q1).
 - Look, by reference: `Track = Kit.Display.RuleTransparency`, `Rest = Kit.Display.RingTransparency`, `Lit = 0`,
@@ -284,5 +284,5 @@ Each line gives the options, then the recommendation, which is also the default 
 - **Q9. Fusion** (rules.md "UI is built with Fusion"). (a) OrderRowView in Fusion, with the hand-built AwayRingGui ring
   and HudChips mounted inside it as existing components; (b) a Fusion ring and badge first, migrating AwayRingGui.
   Build (a); that migration belongs to the component-hierarchy work, not this brief.
-- **Q10. Proposed Kit values** that need the user's word: `FadeSeconds 0.5`, `Hold 0.95`, `Detour 1.3`,
+- **Q10. Proposed Kit values** that need the user's word: `FadeSeconds 0.5`, `Hold 0.95`, `Detour 1.6`,
   `CarryFallback 10`, `Lift 0.4`, `GapStuds 0.15`, and the `ClassItem` picks.

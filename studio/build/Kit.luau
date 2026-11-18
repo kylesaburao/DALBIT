@@ -14291,8 +14291,8 @@ Kit.Food = {
 		CharDelay = 10, -- seconds from the end of the done window to burnt: DoneWindow + CharDelay is item 43's 20 s
 		BurntDeepen = 20, -- seconds a burnt side keeps darkening to full char (it is burnt from the start of this)
 		-- grate slots a grill holds, by the size class of the table it sits on (the runtime maps tables to classes). A
-		-- bite takes one, a strip Strip.Pieces, garlic and mushrooms their class's Slots. Brief 73, the user's "Double the spaces": twice
-		-- the slots of brief 22 item 43's "about 8 on a 6-seat grill, 4 on a 2-seat"
+		-- bite takes one, a strip Strip.Pieces, garlic and mushrooms their class's Slots. The counts are generous so a
+		-- table's grill rarely runs out of room mid-meal
 		Capacity = {
 			Small = 8, -- a 2-top's or a lower 4-top's grill: 2 strips, or 8 bites
 			Trench = 8, -- a communal trench section of four stools: as much grate a diner as a lower 4-top's
@@ -15386,7 +15386,7 @@ Kit.Food.OrderRow = {
 	LandedFlash = 2, -- brief 71 item 8: how long a landed icon stays full and lit before it fades
 	FadeSeconds = 0.5, -- the fade after the flash: long enough to read as leaving, short enough not to linger
 	Hold = 0.95, -- a ring that outruns its estimate waits here, just short of full, until the real event
-	Detour = 1.6, -- a walk's path over its straight line: measured in Play, real carries ran 32-34 s against a 1.3 estimate of about 27 s
+	Detour = 1.6, -- a walk's path over its straight line: a real carry's path runs about this much longer than the straight line, so the ring's estimate matches the walk
 	CarryFallback = 10, -- seconds of carry when the tray's position is unknown (a warned fallback)
 	Lift = 0.7, -- studs from the tablet model's top to the row's bottom: clear of the screen and the table's props
 	RingFraction = 0.035, -- a ring's width as a share of the icon's side, so it scales with the world size
