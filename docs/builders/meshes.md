@@ -2,11 +2,29 @@
 
 ## Resume record (2026-11-17, director session d2; builder meshes restarted)
 - Durable home (outside git, outside /tmp): `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/`.
-  - Worktrees `wt/<name>` (moved with `git worktree move`): wt (meshes-72), gen, kit, m1..m7, rs, rsgen, rt, pause.
-  - `scratch/`: specs_v2.json (current dump), specs.json (v1), survey.md, sec8.md, and each helper's folder
-    `scratch/meshes-72-<suffix>/` (m1..m7 renders in `out/`, logs; table_ids.json in m1, m2, m5, m6).
-  - tablemeshes binary: `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/wt/wt/tools/rs/target/debug/tablemeshes` (meshes-72's build).
-- meshes-72 = 44a179c15 (modeller-brief.md repointed at the durable paths), pushed.
+  - Worktrees `wt/<name>`: wt (meshes-72), m1..m8, dump (detached at origin/food-72v + meshes-72's dump script, for the
+    vessel dump), pause (area-file commits: detach at origin/main, push HEAD:main), gen, kit, rs, rsgen, rt.
+  - `scratch/`: specs_v2.json (stale: main and food-72v moved), specs.json (v1), survey.md, sec8.md,
+    modeller-common.md (the restart brief every modeller reads: paths, ownership, run lane, classifier rule), and
+    `scratch/meshes-72-m<N>/` per family (out/, logs/, table_ids.json, next_run.sh).
+  - tablemeshes binary: `wt/wt/tools/rs/target/debug/tablemeshes` (meshes-72's build).
+- meshes-72 = c98904e15: main merged (34511b6e9), m2 merged (shared plate helpers), tag(stages=[]) (c485f319d), dump:
+  piece_<cut>_short|mid|long at Kit.Food.Grill.Strip shares + values.GrillStrip + prop_utensil_box,
+  prop_chopstick_rest (4ac307af9, 6371678fc).
+- Families (one Opus-high modeller each; file ownership as in the dir5 record below, plus m8 = item 18 vessels in
+  table/_vessels.py and its vessel modules): code round done and pushed, no run yet (director's run lane): m1
+  0be2f3720 (re-coding the nine piece lengths), m2 8a0bb1500, m3 48a524fe7, m4 6063e92af, m6 662e31f21 (adding the two
+  holder props), m7 697da60c1; m5 and m8 coding. Morsel APIs: m2 _plated, m3 _plated_food, m4 _stew (morsel_piece,
+  morsel_inside, DISHES); m7 wires all 20 morsels through them.
+- Judge rounds: 0 for every item (no render judged yet).
+- Run lane (approved): on the director's "run", one queue job runs strictly one tablemeshes call at a time: specs_v3
+  dump from meshes-72, vessel dump from wt/dump, then each family's next_run.sh on specs_v3 (m2, m4, m3, m1, m6, m7,
+  m5, m8), a Sonnet judge after each family.
+- Decisions (d2, 2026-11-17): m8 for item 18 vessels; somaek (item 20) to m5; cutlery holders utensilBox and
+  chopstickRest are m6 prop items; held/grill pieces at three fixed lengths, runtime picks the nearest (phase 2,
+  FoodMeshRules), never scales.
+- Open: Props.ssam (next pass); meshes-72 README line for stages=[] under ctx.copy; a ringed-surface option for
+  _kit.fill (m3's workaround stays in its module); phase 2 runtime as before.
 
 ## Pause record (2026-11-17, session dir5, form: pause; area moves to director session d2)
 - Done in dir5: resume step 1. meshes-72-gen merged into meshes-72 (13e167d5f); then tablemeshes cargo fmt and
