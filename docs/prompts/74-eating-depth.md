@@ -177,3 +177,7 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
     pieces." A strip done on both sides is eaten from the hand or set on the plate, cut or not; an uncut strip takes
     more bites (its length over Kit.Food.Grill.Strip shares), and cutting only makes smaller pieces. One side done still
     goes back to the grill (the recommended reading; the user did not change it). The scissors not picking up is a bug.
+34. **No flipping:** the user: "It's also unclear that meat is cooked on one side. It doesn't appear to ever flip", then
+    chose "No flipping needed (Recommended)". Meat cooks through on its own, done in the time both sides take today
+    (the two sides' seconds summed, from Kit), and still burns if left; no side state, no flip by re-placing. This
+    replaces item 33's one-side-done rule: a piece or strip is eaten once done.
