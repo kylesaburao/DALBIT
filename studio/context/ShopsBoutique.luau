@@ -132,7 +132,7 @@ local function build(c: Ctx)
 		local x, y = c.pt(a, (d0 + d1) / 2)
 		Kit.dayNight(Fitout.downlight(c.m, x, y, G + c.zc, DOWNLIGHT, "BoutiqueDown"), ALL_DAY)
 	end
-	-- the flair groups: a pad in a brass rim each, its items in a grid on it (Shops' flairGrid: the most room a cell), the
+	-- the flair groups: a pad in a brass rim each, its items in a grid on it (ShopsVitrine's flairGrid: the most room a cell), the
 	-- rows behind the front one (from the door's side) on steps a riser high each, covered in the pad's finish, each item
 	-- looking to the door's side
 	local toward = heading(c, "-d")
