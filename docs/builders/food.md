@@ -9,14 +9,24 @@
   npc-clock's no-flip) at 8956a9d86.
 - Ready, not landed: `food-play3` df9d78e76 (worktree `../k-bbq-roblox-food-play3`): items 35, 36, 38, 39, 40 (quality's
   hand half merged in), 41 (Kit.Food.Grill.PlayerRoom, NPCs leave room), the relaid-garlic fix, the seat-tool grip fix
-  and the laid-chopsticks hide (PairInHand, Setting.pairHeld). Gate ALL PASS, 32 suites pass. Contract:
-  docs/detail-notes/74/two-tools-contract.md. Brief 74 is one builder's work on this one branch (the user's rule).
+  and the laid-chopsticks hide (PairInHand, Setting.pairHeld). Contract: docs/detail-notes/74/two-tools-contract.md.
+  Its squash for landing is `food-74c-land` 49afce1a3 (worktree `../k-bbq-roblox-food-74c`, pushed to origin, not to
+  main): origin/main merged into food-play3 with every conflict hunk taken from food-play3 (main's sides were the
+  pre-landing tongs copies; Kit and the baseline kept main's other changes, the baseline as the union), then one commit on
+  main. Folder check: nothing vanishes (deletes HeldUtensil.luau and its test; DalbitFood survives).
+- Play (2026-11-18, TestPlace 34874 at df9d78e76, playtest on Sonnet): size compare all 57 folders match; checklist-35
+  items 5 (scissors in hand, server and client), 6 (the cosmetic chopsticks_najeon pair in hand; the laid pair hides with
+  the Tool out and with a food on the chopsticks, shows again after) and the seat Tool staying (both tools, over 20 s)
+  PASS; no errors from the food scripts. Every checklist-35 item has now passed in TestPlace.
 - Next, in order:
-  1. TestPlace (the director moves it to df9d78e76): size compare, then rerun only checklist-35 items 5 and 6 (the
-     scissors in hand; a cosmetic pair in hand; the laid chopsticks hide). Check the seat Tool no longer vanishes.
-  2. Land food-play3 as one squash onto a fresh branch from origin/main (it holds merges of pre-landing copies), with
-     land.sh (`--director` only if the director clears it). If main moves at step 4, rebase and push (DECISIONS
-     f2941b030).
+  1. In `../k-bbq-roblox-food-74c`: `git fetch` and rebase food-74c-land onto origin/main, then `tools/land.sh --dry-run
+     food-74c-land` as a background job with a log (the gate, then the suites which_suites picks; no full suite). The
+     closeout run (2026-11-18 00:2x) was stopped during its gate `--rebaseline`, before any suite ran; it had printed only
+     "deletes and adds in DalbitFood and DalbitFood/tests; the director runs the Source-size check after". If main moves
+     and it reruns, stop it and send the clean-rebased tip.
+  2. Send the director the branch tip; the director pushes it to main (a builder's direct push is refused). After it
+     lands: the Source-size check on the served checkouts (deletes and adds in DalbitFood), then remove
+     ServerStorage.Building_PreFoodPlay3 in TestPlace and the merged `../k-bbq-roblox-food-*` worktrees.
   3. Items left for the user's own Play in MOONLIGHT: the grill preview, the PERFECT word and ring flash, NEW WRAP and
      the WRAPS tab, OWNED and the TONGS case, PourAssist with a second diner, and the reviewer's captures.
 - Checklists (scratchpad, may be gone; rebuild from the brief if so):
@@ -46,7 +56,7 @@ Shared edges:
 - sky-car is splitting Profile.server: message it before touching DalbitProfile.
 
 ## Worktrees
-`../k-bbq-roblox-food-play3` (food-play3, the live branch). Every other `../k-bbq-roblox-food-*` worktree is merged or
+`../k-bbq-roblox-food-play3` (food-play3, the Play-tested branch) and `../k-bbq-roblox-food-74c` (food-74c-land, its squash to land). Every other `../k-bbq-roblox-food-*` worktree is merged or
 superseded; remove each with plain `git worktree remove` once food-play3 lands, checking nothing runs in it first.
 
 ## Live
