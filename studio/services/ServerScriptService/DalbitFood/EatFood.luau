@@ -389,11 +389,9 @@ end
 -- what a bite tells its listeners (EatHold.ActInfo), read from the source before the last bite consumes it: the kind, whether
 -- it is the item's first bite, a frozen piece's grade and heat (world.depth, CarriedItems' read), a wrap's contents,
 -- sauce and PERFECT flag
-local function infoOf(s: Shared, d: Deps, rec: HeldRecord, kind: string, source: Entry, live: boolean): EatHold.ActInfo
-	local info: EatHold.ActInfo = {
-		kind = kind,
-		first = rec.bites == 1 and totalOf(d, rec, kind) == d.Rules.bitesFor(kind, d.bites),
-	}
+local function infoOf(s: Shared, rec: HeldRecord, kind: string, source: Entry, live: boolean): EatHold.ActInfo
+	-- a resumed half-eaten item counts on from the bites its entry kept, so only the item's first bite ever is 1
+	local info: EatHold.ActInfo = { kind = kind, first = rec.bites == 1 }
 	if not live then
 		return info
 	end
@@ -434,7 +432,7 @@ local function biteInto(s: Shared, d: Deps, holder: Diner, eater: Diner, act: st
 		world.heldLevel(source, level)
 	end
 	local item = rec.item
-	local info = infoOf(s, d, rec, kind, source, live)
+	local info = infoOf(s, rec, kind, source, live)
 	if step.done then
 		if step.consume then
 			eatenUp(s, d, holder, kind, source, live)
