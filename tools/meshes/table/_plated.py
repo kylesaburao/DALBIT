@@ -9,9 +9,29 @@ and the pile helpers the plated foods build their stages from. Blender axes (z u
                                         (for _kit.radius_at).
 
 The pile toolkit (below the plate) lays a stage's atlas cell and patches (ATLAS_UV "item"), reads the dump (stage_top,
-share, reach, food_look, finish_look, cm), builds heaps (Heap, outline, dome, fit_stage), grains, strands and blobs, and
-dispatches morsels for the held items (DISHES, morsel_piece, morsel_inside). The pieces built on it (rice, noodles,
-toppings) are table/_plated_parts.py.
+share, reach, food_look, finish_look, cm), builds heaps (Heap, outline, dome, fit_stage), grains, strands and blobs.
+The pieces built on it (rice, noodles, toppings) are table/_plated_parts.py.
+
+The morsel API (the held items morsel_<food> build their bite from it; any item's ctx will do):
+
+    DISHES                               {Kit.Food.Models.Plated key: dish module}: the foods served here
+                                         (MidnightNaengmyeon, Japchae, KimchiFriedRice, SteamedRice, Default)
+    morsel_piece(ctx, food_key, name) -> obj   one held bite of that food, a chopstick pinch of the dish's own pieces
+                                         in its own materials: buckwheat strands with a cucumber shred, glass noodles
+                                         with a carrot shred and an egg ribbon, a clump of red rice with a scrap of
+                                         kimchi, a clump of white rice, a glazed piece (Default; an unknown key too).
+                                         Untagged, one joined mesh, in its own frame: Blender axes, centred on x and
+                                         y, resting on z = 0, its length along the longer plan side of the food's
+                                         morsel box (morsel_box). UVs in 0..1 on MORSEL_CELLS' 2 x 2 grid (a food's
+                                         repeated strands or grains overlap in one cell by design). Each call builds
+                                         a fresh object (call it once per bite stage); materials are shared by name.
+    morsel_inside(ctx, food_key) -> material   the material a bite's cut face takes (the noodle or rice body, a
+                                         piece's pale inside)
+    morsel_box(ctx, food_key) -> (x, y, z)     the dump's morsel_<food> box in Blender axes (Kit.Food.Eat.Morsel
+                                         when the dump has none)
+
+The dispatch imports the dish modules, so a caller needs every file of the family: _plated.py, _plated_parts.py and
+plated_*.py.
 
 The plate reads only Kit.Food.Models.Plate (the dump's `values`), never an item's pieces, so it is the same mesh with
 the same UVs in every item that shows it (the plated dishes, the bare plate, the Edit-time prop plate): one upload.
@@ -255,7 +275,7 @@ def food_look(ctx, key=None):
     """A menu item's food look from Kit.Food.Models.Plated (the dump's values): a finish, or Base mixed Toward. key is
     the menu item (default ctx's plated item); an item with no entry takes Default."""
     plated = ctx.values["Models"]["Plated"]
-    entry = plated.get(key or ctx.item["variant"]["item"]) or plated["Default"]
+    entry = plated.get(key or ctx.item["variant"]["item"]) or plated[DEFAULT]
     f = entry["Food"]
     return mix(f["Base"], f["Toward"], f["Mix"]) if "Base" in f else dict(f)
 
@@ -644,14 +664,16 @@ def fit_stage(ctx, stage, make):
 # A morsel is built in its own frame (Blender axes, centred on x and y, resting on z = 0), untagged, its UVs in 0..1 on
 # a 2 x 2 grid of cells (the holder fits them into its own atlas).
 MORSEL_CELLS = ((0.0, 0.5, 0.5, 1.0), (0.5, 0.5, 1.0, 1.0), (0.0, 0.0, 0.5, 0.5), (0.5, 0.0, 1.0, 0.5))
+MORSEL_RECIPE = "Morsel"  # the dump's recipe of a held bite (FoodModels.morsel)
+DEFAULT = "Default"  # Kit.Food.Models.Plated's entry for a plated item with no entry of its own
 DISHES = {"MidnightNaengmyeon": "plated_midnight_naengmyeon", "Japchae": "plated_japchae",
-                  "KimchiFriedRice": "plated_kimchi_fried_rice", "SteamedRice": "plated_steamed_rice",
-                  "Default": "plated_default"}
+          "KimchiFriedRice": "plated_kimchi_fried_rice", "SteamedRice": "plated_steamed_rice",
+          DEFAULT: "plated_default"}
 
 
 def _morsel_module(food_key):
     import importlib
-    return importlib.import_module("table." + DISHES.get(food_key, DISHES["Default"]))
+    return importlib.import_module("table." + DISHES.get(food_key, DISHES[DEFAULT]))
 
 
 def morsel_piece(ctx, food_key, name):
@@ -664,14 +686,15 @@ def morsel_inside(ctx, food_key):
     return _morsel_module(food_key).morsel_inside(ctx)
 
 
-def morsel_box(ctx, kind):
-    """A morsel's size in Blender axes (x, y, z) for a Kit piece kind: the dump's morsel_<kind> box when there is one,
-    else Kit.Food.Eat.Morsel (its length along x)."""
-    item = ctx.specs["items"].get("morsel_" + kind)
-    if item:
-        b = item["stages"][0]["box"]
-        lo, hi = b["min"], b["max"]
-        return (hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1])
+def morsel_box(ctx, food_key):
+    """A plated food's morsel size in Blender axes (x, y, z): the box of the dump's held Morsel item whose variant names
+    that food (morsel_<food>), at its first stage with pieces; else Kit.Food.Eat.Morsel (its length along x)."""
+    for item in ctx.specs["items"].values():
+        if item.get("recipe") == MORSEL_RECIPE and (item.get("variant") or {}).get("item") == food_key:
+            for stage in item["stages"]:
+                if stage.get("box"):
+                    lo, hi = stage["box"]["min"], stage["box"]["max"]
+                    return (hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1])
     e = ctx.values["Eat"]["Morsel"]
     return (e["L"], e["W"], e["H"])
 

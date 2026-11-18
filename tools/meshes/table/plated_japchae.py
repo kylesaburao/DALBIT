@@ -15,7 +15,6 @@ from table import _plated_parts as pp
 
 NAME = "GlassNoodlePlate"
 MENU_KEY = "Japchae"  # Kit.Food.Models.Plated's key, for a morsel built in another item
-MORSEL_KIND = "noodle"
 MORSEL_STRANDS = 10
 ATLAS_UV = "item"
 DETAILS = (  # close-ups for the judge: (label, centre [x, y, z] studs, framed width, azimuth, elevation)
@@ -203,7 +202,7 @@ def morsel_piece(ctx, name):
     """A bite picked up by chopsticks (table/_plated.py "morsels"): a twist of the glass noodles with a carrot shred
     and an egg ribbon caught in it, sized to the noodle morsel."""
     m = _mats(ctx)
-    box, turn = pl.along(pl.morsel_box(ctx, MORSEL_KIND))
+    box, turn = pl.along(pl.morsel_box(ctx, MENU_KEY))
     r = pl.noodle_r(ctx)
     cells = pl.MORSEL_CELLS
     bundle = pl.material_of(pp.noodle_bundle(name + "Strands", box, r, MORSEL_STRANDS, 5, cells[0]), m["strand"])

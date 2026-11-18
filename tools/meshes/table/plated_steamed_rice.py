@@ -17,7 +17,6 @@ from table import _plated_parts as pp
 
 NAME = "RicePlate"
 MENU_KEY = "SteamedRice"  # Kit.Food.Models.Plated's key, for a morsel built in another item
-MORSEL_KIND = "cube"  # Kit.Food.Models.Plated.SteamedRice.Kind
 ATLAS_UV = "item"
 DETAILS = (  # close-ups for the judge: (label, centre [x, y, z] studs, framed width, azimuth, elevation)
     ("mound, three-quarter", (0.0, 0.15, 0.0), 0.75, 30, 25),
@@ -102,7 +101,7 @@ def morsel_piece(ctx, name):
     """A spoonful of the rice (table/_plated.py "morsels"): a clump with its grains, sized to the cube morsel."""
     size = pl.grain_size(ctx)
     mats = pp.rice_materials(NAME, pl.food_look(ctx, MENU_KEY), ROUGHNESS, size)
-    box, turn = pl.along(pl.morsel_box(ctx, MORSEL_KIND))
+    box, turn = pl.along(pl.morsel_box(ctx, MENU_KEY))
     obj = pp.rice_clump(name, box, mats, size, 5, pl.MORSEL_CELLS[0], pl.MORSEL_CELLS[1])
     return pl.settle(obj, turn)
 

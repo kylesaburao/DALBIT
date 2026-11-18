@@ -18,7 +18,6 @@ from table import _plated_parts as pp
 
 NAME = "SidePortionPlate"
 MENU_KEY = "Default"  # Kit.Food.Models.Plated's key, for a morsel built in another item
-MORSEL_KIND = "cube"
 ATLAS_UV = "item"
 DETAILS = (  # close-ups for the judge: (label, centre [x, y, z] studs, framed width, azimuth, elevation)
     ("portion, three-quarter", (0.0, 0.14, 0.0), 0.65, 30, 28),
@@ -152,7 +151,7 @@ def _finished(ctx, top, m):
 def morsel_piece(ctx, name):
     """One of the pieces (table/_plated.py "morsels"), sized to the cube morsel."""
     m = _mats(ctx)
-    box, turn = pl.along(pl.morsel_box(ctx, MORSEL_KIND))
+    box, turn = pl.along(pl.morsel_box(ctx, MENU_KEY))
     piece = pp.sticks(name, [(0.0, 0.0, box[2] / 2, 0.0, 0.0)], box, pl.MORSEL_CELLS[0], bevel=0.22)
     return pl.settle(pl.material_of(piece, m["piece"]), turn)
 

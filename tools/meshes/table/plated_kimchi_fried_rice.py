@@ -18,7 +18,6 @@ from table import _plated_parts as pp
 
 NAME = "FriedRicePlate"
 MENU_KEY = "KimchiFriedRice"  # Kit.Food.Models.Plated's key, for a morsel built in another item
-MORSEL_KIND = "cube"  # Kit.Food.Models.Plated.KimchiFriedRice.Kind
 ATLAS_UV = "item"
 DETAILS = (  # close-ups for the judge: (label, centre [x, y, z] studs, framed width, azimuth, elevation)
     ("mound and egg", (0.0, 0.16, 0.0), 0.7, 30, 28),
@@ -236,7 +235,7 @@ def morsel_piece(ctx, name):
     cube morsel."""
     m = _mats(ctx)
     size = pl.grain_size(ctx)
-    box, turn = pl.along(pl.morsel_box(ctx, MORSEL_KIND))
+    box, turn = pl.along(pl.morsel_box(ctx, MENU_KEY))
     cells = pl.MORSEL_CELLS
     clump = pp.rice_clump(name + "Rice", box, (m["body"], m["grain"]), size, 7, cells[0], cells[1])
     top = max(v.co.z for v in clump.data.vertices)
