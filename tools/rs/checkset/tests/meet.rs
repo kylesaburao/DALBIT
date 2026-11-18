@@ -4,6 +4,11 @@
 //! crates both reach. It catches a meet read from the wrong revisions (the working tree, or the branch's range against
 //! the base rather than main's tip), and one that names a crate only one side reaches.
 //!
+//!
+//! The same repository, with an `origin/main` ref, also holds the default selection's base: the branch's own range
+//! (`git merge-base HEAD origin/main` to HEAD, with the working tree), so a file main changed after the branch point,
+//! which the branch doesn't touch, never selects its crate.
+//!
 //! Run: cargo test -p checkset --test meet
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -139,6 +144,45 @@ fn the_branchs_changes_are_read_from_its_merge_base_with_main() {
     assert_eq!(
         repo.meet(&base, &main, &branch),
         ["testing nothing (meet: main's and the branch's changes reach no crate in common)"]
+    );
+    repo.done();
+}
+
+impl Repo {
+    /// The binary's output for the default selection, run in the repository.
+    fn selection(&self) -> Vec<String> {
+        let out = Command::new(env!("CARGO_BIN_EXE_checkset"))
+            .current_dir(&self.dir)
+            .env_remove("CHECK_BASE")
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+#[test]
+fn the_default_selection_is_the_branchs_range_not_mains_newer_changes() {
+    let repo = Repo::new("default-base");
+    let base = git(&repo.dir, &["rev-parse", "HEAD"]);
+    // Main moves on after the branch point, in a crate the branch doesn't touch.
+    let main = repo.change(&base, "main-solo", "solo");
+    git(&repo.dir, &["update-ref", "refs/remotes/origin/main", &main]);
+    repo.change(&base, "branch-top", "top");
+    assert_eq!(
+        repo.selection(),
+        ["testing top (changed: top; reverse dependents: none)", "-p", "top"],
+        "main's solo change is not the branch's"
+    );
+    // The branch rebased onto main's tip: still only its own commit.
+    git(&repo.dir, &["rebase", "-q", &main]);
+    assert_eq!(
+        repo.selection(),
+        ["testing top (changed: top; reverse dependents: none)", "-p", "top"]
     );
     repo.done();
 }
