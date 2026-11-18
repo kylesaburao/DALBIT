@@ -9,6 +9,13 @@
 -- Mirror of studio/context/CarMotion.client.luau in the project folder.
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- the one place this script spells them: the street sound's folder and its names table, which names the rest
+local SOUND_FOLDER = "DalbitSound"
+local NAMES_MODULE = "StreetSoundNames"
+type StreetSoundNamesT = typeof(require(ReplicatedStorage.DalbitSound.StreetSoundNames))
+local N = require(ReplicatedStorage:WaitForChild(SOUND_FOLDER):WaitForChild(NAMES_MODULE)) :: StreetSoundNamesT
 
 local model = script.Parent
 local DP = require(model:WaitForChild("DistrictPlan"))
@@ -24,8 +31,8 @@ local BULK = Enum.BulkMoveMode.FireCFrameChanged
 -- split into their place and turn, so a spin goes between them
 local fleet = {}
 for _, m in model:GetDescendants() do
-	if m:IsA("Model") and m:GetAttribute("Loop") then
-		local i = cm:index(m:GetAttribute("Loop"), m:GetAttribute("Slot"))
+	if m:IsA("Model") and m:GetAttribute(N.Attr.Loop) then
+		local i = cm:index(m:GetAttribute(N.Attr.Loop), m:GetAttribute(N.Attr.Slot))
 		if i then
 			local frame0 = m:GetPivot()
 			local parts, offs, spokes, spokeAt, spokeTurn = {}, {}, {}, {}, {}
@@ -58,7 +65,7 @@ local function addLamp(p)
 	if slotOf[p] or not p:IsA("BasePart") then
 		return
 	end
-	local off, ph = OFFSET[p:GetAttribute("Node")], PHASE[p:GetAttribute("Phase")]
+	local off, ph = OFFSET[p:GetAttribute(N.Attr.Node)], PHASE[p:GetAttribute(N.Attr.Phase)]
 	local colour, litColor = p:GetAttribute("Colour"), p:GetAttribute("LitColor")
 	if not (off and ph and colour and typeof(litColor) == "Color3") then
 		warn("CarMotion: signal lamp " .. p:GetFullName() .. " lacks a known Node or Phase, a Colour or a LitColor")

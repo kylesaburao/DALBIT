@@ -22,6 +22,11 @@
 --       the Beat stays 0
 --   ClubRigLevels.signal(s) -- the club signal on the rig model, for the club's other client scripts: Swell (the
 --       swell's lift), Beat, Burst (the burst) and Drop (the drops so far)
+--   ClubRigLevels.rest(s)   -- ClubRig's frames stop (the camera is far from the rig): the club signal's Swell and Beat
+--       to 0 and Burst to false on the rig model, so nothing reads a stale pulse; Drop stays
+--   ClubRigLevels.resume(s) -- ClubRig's frames start again: the join-mid-set path. The clock re-anchors to the shared
+--       clock at once (offset), and the drop averages and the Beat's band averages start again at the first level
+--       heard (heard, bandHeard), so the time away is not a drop
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigLevels. Mirror of studio/club/client/ClubRigLevels.luau in the
 -- project folder.
 local ClubNames = require("./ClubNames")
@@ -137,6 +142,17 @@ function ClubRigLevels.beat(s: State)
 	else
 		s.beatEnv *= math.exp(-dt / lifeValue(life, L.BeatDecay))
 	end
+end
+
+function ClubRigLevels.rest(s: State)
+	local rig = s.rig
+	rig:SetAttribute(ClubNames.Signal.Swell, 0)
+	rig:SetAttribute(ClubNames.Signal.Beat, 0)
+	rig:SetAttribute(ClubNames.Signal.Burst, false)
+end
+
+function ClubRigLevels.resume(s: State)
+	s.offset, s.heard, s.bandHeard = nil, false, false
 end
 
 function ClubRigLevels.signal(s: State)
