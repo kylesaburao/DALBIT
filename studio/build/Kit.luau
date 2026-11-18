@@ -12078,6 +12078,25 @@ Kit.Npc = {
 		-- Left one for LEFT-HANDED; both loop while a tool is out (Kit.Food.Tools.Anims)
 		HoldFoodChest = 107351782225926,
 		HoldFoodChestLeft = 89440505933468,
+		-- the brief 74 eating set (studio/anim/out/eating, Priority Action; docs/detail-notes/74/eating-depth-design.md
+		-- section 3): seated diners' upper-body once-offs (listed in Once), except the loops PourAssist and PourAssistL
+		-- (the free hand's hold on a pour)
+		CrispBite = 120335163741048,
+		ChewNod = 89512981741800,
+		SpoonSlurp = 131058596598461,
+		SipExhale = 105846004458352,
+		QuickFan = 133854560455236,
+		QuickFanL = 117746595080942,
+		WinceShake = 86714139294221,
+		BlowCool = 76065097613070,
+		BlowCoolL = 110084139784591,
+		SlowSigh = 80262218712434,
+		SlowPat = 108183027369124,
+		SlowPatL = 119587389018792,
+		PourAssist = 112134328253846,
+		PourAssistL = 101793061570003,
+		TurnAsideSip = 92925427486508,
+		SkepticTilt = 86579207660449,
 	},
 	-- the once-off animations (studio/anim/README.md): played once per pick, from and back to the rest pose; the others
 	-- loop until the next pick
@@ -12088,6 +12107,8 @@ Kit.Npc = {
 		LiftLoad = true, LiftUnload = true, BurnLaugh = true, FanSmoke = true, FirstBiteNod = true,
 		HiccupHop = true, ChaserRelief = true, ToastRaise = true, ToastRaiseL = true, Swig = true, SwigL = true,
 		FeedTablemate = true, SpoonStew = true,
+		CrispBite = true, ChewNod = true, SpoonSlurp = true, SipExhale = true, QuickFan = true, QuickFanL = true, WinceShake = true,
+		BlowCool = true, BlowCoolL = true, SlowSigh = true, SlowPat = true, SlowPatL = true, TurnAsideSip = true, SkepticTilt = true,
 	},
 	-- a group standing together (a party at the host desk, the club's regroup at its door): spaced as at the lifts
 	PartyGap = Kit.Lifts.SpotGap,
