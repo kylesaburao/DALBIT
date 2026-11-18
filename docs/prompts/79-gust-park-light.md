@@ -100,3 +100,8 @@ lights and are void. With the Soffits facing down as designed, the wooden ceilin
     onto the wood between the beams so the ceiling reads warm and dim, without the orange flood or the stripes. The
     other lights (garden uplights, steps) face as designed. Items 10 and 11 stand; their values are re-tuned from
     scratch in the tuning Play.
+
+13. **The tuning Play's release** (2026-11-17, asked by dir5): "Yes, release it" to one read-only tuning Play in
+    MOONLIGHT with item 12's corrected lights on screen only (four ceiling looks, zone, garden and pond re-tuned,
+    captured at night, sunset and noon for the user's pick); nothing saved or built. It runs after sky-car's TestPlace2
+    Play reports, on a quiet machine.
