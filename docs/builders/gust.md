@@ -4,7 +4,48 @@ Started 2026-11-16 by dir4 as gust-hall's successor (gust-hall's file, `gust-hal
 open items, which this area now owns). No test place of its own: offline work; Studio is lent by the director.
 
 
-## Pause record (2026-11-17, form: pause)
+## Pause record (2026-11-17, dir5 session, form: pause; area moves to director d2)
+- Phase / step: brief 79 resume step (1) done offline plus three read-only MOONLIGHT reads (studio-reader, sonnet; no
+  writes): the cause of the orange ceiling is found. No code written, no branch moved: `gust-park-light` ab8053b02 and
+  `gust-old-junction` 7c9afedfb as below. No helpers running. Nothing touched in the place.
+- **Found: Gust's kit lights face the wrong way.** Every part in `Workspace.DalbitSeoul.Towers.Gust` is lowered with
+  orientation (90, -31, 0) (an X turn of 90 degrees under the -31 yaw), and a kit light row's face (`""` in
+  `game/junction/lights.rs` and `game/hall/lights.rs`, so `Kit.light` keeps the kind's own face) is applied in that
+  turned part frame. World directions read in MOONLIGHT:
+  - all 89 Soffits (Face Bottom, on oak beams/rafters, Y about 90): (0.51, 0, -0.86), horizontal. Each shines from its
+    part's end/side along the ceiling, so it rakes across the beams: the orange flood and the slats, which stay with
+    shadows off (lit sides against dark undersides). The design is "SurfaceLight down" (hall-park.md section 8);
+  - all 47 GardenUplight SpotLights (Face Top, fixtures 1 x 1 x 0.5 at Y about 2): (-0.51, 0, 0.86), sideways, not
+    up: one reason the night garden stays dark at every tuning;
+  - 11 GardenStep (Face Front): (0, 1, 0), up (the 4 pond-rim strips at Y 1.6 and 7 under landings; check the
+    design's intent for the landing ones: hall-park.md says "under the stair's landings");
+  - 2 LiftCar (Bottom): sideways too. LobbyCeiling, Led and BackBar parts are at (0, -31, 0) or face correctly.
+  - PointLights (34 GardenBollard, 8 GardenLantern, 1 Lamp) have no face and are fine.
+  DalbitSeoul holds 190 Soffits and 227 GardenUplights in all, so other towers' junctions (and brief 81's JunctionMid)
+  likely carry the same fault; DalbitDistrict.Block_DALBIT.Hall.CeilingGlow has 8 Soffits, unchecked.
+- **So the earlier tuning numbers are void** (Soffits 0.3 shadows off, ambient x2/x3, garden values): they were set
+  against sideways lights. Item 8's choice ("soft glow on the beams, 0.3, no shadows") was made on the wrong premise: a
+  corrected (down) Soffit lights only below the beam within range 52 (to Y about 36, nothing in the park), so the
+  ceiling would read as in `sunset-A-nosoffit.jpg` (dark oak with the glow-strip lines). A design question for the
+  user through the director.
+- The pond (`detail-16-9-0`): water Glass 34,62,66, 58.48 x 55.16 x 0.6, Transparency 0, Reflectance 0.3, centre
+  Y 1.5 (opaque, so a light under it can't show through); floor Slate 41,47,54 at Y 1.15; island Concrete 26 x 26 at
+  Y 1.6; rim strips 1.5 wide at Y 1.6; 12 stepping stones; 4 GardenUplights at 9 studs from the centre (island
+  column). Pond light candidates for the Play, client-only: (a) warm PointLights low over the water at the island's
+  foot; (b) SurfaceLights on the rim strips' inner faces washing the water; (c) the rim GardenSteps raised. Any change
+  of the water's finish (transparency) needs the user's word.
+- **First resume action:** send the director the cause above and the design question (corrected Soffits give a dark
+  ceiling: keep that, or a soft warm glow some other way, for example the Soffits facing up to wash the deck between
+  the beams), and tell rust (seoul-facades owner) before any crate change. The fix, after the answer: one shared place
+  derives each kit light's row face from the lowered part's orientation (the face whose world normal matches the
+  kind's intended direction), used by both junction and hall lights; a test that each kit light's world direction
+  matches its kind; check `SeoulRowsRead` (row face must be an Enum.NormalId name) and `Kit.light(part, kind, face)`
+  take a non-empty face (they do in code: SeoulRowsRead.face, Kit.light's `face` argument). Load
+  `harness:conceptual-first` first. It moves `context.sums` (other towers): tell the director. Then the tuning Play
+  recipe sets each light's face client-side by the same rule, A/Bs Soffits (corrected 0.6 with shadows, 0.3 without,
+  off) and re-tunes the zone and garden from scratch, with the pond candidates; captures to the user.
+
+## Pause record (2026-11-17, form: pause; superseded by the one above for brief 79's state)
 - Phase / step: brief 79 (GUST sky park lighting) between its final tuning Play and the user's yes on the look; brief 81
   (JunctionMid in the old megatall's gap) built offline, held for the MOONLIGHT context turn. No builder survives:
   a new gust starts from this file.
