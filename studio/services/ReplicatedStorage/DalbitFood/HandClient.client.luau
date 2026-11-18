@@ -467,8 +467,7 @@ local function frame(l: Life, dt: number)
 	if w >= 1 then
 		HandAim.step(l.aim, l.input, l.scene.rect, dt, T)
 	end
-	local world, blend = l.arm:step(l.aim, dt)
-	local lean = l.aim.lean * blend
+	local world, lean = l.arm:step(l.aim, dt)
 	l.rig:set(world, lean)
 	fadeGlows(l, dt)
 	if HandInterp.shouldSend(l.sender, os.clock(), world.X, world.Y, world.Z, lean, T.SendRate, T.MinMove) then

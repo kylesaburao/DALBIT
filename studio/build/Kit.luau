@@ -16958,10 +16958,10 @@ Kit.Food.Hand = {
 	DipTime = 0.18,
 	-- the table's area: the union of its spots, EdgeMargin wider; off it the hand waits at its edge
 	EdgeMargin = 0.25,
-	-- the lean: none until the hand is LeanStart from the shoulder (flat), the full LeanMax degrees at LeanFull
+	-- HandAim's lean share: none until the hand is LeanStart from the shoulder (flat), all of it at LeanFull (the seated
+	-- arm's own lean is Seated.LeanMax's, as far as its reach needs)
 	LeanStart = 2.5,
 	LeanFull = 5,
-	LeanMax = 15,
 	-- targeting (A2): the nearest pickable within SnapRadius of the hand, topmost first; a spot is under the hand within
 	-- SpotRadius of its landing; the mouth within MouthRadius of your head, or within MouthBand of the near edge
 	SnapRadius = 0.6,
@@ -17053,8 +17053,16 @@ Kit.Food.Hand.Seated = {
 	ConeAngle = 65,
 	ConeDip = 35,
 	-- the hand reaches ArmLength of the arm's own length (upper arm, lower arm, half the hand) from the shoulder, so the
-	-- elbow never locks straight, plus the lean's forward shift; past that a target is out of reach and not usable
+	-- elbow never locks straight
 	ArmLength = 0.95,
+	-- the body leans forward at the waist up to LeanMax degrees, only as far as the arm needs, so the arm and body cover
+	-- the diner's whole setting, about 2.5 studs past the table's edge (the director, brief 74 item 40); past that a
+	-- target is out of reach and not usable (the arm rests; the click still acts). From estimates, tuned in Play: a
+	-- default R15 arm of 1.17 + 1.05 + 0.15 = 2.37 studs reaches 2.37 x 0.95 = 2.25; the shoulder sits about 0.7
+	-- behind the edge, 1.5 over the top and 1.3 over the waist, so the point 2.5 past the edge on the top is 3.2 ahead
+	-- of the waist and 0.2 below it. Leant 60 degrees the shoulder is 1.3 sin 60 = 1.13 ahead and 1.3 cos 60 = 0.65
+	-- over the waist: the point is 2.07 ahead and 0.85 below it, sqrt(2.07^2 + 0.85^2) = 2.24, within the 2.25
+	LeanMax = 60,
 	-- the elbow's pole, an Attachment under the upper torso PoleOut to the arm's side and PoleDown below its centre: the
 	-- elbow bends down and out
 	PoleOut = 2,

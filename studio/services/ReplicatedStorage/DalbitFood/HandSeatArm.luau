@@ -13,8 +13,8 @@
 --                                                     acts; nil or false rests the arm; on a phone only within
 --                                                     TapHold of the last tap (HandArmRules.tapHolds)
 --   arm:tapped(now)                                   a tap at os.clock() now
---   arm:step(aim, dt) -> Vector3, number              the IK's target (world) from HandAim's point, and the blend 0..1
---                                                     (rest to reach) the lean scales by
+--   arm:step(aim, dt) -> Vector3, number              the IK's target (world) from HandAim's point, and the lean 0..1
+--                                                     (share of LeanMax) it needs
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandSeatArm. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandSeatArm.luau.
 
@@ -98,7 +98,8 @@ function HandSeatArm.aim(self: Arm, target: Vector3?, usable: boolean)
 	end
 	sense(self)
 	local x, y, z = self.scene:toLocal(target)
-	self.usable = HandArmRules.inReach(self.shoulder, x, y, z, self.rig:reach())
+	local _, reachable = HandArmRules.leanFor(self.shoulder, self.rig:body(), x, y, z, self.t)
+	self.usable = reachable
 end
 
 function HandSeatArm.tapped(self: Arm, now: number)
@@ -109,8 +110,8 @@ function HandSeatArm.step(self: Arm, aim: HandArmRules.Point, dt: number): (Vect
 	sense(self)
 	self.blend = HandArmRules.ease(self.blend, self.usable, dt, self.t)
 	local s = self.shoulder
-	local x, y, z = HandArmRules.point(s, self.side, aim, self.blend, self.rig:reach(), self.t)
-	return self.scene:toWorld(x, y, z), self.blend
+	local x, y, z, lean = HandArmRules.point(s, self.rig:body(), self.side, aim, self.blend, self.t)
+	return self.scene:toWorld(x, y, z), lean
 end
 
 return HandSeatArm

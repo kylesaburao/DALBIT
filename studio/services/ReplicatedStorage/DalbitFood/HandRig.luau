@@ -11,7 +11,7 @@
 --   rig:set(position: Vector3, lean: number)     the hand's target (world) and lean (0..1), each frame
 --   rig:shoulder() -> Vector3                    the steady shoulder (world): the root's shoulder offset, measured once,
 --                                                so the lean never moves it
---   rig:reach() -> number                        studs the hand reaches from it (HandArmRules.reach)
+--   rig:body() -> HandArmRules.Body              the arm's length and the shoulder's height over the waist, measured once
 --   rig:weight(w)                                the IK's weight 0..1 (a HandPause lets the animation have the arm)
 --   rig:destroy()                               the IKControl and target go, the waist is put back
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandRig. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandRig.luau.
@@ -28,7 +28,6 @@ export type Tuning = {
 	UpperTorso: string,
 	Waist: string,
 	Root: string,
-	LeanMax: number,
 	Arm: HandArm.Arms,
 	Seated: HandArmRules.Tuning & { PoleName: string },
 }
@@ -39,7 +38,7 @@ type Fields = {
 	pole: Attachment?,
 	root: BasePart,
 	shoulderAt: Vector3, -- the shoulder in the root's space
-	reachOf: number,
+	bodyOf: HandArmRules.Body,
 	waist: Motor6D?,
 	waistC0: CFrame,
 	lean: number,
@@ -122,11 +121,11 @@ function HandRig.new(character: Model, chain: HandArm.Chain, t: Tuning): Rig?
 		pole = pole,
 		root = root,
 		shoulderAt = root.CFrame:PointToObjectSpace(shoulder),
-		reachOf = HandArmRules.reach(chainLength, t.Seated.ArmLength, lift, t.LeanMax),
+		bodyOf = table.freeze({ arm = HandArmRules.armLength(chainLength, t.Seated), lift = math.max(0, lift) }),
 		waist = motor,
 		waistC0 = if motor ~= nil then motor.C0 else CFrame.identity,
 		lean = 0,
-		leanMax = t.LeanMax,
+		leanMax = t.Seated.LeanMax,
 	}
 	return setmetatable(self, HandRig)
 end
@@ -144,8 +143,8 @@ function HandRig.shoulder(self: Rig): Vector3
 	return self.root.CFrame * self.shoulderAt
 end
 
-function HandRig.reach(self: Rig): number
-	return self.reachOf
+function HandRig.body(self: Rig): HandArmRules.Body
+	return self.bodyOf
 end
 
 -- the IK's weight (HandArm.pauseWeight's: 0 while an animation has the arm)

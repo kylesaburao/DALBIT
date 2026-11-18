@@ -2,23 +2,28 @@
 -- HandArmRules: where the seated arm reaches (brief 74 item 40, the user: "the arm only moves when it hovers over something
 -- that could be picked up or when placing down"). Pure Luau with no Roblox API, so the offline tests drive it. Every
 -- point is in the table's frame (HandAim's: studs, y up from the table top); the shoulder is a steady point (the root's
--- shoulder offset, never the leaning arm), so the lean never moves what counts as in reach.
+-- shoulder offset, never the leaning arm), and the body (Body) is the arm's length and the shoulder's height over the
+-- waist the lean turns about.
 --   The arm rests (the hand low over your plate, RestAhead ahead of the shoulder, RestIn toward your middle, RestLift over
 -- the top) while the cursor is on nothing usable. Over something usable (an item the hand may take, or holding
 -- something a spot that takes it) within reach, the blend eases to 1 over ReachEase and the hand goes to HandAim's
 -- point; off it the blend eases back to 0 over RestEase (EaseLeft of the gap left by then, as HandAim's ease). Every
 -- point the arm is given lies inside the shoulder's cone (ConeAngle degrees round the forward, dipped ConeDip degrees
--- down) and within reach, so it never stretches past its length or reaches behind. The elbow's pole stands PoleOut to
+-- down); the body leans forward (up to LeanMax degrees at the waist) only as far as the arm needs to reach it, and the
+-- point stays within the arm's length of the leant shoulder, so it never stretches or reaches behind. A point no lean
+-- brings within the arm's length is out of reach: not usable. The elbow's pole stands PoleOut to
 -- the arm's side and PoleDown below the upper torso's centre: the elbow bends down and out, never backwards.
 --
---   HandArmRules.reach(chain, factor, lift, leanMax) -> number   studs the hand reaches from the shoulder: the chain's
---                                                     length (upper arm, lower arm, half the hand) times ArmLength, plus
---                                                     the lean's forward shift (lift: the shoulder over the waist)
---   HandArmRules.inReach(s, x, y, z, reach) -> boolean          the point lies within reach of the shoulder
+--   HandArmRules.armLength(chain, t) -> number                  the chain's length (upper arm, lower arm, half the
+--                                                     hand) times ArmLength
+--   HandArmRules.leaned(s, body, share, t) -> x, y, z           the shoulder leant share (0..1) of LeanMax at the waist
+--   HandArmRules.leanFor(s, body, x, y, z, t) -> share, reachable   the least lean (share of LeanMax, in LEAN_STEPS)
+--                                                     that brings the point within the arm's length; 1, false when none
 --   HandArmRules.rest(s, side, t) -> x, y, z                     the rest point (side: 1 right hand, -1 left)
---   HandArmRules.clamp(s, x, y, z, reach, t) -> x, y, z          the point inside the cone and within reach
+--   HandArmRules.clamp(s, x, y, z, reach, t) -> x, y, z          the point inside the cone and within reach of s
 --   HandArmRules.ease(blend, usable, dt, t) -> number            the blend's next value, 0..1
---   HandArmRules.point(s, side, aim, blend, reach, t) -> x, y, z the arm's target: rest to the aim by the blend, clamped
+--   HandArmRules.point(s, body, side, aim, blend, t) -> x, y, z, share   the arm's target: rest to the aim by the
+--                                                     blend, inside the cone and the arm's length; and its lean
 --   HandArmRules.pole(side, t) -> x, y, z                        the pole in the upper torso's frame (R15: ahead is -z)
 --   HandArmRules.tapHolds(now, tappedAt, t) -> boolean          a phone (no hover): the last tap still holds the reach,
 --                                                     TapHold seconds (tappedAt nil: no tap yet)
@@ -30,6 +35,8 @@ local HandArmRules = {}
 
 -- a direction this close to straight behind the cone's axis has no plane to turn in (rounding, not a real side)
 local BEHIND = 1e-9
+-- the lean's search steps from none to LeanMax (a step of LeanMax / LEAN_STEPS degrees is finer than shows)
+local LEAN_STEPS = 12
 
 export type Tuning = {
 	RestAhead: number,
@@ -41,6 +48,7 @@ export type Tuning = {
 	ConeAngle: number,
 	ConeDip: number,
 	ArmLength: number,
+	LeanMax: number,
 	PoleOut: number,
 	PoleDown: number,
 	TapHold: number,
@@ -49,16 +57,33 @@ export type Tuning = {
 -- The shoulder (x, y, z) and the way the seat faces (fx, fz, flat, unit length), in the table's frame.
 export type Shoulder = { x: number, y: number, z: number, fx: number, fz: number }
 
+-- The body: the arm's length (armLength's) and the shoulder's height over the waist the lean turns about.
+export type Body = { arm: number, lift: number }
+
 -- A point in the table's frame (HandAim's State x, y, z fits it).
 export type Point = { x: number, y: number, z: number }
 
-function HandArmRules.reach(chain: number, factor: number, lift: number, leanMax: number): number
-	return chain * factor + math.max(0, lift) * math.sin(math.rad(leanMax))
+function HandArmRules.armLength(chain: number, t: Tuning): number
+	return chain * t.ArmLength
 end
 
-function HandArmRules.inReach(s: Shoulder, x: number, y: number, z: number, reach: number): boolean
-	local dx, dy, dz = x - s.x, y - s.y, z - s.z
-	return dx * dx + dy * dy + dz * dz <= reach * reach
+function HandArmRules.leaned(s: Shoulder, body: Body, share: number, t: Tuning): (number, number, number)
+	local a = math.rad(math.clamp(share, 0, 1) * t.LeanMax)
+	local ahead, drop = body.lift * math.sin(a), body.lift * (1 - math.cos(a))
+	return s.x + s.fx * ahead, s.y - drop, s.z + s.fz * ahead
+end
+
+function HandArmRules.leanFor(s: Shoulder, body: Body, x: number, y: number, z: number, t: Tuning): (number, boolean)
+	local r2 = body.arm * body.arm
+	for i = 0, LEAN_STEPS do
+		local share = i / LEAN_STEPS
+		local sx, sy, sz = HandArmRules.leaned(s, body, share, t)
+		local dx, dy, dz = x - sx, y - sy, z - sz
+		if dx * dx + dy * dy + dz * dz <= r2 then
+			return share, true
+		end
+	end
+	return 1, false
 end
 
 function HandArmRules.rest(s: Shoulder, side: number, t: Tuning): (number, number, number)
@@ -124,16 +149,25 @@ end
 
 function HandArmRules.point(
 	s: Shoulder,
+	body: Body,
 	side: number,
 	aim: Point,
 	blend: number,
-	reach: number,
 	t: Tuning
-): (number, number, number)
+): (number, number, number, number)
 	local rx, ry, rz = HandArmRules.rest(s, side, t)
 	local b = math.clamp(blend, 0, 1)
 	local x, y, z = rx + (aim.x - rx) * b, ry + (aim.y - ry) * b, rz + (aim.z - rz) * b
-	return HandArmRules.clamp(s, x, y, z, reach, t)
+	x, y, z = HandArmRules.clamp(s, x, y, z, math.huge, t) -- the cone alone
+	local share = HandArmRules.leanFor(s, body, x, y, z, t)
+	local lx, ly, lz = HandArmRules.leaned(s, body, share, t)
+	local dx, dy, dz = x - lx, y - ly, z - lz
+	local len = math.sqrt(dx * dx + dy * dy + dz * dz)
+	if len > body.arm then
+		local k = body.arm / len
+		x, y, z = lx + dx * k, ly + dy * k, lz + dz * k
+	end
+	return x, y, z, share
 end
 
 function HandArmRules.pole(side: number, t: Tuning): (number, number, number)
