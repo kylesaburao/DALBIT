@@ -8878,3 +8878,6 @@
 {"id":"run_suites:25862","writer":"run_suites","seq":25862,"t":"2026-11-18T05:17:17.910Z","task":"suites:75817-1794979021","kind":"step","stage":"suites, last lifts/tests/towerrun.py 12.7s, slot wait 2.2s","n":23,"total":27}
 {"id":"run_suites:25863","writer":"run_suites","seq":25863,"t":"2026-11-18T05:17:22.009Z","task":"suites:75817-1794979021","kind":"step","stage":"suites, last context/tests/seat_facing_test.py 19.0s, slot wait 0.0s","n":24,"total":27}
 {"id":"run_suites:25864","writer":"run_suites","seq":25864,"t":"2026-11-18T05:17:28.946Z","task":"suites:75817-1794979021","kind":"step","stage":"suites, last club/tests/prepared_freshness.sh 19.4s, slot wait 6.5s","n":25,"total":27}
+{"id":"run_suites:25865","writer":"run_suites","seq":25865,"t":"2026-11-18T05:17:36.178Z","task":"suites:75817-1794979021","kind":"step","stage":"suites, last gates/tests/joints_mock_test.py 31.1s, slot wait 2.0s","n":26,"total":27}
+{"id":"run_suites:25866","writer":"run_suites","seq":25866,"t":"2026-11-18T05:17:39.903Z","task":"suites:75817-1794979021","kind":"step","stage":"suites, last gates/tests/build_mock_test.py 35.0s, slot wait 1.8s","n":27,"total":27}
+{"id":"run_suites:25867","writer":"run_suites","seq":25867,"t":"2026-11-18T05:17:39.907Z","task":"suites:75817-1794979021","kind":"done","result":"pass","sha":"0f29d31e42b13b914d632311985dd23c4c75f1a9"}
