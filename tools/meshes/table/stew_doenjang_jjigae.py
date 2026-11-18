@@ -12,6 +12,9 @@ LOOK = {
     "flecks": ("Palette.Bark", None, 0.0, 0.6, 1.0, 0.14, 70.0),
     "solids": [("tofu", 8), ("zucchini", 7), ("potato", 5), ("onion", 5), ("chili_green", 4), ("chili_red", 3),
                ("scallion", 8)],
+    # a held bite (morsel_<food>, table/_stew.morsel_piece): its pieces bottom to top, and its cut face
+    "bite": ["tofu", "zucchini", "scallion"],
+    "bite_inside": "tofu",
     "leftovers": ["scallion", "chili_red", "onion"],
     "stain": 0.12,
 }

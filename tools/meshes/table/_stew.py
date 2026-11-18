@@ -13,6 +13,14 @@ served in the same earthenware ttukbaegi (FoodPot.stewPot) and eaten over Kit.Fo
   at, dried residue in the bottom with spoon-scrape arcs, a few bits stuck to it (item 11). The egg's s0 is a crust of
   cooked egg left on the wall and floor.
 - The parts' Stew piece is kept invisible (ctx.keep_part show=False): the steam emitter's handle (Props.steam).
+- Every stage mesh's UVs are laid fresh by the pipeline (fresh_uv): a joined stage mixes pieces with and without UVs.
+
+Morsels (one held bite of a stew, for m7's table/_morsel.py, which fits it to the parts box and cuts the bites):
+    DISHES                                  {menu key (DoenjangJjigae, KimchiJjigae, GyeranJjim): stew module}
+    morsel_piece(ctx, food, name) -> obj    the stew's own solids (its LOOK["bite"], bottom to top) stacked into one
+                                            closed piece in the stew's colours: untagged, Blender axes, centred on x
+                                            and y, resting on z 0, smart-UV'd in 0..1; the same piece every call
+    morsel_inside(ctx, food) -> material    the cut face's material (LOOK["bite_inside"], unstained by the broth)
 
 A stew module calls build(ctx, look), its look a dict:
     kind       "broth" or "egg"
@@ -23,6 +31,7 @@ A stew module calls build(ctx, look), its look a dict:
     leftovers  [kind]: the bits left stuck in the scraped pot
     stain      how far the broth tints the pale solids (0..1)
 """
+import importlib
 import math
 import random
 
@@ -659,3 +668,69 @@ def build(ctx, look):
         shade(obj)
         out.append(ctx.tag(obj, ROLE_SOLID, stages=[stage], maps=[MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]))
     return out
+
+
+# ------------------------------------------------------------------------------------------- morsels
+
+DISHES = {"DoenjangJjigae": "stew_doenjang_jjigae", "KimchiJjigae": "stew_kimchi_jjigae",
+          "GyeranJjim": "stew_gyeran_jjim"}
+EGG_BITE = "egg"  # a LOOK["bite"] entry: a spoonful of the steamed egg (the others are table/_solids KINDS)
+BITE_EGG = (0.6, 0.75)  # a spoonful of egg: radius over the pot's TofuSize, height over that radius
+BITE_SINK = 0.35  # a piece laid on the one under it sinks this share of its height into it: one closed solid
+BITE_DRAPE = {"kimchi"}  # sheets laid arched over what is under them (a kimchi leaf folded over the pork)
+BITE_TURN = 35.0  # degrees a piece on top turns at most against the one under it
+
+
+def fresh_uv(obj):
+    """Drops the UVs a joined mesh carries from some of its parts (the rest would sit at 0, 0), so the pipeline's smart
+    UV lays every face."""
+    while obj.data.uv_layers:
+        obj.data.uv_layers.remove(obj.data.uv_layers[0])
+    return obj
+
+
+def _dish_look(food):
+    return importlib.import_module("table." + DISHES[food]).LOOK
+
+
+def morsel_piece(ctx, food, name):
+    """One held bite of the stew serving `food`; see the module header."""
+    look = _dish_look(food)
+    pot = ctx.values["Models"]["Pot"]
+    colour = _colour(ctx, look["broth"])
+    lk = _solids.looks(ctx, colour, look.get("stain", 0.0))
+    rnd = random.Random("bite/" + food)
+    parts, top = [], 0.0
+    for i, kind in enumerate(look["bite"]):
+        part = "%sPart%d" % (name, i)
+        if kind == EGG_BITE:
+            r = pot["TofuSize"] * BITE_EGG[0]
+            o = _solids.scoop(part, r, r * BITE_EGG[1], lk[_solids.EGG], rnd)
+        else:
+            o = _solids.make(kind, lk, pot, rnd, part)[0]
+        geometry.apply_modifiers(o)
+        turn = math.radians(rnd.uniform(-BITE_TURN, BITE_TURN)) if parts else 0.0
+        o.data.transform(mathutils.Euler((math.pi if kind in BITE_DRAPE else 0.0, 0.0, turn)).to_matrix().to_4x4())
+        lo = min(v.co.z for v in o.data.vertices)
+        hi = max(v.co.z for v in o.data.vertices)
+        o.data.transform(mathutils.Matrix.Translation((0.0, 0.0, (top - BITE_SINK * (hi - lo) if parts else 0.0) - lo)))
+        top = max(top, max(v.co.z for v in o.data.vertices))
+        parts.append(o)
+    obj = geometry.join(name, parts) if len(parts) > 1 else parts[0]
+    obj.name = obj.data.name = name
+    vs = [v.co for v in obj.data.vertices]
+    lo = [min(c[i] for c in vs) for i in range(3)]
+    hi = [max(c[i] for c in vs) for i in range(3)]
+    obj.data.transform(mathutils.Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])))
+    bake.ensure_uv(fresh_uv(obj))
+    return obj
+
+
+def morsel_inside(ctx, food):
+    """The material of a bitten face of that stew's morsel: its inside, which the broth has not stained."""
+    look = _dish_look(food)
+    key = look["bite_inside"]
+    if key == EGG_BITE:
+        colour = sh.blend(_colour(ctx, look["broth"]), sh.rgb(ctx, INSIDE_TOWARD), INSIDE_MIX)
+        return _solids.material(ctx, _solids.EGG, colour, 0.0)
+    return _solids.material(ctx, key, None, 0.0)

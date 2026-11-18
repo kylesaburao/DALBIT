@@ -7,7 +7,8 @@ Sizes come from the dump's values (Kit.Food.Models.Pot: TofuSize, ZucchiniR/T, S
 KimchiSize/W/H), passed in as `pot`; colours from the dump's finishes through _shade, built once per item into a
 `Looks` (a dict the caller holds, never module state).
 
-    looks(ctx, broth_rgb, stain) -> Looks             the solids' materials, each a touch stained by the broth
+    looks(ctx, broth_rgb, stain, keys=None) -> Looks  the solids' materials (all, or only keys), stained by the broth
+    material(ctx, key, broth_rgb, stain) -> material  one of them
     make(kind, looks, pot, rnd, name, scale=1) -> [object]   one solid (a chili ring joined with its seeds)
     scoop(name, r, h, mat, rnd) -> object             a spoonful of steamed egg set down
     KINDS                                             the solid kinds a stew's look may list
@@ -116,9 +117,15 @@ def _material(ctx, key, broth_rgb, stain):
     return mat
 
 
-def looks(ctx, broth_rgb, stain):
-    """Every solid's material for one item, stained `stain` of the way toward the broth's colour."""
-    return {k: _material(ctx, k, broth_rgb, stain) for k in list(LOOK) + [EGG]}
+def looks(ctx, broth_rgb, stain, keys=None):
+    """The solids' materials for one item (every one, or only `keys`), stained `stain` of the way toward the broth's
+    colour."""
+    return {k: _material(ctx, k, broth_rgb, stain) for k in (keys or list(LOOK) + [EGG])}
+
+
+def material(ctx, key, broth_rgb, stain):
+    """One solid's material (a LOOK key, or EGG with broth_rgb its colour), as looks() builds it."""
+    return _material(ctx, key, broth_rgb, stain)
 
 
 def _obj(name, bm, mats):

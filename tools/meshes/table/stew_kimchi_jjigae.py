@@ -9,6 +9,9 @@ LOOK = {
     "oil": ("Food.Models.Finish.OilSpot", 0.22),
     "flecks": ("Palette.Kimchi", "Palette.Bark", 0.4, 0.7, 1.3, 0.1, 90.0),
     "solids": [("kimchi", 13), ("pork", 7), ("tofu_slab", 5), ("onion", 4), ("scallion", 7)],
+    # a held bite (morsel_<food>, table/_stew.morsel_piece): its pieces bottom to top, and its cut face
+    "bite": ["pork", "kimchi"],
+    "bite_inside": "pork_lean",
     "leftovers": ["kimchi", "scallion"],
     "stain": 0.4,
 }
