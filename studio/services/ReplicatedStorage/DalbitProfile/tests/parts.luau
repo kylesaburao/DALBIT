@@ -667,7 +667,7 @@ end)
 
 test("Kit.Profile.Flair's slots are Setting's and the food recipes' TableDetail slots, each a house piece", function()
 	local S, D = Kit.Food.Setting, Kit.Food.Detail
-	local want = { [S.TableSlot] = true }
+	local want = {}
 	for _, slot in S.Slots do
 		want[slot] = true
 	end
@@ -710,7 +710,6 @@ test("the set the profile server sends is the shape Setting.equip stores", funct
 	for _, slot in Kit.Food.Setting.Slots do
 		check(stored[slot] == items[slot], `Setting reads {slot} as {tostring(stored[slot])}`)
 	end
-	check(stored[Kit.Food.Setting.TableSlot] == items[Kit.Food.Setting.TableSlot], "Setting reads no table slot")
 	Setting.equip(player, ProfileParts.flairSet(Kit, {}))
 	check(next(Setting.flairOf(player)) == nil, "an empty view sends a non-empty set")
 	Setting.equip(player, nil)

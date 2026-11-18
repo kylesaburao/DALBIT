@@ -17,7 +17,7 @@
 --                                          whose axis is the part's x, so its size is turned (y first) and it rolls a
 --                                          quarter turn about z to run up the tool's y
 --   WorkGearPlan.steelTongs(pair) -> { Shape }   the steel TONGS: two sticks pair.L long and pair.W thick, pair.Gap
---                                          apart between their centres (as HeldUtensil's pair), the fist at their hinge
+--                                          apart between their centres, the fist at their hinge
 --                                          end and the tips up the tool's y
 --   WorkGearPlan.fit(have, want) -> number?   the scale that makes a model have long want long; nil for a length that
 --                                          is not above 0

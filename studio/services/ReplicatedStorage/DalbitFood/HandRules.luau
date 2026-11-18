@@ -57,7 +57,7 @@
 --                                      Morsel: it has no model of its own to hold; a laid wrap or side as its own kind,
 --                                      target.laid); nil: not pickable
 --   HandRules.grillLift(piece) -> ItemKind      a grill piece in the hand: a side is a Side; a piece that still needs the
---                                      scissors, or is not done, is a Strip (tongs); a done, pickable piece is a Piece
+--                                      scissors, or is not done, is a Strip; a done, pickable piece is a Piece
 --   HandRules.pickableOf(chain, at, slabOf) -> P?   the hand client's pickable under a ray's hit (HandScene.pickableOf):
 --                                      chain is the hit and its ancestors, nearest first; each is looked up in `at` (the
 --                                      scene's read pickables by Model or slab), else through slabOf (a near grill piece's

@@ -17326,22 +17326,17 @@ for use, key in Kit.Food.Hand.Sounds do
 end
 -- the hand's server side (6b3-B2): seconds between the server's passes over the players for HandOn (on foot: an item
 -- they may pick within Kit.Food.Eat.Reach, or something held); the raw pieces on the meat platter one lifted strip
--- takes (a row of the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates
--- and desserts eaten with the spoon (item 43: bingsu, rice dishes and soups; the stew pot always is), by MenuData key
+-- takes (a row of the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43)
 Kit.Food.Hand.PresenceTick = 0.25
 -- studs past Kit.Food.Eat.Reach an on-foot hand stays on once on (HandRules.standingReach): no flicker at the edge
 Kit.Food.Hand.StandOffMargin = 1
 Kit.Food.Hand.StripPieces = Kit.Food.Models.StonePlate.Cols
 Kit.Food.Hand.KimchiBanchan = 1
--- the utensils a held morsel rides on besides the chopsticks (Kit.Food.Eat.Chopsticks): the tongs a strip, the spoon a
--- spoonful: the tongs as a pair of sticks L long and W thick, Gap apart; the spoon as one handle L long and W thick with
--- the table spoon's bowl (Kit.Food.Setting.Pieces.Spoon BowlR and BowlT) at its tip (HeldUtensil.shape)
+-- the staff's steel TONGS work tool (DalbitWork.WorkGear, WorkGearPlan.steelTongs): a pair of sticks L long and W
+-- thick, Gap apart (a diner's food rides the chopsticks alone, brief 74 item 35)
 Kit.Food.Hand.Tools = {
 	Tongs = { L = 1, W = 0.04, Gap = 0.08, Finish = Kit.Palette.Stainless },
-	Spoon = { L = 0.7, W = 0.04, Gap = 0, Finish = Kit.Palette.Stainless },
 }
-Kit.Food.Hand.SpoonItems =
-	{ CloudlineBingsu = true, KimchiFriedRice = true, SteamedRice = true, MidnightNaengmyeon = true }
 -- the spots (C1; ReplicatedStorage.DalbitFood.Spots): how many held things each kind of spot takes (the grill's is its
 -- record's slots, C4; Dip and Rest take none by placing). Item 43: a plate 6, a glass a spot, the scrap dish 12
 Kit.Food.Spot = {
@@ -17927,7 +17922,7 @@ Kit.Food.Tools = table.freeze({
 	-- lies in Workspace.DalbitFood/Tables/<LooseSpillKey> and clears after DropSeconds
 	TableBand = Plan.TABLE_TOP_Z * 2,
 	LooseSpillKey = "LooseSpills",
-	-- boolean attribute on a food Tool's utensil parts (its chopsticks or spoon): the hotbar's model leaves them out
+	-- boolean attribute on a food Tool's utensil parts (its chopsticks): the hotbar's model leaves them out
 	UtensilAttribute = "ToolUtensil",
 	-- attributes on a food or drink Tool's visible copy, set once when it is built at HeldScale (EatHeldModel) and kept
 	-- on the copy itself so they last as long as it does: GripAttribute (CFrame), its grip box's centre in its pivot's
@@ -17939,7 +17934,7 @@ Kit.Food.Tools = table.freeze({
 	GripKindAttribute = "ToolGripKind",
 	ScaleAttribute = "ToolScale",
 	-- a food or drink Tool's copy is this many times its table size (brief 40 answer 2): the glass, bottle or dish, or
-	-- the food on a utensil (the chopsticks or spoon keep their size); items on the table, the hotbar picture and
+	-- the food on a utensil (the chopsticks keep their size); items on the table, the hotbar picture and
 	-- dropped items keep their own sizes
 	HeldScale = 1.5,
 	-- how a Tool's copy sits in the hand by its Hand.ITEM kind (brief 40 answer 1; ServerScriptService.DalbitFood
@@ -18438,18 +18433,6 @@ Kit.Food.Setting = {
 			BandAt = 0.06,
 			BandL = 0.03,
 		},
-		-- the long stainless spoon: an oval bowl (two overlapping discs) on a neck widening to the handle's end
-		Spoon = {
-			L = 0.95,
-			BowlR = 0.075,
-			BowlStep = 0.035,
-			BowlT = 0.02,
-			NeckW = 0.028,
-			EndW = 0.045,
-			T = 0.016,
-			NeckShare = 0.25,
-			NeckBowl = 0.8,
-		}, -- NeckBowl: the bowl's narrower disc, toward the neck, a share of BowlR
 		-- the ceramic utensil rest under the eating ends (Under: its place from their tips, a share of their length): a
 		-- bar with a raised end each side
 		Rest = { L = 0.3, W = 0.07, H = 0.03, EndL = 0.05, EndH = 0.02, Under = 0.2 },
@@ -18531,11 +18514,8 @@ Kit.Food.Setting = {
 		Garlic = { Base = Kit.Palette.Ceramic, Toward = Kit.Palette.Oak, Mix = 0.2 },
 		Chilli = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Hood, Mix = 0.15 },
 	},
-	-- flair (6c): the slots a player's set may fill at their place, in the order a place lays them; TableSlot is the
-	-- table's, from the earliest-seated diner who has it (no Catalogue slot fills it: the TONGS slot is gone, brief 74
-	-- item 36)
+	-- flair (6c): the slots a player's set may fill at their place, in the order a place lays them
 	Slots = { "Chopsticks", "Cup", "Plate" },
-	TableSlot = "Tongs",
 	-- the simple recipes far off (brief 22 item 22; SettingRecipes): one part a piece in these finishes (the utensils
 	-- none)
 	Simple = {
