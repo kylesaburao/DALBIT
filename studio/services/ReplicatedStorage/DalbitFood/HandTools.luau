@@ -62,7 +62,6 @@ local UserInputService = game:GetService("UserInputService")
 local Hand = require("./Hand")
 local Spots = require("./Spots")
 local BiteRules = require("./BiteRules")
-local EatDepthNames = require("./EatDepthNames")
 local HandAim = require("./HandAim")
 local HandCompany = require("./HandCompany")
 local HandHold = require("./HandHold")
@@ -195,12 +194,10 @@ function HandTools.new(deps: Deps): Tools
 		}
 		local rec = ToolHit.tool(attrs, Kit.Food.Pour.SomaekFrom)
 		if rec ~= nil then
-			local hotUntil, cooledAt = t:GetAttribute(A.HotUntil), t:GetAttribute(EatDepthNames.ATTR.CooledAt)
-			rec.hot = BiteRules.hotAt(
-				if type(hotUntil) == "number" then hotUntil else nil,
-				if type(cooledAt) == "number" then cooledAt else nil,
-				workspace:GetServerTimeNow()
-			)
+			-- ToolWorld caps the Tool's HotUntil at the entry's CooledAt, so the Tool's own HotUntil is the whole test
+			local hotUntil = t:GetAttribute(A.HotUntil)
+			rec.hot =
+				BiteRules.hotAt(if type(hotUntil) == "number" then hotUntil else nil, nil, workspace:GetServerTimeNow())
 		end
 		return rec, t
 	end
