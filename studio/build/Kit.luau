@@ -12927,8 +12927,24 @@ Kit.Npc.ArriveEntryWait = 5
 -- on its way gives up after StuckTime and is set onto its place, and a party waits RegroupWait past its first arrival,
 -- so this covers the slowest of them; past it the star walks anyway
 Kit.Npc.StarHold = Kit.Npc.StuckTime + Kit.Npc.RegroupWait
--- an arriving party not out of the lift by now (a lift call, its guests' entry, the doors' settle, a star's hold and a
--- walk, each at its longest) is failed and removed, so none waits in Arrive for ever (seconds)
+-- the cars an arrival may call one after another (LifeArrive.callCars): a party bigger than one car calls again once
+-- the first car is summoned, each call waiting up to LiftWait
+Kit.Npc.ArriveCars = 3
+-- the longest an arriving party's bodies take to build before its lift is called (seconds; LifeArrive waits on every
+-- guest's build, which Life's guest thread bounds only by the server's load)
+Kit.Npc.ArriveBuildWait = 15
+-- an arriving party still in the lift stage by now is failed and removed (seconds; ArriveRules): the bodies' build, one
+-- summon wait per car (ArriveCars, each LiftWait), the cars' ready wait (one more LiftWait, the cars run together),
+-- the guests' entry (ArriveEntryWait) and the doors' settle (SettleHold), each at its longest
+Kit.Npc.ArriveLiftLimit = Kit.Npc.ArriveBuildWait
+	+ (Kit.Npc.ArriveCars + 1) * Kit.Npc.LiftWait
+	+ Kit.Npc.ArriveEntryWait
+	+ Kit.Lifts.SettleHold
+-- an arriving party out of the lift (its doors open) and not at the host desk's greeting by now is failed and removed
+-- (seconds; ArriveRules): a star's hold and the walk (WalkPatience), each at its longest
+Kit.Npc.ArriveWalkLimit = Kit.Npc.StarHold + Kit.Npc.WalkPatience
+-- the sky car's arrival deadline builds on this (Kit.Npc.SkyCar.ArriveLimit); the house's lift arrival uses
+-- ArriveLiftLimit and ArriveWalkLimit, one per stage (seconds)
 Kit.Npc.ArriveLimit = Kit.Npc.LiftWait
 	+ Kit.Npc.ArriveEntryWait
 	+ Kit.Lifts.SettleHold

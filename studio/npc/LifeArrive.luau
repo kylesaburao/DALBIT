@@ -11,12 +11,13 @@
 --
 --   LifeArrive.arriveThread(p)    -- the lift up (arrive) in a pcall: if it errors, every guest not yet in the house
 --                                 -- fails and the party goes on with the rest
---   LifeArrive.arriveStep(p, now) -- the Arrive state's step: removed if not out of the lift by ArriveLimit (the car's
+--   LifeArrive.arriveStep(p, now) -- the Arrive state's step: removed when its stage overruns its limit (ArriveRules: the
+--                                 -- lift stage ArriveLiftLimit, then the walk ArriveWalkLimit; one limit for the whole,
 --                                 -- p.arriveLimit, Kit.Npc.SkyCar.ArriveLimit, for a party the car took), then the
 --                                 -- greeting walk and its verdict (RegroupWait)
 --   LifeArrive.inArrivalCar(p)    -- whether any of its guests still stands in its arrival's cars (the ticket's aboard)
--- Kit values: Kit.Npc (Venues, LiftWait, StreetFloor, ArriveEntryWait, Tick, ArriveLimit, SpotReach, RegroupWait,
--- PartyGap, PartyRow, StarHold).
+-- Kit values: Kit.Npc (Venues, LiftWait, StreetFloor, ArriveEntryWait, Tick, ArriveLiftLimit, ArriveWalkLimit,
+-- SpotReach, RegroupWait, PartyGap, PartyRow, StarHold).
 -- Mirror of studio/npc/LifeArrive.luau in the project folder.
 
 local DalbitNpcs = script.Parent
@@ -32,6 +33,7 @@ local LifeWalkers = require(DalbitNpcs.LifeWalkers) :: any
 local LifeSkyCar = require("./LifeSkyCar")
 local ArriveSpots = require("./ArriveSpots")
 local FillOrder = require("./FillOrder")
+local ArriveRules = require("./ArriveRules")
 
 local Kit, Machine = D.Kit, D.Machine
 local NpcWalk = D.NpcWalk
@@ -54,6 +56,8 @@ type Staffer = any
 type WantRecord = any
 
 local LifeArrive = {}
+
+local ARRIVE_LIMITS: ArriveRules.Limits = { Lift = C.ArriveLiftLimit, Walk = C.ArriveWalkLimit }
 
 -- the cars for n guests (Lifts.arrive's tickets): one more while the spots so far leave guests out (ArriveSpots;
 -- a car's spots as its ticket first gives them), so no two share a spot; it stops at a car that does not come or has
@@ -291,9 +295,14 @@ local function greetWants(p: Party): (Member, number) -> WantRecord
 end
 
 local function arriveStep(p: Party, now: number)
-	-- not out of the lift by ArriveLimit (Arrive is the party's first state, so since is its start): failed and removed
-	if now - p.since >= (p.arriveLimit or C.ArriveLimit) then
-		warn("Life: party " .. p.id .. " never came out of the lift; removed")
+	-- the stage the party is in overran its own limit (ArriveRules): failed and removed. The walk stage counts from the
+	-- step that first sees the party out of its lift
+	if p.entered and p.enteredAt == nil then
+		p.enteredAt = now
+	end
+	local stage = ArriveRules.overrun(p.since, p.enteredAt, now, ARRIVE_LIMITS, p.arriveLimit)
+	if stage then
+		warn("Life: party " .. p.id .. " overran its arrival's " .. stage .. " limit; removed")
 		Machine.handle(p, Event.Failed, now, C, S.rng)
 		return
 	end
