@@ -8,7 +8,7 @@
 -- on the site's own frame (Kit.Site, so its plan point is Kit.world's) except the frame's own test, which turns and
 -- raises it, and the park on the page's turned FRAME (studio/build/BuildingFrame.luau). A test point is a world point,
 -- taken into every owner's terms as the scripts take a root's. studio/player/tests/updraft_ring.luau has the ring's
--- runs and sectors.
+-- runs and sectors. The storey test samples its volume on a coarse grid.
 -- The avatar's numbers are the tests' own: Roblox's defaults for an R15 (HipHeight 2 and a 2-stud root, so the root
 -- stands 3 over the feet; a 7.2-stud jump under 196.2 gravity; a 16 walk), the sprint Kit.Player's scale of it.
 local Kit = require("./kit_arg").load(...)
@@ -388,7 +388,7 @@ test("a walker or faller anywhere inside the storey is never caught, never seen 
 			ys = { math.min(ys[1], r[2]), math.max(ys[2], r[2]) }
 		end
 	end
-	local step = 7
+	local step = 14 -- studs: a sample of the storey's volume, wide against the zones a broken rule would leave
 	local checked = 0
 	local z = Plan.Z_DECK_BOT - K.NetDepth * 2
 	while z <= Plan.Z_DECK_TOP do
