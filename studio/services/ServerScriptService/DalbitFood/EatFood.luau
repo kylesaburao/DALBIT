@@ -4,7 +4,8 @@
 -- acts, each with the rules of FoodActRules and the rate of Kit.Food.Hand.Gaps by Hand.ACT (the legacy bite's is
 -- Interact's):
 -- - every food is several bites (brief 31, the user: "I want all food to support multi bite"): a held food gives
---   Kit.Food.Eat.Bites by its Hand.ITEM kind, set as it goes into the hand (EatHold's ctx.hold) and shown as
+--   Kit.Food.Eat.Bites by its Hand.ITEM kind (a grill strip's piece that many times its Grill.portions: an uncut strip
+--   takes more bites, brief 74 item 33), set as it goes into the hand (EatHold's ctx.hold) and shown as
 --   Hand.ATTR.BitesLeft. Each bite (FoodActRules.biteStep) is one SipAt on the eater, so one MEAL bite, lowers BitesLeft
 --   and trims the held food (EatHeldModel's trimHeld) until the last empties the hand. A piece, a side or a leaf held
 --   whole, and a wrap with all it holds, are gone on the last bite; a morsel off a shared dish takes one portion of it on
@@ -49,7 +50,7 @@
 --       taken.
 -- Types: FoodWorld, FoodActs, Deps, Bus, Job, Spot.
 -- Values: cfg (Kit.Food.Eat) Piece and Reach, and Levels (Kit.Food.Models.Levels); Kit.Food.Eat Bites and Portions
--- (with its LeftAttribute); Kit.Food.Table.PiecesAttribute; Kit.Food.Hand.Gaps; Kit.Food.Stew.
+-- (with its LeftAttribute); Kit.Food.Table.PiecesAttribute; Kit.Food.Hand.Gaps; Kit.Food.Stew; Kit.Food.Grill (Grill.portions).
 local EatHold = require("./EatHold")
 local EatNames = require("./EatNames")
 
@@ -66,6 +67,7 @@ type HeldRecord = EatHold.HeldRecord
 type Rules = typeof(require("../../ReplicatedStorage/DalbitFood/FoodActRules"))
 type HandNames = typeof(require("../../ReplicatedStorage/DalbitFood/Hand"))
 type StewModel = typeof(require("../../ReplicatedStorage/DalbitFood/Stew"))
+type GrillModel = typeof(require("../../ReplicatedStorage/DalbitFood/Grill"))
 type Portions = { Dish: { [string]: number } }
 type Names = {
 	Piece: string,
@@ -97,6 +99,8 @@ export type Deps = {
 	Stew: StewModel,
 	gaps: { [string]: number },
 	bites: { [string]: number },
+	-- a grill piece entry's bite-sized pieces (Grill.portions of its decoded attributes), nil for any other entry
+	portionsOf: (attrs: { [string]: any }) -> number?,
 	portions: Portions,
 	leftAttr: string, -- Kit.Food.Eat.Portions.LeftAttribute: a dish's share left
 	piecesAttr: string, -- Kit.Food.Table.PiecesAttribute: a mushroom plate's slices left
@@ -191,6 +195,7 @@ EatFood.SHARED = table.freeze({
 	Stew = "Stew",
 	Rules = "FoodActRules",
 	FoodModels = "FoodModels",
+	Grill = "Grill",
 })
 
 function EatFood.deps(load: (name: string) -> any, Kit: any, bus: Bus?, warnFn: (message: string) -> ()): Deps
@@ -201,6 +206,8 @@ function EatFood.deps(load: (name: string) -> any, Kit: any, bus: Bus?, warnFn: 
 	local leftAttr, piecesAttr = E.Portions.LeftAttribute, Kit.Food.Table.PiecesAttribute
 	assert(type(leftAttr) == "string", "EatFood: Kit.Food.Eat.Portions.LeftAttribute is not a name")
 	assert(type(piecesAttr) == "string", "EatFood: Kit.Food.Table.PiecesAttribute is not a name")
+	local Grill: GrillModel = load(EatFood.SHARED.Grill)
+	local grillCfg = Kit.Food.Grill
 	local dish: { [string]: boolean } = {}
 	for kind in E.Portions.Dish do
 		dish[kind] = true
@@ -212,6 +219,10 @@ function EatFood.deps(load: (name: string) -> any, Kit: any, bus: Bus?, warnFn: 
 		Stew = load(EatFood.SHARED.Stew),
 		gaps = Kit.Food.Hand.Gaps,
 		bites = E.Bites,
+		portionsOf = function(attrs: { [string]: any }): number?
+			local piece = Grill.decode(attrs)
+			return if piece ~= nil then Grill.portions(piece, grillCfg) else nil
+		end,
 		portions = E.Portions,
 		leftAttr = leftAttr,
 		piecesAttr = piecesAttr,
@@ -351,13 +362,16 @@ end
 
 -- ---------------------------------------------------------------- eat and feed
 
--- the bites the held food gives in all: set as it went into the hand (the hold hook), else from its kind now
-local function totalOf(d: Deps, rec: HeldRecord, kind: string): number
+-- the bites the held food gives in all: set as it went into the hand (the hold hook), else from its kind and, a grill
+-- piece, its portions now
+local function totalOf(s: Shared, d: Deps, rec: HeldRecord, kind: string): number
 	local set = rec.bitesTotal
 	if set ~= nil then
 		return set
 	end
-	local total = d.Rules.bitesFor(kind, d.bites)
+	local source = rec.source
+	local portions = if source ~= nil then d.portionsOf(s.world.attrs(source)) else nil
+	local total = d.Rules.bitesFor(kind, d.bites, portions)
 	rec.bitesTotal = total
 	return total
 end
@@ -387,8 +401,12 @@ local function biteInto(s: Shared, d: Deps, holder: Diner, eater: Diner, act: st
 	ctx.gesture(eater, ACT.bite)
 	world.setSipAt(eater, world.now())
 	rec.bites += 1
-	local step =
-		d.Rules.biteStep({ kind = kind, whole = rec.whole == true, taken = rec.bites, total = totalOf(d, rec, kind) })
+	local step = d.Rules.biteStep({
+		kind = kind,
+		whole = rec.whole == true,
+		taken = rec.bites,
+		total = totalOf(s, d, rec, kind),
+	})
 	if step.portion and live then
 		takeOnce(s, d, rec, source)
 	end
@@ -738,7 +756,7 @@ local function holdBites(s: Shared, d: Deps, char: Diner, rec: HeldRecord)
 	if kind == nil or d.Rules.FOOD[kind] ~= true then
 		return
 	end
-	local total = totalOf(d, rec, kind)
+	local total = totalOf(s, d, rec, kind)
 	if rec.source ~= nil and keepsOnSource(d, rec, kind) then
 		rec.bites = d.Rules.takenFrom(total, s.world.keptBites(rec.source))
 	end

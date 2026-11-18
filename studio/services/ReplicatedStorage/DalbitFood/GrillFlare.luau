@@ -13,17 +13,17 @@
 -- (its pos; a seed without pos makes a flare with no pos, which covers only the seed; a flare with a pos covers the
 -- pieces whose pos lies within cfg.Flare.Radius, a piece without pos never), lasting cfg.Flare.Lasts.
 --
--- Rates: a piece under the flare gets one boost { from, untilAt, rate = cfg.Flare.Rate }; GrillPiece.sideSeconds adds
--- (rate - 1) x the overlap of [max(from, downAt), min(now, untilAt)], so seconds stay analytic across the flare's
--- start and end, with nothing to bank at either boundary. A piece placed or flipped into a live flare gets a boost
--- from that moment; one placed or flipped elsewhere loses it. A dousing ends every boost at that moment. A cut's two
--- pieces keep the boost they shared. A piece flipped between a late step's flare start and the step itself only
--- takes the boost from its flip (the step could not see it before).
+-- Rates: a piece under the flare gets one boost { from, untilAt, rate = cfg.Flare.Rate }; GrillPiece.seconds adds
+-- (rate - 1) x the overlap of [max(from, since), min(now, untilAt)], so seconds stay analytic across the flare's
+-- start and end, with nothing to bank at either boundary. A piece placed into a live flare gets a boost from that
+-- moment; one placed elsewhere loses it. A dousing ends every boost at that moment. A cut's two pieces keep the boost
+-- they shared. A piece placed between a late step's flare start and the step itself only takes the boost from its
+-- placing (the step could not see it before).
 --
 --   GrillFlare.touch(grill, now)           -- bank fat seconds, then note whether a fatty piece is on now
 --   GrillFlare.active(grill, now)          -- the live flare, or nil
 --   GrillFlare.covers(flare, piece)        -- the piece is in the flare's spot
---   GrillFlare.enter(grill, piece, now)    -- give or drop the piece's boost for where it lies now (after place/flip)
+--   GrillFlare.enter(grill, piece, now)    -- give or drop the piece's boost for where it lies now (after a place)
 --   GrillFlare.step(grill, now, rng)       -- { Event }: FlareOut for a flare that has died, FlareStart for a new one
 --   GrillFlare.douse(grill, now)           -- water: the live flare goes out now; true if there was one
 local GrillPiece = require("./GrillPiece")

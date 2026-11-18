@@ -9,7 +9,10 @@
 --     MarbleMix = n,   how far raw fat sits toward the side's tone (0 pale .. 1 the tone)
 --     FatPull = n,     how far a fully burnt side drags its fat toward the side's tone
 --     Sear = { Color, Material, Mix, From, To },   grill-bar marks: the tone pulled Mix toward Color; hidden until the
---                                                  side's ramp position reaches From, fully shown at To (positions 0..3)
+--                                                  side's ramp position reaches From, fully shown at To (positions 0..3);
+--                                                  past To the pull deepens from Mix to all of Color at the ramp's end
+--                                                  (burnt at fraction 1: Kit.Food.Grill.BurntDeepen's full char), so a
+--                                                  burnt piece's marks are darker than a done one's
 --     Glaze = { Color, Material, Mix } }           a marinade's gloss: the tone pulled Mix toward Color
 --
 --   FoodTone.tone(tones, class, stage, fraction)      -> Color3, material name: the stage's tone blended `fraction`
@@ -67,7 +70,8 @@ function FoodTone.sear(tones, class: string, stage: string, fraction: number?)
 	local side = FoodTone.tone(tones, class, stage, fraction)
 	local position = (stageIndex(stage) - 1) + clamp01(fraction)
 	local shown = math.clamp((position - s.From) / (s.To - s.From), 0, 1)
-	return side:Lerp(s.Color, s.Mix), s.Material, 1 - shown
+	local charred = math.clamp((position - s.To) / (#FoodTone.STAGES - s.To), 0, 1)
+	return side:Lerp(s.Color, s.Mix + (1 - s.Mix) * charred), s.Material, 1 - shown
 end
 
 function FoodTone.glaze(tones, class: string, stage: string, fraction: number?)

@@ -180,7 +180,7 @@ export type Deps = ToolHold.Deps & {
 	max: number, -- Kit.Food.Tools.Max
 	food: Food,
 	drinks: Drinks,
-	-- FoodGrillHand's acts (EatGrill.get): land(key, piece, at, flip, actor) -> ok, full
+	-- FoodGrillHand's acts (EatGrill.get): land(key, piece, at, actor) -> ok, full
 	grill: () -> any?,
 }
 
@@ -523,7 +523,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		if g == nil or spot == nil then
 			return false, R.Spot
 		end
-		local ok, full = g.land(key, piece, world.positionOf(world.landing(spot, at)), false, world.actor(char))
+		local ok, full = g.land(key, piece, world.positionOf(world.landing(spot, at)), world.actor(char))
 		if not ok then
 			return false, if full then R.Spot else R.Gone
 		end

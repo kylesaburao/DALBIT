@@ -536,9 +536,9 @@ end)
 local ATTR = require("../../../ReplicatedStorage/DalbitFood/EatDepthNames").ATTR
 local SAUCE = require("../../../ReplicatedStorage/DalbitFood/EatDepthNames").SAUCE
 
--- a cooked piece picked whole off the table as the tool out, taken off the grill at w.clock
+-- a cooked piece picked whole off the table as the tool out
 local function pieceOut(w, me, item, over)
-	local attrs = { Frozen = true, FoodItem = item }
+	local attrs = { Frozen = true, FoodItem = item, CookSince = w.clock }
 	for k, v in over or {} do
 		attrs[k] = v
 	end
@@ -586,16 +586,16 @@ end)
 test("Tool grade: a piece's Tool shows its grade; a non-piece shows none", function()
 	local w = newWorld()
 	local me = player("a")
-	pieceOut(w, me, "Brisket", { Class = "Cut", Secs1 = 10, Secs2 = 12 })
-	eq(carried(w, me).tool.attrs.Grade, "Perfect", "both sides in the done window")
+	pieceOut(w, me, "Brisket", { Class = "Cut", CookSecs = 12 })
+	eq(carried(w, me).tool.attrs.Grade, "Perfect", "inside the done window")
 	local w2 = newWorld()
 	local them = player("b")
-	pieceOut(w2, them, "Brisket", { Class = "Cut", Secs1 = 10, Secs2 = 40 })
-	eq(carried(w2, them).tool.attrs.Grade, "Burnt", "a side past the char delay")
+	pieceOut(w2, them, "Brisket", { Class = "Cut", CookSecs = 40 })
+	eq(carried(w2, them).tool.attrs.Grade, "Burnt", "past the char delay")
 	local wUnder = newWorld()
 	local third = player("c")
-	pieceOut(wUnder, third, "Brisket", { Class = "Cut", Secs1 = 3, Secs2 = 12 })
-	eq(carried(wUnder, third).tool.attrs.Grade, "Under", "a side short of done")
+	pieceOut(wUnder, third, "Brisket", { Class = "Cut", CookSecs = 3 })
+	eq(carried(wUnder, third).tool.attrs.Grade, "Under", "short of done")
 	local wGlass = newWorld()
 	local you = player("d")
 	local glass = wGlass.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })

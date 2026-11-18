@@ -50,15 +50,13 @@ test("click: a raw meat plate at the table places a piece by the plate's entry i
 	eq(i.anim, "place")
 end)
 
-test("click: a cooking piece flips; a done or burnt one is taken", function()
+-- catches a click flipping a piece still cooking (brief 74 item 34: no flipping)
+test("click: a cooking piece is left to cook; a done or burnt one is taken", function()
 	local function on(state)
 		return Interact.click(seated(), { kind = "piece", key = "T1", pieceId = 7, pieceState = state }, CFG)
 	end
 	for _, s in { "raw", "cooking" } do
-		local i = on(s)
-		eq(i.args[1], "flip", s)
-		eq(i.args[3], 7)
-		eq(i.anim, "flip")
+		eq(on(s), nil, s)
 	end
 	for _, s in { "done", "burnt" } do
 		local i = on(s)
@@ -68,8 +66,11 @@ test("click: a cooking piece flips; a done or burnt one is taken", function()
 end)
 
 test("click: grilling goes on with a glass in hand", function()
-	local i =
-		Interact.click(seated({ held = "Glass" }), { kind = "piece", key = "T1", pieceId = 1, pieceState = "raw" }, CFG)
+	local i = Interact.click(
+		seated({ held = "Glass" }),
+		{ kind = "piece", key = "T1", pieceId = 1, pieceState = "done" },
+		CFG
+	)
 	eq(i.remote, "Grill")
 end)
 
@@ -189,7 +190,8 @@ test("check: pour needs a bottle with something in it and a glass in reach", fun
 end)
 
 test("check: the grill acts need a seat at that grill's table, nothing more", function()
-	eq(Interact.check("flip", facts({ targetKind = nil }), CFG), true)
+	eq(Interact.check("place", facts({ targetKind = nil }), CFG), true)
+	eq(Interact.check("flip", facts({ targetKind = nil }), CFG), false, "no flip act")
 	eq(select(2, Interact.check("take", facts({ targetKey = "T2" }), CFG)), "otherTable")
 	eq(Interact.check("nonsense", facts(), CFG), false)
 end)
@@ -202,7 +204,7 @@ test("names: ACTS and GRILL list ACT's and GRILL_ACT's values, in order, and eac
 		eq(Interact.ACTS[i], act, "ACTS " .. i)
 		eq(Interact.ACT[act], act, "ACT." .. act)
 	end
-	local grill = { "place", "flip", "take" }
+	local grill = { "place", "take" }
 	eq(#Interact.GRILL, #grill)
 	for i, act in grill do
 		eq(Interact.GRILL[i], act, "GRILL " .. i)
@@ -228,10 +230,10 @@ end)
 
 test("gapOf: the Grill remote's acts share one limiter key, an Act's act is its own", function()
 	local place = Interact.click(seated(), { kind = "meat", key = "T1", id = "12" }, CFG)
-	local flip = Interact.click(seated(), { kind = "piece", key = "T1", pieceId = 1, pieceState = "raw" }, CFG)
+	local take = Interact.click(seated(), { kind = "piece", key = "T1", pieceId = 1, pieceState = "done" }, CFG)
 	local bite = Interact.click(seated({ held = "Food" }), nil, CFG)
 	eq(place ~= nil and Interact.gapOf(place), Interact.GRILL_GAP)
-	eq(flip ~= nil and Interact.gapOf(flip), Interact.GRILL_GAP)
+	eq(take ~= nil and Interact.gapOf(take), Interact.GRILL_GAP)
 	eq(bite ~= nil and Interact.gapOf(bite), "bite")
 	eq(Interact.gapOf(Interact.toast()), "toast")
 end)

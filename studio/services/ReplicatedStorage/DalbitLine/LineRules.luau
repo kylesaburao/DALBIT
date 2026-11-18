@@ -7,10 +7,10 @@
 --   LineRules.holdMark(step, held)                   Mark? for SIMMER, STEAM, BREW; nil when released too early (cancel)
 --   LineRules.holdOf(step)                           the step's LineConfig.HoldBand; nil when the step is not held
 --   LineRules.holdCap(step)                          the band's capTo (seconds the prompt completes on its own); nil when not held
---   LineRules.flipConfig(cookSeconds)                the grill Config of FLIP's one-sided class
+--   LineRules.flipConfig(cookSeconds)                the grill Config of FLIP's class
 --   LineRules.flipMark(fryAt, flipAt, cookSeconds)   Mark from the FRY to FLIP gap against that class's stages
 --   LineRules.pieceMark(piece, now, cfg)             Mark of a grill piece taken off at now (TABLESIDE GRILL's take): PERFECT
---                                                    when it is done inside its window, GOOD when a done side has begun to
+--                                                    when it is done inside its window, GOOD when a done piece has begun to
 --                                                    char, PLAIN otherwise (raw, cooking or burnt)
 --   LineRules.ringPhase(now, startAt, period)        the ring's phase 0..1 (a pure function of time)
 --   LineRules.ringMark(step, phase)                  Mark for PLATE, ASSEMBLE, SCOOP
@@ -81,7 +81,6 @@ function LineRules.flipConfig(cookSeconds: number): Config
 			[LineConfig.FlipClass] = {
 				Kind = GrillPiece.KIND.Side,
 				Fatty = false,
-				Flip = false,
 				BrowningAt = s.BrowningAt * cookSeconds,
 				DoneAt = s.DoneAt * cookSeconds,
 				DoneWindow = s.DoneWindow * cookSeconds,
@@ -104,15 +103,14 @@ function LineRules.flipConfig(cookSeconds: number): Config
 	}
 end
 
--- the synthetic one-side piece FRY lays down at fryAt
+-- the synthetic piece FRY lays down at fryAt
 local function friedPiece(fryAt: number): GrillPiece.Piece
 	return {
 		id = 0,
 		cut = LineConfig.FlipClass,
 		cls = LineConfig.FlipClass,
-		down = 1,
-		downAt = fryAt,
-		secs = { 0, 0 },
+		since = fryAt,
+		secs = 0,
 		frozen = false,
 		strip = 0,
 		cutIndex = 0,
@@ -123,7 +121,7 @@ end
 
 function LineRules.flipMark(fryAt: number, flipAt: number, cookSeconds: number): Mark
 	local cfg = LineRules.flipConfig(cookSeconds)
-	local stage, fraction = GrillPiece.stage(friedPiece(fryAt), 1, math.max(flipAt, fryAt), cfg)
+	local stage, fraction = GrillPiece.stage(friedPiece(fryAt), math.max(flipAt, fryAt), cfg)
 	if stage == STAGE.Done then
 		if fraction > 0 then
 			return Mark.Good -- the side has begun to char
@@ -140,14 +138,8 @@ function LineRules.pieceMark(piece: GrillPiece.Piece, now: number, cfg: Config):
 	if GrillPiece.state(piece, now, cfg) ~= GrillPiece.STATE.Done then
 		return Mark.Plain
 	end
-	local charring = false
-	for side = 1, 2 do
-		local stage, fraction = GrillPiece.stage(piece, side, now, cfg)
-		if stage == STAGE.Done and fraction > 0 then
-			charring = true
-		end
-	end
-	return if charring then Mark.Good else Mark.Perfect
+	local _, fraction = GrillPiece.stage(piece, now, cfg)
+	return if fraction > 0 then Mark.Good else Mark.Perfect
 end
 
 function LineRules.ringPhase(now: number, startAt: number, period: number): number

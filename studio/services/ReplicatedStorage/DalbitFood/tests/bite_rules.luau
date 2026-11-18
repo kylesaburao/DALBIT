@@ -35,72 +35,53 @@ end
 local cfg = Kit.Food.Grill
 local GRADE = EatDepthNames.GRADE
 
--- the first class of each shape, found by its Kind and Flip
-local function classOf(kind: string, flip: boolean): (string, any)
+-- the first class of a Kind
+local function classOf(kind: string): (string, any)
 	for name, class in cfg.Classes do
-		if class.Kind == kind and class.Flip == flip then
+		if class.Kind == kind then
 			return name, class
 		end
 	end
-	error("no class of " .. kind .. " Flip " .. tostring(flip))
+	error("no class of " .. kind)
 end
-local meatName, meat = classOf("meat", true)
-local sideName, side = classOf("side", false)
-local function piece(class: string, s1: number, s2: number): any
-	return { class = class, secs1 = s1, secs2 = s2 }
+local meatName, meat = classOf("meat")
+local sideName, side = classOf("side")
+local function piece(class: string, secs: number): any
+	return { class = class, secs = secs }
 end
 local burntAt = meat.DoneAt + meat.DoneWindow + cfg.CharDelay
 
-test("a meat piece with both sides inside the window is Perfect, at the window's first second too", function()
-	eq(BiteRules.grade(piece(meatName, meat.DoneAt, meat.DoneAt), cfg), GRADE.Perfect, "both at DoneAt")
-	eq(
-		BiteRules.grade(piece(meatName, meat.DoneAt + 1, meat.DoneAt + meat.DoneWindow - 0.5), cfg),
-		GRADE.Perfect,
-		"inside"
-	)
+-- catches PERFECT missing a piece cooked through as one inside its window (brief 74 item 34: one doneness)
+test("a meat piece inside its window is Perfect, at the window's first second too", function()
+	eq(BiteRules.grade(piece(meatName, meat.DoneAt), cfg), GRADE.Perfect, "at DoneAt")
+	eq(BiteRules.grade(piece(meatName, meat.DoneAt + meat.DoneWindow - 0.5), cfg), GRADE.Perfect, "inside")
 end)
 
-test("one side short of done is Under, not Done (catches judging only the face down)", function()
-	eq(BiteRules.grade(piece(meatName, meat.DoneAt, meat.DoneAt - 1), cfg), GRADE.Under, "a raw side")
-	eq(BiteRules.grade(piece(meatName, 0, 0), cfg), GRADE.Under, "raw")
+test("short of done is Under", function()
+	eq(BiteRules.grade(piece(meatName, meat.DoneAt - 1), cfg), GRADE.Under, "nearly done")
+	eq(BiteRules.grade(piece(meatName, 0), cfg), GRADE.Under, "raw")
 end)
 
-test("a side past the window but not burnt makes the piece Done, not Perfect", function()
-	local past = meat.DoneAt + meat.DoneWindow
-	eq(BiteRules.grade(piece(meatName, meat.DoneAt, past), cfg), GRADE.Done, "window end is outside it")
-	eq(BiteRules.grade(piece(meatName, past, past), cfg), GRADE.Done, "both past")
+test("past the window but not burnt is Done, not Perfect", function()
+	eq(BiteRules.grade(piece(meatName, meat.DoneAt + meat.DoneWindow), cfg), GRADE.Done, "window end is outside it")
 end)
 
-test("burnt at DoneAt + DoneWindow + CharDelay on either side", function()
-	eq(BiteRules.grade(piece(meatName, meat.DoneAt, burntAt), cfg), GRADE.Burnt, "one side burnt")
-	eq(BiteRules.grade(piece(meatName, burntAt - 0.5, burntAt - 0.5), cfg), GRADE.Done, "just short of burnt")
+test("burnt at DoneAt + DoneWindow + CharDelay", function()
+	eq(BiteRules.grade(piece(meatName, burntAt), cfg), GRADE.Burnt, "burnt")
+	eq(BiteRules.grade(piece(meatName, burntAt - 0.5), cfg), GRADE.Done, "just short of burnt")
 end)
 
 test("a grill side is never Perfect", function()
-	eq(BiteRules.grade(piece(sideName, side.DoneAt, side.DoneAt), cfg), GRADE.Done, "a done side")
-end)
-
-test("a one-sided meat class judges its cooked side only", function()
-	local oneName, one
-	for name, class in cfg.Classes do
-		if class.Kind == "meat" and not class.Flip then
-			oneName, one = name, class
-		end
-	end
-	if oneName == nil then
-		return -- Kit has no one-sided meat class: nothing to check
-	end
-	eq(BiteRules.grade(piece(oneName, one.DoneAt, 0), cfg), GRADE.Perfect, "cooked side one")
-	eq(BiteRules.grade(piece(oneName, 0, one.DoneAt), cfg), GRADE.Perfect, "cooked side two")
+	eq(BiteRules.grade(piece(sideName, side.DoneAt), cfg), GRADE.Done, "a done side")
 end)
 
 test("an unknown class is Under", function()
-	eq(BiteRules.grade(piece("NoSuchClass", 99, 99), cfg), GRADE.Under, "unknown")
+	eq(BiteRules.grade(piece("NoSuchClass", 99), cfg), GRADE.Under, "unknown")
 end)
 
 -- catches: a missing grade on a Tool's piece, and a nil piece giving one
 test("toolGrade is the piece's grade; a nil piece gives nil", function()
-	eq(BiteRules.toolGrade(piece(meatName, meat.DoneAt, meat.DoneAt), cfg), GRADE.Perfect, "the grade")
+	eq(BiteRules.toolGrade(piece(meatName, meat.DoneAt), cfg), GRADE.Perfect, "the grade")
 	eq(BiteRules.toolGrade(nil, cfg), nil, "no piece, no grade")
 end)
 

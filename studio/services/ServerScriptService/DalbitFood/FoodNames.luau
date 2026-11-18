@@ -11,7 +11,7 @@
 --   FoodNames.RECIPE   the TableItems recipes Food lays itself (a gift's card, a taken piece)
 --   FoodNames.PREFIX   the name prefixes of a grill piece's slab (Piece_<id>) and a table's tablet (Tablet_<key>)
 --   FoodNames.TRAY     the service-car tray's base part (FoodModels.tray's board)
---   FoodNames.GRILL_ACT the Grill remote's acts (its first argument): place a MeatPlate's piece, flip, take
+--   FoodNames.GRILL_ACT the Grill remote's acts (its first argument): place a MeatPlate's piece, take
 --   FoodNames.DONE     the NPC grill act FoodGrill.npcGrill reports beside Grill.npcStep's (Grill.ACTION)
 --   FoodNames.EVENT    the order event's and the perfect-piece event's names (OrderPlaced, PerfectPiece)
 --   FoodNames.GIFT     a gift ticket's owner prefix, and FoodBus.sendGift's refusal reasons
@@ -104,7 +104,6 @@ FoodNames.TRAY = table.freeze({
 
 FoodNames.GRILL_ACT = table.freeze({
 	place = "place",
-	flip = "flip",
 	take = "take",
 })
 

@@ -214,8 +214,8 @@ local function toolsOf(
 		ToolRules = cfg.ToolRules,
 		store = ToolStore.new(),
 		max = cfg.max,
-		bitesFor = function(kind: string): number
-			return Rules.bitesFor(kind, bites)
+		bitesFor = function(kind: string, entry: any): number
+			return Rules.bitesFor(kind, bites, foodDeps.portionsOf(world.attrs(entry)))
 		end,
 		handReturn = h.handReturn,
 		food = {

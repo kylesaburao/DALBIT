@@ -108,31 +108,22 @@ local function stoneSlab(parent: Instance, name: string, pivot: CFrame, L: numbe
 end
 
 -- ---------------------------------------------------------------- pieces
--- the side table of FoodModels.meat holding a Grill side's parts
-local function sideName(side: number): string
-	return if side == M.SideDown then "bottom" else "top"
-end
+-- the side tables of FoodModels.meat: its bottom and its top
+local FACES = table.freeze({ "bottom", "top" })
 
--- a frozen piece's meat coloured as it was taken, its Down side down (turned about its middle)
+-- a frozen piece's meat coloured as it was taken, both faces at its one stage
 local function cooked(built: any, piece: Piece)
-	for side = 1, 2 do
-		local stage, fraction = Grill.stage(piece, side, piece.downAt, Kit.Food.Grill)
-		FoodModels.recolour(built, sideName(side), stage, fraction)
-	end
-	if piece.down ~= M.SideDown then
-		local model = built.model
-		local pivot = model:GetPivot()
-		local centre = model:GetBoundingBox().Position
-		local turn = CFrame.fromAxisAngle(pivot.RightVector, math.pi)
-		model:PivotTo(CFrame.new(centre) * turn * CFrame.new(-centre) * pivot)
+	local stage, fraction = Grill.stage(piece, piece.since, Kit.Food.Grill)
+	for _, face in FACES do
+		FoodModels.recolour(built, face, stage, fraction)
 	end
 end
 
--- a slab coloured as the piece's up side
+-- a slab coloured as the piece's stage
 local function slabOf(m: Instance, name: string, cutKind: string, class: string?, cf: CFrame, piece: Piece?)
 	local p = FoodModels.slab(m, name, cutKind, class, cf, if piece ~= nil then piece.len else nil)
 	if piece then
-		local stage, fraction = Grill.stage(piece, 3 - piece.down, piece.downAt, Kit.Food.Grill)
+		local stage, fraction = Grill.stage(piece, piece.since, Kit.Food.Grill)
 		local color, material = FoodModels.tone(cutKind, stage, fraction, class)
 		p.Color = color
 		local mat = Enum.Material:FromName(material)

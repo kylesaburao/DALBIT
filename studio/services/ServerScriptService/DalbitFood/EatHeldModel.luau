@@ -347,7 +347,7 @@ function EatHeldModel.install(world: any, m: any)
 			local piece = Grill.decode(source:GetAttributes())
 			local cutKind = if piece ~= nil then Kit.Food.Table.CutKind[piece.cls] else nil
 			if piece ~= nil and cutKind ~= nil then
-				local stage, fraction = Grill.stage(piece, piece.down, piece.downAt, Kit.Food.Grill)
+				local stage, fraction = Grill.stage(piece, piece.since, Kit.Food.Grill)
 				local color, material = FoodModels.tone(cutKind, stage, fraction, source:GetAttribute(A.MeatClass))
 				local enum = Enum.Material:FromName(material)
 				if enum ~= nil then

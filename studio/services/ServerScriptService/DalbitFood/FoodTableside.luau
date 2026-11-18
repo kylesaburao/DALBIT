@@ -4,7 +4,7 @@
 -- FoodBus.grillSeam with what it returns, so DalbitTableside.Tableside needs no more of DalbitFood than that seam.
 --
 --   FoodTableside.new(d: Deps) -> Built   { seam, cleared }
---     seam      Seam: now, load, pieces, hasDiner, plated, requested, ensureJob, reach, turn, take, onCleared
+--     seam      Seam: now, load, pieces, hasDiner, plated, requested, ensureJob, reach, take, onCleared
 --     cleared(key)   the sitting ended (FoodGrill.onClear): every onCleared listener is told
 -- A take lands on the requester's plate when they still sit at the table with a plate, else on the plate of a seat chosen by
 -- FoodGrill.takerSeat; with no plate anywhere it lands nowhere and the piece stays on the grill.
@@ -14,7 +14,6 @@ type Inst = any
 export type Deps = {
 	grill: {
 		load: (key: string) -> (number, number),
-		turn: (key: string, id: any, actor: any) -> any?,
 		takeCredited: (key: string, id: any, seat: Inst?) -> any?,
 	},
 	takerSeat: (seats: { Inst }, hasPlate: (Inst) -> boolean, pick: (n: number) -> number) -> Inst?,
@@ -41,7 +40,6 @@ export type Seam = {
 	requested: (key: string) -> boolean,
 	ensureJob: (key: string) -> boolean,
 	reach: (character: Inst, key: string) -> boolean,
-	turn: (key: string, id: number, actor: number) -> any?,
 	take: (key: string, id: number) -> any?,
 	onCleared: (fn: (key: string) -> ()) -> () -> (),
 }
@@ -90,9 +88,6 @@ function FoodTableside.new(d: Deps): Built
 			return d.grillFor.isOpen(key) or d.post(key)
 		end,
 		reach = d.tables.staffReach,
-		turn = function(key: string, id: number, actor: number): any?
-			return d.grill.turn(key, id, actor)
-		end,
 		take = function(key: string, id: number): any?
 			local seat = takeSeat(key)
 			if seat == nil then

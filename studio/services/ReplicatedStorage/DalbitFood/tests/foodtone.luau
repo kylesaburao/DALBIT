@@ -160,6 +160,19 @@ test("sear: hidden through the first stage, fully shown from the second stage's 
 	sameColour(c, tones.Classes.Beef.done.Color:Lerp(tones.Sear.Color, 0.5), "darker than the tone")
 end)
 
+-- catches the sear marks fully in by done and no darker after (brief 74 item 34: with no flip, burning is the cooking
+-- cue left): a burnt piece's sear is darker than a done one's, and it deepens through the burnt stage
+test("sear: past done the marks deepen, a burnt piece's darker than a done one's", function()
+	local tones = makeTones()
+	local function dark(stage, fraction)
+		local c = FoodTone.sear(tones, "Pork", stage, fraction)
+		return c.R + c.G + c.B
+	end
+	assert(dark("burnt", 0) < dark("done", 0), "burnt sear darker than done")
+	assert(dark("burnt", 1) < dark("burnt", 0), "deepens through burnt")
+	sameColour(FoodTone.sear(tones, "Pork", "burnt", 1), tones.Sear.Color, "full char is the sear colour")
+end)
+
 test("glaze: the tone pulled Mix toward the glaze colour", function()
 	local tones = makeTones()
 	local c, m = FoodTone.glaze(tones, "Pork", "done", 0)
