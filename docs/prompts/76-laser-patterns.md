@@ -125,3 +125,16 @@ user's word.
 22. **Fire:** no RoomShow means no gate: the lasers fire as they did before brief 76, never dark. A merged onset is
     all-or-nothing: accepted. A STAFF force is never chopped: correct.
 23. **Main sections** stay static at one beam (item 16's consequence): noted, no change this pass.
+
+## Round 5 (2026-11-17, the item 13 Play, through director d2)
+
+The user, mid-Play: "a lot of the times, the lasers seem like they flash ON way too quickly and don't really hold. I
+still want a high firing rate but it looks like a duty cycle of 5% on, 95% off sometimes". Cause (lasers): drops fire
+on the finest grid at or above the 20-a-second gap with the on-time capped at half the gap, so about 29 ms (under 2
+frames) at 128 bpm. Asked to mix "fun gameplay, and professional look".
+
+24. **Flash hold:** "Hold, with drop peaks" (Rec). Every laser flash holds at least about 4 frames (a Kit value) and
+    fills about two-thirds of its gap, so beams read solid everywhere. For the first bar of each drop, lasers go as fast
+    as a flash can still be seen, about 3 frames on (around 12 a second per laser), with the white downbeat hits and
+    strobes on top. The 20-a-second limit stays as the ceiling. Lands as a follow-up right after brief 76 ("Right
+    after").
