@@ -1,0 +1,225 @@
+"""Cloudline bingsu (shaved milk ice with injeolmi) on the house plate: a tall drift of feathery milk snow, its crown
+dusted with roasted soybean powder, injeolmi rice cake cubes and sliced almonds over it. Each stage is one sculpt of
+the whole dish: the drift lower and narrower with spoon hollows taken from the front, the cubes and almonds fewer, and
+a milky melt pool spreading round its foot, browner with powder as it goes. p0 is the melt pool, powder streaks and a
+last almond slice."""
+import math
+
+import bmesh
+import bpy
+
+from lib import geometry
+from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
+from table import _kit as kit
+from table import _plated
+from table import _plated_food as pf
+
+NAME = "ShavedIce"
+REACH = 0.7  # the drift's foot radius over the well's flat radius
+PEAK = 0.25  # a drift is peaked: its middle rises this share above the mound it starts from
+BUMPS = 0.12  # the mound's lumps, a share of its height
+SHRINK_R = 0.6  # the foot radius left at the last portion, a share of the full
+CUBES = 8
+CUBE = 0.034  # studs, an injeolmi cube's side
+ALMONDS = 14
+SCOOPS_PER = 2  # spoon hollows per portion eaten
+POOL_T = 0.003
+SCOOP_KEEP = 0.75  # a spoon hollow is skipped if it would leave less than this share of the drift's volume
+ICE_ROUGH = 0.42
+DETAILS = (("whole dish", [0, 0.17, 0], 0.8, 35, 25), ("from above", [0, 0.17, 0], 0.8, 0, 85),
+           ("ice and powder", [0.1, 0.25, 0], 0.3, 25, 35))
+
+
+def _mats(ctx):
+    ice = pf.food_material("MilkIce", pf.look(ctx, "Food"), ICE_ROUGH, sss=0.3)
+    flake = pf.cup.noise(ice, 1.0, 160.0, detail=8.0, rough=0.7, distortion=0.6)
+    pf.cup.bump(ice, flake, 0.9, 0.003, 1.0)
+    pf.cup.speckle(ice, 1.0, 300.0, 0.15, value=0.08, sat=-0.3)
+    dust = pf.cup.noise(ice, 1.0, 35.0, detail=5.0)
+    fac = pf.cup.math_op(ice, "MULTIPLY", pf.mask_socket(ice), pf.cup.remap(ice, dust, 0.3, 0.55, 0.55, 1.0))
+    pf.blend(ice, pf.ACCENT["Injeolmi"], fac)
+    cake = pf.food_material("RiceCake", pf.ACCENT["Injeolmi"], 0.8)
+    pf.surface(cake, 120.0, 0.12, bump=0.6, depth=0.001)
+    almond = pf.food_material("Almond", pf.ACCENT["Almond"], 0.65)
+    pf.surface(almond, 90.0, 0.08, stretch=(3.0, 1.0, 1.0))
+    pf.by_mask(almond, value=-0.45, sat=0.35)
+    pool = pf.food_material("MilkPool", pf.ACCENT["CondensedMilk"], 0.1)
+    pf.surface(pool, 30.0, 0.04)
+    pf.blend(pool, pf.ACCENT["Injeolmi"], pf.cup.math_op(pool, "MULTIPLY", pf.mask_socket(pool),
+                                                          pf.cup.noise(pool, 1.0, 40.0)))
+    return {"ice": ice, "cake": cake, "almond": almond, "pool": pool}
+
+
+def _dims(ctx, well, stage):
+    """(foot radius, mound height) at a stage: the radius shrinks by portions eaten; the height follows the stage's
+    parts box, so the drift's peak plus a cube on it reach the box's top."""
+    n = pf.portions_left(ctx, ctx.stages[0])
+    t = (n - pf.portions_left(ctx, stage)) / max(1, n - 1)
+    r = well["r"] * REACH * (1 - (1 - SHRINK_R) * t)
+    room = pf.stage_top(ctx, stage) - well["top"] - CUBE
+    return r, max(room, CUBE) / ((1 + PEAK) * (1 + BUMPS / 2))
+
+
+def _volume(obj):
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    v = bm.calc_volume(signed=True)
+    bm.free()
+    return v
+
+
+def _scoop(obj, cutter):
+    """Takes a spoon hollow (cutter) out of the drift, unless the cut would gut it (an exact boolean on a lumpy mound
+    can go wrong): then the drift is left as it was."""
+    before = obj.data.copy()
+    vol = _volume(obj)
+    pf.subtract(obj, cutter)
+    after = _volume(obj)
+    if after * vol <= 0 or abs(after) < abs(vol) * SCOOP_KEEP:
+        print("%s: a spoon hollow skipped (volume %.6f -> %.6f)" % (obj.name, vol, after))
+        cut = obj.data
+        obj.data = before
+        bpy.data.meshes.remove(cut)
+    else:
+        bpy.data.meshes.remove(before)
+
+
+def _drift(name, ctx, stage, well, mats):
+    r, h = _dims(ctx, well, stage)
+    n = pf.portions_left(ctx, ctx.stages[0])
+    left = pf.portions_left(ctx, stage)
+    obj = kit.mound(name, r, h, seed=3.0 + left * 0.37, bumps=BUMPS, segments=96)
+    for v in obj.data.vertices:
+        if v.co.z > 0:
+            v.co.z += 0.004 * pf.n3(v.co.x * 90, v.co.y * 90, v.co.z * 90)
+    # a drift is peaked, not a dome
+    for v in obj.data.vertices:
+        rr = math.hypot(v.co.x, v.co.y) / r
+        v.co.z *= 1 + PEAK * (1 - rr) ** 2
+    pf.place(obj, z=well["top"])
+    obj.data.materials.append(mats["ice"])
+    rnd = kit.rng(ctx, "scoop", stage)
+    for k in range(SCOOPS_PER * (n - left)):
+        a = rnd.uniform(-1.0, 1.0)
+        rad = r * rnd.uniform(0.25, 0.4)
+        at = r * rnd.uniform(0.55, 0.95)
+        _scoop(obj, pf.ellipsoid((at * math.cos(a), at * math.sin(a), well["top"] + h * rnd.uniform(0.4, 0.85)),
+                                      (rad, rad * 0.8, rad * 0.7), segments=18, rings=10))
+
+    def dusted(co):
+        z = (co.z - well["top"]) / max(h, 1e-6)
+        outer = r * math.sqrt(max(0.0, 1 - min(1.0, z) ** 2)) * 0.8
+        if math.hypot(co.x, co.y) < outer - 0.01:
+            return 0.0
+        return min(1.0, max(0.0, (z - 0.2) / 0.35))
+    pf.mask(obj, dusted)
+    return obj, r, h
+
+
+def _surface_z(obj, x, y):
+    """The drift's top at (x, y), by the highest vertex nearby."""
+    best = None
+    for v in obj.data.vertices:
+        if abs(v.co.x - x) < 0.02 and abs(v.co.y - y) < 0.02:
+            best = v.co.z if best is None else max(best, v.co.z)
+    return best
+
+
+def _toppings(ctx, stage, well, mats, drift, r, h):
+    n = pf.portions_left(ctx, ctx.stages[0])
+    left = pf.portions_left(ctx, stage)
+    rnd = kit.rng(ctx, "top", stage)
+    parts = []
+    k_cubes = max(0, round(CUBES * left / n))
+    for k in range(k_cubes):
+        a, at = rnd.uniform(0, pf.TAU), r * rnd.uniform(0.0, 0.55)
+        x, y = at * math.cos(a), at * math.sin(a)
+        z = _surface_z(drift, x, y)
+        if z is None:
+            continue
+        c = kit.piece("Cube%s%d" % (stage, k), (CUBE * rnd.uniform(0.85, 1.15), CUBE, CUBE * rnd.uniform(0.8, 1.0)),
+                      CUBE * 0.22)
+        geometry.apply_modifiers(c)
+        pf.place(c, x, y, z + CUBE * 0.25, turn=rnd.uniform(0, pf.TAU), tilt=(rnd.uniform(-0.4, 0.4), rnd.uniform(-0.4, 0.4)))
+        c.data.materials.append(mats["cake"])
+        parts.append(c)
+    k_alm = max(0, round(ALMONDS * left / n))
+    for k in range(k_alm):
+        a, at = rnd.uniform(0, pf.TAU), r * rnd.uniform(0.0, 0.7)
+        x, y = at * math.cos(a), at * math.sin(a)
+        z = _surface_z(drift, x, y)
+        if z is None:
+            continue
+        parts.append(_almond("Alm%s%d" % (stage, k), x, y, z + 0.002, rnd, mats))
+    return parts
+
+
+def _almond(name, x, y, z, rnd, mats):
+    s = geometry.cylinder(name, 0.011, 0.002, segments=16)
+    for v in s.data.vertices:
+        v.co.x *= 1.9 * (1 + 0.3 * v.co.x / 0.011)
+    pf.mask(s, lambda co: 1.0 if math.hypot(co.x / 1.9, co.y) > 0.0095 else 0.0)
+    pf.place(s, x, y, z, turn=rnd.uniform(0, pf.TAU), tilt=(rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6)))
+    s.data.materials.append(mats["almond"])
+    return s
+
+
+def _pool(ctx, stage, well, mats, r):
+    e = pf.eaten(ctx, stage)
+    rnd = kit.rng(ctx, "pool", stage)
+    base = r * (0.7 + 0.5 * e) if stage != ctx.stages[-1] else well["r"] * 0.55
+    pool = pf.blob("Pool%s" % stage, (0.0, 0.0), base, POOL_T * (0.6 + e), seed=0.8, z0=well["top"] - POOL_T * 0.3,
+                   wobble=0.12 + 0.15 * e)
+    pf.mask(pool, lambda co: min(1.0, 0.25 + e * 0.8))
+    pool.data.materials.append(mats["pool"])
+    parts = [pool]
+    if stage == ctx.stages[-1]:
+        parts.append(_almond("AlmLast", well["r"] * 0.3, -well["r"] * 0.2, well["top"] + POOL_T * 1.5, rnd, mats))
+        for k in range(3):
+            a = rnd.uniform(0, pf.TAU)
+            st = pf.blob("Streak%d" % k, (well["r"] * 0.35 * math.cos(a), well["r"] * 0.35 * math.sin(a)),
+                         well["r"] * 0.25, POOL_T * 0.8, seed=k + 2.2, z0=well["top"] - POOL_T * 0.1, wobble=0.3,
+                         squash=(1.0, 0.18), turn=a + 1.4)
+            pf.mask(st, lambda co: 1.0)
+            st.data.materials.append(mats["pool"])
+            parts.append(st)
+    return parts
+
+
+def build(ctx):
+    plate, well = _plated.house_plate(ctx)
+    out = [plate]
+    mats = _mats(ctx)
+    for s in ctx.stages:
+        parts = []
+        r = _dims(ctx, well, s)[0]
+        if pf.portions_left(ctx, s) > 0:
+            drift, r, h = _drift("Drift%s" % s, ctx, s, well, mats)
+            parts = [drift] + _toppings(ctx, s, well, mats, drift, r, h)
+        parts += _pool(ctx, s, well, mats, r)
+        dish = pf.finish(parts, ctx.mesh_name("Dish", s))
+        out.append(ctx.tag(dish, ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL],
+                           uniform={MAP_ROUGHNESS: ICE_ROUGH}))
+    return out
+
+
+def morsel_inside(dish):
+    return _mats(dish)["ice"]
+
+
+def morsel(dish, ctx, name):
+    """A spoonful of the shaved ice (pf.morsel_piece): a feathery lump, powder-dusted on top, an injeolmi cube on
+    it, on z 0 in its own frame."""
+    mats = _mats(dish)
+    r = pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0]
+    lump = kit.mound(name + "Ice", r, r * 1.1, seed=5.5, bumps=0.18, segments=48)
+    for v in lump.data.vertices:
+        if v.co.z > 0:
+            v.co.z += 0.003 * pf.n3(v.co.x * 90, v.co.y * 90, v.co.z * 90)
+    pf.mask(lump, lambda co: min(1.0, max(0.0, co.z / (r * 1.1) - 0.3) / 0.4))
+    lump.data.materials.append(mats["ice"])
+    cube = kit.piece(name + "Cube", (CUBE * 0.8, CUBE * 0.8, CUBE * 0.7), CUBE * 0.2)
+    geometry.apply_modifiers(cube)
+    pf.place(cube, r * 0.15, 0.0, r * 1.0, turn=0.5, tilt=(0.3, 0.2))
+    cube.data.materials.append(mats["cake"])
+    return pf.finish([lump, cube], name)
