@@ -19,6 +19,8 @@ changes in and stop waiting for my save"). TestPlace6 (34878) open for lasers' r
 
 ## Live: session dir5 (2026-11-17, resumed from the dir4 close-up below)
 
+**State at compaction (2026-11-18):** live in MOONLIGHT and saved: briefs 82 (moving park lift) and 81 (closed floor). Live, save notified: brief 76 lasers (78809b4f7), food's brief 74 fixes (8956a9d86, pushed by dir5 with the user's approval; MOONLIGHT size compare fixed by probes), brief 79 park lighting (c1ef2d6b2, gust's turn done). Places: MOONLIGHT 34872, TestPlace 34874 (food-play3 df9d78e76: new food builder reruns checklist-35 items 5-6), TestPlace2 34873 (free; C7 passed at e2bb8dbe5), TestPlace6 34878 (mb3-ids 3bc53ef6b; mb3 building Edit-time cosmetic templates). Waiting: S1 (rust-62-kitsource, gate running, d2 pushes) then C7 lands (sky-car); food-play3 lands after the rerun (dir5 pushes: builder direct pushes are classifier-denied). Process decisions today (DECISIONS): simplified landing (clean rebase pushes), full suite only when required, show data only on show changes, Luau test budget 5 s, Plays in parallel, one builder per feature, never invent terms, remove waste unasked, user's gate patch pending from rust. quality builder ~397k (replace on next work); food replaced at 601k.
+
 Places open: MOONLIGHT (34872), TestPlace (34874, 3464c6a55), TestPlace2 (34873, 361bbd95b), TestPlace3 (34875,
 1d15d3b93); serves and the main auto-pull started, the user connected all four. TestPlace4-6 closed.
 Builders started this session from their area files (the user chose all eight areas): **npc-clock** (TestPlace),
