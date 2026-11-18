@@ -68,13 +68,16 @@ def rice_materials(name, look, roughness, size):
     return body, grain
 
 
-def rice_heap(name, heap, top, rect, grain_rect, mats, n, seed, size, grid=(26, 72)):
+def rice_heap(name, heap, top, rect, grain_rect, mats, n, seed, size, grid=(26, 72), clear=None):
     """A rice heap's pieces: the body (grid: its rings and segments) and n modelled grains over it, in mats (body,
     grain). The grain may be a list of materials: the grains are then dealt among them in turn, each batch on its own
-    strip of grain_rect (the grains share texels, so a batch's colour must be its material's, not a place's)."""
+    strip of grain_rect (the grains share texels, so a batch's colour must be its material's, not a place's). clear
+    (x, y, r): no modelled grain within r of (x, y) (under an egg, where they would poke through it)."""
     body = heap.mesh(name + "Body", top, rect, rings=grid[0], segments=grid[1])
     body.data.materials.append(mats[0])
     spots = heap.surface_points(top, n, seed, reach=0.97, lift=size[2] * 0.15)
+    if clear:
+        spots = [sp for sp in spots if math.hypot(sp[0].x - clear[0], sp[0].y - clear[1]) > clear[2]]
     return [body] + grain_batches(name + "Grains", spots, size, seed + 1, grain_rect, mats[1])
 
 
@@ -92,18 +95,34 @@ def grain_batches(name, spots, size, seed, rect, mats):
     return out
 
 
+class Smoothed:
+    """A heap's surface with its hollows bridged: at each point the higher of the heap and its average over a disc of
+    `radius` (a slice laid on it spans a scoop instead of folding into it)."""
+
+    def __init__(self, heap, radius, samples=2):
+        self.heap = heap
+        self.offsets = [(radius * i / samples, radius * j / samples) for i in range(-samples, samples + 1)
+                        for j in range(-samples, samples + 1) if i * i + j * j <= samples * samples]
+
+    def h(self, x, y):
+        avg = sum(self.heap.h(x + dx, y + dy) for dx, dy in self.offsets) / len(self.offsets)
+        return max(avg, self.heap.h(x, y))
+
+
 def surface_z(heap, top, x, y):
     """The food's surface height at (x, y): the heap's if there is one, else the well top."""
     return top + (heap.h(x, y) if heap is not None else 0.0)
 
 
 def drape(name, cx, cy, size, yaw, thick, top, rect, heap=None, lift=0.0, curl=0.0, grid=(10, 6), disc=None,
-          wave=0.0, twist=0.0):
+          wave=0.0, twist=0.0, round_edge=0.0):
     """A thin slice laid over the food (or flat on the well): a slab `size` (length, width) studs turned by yaw
     (radians), `thick` thick, following the heap's surface `lift` above it, its long ends curling up by `curl` studs.
     disc: a radius(theta) outline instead of the rectangle (an egg white, a pancake). wave: studs it rumples up and down
-    along its length (a wilted leaf); twist: studs its long edges rise and fall against each other along it. UVs planar
-    into rect, the top and bottom faces on the same texels."""
+    along its length (a wilted leaf); twist: studs its long edges rise and fall against each other along it. round_edge:
+    how much of its thickness its top gives up toward its rim (a cooked egg white's rounded edge, not a cut sheet's
+    wall). heap may be any object with h(x, y) (pp.Smoothed). UVs planar into rect, the top and bottom faces on the same
+    texels."""
     nx, ny = grid
     c, s = math.cos(yaw), math.sin(yaw)
     bm = bmesh.new()
@@ -122,10 +141,11 @@ def drape(name, cx, cy, size, yaw, thick, top, rect, heap=None, lift=0.0, curl=0
             x, y = cx + lx * c - ly * s, cy + lx * s + ly * c
             z = (surface_z(heap, top, x, y) + lift + curl * a * a + wave * (1 + math.sin(math.pi * (1.7 * a + 0.3)))
                  + twist * b * math.sin(math.pi * a))
-            row.append((x, y, z, (a + 1) / 2, (b + 1) / 2))
+            row.append((x, y, z, (a + 1) / 2, (b + 1) / 2, max(abs(a), abs(b))))
         pts.append(row)
-    tops = [[bm.verts.new((x, y, z + thick)) for x, y, z, _, _ in row] for row in pts]
-    bots = [[bm.verts.new((x, y, z)) for x, y, z, _, _ in row] for row in pts]
+    tops = [[bm.verts.new((x, y, z + thick * (1 - round_edge * rr ** 4))) for x, y, z, _, _, rr in row]
+            for row in pts]
+    bots = [[bm.verts.new((x, y, z)) for x, y, z, _, _, _ in row] for row in pts]
     u0, v0, u1, v1 = pl._inset(rect)
 
     def put(f, ids):
@@ -145,10 +165,81 @@ def drape(name, cx, cy, size, yaw, thick, top, rect, heap=None, lift=0.0, curl=0
         put(bm.faces.new((bots[a[0]][a[1]], bots[b[0]][b[1]], tops[b[0]][b[1]], tops[a[0]][a[1]])), ids)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    obj = kit._object(name, bm)
-    for p in obj.data.polygons:
-        p.use_smooth = True
-    return obj
+    # smooth over its faces, crisp where the faces meet its thin edge: smoothing across that edge would round a thin
+    # slice into a bead
+    return cup.shade(kit._object(name, bm))
+
+
+def disc_slice(name, cx, cy, radius, thick, top, rect, heap=None, lift=0.0, rings=8, segments=48, round_edge=0.0,
+               wave=0.0, twist=0.0, yaw=0.0):
+    """A soft round slice (a fried egg white) on a polar grid: a centre, `rings` rings out to the outline radius(theta)
+    over `segments` spokes, so its outline is a smooth curve with no corner and no sliver triangles; `thick` thick,
+    following the surface of heap (anything with h(x, y), pp.Smoothed) `lift` above it, its top easing down toward the
+    rim by round_edge of its thickness (a rounded cooked edge). wave and twist rumple it (drape's). UVs planar into
+    rect (its largest radius filling it), top and bottom on the same texels; smooth, crisp only at its thin rim."""
+    rmax = max(radius(2 * math.pi * k / segments) for k in range(segments))
+    c, s = math.cos(yaw), math.sin(yaw)
+    u0, v0, u1, v1 = pl._inset(rect)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new(kit.UV_NAME)
+
+    def point(th, q):
+        rr = radius(th) * q
+        lx, ly = rr * math.cos(th), rr * math.sin(th)
+        x, y = cx + lx * c - ly * s, cy + lx * s + ly * c
+        a = lx / rmax
+        z = (surface_z(heap, top, x, y) + lift + wave * (1 + math.sin(math.pi * (1.7 * a + 0.3)))
+             + twist * (ly / rmax) * math.sin(math.pi * a))
+        t = thick * (1 - round_edge * q ** 4)
+        return (x, y, z, t, (0.5 + lx / (2 * rmax), 0.5 + ly / (2 * rmax)))
+
+    grid = [[point(2 * math.pi * j / segments, i / rings) for i in range(rings + 1)] for j in range(segments)]
+    tops = [[bm.verts.new((x, y, z + t)) for x, y, z, t, _ in spoke] for spoke in grid]
+    bots = [[bm.verts.new((x, y, z)) for x, y, z, _, _ in spoke] for spoke in grid]
+
+    def put(f, ids):
+        for lp, (j, i) in zip(f.loops, ids):
+            pu, pv = grid[j][i][4]
+            lp[uv].uv = (u0 + (u1 - u0) * pu, v0 + (v1 - v0) * pv)
+
+    for j in range(segments):
+        j1 = (j + 1) % segments
+        for layer, flip in ((tops, False), (bots, True)):
+            ids = [(j, 0), (j, 1), (j1, 1)]
+            put(bm.faces.new([layer[a][b] for a, b in (ids[::-1] if flip else ids)]), ids[::-1] if flip else ids)
+            for i in range(1, rings):
+                ids = [(j, i), (j, i + 1), (j1, i + 1), (j1, i)]
+                put(bm.faces.new([layer[a][b] for a, b in (ids[::-1] if flip else ids)]), ids[::-1] if flip else ids)
+        ids = [(j, rings), (j1, rings), (j1, rings), (j, rings)]
+        put(bm.faces.new((bots[j][rings], bots[j1][rings], tops[j1][rings], tops[j][rings])), ids)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return cup.shade(kit._object(name, bm))
+
+
+def shreds(name, spots, length, radius, rect, seed, bend=0.3, vary=0.3, sides=5, taper=0.25):
+    """Julienned shreds (carrot, pepper, onion, mushroom, beef, egg ribbon): thin round sticks, each gently curved and
+    tapered, at spots (x, y, z, yaw, pitch); each piece's length and thickness vary by up to `vary` either way, its
+    curve by up to `bend` of its length. Built as pl.strands (one patch, u along the shred)."""
+    import random
+    rnd = random.Random(seed)
+    paths = []
+    for x, y, z, yaw, pitch in spots:
+        ln = length * (1 + rnd.uniform(-vary, vary))
+        arc = ln * bend * rnd.uniform(-1.0, 1.0)
+        c, s = math.cos(yaw), math.sin(yaw)
+        cp = math.cos(pitch)
+        path = []
+        for i in range(SHRED_POINTS):
+            t = i / (SHRED_POINTS - 1) - 0.5
+            along, side = t * ln, arc * (1 - 4 * t * t)
+            path.append((x + along * c * cp - side * s, y + along * s * cp + side * c, z - along * math.sin(pitch)))
+        paths.append(path)
+    r = radius * (1 + rnd.uniform(-vary, vary) * 0.5)
+    return pl.strands(name, paths, r, rect, sides=sides, taper=taper, smooth=1)
+
+
+SHRED_POINTS = 3  # a shred's path points (one rounding pass doubles them)
 
 
 def rings(name, spots, outer, inner, thick, rect, seed, segments=10, ragged=0.15):
@@ -392,6 +483,45 @@ def _tangle(mat, r):
     return total
 
 
+MASS_LAYERS = 7  # a packed noodle mass's strand layers, each running its own way
+MASS_WANDER = 3.0  # how far its strands curve (the wave's distortion)
+MASS_PATCH = 10.0  # strand widths across a layer's patches (where it lies on top)
+MASS_STRAND = (0.2, 0.55)  # the wave's band read as one strand: from its edge to its crown
+
+
+def noodle_mass(mat, r, gap, relief, rough):
+    """A packed mass of noodles of radius r painted into mat: MASS_LAYERS layers of curving strands, each turned its
+    own way and lying on top in its own patches, overlapping (the highest wins), so strands cross every way with no
+    uniform area and no repeating weave; the gaps between them `gap` darker (value), `relief` (a share of r) deep, and
+    rougher by rough = (strands, gaps). Returns the strands' height socket (0 in a gap, 1 on a crown)."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    tc = nodes.new("ShaderNodeTexCoord")
+    total = None
+    for k in range(MASS_LAYERS):
+        turn = nodes.new("ShaderNodeMapping")
+        turn.inputs["Rotation"].default_value = (0.0, 0.0, math.pi * ((k * 0.618) % 1.0))
+        turn.inputs["Location"].default_value = (0.37 * k, 0.21 * k, 0.0)
+        links.new(tc.outputs["Object"], turn.inputs["Vector"])
+        wave = nodes.new("ShaderNodeTexWave")
+        wave.wave_type = "BANDS"
+        wave.bands_direction = "X"
+        wave.inputs["Scale"].default_value = STRAND_WAVE / (2 * r)
+        wave.inputs["Distortion"].default_value = MASS_WANDER
+        wave.inputs["Detail"].default_value = 2.0
+        wave.inputs["Detail Scale"].default_value = 1.0
+        links.new(turn.outputs["Vector"], wave.inputs["Vector"])
+        field = cup.remap(mat, wave.outputs["Fac"], MASS_STRAND[0], MASS_STRAND[1], 0.0, 1.0, smooth=True)
+        mask = cup.remap(mat, cup.noise(mat, 1.0, (1 + 0.17 * k) / (MASS_PATCH * 2 * r), detail=1.0,
+                                        stretch=(1.0, 1.0 + 0.1 * k, 1.0)), 0.47, 0.53, 0.0, 1.0, smooth=True)
+        part = cup.math_op(mat, "MULTIPLY", field, mask)
+        total = part if total is None else cup.math_op(mat, "MAXIMUM", total, part)
+    gaps = cup.math_op(mat, "SUBTRACT", 1.0, total)
+    cup.shift(mat, gaps, value=gap)
+    cup.roughness(mat, gaps, rough[0], rough[1])
+    cup.bump(mat, total, 1.0, r * relief, 1.0)
+    return total
+
+
 def noodle_materials(name, look, roughness, r, coil=True, flecks=0.0, gap=None, relief=STRAND_RELIEF):
     """(body, strand) materials for noodles of a look and radius r: the body shows packed strands (coiled round the
     nest's axis when coil, else tangled), the gaps between them darker by `gap` (default STRAND_GAP) and `relief` (a
@@ -421,9 +551,10 @@ TANGLE_BLEND = 0.06  # the selector's overlap between neighbouring directions (s
 TANGLE_WANDER = 1.2  # how far a tangled strand wanders off straight (the wave's distortion)
 
 
-def coil_paths(heap, top, n, r, seed, turns=(1.0, 1.6), rise=0.85, points=44):
+def coil_paths(heap, top, n, r, seed, turns=(1.0, 1.6), rise=0.85, points=44, floor=None):
     """n noodle strands wound round a nest: each starts near the foot at its own angle and spirals in and up over the
-    heap's surface (lying on it), like a twisted skein."""
+    heap's surface (lying on it), like a twisted skein. floor: a height no point goes below (a broth's surface: a strand
+    cut by the liquid's plane would show its section there)."""
     import random
     rnd = random.Random(seed)
     rmax = max(heap.radius(2 * math.pi * k / 16) for k in range(16))
@@ -440,7 +571,8 @@ def coil_paths(heap, top, n, r, seed, turns=(1.0, 1.6), rise=0.85, points=44):
             rho = rmax * (start - (start - stop) * t ** rise) * (1 + 0.05 * math.sin(9 * t + wob))
             ph = p0 + tn * 2 * math.pi * t
             x, y = heap.cx + rho * math.cos(ph), heap.cy + rho * math.sin(ph)
-            path.append((x, y, top + heap.h(x, y) + r * 0.55))
+            z = top + heap.h(x, y) + r * 0.55
+            path.append((x, y, z if floor is None else max(z, floor)))
         out.append(path)
     return out
 
