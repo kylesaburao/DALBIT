@@ -25,8 +25,9 @@ local FoodState = {}
 type Inst = any
 
 -- a table's record: whether it is sat and when it last was, its occupied seat count, its grill pieces' slabs (id ->
--- Part), the side each slab shows down (id -> side), when an NPC next places a piece, and its tablet: nil until tried, false when tried and none was built, else the tablet Model, with its note
--- (FoodModels.note's) and the note's text shown now
+-- Part), the side each slab shows down (id -> side), when an NPC next places a piece, and its tablet: nil until
+-- tried, false when tried and none was built, else the tablet Model, with its note (FoodModels.note's) and the
+-- note's text shown now
 export type TableState = {
 	sat: boolean,
 	lastSat: number,

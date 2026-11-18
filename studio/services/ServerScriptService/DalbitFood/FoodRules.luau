@@ -614,8 +614,6 @@ function FoodRules.footprintOf(attrs: { [string]: any }, T, A): (string, string?
 	return kind, nil, nil
 end
 
--- the lattices of L by W cells (the grate's centre, then each half-cell offset along either axis) whose cells lie wholly
--- on the pan's circle or the section's rectangle, each nearest the centre first, the densest first
 function FoodRules.grillFits(
 	round: boolean,
 	r: number,
@@ -632,6 +630,8 @@ function FoodRules.grillFits(
 	return ax <= hx and az <= hz
 end
 
+-- the lattices of L by W cells (the grate's centre, then each half-cell offset along either axis) whose cells lie wholly
+-- on the pan's circle or the section's rectangle, each nearest the centre first, the densest first
 function FoodRules.grillLattices(
 	round: boolean,
 	r: number,
