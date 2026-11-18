@@ -1,12 +1,12 @@
 """The plated family's shared forms (not an item): the house plate every plated dish and the bare place plate sit on,
 and the pile helpers the plated foods build their stages from. Blender axes (z up), studs, origin at the foot centre.
 
-    house_plate(ctx) -> (plate, well)   the house plate, built and tagged (role solid, every stage, own_maps, colour and
-                                        normal maps, a uniform roughness swatch); append `plate` to build()'s
-                                        list. well: {top, r, rim_r, lip, outer_r, inner}: the well top the food lands
-                                        on, the flat well's radius, where the rim starts rising, the lip's height, the
-                                        outer radius, and the inside profile [(r, h)] from the centre out to the lip
-                                        (for _kit.radius_at).
+    house_plate(ctx) -> (plate, well)   the house plate, built and tagged (role solid, every stage, own_maps, the plate
+                                        flair slot's vessel, colour and normal maps, a uniform roughness swatch);
+                                        append `plate` to build()'s list. well: {top, r, rim_r, lip, outer_r,
+                                        inner}: the well top the food lands on, the flat well's radius, where the rim
+                                        starts rising, the lip's height, the outer radius, and the inside profile
+                                        [(r, h)] from the centre out to the lip (for _kit.radius_at).
 
 The pile toolkit (below the plate) lays a stage's atlas cell and patches (ATLAS_UV "item"), reads the dump (stage_top,
 share, reach, food_look, finish_look, cm), builds heaps (Heap, outline, dome, fit_stage), grains, strands and blobs.
@@ -200,7 +200,7 @@ def house_plate(ctx):
     plate.data.materials.append(mat)
     cup.shade(plate)
     ctx.tag(plate, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform={MAP_ROUGHNESS: cup.roughness_of(mat)},
-            own_maps=True)
+            own_maps=True, vessel=True)
     well = {"top": d["top"], "r": d["well_r"], "rim_r": d["rim_r"], "lip": d["lip"], "outer_r": d["R"],
             "inner": [(r, h) for r, h in inside]}
     return plate, well
