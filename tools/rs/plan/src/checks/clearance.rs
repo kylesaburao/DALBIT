@@ -51,8 +51,7 @@ const TOLERANCE: f64 = 1e-6;
 const VITRINE: &str = "lobby vitrine";
 /// The lobby bench's footprint name (`_lobby_pieces`).
 const BENCH: &str = "lobby bench";
-/// The bar door's distance north of the glass bar's south face in the "bar door" row: render_plan.py:3954's inline
-/// literal (the bar stools' first row).
+/// The bar stools' y in the "bar door ↔ bar stools (inside)" row: the Python's inline literal in that row.
 const BAR_STOOLS_Y: f64 = 27.1;
 
 /// One measured pair: its gap and the three names Python sorts it by.
