@@ -12,10 +12,15 @@
   piece_<cut>_short|mid|long at Kit.Food.Grill.Strip shares + values.GrillStrip + prop_utensil_box,
   prop_chopstick_rest (4ac307af9, 6371678fc).
 - Families (one Opus-high modeller each; file ownership as in the dir5 record below, plus m8 = item 18 vessels in
-  table/_vessels.py and its vessel modules): code round done and pushed, no run yet (director's run lane): m1
-  0be2f3720 (re-coding the nine piece lengths), m2 8a0bb1500, m3 48a524fe7, m4 6063e92af, m6 662e31f21 (adding the two
-  holder props), m7 697da60c1; m5 and m8 coding. Morsel APIs: m2 _plated, m3 _plated_food, m4 _stew (morsel_piece,
-  morsel_inside, DISHES); m7 wires all 20 morsels through them.
+  table/_vessels.py and its vessel modules): code round done and pushed, nothing run yet (director's run lane): m1
+  abfcf1ac3 (20 items: nine piece lengths), m2 8a0bb1500, m3 48a524fe7, m4 6063e92af, m5 ff1abaa94 (merged into
+  meshes-72), m6 a526468e7 (10 items with the two holder props), m7 697da60c1 (24), m8 59e91f6a4 (14 vessel items).
+  Each has scratch/meshes-72-m<N>/next_run.sh; m2, m3, m4, m7 read specs from their run.sh (repoint to specs_v3).
+  Morsel APIs: m2 _plated, m3 _plated_food, m4 _stew (morsel_piece, morsel_inside, DISHES); m7 wires all 20 morsels.
+- meshes-72 = b4d404d3d: + m5 merged (cbb531f90), dump vessel items when Kit.Food.Table.Vessel exists (14 ids matching
+  m8's). wt/dump = origin/food-72v 8aecbe2f2 + meshes-72's dump script (for the vessel part of specs_v3).
+- To fix in the judge round: `vessel=True` only where a flair slot exists (Plate, SojuGlass per FoodRecipes): m5's
+  PintGlassBody and m8's bodies should drop it.
 - Judge rounds: 0 for every item (no render judged yet).
 - Run lane (approved): on the director's "run", one queue job runs strictly one tablemeshes call at a time: specs_v3
   dump from meshes-72, vessel dump from wt/dump, then each family's next_run.sh on specs_v3 (m2, m4, m3, m1, m6, m7,
