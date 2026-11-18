@@ -1,7 +1,8 @@
 //! The lower floor's wrap and door-plate reports: render_plan.py:4290 `wraps_report` (every lower furniture piece to
 //! each column wrap's bench or ledge, and the tea alcove's and the art screen's lanes) and :4333
 //! `door_plates_report` (each booked room's door plate against its jamb, its run's end, the coat rack and the way in
-//! front of it).
+//! front of it). `door_plates_report_with` takes the coat racks as an argument (the Python's `ROOM_COAT_RACKS` global),
+//! which `door_plates_report` fills from the constant.
 
 use std::io::{self, Write};
 

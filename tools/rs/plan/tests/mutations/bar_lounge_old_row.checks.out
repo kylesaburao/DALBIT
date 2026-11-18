@@ -125,7 +125,7 @@ door plates (2.40 wide, gap 0.3 to the jamb and the run's end):
   ok  north room 4: plate 129.30-131.70 on the screen run 106.0-132.0 (below the gap), jamb 0.30, end 23.30, coat rack clear, way in front 13.36 (need 12)
   ok  west room 2: plate 81.30-83.70 on the screen run 76.0-84.0 (below the gap), jamb 0.30, end 5.30, coat rack clear, way in front 25.90 (need 12)
 walkability main: 151 targets from (68.0, 138), 0 unreachable
-walkability lower: 203 targets from (82.0, 100.0), 28 unreachable
+walkability lower: 188 targets from (82.0, 100.0), 16 unreachable
   UNREACHABLE at width 12: UMBRA hidden door (outside) [(138, 30.0)]
   UNREACHABLE at width 6: bar lounge booth (in its opening) [(102.0, 37.0)]
   UNREACHABLE at width 6: bar lounge booth (in its opening) [(116.5, 42.0)]
@@ -136,21 +136,9 @@ walkability lower: 203 targets from (82.0, 100.0), 28 unreachable
   UNREACHABLE at width 6: bar lounge booth (in its opening) [(118.0, 162.0)]
   UNREACHABLE at width 6: HWA open-floor table [(102, 34.3)]
   UNREACHABLE at width 6: HWA open-floor table [(102, 17.7)]
+  UNREACHABLE at width 6: nook bench [(139.0, 53.0)]
   UNREACHABLE at width 6: column wrap bench [(112.74645528731787, 31.385784518473955)]
   UNREACHABLE at width 6: column wrap ledge [(118.43368569335938, 8.102661663514276)]
   UNREACHABLE at width 6: HWA shelving [(103.0, 9.5)]
-  UNREACHABLE at width 6: bar lounge seat [(108, 68.9)]
-  UNREACHABLE at width 6: bar lounge seat [(108, 51.1)]
-  UNREACHABLE at width 6: bar lounge seat [(116.9, 60)]
-  UNREACHABLE at width 6: bar lounge seat [(99.1, 60)]
-  UNREACHABLE at width 6: bar lounge seat [(130, 68.9)]
-  UNREACHABLE at width 6: bar lounge seat [(121.1, 60)]
-  UNREACHABLE at width 6: bar lounge seat [(108, 90.9)]
-  UNREACHABLE at width 6: bar lounge seat [(108, 73.1)]
-  UNREACHABLE at width 6: bar lounge seat [(116.9, 82)]
-  UNREACHABLE at width 6: bar lounge seat [(99.1, 82)]
-  UNREACHABLE at width 6: bar lounge seat [(130, 90.9)]
-  UNREACHABLE at width 6: bar lounge seat [(121.1, 82)]
-  UNREACHABLE at width 6: bar lounge seat [(118, 147.1)]
-  UNREACHABLE at width 6: bar lounge seat [(126.9, 156)]
-  UNREACHABLE at width 6: bar lounge seat [(109.1, 156)]
+  UNREACHABLE at width 6: bar lounge group [(108, 69.8), (108, 50.2), (117.8, 60), (98.2, 60)]
+  UNREACHABLE at width 6: bar lounge group [(108, 91.8), (108, 72.2), (117.8, 82), (98.2, 82)]

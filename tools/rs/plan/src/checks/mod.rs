@@ -4,6 +4,10 @@
 //! corona, UMBRA's spine, the HWA overhead pieces, the column wraps, the door plates and the walkability lines.
 //! Where the Python raises, a report panics with the Python's error. The Python always exits 0, so a violation is a
 //! printed line, never a status.
+//!
+//! [`run_with`] is [`run`] over [`Inputs`]: the module globals the Python's reports read that are not registry rows
+//! (Kit's values, `CLUB_ARRAYS`, the overhead lists, `ROOM_COAT_RACKS`), which `tests/mutations.rs` edits where a mutated
+//! Python rebinds them.
 
 use std::io::{self, Write};
 
