@@ -127,6 +127,7 @@ type HandRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.HandRules))
 type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type StewT = typeof(require(game.ReplicatedStorage.DalbitFood.Stew))
 type FoodActRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodActRules))
+type GrillT = typeof(require(game.ReplicatedStorage.DalbitFood.Grill))
 type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
 type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
 type ToolNamesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolNames))
@@ -412,7 +413,7 @@ local function foodWiring(here: any, shared: any, Kit: any, world: any, modules:
 		[EatFood.SHARED.Spots] = require(shared:WaitForChild(EatFood.SHARED.Spots)) :: SpotsT,
 		[EatFood.SHARED.Stew] = require(shared:WaitForChild(EatFood.SHARED.Stew)) :: StewT,
 		[EatFood.SHARED.Rules] = require(shared:WaitForChild(EatFood.SHARED.Rules)) :: FoodActRulesT,
-		[EatFood.SHARED.Grill] = require(shared:WaitForChild(EatFood.SHARED.Grill)),
+		[EatFood.SHARED.Grill] = require(shared:WaitForChild(EatFood.SHARED.Grill)) :: GrillT,
 	}
 	local foodDeps = EatFood.deps(function(name: string): any
 		local m = loaded[name]
