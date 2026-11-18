@@ -21,9 +21,12 @@
   m8's). wt/dump = origin/food-72v 8aecbe2f2 + meshes-72's dump script (for the vessel part of specs_v3).
 - To fix in the judge round: `vessel=True` only where a flair slot exists (Plate, SojuGlass per FoodRecipes): m5's
   PintGlassBody and m8's bodies should drop it.
-- Judge rounds (round 1 judged on specs_v3): m2 plate PASS, plated_steamed_rice PASS, plated_japchae 1 (MINOR),
-  plated_default 1 (MINOR); m4 all 8 at 1 (stews and plated stews failed export on the Palette gap; kimchi s8 MAJOR
-  20,724 tris); everything else 0. Rendered awaiting judge: m3 sesame, chocolate, corn dogs, tea set.
+- Judge rounds (2026-11-17 late): PASS m6 all 10 (basket at round 5); m2 plate, steamed rice, default; m3 corn dogs,
+  sesame, chocolate, tea, bingsu (pajeon, hotteok at 4); m4 stew doenjang and gyeran, plated doenjang and gyeran,
+  scrap dish, doenjang and gyeran bites (stew kimchi, plated kimchi, spill, kimchi bite at 4). Flagged to d2:
+  plated_japchae at 5 (round 6 on a new approach: noodle pattern baked into the heap), kimchi fried rice at 4 (glassy
+  egg). m1 round 1 (20, rerendering), m5 round 1, m7 round 1, m8 and m9 round 1 (rendering). Fresh out folder per
+  round (stale manifests fail the shared-mesh check).
 - Run-lane state: mesh renders run per BUILDER.md's quiet-machine paragraph (6f47d2649; the user: "Expedite the
   renders. 4x", "Make this permanent"). Procedure before every lane start: run scratch/lane/lanes.sh (live lane
   scripts and in-flight tablemeshes calls) and start a lane only under the cap (4, or 1 during a Play); a stopped lane
