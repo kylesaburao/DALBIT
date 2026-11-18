@@ -2476,3 +2476,9 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   riders and rams, batched per frame); rules.md "Building in the place" (one welded unit, only the root moves) applies
   to them in a dedicated pass after brief 76 lands, starting with a short design look at the frame rate. The ring
   hangers, which stretch between rings, are the one stated exception. Brief 76 lands without it.
+
+- **One shared Kit file list** (the user, 2026-11-17, through director d2: "Allow it (Recommended)"; on the full run:
+  "I don't want to wait a long time"): `studio/gates/kit_modules.txt` becomes the one home of the Kit module list, read
+  by the Rust tools, and `studio/gates/kit_source.py:38` changes once to read it (a second exception to rules.md
+  "Tooling is Rust", for this one line). The landing's one full suite run and the numerics restamp must not hold
+  anyone up: it starts as soon as the tree is final, beside other work, and nobody waits on it.
