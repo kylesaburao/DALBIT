@@ -15,8 +15,9 @@ stage of a piece is seven meshes:
 
 Pieces: the whole strip as laid or grilled (STRIP_STAGE) and the piece a diner holds, one stage per bite left
 (HELD_STAGE: with k of Bites.Default bites left, (Bites.Default - k)/Bites.Default of its area is gone in a toothed
-arc; at none left it vanishes). A thin slice is held whole, so its held full stage is the strip's own meshes (one upload);
-a thick strip is held as a quarter of its length (brief 73's cut bite).
+arc; at none left it vanishes). Every strip is cut into bites on the grill (brief 73), so a held piece of either cut is
+a bite: the strip's middle BITE_SHARE_OF_STRIP of its length, cut square at both ends, in the strip's own draw (the
+same seed: the same marbling and outline).
 
 Every size is read from the values the spec dump carries (Kit.Food.Models, Kit.Food.Eat): see `values(ctx)`. The
 modelling choices below (marbling styles, mesh densities) are this module's own and named where they are set.
@@ -35,7 +36,9 @@ HELD_STAGE = "b%d"  # a held piece's stage by bites left (the dump's b<k>); none
 SIDE_DOWN_KEY, SIDE_UP_KEY = "SideDown", "SideUp"  # Kit.Food.Models' side numbers, by key
 ROLE_TONE, ROLE_FAT, ROLE_SEAR, ROLE_SOLID = "tone", "fat", "sear", "solid"
 PIECE_STRIP, PIECE_BITE = "strip", "bite"
-BITE_SHARE_OF_STRIP = 0.25  # brief 73: a thick strip is eaten as quarter-strip bites (no Kit value yet)
+# brief 73: a strip is cut into Kit.Food.Grill.Strip.Pieces bites (4), a bite a quarter of it; the dump's values carry
+# no Grill table yet, so the share is written here (FoodMeat.meat draws a cut bite at the piece's own len share)
+BITE_SHARE_OF_STRIP = 0.25
 
 # ---- modelling choices
 EDGE_ROUND = 0.6  # the rounded rim's radius as a share of the crust depth SideT
@@ -408,7 +411,10 @@ def plan_piece(cut, piece, bites, bitten):
         polys["cap"] = [cap]
     crop, shift = None, 0.0
     if piece == PIECE_BITE:
-        half = cut.L * BITE_SHARE_OF_STRIP / 2
+        # as long as FoodMeat.meat draws a cut bite (its `shared` cut): the share of L in max(1, round(Segments x
+        # share)) segments, each overhanging by Overlap as the whole strip's do (Cut.reach)
+        segs = max(1, math.floor(cut.c["Segments"] * BITE_SHARE_OF_STRIP + 0.5))
+        half = cut.L * BITE_SHARE_OF_STRIP * (1 + (cut.c["Overlap"] - 1) / segs) / 2
         big = cut.W * 3
         crop = [(-half, -big), (half, -big), (half, big), (-half, big)]
     plans = {bites: PieceStage(cut, outline, crop, None, polys, shift)}

@@ -1,11 +1,11 @@
-"""The thin cut (chadolbaegi) in its Beef marbling, laid on a plate or the grill: one stage, tinted as it cooks. Its
-meshes are also piece_thin_beef's whole stage, so it plans the bitten stages too (the same atlas UVs). See _meat."""
+"""The thin cut (chadolbaegi), a whole strip in its Beef marbling, laid on a plate or the grill: one stage, tinted as it
+cooks. See _meat."""
 from . import _meat
 
 NAME = "MeatThinBeef"
-SEED = 11  # the draw, shared with piece_thin_beef
+SEED = 11  # the draw, shared with piece_thin_beef (a bite is cut from this strip)
 PIECE = _meat.PIECE_STRIP
-BITTEN = True  # whether the bitten stages are planned (so the held piece shares the atlas UVs)
+BITTEN = False  # whether the bitten stages are planned (so the held piece shares the atlas UVs)
 TEX_SIZE = 1024
 ATLAS_UV = "item"
 
