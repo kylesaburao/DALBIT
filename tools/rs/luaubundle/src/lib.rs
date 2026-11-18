@@ -16,7 +16,7 @@
 //!   by line as Python's text mode reads it and whose stderr goes to a file.
 //!
 //! - [`mock`] and [`boutique`]: the offline build mock's bundle (`build_mock_test.py`'s `entries` and `bundle`) and the
-//!   boutique driver on it (`boutique.py`), run by the binary `mockrun` (`tools/rs/bin/mockrun boutique`).
+//!   boutique driver on it, run by the binary `mockrun` (`tools/rs/bin/mockrun boutique`).
 //!
 //! Every failure is an [`Error`] holding one line.
 

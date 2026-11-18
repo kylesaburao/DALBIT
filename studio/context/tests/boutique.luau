@@ -4,7 +4,6 @@
 -- (Kit.Profile.Display) and studio/gates/joints.luau (joints and coplanar faces) on the shop. Context is a stand-in
 -- with no finishes (the boutique's are all Kit's). Run from the repo root:
 --     tools/rs/bin/mockrun boutique
---     python3 studio/context/tests/boutique.py
 -- The driver bundles build_mock_test's sources with this chunk; its arguments are the mock's context table and a chunk
 -- returning { Shops, DistrictPlan, joints, DisplayRules } sources, with a Siblings table of the
 -- other modules Shops is split into when the driver has any (luaubundle's boutique::SHOPS_MODULES). Prints one line per check, the counts and the gate's report, and
