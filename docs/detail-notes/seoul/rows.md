@@ -33,8 +33,8 @@ the encoding "Encoding" gives (the fields below are the decoded ones). Every ind
   transform" composes a part, at Root.z) or Color3 {r, g, b} (0 to 255, `Color3.fromRGB`'s scale, as Kit's swatches
   give them).
 - `Lights` {part, class, face, range, angle, brightness, colour, shadows, enabled}: class "spot" | "surface" |
-  "point", or "kit:<Kit.Light kind>" (Kit.light's values, with the face; Enabled and Shadows still as the row
-  says, other fields ignored); colour a finish key.
+  "point", or "kit:<Kit.Light kind>" (Kit.light's values with the row's face, Shadows from the Kit kind, Enabled as
+  the row says, other fields ignored); a plain row's Shadows is the row's; colour a finish key.
 - `Attachments` {part, name, ox, oy, oz} (local studs in the part's own plan axes: ox along sx, oy along sy, oz up,
   so the Attachment's Position is (ox, oz, -oy) as Size is (sx, sz, sy)); `Beams` {part0, att0, part1, att1, width0,
   width1, emission, segments, faceCamera, enabled, colour, transparency} (LightInfluence 0, parented to part0; att0 on
