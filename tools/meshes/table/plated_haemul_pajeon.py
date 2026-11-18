@@ -37,9 +37,9 @@ SPOTS = (55.0, 0.64, 0.78, -0.3, 0.2)  # small crisp dark spots: cells per stud,
 FRAY = (0.045, 22.0)  # the lacy crisp edge: its raggedness (a share of the radius) and waves per radian
 FRAY_STEPS = 4  # edge steps per fray wave, so the lace is drawn, not aliased
 EDGE_THIN = 5  # the edge's roundness (slab edge_pow): lower thins the rim toward a lacy crisp
-CUT_GOLD = 0.25  # the cut face: the parts' inside colour this far toward caramel (cooked batter, not raw)
-CUT_ROUGH = 0.8
-CUT_SPEC = 0.25  # a dry crumb face: little sheen
+CUT_GOLD = 0.5  # the cut face: the parts' inside colour this far toward cooked batter (cream-gold)
+CUT_ROUGH = 0.85
+CUT_SPEC = 0.1  # a dry crumb face: almost no sheen, so a face seen edge-on keeps its colour
 CRUMBS_PER = 2  # crumbs where each wedge lay, plus one per four wedges gone
 DETAILS = (("whole dish", [0, 0.09, 0], 0.8, 35, 35), ("from above", [0, 0.09, 0], 0.8, 0, 85),
            ("edge and toppings", [0.2, 0.1, 0], 0.32, 20, 30))
@@ -57,10 +57,10 @@ def _mats(ctx):
     pf.cup.shift(crust, pf.cup.remap(crust, spots, SPOTS[1], SPOTS[2], 0.0, 1.0, smooth=True), value=SPOTS[3],
                  sat=SPOTS[4])
     pf.by_mask(crust, value=-0.4, sat=0.3, lo=0.2, hi=1.0)
-    cut = pf.food_material("PajeonCut", pf.mix(pf.look(ctx, "FoodCore"), pf.ACCENT["Caramel"], CUT_GOLD), CUT_ROUGH,
+    cut = pf.food_material("PajeonCut", pf.mix(pf.look(ctx, "FoodCore"), pf.ACCENT["Batter"], CUT_GOLD), CUT_ROUGH,
                            spec=CUT_SPEC)
-    pf.surface(cut, 70.0, 0.12, bump=1.0, depth=0.0025)
-    pf.cup.bump(cut, pf.cup.noise(cut, 1.0, 220.0, detail=4.0), 0.8, 0.0012, 1.0)  # the crumb
+    pf.surface(cut, 70.0, 0.12, sat=0.15, bump=0.5, depth=0.0012)
+    pf.cup.bump(cut, pf.cup.noise(cut, 1.0, 220.0, detail=4.0), 0.4, 0.0008, 1.0)  # the crumb
     pf.cup.speckle(cut, 1.0, 140.0, 0.1, value=-0.3, sat=0.3)
     pf.cup.speckle(cut, 1.0, 90.0, 0.04, value=-0.2, sat=0.5)  # scallion bits in the batter
     scal = pf.food_material("Scallion", pf.finish_rgb(ctx, "Food.Models.Finish.Scallion"), 0.3, sss=0.1)

@@ -31,6 +31,8 @@ POOL = 1.5  # the sauce pool's radius over the pudding's foot
 SMEAR = 0.8  # the spoon's smear: how far it is drawn past the pool at the finish, over the pudding's foot radius
 # (kept inside the well); it is about a third as wide as long
 SAUCE_T = 0.003
+POOL_RINGS = 7  # the pool's rounded edge catches the light: more rings than a small smear
+SAUCE_ROUGH = 0.06  # the sesame sauce is glossy: the dish bakes a roughness map, not one swatch
 SEEDS = 26
 SEED = 0.007
 SPILT = 3  # seeds dropped on the plate, at most
@@ -51,8 +53,8 @@ def _mats(ctx):
     pf.by_mask(body, value=INSIDE_LIFT, sat=-0.05)
     grain = pf.cup.noise(body, 1.0, 300.0, detail=2.0)
     pf.cup.bump(body, pf.cup.math_op(body, "MULTIPLY", grain, pf.mask_socket(body)), 0.6, 0.0015, 1.0)
-    sauce = pf.food_material("SesameSauce", pf.look(ctx, "Juice"), 0.15)
-    pf.surface(sauce, 25.0, 0.1)
+    sauce = pf.food_material("SesameSauce", pf.look(ctx, "Juice"), SAUCE_ROUGH)
+    pf.surface(sauce, 25.0, 0.06)
     pf.by_mask(sauce, value=0.5)
     cream = pf.food_material("Cream", CREAM, 0.35, sss=0.2)
     pf.surface(cream, 60.0, 0.04, bump=0.3, depth=0.001)
@@ -179,7 +181,8 @@ def _sauce(ctx, stage, well, mats, scoops):
     left = pf.share(ctx, stage)
     parts = []
     pool = pf.blob("Pool%s" % stage, (r0 * 0.2 * (1 - left), 0.0), r0 * POOL * (0.75 + 0.25 * left),
-                   SAUCE_T * (0.6 + 0.4 * left), seed=0.4, z0=well["top"] - SAUCE_T * 0.3, wobble=0.12)
+                   SAUCE_T * (0.6 + 0.4 * left), seed=0.4, z0=well["top"] - SAUCE_T * 0.3, wobble=0.12,
+                   rings=POOL_RINGS)
     pool.data.materials.append(mats["sauce"])
     parts.append(pool)
     if scoops:
@@ -213,8 +216,7 @@ def build(ctx):
             parts = [pudding] + _toppings(ctx, s, well, mats, scoops, top)
         parts += _sauce(ctx, s, well, mats, scoops)
         dish = pf.finish(parts, ctx.mesh_name("Dish", s))
-        out.append(ctx.tag(dish, ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL],
-                           uniform={MAP_ROUGHNESS: PUDDING_ROUGH}))
+        out.append(ctx.tag(dish, ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]))
     return out
 
 

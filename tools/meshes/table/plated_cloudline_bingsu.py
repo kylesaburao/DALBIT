@@ -25,12 +25,20 @@ CUBE = 0.034  # studs, an injeolmi cube's side
 ALMONDS = 14
 SCOOPS_PER = 2  # spoon hollows per portion eaten
 POOL_T = 0.003
+POOL_R = (0.55, 0.25)  # the melt pool's radius over the drift's foot: at the start, and added by the end
+POOL_LAST = 0.32  # the finished melt's radius over the well's flat radius: a small milky puddle, not a sheet
+POOL_WOBBLE = (0.2, 0.15)  # its outline's wobble: at the start, and added by the end (a broken edge)
+POWDER = (0.1, 0.35, 0.45)  # the melt's powder tint (MASK): at the start, added by the end, the most (stays milky)
+DROPS = 4  # drops run off the melt's edge by the end
+STREAK = 0.15  # a finished streak's length over the well's flat radius
 SKIN = "Skin"  # a point attribute: 1 on the drift as heaped, 0 on a spoon hollow's face (the cutter has none)
 ICE_COLD = (226, 236, 244)  # shaved milk ice's cool white where it is freshly cut (no Kit colour names it)
 ICY = 0.35  # the heaped ice's colour: the parts' food colour this far toward ICE_COLD
 DUST = (0.42, 0.7, 0.85)  # the powder's cover: noise from, noise to, the most it covers (patchy, not a coat)
 SPARKLE = (420.0, 0.05, 0.35)  # ice crystals catching light: cells per stud, density, value lift
 CUT_BUMP = (230.0, 0.9, 0.004)  # a spooned face's flaked relief: cells per stud, strength, depth
+CUT_COLD = 0.5  # how far a hollow's face goes toward ICE_COLD
+CUT_SHADE = -0.12  # and its value: a hollow sits in its own shade, never brighter than the heaped ice
 DUST_FROM = 0.35  # the powder lies on the crown: from this share of the drift's height up
 SCOOP_KEEP = 0.75  # a spoon hollow is skipped if it would leave less than this share of the drift's volume
 ICE_ROUGH = 0.42
@@ -51,7 +59,8 @@ def _mats(ctx):
     sk = ice.node_tree.nodes.new("ShaderNodeAttribute")
     sk.attribute_name = SKIN
     cut = pf.cup.math_op(ice, "SUBTRACT", 1.0, sk.outputs["Fac"])
-    pf.blend(ice, ICE_COLD, cut)
+    pf.blend(ice, ICE_COLD, pf.cup.math_op(ice, "MULTIPLY", cut, CUT_COLD))
+    pf.cup.shift(ice, cut, value=CUT_SHADE)
     pf.cup.bump(ice, pf.cup.math_op(ice, "MULTIPLY", cut, pf.cup.noise(ice, 1.0, CUT_BUMP[0], detail=10.0,
                                                                      distortion=0.8)), CUT_BUMP[1], CUT_BUMP[2], 1.0)
     dust = pf.cup.noise(ice, 1.0, 35.0, detail=5.0)
@@ -189,20 +198,30 @@ def _almond(name, x, y, z, rnd, mats):
 def _pool(ctx, stage, well, mats, r):
     e = pf.eaten(ctx, stage)
     rnd = kit.rng(ctx, "pool", stage)
-    base = r * (0.7 + 0.5 * e) if stage != ctx.stages[-1] else well["r"] * 0.55
-    pool = pf.blob("Pool%s" % stage, (0.0, 0.0), base, POOL_T * (0.6 + e), seed=0.8, z0=well["top"] - POOL_T * 0.3,
-                   wobble=0.12 + 0.15 * e)
-    pf.mask(pool, lambda co: min(1.0, 0.25 + e * 0.8))
+    base = r * (POOL_R[0] + POOL_R[1] * e) if stage != ctx.stages[-1] else well["r"] * POOL_LAST
+    pool = pf.blob("Pool%s" % stage, (0.0, 0.0), base, POOL_T * (0.6 + 0.4 * e), seed=0.8,
+                   z0=well["top"] - POOL_T * 0.3, wobble=POOL_WOBBLE[0] + POOL_WOBBLE[1] * e)
+    tint = min(POWDER[2], POWDER[0] + POWDER[1] * e)
+    pf.mask(pool, lambda co: tint)
     pool.data.materials.append(mats["pool"])
     parts = [pool]
+    # the melt's broken edge: drops run off it
+    for k in range(int(DROPS * e)):
+        a = rnd.uniform(0, pf.TAU)
+        at = base * rnd.uniform(1.0, 1.25)
+        d = pf.blob("Drop%s%d" % (stage, k), (at * math.cos(a), at * math.sin(a)), base * rnd.uniform(0.08, 0.16),
+                    POOL_T * 0.5, seed=k * 1.9 + 0.3, z0=well["top"] - POOL_T * 0.2, wobble=0.3)
+        pf.mask(d, lambda co: tint)
+        d.data.materials.append(mats["pool"])
+        parts.append(d)
     if stage == ctx.stages[-1]:
         parts.append(_almond("AlmLast", well["r"] * 0.3, -well["r"] * 0.2, well["top"] + POOL_T * 1.5, rnd, mats))
         for k in range(3):
             a = rnd.uniform(0, pf.TAU)
-            st = pf.blob("Streak%d" % k, (well["r"] * 0.35 * math.cos(a), well["r"] * 0.35 * math.sin(a)),
-                         well["r"] * 0.25, POOL_T * 0.8, seed=k + 2.2, z0=well["top"] - POOL_T * 0.1, wobble=0.3,
+            st = pf.blob("Streak%d" % k, (well["r"] * 0.3 * math.cos(a), well["r"] * 0.3 * math.sin(a)),
+                         well["r"] * STREAK, POOL_T * 0.6, seed=k + 2.2, z0=well["top"] - POOL_T * 0.1, wobble=0.3,
                          squash=(1.0, 0.18), turn=a + 1.4)
-            pf.mask(st, lambda co: 1.0)
+            pf.mask(st, lambda co: POWDER[2])
             st.data.materials.append(mats["pool"])
             parts.append(st)
     return parts

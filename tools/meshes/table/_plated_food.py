@@ -55,7 +55,9 @@ SECTOR_SEGS = 10  # a slab's angular steps per radian
 CRUMB_SUBDIV = 1  # icosphere subdivisions of a crumb
 FOOD_IOR = 1.45
 BLOB_RINGS = 4  # a smear's rings: it is thin and flat, a few rings shade it
-BLOB_SEGS = 40  # a smear's steps round its edge at most (its wobble needs no more)
+BLOB_STEP = 0.012  # studs between a smear's steps round its edge: its outline stays round at any size
+BLOB_SEGS = (16, 120)  # the fewest and most steps round a smear
+CUT = "CutFace"  # a face attribute: 1 on a sector slab's cut faces (materials_of gives them the cut material)
 
 # Colours the parts version has no piece for (the parts pile is one food colour and a sauce disc). Each is the real
 # ingredient's colour under neutral light, sRGB 0-255; nothing else in Kit names these foods.
@@ -76,7 +78,7 @@ ACCENT = {
     "IceCream": (246, 238, 220),
     "Cake": (58, 34, 24),
     "Gold": (212, 172, 86),  # a gold leaf fleck
-    "PineTea": (184, 172, 118),  # a pale pine-needle infusion
+    "PineTea": (198, 181, 88),  # a clear pine-needle infusion held to the light: green-gold
     "PineNut": (236, 222, 186),
     "PineNeedle": (58, 92, 52),
     "Syrup": (98, 52, 18),  # hotteok's melted brown sugar
@@ -238,21 +240,29 @@ def slab(name, radius, height, a0=0.0, a1=TAU, rings=10, lift=0.0, wobble=0.0, b
 
     strip(top_pole, tops, False)
     strip(bot_pole, bots, True)
+    cut_layer = bm.faces.layers.int.new(CUT)
     if not full:
         for i in (0, n - 1):
             col = [top_pole] + [r[i] for r in tops] + [r[i] for r in bots[-2::-1]] + [bot_pole]
             f = bm.faces.new(col)
             f.material_index = cut_mat
+            f[cut_layer] = 1
             bmesh.ops.triangulate(bm, faces=[f], quad_method="BEAUTY", ngon_method="BEAUTY")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if not full:
+        # a cut face looks away from the sector's middle (its centroid lies inside the sector)
+        mid = sum((v.co for v in bm.verts), mathutils.Vector()) / len(bm.verts)
+        for f in bm.faces:
+            if f[cut_layer] and f.normal.dot(f.calc_center_median() - mid) < 0:
+                f.normal_flip()
     return geometry._object(name, bm), top_at
 
 
 def blob(name, centre, radius, thick, seed, z0, wobble=0.35, squash=(1.0, 1.0), turn=0.0, rings=BLOB_RINGS,
          segs=None):
-    """A thin irregular smear lying on z0 (sauce, syrup, a melt puddle): a slab `thick` high with a soft edge, at most
-    BLOB_SEGS steps round (a smear is flat: more only costs triangles)."""
-    n = min(BLOB_SEGS, max(12, int(TAU * SECTOR_SEGS * max(1.0, radius / 0.1)))) if segs is None else segs
+    """A thin irregular smear lying on z0 (sauce, syrup, a melt puddle): a slab `thick` high with a soft edge, a step
+    round its edge every BLOB_STEP studs (within BLOB_SEGS), so a big pool stays round and a drop stays cheap."""
+    n = min(BLOB_SEGS[1], max(BLOB_SEGS[0], int(TAU * radius / BLOB_STEP))) if segs is None else segs
     obj, _ = slab(name, radius, thick, rings=rings, wobble=wobble, seed=seed, centre=centre, z0=z0, edge_pow=2,
                   squash=squash, turn=turn, segs=n)
     return obj
@@ -371,8 +381,13 @@ def place(obj, x=0.0, y=0.0, z=0.0, turn=0.0, tilt=(0.0, 0.0), scale=1.0):
 
 
 def materials_of(obj, mats):
+    """Gives obj its material slots; with a second slot, a slab's cut faces (CUT) take it, whatever index survived."""
     for m in mats:
         obj.data.materials.append(m)
+    cut = obj.data.attributes.get(CUT)
+    if cut is not None and len(mats) > 1:
+        for p, c in zip(obj.data.polygons, cut.data):
+            p.material_index = 1 if c.value else 0
     return obj
 
 

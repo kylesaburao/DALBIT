@@ -15,7 +15,7 @@ from table import _plated_food as pf
 
 NAME = "PineTeaSet"
 # per portions eaten (0 = served .. 6 = finished): (cookies left, the tea's level as a share of the full pour)
-STAGES = ((5, 1.0), (4, 0.7), (3, 0.56), (3, 0.42), (2, 0.28), (1, 0.14), (0, 0.0))
+STAGES = ((5, 1.0), (4, 0.6), (3, 0.48), (3, 0.36), (2, 0.25), (1, 0.12), (0, 0.0))
 CUP_R = 0.36  # the cup's lip radius over the well's flat radius
 CUP_H = 0.82  # its height over the full stage's food height above the well
 CUP_AT = (-0.42, 0.3)  # its middle on the plate, over the well's flat radius
@@ -35,6 +35,7 @@ TOP_RINGS = 16  # rings across the tea's surface, so its edge darkening stays a 
 MENISCUS = 0.0012  # studs the tea climbs the cup's wall
 TEA_ROUGH = 0.14
 TEA_SPEC = 0.3
+TEA_GLOW = 0.25  # light through the tea (subsurface), so the cup's shade does not turn it olive
 HONEY_AMBER = 0.6  # the honey trace: the parts' sauce colour this far toward caramel (a thin amber film)
 HONEY_R = 0.07  # a honey trace's radius over the well's flat radius: where a cookie lay, not a cookie's size
 HONEY_T = 0.0012  # studs
@@ -54,9 +55,10 @@ def _mats(ctx):
     pf.surface(glaze, 20.0, 0.03)
     pf.cup.speckle(glaze, 1.0, 120.0, 0.03, value=-0.25)
     # satin and low in specular, so the tea reads its own colour from above and from the side alike
-    tea = pf.food_material("PineTea", pf.ACCENT["PineTea"], TEA_ROUGH, spec=TEA_SPEC)
-    pf.surface(tea, 15.0, 0.06)
-    pf.by_mask(tea, value=-0.35, sat=0.25)
+    tea = pf.food_material("PineTea", pf.ACCENT["PineTea"], TEA_ROUGH, spec=TEA_SPEC,
+                           sss=TEA_GLOW)
+    pf.surface(tea, 15.0, 0.04)
+    pf.by_mask(tea, value=-0.15, sat=0.15)
     cookie = pf.food_material("Yakgwa", pf.mix(pf.look(ctx, "Food"), pf.ACCENT["Syrup"], HONEYED), COOKIE_ROUGH)
     pf.surface(cookie, 35.0, 0.18, sat=0.3)
     pf.cup.bump(cookie, pf.cup.crackle(cookie, 1.0, 70.0, 0.08), -0.7, 0.002, 1.0)

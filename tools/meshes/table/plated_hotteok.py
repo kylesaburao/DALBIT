@@ -22,19 +22,24 @@ THICK = 0.22  # a pancake's thickness over the full stage's food height above th
 DOME = 0.07  # the filled middle's rise, a share of the thickness
 EDGE_ROUND = 3  # the pressed disc's rounded rim (slab edge_pow)
 RINGS = 18  # rings across a half: the top's light falls smoothly
-GAP = 0.018  # studs between a pancake's two halves
+GAP = 0.034  # studs between a pancake's two halves: pulled apart, so the cut and its filling show
 WOBBLE = 0.06
 NUDGE = 0.016
 NUDGE_TURN = 10.0
 CRUST_ROUGH = 0.32  # pan oil keeps the crust glossy
 LEAVINGS_ROUGH = 0.2
 SYRUP_T = 0.003
+OOZE = (0.3, 0.2, 0.5, 0.3)  # syrup seeping from a cut: its length over the pancake's radius at the start and added by
+# the end, its thickness over SYRUP_T likewise (a thin film, never a puddle)
+DRIP_R = 0.06  # a drip where an eaten half lay, over the well's flat radius
+POOL_ROUGH = 0.25  # the syrup on the plate has set a little: satin, not wet glass
 MORSEL_SPAN = 1.1  # radians: a morsel is a wedge this wide off a pancake
 FRY = 0.6  # the crust's colour: the parts' food colour this far toward caramel (griddle-fried dough browns deep)
-DOUGH = 0.3  # the cut dough: the parts' inside colour this far toward sugar white (chewy, pale)
+DOUGH = 0.6  # the cut dough: the parts' inside colour this far toward cooked batter (pale golden, chewy)
+DOUGH_SPEC = 0.1  # a dry, matte cut: seen edge-on it keeps its colour
 FILL_REACH = 0.72  # the filling pocket's half width along the cut, over the radius
-FILL_H = 0.28  # its half height at the middle, over the thickness
-FILL_BULGE = 0.004  # studs it bulges out of the cut
+FILL_H = 0.3  # its half height at the middle, over the thickness
+FILL_BULGE = 0.009  # studs it bulges out of the cut
 FILL_GRID = (24, 8)  # its steps along and across
 BITS_PER = 2  # seed bits where each eaten half lay
 DETAILS = (("whole dish", [0, 0.1, 0], 0.8, 35, 30), ("from above", [0, 0.1, 0], 0.8, 0, 85),
@@ -52,10 +57,10 @@ def _mats(ctx):
     pf.surface(syrup, 50.0, 0.15, bump=0.3, depth=0.002)
     pf.cup.speckle(syrup, 1.0, 110.0, 0.18, value=0.9, sat=-0.3)  # seeds
     pf.cup.speckle(syrup, 1.0, 55.0, 0.12, value=0.45, sat=-0.1)  # chopped nuts
-    dough = pf.food_material("HotteokDough", pf.mix(pf.look(ctx, "FoodCore"), pf.ACCENT["Sugar"], DOUGH), 0.6,
-                             spec=0.3)
-    pf.surface(dough, 90.0, 0.08, bump=0.6, depth=0.0015)
-    pool = pf.food_material("HotteokPool", pf.ACCENT["Syrup"], 0.08)
+    dough = pf.food_material("HotteokDough", pf.mix(pf.look(ctx, "FoodCore"), pf.ACCENT["Batter"], DOUGH), 0.75,
+                             spec=DOUGH_SPEC)
+    pf.surface(dough, 90.0, 0.08, sat=0.1, bump=0.4, depth=0.001)
+    pool = pf.food_material("HotteokPool", pf.ACCENT["Syrup"], POOL_ROUGH)
     pf.surface(pool, 25.0, 0.2)
     pf.by_mask(pool, value=0.5, sat=-0.1)
     seeds = pf.food_material("HotteokSeeds", pf.ACCENT["Seeds"], 0.5)
@@ -121,8 +126,8 @@ def _filling(name, off, a0, radius, thick, z0, mats):
 
 def _ooze(name, cx, cy, cut, radius, z0, mats, grow):
     """The syrup seeping from a pancake's cut onto the plate, a thin streak along it."""
-    obj = pf.blob(name, (cx, cy), radius * (0.55 + 0.35 * grow), SYRUP_T * (1 + grow), seed=cx * 13 + cy * 7,
-                  z0=z0 - SYRUP_T * 0.3, wobble=0.3, squash=(1.0, 0.16 + 0.25 * grow), turn=cut)
+    obj = pf.blob(name, (cx, cy), radius * (OOZE[0] + OOZE[1] * grow), SYRUP_T * (OOZE[2] + OOZE[3] * grow),
+                  seed=cx * 13 + cy * 7, z0=z0 - SYRUP_T * 0.3, wobble=0.3, squash=(1.0, 0.16 + 0.2 * grow), turn=cut)
     pf.mask(obj, lambda co: 0.0)
     obj.data.materials.append(mats["pool"])
     return obj
@@ -137,7 +142,7 @@ def _leavings(ctx, stage, well, mats, halves, oozes):
     bits = []
     for i in pf.gone_after(ctx, stage):
         _, (mx, my) = halves[i]
-        pool = pf.blob("Pool%s%d" % (stage, i), (mx, my), well["r"] * 0.1, SYRUP_T, seed=i * 2.3 + 0.7,
+        pool = pf.blob("Pool%s%d" % (stage, i), (mx, my), well["r"] * DRIP_R, SYRUP_T * 0.6, seed=i * 2.3 + 0.7,
                        z0=well["top"] - SYRUP_T * 0.2, wobble=0.5, squash=(1.0, 0.6), turn=rnd.uniform(0, math.pi))
         pf.mask(pool, lambda co: 0.6)
         pool.data.materials.append(mats["pool"])

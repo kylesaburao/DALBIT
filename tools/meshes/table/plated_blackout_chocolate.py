@@ -21,8 +21,11 @@ CAKE_H = 0.3  # the cake's height over the dome's radius
 ICE_R = 0.45  # the ice cream's radius over the dome's
 POOL_R = 1.45  # the caramel pool's radius over the dome's
 POOL_T = 0.0035
-POOL_CARAMEL = 0.15  # the pool is melted dark chocolate: the cake's colour this far toward the caramel stirred in
+POOL_DARK = 0.5  # the pool is melted dark chocolate: the cake's colour this far toward the parts' near-black sauce
 POOL_MOTTLE = 0.04  # its tone's swing: a sauce is nearly even
+POOL_ROUGH = 0.12  # glossy; the dish bakes a roughness map (the cake stays matte)
+POOL_RINGS = 6
+MELT_CREAM = 0.45  # the melted ice cream stirred into the pool: this far toward cream, a milky brown, never plate white
 SHELL_ROUGH = 0.2
 # per portions eaten (0 = served .. 6 = finished): (the hole's rim from the crown, a share of a quarter turn; the share
 # of the shell's round left), the cake's share left, the ice cream's size left, shards in the caramel
@@ -35,7 +38,10 @@ STAGES = (
     ((0.74, 0.12), 0.16, 0.0, 3),
     (None, 0.0, 0.0, 1),
 )
-SHARD = 0.05  # studs across a shard
+SHARD = (0.95, 0.5, (0.12, 0.18))  # a fallen piece of shell: its radius over the dome's, its rim (as _shell), and the
+# share of the round it spans: big enough to read as broken shell
+SHARD_SMALL = 0.6  # a piece's size while the shell is still whole (a chip from the hole's rim)
+SHARD_TILT = (1.2, 1.45)  # radians a piece is tipped over: it lies on its side in the pool
 SHARD_AT = (0.55, 1.05)  # a fallen shard's distance from the middle, over the dome's radius: in the pool where the
 # shell has broken away
 SHARD_RING = (1.05, 1.18)  # likewise while the shell's round is whole: in the pool's ring round its foot
@@ -54,9 +60,11 @@ def _mats(ctx):
     ice = pf.food_material("VanillaIce", pf.ACCENT["IceCream"], 0.45, sss=0.3)
     pf.surface(ice, 80.0, 0.05, bump=0.5, depth=0.002)
     pf.cup.speckle(ice, 1.0, 260.0, 0.04, value=-0.6)  # vanilla seeds
-    caramel = pf.food_material("ChocolatePool", pf.mix(pf.ACCENT["Cake"], pf.ACCENT["Caramel"], POOL_CARAMEL), 0.1)
+    caramel = pf.food_material("ChocolatePool", pf.mix(pf.ACCENT["Cake"], pf.look(ctx, "Juice"), POOL_DARK),
+                               POOL_ROUGH)
     pf.surface(caramel, 12.0, POOL_MOTTLE, sat=-0.05)
-    pf.blend(caramel, pf.ACCENT["IceCream"], pf.cup.remap(caramel, pf.mask_socket(caramel), 0.0, 1.0, 0.0, 0.8))
+    pf.blend(caramel, pf.ACCENT["IceCream"], pf.cup.remap(caramel, pf.mask_socket(caramel), 0.0, 1.0, 0.0,
+                                                           MELT_CREAM))
     pf.blend(caramel, pf.look(ctx, "Juice"), pf.cup.remap(caramel, pf.mask_socket(caramel), 1.0, 2.0, 0.0, 1.0))
     return {"choc": choc, "cake": cake, "ice": ice, "caramel": caramel}
 
@@ -111,13 +119,19 @@ def _shell(name, R, wall, rim, keep, z0, seed):
 def _shards(ctx, stage, count, R, well, mats, whole):
     rnd = kit.rng(ctx, "shards", stage)
     out = []
+    size, rim, span = SHARD
     for k in range(count):
-        s = _shell("Shard%s%d" % (stage, k), SHARD * 2.2, WALL, 0.55, rnd.uniform(0.05, 0.09), 0.0, k + 0.5)
+        s = _shell("Shard%s%d" % (stage, k), R * size * (SHARD_SMALL if whole else 1.0), WALL, rim,
+                   rnd.uniform(*span), 0.0, k + 0.5)
+        pf.place(s, turn=rnd.uniform(0, pf.TAU), tilt=(rnd.uniform(*SHARD_TILT), rnd.uniform(-0.2, 0.2)))
         a = rnd.uniform(-SHARD_SIDE, SHARD_SIDE)
         at = R * rnd.uniform(*(SHARD_RING if whole else SHARD_AT))
-        pf.place(s, z=-SHARD * 1.4)
-        pf.place(s, at * math.cos(a), at * math.sin(a), well["top"] + 0.006, turn=rnd.uniform(0, pf.TAU),
-                 tilt=(rnd.uniform(1.0, 1.5), rnd.uniform(-0.3, 0.3)))
+        # centred on its spot, resting on the pool's surface
+        vs = [v.co for v in s.data.vertices]
+        lo = [min(c[i] for c in vs) for i in range(3)]
+        hi = [max(c[i] for c in vs) for i in range(3)]
+        pf.place(s, at * math.cos(a) - (lo[0] + hi[0]) / 2, at * math.sin(a) - (lo[1] + hi[1]) / 2,
+                 well["top"] + POOL_T * 0.5 - lo[2])
         s.data.materials.append(mats["choc"])
         out.append(s)
     return out
@@ -149,7 +163,7 @@ def _dish(ctx, stage, well, mats):
         parts.append(ice)
     e = pf.eaten(ctx, stage)
     pool = pf.blob("Pool%s" % stage, (R * 0.15 * e, 0.0), R * POOL_R * (1 + 0.15 * e), POOL_T, seed=0.6,
-                   z0=z0 - POOL_T * 0.3, wobble=0.18 + 0.15 * e)
+                   z0=z0 - POOL_T * 0.3, wobble=0.14 + 0.06 * e, rings=POOL_RINGS)
     pf.mask(pool, lambda co: 0.0)
     pool.data.materials.append(mats["caramel"])
     parts.append(pool)
@@ -180,8 +194,8 @@ def build(ctx):
     out = [plate]
     mats = _mats(ctx)
     for s in ctx.stages:
-        out.append(ctx.tag(_dish(ctx, s, well, mats), ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL],
-                           uniform={MAP_ROUGHNESS: SHELL_ROUGH}))
+        out.append(ctx.tag(_dish(ctx, s, well, mats), ROLE_SOLID, stages=[s],
+                           maps=[MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]))
     return out
 
 
