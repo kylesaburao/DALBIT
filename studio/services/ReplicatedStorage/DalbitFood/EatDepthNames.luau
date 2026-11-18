@@ -2,7 +2,7 @@
 -- The names eating with depth shares (brief 74; docs/detail-notes/74/eating-depth-design.md): the attributes it writes,
 -- its remotes, the moments a bite sends, the sauces, the grades and the wrap ingredient tokens. Pure Luau with no Roblox
 -- API; it requires only Hand, whose remote class it reuses. The values behind the names are Kit.Food.Eat (Hot, Word,
--- React, Full, Flash, Etiquette, Summary, Hints), Kit.Food.Wraps, Kit.Food.Tools.ToolAttr (Grade, HotUntil) and
+-- React, Full, Flash, Etiquette, Summary), Kit.Food.Wraps, Kit.Food.Tools.ToolAttr (Grade, HotUntil) and
 -- Kit.Profile (Earn, Perfect, Bond).
 --
 --   EatDepthNames.ATTR        attribute names: on a carried piece or wrap entry WrapOf (the encoded contents,
@@ -21,14 +21,13 @@
 --   EatDepthNames.SAUCE       the dipping dish's wells: Gireum (sesame oil and salt), Ssamjang; NONE the classics' "no sauce"
 --   EatDepthNames.GRADE       a piece's grade (BiteRules.grade): Perfect, Done, Burnt, Under
 --   EatDepthNames.INGREDIENT  the wrap ingredient tokens (WrapRules): the meats and the extras
---   EatDepthNames.HINT        the hint ids (Kit.Settings.Hints.Ids)
 --   EatDepthNames.GRANT       the grant id prefixes of the meal's play MOON (ProfileApi.grantPlay ids): Bond, Perfect (PERFECT
 --                             pieces) and Wrap (new classics), each followed by what makes the id once per meal or wrap
 --   EatDepthNames.SECTION     the wrap book's profile section (ProfileApi.section): Wraps its name, Found the key holding
 --                             { [classic id] = true }
 --   EatDepthNames.STAT        the profile counter a new classic bumps (Kit.Profile.Counters): WrapsFound
 --   EatDepthNames.NPC_REACT   an NPC diner's reaction to the table's etiquette (BondRules): Laugh, Tilt
--- Types: Moment, MomentKind, Sauce, Grade, Ingredient, HintId, NpcReact.
+-- Types: Moment, MomentKind, Sauce, Grade, Ingredient, NpcReact.
 -- ModuleScript at ReplicatedStorage.DalbitFood.EatDepthNames. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/EatDepthNames.luau.
 
@@ -56,7 +55,6 @@ export type Ingredient =
 	| "BeanSprouts"
 	| "Spinach"
 	| "BraisedPotato"
-export type HintId = "Eat" | "Wrap" | "Blow"
 export type NpcReact = "Laugh" | "Tilt"
 
 local EatDepthNames = {}
@@ -120,12 +118,6 @@ EatDepthNames.INGREDIENT = table.freeze({
 	BeanSprouts = "BeanSprouts" :: Ingredient,
 	Spinach = "Spinach" :: Ingredient,
 	BraisedPotato = "BraisedPotato" :: Ingredient,
-})
-
-EatDepthNames.HINT = table.freeze({
-	Eat = "Eat" :: HintId,
-	Wrap = "Wrap" :: HintId,
-	Blow = "Blow" :: HintId,
 })
 
 EatDepthNames.GRANT = table.freeze({

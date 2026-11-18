@@ -4,7 +4,7 @@
 -- (docs/detail-notes/36/hud-components.md): the heading SETTINGS, a HudInputs.slider per volume (MUSIC, AMBIENCE,
 -- EFFECTS: drag or tap anywhere along it, by mouse or touch, snapping to Step; its readout the percent, as "80%"), a
 -- HudLines.rule, then a switch row per toggle (REDUCE MOTION, LEFT-HANDED: its label at the left, HudInputs.switch at
--- the right), then SHOW HINTS AGAIN (a Footer chip; Kit.Settings.Hints). The disc toggles the panel and is lit while it
+-- the right). The disc toggles the panel and is lit while it
 -- is open. While the panel shows it publishes its box (EdgeBox), so the tools' hotbar keeps clear of it, and holds the free mouse (HudModal.shared, under its EdgeSelf), so
 -- first person can click it.
 -- Place: the edge discs' form (ButtonSize), at its step among the right-edge discs this player has (Kit.Display.
@@ -47,7 +47,6 @@ local HudLook = require("./HudLook")
 local HudViewport = require("./HudViewport")
 local HudInputs = require("./HudInputs")
 local HudLines = require("./HudLines")
-local HudChips = require("./HudChips")
 local EdgeSlot = require("./EdgeSlot")
 local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
@@ -262,25 +261,6 @@ for _, name in rules.order do
 		toggle(name)
 	end
 	shows[name](want[name])
-end
-
--- SHOW HINTS AGAIN (brief 74 item 14): a Footer chip under the switches that asks the server to forget which eating hints
--- this player has seen (the reset command Client.Reset, with true); the server clears the hint flags and the hints show
--- again. Like the volumes it is sent only once the server's values have arrived.
-do
-	local command: string = cfg(A.Reset)
-	local chip = HudChips.chip(list, {
-		kind = HudNames.ChipKind.Footer,
-		text = Kit.Settings.Hints.ResetLabel,
-		onActivated = function()
-			if ready then
-				remote:FireServer(command, true)
-			else
-				warnOnce("SHOW HINTS AGAIN before the server's values arrived is not sent")
-			end
-		end,
-	})
-	chip.root.LayoutOrder = nextOrder()
 end
 
 -- ---------------------------------------------------------------- open and close
