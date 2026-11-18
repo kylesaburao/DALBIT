@@ -62,7 +62,7 @@
 --                                   -- the grill, MeatPlates), pieces(key) (the grill's records), hasDiner(key), plated(key) (a diner's
 --                                   -- plate to take onto), requested(key) (a diner's REQUEST GRILL is open), ensureJob(key) (the GrillFor
 --                                   -- job is open at the table, posted at player priority when it is not), reach(character, key)
---                                   -- (Tables.staffReach), turn(key, id, actor) (a staff turn, the actor's credit kept), take(key, id) (a
+--                                   -- (Tables.staffReach), take(key, id) (a
 --                                   -- done piece onto a diner's plate, the requester's first, credited as the Grill remote's take is),
 --                                   -- onCleared(fn) -> unsubscribe (fn(key) when a sitting ends)
 --   FoodBus.grillStaff              -- (optional) true while some player on shift could take a GrillFor (DalbitTableside.Tableside fills it
@@ -76,7 +76,7 @@
 --   FoodBus.hasFood(key)            -- whether delivered food stands on that grill's table
 --   FoodBus.npcGrill(key, rng)      -- an NPC party's grilling step at its table: places a piece now and then from a raw
 --                                   -- meat plate, runs Grill.npcStep and applies it (a take goes on a seated diner's
---                                   -- plate); returns the actions taken ({ kind = "place" | "flip" | "take" | "burn" })
+--                                   -- plate); returns the actions taken ({ kind = "place" | "take" | "burn" })
 --   FoodBus.npcBite(character, seat, kind) -- (DalbitFood fills it at start; nil: the food runtime is not running) an NPC diner's
 --                                   -- bite or sip at its seat, as the animation starts: character (Model), seat (Seat), kind
 --                                   -- (BiteKind, FoodBus.BiteKinds.Bite "bite" | .Sip "sip"). The food side takes the nearest
@@ -137,7 +137,6 @@ export type GrillSeam = {
 	requested: (key: string) -> boolean,
 	ensureJob: (key: string) -> boolean,
 	reach: (character: Instance, key: string) -> boolean,
-	turn: (key: string, id: number, actor: number) -> any?,
 	take: (key: string, id: number) -> any?,
 	onCleared: (fn: (key: string) -> ()) -> () -> (),
 }
