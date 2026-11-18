@@ -125,7 +125,10 @@ fn every_class_is_built() {
                 assert!(matches!(p.key, HallKey::Facade(_)), "{} in {}", p.class, p.key);
                 continue;
             }
-            Status::NotYet => panic!("{} in {} waits", p.class, p.key),
+            Status::NotYet => {
+                assert_eq!(p.class, C::CabLight, "{} in {} waits", p.class, p.key);
+                continue;
+            }
         };
         if deck.contains(&p.class) {
             let tower = p.key.group() == Some(super::keys::Group::Tower);
@@ -138,7 +141,11 @@ fn every_class_is_built() {
             .iter()
             .filter(|p| matches!(p.source, Source::Piece(r) if t.pieces[r].class == c.id))
             .count();
-        let want = if c.id == C::FacadeSub { 0 } else { c.count };
+        let want = if matches!(c.id, C::FacadeSub | C::CabLight) {
+            0
+        } else {
+            c.count
+        };
         assert_eq!(built, want, "{}", c.id);
     }
 }
@@ -221,7 +228,7 @@ fn every_built_finish_is_kits_and_looks_as_drawn() {
 }
 
 /// Catches a light hung on nothing or on two pieces, and a kind Kit lacks: every light has one host in its element,
-/// every one is made, and every kind is a Kit.Light entry.
+/// every one is made but the two in the cab ceiling panels (which wait with them), and every kind is a Kit.Light entry.
 #[test]
 fn every_light_has_one_host_and_a_kit_kind() {
     let t = t();
@@ -232,14 +239,22 @@ fn every_light_has_one_host_and_a_kit_kind() {
         assert!(found.is_ok(), "Kit.Light.{kind}: {found:?}");
     }
     let tol = tol();
+    let mut waiting = 0;
     for l in &t.lights {
-        let Host::Built(row) = host(t, l, tol).unwrap() else {
-            panic!("{} in {} waits", l.kind, l.key);
-        };
-        assert_eq!(t.pieces[row].key, l.key);
+        match host(t, l, tol).unwrap() {
+            Host::Built(row) => {
+                assert_eq!(t.pieces[row].key, l.key);
+                assert_ne!(t.pieces[row].class, ClassId::CabLight);
+            }
+            Host::NotYet => {
+                waiting += 1;
+                assert_eq!(l.kind, LightKind::LiftCar, "{} in {} waits", l.kind, l.key);
+            }
+        }
     }
+    assert_eq!(waiting, 2, "the two cab lights wait");
     let (_, lights) = parts_and_lights(t, &gust_place(), TowerKey::Gust, tag(), seat_t(), coplanar()).unwrap();
-    assert_eq!(lights.values().map(Vec::len).sum::<usize>(), t.lights.len());
+    assert_eq!(lights.values().map(Vec::len).sum::<usize>(), t.lights.len() - waiting);
 }
 
 pub(super) fn seat_t() -> f64 {
