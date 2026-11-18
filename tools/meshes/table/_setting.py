@@ -1,6 +1,6 @@
 """Shared forms and surfaces for the place setting and tableware family (brief 72, m6): the utensils and their rest, the
 dipping dish, the tool tray with tongs and scissors, the ssam basket, the service tray, the order tablet, the tent card
-and the Edit-time chopsticks. Not an item.
+and the Edit-time props (the chopsticks, the chopstick rest, the utensil box). Not an item.
 
 Frames: a form is modelled in Roblox axes (x right, y up, z back), studs, then moved into Blender by `to_world` with a
 Roblox 4x4 (a dumped cf, or a frame made from one), as lib/frames.py says. Sizes come from the dump's pieces; a constant
@@ -18,6 +18,8 @@ material (lib/materials.SURFACE).
     rrect(name, a, b, r, profile, closed, cap_bottom, cap_top, seg)   a form turned round a rounded rectangle
     strip(name, rows, profile_of, ...)        a bar lofted along local x (sticks, handles, tong arms)
     stick(name, knots, station, corner, seg)  a flat utensil bar from (x, width, height) knots
+    cut_knots(knots, length)                  the same knots cut flat `length` from the grip end
+    saddle(name, reach, width, h_mid, h_end, rise, nose, station, corner, seg)   a rest's bar, dipped between raised ends
     shell(name, outline, t, dz)               a thin plate from a 2D outline [(x, z)], t thick, lying in y
     grid_shell(name, nu, nv, point, t, attr)  a thin closed sheet over a (u, v) grid (a leaf); attribute(t, attr)
     mat(ctx, finish, name) -> (material, Tex) a dressed copy of a finish's material
@@ -150,6 +152,31 @@ def stick(name, knots, station, corner, seg, flat_end=False):
     height)], the grip end rounded and the far end rounded to a point (or cut flat with flat_end), as the cosmetic
     chopsticks' sticks (items/_chop_kit)."""
     rows = C.stick_rows(knots, 0.0, station, x_end=knots[-1][0] if flat_end else None)
+    return strip(name, rows, lambda w, h, x: C.rounded_profile(w, h, corner, seg))
+
+
+def cut_knots(knots, length):
+    """A utensil's knots cut `length` from the grip end, its width and height there read off the taper (a stick
+    standing in a box, its hidden end cut flat: build it with stick(..., flat_end=True))."""
+    x_cut = knots[0][0] + length
+    kept = [k for k in knots if k[0] < x_cut]
+    w, h = C.size_at(knots, x_cut)
+    return kept + [(x_cut, w, h)]
+
+
+def saddle(name, reach, width, h_mid, h_end, rise, nose, station, corner, seg):
+    """A rest's bar along local x, Roblox-local, its underside on y 0, centred: h_mid high in the middle where the
+    utensils lie, rising smoothly to h_end between rise = (start, end) distances from the middle, each end rounded in
+    over `nose` studs (narrower and lower at the very end); corner and seg the section's rounding."""
+    n = int(round(2 * reach / station))
+    rows = []
+    for i in range(n + 1):
+        x = -reach + 2 * reach * i / n
+        k = abs(x)
+        up = max(0.0, min((k - rise[0]) / (rise[1] - rise[0]), 1.0))
+        h = h_mid + (h_end - h_mid) * up * up * (3 - 2 * up)
+        tip = math.sqrt(max(1 - ((k - (reach - nose)) / nose) ** 2, 0.0)) if k > reach - nose else 1
+        rows.append((x, 0.0, width * (0.55 + 0.45 * tip), h * (0.6 + 0.4 * tip), 0.0))
     return strip(name, rows, lambda w, h, x: C.rounded_profile(w, h, corner, seg))
 
 
@@ -290,9 +317,11 @@ DIAMOND = 260.0  # an etched band's diamond knurl: diamonds per stud along each 
 
 
 def band_etch(t, centre, length, x_axis="X"):
-    """0..1: 1 where the band's diamond knurl and its two bounding lines are etched (local x within the band)."""
+    """0..1: 1 where the band's diamond knurl and its two bounding lines are etched (the x_axis coordinate within the
+    band). The knurl's diagonals run against z on a utensil lying along x; on one standing along y they run against
+    x + z, which changes over every side face whatever way the utensil is turned."""
     x = t.axis(x_axis)
-    z = t.axis("Z")
+    z = t.axis("Z") if x_axis == "X" else t.add(t.axis("X"), t.axis("Z"))
     d = t.math("ABSOLUTE", t.math("SUBTRACT", x, centre))
     inside = t.remap(d, length / 2, length / 2 + 0.0005, 1.0, 0.0, smooth=False)
     lines = t.remap(t.math("ABSOLUTE", t.math("SUBTRACT", d, length / 2 + 0.002)), 0.0004, 0.0008, 1.0, 0.0)
@@ -305,17 +334,20 @@ def band_etch(t, centre, length, x_axis="X"):
     return t.math("MAXIMUM", knurl, lines)
 
 
-def etched_steel(ctx, finish_name, name, band, ridges=None):
-    """A flat stainless utensil's surface (local x along it): brushed steel with an etched diamond band (centre,
-    length, the etching's value) and, when given, fine cross ridges over (x0, x1) for grip; the etching and ridges in
-    the normal map."""
+BRUSH = {"X": (0.6, 900.0, 900.0), "Y": (900.0, 0.6, 900.0)}  # a brushed streak's coordinate scale, along each axis
+
+
+def etched_steel(ctx, finish_name, name, band, ridges=None, along="X"):
+    """A flat stainless utensil's surface (the object's `along` axis, X lying or Y standing, runs along it): brushed
+    steel with an etched diamond band (centre, length, the etching's value) and, when given, fine cross ridges over
+    (x0, x1) for grip; the etching and ridges in the normal map."""
     m, t = mat(ctx, finish_name, name)
-    streak = t.noise(t.coords((0.6, 900.0, 900.0)), 1.0, 2.0, 0.6)
+    streak = t.noise(t.coords(BRUSH[along]), 1.0, 2.0, 0.6)
     cloud = t.noise(t.coords(offset=(3.1, 1.7, 0.4)), 9.0, 3.0, 0.5)
-    etch = band_etch(t, band[0], band[1])
+    etch = band_etch(t, band[0], band[1], along)
     groove = 0.0
     if ridges:
-        x = t.axis("X")
+        x = t.axis(along)
         span = t.mul(t.remap(x, ridges[0] - 0.001, ridges[0], 0.0, 1.0), t.remap(x, ridges[1] - RIDGE_CLEAR,
                                                                                    ridges[1] - RIDGE_CLEAR - 0.002, 0.0, 1.0))
         wave = t.math("SINE", t.mul(x, 2 * math.pi / RIDGE_PITCH))
