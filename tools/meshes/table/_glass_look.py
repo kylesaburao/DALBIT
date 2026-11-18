@@ -6,8 +6,9 @@ or set opacity. Patterns use object coordinates in studs (Blender axes, z up), s
     glass(ctx, finish, base_top, wave, base_shade, lift)   see-through glass: faint waviness, a darker thick base
     bottle_glass(ctx, finish, base_top, heel)    glass with mould seams and a stippled heel ring
     filled(mat, level, value)                    a sealed bottle's contents shading its glass below a level
-    condensation(ctx, finish, top, density, size, seed, fade, haze)  an alpha overlay of beads and fog below `top` (a
-                                                 cold vessel's wet band; on steel a fixed fog band, its water line)
+    condensation(ctx, finish, top, density, size, seed, fade, haze, tone, fog_rough, mist)   an alpha overlay of
+                                                 beads and fog below `top` (a cold vessel's wet band; on steel a fixed
+                                                 glossy band, its water line)
     lacing(ctx, finish, rings, width)            an alpha overlay of white foam lace, rings of their own height and
                                                  drip at the given heights
     floor_rings(ctx, finish, r)                  an alpha overlay of dried foam rings on a glass floor
@@ -29,6 +30,8 @@ DROP_EDGE = (0.82, 1.0)  # a bead's edge, as its distance over its radius: soft 
 LACE_EDGE = 0.04  # the width of the noise band a lace edge is cut over
 HAZE = 0.1  # condensation's fogging opacity on glass
 FOG_ROUGH = 0.55  # fogging is matte; the beads in it are as glossy as glass
+COND_TONE = (0.15, -0.3)  # condensation's colour over its vessel finish (value, saturation): a pale mist on glass
+MIST = 0.3  # the finest mist's opacity in the fog
 FILM_ROUGH = 0.04  # a drink's wet film and drops, glossier than the glass
 GLASS_ROUGH = 0.02  # polished drinking glass, smoother than the house Glass surface (materials.SURFACE): Roblox gives a
 # glass no specular boost, so a lip and a thick base catch a crisp highlight only from a low roughness. Every glass
@@ -37,10 +40,10 @@ FILM_OPACITY = 0.55  # a last film's opacity where it pools thickest
 FOAM_SHADE = 0.06  # the skin between a head's bubbles, a little darker than the bubbles (value)
 # lace: a white film of foam, most of each ring covered, open at small bubble holes
 LACE_LIFT = 0.08  # value over the foam finish
-LACE_COVER = 0.32  # the web noise's cut: below it open, above it foam (the noise centres on NOISE_MID)
+LACE_COVER = 0.42  # the web noise's cut: below it open, above it foam (the noise centres on NOISE_MID)
 LACE_HOLES = (240.0, 0.25, 0.4, 0.3)  # bubble holes: cells per stud, radius range (of a cell), share of cells holed
 LACE_BROKEN = (0.3, 0.38)  # the coarse noise a ring is broken over: open below the first, whole above the second
-LACE_ALPHA = 0.85
+LACE_ALPHA = 0.45  # thin lace: the glass shows through it
 # a thinning head's skin: covered but for its bubble holes and a few open patches
 SKIN_HOLES = (110.0, 0.25, 0.45, 0.4)  # bubble holes: cells per stud, radius range (of a cell), share of cells holed
 SKIN_OPEN = (0.3, 0.36)  # the coarse noise's cut: open patches below the first
@@ -180,15 +183,17 @@ def filled(mat, level, value, sat=0.0, meniscus=0.004):
 
 # ---------------------------------------------------------------- what a cold drink leaves on its vessel
 
-def condensation(ctx, finish, top, density, size=1.0, seed=1, fade=0.03, haze=None):
+def condensation(ctx, finish, top, density, size=1.0, seed=1, fade=0.03, haze=None, tone=COND_TONE,
+                 fog_rough=FOG_ROUGH, mist=MIST):
     """Condensation below height `top` (where the cold drink is): a fine fogging haze, clear beads with darker rims (a
     share `density` 0..1 of the cells beaded) and a few long runs when dense; it thins out over `fade` studs under
     `top`. size scales the beads (larger on a bigger vessel). haze None: the fog is HAZE's opacity scaled with the
     density, fading with the beads (glass, where the drink itself shows the level); a number: the fog's own opacity,
     whatever the density (opaque steel, where the matte fog band killing the steel's shine is the water line and must
-    stay plain as the beads thin; pass a small `fade` so the line is crisp). Colour: the finish, a little lighter."""
+    stay plain as the beads thin; pass a small `fade` so the line is crisp). Colour: the finish moved by tone (value,
+    saturation); fog_rough the fog's roughness (beads stay glossy); mist the finest mist's opacity."""
     mat = _mat("Condensation", rgba(ctx, finish), materials.SURFACE["Glass"][0], alpha=True)
-    ck.shift(mat, 1.0, value=0.15, sat=-0.3)
+    ck.shift(mat, 1.0, value=tone[0], sat=tone[1])
     big_m, big_h = _beads(mat, 70.0 / size, 0.18, 0.42, density, seed)
     mist_m, mist_h = _beads(mat, 600.0 / size, 0.25, 0.45, min(1.0, density * 1.8), seed + 1)
     run_m, run_h = _beads(mat, 40.0 / size, 0.08, 0.16, max(0.0, density - 0.45) * 0.5, seed + 2,
@@ -198,11 +203,11 @@ def condensation(ctx, finish, top, density, size=1.0, seed=1, fade=0.03, haze=No
     rim = ck.math_op(mat, "MULTIPLY", beads, ck.math_op(mat, "SUBTRACT", 1.0, h))
     ck.bump(mat, h, 1.0, 0.002 * size, UNIT)
     ck.shift(mat, rim, value=-0.35)  # a bead's rim refracts darker than its crown
-    ck.roughness(mat, beads, FOG_ROUGH, materials.SURFACE["Glass"][0])  # matte fog, glossy beads
+    ck.roughness(mat, beads, fog_rough, materials.SURFACE["Glass"][0])  # the fog, glossy beads
     # the fog: a continuous, cloudy film as dense as the beading, with the finest mist dotted through it
     cloud = ck.remap(mat, ck.noise(mat, UNIT, 25.0 / size, detail=3.0), 0.3, 0.7, 0.55, 1.0)
     fog = ck.math_op(mat, "MULTIPLY", cloud, min(1.0, density * 1.5) * HAZE if haze is None else haze)
-    fog = _max(mat, fog, ck.math_op(mat, "MULTIPLY", mist_m, 0.3))
+    fog = _max(mat, fog, ck.math_op(mat, "MULTIPLY", mist_m, mist))
     a = _max(mat, fog, ck.math_op(mat, "MULTIPLY", beads, ck.math_op(mat, "ADD", 0.25,
                                                                       ck.math_op(mat, "MULTIPLY", rim, 0.45))))
     _alpha(mat, ck.math_op(mat, "MULTIPLY", a, ck.height(mat, UNIT, top, top - fade)), 1.0)

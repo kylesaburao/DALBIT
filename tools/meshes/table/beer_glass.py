@@ -7,8 +7,9 @@ head sat; empty, the lace rings down the glass, a last film and dried foam rings
 Meshes: the glass body (see-through by its finish; own_maps on final UVs, one upload for both items; not a flair slot's
 vessel), the drink (liquid), one Foam rider per stage with a drink (shaped to the glass at that stage's level; setFill
 drops it there), one alpha overlay per stage (WetLevel<n>), and the empty glass's last film of the drink (Film<token>,
-own_maps). The lace is a ring at each stage's head and fainter ones between where smaller sips paused, unevenly spaced
-with trails of their own lengths (lace_rings). Sizes from the dump's pieces and Kit.Food.Models.BeerGlass.
+own_maps). The lace is one thin, faint ring per drinking line (each stage's head), set off its line by a seeded
+share of the drink's height so the rings are unevenly spaced, each with trails of its own length (lace_rings). Sizes
+from the dump's pieces and Kit.Food.Models.BeerGlass.
 
 Shared by upload with beer_glass_somaek (brief 72 item 20: somaek lays this glass beside a beer and a soju bottle): the
 body, the drink mesh (each item's manifest gives it its own look), the foam riders and the overlays, so both items bake
@@ -33,40 +34,32 @@ HEAD_LEFT = (1.0, 0.55)  # the head's height share at the first two stages; afte
 SKIN = 0.008  # studs, the last skin of foam
 SKIN_SIDE = 0.6  # its straight side over its height
 HEAD_BUMPS = 0.12
-COLD = 0.6  # condensation density on a full cold glass; it fades with the level
+COLD = 0.45  # condensation density on a full cold glass; it fades with the level (light: the amber shows through)
 LEFT = 0.15  # the band of condensation left on an empty glass, a share of the drink's height
-DROP_SIZE = 1.0
-LACE_W = 0.016  # studs, a lace ring's height
+DROP_SIZE = 1.4  # beads large enough to survive the bake, few enough that the drink keeps its colour
+MIST = 0.1  # the finest mist's opacity: little, so the procedural render shows the drink as the bake does
+LACE_W = 0.007  # studs, a lace ring's height: a thin line
 FILM_T = 0.003
 FILM = "Amber"  # the film's upload token for this item's drink
 FILM_OPACITY = 0.3  # the last film: thin, mostly see-through
 FILM_LIFT = (0.3, -0.35)  # its colour's value and saturation over the drink's: a thin film of amber reads pale gold
-LACE_JITTER = 0.5  # a head's ring sits up to this many LACE_W above or below its stage's head top
-LACE_BETWEEN = (1, 2)  # the fainter rings between two heads (where smaller sips paused), at random in this range
-LACE_AT = (0.25, 0.75)  # where each falls between them, a share of the gap
-LACE_SHARE = (0.45, 0.8)  # a fainter ring's height over a head's ring
-LACE_DRIP = ((2.5, 6.0), (1.0, 3.0))  # trail lengths in LACE_W: a head's ring, a fainter one
-LACE_FLOOR = 0.1  # the lowest ring the last sip leaves, a share of the drink's height over its bottom
+LACE_JITTER = (-0.07, 0.01)  # a ring's offset from its head top, a share of the drink's height: mostly lower (the
+# head sinks before the sip ends), never so high that its own stage shows it (under LACE_W at the drink's height)
+LACE_SHARE = (0.6, 1.0)  # a ring's height over LACE_W
+LACE_DRIP = (3.0, 12.0)  # its trails' length in LACE_W
 DETAILS = (
     ("head and lip", (0.0, 0.43, 0.0), 0.24, 25, 20),
     ("lace and floor, empty", (0.0, 0.2, 0.0), 0.42, 30, 35),
 )
 
 
-def lace_rings(tops, low):
-    """[(height, share, drip)] for lacing(): every ring the glass collects as it is drunk, highest first: one near each
-    stage's head top (tops) and fainter ones between, down to `low` under the last head. Seeded by NAME, never the
-    item, so beer_glass_somaek lays the same rings (its Wet meshes are the same uploads)."""
+def lace_rings(tops, drink_h):
+    """[(height, share, drip)] for lacing(): one ring per drinking line, highest first: near each stage's head top
+    (tops), moved by a seeded LACE_JITTER share of the drink's height drink_h, each its own height and trail length.
+    Seeded by NAME, never the item, so beer_glass_somaek lays the same rings (its Wet meshes are the same uploads)."""
     rnd = random.Random(NAME + "Lace")
-    edges = list(tops) + [low]
-    out = []
-    for k, y in enumerate(tops):
-        out.append((y + rnd.uniform(-LACE_JITTER, LACE_JITTER) * LACE_W, 1.0, rnd.uniform(*LACE_DRIP[0])))
-        below = edges[k + 1]
-        for _ in range(rnd.randint(*LACE_BETWEEN)):
-            out.append((below + (y - below) * rnd.uniform(*LACE_AT), rnd.uniform(*LACE_SHARE),
-                        rnd.uniform(*LACE_DRIP[1])))
-    return sorted(out, reverse=True)
+    return sorted(((y + rnd.uniform(*LACE_JITTER) * drink_h, rnd.uniform(*LACE_SHARE), rnd.uniform(*LACE_DRIP))
+                   for y in tops), reverse=True)
 
 
 def build(ctx, film=FILM):
@@ -112,7 +105,7 @@ def build(ctx, film=FILM):
 
     wet = {MAP_METALNESS: 0.0}
     heel = v.outer[0][1]
-    every_ring = lace_rings(tops, bottom + (top - bottom) * LACE_FLOOR)
+    every_ring = lace_rings(tops, top - bottom)
     first = stages[0][1]
     for i, (stage, value, level) in enumerate(stages):
         parts = []
@@ -121,11 +114,12 @@ def build(ctx, film=FILM):
             cond_top = tops[i]
             cond = gw.shell("Cond", v.outer, heel, cond_top, WET_OFF)
             parts.append(gw.assign(cond, look.condensation(ctx, glass_finish, cond_top, COLD * share, DROP_SIZE,
-                                                           seed=i + 1)))
+                                                           seed=i + 1, mist=MIST)))
         else:
             low = bottom + (top - bottom) * LEFT
             cond = gw.shell("Cond", v.outer, heel, low, WET_OFF)
-            parts.append(gw.assign(cond, look.condensation(ctx, glass_finish, low, COLD * LEFT, DROP_SIZE, seed=9)))
+            parts.append(gw.assign(cond, look.condensation(ctx, glass_finish, low, COLD * LEFT, DROP_SIZE, seed=9,
+                                                           mist=MIST)))
         lace_lo = tops[i] if value > 0 else v.floor + FILM_T
         cut = tops[i] + LACE_W if value > 0 else lace_lo  # a stage shows the rings left above its head
         rings = [r for r in every_ring if r[0] > cut]

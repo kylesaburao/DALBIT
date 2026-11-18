@@ -8,7 +8,7 @@ axes, studs; sizes from the caller.
     plain_cap(name, r, y0, h, segments)                     a turned cap with a rounded top
     ring(name, r, y0, y1, segments)                         a band round a part, r its outside radius
     front_label(ctx, name, r, y0, y1, arc, paper, ink, band, mark)   a label sheet and its look
-    wet_stages(ctx, vessel, finish, cold, size, segments, see_in, haze, fade)   [(stage, mesh)] one alpha overlay per
+    wet_stages(ctx, vessel, finish, cold, size, segments, see_in, cond)   [(stage, mesh)] one alpha overlay per
                                                  stage
     sealed(ctx, look_of, segments)               a sealed full bottle prop (the empty setting's shelves and tables)
 """
@@ -106,13 +106,17 @@ def front_label(ctx, name, r, y0, y1, arc, paper, ink, band, mark):
     return gw.assign(obj, look.label(ctx, paper, ink, band, r, y0, y1, mark))
 
 
-def wet_stages(ctx, vessel, finish, cold, size, segments, see_in=True, haze=None, fade=None):
+def wet_stages(ctx, vessel, finish, cold, size, segments, see_in=True, cond=None):
     """[(stage, mesh)]: per stage, condensation on the outside from the heel up to the drink's level, its density
     `cold` x the fill; on the empty stage a last low band of it and, when the inside shows (see_in), the dregs on the
-    floor and a few drops clinging inside. Each mesh's shape differs (its band reaches its own level). haze and fade
-    pass to look.condensation (a fixed fog band and a crisp line on opaque steel, where the empty stage drops the fog
-    and keeps only scattered drying beads, DRY_REACH and DRY_DENSITY); None keeps its defaults."""
-    edge = {} if fade is None else {"fade": fade}
+    floor and a few drops clinging inside. Each mesh's shape differs (its band reaches its own level). cond: keyword
+    arguments for look.condensation (opaque steel: a fixed haze, a crisp fade, its tone and fog roughness); with a
+    haze the empty stage drops the fog and keeps only scattered drying beads (DRY_REACH, DRY_DENSITY), with no crisp
+    line."""
+    cond = dict(cond or {})
+    dry = cond.get("haze") is not None
+    last = dict(cond, haze=0.0)
+    last.pop("fade", None)
     bottom, top = gw.span(ctx)
     heel = vessel.outer[0][1]
     first = ctx.stage(ctx.stages[0])["value"]
@@ -121,16 +125,16 @@ def wet_stages(ctx, vessel, finish, cold, size, segments, see_in=True, haze=None
     for i, (stage, value, level) in enumerate(gw.levels(ctx)):
         parts = []
         if value > 0:
-            cond = gw.shell("Cond", vessel.outer, heel, level, WET_OFF, segments=segments)
-            parts.append(gw.assign(cond, look.condensation(ctx, finish, level, cold * value / first, size,
-                                                           seed=i + 1, haze=haze, **edge)))
+            band = gw.shell("Cond", vessel.outer, heel, level, WET_OFF, segments=segments)
+            parts.append(gw.assign(band, look.condensation(ctx, finish, level, cold * value / first, size,
+                                                           seed=i + 1, **cond)))
         else:
-            if haze is None:
-                low, dense, last = bottom + (top - bottom) * LEFT, cold * LEFT, None
+            if dry:
+                low, dense, kw = bottom + (top - bottom) * DRY_REACH, cold * DRY_DENSITY, last
             else:
-                low, dense, last = bottom + (top - bottom) * DRY_REACH, cold * DRY_DENSITY, 0.0
-            cond = gw.shell("Cond", vessel.outer, heel, low, WET_OFF, segments=segments)
-            parts.append(gw.assign(cond, look.condensation(ctx, finish, low, dense, size, seed=i + 1, haze=last)))
+                low, dense, kw = bottom + (top - bottom) * LEFT, cold * LEFT, cond
+            band = gw.shell("Cond", vessel.outer, heel, low, WET_OFF, segments=segments)
+            parts.append(gw.assign(band, look.condensation(ctx, finish, low, dense, size, seed=i + 1, **kw)))
             if see_in:
                 r_floor = kit.radius_at(vessel.inner, vessel.floor + FILL_GAP) - FILL_GAP
                 dregs = gw.disc("Dregs", r_floor, vessel.floor + FILL_GAP / 2, DREGS[0], segments)
