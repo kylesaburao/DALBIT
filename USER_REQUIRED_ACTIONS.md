@@ -46,11 +46,6 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
    Also `ServerStorage.DalbitAnims.work` (repo `studio/anim/out/work`, main ce11e5fa0): WorkShake and WorkPoint, the
    job tools' two gestures (brief 61 item 104). Save each under its own name and send the director both ids; until then
    each gesture is skipped.
-5. **Eating animations (brief 74)**: `ServerStorage.DalbitAnims.eating` in MOONLIGHT (repo `studio/anim/out/eating`,
-   main d50c26db8), 16 clips. Save each to Roblox under its own name under the DALBIT group and send the director the
-   ids by name: DoubleNod, SlowNod, LeanIn, SettleBack, QuickFan, QuickFanL, SideShake, CoolingBreath, CoolingBreathL,
-   SlowSigh, GentleTap, GentleTapL, PourAssist, PourAssistL (both loops), TurnAside, SideTilt. Until then each clip is
-   skipped with one warning and the old gestures play.
 4. **Cosmetic meshes and textures** (mb3, main 3ea3fb607): 265 files, 95 meshes (.fbx) and 170 images (.png), in 13
    folders under `/Users/kyle/Documents/MOONLIGHT/uploads/`, in this order: cosmetics-vip, cosmetics-premium,
    cosmetics-shop-chopsticks, -shop-cup, -shop-tongs, -shop-plate, -shop-pin, -shop-neck, -shop-head, -shop-face,
@@ -67,6 +62,8 @@ A's glass: it is refused and nothing pours. C does the same: it pours. A pours i
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
 
 ## Done
+
+Eating animations (brief 74): all 16 clips of `studio/anim/out/eating` uploaded by the user 2026-11-17; ids passed to food for Kit.Npc.Anim.
 
 - Brief 61 items 206 and 218, the DJ backspin sounds (2026-11-14): RecordRewind 78686973939594, RecordChop
   82213595634202. They are set in `MixConfig.Scrub` by mb2.
