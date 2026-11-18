@@ -20,6 +20,10 @@
 --   PlanMemo.settle(memo, cfg, q, trial, outcome) -- what a walk's end does to the memo (PlanMemo.Trial, PlanMemo.Outcome):
 --                                          -- a plan read that did not arrive is dropped; a plan found afresh that arrived,
 --                                          -- without a re-plan, is kept
+--   PlanMemo.memoable(optedIn, planned, member) -- whether a walk uses the memo: optedIn (the walk's opts.memo == true: only
+--                                          -- the house's walks, LifeWalk.go, ask; club, stadium and street walks never do),
+--                                          -- planned (the walk plans its own path: no kept points, not legacy, not direct),
+--                                          -- member (the walk is a formation member's own)
 --   PlanMemo.clear(memo)                   -- nothing kept (the Building changed)
 --   PlanMemo.size(memo)                    -- how many plans are kept
 --   PlanMemo.Outcome                       -- how a walk ended: Arrived, Replanned (no progress, planned again), Stuck,
@@ -167,6 +171,10 @@ function PlanMemo.settle(memo: Memo, cfg: Cfg, q: Query, trial: Trial, outcome: 
 	elseif outcome == OUTCOME.Arrived and trial.plans == 1 then
 		PlanMemo.record(memo, cfg, q, trial.points)
 	end
+end
+
+function PlanMemo.memoable(optedIn: boolean, planned: boolean, member: boolean): boolean
+	return optedIn and planned and not member
 end
 
 function PlanMemo.clear(memo: Memo)
