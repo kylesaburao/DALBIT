@@ -22,11 +22,11 @@
 --     own table only, else Spot): a whole item moves there (its Pivot the
 --     spot's landing, its Spot the spot, its table the spot's); a morsel, side, wrap or leaf is laid there as a new entry
 --     (the record's laid, where EatFood keeps its bites left); onto the Grill spot a strip off a platter goes on as a
---     strip, a side as a side, and a held grill piece back on turned over (a pick and place is the flip, item 43).
+--     strip, a side as a side, and a held grill piece back on where it is set (it cooks on, brief 74 item 34).
 --   Return (right-click): back where it came from: a whole item's entry shows again where it stood, a dish's morsel goes
---     back to the dish, a grill piece back on the grill where it lay, unturned; the scissors back on the rest.
+--     back to the dish, a grill piece back on the grill where it lay; the scissors back on the rest.
 --   Settle (C3's standing; death and leaving too, through ctx.settle): a grill piece still in hand goes back on the grill
---     where it lay, unturned, as a Return; when the grill has no room for it (filled meanwhile) or is gone, its frozen
+--     where it lay, as a Return; when the grill has no room for it (filled meanwhile) or is gone, its frozen
 --     entry goes (warned), so nothing raw is left to pick. A lift whose held copy can't be made (mintPiece nil) puts
 --     the piece back on the grill and misses.
 --   Cut: the scissors at `at` (0..1 along the strip) on a grill piece (Grill.cut through FoodGrillHand).
@@ -205,7 +205,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		local entry = world.mintPiece(char, key, piece)
 		if entry == nil then
 			-- no held copy (mintPiece warned): the piece goes back on where it lay
-			if not g.land(key, piece, nil, false, actor) then
+			if not g.land(key, piece, nil, actor) then
 				warnOnce("mintLand", "a lifted " .. tostring(piece.cut) .. " could not go back on the grill at " .. key)
 			end
 			return false, R.Missed
@@ -328,7 +328,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		ctx.emit(char, act, item)
 	end
 
-	-- onto the grill: a held grill piece back on, turned; a taken piece (a plate's) back on; a strip off a platter; a side
+	-- onto the grill: a held grill piece back on; a taken piece (a plate's) back on; a strip off a platter; a side
 	local function onGrill(char: Diner, key: string, rec: Rec, at: any): (boolean, string?)
 		local g = rules.grill()
 		if g == nil then
@@ -341,7 +341,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 			if piece == nil then
 				return false, R.Spot
 			end
-			ok, full = g.land(key, piece, pos, rec.grill ~= nil, actor)
+			ok, full = g.land(key, piece, pos, actor)
 			if ok then
 				world.consume(rec.source)
 				rec.model, rec.grill = nil, nil
@@ -395,7 +395,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		return true, nil
 	end
 
-	-- a held grill piece back on the grill where it lay, unturned: its frozen entry goes; false when the grill can't
+	-- a held grill piece back on the grill where it lay: its frozen entry goes; false when the grill can't
 	-- take it (full, or no grill)
 	local function backOnGrill(char: Diner, rec: Rec): boolean
 		local grill = rec.grill
@@ -403,7 +403,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 			return true
 		end
 		local g = rules.grill()
-		if g == nil or not g.land(grill.key, grill.piece, nil, false, world.actor(char)) then
+		if g == nil or not g.land(grill.key, grill.piece, nil, world.actor(char)) then
 			return false
 		end
 		world.consume(rec.source)

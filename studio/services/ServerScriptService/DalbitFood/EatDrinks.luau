@@ -18,7 +18,8 @@
 --                               cfg.Pour.SpillAfter past full, which spills: a spill entry (world.laySpill) where the
 --                               glass stands (a carried glass's at its holder's feet), the WipeSpill job posted
 --                               (world.postJob) at the table laySpill names (none named: no job, the world clears it),
---                               and world.noteSpill(char)
+--                               and world.noteSpill(char). The pour's end (and an instant pour) calls
+--                               world.poured(char, target): the glass entry, or the diner holding it
 --     pourEnd(char)             the running pour stops where it is
 --     mix(char, target)         the held full shot dropped into a glass of beer (a glass entry, or a diner whose held
 --                               glass it is) within cfg.Reach: the glass turns somaek (PourRules.dropsIn, mix), the shot
@@ -81,6 +82,8 @@ export type JobInfo = { kind: string, key: string?, spot: string?, id: number }
 export type Hooks = {
 	postJob: ((kind: string, key: string, spot: string?) -> number?)?,
 	noteSpill: ((char: Diner) -> ())?, -- the meal's spill record (FoodMeals' noteSpill, through the character's player)
+	-- a pour's end (an instant pour's too): the glass entry, or the diner holding it (FoodHooks.poured)
+	poured: ((char: Diner, target: any) -> ())?,
 	douse: ((key: string) -> boolean)?, -- Grill.douse on that table's grill: true if a flare went out
 	stewWater: ((key: string) -> boolean)?, -- Stew.water on that table's pot: true if it took the splash
 	-- a spill entry where the glass stands (a carried glass's at the holder's feet), and the table key it lies at (nil:
@@ -334,6 +337,15 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		setItem(glass, item)
 	end
 
+	-- the pour's end to the poured hook: the diner holding the glass, else the glass entry
+	local function notePoured(char: Diner, glass: Entry)
+		local hook = world.poured
+		if hook ~= nil then
+			local holder = world.holderOf(glass)
+			hook(char, if holder ~= nil then holder else glass)
+		end
+	end
+
 	local function pour(char: Diner, glass: Entry, bottle: Entry?): (boolean, string?)
 		local rec = held[char]
 		local from: Entry? = if rec ~= nil and rec.kind == HELD.Bottle then rec.model else nil
@@ -375,6 +387,7 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		ctx.gesture(char, ACT.pour)
 		ctx.emit(char, ACT.pour, world.item(glass))
 		checkWater(from, recipe)
+		notePoured(char, glass)
 		return true, nil
 	end
 
@@ -431,6 +444,7 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 			spill(char, r)
 		end
 		checkWater(r.bottle, r.bottleRecipe)
+		notePoured(char, r.glass)
 		return s
 	end
 
@@ -701,6 +715,7 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		-- each of PourRules.HOOK's, when given
 		world.postJob = if hooks.postJob ~= nil then hooks.postJob else world.postJob
 		world.noteSpill = if hooks.noteSpill ~= nil then hooks.noteSpill else world.noteSpill
+		world.poured = if hooks.poured ~= nil then hooks.poured else world.poured
 		world.douse = if hooks.douse ~= nil then hooks.douse else world.douse
 		world.stewWater = if hooks.stewWater ~= nil then hooks.stewWater else world.stewWater
 		world.laySpill = if hooks.laySpill ~= nil then hooks.laySpill else world.laySpill

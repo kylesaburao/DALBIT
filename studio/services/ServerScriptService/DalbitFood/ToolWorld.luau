@@ -7,9 +7,8 @@
 -- ToolTip the menu's name for it (MenuData, the hotbar's name pill); Kit.Food.Tools.ToolAttr's attributes (Id, Kind,
 -- BitesLeft, BitesTotal, Fill, Empty, MealKey) for the hotbar; Kit.Food.Tools.BurntAttribute, true on a piece's Tool
 -- while its piece is burnt (Grill.state on the entry's Grill attributes, at each dress: answer 28's grimace on the
--- client); Kit.Food.Tools.ToolAttr's Grade and HotUntil (CarriedItems.depth.heat: BiteRules.toolHeat, the grade and the server
--- time the heat ends, capped at CooledAt so a blown piece reads cold at once), at each dress, nil on any item that is not a
--- frozen piece (the hotbar's HandTools reads HotUntil with BiteRules.hotAt); and its visible copy as a child Model named
+-- client); Kit.Food.Tools.ToolAttr's Grade (CarriedItems.depth.grade: BiteRules.toolGrade) at each dress, nil on any item that
+-- is not a frozen piece; and its visible copy as a child Model named
 -- Kit.Food.Eat.HeldName (EatHeldModel.toolModel, or a given drink's own builder through toolLook, at
 -- Kit.Food.Tools.HeldScale), utensil parts marked Kit.Food.Tools.UtensilAttribute. Equipped, the copy is welded at the
 -- hand, the left one for a LEFT-HANDED owner (EatHeldModel.gripModel, seated by its kind's grip), so others see it in
@@ -31,8 +30,8 @@
 --   hooks.equipped(char, tool) / hooks.unequipped(char, tool)   set by ToolServer: a Tool's Equipped and Unequipped
 --   hooks.sync(carried)   set by ToolServer: the hold's sync, run when a carried drink's entry changes its Fill, item or
 --       recipe (a sip, a pour into it, a shot making it somaek)
---   world.depth   CarriedItems' depth (ToolActs.Depth): the dip's sauce under a point and a carried piece's heat, for
---       ToolActs' dip and blow
+--   world.depth   CarriedItems' depth (ToolActs.Depth): the dip's sauce under a point and a carried piece's grade, for
+--       ToolActs' dip and the Tool's grade
 --   world.sipsOf(entry, kind) -> number   the sips a full glass of the entry's drink gives (PourRules.sipsKey,
 --       ToolRules.sipsFor), or for a bottle's tool (ToolRules.isBottle) the swigs a full bottle gives (ToolRules.swigsFor
 --       on Kit.Food.Pour.BottleShots and SwigShots)
@@ -294,12 +293,11 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		tool:SetAttribute(N.Kind, carried.kind)
 		tool:SetAttribute(N.MealKey, carried.mealKey)
 		tool:SetAttribute(T.BurntAttribute, burnt(carried))
-		local grade, hotUntil = nil, nil
+		local grade = nil
 		if carried.kind == m.Hand.ITEM.Piece then
-			grade, hotUntil = items.depth.heat(entry)
+			grade = items.depth.grade(entry)
 		end
 		tool:SetAttribute(N.Grade, grade)
-		tool:SetAttribute(N.HotUntil, hotUntil)
 		model.Parent = tool
 		return true
 	end

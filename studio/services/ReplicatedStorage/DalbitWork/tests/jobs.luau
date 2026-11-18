@@ -320,16 +320,18 @@ test("offers: GRILL at a table where a visit may start, only with the Grill verb
 	)
 end)
 
-test("offers: a held visit shows TURN and TAKE as can says and DONE only after an act", function()
-	-- catches TURN or TAKE shown against can, DONE shown before the player has turned or taken, or any at another kind's job
+test("offers: a held visit shows TAKE as can says and DONE only after an act; there is no TURN", function()
+	-- catches TAKE shown against can, DONE shown before the player has taken, any at another kind's job, or TURN coming
+	-- back (brief 74 item 34: nothing is turned)
 	local job = { kind = WorkNames.Kind.GrillFor }
-	local held = { key = "T1", at = "a", turn = true, take = false, acted = false }
-	eq(verbsOf(grillOffers({ [WorkNames.Verb.Grill] = true }, job, { tables = {}, held = held })), OfferNames.Turn)
-	held = { key = "T1", at = "a", turn = true, take = true, acted = true }
+	local held = { key = "T1", at = "a", take = false, acted = false }
+	eq(verbsOf(grillOffers({ [WorkNames.Verb.Grill] = true }, job, { tables = {}, held = held })), "")
+	held = { key = "T1", at = "a", take = true, acted = true }
 	eq(
 		verbsOf(grillOffers({ [WorkNames.Verb.Grill] = true }, job, { tables = {}, held = held })),
-		OfferNames.Turn .. "," .. OfferNames.Take .. "," .. OfferNames.GrillDone
+		OfferNames.Take .. "," .. OfferNames.GrillDone
 	)
+	eq(rawget(WorkNames.Offer, "Turn"), nil, "no Turn offer")
 	eq(#grillOffers({ [WorkNames.Verb.Grill] = true }, { kind = WorkNames.Kind.Cook }, { tables = {}, held = held }), 0)
 end)
 

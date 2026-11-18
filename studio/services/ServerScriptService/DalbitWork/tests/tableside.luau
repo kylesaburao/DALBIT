@@ -38,9 +38,7 @@ test("unbound: nothing is offered and every answer is false", function()
 	-- catches a default that offers a visit or reports a shift with no binder (a player must behave as without the grills)
 	eq(TablesideHooks.offerable(player, KEY), false)
 	eq(TablesideHooks.start(player, KEY), false)
-	eq(TablesideHooks.turn(player, KEY), false)
 	eq(TablesideHooks.take(player, KEY), false)
-	eq(TablesideHooks.can(KEY).turn, false)
 	eq(TablesideHooks.can(KEY).take, false)
 	local done, paid = TablesideHooks.finished(player, KEY)
 	eq(done or paid, false)
@@ -58,7 +56,7 @@ test("bound: each call reaches its handler with the player and key; a missing ha
 			return p == player
 		end,
 		can = function(key)
-			return { turn = key == KEY, take = false }
+			return { take = key == KEY }
 		end,
 		finished = function(_, key)
 			return key == KEY, false
@@ -68,13 +66,13 @@ test("bound: each call reaches its handler with the player and key; a missing ha
 		end,
 	})
 	eq(TablesideHooks.start(player, KEY), true)
-	eq(TablesideHooks.can(KEY).turn, true)
+	eq(TablesideHooks.can(KEY).take, true)
 	local done, paid = TablesideHooks.finished(player, KEY)
 	eq(done, true)
 	eq(paid, false)
 	TablesideHooks.stopped(player, KEY)
 	eq(table.concat(seen, ","), "start:T1,stopped:T1")
-	eq(TablesideHooks.turn(player, KEY), false, "no turn handler")
+	eq(TablesideHooks.take(player, KEY), false, "no take handler")
 	unbind()
 	eq(TablesideHooks.start(player, KEY), false, "unbound again")
 end)

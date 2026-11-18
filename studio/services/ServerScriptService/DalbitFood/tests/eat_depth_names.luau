@@ -1,6 +1,6 @@
 --!strict
--- Offline test that brief 74's names tables and Kit blocks load and agree (EatDepthNames, ToolNames.ACT's Dip and Blow,
--- Kit.Food.Eat's Hot, Word, React, Full, Flash, Etiquette, Summary and Hints, Kit.Food.Wraps, Kit.Settings.Hints,
+-- Offline test that brief 74's names tables and Kit blocks load and agree (EatDepthNames, ToolNames.ACT's Dip,
+-- Kit.Food.Eat's Word, React, Full, Flash, Etiquette and Summary, Kit.Food.Wraps,
 -- Kit.Profile's Perfect and Bond), with the real Kit. Kit comes in as source text with the stubs' host
 -- (studio/npc/tests/kitload.luau loads it), Plan straight from studio/build. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/eat_depth_names.luau \
@@ -38,10 +38,12 @@ local function valuesOf(names: { [string]: any }): { [string]: boolean }
 	return set
 end
 
-test("the tool acts Dip and Blow exist and nothing feeds", function()
-	assert(ToolNames.ACT.Dip == "Dip" and ToolNames.ACT.Blow == "Blow", "Dip or Blow missing")
+test("the tool act Dip exists and nothing feeds or blows", function()
+	assert(ToolNames.ACT.Dip == "Dip", "Dip missing")
 	assert(rawget(ToolNames.ACT, "Feed") == nil, "a Feed act came back")
-	assert(Kit.Food.Tools.Gaps.Dip ~= nil and Kit.Food.Tools.Gaps.Blow ~= nil, "no Gaps for Dip or Blow")
+	assert(rawget(ToolNames.ACT, "Blow") == nil, "a Blow act came back")
+	assert(Kit.Food.Tools.Gaps.Dip ~= nil, "no Gaps for Dip")
+	assert(rawget(Kit.Food.Tools.Gaps, "Blow") == nil, "a Gaps for Blow came back")
 end)
 
 test("the remotes and their classes agree", function()
@@ -71,20 +73,8 @@ test("every classic wrap is made of known tokens and a known sauce", function()
 	end
 end)
 
-test("the hint ids, their flags and their words agree", function()
-	local ids = Kit.Settings.Hints.Ids
-	local names = valuesOf(EatDepthNames.HINT)
-	assert(#ids == 3, "hint count")
-	for _, id in ids do
-		assert(names[id] == true, id .. ": not in EatDepthNames.HINT")
-		assert(Kit.Settings.Hints.Seen[id] ~= nil, id .. ": no flag")
-		assert(Kit.Food.Eat.Hints[id] ~= nil, id .. ": no words")
-	end
-end)
-
 test("the Kit blocks carry their numbers", function()
 	local E, P = Kit.Food.Eat, Kit.Profile
-	assert(E.Hot.Seconds > 0 and E.Hot.HoldSeconds > 0, "Hot")
 	assert(E.Word.Seconds > 0 and E.Word.Distance > 0 and E.Word.Text ~= nil, "Word")
 	assert(E.Full.Bites > 0 and E.Full.GapMax >= E.Full.GapMin, "Full")
 	assert(E.Etiquette.RefillSeconds > 0 and E.Flash.Seconds > 0, "Etiquette or Flash")
@@ -95,25 +85,17 @@ test("the Kit blocks carry their numbers", function()
 	assert(W.BadgeTries >= 1 and W.BadgeGap > 0, "badge tries")
 end)
 
-test("the UI values of brief 74's S8: the summary page and card, the hints, the reset and the WRAPS tab", function()
-	-- catches a summary page taller than the tablet's figure row, a reset the settings server cannot name, and a WRAPS
-	-- tab Kit lists with no word or a card grid of no columns
-	local E, S, M = Kit.Food.Eat, Kit.Settings, Kit.MoonPanel
+test("the UI values of brief 74's S8: the summary page and card and the WRAPS tab", function()
+	-- catches a summary page taller than the tablet's figure row and a WRAPS tab Kit lists with no word or
+	-- a card grid of no columns
+	local E, M = Kit.Food.Eat, Kit.MoonPanel
 	local D = Kit.Display
-	assert(E.Summary.PageRows >= 1 and E.Summary.CardWidth > 0 and E.Summary.CardLift > 0, "Summary")
+	assert(E.Summary.PageRows >= 1 and E.Summary.CardWidth > 0 and E.Summary.CardClearance > E.Summary.CardLift and E.Summary.CardLift > 0, "Summary")
 	assert(E.Summary.LateSeconds > Kit.Food.Place.Hold, "a late grant counts past the place's hold")
 	assert(
 		E.Summary.PageRows * D.LabelHeight + (E.Summary.PageRows - 1) * D.RowGap <= Kit.Food.Tablet.FigureHeight,
 		"a summary page is taller than the tablet's figure row"
 	)
-	assert(S.Hints.Seconds > 0 and S.Hints.Lift > 0 and S.Hints.ResetLabel == string.upper(S.Hints.ResetLabel), "Hints")
-	assert(S.Client.Reset == S.Hints.Reset, "the reset command is published")
-	local cleared = string.split(S.Client.ResetFlags, ",")
-	assert(#cleared == #S.Hints.Ids, "the reset clears every hint flag")
-	for _, id in S.Hints.Ids :: { string } do
-		assert(table.find(cleared, S.Hints.Seen[id]) ~= nil, id .. ": its flag is not reset")
-		assert(table.find(string.split(S.Client.Flags, ","), S.Hints.Seen[id]) ~= nil, id .. ": not a stored flag")
-	end
 	local tab = Kit.Food.Wraps.Tab
 	assert(tab.ColumnsWide >= 1 and tab.ColumnsCompact >= 1 and tab.CardHeight > 0, "the WRAPS tab's grid")
 	assert(M.Tab_Wraps == "WRAPS", "the WRAPS tab's word")

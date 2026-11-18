@@ -8,10 +8,10 @@
 --     offerable(user, key)   a diner sits at key and a piece is on the grill
 --     start(user, key)       the table's GrillFor job is open (posted at player priority when none is), and the visit begins:
 --                            nothing taken, no marks, the idle clock at now; it remembers whether a diner had asked
---     turn(user, key) / take(user, key)   the act on the piece the rules pick, when the user is within staff reach; a take
---                            lands on a diner's plate (none: the piece stays, false) and records the piece's mark on the
---                            grill's clock; each act resets the idle clock
---     can(key)               turn: a piece the rules would turn; take: a piece the rules would take and a plate to take it to
+--     take(user, key)        a take of the piece the rules pick, when the user is within staff reach: it lands on a diner's
+--                            plate (none: the piece stays, false) and records the piece's mark on the grill's clock; each
+--                            take resets the idle clock
+--     can(key)               take: a piece the rules would take and a plate to take it to
 --     finished(user, key)    (done, paid): done when the visit took its pieces, DONE was pressed (pressDone) or it idled for
 --                            the idle seconds with nothing on the grill; a visit already gone from this module is done and
 --                            unpaid. Answered once: the first done answer is kept. A done visit counts a perfect dish when its
@@ -30,16 +30,13 @@ export type Seam<P> = {
 	plated: (key: string) -> boolean,
 	requested: (key: string) -> boolean,
 	ensureJob: (key: string) -> boolean,
-	turn: (key: string, id: number, actor: number) -> P?,
 	take: (key: string, id: number) -> P?,
 	onCleared: (fn: (key: string) -> ()) -> () -> (),
 }
 export type Deps<P, U> = {
 	seam: () -> Seam<P>?,
 	reach: (user: U, key: string) -> boolean,
-	actorOf: (user: U) -> number,
 	idOf: (piece: P) -> number,
-	turnPick: (pieces: { P }, now: number) -> number?,
 	takePick: (pieces: { P }, now: number) -> number?,
 	markOf: (piece: P, now: number) -> string,
 	visitDone: (taken: number) -> boolean,
@@ -52,9 +49,8 @@ export type Deps<P, U> = {
 export type Visit<U> = {
 	offerable: (user: U, key: string) -> boolean,
 	start: (user: U, key: string) -> boolean,
-	turn: (user: U, key: string) -> boolean,
 	take: (user: U, key: string) -> boolean,
-	can: (key: string) -> { turn: boolean, take: boolean },
+	can: (key: string) -> { take: boolean },
 	finished: (user: U, key: string) -> (boolean, boolean),
 	stopped: (user: U, key: string) -> (),
 	pressDone: (user: U, key: string) -> (),
@@ -163,20 +159,6 @@ function TablesideVisit.new<P, U>(d: Deps<P, U>): Visit<U>
 		return true
 	end
 
-	function visit.turn(user: U, key: string): boolean
-		local current, seam = actor(user, key)
-		if current == nil or seam == nil then
-			return false
-		end
-		local now = seam.now()
-		local id = d.turnPick(seam.pieces(key), now)
-		if id == nil or seam.turn(key, id, d.actorOf(user)) == nil then
-			return false
-		end
-		current.since = now
-		return true
-	end
-
 	function visit.take(user: U, key: string): boolean
 		local current, seam = actor(user, key)
 		if current == nil or seam == nil then
@@ -199,16 +181,13 @@ function TablesideVisit.new<P, U>(d: Deps<P, U>): Visit<U>
 		return true
 	end
 
-	function visit.can(key: string): { turn: boolean, take: boolean }
+	function visit.can(key: string): { take: boolean }
 		local seam = seamOf()
 		if seam == nil then
-			return { turn = false, take = false }
+			return { take = false }
 		end
 		local now, pieces = seam.now(), seam.pieces(key)
-		return {
-			turn = d.turnPick(pieces, now) ~= nil,
-			take = d.takePick(pieces, now) ~= nil and seam.plated(key),
-		}
+		return { take = d.takePick(pieces, now) ~= nil and seam.plated(key) }
 	end
 
 	function visit.finished(user: U, key: string): (boolean, boolean)

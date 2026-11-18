@@ -160,7 +160,7 @@ function EatMomentsWorldModule.new(m: any, world: Inst): EatMomentsWorld
 					say("ProfileApi is not there: PERFECT is not paid")
 					return false
 				end
-				return FoodProfile.grantQuiet(found, player, id, points, sayOnce)
+				return FoodProfile.grantQuiet(found, player, id, points, E.Word.Text)
 			end,
 			newWrap = book.discover,
 			fire = function(char: Inst, moment: EatDepthNames.Moment)

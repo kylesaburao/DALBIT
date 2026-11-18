@@ -12241,19 +12241,6 @@ Kit.Settings = {
 		SeenPrefix = "FlashSeen_", -- a venue's flag: SeenPrefix .. its Kit.ShowVenues id
 		Seen = {}, -- a venue's id -> its flag's name, filled below
 	},
-	-- the eating hints (brief 74 item 14; HintRules, HintClient): each shows once per player ever, saved as its hidden
-	-- flag in this store like FlashNotice's (Client.Flags, only-true); Ids the hints in HintRules' order of
-	-- precedence, SeenPrefix .. id a hint's flag (Seen, filled below), Reset the SettingsChange name that clears them all
-	-- (SHOW HINTS AGAIN). Their words are Kit.Food.Eat.Hints'
-	Hints = {
-		Ids = { "Eat", "Wrap", "Blow" },
-		SeenPrefix = "HintSeen_",
-		Reset = "ResetHints",
-		ResetLabel = "SHOW HINTS AGAIN", -- the settings panel's button that sends Reset (a Footer chip)
-		Seconds = 6, -- a hint stands this long beside its subject, or until the tool goes; it counts as seen once it shows
-		Lift = 1.2, -- studs the label floats above its subject (the tool, else the head)
-		Seen = {}, -- a hint's id -> its flag's name, filled below
-	},
 	Client = {
 		Prefix = "Setting_", -- a setting's player attribute: Prefix .. its name
 		Remote = "SettingsChange", -- the RemoteEvent under ReplicatedStorage.DalbitPlayer
@@ -12294,16 +12281,8 @@ do
 		notice.Seen[id] = notice.SeenPrefix .. id
 		table.insert(flags, notice.Seen[id])
 	end
-	local hints, hintFlags = S.Hints, {}
-	for _, id in hints.Ids do
-		hints.Seen[id] = hints.SeenPrefix .. id
-		table.insert(flags, hints.Seen[id])
-		table.insert(hintFlags, hints.Seen[id])
-	end
 	table.sort(flags)
 	C.Flags = table.concat(flags, ",")
-	-- a SettingsChange named Reset clears these flags (SettingsRules.resetOf: SHOW HINTS AGAIN)
-	C.Reset, C.ResetFlags = hints.Reset, table.concat(hintFlags, ",")
 	for name, label in S.Labels do
 		C["Label_" .. name] = label
 	end
@@ -13265,11 +13244,7 @@ Kit.Npc = {
 		ChewNod = 89512981741800,
 		SpoonSlurp = 131058596598461,
 		SipExhale = 105846004458352,
-		QuickFan = 133854560455236,
-		QuickFanL = 117746595080942,
 		WinceShake = 86714139294221,
-		BlowCool = 76065097613070,
-		BlowCoolL = 110084139784591,
 		SlowSigh = 80262218712434,
 		SlowPat = 108183027369124,
 		SlowPatL = 119587389018792,
@@ -13312,11 +13287,7 @@ Kit.Npc = {
 		ChewNod = true,
 		SpoonSlurp = true,
 		SipExhale = true,
-		QuickFan = true,
-		QuickFanL = true,
 		WinceShake = true,
-		BlowCool = true,
-		BlowCoolL = true,
 		SlowSigh = true,
 		SlowPat = true,
 		SlowPatL = true,
@@ -14301,11 +14272,10 @@ Kit.Npc.LeaveGatherLimit = 2 * Kit.Npc.WalkPatience
 -- diner's grill gesture holds this many seconds before the next pick
 Kit.Npc.NoFoodAnim = "Chat"
 Kit.Npc.GrillActTime = 3
--- the food's one-shots (Kit.Npc.Anim): a diner's gesture per grill action (Grill.npcStep's kinds), a burn's either
+-- the food's one-shots (Kit.Npc.Anim): a diner's gesture per grill action (Grill.npcStep's kinds: place, take, burn), a burn's either
 -- way (a laugh or fanning the smoke); a fed guest's Eat as one of FedEat, the first one after the food lands FirstBite;
 -- a server's or runner's act by its job's kind (Unload: taking a tray off the service car at the pickup)
-Kit.Npc.GrillAnim =
-	{ place = "TongsPlace", flip = "TongsFlip", take = "ScissorsCut", burn = { "BurnLaugh", "FanSmoke" } }
+Kit.Npc.GrillAnim = { place = "ChopsticksPick", take = "ScissorsCut", burn = { "BurnLaugh", "FanSmoke" } }
 Kit.Npc.FedEat = { "Eat", "SsamWrap", "ChopsticksPick" }
 Kit.Npc.FirstBite = "FirstBiteNod"
 -- a seated diner's poses between bites (brief 34, b3's SeatPoses; DinerPoses, LifePoses): at an activity pick the
@@ -14342,7 +14312,7 @@ Kit.Npc.StaffAct.ReplaceWater = "TraySetDown"
 Kit.Npc.StaffAct.EmptyScrap = "PlateClear"
 Kit.Npc.StaffAct.ClearPot = "PlateClear"
 Kit.Npc.StaffAct.ClearOpenTable = "PlateClear"
-Kit.Npc.StaffAct.GrillFor = "TongsFlip"
+Kit.Npc.StaffAct.GrillFor = "PlateClear" -- the visit takes done pieces onto the plates
 -- the servers' tidy (brief 37 answers 29 and 81; LifeTidy): an idle server posts a CollectEmpties job at the nearest
 -- table or place with empty glasses or cups on it (Kit.Food.Tools.EmptyTag) and collects them all there. Seconds acting
 -- (the same clearing gesture as a scrap dish's), and its tier: below a party's own jobs, so servers tidy only when no
@@ -15637,58 +15607,63 @@ end
 -- beside the job queue it posts into),
 -- Models (the food models' sizes and finishes), Menu (the menu data and the MENU panel), Table (the live setting
 -- and the tablet), Eat (eating, pouring and the toast).
+-- item 43's seconds to cook one face of a grill class: "about 20 s to brown each side" for the meat, "kimchi and garlic
+-- in about 15 s" for the grill sides. A piece cooks through as one, done in both faces' time (brief 74 item 34)
+local GRILL_SIDE_SECONDS = table.freeze({ Meat = 20, Side = 15 })
 Kit.Food = {
 	-- The pure grill model (ReplicatedStorage.DalbitFood.Grill and its GrillPiece, GrillCuts, GrillFlare, GrillGrate and
-	-- GrillChef; decisions 2, 5, 6, 17, 42; brief 22 item 43; contract C4). A side's seconds against its class: raw
-	-- until BrowningAt, browning until DoneAt, done, then charring, burnt at DoneAt + DoneWindow + CharDelay. A class's
-	-- Kind is "meat" or "side" (Grill.KIND: sides earn no CHEF); Fatty classes feed flare-ups; a class with Flip false
-	-- is one-sided (done when its cooked side is done, no flip needed).
+	-- GrillChef; decisions 2, 5, 6, 17, 42; brief 22 item 43; contract C4). A piece cooks through as one (brief 74 item
+	-- 34: no flipping); its seconds against its class: raw until BrowningAt, browning until DoneAt, done, then charring,
+	-- burnt at DoneAt + DoneWindow + CharDelay. A class's Kind is "meat" or "side" (Grill.KIND: sides earn no CHEF);
+	-- Fatty classes feed flare-ups.
 	Grill = {
 		Classes = {
 			-- chadolbaegi, the wagyu flight: item 43's "about 20 s to brown each side"
 			Thin = {
 				Kind = "meat",
 				Fatty = false, -- lean beef: no flare-ups (item 43 names pork belly, jowl and galbi)
-				Flip = true,
-				BrowningAt = 7, -- the first colour shows after about a third of the time to done
-				DoneAt = 20, -- item 43: about 20 s a side
+				BrowningAt = 7, -- the first colour shows a third of the way to the first face's done
+				DoneAt = GRILL_SIDE_SECONDS.Meat + GRILL_SIDE_SECONDS.Meat, -- both faces' seconds
 				DoneWindow = 10, -- with CharDelay, item 43's "about 20 s more after both sides turns it burnt"
 			},
 			-- samgyeopsal, galbi (and the sets, Kit.Food.Table.GrillClass): the same 20 s a side, and fatty
 			Thick = {
 				Kind = "meat",
 				Fatty = true, -- item 43: "only fatty meats (pork belly, jowl, galbi)" flare up
-				Flip = true,
-				BrowningAt = 7, -- the same third of the time to done
-				DoneAt = 20, -- item 43: about 20 s a side
+				BrowningAt = 7, -- as Thin
+				DoneAt = GRILL_SIDE_SECONDS.Meat + GRILL_SIDE_SECONDS.Meat, -- both faces' seconds
 				DoneWindow = 10, -- as Thin: 20 s from done to burnt with CharDelay
 			},
-			-- grill sides (item 43): "kimchi and garlic in about 15 s" with no flip; "mushrooms flip like meat". All burn
-			-- if left, the same 20 s past done as the meat. Garlic and mushrooms take Slots grate slots, twice a bite (brief 73:
+			-- grill sides (item 43): kimchi and garlic cook in one face's time, mushrooms in both faces' as the meat. All
+			-- burn if left, the same 20 s past done as the meat. Garlic and mushrooms take Slots grate slots, twice a bite (brief 73:
 			-- "Sides take 2 places"); a class without Slots (the meats, kimchi) takes one
-			Kimchi = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			Kimchi = {
+				Kind = "side",
+				Fatty = false,
+				BrowningAt = 5,
+				DoneAt = GRILL_SIDE_SECONDS.Side,
+				DoneWindow = 10,
+			},
 			Garlic = {
 				Kind = "side",
 				Slots = 2,
 				Fatty = false,
-				Flip = false,
 				BrowningAt = 5,
-				DoneAt = 15,
+				DoneAt = GRILL_SIDE_SECONDS.Side,
 				DoneWindow = 10,
 			},
-			-- king oyster mushroom slices: a side's 15 s, but on each side, as meat
+			-- king oyster mushroom slices: both faces' seconds, as the meat
 			Mushroom = {
 				Kind = "side",
 				Slots = 2,
 				Fatty = false,
-				Flip = true,
 				BrowningAt = 5,
-				DoneAt = 15,
+				DoneAt = GRILL_SIDE_SECONDS.Side + GRILL_SIDE_SECONDS.Side,
 				DoneWindow = 10,
 			},
 		},
 		CharDelay = 10, -- seconds from the end of the done window to burnt: DoneWindow + CharDelay is item 43's 20 s
-		BurntDeepen = 20, -- seconds a burnt side keeps darkening to full char (it is burnt from the start of this)
+		BurntDeepen = 20, -- seconds a burnt piece keeps darkening to full char (it is burnt from the start of this)
 		-- grate slots a grill holds, by the size class of the table it sits on (the runtime maps tables to classes). A
 		-- bite takes one, a strip Strip.Pieces, garlic and mushrooms their class's Slots. The counts are generous so a
 		-- table's grill rarely runs out of room mid-meal
@@ -15700,8 +15675,8 @@ Kit.Food = {
 		-- strips and cuts (item 43: "one grill order is 2 long strips, each cut into 4 bite pieces"; "3 clicks make 4")
 		Strip = {
 			Pieces = 4, -- bites a strip is cut into, and the grate slots it takes
-			-- a strip's piece at most this share of the strip may be picked: a quarter and an uneven cut's longer part
-			-- pass, a half does not, so 3 cuts by hand make 4 pickable pieces
+			-- a strip's piece longer than this share of the strip is one an NPC diner cuts before taking it (a player
+			-- may eat any piece, cut or not: brief 74 item 33): a quarter and an uneven cut's longer part pass
 			BiteMax = 0.4,
 			MinPiece = 0.1, -- the shortest share a cut may leave: a click at a strip's very end cuts nothing
 			NpcCutAt = 0.5, -- where an NPC diner's scissors cut a piece: halves, so 3 cuts make 4 even pieces
@@ -15722,14 +15697,14 @@ Kit.Food = {
 		},
 		SmokeDone = 0.3, -- smoke level at done: a thin wisp, so smoke reads as "nearly ready" before it reads as "burning"
 		SizzleRaw = 0.4, -- sizzle level the moment a piece lands: raw meat on a hot grate is already loud
-		SizzleDone = 0.6, -- sizzle once the down side is done: item 43's "the sizzle softens when a side is done"
-		SizzleBurnt = 0.4, -- sizzle once a side has burnt: dried out, quieter still
+		SizzleDone = 0.6, -- sizzle once the piece is done: item 43's "the sizzle softens when a side is done"
+		SizzleBurnt = 0.4, -- sizzle once it has burnt: dried out, quieter still
 		-- NPC diners (decision 17)
-		NpcReact = { 1, 4 }, -- seconds after a side is done before a diner flips or takes it: attentive, not instant
-		NpcDistractChance = 0.08, -- chance per piece that its first side is missed: "mostly well, sometimes a burn"
-		NpcLateReact = { 1, 3 }, -- seconds after a missed side has burnt before the diner reacts
+		NpcReact = { 1, 4 }, -- seconds after a piece is done before a diner cuts or takes it: attentive, not instant
+		NpcDistractChance = 0.08, -- chance per piece that it is missed: "mostly well, sometimes a burn"
+		NpcLateReact = { 1, 3 }, -- seconds after a missed piece has burnt before the diner reacts
 		-- staff help (decision 5)
-		HelpAfter = 8, -- seconds a down side may sit done before staff flip it: above NpcReact's top, so staff don't pre-empt an attentive diner
+		HelpAfter = 8, -- seconds a piece may sit done before a passing server takes it to a plate (Grill.helpStep): above NpcReact's top, so staff don't pre-empt an attentive diner
 		VisitPieces = 3, -- pieces one tableside visit takes to the plates at most (Grill.visitStep; Kit.Food.GrillFor.Pieces): the same as Profile.Chef.MinPieces, its own value
 	},
 	-- TABLESIDE GRILL (brief 61 item 57, docs/detail-notes/61/phase3-design.md; ReplicatedStorage.DalbitTableside): a
@@ -15824,7 +15799,8 @@ Kit.Food = {
 		V.FatPull = 0.92 -- how far a fully burnt side drags its fat toward the side's tone (fat chars, a little paler than lean)
 		-- Grill-bar sear marks (a part role the client recolours with its side): the side's tone pulled Mix toward Hood's
 		-- black in matte Concrete (no sheen), so a mark stays close to the browned meat; shown from the ramp position From
-		-- (0 raw .. 3 burnt: the start of browning) fully by To (done)
+		-- (0 raw .. 3 burnt: the start of browning) fully by To (done), then deepening toward Hood's black as it chars
+		-- (FoodTone.sear), so a burnt piece reads darker than a done one
 		V.Sear = {
 			Base = P.Hood,
 			Material = P.Concrete[1],
@@ -15845,7 +15821,7 @@ Kit.Food = {
 		V.Glaze =
 			{ Base = P.BeefDone, Mix = 0.4, Material = P.Ceramic[1], Reflectance = 0.03, T = 0.006, Inset = 0.012 } -- T the layer's thickness, Inset how far it stops short of the piece's edge
 		-- the attributes every meat part carries for the client (docs/detail-notes/6b/interfaces.md)
-		V.SideAttribute = "FoodSide" -- 1 the Grill side that is down when the piece is placed, 2 the other
+		V.SideAttribute = "FoodSide" -- 1 the face down on the grill (the bottom), 2 the face up
 		V.RoleAttribute = "FoodRole" -- "tone", "fat", "sear" or "glaze": which FoodTone call colours the part
 		V.SideDown, V.SideUp = 1, 2
 		V.BandStep = 0.008 -- each interior band stands this much further in from the cut's edge than the one below it, so
@@ -16654,7 +16630,7 @@ Kit.Food = {
 		-- change shows within a moment
 		SittingGrace = 5, -- seconds a table (or a player's meal) stays sat after its last diner stands: a
 		-- reseat or a slide along a bench does not end the sitting
-		HelpChance = 0.5, -- the chance a server acting at a grill table flips a neglected piece there (decision 5):
+		HelpChance = 0.5, -- the chance a server acting at a grill table takes a neglected piece there (decision 5):
 		-- about every other table visit, "sometimes"
 		-- NPC diners place a strip at a time (decision 17), as long as the grill has room for one (its slots,
 		-- Kit.Food.Grill.Capacity), one placed every NpcPlaceGap seconds, while a raw meat plate has any
@@ -16822,7 +16798,6 @@ Kit.Food = {
 		-- toast's is an NPC's and the cue's default: a player raises with Kit.Food.Tools.UseAnims' Toast at a house toast)
 		Anims = {
 			place = "TongsPlace",
-			flip = "TongsFlip",
 			take = "TongsPlace",
 			bite = "Eat",
 			sip = "Drink",
@@ -17187,19 +17162,6 @@ S6.GrillPlace = {
 	volume = 0.5,
 	window = 1.5,
 }
-S6.GrillFlip = {
-	id = S6.Sizzle2.id,
-	name = S6.Sizzle2.name,
-	why = "a piece flipped: the placing sizzle, louder, over GrillScrape",
-	volume = 0.7,
-	window = 1.5,
-}
-S6.GrillScrape = {
-	id = 9119450831,
-	name = "Spatula Scraping Grill 6 (PSE)",
-	why = "the tongs turning a piece on the grate, under GrillFlip",
-	volume = 0.4,
-}
 S6.GlassDown = {
 	id = 9114595903,
 	name = "Glass Clinks 9 (PSE)",
@@ -17303,8 +17265,6 @@ S6.StewBubble = {
 -- the table sounds' Kit.Sound.Assets keys by use, for their players (the hand's own two are Kit.Food.Hand.Sounds)
 Kit.Food.Sounds = {
 	Place = "GrillPlace",
-	Flip = "GrillFlip",
-	FlipUnder = "GrillScrape",
 	GlassDown = "GlassDown",
 	PlateDown = "PlateDown",
 	UtensilRest = "UtensilRest",
@@ -17907,10 +17867,8 @@ Kit.Food.Tools = table.freeze({
 		Fill = "ToolFill",
 		Empty = "ToolEmpty",
 		MealKey = "ToolMealKey",
-		-- brief 74: the grade of a piece (EatDepthNames.GRADE, BiteRules.grade) and the server time its heat ends
-		-- (Kit.Food.Eat.Hot.Seconds after it left the grill, or the moment it was blown cool)
+		-- brief 74: the grade of a piece (EatDepthNames.GRADE, BiteRules.grade)
 		Grade = "ToolGrade",
-		HotUntil = "ToolHotUntil",
 	}),
 	-- string attribute on a gear Tool (glowsticks and the like): gear never counts toward Max and has no bites (answer 16)
 	GearAttribute = "Gear",
@@ -18022,7 +17980,6 @@ Kit.Food.Tools = table.freeze({
 		Grill = Kit.Food.Hand.Gaps.Place,
 		Scrap = Kit.Food.Hand.Gaps.Place,
 		Dip = Kit.Food.Hand.Gaps.Place, -- a dip is a placing onto the dish's well
-		Blow = Kit.Food.Hand.Gaps.Pick, -- a blow is one held press's end
 	}),
 	-- The tools' hotbar (answers 9, 26, 34 to 45, 56 to 58, 90, 92): a row of glass slots at the bottom centre, drawn
 	-- from ReplicatedStorage.DalbitFood.HotbarRules (slots, keys, layout) and HotbarRing (each slot's ring). Sizes are
@@ -18053,34 +18010,12 @@ Kit.Food.Tools = table.freeze({
 })
 
 -- Eating with depth (brief 74; docs/detail-notes/74/eating-depth-design.md). Runtime only: no Build or context constructor
--- reads these. Hot and the PERFECT word (BiteRules, ToolReact, EatMoments), the wrap book (WrapRules, FoodWraps), the
--- table bond (BondRules, FoodBond), the meal summary (MealSummaryRules, FoodSummary), the hints (HintRules) and fullness
+-- reads these. The PERFECT word (BiteRules, ToolReact, EatMoments), the wrap book (WrapRules, FoodWraps), the
+-- table bond (BondRules, FoodBond), the meal summary (MealSummaryRules, FoodSummary) and fullness
 -- (MealMoon.fullness, FullLook). The clips named in React are uploaded later (ids 0 until then: a missing one is
 -- skipped with one warning); the sounds are stand-ins from Kit.Food.Sounds until library picks land.
 do
 	local E, FS = Kit.Food.Eat, Kit.Food.Sounds
-	-- HOT (items 1 and 4): a taken piece is hot for Seconds after it leaves the grill (a faint steam shows it); a press
-	-- held HoldSeconds with a hot piece out blows on it (a shorter press is a bite). No penalty either way.
-	-- Steam is the faint look of a hot piece (SteamFx): Rate particles a second, each living LifeMin to LifeMax seconds,
-	-- rising Rise studs/s and widening SizeFrom to SizeTo studs while fading from TransparencyFrom to TransparencyTo,
-	-- spread Spread degrees, starting Lift studs over the piece, in Colour
-	E.Hot = {
-		Seconds = 5,
-		HoldSeconds = 0.6,
-		Steam = {
-			Rate = 6,
-			LifeMin = 0.9,
-			LifeMax = 1.5,
-			Rise = 1.4,
-			SizeFrom = 0.3,
-			SizeTo = 0.9,
-			TransparencyFrom = 0.7,
-			TransparencyTo = 1,
-			Spread = 20,
-			Lift = 0.25,
-			Colour = Kit.Display.Led,
-		},
-	}
 	-- the PERFECT word (item 2) over the eater, seen on every client within Distance studs of it for Seconds; Volume the
 	-- share of the pick's own volume its sound plays at. Its billboard stands Lift studs over the eater's head, Width by
 	-- Height px (Kit.Display.Unit steps), and fades in and out over Fade seconds of the Seconds it shows
@@ -18095,7 +18030,7 @@ do
 		Fade = 0.2,
 	}
 	-- reactions (item 4; ToolReact): ByKind the reaction a Hand.ITEM kind gives; Order the grades that override it, the
-	-- first that applies winning (Burnt, then Hot, then Perfect: a perfect piece eaten hot still shows the word); Clips
+	-- first that applies winning (Burnt, then Perfect); Clips
 	-- each reaction's Kit.Npc.Anim key and its LEFT-HANDED one (the same key where the clip is not an arm's); Sounds
 	-- each reaction's Kit.Sound.Assets key (the eater's own client plays it, others hear it through BiteMoment)
 	E.React = {
@@ -18109,16 +18044,14 @@ do
 			Glass = "Sip",
 			Cup = "Sip",
 		},
-		Order = { "Grimace", "Huff", "Nod" },
+		Order = { "Grimace", "Nod" },
 		Clips = {
 			Crunch = { Key = "CrispBite", Left = "CrispBite" },
 			Chew = { Key = "ChewNod", Left = "ChewNod" },
 			Slurp = { Key = "SpoonSlurp", Left = "SpoonSlurp" },
 			Sip = { Key = "SipExhale", Left = "SipExhale" },
-			Huff = { Key = "QuickFan", Left = "QuickFanL" },
 			Grimace = { Key = "WinceShake", Left = "WinceShake" },
 			Nod = { Key = "FirstBiteNod", Left = "FirstBiteNod" }, -- an existing clip
-			Blow = { Key = "BlowCool", Left = "BlowCoolL" },
 			Sigh = { Key = "SlowSigh", Left = "SlowSigh" },
 			Pat = { Key = "SlowPat", Left = "SlowPatL" },
 			PourAssist = { Key = "PourAssist", Left = "PourAssistL" },
@@ -18131,8 +18064,6 @@ do
 			Chew = FS.Bite,
 			Sip = FS.Sip,
 			Slurp = FS.Sip,
-			Huff = FS.Chaser,
-			Blow = FS.Chaser,
 			Grimace = FS.Chaser,
 			Nod = FS.Toast,
 			NewWrap = FS.GlassDown,
@@ -18150,16 +18081,23 @@ do
 	-- ReactAnim names the Kit.Npc.Anim clip an NPC diner plays for each EatDepthNames.NPC_REACT (a clip not in Kit.Npc.Anim
 	-- yet plays nothing)
 	E.Etiquette = { RefillSeconds = 10, ReactAnim = { Laugh = "Laugh", Tilt = "SkepticTilt" } }
-	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card floats CardLift studs over the grill
-	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range) as a CardWidth px card; the tablet pages its rows every
+	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card is an object over the grill, CardWidth
+	-- studs across (its height keeps the design's proportions), its underside CardLift studs over the grill, and it never
+	-- rises past CardClearance (the seated hood's underside over the grill: the hood's HOOD_Z bottom less HOOD_DROP, over
+	-- the table top; the card is scaled down to fit). It lives CardSeconds (item 37: read time plus margin), the last
+	-- CardFade of them fading out, seen within CardDistance studs (the PERFECT word's range). Its content is laid out in
+	-- CardDesignWidth design px (the rows are as tall as Kit.Display's rows) and scaled to the card. The tablet pages its rows every
 	-- PageSeconds, PageRows rows to a page (no taller than THANK YOU's figure row, so a tablet's text size does not change:
 	-- asserted with Kit.Food.Tablet). The card shows the table's totals; a player's own MOON shows on their tablet only
 	-- (decision 23)
 	E.Summary = {
-		CardSeconds = 20,
-		CardLift = 3,
+		CardSeconds = 12,
+		CardFade = 1,
+		CardLift = 1,
+		CardClearance = Plan.HOOD_Z[1] - Kit.Detail.HOOD_DROP - Plan.TABLE_TOP_Z - Plan.TABLE_TOP_T,
 		CardDistance = E.Word.Distance,
-		CardWidth = 60 * Kit.Display.Unit, -- the card's design px across (its rows are as tall as Kit.Display's rows)
+		CardWidth = 3,
+		CardDesignWidth = 60 * Kit.Display.Unit,
 		PageSeconds = 4,
 		PageRows = 2,
 		Words = {
@@ -18178,13 +18116,6 @@ do
 	-- meal's MEAL and CHEF grants land when it ends, within the place's Hold of the player leaving the table (a meal kept
 	-- for a carried tool ends later, and its grants are then not shown)
 	E.Summary.LateSeconds = Kit.Food.Place.Hold + E.Summary.CardSeconds
-	-- the hints (item 14; HintRules, HintClient), by Kit.Settings.Hints.Ids: Eat by input device (the gamepad's names
-	-- Kit.Food.Tools.Hotbar.Gamepad.Use, R2), the others one text
-	E.Hints = {
-		Eat = { Keyboard = "CLICK TO EAT", Touch = "TAP TO EAT", Gamepad = "PRESS R2 TO EAT" },
-		Wrap = "BUILD A WRAP",
-		Blow = "BLOW TO COOL",
-	}
 end
 
 -- The wrap book (brief 74 items 5 to 8, 18; WrapRules, FoodWraps, WrapsTab). Runtime only.

@@ -37,7 +37,8 @@
 --                                or where a move to another table re-laid it (brief 22 item 38; Food also sets the held
 --                                copy's TableKey to that table); food goes back to the dish
 --   Eat.heldOf(model)            -> HeldKind?, HeldItem?
---   Eat.onAct(fn)                fn(model, act, item) after every act that stands (the meal's bites and sips)
+--   Eat.onAct(fn)                fn(model, act, item, info?) after every act that stands (the meal's bites and sips);
+--                                info is EatHold.ActInfo, set by the acts that have one (a bite's kind, grade, heat)
 --   Eat.pourBegin(model, target) / Eat.pourEnd(model)   the held pour into a glass entry or a diner's held glass, with
 --                                spills (EatDrinks); Eat.swig(model); Eat.douse(model, key?) and Eat.stewWater(model,
 --                                key?) with the held water bottle; Eat.jobDone(info) for FoodBus.JobDone;
@@ -214,8 +215,8 @@ local function toolsOf(
 		ToolRules = cfg.ToolRules,
 		store = ToolStore.new(),
 		max = cfg.max,
-		bitesFor = function(kind: string): number
-			return Rules.bitesFor(kind, bites)
+		bitesFor = function(kind: string, entry: any): number
+			return Rules.bitesFor(kind, bites, foodDeps.portionsOf(world.attrs(entry)))
 		end,
 		handReturn = h.handReturn,
 		food = {
@@ -411,6 +412,7 @@ local function foodWiring(here: any, shared: any, Kit: any, world: any, modules:
 		[EatFood.SHARED.Spots] = require(shared:WaitForChild(EatFood.SHARED.Spots)) :: SpotsT,
 		[EatFood.SHARED.Stew] = require(shared:WaitForChild(EatFood.SHARED.Stew)) :: StewT,
 		[EatFood.SHARED.Rules] = require(shared:WaitForChild(EatFood.SHARED.Rules)) :: FoodActRulesT,
+		[EatFood.SHARED.Grill] = require(shared:WaitForChild(EatFood.SHARED.Grill)) :: GrillT,
 	}
 	local foodDeps = EatFood.deps(function(name: string): any
 		local m = loaded[name]
@@ -807,7 +809,7 @@ end
 function Eat.heldOf(model: Diner): (string?, string?)
 	return connected().heldOf(model)
 end
-function Eat.onAct(fn: (char: Diner, act: string, item: string?) -> ())
+function Eat.onAct(fn: EatHold.Listener)
 	return connected().onAct(fn)
 end
 -- the hand's food acts (EatFood): eat to your own mouth, feed another diner, dip, wrap, a spoonful of stew, standing

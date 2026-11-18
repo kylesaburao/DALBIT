@@ -7192,10 +7192,16 @@ Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
              seats. The grill is a shared pure model (ReplicatedStorage.
              DalbitFood.Grill, with GrillPiece, GrillCuts, GrillFlare,
              GrillGrate and GrillChef; 6b3-C): an order is 2 long strips,
-             each cut into 4 with the scissors (one click a cut); each
-             piece's two sides cook by their seconds down (about 20 s a
-             side, burnt about 20 s past done), flipped by placing it again;
-             doneness shows by look and sound only. A grill holds 16
+             which the scissors may cut into smaller pieces (one click a
+             cut); a piece cooks through as one, with no sides and no flip
+             (brief 74 item 34): done in both sides' seconds summed for
+             meat and mushrooms, one side's for kimchi and garlic
+             (Kit.Food.Grill.Classes DoneAt), burnt about 20 s past done,
+             and a re-place only moves it; doneness shows by look and sound only, the sear marks
+             darkening as it chars. Once done, a piece or a strip, cut or
+             not, is picked to eat (brief 74 item 33): an uncut strip takes
+             its share of the strip's bites (Kit.Food.Grill.Strip.Pieces,
+             Grill.portions); one not yet done goes back only to the grill. A grill holds 16
              slots at a 6-top, 8 at a 2-top or a trench section (brief 73:
              a strip takes 4, a cut bite 1, garlic or a mushroom 2: Kit.Food.Grill
              Capacity, Strip.Pieces, Classes Slots), so 4 strips at a
@@ -7212,8 +7218,10 @@ Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
              client colours it (FoodTone over the eight meat Palette
              entries). The table's stew pot (Stew) holds 8 spoonfuls,
              boils one away a minute and takes back 2 from a splash of
-             water. NPC diners place, flip, cut and take now and then and
-             sometimes burn one; a passing server may help.
+             water. NPC diners place, cut and take now and then and
+             sometimes burn one; a passing server may take a piece left
+             done (Grill.helpStep), and a staff player's GRILL FOR GUESTS
+             visit takes done pieces (TAKE, then DONE).
 Detail       The server holds a table's setting and food as data: TableItems
              entries (Configurations, no parts) under Workspace.DalbitFood/
              Tables/<key> and Settings/<key>. Each client's TableDetail
@@ -7420,8 +7428,9 @@ Eating       Take a food or drink tool out and press (a click, a tap or
              the gamepad's right trigger) anywhere that is not one of
              your table's spots: a bite, sip or swig (ToolIntent rule 7;
              the head is no target, brief 37). Every food takes several bites and empties in steps
-             (Kit.Food.Eat.Bites: 2, a wrap 3, rice 5; a shared dish gives
-             6 portions). A lettuce leaf on your plate with meat on it
+             (Kit.Food.Eat.Bites: 2, a wrap 3, rice 5, a grill strip's piece
+             a piece's bites for each of its pieces; a shared dish gives 6
+             portions). A lettuce leaf on your plate with meat on it
              folds into a wrap. Food goes back to the table when you stand;
              a drink stays in your hand (Eat on the server owns HeldItem,
              HeldKind, SipAt and the welded Held model). The toast (T, or

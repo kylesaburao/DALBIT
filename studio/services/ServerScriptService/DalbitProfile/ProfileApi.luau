@@ -22,8 +22,9 @@
 --   Grants
 --     ProfileApi.grantFixed(player, id, points, word) -> boolean    points never multiplied; each id counts once; the
 --                           toast reads "+N MOON <word>"
---     ProfileApi.grantPlay(player, id, points, word) -> boolean     as grantFixed, multiplied (VIP 1.5x, DOUBLE MOON 2x,
---                           both 3x, STAFF none; rounded to the nearest whole, halves up)
+--     ProfileApi.grantPlay(player, id, points, word, quiet?) -> boolean     as grantFixed, multiplied (VIP 1.5x,
+--                           DOUBLE MOON 2x, both 3x, STAFF none; rounded to the nearest whole, halves up). quiet true:
+--                           the points land, count in the ledger and fire granted as usual, with no "+N MOON" toast
 --     ProfileApi.grantTitle(player, titleId) -> boolean             an earned Catalogue title, owned from then on
 --     ProfileApi.bump(player, stat, delta) -> boolean               a counted stat with no MOON: delta (a whole number
 --                           above 0) more of a Kit.Profile.Counters name (greatSets and the like), in the session ledger
@@ -67,7 +68,7 @@ export type Read = {
 }
 export type Backend = {
 	grantFixed: (player: Player, id: string, points: number, word: string) -> boolean,
-	grantPlay: (player: Player, id: string, points: number, word: string) -> boolean,
+	grantPlay: (player: Player, id: string, points: number, word: string, quiet: boolean?) -> boolean,
 	grantTitle: (player: Player, titleId: string) -> boolean,
 	section: (player: Player, name: string) -> { [string]: any }?,
 	setSection: (player: Player, name: string, data: { [string]: any }) -> boolean,
@@ -106,12 +107,12 @@ function ProfileApi.grantFixed(player: Player, id: string, points: number, word:
 	return backend.grantFixed(player, id, points, word)
 end
 
-function ProfileApi.grantPlay(player: Player, id: string, points: number, word: string): boolean
+function ProfileApi.grantPlay(player: Player, id: string, points: number, word: string, quiet: boolean?): boolean
 	if backend == nil then
 		unbound("grantPlay")
 		return false
 	end
-	return backend.grantPlay(player, id, points, word)
+	return backend.grantPlay(player, id, points, word, quiet)
 end
 
 function ProfileApi.grantTitle(player: Player, titleId: string): boolean

@@ -1135,7 +1135,6 @@ test("Grill.adopt: the old grill's pieces fit the new one up to its cap, cooking
 	for i = 1, 3 do
 		Grill.place(from, "Galbi", "Thick", i)
 	end
-	Grill.flip(from, 1, 10) -- piece 1: side 1 had 9 s, side 2 down from 10
 	local moved, over = {}, {}
 	for _, id in { 1, 2, 3 } do
 		local piece = Grill.take(from, id, 20) :: any
@@ -1153,11 +1152,9 @@ test("Grill.adopt: the old grill's pieces fit the new one up to its cap, cooking
 	eq(over[1].frozen, true, "a refused piece stays taken")
 	local p = moved[1]
 	eq(p.id, 2, "the new grill's next id")
-	eq(p.down, 2, "the same side down")
-	eq(p.secs[1], 9)
-	eq(p.secs[2], 10)
+	eq(p.secs, 19, "its seconds as taken: on from 1, off at 20")
 	eq(p.frozen, false, "it cooks on")
-	eq(Grill.sideSeconds(p, 2, 25), 15, "from where it was, cooking from the move")
+	eq(Grill.seconds(p, 25), 24, "from where it was, cooking from the move")
 	eq(#to.pieces, 3)
 end)
 

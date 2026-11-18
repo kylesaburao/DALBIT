@@ -15,7 +15,7 @@
 --       of a Wrap holding a PERFECT piece (info.perfect). Once per piece, so the cap counts pieces (decision, item 23);
 --       a grill side never grades Perfect (BiteRules.grade)
 --   EatMoments.reactionOf(info, cfg) -> string?   the Kit.Food.Eat.React.Sounds key the others hear at the eater: Burnt
---       gives Grimace, hot gives Huff, PERFECT gives Nod (cfg.Order), nil for none. It asks ToolReact.reaction, so the
+--       gives Grimace, PERFECT gives Nod (cfg.Order), nil for none. It asks ToolReact.reaction, so the
 --       order of reactions has one home
 -- A bite's Moment: NewWrap when it is the first bite of a classic wrap new to the player (its reaction the Sounds key
 -- NewWrap), else Perfect when EatMoments.perfect, else Bite. A PERFECT bite is still named Perfect after the meal's cap
@@ -64,7 +64,7 @@ function EatMomentsModule.reactionOf(info: EatHold.ActInfo, cfg: ToolReact.Cfg):
 	if kind == nil or cfg.ByKind[kind] == nil then
 		return nil -- a kind with no food type has no reaction (ToolReact.of would refuse it)
 	end
-	return ToolReact.reaction(info.grade, info.hot == true, cfg.Order)
+	return ToolReact.reaction(info.grade, cfg.Order)
 end
 
 function EatMomentsModule.new(deps: Deps): EatMoments

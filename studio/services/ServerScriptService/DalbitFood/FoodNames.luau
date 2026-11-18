@@ -11,7 +11,7 @@
 --   FoodNames.RECIPE   the TableItems recipes Food lays itself (a gift's card, a taken piece)
 --   FoodNames.PREFIX   the name prefixes of a grill piece's slab (Piece_<id>) and a table's tablet (Tablet_<key>)
 --   FoodNames.TRAY     the service-car tray's base part (FoodModels.tray's board)
---   FoodNames.GRILL_ACT the Grill remote's acts (its first argument): place a MeatPlate's piece, flip, take
+--   FoodNames.GRILL_ACT the Grill remote's acts (its first argument): place a MeatPlate's piece, take
 --   FoodNames.DONE     the NPC grill act FoodGrill.npcGrill reports beside Grill.npcStep's (Grill.ACTION)
 --   FoodNames.EVENT    the order event's and the perfect-piece event's names (OrderPlaced, PerfectPiece)
 --   FoodNames.GIFT     a gift ticket's owner prefix, and FoodBus.sendGift's refusal reasons
@@ -105,7 +105,6 @@ FoodNames.TRAY = table.freeze({
 
 FoodNames.GRILL_ACT = table.freeze({
 	place = "place",
-	flip = "flip",
 	take = "take",
 })
 
@@ -115,7 +114,7 @@ FoodNames.DONE = table.freeze({
 
 -- the BindableEvents Food makes under ServerStorage.<Kit.Food.Eat.ServerFolder> besides Kit's MealEvent, SpillEvent and
 -- GiftEvent: Order fires (player, tableKey) when a tablet order is accepted (FoodHooks.onOrder); Perfect fires (player)
--- for each piece taken off a grill done that the player last placed or flipped, in their open meal (FoodMeals.noteChef)
+-- for each piece taken off a grill done that the player last placed, in their open meal (FoodMeals.noteChef)
 FoodNames.EVENT = table.freeze({
 	Order = "OrderPlaced",
 	Perfect = "PerfectPiece",

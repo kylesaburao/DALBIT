@@ -31,7 +31,7 @@ FILE_NAMES = {
     "Liquid": "Glowsticks",
     # the brief 74 eating set, each under a plain motion name (docs/ops/rules.md "Asset names")
     "CrispBite": "DoubleNod", "ChewNod": "SlowNod", "SpoonSlurp": "LeanIn", "SipExhale": "SettleBack",
-    "WinceShake": "SideShake", "BlowCool": "CoolingBreath", "BlowCoolL": "CoolingBreathL",
+    "WinceShake": "SideShake",
     "SlowPat": "GentleTap", "SlowPatL": "GentleTapL", "TurnAsideSip": "TurnAside", "SkepticTilt": "SideTilt",
 }
 # ---------------------------------------------------------------- rbxmx writer

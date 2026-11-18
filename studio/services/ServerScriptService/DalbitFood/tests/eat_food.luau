@@ -11,6 +11,7 @@ local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local Spots = require("../../../ReplicatedStorage/DalbitFood/Spots")
 local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
 local Rules = require("../../../ReplicatedStorage/DalbitFood/FoodActRules")
+local GrillModel = require("../../../ReplicatedStorage/DalbitFood/Grill")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -69,10 +70,18 @@ local KIT = {
 		Hand = { Gaps = { Pick = 0.25, Eat = 1, Feed = 1, Dip = 0.4, Wrap = 0.5, Return = 0.25 } },
 		Stew = { Spoonfuls = 8, LossEvery = 60, WaterAdds = 2 },
 		Table = { PiecesAttribute = "Pieces" },
+		-- a strip's bite-sized pieces, for a grill piece's bites (Grill.portions)
+		Grill = { Strip = { Pieces = 4 } },
 	},
 }
-local SHARED =
-	{ Hand = Hand, Spots = Spots, Stew = Stew, FoodActRules = Rules, FoodModels = { NAME = { Leaf = LEAF } } }
+local SHARED = {
+	Hand = Hand,
+	Spots = Spots,
+	Stew = Stew,
+	FoodActRules = Rules,
+	FoodModels = { NAME = { Leaf = LEAF } },
+	Grill = GrillModel,
+}
 
 -- ---------------------------------------------------------------- the stand-in world
 -- a diner: { name, player, seat (its table's key), pos }; an entry: { name, attrs, key, pos, holder, Parent }
@@ -258,9 +267,17 @@ local function newWorld(withBus: boolean?)
 		end
 	)
 	w.api = Eat.core(world, CFG, Interact, Toast.new({} :: any), { food = deps })
-	w.api.onAct(function(c, act, item)
+	w.infos = {}
+	w.api.onAct(function(c, act, item, info)
 		table.insert(w.acts, { c, act, item })
+		table.insert(w.infos, info)
 	end)
+	-- CarriedItems.depth's stand-in: a piece's grade from its StubGrade attribute
+	world.depth = {
+		grade = function(m)
+			return m.attrs.StubGrade
+		end,
+	}
 
 	function w.item(recipe, kind, key, pos, attrs)
 		w.nextId += 1
@@ -328,6 +345,45 @@ test("eat: a banchan morsel is several bites; the dish loses one of its 6 portio
 	eq(me.mealBites, 6 * total, "every bite is one MEAL bite")
 	eq(dish.attrs.Level, "empty", "six morsels empty it")
 	eq(dish.Parent, true, "the empty stays for the next visit")
+end)
+
+test("eat: a bite's act carries its info: the first bite's grade and sauce, a later bite not first", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1")
+	local piece = w.piece("T1", nil, "SAMGYEOPSAL")
+	piece.attrs.StubGrade = "Perfect"
+	piece.attrs.Sauce, piece.attrs.WrapPerfect = "Gireum", true
+	eq(w.api.pick(me, piece), true)
+	eq(w.api.eat(me), true)
+	local first = w.infos[1]
+	eq(first.first, true, "the item's first bite")
+	eq(first.kind, I.Piece, "the kind eaten")
+	eq(first.grade, "Perfect", "the source's grade")
+	eq(first.sauce, "Gireum")
+	eq(first.perfect, true)
+	eq(first.contents, nil, "no WrapOf on a piece")
+	w.advance(1)
+	eq(w.api.eat(me), true)
+	eq(w.infos[2].first, false, "a later bite")
+	eq(w.infos[2].grade, "Perfect", "every bite carries the grade")
+	w.eatUp(me)
+	eq(w.infos[#w.infos].first, false, "the last bite is read before the source goes")
+	eq(w.infos[#w.infos].sauce, "Gireum")
+end)
+
+test("eat: a piece put away after one bite and resumed is not first on its next bite", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1")
+	local piece = w.piece("T1", nil, "SAMGYEOPSAL")
+	eq(w.api.pick(me, piece), true)
+	eq(w.api.eat(me), true)
+	eq(w.infos[1].first, true)
+	w.advance(1)
+	eq(w.api.drop(me), true, "put away with bites left")
+	w.advance(1)
+	eq(w.api.pick(me, piece), true, "resumed")
+	eq(w.api.eat(me), true)
+	eq(w.infos[2].first, false, "the item's first bite was the earlier one")
 end)
 
 test("eat: every morsel off a plate steps its look; the sixth empties it", function()

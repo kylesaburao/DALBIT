@@ -4,9 +4,9 @@
 -- presses. A visit is a GrillFor job on the NPC queue (Service) taken by the player and held in PlayerJob.grill; its end is
 -- always the bound handler's say (TablesideHooks.finished). ModuleScript at ServerScriptService.DalbitWork.TablesidePress.
 --
---   TablesidePress.is(verb) -> boolean      an offer verb this module presses: Grill, Turn, Take, GrillDone
+--   TablesidePress.is(verb) -> boolean      an offer verb this module presses: Grill, Take, GrillDone
 --   TablesidePress.press(env, p, q, offer, seam)   Grill: the hook's start, then the table's job taken (Service.take with a
---                          filter for the table, its zone allowed); Turn and Take: the hook's act, then finished; GrillDone:
+--                          filter for the table, its zone allowed); Take: the hook's take, then finished; GrillDone:
 --                          pressedDone told, then finished. A finished visit pays through seam.finish (JOB 5) or, unpaid, finishes the queue's job and
 --                          drops it with nothing paid
 --   TablesidePress.step(env, p, q, seam)    each Jobs.step pass while a visit is held: finished asked; an unpaid end drops
@@ -33,7 +33,7 @@ export type Seam = {
 local TablesidePress = {}
 
 function TablesidePress.is(verb: string): boolean
-	return verb == Offer.Grill or verb == Offer.Turn or verb == Offer.Take or verb == Offer.GrillDone
+	return verb == Offer.Grill or verb == Offer.Take or verb == Offer.GrillDone
 end
 
 local function keysOf(env: JobTypes.Env): { string }
@@ -123,8 +123,7 @@ function TablesidePress.press(env: JobTypes.Env, p: JobTypes.PlayerJob, q: Queue
 		end
 		return
 	end
-	local acted = if verb == Offer.Turn then TablesideHooks.turn(p.player, key) else TablesideHooks.take(p.player, key)
-	if acted then
+	if TablesideHooks.take(p.player, key) then
 		grill.acted = true
 		p.steppedAt = os.clock()
 		settle(env, p, q, seam, nil)
@@ -149,7 +148,7 @@ function TablesidePress.grillState(env: JobTypes.Env, p: JobTypes.PlayerJob): Jo
 			return nil
 		end
 		local can = TablesideHooks.can(grill.key)
-		local held = { key = grill.key, at = spot(grill.key), turn = can.turn, take = can.take, acted = grill.acted }
+		local held = { key = grill.key, at = spot(grill.key), take = can.take, acted = grill.acted }
 		return { tables = {}, held = held }
 	end
 	local k = env.ctx.kitchen()
