@@ -708,6 +708,16 @@ test("covered: the areas some roster entry serves; posted staff serve none", fun
 	eq(next(HouseRules.covered({ { name = "Cook", work = "Cook" } })), nil, "no servers: nothing covered")
 end)
 
+test("covered: a post left empty (no body built) covers none, unless another covers the same area", function()
+	local a = { name = "A", role = "Server", zones = { "DiningSouth", "Portal.Terrace" } }
+	local b = { name = "B", role = "Server", zones = { "DiningSouth" } }
+	local c = HouseRules.covered({ a, b }, { [a] = true })
+	eq(c.DiningSouth, true, "B still covers DiningSouth")
+	eq(c["Portal.Terrace"], nil, "only A covered the terrace, and A has no body")
+	eq(next(HouseRules.covered({ a, b }, { [a] = true, [b] = true })), nil, "every server empty: nothing covered")
+	eq(HouseRules.covered({ a }, {})["Portal.Terrace"], true, "an empty set removes nobody")
+end)
+
 test("interleave: by turns, the longer list's rest after", function()
 	eq(table.concat(HouseRules.interleave({ "b1", "b2", "b3" }, { "s1" }), ","), "b1,s1,b2,b3", "behind first")
 	eq(table.concat(HouseRules.interleave({}, { "s1", "s2" }), ","), "s1,s2", "no points behind: the approaches")
