@@ -284,6 +284,43 @@ test("the sauce that is not the classic's makes it a free wrap, named by its mea
 end)
 
 -- ---------------------------------------------------------------- book
+-- ---------------------------------------------------------------- wrapAttrs
+-- catches: a wrap minted without its contents' tokens, a sauce taken from the wrong item, a PERFECT piece lost, or an
+-- unmapped item silently written into WrapOf
+test(
+	"wrapAttrs: WrapOf of every token in order, the last dipped item's Sauce, WrapPerfect from any PERFECT piece",
+	function()
+		local A = N.ATTR
+		local belly = { kind = Hand.ITEM.Piece, item = "Samgyeopsal" }
+		local garlic = { kind = Hand.ITEM.Side, class = "Garlic" }
+		local kimchi = { kind = Hand.ITEM.Morsel, food = 1 }
+		local attrs, skipped = WrapRules.wrapAttrs({
+			{ src = belly, sauce = N.SAUCE.Gireum, perfect = true },
+			{ src = garlic, sauce = nil, perfect = false },
+			{ src = kimchi, sauce = N.SAUCE.Ssamjang, perfect = false },
+		}, W.Ingredients)
+		local want = WrapRules.encode({
+			W.Ingredients.Items.Samgyeopsal,
+			W.Ingredients.Sides.Garlic,
+			W.Ingredients.Banchan[1],
+		})
+		eq(attrs[A.WrapOf], want, "WrapOf")
+		eq(attrs[A.Sauce], N.SAUCE.Ssamjang, "the last dipped item's sauce")
+		eq(attrs[A.WrapPerfect], true, "a PERFECT piece inside")
+		eq(skipped, 0, "skipped")
+		local plain, missed = WrapRules.wrapAttrs({
+			{ src = belly, sauce = nil, perfect = false },
+			{ src = { kind = Hand.ITEM.Piece, item = "NoSuchCut" }, sauce = nil, perfect = false },
+		}, W.Ingredients)
+		eq(plain[A.WrapOf], W.Ingredients.Items.Samgyeopsal, "an unmapped item is left out")
+		eq(plain[A.Sauce], nil, "no dip, no sauce")
+		eq(plain[A.WrapPerfect], nil, "no PERFECT piece, no WrapPerfect")
+		eq(missed, 1, "the unmapped item is counted")
+		local empty = WrapRules.wrapAttrs({}, W.Ingredients)
+		eq(empty[A.WrapOf], "", "an empty wrap's WrapOf")
+	end
+)
+
 test("book lists every classic in order and marks only the found ids", function()
 	local rows = WrapRules.book({ [W.Classics[3].id] = true, NoSuchWrap = true }, W.Classics)
 	eq(#rows, #W.Classics, "rows")

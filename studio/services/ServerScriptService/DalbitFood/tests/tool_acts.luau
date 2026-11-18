@@ -2,8 +2,8 @@
 -- and ToolStore, through Eat.core with its hand rules and the tools' values), on a stand-in world of plain tables: a pick
 -- becoming a tool, the carry limit and HANDS FULL, bites until it vanishes, sips to an empty tool (a water cup's two),
 -- the put back with the empties' tag and key, the respawn's reissue, StowFood, the tower's coupe, the servers' collect,
--- one thing in hand with the water bottle, the fold, the mix, the grill, the scrap dish and leaving (the soju and beer
--- bottle tools are tests/bottle_tools.luau's). Run from the repo root:
+-- one thing in hand with the water bottle, the fold, the dip, the blow and the wrap's attributes (brief 74), the mix, the
+-- grill, the scrap dish and leaving (the soju and beer bottle tools are tests/bottle_tools.luau's). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/tool_acts.luau
 -- The values are the tests' own (not Kit's). Exits with an error when a test fails.
 local Eat = require("../Eat")
@@ -531,6 +531,118 @@ test("fold: a piece onto a leaf on your plate makes a wrap in the piece's own To
 	eq(piece.gone, true, "the piece went into the wrap")
 	eq(c.tool.attrs.left, 3, "a wrap's three bites")
 end)
+
+-- ---------------------------------------------------------------- eating with depth (brief 74): dip, blow, the wrap
+local ATTR = require("../../../ReplicatedStorage/DalbitFood/EatDepthNames").ATTR
+local SAUCE = require("../../../ReplicatedStorage/DalbitFood/EatDepthNames").SAUCE
+
+-- a cooked piece picked whole off the table as the tool out, taken off the grill at w.clock
+local function pieceOut(w, me, item, over)
+	local attrs = { Frozen = true, FoodItem = item, DownAt = w.clock }
+	for k, v in over or {} do
+		attrs[k] = v
+	end
+	local piece = w.entry("Piece", "Piece", attrs)
+	eq(w.api.handPick(me, KEY, piece.Name), true)
+	return piece
+end
+
+-- catches: a dip that writes no sauce or the wrong well's, a refused dip that clears the earlier sauce, the latest dip
+-- not replacing, a dip on the wrong spot or item, and a missing world.depth that throws instead of refusing
+test("dip: the piece out takes the well's sauce under the point, the latest replacing; refusals keep it", function()
+	local w = newWorld()
+	local me = player("a")
+	w.spot("Dip_1", K.Dip, 0)
+	w.spot("Plate_1", K.Plate, 6)
+	local t = toolsOf(w)
+	eq(select(2, t.dip(me, KEY, "Dip_1", -1)), R.Gone, "nothing out")
+	local piece = pieceOut(w, me, "Brisket")
+	eq(t.dip(me, KEY, "Dip_1", -1), true)
+	eq(piece.attrs[ATTR.Sauce], SAUCE.Gireum, "the negative well")
+	eq(t.dip(me, KEY, "Dip_1", 1), true)
+	eq(piece.attrs[ATTR.Sauce], SAUCE.Ssamjang, "the latest dip replaces")
+	eq(select(2, t.dip(me, KEY, "Dip_1", 5)), R.Spot, "over neither well")
+	eq(select(2, t.dip(me, KEY, "Plate_1", 1)), R.Spot, "not a Dip spot")
+	eq(select(2, t.dip(me, KEY, "Nowhere", 1)), R.Spot, "no such spot")
+	eq(select(2, t.dip(me, KEY, "Dip_1", nil)), R.Spot, "no point")
+	eq(piece.attrs[ATTR.Sauce], SAUCE.Ssamjang, "a refused dip keeps the sauce")
+	w.world.depth = nil
+	eq(select(2, t.dip(me, KEY, "Dip_1", -1)), R.Gone, "no world.depth")
+	eq(#w.warnings, 1, "warned once")
+	eq(select(2, t.dip(me, KEY, "Dip_1", -1)), R.Gone)
+	eq(#w.warnings, 1, "only once")
+	eq(piece.attrs[ATTR.Sauce], SAUCE.Ssamjang)
+	local w2 = newWorld()
+	local you = player("b")
+	w2.spot("Dip_1", K.Dip, 0)
+	local glass = w2.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+	eq(w2.api.handPick(you, KEY, glass.Name), true)
+	eq(select(2, toolsOf(w2).dip(you, KEY, "Dip_1", 1)), R.Spot, "a glass is not dipped")
+	eq(glass.attrs[ATTR.Sauce], nil)
+end)
+
+-- catches: a blow on a piece that is not hot (cold, already blown, not a piece) writing CooledAt, a blown piece whose
+-- Tool is not dressed again or whose new copy is left out of hand
+test("blow: a hot piece out gets CooledAt and is dressed and gripped again; a cool one is refused", function()
+	local w = newWorld()
+	local me = player("a")
+	local t = toolsOf(w)
+	local piece = pieceOut(w, me, "Brisket")
+	local tool = carried(w, me).tool
+	local grips = me.grips
+	w.clock += 1
+	eq(t.blow(me), true)
+	eq(piece.attrs[ATTR.CooledAt], w.clock, "blown at server time")
+	eq(tool.dressed, 1, "its Tool dressed again")
+	eq(me.grips, grips + 1, "the new copy gripped in hand")
+	eq(select(2, t.blow(me)), R.Spot, "already cool")
+	eq(tool.dressed, 1)
+	local w2 = newWorld()
+	local you = player("b")
+	local cold = pieceOut(w2, you, "Brisket")
+	w2.clock += Stage.DEPTH.HotSeconds
+	eq(select(2, toolsOf(w2).blow(you)), R.Spot, "past the hot seconds")
+	eq(cold.attrs[ATTR.CooledAt], nil)
+	w2.world.depth = nil
+	eq(select(2, toolsOf(w2).blow(you)), R.Gone, "no world.depth")
+	local w3 = newWorld()
+	local them = player("c")
+	local glass = w3.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1 })
+	eq(w3.api.handPick(them, KEY, glass.Name), true)
+	eq(select(2, toolsOf(w3).blow(them)), R.Spot, "a glass is not blown")
+end)
+
+-- catches: a wrap minted without its contents' tokens, the folded piece's dip lost, a PERFECT piece inside not marked,
+-- or the wrap's own dip not reaching its entry
+test(
+	"fold: the wrap's entry gets WrapOf, the last dipped content's Sauce and WrapPerfect; a dip then replaces it",
+	function()
+		local w = newWorld()
+		local me = player("a")
+		w.spot("Plate_1", K.Plate, 6)
+		w.spot("Dip_1", K.Dip, 0)
+		local leaf = w.entry("Leaf", "Leaf", { Spot = "Plate_1" })
+		w.entry(
+			"Piece",
+			"Piece",
+			{ Frozen = true, FoodItem = "Brisket", Spot = "Plate_1", [ATTR.Sauce] = SAUCE.Gireum }
+		)
+		pieceOut(w, me, "Samgyeopsal", { Perfect = true })
+		local t = toolsOf(w)
+		eq(t.dip(me, KEY, "Dip_1", 1), true)
+		w.clock += 1
+		eq(t.fold(me, leaf), true)
+		local wrap = carried(w, me)
+		eq(wrap.kind, I.Wrap)
+		local D = Stage.DEPTH.Ingredients.Items
+		eq(wrap.entry.attrs[ATTR.WrapOf], D.Brisket .. "," .. D.Samgyeopsal, "both contents, in the fold's order")
+		eq(wrap.entry.attrs[ATTR.Sauce], SAUCE.Ssamjang, "the last dipped content's sauce")
+		eq(wrap.entry.attrs[ATTR.WrapPerfect], true, "a PERFECT piece inside")
+		eq(t.dip(me, KEY, "Dip_1", -1), true)
+		eq(wrap.entry.attrs[ATTR.Sauce], SAUCE.Gireum, "the wrap's own dip replaces")
+		eq(select(2, t.blow(me)), R.Spot, "a wrap is not blown")
+	end
+)
 
 test("mix: a full soju shot into a beer glass on the table makes somaek; the shot stays an empty tool", function()
 	local w = newWorld()
