@@ -8,7 +8,7 @@ import math
 import bmesh
 
 from lib import geometry
-from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
+from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID, roblox_matrix
 from table import _kit as kit
 from table import _plated
 from table import _plated_food as pf
@@ -22,15 +22,19 @@ CUP_AT = (-0.42, 0.3)  # its middle on the plate, over the well's flat radius
 CUP_WALL = 0.007
 FULL_POUR = 0.82  # the full tea's level up the cup's inside
 FILM = 0.0025  # studs of tea left at the bottom when drunk
-COOKIE_R = 0.24  # a yakgwa's radius over the well's flat radius (without its lobes)
-COOKIE_T = 0.28  # its thickness over its radius
 HONEYED = 0.7  # the cookie's colour: the parts' food colour this far toward the syrup it soaks in
 LOBES = 8
 LOBE = 0.11
-COOKIE_SPOTS = ((0.38, -0.5), (0.0, -0.45), (0.45, 0.02), (0.08, 0.05), (0.32, 0.5))  # over the well's radius
+# over the well's radius: clear of each other and of the cup at the parts' cookie size (Kit.Food.Models.Pieces)
+COOKIE_SPOTS = ((0.30, -0.42), (0.62, -0.08), (0.22, 0.0), (-0.12, -0.40), (0.40, 0.36))
 GLAZE_ROUGH = 0.12
 COOKIE_ROUGH = 0.25
-SPRIG_AT = (-0.55, -0.35)
+SPRIG_AT = (-0.75, -0.05)  # over the well's radius, by the cup's foot
+SPRIG_TURN = -1.2  # radians: it points round the well, away from the cup
+TOP_RINGS = 16  # rings across the tea's surface, so its edge darkening stays a narrow band
+MENISCUS = 0.0012  # studs the tea climbs the cup's wall
+NUDGE = 0.006  # studs a cookie may be pushed per later stage (half of it each way; the gaps between cookies are wider)
+NUDGE_TURN = 12.0  # degrees likewise
 NEEDLES = 18
 DETAILS = (("whole set", [0, 0.1, 0], 0.8, 35, 30), ("from above", [0, 0.1, 0], 0.8, 0, 85),
            ("cup and cookie", [-0.1, 0.12, -0.05], 0.36, 30, 35))
@@ -68,12 +72,23 @@ def _cup(ctx, well, mats):
     return cup, inner, (cx, cy)
 
 
+def _fill(name, inner, level, gap):
+    """The tea in the cup from its floor to `level`, following the inside `gap` in from it, its surface in TOP_RINGS
+    rings climbing MENISCUS at the wall (kit.fill's surface is one fan, which smears the edge band across it)."""
+    floor = kit.floor_top(inner) + gap
+    walls = [(max(kit.radius_at(inner, y) - gap, gap), y) for y in (floor + (level - floor) * k / 4 for k in range(5))]
+    rw = walls[-1][0]
+    walls[-1] = (rw, level + MENISCUS)
+    top = [(rw * (1 - k / TOP_RINGS), level + MENISCUS * (1 - k / TOP_RINGS) ** 6) for k in range(1, TOP_RINGS)]
+    return kit.lathe(name, [(0.0, floor)] + walls + top + [(0.0, level)], 48)
+
+
 def _tea(ctx, stage, well, mats, inner, at, level):
     """The tea at `level` (a share of the full pour); a film with a dark ring and a needle when drunk."""
     floor = kit.floor_top(inner)
     lip = inner[-1][1]
     top = floor + (lip - floor) * FULL_POUR * level if level > 0 else floor + FILM
-    tea = kit.fill("Tea%s" % stage, inner, top, 0.0015, rings=4, segments=48)
+    tea = _fill("Tea%s" % stage, inner, top, 0.0015)
     pf.place(tea, at[0], at[1], well["top"])
     edge = kit.radius_at(inner, top) - 0.006
     pf.mask(tea, lambda co: 1.0 if math.hypot(co.x - at[0], co.y - at[1]) > edge else 0.0)
@@ -96,15 +111,16 @@ def _sprig(ctx, well, mats):
     x0, y0 = (v * well["r"] for v in SPRIG_AT)
     z = well["top"] + 0.004
     rnd = kit.rng(ctx, "sprig")
-    twig = _needle("Twig", x0, y0, z, 0.9, well["r"] * 0.32, mats)
+    twig = _needle("Twig", x0, y0, z, SPRIG_TURN, well["r"] * 0.32, mats)
     pf.mask(twig, lambda co: 1.0)
     parts = [twig]
     for k in range(NEEDLES):
         t = k / NEEDLES
-        bx = x0 + math.cos(0.9) * well["r"] * 0.32 * t
-        by = y0 + math.sin(0.9) * well["r"] * 0.32 * t
+        bx = x0 + math.cos(SPRIG_TURN) * well["r"] * 0.32 * t
+        by = y0 + math.sin(SPRIG_TURN) * well["r"] * 0.32 * t
         side = 1 if k % 2 else -1
-        nd = _needle("N%d" % k, bx, by, z + 0.001, 0.9 + side * rnd.uniform(0.5, 0.9), rnd.uniform(0.05, 0.08), mats,
+        nd = _needle("N%d" % k, bx, by, z + 0.001, SPRIG_TURN + side * rnd.uniform(0.5, 0.9), rnd.uniform(0.05, 0.08),
+                     mats,
                      rise=rnd.uniform(0.0, 0.01))
         pf.mask(nd, lambda co: 0.0)
         parts.append(nd)
@@ -123,11 +139,17 @@ def _nut(name, x, y, z, turn, mats):
     return obj
 
 
+def _cookie_size(ctx):
+    """A yakgwa's (radius without its lobes, thickness): the parts' round piece at its largest jitter."""
+    r, h = pf.piece_size(ctx, ctx.values["Models"]["Plated"][ctx.item["variant"]["item"]]["Kind"])
+    return r / (1 + LOBE), h
+
+
 def _cookie(ctx, i, well, mats):
     rnd = kit.rng(ctx, "cookie", i)
-    r = well["r"] * COOKIE_R
+    r, t = _cookie_size(ctx)
     x, y = (v * well["r"] for v in COOKIE_SPOTS[i])
-    body, top_at = pf.slab("Body%d" % i, r, r * COOKIE_T, rings=8, wobble=0.04, bump=0.0025, bump_freq=60.0,
+    body, top_at = pf.slab("Body%d" % i, r, t, rings=8, wobble=0.04, bump=0.0025, bump_freq=60.0,
                            seed=i * 1.9, centre=(x, y), z0=well["top"], edge_pow=4, lobes=LOBES, lobe_amp=LOBE,
                            turn=rnd.uniform(0, pf.TAU), dome=0.1)
     pf.mask(body, lambda co: max(0.0, 1 - math.hypot(co.x - x, co.y - y) / (r * 0.45)))
@@ -167,12 +189,22 @@ def build(ctx):
     out.append(ctx.tag(cup, ROLE_SOLID, maps=[MAP_COLOR], uniform={MAP_ROUGHNESS: GLAZE_ROUGH}))
     out.append(ctx.tag(_sprig(ctx, well, mats), ROLE_SOLID, maps=[MAP_COLOR], uniform={MAP_ROUGHNESS: COOKIE_ROUGH}))
     spots = []
+    rnd = kit.rng(ctx, "nudge")
     for i in range(STAGES[0][0]):
         cookie, spot = _cookie(ctx, i, well, mats)
         spots.append(spot)
         shown = [s for s in ctx.stages if STAGES[n - pf.portions_left(ctx, s)][0] > i]
-        out.append(ctx.tag(cookie, ROLE_SOLID, stages=shown, maps=[MAP_COLOR, MAP_NORMAL],
+        out.append(ctx.tag(cookie, ROLE_SOLID, stages=shown[:1], maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: COOKIE_ROUGH}))
+        # each later stage pushes it a little, as fingers and chopsticks take its neighbours
+        dx = dy = turn = 0.0
+        for s in shown[1:]:
+            dx += rnd.uniform(-NUDGE, NUDGE) / 2
+            dy += rnd.uniform(-NUDGE, NUDGE) / 2
+            turn += rnd.uniform(-NUDGE_TURN, NUDGE_TURN) / 2
+            # Roblox item frame: Blender (x, y) is Roblox (x, -z)
+            ctx.copy(cookie, roblox_matrix(offset=(dx, 0.0, -dy), yaw_deg=turn, about=(spot[0], 0.0, -spot[1])),
+                     stages=[s])
     for s in ctx.stages:
         left, level = STAGES[n - pf.portions_left(ctx, s)]
         tea = _tea(ctx, s, well, mats, inner, at, level)
@@ -193,8 +225,8 @@ def morsel_inside(dish):
 def morsel(dish, ctx, name):
     """One small yakgwa with its pine nut (pf.morsel_piece), on z 0 in its own frame."""
     mats = _mats(dish)
-    r = pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0] / (1 + LOBE)
-    body, top_at = pf.slab(name + "Body", r, r * COOKIE_T, rings=8, wobble=0.04, bump=0.0025, bump_freq=60.0,
+    r, t = _cookie_size(dish)
+    body, top_at = pf.slab(name + "Body", r, t, rings=8, wobble=0.04, bump=0.0025, bump_freq=60.0,
                            seed=3.3, z0=0.0, edge_pow=4, lobes=LOBES, lobe_amp=LOBE, dome=0.1)
     pf.mask(body, lambda co: max(0.0, 1 - math.hypot(co.x, co.y) / (r * 0.45)))
     body.data.materials.append(mats["cookie"])
