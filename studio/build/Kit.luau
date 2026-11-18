@@ -11378,9 +11378,22 @@ Kit.Profile = {
 	StatGroups = { "Table", "Work", "Night" },
 	-- the counted stats a session adds to; skyGardenNights (server nights with a Sky Garden visit) is CLOUD WATCHER's,
 	-- not shown
-	Counters = { "meals", "perfectPieces", "burntPieces", "toasts", "refills", "traysCarried", "drinksMixed",
-		"guestsSeated", "tracksPlayed", "greatSets", "nightsOut", "skyGardenNights", "perfectDishes",
-		"wrapsFound" },
+	Counters = {
+		"meals",
+		"perfectPieces",
+		"burntPieces",
+		"toasts",
+		"refills",
+		"traysCarried",
+		"drinksMixed",
+		"guestsSeated",
+		"tracksPlayed",
+		"greatSets",
+		"nightsOut",
+		"skyGardenNights",
+		"perfectDishes",
+		"wrapsFound",
+	},
 	-- the best-ever stats, which a merge keeps the highest of: toastTable, the most at one table in a toast (FULL TABLE)
 	Best = { "toastTable" },
 	-- the shop's emotes (6c, brief 25 item 3; studio/anim/out/Shop, uploaded by the user), played whole-body from the
@@ -11433,9 +11446,23 @@ Kit.Profile = {
 	-- by its ledger kind; a gift's toast is GiftToast's %s the giver's display name in its own case (user-typed text)
 	PointsToast = "+%d MOON %s",
 	DebitToast = "-%d MOON %s", -- a rule's debit (SPILL): %d the MOON taken, %s the rule's word
-	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
-		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL",
-		Pack = "PACK", Unlock = "UNLOCK", Wrap = "NEW WRAP", Bond = "TABLE BOND" }, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
+	ToastWords = {
+		Welcome = "WELCOME",
+		Meal = "MEAL",
+		Toast = "TOAST",
+		Job = "JOB",
+		Shift = "SHIFT",
+		Visit = "VISIT",
+		Daily = "DAILY",
+		Celeb = "STAR MET",
+		Umbra = "UMBRA FOUND",
+		Chef = "CHEF",
+		Spill = "SPILL",
+		Pack = "PACK",
+		Unlock = "UNLOCK",
+		Wrap = "NEW WRAP",
+		Bond = "TABLE BOND",
+	}, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
 	GiftToast = "GIFT FROM %s",
 	RefusedToast = "NOT ENOUGH MOON", -- a purchase or gift the stored balance refused at the save (review F3-03)
 	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
@@ -17194,21 +17221,51 @@ do
 	-- the base); Stick is the glow stick standing in the glass of the item Item (R its radius, Lean its x offset at the
 	-- rim, Z its foot over the base, Over how far it stands above the rim)
 	Mo.Highball = {
-		R = 0.125, H = 0.5, BaseT = 0.05, BaseTransparency = 0.45, Wall = 0.014, Gap = 0.004,
-		Taper = { 0.93, 1 }, LipN = 12, LipR = 0.006, LipT = 0.014, LipH = 0.014, Fill = 0.72,
+		R = 0.125,
+		H = 0.5,
+		BaseT = 0.05,
+		BaseTransparency = 0.45,
+		Wall = 0.014,
+		Gap = 0.004,
+		Taper = { 0.93, 1 },
+		LipN = 12,
+		LipR = 0.006,
+		LipT = 0.014,
+		LipH = 0.014,
+		Fill = 0.72,
 		Liquid = { Finish = "FullMoon" },
 		Ice = { { 0.02, 0.01, 0.02, 0.1, 15 }, { -0.03, -0.01, 0.13, 0.1, 40 }, { 0.0, 0.03, 0.26, 0.1, 5 } },
 	}
 	Mo.Tall = {
-		R = 0.105, H = 0.62, BaseT = 0.05, BaseTransparency = 0.45, Wall = 0.012, Gap = 0.004,
-		Taper = { 0.94, 1 }, LipN = 12, LipR = 0.005, LipT = 0.012, LipH = 0.014, Fill = 0.8,
+		R = 0.105,
+		H = 0.62,
+		BaseT = 0.05,
+		BaseTransparency = 0.45,
+		Wall = 0.012,
+		Gap = 0.004,
+		Taper = { 0.94, 1 },
+		LipN = 12,
+		LipR = 0.005,
+		LipT = 0.012,
+		LipH = 0.014,
+		Fill = 0.8,
 		Liquid = { Finish = "Moonwater" },
 		Crescent = { R = 0.078, Half = 100, Steps = 7, T = 0.03, W = 0.035, Z = 0.4 },
 		Stick = { Item = "LightstickSoda", R = 0.009, Lean = 0.05, Z = 0.02, Over = 0.1 },
 	}
 	Mo.Rocks = {
-		R = 0.17, H = 0.27, BaseT = 0.08, BaseTransparency = 0.45, Wall = 0.02, Gap = 0.004,
-		Taper = { 0.92, 1 }, LipN = 14, LipR = 0.008, LipT = 0.02, LipH = 0.016, Fill = 0.7,
+		R = 0.17,
+		H = 0.27,
+		BaseT = 0.08,
+		BaseTransparency = 0.45,
+		Wall = 0.02,
+		Gap = 0.004,
+		Taper = { 0.92, 1 },
+		LipN = 14,
+		LipR = 0.008,
+		LipT = 0.02,
+		LipH = 0.016,
+		Fill = 0.7,
 		Liquid = { Finish = "UmbraOldFashioned" },
 		Ice = { { 0.0, 0.0, 0.03, 0.15, 20 } },
 	}
@@ -17218,28 +17275,60 @@ do
 	-- enough to hold it (the lens of glass under it is solid), up to Liquid.Top (of the bowl's height). Floor is a solid
 	-- disc under an opaque bowl
 	Mo.Coupe = {
-		R = 0.19, Foot = { R = 0.11, T = 0.02 }, Stem = { R = 0.018, H = 0.2 }, Wall = 0.012, Gap = 0.004,
+		R = 0.19,
+		Foot = { R = 0.11, T = 0.02 },
+		Stem = { R = 0.018, H = 0.2 },
+		Wall = 0.012,
+		Gap = 0.004,
 		Bowl = { H = 0.19, Steps = 8, Open = 2, Curve = 2, Base = 0, Floor = 0 },
-		LipN = 14, LipR = 0.006, LipT = 0.012, LipH = 0.012, FootTransparency = 0.45,
+		LipN = 14,
+		LipR = 0.006,
+		LipT = 0.012,
+		LipH = 0.012,
+		FootTransparency = 0.45,
 		Liquid = { Finish = "Eclipse", R = 0.78, Top = 0.86 },
 	}
 	Mo.Stem = {
-		R = 0.13, Foot = { R = 0.1, T = 0.02 }, Stem = { R = 0.015, H = 0.22 }, Wall = 0.012, Gap = 0.004,
+		R = 0.13,
+		Foot = { R = 0.1, T = 0.02 },
+		Stem = { R = 0.015, H = 0.22 },
+		Wall = 0.012,
+		Gap = 0.004,
 		Bowl = { H = 0.26, Steps = 8, Open = 2, Curve = 2.6, Base = 0, Floor = 0 },
-		LipN = 12, LipR = 0.005, LipT = 0.01, LipH = 0.012, FootTransparency = 0.45,
+		LipN = 12,
+		LipR = 0.005,
+		LipT = 0.01,
+		LipH = 0.012,
+		FootTransparency = 0.45,
 		Liquid = { Finish = "Halo", R = 0.75, Top = 0.82 },
 	}
 	-- ---- the makgeolli bowl and the tea cup: opaque, a foot, a solid floor and a hollow wall flaring from Base of R
 	Mo.Bowl = {
-		R = 0.22, Foot = { R = 0.1, T = 0.02 }, Stem = { R = 0, H = 0 }, Wall = 0.016, Gap = 0.004,
+		R = 0.22,
+		Foot = { R = 0.1, T = 0.02 },
+		Stem = { R = 0, H = 0 },
+		Wall = 0.016,
+		Gap = 0.004,
 		Bowl = { H = 0.12, Steps = 4, Open = 4, Curve = 2, Base = 0.55, Floor = 0.025 },
-		LipN = 14, LipR = 0.008, LipT = 0.016, LipH = 0.014, FootTransparency = 0,
+		LipN = 14,
+		LipR = 0.008,
+		LipT = 0.016,
+		LipH = 0.014,
+		FootTransparency = 0,
 		Liquid = { Finish = "Makgeolli", R = 0.62, Top = 0.85 },
 	}
 	Mo.Cup = {
-		R = 0.13, Foot = { R = 0.075, T = 0.015 }, Stem = { R = 0, H = 0 }, Wall = 0.014, Gap = 0.004,
+		R = 0.13,
+		Foot = { R = 0.075, T = 0.015 },
+		Stem = { R = 0, H = 0 },
+		Wall = 0.014,
+		Gap = 0.004,
 		Bowl = { H = 0.2, Steps = 4, Open = 4, Curve = 1.5, Base = 0.7, Floor = 0.02 },
-		LipN = 12, LipR = 0.005, LipT = 0.014, LipH = 0.012, FootTransparency = 0,
+		LipN = 12,
+		LipR = 0.005,
+		LipT = 0.014,
+		LipH = 0.012,
+		FootTransparency = 0,
 		Liquid = { Finish = "BarleyTea", R = 0.66, Top = 0.85 },
 	}
 	-- ---- the pourers (a solid body of stacked slices, so the drink inside is unseen): Profile the slices' radius shares of
@@ -17248,7 +17337,12 @@ do
 	-- at height Z), the teapot's a loop
 	-- on the far side (Out its reach, Z0 and Z1 where it joins the belly). Fill is the drink's height over BodyH
 	Mo.Kettle = {
-		R = 0.28, BodyH = 0.4, Wall = 0.02, Fill = 0.8, FootT = 0.02, FootR = 0.6,
+		R = 0.28,
+		BodyH = 0.4,
+		Wall = 0.02,
+		Fill = 0.8,
+		FootT = 0.02,
+		FootR = 0.6,
 		Profile = { 0.62, 0.84, 0.96, 1, 0.97, 0.88, 0.74, 0.6, 0.5, 0.46 },
 		Lid = { R = 0.15, T = 0.025, Dome = { R = 0.09, T = 0.03 }, Knob = 0.028 },
 		Spout = { In = 0.2, Z0 = 0.1, Out = 0.46, Z1 = 0.34, R = 0.03 },
@@ -17256,7 +17350,12 @@ do
 		Liquid = { Finish = "Makgeolli" },
 	}
 	Mo.Teapot = {
-		R = 0.24, BodyH = 0.3, Wall = 0.018, Fill = 0.8, FootT = 0.02, FootR = 0.55,
+		R = 0.24,
+		BodyH = 0.3,
+		Wall = 0.018,
+		Fill = 0.8,
+		FootT = 0.02,
+		FootR = 0.55,
 		Profile = { 0.58, 0.8, 0.94, 1, 0.97, 0.88, 0.74, 0.6 },
 		Lid = { R = 0.13, T = 0.02, Dome = { R = 0.08, T = 0.025 }, Knob = 0.025 },
 		Spout = { In = 0.17, Z0 = 0.07, Out = 0.4, Z1 = 0.25, R = 0.026 },
@@ -17279,7 +17378,8 @@ do
 	Det.Simple[Vessel.TeaCup] = { R = Mo.Cup.R, H = cupH, Finish = Mo.Finish.TeaCeramic }
 	Det.Simple[Vessel.BrassKettle] =
 		{ R = Mo.Kettle.R, H = Mo.Kettle.FootT + Mo.Kettle.BodyH + Mo.Kettle.Lid.T, Finish = Mo.Finish.Brass }
-	Det.Simple[Vessel.Teapot] = { R = Mo.Teapot.R, H = Mo.Teapot.FootT + Mo.Teapot.BodyH, Finish = Mo.Finish.TeaCeramic }
+	Det.Simple[Vessel.Teapot] =
+		{ R = Mo.Teapot.R, H = Mo.Teapot.FootT + Mo.Teapot.BodyH, Finish = Mo.Finish.TeaCeramic }
 
 	-- what each of these drinks lays: the kettle and the teapot pour into bowls and cups (a bottle for every
 	-- GlassesPerBottle, as the soju bottle); the rest come poured, one glass each, with no bottle
