@@ -42,6 +42,6 @@ closed"). Context changes are deployed at a MOONLIGHT context turn.
 6. Captures from the street, a skyline view from GUST's junction, and a near view by sky car, day and night, for the
    user.
 
-**MOONLIGHT turn released** (the user, 2026-11-17: "Release it (Recommended)"): gust's context turn after the park-lift
-save, ahead of brief 79's light-faces turn. Expected diff: DalbitContext OwnTower gains JunctionMid (one closed storey,
+**MOONLIGHT turn released** (the user, 2026-11-17: "Release it (Recommended)"): gust's context turn now, not waiting for any
+save (DIRECTOR.md "No save gates"), ahead of brief 79's light-faces turn. Expected diff: DalbitContext OwnTower gains JunctionMid (one closed storey,
 about 128 parts, no lights), compared against a live DalbitContext snapshot; context.sums retaken after the swap.
