@@ -575,6 +575,22 @@ test("a shape that turns ready leaves the other shapes' order alone (catches a m
 	end
 end)
 
+test("every phase's menu holds a room-level shape for a STAFF force (catches a room force with no layer)", function()
+	-- a force at a level names no shape, so LaserPlanSteps takes the first shape of the phase's menu at that level
+	for _, key in KEYS do
+		local input = inputOf(MAPS[key], TRACKS)
+		input.ready = LaserDraw.isReady
+		local score = compiled(input)
+		for _, phase in { PHASE.Intro, PHASE.Calm, PHASE.Rest, PHASE.Main, PHASE.Build, PHASE.Drop } do
+			local found = false
+			for _, shape in LaserScore.order(score, phase, false) or {} do
+				found = found or LaserDraw.levelOf(shape) == LaserNames.Level.Room
+			end
+			check(found, key .. ": no room-level shape in the " .. phase .. " menu")
+		end
+	end
+end)
+
 test("a drop's accent is its hero's family or its own shape (catches item 4's same-family rule)", function()
 	for _, ready in { ALL_READY, LaserDraw.isReady } do
 		local drops = 0
