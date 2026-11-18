@@ -20,7 +20,7 @@
 --   - a scrolling tab track that leaves its selected tab out of view or under its end fade (667 x 375);
 --   - a scrolling tab track whose faded end cuts no tab's words (the next tab unseen: the 99,999 capture at 667 x 375),
 --     at any balance width on any compact header or at any region width, or a tab it can't bring into view;
---   - the full track with the VIP tab (the eighth, brief 69 item 62) fitting whole at 844 x 390, the boards' track
+--   - the full track with the WRAPS tab (brief 74) and the VIP tab (the last, brief 69 item 62) fitting whole at 844 x 390, the boards' track
 --     scrolling there, or VIP selected out of view or under the end fade;
 --   - a section title shown partly at the STATS body's scroll edges (667 x 375).
 -- The portrait phone (390 x 844) is left out: no board draws the MOON panel in portrait.
@@ -681,10 +681,11 @@ test("the compact header fits inside the panel; at 844 x 390 the whole tab track
 		if sc.w == 844 then
 			-- the browse boards (PhoneShop, PhoneStats: no SAVING OFF) show the track whole; with SAVING OFF and the
 			-- worst balance it may scroll (PhoneStats' and PhoneGoals' worst case)
-			-- the boards' tabs: the sky car's VIP tab is the eighth and the track scrolls to it (brief 69 item 62)
+			-- the boards' tabs: the food client's WRAPS tab (brief 74) and the sky car's VIP tab (brief 69 item 62) come
+			-- after them and the track scrolls to them
 			local boards: { number } = {}
 			for i, tab in string.split(V.Tabs, ",") do
-				if tab ~= MoonNames.Tab.Vip then
+				if tab ~= MoonNames.Tab.Vip and tab ~= MoonNames.Tab.Wraps then
 					table.insert(boards, texts[i])
 				end
 			end
@@ -993,9 +994,9 @@ test("the cut rule holds at every region width", function()
 	assert(checked > 0, "no region checked")
 end)
 
--- The tab track at 844 x 390 with the sky car's VIP tab (brief 69 item 62: VIP is the EIGHTH tab, which supersedes
--- brief item 43's "seventh"; the counts come from Kit's tab list and MoonNames, no literal). The phone boards draw the
--- track without VIP, whole; with it the track scrolls and VIP is its last, scrolled-to tab. It catches: the track
+-- The tab track at 844 x 390 with the food client's WRAPS tab (brief 74) and the sky car's VIP tab (brief 69 item 62:
+-- VIP is the last tab; the counts come from Kit's tab list and MoonNames, no literal). The phone boards draw the
+-- track without them, whole; with them the track scrolls and VIP is its last, scrolled-to tab. It catches: the track
 -- showing all of its tabs at 844 x 390 (VIP squeezed in, or the scroll never reached), the boards' tabs no longer
 -- fitting whole, VIP not the last tab, and VIP selected out of view or under the end fade or with the fade cutting no
 -- tab's words (the case the other tests cover only from the tabs they pick)
@@ -1008,11 +1009,11 @@ test(
 		eq(names[last], MoonNames.Tab.Vip, "VIP is the last tab")
 		local boards: { number } = {}
 		for i, tab in names do
-			if tab ~= MoonNames.Tab.Vip then
+			if tab ~= MoonNames.Tab.Vip and tab ~= MoonNames.Tab.Wraps then
 				table.insert(boards, texts[i])
 			end
 		end
-		eq(#boards, last - 1, "the boards' tabs are every tab but VIP")
+		eq(#boards, last - 2, "the boards' tabs are every tab but WRAPS and VIP")
 		local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
 		local words = balanceAt(V.CompactFigureSize)
 		local checked = 0

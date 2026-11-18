@@ -9,7 +9,8 @@
 --   ToolNames.KINDS        the same kinds as a set, { [kind]: true }
 --   ToolNames.ACT          the acts on Remotes.Tools: Use (a bite or sip), PutBack, Drop, Mix (a shot into a beer, answer
 --                          63), Fold (meat and a leaf into a wrap, answer 70), Equip, Grill (a cooked piece back on the
---                          grill, answer 71), Scrap (a food tool into the scrap dish, answer 72)
+--                          grill, answer 71), Scrap (a food tool into the scrap dish, answer 72), Dip (a piece or wrap into
+--                          the dipping dish: its sauce, brief 74), Blow (a held press with a hot piece out cools it)
 --   ToolNames.REASON       why a tool act was refused, sent back on Remotes.ToolsResult: Hand.REASON's values, HandsFull
 --                          among them
 --   ToolNames.REMOTE       the remote names under ReplicatedStorage.DalbitFood.Remotes
@@ -27,7 +28,7 @@ local Hand = require("./Hand")
 local ToolNames = {}
 
 export type ToolKind = Hand.ItemKind
-export type ToolAct = "Use" | "PutBack" | "Drop" | "Mix" | "Fold" | "Equip" | "Grill" | "Scrap"
+export type ToolAct = "Use" | "PutBack" | "Drop" | "Mix" | "Fold" | "Equip" | "Grill" | "Scrap" | "Dip" | "Blow"
 
 local I, R = Hand.ITEM, Hand.REASON
 
@@ -58,6 +59,8 @@ ToolNames.ACT = table.freeze({
 	Equip = "Equip" :: ToolAct,
 	Grill = "Grill" :: ToolAct,
 	Scrap = "Scrap" :: ToolAct,
+	Dip = "Dip" :: ToolAct,
+	Blow = "Blow" :: ToolAct,
 })
 
 ToolNames.REASON = table.freeze({

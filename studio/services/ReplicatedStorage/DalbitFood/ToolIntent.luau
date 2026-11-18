@@ -18,18 +18,22 @@
 --   5. a full soju shot on a beer glass on your table, or one another diner holds out, mixes somaek (Mix, answer 63);
 --   6. on your own table (the whole top glows, answers 18, 73): a cooked piece on a leaf on your plate folds a wrap
 --      (Fold, 70); a cooked piece on the grill goes back on it (Grill, 71); any food on the scrap dish is scrapped (Scrap,
---      72; any food kind, past Spots.ACCEPTS); off every spot (the bare top, or a top with no spots) it is step 7's
+--      72; any food kind, past Spots.ACCEPTS); a piece or a wrap on the dipping dish's Dip spot is dipped in its sauce (Dip,
+--      brief 74: decided here, since Spots.ACCEPTS lets the Dip spot take no kind, so it is never a put back); off every
+--      spot (the bare top, or a top with no spots) it is step 7's
 --      bite, sip or swig (answers 17, 140); on a spot that takes the tool and has room it is put back there (PutBack, 18,
 --      99, 152), never on the grill or the scrap dish (a put back is not a cook or a scrap); on a full spot, or a free
 --      one that can't take it, nothing happens (Full: no tick, nothing sent, never the nearest spot; answers 138, 140,
 --      143, 152);
 --   7. anywhere else, on nothing included, a bite, sip or swig (Use, answers 2, 17, 27, 148); an empty glass or cup has
---      nothing to sip (Empty, answer 23).
+--      nothing to sip (Empty, answer 23); a hot tool (Tool.hot, brief 74) is held for a blow instead (Hold): only where
+--      the press would be a bite, so a hot piece still folds, goes back on the grill, is scrapped, dipped or put back.
 -- The grill's and the scrap dish's room is the server's to judge, as HandIntent's Place.
 --
 --   ToolIntent.INTENT      the intents by name; each value is the act it sends: ToolNames.ACT's on Remotes.Tools (Use,
---                          PutBack, Mix, Fold, Grill, Scrap, Drop), Hand.ACT's on Remotes.Hand (Pour: PourBegin; Pick: the
---                          water bottle, with stow set), and None
+--                          PutBack, Mix, Fold, Grill, Scrap, Dip, Drop), Hand.ACT's on Remotes.Hand (Pour: PourBegin; Pick: the
+--                          water bottle, with stow set), None, and Hold (sends nothing: a hot tool's press waits for the
+--                          release, which sends Use before Kit.Food.Eat.Hot.HoldSeconds or Blow at it; HandTools times it)
 --   ToolIntent.WHY         why an intent is None: Busy (ToolNames.REASON's), Full (a spot that is full or can't take the
 --                          tool: silent), Empty, Mismatch, Nothing
 --   ToolIntent.INPUT       the inputs: Click, Tap, Gamepad (the right trigger), Backspace
@@ -39,7 +43,7 @@
 --                          answer 73): the spot under the cursor when it takes the kind and has room, never a Grill or
 --                          Scrap spot; nil otherwise
 -- An Intent's fields are the act's arguments: key (a table's key, or Hand.TARGET.Held for a held-out glass), id (an entry,
--- or the diner's name for a held-out glass), spot and at (the landing, for PutBack, Grill and Scrap), stow (a bottle's
+-- or the diner's name for a held-out glass), spot and at (the landing, for PutBack, Grill, Scrap and Dip), stow (a bottle's
 -- pick puts the tool away first).
 -- Types: Intent, IntentName, Why, Input, Tool, Held, Hit.
 -- ModuleScript at ReplicatedStorage.DalbitFood.ToolIntent. Mirror of
@@ -53,12 +57,13 @@ local ToolRules = require("./ToolRules")
 
 local ToolIntent = {}
 
-export type IntentName = ToolNames.ToolAct | Hand.Act | "None"
+export type IntentName = ToolNames.ToolAct | Hand.Act | "None" | "Hold"
 export type Why = Hand.Reason | "Full" | "Empty" | "Mismatch" | "Nothing"
 export type Input = "Click" | "Tap" | "Gamepad" | "Backspace"
 
--- The tool out: its Hand.ITEM kind, whether it is an empty glass or cup, and whether it is a full soju shot.
-export type Tool = { kind: string, empty: boolean, fullShot: boolean }
+-- The tool out: its Hand.ITEM kind, whether it is an empty glass or cup, whether it is a full soju shot, and whether it
+-- is hot (a freshly grilled piece not yet blown cool, BiteRules.hot; nil is cold; the caller judges it).
+export type Tool = { kind: string, empty: boolean, fullShot: boolean, hot: boolean? }
 
 -- What is held: the tool out (nil: none), whether the hand holds the steel water bottle, and whether a bite, sip or swig
 -- is still playing.
@@ -105,9 +110,11 @@ ToolIntent.INTENT = table.freeze({
 	Fold = ACT.Fold :: IntentName,
 	Grill = ACT.Grill :: IntentName,
 	Scrap = ACT.Scrap :: IntentName,
+	Dip = ACT.Dip :: IntentName,
 	Drop = ACT.Drop :: IntentName,
 	Pour = Hand.ACT.PourBegin :: IntentName,
 	Pick = Hand.ACT.Pick :: IntentName,
+	Hold = "Hold" :: IntentName,
 	None = "None" :: IntentName,
 })
 
@@ -209,12 +216,15 @@ local function mix(hit: Hit): Intent?
 	return nil
 end
 
--- off every spot: a bite, sip or swig, or nothing to sip from an empty glass or cup
+-- off every spot: a bite, sip or swig (a hot tool is held for a blow), or nothing to sip from an empty glass or cup
 local function useOrEmpty(tool: Tool): Intent
-	return if tool.empty then none(W.Empty) else make(N.Use)
+	if tool.empty then
+		return none(W.Empty)
+	end
+	return make(if tool.hot == true then N.Hold else N.Use)
 end
 
--- on your own table: fold, grill, scrap, put back on the spot under the cursor, or a bite, sip or swig off every spot
+-- on your own table: fold, grill, scrap, dip, put back on the spot under the cursor, or a bite, sip or swig off every spot
 -- (answers 18, 70 to 73, 140, 143, 152)
 local function ownTable(tool: Tool, hit: Hit): Intent
 	local kind, spot = tool.kind, hit.spot
@@ -228,6 +238,9 @@ local function ownTable(tool: Tool, hit: Hit): Intent
 	end
 	if spot ~= nil and spot.kind == K.Scrap and not Hand.isDrink(kind :: Hand.ItemKind) then
 		return onto(N.Scrap, hit, spot, Spots.landing(spot, hit.at))
+	end
+	if spot ~= nil and spot.kind == K.Dip and (kind == I.Piece or kind == I.Wrap) then
+		return onto(N.Dip, hit, spot, Spots.landing(spot, hit.at))
 	end
 	if spot == nil then
 		return useOrEmpty(tool)

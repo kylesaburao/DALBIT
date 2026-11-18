@@ -7,7 +7,8 @@
 --     Client.Prefix .. name. A load that fails (Studio without API access among the causes) gives the player the
 --     defaults with one warning, and nothing of theirs is saved that session.
 --   Change: the RemoteEvent ReplicatedStorage.DalbitPlayer.<Client.Remote> (name, value), once the player has
---     loaded: a known name and the setting's type, a volume clamped and on a step (SettingsRules.check). Changes
+--     loaded: a known name and the setting's type, a volume clamped and on a step (SettingsRules.check); or the reset
+--     command (Client.Reset, true: SHOW HINTS AGAIN), which turns the hint flags it names off (SettingsRules.resetOf). Changes
 --     apply at most once each ChangeGap seconds per player: one inside the gap waits for its end, and only each
 --     setting's latest applies then.
 --   Save: UpdateAsync of { v = Version, ... } SaveDelay seconds after a player's last change, and on leaving and at
@@ -150,17 +151,8 @@ local function load(player: Player)
 end
 
 -- script-lifetime, as the next two: the server's whole run
-remote.OnServerEvent:Connect(function(player: Player, name: any, value: any)
-	local s = states[player]
-	if s == nil or not s.loaded then
-		warnOnce(player, "their settings have not loaded")
-		return
-	end
-	local ok, v = SettingsRules.check(rules, name, value)
-	if not ok then
-		warnOnce(player, "not a known setting and value")
-		return
-	end
+-- a checked change queued: applied at once, or at the gap's end with each setting's latest
+local function submit(player: Player, s: State, name: string, v: any)
 	local delay = SettingsRules.queue(s.schedule, name, v, os.clock(), C.ChangeGap)
 	if delay == nil then
 		return -- a flush already waits for the gap's end, and it applies this latest value
@@ -175,6 +167,27 @@ remote.OnServerEvent:Connect(function(player: Player, name: any, value: any)
 			flush(player, s)
 		end
 	end)
+end
+
+remote.OnServerEvent:Connect(function(player: Player, name: any, value: any)
+	local s = states[player]
+	if s == nil or not s.loaded then
+		warnOnce(player, "their settings have not loaded")
+		return
+	end
+	local cleared = SettingsRules.resetOf(rules, name, value)
+	if cleared ~= nil then
+		for _, flag in cleared do
+			submit(player, s, flag, false)
+		end
+		return
+	end
+	local ok, v = SettingsRules.check(rules, name, value)
+	if not ok then
+		warnOnce(player, "not a known setting and value")
+		return
+	end
+	submit(player, s, name, v)
 end)
 
 Players.PlayerAdded:Connect(load)

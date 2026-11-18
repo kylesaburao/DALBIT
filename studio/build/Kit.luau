@@ -11159,6 +11159,19 @@ Kit.Settings = {
 		SeenPrefix = "FlashSeen_", -- a venue's flag: SeenPrefix .. its Kit.ShowVenues id
 		Seen = {}, -- a venue's id -> its flag's name, filled below
 	},
+	-- the eating hints (brief 74 item 14; HintRules, HintClient): each shows once per player ever, saved as its hidden
+	-- flag in this store like FlashNotice's (Client.Flags, only-true); Ids the hints in HintRules' order of
+	-- precedence, SeenPrefix .. id a hint's flag (Seen, filled below), Reset the SettingsChange name that clears them all
+	-- (SHOW HINTS AGAIN). Their words are Kit.Food.Eat.Hints'
+	Hints = {
+		Ids = { "Eat", "Wrap", "Blow" },
+		SeenPrefix = "HintSeen_",
+		Reset = "ResetHints",
+		ResetLabel = "SHOW HINTS AGAIN", -- the settings panel's button that sends Reset (a Footer chip)
+		Seconds = 6, -- a hint stands this long beside its subject, or until the tool goes; it counts as seen once it shows
+		Lift = 1.2, -- studs the label floats above its subject (the tool, else the head)
+		Seen = {}, -- a hint's id -> its flag's name, filled below
+	},
 	Client = {
 		Prefix = "Setting_",       -- a setting's player attribute: Prefix .. its name
 		Remote = "SettingsChange", -- the RemoteEvent under ReplicatedStorage.DalbitPlayer
@@ -11199,8 +11212,16 @@ do
 		notice.Seen[id] = notice.SeenPrefix .. id
 		table.insert(flags, notice.Seen[id])
 	end
+	local hints, hintFlags = S.Hints, {}
+	for _, id in hints.Ids do
+		hints.Seen[id] = hints.SeenPrefix .. id
+		table.insert(flags, hints.Seen[id])
+		table.insert(hintFlags, hints.Seen[id])
+	end
 	table.sort(flags)
 	C.Flags = table.concat(flags, ",")
+	-- a SettingsChange named Reset clears these flags (SettingsRules.resetOf: SHOW HINTS AGAIN)
+	C.Reset, C.ResetFlags = hints.Reset, table.concat(hintFlags, ",")
 	for name, label in S.Labels do
 		C["Label_" .. name] = label
 	end
@@ -11296,7 +11317,15 @@ Kit.Profile = {
 		Celeb = 15,
 		Umbra = 100,
 		Chef = 10,
+		Perfect = 1, -- brief 74: one PERFECT meat piece, on its first bite (a grant id each, up to Perfect.Cap a meal)
+		Wrap = 5, -- brief 74: the first time a player makes each classic wrap (the saved book gates it)
 	},
+	-- PERFECT (brief 74 item 3): the most PERFECT pieces one meal pays; the rule is MealMoon.perfectBite
+	Perfect = { Cap = 10 },
+	-- the table bond (brief 74 items 9 and 10): a polite act adds Polite, a breach takes Breach, and each player's own
+	-- CHECK pays the bond as it stands, clamped to 0..Cap MOON (BondRules.moonFor); the MOON is the bond, so it has no
+	-- Earn row
+	Bond = { Cap = 10, Polite = 1, Breach = 1 },
 	-- MOON a rule takes back (brief 22 item 43): Spill once per meal, never below 0
 	Spend = { Spill = 5 },
 	-- CHEF (brief 22 item 43): at CHECK, MinPieces pieces grilled at least and none burnt, once per meal
@@ -11350,7 +11379,8 @@ Kit.Profile = {
 	-- the counted stats a session adds to; skyGardenNights (server nights with a Sky Garden visit) is CLOUD WATCHER's,
 	-- not shown
 	Counters = { "meals", "perfectPieces", "burntPieces", "toasts", "refills", "traysCarried", "drinksMixed",
-		"guestsSeated", "tracksPlayed", "greatSets", "nightsOut", "skyGardenNights", "perfectDishes" },
+		"guestsSeated", "tracksPlayed", "greatSets", "nightsOut", "skyGardenNights", "perfectDishes",
+		"wrapsFound" },
 	-- the best-ever stats, which a merge keeps the highest of: toastTable, the most at one table in a toast (FULL TABLE)
 	Best = { "toastTable" },
 	-- the shop's emotes (6c, brief 25 item 3; studio/anim/out/Shop, uploaded by the user), played whole-body from the
@@ -11388,9 +11418,9 @@ Kit.Profile = {
 		StatsAttribute = "Stats",
 		StarsAttribute = "Stars",
 		EdgeName = "Moon",           -- the disc's name in Kit.Display.EdgeButtons
-		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events", "Vip" }, -- the panel's tabs in order; EVENTS
-		-- folded in (brief 25 Answers 1). A tab shows only once a module has registered it
-		-- (MoonTabs): GOALS is registered by the goals' own client, VIP by the sky car's (brief 69)
+		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events", "Wraps", "Vip" }, -- the panel's tabs in order;
+		-- EVENTS folded in (brief 25 Answers 1). A tab shows only once a module has registered it (MoonTabs): GOALS is
+		-- registered by the goals' own client, WRAPS by the food client's (brief 74), VIP by the sky car's (brief 69)
 	},
 	-- the server's area test (ProfileAreas: VISIT, UMBRA found, Sky Garden nights): seconds between reads of each
 	-- player's position. A walk through a doorway counts within a second, and one position read per player a second
@@ -11405,7 +11435,7 @@ Kit.Profile = {
 	DebitToast = "-%d MOON %s", -- a rule's debit (SPILL): %d the MOON taken, %s the rule's word
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
 		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL",
-		Pack = "PACK", Unlock = "UNLOCK" }, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
+		Pack = "PACK", Unlock = "UNLOCK", Wrap = "NEW WRAP", Bond = "TABLE BOND" }, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
 	GiftToast = "GIFT FROM %s",
 	RefusedToast = "NOT ENOUGH MOON", -- a purchase or gift the stored balance refused at the save (review F3-03)
 	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
@@ -13916,6 +13946,7 @@ do
 		Stats = "STATS",
 		Goals = "GOALS",
 		Events = "EVENTS",
+		Wraps = "WRAPS", -- the wrap book's tab (brief 74; the food client's WrapsTab)
 		Vip = "VIP", -- the sky car's tab (brief 69)
 	}
 	for _, tab in P.Tabs do
@@ -16289,6 +16320,10 @@ Kit.Food.Tools = table.freeze({
 		Fill = "ToolFill",
 		Empty = "ToolEmpty",
 		MealKey = "ToolMealKey",
+		-- brief 74: the grade of a piece (EatDepthNames.GRADE, BiteRules.grade) and the server time its heat ends
+		-- (Kit.Food.Eat.Hot.Seconds after it left the grill, or the moment it was blown cool)
+		Grade = "ToolGrade",
+		HotUntil = "ToolHotUntil",
 	}),
 	-- string attribute on a gear Tool (glowsticks and the like): gear never counts toward Max and has no bites (answer 16)
 	GearAttribute = "Gear",
@@ -16399,6 +16434,8 @@ Kit.Food.Tools = table.freeze({
 		Equip = Kit.Food.Hand.Gaps.Pick,
 		Grill = Kit.Food.Hand.Gaps.Place,
 		Scrap = Kit.Food.Hand.Gaps.Place,
+		Dip = Kit.Food.Hand.Gaps.Place, -- a dip is a placing onto the dish's well
+		Blow = Kit.Food.Hand.Gaps.Pick, -- a blow is one held press's end
 	}),
 	-- The tools' hotbar (answers 9, 26, 34 to 45, 56 to 58, 90, 92): a row of glass slots at the bottom centre, drawn
 	-- from ReplicatedStorage.DalbitFood.HotbarRules (slots, keys, layout) and HotbarRing (each slot's ring). Sizes are
@@ -16427,6 +16464,330 @@ Kit.Food.Tools = table.freeze({
 		Gamepad = table.freeze({ Prev = "DPadLeft", Next = "DPadRight", Use = "ButtonR2", PutAway = "ButtonB" }),
 	}),
 })
+
+-- Eating with depth (brief 74; docs/detail-notes/74/eating-depth-design.md). Runtime only: no Build or context constructor
+-- reads these. Hot and the PERFECT word (BiteRules, ToolReact, EatMoments), the wrap book (WrapRules, FoodWraps), the
+-- table bond (BondRules, FoodBond), the meal summary (MealSummaryRules, FoodSummary), the hints (HintRules) and fullness
+-- (MealMoon.fullness, FullLook). The clips named in React are uploaded later (ids 0 until then: a missing one is
+-- skipped with one warning); the sounds are stand-ins from Kit.Food.Sounds until library picks land.
+do
+	local E, FS = Kit.Food.Eat, Kit.Food.Sounds
+	-- HOT (items 1 and 4): a taken piece is hot for Seconds after it leaves the grill (a faint steam shows it); a press
+	-- held HoldSeconds with a hot piece out blows on it (a shorter press is a bite). No penalty either way.
+	-- Steam is the faint look of a hot piece (SteamFx): Rate particles a second, each living LifeMin to LifeMax seconds,
+	-- rising Rise studs/s and widening SizeFrom to SizeTo studs while fading from TransparencyFrom to TransparencyTo,
+	-- spread Spread degrees, starting Lift studs over the piece, in Colour
+	E.Hot = {
+		Seconds = 5,
+		HoldSeconds = 0.6,
+		Steam = {
+			Rate = 6,
+			LifeMin = 0.9,
+			LifeMax = 1.5,
+			Rise = 1.4,
+			SizeFrom = 0.3,
+			SizeTo = 0.9,
+			TransparencyFrom = 0.7,
+			TransparencyTo = 1,
+			Spread = 20,
+			Lift = 0.25,
+			Colour = Kit.Display.Led,
+		},
+	}
+	-- the PERFECT word (item 2) over the eater, seen on every client within Distance studs of it for Seconds; Volume the
+	-- share of the pick's own volume its sound plays at. Its billboard stands Lift studs over the eater's head, Width by
+	-- Height px (Kit.Display.Unit steps), and fades in and out over Fade seconds of the Seconds it shows
+	E.Word = {
+		Seconds = 1.5,
+		Distance = 40,
+		Text = "PERFECT",
+		Volume = 0.5,
+		Lift = 2.5,
+		Width = 24 * Kit.Display.Unit,
+		Height = 6 * Kit.Display.Unit,
+		Fade = 0.2,
+	}
+	-- reactions (item 4; ToolReact): ByKind the reaction a Hand.ITEM kind gives; Order the grades that override it, the
+	-- first that applies winning (Burnt, then Hot, then Perfect: a perfect piece eaten hot still shows the word); Clips
+	-- each reaction's Kit.Npc.Anim key and its LEFT-HANDED one (the same key where the clip is not an arm's); Sounds
+	-- each reaction's Kit.Sound.Assets key (the eater's own client plays it, others hear it through BiteMoment)
+	E.React = {
+		ByKind = {
+			Wrap = "Crunch",
+			Leaf = "Crunch",
+			Morsel = "Crunch",
+			Spoonful = "Slurp",
+			Piece = "Chew",
+			Side = "Chew",
+			Glass = "Sip",
+			Cup = "Sip",
+		},
+		Order = { "Grimace", "Huff", "Nod" },
+		Clips = {
+			Crunch = { Key = "CrispBite", Left = "CrispBite" },
+			Chew = { Key = "ChewNod", Left = "ChewNod" },
+			Slurp = { Key = "SpoonSlurp", Left = "SpoonSlurp" },
+			Sip = { Key = "SipExhale", Left = "SipExhale" },
+			Huff = { Key = "QuickFan", Left = "QuickFanL" },
+			Grimace = { Key = "WinceShake", Left = "WinceShake" },
+			Nod = { Key = "FirstBiteNod", Left = "FirstBiteNod" }, -- an existing clip
+			Blow = { Key = "BlowCool", Left = "BlowCoolL" },
+			Sigh = { Key = "SlowSigh", Left = "SlowSigh" },
+			Pat = { Key = "SlowPat", Left = "SlowPatL" },
+			PourAssist = { Key = "PourAssist", Left = "PourAssistL" },
+			Aside = { Key = "TurnAsideSip", Left = "TurnAsideSip" },
+			NpcTilt = { Key = "SkepticTilt", Left = "SkepticTilt" },
+			NpcLaugh = { Key = "Laugh", Left = "Laugh" }, -- an existing clip
+		},
+		Sounds = {
+			Crunch = FS.Wrap,
+			Chew = FS.Bite,
+			Sip = FS.Sip,
+			Slurp = FS.Sip,
+			Huff = FS.Chaser,
+			Blow = FS.Chaser,
+			Grimace = FS.Chaser,
+			Nod = FS.Toast,
+			NewWrap = FS.GlassDown,
+		},
+	}
+	-- fullness (item 15; MealMoon.fullness, FullLook): a meal past Bites bites now and then plays a sigh or a pat while
+	-- seated or idle, GapMin to GapMax seconds apart, its chance fading to 0 over FadeSeconds. Look only: nothing is
+	-- ever limited
+	E.Full = { Bites = 20, FadeSeconds = 300, GapMin = 40, GapMax = 90 }
+	-- the hotbar ring's moment on a bite (HotbarMoment): a PERFECT bite or a NEW WRAP flashes for Flash.Seconds, any other
+	-- bite pulses softly for Pulse.Seconds, dipping a remaining segment Pulse.Depth of the way to the resting strength
+	E.Flash = { Seconds = 0.6 }
+	E.Pulse = { Seconds = 0.3, Depth = 0.5 }
+	-- drinking etiquette (item 9; BondRules): a refill within RefillSeconds of a glass emptying is polite, later is a breach;
+	-- ReactAnim names the Kit.Npc.Anim clip an NPC diner plays for each EatDepthNames.NPC_REACT (a clip not in Kit.Npc.Anim
+	-- yet plays nothing)
+	E.Etiquette = { RefillSeconds = 10, ReactAnim = { Laugh = "Laugh", Tilt = "SkepticTilt" } }
+	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card floats CardLift studs over the grill
+	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range) as a CardWidth px card; the tablet pages its rows every
+	-- PageSeconds, PageRows rows to a page (no taller than THANK YOU's figure row, so a tablet's text size does not change:
+	-- asserted with Kit.Food.Tablet). The card shows the table's totals; a player's own MOON shows on their tablet only
+	-- (decision 23)
+	E.Summary = {
+		CardSeconds = 20,
+		CardLift = 3,
+		CardDistance = E.Word.Distance,
+		CardWidth = 60 * Kit.Display.Unit, -- the card's design px across (its rows are as tall as Kit.Display's rows)
+		PageSeconds = 4,
+		PageRows = 2,
+		Words = {
+			Dishes = "DISHES",
+			Perfect = "PERFECT",
+			Wraps = "WRAPS",
+			NewMark = "NEW",
+			Toasts = "TOASTS",
+			Bond = "TABLE BOND",
+			Spills = "SPILLS",
+			Moon = "MOON EARNED",
+			Title = "MEAL SUMMARY",
+		},
+	}
+	-- how long after a CHECK a grant of that meal still counts toward the player's own MOON on their tablet (FoodSummary): the
+	-- meal's MEAL and CHEF grants land when it ends, within the place's Hold of the player leaving the table (a meal kept
+	-- for a carried tool ends later, and its grants are then not shown)
+	E.Summary.LateSeconds = Kit.Food.Place.Hold + E.Summary.CardSeconds
+	-- the hints (item 14; HintRules, HintClient), by Kit.Settings.Hints.Ids: Eat by input device (the gamepad's names
+	-- Kit.Food.Tools.Hotbar.Gamepad.Use, R2), the others one text
+	E.Hints = {
+		Eat = { Keyboard = "CLICK TO EAT", Touch = "TAP TO EAT", Gamepad = "PRESS R2 TO EAT" },
+		Wrap = "BUILD A WRAP",
+		Blow = "BLOW TO COOL",
+	}
+end
+
+-- The wrap book (brief 74 items 5 to 8, 18; WrapRules, FoodWraps, WrapsTab). Runtime only.
+-- Ingredients: the token (EatDepthNames.INGREDIENT) a wrapped item gives, by MenuData key for a grilled meat, by grill
+-- side class (Kit.Food.Grill.Classes) for a grilled side, by Kit.Finish.Banchan index for a banchan morsel (1 kimchi, 2
+-- spinach, 3 bean sprouts, 4 braised potato; Kit.Food.Hand.KimchiBanchan is the kimchi). Classics: the user's 20 wraps,
+-- { id, name, meats, sauce (a sauce token or "None"), extras }; a wrap matches when its set of ingredient tokens
+-- equals meats and extras together and its sauce is the row's (Kimchi in extras takes either kimchi token,
+-- GrilledKimchi only the grilled one). Words: the free wrap's name (the meats' menu lines joined by And, else the first
+-- extra's Titles entry before Suffix) and its line (Separator between the contents and the sauce's name)
+Kit.Food.Wraps = {
+	BadgeId = 0, -- the Roblox badge SSAM MASTER, awarded with the 20th classic; 0 until the user creates it
+	BadgeTries = 3, -- the award is tried this many times, BadgeGap seconds apart, before it is warned of (EatMomentsWorld)
+	BadgeGap = 2,
+	Ingredients = {
+		Items = {
+			Samgyeopsal = "PorkBelly",
+			Moksal = "PorkNeck",
+			Hangjeongsal = "PorkJowl",
+			Chadolbaegi = "Brisket",
+			HanwooRibeye = "HanwooRibeye",
+			HanwooGalbi = "HanwooGalbi",
+			YangnyeomGalbi = "YangnyeomGalbi",
+			Bulgogi = "Bulgogi",
+			MoonriseCut = "MoonriseCut",
+		},
+		Sides = { Garlic = "Garlic", Mushroom = "Mushroom", Kimchi = "GrilledKimchi" },
+		Banchan = { "Kimchi", "Spinach", "BeanSprouts", "BraisedPotato" },
+	},
+	Classics = {
+		{
+			id = "SamgyeopsalSsam",
+			name = "SAMGYEOPSAL SSAM",
+			meats = { "PorkBelly" },
+			sauce = "Ssamjang",
+			extras = { "Garlic" },
+		},
+		{
+			id = "KimchiSamgyeopsal",
+			name = "KIMCHI SAMGYEOPSAL",
+			meats = { "PorkBelly" },
+			sauce = "Ssamjang",
+			extras = { "GrilledKimchi" },
+		},
+		{
+			id = "SamgyeopsalGireumjang",
+			name = "SAMGYEOPSAL GIREUMJANG",
+			meats = { "PorkBelly" },
+			sauce = "Gireum",
+			extras = { "BeanSprouts" },
+		},
+		{
+			id = "ClassicTrio",
+			name = "THE CLASSIC TRIO",
+			meats = { "PorkBelly" },
+			sauce = "Ssamjang",
+			extras = { "Garlic", "Kimchi" },
+		},
+		{
+			id = "MoksalSsam",
+			name = "MOKSAL SSAM",
+			meats = { "PorkNeck" },
+			sauce = "Ssamjang",
+			extras = { "Garlic", "Kimchi" },
+		},
+		{
+			id = "MoksalGireumjang",
+			name = "MOKSAL GIREUMJANG",
+			meats = { "PorkNeck" },
+			sauce = "Gireum",
+			extras = { "Mushroom" },
+		},
+		{
+			id = "HangjeongsalSsam",
+			name = "HANGJEONGSAL SSAM",
+			meats = { "PorkJowl" },
+			sauce = "Gireum",
+			extras = { "Mushroom" },
+		},
+		{
+			id = "ChadolSsam",
+			name = "CHADOL SSAM",
+			meats = { "Brisket" },
+			sauce = "Gireum",
+			extras = { "BeanSprouts" },
+		},
+		{
+			id = "ChadolKimchi",
+			name = "CHADOL KIMCHI",
+			meats = { "Brisket" },
+			sauce = "Ssamjang",
+			extras = { "Kimchi" },
+		},
+		{
+			id = "HanwooRibeyeSsam",
+			name = "HANWOO RIBEYE SSAM",
+			meats = { "HanwooRibeye" },
+			sauce = "Gireum",
+			extras = { "Garlic" },
+		},
+		{
+			id = "RibeyeAndMushroom",
+			name = "RIBEYE AND MUSHROOM",
+			meats = { "HanwooRibeye" },
+			sauce = "Gireum",
+			extras = { "Mushroom" },
+		},
+		{
+			id = "SaengGalbiSsam",
+			name = "SAENG GALBI SSAM",
+			meats = { "HanwooGalbi" },
+			sauce = "Ssamjang",
+			extras = { "Garlic" },
+		},
+		{
+			id = "YangnyeomGalbiSsam",
+			name = "YANGNYEOM GALBI SSAM",
+			meats = { "YangnyeomGalbi" },
+			sauce = "None",
+			extras = { "Kimchi" },
+		},
+		{ id = "BulgogiSsam", name = "BULGOGI SSAM", meats = { "Bulgogi" }, sauce = "None", extras = { "Spinach" } },
+		{
+			id = "BulgogiAndSprouts",
+			name = "BULGOGI AND SPROUTS",
+			meats = { "Bulgogi" },
+			sauce = "None",
+			extras = { "BeanSprouts" },
+		},
+		{
+			id = "HangjeongsalManeul",
+			name = "HANGJEONGSAL MANEUL",
+			meats = { "PorkJowl" },
+			sauce = "Ssamjang",
+			extras = { "Garlic" },
+		},
+		{
+			id = "MoonriseSsam",
+			name = "MOONRISE SSAM",
+			meats = { "MoonriseCut" },
+			sauce = "None",
+			extras = { "Garlic", "Mushroom" },
+		},
+		{
+			id = "MoonlightSsam",
+			name = "MOONLIGHT SSAM",
+			meats = { "PorkBelly", "Brisket" },
+			sauce = "Ssamjang",
+			extras = {},
+		},
+		{
+			id = "NamulSsam",
+			name = "NAMUL SSAM",
+			meats = {},
+			sauce = "Ssamjang",
+			extras = { "Spinach", "BeanSprouts", "BraisedPotato" },
+		},
+		{
+			id = "MushroomSsam",
+			name = "MUSHROOM SSAM",
+			meats = {},
+			sauce = "Ssamjang",
+			extras = { "Mushroom", "Garlic" },
+		},
+	},
+	-- the MOON panel's WRAPS tab (WrapsTab): its cards across on a wide and a compact panel and a wide card's height
+	-- (four rows of the 20 fit the wide panel's body; a compact card is Kit.MoonPanel's CompactCardHeight), its words
+	-- (Count is string.format's with the found and all; a locked card shows Locked in place of its name)
+	Tab = {
+		ColumnsWide = 5,
+		ColumnsCompact = 3,
+		CardHeight = 26 * Kit.Display.Unit,
+		Words = { Title = "WRAP BOOK", Count = "%d OF %d", Locked = "LOCKED" },
+	},
+	Words = {
+		And = " AND ",
+		Suffix = " WRAP",
+		Separator = ", ",
+		Titles = {
+			Garlic = "GRILLED GARLIC",
+			Mushroom = "GRILLED MUSHROOM",
+			GrilledKimchi = "GRILLED KIMCHI",
+			Kimchi = "KIMCHI",
+			BeanSprouts = "BEAN SPROUTS",
+			Spinach = "SPINACH",
+			BraisedPotato = "BRAISED POTATO",
+		},
+		Sauces = { Gireum = "SESAME OIL AND SALT", Ssamjang = "SSAMJANG" },
+	},
+}
 
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
 -- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks and a
@@ -16702,6 +17063,11 @@ do
 		MessageHeight = 6 * Dp.Unit, -- a MessageTextSize row: ORDER ON ITS WAY, THANK YOU
 	}
 	assert(Mo.TabletNote.Lines >= 2, "Kit.Food.Tablet: TABLE n over MENU needs two of the note's lines")
+	local pageRows = Kit.Food.Eat.Summary.PageRows
+	assert(
+		pageRows * Dp.LabelHeight + (pageRows - 1) * Dp.RowGap <= Kit.Food.Tablet.FigureHeight,
+		"Kit.Food.Eat.Summary: a summary page is taller than the figure's row on the tablet"
+	)
 end
 -- 6b3-F's brown bottle and spill (brief 22 item 43; FoodDrinks.brownBottle and FoodSides.spill, FoodRecipes' BrownBottle
 -- and Spill), and what a drink order lays by its menu item. Additive: new keys in Kit.Food.Models, Kit.Food.Detail.Simple
@@ -16772,7 +17138,172 @@ do
 	Kit.Food.Table.DrinkLay = {
 		Default = { Bottle = "SojuBottle", Glass = "SojuGlass" },
 		Beer = { Bottle = "BrownBottle", Glass = "BeerGlass" },
+		-- Bottles lays several bottles (each by GlassesPerBottle, as Bottle): somaek is a beer and a soju bottle with beer glasses.
+		-- BottleItems names the menu item a bottle of that recipe pours where it is not the ordered item (MenuData's ids): the
+		-- brown bottle pours beer and the soju bottle soju, and the glasses are served as the order (somaek); PourRules.mix
+		-- makes somaek of the two in a beer glass
+		Somaek = {
+			Bottles = { "BrownBottle", "SojuBottle" },
+			BottleItems = { BrownBottle = "Beer", SojuBottle = "Soju" },
+			Glass = "BeerGlass",
+		},
 	}
+end
+-- brief 72 item 18, a vessel per drink (FoodDrinks' constructors, FoodRecipes' recipes, FoodRules.layPieces by DrinkLay).
+-- Additive: new keys in Kit.Food.Models, Kit.Food.Detail.Simple, Kit.Food.Table, Kit.Food.Eat.Sips and Kit.Food.Pour, none
+-- read by a Build constructor. Every colour is a composition of existing Palette swatches (no new swatch). Sizes are in
+-- the soju bottle's and beer glass's scale; no vessel is taller than the brown bottle (the tray's clearance).
+do
+	local Mo, P, Det, T = Kit.Food.Models, Kit.Palette, Kit.Food.Detail, Kit.Food.Table
+	-- the recipe (and model) names of the new vessels, the one definition
+	local Vessel = {
+		BrassKettle = "BrassKettle",
+		BrassBowl = "BrassBowl",
+		Teapot = "Teapot",
+		TeaCup = "TeaCup",
+		HighballGlass = "HighballGlass",
+		Coupe = "Coupe",
+		StemGlass = "StemGlass",
+		TallGlass = "TallGlass",
+		RocksGlass = "RocksGlass",
+	}
+	T.Vessel = table.freeze(Vessel)
+	local plain = P.Ceramic[1] -- the liquids and the opaque ware are smooth, as Beer and SojuLiquid are
+	-- a liquid's finish by the menu item it holds (MenuData's item ids); a vessel's own Liquid.Finish names the one it holds
+	-- when no item is given. Opaque: a transparent part vanishes behind Glass
+	Mo.Finish.Makgeolli = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.2, Material = plain } -- milky rice wine
+	Mo.Finish.BarleyTea = { Base = P.BrownGlass, Toward = P.Bark, Mix = 0.45, Material = plain, Transparency = 0 }
+	Mo.Finish.FullMoon = { Base = P.Brass, Toward = P.Ceramic, Mix = 0.4, Material = plain } -- yuja and honey: pale gold
+	Mo.Finish.Eclipse = { Base = P.UvViolet, Toward = P.Hood, Mix = 0.7, Material = plain } -- black soju, violet citrus
+	Mo.Finish.Halo = { Base = P.Pork, Toward = P.Ceramic, Mix = 0.35, Material = plain } -- omija and pear: pale rose
+	Mo.Finish.Moonwater = { Base = P.BlueLed, Toward = P.UvViolet, Mix = 0.6, Material = plain } -- blue to violet
+	Mo.Finish.UmbraOldFashioned = { Base = P.Brass, Toward = P.Walnut, Mix = 0.55, Material = plain } -- bourbon
+	Mo.Finish.OxbloodNegroni = { Base = P.Oxblood, Toward = P.Kimchi, Mix = 0.3, Material = plain }
+	Mo.Finish.WalnutSmoke = { Base = P.Walnut, Toward = P.Brass, Mix = 0.25, Material = plain }
+	Mo.Finish.Gramophone = { Base = P.Oak, Toward = P.Walnut, Mix = 0.45, Material = plain } -- rum, sesame, cream
+	Mo.Finish.BlueHour = { Base = P.BlueLed, Toward = P.Ceramic, Mix = 0.45, Material = plain } -- butterfly pea
+	Mo.Finish.LightstickSoda = { Base = P.Beef, Toward = P.Pork, Mix = 0.55, Material = plain } -- grapefruit
+	Mo.Finish.Ice = { Base = P.Glass, Toward = P.Ceramic, Mix = 0.6, Transparency = 0.35 } -- cloudy ice, see-through
+	Mo.Finish.TeaCeramic = P.Celadon -- the teapot and its cups (small ceramics)
+	Mo.Finish.GlowStick = P.LaserRed -- the LIGHTSTICK SODA's stirrer (the Palette's one exception outside ECLIPSE)
+
+	-- ---- the straight glasses (a thick base, a hollow wall in tiers, the drink and its ice standing in it): the rim ring
+	-- as the beer glass's. Fill is the drink's height over the room above the base; Gap keeps the drink off the wall.
+	-- Ice cubes { x, y, z over the base, edge, yaw }: the top one stands out of the drink; Crescent is one standing arc of
+	-- ice (R its radius, Half its half angle in degrees, Steps, T radial thickness, W width across, Z its lowest point over
+	-- the base); Stick is the glow stick standing in the glass of the item Item (R its radius, Lean its x offset at the
+	-- rim, Z its foot over the base, Over how far it stands above the rim)
+	Mo.Highball = {
+		R = 0.125, H = 0.5, BaseT = 0.05, BaseTransparency = 0.45, Wall = 0.014, Gap = 0.004,
+		Taper = { 0.93, 1 }, LipN = 12, LipR = 0.006, LipT = 0.014, LipH = 0.014, Fill = 0.72,
+		Liquid = { Finish = "FullMoon" },
+		Ice = { { 0.02, 0.01, 0.02, 0.1, 15 }, { -0.03, -0.01, 0.13, 0.1, 40 }, { 0.0, 0.03, 0.26, 0.1, 5 } },
+	}
+	Mo.Tall = {
+		R = 0.105, H = 0.62, BaseT = 0.05, BaseTransparency = 0.45, Wall = 0.012, Gap = 0.004,
+		Taper = { 0.94, 1 }, LipN = 12, LipR = 0.005, LipT = 0.012, LipH = 0.014, Fill = 0.8,
+		Liquid = { Finish = "Moonwater" },
+		Crescent = { R = 0.078, Half = 100, Steps = 7, T = 0.03, W = 0.035, Z = 0.4 },
+		Stick = { Item = "LightstickSoda", R = 0.009, Lean = 0.05, Z = 0.02, Over = 0.1 },
+	}
+	Mo.Rocks = {
+		R = 0.17, H = 0.27, BaseT = 0.08, BaseTransparency = 0.45, Wall = 0.02, Gap = 0.004,
+		Taper = { 0.92, 1 }, LipN = 14, LipR = 0.008, LipT = 0.02, LipH = 0.016, Fill = 0.7,
+		Liquid = { Finish = "UmbraOldFashioned" },
+		Ice = { { 0.0, 0.0, 0.03, 0.15, 20 } },
+	}
+	-- ---- the stemmed glasses: a foot, a stem and a bowl of Steps stacked slices following a curve (radius share
+	-- Base + (1 - Base) * (1 - (1 - t) ^ Curve) ^ (1 / Curve) of R, t the slice's height share), the top Open slices a hollow
+	-- wall and the lower ones solid glass. The drink is one cylinder of Liquid.R (of R), standing on the first slice wide
+	-- enough to hold it (the lens of glass under it is solid), up to Liquid.Top (of the bowl's height). Floor is a solid
+	-- disc under an opaque bowl
+	Mo.Coupe = {
+		R = 0.19, Foot = { R = 0.11, T = 0.02 }, Stem = { R = 0.018, H = 0.2 }, Wall = 0.012, Gap = 0.004,
+		Bowl = { H = 0.19, Steps = 8, Open = 2, Curve = 2, Base = 0, Floor = 0 },
+		LipN = 14, LipR = 0.006, LipT = 0.012, LipH = 0.012, FootTransparency = 0.45,
+		Liquid = { Finish = "Eclipse", R = 0.78, Top = 0.86 },
+	}
+	Mo.Stem = {
+		R = 0.13, Foot = { R = 0.1, T = 0.02 }, Stem = { R = 0.015, H = 0.22 }, Wall = 0.012, Gap = 0.004,
+		Bowl = { H = 0.26, Steps = 8, Open = 2, Curve = 2.6, Base = 0, Floor = 0 },
+		LipN = 12, LipR = 0.005, LipT = 0.01, LipH = 0.012, FootTransparency = 0.45,
+		Liquid = { Finish = "Halo", R = 0.75, Top = 0.82 },
+	}
+	-- ---- the makgeolli bowl and the tea cup: opaque, a foot, a solid floor and a hollow wall flaring from Base of R
+	Mo.Bowl = {
+		R = 0.22, Foot = { R = 0.1, T = 0.02 }, Stem = { R = 0, H = 0 }, Wall = 0.016, Gap = 0.004,
+		Bowl = { H = 0.12, Steps = 4, Open = 4, Curve = 2, Base = 0.55, Floor = 0.025 },
+		LipN = 14, LipR = 0.008, LipT = 0.016, LipH = 0.014, FootTransparency = 0,
+		Liquid = { Finish = "Makgeolli", R = 0.62, Top = 0.85 },
+	}
+	Mo.Cup = {
+		R = 0.13, Foot = { R = 0.075, T = 0.015 }, Stem = { R = 0, H = 0 }, Wall = 0.014, Gap = 0.004,
+		Bowl = { H = 0.2, Steps = 4, Open = 4, Curve = 1.5, Base = 0.7, Floor = 0.02 },
+		LipN = 12, LipR = 0.005, LipT = 0.014, LipH = 0.012, FootTransparency = 0,
+		Liquid = { Finish = "BarleyTea", R = 0.66, Top = 0.85 },
+	}
+	-- ---- the pourers (a solid body of stacked slices, so the drink inside is unseen): Profile the slices' radius shares of
+	-- R from the foot up over BodyH; the lid, its knob, the spout (a strut from inside the belly to its tip: x out, z up),
+	-- and the handle: the kettle's a bail arc over the top (Rise how far above its lugs, which stand Lug proud of the belly
+	-- at height Z), the teapot's a loop
+	-- on the far side (Out its reach, Z0 and Z1 where it joins the belly). Fill is the drink's height over BodyH
+	Mo.Kettle = {
+		R = 0.28, BodyH = 0.4, Wall = 0.02, Fill = 0.8, FootT = 0.02, FootR = 0.6,
+		Profile = { 0.62, 0.84, 0.96, 1, 0.97, 0.88, 0.74, 0.6, 0.5, 0.46 },
+		Lid = { R = 0.15, T = 0.025, Dome = { R = 0.09, T = 0.03 }, Knob = 0.028 },
+		Spout = { In = 0.2, Z0 = 0.1, Out = 0.46, Z1 = 0.34, R = 0.03 },
+		Handle = { Rise = 0.22, Z = 0.3, Steps = 8, Rod = 0.013, Lug = 0.02 },
+		Liquid = { Finish = "Makgeolli" },
+	}
+	Mo.Teapot = {
+		R = 0.24, BodyH = 0.3, Wall = 0.018, Fill = 0.8, FootT = 0.02, FootR = 0.55,
+		Profile = { 0.58, 0.8, 0.94, 1, 0.97, 0.88, 0.74, 0.6 },
+		Lid = { R = 0.13, T = 0.02, Dome = { R = 0.08, T = 0.025 }, Knob = 0.025 },
+		Spout = { In = 0.17, Z0 = 0.07, Out = 0.4, Z1 = 0.25, R = 0.026 },
+		Handle = { In = 0.19, Out = 0.36, Z0 = 0.09, Z1 = 0.27, Steps = 7, Rod = 0.016 },
+		Liquid = { Finish = "BarleyTea" },
+	}
+
+	-- the far looks
+	Det.Simple[Vessel.HighballGlass] = { R = Mo.Highball.R, H = Mo.Highball.H, Finish = Mo.Finish.Glass }
+	Det.Simple[Vessel.TallGlass] = { R = Mo.Tall.R, H = Mo.Tall.H, Finish = Mo.Finish.Glass }
+	Det.Simple[Vessel.RocksGlass] = { R = Mo.Rocks.R, H = Mo.Rocks.H, Finish = Mo.Finish.Glass }
+	-- a stemmed vessel's whole height: foot, stem, floor and bowl
+	local coupeH = Mo.Coupe.Foot.T + Mo.Coupe.Stem.H + Mo.Coupe.Bowl.Floor + Mo.Coupe.Bowl.H
+	local stemH = Mo.Stem.Foot.T + Mo.Stem.Stem.H + Mo.Stem.Bowl.Floor + Mo.Stem.Bowl.H
+	local bowlH = Mo.Bowl.Foot.T + Mo.Bowl.Stem.H + Mo.Bowl.Bowl.Floor + Mo.Bowl.Bowl.H
+	local cupH = Mo.Cup.Foot.T + Mo.Cup.Stem.H + Mo.Cup.Bowl.Floor + Mo.Cup.Bowl.H
+	Det.Simple[Vessel.Coupe] = { R = Mo.Coupe.R, H = coupeH, Finish = Mo.Finish.Glass }
+	Det.Simple[Vessel.StemGlass] = { R = Mo.Stem.R, H = stemH, Finish = Mo.Finish.Glass }
+	Det.Simple[Vessel.BrassBowl] = { R = Mo.Bowl.R, H = bowlH, Finish = Mo.Finish.Brass }
+	Det.Simple[Vessel.TeaCup] = { R = Mo.Cup.R, H = cupH, Finish = Mo.Finish.TeaCeramic }
+	Det.Simple[Vessel.BrassKettle] =
+		{ R = Mo.Kettle.R, H = Mo.Kettle.FootT + Mo.Kettle.BodyH + Mo.Kettle.Lid.T, Finish = Mo.Finish.Brass }
+	Det.Simple[Vessel.Teapot] = { R = Mo.Teapot.R, H = Mo.Teapot.FootT + Mo.Teapot.BodyH, Finish = Mo.Finish.TeaCeramic }
+
+	-- what each of these drinks lays: the kettle and the teapot pour into bowls and cups (a bottle for every
+	-- GlassesPerBottle, as the soju bottle); the rest come poured, one glass each, with no bottle
+	local lay = T.DrinkLay
+	lay.Makgeolli = { Bottle = Vessel.BrassKettle, Glass = Vessel.BrassBowl }
+	lay.BarleyTea = { Bottle = Vessel.Teapot, Glass = Vessel.TeaCup }
+	lay.FullMoon = { Glass = Vessel.HighballGlass }
+	lay.BlueHour = { Glass = Vessel.HighballGlass }
+	lay.Eclipse = { Glass = Vessel.Coupe }
+	lay.Gramophone = { Glass = Vessel.Coupe }
+	lay.Halo = { Glass = Vessel.StemGlass }
+	lay.Moonwater = { Glass = Vessel.TallGlass }
+	lay.LightstickSoda = { Glass = Vessel.TallGlass }
+	lay.UmbraOldFashioned = { Glass = Vessel.RocksGlass }
+	lay.OxbloodNegroni = { Glass = Vessel.RocksGlass }
+	lay.WalnutSmoke = { Glass = Vessel.RocksGlass }
+
+	-- sips a full glass gives, and the pour: a bowl draws two shots from a kettle of eight, a cup one from a pot of six
+	local sips, pour = Kit.Food.Eat.Sips, Kit.Food.Pour
+	sips[Vessel.BrassBowl], sips[Vessel.TeaCup] = 2, 2
+	sips[Vessel.HighballGlass], sips[Vessel.TallGlass] = 4, 4
+	sips[Vessel.Coupe], sips[Vessel.StemGlass], sips[Vessel.RocksGlass] = 3, 3, 3
+	pour.GlassShots[Vessel.BrassBowl] = 2
+	pour.BottleShots[Vessel.BrassKettle], pour.BottleShots[Vessel.Teapot] = 8, 6
 end
 -- The ordering cards (brief 31 6b3-F "ordering cards"; ReplicatedStorage.DalbitFood.MenuCard, MenuCardLayout and
 -- MenuCardModel): every ordering screen (the MENU panel) and the MOON panel's SHOP show each item as a card, its real
