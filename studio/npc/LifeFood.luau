@@ -9,6 +9,8 @@
 --   Food.FOOD                     -- Kit.Food.Kitchen
 --   Food.served                   -- the service areas some server covers (HouseRules.covered): a player's visit, a
 --                                 -- ticket or a bill is posted only there
+--   Food.postEmpty(entry)         -- a roster entry's post has no body (staffMain's, after BuildRetry gave up): the areas
+--                                 -- only it covered leave Food.served, warned, so no order is taken that no body works
 --   Food.foodSpec(p), Food.orderFood(p, now) -- a seated party's order (keyed by its grill, its tablet's place or its
 --                                 -- table; no raw meat without a grill; its drinks the bar's at a bar place), sent
 --   Food.barPlace(place)          -- a place whose bar lane a bartender covers (Kitchen.lane), else nil
@@ -68,6 +70,19 @@ local MODULE = "LifeFood: "
 -- the service areas some server covers: a player's visit is posted only there
 local served = HouseRules.covered(C.Staff)
 Food.served = served
+-- the roster entries whose post has no body, as postEmpty's
+local emptyPosts: { [any]: boolean } = {}
+
+function Food.postEmpty(entry: { name: string })
+	emptyPosts[entry] = true
+	local covered = HouseRules.covered(C.Staff, emptyPosts)
+	for area in served do
+		if not covered[area] then
+			served[area] = nil
+			warn(MODULE .. tostring(area) .. " is served by no body: " .. entry.name .. " has none")
+		end
+	end
+end
 
 -- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf), its tablet's place
 -- (FoodBus.placeOf) or its table; no raw meat where there is no grill (decision 30), a drink each instead when that

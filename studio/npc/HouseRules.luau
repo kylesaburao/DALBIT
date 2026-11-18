@@ -66,7 +66,8 @@
 --       club's flush door (CLUB_DOOR, in the bar-lounge wall at INT_X), gap into the vestibule, rows stepping on east
 --   HouseRules.area(zone, y, cfg)      -- the service area of a table in zone whose centre is at plan y: cfg.Areas splits
 --       a zone at a plan y into a south and a north area; any other zone is its own area
---   HouseRules.covered(roster)         -- the set of service areas some server covers (a roster entry's zones)
+--   HouseRules.covered(roster, empty)  -- the set of service areas some server covers (a roster entry's zones); the
+--       entries in empty (a set keyed by entry: a post whose body could not be built) cover none
 --   HouseRules.interleave(a, b)        -- a's and b's items taken by turns (a first), the longer list's rest after
 --   HouseRules.walla(seated, seats, cfg) -- { [walla zone] = level 0..1 }: cfg.Walla lists each walla zone's seat zones;
 --       the level is the zone's seated count over cfg.WallaFull of its seats, at most 1 (0 with no seats)
@@ -516,9 +517,12 @@ function HouseRules.area(zone: string, y: number, cfg): string
 	return if y >= split.y then split.north else split.south
 end
 
-function HouseRules.covered(roster: { any }): { [string]: boolean }
+function HouseRules.covered(roster: { any }, empty: { [any]: boolean }?): { [string]: boolean }
 	local out = {}
 	for _, entry in roster do
+		if empty ~= nil and empty[entry] then
+			continue
+		end
 		for _, area in entry.zones or {} do
 			out[area] = true
 		end
