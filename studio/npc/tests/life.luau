@@ -1132,6 +1132,22 @@ test("lobbyPlaces: each fan at its lobby spot's point (not the { at, face } reco
 	eq(short[3], nil, "a fan past the last spot has no place: it stands")
 end)
 
+test("lentToReclaim: only bodies lent past the limit at the injected clock are returned", function()
+	local limit = 100 -- the test's own limit: the decision takes it as an argument
+	local lentAt = 5000
+	local over = { star = "over", lent = { at = lentAt } }
+	local fresh = { star = "fresh", lent = { at = lentAt + 10 } }
+	local home = { star = "home" }
+	local members = { over, fresh, home }
+	local justOver = lentAt + limit + 1
+	local due = HouseRules.lentToReclaim(members, justOver, limit)
+	eq(#due, 1, "only the body lent past the limit")
+	eq(due[1], over, "the long-lent star")
+	eq(#HouseRules.lentToReclaim(members, lentAt + limit, limit), 0, "none at the limit: not returned early")
+	eq(#HouseRules.lentToReclaim(members, lentAt + limit - 1, limit), 0, "none under the limit")
+	eq(#HouseRules.lentToReclaim({ home }, justOver + 9999, limit), 0, "a body not lent is never returned")
+end)
+
 -- ---------------------------------------------------------------- totals
 test("roomAt: the private room whose rect holds the point, edges included; nil outside every room", function()
 	local rooms = { { key = "N4", rect = { 94, 204, 144, 240 } }, { key = "W3", rect = { 0, 136, 36, 166 } } }
@@ -1139,6 +1155,14 @@ test("roomAt: the private room whose rect holds the point, edges included; nil o
 	eq(HouseRules.roomAt({ 138, 220 }, rooms), "N4", "its second table")
 	eq(HouseRules.roomAt({ 20, 166 }, rooms), "W3", "on the edge")
 	eq(HouseRules.roomAt({ 60, 150 }, rooms), nil, "the hall")
+end)
+
+test("lentOver: a body lent to the club is taken back only once lent longer than the limit; not lent: never", function()
+	local limit = 100 -- the test's own limit: the decision takes it as an argument
+	eq(HouseRules.lentOver(1000, 1000 + limit - 1, limit), false, "lent for less than the limit stays held")
+	eq(HouseRules.lentOver(1000, 1000 + limit, limit), false, "at the limit exactly")
+	eq(HouseRules.lentOver(1000, 1000 + limit + 1, limit), true, "past the limit it returns")
+	eq(HouseRules.lentOver(nil, 5000, limit), false, "a body already back (no lend time) has no timer")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
