@@ -43,8 +43,8 @@ local A, I = Hand.ACT, Hand.ITEM
 export type HeldState = { kind: string?, tool: string? }
 
 HandIntent.SEAT = table.freeze({
-	Chopsticks = Hand.UTENSIL.Chopsticks,
-	Scissors = "Scissors",
+	Chopsticks = Hand.UTENSIL.Chopsticks :: string,
+	Scissors = "Scissors" :: string,
 })
 
 -- What the hand or the tap is on. diner is another diner's character (any: a Model on the client); dinerGlass is true

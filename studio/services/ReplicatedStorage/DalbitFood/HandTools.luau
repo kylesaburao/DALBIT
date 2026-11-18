@@ -127,11 +127,10 @@ local ROBLOX = table.freeze({
 	Seat = "Seat",
 })
 -- the seated tools' gear values, as a set
-local SEATED: { [string]: boolean } = {}
-for _, gear in HandIntent.SEAT do
-	SEATED[gear] = true
-end
-table.freeze(SEATED)
+local SEATED: { [string]: boolean } = table.freeze({
+	[HandIntent.SEAT.Chopsticks] = true,
+	[HandIntent.SEAT.Scissors] = true,
+})
 -- the table top's outline among the hand's spot outlines: its id is Hand.ref(key, TOP), apart from every spot's
 local TOP = "Top"
 
