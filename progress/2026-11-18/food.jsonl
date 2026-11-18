@@ -14,3 +14,4 @@
 {"id":"food:14","writer":"food","seq":14,"t":"2026-11-18T02:56:07.125Z","task":"brief74:s9","kind":"start","owner":"food","title":"brief 74 S9 animation half: eating set","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-food-74-s9","branch":"food-74-s9","host_pid":51319}
 {"id":"food:15","writer":"food","seq":15,"t":"2026-11-18T02:56:10.917Z","task":"brief74:s9","kind":"note","text":"pushed 94d58007c; build_anims 16 clips ok; run_suites and code_quality --check-new not run (load above 18)"}
 {"id":"food:16","writer":"food","seq":16,"t":"2026-11-18T02:56:10.938Z","task":"brief74:s9","kind":"done","result":"pass","sha":"94d58007c"}
+{"id":"food:17","writer":"food","seq":17,"t":"2026-11-18T03:01:32.222Z","task":"brief74:s8","kind":"start","owner":"food","title":"brief 74 S8: the UIs (summary, card, wraps tab, hints)","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-food-74-s8","branch":"food-74-s8","host_pid":78247}
