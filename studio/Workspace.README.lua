@@ -7391,7 +7391,15 @@ Drinks       Hold the click over a glass to pour (EatDrinks, PourRules,
              meal costs 5 MOON. A swig drinks from the soju bottle; a shot
              of soju poured into a beer makes a somaek. A beer order brings
              a brown bottle and beer glasses (Kit.Food.Table.DrinkLay),
-             any other drink the soju bottle and shot glasses. A steel water
+             makgeolli a brass kettle and bowls, barley tea a teapot and
+             cups (both pour as the soju bottle does), and each cocktail
+             comes poured, one glass each, in its vessel: highball (Full
+             Moon, Blue Hour), coupe (Eclipse, Gramophone), stem glass
+             (Halo), tall glass (Moonwater, Lightstick Soda with its glow
+             stick), rocks glass (Umbra Old Fashioned, Oxblood Negroni,
+             Walnut Smoke); FoodDrinks builds them from Kit.Food.Models
+             and Kit.Food.Table.Vessel names them. Any other drink brings
+             the soju bottle and shot glasses. A steel water
              bottle on the table fills cups, puts out a flare-up, thins the
              stew and works as a chaser; burnt pieces and stems go in the
              scrap dish. Drinks feed Tipsy (ServerStorage.DalbitFood Drink
