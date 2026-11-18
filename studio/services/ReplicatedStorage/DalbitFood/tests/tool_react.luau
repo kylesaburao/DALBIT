@@ -41,11 +41,10 @@ local cfg = {
 	Word = Kit.Food.Eat.Word.Text,
 }
 local GRADE = EatDepthNames.GRADE
-local NOW = 100
 local alone = { others = false }
 
-local function facts(kind: string, grade: string?, hotUntil: number?, left: boolean?): any
-	return { kind = kind, item = nil, grade = grade, hotUntil = hotUntil, now = NOW, left = left == true }
+local function facts(kind: string, grade: string?, left: boolean?): any
+	return { kind = kind, item = nil, grade = grade, left = left == true }
 end
 
 test("each kind's use gesture and sound come from its food type", function()
@@ -58,25 +57,14 @@ test("each kind's use gesture and sound come from its food type", function()
 	end
 end)
 
-test("burnt gives Grimace over hot and PERFECT (the order decides)", function()
-	local result = ToolReact.of(facts("Piece", GRADE.Burnt, NOW + 1), alone, cfg)
+test("burnt gives Grimace and no word", function()
+	local result = ToolReact.of(facts("Piece", GRADE.Burnt), alone, cfg)
 	eq(result.reaction, React.Clips.Grimace.Key, "Grimace")
 	eq(result.sound, React.Sounds.Grimace, "its sound")
+	eq(result.word, nil, "no word")
 end)
 
-test("hot gives Huff over PERFECT, and a PERFECT piece eaten hot still shows the word", function()
-	local result = ToolReact.of(facts("Piece", GRADE.Perfect, NOW + 1), alone, cfg)
-	eq(result.reaction, React.Clips.Huff.Key, "Huff")
-	eq(result.word, Kit.Food.Eat.Word.Text, "the word")
-end)
-
-test("a hotUntil already past is not hot", function()
-	local result = ToolReact.of(facts("Piece", GRADE.Done, NOW), alone, cfg)
-	eq(result.reaction, nil, "at the instant")
-	eq(ToolReact.of(facts("Piece", GRADE.Done, NOW - 5), alone, cfg).reaction, nil, "past")
-end)
-
-test("PERFECT cool gives Nod and the word; Done and Under give neither", function()
+test("PERFECT gives Nod and the word; Done and Under give neither", function()
 	local result = ToolReact.of(facts("Piece", GRADE.Perfect), alone, cfg)
 	eq(result.reaction, React.Clips.Nod.Key, "Nod")
 	eq(result.sound, React.Sounds.Nod, "its sound")
@@ -92,9 +80,9 @@ test("a sip with others seated layers Aside; a bite or a sip alone does not", fu
 end)
 
 test("left-handed picks each clip's Left key, for the use, the reaction and the aside", function()
-	local result = ToolReact.of(facts("Glass", GRADE.Perfect, NOW + 1, true), { others = true }, cfg)
+	local result = ToolReact.of(facts("Glass", GRADE.Perfect, true), { others = true }, cfg)
 	eq(result.use, React.Clips.Sip.Left, "use")
-	eq(result.reaction, React.Clips.Huff.Left, "reaction")
+	eq(result.reaction, React.Clips.Nod.Left, "reaction")
 	eq(result.aside, React.Clips.Aside.Left, "aside")
 end)
 

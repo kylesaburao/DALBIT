@@ -54,15 +54,15 @@
 --                                   -- (trayFor not filled, nil or empty, warned) fires with carried nil and is laid as
 --                                   -- before (Life's TrayCarry)
 -- The food runtime fills (the grills' state and models are its own):
---   FoodBus.visit(key)              -- an NPC server's finished GrillFor job at that grill (TABLESIDE GRILL): FoodGrill.visit turns the
---                                   -- neglected pieces and takes the done ones to the plates; the pieces taken. Life calls it just before
+--   FoodBus.visit(key)              -- an NPC server's finished GrillFor job at that grill (TABLESIDE GRILL): FoodGrill.visit grills,
+--                                   -- then takes the done pieces onto the diners' plates; the pieces taken. Life calls it just before
 --                                   -- JobDone fires, only when the taker is an NPC server (a player's visit is the player's own acts)
 --   FoodBus.grillSeam               -- the grill's side of a staff player's GRILL FOR GUESTS visit (DalbitTableside.Tableside reads it at
 --                                   -- each call; nil until the food runtime fills it): now() (the grill's clock), load(key) (pieces on
 --                                   -- the grill, MeatPlates), pieces(key) (the grill's records), hasDiner(key), plated(key) (a diner's
 --                                   -- plate to take onto), requested(key) (a diner's REQUEST GRILL is open), ensureJob(key) (the GrillFor
 --                                   -- job is open at the table, posted at player priority when it is not), reach(character, key)
---                                   -- (Tables.staffReach), turn(key, id, actor) (a staff turn, the actor's credit kept), take(key, id) (a
+--                                   -- (Tables.staffReach), take(key, id) (a
 --                                   -- done piece onto a diner's plate, the requester's first, credited as the Grill remote's take is),
 --                                   -- onCleared(fn) -> unsubscribe (fn(key) when a sitting ends)
 --   FoodBus.grillStaff              -- (optional) true while some player on shift could take a GrillFor (DalbitTableside.Tableside fills it
@@ -76,7 +76,7 @@
 --   FoodBus.hasFood(key)            -- whether delivered food stands on that grill's table
 --   FoodBus.npcGrill(key, rng)      -- an NPC party's grilling step at its table: places a piece now and then from a raw
 --                                   -- meat plate, runs Grill.npcStep and applies it (a take goes on a seated diner's
---                                   -- plate); returns the actions taken ({ kind = "place" | "flip" | "take" | "burn" })
+--                                   -- plate); returns the actions taken ({ kind = "place" | "take" | "burn" })
 --   FoodBus.npcBite(character, seat, kind) -- (DalbitFood fills it at start; nil: the food runtime is not running) an NPC diner's
 --                                   -- bite or sip at its seat, as the animation starts: character (Model), seat (Seat), kind
 --                                   -- (BiteKind, FoodBus.BiteKinds.Bite "bite" | .Sip "sip"). The food side takes the nearest
@@ -137,7 +137,6 @@ export type GrillSeam = {
 	requested: (key: string) -> boolean,
 	ensureJob: (key: string) -> boolean,
 	reach: (character: Instance, key: string) -> boolean,
-	turn: (key: string, id: number, actor: number) -> any?,
 	take: (key: string, id: number) -> any?,
 	onCleared: (fn: (key: string) -> ()) -> () -> (),
 }

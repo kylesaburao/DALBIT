@@ -100,8 +100,8 @@ end
 
 local CFG = {
 	Classes = {
-		Thin = { Kind = "meat", Fatty = false, Flip = true, BrowningAt = 4, DoneAt = 10, DoneWindow = 10 }, -- burnt at 50
-		Thick = { Kind = "meat", Fatty = true, Flip = true, BrowningAt = 16, DoneAt = 40, DoneWindow = 20 }, -- burnt at 90
+		Thin = { Kind = "meat", Fatty = false, BrowningAt = 4, DoneAt = 10, DoneWindow = 10 }, -- burnt at 50
+		Thick = { Kind = "meat", Fatty = true, BrowningAt = 16, DoneAt = 40, DoneWindow = 20 }, -- burnt at 90
 	},
 	CharDelay = 30,
 	BurntDeepen = 20,
@@ -126,9 +126,9 @@ local function withChance(chance: number)
 	return c
 end
 
--- the stage name of a side at a time
-local function stageOf(piece, side, now): string
-	return (Grill.stage(piece, side, now, CFG))
+-- the stage name of a piece at a time
+local function stageOf(piece, now): string
+	return (Grill.stage(piece, now, CFG))
 end
 
 -- ---------------------------------------------------------------- stages
@@ -137,15 +137,14 @@ for cls, bounds in { Thin = { 4, 10, 50 }, Thick = { 16, 40, 90 } } do
 		local grill = Grill.new("Large", CFG)
 		local p = Grill.place(grill, "x", cls, 100) :: any
 		local b, d, bu = bounds[1], bounds[2], bounds[3]
-		eq(stageOf(p, 1, 100), "raw", "at placement")
-		eq(stageOf(p, 1, 100 + b - 0.01), "raw", "just before browning")
-		eq(stageOf(p, 1, 100 + b), "browning", "browning starts")
-		eq(stageOf(p, 1, 100 + d - 0.01), "browning", "just before done")
-		eq(stageOf(p, 1, 100 + d), "done", "done starts")
-		eq(stageOf(p, 1, 100 + bu - 0.01), "done", "just before burnt")
-		eq(stageOf(p, 1, 100 + bu), "burnt", "burnt starts")
-		eq(stageOf(p, 1, 100 + bu + 500), "burnt", "stays burnt")
-		eq(stageOf(p, 2, 100 + bu), "raw", "the side facing up has not cooked")
+		eq(stageOf(p, 100), "raw", "at placement")
+		eq(stageOf(p, 100 + b - 0.01), "raw", "just before browning")
+		eq(stageOf(p, 100 + b), "browning", "browning starts")
+		eq(stageOf(p, 100 + d - 0.01), "browning", "just before done")
+		eq(stageOf(p, 100 + d), "done", "done starts")
+		eq(stageOf(p, 100 + bu - 0.01), "done", "just before burnt")
+		eq(stageOf(p, 100 + bu), "burnt", "burnt starts")
+		eq(stageOf(p, 100 + bu + 500), "burnt", "stays burnt")
 		local t = Grill.times(cls, CFG)
 		eq(t.browning, b, "times.browning")
 		eq(t.done, d, "times.done")
@@ -156,7 +155,7 @@ end
 test("Grill.stage: fractions run 0..1 within raw and browning, hold through the window, rise while charring", function()
 	local p = Grill.place(Grill.new("Large", CFG), "x", "Thin", 0) :: any
 	local function f(now)
-		local _, frac = Grill.stage(p, 1, now, CFG)
+		local _, frac = Grill.stage(p, now, CFG)
 		return frac
 	end
 	near(f(0), 0, "raw start")
@@ -172,52 +171,40 @@ test("Grill.stage: fractions run 0..1 within raw and browning, hold through the 
 	near(f(60), 0.5, "burnt deepening")
 	near(f(70), 1, "fully charred")
 	near(f(500), 1, "stays charred")
-	near(Grill.tone(p, 1, 0, CFG), 0, "tone at placement")
-	near(Grill.tone(p, 1, 7, CFG), 1.5, "tone in browning")
-	near(Grill.tone(p, 1, 35, CFG), 2.5, "tone while charring")
-	near(Grill.tone(p, 1, 70, CFG), 4, "tone fully charred")
+	near(Grill.tone(p, 0, CFG), 0, "tone at placement")
+	near(Grill.tone(p, 7, CFG), 1.5, "tone in browning")
+	near(Grill.tone(p, 35, CFG), 2.5, "tone while charring")
+	near(Grill.tone(p, 70, CFG), 4, "tone fully charred")
 	local last = -1
 	for i = 0, 800 do
-		local tone = Grill.tone(p, 1, i / 10, CFG)
-		truthy(tone >= last, "tone never falls while a side stays down")
+		local tone = Grill.tone(p, i / 10, CFG)
+		truthy(tone >= last, "tone never falls while it stays on")
 		last = tone
 	end
 end)
 
--- ---------------------------------------------------------------- flip, state
-test("Grill.flip: cooking moves to the other side and the first side keeps its seconds", function()
+-- ---------------------------------------------------------------- one doneness, state
+-- catches a side model coming back: a piece cooks through as one, its seconds counted from its landing alone
+test("Grill.seconds: a piece cooks through as one from its landing", function()
 	local grill = Grill.new("Large", CFG)
 	local p = Grill.place(grill, "x", "Thin", 0) :: any
-	Grill.flip(grill, p.id, 12)
-	near(Grill.sideSeconds(p, 1, 12), 12, "side 1 at the flip")
-	near(Grill.sideSeconds(p, 1, 40), 12, "side 1 stops cooking")
-	near(Grill.sideSeconds(p, 2, 12), 0, "side 2 starts")
-	near(Grill.sideSeconds(p, 2, 17), 5, "side 2 cooks")
-	eq(stageOf(p, 1, 40), "done", "side 1 stays done")
-	eq(stageOf(p, 2, 17), "browning", "side 2 browning")
-	Grill.flip(grill, p.id, 17)
-	near(Grill.sideSeconds(p, 1, 20), 15, "side 1 resumes from 12")
-	near(Grill.sideSeconds(p, 2, 20), 5, "side 2 keeps 5")
+	near(Grill.seconds(p, 0), 0, "at placement")
+	near(Grill.seconds(p, 12), 12, "every second counts toward done")
+	eq(rawget(Grill, "flip"), nil, "no flip")
+	eq(rawget(Grill, "turnOver"), nil, "nothing to turn over")
 end)
 
-test("Grill.state: done needs both sides, burnt from either, raw only when neither has browned", function()
+-- catches a piece needing a second side to be done, or a burnt piece reading anything but burnt
+test("Grill.state: raw, then cooking, done at DoneAt with nothing else asked, burnt at its burnt time", function()
 	local grill = Grill.new("Large", CFG)
 	local p = Grill.place(grill, "x", "Thin", 0) :: any
 	eq(Grill.state(p, 0, CFG), "raw")
 	eq(Grill.state(p, 3, CFG), "raw", "still raw before browning")
 	eq(Grill.state(p, 6, CFG), "cooking")
-	eq(Grill.state(p, 12, CFG), "cooking", "one side done is not done")
-	Grill.flip(grill, p.id, 12)
-	eq(Grill.state(p, 12, CFG), "cooking")
-	eq(Grill.state(p, 21.9, CFG), "cooking", "second side almost done")
-	eq(Grill.state(p, 22, CFG), "done", "both sides done")
-	eq(Grill.state(p, 40, CFG), "done", "side 2 in its window")
-	eq(Grill.state(p, 12 + 50, CFG), "burnt", "second side burnt")
-
-	local q = Grill.place(grill, "x", "Thin", 100) :: any
-	eq(Grill.state(q, 150, CFG), "burnt", "the first side burnt, the other raw")
-	Grill.flip(grill, q.id, 150)
-	eq(Grill.state(q, 151, CFG), "burnt", "still burnt after the flip")
+	eq(Grill.state(p, 9.9, CFG), "cooking", "almost done")
+	eq(Grill.state(p, 10, CFG), "done", "done at DoneAt, no flip")
+	eq(Grill.state(p, 40, CFG), "done", "in its window and charring")
+	eq(Grill.state(p, 50, CFG), "burnt", "still burns if left")
 end)
 
 -- ---------------------------------------------------------------- capacity, take, anyone
@@ -248,22 +235,20 @@ test("Grill.take: returns the piece, removes it, and freezes it", function()
 	eq(got.cut, "chadol")
 	eq(Grill.find(grill, p.id), nil, "removed")
 	eq(#grill.pieces, 1)
-	near(Grill.sideSeconds(got, 1, 14), 14)
-	near(Grill.sideSeconds(got, 1, 500), 14, "frozen on the plate")
-	eq(Grill.state(got, 500, CFG), "cooking", "stays as taken")
+	near(Grill.seconds(got, 14), 14)
+	near(Grill.seconds(got, 500), 14, "frozen on the plate")
+	eq(Grill.state(got, 500, CFG), "done", "stays as taken")
 	eq(Grill.take(grill, p.id, 20), nil, "already gone")
-	eq(Grill.flip(grill, p.id, 20), nil, "cannot flip a missing piece")
 end)
 
-test("anyone acts on any piece: no function takes an actor, nothing locks a piece", function()
+-- catches a lock on a piece: a taken piece goes back on another grill and anyone takes it again
+test("anyone acts on any piece: nothing locks a piece", function()
 	local grill = Grill.new("Large", CFG)
-	local p = Grill.place(grill, "x", "Thin", 0) :: any
-	Grill.flip(grill, p.id, 5) -- one diner
-	Grill.flip(grill, p.id, 8) -- another, straight after
-	Grill.flip(grill, p.id, 9) -- a staff member
-	near(Grill.sideSeconds(p, 1, 20), 5 + 1, "side 1: 5, then 8 to 9 down again")
-	near(Grill.sideSeconds(p, 2, 20), 3 + 11, "side 2: 5 to 8, then from 9")
-	truthy(Grill.take(grill, p.id, 20), "a third party takes it")
+	local p = Grill.place(grill, "x", "Thin", 0, "a") :: any
+	local taken = Grill.take(grill, p.id, 5) :: any -- one diner
+	local back = Grill.adopt(grill, taken, 8, "b") :: any -- another puts it back on
+	near(Grill.seconds(back, 20), 5 + 12, "its 5 s kept, cooking on from the re-place")
+	truthy(Grill.take(grill, back.id, 20), "a third party takes it")
 end)
 
 -- ---------------------------------------------------------------- replication
@@ -271,11 +256,7 @@ test("Grill.encode and decode: round trip at several times", function()
 	local grill = Grill.new("Large", CFG)
 	local p = Grill.place(grill, "samgyeopsal", "Thick", 100) :: any
 	local times = { 100, 110, 140, 160, 190, 200 }
-	local flips = { [140] = true }
 	for _, now in times do
-		if flips[now] then
-			Grill.flip(grill, p.id, now)
-		end
 		local attrs = Grill.encode(p)
 		for k, v in attrs do
 			local t = type(v)
@@ -285,27 +266,24 @@ test("Grill.encode and decode: round trip at several times", function()
 		eq(q.id, p.id)
 		eq(q.cut, p.cut)
 		eq(q.cls, p.cls)
-		eq(q.down, p.down)
 		eq(q.frozen, false)
 		for _, at in { now, now + 7, now + 90 } do
-			for side = 1, 2 do
-				near(Grill.sideSeconds(q, side, at), Grill.sideSeconds(p, side, at), "side seconds")
-				eq(stageOf(q, side, at), stageOf(p, side, at), "stage")
-			end
+			near(Grill.seconds(q, at), Grill.seconds(p, at), "seconds")
+			eq(stageOf(q, at), stageOf(p, at), "stage")
 			eq(Grill.state(q, at, CFG), Grill.state(p, at, CFG), "state")
 		end
 	end
 	local plated = Grill.take(grill, p.id, 210) :: any
 	local back = Grill.decode(Grill.encode(plated)) :: any
 	eq(back.frozen, true, "frozen survives")
-	near(Grill.sideSeconds(back, back.down, 999), Grill.sideSeconds(plated, plated.down, 999))
+	near(Grill.seconds(back, 999), Grill.seconds(plated, 999))
 	eq(Grill.decode({}), nil, "no attributes, no piece")
 	eq(Grill.decode({ Unrelated = 3 }), nil, "foreign attributes only")
 	local names = {}
 	for _, n in Grill.ATTR do
 		table.insert(names, n)
 	end
-	eq(#names, 17, "attribute names (6b3-C added strip, cut index, length, slots, actor, cutter, boost)")
+	eq(#names, 15, "attribute names: id, cut, class, since, seconds, frozen, strip, cut index, length, slots, actor, cutter, boost")
 	for k in Grill.encode(p) do
 		truthy(table.find(names, k), "encoded name " .. k .. " is in ATTR")
 	end
@@ -333,10 +311,9 @@ test("Grill.smoke: rises toward done, holds in the window, rises on charring, no
 		truthy(v >= last and v <= 1, "monotonic within 0..1")
 		last = v
 	end
-	Grill.flip(grill, p.id, 30)
-	near(s(30), 0, "the freshly down side does not smoke")
 	local q = Grill.place(grill, "y", "Thin", 30) :: any
-	near(s(40 + 1e-9), CFG.SmokeDone, "the smokiest piece sets the level")
+	near(Grill.smoke({ q }, 40, CFG), CFG.SmokeDone, "a fresh piece done")
+	near(s(40), Grill.smoke({ p }, 40, CFG), "the smokiest piece sets the level")
 	Grill.take(grill, q.id, 40)
 	Grill.take(grill, p.id, 40)
 	near(Grill.smoke({ p, q }, 100, CFG), 0, "plated pieces don't smoke")
@@ -361,9 +338,7 @@ end)
 -- applies a step's actions the way the runtime would; returns the taken pieces and the burn events
 local function apply(grill, actions, now, taken, burns)
 	for _, a in actions do
-		if a.kind == "flip" then
-			Grill.flip(grill, a.id, now)
-		elseif a.kind == "take" then
+		if a.kind == "take" then
 			local p = Grill.take(grill, a.id, now)
 			if p then
 				table.insert(taken, p)
@@ -395,7 +370,7 @@ local function evening(seed: number, cfg, length: number)
 	return taken, burns, placed, grill
 end
 
-test("Grill.npcStep: nothing happens before a side is done", function()
+test("Grill.npcStep: nothing happens before a piece is done", function()
 	local grill = Grill.new("Large", CFG)
 	Grill.place(grill, "x", "Thin", 0)
 	local rng = rngOf(7)
@@ -404,40 +379,42 @@ test("Grill.npcStep: nothing happens before a side is done", function()
 	end
 end)
 
-test("Grill.npcStep: a diner flips within the reaction delay, then takes when both sides are done", function()
+-- catches an NPC diner flipping, or taking a piece before it is done or long after the reaction delay
+test("Grill.npcStep: a diner takes a whole piece within the reaction delay after it is done, never flips", function()
 	local cfg = withChance(0)
 	local grill = Grill.new("Large", cfg)
 	local p = Grill.place(grill, "x", "Thin", 0) :: any
 	local rng = rngOf(3)
-	local flippedAt, takenAt
+	local takenAt
 	local t = 0
 	while t < 60 and not takenAt do
 		for _, a in Grill.npcStep(grill, t, rng, cfg) do
-			if a.kind == "flip" and not flippedAt then
-				flippedAt = t
-				Grill.flip(grill, a.id, t)
-			elseif a.kind == "take" then
+			truthy(a.kind ~= "flip", "no flip action")
+			if a.kind == "take" then
 				takenAt = t
 				Grill.take(grill, a.id, t)
 			end
 		end
 		t += 0.1
 	end
-	truthy(flippedAt and flippedAt >= 10 + cfg.NpcReact[1] - 1e-6 and flippedAt <= 10 + cfg.NpcReact[2] + 0.2, "flip in the delay")
-	truthy(takenAt and takenAt >= flippedAt + 10 + cfg.NpcReact[1] - 1e-6 and takenAt <= flippedAt + 10 + cfg.NpcReact[2] + 0.2, "take in the delay after the second side")
+	local done = cfg.Classes.Thin.DoneAt
+	truthy(
+		takenAt and takenAt >= done + cfg.NpcReact[1] - 1e-6 and takenAt <= done + cfg.NpcReact[2] + 0.2,
+		"take in the delay after done"
+	)
 	eq(Grill.state(p, takenAt, cfg), "done", "taken done")
 end)
 
 test("Grill.npcStep: the same plan whatever the spacing of the calls", function()
 	local cfg = withChance(0)
-	local function flipTime(dt: number): number
+	local function takeTime(dt: number): number
 		local grill = Grill.new("Large", cfg)
 		Grill.place(grill, "x", "Thin", 0)
 		local rng = rngOf(11)
 		local t = 0
 		while t < 30 do
 			for _, a in Grill.npcStep(grill, t, rng, cfg) do
-				if a.kind == "flip" then
+				if a.kind == "take" then
 					return a.id and t
 				end
 			end
@@ -445,7 +422,7 @@ test("Grill.npcStep: the same plan whatever the spacing of the calls", function(
 		end
 		return -1
 	end
-	local fine, coarse = flipTime(0.05), flipTime(1)
+	local fine, coarse = takeTime(0.05), takeTime(1)
 	truthy(math.abs(fine - coarse) <= 1, "the coarse step lands within its own spacing of the fine one")
 end)
 
@@ -470,7 +447,7 @@ test("Grill.npcStep: over an evening most pieces are taken done and a few burn",
 	end
 end)
 
-test("Grill.npcStep: with no distraction chance nothing burns; with certainty every first side does", function()
+test("Grill.npcStep: with no distraction chance nothing burns; with certainty every piece does", function()
 	local taken, burns = evening(5, withChance(0), 1800)
 	truthy(#taken > 50, "pieces taken")
 	eq(#burns, 0, "no burn events")
@@ -497,58 +474,21 @@ test("Grill.npcStep: deterministic for a seed", function()
 	eq(#ba, #bb)
 	for i, p in a do
 		eq(p.cut, b[i].cut)
-		near(p.secs[1], b[i].secs[1])
-		near(p.secs[2], b[i].secs[2])
+		near(p.secs, b[i].secs)
 	end
 end)
 
 -- ---------------------------------------------------------------- staff help
-test("Grill.helpStep: flips only a neglected piece whose other side needs cooking", function()
+-- catches a passing server flipping, taking too early, or taking a burnt piece
+test("Grill.helpStep: takes only a piece left done for HelpAfter seconds, before it burns", function()
 	local grill = Grill.new("Large", CFG)
 	local p = Grill.place(grill, "x", "Thin", 0) :: any
 	eq(Grill.helpStep(grill, 5, CFG), nil, "raw")
 	eq(Grill.helpStep(grill, 10 + CFG.HelpAfter - 0.1, CFG), nil, "done only briefly")
 	local act = Grill.helpStep(grill, 10 + CFG.HelpAfter, CFG) :: any
-	eq(act.kind, "flip")
+	eq(act.kind, Grill.ACTION.Take, "a take")
 	eq(act.id, p.id)
-	eq(Grill.helpStep(grill, 50, CFG), nil, "already burnt: too late for a flip")
-	Grill.flip(grill, act.id, 16)
-	eq(Grill.helpStep(grill, 17, CFG), nil, "freshly flipped")
-	eq(Grill.helpStep(grill, 16 + 10 + CFG.HelpAfter + 5, CFG), nil, "both sides done: a flip helps nothing")
-end)
-
-test("Grill.visitStep: flips neglected pieces, takes done ones, at most VisitPieces takes", function()
-	local cfg = table.clone(CFG)
-	cfg.VisitPieces = 2
-	local grill = Grill.new("Large", cfg)
-	local neglected = Grill.place(grill, "x", "Thin", 0) :: any
-	eq(#Grill.visitStep(grill, 5, cfg), 0, "nothing to do while raw")
-	local doneA = Grill.place(grill, "x", "Thin", 0) :: any
-	local doneB = Grill.place(grill, "x", "Thin", 0) :: any
-	local doneC = Grill.place(grill, "x", "Thin", 0) :: any
-	for _, p in { doneA, doneB, doneC } do
-		Grill.flip(grill, p.id, 10) -- the second side starts cooking; both done by 20
-	end
-	local acts = Grill.visitStep(grill, 16, cfg) :: any
-	eq(#acts, 1, "only the neglected piece is turned while the others cook")
-	eq(acts[1].kind, Grill.ACTION.Flip, "a flip")
-	eq(acts[1].id, neglected.id, "the neglected one")
-	acts = Grill.visitStep(grill, 21, cfg) :: any
-	eq(#acts, 3, "its flip and two takes")
-	eq(acts[1].kind, Grill.ACTION.Flip, "flips first")
-	eq(acts[2].kind, Grill.ACTION.Take, "then takes")
-	eq(acts[2].id, doneA.id, "the lowest id first")
-	eq(acts[3].id, doneB.id, "at most VisitPieces takes")
-	eq(#Grill.visitStep(grill, 100, cfg), 0, "burnt pieces are left on the grill")
-end)
-
-test("Grill.visitStep: a config with no VisitPieces is an error; turnOver and takeable read one piece", function()
-	local grill = Grill.new("Large", CFG)
-	local p = Grill.place(grill, "x", "Thin", 0) :: any
-	eq(pcall(Grill.visitStep, grill, 0, CFG), false, "no VisitPieces")
-	eq(Grill.turnOver(p, 5, CFG), nil, "raw: nothing to turn")
-	near(Grill.turnOver(p, 13, CFG) :: number, 3, "done for 3 s")
-	eq(Grill.takeable(p, 13, CFG), false, "one side only")
+	eq(Grill.helpStep(grill, 50, CFG), nil, "already burnt: left on the grill")
 end)
 
 test("Grill.helpStep: picks the most neglected of several", function()
@@ -557,22 +497,13 @@ test("Grill.helpStep: picks the most neglected of several", function()
 	local b = Grill.place(grill, "b", "Thin", -5) :: any
 	local c = Grill.place(grill, "c", "Thin", 8) :: any
 	local act = Grill.helpStep(grill, 20, CFG) :: any
-	eq(act.id, b.id, "b went down earliest")
-	Grill.flip(grill, b.id, 20)
+	eq(act.id, b.id, "b went on earliest")
+	Grill.take(grill, b.id, 20)
 	eq((Grill.helpStep(grill, 20, CFG) :: any).id, a.id, "then a")
 	truthy(c, "c was not neglected")
 end)
 
-test("Grill.helpStep: staff and a player may both act on the same piece", function()
-	local grill = Grill.new("Large", CFG)
-	local p = Grill.place(grill, "x", "Thin", 0) :: any
-	local act = Grill.helpStep(grill, 20, CFG) :: any
-	Grill.flip(grill, p.id, 19.5) -- a player flips first
-	Grill.flip(grill, act.id, 20) -- staff flip anyway: nothing refuses it
-	eq(p.down, 1, "turned back down: flipped twice")
-end)
-
-test("Grill.helpStep: staff flips catch pieces diners neglect", function()
+test("Grill.helpStep: staff takes catch pieces diners neglect", function()
 	local cfg = withChance(1) -- every diner is distracted
 	local grill = Grill.new("Large", cfg)
 	Grill.place(grill, "x", "Thick", 0)
@@ -581,7 +512,7 @@ test("Grill.helpStep: staff flips catch pieces diners neglect", function()
 	while t < 120 and not helped do
 		local act = Grill.helpStep(grill, t, cfg)
 		if act then
-			Grill.flip(grill, act.id, t)
+			truthy(Grill.take(grill, act.id, t), "the take lands")
 			helped = true
 			truthy(t >= 40 + cfg.HelpAfter - 1e-6 and t < 90, "staff step in before it burns")
 		end
@@ -589,6 +520,34 @@ test("Grill.helpStep: staff flips catch pieces diners neglect", function()
 		t += 0.5
 	end
 	truthy(helped, "staff helped")
+end)
+
+-- catches a visit flipping or taking more than VisitPieces, or taking a raw or burnt piece
+test("Grill.visitStep: takes done pieces only, the lowest ids first, at most VisitPieces", function()
+	local cfg = table.clone(CFG)
+	cfg.VisitPieces = 2
+	local grill = Grill.new("Large", cfg)
+	local early = Grill.place(grill, "x", "Thin", -45) :: any -- burnt by 5
+	eq(#Grill.visitStep(grill, 5, cfg), 0, "nothing done while the rest are raw, the burnt one left")
+	local doneA = Grill.place(grill, "x", "Thin", 0) :: any
+	local doneB = Grill.place(grill, "x", "Thin", 0) :: any
+	Grill.place(grill, "x", "Thin", 0)
+	local acts = Grill.visitStep(grill, 12, cfg) :: any
+	eq(#acts, 2, "at most VisitPieces takes")
+	eq(acts[1].kind, Grill.ACTION.Take, "takes")
+	eq(acts[1].id, doneA.id, "the lowest id first")
+	eq(acts[2].id, doneB.id, "then the next")
+	truthy(early, "the burnt piece stays")
+	eq(#Grill.visitStep(grill, 100, cfg), 0, "burnt pieces are left on the grill")
+end)
+
+test("Grill.visitStep: a config with no VisitPieces is an error; takeable reads one piece", function()
+	local grill = Grill.new("Large", CFG)
+	local p = Grill.place(grill, "x", "Thin", 0) :: any
+	eq(pcall(Grill.visitStep, grill, 0, CFG), false, "no VisitPieces")
+	eq(Grill.takeable(p, 5, CFG), false, "cooking")
+	eq(Grill.takeable(p, 13, CFG), true, "done")
+	eq(Grill.takeable(p, 60, CFG), false, "burnt")
 end)
 
 -- ---------------------------------------------------------------- the real Kit
@@ -599,7 +558,10 @@ test("Kit.Food.Grill: the real values satisfy the module's contract", function()
 		truthy(c.BrowningAt > 0 and c.BrowningAt < c.DoneAt, cls .. ": browning before done")
 		truthy(c.DoneWindow > 0, cls .. ": a done window")
 	end
-	truthy(K.Classes.Thin.DoneAt <= K.Classes.Thick.DoneAt, "thin cooks no slower than thick (item 43: 20 s a side)")
+	truthy(K.Classes.Thin.DoneAt <= K.Classes.Thick.DoneAt, "thin cooks no slower than thick")
+	for cls, c in K.Classes do
+		eq(c.Flip, nil, cls .. ": no Flip key (brief 74 item 34)")
+	end
 	truthy(K.Capacity.Large > K.Capacity.Small, "a 6-top's grill is larger than a small one")
 	truthy(K.NpcDistractChance > 0 and K.NpcDistractChance < 0.5, "NPCs grill mostly well")
 	truthy(K.NpcReact[1] <= K.NpcReact[2] and K.NpcLateReact[1] <= K.NpcLateReact[2], "ranges ordered")

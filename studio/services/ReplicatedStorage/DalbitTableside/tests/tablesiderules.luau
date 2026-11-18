@@ -32,7 +32,7 @@ end
 
 local GRILL: Grill.Config = {
 	Classes = {
-		Thin = { Kind = "meat", Fatty = false, Flip = true, BrowningAt = 4, DoneAt = 10, DoneWindow = 10 },
+		Thin = { Kind = "meat", Fatty = false, BrowningAt = 4, DoneAt = 10, DoneWindow = 10 },
 	},
 	CharDelay = 30,
 	BurntDeepen = 20,
@@ -59,7 +59,7 @@ local KIT = {
 	Npc = { ActTime = { GrillFor = 3 } },
 }
 local CFG = TablesideConfig.from(KIT)
-local DONE_AT = 10 -- Thin's done second: the down side is done from here
+local DONE_AT = 10 -- Thin's done second: the piece is done from here
 
 test("the config reads Kit's values by name", function()
 	eq(CFG.Pieces, KIT.Food.GrillFor.Pieces, "Pieces")
@@ -112,26 +112,15 @@ local function grillWith(...: number): ({ Grill.Piece }, Grill.GrillRecord)
 	return grill.pieces, grill
 end
 
-test("turnPick: the most neglected piece whose other side is raw, any age; none when all are turned", function()
-	local pieces, grill = grillWith(0, 3)
-	eq(TablesideRules.turnPick(pieces, DONE_AT - 1, CFG), nil, "nothing done yet")
-	eq(TablesideRules.turnPick(pieces, DONE_AT + 0.5, CFG), pieces[1].id, "just done: no HelpAfter asked")
-	eq(TablesideRules.turnPick(pieces, DONE_AT + 4, CFG), pieces[1].id, "the older one is more neglected")
-	Grill.flip(grill, pieces[1].id, DONE_AT + 4)
-	eq(TablesideRules.turnPick(pieces, DONE_AT + 4, CFG), pieces[2].id, "the turned one is passed over")
-	Grill.flip(grill, pieces[2].id, DONE_AT + 4)
-	eq(TablesideRules.turnPick(pieces, DONE_AT + 4, CFG), nil, "all turned")
-end)
-
+-- catches a staff take of a piece still cooking or burnt, or a take that skips the lowest id (TURN is gone: brief 74
+-- item 34, a piece cooks through as one)
 test("takePick: a done piece, the lowest id; none while cooking or burnt", function()
-	local pieces, grill = grillWith(0, 0)
+	local pieces = grillWith(0, 0)
 	local first, second = pieces[1], pieces[2]
-	eq(TablesideRules.takePick(pieces, DONE_AT + 1, CFG), nil, "only one side done")
-	Grill.flip(grill, second.id, DONE_AT)
-	Grill.flip(grill, first.id, DONE_AT)
-	local both = DONE_AT + DONE_AT + 1
-	eq(TablesideRules.takePick(pieces, both, CFG), math.min(first.id, second.id), "the lowest id")
+	eq(TablesideRules.takePick(pieces, DONE_AT - 1, CFG), nil, "still cooking")
+	eq(TablesideRules.takePick(pieces, DONE_AT + 1, CFG), math.min(first.id, second.id), "the lowest id")
 	eq(TablesideRules.takePick(pieces, 10000, CFG), nil, "burnt")
+	eq(rawget(TablesideRules, "turnPick"), nil, "no TURN pick")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

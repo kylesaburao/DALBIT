@@ -119,13 +119,12 @@ export type HoldWorld = {
 	setBitesLeft: ((char: Diner, left: number?) -> ())?,
 }
 -- what an act heard by a listener adds (brief 74; Eat.onAct's optional 4th argument, EatFood sends it for a bite): kind
--- the Hand.ITEM kind eaten, grade a piece's EatDepthNames.GRADE, hot whether it was hot, first whether it was the item's
+-- the Hand.ITEM kind eaten, grade a piece's EatDepthNames.GRADE, first whether it was the item's
 -- first bite, contents a wrap's encoded contents (WrapRules.encode), sauce its sauce, perfect whether a PERFECT piece is
 -- in it
 export type ActInfo = {
 	kind: string?,
 	grade: string?,
-	hot: boolean?,
 	first: boolean?,
 	contents: string?,
 	sauce: string?,

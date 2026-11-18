@@ -368,7 +368,7 @@ local function serverStep(s: Staffer, now: number)
 			s.want.since = s.m.since
 		end
 	end
-	-- a server acting at a grill table now and then flips a neglected piece there (decision 5)
+	-- a server acting at a grill table now and then takes a long-done piece there onto a diner's plate (FoodBus.help)
 	if
 		FoodBus.help
 		and not s.kitchen

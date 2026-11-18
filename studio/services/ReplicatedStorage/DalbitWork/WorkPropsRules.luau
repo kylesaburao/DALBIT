@@ -27,7 +27,7 @@
 --   WorkPropsRules.holdCues(band, elapsed) -> HoldCues   a held step's cues from its begin: the ramp share now (0 to 1 at
 --       greenFrom), the seconds left to it, whether the steam is thick, and the cues still to come with their delays
 --   WorkPropsRules.flipLook(fryAt, now, cookSeconds) -> (stage, fraction, share)   FLIP's piece by GrillPiece.look on
---       LineRules.flipConfig's class: its up side's FoodTone stage and fraction, and its sizzle's sharpness 0..1
+--       LineRules.flipConfig's class: its FoodTone stage and fraction, and its sizzle's sharpness 0..1
 --   WorkPropsRules.cookSeconds(dish, menu, food) -> number?   a dish's kitchen cook seconds (Kit.Food.Kitchen.Classes'
 --       cook of its menu class's kitchen class, or of the dish key when it is a kitchen class)
 --   WorkPropsRules.dishWord(dish, names, work) -> string?   a dish's MENU word (MenuData's name), else its class word
@@ -245,9 +245,8 @@ function WorkPropsRules.flipLook(fryAt: number, now: number, cookSeconds: number
 		id = 0,
 		cut = LineConfig.FlipClass,
 		cls = LineConfig.FlipClass,
-		down = 1,
-		downAt = fryAt,
-		secs = { 0, 0 },
+		since = fryAt,
+		secs = 0,
 		frozen = false,
 		strip = 0,
 		cutIndex = 0,
@@ -257,7 +256,7 @@ function WorkPropsRules.flipLook(fryAt: number, now: number, cookSeconds: number
 	local t = math.max(now, fryAt)
 	local look = GrillPiece.look(piece, t, cfg)
 	local last = #GrillPiece.STAGES - 1 -- the tone's top: burnt's stage index
-	return look.top, look.topFraction, math.clamp(GrillPiece.tone(piece, 1, t, cfg) / last, 0, 1)
+	return look.top, look.topFraction, math.clamp(GrillPiece.tone(piece, t, cfg) / last, 0, 1)
 end
 
 function WorkPropsRules.slots(prev: { [number]: number }, plates: { number }, count: number): { [number]: number }

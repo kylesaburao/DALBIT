@@ -673,8 +673,8 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		-- the line chip's word (WorkNames.State.Line, from server start): a press joins the line
 		JoinLine = "JOIN DJ LINE",
 		Verbs = verbTable,
-		-- the words of the prompts a held GRILL FOR GUESTS shows at the table (WorkNames.Offer's Turn, Take and GrillDone)
-		OfferWords = { [Offer.Turn] = "TURN", [Offer.Take] = "TAKE", [Offer.GrillDone] = "DONE" },
+		-- the words of the prompts a held GRILL FOR GUESTS shows at the table (WorkNames.Offer's Take and GrillDone)
+		OfferWords = { [Offer.Take] = "TAKE", [Offer.GrillDone] = "DONE" },
 		-- decision 4, "an ignored job is picked up by an NPC colleague after a while": a job a player took and hasn't
 		-- stepped on for HoldSeconds goes back open for the NPCs (Service.release). Three walks the length of the
 		-- main floor (some 10 s each) and a step's work: room to walk a tray to the far terrace, short enough that a

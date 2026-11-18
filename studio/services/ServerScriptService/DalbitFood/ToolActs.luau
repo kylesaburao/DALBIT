@@ -42,14 +42,13 @@
 -- equip that fails leaves the item in the Backpack, not in the hand.
 --   give(char, recipe, attrs, build?) (65; C3's Eat.give): a full drink handed to a player as a glass tool, the tower's
 -- coupe with its own look (build).
---   Eating with depth (brief 74 items 1, 2 and 5): a wrap folded in the hand is minted with its contents
+--   Eating with depth (brief 74 items 2 and 5): a wrap folded in the hand is minted with its contents
 -- (world.mint's wrapped: CarriedItems writes WrapOf, Sauce and WrapPerfect, WrapRules.wrapAttrs) before they go. Dip: a
 -- piece or wrap out (FoodActRules.DIPPABLE) pressed into a Dip spot at a point over one of the dish's wells gets that
 -- well's sauce (EatDepthNames.ATTR.Sauce), the latest dip replacing any earlier one (decision Q5); a point over neither
--- well, another spot kind or another item is refused Spot and keeps the earlier sauce. Blow: a hot piece out
--- (world.depth.hot, BiteRules.hotAt) gets CooledAt (server time) and its Tool is dressed again (world.retool, and gripped
--- again when out); a piece that is not hot is refused Spot. The Hand.ATTR.Dipped path (EatFood's dip) is the hand's
--- and untouched. Both need world.depth (CarriedItems.depth, set by ToolWorld): without it they warn once and refuse Gone.
+-- well, another spot kind or another item is refused Spot and keeps the earlier sauce. The Hand.ATTR.Dipped path
+-- (EatFood's dip) is the hand's and untouched. A dip needs world.depth (CarriedItems.depth, set by ToolWorld): without it
+-- it warns once and refuses Gone.
 --
 --   ToolActs.new(ctx, world, deps) -> Tools   every act returns ok and, refused, a Hand.REASON (or the inner act's why)
 --   tools.gate(char, kind) -> ok, why?        the carry limit (ctx.gates)
@@ -70,7 +69,6 @@
 --                                             Spot here, a non-Vector3 refused Spot by depth.sauceAt's nil) on that
 --                                             table's Dip spot: its Sauce (ToolServer's ACT.Dip, after hand.mayAct as a
 --                                             Place)
---   tools.blow(char) -> ok, why?              the hot piece out blown cool (ToolServer's ACT.Blow)
 --   tools.heal(char)                          the hand healed before a hand act (Heal above)
 --   tools.collectEmpty(npc, vessel) -> boolean   FoodBus.collectEmpty (answers 29, 81): an NPC server takes an empty
 --                                             vessel laid back (tagged): untagged and gone, its spot free; false when it
@@ -99,12 +97,11 @@ type Act = (char: Diner) -> (boolean, string?)
 export type SpotInfo = { id: string, kind: string, capacity: number, pivot: any, size3: any }
 
 -- the eating-depth reads that need Kit and the Roblox side (CarriedItems.depth): the dipping dish's well under a world
--- point on a Dip spot (nil: over neither well), whether a carried piece's entry is hot at now (server time), and the
--- grade and heat's end its Tool shows (nil, nil for an entry that is not a frozen piece)
+-- point on a Dip spot (nil: over neither well) and the grade its Tool shows (nil for an entry that is not a frozen
+-- piece)
 export type Depth = {
 	sauceAt: (spot: SpotInfo, at: any) -> EatDepthNames.Sauce?,
-	hot: (entry: Entry, now: number) -> boolean,
-	heat: (entry: Entry) -> (EatDepthNames.Grade?, number?),
+	grade: (entry: Entry) -> EatDepthNames.Grade?,
 }
 
 export type World = ToolHold.World & {
@@ -183,7 +180,7 @@ export type Deps = ToolHold.Deps & {
 	max: number, -- Kit.Food.Tools.Max
 	food: Food,
 	drinks: Drinks,
-	-- FoodGrillHand's acts (EatGrill.get): land(key, piece, at, flip, actor) -> ok, full
+	-- FoodGrillHand's acts (EatGrill.get): land(key, piece, at, actor) -> ok, full
 	grill: () -> any?,
 }
 
@@ -210,7 +207,6 @@ export type Tools = {
 	collectEmpty: (npc: any, vessel: any) -> boolean,
 	heal: (char: Diner) -> (),
 	dip: (char: Diner, key: string, spotId: string, at: any?) -> (boolean, string?),
-	blow: (char: Diner) -> (boolean, string?),
 	hold: ToolHold.Hold,
 }
 
@@ -527,7 +523,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		if g == nil or spot == nil then
 			return false, R.Spot
 		end
-		local ok, full = g.land(key, piece, world.positionOf(world.landing(spot, at)), false, world.actor(char))
+		local ok, full = g.land(key, piece, world.positionOf(world.landing(spot, at)), world.actor(char))
 		if not ok then
 			return false, if full then R.Spot else R.Gone
 		end
@@ -857,42 +853,6 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		return true, nil
 	end
 
-	-- a carried item's Tool dressed again from its entry; an equipped one gripped again, since the dress replaces the
-	-- copy the grip welded
-	local function redress(char: Diner, carried: Carried)
-		local tool = carried.tool
-		if tool == nil or not retool(tool, carried) then
-			return
-		end
-		if world.toolOut(char, tool) and not world.grip(char, carried) then
-			warnOnce(
-				"regrip",
-				"a " .. carried.kind .. "'s Tool, dressed again, could not be gripped: it shows out of hand"
-			)
-		end
-		hold.sync(carried)
-	end
-
-	local function blow(char: Diner): (boolean, string?)
-		local carried, why = outOf(char)
-		if carried == nil then
-			return false, why
-		elseif carried.kind ~= I.Piece then
-			return false, R.Spot
-		end
-		local depth = depthFor("a blow")
-		if depth == nil then
-			return false, R.Gone
-		end
-		local now = world.now()
-		if not depth.hot(carried.entry, now) then
-			return false, R.Spot
-		end
-		world.setAttrs(carried.entry, { [EatDepthNames.ATTR.CooledAt] = now })
-		redress(char, carried)
-		return true, nil
-	end
-
 	return {
 		gate = gate,
 		adopt = adopt,
@@ -916,7 +876,6 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		collectEmpty = collectEmpty,
 		heal = heal,
 		dip = dip,
-		blow = blow,
 		hold = hold,
 	}
 end

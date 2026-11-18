@@ -3,9 +3,9 @@
 -- burnt, one per meal"; "a burnt piece counts against whoever last placed or flipped it. A piece a tablemate rescued
 -- and finished counts for them"; grill sides "don't count toward CHEF"). Pure Luau.
 --
--- A piece's actor is the last to place or flip it (a cut does not change it: the cutter is cutBy). So whoever turned
--- a piece last owns its outcome: a tablemate who flips a neglected piece and sees it done takes the credit, and a
--- piece left to burn after someone's flip counts against them. Only meat counts; pieces still raw or cooking count for
+-- A piece's actor is the last to place it (a cut does not change it: the cutter is cutBy). So whoever laid a piece
+-- last owns its outcome: a tablemate who moves a neglected piece and sees it done takes the credit, and a piece left
+-- to burn after someone's place counts against them. Only meat counts; pieces still raw or cooking count for
 -- nobody yet, and a piece with no actor (nil or 0) is skipped.
 --
 --   GrillChef.tally(pieces, now, cfg)   -- { [actor] = { grilled, burnt } } over pieces (plated or still on the grill)

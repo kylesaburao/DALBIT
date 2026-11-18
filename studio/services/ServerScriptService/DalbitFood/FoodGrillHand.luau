@@ -12,8 +12,7 @@
 --   hand.at(key, pieceId) -> Vector3?                where a piece on the grill lies (its pos on the plane), or nil
 --   hand.lift(key, pieceId, actor) -> Piece?         the piece off the grill (Grill.take, frozen), its slab gone; a Done
 --                                                    meat piece counts its CHEF grilled (noteChef)
---   hand.land(key, piece, at?, flip, actor) -> ok, full?   the held piece back on (Grill.adopt) at `at`, else where it
---                                                    lay; turned over when flip
+--   hand.land(key, piece, at?, actor) -> ok, full?   the held piece back on (Grill.adopt) at `at`, else where it lay
 --   hand.placeStrip(key, platter, at?, actor) -> ok, full?  a strip off a MeatPlate entry (Kit.Food.Hand.StripPieces
 --                                                    of its Pieces; the platter goes at none left)
 --   hand.placeSide(key, dish, cls, at?, actor) -> ok, full? a side (cls a Kit.Food.Grill.Classes key); a dish with
@@ -39,7 +38,7 @@ local FoodGrillHand = {}
 type Inst = any
 type Piece = any
 
-export type GrillFacts = { side: boolean, needsCut: boolean, done: boolean }
+export type GrillFacts = { side: boolean, done: boolean }
 export type Mirrors = {
 	freeAt: (key: string, cls: string, len: number) -> { x: number, z: number }?,
 	mirrorPlace: (key: string, piece: Piece) -> (),
@@ -97,10 +96,10 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 		swapDue = fn
 	end
 
-	-- a piece lifted off the grill: a Done one that needs no cut counts for CHEF (and a perfect piece, FoodMeals.noteChef)
+	-- a piece lifted off the grill: a Done one, cut or not, counts for CHEF (and a perfect piece, FoodMeals.noteChef)
 	-- for the piece's actor; wasDone is whether it was Done when it was lifted
 	function hand.noteTaken(piece: Piece, wasDone: boolean)
-		if wasDone and not Grill.needsCut(piece, G) then
+		if wasDone then
 			noteChef(piece, 1, 0)
 		end
 	end
@@ -178,7 +177,6 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 		local state = Grill.state(piece, now(), G)
 		return {
 			side = Grill.isSide(piece, G),
-			needsCut = Grill.needsCut(piece, G),
 			done = state == Grill.STATE.Done or state == Grill.STATE.Burnt,
 		}
 	end
@@ -207,13 +205,10 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 		return piece
 	end
 
-	function hand.land(key: string, piece: Piece, at: any?, flip: boolean, actor: any): (boolean, boolean?)
+	function hand.land(key: string, piece: Piece, at: any?, actor: any): (boolean, boolean?)
 		local rec = Tables.grillOf(key)
 		if rec == nil then
 			return false, GONE
-		end
-		if flip then
-			piece.down = 3 - piece.down
 		end
 		local pos = posOf(key, at)
 		if pos == nil then
@@ -221,9 +216,6 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 		end
 		local adopted = if pos ~= nil then Grill.adopt(rec, piece, now(), actor, pos) else nil
 		if adopted == nil then
-			if flip then
-				piece.down = 3 - piece.down
-			end
 			return false, FULL
 		end
 		mirrors.mirrorPlace(key, adopted)

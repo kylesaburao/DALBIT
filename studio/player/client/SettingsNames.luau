@@ -12,8 +12,7 @@
 --                               read by SettingsRules.fromConfig
 --   SettingsNames.DefaultPrefix a setting's default in Kit.Settings.Client: DefaultPrefix .. its name, read by
 --                               SettingsRules.fromConfig
---   SettingsNames.Attr.<a>      the Settings Configuration's attributes the panel reads by name (Reset and ResetFlags:
---                               the SettingsChange name that clears the hint flags, and those flags): Kit.Settings.Client's
+--   SettingsNames.Attr.<a>      the Settings Configuration's attributes the panel reads by name: Kit.Settings.Client's
 --                               keys (with the spacing system Kit.displaySpacing copies in), each under its own name
 --   SettingsNames.Inst.<i>      what the settings scripts make: the panel's ScreenGui and its Panel and List (the
 --                               disc is EdgeDisc's, named by its Kit.Display.EdgeButtons name, EdgeSelf)
@@ -52,8 +51,6 @@ SettingsNames.Attr = table.freeze({
 	ReadoutFormat = "ReadoutFormat",
 	ReferenceHeight = "ReferenceHeight",
 	Remote = "Remote",
-	Reset = "Reset",
-	ResetFlags = "ResetFlags",
 	RowGap = "RowGap",
 	ScreenMargin = "ScreenMargin",
 	SectionGap = "SectionGap",

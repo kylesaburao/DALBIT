@@ -27,7 +27,7 @@ local FoodState = {}
 type Inst = any
 
 -- a table's record: whether it is sat and when it last was, its occupied seat count, its grill pieces' slabs (id ->
--- Part), the side each slab shows down (id -> side), when an NPC next places a piece, and its tablet: nil until
+-- Part), when an NPC next places a piece, and its tablet: nil until
 -- tried, false when tried and none was built, else the tablet Model, with its note (FoodModels.note's) and the
 -- note's text shown now
 export type TableState = {
@@ -35,7 +35,6 @@ export type TableState = {
 	lastSat: number,
 	occupied: number,
 	pieces: { [number]: Inst },
-	shownDown: { [number]: number },
 	nextPlace: number,
 	tablet: Inst?,
 	note: Inst?,
@@ -76,7 +75,6 @@ function FoodState.stateOf(st: State, key: string): TableState
 			lastSat = 0,
 			occupied = 0,
 			pieces = {},
-			shownDown = {},
 			nextPlace = 0,
 			tablet = nil,
 			note = nil,

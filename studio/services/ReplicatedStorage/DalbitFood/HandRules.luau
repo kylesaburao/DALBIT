@@ -56,8 +56,10 @@
 --                                      carried: a whole entry held on its utensil (what the hand laid on a plate, FoodKind
 --                                      Morsel: it has no model of its own to hold; a laid wrap or side as its own kind,
 --                                      target.laid); nil: not pickable
---   HandRules.grillLift(piece) -> ItemKind      a grill piece in the hand: a side is a Side; a piece that still needs the
---                                      scissors, or is not done, is a Strip (tongs); a done, pickable piece is a Piece
+--   HandRules.grillLift(piece) -> ItemKind      a grill piece in the hand: a side is a Side; a piece not yet done is a
+--                                      Strip (tongs: it goes back only to the grill); a done piece, a strip's piece cut
+--                                      or not, is a Piece (eaten, set on a plate: cutting never blocks eating, brief 74
+--                                      item 33)
 --   HandRules.pickableOf(chain, at, slabOf) -> P?   the hand client's pickable under a ray's hit (HandScene.pickableOf):
 --                                      chain is the hit and its ancestors, nearest first; each is looked up in `at` (the
 --                                      scene's read pickables by Model or slab), else through slabOf (a near grill piece's
@@ -107,7 +109,7 @@ export type LiftCfg = {
 
 export type Lift = { kind: string?, whole: boolean, utensil: string, carried: boolean }
 
-export type GrillFacts = { side: boolean, needsCut: boolean, done: boolean }
+export type GrillFacts = { side: boolean, done: boolean }
 
 HandRules.TABLE_ACTS = table.freeze({
 	[A.Pick] = true,
@@ -287,7 +289,7 @@ function HandRules.grillLift(p: GrillFacts): string
 	if p.side then
 		return I.Side
 	end
-	if p.needsCut or not p.done then
+	if not p.done then
 		return I.Strip
 	end
 	return I.Piece
