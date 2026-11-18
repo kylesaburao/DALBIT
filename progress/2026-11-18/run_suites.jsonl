@@ -772,3 +772,5 @@
 {"id":"run_suites:17756","writer":"run_suites","seq":17756,"t":"2026-11-18T02:18:23.516Z","task":"suites:65862-1794967998","kind":"step","stage":"suites, last club/tests/rave_bus.sh 259.2s, slot wait 40.5s","n":327,"total":330}
 {"id":"run_suites:17757","writer":"run_suites","seq":17757,"t":"2026-11-18T02:18:37.365Z","task":"suites:65862-1794967998","kind":"step","stage":"suites, last context/tests/seoul_fingerprint.luau 118.3s, slot wait 26.6s","n":328,"total":330}
 {"id":"run_suites:17758","writer":"run_suites","seq":17758,"t":"2026-11-18T02:19:48.055Z","task":"suites:65862-1794967998","kind":"step","stage":"suites, last context/tests/seoul_patch.luau 188.2s, slot wait 26.0s","n":329,"total":330}
+{"id":"run_suites:17759","writer":"run_suites","seq":17759,"t":"2026-11-18T02:25:13.755Z","task":"suites:65862-1794967998","kind":"step","stage":"suites, last context/tests/seoul_towers_check.sh 512.2s, slot wait 15.3s","n":330,"total":330}
+{"id":"run_suites:17760","writer":"run_suites","seq":17760,"t":"2026-11-18T02:25:13.761Z","task":"suites:65862-1794967998","kind":"done","result":"pass","sha":"89bdc35c6f963c3ab68529bf1d453c607250dd9c"}
