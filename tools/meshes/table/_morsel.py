@@ -4,32 +4,46 @@ own modeller so it looks the same (the meshes builder's ruling), fitted to the d
 The piece comes from the dish's builder: the banchan kinds and the garlic slice from table/_banchan_kinds.py with
 table/_banchan_look.py's materials (m1); the plated foods from the morsel_piece and morsel_inside of the helper whose
 DISHES serves the variant's food (table/_plated.py, m2: the noodles, the rices and Default; table/_plated_food.py, m3:
-the pancakes, desserts, corn dogs and tea set; table/_stew.py, m4: the stews and the steamed egg). This module makes
-the piece one closed, outward-facing solid with one complete UV layer (a piece built open underneath, as it sits on
-the plate, is capped: held up, its underside shows), turns its long axis onto the parts piece's, scales it to that
-box's length and stands it on the box's floor, then, for each bite stage, cuts a toothed bite (table/_bite.py's jaw,
-extruded as a prism and subtracted) taking (n - k) / n of its footprint from one end; the cut face takes the food's
-inside material, and the result is closed and turned outward again (a loose bit the bite left in the air is dropped;
-one at the piece's floor is its body). At b0 it is gone (no mesh).
+the pancakes, desserts, corn dogs and tea set; table/_stew.py, m4: the stews and the steamed egg).
 
-    banchan_piece(ctx, name, key, seed)        -> (obj, inside material): a banchan kind's piece and its inside
+Every stage: the piece is made one set of closed, outward-facing solids (a part built open underneath, as it sits on
+the plate, is capped: held up, its underside shows); a loose part (a garnish, a seed, a grain) is seated on what is
+under it, lowered if it hovers and raised if it is buried, and with lay_flat a thin standing part (a shard) is laid
+down first; it gets one complete UV layer; it is turned with its long axis on the parts box's long side and scaled
+uniformly to fit inside that box, on its floor.
+
+Each bite stage then cuts a toothed bite (table/_bite.py's jaw, extruded as a prism) taking (n - k) / n of the
+footprint from one end. Each loose part is cut on its own (a body and the garnishes pressed into it never meet in one
+boolean): a part wholly in the jaw goes, a tiny one (a grain) goes or stays whole by its middle, the rest are cut and
+take the food's inside material on the cut; a shaving a cut leaves goes, a part left with nothing under it goes, and
+the cut's rim is softened. At b0 it is gone (no mesh). The run's log gets a line per closing and per cut ("m7 ...").
+
+    banchan_piece(ctx, name, key, seed, count, apart, lift, smooth) -> (obj, inside material): a banchan kind's piece
     plated_owner(food)                         the plated helper module serving a menu key
     plated_piece(ctx, name)                    -> (obj, inside material): the variant's plated food's morsel
-    held_stages(ctx, make, maps, uniform)      tags one mesh per bite stage from make(name) -> (obj, inside)
-    plated_stages(ctx)                         held_stages over plated_piece: a per-food module's whole build
+    layered_inside(name, outer, middle, band, rough) a cut-face material: an outer layer round a middle one (a filled
+                                               pancake's dough round its syrup), by height in the piece
+    break_bits(obj, prefix, count, arc_deg, seed)   breaks the rings whose material is named `prefix`... into a few
+                                               short arcs scattered over the body (scallion bits)
+    held_stages(ctx, make, maps, uniform, lay_flat) tags one mesh per bite stage from make(name) -> (obj, inside)
+    plated_stages(ctx, lay_flat)               held_stages over plated_piece: a per-food module's whole build
     close_solid(obj)                           welds obj, caps each open rim and turns every face outward
+    settle_bits(obj, drop_loose)               seats each loose part on what is under it (drops one on nothing)
     complete_uv(obj)                           keeps obj's own UVs when they cover every face, else smart-unwraps it
-    fit_to_box(obj, box)                       turns, scales and moves obj onto a dumped stage box
-    bite_solid(obj, share, seed, inside)       cuts the bite from obj (an exact boolean)
+    fit_to_box(obj, box)                       turns, scales and moves obj into a dumped stage box
+    bite_solid(obj, share, seed, inside)       cuts the bite from obj, part by part
 """
 import importlib
 import math
 
 import bmesh
 import bpy
+import mathutils
 import numpy as np
+from mathutils.bvhtree import BVHTree
 
 from lib import bake, geometry
+from lib import materials as libmat
 from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
 
 from . import _bite, _held
@@ -40,16 +54,26 @@ BANCHAN = "Banchan"  # the banchan dish's recipe in the dump (where a food index
 PLATED_OWNERS = ("_plated", "_plated_food", "_stew")  # the plated dishes' helpers (m2's, m3's, m4's): each maps
 # the foods it serves in DISHES ({menu key: dish module}) and builds their morsels
 PAD = 0.01  # studs the bite's prism reaches past the piece above and below
-TALL = 1.15  # a fitted piece may stand this much taller than the parts box before it is pressed down
-WELD = 1e-5  # studs: vertices this close are merged before the cut, so the piece is one closed solid
+WELD = 1e-5  # studs: vertices this close are merged, so each part is one closed solid
 FLAT_FACE = 1e-10  # square studs: a face smaller than this has no area to texture
 FLAT_UV = 1e-14  # a face with area whose UV area is under this sits on one point of the map (a partial layer)
-SPLAY = 0.2  # radians between pieces held together
-FLOATER = 0.06  # a loose bit with under this share of the piece's vertices is checked for support after a bite
-REST = 0.004  # studs: a loose bit resting on nothing within this height of what is under it is dropped
+SPLAY = 0.2  # radians between banchan pieces held together
+REST = 0.004  # studs: a loose part this far above what is under it hovers
+BODY_SHARE = 0.25  # a part whose box is this share of the piece's (or the largest, or one at its floor) is its body
+SINK_SHARE = 0.25  # a seated part sinks this share of its own height into what holds it
+BOX_FLOOR = 1e-4  # studs: a flat part's least extent when its box volume is measured
+WHOLE_SHARE = 0.002  # a part whose box is under this share of the piece's (a grain, a seed) is bitten whole or not
+SLIVER = 0.12  # a part a cut leaves with under this share of its part's box (a shaving between teeth) goes
+ON_JAW = 1e-6  # studs: a vertex this near the jaw's outline in plan lies on the cut
+RIM_SMOOTH, RIM_PASSES = 0.5, 3  # the cut rim's softening: a smoothing factor and its passes
+THIN = 0.3  # with lay_flat, a loose part whose least spread is under this share of its most is a thin sheet
+STANDING = 0.5  # ... and it is laid down when its sheet's normal is closer to level than this (|normal z|)
 BITE_SEED = 13
 INSIDE_SCALE = 260.0  # per stud, the inside material's grain
 INSIDE_ROUGHNESS = 0.5
+LAYER_WAVE = 0.08  # a layered cut face's boundaries wander by this share of the piece's height
+LAYER_RELIEF = 0.0006  # studs, a layered cut face's crumb relief
+LAYER_EDGE = 0.04  # a layered cut face's boundaries blend over this share of the height
 MAPS = [MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]  # the dishes' looks vary roughness across a piece: it is baked
 TEX_SIZE = 512  # a small held piece's atlas (the meshes builder's ruling)
 # a banchan kind's inside colours, by the slot colours _banchan_look.colours gives (0-255 steps where shifted): the
@@ -62,6 +86,7 @@ INSIDE = {
     "cube": ("Food", None, 70, 40),
     "garlic": ("Food", "Core", 0, 0),
 }
+UP, DOWN = mathutils.Vector((0.0, 0.0, 1.0)), mathutils.Vector((0.0, 0.0, -1.0))
 
 
 class _Variant:
@@ -91,10 +116,11 @@ def _tone(rgb, step):
     return [min(max(c + step, 0), 255) for c in rgb]
 
 
-def banchan_piece(ctx, name, key, seed, count=1, apart=0.0):
+def banchan_piece(ctx, name, key, seed, count=1, apart=0.0, lift=0.0, smooth=0):
     """A banchan kind's piece (m1's sculpt and materials) as an object, and the material for its bitten inside.
-    count: pieces held together (the parts morsel's two bean sprouts), laid `apart` studs side by side, turned a
-    little apart."""
+    count: pieces held together (the parts morsel's two bean sprouts; a wad of spinach), each laid `apart` studs to the
+    side and `lift` of the first's height higher than the one before, turned a little apart. smooth: subdivision
+    levels (a thin slice of garlic is a smooth curve, not its sculpt's facets)."""
     from . import _banchan, _banchan_kinds, _banchan_look, _field
 
     kind = _banchan_kinds.KINDS[key](ctx.values, ctx.values["Models"])
@@ -105,6 +131,7 @@ def banchan_piece(ctx, name, key, seed, count=1, apart=0.0):
         if i:
             p.transform(_banchan._rot(SPLAY * i))
             p.v[:, 1] += apart * i
+            p.v[:, 2] += lift * np.ptp(parts[0].v[:, 2]) * i
         parts.append(p)
     part = parts[0] if count == 1 else _banchan.join(parts)
     w, h = part.island
@@ -112,6 +139,10 @@ def banchan_piece(ctx, name, key, seed, count=1, apart=0.0):
     obj = _banchan._object(name, [part], lambda p: [[(u / span, v / span) for u, v in f] for f in p.uv],
                            kind.slot_names())
     _banchan_look.Looks(kind, colours, 0.0, (0.0, 0.0), seed).dress(obj)
+    if smooth:
+        mod = obj.modifiers.new("Smooth", "SUBSURF")
+        mod.levels = mod.render_levels = smooth
+        geometry.apply_modifiers(obj)
     a_slot, b_slot, a_step, b_step = INSIDE[key]
     a = colours[a_slot]
     b = colours[b_slot] if b_slot else a
@@ -134,135 +165,269 @@ def plated_piece(ctx, name):
     return owner.morsel_piece(ctx, food, name), owner.morsel_inside(ctx, food)
 
 
-# ---------------------------------------------------------------- fitting and biting
+def layered_inside(name, outer, middle, band, rough):
+    """A cut face's material: `outer` (0-255 sRGB) below and above, `middle` between band (low, high: shares of the
+    piece's height, its generated texture space), the boundaries wavering and blended, a crumb relief; rough:
+    (outer, middle) roughness."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Metallic"].default_value = 0.0
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = INSIDE_SCALE
+    noise.inputs["Detail"].default_value = 6.0
+    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+    wave = nt.nodes.new("ShaderNodeMath")
+    wave.operation = "MULTIPLY_ADD"
+    nt.links.new(noise.outputs["Fac"], wave.inputs[0])
+    wave.inputs[1].default_value = LAYER_WAVE
+    nt.links.new(sep.outputs["Z"], wave.inputs[2])
+    lo, hi = (x + LAYER_WAVE / 2 for x in band)  # the wave adds noise (about 0.5) times LAYER_WAVE to the height
+    inner = [(lo - LAYER_EDGE, 0), (lo, 1), (hi, 1), (hi + LAYER_EDGE, 0)]
+    for socket, values in ((b.inputs["Base Color"], (libmat.linear_rgba(outer), libmat.linear_rgba(middle))),
+                           (b.inputs["Roughness"], ((rough[0],) * 3 + (1.0,), (rough[1],) * 3 + (1.0,)))):
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        els = ramp.color_ramp.elements
+        els[0].position, els[0].color = 0.0, values[0]
+        els[1].position, els[1].color = 1.0, values[0]
+        for pos, which in inner:
+            els.new(min(max(pos, 0.0), 1.0)).color = values[which]
+        nt.links.new(wave.outputs["Value"], ramp.inputs["Fac"])
+        nt.links.new(ramp.outputs["Color"], socket)
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Distance"].default_value = LAYER_RELIEF
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    return mat
 
-def _world(obj):
-    m = np.array(obj.matrix_world)
-    co = np.array([v.co for v in obj.data.vertices])
-    return co @ m[:3, :3].T + m[:3, 3]
+
+# ---------------------------------------------------------------- parts of a piece
+
+def _coords(obj):
+    co = np.empty(len(obj.data.vertices) * 3)
+    obj.data.vertices.foreach_get("co", co)
+    return co.reshape(-1, 3)
 
 
-def _set_world(obj, co):
-    geometry.bake_transform(obj)
-    obj.data.vertices.foreach_set("co", np.asarray(co, dtype=np.float64).ravel())
+def _islands(bm):
+    """The loose parts of a bmesh: [vertex index array], joined by edges."""
+    bm.verts.ensure_lookup_table()
+    seen = np.zeros(len(bm.verts), dtype=bool)
+    out = []
+    for v in bm.verts:
+        if seen[v.index]:
+            continue
+        stack, island = [v], []
+        seen[v.index] = True
+        while stack:
+            w = stack.pop()
+            island.append(w.index)
+            for e in w.link_edges:
+                o = e.other_vert(w)
+                if not seen[o.index]:
+                    seen[o.index] = True
+                    stack.append(o)
+        out.append(np.array(island, dtype=np.int64))
+    return out
+
+
+def _obj_islands(obj):
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    out = _islands(bm)
+    bm.free()
+    return out
+
+
+def _box_volume(pts):
+    return float(np.prod(np.maximum(np.ptp(pts, axis=0), BOX_FLOOR)))
+
+
+def _delete_verts(obj, idx):
+    if not len(idx):
+        return
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.verts[int(i)] for i in idx], context="VERTS")
+    bm.to_mesh(obj.data)
+    bm.free()
     obj.data.update()
 
 
-def _axis(plan):
-    c = plan.mean(axis=0)
-    w, v = np.linalg.eigh(np.cov((plan - c).T))
-    return c, v[:, int(np.argmax(w))]
-
-
-def fit_to_box(obj, box):
-    """Turns obj's long plan axis onto the box's longer plan side, scales it so its length along that side matches
-    the box's, centres it on the box in plan and stands it on the box's floor. box: a dumped stage box (Roblox)."""
-    lo, hi = np.array(box["min"]), np.array(box["max"])
-    blo = np.array([lo[0], -hi[2], lo[1]])  # Blender (x, -z, y)
-    bhi = np.array([hi[0], -lo[2], hi[1]])
-    size = bhi - blo
-    co = _world(obj)
-    c, ax = _axis(co[:, :2])
-    want = 0.0 if size[0] >= size[1] else math.pi / 2
-    turn = want - math.atan2(ax[1], ax[0])
-    ca, sa = math.cos(turn), math.sin(turn)
-    p = co[:, :2] - c
-    co[:, :2] = np.column_stack([p[:, 0] * ca - p[:, 1] * sa, p[:, 0] * sa + p[:, 1] * ca])
-    long_i = 0 if size[0] >= size[1] else 1
-    k = size[long_i] / max(np.ptp(co[:, long_i]), 1e-9)
-    co *= k
-    tall = np.ptp(co[:, 2])
-    if tall > size[2] * TALL:
-        co[:, 2] *= size[2] / tall  # a sculpt that stands taller than the parts piece is pressed down to its height
-    mid = (co.min(axis=0) + co.max(axis=0)) / 2
-    target = (blo + bhi) / 2
-    co[:, 0] += target[0] - mid[0]
-    co[:, 1] += target[1] - mid[1]
-    co[:, 2] += blo[2] - co[:, 2].min()
-    _set_world(obj, co)
-    return obj
-
-
-def _hull(points):
-    """The convex hull of plan points, counter-clockwise (monotone chain)."""
-    pts = sorted(set(map(tuple, np.round(points, 7))))
-    if len(pts) < 3:
-        return np.array(pts)
-
-    def cross(o, a, b):
-        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-
-    lower, upper = [], []
-    for p in pts:
-        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
-            lower.pop()
-        lower.append(p)
-    for p in reversed(pts):
-        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
-            upper.pop()
-        upper.append(p)
-    return np.array(lower[:-1] + upper[:-1])
-
-
-def _prism(name, loop, z0, z1, mat, uv_name):
-    """The bite's cutter; its UVs go in the layer `uv_name`, the piece's, so the cut faces carry them."""
+def _part_object(obj, keep, name):
+    """A new object holding only the vertices `keep` of obj (one loose part), with obj's materials and layers."""
+    me = obj.data.copy()
+    me.name = name
     bm = bmesh.new()
-    uv = bm.loops.layers.uv.new(uv_name)
-    lo_ring = [bm.verts.new((x, y, z0)) for x, y in loop]
-    hi_ring = [bm.verts.new((x, y, z1)) for x, y in loop]
-    span = max(np.ptp(loop[:, 0]), np.ptp(loop[:, 1]), z1 - z0, 1e-6)
-    n = len(loop)
-    for i in range(n):
-        j = (i + 1) % n
-        f = bm.faces.new((lo_ring[i], lo_ring[j], hi_ring[j], hi_ring[i]))
-        for lp in f.loops:
-            co = lp.vert.co
-            lp[uv].uv = ((co.x + co.y) / span % 1.0, (co.z - z0) / span)
-    for ring in (lo_ring, hi_ring[::-1]):
-        f = bm.faces.new(ring)
-        for lp in f.loops:
-            lp[uv].uv = (lp.vert.co.x / span % 1.0, lp.vert.co.y / span % 1.0)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new(name)
-    bm.to_mesh(mesh)
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    kept = set(int(i) for i in keep)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index not in kept], context="VERTS")
+    bm.to_mesh(me)
     bm.free()
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    obj.data.materials.append(mat)
-    return obj
+    part = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(part)
+    return part
 
 
-def bite_solid(obj, share, seed, inside):
-    """Cuts a toothed bite from obj taking `share` of its plan footprint from one end of its long axis: the jaw (as
-    _bite.solve lays it on the footprint's hull) extruded through the piece and subtracted. The cut faces take
-    `inside`. The result is closed again and its faces turned outward (a held piece shows every side)."""
-    close_solid(obj)
-    complete_uv(obj)
-    co = _world(obj)
-    c, ax = _axis(co[:, :2])
-    ang = math.atan2(ax[1], ax[0])
-    ca, sa = math.cos(-ang), math.sin(-ang)
-    p = co[:, :2] - c
-    local = np.column_stack([p[:, 0] * ca - p[:, 1] * sa, p[:, 0] * sa + p[:, 1] * ca])
-    jaw = _bite.solve(_hull(local), share, seed)
-    cb, sb = math.cos(ang), math.sin(ang)
-    loop = np.column_stack([jaw[:, 0] * cb - jaw[:, 1] * sb, jaw[:, 0] * sb + jaw[:, 1] * cb]) + c
-    cutter = _prism(obj.name + "Jaw", loop, co[:, 2].min() - PAD, co[:, 2].max() + PAD, inside,
-                    obj.data.uv_layers.active.name)
-    mod = obj.modifiers.new("Bite", "BOOLEAN")
-    mod.operation = "DIFFERENCE"
-    mod.solver = "EXACT"
-    mod.use_self = True
-    mod.use_hole_tolerant = True  # a dish's piece can carry small gaps its modeller never saw on the plate
-    mod.material_mode = "TRANSFER"
-    mod.object = cutter
-    geometry.apply_modifiers(obj)
-    bpy.data.objects.remove(cutter)
-    close_solid(obj)
-    _drop_floaters(obj)
-    _drop_empty_slots(obj)
-    return obj
+def _fixed(islands, co):
+    """The indices of the body's parts, by box volume (a shard's many vertices don't make it the body): the largest,
+    any with BODY_SHARE of the piece's box, any at the piece's floor."""
+    floor = co[:, 2].min()
+    whole = _box_volume(co)
+    vols = [_box_volume(co[isl]) for isl in islands]
+    largest = int(np.argmax(vols))
+    return {k for k, isl in enumerate(islands)
+            if k == largest or vols[k] >= BODY_SHARE * whole or co[isl, 2].min() <= floor + REST}
 
+
+def _move_island(obj, idx, matrix):
+    co = _coords(obj)
+    pts = np.column_stack([co[idx], np.ones(len(idx))]) @ np.array(matrix).T
+    co[idx] = pts[:, :3]
+    obj.data.vertices.foreach_set("co", co.ravel())
+    obj.data.update()
+
+
+def lay_flat(obj):
+    """Lays each thin loose part that stands on edge (a shard of shell) down on its face, turned about its middle."""
+    islands = _obj_islands(obj)
+    if len(islands) < 2:
+        return
+    co = _coords(obj)
+    fixed = _fixed(islands, co)
+    for k, isl in enumerate(islands):
+        if k in fixed or len(isl) < 3:
+            continue
+        pts = co[isl]
+        c = pts.mean(axis=0)
+        w, v = np.linalg.eigh(np.cov((pts - c).T))
+        if w[-1] <= 0 or math.sqrt(max(w[0], 0.0) / w[-1]) >= THIN:
+            continue
+        normal = mathutils.Vector(v[:, 0] if v[2, 0] >= 0 else -v[:, 0])
+        if abs(normal.z) >= STANDING:
+            continue
+        turn = normal.rotation_difference(UP).to_matrix().to_4x4()
+        at = mathutils.Matrix.Translation(c)
+        _move_island(obj, isl, at @ turn @ at.inverted())
+        print("m7 lay %s: part %d laid flat" % (obj.name, k))
+
+
+def settle_bits(obj, drop_loose):
+    """Seats each loose part (not the body: see _fixed) on what is under it, lowest first: one buried wholly inside
+    another part is raised until it rests on it, one hovering over REST above the surface under it is lowered onto
+    it, each sinking SINK_SHARE of its height; one partly pressed in stays. One with nothing under it is removed when
+    drop_loose (after a bite), else left. Surfaces are found by casting rays up and down from each vertex against the
+    other parts (faces turned outward: a ray up that meets a face facing up is inside that part)."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    islands = _islands(bm)
+    if len(islands) < 2:
+        bm.free()
+        return
+    bm.faces.ensure_lookup_table()
+    faces = [[v.index for v in f.verts] for f in bm.faces]
+    bm.free()
+    co = _coords(obj)
+    owner = np.empty(len(co), dtype=np.int64)
+    for k, isl in enumerate(islands):
+        owner[isl] = k
+    face_owner = np.array([owner[f[0]] for f in faces])
+    fixed = _fixed(islands, co)
+    alive = np.ones(len(islands), dtype=bool)
+    moved = dropped = 0
+    for k in sorted(set(range(len(islands))) - fixed, key=lambda i: co[islands[i], 2].min()):
+        others = [faces[i] for i in np.flatnonzero((face_owner != k) & alive[face_owner])]
+        if not others:
+            continue
+        tree = BVHTree.FromPolygons([tuple(p) for p in co], others)
+        idx = islands[k]
+        inside, gaps, raise_by = 0, [], 0.0
+        for p in co[idx]:
+            at = mathutils.Vector(p)
+            hit, normal, _, dist = tree.ray_cast(at, UP)
+            if hit is not None and normal.z > 0:
+                inside += 1
+                raise_by = max(raise_by, dist)
+            hit, normal, _, dist = tree.ray_cast(at, DOWN)
+            if hit is not None and normal.z > 0:
+                gaps.append(dist)
+        sink = SINK_SHARE * np.ptp(co[idx, 2])
+        if inside == len(idx):
+            co[idx, 2] += raise_by - sink
+            moved += 1
+        elif not inside and gaps and min(gaps) > REST:
+            co[idx, 2] -= min(gaps) + sink
+            moved += 1
+        elif not inside and not gaps and drop_loose:
+            alive[k] = False
+            dropped += 1
+    obj.data.vertices.foreach_set("co", co.ravel())
+    obj.data.update()
+    _delete_verts(obj, np.concatenate([islands[k] for k in np.flatnonzero(~alive)]) if dropped else [])
+    if moved or dropped:
+        print("m7 settle %s: %d parts seated, %d with nothing under them dropped" % (obj.name, moved, dropped))
+
+
+def break_bits(obj, prefix, count, arc_deg, seed):
+    """Breaks each loose part using a material named `prefix`... (a scallion ring) into `count` short arcs of arc_deg
+    round its middle, and scatters them over the body's top in plan, each turned at random (settle_bits seats them;
+    close_solid caps their ends)."""
+    slots = {i for i, m in enumerate(obj.data.materials) if m is not None and m.name.startswith(prefix)}
+    if not slots:
+        return
+    islands = _obj_islands(obj)
+    co = _coords(obj)
+    fixed = _fixed(islands, co)
+    body = np.concatenate([islands[k] for k in fixed])
+    centre = co[body, :2].mean(axis=0)
+    reach = 0.5 * np.ptp(co[body, :2], axis=0).min() / 2
+    rnd = np.random.default_rng(seed)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    owner = np.empty(len(co), dtype=np.int64)
+    for k, isl in enumerate(islands):
+        owner[isl] = k
+    rings = {owner[f.verts[0].index] for f in bm.faces if f.material_index in slots} - fixed
+    kill = []
+    for k in rings:
+        mid = co[islands[k], :2].mean(axis=0)
+        starts = (np.arange(count) / count + rnd.uniform(0, 1.0 / count, count)) * 2 * math.pi
+        for f in bm.faces:
+            if owner[f.verts[0].index] != k:
+                continue
+            fc = f.calc_center_median()
+            a = math.atan2(fc.y - mid[1], fc.x - mid[0]) % (2 * math.pi)
+            if not np.any(((a - starts) % (2 * math.pi)) < math.radians(arc_deg)):
+                kill.append(f)
+    bmesh.ops.delete(bm, geom=kill, context="FACES")
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    islands = _obj_islands(obj)
+    co = _coords(obj)
+    owner = np.empty(len(co), dtype=np.int64)
+    for k, isl in enumerate(islands):
+        owner[isl] = k
+    bits = {owner[p.vertices[0]] for p in obj.data.polygons if p.material_index in slots} - _fixed(islands, co)
+    for k in sorted(bits):
+        isl = islands[k]
+        c = co[isl].mean(axis=0)
+        r, a = reach * math.sqrt(rnd.uniform()), rnd.uniform(0, 2 * math.pi)
+        to = mathutils.Vector((centre[0] + r * math.cos(a), centre[1] + r * math.sin(a), c[2]))
+        m = (mathutils.Matrix.Translation(to) @ mathutils.Matrix.Rotation(rnd.uniform(0, 2 * math.pi), 4, "Z")
+             @ mathutils.Matrix.Translation(-mathutils.Vector(c)))
+        _move_island(obj, isl, m)
+    print("m7 bits %s: %d rings broken into %d bits" % (obj.name, len(rings), len(bits)))
+
+
+# ---------------------------------------------------------------- closing and UVs
 
 def _face_areas(me, coords):
     """Each polygon's area from per-loop 2D or 3D coordinates (a fan from its first corner)."""
@@ -289,63 +454,15 @@ def complete_uv(obj):
         n = len(me.loops)
         vi = np.empty(n, dtype=np.int64)
         me.loops.foreach_get("vertex_index", vi)
-        co = np.empty(len(me.vertices) * 3)
-        me.vertices.foreach_get("co", co)
         uv = np.empty(n * 2)
         me.uv_layers.active.data.foreach_get("uv", uv)
-        solid = _face_areas(me, co.reshape(-1, 3)[vi]) > FLAT_FACE
+        solid = _face_areas(me, _coords(obj)[vi]) > FLAT_FACE
         if not np.any(solid & (_face_areas(me, uv.reshape(-1, 2)) < FLAT_UV)):
             return obj
     while me.uv_layers:
         me.uv_layers.remove(me.uv_layers[0])
     bake.ensure_uv(obj)
     return obj
-
-
-def _drop_floaters(obj):
-    """Removes small loose bits the bite left resting on nothing (a seed whose leaf was bitten away). A bit that
-    reaches the piece's floor is never one: a piece of many small parts (a clump of grains) keeps its body."""
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    bm.verts.ensure_lookup_table()
-    seen, islands = set(), []
-    for v in bm.verts:
-        if v.index in seen:
-            continue
-        stack, island = [v], []
-        seen.add(v.index)
-        while stack:
-            w = stack.pop()
-            island.append(w)
-            for e in w.link_edges:
-                o = e.other_vert(w)
-                if o.index not in seen:
-                    seen.add(o.index)
-                    stack.append(o)
-        islands.append(island)
-    co = np.array([v.co[:] for v in bm.verts])
-    floor = co[:, 2].min()
-    drop = []
-    for island in islands:
-        if len(island) >= FLOATER * len(bm.verts):
-            continue
-        idx = np.array([v.index for v in island])
-        mine = co[idx]
-        lo = mine[:, 2].min()
-        if lo <= floor + REST:
-            continue
-        reach = max(np.ptp(mine[:, 0]), np.ptp(mine[:, 1])) / 2 + REST
-        centre = mine[:, :2].mean(axis=0)
-        others = np.setdiff1d(np.arange(len(co)), idx)
-        near = others[np.hypot(co[others, 0] - centre[0], co[others, 1] - centre[1]) < reach]
-        under = co[near, 2][co[near, 2] <= lo + REST]
-        if len(under) == 0 or lo - under.max() > REST:
-            drop += island
-    if drop:
-        bmesh.ops.delete(bm, geom=drop, context="VERTS")
-    bm.to_mesh(obj.data)
-    bm.free()
-    obj.data.update()
 
 
 def _cap_uv(face, uv):
@@ -366,7 +483,7 @@ def _cap_uv(face, uv):
 
 
 def close_solid(obj):
-    """Makes obj one closed, outward-facing solid: welds near vertices, caps each open rim (a piece built open
+    """Makes obj a set of closed, outward-facing solids: welds near vertices, caps each open rim (a piece built open
     underneath, a gap a cut left) with faces of the material beside it, laid flat in the UVs, and turns every face
     outward (Roblox culls back faces). Prints what it capped and any edge still open, for the run's log. Applies obj's
     modifiers first (a solidify or subdivision a modeller left on the piece shapes what is closed)."""
@@ -412,6 +529,41 @@ def _drop_empty_slots(obj):
     obj.data.update()
 
 
+# ---------------------------------------------------------------- fitting
+
+def _axis(plan):
+    c = plan.mean(axis=0)
+    w, v = np.linalg.eigh(np.cov((plan - c).T))
+    return c, v[:, int(np.argmax(w))]
+
+
+def fit_to_box(obj, box):
+    """Turns obj's long plan axis onto the box's longer plan side, scales it uniformly to the largest size that fits
+    inside the box, centres it on the box in plan and stands it on the box's floor. box: a dumped stage box
+    (Roblox)."""
+    geometry.bake_transform(obj)
+    lo, hi = np.array(box["min"]), np.array(box["max"])
+    blo = np.array([lo[0], -hi[2], lo[1]])  # Blender (x, -z, y)
+    bhi = np.array([hi[0], -lo[2], hi[1]])
+    size = bhi - blo
+    co = _coords(obj)
+    c, ax = _axis(co[:, :2])
+    want = 0.0 if size[0] >= size[1] else math.pi / 2
+    turn = want - math.atan2(ax[1], ax[0])
+    ca, sa = math.cos(turn), math.sin(turn)
+    p = co[:, :2] - c
+    co[:, :2] = np.column_stack([p[:, 0] * ca - p[:, 1] * sa, p[:, 0] * sa + p[:, 1] * ca])
+    co *= float(np.min(size / np.maximum(np.ptp(co, axis=0), 1e-9)))
+    mid = (co.min(axis=0) + co.max(axis=0)) / 2
+    target = (blo + bhi) / 2
+    co[:, 0] += target[0] - mid[0]
+    co[:, 1] += target[1] - mid[1]
+    co[:, 2] += blo[2] - co[:, 2].min()
+    obj.data.vertices.foreach_set("co", co.ravel())
+    obj.data.update()
+    return obj
+
+
 def parts_box(ctx, stage):
     """The parts version's true box at a stage (Roblox {min, max}): each piece's own shape (a Cylinder round its X
     axis, a Ball round its centre, a Block's corners) at its cf, so a tipped disc's box is not its block's."""
@@ -437,13 +589,159 @@ def parts_box(ctx, stage):
     return {"min": list(allp.min(axis=0)), "max": list(allp.max(axis=0))}
 
 
-def held_stages(ctx, make, maps=MAPS, uniform=None):
+# ---------------------------------------------------------------- biting
+
+def _hull(points):
+    """The convex hull of plan points, counter-clockwise (monotone chain)."""
+    pts = sorted(set(map(tuple, np.round(points, 7))))
+    if len(pts) < 3:
+        return np.array(pts)
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return np.array(lower[:-1] + upper[:-1])
+
+
+def _jaw(co, share, seed):
+    """The bite's plan outline: the jaw _bite.solve lays on the footprint's hull, taking `share` of it from one end of
+    its long axis."""
+    c, ax = _axis(co[:, :2])
+    ang = math.atan2(ax[1], ax[0])
+    ca, sa = math.cos(-ang), math.sin(-ang)
+    p = co[:, :2] - c
+    local = np.column_stack([p[:, 0] * ca - p[:, 1] * sa, p[:, 0] * sa + p[:, 1] * ca])
+    jaw = _bite.solve(_hull(local), share, seed)
+    cb, sb = math.cos(ang), math.sin(ang)
+    return np.column_stack([jaw[:, 0] * cb - jaw[:, 1] * sb, jaw[:, 0] * sb + jaw[:, 1] * cb]) + c
+
+
+def _prism(name, loop, z0, z1, mat, uv_name):
+    """The bite's cutter; its UVs go in the layer `uv_name`, the piece's, so the cut faces carry them: the walls one
+    unbroken strip round the outline, the ends flat."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new(uv_name)
+    lo_ring = [bm.verts.new((x, y, z0)) for x, y in loop]
+    hi_ring = [bm.verts.new((x, y, z1)) for x, y in loop]
+    span = max(np.ptp(loop[:, 0]), np.ptp(loop[:, 1]), z1 - z0, 1e-6)
+    along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(np.vstack([loop, loop[:1]]), axis=0).T))]) / span
+    n = len(loop)
+    for i in range(n):
+        j = (i + 1) % n
+        f = bm.faces.new((lo_ring[i], lo_ring[j], hi_ring[j], hi_ring[i]))
+        for lp, u in zip(f.loops, (along[i], along[i + 1], along[i + 1], along[i])):
+            lp[uv].uv = (u, (lp.vert.co.z - z0) / span)
+    for ring in (lo_ring, hi_ring[::-1]):
+        f = bm.faces.new(ring)
+        for lp in f.loops:
+            lp[uv].uv = ((lp.vert.co.x - loop[:, 0].min()) / span, (lp.vert.co.y - loop[:, 1].min()) / span)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    return obj
+
+
+def _cut(part, cutter):
+    """Subtracts the cutter from one closed part (an exact boolean on that part alone); (faces before, after)."""
+    before = len(part.data.polygons)
+    mod = part.modifiers.new("Bite", "BOOLEAN")
+    mod.operation = "DIFFERENCE"
+    mod.solver = "EXACT"
+    mod.use_self = False
+    mod.use_hole_tolerant = True  # a dish's piece can carry small gaps its modeller never saw on the plate
+    mod.material_mode = "TRANSFER"
+    mod.object = cutter
+    geometry.apply_modifiers(part)
+    return before, len(part.data.polygons)
+
+
+def _drop_slivers(part, whole):
+    """Removes the pieces of a cut part whose box is under SLIVER of the part's box before the cut; how many."""
+    islands = _obj_islands(part)
+    co = _coords(part)
+    gone = [isl for isl in islands if _box_volume(co[isl]) < SLIVER * whole]
+    _delete_verts(part, np.concatenate(gone) if gone else [])
+    return len(gone)
+
+
+def _soften_rim(obj, loop):
+    """Smooths the vertices where the cut walls meet the food's skin (a paper-thin lip between teeth)."""
+    a, b = _held.loop_segments(loop)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    co = np.array([v.co[:] for v in bm.verts])
+    on = _held.seg_distance(co[:, :2], a, b) < ON_JAW
+    wall = [all(on[v.index] for v in f.verts) for f in bm.faces]
+    rim = {v for f, w in zip(bm.faces, wall) if not w for v in f.verts if on[v.index]}
+    rim = [v for v in rim if any(wall[g.index] for g in v.link_faces)]
+    for _ in range(RIM_PASSES if rim else 0):
+        bmesh.ops.smooth_vert(bm, verts=rim, factor=RIM_SMOOTH, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def bite_solid(obj, share, seed, inside):
+    """Cuts a toothed bite from obj taking `share` of its plan footprint from one end of its long axis, part by part
+    (see the module header); the cut faces take `inside`."""
+    geometry.bake_transform(obj)
+    close_solid(obj)
+    complete_uv(obj)
+    co = _coords(obj)
+    loop = _jaw(co, share, seed)
+    cutter = _prism(obj.name + "Jaw", loop, co[:, 2].min() - PAD, co[:, 2].max() + PAD, inside,
+                    obj.data.uv_layers.active.name)
+    gone = _bite.inside(co[:, :2], loop)
+    whole = _box_volume(co)
+    drop, cut = [], []
+    for isl in _obj_islands(obj):
+        g = gone[isl]
+        small = _box_volume(co[isl]) < WHOLE_SHARE * whole
+        if not g.any() or (small and not _bite.inside(co[isl, :2].mean(axis=0)[None, :], loop)[0]):
+            continue
+        (drop if g.all() or small else cut).append(isl)
+    parts = [(_part_object(obj, isl, "%sPart%d" % (obj.name, i)), _box_volume(co[isl])) for i, isl in enumerate(cut)]
+    _delete_verts(obj, np.concatenate(drop + cut) if drop or cut else [])
+    for part, vol in parts:
+        before, after = _cut(part, cutter)
+        print("m7 bite %s: %d faces cut to %d, %d shavings dropped" % (part.name, before, after,
+                                                                       _drop_slivers(part, vol)))
+    bpy.data.objects.remove(cutter)
+    if parts:
+        geometry.join(obj.name, [obj] + [p for p, _ in parts])
+    close_solid(obj)
+    settle_bits(obj, drop_loose=True)
+    _soften_rim(obj, loop)
+    _drop_empty_slots(obj)
+    return obj
+
+
+def held_stages(ctx, make, maps=MAPS, uniform=None, lay_flat_bits=False):
     """One tagged mesh per bite stage with pieces: make(name) -> (obj, inside) builds the whole piece afresh (the same
-    piece each call), fitted to the stage's box and bitten by the stage's share."""
+    piece each call), closed, seated (lay_flat_bits: thin standing parts laid down first), fitted to the stage's box
+    and bitten by the stage's share."""
     out = []
     for stage, share in _held.bitten_stages(ctx):
         obj, inside = make(ctx.mesh_name(stage))
+        geometry.bake_transform(obj)
         close_solid(obj)
+        if lay_flat_bits:
+            lay_flat(obj)
+        settle_bits(obj, drop_loose=False)
         complete_uv(obj)
         fit_to_box(obj, parts_box(ctx, stage))
         if share > 0:
@@ -454,6 +752,6 @@ def held_stages(ctx, make, maps=MAPS, uniform=None):
     return out
 
 
-def plated_stages(ctx):
+def plated_stages(ctx, lay_flat_bits=False):
     """The bite stages of a plated dish's morsel (plated_piece), for a thin per-food module."""
-    return held_stages(ctx, lambda name: plated_piece(ctx, name))
+    return held_stages(ctx, lambda name: plated_piece(ctx, name), lay_flat_bits=lay_flat_bits)
