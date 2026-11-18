@@ -674,7 +674,7 @@ do
 	local EatHandWorld = serverModule("EatHandWorld", { ["./EatNames"] = EatNames })
 	local Hand = requireModule(foodModules.Hand)
 	local A, H, T = KitM.Food.Detail.Attr, KitM.Food.Hand, KitM.Food.Table
-	local liftCfg = { Piece = KitM.Food.Eat.Piece, SpoonItems = H.SpoonItems, Kind = EatNames.KIND, Recipe = EatNames.RECIPE }
+	local liftCfg = { Piece = KitM.Food.Eat.Piece, Kind = EatNames.KIND, Recipe = EatNames.RECIPE }
 	local layNames = { A = A, spot = requireModule(foodModules.Spots).ATTR.Spot, item = Hand.ENTRY.Item,
 		sideClass = T.SideGrillClass }
 	local steel = KitM.Palette.Stainless[2]:ToHex()

@@ -18,8 +18,11 @@
 --   ToolNames.GEAR         gear values of Kit.Food.Tools.GearAttribute that DalbitFood owns: Work, a role kit's work
 --                          tool (brief 61, WorkGear): the hotbar's WORK tone (HotbarRing), never counted toward
 --                          Kit.Food.Tools.Max (ToolRules.isGear), and the food hand stands down while one is out
---                          (WorkStandDown). Kit.Food.Tools.GearDance is Kit's own
--- Types: ToolKind, ToolAct.
+--                          (WorkStandDown). Chopsticks and Scissors, the seated tools (brief 74 item 35): given on sitting
+--                          at a table and taken on standing (ToolSeats), never counted toward Kit.Food.Tools.Max, and the
+--                          hand stays on while one is out; Chopsticks is Hand.UTENSIL.Chopsticks's value. Each is also its
+--                          Tool's Name and its Kit.Food.Tools.Grip row's key. Kit.Food.Tools.GearDance is Kit's own
+-- Types: ToolKind, ToolAct, SeatGear.
 -- ModuleScript at ReplicatedStorage.DalbitFood.ToolNames. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/ToolNames.luau.
 
@@ -85,8 +88,14 @@ ToolNames.REMOTE_CLASS = table.freeze({
 	[ToolNames.REMOTE.ToolsResult] = EVENT,
 } :: { [string]: string })
 
+export type SeatGear = "Chopsticks" | "Scissors"
+
+type GearNames = { Work: string, Chopsticks: SeatGear, Scissors: SeatGear }
+
 ToolNames.GEAR = table.freeze({
 	Work = "Work",
-})
+	Chopsticks = (Hand.UTENSIL.Chopsticks :: string) :: SeatGear,
+	Scissors = "Scissors" :: SeatGear,
+}) :: GearNames
 
 return table.freeze(ToolNames)

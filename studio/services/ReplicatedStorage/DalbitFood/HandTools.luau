@@ -10,7 +10,7 @@
 -- and its spots as for a held item, the landing spot bright with a ghost of the Tool's model (its utensil left out,
 -- standing on its foot) where ToolIntent puts it (answers 18, 73, 141); off it nothing glows, since a click eats. With
 -- no tool out, the hand-held item's ghost is its model the same way when it rides a utensil (a strip off a platter on
--- its tongs: HandGhost), else the model as it is.
+-- its chopsticks: HandGhost), else the model as it is.
 --   A press (press: a click, a tap, the gamepad's trigger, Backspace): ToolIntent.press on the hit. Tools acts go out on
 -- Remotes.Tools (seq, act, ...) as ToolServer reads them: Use (), Drop (), PutBack, Grill, Scrap (key, spotId, at: the
 -- landing in the world), Dip (key, spotId, at: the same, onto the dipping dish), Fold (key, leafId), Mix (key, id). A Use plays its gesture and its bite, sip or swig sound at
@@ -28,8 +28,8 @@
 -- takes a bite or sip (58). B is the hotbar's. Neither acts in photo mode (InputGate, Kit.PhotoMode.Attribute); the
 -- hand client gates its own presses and hover the same way. While a work tool is out (WorkStandDown) a press does
 -- nothing here: the work client has the click, the tap and the gamepad's Use.
---   The hand's IK lets go of the arm while a gesture plays (pausedUntil); seated or on foot it carries nothing while a
--- tool is out (holdsTool) and plays only a click's reach: the server's hold pose has the arm.
+--   The hand's IK lets go of the arm while a gesture plays (pausedUntil); on foot it carries nothing while a tool is
+-- out (holdsTool) and plays only a click's reach (the server's hold pose has the arm); seated, the arm is HandSeatArm's.
 --   The pour glow (pourGlow, answers 55, 93): holding the water bottle or with a bottle tool out, another diner's
 -- held-out glass tool under the cursor that the bottle pours into (ToolHit.pours) is outlined, on the pourer's screen
 -- only.
@@ -38,6 +38,10 @@
 --       session (Scope) }
 --   tools.out(character) -> ToolIntent.Tool?, Tool?   the tool out
 --   tools.holdsTool(character) -> boolean             a food or drink Tool is out (no allocation: per frame)
+--   tools.seated(character) -> ToolNames.SeatGear?    the seated CHOPSTICKS or SCISSORS Tool out (brief 74 item 35): its
+--       Kit.Food.Tools.GearAttribute, a ToolNames.GEAR value, nil for none; HandIntent reads it as HeldState.tool. With
+--       it out the hand is the empty hand: a click loads food into the chopsticks or the scissors cut, and the arm
+--       follows the cursor (holdsTool is false for it)
 --   tools.hover(sense, heldKind, heldModel) -> glowKind?, ghostModel?   at each scan: with a tool out, sets
 --       sense.hovered and sense.landing (ToolIntent's) and the top glow; returns the kind the spots glow for and the
 --       ghost's model; with none, heldKind and the ghost's model of heldModel (the character's held item, if any)
@@ -107,6 +111,7 @@ export type Deps = {
 export type Tools = {
 	out: (character: Model) -> (ToolIntent.Tool?, Tool?),
 	holdsTool: (character: Model) -> boolean,
+	seated: (character: Model) -> ToolNames.SeatGear?,
 	hover: (sense: Sense, heldKind: string?, heldModel: Instance?) -> (string?, Instance?),
 	press: (sense: Sense?, diner: Model?, input: ToolIntent.Input) -> (boolean, HandIntent.Intent?),
 	pausedUntil: () -> number?,
@@ -204,6 +209,13 @@ function HandTools.new(deps: Deps): Tools
 
 	function tools.holdsTool(character: Model): boolean
 		return toolOf(character, A.Kind) ~= nil
+	end
+
+	function tools.seated(character: Model): ToolNames.SeatGear?
+		local t = character:FindFirstChildOfClass(ROBLOX.Tool)
+		local gear = if t ~= nil then t:GetAttribute(T.GearAttribute) else nil
+		local G = ToolNames.GEAR
+		return if gear == G.Chopsticks then G.Chopsticks elseif gear == G.Scissors then G.Scissors else nil
 	end
 
 	function tools.pausedUntil(): number?
