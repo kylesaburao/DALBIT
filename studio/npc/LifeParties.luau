@@ -265,7 +265,7 @@ local function removeParty(p: Party, keepGuests: boolean?)
 	finishArrival(p)
 	if p.depart then
 		pcall(p.depart.release)
-		p.depart = nil
+		p.depart, p.boardSpots = nil, nil
 	end
 	if p.state ~= State.Gone then
 		loss(p, "removed from the house in " .. p.state)
