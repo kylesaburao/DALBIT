@@ -62,3 +62,10 @@ Builder **quality** (TestPlace3, port 34875).
    Plan.luau, then both retire; `npc_approaches --plan` is dropped; `seoul_plan_diff` retires (plandiff covers it);
    `mock_snapshot` ports with the gate scripts; the Seoul roof port (removing the `structural_all` fix-up) is rust's,
    last in order.
+
+## MOONLIGHT turn release (2026-11-17, asked by dir5)
+
+The user released quality's MOONLIGHT turn ("Release it"): q70-ledge (set-down anchors on ledges and counters, after
+q70-spots lands), q70-dupes (unique street sound names) and q70-buildperf (club and stadium rigs sleep when far). It runs
+after gust's MOONLIGHT tuning Play, then one short check Play: rigs stay on in view and wake without a flash, one
+set-down at a ledge, and the host greeting a sky-car party (npc-clock's skycar-desk). The user saves afterwards.
