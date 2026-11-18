@@ -9691,7 +9691,12 @@ Kit.ClubLife.Show = table.freeze({
 	-- 76 item 9 (the user: "Brighter, snappier, a touch thicker"): more solid and brighter than the built beam and a touch
 	-- thicker, under Rave.Levels'; starting values for the Play look check. The stadium reads these too (its beams also
 	-- take its Beams' LaserBrightness, already the Beam's documented top)
-	RoomClub = table.freeze({ LaserT = Kit.Detail.LASER_T / 2, LaserBrightness = 1.5, LaserWidth = 1.2, SweepScale = 1 }),
+	RoomClub = table.freeze({
+		LaserT = Kit.Detail.LASER_T / 2,
+		LaserBrightness = 1.5,
+		LaserWidth = 1.2,
+		SweepScale = 1,
+	}),
 	-- the atmosphere's calibration for ECLIPSE (Show/Atmosphere's AtmosphereParams, studio/club/client/RoomHaze.luau):
 	-- a density of 1 is today's haze (Rave.Haze's Density of the pit's build rate, Base of it in the pit and the rest
 	-- in the field), so a preset's Target 1 at multiplier 1 is today's look.
