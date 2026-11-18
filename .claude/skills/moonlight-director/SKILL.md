@@ -55,7 +55,7 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` and `docs/
   4. after `checkout --detach`, `curl :PORT/api/rojo` returns 200.
   5. the place holder runs the size compare `places.sh move` prints before any Play there (`docs/ops/rojo.md` "Rojo quirks";
      2026-11-13: TestPlace's Rojo missed a move's new files and a Play was lost). The disk tsv comes from that place's own
-     served checkout (`msizes disk` there); untracked files in a checkout are served too.
+     served checkout (`tools/rs/bin/msizes disk` there); untracked files in a checkout are served too.
 
   If the folder check prints anything, stop the serve, move, restart, and ask the user to reconnect.
 - Never restart a connected serve without a reason.
