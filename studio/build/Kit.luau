@@ -17055,14 +17055,10 @@ Kit.Food.Hand.Seated = {
 	-- the hand reaches ArmLength of the arm's own length (upper arm, lower arm, half the hand) from the shoulder, so the
 	-- elbow never locks straight
 	ArmLength = 0.95,
-	-- the body leans forward at the waist up to LeanMax degrees, only as far as the arm needs, so the arm and body cover
-	-- the diner's whole setting, about 2.5 studs past the table's edge (the director, brief 74 item 40); past that a
-	-- target is out of reach and not usable (the arm rests; the click still acts). From estimates, tuned in Play: a
-	-- default R15 arm of 1.17 + 1.05 + 0.15 = 2.37 studs reaches 2.37 x 0.95 = 2.25; the shoulder sits about 0.7
-	-- behind the edge, 1.5 over the top and 1.3 over the waist, so the point 2.5 past the edge on the top is 3.2 ahead
-	-- of the waist and 0.2 below it. Leant 60 degrees the shoulder is 1.3 sin 60 = 1.13 ahead and 1.3 cos 60 = 0.65
-	-- over the waist: the point is 2.07 ahead and 0.85 below it, sqrt(2.07^2 + 0.85^2) = 2.24, within the 2.25
-	LeanMax = 60,
+	-- the body leans forward at the waist up to LeanMax degrees, only as far as the arm needs: a natural lean at a
+	-- table, never a bow (the director, brief 74 item 40); a target beyond what the arm reaches at this lean is out of
+	-- reach, so the arm rests and the click still acts (the server judges reach)
+	LeanMax = 20,
 	-- the elbow's pole, an Attachment under the upper torso PoleOut to the arm's side and PoleDown below its centre: the
 	-- elbow bends down and out
 	PoleOut = 2,
