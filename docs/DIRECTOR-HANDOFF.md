@@ -33,6 +33,7 @@ Areas from dir5: lasers, meshes, rust, gust (builders as subagents; each area fi
 - **npc-clock** (`docs/builders/npc-clock.md`): `npc-clock/test-budget` b39a9e055: rebase, then land.
 - **quality**: idle at about 397k tokens; start it fresh on its next work.
 - d2's areas (lasers, meshes, rust, gust): d2's handoff 26c7bad22. rust still owes the land.sh rewrite, the gate patch the user applies, and the prompt_text Rust check.
+- Next session, rust (the user chose A and B, 2026-11-18; "DO NOT START THIS THIS SESSION"): (A) branches reuse main's prebuilt Rust tools unless they change that tool's source; (B) after the Kit split lands, which_suites selects suites by the Kit sections a change touches.
 - Next pass: sky mask fetch slicing, the 6 music ids ("Asset type does not match"), the stew spoonful look, the legacy EatHold morsel.
 
 Places open: MOONLIGHT (34872), TestPlace (34874, 3464c6a55), TestPlace2 (34873, 361bbd95b), TestPlace3 (34875,
