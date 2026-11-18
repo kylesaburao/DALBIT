@@ -16943,6 +16943,9 @@ Kit.Celeb = {
 	-- (StandSearch), else it is left out and the guard stops near the table: enough to pass a table's chairs (a chair row's
 	-- reach, past the table's half-depth, plus a path agent's half)
 	StandSteps = 4,
+	-- a star lent to the club (GuestSet) returns to its party after this many seconds: the user's 10 minutes, brief 70
+	-- item 5
+	LentLimit = 600,
 	-- meetings (57, 72): a walking star passing within an aisle of another star's table toasts with it
 	MeetReach = Plan.CLEAR_AISLE,
 	-- the photocard (53, 58, 62, 65): one per star, held for the session (6c saves it); a thin Part whose two faces are
