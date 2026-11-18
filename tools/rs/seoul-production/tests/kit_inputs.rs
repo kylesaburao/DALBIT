@@ -9,9 +9,9 @@
 //! - `seoul_production.py` `_kit_number`: `Detail.LASER_HEAD_CLEAR` and the `Show`/`Cones` pan, tilt and acceleration.
 //! - `_rams.py`: `ShowVenues.hanmadang.Ripple.Travel`.
 //! - `_kitrig.py`: `ShowVenues.hanmadang.Rig` (every leaf) and `LaserRigNames` (every leaf).
-//! - `_checks.py`: the names of `Kit.Palette`'s entries and of the `Finish` entries of the Kit tables a Production
-//!   finish names (`FINISH_TABLES`). The Python reads every table's `Finish` names, but looks up only the finishes
-//!   Production names, so a table none of them names can't change a page.
+//! - `_checks.py`: the names of `Kit.Palette`'s entries (whole: the Palette is frozen, so growth is a real event) and,
+//!   for each Kit finish a Production finish names (`FINISH_NAMES`), whether that entry exists in its table's `Finish`.
+//!   The Python reads every table's `Finish` names but looks up only those, so other finishes can come and go.
 //!
 //! `Detail.Fixture` is read from the Production tables (the plan), not from Kit.luau text, so it isn't pinned here.
 //!
@@ -59,8 +59,10 @@ const NUMBERS: &[&[&str]] = &[
 ];
 const LEAF_TABLES: &[&[&str]] = &[&["ShowVenues", "hanmadang", "Rig"], &["LaserRigNames"]];
 const FINISH: &str = "Finish";
-/// The Kit tables whose `Finish` entries a Production finish names (`seoul_production.py` `FINISH`, the `K:` values).
-const FINISH_TABLES: &[&str] = &["SeoulTowers"];
+/// The `(table, entry)` of every `K:<table>.<entry>` finish the Production Python names: `seoul_production.py`
+/// `FINISH` has one (`tower_white`), and no other `seoul_production*.py` names a `K:` finish. The frozen Python is this
+/// list's one home until the Rust port.
+const FINISH_NAMES: &[(&str, &str)] = &[("SeoulTowers", "TowerWhite")];
 const PALETTE: &str = "Palette";
 
 /// The repo's root.
@@ -145,10 +147,11 @@ fn collect(kit: &Kit) -> (BTreeMap<String, String>, Vec<String>) {
         }
         Err(e) => errors.push(format!("{ROOT}.{PALETTE} can't be read: {e:?}")),
     }
-    for table in FINISH_TABLES {
+    for (table, entry) in FINISH_NAMES {
         match kit.keys(&[table, FINISH]) {
             Ok(entries) => {
-                out.insert(format!("{ROOT}.{table}.{FINISH} names"), names(&entries));
+                let has = entries.contains(&Key::Name((*entry).to_owned()));
+                out.insert(format!("{ROOT}.{table}.{FINISH} has {entry}"), has.to_string());
             }
             Err(e) => errors.push(format!("{ROOT}.{table}.{FINISH} can't be read: {e:?}")),
         }
