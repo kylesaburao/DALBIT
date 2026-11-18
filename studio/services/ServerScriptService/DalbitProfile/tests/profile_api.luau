@@ -83,6 +83,7 @@ type Log = {
 	toasts: { any },
 	warns: { string },
 	saves: number,
+	quiet: boolean?, -- the quiet argument the last grant that landed received
 }
 
 -- a runtime on one fake player with the given factor; `loaded` false gives no state
@@ -143,9 +144,12 @@ local function rig(factor: number, loaded: boolean)
 		isStaff = function(_p: Player): boolean
 			return false
 		end,
-		grant = function(p: Player, _st: ProfileState.State, ok: boolean, e: any): boolean
+		grant = function(p: Player, _st: ProfileState.State, ok: boolean, e: any, quiet: boolean?): boolean
 			if ok then
-				table.insert(log.toasts, { points = e.points, word = e.word })
+				log.quiet = quiet
+				if quiet ~= true then
+					table.insert(log.toasts, { points = e.points, word = e.word })
+				end
 				log.saves += 1
 				runtime.landed(p, e)
 			end
@@ -202,6 +206,30 @@ test("grantPlay is multiplied: 5 at 1.5 is 8 in the toast, the grant and the bal
 	eq(log.granted[1].points, 8, "grant")
 	eq(ProfileRules.view(s.session, R).balance, 8, "balance")
 	eq(b.grantPlay(player, "team", 5, "TEAM"), false, "repeat")
+end)
+
+test("grantPlay quiet: the points land, count and fire granted (multiplied), with no toast", function()
+	local player, s, b, _, log = rig(1.5, true)
+	eq(b.grantPlay(player, "perfect", 5, "PERFECT", true), true, "granted")
+	eq(log.quiet, true, "quiet reaches the server's grant")
+	eq(#log.toasts, 0, "no toast")
+	eq(#log.granted, 1, "granted fired")
+	eq(log.granted[1].kind, "Play", "kind")
+	eq(log.granted[1].points, 8, "grant points, multiplied")
+	eq(ProfileRules.view(s.session, R).balance, 8, "balance")
+	eq(log.saves, 1, "counted for the save")
+	eq(b.grantPlay(player, "perfect", 5, "PERFECT", true), false, "a repeat id still counts once")
+end)
+
+test("grantPlay without quiet is unchanged: it toasts and passes quiet as nil", function()
+	local player, _, b, _, log = rig(1, true)
+	eq(b.grantPlay(player, "bite", 5, "BITE"), true, "granted")
+	eq(log.quiet, nil, "no quiet")
+	eq(#log.toasts, 1, "toast")
+	eq(log.toasts[1].points, 5, "toast points")
+	eq(b.grantFixed(player, "fx", 7, "FX"), true, "fixed")
+	eq(log.quiet, nil, "fixed has no quiet")
+	eq(#log.toasts, 2, "fixed toast")
 end)
 
 test("no loaded profile: false or nil with a warning, nothing fired", function()

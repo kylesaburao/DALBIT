@@ -583,14 +583,15 @@ moments = MomentsRuntime.start({
 	say = SayOnce.new(warn),
 })
 
--- a grant rule's result: its points toasted (a rule's debit, SPILL's price, toasted as taken), the change published
-local function grant(player: Player, s, ok, e): boolean
+-- a grant rule's result: its points toasted (a rule's debit, SPILL's price, toasted as taken), the change published;
+-- quiet true: no toast, the points still land and count
+local function grant(player: Player, s, ok, e, quiet: boolean?): boolean
 	if not ok then
 		return false
 	end
 	api.landed(player, e)
-	if s.leaving then
-		changed(player, s) -- counted and saved by the leave; nobody to toast
+	if s.leaving or quiet == true then
+		changed(player, s) -- counted and saved (by the leave when leaving); no toast: nobody to see it, or none asked
 		return true
 	end
 	if type(e) == "table" and (e.points or 0) > 0 then
