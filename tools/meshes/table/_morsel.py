@@ -1,16 +1,21 @@
 """One bite of a dish held up (recipe Morsel, and the garlic Side): a piece of the dish it came off, built by the dish's
 own modeller so it looks the same (the meshes builder's ruling), fitted to the dump's piece box and bitten in stages.
 
-The piece comes from the dish's builder: the banchan kinds from table/_banchan_kinds.py with table/_banchan_look.py's
-materials (m1), the plated foods from their modules' morsel_piece (m2, m3). This module turns its long axis onto
-the parts piece's, scales it to that box's length and stands it on the box's floor, then, for each bite stage, cuts a
-toothed bite (table/_bite.py's jaw, extruded as a prism and subtracted) taking (n - k) / n of its footprint from one
-end; the cut face takes the food's inside material. At b0 it is gone (no mesh).
+The piece comes from the dish's builder: the banchan kinds and the garlic slice from table/_banchan_kinds.py with
+table/_banchan_look.py's materials (m1); the plated foods from the morsel_piece and morsel_inside of the helper whose
+DISHES serves the variant's food (table/_plated.py, m2: the noodles, the rices and Default; table/_plated_food.py, m3:
+the pancakes, desserts, corn dogs and tea set; table/_stew.py, m4: the stews and the steamed egg). This module gives
+the piece one complete UV layer, turns its long axis onto the parts piece's, scales it to that box's length and stands
+it on the box's floor, then, for each bite stage, cuts a toothed bite (table/_bite.py's jaw, extruded as a prism and
+subtracted) taking (n - k) / n of its footprint from one end; the cut face takes the food's inside material. At b0 it
+is gone (no mesh).
 
     banchan_piece(ctx, name, key, seed)        -> (obj, inside material): a banchan kind's piece and its inside
+    plated_owner(food)                         the plated helper module serving a menu key
     plated_piece(ctx, name)                    -> (obj, inside material): the variant's plated food's morsel
     held_stages(ctx, make, maps, uniform)      tags one mesh per bite stage from make(name) -> (obj, inside)
     plated_stages(ctx)                         held_stages over plated_piece: a per-food module's whole build
+    complete_uv(obj)                           keeps obj's own UVs when they cover every face, else smart-unwraps it
     fit_to_box(obj, box)                       turns, scales and moves obj onto a dumped stage box
     bite_solid(obj, share, seed, inside)       cuts the bite from obj (an exact boolean)
 """
@@ -21,7 +26,7 @@ import bmesh
 import bpy
 import numpy as np
 
-from lib import geometry
+from lib import bake, geometry
 from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
 
 from . import _bite, _held
@@ -29,12 +34,13 @@ from . import _bite, _held
 CYLINDER, BALL = "Cylinder", "Ball"  # the dump's part shapes with a round section
 ROUND_SAMPLES = 48  # points round a round part's section when measuring its box
 BANCHAN = "Banchan"  # the banchan dish's recipe in the dump (where a food index's finish is named)
-PLATED_OWNERS = ("_plated_food", "_plated", "_stew")  # the plated dishes' helpers (m3's, m2's, m4's): each maps
-# the foods it serves
-DISHES = "DISHES"  # the name of that map ({menu key: dish module}) in each helper
+PLATED_OWNERS = ("_plated", "_plated_food", "_stew")  # the plated dishes' helpers (m2's, m3's, m4's): each maps
+# the foods it serves in DISHES ({menu key: dish module}) and builds their morsels
 PAD = 0.01  # studs the bite's prism reaches past the piece above and below
 TALL = 1.15  # a fitted piece may stand this much taller than the parts box before it is pressed down
 WELD = 1e-5  # studs: vertices this close are merged before the cut, so the piece is one closed solid
+FLAT_FACE = 1e-10  # square studs: a face smaller than this has no area to texture
+FLAT_UV = 1e-14  # a face with area whose UV area is under this sits on one point of the map (a partial layer)
 SPLAY = 0.2  # radians between pieces held together
 FLOATER = 0.06  # a loose bit with under this share of the piece's vertices is checked for support after a bite
 REST = 0.004  # studs: a loose bit resting on nothing within this height of what is under it is dropped
@@ -110,17 +116,19 @@ def banchan_piece(ctx, name, key, seed, count=1, apart=0.0):
     return obj, inside
 
 
+def plated_owner(food):
+    """The one plated helper module whose DISHES serves `food` (a menu key)."""
+    owners = [mod for mod in (importlib.import_module("table." + o) for o in PLATED_OWNERS) if food in mod.DISHES]
+    if len(owners) != 1:
+        raise KeyError("%r is served by %d plated helpers, not one" % (food, len(owners)))
+    return owners[0]
+
+
 def plated_piece(ctx, name):
     """A plated dish's morsel (its modeller's morsel_piece and morsel_inside), for the food the item's variant names."""
     food = (ctx.item.get("variant") or {}).get("item")
-    for owner in PLATED_OWNERS:
-        try:
-            mod = importlib.import_module("table." + owner)
-        except ModuleNotFoundError:
-            continue  # that modeller's helper is not merged into this branch yet
-        if food in getattr(mod, DISHES, {}):
-            return mod.morsel_piece(ctx, food, name), mod.morsel_inside(ctx, food)
-    raise KeyError("%s: no plated helper serves a morsel of %r" % (ctx.id, food))
+    owner = plated_owner(food)
+    return owner.morsel_piece(ctx, food, name), owner.morsel_inside(ctx, food)
 
 
 # ---------------------------------------------------------------- fitting and biting
@@ -193,9 +201,10 @@ def _hull(points):
     return np.array(lower[:-1] + upper[:-1])
 
 
-def _prism(name, loop, z0, z1, mat):
+def _prism(name, loop, z0, z1, mat, uv_name):
+    """The bite's cutter; its UVs go in the layer `uv_name`, the piece's, so the cut faces carry them."""
     bm = bmesh.new()
-    uv = bm.loops.layers.uv.new(_held.UV_NAME)
+    uv = bm.loops.layers.uv.new(uv_name)
     lo_ring = [bm.verts.new((x, y, z0)) for x, y in loop]
     hi_ring = [bm.verts.new((x, y, z1)) for x, y in loop]
     span = max(np.ptp(loop[:, 0]), np.ptp(loop[:, 1]), z1 - z0, 1e-6)
@@ -224,6 +233,7 @@ def bite_solid(obj, share, seed, inside):
     """Cuts a toothed bite from obj taking `share` of its plan footprint from one end of its long axis: the jaw (as
     _bite.solve lays it on the footprint's hull) extruded through the piece and subtracted. The cut faces take
     `inside`."""
+    complete_uv(obj)
     _weld(obj)
     co = _world(obj)
     c, ax = _axis(co[:, :2])
@@ -234,7 +244,8 @@ def bite_solid(obj, share, seed, inside):
     jaw = _bite.solve(_hull(local), share, seed)
     cb, sb = math.cos(ang), math.sin(ang)
     loop = np.column_stack([jaw[:, 0] * cb - jaw[:, 1] * sb, jaw[:, 0] * sb + jaw[:, 1] * cb]) + c
-    cutter = _prism(obj.name + "Jaw", loop, co[:, 2].min() - PAD, co[:, 2].max() + PAD, inside)
+    cutter = _prism(obj.name + "Jaw", loop, co[:, 2].min() - PAD, co[:, 2].max() + PAD, inside,
+                    obj.data.uv_layers.active.name)
     mod = obj.modifiers.new("Bite", "BOOLEAN")
     mod.operation = "DIFFERENCE"
     mod.solver = "EXACT"
@@ -245,6 +256,44 @@ def bite_solid(obj, share, seed, inside):
     bpy.data.objects.remove(cutter)
     _drop_floaters(obj)
     _drop_empty_slots(obj)
+    return obj
+
+
+def _face_areas(me, coords):
+    """Each polygon's area from per-loop 2D or 3D coordinates (a fan from its first corner)."""
+    start = np.empty(len(me.polygons), dtype=np.int64)
+    total = np.empty(len(me.polygons), dtype=np.int64)
+    me.polygons.foreach_get("loop_start", start)
+    me.polygons.foreach_get("loop_total", total)
+    if coords.shape[1] == 2:
+        coords = np.column_stack([coords, np.zeros(len(coords))])
+    area = np.zeros(len(start))
+    for k in range(1, int(total.max()) - 1):
+        has = total > k + 1
+        a, b, c = coords[start[has]], coords[start[has] + k], coords[start[has] + k + 1]
+        area[has] += np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
+    return area
+
+
+def complete_uv(obj):
+    """Gives obj one UV layer that covers every face: its own when every face with area has UV area (a piece its
+    modeller laid out), else a fresh smart unwrap (a join of unwrapped and bare parts leaves the bare ones on one point
+    of the map, and a piece with no layer would take its layer from the bite's cutter alone)."""
+    me = obj.data
+    if me.uv_layers and len(me.polygons):
+        n = len(me.loops)
+        vi = np.empty(n, dtype=np.int64)
+        me.loops.foreach_get("vertex_index", vi)
+        co = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", co)
+        uv = np.empty(n * 2)
+        me.uv_layers.active.data.foreach_get("uv", uv)
+        solid = _face_areas(me, co.reshape(-1, 3)[vi]) > FLAT_FACE
+        if not np.any(solid & (_face_areas(me, uv.reshape(-1, 2)) < FLAT_UV)):
+            return obj
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    bake.ensure_uv(obj)
     return obj
 
 
@@ -346,6 +395,7 @@ def held_stages(ctx, make, maps=MAPS, uniform=None):
     out = []
     for stage, share in _held.bitten_stages(ctx):
         obj, inside = make(ctx.mesh_name(stage))
+        complete_uv(obj)
         fit_to_box(obj, parts_box(ctx, stage))
         if share > 0:
             bite_solid(obj, share, BITE_SEED, inside)
