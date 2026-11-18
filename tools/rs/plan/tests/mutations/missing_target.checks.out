@@ -1,0 +1,79 @@
+2520x1860
+column clearance (min 6): 2916 pairs checked, 0 below minimum
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  lower  private-room table ↔ column B3
+  tightest    6.0  main   butcher display ↔ column A2
+  tightest    6.0  lower  HWA open-floor table ↔ column B1
+  tightest    6.0  lower  HWA screen ↔ column B1
+  tightest    6.2  lower  west nook reading chair ↔ column A2
+column drink rings (min 6): 384 pairs checked, 0 below minimum
+  tightest    6.1  lower  club lounge sofa ↔ ring C3
+  tightest    6.3  lower  club ledge ↔ ring C3
+  tightest    6.5  lower  VIP rail table ↔ ring C2
+  ok   12.0 (need 12)  core ↔ centre column
+  ok   12.6 (need 12)  west channel cubes ↔ stair void
+  ok   12.6 (need 12)  stair void ↔ east channel cubes
+  ok   24.0 (need 12)  core door ↔ stair void (landing)
+  ok    8.0 (need  6)  kitchen ↔ core (service lift)
+  ok   12.6 (need 12)  west channel cubes ↔ standing tables
+  ok   12.6 (need 12)  standing tables ↔ east channel cubes
+  ok   24.0 (need 12)  standing tables (axis lane)
+  ok   12.0 (need 12)  standing tables ↔ stair void
+  ok    6.0 (need  6)  kitchen west aisle
+  ok    7.2 (need  6)  kitchen east aisle
+  ok    7.0 (need  6)  kitchen: butcher display ↔ island
+  ok    7.0 (need  6)  kitchen: island ↔ pass
+  ok    8.0 (need  6)  centre column ↔ portal glass
+  ok    6.0 (need  6)  glass bar ↔ west private rooms
+  ok   12.0 (need 12)  stair void ↔ bar glass (walkway)
+  ok   12.9 (need 12)  bar door ↔ bar stools (inside)
+  ok   12.0 (need 12)  club inner door ↔ dance pit
+  ok    9.0 (need  6)  dance floor ↔ DJ booth
+  ok    6.8 (need  6)  VIP rail ↔ dance pit
+  ok   13.9 (need 12)  service bar stools ↔ dance pit
+  ok   12.5 (need 12)  club inner door ↔ pit ledges
+  ok   12.9 (need 12)  service bar stools ↔ pit ledges
+  ok   12.4 (need 12)  service bar stools ↔ high-tops
+  ok    6.0 (need  6)  high-tops ↔ pit ledges
+  ok    7.0 (need  6)  high-tops ↔ wall ledges
+  ok    7.6 (need  6)  banquette tables ↔ high-tops
+  ok    6.0 (need  6)  standing tops apart
+  ok    6.0 (need  6)  high-tops ↔ sunken lounge sofas
+  ok    6.0 (need  6)  sunken lounge: step opening
+  ok    6.9 (need  6)  service bar end ↔ sunken lounge
+  ok    6.2 (need  6)  alcove table ↔ service bar
+  ok   21.9 (need  6)  VIP rail stools ↔ booths
+  ok    6.0 (need  6)  host stand ↔ VIP gap (opening left)
+  ok    7.0 (need  6)  VIP dance inlay ↔ booths
+  ok    6.9 (need  6)  VIP dance inlay ↔ rail stools
+  ok   12.0 (need  6)  VIP rail (west) ↔ dance inlay (way to the restroom door)
+  ok   12.0 (need  6)  VIP dance inlay ↔ VIP rail (east)
+restrooms:
+  main  block x 3-20, y 75.0-106 (17.0 x 31.0)
+  ok  main  restroom S: room 15.40 x 14.30, aisle 8.40 (need 6), door 6 at y 84-90, 3 stalls 5.00x4.77  5.00x4.77  5.00x4.77, vanity 8.2 long (2 basins)
+  ok  main  restroom N: room 15.40 x 14.30, aisle 8.40 (need 6), door 6 at y 91-97, 3 stalls 5.00x4.77  5.00x4.77  5.00x4.77, vanity 8.2 long (2 basins)
+  lower block x 5-36, y 40-72 (31.0 x 32.0)
+  ok  lower restroom S: room 30.20 x 14.80, aisle 23.20 (need 6), door 6 at y 49-55, 3 stalls 5.00x4.93  5.00x4.93  5.00x4.93, vanity 8.2 long (2 basins)
+  ok  lower restroom N: room 30.20 x 14.80, aisle 23.20 (need 6), door 6 at y 57-63, 3 stalls 5.00x4.93  5.00x4.93  5.00x4.93, vanity 8.2 long (2 basins)
+  ok  main  12.60 (need 12)  restroom block ↔ west channel cubes (lane)
+  ok  main   6.00 (need  6)  restroom block ↔ column A2
+  ok  main   6.00 (need  6)  restroom block ↔ nearest lounge piece
+  ok  main  16.80 (need 12)  lift lobby between the benches
+  ok  lower 16.80 (need 12)  lift lobby between the benches
+  lobby vitrine (main): x 76.0-78.0, y 147.0-150 (2.0 x 3.0), shopper's spot (73.0, 147.0)
+  ok  main   0.50 (need 0)  lobby vitrine off the north lift door's jamb
+  ok  main   2.00 (need 0)  lobby vitrine east of the core door's span (the middle walking line)
+  ok  main  20.35 (need 10)  lobby vitrine's prompt (76.0, 148.5) to the nearest call panel (y 128.25)
+extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)
+  meat display fridge      1.0  to host desk
+  waiting lounge           1.0  to coffee bar
+  coffee bar               1.0  to waiting lounge
+  wine wall               12.0  to floor-seating platform
+  hall planter            10.6  to south dining table
+  vase plinth             13.6  to hall planter
+  channel lantern          5.2  to hall planter
+  patio heater             3.2  to terrace grill
+  lawn game table          8.0  to terrace grill
+  lean rail                0.0  to telescope
+  telescope                0.0  to lean rail
+  drinks cart              6.0  to bench

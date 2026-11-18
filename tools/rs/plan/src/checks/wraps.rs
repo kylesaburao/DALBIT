@@ -237,6 +237,17 @@ struct Room<'a> {
 /// # Panics
 /// When no lower footprint stands on a room's corridor side, as `min()` of nothing raises.
 pub fn door_plates_report(reg: &Registry, out: &mut impl Write) -> io::Result<()> {
+    door_plates_report_with(reg, &ROOM_COAT_RACKS, out)
+}
+
+/// `door_plates_report` over the given coat racks (`ROOM_COAT_RACKS` when nothing rebinds it).
+///
+/// # Errors
+/// When `out` fails.
+///
+/// # Panics
+/// As `door_plates_report`.
+pub fn door_plates_report_with(reg: &Registry, coat_racks: &[[Num; 4]], out: &mut impl Write) -> io::Result<()> {
     writeln!(
         out,
         "door plates ({} wide, gap {DOOR_PLATE_GAP} to the jamb and the run's end):",
@@ -284,7 +295,7 @@ pub fn door_plates_report(reg: &Registry, out: &mut impl Write) -> io::Result<()
             };
             let ax = room.axis;
             // a rack whose span overlaps
-            let rack = ROOM_COAT_RACKS.iter().any(|r| {
+            let rack = coat_racks.iter().any(|r| {
                 !(room.front)(r)
                     && r[ax] < a1
                     && a0 < r[ax + 2]

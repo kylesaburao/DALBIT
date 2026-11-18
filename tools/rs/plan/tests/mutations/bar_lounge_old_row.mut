@@ -1,0 +1,16 @@
+# The first layout's bar-lounge row (commit f8f076e00): square groups at the old centres, each a footprint with four
+# seat targets, the way the horseshoe booths replaced them. The seats and the groups sit in the booths and the
+# open-floor tables, so the lower floor's walk check and the survey report them unreached. The locals tx and ty are
+# what the survey groups a "bar lounge seat" by.
+def mutate():
+    seat_half, low_half = 1.3, 3
+    seat_off = low_half + CLUB_CHAIR_GAP + seat_half
+    for tx, ty in ((108, 60), (130, 60), (108, 82), (130, 82), (118, 156)):
+        e = seat_off + seat_half
+        reg("lower", "bar lounge group", tx - e, ty - e, tx + e, ty + e)
+        r = e + CLEAR_AISLE / 2
+        for pt in ((tx, ty + r), (tx, ty - r), (tx + r, ty), (tx - r, ty)):
+            target("lower", "bar lounge seat", [pt])
+
+
+mutate()
