@@ -63,6 +63,7 @@ STAGES = {
                scallion=4, gim=0, sesame=5),
 }
 LEFT = dict(c=(0.04, 0.05), r=0.17, grains=22, kimchi=2, sesame=6)  # the finished plate's smear and leftovers
+SMEAR = (0.6, 0.001, 1.7, 0.3)  # the red oil's smear: its radius (a share of LEFT's), thickness, stretch, drag
 
 PATCH = {"grain": pl.patch(0), "kimchi": pl.patch(1), "pork": pl.patch(2), "scallion": pl.patch(3),
          "gim": pl.patch(4), "sesame": pl.patch(5), "egg": (0.75, 0.0, 1.0, 0.25), "yolk": pl.patch(6),
@@ -200,13 +201,14 @@ def _egg(ctx, stage, kind, heap, top, m):
 
 
 def _finished(ctx, top, size, m):
-    """The finished plate: a smear of the red oil with a few grains and kimchi scraps in it, and seeds."""
+    """The finished plate: a thin smear of the red oil feathered into the glaze, a few grains and kimchi scraps in and
+    around it, and seeds."""
     stage = "p0"
     rnd = random.Random(12)
     cx, cy = LEFT["c"]
     parts = []
-    oil = pl.blob(ctx.mesh_name("Oil", stage), cx, cy, LEFT["r"], top, 0.0012, 29, PATCH["oil"], wobble=0.55)
-    parts.append(pl.material_of(oil, m["oil"]))
+    parts.append(pl.smear(ctx, ctx.mesh_name("Oil", stage), cx, cy, LEFT["r"] * SMEAR[0], top, SMEAR[1], 29,
+                          PATCH["oil"], m["oil"], stretch=SMEAR[2], drag=SMEAR[3]))
     spots = []
     for _ in range(LEFT["grains"]):
         a, d = rnd.uniform(0, 2 * math.pi), LEFT["r"] * rnd.random() ** 0.7

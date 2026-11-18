@@ -9,7 +9,8 @@ and the pile helpers the plated foods build their stages from. Blender axes (z u
                                         [(r, h)] from the centre out to the lip (for _kit.radius_at).
 
 The pile toolkit (below the plate) lays a stage's atlas cell and patches (ATLAS_UV "item"), reads the dump (stage_top,
-share, reach, food_look, finish_look, cm), builds heaps (Heap, outline, dome, fit_stage), grains, strands and blobs.
+share, reach, food_look, finish_look, cm), builds heaps (Heap, outline, dome, fit_stage), grains, strands, blobs, and a
+finished plate's leftover smear (smear: a thin film whose colour feathers into the glaze, feather).
 The pieces built on it (rice, noodles, toppings) are table/_plated_parts.py.
 
 The morsel API (the held items morsel_<food> build their bite from it; any item's ctx will do):
@@ -581,6 +582,91 @@ def blob(name, cx, cy, r, z, thick, seed, rect, wobble=0.35, segments=40, rings=
     return fit_uv(obj, rect)
 
 
+# A finished plate's leftover smear: a film thinning to nothing, its colour feathered into the plate's glaze.
+SMEAR_SEGMENTS, SMEAR_RINGS = 96, 10
+SMEAR_LOBES = (2, 3, 5)  # a smear's outline: a few broad lobes, no small jags
+SMEAR_WOBBLE = 0.22
+SMEAR_FEATHER = 0.6  # the share of the film's thickness under which its colour fades into the glaze
+SMEAR_BREAK = 0.5  # how far a noise moves the feathered edge (a share of the fade)
+SMEAR_STREAK = (0.12, 0.18)  # the drag streaks: their width against their length, and their value swing
+SMEAR_CELLS = 8.0  # the streaks' and the edge noise's cells across a smear's radius
+
+
+def smear(ctx, name, cx, cy, r, top, thick, seed, rect, mat, stretch=1.7, drag=0.0):
+    """A leftover smear on the well: a film `thick` studs at its middle thinning smoothly to the glaze, its outline a
+    few broad lobes of radius r stretched `stretch` times along `drag` (radians, the way a chopstick or spoon dragged
+    it), UVs planar into rect. Its material is a copy of mat feathered into the plate (feather): no hard edge."""
+    import mathutils
+    from mathutils import noise
+    rad = outline(r, SMEAR_WOBBLE, seed, lobes=SMEAR_LOBES)
+    c, s = math.cos(drag), math.sin(drag)
+    off = mathutils.Vector((seed * 2.3, seed * 0.9, 0.0))
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new(kit.UV_NAME)
+
+    def at(th, q):
+        rr = rad(th) * q
+        lx, ly = rr * math.cos(th) * stretch, rr * math.sin(th)
+        x, y = cx + lx * c - ly * s, cy + lx * s + ly * c
+        if q >= 1:
+            return bm.verts.new((x, y, top - TUCK * 0.3))
+        n = noise.noise(mathutils.Vector((x / r * 3.0, y / r * 3.0, 0.0)) + off)
+        return bm.verts.new((x, y, top + thick * (1 - q * q) ** 1.5 * (1 + 0.35 * n)))
+
+    centre = at(0.0, 0.0)
+    grid = [[at(2 * math.pi * j / SMEAR_SEGMENTS, i / SMEAR_RINGS) for i in range(1, SMEAR_RINGS + 1)]
+            for j in range(SMEAR_SEGMENTS)]
+    for j in range(SMEAR_SEGMENTS):
+        j1 = (j + 1) % SMEAR_SEGMENTS
+        bm.faces.new((centre, grid[j][0], grid[j1][0]))
+        for i in range(SMEAR_RINGS - 1):
+            bm.faces.new((grid[j][i], grid[j][i + 1], grid[j1][i + 1], grid[j1][i]))
+    for f in bm.faces:
+        for lp in f.loops:
+            lp[uv].uv = (lp.vert.co.x, lp.vert.co.y)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    obj = kit._object(name, bm)
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    fit_uv(obj, rect)
+    return material_of(obj, feather(ctx, mat.copy(), top, thick, r, drag))
+
+
+def feather(ctx, mat, top, thick, r, drag=0.0):
+    """mat with its colour fading into the house plate's glaze where a film on the well stands lower than
+    SMEAR_FEATHER of `thick` above `top` (object height), the fade moved about by a noise, and faint streaks along
+    `drag`. r (the film's size) sets the noise's and the streaks' scale."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    tc = nodes.new("ShaderNodeTexCoord")
+    sep = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    fade = cup.remap(mat, sep.outputs["Z"], top, top + thick * SMEAR_FEATHER, 1.0, 0.0, smooth=True)
+    # the noise moves the fade, never off the ends: fade * (1 + B) - noise * B, clamped, is 1 at the edge, 0 inside
+    brk = cup.remap(mat, cup.noise(mat, 1.0, SMEAR_CELLS / r, detail=3.0), 0.3, 0.7, 0.0, SMEAR_BREAK)
+    fade = cup.math_op(mat, "SUBTRACT", cup.math_op(mat, "MULTIPLY", fade, 1.0 + SMEAR_BREAK, clamp=False), brk)
+    turn = nodes.new("ShaderNodeMapping")  # the drag onto x (a Mapping scales before it turns: two nodes)
+    turn.inputs["Rotation"].default_value = (0.0, 0.0, -drag)
+    links.new(tc.outputs["Object"], turn.inputs["Vector"])
+    long = nodes.new("ShaderNodeMapping")  # the streaks: long along x
+    long.inputs["Scale"].default_value = (SMEAR_STREAK[0] * SMEAR_CELLS / r, SMEAR_CELLS / r, 1.0)
+    links.new(turn.outputs["Vector"], long.inputs["Vector"])
+    st = nodes.new("ShaderNodeTexNoise")
+    st.inputs["Scale"].default_value = 1.0  # the mappings set the frequency
+    st.inputs["Detail"].default_value = 2.0
+    links.new(long.outputs["Vector"], st.inputs["Vector"])
+    cup.shift(mat, cup.remap(mat, st.outputs["Fac"], 0.35, 0.65, 0.0, 1.0, smooth=True), value=SMEAR_STREAK[1])
+    mx = nodes.new("ShaderNodeMix")
+    mx.data_type = "RGBA"
+    links.new(fade, mx.inputs["Factor"])
+    links.new(cup._base(mat), mx.inputs["A"])
+    mx.inputs["B"].default_value = materials.linear_rgba(ctx.finishes[CERAMIC]["rgb"])
+    links.new(mx.outputs["Result"], materials.principled(mat).inputs["Base Color"])
+    return mat
+
+
 def join_stage(name, objs):
     """Joins a stage's pieces into one mesh (every piece already has its UVs in place)."""
     from lib import geometry
@@ -637,14 +723,14 @@ def finish_look(ctx, name):
     return look
 
 
-FIT_TOL = 0.004  # studs a stage's food may stand above the parts version's top before it is rebuilt lower
+FIT_TOL = 0.004  # studs a stage's food may stand above or below the parts version's top before it is rebuilt
 FIT_TRIES = 3
 
 
 def fit_stage(ctx, stage, make):
-    """Builds a stage's pieces with make(over) and, while they stand above the parts version's top at that stage,
-    removes them and rebuilds with `over` (studs) taken off the heap: the toppings ride on the heap, so lowering the
-    heap brings the whole stage to the parts' height."""
+    """Builds a stage's pieces with make(over) and, while their top misses the parts version's top at that stage by
+    more than FIT_TOL, removes them and rebuilds with `over` (studs) taken off the heap (negative: added): the toppings
+    ride on the heap, so moving the heap brings the whole stage to the parts' height."""
     import bpy
     from lib import frames
     target = stage_top(ctx, stage)
@@ -652,7 +738,7 @@ def fit_stage(ctx, stage, make):
     for _ in range(FIT_TRIES):
         parts = make(over)
         hi = frames.bbox_roblox(parts)[1][1]
-        if hi <= target + FIT_TOL:
+        if abs(hi - target) <= FIT_TOL:
             return parts
         over += hi - target
         for o in parts:

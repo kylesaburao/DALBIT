@@ -149,10 +149,13 @@ def place(obj, x, y, z, yaw=0.0, tilt=(0.0, 0.0), scale=(1.0, 1.0, 1.0)):
     return obj
 
 
-def sticks(name, spots, size, rect, bevel=0.3):
-    """Julienned sticks (cucumber, carrot, scallion): a bevelled box of `size` at each spot (x, y, z, yaw, pitch), every
-    stick on the patch rect."""
+def sticks(name, spots, size, rect, bevel=0.3, segments=1, jitter=0.0, seed=0):
+    """Julienned sticks (cucumber, carrot, scallion) or cut pieces: a bevelled box of `size` at each spot (x, y, z, yaw,
+    pitch), every stick on the patch rect. segments: the bevel's rounds (1, a chamfer; more, a softened edge). jitter:
+    each corner moved by up to this share of the box along each axis, so no two pieces are the same cut."""
+    import random
     import mathutils
+    rnd = random.Random(seed)
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new(kit.UV_NAME)
     u0, v0, u1, v1 = pl._inset(rect)
@@ -162,7 +165,10 @@ def sticks(name, spots, size, rect, bevel=0.3):
     for x, y, z, yaw, pitch in spots:
         m = (mathutils.Matrix.Translation((x, y, z)) @ mathutils.Matrix.Rotation(yaw, 4, "Z")
              @ mathutils.Matrix.Rotation(pitch, 4, "Y"))
-        vs = [bm.verts.new(m @ mathutils.Vector((a * hx, b * hy, c * hz))) for a, b, c in corners]
+        vs = [bm.verts.new(m @ mathutils.Vector((a * hx * (1 + rnd.uniform(-jitter, jitter)),
+                                                 b * hy * (1 + rnd.uniform(-jitter, jitter)),
+                                                 c * hz * (1 + rnd.uniform(-jitter, jitter)))))
+              for a, b, c in corners]
         for fi, f in enumerate(faces):
             face = bm.faces.new([vs[k] for k in f])
             for lp, k in zip(face.loops, f):
@@ -173,7 +179,7 @@ def sticks(name, spots, size, rect, bevel=0.3):
     obj = kit._object(name, bm)
     mod = obj.modifiers.new("Bevel", "BEVEL")
     mod.width = min(size[1], size[2]) * bevel
-    mod.segments = 1
+    mod.segments = segments
     from lib import geometry
     geometry.apply_modifiers(obj)
     for p in obj.data.polygons:
