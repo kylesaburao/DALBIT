@@ -34,6 +34,11 @@ const ROOF: &str = "seoul-roof";
 const ROOFSHELL: &str = "seoul-roofshell";
 const TOWERKIT: &str = "seoul-towerkit";
 const TOWERS: &str = "seoul-towers";
+const PLAN: &str = "plan";
+/// The program that holds the plan port to `render_plan.py` and `export_luau.py`.
+const PLAN_DRIFT: &[&str] = &["drift"];
+/// The program that compares `plan export` with the committed `Plan.luau` and the sheet.
+const PLAN_PARITY: &[&str] = &["parity"];
 
 /// The programs that read `data/skycar_pieces.json` (`game::skycar::table`, through `park_gate`, `build::bays`,
 /// `build::seats` and the table itself): the skycar tests that call them, `game_garden_fit` (`park_gate`), and the
@@ -155,6 +160,12 @@ pub const MAP: &[Entry] = &[
 pub const OUTSIDE_READERS: &[(&str, &[&str])] = &[
     // The accepted bays page, which `oracle/skycar_bays.js` makes `data/skycar_pieces.json` from.
     (FACADES, SKYCAR_PAGE),
+    // The plan's Python sources, which `plan/tests/drift.rs` holds the port's constants and export to.
+    (PLAN, PLAN_DRIFT),
+    (PLAN, PLAN_DRIFT),
+    // The committed Plan.luau and the sheet, which `plan/tests/parity.rs` compares `plan export` against.
+    (PLAN, PLAN_PARITY),
+    (PLAN, PLAN_PARITY),
 ];
 const _: () = assert!(
     lines(OUTSIDE_FILE) == OUTSIDE_READERS.len(),
