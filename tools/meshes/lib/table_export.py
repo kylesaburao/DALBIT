@@ -104,6 +104,8 @@ def export_item(ctx, objs, atlas_paths, own_paths, directory, size_px, swatch_di
             entry["alpha"] = True
         if role in tc.SIDED_ROLES:
             entry["side"] = obj["side"]
+        if obj["vessel"]:
+            entry["vessel"] = True
         if obj.get("finish"):
             # a finish with no Kit name (a liquid's) is null; look always carries the resolved finish
             entry["finish"] = None if obj["finish"].startswith(tc.RESOLVED) else obj["finish"]
@@ -135,6 +137,7 @@ def export_item(ctx, objs, atlas_paths, own_paths, directory, size_px, swatch_di
         "schema": SCHEMA,
         "item": ctx.id,
         "recipe": ctx.item.get("recipe"),
+        "select": ctx.item.get("select"),
         "variant": ctx.item.get("variant"),
         "constructor": ctx.item.get("constructor"),
         "name": ctx.name,

@@ -98,10 +98,16 @@ the same library. Contract (manifest schema, the generated runtime table, what e
         --items mod1,mod2 --specs <dump.json> --out <dir> [--render] [--export] [--baked] [--tex-size 1024] \
         [--upload <dir>] [--uploaded <earlier upload dir> ...] [--ids <file>] [--items-dir <dir>]
 
-`tablemeshes` (dump, and `tablemeshes blender --slots N -- <args>` for heavy runs: bakes, many items) is on branch
-meshes-72-rs until it lands; the generator of the runtime table (`tablemeshes gen`, writing `DalbitFood/FoodMeshes.luau`
-from the manifests and `table_ids.json`) is not written yet. Frame: studs (unit 1) in the model's WorldPivot frame
-(foot centre, Roblox axes); Blender axes as above.
+`tablemeshes` (`dump`; `blender --slots N -- <args>` for heavy runs: bakes, many items; `gen`, which writes the runtime
+table `DalbitFood/FoodMeshes.luau` from the manifests and `table_ids.json`, typed by `FoodMeshRules`) is
+`tools/rs/tablemeshes`. Frame: studs (unit 1) in the model's WorldPivot frame (foot centre, Roblox axes); Blender axes
+as above.
+
+Each dump item carries `select`, a list of `{recipe, attrs, absent}` naming the entries it is (the recipe an entry
+carries, its attributes that must equal `attrs` and the names in `absent` that must be unset), and the export copies it
+into `manifest.json` unchanged. A morsel is one item per source food (`morsel_<food>`: a banchan food, a plated dish
+or stew's spoonful, the garlic dish). An Edit-time prop that looks as a live item (the plate, a banchan dish) is a
+selector of that item, not an item.
 
 - `--render`: per stage `turnaround_<stage>.png` (five views over the parts reference at that stage), `stages.png` (every
   stage at three-quarter view over its parts reference), `tint.png` for meat (each side at raw, browning, done and burnt
@@ -122,14 +128,15 @@ as SojuGlass carry refused words), optionally `ITEM_ID` (the dump item, default 
 `liquid_piece()`, `liquid_frame()` (the Liquid's full cf and FullH), `material(finish)`, `mesh_name(*tokens)`
 (`NAME` + CamelCase tokens: stage meshes are `<Name><Part><Stage>`). Tag every object:
 
-- `ctx.tag(obj, role, stages=..., maps=, uniform=, side=, model=, part=, alpha=, finish=, own_maps=)`: `stages`
+- `ctx.tag(obj, role, stages=..., maps=, uniform=, side=, model=, part=, alpha=, finish=, own_maps=, vessel=)`: `stages`
   default every stage, so a mesh unchanged across stages is built once and exported once (the export asserts no two
   meshes of one item share a shape, role and side). Roles: `solid`; `tone`, `fat`, `sear` (meat, per `side` 1|2: tone
   and fat partition the side and take the live tint, the map neutral; sear is an alpha overlay faded in); `liquid` (in
   place at full fill; exported in the Liquid's frame, height along +X); `rider` (`part="Foam"`); `glow` (`finish`);
   `parts` (renders only). `model` names the nested Model (Chopsticks, Spoon, Tongs, Scissors, Piece<i>). `alpha=True`
   bakes the colour map's alpha from the material's Alpha input. `own_maps=True` gives a vessel shared by several items
-  its own texture set (named after the mesh). Its module lays its final UVs in 0..1 (the kit's surface UVs), never packed
+  its own texture set (named after the mesh). `vessel=True` (a solid mesh) flags the vessel of a plate or cup flair slot,
+  the mesh a worn flair replaces (the manifest carries `vessel: true`; its food or liquid stays). Its module lays its final UVs in 0..1 (the kit's surface UVs), never packed
   by the item, so it hashes equal in every item.
 - `ctx.copy(obj, roblox_matrix(offset, yaw_deg, about), stages=, model=)`: the same upload shown again (a meat
   plate's Piece1..Piece4). A base tagged `stages=[]` is exported in the item's axes but shown only through its copies,
@@ -139,7 +146,9 @@ as SojuGlass carry refused words), optionally `ITEM_ID` (the dump item, default 
 
 A liquid keeps its full-fill shape as setFill shortens it (Size.X only), so in a flared vessel its top stays at the
 full-fill radius as the level falls: model the liquid no wider than the vessel's inside at its lowest shown level, or
-accept the overlap the stage strip shows. Finish names in the dump are Kit paths (`Palette.Ceramic`,
+accept the overlap the stage strip shows, or tag a liquid (and its riders) with a stage subset so each stage has its own
+mesh: the manifest gives each its own box (`size`, `full_h` = its X) and place per stage, and `tablemeshes gen` writes
+them per stage. Finish names in the dump are Kit paths (`Palette.Ceramic`,
 `Food.Models.Finish.Glow`) or null for tinted and jittered parts (`ctx.material` then uses the piece's resolved look).
 
 Shared kit `table/_kit.py`: `lathe` (turned forms with surface UVs), `bowl`, `plate`, `pot`, `glass`, `bottle` (each

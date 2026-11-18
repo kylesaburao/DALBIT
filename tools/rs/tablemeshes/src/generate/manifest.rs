@@ -1,18 +1,19 @@
 //! The export manifests `tablemeshes gen` reads: `<out>/<item>/manifest.json`, schema 1
 //! (`docs/detail-notes/72/mesh-contract.md` section 2). Only the fields the runtime table needs are read; the rest of a
-//! manifest (hashes, triangle counts, files) is the Blender side's.
+//! manifest (recipe, variant, drivers, hashes, triangle counts, files) is the Blender side's.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use serde_json::Value;
 
 /// The manifest file's name.
 pub const MANIFEST_FILE: &str = "manifest.json";
 /// The manifest schema this reads.
 pub const SCHEMA: u32 = 1;
+/// A liquid mesh's role.
+pub const LIQUID_ROLE: &str = "liquid";
 
 /// A frame in the item's frame: a position and a 3x3 rotation, row-major.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -41,6 +42,30 @@ pub struct Look {
     pub transparency: f64,
     /// 0 to 1.
     pub reflectance: f64,
+}
+
+/// An attribute value a selector compares an entry's attribute with.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum AttrValue {
+    /// A boolean attribute.
+    Bool(bool),
+    /// A number.
+    Num(f64),
+    /// Text.
+    Str(String),
+}
+
+/// What picks the item at run time (`FoodMeshRules.itemFor`): an entry of `recipe` whose attributes equal `attrs` and
+/// leave every name in `absent` unset.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Selector {
+    /// The recipe the entry carries (a prop's id for an Edit-time prop).
+    pub recipe: String,
+    /// Attribute name to the value it must equal.
+    pub attrs: BTreeMap<String, AttrValue>,
+    /// Attribute names that must be unset.
+    pub absent: Vec<String>,
 }
 
 /// An uploaded mesh of an item (each once).
@@ -73,6 +98,9 @@ pub struct MeshEntry {
     /// The colour map's alpha cuts the mesh.
     #[serde(default)]
     pub alpha: Option<bool>,
+    /// The vessel of a flair slot (the plate, a cup): what a worn flair replaces.
+    #[serde(default)]
+    pub vessel: Option<bool>,
 }
 
 /// A mesh shown at a stage and where.
@@ -92,9 +120,6 @@ pub struct Show {
 pub struct StageEntry {
     /// Lowercase letters and digits.
     pub name: String,
-    /// What drives the stage (the dump's, passed through).
-    #[serde(default)]
-    pub driver: Value,
     /// The count left or the fill fraction.
     pub value: f64,
     /// Every mesh shown at the stage.
@@ -119,11 +144,9 @@ pub struct Manifest {
     pub schema: u32,
     /// The item id.
     pub item: String,
-    /// The recipe that builds it.
-    pub recipe: String,
-    /// The dump's variant, passed through (null when none).
+    /// What picks the item at run time; at least one.
     #[serde(default)]
-    pub variant: Value,
+    pub select: Vec<Selector>,
     /// Each upload once.
     pub meshes: Vec<MeshEntry>,
     /// The stages in the dump's order.
@@ -147,6 +170,18 @@ impl Manifest {
     fn check(&self) -> Result<(), String> {
         if self.schema != SCHEMA {
             return Err(format!("schema {} (this reads {SCHEMA})", self.schema));
+        }
+        if self.select.is_empty() {
+            return Err("no select: export it again from a dump whose items have selectors".to_owned());
+        }
+        for mesh in &self.meshes {
+            // the runtime takes a liquid's full height from its box (FoodMeshRules.placement), as setFill scales it
+            if mesh.role == LIQUID_ROLE && mesh.full_h.is_some_and(|h| h != mesh.size[0]) {
+                return Err(format!(
+                    "liquid {} has full_h {:?} but its box is {} along its frame's X",
+                    mesh.name, mesh.full_h, mesh.size[0]
+                ));
+            }
         }
         let mut names: Vec<&str> = self.meshes.iter().map(|m| m.name.as_str()).collect();
         names.sort_unstable();
@@ -226,6 +261,7 @@ mod tests {
     use super::*;
 
     const GOOD: &str = r#"{"schema":1,"item":"x","recipe":"R","variant":null,
+        "select":[{"recipe":"R","attrs":{"Food":1,"Class":"Thin","Held":false},"absent":["Seed"]}],
         "meshes":[{"name":"A","role":"solid","size":[1,2,3]}],
         "stages":[{"name":"full","driver":"D","value":1,"show":[{"mesh":"A",
           "cf":{"pos":[0,1,0],"rot":[[1,0,0],[0,1,0],[0,0,1]]}}]}]}"#;
@@ -234,8 +270,50 @@ mod tests {
     fn a_manifest_reads_with_its_optional_parts_empty() {
         let m = Manifest::parse(GOOD, "x").unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(m.item, "x");
-        assert!(m.keep.is_empty() && m.models.is_empty() && m.variant.is_null());
+        assert!(m.keep.is_empty() && m.models.is_empty());
         assert_eq!(m.mesh("A").map(|a| a.size), Some([1.0, 2.0, 3.0]));
+    }
+
+    #[test]
+    fn a_selector_reads_its_attributes_and_absent_names() {
+        let m = Manifest::parse(GOOD, "x").unwrap_or_else(|e| panic!("{e}"));
+        let selector = &m.select[0];
+        assert_eq!(selector.recipe, "R");
+        assert_eq!(selector.attrs["Food"], AttrValue::Num(1.0));
+        assert_eq!(selector.attrs["Class"], AttrValue::Str("Thin".to_owned()));
+        assert_eq!(selector.attrs["Held"], AttrValue::Bool(false));
+        assert_eq!(selector.absent, ["Seed"]);
+    }
+
+    #[test]
+    fn a_manifest_without_selectors_or_with_a_table_attribute_is_refused() {
+        let none = GOOD.replace(
+            r#""select":[{"recipe":"R","attrs":{"Food":1,"Class":"Thin","Held":false},"absent":["Seed"]}],"#,
+            "",
+        );
+        let why = Manifest::parse(&none, "x").err().unwrap_or_default();
+        assert!(why.contains("no select"), "{why}");
+        assert!(Manifest::parse(&GOOD.replace(r#""Food":1"#, r#""Food":[1]"#), "x").is_err());
+    }
+
+    #[test]
+    fn a_vessel_flag_reads() {
+        let with = GOOD.replace("\"size\":[1,2,3]", "\"size\":[1,2,3],\"vessel\":true");
+        let m = Manifest::parse(&with, "x").unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(m.mesh("A").and_then(|a| a.vessel), Some(true));
+    }
+
+    #[test]
+    fn a_liquid_whose_full_height_is_not_its_box_is_refused() {
+        let liquid = GOOD.replace(
+            r#"{"name":"A","role":"solid","size":[1,2,3]}"#,
+            r#"{"name":"A","role":"liquid","size":[1,2,3],"full_h":FH}"#,
+        );
+        assert!(Manifest::parse(&liquid.replace("FH", "1"), "x").is_ok());
+        let why = Manifest::parse(&liquid.replace("FH", "1.5"), "x")
+            .err()
+            .unwrap_or_default();
+        assert!(why.contains("full_h"), "{why}");
     }
 
     #[test]

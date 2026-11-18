@@ -4,8 +4,15 @@
 //! the count left) runs strictly down by one to 0 and carries its count (or, for fill and shots, a fraction falling
 //! from 1 to 0) as `value`; a held item's last stage (no bites left) has no pieces and every other stage has some; an
 //! item whose `levelShown` is false (the stew pot) shows the same parts at every stage; every piece has its fields.
+//! Every item has at least one selector (`{recipe, attrs, absent}`: attribute values are text, numbers or booleans,
+//! absent names text) and no two items carry the same one, since an entry that two items match alike gets neither
+//! (the runtime's `FoodMeshRules.itemFor`).
+
+use std::collections::BTreeMap;
 
 use serde_json::Value;
+
+use super::canon;
 
 /// The stage prefixes whose `value` is a fill fraction (the count left is its numeral).
 pub const FRACTION_PREFIXES: [&str; 2] = ["fill", "shots"];
@@ -15,6 +22,8 @@ pub const GONE_PREFIX: &str = "b";
 pub const PIECE_KEYS: [&str; 9] = [
     "name", "path", "class", "shape", "size", "cf", "finish", "resolved", "attrs",
 ];
+/// Between the parts of a selector's identity (never in a recipe, an attribute name or a value).
+const SELECTOR_SEP: char = '\u{1}';
 
 /// A stage name split into its letters and the count after them: `p6` is (`p`, 6); `raw` has none.
 #[must_use]
@@ -102,6 +111,56 @@ fn check_pieces(id: &str, stage: &Value, problems: &mut Vec<String>) {
     }
 }
 
+/// A selector's identity: its recipe, its attributes and its sorted absent names, or why it is not one.
+fn selector_key(selector: &Value) -> Result<String, String> {
+    let recipe = selector["recipe"]
+        .as_str()
+        .filter(|r| !r.is_empty())
+        .ok_or("a selector has no recipe")?;
+    let attrs = selector["attrs"]
+        .as_object()
+        .ok_or("a selector's attrs is not an object")?;
+    if let Some((name, _)) = attrs
+        .iter()
+        .find(|(_, v)| !(v.is_string() || v.is_number() || v.is_boolean()))
+    {
+        return Err(format!(
+            "a selector's attribute {name} is not text, a number or a boolean"
+        ));
+    }
+    let mut absent: Vec<&str> = Vec::new();
+    for name in selector["absent"]
+        .as_array()
+        .ok_or("a selector's absent is not a list")?
+    {
+        absent.push(name.as_str().ok_or("a selector's absent holds a non-name")?);
+    }
+    absent.sort_unstable();
+    let attrs_text = canon::write(&selector["attrs"])?;
+    Ok(format!(
+        "{recipe}{SELECTOR_SEP}{attrs_text}{SELECTOR_SEP}{}",
+        absent.join(&SELECTOR_SEP.to_string())
+    ))
+}
+
+/// The item's selectors checked, each recorded under its identity in `seen` (the item that holds it first).
+fn check_select<'a>(id: &'a str, item: &Value, seen: &mut BTreeMap<String, &'a str>, problems: &mut Vec<String>) {
+    let Some(list) = item["select"].as_array().filter(|l| !l.is_empty()) else {
+        problems.push(format!("{id}: no selector"));
+        return;
+    };
+    for selector in list {
+        match selector_key(selector) {
+            Err(why) => problems.push(format!("{id}: {why}")),
+            Ok(key) => {
+                if let Some(first) = seen.insert(key, id).filter(|first| *first != id) {
+                    problems.push(format!("{id}: a selector {first} has too"));
+                }
+            }
+        }
+    }
+}
+
 /// Every problem with the dump, empty when it is sound.
 #[must_use]
 pub fn check(dump: &Value) -> Vec<String> {
@@ -109,7 +168,9 @@ pub fn check(dump: &Value) -> Vec<String> {
     let Some(items) = dump["items"].as_object().filter(|m| !m.is_empty()) else {
         return vec!["no items".to_owned()];
     };
+    let mut selectors: BTreeMap<String, &str> = BTreeMap::new();
     for (id, item) in items {
+        check_select(id, item, &mut selectors, &mut problems);
         let Some(stages) = item["stages"].as_array().filter(|s| !s.is_empty()) else {
             problems.push(format!("{id}: no stages"));
             continue;
@@ -167,7 +228,19 @@ mod tests {
     }
 
     fn item(stages: Vec<Value>, held: bool, level_shown: bool) -> Value {
-        json!({ "items": { "x": { "stages": stages, "held": held, "levelShown": level_shown } } })
+        json!({ "items": { "x": { "select": [selector("R", json!({}), &[])], "stages": stages, "held": held,
+                                  "levelShown": level_shown } } })
+    }
+
+    fn selector(recipe: &str, attrs: Value, absent: &[&str]) -> Value {
+        json!({ "recipe": recipe, "attrs": attrs, "absent": absent })
+    }
+
+    fn with_selectors(first: Vec<Value>, second: Vec<Value>) -> Value {
+        let stages = vec![stage("full", 1.0, &[piece()])];
+        json!({ "items": {
+            "a": { "select": first, "stages": stages, "held": false, "levelShown": true },
+            "b": { "select": second, "stages": stages, "held": false, "levelShown": true } } })
     }
 
     #[test]
@@ -284,6 +357,50 @@ mod tests {
             true,
         );
         assert!(check(&twice).iter().any(|m| m.contains("repeat")));
+    }
+
+    #[test]
+    fn an_item_has_selectors_of_text_number_or_boolean_attributes() {
+        let ok = with_selectors(
+            vec![selector(
+                "Banchan",
+                json!({ "Food": 1, "Held": false, "Class": "Thin" }),
+                &["Seed"],
+            )],
+            vec![selector("Banchan", json!({ "Food": 2 }), &[])],
+        );
+        assert!(check(&ok).is_empty());
+        let none = with_selectors(vec![], vec![selector("R", json!({}), &[])]);
+        assert!(check(&none).iter().any(|m| m.starts_with("a: no selector")));
+        let nested = with_selectors(
+            vec![selector("R", json!({ "Pivot": [1, 2] }), &[])],
+            vec![selector("S", json!({}), &[])],
+        );
+        assert!(check(&nested).iter().any(|m| m.contains("Pivot")));
+        let nameless = with_selectors(vec![selector("", json!({}), &[])], vec![selector("S", json!({}), &[])]);
+        assert!(check(&nameless).iter().any(|m| m.contains("no recipe")));
+    }
+
+    #[test]
+    fn two_items_with_one_selector_are_refused_whatever_the_order_of_absent_names() {
+        let same = with_selectors(
+            vec![selector("R", json!({ "A": 1 }), &["X", "Y"])],
+            vec![selector("R", json!({ "A": 1 }), &["Y", "X"])],
+        );
+        assert!(check(&same).iter().any(|m| m.starts_with("b: a selector a has too")));
+        let differs = with_selectors(
+            vec![selector("R", json!({ "A": 1 }), &[])],
+            vec![selector("R", json!({ "A": 1 }), &["Y"])],
+        );
+        assert!(check(&differs).is_empty());
+        let repeated = with_selectors(
+            vec![selector("R", json!({}), &[]), selector("R", json!({}), &[])],
+            vec![selector("S", json!({}), &[])],
+        );
+        assert!(
+            check(&repeated).is_empty(),
+            "an item repeating its own selector is no tie"
+        );
     }
 
     #[test]
