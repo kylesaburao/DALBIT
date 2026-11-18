@@ -353,6 +353,10 @@ local function newWorld()
 	function world.positionOf(at)
 		return at
 	end
+	-- the seated SCISSORS: a diner whose scissorsOut is set
+	function world.scissorsOut(c)
+		return c.scissorsOut == true
+	end
 	-- a diner with a pos is that far from a point on the line; any other within reach
 	function world.distanceTo(c, at)
 		if c.pos ~= nil then
@@ -448,7 +452,6 @@ local function newWorld()
 			cfg = {
 				lift = {
 					Piece = "Piece",
-					SpoonItems = {},
 					Kind = {
 						Glass = "Glass",
 						Bottle = "Bottle",
@@ -461,7 +464,6 @@ local function newWorld()
 						Morsel = "Morsel",
 					},
 					Recipe = {
-						ToolRest = "ToolRest",
 						Basket = "Basket",
 						LettuceLeaf = "Leaf",
 						WaterBottle = "WaterBottle",
@@ -608,17 +610,17 @@ test("the wrong spot: a morsel on a drink spot is the tick, and stays in hand", 
 	eq(me.HeldKind, I.Morsel, "still held")
 end)
 
-test("raw meat: the tongs lift a strip off the platter and it goes on the grill as a strip", function()
+test("raw meat: the chopsticks lift a strip off the platter and it goes on the grill as a strip", function()
 	local w = newWorld()
 	local me = diner("a")
 	local platter = w.entry("MeatPlate", "Meat")
 	w.spot("Grill", K.Grill, 0)
 	eq(w.api.handPick(me, KEY, platter.Name), true)
 	eq(me.HeldKind, I.Strip)
-	eq(me.Utensil, U.Tongs, "the auto-swap to the tongs")
+	eq(me.Utensil, U.Chopsticks, "chopsticks do it all")
 	eq(w.api.handPlace(me, KEY, "Grill", 3), true)
 	eq(w.strips, 1)
-	eq(me.Utensil, U.Chopsticks, "the tongs back on the rest")
+	eq(me.Utensil, U.Chopsticks)
 end)
 
 test("a grill that filled while a strip was held refuses its place with the tick, before Grill.placeStrip", function()
@@ -820,19 +822,18 @@ test("a contested glass snaps to the nearest free one like it, else misses", fun
 	eq(select(2, w.api.handPick(c, KEY, g1.Name)), R.Missed)
 end)
 
-test("the scissors: off the rest with nothing held, a cut at the hand's fraction, back on the rest", function()
+test("the seated SCISSORS: a cut at the hand's fraction only with them out; the tool rest is decor", function()
 	local w = newWorld()
 	local me = diner("a")
 	local rest = w.entry("ToolRest", nil)
 	w.piece(4, { needsCut = true, slots = 4 })
-	eq(select(2, w.api.handCut(me, KEY, "4", 0.5)), R.Busy, "no scissors yet")
-	eq(w.api.handPick(me, KEY, rest.Name), true)
-	eq(me.Utensil, U.Scissors)
-	eq(me.HeldKind, nil)
+	eq(select(2, w.api.handCut(me, KEY, "4", 0.5)), R.Gone, "no scissors out")
+	eq(select(2, w.api.handPick(me, KEY, rest.Name)), R.Spot, "the rest gives nothing")
+	me.scissorsOut = true
 	eq(w.api.handCut(me, KEY, "4", 0.25), true)
 	eq(w.cutAt, 0.25)
-	eq(w.api.handReturn(me), true)
-	eq(me.Utensil, U.Chopsticks)
+	eq(me.HeldKind, nil)
+	eq(select(2, w.api.handReturn(me)), R.Gone, "nothing to send back")
 end)
 
 test("a side off the garlic dish goes on the grill as its class; a kimchi morsel as Kimchi", function()

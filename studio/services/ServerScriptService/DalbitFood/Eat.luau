@@ -530,6 +530,7 @@ function Eat.connect(
 		Hand = modules.Hand,
 		HandRules = require(shared:WaitForChild(MODULE.HandRules)) :: HandRulesT,
 		Spots = require(shared:WaitForChild(MODULE.Spots)) :: SpotsT,
+		ToolNames = require(shared:WaitForChild(MODULE.ToolNames)) :: ToolNamesT,
 	}
 	local EatHandWorld = require("./EatHandWorld")
 	EatHandWorld.install(world, {
@@ -541,6 +542,7 @@ function Eat.connect(
 		TableItems = TableItems,
 		Hand = handModules.Hand,
 		Spots = handModules.Spots,
+		ToolNames = handModules.ToolNames,
 		FoodModels = FoodModels,
 	})
 	local KIND, RECIPE = EatNames.KIND, EatNames.RECIPE
@@ -551,7 +553,6 @@ function Eat.connect(
 		cfg = {
 			lift = {
 				Piece = V.Piece,
-				SpoonItems = Kit.Food.Hand.SpoonItems,
 				Kind = KIND,
 				Recipe = RECIPE,
 			},
@@ -568,7 +569,7 @@ function Eat.connect(
 	local ToolServer = require("./ToolServer")
 	local toolModules = {
 		ToolRules = require(shared:WaitForChild(MODULE.ToolRules)) :: ToolRulesT,
-		ToolNames = require(shared:WaitForChild(MODULE.ToolNames)) :: ToolNamesT,
+		ToolNames = handModules.ToolNames,
 		Scope = require(shared:WaitForChild(MODULE.Scope)) :: ScopeT,
 	}
 	local toolPrep = if typeof(remotes) == "Instance"

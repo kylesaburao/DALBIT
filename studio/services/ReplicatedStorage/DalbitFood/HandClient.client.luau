@@ -37,7 +37,8 @@
 -- fold, a mix, the grill, the scrap dish; the water bottle's pick and a pour come back as the hand's act),
 -- the hover (your table's glow and the ghost of the Tool's model) and a bite's or sip's gesture, while which the IK lets
 -- go; seated or on foot a tool out carries nothing and the arm plays only a click's reach, as on foot (the server's hold
--- pose has the arm), and others' arms play it so too.
+-- pose has the arm), and others' arms play it so too. With the seated CHOPSTICKS or SCISSORS out (HandTools.seated, brief
+-- 74 item 35) the hand is the empty hand: HandIntent loads food or cuts, and the arm follows the cursor.
 -- The smoothed target goes out on the unreliable Remotes.HandAim at SendRate, only when moved; others' hands come
 -- back on it (character, target, lean) and play Delay behind on their own local IK arm.
 --   The server side of these remotes is 6b3-B's: until it exists each remote's absence warns once and nothing errors.
@@ -229,12 +230,8 @@ local function reaches(processed: boolean): boolean
 end
 
 local function heldState(l: Life): HandIntent.HeldState
-	local kind, utensil = l.character:GetAttribute(ATTR.HeldKind), l.character:GetAttribute(ATTR.Utensil)
-	return {
-		kind = if type(kind) == "string" then kind else nil,
-		utensil = if type(utensil) == "string" then utensil else nil,
-		tool = tools.seated(l.character),
-	}
+	local kind = l.character:GetAttribute(ATTR.HeldKind)
+	return { kind = if type(kind) == "string" then kind else nil, tool = tools.seated(l.character) }
 end
 
 local function part(model: Model, name: string): BasePart?
@@ -242,14 +239,10 @@ local function part(model: Model, name: string): BasePart?
 	return if p ~= nil and p:IsA("BasePart") then p else nil
 end
 
--- whether a character's hand holds something of its own (HandRules.holdsFood: a hand item, not a photocard, or the
--- scissors with nothing in hand)
+-- whether a character's hand holds something of its own (HandRules.holdsFood: a hand item, not a photocard)
 local function holds(character: Model): boolean
-	local kind, utensil = character:GetAttribute(ATTR.HeldKind), character:GetAttribute(ATTR.Utensil)
-	return HandRules.holdsFood(
-		if type(kind) == "string" then kind else nil,
-		if type(utensil) == "string" then utensil else nil
-	)
+	local kind = character:GetAttribute(ATTR.HeldKind)
+	return HandRules.holdsFood(if type(kind) == "string" then kind else nil)
 end
 
 -- on foot: where a held item rides, at the chest on the hand's side (Kit.Food.Hand.Carry)

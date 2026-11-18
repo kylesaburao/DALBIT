@@ -642,7 +642,6 @@ local function newWorld()
 			cfg = {
 				lift = {
 					Piece = "Piece",
-					SpoonItems = { Bingsu = true },
 					Kind = {
 						Glass = "Glass",
 						Bottle = "Bottle",

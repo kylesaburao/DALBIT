@@ -9,7 +9,8 @@
 --                     or TAKE refused at Kit.Food.Tools.Max tools (brief 37; ToolNames.REASON reuses it)
 --   Hand.ITEM         the kinds a hand can hold (HeldKind's values)
 --   Hand.UTENSIL      the utensils (the Utensil attribute's values): the chopsticks hold every food (brief 74 item 35:
---                     "Chopsticks do it all") and are the resting default, the scissors cut, None is the item itself
+--                     "Chopsticks do it all") and are the resting default; None is the item itself (the seated
+--                     SCISSORS are a Tool, not a utensil: docs/detail-notes/74/two-tools-contract.md)
 --   Hand.DRINKS       the drink kinds (C3): a glass, a cup, a soju or beer bottle (Bottle: a tool, brief 37 answer 147)
 --                     and the steel water bottle (Water: hand-held, it stays in hand on standing)
 --   Hand.ATTR         the character attributes the server writes (C3: BitesLeft is the bites a held food has left,
@@ -65,7 +66,7 @@ export type ItemKind =
 	| "Dish"
 	| "Card"
 
-export type Utensil = "Chopsticks" | "Scissors" | "None"
+export type Utensil = "Chopsticks" | "None"
 
 -- What a diner holds, as the attributes carry it (C3). Fill and Dipped apply only where they mean something.
 export type Held = {
@@ -126,7 +127,6 @@ Hand.ITEM = table.freeze({
 
 Hand.UTENSIL = table.freeze({
 	Chopsticks = "Chopsticks" :: Utensil,
-	Scissors = "Scissors" :: Utensil,
 	None = "None" :: Utensil,
 })
 

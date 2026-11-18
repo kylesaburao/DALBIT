@@ -2,8 +2,8 @@
 -- The hand's pick, place, return and cut (part of Eat; phase 6b3-B2, brief 31; contracts C1 to C4): pure Luau on
 -- EatHold's act context and a world of functions, no Roblox API, so the offline tests (tests/hand.luau) drive every rule,
 -- a contested grab between two diners included. One thing in hand (C3): the held record is EatHold's, with the hand's
--- fields (hand, utensil, from, grill); the utensil follows the item (Hand.UTENSIL_FOR: the auto-swap at the tool rest
--- needs no act), and the scissors are a utensil held with nothing in hand. Before anything is lifted, the kind it
+-- fields (hand, utensil, from, grill); the utensil is Hand.utensilFor's (the chopsticks for every food, brief 74 item 35),
+-- and the cut is the seated SCISSORS Tool's (world.scissorsOut), nothing in hand. Before anything is lifted, the kind it
 -- would be passes ctx.mayHold (the tools' carry limit, brief 37: refused Hand.REASON.HandsFull at the most). A lift goes into the hand through ctx.hold, so
 -- EatFood's hook gives held food its bites (Kit.Food.Eat.Bites); a morsel's portion leaves its dish on the first bite.
 --   Pick: an entry (HandRules.lift: whole, or one morsel, spoonful, strip, side or leaf off a dish that stays) or a grill
@@ -24,12 +24,13 @@
 --     (the record's laid, where EatFood keeps its bites left); onto the Grill spot a strip off a platter goes on as a
 --     strip, a side as a side, and a held grill piece back on turned over (a pick and place is the flip, item 43).
 --   Return (right-click): back where it came from: a whole item's entry shows again where it stood, a dish's morsel goes
---     back to the dish, a grill piece back on the grill where it lay, unturned; the scissors back on the rest.
+--     back to the dish, a grill piece back on the grill where it lay, unturned; with nothing held it is refused Gone.
 --   Settle (C3's standing; death and leaving too, through ctx.settle): a grill piece still in hand goes back on the grill
 --     where it lay, unturned, as a Return; when the grill has no room for it (filled meanwhile) or is gone, its frozen
 --     entry goes (warned), so nothing raw is left to pick. A lift whose held copy can't be made (mintPiece nil) puts
 --     the piece back on the grill and misses.
---   Cut: the scissors at `at` (0..1 along the strip) on a grill piece (Grill.cut through FoodGrillHand).
+--   Cut: the seated SCISSORS out (world.scissorsOut, HandRules' facts.scissorsOut; else Gone) at `at` (0..1 along the
+--     strip) on a grill piece (Grill.cut through FoodGrillHand).
 --
 --   EatHand.HAND                      the hand dispatch's rows for these acts: { [Hand.ACT] = { call, args } } (Eat.HAND)
 --   EatHand.acts(ctx, world, rules, dishes?) -> HandActs   { handPick, handPlace, handReturn, handCut, utensilOf };
@@ -49,7 +50,7 @@ type Entry = any
 type Ctx = EatHold.Ctx
 type Rec = EatHold.HeldRecord
 -- what a pick makes, as HandRules.lift returns it (HandRules.Lift)
-type Lift = { kind: string?, whole: boolean, utensil: string, carried: boolean }
+type Lift = { kind: string, whole: boolean, utensil: string, carried: boolean }
 
 -- a spot as the world reads it (TableItems.spotsOf's SpotInfo)
 export type SpotInfo = { id: string, kind: string, capacity: number, pivot: any, size3: any }
@@ -79,6 +80,7 @@ export type HandWorld = {
 	setHand: (char: Diner, utensil: string?, from: string?) -> (),
 	positionOf: (at: any) -> any,
 	distanceTo: (char: Diner, at: any) -> number?, -- studs from the diner's root to a world point, nil without either
+	scissorsOut: (char: Diner) -> boolean, -- the seated SCISSORS Tool is out (under the character)
 	warn: ((message: string) -> ())?, -- the game's warn (EatDrinkWorld's); without it nothing is said
 }
 
@@ -109,9 +111,6 @@ export type HandActs = {
 
 local EatHand = {}
 
--- the metatable of a weak-keyed table
-local WEAK = table.freeze({ __mode = "k" })
-
 -- the dispatch rows (Eat.HAND): the api function each act calls and the shapes of its arguments (HandServer decodes)
 local ARG = EatNames.ARG
 EatHand.HAND = table.freeze({
@@ -125,8 +124,6 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 	local Hand, HandRules, cfg = rules.Hand, rules.HandRules, rules.cfg
 	local A, R, I, U = Hand.ACT, Hand.REASON, Hand.ITEM, Hand.UTENSIL
 	local held = ctx.held
-	local scissors: { [Diner]: boolean } = {}
-	setmetatable(scissors, WEAK) -- weak-keyed, so a gone diner drops out
 	local warned: { [string]: boolean } = {}
 
 	local function warnOnce(reason: string, message: string)
@@ -151,7 +148,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		if rec ~= nil and rec.utensil ~= nil then
 			return rec.utensil
 		end
-		return if scissors[char] == true then U.Scissors else U.Chopsticks
+		return U.Chopsticks
 	end
 
 	local function facts(char: Diner): any
@@ -159,7 +156,6 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		return {
 			alive = ctx.world.alive(char),
 			holding = if rec ~= nil then rec.hand else nil,
-			utensil = utensilOf(char),
 			class = nil,
 			member = true,
 			seatedHere = true,
@@ -168,7 +164,6 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 	end
 
 	local function take(char: Diner, rec: Rec)
-		scissors[char] = nil
 		ctx.hold(char, rec)
 		world.setHeld(char, rec.item, rec.hand)
 		world.setHand(char, rec.utensil, rec.from)
@@ -263,12 +258,6 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		end
 		if lift == nil then
 			return false, R.Spot
-		end
-		if lift.kind == nil then
-			scissors[char] = true -- the scissors off the tool rest: a utensil, nothing held
-			world.setHand(char, U.Scissors, nil)
-			ctx.emit(char, A.Pick, nil)
-			return true, nil
 		end
 		local mayHold, refused = ctx.mayHold(char, lift.kind)
 		if not mayHold then
@@ -428,12 +417,6 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 	local function handReturn(char: Diner): (boolean, string?)
 		local rec = held[char]
 		if rec == nil then
-			if scissors[char] == true then
-				scissors[char] = nil
-				world.setHand(char, nil, nil)
-				ctx.emit(char, A.Return, nil)
-				return true, nil
-			end
 			return false, R.Gone
 		end
 		if not backOnGrill(char, rec) then
@@ -446,6 +429,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 	local function handCut(char: Diner, key: string, pieceId: string, at: number): (boolean, string?)
 		local f = facts(char)
 		local g, n = rules.grill(), tonumber(pieceId)
+		f.scissorsOut = world.scissorsOut(char)
 		f.gone = g == nil or n == nil or g.facts(key, n) == nil
 		local ok, why = HandRules.check(A.Cut, f)
 		if not ok then

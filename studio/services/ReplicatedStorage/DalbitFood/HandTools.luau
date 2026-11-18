@@ -36,9 +36,10 @@
 --       session (Scope) }
 --   tools.out(character) -> ToolIntent.Tool?, Tool?   the tool out
 --   tools.holdsTool(character) -> boolean             a food or drink Tool is out (no allocation: per frame)
---   tools.seated(character) -> Hand.Utensil?          the seated CHOPSTICKS or SCISSORS Tool out (brief 74 item 35: its
---       Kit.Food.Tools.GearAttribute, SEATED's), nil for none; HandIntent reads it as HeldState.tool. With it out the
---       hand is the empty hand: a click loads food into the chopsticks or the scissors cut, and the arm follows the cursor
+--   tools.seated(character) -> string?                the seated CHOPSTICKS or SCISSORS Tool out (brief 74 item 35): its
+--       Kit.Food.Tools.GearAttribute, a HandIntent.SEAT value, nil for none; HandIntent reads it as HeldState.tool. With
+--       it out the hand is the empty hand: a click loads food into the chopsticks or the scissors cut, and the arm
+--       follows the cursor (holdsTool is false for it)
 --   tools.hover(sense, heldKind, heldModel) -> glowKind?, ghostModel?   at each scan: with a tool out, sets
 --       sense.hovered and sense.landing (ToolIntent's) and the top glow; returns the kind the spots glow for and the
 --       ghost's model; with none, heldKind and heldModel back unchanged
@@ -107,7 +108,7 @@ export type Deps = {
 export type Tools = {
 	out: (character: Model) -> (ToolIntent.Tool?, Tool?),
 	holdsTool: (character: Model) -> boolean,
-	seated: (character: Model) -> Hand.Utensil?,
+	seated: (character: Model) -> string?,
 	hover: (sense: Sense, heldKind: string?, heldModel: Instance?) -> (string?, Instance?),
 	press: (sense: Sense?, diner: Model?, input: ToolIntent.Input) -> (boolean, HandIntent.Intent?),
 	pausedUntil: () -> number?,
@@ -125,11 +126,12 @@ local ROBLOX = table.freeze({
 	ObjectValue = "ObjectValue",
 	Seat = "Seat",
 })
--- the seated tools by their Kit.Food.Tools.GearAttribute value: the utensil each makes the empty hand
-local SEATED: { [string]: Hand.Utensil } = table.freeze({
-	[Hand.UTENSIL.Chopsticks] = Hand.UTENSIL.Chopsticks,
-	[Hand.UTENSIL.Scissors] = Hand.UTENSIL.Scissors,
-})
+-- the seated tools' gear values, as a set
+local SEATED: { [string]: boolean } = {}
+for _, gear in HandIntent.SEAT do
+	SEATED[gear] = true
+end
+table.freeze(SEATED)
 -- the table top's outline among the hand's spot outlines: its id is Hand.ref(key, TOP), apart from every spot's
 local TOP = "Top"
 
@@ -215,10 +217,10 @@ function HandTools.new(deps: Deps): Tools
 		return toolOf(character, A.Kind) ~= nil
 	end
 
-	function tools.seated(character: Model): Hand.Utensil?
+	function tools.seated(character: Model): string?
 		local t = character:FindFirstChildOfClass(ROBLOX.Tool)
 		local gear = if t ~= nil then t:GetAttribute(T.GearAttribute) else nil
-		return if type(gear) == "string" then SEATED[gear] else nil
+		return if type(gear) == "string" and SEATED[gear] == true then gear else nil
 	end
 
 	function tools.pausedUntil(): number?
