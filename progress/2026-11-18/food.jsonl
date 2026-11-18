@@ -9,3 +9,5 @@
 {"id":"food:9","writer":"food","seq":9,"t":"2026-11-18T02:26:12.116Z","task":"food:brief74:s6","kind":"start","owner":"food","title":"brief 74 S6: FoodBond and FoodSummary","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-food-74-s6","branch":"food-74-s6","host_pid":17326}
 {"id":"food:10","writer":"food","seq":10,"t":"2026-11-18T02:32:12.702Z","task":"food:brief74:s6","kind":"step","stage":"committed, awaiting run go","n":1,"total":3}
 {"id":"food:11","writer":"food","seq":11,"t":"2026-11-18T02:38:22.082Z","task":"food:brief74:s6","kind":"block","reason":"waiting for food's go to run suites and the gate"}
+{"id":"food:12","writer":"food","seq":12,"t":"2026-11-18T02:54:28.743Z","task":"brief74:s5m","kind":"start","owner":"food","title":"brief 74 S5 moments: EatMoments, FoodWraps","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-food-74-s5m","branch":"food-74-s5m","host_pid":43152}
+{"id":"food:13","writer":"food","seq":13,"t":"2026-11-18T02:54:28.764Z","task":"brief74:s5m","kind":"done","result":"pass","sha":"7963a6484"}
