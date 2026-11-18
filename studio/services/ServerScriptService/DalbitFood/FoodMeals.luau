@@ -54,7 +54,7 @@
 --       meal wherever it was laid
 --   noteChef(actor, grilled, burnt) -> boolean   CHEF (brief 22 item 43, interfaces C7): `grilled` pieces taken off
 --       a grill done and `burnt` pieces burnt count for the player whose UserId `actor` is (a grill piece's actor, the
---       last to place or flip it: GrillPiece.Actor), in their meal; FoodGrill calls it once per piece, at the moment
+--       last to place it: GrillPiece.Actor), in their meal; FoodGrill calls it once per piece, at the moment
 --       the piece's outcome is settled (grilled 1 when a Done piece is taken off the grill, burnt 1 on its Burn). An
 --       NPC's key or nobody counts for no meal (false, quietly); a player with no meal, or counts that are not whole
 --       numbers, warns once until their next meal. MealComplete's `chef` is the meal's { grilled, burnt } (MealMoon)

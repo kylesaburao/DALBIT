@@ -66,7 +66,7 @@ export type Open = { player: number, table: number, seated: number }
 export type Attribute = (name: string) -> any
 
 -- The grill sides' Grill v2 classes (an item's `grill`): the class entries themselves are Kit.Food.Grill's, added by
--- 6b3-C's Grill v2. Garlic cooks with no flip; mushrooms flip like meat.
+-- 6b3-C's Grill v2. Every piece cooks through as one, with no flip (brief 74 item 34).
 MenuData.GRILL_SIDE = table.freeze({
 	Garlic = "Garlic",
 	Mushroom = "Mushroom",
