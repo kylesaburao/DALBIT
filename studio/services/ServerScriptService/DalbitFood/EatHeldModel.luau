@@ -439,7 +439,15 @@ function EatHeldModel.install(world: any, m: any)
 		local why = if ok then "it builds nothing" else tostring(built)
 		warnOnce(
 			"piece" .. tostring(recipe) .. tostring(kind),
-			"a " .. tostring(kind) .. " from " .. tostring(recipe) .. ": " .. why .. "; a plain morsel shows"
+			"a "
+				.. tostring(kind)
+				.. " of a "
+				.. tostring(world.kindOf(source))
+				.. " source, recipe "
+				.. tostring(recipe)
+				.. ": "
+				.. why
+				.. "; a plain morsel shows"
 		)
 		return nil
 	end
