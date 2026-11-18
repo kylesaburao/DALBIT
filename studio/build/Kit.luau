@@ -12215,19 +12215,6 @@ Kit.Settings = {
 		SeenPrefix = "FlashSeen_", -- a venue's flag: SeenPrefix .. its Kit.ShowVenues id
 		Seen = {}, -- a venue's id -> its flag's name, filled below
 	},
-	-- the eating hints (brief 74 item 14; HintRules, HintClient): each shows once per player ever, saved as its hidden
-	-- flag in this store like FlashNotice's (Client.Flags, only-true); Ids the hints in HintRules' order of
-	-- precedence, SeenPrefix .. id a hint's flag (Seen, filled below), Reset the SettingsChange name that clears them all
-	-- (SHOW HINTS AGAIN). Their words are Kit.Food.Eat.Hints'
-	Hints = {
-		Ids = { "Eat", "Wrap", "Blow" },
-		SeenPrefix = "HintSeen_",
-		Reset = "ResetHints",
-		ResetLabel = "SHOW HINTS AGAIN", -- the settings panel's button that sends Reset (a Footer chip)
-		Seconds = 6, -- a hint stands this long beside its subject, or until the tool goes; it counts as seen once it shows
-		Lift = 1.2, -- studs the label floats above its subject (the tool, else the head)
-		Seen = {}, -- a hint's id -> its flag's name, filled below
-	},
 	Client = {
 		Prefix = "Setting_", -- a setting's player attribute: Prefix .. its name
 		Remote = "SettingsChange", -- the RemoteEvent under ReplicatedStorage.DalbitPlayer
@@ -12268,16 +12255,8 @@ do
 		notice.Seen[id] = notice.SeenPrefix .. id
 		table.insert(flags, notice.Seen[id])
 	end
-	local hints, hintFlags = S.Hints, {}
-	for _, id in hints.Ids do
-		hints.Seen[id] = hints.SeenPrefix .. id
-		table.insert(flags, hints.Seen[id])
-		table.insert(hintFlags, hints.Seen[id])
-	end
 	table.sort(flags)
 	C.Flags = table.concat(flags, ",")
-	-- a SettingsChange named Reset clears these flags (SettingsRules.resetOf: SHOW HINTS AGAIN)
-	C.Reset, C.ResetFlags = hints.Reset, table.concat(hintFlags, ",")
 	for name, label in S.Labels do
 		C["Label_" .. name] = label
 	end
@@ -18022,7 +18001,7 @@ Kit.Food.Tools = table.freeze({
 
 -- Eating with depth (brief 74; docs/detail-notes/74/eating-depth-design.md). Runtime only: no Build or context constructor
 -- reads these. Hot and the PERFECT word (BiteRules, ToolReact, EatMoments), the wrap book (WrapRules, FoodWraps), the
--- table bond (BondRules, FoodBond), the meal summary (MealSummaryRules, FoodSummary), the hints (HintRules) and fullness
+-- table bond (BondRules, FoodBond), the meal summary (MealSummaryRules, FoodSummary) and fullness
 -- (MealMoon.fullness, FullLook). The clips named in React are uploaded later (ids 0 until then: a missing one is
 -- skipped with one warning); the sounds are stand-ins from Kit.Food.Sounds until library picks land.
 do
@@ -18146,13 +18125,6 @@ do
 	-- meal's MEAL and CHEF grants land when it ends, within the place's Hold of the player leaving the table (a meal kept
 	-- for a carried tool ends later, and its grants are then not shown)
 	E.Summary.LateSeconds = Kit.Food.Place.Hold + E.Summary.CardSeconds
-	-- the hints (item 14; HintRules, HintClient), by Kit.Settings.Hints.Ids: Eat by input device (the gamepad's names
-	-- Kit.Food.Tools.Hotbar.Gamepad.Use, R2), the others one text
-	E.Hints = {
-		Eat = { Keyboard = "CLICK TO EAT", Touch = "TAP TO EAT", Gamepad = "PRESS R2 TO EAT" },
-		Wrap = "BUILD A WRAP",
-		Blow = "BLOW TO COOL",
-	}
 end
 
 -- The wrap book (brief 74 items 5 to 8, 18; WrapRules, FoodWraps, WrapsTab). Runtime only.
