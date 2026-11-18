@@ -119,6 +119,8 @@ local PHASE = LaserNames.Phase
 local COLOUR = LaserNames.Colour
 local LAYERS = LaserDraw.Layers
 local EPOCH_KEY = LaserPlanEpochs.EpochKey
+-- an energy step's accent turns record's key (compile's turns): the accent thins apart from its hero
+local ACCENT_TURNS = "%s:accent"
 local BETWEEN_EPOCH = LaserPlanEpochs.BetweenEpoch
 
 local LaserPlan = {}
@@ -258,28 +260,32 @@ function LaserPlan.compile(input: Input): ShowTypes.Outcome<Engine>
 		input.rig.tuning.BetweenLevel
 	)
 	local pools, places = poolsOf(engine, score, input.sections)
-	-- thinned lasers take turns (the header): each energy step its own turns, a new run where the hero or accent shape
-	-- a stretch draws changes (an accent its budget leaves empty draws none): each slot is built in the run so far, and
-	-- built again in a new run from the turns as they stood when its drawn shapes differ from the last stretch's
+	-- thinned lasers take turns (the header): each energy step its own turns, and a drop's accent its own, a new run
+	-- where the hero or accent shape a stretch draws changes (an accent its budget leaves empty draws none): each slot is
+	-- built in the run so far, and built again in a new run from the turns as they stood when its drawn shapes differ
+	-- from the last stretch's
 	local turns: { [string]: Turns } = {}
 	local run: string? = nil
 	for k, slot in score.slots do
 		local energy = EnergyStep.ofPhase(slot.phase)
-		if turns[energy] == nil then
-			turns[energy] = LaserFit.turns()
+		local accentKey = string.format(ACCENT_TURNS, energy)
+		for _, key in { energy, accentKey } do
+			if turns[key] == nil then
+				turns[key] = LaserFit.turns()
+			end
 		end
 		local before: { [string]: Turns } = {}
 		for e, t in turns do
 			before[e] = LaserFit.copy(t)
 		end
-		local step = stepOf(engine, score, slot, input.sections, pools[k], turns[energy])
+		local step = stepOf(engine, score, slot, input.sections, pools[k], turns[energy], turns[accentKey])
 		local drawn = drawnKey(step)
 		if drawn ~= run then
 			for e, t in before do
 				LaserFit.newRun(t)
 				turns[e] = t
 			end
-			step = stepOf(engine, score, slot, input.sections, pools[k], turns[energy])
+			step = stepOf(engine, score, slot, input.sections, pools[k], turns[energy], turns[accentKey])
 			run = drawn
 		end
 		table.insert(engine.steps, step)

@@ -18,7 +18,9 @@
 -- A layer whose shape lights no beam in a frame (none drawn, or every drawn beam outside its laser's aim span: a roof
 -- shape whose beams thread no gap, a chase between its lasers) draws its first fallback that lights (Step.heroFallbacks,
 -- Step.accentFallbacks: the layer's previous shapes, latest first) for that frame, warned with the shape
--- (Reason.Fallback); with none that lights it stays dark, warned with the shape (Reason.Dark; brief 55 item 15 and its
+-- (Reason.Fallback); with none, a drop accent whose hero is lit fires its lasers along their own facing
+-- (LaserVenueShapes.facing, brief 76 item 4, warned as a fallback); else it stays dark, warned with the shape
+-- (Reason.Dark; brief 55 item 15 and its
 -- "no dark stretches"; hitAt's onset scan draws the same and warns nothing). A shape dark at the frame by its own rule
 -- (LaserSnapShapes.darkByDesign, brief 76 item 14: the shockwave past its opening, the strobe lattice between flashes)
 -- stays dark there, with no fallback and no warning. Out.hero,
@@ -34,7 +36,7 @@
 -- Hits (items 7 and 17): every drop downbeat's first HitBeats is one shared hit, a white flash on every lit beam, when
 -- the stretch has white hits, REDUCE MOTION is off, no force holds and the flash gate accepts the downbeat's onset; with
 -- the stretch's whole-rig hit layer (Step.hit, Kit.LaserEngine.Engine.DownbeatHitWholeRig) it lights the venue sweep
--- on every laser (LaserPlanOnsets), a laser that can't draw it along its own facing (LaserVenueShapes.hitFacing), past
+-- on every laser (LaserPlanOnsets), a laser that can't draw it along its own facing (LaserVenueShapes.facing), past
 -- the beam cap, as the peak burst does, all together (no sync: none dark, none
 -- lagging). A refused hit draws the stretch's own layers and fires as they do. A beam's own hit (a chase's, item 55) is
 -- white only where the gate accepts the onset holding the beat. Each
@@ -184,32 +186,52 @@ local function undraw(engine: Engine, layer: Layer)
 	end
 end
 
--- a stretch's layer at the beat, or its first fallback that lights in a frame where it lights nothing (the header);
--- loud: warn (evaluate does; hitAt's onset scan doesn't)
-local function drawIn(engine: Engine, layer: Layer?, fallbacks: { Layer }, step: Step, beat: number, loud: boolean)
+-- a stretch's layer at the beat, or its first fallback that lights in a frame where it lights nothing, or with facing
+-- (an accent whose hero is lit) its lasers along their facing (the header); loud: warn (evaluate does; hitAt's onset
+-- scan doesn't); whether it lit
+local function drawIn(
+	engine: Engine,
+	layer: Layer?,
+	fallbacks: { Layer },
+	step: Step,
+	beat: number,
+	loud: boolean,
+	facing: boolean
+): boolean
 	if layer == nil then
-		return
+		return false
 	end
 	time(engine, beat, step.shapeBar, step.shapeBars, step.turnBars, true, false)
 	if drawLayer(engine, layer) then
-		return
+		return true
 	end
 	undraw(engine, layer)
 	if LaserSnapShapes.darkByDesign(layer.shape, engine.rig.layout.tuning.Room.Snap, engine.frame) then
-		return
+		return false
 	end
 	for _, fallback in fallbacks do
 		if drawLayer(engine, fallback) then
 			if loud then
 				engine.rig.warn(LaserFrame.Reason.Fallback, layer.shape)
 			end
-			return
+			return true
 		end
 		undraw(engine, fallback)
+	end
+	if facing then
+		LaserVenueShapes.facing(engine.rig.layout, engine.frame, layer.members, false)
+		if lights(engine, layer) then
+			if loud then
+				engine.rig.warn(LaserFrame.Reason.Fallback, layer.shape)
+			end
+			return true
+		end
+		undraw(engine, layer)
 	end
 	if loud then
 		engine.rig.warn(LaserFrame.Reason.Dark, layer.shape)
 	end
+	return false
 end
 
 -- the step holding a beat, nil past the track
@@ -290,7 +312,7 @@ local function drawHit(engine: Engine, step: Step, beat: number): boolean
 	time(engine, beat, step.shapeBar, step.shapeBars, step.turnBars, true, false)
 	engine.frame.sync = nil
 	LaserDraw.draw(whole.level, whole.shape, engine.rig.layout, engine.frame, whole.members, whole.oneBeam)
-	LaserVenueShapes.hitFacing(engine.rig.layout, engine.frame, whole.members)
+	LaserVenueShapes.facing(engine.rig.layout, engine.frame, whole.members, true)
 	local drew = lights(engine, whole)
 	engine.frame.sync = step.sync
 	if not drew then
@@ -337,8 +359,8 @@ local function drawStep(engine: Engine, step: Step, beat: number, loud: boolean,
 		end
 		return hit
 	end
-	drawIn(engine, hero, if inSweep then NONE else step.heroFallbacks, step, beat, loud)
-	drawIn(engine, step.accent, step.accentFallbacks, step, beat, loud)
+	local heroLit = drawIn(engine, hero, if inSweep then NONE else step.heroFallbacks, step, beat, loud, false)
+	drawIn(engine, step.accent, step.accentFallbacks, step, beat, loud, heroLit)
 	return hit
 end
 
