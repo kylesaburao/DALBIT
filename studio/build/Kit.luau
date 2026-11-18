@@ -16560,6 +16560,15 @@ Kit.Food.Wraps = {
 			extras = { "Mushroom", "Garlic" },
 		},
 	},
+	-- the MOON panel's WRAPS tab (WrapsTab): its cards across on a wide and a compact panel and a wide card's height
+	-- (four rows of the 20 fit the wide panel's body; a compact card is Kit.MoonPanel's CompactCardHeight), its words
+	-- (Count is string.format's with the found and all; a locked card shows Locked in place of its name)
+	Tab = {
+		ColumnsWide = 5,
+		ColumnsCompact = 3,
+		CardHeight = 26 * Kit.Display.Unit,
+		Words = { Title = "WRAP BOOK", Count = "%d OF %d", Locked = "LOCKED" },
+	},
 	Words = {
 		And = " AND ",
 		Suffix = " WRAP",
