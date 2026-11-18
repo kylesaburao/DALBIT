@@ -98,6 +98,16 @@ Round 2 (2026-11-16, the user: "Interview me on more laser firing patterns"):
     beat with synced fans, the room chase and call and response; a build speeding up; a drop's bursts, white downbeat
     hits and same-family accent; the strobe lattice at a peak; REDUCE MOTION with no flashes. Captures from the floor
     and from the stands for the user.
+    **Cut (director d2, 2026-11-17, the user's rule "Cut test scope"):** one Play, two tracks, 3 captures and 4 reads.
+    The suites already prove the 20-a-second gap, the beam caps, the accent family, the sync modes, firing by phase,
+    the build's speed-up, REDUCE MOTION's no-flash rule and the menus, and both venues share the engine and score, so
+    the Play checks only that each changed behaviour reaches the screen:
+    - ECLIPSE, one EDM track, main: synced fans firing on the beat and a room chase or call and response (a floor
+      capture);
+    - the stadium, one techno track: intro steady (read); build quickening by bar (read from the frame record); drop
+      bursts, the whole-rig white downbeat hit and the strobe lattice at the peak (a floor and a stands capture);
+    - REDUCE MOTION in the stadium drop: no flashes (read);
+    - the console: no new laser errors or warnings (read).
 
 ## Round 3 (2026-11-16, lasers' questions through the director)
 
