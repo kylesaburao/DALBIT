@@ -18,6 +18,8 @@
 //!   5c3 wrappers leave them, statement for statement, each building its SVG elements and registering what it draws in
 //!   a [`registry::Registry`] (the clearance registries as a build context: no globals); a `target` keeps the
 //!   [`registry::Group`] `npc_approaches.py` reads from its caller's locals. Python's raises are panics.
+//! - **Checks** ([`checks`]): the reports `render_plan.py OUT.svg` prints after the sheet's size line, from the same
+//!   registry and the Kit values they read; `plan render` runs them and prints their lines in the Python's order.
 //! - **Export** ([`export`], [`exported`]): `plan export OUT.luau` writes what export_luau.py writes (constants and the
 //!   TARGETS block); the exported set is pinned in [`exported::exported`].
 //! - **Approaches** ([`approaches`]): `plan approaches` prints what `npc_approaches.py` prints, from the same

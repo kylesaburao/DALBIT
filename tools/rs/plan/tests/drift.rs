@@ -5,7 +5,7 @@
 //! - a ported assignment's expression, or a ported function's text, differs from the one the port followed (the
 //!   committed `fixtures/render_plan_exprs.txt`, whitespace dropped);
 //! - a literal exported constant's value differs from the Python's;
-//! - a top-level Python name is neither ported nor listed in [`LATER`] or [`NOT_PORTED`].
+//! - a top-level Python name is neither ported nor listed in [`NOT_PORTED`].
 //!
 //! A marker may name a `class` (its whole text is followed), and a saved original (`_main_plan_orig`, listed in
 //! [`ORIGINALS`]) follows the function's first `def`, before the 5c3 wrapper redefines the name.
@@ -33,17 +33,6 @@ const FROM: &str = "from ";
 const IMPORT: &str = " import ";
 /// A ported value's tolerance against the Python's literal (the literals read as doubles are exact).
 const EXACT: f64 = 0.0;
-
-/// Python names a later stage ports: the rest of the sheet's drawing (stage 2b onward).
-const LATER: &[&str] = &[
-    // sheet drawing (the floors' drawing and registries are ported)
-    "build",
-    "section",
-    "legend",
-    "notes",
-    "north_scale",
-    "avatar",
-];
 
 /// Python names never ported: imports.
 const NOT_PORTED: &[&str] = &["escape", "Path"];
@@ -274,7 +263,7 @@ fn top_level_names(src: &PySource) -> BTreeSet<String> {
 fn every_render_plan_name_is_ported_or_listed() {
     let python = top_level_names(&source());
     let ported: BTreeSet<String> = markers().into_iter().map(|(_, n)| n).collect();
-    let listed: BTreeSet<String> = LATER.iter().chain(NOT_PORTED).map(|s| (*s).to_owned()).collect();
+    let listed: BTreeSet<String> = NOT_PORTED.iter().map(|s| (*s).to_owned()).collect();
     let both: Vec<_> = ported.intersection(&listed).collect();
     assert!(both.is_empty(), "ported and listed: {both:?}");
     let known: BTreeSet<String> = ported.union(&listed).cloned().collect();

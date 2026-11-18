@@ -58,8 +58,8 @@ fn main() -> ExitCode {
             }
             let mut stdout = io::stdout().lock();
             let kit = Kit::of_this_checkout();
-            let result = writeln!(stdout, "{SHEET_W}x{SHEET_H}")
-                .and_then(|()| checks::run(&floors.registry, &kit, &mut stdout));
+            let result =
+                writeln!(stdout, "{SHEET_W}x{SHEET_H}").and_then(|()| checks::run(&floors.registry, &kit, &mut stdout));
             match result {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {
