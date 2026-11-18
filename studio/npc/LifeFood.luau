@@ -195,7 +195,7 @@ end
 -- a player's ticket going to another table (FoodBus.move, brief 22 item 38): `classes` of it split off first (all of it
 -- when nil), then re-keyed to the seat's table as an order there would be (Food.orderAt), its Carry's walk to that
 -- table; a server already walking the tray turns for the new table. The moved ticket, or nil when it stays (none of
--- those classes, a plated tray for another floor, or a move across a staff site's edge, StaffSites.mayMove: nothing
+-- those classes, a part of a ticket whose trays are filled, a plated tray for another floor, or a move across a staff site's edge, StaffSites.mayMove: nothing
 -- moves between the park and the restaurant, whoever would carry it; moves between the house's floors are as they were)
 local function move(t: any, classes: { string }?, key: any, seat: any, specPlace: any): any
 	local g, area, floor, rides, place = Food.orderAt(seat, specPlace)
@@ -203,6 +203,11 @@ local function move(t: any, classes: { string }?, key: any, seat: any, specPlace
 		return nil
 	end
 	local now = os.clock()
+	local set = S.trays[t.id]
+	local filled = set ~= nil and #set.trays > 0
+	if classes and not Kitchen.canSplit(t, classes, filled) then
+		return nil -- its filled trays hold all of its items: they go out on this ticket only
+	end
 	local moving = if classes then Kitchen.split(S.kitchen, t, classes, now) else t
 	if not moving then
 		return nil
