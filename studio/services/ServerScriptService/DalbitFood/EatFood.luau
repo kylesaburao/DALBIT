@@ -11,7 +11,9 @@
 --   its first bite (once a hold, however it goes back), which the dish shows by its Level and its share left
 --   (FoodActRules.portionShown, Kit.Food.Eat.Portions.LeftAttribute), a step every portion; a rice bowl is lifted
 --   whole, shows its bites by its Level, then goes back to its spot empty (an empty stays on the table for the next
---   visit to take).
+--   visit to take). Each bite's act goes to Eat.onAct's listeners with an EatHold.ActInfo (infoOf): the kind, whether it
+--   is the item's first bite, a frozen piece's grade and heat (world.depth, CarriedItems' read) and a wrap's contents,
+--   sauce and PERFECT flag, read before the last bite consumes the source.
 -- - bite: the legacy Act remote's bite (Interact's check and rate), the same bite as eat.
 -- - eat: the held food to your own mouth, one bite. A drink is refused with FoodActRules.WHY.Drink: its Eat is a sip.
 -- - feed: the same bite into another diner's mouth, at your table or within Kit.Food.Eat.Reach; it just happens.
@@ -52,6 +54,7 @@
 -- (with its LeftAttribute); Kit.Food.Table.PiecesAttribute; Kit.Food.Hand.Gaps; Kit.Food.Stew.
 local EatHold = require("./EatHold")
 local EatNames = require("./EatNames")
+local EatDepthNames = require("../../ReplicatedStorage/DalbitFood/EatDepthNames")
 
 local ACT, HELD, KIND, WHY = EatNames.ACT, EatNames.HELD, EatNames.KIND, EatNames.WHY
 -- the warnOnce key of a bite with no held model to trim (once a server: it is the world's fault, not a diner's)
@@ -142,6 +145,12 @@ export type FoodWorld = {
 	setAttrs: (entry: Entry, attrs: { [string]: any }) -> (),
 	setDipped: (char: Diner, dipped: boolean) -> (),
 	setWrap: (char: Diner, wrap: string?) -> (),
+	-- a carried piece's grade and heat (CarriedItems.depth, set by ToolWorld): nil until set, then a bite's ActInfo has
+	-- no grade and is never hot
+	depth: {
+		heat: (entry: Entry) -> (string?, number?),
+		hot: (entry: Entry, now: number) -> boolean,
+	}?,
 }
 export type FoodActs = {
 	bite: Act,
@@ -377,6 +386,30 @@ local function eatenUp(s: Shared, d: Deps, holder: Diner, kind: string, source: 
 	end
 end
 
+-- what a bite tells its listeners (EatHold.ActInfo), read from the source before the last bite consumes it: the kind, whether
+-- it is the item's first bite, a frozen piece's grade and heat (world.depth, CarriedItems' read), a wrap's contents,
+-- sauce and PERFECT flag
+local function infoOf(s: Shared, rec: HeldRecord, kind: string, source: Entry, live: boolean): EatHold.ActInfo
+	-- a resumed half-eaten item counts on from the bites its entry kept, so only the item's first bite ever is 1
+	local info: EatHold.ActInfo = { kind = kind, first = rec.bites == 1 }
+	if not live then
+		return info
+	end
+	local world = s.world
+	local depth = world.depth
+	if depth ~= nil then
+		info.grade = depth.heat(source)
+		info.hot = depth.hot(source, world.now())
+	end
+	local attrs = world.attrs(source)
+	local ATTR = EatDepthNames.ATTR
+	local contents, sauce, perfect = attrs[ATTR.WrapOf], attrs[ATTR.Sauce], attrs[ATTR.WrapPerfect]
+	info.contents = if type(contents) == "string" then contents else nil
+	info.sauce = if type(sauce) == "string" then sauce else nil
+	info.perfect = if type(perfect) == "boolean" then perfect else nil
+	return info
+end
+
 -- one bite of the holder's food, into the eater's mouth (the holder's own for eat and bite, another diner's for feed)
 local function biteInto(s: Shared, d: Deps, holder: Diner, eater: Diner, act: string)
 	local ctx, world = s.ctx, s.world
@@ -399,6 +432,7 @@ local function biteInto(s: Shared, d: Deps, holder: Diner, eater: Diner, act: st
 		world.heldLevel(source, level)
 	end
 	local item = rec.item
+	local info = infoOf(s, rec, kind, source, live)
 	if step.done then
 		if step.consume then
 			eatenUp(s, d, holder, kind, source, live)
@@ -413,7 +447,7 @@ local function biteInto(s: Shared, d: Deps, holder: Diner, eater: Diner, act: st
 			s.warnOnce(TRIM_WARNING, "a bite of " .. tostring(item) .. " has no held model to show on")
 		end
 	end
-	ctx.emit(holder, act, item)
+	ctx.emit(holder, act, item, info)
 end
 
 local function eatActs(s: Shared): (Act, (char: Diner, diner: Diner) -> (boolean, string?))

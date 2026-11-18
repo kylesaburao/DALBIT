@@ -37,7 +37,8 @@
 --                                or where a move to another table re-laid it (brief 22 item 38; Food also sets the held
 --                                copy's TableKey to that table); food goes back to the dish
 --   Eat.heldOf(model)            -> HeldKind?, HeldItem?
---   Eat.onAct(fn)                fn(model, act, item) after every act that stands (the meal's bites and sips)
+--   Eat.onAct(fn)                fn(model, act, item, info?) after every act that stands (the meal's bites and sips);
+--                                info is EatHold.ActInfo, set by the acts that have one (a bite's kind, grade, heat)
 --   Eat.pourBegin(model, target) / Eat.pourEnd(model)   the held pour into a glass entry or a diner's held glass, with
 --                                spills (EatDrinks); Eat.swig(model); Eat.douse(model, key?) and Eat.stewWater(model,
 --                                key?) with the held water bottle; Eat.jobDone(info) for FoodBus.JobDone;
@@ -807,7 +808,7 @@ end
 function Eat.heldOf(model: Diner): (string?, string?)
 	return connected().heldOf(model)
 end
-function Eat.onAct(fn: (char: Diner, act: string, item: string?) -> ())
+function Eat.onAct(fn: EatHold.Listener)
 	return connected().onAct(fn)
 end
 -- the hand's food acts (EatFood): eat to your own mouth, feed another diner, dip, wrap, a spoonful of stew, standing

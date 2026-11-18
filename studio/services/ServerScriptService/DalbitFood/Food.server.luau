@@ -214,7 +214,9 @@ do
 		Eat.connect(world.remotes, Tables, Setting, notice, meals.mealIdOf)
 	end)
 	eatConnected = ok
-	if not ok then
+	if ok then
+		hooks.eatConnected(Eat)
+	else
 		local why = "Food: Eat did not connect: " .. tostring(err)
 		report(why, why)
 	end
@@ -260,6 +262,7 @@ if eatConnected then
 		noteSpill = meals.noteSpill,
 		douse = grill.hand.douse,
 		stewWater = stewWater,
+		poured = hooks.poured,
 		say = report,
 	}))
 	-- the servers' tidy (brief 37 answers 29, 81): an empty glass or cup laid back is theirs to collect
