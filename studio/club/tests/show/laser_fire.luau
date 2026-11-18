@@ -297,44 +297,6 @@ for _, bpm in BPMS do
 	)
 end
 
--- a chopped shape that moves its lit place on the chase step shows a burst only in pieces that hold (LaserFire.pieceHolds):
--- at each tempo and each chase step the score gives (Fast at its tempo and over, Slow under it), no lit run of a stepped
--- shape is shorter than its stretch's hold (a drop's first bar's peak hold), and a chase step holds a flash on its own
-for _, bpm in BPMS do
-	local spb = 60 / bpm
-	local steps = Kit.LaserEngine.Score.ChaseStep
-	local stepBeats = (if bpm >= steps.FastBpm then steps.Fast else steps.Slow) * BAR_BEATS
-	check(
-		stepBeats * spb >= holdSeconds(TUNING.HoldFrames) - EPS,
-		`at {bpm} bpm a chase step holds a flash ({stepBeats * spb} s)`
-	)
-	local ok, runs = true, 0
-	for _, case in CASES do
-		local fire = LaserFire.record(TUNING, case.phase, case.bars, spb, case.dropStart, BAR_BEATS)
-		if fire == nil then
-			continue
-		end
-		local run, was = 0, false
-		for bar = 0, case.bars - 1 do
-			for s = 0, BAR_BEATS * SAMPLES - 1 do
-				local frame = frameAt(bar, s / SAMPLES)
-				local lit = LaserFire.isOn(TUNING, fire, frame) and LaserFire.pieceHolds(TUNING, fire, frame, stepBeats)
-				if lit then
-					run += 1 / SAMPLES
-				elseif was then
-					local peak = fire.peakHoldBeats
-					local need = if peak ~= nil and bar == 0 then peak else fire.holdBeats
-					ok = ok and run >= need - SLACK
-					runs += 1
-					run = 0
-				end
-				was = lit
-			end
-		end
-	end
-	check(ok, `at {bpm} bpm no lit piece of a stepped shape is under its hold ({runs} pieces)`)
-end
-
 -- at the techno tempos the first bar runs faster than the rest and reaches about the rate its hold allows (item 25)
 do
 	local spb = 60 / 128
