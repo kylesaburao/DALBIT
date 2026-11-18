@@ -2509,3 +2509,6 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   file, one line per raise with the user's words: "Protected exceptions file (Recommended)". The gate change itself is
   made by the user, since the hook blocks every agent from the gate's code: "I make it myself (Recommended)". Until the
   user's gate commit lands, landings use today's land.sh and gate.
+- **2026-11-17, the optimised Rust test build lands without the full Rust check (the user, a one-off):** "Record the
+  decision and push the faster-test change without the full check". A profile change (opt-level only) can't change
+  behaviour; a compile-only `cargo test --workspace --no-run` is its proof. land.sh is unchanged.
