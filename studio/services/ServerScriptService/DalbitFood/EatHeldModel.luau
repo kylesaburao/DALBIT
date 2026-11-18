@@ -417,7 +417,7 @@ function EatHeldModel.install(world: any, m: any)
 
 	-- the food on the chopsticks at `base` (their foot; brief 74 item 35: the chopsticks hold every food):
 	-- HeldTools.chopsticks (the holder's CHOPSTICKS cosmetic by flairId, else the house pair; its length along base's
-	-- -z, Kit.Food.Eat.Chopsticks L long, every part marked as the utensil's); then a portion's piece, else the plain
+	-- -z, Kit.Food.Eat.Chopsticks L long), every part marked here as the utensil's; then a portion's piece, else the plain
 	-- morsel, at their tip. Its PrimaryPart is the pair's largest part and its pivot the base
 	local function utensilModel(source: Entry, base: any, flairId: string?): (Inst, Inst)
 		local M = V.Morsel
@@ -427,6 +427,7 @@ function EatHeldModel.install(world: any, m: any)
 		local from = model:GetPivot()
 		for _, p in parts(model) do
 			p.CFrame = base * from:ToObjectSpace(p.CFrame)
+			p:SetAttribute(utensilAttr, true) -- the pair, not the food (the hotbar's picture leaves it out)
 		end
 		local tip = base * CFrame.new(0, 0, -V.Chopsticks.L)
 		-- the plain morsel at the tip, coloured from its dish
