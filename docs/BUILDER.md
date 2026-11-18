@@ -315,7 +315,8 @@ one line:
    waiting one prints its position; none for a docs-only range), then fetches
    and pushes `<branch>:main`, a fast-forward or nothing, never forced. If main
    moved since the checks it rebases first and reruns only what main's new
-   commits touch (the suites only when `which_suites --files` selects some for main's moved files; the land.sh header's step 4 says what reruns and what stops);
+   commits touch (the suites only when `which_suites --files` selects some for main's moved files; the land.sh header's step 4 says what reruns and what stops). A landing stopped twice at step 4 by main moving
+   tells its director, who holds new landings touching the same files (both sessions) until it lands;
 5. prints five lines: what happened, the suites, the gate, main's sha and
    what the director must do.
 
