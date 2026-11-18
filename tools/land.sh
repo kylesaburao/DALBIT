@@ -102,7 +102,7 @@ RUST_FAIL="check.sh: FAIL"        # the start of check.sh's line on a failure, w
 RUST_TESTED="test result: "      # cargo test's summary line: a stamp needs a run that tested at least one crate
 OWN_TARGET=tools/rs/target  # this worktree's cargo target, deleted after a push (a real folder, never a link)
 DELETE_ADD_REASON="deletes and adds in "  # director_reasons' reason that calls for the Source-size check
-SIZES=msizes                              # the Source-size check, on PATH (tools/rs/README.md "msizes")
+SIZES=tools/rs/bin/msizes                 # the Source-size check's wrapper, in the checkout (tools/rs/README.md "msizes")
 SIZES_TSV=sizes.tsv                       # its disk TSV in the logs dir
 HOLD_READER=(python3 studio/gates/hold.py)  # prints the hold's line, or nothing; exits nonzero when it can't read it
 HOLD_SUMMARY_FLAG=--summary                 # hold.py's SUMMARY_FLAG: `<held suites> (<setter>, <reason>)`
@@ -595,8 +595,8 @@ land() {
 }
 
 sizes_disk() {  # the Source-size check's disk side for checkout $2 (at the landed sha), its TSV at $1; never fails
-  command -v $SIZES > /dev/null || { print -r -- "sizes: NOT RUN: $SIZES is not on PATH (tools/rs/README.md \"msizes\")"; return 0 }
-  $SIZES disk --out $1 $2 || print -r -- "sizes: NOT RUN: $SIZES disk failed, exit $?"
+  [[ -x $2/$SIZES ]] || { print -r -- "sizes: NOT RUN: $2/$SIZES is missing (tools/rs/README.md \"msizes\")"; return 0 }
+  (cd $2 && $SIZES disk --out $1 $2) || print -r -- "sizes: NOT RUN: $SIZES disk failed, exit $?"
   return 0
 }
 

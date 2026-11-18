@@ -24,6 +24,7 @@
 --   tools.Holding.get() -> (string?, number?)   the held use's key and begin, or nil, nil
 -- Types: Aimed, Holding, Tools. ModuleScript at ReplicatedStorage.DalbitPlayer.WorkTools. Mirror of
 -- studio/player/client/WorkTools.luau.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -225,6 +226,13 @@ local function reaches(l: Live, processed: boolean): boolean
 	return l.heldTool ~= nil and InputGate.reaches(processed, l.player:GetAttribute(Kit.PhotoMode.Attribute))
 end
 
+-- the target under an input's position. InputObject.Position and TouchTap positions are screen points, without the GUI
+-- inset (the top bar) that pickAt's viewport points count (as GetMouseLocation's do), so the inset is added once, here.
+local function pickAtInput(l: Live, position: Vector2 | Vector3): string?
+	local inset = GuiService:GetGuiInset()
+	return l.aim.pickAt(position.X + inset.X, position.Y + inset.Y, false, l.root)
+end
+
 local function pressKey(l: Live, key: string?, input: WorkToolsPress.Input)
 	l.press.press(key, l.aim.resolvedOf(key), l.heldTool, input)
 end
@@ -240,10 +248,10 @@ local function onBegan(l: Live, input: InputObject, processed: boolean)
 	end
 	local t = input.UserInputType
 	if t == Enum.UserInputType.MouseButton1 then
-		pressKey(l, l.aim.pickAt(input.Position.X, input.Position.Y, false, l.root), holdBy(input))
+		pressKey(l, pickAtInput(l, input.Position), holdBy(input))
 	elseif t == Enum.UserInputType.Touch then
 		-- a held step begins with the touch on its target; a tap's press waits for TouchTap
-		local key = l.aim.pickAt(input.Position.X, input.Position.Y, false, l.root)
+		local key = pickAtInput(l, input.Position)
 		local r = l.aim.resolvedOf(key)
 		if r ~= nil and r.held then
 			setAimed(l, key)
@@ -259,7 +267,7 @@ local function onTap(l: Live, positions: { Vector2 }, processed: boolean)
 	if at == nil or not reaches(l, processed) then
 		return
 	end
-	local key = l.aim.pickAt(at.X, at.Y, false, l.root)
+	local key = pickAtInput(l, at)
 	setAimed(l, key)
 	local r = l.aim.resolvedOf(key)
 	if r ~= nil and not r.held then

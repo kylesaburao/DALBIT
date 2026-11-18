@@ -1,10 +1,9 @@
 --!strict
 -- The club's and the stadium's side of the client-played NPC animation (brief 61 item 242): the one place the venues'
--- server code reaches the server's slot model (ServerScriptService.DalbitNpcs.NpcAnimSlots) and its names. With the
--- switch off (Kit.Npc.ClientAnim) the callers run the server-played path; on, they publish through here.
---   ClubAnim.on() -> boolean           -- the switch (NpcAnimSlots.enabled)
+-- server code reaches the server's slot model (ServerScriptService.DalbitNpcs.NpcAnimSlots) and its names: the callers
+-- publish through here.
 --   ClubAnim.names() -> NpcAnimNames  -- the slot, clock and priority names
---   ClubAnim.anim(C) -> DanceCrowd.Anim -- a dancing controller's hooks (DanceCrowd's env.anim): the switch, the clock
+--   ClubAnim.anim(C) -> DanceCrowd.Anim -- a dancing controller's hooks (DanceCrowd's env.anim): the clock
 --                                      -- names, the Action priority (Action2 a drop move's), the server's clock and a
 --                                      -- move's id (C.Anim's, Kit.ClubLife's; nil for none or 0)
 --   ClubAnim.mark(npc, venue)          -- a body's venue (NpcAnimNames.Attr.Venue on its model: the VenueNames id whose
@@ -83,10 +82,6 @@ local function get(): Modules
 	return made
 end
 
-function ClubAnim.on(): boolean
-	return get().slots.enabled()
-end
-
 function ClubAnim.names(): Names
 	return get().names
 end
@@ -94,7 +89,6 @@ end
 function ClubAnim.anim(C: { Anim: { [string]: number } }): DanceCrowd.Anim
 	local names = get().names
 	return {
-		on = ClubAnim.on,
 		clock = names.Clock,
 		priority = names.Priority.Action,
 		shotPriority = names.Priority.Action2,

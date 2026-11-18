@@ -1,16 +1,14 @@
 -- Offline tests for the server's NPC animation slots: NpcAnimSlotBook (a slot's record, a one-shot's end, the seq),
--- NpcAnimSlots with the switch off (each slot's track plays on the body's Animator as the callers always did, nothing
--- published) and on (each slot's record published on its attribute, nothing played, the book read for isPlaying and
--- endsAt), its listeners, and NpcBody's switch: off it plays the action and walk tracks, on it keeps their state and
--- publishes the Act and Walk slots. Run from the repo root:
+-- NpcAnimSlots (each slot's record published on its attribute, nothing played, the book read for isPlaying and endsAt),
+-- its listeners, and NpcBody, which keeps the action and walk state and publishes the Act and Walk slots. Run from the
+-- repo root:
 --     python3 studio/gates/luau_bundle.py studio/npc/tests/npcanimslots.luau studio/npc/NpcAnimSlots.luau studio/npc/NpcBody.luau
 -- NpcAnimSlots and NpcBody come in as text and load behind a fake environment (the Luau command line can't give a
--- required module globals): a fake Animator, model, clock and Kit (the switch's value). It prints one line per test and
--- ends with the totals; it exits with an error when a test fails. The values below are the tests' own.
+-- required module globals): a fake Animator, model and clock. It prints one line per test and ends with the totals; it
+-- exits with an error when a test fails. The values below are the tests' own.
 local slotsSrc, bodySrc = ...
 local NpcAnimNames = require("../NpcAnimNames")
 local NpcAnimRecord = require("../NpcAnimRecord")
-local NpcAnimPlace = require("../NpcAnimPlace")
 local NpcAnimSlotBook = require("../NpcAnimSlotBook")
 local NpcDrive = require("../NpcDrive")
 local NpcGait = require("../NpcGait")
@@ -73,14 +71,9 @@ local function newTrack(id: number, log: { string }): any
 	}
 end
 
--- a world: the switch, the clock, the warnings, the play log, and NpcAnimSlots and NpcBody loaded behind it
-local function world(on: boolean): any
-	local w: any = { kit = { Npc = { ClientAnim = on } }, now = STAMP, warnings = {}, log = {} }
-	local KIT = {} -- Kit's place, as ServerStorage.DalbitBuild.Kit reads
-	local priorities = {}
-	for _, name in NpcAnimNames.Priority do
-		table.insert(priorities, { Name = name })
-	end
+-- a world: the clock, the warnings, the play log, and NpcAnimSlots and NpcBody loaded behind it
+local function world(): any
+	local w: any = { now = STAMP, warnings = {}, log = {} }
 	local env: any = {
 		math = math,
 		string = string,
@@ -92,11 +85,6 @@ local function world(on: boolean): any
 		warn = function(message: string)
 			table.insert(w.warnings, message)
 		end,
-		game = {
-			GetService = function(): any
-				return { DalbitBuild = { Kit = KIT } }
-			end,
-		},
 		workspace = {
 			GetServerTimeNow = function(): number
 				return w.now
@@ -113,22 +101,13 @@ local function world(on: boolean): any
 				return { X = x, Y = y, Z = z, Magnitude = math.sqrt(x * x + y * y + z * z) }
 			end,
 		},
-		Enum = {
-			AnimationPriority = {
-				GetEnumItems = function(): { any }
-					return priorities
-				end,
-			},
-		},
 	}
 	local requires: { [any]: any } = {
 		["./NpcAnimNames"] = NpcAnimNames,
 		["./NpcAnimRecord"] = NpcAnimRecord,
-		["./NpcAnimPlace"] = NpcAnimPlace,
 		["./NpcAnimSlotBook"] = NpcAnimSlotBook,
 		["./NpcDrive"] = NpcDrive,
 		["./NpcGait"] = NpcGait,
-		[KIT] = w.kit,
 	}
 	env.require = function(m: any): any
 		return assert(requires[m], "an unknown module: " .. tostring(m))
@@ -225,65 +204,9 @@ test("NpcAnimSlotBook: a slot's seq runs on from its last one-shot's", function(
 	eq(NpcAnimSlotBook.nextSeq(book, SLOT.Shot), 5, "kept past a stop")
 end)
 
--- ---------------------------------------------------------------- the switch
-test("the switch is Kit.Npc.ClientAnim, read once and kept, whatever starts first", function()
-	local w = world(true)
-	eq(w.Slots.enabled(), true, "on")
-	w.kit.Npc.ClientAnim = false
-	eq(w.Slots.enabled(), true, "kept")
-	w.Slots.useSwitch(function(): boolean
-		return false
-	end)
-	eq(w.Slots.enabled(), false, "a test's reader")
-end)
-
--- ---------------------------------------------------------------- the switch off
-test("switch off: a slot plays its track as today, publishing nothing; the next stops it, stop stops it", function()
-	local w = world(false)
-	local npc = body(w)
-	eq(w.Slots.enabled(), false, "Kit.Npc.ClientAnim")
-	w.Slots.play(npc, SLOT.Act, loop(7, STAMP))
-	eq(table.concat(w.log, ","), "play 7", "played")
-	eq(npc.attrs[ATTR.Act], nil, "nothing published")
-	eq(w.Slots.isPlaying(npc, SLOT.Act), true, "the track's IsPlaying")
-	w.Slots.play(npc, SLOT.Act, loop(8, STAMP))
-	eq(table.concat(w.log, ","), "play 7,stop 7,play 8", "the slot's old track stops")
-	w.Slots.stop(npc, SLOT.Act, 0.1)
-	eq(table.concat(w.log, ","), "play 7,stop 7,play 8,stop 8", "stopped")
-	eq(w.Slots.isPlaying(npc, SLOT.Act), false, "nothing plays")
-	eq(w.Slots.record(npc, SLOT.Act), nil, "the book's slot is empty")
-end)
-
-test("switch off: a track loads once per id, set from the record, placed where a past start has it", function()
-	local w = world(false)
-	local npc = body(w)
-	local rec = loop(7, STAMP - 0.5)
-	rec.weight, rec.rate = 0.4, 2
-	w.Slots.play(npc, SLOT.Over, rec)
-	w.Slots.stop(npc, SLOT.Over)
-	w.Slots.play(npc, SLOT.Over, rec)
-	eq(npc.animator.loads, 1, "loaded once")
-	local t = npc.animSlots.loaded[7]
-	eq(t.Looped, true, "looped from the record")
-	eq(t.Priority.Name, "Action", "priority from the record")
-	eq(t.played.fade, 0.2, "fade")
-	eq(t.played.weight, 0.4, "weight")
-	eq(t.played.rate, 2, "rate")
-	near(t.TimePosition, 1, "half a second in at rate 2")
-end)
-
-test("switch off: one-shots on the Shot slot each play out, with their own seqs", function()
-	local w = world(false)
-	local npc = body(w)
-	w.Slots.shot(npc, 9, { priority = "Action", fade = 0.1 })
-	w.Slots.shot(npc, 10)
-	eq(table.concat(w.log, ","), "play 9,play 10", "the first goes on")
-	eq((w.Slots.record(npc, SLOT.Shot) :: any).seq, 1, "the second's seq")
-	eq((w.Slots.record(npc, SLOT.Shot) :: any).start, STAMP, "now, on the server clock")
-end)
-
-test("switch off: listeners hear each play, until disconnected or the body goes", function()
-	local w = world(false)
+-- ---------------------------------------------------------------- the slots
+test("listeners hear each play, until disconnected or the body goes", function()
+	local w = world()
 	local npc = body(w)
 	local heard = {}
 	local stop = w.Slots.onPlayed(npc, function(slot: string, rec: any)
@@ -303,19 +226,8 @@ test("switch off: listeners hear each play, until disconnected or the body goes"
 	eq(#heard, 3, "no listener after")
 end)
 
-test("switch off: a path and a seed publish nothing (the server moves the body)", function()
-	local w = world(false)
-	local npc = body(w)
-	local pose = { x = 0, y = 0, z = 0, yaw = 0 }
-	w.Slots.path(npc, { clock = SERVER, start = STAMP, duration = 1, from = pose, to = pose })
-	w.Slots.seed(npc, "Mina")
-	eq(npc.attrs[ATTR.Path], nil, "no path")
-	eq(npc.attrs[ATTR.Seed], nil, "no seed")
-end)
-
--- ---------------------------------------------------------------- the switch on
-test("switch on: a slot publishes its packed record and plays nothing; stop removes it", function()
-	local w = world(true)
+test("a slot publishes its packed record and plays nothing; stop removes it", function()
+	local w = world()
 	local npc = body(w)
 	local rec = loop(7, 312.5)
 	rec.clock, rec.name = MUSIC, "Shuffle"
@@ -329,8 +241,8 @@ test("switch on: a slot publishes its packed record and plays nothing; stop remo
 	eq(w.Slots.isPlaying(npc, SLOT.Act), false, "stopped")
 end)
 
-test("switch on: a one-shot plays till its start plus Length over rate, by the book", function()
-	local w = world(true)
+test("a one-shot plays till its start plus Length over rate, by the book", function()
+	local w = world()
 	local npc = body(w)
 	w.Slots.shot(npc, 9, { rate = 2 })
 	eq(#w.log, 0, "nothing played")
@@ -346,8 +258,8 @@ test("switch on: a one-shot plays till its start plus Length over rate, by the b
 	eq((NpcAnimRecord.decode(npc.attrs[ATTR.Shot]) :: any).seq, 1, "the same id again is a new record")
 end)
 
-test("switch on: a path and a seed publish; a record out of range warns and starts nothing", function()
-	local w = world(true)
+test("a path and a seed publish; a record out of range warns and starts nothing", function()
+	local w = world()
 	local npc = body(w)
 	local pose = { x = 1, y = 2, z = 3, yaw = 0 }
 	local path = { clock = SERVER, start = STAMP, duration = 1, from = pose, to = pose }
@@ -365,8 +277,8 @@ test("switch on: a path and a seed publish; a record out of range warns and star
 	eq(#w.warnings, 1, "warned")
 end)
 
-test("switch on: listeners hear each play at once, with the record the book keeps", function()
-	local w = world(true)
+test("listeners hear each play at once, with the record the book keeps", function()
+	local w = world()
 	local npc = body(w)
 	local heard: any = nil
 	w.Slots.onPlayed(npc, function(slot: string, rec: any)
@@ -377,23 +289,9 @@ test("switch on: listeners hear each play at once, with the record the book keep
 	eq(heard.rec, w.Slots.record(npc, SLOT.Shot), "the book's record")
 end)
 
--- ---------------------------------------------------------------- NpcBody's switch
-test("NpcBody switch off: setAction plays and stops the track, setBase the base, as today", function()
-	local w = world(false)
-	local npc = body(w)
-	local idle = newTrack(1, w.log)
-	npc.baseTracks.Idle = idle
-	local dance = newTrack(7, w.log)
-	w.Body.setAction(npc, dance)
-	eq(npc.acting, true, "acting")
-	eq(table.concat(w.log, ","), "play 7", "the action plays, no base")
-	w.Body.setAction(npc, nil)
-	eq(table.concat(w.log, ","), "play 7,stop 7,play 1", "stopped; the idle plays")
-	eq(npc.attrs[ATTR.Act], nil, "nothing published")
-end)
-
-test("NpcBody switch on: setAction keeps its state and publishes Act from the track; nil stops it", function()
-	local w = world(true)
+-- ---------------------------------------------------------------- NpcBody
+test("NpcBody: setAction keeps its state and publishes Act from the track; nil stops it", function()
+	local w = world()
 	local npc = body(w)
 	npc.baseTracks.Idle = newTrack(1, w.log)
 	local dance = newTrack(7, w.log)
@@ -416,8 +314,8 @@ test("NpcBody switch on: setAction keeps its state and publishes Act from the tr
 	eq(#w.log, 0, "nothing played")
 end)
 
-test("NpcBody switch on: setAction with a record publishes it; the same track without one is nothing new", function()
-	local w = world(true)
+test("NpcBody: setAction with a record publishes it; the same track without one is nothing new", function()
+	local w = world()
 	local npc = body(w)
 	local dance = newTrack(7, w.log)
 	local rec = loop(7, 40)
@@ -432,10 +330,9 @@ test("NpcBody switch on: setAction with a record publishes it; the same track wi
 	eq(npc.attrs[ATTR.Act], NpcAnimRecord.encode(rec), "republished")
 end)
 
-test("NpcBody switch on: setWalk publishes a loop other than the default, clears it for the default", function()
-	local w = world(true)
+test("NpcBody: setWalk publishes a loop other than the default, clears it for the default", function()
+	local w = world()
 	local npc = body(w)
-	npc.walkTracks = {}
 	eq(w.Body.setWalk(npc, 2), true, "published")
 	local rec = NpcAnimRecord.decode(npc.attrs[ATTR.Walk]) :: any
 	eq(rec.id, 2, "the loop")
@@ -448,8 +345,8 @@ test("NpcBody switch on: setWalk publishes a loop other than the default, clears
 	eq(#w.log, 0, "nothing played")
 end)
 
-test("NpcBody switch on: setBase keeps the base name and plays nothing", function()
-	local w = world(true)
+test("NpcBody: setBase keeps the base name and plays nothing", function()
+	local w = world()
 	local npc = body(w)
 	npc.baseTracks.Walk = newTrack(1, w.log)
 	w.Body.setBase(npc, "Walk")

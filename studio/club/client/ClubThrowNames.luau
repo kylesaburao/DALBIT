@@ -12,9 +12,9 @@
 --                                   -- a Part named Kit.ClubLife.StickName, as the held sticks are
 --   ClubThrowNames.Attr.Gap         -- the folder's attribute: the seconds between one player's throws (ClubThrowConfig's
 --                                   -- Gap, which ClubThrow publishes for the DANCE HUD's cooldown)
---   ClubThrowNames.Attr.Throw       -- the string attribute on an NPC thrower's model with the client animation switch on:
---                                   -- its last throw packed by ClubNpcThrow (the stamp and the aim), which each client
---                                   -- releases on its own clock (ClubNpcSticks)
+--   ClubThrowNames.Attr.Throw       -- the string attribute on an NPC thrower's model: its last throw packed by
+--                                   -- ClubNpcThrow (the stamp and the aim), which each client releases on its own clock
+--                                   -- (ClubNpcSticks)
 --   ClubThrowNames.Marker.Release   -- the throw animation's keyframe marker where the stick leaves the hand
 --   ClubThrowNames.Class.<c>        -- class names made or found (FindFirstChildOfClass, IsA)
 --   ClubThrowNames.AssetPrefix      -- an uploaded animation's id prefix

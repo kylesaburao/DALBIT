@@ -671,36 +671,43 @@ local function classOf(self: Scene, key: string): string?
 	return if type(class) == "string" then class else nil
 end
 
--- whether the hand may take an entry lying at key: HandRules.mayPick (yours: the hand's table or your place's), within
--- Kit.Food.Eat.Reach of your root, as the server judges a Pick
-local function mayTake(self: Scene, entry: Instance, key: string, rootAt: Vector3?, placeKey: string?): boolean
-	if not HandRules.mayPick(key, classOf(self, key), key == self.key or key == placeKey) then
-		return false
-	end
+-- whether an entry lies within Kit.Food.Eat.Reach of rootAt, as the server judges a Pick
+local function entryReaches(entry: Instance, rootAt: Vector3): boolean
 	local pivot = entry:GetAttribute(D.Attr.Pivot)
-	local d = if rootAt ~= nil and typeof(pivot) == "CFrame" then (pivot.Position - rootAt).Magnitude else nil
+	local d = if typeof(pivot) == "CFrame" then (pivot.Position - rootAt).Magnitude else nil
 	return HandRules.reaches(d, E.Reach)
 end
 
--- the entries' models TableDetail built, at any table: every one HandRules.mayPick lets you take, within reach
+-- an entry's model as a pickable: its Hand.ITEM kind (Hand.ENTRY.Item where the server wrote one, else its FoodKind's)
+-- and whether it lies on the hand's own plate spots (spot ids repeat across tables)
+local function addEntry(self: Scene, key: string, id: string, model: Model, entry: Instance, seat: Instance?)
+	local cf, size = model:GetBoundingBox()
+	local p = addPickable(self, model, cf, size, key, id, nil)
+	local item, foodKind = entry:GetAttribute(Hand.ENTRY.Item), entry:GetAttribute(D.Attr.FoodKind)
+	local kind = if type(item) == "string" then item else foodKind
+	p.kind = if type(kind) == "string" then Hand.itemKind(kind) else nil
+	p.ownPlate = key == self.key and onOwnPlate(self, entry, seat)
+	self.entryOf[p] = entry
+end
+
+-- the entries' models TableDetail built, by table (live.byKey): at each table HandRules.mayPick lets you take (yours: the
+-- hand's table or your place's; its class resolved once for the table), every one within reach and not your own. With
+-- no root nothing reaches
 local function readEntries(self: Scene, character: Model?, seat: Instance?, placeKey: string?)
 	local primary = if character ~= nil then character.PrimaryPart else nil
 	local rootAt = if primary ~= nil then primary.Position else nil
-	for model, entry in live.entryOf do
-		local m, e = model :: Instance, entry :: Instance
-		local key, id = m:GetAttribute(D.Attr.TableKey), m:GetAttribute(D.Attr.ItemId)
-		local mine = character ~= nil and m:IsDescendantOf(character)
-		if m:IsA(MODEL) and m.Name ~= E.HeldName and type(key) == "string" and type(id) == "string" and not mine then
-			if mayTake(self, e, key, rootAt, placeKey) then
-				local cf, size = (m :: Model):GetBoundingBox()
-				local p = addPickable(self, m, cf, size, key, id, nil)
-				-- the entry's own Hand.ITEM kind (Hand.ENTRY.Item) where the server wrote one, else its FoodKind's
-				local item, foodKind = e:GetAttribute(Hand.ENTRY.Item), e:GetAttribute(D.Attr.FoodKind)
-				local kind = if type(item) == "string" then item else foodKind
-				p.kind = if type(kind) == "string" then Hand.itemKind(kind) else nil
-				-- the plate spots are this table's (spot ids repeat across tables)
-				p.ownPlate = key == self.key and onOwnPlate(self, e, seat)
-				self.entryOf[p] = e
+	if character == nil or rootAt == nil then
+		return
+	end
+	for key, models in live.byKey do
+		if HandRules.mayPick(key, classOf(self, key), key == self.key or key == placeKey) then
+			for model, entry in models do
+				local m, e = model :: Instance, entry :: Instance
+				local id = m:GetAttribute(D.Attr.ItemId)
+				local reaches = entryReaches(e, rootAt) and type(id) == "string"
+				if reaches and m:IsA(MODEL) and m.Name ~= E.HeldName and not m:IsDescendantOf(character) then
+					addEntry(self, key, id :: string, m :: Model, e, seat)
+				end
 			end
 		end
 	end

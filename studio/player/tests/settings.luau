@@ -361,7 +361,7 @@ end)
 
 -- a mock audio tree: instances are tables { class, name, group (a player's) }; Wires { class = "Wire", from, to }
 local function mock()
-	local made = { faders = {}, wires = {} }
+	local made = { faders = {}, wires = {}, gone = {} }
 	local K = MixerGraph.KIND
 	local KIND = {
 		AudioPlayer = K.Player,
@@ -395,6 +395,10 @@ local function mock()
 		end,
 		volume = function(f, v)
 			f.volume = v
+		end,
+		-- the callbacks wait here until a test says the instance left the game
+		onGone = function(i, fn)
+			made.gone[i] = fn
 		end,
 	}
 	local function inst(class, fields)
@@ -527,6 +531,74 @@ test("mixer: waits for streamed ends and chains, leaves foreign chains and other
 		g:consider(wire(a, inst("AudioEmitter"))) == MixerGraph.RESULT.Skip,
 		"a loop with no player ends, left alone"
 	)
+end)
+
+local function count(t): number
+	local n = 0
+	for _ in t do
+		n += 1
+	end
+	return n
+end
+
+test("mixer: a source that leaves the game takes its fader and filings with it", function()
+	local api, made, inst, wire = mock()
+	local g = MixerGraph.new(api)
+	local p, e = inst("AudioPlayer", { group = "Effects" }), inst("AudioEmitter")
+	local w = wire(p, e)
+	g:consider(w)
+	local fader = made.faders[1]
+	made.gone[p]()
+	truthy(next(g.faders) == nil and g.ours[fader] == nil and g.ours[made.wires[1]] == nil, "the source's records go")
+	truthy(next(g.groups.Effects) == nil, "the fader leaves its group")
+	g:setVolume("Effects", 0.2)
+	near(fader.volume, 1, "a gone fader is not set")
+	-- the emitter and the wire go the same way
+	made.gone[e]()
+	truthy(g.into[e] == nil and g.targetOf[w] == nil, "the target's filing goes")
+	made.gone[w]()
+	truthy(g.hooked[w] == nil, "the wire is no longer watched")
+	-- a late arrival still gets its group fader
+	local q = inst("AudioPlayer", { group = "Effects" })
+	g:consider(wire(q, inst("AudioEmitter")))
+	near(made.faders[2].volume, 0.2, "a new fader takes the group's volume")
+end)
+
+test("mixer: a wire that leaves the game leaves no filing or wait", function()
+	local api, made, inst, wire = mock()
+	local g = MixerGraph.new(api)
+	local e = inst("AudioEmitter")
+	local waiting, filed = wire(nil, e), wire(inst("AudioFader"), e)
+	g:consider(waiting)
+	g:consider(filed)
+	truthy(g.pending[waiting] == true and g.into[e][filed] == true, "both are held")
+	made.gone[waiting]()
+	made.gone[filed]()
+	truthy(next(g.pending) == nil and g.into[e] == nil and next(g.targetOf) == nil, "both are released")
+end)
+
+-- nothing outside the graph holds the instances, as with a server-built AudioPlayer on a client
+test("mixer: faders survive a collection when only the graph holds their source", function()
+	local api, _, inst, wire = mock()
+	local reached = 0
+	api.fader = function(source, group) -- unlike the mock's, keeps no reference to what it makes
+		return { class = "AudioFader" }, { class = "Wire", from = source }
+	end
+	api.volume = function()
+		reached += 1
+	end
+	local g = MixerGraph.new(api)
+	local function arrive(n: number)
+		for _ = 1, n do
+			g:consider(wire(inst("AudioPlayer", { group = "Effects" }), inst("AudioEmitter")))
+		end
+	end
+	arrive(5)
+	local globals: { [string]: any } = _G -- the type definitions list only collectgarbage's "count" option
+	globals.collectgarbage("collect")
+	g:setVolume("Effects", 0.5)
+	truthy(reached == 5, "the volume reached all five faders, reached " .. reached)
+	truthy(count(g.faders) == 5 and count(g.groups.Effects) == 5, "all five are still held")
 end)
 
 -- every name a non-empty string, every table frozen

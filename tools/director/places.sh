@@ -27,7 +27,7 @@ MAIN=${0:A:h:h:h}
 ROOT=${MAIN:h}
 LOGS=/private/tmp/moonlight-director
 mkdir -p $LOGS
-SIZES=msizes  # the Source-size check, on PATH (tools/rs/README.md "msizes")
+SIZES=${0:A:h}/../rs/bin/msizes  # the Source-size check, this checkout's wrapper (tools/rs/README.md "msizes")
 SIZES_TSV=sizes  # its disk TSV in $LOGS: <this>-<port>-<short sha>.tsv
 USAGE_LINES=2,24  # the header's command lines, printed for an unknown command
 
@@ -133,7 +133,7 @@ move() {
 }
 
 sizes() {  # the Source-size check's disk side for port $1's checkout $2 at short sha $3; never fails the move
-  command -v $SIZES > /dev/null || { echo "sizes: NOT RUN: $SIZES is not on PATH (tools/rs/README.md \"msizes\")"; return 0 }
+  [[ -x $SIZES ]] || { echo "sizes: NOT RUN: $SIZES is missing (tools/rs/README.md \"msizes\")"; return 0 }
   $SIZES disk --project $(project $1) --out $LOGS/$SIZES_TSV-$1-$3.tsv $2 || echo "sizes: NOT RUN: $SIZES disk failed, exit $?"
   return 0
 }

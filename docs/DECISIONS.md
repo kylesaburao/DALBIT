@@ -2463,3 +2463,5 @@ A repeat check.sh is skipped when its tree is proven (the user, 2026-11-13, aske
 land.sh's rerun of check.sh when tools/rs is byte-identical to the tree sky-car's passing run checked: "Yes, skip the
 identical rerun"; land.sh then checks it itself so it is never asked again). b6 makes land.sh read a stamp named by the
 tools/rs tree hash, written by a passing check.sh run; the Luau suites and the gate run as usual.
+
+- **No cross-player feeding** (the user, 2026-11-16, brief 74: "Cancel the cross-player feeding feature. Do not reintroduce."): players never feed another player or an NPC; no feed act, prompt or hint.
