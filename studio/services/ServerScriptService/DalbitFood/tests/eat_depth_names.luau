@@ -12,7 +12,6 @@ local KitLoad = require("../../../../npc/tests/kitload")
 local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../../../build/Plan"))
 local EatDepthNames = require("../../../ReplicatedStorage/DalbitFood/EatDepthNames")
 local ToolNames = require("../../../ReplicatedStorage/DalbitFood/ToolNames")
-local BondRules = require("../BondRules")
 
 type Classic = { id: string, sauce: string, meats: { string }, extras: { string } }
 
@@ -91,14 +90,7 @@ test("the Kit blocks carry their numbers", function()
 	assert(E.Etiquette.RefillSeconds > 0 and E.Flash.Seconds > 0, "Etiquette or Flash")
 	assert(E.Summary.CardSeconds > 0 and E.Summary.PageSeconds > 0, "Summary")
 	assert(P.Earn.Perfect > 0 and P.Earn.Wrap > 0 and P.Perfect.Cap > 0 and P.Bond.Cap > 0, "Profile")
-	assert(
-		table.find(P.Counters, "wrapsFound") ~= nil,
-		"wrapsFound"
-	)
-end)
-
-test("the stubs of S1 to S4 error until built", function()
-	assert(not pcall(BondRules.new), "BondRules.new")
+	assert(table.find(P.Counters, "wrapsFound") ~= nil, "wrapsFound")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
