@@ -38,8 +38,16 @@
 //! - `main_moved_a_shared_doc_rebases_and_lands`: main edits a docs/ .md the branch also edits, in another hunk, so
 //!   land.sh rebases (the two edits merge) and pushes with no rerun. Catches a stop, or a rerun, on a shared file no
 //!   check reads.
-//! - `main_moved_a_shared_code_file_stops`: main adds the branch's own code file, so the landing stops at step 4
-//!   naming it, with nothing pushed. Catches a docs exemption that lets a shared file a check reads through.
+//! - `main_moved_a_shared_file_no_suite_reads_rebases_and_lands`: main edits a file the which_suites stub selects no
+//!   suite for (outside DOCS_ONLY) that the branch also edits, in another hunk, so land.sh rebases and pushes with no
+//!   rerun and says the file overlaps the branch. Catches a stop, or a rerun, on a shared file which_suites says no
+//!   suite reads.
+//! - `main_moved_a_shared_code_file_reruns_the_gate_and_suites`: main edits a studio/ .luau the branch also edits, in
+//!   another hunk, so land.sh rebases, reruns the gate (its scope holds the merged file), then which_suites and the
+//!   suites on the rebased tree, and lands that tree. Catches a stop on a clean merge, no gate rerun, or a push of a
+//!   tree the suites didn't run on.
+//! - `main_moved_a_conflicting_code_file_stops`: main adds the branch's own code file, so the rebase conflicts and
+//!   the landing stops at step 4 naming the file, with nothing pushed.
 //! - `main_moved_with_docs_only_reruns_nothing`: main gains a docs/ .md commit, so land.sh rebases and pushes with no
 //!   gate or suite rerun. Catches a rerun for prose.
 //! - `a_new_file_at_zero_commits_the_baseline_and_lands`: the rebaseline adds a file at 0 and lowers a count, so one
@@ -70,6 +78,8 @@ const OLD_FILE: &str = "studio/x/Old.luau";
 const NEW_FILE: &str = "studio/x/New.luau";
 const BRANCH: &str = "feature";
 const FEATURE_SUBJECT: &str = "feature: New";
+/// The subject of the branch commit that edits the shared file (shared_fixture).
+const FEATURE_SUBJECT_SHARED: &str = "feature: shared file";
 /// What the stubs record: the gate's arguments, one line per call, and the branch as the suites see it.
 const GATE_CALLS: &str = "gate.calls";
 const SUITES_SEEN: &str = "suites.seen";
@@ -90,11 +100,15 @@ const MOVE_CODE: &str = "code";
 const MOVE_BASELINE: &str = "baseline";
 const MOVE_SHARED_DOC: &str = "shared-doc";
 const MOVE_SHARED_CODE: &str = "shared-code";
+const MOVE_SHARED_CODE_CLEAN: &str = "shared-code-clean";
+const MOVE_SHARED_UNREAD: &str = "shared-unread";
 const MOVE_UNREAD: &str = "unread";
 /// A file outside DOCS_ONLY that the which_suites stub selects no suite for.
 const UNREAD_FILE: &str = "tools/unread.csv";
-/// A docs/ .md on main that the branch and main's MOVE_SHARED_DOC commit each edit in one line, far apart.
+/// A file on main that the branch and main's MOVE_SHARED_ commit each edit in one line, far apart: a docs/ .md, a
+/// studio/ .luau and a file outside DOCS_ONLY that the which_suites stub selects no suite for.
 const SHARED_DOC: &str = "docs/shared.md";
+const SHARED_CODE: &str = "studio/x/Shared.luau";
 const SHARED_DOC_TEXT: &str = "a\nb\nc\nd\ne\nf\ng\n";
 const BRANCH_DOC_TEXT: &str = "a branch\nb\nc\nd\ne\nf\ng\n";
 const MERGED_DOC_TEXT: &str = "a branch\nb\nc\nd\ne\nf\ng main";
@@ -218,6 +232,8 @@ case $FIXTURE_MOVE in
   shared-doc) print -l a b c d e f "g main" > docs/shared.md ;;
   unread) mkdir -p tools; print -r -- "a,b" > tools/unread.csv ;;
   shared-code) print -r -- "return 9" > studio/x/New.luau ;;
+  shared-code-clean) print -l a b c d e f "g main" > studio/x/Shared.luau ;;
+  shared-unread) print -l a b c d e f "g main" > tools/unread.csv ;;
   code) mkdir -p studio/y; print -r -- "return 3" > studio/y/Main.luau ;;
   baseline)
     mkdir -p studio/y; print -r -- "return 3" > studio/y/Main.luau
@@ -747,25 +763,25 @@ fn an_earlier_dry_runs_baseline_commit_is_redone() {
     f.done();
 }
 
-/// A fixture whose main holds SHARED_DOC and whose branch edits its first line in a second commit.
-fn shared_doc_fixture(name: &str) -> Fixture {
+/// A fixture whose main holds `path` and whose branch edits its first line in a second commit.
+fn shared_fixture(name: &str, path: &str) -> Fixture {
     let mut f = fixture(name);
     let main = f.dir.join("main");
-    write(&main.join(SHARED_DOC), SHARED_DOC_TEXT);
+    write(&main.join(path), SHARED_DOC_TEXT);
     git(&main, &["add", "-A"]);
-    git(&main, &["commit", "-q", "-m", "base: shared doc"]);
+    git(&main, &["commit", "-q", "-m", "base: shared file"]);
     git(&main, &["push", "-q", "origin", "main"]);
     f.base = git(&main, &["rev-parse", "HEAD"]);
     git(&f.wt, &["rebase", "-q", "main"]);
-    write(&f.wt.join(SHARED_DOC), BRANCH_DOC_TEXT);
+    write(&f.wt.join(path), BRANCH_DOC_TEXT);
     git(&f.wt, &["add", "-A"]);
-    git(&f.wt, &["commit", "-q", "-m", "feature: doc"]);
+    git(&f.wt, &["commit", "-q", "-m", "feature: shared file"]);
     f
 }
 
 #[test]
 fn main_moved_a_shared_doc_rebases_and_lands() {
-    let f = shared_doc_fixture("moved-shared-doc");
+    let f = shared_fixture("moved-shared-doc", SHARED_DOC);
     let landing = f.land_moving("same", MOVE_SHARED_DOC, "holder", &[BRANCH]);
     assert_landed_on_the_moved_main(&f, &landing, MOVE_SHARED_DOC);
     assert_eq!(
@@ -783,11 +799,83 @@ fn main_moved_a_shared_doc_rebases_and_lands() {
 }
 
 #[test]
-fn main_moved_a_shared_code_file_stops() {
-    let f = fixture("moved-shared-code");
+fn main_moved_a_shared_file_no_suite_reads_rebases_and_lands() {
+    let f = shared_fixture("moved-shared-unread", UNREAD_FILE);
+    let landing = f.land_moving("same", MOVE_SHARED_UNREAD, "holder", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_SHARED_UNREAD);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", &f.holder_line(), "move"],
+        "no rerun: {}",
+        landing.out
+    );
+    assert_eq!(f.gate_calls(), ["--rebaseline"], "no gate rerun");
+    assert!(
+        landing.out.contains(&format!(
+            "main moved with files no suite reads ({UNREAD_FILE}...), overlapping this branch's {UNREAD_FILE}..."
+        )),
+        "{}",
+        landing.out
+    );
+    assert_eq!(
+        git(&f.origin, &["show", &format!("main:{UNREAD_FILE}")]),
+        MERGED_DOC_TEXT,
+        "both edits"
+    );
+    f.done();
+}
+
+#[test]
+fn main_moved_a_shared_code_file_reruns_the_gate_and_suites() {
+    let f = shared_fixture("moved-shared-code-clean", SHARED_CODE);
+    let landing = f.land_moving("same", MOVE_SHARED_CODE_CLEAN, "holder", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_SHARED_CODE_CLEAN);
+    assert_eq!(
+        f.order(),
+        [
+            "which",
+            "gate",
+            "suites",
+            &f.holder_line(),
+            "move",
+            "gate",
+            "which",
+            "suites"
+        ],
+        "{}",
+        landing.out
+    );
+    assert_eq!(
+        f.gate_calls(),
+        ["--rebaseline", "--rebaseline"],
+        "the gate reruns on the merged file"
+    );
+    assert!(
+        landing.out.contains(&format!(
+            "main moved with code ({SHARED_CODE}...), overlapping this branch's {SHARED_CODE}...: rerunning the suites"
+        )),
+        "{}",
+        landing.out
+    );
+    assert_eq!(
+        git(&f.origin, &["show", &format!("main:{SHARED_CODE}")]),
+        MERGED_DOC_TEXT,
+        "both edits"
+    );
+    assert_eq!(
+        f.read(SUITES_SEEN).unwrap(),
+        format!("{FEATURE_SUBJECT_SHARED}\n"),
+        "the suites ran on the rebased tree that was pushed"
+    );
+    f.done();
+}
+
+#[test]
+fn main_moved_a_conflicting_code_file_stops() {
+    let f = fixture("moved-conflict");
     let landing = f.land_moving("same", MOVE_SHARED_CODE, "holder", &[BRANCH]);
     assert_eq!(landing.code, 1, "{}", landing.out);
-    let stop = format!("STOPPED at step 4: origin/main moved and changed this branch's {NEW_FILE}; ");
+    let stop = format!("STOPPED at step 4: the rebase onto the moved origin/main conflicts in {NEW_FILE}; ");
     assert!(landing.out.lines().any(|l| l.starts_with(&stop)), "{}", landing.out);
     assert_eq!(
         f.order(),
