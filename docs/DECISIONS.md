@@ -2476,3 +2476,11 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   riders and rams, batched per frame); rules.md "Building in the place" (one welded unit, only the root moves) applies
   to them in a dedicated pass after brief 76 lands, starting with a short design look at the frame rate. The ring
   hangers, which stretch between rings, are the one stated exception. Brief 76 lands without it.
+
+## Brief 76 (lasers): laser patterns (2026-11-17)
+
+- **The flash limit is 20 a second for every emitter** (the user, 2026-11-16, brief 76 item 5: "20 a second per laser
+  (Rec)"; item 8: "Lasers and lights" (against the rec of lasers only); item 18: "Yes, everything to 20" (Rec)):
+  `Kit.Detail.FLASH_CAP_RATE` 20, a strict gap of 0.05 s per laser and per lamp, the main hall's beat pulse included.
+  No Build or context constructor reads it (its readers are Kit's Show.Flash and LaserEngine derivations and the club
+  client at runtime), so it merges with its scripts; `studio/gates/tests/joints_test.luau`'s CHANGED lists it.
