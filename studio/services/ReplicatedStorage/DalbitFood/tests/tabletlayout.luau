@@ -153,27 +153,30 @@ test("sizes: the edge is the frame's inset, its ring and its padding; the rows a
 	eq(TabletLayout.sizes(T, D, nil).glyph, nil, "no glyph")
 end)
 
-test("place ThankYou with a summary page: the rows' box under the message, and need is no taller than the figure's", function()
-	-- catches a summary page taller than THANK YOU's figure body, which would shrink every tablet's text (pixelsPerStud)
-	local summary = TabletScreen.content(SCREEN.ThankYou, 3, nil, {
-		TableFormat = W.TableFormat,
-		Menu = W.Menu,
-		OnItsWay = W.OnItsWay,
-		ThankYou = W.ThankYou,
-		Wordmark = W.Wordmark,
-		TapToOrder = W.TapToOrder,
-		Total = W.Total,
-	}, { title = "SUMMARY", rows = { { label = "A", value = "1" }, { label = "B", value = "2" } } })
-	eq(summary.message, "SUMMARY", "the page's title is the message")
-	eq(summary.figure, nil, "no figure beside the rows")
-	local b = boxes(TabletLayout.place(summary, 300, 200, noGlyph()))
-	assert(b[PART.Rows] ~= nil and b[PART.Message] ~= nil, "message and rows")
-	eq(b[PART.Rows].h, 25, "rows box")
-	eq(b[PART.Rows].y, b[PART.Message].y + 15 + 5, "directly under the message, a gap down")
-	eq(b[PART.Rows].w, b[PART.Message].w, "as wide as the block")
-	local _, tall = TabletLayout.need(S, 100)
-	eq(tall, 10 + 10 + 10 + 5 + 60, "the tallest stack is still THANK YOU with its figure")
-end)
+test(
+	"place ThankYou with a summary page: the rows' box under the message, and need is no taller than the figure's",
+	function()
+		-- catches a summary page taller than THANK YOU's figure body, which would shrink every tablet's text (pixelsPerStud)
+		local summary = TabletScreen.content(SCREEN.ThankYou, 3, nil, {
+			TableFormat = W.TableFormat,
+			Menu = W.Menu,
+			OnItsWay = W.OnItsWay,
+			ThankYou = W.ThankYou,
+			Wordmark = W.Wordmark,
+			TapToOrder = W.TapToOrder,
+			Total = W.Total,
+		}, { title = "SUMMARY", rows = { { label = "A", value = "1" }, { label = "B", value = "2" } } })
+		eq(summary.message, "SUMMARY", "the page's title is the message")
+		eq(summary.figure, nil, "no figure beside the rows")
+		local b = boxes(TabletLayout.place(summary, 300, 200, noGlyph()))
+		assert(b[PART.Rows] ~= nil and b[PART.Message] ~= nil, "message and rows")
+		eq(b[PART.Rows].h, 25, "rows box")
+		eq(b[PART.Rows].y, b[PART.Message].y + 15 + 5, "directly under the message, a gap down")
+		eq(b[PART.Rows].w, b[PART.Message].w, "as wide as the block")
+		local _, tall = TabletLayout.need(S, 100)
+		eq(tall, 10 + 10 + 10 + 5 + 60, "the tallest stack is still THANK YOU with its figure")
+	end
+)
 
 test("TOP_FACE: across the canvas is local -Z, down it local +X, so the picture faces the part's +Y", function()
 	local r, d = TabletLayout.TOP_FACE.right, TabletLayout.TOP_FACE.down

@@ -181,8 +181,8 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 	end
 
 	-- a summary page's rows (a Fusion subtree) in their box
-	local function summaryRows(scope: Fusion.Scope<typeof(Fusion)>, f: Frame, rows: { TabletScreen.Row })
-		local drawn = SummaryRows.Rows(scope, { rows = rows, rowHeight = D.LabelHeight, gap = D.RowGap })
+	local function summaryRows(scope: Fusion.Scope<typeof(Fusion)>, f: Frame, entries: { TabletScreen.Row })
+		local drawn = SummaryRows.Rows(scope, { rows = entries, rowHeight = D.LabelHeight, gap = D.RowGap })
 		drawn.Parent = f
 	end
 

@@ -8,7 +8,10 @@ local MealCardRules = require("../MealCardRules")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+		return nil
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
