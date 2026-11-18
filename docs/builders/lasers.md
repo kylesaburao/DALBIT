@@ -1,42 +1,30 @@
 # lasers: the laser and show engine, and the stadium's interior lighting zone
 
-## Pause record (2026-11-17, form: hand-over to director session d2)
+## Current state (2026-11-17, director session d2)
 
-- **Phase / step:** brief 76 (laser patterns): the six packages are written on their own branches and none is
-  integrated. Briefs 77 and 78 are live on main.
-- **Done this session (dir5):**
-  - `lasers-77` (briefs 77+78) rebased and landed: main e2e4ddacd (suites 215 passed, 0 failed; gate ALL PASS,
-    baseline unchanged). Its stale area-file commit was dropped in the rebase (this file is newer). No new Play was
-    needed: main's Kit changes since its Play touched neither `Interiors.Entries.Stadium` nor the Shake values.
-  - The director's answers to the open questions are recorded as brief 76 round 4, items 21 to 23
-    (`docs/prompts/76-laser-patterns.md`, "director, keeps today's build"), committed with this record.
-- **Place:** none (TestPlace6 was not open in dir5). The earlier TestPlace6 build was unsaved, so item 13's Play
-  needs the Building and the stadium rebuilt there first.
-- **Branches** (all pushed to origin; none merged; each based on 3b19af812):
-  - `lasers-76` f912ea4ae: the skeleton (S0 to S0g), the integration branch.
-  - `lasers-76-cap` 1d3659d7d (WIP): FLASH_CAP_RATE 20, Tolerance a quarter of the gap, lamp on-time from
-    `Show.Flash.OnSeconds` 0.025, punch look values. rave_bus (6) and rave_hook (3) fail: the RaveMock FlashOn
-    change or a real change under the 20/s cap, not yet told apart.
-  - `lasers-76-sync` 7409cfbf9: LaserSync, syncPlace, synced fan moves, item 16 (laser_sync, laser_fan_moves pass).
-  - `lasers-76-score` 9b7129083: menus, same-family accent, sync pick, strobe lattice, LaserForce (25/0 and 16/0
-    before its last edits).
-  - `lasers-76-chase` 94ac0544c: room chase, call and response, stack up, zigzag, waterfall, starfield (139/4; the 4
-    pass at 20/s).
-  - `lasers-76-snap` e39a39181: beat snaps, strobe lattice, shockwave, pinwheel, wipe (79/0).
-  - `lasers-76-fire` 1264d9c59: LaserFire, chop and latch, downbeat hits, flare and level, onsets (laser_fire 26/0,
-    laser_fan 61/0; laser_engine not rerun).
-  - Main moved 80+ commits since 3b19af812; the only overlapping files are `studio/build/Kit.luau` (all branches)
-    and `studio/Workspace.README.lua` (cap). Rebase `lasers-76` onto origin/main first.
-- **Held work:** none uncommitted. No runs or helpers are running. Old dir4 worktrees are still on disk under
-  `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/035226ac-9951-41ff-8e5d-66e8e6db5ace/scratchpad/lasers/`
-  (all clean); remove them with plain `git worktree remove` when no longer wanted.
-- **Resume, first action:** rebase `lasers-76` onto origin/main, then merge the packages onto it in order: cap (the
-  others' tests need 20/s), then sync, score, chase and snap, then fire. Apply round 4 while integrating: in score,
-  fix `stepOf` LEVELS so a STAFF force at room level draws; in fire, a missing RoomShow means no gate (StadiumLasers
-  fires as before brief 76, never dark). Run the laser suites once on the integration, fix them (rave_bus,
-  rave_hook, laser_engine first), run the gate, then ask the director for the regeneration hold and regenerate
-  PreparedNumerics (the movement-data procedure). Item 13's Play waits for a place.
-- **Open questions:** none (round 4 answered them).
+- **Phase / step:** brief 76 (laser patterns) is integrated, fixed and regenerated on `lasers-76-eng`, waiting for
+  d2's go to run the landing set and land.sh. Item 13's Play follows the landing, in TestPlace6 (closed until then;
+  the Building and stadium need a rebuild there by this area's moonlight-writer).
+- **Done this session:**
+  - The six packages cherry-picked in order (cap, sync, score, chase, snap, fire) onto `lasers-76` rebased on main
+    (ad319c375). The laseraims fixture's room methods: chase's `Steps`, snap's `Poses`, `Lattice`, `Wheel`
+    (pinwheel), `Line`.
+  - Three fix packages stacked on `lasers-76-eng`: fixcap (rave_bus and rave_hook test stimuli at the 20/s gap;
+    production unchanged; the reviewer checks them), fixscore (item 21: Room in stepOf's LEVELS; a test bug in the
+    reshuffle check), eng (item 22's steady frame with no RoomShow under the refuse gate;
+    `LaserSnapShapes.darkByDesign`; the whole-rig hit as the venue sweep with the facing rule; the dark-accent
+    facing fallback; LaserFit's even turns, runs keyed by drawn shapes, the accent's own Turns record).
+  - The director's decisions are in brief 76 round 4 and item 20's builder's readings; item 13's Play cut is under
+    item 13.
+  - Narrowed set green (24/0); gate ALL PASS (ab4bacc19); PreparedNumerics regenerated (324de16e1: dependency
+    digests only, the scene numerics unchanged; check PASS).
+  - The dir5-era worktrees: the six package worktrees, `77` and `pause-docs` removed clean. `pause` was
+    force-removed holding an uncommitted older draft of this file, against BUILDER.md "No forced discards"; main
+    held the newer record, so nothing was lost.
+- **Next:** on d2's go, the landing set (which_suites' list) and land.sh (it stops for the show data: send d2 the sha
+  and range; dir5 clears it). Then item 13's Play (3 captures, 4 reads), then this file and the reviewer items.
+- **Reviewer items:** the fixcap test changes; the LaserFit thinning change (kept units on existing tracks after the
+  first run); runs keyed by drawn shapes.
 
 Started 2026-11-16 by the director (session dir4). Earlier owners' state: `docs/builders/b5-lasers.md` (flash cap,
 rapid firing, tower shapes) and `docs/builders/b6-club.md` (the club and stadium rig, the movement-data procedure).
@@ -54,14 +42,12 @@ rapid firing, tower shapes) and `docs/builders/b6-club.md` (the club and stadium
 
 ## Worktrees and branches
 
-- Scratchpad (session 035226ac) `lasers/`:
-  - `77` (`lasers-77`);
-  - `76` (`lasers-76`, the integration branch);
-  - `76-sync`, `76-fire`, `76-score`, `76-chase`, `76-snap`, `76-cap`;
-  - `pause`.
-- Every branch is pushed to origin. The worktrees may be gone after the session; the branches are the record.
-- The shared common rules the packages followed were in the scratchpad's `76-common.md`. The brief, items 16-20 and
-  "Settled" below carry them.
+- Beside the repo, `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-lasers/`:
+  - `76-eng` (`lasers-76-eng`): the landing branch, every fix stacked;
+  - `76` (`lasers-76`, the integration at ad319c375), `76-fixcap`, `76-fixscore`: already stacked onto `76-eng`;
+  - `76-common.md`: the shared rules the packages followed (brief items 16-23 and "Settled" carry them);
+  - `tp6-old/`: the old TestPlace6 size-compare files.
+- The package branches (`lasers-76-{cap,sync,score,chase,snap,fire}`) stay on origin as the record.
 
 ## Brief 76: the shared surface on `lasers-76` (S0 to S0g)
 
@@ -109,4 +95,24 @@ rapid firing, tower shapes) and `docs/builders/b6-club.md` (the club and stadium
 
 ## Open
 
+- **Rig rework, its own pass after brief 76** (the user, DECISIONS 929cfb1fe; rules.md "Building in the place": move
+  one root, not each part). Starts with a short Opus design look at frame rate (models with roots, pan and tilt
+  sub-assemblies, anchored PivotTo against BulkMoveTo). The ring hangers are the stated exception. The audit's
+  per-part moves:
+  - `studio/club/client/ClubRigHeads.luau:133-144` (pose) and `:215`: club heads' pan and tilt parts each framed,
+    one BulkMoveTo.
+  - `studio/club/client/StadiumHeads.luau:318-335` (place; offsets `:169-176`): stadium heads' pan, tilt and cone
+    carrier parts.
+  - `studio/club/client/StadiumRig.luau:487`: the per-frame BulkMoveTo every stadium item lands in.
+  - `studio/club/client/StadiumRings.luau:349-358` (queueRiders): each part of each ring-mounted fixture.
+  - `StadiumRings.luau:365-380` (queueMembers): hangers, cross members, PA carriers stretched between rings (the
+    exception: a deform).
+  - `StadiumRings.luau:385-398` (queueRams): PA ram sleeve, rod and bracket.
+  - `StadiumRings.luau:325-328` (drop): a streamed-out ring part restored on its own.
+  - Borderline, single parts: `StadiumCones.luau:569-570` (floor pool), `ClubRigHaze.luau:281` (haze patches).
+- **Hanmadang warning** (quality's MOONLIGHT Play, d2): "RigStadium (hanmadang): no music player for zone Hanmadang;
+  the rig rests dark" was logged while the rig was lit. Read-only diagnosis after the brief 76 landing: startup order
+  or a real miss, and the smallest fix.
+- **STAFF panel room row:** `ClubLightsNames.Laser.LEVELS` has no "room", so a room force can't be pressed (the
+  engine draws one, item 21). Next pass, not brief 76 (d2).
 - From b5-lasers: `pattern_probe` and room-wide onset counts; item 61's Play items.
