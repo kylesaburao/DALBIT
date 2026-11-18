@@ -210,3 +210,11 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
       finish, not by the retired item id; (g) seats with no grill get CHOPSTICKS only; (f) the district shop's TONGS
       vitrine is not regenerated now (district_plan.py is frozen Python): it keeps its built look until the district
       generator's Rust port, and nothing may fail on the renamed ids meanwhile.
+40. **A natural seated arm:** the user: "Help elaborate better IK arm movement when eating/seated. It looks quite
+    unnatural being able to contort the arm. Maybe the arm only moves when it hovers over something that could be
+    picked up or when placing down?", then chose "On hover over something usable". Seated: (1) the arm rests (elbow low
+    and in, the tool held lightly over the plate) while the cursor is on nothing usable; (2) it eases toward an item
+    the hand may pick up, or, holding something, toward a valid spot, while the cursor is on it, and back to rest when
+    it leaves; (3) natural limits: the elbow bends down and out, never backwards, the shoulder within a forward cone,
+    nothing past arm's length (out of reach is not usable); (4) eased motion, no snapping; (5) a bite stays an
+    animation, never IK. Every limit and time is a Kit value. This replaces "the arm follows the cursor".
