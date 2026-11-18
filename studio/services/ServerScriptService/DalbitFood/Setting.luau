@@ -13,7 +13,7 @@
 -- Floor (TableItems.table); each client's TableDetail builds them, full near and simple far (SettingRecipes for
 -- Utensils, Dish, ToolRest, Basket; FoodModels' recipes for Plate, SojuGlass, Banchan). Kit.Food.Setting:
 --   a place at each seat as its diner sits: a Plate where the empty setting had its plate nearest that seat (with its
---   seat, TableItems.seat), Utensils (chopsticks and a spoon on a rest) on the diner's right lying toward the grill,
+--   seat, TableItems.seat), Utensils (chopsticks on a rest) on the diner's right lying toward the grill,
 --   the place glass (a SojuGlass: FoodKind Glass, Fill 0, its seat) on the left toward the grill and the Dish on the
 --   left toward the diner; a place that does not fit so takes its side pieces to the other side;
 --   the centre once: the ToolRest (the scissors, decor), the Banchan (Food: its Kit.Finish.Banchan index; FoodKind
