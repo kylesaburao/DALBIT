@@ -5,7 +5,7 @@
 -- siblings there exactly as here. A Client execute_luau then calls it (each call a fresh require, so the mark lives on
 -- the folder):
 --   return require(game:GetService("Players").LocalPlayer.PlayerGui.DalbitPlayKitClient.PlayKitClient).log()
---   PlayKitClient.log(opts?) -> string   JSON { since, errors, warnings, dropped }: the client's log from the folder's
+--   PlayKitClient.log(opts?) -> string   JSON { since, errors, warnings, dropped, droppedSample }: the client's log from the folder's
 --                                        mark, noise dropped (PlayKitNoise); errors a list of { message, count, at },
 --                                        warnings their count, or their list with opts.warnings = true;
 --                                        opts.maxChars raises the reply's length limit (PlayKitJson)
@@ -47,6 +47,7 @@ function PlayKitClient.log(opts: LogOptions?): string
 		errors = read.errors,
 		warnings = if listWarnings then read.warnings else #read.warnings,
 		dropped = read.dropped,
+		droppedSample = read.droppedSample,
 	}, { maxChars = if opts ~= nil then opts.maxChars else nil })
 end
 
