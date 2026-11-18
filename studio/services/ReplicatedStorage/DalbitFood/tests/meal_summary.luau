@@ -1,7 +1,7 @@
 --!strict
--- Offline test of MealSummaryRules (ServerScriptService/DalbitFood), with the real Kit (Kit comes in as source text with the stubs' host; studio/npc/tests/kitload.luau
+-- Offline test of MealSummaryRules (ReplicatedStorage/DalbitFood), with the real Kit (Kit comes in as source text with the stubs' host; studio/npc/tests/kitload.luau
 -- loads it), Plan straight from studio/build. Each test names the failure it catches. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/meal_summary.luau \
+--     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/meal_summary.luau \
 --       kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsHostSrc = ...

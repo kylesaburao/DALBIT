@@ -7,18 +7,26 @@
 --   poured(char, target)        a pour's end (FoodHooks.poured): FoodBond.poured
 --   eatConnected(eat)           Eat has connected (FoodHooks.eatConnected): eat.onAct's sips are FoodBond.drank
 --   checked(player, key, mealId?)   a CHECK (FoodHooks.onCheck): pays the table's bond as it stands to the player (once per
---       their meal, a Play grant: the profile's multipliers apply) and writes the table's summary on its tablet
+--       their meal, a Play grant: the profile's multipliers apply), writes the table's summary on its tablet and sends the
+--       player their own MOON for it
 --   step()                      one pass over the tables a meal or tab is at (FoodState.heldKeys: seated, or held after the diner
 --       stood up, so a CHECK from a held place still pays): connects, once, the profile's granted signal and the ToastDone and
 --       Spill events (each is looked up until it exists), then FoodBond.step
 --   reset()                     FoodBond and FoodSummary forget their tables, and the connections go (a new Building)
+-- The private route: a player's own MOON (decision 23) is never written to the tablet Model, whose attributes every
+-- client reads. FoodSummary tallies it from ProfileApi.granted (the points of the meal's earning grants) and this module
+-- fires it to that player alone, on the RemoteEvent EatDepthNames.REMOTE.OwnMoon (made under world.remotes, kept across a
+-- reset), as (summaryAt, moon): at their CHECK, and again as a later grant of that meal lands (the MEAL and CHEF grants
+-- come when the meal ends). The tablet client shows the MOON line only on the tablet whose SummaryAt equals summaryAt.
 -- NPC diners seated at a table play the bond's reaction (Toast.gesture with the Kit.Npc.Anim clip Kit.Food.Eat.Etiquette.
 -- ReactAnim names; a clip not in Kit.Npc.Anim yet plays nothing). ProfileApi is found under ServerScriptService by name; the
 -- bond is not paid, and the summary not tallied, while it is missing, which is warned once.
--- Values: Kit.Food.Eat (Etiquette, ServerFolder, ToastEvent, Summary), Kit.Food.Table.SpillEvent, Kit.Food.Detail
+-- Values: Kit.Food.Eat (Etiquette, ServerFolder, ToastEvent, Summary: CardSeconds is how long a late grant still counts),
+-- Kit.Food.Table.SpillEvent, Kit.Food.Detail
 -- (Attr, SeatRef), Kit.Profile (Bond, ToastWords), Kit.Food.Wraps.Classics, Kit.Npc.Anim.
 -- ModuleScript at ServerScriptService.DalbitFood.FoodBondWorld. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/FoodBondWorld.luau.
+local EatDepthNames = require("../../ReplicatedStorage/DalbitFood/EatDepthNames")
 local FoodBond = require("./FoodBond")
 local FoodNames = require("./FoodNames")
 local FoodState = require("./FoodState")
@@ -183,8 +191,36 @@ function FoodBondWorldModule.new(m: any, world: any, st: FoodState.State): FoodB
 		end
 		return nil
 	end
+	-- the OwnMoon remote, found or made (idempotent, as HandServer's remotes)
+	local function remoteOf(name: string): Inst
+		local found: Inst? = world.remotes:FindFirstChild(name)
+		if found ~= nil then
+			return found
+		end
+		local made: Inst = Instance.new(EatDepthNames.REMOTE_CLASS[name])
+		made.Name = name
+		made.Parent = world.remotes
+		return made
+	end
+	local ownMoon = remoteOf(EatDepthNames.REMOTE.OwnMoon)
+	local earnKinds: { [string]: boolean } = {}
+	for _, kind in
+		{
+			ProfileKinds.Kind.Meal,
+			ProfileKinds.Kind.Toast,
+			ProfileKinds.Kind.Chef,
+			ProfileKinds.Kind.Play,
+		}
+	do
+		earnKinds[kind] = true
+	end
 	local summary = FoodSummary.new({
 		st = st,
+		earnKinds = earnKinds,
+		lateSeconds = E.Summary.CardSeconds,
+		moonChanged = function(player: Inst, at: number, moon: number)
+			ownMoon:FireClient(player, at, moon)
+		end,
 		codec = {
 			encode = function(value: any): string
 				return HttpService:JSONEncode(value)
@@ -262,7 +298,7 @@ function FoodBondWorldModule.new(m: any, world: any, st: FoodState.State): FoodB
 		eatConnected = eatConnected,
 		checked = function(player: Inst, key: string, mealId: string?)
 			bond.pay(player, mealId, key)
-			summary.write(key)
+			summary.checked(player, key)
 		end,
 		step = step,
 		reset = function()
