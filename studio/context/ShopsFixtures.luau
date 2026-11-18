@@ -4,13 +4,14 @@
 -- steam off a pot. Each builds into the shop's context (ShopsFrame.Ctx) in its frame.
 --
 -- Contract:
---   Fixtures.shell(c)                              the floor, the linings, the skirting and the ceiling plate (Kit.structural)
+--   Fixtures.shell(c)                              the floor, linings, skirting and ceiling plate (locked)
 --   Fixtures.downlights(c, n, d)                   n ceiling downlights in a row across the shop at depth d
 --   Fixtures.packs(c, bx, u0, u1, v0, v1, zb, zt)  packs of goods side by side in a cell, built by bx
 --   Fixtures.goods(c, w, u0, u1, v0, v1, zb, zt)   the goods in a cell of wall w
 --   Fixtures.shelving(c, w, u0, u1, sh, f, split, fill) -> tops   wall shelving; returns the boards' tops
 --   Fixtures.cooler(c, w, u0, u1, fr, split, fill) -> back        a glass-door cooler; returns its glow back
---   Fixtures.counter(c, w, name, u0, u1, v0, v1, top, f, doors)   a counter on a kick (Fitout.counter), optionally with doors
+--   Fixtures.counter(c, w, name, u0, u1, v0, v1, top, f, doors)   a counter on a kick (Fitout.counter), with doors
+--   Fixtures.stool(c, w, u, v, dir)                a stool (Furniture.stool "post") at (u, v) on wall w, facing dir
 --   Fixtures.stools(c, w, u0, u1, v, dir) -> us    stools along a bar front, STOOL_PITCH apart; returns their u
 --   Fixtures.windowCounter(c, u0, u1) -> us        a counter along the shopfront glass with its stools
 --   Fixtures.frontSpans(c)                         the front wall's spans each side of the door's parked leaves
@@ -18,7 +19,8 @@
 --   Fixtures.rod(c, a, d, z)                       a hanging rod from the ceiling down to z
 --   Fixtures.lantern(c, a, d, lt)                  a square lantern hung under the ceiling, with its ShopLantern light
 --   Fixtures.steam(part) -> ParticleEmitter        the steam off a pot's broth (Kit.Motion's stone-pot values)
--- ModuleScript at ServerStorage.DalbitContext.ShopsFixtures. Mirror of studio/context/ShopsFixtures.luau in the project folder.
+-- ModuleScript at ServerStorage.DalbitContext.ShopsFixtures. Mirror of studio/context/ShopsFixtures.luau in the project
+-- folder.
 
 local DalbitBuild = require(script.Parent.BuildRoot)
 local Kit = require(DalbitBuild.Kit) :: DalbitBuild.Kit
