@@ -75,7 +75,7 @@
 --     sampling's own resolution), and a gate that refuses every onset leaves every fired stretch's chopped lasers dark;
 --     with no room show (ctx.steady, brief 76 item 22) no fired stretch's laser is chopped dark, flashes or flares;
 --   - slow frames (brief 76 item 24): the stadium techno track's first drop driven at 12, 17, 30 and 60 frames a second:
---     every laser it lights shows both lit and dark frames, and none stays lit longer than a burst gap and a frame;
+--     every laser it lights shows both lit and dark frames, and none stays lit longer than a burst gap, a frame and a downbeat hit (the hit runs into the burst after it);
 --   - group_chase's lone lasers (item 24): in EclipseTechnoPulse's group_chase build, a laser alone in its group shows
 --     both lit and dark frames within every two chase steps;
 --   - a STAFF force at the room level with no shape (item 21) draws each stretch's room shape and lights a beam.
@@ -1196,19 +1196,22 @@ do
 				steady == 0,
 				`{venue.name}: at {fps} frames a second every laser lit in {key}'s first drop also shows an off frame ({steady} stay lit)`
 			)
-			local bound = longestEvery * longestBeat + frame
+			-- a lit run is at most one burst gap and a frame, and a downbeat's white hit (HitBeats), shown on top, may run
+			-- into the burst that follows it
+			local bound = longestEvery * longestBeat + frame + engine.hitBeats * longestBeat
 			print(`INFO {fps} frames a second: the longest lit run is {longest} s ({longestAt}), bound {bound}`)
 			check(
 				longest <= bound + 1e-9,
-				`{venue.name}: at {fps} frames a second no laser stays lit longer than a burst gap and a frame ({longest} s, bound {bound})`
+				`{venue.name}: at {fps} frames a second no laser stays lit longer than a burst gap, a frame and a downbeat hit ({longest} s, bound {bound})`
 			)
 		end
 	end
 end
 
--- group_chase's lone lasers (brief 76 item 24): on EclipseTechnoPulse's build whose hero is group_chase, a laser alone in
--- its group among the hero's drawing members shows both lit and dark frames within every two chase steps (it steps on
--- and off on alternate steps instead of staying lit), outside the build's last bar and dark beat
+-- group_chase's lone lasers (brief 76 item 24): on EclipseTechnoPulse's build whose hero is group_chase, a leading laser
+-- alone in its group among the hero's drawing members, and its mirrored partner, show both lit and dark frames within
+-- every two chase steps (it steps on and off on alternate steps instead of staying lit), outside the build's last bar
+-- and dark beat
 do
 	local venue = VENUES[2]
 	local key = "EclipseTechnoPulse"
@@ -1224,15 +1227,31 @@ do
 		if hero == nil or hero.shape ~= SHAPE.GroupChase or step.startBeat >= TO or step.endBeat <= FROM then
 			continue
 		end
+		-- the drawing members, and the leaders among them (a mirrored shape draws each pair from one laser, the primary,
+		-- or the only one drawing): a leader alone in its group leads one beam, and its partner mirrors it
+		local inLayer: { [number]: boolean } = {}
+		for _, i in hero.members do
+			inLayer[i] = true
+		end
+		local function leads(i: number): boolean
+			local j = layout.partner[i]
+			return j == nil or not inLayer[j] or layout.primary[i]
+		end
 		local counts: { [number]: number } = {}
 		for _, i in hero.members do
-			local g = layout.groupOf[i]
-			counts[g] = (counts[g] or 0) + 1
+			if leads(i) then
+				local g = layout.groupOf[i]
+				counts[g] = (counts[g] or 0) + 1
+			end
 		end
 		local alone: { number } = {}
 		for _, i in hero.members do
-			if counts[layout.groupOf[i]] == 1 then
+			if leads(i) and counts[layout.groupOf[i]] == 1 then
 				table.insert(alone, i)
+				local j = layout.partner[i]
+				if j ~= nil and inLayer[j] then
+					table.insert(alone, j)
+				end
 			end
 		end
 		lone += #alone
