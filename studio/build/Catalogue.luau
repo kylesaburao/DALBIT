@@ -10,7 +10,13 @@
 -- an apostrophe; no middle dot anywhere); slot, one of Slots; price in MOON, nil for an item that is earned or sold another
 -- way; new, the month key ("YYYY-MM") of the month an item is NEW IN SHOP, optional (Catalogue.isNew); boutique, false for a sold item the MOONLIGHT boutique's cases leave out (it still shows in SHOP and the vitrine), optional (Catalogue.inBoutique); earn, an earned title's rule (below); sale, a kind in Catalogue.Sale for an item with no MOON price that is
 -- bought with Robux or held with the VIP pass; look, what it is, for whoever builds its parts. An item has exactly one
--- of price, earn and sale.
+-- of price, earn and sale, unless it is ownerOnly (true): kept by everyone who owns it and no longer sold or earned, so
+-- it has none of them (SHOP shows no card for it, OWNED lists it for its owners). case, optional on an ownerOnly item:
+-- the boutique case it still stands in on show, never for sale (DisplayRules.boutiqueItems), a slot that has left Slots
+-- whose built case remains.
+--
+-- Retired (brief 74 item 36): the ids and slots that have gone, each to its successor: items { [old id] = new id }, slots
+-- { [old slot] = new slot }. A stored profile is moved across once (ProfileUpgrades, Kit.Profile.Version 2).
 --
 -- An earned title's rule (ProfileRules.unlocked reads it), one of:
 --   { stat = name, at = n }      a counter stat (Kit.Profile.Stats) at n or more
@@ -32,7 +38,10 @@ Catalogue.Fx = table.freeze({ Pulse = "Pulse", Shimmer = "Shimmer", Breathe = "B
 
 -- the slots in the order the SHOP and OWNED tabs show them (decision 26: by slot)
 Catalogue.Slots =
-	{ "CHOPSTICKS", "CUP", "TONGS", "PLATE", "PIN", "NECK", "HEAD", "FACE", "POCKET", "HAND", "MOVE", "EMOTE", "TITLE" }
+	{ "CHOPSTICKS", "CUP", "PLATE", "PIN", "NECK", "HEAD", "FACE", "POCKET", "HAND", "MOVE", "EMOTE", "TITLE" }
+
+-- the slots that have left Slots whose boutique case still stands (an ownerOnly item's `case`; brief 74 item 36)
+Catalogue.Cases = table.freeze({ Tongs = "TONGS" })
 
 -- the slot whose equipped item shows under the player's name to everyone (decision 23); its earned items have rules
 Catalogue.Title = "TITLE"
@@ -83,7 +92,6 @@ Catalogue.PartSlots = {
 	HAND = { on = "LeftHand", anchor = { 0, 0, 0 }, unit = { "LeftUpperLeg", "Y" } },
 	CHOPSTICKS = { house = "Chopsticks", unit = "X" },
 	CUP = { house = "Cup", unit = "Y" },
-	TONGS = { house = "Tongs", unit = "X" },
 	PLATE = { house = "Plate", unit = "X" },
 }
 
@@ -209,69 +217,6 @@ local function sticks(w, t, f, extra)
 		table.insert(out, { "box", "Shank", s = { 0.29, t * 0.85, w * 0.8 }, p = { 0.065, t * 0.85 / 2, z }, f = f })
 		table.insert(out, { "box", "Tip", s = { 0.29, t * 0.7, w * 0.56 }, p = { 0.355, t * 0.7 / 2, z }, f = f })
 		for _, p in extra(z) do
-			table.insert(out, p)
-		end
-	end
-	return { pieces = out }
-end
-
--- tongs (unit: the house tongs' length; X from the hinge at -0.5 to the heads at 0.5, flat on the tray): two arms side
--- by side, splaying from a hinge barrel with its pin to an open gap between the heads, each arm a shaft and a broader
--- ridged head; f the arms and the pin, ring the hinge barrel's finish; extra pieces after, given each arm's centre
--- height, its side and its centreline's z at an x (a sleeve thicker than the arm sits on the arm's underside, raised by
--- half the difference, so nothing goes under the tray)
-local TONG = {
-	t = 0.02, -- an arm's thickness
-	shaft = 0.035,
-	head = 0.05, -- the shaft's and the head's widths
-	-- the centreline (x, z off the middle) from beside the hinge to the head's root and to its tip: the gap between the
-	-- arms widens from the barrel to more than a head's width at the tips
-	hinge = { -0.44, 0.022 },
-	root = { 0.2, 0.06 },
-	tip = { 0.5, 0.072 },
-}
-local function tongs(f, ring, extra)
-	local y = TONG.t / 2 -- both arms lie on the tray
-	local out = {
-		{ "cyl", "Hinge", d = 0.075, h = 0.04, p = { -0.455, 0.02, 0 }, f = ring },
-		{ "cyl", "Pin", d = 0.03, h = 0.048, p = { -0.455, 0.024, 0 }, f = f },
-	}
-	for _, side in { -1, 1 } do
-		local function z(x)
-			local a, b = TONG.hinge, TONG.root
-			if x > b[1] then
-				a, b = TONG.root, TONG.tip
-			end
-			return side * (a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1]))
-		end
-		local h, r, t = TONG.hinge, TONG.root, TONG.tip
-		table.insert(out, {
-			"bar",
-			"Shaft",
-			a = { h[1], y, side * h[2] },
-			b = { r[1], y, side * r[2] },
-			w = TONG.shaft,
-			t = TONG.t,
-			n = { 0, 1, 0 },
-			f = f,
-		})
-		table.insert(out, {
-			"bar",
-			"Head",
-			a = { r[1], y, side * r[2] },
-			b = { t[1], y, side * t[2] },
-			w = TONG.head,
-			t = TONG.t,
-			n = { 0, 1, 0 },
-			f = f,
-		})
-		for _, x in { 0.28, 0.35, 0.42 } do
-			table.insert(
-				out,
-				{ "box", "Ridge", s = { 0.012, 0.006, 0.85 * TONG.head }, p = { x, TONG.t + 0.003, z(x) }, f = f }
-			)
-		end
-		for _, p in extra(y, side, z) do
 			table.insert(out, p)
 		end
 	end
@@ -586,86 +531,33 @@ Catalogue.Parts = {
 		},
 	},
 
-	-- ---------------------------------------------------------------- TONGS (unit: the house tongs' length)
-	-- copper, the hinge barrel in shaded brass, a sliding brass lock clipped across both arms
-	tongs_copper = tongs("Copper", "BrassShade", function(y, side, z)
-		return if side < 0
-			then {
-				{
-					"box",
-					"Lock",
-					s = { 0.03, 0.01, 2 * (side * z(-0.3) + TONG.shaft / 2) + 0.01 },
-					p = { -0.3, TONG.t + 0.005, 0 },
-					f = "BrassShade",
-				},
-			}
-			else {}
-	end),
-	-- steel arms with white moonstone sleeves over each handle
-	tongs_moonstone = tongs("Stainless", "Stainless", function(y, side, z)
+	-- ---------------------------------------------------------------- the TONGS made chopsticks (brief 74 item 36; the
+	-- house pair's length): each the finish and handle work of the tongs it was, on the grip
+	-- copper, a shaded brass band round the grip (the tongs' lock) and a copper cap at the handle's end
+	chopsticks_copper = sticks(0.05, 0.03, "Copper", function(z)
 		return {
-			{
-				"bar",
-				"Sleeve",
-				a = { -0.42, y + 0.002, z(-0.42) },
-				b = { -0.1, y + 0.002, z(-0.1) },
-				w = TONG.shaft + 0.01,
-				t = TONG.t + 0.004,
-				n = { 0, 1, 0 },
-				f = "Moonstone",
-			},
+			{ "box", "Band", s = { 0.03, 0.034, 0.058 }, p = { -0.3, 0.017, z }, f = "BrassShade" },
+			{ "box", "Cap", s = { 0.04, 0.034, 0.054 }, p = { -0.48, 0.017, z }, f = "Copper" },
 		}
 	end),
-	-- titanium, a black grip pad on each handle
-	tongs_titanium = tongs("Titanium", "Titanium", function(y, side, z)
+	-- moonstone, a moonstone sleeve over each grip (the tongs' sleeve finish)
+	chopsticks_moonstone = sticks(0.05, 0.03, "Moonstone", function(z)
+		return { { "box", "Sleeve", s = { 0.32, 0.036, 0.06 }, p = { -0.26, 0.018, z }, f = "Moonstone" } }
+	end),
+	-- titanium, a black grip pad on each
+	chopsticks_titanium = sticks(0.046, 0.03, "Titanium", function(z)
+		return { { "box", "Pad", s = { 0.22, 0.036, 0.054 }, p = { -0.27, 0.018, z }, f = "Hood" } }
+	end),
+	-- gilt, two engraved bands on each grip
+	chopsticks_gilt = sticks(0.05, 0.022, "Gold", function(z)
 		return {
-			{
-				"bar",
-				"Pad",
-				a = { -0.38, y + 0.003, z(-0.38) },
-				b = { -0.16, y + 0.003, z(-0.16) },
-				w = TONG.shaft + 0.008,
-				t = TONG.t + 0.006,
-				n = { 0, 1, 0 },
-				f = "Hood",
-			},
+			{ "box", "Band", s = { 0.012, 0.026, 0.058 }, p = { -0.3, 0.013, z }, f = "BrassShade" },
+			{ "box", "Band", s = { 0.012, 0.026, 0.058 }, p = { -0.26, 0.013, z }, f = "BrassShade" },
 		}
 	end),
-	-- gilt, two engraved bands on each handle, square to the arm
-	tongs_gilt = tongs("Gold", "Gold", function(y, side, z)
-		local turn = -math.deg(math.atan2(z(TONG.root[1]) - z(TONG.hinge[1]), TONG.root[1] - TONG.hinge[1]))
-		return {
-			{
-				"box",
-				"Band",
-				s = { 0.012, TONG.t + 0.004, TONG.shaft + 0.008 },
-				p = { -0.3, y + 0.002, z(-0.3) },
-				r = { 0, turn, 0 },
-				f = "BrassShade",
-			},
-			{
-				"box",
-				"Band",
-				s = { 0.012, TONG.t + 0.004, TONG.shaft + 0.008 },
-				p = { -0.26, y + 0.002, z(-0.26) },
-				r = { 0, turn, 0 },
-				f = "BrassShade",
-			},
-		}
-	end),
-	-- jade, the hinge barrel and a band on each handle in gold
-	jade_tongs = tongs("Celadon", "Gold", function(y, _side, z)
-		local turn = -math.deg(math.atan2(z(TONG.root[1]) - z(TONG.hinge[1]), TONG.root[1] - TONG.hinge[1]))
-		return {
-			{
-				"box",
-				"Band",
-				s = { 0.014, TONG.t + 0.004, TONG.shaft + 0.008 },
-				p = { -0.3, y + 0.002, z(-0.3) },
-				r = { 0, turn, 0 },
-				f = "Gold",
-			},
-		}
+	-- jade, a gold band on each grip
+	jade_chopsticks = sticks(0.05, 0.03, "Celadon", function(z)
+		return { { "box", "Band", s = { 0.014, 0.034, 0.058 }, p = { -0.3, 0.017, z }, f = "Gold" } }
 	end),
 
 	-- ---------------------------------------------------------------- PLATE (unit: the house plate's width)
@@ -1789,18 +1681,47 @@ Catalogue.List = {
 		sale = Catalogue.Sale.Vip,
 		look = "crystal soju cup, a gold rim, an etched moon",
 	},
-	-- TONGS (table flair)
-	{ id = "tongs_copper", name = "COPPER TONGS", slot = "TONGS", price = 100, look = "copper grill tongs" },
+	-- the TONGS made chopsticks (brief 74 item 36): kept by their owners, shown in the boutique's TONGS case
 	{
-		id = "tongs_moonstone",
-		name = "MOONSTONE TONGS",
-		slot = "TONGS",
-		price = 150,
-		look = "tongs with white stone handles",
+		id = "chopsticks_copper",
+		name = "COPPER CHOPSTICKS",
+		slot = "CHOPSTICKS",
+		ownerOnly = true,
+		case = Catalogue.Cases.Tongs,
+		look = "copper chopsticks, a brass band, a copper cap",
 	},
-	{ id = "tongs_titanium", name = "TITANIUM TONGS", slot = "TONGS", price = 200, look = "titanium tongs" },
-	{ id = "tongs_gilt", name = "GILT TONGS", slot = "TONGS", price = 300, look = "gilt tongs" },
-	{ id = "jade_tongs", name = "JADE TONGS", slot = "TONGS", sale = Catalogue.Sale.Robux, look = "jade grill tongs" },
+	{
+		id = "chopsticks_moonstone",
+		name = "MOONSTONE CHOPSTICKS",
+		slot = "CHOPSTICKS",
+		ownerOnly = true,
+		case = Catalogue.Cases.Tongs,
+		look = "moonstone chopsticks with moonstone sleeves",
+	},
+	{
+		id = "chopsticks_titanium",
+		name = "TITANIUM CHOPSTICKS",
+		slot = "CHOPSTICKS",
+		ownerOnly = true,
+		case = Catalogue.Cases.Tongs,
+		look = "titanium chopsticks, black grip pads",
+	},
+	{
+		id = "chopsticks_gilt",
+		name = "GILT CHOPSTICKS",
+		slot = "CHOPSTICKS",
+		ownerOnly = true,
+		case = Catalogue.Cases.Tongs,
+		look = "gilt chopsticks, two engraved bands",
+	},
+	{
+		id = "jade_chopsticks",
+		name = "JADE CHOPSTICKS",
+		slot = "CHOPSTICKS",
+		ownerOnly = true,
+		case = Catalogue.Cases.Tongs,
+		look = "jade chopsticks, a gold band",
+	},
 	-- PLATE (table flair)
 	{
 		id = "plate_black_stoneware",
@@ -2050,6 +1971,18 @@ function Catalogue.inBoutique(item: { boutique: boolean? }?): boolean
 	return item ~= nil and item.boutique ~= false
 end
 
+-- the ids and slots that have gone, each to its successor (see the header)
+Catalogue.Retired = table.freeze({
+	items = table.freeze({
+		tongs_copper = "chopsticks_copper",
+		tongs_moonstone = "chopsticks_moonstone",
+		tongs_titanium = "chopsticks_titanium",
+		tongs_gilt = "chopsticks_gilt",
+		jade_tongs = "jade_chopsticks",
+	}),
+	slots = table.freeze({ [Catalogue.Cases.Tongs] = "CHOPSTICKS" }),
+})
+
 -- every item by its id, each with `order`, its place in List
 Catalogue.Items = {}
 do
@@ -2073,7 +2006,15 @@ do
 		local ways = (if item.price ~= nil then 1 else 0)
 			+ (if item.earn ~= nil then 1 else 0)
 			+ (if item.sale ~= nil then 1 else 0)
-		assert(ways == 1, "Catalogue." .. item.id .. ": exactly one of a price, an earn rule and a sale")
+		assert(
+			ways == (if item.ownerOnly == true then 0 else 1),
+			"Catalogue." .. item.id .. ": exactly one of a price, an earn rule and a sale (none when ownerOnly)"
+		)
+		assert(item.case == nil or item.ownerOnly == true, "Catalogue." .. item.id .. ": a case is for ownerOnly items")
+		assert(
+			item.case == nil or slots[item.case] == nil,
+			"Catalogue." .. item.id .. ": a case is a slot that has gone"
+		)
 		assert(
 			item.sale == nil or saleKinds[item.sale] == true,
 			"Catalogue." .. item.id .. ": no sale kind " .. tostring(item.sale)
