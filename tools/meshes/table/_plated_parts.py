@@ -187,9 +187,15 @@ def sticks(name, spots, size, rect, bevel=0.3, segments=1, jitter=0.0, seed=0):
     return obj
 
 
-def broth(name, well, level, rect, edge_drop=0.008, rings=8, segments=64):
-    """A pool of liquid filling the plate to `level` (a broth, a sauce): flat on top, its edge just past where the
-    plate's inside meets that level and tucked down under it, so it meets the plate with no seam."""
+MENISCUS_SHARP = 6  # how close to the edge a meniscus rises (the power of the share of the radius)
+
+
+def broth(name, well, level, rect, edge_drop=0.008, rings=8, segments=64, meniscus=0.0, uv_r=None):
+    """A pool of liquid filling the plate to `level` (a broth, a sauce): flat on top, rising `meniscus` studs where it
+    meets the plate (its outer rings), its edge just past where the plate's inside meets that level and tucked down
+    under it, so it meets the plate with no seam. UVs planar into rect: fitted to the pool, or, given uv_r, the disc
+    of radius uv_r about the plate's centre filling rect, so pools at different levels share texels place for place
+    (one material bakes the same into every stage's pool)."""
     import mathutils
     r = kit.radius_at(well["inner"], level) + edge_drop * 0.5
     bm = bmesh.new()
@@ -198,7 +204,8 @@ def broth(name, well, level, rect, edge_drop=0.008, rings=8, segments=64):
     grid = []
     for j in range(segments):
         th = 2 * math.pi * j / segments
-        row = [bm.verts.new((r * (i / rings) * math.cos(th), r * (i / rings) * math.sin(th), level))
+        row = [bm.verts.new((r * (i / rings) * math.cos(th), r * (i / rings) * math.sin(th),
+                             level + meniscus * (i / rings) ** MENISCUS_SHARP))
                for i in range(1, rings + 1)]
         row.append(bm.verts.new((r * math.cos(th), r * math.sin(th), level - edge_drop)))
         grid.append(row)
@@ -214,10 +221,16 @@ def broth(name, well, level, rect, edge_drop=0.008, rings=8, segments=64):
     for f in bm.faces:
         if f.normal.dot(mathutils.Vector((0, 0, 1))) < 0:
             f.normal_flip()
+    if uv_r:
+        u0, v0, u1, v1 = pl._inset(rect)
+        for f in bm.faces:
+            for lp in f.loops:
+                lp[uv].uv = ((u0 + u1) / 2 + lp.vert.co.x / uv_r * (u1 - u0) / 2,
+                             (v0 + v1) / 2 + lp.vert.co.y / uv_r * (v1 - v0) / 2)
     obj = kit._object(name, bm)
     for p in obj.data.polygons:
         p.use_smooth = True
-    return pl.fit_uv(obj, rect)
+    return obj if uv_r else pl.fit_uv(obj, rect)
 
 
 def xy_length(mat, cx=0.0, cy=0.0):
@@ -236,39 +249,59 @@ def xy_length(mat, cx=0.0, cy=0.0):
 
 
 def _strand_waves(mat, r, coil):
-    """A strands height (0 in the gaps, 1 on a strand): rings round the nest's axis when coil, else wavy bands running
-    two ways, blended by a slow noise (a tangle)."""
+    """A strands height (0 in the gaps, 1 on a strand): rings round the nest's axis when coil, else a tangle."""
+    if not coil:
+        return _tangle(mat, r)
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     _, vec = xy_length(mat)
-    fields = []
-    for k in range(1 if coil else 2):
+    wave = nodes.new("ShaderNodeTexWave")
+    wave.wave_type = "RINGS"
+    wave.rings_direction = "SPHERICAL"
+    wave.inputs["Scale"].default_value = STRAND_WAVE / (2 * r)
+    wave.inputs["Distortion"].default_value = COIL_WANDER
+    wave.inputs["Detail"].default_value = 1.0
+    wave.inputs["Detail Scale"].default_value = 1.0
+    links.new(vec, wave.inputs["Vector"])
+    return cup.remap(mat, wave.outputs["Fac"], 0.15, 0.6, 0.0, 1.0, smooth=True)
+
+
+def _tangle(mat, r):
+    """Tangled strands' height: TANGLE_DIRS fields of gently wavy bands, each turned its own way, blended by a slow
+    noise into patches TANGLE_PATCH strand widths across, so the strands run every way with no repeating weave."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    sel = cup.remap(mat, cup.noise(mat, 1.0, 1.0 / (TANGLE_PATCH * 2 * r), detail=2.0), 0.3, 0.7, 0.0, 1.0)
+    tc = nodes.new("ShaderNodeTexCoord")
+    total = None
+    for k in range(TANGLE_DIRS):
+        turn = nodes.new("ShaderNodeMapping")
+        turn.inputs["Rotation"].default_value = (0.0, 0.0, math.pi * (k + 0.37 * (k % 2)) / TANGLE_DIRS)
+        turn.inputs["Location"].default_value = (0.13 * k, 0.29 * k, 0.0)
+        links.new(tc.outputs["Object"], turn.inputs["Vector"])
         wave = nodes.new("ShaderNodeTexWave")
-        wave.wave_type = "RINGS" if coil else "BANDS"
-        wave.rings_direction = "SPHERICAL"
-        wave.bands_direction = "X" if k == 0 else "Y"
+        wave.wave_type = "BANDS"
+        wave.bands_direction = "X"
         wave.inputs["Scale"].default_value = STRAND_WAVE / (2 * r)
-        wave.inputs["Distortion"].default_value = 6.0 if coil else 1.2
-        wave.inputs["Detail"].default_value = 2.0 if coil else 0.0
-        wave.inputs["Detail Scale"].default_value = 1.5
-        links.new(vec if coil else cup.coords(mat, 1.0, 1.0), wave.inputs["Vector"])
-        fields.append(cup.remap(mat, wave.outputs["Fac"], 0.15, 0.6, 0.0, 1.0, smooth=True))
-    if coil:
-        return fields[0]
-    sel = cup.remap(mat, cup.noise(mat, 1.0, 0.25 / r, detail=1.0), 0.45, 0.55, 0.0, 1.0, smooth=True)
-    mx = nodes.new("ShaderNodeMix")
-    mx.data_type = "FLOAT"
-    links.new(sel, mx.inputs["Factor"])
-    links.new(fields[0], mx.inputs["A"])
-    links.new(fields[1], mx.inputs["B"])
-    return mx.outputs["Result"]
+        wave.inputs["Distortion"].default_value = TANGLE_WANDER
+        wave.inputs["Detail"].default_value = 1.0
+        wave.inputs["Detail Scale"].default_value = 0.5
+        links.new(turn.outputs["Vector"], wave.inputs["Vector"])
+        field = cup.remap(mat, wave.outputs["Fac"], 0.15, 0.6, 0.0, 1.0, smooth=True)
+        lo, hi = k / TANGLE_DIRS, (k + 1) / TANGLE_DIRS
+        w = cup.math_op(mat, "MULTIPLY", cup.remap(mat, sel, lo - TANGLE_BLEND, lo + TANGLE_BLEND, 0.0, 1.0,
+                                                   smooth=True),
+                        cup.remap(mat, sel, hi + TANGLE_BLEND, hi - TANGLE_BLEND, 0.0, 1.0, smooth=True))
+        part = cup.math_op(mat, "MULTIPLY", field, w)
+        total = part if total is None else cup.math_op(mat, "ADD", total, part)
+    return total
 
 
-def noodle_materials(name, look, roughness, r, coil=True, flecks=0.0):
+def noodle_materials(name, look, roughness, r, coil=True, flecks=0.0, gap=None):
     """(body, strand) materials for noodles of a look and radius r: the body shows packed strands (coiled round the
-    nest's axis when coil, else tangled), the gaps between them darker; flecks > 0 adds dark specks (buckwheat)."""
+    nest's axis when coil, else tangled), the gaps between them darker by `gap` (default STRAND_GAP); flecks > 0 adds
+    dark specks (buckwheat)."""
     body = pl.food_material(name + "Body", look, roughness)
     strand = _strand_waves(body, r, coil)
-    cup.shift(body, cup.math_op(body, "SUBTRACT", 1.0, strand), value=STRAND_GAP)
+    cup.shift(body, cup.math_op(body, "SUBTRACT", 1.0, strand), value=STRAND_GAP if gap is None else gap)
     if flecks:
         cup.speckle(body, 1.0, 1.0 / (r * 0.8), 0.05, -flecks)
     cup.bump(body, strand, 1.0, r * 0.8, 1.0)
@@ -284,6 +317,11 @@ STRAND_WAVE = 0.32  # Blender's wave texture: about this many studs per band at 
 
 
 STRAND_GAP = -0.25  # the value of the gaps between packed strands
+COIL_WANDER = 1.5  # a coiled nest's rings: how far they wander (the wave's distortion; more reads as zig-zags)
+TANGLE_DIRS = 5  # a tangle's strand directions
+TANGLE_PATCH = 8.0  # strand widths across a patch of strands running one way
+TANGLE_BLEND = 0.06  # the selector's overlap between neighbouring directions (soft hand-overs)
+TANGLE_WANDER = 1.2  # how far a tangled strand wanders off straight (the wave's distortion)
 
 
 def coil_paths(heap, top, n, r, seed, turns=(1.0, 1.6), rise=0.85, points=44):
@@ -409,6 +447,21 @@ def leaf_outline(length, width):
     def radius(th):
         c, s = abs(math.cos(th)), abs(math.sin(th))
         return 1.0 / max(math.hypot(c / (length / 2), s / (width / 2 * (0.4 + 0.6 * s))), 1e-6)
+    return radius
+
+
+def torn_outline(length, width, seed, tear=0.18):
+    """A torn scrap's outline radius(theta) for drape(disc=...): a rectangle length x width with its edges torn by up
+    to `tear` of its size (a sheet of laver, a kimchi leaf scrap)."""
+    import random
+    rnd = random.Random(seed)
+    waves = [(k, rnd.uniform(0, 2 * math.pi), rnd.uniform(0.3, 1.0) / k) for k in (3, 5, 7, 11)]
+    norm = sum(a for _, _, a in waves)
+
+    def radius(th):
+        c, s = abs(math.cos(th)), abs(math.sin(th))
+        box = 1.0 / max(c / (length / 2), s / (width / 2), 1e-6)
+        return box * (1 - tear * (0.5 + 0.5 * sum(a * math.sin(k * th + p) for k, p, a in waves) / norm))
     return radius
 
 

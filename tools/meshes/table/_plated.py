@@ -592,10 +592,11 @@ SMEAR_STREAK = (0.12, 0.18)  # the drag streaks: their width against their lengt
 SMEAR_CELLS = 8.0  # the streaks' and the edge noise's cells across a smear's radius
 
 
-def smear(ctx, name, cx, cy, r, top, thick, seed, rect, mat, stretch=1.7, drag=0.0):
+def smear(ctx, name, cx, cy, r, top, thick, seed, rect, mat, stretch=1.7, drag=0.0, ring=0.0):
     """A leftover smear on the well: a film `thick` studs at its middle thinning smoothly to the glaze, its outline a
     few broad lobes of radius r stretched `stretch` times along `drag` (radians, the way a chopstick or spoon dragged
-    it), UVs planar into rect. Its material is a copy of mat feathered into the plate (feather): no hard edge."""
+    it), UVs planar into rect. Its material is a copy of mat feathered into the plate (feather): no hard edge; ring > 0
+    darkens a tide line where it fades (a dried broth's ring)."""
     import mathutils
     from mathutils import noise
     rad = outline(r, SMEAR_WOBBLE, seed, lobes=SMEAR_LOBES)
@@ -632,13 +633,14 @@ def smear(ctx, name, cx, cy, r, top, thick, seed, rect, mat, stretch=1.7, drag=0
     for p in obj.data.polygons:
         p.use_smooth = True
     fit_uv(obj, rect)
-    return material_of(obj, feather(ctx, mat.copy(), top, thick, r, drag))
+    return material_of(obj, feather(ctx, mat.copy(), top, thick, r, drag, ring))
 
 
-def feather(ctx, mat, top, thick, r, drag=0.0):
+def feather(ctx, mat, top, thick, r, drag=0.0, ring=0.0):
     """mat with its colour fading into the house plate's glaze where a film on the well stands lower than
     SMEAR_FEATHER of `thick` above `top` (object height), the fade moved about by a noise, and faint streaks along
-    `drag`. r (the film's size) sets the noise's and the streaks' scale."""
+    `drag`. r (the film's size) sets the noise's and the streaks' scale. ring: a tide line's value shift (negative,
+    darker) where the fade is half done, as a drying liquid leaves at its edge."""
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     tc = nodes.new("ShaderNodeTexCoord")
     sep = nodes.new("ShaderNodeSeparateXYZ")
@@ -658,6 +660,10 @@ def feather(ctx, mat, top, thick, r, drag=0.0):
     st.inputs["Detail"].default_value = 2.0
     links.new(long.outputs["Vector"], st.inputs["Vector"])
     cup.shift(mat, cup.remap(mat, st.outputs["Fac"], 0.35, 0.65, 0.0, 1.0, smooth=True), value=SMEAR_STREAK[1])
+    if ring:
+        line = cup.math_op(mat, "MULTIPLY", cup.remap(mat, fade, 0.2, 0.45, 0.0, 1.0, smooth=True),
+                           cup.remap(mat, fade, 0.7, 0.5, 0.0, 1.0, smooth=True))
+        cup.shift(mat, line, value=ring)
     mx = nodes.new("ShaderNodeMix")
     mx.data_type = "RGBA"
     links.new(fade, mx.inputs["Factor"])
