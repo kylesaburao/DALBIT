@@ -10,10 +10,10 @@
 # It prints one line per finding and PASS or FAIL; it writes no files. It scans the tree once, not once per rule, and
 # skips the generated number tables (SeoulPlan*, PreparedNumerics), which hold no screen text.
 set -u
-ALLOWED='studio/build/Kit.luau:PriceFormat = "MOON %s",
-studio/build/Kit.luau:V.AmountAfterFormat = "%s MOON"
-studio/build/Kit.luau:PointsToast = "+%d MOON %s",
-studio/build/Kit.luau:DebitToast = "-%d MOON %s",
+ALLOWED='studio/services/ReplicatedStorage/DalbitShared/KitMoonPanel.luau:PriceFormat = "MOON %s",
+studio/services/ReplicatedStorage/DalbitShared/KitMoonPanel.luau:V.AmountAfterFormat = "%s MOON"
+studio/services/ReplicatedStorage/DalbitShared/KitProfile.luau:PointsToast = "+%d MOON %s",
+studio/services/ReplicatedStorage/DalbitShared/KitProfile.luau:DebitToast = "-%d MOON %s",
 studio/services/ReplicatedStorage/DalbitGoals/GoalsConfig.luau:Moon = "+%d MOON",
 studio/services/ReplicatedStorage/DalbitMix/MixNames.luau:MoonPay = "+%d MOON",'
 PATTERN='"[^"]*(%[dsg] MOON|MOON %[dsg])[^"]*"|(^|[^\\])" MOON"|(^|[^\\])"MOON "'

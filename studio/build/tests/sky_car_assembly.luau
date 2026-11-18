@@ -130,7 +130,37 @@ local rs = m.GetService(game, "ReplicatedStorage")
 local lib = new("Folder")
 lib.Name = PlaceNames.Shared
 lib.Parent = rs
-for _, name in { PlaceNames.Kit, PlaceNames.Plan, PlaceNames.KitPalette } do
+-- the copies the harness puts in Shared beside the clients' Kit: Kit, Plan and the modules Kit requires there
+local SHARED_COPIES = {
+	PlaceNames.Kit,
+	PlaceNames.Plan,
+	PlaceNames.KitPalette,
+	PlaceNames.KitHallGear,
+	PlaceNames.KitStore,
+	PlaceNames.KitEvents,
+	PlaceNames.KitLoading,
+	PlaceNames.KitStreets,
+	PlaceNames.KitHallLights,
+	PlaceNames.KitClientGate,
+	PlaceNames.KitPlayer,
+	PlaceNames.KitGrills,
+	PlaceNames.KitStadiumDoors,
+	PlaceNames.KitVenues,
+	PlaceNames.KitVipBooths,
+	PlaceNames.KitSwingDoors,
+	PlaceNames.KitFood,
+	PlaceNames.KitNpc,
+	PlaceNames.KitEmotes,
+	PlaceNames.KitProfile,
+	PlaceNames.KitPhotoMode,
+	PlaceNames.KitSettings,
+	PlaceNames.KitDjScreens,
+	PlaceNames.KitCityScreen,
+	PlaceNames.KitMoonPanel,
+	PlaceNames.KitParty,
+	PlaceNames.KitCeleb,
+}
+for _, name in SHARED_COPIES do
 	local found = m.FindFirstChild(kit, name)
 	if found ~= nil then
 		m.Clone(found).Parent = lib
