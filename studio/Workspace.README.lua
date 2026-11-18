@@ -2349,17 +2349,18 @@ City screens      CityScreens (ReplicatedStorage.DalbitSky, RunContext
                   (Hanulgo air taxis, Guksu 9 robot noodles, the Gureum
                   tea house) and Moonlight itself (ScreenConfig.Ads). It
                   redraws only while a screen is streamed in.
-NPC animation    With Kit.Npc.ClientAnim on (off by default: off is the
-(brief 61        server-played path), NpcAnimPlayer (a Script with RunContext
-item 242)        Client, studio/npc/client) plays every body tagged
-                  NpcAnimNames.Tag.Body on each client, all on that client's
+NPC animation    NpcAnimPlayer (a Script with RunContext Client,
+(brief 61        studio/npc/client) plays every body tagged
+item 242)        NpcAnimNames.Tag.Body on each client, all on that client's
                   ListenerClock: the body's slots (Act, Over, Pose, Shot,
                   Walk, Path and Seed, as the server publishes them through
                   NpcAnimSlots), the base gait (NpcGait from the replicated
                   velocity, with Sit, HipHeight and the tipsy sway) and the
                   anchored walks, from their Path records. The server
                   publishes the records and plays nothing; it writes only an
-                  anchored walk's start and end poses. The record format's
+                  anchored walk's start and end poses. A playing track that
+                  is off its place by more than the jump tolerance is
+                  re-placed (NpcAnimSlotRun). The record format's
                   home is NpcAnimRecord (version 2, with a track for a
                   Music record and a venue for the music it follows).
 
@@ -2675,7 +2676,7 @@ does not build them, so the Building snapshot is unchanged.
         VenueRun (their data from the entry and the plan), all pure, with
         offline tests studio/club/tests/crowdflow.luau, venuecrowd.luau,
         djrotation.luau, venuedjs.luau, venuerun.luau and stadium_e2e.luau;
-        DjRoster, DjSwapRoute, DjSwapWalk and DjSwaps (the stadium's DJ swaps,
+        DjRoster, DjSwapRoute and DjSwaps (the stadium's DJ swaps,
         all pure, tests djroster.luau, djswaproute.luau, djswaps.luau):
         Kit.ShowVenues.hanmadang.Djs.OnStage DJs are at counters from the cast
         of 7, the rest wait in the plan's DJ green room. Dain, the headliner,
@@ -3141,13 +3142,12 @@ does not build them, so the Building snapshot is unchanged.
         it; a client's grid waits for its spawned setup, the cue map's
         grid till then. Off, or no shared beat for the track (warned
         once), the grid is Tempo_<key> from the cue map's first cue.
-        With Kit.Npc.ClientAnim on the server plays and steers no dance:
+        The server plays and steers no dance:
         each start is a record on the dancer's Act slot (a Music record, its
         start in song seconds, with the song's track), which each client's
         NpcAnimPlayer holds until that client's clock reaches the record's
         track, then plays at the song's seconds as that client hears them and
-        keeps on the beat (DanceTempo.heard, steerHeard) in place of
-        ClubDance's lock. A pair's move starts on its first loop at or after
+        keeps on the beat (DanceTempo.heard, steerHeard). A pair's move starts on its first loop at or after
         Kit.ClubLife.PairTurn (the turn to face each other), its time
         held that long.
         Crowd moments: on a peak (the drop signal's peak flag),
@@ -3201,9 +3201,8 @@ does not build them, so the Building snapshot is unchanged.
         values (Speed, Arc, Spin, HandOffset, Glow, FadeTime, MaxOnFloor,
         AnimId, ReleaseTime) and the rules both throws read: overflow (how
         many sticks on the floor must fade, oldest first, to keep the cap)
-        and velocity (Speed along the aim plus Arc straight up). With
-        Kit.Npc.ClientAnim on an NPC's throw is client-only: ClubThrow
-        writes ClubThrowNames.Attr.Throw (the server time and the aim) on
+        and velocity (Speed along the aim plus Arc straight up). An NPC's
+        throw is client-only: ClubThrow writes ClubThrowNames.Attr.Throw (the server time and the aim) on
         the model and publishes the throw animation as a Shot record, and
         each client's ClubNpcSticks releases a clone of the thrower's held
         stick at the Release marker of its own track, or at the stamp plus
@@ -3358,10 +3357,10 @@ like ECLIPSE LIFE's, not building geometry.
         host's line) and the RemoteEvent HostLine (every staff
         chat bubble: the host's greeting, and every line said through
         DalbitNpcs.StaffSpeech from StaffLines' table, rate-limited
-        per speaker and per floor by Kit.Npc.Speech). With
-        Kit.Npc.ClientAnim on, HostLine also carries a server-time stamp
-        (StaffSpeech.send and say), and HouseClient shows the bubble when
-        its ListenerClock.now() reaches it; off, it shows at once.
+        per speaker and per floor by Kit.Npc.Speech).
+        HostLine also carries a server-time stamp (StaffSpeech.send and
+        say), and HouseClient shows the bubble when its
+        ListenerClock.now() reaches it.
   Workspace.DalbitHouse            the customers and the roster's 27
         staff (the sky car bay's host and bartender only where the bay's
         posts are built), scaled
@@ -7152,9 +7151,14 @@ Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
              each cut into 4 with the scissors (one click a cut); each
              piece's two sides cook by their seconds down (about 20 s a
              side, burnt about 20 s past done), flipped by placing it again;
-             doneness shows by look and sound only. A grill holds 8 slots
-             at a 6-top, 4 at a 2-top or a trench section (a strip takes
-             4). Fatty cuts flare up about every 2 min (pieces there burn
+             doneness shows by look and sound only. A grill holds 16
+             slots at a 6-top, 8 at a 2-top or a trench section (brief 73:
+             a strip takes 4, a cut bite 1, garlic or a mushroom 2: Kit.Food.Grill
+             Capacity, Strip.Pieces, Classes Slots), so 4 strips at a
+             6-top, 2 elsewhere, or 16 and 8 bites. A cut bite is its
+             share of the strip's length long, its slab and meat too;
+             pieces with no point of their own (an NPC's) lie on a free
+             place of the grate (GrillLay). Fatty cuts flare up about every 2 min (pieces there burn
              twice as fast; water puts it out, else it dies after 10 s);
              burnt pieces dirty the grate and a server swaps it (SwapGrate).
              Garlic and mushrooms are GRILL items laid as their own dish
@@ -7291,6 +7295,28 @@ Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              list and the orders' window show whole rows only; on a short
              screen the category chips scroll in one row so the list keeps
              MinListRows; an order's line is its first item and +N MORE.
+             Each tablet Model also carries the attribute OrderRow (brief 71;
+             OrderRowRules.ATTR.Row), the table's open items for the row of
+             icons each client draws over it: a JSON string
+             (OrderRowRules.encode) of one entry per ticket per menu item,
+             oldest ticket first: { id "<ticket>:<item>", item, count, phase
+             Waiting | Cooking | Carrying | Landed, start (server time,
+             workspace:GetServerTimeNow), length (seconds), done }.
+             ServerScriptService.DalbitFood.FoodOrderRow writes it (FoodTablets
+             steps it each food pass; the logic is the pure OrderRowFeed) for
+             every grill tablet and every tablet place's tablet, NPC parties'
+             tickets included, only when it changes; unset until the tablet
+             first has an entry, "[]" once it has had one and has none. Phases
+             follow the panel's word (FoodRules.stateWord): Sent is Waiting;
+             before the plate is made Cooking (cook plus plate seconds from the
+             ticket); plated and not yet picked up Cooking with done; from the
+             server's pickup (FoodTray.pickup, wired by Food.server's
+             tablets.usePickups) Carrying, its length the straight line to the
+             tablet times Kit.Food.OrderRow.Detour at Kit.Npc.WalkSpeed plus,
+             for a lower-floor tray, the legs to the service lift's stands and
+             Kitchen.ride; Landed from FoodBus.Delivered for LandedFlash plus
+             FadeSeconds. An NPC ticket has no basket: each kitchen class
+             shows Kit.Food.OrderRow.ClassItem's menu item.
 House        Service (one job queue) carries Order, Bill, Visit, Cook,
              Plate, Lift and Carry; a party orders as it sits and is Served
              when its last tray lands. At server start a party already
@@ -7346,9 +7372,10 @@ Hand         Seated, the cursor decides what is hovered and clicked
              chest (HandStand, HandPresence). LEFT-HANDED
              (Kit.Settings) reaches with the left arm. Contract:
              docs/detail-notes/6b/interfaces.md C1 to C8.
-Eating       Put the cursor on your own head or upper body (or the
-             table's near edge) and click to eat or sip (on a phone, tap
-             your character); on another diner it feeds them. Every food takes several bites and empties in steps
+Eating       Take a food or drink tool out and press (a click, a tap or
+             the gamepad's right trigger) anywhere that is not one of
+             your table's spots: a bite, sip or swig (ToolIntent rule 7;
+             the head is no target, brief 37). Every food takes several bites and empties in steps
              (Kit.Food.Eat.Bites: 2, a wrap 3, rice 5; a shared dish gives
              6 portions). A lettuce leaf on your plate with meat on it
              folds into a wrap. Food goes back to the table when you stand;

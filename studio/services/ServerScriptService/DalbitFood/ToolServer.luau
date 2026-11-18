@@ -204,11 +204,14 @@ local function dispatch(
 		if target == nil then
 			return false, R.Gone
 		end
-		if a ~= Hand.TARGET.Held then
-			local ok, why = hand.mayAct(player, char, Hand.ACT.PourBegin, key or a, { target })
-			if not ok then
-				return false, why
-			end
+		local ok, why
+		if a == Hand.TARGET.Held then
+			ok, why = hand.mayMixHeld(char, target)
+		else
+			ok, why = hand.mayAct(player, char, Hand.ACT.PourBegin, key or a, { target })
+		end
+		if not ok then
+			return false, why
 		end
 		return tools.mix(char, target)
 	elseif act == ACT.Equip then

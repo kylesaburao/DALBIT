@@ -45,6 +45,7 @@ other sections:
   --sourcemap=<scratch>/sourcemap.json <file>` (the sourcemap made once with `rojo sourcemap default.project.json -o
   <scratch>/sourcemap.json`, a one-shot, not a serve; without it the check shows false "Unknown require" lines and misses
   real ones the gate catches), `selene <file>` and `stylua --check <file>`. They must show no new diagnostic; a new file shows none.
+- **Stop only your own pid** (`kill <pid>` of a run you started, or TaskStop on your own job); never `pkill`/`killall` by pattern, which kills other agents' runs with the same command line (2026-11-16: one `pkill -f "code_quality --check-new"` killed every gate run on the machine).
 - **Runs and waits** (`docs/BUILDER.md` "Runs and waits"): short single-file checks run inline. A long run is its own Bash `run_in_background` job,
   `<job> > <log> 2>&1; echo "DONE exit $?" >> <log>`, where `<log>` is `<scratchpad>/<your branch>/<name>.log`, never a file at the scratchpad top (2026-11-16: an implementer's `> scratchpad/cq.log` truncated two other runs' logs), with its pid noted; wait on it with `mwait <log> <pid> <deadline>`
   as its own background job (it ends on the DONE line, the pid's exit or the deadline). No `sleep`, no `until`, `while`
@@ -67,7 +68,8 @@ other sections:
   fine when your brief calls for it; list each one in your report.
 - Do what the brief asks, at its scope. Don't add tooling, options or tests the brief didn't ask for.
 
-**Report** (your final message), short:
+**Report** (your final message), short. It and every mid-task question or update go to the builder that briefed you
+(SendMessage to its name or id), never to the director (2026-11-16: helpers kept messaging the director, who had to relay):
 - what changed: the files, the public API added or changed, and the new Kit keys;
 - the commit sha and branch;
 - each suite's `PASS`/`FAIL` line and the per-file check results for the files you changed;

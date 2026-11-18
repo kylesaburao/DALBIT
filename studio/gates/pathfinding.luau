@@ -1,3 +1,4 @@
+--!strict
 -- Walkability gate (run with execute_luau, datamodel "Server", in Play mode).
 -- Paths from each floor's arrival point (Plan.ARRIVAL_MAIN / ARRIVAL_LOWER) to every
 -- exported target (Plan.TARGETS) at the NPCs' own walk radius and AgentHeight = AVATAR_H (docs/ops/gates.md
@@ -25,13 +26,16 @@ local PASS, NARROW, LEG, FAIL = "ok", "narrow", "leg", "FAIL"
 local CLASSES = { PASS, NARROW, LEG, FAIL }
 local PROBE_UP, PROBE_DOWN = 4, 8 -- studs; the floor under a target is found by a ray from above
 -- Kit requires its sibling Plan, so copy the whole kit folder (fresh, as clearances.luau)
+type PlanApi = typeof(require(game.ServerStorage.DalbitBuild.Plan))
+type KitApi = typeof(require(game.ServerStorage.DalbitBuild.Kit))
+type FrameApi = typeof(require(game.ServerStorage.DalbitBuild.BuildingFrame))
 local kit = game.ServerStorage.DalbitBuild:Clone()
-local Plan = require(kit.Plan)
-local Kit = require(kit.Kit)
-local BuildingFrame = require(kit.BuildingFrame)
+local Plan = require(kit.Plan) :: PlanApi
+local Kit = require(kit.Kit) :: KitApi
+local BuildingFrame = require(kit.BuildingFrame) :: FrameApi
 local frame = Kit.Building
 local PFS = game:GetService("PathfindingService")
-local function world(x, y, z)
+local function world(x: number, y: number, z: number)
 	return BuildingFrame.toWorld(frame, x, y, z)
 end
 local params = RaycastParams.new()
@@ -43,7 +47,7 @@ for _, p in game.Players:GetPlayers() do
 end
 params.FilterDescendantsInstances = chars
 params.FilterType = Enum.RaycastFilterType.Exclude
-local function floorAt(x, y, zLevel)
+local function floorAt(x: number, y: number, zLevel: number): Vector3
 	local r =
 		workspace:Raycast(world(x, y, zLevel + PROBE_UP), BuildingFrame.toWorldVector(frame, 0, 0, -PROBE_DOWN), params)
 	return r and r.Position or world(x, y, zLevel)
@@ -59,7 +63,7 @@ for venue in Kit.Npc.NarrowVenues do
 	table.insert(narrowBoxes, { lo = lo, hi = hi })
 end
 -- the NPC walk radius for a goal at plate point (x, y, z)
-local function radiusAt(x, y, z)
+local function radiusAt(x: number, y: number, z: number)
 	for _, b in narrowBoxes do
 		local inX = x >= b.lo.X and x <= b.hi.X
 		if inX and y >= b.lo.Y and y <= b.hi.Y and z >= b.lo.Z and z <= b.hi.Z then
@@ -76,6 +80,7 @@ end
 local Npcs = game.ServerScriptService.DalbitNpcs
 local NpcPlan = require(Npcs.NpcPlan)
 local NpcCast = require(Npcs.NpcCast)
+type Point = NpcPlan.Point
 local bodies = {}
 for _, name in Kit.Npc.BodyFolders do
 	local folder = workspace:FindFirstChild(name)
@@ -95,7 +100,7 @@ local function cfgAt(radius)
 	return cfg
 end
 -- a path from `from` at radius to floor point `to`: its waypoints and the path on a Success, else nil and the path
-local function pathTo(from, to, radius)
+local function pathTo(from: Vector3, to: Vector3, radius: number)
 	local path = PFS:CreatePath({ AgentRadius = radius, AgentHeight = Plan.AVATAR_H, AgentCanJump = false })
 	pcall(function()
 		path:ComputeAsync(from, to + lift)
@@ -106,25 +111,31 @@ local function pathTo(from, to, radius)
 	return path:GetWaypoints(), path
 end
 -- how far (flat) point p lies from point q
-local function flat(p, q)
+local function flat(p: Point, q: Point)
 	return Vector2.new(p.X - q.X, p.Z - q.Z).Magnitude
+end
+local function asVector(p: Point): Vector3
+	if typeof(p) == "Vector3" then
+		return p
+	end
+	return Vector3.new(p.X, p.Y, p.Z)
 end
 -- the walks' plan to floor point `to`: its waypoints, the path and how (nil at the cfg's radius, else a NpcPlan.Plan
 -- value), or nil and nil when neither radius finds a path. No widening: the gate has no pockets to step round
-local function planTo(from, to, cfg)
+local function planTo(from: Vector3, to: Point, cfg)
 	return NpcPlan.plan(cfg.AgentRadius, nil, NpcPlan.retryRadius(cfg), function(r)
-		return pathTo(from, to, r)
+		return pathTo(from, asVector(to), r)
 	end, function()
 		return false
 	end)
 end
 -- a path waypoint's point (NpcPlan.way's at)
-local function waypointAt(w)
+local function waypointAt(w: PathWaypoint): Point
 	return w.Position
 end
 -- one goal's class (NpcPlan.way at END_TOLERANCE) and what its row shows: the plan's end distance (PASS or NARROW), the
 -- leg's start distance (LEG), a short plan's end distance (FAIL), else FAIL with the path status at the target's radius
-local function judge(from, goal, cfg)
+local function judge(from: Vector3, goal: Vector3, cfg)
 	local q = NpcCast.legQueries(cfg, function(to)
 		local lw, lp = planTo(from, to, cfg)
 		return lw, lp
@@ -136,7 +147,7 @@ local function judge(from, goal, cfg)
 		local _, path = pathTo(from, goal, cfg.AgentRadius)
 		return FAIL, path.Status.Name
 	elseif how == NpcPlan.Way.Leg then
-		return LEG, string.format("%.2f", flat(start, goal))
+		return LEG, string.format("%.2f", flat(start :: Point, goal))
 	end
 	local class = if how == NpcPlan.Way.Short then FAIL elseif how == nil then PASS else NARROW
 	return class, string.format("%.2f", flat(w[#w].Position, goal))
@@ -185,6 +196,7 @@ local okTargets = #Plan.TARGETS - #listed[NARROW] - #listed[LEG] - #listed[FAIL]
 -- control's radius (radiusAt at its goal), under the 2 * radius a walk needs. Each goal must be reached with the
 -- doorways open and must FAIL with them narrowed; anything else is a FAIL row of its own. A door: its span along the
 -- wall (a Plan door, plan x when alongX, else plan y) and the wall's extent across it, from the floor to Plan.DOOR_H
+type Door = { span: { number }, wall: { number }, alongX: boolean }
 local CONTROLS = {
 	{
 		name = "control: the main core door",
@@ -210,7 +222,7 @@ local CONTROLS = {
 }
 -- an anchored blocking part over the plate box lo..hi ({ x, y, z } corners), on the building frame
 local onFrame = BuildingFrame.cframe(frame, Kit.Y0)
-local function blocker(parent, lo, hi)
+local function blocker(parent: Instance, lo: { number }, hi: { number })
 	local a, b = Kit.world(lo[1], lo[2], lo[3]), Kit.world(hi[1], hi[2], hi[3])
 	local part = Instance.new("Part")
 	part.Anchored = true
@@ -220,7 +232,7 @@ local function blocker(parent, lo, hi)
 	part.Parent = parent
 end
 -- a door's two jamb blockers, leaving a gap at its middle
-local function narrow(parent, door, z, gap)
+local function narrow(parent: Instance, door: Door, z: number, gap: number)
 	local mid = (door.span[1] + door.span[2]) / 2
 	local w0, w1 = door.wall[1], door.wall[2]
 	for _, run in { { door.span[1], mid - gap / 2 }, { mid + gap / 2, door.span[2] } } do

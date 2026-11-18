@@ -20,14 +20,17 @@
 --                               marks its dish Perfect (m.LineRules.payloadKey() = m.LineNames.Mark.Perfect) lays entries
 --                               carrying the boolean m.LineNames.GlintAttr.
 --                               Returns the entries it laid; lays nothing for a key with no grill (a tablet place's
---                               tray, which DalbitBars lays at the seat)
+--                               tray, which DalbitBars lays at the seat). A stew pot is laid with its Bowl spot
+--                               (SettingSpots.bowl)
 --   Lay.lay(tray) -> { entry }  a delivered tray at its grill table: place(tray.key, plan(tray)); nothing for a key with
 --                               no grill
 --   Lay.relayEntry(entry, toKey)   an entry laid again under toKey's Tables folder at the spot its footprint gets
---                               (FoodRules.footprintOf), its Pivot there; one with no footprint stays, with a warning
+--                               (FoodRules.footprintOf), its Pivot there; one with no footprint stays, with a warning.
+--                               A stew pot's Bowl spot moves with it (SettingSpots.bowlMove)
 --   Lay.clearFinished(key)      the finished dishes, glasses and plates on a table go (FoodRules.finished)
 -- Values: Kit.Food.Table, Kit.Food.Detail.Attr, Kit.Food.Models.Levels.
 local FoodNames = require("./FoodNames")
+local SettingSpots = require("./SettingSpots")
 
 local KIND, RECIPE = FoodNames.KIND, FoodNames.RECIPE
 
@@ -73,12 +76,16 @@ function FoodLay.new(m: any, world: any): Lay
 	-- attrs (its Seed among them)
 	local function layEntry(key: string, piece: Planned): Entry
 		local x, y, z, yaw = spotFor(key, piece.kind, piece.cutKind, piece.count)
-		return TableItems.add(
+		local entry = TableItems.add(
 			world.tableFolder(key),
 			piece.recipe,
 			TableItems.pivot(x, y, z, yaw),
 			table.clone(piece.attrs)
 		)
+		if piece.attrs[A.FoodKind] == KIND.Stew then
+			SettingSpots.bowl(m, key, entry) -- the pot's Bowl spot, where it stands
+		end
+		return entry
 	end
 
 	-- a card on the spot after a tray's first item's: a gift's (from its sender), or the kitchen's (from its cook)
@@ -216,8 +223,12 @@ function FoodLay.new(m: any, world: any): Lay
 			)
 			return
 		end
+		local fromFolder = entry.Parent
 		TableItems.set(entry, { [A.Pivot] = TableItems.pivot(x, y, z, yaw) })
 		entry.Parent = world.tableFolder(toKey)
+		if entry:GetAttribute(A.FoodKind) == KIND.Stew and fromFolder ~= nil then
+			SettingSpots.bowlMove(m, fromFolder.Name, toKey, entry)
+		end
 	end
 
 	local function clearFinished(key: string)
