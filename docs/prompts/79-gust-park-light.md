@@ -88,3 +88,15 @@ and slatted with the lights on and plain oak with them off; `tune1-night-C.jpg` 
     night. Then one more tuning Play in MOONLIGHT with items 8 to 11 applied on screen only (nothing saved), captured at
     night, sunset and noon for the user's yes before building; the user's answer is the release for that read-only
     Play.
+
+## Round 3 (2026-11-17, gust's finding through director d2)
+
+The cause behind round 2: the park's kit lights were built facing the wrong way. Every Soffit pointed sideways along
+the beams instead of down (the orange flood and the slats), and the garden uplights pointed sideways instead of up.
+The earlier tuning numbers (item 8's 0.3 without shadows, the zone and garden values) were set against sideways
+lights and are void. With the Soffits facing down as designed, the wooden ceiling goes almost dark at night.
+
+12. **The ceiling with corrected lights:** "Soft warm glow" (Rec). Keep item 8's soft glow: aim the ceiling lights up
+    onto the wood between the beams so the ceiling reads warm and dim, without the orange flood or the stripes. The
+    other lights (garden uplights, steps) face as designed. Items 10 and 11 stand; their values are re-tuned from
+    scratch in the tuning Play.
