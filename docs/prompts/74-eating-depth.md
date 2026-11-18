@@ -181,3 +181,11 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
     chose "No flipping needed (Recommended)". Meat cooks through on its own, done in the time both sides take today
     (the two sides' seconds summed, from Kit), and still burns if left; no side state, no flip by re-placing. This
     replaces item 33's one-side-done rule: a piece or strip is eaten once done.
+35. **Two seated tools:** the user: "It appears I can use scissors but it's incredibly unobvious. My thinking is when
+    seated, chopstick and scissor become tools loaded and a player can use them on food items. Clicking food with a
+    chopstick, or directly clicking on food \"loads it\" into the chopstick". Then, on the other utensils: "Chopsticks do
+    it all (Recommended)". Seated, the hotbar holds CHOPSTICKS and SCISSORS as Tools. Clicking a food item (with the
+    chopsticks out, or with no tool out) loads it into the chopsticks: raw meat, cooked food, banchan, rice and stew
+    alike; no tongs and no spoon. With the scissors out, clicking a strip on the grill cuts it (item 33: cutting only
+    makes smaller pieces). Placing and eating from the loaded chopsticks stay as today (a click on a spot places, a
+    click off the spots bites). Standing up takes both tools away.
