@@ -36,6 +36,7 @@ local LifePlaces = require("./LifePlaces")
 local LifeBodies = require("./LifeBodies")
 local LifeWalk = require("./LifeWalk")
 local LifeWalkers = require("./LifeWalkers")
+local LifeWalkerTick = require("./LifeWalkerTick")
 local Food = require("./LifeFood")
 local LifeJobs = require("./LifeJobs")
 local TableJobs = require("./TableJobs")
@@ -55,7 +56,7 @@ local find = LifeGeo.find
 local POSTS, PICKUPS, place = LifePlaces.POSTS, LifePlaces.PICKUPS, LifePlaces.place
 local makeBody, overlay, wholeTrack = LifeBodies.makeBody, LifeBodies.overlay, LifeBodies.wholeTrack
 local go, setOnto, face = LifeWalk.go, LifeWalk.setOnto, LifeWalk.face
-local walkerLoop, animateOnly = LifeWalkers.walkerLoop, LifeWalkers.animateOnly
+local animateOnly = LifeWalkers.animateOnly
 
 -- a party (Machine's record), a guest, a server and a want: loose records many Life modules add fields to
 type Party = any
@@ -532,7 +533,7 @@ local function staffMain(r: Staffer, look: any)
 		local pickupPlace = if pickup then place(pickup, 1, 1, nil, r.name) else r.post
 		r.pickup, r.pickupOut = pickupPlace.at, pickupPlace.out
 		table.insert(S.servers, r)
-		walkerLoop(r, animateOnly)
+		LifeWalkerTick.run(r, animateOnly, LifeWalkers.runWant)
 	else
 		hold(npc, true)
 		animate(npc)
