@@ -6,7 +6,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
-# Kit's module list (kit_source.py `KIT_MODULES`).
+# Kit's module list (`kit::KIT_MODULES`, from studio/gates/kit_modules.txt).
 kit = { path = "../kit" }
 # The compiler's bundle, Kit's files and the luau run (luau_bundle.py's port, shared with trackanalysis).
 luaubundle = { path = "../luaubundle" }

@@ -13,7 +13,7 @@ use datum::{
     Z_MAIN_KEY,
 };
 use graph::{Graph, decode};
-use kit::{KIT_MODULES, Kit, PLAN_MODULE};
+use kit::{KIT_ENTRY, Kit, PALETTE_MODULE, PLAN_MODULE};
 use serde::de::DeserializeOwned;
 
 /// Kit's text: only the plan.
@@ -29,7 +29,7 @@ fn checkout(name: &str, plan: &str) -> PathBuf {
     if root.exists() {
         fs::remove_dir_all(&root).unwrap();
     }
-    for (path, text) in [(KIT_MODULES[0], KIT), (KIT_MODULES[1], PALETTE), (PLAN_MODULE, plan)] {
+    for (path, text) in [(KIT_ENTRY, KIT), (PALETTE_MODULE, PALETTE), (PLAN_MODULE, plan)] {
         let file = root.join(path);
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, text).unwrap();

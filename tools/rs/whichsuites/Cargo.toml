@@ -17,6 +17,8 @@ path = "src/bin/which_suites_parity.rs"
 # The workspace's manifests read as check.sh reads them (its TOML subset, crate records, wrapper key and workspace-wide
 # files), for the crates a suite builds (crates).
 checkset = { path = "../checkset" }
+# Kit's module list (KIT_MODULES, its forwarders and the list's own path), read from its one home.
+kit = { path = "../kit" }
 regex.workspace = true
 
 [lints]

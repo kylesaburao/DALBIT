@@ -140,7 +140,7 @@ fn collect(kit: &Kit) -> (BTreeMap<String, String>, Vec<String>) {
     for path in LEAF_TABLES {
         leaves(&dotted(path), &kit.table(path).unwrap(), &mut out);
     }
-    let pal = Kit::load_module(&repo(), kit::KIT_MODULES[1], "KitPalette").unwrap();
+    let pal = Kit::load_module(&repo(), kit::PALETTE_MODULE, "KitPalette").unwrap();
     match pal.keys(&[]) {
         Ok(keys) => {
             out.insert(format!("{ROOT}.{PALETTE} names"), names(&keys));
