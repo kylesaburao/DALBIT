@@ -77,11 +77,7 @@ local function flatGap(a: Point, b: Point): number
 end
 
 local function copy(points: { Point }): { Point }
-	local out = {}
-	for i, p in points do
-		out[i] = p
-	end
-	return out
+	return table.clone(points)
 end
 
 -- the goal's cell: its column and row of cfg.VoxelSize squares, and its floor (a cell deep)
