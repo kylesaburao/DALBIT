@@ -226,6 +226,13 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
 
 ## Building in the place
 
+**A moving object moves as one unit** (the user, 2026-11-17: "moving build objects must exist as one logical unit being
+moved, rather than every part individually being animated/repositioned"; the sky car had to be rebuilt as one unit, and
+the moving park lift's 28 separately pivoted parts jittered in Play). Anything that travels (a car, a lift cab, a vehicle,
+a moving platform) is one assembly: its static parts are welded to one root part, and code moves only that root (its
+CFrame, or its velocity for physics). Parts that move relative to it (doors, wheels) are their own small assemblies
+driven from the root. Never loop over the parts to pivot, tween or reposition each one.
+
 **A build doesn't wait on a player-safety mechanism** (the user, 2026-11-13: "we shouldn't be holding back the actual
 physical build on the player safety mechanism"): a building turn ships with a catch, carry or respawn mechanism as it
 stands once the build itself is proven; the mechanism's open fixes follow in their own turn.
