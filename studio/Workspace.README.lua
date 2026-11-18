@@ -5638,11 +5638,18 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 server publishes the car model's pivot at each end
                 (GlideFrom, GlideTo: CFrames on the car state, cleared
                 as the ride ends) and leaves the car where it stands;
-                every client places the car each PreSimulation along it
+                every client places the car each frame along it
                 (LiftGlide, its curve Glide: a raised-cosine soft start
-                and stop of Park.Soft, 2 s, a steady cruise between)
-                and gives its parts the glide's velocity, so a rider's
-                own client carries them with it. At RideEnd the server
+                and stop of Park.Soft, 2 s, a steady cruise between) by
+                its Cab alone, giving the Cab the glide's velocity, so a
+                rider's own client carries them with it. A moving car is
+                one assembly (A moving object moves as one unit): at bank
+                start every part but the Cab and its leaves is welded to
+                the Cab (WeldConstraint) and unanchored (LiftBanks), so
+                it moves in unison; each leaf stays anchored apart, its
+                own small assembly (any part under it welded to it),
+                which the doors set from the Cab in the same frame, after
+                the glide, as any car's. At RideEnd the server
                 sets the car at GlideTo, carries any NPC aboard as above
                 and leaves the players where their clients stood them
                 (the set-back above still catches a lagging one). No

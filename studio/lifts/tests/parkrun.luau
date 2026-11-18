@@ -420,6 +420,36 @@ local nobody = {
 }
 local cab = built[P.CarName].Cab
 local cab0 = cab.Position
+-- the moving car is one assembly: only its Cab anchored, every other part welded to it, its leaves (LiftShut) anchored
+-- apart and unwelded (a car whose parts move one by one, or a leaf the weld drags off its slide)
+local function weldedToCab(part)
+	for _, c in methods.GetChildren(part) do
+		if c.ClassName == "WeldConstraint" and c.Part0 == cab and c.Part1 == part then
+			return true
+		end
+	end
+	return false
+end
+local loose, leafWelds, leafCount, welded = {}, 0, 0, 0
+for _, d in methods.GetDescendants(built[P.CarName]) do
+	if methods.IsA(d, "BasePart") and d ~= cab then
+		if d:GetAttribute("LiftShut") ~= nil then
+			leafCount += 1
+			if not d.Anchored or weldedToCab(d) then
+				leafWelds += 1
+			end
+		elseif d.Anchored or not weldedToCab(d) then
+			table.insert(loose, d.Name)
+		else
+			welded += 1
+		end
+	end
+end
+check(
+	cab.Anchored and welded > 0 and #loose == 0,
+	"the car is one assembly on its anchored Cab (" .. welded .. " welded; loose: " .. table.concat(loose, ", ") .. ")"
+)
+check(leafCount > 0 and leafWelds == 0, "its " .. leafCount .. " leaves stay anchored and unwelded")
 local DROP = Vector3.new(0, MAIN_Z - COURT_Z, 0)
 check(
 	close(cab0 - Vector3.new(0, cab.Size.Y / 2, 0), stops[P.MAIN].floor.Position + Vector3.new(0, 0.15, 0)),
