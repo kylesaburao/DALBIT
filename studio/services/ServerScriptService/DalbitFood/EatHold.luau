@@ -5,7 +5,8 @@
 --
 --   EatHold.new(world, cfg, Interact) -> Ctx   the shared act context the other act modules (EatFood, EatDrinks) use:
 --       ctx.held[char] (the HeldRecord), ctx.hold(char, rec) (the record in hand, then each ctx.onHold hook: EatFood's
---       sets the bites it gives), ctx.emit(char, act, item), ctx.facts(char, target) (Interact.check's facts),
+--       sets the bites it gives), ctx.emit(char, act, item, info?) (each ctx.listeners
+--       function, with the act's ActInfo when the act has one), ctx.facts(char, target) (Interact.check's facts),
 --       ctx.allowed(char, act, target, forced?) (the check, then the rate limit), ctx.finish(char) (each ctx.onRelease
 --       hook, EatFood's keeps a half-eaten food's bites on its entry; then the item goes back and the character's
 --       attributes clear, its bites left too), ctx.stow(char) (a carried tool put away, brief 37: each ctx.onRelease
@@ -17,7 +18,7 @@
 --   EatHold.pick(ctx, char, model, forced?) -> ok, why?   picks up a dish's food (HeldKind Food), a glass or a bottle;
 --       forced skips the rate limit (an NPC's pick-up for a toast)
 --   EatHold.acts(ctx) -> HoldActs   { pick, drop, forget, heldOf, seatInfo, onAct }, Eat's API for them
--- Types: Diner, Entry, HeldRecord, Facts, Cfg, Limiter, InteractRules, HoldWorld, Ctx, HoldActs.
+-- Types: Diner, Entry, HeldRecord, Facts, Cfg, Limiter, InteractRules, HoldWorld, ActInfo, Ctx, HoldActs.
 -- Values: cfg is Kit.Food.Eat (Gaps, Piece, Reach, Bites) with Levels (Kit.Food.Models.Levels). The world's functions are
 -- Eat.core's (Eat.luau); the game's are EatWorld's and EatHeldModel's.
 local EatNames = require("./EatNames")
@@ -117,7 +118,20 @@ export type HoldWorld = {
 	-- C3's BitesLeft (EatHeldModel's; cleared as an item goes back)
 	setBitesLeft: ((char: Diner, left: number?) -> ())?,
 }
-export type Listener = (char: Diner, act: string, item: string?) -> ()
+-- what an act heard by a listener adds (brief 74; Eat.onAct's optional 4th argument, EatFood sends it for a bite): kind
+-- the Hand.ITEM kind eaten, grade a piece's EatDepthNames.GRADE, hot whether it was hot, first whether it was the item's
+-- first bite, contents a wrap's encoded contents (WrapRules.encode), sauce its sauce, perfect whether a PERFECT piece is
+-- in it
+export type ActInfo = {
+	kind: string?,
+	grade: string?,
+	hot: boolean?,
+	first: boolean?,
+	contents: string?,
+	sauce: string?,
+	perfect: boolean?,
+}
+export type Listener = (char: Diner, act: string, item: string?, info: ActInfo?) -> ()
 export type HoldHook = (char: Diner, rec: HeldRecord) -> ()
 -- a rule on a Hand.ITEM kind about to go into a diner's hand: ok, or false and a Hand.REASON
 export type Gate = (char: Diner, kind: string) -> (boolean, string?)
@@ -136,7 +150,7 @@ export type Ctx = {
 	settle: (char: Diner) -> (),
 	stow: (char: Diner) -> (),
 	mayHold: (char: Diner, kind: string) -> (boolean, string?),
-	emit: (char: Diner, act: string, item: string?) -> (),
+	emit: (char: Diner, act: string, item: string?, info: ActInfo?) -> (),
 	facts: (char: Diner, target: Entry?) -> Facts,
 	finish: (char: Diner) -> (),
 	allowed: (char: Diner, act: string, target: Entry?, forced: boolean?) -> (boolean, string?),
@@ -176,9 +190,9 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		end
 	end
 
-	local function emit(char: Diner, act: string, item: string?)
+	local function emit(char: Diner, act: string, item: string?, info: ActInfo?)
 		for _, fn in listeners do
-			world.spawn(fn, char, act, item)
+			world.spawn(fn, char, act, item, info)
 		end
 	end
 

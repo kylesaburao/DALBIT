@@ -18,6 +18,7 @@ SHOP_DIR = os.path.join(OUT_DIR, "Shop")             # the phase 6c shop's moves
 DINING_DIR = os.path.join(OUT_DIR, "Dining")         # the phase 6b3 Dining set (DINING_ANIMATIONS; the user named the folder)
 FEATURES34_DIR = os.path.join(OUT_DIR, "features34")  # brief 34's area features (FEATURES34_ANIMATIONS; the user named the folder)
 WORK_DIR = os.path.join(OUT_DIR, "work")             # the brief 61 item 104 staff gestures (WORK_ANIMATIONS)
+EATING_DIR = os.path.join(OUT_DIR, "eating")         # the brief 74 eating reactions (EATING_ANIMATIONS)
 
 PRIORITY_ACTION = 2     # Enum.AnimationPriority.Action
 EASE = {"Linear": 0, "Constant": 1, "Elastic": 2, "Cubic": 3, "Bounce": 4, "CubicV2": 5}
@@ -26,7 +27,13 @@ DIRECTION = {"In": 0, "Out": 1, "InOut": 2}
 # Name -> the file and KeyframeSequence name it is written under, where they differ: the uploaded file and its
 # KeyframeSequence keep the name they were uploaded under (a file under studio/anim/out is never renamed or removed:
 # Rojo watches the folder).
-FILE_NAMES = {"Liquid": "Glowsticks"}
+FILE_NAMES = {
+    "Liquid": "Glowsticks",
+    # the brief 74 eating set, each under a plain motion name (docs/ops/rules.md "Asset names")
+    "CrispBite": "DoubleNod", "ChewNod": "SlowNod", "SpoonSlurp": "LeanIn", "SipExhale": "SettleBack",
+    "WinceShake": "SideShake", "BlowCool": "CoolingBreath", "BlowCoolL": "CoolingBreathL",
+    "SlowPat": "GentleTap", "SlowPatL": "GentleTapL", "TurnAsideSip": "TurnAside", "SkepticTilt": "SideTilt",
+}
 # ---------------------------------------------------------------- rbxmx writer
 def num(v):
     s = f"{v:.6f}".rstrip("0").rstrip(".")

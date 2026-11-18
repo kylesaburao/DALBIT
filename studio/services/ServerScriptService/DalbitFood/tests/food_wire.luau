@@ -10,6 +10,7 @@
 -- it exits with an error when a test fails.
 local BuildingFrame = require("../../../../build/BuildingFrame")
 local FoodWire = require("../FoodWire")
+local PourRules = require("../PourRules")
 local SettingSpots = require("../SettingSpots")
 local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
 
@@ -149,6 +150,27 @@ test("postJob: read at each call; unset warns once; the id passes on unchanged, 
 	eq(got[1][1], "WipeSpill", "kind")
 	eq(got[1][2], "T1", "key")
 	eq(got[1][3], "Drink_1", "spot")
+end)
+
+test("poured: PourRules.HOOK.poured names it and drinkHooks passes d.poured through under that name", function()
+	-- catches a missing HOOK name (EatDrinks.setHooks would warn "no hook") and a dep that never reaches the drink hooks
+	eq(PourRules.HOOK.poured, "poured", "the hook's name")
+	local got = {}
+	local hooks: any = FoodWire.drinkHooks({
+		bus = {},
+		playerOf = playerOf,
+		stewWater = function(_key: string): boolean
+			return false
+		end,
+		poured = function(char: any, target: any)
+			table.insert(got, { char, target })
+		end,
+		say = FoodWire.sayOnce(function(_message: string) end),
+	})
+	hooks[PourRules.HOOK.poured](PLAYER_CHAR, NPC_CHAR)
+	eq(#got, 1, "the dep ran")
+	eq(got[1][1], PLAYER_CHAR, "char")
+	eq(got[1][2], NPC_CHAR, "target")
 end)
 
 -- ---------------------------------------------------------------- the grate's job (SwapGrate)

@@ -147,6 +147,25 @@ test("left-handed: a toggle with its own label, off by default, stored and read 
 	truthy(SettingsRules.decode(r, { v = VERSION, music = 1 }, VERSION).LeftHanded == false, "older stores: off")
 end)
 
+test("reset: the command turns off its flags; a flag alone may only turn on", function()
+	-- catches a reset that clears a setting, a client that clears a flag by naming it, and a reset with false
+	local client = table.clone(CLIENT)
+	client.Flags = "HintSeen_Eat,HintSeen_Wrap,FlashSeen_Club"
+	client.Reset = "ResetHints"
+	client.ResetFlags = "HintSeen_Eat,HintSeen_Wrap"
+	local r = SettingsRules.fromConfig(function(name)
+		return client[name]
+	end)
+	local cleared = SettingsRules.resetOf(r, "ResetHints", true)
+	truthy(cleared ~= nil and table.concat(cleared, ",") == "HintSeen_Eat,HintSeen_Wrap", "its flags")
+	truthy(SettingsRules.resetOf(r, "ResetHints", false) == nil, "only with true")
+	truthy(SettingsRules.resetOf(r, "Music", true) == nil, "no other name resets")
+	truthy(SettingsRules.resetOf(r, 5, true) == nil, "a non-string name")
+	local ok = SettingsRules.check(r, "HintSeen_Eat", false)
+	truthy(not ok, "a flag still cannot be turned off by naming it")
+	truthy(next(R.resets) == nil, "no reset command without the config")
+end)
+
 -- ---------------------------------------------------------------- the slider
 test("slider: pointer to value and back", function()
 	near(SettingsRules.fromPointer(R, 100, 100, 200), 0, "at the rail's left end")

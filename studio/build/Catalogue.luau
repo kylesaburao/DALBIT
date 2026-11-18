@@ -2010,6 +2010,8 @@ Catalogue.List = {
 	{ id = "title_vip", name = "VIP", slot = "TITLE", sale = Catalogue.Sale.Vip },
 	-- TITLE, earned, not sold
 	{ id = "title_grill_master", name = "GRILL MASTER", slot = "TITLE", earn = { stat = "perfectPieces", at = 100 } },
+	-- at is #Kit.Food.Wraps.Classics, written out because this module requires nothing (the wrap_rules test asserts they agree)
+	{ id = "title_ssam_master", name = "SSAM MASTER", slot = "TITLE", earn = { stat = "wrapsFound", at = 20 } },
 	{
 		id = "title_head_chef",
 		name = "HEAD CHEF",
