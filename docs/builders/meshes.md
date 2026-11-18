@@ -27,8 +27,9 @@
   - m7 lettuce, mushroom, bites: lettuce leaf and wrap, mushroom plate and slice PASS at r2; bites judged r1 (cube,
     default, pajeon, leaf, naengmyeon, tea set, corn dogs PASS); r2 code at 6e3abe42d (per-part bite cut, seating, fit,
     m4's new kimchi bite) cut at its first item: rerun the 20 bites.
-  - m8 drink vessels (item 18): rendered r1 (all 14, before the atlas fix, so glass normals baked flat), not judged:
-    rerender after merging meshes-72 b40cba774, then judge.
+  - m8 drink vessels (item 18): r1 judged (coupe, coupe_gramophone, stem_glass PASS; notes in
+    scratch/meshes-72-m8/judge_r1.md, two MAJOR on brass bowl and kettle); renders predate the atlas fix:
+    fix the notes, merge meshes-72 b40cba774, rerender, judge round 2.
 - Accepted renders are preserved in /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/scratch/accepted/<item>.
 - Before the upload folder: one final full re-export of every item from meshes-72 after all families merge (the atlas
   fix changes every alpha material's maps, including passed and accepted items; accepted items must re-export
