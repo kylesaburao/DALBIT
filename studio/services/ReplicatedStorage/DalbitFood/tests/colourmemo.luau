@@ -29,8 +29,8 @@ end
 
 local CFG: Grill.Config = {
 	Classes = {
-		Beef = { Kind = "meat", Fatty = true, Flip = true, BrowningAt = 5, DoneAt = 20, DoneWindow = 10 },
-		Garlic = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 4, DoneAt = 12, DoneWindow = 6 },
+		Beef = { Kind = "meat", Fatty = true, BrowningAt = 5, DoneAt = 20, DoneWindow = 10 },
+		Garlic = { Kind = "side", Fatty = false, BrowningAt = 4, DoneAt = 12, DoneWindow = 6 },
 	},
 	CharDelay = 8,
 	BurntDeepen = 6,
@@ -53,14 +53,13 @@ local function paintOf(stage: string, fraction: number?): string
 	return stage .. "@" .. tostring(fraction)
 end
 
--- the up side shows the look's top, the down side its edge, as FoodClient asks the memo
+-- the face up (FoodSide 2) shows the look's top, the face down (1) its edge, as FoodClient asks the memo
 local function sides(piece: Grill.Piece, now: number): { [number]: { stage: string, fraction: number } }
 	local look = Grill.look(piece, now, CFG)
-	local up = 3 - piece.down
-	local out = {}
-	out[up] = { stage = look.top, fraction = look.topFraction }
-	out[piece.down] = { stage = look.edge, fraction = look.edgeFraction }
-	return out
+	return {
+		[1] = { stage = look.edge, fraction = look.edgeFraction },
+		[2] = { stage = look.top, fraction = look.topFraction },
+	}
 end
 
 -- one step of the client: ask the memo per side and paint only what it says changed
@@ -99,18 +98,18 @@ local function placed(cls: string): Grill.Piece
 	return piece
 end
 
-test("skipped repaints match a repaint every frame, through flip, boost and take", function()
+test("skipped repaints match a repaint every frame, through a re-place, boost and take", function()
 	local grill = Grill.new("Large", CFG)
 	local piece = Grill.place(grill, "Short", "Beef", 0)
 	assert(piece ~= nil, "the test grill takes a piece")
 	local memo, shown = ColourMemo.new(), {}
-	local flipped, boosted, taken = false, false, false
+	local moved, boosted, taken = false, false, false
 	local frames, writes = 0, 0
 	for step = 0, 3000 do
 		local now = step * 0.02
-		if not flipped and now >= 12 then
-			flipped = true
-			piece = Grill.flip(grill, piece.id, now) :: Grill.Piece
+		if not moved and now >= 12 then
+			moved = true
+			piece = Grill.adopt(grill, Grill.take(grill, piece.id, now) :: Grill.Piece, now) :: Grill.Piece
 			ColourMemo.reset(memo) -- the slab's attributes changed
 		elseif not boosted and now >= 30 then
 			boosted = true
@@ -128,12 +127,12 @@ test("skipped repaints match a repaint every frame, through flip, boost and take
 	assert(writes < frames * 2, "the memo skipped some writes")
 end)
 
-test("a done side inside its window, and a frozen piece, write nothing after the first paint", function()
+test("a done piece inside its window, and a frozen piece, write nothing after the first paint", function()
 	local grill = Grill.new("Large", CFG)
 	local piece = Grill.place(grill, "Short", "Beef", 0)
 	assert(piece ~= nil, "the test grill takes a piece")
 	local memo, shown = ColourMemo.new(), {}
-	frame(memo, shown, piece, 21) -- down side done: the window is 10 s with no fraction
+	frame(memo, shown, piece, 21) -- done: the window is 10 s with no fraction
 	eq(frame(memo, shown, piece, 22), 0, "the window")
 	eq(frame(memo, shown, piece, 26), 0, "later in the window")
 	local frozen = Grill.take(grill, piece.id, 40) :: Grill.Piece
@@ -143,14 +142,16 @@ test("a done side inside its window, and a frozen piece, write nothing after the
 	sameShown(shown, frozen, 60, "frozen")
 end)
 
-test("the up side of a cooking piece is painted once; the down side moves", function()
+-- catches the faces disagreeing on a piece that cooks through as one
+test("both faces of a cooking piece move together", function()
 	local piece = placed("Beef")
 	local memo, shown = ColourMemo.new(), {}
-	eq(frame(memo, shown, piece, 1), 2, "first frame paints both sides")
-	eq(frame(memo, shown, piece, 2), 1, "only the down side moved")
+	eq(frame(memo, shown, piece, 1), 2, "first frame paints both faces")
+	eq(frame(memo, shown, piece, 2), 2, "both moved")
+	eq(shown[1], shown[2], "the faces show alike")
 end)
 
-test("a one-sided class shows its more-cooked side on both faces", function()
+test("a grill side shows its stage on both faces", function()
 	local piece = placed("Garlic")
 	local memo, shown = ColourMemo.new(), {}
 	for step = 0, 800 do

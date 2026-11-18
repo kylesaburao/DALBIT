@@ -97,7 +97,7 @@ local SHARED = {
 }
 
 -- the stand-in world: an entry { attrs, key, pos, holder, Name }; a spot { id, kind, capacity }; the grill a record of
--- pieces { id, cut, slots, side, done, needsCut, down } with a slot count
+-- pieces { id, cut, slots, side, done } with a slot count (and a strip's piece Grill.encode's fields, cls set)
 local function newWorld()
 	local w = {
 		clock = 0,
@@ -297,7 +297,10 @@ local function newWorld()
 	end
 	-- EatHandWorld's: the frozen entry laid, then held; a hold that fails takes the entry away again
 	function world.mintPiece(c, key, piece)
-		local e = w.entry("Piece", "Piece", { Frozen = true, FoodItem = piece.cut })
+		-- a piece with a class carries Grill.encode's attributes (its bites read its portions), else the bare two
+		local attrs = if piece.cls ~= nil then GrillModel.encode(piece) else {}
+		attrs.Frozen, attrs.FoodItem = true, piece.cut
+		local e = w.entry("Piece", "Piece", attrs)
 		e.piece = piece
 		if world.hold(c, e) == nil then
 			world.consume(e)
@@ -388,7 +391,7 @@ local function newWorld()
 	end
 	function grill.facts(key, id)
 		local p = w.pieces[id]
-		return if p ~= nil then { side = p.side == true, needsCut = p.needsCut == true, done = p.done == true } else nil
+		return if p ~= nil then { side = p.side == true, done = p.done == true } else nil
 	end
 	function grill.lift(key, id)
 		local p = w.pieces[id]
@@ -401,12 +404,9 @@ local function newWorld()
 	function grill.room(key, slots)
 		return w.used + slots <= w.slots
 	end
-	function grill.land(key, piece, at, flip, actor)
+	function grill.land(key, piece, at, actor)
 		if w.used + piece.slots > w.slots then
 			return false, true
-		end
-		if flip then
-			piece.down = 3 - piece.down
 		end
 		piece.actor, piece.at = actor, at
 		w.pieces[piece.id] = piece
@@ -432,7 +432,7 @@ local function newWorld()
 		return w.pieces[id] ~= nil
 	end
 	function w.piece(id, over)
-		local p = { id = id, cut = "Brisket", slots = 1, down = 1 }
+		local p = { id = id, cut = "Brisket", slots = 1 }
 		for k, v in over or {} do
 			p[k] = v
 		end
@@ -703,7 +703,8 @@ test("no grill wired: a strip off the platter is refused Spot; other picks are u
 	eq(w.api.handPick(me, KEY, glass.Name), true, "a glass needs no grill room")
 end)
 
-test("a pick and place on the grill flips the piece; a return lays it back unturned", function()
+-- catches a pick and place turning the piece over (brief 74 item 34: no flip), or a return moving it
+test("a pick and place on the grill moves the piece where it is set; a return lays it back where it lay", function()
 	local w = newWorld()
 	local me = diner("a")
 	w.spot("Grill", K.Grill, 0)
@@ -712,11 +713,12 @@ test("a pick and place on the grill flips the piece; a return lays it back untur
 	eq(me.HeldKind, I.Strip, "a raw piece rides the tongs")
 	eq(me.HeldFrom, Hand.ref(KEY, "5"))
 	eq(w.api.handPlace(me, KEY, "Grill", 2), true)
-	eq(p.down, 2, "turned over")
-	eq(p.actor, "a", "the flip's actor (CHEF)")
+	eq(p.at ~= nil, true, "laid where it was set")
+	eq(p.actor, "a", "the placer's (CHEF)")
+	eq(p.down, nil, "no side")
 	eq(w.api.handPick(me, KEY, "Piece_5", "5"), true)
 	eq(w.api.handReturn(me), true)
-	eq(p.down, 2, "a return does not turn it")
+	eq(p.at, nil, "a return lays it back where it lay")
 	eq(w.pieces[5], p)
 end)
 
@@ -731,7 +733,7 @@ local function frozenLeft(w): number
 	return n
 end
 
-test("standing with a raw strip in the tongs: it goes back on the grill where it lay, unturned", function()
+test("standing with a raw strip in the tongs: it goes back on the grill where it lay", function()
 	local w = newWorld()
 	local me = diner("a")
 	local p = w.piece(5)
@@ -739,7 +741,6 @@ test("standing with a raw strip in the tongs: it goes back on the grill where it
 	eq(me.HeldKind, I.Strip, "a raw strip is hand-held, not a tool")
 	eq(w.api.stand(me), true)
 	eq(w.pieces[5], p, "back on the grill")
-	eq(p.down, 1, "not turned")
 	eq(w.used, 1, "its slot taken again")
 	eq(frozenLeft(w), 0, "no frozen entry left at the grill's centre")
 	eq(me.HeldKind, nil, "the hand is empty")
@@ -833,7 +834,7 @@ test("the scissors: off the rest with nothing held, a cut at the hand's fraction
 	local w = newWorld()
 	local me = diner("a")
 	local rest = w.entry("ToolRest", nil)
-	w.piece(4, { needsCut = true, slots = 4 })
+	w.piece(4, { slots = 4 })
 	eq(select(2, w.api.handCut(me, KEY, "4", 0.5)), R.Busy, "no scissors yet")
 	eq(w.api.handPick(me, KEY, rest.Name), true)
 	eq(me.Utensil, U.Scissors)
@@ -973,6 +974,35 @@ test("a grill piece lifted with chopsticks goes in its bites, shrinking, and is 
 	eatUp(w, me)
 	eq(held.gone, true, "eaten")
 	eq(me.Utensil, U.Chopsticks, "the chopsticks back at rest")
+end)
+
+-- the user's case (brief 74 item 33): catches a done uncut strip that can't be eaten, or one that eats in a cut piece's
+-- bites: it lifts as a Piece whose bites are the Piece's times its share of the strip's pieces; a cut quarter a Piece's
+test("a done strip lifts to eat, cut or not; an uncut one takes its pieces' bites, a quarter a piece's", function()
+	local function strip(len: number): any
+		return {
+			cls = "Lean",
+			since = 0,
+			secs = 0,
+			frozen = true,
+			strip = 1,
+			cutIndex = 0,
+			len = len,
+			slots = 4 * len,
+			done = true,
+		}
+	end
+	local each = Rules.bitesFor(I.Piece, BITES)
+	for _, case in { { len = 1, portions = KIT.Food.Grill.Strip.Pieces }, { len = 0.25, portions = 1 } } do
+		local w = newWorld()
+		local me = diner("a")
+		local p = strip(case.len)
+		p.id, p.cut = 7, "Brisket"
+		w.pieces[7], w.used = p, p.slots
+		eq(w.api.handPick(me, KEY, "x", "7"), true, "picked")
+		eq(me.HeldKind, I.Piece, "an eatable piece, len " .. case.len)
+		eq(me.BitesLeft, each * case.portions, "its bites, len " .. case.len)
+	end
 end)
 
 test("a rice bowl lifted whole shows each bite on its Level and in hand, then goes back empty", function()

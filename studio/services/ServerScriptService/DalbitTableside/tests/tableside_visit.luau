@@ -31,7 +31,7 @@ end
 
 local GRILL: Grill.Config = {
 	Classes = {
-		Thin = { Kind = "meat", Fatty = false, Flip = true, BrowningAt = 4, DoneAt = 10, DoneWindow = 10 },
+		Thin = { Kind = "meat", Fatty = false, BrowningAt = 4, DoneAt = 10, DoneWindow = 10 },
 	},
 	CharDelay = 30,
 	BurntDeepen = 20,
@@ -62,8 +62,8 @@ local KEY = "T1"
 local PERFECT, PLAIN = "Perfect", "Plain" -- this test's marks: the visit only collects them
 type User = { name: string }
 
--- a stand-in piece: done pieces are takeable and turnable ones are the neglected, by this table's flags
-type Fake = { id: number, take: boolean, turn: boolean, mark: string }
+-- a stand-in piece: done pieces are takeable, by this table's flag
+type Fake = { id: number, take: boolean, mark: string }
 
 -- a fresh world: a clock, pieces on the grill, a plate, and what was bumped
 type Opts = { requested: boolean?, plate: boolean?, reach: boolean? }
@@ -103,15 +103,6 @@ local function world(opts: Opts?)
 			w.posted += 1
 			return true
 		end,
-		turn = function(_key: string, id: number, _actor: number): Fake?
-			for _, p in w.pieces do
-				if p.id == id then
-					p.turn = false
-					return p
-				end
-			end
-			return nil
-		end,
 		take = function(_key: string, id: number): Fake?
 			for i, p in w.pieces do
 				if p.id == id then
@@ -133,19 +124,8 @@ local function world(opts: Opts?)
 		reach = function()
 			return w.reach
 		end,
-		actorOf = function()
-			return 1
-		end,
 		idOf = function(piece: Fake): number
 			return piece.id
-		end,
-		turnPick = function(pieces: { Fake }): number?
-			for _, p in pieces do
-				if p.turn then
-					return p.id
-				end
-			end
-			return nil
 		end,
 		takePick = function(pieces: { Fake }): number?
 			for _, p in pieces do
@@ -185,7 +165,7 @@ local function world(opts: Opts?)
 	})
 	local function addDone(n: number, mark: string)
 		for i = 1, n do
-			table.insert(w.pieces, { id = #w.pieces + i + 10 * i, take = true, turn = false, mark = mark })
+			table.insert(w.pieces, { id = #w.pieces + i + 10 * i, take = true, mark = mark })
 		end
 	end
 	return w, user, visit, addDone
@@ -269,7 +249,7 @@ end)
 
 test("a piece cooking keeps the visit from idling (a visit closed on a slow grill)", function()
 	local w, user, visit = world({ requested = true })
-	table.insert(w.pieces, { id = 1, take = false, turn = false, mark = PLAIN })
+	table.insert(w.pieces, { id = 1, take = false, mark = PLAIN })
 	visit.start(user, KEY)
 	w.t += CFG.IdleSeconds * 2
 	eq((visit.finished(user, KEY)), false, "something is on the grill")
@@ -313,14 +293,12 @@ test("a non-perfect 3-piece visit does not bump (a PLAIN piece counted as perfec
 	eq(w.bumps, 0, "no bump")
 end)
 
-test("out of reach refuses an act (a turn or take from across the room)", function()
+test("out of reach refuses a take (a take from across the room)", function()
 	local w, user, visit, addDone = world({ requested = true, reach = false })
 	addDone(1, PLAIN)
-	table.insert(w.pieces, { id = 99, take = false, turn = true, mark = PLAIN })
 	visit.start(user, KEY)
 	eq(visit.take(user, KEY), false, "take refused")
-	eq(visit.turn(user, KEY), false, "turn refused")
-	eq(#w.pieces, 2, "the grill is untouched")
+	eq(#w.pieces, 1, "the grill is untouched")
 end)
 
 test("no plate leaves the piece on the grill and offers no TAKE (a piece lost off the grill)", function()
@@ -332,17 +310,16 @@ test("no plate leaves the piece on the grill and offers no TAKE (a piece lost of
 	eq(visit.can(KEY).take, false, "TAKE not offered")
 end)
 
-test("can: TURN follows a turnable piece, TAKE a done piece with a plate", function()
+-- catches TURN coming back (brief 74 item 34: nothing is turned) or TAKE offered with nothing done
+test("can: TAKE follows a done piece with a plate; there is no TURN", function()
 	local w, user, visit, addDone = world({ requested = true })
 	visit.start(user, KEY)
-	eq(visit.can(KEY).turn, false, "nothing to turn")
-	table.insert(w.pieces, { id = 5, take = false, turn = true, mark = PLAIN })
-	eq(visit.can(KEY).turn, true, "a turnable piece")
+	table.insert(w.pieces, { id = 5, take = false, mark = PLAIN })
 	eq(visit.can(KEY).take, false, "nothing done")
+	eq(rawget(visit.can(KEY), "turn"), nil, "no TURN")
+	eq(rawget(visit, "turn"), nil, "no turn act")
 	addDone(1, PLAIN)
 	eq(visit.can(KEY).take, true, "a done piece")
-	eq(visit.turn(user, KEY), true, "the turn lands")
-	eq(visit.can(KEY).turn, false, "turned")
 end)
 
 test("offerable needs a piece on the grill (an offer at an empty grill)", function()

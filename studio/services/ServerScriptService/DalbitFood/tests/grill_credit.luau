@@ -30,8 +30,8 @@ end
 
 local G: Grill.Config = {
 	Classes = {
-		Thin = { Kind = "meat", Fatty = false, Flip = true, BrowningAt = 4, DoneAt = 10, DoneWindow = 10 },
-		Garlic = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 4, DoneAt = 10, DoneWindow = 10 },
+		Thin = { Kind = "meat", Fatty = false, BrowningAt = 4, DoneAt = 10, DoneWindow = 10 },
+		Garlic = { Kind = "side", Fatty = false, BrowningAt = 4, DoneAt = 10, DoneWindow = 10 },
 	},
 	CharDelay = 30,
 	BurntDeepen = 20,

@@ -538,7 +538,7 @@ local SAUCE = require("../../../ReplicatedStorage/DalbitFood/EatDepthNames").SAU
 
 -- a cooked piece picked whole off the table as the tool out, taken off the grill at w.clock
 local function pieceOut(w, me, item, over)
-	local attrs = { Frozen = true, FoodItem = item, DownAt = w.clock }
+	local attrs = { Frozen = true, FoodItem = item, CookSince = w.clock }
 	for k, v in over or {} do
 		attrs[k] = v
 	end
@@ -623,9 +623,9 @@ test(
 		local me = player("a")
 		local t = toolsOf(w)
 		local downAt = w.clock
-		pieceOut(w, me, "Brisket", { Class = "Cut", Secs1 = 10, Secs2 = 12 })
+		pieceOut(w, me, "Brisket", { Class = "Cut", CookSecs = 12 })
 		local tool = carried(w, me).tool
-		eq(tool.attrs.Grade, "Perfect", "both sides in the done window")
+		eq(tool.attrs.Grade, "Perfect", "inside the done window")
 		eq(
 			tool.attrs.HotUntil,
 			downAt + Stage.DEPTH.HotSeconds,
@@ -640,17 +640,17 @@ test(
 		local w2 = newWorld()
 		local them = player("b")
 		local downAt2 = w2.clock
-		pieceOut(w2, them, "Brisket", { CooledAt = downAt2 + 2, Class = "Cut", Secs1 = 10, Secs2 = 40 })
+		pieceOut(w2, them, "Brisket", { CooledAt = downAt2 + 2, Class = "Cut", CookSecs = 40 })
 		local blownTool = carried(w2, them).tool
 		eq(blownTool.attrs.HotUntil, downAt2 + 2, "a piece taken up after its blow stays cool")
-		eq(blownTool.attrs.Grade, "Burnt", "a side past the char delay")
+		eq(blownTool.attrs.Grade, "Burnt", "past the char delay")
 		local wUnder = newWorld()
 		local third = player("c")
-		pieceOut(wUnder, third, "Brisket", { Class = "Cut", Secs1 = 3, Secs2 = 12 })
-		eq(carried(wUnder, third).tool.attrs.Grade, "Under", "a side short of done")
+		pieceOut(wUnder, third, "Brisket", { Class = "Cut", CookSecs = 3 })
+		eq(carried(wUnder, third).tool.attrs.Grade, "Under", "short of done")
 		local wGlass = newWorld()
 		local you = player("d")
-		local glass = wGlass.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1, DownAt = wGlass.clock })
+		local glass = wGlass.entry("SojuGlass", "Glass", { FoodItem = "Soju", Fill = 1, CookSince = wGlass.clock })
 		eq(wGlass.api.handPick(you, KEY, glass.Name), true)
 		local glassTool = carried(wGlass, you).tool
 		eq(glassTool.attrs.Grade, nil, "a glass has no grade")

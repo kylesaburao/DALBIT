@@ -15797,7 +15797,8 @@ Kit.Food = {
 		V.FatPull = 0.92 -- how far a fully burnt side drags its fat toward the side's tone (fat chars, a little paler than lean)
 		-- Grill-bar sear marks (a part role the client recolours with its side): the side's tone pulled Mix toward Hood's
 		-- black in matte Concrete (no sheen), so a mark stays close to the browned meat; shown from the ramp position From
-		-- (0 raw .. 3 burnt: the start of browning) fully by To (done)
+		-- (0 raw .. 3 burnt: the start of browning) fully by To (done), then deepening toward Hood's black as it chars
+		-- (FoodTone.sear), so a burnt piece reads darker than a done one
 		V.Sear = {
 			Base = P.Hood,
 			Material = P.Concrete[1],

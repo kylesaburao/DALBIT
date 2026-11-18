@@ -382,9 +382,8 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		end
 		for _, a in Grill.npcStep(rec, t, r, G) do
 			local cut = a.kind == ACTION.Cut and hand.cut(key, a.id, a.at or G.Strip.NpcCutAt, nil)
-			if a.kind == ACTION.Burn or cut then
-				table.insert(done, a)
-			elseif a.kind == ACTION.Take and takeToPlate(key, a.id, r) then
+			local took = a.kind == ACTION.Take and takeToPlate(key, a.id, r)
+			if a.kind == ACTION.Burn or cut or took then
 				table.insert(done, a)
 			end
 		end

@@ -401,8 +401,12 @@ local function biteInto(s: Shared, d: Deps, holder: Diner, eater: Diner, act: st
 	ctx.gesture(eater, ACT.bite)
 	world.setSipAt(eater, world.now())
 	rec.bites += 1
-	local step =
-		d.Rules.biteStep({ kind = kind, whole = rec.whole == true, taken = rec.bites, total = totalOf(s, d, rec, kind) })
+	local step = d.Rules.biteStep({
+		kind = kind,
+		whole = rec.whole == true,
+		taken = rec.bites,
+		total = totalOf(s, d, rec, kind),
+	})
 	if step.portion and live then
 		takeOnce(s, d, rec, source)
 	end

@@ -411,8 +411,6 @@ test(
 			for _, a in Grill.npcStep(g, t, rng, cfg) do
 				if a.kind == Grill.ACTION.Cut then
 					Grill.cut(g, a.id, a.at or G.Strip.NpcCutAt, t)
-				elseif a.kind == Grill.ACTION.Flip then
-					Grill.flip(g, a.id, t)
 				elseif a.kind == Grill.ACTION.Take then
 					Grill.take(g, a.id, t)
 					taken += 1

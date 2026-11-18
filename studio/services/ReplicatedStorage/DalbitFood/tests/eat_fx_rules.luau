@@ -33,8 +33,8 @@ end
 local SOUNDS = { Nod = "toast", Huff = "exhale", NewWrap = "clink" }
 local MOMENT = EatDepthNames.MOMENT
 local HOT = 5
-local function piece(downAt: number?, frozen: boolean?): any
-	return { class = "Pork", secs1 = 1, secs2 = 1, frozen = frozen ~= false, downAt = downAt }
+local function piece(since: number?, frozen: boolean?): any
+	return { class = "Pork", secs = 1, frozen = frozen ~= false, since = since }
 end
 
 -- catches: a client acting on a payload's reaction that is no sound key, or losing the kind of a good one
@@ -99,14 +99,14 @@ test("a frozen piece on a plate steams for Seconds after it left the grill, neve
 	eq(EatFxRules.plateHotUntil(piece(10), nil, HOT, 15), nil, "cooled by time")
 	eq(EatFxRules.plateHotUntil(piece(10), 11, HOT, 12), nil, "blown cool")
 	eq(EatFxRules.plateHotUntil(piece(10, false), nil, HOT, 12), nil, "not frozen: still on the grill")
-	eq(EatFxRules.plateHotUntil(piece(nil), nil, HOT, 12), nil, "no DownAt")
+	eq(EatFxRules.plateHotUntil(piece(nil), nil, HOT, 12), nil, "no since")
 	eq(EatFxRules.plateHotUntil(piece(10), "never", HOT, 12), 10 + HOT, "a non-number CooledAt is no blow")
 end)
 
 -- a table entry's attributes as the server lays a frozen grill piece (Grill.ATTR names), the test's own entry names
 local COOLED, HELD = "CooledAt", "Held"
 local function entry(over: { [string]: any }?): { [string]: any }
-	local attrs: { [string]: any } = { Class = "Pork", DownAt = 10, Secs1 = 1, Secs2 = 1, Frozen = true }
+	local attrs: { [string]: any } = { Class = "Pork", CookSince = 10, CookSecs = 1, Frozen = true }
 	if over ~= nil then
 		for k, v in over do
 			attrs[k] = v
