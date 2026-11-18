@@ -389,7 +389,8 @@ function Zones.Lower.HwaDecor(f)
 	flush(f)
 	for i, sec in Plan.COL_LEDGE_ARCS do
 		m, flush = Kit.chunk("WrapLedge_" .. i)
-		Fitout.ledgeRing(m, sec[1], sec[2], sec[3] + D.CLAD_PROUD, sec[4], zL, HWA_LEDGE, { arc = { sec[5], sec[6] } })
+		local arc = { arc = { sec[5], sec[6] }, setDown = true }
+		Fitout.ledgeRing(m, sec[1], sec[2], sec[3] + D.CLAD_PROUD, sec[4], zL, HWA_LEDGE, arc)
 		flush(f)
 	end
 	for i, l in Plan.COL_CROSS_LEDGES do
@@ -397,7 +398,7 @@ function Zones.Lower.HwaDecor(f)
 		local face = ({ [90] = FACING.N, [270] = FACING.S, [0] = FACING.E, [180] = FACING.W })[l[5]]
 		local s = l[5] == 90 and 1 or -1
 		local yLine = (s > 0 and l[2] or l[4]) + s * D.CLAD_PROUD -- on the cladding's face
-		Fitout.ledge(m, l[1], yLine, l[3], yLine, face, zL, HWA_LEDGE)
+		Fitout.ledge(m, l[1], yLine, l[3], yLine, face, zL, HWA_LEDGE, { setDown = true })
 		flush(f)
 	end
 	-- the scrolls
