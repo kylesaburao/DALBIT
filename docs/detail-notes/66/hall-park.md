@@ -129,8 +129,8 @@ on (21 in 100). They are as far from the glass as the accepted brackets allow, a
 J's mullions and its oak post, so it hides a line the facade already draws. The west five stand in front of HWA's
 solid lower walls and gust-room's steps.
 
-**Hidden light between the beams** is the accepted glow strips and Soffit lights plus 28 `kit:Soffit` under the
-four cross beams, midway between lattice lines (section 8).
+**Hidden light between the beams** is the accepted glow strips and Soffit lights plus 28 more under the four cross
+beams, midway between lattice lines, all `kit:ParkSoffit` on their beams' sides (section 8).
 
 ## 3. The floor and its joins (199): answer 21.28
 
@@ -306,25 +306,29 @@ Players may climb all of it; nothing is an anti-climb piece.
 
 ## 8. Light
 
-No new light kind. Every kind is an existing `Kit.Light` entry; rows carry no values of their own.
+Every kind is a `Kit.Light` entry; rows carry no values of their own (a kit row's light takes its kind's brightness,
+range, colour and shadows at build).
 
 | Kind | Where | Count |
 |---|---|---|
 | `kit:GardenUplight` (SpotLight up, 1, range 36, 40 degrees) | A steel block (`uplight`, 1 square by 0.5): four round each column's foot, 9 off its centre on its stone or the island, 0.35 clear of the foot ring (32); 15 more under tall trees | 47 |
 | `kit:GardenBollard` (PointLight 0.6, range 10) | A steel bollard 0.5 square by 2.4 with a lit head on the promenade's outer edge every half bay | 34 |
-| `kit:Soffit` (SurfaceLight down, 0.6, range 52) | Under the four cross beams, midway between lattice lines, so none meets a column | 28 |
+| `kit:ParkSoffit` (SurfaceLight 0.05, `Kit.Light.Soffit`'s range, no shadows) | Under the four cross beams, midway between lattice lines, so none meets a column; on the beam's long side face, the face square to its length, one hand for every beam (brief 79 item 15, `game::light_face`) | 28 |
 | `kit:GardenLantern` (PointLight 0.8, range 14) | In each floor lantern (6) and under each bridge (2) | 8 |
 | `kit:GardenStep` (SurfaceLight 0.5, range 6) | Under the stair's landings (7) and at the pond's rim (4) | 11 |
 | `kit:LiftCar` (SurfaceLight 1.5, range 24) | In each lift cab's ceiling panel | 2 |
+| `kit:GardenPond` (PointLight 3, range 14, no shadows; lit at night with the garden) | On invisible carriers on a ring over the pond, `Kit.Hall.Pond`: 12, radius 20 from the water's centre, 0.4 over its top, half a step round from the lattice lines so none is over a stepping stone (brief 79 item 15) | 12 |
 
-130 added. Of the accepted ceiling's 64 Soffit lights, the three on the east beams at x 196.2, z -91.74, 0 and
-91.74 stand inside the east columns and come out; 61 stay (question 17).
+142 added. Of the accepted ceiling's 64 Soffit lights, the three on the east beams at x 196.2, z -91.74, 0 and
+91.74 stand inside the east columns and come out; 61 stay (question 17), all over the park, so `ParkSoffit` on their
+beams' sides as the hall's 28 are.
 
 **Night:** the columns are lit from their feet to about 2,037; bollards mark the promenade; lanterns mark the
 seats; the tall trees' crowns are lit from below. **Day:** the frozen golden-hour sun comes in low through the
-west and south glass; the Soffit lights warm the ceiling. The crate already emits `Soffit`, `GardenUplight`,
-`GardenBollard`, `GardenLantern` and `GardenStep`; only `LiftCar` is new to it. `Kit.Light.LiftCar` is the house
-cabs' cool white (`Kit.Display.Led`), so the park lift reads as one of the house's lifts.
+west and south glass; the ParkSoffit lights glow softly on the ceiling's wood. The crate already emits `Soffit`,
+`GardenUplight`, `GardenBollard`, `GardenLantern` and `GardenStep`; `LiftCar`, `ParkSoffit` and `GardenPond` are new
+to it. `Kit.Light.LiftCar` is the house cabs' cool white (`Kit.Display.Led`), so the park lift reads as one of the
+house's lifts.
 
 ## 9. Element keys, layers, keep-outs
 

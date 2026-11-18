@@ -44,6 +44,7 @@ use seoul_core::rows::Shape;
 
 use super::keep::{self, Reader};
 use super::keys::ClassId;
+use super::pond::PondValues;
 use super::status::{Status, status};
 use super::table::HallTable;
 use super::{HallInputs, HallPart, Source, element_of_key, frame, seats_of, table};
@@ -127,12 +128,17 @@ const JOINT_SINK: &str = "JointSink";
 const PAVE_FLAGS: &str = "PaveFlags";
 const ROD_PLATE: &str = "RodPlate";
 const ROD_PLATE_T: &str = "RodPlateT";
+/// `Kit.Hall.Pond` and its entries (`super::pond`).
+const POND: &str = "Pond";
+const POND_COUNT: &str = "Count";
+const POND_RADIUS: &str = "Radius";
+const POND_LIFT: &str = "Lift";
 /// `Kit.Detail` and the house-wide sizes the hall reuses.
 const DETAIL: &str = "Detail";
 const JOINT: &str = "JOINT";
 const SHOE_H: &str = "SHOE_H";
 
-/// The detail's Kit values.
+/// The detail's Kit values, and the pond's ring's (`super::pond`), which `Kit.Hall` holds with them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HallDetailValues {
     /// `Kit.Hall.PaveT`: the hall paving's thickness (the table's `K.FLOOR_T`).
@@ -149,29 +155,45 @@ pub struct HallDetailValues {
     pub rod_plate: f64,
     /// `Kit.Hall.RodPlateT`: its thickness.
     pub rod_plate_t: f64,
+    /// `Kit.Hall.Pond`: the pond's ring of lights.
+    pub pond: PondValues,
 }
 
 impl HallDetailValues {
     /// The paths it reads, in field order.
-    const PATHS: [[&'static str; 2]; 7] = [
-        [HALL, PAVE_T],
-        [HALL, JOINT_SINK],
-        [DETAIL, JOINT],
-        [HALL, PAVE_FLAGS],
-        [DETAIL, SHOE_H],
-        [HALL, ROD_PLATE],
-        [HALL, ROD_PLATE_T],
+    const PATHS: [&'static [&'static str]; 10] = [
+        &[HALL, PAVE_T],
+        &[HALL, JOINT_SINK],
+        &[DETAIL, JOINT],
+        &[HALL, PAVE_FLAGS],
+        &[DETAIL, SHOE_H],
+        &[HALL, ROD_PLATE],
+        &[HALL, ROD_PLATE_T],
+        &[HALL, POND, POND_COUNT],
+        &[HALL, POND, POND_RADIUS],
+        &[HALL, POND, POND_LIFT],
     ];
 
     /// Reads them from `kit`, with the fingerprint of their text.
     pub fn read(kit: &Kit) -> std::result::Result<(Self, Fingerprint), KitError> {
-        let mut v = [0.0; 7];
+        let mut v = [0.0; Self::PATHS.len()];
         let mut print = FingerprintBuilder::new(DOMAIN);
         for (k, path) in Self::PATHS.iter().enumerate() {
             v[k] = kit.number(path)?;
             print = print.fingerprint(&kit.fingerprint(path)?);
         }
-        let [pave_t, joint_sink, joint_w, pave_flags, shoe_h, rod_plate, rod_plate_t] = v;
+        let [
+            pave_t,
+            joint_sink,
+            joint_w,
+            pave_flags,
+            shoe_h,
+            rod_plate,
+            rod_plate_t,
+            count,
+            radius,
+            lift,
+        ] = v;
         let values = Self {
             pave_t,
             joint_sink,
@@ -180,6 +202,7 @@ impl HallDetailValues {
             shoe_h,
             rod_plate,
             rod_plate_t,
+            pond: PondValues { count, radius, lift },
         };
         Ok((values, print.finish()))
     }
