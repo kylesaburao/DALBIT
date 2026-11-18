@@ -192,3 +192,7 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
 36. **Tongs cosmetics:** with tongs gone (item 35), the user chose "Become matching chopsticks (Recommended)": each
     TONGS-slot item (tongs_copper, tongs_moonstone, tongs_titanium, tongs_gilt, jade_tongs) becomes a CHOPSTICKS item in
     the same finish for everyone who owns it, and the TONGS slot leaves the shop.
+37. **The meal card goes away:** the user: "the meal summary doesn't seem to ever disppear. Give it a maximum of a time
+    sufficient to read + margin". The card over the table (item 13) shows for at most 12 s (about 8 s to read its six
+    lines, plus margin; one Kit value), then fades and is removed; it is also a fixed world size over the table (the
+    user's bug report the same day: it scaled with the camera).
