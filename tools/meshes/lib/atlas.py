@@ -6,7 +6,11 @@ Each mesh is baked on its own into a scratch image (Cycles CPU, lib/bake.py's em
 with a coverage mask, and the results are composited with numpy: margins first, then every island's own pixels, so no
 mesh's margin overwrites another's island. A mesh tagged alpha bakes its material's Alpha input into the colour map's
 alpha channel (an overlay: SurfaceAppearance AlphaMode Transparency at run time); the rest of the atlas is opaque.
+The NORMAL and ROUGHNESS bakes run with every Principled Alpha forced to 1 (_opaque): a transparent mix contributes
+a null normal and no roughness, so a glass or overlay material would bake flat grey. The value and link are restored
+in a finally. Colour, metalness, mask and alpha bakes read the material as it stands.
 """
+import contextlib
 import os
 
 import bpy
@@ -77,6 +81,32 @@ def _emit_constant(obj, rgba):
     return undo
 
 
+@contextlib.contextmanager
+def _opaque(obj):
+    """Forces every Principled Alpha input of obj's materials to 1 (unlinking any link into it) for the with block,
+    then restores the original value and link exactly, even if the bake raises."""
+    saved = []
+    for mat in obj.data.materials:
+        nt = mat.node_tree
+        for node in nt.nodes:
+            if node.type != "BSDF_PRINCIPLED":
+                continue
+            sock = node.inputs[ALPHA_INPUT]
+            src = sock.links[0].from_socket if sock.is_linked else None
+            saved.append((nt, sock, sock.default_value, src))
+    try:
+        for nt, sock, _value, src in saved:
+            if src is not None:
+                nt.links.remove(sock.links[0])
+            sock.default_value = 1.0
+        yield
+    finally:
+        for nt, sock, value, src in saved:
+            sock.default_value = value
+            if src is not None and not sock.is_linked:
+                nt.links.new(src, sock)
+
+
 def _bake_into(obj, kind, size, high=None, margin=bake.MARGIN_PX, emit=None):
     """Bakes one map kind (or, with emit, a mask or alpha routing) of one object into a new scratch image; returns
     its pixels (rows bottom first, RGBA floats)."""
@@ -112,7 +142,11 @@ def _bake_into(obj, kind, size, high=None, margin=bake.MARGIN_PX, emit=None):
         high.select_set(True)
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.bake(type=btype)
+    if emit is None and btype != "EMIT":
+        with _opaque(obj):
+            bpy.ops.object.bake(type=btype)
+    else:
+        bpy.ops.object.bake(type=btype)
     if normal_high:
         high.hide_viewport = True
         high.hide_render = True
