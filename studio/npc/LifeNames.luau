@@ -81,7 +81,7 @@ LifeNames.Key = table.freeze({ Lobby = "Lobby:", Bill = "Bill:", Visit = "Visit:
 LifeNames.Set = keyed({ "Vip", "Stand", "Pit" })
 LifeNames.Rejoin = keyed({ "Seat", "Club", "Stand", "Party" })
 LifeNames.Unblock = keyed({ "Cab" })
-LifeNames.Anim = keyed({ "Eat", "Bow", "Cook", "CarryTray" })
+LifeNames.Anim = keyed({ "Eat", "Drink", "Bow", "Cook", "CarryTray" })
 LifeNames.Group = table.freeze({ House = "house", Staff = "staff" })
 LifeNames.Stat = table.freeze({ StepOuts = "stepOuts" })
 
