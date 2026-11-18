@@ -17030,6 +17030,8 @@ do
 	Kit.Food.Table.DrinkLay = {
 		Default = { Bottle = "SojuBottle", Glass = "SojuGlass" },
 		Beer = { Bottle = "BrownBottle", Glass = "BeerGlass" },
+		-- Bottles lays several bottles (each by GlassesPerBottle, as Bottle): somaek is a beer and a soju bottle with beer glasses
+		Somaek = { Bottles = { "BrownBottle", "SojuBottle" }, Glass = "BeerGlass" },
 	}
 end
 -- brief 72 item 18, a vessel per drink (FoodDrinks' constructors, FoodRecipes' recipes, FoodRules.layPieces by DrinkLay).

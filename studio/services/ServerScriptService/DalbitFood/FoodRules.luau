@@ -501,13 +501,14 @@ function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [st
 		end
 	end
 	-- a drink: its bottle and glasses by T.DrinkLay (a beer's brown bottle and beer glasses; Default the soju bottle and
-	-- shot glasses), a bottle for every GlassesPerBottle glasses; a lay with no Bottle serves its glasses poured, one for
+	-- shot glasses), a bottle (each of its Bottles list) for every GlassesPerBottle glasses; a lay with no Bottle serves its glasses poured, one for
 	-- each
 	function LAY.Drink(item: string, n: number)
 		local lay = T.DrinkLay[item] or T.DrinkLay.Default
-		if lay.Bottle ~= nil then
+		local bottles: { string } = lay.Bottles or (if lay.Bottle ~= nil then { lay.Bottle } else {})
+		for _, bottle in bottles do
 			for _ = 1, math.ceil(n / T.GlassesPerBottle) do
-				piece(lay.Bottle, lay.Bottle, item, "Bottle", { [A.Fill] = 1 })
+				piece(bottle, bottle, item, "Bottle", { [A.Fill] = 1 })
 			end
 		end
 		for _ = 1, n do
