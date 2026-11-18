@@ -1247,9 +1247,12 @@ do
 						lit = lit or b.lit
 					end
 					local id = `{i}:{window}`
-					local mark = seen[id] or { on = false, off = false }
+					local mark = seen[id]
+					if mark == nil then
+						mark = { on = false, off = false }
+						seen[id] = mark
+					end
 					mark.on, mark.off = mark.on or lit, mark.off or not lit
-					seen[id] = mark
 				end
 			end
 			beat += stepBeats / SAMPLES_PER_STEP
