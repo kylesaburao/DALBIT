@@ -29,7 +29,7 @@ CRUST_ROUGH = (0.32, 0.6)  # the render's range; the export gives the mean as on
 CRUST_UNIFORM = 0.45
 LEAVINGS_ROUGH = 0.3
 OIL_ROUGH = 0.08
-OIL_TINT = 0.22  # the oil sheen's colour: the plate's glaze this far toward the parts' sauce colour
+OIL_TINT = 0.12  # the oil sheen's colour: the plate's glaze this far toward the parts' sauce colour
 FRY = 0.3  # the crust's colour: the parts' food colour this far toward caramel (pan-fried batter browns)
 DETAILS = (("whole dish", [0, 0.09, 0], 0.8, 35, 35), ("from above", [0, 0.09, 0], 0.8, 0, 85),
            ("edge and toppings", [0.2, 0.1, 0], 0.32, 20, 30))
@@ -80,7 +80,7 @@ def _scallion(name, x, y, a, z, length, rnd, mat):
         px = x + math.cos(a) * t * length - math.sin(a) * bend * length * (t * t - 0.25)
         py = y + math.sin(a) * t * length + math.cos(a) * bend * length * (t * t - 0.25)
         path.append((px, py, z))
-    w, h = rnd.uniform(0.008, 0.013), 0.0035
+    w, h = rnd.uniform(0.008, 0.012), 0.0024
     prof = [(w * math.cos(2 * math.pi * k / 8), h * math.sin(2 * math.pi * k / 8)) for k in range(8)]
     obj = geometry.sweep(name, prof, path)
     pale = rnd.random() < 0.3
@@ -131,7 +131,7 @@ def _wedge(ctx, i, n, well, mats, radius, thick):
     name = "W%dT" % i
     for k, (x, y, a) in enumerate(_sector_points(rnd, SCALLIONS, radius * 0.25, radius * 0.85, a0, a1, 0.12)):
         parts.append(_scallion(name + "s%d" % k, x + off[0], y + off[1], a + rnd.uniform(-0.6, 0.6),
-                               top_at(x, y) - 0.001, rnd.uniform(0.07, 0.13) * radius / 0.3, rnd, mats["scallion"]))
+                               top_at(x, y) - 0.0012, rnd.uniform(0.07, 0.13) * radius / 0.3, rnd, mats["scallion"]))
     for k, (x, y, _) in enumerate(_sector_points(rnd, SQUID, radius * 0.3, radius * 0.8, a0, a1, 0.2)):
         parts.append(_squid(name + "q%d" % k, x + off[0], y + off[1], top_at(x, y), rnd, mats["squid"]))
     for k, (x, y, a) in enumerate(_sector_points(rnd, SHRIMP, radius * 0.35, radius * 0.7, a0, a1, 0.25)):
@@ -151,10 +151,10 @@ def _leavings(ctx, stage, gone, n, well, mats, radius):
     for i in gone:
         mid = (i + 0.5) * span
         cx, cy = radius * 0.5 * math.cos(mid), radius * 0.5 * math.sin(mid)
-        parts.append(pf.blob("Oil%s%d" % (stage, i), (cx, cy), radius * 0.3, OIL_T, seed=i * 1.7 + 0.3,
+        parts.append(pf.blob("Oil%s%d" % (stage, i), (cx, cy), radius * 0.16, OIL_T * 0.6, seed=i * 1.7 + 0.3,
                              z0=well["top"] - OIL_T * 0.4, wobble=0.22, squash=(1.0, 0.7), turn=mid))
         parts[-1].data.materials.append(mats["oil"])
-        for _ in range(3 + len(gone)):
+        for _ in range(2 + len(gone) // 2):
             a = mid + rnd.uniform(-span / 2, span / 2)
             r = rnd.uniform(0.15, 0.95) * radius
             crumbs.append((r * math.cos(a), r * math.sin(a)))
@@ -185,3 +185,34 @@ def build(ctx):
         leave = _leavings(ctx, s, pf.gone_after(ctx, s), n, well, mats, radius)
         out.append(ctx.tag(leave, ROLE_SOLID, stages=[s], maps=[MAP_COLOR], uniform={MAP_ROUGHNESS: LEAVINGS_ROUGH}))
     return out
+
+
+def _kind_r(dish, ctx):
+    return pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0]
+
+
+def morsel_inside(dish):
+    return _mats(dish)["cut"]
+
+
+def morsel(dish, ctx, name):
+    """A chopstick-torn piece of the pancake (pf.morsel_piece): crisp-edged, a scallion length and a squid ring
+    pressed in, on z 0 in its own frame."""
+    mats = _mats(dish)
+    r = _kind_r(dish, ctx)
+    thick = (pf.stage_top(dish, dish.stages[0]) - _plated_well_top(dish)) * THICK
+    body, top_at = pf.slab(name + "Body", r, thick, rings=7, wobble=0.18, bump=LUMPS, bump_freq=26.0, seed=4.0,
+                           z0=0.0, dome=0.08)
+    pf.mask(body, lambda co: max(0.0, (math.hypot(co.x, co.y) / r - 0.75) / 0.25))
+    pf.materials_of(body, [mats["crust"], mats["cut"]])
+    rnd = kit.rng(dish, "morsel")
+    parts = [body, _scallion(name + "S", 0.0, r * 0.15, 0.4, top_at(0.0, r * 0.15) - 0.0012, r * 1.3, rnd,
+                             mats["scallion"]),
+             _squid(name + "Q", -r * 0.3, -r * 0.25, top_at(-r * 0.3, -r * 0.25), rnd, mats["squid"])]
+    return pf.finish(parts, name)
+
+
+def _plated_well_top(dish):
+    """The well top the dish's food stands on (the WellStep's top in the dump)."""
+    step = dish.piece("WellStep")
+    return step["cf"]["pos"][1] + step["size"][0] / 2

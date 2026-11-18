@@ -16,9 +16,13 @@ looks where the parts version has the colour, else from ACCENT below.
     capsule(...)                  a rounded rod along +X (a corn dog's body), lumpy by noise
     subtract(obj, cutter)         an exact boolean cut (a spoon's scoop); ellipsoid(), box_cutter() make cutters
     finish(objs, name)            joins parts into one stage mesh, shaded
+    morsel_piece(ctx, food_key, name), morsel_inside(ctx, food_key)
+                                  one bite-sized piece of a dish here, for the held morsel items, and the material
+                                  of its bitten face (each dish module's morsel() and morsel_inside())
     show_pieces(ctx, pieces, ...) tags one mesh per portion (a wedge, a half), shown until its portion is eaten and
                                   nudged a little at each later stage, as chopsticks pull at its neighbours
 """
+import importlib
 import math
 
 import bmesh
@@ -28,10 +32,21 @@ from mathutils import noise
 
 from items import _cup_kit as cup
 from lib import geometry, materials
+from lib import table_ctx as tc
 from lib.table_ctx import ROLE_SOLID, roblox_matrix
 from table import _kit as kit
 
 TAU = 2 * math.pi
+# the menu item each dish module serves (Kit.Food.Models.Plated's keys) -> its module in tools/meshes/table
+DISHES = {
+    "HaemulPajeon": "plated_haemul_pajeon",
+    "StageCornDogs": "plated_stage_corn_dogs",
+    "BlackSesameMoon": "plated_black_sesame_moon",
+    "CloudlineBingsu": "plated_cloudline_bingsu",
+    "Hotteok": "plated_hotteok",
+    "BlackoutChocolate": "plated_blackout_chocolate",
+    "PineCloudTeaSet": "plated_pine_cloud_tea_set",
+}
 MASK = "Mask"  # the per-vertex float attribute food materials read (1 at a browned edge, a bite, a cut)
 POLE = 1e-6
 EDGE_POW = 8  # a slab's edge roundness: higher keeps the top flat closer to the edge
@@ -58,7 +73,7 @@ ACCENT = {
     "IceCream": (246, 238, 220),
     "Cake": (58, 34, 24),
     "Gold": (212, 172, 86),  # a gold leaf fleck
-    "PineTea": (196, 182, 104),  # a pale pine-needle infusion
+    "PineTea": (184, 172, 118),  # a pale pine-needle infusion
     "PineNut": (236, 222, 186),
     "PineNeedle": (58, 92, 52),
     "Syrup": (98, 52, 18),  # hotteok's melted brown sugar
@@ -280,11 +295,8 @@ def capsule(name, length, radius, rings=20, segs=24, lump=0.0, lump_freq=40.0, s
 def _lathe_x(name, prof, segs):
     """A lathe of [(r, x), ...] about Blender X."""
     obj = kit.lathe(name, prof, segs)
+    # kit.lathe spins about Z; a quarter turn about Y lays its height along +X
     obj.data.transform(mathutils.Matrix.Rotation(math.pi / 2, 4, "Y"))
-    # kit.lathe spins about Z; turned onto X, its height runs along +X
-    for v in obj.data.vertices:
-        v.co.x = -v.co.x
-    obj.data.flip_normals()
     return obj
 
 
@@ -411,3 +423,40 @@ def gone_after(ctx, stage):
     """The piece indices eaten by the stage (show_pieces' order: the last index first)."""
     n = portions_left(ctx, ctx.stages[0])
     return list(range(n - 1, portions_left(ctx, stage) - 1, -1))
+
+
+def _dish(ctx, food_key):
+    """The dish module serving a menu item and a context on its own dump item (from ctx.specs, which holds every
+    item), so its materials read the dish's own looks from any item's build."""
+    mod_name = DISHES[food_key]
+    mod = importlib.import_module("table." + mod_name)
+    assert hasattr(mod, "morsel"), "%s has no morsel()" % mod_name
+    return mod, tc.TableCtx(getattr(mod, "ITEM_ID", mod_name), ctx.specs, mod.NAME)
+
+
+def morsel_piece(ctx, food_key, name):
+    """One bite-sized piece of the dish serving `food_key` (a menu item), with that dish's materials: untagged, in
+    its own frame (Blender axes, centred on x and y, resting on z 0), sized to Kit.Food.Models.Pieces[kind] from
+    ctx.values. The held morsel items cut their bite from it."""
+    mod, dish = _dish(ctx, food_key)
+    obj = mod.morsel(dish, ctx, name)
+    vs = [v.co for v in obj.data.vertices]
+    lo = [min(c[i] for c in vs) for i in range(3)]
+    hi = [max(c[i] for c in vs) for i in range(3)]
+    obj.data.transform(mathutils.Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])))
+    return obj
+
+
+def morsel_inside(ctx, food_key):
+    """The material of a bitten face of that dish's morsel."""
+    mod, dish = _dish(ctx, food_key)
+    return mod.morsel_inside(dish)
+
+
+def piece_size(ctx, kind):
+    """(radius, height) of a morsel of pile kind `kind` from Kit.Food.Models.Pieces: its radius (R, or half the side
+    S) at the largest size jitter, and its height H."""
+    p = ctx.values["Models"]["Pieces"][kind]
+    big = p.get("Size", [1.0, 1.0])[1]
+    r = p.get("R", p.get("S", 0.0) / 2) * big
+    return r, p["H"] * big

@@ -21,7 +21,8 @@ STICK_R = 0.0075
 GAP = 0.006  # studs between neighbouring dogs
 TURN = 0.55  # radians the stack is turned on the plate
 STAGGER = 0.025  # studs the dogs sit along their length out of line
-LUMP = 0.0045  # studs of crumb relief in the geometry
+LUMP = 0.0025  # studs of crumb relief in the geometry
+LUMP_FREQ = 95.0  # per stud: panko-sized crumbs
 SAUCE_R = 0.0065
 ZIGS = 7
 CRUST_ROUGH = 0.55
@@ -33,7 +34,8 @@ DETAILS = (("whole dish", [0, 0.17, 0], 0.8, 35, 30), ("from above", [0, 0.17, 0
 
 def _mats(ctx):
     crust = pf.food_material("CornDogCrust", pf.mix(pf.look(ctx, "Food"), pf.ACCENT["Caramel"], 0.25), CRUST_ROUGH)
-    pf.surface(crust, 45.0, 0.2, bump=0.9, depth=0.004, sat=0.15)
+    pf.surface(crust, 45.0, 0.16, bump=1.0, depth=0.003, sat=0.2)
+    pf.cup.bump(crust, pf.cup.noise(crust, 1.0, 260.0, detail=3.0), 0.8, 0.0015, 1.0)
     pf.cup.speckle(crust, 1.0, 220.0, 0.1, value=0.9, sat=-0.7)  # the sugar
     pf.cup.speckle(crust, 1.0, 90.0, 0.08, value=-0.35, sat=0.2)  # darker fried crumbs
     pf.blend(crust, pf.ACCENT["Mozzarella"], pf.mask_socket(crust))
@@ -74,7 +76,7 @@ def _zigzag(name, x0, length, r, phase, mat):
     steps = ZIGS * 6
     for k in range(steps + 1):
         t = k / steps
-        y = 0.62 * r * math.sin(t * ZIGS * math.pi + phase)
+        y = 0.5 * r * math.sin(t * ZIGS * math.pi + phase)
         z = math.sqrt(max(0.0, r * r - y * y)) + SAUCE_R * 0.2
         path.append((x0 + t * length, y, z))
     prof = [(SAUCE_R * math.cos(2 * math.pi * k / 8), SAUCE_R * 0.55 * math.sin(2 * math.pi * k / 8)) for k in range(8)]
@@ -97,9 +99,9 @@ def _dog(name, ctx, well, mats, seed, share=1.0):
     r, body, stick_l = _dims(ctx, well)
     length = body * share
     if share >= 1.0:
-        b = pf.capsule(name + "B", length, r, rings=44, segs=30, lump=LUMP, seed=seed)
+        b = pf.capsule(name + "B", length, r, rings=44, segs=30, lump=LUMP, lump_freq=LUMP_FREQ, seed=seed)
     else:
-        b = pf.capsule(name + "B", length, r, rings=max(10, int(44 * share)), segs=30, lump=LUMP, seed=seed, taper=0.0)
+        b = pf.capsule(name + "B", length, r, rings=max(10, int(44 * share)), segs=30, lump=LUMP, lump_freq=LUMP_FREQ, seed=seed, taper=0.0)
         end = length - r * 0.9
         for v in b.data.vertices:
             if v.co.x > end:
@@ -190,3 +192,26 @@ def build(ctx):
         out.append(ctx.tag(rest, ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: LEAVINGS_ROUGH}))
     return out
+
+
+def morsel_inside(dish):
+    return pf.food_material("CornDogCheese", pf.ACCENT["Mozzarella"], 0.35, sss=0.2)
+
+
+def morsel(dish, ctx, name):
+    """A cut length of corn dog (pf.morsel_piece): the panko crust round, mozzarella at both cut ends, a ketchup and
+    mustard zigzag over it, lying on z 0 in its own frame."""
+    mats = _mats(dish)
+    r = pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0]
+    length = 2 * r
+    body = pf.capsule(name + "Body", length, r, rings=16, segs=26, lump=LUMP, lump_freq=LUMP_FREQ, seed=1.3,
+                      taper=0.0)
+    for v in body.data.vertices:
+        # square off both domed ends into cut faces of cheese
+        v.co.x = min(max(v.co.x, r * 0.25), length - r * 0.25)
+    pf.mask(body, lambda co: 1.0 if (co.x <= r * 0.26 or co.x >= length - r * 0.26) else 0.0)
+    body.data.materials.append(mats["crust"])
+    parts = [body, _zigzag(name + "K", r * 0.3, length - r * 0.6, r, 0.4, mats["ketchup"])]
+    for p in parts:
+        pf.place(p, -length / 2, 0.0, r)
+    return pf.finish(parts, name)

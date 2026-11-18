@@ -36,8 +36,8 @@ HALF = 0.5  # the top fills u 0..HALF of the image, the bottom HALF..1
 UV_PAD = 0.01  # a gap round each half, so the bake's margin stays in it
 NOISE_SIZE = 256
 FIELD_RES = 320  # an EdgeField's grid side
-SLOT_SKIN, SLOT_CUT = 0, 1
-ON_EDGE = 1e-6  # studs: a point this near a bite's edge lies on it  # a sheet's material slots: the painted skin and the bitten inside
+SLOT_SKIN, SLOT_CUT = 0, 1  # a sheet's material slots: the painted skin and the bitten inside
+ON_EDGE = 1e-6  # studs: a point this near a bite's edge lies on it
 
 
 def srgb(rgb):

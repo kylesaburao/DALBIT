@@ -15,7 +15,8 @@ base end gathered shut, the tip end open and frilled with the meat at the open e
 and lower teeth together, through leaf and meat.
 
     leaf_object(ctx, name, share, seed)       the flat leaf (item frame), bitten by `share` from its tip
-    wrap_objects(ctx, name, share, seed)      (leaf, filling) of the wrap (item frame), bitten by `share` from its open end
+    wrap_objects(ctx, name, share, seed)      (leaf, filling) of the wrap (item frame), bitten by `share` from its
+                                              open end
 """
 import math
 

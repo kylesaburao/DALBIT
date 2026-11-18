@@ -14,14 +14,15 @@ PANCAKES = 3  # each cut in half: a half per portion
 SPREAD = 0.42  # each pancake's middle from the plate's, over the well's flat radius
 REACH = 0.34  # a pancake's radius over the well's flat radius
 THICK = 0.36  # a pancake's thickness over the full stage's food height above the well
-DOME = 0.35  # the filled middle's rise, a share of the thickness
-GAP = 0.007  # studs between a pancake's two halves
+DOME = 0.22  # the filled middle's rise, a share of the thickness
+GAP = 0.018  # studs between a pancake's two halves
 WOBBLE = 0.06
 NUDGE = 0.016
 NUDGE_TURN = 10.0
 CRUST_ROUGH = 0.32  # pan oil keeps the crust glossy
 LEAVINGS_ROUGH = 0.2
 SYRUP_T = 0.003
+MORSEL_SPAN = 1.1  # radians: a morsel is a wedge this wide off a pancake
 FRY = 0.45  # the crust's colour: the parts' food colour this far toward caramel (pan-fried dough browns)
 DETAILS = (("whole dish", [0, 0.1, 0], 0.8, 35, 30), ("from above", [0, 0.1, 0], 0.8, 0, 85),
            ("cut and syrup", [0.1, 0.1, 0], 0.3, 30, 30))
@@ -60,7 +61,7 @@ def _halves(ctx, well, mats):
             mid = a0 + math.pi / 2
             off = (cx + GAP / 2 * math.cos(mid), cy + GAP / 2 * math.sin(mid))
             name = ctx.mesh_name("Half", 2 * k + h + 1)
-            body, _ = pf.slab(name, radius, thick, a0=a0, a1=a0 + math.pi, rings=9, wobble=WOBBLE, bump=0.003,
+            body, _ = pf.slab(name, radius, thick, a0=a0, a1=a0 + math.pi, rings=14, wobble=WOBBLE, bump=0.003,
                               bump_freq=20.0, seed=k * 3.1, centre=off, z0=well["top"], dome=DOME, edge_pow=5)
             pf.mask(body, lambda co, o=off: max(0.0, (math.hypot(co.x - o[0], co.y - o[1]) / radius - 0.78) / 0.22))
             pf.materials_of(body, [mats["crust"], mats["syrup"]])
@@ -113,3 +114,24 @@ def build(ctx):
         leave = _leavings(ctx, s, well, mats, halves, oozes)
         out.append(ctx.tag(leave, ROLE_SOLID, stages=[s], maps=[MAP_COLOR], uniform={MAP_ROUGHNESS: LEAVINGS_ROUGH}))
     return out
+
+
+def morsel_inside(dish):
+    return _mats(dish)["syrup"]
+
+
+def morsel(dish, ctx, name):
+    """A wedge of hotteok (pf.morsel_piece): the glossy crust, its cut faces dark with syrup and seeds, on z 0 in its
+    own frame."""
+    mats = _mats(dish)
+    r = pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0]
+    step = dish.piece("WellStep")
+    well_top = step["cf"]["pos"][1] + step["size"][0] / 2
+    thick = (pf.stage_top(dish, dish.stages[0]) - well_top) * THICK
+    span = MORSEL_SPAN
+    body, _ = pf.slab(name, r * 1.6, thick, a0=-span / 2, a1=span / 2, rings=10, wobble=WOBBLE, bump=0.003,
+                      bump_freq=20.0, seed=7.0, centre=(-r * 0.75, 0.0), z0=0.0, dome=DOME, edge_pow=5)
+    pf.mask(body, lambda co: max(0.0, (math.hypot(co.x + r * 0.75, co.y) / (r * 1.6) - 0.78) / 0.22))
+    pf.materials_of(body, [mats["crust"], mats["syrup"]])
+    pf.cup.shade(body)
+    return body

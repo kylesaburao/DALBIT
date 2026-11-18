@@ -4,7 +4,8 @@ The convention (the meshes builder's ruling, as table/_meat.py): with k of n bit
 gone, taken from one end in a toothed arc; at none left the item vanishes. The plan is any 2D frame the caller builds
 its sheet in; the bite comes in from +x (the caller turns its plan so the bitten end is +x).
 
-    jaw(cx, cy, radius, seed)                     the bitten-away region: a disc round (cx, cy) with tooth notches
+    jaw(cx, cy, radius, seed, reach)              the bitten-away region: a disc round (cx, cy) with tooth notches
+                                                  (reach: its -x arc and everything ahead of it, the end taken)
     solve(outline, share, seed, across, radius, end)  the jaw whose disc takes `share` of the outline's area from +x
                                                   (end=-1: from -x)
     gone_share(outline, polygon)                  the share of the outline's area inside a polygon
@@ -40,21 +41,27 @@ def inside(points, poly):
     return (np.sum(cond & (x < xc), axis=1) % 2) == 1
 
 
-def jaw(cx, cy, radius, seed):
+def jaw(cx, cy, radius, seed, reach=None):
     """The bitten-away region round (cx, cy): its edge bulges into the food at each tooth, so the bite's rim shows a
-    row of scallops. Counter-clockwise."""
+    row of scallops. With reach, the region is the jaw's arc facing -x (into the food) and everything ahead of it
+    within the jaw's width out to cx + reach: the mouth takes the whole end, however long the piece. Counter-clockwise.
+    """
     rnd = np.random.default_rng(seed)
     n_teeth = max(int(2 * math.pi * radius / TOOTH_SPACING), TEETH_MIN)
     steps = n_teeth * POINTS_PER_TOOTH
     jitter = rnd.uniform(0.7, 1.3, n_teeth)
     phase = rnd.uniform(0, 2 * math.pi)
+    t0, t1 = (math.pi / 2, 3 * math.pi / 2) if reach is not None else (0.0, 2 * math.pi)
+    n = steps // 2 + 1 if reach is not None else steps
     pts = []
-    for i in range(steps):
-        t = 2 * math.pi * i / steps
-        k = int(i // POINTS_PER_TOOTH)
+    for i in range(n):
+        t = t0 + (t1 - t0) * i / (n - 1 if reach is not None else n)
+        k = int(i // POINTS_PER_TOOTH) % n_teeth
         tooth = max(math.cos(n_teeth * t + phase), 0.0) ** 0.6
         r = radius + TOOTH_DEPTH * tooth * jitter[k]
         pts.append((cx + r * math.cos(t), cy + r * math.sin(t)))
+    if reach is not None:
+        pts += [(cx + reach, cy - radius), (cx + reach, cy + radius)]
     return np.array(pts)
 
 
@@ -83,11 +90,12 @@ def solve(outline, share, seed, across=0.0, radius=None, end=1):
     r = radius if radius is not None else JAW_OF_WIDTH * width
     cy = (lo[1] + hi[1]) / 2 + across * width
     a, b = lo[0] - r, hi[0] + r
+    ahead = np.abs(pts[:, 1] - cy) <= r
     for _ in range(SOLVE_STEPS):
         cx = (a + b) / 2
-        gone = np.mean(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) < r)
+        gone = np.mean((np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) < r) | (ahead & (pts[:, 0] > cx)))
         if gone > share:
             a = cx
         else:
             b = cx
-    return jaw((a + b) / 2, cy, r, seed)
+    return jaw((a + b) / 2, cy, r, seed, reach=hi[0] - lo[0] + 2 * r)

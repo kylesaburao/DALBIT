@@ -24,6 +24,7 @@ FULL_POUR = 0.82  # the full tea's level up the cup's inside
 FILM = 0.0025  # studs of tea left at the bottom when drunk
 COOKIE_R = 0.24  # a yakgwa's radius over the well's flat radius (without its lobes)
 COOKIE_T = 0.28  # its thickness over its radius
+HONEYED = 0.7  # the cookie's colour: the parts' food colour this far toward the syrup it soaks in
 LOBES = 8
 LOBE = 0.11
 COOKIE_SPOTS = ((0.38, -0.5), (0.0, -0.45), (0.45, 0.02), (0.08, 0.05), (0.32, 0.5))  # over the well's radius
@@ -42,8 +43,8 @@ def _mats(ctx):
     tea = pf.food_material("PineTea", pf.ACCENT["PineTea"], 0.04)
     pf.surface(tea, 15.0, 0.06)
     pf.by_mask(tea, value=-0.35, sat=0.25)
-    cookie = pf.food_material("Yakgwa", pf.mix(pf.look(ctx, "Food"), pf.ACCENT["Syrup"], 0.45), COOKIE_ROUGH)
-    pf.surface(cookie, 35.0, 0.18, sat=0.2)
+    cookie = pf.food_material("Yakgwa", pf.mix(pf.look(ctx, "Food"), pf.ACCENT["Syrup"], HONEYED), COOKIE_ROUGH)
+    pf.surface(cookie, 35.0, 0.18, sat=0.3)
     pf.cup.bump(cookie, pf.cup.crackle(cookie, 1.0, 70.0, 0.08), -0.7, 0.002, 1.0)
     pf.by_mask(cookie, value=0.25, sat=-0.1)
     nut = pf.food_material("PineNut", pf.ACCENT["PineNut"], 0.45)
@@ -61,8 +62,7 @@ def _cup(ctx, well, mats):
     h = (pf.stage_top(ctx, ctx.stages[0]) - well["top"]) * CUP_H
     cup, inner = kit.bowl(ctx.mesh_name("Cup"), r, h, CUP_WALL, r * 0.55, h * 0.1, segments=56)
     cx, cy = (v * well["r"] for v in CUP_AT)
-    cup.location = (cx, cy, well["top"])
-    geometry.bake_transform(cup)
+    pf.place(cup, cx, cy, well["top"])
     cup.data.materials.append(mats["glaze"])
     pf.cup.shade(cup)
     return cup, inner, (cx, cy)
@@ -74,8 +74,7 @@ def _tea(ctx, stage, well, mats, inner, at, level):
     lip = inner[-1][1]
     top = floor + (lip - floor) * FULL_POUR * level if level > 0 else floor + FILM
     tea = kit.fill("Tea%s" % stage, inner, top, 0.0015, rings=4, segments=48)
-    tea.location = (at[0], at[1], well["top"])
-    geometry.bake_transform(tea)
+    pf.place(tea, at[0], at[1], well["top"])
     edge = kit.radius_at(inner, top) - 0.006
     pf.mask(tea, lambda co: 1.0 if math.hypot(co.x - at[0], co.y - at[1]) > edge else 0.0)
     tea.data.materials.append(mats["tea"])
@@ -183,3 +182,21 @@ def build(ctx):
             out.append(ctx.tag(_leavings(ctx, s, well, mats, gone, spots), ROLE_SOLID, stages=[s], maps=[MAP_COLOR],
                                uniform={MAP_ROUGHNESS: COOKIE_ROUGH}))
     return out
+
+
+def morsel_inside(dish):
+    inside = pf.food_material("YakgwaInside", pf.look(dish, "FoodCore"), 0.6)
+    pf.surface(inside, 120.0, 0.18, bump=1.0, depth=0.0015)
+    return inside
+
+
+def morsel(dish, ctx, name):
+    """One small yakgwa with its pine nut (pf.morsel_piece), on z 0 in its own frame."""
+    mats = _mats(dish)
+    r = pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0] / (1 + LOBE)
+    body, top_at = pf.slab(name + "Body", r, r * COOKIE_T, rings=8, wobble=0.04, bump=0.0025, bump_freq=60.0,
+                           seed=3.3, z0=0.0, edge_pow=4, lobes=LOBES, lobe_amp=LOBE, dome=0.1)
+    pf.mask(body, lambda co: max(0.0, 1 - math.hypot(co.x, co.y) / (r * 0.45)))
+    body.data.materials.append(mats["cookie"])
+    nut = _nut(name + "Nut", 0.0, 0.0, top_at(0, 0) - 0.002, 0.7, mats)
+    return pf.finish([body, nut], name)

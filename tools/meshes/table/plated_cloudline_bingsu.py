@@ -32,13 +32,13 @@ def _mats(ctx):
     pf.cup.bump(ice, flake, 0.9, 0.003, 1.0)
     pf.cup.speckle(ice, 1.0, 300.0, 0.15, value=0.08, sat=-0.3)
     dust = pf.cup.noise(ice, 1.0, 35.0, detail=5.0)
-    fac = pf.cup.math_op(ice, "MULTIPLY", pf.mask_socket(ice), pf.cup.remap(ice, dust, 0.35, 0.6, 0.35, 1.0))
+    fac = pf.cup.math_op(ice, "MULTIPLY", pf.mask_socket(ice), pf.cup.remap(ice, dust, 0.3, 0.55, 0.55, 1.0))
     pf.blend(ice, pf.ACCENT["Injeolmi"], fac)
     cake = pf.food_material("RiceCake", pf.ACCENT["Injeolmi"], 0.8)
     pf.surface(cake, 120.0, 0.12, bump=0.6, depth=0.001)
-    almond = pf.food_material("Almond", pf.ACCENT["Almond"], 0.5)
-    pf.surface(almond, 90.0, 0.12, stretch=(3.0, 1.0, 1.0))
-    pf.by_mask(almond, value=-0.3, sat=0.3)
+    almond = pf.food_material("Almond", pf.ACCENT["Almond"], 0.65)
+    pf.surface(almond, 90.0, 0.08, stretch=(3.0, 1.0, 1.0))
+    pf.by_mask(almond, value=-0.45, sat=0.35)
     pool = pf.food_material("MilkPool", pf.ACCENT["CondensedMilk"], 0.1)
     pf.surface(pool, 30.0, 0.04)
     pf.blend(pool, pf.ACCENT["Injeolmi"], pf.cup.math_op(pool, "MULTIPLY", pf.mask_socket(pool),
@@ -65,8 +65,7 @@ def _drift(name, ctx, stage, well, mats):
     for v in obj.data.vertices:
         rr = math.hypot(v.co.x, v.co.y) / r
         v.co.z *= 1 + 0.25 * (1 - rr) ** 2
-    obj.location.z = well["top"]
-    geometry.bake_transform(obj)
+    pf.place(obj, z=well["top"])
     obj.data.materials.append(mats["ice"])
     rnd = kit.rng(ctx, "scoop", stage)
     for k in range(SCOOPS_PER * (n - left)):
@@ -81,7 +80,7 @@ def _drift(name, ctx, stage, well, mats):
         outer = r * math.sqrt(max(0.0, 1 - min(1.0, z) ** 2)) * 0.8
         if math.hypot(co.x, co.y) < outer - 0.01:
             return 0.0
-        return min(1.0, max(0.0, (z - 0.35) / 0.4))
+        return min(1.0, max(0.0, (z - 0.2) / 0.35))
     pf.mask(obj, dusted)
     return obj, r, h
 
@@ -125,10 +124,10 @@ def _toppings(ctx, stage, well, mats, drift, r, h):
 
 
 def _almond(name, x, y, z, rnd, mats):
-    s = geometry.cylinder(name, 0.012, 0.0025, segments=14)
+    s = geometry.cylinder(name, 0.011, 0.002, segments=16)
     for v in s.data.vertices:
-        v.co.x *= 1.6
-    pf.mask(s, lambda co: 1.0 if math.hypot((co.x - x) / 1.6, co.y - y) > 0.0105 else 0.0)
+        v.co.x *= 1.9 * (1 + 0.3 * v.co.x / 0.011)
+    pf.mask(s, lambda co: 1.0 if math.hypot(co.x / 1.9, co.y) > 0.0095 else 0.0)
     pf.place(s, x, y, z, turn=rnd.uniform(0, pf.TAU), tilt=(rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6)))
     s.data.materials.append(mats["almond"])
     return s
@@ -137,7 +136,7 @@ def _almond(name, x, y, z, rnd, mats):
 def _pool(ctx, stage, well, mats, r):
     e = pf.eaten(ctx, stage)
     rnd = kit.rng(ctx, "pool", stage)
-    base = r * (0.7 + 0.5 * e) if stage != ctx.stages[-1] else well["r"] * 0.75
+    base = r * (0.7 + 0.5 * e) if stage != ctx.stages[-1] else well["r"] * 0.55
     pool = pf.blob("Pool%s" % stage, (0.0, 0.0), base, POOL_T * (0.6 + e), seed=0.8, z0=well["top"] - POOL_T * 0.3,
                    wobble=0.12 + 0.15 * e)
     pf.mask(pool, lambda co: min(1.0, 0.25 + e * 0.8))
@@ -171,3 +170,25 @@ def build(ctx):
         out.append(ctx.tag(dish, ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: ICE_ROUGH}))
     return out
+
+
+def morsel_inside(dish):
+    return _mats(dish)["ice"]
+
+
+def morsel(dish, ctx, name):
+    """A spoonful of the shaved ice (pf.morsel_piece): a feathery lump, powder-dusted on top, an injeolmi cube on
+    it, on z 0 in its own frame."""
+    mats = _mats(dish)
+    r = pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0]
+    lump = kit.mound(name + "Ice", r, r * 1.1, seed=5.5, bumps=0.18, segments=48)
+    for v in lump.data.vertices:
+        if v.co.z > 0:
+            v.co.z += 0.003 * pf.n3(v.co.x * 90, v.co.y * 90, v.co.z * 90)
+    pf.mask(lump, lambda co: min(1.0, max(0.0, co.z / (r * 1.1) - 0.3) / 0.4))
+    lump.data.materials.append(mats["ice"])
+    cube = kit.piece(name + "Cube", (CUBE * 0.8, CUBE * 0.8, CUBE * 0.7), CUBE * 0.2)
+    geometry.apply_modifiers(cube)
+    pf.place(cube, r * 0.15, 0.0, r * 1.0, turn=0.5, tilt=(0.3, 0.2))
+    cube.data.materials.append(mats["cake"])
+    return pf.finish([lump, cube], name)
