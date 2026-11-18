@@ -94,17 +94,8 @@ local function heroStandIn(rig: Rig, accent: Layer, hero: Layer, beams: number, 
 		own[i] = true
 	end
 	local members = within(found, own)
-	local standIn = budgeted(
-		rig,
-		found,
-		members,
-		#accent.members,
-		beams,
-		accent.colour,
-		accent.bright,
-		accent.index,
-		hero.oneBeam
-	)
+	local standIn =
+		budgeted(rig, found, members, #accent.members, beams, accent.colour, accent.bright, accent.index, hero.oneBeam)
 	if standIn == nil then
 		return fallbacks
 	end
