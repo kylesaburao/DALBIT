@@ -1,49 +1,32 @@
 # food: food and ordering
 
-## Pause record (2026-11-17, form: pause)
-- Phase / step: brief 71 and brief 73 built and Played once together. Brief 71's fix round is committed; its recheck
-  Play is not run, so neither brief has landed. Brief 74 has its skeleton plus S1 to S4 (pure rules) built on branches;
-  S5 to S9 are not started.
-- HEAD: nothing from food is on main except this record. Every branch is pushed to origin:
-  - `food-play` 8402a5c75: 71 plus 73 plus the 71 fix round. This is the landing candidate for both briefs.
-  - `food-71` 6431fdb0a, `food-73` cc894e543; `food-71-s1`/`s2`/`s3` are merged into food-71.
-  - `food-74` 36c086c08: skeleton 62d4b60b8 plus S2.
-  - `food-74-s1` 7e192d9a9, `food-74-s3` 6d98e06e9, `food-74-s4` e65b9b3fe: not yet merged into food-74.
-  - Uncommitted: none.
-- Place: TestPlace4 (placeId 132261704591630), checkout at a9ff5c826, in Edit and unsaved.
-  - The Building was rebuilt by "Build the fit-out and swap"; the old one is `ServerStorage.Building_PreTP4Rebuild`.
-  - 10 stale ModuleScripts that main had deleted were removed, and the digest compare read "all 57 folders match".
-- Transient changes left in the place: none. The Play's probes were removed. The backup above may be deleted once
-  71 and 73 land.
-- Done this phase:
-  - Brief 71: design note, S0 to S3, integration (gate ALL PASS; order_row, order_row_feed and tray suites green).
-  - Brief 73: capacity 8/8/16, sides at 2 places, bites drawn at a quarter strip, the GrillLay placer, the README
-    Eating fix (334 suites green, gate ALL PASS).
-  - The combined TestPlace4 Play passed every item but 71 item 10 (Reduce Motion). The capture reviewer found no
-    major issues and six minor look issues.
-  - Brief 74: design note (`docs/detail-notes/74/eating-depth-design.md` on food-74), the skeleton, and S1 BiteRules,
-    ToolReact and MealMoon; S2 WrapRules and the SSAM MASTER catalogue title; S3 BondRules; S4 MealSummaryRules and
-    HintRules, each with offline tests.
-- Half done:
-  - food-play 8402a5c75 (Reduce Motion via `OrderRowRules.viewYaw` and an attribute watch; the no-tablet warning made
-    silent; Detour 1.6; look items 1 to 5 from the review) has no gate result: the run was stopped by the pause. Its
-    order_row (22) and order_row_feed (20) files pass when run directly.
-  - Brief 74 S1 and S3 to S4 gates: S3 and S4 read ALL PASS; S1's run stopped unread (rerun it).
-  - The S1/S3 merge into food-74 has a known small conflict in `tests/eat_depth_names.luau`: both drop stub asserts.
-- Waiting on: nothing from the user. Builder quality (aba31838cf4b2ae1f) builds 74's Dip and Blow acts, PourAssist
-  and the `poured` hook on q74-acts from 62d4b60b8, after its own landings.
-- Resume:
-  1. Run `code_quality --check-new` on food-play. Move TestPlace4 to its sha through the director (from a9ff5c826 no
-     folder vanishes), rebuild the Building, and run one short recheck Play: Reduce Motion holds the turn, the ring and
-     backing read well, and the carry ring tracks the real carry at Detour 1.6.
-  2. Land food-play through `tools/land.sh` (it carries 71 and 73).
-  3. Merge food-74-s1, s3 and s4 into food-74. Send meshes the 73 sha (bites at a quarter strip affect its grill-piece
-     meshes) and npc-clock the npcBite sha once built. Then brief 74 S5 to S9 per the note's section 6.
+## Pause record (2026-11-18, form: replacement; director dir5)
+- Phase / step: brief 74 (items 1 to 41) and brief 72 items 17, 18 are built. Everything but item 35's branch is on main.
+- Landed on main: briefs 71 and 73 (77b063329); the eating clips d50c26db8 and their ids d8bc19999; brief 74 S1 to S9
+  plus 72 item 18 vessels (842965081); 72 item 17 npcBite plus npc-clock's ledge-open (d054220bb); the combined fixes,
+  items 30 to 34 and 37 (no hints, no hot or blow, one grill doneness with no flip or TURN, done strips eat, the grill
+  preview's own shape, the meal card's world size and 12 s timeout, quality's Dip, sky-car's quiet PERFECT grant,
+  npc-clock's no-flip) at 8956a9d86.
+- Ready, not landed: `food-play3` df9d78e76 (worktree `../k-bbq-roblox-food-play3`): items 35, 36, 38, 39, 40 (quality's
+  hand half merged in), 41 (Kit.Food.Grill.PlayerRoom, NPCs leave room), the relaid-garlic fix, the seat-tool grip fix
+  and the laid-chopsticks hide (PairInHand, Setting.pairHeld). Gate ALL PASS, 32 suites pass. Contract:
+  docs/detail-notes/74/two-tools-contract.md. Brief 74 is one builder's work on this one branch (the user's rule).
+- Next, in order:
+  1. TestPlace (the director moves it to df9d78e76): size compare, then rerun only checklist-35 items 5 and 6 (the
+     scissors in hand; a cosmetic pair in hand; the laid chopsticks hide). Check the seat Tool no longer vanishes.
+  2. Land food-play3 as one squash onto a fresh branch from origin/main (it holds merges of pre-landing copies), with
+     land.sh (`--director` only if the director clears it). If main moves at step 4, rebase and push (DECISIONS
+     f2941b030).
+  3. Items left for the user's own Play in MOONLIGHT: the grill preview, the PERFECT word and ring flash, NEW WRAP and
+     the WRAPS tab, OWNED and the TONGS case, PourAssist with a second diner, and the reviewer's captures.
+- Checklists (scratchpad, may be gone; rebuild from the brief if so):
+  `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/82bf69af-2f23-4851-8f58-dc86996a2b10/scratchpad/food-72-play/checklist.md`
+  (the combined Play, run at 39a0e231d) and `.../checklist-35.md` (item 35's Play).
+- Place state: TestPlace (34874) Building rebuilt at f33d9408c; backup ServerStorage.Building_PreFoodPlay3 may go once
+  food-play3 lands. Five older Building_* backups there are not food's.
+- Rice (item 39 b, corrected 7ceb043cc): a spoonful-sized morsel on the chopsticks, which is how it behaves now.
 
-Builder food, started by director dir4 (2026-11-16).
-Test place: TestPlace4 (placeId 132261704591630, Rojo port 34876), served checkout `../k-bbq-roblox-testplace4` (the
-director's; moves go through the director with the sha). Before each Play, rebuild its Building from the tested
-checkout ("Build the fit-out and swap", docs/ops/build.md).
+Builder food, started by director dir4 (2026-11-16), resumed by dir5 (2026-11-17).
 
 ## The area
 Food and ordering: the DalbitFood runtime (server `studio/services/ServerScriptService/DalbitFood`, client
@@ -63,11 +46,11 @@ Shared edges:
 - sky-car is splitting Profile.server: message it before touching DalbitProfile.
 
 ## Worktrees
-`../k-bbq-roblox-food-71` (on food-play), `-food-71-s1/s2/s3`, `-food-73`, `-food-74`, `-food-74-s1/s2/s3/s4`,
-`-food-pause` (this record). Remove the merged ones with plain `git worktree remove` after landing.
+`../k-bbq-roblox-food-play3` (food-play3, the live branch). Every other `../k-bbq-roblox-food-*` worktree is merged or
+superseded; remove each with plain `git worktree remove` once food-play3 lands, checking nothing runs in it first.
 
 ## Live
-- Nothing landed yet.
+- Briefs 71, 73, 74 (items 1 to 34, 37), 72 items 17 and 18: on main (shas in the pause record).
 
 ## Decisions (via the director)
 - 71 Q1 A: an NPC ticket's icon comes from `Kit.Food.OrderRow.ClassItem`, one menu item per kitchen class.
@@ -84,20 +67,15 @@ Shared edges:
 - 72 item 18: the cocktail glass map (OxbloodNegroni and WalnutSmoke rocks, Gramophone coupe, BlueHour highball,
   LightstickSoda tall) is accepted.
 
-## Open items
-- 72 item 18: a vessel per drink. Food builds the parts constructors and recipes in FoodDrinks (BrassKettle,
-  BrassBowl, Teapot, TeaCup, HighballGlass, Coupe, StemGlass, TallGlass, RocksGlass; Liquid with RelCF and FullH),
-  sizes in Kit.Food.Models, DrinkLay, a finish per drink and Kit.Food.Eat.Sips. Then send meshes the sha. Slotted after
-  73 lands, beside 71 and 74.
-- 72 item 17: `FoodBus.npcBite(character, seat, kind "bite"|"sip") -> boolean` (agreed with npc-clock, 2026-11-17).
-  DalbitFood fills it; food picks the nearest unfinished dish or glass in Kit.Food.Eat.Reach of the seat (own place
-  first) and writes exactly a player's bite attributes. Send npc-clock the sha.
-- 74 S0 leftovers:
-  - The "Wraps" MOON-panel tab needs the player tests changed (they assume VIP is the last of eight tabs).
-  - The no-toast PERFECT grant needs a quiet `grantPlay` option in ProfileApi (coordinate with sky-car).
-  - The React clip names go into Kit.Npc.Anim in S9, and the 14 new animation clips go to the director as an upload
-    list.
-- 74 S4: the shared `Summary` attribute never holds a player's own MOON; S6 and S8 carry it to the player's own
-  tablet another way.
-- 74 S2 added `title_ssam_master` to `studio/build/Catalogue.luau`, which `studio/context/district_plan.py` reads:
-  check `which_suites` at landing.
+## Open items (next pass)
+- Meshes: CatalogueMeshes entries for the five renamed chopsticks ids; recipe keys for HeldChopsticks/HeldScissors.
+- USER_REQUIRED_ACTIONS: the jade product is owner-only now; the uploaded BlowCool and QuickFan clips are orphaned.
+- Design notes 6b/interfaces.md, 6b3-c4-grill.md and 61/phase3-design.md still describe grill sides and flipping;
+  two-tools-contract.md section 5 still says "unturned".
+- OWNED lists the five converted chopsticks after the CUP items (Catalogue.List order).
+- HeldTools warns on a failed cosmetic build on every build (not rate-limited).
+- Setting.luau is past the split line (1,850+ lines).
+- An NPC's emptied glass is not tagged EmptyTag for the tidy.
+- The wrap ToolTip title needs a subtitle map; every WRAPS card shows the same folded leaf.
+- MEAL/CHEF grants for a meal kept open past Place.Hold don't reach the tablet's MOON EARNED.
+- A cut half-strip held on chopsticks shows bite-sized (quality's tips rule).
