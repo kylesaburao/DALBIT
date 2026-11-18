@@ -117,3 +117,15 @@ turned the water a flat beige.
     captures: the side wash much dimmer (about 0.03, 0.05, 0.08), the garden at x1.5 and x2 from the view that shows it
     (after confirming the setting applies), the pond's warm point lights brighter and more of them, HUD hidden. The
     user picks from those captures. The user's answer is the release for that read-only Play.
+
+## Round 5 (2026-11-17, the second tuning Play through director d2)
+
+The second Play (9 captures, reviewed): the beams' side face at 0.05 without shadows reads as warm, dim wood with no
+flood; faint stripes stay at every value because they come from the dark gaps between the slats. The pond's 12 rim
+point lights at Brightness 3 read at night, marginally. The garden could not be judged: the Play left the uplights on
+their old sideways face.
+
+15. **The ceiling and pond:** "Accept both" (Rec). Build the park ceiling's Soffits on the beams' side face at 0.05,
+    shadows off (the slat stripes stay; no more brightness rounds), replacing item 12's up face, and the pond's 12 rim
+    point lights at Brightness 3. The garden's values are judged later, once the light-direction fix is live and the
+    uplights point up.
