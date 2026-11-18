@@ -189,9 +189,11 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 				local near = NpcWalk.approaches(seat, S.cfg)
 				local level = -math.huge
 				for _, a in near do
-					level = math.max(level, a.Y)
+					if a then
+						level = math.max(level, a.Y)
+					end
 				end
-				local function onLevel(p)
+				local function onLevel(p: Vector3): boolean
 					return p.Y >= level - C.StandStep
 				end
 				for _, reach in ServeSpot.reaches(seat) do
@@ -202,7 +204,7 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 					end
 				end
 				for _, a in near do
-					if onLevel(a) then
+					if a and onLevel(a) then
 						table.insert(beside, a)
 					end
 				end
@@ -378,7 +380,8 @@ local function serverStep(s: Staffer, now: number)
 	then
 		s.helped = s.m.since
 		local g = s.m.job and jobGroup(s.m.job)
-		local key = g and FoodBus.keyOf(g.seats[1])
+		local keyOf = FoodBus.keyOf
+		local key = if g and keyOf then keyOf(g.seats[1]) else nil
 		if key and S.rng:NextNumber() < Kit.Food.Table.HelpChance then
 			(FoodBus.help :: any)(key)
 		end
@@ -595,7 +598,8 @@ local function spawnStaff()
 	-- the sky car bays' host and bartender at their posts, in the uniform of the roster entry each is or copies
 	for _, b in LifeSkyCar.postings() do
 		local idx = table.find(C.Staff, b.source)
-		local pool, k = HouseLooks.STAFF[b.entry.look], if idx ~= nil then lookOf[idx] else nil
+		local pool = if b.entry.look then HouseLooks.STAFF[b.entry.look] else nil
+		local k = if idx ~= nil then lookOf[idx] else nil
 		local look = if pool and k then pool[k] else nil
 		local r =
 			{ name = b.entry.name, entry = b.entry, post = place(b.spec, 1, 1, nil, b.entry.name), postFloor = b.floor }
