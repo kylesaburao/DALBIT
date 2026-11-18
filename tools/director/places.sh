@@ -6,6 +6,9 @@
 #                               at <sha>, verify the serve answers, then run the disk side of the Source-size check
 #                               (msizes, docs/ops/rojo.md "Rojo quirks"), which prints its TSV and the compare
 #                               command for the place side; on a fail, print why and move nothing
+#                               after the checkout, the folders of symlinks whose link or target changed get a probe file
+#                               added and removed (docs/ops/rojo.md "Rojo quirks"), one line per folder
+#   places.sh autopull          the main auto-pull loop (started by `serve 34872`): fetch, fast-forward, probe the same way
 #   places.sh status            every serve and the auto-pull: pid, HTTP code, checkout HEAD; the dashboard's line; the
 #                               hold's line, if any
 #   places.sh stop              run a final `mcheck flush` and stop the dashboard, then stop every serve and the
@@ -29,7 +32,11 @@ LOGS=/private/tmp/moonlight-director
 mkdir -p $LOGS
 SIZES=${0:A:h}/../rs/bin/msizes  # the Source-size check, this checkout's wrapper (tools/rs/README.md "msizes")
 SIZES_TSV=sizes  # its disk TSV in $LOGS: <this>-<port>-<short sha>.tsv
-USAGE_LINES=2,24  # the header's command lines, printed for an unknown command
+USAGE_LINES=2,27  # the header's command lines, printed for an unknown command
+LINK_TREE=studio  # the tree whose symlinks are checked after a checkout moves
+PROBE=ZZ_symlink_probe.luau  # the probe file's name in a link's folder: no real file has it, Rojo maps it as a ModuleScript
+PROBE_SETTLE_S=3  # how long the probes stay in place for Rojo's watcher to see the add, as `move`'s wait after a checkout
+AUTOPULL_S=15  # the auto-pull's pause between fetches
 
 # hold.py's HOLD_FILE, HOLD_FILE_ENV and KEY_* names
 HOLD_FILE_DEFAULT=/private/tmp/moonlight-hold.json
@@ -100,13 +107,45 @@ serve() {
     [[ $p != 34872 ]] && pin $p
     (cd $d && nohup rojo serve $(project $p) --port $p > $LOGS/rojo-$p.log 2>&1 & echo $! > $LOGS/rojo-$p.pid)
     if [[ $p == 34872 ]] && ! { [[ -f $LOGS/autopull.pid ]] && kill -0 $(<$LOGS/autopull.pid) 2>/dev/null }; then
-      (cd $MAIN && nohup zsh -c 'while true; do git fetch -q origin main && git merge -q --ff-only origin/main; sleep 15; done' \
+      (cd $MAIN && nohup zsh ${0:A} autopull \
         > $LOGS/autopull.log 2>&1 & echo $! > $LOGS/autopull.pid)
     fi
   done
   sleep 3
   for p in "$@"; do
     [[ -n ${DIR[$p]-} ]] && echo "$p ${DIR[$p]}: http $(code $p), placeId ${PLACE[$p]}"
+  done
+}
+
+# After a checkout at $1 moved from $2 to $3: Rojo doesn't resync a symlink whose target (or the link itself) changed under
+# a running serve, so each such link's folder gets a probe file added, left for PROBE_SETTLE_S, then removed. The probe
+# is a file in a folder that exists, never a vanishing folder. Prints one line per folder, nothing when there is none.
+heal_links() {
+  local d=$1 old=$2 new=$3 f l t folder
+  local -A changed folders
+  for f in ${(f)"$(git -C $d diff --name-only --no-renames $old $new)"}; do changed[$f]=1; done
+  for l in ${(f)"$(git -C $d ls-files -s -- $LINK_TREE | awk -F'\t' '/^120000 /{print $2}')"}; do
+    t=$d/$l; t=${t:A}; t=${t#${d:A}/}  # the link's resolved target, relative to the checkout
+    (( ${+changed[$t]} || ${+changed[$l]} )) && folders[${l:h}]=1
+  done
+  (( $#folders )) || return 0
+  for folder in ${(ko)folders}; do
+    if [[ -e $d/$folder/$PROBE ]]; then echo "probe: $folder skipped, $PROBE exists"; unset "folders[$folder]"; continue; fi
+    : > $d/$folder/$PROBE && echo "probe: $folder"
+  done
+  sleep $PROBE_SETTLE_S
+  for folder in ${(ko)folders}; do rm -f -- $d/$folder/$PROBE; done
+  return 0
+}
+
+autopull() {  # the main checkout's loop: fast-forward to origin/main, then heal_links for what moved
+  local old new
+  while true; do
+    old=$(git -C $MAIN rev-parse HEAD)
+    git -C $MAIN fetch -q origin main && git -C $MAIN merge -q --ff-only origin/main
+    new=$(git -C $MAIN rev-parse HEAD)
+    [[ $old == $new ]] || heal_links $MAIN $old $new
+    sleep $AUTOPULL_S
   done
 }
 
@@ -125,6 +164,7 @@ move() {
   git -C $d checkout -q --detach $new && sleep 3
   echo "$p ${DIR[$p]}: ${old:0:9} -> ${new:0:9}, http $(code $p)"
   if [[ $(git -C $d rev-parse HEAD) == $new ]]; then
+    heal_links $d $old $new
     sizes $p $d ${new:0:9}
   else
     echo "sizes: NOT RUN: $d is not at ${new:0:9}"
@@ -264,4 +304,4 @@ stop() {
 }
 
 cmd=${1-status}; shift 2>/dev/null
-case $cmd in serve|move|status|stop|hold|dash) $cmd "$@";; *) sed -n ${USAGE_LINES}p $0;; esac
+case $cmd in serve|move|autopull|status|stop|hold|dash) $cmd "$@";; *) sed -n ${USAGE_LINES}p $0;; esac
