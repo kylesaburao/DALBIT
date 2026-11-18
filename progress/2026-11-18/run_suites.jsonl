@@ -4990,3 +4990,4 @@
 {"id":"run_suites:21974","writer":"run_suites","seq":21974,"t":"2026-11-18T03:41:58.922Z","task":"suites:48932-1794973237","kind":"step","stage":"suites, last sky/tests/carriers.luau 0.6s, slot wait 0.0s","n":341,"total":345}
 {"id":"run_suites:21975","writer":"run_suites","seq":21975,"t":"2026-11-18T03:42:01.707Z","task":"suites:48932-1794973237","kind":"step","stage":"suites, last club/tests/show/flash_cap.luau 83.5s, slot wait 0.0s","n":342,"total":345}
 {"id":"run_suites:21976","writer":"run_suites","seq":21976,"t":"2026-11-18T03:42:04.355Z","task":"suites:48932-1794973237","kind":"step","stage":"suites, last context/tests/seoul_fingerprint.luau 53.5s, slot wait 5.1s","n":343,"total":345}
+{"id":"run_suites:21977","writer":"run_suites","seq":21977,"t":"2026-11-18T03:42:48.079Z","task":"suites:48932-1794973237","kind":"step","stage":"suites, last context/tests/seoul_patch.luau 96.7s, slot wait 4.5s","n":344,"total":345}
