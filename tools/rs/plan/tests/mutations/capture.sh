@@ -1,7 +1,7 @@
 #!/bin/sh
 # Recaptures this folder's fixtures from the frozen Python tools (plans/render_plan.py, plans/npc_approaches.py).
 #
-#   sh tools/rs/plan/tests/mutations/capture.sh [SCRATCH_DIR]
+#   sh tools/rs/plan/tests/mutations/capture.sh [SCRATCH_DIR [NAME...]]
 #
 # Builds SCRATCH_DIR/plans/render_plan.py (a fresh temporary folder when omitted) from the repository's copy with two
 # edits, so the repository's Python is never touched: `def build(` is renamed `_build_orig(`, and wrapper.txt is
@@ -16,11 +16,14 @@
 # its stdout must equal ../fixtures/checks.out and its survey ../fixtures/approaches.out (the path on the survey's
 # first line aside).
 #
+# With NAMEs it recaptures only those mutations.
+#
 # The oracle is Python 3.15 (the version that wrote the clean fixtures).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../../../.." && pwd)
 scratch=${1:-$(mktemp -d)}
+if [ $# -gt 0 ]; then shift; fi
 mkdir -p "$scratch/plans"
 ln -sfn "$repo/studio" "$scratch/studio"
 cp "$repo/plans/npc_approaches.py" "$scratch/plans/npc_approaches.py"
@@ -32,14 +35,15 @@ cd "$scratch"
 drop_path() { sed '1s/(.*)$/(<plan file>)/'; }
 
 env -u PLAN_MUTATION python3 -I plans/render_plan.py "$scratch/clean.svg" | cmp - "$here/../fixtures/checks.out"
-env -u PLAN_MUTATION python3 -I plans/npc_approaches.py --plan plans/render_plan.py | drop_path |
-  cmp - "$(mktemp)" 2>/dev/null || true
 drop_path <"$here/../fixtures/approaches.out" >"$scratch/clean_approaches.want"
 env -u PLAN_MUTATION python3 -I plans/npc_approaches.py --plan plans/render_plan.py | drop_path |
   cmp - "$scratch/clean_approaches.want"
 
-for mut in "$here"/*.mut; do
-  name=$(basename "$mut" .mut)
+if [ $# -eq 0 ]; then
+  set -- $(for m in "$here"/*.mut; do basename "$m" .mut; done)
+fi
+for name in "$@"; do
+  mut=$here/$name.mut
   # a mutation that raises still leaves its stdout up to the raise
   PLAN_MUTATION=$mut python3 -I plans/render_plan.py "$scratch/$name.svg" >"$here/$name.checks.out" 2>"$scratch/$name.err" || true
   if ! grep -q '^# render only' "$mut"; then

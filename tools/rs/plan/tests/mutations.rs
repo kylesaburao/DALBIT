@@ -18,7 +18,7 @@
 //! # Recapturing the fixtures
 //!
 //! From the repository's top: `sh tools/rs/plan/tests/mutations/capture.sh` (its header says what it does and needs:
-//! Python 3.15, about five minutes). It first checks that the wrapper reproduces `fixtures/checks.out` and
+//! Python 3.15, about five minutes; names after the scratch folder recapture only those mutations). It first checks that the wrapper reproduces `fixtures/checks.out` and
 //! `fixtures/approaches.out`. A mutation's `# render only` first line skips the survey. The survey's first line names
 //! the plan file, which every fixture holds as `<plan file>`.
 //!
@@ -33,9 +33,9 @@ use plan::checks::Inputs;
 use plan::checks::kit::Kit;
 use plan::checks::run_with;
 use plan::consts::{
-    _OVERHEAD, CART_RECT, CLEAR_AISLE, CLUB_CHAIR_GAP, CLUB_COL_RING_R, CLUB_COL_RINGS, COL_R, COLS, CORONA, FACE_N,
-    GAME_REACH, GAME_TABLE, HWA_DOWN_WALK, INT_WALL, INT_X, LOWER_WALL, NORTH_DOOR_PLATES, PARTITION_Y, PLATE,
-    PORTAL_X1, TELESCOPES, UMBRA_DOOR_LEAF, WINE_WALL,
+    _OVERHEAD, ARRIVAL_LOWER, CART_RECT, CLEAR_AISLE, CLUB_CHAIR_GAP, CLUB_COL_RING_R, CLUB_COL_RINGS, COL_R, COLS,
+    CORONA, FACE_N, GAME_REACH, GAME_TABLE, HWA_DOWN_WALK, INT_WALL, INT_X, LOWER_WALL, NORTH_DOOR_PLATES, PARTITION_Y,
+    PLATE, PORTAL_X1, TELESCOPES, UMBRA_DOOR_LEAF, WINE_WALL,
 };
 use plan::draw::eclipse::halo_point;
 use plan::num::{Float, Int, Num};
@@ -119,19 +119,23 @@ fn assert_survey(p: &Plan, oracle: &str, marks: &[&str]) {
     assert_eq!(got, want);
 }
 
-/// Defines a test per mutation: its Rust mirror `apply`, its two fixtures (the survey's is optional) and the marks
-/// the fixtures must show.
+/// Defines a test per mutation: its Rust mirror `apply`, its checks fixture and the marks it must show, and, unless the
+/// mutation is render only, its survey fixture and the marks that must show in it. A mark is text that must be in the
+/// fixture, so a fixture captured from a clean run can't pass.
 macro_rules! mutation {
-    ($test:ident, $apply:ident, $checks:literal $(, survey = $survey:literal)? , marks = [$($mark:literal),* $(,)?]) => {
+    (
+        $test:ident, $apply:ident, $name:literal, marks = [$($mark:literal),* $(,)?]
+        $(, survey_marks = [$($smark:literal),* $(,)?])?
+    ) => {
         #[test]
         fn $test() {
             let mut p = plan();
             $apply(&mut p);
-            let checks_oracle = include_str!(concat!("mutations/", $checks, ".checks.out"));
+            let checks_oracle = include_str!(concat!("mutations/", $name, ".checks.out"));
             assert_checks(&p, checks_oracle, &[$($mark),*]);
             $(
-                let survey_oracle = include_str!(concat!("mutations/", $survey, ".approaches.out"));
-                assert_survey(&p, survey_oracle, &[]);
+                let survey_oracle = include_str!(concat!("mutations/", $name, ".approaches.out"));
+                assert_survey(&p, survey_oracle, &[$($smark),*]);
             )?
         }
     };
@@ -172,6 +176,22 @@ fn pinched_portal(p: &mut Plan) {
 
 /// bar_lounge_old_row.mut
 fn bar_lounge_old_row(p: &mut Plan) {
+    for (tx, ty) in [(108, 60), (130, 60), (108, 82), (130, 82), (118, 154)] {
+        let (tx, ty) = (Int(tx), Int(ty));
+        item(
+            p,
+            Level::Lower,
+            "bar lounge group",
+            [tx - 6.8, ty - 6.8, tx + 6.8, ty + 6.8],
+        );
+        let pts = [[tx, ty + 9.8], [tx, ty - 9.8], [tx + 9.8, ty], [tx - 9.8, ty]];
+        let group = Group::of("mutate").with("tx", tx).with("ty", ty);
+        p.reg.target(Level::Lower, "bar lounge group", &pts, group);
+    }
+}
+
+/// bar_lounge_seat_row.mut
+fn bar_lounge_seat_row(p: &mut Plan) {
     let (seat_half, low_half) = (Float(1.3), Int(3));
     let seat_off = low_half + CLUB_CHAIR_GAP + seat_half;
     for (tx, ty) in [(108, 60), (130, 60), (108, 82), (130, 82), (118, 156)] {
@@ -362,6 +382,28 @@ fn kit_reach(p: &mut Plan) {
     p.inputs.kit = Kit::from_text("Lifts = {\n\tCallDistance = 40,\n}\n");
 }
 
+/// stair_squeeze.mut
+fn stair_squeeze(p: &mut Plan) {
+    let stair = main_target(p, "stair top");
+    item(
+        p,
+        Level::Main,
+        "mutant stair guard",
+        [stair[0] - 6, stair[1] - 1, stair[0] - 4, stair[1] + 1],
+    );
+    item(
+        p,
+        Level::Lower,
+        "mutant pier",
+        [
+            ARRIVAL_LOWER[0] + 3.5,
+            ARRIVAL_LOWER[1] - 1,
+            ARRIVAL_LOWER[0] + 5,
+            ARRIVAL_LOWER[1] + 1,
+        ],
+    );
+}
+
 /// missing_target.mut
 fn missing_target(p: &mut Plan) {
     p.reg.targets.retain(|t| t.name != "stair top");
@@ -371,82 +413,100 @@ mutation!(
     the_sealed_portal,
     sealed_portal,
     "sealed_portal",
-    survey = "sealed_portal",
-    marks = ["UNREACHABLE at width 6: east wing table"]
+    marks = ["UNREACHABLE at width 6: east wing table"],
+    survey_marks = ["main east wing table [east wing] @4: target (217.3, 39)"]
 );
 mutation!(
     the_pinched_portal,
     pinched_portal,
     "pinched_portal",
-    survey = "pinched_portal",
-    marks = ["UNREACHABLE at width 12: east wing (through the sliding opening)"]
+    marks = ["UNREACHABLE at width 12: east wing (through the sliding opening)"],
+    survey_marks = ["main telescope [portal] @4"]
 );
 mutation!(
     the_old_bar_lounge_row,
     bar_lounge_old_row,
     "bar_lounge_old_row",
-    survey = "bar_lounge_old_row",
-    marks = ["UNREACHABLE at width 6: bar lounge seat"]
+    marks = ["UNREACHABLE at width 6: bar lounge group"],
+    survey_marks = ["lower bar lounge booth (in its opening) [HWA lower] @4: target (116.5, 63.0)"]
+);
+mutation!(
+    the_bar_lounge_seat_row,
+    bar_lounge_seat_row,
+    "bar_lounge_seat_row",
+    marks = ["UNREACHABLE at width 6: bar lounge seat"],
+    survey_marks = ["lower bar lounge seat"]
+);
+mutation!(
+    a_squeezed_stair,
+    stair_squeeze,
+    "stair_squeeze",
+    marks = [],
+    survey_marks = [
+        "at width 10: NOT reached",
+        "does NOT fit",
+        "; its narrowest point (54, 100): mutant stair guard"
+    ]
 );
 mutation!(
     a_footprint_against_a_column,
     column_violation,
     "column_violation",
-    survey = "column_violation",
     marks = [
         "VIOLATION   1.0  main   mutant crate ↔ column A1",
         "VIOLATION   2.0  main   mutant alcove ↔ column C2",
         "↔ ring C2"
-    ]
+    ],
+    survey_marks = []
 );
 mutation!(
     the_extras_pairs_under_their_needs,
     extras_low,
     "extras_low",
-    survey = "extras_low",
-    marks = ["LOW   0.0 (need  6)  game table ↔ cabanas"]
+    marks = ["LOW   0.0 (need  6)  game table ↔ cabanas"],
+    survey_marks = []
 );
 mutation!(
     a_cabinet_in_umbra_s_spine,
     umbra_spine,
     "umbra_spine",
-    survey = "umbra_spine",
-    marks = ["UMBRA spine (min 12): LOW"]
+    marks = ["UMBRA spine (min 12): LOW"],
+    survey_marks = []
 );
 mutation!(
     a_line_array_on_the_corona,
     corona_array,
     "corona_array",
-    survey = "corona_array",
-    marks = ["VIOLATION  0.00  line array 5"]
+    marks = ["VIOLATION  0.00  line array 5"],
+    survey_marks = []
 );
 mutation!(
     overhead_pieces_too_close,
     overhead_pieces,
     "overhead_pieces",
-    survey = "overhead_pieces",
-    marks = ["VIOLATION  0.00  ceiling service", "VIOLATION  1.00  exit sign"]
+    marks = ["VIOLATION  0.00  ceiling service", "VIOLATION  1.00  exit sign"],
+    survey_marks = []
 );
 mutation!(
     furniture_against_a_column_wrap,
     wrap_gap,
     "wrap_gap",
-    survey = "wrap_gap",
-    marks = ["VIOLATION  1.00  mutant disc ↔ column wrap ledge"]
+    marks = ["VIOLATION  1.00  mutant disc ↔ column wrap ledge"],
+    survey_marks = []
 );
 mutation!(
     a_blocked_door_plate,
     door_plate,
     "door_plate",
-    survey = "door_plate",
-    marks = ["coat rack OVERLAPS, way in front 2.00"]
+    marks = ["coat rack OVERLAPS, way in front 2.00"],
+    survey_marks = []
 );
 mutation!(
     a_far_call_prompt,
     kit_reach,
     "kit_reach",
-    survey = "kit_reach",
-    marks = ["LOW main  20.35 (need 40)"]
+    marks = ["LOW main  20.35 (need 40)"],
+    survey_marks = []
 );
 
 /// The stair-top target gone: the extras report raises `KeyError`, after the lines it had printed. The survey is not
