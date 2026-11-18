@@ -17,7 +17,6 @@
 --     Mix (key, id)                   the shot out into a glass: an entry by key and id, or Hand.TARGET.Held and a
 --                                     diner's name
 --     Dip (key, spotId, at?)          the piece or wrap out into the dipping dish's sauce (hand.mayAct as a Place; tools.dip)
---     Blow ()                         a held press with a hot piece out cools it (tools.blow)
 --     Equip (tool)                    one of the player's own carried Tools out (Humanoid:EquipTool)
 --     Drop ()                         the tool out dropped as a loose item (tools.drop, ToolDrop's world)
 --   A Tool's Equipped and Unequipped reach ToolActs (ToolWorld's hooks), and a carried drink's entry changing its Fill,
@@ -200,8 +199,6 @@ local function dispatch(
 			return false, why
 		end
 		return tools.dip(char, a, b, c)
-	elseif act == ACT.Blow then
-		return tools.blow(char)
 	elseif act == ACT.Fold then
 		local leaf, why = HandServer.entryArg(a, b, Hand, m.TableItems.find)
 		if leaf == nil then

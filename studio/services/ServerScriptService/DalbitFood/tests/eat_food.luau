@@ -263,13 +263,10 @@ local function newWorld(withBus: boolean?)
 		table.insert(w.acts, { c, act, item })
 		table.insert(w.infos, info)
 	end)
-	-- CarriedItems.depth's stand-in: a piece's grade and heat from its StubGrade and StubHot attributes
+	-- CarriedItems.depth's stand-in: a piece's grade from its StubGrade attribute
 	world.depth = {
 		heat = function(m)
 			return m.attrs.StubGrade, nil
-		end,
-		hot = function(m, now)
-			return m.attrs.StubHot == true and now > 0
 		end,
 	}
 
@@ -341,11 +338,11 @@ test("eat: a banchan morsel is several bites; the dish loses one of its 6 portio
 	eq(dish.Parent, true, "the empty stays for the next visit")
 end)
 
-test("eat: a bite's act carries its info: the first bite's grade, heat and sauce, a later bite not first", function()
+test("eat: a bite's act carries its info: the first bite's grade and sauce, a later bite not first", function()
 	local w = newWorld()
 	local me = w.diner("me", true, "T1")
 	local piece = w.piece("T1", nil, "SAMGYEOPSAL")
-	piece.attrs.StubGrade, piece.attrs.StubHot = "Perfect", true
+	piece.attrs.StubGrade = "Perfect"
 	piece.attrs.Sauce, piece.attrs.WrapPerfect = "Gireum", true
 	eq(w.api.pick(me, piece), true)
 	eq(w.api.eat(me), true)
@@ -353,7 +350,6 @@ test("eat: a bite's act carries its info: the first bite's grade, heat and sauce
 	eq(first.first, true, "the item's first bite")
 	eq(first.kind, I.Piece, "the kind eaten")
 	eq(first.grade, "Perfect", "the source's grade")
-	eq(first.hot, true)
 	eq(first.sauce, "Gireum")
 	eq(first.perfect, true)
 	eq(first.contents, nil, "no WrapOf on a piece")

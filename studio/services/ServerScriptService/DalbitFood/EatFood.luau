@@ -145,11 +145,9 @@ export type FoodWorld = {
 	setAttrs: (entry: Entry, attrs: { [string]: any }) -> (),
 	setDipped: (char: Diner, dipped: boolean) -> (),
 	setWrap: (char: Diner, wrap: string?) -> (),
-	-- a carried piece's grade and heat (CarriedItems.depth, set by ToolWorld): nil until set, then a bite's ActInfo has
-	-- no grade and is never hot
+	-- a carried piece's grade (CarriedItems.depth, set by ToolWorld): nil until set, then a bite's ActInfo has no grade
 	depth: {
 		heat: (entry: Entry) -> (string?, number?),
-		hot: (entry: Entry, now: number) -> boolean,
 	}?,
 }
 export type FoodActs = {
@@ -399,7 +397,6 @@ local function infoOf(s: Shared, rec: HeldRecord, kind: string, source: Entry, l
 	local depth = world.depth
 	if depth ~= nil then
 		info.grade = depth.heat(source)
-		info.hot = depth.hot(source, world.now())
 	end
 	local attrs = world.attrs(source)
 	local ATTR = EatDepthNames.ATTR
