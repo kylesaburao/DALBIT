@@ -65,6 +65,26 @@ pub fn kit_light(kind: LightKind, part: usize, at: Vec3) -> GameLight {
     }
 }
 
+/// The host of a light no piece holds, when its element has no built piece: [`Host::RuntimeOwned`] if every piece of
+/// the key is runtime-owned, otherwise [`Host::NotYet`] (a mix of runtime-owned and waiting pieces waits); none if a
+/// piece of the key is built or the junction's.
+fn unbuilt_element(t: &HallTable, light: &TableLight) -> Option<Host> {
+    let of_key = || {
+        t.pieces
+            .iter()
+            .filter(|p| p.key == light.key)
+            .map(|p| status(p.class, p.key))
+    };
+    if of_key().any(|s| !matches!(s, Status::NotYet | Status::RuntimeOwned)) {
+        return None;
+    }
+    if of_key().next().is_some() && of_key().all(|s| s == Status::RuntimeOwned) {
+        Some(Host::RuntimeOwned)
+    } else {
+        Some(Host::NotYet)
+    }
+}
+
 /// The host of `light` in `t`, its place held within `tol` (module doc).
 pub fn host(t: &HallTable, light: &TableLight, tol: f64) -> Result<Host> {
     let [x, y, z] = light.at;
@@ -81,13 +101,7 @@ pub fn host(t: &HallTable, light: &TableLight, tol: f64) -> Result<Host> {
             Status::RuntimeOwned => Host::RuntimeOwned,
             Status::Junction => return Err(FacadeError::Junction(NO_HOST)),
         }),
-        (None, _)
-            if t.pieces
-                .iter()
-                .all(|p| p.key != light.key || status(p.class, p.key) == Status::NotYet) =>
-        {
-            Ok(Host::NotYet)
-        }
+        (None, _) => unbuilt_element(t, light).ok_or(FacadeError::Junction(NO_HOST)),
         _ => Err(FacadeError::Junction(NO_HOST)),
     }
 }

@@ -23,7 +23,7 @@ use super::lights::{Host, host};
 use super::planting::{placement, rock_masses};
 use super::seats::{NO_FACING, seats};
 use super::status::{Package, PlantStatus, Status, plant_status, status};
-use super::table::{DATA_FILE, HallTable, parse, table};
+use super::table::{DATA_FILE, HallTable, TableLight, parse, table};
 use super::{Source, element_of_key, parts_and_lights, plant_parts, seat_parts, seats_of, table_parts};
 use crate::FacadeError;
 use crate::game::layers::{self, DetailLayer};
@@ -257,6 +257,21 @@ fn every_light_has_one_host_and_a_kit_kind() {
     assert_eq!(owned, 2, "the two cab lights are runtime-owned");
     let (_, lights) = parts_and_lights(t, &gust_place(), TowerKey::Gust, tag(), seat_t(), coplanar()).unwrap();
     assert_eq!(lights.values().map(Vec::len).sum::<usize>(), t.lights.len() - owned);
+}
+
+/// Catches a light of an element whose pieces are all runtime-owned erroring or waiting: it is runtime-owned.
+#[test]
+fn a_light_of_a_runtime_owned_element_is_runtime_owned() {
+    let mut table = t().clone();
+    table.pieces.retain(|p| p.class == ClassId::CabLight);
+    let key = table.pieces[0].key;
+    table.pieces.retain(|p| p.key == key);
+    let light = TableLight {
+        kind: LightKind::LiftCar,
+        key,
+        at: [f64::MAX / 4.0; 3],
+    };
+    assert_eq!(host(&table, &light, tol()).unwrap(), Host::RuntimeOwned);
 }
 
 pub(super) fn seat_t() -> f64 {
