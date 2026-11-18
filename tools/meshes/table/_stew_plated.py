@@ -52,14 +52,28 @@ SCRAP = "scallion"  # the bit left in the dried smear
 LIFT = 0.002  # studs a bundle sits above the cube bottom it rests on
 PILE_STEP = 0.012  # studs each stage's pile stands at least below the one before (the parts repeat some heights)
 
-# A heap (LOOK "plate_heap"): a height field over the cubes' tops, in that solid's material, with bundles on it.
-HEAP_SPREAD = 0.75  # a cube's mound reaches this many times its size out from its centre
-HEAP_REACH = 0.6  # the heap's disc reaches this many times a cube's size past the farthest cube
-HEAP_RINGS, HEAP_SEGMENTS = 16, 40
+# A heap (LOOK "plate_heap": its leaf and rib solids): a height field over the cubes' tops in the leaf's material
+# streaked with rib, with bundles on it.
+HEAP_SPREAD = 0.75  # a cube's mound reaches at least this many times its size out from its centre
+HEAP_SLOPE = 1.0  # and at least this many times its height: a heap of leaves slumps (about 45 degrees), no spires
+HEAP_BLEND = 0.015  # studs: the mounds merge with a little smoothing, each still its own lump
+HEAP_REACH = 0.6  # the heap's disc reaches this many times a cube's size past the farthest mound
+HEAP_RINGS, HEAP_SEGMENTS = 24, 56
 HEAP_TUCK = 0.003  # studs the heap's skirt sits under the plate's well top, so no seam shows
-HEAP_LUMPS = (14.0, 0.006)  # cycles per stud, studs
-HEAP_SURFACE = 0.5  # a cube whose top is within this share of its size of the heap's surface gets a bundle
-HEAP_PIECE = 1.3  # a surface bundle's plan size over its cube's (leaves lie spread)
+HEAP_LUMPS = (7.0, 0.018)  # cycles per stud, studs: lumps that break up the heap's outline
+HEAP_FOLDS = (20.0, 0.012)  # leaf folds over the heap (ridged noise): cycles per stud, studs
+FILM_LIFT = 0.0005  # studs a film on the plate stands off the well top, so its thin edge never meets the glaze
+HEAP_SURFACE = 0.6  # a cube whose top is within this share of its size of the heap's surface gets a bundle
+HEAP_PIECE = 1.7  # a surface bundle's plan size over its cube's (leaves lie spread)
+HEAP_WELL = 0.7  # the heap stays within this share of the plate's flat well from its centre: a ring of the broth
+# film shows round it, and a cube farther out lies in the film as a loose piece
+HEAP_MIN = 0.3  # a mound narrower than this share of its cube's size is dropped (its cube lies in the film)
+HEAP_RIB = (25.0, (0.66, 0.72), (1.0, 0.12, 1.0))  # thin rib streaks over the heap: cells per stud, noise band, stretch
+HEAP_RIB_WARM = ("Palette.Brass", 0.3, 0.25)  # the rib's colour: toward this by this share, then toward the leaf by
+# this share (a napa rib in chili paste is pale yellow-white flushed red, never grey)
+HEAP_SHEEN = (10.0, (0.4, 0.7))  # an uneven, mostly satin sheen: cells per stud, roughness range
+PLATE_TOFU = ("Palette.Brass", 0.25)  # plated tofu warms toward this by this share (the pot's tofu, under the stew)
+HEAP_RELIEF = (40.0, 0.0015)  # fine leaf creases: cells per stud, studs
 HEAP_SINK = 0.4  # a surface bundle sinks this share of its height into the heap
 
 # A bundle per parts cube: a body (a chunk, or a sheet folded over another), with a thin slice on top now and then.
@@ -125,25 +139,65 @@ def _fit_height(objs, top, target):
         o.location.z = top + (o.location.z - top) * f
 
 
-def _heap(name, food, top, mat):
-    """The heap over the cubes: (object, height(x, y)). Each cube raises a rounded mound to its top; the heap is their
-    highest, with soft lumps, and its skirt tucks under the well top."""
-    cx = sum(f[0] for f in food) / len(food)
-    cy = sum(f[1] for f in food) / len(food)
-    reach = max(math.hypot(f[0] - cx, f[1] - cy) + f[3] * HEAP_REACH for f in food)
+def _smax(a, b, k):
+    """A smooth maximum of a and b, blending over k."""
+    h = max(k - abs(a - b), 0.0) / k
+    return max(a, b) + h * h * k / 4
+
+
+def _heap_material(ctx, keys, broth, stain):
+    """The heap's surface: the leaf's material (keys[0]) with pale rib streaks (keys[1]'s colour), an uneven sheen and
+    fine creases, so it reads as leaves heaped in sauce."""
+    leaf, rib = keys
+    mat = _solids.material(ctx, leaf, broth, stain)
+    freq, band, stretch = HEAP_RIB
+    streak = cup.remap(mat, cup.noise(mat, sh.UNIT, freq, detail=2.0, stretch=stretch), *band, 0.0, 1.0, smooth=True)
+    rib_c = sh.blend(_solids.colour(ctx, rib, broth, stain), sh.rgb(ctx, HEAP_RIB_WARM[0]), HEAP_RIB_WARM[1])
+    rib_c = sh.blend(rib_c, _solids.colour(ctx, leaf, broth, stain), HEAP_RIB_WARM[2])
+    sh.base(mat, sh.mix(mat, streak, cup._base(mat), rib_c))
+    sheen = cup.remap(mat, cup.noise(mat, sh.UNIT, HEAP_SHEEN[0], detail=2.0), 0.3, 0.7, *HEAP_SHEEN[1])
+    mat.node_tree.links.new(sheen, cup.principled(mat).inputs["Roughness"])
+    cup.bump(mat, cup.noise(mat, sh.UNIT, HEAP_RELIEF[0], detail=3.0), 1.0, HEAP_RELIEF[1], sh.UNIT)
+    return mat
+
+
+def _heap(name, food, top, limit, mat):
+    """The heap over the cubes: (object, height(x, y)). Each cube raises a rounded mound to its top, as wide as a
+    slumped heap that tall but within `limit` of the plate's centre; the mounds merge smoothly, with soft lumps and
+    leaf folds, and the skirt tucks under the well top (and is pulled in to the limit)."""
+    mounds = []
+    for fx, fy, _, size, _, ftop in food:
+        r = min(max(size * HEAP_SPREAD, (ftop - top) * HEAP_SLOPE), limit - math.hypot(fx, fy))
+        if r >= size * HEAP_MIN:
+            mounds.append((fx, fy, r, ftop))
+    if not mounds:
+        return None, lambda x, y: top
+    cx = sum(m[0] for m in mounds) / len(mounds)
+    cy = sum(m[1] for m in mounds) / len(mounds)
+    reach = max(math.hypot(m[0] - cx, m[1] - cy) + m[2] for m in mounds)
     lump = mathutils.Vector((3.3, 1.7, 0.6))
+    fold = mathutils.Vector((-2.1, 4.4, 1.9))
 
     def height(x, y):
-        z = top - HEAP_TUCK
-        for fx, fy, _, size, _, ftop in food:
-            t = math.hypot(x - fx, y - fy) / (size * HEAP_SPREAD)
+        z = 0.0
+        for fx, fy, r, ftop in mounds:
+            t = math.hypot(x - fx, y - fy) / r
             if t < 1.0:
-                z = max(z, top + (ftop - top) * math.sqrt(1 - t * t))
-        if z > top:
-            z += HEAP_LUMPS[1] * noise.noise(mathutils.Vector((x, y, 0.0)) * HEAP_LUMPS[0] + lump)
-        return z
+                z = _smax(z, (ftop - top) * math.sqrt(1 - t * t), HEAP_BLEND)
+        if z <= 0.0:
+            return top - HEAP_TUCK
+        p = mathutils.Vector((x, y, 0.0))
+        rise = min(z / HEAP_BLEND, 1.0)  # the lumps and folds fade out toward the heap's foot
+        z += rise * HEAP_LUMPS[1] * noise.noise(p * HEAP_LUMPS[0] + lump)
+        z += rise * HEAP_FOLDS[1] * (1 - abs(noise.noise(p * HEAP_FOLDS[0] + fold)))
+        return top + z
 
     obj = _stew.polar(name, reach, HEAP_RINGS, HEAP_SEGMENTS, lambda x, y: height(x + cx, y + cy))
+    for v in obj.data.vertices:  # the skirt stays inside the well
+        rr = math.hypot(v.co.x + cx, v.co.y + cy)
+        if rr > limit:
+            k = limit / rr
+            v.co.x, v.co.y = (v.co.x + cx) * k - cx, (v.co.y + cy) * k - cy
     obj.location = (cx, cy, 0.0)
     obj.data.materials.append(mat)
     return obj, height
@@ -228,6 +282,17 @@ def _fit(obj, x, y, base, size, h, yaw):
     obj.location = (x, y, base + LIFT)
 
 
+def _inside(obj, r):
+    """Moves obj (placed by its location, turned only about z) in toward the plate's centre until all of it lies
+    within r: food stays inside the well."""
+    m = obj.location
+    reach = max(math.hypot(v.co.x + m.x, v.co.y + m.y) for v in obj.data.vertices)
+    d = math.hypot(m.x, m.y)
+    if reach > r and d > 0:
+        k = max(d - (reach - r), 0.0) / d
+        obj.location.x, obj.location.y = m.x * k, m.y * k
+
+
 def _egg_spoonful(name, size, lk, mat, pot, rnd):
     """A soft spoonful of custard, now and then with a fine scallion ring and sesame seeds on it."""
     r = size / 2 * EGG_SPREAD
@@ -259,14 +324,19 @@ def build(ctx, look):
     lk = _solids.looks(ctx, colour, look.get("stain", 0.0))
     egg = look["kind"] == "egg"
     heap_key = look.get("plate_heap")
+    heap_mat = _heap_material(ctx, heap_key, colour, look.get("stain", 0.0)) if heap_key else None
+    if heap_key:  # the tofu on the heap: warmed toward the pot's look
+        tofu = sh.blend(_solids.colour(ctx, "tofu", colour, look.get("stain", 0.0)), sh.rgb(ctx, PLATE_TOFU[0]),
+                        PLATE_TOFU[1])
+        lk["tofu"] = _solids.material_rgb(ctx, "tofu", tofu)
     top = well["top"]
     if egg:
         egg_mat = _stew.custard(ctx, look)
         pool_t = POOL_T * WHEY[1]
-        wet, dry = _egg_mats(ctx, _stew.custard_colour(ctx, look), top, pool_t)
+        wet, dry = _egg_mats(ctx, _stew.custard_colour(ctx, look), top + FILM_LIFT, pool_t)
     else:
         pool_t = POOL_T
-        wet, dry = _liquid_mats(ctx, colour, top, pool_t)
+        wet, dry = _liquid_mats(ctx, colour, top + FILM_LIFT, pool_t)
     kinds = [kind for kind, count in look["solids"] for _ in range(count)]
     targets = _targets(ctx, top)
     last_smear = None
@@ -275,11 +345,11 @@ def build(ctx, look):
         rnd = kit.rng(ctx, "liquid", stage)
         juice = ctx.find(JUICE, stage)
         smear = ctx.find(SMEAR, stage)
-        floor = top + (pool_t if juice else 0.0)
+        floor = top + FILM_LIFT + (pool_t if juice else 0.0)
         if juice:
             pool = _pool(ctx.mesh_name("Pool", stage), juice[0], rnd, pool_t,
                          EGG_SMEAR_EDGE / pool_t if egg else spill.MENISCUS)
-            pool.location.z = top
+            pool.location.z = top + FILM_LIFT
             pool.data.materials.append(wet)
             parts.append(pool)
         if smear:
@@ -288,14 +358,15 @@ def build(ctx, look):
         if sm is not None and (smear or not ctx.find(FOOD, stage)):
             s = _smear(ctx.mesh_name("Smear", stage), sm, rnd, SMEAR_T,
                        EGG_SMEAR_EDGE / SMEAR_T if egg else spill.MENISCUS)
-            s.location.z = floor if smear else top
+            s.location.z = floor if smear else top + FILM_LIFT
             s.data.materials.append(wet if smear else dry)
             parts.append(s)
         food = _food(ctx, stage)
         height = None
         if food and heap_key:
-            heap, height = _heap(ctx.mesh_name("Heap", stage), food, top, lk[heap_key])
-            pile.append(heap)
+            heap, height = _heap(ctx.mesh_name("Heap", stage), food, top, well["r"] * HEAP_WELL, heap_mat)
+            if heap is not None:
+                pile.append(heap)
         for i, (x, y, bottom, size, h, ftop) in enumerate(food):
             r_i = random.Random("%s/%.3f/%.3f" % (ctx.id, x, y))  # the same piece draws the same in every stage
             name = ctx.mesh_name("Piece", stage, i)
@@ -309,7 +380,8 @@ def build(ctx, look):
                     continue  # buried in the heap
                 o = _stew.stack(_bundle_kinds(kinds, r_i), lk, pot, r_i, name)
                 _fit(o, x, y, 0.0, size * HEAP_PIECE, None, r_i.uniform(0, 2 * math.pi))
-                o.location.z = surface - HEAP_SINK * max(v.co.z for v in o.data.vertices)
+                o.location.z = max(surface - HEAP_SINK * max(v.co.z for v in o.data.vertices), floor)
+                _inside(o, well["r"])
             else:
                 o = _stew.stack(_bundle_kinds(kinds, r_i), lk, pot, r_i, name)
                 _fit(o, x, y, max(bottom, floor), size, h, r_i.uniform(0, 2 * math.pi))
