@@ -4,17 +4,20 @@ own modeller so it looks the same (the meshes builder's ruling), fitted to the d
 The piece comes from the dish's builder: the banchan kinds and the garlic slice from table/_banchan_kinds.py with
 table/_banchan_look.py's materials (m1); the plated foods from the morsel_piece and morsel_inside of the helper whose
 DISHES serves the variant's food (table/_plated.py, m2: the noodles, the rices and Default; table/_plated_food.py, m3:
-the pancakes, desserts, corn dogs and tea set; table/_stew.py, m4: the stews and the steamed egg). This module gives
-the piece one complete UV layer, turns its long axis onto the parts piece's, scales it to that box's length and stands
-it on the box's floor, then, for each bite stage, cuts a toothed bite (table/_bite.py's jaw, extruded as a prism and
-subtracted) taking (n - k) / n of its footprint from one end; the cut face takes the food's inside material. At b0 it
-is gone (no mesh).
+the pancakes, desserts, corn dogs and tea set; table/_stew.py, m4: the stews and the steamed egg). This module makes
+the piece one closed, outward-facing solid with one complete UV layer (a piece built open underneath, as it sits on
+the plate, is capped: held up, its underside shows), turns its long axis onto the parts piece's, scales it to that
+box's length and stands it on the box's floor, then, for each bite stage, cuts a toothed bite (table/_bite.py's jaw,
+extruded as a prism and subtracted) taking (n - k) / n of its footprint from one end; the cut face takes the food's
+inside material, and the result is closed and turned outward again (a loose bit the bite left in the air is dropped;
+one at the piece's floor is its body). At b0 it is gone (no mesh).
 
     banchan_piece(ctx, name, key, seed)        -> (obj, inside material): a banchan kind's piece and its inside
     plated_owner(food)                         the plated helper module serving a menu key
     plated_piece(ctx, name)                    -> (obj, inside material): the variant's plated food's morsel
     held_stages(ctx, make, maps, uniform)      tags one mesh per bite stage from make(name) -> (obj, inside)
     plated_stages(ctx)                         held_stages over plated_piece: a per-food module's whole build
+    close_solid(obj)                           welds obj, caps each open rim and turns every face outward
     complete_uv(obj)                           keeps obj's own UVs when they cover every face, else smart-unwraps it
     fit_to_box(obj, box)                       turns, scales and moves obj onto a dumped stage box
     bite_solid(obj, share, seed, inside)       cuts the bite from obj (an exact boolean)
@@ -232,9 +235,9 @@ def _prism(name, loop, z0, z1, mat, uv_name):
 def bite_solid(obj, share, seed, inside):
     """Cuts a toothed bite from obj taking `share` of its plan footprint from one end of its long axis: the jaw (as
     _bite.solve lays it on the footprint's hull) extruded through the piece and subtracted. The cut faces take
-    `inside`."""
+    `inside`. The result is closed again and its faces turned outward (a held piece shows every side)."""
+    close_solid(obj)
     complete_uv(obj)
-    _weld(obj)
     co = _world(obj)
     c, ax = _axis(co[:, :2])
     ang = math.atan2(ax[1], ax[0])
@@ -250,10 +253,12 @@ def bite_solid(obj, share, seed, inside):
     mod.operation = "DIFFERENCE"
     mod.solver = "EXACT"
     mod.use_self = True
+    mod.use_hole_tolerant = True  # a dish's piece can carry small gaps its modeller never saw on the plate
     mod.material_mode = "TRANSFER"
     mod.object = cutter
     geometry.apply_modifiers(obj)
     bpy.data.objects.remove(cutter)
+    close_solid(obj)
     _drop_floaters(obj)
     _drop_empty_slots(obj)
     return obj
@@ -298,7 +303,8 @@ def complete_uv(obj):
 
 
 def _drop_floaters(obj):
-    """Removes small loose bits the bite left resting on nothing (a seed whose leaf was bitten away)."""
+    """Removes small loose bits the bite left resting on nothing (a seed whose leaf was bitten away). A bit that
+    reaches the piece's floor is never one: a piece of many small parts (a clump of grains) keeps its body."""
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bm.verts.ensure_lookup_table()
@@ -318,6 +324,7 @@ def _drop_floaters(obj):
                     stack.append(o)
         islands.append(island)
     co = np.array([v.co[:] for v in bm.verts])
+    floor = co[:, 2].min()
     drop = []
     for island in islands:
         if len(island) >= FLOATER * len(bm.verts):
@@ -325,6 +332,8 @@ def _drop_floaters(obj):
         idx = np.array([v.index for v in island])
         mine = co[idx]
         lo = mine[:, 2].min()
+        if lo <= floor + REST:
+            continue
         reach = max(np.ptp(mine[:, 0]), np.ptp(mine[:, 1])) / 2 + REST
         centre = mine[:, :2].mean(axis=0)
         others = np.setdiff1d(np.arange(len(co)), idx)
@@ -339,15 +348,54 @@ def _drop_floaters(obj):
     obj.data.update()
 
 
-def _weld(obj):
+def _cap_uv(face, uv):
+    """Lays a cap face's corners flat in its own plane, in 0..1 (the pipeline packs it as its own island)."""
+    face.normal_update()
+    n = np.array(face.normal)
+    if not np.any(n):
+        n = np.array([0.0, 0.0, 1.0])
+    u = np.cross(n, np.eye(3)[int(np.argmin(np.abs(n)))])
+    u /= np.linalg.norm(u)
+    v = np.cross(n, u)
+    co = np.array([lp.vert.co[:] for lp in face.loops])
+    flat = np.column_stack([co @ u, co @ v])
+    flat -= flat.min(axis=0)
+    flat /= max(float(np.ptp(flat, axis=0).max()), 1e-9)
+    for lp, (a, b) in zip(face.loops, flat):
+        lp[uv].uv = (a, b)
+
+
+def close_solid(obj):
+    """Makes obj one closed, outward-facing solid: welds near vertices, caps each open rim (a piece built open
+    underneath, a gap a cut left) with faces of the material beside it, laid flat in the UVs, and turns every face
+    outward (Roblox culls back faces). Prints what it capped and any edge still open, for the run's log. Applies obj's
+    modifiers first (a solidify or subdivision a modeller left on the piece shapes what is closed)."""
+    if obj.modifiers:
+        geometry.apply_modifiers(obj)
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=WELD)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=WELD)
+    rims = [e for e in bm.edges if e.is_boundary]
+    caps = bmesh.ops.holes_fill(bm, edges=rims, sides=0)["faces"] if rims else []
+    uv = bm.loops.layers.uv.active
+    for f in caps:
+        beside = [g.material_index for e in f.edges for g in e.link_faces if g is not f]
+        if beside:
+            f.material_index = max(set(beside), key=beside.count)
+        if uv is not None:
+            _cap_uv(f, uv)
+    if caps:
+        bmesh.ops.triangulate(bm, faces=caps, quad_method="BEAUTY", ngon_method="BEAUTY")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    still = sum(1 for e in bm.edges if not e.is_manifold)
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.update()
+    if caps or still:
+        print("m7 close %s: %d open edges capped by %d faces, %d edges not manifold after" % (
+            obj.name, len(rims), len(caps), still))
+    return still
 
 
 def _drop_empty_slots(obj):
@@ -395,6 +443,7 @@ def held_stages(ctx, make, maps=MAPS, uniform=None):
     out = []
     for stage, share in _held.bitten_stages(ctx):
         obj, inside = make(ctx.mesh_name(stage))
+        close_solid(obj)
         complete_uv(obj)
         fit_to_box(obj, parts_box(ctx, stage))
         if share > 0:
