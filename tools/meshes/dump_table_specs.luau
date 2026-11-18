@@ -561,6 +561,8 @@ do
 		end
 		return list
 	end
+	-- a held piece is one bite of a strip: Kit.Food.Grill.Strip.Pieces to a strip, so a share of 1 / Pieces of its length
+	local BITE_SHARE = 1 / Kit.Food.Grill.Strip.Pieces
 	for _, c in comboList do
 		local opts = { class = c.class, seed = 1 }
 		item("meat_" .. c.key, {
@@ -577,10 +579,10 @@ do
 			select = meatSelect(RECIPE.Piece, c),
 			constructor = "FoodModels.meat",
 			class = c.class,
-			variant = { cut = c.cut, class = c.class, seed = 1 },
+			variant = { cut = c.cut, class = c.class, seed = 1, share = BITE_SHARE },
 			held = true,
 			levelShown = true,
-			build = atOrigin(FoodModels.meat, c.cut, { class = c.class, seed = 1, name = "Piece" }),
+			build = atOrigin(FoodModels.meat, c.cut, { class = c.class, seed = 1, name = "Piece", share = BITE_SHARE }),
 			stages = biteStages(Hand.ITEM.Piece),
 		})
 		item("meat_plate_" .. c.key, {
@@ -1024,6 +1026,7 @@ do
 		Eat = plain(Eat, 0, {}),
 		Pour = plain(Pour, 0, {}),
 		Stew = plain(Kit.Food.Stew, 0, {}),
+		GrillStrip = plain(Kit.Food.Grill.Strip, 0, {}),
 		Table = plain(T, 0, {}),
 	}
 
