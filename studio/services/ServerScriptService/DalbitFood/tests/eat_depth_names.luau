@@ -90,7 +90,9 @@ test("the Kit blocks carry their numbers", function()
 	assert(E.Etiquette.RefillSeconds > 0 and E.Flash.Seconds > 0, "Etiquette or Flash")
 	assert(E.Summary.CardSeconds > 0 and E.Summary.PageSeconds > 0, "Summary")
 	assert(P.Earn.Perfect > 0 and P.Earn.Wrap > 0 and P.Perfect.Cap > 0 and P.Bond.Cap > 0, "Profile")
-	assert(table.find(P.Counters, "wrapsFound") ~= nil, "wrapsFound")
+	assert(table.find(P.Counters, EatDepthNames.STAT.WrapsFound) ~= nil, "wrapsFound")
+	local W = Kit.Food.Wraps
+	assert(W.BadgeTries >= 1 and W.BadgeGap > 0, "badge tries")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

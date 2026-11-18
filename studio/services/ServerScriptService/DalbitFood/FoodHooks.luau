@@ -36,7 +36,7 @@
 --   setPouredListener(listener: ((char: Model, target: Instance) -> ())?)   sets or clears the listener poured forwards to;
 --       it starts as the tablets' (FoodTablets.poured: the table's bond, FoodBond)
 --   eatConnected(eat: any)      Food.server calls it once Eat connects: keeps the Eat API and passes it to the tablets
---       (FoodTablets.eatConnected: the bond hears the sips)
+--       (FoodTablets.eatConnected, with the meals: the bond hears the sips, and the bites get their moments)
 --   eatApi() -> any?            the Eat API eatConnected kept, nil before it
 -- onOrder also fires world.orderEvent (ServerStorage.DalbitFood.OrderPlaced) with (player, tableKey) for an order taken.
 -- Values: Kit.Food.Table, Kit.Food.Menu (GiftMaxOpen).
@@ -293,7 +293,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		end,
 		eatConnected = function(eat: any)
 			eatApi = eat
-			tablets.eatConnected(eat)
+			tablets.eatConnected(eat, meals)
 		end,
 		eatApi = function(): any?
 			return eatApi

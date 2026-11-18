@@ -35,7 +35,8 @@
 --   reset()                     forgets the tablet places' records and the Open tables' clearing, the bonds and the meal
 --       summaries' tallies (a new Building)
 --   poured(char, target)        a pour's end (FoodHooks.poured): a table's bond hears it (FoodBond)
---   eatConnected(eat)           Eat has connected (FoodHooks.eatConnected): the bond hears the sips
+--   eatConnected(eat, meals)    Eat has connected (FoodHooks.eatConnected; meals is FoodMeals'): the bond hears the sips, and
+--       each bite gets its moment and each wrap its book (EatMomentsWorld)
 --   checked(player, key, mealId?)   a CHECK (FoodHooks.onCheck): the player's bond MOON is paid and the table's meal summary
 --       written on its tablet (FoodBondWorld.checked)
 -- The tables' bonds and meal summaries are FoodBondWorld's (FoodBond, FoodSummary): built here, stepped by notes and reset.
@@ -48,6 +49,7 @@ local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's 
 local FoodNames = require("./FoodNames")
 local FoodState = require("./FoodState")
 local FoodBondWorld = require("./FoodBondWorld")
+local EatMomentsWorld = require("./EatMomentsWorld")
 local TableWatch = require("./TableWatch")
 local SettingSpots = require("./SettingSpots")
 
@@ -78,7 +80,7 @@ export type FoodTablets = {
 	notes: (says: Says) -> (),
 	reset: () -> (),
 	poured: (char: Inst, target: Inst) -> (),
-	eatConnected: (eat: Inst) -> (),
+	eatConnected: (eat: Inst, meals: Inst) -> (),
 	checked: (player: Inst, key: string, mealId: string?) -> (),
 }
 
@@ -457,6 +459,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	end
 
 	local bondWorld = FoodBondWorld.new(m, world, st)
+	local momentsWorld = EatMomentsWorld.new(m, world)
 
 	local function notes(says: Says)
 		screens(says)
@@ -470,7 +473,10 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		placeOf = placeOf,
 		notes = notes,
 		poured = bondWorld.poured,
-		eatConnected = bondWorld.eatConnected,
+		eatConnected = function(eat: Inst, meals: Inst)
+			bondWorld.eatConnected(eat)
+			momentsWorld.eatConnected(eat, meals)
+		end,
 		checked = bondWorld.checked,
 		reset = function()
 			bondWorld.reset()

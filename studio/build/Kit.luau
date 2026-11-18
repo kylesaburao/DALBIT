@@ -16398,6 +16398,8 @@ end
 -- extra's Titles entry before Suffix) and its line (Separator between the contents and the sauce's name)
 Kit.Food.Wraps = {
 	BadgeId = 0, -- the Roblox badge SSAM MASTER, awarded with the 20th classic; 0 until the user creates it
+	BadgeTries = 3, -- the award is tried this many times, BadgeGap seconds apart, before it is warned of (FoodWraps' world)
+	BadgeGap = 2,
 	Ingredients = {
 		Items = {
 			Samgyeopsal = "PorkBelly",

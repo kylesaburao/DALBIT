@@ -67,11 +67,16 @@
 --       ServerStorage.<Eat.ServerFolder>.<Table.SpillEvent> (player, mealId, count) and returns the count, or nil with
 --       a warning (once until their next meal) when they have no meal. The profile decides the debit
 --       (ProfileRules.spill)
+--   notePerfect(player) -> string?   one more PERFECT piece in the eater's meal (brief 74 item 3; MealMoon.perfectBite): the
+--       grant id's tail "<mealId>:<n>" (n the piece's number in the meal), or nil, with a warning once until the next meal
+--       when they have no meal, and quietly at Kit.Profile.Perfect.Cap
+-- A meal's bite that takes its count to Kit.Food.Eat.Full.Bites (MealMoon.fullness) sets the player's attribute
+-- EatDepthNames.ATTR.MealFullAt to the server clock; a new meal clears it.
 -- The Spill event is made fresh here, beside MealComplete. Each meal's MOON record (MealMoon) is kept beside the meal
 -- and dropped with it.
 -- noteChef also fires world.perfectEvent (ServerStorage.DalbitFood.PerfectPiece, player) once per grilled piece of a
 -- player seated with an open meal (MealMoon.perfectPieces): a perfectly grilled piece, the profile's GRILL MASTER count.
--- Values: Kit.Food.Table (SittingGrace, SpillEvent), Kit.Food.Place.Hold, Kit.Food.Eat.SipAtAttribute, Kit.Food.Menu,
+-- Values: Kit.Food.Table (SittingGrace, SpillEvent), Kit.Food.Place.Hold, Kit.Food.Eat (SipAtAttribute, Full.Bites), Kit.Profile.Perfect.Cap, Kit.Food.Menu,
 -- Kit.Food.Tools (CarriedFolder, ToolAttr: Id, MealKey).
 local FoodState = require("./FoodState")
 local FoodFollow = require("./FoodFollow")
@@ -79,6 +84,7 @@ local MealMoon = require("./MealMoon")
 local TableHolds = require("./TableHolds")
 local FoodNames = require("./FoodNames")
 local EatNames = require("./EatNames")
+local EatDepthNames = require("../../ReplicatedStorage/DalbitFood/EatDepthNames")
 
 -- the shared state's types (FoodState's)
 type State = FoodState.State
@@ -112,6 +118,7 @@ export type FoodMeals = {
 	served: (tray: any) -> (),
 	noteChef: (actor: any, grilled: number, burnt: number) -> boolean,
 	noteSpill: (player: Inst) -> number?,
+	notePerfect: (player: Inst) -> string?,
 	setFollow: (fn: Follow) -> (),
 	setOnShift: (fn: ((player: Inst) -> boolean)?) -> (),
 	mealIdOf: (player: Inst) -> string?,
@@ -487,6 +494,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		meals[player] = meal
 		moon[player] = MealMoon.new()
 		warned[player] = nil
+		player:SetAttribute(EatDepthNames.ATTR.MealFullAt, nil) -- a new meal is not yet full
 		return meal
 	end
 
@@ -621,7 +629,11 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		character:GetAttributeChangedSignal(E.SipAtAttribute):Connect(function()
 			local meal = creditMeal(player)
 			if meal ~= nil then
+				local before = meal.bites
 				meal.bites += 1
+				if MealMoon.fullness(before, meal.bites, E.Full.Bites) then
+					player:SetAttribute(EatDepthNames.ATTR.MealFullAt, world.now())
+				end
 			else
 				lost(player, "a bite or sip outside a meal")
 			end
@@ -696,6 +708,20 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		return count
 	end
 
+	-- one more PERFECT piece for the eater's meal (MealMoon.perfectBite): "<mealId>:<n>", the n-th of the meal, or nil with
+	-- no meal (warned once until the next) or at Kit.Profile.Perfect.Cap
+	local function notePerfect(player: Inst): string?
+		local meal, rec = creditMeal(player)
+		if meal == nil or rec == nil then
+			lost(player, "a PERFECT piece outside a meal")
+			return nil
+		end
+		if not MealMoon.perfectBite(rec, Kit.Profile.Perfect.Cap) then
+			return nil
+		end
+		return FoodRules.mealId(meal.key, player.UserId, meal.startMs) .. ":" .. tostring(rec.perfect)
+	end
+
 	return {
 		step = step,
 		endMeal = endMeal,
@@ -705,6 +731,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		served = served,
 		noteChef = noteChef,
 		noteSpill = noteSpill,
+		notePerfect = notePerfect,
 		setOnShift = function(fn: ((player: Inst) -> boolean)?)
 			onShiftFn = fn
 		end,
