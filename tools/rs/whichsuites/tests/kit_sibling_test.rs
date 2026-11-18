@@ -49,11 +49,14 @@ Kit.Store = {
 return Kit.Store
 ";
 
-/// The function form's opening line at each arity Kit calls it with.
-const FUNCTION_HEADS: [&str; 3] = [
+/// The function form's opening line at each arity Kit calls it with, untyped and typed.
+const FUNCTION_HEADS: [&str; 6] = [
     "return function(Kit)",
     "return function(Kit, Plan)",
     "return function(Kit, Plan, outer)",
+    "return function(Kit: Kit)",
+    "return function(Kit: Kit, Plan: Plan)",
+    "return function(Kit: Kit, Plan: Plan, outer: Outer)",
 ];
 
 /// A function-form body that reads Kit's top-level locals through `outer`.
