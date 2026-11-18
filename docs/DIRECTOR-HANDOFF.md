@@ -9,6 +9,12 @@ Builders started this session from their area files (the user chose all eight ar
 Plays for food (71+73 recheck), lasers (brief 76 item 13) and meshes wait for a place.
 Lasers' open questions answered by the director, keeping today's build: no RoomShow means no gate; STAFF force at
 room level draws (fix stepOf LEVELS); merged onset all-or-nothing and STAFF unchopped accepted; score follows brief 76.
+Split (the user, 2026-11-17: "To reduce overhead in this session, handoff half of your builders to session \"d2\""):
+**d2** takes lasers, meshes, rust, gust (each pauses here, commits its area file, d2 starts a new builder from it);
+dir5 keeps npc-clock, sky-car, quality, food, all four Rojo serves, the auto-pull, moves and the MOONLIGHT/Play queue
+(d2 asks dir5 before any MOONLIGHT turn or Play). Cross-session dependencies go director to director.
+Place lending: TestPlace lent to food (a50192c6b) for the 71+73 recheck Play, then back to npc-clock; TestPlace2 at
+d509e6437 (sky-car 75/80 + npc-clock skycar-desk, one Play covering both, since TestPlace lacks the bay stands).
 Director to-do: point the skill's `msizes disk` line at `tools/rs/bin/msizes` once
 `rust-msizes-bin` lands.
 
