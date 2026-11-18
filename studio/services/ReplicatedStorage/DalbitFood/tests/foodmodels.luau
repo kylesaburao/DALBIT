@@ -507,12 +507,13 @@ do
 	check(sojuLaid.SojuBottle == 1 and sojuLaid.SojuGlass == 2, "Soju lays a soju bottle and two shot glasses")
 	-- every drink item comes in its vessel (brief 72 item 18, the user's map; the expected table is this test's own, so a
 	-- drink that falls to the soju bottle and shot glass by default, or a vessel moved to another drink, fails here). A
-	-- poured drink lays no bottle. Somaek and the champagne tower lay as they did (the tower's coupes are the bars' parts)
+	-- poured drink lays no bottle. Somaek lays a beer and a soju bottle with beer glasses; the champagne tower lays as it did (the tower's coupes are the bars' parts)
 	do
 		local SOJU = { bottle = "SojuBottle", glass = "SojuGlass" }
 		local expected = {
-			Soju = SOJU, GrapefruitSoju = SOJU, YujaSoju = SOJU, Somaek = SOJU, ChampagneTower = SOJU,
+			Soju = SOJU, GrapefruitSoju = SOJU, YujaSoju = SOJU, ChampagneTower = SOJU,
 			Beer = { bottle = "BrownBottle", glass = "BeerGlass" },
+			Somaek = { bottles = { "BrownBottle", "SojuBottle" }, glass = "BeerGlass" },
 			Makgeolli = { bottle = "BrassKettle", glass = "BrassBowl" },
 			BarleyTea = { bottle = "Teapot", glass = "TeaCup" },
 			FullMoon = { glass = "HighballGlass" }, BlueHour = { glass = "HighballGlass" },
@@ -530,8 +531,11 @@ do
 				local got = laid(it.key)
 				local ok = want ~= nil and got[want.glass] == 2
 				if want ~= nil then
-					local bottles = if want.bottle ~= nil then math.ceil(2 / T.GlassesPerBottle) else 0
-					ok = ok and (if want.bottle ~= nil then got[want.bottle] == bottles else true)
+					local list = want.bottles or (if want.bottle ~= nil then { want.bottle } else {})
+					local bottles = #list * math.ceil(2 / T.GlassesPerBottle)
+					for _, name in list do
+						ok = ok and got[name] == math.ceil(2 / T.GlassesPerBottle)
+					end
 					local count = 0
 					for _, n in got do
 						count += n
