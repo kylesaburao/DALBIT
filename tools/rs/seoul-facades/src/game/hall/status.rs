@@ -4,7 +4,8 @@
 //! but making no part, no light and no Seat. The facade's sub-mullions at the balcony openings stand in the junction's
 //! bay elements, so the junction package makes them (`game::junction::bays::hall_subs`, [`Status::Junction`]): one
 //! writer an element. The user accepted v3 (brief 66 answer 21.29), so every class of it is
-//! built but the cab's ceiling panel ([`ClassId::CabLight`]), which the lifts runtime's moving cab replaces; a class a
+//! built but the cab's ceiling panel ([`ClassId::CabLight`]), which the lifts runtime's moving cab owns
+//! ([`Status::RuntimeOwned`]); a class a
 //! later version adds waits here until it is switched on. The corridor's deck classes stand both in the
 //! tower and on the bridges and balconies, so the status reads a row's key as well as its class. A light or a Seat
 //! takes its host piece's status.
@@ -47,6 +48,8 @@ pub enum Status {
     NotYet,
     /// Built by the junction package in the facade's own elements, with the hall on (module doc); the hall makes none.
     Junction,
+    /// Built at run time by the lifts runtime (brief 82's moving park lift cab); the hall makes no part or light for it.
+    RuntimeOwned,
 }
 
 /// The status of a row of class `class` in the element `key` (module doc).
@@ -77,7 +80,7 @@ pub fn status(class: ClassId, key: HallKey) -> Status {
             Built(Package::Tower)
         }
         // The moving cab's runtime builds its own ceiling panel and light (`docs/prompts/82-moving-park-lift.md` item 8).
-        C::CabLight => Status::NotYet,
+        C::CabLight => Status::RuntimeOwned,
         C::Lawn | C::Moss | C::BedEdge | C::PondFloor | C::Water | C::PondRim | C::Island | C::Stone => {
             Built(Package::Ground)
         }
