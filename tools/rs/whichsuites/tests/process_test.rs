@@ -141,10 +141,7 @@ fn a_process_script_runs_its_own_tests_and_the_smoke_run_not_its_readers() {
         want,
         "hold.py lists a suite that reaches it through a module, or misses its own test or the smoke run"
     );
-    assert!(
-        result.full.is_empty() && result.unread.is_empty(),
-        "hold.py asks for the full suite"
-    );
+    assert!(result.full.is_empty(), "hold.py asks for the full suite");
     let lines = report_lines(&result);
     assert_eq!(
         lines[1],
@@ -171,7 +168,7 @@ fn land_sh_and_machine_lock_no_longer_ask_for_the_full_suite() {
     let mut want = smoke();
     want.insert(NAMES_LAND.to_owned(), Tier::Closure);
     assert!(
-        picks(&result) == want && result.unread.is_empty() && result.full.is_empty(),
+        picks(&result) == want && result.full.is_empty(),
         "land.sh asks for the full suite, or misses the test that names it: {:?}",
         report_lines(&result)
     );
@@ -236,14 +233,14 @@ fn the_dashboards_tests_are_suites_for_its_files() {
     );
     let result = analysis(&[DASH_PAGE]);
     assert!(
-        picks(&result) == BTreeMap::from([(DASH_TEST.to_owned(), Tier::Folder)]) && result.unread.is_empty(),
+        picks(&result) == BTreeMap::from([(DASH_TEST.to_owned(), Tier::Folder)]),
         "a dashboard file no suite is found to read doesn't run the dashboard's suites: {:?}",
         report_lines(&result)
     );
     let unread_py = format!("{DASH_TOOLS}/unread.py");
     let result = analysis(&[unread_py.as_str()]);
     assert!(
-        result.unread.is_empty() && result.full.is_empty() && picks(&result).contains_key(DASH_TEST),
+        result.full.is_empty() && picks(&result).contains_key(DASH_TEST),
         "an unread dashboard module asks for the full suite"
     );
     let names: BTreeSet<String> = analysis(&[DASH_SERVER, LEAF])

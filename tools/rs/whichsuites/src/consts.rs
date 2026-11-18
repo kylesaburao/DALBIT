@@ -13,8 +13,6 @@ pub const RUN_LINE: &str = "tools/rs/bin/run_suites";
 pub const FULL_REASON: &str = "run the full suite: ";
 /// `FULL_SHARED`.
 pub const FULL_SHARED: &str = "shared test infrastructure changed: ";
-/// `FULL_UNREAD`.
-pub const FULL_UNREAD: &str = "no suite reads ";
 /// `FULL_ONLY`.
 pub const FULL_ONLY: &str = concat!(
     "run only the line above, once: the full run replaces any listed suites, so don't run a list of suites ",
@@ -37,8 +35,6 @@ pub const SH_EXT: &str = ".sh";
 pub const SCANNED_EXTS: [&str; 3] = [LUAU_EXT, PY_EXT, SH_EXT];
 /// `READABLE_EXTS`.
 pub const READABLE_EXTS: [&str; 7] = [LUAU_EXT, PY_EXT, SH_EXT, ".json", ".md", ".txt", ".csv"];
-/// A changed file of these that no suite reads can't be attributed (`ATTRIBUTED_EXTS`).
-pub const ATTRIBUTED_EXTS: [&str; 5] = [LUAU_EXT, PY_EXT, SH_EXT, ".json", ".csv"];
 /// `DOCS_PREFIX`.
 pub const DOCS_PREFIX: &str = "docs/";
 /// The one place under docs/ that holds code: `docs_only` (the parity cases) counts a path with it as code (`DOCS_TOOLS`).
@@ -71,17 +67,11 @@ pub static KIT_FILES: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
 });
 /// `BUILD_MOCK_MODULE`.
 pub const BUILD_MOCK_MODULE: &str = "build_mock_test";
-/// The one shared-infrastructure file that is walked (luau_bundle imports long_string from it).
-pub const BUILD_MOCK_FILE: &str = "studio/gates/tests/build_mock_test.py";
-/// `FULL_SUITE_FILES`: shared test infrastructure, which every suite (or every Kit reader) runs on.
-pub const FULL_SUITE_FILES: [&str; 6] = [
-    BUNDLE_RUNNER,
-    KIT_SOURCE_FILE,
-    BUILD_MOCK_FILE,
-    "studio/npc/tests/kit.luau",
-    "studio/npc/tests/kitload.luau",
-    "studio/club/tests/KitShim.luau",
-];
+/// `FULL_SUITE_FILES`: the shared runners no suite names as a read, which the bundled suites (`luau_bundle.py`) and the
+/// Kit readers (`kit_source.py`, which builds the Kit chunk every `kit` source hands them) run through, so only a full
+/// run can say which a change reaches. A shared module a suite requires or imports (the Kit stubs and shims,
+/// build_mock_test) isn't here: the suites that read it are picked by their reads.
+pub const FULL_SUITE_FILES: [&str; 2] = [BUNDLE_RUNNER, KIT_SOURCE_FILE];
 /// Listed for every Kit change (`EVERY_KIT_FIELD`): its check compares the digests of the Kit values the show compiler
 /// reads (the numerics manifest's `kitReads`), and which values those are only a compiler run can say, so no
 /// changed field's name can rule it out.
@@ -176,14 +166,11 @@ pub fn is_kit_file(path: &str) -> bool {
     KIT_FILES.contains(&path)
 }
 
-/// Whether `path` isn't walked for reads (`NOT_WALKED`): shared infrastructure but build_mock_test, Kit's files, the
+/// Whether `path` isn't walked for reads (`NOT_WALKED`): the shared runners, Kit's files, the
 /// plan, and the process scripts, whose reads are the tools they drive (land.sh names the gate, the show generator and
 /// whole folders), not the inputs of a suite that names or loads them.
 pub fn is_not_walked(path: &str) -> bool {
-    (is_full_suite_file(path) && path != BUILD_MOCK_FILE)
-        || is_kit_file(path)
-        || path == PLAN_FILE
-        || PROCESS_SCRIPTS.contains(&path)
+    is_full_suite_file(path) || is_kit_file(path) || path == PLAN_FILE || PROCESS_SCRIPTS.contains(&path)
 }
 
 /// True for a path under DASH_TOOLS, whose own suites check it.
