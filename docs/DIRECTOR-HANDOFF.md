@@ -25,6 +25,7 @@ Split (the user, 2026-11-17: "To reduce overhead in this session, handoff half o
 dir5 keeps npc-clock, sky-car, quality, food, all four Rojo serves, the auto-pull, moves and the MOONLIGHT/Play queue
 (d2 asks dir5 before any MOONLIGHT turn or Play). Cross-session dependencies go director to director.
 TestPlace6 closed again 2026-11-17 (serve stopped; lasers-76 ad319c375 is several steps from its item 13 Play; d2 asks to reopen).
+MOONLIGHT saved by the user 2026-11-17 after quality's turn70q (q70-ledge, q70-dupes, q70-buildperf; check Play PASS); Building, context and district live at 46edd91a5.
 Place lending: TestPlace lent to food (a50192c6b) for the 71+73 recheck Play, then back to npc-clock; TestPlace2 at
 d509e6437 (sky-car 75/80 + npc-clock skycar-desk, one Play covering both, since TestPlace lacks the bay stands).
 
