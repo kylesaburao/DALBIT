@@ -27,7 +27,7 @@ DETAILS = (  # close-ups for the judge: (label, centre [x, y, z] studs, framed w
 MAPS = [MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]
 
 RICE_ROUGH = 0.5  # rice fried in a little oil: dry grains with a faint sheen
-GRAIN_SCALE = 0.8  # fried rice's grains against steamed rice's: smaller, dried out in the pan
+GRAIN_SCALE = 0.7  # fried rice's grains against steamed rice's: smaller, dried out in the pan
 GRAIN_VARY = (150.0, 0.08)  # the grains' colour variation: cells per stud, value swing
 # the modelled grains, dealt in turn: mostly red-orange, some the paste missed (still cream), some crisped brown
 GRAIN_DEAL = ("red", "cream", "red", "browned", "red", "cream", "pale")
@@ -39,7 +39,7 @@ BODY_MOTTLE = (0.6, 0.05)  # a gentle mottle over the body (cells per grain leng
 BROWNED = (0.62, 0.75, -0.35)  # the body's crisped patches (noise band) and a browned grain's value
 BODY_BROWN = -0.2  # the body's crisped patches' value: lower in contrast than a whole browned grain
 OIL_SHEEN = (0.3, 0.6)  # the rice's roughness where the oil coats it, and where it is dry
-FULL_GRAINS = 260  # modelled grains on the full mound (the body's colour and relief carry the rest)
+FULL_GRAINS = 230  # modelled grains on the full mound (the body's colour and relief carry the rest)
 POWER = 0.6  # the mound: spooned up, softer than a turned-out bowl
 MOUND_R = 0.82  # the mound's radius as a share of the parts' full reach
 # looks with no Kit finish of their own, from the nearest Kit looks: (base, toward, mix, value, saturation)
@@ -61,11 +61,13 @@ EGG_WRINKLE = 0.0012  # studs: the crisp edge's wrinkled, blistered relief
 YOLK_HALO = (1.25, 0.35)  # the yolk's colour bleeding into the white round it: radius (a share of the yolk's), strength
 YOLK_RUN = (1.1, 0.55)  # a broken yolk run over the white: radius (a share of the yolk's), its roughness
 YOLK_EDGE = 0.3  # how far a noise breaks the yolk's painted edge (a share of its radius)
-KIMCHI_ROUGH = 0.75  # kimchi fried soft: matte
+KIMCHI_ROUGH = 0.85  # kimchi fried soft: matte
+KIMCHI_ROUND = 0.6  # a scrap's top eases down toward its torn edge (no glassy cut wall)
 KIMCHI_TEXTURE = (60.0, -0.18, 220.0, 0.06, -0.35)  # darker veins along a scrap (cells per stud, value) and chili
 # flecks (cells per stud, density, value)
 GIM_ROUGH = 0.85  # laver is dull
-PORK_ROUGH = 0.6
+PORK_ROUGH = 0.78  # fried pork: matte
+PORK_CUT = (0.3, 2, 0.15)  # its bevel (a share of its thinnest side), the bevel's rounds, its corners' jitter
 SESAME_ROUGH = 0.6
 TEAR = 0.18  # how ragged a torn scrap's edge is (kimchi, laver)
 KIMCHI_REACH = 0.72  # kimchi scraps lie this far out on the mound at most: whole on its top, never folded down its edge
@@ -112,13 +114,13 @@ YOLK_PATCH = {"whole": PATCH["yolk"], "pierced": (_P0[0] + _P0_HALF, _P0[1], _P0
 EGG_SHAPE = {"whole": (1.0, 0.15, 1.0), "pierced": (1.0, 0.15, 1.0), "broken": (0.75, 0.25, 1.0),
              "scrap": (0.35, 0.3, 0.8)}  # the white's radius (a share of EGG_R), its outline's wobble (torn soft lobes,
 # never shards) and its thickness (a share of EGG_T)
-EGG_ROUND = 0.8  # how much of its thickness a white gives up toward its rim: a cooked white's rounded edge
+EGG_ROUND = 0.9  # how much of its thickness a white gives up toward its rim: a cooked white's soft rounded edge
 EGG_BRIDGE = 0.5  # a white spans hollows narrower than this share of its radius (pp.Smoothed): no sharp folds
 SCRAP_CRUMPLE = (0.08, 0.05)  # cm: the leftover scrap's rumple and twist
 YOLK_LOW = {"whole": 1.0, "pierced": 0.7}  # the yolk's height, a share of YOLK_H: pierced, it has slumped
 YOLK_COOKED = (0.15, 0.55, 26.0, 0.0006)  # a pierced yolk: its colour this far toward Ceramic (set), its roughness, its
 # broken skin's wrinkle cells across its radius and their relief (studs)
-EGG_GRID = (16, 16)
+EGG_GRID = (8, 48)  # the white's rings and spokes (pp.disc_slice): a smooth round outline
 YOLK_PROFILE = [(0.0, 1.0), (0.35, 0.94), (0.6, 0.78), (0.8, 0.52), (0.93, 0.26), (1.0, 0.08), (1.04, 0.0),
                 (0.0, 0.0)]  # a soft yolk's dome (shares of its radius and height): rounded, easing out to the white
 
@@ -163,6 +165,7 @@ def _mats(ctx):
     cup.bump(m["kimchi"], cup.noise(m["kimchi"], 1.0, 300.0, detail=4.0), 1.0, 0.0003, 1.0)
     m["pork"] = _mat(ctx, "Pork", PORK, PORK_ROUGH)
     cup.mottle(m["pork"], 1.0, 90.0, 0.1)
+    cup.bump(m["pork"], cup.noise(m["pork"], 1.0, 220.0, detail=4.0), 1.0, 0.0006, 1.0)
     m["scallion"] = pp.scallion_material(ctx, NAME + "Scallion", PATCH["scallion"])
     m["gim"] = _mat(ctx, "Gim", GIM, GIM_ROUGH)
     cup.mottle(m["gim"], 1.0, 120.0, 0.1)
@@ -267,8 +270,9 @@ def _stage(ctx, stage, s, top, full, size, m, over=0.0):
     if s["pork"]:
         sz = [pl.cm(ctx, v) for v in PORK_BIT]
         spots = pp.surface_sticks(heap, top, s["pork"], sz, 84 + seed * 3, reach=0.92, lift=-sz[2] * 0.1)
-        parts.append(pl.material_of(pp.sticks(ctx.mesh_name("Pork", stage), spots, sz, PATCH["pork"], bevel=0.25,
-                                              jitter=0.15, seed=seed * 7 + 4, vary=0.25), m["pork"]))
+        parts.append(pl.material_of(pp.sticks(ctx.mesh_name("Pork", stage), spots, sz, PATCH["pork"],
+                                              bevel=PORK_CUT[0], segments=PORK_CUT[1], jitter=PORK_CUT[2],
+                                              seed=seed * 7 + 4, vary=0.25), m["pork"]))
     if s["scallion"]:
         parts.append(pl.material_of(pp.scallion(ctx, ctx.mesh_name("Scallion", stage), heap, top, s["scallion"],
                                                 88 + seed * 3, PATCH["scallion"], reach=0.92), m["scallion"]))
@@ -308,7 +312,7 @@ def _kimchi(ctx, stage, n, heap, top, size, m, seed, flat=None):
         dims = (sz[0] * k, sz[1] * k)
         scrap = pp.drape(ctx.mesh_name("Kimchi", stage, i), x, y, dims, yaw, sz[2], top, PATCH["kimchi"],
                          heap=None if flat else heap, lift=size[2] * 0.3, curl=sz[2] * rnd.uniform(-1.0, 1.5),
-                         grid=(3, 2), disc=pp.torn_outline(*dims, seed + i, tear=TEAR))
+                         grid=(3, 2), disc=pp.torn_outline(*dims, seed + i, tear=TEAR), round_edge=KIMCHI_ROUND)
         out.append(pl.material_of(scrap, m["kimchi"]))
     return out
 
@@ -337,10 +341,10 @@ def _egg(ctx, stage, kind, heap, top, m):
     yolk_at = {"whole": (ex + 0.01, ey - 0.01, yr, False), "pierced": (ex + 0.01, ey - 0.01, yr, False),
                "broken": (ex + 0.02, ey - 0.02, yr, True)}.get(kind)
     crumple = SCRAP_CRUMPLE if kind == "scrap" else (0.0, 0.0)
-    white = pp.drape(ctx.mesh_name("EggWhite", stage), ex, ey, (er * 2, er * 2), 0.3, pl.cm(ctx, EGG_T) * thin, top,
-                     EGG_PATCH[kind], heap=pp.Smoothed(heap, er * EGG_BRIDGE), lift=_grain(ctx)[2] * 0.4,
-                     grid=EGG_GRID, disc=outline, round_edge=EGG_ROUND, wave=pl.cm(ctx, crumple[0]),
-                     twist=pl.cm(ctx, crumple[1]))
+    white = pp.disc_slice(ctx.mesh_name("EggWhite", stage), ex, ey, outline, pl.cm(ctx, EGG_T) * thin, top,
+                          EGG_PATCH[kind], heap=pp.Smoothed(heap, er * EGG_BRIDGE), lift=_grain(ctx)[2] * 0.4,
+                          rings=EGG_GRID[0], segments=EGG_GRID[1], round_edge=EGG_ROUND, wave=pl.cm(ctx, crumple[0]),
+                          twist=pl.cm(ctx, crumple[1]), yaw=0.3)
     parts = [pl.material_of(white, _egg_white(ctx, ex, ey, er, yolk_at))]
     if kind in YOLK_LOW:
         yz = top + pp.Smoothed(heap, er * EGG_BRIDGE).h(ex, ey) + pl.cm(ctx, EGG_T)

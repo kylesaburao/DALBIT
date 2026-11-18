@@ -368,9 +368,10 @@ class Heap:
         gy = (self.h(x, y + e) - self.h(x, y - e)) / (2 * e)
         return mathutils.Vector((-gx, -gy, 1.0)).normalized()
 
-    def mesh(self, name, top, rect, rings=26, segments=72):
+    def mesh(self, name, top, rect, rings=26, segments=72, edge_bias=None):
         """The heap's surface as a mesh on the well top `top`, its UVs unwrapped from the summit by arc length along
-        each spoke into rect; its edge tucks under the well top."""
+        each spoke into rect; its edge tucks under the well top. Its rings are a little denser toward the edge, or,
+        given edge_bias (> 1), packed toward it by that power (a steep foot shows no facets)."""
         bm = bmesh.new()
         uv = bm.loops.layers.uv.new(kit.UV_NAME)
         grid, arcs = [], []
@@ -381,7 +382,7 @@ class Heap:
             spoke, s, prev = [], [], centre.co.copy()
             acc = 0.0
             for i in range(1, rings + 1):
-                q = (i / rings) ** 0.85  # a little denser toward the edge, where the heap turns down
+                q = (i / rings) ** 0.85 if edge_bias is None else 1 - (1 - i / rings) ** edge_bias
                 x, y = self.cx + rr * q * math.cos(th), self.cy + rr * q * math.sin(th)
                 z = top + (self.h(x, y) if i < rings else -TUCK)
                 v = bm.verts.new((x, y, z))

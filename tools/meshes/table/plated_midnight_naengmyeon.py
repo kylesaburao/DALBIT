@@ -38,6 +38,8 @@ COIL_AFLOAT = 0.6  # strand radii a wound strand's axis stays above the broth
 COIL_POINTS, LOOSE_POINTS = 34, 14  # points along a wound strand (over a turn and a half: smooth) and a loose one
 # (rounded by one Chaikin pass, so twice that)
 NEST_GRID = (30, 96)  # the nest's rings and segments: a smooth edge
+NEST_FOOT = (1.8, 1.0)  # the nest's rings packed toward its foot by this power (Heap.mesh edge_bias), and its dome's
+# power: a rounded foot meeting the broth, never a steep low-poly wall
 NEST_RELIEF = 0.4  # the packed nest's strand relief, a share of a strand's radius: soft, so its edge shows no facets
 BROTH_ROUGH = 0.03  # a still liquid: a clear sheen
 BROTH_RIPPLE = ((9.0, 0.0008), (40.0, 0.0004))  # the surface's ripples: cells per stud, depth (studs)
@@ -185,13 +187,14 @@ def _stage(ctx, stage, s, well, top, full, r, m, over=0.0):
     nr = full * s["r"]
     cx, cy = (0.0, 0.0) if seed >= 4 else (0.03 * (5 - seed), 0.02 * (5 - seed))
     heap = pl.Heap(cx, cy, pl.outline(nr, 0.08 + 0.03 * (6 - seed), 20 + seed),
-                   pl.dome(cx, cy, nr, 1.0, 0.7, 0.12 + 0.03 * (6 - seed), 3 + seed))
+                   pl.dome(cx, cy, nr, 1.0, NEST_FOOT[1], 0.12 + 0.03 * (6 - seed), 3 + seed))
     heap.fit_height((pl.stage_top(ctx, stage) - top) * NEST_HEIGHT[stage] - over)
     parts = []
     b = pp.broth(ctx.mesh_name("Broth", stage), well, level, PATCH["broth"], rings=BROTH_RINGS,
                  meniscus=pl.cm(ctx, BROTH_MENISCUS), uv_r=well["outer_r"])
     parts.append(pl.material_of(b, m["broth"]))
-    body = heap.mesh(ctx.mesh_name("Nest", stage), top, pl.CELLS[stage], rings=NEST_GRID[0], segments=NEST_GRID[1])
+    body = heap.mesh(ctx.mesh_name("Nest", stage), top, pl.CELLS[stage], rings=NEST_GRID[0], segments=NEST_GRID[1],
+                     edge_bias=NEST_FOOT[0])
     parts.append(pl.material_of(body, m["body"]))
     # the wound strands stay on the broth where the nest meets it: a strand cut by the broth's surface would show its
     # section there as a flat end

@@ -170,6 +170,53 @@ def drape(name, cx, cy, size, yaw, thick, top, rect, heap=None, lift=0.0, curl=0
     return cup.shade(kit._object(name, bm))
 
 
+def disc_slice(name, cx, cy, radius, thick, top, rect, heap=None, lift=0.0, rings=8, segments=48, round_edge=0.0,
+               wave=0.0, twist=0.0, yaw=0.0):
+    """A soft round slice (a fried egg white) on a polar grid: a centre, `rings` rings out to the outline radius(theta)
+    over `segments` spokes, so its outline is a smooth curve with no corner and no sliver triangles; `thick` thick,
+    following the surface of heap (anything with h(x, y), pp.Smoothed) `lift` above it, its top easing down toward the
+    rim by round_edge of its thickness (a rounded cooked edge). wave and twist rumple it (drape's). UVs planar into
+    rect (its largest radius filling it), top and bottom on the same texels; smooth, crisp only at its thin rim."""
+    rmax = max(radius(2 * math.pi * k / segments) for k in range(segments))
+    c, s = math.cos(yaw), math.sin(yaw)
+    u0, v0, u1, v1 = pl._inset(rect)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new(kit.UV_NAME)
+
+    def point(th, q):
+        rr = radius(th) * q
+        lx, ly = rr * math.cos(th), rr * math.sin(th)
+        x, y = cx + lx * c - ly * s, cy + lx * s + ly * c
+        a = lx / rmax
+        z = (surface_z(heap, top, x, y) + lift + wave * (1 + math.sin(math.pi * (1.7 * a + 0.3)))
+             + twist * (ly / rmax) * math.sin(math.pi * a))
+        t = thick * (1 - round_edge * q ** 4)
+        return (x, y, z, t, (0.5 + lx / (2 * rmax), 0.5 + ly / (2 * rmax)))
+
+    grid = [[point(2 * math.pi * j / segments, i / rings) for i in range(rings + 1)] for j in range(segments)]
+    tops = [[bm.verts.new((x, y, z + t)) for x, y, z, t, _ in spoke] for spoke in grid]
+    bots = [[bm.verts.new((x, y, z)) for x, y, z, _, _ in spoke] for spoke in grid]
+
+    def put(f, ids):
+        for lp, (j, i) in zip(f.loops, ids):
+            pu, pv = grid[j][i][4]
+            lp[uv].uv = (u0 + (u1 - u0) * pu, v0 + (v1 - v0) * pv)
+
+    for j in range(segments):
+        j1 = (j + 1) % segments
+        for layer, flip in ((tops, False), (bots, True)):
+            ids = [(j, 0), (j, 1), (j1, 1)]
+            put(bm.faces.new([layer[a][b] for a, b in (ids[::-1] if flip else ids)]), ids[::-1] if flip else ids)
+            for i in range(1, rings):
+                ids = [(j, i), (j, i + 1), (j1, i + 1), (j1, i)]
+                put(bm.faces.new([layer[a][b] for a, b in (ids[::-1] if flip else ids)]), ids[::-1] if flip else ids)
+        ids = [(j, rings), (j1, rings), (j1, rings), (j, rings)]
+        put(bm.faces.new((bots[j][rings], bots[j1][rings], tops[j1][rings], tops[j][rings])), ids)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return cup.shade(kit._object(name, bm))
+
+
 def shreds(name, spots, length, radius, rect, seed, bend=0.3, vary=0.3, sides=5, taper=0.25):
     """Julienned shreds (carrot, pepper, onion, mushroom, beef, egg ribbon): thin round sticks, each gently curved and
     tapered, at spots (x, y, z, yaw, pitch); each piece's length and thickness vary by up to `vary` either way, its
