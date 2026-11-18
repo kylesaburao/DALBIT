@@ -13,7 +13,8 @@
 --     python3 studio/gates/luau_bundle.py studio/context/tests/district.luau kit studio/context/District.luau \
 --         studio/context/GroundParts.luau studio/context/DistrictNames.luau studio/context/DistrictSinks.luau \
 --         studio/context/DistrictBase.luau studio/context/DistrictDeck.luau studio/context/DistrictPlaza.luau \
---         studio/context/DistrictMarket.luau studio/context/DistrictFurniture.luau studio/context/DistrictSound.luau
+--         studio/context/DistrictMarket.luau studio/context/DistrictFurniture.luau studio/context/DistrictSound.luau \
+--         studio/sound/client/StreetSoundNames.luau
 -- Prints the counts per family and model kind, then "ALL PASS" or the failures; errors on a failure.
 local kitSrc, districtSrc = ...
 -- District's sibling modules, in the order each is loaded (each requires only those before it), then the sound's
@@ -29,6 +30,7 @@ local SIBLINGS = {
 }
 local siblingSrc = { select(3, ...) }
 local soundSrc = siblingSrc[#SIBLINGS + 1]
+local namesSrc = siblingSrc[#SIBLINGS + 2]
 assert(
 	kitSrc and districtSrc and siblingSrc[#SIBLINGS],
 	"pass Kit, District.luau and its siblings' sources as arguments (see the header)"
@@ -205,6 +207,7 @@ local services = {
 			rawget(inst, "_a")["@tag"] = tag
 		end,
 	},
+	ReplicatedStorage = { DalbitSound = { StreetSoundNames = "StreetSoundNames" } },
 	ServerStorage = {
 		DalbitBuild = { Kit = "Kit", Build = { Fitout = "Fitout", Furniture = "Furniture", Props = "Props", Hall = "Hall" } },
 		FindFirstChild = function()
@@ -386,6 +389,8 @@ for i, name in SIBLINGS do
 end
 local District = load(districtSrc, "District", { Parent = parent }, requireFn)
 if soundSrc then
+	assert(namesSrc, "pass StreetSoundNames.luau source after DistrictSound.luau (see the header)")
+	modules.StreetSoundNames = load(namesSrc, "StreetSoundNames", {}, requireFn)
 	modules.DistrictSound = load(soundSrc, "DistrictSound", { Parent = parent }, requireFn)
 end
 

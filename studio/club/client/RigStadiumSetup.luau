@@ -123,6 +123,7 @@ export type Deps = {
 	show: RaveRigVenue.Handle?,
 	bus: ClubRave.Bus,
 	track: string,
+	sight: RigSession.Sight?,
 	warn: (message: string) -> (),
 }
 -- the ring LED runs' patterns and the energy steps they follow

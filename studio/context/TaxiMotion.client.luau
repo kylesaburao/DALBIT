@@ -9,6 +9,13 @@
 -- between HumNear and HumFar (Kit.Sound.TaxiHum, attributes the build wrote on the model).
 -- Mirror of studio/context/TaxiMotion.client.luau in the project folder.
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- the one place this script spells them: the street sound's folder and its names table, which names the rest
+local SOUND_FOLDER = "DalbitSound"
+local NAMES_MODULE = "StreetSoundNames"
+type StreetSoundNamesT = typeof(require(ReplicatedStorage.DalbitSound.StreetSoundNames))
+local N = require(ReplicatedStorage:WaitForChild(SOUND_FOLDER):WaitForChild(NAMES_MODULE)) :: StreetSoundNamesT
 
 local model = script.Parent
 local SAMPLES = 24              -- arc-length samples per spline segment
@@ -72,7 +79,7 @@ for _, f in model.Routes:GetChildren() do
 end
 
 local hums = 0
-while model:GetAttribute("HumAsset" .. hums + 1) do
+while model:GetAttribute(N.Prefix.HumAsset .. hums + 1) do
 	hums += 1
 end
 
@@ -82,17 +89,17 @@ local function hum(craft, slot)
 		return
 	end
 	local i = (slot - 1) % hums + 1
-	local player = Instance.new("AudioPlayer")
-	player.Name = "Hum"
-	player.Asset = model:GetAttribute("HumAsset" .. i)
-	player.Volume = model:GetAttribute("HumVolume" .. i)
+	local player = Instance.new(N.Class.AudioPlayer)
+	player.Name = N.Prefix.Hum
+	player.Asset = model:GetAttribute(N.Prefix.HumAsset .. i)
+	player.Volume = model:GetAttribute(N.Prefix.HumVolume .. i)
 	player.Looping = true
 	player.AutoPlay = true
 	player.Parent = craft
-	local e = Instance.new("AudioEmitter")
-	e.Name = "HumEmitter"
-	e.DistanceAttenuationMode = Enum.DistanceAttenuationMode[model:GetAttribute("HumMode")]
-	e.DistanceAttenuationBounds = NumberRange.new(model:GetAttribute("HumNear"), model:GetAttribute("HumFar"))
+	local e = Instance.new(N.Class.AudioEmitter)
+	e.Name = N.Inst.HumEmitter
+	e.DistanceAttenuationMode = Enum.DistanceAttenuationMode[model:GetAttribute(N.Attr.HumMode)]
+	e.DistanceAttenuationBounds = NumberRange.new(model:GetAttribute(N.Attr.HumNear), model:GetAttribute(N.Attr.HumFar))
 	e.Parent = body
 	local w = Instance.new("Wire")
 	w.SourceInstance = player
@@ -105,7 +112,7 @@ local fleet = {}
 for _, m in model:GetChildren() do
 	if m:IsA("Model") and m:GetAttribute("Route") then
 		local r = routes["Route" .. m:GetAttribute("Route")]
-		local slot = m:GetAttribute("Slot")
+		local slot = m:GetAttribute(N.Attr.Slot)
 		table.insert(fleet, { model = m, route = r, offset = (slot - 1) / r.craft * r.path.total, phase = slot })
 		hum(m, slot)
 	end

@@ -629,6 +629,18 @@ test("Kit: the tablet place's names are strings; its tag and key are not a grill
 	end
 end)
 
+test("Kit: the set-down anchor's names are strings, its tag its own, its run the hand's reach", function()
+	local K = Kit.Food.Table
+	for _, name in { "SetDownTag", "SetDownName", "SetDownKeyAttribute", "SetDownSizeAttribute", "SetDownKeyPrefix" } do
+		eq(type(K[name]), "string", "Kit.Food.Table." .. name)
+	end
+	truthy(K.SetDownTag ~= K.TabletPlaceTag and K.SetDownTag ~= Kit.Grills.Tag, "its own tag")
+	truthy(K.SetDownName ~= K.TabletPlaceName, "its own name")
+	truthy(K.SetDownKeyAttribute ~= K.SetDownSizeAttribute, "the key and the size are two attributes")
+	eq(K.SetDownSpan, Kit.Food.Eat.Reach, "a run is the hand's reach")
+	truthy(Kit.Food.Spot.Capacity.Ledge > 0, "a ledge spot takes something")
+end)
+
 -- builder4's tablet places (6b2, origin/23-builder4): Key, Place, Name, seats, whether it builds a tablet
 local PLACES6B2 = {
 	{ "Cart_1", "Cart", "DRINKS CART", 2, true },
