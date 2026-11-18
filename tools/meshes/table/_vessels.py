@@ -23,6 +23,7 @@ leaving a low band when empty; a sipped glass keeps a lip smudge and drops on th
 smaller stage by stage; makgeolli leaves its milky coat and rings in the brass bowl and lees on the floor; barley tea
 leaves tide lines, a last pool and a grain or two; a pourer drips at its spout once poured and keeps a dried trail."""
 import math
+import random
 from collections import namedtuple
 
 import bmesh
@@ -140,6 +141,12 @@ def finish_of(ctx, *names):
 
 def rgb_of(ctx, finish):
     return ctx.finishes[finish]["rgb"]
+
+
+def rng(ctx, *keys):
+    """A Random seeded by the module's NAME and keys: the drink variants of one vessel (one NAME) build the same
+    shapes, so the uploads they share hash equal (kit.rng seeds by the item id, which differs between them)."""
+    return random.Random("/".join([ctx.name] + [str(k) for k in keys]))
 
 
 def drink_rgb(ctx):
@@ -560,7 +567,7 @@ def _cubes(ctx, pieces, vessel, levels, first, finish):
         parts = []
         rest = vessel.floor + ICE_GAP
         for k, p in enumerate(order):
-            rnd = kit.rng(ctx, "ice", stage, k)
+            rnd = rng(ctx, "ice", stage, k)
             edge = p["size"][0] * (1 - melt)
             cube = _cube("Ice%d" % k, edge, melt / ICE_MELT if ICE_MELT else 0.0, k + 1)
             rot = frames.P @ mathutils.Matrix(p["cf"]["rot"]) @ frames.P_INV
@@ -868,7 +875,7 @@ def _grains(ctx, vessel, rgb):
     """A couple of roasted barley grains lying in the last pool."""
     out = []
     r_floor = kit.radius_at(vessel.inner, vessel.floor + POOL) * 0.6
-    rnd = kit.rng(ctx, "grains")
+    rnd = rng(ctx, "grains")
     for k, (x, y) in enumerate(kit.scatter(rnd.random(), GRAINS, r_floor, GRAIN[0] * 3)):
         prof = [(GRAIN[1] * math.sin(math.pi * s / 8) * (0.85 if s in (3, 4, 5) else 1.0), GRAIN[0] * (s / 4 - 1))
                 for s in range(9)]
@@ -1018,21 +1025,24 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
     profile, line = pourer_form(v)
     zb, top = v["FootT"], v["FootT"] + v["BodyH"]
     finish = finish_of(ctx, "Body")
+    # the belly carries the grooves or the inlay band; the lid, spout and handle (which cross those heights) a plain copy
     if ware == WARE_BRASS:
         mat = brass(ctx, finish, [zb + v["BodyH"] * s for s in grooves])
+        plain = brass(ctx, finish)
     else:
         band = None
         if inlay is not None:
             y = zb + v["BodyH"] * inlay[0]
             band = (y, kit.radius_at(line, y), inlay[1])
         mat = celadon(ctx, finish, zb, band)
+        plain = celadon(ctx, finish, zb)
     body = gw.assign(kit.lathe("Belly", profile, segments), mat)
     ck.shade(body, gw.SHARP_DEG)
     opening = line[-1][0] - 2 * v["Wall"]
-    parts = [body, gw.assign(_lid("Lid", v, top, opening), mat)]
+    parts = [body, gw.assign(_lid("Lid", v, top, opening), plain)]
     spout, path, r = _spout("Spout", v, spout_bend)
-    parts.append(gw.assign(spout, mat))
-    parts += _handle("Handle", v, handle, line, mat)
+    parts.append(gw.assign(spout, plain))
+    parts += _handle("Handle", v, handle, line, plain)
     whole = gw.join(ctx.mesh_name("Body"), parts)
     out = [ctx.tag(whole, ROLE_SOLID, **_tag_body(ctx, whole, ware, finish))]
 
