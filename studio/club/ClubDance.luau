@@ -31,13 +31,13 @@
 --     crowd:cue(cue)          -- one cue of the drop signal, { track, kind, time, peak }
 --     crowd:tick()            -- ends moments and pairs that are over, now and then starts a pair, and re-draws the
 --                             -- sticks of the dancers in a stint when the event mode has changed since their draw
---     crowd:lock()            -- every dancer's playing move set to its rate, and while hyped phase-locked to the
---                             -- track's beat (DanceTempo.steer); start() runs it every LockTick
+--     crowd:lock()            -- every dancer's playing move published again when its rate or the track has changed;
+--                             -- each client's runner keeps it on the track's beat; start() runs it every LockTick
 --     crowd:stint(npc)        -- a dancing stint starts (ClubLife's dance): npc may pick the sticks up for it
 --     crowd:rest(npc)         -- the stint is over: its sticks go
 --     crowd:pair()            -- a pair now, if two free dancers stand a pair's gap apart
 --     crowd:perform(npc, name, offset?) -- play name on npc at the track's tempo, from offset or on the beat; lock()
---                             -- keeps a move it started on the grid (VenueStage's DJs' acts, npc.dances holding them)
+--                             -- republishes a move it started (VenueStage's DJs' acts, npc.dances holding them)
 --     crowd:rate(name)        -- name's playback speed now (DanceTempo.rate at the playing track's tempo and the hype)
 --     crowd:music()           -- the playing track's key, its tempo, seconds into it and its shared beat
 --     crowd:held(npc)         -- whether a moment or pair holds npc (ClubLife keeps it in place, no drift or shuffle,
@@ -74,14 +74,14 @@
 -- counted from its cue map's first cue. With the Dancers switch on (the ShowBeatDancers attribute on o.config:
 -- ReplicatedStorage.ClubLife's is Kit.ClubLife.ShowBeat.Dancers as ClubLife publishes it, read at each lookup so a flip
 -- in Studio switches the server and the clients together) and the track's shared beat at
--- hand (ClubLifeDeps' ClubBeat Source), the grid is that beat instead (DanceTempo.positionAt and steerAt at the
--- Track's nominal bpm), so a tempo that drifts moves the loops with it; off, or no Track (warned once per track), the
--- cue map's grid. Every LockTick lock() sets each playing move's speed again (an event or track change takes
--- at once) and, while hyped, nudges it back onto the grid (DanceTempo.steer), never jumping its TimePosition.
+-- hand (ClubLifeDeps' ClubBeat Source), the grid is that beat instead (DanceTempo.positionAt at the Track's nominal
+-- bpm), so a tempo that drifts moves the loops with it; off, or no Track (warned once per track), the cue map's grid.
+-- Every LockTick lock() publishes a move again whose rate or track has changed (an event or track change takes at
+-- once); each client's runner nudges a hyped move back onto the grid, never jumping its TimePosition.
 -- Moments: on a peak, in the event always, else at MomentChance: every free clubber and a share drawn in MomentShare
 -- of the other free dancers (free: not hype DJs, dancing their move, in no moment or pair) play the kind of track's
 -- Moment move from the beat for MomentBeats of the track's beats (the move's own beats with no tempo), each its own
--- ClubDance.lag behind the beat (the lock holds it there), then go back to their moves on the beat.
+-- ClubDance.lag behind the beat (each client's lock holds it there), then go back to their moves on the beat.
 -- Pairs: at PairRate a minute (event or normal), two free dancers standing still within PairRange of each other turn
 -- to face each other where they stand and play PairMove and PairPartner from one start for PairBeats beats, then turn
 -- back and go back to their moves. Either leaving its place (a drift, a push past SpotReach) ends the pair for both.
@@ -93,13 +93,14 @@
 -- down, so the share in the stints running is the new mode's at once.
 --
 -- env (ClubDance.Env): C (Kit.ClubLife), hard (the hard track keys), tempo (DanceTempo), rng (NextNumber, NextInteger),
--- clock () -> seconds, music () -> (track key?, seconds?), eventOn () -> boolean, setAction (npc, track) (NpcBody's),
+-- clock () -> seconds, music () -> (track key?, seconds?), eventOn () -> boolean, setAction (npc, track, record) (NpcBody's),
 -- load (npc, name) -> track? (a move ClubLife's loadDances does not load: the pair's partner), flat (npc) -> (x, z),
 -- moving (npc) -> boolean, facing (npc) -> rotation, setFacing (npc, rotation), toward (npc, other) -> rotation, sticks
 -- (npc) -> remover, random (seed) -> a Random (ClubDance.lag's; Random.new when nil), drop (a drop cue's kind,
 -- ClubCues.KIND.drop), warn (message) (Roblox's warn in the place), grid (key) -> Grid? (the track's shared beat while
--- the Dancers switch is on; DanceCrowd.Grid), published (key) -> bpm? (the Tempo_<key> on o.config). An npc is NpcBody's record (ClubDance.Npc: name,
--- dances, action, model, role); its state here is npc.club (ClubDance.State).
+-- the Dancers switch is on; DanceCrowd.Grid), published (key) -> bpm? (the Tempo_<key> on o.config), anim (the
+-- records' names and ids, ClubAnim.anim's; DanceCrowd.Anim). An npc is NpcBody's record (ClubDance.Npc: name, dances,
+-- action, model, role); its state here is npc.club (ClubDance.State).
 --   ClubDance.BUSY            -- what holds a dancer (npc.club.busy): BUSY.Moment, BUSY.Pair
 -- Types: DanceCrowd's (Track, State, Npc, Tempo, Values, Env, Grid, Crowd), and start's Options: o.Kit as PlaceKit (Values and
 -- the place's own Kit.ClubLife values, PlaceValues) and o.NpcBody as Body; StickKit, ClubStick's Kit, for the sticks.
@@ -107,8 +108,8 @@
 -- or pair with no beat to time it, a pair partner's move that does not load, a cue that is not a table. start() warns,
 -- naming the venue, on a missing zone or drop signal and each time the venue's player goes missing (the dancers then
 -- dance at speed 1 from their loops' starts); ClubDance.sticks on a hand a stick has no place in.
--- The clients' play (brief 61 item 242, DanceCrowd's header): start() hands the controller ClubAnim.anim (the switch,
--- the clock names, the server's clock, Kit.ClubLife.Anim's ids), and each record it starts marks the body with its venue
+-- The clients' play (brief 61 item 242, DanceCrowd's header): start() hands the controller ClubAnim.anim (the clock
+-- names, the server's clock, Kit.ClubLife.Anim's ids), and each record it starts marks the body with its venue
 -- (o.venue, ClubAnim.mark: the song its Music records are on, and its lag seed) before NpcBody.setAction publishes it. A
 -- good blend's cheer is a moment stamped at the blend's song seconds (env.music as the bus fires), which each client
 -- places on its own clock.

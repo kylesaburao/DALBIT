@@ -29,7 +29,8 @@
 -- Remotes.HandResult (seq, ok, reason) answers, Missed with the chopsticks' snap and its click, Spot with the soft tick,
 -- except a drink's: a held glass or bottle clicked onto a full spot does nothing (brief 37 answer 138), so a spot the
 -- client knows is full sends nothing (HandIntent, hit.full) and a drink's clicked Place refused Spot plays nothing.
--- A click on nothing sends nothing and plays nothing (a soju or beer bottle's swig is its tool's, brief 37 answer 148).
+-- The held water bottle clicked on your grill or your stew pot sends Douse or StewWater (HandTarget.splashAt; the server
+-- judges whether a flare burns or the pot takes water). A click on nothing sends nothing and plays nothing (a soju or beer bottle's swig is its tool's, brief 37 answer 148).
 -- Holding the water bottle or with a bottle tool out, another diner's held-out glass tool it pours into glows
 -- (HandTools.pourGlow, answer 55). The toast key is FoodClient's alone (one sender).
 --   With a food or drink tool out (brief 37), HandTools has the press first (ToolIntent: a bite or sip, a put back, a
@@ -43,6 +44,7 @@
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.HandClient. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandClient.client.luau.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -258,7 +260,15 @@ end
 local raycast = RaycastParams.new()
 raycast.FilterType = Enum.RaycastFilterType.Exclude
 
--- the cursor's ray at a screen point (l.ray) and its point on the table top (input.hit, x, z), in the table's frame
+-- an input's position as a viewport point, the one space every ray here starts from (Camera:ViewportPointToRay and
+-- GetMouseLocation). InputObject.Position and TouchTap positions are screen points, without the GUI inset (the top bar)
+-- that a viewport point counts, so a point from either is shifted by the inset once, here.
+local function viewportPoint(position: Vector2 | Vector3): Vector2
+	local inset = GuiService:GetGuiInset()
+	return Vector2.new(position.X + inset.X, position.Y + inset.Y)
+end
+
+-- the cursor's ray at a viewport point (l.ray) and its point on the table top (input.hit, x, z), in the table's frame
 local function aimAt(l: Life, at: Vector2)
 	local camera = workspace.CurrentCamera
 	if camera == nil then
@@ -490,7 +500,7 @@ local function send(l: Life, intent: HandIntent.Intent): number?
 		ev:FireServer(seq, act, intent.diner)
 	elseif act == ACT.Cut then
 		ev:FireServer(seq, act, intent.key, intent.pieceId, intent.cut)
-	elseif act == ACT.PourBegin or act == ACT.Dip or act == ACT.Wrap then
+	elseif act == ACT.PourBegin or act == ACT.Dip or act == ACT.Wrap or act == ACT.Douse or act == ACT.StewWater then
 		ev:FireServer(seq, act, intent.key, intent.id)
 	else
 		ev:FireServer(seq, act)
@@ -502,7 +512,7 @@ local function send(l: Life, intent: HandIntent.Intent): number?
 	return seq
 end
 
--- another diner under a screen point: their character, name, and whether they hold a glass
+-- another diner under a viewport point: their character, name, and whether they hold a glass
 local function dinerAt(l: Life, at: Vector2, hit: HandIntent.Hit)
 	local camera = workspace.CurrentCamera
 	if camera == nil then
@@ -520,11 +530,23 @@ local function dinerAt(l: Life, at: Vector2, hit: HandIntent.Hit)
 	hit.dinerGlass = type(kind) == "string" and HandTarget.GLASSES[kind] == true
 end
 
+-- the act the held water bottle makes where the cursor is (HandTarget.splashAt): its ray's pick, its point on the table
+local function splashHere(l: Life): Hand.Act?
+	local kind = heldState(l).kind
+	if kind == nil or HandTarget.POURS[kind] ~= true then
+		return nil
+	end
+	local x, z = l.input.x, l.input.z
+	local _, _, inside = HandAim.clamp(l.scene.rect, x, z)
+	return HandTarget.splashAt(l.scene.key, l.rayPick, l.scene.spots, x, z, l.input.hit and inside)
+end
+
 -- the hit for what the cursor is on now (after a fresh scan)
 local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 	scan(l)
 	local hit = HandIntent.emptyHit()
 	hit.key, hit.item, hit.spot, hit.at = l.scene.key, l.pick, l.hovered, l.landing
+	hit.splash = splashHere(l)
 	local item = l.pick
 	if item ~= nil then
 		local kind = item.kind
@@ -610,7 +632,7 @@ local function back(l: Life)
 	end
 end
 
--- a phone tap: the hand jumps to the tapped point and acts there
+-- a phone tap at a viewport point: the hand jumps to the tapped point and acts there
 local function tap(l: Life, at: Vector2)
 	if l.pouring then
 		send(l, HandIntent.release(true))
@@ -632,7 +654,7 @@ local function onInput(l: Life)
 			l.uiUnder = processed
 			l.input.overUi = not reaches(processed)
 			if not l.input.overUi then
-				aimAt(l, Vector2.new(input.Position.X, input.Position.Y))
+				aimAt(l, viewportPoint(input.Position))
 			end
 		end
 	end))
@@ -640,7 +662,7 @@ local function onInput(l: Life)
 		if not reaches(processed) then
 			return -- a UI or photo mode has it
 		end
-		local at = Vector2.new(input.Position.X, input.Position.Y)
+		local at = viewportPoint(input.Position)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			press(l, at, ToolIntent.INPUT.Click)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
@@ -648,7 +670,7 @@ local function onInput(l: Life)
 		end
 	end))
 	l.scope:add(UserInputService.InputEnded:Connect(function(input)
-		local at = Vector2.new(input.Position.X, input.Position.Y)
+		local at = viewportPoint(input.Position)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			send(l, HandIntent.release(l.pouring))
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
@@ -660,7 +682,7 @@ local function onInput(l: Life)
 	end))
 	l.scope:add(UserInputService.TouchTap:Connect(function(positions, processed)
 		if reaches(processed) and positions[1] ~= nil then
-			tap(l, Vector2.new(positions[1].X, positions[1].Y))
+			tap(l, viewportPoint(positions[1]))
 		end
 	end))
 end

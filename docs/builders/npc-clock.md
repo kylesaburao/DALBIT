@@ -1,9 +1,70 @@
 # npc-clock: NPC animation on each client's clock (brief 61 item 242)
 
 Live state only. Builder npc-clock, started by director dir2 (2026-11-14), resumed by dir3 the same day.
-Test place: TestPlace (placeId 135283198056591, port 34874), served checkout `../k-bbq-roblox-testplace` at 2c161ba74
+Test place: TestPlace (placeId 135283198056591, port 34874), served checkout `../k-bbq-roblox-testplace` at fb4c7b7cb
 (moved by npc-clock with `places.sh move`, size compare clean; the leftover `DalbitClub.SeoulLookData` is deleted).
 The player spawn there has no floor under it: Play briefs teleport the player onto the building.
+
+## Live state (dir5, 2026-11-17)
+- Landed: skycar-desk 9541169b1 (greet spot in front of the bay stand; positions PASS in sky-car's TestPlace2 Play; the
+  host greet is one item of the next MOONLIGHT Play). batch1 (this landing): F4-06 lent star returns after
+  Kit.Celeb.LentLimit; NPC bites/sips call FoodBus.npcBite (food's side lands later on food-72-npcbite, its 72 Play has
+  the live check); F4-05 ArriveRules lift/walk limits (Kit.Npc.ArriveCars 3 and ArriveBuildWait 15 s, director: keep,
+  internal limits); F4-07 Kitchen.canSplit; B3 staff walkers on one shared tick (LifeWalkerTick); npc debt part 1.
+  Numerics regenerated in the batch. batch1 Play (TestPlace, playtest sonnet): bites with nil npcBite, staff and arrivals
+  PASS; F4-06/F4-07 wiring not reachable from execute_luau (landed on offline tests; watch if it happens). Use quality's
+  PlayKit server tools (q70-pk) for running server state in later Plays.
+- Dropped from batch1: B2 (`npc-clock/b2` e4c844260, PlanMemo): it also serves ECLIPSE crowd walks (beyond the house
+  scope) and a club rebuild doesn't clear it. Redo: scope the memo to house walks. Fix list: the ECLIPSE floor-150
+  waypoint near plan (184,170) where dancers stick (pre-existing, also in the 2026-11-06 raw Play log).
+- Pushed, not landed (each on batch1's base 97e30ac49, own luau tests only): `npc-clock/f4-89` 043f59345 (F4-08 leader
+  ignores its members; F4-09 BuildRetry, new Kit.Npc.BuildRetry), `npc-clock/f4-1012` 750b11ba4 (PoseHold, BoardSpots,
+  Machine.abandon), `npc-clock/npcdebt2` c2879216b (LifeWarm/LifeDeps casts), `npc-clock/skycar-join` a80516ae4 (on
+  f4-89; SkyCarBodies.join per house body via SkyCarJoin). Next: batch2 of these, numerics regen (Kit key), one Play.
+- B3 follow-ups (lift guests, sky car guests, club and streets threads) and A1 are parked by the director.
+- Worktrees live beside the repo: k-bbq-roblox-npc-<name>.
+
+## batch2 (dir5, 2026-11-17)
+- Landing: F4-08 (leader ignores its own members), F4-09 (BuildRetry, Kit.Npc.BuildRetry), F4-10/11/12 (PoseHold,
+  BoardSpots, Machine.abandon), npc debt part 2 (LifeWarm, LifeDeps casts), B2 redo (PlanMemo opt-in, house walks only),
+  SkyCarBodies.join per house body (SkyCarJoin). Numerics check current (BuildRetry not a scene input). TestPlace Play
+  (playtest sonnet): start clean, all 73 house models in Characters, leader pace about 7.2, planHits 7, noPath 0.
+- Next MOONLIGHT check Play items: the sky car bay host greets a car party (no NoPath from the greet spot); house walks out
+  to the street: none stuck near plan (1600,-5) on floor G (TestPlace has no ground district).
+- Watch list: Gun+Kenji oscillating within 3 studs at (1586,14,-208) at speed 2-4 in the batch2 Play (unexplained).
+- Next pass: floor-150 dancer stuck near plan (184,170) (likely crowd boxing on the 4-stud spot grid; one box read of a
+  stalled dancer settles it, then the director brings lane vs give-way to the user); B3 follow-ups; A1 parked.
+
+## Pause record (2026-11-17, form: pause; dir4, the user: "Begin closing up this session")
+- Phase / step: brief 61 item 242 (E) done and landed (51d7f9929), checked on MOONLIGHT and accepted (dir4 (a)). Three
+  branches in flight, each pushed, none landed, none played:
+  - `npc-clock/skycar-desk` 3464c6a55 (on 51d7f9929): the sky car host-desk bug (the user: guests stand BEHIND the
+    check-in table). Cause from code: `LifeSkyCar.greetWalk` put the greet spot at post + GreetGap 5 = AisleGap 3 +
+    stand depth 2, on the stand's front face. Fix: pure `SkyCarPartyRules.greetSpot` measures from the stand's front
+    face (derived from `HostDesks.point`) plus AgentRadius + SpotReach; no new Kit key. skycarlife 12/12, lsp, selene,
+    stylua clean; `--check-new` NOT run (killed queued at the pause).
+  - `npc-clock/f4-06` aaa141529 (1 behind main): `Kit.Celeb.LentLimit = 600` (brief 70 item 5), `Visit.lend` records
+    `at = os.clock()`, `Visit.reclaim` returns a body lent past the limit through `Visit.back`, called from
+    LifePartyStep in Stay; pure `HouseRules.lentOver`; life 56/0. Gate NOT run; the reclaim wiring has no test.
+  - `npc-clock/npc-bites` ff4474dbd: brief 72 item 17. New pure `LifeBites.pick`; LifeWalkers `guestIdle` calls
+    `FoodBus.npcBite(model, SeatPart, "bite"|"sip")` once per eat/drink act (false on eat ends as "no food" does);
+    `N.Anim.Drink`; the FoodBus field is typed with `any` params (tighten to Model/Seat before landing). lifebites 7/0
+    by luau directly; run_suites and the gate NOT run. Food fills `FoodBus.npcBite` on its side (agreed with builder
+    food: `npcBite(character: Model, seat: Seat, kind) -> boolean`; food chooses the dish); send meshes the sha when
+    it lands (their item 16 Play covers an NPC table).
+- HEAD: main f32407eed at writing; the three branches above pushed; no uncommitted work in any worktree.
+- Place: MOONLIGHT at main 51d7f9929+ (E checked; the user saved it, brief 61 item 244). TestPlace served at 3464c6a55
+  (skycar-desk), probe remedy applied by the director; the desk Play never started (Studio in Edit).
+- Transient changes left in the place: none (every switch and runner paste reverted and hash-checked; no saves).
+- Done this phase: E's tests and rebase; fix3 (stream-in re-place, `NpcAnimSlotRun.checkPlace`); README passages; E
+  landed with one regeneration and stamp; FAIL 1 not reproduced (closed); MOONLIGHT check accepted.
+- Half done: the three branches above (each needs: rebase, `--check-new`, then one TestPlace Play where named).
+- Waiting on: builder food's `FoodBus.npcBite` landing (for item 17's live check); sky-car's message that
+  sky-car-70-caveats landed (for `SkyCarBodies.join`).
+- Resume: (1) skycar-desk: rebase, `--check-new`, ask for a TestPlace move, one Play watching natural sky car arrivals
+  (every guest on the guest side, about bay z 174, front face z 170), land; (2) f4-06: rebase, add a reclaim wiring
+  test, gate, land (Kit.Celeb merges with the script; no Play unless cheap); (3) npc-bites: tighten the FoodBus type,
+  suites and gate, land once food's side is in, then tell meshes; then the rest of the queue below.
 
 ## The area
 One client-played animation system for every NPC body (club dancers and DJs, the stadium's crowd and DJs, restaurant
@@ -99,31 +160,26 @@ branch, `DalbitWork/FrontJobs.luau` `nod`, and the `studio/streets` animate call
   --plain, verify-reads, stamp 2e6546056433, check --plain PASS; eclipse_proofs and rave_golden against origin/main SAME;
   89 suites, gate ALL PASS). fix1 landed eac8f6523: a streamed-in body's placing counts as landed only once the track
   reads at its place, else it is snapped again (NpcAnimSlotRun; npcanimrun 28).
-- **The main Play (playtest, sonnet, TestPlace at e90ee2f7e, size compare clean): partial.** Switch turned on by
-  editing the Kit Sources with ScriptEditorService:UpdateSourceAsync (Kit is over Source's 200000 limit) and reverted.
-  PASS: 200 bodies, 0 server tracks; house, ECLIPSE and stadium bodies animate on the client; dancers within 4.2 ms
-  (ECLIPSE) and 45 ms (stadium); the hype Jump Shot on the client clock. FAIL 1 (open, not diagnosed): stadium DJ loops
-  sit a constant 1.173 s (Saebom, Dain, Ahyoung, Lumi; Length 2) and 0.439 s (Kai, Junho) off the probe's place, Yeseo
-  3 ms; not the lock's whole-beat phase (loops are 0.5 track-s per beat), not drift; suspects: the server's and client's
-  hype differ for the DJ controller, the probe read another track, or another input. FAIL 2 (stream-in up to 0.84 s for
-  about 10 s): fixed by fix1, to confirm live. NOT RUN: throw, shouts, moment and cheer, swap/B2B walk, reduce motion
-  (switch it through the settings panel: Settings.client restores the attribute), one-shot guestIdle, umbrella, pair
-  partner, BRAKE observation, player-DJ repeat (take the Hanmadang decks per docs/builders/mb2.md: a floor part under
-  the console, ConsoleFront.LinePrompt). Street walkers count as read-only proven (seen live in MOONLIGHT after E).
-  Items without a cheap trigger go to the MOONLIGHT check after E; no test-only triggers.
+- **The main Play (playtest, sonnet, TestPlace at e90ee2f7e) and the follow-ups (dir4, 2026-11-16, TestPlace at
+  fb4c7b7cb, switch pasted on and reverted):** 200 bodies, 0 server tracks; house, ECLIPSE and stadium bodies animate on
+  the client; dancers within 4.2 ms (ECLIPSE) and 45 ms (stadium); the hype Jump Shot on the client clock. FAIL 1 (stadium
+  DJ offsets) did not reproduce: all 7 DJs within 46 ms, Speed equal to the record's rate; closed. Stream-in: fix1 and
+  fix2 did not hold; the trace showed the engine stepping a landed track short through stream-in hitches. fix3
+  (`NpcAnimSlotRun.checkPlace`: a placed playing track off its place by more than jump x rate is placed again each step)
+  converges by s5 (s1 9% of samples over 50 ms, 0% from s6); the hitch-frame transient in the first 4 s was accepted
+  (dir4, brief 61 item 243). Snap churn: 1 re-place in 28 s over 90 hyped bodies, 0 in 34.6 s over 97 hype-off.
+  NOT RUN, left to the MOONLIGHT check: throw, shouts, moment and cheer, swap and B2B walk, reduce motion, guestIdle,
+  umbrella, pair partner, BRAKE observation, player-DJ repeat.
 - **Known differences from legacy, accepted for this pass (dir3):** during a BRAKE wind-down dancers slow with the
-  music (legacy ignores the wind-down; matching it needs the deck's set speed through MixOnAir, ClubMusic.Source and
-  VenueHeard); while paused a nudged-tempo deck plays the loop at 1.0, not the set speed; a delayed pair move or moment
+  music; while paused a nudged-tempo deck plays the loop at 1.0, not the set speed; a delayed pair move or moment
   published during a pause waits for the resume; while paused the runner plays a flat rate where legacy steers.
-- **E: WIP, not landed**, `npc-clock/e` d06eab4c1 (from e90ee2f7e; worktree scratchpad/e). Done: the switch deleted
-  (Kit.Npc.ClientAnim, Attr.ClientAnim, NpcAnimSlots.enabled/useSwitch, NpcAnimSwitch.luau, ClubAnim.on,
-  DanceCrowd.Anim.on), the server-played paths deleted across npc, club and streets, DjSwapWalk.luau deleted (no folder
-  vanishes); dinerposes, npcanimslots, npc run, dance, venuedance, djswaps pass. Left: venuestage 10 failing (its fake
-  client must restart non-looped records on a new seq; drop-line tests need h.frame(0) after the drop tick; the swap
-  walk adapter never starts in the fake; the drop-lag test should check the record's begin time); clubthrow,
-  clublifeexit, guest; the README passages; luau-lsp and stylua; the folder check; the gate; rebase onto eac8f6523
-  (fix1 touched NpcAnimSlotRun only); one regeneration and stamp at landing (NpcBody, NpcAnimSlots, NpcAnimNames, Kit,
-  ClubClientNames changed).
+- **E: landed** at 51d7f9929 (stamp b695810f2654, proofs SAME, suites 241/0, gate ALL PASS). MOONLIGHT check Play
+  (playtest, sonnet, 2026-11-17, nothing saved): size compare 0 differ (after the director's probe remedy for the
+  symlinked NpcAnimNames, whose target alone E edited); every body type animates on the client (house 77/77, ECLIPSE
+  22/22, Hanmadang 97/97); 0 server tracks on 203 Animators; console clean. Street walkers NOT COVERED (DalbitStreets
+  empty in that run). Stream-in and snap churn missed the metric with the Studio client at 2-28 fps (tracks 25-75 ms
+  behind, re-places from the engine's per-frame step cap); accepted by the director (a): below what a dance shows,
+  and TestPlace at a normal frame rate showed 0%. The user saves MOONLIGHT.
 
 ## The main Play checklist (one Sonnet playtest, TestPlace)
 Clear `DalbitClub.SeoulLookData`, size compare. Switch on: every body type animates on the client, and the server's
@@ -143,11 +199,14 @@ Observation only, not pass/fail: dancers slowing through a BRAKE wind-down (a kn
 Old scratchpad `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/4fb6bad3-3607-424f-9b67-f923f88368fb/scratchpad/npcclock/`
 holds slots, club, stick, reroutes; dir3's scratchpad
 `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/f78d1241-21a3-4c84-becd-477c4da75d65/scratchpad/`
-holds runner, integ, pause, fix1 and e (integ, pause and fix1 are landed or merged). Every branch is pushed; work from the pushed branches if a scratchpad is gone.
+holds runner, integ, pause, fix1 and e (all landed or merged once E lands). Every branch is pushed; work from the pushed branches if a scratchpad is gone.
 
 ## First action next session
-Stopped at the user's word (usage limit, 2026-11-14): no follow-up Play, no E landing. Next: (1) a short follow-up
-Play on TestPlace (move to main first, size compare) that logs, per stadium DJ, the record string, act name, Speed,
-Length, heard.hyped, the lock's target and the record's age, settles FAIL 1, confirms fix1's stream-in, and drives only
-the not-run items with a cheap trigger; (2) fix FAIL 1; (3) finish E from d06eab4c1 (the list above), land it with one
-regeneration and stamp (proofs against origin/main), then the MOONLIGHT check after E's release.
+E is done. In flight: the sky car host-desk fix, `npc-clock/skycar-desk` (greet spot measured from the bay stand's front
+face; Play on TestPlace next). Then the queue from dir4, in order: F4-06 (a celebrity lent to the club returns after 10
+minutes, a Kit value, `LifePartyStep.luau:138`); brief 72 item 17 (NPC food empties: NPC bites and sips call a food
+server API agreed with builder food; send meshes the sha); the strict-typing and gate-baseline debt in `studio/npc`
+(`docs/builders/quality.md` step 1 item 4); npc-efficiency A1, B2, B3 (same file, item 2); F4-05 (in batch1: Kit.Npc.ArriveCars = 3 and ArriveBuildWait = 15 s, director: keep, internal limits; arrival deadline split
+into a lift-stage and a walk limit, `LifeArrive.luau:278`) and F4-07 (no split of a ticket with a filled tray,
+`Kitchen.canSplit`); staff clearing on Ledge set-down spots (quality's q70-ledge hook); `SkyCarBodies.join` per NPC
+body once sky-car-70-caveats lands (brief 69 item 73); answer food's Kitchen/FoodBus hook request if it comes.

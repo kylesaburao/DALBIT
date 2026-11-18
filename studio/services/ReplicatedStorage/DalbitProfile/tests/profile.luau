@@ -145,14 +145,14 @@ local function meal(session, mealId, seat, bites, start, now)
 end
 
 -- ---------------------------------------------------------------- the catalogue
-test("catalogue: 89 items by slot, in the panel's order", function()
-	eq(#Catalogue.List, 89, "items (decision 25, the VIP set, the premium line, the role titles, the first NEW IN SHOP batch and HEADLINER)")
+test("catalogue: 90 items by slot, in the panel's order", function()
+	eq(#Catalogue.List, 90, "items (decision 25, the VIP set, the premium line, the role titles, the first NEW IN SHOP batch, HEADLINER and SSAM MASTER)")
 	local per = {}
 	for _, item in Catalogue.List do
 		per[item.slot] = (per[item.slot] or 0) + 1
 	end
 	local expect = { CHOPSTICKS = 7, CUP = 7, TONGS = 5, PLATE = 4, PIN = 5, NECK = 9, HEAD = 7, FACE = 4, POCKET = 2,
-		HAND = 7, MOVE = 6, EMOTE = 4, TITLE = 22 }
+		HAND = 7, MOVE = 6, EMOTE = 4, TITLE = 23 }
 	for slot, n in expect do
 		eq(per[slot], n, "items in " .. slot)
 	end
@@ -201,6 +201,9 @@ test("catalogue: names, ids, prices and earn rules", function()
 	eq(Catalogue.Items.pocket_norigae_charm.price, 250, "NORIGAE CHARM")
 	eq(Catalogue.Items.hand_mugunghwa_bouquet.price, 350, "MUGUNGHWA BOUQUET")
 	eq(Catalogue.Items.title_local.earn.at, 30, "LOCAL at 30 nights out")
+	eq(Catalogue.Items.title_ssam_master.name, "SSAM MASTER", "SSAM MASTER")
+	eq(Catalogue.Items.title_ssam_master.earn.stat, "wrapsFound", "SSAM MASTER counts the wraps found")
+	eq(Catalogue.Items.title_ssam_master.earn.at, 20, "SSAM MASTER at 20 wraps")
 	for _, id in { "head_gat_2100", "chopsticks_najeon", "pocket_norigae_charm", "hand_mugunghwa_bouquet" } do
 		truthy(Catalogue.isNew(Catalogue.Items[id], "2026-11"), id .. ": new in 2026-11")
 		truthy(not Catalogue.isNew(Catalogue.Items[id], "2026-12"), id .. ": not new in 2026-12")
@@ -217,7 +220,7 @@ test("catalogue: names, ids, prices and earn rules", function()
 			end
 		end
 	end
-	eq(earned, 17, "earned titles")
+	eq(earned, 18, "earned titles")
 	eq(bought, 4, "bought titles")
 	truthy(Catalogue.Played.MOVE and Catalogue.Played.EMOTE and not Catalogue.Played.HAND, "played slots")
 	-- the part specs are checked against the items by tests/parts.luau
@@ -490,6 +493,28 @@ test("gift: held until its payment lands; a refused payment gives the recipient 
 	local f = loaded(stored(), "jobA:6:0")
 	local _, _, _, blindHeld = ProfileRules.gift(e, f, "tongs_copper", "SORA", T0, R, true)
 	truthy(not blindHeld and view(f).owned.tongs_copper, "a failed-load giver's gift lands at once")
+end)
+
+-- a committed UpdateAsync whose reply failed runs the transform again (a retry, or the next save of the entries still in
+-- the ledger) on the value it committed: the decision stored there holds, so a refused gift is never delivered and a
+-- paid one still is
+test("gift: a payment merged again onto the value its first merge committed keeps that merge's decision", function()
+	local function again(holds)
+		local a = loaded(stored({ balance = 300 }), "jobA:1:0")
+		local b = loaded(stored(), "jobA:2:0")
+		ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+		local committed = ProfileRules.merge(stored(holds), a.ledger, R)
+		return save(a, ProfileRules.decode(ProfileRules.encode(committed, R), R))
+	end
+	local refused, out = again({ balance = 100 })
+	eq(#refused.cancelled, 1, "refused at the commit: cancelled again")
+	eq(#refused.deliver, 0, "refused at the commit: nothing to deliver")
+	truthy(refused.notEnough, "refused at the commit: the toast the lost reply never gave")
+	eq(out.balance, 100, "refused at the commit: never charged")
+	local paid, paidOut = again({ balance = 300 })
+	eq(#paid.deliver, 1, "paid at the commit: delivered")
+	eq(#paid.cancelled, 0, "paid at the commit: not cancelled")
+	eq(paidOut.balance, 0, "paid at the commit: charged once")
 end)
 
 -- the user: a gift whose recipient left before its payment landed is cancelled, the giver refunded

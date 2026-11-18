@@ -2,58 +2,18 @@
 -- mock has built the Building. Not a suite: sky_car.luau runs it. It gets the mock's context and the test's sources (by
 -- key, as MockSources keys them), sets the sky car's modules in the mock where the place holds them
 -- (ReplicatedStorage.DalbitSkyCar's SkyCarNames, SkyCarRig, SkyCarTypes and SkyCarVec,
--- ServerScriptService.DalbitSkyCar's SkyCarModel, SkyCarBuild and SkyCarMass, the client's SkyCarMotion and what it
--- requires, and
--- ReplicatedStorage.DalbitShared's Kit, Plan and Scope), gives the mock's HttpService a JSONDecode (a plain JSON parser, below), records each UnionAsync and
--- SubtractAsync call (its base and its other parts) beside the mock's own, builds the template (Build/SkyCar.template)
--- into ServerStorage twice, and checks, against the recipes decoded here and SkyCarModel's map:
--- (a) every recipe element is built once, stamped with its fingerprint: the 36 unions and 73 parts, 109, and every
---     SkyCarAdditions entry (the trim: the plates, end lamps and landing light), each union and part checked as a
---     recipe's is in (b) and (c);
--- (b) each union's primitives, read back through the recorded CSG calls, are its recipe's 199 in all, each of its
---     shape, size, place and turn (the turn checked through SkyCarVec.rotate, apart from the build's own Euler
---     composition): a Part where it can take the size, else a one-part union of a Part at its largest axis resized to
---     the size; each in its stage: the adds joined, the negates cut from them, and the cavity tool (the tool-adds,
---     less the tool-negates) cut from that once, so BellyShell's floor stays (its tool-negate sits two cuts deep);
--- (c) each part at its size, place and turn; each gas strut on its a-to-b span at the recipe's diameter with StrutFrom
---     and StrutTo; every element in its recipe material, coloured by its palette name (Kit.Palette, else Kit.Finish),
---     neither colliding, touched nor queried;
--- (d) every runtime name in SkyCarNames.Part resolves once in the template, in its class and its home: Root (the
---     PrimaryPart, invisible, at Root's frame's origin unturned, which is the recipes' ground under the centre by
---     SkyCarModel.fromRecipe), ThrustAt and each door's RideAt Attachments in Root (the RideAt on the recipes' point,
---     facing its `faces`), each seat a solid invisible Seat facing the car's centre holding its Belt, Buckle and Shell,
---     each door, pod and leg a Model holding its pieces, the cruise thrusters' pieces in the car; every name in the
---     template is unique;
--- (e) each rig's attributes are the recipe's through SkyCarModel's map and SkyCarNames' sign rule, written out here
---     (not read from SkyCarModel.turnFromRecipe, so a flipped rule fails): RigAxis axisFromRecipe(axis), RigPoint
---     fromRecipe(point), RigOpenDeg -openDeg, RigRangeDeg -rangeDeg, RigTravel +travel;
--- (f) SkyCar.frame() puts every recipe point where SkyCarModel.fromRecipe does;
--- (g) a second build replaces the first: one template under ServerStorage;
--- (h) the template read as a part list passes SkyCarModel.missing (each door's Panel in its rig, each gas strut loose
---     in the car with StrutFrom and StrutTo, every rig with its kind's values), and each rig's attributes are the
---     stand-in's (SkyCarModel.pieces), so the build, the stand-in and the runtime agree;
--- (i) Door1 opens outward by the runtime's maths: the stand-in's Door1.Panel point (the mock's CSG leaves a union at
---     its first block, the car's centre line), turned by SkyCarRig.turn about the template's RigPoint and RigAxis by
---     its RigOpenDeg as SkyCarMotion applies it, rises and moves away from the centre line;
--- (m) each union of the collision hull (SkyCarNames.Hull) is made by a CSG call given CollisionFidelity
---     PreciseConvexDecomposition, and every other union by one given Default (the argument the call takes, read from
---     the recorded calls; no union's CollisionFidelity property is written); the mock records the arguments only, so
---     the collision shape itself, and whether it seals an opening, is Play's to see;
---     each added union is one solid (its first primitive, the only add) less its cuts, so a recipe primitive taken as
---     a cutter never adds to the car;
--- (n) the trim's dressing and placement: each lamp's Head and Tail and the landing Lens built unlit (Transparency 1,
---     its swatch's transparency in LitTransparency, no shadow) carrying its named light (Head's and the Lens's a
---     SpotLight on the Right side, Tail's a PointLight) at Kit.SkyCar.Lamps' and .Landing's look, disabled; each plate's
---     Face carrying its disabled SurfaceGui (Right side, Kit.SkyCar.Plate's Pps, self-lit) with WordRow and PilotRow
---     Frames, each holding its empty TextLabel (Word in TextBrass, Pilot in Led) and its named size cap; and, from the
---     built CFrames against the recipes' own trim (not the entries' numbers): every plate and lamp piece faces out of
---     its end on its Right side (the plate reclined, its text's up leaning in), the Lens faces down, each lamp sits on
---     its side (R on Root's +X), inside the car's length, outside the sensor pane's width and under the running light,
---     and each plate's bezel stands over the belt line;
--- (o) SkyCarModel.missing takes the trim as one optional set: the template without any of it passes, and without one
---     piece of it fails naming that piece;
--- (j), (k), (l) a car's assembly from the template, its modes and its client pose: tests/sky_car_assembly.luau, a
---     chunk this harness runs on its mock and template (its header lists them).
+-- ServerScriptService.DalbitSkyCar's SkyCarModel, SkyCarBuild, SkyCarMass, SkyCarBodies and SkyCarBodyGroups, the
+-- client's SkyCarMotion and what it requires, and ReplicatedStorage.DalbitShared's Kit, Plan and Scope), gives the mock's HttpService a JSONDecode (a
+-- plain JSON parser, below), records each UnionAsync and SubtractAsync call (its base and its other parts) beside the
+-- mock's own, builds the template (Build/SkyCar.template) into ServerStorage twice (g: the second build replaces the
+-- first, one template under ServerStorage), and hands its context (the template, its names, the recipes decoded here,
+-- SkyCarModel's map and the geometry helpers) in one table to the chunks that check it, in this order, each through
+-- this harness's check (each chunk's header lists its checks):
+--   tests/sky_car_elements.luau  (a) to (c): every recipe element and added entry, its primitives, parts and struts;
+--   tests/sky_car_names.luau     (d) to (f): the runtime names, the rigs' attributes and the frame;
+--   tests/sky_car_model.luau     (h), (o), (i), (m): the template against SkyCarModel, SkyCarRig and the CSG calls;
+--   tests/sky_car_trim.luau      (n): the trim's dressing and placement;
+--   tests/sky_car_assembly.luau  (j), (k), (l): a car's assembly, its modes and its client pose.
 -- Prints one line per check, the template's instance count, and returns 0; errors on the first failure.
 local ctx, sources = ...
 local env, m, req, kit = ctx.env, ctx.methods, ctx.requireModule, ctx.kit
@@ -74,6 +34,8 @@ local SERVER = {
 	SkyCarModel = "../services/ServerScriptService/DalbitSkyCar/SkyCarModel.luau",
 	SkyCarBuild = "../services/ServerScriptService/DalbitSkyCar/SkyCarBuild.luau",
 	SkyCarMass = "../services/ServerScriptService/DalbitSkyCar/SkyCarMass.luau",
+	SkyCarBodies = "../services/ServerScriptService/DalbitSkyCar/SkyCarBodies.luau",
+	SkyCarBodyGroups = "../services/ServerScriptService/DalbitSkyCar/SkyCarBodyGroups.luau",
 }
 -- the client's car motion and its requires, beside SHARED in ReplicatedStorage.DalbitSkyCar
 local MOTION = {
@@ -351,575 +313,21 @@ local function primitiveOk(leaf, prim)
 	return shapeOk and resizeOk and sized(leaf, s) and placed(leaf, prim.pos, prim.rot)
 end
 
--- ---------------------------------------------------------------- (a) to (c)
+-- the swatch a palette name names: Kit.Palette, else Kit.Finish
 local function swatch(name)
 	return Kit.Palette[name] or Kit.Finish[name]
 end
-local function finished(e, entry)
-	local sw = swatch(entry.palette)
-	return sw ~= nil
-		and e.Material == Enum.Material:FromName(entry.material)
-		and e.Color == sw[2]
-		and e.CanCollide == false
-		and e.CanTouch == false
-		and e.CanQuery == false
-end
-local function element(entry)
-	local seat = nil
-	for _, s in P.Seats do
-		if s.name == entry.name then
-			seat = s
-		end
-	end
-	return one(if seat ~= nil then seat.Shell else entry.name)
-end
 
-local stamped = 0
-for _, d in descendants do
-	if d.__attr[ATTR.Fingerprint] ~= nil then
-		stamped += 1
-	end
-end
-check(
-	stamped == #ALL_UNIONS + #ALL_PARTS,
-	string.format(
-		"(a) %d elements stamped with a fingerprint: 109 recipes' and %d unions and %d parts added (%d)",
-		#ALL_UNIONS + #ALL_PARTS,
-		#ADD.unions,
-		#ADD.parts,
-		stamped
-	)
-)
-
-local prims, bad = 0, {}
-for _, u in ALL_UNIONS do
-	local e = element(u)
-	local expected = {}
-	for _, stage in STAGES do
-		for _, p in u.prims do
-			if p.op == stage then
-				table.insert(expected, p)
-			end
-		end
-	end
-	local got = if e ~= nil then leaves(e, 0, {}) else {}
-	if table.find(R.unions, u) ~= nil then
-		prims += #got
-	end
-	local ok = e ~= nil and #got == #u.prims and e.__attr[ATTR.Fingerprint] == SkyCar.fingerprint(u) and finished(e, u)
-	for k, p in expected do
-		ok = ok and got[k] ~= nil and got[k].depth == DEPTH[p.op] and primitiveOk(got[k].part, p)
-	end
-	if not ok then
-		table.insert(bad, u.name)
-	end
-end
-check(
-	#bad == 0,
-	"(a, b) the 36 unions and the added, each primitive as its entry (bad: " .. table.concat(bad, ", ") .. ")"
-)
-check(prims == PRIMS, "(b) 199 primitives in the unions (" .. prims .. ")")
-
--- each added union is its own piece less its cutters: one solid at no depth, every other primitive a cut
-do
-	local wrong = {}
-	for _, u in ADD.unions do
-		local e, solids = element(u), 0
-		for _, l in (if e ~= nil then leaves(e, 0, {}) else {}) do
-			if l.depth == 0 then
-				solids += 1
-			end
-		end
-		if solids ~= 1 then
-			table.insert(wrong, u.name)
-		end
-		for k, pr in u.prims do
-			if (k == 1) ~= (pr.op == "add") then
-				table.insert(wrong, u.name .. "'s " .. k)
-			end
-		end
-	end
-	check(#wrong == 0, "(b) each added union is one solid less its cuts (bad: " .. table.concat(wrong, ", ") .. ")")
-end
-
-local belly = element(R.unions[1])
-local deepest = 0
-for _, l in leaves(belly, 0, {}) do
-	deepest = math.max(deepest, l.depth)
-end
-check(R.unions[1].name == "BellyShell" and deepest == DEPTH["tool-negate"], "(b) BellyShell's cavity is two cuts deep")
-
-bad = {}
-for _, p in ALL_PARTS do
-	local e = element(p)
-	local ok = e ~= nil and e.__attr[ATTR.Fingerprint] == SkyCar.fingerprint(p) and finished(e, p)
-	if ok and p.strut ~= nil then
-		local a, b = point(p.strut.a), point(p.strut.b)
-		local mid = SkyCarVec.scale(SkyCarVec.add(a, b), 0.5)
-		local span = SkyCarVec.unit(SkyCarVec.sub(b, a))
-		local from, to = e.__attr[ATTR.StrutFrom], e.__attr[ATTR.StrutTo]
-		ok = nearV(e.CFrame.Position, mid.x, mid.y, mid.z)
-			and nearV(e.CFrame.RightVector, span.x, span.y, span.z)
-			and nearV(e.Size, SkyCarVec.len(SkyCarVec.sub(b, a)), p.size[2], p.size[3])
-			and nearV(from, a.x, a.y, a.z)
-			and nearV(to, b.x, b.y, b.z)
-	elseif ok then
-		ok = primitiveOk(e, p)
-	end
-	if not ok then
-		table.insert(bad, p.name)
-	end
-end
-check(
-	#bad == 0,
-	"(c) the 73 parts and the added as their entries, the struts on their spans (bad: "
-		.. table.concat(bad, ", ")
-		.. ")"
-)
-
--- ---------------------------------------------------------------- (d) names
-local dupes = {}
-for name, list in byName do
-	if #list > 1 then
-		table.insert(dupes, name)
-	end
-end
-check(#dupes == 0, "(d) every name in the template is unique (twice: " .. table.concat(dupes, ", ") .. ")")
-
-local root = one(P.Root)
-check(
-	root ~= nil
-		and template.PrimaryPart == root
-		and root.Transparency == 1
-		and nearV(root.CFrame.Position, 0, 0, 0)
-		and nearV(root.CFrame.RightVector, 1, 0, 0)
-		and nearV(root.CFrame.UpVector, 0, 1, 0),
-	"(d) Root is the PrimaryPart, invisible, at Root's frame unturned"
-)
-local ground = point({ 0, R.ground, 0 })
-check(
-	nearV(root.CFrame.Position, ground.x, ground.y, ground.z),
-	"(d) Root's frame is fromRecipe's: the recipes' ground"
-)
-
-local thrust = one(P.ThrustAt)
-check(thrust ~= nil and thrust.ClassName == CLASS.Attachment and thrust.__props.Parent == root, "(d) ThrustAt in Root")
-
-local function inside(name, parentName, class)
-	local x = one(name)
-	return x ~= nil
-		and x.__props.Parent ~= nil
-		and x.__props.Parent.Name == parentName
-		and (class == nil or x.ClassName == class)
-end
-local okDoors = true
-for _, d in P.Doors do
-	local pt = nil
-	for _, q in R.points do
-		if q.name == d.RideAt then
-			pt = q
-		end
-	end
-	local a = one(d.RideAt)
-	local p, f = point(pt.pos), dir(pt.faces)
-	okDoors = okDoors
-		and inside(d.name, template.Name, CLASS.Model)
-		and inside(d.RideAt, P.Root, CLASS.Attachment)
-		and nearV(a.CFrame.Position, p.x, p.y, p.z)
-		and nearV(a.CFrame.LookVector, f.x, f.y, f.z)
-end
-check(okDoors, "(d) Door1 and Door2 are Models; their RideAts in Root on the recipes' points, facing their faces")
-
-local okSeats = true
-for _, s in P.Seats do
-	local seat = one(s.name)
-	local toCentre = if seat ~= nil then -math.sign(seat.CFrame.Position.Z) else 0
-	okSeats = okSeats
-		and inside(s.name, template.Name, CLASS.Seat)
-		and seat.Transparency == 1
-		and seat.CanCollide == true
-		and nearV(seat.CFrame.LookVector, 0, 0, toCentre)
-		and inside(s.Belt, s.name)
-		and inside(s.Buckle, s.name)
-		and inside(s.Shell, s.name)
-end
-check(okSeats, "(d) six solid invisible Seats facing the centre, each holding its Belt, Buckle and Shell")
-
-local okRigs = true
-for _, t in P.Pods do
-	okRigs = okRigs and inside(t.name, template.Name, CLASS.Model)
-	for _, piece in { t.Nozzle, t.Glow, t.Line } do
-		okRigs = okRigs and inside(piece, t.name)
-	end
-end
-for _, l in P.Legs do
-	okRigs = okRigs and inside(l.name, template.Name, CLASS.Model) and inside(l.Pad, l.name) and inside(l.Strut, l.name)
-end
-for _, c in P.Cruise do
-	for _, piece in { c.Nozzle, c.Glow, c.Line } do
-		okRigs = okRigs and inside(piece, template.Name)
-	end
-end
-check(okRigs, "(d) the pods and legs are Models holding their pieces; the cruise thrusters' pieces in the car")
-
--- ---------------------------------------------------------------- (e) and (f)
-local rigs, okAttrs = 0, true
-for key, r in R.rigs do
-	if MOVING[r.kind] then
-		rigs += 1
-		local holder = nil
-		for _, list in { R.unions, R.parts } do
-			for _, e in list do
-				if e.rig == key then
-					holder = string.match(e.name, "^(%w+)%.")
-				end
-			end
-		end
-		local model = one(holder)
-		local attr = if model ~= nil then model.__attr else {}
-		local ax = dir(r.axis)
-		okAttrs = okAttrs and model ~= nil and nearV(attr[ATTR.RigAxis], ax.x, ax.y, ax.z)
-		if r.point ~= nil then
-			local p = point(r.point)
-			okAttrs = okAttrs and nearV(attr[ATTR.RigPoint], p.x, p.y, p.z)
-		end
-		if r.kind == "hinge" then
-			okAttrs = okAttrs and attr[ATTR.RigOpenDeg] == -r.openDeg
-		elseif r.kind == "swivel" then
-			okAttrs = okAttrs and attr[ATTR.RigRangeDeg] == -r.rangeDeg
-		else
-			okAttrs = okAttrs and attr[ATTR.RigTravel] == r.travel
-		end
-	end
-end
-check(rigs == 10 and okAttrs, "(e) the 10 rigs' attributes: the recipe's through SkyCarModel and the sign rule")
-
-local frame, okFrame = SkyCar.frame(), true
-for _, u in R.unions do
-	for _, p in u.prims do
-		local want, got = point(p.pos), frame * Vector3.new(p.pos[1], p.pos[2], p.pos[3])
-		okFrame = okFrame and nearV(got, want.x, want.y, want.z)
-	end
-end
-check(okFrame, "(f) SkyCar.frame() maps every primitive's point as SkyCarModel.fromRecipe does")
-
--- ---------------------------------------------------------------- (h) and (i)
-local function vecOfV3(v3)
-	return if v3 ~= nil then SkyCarVec.new(v3.X, v3.Y, v3.Z) else nil
-end
--- the template as SkyCarModel's part list: each descendant's kind, its parent's name (nil in the car itself), a rig
--- Model's values and a gas strut's ends from their attributes
-local KIND_OF = { [CLASS.Seat] = "Seat", [CLASS.Attachment] = "Attachment", [CLASS.Model] = "Rig" }
-local pieces = {}
-for _, d in descendants do
-	local parent = d.__props.Parent
-	local attr = d.__attr
-	local kind = KIND_OF[d.ClassName] or "Part"
-	local from, to = vecOfV3(attr[ATTR.StrutFrom]), vecOfV3(attr[ATTR.StrutTo])
-	local at = vecOfV3(if kind == "Rig" or d.CFrame == nil then Vector3.new(0, 0, 0) else d.CFrame.Position)
-	table.insert(pieces, {
-		name = d.Name,
-		kind = kind,
-		parent = if parent == template then nil else parent.Name,
-		at = { pos = at, yaw = 0 },
-		hidden = false,
-		solid = false,
-		rig = if kind == "Rig"
-			then {
-				point = vecOfV3(attr[ATTR.RigPoint]),
-				axis = vecOfV3(attr[ATTR.RigAxis]),
-				openDeg = attr[ATTR.RigOpenDeg],
-				rangeDeg = attr[ATTR.RigRangeDeg],
-				travel = attr[ATTR.RigTravel],
-			}
-			else nil,
-		strut = if from ~= nil and to ~= nil then { from = from, to = to } else nil,
-	})
-end
-local problems = SkyCarModel.missing(pieces, Kit.SkyCar)
-check(#problems == 0, "(h) the template passes SkyCarModel.missing (" .. table.concat(problems, "; ") .. ")")
-
--- (o): the trim, one optional set
-do
-	local isTrim = {}
-	for _, n in SkyCarNames.Trim do
-		isTrim[n] = true
-	end
-	local dropped = SkyCarNames.Trim[1]
-	local without, lessOne = {}, {}
-	for _, p in pieces do
-		if not isTrim[p.name] then
-			table.insert(without, p)
-		end
-		if p.name ~= dropped then
-			table.insert(lessOne, p)
-		end
-	end
-	local none, partial = SkyCarModel.missing(without, Kit.SkyCar), SkyCarModel.missing(lessOne, Kit.SkyCar)
-	check(
-		#none == 0 and #partial == 1 and string.find(partial[1], dropped, 1, true) == 1,
-		"(o) SkyCarModel.missing: no trim passes, the trim less "
-			.. dropped
-			.. " fails naming it ("
-			.. table.concat(partial, "; ")
-			.. ")"
-	)
-end
-
-local function sameV(a, b)
-	return (a == nil and b == nil) or (a ~= nil and b ~= nil and near(a.x, b.x) and near(a.y, b.y) and near(a.z, b.z))
-end
-local standIn = {}
-for _, p in SkyCarModel.pieces() do
-	standIn[p.name] = p
-end
-local agree, rigsSeen = true, 0
-for _, p in pieces do
-	if p.kind == "Rig" then
-		rigsSeen += 1
-		local want = standIn[p.name] and standIn[p.name].rig
-		local got = p.rig
-		agree = agree
-			and want ~= nil
-			and sameV(got.point, want.point)
-			and sameV(got.axis, want.axis)
-			and got.openDeg == want.openDeg
-			and got.rangeDeg == want.rangeDeg
-			and got.travel == want.travel
-	end
-end
-check(rigsSeen == 10 and agree, "(h) the 10 rigs' attributes are the stand-in's (SkyCarModel.pieces)")
-
-local door = P.Doors[1]
-local rigAttr = one(door.name).__attr
-local hingeAt, hingeAxis = rigAttr[ATTR.RigPoint], rigAttr[ATTR.RigAxis]
-local panelAt = standIn[door.Panel].at.pos
-local ox, oy = SkyCarRig.turn(
-	hingeAt.X,
-	hingeAt.Y,
-	hingeAt.Z,
-	hingeAxis.X,
-	hingeAxis.Y,
-	hingeAxis.Z,
-	rigAttr[ATTR.RigOpenDeg],
-	panelAt.x,
-	panelAt.y,
-	panelAt.z
-)
-check(
-	oy > panelAt.y and math.abs(ox) > math.abs(panelAt.x) and panelAt.x > 0,
-	"(i) Door1 opens up and out on its own side by SkyCarRig.turn and the template's rig ("
-		.. string.format("%.3f, %.3f from %.3f, %.3f", ox, oy, panelAt.x, panelAt.y)
-		.. ")"
-)
-
--- ---------------------------------------------------------------- (m): the hull unions' collision fidelity
-do
-	local isHull, unions, hullUnions, wrong = {}, 0, 0, {}
-	for _, name in SkyCarNames.Hull do
-		isHull[name] = true
-	end
-	for _, d in descendants do
-		if d.ClassName == CLASS.Union then
-			unions += 1
-			local call = made[d]
-			local fidelity = if call ~= nil then call.fidelity else nil
-			local want = if isHull[d.Name]
-				then Enum.CollisionFidelity.PreciseConvexDecomposition
-				else Enum.CollisionFidelity.Default
-			if isHull[d.Name] then
-				hullUnions += 1
-			end
-			if fidelity ~= want or d.__props.CollisionFidelity ~= nil then
-				table.insert(wrong, d.Name)
-			end
-		end
-	end
-	check(
-		#wrong == 0 and hullUnions > 0,
-		string.format(
-			"(m) the %d hull unions of %d are made PreciseConvexDecomposition, the rest Default (bad: %s)",
-			hullUnions,
-			unions,
-			table.concat(wrong, ", ")
-		)
-	)
-end
-
--- ---------------------------------------------------------------- (n): the trim's dressing and placement
-do
-	local K, D = Kit.SkyCar, Kit.Display
-	local RIGHT = Enum.NormalId.Right
-	local TRIM_CLASS = {
-		Spot = "SpotLight",
-		Point = "PointLight",
-		Gui = "SurfaceGui",
-		Frame = "Frame",
-		Label = "TextLabel",
-		Fit = "UITextSizeConstraint",
-	}
-	local function parentIs(x, parent)
-		return x ~= nil and parent ~= nil and x.__props.Parent == parent
-	end
-	local function entryOf(name)
-		for _, e in ALL_PARTS do
-			if e.name == name then
-				return e
-			end
-		end
-		return nil
-	end
-	local function unlitOk(name)
-		local p, e = one(name), entryOf(name)
-		local lit = if e ~= nil then swatch(e.palette).Transparency or 0 else nil
-		return p ~= nil and p.Transparency == 1 and p.__attr[ATTR.LitTransparency] == lit and p.CastShadow == false
-	end
-	local function lightOk(partName, name, class, spec)
-		local l = one(name)
-		return parentIs(l, one(partName))
-			and l.ClassName == class
-			and l.Enabled == false
-			and l.Color == spec.Color
-			and l.Brightness == spec.Brightness
-			and l.Range == spec.Range
-			and l.Shadows == spec.Shadows
-			and (class ~= TRIM_CLASS.Spot or (l.Angle == spec.Angle and l.Face == RIGHT))
-	end
-	local okLit = unlitOk(P.Landing.Lens) and lightOk(P.Landing.Lens, P.Landing.Light, TRIM_CLASS.Spot, K.Landing.Light)
-	for _, lamp in P.Lamps do
-		okLit = okLit
-			and unlitOk(lamp.Head)
-			and unlitOk(lamp.Tail)
-			and lightOk(lamp.Head, lamp.HeadLight, TRIM_CLASS.Spot, K.Lamps.Head)
-			and lightOk(lamp.Tail, lamp.TailLight, TRIM_CLASS.Point, K.Lamps.Tail)
-	end
-	check(okLit, "(n) each Head, Tail and Lens built unlit, carrying its named light at Kit's look, disabled")
-
-	local okPlate = true
-	for _, n in P.Plates do
-		local gui = one(n.Gui)
-		okPlate = okPlate
-			and parentIs(gui, one(n.Face))
-			and gui.ClassName == TRIM_CLASS.Gui
-			and gui.Enabled == false
-			and gui.Face == RIGHT
-			and gui.PixelsPerStud == K.Plate.Pps
-			and gui.LightInfluence == 0
-		for _, row in { { n.WordRow, n.Word, n.WordFit, D.TextBrass }, { n.PilotRow, n.Pilot, n.PilotFit, D.Led } } do
-			local f, label, fit = one(row[1]), one(row[2]), one(row[3])
-			okPlate = okPlate
-				and parentIs(f, gui)
-				and f.ClassName == TRIM_CLASS.Frame
-				and parentIs(label, f)
-				and label.ClassName == TRIM_CLASS.Label
-				and label.Text == ""
-				and label.TextColor3 == row[4]
-				and parentIs(fit, label)
-				and fit.ClassName == TRIM_CLASS.Fit
-		end
-	end
-	check(
-		okPlate,
-		"(n) each plate's Face carries its disabled SurfaceGui: two sections, each an empty label and its cap"
-	)
-
-	-- the recipes' own trim, in Root's height: a union's negate Block's face (its top, or bottom, by side), and its
-	-- negate Block's inner edge across
-	local function negateBlock(name, pick)
-		for _, u in R.unions do
-			if u.name == name then
-				for _, pr in u.prims do
-					if pr.op == "negate" and pr.shape == "Block" and pick(pr.pos) then
-						return pr
-					end
-				end
-			end
-		end
-		error("sky_car_harness: no negate Block in " .. name)
-	end
-	local beltTop = (function()
-		local b = negateBlock("BeltLine", function(pos)
-			return pos[2] > 0
-		end)
-		return b.pos[2] - b.size[2] / 2 - R.ground
-	end)()
-	local runningBottom = (function()
-		local b = negateBlock("RunningLightA", function(pos)
-			return pos[2] < 0
-		end)
-		return b.pos[2] + b.size[2] / 2 - R.ground
-	end)()
-	local paneEdge = (function()
-		local b = negateBlock("SensorWindowA", function(pos)
-			return pos[3] > 0
-		end)
-		return b.pos[3] - b.size[3] / 2
-	end)()
-	local halfLength = R.size[1] / 2
-
-	local okFaces = true
-	for i, n in P.Plates do
-		local ends = SkyCarNames.thrusterEnd(i)
-		for _, name in { n.Bezel, n.Face } do
-			local c = one(name).CFrame
-			okFaces = okFaces
-				and near(c.RightVector.X, 0)
-				and c.RightVector.Y > 0
-				and c.RightVector.Z * ends < 0
-				and c.UpVector.Y > 0
-				and c.UpVector.Z * ends > 0
-		end
-		local b = one(n.Bezel)
-		local c = b.CFrame
-		local low = c.Position.Y - (math.abs(c.UpVector.Y) * b.Size.Y + math.abs(c.RightVector.Y) * b.Size.X) / 2
-		okFaces = okFaces and low > beltTop
-	end
-	check(okFaces, "(n) each plate faces out of its end, reclined, its text leaning in, its bezel over the belt line")
-
-	local okLamps = true
-	for _, lamp in P.Lamps do
-		local side = if string.sub(lamp.name, -1) == "R" then 1 else -1
-		local bezel = one(lamp.Bezel)
-		local r = bezel.Size.Y / 2
-		for _, name in { lamp.Housing, lamp.Bezel, lamp.Tail, lamp.Head } do
-			local e = one(name)
-			local c = e.CFrame
-			okLamps = okLamps
-				and nearV(c.RightVector, 0, 0, -lamp.End)
-				and c.Position.X * side > 0
-				and math.abs(c.Position.Z) + e.Size.X / 2 < halfLength
-		end
-		local at = bezel.CFrame.Position
-		okLamps = okLamps and math.abs(at.X) - r > paneEdge and at.Y + r < runningBottom
-	end
-	for _, name in { P.Landing.Housing, P.Landing.Bezel, P.Landing.Lens } do
-		okLamps = okLamps and nearV(one(name).CFrame.RightVector, 0, -1, 0)
-	end
-	check(
-		okLamps,
-		"(n) each lamp faces out of its end on its side, inside the car's length, clear of the sensor pane and under the"
-			.. " running light; the landing light faces down"
-	)
-
-	local byClass = {}
-	for _, name in SkyCarNames.Trim do
-		local cls = one(name).ClassName
-		byClass[cls] = (byClass[cls] or 0) + 1
-	end
-	local classes = {}
-	for cls, n in byClass do
-		table.insert(classes, cls .. " " .. n)
-	end
-	table.sort(classes)
-	print("Trim per car: " .. table.concat(classes, ", "))
-end
-
--- ---------------------------------------------------------------- (j), (k), (l): a car's assembly, its modes and pose
--- in their own chunk, tests/sky_car_assembly.luau (its header lists the checks), on this harness's mock and template
-local ASSEMBLY_KEY = "tests/sky_car_assembly.luau"
-local assembly = assert(loadstring(assert(sources[ASSEMBLY_KEY], "sky_car_harness: no source " .. ASSEMBLY_KEY)))
-setfenv(assembly, getfenv(1))
-assembly({
+-- ---------------------------------------------------------------- the chunks
+-- each in its own chunk, run in this harness's environment on its mock and template
+local CHUNKS = {
+	"tests/sky_car_elements.luau",
+	"tests/sky_car_names.luau",
+	"tests/sky_car_model.luau",
+	"tests/sky_car_trim.luau",
+	"tests/sky_car_assembly.luau",
+}
+local context = {
 	ctx = ctx,
 	check = check,
 	module = module,
@@ -927,14 +335,43 @@ assembly({
 	server = server,
 	SkyCarNames = SkyCarNames,
 	SkyCarRig = SkyCarRig,
+	SkyCarModel = SkyCarModel,
+	SkyCarVec = SkyCarVec,
+	SkyCar = SkyCar,
 	Kit = Kit,
+	Enum = Enum,
+	Vector3 = Vector3,
 	template = template,
+	descendants = descendants,
 	byName = byName,
 	one = one,
+	near = near,
+	nearV = nearV,
+	point = point,
+	dir = dir,
+	made = made,
+	leaves = leaves,
+	primitiveOk = primitiveOk,
+	swatch = swatch,
+	R = R,
+	ADD = ADD,
+	ALL_UNIONS = ALL_UNIONS,
+	ALL_PARTS = ALL_PARTS,
+	STAGES = STAGES,
+	DEPTH = DEPTH,
+	PRIMS = PRIMS,
+	MOVING = MOVING,
 	CLASS = CLASS,
 	MOTION = MOTION,
 	SCOPE_KEY = SCOPE_KEY,
-})
+	P = P,
+	ATTR = ATTR,
+}
+for _, key in CHUNKS do
+	local chunk = assert(loadstring(assert(sources[key], "sky_car_harness: no source " .. key)))
+	setfenv(chunk, getfenv(1))
+	chunk(context)
+end
 
 print(string.format("Template: %d instances (%d descendants and the Model)", #descendants + 1, #descendants))
 print(string.format("ALL PASS (%d checks)", passed))

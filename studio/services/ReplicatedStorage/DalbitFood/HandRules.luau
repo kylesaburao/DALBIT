@@ -5,7 +5,7 @@
 -- the facts from the world; nothing here trusts a client value.
 --
 --   HandRules.TABLE_ACTS[act]          true for the acts that need the table (C8's access): Pick, Place, Cut, Dip, Wrap,
---                                      PourBegin and Feed; Eat, Toast, Return and PourEnd go anywhere
+--                                      PourBegin, Feed, Douse and StewWater; Eat, Toast, Return and PourEnd go anywhere
 --   HandRules.access(class, member, seatedHere, inReach) -> ok, reason?   an Assigned table: a member (Member) seated at
 --                                      it (Reach); an Open table: within reach (Reach)
 --   HandRules.presence(seated, itemsInReach, holding) -> on, key?   C2's HandOn and HandKey: seated at any table (a
@@ -26,6 +26,10 @@
 --   HandRules.mayUse(class, member) -> ok, reason?   a table whose spots you may place on standing: an Open one, or one
 --                                      you are a member of (your group); any other is Member. A class of nil counts as
 --                                      Assigned
+--   HandRules.mayMixHeld(isHolder, mixerKey, holderKey) -> ok, reason?   a shot mixed into a glass a diner holds out (brief
+--                                      37 answer 63, narrowed by the user, 2026-11-16: tablemates only): the holder's own, or
+--                                      by a diner seated at the same table key as the holder (the same sameness Feed
+--                                      judges); a stranger, or a holder seated nowhere, is Member
 --   HandRules.extentNear(dx, dz, sizeX, sizeZ, reach) -> boolean   whether a table top's extent (its Spots folder's
 --                                      Size, centred on its Pivot; dx, dz the flat offset to it) may hold a point within
 --                                      reach: false only when the whole top is farther, so a scan may skip that table
@@ -113,6 +117,8 @@ HandRules.TABLE_ACTS = table.freeze({
 	[A.Wrap] = true,
 	[A.PourBegin] = true,
 	[A.Feed] = true,
+	[A.Douse] = true,
+	[A.StewWater] = true,
 } :: { [string]: boolean })
 
 -- the acts made with an empty hand (Cut holds the scissors, which are a utensil, not an item)
@@ -159,6 +165,13 @@ end
 
 function HandRules.mayUse(class: string?, member: boolean): (boolean, string?)
 	if class == Spots.CLASS.Open or member then
+		return true, nil
+	end
+	return false, R.Member
+end
+
+function HandRules.mayMixHeld(isHolder: boolean, mixerKey: string?, holderKey: string?): (boolean, string?)
+	if isHolder or (mixerKey ~= nil and mixerKey == holderKey) then
 		return true, nil
 	end
 	return false, R.Member

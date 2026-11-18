@@ -10,7 +10,8 @@
 -- (tests/tabletlayout.luau) drives it.
 --
 --   TabletLayout.PART                  the parts by name: Wordmark, TableName (the header row), Glyph, Button, Hint,
---                                      Message, Sub, Figure
+--                                      Message, Sub, Figure, Rows (a summary page's rows, one box rowsH tall, as wide
+--                                      as the block)
 --   TabletLayout.need(S, widest) -> (w, h)   the design size the fullest screens need: across, the edge on both sides,
 --                                      the glyph and a gap, and `widest` (the widest fixed text of every screen); down,
 --                                      the edge on both ends, the header, a gap and the tallest stack
@@ -19,10 +20,13 @@
 --   TabletLayout.place(content, w, h, S) -> Placed   on a screen `w` by `h` design px: the frame's box, each shown
 --                                      part's box ({ part, x, y, w, h }, top left), and fits (false when the stack is
 --                                      taller than the body, which TabletDraw warns about)
---   TabletLayout.sizes(T, D, glyph?) -> Sizes   the layout's sizes from Kit.Food.Tablet (T) and Kit.Display (D): the
+--   TabletLayout.sizes(T, D, glyph?, pageRows?) -> Sizes   the layout's sizes from Kit.Food.Tablet (T) and Kit.Display (D): the
 --                                      frame FrameInset in, the content its RingWidth and FramePadding further in, the
 --                                      rows LabelHeight, ChipHeight, MessageHeight and FigureHeight, the button
---                                      RowActionWidth wide, the glyph `glyph` px (nil: no glyph drawn)
+--                                      RowActionWidth wide, the glyph `glyph` px (nil: no glyph drawn), a summary page
+--                                      of `pageRows` rows (Kit.Food.Eat.Summary.PageRows: LabelHeight each, RowGap
+--                                      apart; Kit holds that it is no taller than the figure's row, so the summary
+--                                      page fits where THANK YOU's figure stands and `need` does not grow)
 --   TabletLayout.TOP_FACE              a Top-face SurfaceGui's canvas on its part (the engine's mapping, which Build's
 --                                      and District's inlays also turn by): its width runs along the part's local Z and
 --                                      its height along local X; across it (right) is local -Z, down it local +X
@@ -40,7 +44,7 @@
 -- studio/services/ReplicatedStorage/DalbitFood/TabletLayout.luau in the project folder.
 local TabletLayout = {}
 
-export type Part = "Wordmark" | "TableName" | "Glyph" | "Button" | "Hint" | "Message" | "Sub" | "Figure"
+export type Part = "Wordmark" | "TableName" | "Glyph" | "Button" | "Hint" | "Message" | "Sub" | "Figure" | "Rows"
 export type Sizes = {
 	frameInset: number,
 	edge: number,
@@ -53,6 +57,7 @@ export type Sizes = {
 	messageH: number,
 	subH: number,
 	figureH: number,
+	rowsH: number,
 }
 export type Rect = { x: number, y: number, w: number, h: number }
 export type Box = { part: Part, x: number, y: number, w: number, h: number }
@@ -67,7 +72,13 @@ export type TabletKit = {
 	MessageHeight: number,
 	FigureHeight: number,
 }
-export type DisplayKit = { RingWidth: number, LabelHeight: number, RowActionWidth: number, ChipHeight: number }
+export type DisplayKit = {
+	RingWidth: number,
+	LabelHeight: number,
+	RowActionWidth: number,
+	ChipHeight: number,
+	RowGap: number,
+}
 -- the fields of TabletScreen.Content that place reads
 export type Content = {
 	tableName: string?,
@@ -77,6 +88,7 @@ export type Content = {
 	message: string?,
 	sub: string?,
 	figure: string?,
+	rows: { { label: string, value: string } }?,
 }
 
 TabletLayout.PART = table.freeze({
@@ -88,6 +100,7 @@ TabletLayout.PART = table.freeze({
 	Message = "Message" :: Part,
 	Sub = "Sub" :: Part,
 	Figure = "Figure" :: Part,
+	Rows = "Rows" :: Part,
 })
 local PART = TabletLayout.PART
 local HALF = 0.5
@@ -120,6 +133,9 @@ local function stack(c: Content, S: Sizes): { Row }
 	if c.figure ~= nil then
 		table.insert(rows, { part = PART.Figure, h = S.figureH })
 	end
+	if c.rows ~= nil then
+		table.insert(rows, { part = PART.Rows, h = S.rowsH })
+	end
 	return rows
 end
 
@@ -138,11 +154,12 @@ local function glyphColumn(c: Content, S: Sizes): number
 end
 
 -- the screens' fullest contents, for need (any text marks a part as shown): the menu prompt, an order on its way with
--- its line, the thank-you
+-- its line, the thank-you with its figure, and with a summary page
 local FULLEST: { Content } = {
 	{ glyph = PART.Glyph, button = PART.Button, hint = PART.Hint },
 	{ glyph = PART.Glyph, message = PART.Message, sub = PART.Sub },
 	{ message = PART.Message, figure = PART.Figure },
+	{ message = PART.Message, rows = { { label = "", value = "" } } },
 }
 
 function TabletLayout.need(S: Sizes, widest: number): (number, number)
@@ -187,7 +204,8 @@ function TabletLayout.place(c: Content, w: number, h: number, S: Sizes): Placed
 	return { frame = frame, boxes = boxes, fits = total <= bodyH }
 end
 
-function TabletLayout.sizes(T: TabletKit, D: DisplayKit, glyph: number?): Sizes
+function TabletLayout.sizes(T: TabletKit, D: DisplayKit, glyph: number?, pageRows: number?): Sizes
+	local count = if pageRows ~= nil then pageRows else 0
 	return {
 		frameInset = T.FrameInset,
 		edge = T.FrameInset + D.RingWidth + T.FramePadding,
@@ -200,6 +218,7 @@ function TabletLayout.sizes(T: TabletKit, D: DisplayKit, glyph: number?): Sizes
 		messageH = T.MessageHeight,
 		subH = D.LabelHeight,
 		figureH = T.FigureHeight,
+		rowsH = count * D.LabelHeight + math.max(0, count - 1) * D.RowGap,
 	}
 end
 

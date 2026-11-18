@@ -51,8 +51,8 @@
 --       --   the swaps (brief 46 item 25, VenueDjs' o.swap): the route from the plan's Below (DjSwapRoute, warned once with
 --       --   no swaps when it can't be made), the green room's door leaf found once by its Hinge attribute at the gate row
 --       --   and held open through HoldOpen for a pass (warned once and walked unheld when not found), the seconds left the
---       --   zone player's NextStart less now; a swapping DJ's body is moved each frame along the route (DjSwapWalk), anchored
---       --   and upright, its root its hip height over the plan's feet, facing along the leg, its gait the walk track at the
+--       --   zone player's NextStart less now; a swapping DJ's body walks the route as Path legs (ClubAnim.walk), anchored
+--       --   and upright, its root its hip height over the plan's feet, facing along the leg, its gait the walk at the
 --       --   speed's rate with no act over it;
 --       --   its one controller and its one music tick, running with the crowd or the DJs alone (VenueDance.start; the
 --       --   tick starts once the runners have subscribed, as spawning their bodies yields, so no track signal is lost);

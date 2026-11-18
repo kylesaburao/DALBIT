@@ -1,5 +1,32 @@
 # Builder quality
 
+## Live state (2026-11-17, dir5)
+- **Phase and step:** brief 70 is done, apart from the open items below. Brief 74: quality's lines wait for food's combined landing.
+- **Landed on main:**
+  - q70-batch (through 528f352f0).
+  - q70-douse 8266372e5, q70-moon 8d890b3c7 and q70-pk 99ec66fe8. PlayKitSky.sky() waits for its cue to apply; that fix is tested offline only.
+  - The MOONLIGHT turn turn70q at 46edd91a5: q70-ledge with its set-down calls in ZonesHwaDecor and ZonesClub, q70-dupes, q70-buildperf, the mock-harness StreetSoundNames, and a numerics regeneration.
+  - q72-eatpass 60d108a2f: Eat.takePortion and portionsLeft, for food's npcbite.
+- **MOONLIGHT:** turn70q is written and saved by the user. Building, context and district are live at 46edd91a5 (District label turn70q_District). The check Play passed, and the turn's backups are deleted. building.sums still names the spawn turn, so the next turn's expected diff starts at 46edd91a5.
+- **In flight:** q74-dipblow a046ebb2f, worktree k-bbq-roblox-q74-dipblow.
+  - It holds all of quality's brief 74 lines:
+    - ToolServer Dip and Blow;
+    - HandHold and HandCompany;
+    - HandTools: ToolReact.of use, playClip on blow, hot from the Tool's HotUntil;
+    - Eat.onAct taking info;
+    - EatFood.biteInto ActInfo, with `first = rec.bites == 1`;
+    - EatDrinks poured, and Food.server eatConnected and the poured dep.
+  - It merges food-74, main 60d108a2f and q74-pour.
+  - Suites: 338 listed, all pass. Gate ALL PASS.
+  - Next: once food-74-land is on main, squash it onto a fresh branch from origin/main and run land.sh.
+- **Open:**
+  - F6-06 is verified offline only; the director accepted that.
+  - The sky-car host greeting hasn't been seen live; it rides along in a later Play.
+  - RigStadium (hanmadang) warned "no music player for zone Hanmadang" during the turn70q check Play, though the rig was lit. Its owner should look.
+  - The PlayKit rule-doc pointers aren't written yet.
+- **Stale worktrees** (merged; remove when cleaning, never the testplace checkouts): q70-tp4, q70-tp5, q70-land2, q70-mlt, q70-mlt-sq (holds q70-mlt2), q72-eatpass, q74-acts, q74-pour, and the older q70-* ones.
+
+
 **Area** (the user, 2026-11-16: "Check for other deferred code review or quality tasks"): deferred code-review and
 code-quality work across the house. Started by the director in session dir4. Test place: TestPlace3 (placeId
 115358272845375, port 34875, checkout k-bbq-roblox-testplace3 at afa67a72c), held but not needed for the survey.
@@ -385,3 +412,144 @@ The savings figures are estimates from the counts above.
 
 Suggested first build: items 1 to 4. They are one new folder, pure Luau, and offline-testable by the pure parts: the
 noise filter, key resolution and JSON shaping. One spike Play in TestPlace3 would prove them.
+
+## Live state at handover (2026-11-16, first quality builder winding down at about 400k tokens)
+
+The new quality builder takes over from this section. Every `q70-*` branch has a worktree at
+`../k-bbq-roblox-q70-<name>`, cut from main or from `q70-kit-core`. Spec: `docs/prompts/70-quality-fixes-and-playkit.md`
+(items 1 to 6), plus brief 74's tool-act share.
+
+**TestPlace3** (port 34875) runs `q70-tp3` at 1d15d3b93: main, every runtime fix, and the PlayKit core. Its Building
+was rebuilt from that checkout; Context and District were not, so NPC staff can't path. The old Building is at
+`ServerStorage.Building_PreTP3Rebuild`. Rule: a test-place Play that reads build attributes rebuilds the Building
+first.
+
+**Play results** (TestPlace3; the details are in the handoff report to the director):
+- **Play A:** all 9 items PASS. That covers:
+  - the PlayKit spike: `open`, `stageClient`, the client log, `log` and `close`;
+  - F7-05, the glowsticks, F2-01, F10-02, F8-02, F6-05 and the ECLIPSE lights.
+- **Play B:**
+  - PASS: F3-05 (non-booth and booth seats), F1-17 grill-table spots, F2-04 colours, and F2-05/F2-07 picks.
+  - Not run: Open-table spots, because TestPlace3 has no Open key. They rest on offline tests.
+  - Blocked: F1-13 douse, because the stew never arrived.
+  - Not run: F1-16, which needs two players. The director lists it for USER_REQUIRED_ACTIONS's two-player tests.
+
+**Landing on main (group A):** started as one sequential land.sh job; log `scratchpad/landA.log`.
+- Landed: kit-core, as 58a698042.
+- Queued in order: fix-settings, fix-dead, tap, dance, playlist, clubtests, weak, lifts, celebwait.
+- Check the log or main to see which of these landed. Rerun any that stopped (`tools/land.sh q70-<name>` in its
+  worktree).
+
+**Group B, Play-passed, to land next** (offline tests cover what Play couldn't reach):
+- q70-fix-booth 36bf9674b
+- q70-fix-mix eb79cae27
+- q70-foodclient fc06e48c1
+- q70-spots 0435c18b8
+
+**Held for the next TestPlace3 Play:**
+- **q70-douse** 9f4902445.
+- **q70-moon** 5313b1a85. f5443a8d3 was in the Play; its newer commits are offline-only. Known open edge cases:
+  - a double refund if both GiftDone and the owed path fail;
+  - a delivered gift refunded when every one of the giver's later writes fails.
+
+**The next Play's plan** (the director's call):
+- Move TestPlace3 to a new integration branch: main, douse, moon, and the PlayKit tools below.
+- Lay a stew pot at the player's table server-side and force a flare-up, then check the water bottle's douse and
+  stew-thin.
+- Check the moon gift paths for regressions.
+- Spike each new PlayKit tool once.
+
+**Held for a MOONLIGHT turn** (the director asks the user):
+- **q70-dupes** e3d2a93fb: StreetSoundNames owns the names. It changes studio/context and gates.md.
+- **q70-buildperf** c50ead487, complete:
+  - ClubRig and Ambient gating, F13-03 (Ambient's weak tables), DalbitShared/ProximityGate and `Kit.ClientGate`.
+  - RigSession gating: the new `studio/club/client/RigSight.luau` gates RaveRig's sessions on camera distance;
+    RigClub sleeps while ClubRig's `Dormant` is true; stadium rigs read `Kit.ClientGate.Stadium` (Margin 400,
+    Hysteresis 50, Interval 0.5). Those three values are unchecked and need a Play check that the LED wall and cones
+    stay on in view.
+  - Also touches RigSession, RigClub, RigStadium, RigStadiumSetup, RaveRig.client and the rave harness.
+  - Suites 210 passed, 0 failed; rave_golden SAME; `--check-new` ALL PASS.
+  - Still ungated: ClubBlastsWire, StickColor, DjScreens and StadiumDjLights.
+  - Play steps: Dormant when far and near, waking with no flash, and the stadium margin.
+  - Tell lasers (a815d745800699e06) before it lands: it edits RigStadiumSetup values too.
+- **q70-ledge** 0725e6824: Ledge SetDown anchors (113 Attachments, 0 parts), Tables set-down registry, LedgeSpots, and
+  Stand spots taken from ledges. Gate ALL PASS. It merges q70-spots, so land spots first.
+
+**PlayKit tools built, not yet in any Play** (each passes its suites and `--check-new` unless noted):
+- **pk-probe** 44d7431a8. `cueLog()` is a rig snapshot, because the club has no CueLog. The `click` point's inset
+  needs a check against a known button.
+- **pk-gosky** 4cd9c271f. `skyReady` uses CueAt plus Ease, because server Lighting never eases.
+- **pk-view** fa8b6c404. Adds `Kit.Display.PhoneViewport*`.
+- **pk-gates** c57bf9c87:
+  - hud_overlap and the walk become kit modules, and studio/gates' two files are thin pastes;
+  - gate and suites unconfirmed;
+  - one copied-name choice is noted in the hand-back;
+  - Life can clear the door holds (`holdsLost`).
+- **pk-checks** aeaea5024: seat, audio and stream.
+  - PlayKitGates (locks and joints) is blocked: studio/gates isn't Rojo-mapped, and joints doesn't yield.
+  - Proposal: locks only, moved into the kit with roots passed as a parameter (the pk-gates pattern). Joints stays
+    offline per gates.md.
+- **pk-sizes** 48419f1d0: `PlayKitSizes.digest(<opts>)` and `.folder`. It also adds `msizes snippet <tsv> --kit-opts`.
+  - Its output is byte-identical to the msizes snippets on a mock tree, and check.sh passed.
+  - It returns raw text, not JSON, so `msizes compare` parses it unchanged.
+  - `roots` is required.
+  - The rojo.md pointer line is in the hand-back.
+- **mshot** b6776bfde: the Rust capture filer. check.sh passed.
+- **Expect merge conflicts.** Every client tool appends to `PlayKitNames.ClientModules`.
+- **Follow-up:** `PlayKit.log` should return a short sample of the noise lines it dropped (director: yes).
+- **After landing:** add one pointer line in each rule doc listed under "Rules to point at the kit", step 2.
+  DIRECTOR.md edits go through the director.
+
+**Brief 74 share** (the eating-depth tool acts; owner food, a9cf46f523a6b68af):
+- Dip (tool out, for the wrap sauce), Blow, FoodClient's PourAssist layer and EatDrinks' `poured` hook.
+- Feed is cancelled by the user ("Do not reintroduce"). Nothing in DalbitCeleb.
+- Spec: §2 of `docs/detail-notes/74/eating-depth-design.md`, on branch food-74.
+- Branch to use: `q74-acts`, cut from main.
+- Start after group B and douse land, and after food sends its skeleton sha.
+
+**Food's brief 73:** food is applying the grillSlots fix in EatHand.luau and Eat.luau on food-73. I said yes. No
+conflict expected with douse's Eat.HAND rows.
+
+**Open survey items still mine:**
+- Retire the legacy click path in FoodClient (F2-07's real fix direction).
+- `Interact.check`'s pick rule has drifted from `HandRules.mayPick`.
+- FoodClient sends acts (bite, sip, pour, drop) that the server refuses.
+- interfaces.md updates: `live.byKey` (line ~372), the Ledge and Stand wording (q70-ledge hand-back), and C2's
+  Douse and StewWater acts (already in douse).
+- Doc pointers: `ui-loop.md` for hud_overlap; `gates.md` and `release-check.md` for the walk.
+- `captures.md`: the mshot line.
+
+**Waiting on others:**
+- npc-clock (a7194c02790767fa2): F4-05, F4-07, and a staff job that clears ledges (`Tables.setDownKeys`).
+- sky-car (a5958b23ea33574b5): holding DalbitCeleb and DalbitProfile until moon and celebwait land; message it then.
+- food: the brief 74 skeleton sha.
+
+## Brief 70 (in flight, 2026-11-16)
+
+Spec: `docs/prompts/70-quality-fixes-and-playkit.md`. Each fix has its own `q70-*` branch and worktree
+(`../k-bbq-roblox-q70-<name>`). `q70-tp3` merges every runtime fix for one TestPlace3 Play before landing.
+
+**Closed on verification (nothing to fix):**
+- DjWord.Eclipse: `MixVenueNames.luau:47` is the only copy, and the chip was retired in 19a9cb47c.
+- 41-show-control-review finding 1: fixed earlier by RoomBus (9a54377de).
+
+**Handed to npc-clock:** F4-05 (the arrival deadline) and F4-07 (a split ticket with filled trays).
+
+**The director's calls:**
+- F1-16: Mix only for the holder's tablemates.
+- F5-01: a 5-minute wait limit (`Kit.Celeb.WaitLimit`).
+- F1-13: build douse and stew-thin.
+- StreetSoundNames: `DalbitSound` owns the names. Held for MOONLIGHT because it touches `studio/context`.
+- F1-17:
+  - Dish placement: the free-spot search in the centre group, with no Kit offset.
+  - Open tables anchored on a Seat get no dish and no Stand.
+  - Stand covers the reach area in front of the seat. Booth seats far from their counter get theirs in q70-ledge's MOONLIGHT turn.
+  - Bowl applies to stew only.
+  - Ledge covers item 44's literal list, nook ledges excluded, with one SetDown per RingTop segment. Ledge keys are registered as Open. Held for MOONLIGHT.
+- MOON follow-ups (a released paid payment, a recipient's last-leave delivery): yes.
+- RigSession gating goes onto q70-buildperf. Held for MOONLIGHT.
+
+**Held for a MOONLIGHT turn:**
+- q70-dupes (StreetSoundNames)
+- q70-buildperf (ClubRig, Ambient and RigSession gating; ProximityGate)
+- q70-ledge

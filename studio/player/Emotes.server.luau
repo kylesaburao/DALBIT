@@ -11,8 +11,9 @@
 -- Its RemoteEvents (Kit.Emotes.Remote*) keep the server's picture of the players' dances (DanceSession): the client
 -- reports the dance it plays (Playing) and whether it wants the glowsticks (Sticks). A player's dance reports apply at
 -- most once per Kit.Emotes.ReportGap (EmoteLimits.playing): one within the gap is held, replacing any held before, and
--- applied when the gap ends if the character still lives, so a quick switch is never lost; a report of no dance, death,
--- a new character, the server's own stop and leaving apply at once and drop the held one. A glowsticks toggle on goes
+-- applied when the gap ends if the character still lives and is not seated (DalbitShared.DanceGate, which also refuses
+-- a report from such a character), so a quick switch is never lost; a report of no dance, death, a new character, the
+-- server's own stop and leaving apply at once and drop the held one. A glowsticks toggle on goes
 -- through one DalbitShared.Limiter (EmoteLimits' Sticks act, SticksGap); a toggle off always goes through. The server
 --   gives each player the club's glowsticks hotbar Tool for each character, once its Humanoid arrives
 --   (ClubStickTool.give, ServerScriptService.DalbitClub.ClubStickTool, found by ClubNames.Module.ClubStickTool);
@@ -75,6 +76,7 @@ type HandT = typeof(require(ReplicatedStorage.DalbitFood.Hand))
 -- the shared limiter and its warning, required by their static paths (the server has the place's tree at start)
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
+local DanceGate = require(ReplicatedStorage.DalbitShared.DanceGate)
 -- the lifts' shared place step, by its static path
 local LiftBodies = require(ServerScriptService.DalbitLifts.LiftBodies)
 
@@ -328,9 +330,11 @@ session = DanceSession.new({
 })
 
 -- ---------------------------------------------------------------- the clients
-local function isAlive(player: Player): boolean
+-- a dance may start for the player now (DanceGate: a living, unseated character)
+local function canDance(player: Player): boolean
 	local who = humanoidOf(player)
-	return who ~= nil and who.Health > 0
+	local seated = who ~= nil and (who.SeatPart ~= nil or who.Sit)
+	return DanceGate.canDance(if who ~= nil then who.Health else nil, seated)
 end
 
 -- the player's held dance report goes, and its task with it
@@ -350,8 +354,8 @@ local function applyHeld(player: Player)
 	if report == nil then
 		return
 	end
-	if not isAlive(player) then
-		warnOnce("a held Playing report for a player with no living character is dropped")
+	if not canDance(player) then
+		warnOnce("a held Playing report for a player with no living, unseated character is dropped")
 		return
 	end
 	session:report(player, report.key, report.pair)
@@ -368,8 +372,8 @@ playing.OnServerEvent:Connect(function(player: Player, key: unknown, pair: unkno
 		session:report(player, nil, false)
 		return
 	end
-	if not isAlive(player) then
-		warnOnce("a Playing report from a player with no living character is ignored")
+	if not canDance(player) then
+		warnOnce("a Playing report from a player with no living, unseated character is ignored")
 		return
 	end
 	local now, report = os.clock(), { key = key :: string, pair = pair == true and key == pairKey }

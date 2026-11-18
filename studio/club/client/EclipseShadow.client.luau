@@ -21,6 +21,7 @@
 -- skipped. A track without TrackData compiles on its first frame with a known TimeLength.
 -- Every Kit.ClubLife.Show.ShadowLogGap seconds of playing it prints one summary line, with the track's analysis
 -- source (EclipseShow.Source), and it warns a failed step at most once per ShadowLogGap.
+-- Its per-frame decisions (reduce motion, the beat gap, whether a track is ready) are EclipseShadowRules'.
 -- Lifetime: its connections are in one Scope (DalbitShared.Scope), cleaned when the script is destroyed.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.EclipseShadow. Mirror of
 -- studio/club/client/EclipseShadow.client.luau in the project folder.
@@ -42,6 +43,7 @@ local BeatMap = require("./Show/BeatMap")
 local EclipseManifest = require("./EclipseManifest")
 local EclipseShow = require("./EclipseShow")
 local Stats = require("./EclipseShadowStats")
+local ShadowRules = require("./EclipseShadowRules")
 local ClubFixtures = require("./ClubFixtures")
 local ClubMusic = require("./ClubMusic")
 local PlayerOnAir = require("./PlayerOnAir")
@@ -132,7 +134,8 @@ end
 local function readComfort()
 	local life = ReplicatedStorage:FindFirstChild(N.Life.Folder)
 	local calmName = if life ~= nil then life:GetAttribute(N.Life.ReduceMotion) else nil
-	comfort.reduceMotion = type(calmName) == "string" and player:GetAttribute(calmName) == true
+	comfort.reduceMotion =
+		ShadowRules.reduceMotion(calmName, if type(calmName) == "string" then player:GetAttribute(calmName) else nil)
 	comfort.flashMaxRate = Comfort.flashRate(Show.Flash, comfort.reduceMotion)
 end
 
@@ -215,7 +218,7 @@ local function onRender(dt: number)
 		return
 	end
 	readComfort()
-	local ready = if adapter:sourceOf(track) == EclipseShow.Source.TrackData then warmed[track] else true
+	local ready = ShadowRules.ready(adapter:sourceOf(track) == EclipseShow.Source.TrackData, warmed[track])
 	if ready == nil then
 		Stats.forget(stats)
 		lastTrack = nil
@@ -224,8 +227,7 @@ local function onRender(dt: number)
 	local pos = music.TimePosition
 	local given = Kit.ClubLife.Tempo[track]
 	local logged = TrackData[track]
-	local bpm = if given ~= nil then given elseif logged ~= nil then BeatMap.meanBpm(logged) else nil
-	local gap = if bpm ~= nil then SECONDS_PER_MINUTE / bpm else 0
+	local gap = ShadowRules.beatGap(given, if logged ~= nil then BeatMap.meanBpm(logged) else nil, SECONDS_PER_MINUTE)
 	if track ~= lastTrack or Stats.jumped(pos, lastPos, dt, music.PlaybackSpeed, gap) then
 		Stats.forget(stats)
 	end

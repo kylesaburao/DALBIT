@@ -10,7 +10,8 @@
 -- and a purchase (a BUY or a GIFT's payment) made while the store was known is charged only when the running balance
 -- covers it, else it is refused there (no item, no charge; the save warns). A purchase made while the load had failed
 -- (`blind`) is kept and the balance floors at 0 (DECISIONS b25-15), as it does for a rule's debit (SPILL).
--- Every entry's id is remembered in the stored `grants` (newest GrantMemory kept), so an entry merged twice counts once.
+-- Every entry's id is remembered in the stored `grants`, and a refused purchase's also in `refusals` (ProfileGrantMemory,
+-- newest GrantMemory kept each), so an entry merged twice counts once and a refused one is refused again.
 -- Once-ever grants (a visit, a card, UMBRA, the day's DAILY) are also checked against the stored sets, so a session whose
 -- load failed can't earn them twice. A successful save drops the entries it covered (`saved`). `view` is what the player
 -- sees: the ledger merged onto the stored value.
@@ -32,6 +33,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau in the project folder.
 local ProfileStoreFields = require("./ProfileStoreFields")
+local ProfileGrantMemory = require("./ProfileGrantMemory")
 local ProfileKinds = require("./ProfileKinds")
 local ProfileMultiplier = require("./ProfileMultiplier")
 local ProfileOwed = require("./ProfileOwed")
@@ -70,6 +72,7 @@ local KNOWN = {
 	umbra = true,
 	lastDaily = true,
 	grants = true,
+	refusals = true,
 	passes = true,
 	receipts = true,
 	pendingGifts = true,
@@ -78,6 +81,7 @@ local KNOWN = {
 	lastFreeMoment = true,
 	owedOut = true,
 	owedMoon = true,
+	giving = true,
 }
 
 local function set(list)
@@ -161,6 +165,7 @@ function ProfileRules.fresh()
 		umbra = nil,
 		lastDaily = nil,
 		grants = {},
+		refusals = {},
 		extra = {},
 		passes = {},
 		receipts = {},
@@ -170,6 +175,7 @@ function ProfileRules.fresh()
 		lastFreeMoment = nil,
 		owedOut = {},
 		owedMoon = {},
+		giving = {},
 	}
 end
 
@@ -226,13 +232,7 @@ function ProfileRules.decode(raw, R)
 	ProfileStoreFields.decode(raw, p)
 	p.umbra = count(raw.umbra)
 	p.lastDaily = count(raw.lastDaily)
-	if type(raw.grants) == "table" then
-		for _, id in raw.grants do
-			if type(id) == "string" then
-				table.insert(p.grants, id)
-			end
-		end
-	end
+	ProfileGrantMemory.decode(raw, p)
 	for k, x in raw do
 		if not KNOWN[k] then
 			p.extra[k] = deepCopy(x)
@@ -400,13 +400,14 @@ local function checked(e): boolean
 	return e.price ~= nil and (e.item ~= nil or e.gave ~= nil or e.unlock ~= nil) and e.blind ~= true
 end
 
--- The stored value after a session: the ledger's entries merged onto `stored` (a decoded profile, or nil when the
--- store holds none), whether this merge granted the welcome, and the purchases it refused (their entries in order: a
--- stored balance that can't cover them, as when another server spent it meanwhile; their ids are remembered, so a
--- refused purchase is never charged later). A first-ever profile (stored nil) gets the welcome, whether or not the
--- session's load succeeded: the save's transform sees what the store really holds. An equip applies when the item is
--- usable (usable): owned, or, in a STAFF player's view (`staff`), sold in the shop; the save merges without `staff`, so
--- an equip of an item not owned (a refused purchase's too) is never stored. `stored` is never changed.
+-- The stored value after a session: the ledger's entries merged onto `stored` (a decoded profile, or nil when the store
+-- holds none), whether this merge granted the welcome, and the purchases it refused (their entries in order: a stored
+-- balance that can't cover them, as when another server spent it meanwhile; their ids are remembered, so a refused
+-- purchase is never charged later, and in `refusals`, so a merge that meets it again returns it again). A first-ever
+-- profile (stored nil) gets the welcome, whether or not the session's load succeeded: the save's transform sees what
+-- the store really holds. An equip applies when the item is usable (usable): owned, or, in a STAFF player's view
+-- (`staff`), sold in the shop; the save merges without `staff`, so an equip of an item not owned (a refused purchase's
+-- too) is never stored. `stored` is never changed.
 function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 	local out = if stored then deepCopy(stored) else ProfileRules.fresh()
 	local earned = 0
@@ -416,9 +417,12 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 		earned += R.earn.Welcome
 	end
 	local balance = out.balance + earned
-	local seen = set(out.grants)
+	local seen, wasRefused = set(out.grants), set(out.refusals)
 	for _, e in ledger.entries do
 		if seen[e.id] then
+			if wasRefused[e.id] then
+				table.insert(refused, e) -- refused where it was first merged: refused again, never read as paid
+			end
 			continue
 		end
 		if
@@ -444,7 +448,7 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 			e.item, e.from = nil, nil
 			e.bought = e.ownedBought
 		end
-		if e.settleOwed ~= nil then
+		if ProfileOwed.settling(e) then
 			e = ProfileOwed.take(out, e) -- settled from the stored record, or nothing when it is gone
 			if e == nil then
 				continue
@@ -457,6 +461,7 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 		local points, price = e.points or 0, e.price or 0
 		if checked(e) and balance + points < price then
 			table.insert(refused, e)
+			table.insert(out.refusals, e.id)
 			continue
 		end
 		earned += points
@@ -492,10 +497,7 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 			out.equipped[slot] = id
 		end
 	end
-	local extra = #out.grants - R.grantMemory
-	if extra > 0 then
-		out.grants = table.move(out.grants, extra + 1, #out.grants, 1, {})
-	end
+	ProfileGrantMemory.trim(out, R.grantMemory)
 	return out, welcomed, refused
 end
 
@@ -652,8 +654,9 @@ function ProfileRules.owns(session, id: string, R): boolean
 	return ProfileShop.owns(ProfileRules.view(session, R), session.memory.incoming, id)
 end
 
--- A session's state goes with gifts still held (a leave that couldn't save their payments): each hold ends, so its
--- recipient may buy or be given the item; the unsaved payment is never charged. Returns the gifts released.
+-- A session's state goes with gifts still held (a leave whose writes failed or lost their replies): each hold ends, so
+-- its recipient may buy or be given the item; a payment that did commit is refunded at the giver's next session (its
+-- `giving` record, ProfileOwed). Returns the gifts released.
 function ProfileRules.release(session): { ProfileShop.Held }
 	local released = {}
 	for paidId in table.clone(session.memory.gifts) do
@@ -665,15 +668,15 @@ function ProfileRules.release(session): { ProfileShop.Held }
 	return released
 end
 
--- A loaded session's MOON owed back for dropped gifts (its stored `owedMoon`, ProfileOwed): one settle entry per record,
--- each refunding the record's amount once in the merge that clears it. Returns the entries added (none: nothing owed, or
--- each already in the ledger).
+-- A loaded session's MOON owed back (ProfileOwed): one settle entry per stored `owedMoon` record (a dropped gift) and per
+-- `giving` record another session paid (a gift never settled), each refunding the record's amount once in the merge that
+-- clears it. Returns the entries added (none: nothing owed, or each already in the ledger).
 function ProfileRules.settleOwed(session): { any }
 	local added = {}
 	if not session.ledger.loaded then
 		return added
 	end
-	for _, e in ProfileOwed.settles(session.stored) do
+	for _, e in ProfileOwed.settles(session.stored, session.id) do
 		local ok, entry = ProfileRules.record(session, e.kind, e.fields, e.id)
 		if ok then
 			table.insert(added, entry)

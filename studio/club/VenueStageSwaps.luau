@@ -1,22 +1,20 @@
 --!strict
 -- A show venue's DJ swaps on the server (VenueStage's contract, brief 46 item 25: VenueDjs' o.swap): the route from the
--- plan's Below, the green room's door held open for a pass, and each swapping DJ's body moved each frame along the
--- route (DjSwapWalk), anchored and upright, its gait the walk track at the speed's rate with no act over it.
+-- plan's Below, the green room's door held open for a pass, and each swapping DJ's body walked along the route,
+-- anchored and upright, its gait the walk at the speed's rate with no act over it.
 --
 --   VenueStageSwaps.swapOf(st, cast, onStage?) -> VenueDjs.Swap?: the swaps of the venue's entry; nil (warned) when the
---       plan's route can't be built. Its frame mover is a Heartbeat connection on st.connections
--- With the clients playing the NPCs (ClubAnim.on, brief 61 item 242) no frame moves a body: each leg of the route is a
--- Path record (ClubAnim.walk: the body set on the leg's start pose, then on its end pose once its time, its flat run
--- over the speed, is up; each client moves it between, its gait from the leg's speed).
+--       plan's route can't be built
+-- No frame moves a body (brief 61 item 242): each leg of the route is a Path record (ClubAnim.walk: the body set on the
+-- leg's start pose, then on its end pose once its time, its flat run over the speed, is up; each client moves it
+-- between, its gait from the leg's speed).
 -- No module state.
-local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local D = require("./ClubLifeDeps")
 local DjActs = require("./VenueStageDjActs")
 local DjSwapRoute = require("./DjSwapRoute")
 local DjSwaps = require("./DjSwaps")
-local DjSwapWalk = require("./DjSwapWalk")
 local N = require("./ClubLifeNames")
 local Parts = require("./VenueStageParts")
 local VenueDjs = require("./VenueDjs")
@@ -74,45 +72,19 @@ local function doorOf(door: Instance?)
 		end
 end
 
--- a swapping DJ moved along its route, at the frame's feet; its walk ends with its record's npc.walks moved on
-type Moving = { npc: Npc, mine: number, height: number, walk: DjSwapWalk.Walk, done: () -> () }
-
--- moves each walk under way on dt seconds; those arrived or superseded leave the list
-local function moveWalks(moving: { Moving }, dt: number)
-	for i = #moving, 1, -1 do
-		local m = moving[i]
-		local w = m.walk
-		if m.npc.walks ~= m.mine or m.npc.model.Parent == nil then
-			table.remove(moving, i)
-		else
-			local arrived = DjSwapWalk.step(w, dt)
-			local feet = Kit.world(w.x, w.y, w.z)
-			m.npc.model:PivotTo(facing(feet, w.yaw) + Vector3.new(0, m.height, 0))
-			if arrived then
-				table.remove(moving, i)
-				m.done()
-			end
-		end
-	end
-end
-
--- the body anchored with no act, its gait for speed playing
+-- the body anchored with no act, its gait for speed (each client plays it at the stride's rate)
 local function startGait(npc: Npc, speed: number)
 	NpcBody.setAction(npc, nil)
 	NpcBody.hold(npc, true)
 	local cfg = npc.cfg
-	local name, rate =
+	local name =
 		NpcBody.gait(speed, npc.humanoid.HipHeight / cfg.StrideHipHeight, npc.baseTracks[NpcBody.Track.Run] ~= nil, cfg)
 	NpcBody.setBase(npc, name)
-	local track = npc.baseTracks[name]
-	if track ~= nil then
-		track:AdjustSpeed(rate)
-	end
 end
 
--- the clients' play: the walk from points[from] on to points[upto] as Path legs (the header, ClubAnim.walk), done
+-- the walk from points[from] on to points[upto] as Path legs (the header, ClubAnim.walk), done
 -- called on arrival; a later walk or the body's removal (npc.walks moved on) ends it where it is
-local function clientWalk(npc: Npc, points: { Point }, from: number, upto: number, speed: number, done: () -> ())
+local function walkLegs(npc: Npc, points: { Point }, from: number, upto: number, speed: number, done: () -> ())
 	local mine = npc.walks
 	local legs: { ClubAnim.Leg } = {}
 	local look: Vector3? = nil
@@ -139,13 +111,6 @@ end
 
 -- a swap walk's adapters and the door's: VenueDjs' o.swap
 local function swapAdapters(st: Stage, holdDoor, releaseDoor): DjSwaps.Adapters<Npc>
-	local moving: { Moving } = {}
-	table.insert(
-		st.connections,
-		RunService.Heartbeat:Connect(function(dt: number)
-			moveWalks(moving, dt)
-		end)
-	)
 	return {
 		speedOf = function(npc: Npc): number
 			if npc.missing == true then
@@ -162,20 +127,10 @@ local function swapAdapters(st: Stage, holdDoor, releaseDoor): DjSwaps.Adapters<
 			local mine = npc.walks
 			task.spawn(function()
 				waitIn(npc)
-				if npc.walks == mine and ClubAnim.on() then
+				if npc.walks == mine then
 					DjActs.markRole(npc, false)
 					startGait(npc, speed)
-					clientWalk(npc, points, from, upto, speed, done)
-				elseif npc.walks == mine then
-					DjActs.markRole(npc, false)
-					startGait(npc, speed)
-					table.insert(moving, {
-						npc = npc,
-						mine = mine,
-						height = NpcBody.rootHeight(npc),
-						walk = DjSwapWalk.new(points, from, upto, speed),
-						done = done,
-					})
+					walkLegs(npc, points, from, upto, speed, done)
 				end
 			end)
 		end,

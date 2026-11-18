@@ -10,20 +10,23 @@
 --   FoodModelKit  the shared state (Kit.Food.Models, the Palette, the cached ramp), part and attribute names, builders
 --   FoodMeat      tones, publishTones, tone, fatTone, recolour, meat, slab
 --   FoodDishes    plate, plateSize, platePieceAt, plateTop, meatPlate, banchan, setLevel, wellTop
---   FoodDrinks    setFill, sojuGlass, beerGlass, sojuBottle, brownBottle, spill, waterBottle
+--   FoodDrinks    setFill, sojuGlass, beerGlass, sojuBottle, brownBottle, spill, waterBottle, and the vessels (brief 72
+--                 item 18): highballGlass, tallGlass, rocksGlass, coupe, stemGlass, brassBowl, teaCup, brassKettle, teapot
 --   FoodPot       stewPot
 --   FoodDevices   tray, tablet, note, setNote, giftCard, tabletStand
 --   FoodSides     6b3-F's dishes: garlicDish, scrapDish, mushroom, mushroomPlate, lettuceLeaf, plated, morsel, side (on
 --                 FoodDishes' bowl, pile and piece)
 --
 --   FoodModels.meat(parent, x, y, z, yaw, cutKind, opts)    cutKind "thin" or "thick"; .top / .bottom = { tone, fat, sear, glaze }
---                                                           opts: class, seed, name, sear (default true), glaze (a marinade's gloss)
+--                                                           opts: class, seed, name, sear (default true), glaze (a marinade's gloss),
+--                                                           share (a cut bite's share of the cut's length)
 --   FoodModels.tones()                                      the ramp as FoodTone's data (cached)
 --   FoodModels.publishTones(parent)                         a Configuration "Tones" under parent holding the ramp as attributes
 --   FoodModels.tone(cutKind, stage, fraction, class)        the side's Color3, material name (FoodTone.tone)
 --   FoodModels.fatTone(cutKind, stage, fraction, class)     the same side's fat (FoodTone.fatTone)
 --   FoodModels.recolour(meat, side, stage, fraction)        recolours one side's parts by role (FoodTone.part)
---   FoodModels.slab(parent, name, cutKind, class, cf)      a grill piece as one Part (its far look, the server's)
+--   FoodModels.slab(parent, name, cutKind, class, cf, share?)   a grill piece as one Part (its far look, the server's);
+--                                                           slabLength(cutKind, share?) its length
 --   FoodModels.meatPlate(parent, x, y, z, yaw, cutKind, n, opts)   a grey stone plate with n raw pieces;
 --                                                           plateSize(cutKind, n), platePieceAt(cutKind, n, i), plateTop()
 --   FoodModels.stewPot(parent, x, y, z, yaw, opts)          .bubbles (tagged, for the client), .steam
@@ -47,6 +50,9 @@
 --   FoodModels.brownBottle(parent, x, y, z, yaw, opts)      the brown bottle a beer order brings (setFill): .beads
 --   FoodModels.spill(parent, x, y, z, yaw, opts)            a spill's thin wet puddle (Kit.Food.Pour.SpillRecipe)
 --   FoodModels.NAME                                         the new models' names (FoodSides')
+--   FoodModels.highballGlass / tallGlass / rocksGlass / coupe / stemGlass / brassBowl / teaCup / brassKettle / teapot(parent,
+--                                                           x, y, z, yaw, opts)   the drinks' vessels (setFill); opts.fill, opts.drink
+--   FoodModels.VESSEL                                       their recipe and model names (Kit.Food.Table.Vessel)
 --   FoodModels.footprint(kind, cutKind?, n?)                the radius a model of a kind takes on the table top
 --   FoodModels.resolve(finish)                              a Kit.Food.Models finish (a Palette entry or a composition)
 --                                                           as a Palette entry
@@ -115,6 +121,7 @@ end
 FoodModels.tones, FoodModels.publishTones = FoodMeat.tones, FoodMeat.publishTones
 FoodModels.tone, FoodModels.fatTone, FoodModels.recolour = FoodMeat.tone, FoodMeat.fatTone, FoodMeat.recolour
 FoodModels.meat, FoodModels.slab = framed(FoodMeat.meat), FoodMeat.slab
+FoodModels.slabLength = FoodMeat.slabLength
 FoodModels.plate, FoodModels.meatPlate = framed(FoodDishes.plate), framed(FoodDishes.meatPlate)
 FoodModels.banchan = framed(FoodDishes.banchan)
 FoodModels.plateSize, FoodModels.platePieceAt = FoodDishes.plateSize, FoodDishes.platePieceAt
@@ -134,6 +141,13 @@ FoodModels.mushroom, FoodModels.mushroomPlate = framed(FoodSides.mushroom), fram
 FoodModels.mushroomPlateSize, FoodModels.mushroomAt = FoodSides.mushroomPlateSize, FoodSides.mushroomAt
 FoodModels.tabletStand = framed(FoodDevices.tabletStand)
 FoodModels.brownBottle, FoodModels.spill = framed(FoodDrinks.brownBottle), framed(FoodDrinks.spill)
+-- the drinks' vessels (brief 72 item 18)
+FoodModels.VESSEL = FoodDrinks.VESSEL
+FoodModels.highballGlass, FoodModels.tallGlass = framed(FoodDrinks.highballGlass), framed(FoodDrinks.tallGlass)
+FoodModels.rocksGlass, FoodModels.coupe = framed(FoodDrinks.rocksGlass), framed(FoodDrinks.coupe)
+FoodModels.stemGlass, FoodModels.brassBowl = framed(FoodDrinks.stemGlass), framed(FoodDrinks.brassBowl)
+FoodModels.teaCup, FoodModels.brassKettle = framed(FoodDrinks.teaCup), framed(FoodDrinks.brassKettle)
+FoodModels.teapot, FoodModels.vesselFootprint = framed(FoodDrinks.teapot), FoodDrinks.vesselFootprint
 -- a laid morsel, side and the plate's well (brief 37)
 FoodModels.morsel, FoodModels.side = framed(FoodSides.morsel), framed(FoodSides.side)
 FoodModels.wellTop, FoodModels.scrapFloor = FoodDishes.wellTop, FoodSides.scrapFloor
@@ -155,6 +169,10 @@ end
 -- keeps the delivered items this far apart). A MeatPlate's depends on its cut and its pieces (meatPlate's cutKind, n).
 function FoodModels.footprint(kind: string, cutKind: string?, n: number?): number
 	local V = K.state.V
+	local vessel = FoodDrinks.vesselFootprint(kind)
+	if vessel ~= nil then
+		return vessel
+	end
 	if kind == "MeatPlate" then
 		local L, W = FoodDishes.plateSize(cutKind :: string, n :: number)
 		return math.sqrt(L * L + W * W) / 2

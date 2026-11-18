@@ -7,7 +7,8 @@
 --     Client.Prefix .. name. A load that fails (Studio without API access among the causes) gives the player the
 --     defaults with one warning, and nothing of theirs is saved that session.
 --   Change: the RemoteEvent ReplicatedStorage.DalbitPlayer.<Client.Remote> (name, value), once the player has
---     loaded: a known name and the setting's type, a volume clamped and on a step (SettingsRules.check). Changes
+--     loaded: a known name and the setting's type, a volume clamped and on a step (SettingsRules.check); or the reset
+--     command (Client.Reset, true: SHOW HINTS AGAIN), which turns the hint flags it names off (SettingsRules.resetOf). Changes
 --     apply at most once each ChangeGap seconds per player: one inside the gap waits for its end, and only each
 --     setting's latest applies then.
 --   Save: UpdateAsync of { v = Version, ... } SaveDelay seconds after a player's last change, and on leaving and at
@@ -150,17 +151,8 @@ local function load(player: Player)
 end
 
 -- script-lifetime, as the next two: the server's whole run
-remote.OnServerEvent:Connect(function(player: Player, name: any, value: any)
-	local s = states[player]
-	if s == nil or not s.loaded then
-		warnOnce(player, "their settings have not loaded")
-		return
-	end
-	local ok, v = SettingsRules.check(rules, name, value)
-	if not ok then
-		warnOnce(player, "not a known setting and value")
-		return
-	end
+-- a checked change queued: applied at once, or at the gap's end with each setting's latest
+local function submit(player: Player, s: State, name: string, v: any)
 	local delay = SettingsRules.queue(s.schedule, name, v, os.clock(), C.ChangeGap)
 	if delay == nil then
 		return -- a flush already waits for the gap's end, and it applies this latest value
@@ -175,6 +167,27 @@ remote.OnServerEvent:Connect(function(player: Player, name: any, value: any)
 			flush(player, s)
 		end
 	end)
+end
+
+remote.OnServerEvent:Connect(function(player: Player, name: any, value: any)
+	local s = states[player]
+	if s == nil or not s.loaded then
+		warnOnce(player, "their settings have not loaded")
+		return
+	end
+	local cleared = SettingsRules.resetOf(rules, name, value)
+	if cleared ~= nil then
+		for _, flag in cleared do
+			submit(player, s, flag, false)
+		end
+		return
+	end
+	local ok, v = SettingsRules.check(rules, name, value)
+	if not ok then
+		warnOnce(player, "not a known setting and value")
+		return
+	end
+	submit(player, s, name, v)
 end)
 
 Players.PlayerAdded:Connect(load)
@@ -182,36 +195,37 @@ for _, player in Players:GetPlayers() do
 	task.spawn(load, player)
 end
 
+-- the final saves (a leaving player's, and each player's at shutdown) still running: the close waits for them all
+local finalSaves = 0
+local closeWaiter: thread? = nil -- the close, yielded until the last final save ends
+local function finalSave(player: Player, s: State)
+	finalSaves += 1
+	flush(player, s)
+	save(player, s)
+	finalSaves -= 1
+	local waiter = closeWaiter
+	if finalSaves == 0 and waiter ~= nil then
+		closeWaiter = nil
+		task.spawn(waiter)
+	end
+end
+
 Players.PlayerRemoving:Connect(function(player: Player)
 	local s = states[player]
 	states[player] = nil
 	warned[player] = nil
 	if s ~= nil then
-		flush(player, s)
-		save(player, s)
+		finalSave(player, s)
 	end
 end)
 
--- at shutdown every player's settings save at once, and the close waits for the last
+-- at shutdown every player's settings save at once, and the close waits for the last, leave saves included
 game:BindToClose(function()
-	local closing = coroutine.running()
-	local yielded = false -- the close is waiting, so the last save resumes it
-	local left = 0
-	for _ in states do
-		left += 1
-	end
 	for player, s in states do
-		task.spawn(function()
-			flush(player, s)
-			save(player, s)
-			left -= 1
-			if left == 0 and yielded then
-				task.spawn(closing)
-			end
-		end)
+		task.spawn(finalSave, player, s)
 	end
-	if left > 0 then
-		yielded = true
+	if finalSaves > 0 then
+		closeWaiter = coroutine.running()
 		coroutine.yield()
 	end
 end)

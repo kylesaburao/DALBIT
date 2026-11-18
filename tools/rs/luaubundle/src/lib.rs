@@ -15,8 +15,13 @@
 //!   non-empty `MOONLIGHT_LUAU_PLAIN`), the luau command run from the repo, and a streamed run whose stdout comes line
 //!   by line as Python's text mode reads it and whose stderr goes to a file.
 //!
+//! - [`mock`] and [`boutique`]: the offline build mock's bundle (`build_mock_test.py`'s `entries` and `bundle`) and the
+//!   boutique driver on it, run by the binary `mockrun` (`tools/rs/bin/mockrun boutique`).
+//!
 //! Every failure is an [`Error`] holding one line.
 
+pub mod boutique;
+pub mod mock;
 pub mod run;
 pub mod source;
 pub mod tree;

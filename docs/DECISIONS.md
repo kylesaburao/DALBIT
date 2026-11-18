@@ -11,7 +11,7 @@ consolidated result is `studio/Workspace.README.lua`.
 | # | Question | Options offered | Answer | Status |
 |---|---|---|---|---|
 | Q1 | Core experience | Hangout + light RP (rec) / Restaurant roleplay / Tycoon / Showcase | **"Hangout + light RP + functional k-bbq tables with ordering"** (user's own answer) | Current |
-| Q2 | Target devices | PC-first, mobile OK (rec) / Mobile-first / PC-only fidelity | **"PC fidelity, no custom meshes"** (user's own answer) | Current |
+| Q2 | Target devices | PC-first, mobile OK (rec) / Mobile-first / PC-only fidelity | **"PC fidelity, no custom meshes"** (user's own answer) | Current; exception (2026-11-16, brief 72): the table's food, drinks and tableware become uploaded Blender meshes (the user: "Convert the food items into meshes made in blender rather than blocks") |
 | Q3 | Overall mood | Zoned bright→dark (rec) / Bright / Dark / Day–night shift | **Zoned bright → dark.** User: "There are sections in the restaurant which carry open modern concept with clear light, and there are more dimly lit sections in basement (accessed by modern staircase feature) for a more intimate feel" | Current (the "basement" became the lower floor of the junction) |
 | Q4 | How Korean is the architecture | Subtle, abstracted (rec) / Hanok reinterpreted / Neutral | **Subtle, abstracted** | Current |
 
@@ -2463,3 +2463,22 @@ A repeat check.sh is skipped when its tree is proven (the user, 2026-11-13, aske
 land.sh's rerun of check.sh when tools/rs is byte-identical to the tree sky-car's passing run checked: "Yes, skip the
 identical rerun"; land.sh then checks it itself so it is never asked again). b6 makes land.sh read a stamp named by the
 tools/rs tree hash, written by a passing check.sh run; the Luau suites and the gate run as usual.
+
+- **No cross-player feeding** (the user, 2026-11-16, brief 74: "Cancel the cross-player feeding feature. Do not reintroduce."): players never feed another player or an NPC; no feed act, prompt or hint.
+
+- **One Python test fix allowed** (the user, 2026-11-17, through director d2: "Allow this one fix (Recommended)"): an
+  exception to rules.md "Tooling is Rust" for the one-line wait fix in `tools/dash/tests/test_reconcile.py` (its
+  `ready()` also waits for the skipped list), which failed under load. The rule stays in force for everything else;
+  tools/dash keeps its place in the Rust port queue.
+
+- **Rig rework for the one-unit rule** (the user, 2026-11-17, through director d2: "Own pass after brief 76
+  (Recommended)"): the club and stadium rigs move their pieces part by part (ClubRigHeads, StadiumHeads, StadiumRings
+  riders and rams, batched per frame); rules.md "Building in the place" (one welded unit, only the root moves) applies
+  to them in a dedicated pass after brief 76 lands, starting with a short design look at the frame rate. The ring
+  hangers, which stretch between rings, are the one stated exception. Brief 76 lands without it.
+
+- **One shared Kit file list** (the user, 2026-11-17, through director d2: "Allow it (Recommended)"; on the full run:
+  "I don't want to wait a long time"): `studio/gates/kit_modules.txt` becomes the one home of the Kit module list, read
+  by the Rust tools, and `studio/gates/kit_source.py:38` changes once to read it (a second exception to rules.md
+  "Tooling is Rust", for this one line). The landing's one full suite run and the numerics restamp must not hold
+  anyone up: it starts as soon as the tree is final, beside other work, and nobody waits on it.

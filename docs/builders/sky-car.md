@@ -2,54 +2,37 @@
 
 Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's test place; the director moves it.
 
-## State (2026-11-14, session dir3)
-- MOONLIGHT turn turn69-74 (released by the user, brief 69 item 74) swapped the car template and the Towers page
-  (moonlight-writer opus; nothing saved, the user saves):
-  - the template: 129 to 177 descendants, adding the plates, end lamps and landing light, built dark;
-  - Towers: seat-fix's 4 armchair Seats in Gust detail-23-5-0, BuildVersion_Towers 4ba9a42047eb;
-  - the sky mask, rebuilt (rows equal skymask.sums);
-  - part cap 408,332 of 750,000.
-  The next turn's expected diff starts from main 89c317282.
-- On main:
-  - items 68 and 70 at 39f58a568 (deck-edge footprint casts; player cruise at Kit.SkyCar.Flight.CruiseShare 1.5x);
-  - items 64, 72 and 73 plus item 36's landing light at 48ae771fd:
-    - SkyCarAdditions;
-    - the Tail attribute;
-    - SkyCarPose.lampTargets and tailEndOf (the headlights lead an unpiloted flight);
-    - the footing eases toward the deck-level side, and open air descends freely;
-    - every cast looks past Humanoid models (Kit.SkyCar.Flight.ProbePeople).
-  The user's answers are items 72 to 74.
-- Play after the turn (playtest sonnet, MOONLIGHT, main 89c317282):
-  - PASS: edge poses A (eased 8.8), B (5.9) and the corner; all four pads past the Guard ease back in; mid-deck, roof
-    and ground landings; descent past a person (an anchored dummy held the belly up physically); cruise 49.4 and
-    boost 98.8, with the fleet trips unchanged; the armchairs face their chairs; no script errors.
-  - FAIL, item 72: the lamps, plates and landing light stay dark. Cause (read, not yet fixed): SkyCarMotion (about
-    lines 385-389) gates the lamp and plate code on `find(model, PART.Landing.name)`, an instance named
-    "LandingLight". The built trim is flat parts named "LandingLight.Lens" and so on, so the gate never passes. The
-    offline harness did not catch it.
-  - Captures (local, daytime, lamps dark, so not usable for acceptance): docs/sky-car-captures/turn69-74-a-tail-end-day.jpg,
-    -b-head-end.jpg and -c-belly-low.jpg.
-- The session stopped at the user's usage limit; the director asked for no new fixes.
+## Live state (2026-11-17, session dir5)
+- Landed on main 6b4409d5e (sky-car-70-batch, one land.sh): item 73 caveats 1 and 3, brief 75 (walk out of a seat:
+  Kit.SkyCar.Bodies groups, SkyCarBodies the one owner, SkyCarLeavers, studio/player/BodyGroups.server.luau), brief 80
+  (HEIGHT over the street, clearance line on its own line, house metre scale, missHeight), and the Kit batch C0d, values2,
+  ArchitectureSpec split, C10 (Build/init split into 14 strict modules), C6c (GroundParts; District and Shophouse
+  siblings), Shops strict, ShophouseShells typing. Suites 246/0, gate ALL PASS (baseline 925f112b7).
+- Play for it (TestPlace2, d509e6437, playtest sonnet): caveats, 75 and 80 PASS; capture review 4/4 PASS. TestPlace2 had to
+  have the Seoul Towers section grafted first (its saved DalbitSeoul predated the bays). TestPlace2 is closed.
+- The Build modules changed by C0d/C10/arch (mock_snapshot proved identical) wait for an empty-diff MOONLIGHT rebuild,
+  which needs the director's release.
+- In flight:
+  - sky-car-70-shopsplit (worktree k-bbq-roblox-sky-car-shopsplit): Shops split into 13 strict siblings, SHOPS_MODULES
+    extended; boutique.sh identical, mock 0 diff, check.sh PASS. Blocked: the frozen studio/context/tests/boutique.py
+    suite fails on it; its retirement (boutique.py, its suite entry, the parity test
+    the_bundle_is_the_pythons_byte_for_byte) was sent to the director for d2's rust owner. Rebase on that sha and land.
+  - sky-car-70-profile 22a807147: ProfileApi.grantPlay(player, id, points, word, quiet: boolean?) for food's brief 74
+    PERFECT bites (no toast). It lands after food's brief 74 Play checks it (item sent to food's implementer). The full
+    Profile.server split is the next pass (the director, dir5).
+- Next pass (fix list): a player-car summon can land overlapping a docked fleet car (probe.open ignores the cars'
+  folder); the phone's UP/DOWN/BOOST touch column renders blank under a viewport override with keyboard input; the
+  Profile.server split; MixPanelInput and Sky.server splits; C7 when the Production Kit guard lands (d2's rust).
+- Kit map blockers as before: C3/C4 on circulation_build_test's port; C7/C1 on KIT_MODULES and the Production guard;
+  C6b and the Context split on quality's q70-dupes (gust's brief 81 rebases on the Context split); S4b, C8, C9 last.
+- npc-clock has the SkyCarBodies.join spec for NPC bodies (resent this session, after the landing).
+- Worktrees live beside the repo: k-bbq-roblox-sky-car-<name> (height, train, c10, c6c, shops, arch, values2, tp2test,
+  batch, profile, shopsplit, area); the ones landed may be removed once checked clean.
 
-## Open items (session dir4, 2026-11-16)
-- Item 72: the lamp gate fix 1e031c2dc passed its MOONLIGHT Play (brief 69 item 75, playtest sonnet, 2026-11-16):
-  head and tail ends with the bench swap, the plate text, the landing light (on at 10 studs, off at 20), dark parked
-  empty and on the fleet, the heads lead a send-away; no script errors. An empty parked player car keeps its plate
-  lit (lampTargets lights the plate for any player's car). Night capture (local): docs/sky-car-captures/item72-night.jpg,
-  the tail end at night with "STAFF" and the pilot name lit on the plate and two red tail lamps. Night is the SkySync Cue "Night", not Lighting.ClockTime.
-  DONE: the user accepted item 72 (brief 69 item 76). A player's car keeps its plate lit when parked (item 72's answer).
-- seat-fix-armchairs (979f9b607, b8675bb62, f8fc79590) is on main and live in MOONLIGHT since turn69-74.
-- Item 73 caveats and the cleanup list below stay unstarted until the user picks them; TestPlace2 is idle.
-- Item 73 caveats for later Plays:
-  - a deck smaller than the hull keeps the car hovering;
-  - physics can rest the car on a person;
-  - the server's SkyCarPilotProbe.below (set-down and exit) doesn't look past people;
-  - the Play saw two hovers stuck at Y 41-50 after pivots (maybe from the pivot).
-- Cleanup:
-  - skycar_names doesn't cover the Plates, Lamps or Landing names;
-  - sky_car_harness.luau (941 lines) needs a split;
-  - the harness's Font.new mock accepts a third argument.
-- Worktrees: session dir3's scratchpad sky-car/area (this file); land, plate, plate-rt and plate73 removed (dir4).
+## Open items
+- Item 72 is done (accepted, brief 69 item 76). A player's car keeps its plate lit when parked.
+- Known, not shipped: a deck narrower than the hull keeps the car hovering (item 73 caveat 2, the director's ruling).
+
 ## Live on main (brief 68)
 - Items 92-98 are live, and item 97 has been rebuilt in MOONLIGHT.
 - Bays page: a bays.js edit needs only `node tools/rs/seoul-facades/oracle/skycar_bays.js

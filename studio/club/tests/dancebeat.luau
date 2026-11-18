@@ -5,7 +5,8 @@
 --     python3 studio/gates/luau_bundle.py studio/club/tests/dancebeat.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau in as `...`; KitShim (beside this test) loads Kit
 -- behind those stubs. On a constant tempo each sibling equals its seconds function (beats = (seconds - downbeat) *
--- bpm / 60); on a tempo that changes, the loops follow the beats. It prints one line per test and ends with the
+-- bpm / 60); on a tempo that changes, the loops follow the beats. The crowd publishes each move as a record (env.anim); the
+-- fake setAction sets its track's speed and place where a client places the record now (NpcAnimPlace). It prints one line per test and ends with the
 -- totals; it exits with an error when a test fails.
 local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
@@ -18,6 +19,8 @@ local SoundNames = require("../../sound/client/SoundNames")
 local ClubBeat = require("../client/ClubBeat")
 local TrackData = require("../client/Show/TrackData")
 local VenueNames = require("../client/VenueNames")
+local NpcAnimNames = require("../../npc/NpcAnimNames")
+local NpcAnimPlace = require("../../npc/NpcAnimPlace")
 
 local CL = Kit.ClubLife
 local SECONDS_A_MINUTE = 60 -- a BPM's minute
@@ -305,7 +308,10 @@ end)
 local KEY = Kit.Sound.Party[CL.SoundZone][1]
 local MOVE = CL.Moves.Hard[1]
 
-type World = { seconds: number, grid: DanceCrowd.Grid?, crowd: DanceCrowd.Crowd }
+local SERVER_NOW = 1763112345.5 -- a server time's magnitude, the fake's clock
+
+-- records: the records the crowd has published
+type World = { seconds: number, grid: DanceCrowd.Grid?, crowd: DanceCrowd.Crowd, records: number }
 -- a crowd on KEY at NOMINAL BPM: the hand tempo's, or with `published` none in Kit and the published Tempo_<key>
 local function world(on: boolean, published: boolean?): World
 	local C = table.clone(CL)
@@ -313,6 +319,7 @@ local function world(on: boolean, published: boolean?): World
 	C.Cues = { [KEY] = string.format("%.3f %s", DOWNBEAT, ClubCues.KIND.drop) }
 	local w = {} :: World
 	w.seconds = 30
+	w.records = 0
 	w.grid = if on then { bpm = NOMINAL, at = changing } else nil
 	local env = {
 		C = C,
@@ -335,8 +342,16 @@ local function world(on: boolean, published: boolean?): World
 		eventOn = function()
 			return false
 		end,
-		setAction = function(npc, t)
+		-- a published record's track is set where a client places it now (NpcAnimPlace)
+		setAction = function(npc, t, rec)
 			npc.action = t
+			if rec ~= nil then
+				w.records += 1
+			end
+			if t ~= nil and rec ~= nil then
+				t.Speed = rec.rate
+				t.TimePosition = (w.seconds - NpcAnimPlace.begins(rec)) * rec.rate
+			end
 		end,
 		load = function()
 			return nil
@@ -349,6 +364,18 @@ local function world(on: boolean, published: boolean?): World
 		published = function(key: string): number?
 			return if published == true and key == KEY then NOMINAL else nil
 		end,
+		anim = {
+			clock = NpcAnimNames.Clock,
+			priority = NpcAnimNames.Priority.Action,
+			shotPriority = NpcAnimNames.Priority.Action2,
+			serverNow = function(): number
+				return SERVER_NOW
+			end,
+			id = function(name: string): number?
+				local id = CL.Anim[name]
+				return if id ~= nil and id ~= 0 then id else 1
+			end,
+		},
 	}
 	w.crowd = DanceCrowd.new(env :: any)
 	return w
@@ -392,19 +419,20 @@ test("a track with no hand tempo takes its published one: the same place as with
 	truthy(bpm == NOMINAL, "the published tempo")
 end)
 
-test("the crowd's lock on the shared beat steers as steerAt does", function()
-	local w = world(true)
-	local c = dancer()
-	w.crowd:state(c)
-	w.crowd:perform(c, MOVE)
-	c.action = c.dances[MOVE]
-	w.seconds = changingTime(KNOT + 9.6)
-	c.dances[MOVE].TimePosition = 0.1
-	w.crowd:lock()
-	local ref = stand(0.1)
-	DanceTempo.steerAt(ref :: any, MOVE, NOMINAL, changing(w.seconds), true)
-	near(c.dances[MOVE].Speed, ref.Speed, "the lock's speed")
-end)
+test(
+	"the crowd's lock publishes nothing again while the track and the move's rate stand (the clients keep the beat)",
+	function()
+		local w = world(true)
+		local c = dancer()
+		w.crowd:state(c)
+		w.crowd:perform(c, MOVE)
+		c.action = c.dances[MOVE]
+		local published = w.records
+		w.seconds = changingTime(KNOT + 9.6)
+		w.crowd:lock()
+		truthy(w.records == published, "no record again on the same track and rate")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

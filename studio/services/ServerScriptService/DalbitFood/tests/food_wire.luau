@@ -10,6 +10,7 @@
 -- it exits with an error when a test fails.
 local BuildingFrame = require("../../../../build/BuildingFrame")
 local FoodWire = require("../FoodWire")
+local PourRules = require("../PourRules")
 local SettingSpots = require("../SettingSpots")
 local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
 
@@ -68,6 +69,9 @@ test("noteSpill: a player's character notes their meal; an NPC's model is skippe
 			table.insert(noted, player)
 			return #noted
 		end,
+		douse = function(_key: string): boolean
+			return false
+		end,
 		stewWater = function(_key: string): boolean
 			return false
 		end,
@@ -86,6 +90,9 @@ test("noteSpill: with no FoodMeals hook a player's spill warns once", function()
 	local hooks = FoodWire.drinkHooks({
 		bus = {},
 		playerOf = playerOf,
+		douse = function(_key: string): boolean
+			return false
+		end,
 		stewWater = function(_key: string): boolean
 			return false
 		end,
@@ -96,12 +103,36 @@ test("noteSpill: with no FoodMeals hook a player's spill warns once", function()
 	eq(#said, 1, "one warning")
 end)
 
+test("douse and stewWater: the hooks are the game's functions, called with the table key", function()
+	local doused, watered = {}, {}
+	local hooks = FoodWire.drinkHooks({
+		bus = {},
+		playerOf = playerOf,
+		douse = function(key: string): boolean
+			table.insert(doused, key)
+			return true
+		end,
+		stewWater = function(key: string): boolean
+			table.insert(watered, key)
+			return false
+		end,
+		say = FoodWire.sayOnce(function() end),
+	})
+	eq(hooks.douse("T1"), true, "the grill's answer")
+	eq(hooks.stewWater("T2"), false, "the pot's answer")
+	eq(doused[1], "T1", "the grill got the key")
+	eq(watered[1], "T2", "the pot got the key")
+end)
+
 test("postJob: read at each call; unset warns once; the id passes on unchanged, a number (C6)", function()
 	local said, warn = recorder()
 	local bus: any = {}
 	local hooks = FoodWire.drinkHooks({
 		bus = bus,
 		playerOf = playerOf,
+		douse = function(_key: string): boolean
+			return false
+		end,
 		stewWater = function(_key: string): boolean
 			return false
 		end,
@@ -119,6 +150,27 @@ test("postJob: read at each call; unset warns once; the id passes on unchanged, 
 	eq(got[1][1], "WipeSpill", "kind")
 	eq(got[1][2], "T1", "key")
 	eq(got[1][3], "Drink_1", "spot")
+end)
+
+test("poured: PourRules.HOOK.poured names it and drinkHooks passes d.poured through under that name", function()
+	-- catches a missing HOOK name (EatDrinks.setHooks would warn "no hook") and a dep that never reaches the drink hooks
+	eq(PourRules.HOOK.poured, "poured", "the hook's name")
+	local got = {}
+	local hooks: any = FoodWire.drinkHooks({
+		bus = {},
+		playerOf = playerOf,
+		stewWater = function(_key: string): boolean
+			return false
+		end,
+		poured = function(char: any, target: any)
+			table.insert(got, { char, target })
+		end,
+		say = FoodWire.sayOnce(function(_message: string) end),
+	})
+	hooks[PourRules.HOOK.poured](PLAYER_CHAR, NPC_CHAR)
+	eq(#got, 1, "the dep ran")
+	eq(got[1][1], PLAYER_CHAR, "char")
+	eq(got[1][2], NPC_CHAR, "target")
 end)
 
 -- ---------------------------------------------------------------- the grate's job (SwapGrate)

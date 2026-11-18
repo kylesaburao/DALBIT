@@ -16,6 +16,9 @@ usage:
   msizes snippet <disk.tsv> --digest
       Print the digest snippet: one line per folder (folder, script count, hash of its rows), short enough to paste by
       hand. Save its output to a file and run `compare --digest`.
+  msizes snippet <disk.tsv> --kit-opts
+      Print the opts table of the PlayKit's size module (PlayKitSizes.digest and .folder, the same output as the two
+      snippets above and below, run from the kit): `{ roots = { ... } }` from the disk TSV's #root lines, one line.
   msizes snippet <disk.tsv> --folder <name>...
       Print the row snippet for the named folders only (full names, as the compare lists them).
   msizes snippet <disk.tsv> [--page N] [--page-size S]
@@ -57,6 +60,8 @@ pub const PAGE: &str = "--page";
 pub const PAGE_SIZE: &str = "--page-size";
 /// Asks for the digest snippet, or names the place digest file of compare.
 pub const DIGEST: &str = "--digest";
+/// Asks for the opts table of the PlayKit's size module.
+pub const KIT_OPTS: &str = "--kit-opts";
 /// Names a folder of the folder snippet.
 pub const FOLDER: &str = "--folder";
 /// Limits compare to the folders the place rows hold.
@@ -100,6 +105,11 @@ pub enum Action {
         /// The disk TSV.
         disk: PathBuf,
     },
+    /// The PlayKit size module's opts table.
+    SnippetKitOpts {
+        /// The disk TSV.
+        disk: PathBuf,
+    },
     /// The row snippet for some folders.
     SnippetFolders {
         /// The disk TSV.
@@ -130,6 +140,8 @@ fn parse_snippet(args: &[String]) -> Result<Action, String> {
     let mut page_size = DEFAULT_PAGE_SIZE;
     let mut disk = None;
     let mut digest = false;
+    let mut kit_opts = false;
+    let mut paged = false;
     let mut folders: Vec<String> = Vec::new();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
@@ -140,9 +152,16 @@ fn parse_snippet(args: &[String]) -> Result<Action, String> {
                 .ok_or_else(|| format!("{flag} needs a whole number from 1"))
         };
         match arg.as_str() {
-            PAGE => page = number(PAGE)?,
-            PAGE_SIZE => page_size = number(PAGE_SIZE)?,
+            PAGE => {
+                page = number(PAGE)?;
+                paged = true;
+            }
+            PAGE_SIZE => {
+                page_size = number(PAGE_SIZE)?;
+                paged = true;
+            }
             DIGEST => digest = true,
+            KIT_OPTS => kit_opts = true,
             FOLDER => folders.push(
                 rest.next()
                     .cloned()
@@ -154,6 +173,15 @@ fn parse_snippet(args: &[String]) -> Result<Action, String> {
         }
     }
     let disk = disk.ok_or_else(|| format!("{SNIPPET} needs <disk.tsv>"))?;
+    if kit_opts {
+        return if digest || paged || !folders.is_empty() {
+            Err(format!(
+                "{KIT_OPTS} stands alone: no {DIGEST}, {FOLDER}, {PAGE} or {PAGE_SIZE}"
+            ))
+        } else {
+            Ok(Action::SnippetKitOpts { disk })
+        };
+    }
     match (digest, folders.is_empty()) {
         (true, true) => Ok(Action::SnippetDigest { disk }),
         (false, false) => Ok(Action::SnippetFolders { disk, folders }),
@@ -302,6 +330,22 @@ mod tests {
                 folders: vec!["A.B".to_owned(), "C".to_owned()],
             })
         );
+        assert_eq!(
+            parse(&args(&["snippet", "d", "--kit-opts"])),
+            Ok(Action::SnippetKitOpts {
+                disk: PathBuf::from("d")
+            })
+        );
+        for other in [
+            &["--digest"][..],
+            &["--folder", "A"],
+            &["--page", "2"],
+            &["--page-size", "5"],
+        ] {
+            let mut line = vec!["snippet", "d", "--kit-opts"];
+            line.extend_from_slice(other);
+            assert!(parse(&args(&line)).is_err(), "{other:?}");
+        }
         assert!(parse(&args(&["snippet", "d", "--folder"])).is_err());
         assert!(parse(&args(&["snippet", "d", "--folder", "A", "--digest"])).is_err());
         assert_eq!(

@@ -14,6 +14,8 @@
 --                               FoodMoves reach it by mealAt
 --   FoodState.newMeal(key, t)   a meal (or a tab) begun at time t (seconds) at the table `key`
 --   FoodState.mealAt(st, player, key) -> Meal?   the player's record at the table `key`: their meal, else their tab
+--   FoodState.heldKeys(st) -> { string }   the keys of the tables a meal or a tab is at now, each once: seated there or held
+--                               away from it within the place's hold (the tables whose bond and summary are still live)
 --   FoodState.fold(meal, tab)   the tab's served trays, items and bites join the meal (a tab that followed the player
 --                               back to the meal's table, or ended beside it); the meal's panel signatures go, so its
 --                               orders and gifts are sent again
@@ -25,16 +27,15 @@ local FoodState = {}
 type Inst = any
 
 -- a table's record: whether it is sat and when it last was, its occupied seat count, its grill pieces' slabs (id ->
--- Part), the side each slab shows down (id -> side), each piece's spot (id -> slot index), when an NPC next places a
--- piece, and its tablet: nil until tried, false when tried and none was built, else the tablet Model, with its note
--- (FoodModels.note's) and the note's text shown now
+-- Part), the side each slab shows down (id -> side), when an NPC next places a piece, and its tablet: nil until
+-- tried, false when tried and none was built, else the tablet Model, with its note (FoodModels.note's) and the
+-- note's text shown now
 export type TableState = {
 	sat: boolean,
 	lastSat: number,
 	occupied: number,
 	pieces: { [number]: Inst },
 	shownDown: { [number]: number },
-	spots: { [number]: number },
 	nextPlace: number,
 	tablet: Inst?,
 	note: Inst?,
@@ -76,7 +77,6 @@ function FoodState.stateOf(st: State, key: string): TableState
 			occupied = 0,
 			pieces = {},
 			shownDown = {},
-			spots = {},
 			nextPlace = 0,
 			tablet = nil,
 			note = nil,
@@ -121,6 +121,20 @@ function FoodState.mealAt(st: State, player: Inst, key: string): Meal?
 		return tab
 	end
 	return nil
+end
+
+function FoodState.heldKeys(st: State): { string }
+	local seen: { [string]: boolean } = {}
+	local keys: { string } = {}
+	for _, records in { st.meals, st.tabs } do
+		for _, meal in records do
+			if seen[meal.key] ~= true then
+				seen[meal.key] = true
+				table.insert(keys, meal.key)
+			end
+		end
+	end
+	return keys
 end
 
 function FoodState.fold(meal: Meal, tab: Meal)

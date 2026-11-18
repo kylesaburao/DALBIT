@@ -183,21 +183,16 @@
 --   LifeArrive, LifeSeek, LifeLeave, LifePartyStep, LifeWarm -- a party's steps by state, its step, the warm start
 --   LifeStaff, LifeHost, LifeVisits     -- the staff, the host, visits, walla and doors
 --   LifeController                      -- the pass and the teardown
--- At start it publishes the NPC animation switch for the clients (NpcAnimSwitch.publish, Kit.Npc.ClientAnim; the
--- server's own readers read Kit, NpcAnimSlots.enabled).
 -- Mirror of studio/npc/Life.server.luau in the project folder.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DalbitNpcs = script.Parent
 local C = (require(DalbitNpcs.LifeDeps) :: any).Kit.Npc
--- the switch's mirror for the clients: whether they play the NPCs' animation (Kit.Npc.ClientAnim)
-local NpcAnimSwitch = require(ReplicatedStorage.DalbitNpcs.NpcAnimSwitch)
-NpcAnimSwitch.publish(C.ClientAnim == true)
 local S = require(DalbitNpcs.LifeState) :: any
 local LifeSetup = require(DalbitNpcs.LifeSetup) :: any
 local LifeBuilding = require(DalbitNpcs.LifeBuilding) :: any
 local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeFood = require(DalbitNpcs.LifeFood) :: any
 local LifeClock = require(DalbitNpcs.LifeClock)
+local LifeWalkerTick = require(DalbitNpcs.LifeWalkerTick)
 local LifeJobs = require(DalbitNpcs.LifeJobs) :: any
 local LifeTidy = require(DalbitNpcs.LifeTidy)
 local LifeWarm = require(DalbitNpcs.LifeWarm) :: any
@@ -217,6 +212,8 @@ LifeFood.init()
 script.Destroying:Connect(LifeFood.teardown)
 -- the staff a player stands in for: StaffBus' clocking in and out, posts, lift load and unload
 LifeClock.init()
+-- the shared walker tick: the parked walkers' idles and wakes, before the staff's walkers start
+LifeWalkerTick.init()
 -- the table jobs: FoodBus.postJob (cleared at the teardown)
 LifeJobs.init()
 -- the servers' tidy: the empty glasses and cups' tag (its connections go at the teardown)

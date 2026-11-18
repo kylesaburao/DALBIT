@@ -182,8 +182,8 @@ changing the template.
    reverts by itself. On anything else pause and report, keeping what was applied ("Keep, resolve, resume", the user,
    2026-11-11, `.claude/agents/moonlight-writer.md`): the issue is resolved and the turn resumes from the pause.
    `SeoulGraft.revert(result, deps)`, which puts the old units and the stamp back, runs only on the user's word.
-6. **Gates on the section:** the locks gate with `_G.gateRoots = { section }`
-   (a section whose kit counts show `structural 0` reads `no structural parts`,
+6. **Gates on the section:** the locks gate, `PlayKitLocks.locks({ section })`
+   (a section whose kit counts show `structural 0` reads a `no structural parts` note,
    as its build does), `Build5o.counts(section)` against the kit's counts from
    step 3 (parts, lights, structural, locked, unanchored 0), and the console.
    Joints stay offline. Part cap as usual.
@@ -249,8 +249,8 @@ return tostring(result.equal) .. " moves " .. #result.moves .. " differs " .. #r
 ```
 
 **The district: the same chunk route.** Steps 1 and 3 to 6 and 8
-above hold, with these differences. The section is `Workspace.<district root>` (the
-first name in the street lobby's path, `Kit.Lifts`), built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
+above hold, with these differences. The section is `Workspace.<district root>`
+(`Kit.WorldRoots.District`), built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
 the plan's chunk, `DistrictPlan.GROUND.D.chunk`. The root
 has no version attribute, so `apply` takes no `stamp` and writes nothing outside the
 section. The kit root must have the live root's name: a differently named district folder
@@ -361,7 +361,7 @@ The context (README §13, §16, §20) has its own kit, mirrored byte for byte in
 | Module | Mirror | What it holds |
 |---|---|---|
 | `ContextPlan` | `ContextPlan.luau` | Generated from `context_plan.py` ([plan.md](plan.md)): `GROUND_Z`, `FADE_GONE`, `TIERS`, `OWN`, `DESIGNS`, `SIGNATURE_FINISHES`, `JUNCTION_H`, `JUNCTION_DECK`, `BRIDGE`, `TAXI`, `DETAIL` (the constructors' own sizes: floor, brass, lawn, tree, junction, mast, crown, bridge, garden, taxi), `TOWERS` (with a seed each), `ROUTES`. |
-| `Context` | `Context.luau` | `Context.Finish`; constructors `segment`, `junction`, `crown`, `mast`, `bridge`, `stack`, `garden`, the design recipes in `Context.designs`, `tower`, `ownTower`, `skyline`, `taxi`, `taxis`, `build(root)`. It requires `Kit` read-only, from the `DalbitBuild` its sibling `BuildRoot` names, for the plan → world mapping, the palette and the part helpers, and its sibling `ContextPlan`. |
+| `Context` | `Context.luau` | `Context.Finish`; constructors `segment`, `junction`, `crown`, `mast`, `bridge`, `stack`, `garden`, the design recipes (registry `ContextParts.designs`), `tower`, `ownTower`, `skyline`, `taxi`, `taxis`, `build(root)`; each built by its strict sibling (`ContextOwnTower`, `ContextJunction`, `ContextShaft`, `ContextDesigns*` and the rest), wired from `Context.Finish` by `ContextParts`. It requires `Kit` read-only, from the `DalbitBuild` its sibling `BuildRoot` names, for the plan → world mapping, the palette and the part helpers, and its sibling `ContextPlan`. |
 | `BuildRoot` | `BuildRoot.luau` | The `DalbitBuild` folder every Edit-time constructor here builds with: the `DalbitBuild` beside this `DalbitContext` (the live one in ServerStorage; the clone in a fresh tree), else `ServerStorage.DalbitBuild`. |
 | `TaxiMotion` | `TaxiMotion.client.luau` | Script template (RunContext Client, disabled); `Context.taxis` clones it, enabled, into the Taxis model. |
 
@@ -448,7 +448,7 @@ sync (the runbook's §1.7, `Build5o`'s header; `Build5o.kit()` reads
    `ServerStorage.DalbitContext_Pre5o`);
 3. the same for `"district"` (`Workspace.DalbitDistrict`);
 4. `Build5o.settings()` (FallenPartsDestroyHeight);
-5. the locks gate with `_G.gateRoots` the Building, the Context and the
+5. the locks gate, `PlayKitLocks.locks({ roots })` with the Building, the Context and the
    District, and the part counts per root against the cap; the Building's
    joints and coplanar gate offline. No snapshot rows or `.sums` for the new
    roots (DECISIONS 5o-29).

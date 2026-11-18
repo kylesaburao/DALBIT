@@ -28,8 +28,9 @@ def main(regions):
             continue
         with open(path, encoding="utf-8") as f:
             sources.append("%s = %s," % (base[: -len(".luau")], bmt.long_string(f.read())))
-    args = "return { sources = {\n%s\n}, templates = { %s }, regions = { %s } }" % (
-        "\n".join(sources), ", ".join(templates), ", ".join(bmt.long_string(r) for r in regions))
+    args = "return { sources = {\n%s\n}, templates = { %s }, regions = { %s }, %s }" % (
+        "\n".join(sources), ", ".join(templates), ", ".join(bmt.long_string(r) for r in regions),
+        bmt.street_sound_names_arg(REPO))
     with open(os.path.join(HERE, "district_counts.luau"), encoding="utf-8") as f:
         harness = f.read()
     # -O2: the district is about a hundred thousand parts

@@ -7,7 +7,7 @@
 -- aboard rides (handed to the street at the street floor, StreetGuests, else removed in the shut car) and the
 -- stragglers let that car go and call the next (LiftWait at most, LiftTries calls in all). Before the gather, while the
 -- hall has too few free spots for it, the party stays where it is (WaitHold, Kit.Npc.Waiting.Hold at most). The party
--- carries holdFrom, leaveFloor, waitCar, gatherAt, lateGuests, calling, depart (its ticket), missed, missedAt, liftCalls,
+-- carries holdFrom, leaveFloor, waitCar, gatherAt, lateGuests, calling, depart (its ticket), boardSpots (member -> its car spot), missed, missedAt, liftCalls,
 -- boarding. A party the sky car takes (LifeSkyCar.leaveStep) walks to MOONLIGHT's bay instead and flies out.
 --
 --   LifeLeave.leaveStep(p, now)  -- the Leave state's step (a club party regroups first: LifeSeek.regroupStep); each pass
@@ -33,6 +33,7 @@ local LifeSeek = require(DalbitNpcs.LifeSeek) :: any
 local LifeSpeech = require(DalbitNpcs.LifeSpeech) :: any
 local LifeSkyCar = require("./LifeSkyCar")
 local WaitHold = require("./WaitHold")
+local BoardSpots = require("./BoardSpots")
 
 local Kit, Machine = D.Kit, D.Machine
 local Claims, NpcWalk, HouseRules = D.Claims, D.NpcWalk, D.HouseRules
@@ -162,6 +163,8 @@ local function callLift(p: Party)
 	-- out of the lobby to the lift: its lobby spots are free for the next party
 	Claims.releaseAll(p)
 	p.depart = ticket
+	-- each member keeps its own spot: the member list is compacted as members are pruned, so board looks a spot up by member
+	p.boardSpots = BoardSpots.assign(p.members, ticket.spots)
 	setWants(p, function(_, k)
 		local spot = ticket.spots[k]
 		if not spot then
@@ -282,11 +285,11 @@ end
 -- aboard, else onto its lobby point; no other guest is set onto a spot in a car, so nobody lands in a closing one
 local function board(p: Party, ticket: any, now: number)
 	local toLobby = {}
-	for k, m in p.members do
+	for _, m in p.members do
 		local npc = m.npc
 		if npc and npc.model.Parent then
 			local fix = HouseRules.unblock(ticket.inDoor(npc.root), ticket.aboard(npc.root.Position))
-			local spot = ticket.spots[k]
+			local spot = if p.boardSpots ~= nil then p.boardSpots[m] else nil
 			if fix == N.Unblock.Cab and spot then
 				warn(
 					"Life: "
@@ -309,7 +312,7 @@ local function board(p: Party, ticket: any, now: number)
 		end
 	end
 	-- the party is its stragglers from here (ride's check for any in the shut car sees only them)
-	p.depart, p.members = nil, left
+	p.depart, p.boardSpots, p.members = nil, nil, left
 	if #aboard > 0 then
 		ride(p, aboard, ticket)
 	else

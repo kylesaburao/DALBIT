@@ -14,7 +14,8 @@
 -- A target is the waypoint moved across the path's line to the lane plus how the walker gives way (NpcManners.pass,
 -- inside the band a body of Manners.Room has, the room NpcCast.fits checks): round a still body a pass from where it
 -- stands, on the side with room (keeping right where both have it), and wait short of a body that does not walk with
--- room on neither side.
+-- room on neither side. A leader gives way to no body of its own party (NpcParty.apart): its members' speeds are the
+-- formation's (LeaderWait when one lags), never a body ahead to follow.
 -- The state's fields NpcWalk reads: crowd (the walker stood in a crowd zone at its last sense) and plainIndex (the
 -- waypoint it follows its plain path to, NpcWalk's PlainTime rule, which sets it).
 -- It counts into WalkStats (sidesteps, yields and follows as a walker starts each kind; crowd; sidestepRefused).
@@ -100,7 +101,11 @@ local function sense(sv: State, npc: Npc, dir: Vector3, across: Vector3, pos: Ve
 		speed = base,
 		carry = npc.model:GetAttribute(cfg.CarryAttribute) == true,
 	}
-	sv.avoid = NpcManners.avoid(me, NpcSense.nearBodies(cfg, M, npc.model, pos), M, sv.crowd)
+	local near = NpcSense.nearBodies(cfg, M, npc.model, pos)
+	-- a leader never gives way to its own party: a member beside it, slightly ahead, walks slower than it (LeaderPace,
+	-- AheadSlow), so following it would hold the leader at the member's pace for as long as the member stays ahead
+	local others = if sv.leads and sv.party ~= nil then NpcParty.apart(sv.party, near) else near
+	sv.avoid = NpcManners.avoid(me, others, M, sv.crowd)
 	local kind = sv.avoid.kind
 	if kind ~= nil and kind ~= sv.kind then
 		WalkStats.count(KIND_STAT[kind], npc.group)

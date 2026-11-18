@@ -53,11 +53,17 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
    group, names exactly as in each folder's `upload_list.md`; images need their Image ids, not Decal ids. Fill the id
    column of each `upload_list.md` (or `.tsv`); files under "Already uploaded" are in an earlier folder, upload once.
 
+**Two-player test (brief 70 F1-16, mixing into a held glass), when convenient:** two players at different tables (A
+and B), plus C at A's table. A takes a drink and holds the glass out. B, holding a bottle, tries to Mix or pour into
+A's glass: it is refused and nothing pours. C does the same: it pours. A pours into their own glass: it pours.
+
 ## Coming (not ready yet)
 
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
 
 ## Done
+
+Eating animations (brief 74): all 16 clips of `studio/anim/out/eating` uploaded by the user 2026-11-17; ids passed to food for Kit.Npc.Anim.
 
 - Brief 61 items 206 and 218, the DJ backspin sounds (2026-11-14): RecordRewind 78686973939594, RecordChop
   82213595634202. They are set in `MixConfig.Scrub` by mb2.

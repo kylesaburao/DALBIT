@@ -8,7 +8,7 @@
 --     Weld from Root; each rig on one Motor6D from Root named SkyCarNames.joint(rig), C0 at its RigPoint unturned (the
 --     identity for a slide), its other parts welded to that base; each gas strut on its own Motor6D from Root; the
 --     collision hull (SkyCarNames.Hull, each name a part of the car) collides and every other piece but the Seats does
---     not; no joint shares a part's name; and the joints, solved from Root (Part1 = Part0 * C0 * C1:Inverse(), the mock solves no
+--     not, each collidable part in its collision group (SkyCarBodies.car); no joint shares a part's name; and the joints, solved from Root (Part1 = Part0 * C0 * C1:Inverse(), the mock solves no
 --     joints itself), put every part at the template's pose relative to Root, so level 0 is the built pose;
 -- (k) SkyCarMotion on that car, its Root moved off by the server before the car is tracked: a step writes one CFrame,
 --     Root's, at the frame's pose (RestAt raised by the hover), and no other part's; each rig's Motor6D C0 is its built
@@ -35,7 +35,8 @@ local JOINT, CLASS_J = SkyCarNames.Joint, SkyCarNames.Class
 -- (as a welded assembly moves whole), a Model's unset PrimaryPart, the server clock, the signals (never fired here),
 -- a Seat's Occupant (nobody), a part's Massless (false until set), its CurrentPhysicalProperties (its
 -- CustomPhysicalProperties, else plastic's) and Mass (its box's volume times that density: the mock's union is a
--- box), and network ownership (allowed while Root is unanchored; each SetNetworkOwner call recorded)
+-- box), network ownership (allowed while Root is unanchored; each SetNetworkOwner call recorded), and PhysicsService's
+-- collision groups (SkyCarBodies registers them; each pair it sets recorded)
 local OCCUPANT, PRIMARY, MODEL = "Occupant", "PrimaryPart", "Model"
 local MASSLESS, MASS, CURRENT, CUSTOM = "Massless", "Mass", "CurrentPhysicalProperties", "CustomPhysicalProperties"
 -- the engine's default material's (Plastic's) density, friction and elasticity, and both weights
@@ -53,6 +54,16 @@ m.CanSetNetworkOwnership = function(o)
 end
 m.SetNetworkOwner = function(o, player)
 	table.insert(owners, { part = o, player = player })
+end
+local collisionGroups, collidable = {}, {}
+m.IsCollisionGroupRegistered = function(_, name)
+	return collisionGroups[name] == true
+end
+m.RegisterCollisionGroup = function(_, name)
+	collisionGroups[name] = true
+end
+m.CollisionGroupSetCollidable = function(_, a, b, on)
+	collidable[a .. "|" .. b] = on
 end
 function V3_KIND.FuzzyEq(a, b, eps)
 	return math.abs(a.X - b.X) <= eps and math.abs(a.Y - b.Y) <= eps and math.abs(a.Z - b.Z) <= eps
@@ -278,6 +289,26 @@ check(
 		.. #SkyCarNames.Hull
 		.. " hull pieces (SkyCarNames.Hull) collide and every other piece does not (bad: "
 		.. table.concat(hullBad, ", ")
+		.. ")"
+)
+-- every collidable part in its collision group (brief 69 item 73, brief 75): the shell, nozzles, leg struts and pads in
+-- the underside, the cabin floor left default, every other one (the Seats, the dome, the doors) in the interior
+local SkyCarBodyGroups = req(m.FindFirstChild(server, "SkyCarBodyGroups"))
+local GROUPS = Kit.SkyCar.Bodies.Groups
+local groupsBad, seen = {}, {}
+for _, d in carParts do
+	if d.CanCollide then
+		local want = SkyCarBodyGroups.groupOf(d.Name, GROUPS)
+		seen[if want == nil then d.Name else want] = true
+		if d.__props.CollisionGroup ~= want then
+			table.insert(groupsBad, d.Name)
+		end
+	end
+end
+check(
+	#groupsBad == 0 and seen[GROUPS.Underside] and seen[GROUPS.Interior] and seen[P.Body.Floor],
+	"(j) the underside, the interior and the default cabin floor each hold their collidable parts (bad: "
+		.. table.concat(groupsBad, ", ")
 		.. ")"
 )
 local namesOk = true

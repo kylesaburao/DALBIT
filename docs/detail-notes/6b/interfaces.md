@@ -523,15 +523,25 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
     - Class Open.
     The folder goes when the place goes or stops being Open. Readers with no Seat to stand at (the NPC routine's
     job at an Open table) read the folder's Pivot, Size and Class.
-- Written today at a sat grill table: the extent, `Grill` (`Grill`, the cooking plane), `Rest` and `Lettuce` (the tool
-  rest and the basket, the centre's), and per place `Plate_<n>`, `Drink_<n>`, `Rest_<n>` and `Dip_<n>` (n the place's
-  plate entry id; each names its Seat; the place glass stands on its Drink spot). Still to write, by their owners'
-  callers through `TableItems.spot`: `Bowl` (with the rice and stew entries, the tray's FoodLay), `Scrap`, `Bottle`
-  (6b3-F's scrap dish and water bottle, once laid), `Stand` and `Ledge` (B4's and F's anchors).
+- Written today at a sat grill table: the extent, `Grill` (`Grill`, the cooking plane), `Rest`, `Lettuce` and `Scrap` (the
+  tool rest, the basket and the scrap dish, the centre's; the dish is a `ScrapDish` entry in the free spot nearest the
+  grill, `Scrap` its foot's Pivot, scraps laid on it standing on its floor until EmptyScrap clears them), per place
+  `Plate_<n>`, `Drink_<n>`, `Rest_<n>` and `Dip_<n>` (n the place's plate entry id; each names its Seat; the place glass
+  stands on its Drink spot) and per stew pot `Bowl_<n>` (n the pot entry's id, written by FoodLay as the pot is laid, at
+  the pot's Pivot; the pot stands on it; it moves with the pot and goes when the pot does). Still to write, by their
+  owners' callers through `TableItems.spot`: `Bowl` for a rice bowl (no entry is laid for one yet), `Bottle` (the water
+  bottle's, once laid) and `Ledge` (F's anchors).
+  - At an Open surface (`SettingSpots.open(m, key, root)`, from FoodTablets): one `Scrap` spot with its `ScrapDish`
+    entry (under `Settings/<key>`, so ClearOpenTable leaves it), at the surface's centre, slid along its longer side
+    clear of the tablet's foot (`SpotPlans.dish`); one `Stand_<n>` spot per seat of the key (n the seat's place in
+    `Tables.seatsOf`; each names its Seat), the part of the surface within `Kit.Food.Spot.StandReach` of the seat along
+    each of its axes (`SpotPlans.stand`). A key anchored on a seat, a surface narrower than the dish, and a seat with no
+    surface within reach get none, each said once.
   - Open item: `Stand` and `Ledge` spots hang off each surface's own `SetDown` anchor (C8), never a tablet place's
     anchor. One place key can span a zone's surfaces (`Eclipse_1`'s anchor is on the service bar counter while its
     seats are the whole club and its booths; `GlassBar_Lounge` and the cart's serves are anchored on a Seat), so a
-    Stand at the place anchor would glow at the bar from a booth and land a glass far from its diner. No code yet.
+    Stand at the place anchor would glow at the bar from a booth and land a glass far from its diner. A Stand is
+    written only for a seat with the anchor's surface within reach (above); the other seats of such a key have none.
 - An entry carries its hand kind as `Hand.ENTRY.Item` (a `Hand.ITEM` value) where FoodKind doesn't say it (a laid
   morsel, side or leaf); the client reads it before FoodKind.
 - A wrap's contents (`FoodActRules.wrapContents`) are every wrappable entry (`FoodActRules.WRAPPABLE`: a Piece, a
@@ -547,7 +557,7 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   - `Plate` (a diner's plate; also "another diner's plate"): Piece, Side, Wrap, Morsel (a banchan piece, a spoonful
     stays on the spoon), Leaf. Capacity 6.
   - `Grill` (one per grill, the grill's plane as its Size): Strip (raw), Piece, Side. Capacity is the grill record's
-    slots (C4: a strip takes 4, a piece or side 1); the client counts each slab once per `Grill.ATTR.Slots`; the
+    slots (C4: a strip takes 4, a piece 1, a side 1 or its class's `Slots`: garlic and mushrooms 2); the client counts each slab once per `Grill.ATTR.Slots`; the
     landing point is the hand's, clamped into Size.
   - `Drink` (one per place, plus 2 guest spots per table): Glass, Bottle, Cup. Capacity 1.
   - `Bowl` (the rice bowl's and the stew burner's, by the dish they were laid with): the dish it came from
@@ -610,9 +620,13 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   - `Toast`: as today, raising what you hold.
   - `Wrap, key, leafEntryId`: click a leaf on your plate holding nothing; the leaf and what lies on it fold into a
     held Wrap.
+  - `Douse, key` and `StewWater, key`: the held water bottle clicked on your table's grill (the grill area or a piece on
+    it) or on its stew pot (brief 22 item 43: "putting out a flare-up; thinning the stew"). One splash each, no release:
+    `EatDrinks.douse` and `stewWater` (the bottle's `DouseShots` or `StewShots`, the table must be the diner's own seat's),
+    through the hooks `Grill.douse` (`FoodGrillHand.douse`) and `Stew.water` (`FoodWire.stewWater`) that Food.server wires.
 - Checks on every act (server; the pure rules `HandRules`, ReplicatedStorage): alive; the act's rate
   (`Kit.Food.Hand.Gaps[act]`, per player, HandServer); access for the table acts (`HandRules.TABLE_ACTS`: Pick,
-  Place, Cut, Dip, Wrap, PourBegin, Feed; `HandRules.access`): at an Assigned table `Tables.isMember` and seated at it,
+  Place, Cut, Dip, Wrap, PourBegin, Feed, Douse, StewWater; `HandRules.access`): at an Assigned table `Tables.isMember` and seated at it,
   at an Open table `Tables.inReach`; on foot (seated nowhere) a Place or a PourBegin instead by `HandRules.mayUse`
   (an Open table, or your group's: `Tables.isMember`), a Place's spot within `Kit.Food.Eat.Reach` of the root (else
   `Reach`; a pour's glass is held to it by `Interact.check`); then `HandRules.check`: one thing in hand (Pick, Wrap
@@ -805,7 +819,14 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   TABLET prompt and the seat MENU prompts go (F). Its Model `Tablet_<key>` carries `GrillKey`, `Place`, `Class`,
   `TableNumber` (the table's number, or none), and `Screen` (`Tables.SCREEN`: Menu, OnItsWay, ThankYou), written by
   the food server from the table's orders; the client draws TABLE n over MENU, ON ITS WAY, THANK YOU in
-  Kit.Display spacing. The client glows its screen only for a player `isMember` (Assigned) or `inReach` (Open);
+  Kit.Display spacing.
+  It also carries `OrderRow` (brief 71; `OrderRowRules.ATTR.Row`): a JSON string (`OrderRowRules.encode`) of the
+  table's open items for the row each client draws over the tablet, one entry per ticket per menu item, oldest ticket
+  first: `{ id "<ticket>:<item>", item, count, phase (Waiting, Cooking, Carrying, Landed), start (server time,
+  `workspace:GetServerTimeNow`), length (seconds), done }`. `FoodOrderRow` writes it for every grill tablet and every
+  tablet place's tablet, NPC parties' tickets included, only when it changes: unset until the tablet first has an
+  entry, then `"[]"` when it has none. Phases follow `FoodRules.stateWord` (Sent is Waiting); the carry starts at
+  `FoodTray.pickup(ticketId)` (`{ at, trays }`, the latest `trayFor`), wired by `tablets.usePickups`. The client glows its screen only for a player `isMember` (Assigned) or `inReach` (Open);
   a click is the remote `OpenMenu`'s request: `Remotes.Tablet (key)` (client -> server), checked like a Pick, and at a
   free Assigned table it first takes the player a place (as sitting does).
 - Anchors (F builds them at its turn): every Open surface gets a TabletPlace Attachment with `Class = Open` and the

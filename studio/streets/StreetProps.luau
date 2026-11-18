@@ -25,6 +25,8 @@ local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Mo
 local StreetProps = {}
 
 local P = Kit.Palette
+-- a Kit.Palette entry: material, colour and any transparency or reflectance (Kit.finish's finish)
+type Finish = typeof(P.Hood)
 -- the canopies' finishes, in turn by walker: black, charcoal, oatmeal, cream
 local CANOPIES = { P.Hood, P.CharcoalWool, P.OatmealLinen, P.Fabric }
 -- a Cylinder part's axis is its X: these turn it to stand along Y, or to face along Z
@@ -32,7 +34,7 @@ local ALONG_Y = CFrame.Angles(0, 0, math.pi / 2)
 local ALONG_Z = CFrame.Angles(0, math.pi / 2, 0)
 
 -- a decor piece of a prop at world cf, unparented
-local function piece(name: string, size: Vector3, cf: CFrame, finish: any, cylinder: boolean?): Part
+local function piece(name: string, size: Vector3, cf: CFrame, finish: Finish, cylinder: boolean?): Part
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Size = size

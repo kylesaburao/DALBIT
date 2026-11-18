@@ -5,8 +5,10 @@
 -- prints one line per test and ends with the totals; it exits with an error when a test fails.
 -- DanceTempo's tests use their own beats and fold (Kit's shape, not its numbers), so a Kit tune doesn't move the
 -- hand-worked answers; the controller's use Kit.ClubLife's values, the placeholder or generated DanceBeats, tempos of
--- their own (Kit.ClubLife.Tempo is b3's) and fakes for the npcs, the music and the clock. A seeded math.random stands
--- in for Roblox's Random. Not covered: ClubDance.start's wiring in the place and ClubDance.sticks' parts.
+-- their own (Kit.ClubLife.Tempo is b3's) and fakes for the npcs, the music and the clock. The controller publishes each
+-- move as a record (env.anim); the fake setAction keeps it on the npc and sets the move's track where a client places
+-- it as it is published (NpcAnimPlace), so the tests read a move's rate and place off its track. A seeded math.random
+-- stands in for Roblox's Random. Not covered: ClubDance.start's wiring in the place and ClubDance.sticks' parts.
 local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local DanceTempo = require("../client/DanceTempo")
@@ -15,6 +17,8 @@ local DanceBeats = require("../client/DanceBeats")
 local ClubCues = require("../client/ClubCues")
 local Transport = require("../../sound/client/Transport")
 local SoundNames = require("../../sound/client/SoundNames")
+local NpcAnimNames = require("../../npc/NpcAnimNames")
+local NpcAnimPlace = require("../../npc/NpcAnimPlace")
 
 local passed, failed = 0, {}
 
@@ -644,12 +648,23 @@ local function newRandom(seed: number)
 	}
 end
 
+local SERVER_NOW = 1763112345.5 -- a server time's magnitude, the fake's clock
+
 -- a controller over fakes: w.key, w.seconds and w.speed (nil: 1) are the music, w.event the event mode, w.now the clock;
--- every npc stands at its x, z
+-- every npc stands at its x, z. Each setAction's record is kept on the npc as npc.rec, counted in w.records, and sets
+-- its track's speed (the record's rate times the song's speed) and TimePosition where a client places it now
 local function world()
 	local C = table.clone(CL)
 	C.Tempo = BPM
-	local w = { key = CLUB_KEY, seconds = 30, speed = nil :: number?, event = false, now = 0, sticksOn = 0 }
+	local w = {
+		key = CLUB_KEY,
+		seconds = 30,
+		speed = nil :: number?,
+		event = false,
+		now = 0,
+		sticksOn = 0,
+		records = 0,
+	}
 	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
 	w.crowd = ClubDance.new({
 		C = C,
@@ -665,8 +680,17 @@ local function world()
 		eventOn = function()
 			return w.event
 		end,
-		setAction = function(npc, t)
+		setAction = function(npc, t, rec)
 			npc.action = t
+			npc.rec = rec
+			if rec ~= nil then
+				w.records += 1
+			end
+			if t ~= nil and rec ~= nil then
+				local onSong = rec.clock == NpcAnimNames.Clock.Music
+				t.speed = rec.rate * (if onSong and w.speed ~= nil then w.speed else 1)
+				t.TimePosition = ((if onSong then w.seconds else SERVER_NOW) - NpcAnimPlace.begins(rec)) * rec.rate
+			end
 		end,
 		load = function(_, name)
 			return { name = name, AdjustSpeed = function() end, TimePosition = 0 }
@@ -695,6 +719,18 @@ local function world()
 		random = newRandom,
 		drop = ClubCues.KIND.drop,
 		warn = function(_message: string) end,
+		anim = {
+			clock = NpcAnimNames.Clock,
+			priority = NpcAnimNames.Priority.Action,
+			shotPriority = NpcAnimNames.Priority.Action2,
+			serverNow = function(): number
+				return SERVER_NOW
+			end,
+			id = function(name: string): number?
+				local id = CL.Anim[name]
+				return if id ~= nil and id ~= 0 then id else 1
+			end,
+		},
 	})
 	return w
 end
@@ -847,33 +883,6 @@ test("every dancer plays at the hyped rate on a hard track or in the event, a DJ
 	end
 end)
 
-test(
-	"lock: a hyped dancer off the beat is nudged back, a normal night's is set to its rate, an event change takes",
-	function()
-		local w = world()
-		w.key, w.seconds = HARD_KEY, 47.3
-		local d = npc(0)
-		w.crowd:play(d)
-		local name, t = d.club.name, d.action
-		local bpm, downbeat = BPM[w.key], DanceTempo.downbeat(CL.Cues[w.key])
-		local rate = DanceTempo.rate(name, bpm, true)
-		local period = DanceBeats[name].period
-		t.TimePosition = ((DanceTempo.position(name, bpm, w.seconds, downbeat, true) :: number) - period / 8) % period
-		w.crowd:lock()
-		truthy(t.speed > rate, name .. ": behind the beat but not sped up")
-		t.TimePosition = ((DanceTempo.position(name, bpm, w.seconds, downbeat, true) :: number) + period / 8) % period
-		w.crowd:lock()
-		truthy(t.speed < rate, name .. ": ahead of the beat but not slowed")
-		w.key = CLUB_KEY
-		w.crowd:lock()
-		near(t.speed, DanceTempo.rate(name, BPM[CLUB_KEY], false), "a club track on a normal night: its rate, no nudge")
-		w.event = true
-		w.crowd:lock()
-		local hyped = DanceTempo.rate(name, BPM[CLUB_KEY], true)
-		truthy(math.abs(t.speed / hyped - 1) <= CL.LockClamp + CLOSE, "the event's rate, within the lock's nudge")
-	end
-)
-
 -- n dancers PairGap apart on a line, each dancing (clubbers where given), not hype DJs
 local function floor(w, n: number, clubbers: number?)
 	local list = {}
@@ -938,7 +947,7 @@ test(
 	end
 )
 
-test("a moment's dancers start their own lag behind the beat, and the lock holds them there", function()
+test("a moment's dancers start their own lag behind the beat, and the lock keeps their records", function()
 	local w = world()
 	w.event = true
 	w.key = HARD_KEY
@@ -958,7 +967,7 @@ test("a moment's dancers start their own lag behind the beat, and the lock holds
 			d.name .. ": its lag behind the beat"
 		)
 		w.crowd:lock()
-		near(t.speed, DanceTempo.rate(name, bpm, true), d.name .. ": on its lagged grid, no nudge")
+		near(t.speed, DanceTempo.rate(name, bpm, true), d.name .. ": its rate, not published again")
 	end
 end)
 
@@ -1115,7 +1124,8 @@ test("held: a pair's two dancers and a moment's are held until released; the res
 	truthy(#paired == 2 and #free == 1, "the pair formed")
 	truthy(w.crowd:held(paired[1]) and w.crowd:held(paired[2]), "a pair's dancer not held")
 	truthy(not w.crowd:held(free[1]), "a free dancer held")
-	w.now += CL.PairBeats * 60 / BPM[w.key]
+	-- its beats, from its move's start after the turn
+	w.now = math.max(paired[1].club.untilT, paired[2].club.untilT)
 	w.crowd:tick()
 	truthy(not w.crowd:held(paired[1]) and not w.crowd:held(paired[2]), "held after the pair ended")
 	w.event = true
@@ -1298,84 +1308,24 @@ test("tempo: a deck's speed scales the rate, on the song's beat (catches dancers
 	truthy(kept > 0, "no move kept its fold under the speed to check its place")
 end)
 
--- ---------------------------------------------------------------- the clients' play (brief 61 item 242)
-local NpcAnimNames = require("../../npc/NpcAnimNames")
-local NpcAnimPlace = require("../../npc/NpcAnimPlace")
-local SERVER_NOW = 1763112345.5 -- a server time's magnitude, the fake's clock
+-- ---------------------------------------------------------------- the records (brief 61 item 242)
 
--- a world whose controller publishes (env.anim on): each setAction's record is kept on the npc as npc.rec, counted in
--- w.records
-local function clientWorld()
+test("records: a move is a Music record on the song's key, its name, looped", function()
 	local w = world()
-	w.records = 0
-	local env = w.crowd.env :: any
-	env.anim = {
-		on = function(): boolean
-			return true
-		end,
-		clock = NpcAnimNames.Clock,
-		priority = NpcAnimNames.Priority.Action,
-		shotPriority = NpcAnimNames.Priority.Action2,
-		serverNow = function(): number
-			return SERVER_NOW
-		end,
-		id = function(name: string): number?
-			local id = CL.Anim[name]
-			return if id ~= nil and id ~= 0 then id else 1
-		end,
-	}
-	env.setAction = function(n, t, rec)
-		n.action = t
-		n.rec = rec
-		if rec ~= nil then
-			w.records += 1
-		end
-	end
-	return w
-end
-
--- the place the server path gives name on a fresh world at the same music: its track's TimePosition and speed
-local function serverPlace(name: string, speed: number?): (number, number)
-	local w = world()
-	w.speed = speed
-	local d = npc(1)
-	w.crowd:state(d)
-	local t = w.crowd:perform(d, name)
-	return t.TimePosition, t.speed
-end
-
-test("clients' play: a move is a Music record on the song that places it where the server path would", function()
-	local w = clientWorld()
 	local d = npc(1)
 	w.crowd:state(d)
 	local name = CL.Moves.Club[1]
-	local t = w.crowd:perform(d, name)
+	w.crowd:perform(d, name)
 	local rec = d.rec
 	truthy(rec ~= nil, "no record")
 	eq(rec.clock, NpcAnimNames.Clock.Music, "clock")
 	eq(rec.track, CLUB_KEY, "the song's key")
 	eq(rec.name, name, "the move's name")
 	eq(rec.looped, true, "looped")
-	truthy(t.speed == nil, "the server set the track's speed")
-	local at, rate = serverPlace(name)
-	near(rec.rate, rate, "rate")
-	near((w.seconds - NpcAnimPlace.begins(rec)) * rec.rate, at, "place")
 end)
 
-test("clients' play: at a deck's speed the record's rate is per song second, its place the server path's", function()
-	local w = clientWorld()
-	w.speed = 1.08
-	local d = npc(1)
-	w.crowd:state(d)
-	local name = CL.Moves.Club[1]
-	w.crowd:perform(d, name)
-	local at, rate = serverPlace(name, 1.08)
-	near(d.rec.rate * 1.08, rate, "the real rate")
-	near((w.seconds - NpcAnimPlace.begins(d.rec)) * d.rec.rate, at, "place")
-end)
-
-test("clients' play: with no song the record is on the Server clock from now, at the loop's start", function()
-	local w = clientWorld()
+test("records: with no song the record is on the Server clock from now, at the loop's start", function()
+	local w = world()
 	w.key = nil
 	local d = npc(1)
 	w.crowd:state(d)
@@ -1385,15 +1335,12 @@ test("clients' play: with no song the record is on the Server clock from now, at
 	eq(d.rec.track, nil, "no song")
 end)
 
-test("clients' play: lock steers nothing and publishes again only on a key or rate change", function()
-	local w = clientWorld()
+test("records: lock publishes again only on a key or rate change", function()
+	local w = world()
 	local list = floor(w, 3)
 	local before = w.records
 	w.crowd:lock()
 	eq(w.records, before, "nothing changed, nothing published")
-	for _, d in list do
-		truthy(d.action.speed == nil, "the lock set a track's speed")
-	end
 	w.key = HARD_KEY
 	w.crowd:lock()
 	eq(w.records, before + #list, "a new track: each dancer's record again")
@@ -1402,8 +1349,8 @@ test("clients' play: lock steers nothing and publishes again only on a key or ra
 	end
 end)
 
-test("clients' play: a moment's records carry its lag and beats", function()
-	local w = clientWorld()
+test("records: a moment's records carry its lag and beats", function()
+	local w = world()
 	w.event = true
 	local list = floor(w, 6)
 	w.crowd:cue({ track = w.key, kind = "drop", time = w.seconds, peak = true })
@@ -1418,8 +1365,8 @@ test("clients' play: a moment's records carry its lag and beats", function()
 	truthy(held > 0, "no moment formed")
 end)
 
-test("clients' play: a pair's move starts on its loop after the turn, and the pair is held that much longer", function()
-	local w = clientWorld()
+test("records: a pair's move starts on its loop after the turn, and the pair is held that much longer", function()
+	local w = world()
 	local list = floor(w, 2)
 	w.crowd:pair()
 	local a = list[1]

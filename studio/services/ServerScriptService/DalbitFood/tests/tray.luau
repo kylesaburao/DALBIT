@@ -4,7 +4,7 @@
 -- refusing a ticket whose table is gone or a tray it did not fill and emptying a tray at an NPC party's seat group (by
 -- FoodBus.groupFor or the holder's path), a table job's load and record match (TrayRules.jobLoad, jobMatches), and
 -- FoodTray.trayForJob with its set-down (plain stand-ins for the tray, the grate's builder and the tables; no Instance
--- is made). Run from the repo root:
+-- is made), and FoodTray.pickup (the stamp each trayFor leaves for the order row's carry). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/tray.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
 -- worked out by hand from the stand-ins, not computed by the code under test.
@@ -430,6 +430,64 @@ test("setDown at a seat group asks FoodBus.groupFor when Life filled it", functi
 	eq(t.setDown({ id = 31, key = "Workspace.Bar.BarStools#4" }, stools[1]), false, "groupFor's nil is final")
 	local empty = t.trayFor({ id = 32, key = "Workspace.Bar.Empty#1" })
 	eq(t.setDown({ id = 32, key = "Workspace.Bar.Empty#1" }, empty[1]), false, "a group with no seats")
+end)
+
+-- ---------------------------------------------------------------- pickups (brief 71: the order row's carry start)
+local now = 0
+local function pickupTray(): any
+	local mg = table.clone(m2)
+	mg.FoodBus = {}
+	mg.root = holderRoot
+	return FoodTray.new(mg, emptyPlan, {
+		TableDetail = noRecipes,
+		Spots = jobSpots,
+		JobKinds = JOBS,
+		Clock = function()
+			return now
+		end,
+	})
+end
+local SEATS = "Workspace.Bar.BarStools#4"
+
+test("pickup: a trayFor stamps the ticket's id with the clock and the trays it returned", function()
+	local t = pickupTray()
+	eq(t.pickup(40), nil, "nothing before")
+	now = 12.5
+	local trays = t.trayFor({ id = 40, key = SEATS })
+	local pick = t.pickup(40)
+	eq(pick ~= nil and pick.at, 12.5, "the stamp")
+	eq(pick ~= nil and #pick.trays, 1, "one tray")
+	eq(pick ~= nil and pick.trays[1], trays[1], "the tray trayFor returned")
+	eq(t.pickup(41), nil, "another id has none")
+end)
+
+test("pickup: the latest trayFor of an id replaces the earlier", function()
+	local t = pickupTray()
+	now = 1
+	local first = t.trayFor({ id = 42, key = SEATS })
+	now = 7
+	local second = t.trayFor({ id = 42, key = SEATS })
+	local pick = t.pickup(42)
+	eq(pick ~= nil and pick.at, 7, "the later stamp")
+	eq(pick ~= nil and pick.trays[1], second[1], "the later tray")
+	eq(t.setDown({ id = 42, key = SEATS }, first[1]), true, "the earlier tray set down")
+	eq(t.pickup(42) ~= nil, true, "its set-down leaves the later pickup alone")
+end)
+
+test("pickup: a table job's tray stamps nothing, and a trayFor that gives no tray stamps nothing", function()
+	local t = pickupTray()
+	eq(#t.trayForJob("SwapGrate", "G1", "Grill"), 1, "the job's tray")
+	eq(t.pickup(0), nil, "no id for a job")
+	eq(#t.trayFor({ id = 43 }), 0, "no key, no tray")
+	eq(t.pickup(43), nil, "no stamp")
+end)
+
+test("pickup: it ends with its last tray's set-down", function()
+	local t = pickupTray()
+	now = 3
+	local trays = t.trayFor({ id = 44, key = SEATS })
+	eq(t.setDown({ id = 44, key = SEATS }, trays[1]), true, "set down")
+	eq(t.pickup(44), nil, "gone with its tray")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

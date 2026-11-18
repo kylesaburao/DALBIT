@@ -17,6 +17,7 @@
 --                     HandPause (C2); EntryBitesLeft is a TableItems entry's: the bites a half-eaten food put back on
 --                     the table has left (unset when whole)
 --   Hand.ENTRY        the attributes a TableItems entry carries for the hand: Item, its Hand.ITEM kind (C1)
+--   Hand.FOOD         the FoodKind values the hand client reads off an entry: Stew (the pot the water bottle thins)
 --   Hand.REMOTE       the remote names under ReplicatedStorage.DalbitFood.Remotes
 --   Hand.REMOTE_CLASS each remote's class (HandAim is unreliable)
 --   Hand.TARGET       a pour target that is a diner's held glass rather than a table entry
@@ -42,6 +43,8 @@ export type Act =
 	| "Dip"
 	| "Toast"
 	| "Wrap"
+	| "Douse"
+	| "StewWater"
 
 export type Reason = "Missed" | "Spot" | "Reach" | "Member" | "Rate" | "Busy" | "Gone" | "HandsFull"
 
@@ -88,6 +91,8 @@ Hand.ACT = table.freeze({
 	Dip = "Dip" :: Act,
 	Toast = "Toast" :: Act,
 	Wrap = "Wrap" :: Act,
+	Douse = "Douse" :: Act,
+	StewWater = "StewWater" :: Act,
 })
 
 Hand.REASON = table.freeze({
@@ -173,6 +178,10 @@ Hand.ATTR = table.freeze({
 
 Hand.ENTRY = table.freeze({
 	Item = "HandItem",
+})
+
+Hand.FOOD = table.freeze({
+	Stew = "Stew",
 })
 
 Hand.REMOTE = table.freeze({

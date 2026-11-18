@@ -27,6 +27,8 @@
 --                              -- (nil while walking), and its way back (its seat, its club dancing, or its newer walk)
 --   Visit.inClub(p), Visit.lend(p, starId), Visit.lent(p) -- the party in its ECLIPSE leg; a star's body lent to the
 --                              -- club (no wants started, no idle, the stay held) and whether any is
+--   Visit.reclaim(p, now)      -- each body lent to the club longer than Kit.Celeb.LentLimit goes back to its party
+--                              -- (Visit.back); the number
 --   Visit.takeBack(p)          -- the party leaving: each body lent to the club taken back (warned), each star's away
 --                              -- walk and its claim dropped, so none keeps its party from gathering in the lift hall
 --   Visit.handleFor(p)         -- the visit's party as the runtime sees it (CelebRuntime's handle)
@@ -35,7 +37,7 @@
 --   Visit.stepBack(p, back, stay) -- those bodies step back studs away from where they face, stand stay seconds and walk
 --                              -- to where they stood (the security's HOLD BACK): the number that stepped
 --   Visit.clubSeek(p, venue, now) -- its places in the club (LifeClub.clubRoom); too few even in the pit: moves on
--- Kit values: Kit.Celeb (Sidestep, Food, ArriveAnim, StandSteps), Kit.Npc (Tick, SpotReach, StandRoom, AgentRadius, Anim,
+-- Kit values: Kit.Celeb (Sidestep, Food, ArriveAnim, StandSteps, LentLimit), Kit.Npc (Tick, SpotReach, StandRoom, AgentRadius, Anim,
 -- Fade),
 -- Kit.Lifts (CarName, FrontStep, SpotGap, SpotRow).
 -- Mirror of studio/npc/LifeCelebParty.luau in the project folder.
@@ -57,6 +59,7 @@ local StandSearch = require("./StandSearch")
 local GuardExits = require("./GuardExits")
 local NpcAnimNames = require("./NpcAnimNames")
 local NpcAnimSlots = require("./NpcAnimSlots")
+local PoseHold = require("./PoseHold")
 
 local Kit, Machine, Claims, NpcBody, HouseRules = D.Kit, D.Machine, D.Claims, D.NpcBody, D.HouseRules
 local NpcWalk, Lifts = D.NpcWalk, D.Lifts
@@ -406,28 +409,17 @@ function Visit.gesture(p: Party, name: string, starId: any?, weight: number?)
 	end
 end
 
--- a star's pose track for name, loaded once (nil: no id, or it did not load)
-local function poseTrack(npc: any, name: string): AnimationTrack?
-	local poses: { [string]: AnimationTrack } = npc.poses or {}
-	local missing: { [string]: true } = npc.posesMissing or {}
-	npc.poses, npc.posesMissing = poses, missing
-	local t: AnimationTrack? = poses[name]
-	if t == nil and missing[name] == nil then
-		t = NpcBody.loadTrack(npc.animator, C.Anim[name], Enum.AnimationPriority.Action, true)
-		if t ~= nil then
-			poses[name] = t
-		else
-			missing[name] = true
-		end
-	end
-	return t
-end
-
--- switch on: the star's Pose slot holds name looped (as Visit.pose, below; a pose with no id plays nothing)
+-- the star's Pose slot holds name looped (Visit.pose, below; a pose with no id plays nothing)
 local function poseOn(npc: any, name: string, seconds: number)
+	local held = npc.poseHold
+	if held == nil then
+		held = PoseHold.new()
+		npc.poseHold = held
+	end
 	if seconds <= 0 then
-		npc.poseUntil = nil
-		NpcAnimSlots.stop(npc, POSE_SLOT, C.Fade)
+		if PoseHold.stop(held, name) then
+			NpcAnimSlots.stop(npc, POSE_SLOT, C.Fade)
+		end
 		return
 	end
 	local id = C.Anim[name]
@@ -444,39 +436,22 @@ local function poseOn(npc: any, name: string, seconds: number)
 		priority = NpcAnimNames.Priority.Action,
 		fade = C.Fade,
 	})
-	npc.poseUntil = os.clock() + seconds
+	local ticket = PoseHold.start(held, name)
 	task.delay(seconds, function()
-		if os.clock() >= (npc.poseUntil or 0) then
+		if PoseHold.expire(held, ticket) then
 			NpcAnimSlots.stop(npc, POSE_SLOT, C.Fade)
 		end
 	end)
 end
 
 -- a star holding a pose (a player's photo, Kit.Celeb.PhotoHold; the chef's plating): name looped over the base for
--- seconds, then off; seconds 0 stops it now. Switch on: on the Pose slot (NpcAnimNames.Slot.Pose), which holds one
--- pose at a time beside the base and the overlay
+-- seconds, then off; seconds 0 stops it now. On the Pose slot (NpcAnimNames.Slot.Pose), which holds one pose at a
+-- time beside the base and the overlay (PoseHold: a newer pose replaces it, and only its own end or stop clears it)
 function Visit.pose(p: Party, starId: any, name: string, seconds: number)
 	for _, m in p.members do
 		local npc = m.npc
 		if m.star == starId and npc and npc.model.Parent then
-			if NpcAnimSlots.enabled() then
-				poseOn(npc, name, seconds)
-				continue
-			end
-			local t = poseTrack(npc, name)
-			if t ~= nil and seconds <= 0 then
-				npc.poseUntil = nil
-				t:Stop(C.Fade)
-			elseif t ~= nil then
-				local track: AnimationTrack = t
-				track:Play(C.Fade)
-				npc.poseUntil = os.clock() + seconds
-				task.delay(seconds, function()
-					if os.clock() >= (npc.poseUntil or 0) then
-						track:Stop(C.Fade)
-					end
-				end)
-			end
+			poseOn(npc, name, seconds)
 		end
 	end
 end
@@ -643,12 +618,12 @@ function Visit.back(p: Party, starId: any)
 	end
 	local stands = if how == N.Rejoin.Seat then Visit.standsAt(p, p.group, venue) else {}
 	local slot = 0
-	for k, g in p.members do
+	for _, g in p.members do
 		if g.guard then
 			slot += 1
 			local gw = g.want
 			if not g.dead and gw and gw.kind == Want.Follow and gw.leader == m then
-				local f = stands[k]
+				local f = stands[g.index]
 				g.want = {
 					kind = Want.Follow,
 					leader = m,
@@ -674,7 +649,7 @@ function Visit.lend(p: Party, starId: any): any
 	if not m or m.lent then
 		return nil
 	end
-	m.lent = { want = m.want }
+	m.lent = { want = m.want, at = os.clock() }
 	overlay(m.npc, nil)
 	setAction(m.npc, nil)
 	return m.npc
@@ -688,6 +663,16 @@ function Visit.lent(p: Party): boolean
 		end
 	end
 	return false
+end
+
+-- a body lent to the club for longer than Kit.Celeb.LentLimit goes back to its party by the way the club's hand-back
+-- goes (Visit.back); the number taken back
+function Visit.reclaim(p: Party, now: number): number
+	local due = HouseRules.lentToReclaim(p.members, now, CELEB.LentLimit)
+	for _, m in due do
+		Visit.back(p, m.star)
+	end
+	return #due
 end
 
 -- the party leaving (LifePartyStep, on entering Leave): a body still lent to the club starts no want (LifeWalkers'
