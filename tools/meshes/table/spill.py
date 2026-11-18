@@ -1,7 +1,7 @@
 """The spill (FoodDrinks.spill, recipe Spill): a thin puddle where a pour went past full, with a few drops flung beyond
-it, one stage. See-through and reflective: the mesh names the Spill finish, so the runtime gives it that finish's
-Transparency, and its roughness is one low value. Its colour map is the finish's clear colour at the thin edge, warming
-toward amber where the film is deepest, with a bright meniscus rim.
+it, one stage, every face looking up (face_up). See-through and reflective: the mesh names the Spill finish, so the
+runtime gives it that finish's Transparency, and its roughness is one low value. Its colour map is the finish's colour
+warmed a little, palest at the thin edge and amber where the film is deepest, with a bright meniscus rim.
 
 The parts version stacks its Puddle discs one above another (COPLANAR_SET apart) only so they never z-fight; here the
 puddle is one flat height field on the table: the outline is the smooth union of the dump's Puddle discs (centre and
@@ -32,15 +32,18 @@ DROP_RINGS = 6
 DROP_SEGMENTS = 20
 GLOSS = 0.02  # a liquid film's roughness: a wet, mirror-bright skin
 RIPPLE_FREQ = 30.0
-RIPPLE_DEPTH = 0.0008  # studs, the film's ripple: enough to break up the highlights a wet surface shows
+RIPPLE_DEPTH = 0.002  # studs, the film's ripple: enough to break up the highlights a wet surface shows
 TINT_FREQ = 12.0
 TINT_SPREAD = 0.06  # the colour's value swing either side of the finish
-AMBER = ("Palette.Brass", 0.3)  # the deep middle of a spilled drink warms toward amber by this share; the thin edge
-# stays the finish's own clear colour
+AMBER = ("Palette.Brass", 0.55)  # the deep middle of a spilled drink warms toward amber by this share
+WARM = 0.25  # and the whole film by this share (a spilled drink, not water), the thin edge the palest
 RIM = (0.25, 0.85, 0.45)  # the meniscus rim: from this share of the film's height down to this, its value lift
 RIM_W = 0.02  # studs, the meniscus's width: the edge rounds over this, a visible bright rim
+SWELL = 0.0025  # studs a spill's top swells unevenly (surface tension): the slopes catch a specular highlight
+SWELL_FREQ = 8.0  # swells per stud
 LIGHT = 1.1  # the clear film reads lighter than the finish's flat colour (it shows the light table under it)
 COAT = 1.0  # a clear-coat layer in the renders (the bake carries colour and normal only; Roblox adds its own gloss)
+SPECULAR = 1.0  # the renders' specular level: a liquid's sheen
 
 
 def discs(ctx, name):
@@ -68,9 +71,9 @@ def _height(t, d, meniscus=MENISCUS):
     return t * math.sqrt(1 - (1 - s) ** 2)
 
 
-def puddle(name, blobs, t, cell=CELL, meniscus=MENISCUS):
+def puddle(name, blobs, t, cell=CELL, meniscus=MENISCUS, swell=0.0):
     """A liquid film t thick over the smooth union of blobs [(x, y, r)], on a height-field grid `cell` studs apart,
-    its edge rising over t * meniscus."""
+    its edge rising over t * meniscus, its top swelling gently by up to `swell` studs (SWELL_FREQ)."""
     xs = [b[0] - b[2] for b in blobs] + [b[0] + b[2] for b in blobs]
     ys = [b[1] - b[2] for b in blobs] + [b[1] + b[2] for b in blobs]
     x0, x1, y0, y1 = min(xs) - cell, max(xs) + cell, min(ys) - cell, max(ys) + cell
@@ -94,16 +97,28 @@ def puddle(name, blobs, t, cell=CELL, meniscus=MENISCUS):
                         gy = (sdf(blobs, x, y + e) - sdf(blobs, x, y - e)) / (2 * e)
                         g = math.hypot(gx, gy) or 1.0
                         x, y = x - gx / g * d, y - gy / g * d
-                    grid[c] = bm.verts.new((x, y, _height(t, min(d, 0.0), meniscus)))
+                    z = _height(t, min(d, 0.0), meniscus)
+                    if swell:
+                        z += swell * (z / t) * (0.5 + 0.5 * noise.noise(mathutils.Vector((x, y, 2.5)) * SWELL_FREQ))
+                    grid[c] = bm.verts.new((x, y, z))
             bm.faces.new([grid[c] for c in corners])
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=cell * 0.2)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    face_up(bm)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
     return obj
+
+
+def face_up(bm):
+    """Turns every face of a film lying on a surface to look up. A film is a height field, so up is its front: an
+    open sheet's normals recalculated by Blender may all face down, and a MeshPart draws front faces only (a downward
+    film renders as a dark slab or not at all)."""
+    bm.normal_update()
+    bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.z < 0])
+    bm.normal_update()
 
 
 def drop(bm, x, y, r, t):
@@ -129,13 +144,16 @@ def drop(bm, x, y, r, t):
 
 
 def liquid(ctx, t):
-    """The spilled drink: the finish's clear colour, warming to amber where the film is deepest, a thin bright rim
+    """The spilled drink: the finish's colour warmed a little, to amber where the film is deepest, a thin bright rim
     where the meniscus catches the light, glossy, see-through at the finish's Transparency."""
-    c = sh.tone(sh.rgb(ctx, SPILL), LIGHT)
+    c = sh.blend(sh.tone(sh.rgb(ctx, SPILL), LIGHT), sh.rgb(ctx, AMBER[0]), WARM)
     mat = sh.new(NAME + "Film", c, GLOSS)
     coat = cup.principled(mat).inputs.get("Coat Weight")
     if coat is not None:
         coat.default_value = COAT
+    spec = cup.principled(mat).inputs.get("Specular IOR Level")
+    if spec is not None:
+        spec.default_value = SPECULAR
     deep = sh.blend(c, sh.rgb(ctx, AMBER[0]), AMBER[1])
     sh.base(mat, sh.mix(mat, cup.height(mat, sh.UNIT, t * RIM[1], t), c, deep))
     cup.shift(mat, cup.height(mat, sh.UNIT, t * RIM[1], t * RIM[0]), value=RIM[2])
@@ -147,11 +165,12 @@ def liquid(ctx, t):
 
 def build(ctx):
     t = ctx.values["Models"]["Spill"]["T"]
-    obj = puddle(NAME, discs(ctx, "Puddle"), t, meniscus=RIM_W / t)
+    obj = puddle(NAME, discs(ctx, "Puddle"), t, meniscus=RIM_W / t, swell=SWELL)
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     for x, y, r in discs(ctx, "Drop"):
         drop(bm, x, y, r, t)
+    face_up(bm)
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.materials.append(liquid(ctx, t))
