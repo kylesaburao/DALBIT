@@ -8,13 +8,15 @@
 --   Kit.Food.Eat.Chopsticks' L. scissors(dress?): the table's scissors (SettingModels.scissors), dressed the same way, at
 --   their own size.
 --   Each comes back ready for a Tool: a Model named its ToolNames.GEAR value, unparented, its pivot at the handle end
---   with the length along the pivot's -Z (the tips at pivot * CFrame.new(0, 0, -length), as a held utensil lies), every part unanchored, massless, never colliding, touched or queried, and
---   marked Kit.Food.Tools.UtensilAttribute (the hotbar's food picture leaves it out).
+--   with the length along the pivot's -Z (the tips at pivot * CFrame.new(0, 0, -length), as a held utensil lies), every
+--   part unanchored, massless, never colliding, touched or queried. Unmarked, so a seat Tool's hotbar slot draws it
+--   whole; the caller that puts food on the pair (EatHeldModel) marks its parts Kit.Food.Tools.UtensilAttribute, as it
+--   marks a held utensil's today.
 --
 --   HeldTools.chopsticks(flairId: string?, dress: Dress?) -> Model
 --   HeldTools.scissors(dress: Dress?) -> Model
 -- Types: Dress (model, recipe) -> boolean, true when it put the mesh on.
--- Values: Kit.Food.Eat.Chopsticks (L), Kit.Food.SeatTools.Mesh, Kit.Food.Tools.UtensilAttribute, Kit.Profile.Flair.
+-- Values: Kit.Food.Eat.Chopsticks (L), Kit.Food.SeatTools.Mesh, Kit.Profile.Flair.
 -- ModuleScript at ServerScriptService.DalbitFood.HeldTools. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/HeldTools.luau.
 local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
@@ -49,7 +51,6 @@ local function ready(model: Model, name: string): Model
 			p.CanCollide = false
 			p.CanTouch = false
 			p.CanQuery = false
-			p:SetAttribute(Kit.Food.Tools.UtensilAttribute, true)
 		end
 	end
 	model.Parent = nil

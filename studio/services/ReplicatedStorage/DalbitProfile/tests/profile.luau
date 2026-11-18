@@ -90,7 +90,7 @@ end
 
 -- the tests' own copy of the design's values (6c-design 17, 18, 21), in Kit.Profile's shape
 local K = {
-	Version = 1,
+	Version = 2,
 	DaySeconds = 86400,
 	GrantMemory = 1000,
 	Earn = { Welcome = 100, Meal = 20, Toast = 5, Job = 5, Shift = 50, Visit = 25, Daily = 10, Celeb = 15, Umbra = 100,
@@ -120,7 +120,14 @@ local STARS = {
 	unbroken_suzu = { group = "UNBROKEN" },
 }
 local UNBROKEN = { "unbroken_gaeul", "unbroken_ira", "unbroken_haneul", "unbroken_kaede", "unbroken_suzu" }
-local R = ProfileRules.new(K, Catalogue, STARS)
+-- the shop's tests buy two plain table pieces at round prices: CHEAP (100 MOON) and DEAR (300 MOON), fixtures beside
+-- the real catalogue's items (no real item costs 100), in the CHOPSTICKS slot
+local CHEAP, DEAR = "fixture_chopsticks_100", "fixture_chopsticks_300"
+local SHOP_ITEMS = table.clone(Catalogue.Items)
+SHOP_ITEMS[CHEAP] = { id = CHEAP, name = "CHEAP PAIR", slot = "CHOPSTICKS", price = 100 }
+SHOP_ITEMS[DEAR] = { id = DEAR, name = "DEAR PAIR", slot = "CHOPSTICKS", price = 300 }
+local SHOP = setmetatable({ Items = SHOP_ITEMS }, { __index = Catalogue })
+local R = ProfileRules.new(K, SHOP, STARS)
 
 local DAY = 86400
 local T0 = 20000 * DAY -- 00:00 UTC of day 20000
@@ -151,12 +158,12 @@ test("catalogue: 90 items by slot, in the panel's order", function()
 	for _, item in Catalogue.List do
 		per[item.slot] = (per[item.slot] or 0) + 1
 	end
-	local expect = { CHOPSTICKS = 7, CUP = 7, TONGS = 5, PLATE = 4, PIN = 5, NECK = 9, HEAD = 7, FACE = 4, POCKET = 2,
+	local expect = { CHOPSTICKS = 12, CUP = 7, PLATE = 4, PIN = 5, NECK = 9, HEAD = 7, FACE = 4, POCKET = 2,
 		HAND = 7, MOVE = 6, EMOTE = 4, TITLE = 23 }
 	for slot, n in expect do
 		eq(per[slot], n, "items in " .. slot)
 	end
-	eq(table.concat(Catalogue.Slots, ","), "CHOPSTICKS,CUP,TONGS,PLATE,PIN,NECK,HEAD,FACE,POCKET,HAND,MOVE,EMOTE,TITLE",
+	eq(table.concat(Catalogue.Slots, ","), "CHOPSTICKS,CUP,PLATE,PIN,NECK,HEAD,FACE,POCKET,HAND,MOVE,EMOTE,TITLE",
 		"slot order")
 	local last = 0
 	for _, item in Catalogue.List do
@@ -168,7 +175,7 @@ end)
 
 test("catalogue: the VIP set and the premium line carry a sale kind and no MOON price", function()
 	local vip = { "gold_moon_chopsticks", "gold_moon_cup", "vip_crescent_pin", "midnight_velvet_scarf" }
-	local robux = { "gold_leaf_plate", "obsidian_chopsticks", "jade_tongs", "moon_halo", "starlight_shades",
+	local robux = { "gold_leaf_plate", "obsidian_chopsticks", "moon_halo", "starlight_shades",
 		"aurora_scarf", "neon_fan", "holo_lightstick", "lantern_umbrella" }
 	for kind, ids in { [Catalogue.Sale.Vip] = vip, [Catalogue.Sale.Robux] = robux } do
 		for _, id in ids do
@@ -192,7 +199,8 @@ test("catalogue: names, ids, prices and earn rules", function()
 	eq(Catalogue.Items.title_vip.price, nil, "VIP has no MOON price")
 	eq(Catalogue.Items.title_vip.sale, Catalogue.Sale.Vip, "VIP is held by the pass, never sold")
 	eq(Catalogue.Items.face_hexa_mask.price, 600, "HEXA MASK")
-	eq(Catalogue.Items.tongs_copper.price, 100, "COPPER TONGS")
+	eq(Catalogue.Items.chopsticks_copper.ownerOnly, true, "COPPER CHOPSTICKS: kept by its owners, not sold")
+	eq(Catalogue.Items.chopsticks_copper.price, nil, "COPPER CHOPSTICKS: no price")
 	eq(Catalogue.Items.hand_unbroken_lightstick.price, 500, "UNBROKEN LIGHTSTICK")
 	eq(Catalogue.Items.neck_scarf_royal_blue.price, 300, "a silk scarf")
 	eq(Catalogue.Items.move_steel_stomp.price, 300, "a move")
@@ -244,14 +252,14 @@ test("decode: nothing, junk, wrong types, unknown fields", function()
 	local junk = ProfileRules.decode("junk", R)
 	truthy(junk and junk.balance == 0 and next(junk.owned) == nil, "a string: a fresh profile")
 	local p = ProfileRules.decode({
-		v = 1, balance = "lots", earned = -5, owned = { cup_brass_soju = true, tongs_gilt = "yes", [3] = true },
+		v = 1, balance = "lots", earned = -5, owned = { cup_brass_soju = true, [DEAR] = "yes", [3] = true },
 		gifts = { cup_brass_soju = "MINA", x = 4 }, stats = { meals = 7, toasts = 0 / 0, refills = math.huge },
 		visits = { HwaMain = true }, album = { hexa = 123, oda_ryu = "now" }, umbra = "found", lastDaily = 19999,
 		grants = { "a", 5, "b" }, future = { nested = { 1, 2 } }, moonDust = 9,
 	}, R)
 	eq(p.balance, 0, "a string balance")
 	eq(p.earned, 0, "a negative earned")
-	truthy(p.owned.cup_brass_soju and p.owned.tongs_gilt == nil and p.owned[3] == nil, "owned: true by id only")
+	truthy(p.owned.cup_brass_soju and p.owned[DEAR] == nil and p.owned[3] == nil, "owned: true by id only")
 	eq(p.gifts.cup_brass_soju, "MINA", "a gift's name")
 	eq(p.gifts.x, nil, "a gift's name not a string")
 	eq(p.stats.meals, 7, "a counter")
@@ -272,9 +280,10 @@ test("decode: nothing, junk, wrong types, unknown fields", function()
 end)
 
 test("decode: an older format runs the upgrade steps", function()
-	local R2 = ProfileRules.new(table.clone(K), Catalogue, STARS)
+	local R2 = ProfileRules.new(table.clone(K), SHOP, STARS)
 	R2.version = 3
 	local steps = {}
+	local real1, real2 = ProfileRules.Upgrades[1], ProfileRules.Upgrades[2]
 	ProfileRules.Upgrades[1] = function(raw)
 		table.insert(steps, 1)
 		raw.balance = raw.points -- format 1 kept the balance as `points`
@@ -286,11 +295,58 @@ test("decode: an older format runs the upgrade steps", function()
 	end
 	local p = ProfileRules.decode({ v = 1, points = 70 }, R2)
 	local fromTwo = ProfileRules.decode({ v = 2, balance = 40 }, R2)
-	ProfileRules.Upgrades[1], ProfileRules.Upgrades[2] = nil, nil
+	ProfileRules.Upgrades[1], ProfileRules.Upgrades[2] = real1, real2
 	eq(table.concat(steps, ","), "1,2,2", "steps 1 and 2, then 2 alone")
 	eq(p.balance, 70, "upgraded")
 	eq(fromTwo.balance, 40, "one step")
 	eq(ProfileRules.encode(p, R2).v, 3, "written in the current format")
+end)
+
+-- brief 74 item 36: the TONGS cosmetics became CHOPSTICKS, kept by their owners (Catalogue.Retired, format 2)
+test("decode: format 1's tongs ids and TONGS slot move to the chopsticks", function()
+	eq(Kit.Profile.Version, 2, "Kit.Profile.Version is format 2")
+	eq(K.Version, Kit.Profile.Version, "the tests' copy at Kit's format")
+	for old, new in Catalogue.Retired.items do
+		eq(Catalogue.Items[old], nil, old .. ": gone from the catalogue")
+		local item = Catalogue.Items[new]
+		truthy(item ~= nil and item.slot == "CHOPSTICKS" and item.ownerOnly == true, new .. ": owner-only chopsticks")
+	end
+	local p = ProfileRules.decode({
+		v = 1,
+		owned = { tongs_gilt = true, jade_tongs = true, cup_brass_soju = true },
+		gifts = { tongs_gilt = "MINA" },
+		equipped = { TONGS = "tongs_gilt", CUP = "cup_brass_soju" },
+		giving = { paidA = { amount = 300, item = "jade_tongs", session = "jobA:1:0" } },
+		owedOut = { paidB = { giver = 7, amount = 300, item = "tongs_gilt" } },
+		owedMoon = { paidC = { amount = 100, item = "tongs_copper" } },
+	}, R)
+	truthy(p.owned.chopsticks_gilt and p.owned.jade_chopsticks and p.owned.cup_brass_soju, "every item still owned")
+	eq(p.owned.tongs_gilt, nil, "no old id left")
+	eq(p.gifts.chopsticks_gilt, "MINA", "the ribbon moves with it")
+	eq(p.equipped.CHOPSTICKS, "chopsticks_gilt", "the tongs worn become the chopsticks worn")
+	eq(p.equipped.TONGS, nil, "no TONGS slot")
+	eq(p.equipped.CUP, "cup_brass_soju", "other slots untouched")
+	eq(p.giving.paidA.item, "jade_chopsticks", "a gift in flight")
+	eq(p.owedOut.paidB.item, "chopsticks_gilt", "an owed record")
+	eq(p.owedMoon.paidC.item, "chopsticks_copper", "a giver's owed record")
+	-- chopsticks already worn stay worn; the tongs' equip goes
+	local worn = ProfileRules.decode({
+		v = 1,
+		owned = { tongs_copper = true, chopsticks_lacquer = true },
+		equipped = { TONGS = "tongs_copper", CHOPSTICKS = "chopsticks_lacquer" },
+	}, R)
+	eq(worn.equipped.CHOPSTICKS, "chopsticks_lacquer", "the chopsticks worn kept")
+	eq(worn.equipped.TONGS, nil, "the TONGS equip gone")
+	truthy(worn.owned.chopsticks_copper, "the tongs still owned, as chopsticks")
+	-- idempotent: a format 2 value written back as format 1 by an older server comes out the same
+	local again = ProfileRules.decode(ProfileRules.encode(p, R), R)
+	local back = ProfileRules.encode(p, R)
+	back.v = 1
+	local twice = ProfileRules.decode(back, R)
+	for _, q in { again, twice } do
+		truthy(q.owned.chopsticks_gilt and q.owned.jade_chopsticks, "still owned")
+		eq(q.equipped.CHOPSTICKS, "chopsticks_gilt", "still worn")
+	end
 end)
 
 -- ---------------------------------------------------------------- the merge
@@ -325,7 +381,7 @@ test("merge: counters add, sets union, earned only grows", function()
 	ProfileRules.visit(s, "Eclipse", T0, R)
 	ProfileRules.card(s, "oda_ryu", T0 + 5, R)
 	ProfileRules.celeb(s, "oda_ryu", "jobA", 1, T0, R)
-	ProfileRules.buy(s, "tongs_copper", T0, R)
+	ProfileRules.buy(s, CHEAP, T0, R)
 	local v = view(s)
 	eq(v.stats.meals, 5, "meals 4 + 1")
 	truthy(v.visits.HwaMain and v.visits.Eclipse, "visits unioned")
@@ -334,7 +390,7 @@ test("merge: counters add, sets union, earned only grows", function()
 	truthy(v.met.hexa and v.met.oda_ryu, "stars met unioned")
 	eq(v.balance, 300 + 20 + 25 + 15 - 100, "balance + earned - spent")
 	eq(v.earned, 900 + 20 + 25 + 15, "earned grows by earnings, never down by a spend")
-	truthy(v.owned.tongs_copper, "bought")
+	truthy(v.owned[CHEAP], "bought")
 end)
 
 test("merge: idempotent per grant id", function()
@@ -363,18 +419,18 @@ test("merge: onto a newer stored value saved by another server", function()
 	local s = loaded(atLoad)
 	meal(s, "t1:1:0", "t1", 3, T0, T0 + 600) -- 50 + 20
 	truthy(ProfileRules.visit(s, "HwaMain", T0, R), "a visit") -- + 25: 95
-	refused("balance", "95 is short of 100", ProfileRules.buy(s, "tongs_copper", T0, R))
+	refused("balance", "95 is short of 100", ProfileRules.buy(s, CHEAP, T0, R))
 	ProfileRules.equip(s, "CUP", "cup_brass_soju", T0, R)
-	-- meanwhile another server: earned 200 (250 in all), bought tongs_gilt for 300 (balance 0), visited HwaMain,
-	-- equipped tongs_gilt
-	local newer = stored({ balance = 0, earned = 250, owned = { cup_brass_soju = true, tongs_gilt = true },
-		visits = { HwaMain = true }, equipped = { TONGS = "tongs_gilt", CUP = "cup_brass_soju" }, stats = { meals = 2 } })
+	-- meanwhile another server: earned 200 (250 in all), bought DEAR for 300 (balance 0), visited HwaMain,
+	-- equipped DEAR
+	local newer = stored({ balance = 0, earned = 250, owned = { cup_brass_soju = true, [DEAR] = true },
+		visits = { HwaMain = true }, equipped = { CHOPSTICKS = DEAR, CUP = "cup_brass_soju" }, stats = { meals = 2 } })
 	local out = ProfileRules.merge(newer, s.ledger, R)
 	eq(out.balance, 20, "0 + the meal's 20; the visit was already stored")
 	eq(out.earned, 270, "250 + 20")
 	eq(out.stats.meals, 3, "2 + 1")
-	truthy(out.owned.tongs_gilt and out.owned.cup_brass_soju, "the other server's items kept")
-	eq(out.equipped.TONGS, "tongs_gilt", "a slot this session left alone")
+	truthy(out.owned[DEAR] and out.owned.cup_brass_soju, "the other server's items kept")
+	eq(out.equipped.CHOPSTICKS, DEAR, "a slot this session left alone")
 	eq(out.equipped.CUP, "cup_brass_soju", "this session's equip")
 	-- a purchase both servers made: charged once
 	local s2 = loaded(stored({ balance = 500 }))
@@ -389,16 +445,16 @@ test("merge: a failed-load session merged later floors at 0 and keeps its items"
 		truthy(ProfileRules.visit(s, area, T0, R), "visit " .. area)
 	end
 	eq(view(s).balance, 100, "four visits, no welcome")
-	truthy(ProfileRules.buy(s, "tongs_copper", T0, R), "bought with the session's points")
+	truthy(ProfileRules.buy(s, CHEAP, T0, R), "bought with the session's points")
 	eq(view(s).balance, 0, "spent")
 	-- the store returns: it already held three of the visits and 30 MOON
 	local real = stored({ balance = 30, earned = 400, visits = { HwaMain = true, HwaLower = true, Umbra = true } })
 	local out = ProfileRules.merge(real, s.ledger, R)
 	eq(out.balance, 0, "30 + 25 (Eclipse) - 100, floored at 0")
 	eq(out.earned, 425, "only the new visit earned")
-	truthy(out.owned.tongs_copper, "the item kept")
+	truthy(out.owned[CHEAP], "the item kept")
 	truthy(out.visits.Eclipse, "the new visit")
-	-- nothing stored at all though the load had failed: the welcome, then the four visits, less the tongs
+	-- nothing stored at all though the load had failed: the welcome, then the four visits, less CHEAP
 	eq(ProfileRules.merge(nil, s.ledger, R).balance, 100, "100 + 100 - 100")
 	-- the background load succeeds: the view is the stored value plus the ledger
 	ProfileRules.loaded(s, real)
@@ -410,33 +466,33 @@ end)
 -- balance the store holds, so a stale load (another server spent the MOON meanwhile) can't spend it twice
 test("merge: a purchase the stored balance can't cover is refused there", function()
 	local s = loaded(stored({ balance = 300, earned = 300 }))
-	truthy(ProfileRules.buy(s, "tongs_gilt", T0, R), "300 of 300 in this session's view")
-	truthy(ProfileRules.equip(s, "TONGS", "tongs_gilt", T0, R), "equipped")
+	truthy(ProfileRules.buy(s, DEAR, T0, R), "300 of 300 in this session's view")
+	truthy(ProfileRules.equip(s, "CHOPSTICKS", DEAR, T0, R), "equipped")
 	-- meanwhile another server spent the 300 on a scarf and saved
 	local newer = stored({ balance = 0, earned = 300, owned = { neck_scarf_teal = true } })
 	local out, _, refused = ProfileRules.merge(newer, s.ledger, R)
-	truthy(not out.owned.tongs_gilt, "not given")
+	truthy(not out.owned[DEAR], "not given")
 	eq(out.balance, 0, "not charged")
 	eq(#refused, 1, "one purchase refused")
-	eq(refused[1].item, "tongs_gilt", "the refused purchase")
+	eq(refused[1].item, DEAR, "the refused purchase")
 	truthy(table.find(out.grants, refused[1].id) ~= nil, "its id remembered")
-	eq(out.equipped.TONGS, nil, "the refused item's equip not stored")
+	eq(out.equipped.CHOPSTICKS, nil, "the refused item's equip not stored")
 	local again = ProfileRules.merge(out, s.ledger, R)
-	truthy(not again.owned.tongs_gilt and again.balance == 0, "merged again: still neither given nor charged")
+	truthy(not again.owned[DEAR] and again.balance == 0, "merged again: still neither given nor charged")
 	-- earlier earnings in the ledger count toward a purchase, in order
 	local s2 = loaded(stored({ balance = 290 }))
 	meal(s2, "t1:1:0", "t1", 3, T0, T0 + 600) -- + 20: 310
-	truthy(ProfileRules.buy(s2, "tongs_gilt", T0 + 700, R), "310 covers 300")
+	truthy(ProfileRules.buy(s2, DEAR, T0 + 700, R), "310 covers 300")
 	local covered = ProfileRules.merge(stored({ balance = 280 }), s2.ledger, R)
-	truthy(covered.owned.tongs_gilt, "280 + 20 covers it")
+	truthy(covered.owned[DEAR], "280 + 20 covers it")
 	eq(covered.balance, 0, "300 - 300")
 	local short = ProfileRules.merge(stored({ balance = 279 }), s2.ledger, R)
-	truthy(not short.owned.tongs_gilt, "279 + 20 doesn't")
+	truthy(not short.owned[DEAR], "279 + 20 doesn't")
 	eq(short.balance, 299, "the meal's 20 still earned")
 	-- a GIFT's payment the same way: the sender isn't charged (the recipient's ledger is their own)
 	local a = loaded(stored({ balance = 300 }), "jobA:1:0")
 	local b = loaded(stored(), "jobA:2:0")
-	truthy(ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R), "given in this server's view")
+	truthy(ProfileRules.gift(a, b, DEAR, "JUN", T0, R), "given in this server's view")
 	local sender, _, gaveRefused = ProfileRules.merge(stored({ balance = 100 }), a.ledger, R)
 	eq(#gaveRefused, 1, "the payment refused where the store holds 100")
 	eq(sender.balance, 100, "the sender keeps 100")
@@ -452,38 +508,38 @@ end
 -- F3-03 (the user's answers): a refused purchase shows NOT ENOUGH MOON; a refused gift is cancelled
 test("saved: a refused purchase asks for the NOT ENOUGH MOON toast", function()
 	local s = loaded(stored({ balance = 300 }))
-	ProfileRules.buy(s, "tongs_gilt", T0, R)
+	ProfileRules.buy(s, DEAR, T0, R)
 	local outcome = save(s, stored({ balance = 0 }))
 	truthy(outcome.notEnough, "the toast asked for")
-	truthy(not view(s).owned.tongs_gilt, "gone from the view")
+	truthy(not view(s).owned[DEAR], "gone from the view")
 	local s2 = loaded(stored({ balance = 300 }))
-	ProfileRules.buy(s2, "tongs_gilt", T0, R)
+	ProfileRules.buy(s2, DEAR, T0, R)
 	truthy(not save(s2, stored({ balance = 300 })).notEnough, "covered: no toast")
 end)
 
 test("gift: held until its payment lands; a refused payment gives the recipient nothing", function()
 	local a = loaded(stored({ balance = 300 }), "jobA:1:0")
 	local b = loaded(stored(), "jobA:2:0")
-	local ok, _, _, held = ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+	local ok, _, _, held = ProfileRules.gift(a, b, DEAR, "JUN", T0, R, true)
 	truthy(ok and held, "given, held for the payment")
-	truthy(not view(b).owned.tongs_gilt, "the recipient has nothing yet")
+	truthy(not view(b).owned[DEAR], "the recipient has nothing yet")
 	eq(#b.ledger.entries, 0, "nothing in the recipient's ledger")
 	local outcome, out = save(a, stored({ balance = 100 })) -- another server spent 200 meanwhile
 	truthy(outcome.notEnough, "the giver's toast asked for")
 	eq(#outcome.cancelled, 1, "the gift cancelled")
 	eq(#outcome.deliver, 0, "nothing to deliver")
 	eq(out.balance, 100, "no payment")
-	truthy(not view(b).owned.tongs_gilt, "the recipient never gets it")
+	truthy(not view(b).owned[DEAR], "the recipient never gets it")
 	-- the payment lands: delivered then
 	local c = loaded(stored({ balance = 300 }), "jobA:3:0")
 	local d = loaded(stored(), "jobA:4:0")
-	ProfileRules.gift(c, d, "tongs_gilt", "MINA", T0, R, true)
+	ProfileRules.gift(c, d, DEAR, "MINA", T0, R, true)
 	local landed = save(c, stored({ balance = 300 }))
 	truthy(not landed.notEnough, "no toast")
 	eq(#landed.deliver, 1, "one to deliver")
 	ProfileRules.deliver(c, landed.deliver[1], R)
-	truthy(view(d).owned.tongs_gilt, "the recipient owns it")
-	eq(view(d).gifts.tongs_gilt, "MINA", "with the ribbon")
+	truthy(view(d).owned[DEAR], "the recipient owns it")
+	eq(view(d).gifts[DEAR], "MINA", "with the ribbon")
 	-- no store, or a giver whose load failed (merge never refuses that payment): at once, as before
 	local e = ProfileRules.session("jobA:5:0", nil, false)
 	ProfileRules.visit(e, "HwaMain", T0, R)
@@ -491,8 +547,8 @@ test("gift: held until its payment lands; a refused payment gives the recipient 
 	ProfileRules.visit(e, "Terrace", T0, R)
 	ProfileRules.visit(e, "Umbra", T0, R)
 	local f = loaded(stored(), "jobA:6:0")
-	local _, _, _, blindHeld = ProfileRules.gift(e, f, "tongs_copper", "SORA", T0, R, true)
-	truthy(not blindHeld and view(f).owned.tongs_copper, "a failed-load giver's gift lands at once")
+	local _, _, _, blindHeld = ProfileRules.gift(e, f, CHEAP, "SORA", T0, R, true)
+	truthy(not blindHeld and view(f).owned[CHEAP], "a failed-load giver's gift lands at once")
 end)
 
 -- a committed UpdateAsync whose reply failed runs the transform again (a retry, or the next save of the entries still in
@@ -502,7 +558,7 @@ test("gift: a payment merged again onto the value its first merge committed keep
 	local function again(holds)
 		local a = loaded(stored({ balance = 300 }), "jobA:1:0")
 		local b = loaded(stored(), "jobA:2:0")
-		ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+		ProfileRules.gift(a, b, DEAR, "JUN", T0, R, true)
 		local committed = ProfileRules.merge(stored(holds), a.ledger, R)
 		return save(a, ProfileRules.decode(ProfileRules.encode(committed, R), R))
 	end
@@ -521,7 +577,7 @@ end)
 test("gift: the recipient gone when the payment lands: cancelled, the giver refunded", function()
 	local a = loaded(stored({ balance = 300, earned = 400 }), "jobA:1:0")
 	local b = loaded(stored(), "jobA:2:0")
-	ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+	ProfileRules.gift(a, b, DEAR, "JUN", T0, R, true)
 	local outcome, out = save(a, stored({ balance = 300, earned = 400 }))
 	eq(out.balance, 0, "the payment landed")
 	eq(#outcome.deliver, 1, "a gift to deliver")
@@ -532,20 +588,20 @@ test("gift: the recipient gone when the payment lands: cancelled, the giver refu
 	eq(after.balance, 300, "the 300 back in the store")
 	eq(after.earned, 400, "a refund isn't earned")
 	eq(ProfileRules.merge(after, a.ledger, R).balance, 300, "refunded once")
-	truthy(not after.owned.tongs_gilt and #b.ledger.entries == 0, "nobody got the item")
+	truthy(not after.owned[DEAR] and #b.ledger.entries == 0, "nobody got the item")
 end)
 
 -- MOON-R1-1: a gift held for its payment's save counts as owned, so one item is never paid for twice. Each case ends
 -- with the payments saved: one item owned, 300 spent once, nobody else charged.
 local function heldOnce(giver, recipient)
-	local ok, _, _, held = ProfileRules.gift(giver, recipient, "tongs_gilt", "JUN", T0, R, true)
+	local ok, _, _, held = ProfileRules.gift(giver, recipient, DEAR, "JUN", T0, R, true)
 	truthy(ok and held, "the first gift held")
 	return function(others)
 		local outcome, out = save(giver, stored({ balance = 700 }))
 		eq(#outcome.deliver, 1, "one gift to deliver")
 		eq(out.balance, 400, "one payment of 300")
 		truthy(ProfileRules.deliver(giver, outcome.deliver[1], R), "delivered")
-		truthy(view(recipient).owned.tongs_gilt, "the recipient owns it")
+		truthy(view(recipient).owned[DEAR], "the recipient owns it")
 		eq(ProfileRules.merge(out, giver.ledger, R).balance, 400, "and no refund to the giver")
 		for _, other in others do
 			local spent = ProfileRules.merge(stored({ balance = 700 }), other.ledger, R)
@@ -558,7 +614,7 @@ test("gift: a held gift refuses the same giver's second gift", function()
 	local a = loaded(stored({ balance = 700 }), "jobA:1:0")
 	local b = loaded(stored(), "jobA:2:0")
 	local landed = heldOnce(a, b)
-	local twice, twiceWhy = ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+	local twice, twiceWhy = ProfileRules.gift(a, b, DEAR, "JUN", T0, R, true)
 	refused("owned", "given twice while held", twice, twiceWhy)
 	landed({})
 end)
@@ -568,7 +624,7 @@ test("gift: a held gift refuses a second giver's gift", function()
 	local b = loaded(stored(), "jobA:2:0")
 	local c = loaded(stored({ balance = 700 }), "jobA:3:0")
 	local landed = heldOnce(a, b)
-	local second, secondWhy = ProfileRules.gift(c, b, "tongs_gilt", "MINA", T0, R, true)
+	local second, secondWhy = ProfileRules.gift(c, b, DEAR, "MINA", T0, R, true)
 	refused("owned", "a second giver while held", second, secondWhy)
 	landed({ c })
 end)
@@ -577,33 +633,33 @@ test("gift: a held gift refuses the recipient's own BUY", function()
 	local a = loaded(stored({ balance = 700 }), "jobA:1:0")
 	local b = loaded(stored({ balance = 700 }), "jobA:2:0")
 	local landed = heldOnce(a, b)
-	refused("owned", "bought while held", ProfileRules.buy(b, "tongs_gilt", T0, R))
+	refused("owned", "bought while held", ProfileRules.buy(b, DEAR, T0, R))
 	landed({ b })
 end)
 
 test("gift: a held gift counts as owned for GiftTargets (ProfileRules.owns)", function()
 	local a = loaded(stored({ balance = 700 }), "jobA:1:0")
 	local b = loaded(stored(), "jobA:2:0")
-	truthy(not ProfileRules.owns(b, "tongs_gilt", R), "not owned before")
+	truthy(not ProfileRules.owns(b, DEAR, R), "not owned before")
 	heldOnce(a, b)
-	truthy(ProfileRules.owns(b, "tongs_gilt", R), "owned while held")
+	truthy(ProfileRules.owns(b, DEAR, R), "owned while held")
 end)
 
 test("gift: a held gift's hold ends when it is cancelled or its giver's state goes", function()
 	local a = loaded(stored({ balance = 300 }), "jobA:1:0")
 	local b = loaded(stored({ balance = 300 }), "jobA:2:0")
-	ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+	ProfileRules.gift(a, b, DEAR, "JUN", T0, R, true)
 	local outcome = save(a, stored({ balance = 100 })) -- refused at the store: cancelled
 	eq(#outcome.cancelled, 1, "cancelled")
-	truthy(not ProfileRules.owns(b, "tongs_gilt", R), "no longer held")
-	truthy(ProfileRules.buy(b, "tongs_gilt", T0, R), "the recipient may buy it again")
+	truthy(not ProfileRules.owns(b, DEAR, R), "no longer held")
+	truthy(ProfileRules.buy(b, DEAR, T0, R), "the recipient may buy it again")
 	-- a giver whose state goes with the gift still held (a leave that couldn't save)
 	local c = loaded(stored({ balance = 300 }), "jobA:3:0")
 	local d = loaded(stored({ balance = 300 }), "jobA:4:0")
-	ProfileRules.gift(c, d, "tongs_gilt", "MINA", T0, R, true)
-	truthy(ProfileRules.owns(d, "tongs_gilt", R), "held")
+	ProfileRules.gift(c, d, DEAR, "MINA", T0, R, true)
+	truthy(ProfileRules.owns(d, DEAR, R), "held")
 	ProfileRules.release(c)
-	truthy(not ProfileRules.owns(d, "tongs_gilt", R), "released with its giver")
+	truthy(not ProfileRules.owns(d, DEAR, R), "released with its giver")
 	eq(next(c.memory.gifts), nil, "the giver holds nothing")
 end)
 
@@ -611,8 +667,8 @@ end)
 test("gift: delivered onto an item the recipient owns: the giver refunded, no duplicate", function()
 	local a = loaded(stored({ balance = 300, earned = 400 }), "jobA:1:0")
 	local b = loaded(stored(), "jobA:2:0")
-	ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
-	b.stored = stored({ owned = { tongs_gilt = true } }) -- the recipient's store gained it meanwhile
+	ProfileRules.gift(a, b, DEAR, "JUN", T0, R, true)
+	b.stored = stored({ owned = { [DEAR] = true } }) -- the recipient's store gained it meanwhile
 	local outcome, out = save(a, stored({ balance = 300, earned = 400 }))
 	eq(out.balance, 0, "the payment landed")
 	refused("owned", "not delivered", ProfileRules.deliver(a, outcome.deliver[1], R))
@@ -628,10 +684,10 @@ test("merge: a purchase made while the load had failed is kept, floored at 0 (b2
 	for _, area in { "HwaMain", "HwaLower", "Umbra", "Eclipse" } do
 		ProfileRules.visit(s, area, T0, R)
 	end
-	truthy(ProfileRules.buy(s, "tongs_copper", T0, R), "bought with the session's points")
+	truthy(ProfileRules.buy(s, CHEAP, T0, R), "bought with the session's points")
 	ProfileRules.loaded(s, stored({ balance = 0, visits = { HwaMain = true, HwaLower = true, Umbra = true } }))
 	local out, _, refused = ProfileRules.merge(s.stored, s.ledger, R)
-	truthy(out.owned.tongs_copper, "kept though the store couldn't cover it")
+	truthy(out.owned[CHEAP], "kept though the store couldn't cover it")
 	eq(out.balance, 0, "0 + 25 - 100, floored")
 	eq(#refused, 0, "nothing refused")
 end)
@@ -653,7 +709,7 @@ end)
 test("merge: the grant-id memory keeps the newest", function()
 	local small = table.clone(K)
 	small.GrantMemory = 3
-	local R3 = ProfileRules.new(small, Catalogue, STARS)
+	local R3 = ProfileRules.new(small, SHOP, STARS)
 	local s = loaded(stored({ grants = { "old1", "old2" } }))
 	for i = 1, 2 do
 		ProfileRules.count(s, "refills", 1, T0, R3)
@@ -1053,7 +1109,7 @@ test("buy: refusals and the balance", function()
 	refused("item", "unknown", ProfileRules.buy(s, "cup_gold", T0, R))
 	refused("earned", "an earned title", ProfileRules.buy(s, "title_grill_master", T0, R))
 	refused("owned", "owned", ProfileRules.buy(s, "cup_brass_soju", T0, R))
-	refused("balance", "300 > 250", ProfileRules.buy(s, "tongs_gilt", T0, R))
+	refused("balance", "300 > 250", ProfileRules.buy(s, DEAR, T0, R))
 	local ok, e = ProfileRules.buy(s, "cup_crystal_tumbler", T0, R)
 	truthy(ok and e.price == 250, "exactly the balance")
 	eq(view(s).balance, 0, "spent")

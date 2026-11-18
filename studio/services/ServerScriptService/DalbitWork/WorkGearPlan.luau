@@ -3,9 +3,11 @@
 -- sections 2 and 4), pure Luau on plain values with no Roblox API, so the offline test drives it
 -- (tests/workgearplan.luau). ModuleScript at ServerScriptService.DalbitWork.WorkGearPlan.
 --
---   WorkGearPlan.FLAIR                     the profile item a tool is built from when the player owns it: TONGS from
---                                          the JADE TONGS (a Catalogue id; the Catalogue names no constant for it, so
---                                          this is its one definition here, checked against Catalogue.Items by WorkGear)
+--   WorkGearPlan.FINISH                    a tool's look for a player who owns a profile item: its steel shape in that
+--                                          item's Kit.Palette finish. TONGS in jade for an owner of the JADE CHOPSTICKS
+--                                          (brief 74 item 39e: the look by finish; the id, a Catalogue id the Catalogue
+--                                          names no constant for, defined once here and checked against Catalogue.Items
+--                                          by WorkGear)
 --   WorkGearPlan.diff(have, want) -> Diff  what a kit change takes and gives: take, the keys of have not in want (have's
 --                                          order); give, the keys of want not in have (want's order). A renewed shift on
 --                                          the same chip changes nothing
@@ -46,9 +48,11 @@ export type Pair = { L: number, W: number, Gap: number }
 
 local WorkGearPlan = {}
 
-WorkGearPlan.FLAIR = table.freeze({
-	[WorkGearNames.Tool.Tongs] = "jade_tongs",
-} :: { [string]: string })
+export type Finish = { item: string, finish: string }
+
+WorkGearPlan.FINISH = table.freeze({
+	[WorkGearNames.Tool.Tongs] = table.freeze({ item = "jade_chopsticks", finish = "Celadon" }),
+} :: { [string]: Finish })
 
 local function setOf(list: { string }): { [string]: boolean }
 	local set: { [string]: boolean } = {}

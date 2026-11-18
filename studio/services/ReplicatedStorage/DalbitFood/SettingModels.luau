@@ -7,13 +7,13 @@
 -- server (Setting's layout reads half) and the clients (SettingRecipes builds from it); Kit from
 -- ReplicatedStorage.DalbitShared.
 --
---   SettingModels.utensils(parent, x, y, z, yaw)   chopsticks and a spoon side by side on a rest, their tips toward
---                                                  yaw, the spoon on the left of them seen from the handles; returns
---                                                  also .chopsticks and .spoon (Models in it, each its own pivot)
+--   SettingModels.utensils(parent, x, y, z, yaw)   the chopsticks on a rest, their tips toward yaw (brief 74 item 35:
+--                                                  chopsticks do it all, no spoon); returns also .chopsticks (a Model
+--                                                  in it, its own pivot)
 --   SettingModels.dish(parent, x, y, z, yaw)       the two-well dipping dish, its wells along yaw: sesame oil and
 --                                                  salt, then ssamjang
---   SettingModels.tools(parent, x, y, z, yaw)      the tongs and scissors on their walnut rest, along yaw; .tongs
---                                                  (a Model)
+--   SettingModels.tools(parent, x, y, z, yaw)      the scissors on their walnut rest, along yaw (decor: no tongs,
+--                                                  brief 74 item 35)
 --   SettingModels.basket(parent, x, y, z, yaw, seed)  the lettuce basket
 --   SettingModels.half(kind)                       a piece's half length and half width on the table (for layout)
 --   SettingModels.chopsticks(parent, f) -> Model   the table's chopsticks pair alone, in frame f (X from the handles'
@@ -21,7 +21,7 @@
 --                                                  CHOPSTICKS' stand-in (HeldTools, brief 74 item 38)
 --   SettingModels.scissors(parent, f) -> Model     the table's scissors alone, their pivot at f (blades along +X): the
 --                                                  seated SCISSORS' stand-in
---   SettingModels.NAME                             the sub-models' names: Chopsticks, Spoon, Tongs, Scissors
+--   SettingModels.NAME                             the sub-models' names: Chopsticks, Scissors
 -- ModuleScript at ReplicatedStorage.DalbitFood.SettingModels. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/SettingModels.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,8 +38,6 @@ local PROP = { decor = true, CastShadow = false }
 -- the sub-models' names (a held model and a flair piece find them by these)
 SettingModels.NAME = table.freeze({
 	Chopsticks = "Chopsticks",
-	Spoon = "Spoon",
-	Tongs = "Tongs",
 	Scissors = "Scissors",
 })
 local NAME = SettingModels.NAME
@@ -142,26 +140,10 @@ local function stick(m: Instance, f: CFrame, lz: number)
 		c.GripW + Kit.Detail.COPLANAR_SET, fin("Band"))
 end
 
--- The spoon in frame f (X from its handle's end at 0 to the bowl's tip at L).
-local function spoon(m: Instance, f: CFrame, lz: number)
-	local s = V.Spoon
-	local bowlL = 2 * s.BowlR + s.BowlStep
-	local handle = s.L - bowlL
-	local neck = handle * s.NeckShare
-	box(m, "SpoonHandle", f, (handle - neck) / 2, s.T / 2, lz, handle - neck, s.T, s.EndW, fin("Stainless"))
-	box(m, "SpoonNeck", f, handle - neck / 2, s.T / 2, lz, neck, s.T, s.NeckW, fin("Stainless"))
-	-- the oval bowl: two discs, the broader at the tip
-	-- (the narrower one a COPLANAR_SET thinner inside the broader's faces, where they overlap)
-	local set = Kit.Detail.COPLANAR_SET
-	disc(m, "SpoonBowl", f, s.L - s.BowlR, 0, lz, s.BowlR, s.BowlT, fin("Stainless"))
-	disc(m, "SpoonBowl", f, handle + s.BowlR * s.NeckBowl, set / 2, lz, s.BowlR * s.NeckBowl, s.BowlT - set,
-		fin("Stainless"))
-end
-
--- the utensils' width across: the spoon's bowl, a gap, the chopsticks' pair
+-- the utensils' width across: the chopsticks' pair
 local function utensilWidth(): number
-	local c, s = V.Chopsticks, V.Spoon
-	return 2 * s.BowlR + S.Gap + 2 * c.GripW + c.Gap
+	local c = V.Chopsticks
+	return 2 * c.GripW + c.Gap
 end
 
 -- a dipping dish's well centre from the dish's: the wells overlap by R - Bridge, so the dish reads as one piece
@@ -172,8 +154,7 @@ end
 
 function SettingModels.half(kind: string): (number, number)
 	if kind == "Utensils" then
-		local c, s = V.Chopsticks, V.Spoon
-		return math.max(c.L, s.L) / 2, utensilWidth() / 2 + V.Rest.EndL
+		return V.Chopsticks.L / 2, utensilWidth() / 2 + V.Rest.EndL
 	elseif kind == "Dish" then
 		local d = V.Dish
 		return wellOff() + d.R, d.R
@@ -187,19 +168,17 @@ function SettingModels.half(kind: string): (number, number)
 	error("SettingModels.half: no piece " .. tostring(kind))
 end
 
--- Chopsticks and a spoon side by side, their handles' ends on the table at plan (x, y) turned so their tips point
--- along yaw, their eating ends raised on the rest; the spoon on the left (seen from the handles), the chopsticks on
--- the right.
+-- The chopsticks, their handles' ends on the table at plan (x, y) turned so their tips point along yaw, their eating
+-- ends raised on the rest.
 function SettingModels.utensils(parent: Instance, x, y, z, yaw)
-	local c, s, r = V.Chopsticks, V.Spoon, V.Rest
+	local c, r = V.Chopsticks, V.Rest
 	local m = newModel(parent, "Utensils", x, y, z, yaw)
 	local base = frameOf(x, y, z, yaw)
-	local L = math.max(c.L, s.L)
+	local L = c.L
 	local halfL = L / 2
-	-- across: the spoon's centre line and the chopsticks' (the pair's middle), the group centred on the pivot
+	-- across: the pair's middle on the pivot
 	local width = utensilWidth()
-	local zs = -width / 2 + s.BowlR
-	local zc = width / 2 - c.GripW - c.Gap / 2
+	local zc = 0
 	-- the rest: across both, Under of their length back from the tips
 	local restAt = halfL - r.Under * L
 	box(m, "Rest", base, restAt, r.H / 2, 0, r.W, r.H, width + 2 * r.EndL, fin("Ceramic"))
@@ -218,12 +197,7 @@ function SettingModels.utensils(parent: Instance, x, y, z, yaw)
 		stick(sticks, f, zc + e * (c.GripW + c.Gap) / 2)
 	end
 	sticks.WorldPivot = base * CFrame.new(0, 0, zc)
-	local sp = Instance.new("Model")
-	sp.Name = NAME.Spoon
-	sp.Parent = m
-	spoon(sp, f, zs)
-	sp.WorldPivot = base * CFrame.new(0, 0, zs)
-	return { model = m, z = z + r.H + r.EndH, chopsticks = sticks, spoon = sp }
+	return { model = m, z = z + r.H + r.EndH, chopsticks = sticks }
 end
 
 -- ---------------------------------------------------------------- the dipping dish
@@ -257,31 +231,7 @@ function SettingModels.dish(parent: Instance, x, y, z, yaw, seed: number?)
 	return { model = m, z = z + zTop }
 end
 
--- ---------------------------------------------------------------- the tongs and scissors on their rest
-local function tongs(m: Instance, f: CFrame)
-	local t = V.Tongs
-	local head = t.L * t.HeadShare
-	local shaft = t.L - head
-	for k, e in { -1, 1 } do
-		-- each arm from the hinge (X = 0) out at Spread degrees, the second stacked on the first where they meet; a
-		-- broader head at the end with a raised grip ridge across it
-		local arm = f * CFrame.new(0, (k - 1) * t.T, 0) * CFrame.Angles(0, math.rad(e * t.Spread / 2), 0)
-		box(m, "TongArm", arm, shaft / 2, t.T / 2, 0, shaft, t.T, t.ShaftW, fin("Stainless"))
-		box(m, "TongHead", arm, shaft + head / 2, t.T / 2, 0, head, t.T, t.HeadW, fin("Stainless"))
-		for r = 1, t.Ridges do
-			box(m, "TongRidge", arm, shaft + head * r / (t.Ridges + 1), t.T + t.RidgeH / 2, 0, t.RidgeW, t.RidgeH,
-				t.HeadW, fin("Stainless"))
-		end
-	end
-	local hinge = Instance.new("Part")
-	hinge.Name = "TongHinge"
-	hinge.Shape = Enum.PartType.Cylinder
-	hinge.Size = Vector3.new(2 * t.ShaftW, 2 * t.HingeR, 2 * t.HingeR)
-	hinge.CFrame = f * CFrame.new(0, t.HingeR, 0) * CFrame.Angles(0, math.pi / 2, 0)
-	Kit.finish(hinge, fin("Stainless"), PROP)
-	hinge.Parent = m
-end
-
+-- ---------------------------------------------------------------- the scissors on their rest
 local function scissors(m: Instance, f: CFrame)
 	local s = V.Scissors
 	local blade = s.L * s.BladeShare
@@ -309,20 +259,12 @@ function SettingModels.tools(parent: Instance, x, y, z, yaw)
 		box(m, "TrayLip", f, e * (r.L / 2 - r.LipW / 2), r.T + r.Lip / 2, 0, r.LipW, r.Lip, r.W - 2 * r.LipW,
 			fin("Stainless"))
 	end
-	-- the tongs on the tray's one half across, the scissors on the other, both pointing along +X
-	local inner = r.W / 2 - r.LipW
-	local t = Instance.new("Model")
-	t.Name = NAME.Tongs
-	t.Parent = m
-	local tf = f * CFrame.new(-V.Tongs.L / 2, r.T, -inner / 2)
-	tongs(t, tf)
-	t.WorldPivot = f * CFrame.new(0, r.T, -inner / 2)
+	-- the scissors on the tray's middle, pointing along +X, the pivot set back so the whole pair is centred on it
 	local sc = Instance.new("Model")
 	sc.Name = NAME.Scissors
 	sc.Parent = m
-	-- the pivot set back so the whole pair is centred on the tray
-	scissors(sc, f * CFrame.new(-V.Scissors.L * (V.Scissors.BladeShare - 0.5), r.T, inner / 2))
-	return { model = m, z = z + r.T + r.Lip, tongs = t }
+	scissors(sc, f * CFrame.new(-V.Scissors.L * (V.Scissors.BladeShare - 0.5), r.T, 0))
+	return { model = m, z = z + r.T + r.Lip }
 end
 
 -- ---------------------------------------------------------------- the seated tools' stand-ins (brief 74 item 38)
