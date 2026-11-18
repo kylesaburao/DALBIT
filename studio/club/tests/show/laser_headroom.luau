@@ -338,7 +338,10 @@ end
 do
 	local said: { string } = {}
 	local emitters = RigRows.stadium(SeoulPlan.Production, STADIUM, NAMES, noWarn)
-	local layout = LaserField.layout(emitters, stadium, STADIUM, NAMES, TUNING, function(reason: string)
+	-- the plan's stage front, as the live input gives it (brief 76 item 1: the sync modes' left and right)
+	local anchors = table.clone(stadium)
+	anchors.front = LaserVenueInput.stageFront(SeoulPlan, noWarn)
+	local layout = LaserField.layout(emitters, anchors, STADIUM, NAMES, TUNING, function(reason: string)
 		table.insert(said, reason)
 	end)
 	local mutual, covered = true, 0

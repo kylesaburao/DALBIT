@@ -3,13 +3,14 @@
 -- brief 55 item 18). The rule, with no random draw:
 --   - units: the members as units round the venue, a mirrored pair together (layout.partner, the pair's primary first),
 --     else one laser, in the members' order;
---   - thin: at most count members, the most n units that fit taken evenly round the venue (unit (floor((u - 1) * total
---     / n) + turn) % total + 1 for u = 1 .. n);
---   - turns (brief 55 item 33): thinned lasers take turns. A compile's Turns record numbers each thinning problem (the
---     candidate members and the count) by how many runs have thinned it before; a run (newRun at each change of a
---     stretch's shapes) keeps one turn per problem, so the kept units step one place round the venue with each new
---     shape and hold while a shape holds. With every unit the same size, any stretch of a problem's turns keeps each
---     unit within one of every other. No turns record: turn 0;
+--   - thin: at most count members, the most n units that fit taken evenly round the venue (unit floor((u - 1) * total
+--     / n) + 1 for u = 1 .. n);
+--   - turns (brief 55 item 33): thinned lasers take turns. A compile's Turns record counts, per thinning problem (the
+--     candidate members and the count), how many runs have kept each unit; a run (newRun at each change of a stretch's
+--     shapes) holds one set per problem. A new run takes, for each of the n even places in turn, of the units not yet
+--     taken the one kept fewest times, the first at or after its place round the venue: so each run keeps the units
+--     kept least, still spread round the venue, and every unit stays within one of every other however many runs a
+--     track holds. Its first run is the even set. No turns record: the even set;
 --   - whole: a roof shape (LaserVenueShapes.Roof) at the venue level numbers its spokes round its drawers, so it is drawn
 --     by its whole core or not at all; fit takes all its members or none, any other shape's thinned evenly;
 --   - a pool is a set of lasers a slot's layers may use: groupsFrom the lasers of count neighbour groups from the group
@@ -18,7 +19,8 @@
 -- API:
 --   LaserFit.units(layout, members) -> { { number } }
 --   LaserFit.turns() -> Turns                     a compile's turns record, no run thinned yet
---   LaserFit.newRun(turns)                        starts a run: the next thinning of each problem takes its next turn
+--   LaserFit.copy(turns) -> Turns                 a copy of a turns record as it stands (a run built again from it)
+--   LaserFit.newRun(turns)                        starts a run: the next thinning of each problem takes its next set
 --   LaserFit.thin(layout, members, count, turns?) -> { number }
 --   LaserFit.whole(level, shape) -> boolean
 --   LaserFit.fit(layout, level, shape, members, count, turns?) -> { number }
@@ -36,8 +38,9 @@ type Layout = LaserField.Layout
 
 -- the lasers a slot's layers may use, as a set; nil for every laser
 export type Pool = { [number]: boolean }
--- a compile's turns (the header): per thinning problem (its key), the turn its next run takes and the turn this run holds
-export type Turns = { next: { [string]: number }, held: { [string]: number } }
+-- a compile's turns (the header): per thinning problem (its key), how many runs kept each unit, and the members this
+-- run holds
+export type Turns = { kept: { [string]: { number } }, held: { [string]: { number } } }
 
 local LEVEL = LaserNames.Level
 -- a thinning problem's key: its candidate members in order, and its count
@@ -66,41 +69,87 @@ function LaserFit.units(layout: Layout, members: { number }): { { number } }
 end
 
 function LaserFit.turns(): Turns
-	return { next = {}, held = {} }
+	return { kept = {}, held = {} }
+end
+
+function LaserFit.copy(turns: Turns): Turns
+	local kept: { [string]: { number } } = {}
+	for key, counts in turns.kept do
+		kept[key] = table.clone(counts)
+	end
+	return { kept = kept, held = table.clone(turns.held) }
 end
 
 function LaserFit.newRun(turns: Turns)
 	table.clear(turns.held)
 end
 
--- the turn this run takes for a thinning problem: the one it holds, else the problem's next
-local function turnOf(turns: Turns, members: { number }, count: number): number
-	local key = string.format(TURN_KEY, table.concat(members, MEMBER_SEP), count)
-	local held = turns.held[key]
-	if held ~= nil then
-		return held
+-- the units at n even places round the venue (the header's turn-0 rule): unit floor((u - 1) * total / n) + 1
+local function evenUnits(total: number, n: number): { number }
+	local out: { number } = {}
+	for u = 1, n do
+		out[u] = math.floor((u - 1) * total / n) + 1
 	end
-	local nextTurn = turns.next[key]
-	local turn = if nextTurn ~= nil then nextTurn else 0
-	turns.next[key] = turn + 1
-	turns.held[key] = turn
-	return turn
+	return out
+end
+
+-- the units a new run takes (the header's turns): for each of n even places in turn, of the units not yet taken the one
+-- kept fewest times so far, the first at or after its place round the venue
+local function turnUnits(kept: { number }, total: number, n: number): { number }
+	local taken: { [number]: boolean } = {}
+	local out: { number } = {}
+	for u, place in evenUnits(total, n) do
+		local best, bestKept = place, math.huge
+		for step = 0, total - 1 do
+			local unit = (place - 1 + step) % total + 1
+			if not taken[unit] and kept[unit] < bestKept then
+				best, bestKept = unit, kept[unit]
+			end
+		end
+		taken[best] = true
+		out[u] = best
+	end
+	return out
+end
+
+-- the members of these units, in the units' order
+local function membersOf(all: { { number } }, picked: { number }): { number }
+	local out: { number } = {}
+	for _, unit in picked do
+		for _, i in all[unit] do
+			table.insert(out, i)
+		end
+	end
+	return out
 end
 
 function LaserFit.thin(layout: Layout, members: { number }, count: number, turns: Turns?): { number }
 	if #members <= count then
 		return members
 	end
+	local key = if turns ~= nil then string.format(TURN_KEY, table.concat(members, MEMBER_SEP), count) else ""
+	if turns ~= nil and turns.held[key] ~= nil then
+		return turns.held[key]
+	end
 	local all = LaserFit.units(layout, members)
-	local turn = if turns ~= nil then turnOf(turns, members, count) else 0
-	for n = #all, 1, -1 do
-		local out: { number } = {}
-		for u = 1, n do
-			for _, i in all[(math.floor((u - 1) * #all / n) + turn) % #all + 1] do
-				table.insert(out, i)
-			end
+	local kept: { number }? = nil
+	if turns ~= nil then
+		kept = turns.kept[key]
+		if kept == nil then
+			kept = table.create(#all, 0)
+			turns.kept[key] = kept
 		end
+	end
+	for n = #all, 1, -1 do
+		local picked = if kept ~= nil then turnUnits(kept, #all, n) else evenUnits(#all, n)
+		local out = membersOf(all, picked)
 		if #out <= count then
+			if turns ~= nil and kept ~= nil then
+				for _, unit in picked do
+					kept[unit] += 1
+				end
+				turns.held[key] = out
+			end
 			return out
 		end
 	end

@@ -18,8 +18,8 @@
 -- most one beam per laser (OneBeam: a venue's record budgets it so, LaserDraw.oneBeam), on the laser's own fan at the
 -- meeting point (LaserField.fanAim) through LaserField.put, and writes every other beam of its members dark; the
 -- lasers' order round the room and their side are the layout's syncPlace (LaserFieldLayout), over the drawing members
--- only. A layout with no syncPlace draws nothing, warned (Reason.NoPlace). Every shape reads one clock, frame.bar
--- (beats are bar times barBeats); a still frame draws a still picture.
+-- only (every layout has one). Every shape reads one clock, frame.bar (beats are bar times barBeats); a still frame
+-- draws a still picture.
 -- Kit: Kit.LaserEngine.Shapes.Room.Chase (RoomChaseLaps, CallBars, AnswerBars, TogetherBars, ZigzagStepBeats,
 -- WaterfallFallShare, WaterfallLagSteps, StarfieldStepBeats, StarfieldTwinkleSteps), and the layout's Fan.Spread,
 -- Fan.Wave, FanBeams and TurnBars.Main.
@@ -29,7 +29,6 @@
 --   LaserChaseShapes.Ready: { [Shape]: true }  the shapes it draws in full: a venue's record holds their members
 --                                    (LaserDraw.isReady) and the aim windows' derivation counts their beams
 --   LaserChaseShapes.OneBeam: { [Shape]: true } the shapes lighting at most one beam per laser: all of them
---   LaserChaseShapes.Reason                    the warnings' reasons: NoPlace (the layout has no syncPlace)
 --   LaserChaseShapes.evaluate(shape, layout, frame, members) -> boolean
 --     writes every member's beams for the frame (members: emitter indices, nil every live one); false, writing nothing,
 --     for a shape it doesn't draw
@@ -75,9 +74,6 @@ local LaserChaseShapes = {}
 LaserChaseShapes.Shapes = table.freeze(SHAPES)
 LaserChaseShapes.Ready = table.freeze(READY)
 LaserChaseShapes.OneBeam = table.freeze(ONE_BEAM)
-LaserChaseShapes.Reason = table.freeze({
-	NoPlace = "the layout has no syncPlace (the lasers' order round the room); a chase shape draws nothing",
-})
 
 function LaserChaseShapes.evaluate(shape: Shape, layout: Layout, frame: Frame, members: { number }?): boolean
 	local runs = RUNS[shape]
@@ -86,13 +82,6 @@ function LaserChaseShapes.evaluate(shape: Shape, layout: Layout, frame: Frame, m
 	end
 	local list = LaserField.select(layout, members)
 	local place = layout.syncPlace
-	if place == nil then
-		layout.warn(LaserChaseShapes.Reason.NoPlace, shape)
-		for _, i in list do
-			LaserChaseCommon.dark(layout, i)
-		end
-		return true
-	end
 	local tuning = LaserChaseCommon.tuning(layout)
 	for _, i in list do
 		if not layout.member[i] then
