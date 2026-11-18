@@ -18,7 +18,8 @@
 --     on the grill, so its pick is refused Spot (the client ticks, as for a full spot) when the grill has no room for a
 --     whole strip (cfg.stripSlots) or there is no grill: nothing is held that no spot takes.
 --   Place: onto a spot that accepts the held kind and has room (Spots.room over the entries standing there; the grill's
---     room is its slots, C4: a held grill piece its own, a platter strip cfg.stripSlots, anything else one), at any table, whatever table the item came from (a setting's item, Settings/<key>, at its
+--     room is its slots, C4: a held grill piece its own, a platter strip cfg.stripSlots, a side its class's, a side laid on a
+--     plate and lifted again too, anything else one), at any table, whatever table the item came from (a setting's item, Settings/<key>, at its
 --     own table only, else Spot): a whole item moves there (its Pivot the
 --     spot's landing, its Spot the spot, its table the spot's); a morsel, side, wrap or leaf is laid there as a new entry
 --     (the record's laid, where EatFood keeps its bites left); onto the Grill spot a strip off a platter goes on as a
@@ -61,6 +62,7 @@ export type HandWorld = {
 	isHeld: (entry: Entry) -> boolean,
 	liftFacts: (entry: Entry) -> any,
 	recipeOf: (entry: Entry) -> string?,
+	classOf: (entry: Entry) -> string?, -- the grill Class a laid side entry carries
 	item: (entry: Entry) -> string?,
 	nearestFree: (entry: Entry, radius: number) -> Entry?,
 	spotInfo: (key: string, spotId: string) -> SpotInfo?,
@@ -300,6 +302,11 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		return true, nil
 	end
 
+	-- the grill Class of a held side: its dish's (cfg.sideClass by recipe), else the Class a laid slice carries
+	local function sideClassOf(rec: Rec): string?
+		return cfg.sideClass[world.recipeOf(rec.source) or ""] or world.classOf(rec.source)
+	end
+
 	-- the slots a held record takes on the grill: a grill piece its own, a platter strip a whole strip's (as
 	-- Grill.placeStrip needs), a side its class's (cfg.slotsOf), anything else one
 	local function grillSlots(rec: Rec): number
@@ -309,7 +316,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		if rec.hand == I.Strip then
 			return cfg.stripSlots
 		end
-		local cls = cfg.sideClass[world.recipeOf(rec.source) or ""]
+		local cls = sideClassOf(rec)
 		return if cls ~= nil then cfg.slotsOf(cls) else 1
 	end
 
@@ -336,7 +343,10 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		end
 		local actor, pos = world.actor(char), world.positionOf(at)
 		local ok, full
-		if rec.grill ~= nil or rec.whole == true then
+		-- a side laid on a plate and lifted again itself is no grill piece (nothing on its entry decodes to one): it goes on
+		-- as a side of its class, its entry spent
+		local laidSide = rec.grill == nil and rec.whole == true and rec.hand == I.Side
+		if rec.grill ~= nil or (rec.whole == true and not laidSide) then
 			local piece = if rec.grill ~= nil then rec.grill.piece else world.pieceOf(rec.source)
 			if piece == nil then
 				return false, R.Spot
@@ -349,11 +359,15 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules, dishes: Dishes?)
 		elseif rec.hand == I.Strip then
 			ok, full = g.placeStrip(key, rec.source, pos, actor)
 		else
-			local cls = cfg.sideClass[world.recipeOf(rec.source) or ""]
+			local cls = sideClassOf(rec)
 			if cls == nil then
 				return false, R.Spot
 			end
 			ok, full = g.placeSide(key, rec.source, cls, pos, actor)
+			if ok and laidSide then
+				world.consume(rec.source)
+				rec.model = nil
+			end
 		end
 		if not ok then
 			return false, if full then R.Spot else R.Gone
