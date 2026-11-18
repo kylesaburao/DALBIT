@@ -1,3 +1,4 @@
+--!strict
 -- A walking party's formation (brief 24 item 7): where each member walks relative to its leader, as pure rules over
 -- plain numbers, so the offline tests drive them. NpcWalk measures the free width at the leader and moves the members;
 -- this module only lays the slots out. It knows no place or Kit: the values come from F (Kit.Npc.Manners.Formation,
@@ -34,6 +35,20 @@
 -- folder.
 local NpcFormation = {}
 
+-- the Kit.Npc.Formation values the rules read
+export type Values = {
+	Cols: number,
+	Pair: number,
+	RowGap: number,
+	Step: number,
+	Margin: number,
+	StaggerMin: number,
+	Staggered: number,
+	Jitter: { number },
+	LagMax: number,
+	Body: number,
+}
+
 function NpcFormation.rows(n: number, cols: number): { number }
 	local count = math.ceil(n / cols)
 	local out = {}
@@ -49,13 +64,14 @@ function NpcFormation.rows(n: number, cols: number): { number }
 end
 
 -- the row layout for cols abreast: its slots and lateral reach (studs from the rightmost to the leftmost centre)
-local function rowsLayout(n: number, cols: number, F)
+local function rowsLayout(n: number, cols: number, F: Values)
 	local sizes = NpcFormation.rows(n, cols)
 	local widest = sizes[1]
 	local staggered = n >= F.Staggered
 	local slots, reach = {}, 0
 	for k, m in sizes do
-		local shift = if m < widest then -(widest - m) * F.Pair / 2
+		local shift = if m < widest
+			then -(widest - m) * F.Pair / 2
 			elseif staggered and k % 2 == 0 then -F.Pair / 2
 			else 0
 		for j = 0, m - 1 do
@@ -67,7 +83,7 @@ local function rowsLayout(n: number, cols: number, F)
 	return slots, reach, widest
 end
 
-function NpcFormation.layout(n: number, width: number, F)
+function NpcFormation.layout(n: number, width: number, F: Values)
 	for cols = math.min(F.Cols, n), 2, -1 do
 		local slots, reach, widest = rowsLayout(n, cols, F)
 		if reach + F.Body + 2 * F.Margin <= width then
@@ -109,7 +125,7 @@ end
 -- every member before it at the formation's spacings (Pair, Step and RowGap over Body)
 local DIRS = 16
 
-function NpcFormation.slots(n: number, width: number, seed: number, F)
+function NpcFormation.slots(n: number, width: number, seed: number, F: Values)
 	local slots, kind, cols = NpcFormation.layout(n, width, F)
 	local unit = stream(seed)
 	for i = 2, #slots do
