@@ -32,13 +32,15 @@ DROP_RINGS = 6
 DROP_SEGMENTS = 20
 GLOSS = 0.02  # a liquid film's roughness: a wet, mirror-bright skin
 RIPPLE_FREQ = 30.0
-RIPPLE_DEPTH = 0.0008  # studs, the film's ripple: enough to break up the highlights a wet surface shows
+RIPPLE_DEPTH = 0.0012  # studs, the film's ripple: enough to break up the highlights a wet surface shows
 TINT_FREQ = 12.0
 TINT_SPREAD = 0.06  # the colour's value swing either side of the finish
-AMBER = ("Palette.Brass", 0.3)  # the deep middle of a spilled drink warms toward amber by this share; the thin edge
+AMBER = ("Palette.Brass", 0.45)  # the deep middle of a spilled drink warms toward amber by this share; the thin edge
 # stays the finish's own clear colour
 RIM = (0.25, 0.85, 0.45)  # the meniscus rim: from this share of the film's height down to this, its value lift
 RIM_W = 0.02  # studs, the meniscus's width: the edge rounds over this, a visible bright rim
+SWELL = 0.0015  # studs a spill's top swells unevenly (surface tension): the slopes catch a specular highlight
+SWELL_FREQ = 8.0  # swells per stud
 LIGHT = 1.1  # the clear film reads lighter than the finish's flat colour (it shows the light table under it)
 COAT = 1.0  # a clear-coat layer in the renders (the bake carries colour and normal only; Roblox adds its own gloss)
 
@@ -68,9 +70,9 @@ def _height(t, d, meniscus=MENISCUS):
     return t * math.sqrt(1 - (1 - s) ** 2)
 
 
-def puddle(name, blobs, t, cell=CELL, meniscus=MENISCUS):
+def puddle(name, blobs, t, cell=CELL, meniscus=MENISCUS, swell=0.0):
     """A liquid film t thick over the smooth union of blobs [(x, y, r)], on a height-field grid `cell` studs apart,
-    its edge rising over t * meniscus."""
+    its edge rising over t * meniscus, its top swelling gently by up to `swell` studs (SWELL_FREQ)."""
     xs = [b[0] - b[2] for b in blobs] + [b[0] + b[2] for b in blobs]
     ys = [b[1] - b[2] for b in blobs] + [b[1] + b[2] for b in blobs]
     x0, x1, y0, y1 = min(xs) - cell, max(xs) + cell, min(ys) - cell, max(ys) + cell
@@ -94,7 +96,10 @@ def puddle(name, blobs, t, cell=CELL, meniscus=MENISCUS):
                         gy = (sdf(blobs, x, y + e) - sdf(blobs, x, y - e)) / (2 * e)
                         g = math.hypot(gx, gy) or 1.0
                         x, y = x - gx / g * d, y - gy / g * d
-                    grid[c] = bm.verts.new((x, y, _height(t, min(d, 0.0), meniscus)))
+                    z = _height(t, min(d, 0.0), meniscus)
+                    if swell:
+                        z += swell * (z / t) * (0.5 + 0.5 * noise.noise(mathutils.Vector((x, y, 2.5)) * SWELL_FREQ))
+                    grid[c] = bm.verts.new((x, y, z))
             bm.faces.new([grid[c] for c in corners])
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=cell * 0.2)
     face_up(bm)
@@ -156,7 +161,7 @@ def liquid(ctx, t):
 
 def build(ctx):
     t = ctx.values["Models"]["Spill"]["T"]
-    obj = puddle(NAME, discs(ctx, "Puddle"), t, meniscus=RIM_W / t)
+    obj = puddle(NAME, discs(ctx, "Puddle"), t, meniscus=RIM_W / t, swell=SWELL)
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     for x, y, r in discs(ctx, "Drop"):

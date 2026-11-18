@@ -126,12 +126,16 @@ TIDE_BAND = 0.006  # studs, a tide ring's height
 RESIDUE = (14.0, 0.45)  # dried residue patches: cells per stud, noise threshold
 SCRAPE = (22.0, 0.55)  # spoon-scrape arcs in the residue: rings per stud, threshold
 FILM_ROUGH = (0.15, 0.7)  # wet, dried
-FILM_STRENGTH = 0.6  # how far a streak or ring covers the glaze (a look's "film" may set its own, with its band)
+FILM_STRENGTH = 0.6  # how far a streak or ring covers the glaze
+FILM_TONE = 0.8  # the wet film's colour value over the broth's (the dried residue's is 0.55)
+# A look's "film" = (strength, streak band, tone, streak stretch up the wall) overrides these four.
 # Bits stuck to the wall as the broth fell past them (a look's "wall_bits"): the j-th sticks at the level of stage
 # n - 1 - WALL_BIT_EVERY * j, WALL_BIT_ABOVE over it, and stays there to s1; they stand round the pot so every side
 # view sees one on the far wall.
 WALL_BIT_EVERY = 2
 WALL_BIT_ABOVE = 0.008  # studs
+WALL_BIT_SCALE = 0.7  # a stuck bit is a small torn piece
+WALL_BIT_LEAN = 35.0  # degrees its top leans away from the wall into the pot: its face turns up to the light
 SHEET_TILT = 2.0  # a floating sheet (kimchi, pork) leans this many times a solid's tilt: its edges and curl show
 SHEETS = ("kimchi", "pork")
 
@@ -480,10 +484,10 @@ def film_material(ctx, look, name, colour, d, dried, n):
     """The wall film (dried, the scraped pot's residue): the glaze streaked with broth, a tide ring at the full level,
     and when dried fainter rings at each level the broth stood at and spoon scrapes through the residue. A look's
     "film" (strength, band) sets how much of the glaze its film covers."""
-    strength, band = look.get("film", (FILM_STRENGTH, STREAK_BAND))
+    strength, band, tone, stretch = look.get("film", (FILM_STRENGTH, STREAK_BAND, FILM_TONE, STREAK[1]))
     glaze = sh.rgb(ctx, POT_FINISH)
     mat = sh.new(name, glaze, FILM_ROUGH[1] if dried else FILM_ROUGH[0])
-    streak = cup.noise(mat, sh.UNIT, STREAK[0], detail=3.0, stretch=(1.0, 1.0, STREAK[1]))
+    streak = cup.noise(mat, sh.UNIT, STREAK[0], detail=3.0, stretch=(1.0, 1.0, stretch))
     cover = cup.remap(mat, streak, *band, 0.0, 1.0, smooth=True)
     tides = [d["full"]] + ([level_at(d, n, k, curve_of(look)) for k in range(1, n)] if dried else [])
     for i, z in enumerate(tides):
@@ -499,7 +503,7 @@ def film_material(ctx, look, name, colour, d, dried, n):
                            SCRAPE[1], SCRAPE[1] + 0.08, 0.0, 1.0)
         patch = cup.math_op(mat, "MULTIPLY", patch, scrape)
         cover = cup.math_op(mat, "MAXIMUM", cover, patch)
-    dry = sh.tone(colour, 0.55 if dried else 0.8)
+    dry = sh.tone(colour, 0.55 if dried else tone)
     sh.base(mat, sh.mix(mat, cup.math_op(mat, "MULTIPLY", cover, strength), cup._base(mat), dry))
     cup.bump(mat, cover, 1.0, 0.0006 if dried else 0.0002, sh.UNIT)
     return mat
@@ -566,10 +570,12 @@ def wall_bits(ctx, look, d, inner, n, k, lk):
             continue
         a = 2 * math.pi * (j + 0.5) / len(bits)
         z = level_at(d, n, since, curve_of(look)) + WALL_BIT_ABOVE
-        o = _solids.make(kind, lk, pot, random.Random("%s/wall%d" % (ctx.id, j)), ctx.mesh_name("WallBit", k, j))[0]
+        o = _solids.make(kind, lk, pot, random.Random("%s/wall%d" % (ctx.id, j)), ctx.mesh_name("WallBit", k, j),
+                         scale=WALL_BIT_SCALE)[0]
         geometry.apply_modifiers(o)
-        # stand the sheet up (its curl toward -y), then turn its curl to face the axis at angle a
-        stand = mathutils.Matrix.Rotation(math.pi / 2, 4, "X")
+        # stand the sheet up (its curl toward -y), lean its top toward -y, then turn -y to face the axis at angle a
+        stand = mathutils.Matrix.Rotation(math.radians(WALL_BIT_LEAN), 4, "X") @ mathutils.Matrix.Rotation(
+            math.pi / 2, 4, "X")
         o.data.transform(mathutils.Matrix.Rotation(a - math.pi / 2, 4, "Z") @ stand)
         out_reach = max(v.co.x * math.cos(a) + v.co.y * math.sin(a) for v in o.data.vertices)
         rr = kit.radius_at(inner, z) - FILM_GAP * 2 - out_reach
@@ -894,7 +900,7 @@ def morsel_piece(ctx, food, name):
     """One held bite of the stew serving `food`; see the module header."""
     look = _dish_look(food)
     colour = _colour(ctx, look["broth"])
-    lk = _solids.looks(ctx, colour, look.get("stain", 0.0))
+    lk = _solids.looks(ctx, colour, look.get("bite_stain", look.get("stain", 0.0)))
     if look["kind"] == "egg":
         lk[_solids.EGG] = custard(ctx, look)
     obj = stack(look["bite"], lk, ctx.values["Models"]["Pot"], random.Random("bite/" + food), name)
