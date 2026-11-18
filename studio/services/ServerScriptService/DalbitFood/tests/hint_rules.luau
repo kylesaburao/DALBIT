@@ -44,6 +44,18 @@ test("the hint order is Kit's Hints.Ids", function()
 	assert(HintRules.due(all, seen) == nil, "a hint after all are seen")
 end)
 
+test("device: a gamepad alone is Gamepad, a touch screen without a mouse is Touch, anything else Keyboard", function()
+	-- catches a laptop with a touch screen and a mouse told to TAP, and a console pad told to CLICK
+	local function input(touch: boolean, mouse: boolean, keyboard: boolean, gamepad: boolean): HintRules.Input
+		return { touch = touch, mouse = mouse, keyboard = keyboard, gamepad = gamepad }
+	end
+	assert(HintRules.device(input(false, false, false, true)) == "Gamepad", "pad alone")
+	assert(HintRules.device(input(true, false, false, true)) == "Touch", "a phone with a pad is Touch")
+	assert(HintRules.device(input(true, false, false, false)) == "Touch", "a phone")
+	assert(HintRules.device(input(true, true, true, false)) == "Keyboard", "a touch laptop")
+	assert(HintRules.device(input(false, true, true, true)) == "Keyboard", "a desk with a pad beside it")
+end)
+
 test("no hint with no tool out", function()
 	assert(
 		HintRules.due(with({ cookedPiece = true, hot = true, leafOnPlate = true }), {}) == nil,

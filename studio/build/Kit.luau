@@ -11144,6 +11144,8 @@ Kit.Settings = {
 		SeenPrefix = "HintSeen_",
 		Reset = "ResetHints",
 		ResetLabel = "SHOW HINTS AGAIN", -- the settings panel's button that sends Reset (a Footer chip)
+		Seconds = 6, -- a hint stands this long beside its subject, or until the tool goes; it counts as seen once it shows
+		Lift = 1.2, -- studs the label floats above its subject (the tool, else the head)
 		Seen = {}, -- a hint's id -> its flag's name, filled below
 	},
 	Client = {
