@@ -26,10 +26,11 @@
 -- stays dark there, with no fallback and no warning. Out.hero,
 -- Out.accent and Out.epoch stay the stretch's own. Each frame draws its stretch's own sync mode (Step.sync into
 -- Frame.sync; nil, together, between tracks, under REDUCE MOTION and under a force).
--- Firing (brief 76 items 1, 2 and 5): a stretch with a firing record (Step.fire: main, build and drop) lights its drawn
--- beams only in its bursts (LaserFire), after drawing and its fallbacks, and only where the flash gate accepts the
--- burst's onset (LaserPlanOnsets: every burst start is a flash on each laser it lights); a refused burst stays dark. A
--- layer whose shape fires its own beams (the Chase family, the strobe lattice and the shockwave: UNCHOPPED) isn't
+-- Firing (brief 76 items 1, 2, 5, 24 and 25): every frame carries the engine's flash floors (Engine.flashOn and
+-- flashGap, LaserFire.floors), the least a self-firing shape's flash lasts and the least gap between two. A stretch
+-- with a firing record (Step.fire: main, build and drop) lights its drawn beams only in its bursts (LaserFire), after
+-- drawing and its fallbacks, and only where the flash gate accepts the burst's onset (LaserPlanOnsets: every burst
+-- start is a flash on each laser it lights); a refused burst stays dark. A layer whose shape fires its own beams (the Chase family, the strobe lattice and the shockwave: UNCHOPPED) isn't
 -- chopped. A burst that starts and ends between two frames shows on the later one (Engine.lastBeat, cleared by a seek
 -- back), so a slow client still shows each fired pulse. REDUCE MOTION, a force, between tracks and a steady frame
 -- (ctx.steady: no room show plays, item 22) stay steady; a steady frame has no white hit and no flare either.
@@ -142,6 +143,7 @@ local function time(
 		f.bar = 0
 	end
 	f.length, f.turnBars, f.barBeats, f.chaseStep = shapeBars, turnBars, rig.barBeats, engine.chaseStep
+	f.flashOn, f.flashGap = engine.flashOn, engine.flashGap
 	if stepped then
 		f.hold, f.holdBeats = (beat - engine.barStarts[1]) // engine.holdBeats, engine.holdBeats
 		f.shift = LaserField.holdShift(rig.layout.tuning, f.hold)

@@ -19,7 +19,9 @@
 -- meeting point (LaserField.fanAim) through LaserField.put, and writes every other beam of its members dark; the
 -- lasers' order round the room and their side are the layout's syncPlace (LaserFieldLayout), over the drawing members
 -- only (every layout has one). Every shape reads one clock, frame.bar (beats are bar times barBeats); a still frame
--- draws a still picture.
+-- draws a still picture. A laser's flash holds at least the frame's flashOn (brief 76 item 24): the room chase's step
+-- doubles until it does (LaserField.flashStep); every other shape's step is a quarter beat or longer, which holds it up
+-- to the club's fastest tempo (laser_chase_shapes.luau checks each at that tempo).
 -- Kit: Kit.LaserEngine.Shapes.Room.Chase (RoomChaseLaps, CallBars, AnswerBars, TogetherBars, ZigzagStepBeats,
 -- WaterfallFallShare, WaterfallLagSteps, StarfieldStepBeats, StarfieldTwinkleSteps), and the layout's Fan.Spread,
 -- Fan.Wave, FanBeams and TurnBars.Main.

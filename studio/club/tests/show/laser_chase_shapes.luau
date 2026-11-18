@@ -18,6 +18,9 @@
 --   - two on-edges of one laser closer than one emitter's flash gap (1 / Kit.ClubLife.Show.Flash.MaxRate s) at the
 --     fastest club tempo (Kit.ClubLife.B2B.TempoRange's top) and the fastest steps (a build's last turn, the fast
 --     chase step), on every member list: all lasers, thinned to the venue's cap, one to four lasers;
+--   - a laser's lit step shorter than the flash floor the engine gives at the club's slowest, a common and its fastest
+--     tempo (brief 76 item 24: LaserFire.floors on Kit.LaserEngine.Engine.Fire; the room chase doubles its step to hold
+--     it, every other shape's step holds it already);
 --   - lit beams over the venue's cap (Kit.LaserEngine.Engine.BeamCap) on a layer thinned to it.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_chase_shapes.luau kit studio/npc/tests/kit.luau studio/club/client/Show/Laser/LaserChaseShapes.luau studio/club/client/Show/Laser/LaserChaseRuns.luau studio/club/client/Show/Laser/LaserChaseFalls.luau studio/club/client/Show/Laser/LaserChaseCommon.luau
@@ -26,6 +29,7 @@ local kitSrc, stubsSrc = ...
 local sources = { select(3, ...) }
 local LaserChaseShapes = require("../../client/Show/Laser/LaserChaseShapes")
 local LaserField = require("../../client/Show/Laser/LaserField")
+local LaserFire = require("../../client/Show/Laser/LaserFire")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local Shapes = require("./fixtures/lasershapes")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
@@ -44,6 +48,11 @@ local PER_BEAT = 16
 local SAMPLE_AT = 1 / 2
 -- the shape length stack-up is drawn over (a build's), bars
 local BUILD_BARS = Kit.LaserEngine.Score.ShapeBars.Default
+local FIRE: LaserFire.Tuning = Kit.LaserEngine.Engine.Fire
+-- the tempos the flash floor is checked at: the club's slowest and fastest, and one between (a sample, not tuning)
+local FLOOR_BPMS = { Kit.ClubLife.B2B.TempoRange[1], 128, Kit.ClubLife.B2B.TempoRange[2] }
+-- samples a beat when measuring a lit step: fine enough that a step of the floor's size holds several
+local RUN_PER_BEAT = 64
 -- the flash gap in beats at the fastest club tempo
 local GAP_BEATS = (Kit.ClubLife.B2B.TempoRange[2] / 60) / Kit.ClubLife.Show.Flash.MaxRate
 
@@ -137,7 +146,7 @@ end
 -- the timeline: every sample's lit beam per laser (its fan place, 0 dark) and level
 type Sample = { beat: number, beam: { [number]: number }, level: { [number]: number } }
 
-local function frameAt(layout: Layout, beat: number, turnBars: number, length: number): Frame
+local function frameAt(layout: Layout, beat: number, turnBars: number, length: number, flashOn: number?): Frame
 	local x, y, z = LaserField.meetPoint(layout.anchors, TUNING, 0, layout.meetZ)
 	return {
 		bar = beat / BAR_BEATS,
@@ -151,6 +160,7 @@ local function frameAt(layout: Layout, beat: number, turnBars: number, length: n
 		hold = 0,
 		holdBeats = math.huge,
 		shift = 0,
+		flashOn = flashOn,
 	}
 end
 
@@ -259,8 +269,15 @@ local function stepOf(shape: Shape, turnBars: number): number
 end
 
 -- each shape's cycle in beats over a member list
-local function cycleBeats(layout: Layout, shape: Shape, members: { number }, turnBars: number): number
-	local bars, steps = LaserChaseShapes.cycle(shape, layout, frameAt(layout, 0, turnBars, BUILD_BARS), members)
+local function cycleBeats(
+	layout: Layout,
+	shape: Shape,
+	members: { number },
+	turnBars: number,
+	flashOn: number?
+): number
+	local bars, steps =
+		LaserChaseShapes.cycle(shape, layout, frameAt(layout, 0, turnBars, BUILD_BARS, flashOn), members)
 	return math.max(1, math.ceil(bars * steps * BAR_BEATS))
 end
 
@@ -477,6 +494,55 @@ for _, case in cases do
 			`{case.name}: {shape}'s on-edges of one laser are at least the flash gap apart ({worst} beats, gap {GAP_BEATS})`
 		)
 		check(capOk, `{case.name}: {shape} on a layer thinned to the cap lights at most {cap} beams`)
+	end
+end
+
+-- the shortest lit step of one laser in any member, in beats, over two cycles of a shape drawn with a flash floor; a run
+-- that touches the window's start or end is left out
+local function shortestRun(layout: Layout, shape: Shape, members: { number }, turnBars: number, flashOn: number): number
+	local beats = 2 * cycleBeats(layout, shape, members, turnBars, flashOn)
+	local least = math.huge
+	local start: { [number]: number } = {}
+	local was: { [number]: boolean } = {}
+	for n = 0, beats * RUN_PER_BEAT - 1 do
+		local beat = (n + SAMPLE_AT) / RUN_PER_BEAT
+		LaserField.clear(layout)
+		LaserChaseShapes.evaluate(shape, layout, frameAt(layout, beat, turnBars, BUILD_BARS, flashOn), members)
+		for _, i in members do
+			local lit = false
+			for _, b in layout.beams[i] do
+				lit = lit or b.lit
+			end
+			local before = was[i]
+			if lit and before == false then
+				start[i] = n
+			elseif not lit and before == true and start[i] ~= nil then
+				least = math.min(least, (n - start[i]) / RUN_PER_BEAT)
+				start[i] = nil
+			end
+			was[i] = lit
+		end
+	end
+	return least
+end
+
+-- a laser's lit step holds a flash at the slowest, a common and the fastest club tempo (brief 76 item 24)
+for _, case in cases do
+	local layout = case.build()
+	local members = table.move(layout.order, 1, math.min(venueCap(case), #layout.order), 1, {})
+	for _, shape in LaserChaseShapes.Shapes do
+		local holds, worst, want = true, math.huge, 0
+		for _, bpm in FLOOR_BPMS do
+			local flashOn = LaserFire.floors(FIRE, 60 / bpm)
+			for _, turnBars in { TUNING.TurnBars.Main, TUNING.TurnBars.Drop } do
+				local run = shortestRun(layout, shape, members, turnBars, flashOn)
+				holds = holds and run >= flashOn - 1 / RUN_PER_BEAT
+				if run < worst then
+					worst, want = run, flashOn
+				end
+			end
+		end
+		check(holds, `{case.name}: {shape}'s lit step holds a flash at every club tempo ({worst} beats, floor {want})`)
 	end
 end
 

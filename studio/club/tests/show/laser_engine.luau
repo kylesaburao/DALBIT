@@ -65,7 +65,9 @@
 --     LaserEngine's, and two compiles of one track give the same frames;
 --   - the flash cap (item 61): REDUCE MOTION's frames hold no flash, a gate that refuses every onset leaves no flash,
 --     and the onsets come in time order in the flash guard's form;
---   - firing (brief 76 items 1, 2, 5, 7 and 17), on each venue's first track: REDUCE MOTION's frames are never chopped
+--   - firing (brief 76 items 1, 2, 5, 7, 17 and 24), on each venue's first track: the engine's flash floors are
+--     LaserFire.floors at the track's fastest beat and every fired stretch's bursts hold at its own (HoldFrames, a drop's
+--     first bar PeakHoldFrames) and keep the flash gap; REDUCE MOTION's frames are never chopped
 --     dark; every white drop's downbeat is a white hit on every lit beam, on the whole rig's lasers that can aim (Step.hit,
 --     built whenever Engine.DownbeatHitWholeRig and the stretch has a hero); no frame outside a drop flashes; through the flash guard's plan of the track's
 --     onsets (FlashGuard, Kit.ClubLife.Show.Flash's MaxRate and Tolerance) and its gate, frames a 1/SUB_BEATS beat apart
@@ -911,7 +913,7 @@ do
 	check(#roomBad == 0, `a room-level force with no shape draws the stretch's room shape on {key}{named(roomBad)}`)
 end
 
--- firing (brief 76 items 1, 2, 5, 7 and 17), on each venue's first track (the header)
+-- firing (brief 76 items 1, 2, 5, 7, 17 and 24), on each venue's first track (the header)
 do
 	local FLASH = Kit.ClubLife.Show.Flash
 	-- frames per beat for the edge scan: finer than the shortest burst the firing rule makes at the tracks' tempos
@@ -943,6 +945,49 @@ do
 		assert(map.ok, "no beat map for " .. key)
 		local timeOf = function(b: number): number
 			return BeatMap.timeAt(map.value, b) or 0
+		end
+		-- brief 76 item 24: the engine's flash floors are the track's own, and every fired stretch's bursts hold at its
+		-- own fastest beat (a drop's first bar at PeakHoldFrames, every other at HoldFrames)
+		do
+			local function fastestBeat(from: number, to: number): number
+				local fastest = math.huge
+				local b = from
+				while b < to do
+					local t0, t1 = timeOf(b), timeOf(b + 1)
+					if t1 > t0 then
+						fastest = math.min(fastest, t1 - t0)
+					end
+					b += 1
+				end
+				return fastest
+			end
+			local FIRE = TUNING.Fire
+			local trackBeat = fastestBeat(engine.barStarts[1], engine.endBeat)
+			local floorOn, floorGap = LaserFire.floors(FIRE, trackBeat)
+			check(
+				engine.flashOn == floorOn
+					and engine.flashGap == LaserFire.halving(floorGap)
+					and floorOn * trackBeat >= FIRE.HoldFrames / FIRE.FramesPerSecond - 1e-9,
+				`{venue.name}: the engine's flash floors are the hold at the track's fastest beat on {key}`
+			)
+			local short = 0
+			for _, step in engine.steps do
+				local fire = step.fire
+				if fire ~= nil then
+					local beat = fastestBeat(step.startBeat, step.endBeat)
+					for k = step.startBar, step.endBar do
+						local every, on = LaserFire.grid(FIRE, fire, k - step.shapeBar)
+						local peak = step.dropStart and k == step.startBar
+						local frames = if peak then FIRE.PeakHoldFrames else FIRE.HoldFrames
+						local need = frames / FIRE.FramesPerSecond
+						short += if on * beat >= need - 1e-9 and every * beat >= 1 / FLASH.MaxRate - 1e-9 then 0 else 1
+					end
+				end
+			end
+			check(
+				short == 0,
+				`{venue.name}: every fired stretch's bursts hold and keep the flash gap on {key} ({short})`
+			)
 		end
 		local onsets: { ShowTypes.Onset } = {}
 		LaserEngine.onsets(engine, engine.barStarts[1], engine.endBeat, timeOf, 1, onsets)

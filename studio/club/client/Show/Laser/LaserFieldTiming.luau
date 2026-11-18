@@ -1,7 +1,7 @@
 --!strict
 -- LaserFieldTiming: the shape fields' timing and direction helpers, their contract LaserField's header (fanBeams,
--- meetPoint, turnBars, holdShift, place, turn, hit, chase, spread, swing, toward, along). LaserField re-exports each
--- one, so callers name them LaserField.x.
+-- meetPoint, turnBars, holdShift, place, turn, hit, flashFloors, flashStep, chase, spread, swing, toward, along).
+-- LaserField re-exports each one, so callers name them LaserField.x.
 -- Pure: no Roblox API, no Kit, no random source. Allocation: none. State: none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserFieldTiming. Mirror of
 -- studio/club/client/Show/Laser/LaserFieldTiming.luau. Test: studio/club/tests/show/laser_headroom.luau.
@@ -79,6 +79,24 @@ end
 function LaserFieldTiming.hit(frame: Frame, tuning: Tuning, downbeat: boolean): boolean
 	local into = if downbeat then frame.beat else frame.beat % 1
 	return into < tuning.HitBeats
+end
+
+function LaserFieldTiming.flashFloors(frame: Frame): (number, number)
+	local on, gap = frame.flashOn, frame.flashGap
+	return if on ~= nil then on else 0, if gap ~= nil then gap else 0
+end
+
+function LaserFieldTiming.flashStep(bars: number, frame: Frame): number
+	local on = LaserFieldTiming.flashFloors(frame)
+	local least = on / frame.barBeats
+	if not (bars > 0 and least < math.huge) then
+		return bars
+	end
+	local step = bars
+	while step < least do
+		step *= 2
+	end
+	return step
 end
 
 function LaserFieldTiming.chase(frame: Frame, count: number, back: boolean): number

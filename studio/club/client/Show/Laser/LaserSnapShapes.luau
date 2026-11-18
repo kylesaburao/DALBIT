@@ -11,7 +11,8 @@
 --   strobe_lattice -- crossing sheets of beams over the crowd that flash together: the grid ceiling's two crossed sheets
 --                  -- (LaserVenueShapes' grid_ceiling, no hold step), every beam on for Lattice.OnBeats at the start of
 --                  -- every Lattice.EveryBeats and dark between, each flash a hit (white where the stretch has white
---                  -- hits; only a drop's peak moments)
+--                  -- hits; only a drop's peak moments). A flash lasts at least the frame's flashOn and the gap is at
+--                  -- least its flashGap (brief 76 item 24: LaserField.flashFloors), so beams hold at any tempo
 --   shockwave      -- on each bar's downbeat a ring of beams bursts outward from the room's centre: each laser's beam
 --                  -- on the halo's ellipse scaled from Shockwave.From to Shockwave.To of its radii over OpenBeats, at
 --                  -- the azimuth half a turn round from the laser (so each ring point opens away from its laser), at
@@ -144,7 +145,8 @@ local function darkByDesign(shape: string, tuning: Tuning, frame: Frame): boolea
 	if shape == SHAPE.Shockwave then
 		return frame.beat > tuning.Shockwave.OpenBeats
 	elseif shape == SHAPE.StrobeLattice then
-		return beatsInto(frame) % tuning.Lattice.EveryBeats >= tuning.Lattice.OnBeats
+		local on, gap = LaserField.flashFloors(frame)
+		return beatsInto(frame) % math.max(tuning.Lattice.EveryBeats, gap) >= math.max(tuning.Lattice.OnBeats, on)
 	end
 	return false
 end

@@ -6,7 +6,8 @@
 --   room_chase    -- one beam a chase step round the room by waveRank, RoomChaseLaps laps; then two beams half a ring
 --                 -- apart running back as many laps (doubling and reversing), and again. Its step is the frame's
 --                 -- chaseStep scaled by the turn's speed against a main section's (TurnBars.Main over turnBars), so it
---                 -- speeds up through a build as the build's turn quickens (LaserField.turnBars)
+--                 -- speeds up through a build as the build's turn quickens (LaserField.turnBars), and doubled until
+--                 -- a laser's lit step holds a flash (brief 76 item 24: the frame's flashOn, LaserField.flashStep)
 --   call_response -- in phrases of CallBars + AnswerBars + TogetherBars: the left half fires, then the right half, then
 --                 -- every member; a part whose side has no drawing member fires every member
 --   stack_up      -- members join round the room on each beat until all fire: one a beat, more a beat when the shape's
@@ -24,6 +25,7 @@
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserChaseRuns. Mirror of studio/club/client/Show/Laser/LaserChaseRuns.luau.
 -- Test: studio/club/tests/show/laser_chase_shapes.luau.
 local LaserChaseCommon = require("./LaserChaseCommon")
+local LaserField = require("./LaserField")
 local LaserFieldTypes = require("./LaserFieldTypes")
 local LaserNames = require("./LaserNames")
 
@@ -40,9 +42,9 @@ local SHAPE = LaserNames.Shape
 -- the left side's mark in SyncPlace.side (LaserFieldTypes); the right is its negative
 local LEFT = 1
 
--- a room chase's step, bars
+-- a room chase's step, bars: the turn's speed's, doubled until it holds a flash (brief 76 item 24, LaserField.flashStep)
 local function chaseBars(layout: Layout, frame: Frame): number
-	return frame.chaseStep * frame.turnBars / layout.tuning.TurnBars.Main
+	return LaserField.flashStep(frame.chaseStep * frame.turnBars / layout.tuning.TurnBars.Main, frame)
 end
 
 -- the place 0..count-1 a there-and-back run stands at, step steps in

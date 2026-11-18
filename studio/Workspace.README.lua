@@ -8724,7 +8724,14 @@ Stadium lasers The laser engine draws them in every phase (brief 51:
                (ECLIPSE's engine: ECLIPSE lasers below). The room's flash plan
                takes the engine's onsets in place of the laser rows'
                (RoomConfig.laserOnsets), so the room's laser gate is the
-               engine's flash gate. Each frame StadiumLasers evaluates the
+               engine's flash gate. Outside intro and calm each laser fires
+               in bursts on the beat (LaserFire, Kit.LaserEngine.Engine.Fire):
+               a burst lasts at least HoldFrames frames (FramesPerSecond) and
+               fills OnShare of its gap, never faster than the flash limit; a
+               drop's first bar goes as fast as PeakHoldFrames allows (beat
+               halvings and PeakDivisors' thirds and sixths), and the strobe
+               lattice and the room chase hold the same least on-time (brief
+               76 items 24 and 25). Each frame StadiumLasers evaluates the
                engine at the song's beat (the track's beat map), with the
                player's reduce motion, the room's laser gate (none accepts a
                flash with no room) and the staff's force (STAFF LASERS'
