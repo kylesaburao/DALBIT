@@ -70,14 +70,15 @@ from the VM's once its operand passes 2^53, so a difference is caught before any
 
 ```
 python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --plain
+tools/rs/bin/numerics stamp
 tools/rs/bin/numerics check --plain
 sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>
 ```
 
 `numerics check --plain` fails on a manifest generated on native. Everyday `tools/rs/bin/numerics check`, which
-`prepared_freshness` runs, passes on either and prints a `NOTE` on native. The numerics are regenerated only when a
-show input changes (docs/DECISIONS.md "Regenerate only on show changes"); the check compares only the show inputs, so a
-change to code, Kit's text or the tools needs no regeneration. The steps are in the
+`prepared_freshness` runs, passes on either and prints a `NOTE` on native. `numerics stamp` follows every generation (the
+generator writes raw file digests; the check compares comment- and whitespace-blind ones), and the Python generator's
+`--check`, `--from-saved` and `--verify-reads` fail on a stamped manifest. The steps are in the
 [saved movement-data procedure](../detail-notes/45-precomputed-shows/README.md#generation-and-required-validation).
 
 ## Code quality: `tools/rs/bin/code_quality`
