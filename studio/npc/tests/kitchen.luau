@@ -1281,6 +1281,14 @@ test("split: the drinks of a fast ticket become their own ticket and batch at th
 	eq(Kitchen.split(k, t, { Banchan = 1 }, 1), t, "all of it: the ticket itself")
 end)
 
+test("canSplit: a ticket with a filled tray is not split, or its items are laid at both tables", function()
+	local k = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 2, Banchan = 1 } }, 0)[1]
+	eq(Kitchen.canSplit(t, { Drink = 2 }, true), false, "part of a filled ticket stays whole")
+	eq(Kitchen.canSplit(t, { Drink = 2 }, false), true, "no tray yet: it splits")
+	eq(Kitchen.canSplit(t, { Drink = 2, Banchan = 1 }, true), true, "all of it moves whole")
+end)
+
 test("rekey: a ticket goes to another table; its Carry walks to the new zone, and its tray is laid there", function()
 	local k, q, w = crew()
 	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Rooms", seat = "S1", items = { Drink = 1 } }, 0)[1]
