@@ -1,5 +1,6 @@
 //! The marks a trace leaves, and their record. Each trace keeps its effects (the tables it marked changed
-//! throughout, the fields and the locals it marked, and the values a value it made unknown may be), and every unknown
+//! throughout, the tables whose keys it marked, the fields and the locals it marked, and the values a value it made
+//! unknown may be), and every unknown
 //! value it makes names it. A value known only when Kit runs can only be something its trace reached, so a later call
 //! or write through that value repeats the trace's marks (a static assignment in between may have made a key known
 //! again). Marks only grow, so a trace re-walked until its [`Marks`] stop growing ends.
@@ -33,6 +34,8 @@ pub struct Effects {
     may_be: BTreeSet<Held>,
     /// Fields marked changed.
     keys: BTreeSet<(TableId, Key)>,
+    /// Tables whose every key was marked changed, the tables they hold left alone.
+    keyed: BTreeSet<TableId>,
     /// Locals marked changed.
     binds: BTreeSet<BindId>,
 }
@@ -45,14 +48,18 @@ pub(crate) struct Marks {
     tables: usize,
     may_be: usize,
     keys: usize,
+    keyed: usize,
     binds: usize,
 }
 
-/// One trace's state: its taint, everything it has marked, and per pass the functions and traces it has already
-/// followed.
+/// One trace's state: its taint, everything it has marked, and per pass the functions (each as read where the trace
+/// is, or as code that may run later) and traces it has already followed.
 pub(crate) struct Trace {
     pub(crate) taint: Unknown,
-    pub(crate) visited: BTreeSet<FuncId>,
+    pub(crate) visited: BTreeSet<(FuncId, bool)>,
+    /// Whether the code being read may run later than the statement traced: a function literal's body, or a function
+    /// reached through a value rather than called by the traced code ([`Machine::reach_entries`]).
+    pub(crate) deferred: bool,
     replayed: BTreeSet<TraceId>,
     /// Tables this pass marked throughout: nothing is assigned during a trace, so their trees are already marked.
     tainted: BTreeSet<TableId>,
@@ -104,6 +111,7 @@ impl Machine<'_> {
         Trace {
             taint,
             visited: BTreeSet::new(),
+            deferred: false,
             replayed: BTreeSet::new(),
             tainted: BTreeSet::new(),
             marked: BTreeSet::new(),
@@ -131,6 +139,7 @@ impl Machine<'_> {
                 .filter(|h| !matches!(h, Held::Table(t) if !trace.before(*t)))
                 .count(),
             keys: effects.keys.iter().filter(|(t, _)| trace.before(*t)).count(),
+            keyed: effects.keyed.iter().filter(|t| trace.before(**t)).count(),
             binds: effects.binds.len(),
         }
     }
@@ -172,7 +181,7 @@ impl Machine<'_> {
         match h {
             Held::Table(t) => self.taint_deep(t, trace),
             Held::Func(f) => {
-                self.walk_func(f, Vec::new(), trace);
+                self.walk_func(f, Vec::new(), true, trace);
             }
             Held::Trace(id) => self.replay_trace(id, trace),
         }
@@ -181,12 +190,44 @@ impl Machine<'_> {
     /// Records that a value `trace` made unknown may be `val`, which a field or local it marked held (its own unknown
     /// values need no record: a replay of it repeats it whole).
     fn remember(&mut self, val: &Val, trace: &Trace) {
-        match held_of(val) {
-            Some(Held::Trace(id)) if Some(id) == trace.id() => {}
-            Some(h) => self.record(trace, |e| {
+        if let Some(h) = held_of(val) {
+            self.remember_held(h, trace);
+        }
+    }
+
+    fn remember_held(&mut self, h: Held, trace: &Trace) {
+        if !matches!(h, Held::Trace(id) if Some(id) == trace.id()) {
+            self.record(trace, |e| {
                 e.may_be.insert(h);
-            }),
-            None => {}
+            });
+        }
+    }
+
+    /// What table `t` holds now: its entries' tables, functions and unknown values' traces, and its own taint's trace.
+    pub(crate) fn held_by(&self, t: TableId) -> Vec<Held> {
+        let Some(table) = self.heap.tables.get(t) else {
+            return Vec::new();
+        };
+        let taint = table.taint.as_ref().and_then(|u| u.trace).map(Held::Trace);
+        taint
+            .into_iter()
+            .chain(table.entries.values().filter_map(|slot| held_of(&slot.val)))
+            .collect()
+    }
+
+    /// A call, write or escape through some entry of `t` (`crate::walk_res::Res::Dynamic`). Where the code runs at the
+    /// statement traced, the entry is one `t` holds now: each is reached (a table marked throughout, a function traced
+    /// as called, an unknown value's trace repeated) and recorded, so a replay reaches the same values, and `t`'s own
+    /// keys are left alone. In code that may run later ([`Trace::deferred`]) the entry may be one stored after the
+    /// statement, so `t` is marked throughout and a replay reaches what it holds then.
+    pub(crate) fn reach_entries(&mut self, t: TableId, trace: &mut Trace) {
+        if trace.deferred {
+            self.taint_deep(t, trace);
+            return;
+        }
+        for h in self.held_by(t) {
+            self.remember_held(h, trace);
+            self.reach(h, trace);
         }
     }
 
@@ -207,10 +248,24 @@ impl Machine<'_> {
         self.heap.taint_key(t, key, &trace.taint);
     }
 
-    /// Records that a value this trace made unknown may be any of `tables` (a value stored in a field it marked), so a
-    /// call or write through that value marks them throughout. Nothing is marked now.
-    pub(crate) fn may_be(&mut self, tables: Vec<TableId>, trace: &Trace) {
-        self.record(trace, |e| e.may_be.extend(tables.into_iter().map(Held::Table)));
+    /// Marks every key of `t` as changed (a write by a key the trace can't tell). The tables it holds aren't changed
+    /// by that, but a value read from it may still be one of the values it held, so a replay reaches them.
+    pub(crate) fn taint_keys(&mut self, t: TableId, trace: &mut Trace) {
+        for h in self.held_by(t) {
+            self.remember_held(h, trace);
+        }
+        self.record(trace, |e| {
+            e.keyed.insert(t);
+        });
+        self.heap.taint_table(t, &trace.taint);
+    }
+
+    /// Records that a value this trace made unknown may be any of `held` (a value stored in a field it marked), so a
+    /// call or write through that value reaches them. Nothing is marked now.
+    pub(crate) fn may_be(&mut self, held: Vec<Held>, trace: &Trace) {
+        for h in held {
+            self.remember_held(h, trace);
+        }
     }
 
     /// Marks local `id` as changed; as for a field, a replay reaches the value it held.
@@ -253,6 +308,9 @@ impl Machine<'_> {
         }
         for (t, key) in &effects.keys {
             self.taint_field(*t, key.clone(), trace);
+        }
+        for t in &effects.keyed {
+            self.taint_keys(*t, trace);
         }
         for b in &effects.binds {
             self.taint_bind(*b, trace);

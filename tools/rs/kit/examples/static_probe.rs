@@ -1,8 +1,25 @@
 #![allow(clippy::all, clippy::pedantic, missing_docs)]
-use std::io::Write;
 use kit::{Key, Kit, KitError};
+use std::io::Write;
 
-fn walk(kit: &Kit, path: &mut Vec<String>, out: &mut Vec<(String, bool)>) {
+fn show(v: &kit::Value) -> String {
+    match v {
+        kit::Value::Bool(b) => format!("b:{b}"),
+        kit::Value::Number(n) => format!("n:{n:?}"),
+        kit::Value::Str(s) => format!(
+            "s:{}",
+            s.replace('\\', "\\\\").replace('\n', "\\n").replace('\t', "\\t")
+        ),
+        kit::Value::Color3(c) => format!("c:{:?},{:?},{:?}", c.r, c.g, c.b),
+        kit::Value::Vector3(c) => format!("v:{:?},{:?},{:?}", c.x, c.y, c.z),
+        kit::Value::Enum(e) => format!("e:Enum.{}.{}", e.enum_type, e.name),
+        kit::Value::Table(t) if t.entries.is_empty() => "t:empty".to_owned(),
+        kit::Value::Table(_) => "t:table".to_owned(),
+        kit::Value::Function(_) => "f:".to_owned(),
+    }
+}
+
+fn walk(kit: &Kit, path: &mut Vec<String>, out: &mut Vec<(String, bool, String)>) {
     let p: Vec<&str> = path.iter().map(String::as_str).collect();
     let is_table = !p.is_empty() && matches!(kit.value(&p), Ok(kit::Value::Table(_)));
     let try_keys = p.is_empty() || is_table || matches!(kit.keys(&p), Ok(_));
@@ -10,7 +27,10 @@ fn walk(kit: &Kit, path: &mut Vec<String>, out: &mut Vec<(String, bool)>) {
         if let Ok(keys) = kit.keys(&p) {
             if !keys.is_empty() || is_table {
                 for k in keys {
-                    path.push(match k { Key::Index(i) => i.to_string(), Key::Name(n) => n });
+                    path.push(match k {
+                        Key::Index(i) => i.to_string(),
+                        Key::Name(n) => n,
+                    });
                     walk(kit, path, out);
                     path.pop();
                 }
@@ -18,8 +38,9 @@ fn walk(kit: &Kit, path: &mut Vec<String>, out: &mut Vec<(String, bool)>) {
             }
         }
     }
-    let ok = kit.value(&p).is_ok();
-    out.push((p.join("."), ok));
+    let v = kit.value(&p);
+    let shown = v.as_ref().map(show).unwrap_or_default();
+    out.push((p.join("."), v.is_ok(), shown));
 }
 
 fn main() {
@@ -42,8 +63,10 @@ fn main() {
     }
     let mut out = Vec::new();
     walk(&kit, &mut Vec::new(), &mut out);
-    let n = out.iter().filter(|(_, ok)| *ok).count();
+    let n = out.iter().filter(|(_, ok, _)| *ok).count();
     println!("static {} of {}", n, out.len());
     let mut f = std::fs::File::create(dump).unwrap();
-    for (p, ok) in &out { writeln!(f, "{}\t{}", if *ok { "S" } else { "N" }, p).unwrap(); }
+    for (p, ok, v) in &out {
+        writeln!(f, "{}\t{}\t{}", if *ok { "S" } else { "N" }, p, v).unwrap();
+    }
 }

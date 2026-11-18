@@ -1,6 +1,7 @@
 //! What the tracer can tell an expression names without running it ([`Res`]), and the names local to traced code
-//! ([`Ctx`]): a traced local or loop variable bound to a known table (`local d = Kit.Detail`, `for _, f in
-//! Kit.Lifts.Floors`) stands for it, so reading through it marks nothing and writing through it marks that table. A
+//! ([`Ctx`]): a traced local bound to a known table (`local d = Kit.Detail`) stands for it, so reading through it
+//! marks nothing and writing through it marks that table; a loop variable over a table (`for _, f in
+//! Kit.Lifts.Floors`) stands for one of its entries, so writing through it marks what the table holds. A
 //! generic `for`'s first variable over a table whose keys are all known stands for one of those keys, so a write
 //! keyed by it (`for name, v in SIGNATURE do F[name] = v end`) marks only those fields.
 
@@ -24,7 +25,8 @@ const NEXT: &str = "next";
 pub(crate) enum Res {
     /// A value outside the traced code (or a traced local bound to one).
     Val(Val),
-    /// Some entry of this table, by a key only known when Kit runs (a loop variable over it).
+    /// Some entry of this table, or an entry of one, by a key only known when Kit runs (a loop variable over it):
+    /// never the table itself.
     Dynamic(TableId),
     /// Some key of this table, whose keys were all known when the loop walking it began (its first loop variable): a
     /// string or an integral number, so nothing is reachable through it.
@@ -210,12 +212,14 @@ impl Machine<'_> {
         matches!(self.resolve(expr, ctx), Res::Val(Val::Global(path)) if names.contains(&&*path))
     }
 
-    /// A value escaping into code the evaluator doesn't follow.
+    /// A value escaping into code the evaluator doesn't follow: a table is marked throughout, an entry reaches what
+    /// its table holds (`Machine::reach_entries`), a function is traced as called later.
     pub(crate) fn escape(&mut self, res: Res, trace: &mut Trace) {
         match res {
-            Res::Val(Val::Table(t)) | Res::Dynamic(t) => self.taint_deep(t, trace),
+            Res::Val(Val::Table(t)) => self.taint_deep(t, trace),
+            Res::Dynamic(t) => self.reach_entries(t, trace),
             Res::Val(Val::Func(f)) => {
-                self.walk_func(f, Vec::new(), trace);
+                self.walk_func(f, Vec::new(), true, trace);
             }
             Res::Val(Val::Unknown(u)) => self.replay(&u, trace),
             Res::Val(_) | Res::KeyOf(_) | Res::Local => {}
