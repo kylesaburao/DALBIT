@@ -143,6 +143,15 @@ test("Emptied alone changes nothing in the bond", function()
 	eq(out.react, nil, "react")
 end)
 
+test("a forgotten glass never breaches and a later empty glass still does", function()
+	local s = BondRules.new()
+	BondRules.step(s, { kind = "Emptied", glass = "gone" }, 0, cfg)
+	BondRules.forget(s, "gone")
+	eq(BondRules.step(s, { kind = "Tick" }, window + 1, cfg).delta, 0, "tick after forget")
+	BondRules.step(s, { kind = "Emptied", glass = "kept" }, 0, cfg)
+	eq(BondRules.step(s, { kind = "Tick" }, window + 1, cfg).delta, -cfg.Breach, "another glass breaches")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

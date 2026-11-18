@@ -5,7 +5,9 @@
 -- order's basket goes to the kitchen as its classes (FoodRules.classes) through FoodBus.order, with the basket as its
 -- payload and the table's place as its `place` (a gift's too); a refill item (MenuData's `refill`) fills the table's
 -- banchan dishes again when its tray arrives (FoodLay.lay). CHECK marks the meal checked, shows THANK YOU and 0 WON on
--- the tablet and takes the table's finished dishes away; a server brings it (FoodBus.bill). An order the kitchen takes
+-- the tablet and takes the table's finished dishes away; a server brings it (FoodBus.bill); it also hands the tablets the
+-- player, the table and the meal's id (FoodTablets.checked: the table's bond MOON paid as it stands, its meal summary
+-- written). An order the kitchen takes
 -- on a checked record reopens it (not checked, not billed), so CHECK works again and brings a second bill. An order
 -- goes to the kitchen with the player's seat at that table, else their place's seat when their place is there
 -- (Setting.placeOf: a diner standing away within its hold, or in another table's chair), else, for a host desk's lead
@@ -30,9 +32,11 @@
 --       a gift, the meal's tally (FoodMeals.served). A carried tray (tray.carried = true: Life's server set it down
 --       through FoodBus.setDown, FoodTray's, which laid it) lays nothing more; its GiftEvent and tally still run
 --   poured(char: Model, target: Instance)   a pour's end, from EatDrinks through FoodWire.drinkHooks' poured (target: a glass
---       entry or a diner): forwarded to the listener setPouredListener set (S6's FoodBond), nothing while none is set
---   setPouredListener(listener: ((char: Model, target: Instance) -> ())?)   sets or clears the listener poured forwards to
---   eatConnected(eat: any)      Food.server calls it once Eat connects: keeps the Eat API for S6
+--       entry or a diner): forwarded to the listener, nothing while none is set
+--   setPouredListener(listener: ((char: Model, target: Instance) -> ())?)   sets or clears the listener poured forwards to;
+--       it starts as the tablets' (FoodTablets.poured: the table's bond, FoodBond)
+--   eatConnected(eat: any)      Food.server calls it once Eat connects: keeps the Eat API and passes it to the tablets
+--       (FoodTablets.eatConnected: the bond hears the sips)
 --   eatApi() -> any?            the Eat API eatConnected kept, nil before it
 -- onOrder also fires world.orderEvent (ServerStorage.DalbitFood.OrderPlaced) with (player, tableKey) for an order taken.
 -- Values: Kit.Food.Table, Kit.Food.Menu (GiftMaxOpen).
@@ -212,6 +216,8 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			if not meal.billed then
 				meal.billed = FoodBus.bill ~= nil and seat ~= nil and FoodBus.bill(seat) == true
 			end
+			-- the table's bond is paid as it stands and its summary written (a meal with nothing served has no id: no pay)
+			tablets.checked(player, key, meals.mealIdOf(player))
 		end
 		-- a gift to another table's seated party (FoodBus.gift runs the rule 6c sets)
 		function hooks.onGift(player: Inst, toKey: string, itemKey: string): (boolean, string?)
@@ -271,7 +277,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		meals.served(tray)
 	end
 
-	local pouredListener: PouredListener? = nil
+	local pouredListener: PouredListener? = tablets.poured
 	local eatApi: any? = nil
 	local function poured(char: Model, target: Instance)
 		local listener = pouredListener
@@ -287,6 +293,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 		end,
 		eatConnected = function(eat: any)
 			eatApi = eat
+			tablets.eatConnected(eat)
 		end,
 		eatApi = function(): any?
 			return eatApi
