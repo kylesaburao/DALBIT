@@ -12,19 +12,26 @@ lift's hall geometry (the shaft, leaves, door heads, cab pieces and markers in g
 
 ## Worktrees and branches
 
-- `~/Documents/MOONLIGHT/k-bbq-roblox-lifts-82`, branch `lifts-82` (from main cbde365a4): brief 82.
+- `~/Documents/MOONLIGHT/k-bbq-roblox-lifts-82`, branch `lifts-82` (pushed): brief 82, the merge of `lifts-82-motion`
+  (worktree `-lifts-motion`) and `lifts-82-cab` (worktree `-lifts-cab`); remove those two once lifts-82 lands.
 
 ## Live
 
-Nothing of brief 82 yet. The park lift today: README section 22 "Park lift" (two fixed cabs, the stationary RideNear
+Nothing of brief 82 on main yet. The park lift on main: README section 22 "Park lift" (two fixed cabs, the stationary
 ride).
 
 ## In flight
 
-- Brief 82 step 1: the design sent to dir5 (a moving lift kind; the cab moved by each client on the shared clock;
-  the server writes the car only at rest). Waiting on dir5's answers before coding.
+- Brief 82 on `lifts-82`, offline-complete: the Moving bank kind (`Kit.Lifts.Kind`, `Park.Kind/Ride 8/Soft 2`), the pure
+  `Glide`, the client mover `LiftGlide` (PreSimulation; GlideFrom/GlideTo on the car state), the frozen aboard set while
+  a moving car rides, RideEnd carrying no player; `ParkCab` (14 parts: floor, ceiling with LiftCar light, west and south
+  glass walls, glass car doors east and north with jambs and heads); both fixed cab floors retired at server start.
+  Suites lifts/tests 22/22 PASS, gate ALL PASS (NEW Glide, LiftGlide, ParkCab). Next: the check Play (item 6).
 
 ## Open items
 
-- The build change for gust (d2), routed through dir5, once the design is settled.
-- The check Play (item 6) needs the GUST park: dir5 chooses the place.
+- gust's hall change (item 8, through dir5 to d2): cab floors to markers, no cablight rows or LiftCar lights. Until it
+  lands the two fixed ceiling panels stay visible (non-colliding).
+- `tests/parkcab.luau` embeds a 50-row extract of the hall.tower rows; it won't follow later hall table edits.
+- Only a Play shows: the rider planted on the gliding floor (HumanoidStateType), the car leaves sliding with the landing
+  leaves, the cab level at each stop, how far an onlooker sees riders lag.
