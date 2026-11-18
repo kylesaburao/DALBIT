@@ -12,6 +12,11 @@
 --                entry's name), pieceId, pieceState (Grill.state), ownHeld: boolean (the clicker's own held model) }
 --       intent { remote: "Grill" | "Act", args: { ... } (the remote's arguments), anim: act key of cfg.Anims? }
 --       the modifier makes any click a toast, whatever the hand holds (brief 37 answer 32)
+--   Interact.toast()                     -> intent: the toast, with any hand (a click with the modifier, or the toast key)
+--   Interact.drop(held)                  -> intent, or nil when nothing is held (check's "drop" rule): putting the held item back
+--   Interact.gapOf(intent)               -> the limiter's key for an intent: GRILL_GAP for the Grill remote, else the act
+--   Interact.targetOf(foodKind, isPiece) -> the click target's kind of a table item: a taken grill piece is food; no FoodKind,
+--                                           none; Meat, Glass and Bottle are their own; any other FoodKind is food
 --   Interact.check(act, facts, cfg)      -> true, or false and a reason: the server's test of an act
 --       facts { alive, seatKey (the diner's grill table, or nil), held (HeldKind?), tool (a carried tool is out, brief
 --               37), targetKey (the item's grill), targetKind (FoodKind or cfg.Piece), targetHeld (someone holds it),
@@ -32,6 +37,10 @@
 --                                           canToast admits; toPick are NPC diners with a free hand and a glass to pick
 --                                           up
 --   Interact.sipsFor(recipe, cfg)        -> the sips a glass of that recipe (SojuGlass, BeerGlass) gives from full
+-- Names (frozen tables, the one place a string is spelled): REMOTE (an intent's remote), ACT and ACTS (the Act remote's
+-- acts, by name and in order), GRILL_ACT and GRILL (the Grill remote's), GRILL_GAP (its limiter key), TARGET (a click
+-- target's kind), FOOD_KIND (the FoodKind values a click tells apart), HELD (the held kinds) and PIECE_STATE (the
+-- Grill.state values a click tells apart).
 -- Types: State, Target, Intent, Facts, Cfg, ToastDiner, Limiter.
 local Interact = {}
 
@@ -71,26 +80,63 @@ export type Limiter = {
 	forget: (who: any) -> (),
 }
 
+-- the remotes an intent names
+Interact.REMOTE = table.freeze({ Grill = "Grill", Act = "Act" })
 -- the acts (the Act remote's first argument) and the Grill remote's
-Interact.ACTS = table.freeze({ "pick", "bite", "sip", "pour", "toast", "drop" })
-Interact.GRILL = table.freeze({ "place", "flip", "take" })
+Interact.ACT = table.freeze({
+	pick = "pick",
+	bite = "bite",
+	sip = "sip",
+	pour = "pour",
+	toast = "toast",
+	drop = "drop",
+})
+Interact.ACTS = table.freeze({
+	Interact.ACT.pick,
+	Interact.ACT.bite,
+	Interact.ACT.sip,
+	Interact.ACT.pour,
+	Interact.ACT.toast,
+	Interact.ACT.drop,
+})
+Interact.GRILL_ACT = table.freeze({ place = "place", flip = "flip", take = "take" })
+Interact.GRILL = table.freeze({ Interact.GRILL_ACT.place, Interact.GRILL_ACT.flip, Interact.GRILL_ACT.take })
+-- the limiter's key for the Grill remote's acts (Kit.Food.Eat.Gaps names it)
+Interact.GRILL_GAP = "grill"
+-- the kinds a click lands on
+Interact.TARGET = table.freeze({ Piece = "piece", Meat = "meat", Food = "food", Glass = "glass", Bottle = "bottle" })
+-- the FoodKind values a click tells apart (Kit.Food.Eat.KindAttribute's)
+Interact.FOOD_KIND = table.freeze({ Meat = "Meat", Glass = "Glass", Bottle = "Bottle" })
+-- the held kinds (HeldKind)
+Interact.HELD = table.freeze({ Food = "Food", Glass = "Glass", Bottle = "Bottle" })
+-- Grill.state's values a click tells apart
+Interact.PIECE_STATE = table.freeze({ Done = "done", Burnt = "burnt" })
+
+local ACT, GRILL_ACT, TARGET, HELD = Interact.ACT, Interact.GRILL_ACT, Interact.TARGET, Interact.HELD
 
 -- the held kinds that join a toast as they are: a drink in hand (Hand.DRINKS' kinds by their legacy HeldKind)
-local TOAST_HELD: { [string]: boolean } = table.freeze({ Glass = true, Bottle = true })
+local TOAST_HELD: { [string]: boolean } = table.freeze({ [HELD.Glass] = true, [HELD.Bottle] = true })
 
 -- the item kinds a seated diner picks up, and the held kind each becomes
 local PICK_HELD: { [string]: string } = table.freeze({
-	Plate = "Food",
-	Stew = "Food",
-	Banchan = "Food",
-	Glass = "Glass",
-	Bottle = "Bottle",
+	Plate = HELD.Food,
+	Stew = HELD.Food,
+	Banchan = HELD.Food,
+	Glass = HELD.Glass,
+	Bottle = HELD.Bottle,
+})
+
+-- a click target's kind by its FoodKind: Meat, Glass and Bottle are their own
+local KIND_TARGET: { [string]: string } = table.freeze({
+	[Interact.FOOD_KIND.Meat] = TARGET.Meat,
+	[Interact.FOOD_KIND.Glass] = TARGET.Glass,
+	[Interact.FOOD_KIND.Bottle] = TARGET.Bottle,
 })
 
 -- the held kind a picked item becomes, or nil when it cannot be held; `piece` is cfg.Piece (a taken piece is food)
 function Interact.heldKindOf(kind: string?, piece: string): string?
 	if kind == piece then
-		return "Food"
+		return HELD.Food
 	end
 	return if kind ~= nil then PICK_HELD[kind] else nil
 end
@@ -98,8 +144,34 @@ end
 -- ---------------------------------------------------------------- the client: what a click means
 
 local function grill(action: string, target: Target, anim: string): Intent
-	local arg = if action == "place" then target.id else target.pieceId
-	return { remote = "Grill", args = { action, target.key, arg }, anim = anim }
+	local arg = if action == GRILL_ACT.place then target.id else target.pieceId
+	return { remote = Interact.REMOTE.Grill, args = { action, target.key, arg }, anim = anim }
+end
+
+function Interact.toast(): Intent
+	return { remote = Interact.REMOTE.Act, args = { ACT.toast }, anim = nil }
+end
+
+function Interact.drop(held: string?): Intent?
+	if held == nil then
+		return nil
+	end
+	return { remote = Interact.REMOTE.Act, args = { ACT.drop }, anim = nil }
+end
+
+function Interact.gapOf(intent: Intent): string
+	return if intent.remote == Interact.REMOTE.Grill then Interact.GRILL_GAP else intent.args[1]
+end
+
+function Interact.targetOf(foodKind: string?, isPiece: boolean): string?
+	if isPiece then
+		return TARGET.Food
+	end
+	if foodKind == nil then
+		return nil
+	end
+	local named = KIND_TARGET[foodKind]
+	return if named ~= nil then named else TARGET.Food
 end
 
 function Interact.click(state: State, clicked: Target?, _cfg: any?): Intent?
@@ -107,27 +179,29 @@ function Interact.click(state: State, clicked: Target?, _cfg: any?): Intent?
 	local held = state.held
 	-- a toast: the modifier with any hand, a drink, food or nothing (brief 37 answer 32), on any click
 	if state.modifier then
-		return { remote = "Act", args = { "toast" }, anim = nil }
+		return Interact.toast()
 	end
 	local kind = target.kind
 	-- the grill goes on with a hand full: placing, flipping and taking need a seat at the table
 	if state.seated and state.near and target.key then
-		if kind == "meat" then
-			return grill("place", target, "place")
-		elseif kind == "piece" then
-			local done = target.pieceState == "done" or target.pieceState == "burnt"
-			return grill(if done then "take" else "flip", target, if done then "take" else "flip")
+		if kind == TARGET.Meat then
+			return grill(GRILL_ACT.place, target, GRILL_ACT.place)
+		elseif kind == TARGET.Piece then
+			local done = target.pieceState == Interact.PIECE_STATE.Done
+				or target.pieceState == Interact.PIECE_STATE.Burnt
+			local action = if done then GRILL_ACT.take else GRILL_ACT.flip
+			return grill(action, target, action)
 		end
 	end
-	if held == "Bottle" then
-		if kind == "glass" and not target.ownHeld and state.near then
-			return { remote = "Act", args = { "pour", target.key, target.id }, anim = "pour" }
+	if held == HELD.Bottle then
+		if kind == TARGET.Glass and not target.ownHeld and state.near then
+			return { remote = Interact.REMOTE.Act, args = { ACT.pour, target.key, target.id }, anim = ACT.pour }
 		end
 		return nil
-	elseif held == "Glass" then
-		return { remote = "Act", args = { "sip" }, anim = "sip" }
-	elseif held == "Food" then
-		return { remote = "Act", args = { "bite" }, anim = "bite" }
+	elseif held == HELD.Glass then
+		return { remote = Interact.REMOTE.Act, args = { ACT.sip }, anim = ACT.sip }
+	elseif held == HELD.Food then
+		return { remote = Interact.REMOTE.Act, args = { ACT.bite }, anim = ACT.bite }
 	end
 	-- an empty hand picks nothing by a click on the world: the hand picks (its target snaps to the nearest item, the
 	-- topmost first; Remotes.Hand), so a click on whatever the pointer lands on never takes an item
@@ -141,7 +215,7 @@ function Interact.check(act: string, facts: Facts, cfg: Cfg): (boolean, string?)
 		return false, "dead"
 	end
 	local held = facts.held
-	if act == "pick" then
+	if act == ACT.pick then
 		if held ~= nil then
 			return false, "handFull"
 		elseif facts.seatKey == nil then
@@ -158,29 +232,29 @@ function Interact.check(act: string, facts: Facts, cfg: Cfg): (boolean, string?)
 			return false, "far"
 		end
 		return true
-	elseif act == "bite" then
-		return held == "Food", if held == "Food" then nil else "noFood"
-	elseif act == "sip" then
-		if held ~= "Glass" then
+	elseif act == ACT.bite then
+		return held == HELD.Food, if held == HELD.Food then nil else "noFood"
+	elseif act == ACT.sip then
+		if held ~= HELD.Glass then
 			return false, "noGlass"
 		elseif (facts.fill or 0) <= 0 then
 			return false, "emptyGlass"
 		end
 		return true
-	elseif act == "pour" then
-		if held ~= "Bottle" then
+	elseif act == ACT.pour then
+		if held ~= HELD.Bottle then
 			return false, "noBottle"
 		elseif (facts.fill or 0) <= 0 then
 			return false, "emptyBottle"
-		elseif facts.targetKind ~= "Glass" then
+		elseif facts.targetKind ~= Interact.FOOD_KIND.Glass then
 			return false, "notAGlass"
 		elseif facts.distance == nil or facts.distance > cfg.Reach then
 			return false, "far"
 		end
 		return true
-	elseif act == "toast" then
+	elseif act == ACT.toast then
 		return true
-	elseif act == "drop" then
+	elseif act == ACT.drop then
 		return held ~= nil, if held ~= nil then nil else "nothingHeld"
 	elseif table.find(Interact.GRILL, act) ~= nil then
 		if facts.seatKey == nil then

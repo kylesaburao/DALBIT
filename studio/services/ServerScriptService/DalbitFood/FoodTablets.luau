@@ -14,8 +14,9 @@
 -- an order to the table is in progress, THANK YOU once a meal there asked for the check) and TabletScreen.ATTR.OrderLine
 -- (the coming orders' items as one row, MenuLayout.orderLine over TableWatch.orderLines; none with nothing coming),
 -- which each client's TabletScreenClient draws; the server writes no note on the screen.
--- Open tables (Tables.classOf Open) get their Spots/<key> extent (SettingSpots.open: Pivot, Size, Class) as their place
--- is registered or changes, and lose their Spots folder when the place goes, stops being Open, or at reset.
+-- Open tables (Tables.classOf Open) get their Spots/<key> extent (SettingSpots.open: Pivot, Size, Class), their scrap dish
+-- (an entry in Settings/<key>, which ClearOpenTable leaves) and a Stand spot per seat as their place is registered or
+-- changes, and lose the spots and the dish when the place goes, stops being Open, or at reset.
 -- Open tables: one that holds food (an entry under Tables/<key> not in a hand) with no player
 -- Tables.near for Kit.Food.Open.ClearAfter posts FoodBus.postJob(Service.KIND.ClearOpenTable, key) (TableWatch.
 -- clearStep); on FoodBus.JobDone for it every entry there not in a hand goes (a drink carried off stays its holder's).
@@ -240,12 +241,12 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	-- changes; a place no longer Open loses its Spots folder
 	local function syncExtent(key: string, class: string?, wasOpen: boolean)
 		if class == Tables.CLASS.Open then
-			local ok, why = SettingSpots.open(m, key)
+			local ok, why = SettingSpots.open(m, key, world.settingsRoot)
 			if not ok then
 				report(tostring(why))
 			end
 		elseif wasOpen then
-			TableItems.unspot(key, nil)
+			SettingSpots.openGone(m, key, world.settingsRoot)
 		end
 	end
 

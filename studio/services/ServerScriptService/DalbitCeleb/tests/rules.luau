@@ -94,6 +94,7 @@ local CFG = {
 	Window = { 0.1, 0.5 },
 	Who = { Star = 2, Vip = 1 },
 	Overlap = 3,
+	WaitLimit = 100,
 	StarZones = { Rooms = 1, Terrace = 1 },
 	StarItineraries = { Hwa = 1, ["Hwa>Eclipse"] = 1 },
 	VipItineraries = { Hwa = 1, Umbra = 1 },
@@ -231,6 +232,15 @@ test("press: at the overlap cap a new visit is refused, but home still works", f
 	eq(CelebRules.press({ label = "B", star = "solo_b" }, active, CFG, fixed(0)).action, "Full", "a new star")
 	eq(CelebRules.press({ label = "RANDOM" }, active, CFG, fixed(0)).action, "Full", "random")
 	eq(CelebRules.press({ label = "A", star = "solo_a" }, active, CFG, fixed(0)).action, "Home", "the one in")
+end)
+
+test("gaveUp: a visit waiting for a table gives up at WaitLimit, not before; one in or sent home never", function()
+	local w = { since = 10 }
+	eq(CelebRules.gaveUp(w, 10 + CFG.WaitLimit - 1, CFG), false, "before the limit")
+	eq(CelebRules.gaveUp(w, 10 + CFG.WaitLimit, CFG), true, "at the limit")
+	eq(CelebRules.gaveUp(w, 10 + CFG.WaitLimit + 50, CFG), true, "after it")
+	eq(CelebRules.gaveUp({ since = 0, handle = {} }, 1e6, CFG), false, "brought in")
+	eq(CelebRules.gaveUp({ since = 0, home = true }, 1e6, CFG), false, "sent home")
 end)
 
 test("canStart: a visit sent home or on its way out holds no slot; one in the house with no leaving() still does", function()

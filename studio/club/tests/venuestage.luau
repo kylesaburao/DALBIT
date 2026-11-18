@@ -15,19 +15,6 @@
 local kitSrc, stubsHostSrc, stageSrc, bodySrc, danceSrc, venueDanceSrc, speechSrc, spotsSrc = ...
 local partSrcs = { select(9, ...) }
 -- VenueStage's parts, each required by the ones after it
--- ClubAnim with the clients' play off (the server-played path these tests drive): its switch and a controller's hooks
-local CLUB_ANIM_OFF = table.freeze({
-	on = function(): boolean
-		return false
-	end,
-	anim = function(): any
-		return {
-			on = function(): boolean
-				return false
-			end,
-		}
-	end,
-})
 local STAGE_PARTS = table.freeze({
 	"VenueStageParts",
 	"VenueStageDjActs",
@@ -60,7 +47,6 @@ local DanceTempo = require("../client/DanceTempo")
 local DjRoster = require("../DjRoster")
 local DjSwapRoute = require("../DjSwapRoute")
 local DjSwaps = require("../DjSwaps")
-local DjSwapWalk = require("../DjSwapWalk")
 local KeyedRandom = require("../client/Show/KeyedRandom")
 local MixShowStands = require("../../services/ReplicatedStorage/DalbitMix/MixShowStands")
 local MixVenues = require("../../services/ReplicatedStorage/DalbitMix/MixVenues")
@@ -138,6 +124,10 @@ end
 V3.__index = function(v: any, k: string): any
 	if k == "Magnitude" then
 		return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+	end
+	if k == "Unit" then
+		local m = math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+		return V3.new(v.X / m, v.Y / m, v.Z / m)
 	end
 	return rawget(V3, k)
 end
@@ -222,6 +212,57 @@ local function newAnimator(): any
 	}
 end
 
+-- the slots each client plays on a body's Animator (the Walk slot and the gait are its runner's own; Path and Seed
+-- are no tracks), by their attribute
+local PLAYED: { [string]: string } = {}
+for _, slot in { NpcAnimNames.Slot.Act, NpcAnimNames.Slot.Over, NpcAnimNames.Slot.Shot, NpcAnimNames.Slot.Pose } do
+	PLAYED[NpcAnimNames.SlotAttr[slot]] = slot
+end
+local ASSET = "rbxassetid://" -- an AnimationId's form
+
+-- a client as far as the tests read it: a published record of a played slot plays the body's track for its id (the
+-- first loaded, else one loaded now) at the record's rate, the slot's last track stopped (the same looped track again
+-- plays on at the new rate; a one-shot's new record, its seq changed, starts it again); a removed record stops it. An
+-- attribute set to the text it holds changes nothing, as in the engine
+local function clientPlay(animator: any, playing: { [string]: any }, attr: string, value: any)
+	local slot = PLAYED[attr]
+	if slot == nil then
+		return
+	end
+	if playing[attr] == value then
+		return
+	end
+	playing[attr] = value
+	local old = playing[slot]
+	if value == nil then
+		if old ~= nil then
+			old:Stop()
+		end
+		playing[slot] = nil
+		return
+	end
+	local rec = assert(NpcAnimRecord.decode(value), "a record")
+	local id = ASSET .. rec.id
+	local track: any = nil
+	for _, t in animator.tracks do
+		if t.id == id then
+			track = t
+			break
+		end
+	end
+	if track == nil then
+		track = animator:LoadAnimation({ AnimationId = id })
+	end
+	if old ~= nil and old ~= track then
+		old:Stop()
+	end
+	if not rec.looped or old ~= track or not track.isPlaying then
+		track:Play()
+	end
+	track.Speed = rec.rate
+	playing[slot] = track
+end
+
 -- a look's character, as ClubLooks.build gives it
 local function buildBody(): any
 	local animator = newAnimator()
@@ -246,8 +287,10 @@ local function buildBody(): any
 	function model.GetAttribute(_: any, name: string): any
 		return attributes[name]
 	end
+	local playing: { [string]: any } = {}
 	function model.SetAttribute(_: any, name: string, value: any)
 		attributes[name] = value
+		clientPlay(animator, playing, name, value)
 	end
 	function model.ScaleTo() end
 	model.tags = {}
@@ -493,6 +536,103 @@ local function start(opts: any?): any
 	function workspaceFake.WaitForChild(): any
 		return newInstance()
 	end
+	function workspaceFake.GetServerTimeNow(): number
+		return h.now
+	end
+
+	-- ClubAnim over the fakes: each record published on the body's slot attribute (NpcAnimRecord, as NpcAnimSlots
+	-- publishes NpcBody's), read back by h.record; a walk's legs as ClubAnim.walk runs them, each waiting out its seconds
+	-- on the fake clock (h.frame) with the body set on the leg's start and end poses
+	local shotSeq = 0
+	local function publish(npc: any, slot: string, rec: any)
+		npc.model:SetAttribute(NpcAnimNames.SlotAttr[slot], if rec ~= nil then NpcAnimRecord.encode(rec) else nil)
+	end
+	local function pose(npc: any, feet: any)
+		npc.root.Position = V3.new(feet.X, feet.Y + npc.humanoid.HipHeight + npc.root.Size.Y / 2, feet.Z)
+	end
+	local clubAnim = {
+		names = function(): any
+			return NpcAnimNames
+		end,
+		anim = function(C: any): any
+			return {
+				clock = NpcAnimNames.Clock,
+				priority = NpcAnimNames.Priority.Action,
+				shotPriority = NpcAnimNames.Priority.Action2,
+				serverNow = function(): number
+					return h.now
+				end,
+				id = function(name: string): number?
+					local id = C.Anim[name]
+					return if id ~= nil and id ~= 0 then id else nil
+				end,
+			}
+		end,
+		mark = function() end,
+		play = function(npc: any, _venue: string, slot: string, rec: any)
+			if not rec.looped and rec.seq == nil then
+				shotSeq += 1
+				rec = table.clone(rec)
+				rec.seq = shotSeq
+			end
+			publish(npc, slot, rec)
+		end,
+		shot = function(npc: any, id: number, opts: any)
+			shotSeq += 1
+			publish(npc, NpcAnimNames.Slot.Shot, {
+				id = id,
+				clock = NpcAnimNames.Clock.Server,
+				start = h.now,
+				rate = if opts ~= nil and opts.rate ~= nil then opts.rate else 1,
+				looped = false,
+				name = if opts ~= nil then opts.name else nil,
+				priority = if opts ~= nil then opts.priority else nil,
+				fade = if opts ~= nil then opts.fade else nil,
+				seq = shotSeq,
+			})
+		end,
+		stop = function(npc: any, slot: string)
+			publish(npc, slot, nil)
+		end,
+		pose = function(npc: any, feet: any)
+			pose(npc, feet)
+		end,
+		walk = function(npc: any, legs: { any }, isCurrent: () -> boolean): boolean
+			local w = { co = coroutine.running(), cut = false }
+			w.legs = legs
+			npc.fakeWalk = w
+			for _, leg in legs do
+				if leg.seconds > 0 then
+					pose(npc, leg.from)
+					taskFake.delay(leg.seconds, function()
+						if npc.fakeWalk == w and not w.cut then
+							resume(w.co)
+						end
+					end)
+					coroutine.yield()
+					if w.cut or not isCurrent() then
+						return false
+					end
+				end
+				pose(npc, leg.to)
+			end
+			npc.fakeWalk = nil
+			return true
+		end,
+		cancel = function(npc: any)
+			local w = npc.fakeWalk
+			if w ~= nil then
+				npc.fakeWalk = nil
+				w.cut = true
+				resume(w.co)
+			end
+		end,
+	}
+	-- the record a body's slot holds (nil: none)
+	function h.record(npc: any, slot: string): any
+		local text = npc.model:GetAttribute(NpcAnimNames.SlotAttr[slot])
+		return if text ~= nil then NpcAnimRecord.decode(text) else nil
+	end
 
 	local runService: any = {
 		Heartbeat = {
@@ -577,10 +717,6 @@ local function start(opts: any?): any
 		return chunk()
 	end
 
-	-- the switch off (Kit.Npc.ClientAnim's default): the server plays the bodies' tracks, as the fakes log
-	NpcAnimSlots.useSwitch(function(): boolean
-		return false
-	end)
 	local NpcBody = load(bodySrc, "NpcBody", {
 		["./NpcDrive"] = NpcDrive,
 		["./NpcGait"] = NpcGait,
@@ -611,7 +747,7 @@ local function start(opts: any?): any
 		["./DanceCrowd"] = DanceCrowd,
 		["./ClubStick"] = { HANDS = {} },
 		["./ClubLifeNames"] = ClubLifeNames,
-		["./ClubAnim"] = CLUB_ANIM_OFF,
+		["./ClubAnim"] = clubAnim,
 	})
 	local danceView = table.clone(Dance)
 	function danceView.start(options: any): any
@@ -801,7 +937,7 @@ local function start(opts: any?): any
 		["./DanceStint"] = DanceStint,
 		["./ClubCrowdThrow"] = ClubCrowdThrow,
 		["./DanceRecord"] = DanceRecord,
-		["./ClubAnim"] = CLUB_ANIM_OFF,
+		["./ClubAnim"] = clubAnim,
 	})
 	local Spots = load(spotsSrc, "ClubLifeSpots", {
 		["./ClubLifeDeps"] = deps,
@@ -832,7 +968,7 @@ local function start(opts: any?): any
 		},
 		["./VenueDance"] = VenueDance,
 		["./VenueFloor"] = VenueFloor,
-		["./ClubAnim"] = CLUB_ANIM_OFF,
+		["./ClubAnim"] = clubAnim,
 		-- the stadium's door pass (its own test is stadiumdoors.luau): here every walk runs unheld
 		["./StadiumDoorPass"] = {
 			new = function(): any
@@ -849,7 +985,6 @@ local function start(opts: any?): any
 		["./DjRoster"] = DjRoster,
 		["./DjSwapRoute"] = DjSwapRoute,
 		["./DjSwaps"] = DjSwaps,
-		["./DjSwapWalk"] = DjSwapWalk,
 		["./ClubLifeNames"] = ClubLifeNames,
 		["./ClubLifeSpeech"] = Speech,
 		["./ClubLifeVenue"] = ClubLifeVenue,
@@ -1002,7 +1137,7 @@ local function idsOf(names: { string }, anim: { [string]: number }): { [string]:
 	for _, name in names do
 		local id = anim[name]
 		check(id ~= nil and id ~= 0, name .. " has an animation id in Kit.ClubLife.Anim")
-		out["rbxassetid://" .. id] = true
+		out[ASSET .. id] = true
 	end
 	return out
 end
@@ -1283,7 +1418,7 @@ test("a drop's move plays once at Action2 over the hype DJs' looped act, on the 
 	h.tick()
 	eq(#npc.animator.tracks, loaded + 1, "one track loaded for the move")
 	local drop = npc.animator.tracks[loaded + 1]
-	eq(drop.id, "rbxassetid://" .. CL.Anim[DROP_MOVE], "the venue's drop move")
+	eq(drop.id, ASSET .. CL.Anim[DROP_MOVE], "the venue's drop move")
 	eq(drop.Priority, action2(h), "at Action2")
 	eq(drop.Looped, false, "not looped")
 	eq(drop.isPlaying, true, "playing")
@@ -1324,6 +1459,7 @@ test("a drop's move says each hype DJ's line at a counter: the headliner and the
 	h.tick()
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0) -- the moves start now: their lines are said
 	eq(#h.said, #HYPE, "one line a DJ on stage")
 	for _, name in HYPE do
 		eq(linesOf(h, h.bodies[name]), 1, name .. "'s line")
@@ -1346,6 +1482,7 @@ test("an entry naming no hype action says DjHype, ECLIPSE's", function()
 	h.tick()
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0) -- the moves start now: their lines are said
 	eq(#h.said, #HYPE, "one line a DJ on stage")
 	for _, line in h.said do
 		eq(line.action, StaffLines.ACTION.DjHype, "the line")
@@ -1378,8 +1515,10 @@ test("no staff speech: the line is warned once across DJs and drops, and the mov
 	local loaded = #npc.animator.tracks
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0)
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0)
 	eq(npc.animator.tracks[loaded + 1].plays, 2, "the move plays at each drop")
 	eq(#h.warnings, 1, "one warning: " .. table.concat(h.warnings, "; "))
 	check(string.find(h.warnings[1], "ClubLifeSpeech", 1, true) ~= nil, "it names the module")
@@ -1527,9 +1666,9 @@ test("the DJs on stage dance distinct moves, and a DJ swapped in takes one none 
 	end
 end)
 
--- whether the body's on its spot still, as it spawned
+-- whether the body has left from: set off it, or on a walk under way (its Path legs, which the clients move it along)
 local function moved(h: any, npc: any, from: any): boolean
-	return (npc.root.Position - from).Magnitude > h.NpcBody.rootHeight(npc) / 4
+	return npc.fakeWalk ~= nil or (npc.root.Position - from).Magnitude > h.NpcBody.rootHeight(npc) / 4
 end
 
 test("a swap: the DJ coming sets off before the change, the DJ going at it, the door held and let go", function()
@@ -1611,31 +1750,36 @@ test("the track playing while the bodies spawn is not lost: the first change aft
 end)
 
 test(
-	"a swapping DJ walks anchored, upright at its hip height over the route's feet, on its walk track with no act",
+	"a swapping DJ walks anchored, upright at its hip height over the route's feet, on its walk gait with no act",
 	function()
 		local h = start()
 		h.pump()
 		h.tick()
 		local coming = h.bodies[VENUE.Djs.Cast.Hype[VENUE.Djs.OnStage]]
-		local walk = coming.baseTracks[h.NpcBody.Track.Walk]
 		h.left = 0
 		h.tick()
 		h.frame(2)
 		h.frame(1)
 		eq(coming.root.Anchored, true, "anchored")
 		eq(coming.action, nil, "no act")
-		eq(walk.isPlaying, true, "its walk track")
+		-- the gait is the clients' to play: its base the walk's for the speed, and each leg a Path of that speed
 		local speed = coming.humanoid.WalkSpeed
-		check(
-			math.abs(walk.Speed - speed / (CL.WalkStride * coming.humanoid.HipHeight / CL.StrideHipHeight)) < 1e-9,
-			"at the speed's rate"
+		local gait = h.NpcBody.gait(
+			speed,
+			coming.humanoid.HipHeight / coming.cfg.StrideHipHeight,
+			coming.baseTracks[h.NpcBody.Track.Run] ~= nil,
+			coming.cfg
 		)
+		eq(coming.base, gait, "its walk base")
+		local leg = assert(coming.fakeWalk, "a walk under way").legs[1]
+		local run = V3.new(leg.to.X - leg.from.X, 0, leg.to.Z - leg.from.Z).Magnitude
+		check(math.abs(run / leg.seconds - speed) < CLOSE, "its first leg at the walking speed")
 		-- the feet are on the green room's floor, the root its height above
 		local feet = coming.root.Position.Y - h.NpcBody.rootHeight(coming)
 		check(math.abs(feet - h.route.inside.z) < 1e-6, "its feet on the plan's floor: " .. feet)
 		h.left = nil
 		h.landAll()
-		eq(walk.isPlaying, false, "the walk track stops on arrival")
+		eq(coming.base, nil, "the walk base ends on arrival")
 		check(coming.action ~= nil, "and its act plays")
 		eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
 	end
@@ -1753,22 +1897,25 @@ test("a walk clears the act and the lock leaves it; on arrival it is retimed", f
 	near(track.Speed, DanceTempo.rate(npc.actName, BPM, false), "retimed on arrival")
 end)
 
-test("a drop's move plays at the rate, after the DJ's lag when the drop is still in its lag", function()
+test("a drop's move is published at the rate, to begin after the DJ's lag when the drop is still in its lag", function()
 	local h = start()
 	h.pump()
 	h.tick()
 	local npc = h.bodies[HYPE[1]]
-	local loaded = #npc.animator.tracks
 	local key = h.key()
 	publishTempo(h, key)
 	h.pos = 10
 	table.insert(h.events, { kind = PEAK_KIND, time = 10 })
 	h.tick()
-	local drop = npc.animator.tracks[loaded + 1]
-	eq(drop.isPlaying, false, "it waits for its lag")
+	local rec = assert(h.record(npc, NpcAnimNames.Slot.Shot), "the drop's move is published")
+	eq(rec.clock, NpcAnimNames.Clock.Music, "on the song's clock")
+	eq(rec.track, key, "on the playing track")
+	check(rec.start > h.pos, "it begins after the song's place now: " .. rec.start)
+	check(rec.start <= h.pos + CL.MomentLag.cap, "within the lag's cap: " .. rec.start)
+	near(rec.rate, DanceTempo.rate(DROP_MOVE, BPM, false), "at the track's rate")
+	eq(#h.said, 0, "its line waits for it")
 	h.frame(CL.MomentLag.cap + 1)
-	eq(drop.isPlaying, true, "then plays")
-	near(drop.Speed, DanceTempo.rate(DROP_MOVE, BPM, false), "at the track's rate")
+	eq(#h.said, #HYPE, "and is said as it begins")
 end)
 
 test("a stop while a drop's move waits for its lag plays nothing", function()
@@ -2026,6 +2173,7 @@ test("a hold: the DJs dance the drop and say no line, the stage shows the player
 	local loaded = #npc.animator.tracks
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0)
 	eq(#h.said, 0, "no line while held")
 	eq(#npc.animator.tracks, loaded + 1, "the drop move still plays")
 	h.track += 1
@@ -2037,6 +2185,7 @@ test("a hold: the DJs dance the drop and say no line, the stage shows the player
 	h.tick()
 	table.insert(h.events, DROP)
 	h.tick()
+	h.frame(0)
 	check(#h.said > 0, "the lines come back after the hold")
 	eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
 end)

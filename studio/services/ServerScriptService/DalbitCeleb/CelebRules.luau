@@ -28,6 +28,8 @@
 --                                        -- already sent home, still on its way out, doesn't stop it; RANDOM's draw
 --                                        -- skips only the acts in and not sent home), { action = ACTION.Full } at the
 --                                        -- overlap cap
+--   CelebRules.gaveUp(visit, t, cfg)     -- whether a visit waiting for a table (no handle, not sent home) that began
+--                                        -- waiting at visit.since has waited cfg.WaitLimit seconds by time t
 --   CelebRules.REASON                    -- the STAFF panel's answers (Kit.Celeb.ReasonText's keys): Started, SentHome,
 --                                        -- Full, Unknown (a key no chip has) and Waiting (a visit waiting for a table)
 --   CelebRules.party(who, cfg, rng)      -- the party (48, 49, 69, 71): { stars, vips, entourage (roles), lobby
@@ -106,6 +108,7 @@ CelebRules.REASON = table.freeze({
 -- a visit as canStart counts it (the runtime's record): sent home, or brought in with the house's handle on its party
 export type Handle = { leaving: (() -> boolean)? }
 export type Counted = { act: string, home: boolean?, handle: Handle? }
+export type Waiter = { handle: any?, home: boolean?, since: number }
 
 -- Park-Miller's modulus and multiplier (the minimal standard generator), and a prime folding the night into the seed
 local MODULUS, MULTIPLIER, NIGHT_STRIDE = 2147483647, 48271, 7919
@@ -236,6 +239,10 @@ function CelebRules.canStart(active: { any }, cfg): boolean
 		end
 	end
 	return n < cfg.Overlap
+end
+
+function CelebRules.gaveUp(visit: Waiter, t: number, cfg): boolean
+	return visit.handle == nil and visit.home ~= true and t - visit.since >= cfg.WaitLimit
 end
 
 function CelebRules.press(chip, active: { any }, cfg, rng)

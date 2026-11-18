@@ -1,83 +1,80 @@
 # Director handoff
 
-## Live, session dir4 (2026-11-16)
+## Live: session dir5 (2026-11-17, resumed from the dir4 close-up below)
 
-Serves running (`places.sh serve 34872 34874 34873 34875`, the user connected all four), auto-pull up. The user picked
-all three test places and the work: "npc-clock (Recommended), sky-car (Recommended), Check for other deferred code
-review or quality tasks". Builders started: **npc-clock** on TestPlace (34874, from docs/builders/npc-clock.md),
-**sky-car** on TestPlace2 (34873, from docs/builders/sky-car.md; item 72 night capture first; MOONLIGHT release must be
-asked again), **quality** on TestPlace3 (34875, new: read-only survey of deferred review and quality items into
-docs/builders/quality.md; the user picks what to fix).
-Since: item 72 accepted (brief 69 items 75-76); sky-car idle on TestPlace2 (item 73 caveats and cleanup unpicked).
-quality's surveys landed (d73393ca7); the user's picks are brief 70 (99850f0b7): fixes F6-06, F3-05, F1-16, dead and
-duplicate code, and all eight PlayKit tools synced into every place. quality is building both.
-"Do all cleanups now" (brief 70 items 4-5, 2b9b4167b): sky-car does its item 73 caveats and cleanup, then typing debt
-outside studio/npc; quality the rest of the survey plus F5-01 and the scrap spots (F1-17, "Build them"); npc-clock,
-after its in-flight work, F4-06, the npc debt and npc-efficiency; new builder **rust** (no place) the brief 62
-rewrites; a Sonnet helper removes merged worktrees and branches. Gate unchanged (the user's word).
-Housekeeping done (worktrees 393 to 172, branches 1519 to 441); it removed the testplace4/5/8 checkouts, recreated
-at main (rule in rojo.md, 4278e45b6). The **interviewer** peer session interviews the user on new requests and
-messages briefs (DIRECTOR.md "Who does what"). Brief 71 (order-progress row) went to new builder **food** on
-TestPlace4 (34876, served and connected). Rust scope: brief 70 item 7.
-Briefs 72 (table meshes) and 73 (grill capacity; bug first) from the interviewer: 73 to food, 72 to new builder
-**meshes** on TestPlace5 (34877, served and connected). Mesh exception in rules.md and DECISIONS Q2 (8e6f6b1fa).
-Briefs 74 (eating depth) to food, 75 (sky car exit) to sky-car, 76+77 (laser patterns, stadium brightness) to new
-builder **lasers** on TestPlace6 (34878, connected). npc-clock E released (brief 61 item 243): landing, then a MOONLIGHT
-check Play, then ask the user to save. quality's integration Play on TestPlace3 at 1d15d3b93. meshes' open questions
-1, 3, 8 are with the interviewer. Rules added: rojo.md test-place checkouts kept, stale Buildings rebuilt before Play;
-rules.md proven-identical refactors land early (b2826532b); implementer logs per branch.
+Places open: MOONLIGHT (34872), TestPlace (34874, 3464c6a55), TestPlace2 (34873, 361bbd95b), TestPlace3 (34875,
+1d15d3b93); serves and the main auto-pull started, the user connected all four. TestPlace4-6 closed.
+Builders started this session from their area files (the user chose all eight areas): **npc-clock** (TestPlace),
+**sky-car** (TestPlace2), **quality** (TestPlace3), and offline **food**, **lasers**, **meshes**, **rust**, **gust**.
+Plays for food (71+73 recheck), lasers (brief 76 item 13) and meshes wait for a place.
+Lasers' open questions answered by the director, keeping today's build: no RoomShow means no gate; STAFF force at
+room level draws (fix stepOf LEVELS); merged onset all-or-nothing and STAFF unchopped accepted; score follows brief 76.
+Director to-do: point the skill's `msizes disk` line at `tools/rs/bin/msizes` once
+`rust-msizes-bin` lands.
 
-## Close-up, session dir3 (2026-11-14; the user: "Shutdown session now")
+## Close-up, session dir4 (2026-11-17; the user: "Begin closing up this session. We will resume all current work later.")
 
-MOONLIGHT saved by the user after the sky car turn and the lamp fix. No builder survives; serves and auto-pull stopped
-(`places.sh stop`). Checkouts at the stop: MOONLIGHT main, TestPlace e90ee2f7e, TestPlace2 24e6635c1, TestPlace3 afa67a72c.
+**No builder and no interviewer survives.** The interviewer peer session shut down at the user's request; do not assume
+one exists. A new director asks every design question itself (AskUserQuestion), or starts a new interviewer only if
+the user opens one (DIRECTOR.md "Who does what"). Each area's pause record (top of `docs/builders/<name>.md`) holds
+its branches, shas, held work and its first resume action; start new builders from those files.
 
+**MOONLIGHT:** saved by the user after npc-clock's E landed (brief 61 item 244). Since that save, main synced only
+runtime fixes that passed their Play checks (quality's fix-dead, kit-core, fix-settings, fix-booth, and q70-batch: ten more
+Play-passed fixes, landed at close-up, main 33983bd86). Nothing else was written. The user saved MOONLIGHT again at the close-up ("Saved"), after those fixes synced; no MOONLIGHT turn ran. Rojo serves and the auto-pull are stopped (`places.sh stop`, confirmed: no `rojo serve` left). At the stop the
+director also stopped orphaned loops (sky-car and food log watchers) and rust's `rust-62-prodguard` check.sh run
+(cargo test, unfinished: rerun it at resume). No job, lock or hold remains; all 32 pool slots free.
 
-Serves running (`places.sh serve 34872 34874 34873 34875`, the user connected all four). Builders started this session
-from their area files: **npc-clock** on TestPlace (34874; critical path: move to main, symlink check, spike Play B, then
-C), **sky-car** on TestPlace2 (34873; land edge+speed, then plate; the MOONLIGHT release has expired, so ask the user
-again when its turn is ready), **b6** on TestPlace3 (34875; offline numerics Rust port; its regeneration lands after
-npc-clock's A+C landing). The user picked all three areas and all three test places.
-Since: b6 landed the numerics Rust check (58f565553) and was wound down on the user's word ("Wind b6 down"); 27 spent b6
-worktrees removed on the user's yes (k-bbq-roblox-b6-20 kept: untracked docs/builders/b6-club.md). seat-fix (sonnet
-helper) owns the user's sky car lobby armchair bug (landing branch seat-fix-armchairs). sky-car's plate landing waits for
-npc-clock's A+C landing; then one MOONLIGHT turn (car template + Towers page) needs the user's release.
-**Stopped at usage 98% (the user: "Please do not further expand scope").** npc-clock: A+C landed e90ee2f7e, fix1
-eac8f6523; switch still off; next steps in docs/builders/npc-clock.md (FAIL 1 stadium DJ offset open, E WIP d06eab4c1).
-sky-car: turn69-74 swapped into MOONLIGHT (template +48, 4 armchair Seats); Play PASS except item 72 lamps dark
-fixed at 1e031c2dc on the user's word ("make the one line fix and just deliver without playtest"; synced into
-MOONLIGHT, unplayed). Next: a night capture of the lit plate and lamps for item 72's acceptance. Next: docs/builders/sky-car.md (5d322a4c5).
+**Test places at the stop** (each holds unsaved test state; rebuild the Building before a Play that reads build output):
+TestPlace 3464c6a55 (npc-clock desk fix) · TestPlace2 361bbd95b (sky-car caveats/75/80) · TestPlace3 1d15d3b93
+(quality) · TestPlace4 a9ff5c826 (food 71+73, Building rebuilt) · TestPlace5 2a4e55974 (meshes, unused) · TestPlace6
+832daf710 (lasers 77/78; fresh Building and Seoul root). The user opens places; ask which are open at resume.
 
-## Close-up, session dir2 (2026-11-14; the user: "Begin shutting down. get all work documented then close the session")
+**Areas and first resume actions** (detail in each area file's pause record):
+- **npc-clock** (TestPlace): E live. Desk fix `npc-clock/skycar-desk` 3464c6a55: gate, TestPlace Play, land.
+  Then F4-06 (`npc-clock/f4-06`), brief 72 item 17 NPC bites (`npc-clock/npc-bites`, after food's FoodBus.npcBite),
+  npc debt, A1/B2/B3, F4-05/07, ledge clearing, SkyCarBodies.join after sky-car's caveats land.
+- **sky-car** (TestPlace2): finish `sky-car-80-height` 527888fed (clearance on its own line; tests, gate), one
+  TestPlace2 move, car template rebuild, one Play covering caveats 1+3, brief 75 and brief 80, land. Kit cleanup:
+  C0d ready (`sky-car-70-train`), C10/C6c/shops/arch/values2 to re-prove and land as one batch; C7 waits for rust's
+  Production guard; final empty-diff MOONLIGHT rebuild.
+- **quality** (TestPlace3): q70-batch landed (33983bd86). Next Play (add an F6-06 check): q70-douse (server-laid stew pot)
+  and q70-moon; then q70-pk (PlayKit tools); brief 74 Dip/Blow on q74-acts after food's skeleton. Held for a MOONLIGHT
+  turn: q70-ledge, q70-dupes (street sound names), q70-buildperf (club/stadium rig gating).
+- **food** (TestPlace4): gate on `food-play` 8402a5c75, move TestPlace4, recheck Play (Reduce Motion, detour 1.6),
+  reviewer, land 71+73. Then brief 74 (`food-74` + s1/s3/s4 to merge), brief 72 item 18 drink vessels (parts recipes).
+- **meshes** (TestPlace5): merge `meshes-72-gen` into `meshes-72`, check, restart one Opus-high modeller per family
+  (m1-m7 branches), Sonnet judge loop (flag at 6 rounds), then the user's review sheet and uploads.
+- **lasers** (TestPlace6): `lasers-77` (briefs 77+78) passed its TestPlace6 Play and reviewer (the director stopped its
+  land.sh by mistake at close-up, before any push): rebase and land it first. Then merge the six brief 76 package
+  branches onto `lasers-76` (cap first, fire last), suites and gate once, ask for the regeneration hold; six open
+  questions for the user are in the pause record.
+- **rust** (no place): land `rust-msizes-bin`; plan stage 3 then merge 2b+3 into `rust-62-plan`, stage 4
+  (npc_approaches), FAIL parity, switch (CLAUDE.md/.claude/agents diff to the director); kit fix for the line-17234
+  loop, then the Production guard (unblocks sky-car's C7). Note: land.sh's LANDED label may name the wrong branch when
+  another landing is queued; check.
+- **gust** (no place): brief 79: find why the park ceiling still reads orange with Soffits at 0.3 and shadows off
+  (other ceiling lights? shadows-off not taking?), the pond needs its own light, then one read-only tuning Play in
+  MOONLIGHT for the user's yes (it needs a new release: the released Plays were used this session). Brief 81
+  (`gust-old-junction` 7c9afedfb) waits for q70-dupes and sky-car's Context split, then its context turn.
 
-**No builder survives the session.** sky-car, npc-clock and b6 are stopped; each closed at a safe point with no helper
-or job running. A new director runs `/moonlight-director` "On taking the role", asks the user which work to pick up and
-starts new builders from these area files. Rojo serves and the auto-pull are stopped (`places.sh stop`). Checkouts at the
-stop: MOONLIGHT main, TestPlace 6c6aa18ad, TestPlace2 4966944ca. Nothing was written to MOONLIGHT this session and it
-needs no save; main at the stop syncs only the switched-off npc-clock skeleton into it.
+**Notes for the next director:** F6-06 (settings shutdown save, landed in q70-fix-settings) had no Play item, only
+offline tests: add a check to quality's next Play. ROADMAP has no rows for briefs 70-81 yet: add them at resume. The
+director skill's `msizes disk` line still names the PATH copy; point it at `tools/rs/bin/msizes` once
+`rust-msizes-bin` lands. The stray scratchpad meshes worktrees (m4, m6, rs, rsgen) had uncommitted work, committed by
+the director as "(WIP, paused)" and pushed. sky-car's `sky-car-70-shops` (f8abdb838, proven) grows Shops.luau to about 2,334 lines (StyLua), over the length rule:
+split it when rust's boutique.py port lands; `sky-car-70-arch` and `-values2` still need their suites and gate. TestPlace6's checkout sha 832daf710 predates lasers-77's rebase (the branch
+on origin holds the current work).
 
-**The user's answers this session:** brief 69 item 71 (MOONLIGHT release for the sky car: "Release all three
-(Recommended)"; "No end time (Recommended)"; the release was for this session, so ask again) and item 72 (plate and
-lamps); ROADMAP numerics digest: "Full Rust rewrite of the check"; brief 61 item 242 carries dir2's calls on npc-clock's
-plan. New rule: BUILDER.md, numerics-input edits ride the step that needs them, sharing one regeneration (d1f179f07).
+**Waiting on the user:** the GUST park look (after gust's next Play); the meshes review sheet and uploads; brief 74's
+animation uploads; the F1-16 two-player test (USER_REQUIRED_ACTIONS); MOONLIGHT turn releases: quality (ledges, sound
+names, rig gating), gust (park lights; brief 81 context turn), sky-car (final Kit rebuild).
 
-**Areas (each area file holds the branches, what's left and the first action):**
-- **sky-car** (`docs/builders/sky-car.md`, 5d364b137; design `docs/detail-notes/68/item64-design.md`): branches
-  sky-car-edge 5f1d0fd3d (item 68 deck edge, Blockcast footprint; tests and gate pass) and sky-car-speed 0fb53385b
-  (item 70, CruiseShare 1.5; tests and gate pass), unmerged, to land together; sky-car-plate has no code (items 64/72
-  plus item 36's belly light). Then the rebuild turn and one MOONLIGHT Play (needs the user's release again). Open for
-  the user: with all four pads past the Guard, should the car steer back to the deck; should anyone or anything under
-  the hull hold the car off; how a fleet car looks dark (design note point 8, recommended: lit parts transparent, lights
-  off).
-- **npc-clock** (`docs/builders/npc-clock.md`, ebc29f194): brief 61 item 242. Step A landed (02862f395 baseline,
-  a738d3e28; switch `Kit.Npc.ClientAnim = false`). First action: move TestPlace to main, check ReplicatedStorage.DalbitNpcs
-  has the four new symlinked modules (NpcAnimNames, NpcAnimRecord, NpcAnimPlace, NpcGait; docs/ops/rojo.md symlink
-  remedy), and check MOONLIGHT the same way; then the spike Play (B). WIP: npc-clock/slots f17d45bea (4 type errors),
-  npc-clock/reroutes 132828cb4 (mostly done, untested). C(b), C(c), C(d) not started; C(d) has one technical choice in
-  the area file.
-- **b6** (`docs/builders/b6.md`, deff2265a): numerics check Rust port on b6-numcheck 19d0e8c2a, parity proven on the
-  unmodified tree; the comment-blind digest, stamp subcommand and switch-over are left. Its regeneration lands after
-  npc-clock's A+C landing.
+**Briefs this session:** 70 (cleanups, PlayKit), 71-81 (written by the interviewer; answers recorded in each). Rules
+added: rojo.md (test-place checkouts kept; stale Buildings rebuilt before Play; vanishing-folder move procedure;
+symlink target edits need a probe), BUILDER.md (Play check before landing runtime; land in batches), implementer.md
+(per-branch logs; report to the briefing builder; stop only your own pid), rules.md (proven-identical refactors land
+early), captures.md (grey frames; reliable Play capture form), DECISIONS (no cross-player feeding; Q2 mesh exception).
 
 ## Earlier states
 

@@ -5,9 +5,7 @@
 -- (each an overlay) ends it, and LifeBodies ends it when any other action starts on the body outside the overlay
 -- (DalbitFood's sips, bites and toasts, a hiccup); LifeWalkers.guestIdle asks here first at each activity pick, so a
 -- pose ends by its own hold (Leave: the next pick waits its fade) before the next bite, and a pose no pick ended by
--- DinerPoses.backstop seconds stops then (warned). At that backstop, and at each pick, any pose track still playing
--- outside the slot is stopped too (LifeBodies.stopStrays, warned), whatever the slot holds. However it ends, the
--- guest's next pick is an activity, at the time it was (so an action that cut the pose plays out). A guest is busy (no pose) while any action plays on its body (LifeBodies.busy). Its tablemates are everyone
+-- DinerPoses.backstop seconds stops then (warned). However it ends, the guest's next pick is an activity, at the time it was (so an action that cut the pose plays out). A guest is busy (no pose) while any action plays on its body (LifeBodies.busy). Its tablemates are everyone
 -- seated at its seat group or its table (DinerPoses.sameTable), of any party, and their poses count until their fade
 -- ends (LifeBodies.fading).
 --
@@ -104,8 +102,8 @@ local function taken(m: Member): { [string]: boolean }
 	return DinerPoses.taken(mates, os.clock())
 end
 
--- the guest's pose started as its count-th on the slot's track: one no pick ended stops after DinerPoses.backstop
--- seconds (warned), and then any pose track of the body still playing outside the slot stops (LifeBodies.stopStrays)
+-- the guest's pose started as its count-th on the slot: one no pick ended stops after DinerPoses.backstop seconds
+-- (warned)
 local function started(m: Member, pose: string, hold: number)
 	local npc = m.npc
 	local track = npc.overlay
@@ -118,8 +116,6 @@ local function started(m: Member, pose: string, hold: number)
 		if m.poses == count and m.npc == npc and npc.overlay == track then
 			warn("LifePoses: " .. tostring(m.name) .. "'s " .. pose .. " outlived its hold unpicked; stopped")
 			LifeBodies.overlay(npc, nil)
-		else
-			LifeBodies.stopStrays(npc)
 		end
 	end)
 end
@@ -131,7 +127,6 @@ end
 
 function LifePoses.between(m: Member): boolean
 	local npc = m.npc
-	LifeBodies.stopStrays(npc)
 	local name: string? = npc.overlayName
 	local result = DinerPoses.decide({
 		ready = READY,

@@ -3,8 +3,8 @@
 -- the Seoul plan: no typed coordinate. Pure: no Roblox API, no Kit, the plan's tables and the values passed in, so the
 -- offline test (studio/club/tests/djswaproute.luau) runs it on the real SeoulPlan.
 --
--- The server moves the body along these points (DjSwapWalk) and nothing stops it, so no leg may run through a solid part; the
--- offline test checks every leg against the plan's. The way up, from a waiting spot: the point inside the room level with the
+-- The body walks these points as Path legs (VenueStageSwaps, ClubAnim.walk) and nothing stops it, so no leg may run through
+-- a solid part; the offline test checks every leg against the plan's. The way up, from a waiting spot: the point inside the room level with the
 -- door's open leaf's tip; the room's door gate, centred; the point on Gallery A's axis outside it; Gallery A's pit end, stepping up
 -- onto the pit's floor; round the Stage spiral on that floor, its stair's plan box plus inset clear (east of it on the
 -- gallery's axis, its south-east corner, south of the foot landing); the spiral's foot landing, its flights and landings in

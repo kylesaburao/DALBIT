@@ -160,6 +160,7 @@ function CelebRuntime.new(deps)
 			lobbyDelay = cfg.LobbyDelay,
 			home = false,
 			handle = nil,
+			since = now(),
 			guards = guards,
 			leads = leads,
 			seating = seatingFor(who, cast.seated),
@@ -399,6 +400,20 @@ function CelebRuntime.new(deps)
 			end
 			if not busy and rules.canStart(visits, cfg) then
 				start(who)
+			end
+		end
+	end
+
+	-- a visit still waiting for a table after cfg.WaitLimit gives up: it is sent home as R.sendHome does a waiting
+	-- visit, and is gone
+	local function expire()
+		local t = now()
+		for i = #visits, 1, -1 do
+			local v = visits[i]
+			if rules.gaveUp(v, t, cfg) then
+				v.home = true
+				stopSet(v)
+				table.remove(visits, i)
 			end
 		end
 	end
@@ -790,6 +805,7 @@ function CelebRuntime.new(deps)
 	end
 
 	function R.step(n)
+		expire()
 		schedule(n)
 		meetings()
 		chefs()

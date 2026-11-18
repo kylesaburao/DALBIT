@@ -1,12 +1,10 @@
 --!strict
--- Offline tests of DjSwaps (studio/club/DjSwaps.luau), its adapters fakes, and DjSwapWalk (studio/club/DjSwapWalk.luau): a
--- swap's order, the lead, the door's hold by route position, a change during a walk, a walk back, a stop, the two sets, the
--- feet along a leg.
+-- Offline tests of DjSwaps (studio/club/DjSwaps.luau) and its adapters fakes: a swap's order, the lead, the door's hold by
+-- route position, a change during a walk, a walk back, a stop, the two sets.
 -- Run from the repo root:
 --     luau studio/club/tests/djswaps.luau
 local DjSwapRoute = require("../DjSwapRoute")
 local DjSwaps = require("../DjSwaps")
-local DjSwapWalk = require("../DjSwapWalk")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -355,13 +353,6 @@ test("a stop lets a held door go and nothing runs after", function()
 	eq(#h.log, n, "nothing after the stop")
 end)
 
-local POINTS = {
-	{ x = 0, y = 0, z = 0 },
-	{ x = 6, y = 8, z = 5 }, -- 10 flat
-	{ x = 6, y = 8, z = 7 }, -- a step up with no run
-	{ x = 6, y = 18, z = 7 },
-}
-
 test("two sets: the DJ coming walks to the set of its play, the DJ going down from the stage's set", function()
 	local h = harness(nil, function(play: number): number
 		return if play >= 2 then 2 else 1
@@ -394,37 +385,6 @@ test("two sets: a DJ coming that reaches a set the stage has left (two changes i
 	eq(h.swaps.onCounter(COMING), true, "it stands")
 	eq(#h.warns, 1, "one warning")
 	check(string.find(h.warns[1], DjSwaps.REASON.LEFT_SET, 1, true) ~= nil, "the reason")
-end)
-
-test("a walk's feet run each leg's height evenly along its flat run, at the speed, facing along the leg", function()
-	local w = DjSwapWalk.new(POINTS, 1, 4, 2)
-	eq(DjSwapWalk.step(w, 2.5), false, "half along")
-	eq(w.x, 3, "x")
-	eq(w.y, 4, "y")
-	eq(w.z, 2.5, "the height half up")
-	eq(w.yaw, math.atan2(8, 6), "along the leg")
-	eq(DjSwapWalk.step(w, 5), false, "over the corner and its step")
-	eq(w.x, 6, "on the next leg")
-	eq(w.y, 13, "5 studs along it")
-	eq(w.z, 7, "up the step")
-	eq(w.yaw, math.pi / 2, "turned")
-	eq(DjSwapWalk.step(w, 100), true, "arrived")
-	eq(w.y, 18, "on the last point")
-	local exact = DjSwapWalk.new(POINTS, 1, 4, 2)
-	eq(DjSwapWalk.step(exact, 5 - 0.5), false, "not yet")
-	eq(DjSwapWalk.step(exact, 0.5), false, "the first leg's end")
-	eq(DjSwapWalk.step(exact, 5), true, "the length over the speed")
-end)
-
-test("a walk starts and ends on the points asked, and with no speed arrives at once", function()
-	local w = DjSwapWalk.new(POINTS, 2, 3, 2)
-	eq(w.x, 6, "from points[2]")
-	eq(w.z, 5, "its height")
-	eq(DjSwapWalk.step(w, 0), true, "a leg with no run takes no time")
-	eq(w.z, 7, "at points[3]")
-	local none = DjSwapWalk.new(POINTS, 1, 4, 0)
-	eq(DjSwapWalk.step(none, 0.01), true, "at once")
-	eq(none.y, 18, "on the end")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
