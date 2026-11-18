@@ -4,7 +4,7 @@
 
 d2 directs **lasers**, **meshes**, **rust**, **gust**, each restarted from its pause record (6737cc91a, cd8445007,
 6faea281f, 407f3a3b4); dir5 keeps npc-clock, sky-car, quality, food, every Rojo serve and the MOONLIGHT/Play queue.
-d2 may serve TestPlace5 (34877, meshes) if the user opens it; TestPlace6 (34878, lasers) is open and dir5 serves and moves it.
+d2 may serve TestPlace5 (34877, meshes) if the user opens it; TestPlace6 (34878, lasers) is served and moved by dir5 when open.
 Agreed with dir5: PreparedNumerics regenerations are serial (lasers' brief 76 vs npc-clock's batch; first ready goes
 first); rust's workspace check.sh/land.sh slot is granted with a ping to dir5 just before it starts. gust: brief 79
 item 12 ("Soft warm glow", de5beec85); `gust-light-faces` in flight, rust's yes with four conditions; the tuning Play
@@ -24,7 +24,7 @@ Split (the user, 2026-11-17: "To reduce overhead in this session, handoff half o
 **d2** takes lasers, meshes, rust, gust (handed at gust 407f3a3b4, rust 6faea281f, lasers 6737cc91a, meshes cd8445007; d2 restarted each);
 dir5 keeps npc-clock, sky-car, quality, food, all four Rojo serves, the auto-pull, moves and the MOONLIGHT/Play queue
 (d2 asks dir5 before any MOONLIGHT turn or Play). Cross-session dependencies go director to director.
-TestPlace6 (34878, 832daf710) opened by the user for d2's lasers (brief 76 item 13 Play); dir5 serves and moves it.
+TestPlace6 closed again 2026-11-17 (serve stopped; lasers-76 ad319c375 is several steps from its item 13 Play; d2 asks to reopen).
 Place lending: TestPlace lent to food (a50192c6b) for the 71+73 recheck Play, then back to npc-clock; TestPlace2 at
 d509e6437 (sky-car 75/80 + npc-clock skycar-desk, one Play covering both, since TestPlace lacks the bay stands).
 
