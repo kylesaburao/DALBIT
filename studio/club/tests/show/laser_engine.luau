@@ -1295,9 +1295,7 @@ do
 			windows += 1
 			if not (mark.on and mark.off) then
 				stuck += 1
-				print(
-					`INFO lone-group stuck: window {id} in {step.phase} bars {step.startBar} to {step.endBar}: {mark.log}`
-				)
+				print(`INFO lone-group stuck: window {id} in {step.phase} bars {step.startBar} to {step.endBar}`)
 			end
 		end
 	end
