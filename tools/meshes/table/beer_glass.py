@@ -1,13 +1,19 @@
 """The pint glass (recipe BeerGlass, item Beer; beer_glass_somaek is the same glass and build, only the drink's look
-differs): a plain flared glass with a thick base and a rolled lip, the drink with a foam head. Stages by fill (three
-sips): full, a tall head and the glass beaded with condensation; then the head thins (a lower dome, then a patchy
-skin), the condensation falls with the level and fades, and each sip leaves a ring of lace inside where the head sat;
-empty, the lace rings down the glass and dried foam rings on the floor.
+and its last film differ): a plain flared glass with a thick base and a rolled lip, the drink with a foam head. Stages
+by fill (three sips): full, a tall head and the glass beaded with condensation; then the head thins (a lower dome, then
+a patchy skin), the condensation falls with the level and fades, and each sip leaves a ring of lace inside where the
+head sat; empty, the lace rings down the glass, a last film and dried foam rings on the floor.
 
-Meshes: the glass body (see-through by its finish), the drink (liquid), one Foam rider per stage with a drink (shaped
-to the glass at that stage's level; setFill drops it there), one alpha overlay per stage (Wet<stage>). Sizes from the
-dump's pieces and Kit.Food.Models.BeerGlass."""
-from lib.table_ctx import (LIQUID, MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS, ROLE_LIQUID, ROLE_RIDER,
+Meshes: the glass body (see-through by its finish; the cup flair slot's vessel, own_maps on final UVs), the drink
+(liquid), one Foam rider per stage with a drink (shaped to the glass at that stage's level; setFill drops it there), one
+alpha overlay per stage (Wet<stage>), and the empty glass's last film of the drink (Film<token>, own_maps). Sizes from
+the dump's pieces and Kit.Food.Models.BeerGlass.
+
+Shared by upload with beer_glass_somaek (brief 72 item 20: somaek lays this glass beside a beer and a soju bottle): the
+body, the drink mesh (each item's manifest gives it its own look), the foam riders and the overlays, so both items bake
+the same atlas; only the film, in each item's drink colour, is an upload of each item's own (its token names it: the
+drink's name is a refused upload word)."""
+from lib.table_ctx import (MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS, ROLE_LIQUID, ROLE_RIDER,
                            ROLE_SOLID)
 from table import _glass_look as look
 from table import _glassware as gw
@@ -30,31 +36,28 @@ LEFT = 0.15  # the band of condensation left on an empty glass, a share of the d
 DROP_SIZE = 1.0
 LACE_W = 0.016  # studs, a lace ring's height
 FILM_T = 0.003
+FILM = "Amber"  # the film's upload token for this item's drink
+FILM_ROUGH = 0.04  # a wet film, glossier than the glass (its look, look.film)
 DETAILS = (
     ("head and lip", (0.0, 0.43, 0.0), 0.24, 25, 20),
     ("lace and floor, empty", (0.0, 0.2, 0.0), 0.42, 30, 35),
 )
 
 
-def shared_drink_rgb(ctx):
-    """The drink colour the empty glass's last film is baked in: this item's (beer_glass) Liquid in the dump, so the
-    somaek item, sharing every upload, bakes the same atlas."""
-    first = ctx.specs["items"][ITEM_ID]["stages"][0]
-    return next(p for p in first["pieces"] if p["name"] == LIQUID and not p.get("path"))["resolved"]["rgb"]
-
-
-def build(ctx):
+def build(ctx, film=FILM):
+    """Every mesh of the item; `film` names its last film's upload (beer_glass_somaek passes its own)."""
     bg = ctx.values["Models"]["BeerGlass"]
     r_top = bg["R"] + bg["LipR"]  # the rim's outside, as the parts lip ring reaches
     v = gw.tumbler(r_top * bg["Taper"][0], r_top, bg["H"], bg["Wall"], bg["Wall"] * TOP_WALL, bg["BaseT"] - FILL_GAP)
     glass_finish = ctx.piece("Body")["finish"]
     foam_finish = ctx.piece("Foam")["finish"]
     surf = {MAP_ROUGHNESS: GLASS_ROUGH, MAP_METALNESS: 0.0}
-    body = gw.assign(gw.body(ctx.mesh_name("Body"), v), look.glass(ctx, glass_finish, v.floor))
-    out = [ctx.tag(body, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=surf, finish=glass_finish)]
+    body = gw.assign(gw.final_uvs(gw.body(ctx.mesh_name("Body"), v)), look.glass(ctx, glass_finish, v.floor))
+    out = [ctx.tag(body, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=surf, finish=glass_finish, own_maps=True,
+                   vessel=True)]
 
     bottom, top = gw.span(ctx)
-    drink_rgb = shared_drink_rgb(ctx)
+    drink_rgb = ctx.liquid_piece()["resolved"]["rgb"]
     drink = gw.liquid(ctx.mesh_name("Drink"), v, bottom, top, FILL_GAP)
     drink.data.materials.append(ctx.material(ctx.liquid_piece()["finish"]))
     out.append(ctx.tag(drink, ROLE_LIQUID))
@@ -104,7 +107,10 @@ def build(ctx):
             parts.append(gw.assign(lace, look.lacing(ctx, foam_finish, rings, LACE_W)))
         if value <= 0:
             r_floor = kit.radius_at(v.inner, v.floor + FILL_GAP) - FILL_GAP
-            parts.append(gw.assign(gw.disc("Film", r_floor, v.floor + FILL_GAP / 2, FILM_T), look.film(ctx, drink_rgb)))
+            last = gw.disc(ctx.mesh_name("Film", film), r_floor, v.floor + FILL_GAP / 2, FILM_T)
+            gw.assign(gw.final_uvs(last), look.film(ctx, drink_rgb))
+            out.append(ctx.tag(last, ROLE_SOLID, stages=[stage], maps=[MAP_COLOR],
+                               uniform={MAP_ROUGHNESS: FILM_ROUGH, MAP_METALNESS: 0.0}, alpha=True, own_maps=True))
             ring = gw.disc("Rings", r_floor, v.floor + FILL_GAP / 2 + FILM_T, FILM_T / 3)
             parts.append(gw.assign(ring, look.floor_rings(ctx, foam_finish, r_floor)))
         detail = gw.join(ctx.mesh_name("Wet", stage), parts)

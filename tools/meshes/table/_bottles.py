@@ -8,7 +8,8 @@ axes, studs; sizes from the caller.
     plain_cap(name, r, y0, h, segments)                     a turned cap with a rounded top
     ring(name, r, y0, y1, segments)                         a band round a part, r its outside radius
     front_label(ctx, name, r, y0, y1, arc, paper, ink, band, mark)   a label sheet and its look
-    wet_stages(ctx, vessel, finish, cold, size, segments, see_in)    [(stage, mesh)] one alpha overlay per stage
+    wet_stages(ctx, vessel, finish, cold, size, segments, see_in, haze, fade)   [(stage, mesh)] one alpha overlay per
+                                                 stage
     sealed(ctx, look_of, segments)               a sealed full bottle prop (the empty setting's shelves and tables)
 """
 import math
@@ -26,6 +27,8 @@ SKIRT = 0.55  # a crown cap's fluted skirt, a share of its height
 LABEL_T = 0.0015  # studs, a label's paper
 WET_OFF = 0.0012  # studs an overlay stands off the bottle
 LEFT = 0.12  # the band of condensation left on an empty bottle, a share of the drink's height
+EMPTY_HAZE = 0.35  # an empty bottle's last fog, a share of a fixed haze: the cold is going, so it is fainter than at
+# the last shot's line just above it
 DREGS = (0.0025, 0.1, 0.35)  # an empty bottle: the dregs' depth (studs), the clinging drops' density and reach
 FILL_GAP = 0.002
 # a sealed prop bottle's shape over its two dumped pieces (Bottle, BottleNeck): where the shoulder starts and ends as
@@ -101,10 +104,13 @@ def front_label(ctx, name, r, y0, y1, arc, paper, ink, band, mark):
     return gw.assign(obj, look.label(ctx, paper, ink, band, r, y0, y1, mark))
 
 
-def wet_stages(ctx, vessel, finish, cold, size, segments, see_in=True, haze=None):
+def wet_stages(ctx, vessel, finish, cold, size, segments, see_in=True, haze=None, fade=None):
     """[(stage, mesh)]: per stage, condensation on the outside from the heel up to the drink's level, its density
     `cold` x the fill; on the empty stage a last low band of it and, when the inside shows (see_in), the dregs on the
-    floor and a few drops clinging inside. Each mesh's shape differs (its band reaches its own level)."""
+    floor and a few drops clinging inside. Each mesh's shape differs (its band reaches its own level). haze and fade
+    pass to look.condensation (a fixed fog band and a crisp line on opaque steel; the empty stage's fog EMPTY_HAZE of
+    it); None keeps its defaults."""
+    edge = {} if fade is None else {"fade": fade}
     bottom, top = gw.span(ctx)
     heel = vessel.outer[0][1]
     first = ctx.stage(ctx.stages[0])["value"]
@@ -115,11 +121,13 @@ def wet_stages(ctx, vessel, finish, cold, size, segments, see_in=True, haze=None
         if value > 0:
             cond = gw.shell("Cond", vessel.outer, heel, level, WET_OFF, segments=segments)
             parts.append(gw.assign(cond, look.condensation(ctx, finish, level, cold * value / first, size,
-                                                           seed=i + 1, haze=haze)))
+                                                           seed=i + 1, haze=haze, **edge)))
         else:
             low = bottom + (top - bottom) * LEFT
             cond = gw.shell("Cond", vessel.outer, heel, low, WET_OFF, segments=segments)
-            parts.append(gw.assign(cond, look.condensation(ctx, finish, low, cold * LEFT, size, seed=i + 1, haze=haze)))
+            last = None if haze is None else haze * EMPTY_HAZE
+            parts.append(gw.assign(cond, look.condensation(ctx, finish, low, cold * LEFT, size, seed=i + 1, haze=last,
+                                                           **edge)))
             if see_in:
                 r_floor = kit.radius_at(vessel.inner, vessel.floor + FILL_GAP) - FILL_GAP
                 dregs = gw.disc("Dregs", r_floor, vessel.floor + FILL_GAP / 2, DREGS[0], segments)

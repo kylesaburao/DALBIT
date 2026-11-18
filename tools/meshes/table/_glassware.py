@@ -12,6 +12,8 @@ kit.radius_at) and `floor` (the inside floor's height).
     turned(outer_wall, wall_top, wall_bot, base, ...)          the same from any outer wall line (a curved glass)
     bottle(r, h, body_top, neck_y, neck_r, neck_top_r, lip_y, lip_r, wall, base, ...)   a bottle with a punt
     body(name, vessel, segments)                 the vessel as a smooth-shaded mesh
+    final_uvs(obj, inset)                        a turned mesh's surface UVs fitted into 0..1 (an own_maps mesh: a cup
+                                                 flair slot's glass, a film shared by name), so its bake never wraps
     span(ctx), levels(ctx)                       the Liquid's bottom and full top; each stage's (name, value, level)
     liquid(name, vessel, bottom, top, gap)       the drink from bottom to its full top, capped inside the wall so a
                                                  setFill squash stays inside the glass
@@ -41,6 +43,7 @@ ARC_STEPS = 4  # points per quarter round (lip, heel, fillet)
 WALL_RINGS = 4  # rings along a straight wall, so the relief and smooth shading have vertices to work with
 SHARP_DEG = 50.0  # edges sharper than this stay crisp (the underside's contact ring); the rest shade smooth
 LIQUID_RINGS = 4
+UV_INSET = 0.008  # UV units kept clear inside an own set's edge (wider than the bake margin, lib/bake.MARGIN_PX)
 WALL_SHARE = 0.9  # a liquid is never wider than the floor's inside radius plus this share of the wall there
 
 
@@ -127,6 +130,21 @@ def bottle(r, h, body_top, neck_y, neck_r, neck_top_r, lip_y, lip_r, wall, base,
 def body(name, vessel, segments=kit.SEGMENTS):
     obj = kit.lathe(name, vessel.profile, segments)
     ck.shade(obj, SHARP_DEG)
+    return obj
+
+
+def final_uvs(obj, inset=UV_INSET):
+    """Fits a turned mesh's surface UVs (u round the axis 0..1, v the profile's length over the circumference, which
+    passes 1 on a glass taller than it is round) into [inset, 1 - inset] both ways, keeping their proportions along
+    each axis: the final layout of an own_maps mesh, the same in every item that shows it."""
+    data = obj.data.uv_layers.active.data
+    us = [d.uv[0] for d in data]
+    vs = [d.uv[1] for d in data]
+    u0, v0 = min(us), min(vs)
+    su = (1 - 2 * inset) / max(max(us) - u0, 1e-9)
+    sv = (1 - 2 * inset) / max(max(vs) - v0, 1e-9)
+    for d in data:
+        d.uv = (inset + (d.uv[0] - u0) * su, inset + (d.uv[1] - v0) * sv)
     return obj
 
 

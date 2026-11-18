@@ -2,7 +2,8 @@
 narrowing to its foot, with a thick base and a rolled lip. Stages by fill: full, the glass beaded with condensation up
 to the drink; empty, a last film on the floor, a few drops clinging inside and the condensation mostly gone.
 
-Meshes: the glass body (see-through by its finish), the drink (liquid; setFill moves it), and one alpha overlay per
+Meshes: the glass body (see-through by its finish; the cup flair slot's vessel, the mesh a worn Cup flair replaces,
+own_maps on final UVs), the drink (liquid; setFill moves it), and one alpha overlay per
 stage (Wet<stage>). Sizes from the dump's pieces and Kit.Food.Models.Shot."""
 from lib.table_ctx import MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS, ROLE_LIQUID, ROLE_SOLID
 from table import _glass_look as look
@@ -37,8 +38,9 @@ def build(ctx):
     v = gw.tumbler(r_top * TAPER, r_top, h, shot["Wall"] * BASE_WALL, shot["Wall"], bottom - FILL_GAP)
     glass_finish = body_piece["finish"]
     surf = {MAP_ROUGHNESS: GLASS_ROUGH, MAP_METALNESS: 0.0}
-    body = gw.assign(gw.body(ctx.mesh_name("Body"), v, SEGMENTS), look.glass(ctx, glass_finish, v.floor))
-    out = [ctx.tag(body, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=surf, finish=glass_finish)]
+    body = gw.assign(gw.final_uvs(gw.body(ctx.mesh_name("Body"), v, SEGMENTS)), look.glass(ctx, glass_finish, v.floor))
+    out = [ctx.tag(body, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=surf, finish=glass_finish, own_maps=True,
+                   vessel=True)]
 
     drink_rgb = ctx.liquid_piece()["resolved"]["rgb"]
     drink = gw.liquid(ctx.mesh_name("Drink"), v, bottom, top, FILL_GAP, segments=SEGMENTS)

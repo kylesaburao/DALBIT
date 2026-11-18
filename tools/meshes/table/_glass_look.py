@@ -6,7 +6,8 @@ or set opacity. Patterns use object coordinates in studs (Blender axes, z up), s
     glass(ctx, finish, base_top)                 see-through glass: faint waviness, a darker thick base
     bottle_glass(ctx, finish, base_top, heel)    glass with mould seams and a stippled heel ring
     filled(mat, level, value)                    a sealed bottle's contents shading its glass below a level
-    condensation(ctx, finish, top, density, size)  an alpha overlay of beads below `top` (a cold vessel's wet band)
+    condensation(ctx, finish, top, density, size, seed, fade, haze)  an alpha overlay of beads and fog below `top` (a
+                                                 cold vessel's wet band; on steel a fixed fog band, its water line)
     lacing(ctx, finish, rings, width)            an alpha overlay of foam lace in rings at the given heights
     floor_rings(ctx, finish, r)                  an alpha overlay of dried foam rings on a glass floor
     foam(ctx, finish, patchy)                    a beer head: bubbles in relief; patchy cuts holes in it
@@ -161,8 +162,10 @@ def filled(mat, level, value, sat=0.0, meniscus=0.004):
 def condensation(ctx, finish, top, density, size=1.0, seed=1, fade=0.03, haze=None):
     """Condensation below height `top` (where the cold drink is): a fine fogging haze, clear beads with darker rims (a
     share `density` 0..1 of the cells beaded) and a few long runs when dense; it thins out over `fade` studs under
-    `top`. size scales the beads (larger on a bigger vessel); haze is the fogging's opacity (HAZE by default; more on
-    opaque steel, where it is the only sign of the water line). Colour: the finish, a little lighter."""
+    `top`. size scales the beads (larger on a bigger vessel). haze None: the fog is HAZE's opacity scaled with the
+    density, fading with the beads (glass, where the drink itself shows the level); a number: the fog's own opacity,
+    whatever the density (opaque steel, where the matte fog band killing the steel's shine is the water line and must
+    stay plain as the beads thin; pass a small `fade` so the line is crisp). Colour: the finish, a little lighter."""
     mat = _mat("Condensation", rgba(ctx, finish), materials.SURFACE["Glass"][0], alpha=True)
     ck.shift(mat, 1.0, value=0.15, sat=-0.3)
     big_m, big_h = _beads(mat, 70.0 / size, 0.18, 0.42, density, seed)
@@ -177,7 +180,7 @@ def condensation(ctx, finish, top, density, size=1.0, seed=1, fade=0.03, haze=No
     ck.roughness(mat, beads, FOG_ROUGH, materials.SURFACE["Glass"][0])  # matte fog, glossy beads
     # the fog: a continuous, cloudy film as dense as the beading, with the finest mist dotted through it
     cloud = ck.remap(mat, ck.noise(mat, UNIT, 25.0 / size, detail=3.0), 0.3, 0.7, 0.55, 1.0)
-    fog = ck.math_op(mat, "MULTIPLY", cloud, min(1.0, density * 1.5) * (HAZE if haze is None else haze))
+    fog = ck.math_op(mat, "MULTIPLY", cloud, min(1.0, density * 1.5) * HAZE if haze is None else haze)
     fog = _max(mat, fog, ck.math_op(mat, "MULTIPLY", mist_m, 0.3))
     a = _max(mat, fog, ck.math_op(mat, "MULTIPLY", beads, ck.math_op(mat, "ADD", 0.25,
                                                                       ck.math_op(mat, "MULTIPLY", rim, 0.45))))
