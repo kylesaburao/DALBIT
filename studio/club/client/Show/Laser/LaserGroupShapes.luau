@@ -27,7 +27,8 @@
 --               -- sheets cross into a grid
 --   group_chase -- each emitter's fan on its facing at the meeting point's elevation (LaserField.fanAim), one emitter lit
 --               -- at a time across the group's drawing members and back (LaserField.rankIn: a thinned layer chases
---               -- over its own lasers), a chase step each (item 31: speeding as the turn quickens)
+--               -- over its own lasers), a chase step each (item 31: speeding as the turn quickens); a group of one
+--               -- drawing laser steps on and off on alternate chase steps, lit on even ones
 --   tunnel      -- the beams on a circle Tunnel across, square to the line from the group's centre to the meeting
 --               -- point, turning once a turn: a tube of light (item 30)
 -- API:
@@ -176,6 +177,11 @@ local FIELDS: { [Shape]: Field } = {
 		local u = LaserField.spread(LaserField.place(frame, c), n) * math.rad(layout.tuning.Fan.Spread) / 2
 		local x, y, z = LaserField.along(e.position, yaw + u, pitch, reach)
 		local place, count = LaserField.rankIn(layout, layout.groups[g], i, true)
+		if count <= 1 then
+			-- no neighbour to hand the beam to: a lone laser is lit on every other step (each holds a flash)
+			local step = math.floor(frame.bar / LaserField.flashStep(frame.chaseStep, frame))
+			return x, y, z, step % 2 == 0, false
+		end
 		return x, y, z, place == LaserField.chase(frame, count, true), false
 	end,
 	[SHAPE.Tunnel] = function(layout, frame, _i, g, j, jn)
