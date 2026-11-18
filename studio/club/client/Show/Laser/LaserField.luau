@@ -37,7 +37,8 @@
 -- its bar, fractional), barBeats, turnBars (bars per turn, item 34: turnBars below), chaseStep (a chase's step as a
 -- share of a bar, item 27), meet (the meeting point, item 35: meetPoint below), energy (0 to 1), hold and holdBeats (the
 -- hold's number from the track's first bar and its length in beats, brief 55 item 19) and shift (the hold step, brief 55
--- item 15: holdShift below, added to every beam's place across its shape by place below).
+-- item 15: holdShift below, added to every beam's place across its shape by place below); flashOn and flashGap (brief
+-- 76 item 24, optional: the least a laser's flash lasts and the least gap between two, in beats).
 --
 -- API:
 --   LaserField.layout(emitters, anchors, rig, names, tuning, warn, windows?) -> Layout
@@ -112,6 +113,10 @@
 --   LaserField.turn(frame) -> number                         the frame's turn angle, radians
 --   LaserField.hit(frame, tuning, downbeat) -> boolean       whether the frame is in a hit: the first HitBeats of a
 --                                                            beat, of the bar's first beat only when downbeat
+--   LaserField.flashFloors(frame) -> (on, gap)               the least a laser's flash lasts and the least gap between
+--                                                            two, in beats (Frame.flashOn and flashGap; 0 for none)
+--   LaserField.flashStep(bars, frame) -> number              a step of bars bars doubled until it lasts at least the
+--                                                            frame's flashOn: a self-firing shape's step, on the beat
 --   LaserField.chase(frame, count, back) -> number           the chase's place 1..count at the frame, a step a
 --                                                            chaseStep; back: there and back
 --   LaserField.spread(k, n) -> number                        beam k of n across a fan, -1 to 1; one beam at 0, its
@@ -214,6 +219,8 @@ LaserField.holdShift = LaserFieldTiming.holdShift
 LaserField.place = LaserFieldTiming.place
 LaserField.turn = LaserFieldTiming.turn
 LaserField.hit = LaserFieldTiming.hit
+LaserField.flashFloors = LaserFieldTiming.flashFloors
+LaserField.flashStep = LaserFieldTiming.flashStep
 LaserField.chase = LaserFieldTiming.chase
 LaserField.spread = LaserFieldTiming.spread
 LaserField.swing = LaserFieldTiming.swing

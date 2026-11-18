@@ -32,6 +32,10 @@ export type Frame = {
 	shift: number,
 	-- brief 76 items 1 and 14: how the drawn shape's lasers move together (LaserSync; nil: together)
 	sync: LaserNames.Sync?,
+	-- brief 76 item 24: the least a laser's flash lasts and the least gap between two, in beats at the stretch's fastest
+	-- beat (LaserFire.floors; the gap a halving of a beat); nil: no floor (LaserField.flashFloors reads 0)
+	flashOn: number?,
+	flashGap: number?,
 }
 -- Kit.LaserEngine.Shapes
 export type Tuning = {

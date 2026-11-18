@@ -200,6 +200,8 @@ local function newEngine(input: Input, map: SectionMap.Map, score: LaserScore.Sc
 		hops = hopsOf(map),
 		chaseStep = score.chaseStep,
 		hitBeats = rig.layout.tuning.HitBeats,
+		flashOn = 0,
+		flashGap = 0,
 		onsetBeats = {},
 		onsetTimes = {},
 		onsetShapes = {},
