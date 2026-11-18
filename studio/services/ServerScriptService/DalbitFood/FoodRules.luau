@@ -511,8 +511,13 @@ function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [st
 		local bottleItems: { [string]: string }? = lay.BottleItems
 		for _, bottle in bottles do
 			for _ = 1, math.ceil(n / T.GlassesPerBottle) do
-				piece(bottle, bottle, if bottleItems ~= nil and bottleItems[bottle] ~= nil then bottleItems[bottle] else item,
-					"Bottle", { [A.Fill] = 1 })
+				piece(
+					bottle,
+					bottle,
+					if bottleItems ~= nil and bottleItems[bottle] ~= nil then bottleItems[bottle] else item,
+					"Bottle",
+					{ [A.Fill] = 1 }
+				)
 			end
 		end
 		for _ = 1, n do
