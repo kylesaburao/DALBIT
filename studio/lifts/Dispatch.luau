@@ -2,7 +2,8 @@
 -- The lifts' dispatch (phase 5o). Pure Luau: no Roblox API, no waiting, no Instances. One dispatcher runs one bank of
 -- cars (the three doors a lobby's call panel serves). The runtime (ServerScriptService.DalbitLifts) turns the panel,
 -- the HUD and 6a's tickets into the inputs below and acts on the events step returns: it animates the doors, moves the
--- car and its riders at RideEnd (the ride is stationary: the car does not travel visibly) and lights the displays.
+-- car and its riders at RideEnd (a teleporting bank's ride is stationary; a moving bank's car travels on the clients
+-- over the ride's duration) and lights the displays.
 -- Time is passed in (now, seconds, never going backwards), so the offline tests drive it with a simulated clock.
 --
 -- A car is in one state:
