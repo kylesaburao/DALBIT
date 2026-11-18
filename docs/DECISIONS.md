@@ -2496,3 +2496,11 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   fix forward. Retired: the landing queue and lock waits, Kit landing turns, landing holds, the step-4 bump rules and
   re-runs, `--prove` stamps, and the committed gate baseline (the gate compares against the merge-base, same ratchet).
   Until rust's rewrite of land.sh lands, the old script runs, but no director holds or orders landings.
+
+- **2026-11-17, test and show-data weight (the user):** "I really don't see the value in having enterprise grade test
+  suites requiring a complete M5 Pro 18core CPU for a roblox game." Then: "A full suite should ONLY EVER RUN IF IT IS
+  REQUIRED": no landing, gate or helper runs the full suite by default or as a fallback for an unknown reader; it runs
+  only when a change touches what every suite runs on (the suite runner, the shared test harness, luau_bundle), and any
+  other full run needs the user's word. And "Regenerate only on show changes (Recommended)": PreparedNumerics is
+  regenerated only when a show input changes (tracks, cue maps, the rig and fixture data the shows read); the source
+  fingerprints, the restamp and the freshness check on other Kit changes are retired.
