@@ -29,6 +29,8 @@
 --   hooks.equipped(char, tool) / hooks.unequipped(char, tool)   set by ToolServer: a Tool's Equipped and Unequipped
 --   hooks.sync(carried)   set by ToolServer: the hold's sync, run when a carried drink's entry changes its Fill, item or
 --       recipe (a sip, a pour into it, a shot making it somaek)
+--   world.depth   CarriedItems' depth (ToolActs.Depth): the dip's sauce under a point and a carried piece's heat, for
+--       ToolActs' dip and blow
 --   world.sipsOf(entry, kind) -> number   the sips a full glass of the entry's drink gives (PourRules.sipsKey,
 --       ToolRules.sipsFor), or for a bottle's tool (ToolRules.isBottle) the swigs a full bottle gives (ToolRules.swigsFor
 --       on Kit.Food.Pour.BottleShots and SwigShots)
@@ -195,6 +197,7 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 	world.mint = items.mint
 	world.mintGiven = items.mintGiven
 	world.lay = items.lay
+	world.depth = items.depth
 
 	function world.tagEmpty(entry: Instance, key: string)
 		entry:SetAttribute(T.SpotKeyAttribute, key)
