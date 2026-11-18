@@ -112,7 +112,8 @@ end
 function NpcBite.new(deps: Deps): (character: any, seat: any, kind: string) -> boolean
 	local Rules, Hand, names, values, seams = deps.Rules, deps.Hand, deps.names, deps.values, deps.seams
 	local levels, I = values.Levels, Hand.ITEM
-	local morsels: { [any]: Morsel } = setmetatable({}, WEAK) :: any
+	local morsels: { [any]: Morsel } = {}
+	setmetatable(morsels, WEAK)
 
 	local function unfinishedDish(c: Candidate): boolean
 		local left = seams.portionsLeft(c.entry)
