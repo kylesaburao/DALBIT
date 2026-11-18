@@ -18097,16 +18097,23 @@ do
 	-- ReactAnim names the Kit.Npc.Anim clip an NPC diner plays for each EatDepthNames.NPC_REACT (a clip not in Kit.Npc.Anim
 	-- yet plays nothing)
 	E.Etiquette = { RefillSeconds = 10, ReactAnim = { Laugh = "Laugh", Tilt = "SkepticTilt" } }
-	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card floats CardLift studs over the grill
-	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range) as a CardWidth px card; the tablet pages its rows every
+	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card is an object over the grill, CardWidth
+	-- studs across (its height keeps the design's proportions), its underside CardLift studs over the grill, and it never
+	-- rises past CardClearance (the seated hood's underside over the grill: the hood's HOOD_Z bottom less HOOD_DROP, over
+	-- the table top; the card is scaled down to fit). It lives CardSeconds (item 37: read time plus margin), the last
+	-- CardFade of them fading out, seen within CardDistance studs (the PERFECT word's range). Its content is laid out in
+	-- CardDesignWidth design px (the rows are as tall as Kit.Display's rows) and scaled to the card. The tablet pages its rows every
 	-- PageSeconds, PageRows rows to a page (no taller than THANK YOU's figure row, so a tablet's text size does not change:
 	-- asserted with Kit.Food.Tablet). The card shows the table's totals; a player's own MOON shows on their tablet only
 	-- (decision 23)
 	E.Summary = {
-		CardSeconds = 20,
-		CardLift = 3,
+		CardSeconds = 12,
+		CardFade = 1,
+		CardLift = 1,
+		CardClearance = Plan.HOOD_Z[1] - Kit.Detail.HOOD_DROP - Plan.TABLE_TOP_Z - Plan.TABLE_TOP_T,
 		CardDistance = E.Word.Distance,
-		CardWidth = 60 * Kit.Display.Unit, -- the card's design px across (its rows are as tall as Kit.Display's rows)
+		CardWidth = 3,
+		CardDesignWidth = 60 * Kit.Display.Unit,
 		PageSeconds = 4,
 		PageRows = 2,
 		Words = {

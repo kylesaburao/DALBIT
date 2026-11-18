@@ -154,8 +154,8 @@ Ask rows, no OfferForward or LeanTake clip. Dipping with a tool out stays (item 
   rewrites the attribute when late MEAL and CHEF grants land while the card lives.
 - **The tablet:** `TabletScreen.content` lays the summary out on ThankYou, and TabletLayout pages rows every
   `Summary.PageSeconds` (4).
-- **The card:** `RS/MealCard.luau` (Fusion) is a world BillboardGui at the grill Part plus `Summary.CardLift` (3 studs),
-  above 71's row. `RS/MealCardClient.client.luau` shows it for `CardSeconds` (20) within `CardDistance` (40). S8's
+- **The card:** `RS/MealCard.luau` (Fusion) is a world BillboardGui at the grill Part plus `Summary.CardLift` (studs, its underside; sized in studs),
+  above 71's row. `RS/MealCardClient.client.luau` shows it for `CardSeconds` (12, fading over CardFade) within `CardDistance` (40). S8's
   TabletScreenClient redraws on `Summary`.
 
 ### Item 14: hints
