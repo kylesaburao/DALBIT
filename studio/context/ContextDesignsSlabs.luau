@@ -7,8 +7,8 @@
 -- Contract:
 --   ContextDesignsSlabs.new(deps: Recipe.Deps) -> DesignsSlabs
 --   DesignsSlabs.dancheong_frame, .sky_park, .conservatory_ring   (k: TowerBuild, D: the design's values) -> ()
--- ModuleScript at ServerStorage.DalbitContext.ContextDesignsSlabs. Mirror of studio/context/ContextDesignsSlabs.luau in the project
--- folder.
+-- ModuleScript at ServerStorage.DalbitContext.ContextDesignsSlabs. Mirror of studio/context/ContextDesignsSlabs.luau
+-- in the project folder.
 local BuildRoot = require(script.Parent.BuildRoot)
 local Kit = require(BuildRoot.Kit) :: BuildRoot.Kit
 local CP = require("./ContextPlan")

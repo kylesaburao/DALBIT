@@ -7,8 +7,8 @@
 -- Contract:
 --   ContextDesignsTradition.new(deps: Recipe.Deps) -> DesignsTradition
 --   DesignsTradition.hanji_lantern, .jade_pagoda, .ink_stone   (k: TowerBuild, D: the design's values) -> ()
--- ModuleScript at ServerStorage.DalbitContext.ContextDesignsTradition. Mirror of studio/context/ContextDesignsTradition.luau in the project
--- folder.
+-- ModuleScript at ServerStorage.DalbitContext.ContextDesignsTradition. Mirror of
+-- studio/context/ContextDesignsTradition.luau in the project folder.
 local BuildRoot = require(script.Parent.BuildRoot)
 local Kit = require(BuildRoot.Kit) :: BuildRoot.Kit
 local CP = require("./ContextPlan")
