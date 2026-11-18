@@ -120,7 +120,7 @@ fn all_cases(git: &Git, scratch: &Path, commits: usize) -> Result<Vec<Case>, Err
     let mut cases = fixed_cases();
     cases.extend(edit_cases(
         &read(crate::consts::KIT_ENTRY)?,
-        &read(crate::consts::PALETTE_FILE)?,
+        &read(crate::consts::PALETTE_MODULE)?,
         &read("tools/rs/Cargo.toml")?,
         &read("docs/HANDOFF.md")?,
     ));

@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use geom::Vec3;
 use graph::{BuildInputs, InputId};
-use kit::{KIT_MODULES, PLAN_MODULE};
+use kit::{KIT_ENTRY, PALETTE_MODULE, PLAN_MODULE};
 use seoul_core::finishes::{
     CONTEXT_PATH, FinishError, FinishKey, FinishSet, FinishSource, Finishes, Opaque, finish_inputs,
 };
@@ -62,8 +62,8 @@ fn checkout(name: &str, kit: &str, palette: &str, context: &str) -> PathBuf {
         fs::remove_dir_all(&root).unwrap();
     }
     for (path, text) in [
-        (KIT_MODULES[0], kit),
-        (KIT_MODULES[1], palette),
+        (KIT_ENTRY, kit),
+        (PALETTE_MODULE, palette),
         (PLAN_MODULE, PLAN),
         (CONTEXT_PATH, context),
     ] {

@@ -33,6 +33,9 @@
 //! doesn't deletes it (`deleted`); the Kit paths its old side defines that the new text doesn't are `deleted_paths`.
 //! [`KitChange::section_blocks`] and [`KitChange::deleted_names`] are what a deletion's readers name.
 //!
+//! A sibling Kit calls as a function (`return function(Kit, Plan) ... end`) is read in the module form first
+//! ([`as_module`]), so its sections map as a column-0 module's do.
+//!
 //! [`kit_change`] gives a side's [`KitChange`]; [`merge`] joins the old side's and the new side's, from
 //! [`KitChange::no_change`], and [`file_change`] does both and finds the deletions. [`palette_change`] spreads
 //! Kit.Palette's changed swatches; [`block_names`] lists Kit's blocks; [`narrows`] says the whole change was attributed
@@ -44,11 +47,13 @@ mod lines;
 mod parse;
 pub mod paths;
 pub mod sections;
+mod sibling;
 mod spread;
 
 use std::collections::BTreeSet;
 
 pub use parse::{Item, Parsed, code_of, parse};
+pub use sibling::as_module;
 
 use crate::patterns::Patterns;
 use parse::{Kind, is_comment_or_blank};
@@ -168,9 +173,10 @@ pub fn file_change(
     old: &[(usize, usize)],
     new: &[(usize, usize)],
 ) -> KitChange {
-    let mut change = merge(&kit_change(p, old_text, old), &kit_change(p, new_text, new));
-    change.deleted = deleted::deleted_keys(p, old_text, new_text, old, new);
-    change.deleted_paths = deleted::deleted_paths(p, old_text, new_text, old, new);
+    let (old_text, new_text) = (as_module(old_text), as_module(new_text));
+    let mut change = merge(&kit_change(p, &old_text, old), &kit_change(p, &new_text, new));
+    change.deleted = deleted::deleted_keys(p, &old_text, &new_text, old, new);
+    change.deleted_paths = deleted::deleted_paths(p, &old_text, &new_text, old, new);
     change
 }
 
@@ -181,7 +187,8 @@ pub fn narrows(change: &KitChange) -> bool {
 
 /// Every top-level block Kit's text defines (`block_names`).
 pub fn block_names(p: &Patterns, text: &str) -> BTreeSet<String> {
-    let parsed = parse::parse(p, text);
+    let text = as_module(text);
+    let parsed = parse::parse(p, &text);
     let mut names: BTreeSet<String> = parsed.statements.iter().filter_map(|s| s.block.clone()).collect();
     for statement in parsed.statements.iter().filter(|s| s.kind == Kind::Compound) {
         names.extend(parsed.writes(p, statement).into_keys());
@@ -192,7 +199,8 @@ pub fn block_names(p: &Patterns, text: &str) -> BTreeSet<String> {
 /// The change of `text`'s changed lines (`kit_change`). `ranges` is [(1-based first line, count)]; a count of 0 means a
 /// deletion after that line, which counts as the line itself for blocks and changes no line for fields.
 pub fn kit_change(p: &Patterns, text: &str, ranges: &[(usize, usize)]) -> KitChange {
-    let parsed = parse::parse(p, text);
+    let text = as_module(text);
+    let parsed = parse::parse(p, &text);
     let mut spread = Spread::new(p, &parsed);
     let mut unattributed = false;
     for &(first, count) in ranges {

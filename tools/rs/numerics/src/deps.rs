@@ -120,7 +120,7 @@ pub fn map_digest(map: &BTreeMap<String, String>) -> String {
 /// the suffix).
 #[must_use]
 pub fn kit_reads_key() -> String {
-    format!("{}{READS_SUFFIX}", kit::KIT_MODULES[0])
+    format!("{}{READS_SUFFIX}", kit::KIT_ENTRY)
 }
 
 /// Kit's files as kit_source.py reads them (bytes decoded as UTF-8, Python's error words).

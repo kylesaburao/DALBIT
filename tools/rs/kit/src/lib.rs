@@ -1,5 +1,5 @@
 //! Kit's values for the Rust tools: `studio/build/Kit.luau` and the modules it requires (Kit's siblings from
-//! [`KIT_MODULES`], as `studio/gates/kit_source.py` lists them, and the plan module [`PLAN_MODULE`]) read as typed
+//! [`KIT_MODULES`], as `studio/gates/kit_modules.txt` lists them, and the plan module [`PLAN_MODULE`]) read as typed
 //! values, each with a fingerprint of the source text that decides it, so a graph node reading `Kit.Detail.JOINT_TOL`
 //! rebuilds only when that entry's text (or an entry it reads) changes.
 //!
@@ -98,5 +98,8 @@ mod walk_res;
 pub use call::MAX_CALL_DEPTH;
 pub use error::{KitError, Place};
 pub use kit::{FINGERPRINT_DOMAIN, KIT_NAME, Kit};
-pub use source::{KIT_MODULES, PLAN_MODULE, REQUIRE_FORM};
+pub use source::{
+    KIT_ENTRY, KIT_FORWARD_HELPER, KIT_FORWARDERS, KIT_MODULES, KIT_MODULES_FILE, PALETTE_MODULE, PLAN_MODULE,
+    REQUIRE_FORM,
+};
 pub use value::{Color3, EnumItem, Key, RGB_MAX, Table, Value, Vector3};
