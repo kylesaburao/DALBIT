@@ -476,7 +476,8 @@ local function newWorld()
 		end,
 		hot = function(e, now)
 			local piece = { class = "", secs1 = 0, secs2 = 0, frozen = e.attrs.Frozen == true, downAt = e.attrs.DownAt }
-			return BiteRules.hot(piece, now, e.attrs[EatDepthNames.ATTR.CooledAt], DEPTH.HotSeconds)
+			local hotUntil = BiteRules.hotUntil(piece, DEPTH.HotSeconds)
+			return BiteRules.hotAt(hotUntil, e.attrs[EatDepthNames.ATTR.CooledAt], now)
 		end,
 	}
 	function world.mintGiven(owner, recipe, attrs)

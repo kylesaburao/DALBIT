@@ -47,7 +47,7 @@
 -- piece or wrap out (FoodActRules.DIPPABLE) pressed into a Dip spot at a point over one of the dish's wells gets that
 -- well's sauce (EatDepthNames.ATTR.Sauce), the latest dip replacing any earlier one (decision Q5); a point over neither
 -- well, another spot kind or another item is refused Spot and keeps the earlier sauce. Blow: a hot piece out
--- (world.depth.hot, BiteRules.hot) gets CooledAt (server time) and its Tool is dressed again (world.retool, and gripped
+-- (world.depth.hot, BiteRules.hotAt) gets CooledAt (server time) and its Tool is dressed again (world.retool, and gripped
 -- again when out); a piece that is not hot is refused Spot. The Hand.ATTR.Dipped path (EatFood's dip) is the hand's
 -- and untouched. Both need world.depth (CarriedItems.depth, set by ToolWorld): without it they warn once and refuse Gone.
 --
@@ -66,7 +66,8 @@
 --   tools.putAway(char) -> boolean            the tool out put away (a pick, answer 61)
 --   tools.stowFood(char, on)  tools.reissue(owner)  tools.forget(owner)
 --   tools.give(char, recipe, attrs, build?) -> ok, why?
---   tools.dip(char, key, spotId, at) -> ok, why?   the piece or wrap out dipped at at (a world point, required) on that
+--   tools.dip(char, key, spotId, at?) -> ok, why?   the piece or wrap out dipped at at (a world point: nil refused
+--                                             Spot here, a non-Vector3 refused Spot by depth.sauceAt's nil) on that
 --                                             table's Dip spot: its Sauce (ToolServer's ACT.Dip, after hand.mayAct as a
 --                                             Place)
 --   tools.blow(char) -> ok, why?              the hot piece out blown cool (ToolServer's ACT.Blow)
@@ -206,7 +207,7 @@ export type Tools = {
 	give: (char: Diner, recipe: string, attrs: { [string]: any }, build: (() -> any?)?) -> (boolean, string?),
 	collectEmpty: (npc: any, vessel: any) -> boolean,
 	heal: (char: Diner) -> (),
-	dip: (char: Diner, key: string, spotId: string, at: any) -> (boolean, string?),
+	dip: (char: Diner, key: string, spotId: string, at: any?) -> (boolean, string?),
 	blow: (char: Diner) -> (boolean, string?),
 	hold: ToolHold.Hold,
 }
@@ -833,7 +834,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		return depth
 	end
 
-	local function dip(char: Diner, key: string, spotId: string, at: any): (boolean, string?)
+	local function dip(char: Diner, key: string, spotId: string, at: any?): (boolean, string?)
 		local carried, why = outOf(char)
 		if carried == nil then
 			return false, why

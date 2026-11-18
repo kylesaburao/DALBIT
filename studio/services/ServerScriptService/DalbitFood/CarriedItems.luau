@@ -17,7 +17,8 @@
 --   forget(owner): the player's folder and every entry in it go (leaving, answer 77).
 --   depth (ToolActs.Depth, world.depth through ToolWorld): sauceAt(spot, at), the dipping dish's well under the world
 -- point at (WrapRules.sauceAt along the Dip spot's pivot X, where SettingModels.dish puts the wells: -X Gireum, +X
--- Ssamjang); hot(entry, now), the entry's frozen grill piece hot at now and not blown cool (BiteRules.hot, its CooledAt).
+-- Ssamjang); hot(entry, now), the entry's frozen grill piece hot at now and not blown cool (BiteRules.hotAt on its
+-- hotUntil and CooledAt).
 --
 --   CarriedItems.new(m) -> Items   m: { Kit, TableItems, Spots, Hand, ToolRules, tablesFolder (EatHandWorld's
 --       world.tablesFolder) }
@@ -260,13 +261,10 @@ function CarriedItems.new(m: Deps): Items
 			local attrs = entry:GetAttributes()
 			local piece = frozenPiece(attrs)
 			local cooled = attrs[ATTR.CooledAt]
-			return piece ~= nil
-				and BiteRules.hot(
-					bitePiece(piece),
-					now,
-					if type(cooled) == "number" then cooled else nil,
-					Kit.Food.Eat.Hot.Seconds
-				)
+			local hotUntil = if piece ~= nil
+				then BiteRules.hotUntil(bitePiece(piece), Kit.Food.Eat.Hot.Seconds)
+				else nil
+			return BiteRules.hotAt(hotUntil, if type(cooled) == "number" then cooled else nil, now)
 		end,
 	}
 
