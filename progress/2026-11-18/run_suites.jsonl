@@ -10748,3 +10748,4 @@
 {"id":"run_suites:27732","writer":"run_suites","seq":27732,"t":"2026-11-18T06:13:36.071Z","task":"suites:33513-1794982178","kind":"step","stage":"suites, last sky/tests/teleport.luau 5.4s, slot wait 6.2s","n":332,"total":336}
 {"id":"run_suites:27733","writer":"run_suites","seq":27733,"t":"2026-11-18T06:13:36.519Z","task":"suites:33513-1794982178","kind":"step","stage":"suites, last sky/tests/staff.luau 0.8s, slot wait 0.0s","n":333,"total":336}
 {"id":"run_suites:27734","writer":"run_suites","seq":27734,"t":"2026-11-18T06:13:37.153Z","task":"suites:33513-1794982178","kind":"step","stage":"suites, last sky/tests/stafflayout.luau 0.6s, slot wait 0.0s","n":334,"total":336}
+{"id":"run_suites:27735","writer":"run_suites","seq":27735,"t":"2026-11-18T06:14:05.221Z","task":"suites:33513-1794982178","kind":"step","stage":"suites, last context/tests/seoul_patch.luau 91.8s, slot wait 20.6s","n":335,"total":336}
