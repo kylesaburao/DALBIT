@@ -30,12 +30,15 @@
 --   LiftState.new() -> Runtime                    the record, empty and not started
 --   LiftState.waitFor(done, deadline) -> boolean  waits until done() or the os.clock deadline, polling every Scan
 --   LiftState.stateOf(car) -> State               the car's Dispatch.state
---   LiftState.aboardIn(car) -> { [Model]: BasePart }   everyone aboard car (LiftBodies.aboardIn, at the car's floor)
+--   LiftState.aboardIn(car) -> { [Model]: BasePart }   everyone aboard car (LiftBodies.aboardIn, at the car's floor);
+--       while a moving car (Kit.Lifts.Kind.Moving) rides, the players aboard as it started (car.boarded) who are still
+--       live characters: their clients carry them with the gliding car, which the server leaves at its start floor
 --   LiftState.callKey(service, floor, dir) -> string   a party call's key (LiftDepart's joinCall, LiftLoop's HallServed)
 --   LiftState.shuffled(S) -> { Bank }             the banks 6a's tickets ride, in a random order
--- Types: Runtime, TicketRec, Call, Carried. Kit values: Kit.Lifts (Scan, Ways, hallName, RequestGap).
+-- Types: Runtime, TicketRec, Call, Carried. Kit values: Kit.Lifts (Scan, Ways, hallName, RequestGap, Kind).
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftState. Mirror of studio/lifts/LiftState.luau in the project
 -- folder.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -139,8 +142,21 @@ function LiftState.waitFor(done: () -> boolean, deadline: number): boolean
 	return true
 end
 
--- everyone aboard car: model -> root (LiftBodies.aboardIn, at the car's floor)
+-- everyone aboard car: model -> root (LiftBodies.aboardIn, at the car's floor); while a moving car rides, its boarded
+-- players still live (in the game, alive, on the same character)
 function LiftState.aboardIn(car: Car): { [Model]: BasePart }
+	local boarded = car.boarded
+	if car.bank.kind == L.Kind.Moving and boarded ~= nil and Dispatch.state(car.bank.d, car.name).riding then
+		local out: { [Model]: BasePart } = {}
+		for model in boarded do
+			local humanoid, root = LiftBodies.rootOf(if model.Parent ~= nil then model else nil)
+			local player = Players:GetPlayerFromCharacter(model)
+			if player ~= nil and humanoid ~= nil and humanoid.Health > 0 and root ~= nil then
+				out[model] = root
+			end
+		end
+		return out
+	end
 	return LiftBodies.aboardIn(car.cab, car.shaft, car.at, car.bank.levels[car.at], car.bank.frame)
 end
 

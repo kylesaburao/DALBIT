@@ -5630,13 +5630,32 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 comes during the ride opens the doors at its end. Everyone aboard rides together: a player aboard as
                 the ride started whom the server no longer sees aboard at
                 its end (a lagging client's stale position) is set at
-                their place in the cab as it started.
+                their place in the cab as it started. A bank's Kind
+                (Kit.Lifts.Kind, the car state's Kind) is Teleport, the
+                ride above, or Moving (the park lift alone): the car
+                glides its shaft with its riders aboard, its ride's
+                length the bank's own (Park.Ride, 8 s). At RideStart the
+                server publishes the car model's pivot at each end
+                (GlideFrom, GlideTo: CFrames on the car state, cleared
+                as the ride ends) and leaves the car where it stands;
+                every client places the car each PreSimulation along it
+                (LiftGlide, its curve Glide: a raised-cosine soft start
+                and stop of Park.Soft, 2 s, a steady cruise between)
+                and gives its parts the glide's velocity, so a rider's
+                own client carries them with it. At RideEnd the server
+                sets the car at GlideTo, carries any NPC aboard as above
+                and leaves the players where their clients stood them
+                (the set-back above still catches a lagging one). No
+                rumble in a moving car; the hum and chime as any.
 Aboard          A player any part of whom is in the car's Cab, or whose
                 root is over the cab's floor within AboardReach (the
                 cab's height: mid-jump); an NPC by its root in the Cab
-                (Lifts.aboard). Aboard counts for the carry, the
-                streaming, the LiftCar attribute, the HUD's requests,
-                the rider keep and the void net. No jump locks.
+                (Lifts.aboard); while a moving car rides, the players
+                aboard as it started who are still live (the server's car
+                stays at the start floor meanwhile). Aboard counts for
+                the carry, the streaming, the LiftCar attribute, the
+                HUD's requests, the rider keep and the void net. No jump
+                locks.
 Rider keep      A car whose doors open at the end of a ride with a player
                 still aboard and no car call left keeps them open for
                 them (its strips pulse; not while it holds a locked hall
@@ -5749,9 +5768,10 @@ Park lift       Kit.Lifts.Park (brief 66 items 21.2 and 21.33): a bank of
                 and the operating panel at ParkPanel in the cabs' corner
                 by both doors) and each stop's call panel and display on
                 its markers, at Kit's heights over its cab floor. Each
-                stop's leaves slide along their own wall. The ride is
-                the house's, a near one (RideNear): the car and everyone
-                aboard move straight between the two cabs. With no park
+                stop's leaves slide along their own wall. The ride is a
+                moving one (Kind Moving, The ride, above): the runtime
+                glides the car straight between the two stops in
+                Park.Ride with everyone aboard. With no park
                 part in the place the bank stays off silently; with some
                 found and one missing or found twice it warns and stays
                 off. Offline tests: studio/lifts/tests/parkgeometry.luau
