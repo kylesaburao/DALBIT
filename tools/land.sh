@@ -23,12 +23,16 @@
 #      naming the files that entered, went down, left or were filled) goes on the branch before the suites, a dry
 #      run's too, so the push carries it (no suite reads the baseline, so the plan stands); then the listed suites,
 #      through tools/rs/bin/run_suites and its machine lock, with --log (suites.log.status and suites.log.times beside
-#      suites.log); then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/ or a page source in
-#      RUST_OUTSIDE (checkset's data map), which no suite checks,
-#      skipped (`check.sh: proved at <tree> (<sha>)`) when HEAD's clean tools/rs tree has a stamp in the git common
-#      dir's PROVED_STAMPS folder and the range changes no RUST_OUTSIDE source (a stamp proves only that tree); a
-#      pass on a clean tree writes that stamp (`<sha> <date> <log>`, atomically), and so does --prove for an outside
-#      run's log with a `check.sh: PASS` line, no FAIL line, and <sha>'s tree HEAD's.
+#      suites.log); then tools/rs/check.sh when the range touches tools/rs/ or a page source in RUST_OUTSIDE (checkset's
+#      data map), which no suite checks: fmt, clippy and test for the crates checkset picks (the changed crates and
+#      their reverse dependents, `-p` each; the whole workspace only when a workspace-wide file changed, checkset's
+#      EVERYTHING_FILES), skipped (`check.sh: proved at <tree> (<sha>; crates: <set>)`) when HEAD's clean tools/rs tree
+#      has a stamp in the git common dir's PROVED_STAMPS folder that proves the crates `check.sh --select` names (a stamp
+#      of all proves any set, a stamp of a set the sets within it; a stamp with no crate set is ignored) and the range
+#      changes no RUST_OUTSIDE source (a stamp proves only that tree and those crates); a pass on a clean tree writes a
+#      stamp for the crates its `check.sh: crates:` line names (a file per tree and crate set: `<sha> <date> <log>`, then
+#      `crates: <all or the names>`, atomically; a pass of no crate or of some programs of one writes none), and so does
+#      --prove for an outside run's log with a `check.sh: PASS` line, no FAIL line, and <sha>'s tree HEAD's.
 #      While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Landing during a hold") its line prints before step
 #      3; when which_suites' verdict is that the branch lands after the clear, it prints the verdict and stops with
 #      `STOPPED at step 3: hold: <held suites> (<setter>, <reason>)`; otherwise the listed suites run without the held
@@ -45,12 +49,17 @@
 #      suite reads, such as an agent file or docs/ops/rules.md, rerun nothing), the branch's whole list again; and,
 #      for each file both changed, exactly the suites which_suites --files selects for those files (none when it
 #      selects none), added to that list when it runs (once each), with the hold's verdict as for step 3; the Rust
-#      check only when they also touch tools/rs/ or a RUST_OUTSIDE source and the branch touches one; the gate and the
-#      baseline commit again, on a rebase without the landing's baseline commit, when they change the baseline that
-#      commit changed or both changed a file in the gate's scope (GATE_FILES: the gate charges each file its own
-#      diagnostics and counts, which a merge of both edits can change; files only one side changed keep their
-#      result). A file both changed that no check reads (a DOCS_ONLY file, or one which_suites selects no suite for)
-#      needs only a clean rebase; a conflicting rebase stops it, naming the conflicted files. Then git push origin
+#      check as `check.sh --meet <tested main> <main's tip> <branch tip>`, only when main's commits and the branch both
+#      touch tools/rs/ or a RUST_OUTSIDE source: fmt, clippy and test for the crates that are, or depend on, both a crate
+#      main changed and a crate the branch changed (checkset's meet; none when they share none, one line says so), with
+#      no stamp written; the gate and the baseline commit again, on a rebase without the landing's baseline commit,
+#      when they change the baseline that commit changed, or both changed the baseline (in any of the branch's
+#      commits: it rebases as main's version, a conflict confined to that file resolving as main's side, and the gate
+#      recomputes it downward from there; no suite reads it, so none reruns for it), or both changed a file in the
+#      gate's scope (GATE_FILES: the gate charges each file its own diagnostics and counts, which a merge of both edits
+#      can change; files only one side changed keep their result). A file both changed that no check reads (a
+#      DOCS_ONLY file, or one which_suites selects no suite for) needs only a clean rebase; a conflict in any other
+#      file stops it, naming the conflicted files. Then git push origin
 #      <branch>:main, a fast-forward or nothing (never forced); a rejected push repeats the fetch, the catch-up and
 #      the push, up to PUSH_RETRIES retries. Once origin's main is the pushed sha, it deletes this worktree's own cargo
 #      target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry run or a failed landing keeps it;
@@ -101,12 +110,19 @@ PLACES=tools/director/places.sh
 RUST_TOOLS=tools/rs/
 RUST_CHECK=tools/rs/check.sh
 RUST_LOG=rust_check.log
+RUST_MEET_LOG=rust_meet.log
 RUST_OUTSIDE=tools/rs/checkset/outside.txt  # the page sources outside tools/rs that check.sh checks, one per line
 PROVED_STAMPS="moonlight-proved"  # the stamps' folder in the git common dir, one file per proved tools/rs tree
 PROVED_AT="proved at "            # the summary's text for a skipped check, before the tree and the stamp's sha
 RUST_PASS="check.sh: PASS"        # check.sh's last line on a pass, which --prove needs in the log
 RUST_FAIL="check.sh: FAIL"        # the start of check.sh's line on a failure, which --prove refuses
 RUST_TESTED="test result: "      # cargo test's summary line: a stamp needs a run that tested at least one crate
+RUST_CRATES="check.sh: crates: "  # check.sh's line naming the crates it tests (all, none, partial or the names), after its selection line
+CRATES_ALL=all                    # RUST_CRATES' value for the whole workspace: it proves every crate set
+CRATES_PROOF_NONE=(none partial)  # RUST_CRATES' values that prove no crate (no test, or only some programs of one)
+RUST_SELECT=--select              # check.sh's option that prints its selection lines (the selection line, RUST_CRATES) and stops
+RUST_MEET=--meet                  # check.sh's option, `<base> <main tip> <branch tip>`: tests only the crates both changes reach
+STAMP_CRATES="crates: "           # the stamp's second line, then CRATES_ALL or the crates it proves, space-separated
 OWN_TARGET=tools/rs/target  # this worktree's cargo target, deleted after a push (a real folder, never a link)
 DELETE_ADD_REASON="deletes and adds in "  # director_reasons' reason that calls for the Source-size check
 SIZES=tools/rs/bin/msizes                 # the Source-size check's wrapper, in the checkout (tools/rs/README.md "msizes")
@@ -244,16 +260,12 @@ suite_plan() {  # which_suites' output -> `RUN <run_suites command>`, `NONE <why
   fi
 }
 
-suites_step() {  # step 3 without the gate (catch_up's rerun): the plan, the listed suites, and the Rust check when $2 is
-                 # 1 (main's new commits change $RUST_TOOLS or a $RUST_OUTSIDE source); sets the caller's suites_line.
-                 # $3..: which_suites' arguments for the plan (plan_suites), the range by default
-  local logs=$1 rust=$2 hold_note
+suites_step() {  # step 3's suites without the gate and the Rust check (catch_up's rerun): the plan and the listed suites;
+                 # sets the caller's suites_line. $2..: which_suites' arguments for the plan (plan_suites), the range by default
+  local logs=$1 hold_note
   local -a run
-  plan_suites $logs ${@:3} || return 1
+  plan_suites $logs ${@:2} || return 1
   listed_suites $logs || return 1
-  if (( rust )); then
-    rust_check $logs || return 1
-  fi
   return 0
 }
 
@@ -282,18 +294,57 @@ rust_changed() {  # whether $1..$2 changes $RUST_TOOLS or a $RUST_OUTSIDE source
   [[ -n $(git diff --name-only $1 $2 -- $RUST_TOOLS $outside) ]]
 }
 
+crates_of() {  # the crates check.sh's output $1 (a log or a --select run) names on its RUST_CRATES line: CRATES_ALL, the
+               # names, or a CRATES_PROOF_NONE word; nonzero when it has no such line
+  local line
+  line=$(grep -m1 -F -- "$RUST_CRATES" $1) || return 1
+  print -r -- ${line#$RUST_CRATES}
+}
+
+stamp_files() {  # the stamps of tools/rs tree $1: its whole-workspace stamp and each crate set's
+  local dir
+  dir=$(proved_dir) || return 1
+  print -rl -- $dir/$1(N) $dir/$1.*(N)
+}
+
+stamp_covering() {  # the first line of a stamp of tree $1 that proves every crate of $2 (CRATES_ALL or a space-separated
+                    # set): a CRATES_ALL stamp proves any set, a set's stamp the sets within it; nonzero when none does
+  local file have line
+  local -a need got missing
+  for file in ${(f)"$(stamp_files $1)"}; do
+    have=$(sed -n "2s/^$STAMP_CRATES//p" $file)  # a stamp with no second line proves no set
+    [[ -n $have ]] || continue
+    got=(${=have})
+    need=(${=2})
+    missing=(${need:|got})
+    if [[ $have == $CRATES_ALL ]] || { [[ $2 != $CRATES_ALL ]] && (( $#need && ! $#missing )) }; then
+      line=$(head -1 $file)
+      [[ -n ${line%% *} ]] || continue
+      print -r -- $line
+      return 0
+    fi
+  done
+  return 1
+}
+
 rust_check() {  # step 3's Rust half when the caller's tested..HEAD changes $RUST_TOOLS or a $RUST_OUTSIDE source:
-                # skipped when the clean HEAD tree of $RUST_TOOLS has a stamp and no $RUST_OUTSIDE source changed
-                # (a stamp proves only that tree), else $RUST_CHECK, stamped when it passes; adds to suites_line
-  local logs=$1 rc tree stamp proved
+                # skipped when the clean HEAD tree of $RUST_TOOLS has a stamp that proves the crates check.sh selects
+                # (stamp_covering) and no $RUST_OUTSIDE source changed (a stamp proves only that tree), else $RUST_CHECK,
+                # stamped when it passes; adds to suites_line
+  local logs=$1 rc tree proved crates
   local -a outside
   read_outside || { stop 3 "$RUST_OUTSIDE can't be read"; return 1 }
   [[ -n $(git diff --name-only $tested HEAD -- $RUST_TOOLS $outside) ]] || return 0
   if { (( ! $#outside )) || [[ -z $(git diff --name-only $tested HEAD -- $outside) ]] } \
     && tree=$(git rev-parse -q --verify "HEAD:${RUST_TOOLS%/}") && [[ -z $(git status --porcelain -- $RUST_TOOLS) ]] \
-    && stamp=$(proved_dir)/$tree && [[ -f $stamp ]] && proved=$(head -1 $stamp) && [[ -n ${proved%% *} ]]; then
-    suites_line+="; $RUST_CHECK: $PROVED_AT$tree (${proved%% *})"
-    return 0
+    && [[ -n $(stamp_files $tree) ]]; then
+    # a stamp exists for this tree: ask check.sh which crates it would test
+    child ./$RUST_CHECK $RUST_SELECT > $logs/rust_select.log 2>&1
+    if (( $? == 0 )) && crates=$(crates_of $logs/rust_select.log) && [[ ${CRATES_PROOF_NONE[(Ie)$crates]} == 0 ]] \
+      && proved=$(stamp_covering $tree $crates); then
+      suites_line+="; $RUST_CHECK: $PROVED_AT$tree (${proved%% *}; crates: $crates)"
+      return 0
+    fi
   fi
   child ./$RUST_CHECK > $logs/$RUST_LOG 2>&1
   rc=$?
@@ -306,29 +357,56 @@ rust_check() {  # step 3's Rust half when the caller's tested..HEAD changes $RUS
   return 0
 }
 
+rust_meet() {  # step 4's Rust half, after the rebase onto main's $3 from the tested main $2: when the branch changes
+               # $RUST_TOOLS or a $RUST_OUTSIDE source, $RUST_CHECK $RUST_MEET reruns only the crates that main's changes and
+               # the branch's both reach (checkset's meet), no stamp written; prints check.sh's selection line; adds to
+               # suites_line
+  local logs=$1 base=$2 tip=$3 rc line head
+  local -a outside
+  read_outside || { stop 4 "$RUST_OUTSIDE can't be read"; return 1 }
+  [[ -n $(git diff --name-only $tip HEAD -- $RUST_TOOLS $outside) ]] || return 0
+  head=$(git rev-parse HEAD) || { stop 4 "HEAD can't be read"; return 1 }
+  child ./$RUST_CHECK $RUST_MEET $base $tip $head > $logs/$RUST_MEET_LOG 2>&1
+  rc=$?
+  line=$(grep -m1 '^check.sh: testing' $logs/$RUST_MEET_LOG)
+  if (( rc != 0 )); then
+    stop 4 "$RUST_CHECK $RUST_MEET failed, exit $rc ($logs/$RUST_MEET_LOG)"
+    return 1
+  fi
+  line=${line#check.sh: }
+  print -r -- "main moved the Rust workspace: ${line:-$RUST_CHECK printed no selection line}"
+  suites_line+="; $RUST_CHECK $RUST_MEET: passed ($line)"
+  return 0
+}
+
 proved_dir() {  # the stamps' folder, shared by every worktree of this repository
   local common
   common=$(git rev-parse --path-format=absolute --git-common-dir) || return 1
   print -r -- $common/$PROVED_STAMPS
 }
 
-stamp_tree() {  # a stamp for $RUST_TOOLS at commit $1, which a check.sh pass logged at $2 proves, when this checkout's
-                # HEAD has the same tree and it's clean (untracked files included) and the run tested a crate (RUST_TESTED):
-                # `<sha> <date> <log>`, written atomically
-  local sha tree head dir tmp log=${2:A}
+stamp_tree() {  # a stamp for $RUST_TOOLS at commit $1 and the crates a check.sh pass logged at $2 proves (its RUST_CRATES
+                # line: CRATES_ALL or names; none and partial prove nothing), when this checkout's HEAD has the same tree
+                # and it's clean (untracked files included) and the run tested a crate (RUST_TESTED): a file per tree and
+                # crate set, `<sha> <date> <log>` then `crates: <CRATES_ALL or the names>`, written atomically
+  local sha tree head dir tmp name crates log=${2:A}
   sha=$(git rev-parse -q --verify "$1^{commit}") || { print -r -- "not a commit: $1"; return 1 }
   tree=$(git rev-parse -q --verify "$sha:${RUST_TOOLS%/}") || { print -r -- "$sha has no ${RUST_TOOLS%/}"; return 1 }
   head=$(git rev-parse -q --verify "HEAD:${RUST_TOOLS%/}") || { print -r -- "HEAD has no ${RUST_TOOLS%/}"; return 1 }
   [[ $head == $tree ]] || { print -r -- "$sha's ${RUST_TOOLS%/} tree $tree isn't HEAD's $head"; return 1 }
   [[ -z $(git status --porcelain -- $RUST_TOOLS) ]] || { print -r -- "$RUST_TOOLS has uncommitted or untracked files"; return 1 }
   grep -qF -- "$RUST_TESTED" $log || { print -r -- "$log tested no crate"; return 1 }
+  crates=$(crates_of $log) || { print -r -- "$log has no '$RUST_CRATES' line"; return 1 }
+  [[ ${CRATES_PROOF_NONE[(Ie)$crates]} == 0 && -n $crates ]] || { print -r -- "$log proves no crate set ($crates)"; return 1 }
+  name=$tree
+  [[ $crates == $CRATES_ALL ]] || name=$tree.$(print -r -- $crates | git hash-object --stdin | cut -c1-12)
   dir=$(proved_dir) && mkdir -p $dir && tmp=$(mktemp $dir/.$tree.XXXXXX) || { print -r -- "can't write in $dir"; return 1 }
-  if ! print -r -- "$sha $(date -u +%Y-%m-%dT%H:%M:%SZ) $log" > $tmp || ! mv -f $tmp $dir/$tree; then
+  if ! { print -r -- "$sha $(date -u +%Y-%m-%dT%H:%M:%SZ) $log"; print -r -- "$STAMP_CRATES$crates" } > $tmp || ! mv -f $tmp $dir/$name; then
     rm -f -- $tmp
-    print -r -- "can't write $dir/$tree"
+    print -r -- "can't write $dir/$name"
     return 1
   fi
-  print -r -- "$dir/$tree: $sha"
+  print -r -- "$dir/$name: $sha ($crates)"
 }
 
 prove() {  # --prove: stamps commit $1's $RUST_TOOLS tree from an outside check.sh run's log $2 (stamp_tree's rules),
@@ -478,17 +556,36 @@ own_baseline_commit() {  # whether HEAD is a landing's baseline commit (this lan
     [[ $(git diff-tree --no-commit-id --name-only -r HEAD) == $baseline ]]
 }
 
+rebase_onto() {  # git rebase onto $1 (its log in the folder $2); a conflict confined to the baseline file resolves as main's
+                 # side ($1's) and the rebase goes on; on a failure sets the caller's conflicted, the rebase left to abort
+  local logs=$2
+  child git rebase -q $1 >> $logs/rebase.log 2>&1 && return 0
+  while true; do
+    conflicted=(${(f)"$(git diff --name-only --diff-filter=U)"})
+    [[ -n $baseline && $#conflicted == 1 && $conflicted[1] == $baseline ]] || return 1
+    git checkout -q --ours -- $baseline && git add -- $baseline || return 1
+    if git diff --cached --quiet; then  # the commit holds nothing else
+      child env GIT_EDITOR=true git rebase --skip >> $logs/rebase.log 2>&1 && return 0
+    else
+      child env GIT_EDITOR=true git rebase --continue >> $logs/rebase.log 2>&1 && return 0
+    fi
+  done
+}
+
 catch_up() {  # step 4, after a fetch: when origin's main moved past the caller's tested, rebases onto it and reruns
               # only what its new commits touch (the header's step 4), including the files the branch changes too;
               # updates the caller's tested and sha, so the pushed tree is the rebased one the suites ran on
-  local logs=$1 now moved shared mine=HEAD redo=0 rust=0 overlap why f
+  local logs=$1 now prev moved shared mine=HEAD redo=0 rust=0 bshared=0 overlap why f
   local -a conflicted extra  # extra: the suites the files both changed select (overlap_plan), joined to the rerun
   local extra_full=0
   now=$(git rev-parse $UPSTREAM) || { stop 4 "$UPSTREAM can't be read"; return 1 }
   [[ $now == $tested ]] && return 0
+  prev=$tested
   # the landing's baseline commit is left out of the branch's files: a moved baseline redoes it rather than stopping
   own_baseline_commit && mine=HEAD~1
+  # the baseline is read by no suite (step 3), so it never selects one
   moved=$(git diff --name-only $tested $now | grep -v -E "$DOCS_ONLY")
+  [[ -n $baseline ]] && moved=$(print -r -- $moved | grep -v -x -F -- $baseline)
   if [[ -n $moved ]]; then
     rust_changed $tested $now
     case $? in
@@ -498,16 +595,22 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
     esac
   fi
   # a file both changed (DOCS_ONLY files left out) needs a clean rebase and the suites its files select, run on the
-  # rebased tree
+  # rebased tree; the baseline both changed rebases as main's, then the gate recomputes it
   shared=$(comm -12 <(git diff --name-only $tested $now | sort) <(git diff --name-only $tested $mine | sort) |
     grep -v -E "$DOCS_ONLY")
+  if [[ -n $baseline ]] && print -r -- $shared | grep -q -x -F -- $baseline; then
+    bshared=1
+    shared=$(print -r -- $shared | grep -v -x -F -- $baseline)
+  fi
   overlap=", none of it this branch's"
   [[ -z $shared ]] || overlap=", overlapping this branch's ${shared%%$'\n'*}..."
-  # the gate and the baseline commit are redone when main moved the baseline, or both changed a file in the gate's
-  # scope (the merged file's counts and diagnostics are neither side's); the landing's baseline commit is dropped first
+  # the gate and the baseline commit are redone when main moved the baseline, both changed the baseline, or both changed
+  # a file in the gate's scope (the merged file's counts and diagnostics are neither side's); the landing's baseline
+  # commit is dropped first
   if own_baseline_commit && ! git diff --quiet $tested $now -- $baseline; then
     why="main moved the baseline $baseline"
   fi
+  (( bshared )) && why="${why:+$why and }both changed the baseline $baseline"
   for f in ${(f)shared}; do
     [[ $f == ${~GATE_FILES} && $f != *$TESTS_SEGMENT* ]] && { why="${why:+$why and }both changed $f"; break }
   done
@@ -515,8 +618,7 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
     redo=1
     [[ $mine != HEAD ]] && { child git reset -q --keep HEAD~1 >> $logs/rebase.log 2>&1 || { stop 4 "dropping the baseline commit failed ($logs/rebase.log)"; return 1 } }
   fi
-  if ! child git rebase -q $now >> $logs/rebase.log 2>&1; then
-    conflicted=(${(f)"$(git diff --name-only --diff-filter=U)"})
+  if ! rebase_onto $now $logs; then
     git rebase --abort
     stop 4 "the rebase onto the moved $UPSTREAM conflicts in ${(j:, :)conflicted:-(see $logs/rebase.log)}; rerun tools/land.sh $branch"
     return 1
@@ -524,7 +626,8 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
   tested=$now
   if (( redo )); then
     print -r -- "$why: redoing the gate's rebaseline and the baseline commit"
-    gate_step $logs || return 1
+    (( bshared )) && git show $now:$baseline > $baseline  # the recomputation starts from main's baseline
+    gate_step $logs || { (( bshared )) && git checkout -q HEAD -- $baseline; return 1 }
     baseline_step $logs || return 1
   fi
   if [[ -n $moved ]] && (( ! docs )); then
@@ -540,21 +643,20 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
       case $plan in
         BAD\ *) stop 4 "which_suites printed an unexpected first line for main's moved files: ${plan#BAD }"; return 1 ;;
       esac
-      [[ $plan == NONE\ * ]] && (( ! rust )) || trigger=1
+      [[ $plan == NONE\ * ]] || trigger=1
     fi
     (( $#shared_files )) && { overlap_plan $logs $shared_files || return 1 }
     if (( trigger )); then
       print -r -- "main moved with code (${moved%%$'\n'*}...)$overlap: rerunning the suites"
-      suites_step $logs $rust || return 1
+      suites_step $logs || return 1
     elif (( $#extra || extra_full )); then
       print -r -- "main moved with code (${moved%%$'\n'*}...)$overlap: rerunning the suites the overlapping files select"
-      suites_step $logs $rust --files $shared_files || return 1
-    elif (( rust )); then
-      print -r -- "main moved with code (${moved%%$'\n'*}...)$overlap: no suite for the overlapping files, the Rust check only"
-      rust_check $logs || return 1
+      suites_step $logs --files $shared_files || return 1
     else
       print -r -- "main moved with files no suite reads (${moved%%$'\n'*}...)$overlap: no rerun"
     fi
+    # the Rust crates both changes reach, from the tested main to main's tip
+    (( rust )) && { rust_meet $logs $prev $now || return 1 }
   fi
   sha=$(git rev-parse HEAD)
   return 0

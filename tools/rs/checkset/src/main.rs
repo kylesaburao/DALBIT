@@ -1,7 +1,7 @@
 //! The `checkset` binary, run by `check.sh` from the workspace:
 //!
 //! ```text
-//! checkset [--all]
+//! checkset [--all | --meet <base> <main tip> <branch tip>]
 //! ```
 //!
 //! Prints the selection's line (`check.sh` puts `check.sh: ` before it), then the `cargo test` arguments one per line:
@@ -12,7 +12,10 @@
 //! `:/<path>` (`checkset::data::TOP`). The base is `CHECK_BASE` when set, else the merge-base of HEAD and
 //! origin/main; with no merge-base it tests everything. When the workspace's `Cargo.toml` or `Cargo.lock` changed, their
 //! base text is read with `git show` at the merge-base of the base and HEAD (the point the change is diffed from) and
-//! their new text from the working tree. `--all` tests everything. A stop is one
+//! their new text from the working tree. `--all` tests everything. `--meet` selects, after a rebase onto a moved main,
+//! the crates both sides' changes reach (`checkset::select::meet`): main's changes are `git diff <base> <main tip>`, the
+//! branch's `git diff <main tip>...<branch tip>`, each with its outside sources as `:/<path>` and its wrappers and
+//! manifests read at its own tip; nothing in the working tree counts. A stop is one
 //! `checkset: error: <reason>` line on stderr, exit 1, or 2 for a bad command line.
 
 use std::env;
@@ -25,7 +28,7 @@ use checkset::additive::Versions;
 use checkset::data::{self, TOP};
 use checkset::error::Error;
 use checkset::metadata::{self, Workspace};
-use checkset::select::{ALL_REASON, Selection, select};
+use checkset::select::{ALL_REASON, Selection, meet, select};
 
 /// The environment variable naming the base to diff from.
 const BASE_ENV: &str = "CHECK_BASE";
@@ -59,6 +62,12 @@ const HERE: &str = "./";
 const HEAD: &str = "HEAD";
 /// The prefix of the reason when there is no merge-base.
 const NO_BASE_REASON: &str = "no merge-base with";
+/// The option that selects the crates both main's changes and the branch's reach.
+const MEET_FLAG: &str = "--meet";
+/// Joins two revisions into the changes from the first to the second.
+const TWO_DOTS: &str = "..";
+/// Joins two revisions into the second's changes since their merge-base.
+const THREE_DOTS: &str = "...";
 /// The exit code of a printed selection.
 const OK_EXIT: i32 = 0;
 /// The exit code of a stop.
@@ -86,7 +95,12 @@ fn run(args: &[String]) -> Result<Selection, Error> {
     let all = match args {
         [] => false,
         [flag] if flag == ALL_REASON => true,
-        _ => return Err(Error::Usage(format!("usage: checkset [{ALL_REASON}]"))),
+        [flag, base, main, branch] if flag == MEET_FLAG => return run_meet(base, main, branch),
+        _ => {
+            return Err(Error::Usage(format!(
+                "usage: checkset [{ALL_REASON} | {MEET_FLAG} <base> <main tip> <branch tip>]"
+            )));
+        }
     };
     if all {
         return Ok(Selection::Everything {
@@ -108,6 +122,54 @@ fn run(args: &[String]) -> Result<Selection, Error> {
         |path| fs::read_to_string(root.join(path)).ok(),
         |path| versions(&workspace, &base, path),
     ))
+}
+
+/// The selection for main's changes from `base` to `main`, the branch's from their merge-base to `branch`, and the
+/// crates both reach.
+fn run_meet(base: &str, main: &str, branch: &str) -> Result<Selection, Error> {
+    let cargo = env::var(CARGO_ENV).unwrap_or_else(|_| CARGO.to_owned());
+    let workspace = metadata::parse(&output(Command::new(cargo).args(METADATA_ARGS))?)?;
+    let fork = output(git(&workspace).args([MERGE_BASE, main, branch]))?;
+    let side = |from: &str, to: &str, revs: String| -> Result<Selection, Error> {
+        let changed = changed_between(&workspace, &revs)?;
+        Ok(select(
+            &workspace,
+            &changed,
+            |path| show(&workspace, to, path),
+            |path| {
+                Some(Versions {
+                    old: show(&workspace, from, path)?,
+                    new: show(&workspace, to, path)?,
+                })
+            },
+        ))
+    };
+    let main_side = side(base, main, format!("{base}{TWO_DOTS}{main}"))?;
+    let branch_side = side(fork.trim(), branch, format!("{main}{THREE_DOTS}{branch}"))?;
+    Ok(meet(&main_side, &branch_side))
+}
+
+/// A workspace file's text at `rev`, None when it isn't there.
+fn show(workspace: &Workspace, rev: &str, path: &str) -> Option<String> {
+    output(git(workspace).arg(SHOW).arg(format!("{rev}:{HERE}{path}"))).ok()
+}
+
+/// The workspace's paths changed in `revs` (a git revision range), and its changed outside sources (as `:/<path>`),
+/// sorted and distinct.
+fn changed_between(workspace: &Workspace, revs: &str) -> Result<Vec<String>, Error> {
+    let mut paths: Vec<String> = output(git(workspace).args(DIFF_ARGS).arg(revs))?
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    for source in data::outside_sources() {
+        let spec = format!("{TOP}{source}");
+        if shows_change(workspace, revs, &spec)? {
+            paths.push(spec);
+        }
+    }
+    paths.sort_unstable();
+    paths.dedup();
+    Ok(paths)
 }
 
 /// A workspace file's text at the merge-base of `base` and HEAD, and in the working tree; None when either is missing.

@@ -51,6 +51,24 @@
 //! - `main_moved_overlap_and_other_code_reruns_the_branch_list_and_the_overlap_once_each`: main edits the shared file
 //!   and adds code of its own, so the branch's list reruns with the overlap's suite added once. Catches the overlap's
 //!   suites dropped or run twice.
+//! - `a_stamp_that_proves_the_selected_crates_skips_the_rust_check` and
+//!   `a_stamp_of_a_subset_or_without_crates_does_not_skip_a_wider_set`: step 3 skips check.sh for a stamp of all crates
+//!   or of a superset of the crates `check.sh --select` names, and runs it for a stamp of a subset, of fewer than
+//!   `all`, or with no crate set. Catches a narrower proof standing in for a wider one.
+//! - `a_pass_stamps_the_crates_it_tested_and_a_partial_pass_stamps_nothing`: a pass writes the tree's own stamp for
+//!   `all` and a per-crate-set file otherwise, each with its `crates:` line; a `partial` or `none` pass writes none.
+//! - `main_moved_the_rust_workspace_reruns_only_the_meet_crates`, `main_moved_an_unrelated_crate_prints_the_empty_meet_and_lands`,
+//!   `main_moved_the_rust_workspace_for_a_branch_with_no_rust_runs_no_meet` and `a_failing_meet_stops_at_step_4`: when
+//!   main's commits and the branch both touch tools/rs/, the catch-up runs `check.sh --meet <tested main> <main's tip>
+//!   <branch tip>` (the stub records the three shas) in place of the whole check, with no suite or gate rerun, prints
+//!   its selection line, and stops on its failure; a branch with no tools/rs/ change runs none. Checkset's own tests
+//!   (`checkset/tests/meet.rs`, `select.rs`) hold which crates the meet names.
+//! - `both_changed_the_baseline_cleanly_reruns_the_gate_and_no_suite`,
+//!   `both_changed_the_baseline_in_conflict_takes_main_s_and_recomputes`,
+//!   `the_baseline_and_a_code_overlap_rerun_the_gate_and_the_overlaps_suites` and
+//!   `a_recomputed_gate_that_fails_stops_the_landing`: a baseline both changed (the branch's edit in a commit of its
+//!   own) rebases as main's version, a conflict confined to it resolving as main's side, and the gate recomputes it
+//!   with no suite rerun, or with only the overlap's suites beside a code overlap; a failing recomputation stops.
 //! - `main_moved_a_conflicting_code_file_stops`: main adds the branch's own code file, so the rebase conflicts and
 //!   the landing stops at step 4 naming the file, with nothing pushed.
 //! - `main_moved_with_docs_only_reruns_nothing`: main gains a docs/ .md commit, so land.sh rebases and pushes with no
@@ -110,6 +128,10 @@ const MOVE_SHARED_CODE: &str = "shared-code";
 const MOVE_SHARED_CODE_CLEAN: &str = "shared-code-clean";
 const MOVE_SHARED_UNREAD: &str = "shared-unread";
 const MOVE_SHARED_README: &str = "shared-readme";
+const MOVE_RUST_OTHER: &str = "rust-other";
+const MOVE_SHARED_BASELINE: &str = "shared-baseline";
+const MOVE_SHARED_BASELINE_CONFLICT: &str = "shared-baseline-conflict";
+const MOVE_SHARED_BASELINE_AND_CODE: &str = "shared-baseline-and-code";
 const MOVE_SHARED_AND_CODE: &str = "shared-and-code";
 const MOVE_UNREAD: &str = "unread";
 /// A file outside DOCS_ONLY that the which_suites stub selects no suite for.
@@ -128,7 +150,36 @@ const MOVE_SUBJECT: &str = "main: ";
 /// land.sh's Rust check as the branch carries it (land.sh runs `./tools/rs/check.sh`): a stub that records `rust` in
 /// the order file beside the worktree.
 const RUST_CHECK: &str = "tools/rs/check.sh";
-const RUST_CHECK_STUB: &str = "#!/bin/zsh\nprint -r -- rust >> ${0:A:h:h:h:h}/order\n";
+const RUST_CHECK_STUB: &str = r#"#!/bin/zsh
+root=${0:A:h:h:h:h}
+case ${1-} in
+  --select)
+    print -r -- "check.sh: testing fixture (selected)"
+    print -r -- "check.sh: crates: ${FIXTURE_CRATES:-all}"
+    ;;
+  --meet)
+    print -r -- rust-meet >> $root/order
+    print -r -- "$*" >> $root/rust.args
+    [[ -n ${FIXTURE_MEET_FAIL:-} ]] && { print -r -- "check.sh: FAIL at test"; exit 101 }
+    print -r -- "${FIXTURE_MEET_LINE:-check.sh: testing nothing (meet: fixture)}"
+    print -r -- "check.sh: PASS"
+    ;;
+  *)
+    print -r -- rust >> $root/order
+    print -r -- "check.sh: testing fixture (run)"
+    print -r -- "check.sh: crates: ${FIXTURE_CRATES:-all}"
+    print -r -- "test result: ok. fixture"
+    print -r -- "check.sh: PASS"
+    ;;
+esac
+"#;
+/// The environment the check.sh stub reads: the crates its selection and its runs name, the line its meet prints, and
+/// whether its meet fails.
+const CRATES_ENV: &str = "FIXTURE_CRATES";
+const MEET_LINE_ENV: &str = "FIXTURE_MEET_LINE";
+const MEET_FAIL_ENV: &str = "FIXTURE_MEET_FAIL";
+/// What the stub's meet records: its arguments, one line per call.
+const RUST_ARGS: &str = "rust.args";
 const RUST_SUBJECT: &str = "feature: rust check";
 /// land.sh's stamps' folder name and its summary text for a skipped Rust check.
 const STAMPS_KEY: &str = "PROVED_STAMPS=";
@@ -178,6 +229,15 @@ case $FIXTURE_CASE in
     print -r -- "wrote $b"
     print -r -- "RATCHET DOWN ONLY: no count rose and no new file carries debt; 0 entries lowered"
     ;;
+  redo-rise)
+    if (( $(wc -l < ${0:h:h}/gate.calls) >= 2 )); then
+      print -r -- "FAIL literals studio/x/Old.luau: 2 -> 3"
+      print -r -- "1 failures"
+      exit 1
+    fi
+    print -r -- '{"studio/x/Old.luau": 2}' > $b
+    print -r -- "wrote $b"
+    ;;
   rise|debt)
     if [[ $FIXTURE_CASE == rise ]]; then
       print -r -- "FAIL literals studio/x/Old.luau: 2 -> 3"
@@ -202,7 +262,7 @@ if [[ ${1-} == --files ]]; then
   typeset -aU picks
   for f in "$@"; do
     case $f in
-      UNREAD_FILE) ;;
+      UNREAD_FILE|tools/rs/*) ;;
       SHARED_CODE_FILE) picks+=(fixture/tests/shared.luau) ;;
       README_FILE_NAME) picks+=(fixture/tests/readme.luau) ;;
       *) picks+=(fixture/tests/run.luau) ;;
@@ -252,6 +312,13 @@ case $FIXTURE_MOVE in
   shared-code) print -r -- "return 9" > studio/x/New.luau ;;
   shared-code-clean) print -l a b c d e f "g main" > studio/x/Shared.luau ;;
   shared-unread) print -l a b c d e f "g main" > tools/unread.csv ;;
+  rust-other) mkdir -p tools/rs/other/src; print -r -- "x" > tools/rs/other/src/lib.rs ;;
+  shared-baseline) print -l a b c d e f "g main" > gates/fixture_baseline.json ;;
+  shared-baseline-conflict) print -l "a main" b c d e f g > gates/fixture_baseline.json ;;
+  shared-baseline-and-code)
+    print -l a b c d e f "g main" > gates/fixture_baseline.json
+    print -l a b c d e f "g main" > studio/x/Shared.luau
+    ;;
   shared-readme) print -l a b c d e f "g main" > studio/Workspace.README.lua ;;
   shared-and-code)
     print -l a b c d e f "g main" > studio/x/Shared.luau
@@ -383,6 +450,11 @@ impl Fixture {
 
     /// A landing during which main moves once: `what` (a MOVE_ value) from the stub `at` (`suites` or `holder`).
     fn land_moving(&self, case: &str, what: &str, at: &str, args: &[&str]) -> Landing {
+        self.land_with(case, what, at, &[], args)
+    }
+
+    /// `land_moving` with more environment for the stubs.
+    fn land_with(&self, case: &str, what: &str, at: &str, envs: &[(&str, &str)], args: &[&str]) -> Landing {
         let stubs = self.dir.join("stubs");
         let path = format!("{}:{}", stubs.display(), std::env::var("PATH").unwrap());
         let out = isolated("zsh", &self.wt)
@@ -391,6 +463,7 @@ impl Fixture {
             .env(QUEUE_ENV, QUEUE_LINE)
             .env(MOVE_ENV, what)
             .env(MOVE_AT_ENV, at)
+            .envs(envs.iter().copied())
             .env_remove("MCHECK_TASK")
             .env_remove("MCHECK_WRITER")
             .args(["-c", DRIVER, "land"])
@@ -755,7 +828,7 @@ fn an_outside_page_on_a_stamped_tree_runs_the_rust_check() {
     let proved_sha = git(&main, &["rev-parse", "HEAD"]);
     write(
         &Path::new(&common).join(constant(STAMPS_KEY)).join(&rust_tree),
-        &format!("{proved_sha} fixture\n"),
+        &format!("{proved_sha} fixture\ncrates: all\n"),
     );
     write(&f.dir.join("stubs").join("outside.txt"), &format!("{OUTSIDE_PAGE}\n"));
     write(&f.wt.join(OUTSIDE_PAGE), "page\n");
@@ -982,5 +1055,307 @@ fn main_moved_a_conflicting_code_file_stops() {
         "nothing pushed after main's commit"
     );
     assert!(f.clean());
+    f.done();
+}
+
+/// The folder of the fixture's proved stamps.
+fn stamp_dir(f: &Fixture) -> PathBuf {
+    let common = git(&f.wt, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    Path::new(&common).join(constant(STAMPS_KEY))
+}
+
+/// A dry run of a branch that changes tools/rs/, whose tree has a stamp holding `stamped` (a crates line's value; none
+/// writes a stamp with no crate set) when given, and whose check.sh selects `needs`: the order the stubs ran in.
+fn stamped_dry_run(name: &str, stamped: Option<&str>, needs: &str) -> (Fixture, Landing) {
+    let f = fixture(name);
+    f.add_rust_check();
+    if let Some(crates) = stamped {
+        let tree = git(&f.wt, &["rev-parse", "HEAD:tools/rs"]);
+        let sha = git(&f.wt, &["rev-parse", "HEAD"]);
+        let text = if crates.is_empty() {
+            format!("{sha} fixture\n")
+        } else {
+            format!("{sha} fixture\ncrates: {crates}\n")
+        };
+        write(&stamp_dir(&f).join(format!("{tree}.fixture")), &text);
+    }
+    let landing = f.land_with("same", "", "", &[(CRATES_ENV, needs)], &["--dry-run", BRANCH]);
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    (f, landing)
+}
+
+#[test]
+fn a_stamp_that_proves_the_selected_crates_skips_the_rust_check() {
+    for (name, stamped) in [("skip-all", "all"), ("skip-superset", "a b c")] {
+        let (f, landing) = stamped_dry_run(name, Some(stamped), "a b");
+        assert_eq!(f.order(), ["which", "gate", "suites"], "{stamped}: {}", landing.out);
+        let tree = git(&f.wt, &["rev-parse", "HEAD:tools/rs"]);
+        assert!(
+            landing.out.contains(&format!("{}{tree} (", constant("PROVED_AT="))),
+            "{}",
+            landing.out
+        );
+        assert!(landing.out.contains("crates: a b)"), "{}", landing.out);
+        f.done();
+    }
+}
+
+#[test]
+fn a_stamp_of_a_subset_or_without_crates_does_not_skip_a_wider_set() {
+    for (name, stamped, needs) in [
+        ("run-subset", Some("a"), "a b"),
+        ("run-all-needed", Some("a b"), "all"),
+        ("run-old-stamp", Some(""), "a b"),
+    ] {
+        let (f, landing) = stamped_dry_run(name, stamped, needs);
+        assert_eq!(
+            f.order(),
+            ["which", "gate", "suites", "rust"],
+            "{stamped:?} for {needs}: {}",
+            landing.out
+        );
+        f.done();
+    }
+}
+
+#[test]
+fn a_pass_stamps_the_crates_it_tested_and_a_partial_pass_stamps_nothing() {
+    let (f, _) = stamped_dry_run("stamp-set", None, "a b");
+    let stamps: Vec<PathBuf> = fs::read_dir(stamp_dir(&f))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    assert_eq!(stamps.len(), 1, "{stamps:?}");
+    let tree = git(&f.wt, &["rev-parse", "HEAD:tools/rs"]);
+    let name = stamps[0].file_name().unwrap().to_string_lossy().into_owned();
+    assert!(name.starts_with(&format!("{tree}.")), "a crate set's own file: {name}");
+    let text = fs::read_to_string(&stamps[0]).unwrap();
+    assert_eq!(text.lines().nth(1), Some("crates: a b"), "{text}");
+    f.done();
+    let (f, _) = stamped_dry_run("stamp-all", None, "all");
+    let tree = git(&f.wt, &["rev-parse", "HEAD:tools/rs"]);
+    assert!(
+        stamp_dir(&f).join(&tree).is_file(),
+        "the whole workspace's stamp is the tree's own file"
+    );
+    f.done();
+    for (name, crates) in [("stamp-partial", "partial"), ("stamp-none", "none")] {
+        let (f, _) = stamped_dry_run(name, None, crates);
+        assert!(!stamp_dir(&f).exists(), "{crates} proves no crate");
+        f.done();
+    }
+}
+
+#[test]
+fn main_moved_the_rust_workspace_reruns_only_the_meet_crates() {
+    let f = fixture("moved-rust-meet");
+    f.add_rust_check();
+    let line = "check.sh: testing keepout, planar (meet: fixture)";
+    let landing = f.land_with("same", MOVE_RUST_OTHER, "holder", &[(MEET_LINE_ENV, line)], &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_RUST_OTHER);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", "rust", &f.holder_line(), "move", "rust-meet"],
+        "no suite or gate rerun, and a meet run in place of the whole check: {}",
+        landing.out
+    );
+    let main_tip = git(&f.wt, &["rev-parse", "HEAD~2"]);
+    let head = git(&f.wt, &["rev-parse", "HEAD"]);
+    assert_eq!(
+        f.lines(RUST_ARGS),
+        [format!("--meet {} {main_tip} {head}", f.base)],
+        "the tested main, main's tip and the branch's tip"
+    );
+    assert!(
+        landing
+            .out
+            .contains("main moved the Rust workspace: testing keepout, planar (meet: fixture)"),
+        "{}",
+        landing.out
+    );
+    assert!(
+        landing.out.contains("check.sh --meet: passed (testing keepout, planar"),
+        "{}",
+        landing.out
+    );
+    assert_eq!(f.gate_calls(), ["--rebaseline"]);
+    f.done();
+}
+
+#[test]
+fn main_moved_an_unrelated_crate_prints_the_empty_meet_and_lands() {
+    let f = fixture("moved-rust-empty");
+    f.add_rust_check();
+    let landing = f.land_moving("same", MOVE_RUST_OTHER, "holder", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_RUST_OTHER);
+    assert!(
+        landing
+            .out
+            .contains("main moved the Rust workspace: testing nothing (meet: fixture)"),
+        "{}",
+        landing.out
+    );
+    f.done();
+}
+
+#[test]
+fn main_moved_the_rust_workspace_for_a_branch_with_no_rust_runs_no_meet() {
+    let f = fixture("moved-rust-branch-none");
+    let landing = f.land_moving("same", MOVE_RUST_OTHER, "holder", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_RUST_OTHER);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", &f.holder_line(), "move"],
+        "{}",
+        landing.out
+    );
+    f.done();
+}
+
+#[test]
+fn a_failing_meet_stops_at_step_4() {
+    let f = fixture("moved-rust-meet-fails");
+    f.add_rust_check();
+    let landing = f.land_with("same", MOVE_RUST_OTHER, "holder", &[(MEET_FAIL_ENV, "1")], &[BRANCH]);
+    assert_eq!(landing.code, 1, "{}", landing.out);
+    assert!(
+        landing
+            .out
+            .lines()
+            .any(|l| l.starts_with("STOPPED at step 4: tools/rs/check.sh --meet failed, exit 101 (")),
+        "{}",
+        landing.out
+    );
+    assert_ne!(
+        git(&f.origin, &["rev-parse", "main"]),
+        git(&f.wt, &["rev-parse", "HEAD"])
+    );
+    f.done();
+}
+
+/// A fixture whose main holds the baseline in seven lines and whose branch edits its first line.
+fn baseline_fixture(name: &str) -> Fixture {
+    shared_fixture(name, BASELINE)
+}
+
+#[test]
+fn both_changed_the_baseline_cleanly_reruns_the_gate_and_no_suite() {
+    let f = baseline_fixture("baseline-clean");
+    let landing = f.land_moving("same", MOVE_SHARED_BASELINE, "holder", &[BRANCH]);
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", &f.holder_line(), "move", "gate"],
+        "the gate reruns, no suite does: {}",
+        landing.out
+    );
+    assert_eq!(f.gate_calls(), ["--rebaseline", "--rebaseline"]);
+    assert!(
+        landing.out.contains(&format!("both changed the baseline {BASELINE}")),
+        "{}",
+        landing.out
+    );
+    assert_eq!(
+        git(&f.origin, &["show", &format!("main:{BASELINE}")]),
+        BASELINE_TEXT.trim_end(),
+        "the gate's recomputation"
+    );
+    assert_eq!(
+        git(&f.origin, &["rev-parse", "main"]),
+        git(&f.wt, &["rev-parse", "HEAD"])
+    );
+    assert_eq!(f.branch_subjects()[0], constant(SUBJECT_KEY));
+    assert!(f.clean());
+    f.done();
+}
+
+#[test]
+fn both_changed_the_baseline_in_conflict_takes_main_s_and_recomputes() {
+    let f = baseline_fixture("baseline-conflict");
+    let landing = f.land_moving("same", MOVE_SHARED_BASELINE_CONFLICT, "holder", &[BRANCH]);
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", &f.holder_line(), "move", "gate"],
+        "{}",
+        landing.out
+    );
+    assert_eq!(f.gate_calls(), ["--rebaseline", "--rebaseline"]);
+    // The branch's baseline-only commit resolves to main's version and drops out; the baseline commit is on top.
+    assert_eq!(
+        f.branch_subjects(),
+        [
+            constant(SUBJECT_KEY),
+            FEATURE_SUBJECT.to_owned(),
+            format!("{MOVE_SUBJECT}{MOVE_SHARED_BASELINE_CONFLICT}")
+        ]
+    );
+    assert_eq!(
+        git(&f.origin, &["show", &format!("main:{BASELINE}")]),
+        BASELINE_TEXT.trim_end()
+    );
+    assert!(f.clean());
+    f.done();
+}
+
+#[test]
+fn the_baseline_and_a_code_overlap_rerun_the_gate_and_the_overlaps_suites() {
+    let f = fixture("baseline-and-code");
+    let main = f.dir.join("main");
+    for path in [BASELINE, SHARED_CODE] {
+        write(&main.join(path), SHARED_DOC_TEXT);
+    }
+    git(&main, &["add", "-A"]);
+    git(&main, &["commit", "-q", "-m", "base: shared files"]);
+    git(&main, &["push", "-q", "origin", "main"]);
+    let mut f = f;
+    f.base = git(&main, &["rev-parse", "HEAD"]);
+    git(&f.wt, &["rebase", "-q", "main"]);
+    for path in [BASELINE, SHARED_CODE] {
+        write(&f.wt.join(path), BRANCH_DOC_TEXT);
+    }
+    git(&f.wt, &["add", "-A"]);
+    git(&f.wt, &["commit", "-q", "-m", FEATURE_SUBJECT_SHARED]);
+    let landing = f.land_moving("same", MOVE_SHARED_BASELINE_AND_CODE, "holder", &[BRANCH]);
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", &f.holder_line(), "move", "gate", "suites"],
+        "{}",
+        landing.out
+    );
+    assert_eq!(
+        f.suite_runs(),
+        ["--only fixture/tests/run.luau", "--only fixture/tests/shared.luau"],
+        "only the shared code file's suites"
+    );
+    assert_eq!(f.gate_calls(), ["--rebaseline", "--rebaseline"]);
+    assert_eq!(
+        git(&f.origin, &["show", &format!("main:{SHARED_CODE}")]),
+        MERGED_DOC_TEXT
+    );
+    f.done();
+}
+
+#[test]
+fn a_recomputed_gate_that_fails_stops_the_landing() {
+    let f = baseline_fixture("baseline-redo-fails");
+    let before = git(&f.origin, &["rev-parse", "main"]);
+    let landing = f.land_moving("redo-rise", MOVE_SHARED_BASELINE, "holder", &[BRANCH]);
+    assert_eq!(landing.code, 1, "{}", landing.out);
+    assert!(
+        landing
+            .out
+            .contains("STOPPED at step 3: code-quality gate failed: 1 FAIL lines"),
+        "{}",
+        landing.out
+    );
+    assert_eq!(f.gate_calls(), ["--rebaseline", "--rebaseline"]);
+    assert_eq!(
+        git(&f.origin, &["log", "-1", "--format=%s", "main"]),
+        format!("{MOVE_SUBJECT}{MOVE_SHARED_BASELINE}"),
+        "nothing pushed after main's commit (was {before})"
+    );
+    assert!(f.clean(), "the baseline file is restored");
     f.done();
 }

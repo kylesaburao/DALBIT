@@ -20,15 +20,20 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   with their `REFUSED_EXIT`: check.sh's is `check.sh: FAIL at target: ...` on stdout, a wrapper's is on stderr. The
   wrappers take a folder inside it. `suites/tests/wrapper_tree_test.rs`, `suites/tests/check_target_test.rs` and
   `mhold/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs` and `msizes/tests/wrapper_test.rs` check it.
-- `./check.sh [--all]` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` over the whole
-  workspace, then `cargo test` for only the crates the change touches and their reverse dependents, stopping at the
-  first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
+- `./check.sh [--all | --select | --meet <base> <main tip> <branch tip>]` runs `cargo fmt --check` and
+  `cargo clippy --all-targets -- --no-deps -D warnings` (`-p` each crate) and `cargo test` for only the crates the
+  change touches and their reverse dependents, stopping at the first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
   `fmt`, `clippy` or `test`) with the failing step's exit code. Every cargo step runs under 8 machine-pool slots
   (`mhold slots check`, below), with cargo's jobs and test threads capped at them; a lower `CARGO_BUILD_JOBS` or
   `RUST_TEST_THREADS` from the environment stands: set `CARGO_BUILD_JOBS=2` while the director has announced a delivery
   regeneration (brief 62 rule 5). When the holder can't be built or hold the slots, the line is
   `check.sh: FAIL at hold`.
-- The `checkset` crate picks the crates (`cargo run -q -p checkset`), and check.sh prints its line first:
+- The `checkset` crate picks the crates (`cargo run -q -p checkset`), and check.sh prints its line first, then
+  `check.sh: crates: <all, none, partial or the picked names>` (`partial`: some programs of one crate, which proves
+  no crate). `--select` prints those two lines and stops. fmt and clippy cover the picked crates (`-p` each, clippy
+  without their dependencies) and the whole workspace only for `--workspace`; no crate picked runs none of them.
+  `tools/land.sh` keys a proved stamp on that line: a stamp of `all` proves any crate set, a stamp of a set the sets
+  within it, and a stamp with no crate set proves none.
   - **The change** is the workspace's paths in `git diff --name-only --no-renames <base>...HEAD`, its uncommitted
     changes and its untracked files. The base is `CHECK_BASE` when set, else the merge-base with `origin/main`
     (`tools/land.sh` runs check.sh after rebasing onto `origin/main`, so there the base is `origin/main`).
@@ -57,6 +62,15 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
     changes `tools/rs/` or one of them (`checkset/tests/data.rs` holds land.sh to reading the file).
   - `check.sh: testing nothing (no crate changed)` runs no test: a change only to this README, a wrapper naming no
     crate or files outside the workspace.
+  - **The workspace-wide files** (`checkset::select::EVERYTHING_FILES`, the one home of the list): `Cargo.toml`,
+    `Cargo.lock`, `rust-toolchain.toml`, `.cargo/config.toml`, `.cargo/config`, `rustfmt.toml`, `clippy.toml` and
+    `check.sh`. Only a change to one of them (other than crates added to the manifest and lock) tests the whole
+    workspace, as does `--all`.
+  - **`--meet <base> <main tip> <branch tip>`** is `tools/land.sh`'s catch-up after a rebase onto a moved main. Main's
+    changes are `git diff <base> <main tip>`, the branch's `git diff <main tip>...<branch tip>` (each with its outside
+    sources, its wrappers and its manifests read at its own tip); the selection is the crates that are, or depend
+    on, both a crate main changed and a crate the branch changed. A side that changes the whole workspace leaves the
+    other's reach, and `check.sh: testing nothing (meet: ...)` runs no check when they share no crate.
 
 ## Quality bar (brief 62 rule 4)
 

@@ -9,7 +9,7 @@ use std::path::Path;
 
 use checkset::data::Readers;
 use checkset::metadata::{self, Crate, Workspace};
-use checkset::select::{EVERYTHING_FILES, Selection, select, wrapper_crate};
+use checkset::select::{EVERYTHING_FILES, Selection, meet, select, wrapper_crate};
 
 const FIXTURE: &str = include_str!("fixtures/metadata.json");
 const CODE_QUALITY: &str = "#!/bin/zsh\nset -u\nBIN_NAME=code_quality\nCRATE=gate\n";
@@ -286,4 +286,96 @@ fn the_bays_page_alone_tests_its_programs() {
         pick_data(&[&page, ITEM_93_DATA[0]]),
         Selection::Programs { .. }
     ));
+}
+
+#[test]
+fn a_meet_is_the_crates_both_changes_reach() {
+    // poly <- planar <- keepout: main changes poly, the branch changes planar, so planar and keepout see both.
+    let main = pick(&["poly/src/lib.rs"]);
+    let branch = pick(&["planar/src/lib.rs"]);
+    let meet = meet(&main, &branch);
+    assert_eq!(
+        meet,
+        Selection::Meet {
+            crates: set(&["keepout", "planar"])
+        }
+    );
+    assert_eq!(
+        meet.line(),
+        "testing keepout, planar (meet: the crates main's and the branch's changes both reach)"
+    );
+    assert_eq!(meet.test_args(), ["-p", "keepout", "-p", "planar"]);
+}
+
+#[test]
+fn a_meet_of_unrelated_crates_is_empty() {
+    let meet = meet(&pick(&["mstatus/src/lib.rs"]), &pick(&["poly/src/lib.rs"]));
+    assert_eq!(
+        meet,
+        Selection::Meet {
+            crates: BTreeSet::new()
+        }
+    );
+    assert_eq!(
+        meet.line(),
+        "testing nothing (meet: main's and the branch's changes reach no crate in common)"
+    );
+    assert!(meet.test_args().is_empty());
+}
+
+#[test]
+fn a_meet_with_a_side_that_changes_no_crate_is_empty() {
+    let readme = pick(&["README.md"]);
+    assert_eq!(
+        meet(&readme, &pick(&["poly/src/lib.rs"])),
+        Selection::Meet {
+            crates: BTreeSet::new()
+        }
+    );
+    assert_eq!(
+        meet(&pick(&["poly/src/lib.rs"]), &readme),
+        Selection::Meet {
+            crates: BTreeSet::new()
+        }
+    );
+}
+
+#[test]
+fn a_meet_with_a_workspace_wide_side_is_the_other_sides_reach() {
+    let wide = pick(&["check.sh"]);
+    assert!(matches!(wide, Selection::Everything { .. }));
+    assert_eq!(
+        meet(&wide, &pick(&["poly/src/lib.rs"])),
+        Selection::Meet {
+            crates: set(&["keepout", "planar", "poly"])
+        }
+    );
+    assert_eq!(
+        meet(&pick(&["poly/src/lib.rs"]), &wide),
+        Selection::Meet {
+            crates: set(&["keepout", "planar", "poly"])
+        }
+    );
+    assert!(matches!(
+        meet(&wide, &pick(&["Cargo.lock"])),
+        Selection::Everything { .. }
+    ));
+}
+
+#[test]
+fn the_shared_build_files_test_everything_and_a_readme_alone_nothing() {
+    for file in [
+        "Cargo.toml",
+        "Cargo.lock",
+        "rust-toolchain.toml",
+        ".cargo/config.toml",
+        ".cargo/config",
+        "clippy.toml",
+        "rustfmt.toml",
+        "check.sh",
+    ] {
+        assert!(EVERYTHING_FILES.contains(&file), "{file}");
+        assert!(matches!(pick(&[file]), Selection::Everything { .. }), "{file}");
+    }
+    assert_eq!(pick(&["README.md"]), Selection::Nothing);
 }

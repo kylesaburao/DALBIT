@@ -7,6 +7,9 @@
 //! - A wrapper in [`WRAPPERS_DIR`] changes the crate its [`CRATE_KEY`] line names, when that is a workspace crate.
 //! - Any other path (the README, a wrapper naming no crate) changes nothing.
 //! - Every crate that depends on a changed crate, transitively by path dependencies of any kind, is tested with it.
+//! - **Meet** ([`meet`]): after a rebase onto a moved main, the crates both main's changes and the branch's reach, each
+//!   reach being its selection's crates (a data-only selection reaches its one crate): a crate that is, or depends on,
+//!   a crate each side changed. A side that reaches everything leaves the other's reach; no crate in common selects none.
 //! - **Data only:** when every changed path is a file in [`crate::data::MAP`] that names its programs, all of one
 //!   crate, only those programs are tested (`--test` each). A Rust source, a manifest or lock, `check.sh`, an unmapped file, a file the map tests whole, files of
 //!   two crates, or data mixed with code take the rules above.
@@ -17,12 +20,15 @@ use crate::additive::{self, LOCK_FILE, MANIFEST_FILE, Versions};
 use crate::data::{self, Readers};
 use crate::metadata::Workspace;
 
-/// The workspace-wide files, relative to the workspace root: a change to any of them tests everything, except a change
-/// to the first two that only adds crates.
-pub const EVERYTHING_FILES: [&str; 6] = [
+/// The workspace-wide files, relative to the workspace root, the one home of the list: a change to any of them tests
+/// everything, except a change to the first two that only adds crates. The shared build files are the manifest and lock,
+/// the toolchain, cargo's config, rustfmt's and clippy's, and `check.sh`.
+pub const EVERYTHING_FILES: [&str; 8] = [
     MANIFEST_FILE,
     LOCK_FILE,
     "rust-toolchain.toml",
+    ".cargo/config.toml",
+    ".cargo/config",
     "rustfmt.toml",
     "clippy.toml",
     "check.sh",
@@ -61,6 +67,12 @@ const PACKAGE_ARG: &str = "-p";
 const TEST_ARG: &str = "--test";
 /// The line's words before the data-only files.
 const DATA_ONLY: &str = "data only";
+/// The line's words after a meet's crates.
+const MEET_NOTE: &str = "meet: the crates main's and the branch's changes both reach";
+/// The line when the two changes reach no crate in common.
+const MEET_NOTHING_LINE: &str = "testing nothing (meet: main's and the branch's changes reach no crate in common)";
+/// The reason when both changes reach every crate.
+const MEET_EVERYTHING_REASON: &str = "meet: main's and the branch's changes each reach every crate";
 
 /// What to test.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +90,11 @@ pub enum Selection {
         changed: BTreeSet<String>,
         /// The crates that depend on a changed crate, transitively, and didn't change themselves.
         dependents: BTreeSet<String>,
+    },
+    /// The crates both main's changes and the branch's reach ([`meet`]); empty when they share none.
+    Meet {
+        /// The crates, sorted by name.
+        crates: BTreeSet<String>,
     },
     /// A data-only change ([`crate::data`]): one crate's programs that read the changed files.
     Programs {
@@ -102,6 +119,8 @@ impl Selection {
                 list(changed),
                 list(dependents)
             ),
+            Selection::Meet { crates } if crates.is_empty() => MEET_NOTHING_LINE.to_owned(),
+            Selection::Meet { crates } => format!("{TESTING} {} ({MEET_NOTE})", list(crates)),
             Selection::Programs { krate, programs, files } => format!(
                 "{TESTING} {krate} {TEST_ARG} {} ({DATA_ONLY}: {})",
                 list(programs),
@@ -115,7 +134,7 @@ impl Selection {
         match self {
             Selection::Everything { .. } => vec![WORKSPACE_ARG.to_owned()],
             Selection::Nothing => Vec::new(),
-            Selection::Crates { .. } => self
+            Selection::Crates { .. } | Selection::Meet { .. } => self
                 .crates()
                 .iter()
                 .flat_map(|name| [PACKAGE_ARG.to_owned(), name.clone()])
@@ -131,6 +150,7 @@ impl Selection {
     fn crates(&self) -> BTreeSet<String> {
         match self {
             Selection::Crates { changed, dependents } => changed.union(dependents).cloned().collect(),
+            Selection::Meet { crates } => crates.clone(),
             _ => BTreeSet::new(),
         }
     }
@@ -197,6 +217,30 @@ pub fn select(
     Selection::Crates {
         changed: hit,
         dependents,
+    }
+}
+
+/// The crates a selection reaches: None for every crate, else the set (a data-only selection reaches its one crate).
+fn reach(selection: &Selection) -> Option<BTreeSet<String>> {
+    match selection {
+        Selection::Everything { .. } => None,
+        Selection::Nothing => Some(BTreeSet::new()),
+        Selection::Programs { krate, .. } => Some(BTreeSet::from([krate.clone()])),
+        Selection::Crates { .. } | Selection::Meet { .. } => Some(selection.crates()),
+    }
+}
+
+/// The crates both selections reach: each side's changed crates and their reverse dependents, intersected. A side that
+/// reaches everything leaves the other's reach; two that do select everything.
+pub fn meet(main: &Selection, branch: &Selection) -> Selection {
+    match (reach(main), reach(branch)) {
+        (None, None) => Selection::Everything {
+            reason: MEET_EVERYTHING_REASON.to_owned(),
+        },
+        (None, Some(crates)) | (Some(crates), None) => Selection::Meet { crates },
+        (Some(main), Some(branch)) => Selection::Meet {
+            crates: main.intersection(&branch).cloned().collect(),
+        },
     }
 }
 

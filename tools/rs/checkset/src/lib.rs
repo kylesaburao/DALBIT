@@ -6,7 +6,8 @@
 //! - [`toml`]: the strict TOML subset reader it compares with;
 //! - [`metadata`]: the workspace's crates, their folders and path dependencies, read from `cargo metadata`;
 //! - [`data`]: the data map, from each data and oracle file to the test programs that read it;
-//! - [`select`]: the pure selection from changed paths, and its printed line and `cargo test` arguments;
+//! - [`select`]: the pure selection from changed paths, the meet of two selections (`--meet`), and the printed line and
+//!   `cargo test` arguments;
 //! - [`error`]: what can stop it.
 //!
 //! The binary gathers the changed paths with git and prints the selection (its doc comment has the format).

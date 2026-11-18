@@ -94,8 +94,10 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
   5. A failed heavy run is fixed and rerun on the same candidate, never started again on each sub-branch.
   6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
      full suite three times as other merges landed: "Merge if no shared files"). `land.sh` applies this under its landing
-     lock when main moved since its checks, and skips only `check.sh` for a clean `tools/rs` tree a pass stamped in the
-     git common dir's `moonlight-proved/` (its own pass, or `tools/land.sh --prove <sha> <log>`; the user: "Yes, skip the identical rerun"). By hand (a train, a fold): merge main in; if the merge is clean and main's
+     lock when main moved since its checks. It reruns the Rust check there only for the crates both main's changes and
+     the branch's reach (`check.sh --meet`), and skips `check.sh` in step 3 for a clean `tools/rs` tree a pass stamped, for the
+     crates `check.sh --select` names, in the git common dir's `moonlight-proved/` (its own pass, or `tools/land.sh --prove <sha> <log>`; a stamp of
+     all crates proves any set; the user: "Yes, skip the identical rerun"). By hand (a train, a fold): merge main in; if the merge is clean and main's
      new commits change no file the candidate also changes, rerun only the candidate's own suites (`run_suites --only`) and fast-forward. A
      shared file whose merge is clean and where main changed no line or entry the candidate itself changed (for example
      other entries in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only
@@ -135,8 +137,9 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      A package goes to land.sh without its own `check.sh` or full suite first: land.sh's step 3 runs them (the user,
      2026-11-13, brief 66 21.44: "Fast path, released"). A landing that regenerates show data runs its proof scripts
      (`eclipse_proofs.sh --plain origin/main`, `rave_golden.sh origin/main`: without a ref they only dump and compare nothing) once, after the regeneration, on the final tree (dir3, 2026-11-14).
-     Before land.sh, a `tools/rs` change runs `cargo fmt --check` on the crates it touches and on those that call them
-     (two landings stopped at check.sh's fmt step on 2026-11-14, each after minutes of build).
+     Before land.sh, a `tools/rs` change runs `cargo fmt --check -p <crate>` on the crates it touches and on those that call them
+     (two landings stopped at check.sh's fmt step on 2026-11-14, each after minutes of build); `tools/rs/check.sh` itself
+     checks only those crates (fmt, clippy and test), and the whole workspace only for a shared build file or `--all`.
      A look fix of a few rows ships as the smallest data or row change, never with a tooling change riding along
      (`DIRECTOR.md` "A patch stays a patch").
   7. **Owner review runs alongside the checks** (the user, 2026-11-13). A fix in another owner's files goes to that
@@ -310,13 +313,15 @@ one line:
    first, then the code-quality gate once (a gate failure stops it before
    minutes of suites), then the listed suites (the full suite when
    `which_suites` says so) through `run_suites` and its machine lock, and
-   `tools/rs/check.sh` when the range touches `tools/rs/` or a page source listed in `tools/rs/checkset/outside.txt`;
+   `tools/rs/check.sh` (fmt, clippy and test for the crates the change touches and their reverse dependents) when the range
+   touches `tools/rs/` or a page source listed in `tools/rs/checkset/outside.txt`;
 4. takes the machine's landing queue (one landing past its checks at a time; a
    waiting one prints its position; none for a docs-only range), then fetches
    and pushes `<branch>:main`, a fast-forward or nothing, never forced. If main
    moved since the checks it rebases first and reruns only what main's new
    commits touch (the suites only when `which_suites --files` selects some for main's moved files: the branch's whole list
-   for code it doesn't change, exactly the selected suites for a file both changed, and the gate when that file is in its scope; the land.sh header's step 4 says what reruns and what stops). Landings that touch `studio/build/Kit.luau` go
+   for code it doesn't change, exactly the selected suites for a file both changed, and the gate when that file is in its scope or
+   is the code-quality baseline, which rebases as main's version; the Rust check only for the crates both changes reach; the land.sh header's step 4 says what reruns and what stops). Landings that touch `studio/build/Kit.luau` go
    one at a time across both director sessions, in the order the MOONLIGHT queue's director sets (as regenerations do):
    ask your director before starting that land.sh. A landing stopped twice at step 4 by a conflicting rebase on one
    shared file (the README too) tells its director, who holds landings touching that file on both sides until it lands;
