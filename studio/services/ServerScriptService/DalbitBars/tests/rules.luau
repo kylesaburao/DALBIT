@@ -307,6 +307,14 @@ test("tower: tiers of n x n coupes, top first, each tier a coupe's height up on 
 	truthy(TW.Footprint <= Plan.BOOTH_TABLE_HALF, "on a VIP booth's table")
 end)
 
+-- ---------------------------------------------------------------- chunkIndex
+test("chunkIndex stops at the zone's Folder", function()
+	eq(BarRules.chunkIndex({ true, true, false, true }), 2, "the Models up to the Folder")
+	eq(BarRules.chunkIndex({ true, false, true }), 1, "its chunk only")
+	eq(BarRules.chunkIndex({ false, true }), nil, "a seat straight in a Folder has no chunk")
+	eq(BarRules.chunkIndex({}), nil, "no ancestors")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

@@ -26,6 +26,7 @@
 -- holds ECLIPSE's music (Kit.ClubLife.SoundZone) the deck on air and its key (PlayerOnAir.follow, made as the first rig
 -- streams in, its watches in the script's own scope; a place without DalbitPlayer's MixOnAir warns once and follows the
 -- house); its cue map and tempo ClubLife's CueMap_ and Tempo_ attributes.
+-- Attribute values are read through ClubLightsRead (a value of the wrong type reads as absent).
 -- Destroyed (a script sync), it hands everything back. Nothing it sets replicates.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.ClubLightsRig. Mirror of
 -- studio/club/client/ClubLightsRig.client.luau in the project folder.
@@ -42,6 +43,7 @@ local ClubClientNames = require("./ClubClientNames")
 local Names = require("./ClubLightsNames")
 local Config = require("./ClubLightsConfig")
 local Rules = require("./ClubLightsRules")
+local Read = require("./ClubLightsRead")
 local RN = require("./RaveRigNames")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
@@ -186,13 +188,13 @@ local function trackValues(lf: Instance, key: string?)
 		names.tempo = if key ~= nil then RN.Life.TempoPrefix .. key else ""
 	end
 	local map = if key ~= nil then lf:GetAttribute(names.map) else nil
-	local text = if type(map) == "string" then map else nil
+	local text = Read.text(map)
 	if text ~= mapText then
 		mapText = text
 		track.cues = (ClubCues.parse(text))
 	end
 	local tempo = if key ~= nil then lf:GetAttribute(names.tempo) else nil
-	track.bpm = if type(tempo) == "number" then tempo else nil
+	track.bpm = Read.number(tempo)
 end
 
 -- the set's track now, or nil (no rig streamed in, no player, ClubLife's values not here yet)
@@ -205,8 +207,9 @@ local function trackNow(): Rules.Track?
 	if audio == nil or lf == nil then
 		return nil
 	end
-	local lead, bar = lf:GetAttribute(Names.Life.CueLead), lf:GetAttribute(ClubClientNames.Config.BarBeats)
-	if type(lead) ~= "number" or type(bar) ~= "number" then
+	local lead = Read.number(lf:GetAttribute(Names.Life.CueLead))
+	local bar = Read.number(lf:GetAttribute(ClubClientNames.Config.BarBeats))
+	if lead == nil or bar == nil then
 		warnOnce(
 			"values",
 			"ClubLife's CueLead or BarBeats missing: BLACKOUT DROP gives up at its end, LASER SWEEP "
@@ -257,12 +260,10 @@ end
 -- the published cue read again; a cue that may run starts the frame steps
 local function read()
 	local lf = life
-	local kind = if lf ~= nil then lf:GetAttribute(A.Kind) else nil
-	local at = if lf ~= nil then lf:GetAttribute(A.At) else nil
-	local untilAt = if lf ~= nil then lf:GetAttribute(A.Until) else nil
-	published.kind = if type(kind) == "string" then kind else nil
-	published.at = if type(at) == "number" then at else nil
-	published.untilAt = if type(untilAt) == "number" then untilAt else nil
+	local now = if lf ~= nil
+		then Read.published(lf:GetAttribute(A.Kind), lf:GetAttribute(A.At), lf:GetAttribute(A.Until))
+		else Read.published(nil, nil, nil)
+	published.kind, published.at, published.untilAt = now.kind, now.at, now.untilAt
 	if stepping == nil and published.kind ~= nil then
 		stepping = RunService.Heartbeat:Connect(step)
 	end
@@ -273,7 +274,7 @@ end
 local function readConfetti()
 	local lf = life
 	local value = if lf ~= nil then lf:GetAttribute(A.ConfettiAt) else nil
-	local at = if type(value) == "number" then value else nil
+	local at = Read.number(value)
 	if Rules.confetti(show.confetti, at, ListenerClock.now(), Config) then
 		burst()
 	end
@@ -284,7 +285,7 @@ end
 local function readFog()
 	local lf = life
 	local value = if lf ~= nil then lf:GetAttribute(A.FogAt) else nil
-	local left = Rules.fog(if type(value) == "number" then value else nil, ListenerClock.now(), Config)
+	local left = Rules.fog(Read.number(value), ListenerClock.now(), Config)
 	if fogEnd ~= nil then
 		task.cancel(fogEnd)
 		fogEnd = nil

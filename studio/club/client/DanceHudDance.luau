@@ -44,6 +44,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require("./DanceHudNames")
 local DanceHudConfig = require("./DanceHudConfig")
 local DanceHudRules = require("./DanceHudRules")
+local DanceGate = require(ReplicatedStorage.DalbitShared.DanceGate)
 local GlassHold = require("./GlassHold")
 local ProfileState = require(ReplicatedStorage.DalbitPlayer.ProfileState)
 local DancePlay = require(ReplicatedStorage.DalbitPlayer.DancePlay)
@@ -224,8 +225,14 @@ local function controls(env: Env, rng: Random): Controls
 	end
 
 	-- Plays a slice (the pair's partner half when mirror; sync: where a pair's dance starts, DancePlay.Sync) in place of
-	-- whatever plays, quietly; true when it plays.
+	-- whatever plays, quietly; true when it plays (false at once on a dead, seated or absent character).
 	function ctl.start(slice: Slice, mirror: boolean, sync: Sync?): boolean
+		local humanoid = s.humanoid
+		local seated = humanoid ~= nil and (humanoid.SeatPart ~= nil or humanoid.Sit)
+		if not DanceGate.canDance(if humanoid ~= nil then humanoid.Health else nil, seated) then
+			ctl.stopTrack(true)
+			return false
+		end
 		ctl.stopTrack(true)
 		local animator = s.animator
 		if animator == nil or animator.Parent == nil then

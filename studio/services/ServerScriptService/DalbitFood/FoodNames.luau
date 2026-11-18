@@ -78,6 +78,7 @@ FoodNames.CLASS = table.freeze({
 FoodNames.KIND = table.freeze({
 	Meat = "Meat",
 	Banchan = "Banchan",
+	Stew = "Stew",
 	GiftCard = "GiftCard",
 })
 

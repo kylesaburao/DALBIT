@@ -3,9 +3,9 @@
 -- ReplicatedStorage.DalbitHouse.HostLine fires with a part (a staff member's head) and a line, the line shows over the
 -- part through TextChatService:DisplayBubble; fired with the part alone (the host's greeting) it shows the house's
 -- HostLine attribute (Kit.Npc.Client: "어서 오세요" over "Welcome to MOONLIGHT"). The staff's lines are the server's
--- (StaffLines, rate-limited there). A part not streamed in arrives as nil and is skipped. A third argument, the server's
--- stamp (StaffSpeech.send, with the client animation switch on), holds the bubble until this client's ListenerClock
--- reaches it, so a listener sees a hype DJ's shout on the music it hears; with none it shows at once. The lifts' doors slide in
+-- (StaffLines, rate-limited there). A part not streamed in arrives as nil and is skipped. The third argument, the
+-- server's stamp (StaffSpeech.send), holds the bubble until this client's ListenerClock reaches it, so a listener sees a
+-- hype DJ's shout on the music it hears; a stamp that is no number shows it at once. The lifts' doors slide in
 -- ReplicatedStorage.DalbitLifts.LiftClient.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.HouseClient. Mirror of studio/npc/client/HouseClient.client.luau
 -- in the project folder.

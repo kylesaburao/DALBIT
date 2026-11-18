@@ -8,8 +8,11 @@
 --   FoodMeat.fatTone(cutKind, stage, fraction, class?) the same side's fat (FoodTone.fatTone)
 --   FoodMeat.recolour(meat, side, stage, fraction)     recolours one side's parts by role (FoodTone.part)
 --   FoodMeat.meat(parent, x, y, z, yaw, cutKind, opts?) -> Meat   cutKind "thin" or "thick"; opts: class, seed, name,
---                                                      sear (default true), glaze (a marinade's gloss)
---   FoodMeat.slab(parent, name, cutKind, class?, cf)   a grill piece as one Part (its far look, the server's)
+--                                                      sear (default true), glaze (a marinade's gloss), share (the
+--                                                      share 0..1 of the cut's length the piece is: a cut bite)
+--   FoodMeat.slab(parent, name, cutKind, class?, cf, share?)   a grill piece as one Part (its far look, the server's),
+--                                                      share of the cut's length long (1 when nil)
+--   FoodMeat.slabLength(cutKind, share) -> number      that slab's length along its X
 -- Every meat part that belongs to a side carries Kit.Food.Models.SideAttribute (FoodSide 1, the Grill side that is down
 -- when the piece is placed, or 2) and RoleAttribute ("tone", "fat", "sear" or "glaze").
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodMeat. Mirror of
@@ -111,7 +114,19 @@ end
 -- interior bands, the top crust) with its own width, offset, turn, roll and pitch, so the outline is ragged, the sheet
 -- waves and its ends curl. Interior bands stand in from the edge a step further each, so the cut face reads as
 -- stripes. The crusts, fat, sear marks and glaze are in per-side, per-role tables so a client can recolour a side.
--- opts: class (Beef/Pork), seed, name, sear (false for a raw plate piece), glaze (a marinade's gloss).
+-- opts: class (Beef/Pork), seed, name, sear (false for a raw plate piece), glaze (a marinade's gloss), share (a cut
+-- bite: the piece is that share of the cut's length, with the segments and waves in proportion, at least one segment).
+local function shareOf(cut: any, share: number?): any
+	if share == nil or share >= 1 then
+		return cut
+	end
+	local out = table.clone(cut)
+	out.L = cut.L * share
+	out.Segments = math.max(1, math.floor(cut.Segments * share + 0.5))
+	out.Wave = { Amp = cut.Wave.Amp, Cycles = cut.Wave.Cycles * share }
+	return out
+end
+
 function FoodMeat.meat(
 	parent: Instance,
 	x: number,
@@ -123,8 +138,9 @@ function FoodMeat.meat(
 ): Meat
 	local V = state.V
 	local opts: any = options or {}
-	local cut = V.Cuts[cutKind]
-	assert(cut, "FoodMeat.meat: no cut " .. tostring(cutKind))
+	local whole = V.Cuts[cutKind]
+	assert(whole, "FoodMeat.meat: no cut " .. tostring(cutKind))
+	local cut = shareOf(whole, opts.share)
 	local class = opts.class or cut.Class
 	local raw = V.Tones[class][1]
 	local m = newModel(parent, opts.name or ("Meat_" .. cutKind), x, y, z, yaw)
@@ -361,16 +377,29 @@ function FoodMeat.meat(
 end
 
 -- ----------------------------------------------------------------------------------------- a piece's slab
--- A grill piece as one Part (the server's on the grill, and the far recipe's): the cut's L along cf's X, W across and
+-- A grill piece as one Part (the server's on the grill, and the far recipe's): the cut's L (times the piece's share of
+-- the strip's length, a cut bite) along cf's X, W across and
 -- its own thickness (Kit.Food.Detail.SlabT) up, centred on cf, in the class's raw tone; decor, and queryable so a click
 -- finds it.
-function FoodMeat.slab(parent: Instance, name: string, cutKind: string, class: string?, cf: CFrame): BasePart
+function FoodMeat.slabLength(cutKind: string, share: number?): number
+	local cut = state.V.Cuts[cutKind]
+	return if share ~= nil and share < 1 then cut.L * share else cut.L
+end
+
+function FoodMeat.slab(
+	parent: Instance,
+	name: string,
+	cutKind: string,
+	class: string?,
+	cf: CFrame,
+	share: number?
+): BasePart
 	local V = state.V
 	local cut = V.Cuts[cutKind]
 	local color, material = FoodMeat.tone(cutKind, "raw", 0, class)
 	local p = Instance.new("Part")
 	p.Name = name
-	p.Size = Vector3.new(cut.L, Kit.Food.Detail.SlabT[cutKind], cut.W)
+	p.Size = Vector3.new(FoodMeat.slabLength(cutKind, share), Kit.Food.Detail.SlabT[cutKind], cut.W)
 	p.CFrame = cf
 	local finish: { Enum.Material | Color3 } = { materialOf(material), color }
 	Kit.finish(p, finish, PROP)

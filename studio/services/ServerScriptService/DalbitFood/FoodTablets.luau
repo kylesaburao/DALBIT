@@ -13,9 +13,12 @@
 -- Setting.numberOf; none at a tablet place), TabletScreen.ATTR.Screen (TableWatch.screenFor: MENU, ON ITS WAY while
 -- an order to the table is in progress, THANK YOU once a meal there asked for the check) and TabletScreen.ATTR.OrderLine
 -- (the coming orders' items as one row, MenuLayout.orderLine over TableWatch.orderLines; none with nothing coming),
--- which each client's TabletScreenClient draws; the server writes no note on the screen.
--- Open tables (Tables.classOf Open) get their Spots/<key> extent (SettingSpots.open: Pivot, Size, Class) as their place
--- is registered or changes, and lose their Spots folder when the place goes, stops being Open, or at reset.
+-- which each client's TabletScreenClient draws; the server writes no note on the screen. It also carries (brief 71)
+-- OrderRowRules.ATTR.Row, the table's open items for the row each client draws over the tablet: written by FoodOrderRow
+-- (its header has the shape), once a pass, for every tablet, NPC parties' tickets included.
+-- Open tables (Tables.classOf Open) get their Spots/<key> extent (SettingSpots.open: Pivot, Size, Class), their scrap dish
+-- (an entry in Settings/<key>, which ClearOpenTable leaves) and a Stand spot per seat as their place is registered or
+-- changes, and lose the spots and the dish when the place goes, stops being Open, or at reset.
 -- Open tables: one that holds food (an entry under Tables/<key> not in a hand) with no player
 -- Tables.near for Kit.Food.Open.ClearAfter posts FoodBus.postJob(Service.KIND.ClearOpenTable, key) (TableWatch.
 -- clearStep); on FoodBus.JobDone for it every entry there not in a hand goes (a drink carried off stays its holder's).
@@ -29,9 +32,11 @@
 --   syncPlaceTablets()          the tablet places' tablets and every tablet place seat's MENU prompt, made to match
 --       Tables.syncPlaces
 --   placeOf(key) -> string      the place a table serves: a tablet place's own, else its tablet's, else the default
---   notes(says)                 one pass: each tablet's Screen (and a TableNumber not yet known), then the Open tables'
---       clearing; says: key -> { onItsWay, checked } over the meals seated now (only checked is read)
---   reset()                     forgets the tablet places' records and the Open tables' clearing (a new Building)
+--   notes(says)                 one pass: each tablet's Screen (and a TableNumber not yet known), its order row, then the
+--       Open tables' clearing; says: key -> { onItsWay, checked } over the meals seated now (only checked is read)
+--   usePickups(pickup)          where FoodTray's pickups are (FoodTray.pickup): the order row's carry starts there
+--   reset()                     forgets the tablet places' records, the Open tables' clearing and the order row's
+--                               tickets (a new Building)
 -- Values: Kit.Food.Table (PromptName, ActionText, ObjectText, HoldDuration, Distance, Reach, SeatPromptTag,
 -- TabletInset, ClassAttribute), Kit.Food.Menu (DefaultPlace, PlaceAttribute), Kit.Grills (Key, Tag, TabletAt),
 -- Kit.Detail.GRATE_DROP, Kit.Food.Open.ClearAfter, Kit.Food.Detail.Attr.Held.
@@ -39,6 +44,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's sibling (m.Kit is DalbitBuild's)
 local FoodNames = require("./FoodNames")
+local FoodOrderRow = require("./FoodOrderRow")
 local FoodState = require("./FoodState")
 local TableWatch = require("./TableWatch")
 local SettingSpots = require("./SettingSpots")
@@ -68,6 +74,7 @@ export type FoodTablets = {
 	syncPlaceTablets: () -> (),
 	placeOf: (key: string) -> string,
 	notes: (says: Says) -> (),
+	usePickups: (pickup: (id: number) -> FoodOrderRow.Pick?) -> (),
 	reset: () -> (),
 }
 
@@ -240,12 +247,12 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	-- changes; a place no longer Open loses its Spots folder
 	local function syncExtent(key: string, class: string?, wasOpen: boolean)
 		if class == Tables.CLASS.Open then
-			local ok, why = SettingSpots.open(m, key)
+			local ok, why = SettingSpots.open(m, key, world.settingsRoot)
 			if not ok then
 				report(tostring(why))
 			end
 		elseif wasOpen then
-			TableItems.unspot(key, nil)
+			SettingSpots.openGone(m, key, world.settingsRoot)
 		end
 	end
 
@@ -445,8 +452,13 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		end
 	end
 
+	-- the tablets' order rows (brief 71): a failure is reported and leaves the rest of the pass alone
+	local orderRow = FoodOrderRow.new(m, world, st)
 	local function notes(says: Says)
 		screens(says)
+		xpcall(orderRow.step, function(err: any)
+			report("the order rows: " .. tostring(err))
+		end)
 		clearOpen(world.now())
 	end
 
@@ -455,7 +467,9 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		syncPlaceTablets = syncPlaceTablets,
 		placeOf = placeOf,
 		notes = notes,
+		usePickups = orderRow.usePickups,
 		reset = function()
+			orderRow.reset()
 			for key, had in placeTablets do
 				syncExtent(key, nil, had.class == Tables.CLASS.Open)
 			end

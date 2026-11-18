@@ -551,6 +551,9 @@ function Eat.connect(
 			snap = Kit.Food.Hand.SnapRadius,
 			sideClass = Kit.Food.Table.SideGrillClass,
 			stripSlots = Kit.Food.Grill.Strip.Pieces,
+			slotsOf = function(cls: string): number
+				return Grill.slotsOf(Kit.Food.Grill, cls)
+			end,
 		},
 		grill = EatGrill.get,
 	}

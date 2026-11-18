@@ -318,7 +318,7 @@ local any = setmetatable({}, {
 		return 0
 	end,
 })
--- BuildRoot as it resolves here: this harness's DalbitContext has no parent, so its fallback, ServerStorage.DalbitBuild
+-- BuildRoot stands in as the mock's ServerStorage.DalbitBuild, since this harness's DalbitContext has no parent
 local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit,
 	StreetKit = StreetKit, BuildRoot = services.ServerStorage.DalbitBuild,
 	Fitout = standIn({ FACING = any, SIDE_FACE = setmetatable({}, {

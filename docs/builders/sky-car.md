@@ -2,54 +2,69 @@
 
 Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's test place; the director moves it.
 
-## State (2026-11-14, session dir3)
-- MOONLIGHT turn turn69-74 (released by the user, brief 69 item 74) swapped the car template and the Towers page
-  (moonlight-writer opus; nothing saved, the user saves):
-  - the template: 129 to 177 descendants, adding the plates, end lamps and landing light, built dark;
-  - Towers: seat-fix's 4 armchair Seats in Gust detail-23-5-0, BuildVersion_Towers 4ba9a42047eb;
-  - the sky mask, rebuilt (rows equal skymask.sums);
-  - part cap 408,332 of 750,000.
-  The next turn's expected diff starts from main 89c317282.
-- On main:
-  - items 68 and 70 at 39f58a568 (deck-edge footprint casts; player cruise at Kit.SkyCar.Flight.CruiseShare 1.5x);
-  - items 64, 72 and 73 plus item 36's landing light at 48ae771fd:
-    - SkyCarAdditions;
-    - the Tail attribute;
-    - SkyCarPose.lampTargets and tailEndOf (the headlights lead an unpiloted flight);
-    - the footing eases toward the deck-level side, and open air descends freely;
-    - every cast looks past Humanoid models (Kit.SkyCar.Flight.ProbePeople).
-  The user's answers are items 72 to 74.
-- Play after the turn (playtest sonnet, MOONLIGHT, main 89c317282):
-  - PASS: edge poses A (eased 8.8), B (5.9) and the corner; all four pads past the Guard ease back in; mid-deck, roof
-    and ground landings; descent past a person (an anchored dummy held the belly up physically); cruise 49.4 and
-    boost 98.8, with the fleet trips unchanged; the armchairs face their chairs; no script errors.
-  - FAIL, item 72: the lamps, plates and landing light stay dark. Cause (read, not yet fixed): SkyCarMotion (about
-    lines 385-389) gates the lamp and plate code on `find(model, PART.Landing.name)`, an instance named
-    "LandingLight". The built trim is flat parts named "LandingLight.Lens" and so on, so the gate never passes. The
-    offline harness did not catch it.
-  - Captures (local, daytime, lamps dark, so not usable for acceptance): docs/sky-car-captures/turn69-74-a-tail-end-day.jpg,
-    -b-head-end.jpg and -c-belly-low.jpg.
-- The session stopped at the user's usage limit; the director asked for no new fixes.
+## Pause record (2026-11-17, form: pause; session dir4)
+- Phase / step: brief 70 item 4 (all cleanups), brief 75 (walk out of a seat) and brief 80 (HEIGHT readout), all mid-flight.
+  Nothing written to MOONLIGHT this session except the read-only item 72 Play.
+- HEAD: origin/main f32407eed. Every branch below is pushed to origin; no uncommitted work.
+- Place: MOONLIGHT untouched (its saved state from dir3 plus Rojo-served scripts). TestPlace2's checkout was moved to
+  361bbd95b (sky-car-80-height before its WIP round); no Play run there, nothing written to it, no transient changes.
+- Done this session, on main: item 72 accepted (brief 69 item 76); sky-car-70-tidy bef81fe05 (names coverage,
+  harness split, Font.new mock); sky-car-70-gates 1071a7ecd (studio/gates and gear_points strict); sky-car-70-values
+  27c6d11b0 (StreetProps finish type, LineConfig BarUnits/LiftStuds, Updraft literals, Rain Drop.run/Streak.out/depth);
+  C6a b1e6c45db (BuildRoot strict, typed handles); C2 8f72fdd48 (Architecture, Walls, Hall strict; Dining, Snapshot
+  literals). seat-fix-armchairs was already on main and live.
+- Half done (branches, each in this session's scratchpad sc-<name>; worktrees may be gone, branches are on origin):
+  - sky-car-70-train 67cff96c1: C0d, HallPave reads Hall.PaveT (0.1 = 0.1), mock_snapshot 0 diff. Ready; its landing was
+    stopped at the pause.
+  - sky-car-70-c10 d507fa0c0 (WIP, paused): Build/init split into 14 strict modules (Common, Systems, Sound, Zones*,
+    HwaDetail, UmbraParts, PlaceSeats, PropZones*); proven before rebase (mock 0 diff, 78 suites, gate, rave golden SAME).
+    After land.sh's rebase the gate failed (Systems analyze 1, Walls' WallFace type); fixed in d507fa0c0, not yet re-proven.
+  - sky-car-70-c6c 20c0a0f83: GroundParts helper; District and Shophouse split into strict siblings; mock 0 diff, 54 suites,
+    gate pass before main moved. Needs a rebase and re-proof.
+  - sky-car-70-shops f8abdb838: Shops strict in place (no split: frozen boutique.py hard-lists Shops); mock 0 diff, 26 suites;
+    gate not run. Shops is now about 2,334 lines after StyLua; its split waits for rust's boutique.py port.
+  - sky-car-70-arch 47450d311: ArchitectureSpec split (Architecture 835, Spec 342); mock 0 diff; suites and gate not run.
+  - sky-car-70-values2 0dbfdd24d: Kit.Atmosphere.Rain.Streak.run and .rate deleted (unread); suites and gate not run.
+  - sky-car-70-caveats b2746619c: item 73 caveats 1 and 3 plus brief 75. Probes look past people (SkyCarProbe.ray/block/
+    things, client and server); Kit.SkyCar.Bodies groups (Underside incl. the whole shell, the user's "Accept it",
+    brief 75 item 5; Interior; Characters; Leaving), SkyCarBodies the one owner, studio/player/BodyGroups.server.luau joins
+    players; SkyCarLeavers: leave a seat, Leaving group for LeaveWindow 2 s until clear. 6 suites and gate pass. Unplayed.
+  - sky-car-80-height 527888fed (WIP, paused), on top of caveats: 361bbd95b is the tested commit (HEIGHT = Root over
+    env.street, clearance line "%d M BELOW" on a probe hit within Screen.ClearanceReach 300, readouts at
+    1/Kit.HallGear.StudsPerMetre, SkyCarProbe.missHeight caps a miss by the street; 8 suites and gate pass).
+    527888fed moves the clearance onto its own line under HEIGHT (desktop panel and phone pill), per the director;
+    its layout tests and gate are unrun.
+- Decided this session (in briefs 69/75/80 and from the director): caveat 2 (narrow deck hover) not shipped, known: a
+  deck narrower than the legs' stance keeps the car hovering; caveat 4 is the footing's hold over the Guard (one DOWN
+  lands); open/sweep/indoors also look past people; ClearanceReach 300 stays (director's call); missHeight also in the
+  passenger sampler. R3: steps proven identical by mock_snapshot land as they go, batched in one land.sh; Python stays
+  frozen (R1, R2, R4); C8 moves go with their readers, no re-export; Celeb config is quality's; npc-clock gets its
+  sections as specs.
+- Kit migration map (opus mapper, main 707200be2): C0b, C5 and KitPalette done; C2, C6a done; C0d, C10, C6c in branches.
+  Blocked: C3/C4 (Fitout, Furniture, Service, Circulation, Club splits) on rust's circulation_build_test port; C7/C1 (Kit
+  siblings) on rust's KIT_MODULES (C0c, rust's) and the Production Kit guard; Shops split on boutique.py's port; C6b and
+  the Context split on quality's q70-dupes (then gust's brief 81 rebases on the Context split); S4b, C8 per owner, C9
+  last (about 650 diagnostics on a scratch flip). Build/SkyCar requires a runtime folder (SkyCarModel): fold into S4b.
+- Sent and awaiting others: npc-clock has the SkyCarBodies.join spec (apply after caveats lands, I was to message it
+  then); rust has the port list (KIT_MODULES, circulation_build_test, duplicate_kit_names, seoul_production*, boutique.py)
+  and messages on each landing; lasers owns the LaserEngine/LaserTracks moves; quality holds DalbitCeleb/Profile
+  (the Profile.server split and CelebRuntime selene error wait for its message); gust lands its Kit values first.
+- Waiting on: nothing from the user.
+- Resume:
+  1. Finish sky-car-80-height: run skycar_pilot_hud_layout/view/state and the gate on 527888fed; then ask the director
+     to move TestPlace2 to it, size compare, rebuild TestPlace2's car template, and run one playtest (sonnet) covering
+     caveats 1 and 3, brief 75 (every seat, player and fleet car, walk into a parked car's lower side, six leavers) and
+     brief 80 (HEIGHT smooth junction to street with streaming, clearance line hit/miss, desktop and phone captures
+     for the reviewer); land caveats + height after it passes and message npc-clock.
+  2. Rebase and re-prove the cleanup branches (train, c10, c6c, shops, arch, values2: mock_snapshot, which_suites suites,
+     gate; rave golden for c10) and land them as one batch through one land.sh.
+  3. Continue the Kit map as blockers clear (rust's messages), and the remaining runtime debt (DalbitCeleb, DalbitProfile
+     when quality releases them; MixPanelInput and Sky.server splits).
 
-## Open items (session dir4, 2026-11-16)
-- Item 72: the lamp gate fix 1e031c2dc passed its MOONLIGHT Play (brief 69 item 75, playtest sonnet, 2026-11-16):
-  head and tail ends with the bench swap, the plate text, the landing light (on at 10 studs, off at 20), dark parked
-  empty and on the fleet, the heads lead a send-away; no script errors. An empty parked player car keeps its plate
-  lit (lampTargets lights the plate for any player's car). Night capture (local): docs/sky-car-captures/item72-night.jpg,
-  the tail end at night with "STAFF" and the pilot name lit on the plate and two red tail lamps. Night is the SkySync Cue "Night", not Lighting.ClockTime.
-  DONE: the user accepted item 72 (brief 69 item 76). A player's car keeps its plate lit when parked (item 72's answer).
-- seat-fix-armchairs (979f9b607, b8675bb62, f8fc79590) is on main and live in MOONLIGHT since turn69-74.
-- Item 73 caveats and the cleanup list below stay unstarted until the user picks them; TestPlace2 is idle.
-- Item 73 caveats for later Plays:
-  - a deck smaller than the hull keeps the car hovering;
-  - physics can rest the car on a person;
-  - the server's SkyCarPilotProbe.below (set-down and exit) doesn't look past people;
-  - the Play saw two hovers stuck at Y 41-50 after pivots (maybe from the pivot).
-- Cleanup:
-  - skycar_names doesn't cover the Plates, Lamps or Landing names;
-  - sky_car_harness.luau (941 lines) needs a split;
-  - the harness's Font.new mock accepts a third argument.
-- Worktrees: session dir3's scratchpad sky-car/area (this file); land, plate, plate-rt and plate73 removed (dir4).
+## Open items
+- Item 72 is done (accepted, brief 69 item 76). A player's car keeps its plate lit when parked.
+- Known, not shipped: a deck narrower than the hull keeps the car hovering (item 73 caveat 2, the director's ruling).
+
 ## Live on main (brief 68)
 - Items 92-98 are live, and item 97 has been rebuilt in MOONLIGHT.
 - Bays page: a bays.js edit needs only `node tools/rs/seoul-facades/oracle/skycar_bays.js
