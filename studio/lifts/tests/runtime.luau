@@ -652,7 +652,7 @@ local clientServices = {
 		GetInstanceAddedSignal = function(_, tag) return tagSignal(tagAdded, tag) end,
 		GetInstanceRemovedSignal = function(_, tag) return tagSignal(tagRemoved, tag) end },
 	Players = { LocalPlayer = player },
-	RunService = { RenderStepped = renderStepped, BindToRenderStep = noop, UnbindFromRenderStep = noop },
+	RunService = { RenderStepped = renderStepped, PreSimulation = signal(), BindToRenderStep = noop, UnbindFromRenderStep = noop },
 	TweenService = { Create = function() return { Play = noop, Cancel = noop } end },
 	ReplicatedStorage = { WaitForChild = function(_, name)
 		if name == "DalbitPlayer" then

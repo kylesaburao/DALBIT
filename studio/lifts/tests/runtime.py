@@ -8,7 +8,7 @@ LiftFrame, LiftBanks, SeoulBanks, LiftTowerRows, LiftFields, and its runtime's p
 LiftArrive and LiftDepart),
 ServiceLift.luau and of the client's
 LiftClient.client.luau and its parts (LiftGui, LiftNames, Rumble, LiftRead, LiftWake, LiftWorld, LiftDoors, LiftDisplays, LiftHud,
-LiftRide, LiftPrompts, LiftLoad, and DalbitShared's Scope; Limiter and SayOnce for LiftState), runs the chunk with luau and exits with its
+LiftRide, LiftPrompts, LiftLoad, Glide, LiftGlide, and DalbitShared's Scope; Limiter and SayOnce for LiftState), runs the chunk with luau and exits with its
 status. The harness runs after PROLOGUE, which stands LiftGui and LiftNames where Rojo puts them in the place
 (ReplicatedStorage.DalbitLifts: the server's modules require both) before Lifts loads. Run from the repo root (a few
 seconds):
@@ -71,7 +71,8 @@ def main(harness_file="runtime.luau"):
                          "ParkGeometry")}
     paths.update({name: "studio/lifts/client/" + name + ".luau"
                   for name in ("LiftGui", "LiftNames", "Rumble", "LiftRead", "LiftWake", "LiftWorld", "LiftDoors", "LiftDisplays",
-                               "LiftHud", "LiftHudLayout", "LiftRide", "LiftPrompts", "LiftLoad")})
+                               "LiftHud", "LiftHudLayout", "LiftRide", "LiftPrompts", "LiftLoad", "Glide",
+                               "LiftGlide")})
     for name in ("Scope", "Limiter", "SayOnce"):
         paths[name] = "studio/services/ReplicatedStorage/DalbitShared/" + name + ".luau"
     paths["LiftClient"] = "studio/lifts/client/LiftClient.client.luau"

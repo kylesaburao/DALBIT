@@ -127,6 +127,9 @@ local CFG: ParkGeometry.Cfg = {
 	Number = "7",
 	MAIN = "ParkMain",
 	CabH = 9.5,
+	Kind = "Moving",
+	Ride = 8,
+	Soft = 2,
 	Stops = {
 		ParkMain = { label = "151", ko = "달빛", en = "MOONLIGHT", n = 151 },
 		ParkCourt = { label = "PARK", ko = "공원", en = "", n = 150 },
@@ -151,8 +154,9 @@ test("the bank's floors and look: each stop's figure, names, counter and built l
 	eq(served.home, "ParkMain", "home")
 end)
 
--- catches the stops out of order (the HUD and the dispatch read floors lowest first) or tickets let on
-test("the bank's spec: one car, the stops lowest first, home 151, no tickets", function()
+-- catches the stops out of order (the HUD and the dispatch read floors lowest first), tickets let on, or the car
+-- left on the house's stationary ride (no motion)
+test("the bank's spec: one car, the stops lowest first, home 151, no tickets, the glide's motion", function()
 	local spec = ParkGeometry.spec(CFG, LEVELS)
 	eq(#spec.cars, 1, "one car")
 	eq(spec.cars[1], "ParkCar", "its name")
@@ -161,6 +165,11 @@ test("the bank's spec: one car, the stops lowest first, home 151, no tickets", f
 	eq(spec.home, "ParkMain", "home")
 	eq(spec.tickets, false, "no tickets")
 	eq(spec.service, false, "not the service bank")
+	local motion = spec.motion
+	assert(motion ~= nil, "the spec has no motion")
+	eq(motion.kind, "Moving", "the moving kind")
+	eq(motion.ride, 8, "the ride's time")
+	eq(motion.soft, 2, "the soft start and stop")
 end)
 
 print(string.format("parkgeometry: %d passed, %d failed", passed, #failed))

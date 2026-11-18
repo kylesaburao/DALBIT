@@ -12,8 +12,10 @@
 -- given to the other stop); every marker hidden (a visible marker block in the hall); each fitting standing on its
 -- marker facing its way (a fitting built on the wrong wall or facing into it); the Cab on 151's cab floor; a call at
 -- each stop locked to the car and answered there, its Cab on that stop's cab floor (a stop the car cannot reach, or a
--- ride that misses the fixed cab); and a rider in the park's cab pressing 151 (the HUD's request) carried with the car
--- to 151's cab (a ride that leaves the rider behind); then the read alone, silent with no park part in the place and
+-- ride that misses the fixed cab); and a rider in the park's cab pressing 151 (the HUD's request) riding the moving
+-- car: its Kind, ride time and glide published, the server's car left at the park mid-ride, the rider carried by their
+-- client (here, by hand) kept aboard mid-ride and not carried again at the end (a server move during the glide, a void
+-- net on a gliding rider, or a double carry); then the read alone, silent with no park part in the place and
 -- warned with one part missing among the rest or one found twice (the bank's warnings before the hall build lands, or a
 -- part it left out or doubled). Prints one line per check and errors on the first failure. The values (the cab floor,
 -- the leaves, the markers) are the tests' own, laid out as docs/detail-notes/66/hall-park-lift.md's geometry. It runs
@@ -434,7 +436,7 @@ local function until_(done, seconds)
 	end
 	return done()
 end
-local WAIT = L.Dwell + 2 * L.SlideTime + L.RideNear + L.ArrivalLoadMax
+local WAIT = L.Dwell + 2 * L.SlideTime + P.Ride + L.ArrivalLoadMax
 -- a call at stop key way way, locked to the car and answered by it there, its Cab on that stop's cab floor
 local function callAt(key, way, cabAt, what)
 	promptAt(key, way).Triggered.fire(nobody)
@@ -487,6 +489,26 @@ check(attrs[L.PlayerAttribute] == P.CarName, "the rider in the park's cab is abo
 local from = riderRoot.Position
 check(#remotes == 1, "one request remote")
 remotes[1].OnServerEvent.fire(player, P.CarName, "Floor", P.MAIN)
+-- mid-ride, the car glides on its clients alone: the server's car stays at the park with its glide published, and the
+-- rider, whom their client carries up with the glide, stays aboard (no void net) and is not carried again at the end
+check(
+	until_(function()
+		return carState:GetAttribute("Riding") == true
+	end, WAIT),
+	"the car rides"
+)
+check(carState:GetAttribute("Kind") == L.Kind.Moving, "the car state's Kind is Moving")
+check(carState:GetAttribute("GlideSoft") == P.Soft, "the car state's GlideSoft is the park's")
+check(carState:GetAttribute("RideDuration") == P.Ride, "the ride takes the park's ride time")
+local glideFrom, glideTo = carState:GetAttribute("GlideFrom"), carState:GetAttribute("GlideTo")
+check(glideFrom ~= nil and glideTo ~= nil, "the glide's ends published")
+check(close(glideTo.Position, glideFrom.Position + DROP), "the glide ends one stop up")
+step(P.Ride / 2)
+check(close(cab.Position, cab0 - DROP), "the server's car stays at the park mid-ride")
+riderRoot.CFrame += DROP / 2
+step(L.Scan)
+check(attrs[L.PlayerAttribute] == P.CarName, "the rider is aboard mid-ride, carried by their client")
+riderRoot.CFrame += DROP / 2
 check(
 	until_(function()
 		return carState:GetAttribute("Floor") == P.MAIN and carState:GetAttribute("Riding") ~= true
@@ -494,7 +516,8 @@ check(
 	"the car rode to 151"
 )
 check(close(cab.Position, cab0), "its Cab is back on 151's cab floor")
-check(close(riderRoot.Position, from + DROP), "the rider rode with it, from the park's cab to 151's")
+check(close(riderRoot.Position, from + DROP), "the rider rode with it, from the park's cab to 151's, carried once")
+check(carState:GetAttribute("GlideFrom") == nil and carState:GetAttribute("GlideTo") == nil, "the glide cleared")
 check(attrs[L.PlayerAttribute] == P.CarName, "the rider is still aboard at 151")
 -- the read alone, after the run: silent with no park part in the place (before the hall build lands); warned with
 -- one missing among the rest, or one name found twice (a part the hall build left out or doubled)

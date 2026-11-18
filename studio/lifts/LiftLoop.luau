@@ -6,9 +6,10 @@
 --   LiftLoop.heartbeat(S)                   one Heartbeat (Lifts.start connects it)
 --   LiftLoop.onRequest(S, player, car, action, floor)   LiftRequest's handler (Lifts.start connects it)
 --   LiftLoop.publish(S, car)                car's state attributes and its panel's buttons, each set only when it
---                                           changes; an empty car standing at another floor (summoned) moved there
---                                           first (LiftArrive's summonCar too)
--- Kit values: Kit.Lifts (Scan, SettleHold, Ways, hallName, HeldAttribute, PlayerAttribute and the geometry's).
+--                                           changes (a moving car's GlideFrom and GlideTo while it rides: RideStart
+--                                           notes them); an empty car standing at another floor (summoned) moved
+--                                           there first (LiftArrive's summonCar too)
+-- Kit values: Kit.Lifts (Scan, SettleHold, Ways, hallName, HeldAttribute, PlayerAttribute, Kind and the geometry's).
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftLoop. Mirror of studio/lifts/LiftLoop.luau in the project
 -- folder.
 local Players = game:GetService("Players")
@@ -55,7 +56,13 @@ local function onEvent(S: Runtime, e: Event)
 		collide(car, e.floor, true)
 	elseif e.kind == EVENT.RideStart then
 		car.hum:Play()
+		car.boarded = nil -- the riders by the cab, not a ride before's
 		local riders = aboardIn(car)
+		if car.bank.kind == L.Kind.Moving then
+			-- the car's glide (its clients move it: LiftGlide); the server moves it at RideEnd
+			local pivot, landings = car.model:GetPivot(), car.bank.landings
+			car.glide = { from = pivot, to = LiftBodies.carry(landings[car.at], landings[e.to], pivot) }
+		end
 		car.boarded = boardedIn(riders, car)
 		loadRide(S, car, e.to, e.duration, riders)
 		for player, rec in S.carried do
@@ -122,6 +129,9 @@ local function publish(S: Runtime, car: Car)
 	values[ATTR.Calls] = table.concat(s.calls, N.Separator)
 	local arrival = car.arrival
 	values[ATTR.Ride] = if arrival ~= nil then arrival.ride else nil
+	local glide = car.glide
+	values[ATTR.GlideFrom] = if s.riding and glide ~= nil then glide.from else nil
+	values[ATTR.GlideTo] = if s.riding and glide ~= nil then glide.to else nil
 	if values[ATTR.Calls] ~= car.shown[ATTR.Calls] or values[ATTR.DoorState] ~= car.shown[ATTR.DoorState] then
 		carButtons(car, s)
 	end

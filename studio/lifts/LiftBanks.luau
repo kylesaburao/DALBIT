@@ -67,8 +67,9 @@ export type Panel =
 -- landing's frame, for every z its runtime reads on that floor), heights (floor -> its world height, for comparing
 -- floors: FloorLanding.height), served (its floors and look),
 -- tickets (arrive and a passenger depart choose among it), service (the service bank), halls (its Halls attributes as
--- last set), opened (the service bank's BindableEvent: (floor) as its car's doors finish opening) and frame (the turn
--- and pivot its doors' and shafts' local plan numbers are laid out in: LiftFrame)
+-- last set), opened (the service bank's BindableEvent: (floor) as its car's doors finish opening), frame (the turn
+-- and pivot its doors' and shafts' local plan numbers are laid out in: LiftFrame), kind (how its cars ride:
+-- Kit.Lifts.Kind's) and motion (a moving bank's: its spec's)
 export type Bank = {
 	name: string,
 	d: Dispatch.Dispatcher,
@@ -85,12 +86,15 @@ export type Bank = {
 	halls: { [string]: string? },
 	opened: BindableEvent?,
 	frame: LiftFrame.Frame,
+	kind: string,
+	motion: LiftGeometry.Motion?,
 }
 -- a car: LiftBuild's record's pieces, and its bank, doors (floor -> its landing door), shaft, state (its Cars.<car>
 -- Configuration), shown (the state attributes as last set), at (the floor it stands at), landing (floor -> its
 -- landing's leaves there), lit (its panel's buttons as last lit), fixtures (what LiftBuild built under its model),
--- loads, arrival and focus (Lifts' loadRide), boarded (RideStart's players), npcs (the Scan's) and doorSince
--- (Lifts.doorBlocks' memory)
+-- loads, arrival and focus (Lifts' loadRide), boarded (RideStart's players), npcs (the Scan's), doorSince
+-- (Lifts.doorBlocks' memory) and glide (a moving car's ride: its model's pivot at the start and the end, RideStart to
+-- RideEnd)
 export type Car = {
 	name: string,
 	model: Model,
@@ -115,7 +119,10 @@ export type Car = {
 	boarded: { [Model]: CFrame }?,
 	npcs: boolean,
 	doorSince: { [Model]: number },
+	glide: Glide?,
 }
+-- a moving car's ride (LiftLoop's RideStart): its model's pivot where it starts and where it ends
+export type Glide = { from: CFrame, to: CFrame }
 -- a car for bank: LiftBuild's record, its landing door on each floor and its shaft
 export type CarSetup = { record: LiftBuild.CarRecord, doors: { [string]: Door }, shaft: LiftGeometry.Cab }
 -- a tower bank ready to start (LiftBanks.towers): its data, spec, floors and look, doors, shafts, lobbies and frame
@@ -170,8 +177,8 @@ function LiftBanks.moonFloors(): ({ string }, { [string]: Instance })
 	return floors, lobbies
 end
 
--- a car's record for bank from its setup: its state Configuration (under states: Bank, Number, Floors), at its bank's
--- home floor
+-- a car's record for bank from its setup: its state Configuration (under states: Bank, Number, Floors, Kind and, for a
+-- moving bank, GlideSoft), at its bank's home floor
 local function carRecord(setup: CarSetup, bank: Bank, states: Folder): Car
 	local built = setup.record
 	local state = Instance.new("Configuration")
@@ -179,6 +186,11 @@ local function carRecord(setup: CarSetup, bank: Bank, states: Folder): Car
 	state:SetAttribute(ATTR.Bank, bank.name)
 	state:SetAttribute(ATTR.Number, bank.served.numbers[built.name])
 	state:SetAttribute(ATTR.Floors, table.concat(bank.floors, N.Separator))
+	state:SetAttribute(ATTR.Kind, bank.kind)
+	local motion = bank.motion
+	if motion ~= nil then
+		state:SetAttribute(ATTR.GlideSoft, motion.soft)
+	end
 	state.Parent = states
 	-- what LiftBuild built under the car's model: anything else parented there later is cargo (Lifts' carriesCargo)
 	local fixtures: { [Instance]: boolean } = {}
@@ -209,10 +221,12 @@ local function carRecord(setup: CarSetup, bank: Bank, states: Folder): Car
 		boarded = nil,
 		npcs = false,
 		doorSince = {},
+		glide = nil,
 	}
 end
 
--- The bank of spec on served's floors in frame: its Dispatch (the ride times by served's counter numbers), its cars
+-- The bank of spec on served's floors in frame: its Dispatch (the ride times by served's counter numbers, or a moving
+-- bank's one ride time: spec.motion), its cars
 -- (setups, in spec's order) and its call panels (floor -> LiftBuild's), whose prompts make a player's hall call (now:
 -- the server clock Lifts hands its dispatches); LiftBanks.bank, which the park lift (ParkLift) starts its bank by
 local function bank(
@@ -229,10 +243,11 @@ local function bank(
 		rideFloors[key] = { n = f.n }
 	end
 	local rideCfg = { Floors = rideFloors, NearFloors = L.NearFloors, RideNear = L.RideNear, RideFar = L.RideFar }
+	local motion = spec.motion
 	local cfg: Dispatch.Cfg = {
 		floors = spec.floors,
 		ride = function(from: string, to: string): number
-			return LiftGeometry.ride(rideCfg, from, to)
+			return if motion ~= nil then motion.ride else LiftGeometry.ride(rideCfg, from, to)
 		end,
 		dwell = L.Dwell,
 		doorTime = L.SlideTime,
@@ -260,6 +275,8 @@ local function bank(
 		halls = {},
 		opened = nil,
 		frame = frame,
+		kind = if motion ~= nil then motion.kind else L.Kind.Teleport,
+		motion = motion,
 	}
 	for _, key in spec.floors do
 		local landing = LiftBodies.landing(key, served.floors[key].z)
