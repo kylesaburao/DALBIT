@@ -24,6 +24,27 @@ The player spawn there has no floor under it: Play briefs teleport the player on
 - B3 follow-ups (lift guests, sky car guests, club and streets threads) and A1 are parked by the director.
 - Worktrees live beside the repo: k-bbq-roblox-npc-<name>.
 
+## Pause record (2026-11-18 00:20, form: closeout; dir5, the user ordered closeout)
+- Landed this session: skycar-desk 9541169b1, batch1 bb0fbeb07, batch2 7b43d1cb9 (records below).
+- Handed to food, not landed by me: `npc-clock/ledge-open` 079814a8e (FoodTablets.clearOpen takes Tables.setDownKeys()
+  via TableWatch.clearKeys; food lands it with npcbite); `npc-clock/no-flip` 95cc6f10e (brief 74 items 34-35, npc side:
+  FoodBus GrillSeam without turn, GrillAnim.flip gone, place ChopsticksPick, StaffAct.GrillFor PlateClear; food folds it
+  in; c5d60929e on top is a comment edit food does not use).
+- In flight: `npc-clock/test-budget` b39a9e055 (worktree k-bbq-roblox-npc-budget), the test budget (DECISIONS: suites over
+  5 s cut). Measured alone, CPU s before -> after: servespot 7.2 -> 0.02 (pure reach rules kept, mock Building and
+  servespot_harness.luau deleted); towerrun.py about 5.3 -> 2.1 (runs towerrun.luau only; the parkrun case and
+  parkrun.luau deleted, parkgeometry and parkcab remain; README park row updated); floorspots 2.35, streetguests 0.61,
+  runtime.py 3.73 already within budget (floorspots restored to main's). Gate --check-new ALL PASS. land.sh was stopped
+  before any push at closeout.
+- Resume: (1) in k-bbq-roblox-npc-budget, `git fetch && git rebase origin/main`, then `tools/land.sh
+  npc-clock/test-budget` as a background job with a log (check with the director first if a Play is running);
+  (2) send the director the landed sha and the times above; (3) confirm food landed ledge-open and no-flip, then remove
+  those worktrees (k-bbq-roblox-npc-ledge, -noflip) with plain `git worktree remove`.
+- Next pass (director's list): floor-150 dancer stuck (one box read of a stalled dancer, then lane vs give-way to the
+  user); B3 follow-ups (lift guests, sky car guests, club and streets threads); A1 parked. MOONLIGHT check items in
+  batch2's record.
+- Transient changes in places: none (TestPlace Building rebuilds identical to their old ones; nothing saved).
+
 ## batch2 (dir5, 2026-11-17)
 - Landing: F4-08 (leader ignores its own members), F4-09 (BuildRetry, Kit.Npc.BuildRetry), F4-10/11/12 (PoseHold,
   BoardSpots, Machine.abandon), npc debt part 2 (LifeWarm, LifeDeps casts), B2 redo (PlanMemo opt-in, house walks only),
