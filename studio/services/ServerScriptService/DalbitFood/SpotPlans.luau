@@ -13,12 +13,18 @@
 --       a seat's Stand area on a surface: the part of the surface within reach of the seat along each of the surface's
 --       axes (a rectangle on the surface's axes); nil when the seat is further than reach past the surface's edge on
 --       either axis (or the surface is a point), so a seat far from a surface has none
+--   SpotPlans.nearestStand(surfaces, seat, reach) -> Surface?, Area?
+--       the surface (a Box and the height of its top) nearest the seat, by the studs from the seat to its edge, among
+--       those SpotPlans.stand gives the seat an area on, with that area; nil when none does. The candidates for a seat
+--       with no Stand area on its own surface are the bare ledges and rails (Tables.setDownOf)
 -- A Box is Tables.boxOf's: its centre (cx, cz), its X axis's flat direction (ax, az) and its half extents (hx, hz). The
 -- surface's Z axis is (-az, ax), as the Pivot written from the Box turns it (SettingSpots.open).
 local SpotPlans = {}
 
 export type Box = { cx: number, cz: number, ax: number, az: number, hx: number, hz: number }
 export type Point = { x: number, z: number }
+-- a surface a Stand area can lie on: its footprint and the height of its top
+export type Surface = { box: Box, top: number }
 -- a rectangle on a surface's axes: its centre (x, z) on the flat, its width w along the surface's X and depth d along Z
 export type Area = { x: number, z: number, w: number, d: number }
 
@@ -76,6 +82,26 @@ function SpotPlans.stand(box: Box, seat: Point, reach: number): Area?
 		w = u1 - u0,
 		d = v1 - v0,
 	}
+end
+
+-- the studs from a point to the surface's edge (0 over it)
+local function gapTo(box: Box, seat: Point): number
+	local rx, rz = seat.x - box.cx, seat.z - box.cz
+	local over = math.max(math.abs(rx * box.ax + rz * box.az) - box.hx, 0)
+	local across = math.max(math.abs(-rx * box.az + rz * box.ax) - box.hz, 0)
+	return math.sqrt(over * over + across * across)
+end
+
+function SpotPlans.nearestStand(surfaces: { Surface }, seat: Point, reach: number): (Surface?, Area?)
+	local best: Surface?, bestArea: Area?, bestGap = nil, nil, math.huge
+	for _, surface in surfaces do
+		local area = SpotPlans.stand(surface.box, seat, reach)
+		local gap = gapTo(surface.box, seat)
+		if area ~= nil and gap < bestGap then
+			best, bestArea, bestGap = surface, area, gap
+		end
+	end
+	return best, bestArea
 end
 
 return table.freeze(SpotPlans)

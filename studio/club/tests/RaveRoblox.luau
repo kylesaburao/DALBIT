@@ -662,6 +662,9 @@ end
 CF.__index.ToObjectSpace = function(a: any, b: any)
 	return cframe(b.Position - a.Position)
 end
+CF.__index.PointToObjectSpace = function(a: any, p: any)
+	return p - a.Position
+end
 -- the mock's lights face +X
 Vector3.FromNormalId = function()
 	return v3(1, 0, 0)

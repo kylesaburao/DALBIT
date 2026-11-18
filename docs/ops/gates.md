@@ -391,7 +391,8 @@ tenon pairs.
 In the repo, run from the repo root:
 
 - `luau studio/context/tests/district.luau -a "$(cat studio/build/Kit.luau)" "$(cat
-  studio/context/District.luau)" "$(cat studio/context/DistrictSound.luau)"`: District.build on stand-ins (the
+  studio/context/District.luau)" "$(cat studio/context/DistrictSound.luau)" "$(cat
+  studio/sound/client/StreetSoundNames.luau)"`: District.build on stand-ins (the
   ground: 10,147 parts, 388 lights, 73 models, chunks at most D.chunk, every
   part within GROUND_Z - 20 .. + 100, the signal lamps unlocked and tagged,
   the day-night tags), and the street's sound; ends

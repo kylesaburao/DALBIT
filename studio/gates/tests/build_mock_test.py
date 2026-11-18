@@ -79,6 +79,8 @@ def entries(repo=REPO):
     # the bars' rules and the champagne tower's model: the towers' clearance and where a drink lays at the bars' seats
     for name in ("BarRules", "BarModels"):
         paths.append(os.path.join(repo, "studio", "services", "ServerScriptService", "DalbitBars", name + ".luau"))
+    # the street sound names the context scripts read (ReplicatedStorage.DalbitSound.StreetSoundNames)
+    paths.append(os.path.join(repo, "studio", "sound", "client", "StreetSoundNames.luau"))
     paths += sorted(glob.glob(os.path.join(repo, "studio", "context", "*.luau")))
     # SKY GATE's park page's stand-in, which the context check sets in DalbitContext for the park's sound
     paths.append(os.path.join(repo, "studio", "context", "tests", "skygatepark_fixture.luau"))
