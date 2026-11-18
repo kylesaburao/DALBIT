@@ -7,7 +7,9 @@
 #                               (msizes, docs/ops/rojo.md "Rojo quirks"), which prints its TSV and the compare
 #                               command for the place side; on a fail, print why and move nothing
 #                               after the checkout, the folders of symlinks whose link or target changed get a probe file
-#                               added and removed (docs/ops/rojo.md "Rojo quirks"), one line per folder
+#                               added and removed (docs/ops/rojo.md "Rojo quirks"), one line per folder. The caller makes
+#                               sure no Play is running on the place, and runs the compare command's place side itself
+#                               (Studio is out of reach here); its differ and missing lines name any folder still stale
 #   places.sh status            every serve and the auto-pull: pid, HTTP code, checkout HEAD; the dashboard's line; the
 #                               hold's line, if any
 #   places.sh stop              run a final `mcheck flush` and stop the dashboard, then stop every serve and the
@@ -31,9 +33,10 @@ LOGS=/private/tmp/moonlight-director
 mkdir -p $LOGS
 SIZES=${0:A:h}/../rs/bin/msizes  # the Source-size check, this checkout's wrapper (tools/rs/README.md "msizes")
 SIZES_TSV=sizes  # its disk TSV in $LOGS: <this>-<port>-<short sha>.tsv
-USAGE_LINES=2,26  # the header's command lines, printed for an unknown command
+USAGE_LINES=2,29  # the header's command lines, printed for an unknown command
 LINK_TREE=studio  # the tree whose symlinks are checked after a checkout moves
-PROBE=ZZ_symlink_probe.luau  # the probe file's name in a link's folder: no real file has it, Rojo maps it as a ModuleScript
+PROBE=ZzProbe.luau  # the probe file's name in a link's folder: no real file has it, Rojo maps it as a ModuleScript
+PROBE_BODY="return nil"
 PROBE_SETTLE_S=3  # how long the probes stay in place for Rojo's watcher to see the add, as `move`'s wait after a checkout
 
 # hold.py's HOLD_FILE, HOLD_FILE_ENV and KEY_* names
@@ -129,10 +132,11 @@ heal_links() {
   (( $#folders )) || return 0
   for folder in ${(ko)folders}; do
     if [[ -e $d/$folder/$PROBE ]]; then echo "probe: $folder skipped, $PROBE exists"; unset "folders[$folder]"; continue; fi
-    : > $d/$folder/$PROBE && echo "probe: $folder"
+    print -r -- $PROBE_BODY > $d/$folder/$PROBE && echo "probe: $folder"
   done
   sleep $PROBE_SETTLE_S
   for folder in ${(ko)folders}; do rm -f -- $d/$folder/$PROBE; done
+  echo "probe: removed; the caller runs the place side of the compare below, and a differ or missing line means that folder is still stale"
   return 0
 }
 
