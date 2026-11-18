@@ -64,6 +64,7 @@ use crate::game::garden_fit::{SEAT, seat_finish};
 use crate::game::ground::check::is_junction_glow;
 use crate::game::junction::{self, ELEMENT_KIND, ELEMENT_T, Switch};
 use crate::game::layers::{self, DetailLayer, Seat};
+use crate::game::light_face::kit_face;
 use crate::game::park::DECOR_DARK;
 use crate::game::park::solids::Local;
 use crate::game::skycar;
@@ -307,14 +308,18 @@ pub fn parts_and_lights(
             continue;
         };
         let element = element_of_key(tower, light.key)?;
-        let index = parts
+        let (index, part) = parts
             .iter()
             .filter(|p| p.element == element)
-            .position(|p| p.source == Source::Piece(row))
+            .enumerate()
+            .find(|(_, p)| p.source == Source::Piece(row))
             .ok_or(FacadeError::Junction(lights::NO_HOST))?;
+        let at = junction::frame::point(place, light.at);
+        // The hall's own lights stand only with the hall built.
+        let face = kit_face(light.kind, &part.solid, at, light.at, Switch::On)?;
         out.entry(element)
             .or_default()
-            .push(kit_light(light.kind, index, junction::frame::point(place, light.at)));
+            .push(kit_light(light.kind, index, at, face));
     }
     Ok((parts, out))
 }
