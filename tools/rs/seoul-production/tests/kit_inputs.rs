@@ -95,7 +95,12 @@ fn collect(kit: &Kit) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for name in DETAIL {
         let path = ["Detail", name];
-        match kit.value(&path) { Ok(v) => { out.insert(dotted(&path), show(&v)); } Err(e) => println!("ERR {} {e:?}", dotted(&path)) }
+        match kit.value(&path) {
+            Ok(v) => {
+                out.insert(dotted(&path), show(&v));
+            }
+            Err(e) => println!("ERR {} {e:?}", dotted(&path)),
+        }
     }
     for light in LIGHTS {
         let spec = kit.table(&["Light", light]).unwrap();
@@ -105,14 +110,30 @@ fn collect(kit: &Kit) -> BTreeMap<String, String> {
         }
     }
     for path in NUMBERS {
-        match kit.value(path) { Ok(v) => { out.insert(dotted(path), show(&v)); } Err(e) => println!("ERR {} {e:?}", dotted(path)) }
+        match kit.value(path) {
+            Ok(v) => {
+                out.insert(dotted(path), show(&v));
+            }
+            Err(e) => println!("ERR {} {e:?}", dotted(path)),
+        }
     }
     for path in LEAF_TABLES {
         leaves(&format!("{}", dotted(path)), &kit.table(path).unwrap(), &mut out);
     }
     let pal = Kit::load_module(&support::repo(), kit::KIT_MODULES[1], "KitPalette").unwrap();
-    match pal.table(&[]) { Ok(t) => { out.insert(format!("{ROOT}.{PALETTE} names"), names(&t)); } Err(e) => println!("ERR palette module {e:?}") }
-    let top = match kit.table(&[]) { Ok(t) => t, Err(e) => { println!("ERR top {e:?}"); return out; } };
+    match pal.table(&[]) {
+        Ok(t) => {
+            out.insert(format!("{ROOT}.{PALETTE} names"), names(&t));
+        }
+        Err(e) => println!("ERR palette module {e:?}"),
+    }
+    let top = match kit.table(&[]) {
+        Ok(t) => t,
+        Err(e) => {
+            println!("ERR top {e:?}");
+            return out;
+        }
+    };
     for (key, value) in &top.entries {
         if let Value::Table(t) = value
             && let Some(Value::Table(finish)) = t.field(FINISH)
