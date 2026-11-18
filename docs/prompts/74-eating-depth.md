@@ -172,3 +172,8 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
 32. **Too hot dropped:** the user, 2026-11-17: "Drop the too hot blow to cool thing". Item 1 is withdrawn: a grilled
     piece is never hot, there is no blow to cool (the Blow act, its hold, BlowCool, the steam's HotUntil and the hot
     reaction go), and the reactions resolve Burnt, then Perfect (item 29). Dip stays.
+33. **Cutting never blocks eating:** asked whether a done but uncut strip (or a one-side-done piece) may be eaten, the
+    user said: "I can't pick up scissors. Cutting should not be a blocker to eat - it should simply make smaller
+    pieces." A strip done on both sides is eaten from the hand or set on the plate, cut or not; an uncut strip takes
+    more bites (its length over Kit.Food.Grill.Strip shares), and cutting only makes smaller pieces. One side done still
+    goes back to the grill (the recommended reading; the user did not change it). The scissors not picking up is a bug.
