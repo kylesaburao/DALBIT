@@ -125,6 +125,34 @@ test("staffSkips: only a player on shift with no meal is skipped quietly", funct
 	eq(MealMoon.staffSkips(true, false), false, "a diner's meal counts")
 end)
 
+test("perfectBite pays up to the cap, then nothing, and counts only what it paid", function()
+	local rec = MealMoon.new()
+	local cap = 3
+	for n = 1, cap do
+		eq(MealMoon.perfectBite(rec, cap), true, "bite " .. n)
+		eq(rec.perfect, n, "count after " .. n)
+	end
+	eq(MealMoon.perfectBite(rec, cap), false, "past the cap")
+	eq(rec.perfect, cap, "count held at the cap")
+end)
+
+test("perfectBite refuses a cap that is not a whole number, and a new record starts at 0", function()
+	local rec = MealMoon.new()
+	eq(rec.perfect, 0, "new record")
+	eq(MealMoon.perfectBite(rec, -1), false, "negative cap")
+	eq(MealMoon.perfectBite(rec, 0.5), false, "fractional cap")
+	eq(MealMoon.perfectBite(rec, 0), false, "cap 0 pays nothing")
+	eq(rec.perfect, 0, "nothing counted")
+end)
+
+test("fullness fires on the bite that crosses, not before or after", function()
+	local full = 5
+	eq(MealMoon.fullness(3, 4, full), false, "under")
+	eq(MealMoon.fullness(4, 5, full), true, "the crossing bite")
+	eq(MealMoon.fullness(5, 6, full), false, "already past")
+	eq(MealMoon.fullness(4, 7, full), true, "a jump over it still crosses")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))

@@ -12,7 +12,8 @@
 --   PourRules.ACT     the drinks acts that Interact does not name (their Kit.Food.Eat.Gaps keys)
 --   PourRules.JOB     the job kinds the drinks post (C6: Service.KIND's values, FoodBus.postJob's first argument)
 --   PourRules.WHY     the reasons the drinks acts give beside Interact's and EatNames.WHY's
---   PourRules.HOOK    the optional world functions a runtime may set later (EatDrinks' setHooks takes these keys)
+--   PourRules.HOOK    the optional world functions a runtime may set later (EatDrinks' setHooks takes these keys; poured
+--       is called at a pour's end with (char, target), a glass entry or a diner: FoodHooks.poured)
 --   PourRules.MODULE  the module names the drinks' runtime glue looks up (EatDrinkWorld)
 --   PourRules.byRecipe(map, recipe) -> number       map[recipe], else map.Default
 --   PourRules.start(now, glassFill, bottleFill, glassRecipe, bottleRecipe, cfg) -> Pour
@@ -72,6 +73,7 @@ PourRules.HOOK = table.freeze({
 	clearSpill = "clearSpill",
 	drink = "drink",
 	chaser = "chaser",
+	poured = "poured",
 })
 
 PourRules.MODULE = table.freeze({

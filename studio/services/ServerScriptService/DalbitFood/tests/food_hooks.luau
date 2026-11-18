@@ -486,6 +486,28 @@ test("a gift's laid entries count not toward the table's open items (TABLE FULL)
 	eq(open.player, 1, "the player's meat")
 end)
 
+test("poured reaches a set listener, does nothing unset; eatConnected keeps the Eat API", function()
+	-- catches a pour's end that never reaches S6's listener, and one that errors while no listener is set
+	local _, _, _, foodHooks = installed(options())
+	local char, target = {} :: any, {} :: any
+	foodHooks.poured(char, target) -- unset: no error
+	local got = {}
+	foodHooks.setPouredListener(function(c: any, t: any)
+		table.insert(got, { c, t })
+	end)
+	foodHooks.poured(char, target)
+	eq(#got, 1, "forwarded once")
+	eq(got[1][1], char, "char")
+	eq(got[1][2], target, "target")
+	foodHooks.setPouredListener(nil)
+	foodHooks.poured(char, target)
+	eq(#got, 1, "cleared listener hears nothing")
+	eq(foodHooks.eatApi(), nil, "no Eat API before eatConnected")
+	local eat = {}
+	foodHooks.eatConnected(eat)
+	eq(foodHooks.eatApi(), eat, "the Eat API kept")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
