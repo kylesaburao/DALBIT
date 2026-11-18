@@ -1,17 +1,34 @@
 //! `plan`: the plan tool (`plans/render_plan.py`, `export_luau.py` and `npc_approaches.py` rewritten).
 //!
-//! Usage: `plan export OUT.luau` writes Plan.luau and prints `N constants, M targets -> OUT.luau`.
+//! Usage:
+//! - `plan export OUT.luau` writes Plan.luau and prints `N constants, M targets -> OUT.luau`.
+//! - `plan approaches [--label LABEL]` prints the NPC approach survey (`npc_approaches.py`'s output).
 
 use std::process::ExitCode;
 
+use plan::approaches::{self, DEFAULT_LABEL};
 use plan::build::floors;
 use plan::export;
 use plan::exported::exported;
 
 /// The export subcommand.
 const EXPORT: &str = "export";
-/// The usage line.
-const USAGE: &str = "usage: plan export OUT.luau";
+/// The survey subcommand.
+const APPROACHES: &str = "approaches";
+/// The survey's label option (`--label LABEL` or `--label=LABEL`).
+const LABEL: &str = "--label";
+/// The usage lines.
+const USAGE: &str = "usage: plan export OUT.luau\n       plan approaches [--label LABEL]";
+
+/// The label the survey's arguments give: the default with no arguments, else `--label LABEL` or `--label=LABEL`.
+fn label_from(args: &[String]) -> Option<String> {
+    match args {
+        [] => Some(DEFAULT_LABEL.to_owned()),
+        [flag, label] if flag == LABEL => Some(label.clone()),
+        [joined] => joined.strip_prefix(LABEL)?.strip_prefix('=').map(str::to_owned),
+        _ => None,
+    }
+}
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -24,6 +41,14 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
             println!("{}", export::summary(values.len(), targets.len(), out));
+            ExitCode::SUCCESS
+        }
+        [cmd, rest @ ..] if cmd == APPROACHES => {
+            let Some(label) = label_from(rest) else {
+                eprintln!("{USAGE}");
+                return ExitCode::FAILURE;
+            };
+            print!("{}", approaches::survey(&floors().registry, &label));
             ExitCode::SUCCESS
         }
         _ => {

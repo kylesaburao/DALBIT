@@ -20,8 +20,11 @@
 //!   [`registry::Group`] `npc_approaches.py` reads from its caller's locals. Python's raises are panics.
 //! - **Export** ([`export`], [`exported`]): `plan export OUT.luau` writes what export_luau.py writes (constants and the
 //!   TARGETS block); the exported set is pinned in [`exported::exported`].
+//! - **Approaches** ([`approaches`]): `plan approaches` prints what `npc_approaches.py` prints, from the same
+//!   registry: the seat groups, the walk grid with its named obstacles and the max-bottleneck search.
 //! - No file of the Python is read at run time; tests read the committed outputs as oracles.
 
+pub mod approaches;
 pub mod build;
 pub mod checks;
 pub mod consts;
