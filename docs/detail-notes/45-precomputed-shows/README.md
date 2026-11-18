@@ -124,8 +124,9 @@ and rig). `generate_numerics.py` writes a digest of every file it reads into the
 compares only the show data files' digests, each current as its raw sha256 or its digest without comments and
 whitespace, and the Kit reads path by path; it writes nothing. The other dependencies and the source digest are the
 generator's record and aren't compared, so a change to code, Kit's text or the tools needs no regeneration. The
-Python's `--check`, `--from-saved` and `--verify-reads` compare every raw digest, so after such a change each fails as
-stale inputs; `numerics check` is the check.
+Python's `--check`, `--from-saved` and `--verify-reads` compare every digest raw, so each fails as stale inputs on a
+manifest holding comment-blind digests (the committed one does until the next generation) or after a change to any
+input; `numerics check` is the check.
 
 Everyday runs leave out `--plain` and use the default in `studio/gates/luau_bundle.py`,
 `-O2 --codegen`. `--plain` runs Luau's plain interpreter. Native `%` differs from the
