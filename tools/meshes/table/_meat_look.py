@@ -31,10 +31,17 @@ LEAN_SPECULAR, FAT_SPECULAR, CUT_SPECULAR, SEAR_SPECULAR = 0.3, 0.42, 0.3, 0.2
 LEAN_BUMP, FAT_BUMP, CUT_BUMP = (0.35, 0.0015), (0.15, 0.001), (0.3, 0.0012)  # (strength, distance studs)
 BAND_WOBBLE = 0.006  # studs a band boundary on the cut face wanders
 SEAR_MASK_PX = 768  # the sear mask's long side
-CHAR_VALUE = (0.42, 0.66)  # a grill mark's grey range
+CHAR_VALUE = (0.28, 0.52)  # a grill mark's grey range: the tint times this reads as char, darker than the browning
 BROWN_VALUE = (0.8, 0.95)  # browning's grey range
-BROWN_RIM = 0.035  # studs from the rim over which browning fades in
-BROWN_RIM_ALPHA, BROWN_BLOTCH_ALPHA = 0.6, 0.4
+BROWN_RIM = 0.025  # studs from the rim over which browning fades in
+# the overlay browns the rim and a few patches only: the tone's own ramp browns the face, so a blanket overlay would
+# lay a flat veil over it
+BROWN_RIM_ALPHA, BROWN_BLOTCH_ALPHA = 0.5, 0.22
+BLOTCH_FROM = (0.52, 0.75)  # the browning patches: where the patch noise rises through this range
+# a grate bar crosses the whole strip where the meat lies on it: a mark reaches this share of the width (the parts'
+# Sear.Reach draws short blocks), broken where the sheet's billow lifts it off the bar (CONTACT_LIFT of the billow)
+MARK_REACH = (0.8, 0.96)
+CONTACT_LIFT = (0.5, 0.68)
 MARK_ALPHA = 0.96
 MARK_EDGE = 0.6  # a mark's soft edge as a share of its width (char fades into browning)
 # the juice a raw strip leaves on its plate
@@ -222,7 +229,7 @@ def sear_mask(cut, ref_loop, lo, hi, side_up, piece_bite, seed):
         for j in range(n):
             lx = jitter(sear["Wobble"]) if n == 1 else ((j / (n - 1)) - 0.5) * sear["Spread"] * seg_len
             w = width_at(cx + lx)
-            reach = rng.uniform(*sear["Reach"])
+            reach = rng.uniform(*MARK_REACH)
             ly = jitter((1 - reach) / 2 * sear["Slack"]) * w
             yaw = math.radians(jitter(sear["Yaw"]))
             lo_y, hi_y = cut.sides(np.array([cx + lx]))
@@ -238,7 +245,12 @@ def sear_mask(cut, ref_loop, lo, hi, side_up, piece_bite, seed):
             along = 1 - _smooth(half_l * 0.55, half_l, reach_v)
             across = across * (1 - 0.5 * _smooth(half_l * 0.4, half_l, reach_v))
             marks = np.maximum(marks, (across * along) ** 0.8)
-    blotch = _smooth(0.45, 0.75, noise.fbm(X * 22, Y * 22, 1.0))
+    # where this side touched the bars: the down side where the sheet's billow (Cut.mid's) is low, the up side (laid
+    # on the grill when flipped) where it is high
+    billow = cut.noise.fbm(X * 5, Y * 5, 2.0, octaves=2)
+    contact = 1 - _smooth(CONTACT_LIFT[0], CONTACT_LIFT[1], (1 - billow) if side_up else billow)
+    marks = marks * contact
+    blotch = _smooth(BLOTCH_FROM[0], BLOTCH_FROM[1], noise.fbm(X * 22, Y * 22, 1.0))
     rim = 1 - _smooth(0, BROWN_RIM, d)
     brown = np.maximum(BROWN_RIM_ALPHA * rim, BROWN_BLOTCH_ALPHA * blotch)
     alpha = np.maximum(MARK_ALPHA * marks, brown)

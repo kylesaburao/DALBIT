@@ -139,8 +139,7 @@ as SojuGlass carry refused words), optionally `ITEM_ID` (the dump item, default 
   the mesh a worn flair replaces (the manifest carries `vessel: true`; its food or liquid stays). Its module lays its final UVs in 0..1 (the kit's surface UVs), never packed
   by the item, so it hashes equal in every item.
 - `ctx.copy(obj, roblox_matrix(offset, yaw_deg, about), stages=, model=)`: the same upload shown again (a meat
-  plate's Piece1..Piece4). A base tagged `stages=[]` is exported in the item's axes but shown only through its copies,
-  so a mesh placed in a pose of its own (each Piece pivot's yaw) stays another item's upload.
+  plate's Piece1..Piece4).
 - `ctx.keep_part(name, path=, show=)`: a real Part the runtime keeps (the tablet's Screen shown; the Tablet slab and the
   tray's Board kept invisible; a stew's Bubbles).
 
