@@ -90,10 +90,7 @@ end
 function EatHandWorld.install(world: any, m: any)
 	local V, A, Kit, Tables, Grill, TableItems, Hand, Spots =
 		m.V, m.A, m.Kit, m.Tables, m.Grill, m.TableItems, m.Hand, m.Spots
-	local scissorsGear: string?, gearAttr = m.ToolNames.GEAR.Scissors, Kit.Food.Tools.GearAttribute
-	if scissorsGear == nil then
-		warn("EatHandWorld: ToolNames.GEAR has no Scissors: no seated SCISSORS counts as out, so nothing cuts")
-	end
+	local scissorsGear, gearAttr = m.ToolNames.GEAR.Scissors, Kit.Food.Tools.GearAttribute
 	local H, SA = Kit.Food.Hand, Spots.ATTR
 	-- what a point landing stands on, over its spot's Pivot (the dish's foot): Spots.raise, as the hand's ghost
 	local heights = { well = m.FoodModels.wellTop(), scrap = m.FoodModels.scrapFloor() }
@@ -304,7 +301,7 @@ function EatHandWorld.install(world: any, m: any)
 
 	function world.scissorsOut(char: Inst): boolean
 		local tool = char:FindFirstChildOfClass(CLASS.Tool)
-		return tool ~= nil and scissorsGear ~= nil and tool:GetAttribute(gearAttr) == scissorsGear
+		return tool ~= nil and tool:GetAttribute(gearAttr) == scissorsGear
 	end
 
 	function world.positionOf(at: any): any

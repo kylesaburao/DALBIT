@@ -18,10 +18,8 @@
 -- CHOPSTICKS or nothing out folds into a Wrap; nothing is nothing. A right click (Return) sends a held item back; with
 -- nothing held it is nothing.
 --
---   HandIntent.SEAT                              the seated tools' gear values (Kit.Food.Tools.GearAttribute): Chopsticks,
---                                                Scissors
 --   HandIntent.emptyHit() -> Hit                 a hit on nothing, for the caller to fill
---   HandIntent.press(held, hit) -> Intent        held { kind: Hand.ITEM?, tool: a HandIntent.SEAT value? }: kind the
+--   HandIntent.press(held, hit) -> Intent        held { kind: Hand.ITEM?, tool: ToolNames.SeatGear? }: kind the
 --                                                HeldKind attribute, tool the seated Tool out (HandTools.seated)
 --   HandIntent.release(pouring) -> Intent        the press's end: PourEnd while a pour runs
 --   HandIntent.back(held) -> Intent              a right click
@@ -35,17 +33,13 @@
 local Hand = require("./Hand")
 local Spots = require("./Spots")
 local HandTarget = require("./HandTarget")
+local ToolNames = require("./ToolNames")
 
 local HandIntent = {}
 
 local A, I = Hand.ACT, Hand.ITEM
 
-export type HeldState = { kind: string?, tool: string? }
-
-HandIntent.SEAT = table.freeze({
-	Chopsticks = Hand.UTENSIL.Chopsticks :: string,
-	Scissors = "Scissors" :: string,
-})
+export type HeldState = { kind: string?, tool: ToolNames.SeatGear? }
 
 -- What the hand or the tap is on. diner is another diner's character (any: a Model on the client); dinerGlass is true
 -- when that diner holds a glass; glass is true when the pickable is a glass entry; cut is 0..1 along a grill piece;
@@ -141,12 +135,12 @@ local function holding(kind: string, hit: Hit): Intent
 	return none(spot ~= nil or hit.diner ~= nil)
 end
 
-local function empty(tool: string?, hit: Hit): Intent
+local function empty(tool: ToolNames.SeatGear?, hit: Hit): Intent
 	local item = hit.item
 	if item == nil then
 		return none(false)
 	end
-	local scissors = tool == HandIntent.SEAT.Scissors
+	local scissors = tool == ToolNames.GEAR.Scissors
 	if scissors and item.pieceId ~= nil then
 		local i = act(A.Cut)
 		i.key, i.pieceId, i.cut = item.key, item.pieceId, hit.cut

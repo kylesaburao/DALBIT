@@ -45,9 +45,12 @@ end
 local CFrame, Vector3, Instance, unwrap = Stage.CFrame, Stage.Vector3, Stage.Instance, Stage.unwrap
 local warnings = {}
 local HeldSize = Stage.load(hsSrc, "HeldSize", {}, {}, warnings)
+-- HeldTools stands in below (after the stand-in Kit): the chopsticks it builds, and the flair ids it was asked for
+local HeldTools = { flairs = {} }
 local EatHeldModel = Stage.load(ehmSrc, "EatHeldModel", {
 	["./EatNames"] = EatNames,
 	["./HeldSize"] = HeldSize,
+	["./HeldTools"] = HeldTools,
 	["./ToolGrip"] = ToolGrip,
 }, {}, warnings)
 
@@ -109,6 +112,23 @@ local KIT = {
 		},
 	},
 }
+-- HeldTools.chopsticks as the real one leaves them: a pair of sticks V.Chopsticks L long along the pivot's -z from the
+-- origin, every part the utensil's
+function HeldTools.chopsticks(flairId)
+	table.insert(HeldTools.flairs, flairId or "house")
+	local C = V.Chopsticks
+	local model = Instance.new("Model")
+	for _, x in { -C.Gap / 2, C.Gap / 2 } do
+		local p = Instance.new("Part")
+		p.Name = PART.Chopstick
+		p.Size = Vector3.new(C.W, C.W, C.L)
+		p.CFrame = CFrame.new(x, 0, -C.L / 2)
+		p.Color = C.Finish[2]
+		p:SetAttribute(KIT.Food.Tools.UtensilAttribute, true)
+		p.Parent = model
+	end
+	return model
+end
 local NONE = table.freeze({}) -- TableItems.NONE: the attribute cleared
 local drinkLook, portionLook -- below
 local PORTION_RECIPE = "PortionRecipe" -- the stand-in recipe a carried portion's entry names
@@ -499,6 +519,19 @@ test("chopsticks do it all (brief 74 item 35): every held food rides a pair of c
 		2,
 		"nil: chopsticks"
 	)
+end)
+
+test("the held chopsticks are the holder's cosmetic: toolModel's flairId, holdFood's world.flairOf", function()
+	local world = newWorld()
+	table.clear(HeldTools.flairs)
+	world.toolModel(portionEntry("Japchae"), CHOPSTICKS, "Morsel", "chopsticks_copper")
+	world.toolModel(portionEntry("Japchae"), CHOPSTICKS, "Morsel")
+	world.holdFood(character(CFrame.identity), Instance.new("Folder"), nil)
+	function world.flairOf(_char)
+		return "jade_chopsticks"
+	end
+	world.holdFood(character(CFrame.identity), Instance.new("Folder"), nil)
+	eq(table.concat(HeldTools.flairs, ","), "chopsticks_copper,house,house,jade_chopsticks", "each pair's look")
 end)
 
 -- brief 40: the held copy at HeldScale, seated by its kept grip box, alike at every equip, back at table size dropped

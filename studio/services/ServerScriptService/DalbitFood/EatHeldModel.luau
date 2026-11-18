@@ -2,8 +2,8 @@
 -- The held model in the hand (part of Eat; phase 6b1, brief 22 A6; brief 31 B0): the Roblox side of holding. Holding a
 -- glass or a bottle builds a server copy of its entry from its recipe's full (TableDetail), welded in the hand as Model
 -- <Eat.HeldName> carrying TableKey and ItemId, and marks the entry Held (the clients hide theirs); food rides the
--- chopsticks (brief 74 item 35: they hold every food; a pair of sticks, Kit.Food.Eat.Chopsticks), with a morsel coloured
--- from its dish. It owns the bookkeeping of which entry is held by whom and as which
+-- chopsticks (brief 74 item 35: they hold every food; HeldTools.chopsticks, the holder's cosmetic or the house pair),
+-- with a morsel coloured from its dish. It owns the bookkeeping of which entry is held by whom and as which
 -- copy.
 --   A carried portion (an entry standing as EatNames.KIND.Morsel: a morsel, side, wrap or spoonful laid on a plate or
 -- minted for a Tool) rides its utensil as a real piece of its dish (brief 37 answer 145): its entry's recipe built as
@@ -13,7 +13,8 @@
 --
 --   EatHeldModel.install(world, m)   adds to EatWorld's world: copies ([entry] = its held copy), holders ([entry] = the
 --       character), holderOf(entry), setFill(entry, f) (the entry's Fill, shown on its copy), hold(char, entry) ->
---       entry?, holdFood(char, source, utensil?) -> the chopsticks' Model? (utensil kept for the callers' shape),
+--       entry?, holdFood(char, source, utensil?) -> the chopsticks' Model? (HeldTools.chopsticks by world.flairOf(char), when
+--       ToolActs has set it; utensil kept for the callers' shape),
 --       release(char, record),
 --       consume(entry), rebuild(entry) -> boolean (the held copy built again from its entry); the bites (EatFood's):
 --       setBitesLeft(char, left?) (Hand.ATTR.BitesLeft, C3), trimHeld(char, scale) -> shown (the held food at that
@@ -23,8 +24,9 @@
 --       number? (Hand.ATTR.EntryBitesLeft: a half-eaten food's bites left on its entry); m is EatWorld.new's, with Hand
 --       (ReplicatedStorage.DalbitFood.Hand) when the hand is wired: a held glass's or bottle's Fill is also the
 --       holder's Hand.ATTR.Fill (HeldFill, C3)
---   The tools' (brief 37, brief 40): toolModel(entry, utensil?, kind) -> Model? (a carried item's visible copy, built
---       loose for its Tool: the entry's recipe's full, or with a utensil the morsel on the chopsticks; named Eat.HeldName,
+--   The tools' (brief 37, brief 40): toolModel(entry, utensil?, kind, flairId?) -> Model? (a carried item's visible
+--       copy, built loose for its Tool: the entry's recipe's full, or with a utensil the morsel on the chopsticks, the
+--       owner's cosmetic by flairId; named Eat.HeldName,
 --       unanchored and weightless, not yet in a hand; Kit.Food.Tools.HeldScale times its table size, the utensil kept
 --       its size (HeldSize.set), before any bite records a full size; its grip box and its Hand.ITEM kind kept on it
 --       once, as built: Kit.Food.Tools' GripAttribute, GripSizeAttribute, GripKindAttribute);
@@ -57,6 +59,7 @@
 -- (RelCF, FullH), Kit.Finish (Banchan, Stew), Kit.Food.Table.CutKind and Kit.Food.Grill.
 local EatNames = require("./EatNames")
 local HeldSize = require("./HeldSize")
+local HeldTools = require("./HeldTools")
 local ToolGrip = require("./ToolGrip")
 
 local KIND, PART = EatNames.KIND, EatNames.PART
@@ -412,57 +415,55 @@ function EatHeldModel.install(world: any, m: any)
 		piece.Parent = model
 	end
 
-	-- the food on the chopsticks at `base` (their foot; brief 74 item 35: the chopsticks hold every food): a pair of
-	-- sticks Kit.Food.Eat.Chopsticks L long and W thick, Gap apart along base's -z, each part EatNames.PART.Chopstick
-	-- marked as the utensil's; then a portion's piece, else the plain morsel, at their tip; its pivot is the base
-	local function utensilModel(source: Entry, base: any): (Inst, Inst)
-		local C, M = V.Chopsticks, V.Morsel
-		local model = Instance.new("Model")
-		local function part(name: string, size: any, at: any, material: any, color: any): Inst
-			local p = Instance.new("Part")
-			p.Name = name
-			p.Size = size
-			p.CFrame = at
-			p.Material, p.Color = material, color
-			p.Anchored = true
-			p.Parent = model
-			return p
+	-- the food on the chopsticks at `base` (their foot; brief 74 item 35: the chopsticks hold every food):
+	-- HeldTools.chopsticks (the holder's CHOPSTICKS cosmetic by flairId, else the house pair; its length along base's
+	-- -z, Kit.Food.Eat.Chopsticks L long, every part marked as the utensil's); then a portion's piece, else the plain
+	-- morsel, at their tip. Its PrimaryPart is the pair's largest part and its pivot the base
+	local function utensilModel(source: Entry, base: any, flairId: string?): (Inst, Inst)
+		local M = V.Morsel
+		local model = HeldTools.chopsticks(flairId)
+		local primary = largest(model)
+		-- each part moved from the pair's pivot to the base (a Model's pivot is its PrimaryPart's once set, below)
+		local from = model:GetPivot()
+		for _, p in parts(model) do
+			p.CFrame = base * from:ToObjectSpace(p.CFrame)
 		end
-		local L, W = C.L, C.W
-		local primary: Inst = nil
-		for _, across in { -C.Gap / 2, C.Gap / 2 } do
-			local p = part(
-				PART.Chopstick,
-				Vector3.new(W, W, L),
-				base * CFrame.new(across, 0, -L / 2),
-				C.Finish[1],
-				C.Finish[2]
-			)
-			p:SetAttribute(utensilAttr, true)
-			primary = p
-		end
-		local tip = base * CFrame.new(0, 0, -L)
+		local tip = base * CFrame.new(0, 0, -V.Chopsticks.L)
 		local piece = portionPiece(source)
+		local morsel: Inst? = nil
+		if piece == nil or primary == nil then
+			local material, color = morselLook(source)
+			morsel = Instance.new("Part")
+			morsel.Name = PART.Morsel
+			morsel.Size = Vector3.new(M.W, M.H, M.L)
+			morsel.CFrame = tip
+			morsel.Material, morsel.Color = material, color
+			morsel.Parent = model
+		end
+		if primary == nil then
+			warnOnce("noSticks", "the held chopsticks have no part: the morsel is held alone")
+			primary = morsel
+		end
 		if piece ~= nil then
 			mount(piece, model, tip, primary)
-		else
-			local material, color = morselLook(source)
-			part(PART.Morsel, Vector3.new(M.W, M.H, M.L), tip, material, color)
 		end
 		model.PrimaryPart = primary
 		primary.PivotOffset = primary.CFrame:ToObjectSpace(base)
 		return model, primary
 	end
 
-	-- the morsel on the chopsticks, in the hand (the left for a LEFT-HANDED player); utensil is the held record's
-	-- (Hand.utensilFor's: the chopsticks for every food), kept for the callers' shape
+	-- the morsel on the chopsticks, in the hand (the left for a LEFT-HANDED player): the holder's CHOPSTICKS cosmetic
+	-- (world.flairOf, ToolActs', when wired), else the house pair. utensil is the held record's (Hand.utensilFor's: the
+	-- chopsticks for every food), kept for the callers' shape
 	function world.holdFood(char: Diner, source: Entry, _utensil: string?): Entry?
 		local left = isLeft(char)
 		local grip = handOf(char, left)
 		if grip == nil then
 			return nil
 		end
-		local model, primary = utensilModel(source, fromFist(grip, left, { 0, 0, -V.GripOut }))
+		local flairOf = world.flairOf
+		local flairId = if flairOf ~= nil then flairOf(char) else nil
+		local model, primary = utensilModel(source, fromFist(grip, left, { 0, 0, -V.GripOut }), flairId)
 		attach(char, model, grip, primary)
 		return model
 	end
@@ -481,10 +482,11 @@ function EatHeldModel.install(world: any, m: any)
 		return model
 	end
 
-	-- a carried item's copy for its Tool, loose: the entry's own copy (utensil nil), or the morsel on the chopsticks
-	function world.toolModel(entry: Entry, utensil: string?, kind: string): Inst?
+	-- a carried item's copy for its Tool, loose: the entry's own copy (utensil nil), or the morsel on the chopsticks (the
+	-- owner's CHOPSTICKS cosmetic by flairId, else the house pair)
+	function world.toolModel(entry: Entry, utensil: string?, kind: string, flairId: string?): Inst?
 		if utensil ~= nil then
-			local model, primary = utensilModel(entry, CFrame.identity)
+			local model, primary = utensilModel(entry, CFrame.identity, flairId)
 			return ready(model, primary, kind)
 		end
 		local copy, primary = copyOf(entry)

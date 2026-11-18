@@ -12,6 +12,7 @@ local HandGlow = require("../HandGlow")
 local HandInterp = require("../HandInterp")
 local HandTap = require("../HandTap")
 local HandIntent = require("../HandIntent")
+local ToolNames = require("../ToolNames")
 local HandArm = require("../HandArm")
 local Scope = require("../Scope")
 
@@ -440,7 +441,7 @@ test("intent: grill, pour, feed, dip, cut, wrap and return", function()
 	strip.pieceId = "1"
 	local c = hitOn(strip, nil)
 	c.cut = 0.25
-	local SEAT = HandIntent.SEAT
+	local SEAT = ToolNames.GEAR
 	i = HandIntent.press({ kind = nil, tool = SEAT.Scissors }, c)
 	truthy(i.act == A.Cut and i.pieceId == "1" and i.cut == 0.25, "scissors on a strip: cut there")
 	eq(HandIntent.press({ kind = nil, tool = SEAT.Chopsticks }, c).act, A.Pick, "chopsticks on a strip: load it")
