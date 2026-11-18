@@ -11396,6 +11396,23 @@ do
 		COURT = "ParkCourt", -- the park stop's key
 		Frame = Kit.FRAME.Building, -- the frame both stops stand on
 		CabH = 9.5, -- studs from a cab's floor to its ceiling (the accepted table's K.CAB_H): the riding volume
+		-- the moving cab the runtime builds in the car (ParkCab): each part's thickness (the hall table's cab floor and
+		-- ceiling panel, its shaft glass and landing leaves) and, per kind, its name in the car and its
+		-- Kit.SeoulTowers.Finish entry
+		Cab = {
+			FloorT = 0.2,
+			CeilT = 0.2,
+			WallT = 0.2,
+			LeafT = 0.2,
+			Parts = {
+				Floor = { name = "ParkCarFloor", finish = "TowerSteel" },
+				Ceiling = { name = "ParkCarCeiling", finish = "TowerHanji" },
+				Wall = { name = "ParkCarWall", finish = "TowerClearGlass" },
+				Jamb = { name = "ParkCarJamb", finish = "TowerClearGlass" },
+				Head = { name = "ParkCarHead", finish = "TowerClearGlass" },
+				Leaf = { name = "ParkCarDoor", finish = "TowerClearGlass" },
+			},
+		},
 		Names = names,
 		Stops = {},
 	}
