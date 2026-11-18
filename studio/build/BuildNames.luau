@@ -4,11 +4,11 @@
 -- the constructors that write them and the scripts that read them both take them from here. Owned by b6
 -- (studio/build). Plain data that requires nothing.
 -- Writers: Build/*.luau (Walls, Core, Club, Furniture, Fitout, Hall, Service, Circulation and init's systems), Kit's
--- builders (Kit.tabletPlace, Kit.dayNight, Kit.interior) and studio/context (Shops, Context).
+-- builders (Kit.tabletPlace, Kit.setDowns, Kit.dayNight, Kit.interior) and studio/context (Shops, Context).
 -- Readers: the templates (Build.DoorSwing, MusicRooms, SeatResponse, Ambient, ClubRig) and the runtime systems (food,
 -- club, sky, sound, lifts, NPCs, profile).
 -- Where Kit names the same thing (Kit.Grills, Kit.Motion's tags, Kit.Atmosphere.Interiors and DayNight,
--- Kit.SkyArt.Tag, Kit.Food.Table's TabletPlace keys, Kit.Profile.Display, Kit.Party.Plate, Kit.Lifts' leaf names),
+-- Kit.SkyArt.Tag, Kit.Food.Table's TabletPlace and SetDown keys, Kit.Profile.Display, Kit.Party.Plate, Kit.Lifts' leaf names),
 -- the string here is the same; Kit's key moves to this table at the Kit split. A zone sound model's prefix is
 -- PlaceNames.SoundPrefix.
 -- ModuleScript at ServerStorage.DalbitBuild.BuildNames (servers) and, for the clients,
@@ -238,6 +238,14 @@ export type BuildNames = {
 		-- the ObjectValue naming its seats' Folder
 		Seats: string,
 	},
+	-- a set-down anchor's Attachment (Kit.Food.Table's SetDown keys; Kit.setDowns writes them, the food runtime reads them)
+	SetDown: {
+		Tag: string,
+		Name: string,
+		-- its key and its Ledge spot's area (Vector3)
+		Key: string,
+		Size: string,
+	},
 	-- a catalogue display anchor (Kit.Profile.Display's names; Build.Circulation and the context's Shops write them,
 	-- DalbitProfile's Displays reads them)
 	Display: {
@@ -428,6 +436,12 @@ local BuildNames: BuildNames = table.freeze({
 		Title = "Name",
 		Tablet = "Tablet",
 		Seats = "Seats",
+	}),
+	SetDown = table.freeze({
+		Tag = "DalbitSetDown",
+		Name = "SetDown",
+		Key = "Key",
+		Size = "Size",
 	}),
 	Display = table.freeze({
 		AnchorTag = "DalbitDisplayAnchor",

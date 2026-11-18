@@ -1174,10 +1174,13 @@ end
 
 -- A lean rail on a portal-end balustrade (Plan.LEAN_RAILS rect r) on zFloor: the oak ledge (Runs.leanLedge) on brass
 -- posts LEAN_POST square, about LEAN_POST_PITCH apart, between the balustrade's shoe and the ledge's inner edge, and
--- a brass foot rail through them LEAN_FOOT_Z up.
+-- a brass foot rail through them LEAN_FOOT_Z up. The ledge carries its set-down anchors (Kit.setDowns, keyed by m's
+-- name): a bare rail with no seats.
 function Service.leanRail(m, r, zFloor)
 	local spec = Runs.leanLedge(r, zFloor)
-	run(m, "LeanLedge", spec, P.Oak)
+	for _, ledge in run(m, "LeanLedge", spec, P.Oak) do
+		Kit.setDowns(ledge, m.Name)
+	end
 	local south = (r[2] + r[4]) / 2 < Plan.PLATE / 2
 	local sign = south and 1 or -1
 	local shoe = (south and r[2] or r[4]) + sign * D.SHOE_D / 2
