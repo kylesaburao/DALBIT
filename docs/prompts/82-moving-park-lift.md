@@ -50,3 +50,7 @@ Never change HttpEnabled; never load code over HTTP.
    places); the two fixed ceiling panels and their two LiftCar lights are no longer built (gust's hall emitters, through
    director d2). The runtime builds the moving cab in the car model in the table's look (TowerSteel floor, TowerHanji
    ceiling with the LiftCar light) and works against today's build until gust's change lands.
+9. **The hall turn's release** (2026-11-17, asked by dir5): "Release it": gust's small MOONLIGHT context turn
+   (gust-park-lift-cab e1dae4f35; Towers.Gust detail.21.0.0 only: the two cab ceiling panels and their LiftCar lights
+   removed, the two cab floors made invisible markers; possibly the four lounge armchair Seats of b8675bb62), after
+   quality's check Play and gust's tuning Play; lifts' runtime lands right after; the user saves both together.
