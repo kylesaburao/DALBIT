@@ -68,7 +68,8 @@ STAGES = {
 }
 NEST_HEIGHT = {"p6": 0.62, "p5": 0.85, "p4": 0.85, "p3": 0.85, "p2": 0.85, "p1": 0.85}  # the nest's share of the stage's
 # reach above the well top: the rest is the toppings riding on it (the egg at p6)
-FILM = dict(r=0.16, thick=0.0012, strands=3, cucumber=1, sesame=7)  # the finished plate's film and leftovers
+# the finished plate's leftovers: their spread, the broth film (its radius as a share of the spread, thickness, stretch)
+FILM = dict(r=0.16, smear=0.65, thick=0.0012, stretch=1.5, strands=3, cucumber=1, sesame=7)
 
 
 def _look(ctx, spec, pale=None):
@@ -252,9 +253,8 @@ def _finished(ctx, well, top, r, m):
     stage = "p0"
     rnd = random.Random(7)
     parts = []
-    film = pl.blob(ctx.mesh_name("Film", stage), 0.02, -0.03, FILM["r"], top, FILM["thick"], 17, PATCH["film"],
-                   wobble=0.45)
-    parts.append(pl.material_of(film, m["broth"]))
+    parts.append(pl.smear(ctx, ctx.mesh_name("Film", stage), 0.02, -0.03, FILM["r"] * FILM["smear"], top,
+                          FILM["thick"], 17, PATCH["film"], m["broth"], stretch=FILM["stretch"]))
     paths = pp.loose_paths(0.02, -0.03, FILM["strands"], 0.02, FILM["r"] * 0.8, top + r, r, 90, dip=0.0,
                            tangle=1.0)
     parts.append(pl.material_of(pl.strands(ctx.mesh_name("Strands", stage), paths, r, PATCH["strand"]),

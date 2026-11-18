@@ -1,11 +1,13 @@
 """plated_japchae: japchae as a Seoul table serves it, heaped on the house plate: glossy sweet-potato glass noodles
 tossed in soy and sesame oil, tangled with julienned carrot, spinach, onion, shiitake, strips of beef, red pepper and
 egg-sheet ribbons (jidan, yolk and white), sesame scattered over, a sheen of the seasoning on the plate. Eaten over six
-portions (p6..p1) to an oily smear with a few noodles, a carrot shred and seeds (p0).
+portions (p6..p1) to a thin seasoning smear feathered into the glaze, with a few noodles, a carrot shred, an onion
+sliver, a spinach scrap and seeds (p0).
 
 Each stage is one mesh in the item atlas (ATLAS_UV "item"): the seasoning's sheen, the heap (a height field showing
-tangled strands in its colour and relief) with modelled strands over it, and that stage's vegetables and garnish; the
-heap shrinks and opens where chopsticks took from it. The plate is the shared HousePlate."""
+tangled strands in its colour and relief) with modelled strands over it, and that stage's vegetables (most among
+the strands, some on them) and garnish; the heap shrinks and opens where chopsticks took from it. The plate is the
+shared HousePlate."""
 import math
 
 from items import _cup_kit as cup
@@ -23,13 +25,14 @@ DETAILS = (  # close-ups for the judge: (label, centre [x, y, z] studs, framed w
 )
 MAPS = [MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS]
 
-NOODLE_ROUGH = 0.16  # glass noodles slick with sesame oil
+NOODLE_ROUGH = 0.28  # glass noodles slick with sesame oil, satin rather than wet
 NOODLE_LIFT = 0.12  # Kit's Plated look is the parts' block tint; soy-glazed glass noodles read a little lighter and
 # less saturated (value, saturation shifts): a glossy translucent brown
 NOODLE_GREY = -0.15
+BODY_LIFT = 0.15  # the packed noodles under the modelled strands: lighter still, so they read as noodles, not a lattice
 OIL_DARK = -0.3  # the seasoning's sheen on the plate: the noodle look darkened, glossy
 OIL_ROUGH = 0.08
-VEG_ROUGH = 0.22  # vegetables tossed in the oil
+VEG_ROUGH = 0.5  # vegetables tossed in a little oil: a soft sheen
 # looks with no Kit finish of their own, from the nearest Kit looks: (base, toward, mix, value, saturation)
 CARROT = ("Palette.Kimchi", "Palette.Brass", 0.45, 0.25, 0.45)  # carrot orange
 PEPPER = ("Palette.Kimchi", None, 0.0, 0.05, 0.2)  # red bell pepper
@@ -38,33 +41,38 @@ ONION = ("Food.Models.Finish.Tofu", "Palette.Brass", 0.2, 0.0, 0.0)  # onion sli
 BEEF = ("Palette.BeefRaw", "Palette.Walnut", 0.8, -0.1, 0.0)  # beef stir-fried in soy
 
 # real sizes (cm), scaled to the plate by pl.cm
-CARROT_STICK = (5.0, 0.3, 0.3)
-PEPPER_STICK = (4.5, 0.4, 0.2)
-ONION_STICK = (4.0, 0.45, 0.12)
-SHIITAKE = (3.6, 0.55, 0.35)
-BEEF_STRIP = (4.5, 0.5, 0.35)
-JIDAN = (4.5, 0.35, 0.12)
-SPINACH = (3.2, 1.5, 0.05)
+CARROT_STICK = (3.5, 0.22, 0.22)
+PEPPER_STICK = (3.2, 0.3, 0.15)
+ONION_STICK = (3.0, 0.35, 0.1)
+SHIITAKE = (2.6, 0.45, 0.3)
+BEEF_STRIP = (3.2, 0.4, 0.3)
+JIDAN = (3.2, 0.28, 0.1)
+SPINACH = (2.4, 1.1, 0.05)
 SESAME = (0.3, 0.18, 0.1)
 HEAP_R = 0.68  # the heap's radius as a share of the parts' full reach
+STRAND_POINTS = 24  # points along a modelled strand
+VEG_SINK = 0.35  # the share of a tossed-through vegetable's thickness under the heap's surface (the strands over it)
+VEG_ON_TOP = 3  # every third vegetable lies on the strands instead
 
 # per stage: heap radius share, strands, then counts of each vegetable and garnish, and chopstick gaps (x, y, height,
 # radius, depth: x, y, radius in studs; height and depth as shares of the uncut heap's height)
 STAGES = {
-    "p6": dict(r=1.0, strands=42, carrot=9, pepper=4, onion=6, shiitake=5, beef=5, jidan=6, spinach=6, sesame=40,
+    "p6": dict(r=1.0, strands=50, carrot=12, pepper=5, onion=8, shiitake=9, beef=5, jidan=6, spinach=6, sesame=50,
                gaps=[]),
-    "p5": dict(r=0.96, strands=38, carrot=8, pepper=3, onion=5, shiitake=4, beef=4, jidan=5, spinach=5, sesame=30,
+    "p5": dict(r=0.96, strands=45, carrot=10, pepper=4, onion=7, shiitake=7, beef=4, jidan=5, spinach=5, sesame=40,
                gaps=[(0.08, -0.1, 1.0, 0.11, 0.5)]),
-    "p4": dict(r=0.9, strands=33, carrot=6, pepper=3, onion=4, shiitake=3, beef=3, jidan=4, spinach=4, sesame=22,
+    "p4": dict(r=0.9, strands=39, carrot=8, pepper=3, onion=6, shiitake=6, beef=3, jidan=4, spinach=4, sesame=30,
                gaps=[(0.1, -0.08, 0.9, 0.13, 0.6), (-0.12, 0.05, 0.9, 0.1, 0.5)]),
-    "p3": dict(r=0.8, strands=27, carrot=5, pepper=2, onion=3, shiitake=3, beef=3, jidan=3, spinach=3, sesame=16,
+    "p3": dict(r=0.8, strands=32, carrot=6, pepper=2, onion=4, shiitake=5, beef=3, jidan=3, spinach=3, sesame=22,
                gaps=[(0.04, -0.14, 0.7, 0.16, 0.7)]),
-    "p2": dict(r=0.62, strands=20, carrot=4, pepper=2, onion=2, shiitake=2, beef=2, jidan=2, spinach=2, sesame=10,
+    "p2": dict(r=0.62, strands=24, carrot=5, pepper=2, onion=3, shiitake=3, beef=2, jidan=2, spinach=2, sesame=14,
                gaps=[(0.04, 0.0, 0.8, 0.09, 0.5)]),
-    "p1": dict(r=0.42, strands=12, carrot=2, pepper=1, onion=1, shiitake=1, beef=1, jidan=1, spinach=1, sesame=6,
+    "p1": dict(r=0.42, strands=14, carrot=3, pepper=1, onion=2, shiitake=2, beef=1, jidan=1, spinach=1, sesame=8,
                gaps=[]),
 }
-LEFT = dict(r=0.15, strands=3, carrot=1, sesame=9)  # the finished plate: the smear's radius and what stays in it
+# the finished plate: a thin smear of the seasoning (its radius, thickness, its value against the oil's, stretch along
+# the drag), a few strands, a carrot shred, an onion sliver, a spinach scrap and seeds
+LEFT = dict(r=0.1, thick=0.001, lift=0.3, stretch=1.8, drag=0.5, strands=5, carrot=1, onion=1, spinach=1, sesame=4)
 
 PATCH = {"strand": pl.patch(0), "carrot": pl.patch(1), "spinach": pl.patch(2), "onion": pl.patch(3),
          "shiitake": pl.patch(4), "beef": pl.patch(5), "jidan": pl.patch(6), "pepper": pl.patch(8),
@@ -90,6 +98,7 @@ def _mats(ctx):
     body, strand = pp.noodle_materials(NAME + "Noodle", look, NOODLE_ROUGH, r, coil=False)
     for mat in (body, strand):
         cup.shift(mat, 1.0, value=NOODLE_LIFT, sat=NOODLE_GREY)
+    cup.shift(body, 1.0, value=BODY_LIFT)
     m = {"body": body, "strand": strand}
     m["oil"] = pl.food_material(NAME + "Oil", look, OIL_ROUGH)
     cup.shift(m["oil"], 1.0, value=OIL_DARK)
@@ -148,19 +157,22 @@ def _stage(ctx, stage, s, top, full, r, m, over=0.0):
     oil = pl.blob(ctx.mesh_name("Oil", stage), cx, cy, hr * 1.06, top, 0.0015, 30 + seed, PATCH["oil"], wobble=0.25)
     parts.append(pl.material_of(oil, m["oil"]))
     parts.append(pl.material_of(heap.mesh(ctx.mesh_name("Heap", stage), top, pl.CELLS[stage]), m["body"]))
-    paths = pp.tangle_paths(heap, top, s["strands"], r, 50 + seed, hr * 2.0, points=34)
+    paths = pp.tangle_paths(heap, top, s["strands"], r, 50 + seed, hr * 2.0, points=STRAND_POINTS)
     parts.append(pl.material_of(pl.strands(ctx.mesh_name("Strands", stage), paths, r, PATCH["strand"]), m["strand"]))
     for key, size in (("carrot", CARROT_STICK), ("pepper", PEPPER_STICK), ("onion", ONION_STICK),
                       ("shiitake", SHIITAKE), ("beef", BEEF_STRIP), ("jidan", JIDAN)):
         if not s[key]:
             continue
         sz = [pl.cm(ctx, v) for v in size]
-        spots = pp.surface_sticks(heap, top, s[key], sz, 60 + seed * 7 + len(key), lift=r * 0.5)
+        spots = pp.surface_sticks(heap, top, s[key], sz, 60 + seed * 7 + len(key), lift=-sz[2] * VEG_SINK)
+        # tossed through: most sit among the strands, every VEG_ON_TOP-th lies on them
+        spots = [(x, y, z + (r * 1.2 + sz[2] * VEG_SINK if i % VEG_ON_TOP == 0 else 0.0), yaw, pitch)
+                 for i, (x, y, z, yaw, pitch) in enumerate(spots)]
         parts.append(pl.material_of(pp.sticks(ctx.mesh_name(key, stage), spots, sz, PATCH[key]), m[key]))
     for i, (pos, _) in enumerate(heap.surface_points(top, s["spinach"], 90 + seed, reach=0.75)):
         leaf = pp.drape(ctx.mesh_name("Spinach", stage, i), pos.x, pos.y,
                         (pl.cm(ctx, SPINACH[0]), pl.cm(ctx, SPINACH[1])), i * 2.1 + seed, pl.cm(ctx, SPINACH[2]),
-                        top, PATCH["spinach"], heap=heap, lift=r * 1.5, grid=(6, 4),
+                        top, PATCH["spinach"], heap=heap, lift=r * 0.5, grid=(6, 4),
                         disc=pp.leaf_outline(pl.cm(ctx, SPINACH[0]), pl.cm(ctx, SPINACH[1])))
         parts.append(pl.material_of(leaf, m["spinach"]))
     spots = heap.surface_points(top, s["sesame"], 70 + seed, reach=0.85, lift=r * 2.2)
@@ -171,24 +183,36 @@ def _stage(ctx, stage, s, top, full, r, m, over=0.0):
 
 
 def _finished(ctx, top, r, m):
-    """The finished plate: the seasoning's oily smear, a few noodles, a carrot shred and seeds in it."""
+    """The finished plate: a thin smear of the seasoning dragged by the chopsticks, its edge feathered into the glaze,
+    a few strands lying in it, a carrot shred, an onion sliver, a spinach scrap and a few seeds."""
     import mathutils
     import random
     stage = "p0"
     rnd = random.Random(9)
     cx, cy = 0.03, -0.02
-    parts = []
-    oil = pl.blob(ctx.mesh_name("Oil", stage), cx, cy, LEFT["r"], top, 0.0012, 23, PATCH["oil"], wobble=0.5)
-    parts.append(pl.material_of(oil, m["oil"]))
-    paths = pp.loose_paths(cx, cy, LEFT["strands"], 0.02, LEFT["r"] * 0.8, top + r, r, 31, dip=0.0, tangle=1.0)
+    lr = LEFT["r"]
+    film = m["oil"].copy()
+    cup.shift(film, 1.0, value=LEFT["lift"])
+    parts = [pl.smear(ctx, ctx.mesh_name("Oil", stage), cx, cy, lr, top, LEFT["thick"], 23, PATCH["oil"], film,
+                      stretch=LEFT["stretch"], drag=LEFT["drag"])]
+    paths = pp.loose_paths(cx, cy, LEFT["strands"], lr * 0.2, lr * 1.3, top + r, r, 31, points=STRAND_POINTS,
+                           dip=0.0, tangle=0.25)
     parts.append(pl.material_of(pl.strands(ctx.mesh_name("Strands", stage), paths, r, PATCH["strand"]), m["strand"]))
-    sz = [pl.cm(ctx, v) for v in CARROT_STICK]
-    st = pp.sticks(ctx.mesh_name("Carrot", stage), pp.flat_sticks(cx, cy, LEFT["carrot"], LEFT["r"] * 0.6, sz, top,
-                                                                    5), sz, PATCH["carrot"])
-    parts.append(pl.material_of(st, m["carrot"]))
+    for key, size, n, seed in (("carrot", CARROT_STICK, LEFT["carrot"], 5), ("onion", ONION_STICK, LEFT["onion"], 8)):
+        sz = [pl.cm(ctx, v) for v in size]
+        st = pp.sticks(ctx.mesh_name(key, stage), pp.flat_sticks(cx, cy, n, lr * 0.9, sz, top, seed), sz, PATCH[key])
+        parts.append(pl.material_of(st, m[key]))
+    for i in range(LEFT["spinach"]):
+        a = rnd.uniform(0, 2 * math.pi)
+        x, y = cx + lr * 0.6 * math.cos(a), cy + lr * 0.6 * math.sin(a)
+        size = (pl.cm(ctx, SPINACH[0]) * 0.6, pl.cm(ctx, SPINACH[1]) * 0.6)
+        leaf = pp.drape(ctx.mesh_name("Spinach", stage, i), x, y, size, a, pl.cm(ctx, SPINACH[2]), top,
+                        PATCH["spinach"], lift=LEFT["thick"], curl=0.002, grid=(6, 4),
+                        disc=pp.leaf_outline(*size))
+        parts.append(pl.material_of(leaf, m["spinach"]))
     seeds = []
     for _ in range(LEFT["sesame"]):
-        a, d = rnd.uniform(0, 2 * math.pi), LEFT["r"] * rnd.random()
+        a, d = rnd.uniform(0, 2 * math.pi), lr * rnd.random()
         seeds.append((mathutils.Vector((cx + d * math.cos(a), cy + d * math.sin(a), top + pl.cm(ctx, SESAME[2]))),
                       mathutils.Vector((0, 0, 1))))
     g = pl.grains(ctx.mesh_name("Sesame", stage), seeds, [pl.cm(ctx, v) for v in SESAME], 4, PATCH["sesame"],
