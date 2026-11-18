@@ -22,7 +22,7 @@ GLAZE_BUMP = (0.04, 0.002)
 ROUGH = {FOOD: 0.38, STEM: 0.42, HEAD: 0.4, SEED: 0.5, POOL: 0.12, SMEAR: 0.25}
 CUBE_ROUGH = 0.25  # braised radish: a glazed sheen
 FLAKE_SCALE = 150.0  # chilli flakes per stud on a kimchi piece (several texels each at 1024)
-PASTE_COVER = 0.55  # the share of a kimchi stem the paste hides
+PASTE_COVER = 0.35  # the share of a kimchi stem the paste hides
 LEAF_EDGE = 0.12  # the share of the leaf, from the stem, over which the white stem turns to red leaf
 DRAG_LINES = 70.0  # smear streaks per stud across the drag
 TRACK_GAP = 0.03  # studs between the two chopstick tracks in the smear
@@ -30,12 +30,15 @@ TRACK_W = 0.006  # studs, a track's width
 # the foods' colours where the Kit's finish reads wrong as a sculpted food (each a lerp from the dump's colour):
 BRAISE_TOWARD, BRAISE_MIX = (184, 122, 58), 0.62  # braised radish: the Bark finish pulled to soy-glazed amber
 GLAZE_STEP = -55  # the braising glaze under the radish, this many tone steps below the radish
-SPINACH_LIFT = 0.55  # spinach: the Spinach finish pulled this far back toward its own Base green (fresh, dressed)
+SPINACH_LIFT = 0.7  # spinach: the Spinach finish pulled this far back toward its own Base green (fresh, dressed)
 LINER_LIFT = 0.45  # spinach's liner (sesame oil and juice) pulled this far toward the spinach
 OIL = (196, 150, 72)  # garlic's film of sesame oil (golden, see-through over the glaze)
 OIL_MIX = 0.55  # the oil over the bowl's glaze
 RIB_PALE = (242, 236, 222), 0.45  # the kimchi midrib's colour pulled this far toward napa white
 GARLIC_RIM = (214, 184, 140)  # a garlic slice's warm, papery rim
+GARLIC_CREAM, GARLIC_WARM = (242, 230, 198), 0.5  # the slice pulled this far toward a warm ivory
+GARLIC_ROUGH = 0.22  # a cut clove's moist sheen, its edges catching the light
+POOL_EDGE = 0.7  # the pool's edge share (of its `edge` attribute) over which it fades into the glaze
 
 
 def kit_tone(rgb, step):
@@ -58,6 +61,8 @@ def colours(ctx, kind):
     own = {"heap": "Spinach", "sprout": "Sprout", "garlic": "Garlic"}.get(kind.key)
     if own is not None:  # the kinds whose pieces take their own finish, as FoodDishes' and FoodSides' builders do
         food = _field.rgb(fin[own])
+    if kind.key == "garlic":
+        food = _lerp(food, GARLIC_CREAM, GARLIC_WARM)
     if kind.key == "heap":
         food = _lerp(food, fin["Spinach"]["Base"]["rgb"], SPINACH_LIFT)
     if kind.key == "cube":
@@ -213,7 +218,8 @@ class Looks:
             col = m.mix(dips, kit_tone(food, 22), kit_tone(food, -30))
             col = m.mix(m.ramp(grain, 0.6, 0.8), col, kit_tone(food, 40))
         col = m.jitter(col, food, self.jit)
-        return m.finish(col, CUBE_ROUGH if key == "cube" else ROUGH[FOOD], (grain, 0.35, 0.002))
+        rough = {"cube": CUBE_ROUGH, "garlic": GARLIC_ROUGH}.get(key, ROUGH[FOOD])
+        return m.finish(col, rough, (grain, 0.35, 0.002))
 
     def _stem(self, name):
         m = _Mat(name)
@@ -242,6 +248,8 @@ class Looks:
         col = m.mix(m.ramp(n, 0.35, 0.65), kit_tone(rgb, -12), kit_tone(rgb, 12))
         if self.kind.key == "leaf":
             col = m.mix(m.ramp(m.noise(FLAKE_SCALE * 0.6, detail=2), 0.64, 0.7), col, kit_tone(rgb, -40))
+        # its edge thins out to the bowl's glaze (the film's `edge`, 0 at its rim), so it is no hard disc
+        col = m.mix(m.ramp(m.attr("edge"), 0.0, POOL_EDGE), self.c["Bowl"], col)
         return m.finish(col, ROUGH[POOL], (n, 0.08, 0.001))
 
     def _smear(self, name):

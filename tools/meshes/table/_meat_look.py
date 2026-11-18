@@ -27,11 +27,14 @@ FATNESS = "fatness"  # the per-corner attribute _meat lays: a point's share of f
 LEAN_VALUE = (0.62, 1.0)  # the fibres' grey range (linear)
 BUNDLE_VALUE = (0.82, 1.0)  # the muscle bundles' grey range (linear), over the fibres
 LEAN_HALO = 0.18  # the lean's paler halo at a fat edge (linear grey added at the edge)
-FAT_VALUE = (0.9, 1.0)  # the fat's waxy mottle (linear)
-FAT_EDGE_VALUE = 0.72  # the fat's grey at its edge with the lean (linear): thin lacing reads translucent
+FAT_VALUE = (0.84, 1.0)  # the fat's waxy mottle (linear)
+FAT_EDGE_VALUE = 0.9  # the fat's grey at its edge with the lean (linear): a soft edge that still reads as fat
+FAT_EDGE_FROM = (0.35, 0.75)  # the fatness over which the fat's edge brightens to its body
+FAT_LAYERS = (6.0, 120.0)  # the fat's layered striations: cycles per stud across the plan and up (on a wall, layers)
+FAT_LAYER_VALUE = (0.88, 1.0)
 # the maps' colour by class (display 0..1 factors on the tint): the lean pinker and darker, the fat a paler cream, so
 # FoodTone's lean and fat (close on raw pork) part clearly
-LEAN_TINT = {"Pork": (0.9, 0.74, 0.74), "Beef": (0.94, 0.84, 0.84)}
+LEAN_TINT = {"Pork": (0.9, 0.74, 0.74), "Beef": (0.88, 0.76, 0.76)}
 FAT_TINT = {"Pork": (1.0, 1.0, 0.95), "Beef": (1.0, 1.0, 0.96)}
 FIBRE_SCALE = (110.0, 14.0)  # noise cycles per stud across and along a muscle fibre (several texels a cycle at 1024)
 BUNDLE_SCALE = (40.0, 7.0)  # cycles per stud across and along a muscle bundle
@@ -44,6 +47,7 @@ LEAN_BUMP, FAT_BUMP = (0.4, 0.0015), (0.15, 0.001)  # (strength, distance studs)
 SEAR_MASK_PX = 768  # the sear mask's long side
 GRATE_PITCH = 0.16  # studs between the grill's bars: 4 to 5 marks across a strip
 BAR_W = (0.5, 0.8, 2.2)  # a mark's char core to its edge, and its scorched halo, as shares of Sear.W
+BAR_RAGGED = (0.18, 0.06)  # a mark's edge wobble, coarse and fine, as shares of its width
 CHAR_VALUE = (0.08, 0.2)  # the char core's grey range: near black whatever the tint
 HALO_VALUE = (0.35, 0.5)
 BROWN_VALUE = (0.6, 0.8)  # browning's grey range
@@ -59,10 +63,10 @@ CONTACT_FLOOR = 0.3
 # the juice a raw strip leaves on its plate
 JUICE_MASK_PX = 512  # the juice mask's long side
 JUICE_TOWARD, JUICE_MIX = (185, 45, 55), 0.5  # the juice: the cut's lean pulled this far toward a watery red
-JUICE_FILM_ALPHA = 0.32  # the thin film where it spread (FILM_SPREAD of the patch noise), thinning to nothing between
+JUICE_FILM_ALPHA = 0.42  # the thin film where it spread (FILM_SPREAD of the patch noise), thinning to nothing between
 FILM_SPREAD = (0.3, 0.62)
 FILM_SCALE = 9.0  # the film's patches per stud
-JUICE_POOL_ALPHA = 0.7  # where it pooled
+JUICE_POOL_ALPHA = 0.8  # where it pooled
 JUICE_POOLS = (3, 6)  # pools per trace
 JUICE_POOL_R = (0.025, 0.07)  # studs
 JUICE_EDGE = 0.04  # studs over which the film thins out at its edge
@@ -170,11 +174,15 @@ def lean(name, along_x, seed, cls):
 
 
 def fat(name, seed, cls):
-    """Waxy cream fat, its edge with the lean sinking toward the lean's tone (soft, translucent lacing)."""
+    """Waxy cream fat with fine layered striations (on a wall, the cap's layers), its edge with the lean a little
+    darker (soft lacing)."""
     mat, nodes, links, bsdf = _new(name)
     mottle = _noise(nodes, links, _object_coords(nodes, links, (FAT_MOTTLE_SCALE + seed,) * 3), detail=4.0)
     value = _range(nodes, links, mottle, *FAT_VALUE)
-    edge = _range(nodes, links, _fatness(nodes), FAT_EDGE_VALUE, 1.0, 0.5, 0.95)
+    edge = _range(nodes, links, _fatness(nodes), FAT_EDGE_VALUE, 1.0, *FAT_EDGE_FROM)
+    layers = _noise(nodes, links, _object_coords(nodes, links, (FAT_LAYERS[0], FAT_LAYERS[0], FAT_LAYERS[1])),
+                    detail=3.0)
+    value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, layers, *FAT_LAYER_VALUE))
     _tinted(nodes, links, _math(nodes, links, "MULTIPLY", value, edge), FAT_TINT[cls], bsdf)
     bsdf.inputs["Roughness"].default_value = FAT_ROUGHNESS
     bsdf.inputs["Specular IOR Level"].default_value = FAT_SPECULAR
@@ -220,7 +228,7 @@ def sear_mask(cut, ref_loop, lo, hi, side_up, seed):
     k0 = math.floor((lo[0] - centre - phase) / GRATE_PITCH)
     bars = [centre + phase + k * GRATE_PITCH for k in range(k0, k0 + int((hi[0] - lo[0]) / GRATE_PITCH) + 3)]
     bars = [x for x in bars if lo[0] + BAR_RIM_FADE < x < hi[0] - BAR_RIM_FADE] or [centre]
-    ragged = 1 + 0.35 * noise.signed(X * 70, Y * 70) + 0.15 * noise.signed(X * 220, Y * 220)
+    ragged = 1 + BAR_RAGGED[0] * noise.signed(X * 70, Y * 70) + BAR_RAGGED[1] * noise.signed(X * 220, Y * 220)
     core, halo = np.zeros_like(X), np.zeros_like(X)
     w = sear["W"]
     for x in bars:

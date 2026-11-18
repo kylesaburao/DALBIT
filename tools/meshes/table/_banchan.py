@@ -432,7 +432,8 @@ def build(ctx, kind, colours, seed, bowl_name, food_name):
                     x, y = scatter(reach)
                     p.v[:, :2] += (x, y)
                     keep_inside(p, dish)
-                    z = float(p.v[:, 2].max()) + hm.lift(p, sink) + MOUND_PULL * math.hypot(x, y)
+                    pull = getattr(kind, "mound_pull", MOUND_PULL) if band == 1 else MOUND_PULL
+                    z = float(p.v[:, 2].max()) + hm.lift(p, sink) + pull * math.hypot(x, y)
                     if best is None or z < best[0]:
                         best = (z, p.v.copy())
                 p.v = best[1]
