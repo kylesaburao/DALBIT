@@ -38,9 +38,12 @@
 --                                      -- dropped when the model is destroyed);
 --                                      -- a walk that does not load warns, at most every Kit.Food.Tipsy.WarnGap seconds
 --                                      -- per body, and the usual walk stays
+--   Every body from makeBody is also put in the sky cars' Characters collision group (SkyCarJoin), its connection
+--   dropped when the model is destroyed
 -- Kit values: Kit.Npc (Tag, Anim, Once, Fade, BuildRetry); Kit.Food.Tipsy (LevelAttribute, Effects, Walk, WarnGap).
 -- Mirror of studio/npc/LifeBodies.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local D = require("./LifeDeps")
 local S = require("./LifeState")
@@ -49,6 +52,7 @@ local DinerPoses = require("./DinerPoses")
 local NpcAnimNames = require("./NpcAnimNames")
 local NpcAnimRecord = require("./NpcAnimRecord")
 local NpcAnimSlots = require("./NpcAnimSlots")
+local SkyCarJoin = require("./SkyCarJoin")
 
 local NpcBody, NpcLooks, HouseLooks = D.NpcBody, D.NpcLooks, D.HouseLooks
 local Tipsy, SprintRules = D.Tipsy, D.SprintRules
@@ -65,6 +69,23 @@ type Record = NpcAnimRecord.Record
 export type Npc = any
 
 local LifeBodies = {}
+
+-- SkyCarBodies.join, found on first use (the place may lack the sky car: nil then, and makeBody warns once)
+local function findJoin(): SkyCarJoin.Join?
+	local folder = ServerScriptService:FindFirstChild(SkyCarJoin.Name.Folder)
+	local module = if folder ~= nil then folder:FindFirstChild(SkyCarJoin.Name.Module) else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, bodies = pcall(require, module)
+	if ok and type(bodies) == "table" and type(bodies.join) == "function" then
+		return bodies.join
+	end
+	return nil
+end
+
+-- every body in the sky cars' Characters group (SkyCarJoin), its join dropped with the model
+local skyCarJoin = SkyCarJoin.new(findJoin, warn)
 
 -- the body's walk for its tipsy level (the header)
 local function tipsyWalk(npc: Npc)
@@ -161,6 +182,14 @@ local function makeBody(look: any, name: string?, group: string, build: any): Np
 	npc.group = group
 	npc.wholeTracks = {}
 	npc.assetIds = {}
+	skyCarJoin.attach(npc.model, function(cb: () -> ())
+		local model: Model = npc.model
+		local ending
+		ending = model.Destroying:Connect(function()
+			cb()
+			ending:Disconnect()
+		end)
+	end)
 	watch(npc)
 	return npc
 end
