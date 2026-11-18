@@ -1,15 +1,21 @@
 # Director handoff
 
-## Live: session d2 (2026-11-17, took four areas from dir5)
+## Live: session d2 (2026-11-17, four areas from dir5; state before compaction)
 
-d2 directs **lasers**, **meshes**, **rust**, **gust**, each restarted from its pause record (6737cc91a, cd8445007,
-6faea281f, 407f3a3b4); dir5 keeps npc-clock, sky-car, quality, food, every Rojo serve and the MOONLIGHT/Play queue.
-d2 may serve TestPlace5 (34877, meshes) if the user opens it; TestPlace6 (34878, lasers) is served and moved by dir5 when open.
-Agreed with dir5: PreparedNumerics regenerations are serial (lasers' brief 76 vs npc-clock's batch; first ready goes
-first); rust's workspace check.sh/land.sh slot is granted with a ping to dir5 just before it starts. gust: brief 79
-item 12 ("Soft warm glow", de5beec85); `gust-light-faces` in flight, rust's yes with four conditions; the tuning Play
-A/Bs four ceiling looks (Up likely lights little: beams flush to the slab). meshes moves its files out of dir5's old
-scratchpad (035226ac) first.
+d2 directs lasers, meshes, rust, gust (builders started this session; tokens ~300k max, none at 400k). dir5 owns serves,
+the MOONLIGHT/Play queue and the Kit-landing order (BUILDER.md landing step 4). Saves never gate (the user: "Just get
+changes in and stop waiting for my save"). TestPlace6 (34878) open for lasers' recheck Play.
+- lasers: brief 76 landing (d2 runs `land.sh --director lasers-76-eng` from k-bbq-roblox-lasers/76-eng, dir5 cleared
+  the show data); item 13 Play: one FAIL (stadium drop no bursts). Follow-up branch: drop/EclipseTechnoPulse chop fix +
+  item 24 flash hold (ea29f267e) + item 7 white check, one regeneration, Kit turn, one TestPlace6 recheck.
+- gust: lift hall turn LIVE (Towers 51d783e0b). Brief 81 landing (plain land.sh), then its writer (released 5470574bb;
+  stop unless OwnTower live is 1859; JunctionMid +128 only; retake context.sums). Light-faces released (aba7ccf9b,
+  groups A-E; items 15-17 of brief 79): rebase, CABS 0, pages, check.sh for --prove, Kit turn after food, writer.
+- rust: S1 (kit_modules.txt, rust-62-kitsource) waits for lasers 76, then rebase+restamp, d2 runs --director. Crate
+  selection + step-4 + baseline fix (rust-land-step4-overlap) coding; plan crate landing (unswitched); places probe
+  after (dir5's answers).
+- meshes: four renders (BUILDER.md); m9 makes the five item-36 chopsticks (food-74-tools fdb4e8529 specs).
+- Open: about 90 top-level catalogue Models in MOONLIGHT Workspace, source unknown (not meshes); dir5 checking.
 
 ## Live: session dir5 (2026-11-17, resumed from the dir4 close-up below)
 
