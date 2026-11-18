@@ -77,6 +77,7 @@ local ToolWorld = Stage.load(twSrc, "ToolWorld", {
 	["../../ReplicatedStorage/DalbitFood/ToolNames"] = ToolNames,
 	["./PourRules"] = PourRules,
 	["./ToolFlip"] = ToolFlip,
+	["./PairInHand"] = require("../PairInHand"),
 	["./ToolPose"] = ToolPose,
 	["./ToolStore"] = {},
 }, { game = game, Enum = Enum }, warnings)
