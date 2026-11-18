@@ -2482,3 +2482,9 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   by the Rust tools, and `studio/gates/kit_source.py:38` changes once to read it (a second exception to rules.md
   "Tooling is Rust", for this one line). The landing's one full suite run and the numerics restamp must not hold
   anyone up: it starts as soon as the tree is final, beside other work, and nobody waits on it.
+
+- **2026-11-17, one Python exception (mb3, cosmetics ids):** `tools/meshes/gen_catalogue_meshes.py` writes each
+  `maps` table on one line, and with the uploaded ids 66 lines of CatalogueMeshes.luau pass StyLua's 120 columns
+  (gate: stylua_hunks 66 > 0). Asked to port it to Rust or allow a fix, the user chose "Allow one small Python fix": a
+  one-off exception to the Python freeze, limited to wrapping the generator's output as StyLua does. No other Python
+  change; the freeze stands.
