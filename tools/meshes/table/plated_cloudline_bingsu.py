@@ -5,6 +5,9 @@ a milky melt pool spreading round its foot, browner with powder as it goes. p0 i
 last almond slice."""
 import math
 
+import bmesh
+import bpy
+
 from lib import geometry
 from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
 from table import _kit as kit
@@ -13,14 +16,15 @@ from table import _plated_food as pf
 
 NAME = "ShavedIce"
 REACH = 0.7  # the drift's foot radius over the well's flat radius
-HIGH = 0.9  # its height over the full stage's food height above the well
-SHRINK_H = 0.55  # the height left at the last portion, a share of the full
-SHRINK_R = 0.6  # the foot radius likewise
+PEAK = 0.25  # a drift is peaked: its middle rises this share above the mound it starts from
+BUMPS = 0.12  # the mound's lumps, a share of its height
+SHRINK_R = 0.6  # the foot radius left at the last portion, a share of the full
 CUBES = 8
 CUBE = 0.034  # studs, an injeolmi cube's side
 ALMONDS = 14
 SCOOPS_PER = 2  # spoon hollows per portion eaten
 POOL_T = 0.003
+SCOOP_KEEP = 0.75  # a spoon hollow is skipped if it would leave less than this share of the drift's volume
 ICE_ROUGH = 0.42
 DETAILS = (("whole dish", [0, 0.17, 0], 0.8, 35, 25), ("from above", [0, 0.17, 0], 0.8, 0, 85),
            ("ice and powder", [0.1, 0.25, 0], 0.3, 25, 35))
@@ -46,25 +50,52 @@ def _mats(ctx):
     return {"ice": ice, "cake": cake, "almond": almond, "pool": pool}
 
 
-def _dims(ctx, well):
-    return well["r"] * REACH, (pf.stage_top(ctx, ctx.stages[0]) - well["top"]) * HIGH
+def _dims(ctx, well, stage):
+    """(foot radius, mound height) at a stage: the radius shrinks by portions eaten; the height follows the stage's
+    parts box, so the drift's peak plus a cube on it reach the box's top."""
+    n = pf.portions_left(ctx, ctx.stages[0])
+    t = (n - pf.portions_left(ctx, stage)) / max(1, n - 1)
+    r = well["r"] * REACH * (1 - (1 - SHRINK_R) * t)
+    room = pf.stage_top(ctx, stage) - well["top"] - CUBE
+    return r, max(room, CUBE) / ((1 + PEAK) * (1 + BUMPS / 2))
+
+
+def _volume(obj):
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    v = bm.calc_volume(signed=True)
+    bm.free()
+    return v
+
+
+def _scoop(obj, cutter):
+    """Takes a spoon hollow (cutter) out of the drift, unless the cut would gut it (an exact boolean on a lumpy mound
+    can go wrong): then the drift is left as it was."""
+    before = obj.data.copy()
+    vol = _volume(obj)
+    pf.subtract(obj, cutter)
+    after = _volume(obj)
+    if after * vol <= 0 or abs(after) < abs(vol) * SCOOP_KEEP:
+        print("%s: a spoon hollow skipped (volume %.6f -> %.6f)" % (obj.name, vol, after))
+        cut = obj.data
+        obj.data = before
+        bpy.data.meshes.remove(cut)
+    else:
+        bpy.data.meshes.remove(before)
 
 
 def _drift(name, ctx, stage, well, mats):
-    r0, h0 = _dims(ctx, well)
+    r, h = _dims(ctx, well, stage)
     n = pf.portions_left(ctx, ctx.stages[0])
     left = pf.portions_left(ctx, stage)
-    t = (n - left) / max(1, n - 1)
-    r = r0 * (1 - (1 - SHRINK_R) * t)
-    h = h0 * (1 - (1 - SHRINK_H) * t)
-    obj = kit.mound(name, r, h, seed=3.0 + left * 0.37, bumps=0.12, segments=96)
+    obj = kit.mound(name, r, h, seed=3.0 + left * 0.37, bumps=BUMPS, segments=96)
     for v in obj.data.vertices:
         if v.co.z > 0:
             v.co.z += 0.004 * pf.n3(v.co.x * 90, v.co.y * 90, v.co.z * 90)
     # a drift is peaked, not a dome
     for v in obj.data.vertices:
         rr = math.hypot(v.co.x, v.co.y) / r
-        v.co.z *= 1 + 0.25 * (1 - rr) ** 2
+        v.co.z *= 1 + PEAK * (1 - rr) ** 2
     pf.place(obj, z=well["top"])
     obj.data.materials.append(mats["ice"])
     rnd = kit.rng(ctx, "scoop", stage)
@@ -72,7 +103,7 @@ def _drift(name, ctx, stage, well, mats):
         a = rnd.uniform(-1.0, 1.0)
         rad = r * rnd.uniform(0.25, 0.4)
         at = r * rnd.uniform(0.55, 0.95)
-        pf.subtract(obj, pf.ellipsoid((at * math.cos(a), at * math.sin(a), well["top"] + h * rnd.uniform(0.4, 0.85)),
+        _scoop(obj, pf.ellipsoid((at * math.cos(a), at * math.sin(a), well["top"] + h * rnd.uniform(0.4, 0.85)),
                                       (rad, rad * 0.8, rad * 0.7), segments=18, rings=10))
 
     def dusted(co):
@@ -161,7 +192,7 @@ def build(ctx):
     mats = _mats(ctx)
     for s in ctx.stages:
         parts = []
-        r = _dims(ctx, well)[0]
+        r = _dims(ctx, well, s)[0]
         if pf.portions_left(ctx, s) > 0:
             drift, r, h = _drift("Drift%s" % s, ctx, s, well, mats)
             parts = [drift] + _toppings(ctx, s, well, mats, drift, r, h)

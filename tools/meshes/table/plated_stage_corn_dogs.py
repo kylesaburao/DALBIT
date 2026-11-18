@@ -3,11 +3,13 @@ zigzagged with ketchup and mustard, stacked three below and two above. Five dogs
 k portions left, 5k/6 dogs remain, so floor(5k/6) whole dogs (each its own mesh, shown until eaten, top ones first)
 and, when there is a remainder, the next dog bitten down to that share, its mozzarella showing at the bite. Each stage
 has its own leavings: the bare sticks of eaten dogs laid on the plate, ketchup and mustard smears and fallen crumbs.
-p0 is the five sticks and the smears."""
+A dog bitten from the top row is put down on the plate beside the stack; its bite shows the crust, the batter and the
+mozzarella core. Once the top row is gone the bottom dogs shift a little at each stage as they are picked at. p0 is the
+five sticks and the smears."""
 import math
 
 from lib import geometry
-from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID
+from lib.table_ctx import MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS, ROLE_SOLID, roblox_matrix
 from table import _kit as kit
 from table import _plated
 from table import _plated_food as pf
@@ -28,6 +30,18 @@ ZIGS = 7
 CRUST_ROUGH = 0.55
 LEAVINGS_ROUGH = 0.3
 CRUMB = 0.012
+BOTTOM = 3  # dogs in the stack's bottom row (slots 0..2); the rest lie on top
+CORE = 0.62  # the mozzarella core's radius at a bite, a share of the dog's
+CRUST = 0.9  # where the crust starts at a bite, a share of the dog's radius
+PUT_DOWN = (0.15, -2.0, 0.2)  # a bitten top dog put on the plate: (studs along the stack, neighbour spacings across,
+# radians turned): beside the bottom row on the side away from the bare sticks
+SLIDE = 0.008  # studs a bottom dog slides along its length per stage once picked at
+SLIDE_TURN = 1.0  # degrees it turns per stage (kept under what the gap between dogs allows)
+MOZZ_ROUGH = 0.35
+STUB_MIN = 1.4  # the shortest bitten dog left, over its radius: the stick end's dome and a little batter past it
+BULGE = 0.15  # the mozzarella's bulge out of a bite face, over the dog's radius
+BITE_RAG = 0.005  # studs of raggedness in a bite face
+MORSEL_LONG = 2.6  # a cut length over the dog's radius
 DETAILS = (("whole dish", [0, 0.17, 0], 0.8, 35, 30), ("from above", [0, 0.17, 0], 0.8, 0, 85),
            ("crust and sauce", [0.0, 0.3, 0], 0.3, 25, 35))
 
@@ -38,7 +52,10 @@ def _mats(ctx):
     pf.cup.bump(crust, pf.cup.noise(crust, 1.0, 260.0, detail=3.0), 0.8, 0.0015, 1.0)
     pf.cup.speckle(crust, 1.0, 220.0, 0.1, value=0.9, sat=-0.7)  # the sugar
     pf.cup.speckle(crust, 1.0, 90.0, 0.08, value=-0.35, sat=0.2)  # darker fried crumbs
-    pf.blend(crust, pf.ACCENT["Mozzarella"], pf.mask_socket(crust))
+    # MASK: 0 crust, 0.5 the batter inside a bite, 1 the mozzarella core
+    m = pf.mask_socket(crust)
+    pf.blend(crust, pf.ACCENT["Batter"], pf.cup.remap(crust, m, 0.2, 0.45, 0.0, 1.0))
+    pf.blend(crust, pf.ACCENT["Mozzarella"], pf.cup.remap(crust, m, 0.7, 0.95, 0.0, 1.0))
     ketchup = pf.food_material("Ketchup", pf.ACCENT["Ketchup"], 0.2)
     pf.surface(ketchup, 60.0, 0.08)
     mustard = pf.food_material("Mustard", pf.ACCENT["Mustard"], 0.25)
@@ -70,6 +87,13 @@ def _slots(ctx, well):
     return out
 
 
+def _bite_mask(rr, r):
+    """MASK on a bite face at rr from the dog's axis: the mozzarella core, the batter round it, the crust's edge."""
+    if rr < CORE * r:
+        return 1.0
+    return 0.5 if rr < CRUST * r else 0.0
+
+
 def _zigzag(name, x0, length, r, phase, mat):
     """A sauce zigzag along the dog's top (dog frame: axis along +X at y 0, z 0)."""
     path = []
@@ -97,19 +121,20 @@ def _dog(name, ctx, well, mats, seed, share=1.0):
     """A dog in its own frame (batter from x 0 along +X, stick toward -X), `share` of its batter left: a bitten dog
     ends in a ragged bite with the mozzarella showing (MASK 1)."""
     r, body, stick_l = _dims(ctx, well)
-    length = body * share
-    if share >= 1.0:
-        b = pf.capsule(name + "B", length, r, rings=44, segs=30, lump=LUMP, lump_freq=LUMP_FREQ, seed=seed)
-    else:
-        b = pf.capsule(name + "B", length, r, rings=max(10, int(44 * share)), segs=30, lump=LUMP, lump_freq=LUMP_FREQ, seed=seed, taper=0.0)
-        end = length - r * 0.9
+    b = pf.capsule(name + "B", body, r, rings=44, segs=30, lump=LUMP, lump_freq=LUMP_FREQ, seed=seed)
+    length = body
+    if share < 1.0:
+        # the whole dog cut at the bite: everything past it folds onto a ragged face (the cheese bulging a little),
+        # never shorter than the stick end's dome and a little more
+        length = max(body * share, r * STUB_MIN)
         for v in b.data.vertices:
-            if v.co.x > end:
-                # flatten the far dome into a ragged bite face, the cheese bulging a little
-                t = (v.co.x - end) / (r * 0.9)
-                v.co.x = end + r * 0.18 * t + 0.006 * pf.n3(v.co.y * 70, v.co.z * 70, seed)
-        pf.mask(b, lambda co: 1.0 if co.x > end + r * 0.05 else 0.0)
-    if share >= 1.0:
+            if v.co.x > length:
+                rr = math.hypot(v.co.y, v.co.z) / r
+                v.co.x = length + r * BULGE * max(0.0, 1 - rr * rr) + BITE_RAG * pf.n3(v.co.y * 70, v.co.z * 70, seed)
+        on_face = [v.co for v in b.data.vertices if v.co.x > length - BITE_RAG]
+        face_r = max(math.hypot(c.y, c.z) for c in on_face)  # the dog tapers: the face's own radius
+        pf.mask(b, lambda co: _bite_mask(math.hypot(co.y, co.z), face_r) if co.x > length - BITE_RAG else 0.0)
+    else:
         pf.mask(b, lambda co: 0.0)
     b.data.materials.append(mats["crust"])
     parts = [b, _stick(name + "S", -stick_l, stick_l + r, mats)]
@@ -121,13 +146,22 @@ def _dog(name, ctx, well, mats, seed, share=1.0):
     return parts
 
 
-def _placed(parts, slot, turn):
+def _placed(parts, slot, turn, own_turn=0.0):
+    """Moves a dog's parts (its own frame) to a slot of the stack, turned `own_turn` about its batter's start first."""
     x0, y, z = slot
     for p in parts:
         geometry.apply_modifiers(p)
+        pf.place(p, turn=own_turn)
         pf.place(p, x0, y, z)
         pf.place(p, turn=turn)
     return parts
+
+
+def _put_down(ctx, well, slot):
+    """Where a bitten top-row dog lies once put down on the plate: (slot, own turn)."""
+    r, _, _ = _dims(ctx, well)
+    along, across, turn = PUT_DOWN
+    return (slot[0] + along, across * (2 * r + GAP), well["top"] + r), turn
 
 
 def _counts(ctx, stage):
@@ -177,17 +211,33 @@ def build(ctx):
     mats = _mats(ctx)
     slots = _slots(ctx, well)
     # the top dogs go first: dog i is eaten after dogs i+1..
+    _, body, _ = _dims(ctx, well)
+    rnd = kit.rng(ctx, "slide")
     for i in range(DOGS):
         name = ctx.mesh_name("Whole", i + 1)
         dog = pf.finish(_placed(_dog(name, ctx, well, mats, seed=i * 2.7), slots[i], TURN), name)
         shown = [s for s in ctx.stages if _counts(ctx, s)[0] > i]
-        out.append(ctx.tag(dog, ROLE_SOLID, stages=shown, maps=[MAP_COLOR, MAP_NORMAL],
+        # in the stack while the top row lasts; then each stage slides and turns it a little about its middle
+        still = [s for s in shown if _counts(ctx, s)[0] > BOTTOM] or shown[:1]
+        out.append(ctx.tag(dog, ROLE_SOLID, stages=still, maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: CRUST_ROUGH}))
+        x0, y, _ = slots[i]
+        c, sn = math.cos(TURN), math.sin(TURN)
+        mx, my = (x0 + body / 2) * c - y * sn, (x0 + body / 2) * sn + y * c
+        slide = turn = 0.0
+        for s in shown[len(still):]:
+            slide += rnd.uniform(-SLIDE, SLIDE)
+            turn += rnd.uniform(-SLIDE_TURN, SLIDE_TURN)
+            # Roblox item frame: Blender (x, y) is Roblox (x, -z)
+            ctx.copy(dog, roblox_matrix(offset=(slide * c, 0.0, -slide * sn), yaw_deg=turn, about=(mx, 0.0, -my)),
+                     stages=[s])
     for s in ctx.stages[1:]:
         whole, part = _counts(ctx, s)
         parts = _leavings(ctx, s, well, mats)
         if part:
-            parts += _placed(_dog("Bit%s" % s, ctx, well, mats, seed=whole * 2.7, share=part), slots[whole], TURN)
+            bit = _dog("Bit%s" % s, ctx, well, mats, seed=whole * 2.7, share=part)
+            slot, own_turn = _put_down(ctx, well, slots[whole]) if whole >= BOTTOM else (slots[whole], 0.0)
+            parts += _placed(bit, slot, TURN, own_turn)
         rest = pf.finish(parts, ctx.mesh_name("Rest", s))
         out.append(ctx.tag(rest, ROLE_SOLID, stages=[s], maps=[MAP_COLOR, MAP_NORMAL],
                            uniform={MAP_ROUGHNESS: LEAVINGS_ROUGH}))
@@ -195,21 +245,23 @@ def build(ctx):
 
 
 def morsel_inside(dish):
-    return pf.food_material("CornDogCheese", pf.ACCENT["Mozzarella"], 0.35, sss=0.2)
+    return pf.food_material("CornDogCheese", pf.ACCENT["Mozzarella"], MOZZ_ROUGH, sss=0.2)
 
 
 def morsel(dish, ctx, name):
-    """A cut length of corn dog (pf.morsel_piece): the panko crust round, mozzarella at both cut ends, a ketchup and
-    mustard zigzag over it, lying on z 0 in its own frame."""
+    """A cut length of corn dog (pf.morsel_piece): the panko crust round, both cut ends showing the batter round a
+    mozzarella core, a ketchup zigzag over it, lying on z 0 in its own frame with its length along X (MORSEL_LONG
+    keeps it longer than thick, so its long axis is its length)."""
     mats = _mats(dish)
     r = pf.piece_size(ctx, ctx.values["Models"]["Plated"][dish.item["variant"]["item"]]["Kind"])[0]
-    length = 2 * r
+    length = MORSEL_LONG * r
     body = pf.capsule(name + "Body", length, r, rings=16, segs=26, lump=LUMP, lump_freq=LUMP_FREQ, seed=1.3,
                       taper=0.0)
     for v in body.data.vertices:
-        # square off both domed ends into cut faces of cheese
+        # square off both domed ends into cut faces
         v.co.x = min(max(v.co.x, r * 0.25), length - r * 0.25)
-    pf.mask(body, lambda co: 1.0 if (co.x <= r * 0.26 or co.x >= length - r * 0.26) else 0.0)
+    pf.mask(body, lambda co: _bite_mask(math.hypot(co.y, co.z), r)
+            if (co.x <= r * 0.26 or co.x >= length - r * 0.26) else 0.0)
     body.data.materials.append(mats["crust"])
     parts = [body, _zigzag(name + "K", r * 0.3, length - r * 0.6, r, 0.4, mats["ketchup"])]
     for p in parts:

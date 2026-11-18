@@ -62,6 +62,7 @@ ACCENT = {
     "Mustard": (214, 160, 30),
     "Sugar": (246, 242, 232),
     "Mozzarella": (244, 236, 210),
+    "Batter": (232, 198, 128),  # a corn dog's fried batter inside its crust
     "Stick": (212, 184, 140),  # a bare birch skewer
     "Squid": (238, 226, 214),
     "Shrimp": (232, 130, 92),
