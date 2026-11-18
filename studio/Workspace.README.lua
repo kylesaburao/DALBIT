@@ -5333,7 +5333,7 @@ The skyline's and the own tower's parts are structural and locked (section
   Skyline    A Folder with one Persistent model per slot (NW, NE-a with
              both sky bridges, NE-b, E, SE, SW, N-far, S-far, ESE-mid,
              WNW-mid, WSW-mid), each built by its design's recipe
-             (Context.designs) into chunk models (<slot>_Shaft,
+             (ContextParts.designs) into chunk models (<slot>_Shaft,
              <slot>_Crown and so on).
   OwnTower   A Persistent model: the Base (from the podium up), Below,
              JunctionBelow, Above, JunctionAbove (the closed floor 181
