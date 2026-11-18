@@ -29,6 +29,15 @@ for _, name in args.templates do
 	s.Parent = dc
 end
 
+-- ReplicatedStorage.DalbitSound.StreetSoundNames, which DistrictSound and Context read
+local soundFolder = new("Folder")
+soundFolder.Name = "DalbitSound"
+soundFolder.Parent = m.GetService(env.game, "ReplicatedStorage")
+local soundNames = new("ModuleScript")
+soundNames.Name = "StreetSoundNames"
+rawset(soundNames, "__source", args.streetSoundNames)
+soundNames.Parent = soundFolder
+
 local District = req(m.FindFirstChild(dc, "District"))
 local DP = req(m.FindFirstChild(dc, "DistrictPlan"))
 local folder = new("Folder")

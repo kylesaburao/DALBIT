@@ -43,6 +43,15 @@ for name, src in args.templates do
 	rawset(s, "__source", src)
 	s.Parent = dc
 end
+-- ReplicatedStorage.DalbitSound.StreetSoundNames, which DistrictSound and Context read
+local soundFolder = new("Folder")
+soundFolder.Name = "DalbitSound"
+soundFolder.Parent = m.GetService(env.game, "ReplicatedStorage")
+local soundNames = new("ModuleScript")
+soundNames.Name = "StreetSoundNames"
+rawset(soundNames, "__source", args.streetSoundNames)
+soundNames.Parent = soundFolder
+
 local function ctxModule(name: string): any
 	return req(m.FindFirstChild(dc, name))
 end
