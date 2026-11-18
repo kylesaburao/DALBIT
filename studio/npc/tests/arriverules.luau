@@ -9,8 +9,8 @@ local Stage = ArriveRules.Stage
 
 local passed, failed = 0, {}
 
-local function test(name: string, fn: () -> any)
-	local ok, err = pcall(fn)
+local function test(name: string, fn: () -> ())
+	local ok, err = (pcall :: any)(fn)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
