@@ -29,7 +29,8 @@
 -- Remotes.HandResult (seq, ok, reason) answers, Missed with the chopsticks' snap and its click, Spot with the soft tick,
 -- except a drink's: a held glass or bottle clicked onto a full spot does nothing (brief 37 answer 138), so a spot the
 -- client knows is full sends nothing (HandIntent, hit.full) and a drink's clicked Place refused Spot plays nothing.
--- A click on nothing sends nothing and plays nothing (a soju or beer bottle's swig is its tool's, brief 37 answer 148).
+-- The held water bottle clicked on your grill or your stew pot sends Douse or StewWater (HandTarget.splashAt; the server
+-- judges whether a flare burns or the pot takes water). A click on nothing sends nothing and plays nothing (a soju or beer bottle's swig is its tool's, brief 37 answer 148).
 -- Holding the water bottle or with a bottle tool out, another diner's held-out glass tool it pours into glows
 -- (HandTools.pourGlow, answer 55). The toast key is FoodClient's alone (one sender).
 --   With a food or drink tool out (brief 37), HandTools has the press first (ToolIntent: a bite or sip, a put back, a
@@ -499,7 +500,7 @@ local function send(l: Life, intent: HandIntent.Intent): number?
 		ev:FireServer(seq, act, intent.diner)
 	elseif act == ACT.Cut then
 		ev:FireServer(seq, act, intent.key, intent.pieceId, intent.cut)
-	elseif act == ACT.PourBegin or act == ACT.Dip or act == ACT.Wrap then
+	elseif act == ACT.PourBegin or act == ACT.Dip or act == ACT.Wrap or act == ACT.Douse or act == ACT.StewWater then
 		ev:FireServer(seq, act, intent.key, intent.id)
 	else
 		ev:FireServer(seq, act)
@@ -529,11 +530,23 @@ local function dinerAt(l: Life, at: Vector2, hit: HandIntent.Hit)
 	hit.dinerGlass = type(kind) == "string" and HandTarget.GLASSES[kind] == true
 end
 
+-- the act the held water bottle makes where the cursor is (HandTarget.splashAt): its ray's pick, its point on the table
+local function splashHere(l: Life): Hand.Act?
+	local kind = heldState(l).kind
+	if kind == nil or HandTarget.POURS[kind] ~= true then
+		return nil
+	end
+	local x, z = l.input.x, l.input.z
+	local _, _, inside = HandAim.clamp(l.scene.rect, x, z)
+	return HandTarget.splashAt(l.scene.key, l.rayPick, l.scene.spots, x, z, l.input.hit and inside)
+end
+
 -- the hit for what the cursor is on now (after a fresh scan)
 local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 	scan(l)
 	local hit = HandIntent.emptyHit()
 	hit.key, hit.item, hit.spot, hit.at = l.scene.key, l.pick, l.hovered, l.landing
+	hit.splash = splashHere(l)
 	local item = l.pick
 	if item ~= nil then
 		local kind = item.kind

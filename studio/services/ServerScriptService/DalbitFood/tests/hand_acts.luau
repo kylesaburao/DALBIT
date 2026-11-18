@@ -1200,6 +1200,10 @@ test("a setting's glass goes down at its own table only; another table's spot is
 	eq(w.api.handPlace(me, KEY, "Drink_1"), true, "at its own table it goes down")
 end)
 
+test("the hand client's stew FoodKind (Hand.FOOD) is the server's", function()
+	eq(Hand.FOOD.Stew, EatNames.KIND.Stew)
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("hand_acts: " .. table.concat(failed, ", "))
