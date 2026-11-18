@@ -1,4 +1,4 @@
-== NPC approach survey: this checkout (/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-rust-plan-approaches/plans/render_plan.py)
+== NPC approach survey: this checkout (<plan file>)
 self-check: flood == bottleneck search at widths [3, 4, 6, 10, 12]; targets unreached at their own width: 0 (render_plan's walk_report)
 
 -- main floor, from (68.0, 138): seat groups

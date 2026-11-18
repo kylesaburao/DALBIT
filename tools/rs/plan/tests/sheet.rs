@@ -1,4 +1,5 @@
-//! The plan sheet's drawing against the committed `plans/sky-junction-c3.svg` (render_plan.py's output, the oracle):
+//! The plan sheet's drawing against the committed `plans/sky-junction-c3.svg` (proven byte for byte equal to
+//! render_plan.py's output at the switch to this tool; a layout change re-renders it with `tools/rs/bin/plan render`):
 //! the elements `main_plan(v1)` and `lower_plan(v2, sec_y)` emit are the contiguous runs of the sheet's lines between
 //! the header and the floor's caption (`build()` writes each element on its own line).
 //! Run: `cargo test -p plan --test sheet` from `tools/rs`.

@@ -36,14 +36,14 @@ report. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
 ## Who owns which file
 
 - **The builder**, from its phase's start until its commit: the place,
-  `render_plan.py`, the README and its mirror, the modules and their mirrors,
+  the plan crate (`tools/rs/plan`), the README and its mirror, the modules and their mirrors,
   the snapshots, DECISIONS, TOOLING and the `docs/ops/` topic docs its phase
   changes, HANDOFF and its phase's notes in `docs/`.
 - **The director**: `docs/ROADMAP.md`, `docs/DIRECTOR*.md` and the briefs.
   Builders report their phase's status to the director instead of editing
   the roadmap.
 - Only one session edits a file at a time. One writer at a time to the place,
-  `render_plan.py`, `context_plan.py`, the README and the Build and Context
+  the plan crate, `context_plan.py`, the README and the Build and Context
   modules; read-only subagents may run in parallel.
 
 | File | Owner | Holds | Updated |

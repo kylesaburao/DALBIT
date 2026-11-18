@@ -41,7 +41,7 @@ standing rule, citing old values or hashes, contradicting the brief.
    compact.
 2. The director sends the builder **PREPARE TO COMPACT**.
 3. The builder reaches a **safe point**:
-   - no subagent mid-write to the place, `render_plan.py`, the README or a
+   - no subagent mid-write to the place, the plan crate, the README or a
      module (finish or stop the current chunk at a `flush` boundary);
    - no Play mode running; Studio left in Edit mode;
    - transient test changes in the place restored, or listed in the state.

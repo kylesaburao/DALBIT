@@ -1,8 +1,0 @@
-# Two line-array points on and 1 stud off the corona's line: the corona report's VIOLATION lines (the Python rebinds
-# CLUB_ARRAYS, the plan crate's `Inputs::club_arrays`).
-def mutate():
-    global CLUB_ARRAYS
-    CLUB_ARRAYS = CLUB_ARRAYS + (halo_point(CORONA, 30), (CORONA[0] + CORONA[2] + 1, CORONA[1]))
-
-
-mutate()

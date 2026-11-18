@@ -349,7 +349,7 @@ recorded in DECISIONS.
   ```lua
   local A = require(game.ServerStorage.DalbitBuild:Clone().Kit).STRUCTURAL; for _, m in game.Selection:Get() do local l = m:GetDescendants(); table.insert(l, m); for _, p in l do if p:IsA("BasePart") and p:GetAttribute(A) then p.Locked = true end end end
   ```
-  A hand edit to structure goes back into `render_plan.py` (layout) or the
+  A hand edit to structure goes back into the plan crate (layout) or the
   Kit (finishes and details), or the next rebuild undoes it.
 
 ## Joints and coplanar faces: `studio/gates/joints.luau`
@@ -470,7 +470,7 @@ NPCs that walk it (the user, brief 66 answer 24).
   passage crosses the grid at an angle and loses about 2 to 3 studs of usable
   width, so a radius of half the plan width measures the grid, not the room.
   Each target's width (`Plan.TARGETS`) stays in the report as information;
-  the layout's widths are checked by `plans/render_plan.py`'s frame-invariant
+  the layout's widths are checked by the plan crate's frame-invariant
   checks. No target's NPC radius is larger than its half width, so the bar
   holds on an unturned building too.
 - **Judged as the NPCs walk:** each target goes through the walks' own rule

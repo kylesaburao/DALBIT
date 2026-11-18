@@ -20,7 +20,7 @@ which briefs and notes still cite, to their new homes.
 | "Captures" | [`ops/captures.md`](ops/captures.md) |
 | "Snapshot: prove two builds are the same" ("Snapshot") | [`ops/gates.md`](ops/gates.md) |
 | "Tracing a snapshot diff to constants (kit-lock Gate B)" | [`ops/gates.md`](ops/gates.md) |
-| "Plan generator: `plans/render_plan.py`" | [`ops/plan.md`](ops/plan.md) |
+| "Plan generator: `tools/rs/plan`" | [`ops/plan.md`](ops/plan.md) |
 | "Agents used" | [`ops/subagents.md`](ops/subagents.md), "Past delegations" |
 | "Phase 5o: the district, the Sky Garden and the lifts" (the build order, loading scripts without Rojo) | [`ops/build.md`](ops/build.md), "Phase 5o"; its plans in [`ops/plan.md`](ops/plan.md) |
 | "5o offline harnesses" | [`ops/gates.md`](ops/gates.md), "5o offline harnesses" |

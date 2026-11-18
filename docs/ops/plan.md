@@ -1,82 +1,80 @@
-# Plan checks: `render_plan.py` and `context_plan.py`
+# Plan checks: `plan` and `context_plan.py`
 
 Open before any layout or context change, and to reproduce the plan checks
 in a review. The rules they enforce are in [rules.md](rules.md).
 
-## `plans/render_plan.py`
+## `plan` (the Rust crate `tools/rs/plan`)
 
-The source of truth for plan coordinates. Pure Python 3, no dependencies. It
-writes an SVG sheet and prints the checks.
+The source of truth for plan coordinates, the sheet's drawing and the plan checks: constants in
+`tools/rs/plan/src/consts/`, each floor's drawing and registrations in `src/draw/`, the checks in `src/checks/`. It
+replaced `plans/render_plan.py`, `export_luau.py` and `npc_approaches.py` at byte parity; those files are frozen and
+never run (`render_plan.py` stays on disk, read-only, until its Python readers are ported: below). Run it through its
+wrapper, which builds the checkout it is run in:
 
 ```bash
-cd plans
-python3 render_plan.py sky-junction-c3.svg          # writes SVG, prints checks
+tools/rs/bin/plan render plans/sky-junction-c3.svg   # writes the SVG, prints its size, then the checks
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
   --disable-gpu --hide-scrollbars --force-device-scale-factor=1.5 \
-  --window-size=2520,1860 --screenshot=$PWD/sky-junction-c3.png \
-  file://$PWD/sky-junction-c3.svg                    # rasterise to 3780 x 2790 PNG
+  --window-size=2520,1860 --screenshot=$PWD/plans/sky-junction-c3.png \
+  file://$PWD/plans/sky-junction-c3.svg              # rasterise to 3780 x 2790 PNG
+tools/rs/bin/plan export studio/build/Plan.luau      # regenerates Plan (build.md)
+tools/rs/bin/plan approaches                         # the NPC approach survey
 ```
 
-Chrome prints harmless `task_policy_set` / allocator warnings. matplotlib is
-not installed on this machine; the SVG + headless-Chrome route is used
-instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.png`.
-The sheet (`plans/sky-junction-c3.png` / `.svg`) is regenerated, never
-hand-edited. Then regenerate `Plan` ([build.md](build.md)).
+Chrome prints harmless `task_policy_set` / allocator warnings. matplotlib is not installed on this machine; the SVG +
+headless-Chrome route is used instead. To inspect a detail: `sips -c H W --cropOffset Y X in.png --out crop.png`. The
+sheet (`plans/sky-junction-c3.png` / `.svg`) is regenerated, never hand-edited.
 
-The user checks circulation closely: never show a plan that hasn't passed the
-checks and been inspected in a crop.
+**A layout change** (the user checks circulation closely: never show a plan that hasn't passed the checks and been
+inspected in a crop):
+1. Edit the constant, drawing or registration in the crate (see "Structure"), and a new exported constant's name in
+   `src/exported.rs`.
+2. `plan render plans/sky-junction-c3.svg`: both checks pass (0 below minimum, 0 unreachable); rasterise it and
+   inspect crops. `plan export studio/build/Plan.luau`, then `plan approaches` when seating or routes changed.
+3. Bless the goldens: `cargo test -p plan --test checks --test approaches --test mutations -- --ignored bless` from
+   `tools/rs`, and review the diff of `tools/rs/plan/tests/fixtures/*.out` and `tests/mutations/*.out` as part of the
+   change. A mutation's golden that stops showing its mutation's lines fails its test: the layout broke what it proved.
+4. A constant that build_anims or the Seoul Python generators read (`cargo test -p plan --test frozen_readers` names
+   it) is changed in `plans/render_plan.py` too, the one edit allowed there, until they are ported.
+5. `cargo test -p plan` passes (Plan.luau, the sheet and the goldens are the crate's output), then build ([build.md](build.md)).
 
-### Structure of the script
+### Structure of the crate
 
-- **Palette** constants (drawing colours only; not build colours).
-- **Geometry constants**: every coordinate the plan uses (`PLATE`, `COLS`,
-  `CROSS*`, `CORE`, `AXIS_X`, `VOID`, `SHAFT`, `CHANNELS`, `PORTAL_DOOR`,
-  `WING_DOOR`, `TERRACE_X`, `LAWN_RECT`, `BAR_GLASS`, `PARTITION_Y`,
-  `CLUB_AXIS_Y`, `CLUB_DOOR`, `VESTIBULE`, `DANCE`, `DJ_CLUB`, `DJ_PLATFORM`,
-  `SPEAK_DOOR`, `VIP_RAIL_Y`, the `Z_*` height levels, `PIT_DEPTH`,
-  `VIP_RISE`, and the clearance constants `CLEAR_PRIMARY = 12`,
-  `CLEAR_AISLE = 6`, `CLEAR_COLUMN = 6`), and the main-floor fit-out's
-  (`CHANNEL_*` and `CHANNEL_CUBES`, `STAND_*`, `HOST_DESK`, `WORDMARK`,
-  `DJ_*`, `LOUNGE_*`, `KITCHEN_*`, `BUTCHER`, `BANQUETTE*`, `CORE_RAFT`,
-  `NORTH_RAFTS`, `WING_RAFT`, `KITCHEN_RAFT`, `RAFT_CUTOUTS` from
-  `raft_cutouts()`, `PLANTER_*` and `PLANTER_BAYS`, `LOUNGER_*`,
-  `BENCH_ROWS`, `COUNTER_Z`, `VENT_*`). Change geometry here, not in
-  literals elsewhere. The water channels are walkable; only their stone cubes
-  are registered solid.
-- **Registries:**
-  - `reg(level, name, x0, y0, x1, y1, kind)` records a footprint in `OBST`.
-    `kind="item"` (furniture, default) is checked against columns and blocks
-    walking; `kind="room"` is only checked against columns (a room may
-    contain a column as a feature); `kind="raised"` (a raised floor one
-    riser up, such as the floor-seating platform) is checked against
-    columns but is walked onto, so it doesn't block walking; `kind="solid"`
-    (walls, glass, water, core, voids) blocks walking but is exempt from the
-    column rule.
-  - `target(level, name, [(x, y), …], width)` records a point that must be
-    reachable at `width` (6 = aisle, 12 = primary route). Any listed
-    alternative counts.
-  - `table(v, level, name, cx, cy, …)` draws a grill table, registers its
-    footprint and adds approach targets on its chair sides.
-  - `wall_with_openings(level, x0, y0, x1, y1, openings, horizontal)`
-    registers a wall or glass strip as solid with gaps for doors.
-- **Drawing functions:** `main_plan`, `lower_plan(v, sec_y)`, `section`,
-  `legend`, `notes`, `build`. Shared pieces: `grill_table`, `raft`, `columns`
-  (ring + cruciform), `core(v, spawn, svc_door)`, `facade_fins`,
-  `stair_plan(v, level)`.
-- **Checks** (printed on every run):
-  - `clearance_report()`: every non-solid footprint against every column
-    (≥ `CLEAR_COLUMN`; rooms that contain a column are measured from the
-    inside), plus a fixed list of key walkway widths; also the column drink
-    rings (min 6) and the corona clearance (min 2).
-  - `walk_report()`: flood-fills each floor over a `WALK_STEP` (0.5) point
-    grid from the arrival point (`ARRIVAL_MAIN`: the lobby spawn;
-    `ARRIVAL_LOWER`: the stair foot), keeping points whose exact Euclidean
-    distance to every obstacle (plate edge, columns, cruciform, all
-    footprints but rooms and raised floors) is at least half the width, and
-    lists every unreachable target. A target is reached when a grid point
-    around it is. `table()` registers each seated side as its own target.
-- A clean run prints, in this order, 0 below minimum and 0 unreachable on
-  every line (the current counts are in [`docs/STATE.md`](../STATE.md)):
+- **Constants** (`src/consts/`, one module per section, under their Python names): the geometry (`PLATE`, `COLS`,
+  `CROSS*`, `CORE`, `AXIS_X`, `VOID`, `SHAFT`, `CHANNELS`, `PORTAL_DOOR`, `WING_DOOR`, `TERRACE_X`, `LAWN_RECT`,
+  `BAR_GLASS`, `PARTITION_Y`, `CLUB_AXIS_Y`, `CLUB_DOOR`, `VESTIBULE`, `DANCE`, `DJ_CLUB`, `DJ_PLATFORM`, `SPEAK_DOOR`,
+  `VIP_RAIL_Y`, the `Z_*` height levels, `PIT_DEPTH`, `VIP_RISE`), the clearance constants (`CLEAR_PRIMARY = 12`,
+  `CLEAR_AISLE = 6`, `CLEAR_COLUMN = 6`) and the main-floor fit-out's (`CHANNEL_*`, `STAND_*`, `HOST_DESK`,
+  `WORDMARK`, `DJ_*`, `LOUNGE_*`, `KITCHEN_*`, `BUTCHER`, `BANQUETTE*`, the rafts, `PLANTER_*`, `LOUNGER_*`,
+  `BENCH_ROWS`, `COUNTER_Z`, `VENT_*`). A literal is a `const`; a computed value is a `LazyLock` (deref it).
+  Change geometry here, not in literals elsewhere. The water channels are walkable; only their stone cubes are
+  registered solid. Values are `Num`s with Python's int and float types, so a value prints as it did.
+- **Registry** (`src/registry.rs`, a `Registry` the floors' drawing fills; no globals):
+  - `reg(level, name, rect)` records a footprint in `OBST`; `reg_kind` takes the kind: `Kind::Item` (furniture, the
+    default) is checked against columns and blocks walking; `Kind::Room` is only checked against columns (a room
+    may contain a column as a feature); `Kind::Raised` (a raised floor one riser up, such as the floor-seating
+    platform) is checked against columns but is walked onto, so it doesn't block walking; `Kind::Solid` (walls,
+    glass, water, core, voids) blocks walking but is exempt from the column rule.
+  - `target(level, name, points, group)` records a point that must be reachable at the aisle width (`target_w`
+    gives a width: 6 = aisle, 12 = primary route). Any listed alternative counts. The `Group` says which seat
+    group the survey puts it in.
+  - `table(view, level, name, cx, cy, opts)` draws a grill table, registers its footprint and adds approach targets
+    on its chair sides.
+  - `wall_with_openings(level, rect, openings, horizontal)` registers a wall or glass strip as solid with gaps for
+    doors.
+- **Drawing** (`src/draw/`): `main_plan`, `lower_plan`, the section, legend and notes, and `build` (the page).
+  Shared pieces: `grill_table`, the rafts, the columns (ring + cruciform), the core, the facade fins, the stair plan.
+- **Checks** (`src/checks/`, printed on every `plan render`):
+  - clearance: every non-solid footprint against every column (>= `CLEAR_COLUMN`; rooms that contain a column are
+    measured from the inside), plus a fixed list of key walkway widths; also the column drink rings (min 6) and the
+    corona clearance (min 2).
+  - walkability: flood-fills each floor over a `WALK_STEP` (0.5) point grid from the arrival point (`ARRIVAL_MAIN`:
+    the lobby spawn; `ARRIVAL_LOWER`: the stair foot), keeping points whose exact Euclidean distance to every
+    obstacle (plate edge, columns, cruciform, all footprints but rooms and raised floors) is at least half the
+    width, and lists every unreachable target. A target is reached when a grid point around it is. `table()`
+    registers each seated side as its own target.
+- A clean run prints, in this order, 0 below minimum and 0 unreachable on every line (the current counts are in
+  [`docs/STATE.md`](../STATE.md)):
   ```
   column clearance (min 6): <n> pairs checked, 0 below minimum
   ...ok lines for each walkway...
@@ -85,15 +83,22 @@ checks and been inspected in a crop.
   walkability main: <n> targets from (68.0, 138), 0 unreachable
   walkability lower: <n> targets from (82.0, 100.0), 0 unreachable
   ```
-- When you add furniture, register it with `reg` (or draw it with `table`)
-  and add a `target` for it. Otherwise the checks can't see it, which is
-  exactly how the sealed-portal bug slipped through before the walkability
-  check existed.
-- To prove a check catches a bug, copy the script, reintroduce the bug with
-  `sed`, run the copy and confirm the check fails (done for the sealed portal
-  and for the old bar-lounge row).
-- SVG text is passed through `html.escape`; an unescaped `&` once broke the
-  whole sheet.
+- When you add furniture, register it with `reg` (or draw it with `table`) and add a `target` for it. Otherwise the
+  checks can't see it, which is exactly how the sealed-portal bug slipped through before the walkability check
+  existed.
+- **Mutation tests** (`tools/rs/plan/tests/mutations.rs`) prove the checks catch a bug: each mutation (a sealed
+  portal, a footprint against a column, a blocked door plate and so on) edits the registry or a report's inputs
+  and its golden shows the FAIL, LOW, VIOLATION or UNREACHABLE lines. To prove a new check, add a mutation, its entry
+  in `CATALOGUE` and its goldens (`bless`).
+- SVG text is passed through `html.escape`; an unescaped `&` once broke the whole sheet.
+
+### The frozen `render_plan.py`
+
+It is never run for the plan and never edited except to keep a constant equal for a reader that still takes it from
+its text: build_anims (`studio/anim/anims/sources.py` `plan_value`) and the Seoul Python generators
+(`studio/context/seoul_towers_layout.py` and its siblings, `RP[...]`). `tools/rs/plan/tests/frozen_readers.rs` finds
+the names those sources read and fails with "<reader> reads <NAME> from plans/render_plan.py: change it there too until
+<reader> is ported". It is deleted with `render_plan.py`, when build_anims is ported to read `Plan.luau`.
 
 ## `studio/context/context_plan.py`
 

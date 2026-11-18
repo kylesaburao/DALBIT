@@ -10,9 +10,9 @@ mode ([place.md](place.md)).
 
 ## The checklist
 
-1. Re-run `cd plans && python3 render_plan.py <scratch>.svg`. Both checks
+1. Re-run `tools/rs/bin/plan render <scratch>.svg`. Both checks
    must pass. `cmp` the SVG with the repo's.
-2. Re-run `python3 export_luau.py <scratch>.luau` and `cmp` it with
+2. Re-run `tools/rs/bin/plan export <scratch>.luau` and `cmp` it with
    `studio/build/Plan.luau` (generated files must never be hand-edited).
 3. `require` `ServerStorage.DalbitBuild.Snapshot` from a fresh clone and take
    the built folder's per-model count and checksum rows in Studio (only the

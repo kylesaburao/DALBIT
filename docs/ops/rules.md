@@ -12,10 +12,10 @@ gets in the way.
 
 ## Layout and clearance
 
-- **Layout changes go through `plans/render_plan.py` first**: edit it, run it
-  (it prints the checks), make both checks pass (column clearance ≥ 6, exact
-  walkability), re-render the PNG, then `export_luau.py`, then build. Commands
-  in [plan.md](plan.md).
+- **Layout changes go through the plan crate (`tools/rs/plan`) first**: edit its
+  constants or drawing, run `tools/rs/bin/plan render` (it prints the checks), make
+  both checks pass (column clearance ≥ 6, exact walkability), re-render the PNG,
+  then `plan export`, then build. Commands in [plan.md](plan.md).
 - **Clearance standard:** primary routes ≥ 12 studs, aisles ≥ 6, furniture and
   room walls ≥ 6 from any column, every seat, room, door and zone reachable.
   The one exception: UMBRA's aisles between seat groups are 3 (README §4, U10).
@@ -36,9 +36,9 @@ gets in the way.
 
 ## Values have one home
 
-- Layout goes in `render_plan.py` and is exported to `Plan`. `Plan.luau` is
-  generated: re-run `plans/export_luau.py` after changing `render_plan.py`,
-  never hand-edit it.
+- Layout goes in the plan crate (`tools/rs/plan`) and is exported to `Plan`.
+  `Plan.luau` is generated: re-run `tools/rs/bin/plan export` after changing the
+  crate, never hand-edit it.
 - Finishes and details go in `Kit`, with reasons. Build code reads
   coordinates from `Plan` and finishes from `Kit`; it never types plan
   coordinates or finish values (README §17). No stray numeric literals in
@@ -433,7 +433,7 @@ outputs (byte-identical pages and PASS, FAIL and WARN lines), never on the metho
 ## Construction architecture (the user, 2026-11-11)
 
 "I want this improved process to be applied to all building scripts now and in the future". Every building script
-follows it: the plan generators (`studio/context/*_plan.py`, `plans/render_plan.py` and their modules), their Rust
+follows it: the plan generators (`studio/context/*_plan.py`, the plan crate `tools/rs/plan` and their modules), their Rust
 rewrites, and the Luau constructors (`studio/build/Build/*.luau`, the Seoul and context builders). The design and its
 acceptance are in `docs/prompts/62-rust-tooling.md` order item 3.
 
@@ -466,7 +466,7 @@ acceptance are in `docs/prompts/62-rust-tooling.md` order item 3.
 
 **Now:** new building code follows it from its first commit, and a building script that a task changes beyond a fix
 moves to it in that task (a fix to a script whose Rust rewrite is scheduled stays a fix). **Existing scripts** move in
-brief 62's order: seoul_plan first, then district_plan, skygarden_plan, skyceiling_plan, render_plan and the other
+brief 62's order: seoul_plan first, then district_plan, skygarden_plan, skyceiling_plan and the other
 generators, each rewritten in Rust with this architecture. Luau constructors stay Luau (game-side code) and move to
 points 1 to 6 in Luau when a task touches them, with element sums in `Snapshot.luau` as the fingerprints the gates read.
 

@@ -1,34 +1,32 @@
-//! FAIL, LOW, VIOLATION, UNREACHABLE and raise parity on mutated plans: each mutation is applied to the frozen Python
-//! (`tests/mutations/NAME.mut`, Python statements run after `build()` by the harness `tests/mutations/wrapper.txt`) and
-//! mirrored here as the same edit to the Rust registry and report inputs, and every line of `plan render`'s checks and
-//! `plan approaches` is compared with what the Python printed (`NAME.checks.out`, `NAME.approaches.out`).
+//! FAIL, LOW, VIOLATION, UNREACHABLE and raise lines on mutated plans: each mutation below edits what the reports read,
+//! and every line of `plan render`'s checks and `plan approaches` is compared with its golden
+//! (`mutations/NAME.checks.out`, `mutations/NAME.approaches.out`). The goldens were proven byte for byte equal to what
+//! `render_plan.py` and `npc_approaches.py` printed on the same mutations at the switch to this tool; they are now
+//! rewritten from this crate, so a layout change that moves a mutation's lines fails these tests until they are
+//! blessed and the diff of the `.out` files is reviewed:
+//! `cargo test -p plan --test mutations -- --ignored bless` from `tools/rs`.
 //!
 //! # The seam
 //!
-//! The plan's constants are compiled in, so a mutated `render_plan.py` can't be read. A mutation is an edit of what the
-//! reports read:
-//! - registry rows (`OBST`, `SECTORS`, `TARGETS`): the Python calls `reg`, `reg_sector` and `target` in `build()`'s
-//!   wrapper, this file calls [`Registry::reg_kind`], [`Registry::reg_sector_kind`] and [`Registry::target`];
-//! - the module globals the corona, overhead and door-plate reports read, and Kit's `CallDistance`: the Python rebinds
-//!   them, this file edits [`Inputs`] (`checks::run_with`).
+//! The plan's constants are compiled in. A mutation is an edit of what the reports read:
+//! - registry rows (`OBST`, `SECTORS`, `TARGETS`): [`Registry::reg_kind`], [`Registry::reg_sector_kind`] and
+//!   [`Registry::target`];
+//! - the globals the corona, overhead and door-plate reports read, and Kit's `CallDistance`: [`Inputs`]
+//!   (`checks::run_with`).
 //!
-//! A mutation's Python and Rust bodies are written as the same expressions (`PORTAL_X1 - 8` on both sides), so an int
-//! or a float keeps its type into the printed text.
-//!
-//! # Recapturing the fixtures
-//!
-//! From the repository's top: `sh tools/rs/plan/tests/mutations/capture.sh` (its header says what it does and needs:
-//! Python 3.15, about five minutes; names after the scratch folder recapture only those mutations). It first checks that the wrapper reproduces `fixtures/checks.out` and
-//! `fixtures/approaches.out`. A mutation's `# render only` first line skips the survey. The survey's first line names
-//! the plan file, which every fixture holds as `<plan file>`.
+//! A mutation is written with the same expressions its numbers came from (`PORTAL_X1 - 8`), so an int or a float
+//! keeps its type into the printed text. A mutation without a survey golden is render only; the survey's first line
+//! names the plan file, which every golden holds as `<plan file>`.
 //!
 //! Run: `cargo test -p plan --test mutations` from `tools/rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Path, PathBuf};
 
 use plan::approaches::{DEFAULT_LABEL, plan_path, survey};
 use plan::build::floors;
+use plan::build::{SHEET_H, SHEET_W};
 use plan::checks::Inputs;
 use plan::checks::kit::Kit;
 use plan::checks::run_with;
@@ -89,29 +87,29 @@ fn checks(p: &Plan) -> (String, Option<String>) {
     }
 }
 
-/// The oracle's checks lines: its stdout without the sheet's `WxH` first line.
-fn after_size_line(oracle: &str) -> &str {
-    oracle.split_once('\n').unwrap().1
+/// The golden's checks lines: its stdout without the sheet's `WxH` first line.
+fn after_size_line(golden: &str) -> &str {
+    golden.split_once('\n').unwrap().1
 }
 
-/// Asserts the Rust checks equal the Python's lines, and that the fixture shows what the mutation is meant to
+/// Asserts the Rust checks equal the golden's lines, and that the fixture shows what the mutation is meant to
 /// produce (`marks`: each text must be in it), so a fixture captured from a clean run can't pass.
-fn assert_checks(p: &Plan, oracle: &str, marks: &[&str]) {
+fn assert_checks(p: &Plan, golden: &str, marks: &[&str]) {
     for mark in marks {
-        assert!(oracle.contains(mark), "the fixture has no {mark:?} line");
+        assert!(golden.contains(mark), "the fixture has no {mark:?} line");
     }
     let (got, raised) = checks(p);
     assert_eq!(raised, None, "a report panicked");
-    assert_eq!(got, after_size_line(oracle));
+    assert_eq!(got, after_size_line(golden));
 }
 
 /// Asserts the Rust survey equals the Python's text.
-fn assert_survey(p: &Plan, oracle: &str, marks: &[&str]) {
+fn assert_survey(p: &Plan, golden: &str, marks: &[&str]) {
     for mark in marks {
-        assert!(oracle.contains(mark), "the fixture has no {mark:?} line");
+        assert!(golden.contains(mark), "the fixture has no {mark:?} line");
     }
     let got = path_held(&survey(&p.reg, DEFAULT_LABEL, &plan_path()));
-    let want = path_held(oracle);
+    let want = path_held(golden);
     for (i, (a, b)) in got.lines().zip(want.lines()).enumerate() {
         assert_eq!(a, b, "survey line {} differs", i + 1);
     }
@@ -131,24 +129,25 @@ macro_rules! mutation {
         fn $test() {
             let mut p = plan();
             $apply(&mut p);
-            let checks_oracle = include_str!(concat!("mutations/", $name, ".checks.out"));
-            assert_checks(&p, checks_oracle, &[$($mark),*]);
+            let checks_golden = include_str!(concat!("mutations/", $name, ".checks.out"));
+            assert_checks(&p, checks_golden, &[$($mark),*]);
             $(
-                let survey_oracle = include_str!(concat!("mutations/", $name, ".approaches.out"));
-                assert_survey(&p, survey_oracle, &[$($smark),*]);
+                let survey_golden = include_str!(concat!("mutations/", $name, ".approaches.out"));
+                assert_survey(&p, survey_golden, &[$($smark),*]);
             )?
         }
     };
 }
 
-// ---- the mirrors of the .mut files ----
+// ---- the mutations ----
 
 /// `reg(level, name, x0, y0, x1, y1)`: an item.
 fn item(p: &mut Plan, level: Level, name: &str, r: [Num; 4]) {
     p.reg.reg(level, name, r);
 }
 
-/// sealed_portal.mut
+/// The portal sealed: a solid wall across the whole plate on the portal glass line's east side, so every
+/// main-floor target beyond it (the east wing) is unreachable.
 fn sealed_portal(p: &mut Plan) {
     p.reg.reg_kind(
         Level::Main,
@@ -158,7 +157,8 @@ fn sealed_portal(p: &mut Plan) {
     );
 }
 
-/// pinched_portal.mut
+/// The portal pinched: the same wall with a 7-wide opening (y 108 to 115). A walker of width 6 passes; the sliding
+/// opening's own target (width 12) does not, and the telescopes at the portal's ends are cut off.
 fn pinched_portal(p: &mut Plan) {
     p.reg.reg_kind(
         Level::Main,
@@ -174,7 +174,10 @@ fn pinched_portal(p: &mut Plan) {
     );
 }
 
-/// bar_lounge_old_row.mut
+/// The pre-m2 bar-lounge row (commit 255a6fd26, the plan before m2 moved the north group from y 154 to 156): square
+/// groups at the old centres, each a footprint of 6.8 round its centre with one target of four points. Their
+/// footprints and points sit in the booths and the open-floor tables, so the lower floor's walk check and the survey
+/// report targets unreached. No clearance line prints for them.
 fn bar_lounge_old_row(p: &mut Plan) {
     for (tx, ty) in [(108, 60), (130, 60), (108, 82), (130, 82), (118, 154)] {
         let (tx, ty) = (Int(tx), Int(ty));
@@ -190,7 +193,10 @@ fn bar_lounge_old_row(p: &mut Plan) {
     }
 }
 
-/// bar_lounge_seat_row.mut
+/// The bar lounge's first-layout centres (commit f8f076e00) as square groups with four seat targets each, the way
+/// the horseshoe booths replaced them. The groups sit in the booths and the open-floor tables, so the lower floor's
+/// walk check and the survey report them unreached. The locals tx and ty are what the survey groups a "bar lounge
+/// seat" by.
 fn bar_lounge_seat_row(p: &mut Plan) {
     let (seat_half, low_half) = (Float(1.3), Int(3));
     let seat_off = low_half + CLUB_CHAIR_GAP + seat_half;
@@ -206,7 +212,9 @@ fn bar_lounge_seat_row(p: &mut Plan) {
     }
 }
 
-/// column_violation.mut
+/// Footprints pushed into the column clearance: a crate beside column A1 and a room round column C2 (main), a
+/// round item on column C1, a stool and a disc against ECLIPSE's drink ring C2 (lower): the column report's VIOLATION
+/// lines (rects, a room, round footprints) and the drink-ring report's.
 fn column_violation(p: &mut Plan) {
     let [ax, ay] = COLS[0];
     item(
@@ -252,7 +260,8 @@ fn main_target(p: &Plan, name: &str) -> [Num; 2] {
         .points[0]
 }
 
-/// extras_low.mut
+/// The extras' named pairs pushed under their needs: items beside the stair-top and host-desk targets, the wine
+/// wall, the game table, the telescopes, the lean rails and the cart: every registry-fed pair prints LOW.
 fn extras_low(p: &mut Plan) {
     let stair = main_target(p, "stair top");
     item(
@@ -306,7 +315,8 @@ fn extras_low(p: &mut Plan) {
     );
 }
 
-/// umbra_spine.mut
+/// A cabinet in UMBRA's spine: the narrowest clear width falls under CLEAR_PRIMARY (LOW), and the cabinet cuts the
+/// speakeasy off the lower walk.
 fn umbra_spine(p: &mut Plan) {
     let w = INT_X + INT_WALL;
     item(
@@ -317,13 +327,15 @@ fn umbra_spine(p: &mut Plan) {
     );
 }
 
-/// corona_array.mut
+/// Two line-array points on and 1 stud off the corona's line (`Inputs::club_arrays`): the corona report's VIOLATION
+/// lines.
 fn corona_array(p: &mut Plan) {
     p.inputs.club_arrays.push(halo_point(&CORONA, Int(30)));
     p.inputs.club_arrays.push([CORONA[0] + CORONA[2] + 1, CORONA[1]]);
 }
 
-/// overhead_pieces.mut
+/// An exit sign 1 stud from a downlight, a ceiling service against the west wall and one beside an overhead piece, a
+/// room downlight 0.5 from another (the `Overhead` lists in `Inputs`): the overhead report's VIOLATION lines.
 fn overhead_pieces(p: &mut Plan) {
     let lists = &mut p.inputs.overhead;
     lists
@@ -334,7 +346,8 @@ fn overhead_pieces(p: &mut Plan) {
     lists.room_downlights.push([_OVERHEAD[1][0], _OVERHEAD[1][1] + 0.5]);
 }
 
-/// wrap_gap.mut
+/// Furniture against column wraps: a stool beside the first rect wrap and a disc beside the first round wrap: the
+/// wrap report's VIOLATION lines.
 fn wrap_gap(p: &mut Plan) {
     let rect = p
         .reg
@@ -363,7 +376,8 @@ fn wrap_gap(p: &mut Plan) {
     );
 }
 
-/// door_plate.mut
+/// A trolley 2 studs south of north room 1's plate (the way in front under CLEAR_PRIMARY) and a coat rack over its
+/// span (OVERLAPS; `Inputs::coat_racks`): the door plate report's LOW lines.
 fn door_plate(p: &mut Plan) {
     let plate = NORTH_DOOR_PLATES[0][0];
     item(
@@ -377,12 +391,14 @@ fn door_plate(p: &mut Plan) {
         .push([plate[0] + 0.5, plate[3] + 1, plate[2] - 0.5, plate[3] + 2]);
 }
 
-/// kit_reach.mut
+/// Kit's CallDistance read as 40 (`Kit::from_text`): the lobby vitrine's prompt row prints LOW.
 fn kit_reach(p: &mut Plan) {
     p.inputs.kit = Kit::from_text("Lifts = {\n\tCallDistance = 40,\n}\n");
 }
 
-/// stair_squeeze.mut
+/// The stair squeezed: a guard 4 studs from the main floor's stair-top target and a pier 3.5 from the lower floor's
+/// stair foot. The survey's stair route prints NOT reached at width 10 with its narrowest point, "does NOT fit" and a
+/// narrower lift-lobby path.
 fn stair_squeeze(p: &mut Plan) {
     let stair = main_target(p, "stair top");
     item(
@@ -404,7 +420,8 @@ fn stair_squeeze(p: &mut Plan) {
     );
 }
 
-/// missing_target.mut
+/// The stair-top target removed: the extras report raises KeyError after the clearance report's lines. Dropping a
+/// TARGETS row would misalign the survey's per-target context, so the survey is not run for this one (render only).
 fn missing_target(p: &mut Plan) {
     p.reg.targets.retain(|t| t.name != "stair top");
 }
@@ -510,14 +527,83 @@ mutation!(
 );
 
 /// The stair-top target gone: the extras report raises `KeyError`, after the lines it had printed. The survey is not
-/// run for it (a dropped `TARGETS` row misaligns the Python survey's per-target context).
+/// run for it (a dropped `TARGETS` row misaligns the survey's per-target context).
 #[test]
 fn a_missing_target_is_a_raise() {
     let mut p = plan();
     missing_target(&mut p);
-    let oracle = include_str!("mutations/missing_target.checks.out");
+    let golden = include_str!("mutations/missing_target.checks.out");
     let (got, raised) = checks(&p);
     let raised = raised.expect("the extras report should panic");
     assert!(raised.contains("KeyError"), "{raised}");
-    assert_eq!(got, after_size_line(oracle));
+    assert_eq!(got, after_size_line(golden));
+}
+
+// ---- the goldens ----
+
+/// The goldens' folder, relative to this crate, and the endings of a mutation's golden files.
+const GOLDEN_DIR: &str = "tests/mutations";
+const CHECKS_SUFFIX: &str = ".checks.out";
+const SURVEY_SUFFIX: &str = ".approaches.out";
+
+/// A mutation: the edit it makes to a fresh plan.
+type Edit = fn(&mut Plan);
+
+/// Every mutation by its golden's name and its edit, in the order of the tests above.
+const CATALOGUE: [(&str, Edit); 14] = [
+    ("sealed_portal", sealed_portal),
+    ("pinched_portal", pinched_portal),
+    ("bar_lounge_old_row", bar_lounge_old_row),
+    ("bar_lounge_seat_row", bar_lounge_seat_row),
+    ("stair_squeeze", stair_squeeze),
+    ("column_violation", column_violation),
+    ("extras_low", extras_low),
+    ("umbra_spine", umbra_spine),
+    ("corona_array", corona_array),
+    ("overhead_pieces", overhead_pieces),
+    ("wrap_gap", wrap_gap),
+    ("door_plate", door_plate),
+    ("kit_reach", kit_reach),
+    ("missing_target", missing_target),
+];
+
+fn golden_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(GOLDEN_DIR)
+}
+
+#[test]
+fn the_catalogue_names_every_golden() {
+    let mut on_disk: Vec<String> = std::fs::read_dir(golden_dir())
+        .unwrap()
+        .filter_map(|e| {
+            let name = e.unwrap().file_name().into_string().unwrap();
+            name.strip_suffix(CHECKS_SUFFIX).map(str::to_owned)
+        })
+        .collect();
+    on_disk.sort();
+    let mut listed: Vec<&str> = CATALOGUE.iter().map(|(name, _)| *name).collect();
+    listed.sort_unstable();
+    assert_eq!(on_disk, listed, "CATALOGUE and the goldens' folder differ");
+}
+
+/// Writes every golden from this crate's output (the command is in this file's doc). A mutation with a survey golden
+/// already on disk is rewritten with its survey; a render-only one has none.
+#[test]
+#[ignore = "writes the goldens"]
+fn bless() {
+    for (name, apply) in CATALOGUE {
+        let mut p = plan();
+        apply(&mut p);
+        let (text, _raised) = checks(&p);
+        let dir = golden_dir();
+        std::fs::write(
+            dir.join(format!("{name}{CHECKS_SUFFIX}")),
+            format!("{SHEET_W}x{SHEET_H}\n{text}"),
+        )
+        .unwrap();
+        let survey_file = dir.join(format!("{name}{SURVEY_SUFFIX}"));
+        if survey_file.exists() {
+            std::fs::write(survey_file, path_held(&survey(&p.reg, DEFAULT_LABEL, &plan_path()))).unwrap();
+        }
+    }
 }

@@ -1,5 +1,7 @@
-//! `plan export` against the committed `studio/build/Plan.luau` (export_luau.py's output, the oracle): the exported
-//! set is Plan.luau's names, and the page, constants and TARGETS block, is byte for byte the committed one.
+//! `plan export` against the committed `studio/build/Plan.luau` (proven byte for byte equal to export_luau.py's output
+//! at the switch to this tool): the exported set is Plan.luau's names, and the page, constants and TARGETS block, is
+//! byte for byte the committed one. A layout change regenerates Plan.luau (`tools/rs/bin/plan export`), so these tests
+//! fail until the committed file is the crate's output.
 //! Run: `cargo test -p plan --test parity` from `tools/rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -90,7 +92,7 @@ fn the_whole_file_is_byte_identical() {
     assert!(page == committed, "{}", difference(&page, &committed));
 }
 
-/// The sheet, render_plan.py's committed output.
+/// The committed sheet.
 const SHEET: &str = "plans/sky-junction-c3.svg";
 
 #[test]
@@ -110,6 +112,6 @@ fn the_summary_line_counts_both() {
     let targets = floors().registry.targets.len();
     assert_eq!(
         export::summary(n, targets, "OUT.luau"),
-        "578 constants, 334 targets -> OUT.luau"
+        format!("{n} constants, {targets} targets -> OUT.luau")
     );
 }

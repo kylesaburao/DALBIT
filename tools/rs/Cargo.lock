@@ -425,6 +425,7 @@ dependencies = [
  "geom",
  "luaupage",
  "pysource",
+ "regex",
 ]
 
 [[package]]

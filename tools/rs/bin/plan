@@ -1,0 +1,83 @@
+#!/bin/zsh
+# plan (tools/rs/README.md "plan"; the crate tools/rs/plan, whose docs are its contract): builds the
+# plan crate of the checkout it is run in, then runs its binary with the caller's arguments in the working directory
+# (its repo is the working directory's git toplevel), so the sheet, Plan.luau and survey of a tree are always the
+# ones its own crate makes.
+#   tools/rs/bin/plan export OUT.luau            writes Plan.luau
+#   tools/rs/bin/plan render OUT.svg             writes the plan sheet and prints the checks
+#   tools/rs/bin/plan approaches [--label LABEL] prints the NPC approach survey
+# The build goes to a cargo target folder of this checkout's own, TARGET_NAME in its folder (named by its path) under
+# TREES_DIR in one folder shared by every worktree, SHARED_TARGET, outside every checkout so no sandbox that blocks
+# writes into a checkout stops it (CARGO_TARGET_DIR, cargo's own override, replaces SHARED_TARGET when set), with
+# `cargo build --release -q -p plan`: a warm build is a no-op check, a checkout's first build is cold. Each checkout
+# has its own target because cargo's unit for a workspace crate is the same in every checkout of the workspace and its
+# freshness is by file times, so in a shared target a checkout whose files are older than another checkout's last build
+# would run that build. Under a lock on LOCK_NAME in the shared folder the wrapper removes each folder in TREES_DIR
+# whose checkout path no longer exists; then, under TREE_LOCK in the checkout's own folder, so that one checkout's
+# build never waits on another's, it builds, links the binary it just built to BIN_NAME beside the checkout's target
+# and runs that link. A failed build prints cargo's errors on stderr and exits with cargo's code.
+# CARGO_TARGET_DIR set to SHARED_TARGET itself (a trailing / dropped, TMP_LINK read as TMP_REAL) is refused before
+# anything else, with one REFUSAL line on stderr and REFUSED_EXIT: a caller holding that value points its own cargo
+# runs at the target every checkout would share. A folder of the caller's own, under SHARED_TARGET or not, is taken.
+# Before the locks, when CAP is on PATH, it runs the cargo target cap (tools/rs/README.md "mtargets") quietly over the
+# shared folder, its lines appended to CAP_LOG there, never on this wrapper's stdout or stderr, which callers parse.
+# The build, its tree lock and its link run under machine-pool slots (tools/rs/README.md "mhold"): the wrapper runs
+# itself again through HOLD (`slots HOLD_PROFILE --quiet`, so no pool line reaches its caller's output) with
+# BUILD_PHASE_ENV set, and that run builds and links alone; the binary then runs outside the hold. The slots come
+# before the tree lock, so a run that waits for the tree lock while it holds slots never waits on a holder that waits
+# for slots. plan/tests/wrapper_test.rs checks the hold and that only the binary's output reaches stdout.
+set -u
+zmodload zsh/system  # zsystem flock
+
+SHARED_TARGET=/private/tmp/moonlight-rs-target  # the machine's Rust builds: the locks, every checkout's target
+LOCK_NAME=plan.lock
+TREES_DIR=plan-trees  # in the shared folder: one folder per checkout, named by its path
+PATH_MARK=+  # stands for each / in that name (cargo's release builds fail to strip under a path holding %)
+TARGET_NAME=target  # in a checkout's folder: its cargo target
+TREE_LOCK=lock  # in a checkout's folder: the lock its build and link run under
+BIN_NAME=plan
+HOLD=bin/mhold  # in tools/rs: holds the build's pool slots
+HOLD_PROFILE=build
+BUILD_PHASE_ENV=MOONLIGHT_WRAPPER_BUILD  # set on this script's own run under HOLD: build and link, then end
+CRATE=plan
+
+TMP_LINK=/tmp  # macOS's link to TMP_REAL, so a path under either names the same folder
+TMP_REAL=/private/tmp
+REFUSED_EXIT=1
+CAP=mtargets  # the cargo target cap, installed on PATH (tools/rs/README.md "Installed binaries"); skipped when absent
+CAP_LOG=mtargets.log  # in the shared folder: the cap's deletion and summary lines
+REFUSAL="CARGO_TARGET_DIR is the shared folder $SHARED_TARGET, where one checkout's build runs another checkout's code \
+(docs/BUILDER.md: each checkout builds with its own cargo target): leave CARGO_TARGET_DIR unset for this checkout's \
+own target, or use a folder of your own"
+
+folder() {  # $1 as one name per folder: absolute, with no trailing /, TMP_LINK read as TMP_REAL
+  local p=${1:a}
+  [[ $p == "$TMP_LINK" || $p == "$TMP_LINK"/* ]] && p=$TMP_REAL${p#"$TMP_LINK"}
+  print -r -- $p
+}
+
+if [[ -n ${CARGO_TARGET_DIR-} && "$(folder $CARGO_TARGET_DIR)" == "$(folder $SHARED_TARGET)" ]]; then
+  print -ru2 -- "$BIN_NAME: $REFUSAL"
+  exit $REFUSED_EXIT
+fi
+
+top=$(git rev-parse --path-format=absolute --show-toplevel) || exit $?
+shared=${CARGO_TARGET_DIR:-$SHARED_TARGET}
+tree=$shared/$TREES_DIR/${top//\//$PATH_MARK}
+own=$tree/$BIN_NAME
+if [[ -n ${(P)BUILD_PHASE_ENV-} ]]; then  # the build phase, under HOLD's slots
+  zsystem flock -f tree_fd $tree/$TREE_LOCK || exit $?
+  (cd $top/tools/rs && CARGO_TARGET_DIR=$tree/$TARGET_NAME cargo build --release -q -p $CRATE) || exit $?
+  ln -f $tree/$TARGET_NAME/release/$BIN_NAME $own.$$ && mv -f $own.$$ $own || exit $?
+  exit 0
+fi
+# flock opens a lock file but doesn't create it
+mkdir -p $tree && : >> $shared/$LOCK_NAME && : >> $tree/$TREE_LOCK || exit $?
+if command -v $CAP > /dev/null; then $CAP --quiet --shared $shared >> $shared/$CAP_LOG 2>&1; fi
+zsystem flock -f lock_fd $shared/$LOCK_NAME || exit $?
+for gone in $shared/$TREES_DIR/$PATH_MARK*(N/); do  # a checkout's folder; silent, since one left costs only disk
+  [[ -d ${${gone:t}//$PATH_MARK//} ]] || rm -rf -- $gone 2>/dev/null
+done
+zsystem flock -u $lock_fd
+env "$BUILD_PHASE_ENV=1" $top/tools/rs/$HOLD slots $HOLD_PROFILE --quiet -- zsh ${0:A} || exit $?
+exec $own "$@"

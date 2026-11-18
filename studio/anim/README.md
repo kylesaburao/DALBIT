@@ -168,7 +168,7 @@ hanging relaxed), so they blend in and out.
 
 The poses are fitted to the place's furniture for an NPC scaled `Kit.ClubLife.NpcScale`
 (read from Kit through `studio/gates/kit_source.py`): the seat, table top, table depth, grill and work-top heights come from
-`plans/render_plan.py`. Hands reach their targets by IK (the plate, the glass, the lips, the
+`plans/render_plan.py` (frozen: the plan crate holds the same values, and `tools/rs/plan/tests/frozen_readers.rs` fails when they differ). Hands reach their targets by IK (the plate, the glass, the lips, the
 grill, the counter) and stay clear of the torso, the head, the lap and the furniture. The
 fit assumes a guest seated at a 6-seat table's chair (its centre `CHAIR_GAP + CHAIR_DEPTH / 2`
 from the table's edge) and staff standing `COUNTER_STAND_GAP` from a work top; at a 4-seat table
@@ -226,7 +226,7 @@ Ten animations for 6b2 (6b-design.md decisions 22, 44, 48-53, 68, 71; brief 23 i
 visits' moves (6a's `Tablet`, `Toast` and `Bow` serve the manager, toasts and the host). The
 standing ones are built and checked like the restaurant set (only the joints in Keys are keyed,
 so Roblox's idle and walk keep the legs; a once-off starts and ends at the standing rest, arms
-hanging). The cart's counter stands bar stools (`BAR_STOOL_SET` in `plans/render_plan.py`), so it
+hanging). The cart's counter stands bar stools (`BAR_STOOL_SET` in the plan crate, `tools/rs/plan`), so it
 is a `COUNTER_Z` work top and the cart moves use the restaurant set's work-top fit (the bartender
 `COUNTER_STAND_GAP` behind it). Bottles, ladles, towels, cards, pens, cameras and lightsticks are
 mimed.
@@ -429,7 +429,7 @@ The package:
 | `anims/rig.py` | the R15 rig model (segment lengths, body boxes, joint limits, the pose tree), the 3x3 rotation math, the pose builders (`arm`, `frame` with the legs' two-bone IK), the authoring tempo (`NOMINAL_BPM`), mirroring, forward kinematics, the arm IK (`Reach`, `solve_arm`), the ECLIPSE checks (`check`) and `self_test` |
 | `anims/npc.py` | the upper-body fit the restaurant, food, Celeb, Dining, features34 and portrait sets share: the furniture and hand targets from the plan and Kit, `upper` and its bodies (`sit`, `stand`, `work`), the keyed-pose groups, the rest poses (`REST`), `check_npc` and `build_upper_set` |
 | `anims/emit.py` | the rbxmx writer (`to_rbxmx`: the Pose tree, easing, KeyframeMarkers), the `out/` set folders, file names (`FILE_NAMES`) and `write_animation` |
-| `anims/sources.py` | the values read from elsewhere: plan constants from `plans/render_plan.py`, and Kit's values and source through the shared loader `studio/gates/kit_source.py` |
+| `anims/sources.py` | the values read from elsewhere: plan constants from the frozen `plans/render_plan.py` (guarded by `tools/rs/plan/tests/frozen_readers.rs`), and Kit's values and source through the shared loader `studio/gates/kit_source.py` |
 | `anims/sets/eclipse.py` | the phase 6e ECLIPSE moves |
 | `anims/sets/hardstyle.py` | the brief 18 item 16 hard and club moves |
 | `anims/sets/shop.py` | the shop's dances and emotes (`SHOP`, `SHOP_EMOTES`) |

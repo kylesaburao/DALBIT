@@ -21,7 +21,7 @@ dispatches the work to subagents and keeps only their conclusions.
   user, and commits.
 - Brief each subagent with files and the exact question, not your
   conclusion, and treat its result as a claim to check.
-- One writer at a time to the place, `render_plan.py`, `context_plan.py`,
+- One writer at a time to the place, the plan crate, `context_plan.py`,
   the README and the Build and Context modules. Read-only subagents may run
   in parallel. Independent steps run as parallel subagents; only place
   writes are serial.
@@ -29,7 +29,7 @@ dispatches the work to subagents and keeps only their conclusions.
 ## Which model
 
 - **Sonnet** (`model: "sonnet"`, DECISIONS D3) for trivial, mechanical or
-  other simple work: re-running `render_plan.py`/`export_luau.py` and `cmp`,
+  other simple work: re-running `plan render`/`plan export` and `cmp`,
   snapshot takes and diffs, literal greps, captures at given cameras,
   dashboard updates. This is a standing order for the director too: its
   regenerations, greps, snapshot checks, Studio reads, capture runs and other

@@ -65,7 +65,7 @@ the earlier briefs for that area's open items, so an old request isn't taken for
 
 ## Between builders
 
-- Only one builder owns the place, `render_plan.py`, the README, the modules
+- Only one builder owns the place, the plan crate (`tools/rs/plan`), the README, the modules
   and the shared docs at a time. Ownership moves only on a commit: the next
   builder's precondition is a clean tree at the director's commit that
   follows the last builder commit.

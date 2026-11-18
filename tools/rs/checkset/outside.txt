@@ -1,5 +1,4 @@
 docs/detail-notes/68/bays/bays.js
 plans/render_plan.py
-plans/export_luau.py
 studio/build/Plan.luau
 plans/sky-junction-c3.svg

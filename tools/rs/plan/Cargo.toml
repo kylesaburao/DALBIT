@@ -1,7 +1,7 @@
 [package]
 name = "plan"
 version = "0.1.0"
-description = "The Rust rewrite of plans/render_plan.py, export_luau.py and npc_approaches.py: the plan's values with Python's number types, Python's formatting, the floors' drawing, the checks, and the `plan` binary (`plan export OUT.luau`, `plan render OUT.svg`, `plan approaches`)."
+description = "The plan tool: the plan's constants with Python's number types, Python's formatting, the floors' drawing, the checks, and the `plan` binary (`plan export OUT.luau`, `plan render OUT.svg`, `plan approaches`); it replaced plans/render_plan.py, export_luau.py and npc_approaches.py."
 edition.workspace = true
 publish.workspace = true
 
@@ -15,6 +15,7 @@ luaupage = { path = "../luaupage" }
 
 [dev-dependencies]
 pysource = { path = "../pysource" }
+regex = { workspace = true }
 
 [lints]
 workspace = true

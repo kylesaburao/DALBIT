@@ -10,9 +10,10 @@ change affects what it describes.
 
 Companion files (outside the place, in the project folder k-bbq-roblox/):
   plans/sky-junction-c3.png   plan sheet: main floor, lower floor, section A-A
-  plans/render_plan.py        source of truth for every plan coordinate; it
-                              redraws the sheet and prints the clearance and
-                              walkability checks
+  tools/rs/plan               the plan crate, source of truth for every plan
+                              coordinate; tools/rs/bin/plan render redraws the
+                              sheet and prints the clearance and walkability
+                              checks, plan export writes Plan
   studio/context/context_plan.py
                               source of truth for every context value
                               (skyline, own tower, air taxis); it prints
@@ -156,7 +157,7 @@ Primary routes                          >= 12 studs
 Aisles between furniture groups         >= 6
 Furniture and room walls to any column  >= 6
 Every seat, room, door and zone must be reachable.
-render_plan.py enforces this every time it runs: it checks every registered
+The plan crate enforces this every time plan render runs: it checks every registered
 footprint against every column and the key walkways, then flood-fills each
 floor over a 0.5-stud point grid from the arrival point (main: the lobby
 spawn; lower: the stair foot), keeping only points whose exact distance to
@@ -493,7 +494,7 @@ Open kitchen      West of the core (x 6-36, y 134-168), under its own oak
                   aisles are 6.0 (west), 7.2 (east; 6.8 by the parked door
                   leaf) and 7.0 either side of the island.
 Dining zones      Each under an oak raft, laid out from Plan's DINING_*
-                  tuples (render_plan.py) and built by Build.Dining; mixed
+                  tuples (the plan crate) and built by Build.Dining; mixed
                   2- and 6-seat tables, staggered, with booths and
                   banquettes on the glass (item 7).
                   North dining, under two rafts with their joint at x
@@ -1648,7 +1649,7 @@ Lower floor       Private-room and open-floor tables are 8 x 5 and seat 4.
                   grill, its top's underside SOBAN_Z above the platform,
                   with four floor cushions round it (A16). Each carries its
                   number (section 6, Table numbers).
-Heights           Fitted to a seated R15 (render_plan.py): seat top +1.2 (feet
+Heights           Fitted to a seated R15 (the plan crate): seat top +1.2 (feet
                   on the floor), table top +2.6 with a 0.5 slab (the lap /
                   lower chest; the underside clears the knees), hood +8.2 to
                   +12.2, diameter 4.8 (4-seat 4.0). Terrace vent underside
@@ -4472,13 +4473,14 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
    two hooded grill tables, a piece of the portal with one cabana, lighting
    set to golden hour. Judge structure, materials and light together before
    building the rest.
-2. Layout changes go through plans/render_plan.py first: update it, rerun the
-   clearance check, re-render the sheet, then build.
+2. Layout changes go through the plan crate (tools/rs/plan) first: update it,
+   run tools/rs/bin/plan render (the clearance check), re-render the sheet,
+   run plan export, then build (docs/ops/plan.md).
 3. Keep this README current.
 4. Everything is built by the kit in ServerStorage.DalbitBuild, mirrored
    byte-for-byte in studio/build/:
-     Plan       generated from render_plan.py by plans/export_luau.py; never
-                edited by hand. Layout: positions, footprints, heights, door
+     Plan       generated from the plan crate by tools/rs/bin/plan export;
+                never edited by hand. Layout: positions, footprints, heights, door
                 sizes, wall thicknesses, fin angle, spawns, rails, and the
                 walkability TARGETS and ARRIVAL points.
      Kit        plan -> world mapping (Kit.world, Kit.yaw), Kit.SLICE,
@@ -4733,7 +4735,7 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
    Lights: every fixture builds its light (Kit.light from Kit.Light); no
    build step leaves one out.
    Build code holds no plan coordinates or finish values: layout changes go
-   into render_plan.py (then re-export Plan), finish changes into Kit. Its
+   into the plan crate (then re-export Plan), finish changes into Kit. Its
    only literals are 0, +/-1, halving and doubling, right-angle yaws, seat
    counts, TURN and UDim2.fromScale(1, 1); yaws that are not right angles
    (UMBRA's turned clusters and chairs) live only in Plan data.
@@ -4848,7 +4850,7 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
    seoul_below_locks, seoul_production_locks, seoul_landscape_base,
    seoul_towers_locks).
    studio/gates/locks.luau runs with the snapshot gates. A hand edit to
-   structure goes back into render_plan.py or the Kit, or a rebuild undoes
+   structure goes back into the plan crate or the Kit, or a rebuild undoes
    it (docs/TOOLING.md, "Structural lock").
 10. Joints (binding, the user, 2026-10-30; phase 5j): linear members that
    meet (rails, glass, dividers, trims, nosings, strips, edges, frames) build

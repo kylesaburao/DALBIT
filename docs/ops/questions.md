@@ -34,7 +34,7 @@ arrives, or when the director updates the user.
   state in one line how it works before the options.
 - **Find a place in the Plan before naming it** (2026-10-30: a brief sent the B2B DJs in through "the club's staff
   door", which ECLIPSE doesn't have, and the user asked "What is the club staff door?"). Before a door, aisle, room or
-  route goes into a brief, a proposal or an option, find it in `Plan.luau`, `plans/render_plan.py` or the Build
+  route goes into a brief, a proposal or an option, find it in `Plan.luau`, the plan crate (`tools/rs/plan`) or the Build
   modules and quote its key and plan x/y; if it can't be found, say "to be checked".
 - **Plain words, no ASCII diagrams** (the user, 2026-10-28, on ASCII section drawings in the club ceiling questions:
   they read as noise, not the space). Describe each option as what you'd see standing in the room. When a look

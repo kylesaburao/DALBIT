@@ -1,6 +1,9 @@
-//! The Rust rewrite of `plans/render_plan.py` (the sky-junction plan sheet and its checks), `plans/export_luau.py`
-//! (Plan.luau) and `plans/npc_approaches.py`, as one crate whose binary is `plan` (brief 62: a whole rewrite to
-//! byte-identical outputs; the Python stays the tool everyone runs until the switch).
+//! The plan tool: the sky-junction plan sheet and its checks, Plan.luau and the NPC approach survey, as one crate
+//! whose binary is `plan` (run as `tools/rs/bin/plan`). It is the source of truth for the plan's coordinates: a layout
+//! change is an edit of [`consts`] or of a floor's drawing, then `plan render` and `plan export`
+//! (`docs/ops/plan.md`). It replaced `plans/render_plan.py`, `export_luau.py` and `npc_approaches.py` at byte
+//! parity; those files are frozen, and `render_plan.py` stays on disk, read-only, while Python readers of its constants
+//! remain (`tests/frozen_readers.rs` holds those constants equal to this crate's).
 //!
 //! # Contracts for the porting stages
 //!
@@ -13,7 +16,7 @@
 //! - **Formatting** ([`pyfmt`]): `repr`/`str` and the f-string specs render_plan.py uses (`.Nf`, `W.Nf`, `g`, `W`,
 //!   `Wd`, `Ws`), and `html.escape`.
 //! - **Constants** ([`consts`]): every module-level constant of render_plan.py, under its Python name, with a
-//!   `render_plan.py:LINE` comment; the drift test (`tests/drift.rs`) holds each to the Python's line and expression.
+//!   `render_plan.py:LINE` comment naming where it was ported from in the frozen file.
 //! - **Sheet** ([`svg`], [`draw`], [`registry`], [`sector`], [`build`]): `main_plan` and `lower_plan` as the Python's
 //!   5c3 wrappers leave them, statement for statement, each building its SVG elements and registering what it draws in
 //!   a [`registry::Registry`] (the clearance registries as a build context: no globals); a `target` keeps the
@@ -24,7 +27,8 @@
 //!   TARGETS block); the exported set is pinned in [`exported::exported`].
 //! - **Approaches** ([`approaches`]): `plan approaches` prints what `npc_approaches.py` prints, from the same
 //!   registry: the seat groups, the walk grid with its named obstacles and the max-bottleneck search.
-//! - No file of the Python is read at run time; tests read the committed outputs as oracles.
+//! - No file of the Python is read at run time; the tests read the committed outputs (Plan.luau, the sheet and the
+//!   goldens under `tests/`) and run the frozen file only to compare the constants its readers take.
 
 pub mod approaches;
 pub mod build;

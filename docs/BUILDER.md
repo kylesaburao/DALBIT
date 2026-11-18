@@ -229,7 +229,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 ## You are an orchestrator for your phase
 
 "Delegate; keep your own context lean" above. You keep: decisions, questions to the
-director and commits. One writer at a time to the place, `render_plan.py`,
+director and commits. One writer at a time to the place, the plan crate (`tools/rs/plan`),
 the README and the Build modules; read-only subagents may run in parallel.
 Parallel implementers branch from a landed skeleton that already holds the shared types, ids, constants' one home and
 numeric helpers, plus every helper two or more packages will share (part writers, decoded state views, finish and name
@@ -256,7 +256,7 @@ the oldest idle worktrees' targets.
 1. **Design within the brief.** Send design questions and proposals to the
    director as one numbered list, each with options, a recommendation and
    your reasoning; the director asks the user and relays the answers into
-   your brief. Layout goes through `render_plan.py` first, with both checks
+   your brief. Layout goes through the plan crate first (`docs/ops/plan.md`), with both checks
    passing.
 2. **Build offline** in your worktree: code against `Plan` and `Kit`, with
    unparented and offline tests. Land on main with `tools/land.sh`

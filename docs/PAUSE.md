@@ -31,7 +31,7 @@ come back.
 
 A session is at a safe point when:
 
-- no subagent is writing to the place, `render_plan.py`, the README or a
+- no subagent is writing to the place, the plan crate, the README or a
   module (the current chunk is finished at a `flush` boundary, or stopped
   and its partial output listed);
 - Play mode is stopped and Studio is in Edit mode;
