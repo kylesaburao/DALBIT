@@ -41,12 +41,13 @@
 --   - clearance and the rig (items 46 and 69): every lit beam's target keeps LaserHeadroom's rule from its lens (over the
 --     crowd's clearance, under the ring rig, a roof beam through a gap);
 --   - the still limit (brief 55 item 19, with item 15: a hold ends by a step, never a blank): no lit beam still (its
---     direction exactly unchanged from sample to sample) longer than Score.HoldBeats; a layer dark by design since the
---     last sample (brief 76 item 3: the strobe lattice between flashes, LaserSnapShapes.darkByDesign) starts its runs
---     again;
+--     direction exactly unchanged from sample to sample) longer than Score.HoldBeats; a layer dark by design at any
+--     probe since the last sample (brief 76 item 3: the strobe lattice between flashes, LaserSnapShapes.darkByDesign,
+--     probed every DARK_PROBE_BEATS) starts its runs again;
 --   - high energy (brief 55 item 2): every frame of a build, a drop or a high bar lights a beam, but a build's dark beat,
---     a fired stretch's frames between its bursts (brief 76 item 2: LaserFire.isOn) and a stretch whose every layer is
---     dark by design (brief 76 item 14: the shockwave past its opening);
+--     a fired stretch's frames between its bursts (brief 76 item 2: LaserFire.isOn), the one off frame the engine keeps
+--     between two bursts (brief 76 item 24: partedBursts) and a stretch whose hero is dark by design, its accent dark
+--     with it (brief 76 item 14: the shockwave past its opening);
 --   - calm sections (brief 55 items 3 and 9): every frame of a calm section, intro or rest lights a beam, at most
 --     Engine.CalmBeams, at most one per laser (a venue-wide sheet or halo), and every such stretch turns once in
 --     Shapes.TurnBars.Soft bars (a slow sheet's or halo's sweep);
@@ -75,7 +76,8 @@
 --     sampling's own resolution), and a gate that refuses every onset leaves every fired stretch's chopped lasers dark;
 --     with no room show (ctx.steady, brief 76 item 22) no fired stretch's laser is chopped dark, flashes or flares;
 --   - slow frames (brief 76 item 24): the stadium techno track's first drop driven at 12, 17, 30 and 60 frames a second:
---     every laser it lights shows both lit and dark frames, and none stays lit longer than a burst gap, a frame and a downbeat hit (the hit runs into the burst after it);
+--     every laser it lights shows both lit and dark frames, and none stays lit longer than a burst gap, two frames and a
+--     downbeat hit (the hit runs into the burst after it; one frame is slack for a flash of about 3 frames);
 --   - group_chase's lone lasers (item 24): in EclipseTechnoPulse's group_chase build, a laser alone in its group shows
 --     both lit and dark frames within every two chase steps;
 --   - a STAFF force at the room level with no shape (item 21) draws each stretch's room shape and lights a beam.
@@ -174,6 +176,10 @@ local BAR_BEATS: number = ENGINE.Sections.BarBeats
 -- the checks' sample step in beats: item 27's fast chase step (a share of a bar), the finest step a shape moves on
 local STEP_BEATS: number = ENGINE.Score.ChaseStep.Fast * BAR_BEATS
 local SNAP: LaserSnapShapes.Tuning = ENGINE.Shapes.Room.Snap
+-- the still check's probe step for a layer dark by design between samples, in beats: half the strobe lattice's least
+-- dark span, the share of its least gap (Lattice.EveryBeats) a flash leaves off (1 - Engine.Fire.OnShare: brief 76
+-- item 24's hold lengthens a flash to at most OnShare of its gap), so no dark span falls between two probes
+local DARK_PROBE_BEATS: number = SNAP.Lattice.EveryBeats * (1 - TUNING.Fire.OnShare) / 2
 local LAYERS = LaserEngine.Layers
 local GENRE = LaserNames.Genre
 local LEVEL = LaserNames.Level
@@ -423,6 +429,14 @@ local function betweenBursts(engine: Engine, step: LaserDraw.Step): boolean
 	return step.fire ~= nil and not LaserFire.isOn(TUNING.Fire, step.fire, engine.frame)
 end
 
+-- whether the frame just evaluated is the off frame the engine's shown-burst rule keeps between two bursts (brief 76
+-- item 24: beams fire and cut off, so an off frame parts two bursts at any frame rate; LaserFrame's burstOn): the
+-- previous frame showed a burst (shownBefore, Engine.lastBurst before the evaluate) and this fired frame shows none.
+-- The rule clears after one off frame, so it allows exactly one between two bursts
+local function partedBursts(engine: Engine, step: LaserDraw.Step?, shownBefore: number?): boolean
+	return step ~= nil and step.fire ~= nil and shownBefore ~= nil and engine.lastBurst == nil
+end
+
 -- whether a shape is dark by its own rule (brief 76 items 3 and 14: the shockwave past its opening, the strobe lattice
 -- between flashes; LaserSnapShapes.darkByDesign) at the frame just drawn, or back beats before it in its bar
 local function darkByDesign(shape: string?, frame: LaserField.Frame, back: number): boolean
@@ -432,6 +446,20 @@ local function darkByDesign(shape: string?, frame: LaserField.Frame, back: numbe
 	local before = table.clone(frame)
 	before.beat -= back
 	return LaserSnapShapes.darkByDesign(shape, SNAP, before)
+end
+
+-- whether a shape went dark by its own rule at some point in the window beats before the frame just drawn, probed every
+-- DARK_PROBE_BEATS (brief 76 item 24: a held lattice flash can outlast half a sample step, so one probe at the
+-- midpoint misses the dark between two flashes)
+local function darkWithin(shape: string?, frame: LaserField.Frame, window: number): boolean
+	local back = DARK_PROBE_BEATS
+	while back < window do
+		if darkByDesign(shape, frame, back) then
+			return true
+		end
+		back += DARK_PROBE_BEATS
+	end
+	return false
 end
 
 -- one track's measures over its samples
@@ -476,8 +504,8 @@ local function beamsInto(
 	local rig = engine.rig
 	-- a layer whose shape went dark by design since the last sample (the lattice between its flashes, finer than the
 	-- samples) starts its beams' still runs again
-	local heroOff = darkByDesign(out.hero, engine.frame, STEP_BEATS / 2)
-	local accentOff = darkByDesign(out.accent, engine.frame, STEP_BEATS / 2)
+	local heroOff = darkWithin(out.hero, engine.frame, STEP_BEATS)
+	local accentOff = darkWithin(out.accent, engine.frame, STEP_BEATS)
 	for i, beams in out.beams do
 		for k, b in beams do
 			local id = `{i}:{k}`
@@ -522,8 +550,16 @@ local function doubledIn(out: LaserEngine.Out): boolean
 	return false
 end
 
--- the frame's lit beams into the measure: dark high-energy frames outside a dark beat, dark or crowded calm frames
-local function lightsInto(m: Measure, engine: Engine, step: LaserDraw.Step?, out: LaserEngine.Out, beat: number)
+-- the frame's lit beams into the measure: dark high-energy frames outside a dark beat, dark or crowded calm frames;
+-- parted whether the engine's shown-burst rule kept the frame off between two bursts (partedBursts)
+local function lightsInto(
+	m: Measure,
+	engine: Engine,
+	step: LaserDraw.Step?,
+	out: LaserEngine.Out,
+	beat: number,
+	parted: boolean
+)
 	if step == nil then
 		return
 	end
@@ -531,10 +567,10 @@ local function lightsInto(m: Measure, engine: Engine, step: LaserDraw.Step?, out
 	local darkBeat = step.darkBeat
 	local inDarkBeat = darkBeat ~= nil and beat >= darkBeat and beat < darkBeat + 1
 	local high = table.find(HIGH_SET, step.phase) ~= nil or (step.phase == LaserNames.Phase.Main and bar.high)
-	-- brief 76 items 3 and 14: a stretch whose every layer is dark by design (the shockwave past its opening) is dark
+	-- brief 76 items 3 and 14: a stretch whose every layer is dark by design (the shockwave past its opening) is dark;
+	-- an accent goes dark with a hero dark by design, in sync (brief 76 item 4; LaserFrame's drawStep)
 	local designed = darkByDesign(out.hero, engine.frame, 0)
-		and (step.accent == nil or darkByDesign(out.accent, engine.frame, 0))
-	if high and not inDarkBeat and out.lit == 0 and not betweenBursts(engine, step) and not designed then
+	if high and not inDarkBeat and out.lit == 0 and not betweenBursts(engine, step) and not designed and not parted then
 		m.darkHigh += 1
 	end
 	if table.find(CALM_SET, step.phase) ~= nil then
@@ -614,14 +650,16 @@ local function measure(venue: Venue, engine: Engine): Measure
 	local beat = engine.barStarts[1]
 	while beat < engine.endBeat do
 		ctx.beat = beat
+		local shownBefore = engine.lastBurst
 		local out = LaserEngine.evaluate(engine, ctx, nil)
 		local step = stepAt(engine, beat)
+		local parted = partedBursts(engine, step, shownBefore)
 		m.samples += 1
 		m.maxBeams = math.max(m.maxBeams, out.lit)
 		if out.lit > venue.rig.cap and not inBurst(engine, step, beat) then
 			m.overCap += 1
 		end
-		lightsInto(m, engine, step, out, beat)
+		lightsInto(m, engine, step, out, beat, parted)
 		local hold = engine.holdBeats
 		beamsInto(m, engine, out, beat, hold, runs)
 		local burstTurn = step ~= nil and step.star ~= nil and beat == engine.bars[step.startBar].startBeat + 1
@@ -1116,7 +1154,7 @@ end
 
 -- slow frames (brief 76 item 24): a client drawing fewer frames a second than the drop has bursts still sees every laser
 -- go off between its bursts: at each frame rate, each laser that lights in the stadium techno track's first drop shows
--- both lit and dark frames, and no lit run outlasts one burst gap and a frame
+-- both lit and dark frames, and no lit run outlasts one burst gap, two frames and a downbeat hit
 do
 	local FLASH = Kit.ClubLife.Show.Flash
 	local FPS = { 12, 17, 30, 60 }
@@ -1197,12 +1235,13 @@ do
 				`{venue.name}: at {fps} frames a second every laser lit in {key}'s first drop also shows an off frame ({steady} stay lit)`
 			)
 			-- a lit run is at most one burst gap and a frame, and a downbeat's white hit (HitBeats), shown on top, may run
-			-- into the burst that follows it
-			local bound = longestEvery * longestBeat + frame + engine.hitBeats * longestBeat
+			-- into the burst that follows it; plus one frame's slack (item 24: a flash is "about 3 frames on", so a run
+			-- may land a frame long at the frame rate)
+			local bound = longestEvery * longestBeat + 2 * frame + engine.hitBeats * longestBeat
 			print(`INFO {fps} frames a second: the longest lit run is {longest} s ({longestAt}), bound {bound}`)
 			check(
 				longest <= bound + 1e-9,
-				`{venue.name}: at {fps} frames a second no laser stays lit longer than a burst gap, a frame and a downbeat hit ({longest} s, bound {bound})`
+				`{venue.name}: at {fps} frames a second no laser stays lit longer than a burst gap, two frames and a downbeat hit ({longest} s, bound {bound})`
 			)
 		end
 	end

@@ -35,11 +35,6 @@
 --   LaserFire.isOn(tuning, fire, frame) -> boolean  whether a beam drawn in this frame is on: fire is the stretch's
 --                                                   firing record (LaserDraw.Step.fire, nil: steady), frame its
 --                                                   timing (LaserField.Frame)
---   LaserFire.pieceHolds(tuning, fire, frame, stepBeats) -> boolean   whether the burst's piece inside the frame's
---                                                   step lasts at least the stretch's hold (a drop's first bar's peak
---                                                   hold): a shape that moves its lit place every stepBeats (from the
---                                                   shape's first bar) shows a burst only in pieces that hold, so a
---                                                   burst a step boundary clips never leaves a sliver
 --   LaserFire.floors(tuning, secondsPerBeat) -> (on, gap)   the least a laser's flash lasts and the least gap between
 --                                                   two, in beats at that beat length: HoldFrames' seconds, and that
 --                                                   over OnShare with the flash gap as its floor (0, 0 for no finite
@@ -69,8 +64,7 @@ export type Tuning = {
 -- a stretch's firing record: the phase whose rule it fires by; firstBar the frame.bar its build ramp starts at and bars
 -- the bars the ramp runs across; everyBeats the least gap in beats at the stretch's fastest beat (a drop: its own
 -- gap, the header's drop rule); peakEveryBeats a drop's first bar's gap (nil: no peak bar, the stretch's own gap);
--- barBeats the beats in a bar; holdBeats and peakHoldBeats the hold in beats at the stretch's fastest beat, a drop's
--- first bar's the peak one (nil with peakEveryBeats)
+-- barBeats the beats in a bar
 export type Fire = {
 	phase: LaserNames.Phase,
 	firstBar: number,
@@ -78,8 +72,6 @@ export type Fire = {
 	everyBeats: number,
 	peakEveryBeats: number?,
 	barBeats: number,
-	holdBeats: number,
-	peakHoldBeats: number?,
 }
 
 local PHASE = LaserNames.Phase
@@ -155,12 +147,10 @@ function LaserFire.record(
 	end
 	local every = gap
 	local peak: number? = nil
-	local peakHold: number? = nil
 	if phase == PHASE.Drop then
 		every = LaserFire.halving(gap)
 		if dropStart then
 			peak = finest(leastGap(tuning, tuning.PeakHoldFrames, secondsPerBeat), tuning.PeakDivisors)
-			peakHold = holdSeconds(tuning, tuning.PeakHoldFrames) / secondsPerBeat
 		end
 	end
 	return table.freeze({
@@ -170,8 +160,6 @@ function LaserFire.record(
 		everyBeats = every,
 		peakEveryBeats = peak,
 		barBeats = barBeats,
-		holdBeats = holdSeconds(tuning, tuning.HoldFrames) / secondsPerBeat,
-		peakHoldBeats = peakHold,
 	})
 end
 
@@ -194,19 +182,6 @@ end
 function LaserFire.burst(tuning: Tuning, fire: Fire, frame: Frame): (number, number)
 	local every, on = LaserFire.grid(tuning, fire, frame.bar)
 	return every * math.floor(math.max(frame.beat, 0) / every), on
-end
-
-function LaserFire.pieceHolds(tuning: Tuning, fire: Fire, frame: Frame, stepBeats: number): boolean
-	if not (stepBeats > 0) then
-		return true
-	end
-	local start, on = LaserFire.burst(tuning, fire, frame)
-	local peak = fire.peakHoldBeats
-	local holdBeats = if peak ~= nil and math.floor(frame.bar) <= fire.firstBar then peak else fire.holdBeats
-	-- the step holding the frame: steps count from the shape's first bar, so a bar's start is whole bars in
-	local barStart = math.floor(frame.bar) * frame.barBeats
-	local stepStart = math.floor((barStart + frame.beat) / stepBeats) * stepBeats - barStart
-	return math.min(start + on, stepStart + stepBeats) - math.max(start, stepStart) >= holdBeats
 end
 
 function LaserFire.isOn(tuning: Tuning, fire: Fire?, frame: Frame): boolean
