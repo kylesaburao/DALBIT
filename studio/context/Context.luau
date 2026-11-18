@@ -3,9 +3,11 @@
 -- studio/context/context_plan.py); building values, the plan -> world mapping, the palette
 -- and the part helpers come from DalbitBuild (Plan, Kit; the folder the sibling BuildRoot names), required read-only.
 --
--- This module is the context's public face and its one wiring point: it owns Context.Finish (the finishes the user
--- approved, 2026-10-28) and hands it to the siblings that build with it (a sibling can't require this module), then
--- exposes their functions under the names other modules call. The siblings, each with its own contract:
+-- This module is the context's public face: it owns Context.Finish (the finishes the user approved, 2026-10-28) and
+-- exposes the siblings' functions under the names other modules call. The siblings that build with the finishes take
+-- them as an argument (a sibling can't require this module), made by ContextParts when a function below is called, so
+-- this module holds no call that could change Context.Finish after it (the Seoul finish readers read the table from
+-- this file's text). The siblings, each with its own contract:
 --   ContextTypes        the shared types
 --   ContextGeom         plan-frame helpers: the part options, the floor grid, faces, boxes on faces
 --   ContextMembers      plates, prisms, bars, ring beams, fins, ribs, chamfered squares, breakpoints
@@ -20,13 +22,14 @@
 --   ContextTower        a skyline tower and the skyline
 --   ContextOwnTower     Dalbit's own tower
 --   ContextTaxi         the air-taxi craft and the air taxis
+--   ContextParts        the parts above, made with Context.Finish
 --
 -- Contract (every function below is another module's to call):
 --   Context.Plan            ContextPlan
 --   Context.Finish          the context's finishes by name (Context.Finish.NightGlow's colour is the city lights')
 --   Context.segment(m, s), Context.junction(m, j), Context.mast(m, c, z0, zt, h), Context.crown(m, c, hx, hy, zb, h,
 --   mast, braces), Context.bridge(m, a, b, z, ra, rb, truss), Context.stack(k, s), Context.maple(m, t, Z, sink, f),
---   Context.garden(m, g), Context.designs[name](k, D)      the shared constructors and the design recipes
+--   Context.garden(m, g)                                    the shared constructors
 --   Context.tower(folder, t), Context.skyline(folder), Context.ownTower(folder), Context.taxi(folder, name),
 --   Context.taxis(root)                                     the skyline tower, every tower, Dalbit's own tower, one air
 --                                                           taxi and the air taxis
@@ -38,18 +41,9 @@ local CP = require(script.Parent.ContextPlan)
 local P = Kit.Palette
 local M = Enum.Material
 local rgb = Color3.fromRGB
-local ContextShaft = require("./ContextShaft")
-local ContextJunction = require("./ContextJunction")
-local ContextCrown = require("./ContextCrown")
 local ContextBridge = require("./ContextBridge")
-local ContextStack = require("./ContextStack")
 local ContextGarden = require("./ContextGarden")
-local ContextDesignsTradition = require("./ContextDesignsTradition")
-local ContextDesignsNature = require("./ContextDesignsNature")
-local ContextDesignsSlabs = require("./ContextDesignsSlabs")
-local ContextTower = require("./ContextTower")
-local ContextOwnTower = require("./ContextOwnTower")
-local ContextTaxi = require("./ContextTaxi")
+local ContextParts = require("./ContextParts")
 
 local Context = {}
 Context.Plan = CP
@@ -92,58 +86,64 @@ for name, v in SIGNATURE do
 	F[name] = CP.SIGNATURE_FINISHES[name] and v[1] or v[2]
 end
 
--- The siblings that build with the finishes, and the design recipes they and the tower take.
-local shaft = ContextShaft.new(F)
-local junction = ContextJunction.new(F)
-local crown = ContextCrown.new(F)
-local stack = ContextStack.new(F, shaft)
-local garden = ContextGarden.new(F)
-local deps = {
-	F = F,
-	floorLine = shaft.floorLine,
-	stack = stack.stack,
-	junction = junction.junction,
-	garden = garden.garden,
-	towers = CP.TOWERS,
-}
-local tradition = ContextDesignsTradition.new(deps)
-local nature = ContextDesignsNature.new(deps)
-local slabs = ContextDesignsSlabs.new(deps)
-Context.designs = {
-	hanji_lantern = tradition.hanji_lantern,
-	dancheong_frame = slabs.dancheong_frame,
-	jade_pagoda = tradition.jade_pagoda,
-	dragon_garden = nature.dragon_garden,
-	lotus_star = nature.lotus_star,
-	bamboo_prism = nature.bamboo_prism,
-	ink_stone = tradition.ink_stone,
-	garden_breaks = nature.garden_breaks,
-	sky_park = slabs.sky_park,
-	conservatory_ring = slabs.conservatory_ring,
-}
-local skyline = ContextTower.new(Context.designs)
-local ownTower = ContextOwnTower.new(shaft.segment, junction.junction, crown.crown)
-local taxi = ContextTaxi.new(F)
+-- The parts that build with the finishes, made when a function below runs.
+local function parts()
+	return ContextParts.new(F)
+end
 
-Context.segment = shaft.segment
-Context.junction = junction.junction
-Context.mast = crown.mast
-Context.crown = crown.crown
 Context.bridge = ContextBridge.bridge
-Context.stack = stack.stack
 Context.maple = ContextGarden.maple
-Context.garden = garden.garden
-Context.tower = skyline.tower
-Context.skyline = skyline.skyline
-Context.ownTower = ownTower.ownTower
-Context.taxi = taxi.taxi
-Context.taxis = taxi.taxis
+
+function Context.segment(m, s)
+	parts().shaft.segment(m, s)
+end
+
+function Context.junction(m, j)
+	parts().junction.junction(m, j)
+end
+
+function Context.mast(m, c, z0, zt, h)
+	parts().crown.mast(m, c, z0, zt, h)
+end
+
+function Context.crown(m, c, hx, hy, zb, h, mast, braces)
+	parts().crown.crown(m, c, hx, hy, zb, h, mast, braces)
+end
+
+function Context.stack(k, s)
+	parts().stack.stack(k, s)
+end
+
+function Context.garden(m, g)
+	parts().garden.garden(m, g)
+end
+
+function Context.tower(folder, t)
+	return parts().skyline.tower(folder, t)
+end
+
+function Context.skyline(folder)
+	parts().skyline.skyline(folder)
+end
+
+function Context.ownTower(folder)
+	return parts().ownTower.ownTower(folder)
+end
+
+function Context.taxi(folder, name)
+	return parts().taxi.taxi(folder, name)
+end
+
+function Context.taxis(root)
+	return parts().taxi.taxis(root)
+end
 
 -- Everything: the skyline, Dalbit's own tower and the air taxis, into root.
 function Context.build(root)
-	Context.skyline(Kit.folder(root, "Skyline"))
-	Context.ownTower(root)
-	Context.taxis(root)
+	local p = parts()
+	p.skyline.skyline(Kit.folder(root, "Skyline"))
+	p.ownTower.ownTower(root)
+	p.taxi.taxis(root)
 	return root
 end
 
