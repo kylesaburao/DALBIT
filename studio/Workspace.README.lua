@@ -5791,8 +5791,7 @@ Park lift       Kit.Lifts.Park (brief 66 items 21.2 and 21.33): a bank of
                 Park.Ride with everyone aboard. With no park
                 part in the place the bank stays off silently; with some
                 found and one missing or found twice it warns and stays
-                off. Offline tests: studio/lifts/tests/parkgeometry.luau
-                and parkrun.luau (towerrun.py's second case).
+                off. Offline test: studio/lifts/tests/parkgeometry.luau.
 Tower banks     Lift banks in other towers and below the street, declared
                 by data: Tower records (ServerScriptService.DalbitLifts.
                 LiftTowers, pure Luau: its header and types give the
