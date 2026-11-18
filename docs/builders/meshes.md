@@ -21,7 +21,13 @@
   m8's). wt/dump = origin/food-72v 8aecbe2f2 + meshes-72's dump script (for the vessel part of specs_v3).
 - To fix in the judge round: `vessel=True` only where a flair slot exists (Plate, SojuGlass per FoodRecipes): m5's
   PintGlassBody and m8's bodies should drop it.
-- Judge rounds: 0 for every item (no render judged yet).
+- Judge rounds (round 1 judged on specs_v3): m2 plate PASS, plated_steamed_rice PASS, plated_japchae 1 (MINOR),
+  plated_default 1 (MINOR); m4 all 8 at 1 (stews and plated stews failed export on the Palette gap; kimchi s8 MAJOR
+  20,724 tris); everything else 0. Rendered awaiting judge: m3 sesame, chocolate, corn dogs, tea set.
+- Run-lane state: specs_v3.json (98 items; r1 copy specs_v3_r1.json) to be re-dumped with the full Palette (meshes-72
+  9250e7857) via scratch/lane/dump.sh (dumps + merge.py) before the next family. Run scripts pass
+  `--python-exit-code 1` (Blender otherwise exits 0 after a traceback). Queue left: m3 bingsu, pajeon, hotteok; m2
+  and m4 reruns after their fix rounds; m1, m6, m7, m5, m8.
 - Run lane (approved): on the director's "run", one queue job runs strictly one tablemeshes call at a time: specs_v3
   dump from meshes-72, vessel dump from wt/dump, then each family's next_run.sh on specs_v3 (m2, m4, m3, m1, m6, m7,
   m5, m8), a Sonnet judge after each family.
