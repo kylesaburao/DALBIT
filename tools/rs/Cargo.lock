@@ -858,6 +858,7 @@ dependencies = [
  "kit",
  "luaubundle",
  "mhold",
+ "serde",
  "serde_json",
 ]
 

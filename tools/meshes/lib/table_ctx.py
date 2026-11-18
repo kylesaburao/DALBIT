@@ -159,7 +159,7 @@ class TableCtx:
 
     # ---- tags
     def tag(self, obj, role, stages=None, maps=None, uniform=None, side=None, model=None, part=None,
-            alpha=False, finish=None, own_maps=False):
+            alpha=False, finish=None, own_maps=False, vessel=False):
         """Marks a mesh object for the table pipeline.
 
         role: ROLE_*. stages: the stage names it shows in (default every stage). model: the nested Model it sits in at
@@ -169,8 +169,12 @@ class TableCtx:
         shared swatch), alpha=True to bake the colour map's alpha from the material's Alpha input (an overlay),
         own_maps=True to give it its own texture set named after the mesh instead of a place in the item atlas (a
         vessel shared by several items). tone, fat, sear: side 1|2; sear implies alpha.
-        liquid: finish defaults to the Liquid piece's. glow: finish required. A textured mesh may name a finish too:
-        the runtime gives the MeshPart that finish's Transparency (a see-through glass body)."""
+        vessel=True flags a solid mesh as the vessel of a plate or cup flair slot (a plate, a cup's glass): the mesh a
+        worn flair replaces, its food or liquid staying.
+        liquid: finish defaults to the Liquid piece's. glow: finish required. A liquid or rider tagged with a stage
+        subset is that stage's own mesh (its own box, cf and full height), for a flared vessel whose one liquid shape
+        would poke through the wall as the level falls. A textured mesh may name a finish too: the runtime gives the
+        MeshPart that finish's Transparency (a see-through glass body)."""
         assert role in ROLES, role
         st = list(stages) if stages is not None else list(self.stages)
         assert st and all(s in self.stages for s in st), "%s: stages %r not in %r" % (obj.name, st, self.stages)
@@ -178,6 +182,8 @@ class TableCtx:
         obj["stages"] = st
         obj["model"] = model or ""
         obj["part"] = part or ""
+        obj["vessel"] = bool(vessel)
+        assert not vessel or role == ROLE_SOLID, "%s: only a solid mesh is a vessel" % obj.name
         obj["placements"] = []  # extra placements: ctx.copy
         if role in TEXTURED_ROLES:
             obj["maps"] = list(maps or DEFAULT_MAPS)
