@@ -4,7 +4,7 @@
 -- move's frame (plate (68, 134) on site (1460.116, 231.491), yaw -30.928, raised to 12) the anchor stands where it
 -- should, a plate step keeps its length, points and directions round-trip within float error, and the yaw comes back
 -- off an Orientation's Y without turning 180 into -180. The Vector3 and CFrame builders (toWorld, toWorldVector,
--- toPlate, cframe, setModel's move) need Roblox's types: studio/build/tests/on_frame.luau checks them on the build mock
+-- toPlate, cframe, setModel's move) need Roblox's types, so no offline test checks them
 -- (setModel at the identity is checked here: it touches nothing). Run from the repo root:
 --   luau studio/build/tests/building_frame.luau
 -- Prints one line per check and "ALL PASS"; errors on a failure.

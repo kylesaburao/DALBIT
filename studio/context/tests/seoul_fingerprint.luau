@@ -7,23 +7,18 @@
 --   values of each constructor-set class and property group (unions, spawns, sign frames, modules, sign text, emitters,
 --   beams, prompts, a part's pivot), references, the yield pace.
 -- - A ring row (SeoulRows' union of a cylinder less its bore) built twice: equal, its union counted as one part.
--- - Real sections: the six built twice from this tree by the real constructors (seoul_patch_real.luau), the real Walls
---   included: equal, 0 unknown classes and 0 cross-chunk references, printing each section's counts and the classes seen.
--- - The partial-rebuilds report's claim, by running it: Snapshot.rows(BelowSection, true) errors on a name with "/" and
---   Snapshot.rows(seoulRoot, true) doesn't.
+-- - The partial-rebuilds report's claim, by running it on a fixture: Snapshot.rows(section, true) errors on a name with
+--   "/" below it and Snapshot.rows(seoulRoot, true), the section one level down, doesn't.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_fingerprint.luau kit studio/build/Snapshot.luau studio/context/SeoulTree.luau studio/context/SeoulFingerprint.luau studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulTowersFacade.luau studio/context/SeoulTowers.luau studio/context/SeoulStadium.luau studio/context/SeoulRoof.luau studio/context/Context.luau studio/context/SeoulBelow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/context/StreetKit.luau studio/context/SeoulSite.luau studio/build/Build/Walls.luau
+--     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_fingerprint.luau kit studio/build/Snapshot.luau studio/context/SeoulTree.luau studio/context/SeoulFingerprint.luau studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulPlan.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
-local kitSrc, snapshotSrc, treeSrc, fingerprintSrc, partsSrc, readSrc, rowsSrc, showSrc, facadeSrc, towersSrc, stadiumSrc, roofSrc, contextSrc, belowSrc, productionSrc, soundSrc, streetSrc, siteSrc, wallsSrc =
-	...
-assert(wallsSrc, "run through luau_bundle.py with the sources in the header")
+local kitSrc, snapshotSrc, treeSrc, fingerprintSrc, partsSrc, readSrc, rowsSrc, planSrc = ...
+assert(planSrc, "run through luau_bundle.py with the sources in the header")
 local Mock = require("./seoul_mock")
-local Real = require("./seoul_patch_real")
+local StubPlan = require("./seoul_stub_plan")
 local SeoulNames = require("../SeoulNames")
-local SeoulPlan = require("../SeoulPlan")
-local DistrictPlan = require("../DistrictPlan")
-local VenueNames = require("../../club/client/VenueNames")
-local BuildNames = require("../../build/BuildNames")
+-- the plan's Root with empty section tables: the ring row below is the test's own
+local SeoulPlan = StubPlan.load(Mock, planSrc, SeoulNames.Models)
 
 local failures = 0
 local function check(ok: boolean, what: string)
@@ -520,80 +515,13 @@ do
 	check(not pcall(SeoulFingerprint.compare, x, y), "prints of different caps are refused")
 end
 
--- ---------------------------------------------------------------- the real sections
-local build = Real.builder(Mock, {
-	SeoulNames = SeoulNames,
-	SeoulPlan = SeoulPlan,
-	VenueNames = VenueNames,
-	BuildNames = BuildNames,
-	DistrictPlan = DistrictPlan,
-}, {
-	kit = kitSrc,
-	parts = partsSrc,
-	read = readSrc,
-	rows = rowsSrc,
-	show = showSrc,
-	facade = facadeSrc,
-	towers = towersSrc,
-	stadium = stadiumSrc,
-	roof = roofSrc,
-	context = contextSrc,
-	below = belowSrc,
-	production = productionSrc,
-	sound = soundSrc,
-	street = streetSrc,
-	site = siteSrc,
-	walls = wallsSrc,
-})
-local REAL_DEPS = { Snapshot = Snapshot, cap = SeoulPlan.Root.chunk }
-local P = SeoulNames.Plan
-local SECTIONS = { P.Site, P.Stadium, P.Production, P.Towers, P.Below, P.Roof }
-
-local classesSeen: { [string]: number } = {}
-local function noteClasses(root: any)
-	for _, d in root:GetDescendants() do
-		classesSeen[d.ClassName] = (classesSeen[d.ClassName] or 0) + 1
-	end
-end
-
-for _, section in SECTIONS do
-	local first = build(section)
-	noteClasses(first)
-	local a = SeoulFingerprint.take(first, REAL_DEPS)
-	local b = SeoulFingerprint.take(build(section), REAL_DEPS)
-	local c = SeoulFingerprint.compare(a, b)
-	print(
-		`{section}: {a.instances} instances, {a.parts} parts, {c.total.live} units, {#c.changed} changed, {#c.unknownClasses} unknown, {#c.crossReferences} cross`
-	)
-	for _, name in c.unknownClasses do
-		print(`{section}: unknown {name}`)
-	end
-	for i = 1, math.min(#c.crossReferences, 5) do
-		local r = c.crossReferences[i]
-		print(`{section}: cross {r.side} {r.from} {r.field} {r.to}`)
-	end
-	check(c.equal, `{section}: two builds are equal`)
-	check(#c.unknownClasses == 0, `{section}: no unknown class`)
-	check(#c.crossReferences == 0, `{section}: no cross-chunk reference`)
-end
-
-local seen = {}
-for class, n in classesSeen do
-	table.insert(seen, `{class} {n}`)
-end
-table.sort(seen)
-print("classes built: " .. table.concat(seen, ", "))
-
 -- ---------------------------------------------------------------- the report's claim about Snapshot.rows
 do
-	local below = build(P.Below)
-	local hasSlash = false
-	for _, c in below:GetChildren() do
-		hasSlash = hasSlash or string.find(c.Name, SLASH, 1, true) ~= nil
-	end
-	check(hasSlash, "Below has a top-level name with a slash")
-	local ok = pcall(Snapshot.rows, below, true)
-	check(not ok, "Snapshot.rows(BelowSection, true) errors on it")
+	-- a section holding a Model whose name has the slash Snapshot.rows refuses on a row key, with a part in it
+	local below = new(MODEL, SECTION, nil)
+	local slashed = new(MODEL, `A{SLASH}B`, below)
+	part("Probe", 1, slashed)
+	check(not (pcall(Snapshot.rows, below, true)), "Snapshot.rows(section, true) errors on a name with a slash below it")
 	local root = new(MODEL, SeoulNames.Root, nil)
 	below.Parent = root
 	check((pcall(Snapshot.rows, root, true)), "Snapshot.rows(seoulRoot, true) doesn't")

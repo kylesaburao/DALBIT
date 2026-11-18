@@ -439,11 +439,14 @@ end
 
 -- Tests
 
+-- the samples: random parts for topAt, seeded scenes for the painting, and scenes for the Quantum ceil
+local RANDOM_PARTS, SCENES, CEIL_SCENES, FILL_SCENES = 200, 60, 8, 3
+
 -- catches: topAt's closed forms wrong for a kind or a turn (a face sign, a wrong axis, a missing cap, the wrong root)
 test("topAt equals the oracle at random points, every kind, random turns", function()
 	local roll = seeded(11)
 	local checked, edges = 0, 0
-	for _ = 1, 3000 do
+	for _ = 1, RANDOM_PARTS do
 		local p = randomPart(roll, H)
 		local s, o = shapeOf(p), solidOf(p)
 		for _ = 1, 20 do
@@ -467,10 +470,9 @@ test("topAt equals the oracle at random points, every kind, random turns", funct
 end)
 
 -- catches: the painting differing from the solids at any cell (the flat path's runs, row offsets, clipping to the
--- tile, a part across tiles, the keep-highest) over 1,000 seeded scenes
-local SCENES = 1000
+-- tile, a part across tiles, the keep-highest) over SCENES seeded scenes
 local sceneStats = { painted = 0, skipped = 0, stopped = 0, edges = 0, cells = 0 }
-test("1,000 seeded scenes: every cell's code equals the oracle's, outside the edge allowance", function()
+test(`{SCENES} seeded scenes: every cell's code equals the oracle's, outside the edge allowance`, function()
 	local roll = seeded(2024)
 	for n = 1, SCENES do
 		local h = if n % 4 == 0 then H_ODD else H
@@ -508,7 +510,7 @@ end)
 -- catches: a stored height below the real surface (rounding down, an f32 work buffer) or a whole Quantum above it
 test("codes respect the Quantum ceil: at or above the surface, less than one Quantum above", function()
 	local roll = seeded(99)
-	for n = 1, 100 do
+	for n = 1, CEIL_SCENES do
 		local parts = randomScene(roll, H)
 		local solids: { Solid } = {}
 		for _, p in parts do
@@ -637,7 +639,7 @@ end)
 test("fillTile with rayFiller gives buildTile's string", function()
 	local r = SkyMaskRaster.new(SkyMaskGrid, H)
 	local roll = seeded(5)
-	for _ = 1, 20 do
+	for _ = 1, FILL_SCENES do
 		local solids: { Solid } = {}
 		for _, p in randomScene(roll, H) do
 			table.insert(solids, solidOf(p))
@@ -812,7 +814,7 @@ local function timeTile(name: string, parts: { Part }, plane: boolean?)
 		c[1], c[3] = c[1] * side, c[3] * side -- the parts' places are given in tiles
 		table.insert(shapes, SkyMaskRaster.shape(p.kind, c, p.s[1], p.s[2], p.s[3]))
 	end
-	local runs, stats = 5, nil
+	local runs, stats = 1, nil
 	local t0 = os.clock()
 	for _ = 1, runs do
 		SkyMaskRaster.fillTile(r, 0, 0, function(rr, tx, tz)

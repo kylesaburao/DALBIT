@@ -84,7 +84,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `graph` | none (library) | nothing; the shared build engine: element nodes keyed by fingerprints, early cutoff, a parallel deterministic executor on the machine pool, and the manifest |
 | `hudicons` | `hudicons` | `tools/hud/icon_shapes.py`, whole, at byte parity: generates `studio/player/client/HudIconShapes.luau`, the HUD icons as GUI shapes, from the HUD spec's `ICONS` (`docs/ui-spec/moonlight-hud/source/generator/kit.py`, read from its text by a strict reader of that one expression, never run); run through its wrapper `bin/hudicons` (built from the checkout it is run in under `mhold slots build`, as `bin/which_suites` is; `hudicons/tests/wrapper_test.rs`); `--check` compares the committed file (the `player/tests/hud_icons.sh` suite runs it), `--stats` prints the segment counts |
 | `keepout` | none (library) | nothing: keep-outs for every plan generator (`docs/ops/rules.md` "Construction architecture"): `KeepOut` (owner, a named class, its solid grown by a named clearance), a `Registry` on `spatial`'s grid answering in key order with each solid prepared once, keep-out tiles for the graph (`TileGrid`, tile node ids and inputs through `graph::tile_inputs`, `TileKeepOuts`, merging), placement by construction (`clear_linear` on the prepared solids, `clear_panel`, `first_clear`) and the `violations` assertion, with one overlap predicate shared by placement and checks; serde values for the graph cache (it turns on geom's `serde` feature), pure, no I/O |
-| `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line; `Kit::load_module` reads another module the same way (Context.luau's finish table), and a loop's write keyed by the keys of a known table marks only those fields |
+| `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_modules.txt` lists them, the list `kit_source.py` reads too, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line; `Kit::load_module` reads another module the same way (Context.luau's finish table), and a loop's write keyed by the keys of a known table marks only those fields |
 | `luaubundle` | `mockrun` (run as `tools/rs/bin/mockrun`) | `studio/context/tests/boutique.sh` (`mockrun boutique`) and the library part of `studio/gates/luau_bundle.py` and `studio/gates/kit_source.py` the Rust tools that run Luau share (trackanalysis's key printers, numerics' compiler): Kit's files and chunk, a source's text, the wrap of a script as a function of its sources with further argument expressions before its closing call, the private tree (a temporary folder with a copy of the repo's top folder, symlinks replaced by copies) with the script at a virtual path in it, luau's flags (native, or plain when asked or `MOONLIGHT_LUAU_PLAIN` is set) and a streamed run whose stdout lines come as Python's text mode reads them and whose stderr goes to a file; the offline build mock's bundle (`build_mock_test.py`'s `entries` and `bundle`) and the boutique driver on it (`boutique::SHOPS_MODULES` lists the modules `Shops` is split into, whose sources the harness loads on require) |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
 | `mhold` | `mhold` (run as `tools/rs/bin/mhold`) | nothing (a new tool): the machine's caps from the cost audit of 2026-11-11: pool slots held around cargo's builds and tests (`check.sh`, the builds of `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun` and `bin/msizes`), and the machine's landing lock for `tools/land.sh` |
@@ -92,7 +92,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `mjob` | `mjob`, `mwait`, `mtargets` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mtargets` is the cap on the machine's cargo targets ("mtargets" below), in this crate so `Cargo.lock`, which every code hash reads, gains no package |
 | `msizes` | `msizes` (run as `tools/rs/bin/msizes`) | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
-| `numerics` | `numerics` (run as `tools/rs/bin/numerics`) | the check of `docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py` (`check [--plain] [--first]`) on comment-blind digests, and `stamp` after each Python generation; its generation stays Python ("numerics" below) |
+| `numerics` | `numerics` (run as `tools/rs/bin/numerics`) | the check of the scene-numerics package against the show inputs (`check [--plain] [--first]`); its generation stays Python, `docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py` ("numerics" below) |
 | `plan` | `plan` (`export OUT.luau`, `render OUT.svg`, `approaches [--label LABEL]`) | nothing yet (it replaces `plans/render_plan.py`, `plans/export_luau.py` and `plans/npc_approaches.py`, whole, at byte parity, once they switch): the plan sheet's generators in Rust: Python's int and float model (`Num`), the builtins and math with CPython's bits (`py`), Python's formatting (`pyfmt`), render_plan.py's constants under their Python names (`consts`, each held to the Python's line by a drift test), the floors' drawing into the `Registry` (`draw`, `build`), the section view, legend and notes (`draw::section`, `draw::legend`), and the SVG page; `plan export OUT.luau` (checked against the committed `studio/build/Plan.luau`), `plan render OUT.svg` (the sheet, checked against `plans/sky-junction-c3.svg`, then every check's report lines in `render_plan.py`'s order: clearance, extras, corona, UMBRA's spine, HWA overhead, column wraps, door plates and walkability, checked against `tests/fixtures/checks.out`) and `plan approaches` (the NPC approach survey, checked against `tests/fixtures/approaches.out`) |
 | `planar` | none (library) | nothing: planar operations on solids, `cut_panel` (a convex panel less every keep-out's footprint on its slab, as kept and dropped convex pieces) and the coplanar-face overlap test (`seoul_stadium_checks.coplanar`), on `geom` and `poly`, pure, no I/O |
 | `plandiff` | none (library) | nothing: the per-element diff report (brief 62 item 3): two plans' parts matched inside each element (shape, finish, size within a tolerance, then nearest solid), parts added, removed, moved more than `MOVE_TOL` (0.1 stud), turned or reflagged (lock flags differ), joined counts (touching blocks joined as `seoul_rows_compact.py` joins rows), region groups and named cases, as a text report and a CSV, deterministic, pure, no I/O |
@@ -449,35 +449,26 @@ a module requires `script.Parent.<Name>`.
 
 ### numerics
 
-`tools/rs/bin/numerics check [--plain] [--first]` is `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py
---check [--plain] [--first]` ported, with one difference: the per-file digests of the input state are comment-blind.
-The scene-numerics package (`studio/club/client/PreparedNumerics`) is checked against its manifest
-(`numerics_manifest.json` beside the Python) with the same NOTE, PASS and FAIL lines, error messages, PHASE lines (their
-seconds aside) and exit codes. It writes nothing. The wrapper is `bin/hudicons`'s pattern (built from the checkout it is
-run in, under `mhold slots build`; `numerics/tests/wrapper_test.rs`).
+`tools/rs/bin/numerics check [--plain] [--first]` checks the scene-numerics package (`studio/club/client/PreparedNumerics`)
+against its manifest (`numerics_manifest.json` beside `generate_numerics.py`, which generates both) and the show inputs
+only (docs/DECISIONS.md "Regenerate only on show changes"): the show data files `show_inputs.txt` lists (its one home,
+beside the manifest), each current when its saved digest in `dependencies` is its raw sha256 (`raw_digest`, what the
+generator writes) or its comment-blind digest (`blind_digest`: for a `.luau` or `.lua` file that is UTF-8, sha256 over
+the line `moonlight-numerics-luau-tokens-v1` then each code token, from `numerics::tokens::pieces`, and each `--!`
+directive comment that starts a line, as its byte length, u64 little-endian, and its source bytes); and the Kit values
+the compiler reads, path by path (`kitReads`, by the compiler's coverage run); then the coverage, tracks, scope and
+generated files, with generate_numerics.py's NOTE, PASS and FAIL lines, PHASE lines and exit codes. The manifest's other
+dependencies and its `sourceDigest` (and `Index.SourceDigest`) are the generator's record and not compared, so a change
+to code, Kit's text or the tools leaves it passing. It writes nothing. `tools/rs/bin/numerics state [--plain]` prints
+what the check computes as one JSON object: `dependencies` (the show data files' blind digests) and the current
+`kitReads`. The wrapper is `bin/hudicons`'s pattern (built from the checkout it is run in, under `mhold slots build`;
+`numerics/tests/wrapper_test.rs`); the bundle and luau run are `luaubundle`'s.
 The suite `studio/club/tests/prepared_freshness.sh` runs `check`. Its `CRATE=numerics` line selects it (`which_suites`,
-"whichsuites" below) when `numerics` or a crate it builds from (`kit`, `luaubundle`) changes, and it names the generator
-(`generate_numerics.py`), so what the generator's imports and literal paths reach, and every Kit change, select it.
-
-The input state's per-file digest is one seam, `numerics::deps::FileDigest`. The check and `state` use `blind_digest`:
-for a `.luau` or `.lua` file that is UTF-8, sha256 over the line `moonlight-numerics-luau-tokens-v1` then each code
-token of the file (kit_reads.py's token pattern, from `numerics::tokens::pieces`) and each `--!` directive comment that
-starts a line, as its byte length (u64 little-endian) and its source bytes; comments and whitespace are not in it, so
-a comment-only or layout-only edit in a Show module leaves the check passing and any code edit fails it as stale
-inputs. Any other file is the sha256 of its bytes (`raw_digest`, what the Python generator writes).
-
-`tools/rs/bin/numerics stamp` follows every Python generation (the generator writes raw digests): it runs no compiler and
-compares the manifest with this tree's blind and raw states. Already blind: `SAME ...`, nothing written. Raw, so a fresh
-generation of this tree: it rewrites the manifest's `dependencies` and `sourceDigest` and the `sha256` of its
-`Index.luau` entry, and the one `Index.SourceDigest` literal in `Index.luau`, and prints `STAMPED ...`. Anything else
-(the package is stale for this tree) is a `FAIL` and exit 1 with nothing written, so a stamp never makes a stale package
-pass; it also refuses a manifest that isn't in the form Python's `json.dumps(sort_keys=True, indent=2)` writes
-(`numerics::pyjson::dumps_indented`). `tools/rs/bin/numerics state [--plain]` prints what the check computes as one
-JSON object: `dependencies`, `sourceDigest` and the current `kitReads`, to compare with the manifest's. The bundle and
-luau run are `luaubundle`'s.
-Tests: `cargo test -p numerics` (the JSON digest forms, Python's `repr` and `==`, the Kit tokenizer, the digests, the
-stamp's decision and rewrite, closures and read digests against values from kit_reads.py, the closure walk on a fixture
-tree, the wrapper).
+"whichsuites" below) when `numerics` or a crate it builds from (`luaubundle`) changes, the show data files it names
+select it, and so does every Kit change. `which_suites` prints the regeneration reminder for a change to a listed show
+data file.
+Tests: `cargo test -p numerics` (the JSON forms, Python's `repr` and `==`, the Kit tokenizer, the digests, the show
+inputs' comparison on a fixture tree, closures and read digests against values from kit_reads.py, the wrapper).
 
 ### mstatus
 
