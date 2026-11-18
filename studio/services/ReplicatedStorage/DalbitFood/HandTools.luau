@@ -26,8 +26,8 @@
 -- takes a bite or sip (58). B is the hotbar's. Neither acts in photo mode (InputGate, Kit.PhotoMode.Attribute); the
 -- hand client gates its own presses and hover the same way. While a work tool is out (WorkStandDown) a press does
 -- nothing here: the work client has the click, the tap and the gamepad's Use.
---   The hand's IK lets go of the arm while a gesture plays (pausedUntil); seated or on foot it carries nothing while a
--- tool is out (holdsTool) and plays only a click's reach: the server's hold pose has the arm.
+--   The hand's IK lets go of the arm while a gesture plays (pausedUntil); on foot it carries nothing while a tool is
+-- out (holdsTool) and plays only a click's reach (the server's hold pose has the arm); seated, the arm is HandSeatArm's.
 --   The pour glow (pourGlow, answers 55, 93): holding the water bottle or with a bottle tool out, another diner's
 -- held-out glass tool under the cursor that the bottle pours into (ToolHit.pours) is outlined, on the pourer's screen
 -- only.
