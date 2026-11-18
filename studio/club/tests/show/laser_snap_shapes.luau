@@ -8,12 +8,15 @@
 -- cap once fitted to it, or whose beams don't flash together as hits; a shockwave ring that doesn't open outward over
 -- its OpenBeats, or stays lit after; a pinwheel that moves within a beat or doesn't step Steps-th of a turn on the
 -- beat; a wipe that doesn't cross the floor one way over a bar and back over the next; darkByDesign wrong about where
--- the shockwave or the lattice is dark, or holding for another shape. Run from the repo root:
+-- the shockwave or the lattice is dark, or holding for another shape; a lattice flash under the flash floor the engine
+-- gives at the club's slowest, a common and its fastest tempo, or flashes closer than the floor's gap, and a shockwave
+-- opening or a hit shorter than that floor (brief 76 item 24). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_snap_shapes.luau kit studio/npc/tests/kit.luau studio/club/client/Show/Laser/LaserSnapShapes.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsSrc, moduleSrc = ...
 local LaserDraw = require("../../client/Show/Laser/LaserDraw")
 local LaserField = require("../../client/Show/Laser/LaserField")
+local LaserFire = require("../../client/Show/Laser/LaserFire")
 local LaserFit = require("../../client/Show/Laser/LaserFit")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local LaserSnapShapes = require("../../client/Show/Laser/LaserSnapShapes")
@@ -292,6 +295,58 @@ for _, case in Shapes.cases(Kit, Plan, function() end) do
 		local back = at(BAR_BEATS + EARLY) > at(3 * BAR_BEATS / 2) and at(3 * BAR_BEATS / 2) > at(2 * BAR_BEATS - EARLY)
 		check(over, `{name}: the wipe crosses the floor one way over a bar`)
 		check(back, `{name}: the wipe crosses back over the next bar`)
+	end
+end
+
+-- the flash floor (brief 76 item 24): at each club tempo, the lattice's flashes last at least the floor's on-time and
+-- start at least its gap apart, dark between; a shockwave's opening and a hit last at least the on-time
+do
+	local FIRE: LaserFire.Tuning = Kit.LaserEngine.Engine.Fire
+	local BPMS = { Kit.ClubLife.B2B.TempoRange[1], 128, Kit.ClubLife.B2B.TempoRange[2] }
+	local PER_BEAT = 1024
+	local bare: Frame = {
+		bar = 0,
+		length = 1,
+		beat = 0,
+		barBeats = BAR_BEATS,
+		turnBars = 1,
+		chaseStep = Kit.LaserEngine.Score.ChaseStep.Fast,
+		meet = { x = 0, y = 0, z = 0 },
+		energy = 1,
+		hold = 0,
+		holdBeats = 1,
+		shift = 0,
+	}
+	for _, bpm in BPMS do
+		local on, gap = LaserFire.floors(FIRE, 60 / bpm)
+		local snapped = LaserFire.halving(gap)
+		bare.flashOn, bare.flashGap = on, snapped
+		local shortest, closest = math.huge, math.huge
+		local runStart: number? = nil
+		local lastStart: number? = nil
+		for n = 0, 2 * BAR_BEATS * PER_BEAT - 1 do
+			local beat = n / PER_BEAT
+			bare.bar, bare.beat = beat // BAR_BEATS, beat % BAR_BEATS
+			local lit = not LaserSnapShapes.darkByDesign(SHAPE.StrobeLattice, SNAP, bare)
+			if lit and runStart == nil then
+				runStart = beat
+				if lastStart ~= nil then
+					closest = math.min(closest, beat - lastStart)
+				end
+				lastStart = beat
+			elseif not lit and runStart ~= nil then
+				shortest = math.min(shortest, beat - runStart)
+				runStart = nil
+			end
+		end
+		check(
+			shortest >= on - 1 / PER_BEAT and closest >= snapped - 1 / PER_BEAT and shortest < closest,
+			`at {bpm} bpm the strobe lattice's flashes hold ({shortest} beats, floor {on}) and keep their gap ({closest} beats, floor {snapped})`
+		)
+		check(
+			SNAP.Shockwave.OpenBeats >= on and TUNING.HitBeats >= on,
+			`at {bpm} bpm the shockwave's opening and a hit last at least the floor ({on} beats)`
+		)
 	end
 end
 

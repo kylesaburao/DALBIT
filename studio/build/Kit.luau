@@ -10652,7 +10652,8 @@ Kit.LaserEngine = table.freeze({
 			-- studs, shares of the halo's radii
 			Snap = table.freeze({
 				-- the strobe lattice (item 3: "crossing sheets of beams over the crowd that flash together"): every
-				-- laser's lattice beam flashes on for OnBeats at the start of every EveryBeats; starting values
+				-- laser's lattice beam flashes on for OnBeats at the start of every EveryBeats; starting values. A flash lasts
+				-- at least a hold and the gap holds it (item 24: Engine.Fire's HoldFrames, raised at fast tempos)
 				Lattice = table.freeze({ EveryBeats = 1 / 4, OnBeats = 1 / 8 }),
 				-- the shockwave (item 14: "a ring of beams bursts outward from the room's centre, opening like a
 				-- wave"): the ring opens from From to To of the halo's radii over OpenBeats from each bar's downbeat,
@@ -10689,10 +10690,18 @@ Kit.LaserEngine = table.freeze({
 		-- other shape stay within the caps either way (item 12)
 		DownbeatHitWholeRig = true,
 		-- brief 76 item 2 (the user: "By section energy"): how fired beams burst on and off by phase (Show/Laser/LaserFire),
-		-- in beats. Intro and calm stay steady and take none of these
+		-- in beats unless named. Intro and calm stay steady and take none of these
 		Fire = table.freeze({
-			-- a burst's length in each phase: short bursts on, off between (item 1: "synced and chopped"); starting values
-			OnBeats = table.freeze({ Main = 1 / 4, Build = 1 / 8, Drop = 1 / 8 }),
+			-- brief 76 item 24 (the user: "Hold, with drop peaks"): a flash holds at least about 4 frames and a burst fills
+			-- about two-thirds of its gap, so beams read solid; a drop's first bar goes as fast as a flash can still be seen,
+			-- about 3 frames on. Every length in seconds is its frames over FramesPerSecond (LaserFire)
+			FramesPerSecond = 60, -- the frame rate a hold is counted at, the display's
+			HoldFrames = 4, -- the least a burst, or any laser's flash, lasts, in frames
+			PeakHoldFrames = 3, -- the least a burst lasts in a drop's first bar, in frames
+			OnShare = 2 / 3, -- a burst's share of its gap; an off follows each on
+			-- brief 76 item 25 (director d2's reading of item 24): besides the beat's halvings (1, 1/2, 1/4, ...), a drop's
+			-- first bar may step by these divisors of a beat (thirds and sixths), still on the beat
+			PeakDivisors = table.freeze({ 3, 6 }),
 			-- main: one burst every this many beats (item 2: "beams fire on every beat or half-beat"); starting value
 			EveryBeats = table.freeze({ Main = 1 / 2 }),
 			-- a build's gap between bursts at its first bar and at its last (item 2: "the firing speeds up bar by bar through

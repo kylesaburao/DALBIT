@@ -229,6 +229,10 @@ export type Engine = {
 	hops: { number },
 	chaseStep: number,
 	hitBeats: number,
+	-- brief 76 item 24: the least a laser's flash lasts and the least gap between two, in beats at the track's fastest
+	-- beat (LaserFire.floors; LaserPlanOnsets sets them at compile, 0 until then), copied to every frame
+	flashOn: number,
+	flashGap: number,
 	onsetBeats: { number },
 	-- brief 76: the last beat LaserFrame evaluated, so a fired pulse shorter than a frame still shows (nil: none yet)
 	lastBeat: number?,

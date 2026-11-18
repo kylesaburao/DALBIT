@@ -1,6 +1,7 @@
 --!strict
 -- LaserPlanOnsets: the engine's firing records and flash onsets, their contract LaserPlan's header (Flash onsets and
--- onsets) and brief 76 items 1, 2, 5, 7 and 17. findOnsets runs last at compile: first each stretch's firing record
+-- onsets) and brief 76 items 1, 2, 5, 7, 17 and 24. findOnsets runs last at compile: first the engine's flash floors
+-- (Engine.flashOn and flashGap: LaserFire.floors at the track's fastest beat), each stretch's firing record
 -- (Step.fire, LaserFire.record at the stretch's fastest beat) and a white drop's whole-rig hit layer (Step.hit: the venue
 -- sweep on every one of its members, one beam per laser, in the hero's colour, when
 -- Kit.LaserEngine.Engine.DownbeatHitWholeRig; the sweep is the shape whose own rule lights every laser), then
@@ -47,11 +48,11 @@ type Sample = { beat: number, start: boolean }
 
 local LaserPlanOnsets = {}
 
--- the stretch's fastest beat in seconds (nil: no finite beat in it)
-local function fastestBeat(map: BeatMap.BeatMap, step: Step): number?
+-- the fastest beat in seconds from startBeat to endBeat (nil: no finite beat in it)
+local function fastestBeat(map: BeatMap.BeatMap, startBeat: number, endBeat: number): number?
 	local fastest: number? = nil
-	local beat = step.startBeat
-	while beat < step.endBeat do
+	local beat = startBeat
+	while beat < endBeat do
 		local t0, t1 = BeatMap.timeAt(map, beat), BeatMap.timeAt(map, beat + 1)
 		if t0 ~= nil and t1 ~= nil and t1 > t0 and (fastest == nil or t1 - t0 < fastest) then
 			fastest = t1 - t0
@@ -77,12 +78,18 @@ end
 
 local function fireSteps(engine: Engine, map: BeatMap.BeatMap)
 	local tuning = engine.rig.tuning
+	-- the flash floors every frame carries (item 24): at the track's fastest beat, so the hold holds throughout
+	local fastest = fastestBeat(map, engine.barStarts[1], engine.endBeat)
+	if fastest ~= nil then
+		local on, gap = LaserFire.floors(tuning.Fire, fastest)
+		engine.flashOn, engine.flashGap = on, LaserFire.halving(gap)
+	end
 	-- the stretches are frozen by now (LaserPlanEpochs): each takes a frozen copy with its record and hit layer
 	for k, frozen in engine.steps do
 		local step = table.clone(frozen)
-		local secondsPerBeat = fastestBeat(map, step)
+		local secondsPerBeat = fastestBeat(map, step.startBeat, step.endBeat)
 		step.fire = if secondsPerBeat ~= nil
-			then LaserFire.record(tuning.Fire, step.phase, step.shapeBars, secondsPerBeat)
+			then LaserFire.record(tuning.Fire, step.phase, step.shapeBars, secondsPerBeat, step.dropStart)
 			else nil
 		step.hit = if tuning.DownbeatHitWholeRig then wholeRig(engine, step) else nil
 		engine.steps[k] = table.freeze(step)
