@@ -6,9 +6,10 @@
 --
 -- Contract:
 --   ContextDesignsNature.new(deps: Recipe.Deps) -> DesignsNature
---   DesignsNature.dragon_garden, .lotus_star, .bamboo_prism, .garden_breaks   (k: TowerBuild, D: the design's values) -> ()
--- ModuleScript at ServerStorage.DalbitContext.ContextDesignsNature. Mirror of studio/context/ContextDesignsNature.luau in the project
--- folder.
+--   DesignsNature.dragon_garden, .lotus_star, .bamboo_prism, .garden_breaks
+--     (k: TowerBuild, D: the design's values) -> ()
+-- ModuleScript at ServerStorage.DalbitContext.ContextDesignsNature. Mirror of studio/context/ContextDesignsNature.luau
+-- in the project folder.
 local BuildRoot = require(script.Parent.BuildRoot)
 local Kit = require(BuildRoot.Kit) :: BuildRoot.Kit
 local CP = require("./ContextPlan")

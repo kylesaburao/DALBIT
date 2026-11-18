@@ -4,8 +4,8 @@
 -- Context). Types only, no values.
 --
 -- Contract:
---   Deps       { F, floorLine, stack, junction, garden, towers }: Context.Finish; ContextShaft's floor line; ContextStack's
---              floor-plate stack; ContextJunction's junction floor; ContextGarden's garden floor;
+--   Deps       { F, floorLine, stack, junction, garden, towers }: Context.Finish; ContextShaft's floor line;
+--              ContextStack's floor-plate stack; ContextJunction's junction floor; ContextGarden's garden floor;
 --              the skyline's towers (ContextPlan.TOWERS), which a bridge recipe reads its partner from
 --   Recipe     one design's recipe: builds the tower k from the design's values D (ContextPlan.DESIGNS[name]) into
 --              k's chunk models, the fine-detail families in k.dm
