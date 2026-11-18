@@ -8,8 +8,8 @@
 --   Hand.REASON       why an act was refused, sent back on Remotes.HandResult (seq, ok, reason?); HandsFull is a pick
 --                     or TAKE refused at Kit.Food.Tools.Max tools (brief 37; ToolNames.REASON reuses it)
 --   Hand.ITEM         the kinds a hand can hold (HeldKind's values)
---   Hand.UTENSIL      the utensils (the Utensil attribute's values); Chopsticks is the resting default
---   Hand.UTENSIL_FOR  the utensil each item kind is held with (None: the item itself, a glass or bottle)
+--   Hand.UTENSIL      the utensils (the Utensil attribute's values): the chopsticks hold every food (brief 74 item 35:
+--                     "Chopsticks do it all") and are the resting default, the scissors cut, None is the item itself
 --   Hand.DRINKS       the drink kinds (C3): a glass, a cup, a soju or beer bottle (Bottle: a tool, brief 37 answer 147)
 --                     and the steel water bottle (Water: hand-held, it stays in hand on standing)
 --   Hand.ATTR         the character attributes the server writes (C3: BitesLeft is the bites a held food has left,
@@ -24,7 +24,7 @@
 --   Hand.SEP          the separator joining a wrap's item keys and a "<key>/<id>" ref
 --   Hand.ref(key, id) -> string            a "<key>/<id>" ref (HeldFrom, Pouring)
 --   Hand.unref(ref) -> key?, id?           its parts, nil when it isn't one
---   Hand.utensilFor(kind) -> utensil       Hand.UTENSIL_FOR with Chopsticks as the fallback for an unknown kind
+--   Hand.utensilFor(kind) -> utensil       None for a drink, a dish or a photocard, else Chopsticks
 --   Hand.itemKind(name) -> ItemKind?       the Hand.ITEM kind of that name, nil when there is none
 --   Hand.isDrink(kind) -> boolean
 -- ModuleScript at ReplicatedStorage.DalbitFood.Hand. Mirror of studio/services/ReplicatedStorage/DalbitFood/Hand.luau.
@@ -65,7 +65,7 @@ export type ItemKind =
 	| "Dish"
 	| "Card"
 
-export type Utensil = "Chopsticks" | "Tongs" | "Spoon" | "Scissors" | "None"
+export type Utensil = "Chopsticks" | "Scissors" | "None"
 
 -- What a diner holds, as the attributes carry it (C3). Fill and Dipped apply only where they mean something.
 export type Held = {
@@ -126,31 +126,11 @@ Hand.ITEM = table.freeze({
 
 Hand.UTENSIL = table.freeze({
 	Chopsticks = "Chopsticks" :: Utensil,
-	Tongs = "Tongs" :: Utensil,
-	Spoon = "Spoon" :: Utensil,
 	Scissors = "Scissors" :: Utensil,
 	None = "None" :: Utensil,
 })
 
 local I, U = Hand.ITEM, Hand.UTENSIL
-
-Hand.UTENSIL_FOR = table.freeze({
-	[I.Strip] = U.Tongs,
-	[I.Piece] = U.Chopsticks,
-	[I.Side] = U.Chopsticks,
-	[I.Morsel] = U.Chopsticks,
-	[I.Wrap] = U.Chopsticks,
-	[I.Leaf] = U.Chopsticks,
-	[I.Stem] = U.Chopsticks,
-	[I.Rice] = U.Chopsticks,
-	[I.Spoonful] = U.Spoon,
-	[I.Glass] = U.None,
-	[I.Cup] = U.None,
-	[I.Bottle] = U.None,
-	[I.Water] = U.None,
-	[I.Dish] = U.None,
-	[I.Card] = U.None,
-} :: { [ItemKind]: Utensil })
 
 Hand.DRINKS = table.freeze({
 	[I.Glass] = true,
@@ -220,11 +200,8 @@ function Hand.unref(ref: string): (string?, string?)
 end
 
 function Hand.utensilFor(kind: ItemKind): Utensil
-	local u: Utensil? = Hand.UTENSIL_FOR[kind]
-	if u == nil then
-		return U.Chopsticks
-	end
-	return u
+	local bare = Hand.isDrink(kind) or kind == I.Dish or kind == I.Card
+	return if bare then U.None else U.Chopsticks
 end
 
 function Hand.itemKind(name: string): ItemKind?

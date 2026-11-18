@@ -11,12 +11,16 @@
 -- nothing sounds (answer 138); other kinds still send the Place, and the server's Spot refusal ticks. A spot that won't
 -- take it, or a diner it can't go to, is no act and the soft tick. A click on nothing is no act and silent: a soju or
 -- beer bottle's swig is its tool's (ToolIntent, answers 147, 148).
--- Empty-handed: holding the scissors, a grill piece is cut where the
--- hand is (Cut); a leaf on your own plate folds into a Wrap; any other pickable is a Pick; nothing is nothing.
--- A right click (Return) sends the held item, or the scissors, back.
+-- Empty-handed (brief 74 item 35): with the seated SCISSORS out, a grill piece is cut where the hand is (Cut; anything
+-- else is the soft tick); with the seated CHOPSTICKS out, or no seated tool out, a leaf on your own plate folds into a
+-- Wrap and any other pickable is a Pick, which loads it into the chopsticks (raw meat, cooked food, banchan, rice and
+-- stew alike); nothing is nothing. With no seated tool out the Utensil attribute's scissors cut as the seated scissors do.
+-- A right click (Return) sends the held item, or the Utensil attribute's scissors, back.
 --
 --   HandIntent.emptyHit() -> Hit                 a hit on nothing, for the caller to fill
---   HandIntent.press(held, hit) -> Intent        held { kind: Hand.ITEM?, utensil: Hand.UTENSIL? }
+--   HandIntent.press(held, hit) -> Intent        held { kind: Hand.ITEM?, utensil: Hand.UTENSIL?, tool: Hand.UTENSIL? }:
+--                                                kind and utensil the character's attributes, tool the seated Tool out
+--                                                (HandTools.seated)
 --   HandIntent.release(pouring) -> Intent        the press's end: PourEnd while a pour runs
 --   HandIntent.back(held) -> Intent              a right click
 --   HandIntent.toast() -> Intent                 the Toast act (raise what you hold); the toast key is FoodClient's
@@ -34,7 +38,7 @@ local HandIntent = {}
 
 local A, I, U = Hand.ACT, Hand.ITEM, Hand.UTENSIL
 
-export type HeldState = { kind: string?, utensil: string? }
+export type HeldState = { kind: string?, utensil: string?, tool: string? }
 
 -- What the hand or the tap is on. diner is another diner's character (any: a Model on the client); dinerGlass is true
 -- when that diner holds a glass; glass is true when the pickable is a glass entry; cut is 0..1 along a grill piece;
@@ -130,12 +134,18 @@ local function holding(kind: string, hit: Hit): Intent
 	return none(spot ~= nil or hit.diner ~= nil)
 end
 
-local function empty(utensil: string?, hit: Hit): Intent
+-- whether an empty hand cuts: the seated tool out decides, else the Utensil attribute
+local function cuts(held: HeldState): boolean
+	local tool = held.tool
+	return if tool ~= nil then tool == U.Scissors else held.utensil == U.Scissors
+end
+
+local function empty(held: HeldState, hit: Hit): Intent
 	local item = hit.item
 	if item == nil then
 		return none(false)
 	end
-	if utensil == U.Scissors then
+	if cuts(held) then
 		if item.pieceId == nil then
 			return none(true)
 		end
@@ -158,7 +168,7 @@ function HandIntent.press(held: HeldState, hit: Hit): Intent
 	if kind ~= nil then
 		return holding(kind, hit)
 	end
-	return empty(held.utensil, hit)
+	return empty(held, hit)
 end
 
 function HandIntent.release(pouring: boolean): Intent

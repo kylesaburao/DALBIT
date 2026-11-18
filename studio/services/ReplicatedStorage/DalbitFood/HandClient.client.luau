@@ -233,6 +233,7 @@ local function heldState(l: Life): HandIntent.HeldState
 	return {
 		kind = if type(kind) == "string" then kind else nil,
 		utensil = if type(utensil) == "string" then utensil else nil,
+		tool = tools.seated(l.character),
 	}
 end
 
