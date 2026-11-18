@@ -795,7 +795,7 @@ end
 function Eat.heldOf(model: Diner): (string?, string?)
 	return connected().heldOf(model)
 end
-function Eat.onAct(fn: (char: Diner, act: string, item: string?, info: EatHold.ActInfo?) -> ())
+function Eat.onAct(fn: EatHold.Listener)
 	return connected().onAct(fn)
 end
 -- the hand's food acts (EatFood): eat to your own mouth, feed another diner, dip, wrap, a spoonful of stew, standing
