@@ -105,8 +105,9 @@ hand-only load (today); with nothing loaded it is nothing.
 - **One entry point (food):** `HeldTools.chopsticks(flairId?, dress?) -> Model` (ServerScriptService.DalbitFood): the
   cosmetic when `flairId` builds one, else the house pair, scaled to `Kit.Food.Eat.Chopsticks` L (as WorkGear scales its
   flair, today); `HeldTools.scissors(dress?) -> Model`. Each: pivot at the handle end, the length along the pivot's -Z
-  (tips at `pivot * CFrame.new(0, 0, -L)`, as HeldUtensil's sticks lie today), every part unanchored, massless, inert
-  and marked `UtensilAttribute`; `dress(model, recipe)` is the mesh switch, called with the `Kit.Food.SeatTools.Mesh`
+  (tips at `pivot * CFrame.new(0, 0, -L)`, as HeldUtensil's sticks lie today), every part unanchored, massless and
+  inert, unmarked (a seat Tool's hotbar slot draws it whole; EatHeldModel marks the pair it puts food on with
+  `UtensilAttribute`, as it marks a held utensil today); `dress(model, recipe)` is the mesh switch, called with the `Kit.Food.SeatTools.Mesh`
   key (nil until the switch lands: the part stand-in). No new
   upload: the house pair and scissors reuse m6, and builder meshes makes only the five converted items' meshes.
 - **The cosmetic's id:** `Setting.equip(player, set)` (quality, today: Profile.server's push) calls
@@ -146,8 +147,9 @@ hand-only load (today); with nothing loaded it is nothing.
 `Setting.luau` is 1,828 lines, over the split line; the tongs removal lowers it, and quality reports its split. No Build
 or context constructor reads the retiring values (`Build/Props` and `Build/Fitout` use their own `D.TONGS_*`; the
 boutique is built from the committed `DistrictPlan`, and `context/district_plan.py` is frozen and not re-run, item 39f).
-At runtime the boutique's TONGS anchors take `DisplayRules.boutiqueItems("TONGS")`, now empty: the case keeps its built
-look and its anchors stay empty, as any anchor past a slot's items does. CHOPSTICKS keeps 7 sold items for its room of
+At runtime the boutique's TONGS anchors take `DisplayRules.boutiqueItems("TONGS")`: the five converted items, display
+only (their Catalogue `case`, `Catalogue.Cases.Tongs`; `DisplayRules.cases` keeps the case filled and
+`DisplayRules.promptItem` gives its prompt no item, so it never sells them). CHOPSTICKS keeps 7 sold items for its room of
 7 (the converted items are not sold), so `context/tests/boutique.luau` holds. Kit values quality's files still read
 (`Kit.Food.Setting.TableSlot`, `Pieces.Spoon`, `Kit.Food.Hand.Tools`, `SpoonItems`) go when quality's half lands.
 
@@ -187,8 +189,9 @@ has no product Id (nothing was ever sold for Robux, so no receipt is in flight) 
 - Other readers: `tests/profile.luau` uses tongs ids and the TONGS slot (moved to the new ids and CHOPSTICKS);
   `store.luau`, `store_rules.luau` and `profile_api.luau` carry their own fixture catalogues and stay;
   `CatalogueMeshes`' tongs entries go and builder meshes adds the five new ids.
-- The staff TONGS (WorkGear, DalbitWork) dress with `WorkGearPlan.FLAIR`'s `jade_tongs`: item 39e keeps their jade look
-  by finish (the edit is open with builder food).
+- The staff TONGS (WorkGear, DalbitWork) keep their jade look by finish (item 39e): `WorkGearPlan.FINISH` names the
+  item (`jade_chopsticks`) and the Kit.Palette finish (Celadon) the steel pair takes for its owner; `WorkGearPlan.FLAIR`
+  and the flair path are gone.
 
 ## 8. The split
 
