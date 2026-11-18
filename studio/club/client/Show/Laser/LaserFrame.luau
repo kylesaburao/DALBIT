@@ -33,7 +33,9 @@
 -- start is a flash on each laser it lights); a refused burst stays dark. A layer whose shape fires its own beams (the
 -- Chase family, the strobe lattice and the shockwave: UNCHOPPED) isn't chopped. A burst that starts and ends between
 -- two frames shows on the later one, unless the earlier frame showed a burst too, so an off frame always follows
--- (Engine.lastBeat and lastOn, cleared by a seek back); a slow client still shows each fired pulse. REDUCE MOTION, a
+-- (Engine.lastBeat and lastOn, cleared by a seek back); a slow client still shows each fired pulse. A chopped shape
+-- whose lit place moves on the chase step (ripple) shows a burst only in the pieces its step boundaries leave that last
+-- at least the stretch's hold (LaserFire.pieceHolds). REDUCE MOTION, a
 -- force, between tracks and a steady frame
 -- (ctx.steady: no room show plays, item 22) stay steady; a steady frame has no white hit and no flare either.
 -- Hits (items 7 and 17): every drop downbeat's first HitBeats is one shared hit, a white flash on every lit beam, when
@@ -100,6 +102,9 @@ end
 UNCHOPPED[LaserNames.Shape.StrobeLattice] = true
 UNCHOPPED[LaserNames.Shape.Shockwave] = true
 table.freeze(UNCHOPPED)
+-- the chopped shapes whose lit place moves on frame.chaseStep (LaserField.chase): a burst clipped by a step boundary
+-- shows only in pieces that hold a flash (LaserFire.pieceHolds; brief 76 item 24)
+local STEPPED: { [string]: boolean } = table.freeze({ [LaserNames.Shape.Ripple] = true })
 
 local LaserFrame = {}
 
@@ -472,10 +477,23 @@ local function gated(engine: Engine, gate: RoomTypes.FlashGate?, beat: number): 
 	return k > 0 and gate(engine.onsetTimes[k])
 end
 
--- whether laser i's drawn beams show this frame: in the shared hit, in a burst, or its layer fires its own beams
-local function shows(engine: Engine, i: number, shared: boolean, bursting: boolean): boolean
+-- whether the burst's piece inside the frame's chase step holds a flash (LaserFire.pieceHolds); true with no record
+local function pieceHolds(engine: Engine, step: Step?): boolean
+	local fire = if step ~= nil then step.fire else nil
+	if fire == nil then
+		return true
+	end
+	local f = engine.frame
+	return LaserFire.pieceHolds(engine.rig.tuning.Fire, fire, f, f.chaseStep * f.barBeats)
+end
+
+-- whether laser i's drawn beams show this frame: in the shared hit, in a burst (a stepped shape's only in a piece that
+-- holds), or its layer fires its own beams
+local function shows(engine: Engine, i: number, shared: boolean, bursting: boolean, holds: boolean): boolean
 	local layer = engine.owner[i]
-	return shared or bursting or (layer ~= nil and UNCHOPPED[layer.shape] == true)
+	local shape = if layer ~= nil then layer.shape else nil
+	local stepped = shape ~= nil and STEPPED[shape] == true
+	return shared or (bursting and (holds or not stepped)) or (shape ~= nil and UNCHOPPED[shape] == true)
 end
 
 -- one lit beam of the layout into the output
@@ -516,11 +534,12 @@ function LaserFrame.evaluate(engine: Engine, ctx: LaserDraw.Context, gate: RoomT
 	-- a burst that began since the last frame latches only after an off frame (the header)
 	local latch = if engine.lastOn == true then nil else last
 	local bursting = steady or burstOn(engine, fired, beat, gate, latch)
+	local holds = pieceHolds(engine, fired)
 	engine.lastOn = bursting
 	local flare = if plain then flareAt(engine, step, beat, gate) else 0
 	local layout = engine.rig.layout
 	for _, i in layout.order do
-		if shows(engine, i, shared, bursting) then
+		if shows(engine, i, shared, bursting, holds) then
 			for k, beam in layout.beams[i] do
 				if beam.lit then
 					emit(engine, i, k, shared, flashOk, flare)
@@ -541,10 +560,11 @@ local function scan(engine: Engine, beat: number, emitters: { string }?, free: {
 	local step = stepAt(engine, beat)
 	local shared, fired = drawAll(engine, ctx, step, hitOn(engine, step, beat, nil))
 	local bursting = burstOn(engine, fired, beat, nil, nil)
+	local holds = pieceHolds(engine, fired)
 	local layout = engine.rig.layout
 	local any = false
 	for _, i in layout.order do
-		if shows(engine, i, shared, bursting) then
+		if shows(engine, i, shared, bursting, holds) then
 			for _, beam in layout.beams[i] do
 				if beam.lit and (not hits or beam.hit or shared) then
 					if emitters == nil then

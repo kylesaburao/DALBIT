@@ -89,7 +89,14 @@ local function fireSteps(engine: Engine, map: BeatMap.BeatMap)
 		local step = table.clone(frozen)
 		local secondsPerBeat = fastestBeat(map, step.startBeat, step.endBeat)
 		step.fire = if secondsPerBeat ~= nil
-			then LaserFire.record(tuning.Fire, step.phase, step.shapeBars, secondsPerBeat, step.dropStart)
+			then LaserFire.record(
+				tuning.Fire,
+				step.phase,
+				step.shapeBars,
+				secondsPerBeat,
+				step.dropStart,
+				engine.rig.barBeats
+			)
 			else nil
 		step.hit = if tuning.DownbeatHitWholeRig then wholeRig(engine, step) else nil
 		engine.steps[k] = table.freeze(step)
