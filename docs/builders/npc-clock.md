@@ -176,7 +176,7 @@ E is done. In flight: the sky car host-desk fix, `npc-clock/skycar-desk` (greet 
 face; Play on TestPlace next). Then the queue from dir4, in order: F4-06 (a celebrity lent to the club returns after 10
 minutes, a Kit value, `LifePartyStep.luau:138`); brief 72 item 17 (NPC food empties: NPC bites and sips call a food
 server API agreed with builder food; send meshes the sha); the strict-typing and gate-baseline debt in `studio/npc`
-(`docs/builders/quality.md` step 1 item 4); npc-efficiency A1, B2, B3 (same file, item 2); F4-05 (arrival deadline split
+(`docs/builders/quality.md` step 1 item 4); npc-efficiency A1, B2, B3 (same file, item 2); F4-05 (in batch1: Kit.Npc.ArriveCars = 3 and ArriveBuildWait = 15 s, director: keep, internal limits; arrival deadline split
 into a lift-stage and a walk limit, `LifeArrive.luau:278`) and F4-07 (no split of a ticket with a filled tray,
 `Kitchen.canSplit`); staff clearing on Ledge set-down spots (quality's q70-ledge hook); `SkyCarBodies.join` per NPC
 body once sky-car-70-caveats lands (brief 69 item 73); answer food's Kitchen/FoodBus hook request if it comes.
