@@ -36,15 +36,15 @@ type FoodModelsT = typeof(require(script.Parent.FoodModels))
 type MenuCardFoodT = typeof(require(script.Parent.MenuCardFood))
 type MenuCardLayoutT = typeof(require(script.Parent.MenuCardLayout))
 type MenuDataT = typeof(require(script.Parent.MenuData))
-type OrderRowRulesT = typeof(require(script.Parent.OrderRowRules))
-type OrderRowViewT = typeof(require(script.Parent.OrderRowView))
+local OrderRowRulesT = require(script.Parent.OrderRowRules)
+local OrderRowViewT = require(script.Parent.OrderRowView)
 local Kit = require(ReplicatedStorage:WaitForChild(MODULE.Shared):WaitForChild(MODULE.Kit)) :: KitT
 local FoodModels = require(folder:WaitForChild(MODULE.FoodModels)) :: FoodModelsT
 local MenuCardFood = require(folder:WaitForChild(MODULE.MenuCardFood)) :: MenuCardFoodT
 local MenuCardLayout = require(folder:WaitForChild(MODULE.MenuCardLayout)) :: MenuCardLayoutT
 local MenuData = require(folder:WaitForChild(MODULE.MenuData)) :: MenuDataT
-local OrderRowRules = require(folder:WaitForChild(MODULE.OrderRowRules)) :: OrderRowRulesT
-local OrderRowView = require(folder:WaitForChild(MODULE.OrderRowView)) :: OrderRowViewT
+local OrderRowRules = require(folder:WaitForChild(MODULE.OrderRowRules)) :: typeof(OrderRowRulesT)
+local OrderRowView = require(folder:WaitForChild(MODULE.OrderRowView)) :: typeof(OrderRowViewT)
 
 local E, T, R = Kit.Food.Eat, Kit.Food.Table, Kit.Food.OrderRow
 local ATTR = OrderRowRules.ATTR
@@ -74,10 +74,9 @@ local function modelOf(key: string): Model?
 end
 
 -- a row's calls (OrderRowView.View); its entries are OrderRowRules.decode's
-type View = { set: ({ any }, number) -> (), step: (number, number) -> (), destroy: () -> () }
 type Tablet = {
-	entries: { any },
-	view: View?,
+	entries: { OrderRowRulesT.Entry },
+	view: OrderRowViewT.View?,
 	conns: { RBXScriptConnection },
 }
 local tablets: { [Instance]: Tablet } = {}
@@ -93,7 +92,7 @@ end
 local stepping: RBXScriptConnection? = nil
 local startedAt = os.clock()
 local reduceMotion = player:GetAttribute(Kit.Motion.ReduceMotion) == true
-player:GetAttributeChangedSignal(Kit.Motion.ReduceMotion):Connect(function()
+local _reduceMotionChanged = player:GetAttributeChangedSignal(Kit.Motion.ReduceMotion):Connect(function()
 	reduceMotion = player:GetAttribute(Kit.Motion.ReduceMotion) == true
 end)
 
@@ -148,7 +147,7 @@ local function ensureView(model: Instance, tablet: Tablet)
 	if part == nil or not part:IsA("BasePart") then
 		return -- not streamed in yet: the next near check tries again
 	end
-	local view: View = OrderRowView.new({
+	local view: OrderRowViewT.View = OrderRowView.new({
 		Kit = Kit,
 		adornee = part,
 		gui = playerGui,

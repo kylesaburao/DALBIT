@@ -116,7 +116,7 @@ end
 -- stripes. The crusts, fat, sear marks and glaze are in per-side, per-role tables so a client can recolour a side.
 -- opts: class (Beef/Pork), seed, name, sear (false for a raw plate piece), glaze (a marinade's gloss), share (a cut
 -- bite: the piece is that share of the cut's length, with the segments and waves in proportion, at least one segment).
-local function shared(cut: any, share: number?): any
+local function shareOf(cut: any, share: number?): any
 	if share == nil or share >= 1 then
 		return cut
 	end
@@ -140,7 +140,7 @@ function FoodMeat.meat(
 	local opts: any = options or {}
 	local whole = V.Cuts[cutKind]
 	assert(whole, "FoodMeat.meat: no cut " .. tostring(cutKind))
-	local cut = shared(whole, opts.share)
+	local cut = shareOf(whole, opts.share)
 	local class = opts.class or cut.Class
 	local raw = V.Tones[class][1]
 	local m = newModel(parent, opts.name or ("Meat_" .. cutKind), x, y, z, yaw)
