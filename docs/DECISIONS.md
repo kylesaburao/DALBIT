@@ -2526,3 +2526,7 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   `Kit.Detail.FLASH_CAP_RATE` 20, a strict gap of 0.05 s per laser and per lamp, the main hall's beat pulse included.
   No Build or context constructor reads it (its readers are Kit's Show.Flash and LaserEngine derivations and the club
   client at runtime), so it merges with its scripts; `studio/gates/tests/joints_test.luau`'s CHANGED lists it.
+- **2026-11-17, rule-guarding suites under the 5 s budget (the user, asked by director d2):** the 24 slow suites that
+  each guard a rule the user stated (flash_cap, the rave and laser_* suites, the sky mask, prompt text and the rest in
+  rust's audit) are "Cut to small checks (Recommended)": each keeps checking its rule on a small sample and fits the
+  budget; none is exempt.
