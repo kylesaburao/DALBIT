@@ -169,3 +169,6 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
     TO EAT, BUILD A WRAP or BLOW TO COOL hint, and no SHOW HINTS AGAIN setting; the saved hint flags go with them.
 31. **No eat cue:** asked how a player knows to eat what they hold once the hints are gone (eating stays a click off
     the table's spots), the user chose "Leave it as is": no cursor change, button or other cue.
+32. **Too hot dropped:** the user, 2026-11-17: "Drop the too hot blow to cool thing". Item 1 is withdrawn: a grilled
+    piece is never hot, there is no blow to cool (the Blow act, its hold, BlowCool, the steam's HotUntil and the hot
+    reaction go), and the reactions resolve Burnt, then Perfect (item 29). Dip stays.
