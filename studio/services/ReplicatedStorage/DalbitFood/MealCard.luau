@@ -16,7 +16,7 @@
 --       props.fade      a state of the card's transparency 0 to 1 (MealCardRules.fade)
 -- Values: Kit.Food.Eat.Summary (CardLift, CardClearance, CardDistance, CardWidth, CardDesignWidth, Words), Kit.Display (PanelPadding, LabelHeight, RowGap,
 -- SectionGap).
--- The plate is a CanvasGroup so the fade covers its text.
+-- The plate sits in a CanvasGroup so the fade covers its text.
 -- ModuleScript at ReplicatedStorage.DalbitFood.MealCard. Mirror of studio/services/ReplicatedStorage/DalbitFood/MealCard.luau.
 local Fusion = require("../Packages/Fusion")
 local FoodWorldText = require("./FoodWorldText")
@@ -40,8 +40,15 @@ export type Props = {
 
 local Children = Fusion.Children
 local CLEAR = 1 -- a clear frame (Roblox's transparency scale)
-local NAME =
-	table.freeze({ Card = "MealCard", Plate = "Plate", Fit = "Fit", Title = "Title", Body = "Body", Rows = "Rows" })
+local NAME = table.freeze({
+	Card = "MealCard",
+	Plate = "Plate",
+	Fit = "Fit",
+	Canvas = "Canvas",
+	Title = "Title",
+	Body = "Body",
+	Rows = "Rows",
+})
 
 local function Card(scope: Scope, props: Props): BillboardGui
 	local S, D = Kit.Food.Eat.Summary, Kit.Display
@@ -60,14 +67,12 @@ local function Card(scope: Scope, props: Props): BillboardGui
 	list.Position = UDim2.fromOffset(0, sizes.rowHeight + sizes.gap)
 	list.Size = UDim2.fromOffset(inner, height - 2 * sizes.padding - sizes.rowHeight - sizes.gap)
 	local body: { Fusion.Child } = { title, list }
-	local plate = scope:New("CanvasGroup")({
+	local plate = scope:New("Frame")({
 		Name = NAME.Plate,
 		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(width, height),
-		GroupTransparency = props.fade,
+		Size = UDim2.fromScale(1, 1),
 		[Children] = {
 			scope:New("UICorner")({ CornerRadius = UDim.new(0, D.CornerRadius) }),
-			scope:New("UIScale")({ Name = NAME.Fit }),
 			scope:New("Frame")({
 				Name = NAME.Body,
 				BackgroundTransparency = CLEAR,
@@ -77,9 +82,17 @@ local function Card(scope: Scope, props: Props): BillboardGui
 				[Children] = body,
 			}),
 		},
+	}) :: Frame
+	HudText.plate(plate, HudText.PlateRole.Panel)
+	local canvas = scope:New("CanvasGroup")({
+		Name = NAME.Canvas,
+		BackgroundTransparency = CLEAR,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(width, height),
+		GroupTransparency = props.fade,
+		[Children] = { scope:New("UIScale")({ Name = NAME.Fit }), plate },
 	}) :: CanvasGroup
-	HudText.plate(plate :: any, HudText.PlateRole.Panel)
-	local fit = plate:FindFirstChild(NAME.Fit) :: UIScale
+	local fit = canvas:FindFirstChild(NAME.Fit) :: UIScale
 	local gui = scope:New("BillboardGui")({
 		Name = NAME.Card,
 		Adornee = props.adornee,
@@ -93,7 +106,7 @@ local function Card(scope: Scope, props: Props): BillboardGui
 			return not use(props.hidden)
 		end),
 		Parent = props.parent,
-		[Children] = { plate },
+		[Children] = { canvas },
 	}) :: BillboardGui
 	-- the plate is `width` design px wide; its drawn width is the billboard's AbsoluteSize
 	local function refit()
