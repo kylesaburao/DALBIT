@@ -110,7 +110,7 @@ or stew's spoonful, the garlic dish). An Edit-time prop that looks as a live ite
 selector of that item, not an item.
 
 - `--render`: per stage `turnaround_<stage>.png` (five views over the parts reference at that stage), `stages.png` (every
-  stage at three-quarter view over its parts reference), `tint.png` for meat (each side at raw, browning, done and burnt
+  stage at three-quarter view over its parts reference), `tint.png` for meat (a first row with both sides at each stage, then each side at raw, browning, done and burnt
   from the dump's `tones`, the other side raw), `fit.txt` (per stage, the meshes' box against the parts box; for a
   liquid, its height against the spec FullH). A liquid and its riders are drawn at each stage's fill as setFill moves
   them.
