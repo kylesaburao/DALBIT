@@ -500,7 +500,7 @@ function HandTools.new(deps: Deps): Tools
 
 	local function act(s: Sense?, intent: ToolIntent.Intent, rec: ToolIntent.Tool, tool: Tool, character: Model)
 		local name = intent.intent
-		if name == N.Use or name == N.Hold then -- a Hold (ToolIntent's hot tool) is a plain press: a bite
+		if name == N.Use then
 			use(character, tool, rec.kind)
 		elseif name == N.Drop then
 			sendTool(ACT.Drop, rec.kind)
