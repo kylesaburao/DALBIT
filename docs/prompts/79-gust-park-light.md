@@ -129,3 +129,8 @@ their old sideways face.
     shadows off (the slat stripes stay; no more brightness rounds), replacing item 12's up face, and the pond's 12 rim
     point lights at Brightness 3. The garden's values are judged later, once the light-direction fix is live and the
     uplights point up.
+16. **Lights' shadows follow Kit:** "Fix it for every light" (Rec). gust found the Seoul rows builder
+    (studio/context/SeoulRows.luau) sets every kit light's Shadows from its row (always on), overriding the Kit
+    kind's own value. Every kit:<kind> light now keeps its Kit kind's Shadows; a row's shadows apply only to plain
+    spot, surface and point rows. Existing lights whose Kit kind says no shadows (garden bollards, lanterns, step
+    lights and the like, across the towers) lose their shadows; the expected diff names each one.
