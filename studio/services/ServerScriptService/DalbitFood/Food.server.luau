@@ -287,6 +287,7 @@ local FoodTray = require("./FoodTray")
 local foodTray = FoodTray.new(m, lay)
 FoodBus.trayFor = foodTray.trayFor
 FoodBus.trayForJob = foodTray.trayForJob
+tablets.usePickups(foodTray.pickup)
 FoodBus.setDown = foodTray.setDown
 FoodBus.hasFood = world.hasFood
 FoodBus.npcGrill = grill.npcGrill

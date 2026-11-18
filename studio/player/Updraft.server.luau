@@ -56,11 +56,11 @@ type PlayerNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.PlayerNames))
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type UpdraftNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.UpdraftNames))
 
--- the player system's folder in ReplicatedStorage and its names module, by their own names (written once here;
--- PlayerNames.Folder owns the first). The folder and UpdraftRules are found by literal names so the type checker
--- resolves UpdraftRules with its exported types (Rules.Zone); a name read from a table leaves them unknown.
-local folder = ReplicatedStorage:WaitForChild("DalbitPlayer")
-local PlayerNames = require(folder:WaitForChild("PlayerNames")) :: PlayerNamesT
+-- the player system's folder in ReplicatedStorage (PlayerNames.Folder owns its name), and its names module and
+-- UpdraftRules by their static paths, which the type checker resolves with their exported types (Rules.Zone); a name
+-- read from a table leaves them unknown. The server has the place's tree at start.
+local folder = ReplicatedStorage.DalbitPlayer
+local PlayerNames = require(ReplicatedStorage.DalbitPlayer.PlayerNames) :: PlayerNamesT
 local SHARED, MODULE = PlayerNames.Shared, PlayerNames.Module
 local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
 local build = ServerStorage:WaitForChild(P.Build)
@@ -69,7 +69,7 @@ local BuildingFrame = require(build:WaitForChild(P.BuildingFrame)) :: BuildingFr
 local context = ServerStorage:WaitForChild(P.Context)
 local DistrictPlan = require(context:WaitForChild(P.DistrictPlan)) :: DistrictPlanT
 local Names = require(folder:WaitForChild(MODULE.UpdraftNames)) :: UpdraftNamesT
-local Rules = require(folder:WaitForChild("UpdraftRules"))
+local Rules = require(ReplicatedStorage.DalbitPlayer.UpdraftRules)
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local FrameAttributes = require(ReplicatedStorage.DalbitShared.FrameAttributes)

@@ -75,7 +75,8 @@ type FloorButton = { cell: Frame, setLit: (boolean) -> (), lit: boolean, slot: n
 -- an arrow for one direction: the frame that glides (holder) and its trail's copies (shown only while it glides)
 type Arrow = { holder: Frame, trail: { Frame } }
 -- the HUD's instances and its state: the car the buttons send for (current), the floors served (served: the list as
--- given; shownCount, labelW and figureW of its floors), the last layout's key (laidFor), the title's arrows (1 up, -1
+-- given; shownCount, labelW and figureW of its floors), the last layout's viewport (laidView: height, usable height and
+-- width) and served list (laidServed), the car's calls (calledText as given, calls as a set), the title's arrows (1 up, -1
 -- down) and their transparency at full (lit); the texts to measure (chipTexts at ChipTextSize, titleTexts at
 -- TitleTextSize), their measured widths (chipW, titleW), the tries each text has used (tried, by its measure reason),
 -- the last list served or waiting for its widths (waiting), whether a measure runs off the frame (measuring), the
@@ -106,7 +107,10 @@ type Parts = {
 	shownCount: number,
 	labelW: number,
 	figureW: number,
-	laidFor: string?,
+	laidView: Vector3?,
+	laidServed: string?,
+	calledText: string,
+	calls: { [string]: boolean },
 	chipTexts: { string },
 	titleTexts: { string },
 	chipW: { [string]: number },
@@ -124,8 +128,6 @@ type Parts = {
 local NO_TEXT = ""
 local ROUND = UDim.new(0.5, 0) -- a full round: the door discs
 local CENTRE = Vector2.new(0.5, 0.5)
--- the layout's key format: the viewport's height, the usable height and width, the served floors
-local FIT_KEY = "%g %g %g %s"
 -- the warnings: a text's measure failed (its words and the error), a list held back (the list); their SayOnce reasons
 local WARN_MEASURE = "LiftHud: measuring %q failed (%s); it is measured again off the frame"
 local WARN_HELD = "LiftHud: the floor chips keep the last floors until every width of the list %q is measured"
@@ -418,7 +420,7 @@ local function serve(p: Parts, list: string)
 		entry.cell.Visible = at ~= nil
 	end
 	p.shownCount = #keys
-	p.laidFor = nil
+	p.laidView = nil
 end
 
 -- a rule at (x, y), width wide and Hairline tall (HudLines.rule's height)
@@ -460,11 +462,11 @@ local function fit(p: Parts)
 	local D = p.w.look
 	local viewH = p.ui.viewport.height(D.ReferenceHeight)
 	local size = p.ui.viewport.area(p.gui)
-	local key = string.format(FIT_KEY, viewH, size.Y, size.X, tostring(p.served))
-	if key == p.laidFor then
+	local view = Vector3.new(viewH, size.Y, size.X)
+	if view == p.laidView and p.served == p.laidServed then
 		return
 	end
-	p.laidFor = key
+	p.laidView, p.laidServed = view, p.served
 	local at = LiftHudLayout.place(viewH, size.Y, size.X, p.shownCount, p.labelW, p.figureW, p.spec, D)
 	p.uiScale.Scale = at.scale
 	local l = at.layout
@@ -511,9 +513,12 @@ local function show(p: Parts, s: Instance, t: number, still: boolean)
 	p.titleLoading.Visible = loading
 	arrow(p, s, t, still)
 	local called = w.attr(s, ATTR.Calls)
-	local calls = LiftRead.set(if called ~= nil then called else NO_TEXT, N.Separator)
+	local calledText = if called ~= nil then called else NO_TEXT
+	if calledText ~= p.calledText then
+		p.calledText, p.calls = calledText, LiftRead.set(calledText, N.Separator)
+	end
 	for key, entry in p.floorButtons do
-		local lit = calls[key] == true
+		local lit = p.calls[key] == true
 		if entry.lit ~= lit then
 			entry.lit = lit
 			entry.setLit(lit)
@@ -566,7 +571,10 @@ function LiftHud.new(w: World): Hud
 		shownCount = 0,
 		labelW = 0,
 		figureW = 0,
-		laidFor = nil,
+		laidView = nil,
+		laidServed = nil,
+		calledText = NO_TEXT,
+		calls = {},
 		chipTexts = chipTexts,
 		titleTexts = titleTexts,
 		chipW = {},

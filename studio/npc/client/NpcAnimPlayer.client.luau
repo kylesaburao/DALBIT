@@ -1,15 +1,14 @@
 --!strict
--- The client runner of every NPC body's animation (brief 61 item 242): while the switch is on (NpcAnimSwitch.enabled,
--- watched, so a switch published after this script starts is seen), every model tagged NpcAnimNames.Tag.Body that
+-- The client runner of every NPC body's animation (brief 61 item 242): every model tagged NpcAnimNames.Tag.Body that
 -- streams in is played on this client by NpcAnimBody (its slots, its base gait and its Path walk), and dropped when it
 -- streams out (the models stream Atomic, so a body arrives whole). Server-clock records and walks are placed on
 -- ListenerClock.now() (server time less this client's listener buffer, none for the DJ); a body's Music records on the
 -- music this client hears in its venue (NpcAnimNames.Attr.Venue, read through VenueHeard, one reader per venue, read
 -- once a frame), its looped dances kept on that beat by the beat lock (NpcAnimLock over DanceTempo). A track is placed
 -- again when its clock jumps by more than half the listener buffer (MixConfig.Listener.BufferSeconds: this client taking
--- or leaving a deck moves ListenerClock by the whole buffer). Heartbeat steps
--- the slots and the gait; RenderStepped moves the anchored bodies along their walks. Switch off: it does nothing. The
--- player's reduce motion leaves the dances as they are (the bounce over them is DanceBounce's, which turns it off).
+-- or leaving a deck moves ListenerClock by the whole buffer). Heartbeat steps the slots and the gait; RenderStepped
+-- moves the anchored bodies along their walks. The player's reduce motion leaves the dances as they are (the bounce
+-- over them is DanceBounce's, which turns it off).
 -- Kit values: Kit.Npc (Default, Fade, Drive.Rate and the gait's MovingSpeed, RunSpeed, WalkStride, RunStride,
 -- StrideHipHeight).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.NpcAnimPlayer.
@@ -17,9 +16,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NpcNames = require("./NpcNames")
 local NpcAnimNames = require("./NpcAnimNames")
-local NpcAnimSwitch = require("./NpcAnimSwitch")
 local NpcAnimBody = require("./NpcAnimBody")
 local NpcAnimLock = require("./NpcAnimLock")
 local NpcAnimSlotRun = require("./NpcAnimSlotRun")
@@ -34,9 +31,7 @@ local NAMES = table.freeze({
 local MODULE = "NpcAnimPlayer"
 local TAG = NpcAnimNames.Tag.Body
 
-local holder = ReplicatedStorage:WaitForChild(NpcNames.Inst.DalbitNpcs)
-
--- the runner while on: its watches, its bodies, a music reader and a reused frame clock per venue
+-- the runner: its watches, its bodies, a music reader and a reused frame clock per venue
 type Running = {
 	scope: Scope.Scope,
 	bodies: { [Model]: NpcAnimBody.Body },
@@ -137,19 +132,10 @@ local function stop()
 	end
 end
 
-local function follow()
-	local on = NpcAnimSwitch.enabled()
-	if on and running == nil then
-		start()
-	elseif not on then
-		stop()
-	end
-end
+start()
 
-local switched = holder:GetAttributeChangedSignal(NpcAnimNames.Attr.ClientAnim):Connect(follow)
-follow()
-
-script.Destroying:Connect(function()
-	switched:Disconnect()
+local ending
+ending = script.Destroying:Connect(function()
+	ending:Disconnect()
 	stop()
 end)
