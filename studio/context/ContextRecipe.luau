@@ -1,6 +1,6 @@
 --!strict
 -- What a tower design recipe builds with (the ContextDesigns* modules): Context.Finish and the shared constructors,
--- already bound to it. Context builds the record once and hands it to each recipe module (a sibling can't require
+-- already bound to it. ContextParts builds the record and hands it to each recipe module (a sibling can't require
 -- Context). Types only, no values.
 --
 -- Contract:
