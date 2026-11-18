@@ -113,7 +113,7 @@ local KIT = {
 	},
 }
 -- HeldTools.chopsticks as the real one leaves them: a pair of sticks V.Chopsticks L long along the pivot's -z from the
--- origin, every part the utensil's
+-- origin, unmarked (EatHeldModel marks them the utensil's)
 function HeldTools.chopsticks(flairId)
 	table.insert(HeldTools.flairs, flairId or "house")
 	local C = V.Chopsticks
@@ -124,7 +124,6 @@ function HeldTools.chopsticks(flairId)
 		p.Size = Vector3.new(C.W, C.W, C.L)
 		p.CFrame = CFrame.new(x, 0, -C.L / 2)
 		p.Color = C.Finish[2]
-		p:SetAttribute(KIT.Food.Tools.UtensilAttribute, true)
 		p.Parent = model
 	end
 	return model
@@ -514,6 +513,11 @@ test("chopsticks do it all (brief 74 item 35): every held food rides a pair of c
 	local world = newWorld()
 	local sticks = world.toolModel(portionEntry("KimchiJjigae"), CHOPSTICKS, "Spoonful")
 	eq(named(sticks, PART.Chopstick), 2, "a spoonful on two chopsticks")
+	for _, d in sticks:GetDescendants() do
+		if d.Name == PART.Chopstick then
+			eq(d:GetAttribute(KIT.Food.Tools.UtensilAttribute), true, "each stick marked the utensil's")
+		end
+	end
 	eq(
 		named(world.holdFood(character(CFrame.identity), Instance.new("Folder"), nil), PART.Chopstick),
 		2,
