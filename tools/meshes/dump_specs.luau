@@ -3,8 +3,10 @@
 -- resolved finish. It runs the real Kit, ProfileParts and Catalogue sources on small Vector3 / CFrame stand-ins (their
 -- maths as Roblox's, the same as studio/services/ReplicatedStorage/DalbitProfile/tests/parts.luau). Run by
 -- tools/meshes/dump_specs.py, which passes the sources in as `...` through studio/gates/luau_bundle.py's bundle text:
--- Plan, Kit, ProfileParts, Catalogue. The JSON goes to stdout.
+-- Plan, Kit, ProfileParts, Catalogue, then ProfileParts' siblings as require path and source pairs (dump_specs.py
+-- SIBLINGS, each before the ones that require it; an empty source is one an older ref lacks). The JSON goes to stdout.
 local planSrc, kitSrc, partsSrc, catSrc = ...
+local siblingArgs = { select(5, ...) }
 assert(planSrc and kitSrc and partsSrc and catSrc, "pass Plan, Kit, ProfileParts and Catalogue source")
 
 -- ---------------------------------------------------------------- Vector3
@@ -137,6 +139,12 @@ end
 modules.Plan = load(planSrc, "Plan")
 local Kit = load(kitSrc, "Kit")
 local Catalogue = load(catSrc, "Catalogue")
+for i = 1, #siblingArgs, 2 do
+	local name, src = siblingArgs[i], siblingArgs[i + 1]
+	if src ~= "" then
+		modules[name] = load(src, name)
+	end
+end
 local ProfileParts = load(partsSrc, "ProfileParts")
 local penv = getfenv(ProfileParts.pieces)
 penv.Vector3, penv.CFrame, penv.Enum = Vector3, CFrame, EnumStub

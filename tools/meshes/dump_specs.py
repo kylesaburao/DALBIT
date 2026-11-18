@@ -23,7 +23,14 @@ import luau_bundle  # noqa: E402
 DEFAULT_REF = "mb1-parts"  # the branch that has the VIP set, the premium line and the pieces' fx
 LUAU_SCRIPT = os.path.join(HERE, "dump_specs.luau")
 PLAN = "studio/build/Plan.luau"
-PARTS = "studio/services/ReplicatedStorage/DalbitProfile/ProfileParts.luau"
+PROFILE = "studio/services/ReplicatedStorage/DalbitProfile/"
+PARTS = PROFILE + "ProfileParts.luau"
+# ProfileParts' sibling modules, each before the ones that require it: (its require path, its file). Passed to the
+# Luau after the four sources as path and source pairs; one missing at an older ref goes as an empty source (skipped)
+SIBLINGS = (
+    ("./CatalogueMeshes", PROFILE + "CatalogueMeshes.luau"),
+    ("./ProfileMeshRules", PROFILE + "ProfileMeshRules.luau"),
+)
 CATALOGUE = "studio/build/Catalogue.luau"
 
 
@@ -34,10 +41,21 @@ def source_at(ref, path):
     return luau_bundle.git_show("%s:%s" % (ref, path))
 
 
+def sibling_at(ref, path):
+    """A sibling's text, or empty when an older ref doesn't have it."""
+    try:
+        return source_at(ref, path)
+    except (luau_bundle.SourceError, FileNotFoundError):
+        return ""
+
+
 def build_sources(ref, catalogue_file):
     kit = kit_source.kit_chunk(REPO, ref) if ref else kit_source.kit_chunk()
     catalogue = open(catalogue_file, encoding="utf-8").read() if catalogue_file else source_at(ref, CATALOGUE)
-    return [source_at(ref, PLAN), kit, source_at(ref, PARTS), catalogue]
+    sources = [source_at(ref, PLAN), kit, source_at(ref, PARTS), catalogue]
+    for name, path in SIBLINGS:
+        sources += [name, sibling_at(ref, path)]
+    return sources
 
 
 def dump(ref, catalogue_file):
