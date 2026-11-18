@@ -9,6 +9,7 @@
 local LaserDraw = require("../../client/Show/Laser/LaserDraw")
 local LaserForce = require("../../client/Show/Laser/LaserForce")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
+local LaserPlanSteps = require("../../client/Show/Laser/LaserPlanSteps")
 local ClubLightsNames = require("../../client/ClubLightsNames")
 
 local passed, failed = 0, {}
@@ -227,6 +228,18 @@ test("the LASERS row's levels are the engine's levels, each labelled", function(
 		eq(string.find(label, "\u{00B7}", 1, true), nil, level .. "'s label has no middle dot")
 	end
 	eq(ClubLightsNames.Attr.LaserLevel ~= ClubLightsNames.Attr.LaserAt, true, "two attributes")
+end)
+
+test("a force at any level the engine reads has a layer to draw (catches a level stepOf never fills)", function()
+	-- a force naming no shape draws the step's layer at its level (LaserFrame's drawForce), so each level a force may
+	-- name, the room's included, is one stepOf fills
+	for _, level in LaserNames.Level do
+		local i = input(1)
+		i.level, i.pressedAt = level, START + 1
+		local force = LaserForce.read(i)
+		eq(force ~= nil and force.level == level, true, "reads " .. level)
+		eq(table.find(LaserPlanSteps.Levels, level) ~= nil, true, level .. " is a level stepOf fills")
+	end
 end)
 
 test("running: a force's level from its downbeat until its end, nil before, after and with none", function()

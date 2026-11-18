@@ -545,15 +545,21 @@ end)
 test("a shape that turns ready leaves the other shapes' order alone (catches a menu reshuffle)", function()
 	local only = SHAPE.Wipe
 	for _, key in KEYS do
+		-- every shape the engine draws is ready, so the base holds `only` back and the other turns it ready
 		local base = inputOf(MAPS[key], TRACKS)
 		base.ready = function(shape)
-			return LaserDraw.isReady(shape)
+			return shape ~= only and LaserDraw.isReady(shape)
 		end
 		local withNew = inputOf(MAPS[key], TRACKS)
 		withNew.ready = function(shape)
-			return shape == only or LaserDraw.isReady(shape)
+			return LaserDraw.isReady(shape)
 		end
 		local a, b = compiled(base), compiled(withNew)
+		local turned = false
+		for _, order in b.orders do
+			turned = turned or table.find(order, only) ~= nil
+		end
+		check(turned, key .. ": the shape that turned ready joined no menu")
 		for menu, order in a.orders do
 			local kept: { LaserNames.Shape } = {}
 			for _, shape in b.orders[menu] do
