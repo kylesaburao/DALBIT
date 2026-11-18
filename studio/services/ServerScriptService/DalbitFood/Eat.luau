@@ -39,7 +39,7 @@
 --   Eat.pourBegin(model, target) / Eat.pourEnd(model)   the held pour into a glass entry or a diner's held glass, with
 --                                spills (EatDrinks); Eat.swig(model); Eat.douse(model, key?) and Eat.stewWater(model,
 --                                key?) with the held water bottle; Eat.jobDone(info) for FoodBus.JobDone;
---                                Eat.drinkHooks(hooks) wires postJob, noteSpill and stewWater (EatDrinks.Hooks); the
+--                                Eat.drinkHooks(hooks) wires postJob, noteSpill, douse and stewWater (EatDrinks.Hooks); the
 --                                drinks' game side is EatDrinkWorld's
 --   The hand's food acts (EatFood, brief 31 B3; the Hand remote's dispatcher calls them, as the NPC routine does):
 --   Eat.eat(model), Eat.feed(model, diner), Eat.dip(model, key, spotId), Eat.wrap(model, leafEntry), Eat.spoon(model,
@@ -171,8 +171,8 @@ Eat.CALLS = table.freeze({
 
 -- the hand's dispatch (6b3, C2): each Hand.ACT's api call and the shapes of its arguments (EatNames.ARG), which
 -- HandServer decodes from Remotes.Hand. Pick, Place, Return and Cut are EatHand's; PourBegin, PourEnd and Toast
--- EatDrinks'; Dip and Wrap EatFood's. Eat, Feed and Swig have no row (brief 37 answers 7, 8, 148): a bite, sip or swig
--- is the tool's Use. A
+-- EatDrinks' (with Douse and StewWater, the held water bottle's splash on the grill and in the pot, by table key); Dip and
+-- Wrap EatFood's. Eat, Feed and Swig have no row (brief 37 answers 7, 8, 148): a bite, sip or swig is the tool's Use. A
 -- target is an entry by its table key and id, or a diner's held glass (Hand.TARGET.Held); Wrap's leaf is an entry only
 Eat.HAND = table.freeze({
 	Pick = EatHand.HAND.Pick,
@@ -184,6 +184,8 @@ Eat.HAND = table.freeze({
 	Dip = { call = "dip", args = { ARG.Key, ARG.Name } },
 	Wrap = { call = "wrap", args = { ARG.Entry } },
 	Toast = { call = "toast", args = {} },
+	Douse = { call = "douse", args = { ARG.Key } },
+	StewWater = { call = "stewWater", args = { ARG.Key } },
 } :: { [string]: { call: string, args: { string } } })
 
 -- ---------------------------------------------------------------- the logic
@@ -770,7 +772,7 @@ end
 function Eat.stewWater(model: Diner, key: string?): (boolean, string?)
 	return connected().stewWater(model, key)
 end
--- the drinks' hooks other owners wire (EatDrinks.Hooks: postJob, noteSpill, stewWater, and overrides of the rest)
+-- the drinks' hooks other owners wire (EatDrinks.Hooks: postJob, noteSpill, douse, stewWater, and overrides of the rest)
 function Eat.drinkHooks(hooks: any)
 	connected().setHooks(hooks)
 end

@@ -15402,12 +15402,15 @@ Kit.Food.Pour = {
 -- press and release inside one tick, meets it; a PourEnd refused there leaves that pour running to its own end
 -- (PourRules.endsAt: full plus SpillAfter, or the bottle dry)
 Kit.Food.Hand.Gaps.PourEnd = Kit.Food.Pour.Tick
+-- the water bottle's splash acts (Douse on the grill, StewWater in the pot) are paced as a pour's start
+Kit.Food.Hand.Gaps.Douse = Kit.Food.Hand.Gaps.PourBegin
+Kit.Food.Hand.Gaps.StewWater = Kit.Food.Hand.Gaps.PourBegin
 -- the drinks acts' rate gaps (Interact.limiter on Kit.Food.Eat.Gaps; EatDrinks' PourRules.ACT names): the hand's
 Kit.Food.Eat.Gaps.pourBegin = Kit.Food.Hand.Gaps.PourBegin
 Kit.Food.Eat.Gaps.pourEnd = Kit.Food.Hand.Gaps.PourEnd
 Kit.Food.Eat.Gaps.swig = Kit.Food.Hand.Gaps.Swig
-Kit.Food.Eat.Gaps.douse = Kit.Food.Hand.Gaps.PourBegin
-Kit.Food.Eat.Gaps.stewWater = Kit.Food.Hand.Gaps.PourBegin
+Kit.Food.Eat.Gaps.douse = Kit.Food.Hand.Gaps.Douse
+Kit.Food.Eat.Gaps.stewWater = Kit.Food.Hand.Gaps.StewWater
 -- soju by volume (brief 31 6b3-D, the user: "By volume"; PourRules.measure): a straight glass of one of ByVolume's
 -- items (nothing else poured on top; PourRules.isStraight) counts toward Tipsy as its volume in shots, the glass's
 -- GlassShots over the ShotGlass recipe's (both Kit.Food.Pour's), so a beer glass of straight soju is that many shots.
