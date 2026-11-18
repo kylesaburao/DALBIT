@@ -1,10 +1,12 @@
-//! The numerics manifest's inputs and the README's commands, read by `numerics_inputs` and
-//! `numerics_lines`: a read or parse error becomes its Python repr (OSError, ValueError, KeyError) in the reminder, and
-//! a manifest of the wrong shape stops the run.
+//! The numerics manifest's inputs (`numerics_inputs`), and the show inputs and the README's commands the reminder
+//! (`numerics_lines`) reads: a read or parse error becomes its Python repr (OSError, ValueError, KeyError) in the
+//! reminder, and a manifest of the wrong shape stops the run.
 
 use std::collections::BTreeSet;
 
-use crate::consts::{NUMERICS_DEPENDENCIES, NUMERICS_MANIFEST, NUMERICS_README};
+use crate::consts::{
+    NUMERICS_DEPENDENCIES, NUMERICS_LIST_COMMENT, NUMERICS_MANIFEST, NUMERICS_README, NUMERICS_SHOW_INPUTS,
+};
 use crate::error::Error;
 use crate::patterns::Patterns;
 use crate::py::errors::{decode_strict, os_error_repr, str_repr};
@@ -63,10 +65,16 @@ pub fn numerics_inputs(tree: &Tree<'_>) -> Result<Manifest, Error> {
     Ok(Ok(items))
 }
 
-/// The inputs and the README's commands for `numerics_lines`.
+/// The show inputs (NUMERICS_SHOW_INPUTS: only a change to one regenerates the numerics) and the README's commands for
+/// `numerics_lines`.
 pub fn read_numerics(tree: &Tree<'_>, p: &Patterns) -> Result<NumericsInputs, Error> {
-    let inputs: BTreeSet<String> = match numerics_inputs(tree)? {
-        Ok(items) => items.into_iter().flatten().collect(),
+    let inputs: BTreeSet<String> = match read_text(tree, NUMERICS_SHOW_INPUTS) {
+        Ok(text) => text
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with(NUMERICS_LIST_COMMENT))
+            .map(str::to_owned)
+            .collect(),
         Err(repr) => return Ok(Err(repr)),
     };
     let readme = match read_text(tree, NUMERICS_README) {

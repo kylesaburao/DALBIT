@@ -8,17 +8,10 @@ pub const RUNNER: &str = "docs/detail-notes/45-precomputed-shows/tools/extract_n
 pub const OUTPUT: &str = "studio/club/client/PreparedNumerics";
 /// The package's manifest (generate_numerics.py `MANIFEST`).
 pub const MANIFEST: &str = "docs/detail-notes/45-precomputed-shows/tools/numerics_manifest.json";
-/// The generated registry module, and the text before the source digest's literal in it (generate_numerics.py's
-/// `Index.SourceDigest = ` line).
-pub const INDEX_MODULE: &str = "Index.luau";
-pub const INDEX_DIGEST_PREFIX: &str = "Index.SourceDigest = ";
-/// The Kit read tracer the compiler loads (generate_numerics.py `KIT_READS_TRACER`).
-pub const KIT_READS_TRACER: &str = "studio/club/tests/KitReads.luau";
-/// The Python files the numerics state also hashes (generate_numerics.py's own file and `kit_reads.py`).
+/// The show data files the check compares, one path per line (the list's one home).
+pub const SHOW_INPUTS: &str = "docs/detail-notes/45-precomputed-shows/tools/show_inputs.txt";
+/// The generator, whose names the drift test reads (generate_numerics.py's own file).
 pub const NUMERICS_TOOL: &str = "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py";
-pub const KIT_READS_TOOL: &str = "docs/detail-notes/45-precomputed-shows/tools/kit_reads.py";
-/// The suffix of Kit's entry module that keys the digest of Kit's read values (generate_numerics.py `KIT_READS_KEY`).
-pub const READS_SUFFIX: &str = "#reads";
 /// The manifest's format (generate_numerics.py `FORMAT_VERSION`).
 pub const FORMAT_VERSION: i64 = 1;
 
@@ -44,7 +37,6 @@ pub mod keys {
     pub const LUAU_MODE: &str = "luauMode";
     pub const KIT_READS: &str = "kitReads";
     pub const FORMAT_VERSION: &str = "formatVersion";
-    pub const SOURCE_DIGEST: &str = "sourceDigest";
     pub const DEPENDENCIES: &str = "dependencies";
     pub const COVERAGE: &str = "coverage";
     pub const TRACKS: &str = "tracks";
@@ -104,8 +96,6 @@ mod tests {
         ok(numerics.expect("RUNNER", "TOOLS / \"extract_numerics.luau\""));
         ok(numerics.expect("OUTPUT", &format!("REPO / \"{OUTPUT}\"")));
         ok(numerics.expect("MANIFEST", "TOOLS / \"numerics_manifest.json\""));
-        ok(numerics.expect("KIT_READS_TRACER", &format!("REPO / \"{KIT_READS_TRACER}\"")));
-        ok(numerics.expect("KIT_READS_KEY", &format!("KIT_FILE + \"{READS_SUFFIX}\"")));
-        assert!(RUNNER.starts_with(TOOLS) && MANIFEST.starts_with(TOOLS) && KIT_READS_TOOL.starts_with(TOOLS));
+        assert!(RUNNER.starts_with(TOOLS) && MANIFEST.starts_with(TOOLS) && SHOW_INPUTS.starts_with(TOOLS));
     }
 }

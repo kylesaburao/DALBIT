@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use whichsuites::analyze::{Analysis, Tier, analyze};
 use whichsuites::consts::{FULL_ONLY, FULL_REASON, FULL_UNREAD, ONLY, RUN_LINE};
-use whichsuites::consts::{NUMERICS_DEPENDENCIES, NUMERICS_MANIFEST, NUMERICS_README};
+use whichsuites::consts::{NUMERICS_MANIFEST, NUMERICS_README, NUMERICS_SHOW_INPUTS};
 use whichsuites::consts::{RUST_CHECK, RUST_TOOLS_PREFIX};
 use whichsuites::disk::Disk;
 use whichsuites::hold::{self, Hold, VERDICT_LANDS, VERDICT_WAITS, WAITS_FULL};
@@ -296,12 +296,12 @@ fn the_numerics_reminder_prints_the_readmes_fenced_commands() {
     let p = Patterns::new().unwrap();
     let disk = Disk::new(&repo);
     let tree = Tree::new(&disk, &[]);
-    let manifest = std::fs::read_to_string(format!("{repo}/{NUMERICS_MANIFEST}")).unwrap();
-    let value = json::loads(&manifest).unwrap();
-    let Some(json::Value::Object(pairs)) = value.get(NUMERICS_DEPENDENCIES) else {
-        panic!("the manifest's dependencies are not an object");
-    };
-    let an_input = pairs[0].0.clone();
+    let list = std::fs::read_to_string(format!("{repo}/{NUMERICS_SHOW_INPUTS}")).unwrap();
+    let an_input = list
+        .lines()
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
+        .unwrap()
+        .to_owned();
     let readme = std::fs::read_to_string(format!("{repo}/{NUMERICS_README}")).unwrap();
     let documented: Vec<&str> = readme
         .split("```")

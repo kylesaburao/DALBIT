@@ -404,7 +404,6 @@ dependencies = [
 name = "numerics"
 version = "0.1.0"
 dependencies = [
- "kit",
  "luaubundle",
  "pysource",
  "regex",

@@ -762,7 +762,7 @@ district.boutique_slots blocking  # One place per equipped slot. Protects: A mis
 district.boutique_slot_room blocking  # Every slot's room holds its sold items with spare. Protects: A missing display
 district.street_lamp_slots blocking  # Bronze poles plus seokdeung equal the lamp slots. Protects: a missing lamp, which is visible
 district.street_walk_room_report retired  # Counts pieces at WALK_ROOM or more off the legs (always PASS). Retired: always true report
-numerics.inputs_fresh warning  # The saved numerical package's formatVersion, sourceDigest and dependencies match the current compiler, plan and generator inputs. Protects: Stale precomputed show data: shows may not match current stage geometry
+numerics.inputs_fresh warning  # The saved numerical package's formatVersion and the digests of its show data files (show_inputs.txt: the tracks' analysis and the venues' plans) match the current files. Protects: Stale precomputed show data: shows may not match current stage geometry
 numerics.kit_reads_fresh warning  # The Kit read paths recorded in the manifest equal the current Kit's read digests. Protects: Show data computed from old Kit values
 numerics.coverage_inventory blocking  # The compiled key and scene-stage inventory equals the saved coverage. Protects: Missing shows
 numerics.tracks_valid blocking  # Each shipped track has the expected venue, key, scenes, duration, analysisRevision, kind, schemaVersion and inputVersion. Protects: A song with missing or stale show data

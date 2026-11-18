@@ -1,11 +1,14 @@
-//! generate_numerics.py `check_package` (with `check_mode`, `manifest_mode`, `compile_tracks`, `first_changed_read` and
-//! `validate`), and the state hook ([`current_state`]) that prints what the check computes.
+//! The check of the scene-numerics package against the show inputs (generate_numerics.py `check_package`'s steps,
+//! with `check_mode`, `manifest_mode`, `compile_tracks`, `first_changed_read` and `validate`, its input comparison
+//! narrowed to the show inputs), and the state hook ([`current_state`]) that prints what the check computes.
 //!
-//! The check, in the Python's order: the manifest's Luau mode (a NOTE on native, refused under `--plain`); its format,
-//! source digest and dependencies against [`dependency_state`] on the saved Kit reads' digest; the compiler's coverage
-//! run on the saved read paths, whose current read digests must equal the saved ones path by path, and whose coverage
-//! must equal the saved coverage; the saved tracks against that coverage; the scope; the modules. Then
-//! `PASS scene numerical package: exact inputs, keys, scene stages and file hashes current`.
+//! The check: the manifest's Luau mode (a NOTE on native, refused under `--plain`); its format; each show data file
+//! ([`show_inputs`]) against its saved digest in `dependencies` ([`is_current`]); the compiler's coverage run on the
+//! saved read paths, whose current read digests must equal the saved ones path by path, and whose coverage must equal
+//! the saved coverage; the saved tracks against that coverage; the scope; the modules. Then
+//! `PASS scene numerical package: exact inputs, keys, scene stages and file hashes current`. The manifest's other
+//! dependencies and its `sourceDigest` (and `Index.SourceDigest`, which `Index.luau`'s recorded hash covers) are not
+//! compared: a change to code, Kit's text or the tools doesn't make the package stale.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -14,10 +17,10 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::compiler::{run_compiler, say};
-use crate::deps::{FileDigest, State, dependency_state, kit_files};
+use crate::deps::{blind_digest, is_current, kit_files, show_inputs};
 use crate::error::{self, Error, Result};
 use crate::inventory::verify_modules;
-use crate::kitreads::{KitText, overall_digest, read_digests};
+use crate::kitreads::{KitText, read_digests};
 use crate::names::{FIRST, FORMAT_VERSION, MANIFEST, MODE_COVERAGE, READ_PATH_SEPARATOR, SCOPE_ALL, SCOPE_FIRST, keys};
 use crate::py;
 
@@ -219,21 +222,34 @@ pub(crate) fn saved_reads(metadata: &Value) -> Result<(Value, Vec<String>)> {
     Ok((saved, paths))
 }
 
-/// generate_numerics.py `check_package`.
-pub fn check_package(repo: &Path, first: bool, plain: bool, digest: FileDigest, out: &mut dyn Write) -> Result<()> {
+/// The first show data file whose saved digest is missing or not current, in the list's order.
+pub fn first_stale_input(repo: &Path, metadata: &Value) -> Result<Option<String>> {
+    let saved = py::get(metadata, keys::DEPENDENCIES)?;
+    for path in show_inputs(repo)? {
+        let bytes = py::read_bytes(&repo.join(&path))?;
+        let current = saved
+            .get(&path)
+            .and_then(Value::as_str)
+            .is_some_and(|digest| is_current(digest, &path, &bytes));
+        if !current {
+            return Ok(Some(path));
+        }
+    }
+    Ok(None)
+}
+
+/// The check (see the module's docs).
+pub fn check_package(repo: &Path, first: bool, plain: bool, out: &mut dyn Write) -> Result<()> {
     let metadata = load_manifest(repo)?;
     check_mode(&metadata, plain, out)?;
     let (saved, paths) = saved_reads(&metadata)?;
-    let state = dependency_state(repo, &overall_digest(&saved), digest)?;
-    let format_ok = py::eq(py::get(&metadata, keys::FORMAT_VERSION)?, &Value::from(FORMAT_VERSION));
-    if !format_ok
-        || !py::eq(
-            py::get(&metadata, keys::SOURCE_DIGEST)?,
-            &Value::String(state.digest.clone()),
-        )
-        || !py::eq(py::get(&metadata, keys::DEPENDENCIES)?, &dependencies_value(&state))
-    {
-        return error::value("stale numerical compiler/plan/generator inputs; regenerate saved scene data");
+    if !py::eq(py::get(&metadata, keys::FORMAT_VERSION)?, &Value::from(FORMAT_VERSION)) {
+        return error::value("stale numerical package format; regenerate saved scene data");
+    }
+    if let Some(path) = first_stale_input(repo, &metadata)? {
+        return error::value(format!(
+            "stale numerical show input: {path}; regenerate saved scene data"
+        ));
     }
     let (coverage, current) = compile_coverage(repo, &paths, plain, out)?;
     if let Some(path) = first_changed_read(&saved, &current) {
@@ -251,29 +267,21 @@ pub fn check_package(repo: &Path, first: bool, plain: bool, digest: FileDigest, 
     say(out, PASS)
 }
 
-/// A state's dependencies as a JSON object.
-pub(crate) fn dependencies_value(state: &State) -> Value {
-    Value::Object(
-        state
-            .dependencies
-            .iter()
-            .map(|(k, v)| (k.clone(), Value::String(v.clone())))
-            .collect(),
-    )
-}
-
 /// The state hook: what the check computes from this tree and the saved Kit read paths, as one JSON object
-/// `{"dependencies": ..., "kitReads": ..., "sourceDigest": ...}` (the current read digests, by the compiler's coverage
-/// run), so it can be compared with the manifest's saved values.
-pub fn current_state(repo: &Path, plain: bool, digest: FileDigest, out: &mut dyn Write) -> Result<Value> {
+/// `{"dependencies": ..., "kitReads": ...}`: each show data file's comment-blind digest, and the current digest of each
+/// saved read path (by the compiler's coverage run), to compare with the manifest's saved values.
+pub fn current_state(repo: &Path, plain: bool, out: &mut dyn Write) -> Result<Value> {
     let metadata = load_manifest(repo)?;
-    let (saved, paths) = saved_reads(&metadata)?;
-    let state = dependency_state(repo, &overall_digest(&saved), digest)?;
+    let (_, paths) = saved_reads(&metadata)?;
+    let mut inputs = serde_json::Map::new();
+    for path in show_inputs(repo)? {
+        let digest = blind_digest(&path, &py::read_bytes(&repo.join(&path))?);
+        inputs.insert(path, Value::String(digest));
+    }
     let (_, current) = compile_coverage(repo, &paths, plain, out)?;
     let reads = Value::Object(current.into_iter().map(|(k, v)| (k, Value::String(v))).collect());
     let mut map = serde_json::Map::new();
-    map.insert(keys::DEPENDENCIES.to_owned(), dependencies_value(&state));
+    map.insert(keys::DEPENDENCIES.to_owned(), Value::Object(inputs));
     map.insert(keys::KIT_READS.to_owned(), reads);
-    map.insert(keys::SOURCE_DIGEST.to_owned(), Value::String(state.digest));
     Ok(Value::Object(map))
 }

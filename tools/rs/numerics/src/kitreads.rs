@@ -3,7 +3,7 @@
 //! [`read_digests`] turns KitReads.evaluate's rows into `{read path: digest}`: sha256 of the value's canonical text and,
 //! for each function it holds, NUL-joined, that function's source closure from Kit's text ([`function_closure`]), or
 //! the whole Kit text when the closure can't be bounded (with a `PHASE kit read <path> hashes the whole Kit text:
-//! <reason>` line). [`overall_digest`] is the digest of that map as JSON.
+//! <reason>` line).
 //!
 //! Only Kit.luau's top level is parsed ([`statements`]): a statement starts at a token in column 0 other than a
 //! closer, and statements that don't balance give up. A closure starts from `function Kit.a.b`'s statement and adds,
@@ -22,7 +22,6 @@ use crate::deps::sha256_hex;
 use crate::error::{self, Error, Result};
 use crate::names::keys;
 use crate::py;
-use crate::pyjson;
 use crate::tokens::tokens;
 
 /// Kit's name (kit_reads.py `KIT_NAME`).
@@ -290,12 +289,6 @@ fn text_of(value: &Value) -> Result<String> {
     })
 }
 
-/// kit_reads.py `overall_digest`: sha256 of the reads map as sorted compact JSON.
-#[must_use]
-pub fn overall_digest(digests: &Value) -> String {
-    sha256_hex(pyjson::dumps_sorted(digests).as_bytes())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -349,7 +342,7 @@ mod tests {
         assert_eq!(decl("Kit.x = 1"), Vec::<String>::new());
     }
 
-    /// Expected digests from kit_reads.py `read_digests` and `overall_digest` on the same rows and text.
+    /// Expected digests from kit_reads.py `read_digests` on the same rows and text.
     #[test]
     fn digests_match_the_python() {
         let rows = serde_json::json!([
@@ -375,10 +368,5 @@ mod tests {
         ];
         let got: Vec<(&str, &str)> = digests.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         assert_eq!(got, expected);
-        let map = serde_json::to_value(&digests).unwrap_or(Value::Null);
-        assert_eq!(
-            overall_digest(&map),
-            "a9e57ee8b88fb73c415101ec26305744fc3d25f95a32f9eb033087749b31b348"
-        );
     }
 }
