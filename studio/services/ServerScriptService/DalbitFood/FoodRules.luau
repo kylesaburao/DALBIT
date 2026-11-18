@@ -30,7 +30,8 @@
 --                                                -- StewPot, per plate or dessert a Plate (both at the first Level), per
 --                                                -- T.GlassesPerBottle drinks a bottle (none where the lay names no
 --                                                -- Bottle: a poured drink) then per drink a glass, by
---                                                -- T.DrinkLay[item] (else its Default; Fill 1), per banchan item T.BanchanPer Banchan dishes (Food cycling
+--                                                -- T.DrinkLay[item] (else its Default; Fill 1; a bottle's FoodItem the lay's BottleItems
+--                                                -- entry for its recipe where there is one), per banchan item T.BanchanPer Banchan dishes (Food cycling
 --                                                -- Kit.Finish.Banchan, the first Level) when the table has none yet.
 --                                                -- refill: true when the table's banchan dishes fill again (a refill
 --                                                -- item, or banchan where dishes are already laid; no new dishes then).
@@ -501,14 +502,17 @@ function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [st
 		end
 	end
 	-- a drink: its bottle and glasses by T.DrinkLay (a beer's brown bottle and beer glasses; Default the soju bottle and
-	-- shot glasses), a bottle (each of its Bottles list) for every GlassesPerBottle glasses; a lay with no Bottle serves its glasses poured, one for
+	-- shot glasses), a bottle (each of its Bottles list) for every GlassesPerBottle glasses, its FoodItem the lay's
+	-- BottleItems[bottle] where it names one, else the ordered item; a lay with no Bottle serves its glasses poured, one for
 	-- each
 	function LAY.Drink(item: string, n: number)
 		local lay = T.DrinkLay[item] or T.DrinkLay.Default
 		local bottles: { string } = lay.Bottles or (if lay.Bottle ~= nil then { lay.Bottle } else {})
+		local bottleItems: { [string]: string }? = lay.BottleItems
 		for _, bottle in bottles do
 			for _ = 1, math.ceil(n / T.GlassesPerBottle) do
-				piece(bottle, bottle, item, "Bottle", { [A.Fill] = 1 })
+				piece(bottle, bottle, if bottleItems ~= nil and bottleItems[bottle] ~= nil then bottleItems[bottle] else item,
+					"Bottle", { [A.Fill] = 1 })
 			end
 		end
 		for _ = 1, n do
