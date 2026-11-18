@@ -134,3 +134,9 @@ their old sideways face.
     kind's own value. Every kit:<kind> light now keeps its Kit kind's Shadows; a row's shadows apply only to plain
     spot, surface and point rows. Existing lights whose Kit kind says no shadows (garden bollards, lanterns, step
     lights and the like, across the towers) lose their shadows; the expected diff names each one.
+17. **Shadows, both ways:** "Full fix, shadows on too" (against the rec). gust's count showed item 16 also switches
+    shadows ON where a row said none but the Kit kind says yes: 381 lights (Below: Cove 20, HwaDown 61; Roof:
+    GardenUplight 131, Soffit 37; Site: ShopDown 2; Stadium: GardenUplight 45, Soffit 64, LobbyCeiling 1; Towers4:
+    LobbyCeiling 11, Lamp 1; Towers22: GardenLantern 4, GardenUplight 4). Every kit light follows its Kit kind
+    exactly: those 381 gain shadows and the 45 of item 16 lose them. The roots that move: Below, Roof, Site, Stadium
+    and Towers (pages 3, 4 and 22).
