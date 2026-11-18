@@ -57,12 +57,11 @@ const Z: usize = 2;
 const FRONT: &str = FACES[1][0];
 const BACK: &str = FACES[1][1];
 /// The design's lights with the hall on (hall-park.md section 8): 61 junction and 28 hall Soffits, all over the
-/// court round the plate, so all park ones on their beams' sides; 47 uplights; 2 cab lights; 7 landing step lights and
-/// 4 on the pond's rim.
+/// court round the plate, so all park ones on their beams' sides; 47 uplights; no cab lights (the lifts runtime
+/// builds them); 7 landing step lights and 4 on the pond's rim.
 const SOFFITS_JUNCTION: usize = 61;
 const SOFFITS_HALL: usize = 28;
 const UPLIGHTS: usize = 47;
-const CABS: usize = 2;
 const STEPS_DOWN: usize = 7;
 const STEPS_UP: usize = 4;
 /// With the hall off, the junction's ceiling hangs all 64 of its table's Soffits, every one down.
@@ -261,7 +260,6 @@ fn every_kit_light_shines_its_kinds_aim() {
         Tally {
             faced: BTreeMap::from([
                 (k(LightKind::GardenUplight, FRONT), UPLIGHTS),
-                (k(LightKind::LiftCar, BACK), CABS),
                 (k(LightKind::GardenStep, BACK), STEPS_DOWN),
                 (k(LightKind::GardenStep, FRONT), STEPS_UP),
             ]),
