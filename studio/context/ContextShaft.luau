@@ -57,8 +57,8 @@ function ContextShaft.new(F: Finishes): Shaft
 	-- the outline changes at the line; default pieces) and, when `canLight` and the floor draws lit,
 	-- lit window panels with people on the exterior faces. A lit panel's ends lie on the face's member
 	-- grid (`grid`, the step of the finest members on it, and `skip`, another family's step they split,
-	-- spaced as finPositions spaces them; default T.fin_step) halved down to about L.lit_pitch, so an end falls on a member's centre line or clear of
-	-- it, never level with its side; each person stands inside one bay of that grid.
+	-- spaced as finPositions spaces them; default T.fin_step) halved down to about L.lit_pitch, so an end falls on a
+	-- member's centre line or clear of it, never level with its side; each person stands inside one bay of that grid.
 	local function floorLine(
 		m: Instance,
 		dm: Instance,

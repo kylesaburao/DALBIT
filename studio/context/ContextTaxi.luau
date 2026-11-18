@@ -21,7 +21,7 @@ local Kit = require(BuildRoot.Kit) :: BuildRoot.Kit
 local CP = require("./ContextPlan")
 local Geom = require("./ContextGeom")
 local Types = require("./ContextTypes")
-local N = require(game:GetService("ReplicatedStorage").DalbitSound.StreetSoundNames) -- the street sound names, one owner
+local N = require(game:GetService("ReplicatedStorage").DalbitSound.StreetSoundNames) -- the street sound names
 local TaxiMotion = script.Parent.TaxiMotion -- Script template (RunContext Client), cloned by taxis
 
 type Finishes = Types.Finishes
