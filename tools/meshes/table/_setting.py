@@ -217,11 +217,12 @@ def shell(name, outline, t, edge_round=0.5):
     return _object(name, bm)
 
 
-def grid_shell(name, nu, nv, point, thickness, attr=None):
+def grid_shell(name, nu, nv, point, thickness, attr=None, along=None):
     """A thin closed sheet, Roblox-local: point(u, v) -> (x, y, z) over u, v in 0..1 is its mid-surface, offset
     thickness/2 each way along the sheet's normal, the two faces joined round the border. attr names a point
     attribute that keeps each vertex's (u, 2v - 1, face +1 or -1), for a surface drawn in the sheet's own terms (a
-    leaf's ribs); joined sheets keep it."""
+    leaf's ribs); joined sheets keep it. along(u) -> the u the attribute keeps (default u itself), for a point() that
+    spaces its rows unevenly along the sheet."""
     bm = bmesh.new()
     sheet = bm.verts.layers.float_vector.new(attr) if attr else None
     mid = [[mathutils.Vector(point(i / nu, j / nv)) for j in range(nv + 1)] for i in range(nu + 1)]
@@ -240,7 +241,7 @@ def grid_shell(name, nu, nv, point, thickness, attr=None):
             for j in range(nv + 1):
                 v = bm.verts.new(mid[i][j] + normal(i, j) * (s * thickness / 2))
                 if sheet is not None:
-                    v[sheet] = (i / nu, 2 * j / nv - 1, s)
+                    v[sheet] = (along(i / nu) if along else i / nu, 2 * j / nv - 1, s)
                 row.append(v)
             rows.append(row)
         sides.append(rows)
