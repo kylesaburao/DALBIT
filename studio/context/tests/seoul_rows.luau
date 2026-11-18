@@ -5,8 +5,9 @@
 -- parts' CFrames against an independent mirror of seoul_rows.py's composition (roll about X, then pitch about Z, then
 -- yaw about Y); the wedge's class; Meta's attributes, tags and attributes of every AttrKind on parts and models (a
 -- CFrame attribute's position and axes by the same composition, a Color3's components on fromRGB's scale); the model
--- pivot; the structural lock only on "s"; P:, F:, K: and toned finishes; lights, attachments, beams, the gate (through
--- a stand-in Walls), the haze, both sign styles, the interior and the tablet place and seat; the parenting; the yields
+-- pivot; the structural lock only on "s"; P:, F:, K: and toned finishes; lights (a kit: light's Shadows its Kit kind's
+-- whatever its row says, a plain light's the row's), attachments, beams, the gate (through a stand-in Walls), the haze,
+-- both sign styles, the interior and the tablet place and seat; the parenting; the yields
 -- (one per Root.chunk writes, counted across models, against a small chunk); that Parts rows with a non-positive size
 -- still build, that size at SeoulRowsRead.PartSize.Least, with one warning naming SeoulRows, the count and the first
 -- row; that a nonatomic model streams Nonatomic; that a 17-cell Models row's world pivot decodes by the same
@@ -137,6 +138,13 @@ end
 local P, ST, F = R.Shape, R.Stream, R.Finish
 local STONE = F.Palette .. "Stone"
 local LED = F.Palette .. "LedWhite"
+-- a Kit.Light kind with shadows (Kit.light's default) and one whose entry turns them off: a kit row's light takes its
+-- kind's Shadows whatever the row says
+local KIT_SHADOWED, KIT_UNSHADOWED = "Soffit", "GardenStep"
+local function kitShadows(kind: string): boolean
+	return Kit.Light[kind].Shadows ~= false
+end
+assert(kitShadows(KIT_SHADOWED) and not kitShadows(KIT_UNSHADOWED), "seoul_rows test: the two kinds' Kit Shadows")
 local CERAMIC = F.Palette .. "Ceramic"
 local TONE = 5
 -- the CFrame and Color3 attributes' names and values: a pivot {x, y, z, yaw, pitch, roll} and {r, g, b}
@@ -213,12 +221,18 @@ local function base(): Set
 			colour = s(LED),
 			enabled = B.True,
 		}),
-		row(K.Lights, { part = 5, class = s(R.Light.Kit .. "Soffit"), shadows = B.True, enabled = B.False }),
-		row(
-			K.Lights,
-			{ part = 5, class = s(R.Light.Point), range = 8, brightness = 1, colour = s(LED), enabled = B.True }
-		),
+		row(K.Lights, { part = 5, class = s(R.Light.Kit .. KIT_SHADOWED), shadows = B.False, enabled = B.False }),
+		row(K.Lights, {
+			part = 5,
+			class = s(R.Light.Point),
+			range = 8,
+			brightness = 1,
+			colour = s(LED),
+			shadows = B.True,
+			enabled = B.True,
+		}),
 		row(K.Lights, { part = 2, class = s(R.Light.Kit .. "GardenBollard"), shadows = B.False, enabled = B.True }),
+		row(K.Lights, { part = 2, class = s(R.Light.Kit .. KIT_UNSHADOWED), shadows = B.True, enabled = B.True }),
 	}
 	t[K.Attachments] = {
 		row(K.Attachments, { part = 2, name = s("A0"), ox = 1, oy = 2, oz = 3 }),
@@ -277,7 +291,7 @@ local section = Mock.new("Model")
 Mock.waits = 0
 local counts = SeoulRows.build(section, base(), SeoulPlan, kit)
 check(
-	counts.parts == 11 and counts.lights == 4 and counts.models == 2,
+	counts.parts == 11 and counts.lights == 5 and counts.models == 2,
 	`counts {counts.parts}, {counts.lights}, {counts.models}`
 )
 check(Mock.waits == 1, `under Root.chunk writes it yields once, at the end ({Mock.waits} waits)`)
@@ -434,10 +448,16 @@ check(
 	spot ~= nil and spot.Range == 12 and spot.Angle == 60 and tostring(spot.Face) == "Enum.NormalId.Bottom",
 	"a spot light"
 )
-local soffit = ball ~= nil and ball:FindFirstChild("Soffit") or nil
+check(spot ~= nil and spot.Shadows == false, "a plain light's Shadows are the row's (off)")
+local shadowed = ball ~= nil and ball:FindFirstChild(KIT_SHADOWED) or nil
 check(
-	soffit ~= nil and soffit.Enabled == false and soffit.Shadows == true,
-	"a kit: light through Kit.light, Enabled and Shadows as the row"
+	shadowed ~= nil and shadowed.Enabled == false and shadowed.Shadows == kitShadows(KIT_SHADOWED),
+	"a kit: light through Kit.light, Enabled as the row, Shadows its kind's (on) though the row's are off"
+)
+local unshadowed = tilted ~= nil and tilted:FindFirstChild(KIT_UNSHADOWED) or nil
+check(
+	unshadowed ~= nil and unshadowed.Shadows == kitShadows(KIT_UNSHADOWED),
+	"a kit: light's Shadows are its kind's (off) though the row's are on"
 )
 local DAY_NIGHT = Kit.Atmosphere.DayNight.tag
 check(
@@ -447,6 +467,7 @@ check(
 check(ball ~= nil and not ball:HasTag(DAY_NIGHT), "a kit: light of any other kind leaves its part untagged")
 local point = ball ~= nil and ball:FindFirstChild("PointLight") or nil
 check(point ~= nil and point.Range == 8 and point.Color == Kit.Palette.LedWhite[2], "a point light")
+check(point ~= nil and point.Shadows == true, "a plain light's Shadows are the row's (on)")
 local a0 = tilted ~= nil and tilted:FindFirstChild("A0") or nil
 check(a0 ~= nil and vnear(a0.Position, 1, 3, -2), "an attachment's offset (ox, oy, oz) is Position (ox, oz, -oy)")
 local beam = tilted ~= nil and tilted:FindFirstChild("Beam") or nil
