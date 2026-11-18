@@ -29,6 +29,7 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` and `docs/
 - A brief quotes the user's words for each decision; never restate one as a stronger or different claim.
 - Tell the user a run is stopped only after `ps` shows its pids gone; until then say it is asked to stop.
 - Don't overdo accuracy: never ask for tighter precision than the game can show (`docs/ops/rules.md` "No invented checks").
+- **Cut every test to what is needed, unasked** (the user, 2026-11-17: "Directors should automatically question testing scope and reduce to what's actually needed"): before granting a Play or a run, read its checklist and cut it to one case per changed behaviour (one seat per car type, not every seat; one leaver, not six), dropping repeats of proofs already given; captures only where a screen changed (DIRECTOR.md "Cut test scope").
 - Propose concrete answers for every open item; leave no "builder proposes". When the user says "elaborate", discuss in chat; write no plan doc until asked.
 - Relay a correction at its exact scope; don't widen it into new tooling.
 - Do steps of a few tool calls yourself; delegate only parallel or bulky work.
