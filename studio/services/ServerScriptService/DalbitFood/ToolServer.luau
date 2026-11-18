@@ -16,6 +16,8 @@
 --     Fold (key, leafId)              the piece out folded with that leaf (an entry)
 --     Mix (key, id)                   the shot out into a glass: an entry by key and id, or Hand.TARGET.Held and a
 --                                     diner's name
+--     Dip (key, spotId, at?)          the piece or wrap out into the dipping dish's sauce (hand.mayAct as a Place; tools.dip)
+--     Blow ()                         a held press with a hot piece out cools it (tools.blow)
 --     Equip (tool)                    one of the player's own carried Tools out (Humanoid:EquipTool)
 --     Drop ()                         the tool out dropped as a loose item (tools.drop, ToolDrop's world)
 --   A Tool's Equipped and Unequipped reach ToolActs (ToolWorld's hooks), and a carried drink's entry changing its Fill,
@@ -158,6 +160,12 @@ function ToolServer.prepare(
 	return { tools = tools, result = result, items = items, hooks = hooks, drops = drops }
 end
 
+-- the acts of brief 74 ToolActs adds (tools.dip, tools.blow); until it does, the act is refused as Gone
+type DipBlow = {
+	dip: ((char: Model, key: string, spotId: string, at: any?) -> (boolean, string?))?,
+	blow: ((char: Model) -> (boolean, string?))?,
+}
+
 -- the act's call, its arguments checked: ok and why, or false and a refused value's reason
 local function dispatch(
 	player: Player,
@@ -189,6 +197,24 @@ local function dispatch(
 			return tools.grill(char, a, b, c)
 		end
 		return tools.scrap(char, a, b, c)
+	elseif act == ACT.Dip then
+		local extra: DipBlow = tools :: any
+		local dip = extra.dip
+		if dip == nil or not validName(a) or not validName(b) or (c ~= nil and not point(c)) then
+			return false, R.Gone
+		end
+		local ok, why = hand.mayAct(player, char, Hand.ACT.Place, a, { a, b })
+		if not ok then
+			return false, why
+		end
+		return dip(char, a, b, c)
+	elseif act == ACT.Blow then
+		local extra: DipBlow = tools :: any
+		local blow = extra.blow
+		if blow == nil then
+			return false, R.Gone
+		end
+		return blow(char)
 	elseif act == ACT.Fold then
 		local leaf, why = HandServer.entryArg(a, b, Hand, m.TableItems.find)
 		if leaf == nil then

@@ -670,6 +670,7 @@ local function onInput(l: Life)
 		end
 	end))
 	l.scope:add(UserInputService.InputEnded:Connect(function(input)
+		tools.release(input) -- a hot piece's held press ends: a bite, or already a blow
 		local at = viewportPoint(input.Position)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			send(l, HandIntent.release(l.pouring))

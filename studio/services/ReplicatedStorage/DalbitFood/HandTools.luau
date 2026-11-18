@@ -11,13 +11,17 @@
 -- standing on its foot) where ToolIntent puts it (answers 18, 73, 141); off it nothing glows, since a click eats.
 --   A press (press: a click, a tap, the gamepad's trigger, Backspace): ToolIntent.press on the hit. Tools acts go out on
 -- Remotes.Tools (seq, act, ...) as ToolServer reads them: Use (), Drop (), PutBack, Grill, Scrap (key, spotId, at: the
--- landing in the world), Fold (key, leafId), Mix (key, id). A Use plays its gesture and its bite, sip or swig sound at
+-- landing in the world), Dip (key, spotId, at: the same, onto the dipping dish), Blow (), Fold (key, leafId), Mix (key,
+-- id). A Use plays its gesture and its bite, sip or swig sound at
 -- once (answers 5, 54, 84, 148); while it plays a press is ignored (25). The water bottle's pick and a pour (the water
 -- bottle's or a bottle tool's, into a held-out glass or, a bottle tool's, a glass on your table: answers 148, 151) go
 -- back to the hand as a HandIntent (Remotes.Hand's Pick, PourBegin, whose server checks reach and table access; the
 -- release is the hand's PourEnd). An empty glass's sip and a mismatched pour tick (Kit.Food.Hand.Sounds.Spot); a full
 -- spot, or one that can't take the tool, plays nothing and sends nothing (Full, answers 138, 140, 143, 152); a click on
 -- nothing with the water bottle is the hand's own.
+--   A hot piece out (brief 74): a press ToolIntent makes a Hold waits on its release (HandHold, tools.beginHold): released
+-- before Kit.Food.Eat.Hot.HoldSeconds it is a Use (a bite, its gesture and sound as any), held that long it is a Blow,
+-- sent at once. HandClient calls tools.release(input) on every InputEnded.
 --   Remotes.ToolsResult (seq, ok, reason): a refused Use stops its gesture (the server corrects, 84), a put back that
 -- landed clinks or taps (33), Spot ticks. A food or drink Tool that comes into your hand for the first time this session
 -- clinks or taps (a pick-up, 33); a switch plays nothing.
@@ -40,6 +44,8 @@
 --       ghost's model; with none, heldKind and heldModel back unchanged
 --   tools.press(sense?, diner?, input) -> handled, HandIntent.Intent?   sense nil: a press with no cursor (a key)
 --   tools.pausedUntil() -> number?                    the server time the use's gesture ends
+--   tools.beginHold(input, kind)                      a Hold press starts waiting on its release (kind: the tool's)
+--   tools.release(input)                              an InputEnded: ends the hold that input began, if any
 --   tools.dinerOf(part) -> Model?                     the character a part under the cursor belongs to (its own parts,
 --       or a Tool's or held model's in its hand), nil for none
 --   tools.pourGlow(character, part) -> Instance?      holding the water bottle or with a bottle tool out, the held-out
@@ -54,6 +60,7 @@ local UserInputService = game:GetService("UserInputService")
 local Hand = require("./Hand")
 local Spots = require("./Spots")
 local HandAim = require("./HandAim")
+local HandHold = require("./HandHold")
 local HandIntent = require("./HandIntent")
 local HandOutline = require("./HandOutline")
 local HandScene = require("./HandScene")
@@ -101,6 +108,8 @@ export type Tools = {
 	hover: (sense: Sense, heldKind: string?, heldModel: Instance?) -> (string?, Instance?),
 	press: (sense: Sense?, diner: Model?, input: ToolIntent.Input) -> (boolean, HandIntent.Intent?),
 	pausedUntil: () -> number?,
+	beginHold: (input: ToolIntent.Input, kind: string) -> (),
+	release: (input: InputObject) -> (),
 	dinerOf: (part: Instance?) -> Model?,
 	pourGlow: (character: Model, part: Instance?) -> Instance?,
 }
@@ -156,6 +165,7 @@ function HandTools.new(deps: Deps): Tools
 	local topId: string? = nil
 	local topOutline: HandOutline.Outline? = nil
 	local warnedTop: { [string]: boolean } = {}
+	local hold = HandHold.new(E.Hot.HoldSeconds)
 	local tools = {} :: Tools
 
 	function tools.out(character: Model): (ToolIntent.Tool?, Tool?)
@@ -379,6 +389,35 @@ function HandTools.new(deps: Deps): Tools
 		end
 	end
 
+	-- a held press ends: released early it is a bite (Use, with its gesture), held to Kit.Food.Eat.Hot.HoldSeconds it is a
+	-- blow (Blow), sent at once and not waited on
+	local function holdResult(result: HandHold.Result?)
+		if result == nil then
+			return
+		end
+		if result.act == ACT.Blow then
+			sendTool(ACT.Blow, result.kind)
+			return
+		end
+		local character = player.Character
+		if character == nil then
+			return
+		end
+		local _, tool = tools.out(character)
+		if tool ~= nil then
+			use(character, tool, result.kind)
+		end
+	end
+
+	-- a press ToolIntent made a hold of (a hot piece out) starts waiting on its release; the blow goes out when the hold
+	-- length has passed
+	function tools.beginHold(input: ToolIntent.Input, kind: string)
+		hold:begin(input, kind, os.clock())
+		task.delay(E.Hot.HoldSeconds, function()
+			holdResult(hold:step(os.clock()))
+		end)
+	end
+
 	-- an act onto a spot of the table: its key, its own spot id and the landing in the world
 	local function onto(s: Sense, intent: ToolIntent.Intent, kind: string)
 		local spot, at, key = intent.spot, intent.at, intent.key
@@ -400,7 +439,7 @@ function HandTools.new(deps: Deps): Tools
 			use(character, tool, rec.kind)
 		elseif name == N.Drop then
 			sendTool(ACT.Drop, rec.kind)
-		elseif ONTO[name] == true and s ~= nil then
+		elseif (ONTO[name] == true or name == ACT.Dip) and s ~= nil then
 			onto(s, intent, rec.kind)
 		elseif (name == N.Fold or name == N.Mix) and intent.key ~= nil and intent.id ~= nil then
 			sendTool(name, rec.kind, intent.key, intent.id)
@@ -502,6 +541,20 @@ function HandTools.new(deps: Deps): Tools
 			tools.press(nil, nil, I.Gamepad)
 		end
 	end))
+	-- an input's release (HandClient's InputEnded): the left button's, a touch's and the gamepad's Use end the hold they began
+	function tools.release(input: InputObject)
+		local released: ToolIntent.Input? = nil
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			released = I.Click
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			released = I.Tap
+		elseif USE ~= nil and input.KeyCode == USE then
+			released = I.Gamepad
+		end
+		if released ~= nil then
+			holdResult(hold:release(released, os.clock()))
+		end
+	end
 	return tools
 end
 
