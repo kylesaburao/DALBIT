@@ -28,6 +28,7 @@ DROP_EDGE = (0.82, 1.0)  # a bead's edge, as its distance over its radius: soft 
 LACE_EDGE = 0.04  # the width of the noise band a lace edge is cut over
 HAZE = 0.1  # condensation's fogging opacity on glass
 FOG_ROUGH = 0.55  # fogging is matte; the beads in it are as glossy as glass
+FILM_ROUGH = 0.04  # a drink's wet film and drops, glossier than the glass
 
 
 def _mat(name, rgba, rough, alpha=None):
@@ -262,7 +263,7 @@ def foam(ctx, finish, patchy=False, seed=5):
 
 def film(ctx, rgb, opacity=0.55):
     """The last film of a drink: its colour (a resolved rgb 0-255), glossy, partly see-through, with faint ripples."""
-    mat = _mat("Film", materials.linear_rgba(rgb), 0.04, alpha=True)
+    mat = _mat("Film", materials.linear_rgba(rgb), FILM_ROUGH, alpha=True)
     ck.bump(mat, ck.noise(mat, UNIT, 120.0, detail=2.0), 0.3, 0.0004, UNIT)
     n = ck.noise(mat, UNIT, 40.0, detail=2.0)
     _alpha(mat, ck.remap(mat, n, 0.3, 0.7, opacity * 0.7, opacity), 1.0)
@@ -271,7 +272,7 @@ def film(ctx, rgb, opacity=0.55):
 
 def droplets(ctx, rgb, top, density, size=1.0, seed=6):
     """A few drops of the drink clinging to a wall below `top`: its colour, glossy, alpha."""
-    mat = _mat("Drops", materials.linear_rgba(rgb), 0.04, alpha=True)
+    mat = _mat("Drops", materials.linear_rgba(rgb), FILM_ROUGH, alpha=True)
     m, h = _beads(mat, 90.0 / size, 0.2, 0.4, density, seed, stretch=(1.0, 1.0, 0.6))
     ck.bump(mat, h, 1.0, 0.0015 * size, UNIT)
     ck.shift(mat, 1.0, value=0.2)

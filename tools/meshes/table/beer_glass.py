@@ -37,7 +37,6 @@ DROP_SIZE = 1.0
 LACE_W = 0.016  # studs, a lace ring's height
 FILM_T = 0.003
 FILM = "Amber"  # the film's upload token for this item's drink
-FILM_ROUGH = 0.04  # a wet film, glossier than the glass (its look, look.film)
 DETAILS = (
     ("head and lip", (0.0, 0.43, 0.0), 0.24, 25, 20),
     ("lace and floor, empty", (0.0, 0.2, 0.0), 0.42, 30, 35),
@@ -110,7 +109,7 @@ def build(ctx, film=FILM):
             last = gw.disc(ctx.mesh_name("Film", film), r_floor, v.floor + FILL_GAP / 2, FILM_T)
             gw.assign(gw.final_uvs(last), look.film(ctx, drink_rgb))
             out.append(ctx.tag(last, ROLE_SOLID, stages=[stage], maps=[MAP_COLOR],
-                               uniform={MAP_ROUGHNESS: FILM_ROUGH, MAP_METALNESS: 0.0}, alpha=True, own_maps=True))
+                               uniform={MAP_ROUGHNESS: look.FILM_ROUGH, MAP_METALNESS: 0.0}, alpha=True, own_maps=True))
             ring = gw.disc("Rings", r_floor, v.floor + FILL_GAP / 2 + FILM_T, FILM_T / 3)
             parts.append(gw.assign(ring, look.floor_rings(ctx, foam_finish, r_floor)))
         detail = gw.join(ctx.mesh_name("Wet", stage), parts)

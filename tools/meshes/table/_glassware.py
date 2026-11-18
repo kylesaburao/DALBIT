@@ -13,7 +13,8 @@ kit.radius_at) and `floor` (the inside floor's height).
     bottle(r, h, body_top, neck_y, neck_r, neck_top_r, lip_y, lip_r, wall, base, ...)   a bottle with a punt
     body(name, vessel, segments)                 the vessel as a smooth-shaded mesh
     final_uvs(obj, inset)                        a turned mesh's surface UVs fitted into 0..1 (an own_maps mesh: a cup
-                                                 flair slot's glass, a film shared by name), so its bake never wraps
+                                                 flair slot's glass shared by several items, a film with its own set),
+                                                 so its bake never wraps
     span(ctx), levels(ctx)                       the Liquid's bottom and full top; each stage's (name, value, level)
     liquid(name, vessel, bottom, top, gap)       the drink from bottom to its full top, capped inside the wall so a
                                                  setFill squash stays inside the glass
