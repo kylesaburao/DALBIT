@@ -6,7 +6,8 @@
 --   - REDUCE MOTION: the stretch's still ceiling, no motion and no flash, its colour fading from the last stretch's
 --     (out.colourFrom, out.blend; item 52);
 --   - ctx.force (STAFF, item 53; LASER SWEEP is the venue sweep, item 39; LaserForce.read's Force): from its atBeat
---     (a downbeat) to its untilBeat, its shape, or with none the stretch's own shape at its level;
+--     (a downbeat) to its untilBeat, its shape, or with none the stretch's own shape at its level, drawn on every laser
+--     that can draw it in a frame where the stretch's own layer lights nothing (brief 76 item 21);
 --   - a build's dark beat before a drop (item 23): nothing lit;
 --   - a peak drop's first bar (item 41): the star on its first beat, the sunburst to the bar's end, every laser of each;
 --   - a build's last bar: its narrowing sweep (item 23);
@@ -32,9 +33,11 @@
 -- (ctx.steady: no room show plays, item 22) stay steady; a steady frame has no white hit and no flare either.
 -- Hits (items 7 and 17): every drop downbeat's first HitBeats is one shared hit, a white flash on every lit beam, when
 -- the stretch has white hits, REDUCE MOTION is off, no force holds and the flash gate accepts the downbeat's onset; with
--- the stretch's whole-rig hit layer (Step.hit, Kit.LaserEngine.Engine.DownbeatHitWholeRig) it lights the hero's shape on
--- every laser, past the beam cap, as the peak burst does, all together (no sync: none dark, none lagging). A refused
--- hit draws the stretch's own layers and fires as they do. A beam's own hit (a chase's, item 55) is white only where the gate accepts the onset holding the beat. Each
+-- the stretch's whole-rig hit layer (Step.hit, Kit.LaserEngine.Engine.DownbeatHitWholeRig) it lights the venue sweep
+-- on every laser (LaserPlanOnsets), a laser that can't draw it along its own facing (LaserVenueShapes.hitFacing), past
+-- the beam cap, as the peak burst does, all together (no sync: none dark, none
+-- lagging). A refused hit draws the stretch's own layers and fires as they do. A beam's own hit (a chase's, item 55) is
+-- white only where the gate accepts the onset holding the beat. Each
 -- lit beam flares (BeamOut.flare, item 9) from 1 at an accepted drop downbeat down to 0 over Flare.Beats; BeamOut.level
 -- is the drawn beam's own level (LaserField's Beam.level: a calm fade, the starfield's flicker), 1 when unset. A lit beam LaserDraw.aim refuses (its target outside its aim span) stays dark (item 92), warned with the
 -- emitter's id (the caller's warn says each reason and detail once). Each lit beam carries its layer's index
@@ -67,6 +70,7 @@ local LaserField = require("./LaserField")
 local LaserFire = require("./LaserFire")
 local LaserNames = require("./LaserNames")
 local LaserSnapShapes = require("./LaserSnapShapes")
+local LaserVenueShapes = require("./LaserVenueShapes")
 local RoomTypes = require("../RoomTypes")
 
 type Engine = LaserDraw.Engine
@@ -146,11 +150,10 @@ local function time(
 	f.meet.x, f.meet.y, f.meet.z = x, y, z
 end
 
--- draws a layer; whether any of its beams lights: drawn lit with its target inside its laser's aim span
-local function drawLayer(engine: Engine, layer: Layer): boolean
+-- takes a drawn layer's members; whether any of its beams lights: drawn lit with its target inside its laser's aim span
+local function lights(engine: Engine, layer: Layer): boolean
 	local rig = engine.rig
 	local layout = rig.layout
-	LaserDraw.draw(layer.level, layer.shape, layout, engine.frame, layer.members, layer.oneBeam)
 	for _, i in layer.members do
 		engine.owner[i] = layer
 	end
@@ -162,6 +165,12 @@ local function drawLayer(engine: Engine, layer: Layer): boolean
 		end
 	end
 	return false
+end
+
+-- draws a layer; whether any of its beams lights (lights)
+local function drawLayer(engine: Engine, layer: Layer): boolean
+	LaserDraw.draw(layer.level, layer.shape, engine.rig.layout, engine.frame, layer.members, layer.oneBeam)
+	return lights(engine, layer)
 end
 
 -- clears a drawn layer that lit nothing: its members' beams dark and unowned
@@ -271,6 +280,25 @@ local function burstOn(engine: Engine, step: Step?, beat: number, gate: RoomType
 	return acceptedAt(engine, gate, at)
 end
 
+-- the stretch's whole-rig hit layer at the beat, all together (no sync leaves a laser dark, as kaleidoscope's, or out
+-- of step, as wave's); whether it lit
+local function drawHit(engine: Engine, step: Step, beat: number): boolean
+	local whole = step.hit
+	if whole == nil then
+		return false
+	end
+	time(engine, beat, step.shapeBar, step.shapeBars, step.turnBars, true, false)
+	engine.frame.sync = nil
+	LaserDraw.draw(whole.level, whole.shape, engine.rig.layout, engine.frame, whole.members, whole.oneBeam)
+	LaserVenueShapes.hitFacing(engine.rig.layout, engine.frame, whole.members)
+	local drew = lights(engine, whole)
+	engine.frame.sync = step.sync
+	if not drew then
+		undraw(engine, whole)
+	end
+	return drew
+end
+
 -- the stretch's layers at the beat (the header's order after REDUCE MOTION and force); whether the shared hit shows
 local function drawStep(engine: Engine, step: Step, beat: number, loud: boolean, hit: boolean): boolean
 	local out = engine.out
@@ -291,27 +319,23 @@ local function drawStep(engine: Engine, step: Step, beat: number, loud: boolean,
 		return false
 	end
 	local star, sunburst = step.star, step.sunburst
-	if star ~= nil and sunburst ~= nil and beat < first.endBeat then
-		local layer = if beat < first.startBeat + 1 then star else sunburst
-		out.hero = layer.shape
-		time(engine, beat, step.startBar, step.shapeBars, step.turnBars, true, false)
-		drawLayer(engine, layer)
-		return hit
-	end
+	local burst = star ~= nil and sunburst ~= nil and beat < first.endBeat
 	local hero = if inSweep then step.sweep else step.hero
+	if burst and star ~= nil and sunburst ~= nil then
+		hero = if beat < first.startBeat + 1 then star else sunburst
+	end
 	out.hero = if hero ~= nil then hero.shape else nil
-	out.accent = if step.accent ~= nil then step.accent.shape else nil
-	local whole = step.hit
-	if hit and whole ~= nil then
-		time(engine, beat, step.shapeBar, step.shapeBars, step.turnBars, true, false)
-		-- the whole rig together: no sync leaves a laser dark (kaleidoscope's) or out of step (wave's) in the hit
-		engine.frame.sync = nil
-		local drew = drawLayer(engine, whole)
-		engine.frame.sync = step.sync
-		if drew then
-			return true
+	out.accent = if not burst and step.accent ~= nil then step.accent.shape else nil
+	-- the shared hit's whole-rig layer, the peak burst's downbeat included
+	if hit and drawHit(engine, step, beat) then
+		return true
+	end
+	if burst then
+		time(engine, beat, step.startBar, step.shapeBars, step.turnBars, true, false)
+		if hero ~= nil then
+			drawLayer(engine, hero)
 		end
-		undraw(engine, whole)
+		return hit
 	end
 	drawIn(engine, hero, if inSweep then NONE else step.heroFallbacks, step, beat, loud)
 	drawIn(engine, step.accent, step.accentFallbacks, step, beat, loud)
@@ -341,7 +365,14 @@ local function drawForce(engine: Engine, ctx: LaserDraw.Context): boolean
 	local k = math.max(1, indexAt(engine.barStarts, engine.endBeat, force.atBeat))
 	local bars = (force.untilBeat - force.atBeat) / engine.rig.barBeats
 	time(engine, ctx.beat, k, bars, engine.rig.layout.tuning.TurnBars.Drop, true, false)
-	drawLayer(engine, layer)
+	if not drawLayer(engine, layer) then
+		-- the stretch's own layer (thinned to a pool) lights nothing: the shape on every laser that can draw it
+		local whole = engine.forced[LaserDraw.key(layer.level, layer.shape)]
+		if whole ~= nil and whole ~= layer then
+			undraw(engine, layer)
+			drawLayer(engine, whole)
+		end
+	end
 	engine.out.hero = layer.shape
 	return true
 end

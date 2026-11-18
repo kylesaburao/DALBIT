@@ -58,6 +58,10 @@
 --   LaserVenueShapes.canLight(shape, layout, i) -> boolean
 --     whether emitter i can light the shape at all: false for the halo when its halo point opposite stands behind it
 --     (LaserField.ahead), true for every other shape; LaserPlan.rig leaves a laser that can't out of the shape's members
+--   LaserVenueShapes.hitFacing(layout, frame, members)
+--     a drop downbeat's whole-rig hit (brief 76 item 17, after the sweep is drawn): each member whose halo point
+--     opposite stands behind it (the halo's canLight rule), which can't draw the sweep, fires its fan's middle beam
+--     along its facing at the meeting point's height (LaserField.fanAim), so every laser of the rig lights
 --   LaserVenueShapes.evaluate(shape, layout, frame, members) -> boolean
 --     writes every member's beams for the frame (members: emitter indices, nil every live one; a roof shape draws only
 --     the members in the core); false, writing nothing, for a shape this level doesn't draw
@@ -290,13 +294,15 @@ local ROOF: { [Shape]: true } = { [SHAPE.Sunburst] = true, [SHAPE.Vortex] = true
 -- the fields that light only their fan's middle beam (middle above)
 local ONE_BEAM: { [Shape]: true } = { [SHAPE.Star] = true, [SHAPE.Sweep] = true }
 
+-- whether the halo's point opposite emitter i, its fan's middle, stands in front of it
+local function facesOpposite(layout: Layout, i: number): boolean
+	local x, y = rim(layout, opposite(layout, i, 1, 1))
+	return LaserField.ahead(layout, i, x, y)
+end
+
 -- the shapes a laser can be left out of (canLight), each with its rule: whether emitter i can light the shape at all
 local CAN_LIGHT: { [Shape]: (layout: Layout, i: number) -> boolean } = {
-	-- the halo's point opposite the laser, its fan's middle, in front of it
-	[SHAPE.Halo] = function(layout, i)
-		local x, y = rim(layout, opposite(layout, i, 1, 1))
-		return LaserField.ahead(layout, i, x, y)
-	end,
+	[SHAPE.Halo] = facesOpposite,
 }
 table.freeze(CAN_LIGHT)
 
@@ -355,6 +361,26 @@ local function drawRoof(layout: Layout, frame: Frame, field: Field)
 			place += 1
 		end
 	end
+end
+
+function LaserVenueShapes.hitFacing(layout: Layout, frame: Frame, members: { number })
+	local oneBeam = layout.oneBeam
+	layout.oneBeam = true
+	for _, i in LaserField.select(layout, members) do
+		if layout.member[i] and not facesOpposite(layout, i) then
+			local first, n = LaserField.fanBeams(layout, i)
+			local yaw, pitch, reach = LaserField.fanAim(layout, i, frame.meet)
+			local x, y, z = LaserField.along(layout.emitters[i].position, yaw, pitch, reach)
+			for k, b in layout.beams[i] do
+				if k >= first and k < first + n then
+					LaserField.put(layout, i, k, x, y, z, true, false, false)
+				else
+					b.lit, b.hit = false, false
+				end
+			end
+		end
+	end
+	layout.oneBeam = oneBeam
 end
 
 function LaserVenueShapes.evaluate(shape: Shape, layout: Layout, frame: Frame, members: { number }?): boolean

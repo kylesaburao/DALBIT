@@ -144,7 +144,8 @@ export type Step = {
 	star: Layer?,
 	sunburst: Layer?,
 	sweep: Layer?,
-	-- brief 76 item 17: a drop downbeat's whole-rig hit layer (LaserFrame's fire pass builds it), nil for none
+	-- brief 76 item 17: a drop downbeat's whole-rig hit layer, the venue sweep on every laser (LaserPlanOnsets), nil
+	-- for none
 	hit: Layer?,
 	darkBeat: number?,
 	dropStart: boolean,

@@ -41,9 +41,12 @@
 --   - clearance and the rig (items 46 and 69): every lit beam's target keeps LaserHeadroom's rule from its lens (over the
 --     crowd's clearance, under the ring rig, a roof beam through a gap);
 --   - the still limit (brief 55 item 19, with item 15: a hold ends by a step, never a blank): no lit beam still (its
---     direction exactly unchanged from sample to sample) longer than Score.HoldBeats;
---   - high energy (brief 55 item 2): every frame of a build, a drop or a high bar lights a beam, but a build's dark beat
---     and a fired stretch's frames between its bursts (brief 76 item 2: LaserFire.isOn);
+--     direction exactly unchanged from sample to sample) longer than Score.HoldBeats; a layer dark by design since the
+--     last sample (brief 76 item 3: the strobe lattice between flashes, LaserSnapShapes.darkByDesign) starts its runs
+--     again;
+--   - high energy (brief 55 item 2): every frame of a build, a drop or a high bar lights a beam, but a build's dark beat,
+--     a fired stretch's frames between its bursts (brief 76 item 2: LaserFire.isOn) and a stretch whose every layer is
+--     dark by design (brief 76 item 14: the shockwave past its opening);
 --   - calm sections (brief 55 items 3 and 9): every frame of a calm section, intro or rest lights a beam, at most
 --     Engine.CalmBeams, at most one per laser (a venue-wide sheet or halo), and every such stretch turns once in
 --     Shapes.TurnBars.Soft bars (a slow sheet's or halo's sweep);
@@ -81,6 +84,7 @@ local LaserFire = require("../../client/Show/Laser/LaserFire")
 local LaserField = require("../../client/Show/Laser/LaserField")
 local LaserHeadroom = require("../../client/Show/Laser/LaserHeadroom")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
+local LaserSnapShapes = require("../../client/Show/Laser/LaserSnapShapes")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local LaserVenueShapes = require("../../client/Show/Laser/LaserVenueShapes")
 local RigTypes = require("../../client/RigTypes")
@@ -162,6 +166,7 @@ local TUNING: LaserDraw.Tuning = ENGINE.Engine
 local BAR_BEATS: number = ENGINE.Sections.BarBeats
 -- the checks' sample step in beats: item 27's fast chase step (a share of a bar), the finest step a shape moves on
 local STEP_BEATS: number = ENGINE.Score.ChaseStep.Fast * BAR_BEATS
+local SNAP: LaserSnapShapes.Tuning = ENGINE.Shapes.Room.Snap
 local LAYERS = LaserEngine.Layers
 local GENRE = LaserNames.Genre
 local LEVEL = LaserNames.Level
@@ -341,7 +346,8 @@ for _, venue in VENUES do
 			local _, n = LaserField.fanBeams(layout, i)
 			most = math.max(most, n)
 		end
-		if atVenue and ONE_BEAM[found.shape] then
+		-- a room shape lights one beam per laser too (brief 76 item 12: LaserDraw.oneBeam)
+		if (atVenue and ONE_BEAM[found.shape]) or LaserDraw.oneBeam(found.shape) then
 			most = math.min(most, 1)
 		end
 		ok = ok and table.concat(found.members, " ") == table.concat(want, " ") and found.perEmitter == most
@@ -410,6 +416,17 @@ local function betweenBursts(engine: Engine, step: LaserDraw.Step): boolean
 	return step.fire ~= nil and not LaserFire.isOn(TUNING.Fire, step.fire, engine.frame)
 end
 
+-- whether a shape is dark by its own rule (brief 76 items 3 and 14: the shockwave past its opening, the strobe lattice
+-- between flashes; LaserSnapShapes.darkByDesign) at the frame just drawn, or back beats before it in its bar
+local function darkByDesign(shape: string?, frame: LaserField.Frame, back: number): boolean
+	if shape == nil or frame.beat < back then
+		return false
+	end
+	local before = table.clone(frame)
+	before.beat -= back
+	return LaserSnapShapes.darkByDesign(shape, SNAP, before)
+end
+
 -- one track's measures over its samples
 type Measure = {
 	samples: number,
@@ -443,12 +460,17 @@ end
 -- the frame's beams into the measure: the layers, the clearance, the holds and the frame's digest
 local function beamsInto(
 	m: Measure,
-	rig: Rig,
+	engine: Engine,
 	out: LaserEngine.Out,
 	beat: number,
 	hold: number,
 	runs: { [string]: Still }
 )
+	local rig = engine.rig
+	-- a layer whose shape went dark by design since the last sample (the lattice between its flashes, finer than the
+	-- samples) starts its beams' still runs again
+	local heroOff = darkByDesign(out.hero, engine.frame, STEP_BEATS / 2)
+	local accentOff = darkByDesign(out.accent, engine.frame, STEP_BEATS / 2)
 	for i, beams in out.beams do
 		for k, b in beams do
 			local id = `{i}:{k}`
@@ -462,7 +484,8 @@ local function beamsInto(
 			else
 				m.breaks += if keeps(rig, i, b) then 0 else 1
 				-- still means exactly the same direction (item 22): no tolerance
-				if run == nil or run.dx ~= b.dx or run.dy ~= b.dy or run.dz ~= b.dz then
+				local off = if b.layer == LAYERS.Accent then accentOff else heroOff
+				if run == nil or off or run.dx ~= b.dx or run.dy ~= b.dy or run.dz ~= b.dz then
 					runs[id] = { dx = b.dx, dy = b.dy, dz = b.dz, beat = beat, hold = hold }
 				elseif beat - run.beat > math.max(hold, run.hold) then
 					m.stillOver += 1
@@ -501,7 +524,10 @@ local function lightsInto(m: Measure, engine: Engine, step: LaserDraw.Step?, out
 	local darkBeat = step.darkBeat
 	local inDarkBeat = darkBeat ~= nil and beat >= darkBeat and beat < darkBeat + 1
 	local high = table.find(HIGH_SET, step.phase) ~= nil or (step.phase == LaserNames.Phase.Main and bar.high)
-	if high and not inDarkBeat and out.lit == 0 and not betweenBursts(engine, step) then
+	-- brief 76 items 3 and 14: a stretch whose every layer is dark by design (the shockwave past its opening) is dark
+	local designed = darkByDesign(out.hero, engine.frame, 0)
+		and (step.accent == nil or darkByDesign(out.accent, engine.frame, 0))
+	if high and not inDarkBeat and out.lit == 0 and not betweenBursts(engine, step) and not designed then
 		m.darkHigh += 1
 	end
 	if table.find(CALM_SET, step.phase) ~= nil then
@@ -590,7 +616,7 @@ local function measure(venue: Venue, engine: Engine): Measure
 		end
 		lightsInto(m, engine, step, out, beat)
 		local hold = engine.holdBeats
-		beamsInto(m, venue.rig, out, beat, hold, runs)
+		beamsInto(m, engine, out, beat, hold, runs)
 		local burstTurn = step ~= nil and step.star ~= nil and beat == engine.bars[step.startBar].startBeat + 1
 		local onBar = isBarStart(engine, beat)
 		local shapes = `{out.hero or ""}|{out.accent or ""}`

@@ -15,9 +15,9 @@
 --   - its members: the shape's, thinned to the beam cap (Tuning.BeamCap over the most beams one lights) by a fixed rule
 --     with no random draw: units (a mirrored pair together, else one laser) in azimuth order, the most n of them that
 --     fit taken evenly round the venue (LaserFit's thin rule), taking turns (brief 55 item 33, LaserFit's turns): a run
---     of stretches with one hero and accent shape keeps one set, and each new run of the same energy step that thins
---     the same lasers to the same count keeps the set one unit on round the venue; a stretch's fallbacks, a forced shape and the between look keep
---     the turn-0 set. REDUCE MOTION's stretches take turns too, each its own run. A roof shape numbers its
+--     of stretches drawing one hero and accent shape keeps one set, and each new run of the same energy step that thins
+--     the same lasers to the same count keeps the units kept least so far, spread round the venue; a stretch's
+--     fallbacks, a forced shape and the between look keep the even set. REDUCE MOTION's stretches take turns too, each its own run. A roof shape numbers its
 --     spokes round its drawers, so it is drawn by its whole core or not at all, one beam per laser as a hero or a
 --     hero's fallback (brief 55 item 25: within the cap); a drop with a roof hero gives the accent the other lasers.
 --     The energy plan (brief 55 item 18, its steps EnergyStep's) builds in steps: the Calm step (calm sections, intros
@@ -98,6 +98,7 @@ type Engine = LaserDraw.Engine
 type Shape = LaserNames.Shape
 type Level = LaserNames.Level
 type Turns = LaserFit.Turns
+type Step = LaserDraw.Step
 
 export type Input = {
 	rig: Rig,
@@ -220,6 +221,12 @@ local function newEngine(input: Input, map: SectionMap.Map, score: LaserScore.Sc
 	}
 end
 
+-- the hero and accent shapes a stretch draws (its turns' run, compile)
+local function drawnKey(step: Step): string
+	local hero, accent = step.hero, step.accent
+	return string.format(EPOCH_KEY, if hero ~= nil then hero.shape else "", if accent ~= nil then accent.shape else "")
+end
+
 function LaserPlan.compile(input: Input): ShowTypes.Outcome<Engine>
 	local invalid: ShowTypes.Outcome<Engine> = { ok = false, reason = ShowNames.Reason.InvalidInput }
 	local mapOutcome = SectionMap.compile(input.analysis, input.sections)
@@ -251,25 +258,30 @@ function LaserPlan.compile(input: Input): ShowTypes.Outcome<Engine>
 		input.rig.tuning.BetweenLevel
 	)
 	local pools, places = poolsOf(engine, score, input.sections)
-	-- thinned lasers take turns (the header): each energy step its own turns, a new run where a slot's hero or accent
-	-- shape changes
+	-- thinned lasers take turns (the header): each energy step its own turns, a new run where the hero or accent shape
+	-- a stretch draws changes (an accent its budget leaves empty draws none): each slot is built in the run so far, and
+	-- built again in a new run from the turns as they stood when its drawn shapes differ from the last stretch's
 	local turns: { [string]: Turns } = {}
 	local run: string? = nil
 	for k, slot in score.slots do
-		local key = string.format(EPOCH_KEY, slot.hero or "", slot.accent or "")
-		if key ~= run then
-			for _, t in turns do
-				LaserFit.newRun(t)
-			end
-			run = key
-		end
 		local energy = EnergyStep.ofPhase(slot.phase)
-		local own = turns[energy]
-		if own == nil then
-			own = LaserFit.turns()
-			turns[energy] = own
+		if turns[energy] == nil then
+			turns[energy] = LaserFit.turns()
 		end
-		local step = stepOf(engine, score, slot, input.sections, pools[k], own)
+		local before: { [string]: Turns } = {}
+		for e, t in turns do
+			before[e] = LaserFit.copy(t)
+		end
+		local step = stepOf(engine, score, slot, input.sections, pools[k], turns[energy])
+		local drawn = drawnKey(step)
+		if drawn ~= run then
+			for e, t in before do
+				LaserFit.newRun(t)
+				turns[e] = t
+			end
+			step = stepOf(engine, score, slot, input.sections, pools[k], turns[energy])
+			run = drawn
+		end
 		table.insert(engine.steps, step)
 		table.insert(engine.stepStarts, step.startBeat)
 	end

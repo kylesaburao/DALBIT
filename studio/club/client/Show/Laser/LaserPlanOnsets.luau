@@ -1,8 +1,9 @@
 --!strict
 -- LaserPlanOnsets: the engine's firing records and flash onsets, their contract LaserPlan's header (Flash onsets and
 -- onsets) and brief 76 items 1, 2, 5, 7 and 17. findOnsets runs last at compile: first each stretch's firing record
--- (Step.fire, LaserFire.record at the stretch's fastest beat) and a white drop's whole-rig hit layer (Step.hit: the hero's
--- shape over every laser of its members, the rig's whole members, when Kit.LaserEngine.Engine.DownbeatHitWholeRig), then
+-- (Step.fire, LaserFire.record at the stretch's fastest beat) and a white drop's whole-rig hit layer (Step.hit: the venue
+-- sweep on every one of its members, one beam per laser, in the hero's colour, when
+-- Kit.LaserEngine.Engine.DownbeatHitWholeRig; the sweep is the shape whose own rule lights every laser), then
 -- the onsets, each one flash on each laser it names (FlashGuard limits each laser on its own):
 --   - every burst start of a fired stretch (LaserFrame's chop) on each laser a chopped layer lights there, an on-edge or
 --     not (a drop downbeat's shared hit starts with its bar's first burst);
@@ -30,6 +31,7 @@ type Step = LaserDraw.Step
 
 local SHAPE = LaserNames.Shape
 local PHASE = LaserNames.Phase
+local LEVEL = LaserNames.Level
 local LAYERS = LaserDraw.Layers
 local ONSET_ID = "%s:%.4f"
 -- an onset's beat as its id writes it: onsets that write one beat are one onset
@@ -65,20 +67,12 @@ local function wholeRig(engine: Engine, step: Step): Layer?
 	if hero == nil or step.phase ~= PHASE.Drop or not step.whiteHits then
 		return nil
 	end
-	local all = engine.rig.members[LaserDraw.key(hero.level, hero.shape)]
+	local all = engine.rig.members[LaserDraw.key(LEVEL.Venue, SHAPE.Sweep)]
 	if all == nil or #all.members == 0 then
 		return nil
 	end
 	local members = table.clone(all.members)
-	return LaserPlanLayers.newLayer(
-		hero.level,
-		hero.shape,
-		members,
-		hero.colour,
-		hero.bright,
-		LAYERS.Hero,
-		hero.oneBeam
-	)
+	return LaserPlanLayers.newLayer(LEVEL.Venue, SHAPE.Sweep, members, hero.colour, hero.bright, LAYERS.Hero, true)
 end
 
 local function fireSteps(engine: Engine, map: BeatMap.BeatMap)
