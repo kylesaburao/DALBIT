@@ -49,8 +49,8 @@ Then open a topic doc only when your task needs it:
   standing yes within its scope (the process rules in the role docs).
 - Read `Workspace.README` (mirror `studio/Workspace.README.lua`) before exploring or changing the place,
   by section: its opening, sections 1 to 4 (concept, coordinates, structure, clearance) and 17 (build workflow), and every numbered section the task touches, each in full; never the whole file at once (about 153,000 tokens; the user, 2026-11-11). The section list: `grep -n -B1 -E '^-{4,}$' studio/Workspace.README.lua`. Keep it current.
-- Layout changes go through `plans/render_plan.py` first, with both checks
-  passing (`docs/ops/plan.md`).
+- Layout changes go through the plan crate (`tools/rs/plan`, run as `tools/rs/bin/plan`) first, with both
+  checks passing (`docs/ops/plan.md`).
 - **ECLIPSE or Hanmadang stage, fixture, movement, or repertoire changes:** follow
   [the saved movement-data update procedure](docs/detail-notes/45-precomputed-shows/README.md#stage-and-fixture-changes-required-update-procedure)
   before delivery. Geometry, exported show plans and generated movement data must agree.
@@ -121,7 +121,7 @@ folder's `tests/`; Rojo ignores them, and they run offline with `luau`.
 - `studio/build/` → ServerStorage.DalbitBuild.
   - `Kit.luau`: every named value (Palette, Finish, Light, Display, Food, Npc, Lifts, Settings and the
     rest). Nothing hard-codes a value Kit names.
-  - `Plan.luau`: layout data, exported from `plans/render_plan.py`.
+  - `Plan.luau`: layout data, written by `tools/rs/bin/plan export` from the plan crate.
   - `Build/*.luau`: the constructors, per system and zone: Structure, Facade, Core, Stair, Walls, Dining,
     Hall, Fitout, Furniture, Props, Service, Club, Moon and the rest.
   - `Snapshot.luau`: the per-model sums the gates compare.
@@ -131,7 +131,8 @@ folder's `tests/`; Rojo ignores them, and they run offline with `luau`.
   - generators `*_plan.py` produce `*Plan.luau`, which is never hand-edited;
   - `Build5o.luau` is the place build entry point.
 - `studio/services/ReplicatedStorage/DalbitShared/`: symlinks to Kit and Plan, so clients can read them.
-- `plans/`: the plan source and its checks: `render_plan.py`, `export_luau.py`, `npc_approaches.py`.
+- `plans/`: the plan sheet (`sky-junction-c3.svg`, `.png`) and the frozen Python plan tools. The plan source and its
+  checks are the Rust crate `tools/rs/plan` (`tools/rs/bin/plan render|export|approaches`).
 - `studio/gates/`: offline and Studio gates: locks, joints, clearances, pathfinding.
 - `studio/anim/`: `build_anims.py` generates the keyframed animations into `out/` (→
   ServerStorage.DalbitAnims, which the user uploads).

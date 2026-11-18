@@ -48,6 +48,13 @@ fn the_text_is_the_golden_byte_for_byte() {
     assert_eq!(ours(), path_held(GOLDEN));
 }
 
+#[test]
+fn the_header_path_is_absolute_and_needs_no_file() {
+    let path = plan_path();
+    assert!(Path::new(&path).is_absolute(), "{path}");
+    assert!(path.ends_with("/plans/render_plan.py"), "{path}");
+}
+
 /// Writes the golden from this crate's survey (the command is in this file's doc).
 #[test]
 #[ignore = "writes the golden"]

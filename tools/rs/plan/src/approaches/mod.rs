@@ -5,8 +5,8 @@
 //! grid point is walkable at a width when its exact distance to every obstacle is at least half the width, and a
 //! target is reached when one of the grid points round it is in the flood from the arrival point.
 //!
-//! [`survey`] returns the text the Python prints, line for line. The first line names the plan file the Python
-//! imported, `plans/render_plan.py`, as an absolute path from the checkout the tool runs in ([`plan_path`]).
+//! [`survey`] returns the text the Python printed, line for line. The first line names the plan file the Python
+//! imported, `plans/render_plan.py`, as an absolute path in the checkout the tool was built from ([`plan_path`]).
 //!
 //! - [`groups`]: the seat groups and the other targets.
 //! - [`floor`]: a floor's named obstacles, clearances, bottleneck search and the grid points round a target.
@@ -15,6 +15,7 @@ pub mod floor;
 pub mod groups;
 
 use std::collections::BTreeSet;
+use std::path::Path;
 
 use floor::{Cell, Floor};
 use groups::{SeatGroup, seat_groups};
@@ -36,7 +37,7 @@ pub const UMBRA_NPC_WIDTH: i64 = 3;
 pub const STAIR_NAVMESH_WIDTH: i64 = 10;
 /// The label `survey` gets by default (npc_approaches.py's `--label` default).
 pub const DEFAULT_LABEL: &str = "this checkout";
-/// The plan file the first line names, from the repository's top.
+/// The plan file name the first line keeps, from the repository's top.
 const PLAN_FILE: &str = "plans/render_plan.py";
 /// The floors in the order the survey walks them.
 const LEVELS: [Level; 2] = [Level::Main, Level::Lower];
@@ -113,18 +114,14 @@ fn header(label: &str, plan_path: &str) -> String {
     format!("== NPC approach survey: {label} ({plan_path})")
 }
 
-/// The absolute path of `plans/render_plan.py` in the checkout the tool runs in: the working directory or the nearest
-/// folder above it that holds it (the Python printed the absolute path of its own file).
-///
-/// # Panics
-/// When no folder from the working directory upwards holds `plans/render_plan.py`.
+/// The path the first line names: `plans/render_plan.py` under the checkout this tool was built from, as an absolute
+/// path. The file need not exist (it is deleted once its Python readers are ported); the line keeps its form.
 #[must_use]
 pub fn plan_path() -> String {
-    let cwd = std::env::current_dir().unwrap_or_else(|e| panic!("no working directory: {e}"));
-    cwd.ancestors()
-        .map(|dir| dir.join(PLAN_FILE))
-        .find(|p| p.is_file())
-        .unwrap_or_else(|| panic!("no {PLAN_FILE} in {} or above it", cwd.display()))
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    root.canonicalize()
+        .unwrap_or(root)
+        .join(PLAN_FILE)
         .display()
         .to_string()
 }

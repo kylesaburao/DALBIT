@@ -103,7 +103,7 @@ tells you to reach a safe point and update the file; a new builder then takes yo
 
 **The user's standing corrections** (each came from a real mistake; brief your helpers with the ones that apply)
 - **Before naming a place** (a door, aisle, route, room) in a brief or a question, find it in `Plan.luau`,
-  `plans/render_plan.py` or the Build modules and quote its key and plan x/y; if you can't find it, say "to be
+  the plan crate (`tools/rs/plan`) or the Build modules and quote its key and plan x/y; if you can't find it, say "to be
   checked". **Before proposing options about a system**, read its `Workspace.README` section and state how it
   works in one line (the lifts are teleport rides, not shafts).
 - **Intent over metrics.** A look or feel request maps onto the user's most recent related rules; if it could
@@ -134,7 +134,7 @@ tells you to reach a safe point and update the file; a new builder then takes yo
   Seating groups float in the room, off the walls. Detail over low poly, even for distant context. Signs and world
   displays follow screen spacing (one row, margin and padding from `Kit.Display`, nothing touching an edge). Never
   the middle dot "·" in game text. Palette, Finish and Lighting are frozen without the user's yes.
-- **Layout.** Any plan change runs `plans/render_plan.py` with both checks passing, and you inspect the crops for
+- **Layout.** Any plan change runs `tools/rs/bin/plan render` with both checks passing, and you inspect the crops for
   overlaps and wall-backed seating, before anyone sees it.
 - **Hand-offs to the user** go through the director: uploads (animations in a `studio/anim/out/<name>` subfolder
   the user names, never "Insert from File"), ids to pass back, images as absolute paths in a message.

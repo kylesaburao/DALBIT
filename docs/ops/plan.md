@@ -7,8 +7,8 @@ in a review. The rules they enforce are in [rules.md](rules.md).
 
 The source of truth for plan coordinates, the sheet's drawing and the plan checks: constants in
 `tools/rs/plan/src/consts/`, each floor's drawing and registrations in `src/draw/`, the checks in `src/checks/`. It
-replaced `plans/render_plan.py`, `export_luau.py` and `npc_approaches.py` at byte parity; those files are frozen and
-never run (`render_plan.py` stays on disk, read-only, until its Python readers are ported: below). Run it through its
+replaced `plans/render_plan.py`, `export_luau.py` and `npc_approaches.py` at byte parity; the last two are deleted and
+`render_plan.py` is never run (it stays on disk, read-only, until its Python readers are ported: below). Run it through its
 wrapper, which builds the checkout it is run in:
 
 ```bash
