@@ -1,7 +1,8 @@
 """The banchan foods' pieces (_banchan's Kind): each sculpts one piece of its food in its own frame (resting near z = 0,
 turned by the pile), sized from Kit.Food.Models.Pieces[kind] (and Mo.Pieces.garlic), with its material slots and the
-per-corner attributes its look reads: `tone` (the piece's jitter, Pile.Jitter tone steps) and `zone` (0..1 across the
-piece's two looks: a kimchi piece's white stem to its leaf, a garlic slice's core to its rim).
+per-corner attributes its look reads: `tone` (the piece's jitter, Pile.Jitter tone steps), `zone` (0..1 across the
+piece's two looks: a kimchi piece's white stem to its leaf, a garlic slice's core to its rim) and, on kimchi, `rib`
+(1 on the pale midrib).
 
 Density: how many sculpted pieces per Pile.Counts piece. Sink: how far a piece settles into what it lands on, as a
 share of its thickness. Both are this module's modelling choices.
@@ -58,7 +59,7 @@ class Leaf(_Kind):
         c = self.pc
         L = c["L"] * scale * _between(rng, (0.85, 1.25))
         W = c["W"] * scale * _between(rng, (0.8, 1.25))
-        nu, nv = 9, 6
+        nu, nv = 9, 8
         u, v = _grid(nu, nv)
         seed = rng.uniform(0, 50)
         x = (u - 0.5) * L
@@ -69,9 +70,15 @@ class Leaf(_Kind):
         ruffle = 0.35 * c["T"] * 2 * noise.signed(u * 7 + seed, v * 7) * leafy
         curl = math.sin(math.radians(c["Curl"])) * L * leafy ** 2 * 0.5
         mid = np.stack([x, y, trough + ruffle + curl], axis=-1)
-        thick = c["T"] * scale * (1 - (1 - self.LEAF_THIN) * leafy)
+        # the midrib (Pieces.leaf Rib wide, RibT proud, RibAt off the middle, RibLen of the length): a pale ridge down
+        # the stem that thins out into the leaf
+        across = (v - 0.5) * W - c["RibAt"] * W
+        along = np.clip(1 - u / c["RibLen"], 0, 1) ** 0.5
+        rib = np.exp(-(across / (c["Rib"] * scale)) ** 2 * 2) * along
+        thick = c["T"] * scale * (1 - (1 - self.LEAF_THIN) * leafy) + c["RibT"] * scale * rib
+        mid[..., 2] += c["RibT"] * scale * rib / 2
         p = sheet(mid, thick, (L, W), self.slot(FOOD),
-                  {"zone": leafy, "tone": _const(u.shape, self.tone(rng))})
+                  {"zone": leafy, "rib": rib, "tone": _const(u.shape, self.tone(rng))})
         roll = math.radians(_between(rng, (-c["Roll"], c["Roll"])))
         return p.transform(_rot(0.0, 0.0, roll))
 
@@ -81,6 +88,7 @@ class Heap(_Kind):
     Pieces.heap's cluster (Blade, BladeW, T, Tilt, Tip, Curl, Stem, Seed)."""
     key, density, sink = "heap", 2.0, 0.5
     slots = (FOOD, STEM, SEED, POOL, SMEAR)
+    SEEDS = 3  # sesame seeds per cluster (the parts lay one; dressed namul is well seeded)
 
     def _blade(self, rng, noise, scale):
         c = self.pc
@@ -115,11 +123,16 @@ class Heap(_Kind):
         stem = tube(path, st["W"] / 2 * scale, 5, self.slot(STEM), sl, {"tone": float(st["Step"])})
         stem.transform(_rot(rng.uniform(0, math.pi)))
         sd = c["Seed"]
-        seed = blob_solid(None, (rng.uniform(-0.02, 0.02), rng.uniform(-0.02, 0.02), c["T"] * 2), sd["L"] / 2,
-                          sd["W"] / 2, sd["T"] / 2, self.slot(SEED), seg=6, rings=3, noise=noise, attrs={"tone": 0.0})
         top = max(float(a.v[:, 2].max()), float(b.v[:, 2].max()))
-        seed.v[:, 2] += top - sd["T"]
-        return join([a, b, stem, seed])
+        seeds = []
+        for _ in range(self.SEEDS):  # sesame scattered over the cluster, resting on its top
+            seed = blob_solid(None, (rng.uniform(-1, 1) * c["R"], rng.uniform(-1, 1) * c["R"], 0.0), sd["L"] / 2,
+                              sd["W"] / 2, sd["T"] / 2, self.slot(SEED), seg=6, rings=3, noise=noise,
+                              attrs={"tone": 0.0})
+            seed.transform(_rot(rng.uniform(0, math.pi)))
+            seed.v[:, 2] += top - sd["T"] * rng.uniform(0.5, 2.5)
+            seeds.append(seed)
+        return join([a, b, stem] + seeds)
 
 
 class Sprout(_Kind):
@@ -129,30 +142,37 @@ class Sprout(_Kind):
     slots = (STEM, HEAD, SEED, POOL, SMEAR)
     SIDES = 6
     ROOT_SHARE = 0.25  # the root's length over the stem's
+    THICK = 1.4  # the stem's radius over Pieces.sprout R (a crisp sprout, not a pin)
+    HEAD_SCALE = 1.2  # the bean head over Pieces.sprout Head
+    CURL = (0.1, 0.3)  # radians a stem turns each step before its bend (a sprout is never straight)
 
     def piece(self, rng, noise, scale):
         c = self.pc
         length = c["L"] * _between(rng, c["Size"]) * scale
         bend = math.radians(_between(rng, c["Bend"])) * rng.choice((-1, 1))
-        rise = math.sin(math.radians(c["Lift"]))
+        # a whole sprout lies Lift up off the dish; the last bits (scale < 1) lie flat in the smear
+        rise = math.sin(math.radians(c["Lift"])) if scale >= 1 else 0.0
         n = 9
-        pts, a = [np.zeros(3)], 0.0
+        curl = rng.uniform(*self.CURL) * rng.choice((-1, 1))
+        pts, a, a0 = [np.zeros(3)], 0.0, 0.0
         for k in range(1, n):
             t = k / (n - 1)
-            if t > c["Split"]:
-                a = bend * min((t - c["Split"]) / 0.15, 1.0)
+            if t <= c["Split"]:
+                a0 = a = a0 + curl
+            else:
+                a = a0 + bend * min((t - c["Split"]) / 0.15, 1.0)
             step = length / (n - 1)
             pts.append(pts[-1] + step * np.array([math.cos(a), math.sin(a), rise]))
         path = np.array(pts)
         path[:, :2] -= path[:, :2].mean(axis=0)
-        r = c["R"] * scale * (1 + 0.15 * noise.signed(np.arange(n) * 0.7 + rng.uniform(0, 9), 2.0))
+        r = c["R"] * self.THICK * scale * (1 + 0.15 * noise.signed(np.arange(n) * 0.7 + rng.uniform(0, 9), 2.0))
         r[0] *= 0.6
         stem = tube(path, r, self.SIDES, self.slot(STEM), length, {"tone": self.tone(rng)})
         root = path[0] + (path[0] - path[1]) / np.linalg.norm(path[1] - path[0]) * np.linspace(
             0, length * self.ROOT_SHARE, 4)[:, None] * np.array([1, 1, -0.2])
         root_t = tube(root[::-1] if False else root, np.linspace(c["R"] * 0.5, c["R"] * 0.15, 4) * scale, 4,
                       self.slot(STEM), length * self.ROOT_SHARE, {"tone": float(c["HeadStep"]) * -0.3})
-        hd = c["Head"] * scale
+        hd = c["Head"] * self.HEAD_SCALE * scale
         tip = path[-1]
         d = (path[-1] - path[-2]) / np.linalg.norm(path[-1] - path[-2])
         head = blob_solid(None, (0, 0, 0), hd * 1.35, hd * 0.95, hd * 0.8, self.slot(HEAD), seg=8, rings=5,
@@ -225,7 +245,7 @@ class Garlic(_Kind):
     def piece(self, rng, noise, scale):
         c = self.pc
         r = c["R"] * _between(rng, c["Size"]) * scale
-        nu = nv = 6
+        nu = nv = 4  # a slice is small: a coarse grid keeps a dish of them light
         u, v = _grid(nu, nv)
         a, b = u * 2 - 1, v * 2 - 1
         x = a * np.sqrt(1 - b ** 2 / 2) * r

@@ -20,20 +20,34 @@ from ._banchan_kinds import FOOD, HEAD, POOL, SEED, SMEAR, STEM
 GLAZE_ROUGHNESS = 0.22  # the bowl's glaze
 GLAZE_BUMP = (0.04, 0.002)
 ROUGH = {FOOD: 0.38, STEM: 0.42, HEAD: 0.4, SEED: 0.5, POOL: 0.12, SMEAR: 0.25}
+CUBE_ROUGH = 0.25  # braised radish: a glazed sheen
 FLAKE_SCALE = 150.0  # chilli flakes per stud on a kimchi piece (several texels each at 1024)
-PASTE_COVER = 0.8  # the share of a kimchi stem the paste hides
+PASTE_COVER = 0.55  # the share of a kimchi stem the paste hides
 LEAF_EDGE = 0.12  # the share of the leaf, from the stem, over which the white stem turns to red leaf
 DRAG_LINES = 70.0  # smear streaks per stud across the drag
 TRACK_GAP = 0.03  # studs between the two chopstick tracks in the smear
 TRACK_W = 0.006  # studs, a track's width
+# the foods' colours where the Kit's finish reads wrong as a sculpted food (each a lerp from the dump's colour):
+BRAISE_TOWARD, BRAISE_MIX = (184, 122, 58), 0.62  # braised radish: the Bark finish pulled to soy-glazed amber
+GLAZE_STEP = -55  # the braising glaze under the radish, this many tone steps below the radish
+SPINACH_LIFT = 0.55  # spinach: the Spinach finish pulled this far back toward its own Base green (fresh, dressed)
+LINER_LIFT = 0.45  # spinach's liner (sesame oil and juice) pulled this far toward the spinach
+OIL = (196, 150, 72)  # garlic's film of sesame oil (golden, see-through over the glaze)
+OIL_MIX = 0.55  # the oil over the bowl's glaze
+RIB_PALE = (242, 236, 222), 0.45  # the kimchi midrib's colour pulled this far toward napa white
+GARLIC_RIM = (214, 184, 140)  # a garlic slice's warm, papery rim
 
 
 def kit_tone(rgb, step):
     return [min(max(c + step, 0), 255) for c in rgb]
 
 
+def _lerp(a, b, t):
+    return [x + (y - x) * t for x, y in zip(a, b)]
+
+
 def colours(ctx, kind):
-    """{slot: sRGB 0-255} for a kind, from the dump."""
+    """{slot: sRGB 0-255} for a kind, from the dump (each change from it named above)."""
     v = ctx.values["Models"]
     fin = v["Finish"]
     pile, pc = v["Pile"], v["Pieces"][kind.key]
@@ -44,12 +58,22 @@ def colours(ctx, kind):
     own = {"heap": "Spinach", "sprout": "Sprout", "garlic": "Garlic"}.get(kind.key)
     if own is not None:  # the kinds whose pieces take their own finish, as FoodDishes' and FoodSides' builders do
         food = _field.rgb(fin[own])
+    if kind.key == "heap":
+        food = _lerp(food, fin["Spinach"]["Base"]["rgb"], SPINACH_LIFT)
+    if kind.key == "cube":
+        food = _lerp(food, BRAISE_TOWARD, BRAISE_MIX)
     out = {FOOD: food, SEED: _field.rgb(fin["Sesame"])}
     liner = pc.get("Liner")
     out[POOL] = _field.rgb(fin[liner]) if liner else kit_tone(food, pile["JuiceStep"])
+    if kind.key == "heap":
+        out[POOL] = _lerp(out[POOL], food, LINER_LIFT)
+    if kind.key == "cube":
+        out[POOL] = kit_tone(food, GLAZE_STEP)
+    if kind.key == "garlic":
+        out[POOL] = _lerp(_field.rgb(ctx.specs["finishes"]["Palette.Ceramic"]), OIL, OIL_MIX)
     out[SMEAR] = out[POOL]
     if kind.key == "leaf":
-        out["Rib"] = _field.rgb(fin["LeafStem"])
+        out["Rib"] = _lerp(_field.rgb(fin["LeafStem"]), *RIB_PALE)
     if kind.key == "heap":
         out[STEM] = kit_tone(food, pc["Stem"]["Step"])
     if kind.key == "sprout":
@@ -167,24 +191,29 @@ class Looks:
         m, c, key = _Mat(name), self.c, self.kind.key
         food = c[FOOD]
         grain = m.noise(140.0, detail=6)
-        if key == "leaf":  # a white napa stem under red paste, the leaf a deeper red, chilli flakes
+        if key == "leaf":  # a pale napa stem and midrib through red paste, the leaf a deeper red, chilli flakes
             zone = m.attr("zone")
             cover = m.ramp(m.noise(60.0), 0.5 - PASTE_COVER / 2, 0.5 + PASTE_COVER / 2)
             stem = m.mix(cover, c["Rib"], kit_tone(food, 20))
+            stem = m.mix(m.ramp(m.attr("rib"), 0.2, 0.7), stem, c["Rib"])  # the midrib shows through the paste
             body = m.mix(m.ramp(zone, 0.0, LEAF_EDGE), stem, kit_tone(food, -12))
             flakes = m.ramp(m.noise(FLAKE_SCALE, detail=2), 0.62, 0.7)
             col = m.mix(flakes, body, kit_tone(food, -70))
-        elif key == "garlic":  # a paler core inside a creamy slice
-            col = m.mix(m.ramp(m.attr("zone"), 0.35, 0.55), c["Core"], food)
+        elif key == "garlic":  # a paler core inside a creamy slice, its rim warm and papery
+            zone = m.attr("zone")
+            col = m.mix(m.ramp(zone, 0.35, 0.55), c["Core"], food)
+            col = m.mix(m.ramp(zone, 0.8, 1.0), col, GARLIC_RIM)
             col = m.mix(m.ramp(grain, 0.3, 0.7), col, kit_tone(food, -10))
         elif key == "heap":  # dark wilted spinach, its veins a shade lighter
             veins = m.node("ShaderNodeTexWave", Vector=m.coords((90.0, 90.0, 90.0)))
             veins.inputs["Distortion"].default_value = 6.0
             col = m.mix(m.ramp(veins.outputs["Fac"], 0.85, 1.0), food, kit_tone(food, 22))
-        else:  # braised radish: soy brown, darker at the faces' edges
-            col = m.mix(m.ramp(grain, 0.3, 0.75), kit_tone(food, 18), kit_tone(food, -8))
+        else:  # braised radish: soy-glazed amber, the glaze pooled darker in the face's dips, a paler flesh glinting
+            dips = m.ramp(m.noise(45.0, detail=3), 0.4, 0.7)
+            col = m.mix(dips, kit_tone(food, 22), kit_tone(food, -30))
+            col = m.mix(m.ramp(grain, 0.6, 0.8), col, kit_tone(food, 40))
         col = m.jitter(col, food, self.jit)
-        return m.finish(col, ROUGH[FOOD], (grain, 0.35, 0.002))
+        return m.finish(col, CUBE_ROUGH if key == "cube" else ROUGH[FOOD], (grain, 0.35, 0.002))
 
     def _stem(self, name):
         m = _Mat(name)
