@@ -1,17 +1,22 @@
-//! Writes keyed by a generic `for`'s key variable (`for name, v in SIGNATURE do F[name] = v[1] end`): when every key
+//! Traced writes to fields, and their stored values.
+//!
+//! A write keyed by a generic `for`'s key variable (`for name, v in SIGNATURE do F[name] = v[1] end`): when every key
 //! of the walked table is known as the write is traced, the write marks only `F`'s fields of those keys, so `F`'s
-//! other entries stay static. A value such a write stores (a name or field read, through `and`, `or`, parentheses or
-//! an if-expression, beside literals, comparisons and `not`) doesn't escape: it stays reachable only through the fields marked, so the trace records the
-//! tables it may be, and a later call or write through one of those fields marks them ([`Machine::store_narrowed`]).
-//! When each pass of the trace ends ([`Machine::settle`]), a walked table that a later write in the trace gave
-//! another key, or marked throughout, makes the narrowed write mark its whole target after all.
+//! other entries stay static. When each pass of the trace ends ([`Machine::settle`]), a walked table that a later
+//! write in the trace gave another key, or marked throughout, makes the narrowed write mark its whole target after all.
+//!
+//! A value a write into a table's field stores (a name or field read, through `and`, `or`, parentheses or an
+//! if-expression, beside literals, comparisons and `not`) doesn't escape, whatever the key: the write marks the field
+//! or the whole table, so the value is reachable afterwards only through what it was reachable through before and
+//! through a value the trace made unknown. The trace records the tables it may be, and a
+//! later call or write through such a value marks them ([`Machine::store_fields`]).
 
 use std::collections::BTreeSet;
 
 use crate::ast::{BinOp, Expr, ExprKind, UnOp};
 use crate::heap::{TableId, Val};
 use crate::machine::Machine;
-use crate::taint::{Narrowed, Trace};
+use crate::taint::{Held, Narrowed, Trace};
 use crate::value::Key;
 use crate::walk_res::{Ctx, Res};
 
@@ -26,7 +31,7 @@ impl Machine<'_> {
     /// `walked`'s keys aren't all known.
     pub(crate) fn taint_keys_of(&mut self, target: TableId, walked: TableId, trace: &mut Trace) {
         let Some(keys) = self.known_keys(walked) else {
-            self.taint_deep(target, trace);
+            self.taint_keys(target, trace);
             return;
         };
         for key in &keys {
@@ -47,21 +52,21 @@ impl Machine<'_> {
                 return;
             }
             for n in moved {
-                self.taint_deep(n.target, trace);
+                self.taint_keys(n.target, trace);
             }
             pending = kept;
         }
     }
 
-    /// Whether `target` is a narrowed write: `t[k]` with `t` a table and `k` a key variable over a table whose keys
-    /// are known.
-    fn narrowed_target(&self, target: &Expr, ctx: &Ctx) -> bool {
-        let ExprKind::Index(base, key) = &target.kind else {
+    /// Whether `target` is a field of a table the trace knows (`t.k` or `t[k]`, `t` a table outside the traced code),
+    /// which the write marks with the trace's own taint, so a value stored there is read back only as a value the trace
+    /// made unknown. A traced local isn't, nor a field of an entry, of a value made by the traced code or of one known
+    /// only when Kit runs: that may be an engine value, which the trace can't follow.
+    fn field_target(&self, target: &Expr, ctx: &Ctx) -> bool {
+        let ExprKind::Index(base, _) = &target.kind else {
             return false;
         };
         matches!(self.resolve(base, ctx), Res::Val(Val::Table(_)))
-            && self.static_key(key, ctx).is_none()
-            && matches!(self.resolve(key, ctx), Res::KeyOf(w) if self.known_keys(w).is_some())
     }
 
     /// What a stored value expression may be, when it only reads names and fields; `None` for anything else (a call,
@@ -91,19 +96,14 @@ impl Machine<'_> {
         }
     }
 
-    /// Traces an assignment's values when every target is a narrowed write and every value only reads names and
-    /// fields: they are read, not escaped, and the tables they may be are recorded with the trace (a function among
-    /// them is traced as called, and an unknown one repeats its trace). Returns false, tracing nothing, otherwise.
-    pub(crate) fn store_narrowed(
-        &mut self,
-        targets: &[Expr],
-        exprs: &[Expr],
-        ctx: &mut Ctx,
-        trace: &mut Trace,
-    ) -> bool {
+    /// Traces an assignment's values when every target is a field of a table the trace knows and every value only
+    /// reads names and fields: they are read, not escaped, and the tables they may be are recorded with the trace (a
+    /// function among them is traced as called, and an unknown one repeats its trace). Returns false, tracing nothing,
+    /// otherwise.
+    pub(crate) fn store_fields(&mut self, targets: &[Expr], exprs: &[Expr], ctx: &mut Ctx, trace: &mut Trace) -> bool {
         let mut values = Vec::new();
         let storable = targets.len() == exprs.len()
-            && targets.iter().all(|t| self.narrowed_target(t, ctx))
+            && targets.iter().all(|t| self.field_target(t, ctx))
             && exprs.iter().all(|e| self.stored_values(e, ctx, &mut values));
         if !storable {
             return false;
@@ -111,15 +111,18 @@ impl Machine<'_> {
         for e in exprs {
             self.walk_expr(e, false, ctx, trace);
         }
-        let mut tables = Vec::new();
+        let mut held = Vec::new();
         for res in values {
             match res {
-                Res::Val(Val::Table(t)) | Res::Dynamic(t) => tables.push(t),
+                Res::Val(Val::Table(t)) => held.push(Held::Table(t)),
+                // in code that may run later the entry may be one stored after the statement (`Machine::reach_entries`)
+                Res::Dynamic(t) if trace.deferred => held.push(Held::Table(t)),
+                Res::Dynamic(t) => held.extend(self.held_by(t)),
                 other @ Res::Val(Val::Func(_) | Val::Unknown(_)) => self.escape(other, trace),
                 Res::Val(_) | Res::KeyOf(_) | Res::Local => {}
             }
         }
-        self.may_be(tables, trace);
+        self.may_be(held, trace);
         true
     }
 }
