@@ -637,14 +637,14 @@ def finish_look(ctx, name):
     return look
 
 
-FIT_TOL = 0.004  # studs a stage's food may stand above the parts version's top before it is rebuilt lower
+FIT_TOL = 0.004  # studs a stage's food may stand above or below the parts version's top before it is rebuilt
 FIT_TRIES = 3
 
 
 def fit_stage(ctx, stage, make):
-    """Builds a stage's pieces with make(over) and, while they stand above the parts version's top at that stage,
-    removes them and rebuilds with `over` (studs) taken off the heap: the toppings ride on the heap, so lowering the
-    heap brings the whole stage to the parts' height."""
+    """Builds a stage's pieces with make(over) and, while their top misses the parts version's top at that stage by
+    more than FIT_TOL, removes them and rebuilds with `over` (studs) taken off the heap (negative: added): the toppings
+    ride on the heap, so moving the heap brings the whole stage to the parts' height."""
     import bpy
     from lib import frames
     target = stage_top(ctx, stage)
@@ -652,7 +652,7 @@ def fit_stage(ctx, stage, make):
     for _ in range(FIT_TRIES):
         parts = make(over)
         hi = frames.bbox_roblox(parts)[1][1]
-        if hi <= target + FIT_TOL:
+        if abs(hi - target) <= FIT_TOL:
             return parts
         over += hi - target
         for o in parts:
