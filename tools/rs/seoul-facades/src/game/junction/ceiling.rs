@@ -15,8 +15,9 @@ pub fn parts(ctx: &Ctx<'_>) -> Result<Vec<JunctionPart>> {
     table_parts(ctx, Package::Ceiling)
 }
 
-/// The table's `kit:Soffit` lights on their beams, by element, each on its beam's row (its index among the earlier
-/// `parts` of its element: `parts` is every part [`super::junction`] makes, in its rows' order): [`ceiling_lights`]'s.
+/// The table's `kit:Soffit` lights on their beams (`kit:ParkSoffit` over the park), by element, each on its beam's row
+/// (its index among the earlier `parts` of its element: `parts` is every part [`super::junction`] makes, in its rows'
+/// order): [`ceiling_lights`]'s.
 pub fn lights(ctx: &Ctx<'_>, parts: &[JunctionPart]) -> Result<BTreeMap<ElementId, Vec<GameLight>>> {
     ceiling_lights::lights(ctx, parts)
 }
