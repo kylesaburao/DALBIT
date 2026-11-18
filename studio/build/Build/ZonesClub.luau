@@ -575,27 +575,18 @@ local function clubFurniture(f)
 	-- leaning ledges and the column rings
 	for i, s in Plan.PIT_LEDGES do
 		m, flush = Kit.chunk("PitLedge_" .. i)
-		Fitout.ledge(
-			m,
-			s[1],
-			s[2],
-			s[3],
-			s[4],
-			s[1] == s[3] and Plan.FACE_W or Plan.FACE_N,
-			zL,
-			CLUB_LEDGE,
-			{ posts = true }
-		)
+		local face = s[1] == s[3] and Plan.FACE_W or Plan.FACE_N
+		Fitout.ledge(m, s[1], s[2], s[3], s[4], face, zL, CLUB_LEDGE, { posts = true, setDown = true })
 		flush(f)
 	end
 	for i, s in Plan.CLUB_WALL_LEDGES do
 		m, flush = Kit.chunk("WallLedge_" .. i)
-		Fitout.ledge(m, s[1], s[2], s[3], s[4], s[5], zL, CLUB_LEDGE)
+		Fitout.ledge(m, s[1], s[2], s[3], s[4], s[5], zL, CLUB_LEDGE, { setDown = true })
 		flush(f)
 	end
 	for _, c in Plan.CLUB_COL_RINGS do
 		m, flush = Kit.chunk("ColumnRing_" .. c[1] .. "_" .. c[2])
-		Fitout.ledgeRing(m, c[1], c[2], Plan.COL_R, Plan.CLUB_COL_RING_R, zL, CLUB_LEDGE)
+		Fitout.ledgeRing(m, c[1], c[2], Plan.COL_R, Plan.CLUB_COL_RING_R, zL, CLUB_LEDGE, { setDown = true })
 		flush(f)
 	end
 	-- high-tops with their stools, and the standing tops
