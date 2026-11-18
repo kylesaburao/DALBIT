@@ -1,12 +1,14 @@
 --!strict
--- STUB (brief 74 S1): the reaction a bite earns, pure Luau with no Roblox API. Errors "not yet" until S1 builds it.
+-- The reaction a bite earns (brief 74 item 4), pure Luau with no Roblox API.
 --
 --   ToolReact.of(facts, company, cfg) -> Result   the use gesture, the optional reaction (a second, short track that
 --       starts when the use ends), the sound and the word for one bite or sip. The food type is cfg.ByKind[facts.kind]
 --       (Crunch, Slurp, Chew, Sip); the grades override it in cfg.Order (Burnt gives Grimace, hot gives Huff, PERFECT
---       gives Nod: the first that applies wins); a sip with others seated (company.others) layers Aside; facts.left picks
---       each clip's Left key; word is Kit.Food.Eat.Word.Text for PERFECT only
--- Types: Facts, Company, Clip, Cfg, Result. Values: cfg is Kit.Food.Eat.React (ByKind, Order, Clips, Sounds).
+--       gives Nod: the first that applies wins; hot is hotUntil above now); a sip with others seated (company.others)
+--       layers Aside; facts.left picks each clip's Left key; word is cfg.Word (Kit.Food.Eat.Word.Text) for a PERFECT
+--       grade only. use is the type's clip; sound is the reaction's when it has one, else the type's. An unknown kind
+--       errors (a Kit.Food.Eat.React.ByKind gap)
+-- Types: Facts, Company, Clip, Cfg, Result. Values: cfg is Kit.Food.Eat.React (ByKind, Order, Clips, Sounds) with Word set from Kit.Food.Eat.Word.Text.
 -- ModuleScript at ReplicatedStorage.DalbitFood.ToolReact. Mirror of studio/services/ReplicatedStorage/DalbitFood/ToolReact.luau.
 local EatDepthNames = require("./EatDepthNames")
 
@@ -28,14 +30,62 @@ export type Cfg = {
 	Order: { string },
 	Clips: { [string]: Clip },
 	Sounds: { [string]: string },
+	Word: string?,
 }
 -- use: the Kit.Npc.Anim key of the gesture; reaction: its follow-up clip key; sound: a Kit.Sound.Assets key
 export type Result = { use: string, reaction: string?, aside: string?, sound: string, word: string? }
 
 local ToolReact = {}
 
-function ToolReact.of(_facts: Facts, _company: Company, _cfg: Cfg): Result
-	error("ToolReact.of: not yet")
+-- the reaction names Cfg.Order holds, each tied to the fact that makes it apply
+local REACTION = table.freeze({ Grimace = "Grimace", Huff = "Huff", Nod = "Nod" })
+local SIP = "Sip"
+local ASIDE = "Aside"
+
+local function applies(name: string, facts: Facts): boolean
+	if name == REACTION.Grimace then
+		return facts.grade == EatDepthNames.GRADE.Burnt
+	elseif name == REACTION.Huff then
+		return facts.hotUntil ~= nil and facts.hotUntil > facts.now
+	elseif name == REACTION.Nod then
+		return facts.grade == EatDepthNames.GRADE.Perfect
+	end
+	return false
+end
+
+local function clipKey(cfg: Cfg, name: string, left: boolean): string
+	local clip = assert(cfg.Clips[name], "ToolReact: no clip " .. name)
+	if left then
+		return clip.Left
+	end
+	return clip.Key
+end
+
+function ToolReact.of(facts: Facts, company: Company, cfg: Cfg): Result
+	local foodType = assert(cfg.ByKind[facts.kind], "ToolReact: no type for kind " .. facts.kind)
+	local reaction: string? = nil
+	for _, name in cfg.Order do
+		if applies(name, facts) then
+			reaction = name
+			break
+		end
+	end
+	local aside: string? = nil
+	if foodType == SIP and company.others then
+		aside = clipKey(cfg, ASIDE, facts.left)
+	end
+	local word: string? = nil
+	if facts.grade == EatDepthNames.GRADE.Perfect then
+		word = cfg.Word
+	end
+	local soundKey = if reaction ~= nil and cfg.Sounds[reaction] ~= nil then reaction else foodType
+	return {
+		use = clipKey(cfg, foodType, facts.left),
+		reaction = if reaction ~= nil then clipKey(cfg, reaction, facts.left) else nil,
+		aside = aside,
+		sound = assert(cfg.Sounds[soundKey], "ToolReact: no sound " .. soundKey),
+		word = word,
+	}
 end
 
 return ToolReact
