@@ -7,7 +7,9 @@
 -- ToolTip the menu's name for it (MenuData, the hotbar's name pill); Kit.Food.Tools.ToolAttr's attributes (Id, Kind,
 -- BitesLeft, BitesTotal, Fill, Empty, MealKey) for the hotbar; Kit.Food.Tools.BurntAttribute, true on a piece's Tool
 -- while its piece is burnt (Grill.state on the entry's Grill attributes, at each dress: answer 28's grimace on the
--- client); and its visible copy as a child Model named
+-- client); Kit.Food.Tools.ToolAttr's Grade and HotUntil (CarriedItems.depth.heat: BiteRules.toolHeat, the grade and the server
+-- time the heat ends, capped at CooledAt so a blown piece reads cold at once), at each dress, nil on any item that is not a
+-- frozen piece (the hotbar's HandTools reads HotUntil with BiteRules.hotAt); and its visible copy as a child Model named
 -- Kit.Food.Eat.HeldName (EatHeldModel.toolModel, or a given drink's own builder through toolLook, at
 -- Kit.Food.Tools.HeldScale), utensil parts marked Kit.Food.Tools.UtensilAttribute. Equipped, the copy is welded at the
 -- hand, the left one for a LEFT-HANDED owner (EatHeldModel.gripModel, seated by its kind's grip), so others see it in
@@ -292,6 +294,12 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		tool:SetAttribute(N.Kind, carried.kind)
 		tool:SetAttribute(N.MealKey, carried.mealKey)
 		tool:SetAttribute(T.BurntAttribute, burnt(carried))
+		local grade, hotUntil = nil, nil
+		if carried.kind == m.Hand.ITEM.Piece then
+			grade, hotUntil = items.depth.heat(entry)
+		end
+		tool:SetAttribute(N.Grade, grade)
+		tool:SetAttribute(N.HotUntil, hotUntil)
 		model.Parent = tool
 		return true
 	end

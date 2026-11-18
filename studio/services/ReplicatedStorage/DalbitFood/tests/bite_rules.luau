@@ -127,6 +127,28 @@ test("hotUntil is downAt + seconds for a frozen piece only; hotAt is before it a
 	eq(BiteRules.hotUntil(p, s), nil, "no downAt")
 end)
 
+-- catches: a Tool's HotUntil that outlives CooledAt (a blown piece still reading hot to the client), a cooledAt that
+-- invents a heat end for a piece with none, a grade missing, and a nil piece giving values
+test("toolHeat is the grade and hotUntil capped at cooledAt; a nil piece gives nil, nil", function()
+	local s = Kit.Food.Eat.Hot.Seconds
+	local p = piece(meatName, meat.DoneAt, meat.DoneAt)
+	p.downAt = 3
+	local grade, hotUntil = BiteRules.toolHeat(p, nil, cfg, s)
+	eq(grade, GRADE.Perfect, "the grade")
+	eq(hotUntil, 3 + s, "uncooled: downAt + seconds")
+	_, hotUntil = BiteRules.toolHeat(p, 4, cfg, s)
+	eq(hotUntil, 4, "blown at 4: ends there")
+	eq(BiteRules.hotAt(hotUntil, nil, 4), false, "cool at once")
+	_, hotUntil = BiteRules.toolHeat(p, 3 + s + 1, cfg, s)
+	eq(hotUntil, 3 + s, "cooled after the heat ended: the heat's own end")
+	p.downAt = nil
+	_, hotUntil = BiteRules.toolHeat(p, 4, cfg, s)
+	eq(hotUntil, nil, "no downAt: no heat end, cooled or not")
+	local none, noneUntil = BiteRules.toolHeat(nil, 4, cfg, s)
+	eq(none, nil, "no piece, no grade")
+	eq(noneUntil, nil, "no piece, no heat")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))

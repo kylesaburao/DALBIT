@@ -18,7 +18,8 @@
 --   depth (ToolActs.Depth, world.depth through ToolWorld): sauceAt(spot, at), the dipping dish's well under the world
 -- point at (WrapRules.sauceAt along the Dip spot's pivot X, where SettingModels.dish puts the wells: -X Gireum, +X
 -- Ssamjang); hot(entry, now), the entry's frozen grill piece hot at now and not blown cool (BiteRules.hotAt on its
--- hotUntil and CooledAt).
+-- hotUntil and CooledAt); heat(entry), a frozen piece's grade and heat's end as its Tool shows them (BiteRules.toolHeat),
+-- nil, nil for any other entry.
 --
 --   CarriedItems.new(m) -> Items   m: { Kit, TableItems, Spots, Hand, ToolRules, tablesFolder (EatHandWorld's
 --       world.tablesFolder) }
@@ -265,6 +266,17 @@ function CarriedItems.new(m: Deps): Items
 				then BiteRules.hotUntil(bitePiece(piece), Kit.Food.Eat.Hot.Seconds)
 				else nil
 			return BiteRules.hotAt(hotUntil, if type(cooled) == "number" then cooled else nil, now)
+		end,
+		heat = function(entry: Instance): (EatDepthNames.Grade?, number?)
+			local attrs = entry:GetAttributes()
+			local piece = frozenPiece(attrs)
+			local cooled = attrs[ATTR.CooledAt]
+			return BiteRules.toolHeat(
+				if piece ~= nil then bitePiece(piece) else nil,
+				if type(cooled) == "number" then cooled else nil,
+				Kit.Food.Grill,
+				Kit.Food.Eat.Hot.Seconds
+			)
 		end,
 	}
 
