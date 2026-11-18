@@ -58,7 +58,7 @@ test("each body joins once at its birth and its connection drops once when it en
 	eq(joined[1], a, "the first body")
 	eq(joined[2], b, "the second body")
 	eq(drops.count, 0, "nothing dropped while the bodies live")
-	assert(endA ~= nil)
+	assert(endA ~= nil, "route found")
 	endA()
 	eq(drops.count, 1, "the ended body's connection is dropped, not the other's")
 end)
