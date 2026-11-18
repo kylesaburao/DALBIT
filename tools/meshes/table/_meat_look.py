@@ -37,6 +37,16 @@ BROWN_RIM = 0.035  # studs from the rim over which browning fades in
 BROWN_RIM_ALPHA, BROWN_BLOTCH_ALPHA = 0.6, 0.4
 MARK_ALPHA = 0.96
 MARK_EDGE = 0.6  # a mark's soft edge as a share of its width (char fades into browning)
+# the juice a raw strip leaves on its plate
+JUICE_MASK_PX = 512  # the juice mask's long side
+JUICE_DARKEN = 0.55  # the juice's colour: the cut's lean scaled this much (watery, darker than the meat)
+JUICE_FILM_ALPHA = (0.0, 0.5)  # the film's alpha from where it pulled apart to where it pooled
+JUICE_RING = 0.012  # studs, the dried ring's width inside the trace's edge
+JUICE_RING_ALPHA = 0.7
+JUICE_RING_SHADE = 0.35  # how much darker the dried ring and drops are
+JUICE_DROPS = 6
+JUICE_DROP_R = (0.004, 0.012)  # studs
+JUICE_ROUGHNESS, JUICE_SPECULAR = 0.2, 0.5  # wet: a sheen on the stone
 
 
 def _linear(rgb):
@@ -251,8 +261,49 @@ def _image(name, rgba):
     return img
 
 
+def juice_mask(loop, lo, hi, lean_rgb, seed):
+    """An RGBA image (linear float, rows from lo.y up) over the plan box lo..hi: the watery juice a raw strip leaves
+    where it lay, inside `loop` (its trace's outline): a thin patchy film, darker and denser in a dried ring at its edge,
+    a few drops; its colour the cut's lean darkened (JUICE_DARKEN)."""
+    rng = np.random.default_rng(seed + 29)
+    noise = _field.Noise(seed + 31)
+    size = hi - lo
+    nx = JUICE_MASK_PX if size[0] >= size[1] else int(JUICE_MASK_PX * size[0] / size[1])
+    ny = int(round(nx * size[1] / size[0]))
+    X, Y = np.meshgrid(lo[0] + (np.arange(nx) + 0.5) / nx * size[0], lo[1] + (np.arange(ny) + 0.5) / ny * size[1])
+    pts = np.stack([X.ravel(), Y.ravel()], axis=1)
+    inside = _field.inside(pts, loop).reshape(X.shape)
+    d, _ = _field.distance(pts, loop)
+    d = d.reshape(X.shape)
+    patch = _smooth(0.35, 0.65, noise.fbm(X * 14, Y * 14, 1.0))  # where the film pooled and where it pulled apart
+    ring = (1 - _smooth(0, JUICE_RING, d)) * inside
+    film = JUICE_FILM_ALPHA[0] + (JUICE_FILM_ALPHA[1] - JUICE_FILM_ALPHA[0]) * patch
+    alpha = np.where(inside, np.maximum(film, JUICE_RING_ALPHA * ring * (0.5 + patch)), 0.0)
+    drops = np.zeros_like(X)
+    for _ in range(JUICE_DROPS):
+        cx, cy = rng.uniform(lo[0], hi[0]), rng.uniform(lo[1], hi[1])
+        r = rng.uniform(*JUICE_DROP_R)
+        drops = np.maximum(drops, 1 - _smooth(r * 0.6, r, np.hypot(X - cx, Y - cy)))
+    drops = drops * inside
+    alpha = np.minimum(np.maximum(alpha, JUICE_RING_ALPHA * drops), 1.0)
+    base = np.array(_linear([c * JUICE_DARKEN for c in lean_rgb])[:3])
+    shade = 1 - JUICE_RING_SHADE * np.maximum(ring, drops)[..., None]  # the dried edge and drops read darker
+    grain = 0.92 + 0.08 * noise.fbm(X * 160, Y * 160, 4.0)[..., None]
+    rgb = base[None, None, :] * shade * grain
+    return np.concatenate([rgb, alpha[..., None]], axis=-1)
+
+
+def juice(name, rgba, lo, hi):
+    """The plate's juice trace: a wet overlay of `juice_mask`."""
+    return _overlay(name, rgba, lo, hi, JUICE_ROUGHNESS, JUICE_SPECULAR)
+
+
 def sear(name, rgba, lo, hi):
     """The overlay: the mask sampled at the object position's plan point; colour = its grey, alpha = its alpha."""
+    return _overlay(name, rgba, lo, hi, SEAR_ROUGHNESS, SEAR_SPECULAR)
+
+
+def _overlay(name, rgba, lo, hi, roughness, specular):
     mat, nodes, links, bsdf = _new(name)
     size = hi - lo
     tc = nodes.new("ShaderNodeTexCoord")
@@ -266,8 +317,8 @@ def sear(name, rgba, lo, hi):
     links.new(mp.outputs["Vector"], tex.inputs["Vector"])
     links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
-    bsdf.inputs["Roughness"].default_value = SEAR_ROUGHNESS
-    bsdf.inputs["Specular IOR Level"].default_value = SEAR_SPECULAR
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Specular IOR Level"].default_value = specular
     mat.surface_render_method = "BLENDED"
     return mat
 

@@ -28,7 +28,7 @@ import bpy
 import numpy as np
 from mathutils.geometry import delaunay_2d_cdt
 
-from . import _field, _meat_look
+from . import _bite, _field, _meat_look
 
 STRIP_STAGE = "raw"  # a laid or grilled piece's one stage (the dump's; the tint does the cooking)
 HELD_STAGE = "b%d"  # a held piece's stage by bites left (the dump's b<k>); none at b0, where it vanishes
@@ -47,14 +47,17 @@ CDT_EPS = 1e-7
 WALL_STEP_SHARE = 0.03  # outline point spacing as a share of the piece's width
 CORNER_PASSES = 2  # corner rounding passes on the outline
 END_JAG = 0.012  # an end's raggedness as a share of L
-BITE_RADIUS_OF_W = 0.8  # the bite's jaw arc radius as a share of the piece's width
-TOOTH_SPACING = 0.024  # studs between tooth notches along the bite (about an incisor at the house scale)
-TOOTH_DEPTH = 0.004  # studs a tooth notch reaches into the meat
+BITE_ACROSS = 0.08  # the jaw's centre off the piece's middle, as a share of its width (a bite is rarely square)
 SEAR_GRID_SHARE = 0.12  # the sear overlay's point spacing as a share of the width
 SURFACE_GRID_SHARE = 0.09  # the lean/fat surface's background point spacing as a share of the width
 CAP_FACE_SHARE = 0.5  # a cap wall facing +y more than this is the cap's outer face (tinted), not a cut end
 STREAK_STEP = 0.01  # studs, the longest step along a fat thread's centreline
 UV_PAD = 0.012  # atlas UV between islands (12 px at 1024: the bake's dilation stays inside it)
+# the juice trace a raw strip leaves on its plate (see trace)
+TRACE_NAME = "Trace"  # the trace mesh's token after the plate's NAME
+JUICE_INSET = (0.0, 0.12)  # the trace's edge in from the strip's outline, as shares of its width
+JUICE_INSET_WAVES = 9.0  # how many times the inset swings round the outline
+JUICE_LIFT = 0.0008  # studs the trace stands off the plate (clear of the stone, under any strip)
 
 # Marbling styles by (cut, class), the module's own modelling choices:
 # ribbons: fat bands crossing the slice side to side, (spacing range along x, width range, sideways warp), studs;
@@ -123,6 +126,7 @@ class Cut:
         self.lean_w = self.W - self.cap
         self.radius = EDGE_ROUND * self.side_t
         self.relief = RELIEF_SHARE * (self.side_t - self.radius)
+        self.seed = seed
         self.noise = _field.Noise(seed)
         self.rng = np.random.default_rng(seed)
         self.phase = float(self.rng.random() * 2 * math.pi)
@@ -273,19 +277,6 @@ class Cut:
         return polys
 
 
-def bite_polygon(cx, cy, radius, noise):
-    """The bitten-away region: a jaw arc round (cx, cy) with tooth notches bulging into the meat."""
-    n_teeth = max(int(2 * math.pi * radius / TOOTH_SPACING), 6)
-    pts = []
-    steps = n_teeth * 6
-    for i in range(steps):
-        t = 2 * math.pi * i / steps
-        tooth = max(math.cos(n_teeth * t + 0.8 * float(noise.signed(t * 2, 8.8))), 0.0)
-        r = radius + TOOTH_DEPTH * tooth * (0.7 + 0.6 * float(noise(t * 3, 5.5)))
-        pts.append((cx + r * math.cos(t), cy + r * math.sin(t)))
-    return _field.ccw(pts)
-
-
 # ---------------------------------------------------------------- triangulation
 
 def _cdt(points, faces):
@@ -422,32 +413,11 @@ def plan_piece(cut, piece, bites, bitten):
         crop = [(-half, -big), (half, -big), (half, big), (-half, big)]
     plans = {bites: PieceStage(cut, outline, crop, None, polys, shift)}
     for left in range(bites - 1, 0, -1) if bitten else ():
-        bite = _solve_bite(cut, outline, crop, plans[bites].loop2d, (bites - left) / bites)
+        bite = _bite.solve(plans[bites].loop2d, _bite.left_of(left, bites), cut.seed + left, across=BITE_ACROSS)
         plans[left] = PieceStage(cut, outline, crop, bite, polys, shift)
     for left, p in plans.items():
         p.key = left
     return plans
-
-
-def _solve_bite(cut, outline, crop, full_loop, share):
-    """A bite at the +x end taking `share` of the piece's area: its centre moved along x until it does."""
-    a = np.asarray(full_loop)
-    lo, hi = a.min(axis=0), a.max(axis=0)
-    radius = BITE_RADIUS_OF_W * (hi[1] - lo[1])
-    cy = (lo[1] + hi[1]) / 2 + 0.08 * (hi[1] - lo[1])
-    g = 0.004
-    xs, ys = np.meshgrid(np.arange(lo[0], hi[0], g), np.arange(lo[1], hi[1], g))
-    pts = np.stack([xs.ravel(), ys.ravel()], axis=1)
-    pts = pts[_field.inside(pts, full_loop)]
-    left, right = hi[0] - 2 * radius, hi[0] + radius
-    for _ in range(30):
-        cx = (left + right) / 2
-        gone = np.mean(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) < radius)
-        if gone > share:
-            left = cx
-        else:
-            right = cx
-    return bite_polygon((left + right) / 2, cy, radius, cut.noise)
 
 
 # ---------------------------------------------------------------- meshes
@@ -729,3 +699,69 @@ def build(ctx, mesh_prefix, cut_kind, cls, piece, seed, held, bitten):
             for obj, _, _ in row:  # planned for the shared atlas only
                 bpy.data.objects.remove(obj)
     return out
+
+
+def trace(cut, name):
+    """The juice a raw strip leaves on its plate where it lay (an alpha overlay just off the plate, in the strip's
+    frame): inside the strip's outline, drawn in a ragged band JUICE_INSET of the width in from it (the meat's edge
+    sits a little proud). Its UVs are its plan box in 0..1 (its own texture set)."""
+    a = np.asarray(cut.outline())
+    prev, nxt = np.roll(a, 1, axis=0), np.roll(a, -1, axis=0)
+    tang = nxt - prev
+    tang /= np.maximum(np.linalg.norm(tang, axis=1, keepdims=True), 1e-12)
+    inward = np.stack([-tang[:, 1], tang[:, 0]], axis=1)  # left of a counter-clockwise loop
+    t = np.linspace(0, 2 * math.pi, len(a), endpoint=False)
+    k = JUICE_INSET_WAVES / (2 * math.pi)  # round a circle in the noise, so the inset closes on itself
+    share = JUICE_INSET[0] + (JUICE_INSET[1] - JUICE_INSET[0]) * cut.noise(np.cos(t) * k, np.sin(t) * k, 3.1)
+    step = WALL_STEP_SHARE * cut.W
+    loop = _field.ccw(_field.resample(_field.chaikin(a + inward * (share * cut.W)[:, None], CORNER_PASSES), step))
+    co = np.concatenate([np.asarray(loop), _fill_points(loop, SURFACE_GRID_SHARE * cut.W, step)])
+    pts, tris, orig = _cdt(co, [list(range(len(loop)))])
+    lo, hi = np.min(loop, axis=0), np.max(loop, axis=0)
+    md = _MeshData()
+    idx = [md.vert((x, y, JUICE_LIFT)) for x, y in pts]
+    for tr, o in zip(tris, orig):
+        if 0 not in o:
+            continue
+        if _field.area(pts[list(tr)]) < 0:
+            tr = tr[::-1]
+        md.face([idx[v] for v in tr], 0, [tuple((pts[v] - lo) / (hi - lo)) for v in tr])
+    return to_object(name, md), loop, lo, hi
+
+
+def plate(ctx, strip, stone_name):
+    """A raw meat plate (FoodDishes.meatPlate): the stone slab, and the strip item `strip`'s meshes (its module: the
+    same uploads, no sear, as FoodRecipes lays a plate's pieces) shown at each Piece<i> pivot in the stages that still
+    have that piece (the dump's n<k>); in the stages after a piece has gone, the juice trace it left at its pivot
+    (`trace`), so the emptied plate (n0) is a used one."""
+    from lib import frames
+    from lib.table_ctx import MAP_COLOR, MAP_ROUGHNESS
+
+    from . import _stone
+
+    first = ctx.stages[0]
+    slab = [ctx.piece(n, first) for n in ("Slab", "Inset")] + ctx.find("LipLong", first) + ctx.find("LipShort", first)
+    stone = _stone.stone_plate(ctx, stone_name, slab)
+    out = [ctx.tag(stone, ROLE_SOLID, maps=_stone.MAPS, uniform={MAP_ROUGHNESS: _stone.ROUGHNESS}, own_maps=True)]
+    v = ctx.values
+    variant = ctx.item["variant"]
+    cls = variant.get("class") or v["Models"]["Cuts"][variant["cut"]]["Class"]
+    by_left, bites = meshes(ctx, strip.NAME, variant["cut"], cls, strip.PIECE, strip.SEED, strip.BITTEN, sear=False)
+    for left, row in by_left.items():
+        if left != bites:
+            for obj, _, _ in row:  # planned for the strip's atlas only
+                bpy.data.objects.remove(obj)
+    base = tag(ctx, by_left[bites], [])
+    trace_obj, loop, lo, hi = trace(Cut(v["Models"], variant["cut"], cls, strip.SEED), ctx.mesh_name(TRACE_NAME))
+    trace_obj.data.materials.append(_meat_look.juice(trace_obj.name, _meat_look.juice_mask(
+        loop, lo, hi, _field.rgb(v["Models"]["Lean"][cls]), strip.SEED), lo, hi))
+    trace_base = ctx.tag(trace_obj, ROLE_SOLID, stages=[], maps=[MAP_COLOR], alpha=True, own_maps=True,
+                         uniform={MAP_ROUGHNESS: _meat_look.JUICE_ROUGHNESS})
+    for path, cf in sorted(ctx.models().items()):
+        shown = [s["name"] for s in ctx.item["stages"] if any(p["path"] and p["path"][0] == path for p in s["pieces"])]
+        for obj in base:
+            ctx.copy(obj, frames.cf_matrix(cf), stages=shown, model=path)
+        gone = [s for s in ctx.stages if s not in shown]
+        if gone:
+            ctx.copy(trace_base, frames.cf_matrix(cf), stages=gone)
+    return out + base + [trace_base]

@@ -22,6 +22,7 @@ GLAZE_BUMP = (0.04, 0.002)
 ROUGH = {FOOD: 0.38, STEM: 0.42, HEAD: 0.4, SEED: 0.5, POOL: 0.12, SMEAR: 0.25}
 FLAKE_SCALE = 150.0  # chilli flakes per stud on a kimchi piece (several texels each at 1024)
 PASTE_COVER = 0.8  # the share of a kimchi stem the paste hides
+LEAF_EDGE = 0.12  # the share of the leaf, from the stem, over which the white stem turns to red leaf
 DRAG_LINES = 70.0  # smear streaks per stud across the drag
 TRACK_GAP = 0.03  # studs between the two chopstick tracks in the smear
 TRACK_W = 0.006  # studs, a track's width
@@ -170,7 +171,7 @@ class Looks:
             zone = m.attr("zone")
             cover = m.ramp(m.noise(60.0), 0.5 - PASTE_COVER / 2, 0.5 + PASTE_COVER / 2)
             stem = m.mix(cover, c["Rib"], kit_tone(food, 20))
-            body = m.mix(m.ramp(zone, 0.25, 0.6), stem, kit_tone(food, -12))
+            body = m.mix(m.ramp(zone, 0.0, LEAF_EDGE), stem, kit_tone(food, -12))
             flakes = m.ramp(m.noise(FLAKE_SCALE, detail=2), 0.62, 0.7)
             col = m.mix(flakes, body, kit_tone(food, -70))
         elif key == "garlic":  # a paler core inside a creamy slice
