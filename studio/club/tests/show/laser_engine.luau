@@ -1265,9 +1265,12 @@ do
 		local beat = lo
 		while beat < hi do
 			ctx.beat = beat
+			local fbBefore = warned[LaserFrame.Reason.Fallback] or 0
 			local out = LaserEngine.evaluate(engine, ctx, nil)
+			local fbDelta = (warned[LaserFrame.Reason.Fallback] or 0) - fbBefore
 			local window = math.floor((beat - base) / span)
-			if base + window * span >= lo and base + (window + 1) * span <= hi then
+			-- a frame where the layer lights nothing draws a fallback instead (the header), and isn't counted
+			if fbDelta == 0 and base + window * span >= lo and base + (window + 1) * span <= hi then
 				for _, i in alone do
 					local lit = false
 					for _, b in out.beams[i] do
@@ -1284,7 +1287,7 @@ do
 			end
 			beat += stepBeats / SAMPLES_PER_STEP
 		end
-		-- only windows sampled whole count (the build's edges cut some)
+		-- only windows sampled whole, with the layer lighting in each frame, count (the build's edges cut some)
 		for id, mark in seen do
 			if mark.n < 2 * SAMPLES_PER_STEP then
 				continue
@@ -1292,7 +1295,9 @@ do
 			windows += 1
 			if not (mark.on and mark.off) then
 				stuck += 1
-				print(`INFO lone-group stuck: window {id} in {step.phase} bars {step.startBar} to {step.endBar}`)
+				print(
+					`INFO lone-group stuck: window {id} in {step.phase} bars {step.startBar} to {step.endBar}: {mark.log}`
+				)
 			end
 		end
 	end
