@@ -104,7 +104,11 @@ local function problem(folder: Folder, meshes: { Mesh }): string?
 		if part == nil or not part:IsA("MeshPart") then
 			return m.name .. " is not a MeshPart in the folder"
 		end
-		if (part:FindFirstChildOfClass("SurfaceAppearance") ~= nil) ~= hasMaps(m) then
+		local dressed = false
+		for _, child in part:GetChildren() do
+			dressed = dressed or child:IsA("SurfaceAppearance")
+		end
+		if dressed ~= hasMaps(m) then
 			return m.name .. "'s SurfaceAppearance does not match its maps"
 		end
 	end
