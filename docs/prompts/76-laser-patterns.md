@@ -123,6 +123,15 @@ Round 2 (2026-11-16, the user: "Interview me on more laser firing patterns"):
 20. **The builder's readings, unopposed:** chopped coloured beams count as flashes under the 20-a-second limit;
     chopping on every shape outside intro and calm; "same family" is a family table; kaleidoscope is four mirrored
     quarters round the floor's centre; the brightness rises at every show level; builds speed up per bar.
+    - **Builder's reading (item 17, director d2, 2026-11-17):** item 17 says "The full-room downbeat hit may light the
+      whole rig at once, under the peak burst's existing whole-rig exemption" and names no shape. The hit draws the venue
+      sweep on every laser, one beam each, and a laser whose sweep point stands behind its lens fires its fan's middle
+      beam along its own facing. Measured: the peak burst's star lit only 5 of 12 lasers on ECLIPSE and 30 of 92 on the
+      stadium, because its members take turns and it leaves out lasers that can't reach the stage point.
+    - **Builder's reading (item 4, director d2, 2026-11-17):** a drop accent that its own shape and every fallback leave
+      dark while its hero is lit fires its lasers' fan middles along their own facing, the same rule as the hit's, so a
+      thin same-family accent never goes dark. Measured: a cross_x accent thinned to one pair (Laser020 and Laser026) lit
+      in 132 of 640 sampled frames, leaving 116 dark frames on 2 stadium tracks.
 
 ## Round 4 (2026-11-17, lasers' open questions; director, keeps today's build)
 
