@@ -2470,3 +2470,9 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   exception to rules.md "Tooling is Rust" for the one-line wait fix in `tools/dash/tests/test_reconcile.py` (its
   `ready()` also waits for the skipped list), which failed under load. The rule stays in force for everything else;
   tools/dash keeps its place in the Rust port queue.
+
+- **Rig rework for the one-unit rule** (the user, 2026-11-17, through director d2: "Own pass after brief 76
+  (Recommended)"): the club and stadium rigs move their pieces part by part (ClubRigHeads, StadiumHeads, StadiumRings
+  riders and rams, batched per frame); rules.md "Building in the place" (one welded unit, only the root moves) applies
+  to them in a dedicated pass after brief 76 lands, starting with a short design look at the frame rate. The ring
+  hangers, which stretch between rings, are the one stated exception. Brief 76 lands without it.
