@@ -128,7 +128,8 @@ context, or one resumed after compaction. To take it on, read this file and
    **Close test places that are no longer needed** (the user, 2026-11-17: "Ideally we shutdown Roblox TestPlaces as
    they are no longer required, to conserve on memory usage"): after each Play report, if no area (either director's)
    has a Play queued for that place, stop its serve (kill its pid from `places.sh status`) and ask the user to close it;
-   ask to reopen one when a Play needs it. Queue Plays onto places already open rather than holding extra ones open.
+   ask to reopen one when a Play needs it, always with a push notification (the user, 2026-11-17: "Make sure to use push
+   notification if you need it restarted"), and the same for each close request. Queue Plays onto places already open rather than holding extra ones open.
    **Cut test scope** (the user, 2026-11-17: "Directors should automatically question testing scope and reduce to
    what's actually needed", after a TestPlace2 Play checked every seat and six leavers and held eight builders idle):
    before granting any Play, suite or gate run, the director reads its checklist or list and cuts it, without being asked,
