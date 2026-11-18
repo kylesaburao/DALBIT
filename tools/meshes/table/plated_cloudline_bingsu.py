@@ -32,22 +32,23 @@ POWDER = (0.1, 0.35, 0.45)  # the melt's powder tint (MASK): at the start, added
 DROPS = 4  # drops run off the melt's edge by the end
 STREAK = 0.15  # a finished streak's length over the well's flat radius
 SKIN = "Skin"  # a point attribute: 1 on the drift as heaped, 0 on a spoon hollow's face (the cutter has none)
-ICE_COLD = (226, 236, 244)  # shaved milk ice's cool white where it is freshly cut (no Kit colour names it)
+ICE_COLD = (226, 236, 244)  # shaved milk ice's cool white (no Kit colour names it)
 ICY = 0.35  # the heaped ice's colour: the parts' food colour this far toward ICE_COLD
 DUST = (0.42, 0.7, 0.85)  # the powder's cover: noise from, noise to, the most it covers (patchy, not a coat)
 SPARKLE = (420.0, 0.05, 0.35)  # ice crystals catching light: cells per stud, density, value lift
 CUT_BUMP = (230.0, 0.9, 0.004)  # a spooned face's flaked relief: cells per stud, strength, depth
-CUT_COLD = 0.5  # how far a hollow's face goes toward ICE_COLD
-CUT_SHADE = -0.12  # and its value: a hollow sits in its own shade, never brighter than the heaped ice
+CUT_ICE = (178, 192, 208)  # a spoon hollow's face: packed ice seen into, grey-blue (no Kit colour names it)
+CUT_COVER = 0.8  # how far a hollow's face goes toward CUT_ICE: its base colour, so no light blows it out to white
 DUST_FROM = 0.35  # the powder lies on the crown: from this share of the drift's height up
 SCOOP_KEEP = 0.75  # a spoon hollow is skipped if it would leave less than this share of the drift's volume
 ICE_ROUGH = 0.42
+ICE_SSS = 0.15  # light through the ice: enough to soften it, not so much that thin edges glow white
 DETAILS = (("whole dish", [0, 0.17, 0], 0.8, 35, 25), ("from above", [0, 0.17, 0], 0.8, 0, 85),
            ("ice and powder", [0.1, 0.25, 0], 0.3, 25, 35))
 
 
 def _mats(ctx):
-    ice = pf.food_material("MilkIce", pf.mix(pf.look(ctx, "Food"), ICE_COLD, ICY), ICE_ROUGH, sss=0.3)
+    ice = pf.food_material("MilkIce", pf.mix(pf.look(ctx, "Food"), ICE_COLD, ICY), ICE_ROUGH, sss=ICE_SSS)
     flake = pf.cup.noise(ice, 1.0, 160.0, detail=8.0, rough=0.7, distortion=0.6)
     pf.cup.bump(ice, flake, 0.9, 0.003, 1.0)
     pf.cup.speckle(ice, 1.0, 300.0, 0.15, value=0.08, sat=-0.3)
@@ -59,8 +60,7 @@ def _mats(ctx):
     sk = ice.node_tree.nodes.new("ShaderNodeAttribute")
     sk.attribute_name = SKIN
     cut = pf.cup.math_op(ice, "SUBTRACT", 1.0, sk.outputs["Fac"])
-    pf.blend(ice, ICE_COLD, pf.cup.math_op(ice, "MULTIPLY", cut, CUT_COLD))
-    pf.cup.shift(ice, cut, value=CUT_SHADE)
+    pf.blend(ice, CUT_ICE, pf.cup.math_op(ice, "MULTIPLY", cut, CUT_COVER))
     pf.cup.bump(ice, pf.cup.math_op(ice, "MULTIPLY", cut, pf.cup.noise(ice, 1.0, CUT_BUMP[0], detail=10.0,
                                                                      distortion=0.8)), CUT_BUMP[1], CUT_BUMP[2], 1.0)
     dust = pf.cup.noise(ice, 1.0, 35.0, detail=5.0)
@@ -171,7 +171,8 @@ def _toppings(ctx, stage, well, mats, drift, r, h):
         c = kit.piece("Cube%s%d" % (stage, k), (CUBE * rnd.uniform(0.85, 1.15), CUBE, CUBE * rnd.uniform(0.8, 1.0)),
                       CUBE * 0.22)
         geometry.apply_modifiers(c)
-        pf.place(c, x, y, z + CUBE * 0.25, turn=rnd.uniform(0, pf.TAU), tilt=(rnd.uniform(-0.4, 0.4), rnd.uniform(-0.4, 0.4)))
+        pf.place(c, x, y, z + CUBE * 0.25, turn=rnd.uniform(0, pf.TAU),
+                 tilt=(rnd.uniform(-0.4, 0.4), rnd.uniform(-0.4, 0.4)))
         c.data.materials.append(mats["cake"])
         parts.append(c)
     k_alm = max(0, round(ALMONDS * left / n))

@@ -33,9 +33,9 @@ SPRIG_AT = (-0.75, -0.05)  # over the well's radius, by the cup's foot
 SPRIG_TURN = -1.2  # radians: it points round the well, away from the cup
 TOP_RINGS = 16  # rings across the tea's surface, so its edge darkening stays a narrow band
 MENISCUS = 0.0012  # studs the tea climbs the cup's wall
-TEA_ROUGH = 0.14
-TEA_SPEC = 0.3
-TEA_GLOW = 0.25  # light through the tea (subsurface), so the cup's shade does not turn it olive
+TEA_ROUGH = 0.3
+TEA_SPEC = 0.0  # no specular: at a grazing view a reflecting surface trades its diffuse colour for the reflected
+# surroundings (dark in the turnaround, so the tea went olive); diffuse only reads the same green-gold from every side
 HONEY_AMBER = 0.6  # the honey trace: the parts' sauce colour this far toward caramel (a thin amber film)
 HONEY_R = 0.07  # a honey trace's radius over the well's flat radius: where a cookie lay, not a cookie's size
 HONEY_T = 0.0012  # studs
@@ -55,8 +55,7 @@ def _mats(ctx):
     pf.surface(glaze, 20.0, 0.03)
     pf.cup.speckle(glaze, 1.0, 120.0, 0.03, value=-0.25)
     # satin and low in specular, so the tea reads its own colour from above and from the side alike
-    tea = pf.food_material("PineTea", pf.ACCENT["PineTea"], TEA_ROUGH, spec=TEA_SPEC,
-                           sss=TEA_GLOW)
+    tea = pf.food_material("PineTea", pf.ACCENT["PineTea"], TEA_ROUGH, spec=TEA_SPEC)
     pf.surface(tea, 15.0, 0.04)
     pf.by_mask(tea, value=-0.15, sat=0.15)
     cookie = pf.food_material("Yakgwa", pf.mix(pf.look(ctx, "Food"), pf.ACCENT["Syrup"], HONEYED), COOKIE_ROUGH)

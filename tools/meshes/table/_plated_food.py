@@ -259,12 +259,13 @@ def slab(name, radius, height, a0=0.0, a1=TAU, rings=10, lift=0.0, wobble=0.0, b
 
 
 def blob(name, centre, radius, thick, seed, z0, wobble=0.35, squash=(1.0, 1.0), turn=0.0, rings=BLOB_RINGS,
-         segs=None):
+         segs=None, bump=0.0, bump_freq=30.0):
     """A thin irregular smear lying on z0 (sauce, syrup, a melt puddle): a slab `thick` high with a soft edge, a step
-    round its edge every BLOB_STEP studs (within BLOB_SEGS), so a big pool stays round and a drop stays cheap."""
+    round its edge every BLOB_STEP studs (within BLOB_SEGS), so a big pool stays round and a drop stays cheap; `bump`
+    studs of slow ripple on its top."""
     n = min(BLOB_SEGS[1], max(BLOB_SEGS[0], int(TAU * radius / BLOB_STEP))) if segs is None else segs
     obj, _ = slab(name, radius, thick, rings=rings, wobble=wobble, seed=seed, centre=centre, z0=z0, edge_pow=2,
-                  squash=squash, turn=turn, segs=n)
+                  squash=squash, turn=turn, segs=n, bump=bump, bump_freq=bump_freq)
     return obj
 
 

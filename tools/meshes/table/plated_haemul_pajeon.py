@@ -39,7 +39,7 @@ FRAY_STEPS = 4  # edge steps per fray wave, so the lace is drawn, not aliased
 EDGE_THIN = 5  # the edge's roundness (slab edge_pow): lower thins the rim toward a lacy crisp
 CUT_GOLD = 0.5  # the cut face: the parts' inside colour this far toward cooked batter (cream-gold)
 CUT_ROUGH = 0.85
-CUT_SPEC = 0.1  # a dry crumb face: almost no sheen, so a face seen edge-on keeps its colour
+CUT_SPEC = 0.0  # a dry crumb face: no sheen, so a face seen edge-on keeps its cream colour
 CRUMBS_PER = 2  # crumbs where each wedge lay, plus one per four wedges gone
 DETAILS = (("whole dish", [0, 0.09, 0], 0.8, 35, 35), ("from above", [0, 0.09, 0], 0.8, 0, 85),
            ("edge and toppings", [0.2, 0.1, 0], 0.32, 20, 30))
