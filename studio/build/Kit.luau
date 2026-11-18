@@ -14246,11 +14246,10 @@ Kit.Npc.LeaveGatherLimit = 2 * Kit.Npc.WalkPatience
 -- diner's grill gesture holds this many seconds before the next pick
 Kit.Npc.NoFoodAnim = "Chat"
 Kit.Npc.GrillActTime = 3
--- the food's one-shots (Kit.Npc.Anim): a diner's gesture per grill action (Grill.npcStep's kinds), a burn's either
+-- the food's one-shots (Kit.Npc.Anim): a diner's gesture per grill action (Grill.npcStep's kinds: place, take, burn), a burn's either
 -- way (a laugh or fanning the smoke); a fed guest's Eat as one of FedEat, the first one after the food lands FirstBite;
 -- a server's or runner's act by its job's kind (Unload: taking a tray off the service car at the pickup)
-Kit.Npc.GrillAnim =
-	{ place = "TongsPlace", flip = "TongsFlip", take = "ScissorsCut", burn = { "BurnLaugh", "FanSmoke" } }
+Kit.Npc.GrillAnim = { place = "ChopsticksPick", take = "ScissorsCut", burn = { "BurnLaugh", "FanSmoke" } }
 Kit.Npc.FedEat = { "Eat", "SsamWrap", "ChopsticksPick" }
 Kit.Npc.FirstBite = "FirstBiteNod"
 -- a seated diner's poses between bites (brief 34, b3's SeatPoses; DinerPoses, LifePoses): at an activity pick the
@@ -14287,7 +14286,7 @@ Kit.Npc.StaffAct.ReplaceWater = "TraySetDown"
 Kit.Npc.StaffAct.EmptyScrap = "PlateClear"
 Kit.Npc.StaffAct.ClearPot = "PlateClear"
 Kit.Npc.StaffAct.ClearOpenTable = "PlateClear"
-Kit.Npc.StaffAct.GrillFor = "TongsFlip"
+Kit.Npc.StaffAct.GrillFor = "PlateClear" -- the visit takes done pieces onto the plates
 -- the servers' tidy (brief 37 answers 29 and 81; LifeTidy): an idle server posts a CollectEmpties job at the nearest
 -- table or place with empty glasses or cups on it (Kit.Food.Tools.EmptyTag) and collects them all there. Seconds acting
 -- (the same clearing gesture as a scrap dish's), and its tier: below a party's own jobs, so servers tidy only when no
