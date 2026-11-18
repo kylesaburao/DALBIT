@@ -112,13 +112,15 @@ local function alone(opts: any): any
 	return if opts and opts.party then { manners = opts.manners } else opts
 end
 
--- a try's NpcWalk.walkTo opts: opts (or none) walking quiet, so go warns a failure once after its last try
-local function quiet(opts: any): { [string]: any }
+-- a try's NpcWalk.walkTo opts: opts (or none) walking quiet, so go warns a failure once after its last try, and
+-- using NpcWalk's plan memo when memo (a house walk's planned tries)
+local function quiet(opts: any, memo: boolean?): { [string]: any }
 	local q: { [string]: any } = {}
 	if opts ~= nil then
 		q = table.clone(opts)
 	end
 	q.quiet = true
+	q.memo = memo == true
 	return q
 end
 
@@ -130,7 +132,8 @@ local function walkIn(npc: any, goal: any, reach: number, keep: (() -> boolean)?
 	if stage == nil then
 		return nil, nil, nil, nil
 	end
-	local ok, arrived, why, fail = pcall(NpcWalk.walkTo, npc, stage, C.SpotReach, nil, nil, keep, nil, quiet(opts))
+	local ok, arrived, why, fail =
+		pcall(NpcWalk.walkTo, npc, stage, C.SpotReach, nil, nil, keep, nil, quiet(opts, true))
 	if ok and not arrived and why == N.Why.NoPath then
 		return nil, nil, nil, nil
 	end
@@ -206,7 +209,8 @@ local function go(
 	local since, tries, out, stepped, walkedIn = os.clock(), 0, false, false, false
 	local ok, arrived, why, fail
 	while true do
-		ok, arrived, why, fail = pcall(NpcWalk.walkTo, npc, goal, reach, nil, waypoints, keep, direct, quiet(opts))
+		ok, arrived, why, fail =
+			pcall(NpcWalk.walkTo, npc, goal, reach, nil, waypoints, keep, direct, quiet(opts, true))
 		tries += 1
 		if ok and fail ~= nil and fail.stepOut == true then
 			stepped = true
