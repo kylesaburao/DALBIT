@@ -14278,7 +14278,7 @@ Kit.Npc.GrillActTime = 3
 -- the food's one-shots (Kit.Npc.Anim): a diner's gesture per grill action (Grill.npcStep's kinds: place, take, burn), a burn's either
 -- way (a laugh or fanning the smoke); a fed guest's Eat as one of FedEat, the first one after the food lands FirstBite;
 -- a server's or runner's act by its job's kind (Unload: taking a tray off the service car at the pickup)
-Kit.Npc.GrillAnim = { place = "TongsPlace", take = "ScissorsCut", burn = { "BurnLaugh", "FanSmoke" } }
+Kit.Npc.GrillAnim = { place = "ChopsticksPick", take = "ScissorsCut", burn = { "BurnLaugh", "FanSmoke" } }
 Kit.Npc.FedEat = { "Eat", "SsamWrap", "ChopsticksPick" }
 Kit.Npc.FirstBite = "FirstBiteNod"
 -- a seated diner's poses between bites (brief 34, b3's SeatPoses; DinerPoses, LifePoses): at an activity pick the
