@@ -113,3 +113,15 @@ Round 2 (2026-11-16, the user: "Interview me on more laser firing patterns"):
 20. **The builder's readings, unopposed:** chopped coloured beams count as flashes under the 20-a-second limit;
     chopping on every shape outside intro and calm; "same family" is a family table; kaleidoscope is four mirrored
     quarters round the floor's centre; the brightness rises at every show level; builds speed up per bar.
+
+## Round 4 (2026-11-17, lasers' open questions; director, keeps today's build)
+
+Each answer is the director's (session dir5), keeping today's build (`docs/DIRECTOR.md` "smallest fix"); none is the
+user's word.
+
+21. **Score:** follow items 1 to 20 as written; where the brief is silent, keep the behaviour as built: the strobe
+    lattice plays on the drop slot after the peak burst, and shockwave is not limited to the downbeat slot. A STAFF
+    force at the room level still draws: fix `stepOf` LEVELS so it does.
+22. **Fire:** no RoomShow means no gate: the lasers fire as they did before brief 76, never dark. A merged onset is
+    all-or-nothing: accepted. A STAFF force is never chopped: correct.
+23. **Main sections** stay static at one beam (item 16's consequence): noted, no change this pass.
