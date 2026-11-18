@@ -185,7 +185,7 @@ local function marketFront(m: Instance, b: Building, rng: Random, name: Name, sh
 	-- box across the front between the unit's walls (an inset in), on the unit ceiling's face from fascia.drop under
 	-- the ceiling to fascia.top under the plaza's edge
 	local fa = shop and DP.DETAIL_SHOPS.kinds[shop.kind].fascia
-	if fa and okShops then
+	if shop and fa and okShops then
 		Shops.fascia(m, shop, wall + S.inset, W - wall - S.inset, ceil - fa.drop, -fa.top, name)
 	end
 end
