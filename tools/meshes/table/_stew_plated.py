@@ -1,7 +1,8 @@
 """The stews ladled onto the house plate (FoodModels.plated with a stew's FoodItem, brief 72 items 9 and 11): the dump
 lays each as the house plate with a pile (Kit.Food.Models.Plated: the jjigae as cube pieces in the stew's finish, the
 gyeran-jjim as round ones) eaten in Portions.Dish.Plate portions, p6..p0. So these are plates, modelled as the stew's
-solids served onto the plate in a shallow pool of its broth (the egg as soft spoonfuls in a little of its liquid).
+solids served onto the plate in a shallow pool of its broth (the egg as soft spoonfuls on the bare plate: a steamed
+egg sheds no broth).
 
 - The plate is m2's HousePlate (table/_plated.house_plate: one own_maps mesh every plated item shares).
 - Each stage is one mesh in the item's atlas: a solid at each of the dump's Food pieces still shown at that stage,
