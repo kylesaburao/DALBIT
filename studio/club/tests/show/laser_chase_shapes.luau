@@ -1,15 +1,13 @@
 --!strict
 -- Offline tests for the laser engine's chase shapes (studio/club/client/Show/Laser/LaserChaseShapes.luau and its parts
 -- LaserChaseRuns, LaserChaseFalls and LaserChaseCommon; brief 76 items 3, 12, 14 and 15) on the shape fixture's venues,
--- the stadium's and ECLIPSE's, today and built (studio/club/tests/show/fixtures/lasershapes.luau), each layout given
--- the lasers' places round the room (syncPlace, built here as LaserFieldLayout's contract gives it: waveRank round the
--- room from the stage bearing about the floor's centre, side 1 left of the stage axis as seen from the stage front).
+-- the stadium's and ECLIPSE's, today and built (studio/club/tests/show/fixtures/lasershapes.luau), each layout with
+-- the lasers' places round the room its own (syncPlace, LaserFieldLayout's), as the engine draws them.
 -- Each check names the failure it catches:
 --   - a shape not listed ready or one beam, or claimed outside the room level and the chase family;
 --   - a lit beam that is non-finite, breaks the clearance (LaserHeadroom's rule, and sampled along it), stands behind
 --     its laser, or a laser lighting more than one beam (item 12: the caps hold through the plan's thinning, at one
 --     beam per laser); a frame drawn differently twice;
---   - a layout with no syncPlace drawing a beam, or not warning;
 --   - the fired order: the room chase's single beam round the room then its doubled pair back; call and response's
 --     left half, right half, then everyone; stack-up's lasers joining round the room each beat and the whole room
 --     lit before the build's last beat; the zig-zag's one beam left and right in turn outward from the stage; the
@@ -37,7 +35,6 @@ type Frame = LaserField.Frame
 type Shape = LaserNames.Shape
 
 local SHAPE = LaserNames.Shape
-local TURN = 2 * math.pi
 local TUNING = Kit.LaserEngine.Shapes
 local CHASE = TUNING.Room.Chase
 local BAR_BEATS: number = Kit.LaserEngine.Sections.BarBeats
@@ -90,43 +87,11 @@ do
 	check(#found == 0, `the chase modules name no random source {table.concat(found, ", ")}`)
 end
 
--- the layout's places round the room (the header)
-local function placed(layout: Layout): Layout
-	local c, s = layout.anchors.floorCentre, layout.anchors.stage
-	local bearing = math.atan2(s.y - c.y, s.x - c.x)
-	local fx, fy = c.x - s.x, c.y - s.y
-	local side, wave, quarter, around = {}, {}, {}, {}
-	local ids: { number } = {}
-	for _, i in layout.order do
-		local p = layout.emitters[i].position
-		around[i] = (math.atan2(p.y - c.y, p.x - c.x) - bearing) % TURN
-		side[i] = if fx * (p.y - s.y) - fy * (p.x - s.x) >= 0 then 1 else -1
-		quarter[i] = 0
-		table.insert(ids, i)
-	end
-	table.sort(ids, function(a: number, b: number): boolean
-		return around[a] < around[b] or (around[a] == around[b] and a < b)
-	end)
-	for k, i in ids do
-		wave[i] = k - 1
-	end
-	layout.syncPlace = { side = side, waveRank = wave, quarter = quarter }
-	return layout
-end
-
 local function warnNone(_reason: string, _detail: string?) end
 local cases = Shapes.cases(Kit, Plan, warnNone)
-local placedCases: { Shapes.Case } = {}
-for _, case in cases do
-	local copy = table.clone(case)
-	copy.build = function(): Layout
-		return placed(case.build())
-	end
-	table.insert(placedCases, copy)
-end
 
 -- safety and determinism on the fixture's frame sweep
-for _, case in placedCases do
+for _, case in cases do
 	local bad: { [string]: { string } } = { finite = {}, clear = {}, behind = {}, one = {}, same = {} }
 	for _, shape in LaserChaseShapes.Shapes do
 		local s = Shapes.run(Kit, LaserChaseShapes.evaluate, shape, case, false)
@@ -167,26 +132,6 @@ for _, case in placedCases do
 	check(#bad.behind == 0, `{case.name}: no lit chase beam stands behind its laser{named(bad.behind)}`)
 	check(#bad.one == 0, `{case.name}: no laser lights more than one chase beam{named(bad.one)}`)
 	check(#bad.same == 0, `{case.name}: the same frame on two layouts draws the same chase beams{named(bad.same)}`)
-end
-
--- no syncPlace: nothing drawn, warned
-do
-	local warned = 0
-	local layout = cases[1].build()
-	layout.warn = function(reason: string)
-		warned += if reason == LaserChaseShapes.Reason.NoPlace then 1 else 0
-	end
-	local lit = false
-	for _, shape in LaserChaseShapes.Shapes do
-		LaserField.clear(layout)
-		LaserChaseShapes.evaluate(shape, layout, Shapes.frames(Kit, layout)[1], nil)
-		for _, beams in layout.beams do
-			for _, beam in beams do
-				lit = lit or beam.lit
-			end
-		end
-	end
-	check(not lit and warned == #LaserChaseShapes.Shapes, "a layout with no syncPlace draws no chase beam and warns")
 end
 
 -- the timeline: every sample's lit beam per laser (its fan place, 0 dark) and level
@@ -233,7 +178,7 @@ end
 
 -- the members in waveRank order
 local function ring(layout: Layout, members: { number }): { number }
-	local place = layout.syncPlace :: LaserField.SyncPlace
+	local place = layout.syncPlace
 	local out = table.clone(members)
 	table.sort(out, function(a: number, b: number): boolean
 		return place.waveRank[a] < place.waveRank[b] or (place.waveRank[a] == place.waveRank[b] and a < b)
@@ -350,7 +295,7 @@ local ORDER: { [Shape]: (layout: Layout, samples: { Sample }, members: { number 
 		return ok
 	end,
 	[SHAPE.CallResponse] = function(layout, samples, members)
-		local place = layout.syncPlace :: LaserField.SyncPlace
+		local place = layout.syncPlace
 		local left, right = {}, {}
 		for _, i in members do
 			table.insert(if place.side[i] == 1 then left else right, i)
@@ -383,7 +328,7 @@ local ORDER: { [Shape]: (layout: Layout, samples: { Sample }, members: { number 
 		return ok and full
 	end,
 	[SHAPE.Zigzag] = function(layout, samples, members)
-		local place = layout.syncPlace :: LaserField.SyncPlace
+		local place = layout.syncPlace
 		local step = CHASE.ZigzagStepBeats
 		-- the first pass: one beam, and the sides in turn while both have lasers left, each side outward
 		local seen: { number } = {}
@@ -496,7 +441,7 @@ local ORDER: { [Shape]: (layout: Layout, samples: { Sample }, members: { number 
 	end,
 }
 
-for _, case in placedCases do
+for _, case in cases do
 	local layout = case.build()
 	local cap = venueCap(case)
 	local lists: { [string]: { number } } = {

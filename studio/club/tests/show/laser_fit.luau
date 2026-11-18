@@ -142,8 +142,9 @@ end
 -- the energy steps whose heroes are thinned from a pool of neighbour groups, not the whole venue
 local POOLED: { [string]: boolean } = { [EnergyStep.Step.Groove] = true, [EnergyStep.Step.Build] = true }
 
--- one thinning problem's tally: its candidates' units, each laser's unit, and how many stretches keep each unit
-type Tally = { label: string, unitOf: { [number]: number }, counts: { number } }
+-- one thinning problem's tally: its candidates' units, each laser's unit, how many stretches keep each unit and the run
+-- it last counted
+type Tally = { label: string, unitOf: { [number]: number }, counts: { number }, lastRun: number }
 
 -- a shape's candidates: the live lasers in azimuth order that can light it (LaserVenueShapes.canLight at the venue
 -- level, as LaserPlan.rig leaves the others out of its members)
@@ -165,23 +166,25 @@ local function tallyOf(layout: LaserField.Layout, label: string, candidates: { n
 			unitOf[i] = u
 		end
 	end
-	return { label = label, unitOf = unitOf, counts = table.create(#units, 0) }
+	return { label = label, unitOf = unitOf, counts = table.create(#units, 0), lastRun = 0 }
 end
 
 -- per energy step, kept size and candidates, how many of the track's thinned venue-wide stretches (a hero over every
--- laser that can light it, no pool and no accent) keep each of the candidates' units (a stretch: a run of steps with one
--- hero and accent shape, counted once)
+-- laser that can light it, no pool and no accent) keep each of the candidates' units (a stretch: within a run of steps
+-- drawing one hero and accent shape, each tally's first step, counted once; LaserFit holds one set per thinning
+-- problem a run)
 local function keptCounts(layout: LaserField.Layout, engine: LaserEngine.Engine): { [string]: Tally }
 	local out: { [string]: Tally } = {}
-	local lastRun = ""
+	local lastRun, runs = "", 0
 	for _, step in engine.steps do
 		local hero, accent = step.hero, step.accent
 		local run = `{if hero ~= nil then hero.shape else ""}|{if accent ~= nil then accent.shape else ""}`
-		local fresh = run ~= lastRun
+		if run ~= lastRun then
+			runs += 1
+		end
 		lastRun = run
 		if
-			not fresh
-			or hero == nil
+			hero == nil
 			or accent ~= nil
 			or POOLED[EnergyStep.ofPhase(step.phase)]
 			or LaserFit.whole(hero.level, hero.shape)
@@ -197,6 +200,10 @@ local function keptCounts(layout: LaserField.Layout, engine: LaserEngine.Engine)
 				tally = tallyOf(layout, label, candidates)
 				out[key] = tally
 			end
+			if tally.lastRun == runs then
+				continue
+			end
+			tally.lastRun = runs
 			local kept: { [number]: boolean } = {}
 			for _, i in hero.members do
 				kept[tally.unitOf[i]] = true

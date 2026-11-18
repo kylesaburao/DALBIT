@@ -4,7 +4,8 @@
 -- with Kit.LaserEngine.Shapes (studio/club/tests/show/fixtures/lasershapes.luau). Each check names the failure it
 -- catches: a non-finite target; a lit beam that breaks the clearance (by LaserHeadroom's rule and by sampling the
 -- beam); a fan lighting more than its 5 beams; a frame drawing differently twice; a mirrored shape whose partner beams
--- aren't its primaries' mirror images; the star not meeting at the stage point; a random source in the module. The reach of
+-- aren't its primaries' mirror images; the star not meeting at the stage point; a random source in the module; a laser
+-- the whole-rig hit (the sweep and hitFacing) leaves dark. The reach of
 -- every shape by aim class prints as INFO lines (the share of lit beams outside their emitter's span, under the
 -- class windows as they stand and with today's classes' low opened), and the shapes today's stadium lasers throw clear
 -- of every clamp are pinned. Run from the repo root:
@@ -12,6 +13,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsSrc, moduleSrc = ...
 local LaserVenueShapes = require("../../client/Show/Laser/LaserVenueShapes")
+local LaserField = require("../../client/Show/Laser/LaserField")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local Shapes = require("./fixtures/lasershapes")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
@@ -84,6 +86,29 @@ do
 		built[SHAPE.Sunburst].unthreaded == 0 and built[SHAPE.Vortex].unthreaded == 0,
 		"venue shapes: the built Centre ring threads every sunburst and vortex beam through a gap"
 	)
+end
+
+-- the whole-rig hit (brief 76 item 17): the sweep and hitFacing light one beam on every live laser, on every case and
+-- frame, the facing beam ahead of its lens; catches a laser the hit leaves dark (a lens whose sweep point stands
+-- behind it)
+for _, case in Shapes.cases(Kit, Plan, function() end) do
+	local layout = case.build()
+	local dark: { string } = {}
+	for _, frame in Shapes.frames(Kit, layout) do
+		LaserField.clear(layout)
+		LaserVenueShapes.evaluate(SHAPE.Sweep, layout, frame, nil)
+		LaserVenueShapes.hitFacing(layout, frame, layout.order)
+		for _, i in layout.order do
+			local lit = 0
+			for _, b in layout.beams[i] do
+				lit += if b.lit and LaserField.ahead(layout, i, b.x, b.y) then 1 else 0
+			end
+			if lit ~= 1 and table.find(dark, layout.emitters[i].id) == nil then
+				table.insert(dark, layout.emitters[i].id)
+			end
+		end
+	end
+	check(#dark == 0, `{case.name}: the hit lights one beam ahead of every laser ({table.concat(dark, " ")})`)
 end
 
 print(`{passed} passed, {failed} failed`)
