@@ -93,6 +93,31 @@ test("the Kit blocks carry their numbers", function()
 	assert(table.find(P.Counters, "wrapsFound") ~= nil, "wrapsFound")
 end)
 
+test("the UI values of brief 74's S8: the summary page and card, the hints, the reset and the WRAPS tab", function()
+	-- catches a summary page taller than the tablet's figure row, a reset the settings server cannot name, and a WRAPS
+	-- tab Kit lists with no word or a card grid of no columns
+	local E, S, M = Kit.Food.Eat, Kit.Settings, Kit.MoonPanel
+	local D = Kit.Display
+	assert(E.Summary.PageRows >= 1 and E.Summary.CardWidth > 0 and E.Summary.CardLift > 0, "Summary")
+	assert(
+		E.Summary.PageRows * D.LabelHeight + (E.Summary.PageRows - 1) * D.RowGap <= Kit.Food.Tablet.FigureHeight,
+		"a summary page is taller than the tablet's figure row"
+	)
+	assert(S.Hints.Seconds > 0 and S.Hints.Lift > 0 and S.Hints.ResetLabel == string.upper(S.Hints.ResetLabel), "Hints")
+	assert(S.Client.Reset == S.Hints.Reset, "the reset command is published")
+	local cleared = string.split(S.Client.ResetFlags, ",")
+	assert(#cleared == #S.Hints.Ids, "the reset clears every hint flag")
+	for _, id in S.Hints.Ids :: { string } do
+		assert(table.find(cleared, S.Hints.Seen[id]) ~= nil, id .. ": its flag is not reset")
+		assert(table.find(string.split(S.Client.Flags, ","), S.Hints.Seen[id]) ~= nil, id .. ": not a stored flag")
+	end
+	local tab = Kit.Food.Wraps.Tab
+	assert(tab.ColumnsWide >= 1 and tab.ColumnsCompact >= 1 and tab.CardHeight > 0, "the WRAPS tab's grid")
+	assert(M.Tab_Wraps == "WRAPS", "the WRAPS tab's word")
+	local tabs = string.split(M.Tabs, ",")
+	assert(tabs[#tabs] == "Vip" and tabs[#tabs - 1] == "Wraps", "WRAPS stands just before VIP")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
