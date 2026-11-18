@@ -59,6 +59,7 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` and `docs/
 
   If the folder check prints anything, stop the serve, move, restart, and ask the user to reconnect.
 - Never restart a connected serve without a reason.
+- Close a test place once no Play is queued for it: stop its serve, ask the user to close it (DIRECTOR.md "Close test places").
 - At close-up ("close up", "pause", "stop"), shut down every `rojo serve` and the main auto-pull as the last step; `tools/director/places.sh stop` (`docs/PAUSE.md` step 3.5). Compacting keeps them on.
 - A rebuild's expected diff lists every `studio/build` and `studio/context` commit on main since that root's last live build (`docs/ops/rules.md`).
 - Review every text capture for one row, margins and padding.
