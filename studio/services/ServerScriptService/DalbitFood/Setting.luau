@@ -114,8 +114,9 @@
 --   Setting.setOf(player)           -- the set, or nil
 --   Setting.flairOf(player)         -- the set's Chopsticks id (Kit.Profile.Flair.CHOPSTICKS), or nil: the look of the
 --                                   -- seated CHOPSTICKS Tool (brief 74 item 35)
---   Setting.onFlair(fn)             -- fn(player) runs after every equip (the food server wires ToolActs.flair, which
---                                   -- rebuilds the player's seat CHOPSTICKS); one hook, set again replaces it
+--   Setting.onFlair(fn)             -- fn(player, flairOf(player)) runs after every equip (the food server wires
+--                                   -- ToolActs.flair, which rebuilds the player's seat CHOPSTICKS); one hook, set again
+--                                   -- replaces it
 -- A player's Chopsticks, Cup and Plate (Kit.Food.Setting.Slots) are written as FlairId on their place's Utensils,
 -- SojuGlass and Plate entries while the place is theirs. Each slot's house size is Kit.Food.Setting.<Slot> (a Vector3).
 -- Mirror of studio/services/ServerScriptService/DalbitFood/Setting.luau in the project folder.
@@ -153,7 +154,7 @@ type State = {
 local states: { [string]: State } = {}
 local leads: { [any]: string } = {} -- player -> the table the host desk holds for them (Setting.lead)
 local flair: { [any]: any } = {}
-local flairHook: ((player: any) -> ())? = nil -- Setting.onFlair's
+local flairHook: ((player: any, flairId: string?) -> ())? = nil -- Setting.onFlair's
 local sitOrder = 0 -- counts sittings, so the earliest-seated diner has the lowest
 
 local function stateOf(key: string): State
@@ -1797,7 +1798,7 @@ function Setting.equip(player: any, set: any?)
 		end
 	end
 	if flairHook ~= nil then
-		flairHook(player)
+		flairHook(player, Setting.flairOf(player))
 	end
 end
 
@@ -1810,7 +1811,7 @@ function Setting.flairOf(player: any): string?
 	return if set ~= nil then set[M().Kit.Profile.Flair.CHOPSTICKS] else nil
 end
 
-function Setting.onFlair(fn: ((player: any) -> ())?)
+function Setting.onFlair(fn: ((player: any, flairId: string?) -> ())?)
 	flairHook = fn
 end
 

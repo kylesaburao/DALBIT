@@ -19,6 +19,10 @@
 --     Dip (key, spotId, at?)          the piece or wrap out into the dipping dish's sauce (hand.mayAct as a Place; tools.dip)
 --     Equip (tool)                    one of the player's own carried Tools out (Humanoid:EquipTool)
 --     Drop ()                         the tool out dropped as a loose item (tools.drop, ToolDrop's world)
+--   A character's Humanoid SeatPart changing (resolved to a table key by Eat's world, world.seatKey, which prepare keeps
+-- on Prepared) reaches tools.seat(char, key): the seated tools (CHOPSTICKS and SCISSORS, brief 74 item 35) are given at
+-- a table seat and taken at any other seat or none. The current SeatPart is fed once when a character is wired, a stood
+-- (nil key) when its character is removed; every table seat gets both tools (no grill filter).
 --   A Tool's Equipped and Unequipped reach ToolActs (ToolWorld's hooks), and a carried drink's entry changing its Fill,
 -- item or recipe reaches the hold's sync (hooks.sync: its Tool's fill and sips left; a soju or beer bottle run dry by a
 -- pour goes, tools.drain, deferred past the pour's end). A character's StowFoodAttribute changing stows
@@ -65,6 +69,7 @@ export type Prepared = {
 	items: CarriedItems.Items,
 	hooks: ToolWorld.Hooks,
 	drops: ToolDrop.Drops,
+	seatKey: (char: Model) -> string?, -- Eat's world.seatKey: the table key of the seat a character sits on
 }
 
 export type Server = {
@@ -78,6 +83,7 @@ local ROBLOX = table.freeze({
 	Backpack = "Backpack",
 	Tool = "Tool",
 	Humanoid = "Humanoid",
+	SeatPart = "SeatPart", -- the Humanoid property naming the seat it sits on
 	RemoteEvent = "RemoteEvent",
 })
 local VECTOR = "Vector3" -- typeof a world point
@@ -156,7 +162,14 @@ function ToolServer.prepare(
 		DropRules = m.DropRules,
 		place = DropPlace.new({ Kit = m.Kit, DropRules = m.DropRules, Spots = m.Spots }),
 	})
-	return { tools = tools, result = result, items = items, hooks = hooks, drops = drops }
+	return {
+		tools = tools,
+		result = result,
+		items = items,
+		hooks = hooks,
+		drops = drops,
+		seatKey = world.seatKey,
+	}
 end
 
 -- the act's call, its arguments checked: ok and why, or false and a refused value's reason
@@ -328,6 +341,25 @@ function ToolServer.connect(
 			charScope:add(char:GetAttributeChangedSignal(T.StowFoodAttribute):Connect(function()
 				tools.stowFood(char, char:GetAttribute(T.StowFoodAttribute) == true)
 			end))
+			-- the seat the character sits on: the seated tools follow it (a Humanoid may arrive after the character)
+			local function seated()
+				tools.seat(char, prepared.seatKey(char))
+			end
+			local function watch(humanoid: Instance?)
+				if humanoid == nil or not humanoid:IsA(ROBLOX.Humanoid) then
+					return
+				end
+				charScope:add(humanoid:GetPropertyChangedSignal(ROBLOX.SeatPart):Connect(seated))
+				seated()
+			end
+			local humanoid = char:FindFirstChildOfClass(ROBLOX.Humanoid)
+			if humanoid ~= nil then
+				watch(humanoid)
+			else
+				task.defer(function()
+					watch(char:WaitForChild(ROBLOX.Humanoid, T.ReissueWait))
+				end)
+			end
 			task.defer(function()
 				local backpack = player:WaitForChild(ROBLOX.Backpack, T.ReissueWait)
 				if backpack == nil then
@@ -348,7 +380,8 @@ function ToolServer.connect(
 			charScope:clean()
 			character(char)
 		end))
-		playerScope:add(player.CharacterRemoving:Connect(function()
+		playerScope:add(player.CharacterRemoving:Connect(function(char: Model)
+			tools.seat(char, nil)
 			charScope:clean()
 		end))
 		playerScope:add(player.AncestryChanged:Connect(function()
