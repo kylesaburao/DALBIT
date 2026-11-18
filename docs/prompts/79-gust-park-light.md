@@ -140,3 +140,5 @@ their old sideways face.
     LobbyCeiling 11, Lamp 1; Towers22: GardenLantern 4, GardenUplight 4). Every kit light follows its Kit kind
     exactly: those 381 gain shadows and the 45 of item 16 lose them. The roots that move: Below, Roof, Site, Stadium
     and Towers (pages 3, 4 and 22).
+
+**Light-faces MOONLIGHT turn released** (the user, 2026-11-17: "Release it (Recommended)"): groups A to E as d2 sent them (381 lights shadows on, 45 off, 89 park Soffits to ParkSoffit 0.05, 58 faces, 12 pond carriers with GardenPond lights; roots Towers, Below, Roof, Site, Stadium; Production unchanged). It runs after the brief 81 turn and waits for no save.
