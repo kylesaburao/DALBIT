@@ -13239,11 +13239,7 @@ Kit.Npc = {
 		ChewNod = 89512981741800,
 		SpoonSlurp = 131058596598461,
 		SipExhale = 105846004458352,
-		QuickFan = 133854560455236,
-		QuickFanL = 117746595080942,
 		WinceShake = 86714139294221,
-		BlowCool = 76065097613070,
-		BlowCoolL = 110084139784591,
 		SlowSigh = 80262218712434,
 		SlowPat = 108183027369124,
 		SlowPatL = 119587389018792,
@@ -13286,11 +13282,7 @@ Kit.Npc = {
 		ChewNod = true,
 		SpoonSlurp = true,
 		SipExhale = true,
-		QuickFan = true,
-		QuickFanL = true,
 		WinceShake = true,
-		BlowCool = true,
-		BlowCoolL = true,
 		SlowSigh = true,
 		SlowPat = true,
 		SlowPatL = true,
@@ -17875,10 +17867,8 @@ Kit.Food.Tools = table.freeze({
 		Fill = "ToolFill",
 		Empty = "ToolEmpty",
 		MealKey = "ToolMealKey",
-		-- brief 74: the grade of a piece (EatDepthNames.GRADE, BiteRules.grade) and the server time its heat ends
-		-- (Kit.Food.Eat.Hot.Seconds after it left the grill, or the moment it was blown cool)
+		-- brief 74: the grade of a piece (EatDepthNames.GRADE, BiteRules.grade)
 		Grade = "ToolGrade",
-		HotUntil = "ToolHotUntil",
 	}),
 	-- string attribute on a gear Tool (glowsticks and the like): gear never counts toward Max and has no bites (answer 16)
 	GearAttribute = "Gear",
@@ -17990,7 +17980,6 @@ Kit.Food.Tools = table.freeze({
 		Grill = Kit.Food.Hand.Gaps.Place,
 		Scrap = Kit.Food.Hand.Gaps.Place,
 		Dip = Kit.Food.Hand.Gaps.Place, -- a dip is a placing onto the dish's well
-		Blow = Kit.Food.Hand.Gaps.Pick, -- a blow is one held press's end
 	}),
 	-- The tools' hotbar (answers 9, 26, 34 to 45, 56 to 58, 90, 92): a row of glass slots at the bottom centre, drawn
 	-- from ReplicatedStorage.DalbitFood.HotbarRules (slots, keys, layout) and HotbarRing (each slot's ring). Sizes are
@@ -18021,34 +18010,12 @@ Kit.Food.Tools = table.freeze({
 })
 
 -- Eating with depth (brief 74; docs/detail-notes/74/eating-depth-design.md). Runtime only: no Build or context constructor
--- reads these. Hot and the PERFECT word (BiteRules, ToolReact, EatMoments), the wrap book (WrapRules, FoodWraps), the
+-- reads these. The PERFECT word (BiteRules, ToolReact, EatMoments), the wrap book (WrapRules, FoodWraps), the
 -- table bond (BondRules, FoodBond), the meal summary (MealSummaryRules, FoodSummary), the hints (HintRules) and fullness
 -- (MealMoon.fullness, FullLook). The clips named in React are uploaded later (ids 0 until then: a missing one is
 -- skipped with one warning); the sounds are stand-ins from Kit.Food.Sounds until library picks land.
 do
 	local E, FS = Kit.Food.Eat, Kit.Food.Sounds
-	-- HOT (items 1 and 4): a taken piece is hot for Seconds after it leaves the grill (a faint steam shows it); a press
-	-- held HoldSeconds with a hot piece out blows on it (a shorter press is a bite). No penalty either way.
-	-- Steam is the faint look of a hot piece (SteamFx): Rate particles a second, each living LifeMin to LifeMax seconds,
-	-- rising Rise studs/s and widening SizeFrom to SizeTo studs while fading from TransparencyFrom to TransparencyTo,
-	-- spread Spread degrees, starting Lift studs over the piece, in Colour
-	E.Hot = {
-		Seconds = 5,
-		HoldSeconds = 0.6,
-		Steam = {
-			Rate = 6,
-			LifeMin = 0.9,
-			LifeMax = 1.5,
-			Rise = 1.4,
-			SizeFrom = 0.3,
-			SizeTo = 0.9,
-			TransparencyFrom = 0.7,
-			TransparencyTo = 1,
-			Spread = 20,
-			Lift = 0.25,
-			Colour = Kit.Display.Led,
-		},
-	}
 	-- the PERFECT word (item 2) over the eater, seen on every client within Distance studs of it for Seconds; Volume the
 	-- share of the pick's own volume its sound plays at. Its billboard stands Lift studs over the eater's head, Width by
 	-- Height px (Kit.Display.Unit steps), and fades in and out over Fade seconds of the Seconds it shows
@@ -18063,7 +18030,7 @@ do
 		Fade = 0.2,
 	}
 	-- reactions (item 4; ToolReact): ByKind the reaction a Hand.ITEM kind gives; Order the grades that override it, the
-	-- first that applies winning (Burnt, then Hot, then Perfect: a perfect piece eaten hot still shows the word); Clips
+	-- first that applies winning (Burnt, then Perfect); Clips
 	-- each reaction's Kit.Npc.Anim key and its LEFT-HANDED one (the same key where the clip is not an arm's); Sounds
 	-- each reaction's Kit.Sound.Assets key (the eater's own client plays it, others hear it through BiteMoment)
 	E.React = {
@@ -18077,16 +18044,14 @@ do
 			Glass = "Sip",
 			Cup = "Sip",
 		},
-		Order = { "Grimace", "Huff", "Nod" },
+		Order = { "Grimace", "Nod" },
 		Clips = {
 			Crunch = { Key = "CrispBite", Left = "CrispBite" },
 			Chew = { Key = "ChewNod", Left = "ChewNod" },
 			Slurp = { Key = "SpoonSlurp", Left = "SpoonSlurp" },
 			Sip = { Key = "SipExhale", Left = "SipExhale" },
-			Huff = { Key = "QuickFan", Left = "QuickFanL" },
 			Grimace = { Key = "WinceShake", Left = "WinceShake" },
 			Nod = { Key = "FirstBiteNod", Left = "FirstBiteNod" }, -- an existing clip
-			Blow = { Key = "BlowCool", Left = "BlowCoolL" },
 			Sigh = { Key = "SlowSigh", Left = "SlowSigh" },
 			Pat = { Key = "SlowPat", Left = "SlowPatL" },
 			PourAssist = { Key = "PourAssist", Left = "PourAssistL" },
@@ -18099,8 +18064,6 @@ do
 			Chew = FS.Bite,
 			Sip = FS.Sip,
 			Slurp = FS.Sip,
-			Huff = FS.Chaser,
-			Blow = FS.Chaser,
 			Grimace = FS.Chaser,
 			Nod = FS.Toast,
 			NewWrap = FS.GlassDown,

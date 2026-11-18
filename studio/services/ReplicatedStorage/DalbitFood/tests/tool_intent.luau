@@ -2,8 +2,8 @@
 -- Offline tests for the food and drink tools' click intent (ReplicatedStorage/DalbitFood/ToolIntent.luau): a bite or
 -- sip anywhere off your table, put back on your table, somaek, the wrap fold, the grill, the scrap dish, the drop, the
 -- pour into a held-out glass, one thing in hand with the water bottle and the soju and beer bottle tools' swig, pour and
--- put back (brief 37 answers 2, 11, 13, 17, 18, 25, 27, 55, 61, 63, 70 to 73, 93, 99, 140, 143, 147 to 152), the dip and
--- the hot piece's hold (brief 74).
+-- put back (brief 37 answers 2, 11, 13, 17, 18, 25, 27, 55, 61, 63, 70 to 73, 93, 99, 140, 143, 147 to 152), and the dip
+-- (brief 74).
 -- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/tool_intent.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -336,7 +336,6 @@ local function onDip(): ToolIntent.Hit
 	return h
 end
 local WRAP = tool(I.Wrap)
-local HOT_PIECE: ToolIntent.Tool = { kind = I.Piece, empty = false, fullShot = false, hot = true }
 
 test("a piece out pressed on your Dip spot dips: catches the Dip spot staying Full (brief 74)", function()
 	local i = ToolIntent.press(held(PIECE), onDip(), IN.Click)
@@ -365,40 +364,11 @@ test("no dip with nothing out, off the Dip spot or with a drink: catches a dip w
 	eq(ToolIntent.press(held(PIECE), other, IN.Click).intent, N.Use, "another table's Dip spot is a bite")
 end)
 
-test("a hot piece pressed off every spot is held for a blow: catches a hot piece being bitten (brief 74)", function()
-	eq(ToolIntent.press(held(HOT_PIECE), ToolIntent.emptyHit(), IN.Click).intent, N.Hold, "off the table")
-	eq(ToolIntent.press(held(HOT_PIECE), own(9, 9), IN.Click).intent, N.Hold, "bare own table")
-	eq(ToolIntent.press(held(HOT_PIECE), ToolIntent.emptyHit(), IN.Gamepad).intent, N.Hold, "the gamepad trigger")
-end)
-
-test("a cold piece stays a bite: catches Hold firing without the hot flag (brief 74)", function()
-	eq(ToolIntent.press(held(PIECE), ToolIntent.emptyHit(), IN.Click).intent, N.Use, "flag absent")
-	local cold: ToolIntent.Tool = { kind = I.Piece, empty = false, fullShot = false, hot = false }
-	eq(ToolIntent.press(held(cold), ToolIntent.emptyHit(), IN.Click).intent, N.Use, "flag false")
-end)
-
-test("a hot piece keeps the table's other acts: catches Hold swallowing dip, grill, fold, scrap (74)", function()
-	eq(ToolIntent.press(held(HOT_PIECE), onDip(), IN.Click).intent, N.Dip, "dip")
-	eq(ToolIntent.press(held(HOT_PIECE), own(4, 0, GRILL), IN.Click).intent, N.Grill, "grill")
-	eq(ToolIntent.press(held(HOT_PIECE), own(6, 0, SCRAP), IN.Click).intent, N.Scrap, "scrap")
-	eq(ToolIntent.press(held(HOT_PIECE), own(0, 0, PLATE), IN.Click).intent, N.PutBack, "plate")
-	local leaf = own(0, 0, PLATE)
-	leaf.itemKind, leaf.ownPlate, leaf.item = I.Leaf, true, "leaf1"
-	eq(ToolIntent.press(held(HOT_PIECE), leaf, IN.Click).intent, N.Fold, "fold")
-end)
-
-test("a hot press while busy is ignored, and Backspace still drops: catches Hold bypassing Busy and Drop", function()
-	local busy: ToolIntent.Held = { tool = HOT_PIECE, bottle = false, busy = true }
-	eq(ToolIntent.press(busy, ToolIntent.emptyHit(), IN.Click).why, W.Busy, "busy")
-	eq(ToolIntent.press(held(HOT_PIECE), ToolIntent.emptyHit(), IN.Backspace).intent, N.Drop, "Backspace")
-end)
-
 test("intents are acts: the tool remote's, the hand's, and None", function()
 	eq(N.Use, ToolNames.ACT.Use)
 	eq(N.Grill, ToolNames.ACT.Grill)
 	eq(N.Scrap, ToolNames.ACT.Scrap)
 	eq(N.Dip, ToolNames.ACT.Dip)
-	eq(N.Hold, "Hold")
 	eq(N.Pour, Hand.ACT.PourBegin)
 	eq(N.Pick, Hand.ACT.Pick)
 	eq(table.isfrozen(ToolIntent.INTENT), true, "INTENT")

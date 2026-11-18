@@ -8,16 +8,12 @@
 -- busy until then, a press is ignored (answer 25). The same span is when the hand's IK lets go of the arm (pausedUntil,
 -- a server time HandArm.pauseWeight reads, as Hand.ATTR.HandPause).
 --
---   A clip played by key (playClip: the blow on a hot piece) is held the same way: busy for the clip's length, the
--- hand's IK let go of the arm for it. A reaction (react: brief 74 item 4, a nod or a huff) is a second short track
--- that starts when the use gesture ends: it never holds the hand busy or pauses the IK, so a nod never slows eating,
--- and it is cancelled by stop(), a newer react or use, or a character that has gone.
+--   A reaction (react: brief 74 item 4, a nod or a grimace) is a second short track that starts when the use gesture
+-- ends: it never holds the hand busy or pauses the IK, so a nod never slows eating, and it is cancelled by stop(), a
+-- newer react or use, or a character that has gone.
 --
 --   ToolAnimPlayer.new(Kit) -> Player
 --   player:play(character, use) -> boolean   false (warned once) when there is nothing to play; busy either way
---   player:playClip(character, key, left) -> boolean   plays Kit.Npc.Anim `key` (a Kit.Food.Eat.React.Clips Key; its Left
---                                            key when `left`, ToolAnim.clipKey) at use priority, busy for its length
---                                            (a missing id: false, warned once, busy for no time)
 --   player:react(character, key, delaySeconds)   plays Kit.Npc.Anim `key` (the reaction's, its Left already chosen by
 --                                            ToolReact) delaySeconds from now, at use priority, without busy or pause;
 --                                            a missing id skips it (warned once)
@@ -172,11 +168,6 @@ function ToolAnimPlayer.play(self: Player, character: Model, use: ToolAnim.Use):
 	local left = owner ~= nil and owner:GetAttribute(kit.Food.Hand.LeftHandedAttr) == true
 	local key = ToolAnim.animKey(use, left, kit.Food.Tools.UseAnims)
 	return gesture(self, character, key, ToolAnim.gapFor(use, kit.Food.Eat.Gaps), use)
-end
-
-function ToolAnimPlayer.playClip(self: Player, character: Model, key: string, left: boolean): boolean
-	local clipKey = ToolAnim.clipKey(key, left, self.kit.Food.Eat.React.Clips)
-	return gesture(self, character, clipKey, 0, clipKey)
 end
 
 function ToolAnimPlayer.react(self: Player, character: Model, key: string, delaySeconds: number)

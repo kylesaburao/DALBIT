@@ -24,9 +24,9 @@ Priority **Action**, so the character's default animations play underneath.
 - **The Dining set** (10, phase 6b3, in `out/Dining`): the tipsy looks, the toast and the swig for whatever
   is in hand (with LEFT-HANDED mirrors), and the NPC diner's feeding and stew moves. Upper body only, the
   tipsy looks only the torso and head, except the wobbly walk, which keys the whole body.
-- **The eating set** (16, brief 74, in `out/eating`): the seated diner's eating reactions, upper body only: a crunch, a
-  chew, a slurp, a sip's breath out, the hot huff and the blow on a hot piece (each with a LEFT-HANDED mirror), a wince,
-  the fullness sigh and pat, the free hand's steady hold on a pour, a turn aside and an NPC's raised eyebrow. They
+- **The eating set** (12, brief 74, in `out/eating`): the seated diner's eating reactions, upper body only: a crunch, a
+  chew, a slurp, a sip's breath out, a wince,
+  the fullness sigh and pat (the pat with a LEFT-HANDED mirror), the free hand's steady hold on a pour, a turn aside and an NPC's raised eyebrow. They
   wait for their upload; their uploaded files carry plain motion names (`FILE_NAMES`).
 - **The features34 set** (9, brief 34, in `out/features34`): the seated poses a player picks at any seat, the
   glowstick throw, and the street and griddle moves. Each keys only the joints its owner's spec lists, except the
@@ -286,7 +286,7 @@ into `docs/detail-notes/6c/anim-sheets/`.
 
 ## The eating set (brief 74)
 
-Sixteen animations for the eating reactions (`docs/detail-notes/74/eating-depth-design.md` section 3), in `out/eating`
+Twelve animations for the eating reactions (`docs/detail-notes/74/eating-depth-design.md` section 3), in `out/eating`
 (`anims/sets/eating.py`). Each is built like the Dining set (only the keyed poses are written; the seated 6-seat fit;
 `check_npc`), starts and ends at the seated rest unless it loops, and reads the same standing. The arm ones play with
 the hand's IK paused, as ToastRaise and Swig do; the L files are `mirrored_upper` of them, for LEFT-HANDED. The Kit key
@@ -299,11 +299,7 @@ gives it, since the key may be descriptive and the uploaded asset may not (`docs
 | `ChewNod` | `SlowNod.rbxmx` | no | 1.0 s | the head dipping slightly three times, slow and even | neck |
 | `SpoonSlurp` | `LeanIn.rbxmx` | no | 0.9 s | leaning in, holding, drawing back with the head up | waist, neck |
 | `SipExhale` | `SettleBack.rbxmx` | no | 1.0 s | the head tipped back a little, a breath out, the shoulders settling | waist, neck |
-| `QuickFan` | `QuickFan.rbxmx` | no | 1.2 s | the right hand waved in front of the face, the head turned a little away | neck, right arm |
-| `QuickFanL` | `QuickFanL.rbxmx` | no | 1.2 s | QuickFan mirrored | neck, left arm |
 | `WinceShake` | `SideShake.rbxmx` | no | 1.0 s | a short recoil, then a quick shake of the head each way | waist, neck |
-| `BlowCool` | `CoolingBreath.rbxmx` | no | 1.0 s | a held piece raised to just in front of the lips, two soft breaths with the head dipping, back down | neck, right arm |
-| `BlowCoolL` | `CoolingBreathL.rbxmx` | no | 1.0 s | BlowCool mirrored | neck, left arm |
 | `SlowSigh` | `SlowSigh.rbxmx` | no | 2.0 s | a slow breath in with the shoulders rising, a long breath out settling lower than rest | waist, neck |
 | `SlowPat` | `GentleTap.rbxmx` | no | 2.0 s | the right hand to the chest and tapped twice, the body settling and the head down a little | waist, neck, right arm |
 | `SlowPatL` | `GentleTapL.rbxmx` | no | 2.0 s | SlowPat mirrored | waist, neck, left arm |

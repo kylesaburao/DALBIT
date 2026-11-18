@@ -17,15 +17,13 @@
 --   ToolAnim.USE                              the uses by name: Bite, Sip, Grimace, Swig, Toast
 --   ToolAnim.useFor(kind, burnt) -> Use        kind a Hand.ITEM tool kind
 --   ToolAnim.animKey(use, left, anims) -> string?   anims: Kit.Food.Tools.UseAnims
---   ToolAnim.clipKey(key, left, clips) -> string   a clip played by key (a Kit.Food.Eat.React.Clips Key): its Left key
---       when `left` and the clips name one for that Key, else the key as given (clips: Kit.Food.Eat.React.Clips)
 --   ToolAnim.gapFor(use, gaps) -> number       gaps: Kit.Food.Eat.Gaps (bite, sip)
 --   ToolAnim.window(length, gap) -> number     seconds a press stays ignored: the gesture's length or the gap, longer
 --   ToolAnim.soundFor(use, sounds) -> string?  sounds: Kit.Food.Tools.Sounds (Bite, Sip, Clink, Tap)
 --   ToolAnim.placeSound(kind, sounds) -> string
 --   ToolAnim.raisesOwn(cueAnim, houseAnim) -> boolean   cueAnim: the ToastCue's anim id (nil: none); houseAnim: the house
 --                                              toast's (Kit.Npc.Anim of Kit.Food.Eat.Anims.toast)
--- Types: Use, Anims, Clips, Sounds, Gaps.
+-- Types: Use, Anims, Sounds, Gaps.
 -- ModuleScript at ReplicatedStorage.DalbitFood.ToolAnim. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/ToolAnim.luau.
 
@@ -47,7 +45,6 @@ export type Anims = {
 	Toast: string,
 	ToastLeft: string?,
 }
-export type Clips = { [string]: { Key: string, Left: string } }
 export type Sounds = { Bite: string, Sip: string, Clink: string, Tap: string }
 export type Gaps = { bite: number, sip: number }
 
@@ -83,17 +80,6 @@ function ToolAnim.animKey(use: Use, left: boolean, anims: Anims): string?
 		return anims.Grimace
 	end
 	return anims.Bite
-end
-
-function ToolAnim.clipKey(key: string, left: boolean, clips: Clips): string
-	if left then
-		for _, clip in clips do
-			if clip.Key == key then
-				return clip.Left
-			end
-		end
-	end
-	return key
 end
 
 function ToolAnim.gapFor(use: Use, gaps: Gaps): number
