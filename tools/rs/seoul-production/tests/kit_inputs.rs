@@ -18,11 +18,9 @@
 //! `cargo test -p seoul-production --test kit_inputs`
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod support;
-
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use kit::{Key, Kit, Table, Value};
 
@@ -64,6 +62,11 @@ const FINISH: &str = "Finish";
 /// The Kit tables whose `Finish` entries a Production finish names (`seoul_production.py` `FINISH`, the `K:` values).
 const FINISH_TABLES: &[&str] = &["SeoulTowers"];
 const PALETTE: &str = "Palette";
+
+/// The repo's root.
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
 
 fn show(v: &Value) -> String {
     match v {
@@ -135,7 +138,7 @@ fn collect(kit: &Kit) -> (BTreeMap<String, String>, Vec<String>) {
     for path in LEAF_TABLES {
         leaves(&dotted(path), &kit.table(path).unwrap(), &mut out);
     }
-    let pal = Kit::load_module(&support::repo(), kit::KIT_MODULES[1], "KitPalette").unwrap();
+    let pal = Kit::load_module(&repo(), kit::KIT_MODULES[1], "KitPalette").unwrap();
     match pal.keys(&[]) {
         Ok(keys) => {
             out.insert(format!("{ROOT}.{PALETTE} names"), names(&keys));
@@ -163,7 +166,7 @@ fn snapshot() -> BTreeMap<String, String> {
 
 #[test]
 fn the_kit_values_production_reads_are_the_pages() {
-    let (now, errors) = collect(&Kit::load(&support::repo()).unwrap());
+    let (now, errors) = collect(&Kit::load(&repo()).unwrap());
     for (path, value) in &now {
         println!("{path} = {value}");
     }
