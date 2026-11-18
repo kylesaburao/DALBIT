@@ -4,6 +4,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use plan::build::floors;
+use plan::checks::kit::Kit;
+use plan::checks::run;
 use plan::checks::walk::walk_report;
 
 /// The Python's stdout.
@@ -21,4 +23,15 @@ fn the_walkability_lines_are_the_pythons() {
     let mut out = Vec::new();
     walk_report(&reg, &mut out).unwrap();
     assert_eq!(String::from_utf8(out).unwrap(), oracle_from("walkability main"));
+}
+
+#[test]
+fn every_check_line_is_the_pythons() {
+    let reg = floors().registry;
+    let mut out = Vec::new();
+    run(&reg, &Kit::of_this_checkout(), &mut out).unwrap();
+    let got = String::from_utf8(out).unwrap();
+    // the Python prints the sheet's `WxH` line first, which `run` leaves to the sheet
+    let want = ORACLE.split_once('\n').unwrap().1;
+    assert_eq!(got, want);
 }

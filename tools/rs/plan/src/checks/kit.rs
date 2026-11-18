@@ -52,7 +52,7 @@ impl Kit {
                 let numeric = !number.strip_prefix('-').unwrap_or(number).is_empty();
                 (numeric && after.starts_with(',')).then_some(number)
             })
-            .expect("AttributeError: no `CallDistance = N,` line in Kit's text");
+            .unwrap_or_else(|| panic!("AttributeError: no `CallDistance = N,` line in Kit's text"));
         let call_distance: f64 = value
             .parse()
             .unwrap_or_else(|e| panic!("ValueError: CallDistance {value:?}: {e}"));
