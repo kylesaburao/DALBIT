@@ -7,8 +7,9 @@ served in the same earthenware ttukbaegi (FoodPot.stewPot) and eaten over Kit.Fo
 - Each stage s<k> (k spoonfuls left) is one mesh in the item's atlas. A jjigae's broth falls from the parts' stew
   surface (the Stew piece's top) toward the pot's floor, its solids thin out one spoonful at a time and settle as it
   falls, still bubbles stand on the broth (sculpted: nothing animates the parts' Bubble balls, so they are not kept),
-  and a wet film streaks the wall the broth has left. The egg is a puffed dome that the spoon scoops away, crater by
-  crater, down to what clings to the wall.
+  and a wet film streaks the wall the broth has left. The egg is a dome risen to the rim that the spoon scoops away,
+  crater by crater; from s4 it is torn open into patches over a custard film (PATCH_KEEP), down to a trace at s1.
+- Every film on the pot's inside faces into the pot (face_inward): a MeshPart draws front faces only.
 - s0 is a scraped pot: no broth, a dried tide ring at the full level and fainter rings at each level the broth stood
   at, dried residue in the bottom with spoon-scrape arcs, a few bits stuck to it (item 11). The egg's s0 is a crust of
   cooked egg left on the wall and floor.
@@ -20,7 +21,9 @@ Morsels (one held bite of a stew, for m7's table/_morsel.py, which fits it to th
     morsel_piece(ctx, food, name) -> obj    the stew's own solids (its LOOK["bite"], bottom to top) stacked into one
                                             closed piece in the stew's colours: untagged, Blender axes, centred on x
                                             and y, resting on z 0, smart-UV'd in 0..1; the same piece every call
-    morsel_inside(ctx, food) -> material    the cut face's material (LOOK["bite_inside"], unstained by the broth)
+    morsel_inside(ctx, food) -> material    the cut face's material (LOOK["bite_inside"], unstained by the broth; the
+                                            egg's is its pale custard, as is the egg bite itself)
+    stack(kinds, lk, pot, rnd, name, scale=1) -> obj   solids stacked into one piece (the morsel's and the plates')
 
 A stew module calls build(ctx, look), its look a dict:
     kind       "broth" or "egg"
@@ -54,7 +57,7 @@ STEW_PART = "Stew"  # the parts' stew surface: the steam emitter's handle, kept 
 STAGE_PREFIX = "s"  # a stage's id: s + spoonfuls left (the dump's s8 .. s0)
 
 # ---- the pot's form (shares of the dump's piece sizes)
-POT_SEGMENTS = 64
+POT_SEGMENTS = 56  # round the axis: the pot and a full stage stay well under 20,000 triangles together
 SMOOTH_PASSES = 2  # Chaikin passes over the pot's section: the parts' stacked discs become one curve
 BASE_RECESS = 0.35  # the base's recess inside the foot ring, a share of the foot's height
 FOOT_RING = 0.12  # the foot ring's width, a share of the foot's radius
@@ -88,7 +91,12 @@ THROW = (95.0, 0.0005)  # throwing rings round the body: cycles per stud up it, 
 
 # ---- the broth and its stages
 TUCK = 0.008  # studs a broth or egg surface runs into the pot's wall, so no seam shows
-LEVEL_LOW = 0.2  # the last spoonful's level, a share of the full depth above the floor
+# The broth's level by stage: from full down to LEVEL_LOW (a share of the full depth above the floor) at the last
+# spoonful, falling fastest at first (LEVEL_POW) so it leaves the rim at once. LEVEL_LOW keeps the last spoonful's
+# broth above the neck, where the three-quarter view still sees it; the egg sinks further (EGG_LEVEL).
+LEVEL_LOW = 0.55
+LEVEL_POW = 1.5
+EGG_LEVEL = (0.2, 1.0)
 BROTH_RINGS = 12
 BROTH_SEGMENTS = 56
 MENISCUS = (0.012, 0.0025)  # the broth's climb at the wall: studs wide, studs high
@@ -98,7 +106,7 @@ OIL_ROUGH = 0.04
 OIL_FREQ = 60.0  # chili-oil droplets per stud
 OIL_BLEND = 0.45  # a droplet's colour: the oil finish toward the broth by this much (a thin film over it)
 BUBBLE_RINGS = 4
-BUBBLE_SEGMENTS = 12
+BUBBLE_SEGMENTS = 10
 BUBBLE_DOME = 0.55  # a bubble's height over its radius: a low shiny blister
 BUBBLE_LIGHT = 1.15  # a bubble's skin catches the light: its colour's value over the broth's
 BUBBLE_FROTH = 0.4  # the froth's bubbles near the wall, as a share of the smallest bubble
@@ -121,9 +129,22 @@ FILM_ROUGH = (0.15, 0.7)  # wet, dried
 FILM_STRENGTH = 0.6  # how far a streak or ring covers the glaze
 
 # ---- the steamed egg
-DOME_RISE = 0.11  # studs the egg's dome stands over the full level at its centre
-DOME_POWER = 0.7  # the dome's fullness (lower, flatter top)
+EGG_FILL = 0.5  # the risen egg meets the wall this share of the way from the parts' stew level up to the rim
+DOME_RISE = 0.06  # studs the egg's dome would stand over the wall at its centre, before the cap
+DOME_OVER = 0.004  # studs the crown may stand above the parts box's top (the judge's cap: near the parts' height)
+DOME_POWER = 1.2  # the dome's shape over (1 - r^2): above 1 a rounder crown that reads as a dome from the side
+DOME_SHRINK = (0.012, 4.0)  # the egg pulls back from the hot wall as it sets: studs at the wall, falloff power
+DOME_SAMPLES = 48  # grid points across the pot that find the dome's highest point for the cap
 PUFF = (5.0, 0.012)  # the egg's cauliflower lumps: cycles per stud, studs
+EGG_OFF = (2.2, 5.1, 0.0)  # the lumps' noise offset (any fixed point: the same lumps in every stage)
+# The last spoonfuls leave torn patches of the egg over the pot's floor, then a film: the share of the egg's surface
+# still there at s1, s2, s3, s4 (from s4 a skin torn open, to a trace), and the stages that show the film under it.
+PATCH_KEEP = (0.05, 0.18, 0.45, 0.85)
+PATCH_FREQ = 9.0  # the patches' noise, cycles per stud
+PATCH_WALL = 0.6  # the egg clings to the wall longest: the patch noise's lift toward the wall
+PATCH_EDGE = 0.006  # studs a torn patch's edge drops (its thickness seen from the side)
+EGG_FILM_FROM = 3  # the film over the floor shows from this many spoonfuls left down
+EGG_FILM = (0.65, 0.35, 0.08)  # the film's patch threshold (about a third of the floor bare), roughness, soft edge
 EGG_RINGS = 22
 EGG_SEGMENTS = 64
 SCOOP_R = 0.09  # studs, a spoon crater's curvature radius
@@ -147,9 +168,13 @@ GARNISH = 18  # scallion rings and sesame seeds on the dome
 GARNISH_SCALE = 0.6  # the egg's scallion is chopped finer than the stews'
 GARNISH_GREEN = 3  # every third garnish is scallion, the rest sesame
 SEED_SHAPE = (0.012, 0.006, 0.003)  # studs, a sesame seed
-CRUST_TOP = 0.75  # the s0 crust's ragged top, a share of the full height above the floor
-CRUST_RAG = (18.0, 0.03)  # cycles round, studs: the crust's torn top edge
-CRUST_LOOK = (0.82, 16.0, 0.62)  # the crust's value over the egg's, patch cells per stud, the glaze-showing threshold
+# The s0 crust: pale cooked egg left in torn patches on the wall, thicker at the ring where the egg's top stood, the
+# floor scraped nearly clean.
+CRUST_PALE = (0.4, 1.0, 0.8)  # the crust: the egg toward Ceramic by this share, then value and saturation scales
+CRUST_PATCH = (9.0, 0.5, 0.08)  # patch cells per stud, the noise threshold (about half the wall), its soft edge
+CRUST_RING = 0.012  # studs: the ring's height either side of the full level
+CRUST_CLEAN = 0.35  # the floor is clean up to this share of the full depth, the patches growing in above it
+CRUST_FLOOR_BITS = (1.5, 0.74)  # a few soft scraps left on the floor: the patch noise's scale, its threshold
 
 
 # ------------------------------------------------------------------------------------------- the pot
@@ -186,6 +211,29 @@ def pot_dims(ctx):
             "ear_out": max(abs(p["cf"]["pos"][0]) + p["size"][0] / 2 for p in ears), "ear_z": ear["cf"]["pos"][1],
             "ear_h": ear["size"][1], "ear_w": ear["size"][2],
             "full": stew["cf"]["pos"][1] + stew["size"][0] / 2}
+
+
+def egg_dims(ctx, d):
+    """Adds the egg's dome to d: egg_full (where the risen egg meets the wall), dome_k (the dome's scale, so its crown,
+    lumps and garnish stay within DOME_OVER of the full stage's parts box) and crown (the crown's height)."""
+    d["egg_full"] = d["full"] + (d["top"] - d["full"]) * EGG_FILL
+    d["dome_k"] = 1.0
+    r = d["neck_in"]
+    pts = [(r * (2 * i / DOME_SAMPLES - 1), r * (2 * j / DOME_SAMPLES - 1)) for i in range(DOME_SAMPLES + 1)
+           for j in range(DOME_SAMPLES + 1)]
+    raw = max(dome_z(d, x, y) for x, y in pts if math.hypot(x, y) <= r)
+    garnish = ctx.values["Models"]["Pot"]["ScallionT"] * GARNISH_SCALE  # the scallion rings lying on the crown
+    cap = ctx.stage(ctx.stages[0])["box"]["max"][1] + DOME_OVER - garnish
+    d["dome_k"] = min(1.0, max(cap - d["egg_full"], 0.0) / max(raw - d["egg_full"], 1e-6))
+    d["crown"] = d["egg_full"] + (raw - d["egg_full"]) * d["dome_k"]
+
+
+def dome_z(d, x, y):
+    """The risen egg's top at (x, y): a dome over egg_full, pulled back at the wall, with soft lumps, scaled by dome_k."""
+    rr = min(math.hypot(x, y) / d["neck_in"], 1.0)
+    z = DOME_RISE * (1 - rr * rr) ** DOME_POWER - DOME_SHRINK[0] * rr ** DOME_SHRINK[1]
+    z += PUFF[1] * noise.noise(mathutils.Vector((x, y, 0.0)) * PUFF[0] + mathutils.Vector(EGG_OFF))
+    return d["egg_full"] + z * d["dome_k"]
 
 
 def pot_section(d):
@@ -280,9 +328,10 @@ def make_pot(ctx, d):
 
 # ------------------------------------------------------------------------------------------- shared surfaces
 
-def level_at(d, n, k):
-    """The broth's (or the egg's rim) height with k of n spoonfuls left."""
-    share = LEVEL_LOW + (1 - LEVEL_LOW) * (k - 1) / max(n - 1, 1)
+def level_at(d, n, k, curve=(LEVEL_LOW, LEVEL_POW)):
+    """The broth's (or with EGG_LEVEL the egg's rim) height with k of n spoonfuls left: curve is (low, power)."""
+    low, power = curve
+    share = low + (1 - low) * ((k - 1) / max(n - 1, 1)) ** power
     return d["floor"] + (d["full"] - d["floor"]) * share
 
 
@@ -339,7 +388,21 @@ def wall_film(name, inner, z0, z1, floor=False):
         fl = kit.floor_top(inner) + FILM_GAP
         pts = [(0.0, fl)] + [(r, max(z, fl)) for r, z in inner if z < z0] + pts
         pts = [(max(r - FILM_GAP, 0.0) if i else 0.0, z) for i, (r, z) in enumerate(pts)]
-    return kit.lathe(name, pts, POT_SEGMENTS)
+    return face_inward(kit.lathe(name, pts, POT_SEGMENTS), z1)
+
+
+def face_inward(obj, z_top):
+    """Turns a film's faces to look into the pot (toward the axis above z_top), as a MeshPart draws only front faces:
+    a lathe of an open profile may face the glaze."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    eye = mathutils.Vector((0.0, 0.0, z_top + 1.0))
+    if sum(f.normal.dot(eye - f.calc_center_median()) * f.calc_area() for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
 
 
 def dome(bm, x, y, z, r, h, rings=BUBBLE_RINGS, segments=BUBBLE_SEGMENTS):
@@ -534,7 +597,7 @@ def egg_material(ctx, look, colour, d):
     col = sh.mix(mat, cutf, col, sh.mix(mat, cup.math_op(mat, "MULTIPLY", pore, PORE[2]), inside,
                                          sh.tone(inside, PORE[3])))
     sh.base(mat, col)
-    edge = cup.height(mat, sh.UNIT, d["full"] + DOME_RISE * EDGE_BROWN[0], d["full"])
+    edge = cup.height(mat, sh.UNIT, d["egg_full"] + (d["crown"] - d["egg_full"]) * EDGE_BROWN[0], d["egg_full"])
     cup.shift(mat, cup.math_op(mat, "MULTIPLY", edge, cup.math_op(mat, "SUBTRACT", 1.0, cutf)), value=EDGE_BROWN[1],
               sat=EDGE_BROWN[2])
     cup.mottle(mat, sh.UNIT, EGG_MOTTLE[0], EGG_MOTTLE[1])
@@ -547,7 +610,7 @@ def egg_stage(ctx, d, inner, n, k, mats, lk):
     """The egg with k spoonfuls left: the risen dome sunk toward the floor as it is eaten (the egg clinging to the
     wall stays higher), and the spoon's craters from the last spoonfuls, their torn insides paler and spongy."""
     r_in = d["neck_in"]
-    off = mathutils.Vector((2.2, 5.1, 0.0))
+    off = mathutils.Vector(EGG_OFF)
     rnd = kit.rng(ctx, "scoops")
     craters = []  # (x, y, stage made, radius share)
     for j in range((n - 1) * SCOOPS_PER):
@@ -556,19 +619,14 @@ def egg_stage(ctx, d, inner, n, k, mats, lk):
         craters.append((f * r_in * math.cos(a), f * r_in * math.sin(a), n - 1 - j // SCOOPS_PER))
     cuts = {}
 
-    def dome_z(x, y):
-        rr = min(math.hypot(x, y) / r_in, 1.0)
-        z = d["full"] + DOME_RISE * (1 - rr * rr) ** DOME_POWER
-        return z + PUFF[1] * noise.noise(mathutils.Vector((x, y, 0.0)) * PUFF[0] + off)
-
     def env(x, y, kk):
         rr = math.hypot(x, y)
-        share = (level_at(d, n, kk) - d["floor"]) / (d["full"] - d["floor"])
+        share = (level_at(d, n, kk, EGG_LEVEL) - d["floor"]) / (d["full"] - d["floor"])
         cling = CLING[0] * max(0.0, (rr / r_in - CLING[1]) / (1 - CLING[1])) * (1 - share)
-        return d["floor"] + (dome_z(x, y) - d["floor"]) * share + cling
+        return d["floor"] + (dome_z(d, x, y) - d["floor"]) * share + cling
 
     def zf(x, y):
-        top = dome_z(x, y)
+        top = dome_z(d, x, y)
         z = env(x, y, k) if k < n else top
         for cx, cy, kk in craters:
             if k <= kk < k + SCOOP_LAST:
@@ -586,14 +644,20 @@ def egg_stage(ctx, d, inner, n, k, mats, lk):
     for i, v in enumerate(egg.data.vertices):
         attr.data[i].value = cuts.get((round(v.co.x, 6), round(v.co.y, 6)), 0.0)
     tuck_in(egg, inner)
+    if k <= len(PATCH_KEEP):
+        _tear(egg, r_in, PATCH_KEEP[k - 1], off)
     egg.data.materials.append(mats["egg"])
     parts = [egg]
+    if k <= EGG_FILM_FROM:
+        film = wall_film(ctx.mesh_name("EggFilm", k), inner, d["floor"], level_at(d, n, k, EGG_LEVEL), floor=True)
+        film.data.materials.append(mats["egg_film"])
+        parts.append(film)
     rnd = kit.rng(ctx, "garnish")
     pot = ctx.values["Models"]["Pot"]
     for i in range(GARNISH):
         a, f = rnd.uniform(0, 2 * math.pi), math.sqrt(rnd.random()) * 0.8
         x, y = f * r_in * math.cos(a), f * r_in * math.sin(a)
-        if zf(x, y) < dome_z(x, y) - 1e-4:
+        if zf(x, y) < dome_z(d, x, y) - 1e-4:
             continue  # eaten
         if i % GARNISH_GREEN == 0:
             o = _solids.make("scallion", lk, pot, random.Random("%s/g%d" % (ctx.id, i)), ctx.mesh_name("Green", k, i),
@@ -609,28 +673,84 @@ def egg_stage(ctx, d, inner, n, k, mats, lk):
     return parts
 
 
-def crust_material(ctx, colour):
-    """The egg left cooked onto the pot: browned egg in torn patches, the dark glaze showing between them."""
+def _tear(egg, r_in, keep, off):
+    """Tears the egg surface open, keeping `keep` of its vertices (by a patch noise lifted toward the wall, so the egg
+    clinging to the wall goes last): faces touching a dropped vertex go, and each patch's torn edge drops PATCH_EDGE
+    as a skirt, marked cut (the paler spongy inside)."""
+    bm = bmesh.new()
+    bm.from_mesh(egg.data)
+    cut = bm.verts.layers.float.get("cut")
+    shift = mathutils.Vector((off.x + 7.0, off.y - 3.0, 2.0))
+
+    def mask(v):
+        rr = math.hypot(v.co.x, v.co.y) / r_in
+        return noise.noise(mathutils.Vector((v.co.x, v.co.y, 0.0)) * PATCH_FREQ + shift) + PATCH_WALL * rr
+
+    vals = sorted(mask(v) for v in bm.verts)
+    thresh = vals[min(int(len(vals) * (1 - keep)), len(vals) - 1)]
+    gone = [f for f in bm.faces if any(mask(v) < thresh for v in f.verts)]
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    rim = [e for e in bm.edges if e.is_boundary]
+    for v in {v for e in rim for v in e.verts}:
+        v[cut] = 1.0
+    ext = bmesh.ops.extrude_edge_only(bm, edges=rim)
+    for v in [g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)]:
+        v.co.z -= PATCH_EDGE
+        v[cut] = 1.0
+    bm.normal_update()
+    if sum(f.normal.z * f.calc_area() for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.to_mesh(egg.data)
+    bm.free()
+
+
+def egg_film_material(ctx, colour):
+    """The custard film the last spoonfuls leave over the floor and low wall: pale and wet, broken where the spoon
+    scraped through to the glaze."""
     glaze = sh.blend(sh.rgb(ctx, POT_FINISH), sh.rgb(ctx, POT_WARM[0]), POT_WARM[1])
-    mat = sh.new("EggCrust", sh.tone(colour, CRUST_LOOK[0]), FILM_ROUGH[1])
-    patch = cup.remap(mat, cup.noise(mat, sh.UNIT, CRUST_LOOK[1], detail=5.0), CRUST_LOOK[2] - 0.05,
-                      CRUST_LOOK[2] + 0.05, 0.0, 1.0, smooth=True)
-    sh.base(mat, sh.mix(mat, patch, cup._base(mat), glaze))
-    cup.mottle(mat, sh.UNIT, EGG_MOTTLE[0], EGG_MOTTLE[1] * 2)
-    cup.bump(mat, cup.math_op(mat, "SUBTRACT", 1.0, patch), 1.0, EGG_RELIEF, sh.UNIT)
+    film = sh.saturate(sh.tone(sh.blend(colour, sh.rgb(ctx, INSIDE_TOWARD), CRUST_PALE[0]), CRUST_PALE[1]),
+                       CRUST_PALE[2])
+    mat = sh.new("EggFilm", glaze, GLAZE_ROUGH[0])
+    thresh, rough, soft = EGG_FILM
+    cover = cup.remap(mat, cup.noise(mat, sh.UNIT, CRUST_PATCH[0], detail=2.0), thresh - soft, thresh + soft, 1.0,
+                      0.0, smooth=True)
+    sh.base(mat, sh.mix(mat, cover, glaze, film))
+    mat.node_tree.links.new(cup.remap(mat, cover, 0.0, 1.0, GLAZE_ROUGH[0], rough),
+                            cup.principled(mat).inputs["Roughness"])
+    cup.bump(mat, cover, 1.0, EGG_RELIEF * 0.5, sh.UNIT)
+    return mat
+
+
+def crust_material(ctx, colour, d):
+    """The egg left cooked onto the pot: pale torn patches up the wall, a ring where the egg's top stood, the floor
+    scraped nearly clean; the glaze shows (and keeps its sheen) wherever the crust is gone."""
+    glaze = sh.blend(sh.rgb(ctx, POT_FINISH), sh.rgb(ctx, POT_WARM[0]), POT_WARM[1])
+    crust = sh.saturate(sh.tone(sh.blend(colour, sh.rgb(ctx, INSIDE_TOWARD), CRUST_PALE[0]), CRUST_PALE[1]),
+                        CRUST_PALE[2])
+    mat = sh.new("EggCrust", glaze, GLAZE_ROUGH[0])
+    freq, thresh, soft = CRUST_PATCH
+    patch = cup.remap(mat, cup.noise(mat, sh.UNIT, freq, detail=2.0), thresh - soft, thresh + soft, 0.0, 1.0,
+                      smooth=True)
+    depth = d["egg_full"] - d["floor"]
+    wall = cup.height(mat, sh.UNIT, d["floor"] + depth * CRUST_CLEAN, d["floor"] + depth * (CRUST_CLEAN + 0.2))
+    bits = cup.noise(mat, sh.UNIT, freq * CRUST_FLOOR_BITS[0], detail=1.0)
+    floor_bits = cup.remap(mat, bits, CRUST_FLOOR_BITS[1] - soft, CRUST_FLOOR_BITS[1] + soft, 0.0, 1.0, smooth=True)
+    cover = cup.math_op(mat, "MAXIMUM", cup.math_op(mat, "MULTIPLY", patch, wall),
+                        cup.math_op(mat, "MULTIPLY", floor_bits, cup.math_op(mat, "SUBTRACT", 1.0, wall)))
+    ring = cup.math_op(mat, "MULTIPLY", cup.height(mat, sh.UNIT, d["egg_full"] - CRUST_RING, d["egg_full"]),
+                       cup.height(mat, sh.UNIT, d["egg_full"] + CRUST_RING, d["egg_full"]))
+    cover = cup.math_op(mat, "MAXIMUM", cover, ring)
+    sh.base(mat, sh.mix(mat, cover, glaze, crust))
+    cup.mottle(mat, sh.UNIT, EGG_MOTTLE[0], EGG_MOTTLE[1])
+    rough = cup.remap(mat, cover, 0.0, 1.0, GLAZE_ROUGH[0], FILM_ROUGH[1])
+    mat.node_tree.links.new(rough, cup.principled(mat).inputs["Roughness"])
+    cup.bump(mat, cover, 1.0, EGG_RELIEF, sh.UNIT)
     return mat
 
 
 def egg_crust(ctx, d, inner, mats):
-    """The egg's s0: a torn crust of cooked egg on the wall and over the floor."""
-    film = wall_film(ctx.mesh_name("Crust", 0), inner, d["floor"],
-                     d["floor"] + (d["full"] - d["floor"]) * CRUST_TOP, floor=True)
-    top = max(v.co.z for v in film.data.vertices)
-    for v in film.data.vertices:
-        if v.co.z > top - 1e-6:
-            a = math.atan2(v.co.y, v.co.x)
-            v.co.z -= CRUST_RAG[1] * (0.5 + 0.5 * noise.noise(mathutils.Vector((math.cos(a), math.sin(a), 0.0))
-                                                                * CRUST_RAG[0] / 6))
+    """The egg's s0: the crust over the pot's inside, from the floor's centre up past the ring at the full level."""
+    film = wall_film(ctx.mesh_name("Crust", 0), inner, d["floor"], d["egg_full"] + CRUST_RING + FILM_ABOVE, floor=True)
     film.data.materials.append(mats["crust"])
     return [film]
 
@@ -640,6 +760,8 @@ def egg_crust(ctx, d, inner, mats):
 def build(ctx, look):
     n = stages(ctx)
     d = pot_dims(ctx)
+    if look["kind"] == "egg":
+        egg_dims(ctx, d)
     pot, inner = make_pot(ctx, d)
     out = [pot]
     ctx.keep_part(STEW_PART, show=False)
@@ -654,7 +776,8 @@ def build(ctx, look):
         lay = layout(ctx, look)
     else:
         mats["egg"] = egg_material(ctx, look, colour, d)
-        mats["crust"] = crust_material(ctx, colour)
+        mats["crust"] = crust_material(ctx, colour, d)
+        mats["egg_film"] = egg_film_material(ctx, colour)
     for k in range(n, -1, -1):
         stage = "%s%d" % (STAGE_PREFIX, k)
         if k == 0:
@@ -678,6 +801,11 @@ DISHES = {"DoenjangJjigae": "stew_doenjang_jjigae", "KimchiJjigae": "stew_kimchi
 EGG_BITE = "egg"  # a LOOK["bite"] entry: a spoonful of the steamed egg (the others are table/_solids KINDS)
 BITE_EGG = (0.6, 0.75)  # a spoonful of egg: radius over the pot's TofuSize, height over that radius
 BITE_SINK = 0.35  # a piece laid on the one under it sinks this share of its height into it: one closed solid
+BITE_SINK_THIN = 0.15  # a thin slice on top (a scallion ring) sinks less, so it shows
+THIN = ("zucchini", "onion", "scallion", "chili_green", "chili_red")
+# The custard: a steamed egg's inside, which the plated spoonfuls and a held bite show (the pot shows its browned
+# skin): the stew's egg toward Ceramic by this share, value and saturation scales, glossy, its air pockets faint.
+CUSTARD = (0.45, 1.05, 0.8, 0.22, -0.04)
 BITE_DRAPE = {"kimchi"}  # sheets laid arched over what is under them (a kimchi leaf folded over the pork)
 BITE_TURN = 35.0  # degrees a piece on top turns at most against the one under it
 
@@ -694,27 +822,24 @@ def _dish_look(food):
     return importlib.import_module("table." + DISHES[food]).LOOK
 
 
-def morsel_piece(ctx, food, name):
-    """One held bite of the stew serving `food`; see the module header."""
-    look = _dish_look(food)
-    pot = ctx.values["Models"]["Pot"]
-    colour = _colour(ctx, look["broth"])
-    lk = _solids.looks(ctx, colour, look.get("stain", 0.0))
-    rnd = random.Random("bite/" + food)
+def stack(kinds, lk, pot, rnd, name, scale=1.0):
+    """The solids `kinds` (table/_solids KINDS, or EGG_BITE) laid one on another, bottom to top, each turned a little
+    and sunk BITE_SINK into the one under it, joined into one closed piece: centred on x and y, resting on z 0."""
     parts, top = [], 0.0
-    for i, kind in enumerate(look["bite"]):
+    for i, kind in enumerate(kinds):
         part = "%sPart%d" % (name, i)
         if kind == EGG_BITE:
-            r = pot["TofuSize"] * BITE_EGG[0]
+            r = pot["TofuSize"] * BITE_EGG[0] * scale
             o = _solids.scoop(part, r, r * BITE_EGG[1], lk[_solids.EGG], rnd)
         else:
-            o = _solids.make(kind, lk, pot, rnd, part)[0]
+            o = _solids.make(kind, lk, pot, rnd, part, scale=scale)[0]
         geometry.apply_modifiers(o)
         turn = math.radians(rnd.uniform(-BITE_TURN, BITE_TURN)) if parts else 0.0
         o.data.transform(mathutils.Euler((math.pi if kind in BITE_DRAPE else 0.0, 0.0, turn)).to_matrix().to_4x4())
         lo = min(v.co.z for v in o.data.vertices)
         hi = max(v.co.z for v in o.data.vertices)
-        o.data.transform(mathutils.Matrix.Translation((0.0, 0.0, (top - BITE_SINK * (hi - lo) if parts else 0.0) - lo)))
+        sink = BITE_SINK_THIN if kind in THIN else BITE_SINK
+        o.data.transform(mathutils.Matrix.Translation((0.0, 0.0, (top - sink * (hi - lo) if parts else 0.0) - lo)))
         top = max(top, max(v.co.z for v in o.data.vertices))
         parts.append(o)
     obj = geometry.join(name, parts) if len(parts) > 1 else parts[0]
@@ -723,6 +848,17 @@ def morsel_piece(ctx, food, name):
     lo = [min(c[i] for c in vs) for i in range(3)]
     hi = [max(c[i] for c in vs) for i in range(3)]
     obj.data.transform(mathutils.Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])))
+    return obj
+
+
+def morsel_piece(ctx, food, name):
+    """One held bite of the stew serving `food`; see the module header."""
+    look = _dish_look(food)
+    colour = _colour(ctx, look["broth"])
+    lk = _solids.looks(ctx, colour, look.get("stain", 0.0))
+    if look["kind"] == "egg":
+        lk[_solids.EGG] = custard(ctx, look)
+    obj = stack(look["bite"], lk, ctx.values["Models"]["Pot"], random.Random("bite/" + food), name)
     bake.ensure_uv(fresh_uv(obj))
     return obj
 
@@ -732,6 +868,16 @@ def morsel_inside(ctx, food):
     look = _dish_look(food)
     key = look["bite_inside"]
     if key == EGG_BITE:
-        colour = sh.blend(_colour(ctx, look["broth"]), sh.rgb(ctx, INSIDE_TOWARD), INSIDE_MIX)
-        return _solids.material(ctx, _solids.EGG, colour, 0.0)
+        return custard(ctx, look)
     return _solids.material(ctx, key, None, 0.0)
+
+
+def custard_colour(ctx, look):
+    """The custard's colour (CUSTARD) from a stew look's egg colour."""
+    toward, value, sat = CUSTARD[:3]
+    return sh.saturate(sh.tone(sh.blend(_colour(ctx, look["broth"]), sh.rgb(ctx, INSIDE_TOWARD), toward), value), sat)
+
+
+def custard(ctx, look):
+    """The custard's material: pale, glossy, faint air pockets."""
+    return _solids.material(ctx, _solids.EGG, custard_colour(ctx, look), 0.0, rough=CUSTARD[3], pore=CUSTARD[4])

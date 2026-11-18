@@ -31,8 +31,8 @@ player could notice: a seam, a colour off, a leftover that looks fake), each wit
 what to change. No notes on what no player could see (rules.md "No invented checks"). Under 40 lines.
 
 ## Known, intended (not issues)
-- `piece_thick_*`: a quarter-strip bite (brief 73, about 0.19 long) against a whole-strip parts box: fit.txt's x
-  difference is intended.
+- `piece_<cut>_short|mid|long`: each is dumped at its own share of the strip (Kit.Food.Grill.Strip MinPiece, midpoint,
+  BiteMax), so fit compares bite to bite; the runtime picks the nearest length, never scales.
 - A bitten stage (b1 on) smaller than the parts box is intended (a bite taken).
 - Stew bubbles are sculpted into the broth (no Bubble parts); the Stew part is kept invisible as the steam's handle.
 - `spill`: the parts box is 0.104 tall only because its Puddle discs are stacked; a flat puddle's y difference is intended.

@@ -3,8 +3,8 @@ rolled rim, one stage. The burnt pieces and stems dropped in it are their own en
 FoodModels.scrapFloor(), so the inside floor stays at the parts Floor's top.
 
 Sizes from the dump's pieces: the Foot (radius, height), the Floor's top, the Wall ring's outer radius and the Lip ring
-(outer radius, height, top). The steel is the Palette.Stainless finish: spun rings and handling smudges in the
-roughness, a faint bump of the spinning lines, a few dried water spots.
+(outer radius, height, top). The steel is the Palette.Stainless finish: fine spun brushing and handling smudges in
+the roughness, a few long utensil scratches.
 """
 import math
 
@@ -28,18 +28,13 @@ BEAD_JOIN = 0.7  # the outer wall meets the bead this share of the bead's radius
 FLOOR_FLAT = 0.6  # the inside floor is flat out to this share of the foot's radius
 SEGMENTS = 64  # round the axis: smooth at the table, about 6,000 triangles
 STEEL_ROUGH = 0.2  # polished stainless
-SPUN_ROUGH = 0.07  # the spinning rings' roughness swing
-SMUDGE_ROUGH = 0.18  # how much rougher a handling smudge or a dried water spot is
-SPUN_FREQ = 260.0  # spinning rings per stud of radius
-SPUN_WOBBLE = 0.6  # the rings' distortion: a hand-spun bowl's rings wander
-SPUN_DEPTH = 0.0004  # studs, the rings' relief
+BRUSH = (90.0, 0.3, 0.03)  # the spinning's fine brushing: rings per stud of radius, their wander, roughness swing
+SMUDGE_ROUGH = 0.12  # how much rougher a handling smudge is
 SMUDGE_FREQ = 6.0
 SMUDGE_BAND = (0.55, 0.75)  # the noise band that becomes a smudge: few, soft-edged
-SMUDGE_DARK = 0.07  # a smudge's value drop
-SPOT_FREQ = 24.0
-SPOT_SIZE = 0.06  # a water spot's radius as a share of a Voronoi cell
-SPOT_DARK = 0.12  # a dried water spot's value drop
-
+SMUDGE_DARK = 0.05  # a smudge's value drop
+SCRATCH = (7.0, 0.006, (0.62, 0.7))  # utensil scratches: cells per stud, line width, the noise band that keeps a few
+SCRATCH_LOOK = (0.06, 0.12, 0.00008)  # a scratch's value lift, roughness lift, depth (studs)
 
 def dims(ctx):
     walls = ctx.find("Wall")
@@ -97,17 +92,22 @@ def profile(d):
 
 
 def steel(ctx):
+    """Spun stainless: fine circular brushing in the roughness only (no relief, so it never glitters), a few soft
+    handling smudges, and a few long utensil scratches."""
     c = sh.rgb(ctx, STEEL)
     mat = sh.new(NAME + "Steel", c, STEEL_ROUGH, metal=1.0)
-    spun = sh.wave(mat, SPUN_FREQ, "RINGS", stretch=(1.0, 1.0, 0.0), distortion=SPUN_WOBBLE, detail=3.0)
+    brush = sh.wave(mat, BRUSH[0], "RINGS", stretch=(1.0, 1.0, 0.0), distortion=BRUSH[1], detail=1.0)
     smudge = cup.remap(mat, cup.noise(mat, sh.UNIT, SMUDGE_FREQ, detail=4.0), *SMUDGE_BAND, 0.0, 1.0, smooth=True)
-    spot = cup.remap(mat, sh.cells(mat, SPOT_FREQ), 0.0, SPOT_SIZE, 1.0, 0.0, smooth=True)
+    freq, width, band = SCRATCH
+    keep = cup.remap(mat, cup.noise(mat, sh.UNIT, freq / 2, detail=1.0), *band, 0.0, 1.0, smooth=True)
+    scratch = cup.math_op(mat, "MULTIPLY", cup.crackle(mat, sh.UNIT, freq, width, distortion=0.1), keep)
     cup.shift(mat, smudge, value=-SMUDGE_DARK)
-    cup.shift(mat, spot, value=-SPOT_DARK)
-    r = cup.remap(mat, spun, 0.0, 1.0, STEEL_ROUGH - SPUN_ROUGH / 2, STEEL_ROUGH + SPUN_ROUGH / 2)
-    r = cup.math_op(mat, "ADD", r, cup.math_op(mat, "MULTIPLY", cup.math_op(mat, "MAXIMUM", smudge, spot), SMUDGE_ROUGH))
+    cup.shift(mat, scratch, value=SCRATCH_LOOK[0])
+    r = cup.remap(mat, brush, 0.0, 1.0, STEEL_ROUGH - BRUSH[2] / 2, STEEL_ROUGH + BRUSH[2] / 2)
+    r = cup.math_op(mat, "ADD", r, cup.math_op(mat, "MULTIPLY", smudge, SMUDGE_ROUGH))
+    r = cup.math_op(mat, "ADD", r, cup.math_op(mat, "MULTIPLY", scratch, SCRATCH_LOOK[1]))
     mat.node_tree.links.new(r, cup.principled(mat).inputs["Roughness"])
-    cup.bump(mat, spun, 1.0, SPUN_DEPTH, sh.UNIT)
+    cup.bump(mat, cup.math_op(mat, "SUBTRACT", 1.0, scratch), 1.0, SCRATCH_LOOK[2], sh.UNIT)
     return mat
 
 

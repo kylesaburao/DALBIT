@@ -31,6 +31,16 @@ LEAVINGS_ROUGH = 0.3
 OIL_ROUGH = 0.08
 OIL_TINT = 0.12  # the oil sheen's colour: the plate's glaze this far toward the parts' sauce colour
 FRY = 0.3  # the crust's colour: the parts' food colour this far toward caramel (pan-fried batter browns)
+BROWNED = (6.0, 0.42, 0.7, -0.22, 0.25)  # pan-browned patches: cells per stud, noise from, to, value, saturation
+GOLDEN = 0.08  # the paler golden batter between them: value lift
+SPOTS = (55.0, 0.64, 0.78, -0.3, 0.2)  # small crisp dark spots: cells per stud, noise from, to, value, saturation
+FRAY = (0.045, 22.0)  # the lacy crisp edge: its raggedness (a share of the radius) and waves per radian
+FRAY_STEPS = 4  # edge steps per fray wave, so the lace is drawn, not aliased
+EDGE_THIN = 5  # the edge's roundness (slab edge_pow): lower thins the rim toward a lacy crisp
+CUT_GOLD = 0.5  # the cut face: the parts' inside colour this far toward cooked batter (cream-gold)
+CUT_ROUGH = 0.85
+CUT_SPEC = 0.1  # a dry crumb face: almost no sheen, so a face seen edge-on keeps its colour
+CRUMBS_PER = 2  # crumbs where each wedge lay, plus one per four wedges gone
 DETAILS = (("whole dish", [0, 0.09, 0], 0.8, 35, 35), ("from above", [0, 0.09, 0], 0.8, 0, 85),
            ("edge and toppings", [0.2, 0.1, 0], 0.32, 20, 30))
 SEAFOOD_ROUGH = 0.35
@@ -38,13 +48,21 @@ SEAFOOD_ROUGH = 0.35
 
 def _mats(ctx):
     crust = pf.food_material("PajeonCrust", pf.mix(pf.look(ctx, "Food"), pf.ACCENT["Caramel"], FRY), 0.45)
-    pf.surface(crust, 22.0, 0.22, rough=CRUST_ROUGH, bump=0.6, depth=0.003, sat=0.1)
-    cup_spots = pf.cup.noise(crust, 1.0, 55.0, detail=6.0)
-    pf.cup.shift(crust, pf.cup.remap(crust, cup_spots, 0.55, 0.72, 0.0, 1.0, smooth=True), value=-0.45, sat=0.25)
+    pf.surface(crust, 22.0, 0.1, rough=CRUST_ROUGH, bump=0.6, depth=0.003, sat=0.1)
+    browned = pf.cup.noise(crust, 1.0, BROWNED[0], detail=3.0)
+    k = pf.cup.remap(crust, browned, BROWNED[1], BROWNED[2], 0.0, 1.0, smooth=True)
+    pf.cup.shift(crust, k, value=BROWNED[3], sat=BROWNED[4])
+    pf.cup.shift(crust, pf.cup.math_op(crust, "SUBTRACT", 1.0, k), value=GOLDEN)
+    spots = pf.cup.noise(crust, 1.0, SPOTS[0], detail=6.0)
+    pf.cup.shift(crust, pf.cup.remap(crust, spots, SPOTS[1], SPOTS[2], 0.0, 1.0, smooth=True), value=SPOTS[3],
+                 sat=SPOTS[4])
     pf.by_mask(crust, value=-0.4, sat=0.3, lo=0.2, hi=1.0)
-    cut = pf.food_material("PajeonCut", pf.look(ctx, "FoodCore"), 0.6)
-    pf.surface(cut, 70.0, 0.15, bump=0.8, depth=0.002)
-    pf.cup.speckle(cut, 1.0, 140.0, 0.12, value=-0.35, sat=0.4)
+    cut = pf.food_material("PajeonCut", pf.mix(pf.look(ctx, "FoodCore"), pf.ACCENT["Batter"], CUT_GOLD), CUT_ROUGH,
+                           spec=CUT_SPEC)
+    pf.surface(cut, 70.0, 0.12, sat=0.15, bump=0.5, depth=0.0012)
+    pf.cup.bump(cut, pf.cup.noise(cut, 1.0, 220.0, detail=4.0), 0.4, 0.0008, 1.0)  # the crumb
+    pf.cup.speckle(cut, 1.0, 140.0, 0.1, value=-0.3, sat=0.3)
+    pf.cup.speckle(cut, 1.0, 90.0, 0.04, value=-0.2, sat=0.5)  # scallion bits in the batter
     scal = pf.food_material("Scallion", pf.finish_rgb(ctx, "Food.Models.Finish.Scallion"), 0.3, sss=0.1)
     pf.surface(scal, 40.0, 0.12, stretch=(1.0, 8.0, 1.0))
     pf.by_mask(scal, value=0.55, sat=-0.5)
@@ -124,7 +142,8 @@ def _wedge(ctx, i, n, well, mats, radius, thick):
     mid = (a0 + a1) / 2
     off = (GAP * math.cos(mid), GAP * math.sin(mid))
     body, top_at = pf.slab(ctx.mesh_name("Wedge", i + 1), radius, thick, a0=a0, a1=a1, rings=9, wobble=WOBBLE,
-                           bump=LUMPS, bump_freq=26.0, seed=1.0, centre=off, z0=well["top"], dome=0.08)
+                           bump=LUMPS, bump_freq=26.0, seed=1.0, centre=off, z0=well["top"], dome=0.08,
+                           edge_pow=EDGE_THIN, fray=FRAY[0], fray_freq=FRAY[1], segs=int(span * FRAY[1] * FRAY_STEPS))
     pf.mask(body, lambda co: max(0.0, (math.hypot(co.x - off[0], co.y - off[1]) / radius - 0.82) / 0.18))
     pf.materials_of(body, [mats["crust"], mats["cut"]])
     parts = [body]
@@ -154,7 +173,7 @@ def _leavings(ctx, stage, gone, n, well, mats, radius):
         parts.append(pf.blob("Oil%s%d" % (stage, i), (cx, cy), radius * 0.16, OIL_T * 0.6, seed=i * 1.7 + 0.3,
                              z0=well["top"] - OIL_T * 0.4, wobble=0.22, squash=(1.0, 0.7), turn=mid))
         parts[-1].data.materials.append(mats["oil"])
-        for _ in range(2 + len(gone) // 2):
+        for _ in range(CRUMBS_PER + len(gone) // 4):
             a = mid + rnd.uniform(-span / 2, span / 2)
             r = rnd.uniform(0.15, 0.95) * radius
             crumbs.append((r * math.cos(a), r * math.sin(a)))
