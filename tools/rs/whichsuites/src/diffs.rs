@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use crate::consts::{KIT_ENTRY, KIT_MODULES, PALETTE_FILE, UPSTREAM};
+use crate::consts::{KIT_ENTRY, KIT_MODULES, KIT_MODULES_FILE, PALETTE_MODULE, UPSTREAM};
 use crate::error::Error;
 use crate::git::Git;
 use crate::kitmap::{self, KitChange, code_of};
@@ -82,11 +82,15 @@ impl KitDiff<'_> {
         Ok(shown.ok.then_some(shown.stdout))
     }
 
-    /// The change of Kit's sources between `base` and the working tree, or EVERY if git can't say
-    /// (`kit_change_between`).
+    /// The change of Kit's sources between `base` and the working tree, or EVERY if git can't say or Kit's module list
+    /// changed (`kit_change_between`).
     pub fn kit_change_between(&self, base: &str) -> Result<KitChange, Error> {
+        let list = self.git.run(&["diff", "-U0", base, "--", KIT_MODULES_FILE])?;
+        if !list.ok || !list.stdout.is_empty() {
+            return Ok(KitChange::every());
+        }
         let mut change = KitChange::no_change();
-        for path in KIT_MODULES {
+        for &path in KIT_MODULES {
             let diff = self.git.run(&["diff", "-U0", base, "--", path])?;
             if !diff.ok {
                 return Ok(KitChange::every());
@@ -95,7 +99,7 @@ impl KitDiff<'_> {
                 continue;
             }
             let (old_ranges, new_ranges) = parse_hunks(self.p, &diff.stdout);
-            let side = if path == PALETTE_FILE {
+            let side = if path == PALETTE_MODULE {
                 self.palette_change(path, base, &old_ranges, &new_ranges)?
             } else {
                 self.file_change(path, base, &old_ranges, &new_ranges)?

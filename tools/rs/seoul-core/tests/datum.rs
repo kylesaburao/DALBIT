@@ -37,8 +37,6 @@ const INPUTS: [OracleInput; 3] = [
     OracleInput::Kit(&GLASS_T_PATH),
     OracleInput::Kit(&SEAM_W_PATH),
 ];
-/// Kit.luau under the repo (`kit_source.KIT_MODULES[0]`).
-const KIT_LUAU: &str = "studio/build/Kit.luau";
 /// The Python files.
 const ROOF_SEAT: &str = "studio/context/seoul_towers_roof_seat.py";
 const ROOF_DIMS: &str = "studio/context/seoul_roof_dims.py";
@@ -126,7 +124,7 @@ fn the_seat_constants_and_formulas_are_the_pythons() {
         value: kit.number(&SEAM_W_PATH).unwrap(),
     };
     bits(derived.set.value, values.number("SET", &[seam]).unwrap(), "SET");
-    let text = std::fs::read_to_string(repo().join(KIT_LUAU)).unwrap();
+    let text = std::fs::read_to_string(repo().join(kit::KIT_ENTRY)).unwrap();
     for path in [GLASS_T_PATH, SEAM_W_PATH] {
         bits(
             kit.number(&path).unwrap(),

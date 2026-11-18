@@ -10,6 +10,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use whichsuites::consts::KIT_MODULES_FILE;
+
 /// What precedes the hash in the build-script-executed message's `env` list.
 const HASH_ENTRY: &str = "[\"CODE_HASH\",\"";
 /// The source file each change edits, relative to a copy's workspace folder.
@@ -18,12 +20,20 @@ const EDITED: &str = "suites/src/lib.rs";
 const BUILD_FOLDER: &str = "target";
 
 /// A copy of the workspace (the folder above this crate's, read when the test runs, as the test binary is shared
-/// across checkouts too) at `<base>/<name>/tools/rs`, without its own build folder.
+/// across checkouts too) at `<base>/<name>/tools/rs`, without its own build folder, and Kit's module list at its path
+/// under `<base>/<name>`, which the kit crate's build script reads.
 fn copy_workspace(base: &Path, name: &str) -> PathBuf {
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let workspace = manifest.parent().unwrap();
-    let copy = base.join(name).join("tools").join(workspace.file_name().unwrap());
+    let tools = workspace.parent().unwrap();
+    let copy = base
+        .join(name)
+        .join(tools.file_name().unwrap())
+        .join(workspace.file_name().unwrap());
     copy_tree(workspace, &copy, true);
+    let list = base.join(name).join(KIT_MODULES_FILE);
+    fs::create_dir_all(list.parent().unwrap()).unwrap();
+    fs::copy(tools.parent().unwrap().join(KIT_MODULES_FILE), list).unwrap();
     copy
 }
 

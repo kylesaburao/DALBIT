@@ -1,10 +1,10 @@
-//! A checkout to load: Kit's modules written under a test folder, at the paths `kit::KIT_MODULES` and
+//! A checkout to load: Kit's modules written under a test folder, at the paths `kit::KIT_ENTRY`, `kit::PALETTE_MODULE` and
 //! `kit::PLAN_MODULE` name.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use kit::{KIT_MODULES, Kit, KitError, PLAN_MODULE};
+use kit::{KIT_ENTRY, Kit, KitError, PALETTE_MODULE, PLAN_MODULE};
 
 /// A palette module with one swatch, as KitPalette.luau writes them.
 pub const PALETTE: &str = "local M = Enum.Material
@@ -32,7 +32,7 @@ pub fn folder(name: &str) -> PathBuf {
 /// Writes Kit's text (and the palette and plan) into checkout `name` and returns its root.
 pub fn checkout(name: &str, kit: &str) -> PathBuf {
     let root = folder(name);
-    for (path, text) in [(KIT_MODULES[0], kit), (KIT_MODULES[1], PALETTE), (PLAN_MODULE, PLAN)] {
+    for (path, text) in [(KIT_ENTRY, kit), (PALETTE_MODULE, PALETTE), (PLAN_MODULE, PLAN)] {
         let file = root.join(path);
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, text).unwrap();

@@ -35,7 +35,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-KIT_MODULES = ("studio/build/Kit.luau", "studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau")
+with open(os.path.join(HERE, "kit_modules.txt"), "rb") as f:  # Kit's source files, one repo path a line, entry first
+    KIT_MODULES = tuple(f.read().decode("utf-8").split())
 REQUIRE_FORM = "require(script.Parent.%s)"
 INLINE_FORM = "(function()\n%s\nend)()"
 LUAU_EXT = ".luau"

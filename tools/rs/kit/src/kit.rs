@@ -8,7 +8,7 @@ use cache::{Fingerprint, FingerprintBuilder};
 use crate::error::{KitError, Place};
 use crate::heap::{Heap, Slot, SpanKey, TableId, Unknown, Val};
 use crate::machine::Machine;
-use crate::source::{KIT_MODULES, Sources as Files};
+use crate::source::{KIT_ENTRY, Sources as Files};
 use crate::value::{Key, Table, Value};
 
 /// The fingerprint domain of a Kit path.
@@ -35,9 +35,9 @@ const _: () = {
 };
 
 impl Kit {
-    /// Reads and evaluates Kit under `repo_root`: `KIT_MODULES[0]`, the siblings it requires and the plan module.
+    /// Reads and evaluates Kit under `repo_root`: `KIT_ENTRY`, the siblings it requires and the plan module.
     pub fn load(repo_root: &Path) -> Result<Self, KitError> {
-        Self::load_module(repo_root, KIT_MODULES[0], KIT_NAME)
+        Self::load_module(repo_root, KIT_ENTRY, KIT_NAME)
     }
 
     /// Reads and evaluates another module the same way, its value the one it returns: `entry` (repo-relative), with

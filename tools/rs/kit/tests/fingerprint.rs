@@ -65,7 +65,7 @@ fn a_field_follows_what_it_reads_and_later_assignments() {
     let rim = fp("ref", BASE, &["Finish", "Rim"]);
     let palette = support::PALETTE.replacen("rgb(181, 146, 88)", "rgb(181, 146, 89)", 1);
     let root = support::checkout("ref2", &module(BASE));
-    std::fs::write(root.join(kit::KIT_MODULES[1]), palette).unwrap();
+    std::fs::write(root.join(kit::PALETTE_MODULE), palette).unwrap();
     assert_ne!(
         rim,
         Kit::load(&root).unwrap().fingerprint(&["Finish", "Rim"]).unwrap(),
