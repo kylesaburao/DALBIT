@@ -22,11 +22,20 @@ ride).
 
 ## In flight
 
-- Brief 82 on `lifts-82`, offline-complete: the Moving bank kind (`Kit.Lifts.Kind`, `Park.Kind/Ride 8/Soft 2`), the pure
-  `Glide`, the client mover `LiftGlide` (PreSimulation; GlideFrom/GlideTo on the car state), the frozen aboard set while
-  a moving car rides, RideEnd carrying no player; `ParkCab` (14 parts: floor, ceiling with LiftCar light, west and south
-  glass walls, glass car doors east and north with jambs and heads); both fixed cab floors retired at server start.
-  Suites lifts/tests 22/22 PASS, gate ALL PASS (NEW Glide, LiftGlide, ParkCab). Next: the check Play (item 6).
+- Brief 82 on `lifts-82` (pushed), Play-passed in TestPlace at f8a40729b; it waits to land on dir5's ping after gust's
+  hall turn (item 8), with land.sh. The branch's content is f8a40729b. The rider-carry commit 92560a00a was reverted:
+  the user, "a tenth of a stud is nothing".
+  - The Moving bank kind (`Kit.Lifts.Kind`, `Park.Kind`, `Park.Ride` 8, `Park.Soft` 2) and the pure `Glide` curve.
+  - The car is one assembly: every static part is welded to the anchored Cab, and the 4 car leaves are separate.
+  - Each client's `LiftGlide` sets only the Cab's CFrame and velocity from GlideFrom/GlideTo, first in RenderStepped
+    and before LiftDoors.
+  - The server holds the car still mid-ride (the aboard set is frozen to `car.boarded`) and sets it at GlideTo at
+    RideEnd, carrying no player.
+  - `ParkCab`: floor, ceiling with the LiftCar light, west and south glass walls, glass car doors east and north.
+- Play results (TestPlace):
+  - Both rides: level arrivals (32.00 and 1.20), the rider Running.
+  - Outside watch: the parts stay locked to the Cab (0.0000 drift), smooth.
+  - A rider bob of about 0.14 stud on a 0.43 s period, accepted by the user.
 
 ## Open items
 
