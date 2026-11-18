@@ -34,8 +34,7 @@ local SAMPLES = 512
 local EPS = 1e-9
 -- a burst measured by sampling is within one sample of its true length
 local SLACK = 1 / SAMPLES + EPS
--- the share of the rate its hold allows that a drop's first bar must reach (item 25: "about 12 a second" of the 13.3
--- the 3-frame hold's gap allows)
+-- the share of the rate its peak hold allows that a drop's first bar must reach (item 25: "about 12 a second")
 local PEAK_REACH = 0.9
 
 local passed, failed = 0, 0
@@ -92,8 +91,9 @@ local function bursts(fire: LaserFire.Fire, bars: number): { Burst }
 		for s = 0, BAR_BEATS * SAMPLES - 1 do
 			local on = LaserFire.isOn(TUNING, fire, frameAt(bar, s / SAMPLES))
 			if on and open == nil then
-				open = { bar = bar, on = 1 / SAMPLES }
-				table.insert(out, open)
+				local burst: Burst = { bar = bar, on = 1 / SAMPLES }
+				table.insert(out, burst)
+				open = burst
 			elseif on and open ~= nil then
 				open.on += 1 / SAMPLES
 			elseif not on then

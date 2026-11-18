@@ -30,9 +30,11 @@
 -- flashGap, LaserFire.floors), the least a self-firing shape's flash lasts and the least gap between two. A stretch
 -- with a firing record (Step.fire: main, build and drop) lights its drawn beams only in its bursts (LaserFire), after
 -- drawing and its fallbacks, and only where the flash gate accepts the burst's onset (LaserPlanOnsets: every burst
--- start is a flash on each laser it lights); a refused burst stays dark. A layer whose shape fires its own beams (the Chase family, the strobe lattice and the shockwave: UNCHOPPED) isn't
--- chopped. A burst that starts and ends between two frames shows on the later one (Engine.lastBeat, cleared by a seek
--- back), so a slow client still shows each fired pulse. REDUCE MOTION, a force, between tracks and a steady frame
+-- start is a flash on each laser it lights); a refused burst stays dark. A layer whose shape fires its own beams (the
+-- Chase family, the strobe lattice and the shockwave: UNCHOPPED) isn't chopped. A burst that starts and ends between
+-- two frames shows on the later one, unless the earlier frame showed a burst too, so an off frame always follows
+-- (Engine.lastBeat and lastOn, cleared by a seek back); a slow client still shows each fired pulse. REDUCE MOTION, a
+-- force, between tracks and a steady frame
 -- (ctx.steady: no room show plays, item 22) stay steady; a steady frame has no white hit and no flare either.
 -- Hits (items 7 and 17): every drop downbeat's first HitBeats is one shared hit, a white flash on every lit beam, when
 -- the stretch has white hits, REDUCE MOTION is off, no force holds and the flash gate accepts the downbeat's onset; with
@@ -64,7 +66,7 @@
 --   LaserFrame.Reason                                  the warnings' reasons: Fallback (a layer's shape lit nothing and
 --                                                      a fallback is drawn), Dark (nor did any fallback: it stays dark)
 -- Pure: no Roblox API, no Kit, and no random source anywhere it requires (the engine's suite scans that). Allocation:
--- none but hitAt's and litAt's emitters. State: the engine's buffers, rewritten every frame, and Engine.lastBeat. ModuleScript at
+-- none but hitAt's and litAt's emitters. State: the engine's buffers, rewritten every frame, and Engine.lastBeat and lastOn. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserFrame. Mirror of studio/club/client/Show/Laser/LaserFrame.luau. Test:
 -- studio/club/tests/show/laser_engine.luau.
 local BeatMap = require("../BeatMap")
@@ -503,6 +505,7 @@ function LaserFrame.evaluate(engine: Engine, ctx: LaserDraw.Context, gate: RoomT
 	local last = engine.lastBeat
 	if last ~= nil and beat < last then
 		last = nil
+		engine.lastOn = nil
 	end
 	engine.lastBeat = beat
 	local step = stepAt(engine, beat)
@@ -510,7 +513,10 @@ function LaserFrame.evaluate(engine: Engine, ctx: LaserDraw.Context, gate: RoomT
 	local plain = not ctx.reduceMotion and ctx.force == nil and not steady
 	local shared, fired = drawAll(engine, ctx, step, plain and hitOn(engine, step, beat, gate))
 	local flashOk = plain and step ~= nil and step.whiteHits and gated(engine, gate, beat)
-	local bursting = steady or burstOn(engine, fired, beat, gate, last)
+	-- a burst that began since the last frame latches only after an off frame (the header)
+	local latch = if engine.lastOn == true then nil else last
+	local bursting = steady or burstOn(engine, fired, beat, gate, latch)
+	engine.lastOn = bursting
 	local flare = if plain then flareAt(engine, step, beat, gate) else 0
 	local layout = engine.rig.layout
 	for _, i in layout.order do
