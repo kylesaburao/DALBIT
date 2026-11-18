@@ -26,7 +26,8 @@
 -- burst's onset (LaserPlanOnsets: every burst start is a flash on each laser it lights); a refused burst stays dark. A
 -- layer whose shape fires its own beams (the Chase family, the strobe lattice and the shockwave: UNCHOPPED) isn't
 -- chopped. A burst that starts and ends between two frames shows on the later one (Engine.lastBeat, cleared by a seek
--- back), so a slow client still shows each fired pulse. REDUCE MOTION, a force and between tracks stay steady.
+-- back), so a slow client still shows each fired pulse. REDUCE MOTION, a force, between tracks and a steady frame
+-- (ctx.steady: no room show plays, item 22) stay steady; a steady frame has no white hit and no flare either.
 -- Hits (items 7 and 17): every drop downbeat's first HitBeats is one shared hit, a white flash on every lit beam, when
 -- the stretch has white hits, REDUCE MOTION is off, no force holds and the flash gate accepts the downbeat's onset; with
 -- the stretch's whole-rig hit layer (Step.hit, Kit.LaserEngine.Engine.DownbeatHitWholeRig) it lights the hero's shape on
@@ -440,10 +441,11 @@ function LaserFrame.evaluate(engine: Engine, ctx: LaserDraw.Context, gate: RoomT
 	end
 	engine.lastBeat = beat
 	local step = stepAt(engine, beat)
-	local plain = not ctx.reduceMotion and ctx.force == nil
+	local steady = ctx.steady == true
+	local plain = not ctx.reduceMotion and ctx.force == nil and not steady
 	local shared, fired = drawAll(engine, ctx, step, plain and hitOn(engine, step, beat, gate))
 	local flashOk = plain and step ~= nil and step.whiteHits and gated(engine, gate, beat)
-	local bursting = burstOn(engine, fired, beat, gate, last)
+	local bursting = steady or burstOn(engine, fired, beat, gate, last)
 	local flare = if plain then flareAt(engine, step, beat, gate) else 0
 	local layout = engine.rig.layout
 	for _, i in layout.order do

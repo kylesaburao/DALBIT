@@ -4,8 +4,8 @@
 -- (studio/club/tests/show/fixtures/lasershapes.luau). Each check names the failure it catches: a shape added without
 -- its level, its family or a draw module; a shape two modules claim; a room-level shape no module draws by shape; a
 -- shape-dispatched shape the venue's record holds before its module lists it ready; a level-dispatched shape left out
--- of the record; a draw module, a sync offset or a firing rule that changes what the engine draws before its package
--- fills it in. Run from the repo root:
+-- of the record; a draw module or a firing rule that changes what the engine draws before its package fills it in; a
+-- together sync that moves a laser off the shape's own move. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_shape_wiring.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
@@ -156,17 +156,18 @@ for _, case in Shapes.cases(Kit, Plan, warn) do
 			end
 		end
 	end
-	for _, sync in LaserNames.Sync do
-		for _, i in layout.order do
-			local lag, sign = LaserSync.offset(syncTuning, sync, layout, i)
-			identity = identity and lag == 0 and sign == 1
-		end
+	-- together (and no sync) keeps every laser on the shape's own move; mirrored, wave and kaleidoscope move them by
+	-- their places (brief 76 items 1 and 14), which laser_sync checks
+	for _, i in layout.order do
+		local lag, sign = LaserSync.offset(syncTuning, LaserNames.Sync.Together, layout, i)
+		local noLag, noSign = LaserSync.offset(syncTuning, nil, layout, i)
+		identity = identity and lag == 0 and sign == 1 and noLag == 0 and noSign == 1
 	end
 	for _, frame in frames do
 		steady = steady and LaserFire.isOn(fireTuning, nil, frame)
 	end
 	check(drewNothing, `{case.name}: a shape its module doesn't list ready draws nothing`)
-	check(identity, `{case.name}: every sync mode keeps each laser on the shape's own move`)
+	check(identity, `{case.name}: together and no sync keep each laser on the shape's own move`)
 	check(steady, `{case.name}: a stretch with no firing record keeps every drawn beam on`)
 end
 

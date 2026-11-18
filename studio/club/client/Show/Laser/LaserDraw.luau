@@ -199,7 +199,9 @@ export type Out = {
 -- ctx.force: a STAFF force (items 39 and 53) as Show/Laser/LaserForce.read gives it: from the downbeat atBeat to
 -- untilBeat, its shape (nil: the stretch's own shape at that level)
 export type Force = { level: Level, shape: Shape?, atBeat: number, untilBeat: number }
-export type Context = { beat: number, songTime: number, reduceMotion: boolean, force: Force? }
+-- ctx.steady (brief 76 item 22): true when no room show plays, so the frame is as it was before brief 76: no burst chops
+-- a beam (Step.fire is ignored), no white hit and no flare; nil or false fires by the stretch's record
+export type Context = { beat: number, songTime: number, reduceMotion: boolean, force: Force?, steady: boolean? }
 -- a track's compiled engine (LaserPlan.compile): the venue's record, its colour pair, the section map, the plan, the
 -- beats' times, the flash onsets, every forceable layer by key with its epoch, between's epoch, and the frame's
 -- buffers

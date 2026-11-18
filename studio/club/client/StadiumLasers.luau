@@ -11,7 +11,8 @@
 --     BeatMap.beatAt) at pos; ctx.reduceMotion calm; ctx.force the staff's laser force (StadiumLightsCues.laserForce,
 --     cues nil: none), its press times placed on the song by the server clock now against pos; the flash gate the
 --     room's laser gate (roomShow.laserGate, the RoomShow playing), or with no room one that accepts no flash, so
---     nothing flashes outside the room's flash plan. The record and its Out are the same tables every frame; the record
+--     nothing flashes outside the room's flash plan, and ctx.steady (brief 76 item 22), so with no room no burst chops
+--     a beam dark and no white hit or flare shows: the beams stay steady. The record and its Out are the same tables every frame; the record
 --     carries the engine's venue and its layout's emitters, mirror partners and clearance bounds, which the hit test
 --     reads (brief 51 item 92)
 --     The local player's ClubLightsNames.Player.LaserForce (client only, never replicated; StadiumLasers' records its only
@@ -73,7 +74,7 @@ function StadiumLasers.new(
 		host = host,
 		tracks = tracks,
 		warnOnce = ClubWarn.new(MODULE, warn),
-		ctx = { beat = 0, songTime = 0, reduceMotion = false, force = nil },
+		ctx = { beat = 0, songTime = 0, reduceMotion = false, force = nil, steady = true },
 		frame = nil,
 		map = nil,
 		pos = 0,
@@ -162,7 +163,7 @@ function StadiumLasers.step(
 	end
 	s.pos, s.now = pos, ListenerClock.now()
 	local ctx = s.ctx
-	ctx.beat, ctx.songTime, ctx.reduceMotion = beat, pos, calm
+	ctx.beat, ctx.songTime, ctx.reduceMotion, ctx.steady = beat, pos, calm, roomShow == nil
 	local force = s.force
 	force.nowBeat, force.downbeats, force.beatsPerBar = beat, engine.barStarts, engine.rig.barBeats
 	ctx.force = if cues ~= nil then StadiumLightsCues.laserForce(cues, key, force) else nil
