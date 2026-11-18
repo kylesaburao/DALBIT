@@ -16361,12 +16361,15 @@ do
 	E.Etiquette = { RefillSeconds = 10, ReactAnim = { Laugh = "Laugh", Tilt = "SkepticTilt" } }
 	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card floats CardLift studs over the grill
 	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range); the tablet pages its rows every
-	-- PageSeconds. The card shows the table's totals; a player's own MOON shows on their tablet only (decision 23)
+	-- PageSeconds, PageRows rows to a page (no taller than THANK YOU's figure row, so a tablet's text size does not change:
+	-- asserted with Kit.Food.Tablet). The card shows the table's totals; a player's own MOON shows on their tablet only
+	-- (decision 23)
 	E.Summary = {
 		CardSeconds = 20,
 		CardLift = 3,
 		CardDistance = E.Word.Distance,
 		PageSeconds = 4,
+		PageRows = 2,
 		Words = {
 			Dishes = "DISHES",
 			Perfect = "PERFECT",
@@ -16840,6 +16843,11 @@ do
 		MessageHeight = 6 * Dp.Unit, -- a MessageTextSize row: ORDER ON ITS WAY, THANK YOU
 	}
 	assert(Mo.TabletNote.Lines >= 2, "Kit.Food.Tablet: TABLE n over MENU needs two of the note's lines")
+	local pageRows = Kit.Food.Eat.Summary.PageRows
+	assert(
+		pageRows * Dp.LabelHeight + (pageRows - 1) * Dp.RowGap <= Kit.Food.Tablet.FigureHeight,
+		"Kit.Food.Eat.Summary: a summary page is taller than the figure's row on the tablet"
+	)
 end
 -- 6b3-F's brown bottle and spill (brief 22 item 43; FoodDrinks.brownBottle and FoodSides.spill, FoodRecipes' BrownBottle
 -- and Spill), and what a drink order lays by its menu item. Additive: new keys in Kit.Food.Models, Kit.Food.Detail.Simple

@@ -12,19 +12,22 @@
 -- tablet's prompt opens the MENU panel); the hint and the order line are quiet (the line cut at its end when it is
 -- longer than the block); the message and the figure are lit. While it shows, the screen's faint menu rows are hidden
 -- (no text over them).
+-- A summary page's rows (the Rows part, brief 74 item 13) are TabletRows', a Fusion subtree in the box: the label quiet
+-- at its left, the value lit at its right, Kit.Display.LabelHeight tall, RowGap apart. Everything else here is hand-built
+-- Instances: the frame, the header, the glyph, the button and the message, figure and lines.
 -- The glyph comes from the dependency `icon` (TabletScreenClient passes the shared drawn icon set, ReplicatedStorage.
 -- DalbitPlayer.HudIcons, mapped from TabletScreen.GLYPH) at `glyphSize` px. With no `icon` the glyph's column is left
 -- out and the words take the body: this module draws no glyph of its own.
 --
 --   TabletDraw.sizes(kit, deps) -> Fit   the layout's sizes and the widest fixed word (Fit: { S, widest }), once per
 --                                     client (it measures through HudText.width, which yields). The button is
---                                     Kit.Display.RowActionWidth wide
+--                                     Kit.Display.RowActionWidth wide; a summary page is Kit.Food.Eat.Summary.PageRows rows
 --   TabletDraw.new(screen, parent, kit, deps, fit) -> Drawn   screen: the tablet's Screen part; parent: the player's
 --                                     PlayerGui (the SurfaceGui is adorned to the screen); kit: Kit; deps: { icon?,
 --                                     glyphSize? }; fit: TabletDraw.sizes' result
 --   drawn.show(content)               draws `content` (TabletScreen.Content), replacing what was there
 --   drawn.destroy()                   removes the SurfaceGui and brings the faint rows back
--- Values: Kit.Food.Tablet (GuiName, FrameColor, FrameInset, FrameRadius, FramePadding, Gap, FigureSize, FigureHeight,
+-- Values: Kit.Food.Eat.Summary.PageRows, Kit.Food.Tablet (GuiName, FrameColor, FrameInset, FrameRadius, FramePadding, Gap, FigureSize, FigureHeight,
 -- MessageHeight and the words), Kit.Food.Models.Tablet.RowTransparency, Kit.Display (RowActionWidth, LabelHeight,
 -- ChipHeight, TitleTextSize, RingWidth).
 -- ModuleScript at ReplicatedStorage.DalbitFood.TabletDraw. Mirror of
@@ -32,7 +35,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FoodModelKit = require("./FoodModelKit")
+local Fusion = require("../Packages/Fusion")
 local TabletLayout = require("./TabletLayout")
+local TabletRows = require("./TabletRows")
 local TabletScreen = require("./TabletScreen")
 
 -- the player system's folder, its text helper and its shared chips, by name (their one definition here)
@@ -67,7 +72,7 @@ end
 
 function TabletDraw.sizes(kit: any, deps: Deps): Fit
 	local T, D = kit.Food.Tablet, kit.Display
-	local S = TabletLayout.sizes(T, D, if deps.icon ~= nil then deps.glyphSize else nil)
+	local S = TabletLayout.sizes(T, D, if deps.icon ~= nil then deps.glyphSize else nil, kit.Food.Eat.Summary.PageRows)
 	-- the words every screen shows whatever the order: the order line is cut to the block instead
 	local widest = math.max(
 		D.RowActionWidth,
@@ -139,6 +144,7 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 	frameRing(root, TabletLayout.place({}, w, h, S).frame, kit)
 	local warned = false
 	local content: Frame? = nil
+	local contentScope: Fusion.Scope<typeof(Fusion)>? = nil -- the Fusion subtrees of the content drawn now
 
 	-- a box of the layout as a clear Frame
 	local function frame(into: Instance, box: TabletLayout.Box): Frame
@@ -174,8 +180,14 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 		chip.root.Interactable = false
 	end
 
+	-- a summary page's rows (a Fusion subtree) in their box
+	local function summaryRows(scope: Fusion.Scope<typeof(Fusion)>, f: Frame, rows: { TabletScreen.Row })
+		local drawn = TabletRows.Rows(scope, { rows = rows, rowHeight = D.LabelHeight, gap = D.RowGap })
+		drawn.Parent = f
+	end
+
 	-- one part's drawing in its box
-	local function part(f: Frame, box: TabletLayout.Box, c: TabletScreen.Content)
+	local function part(scope: Fusion.Scope<typeof(Fusion)>, f: Frame, box: TabletLayout.Box, c: TabletScreen.Content)
 		local p = box.part
 		if p == PART.Wordmark then
 			words(f, c.wordmark, Size.Label, Role.Secondary, Enum.TextXAlignment.Left)
@@ -191,6 +203,8 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 			words(f, c.message, Size.Message, Role.Primary)
 		elseif p == PART.Sub and c.sub ~= nil then
 			words(f, c.sub, Size.Label, Role.Secondary)
+		elseif p == PART.Rows and c.rows ~= nil then
+			summaryRows(scope, f, c.rows)
 		elseif p == PART.Figure and c.figure ~= nil then
 			HudText.scale(words(f, c.figure, Size.Title, Role.Primary), T.FigureSize / D.TitleTextSize)
 		end
@@ -201,6 +215,11 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 		if content ~= nil then
 			content:Destroy()
 		end
+		if contentScope ~= nil then
+			Fusion.doCleanup(contentScope)
+		end
+		local scope = Fusion.scoped(Fusion)
+		contentScope = scope
 		local into = Instance.new("Frame")
 		into.Name = CONTENT_NAME
 		into.BackgroundTransparency = CLEAR
@@ -212,13 +231,17 @@ function TabletDraw.new(screen: BasePart, parent: Instance, kit: any, deps: Deps
 			warn("TabletDraw: " .. screen:GetFullName() .. ": the " .. c.screen .. " screen is taller than its body")
 		end
 		for _, box in placed.boxes do
-			part(frame(into, box), box, c)
+			part(scope, frame(into, box), box, c)
 		end
 		into.Parent = root
 		content = into
 		rows(screen, kit, true)
 	end
 	function drawn.destroy()
+		if contentScope ~= nil then
+			Fusion.doCleanup(contentScope)
+			contentScope = nil
+		end
 		gui:Destroy()
 		content = nil
 		rows(screen, kit, false)
