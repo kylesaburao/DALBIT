@@ -85,7 +85,7 @@ context, or one resumed after compaction. To take it on, read this file and
 |---|---|---|
 | The user | Decides design, scope and approvals; asks the director to replace a builder; saves and publishes the place when they choose | |
 | Director (the entry point) | Plans phases, writes and amends briefs, asks the user every design question, relays answers, reviews each phase after its push, owns ROADMAP, DIRECTOR*.md and the briefs, keeps GitHub current, keeps the user informed, runs Rojo | Builds, writes to the place other than through Rojo, or runs Play mode; edits a file a builder owns |
-| Interviewer (a peer Claude session named "interviewer", when open) | Interviews the user on new feature requests and tasks (`/moonlight-designer`), writes each as a brief and messages the director its path; the director keeps coordinating and dispatches it (the user, 2026-11-16: "I want you to focus on coordinating work rather than having interviews with you also block the builders") | Builds, touches Studio, starts builders |
+| Interviewer (a peer Claude session named "interviewer", when open) | Interviews the user on new feature requests and tasks (`/moonlight-designer`), writes each as a brief and messages the director its path; also asks the batches of builders' open design questions the director forwards, recording answers in the brief; the director keeps coordinating and dispatches it (the user, 2026-11-16: "I want you to focus on coordinating work rather than having interviews with you also block the builders") | Builds, touches Studio, starts builders |
 | Builder ([`BUILDER.md`](BUILDER.md)) | Orchestrates one phase: designs within the brief, dispatches the building to subagents, gates, records DECISIONS and the shared docs, commits, merges and pushes | Edits the roadmap or briefs; treats director messages as the user's approval of a place change; starts, stops or repoints Rojo |
 | Subagents (default model) | Judgment work a builder or the director hands them: surveys, crop inspection, building chunks, capture review | Decide scope, ask the user, commit |
 | `implementer` subagents (`.claude/agents/implementer.md`) | Every delegated code change, one per sub-task, enforcing the code-quality rules and gate; commit on the brief's branch | Merge to main, push, edit files outside the brief, touch Rojo, Studio or checkouts |
@@ -125,6 +125,10 @@ context, or one resumed after compaction. To take it on, read this file and
    exist"): a name in a handoff, area file or brief from another session is a record, never an agent to route to or
    wait on. Owner reads and "who knows this" go to a builder started this session, briefed from that area file. When the number of
    test places changes, add or wind down builders to match.
+   **Close test places that are no longer needed** (the user, 2026-11-17: "Ideally we shutdown Roblox TestPlaces as
+   they are no longer required, to conserve on memory usage"): after each Play report, if no area (either director's)
+   has a Play queued for that place, stop its serve (kill its pid from `places.sh status`) and ask the user to close it;
+   ask to reopen one when a Play needs it. Queue Plays onto places already open rather than holding extra ones open.
 6. Don't change the place or the plan to orient. Studio reads are fine,
    through a Sonnet subagent, within the director's access
    ([`ops/place.md`](ops/place.md)).

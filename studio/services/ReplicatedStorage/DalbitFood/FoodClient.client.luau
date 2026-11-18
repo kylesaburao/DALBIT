@@ -7,20 +7,23 @@
 -- ReplicatedStorage.DalbitFood.Tones (FoodModelKit.PART.Tones; FoodTone.fromAttributes). It makes no screen text.
 -- Colour. Each grill piece is a slab Part under Workspace.DalbitFood/Grills/<GrillKey> carrying Grill.encode's
 -- attributes; the server places and turns it, TableDetail (TableDetailClient) builds the meat on a near one, and this
--- colours only what TableDetail built and the slabs: every frame each near piece's meat (TableDetail.live.pieces) has its
--- parts recoloured by their FoodSide (1 or 2) and FoodRole with FoodTone.part at Grill.look's stages (the up side its
--- top, the down side its edge, on the server's clock), in the slab's meat class (MeatClassAttribute; the ramp's first
--- class where it has none); a slab with no meat on it takes its up side's tone, every frame within ColourRange of the
--- camera and every Kit.Food.Detail.ScanSeconds farther off.
+-- colours only what TableDetail built and the slabs: each near piece's meat (TableDetail.live.pieces) has its parts
+-- coloured by their FoodSide (1 or 2) and FoodRole with FoodTone.part at Grill.look's stages (the up side its top, the
+-- down side its edge, on the server's clock), in the slab's meat class (MeatClassAttribute; the ramp's first class
+-- where it has none); a slab with no meat on it takes its up side's tone, every frame within ColourRange of the camera
+-- and every Kit.Food.Detail.ScanSeconds farther off. A slab is decoded once per attribute change, and a side's parts are
+-- written only when that side's stage or fraction differs from the last it showed, or its meat model, parts or class
+-- changed, or the ramp reloaded (ColourMemo): a side that is not cooking writes nothing.
 -- Smoke and sizzle (client-local). For a grill with pieces near the camera, its table's Smoke ParticleEmitter (tagged
 -- SmokeTag, run by the Ambient motion script, which sets its Rate only as it switches it on) runs at SmokeRate x
 -- (1 + SmokeLift x Grill.smoke) and the table's sizzle fader (the AudioFader its SizzleRef ObjectValue names) at
 -- SizzleSeated x (1 + SizzleLift x Grill.sizzle); when its last piece goes both are put back (the fader at SizzleSeated
 -- while anyone sits at the table, SizzleRest otherwise, as SeatResponse sets it). A table with only one of the two runs
 -- that one (a table built without smoke still sizzles); one with neither is warned once.
--- Clicks (Interact.click), only while the hand is off (the character's Hand.ATTR.HandOn unset: the hand client,
--- HandClient, takes every click, tap and key at a table, 6b3) and photo mode is off (InputGate, Kit.PhotoMode.Attribute
--- on the LocalPlayer: a drag to look around takes nothing): a mouse click or a tap on the world, within Reach. A click on
+-- Clicks (Interact.click; Interact owns the intents, their names, the click targets and the limiter's keys), only while
+-- the hand is off (the character's Hand.ATTR.HandOn unset: the hand client, HandClient, takes every click, tap and key
+-- at a table, 6b3) and photo mode is off (InputGate, Kit.PhotoMode.Attribute on the LocalPlayer: a drag to look around
+-- takes nothing): a mouse click or a tap on the world, within Reach (HandRules.reaches). A click on
 -- a model TableDetail built (or a held copy) finds its TableKey and ItemId and the entry they name (TableItems.find); one
 -- on a grill piece's slab or the meat on it (TableDetail.live.slabOf) finds the piece. A raw meat plate places a piece
 -- (Grill ("place", key, id)), a piece on the grill flips it, or takes it to the player's plate once both sides are done
@@ -45,10 +48,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local ColourMemo = require("./ColourMemo")
 local FoodModelKit = require("./FoodModelKit")
 local FoodTone = require("./FoodTone")
 local Grill = require("./Grill")
 local Hand = require("./Hand")
+local HandRules = require("./HandRules")
 local InputGate = require("./InputGate")
 local Interact = require("./Interact")
 local Scope = require("./Scope")
@@ -76,12 +81,7 @@ local ROBLOX = table.freeze({
 	Fader = "AudioFader",
 	AssetPrefix = "rbxassetid://",
 })
--- Interact's words, which it gives as strings rather than tables: its intents' remotes, the Act remote's acts this script
--- sends itself, the limiter's gap for the Grill remote, the click targets' kinds and the FoodKinds and held kinds they
--- come from
-local INTENT = table.freeze({ Grill = "Grill", Act = "Act", Toast = "toast", Drop = "drop", GrillGap = "grill" })
-local TARGET = table.freeze({ Piece = "piece", Meat = "meat", Food = "food", Glass = "glass", Bottle = "bottle" })
-local FOOD_KIND = table.freeze({ Meat = "Meat", Glass = "Glass", Bottle = "Bottle" })
+local TARGET = Interact.TARGET
 -- the part role a coloured part without one takes (FoodTone.part's base role), and the clink's carrier's name
 local TONE_ROLE = "tone"
 local CLINK_NAME = "ToastClink"
@@ -109,10 +109,23 @@ local grillRemote = remotes:WaitForChild(E.RemoteGrill) :: RemoteEvent
 local toastCue = remotes:WaitForChild(E.RemoteToastCue) :: RemoteEvent
 
 local grillCfg: Grill.Config = HttpService:JSONDecode(config:GetAttribute(GRILL_JSON) :: string)
+-- the ramp, its first class by name (a piece without a meat class still cooks visibly) and the epoch that forgets what
+-- each piece last painted (ColourMemo) when the ramp reloads
 local tones = FoodTone.fromAttributes(tonesConfig:GetAttributes())
-session:add(tonesConfig.AttributeChanged:Connect(function()
+local fallbackClass: string? = nil
+local toneEpoch = 0
+local function loadTones()
 	tones = FoodTone.fromAttributes(tonesConfig:GetAttributes())
-end))
+	local names = {}
+	for name in tones.Classes do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	fallbackClass = names[1]
+	toneEpoch += 1
+end
+loadTones()
+session:add(tonesConfig.AttributeChanged:Connect(loadTones))
 
 local SIDE, ROLE, MEAT_CLASS = E.SideAttribute, E.RoleAttribute, E.MeatClassAttribute
 local KIND, HELD_KIND, HELD_NAME = E.KindAttribute, E.HeldKindAttribute, E.HeldName
@@ -134,16 +147,6 @@ end
 local function animId(act: string): number?
 	local v = config:GetAttribute(ANIM_PREFIX .. act)
 	return if type(v) == "number" then v else nil
-end
-
--- the ramp's first class by name: a piece without a meat class still cooks visibly
-local function defaultClass(): string?
-	local names = {}
-	for name in tones.Classes do
-		table.insert(names, name)
-	end
-	table.sort(names)
-	return names[1]
 end
 
 -- ---------------------------------------------------------------- colour
@@ -222,7 +225,7 @@ local function classOr(class: string?): string?
 	if class ~= nil and tones.Classes[class] then
 		return class
 	end
-	return defaultClass()
+	return fallbackClass
 end
 
 local function paint(part: BasePart, colour3: Color3, materialName: string?)
@@ -233,33 +236,87 @@ local function paint(part: BasePart, colour3: Color3, materialName: string?)
 	end
 end
 
--- the slab's up side in its tone
-local function colourSlab(slab: BasePart, piece: Grill.Piece, now: number)
-	local class = classOr(stringAttr(slab, MEAT_CLASS))
-	if class == nil then
-		return
+-- one grill piece's slab as this client reads it: the decoded piece and its meat class (read again after any attribute
+-- change on the slab) and what its parts last showed (ColourMemo)
+type SlabState = {
+	decoded: boolean,
+	piece: Grill.Piece?,
+	meatClass: string?,
+	memo: ColourMemo.Memo,
+	scope: Scope.Scope,
+}
+local slabStates: { [Instance]: SlabState } = {}
+
+local function slabStateOf(slab: BasePart): SlabState
+	local known = slabStates[slab]
+	if known ~= nil then
+		return known
 	end
-	local look = Grill.look(piece, now, grillCfg)
-	local colour3, materialName = FoodTone.part(tones, class, TONE_ROLE, look.top, look.topFraction)
-	paint(slab, colour3, materialName)
+	local scope = Scope.new()
+	local made: SlabState = { decoded = false, piece = nil, meatClass = nil, memo = ColourMemo.new(), scope = scope }
+	slabStates[slab] = made
+	scope:add(slab.AttributeChanged:Connect(function()
+		made.decoded = false
+		ColourMemo.reset(made.memo)
+	end))
+	scope:add(slab.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			slabStates[slab] = nil
+			scope:clean()
+		end
+	end))
+	return made
 end
 
-local function colour(model: Model, piece: Grill.Piece, now: number, given: string?)
-	local class = classOr(if given ~= nil then given else stringAttr(model, MEAT_CLASS))
+-- the slab's piece decoded from its attributes (nil when it has none), once per change
+local function readSlab(state: SlabState, slab: BasePart): Grill.Piece?
+	if not state.decoded then
+		state.decoded = true
+		state.piece = Grill.decode(slab:GetAttributes())
+		state.meatClass = stringAttr(slab, MEAT_CLASS)
+	end
+	return state.piece
+end
+
+-- the slab's up side in its tone
+local function colourSlab(slab: BasePart, state: SlabState, piece: Grill.Piece, now: number)
+	local class = classOr(state.meatClass)
 	if class == nil then
 		return
 	end
-	-- the up side shows the look's top, the down side its edge (a one-sided side shows its cooked face on both)
+	ColourMemo.begin(state.memo, toneEpoch, nil, nil, class)
+	local look = Grill.look(piece, now, grillCfg)
+	if ColourMemo.changed(state.memo, 1, look.top, look.topFraction) then
+		local colour3, materialName = FoodTone.part(tones, class, TONE_ROLE, look.top, look.topFraction)
+		paint(slab, colour3, materialName)
+	end
+end
+
+-- the up side shows the look's top, the down side its edge (a one-sided side shows its cooked face on both); a side's
+-- parts are painted only when its stage or fraction has moved since they were last painted
+local function colour(model: Model, state: SlabState, piece: Grill.Piece, now: number)
+	local class = classOr(state.meatClass)
+	if class == nil then
+		return
+	end
+	local parts = colouredParts(model)
+	ColourMemo.begin(state.memo, toneEpoch, model, parts, class)
 	local look = Grill.look(piece, now, grillCfg)
 	local up = 3 - piece.down
-	local stage: { [number]: string } = {}
-	local fraction: { [number]: number? } = {}
-	stage[up], fraction[up] = look.top, look.topFraction
-	stage[piece.down], fraction[piece.down] = look.edge, look.edgeFraction
-	for _, c in colouredParts(model) do
-		local s = stage[c.side]
-		if s ~= nil then
-			local colour3, materialName, transparency = FoodTone.part(tones, class, c.role, s, fraction[c.side])
+	local stage1, fraction1, stage2, fraction2 = look.edge, look.edgeFraction, look.top, look.topFraction
+	if up == 1 then
+		stage1, fraction1, stage2, fraction2 = look.top, look.topFraction, look.edge, look.edgeFraction
+	end
+	local paint1 = ColourMemo.changed(state.memo, 1, stage1, fraction1)
+	local paint2 = ColourMemo.changed(state.memo, 2, stage2, fraction2)
+	if not (paint1 or paint2) then
+		return
+	end
+	for _, c in parts do
+		local on = if c.side == 1 then paint1 elseif c.side == 2 then paint2 else false
+		if on then
+			local s, f = if c.side == 1 then stage1 else stage2, if c.side == 1 then fraction1 else fraction2
+			local colour3, materialName, transparency = FoodTone.part(tones, class, c.role, s, f)
 			paint(c.part, colour3, materialName)
 			if transparency ~= nil then
 				c.part.Transparency = transparency
@@ -376,32 +433,37 @@ local function smokeAndSizzle(key: string, pieces: { Grill.Piece }, near: boolea
 	end
 end
 
--- one grill's pieces: the near ones colour every frame (the far ones when `far`), and come back for its smoke
-local function colourGrill(grill: Instance, eye: Vector3, now: number, far: boolean): ({ Grill.Piece }, boolean)
-	local pieces, near = {}, false
+-- one grill's pieces: the near ones are read every frame and come back (in `pieces`, which the caller clears) for its
+-- smoke; the far ones are read when `far`. A piece's parts are painted as far as its sides moved (colour), its slab
+-- decoded once per attribute change (readSlab)
+local function colourGrill(grill: Instance, eye: Vector3, now: number, far: boolean, pieces: { Grill.Piece }): boolean
+	local near = false
 	for _, slab in grill:GetChildren() do
 		if slab:IsA(ROBLOX.BasePart) and slab:GetAttribute(PIECE_ID) ~= nil then
 			local part = slab :: BasePart
 			local meat = live.pieces[part]
 			local close = (part.Position - eye).Magnitude <= COLOUR_RANGE
-			local piece = if meat ~= nil or close or far then Grill.decode(part:GetAttributes()) else nil
+			local state = slabStateOf(part)
+			local piece = if meat ~= nil or close or far then readSlab(state, part) else nil
 			if piece ~= nil then
 				if close then
 					table.insert(pieces, piece)
 					near = true
 				end
 				if meat ~= nil then
-					colour(meat, piece, now, classOr(stringAttr(part, MEAT_CLASS)))
+					colour(meat, state, piece, now)
 				else
-					colourSlab(part, piece, now)
+					colourSlab(part, state, piece, now)
 				end
 			end
 		end
 	end
-	return pieces, near
+	return near
 end
 
 local farDue = 0 -- os.clock() when the slabs past ColourRange are coloured next
+local framePieces: { Grill.Piece } = {} -- one grill's near pieces, cleared per grill
+local seenGrills: { [string]: boolean } = {}
 session:add(RunService.RenderStepped:Connect(function()
 	local grills = foodFolder(E.GrillsFolder)
 	local camera = workspace.CurrentCamera
@@ -414,15 +476,16 @@ session:add(RunService.RenderStepped:Connect(function()
 	if far then
 		farDue = os.clock() + Detail.ScanSeconds
 	end
-	local seen: { [string]: boolean } = {}
+	table.clear(seenGrills)
 	for _, grill in grills:GetChildren() do
-		local pieces, near = colourGrill(grill, eye, now, far)
-		seen[grill.Name] = true
-		smokeAndSizzle(grill.Name, pieces, near, now)
+		table.clear(framePieces)
+		local near = colourGrill(grill, eye, now, far, framePieces)
+		seenGrills[grill.Name] = true
+		smokeAndSizzle(grill.Name, framePieces, near, now)
 	end
 	-- a grill whose folder went: back to rest
 	for key, f in fixtures do
-		if not seen[key] and f.overridden then
+		if not seenGrills[key] and f.overridden then
 			smokeAndSizzle(key, {}, false, now)
 		end
 	end
@@ -535,23 +598,11 @@ local function ownerOf(part: Instance): (Instance?, Model?)
 	return nil, nil
 end
 
--- a table item's target kind by its entry's FoodKind: meat, a glass, a bottle, else food (a taken piece on a plate too);
--- none without a FoodKind
-local KIND_TARGET: { [string]: string } = table.freeze({
-	[FOOD_KIND.Meat] = TARGET.Meat,
-	[FOOD_KIND.Glass] = TARGET.Glass,
-	[FOOD_KIND.Bottle] = TARGET.Bottle,
-})
+-- a table item's click target by its entry's FoodKind (a taken piece on a plate is food; a FoodKind that is not a string
+-- is food too); none without a FoodKind
 local function kindOf(item: Instance): string?
-	if item:GetAttribute(PIECE_ID) ~= nil then
-		return TARGET.Food
-	end
 	local kind = item:GetAttribute(KIND)
-	if kind == nil then
-		return nil
-	end
-	local named = if type(kind) == "string" then KIND_TARGET[kind] else nil
-	return if named ~= nil then named else TARGET.Food
+	return Interact.targetOf(if kind ~= nil then tostring(kind) else nil, item:GetAttribute(PIECE_ID) ~= nil)
 end
 
 local function classify(part: Instance, now: number): Clicked?
@@ -591,12 +642,10 @@ if MODIFIER == nil or DROP == nil or TOAST == nil then
 end
 
 local function send(intent: Interact.Intent)
-	local grill = intent.remote == INTENT.Grill
-	local gap = if grill then INTENT.GrillGap else intent.args[1]
-	if not limiter.allow(player, gap, os.clock()) then
+	if not limiter.allow(player, Interact.gapOf(intent), os.clock()) then
 		return
 	end
-	local remote = if grill then grillRemote else actRemote
+	local remote = if intent.remote == Interact.REMOTE.Grill then grillRemote else actRemote
 	remote:FireServer(table.unpack(intent.args))
 	local anim = intent.anim
 	if anim ~= nil then
@@ -638,7 +687,8 @@ local function click(position: Vector2 | Vector3)
 	local part = hitAt(character, camera, position)
 	local target = if part ~= nil then classify(part, workspace:GetServerTimeNow()) else nil
 	local root = rootOf(character)
-	local near = target ~= nil and root ~= nil and (target.at - root.Position).Magnitude <= REACH
+	local distance = if target ~= nil and root ~= nil then (target.at - root.Position).Magnitude else nil
+	local near = HandRules.reaches(distance, REACH)
 	local intent = Interact.click({
 		seated = humanoid.SeatPart ~= nil,
 		near = near,
@@ -656,7 +706,7 @@ session:add(UserInputService.InputBegan:Connect(function(input: InputObject, pro
 	end
 	-- the toast key: with any hand (brief 37 answer 32), the hand client on or off; the server joins whoever may
 	if TOAST ~= nil and input.KeyCode == TOAST then
-		send({ remote = INTENT.Act, args = { INTENT.Toast }, anim = nil })
+		send(Interact.toast())
 		return
 	end
 	if handOn() then
@@ -664,8 +714,11 @@ session:add(UserInputService.InputBegan:Connect(function(input: InputObject, pro
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		click(input.Position)
-	elseif DROP ~= nil and input.KeyCode == DROP and held() ~= nil then
-		send({ remote = INTENT.Act, args = { INTENT.Drop }, anim = nil })
+	elseif DROP ~= nil and input.KeyCode == DROP then
+		local drop = Interact.drop(held())
+		if drop ~= nil then
+			send(drop)
+		end
 	end
 end))
 -- a tap (not a drag of the camera or the thumbstick) is a click
@@ -726,7 +779,7 @@ local function raiseAt(centre: Vector3, anim: number?)
 			root.CFrame = CFrame.lookAt(at, toward)
 		end
 	end
-	if not ToolAnim.raisesOwn(anim, animId(INTENT.Toast)) then
+	if not ToolAnim.raisesOwn(anim, animId(Interact.ACT.toast)) then
 		playId(anim)
 	elseif character ~= nil then
 		raise:play(character, ToolAnim.USE.Toast)

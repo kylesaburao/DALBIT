@@ -26,6 +26,10 @@
 --   HandRules.mayUse(class, member) -> ok, reason?   a table whose spots you may place on standing: an Open one, or one
 --                                      you are a member of (your group); any other is Member. A class of nil counts as
 --                                      Assigned
+--   HandRules.mayMixHeld(isHolder, mixerKey, holderKey) -> ok, reason?   a shot mixed into a glass a diner holds out (brief
+--                                      37 answer 63, narrowed by the user, 2026-11-16: tablemates only): the holder's own, or
+--                                      by a diner seated at the same table key as the holder (the same sameness Feed
+--                                      judges); a stranger, or a holder seated nowhere, is Member
 --   HandRules.extentNear(dx, dz, sizeX, sizeZ, reach) -> boolean   whether a table top's extent (its Spots folder's
 --                                      Size, centred on its Pivot; dx, dz the flat offset to it) may hold a point within
 --                                      reach: false only when the whole top is farther, so a scan may skip that table
@@ -159,6 +163,13 @@ end
 
 function HandRules.mayUse(class: string?, member: boolean): (boolean, string?)
 	if class == Spots.CLASS.Open or member then
+		return true, nil
+	end
+	return false, R.Member
+end
+
+function HandRules.mayMixHeld(isHolder: boolean, mixerKey: string?, holderKey: string?): (boolean, string?)
+	if isHolder or (mixerKey ~= nil and mixerKey == holderKey) then
 		return true, nil
 	end
 	return false, R.Member

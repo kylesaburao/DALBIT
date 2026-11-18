@@ -286,7 +286,7 @@ local function rowKey(root: Instance, p: Instance, modelRows: boolean, cache: { 
 		local isFolder = c:IsA("Folder")
 		if isFolder or (modelRows and c:IsA("Model")) then
 			assert(
-				c.Name ~= "" and not c.Name:find("[/|\n]") and c.Name:sub(1, 1) ~= "(",
+				#c.Name > 0 and not c.Name:find("[/|\n]") and c.Name:sub(1, 1) ~= "(",
 				"Snapshot: bad name for a row key: " .. c:GetFullName()
 			)
 			table.insert(names, c.Name)

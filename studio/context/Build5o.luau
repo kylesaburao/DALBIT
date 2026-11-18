@@ -100,7 +100,7 @@ type Job = {
 	seconds: number?,
 }
 
--- the Kit the constructors require, in the DalbitBuild beside this DalbitContext (BuildRoot's first choice)
+-- the Kit the constructors require, in the DalbitBuild beside this DalbitContext (as BuildRoot finds it)
 local function kit()
 	return require(script.Parent.Parent.DalbitBuild.Kit)
 end

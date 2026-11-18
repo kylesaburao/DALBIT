@@ -194,6 +194,59 @@ test("check: the grill acts need a seat at that grill's table, nothing more", fu
 	eq(Interact.check("nonsense", facts(), CFG), false)
 end)
 
+-- ---------------------------------------------------------------- the names and the client's intents
+test("names: ACTS and GRILL list ACT's and GRILL_ACT's values, in order, and each name is its own value", function()
+	local acts = { "pick", "bite", "sip", "pour", "toast", "drop" }
+	eq(#Interact.ACTS, #acts)
+	for i, act in acts do
+		eq(Interact.ACTS[i], act, "ACTS " .. i)
+		eq(Interact.ACT[act], act, "ACT." .. act)
+	end
+	local grill = { "place", "flip", "take" }
+	eq(#Interact.GRILL, #grill)
+	for i, act in grill do
+		eq(Interact.GRILL[i], act, "GRILL " .. i)
+		eq(Interact.GRILL_ACT[act], act, "GRILL_ACT." .. act)
+	end
+end)
+
+test("toast, drop: the intents a key sends, as a click's would be", function()
+	local toast = Interact.toast()
+	eq(toast.remote, Interact.REMOTE.Act)
+	eq(toast.args[1], "toast")
+	eq(toast.anim, nil)
+	local viaClick = Interact.click(seated({ modifier = true }), nil, CFG)
+	eq(viaClick ~= nil and viaClick.args[1], "toast", "a click with the modifier is the same toast")
+	local drop = Interact.drop("Glass")
+	eq(drop ~= nil and drop.remote, Interact.REMOTE.Act)
+	eq(drop ~= nil and drop.args[1], "drop")
+	eq(drop ~= nil and drop.anim, nil, "no local gesture")
+	eq(Interact.drop(nil), nil, "nothing held: nothing to put back")
+	eq(Interact.check("drop", facts({ held = "Glass" }), CFG), Interact.drop("Glass") ~= nil, "check's rule")
+	eq(Interact.check("drop", facts({}), CFG), Interact.drop(nil) ~= nil, "check's rule, nothing held")
+end)
+
+test("gapOf: the Grill remote's acts share one limiter key, an Act's act is its own", function()
+	local place = Interact.click(seated(), { kind = "meat", key = "T1", id = "12" }, CFG)
+	local flip = Interact.click(seated(), { kind = "piece", key = "T1", pieceId = 1, pieceState = "raw" }, CFG)
+	local bite = Interact.click(seated({ held = "Food" }), nil, CFG)
+	eq(place ~= nil and Interact.gapOf(place), Interact.GRILL_GAP)
+	eq(flip ~= nil and Interact.gapOf(flip), Interact.GRILL_GAP)
+	eq(bite ~= nil and Interact.gapOf(bite), "bite")
+	eq(Interact.gapOf(Interact.toast()), "toast")
+end)
+
+test("targetOf: Meat, Glass and Bottle are their own, a piece or any other FoodKind is food, no kind none", function()
+	eq(Interact.targetOf("Meat", false), "meat")
+	eq(Interact.targetOf("Glass", false), "glass")
+	eq(Interact.targetOf("Bottle", false), "bottle")
+	eq(Interact.targetOf("Plate", false), "food")
+	eq(Interact.targetOf("Stew", false), "food")
+	eq(Interact.targetOf(nil, false), nil)
+	eq(Interact.targetOf(nil, true), "food", "a taken piece, whatever its FoodKind")
+	eq(Interact.targetOf("Meat", true), "food", "a piece wins over its FoodKind")
+end)
+
 -- ---------------------------------------------------------------- limiter
 test("limiter: one act of a kind per gap, per diner; kinds apart; unknown acts refused", function()
 	local l = Interact.limiter({ bite = 1, sip = 1 })
