@@ -2,22 +2,27 @@
 
 A cut is the parts version's piece (FoodMeat.meat): Kit.Food.Models.Cuts[cut] sizes, the wave, the curled ends, the
 ragged outline and, on the thick cut, the fat cap along one long side (plan +y, Roblox -Z, as FoodMeat lays it). Each
-stage of a piece is seven meshes:
+stage of a piece is six meshes:
 
 - per side (1 the down side, Kit SideDown; 2 the up side, SideUp) a `tone` mesh (the lean) and a `fat` mesh (the fat
   cap, seams, streaks and flecks) that partition that side's surface exactly (one constrained triangulation, its faces
   split by region: no stacked or coplanar surfaces). Their colour maps are near-neutral detail with a mean near white,
-  so the runtime's SurfaceAppearance.Color from FoodTone.part (role "tone" or "fat") gives today's ramp colour;
-- per side a `sear` overlay (grill marks and browning in the colour map's alpha), standing off the surface as far as
-  the parts' sear marks' top face (Sear.T x (Proud + 1/2)), faded in by the runtime's transparency (FoodTone "sear");
-- the `solid` cut face: the wall between the two crusts (each SideT deep, part of its side's tone and fat meshes), in
-  the cut's real lean and fat colours, banded as the parts' interior bands.
+  so the runtime's SurfaceAppearance.Color from FoodTone.part (role "tone" or "fat") gives today's ramp colour. The
+  walls round the piece belong to the sides too, split at mid-depth (the top half side 2's, the bottom half side 1's),
+  so a cooked piece browns all over: a cut wall's lean and fat by the cut's layers (the belly's Bands, wavering along
+  the wall) or its fat cap, the rest lean;
+- per side a `sear` overlay (grill-bar marks and browning in the colour map's alpha), standing off the surface as far
+  as the parts' sear marks' top face (Sear.T x (Proud + 1/2)), faded in by the runtime's transparency (FoodTone "sear").
 
 Pieces: the whole strip as laid or grilled (STRIP_STAGE) and the piece a diner holds, one stage per bite left
 (HELD_STAGE: with k of Bites.Default bites left, (Bites.Default - k)/Bites.Default of its area is gone in a toothed
 arc; at none left it vanishes). Every strip is cut into bites on the grill (brief 73), so a held piece of either cut is
-a bite: the strip's middle BITE_SHARE_OF_STRIP of its length, cut square at both ends, in the strip's own draw (the
-same seed: the same marbling and outline).
+a bite: the strip's middle `share` of its length (the dump's variant.share: three fixed lengths per cut, short, mid and
+long, from Kit.Food.Grill.Strip's MinPiece and BiteMax; the runtime shows the nearest, never stretched), cut square at
+both ends, in the strip's own draw (the same seed: the same marbling and outline). A bite is taken into the piece's
+longer side, from its -y end where that is the longer (the thick cut's fat cap, on +y, is eaten last). A bite's plan is
+fitted to the parts bite's box (the dump's), and only the strip's own edges are rounded: its cut ends and the bitten
+edge stand as flat walls.
 
 Every size is read from the values the spec dump carries (Kit.Food.Models, Kit.Food.Eat): see `values(ctx)`. The
 modelling choices below (marbling styles, mesh densities) are this module's own and named where they are set.
@@ -36,9 +41,6 @@ HELD_STAGE = "b%d"  # a held piece's stage by bites left (the dump's b<k>); none
 SIDE_DOWN_KEY, SIDE_UP_KEY = "SideDown", "SideUp"  # Kit.Food.Models' side numbers, by key
 ROLE_TONE, ROLE_FAT, ROLE_SEAR, ROLE_SOLID = "tone", "fat", "sear", "solid"
 PIECE_STRIP, PIECE_BITE = "strip", "bite"
-# brief 73: a strip is cut into Kit.Food.Grill.Strip.Pieces bites (4), a bite a quarter of it; the dump's values carry
-# no Grill table yet, so the share is written here (FoodMeat.meat draws a cut bite at the piece's own len share)
-BITE_SHARE_OF_STRIP = 0.25
 
 # ---- modelling choices
 EDGE_ROUND = 0.6  # the rounded rim's radius as a share of the crust depth SideT
@@ -51,10 +53,12 @@ WALL_STEP_SHARE = 0.03  # outline point spacing as a share of the piece's width
 CORNER_PASSES = 2  # corner rounding passes on the outline
 END_JAG = 0.012  # an end's raggedness as a share of L
 BITE_ACROSS = 0.08  # the jaw's centre off the piece's middle, as a share of its width (a bite is rarely square)
-SEAR_GRID_SHARE = 0.12  # the sear overlay's point spacing as a share of the width
-SURFACE_GRID_SHARE = 0.09  # the lean/fat surface's background point spacing as a share of the width
-CAP_FACE_SHARE = 0.5  # a cap wall facing +y more than this is the cap's outer face (tinted), not a cut end
-STREAK_STEP = 0.01  # studs, the longest step along a fat thread's centreline
+SEAR_GRID_SHARE = 0.15  # the sear overlay's point spacing as a share of the width
+SURFACE_GRID_SHARE = 0.11  # the lean/fat surface's background point spacing as a share of the width
+STREAK_STEP = 0.014  # studs, the longest step along a fat thread's centreline
+BAND_VARY = 0.55  # a wall band's thickness swings this share either way along the wall (the layers waver)
+BAND_WAVES = 14.0  # the bands' swings per stud along the wall
+FLECK_WOBBLE = 0.5  # a fleck's outline wobble (an irregular blob, not an oval)
 UV_PAD = 0.012  # atlas UV between islands (12 px at 1024: the bake's dilation stays inside it)
 # the juice trace a raw strip leaves on its plate (see trace)
 TRACE_NAME = "Trace"  # the trace mesh's token after the plate's NAME
@@ -68,41 +72,50 @@ JUICE_LIFT = 0.0008  # studs the trace stands off the plate (clear of the stone,
 # scatter, bend (radians per stud at full noise), branch chance); bottom_*: the down face's own (None = the up face's:
 # a shaved slice's fat shows through both faces); flecks: the share of the Kit's fleck counts (Flecks.Top / Bottom)
 # drawn at Flecks.R times fleck_scale; seams: the Kit's Seams drawn along the strip; grain: the muscle fibres' run.
+# wall_bands: the cut walls show the Kit's Bands (the belly's layers), else lean; wave: the Kit Wave's amplitude
+# share (a shaved slice lies flatter than its parts' wave).
 STYLES = {
-    ("thin", "Beef"): {  # chadolbaegi (brisket): wavy fat ribbons across the slice, joined by threads
-        "ribbons": ((0.05, 0.085), (0.012, 0.042), 0.035),
-        "streaks": (10, (0.003, 0.008), (0.06, 0.16), math.pi / 2, 0.8, 12.0, 0.3),
+    ("thin", "Beef"): {  # chadolbaegi (brisket): irregular fat lacing across the slice, joined by branching threads
+        "ribbons": ((0.06, 0.11), (0.006, 0.024), 0.02),
+        "streaks": (16, (0.003, 0.006), (0.05, 0.14), math.pi / 2, 0.9, 10.0, 0.45),
         "bottom_ribbons": None,
         "bottom_streaks": None,
-        "flecks": 1.0,
-        "fleck_scale": 1.0,
+        "flecks": 0.5,
+        "fleck_scale": 0.8,
         "seams": False,
         "grain": "across",
+        "wall_bands": False,
+        "wave": 0.75,
     },
-    ("thick", "Beef"): {  # a marbled rib cut: fine lace through the lean, a fat cap
+    ("thick", "Beef"): {  # a marbled rib cut: fine branching lace through the lean, a fat cap
         "ribbons": None,
-        "streaks": (40, (0.002, 0.007), (0.06, 0.22), None, math.pi, 12.0, 0.5),
+        "streaks": (26, (0.003, 0.006), (0.05, 0.18), None, math.pi, 10.0, 0.6),
         "bottom_ribbons": None,
-        "bottom_streaks": (18, (0.002, 0.006), (0.05, 0.16), None, math.pi, 12.0, 0.4),
-        "flecks": 5.0,
-        "fleck_scale": 0.4,
+        "bottom_streaks": (12, (0.003, 0.006), (0.05, 0.14), None, math.pi, 10.0, 0.5),
+        "flecks": 2.5,
+        "fleck_scale": 0.45,
         "seams": False,
         "grain": "along",
+        "wall_bands": False,
+        "wave": 1.0,
     },
-    ("thick", "Pork"): {  # samgyeopsal (belly): fat seams along the strip, a few threads and flecks, the fat cap
+    ("thick", "Pork"): {  # samgyeopsal (belly): uneven fat seams along the strip, a few threads, the fat cap
         "ribbons": None,
-        "streaks": (5, (0.003, 0.007), (0.08, 0.2), 0.0, 0.35, 8.0, 0.2),
+        "streaks": (4, (0.003, 0.006), (0.08, 0.2), 0.0, 0.35, 8.0, 0.2),
         "bottom_ribbons": None,
-        "bottom_streaks": (3, (0.003, 0.007), (0.08, 0.2), 0.0, 0.35, 8.0, 0.0),
-        "flecks": 1.0,
+        "bottom_streaks": (3, (0.003, 0.006), (0.08, 0.2), 0.0, 0.35, 8.0, 0.0),
+        "flecks": 0.6,
         "fleck_scale": 1.0,
         "seams": True,
         "grain": "along",
+        "wall_bands": True,
+        "wave": 1.0,
     },
 }
 
-LABELS = ("TopLean", "TopFat", "BottomLean", "BottomFat", "CutFace")
-TOP_LEAN, TOP_FAT, BOTTOM_LEAN, BOTTOM_FAT, CUT_FACE = range(len(LABELS))
+LABELS = ("TopLean", "TopFat", "BottomLean", "BottomFat")
+TOP_LEAN, TOP_FAT, BOTTOM_LEAN, BOTTOM_FAT = range(len(LABELS))
+FATNESS = _meat_look.FATNESS  # the per-corner attribute: a point's share of fat round it (see build_stage)
 SEAR_NAMES = ("TopSear", "BottomSear")
 
 
@@ -176,7 +189,7 @@ class Cut:
         """The underside's height before the rim rounds it: the parts' wave, and the end segments' curl."""
         c = self.c
         u = x / self.L + 0.5
-        amp = c["Wave"]["Amp"]
+        amp = c["Wave"]["Amp"] * self.style["wave"]
         z = amp * (1 + np.sin(2 * math.pi * c["Wave"]["Cycles"] * u + self.phase))
         z = z + amp * self.noise.fbm(x * 5, y * 5, 2.0, octaves=2)  # a soft billow over the sheet
         end = self.L / 2 - self.L / c["Segments"]
@@ -224,10 +237,11 @@ class Cut:
         polys, k = [], 0
         while x < self.L / 2 + spacing[1] / 2:
             ys = np.linspace(y0, y1, 40)
-            slope = rng.uniform(-0.3, 0.3)
-            xc = x + slope * (ys - ys.mean()) + warp * n.signed(x * 7 + k * 1.7, ys * 5)
+            slope = rng.uniform(-0.2, 0.2)
+            # a slow sideways drift and a ragged width that pinches to nothing in places: lacing, not brush strokes
+            xc = x + slope * (ys - ys.mean()) + warp * n.signed(x * 3 + k * 1.7, ys * 2.5)
             w = rng.uniform(*width)
-            half = w / 2 * (0.2 + 1.3 * n(ys * 8 + k * 3.1, x * 5 + 0.5)) ** 1.6
+            half = w / 2 * np.clip(1.6 * n(ys * 9 + k * 3.1, x * 5 + 0.5) - 0.3, 0.0, 1.4) ** 1.3
             polys.append(_field.stroke(list(zip(xc, ys)), half))
             x += rng.uniform(*spacing)
             k += 1
@@ -238,8 +252,8 @@ class Cut:
         out = []
         for _ in range(count):
             r = rng.uniform(*fl["R"]) * self.style["fleck_scale"]
-            out.append(_field.blob(rng.uniform(*xr), rng.uniform(*yr), r, self.noise, 0.35,
-                                   n=9, stretch=rng.uniform(1.0, 2.2), angle=rng.uniform(0, math.pi)))
+            out.append(_field.blob(rng.uniform(*xr), rng.uniform(*yr), r, self.noise, FLECK_WOBBLE,
+                                   n=11, stretch=rng.uniform(1.0, 1.8), angle=rng.uniform(0, math.pi)))
         return out
 
     def _seams(self):
@@ -250,19 +264,20 @@ class Cut:
         lean_mid = float(lo[0]) + self.lean_w / 2
         polys = []
         for s in range(sm["Count"]):
-            line = ((s + 0.5) / sm["Count"] - 0.5) * sm["Spread"] * self.lean_w + lean_mid
+            # uneven spacing and widths: a belly's seams are never ruled stripes
+            line = ((s + 0.5 + rng.uniform(-0.35, 0.35)) / sm["Count"] - 0.5) * sm["Spread"] * self.lean_w + lean_mid
             start = (-self.L / 2 - self.W * 0.2, line + rng.uniform(-1, 1) * sm["Drift"])
             centre = _field.flow(start, math.radians(rng.uniform(-sm["Yaw"], sm["Yaw"]) / 2), self.L + self.W * 0.4,
                                  self.L / 40, self.noise, math.radians(sm["Yaw"]) * 12, 6.0)
             t = np.linspace(0, 1, len(centre))
-            w = rng.uniform(*sm["W"])
-            half = w / 2 * (0.65 + 0.7 * self.noise(t * 5 + s * 3.3, 2.2, 6.6))
+            w = rng.uniform(*sm["W"]) * rng.uniform(0.6, 1.5)
+            half = w / 2 * (0.35 + 1.1 * self.noise(t * 6 + s * 3.3, 2.2, 6.6))
             polys.append(_field.stroke(centre, half))
         return polys
 
     def marbling(self, side_up):
-        """The fat polygons of one face (plan, strip frame; the cap is cap_polygon's), or None for the down face of a
-        cut whose fat shows through both faces."""
+        """The fat polygons of one face (plan, strip frame; the cap is cap_polygon's and the seams _seams'), or None
+        for the down face of a cut whose fat shows through both faces."""
         st, fl = self.style, self.c["Flecks"]
         xr = (-self.L / 2, self.L / 2)
         lo, hi = self.sides(np.array([0.0]))
@@ -273,8 +288,6 @@ class Cut:
         spec = st["streaks"] if side_up else st["bottom_streaks"]
         polys = self._ribbons(ribbons) if ribbons else []
         polys += self._streaks(spec, xr, yr) if spec else []
-        if st["seams"] and side_up:
-            polys += self._seams()
         count = fl["Top"] if side_up else fl["Bottom"]
         polys += self._flecks(int(round(count * st["flecks"])), xr, yr)
         return polys
@@ -383,6 +396,7 @@ class PieceStage:
 
     def __init__(self, cut, outline, crop, bite, polys, shift):
         self.cut, self.shift = cut, shift
+        self.natural = outline  # the strip's own edges: only these are rounded (a cut end or a bite is a flat wall)
         self.loop2d = domain(outline, crop, bite, [p for ps in polys.values() for p in ps])
         r = cut.radius
         spacing = SURFACE_GRID_SHARE * cut.W
@@ -394,32 +408,68 @@ class PieceStage:
         self.bite = bite
 
     def lift(self, co):
-        """(top, bottom, mid) for an array of plan points of this stage (strip frame)."""
-        d, _ = _field.distance(co, self.loop2d)
+        """(top, bottom, mid) for an array of plan points of this stage (strip frame): rounded only near the strip's
+        own edges, flat-walled at a cut end and a bite."""
+        d, _ = _field.distance(co, self.natural)
         return self.cut.heights(co[:, 0], co[:, 1], d)
 
 
-def plan_piece(cut, piece, bites, bitten):
-    """The plans of a whole strip or a bite piece by bites left: Bites.Default (whole) and, when `bitten`, each fewer
-    down to 1."""
+def bite_half(cut, share):
+    """Half a bite's length: as long as FoodMeat.meat draws a cut bite (its `shared` cut): the share of L in max(1,
+    round(Segments x share)) segments, each overhanging by Overlap as the whole strip's do (Cut.reach)."""
+    return cut.L * share * (1 + (cut.c["Overlap"] - 1) / _meat_look.bite_segments(cut.c, share)) / 2
+
+
+def _jaw(loop, share, seed):
+    """The bite taking `share` of the piece's area into its longer side: from +x along a strip, from -y across a cut
+    bite wider than it is long (solved in the plan turned a quarter, -y to +x, and turned back)."""
+    a = np.asarray(loop)
+    ext = a.max(axis=0) - a.min(axis=0)
+    if ext[0] >= ext[1]:
+        return _bite.solve(loop, share, seed, across=BITE_ACROSS)
+    turned = np.stack([-a[:, 1], a[:, 0]], axis=1)  # (x, y) -> (-y, x): -y comes to +x, still counter-clockwise
+    j = np.asarray(_bite.solve(turned, share, seed, across=BITE_ACROSS))
+    return np.stack([j[:, 1], -j[:, 0]], axis=1)
+
+
+def _fit(outline, crop, polys, box):
+    """The bite's plan moved and scaled so the cropped piece's plan box is `box` (lo, hi: the parts bite's, plan
+    axes): FoodMeat's cut bite is one segment of its own width, turn and curl, so its box, not the strip's middle,
+    is the size to match."""
+    a = np.asarray(domain(outline, crop))
+    lo, hi = a.min(axis=0), a.max(axis=0)
+    t_lo, t_hi = np.asarray(box[0]), np.asarray(box[1])
+    k = (t_hi - t_lo) / (hi - lo)
+    c0, c1 = (lo + hi) / 2, (t_lo + t_hi) / 2
+
+    def f(pts):
+        return [tuple((np.asarray(q) - c0) * k + c1) for q in pts]
+
+    return f(outline), f(crop), {t: [f(q) for q in ps] for t, ps in polys.items()}
+
+
+def plan_piece(cut, piece, bites, bitten, share=None, box=None):
+    """The plans of a whole strip or a bite piece (`share` of the strip's length, fitted to the plan box `box` when
+    given) by bites left: Bites.Default (whole) and, when `bitten`, each fewer down to 1."""
     outline = cut.outline()
     top = cut.marbling(True)
     bottom = cut.marbling(False)
-    polys = {"both": top} if bottom is None else {"top": top, "bottom": bottom}
+    polys = {"both": top} if bottom is None else {"top": top, "bottom": bottom, "both": []}
+    if cut.style["seams"]:
+        polys["both"] = polys["both"] + cut._seams()  # the belly's layers run through the slice: both faces show them
     cap = cut.cap_polygon()
     if cap is not None:
         polys["cap"] = [cap]
     crop, shift = None, 0.0
     if piece == PIECE_BITE:
-        # as long as FoodMeat.meat draws a cut bite (its `shared` cut): the share of L in max(1, round(Segments x
-        # share)) segments, each overhanging by Overlap as the whole strip's do (Cut.reach)
-        segs = max(1, math.floor(cut.c["Segments"] * BITE_SHARE_OF_STRIP + 0.5))
-        half = cut.L * BITE_SHARE_OF_STRIP * (1 + (cut.c["Overlap"] - 1) / segs) / 2
+        half = bite_half(cut, share)
         big = cut.W * 3
         crop = [(-half, -big), (half, -big), (half, big), (-half, big)]
+        if box is not None:
+            outline, crop, polys = _fit(outline, crop, polys, box)
     plans = {bites: PieceStage(cut, outline, crop, None, polys, shift)}
     for left in range(bites - 1, 0, -1) if bitten else ():
-        bite = _bite.solve(plans[bites].loop2d, _bite.left_of(left, bites), cut.seed + left, across=BITE_ACROSS)
+        bite = _jaw(plans[bites].loop2d, _bite.left_of(left, bites), cut.seed + left)
         plans[left] = PieceStage(cut, outline, crop, bite, polys, shift)
     for left, p in plans.items():
         p.key = left
@@ -442,12 +492,31 @@ class _MeshData:
         self.faces.append((tuple(idx), label, tuple(uvs), attrs or {}))
 
 
-def _wall_levels(cut, top_e, bot_e, mid):
-    """A rim point's wall rows from the top edge down: the top crust's foot, mid-depth, the bottom crust's top, the
-    bottom edge."""
+def _wall_bands(cut):
+    """The wall's interior rows, bottom up: [(kind "lean"|"fat", nominal thickness, side up?)]: the Kit's Bands when
+    the style shows them (each band on the side its middle is in), else lean split at mid-depth."""
+    inner = cut.T - 2 * cut.side_t
+    if not cut.style["wall_bands"]:
+        return [("lean", inner / 2, False), ("lean", inner / 2, True)]
+    out, h = [], 0.0
+    for kind, t in cut.c["Bands"]:
+        out.append((kind, t, h + t / 2 > inner / 2))
+        h += t
+    return out
+
+
+def _wall_levels(cut, bands, top_e, bot_e, mid, arc):
+    """A rim point's wall levels from the top edge down: the top crust's foot, each band boundary (each band's
+    thickness wavering BAND_VARY along the wall, the stack keeping its depth), the bottom crust's top, the bottom
+    edge."""
     zt = mid + cut.T - cut.side_t
     zb = mid + cut.side_t
-    return [top_e, min(zt, top_e), mid + cut.T / 2, max(zb, bot_e), bot_e]
+    t = np.array([b[1] * (1 + BAND_VARY * float(cut.noise.signed(arc * BAND_WAVES + 3.1 * i, 1.7 * i, 9.2)))
+                  for i, b in enumerate(bands)])
+    t *= (zt - zb) / t.sum()
+    hi, lo = min(zt, top_e), max(zb, bot_e)
+    inner = [min(max(zb + h, lo), hi) for h in np.cumsum(t)[:-1][::-1]]
+    return [top_e, hi] + inner + [lo, bot_e]
 
 
 class Atlas:
@@ -497,11 +566,20 @@ def build_stage(cut, plan, atlas, lo, chunk, ref_loop):
         z = top if name == "top" else bot
         idx = [md.vert((co[i, 0] - plan.shift, co[i, 1], z[i])) for i in range(len(co))]
         edge = {}
-        for t, tags in zip(surf.tris, surf.tags):
-            fat = bool(tags & fat_tags)
+        is_fat = [bool(tags & fat_tags) for tags in surf.tags]
+        # each point's share of fat round it (0 inside the lean, 1 inside the fat, about a half on a boundary): the
+        # looks soften the lean-fat edge with it
+        fat_sum, all_sum = np.zeros(len(co)), np.zeros(len(co))
+        for t, fat in zip(surf.tris, is_fat):
+            for v in t:
+                fat_sum[v] += fat
+                all_sum[v] += 1
+        fatness = fat_sum / np.maximum(all_sum, 1)
+        for t, tags, fat in zip(surf.tris, surf.tags, is_fat):
             tt = t if name == "top" else t[::-1]
             md.face([idx[v] for v in tt], fat_l if fat else lean_l,
-                    [atlas.uv(name, co[v, 0] - lo[0], co[v, 1] - lo[1]) for v in tt])
+                    [atlas.uv(name, co[v, 0] - lo[0], co[v, 1] - lo[1]) for v in tt],
+                    {FATNESS: tuple(float(fatness[v]) for v in tt)})
             for k in range(3):
                 edge[(t[k], t[(k + 1) % 3])] = (fat, "cap" in tags)
         faces[name] = (surf, idx, edge, top, bot, mid)
@@ -515,7 +593,8 @@ def _key(p):
 
 def _wall(md, cut, plan, faces, atlas, chunk, ref_loop):
     """The rim's wall between the two faces' outlines (the same points), in rows: the top crust (the top face's
-    label at that edge), the interior (the cut face; on the cap's outer face, the two sides' fat), the bottom crust."""
+    label at that edge), the interior (_wall_bands: each row lean or fat of the side its half is in; through the fat
+    cap all fat), the bottom crust."""
     s, top_i, top_edge, top, bot, mid = faces["top"]
     sb, bot_i, bot_edge = faces["bottom"][:3]
     co, loop = s.co, s.loop
@@ -528,8 +607,9 @@ def _wall(md, cut, plan, faces, atlas, chunk, ref_loop):
     per = _field.perimeter(ref_loop)
     rows = {}
     _, bot_z, _ = plan.lift(sb.co)
-    for v, w in zip(loop, pair):
-        lv = _wall_levels(cut, top[v], bot_z[w], mid[v])
+    bands = _wall_bands(cut)
+    for i, (v, w) in enumerate(zip(loop, pair)):
+        lv = _wall_levels(cut, bands, top[v], bot_z[w], mid[v], float(arc[i]))
         idx = [top_i[v]] + [md.vert((co[v, 0] - plan.shift, co[v, 1], z)) for z in lv[1:-1]] + [bot_i[w]]
         rows[v] = (lv, idx)
     bottom_of = dict(zip(loop, pair))
@@ -557,23 +637,20 @@ def _wall(md, cut, plan, faces, atlas, chunk, ref_loop):
             rect = _bite_rect(plan.key, ck)
             ua, ub = bite_arc - ck * chunk, bite_arc + seg - ck * chunk
             bite_arc += seg
-        d = co[b] - co[a]
-        outward_y = -d[0] / max(float(np.linalg.norm(d)), 1e-12)  # +y share of the outward normal (right of the loop)
         top_l, bot_l = (TOP_FAT if top_fat else TOP_LEAN), (BOTTOM_FAT if bot_fat else BOTTOM_LEAN)
-        if in_cap and outward_y > CAP_FACE_SHARE:
-            # the cap's outer face is fat on both sides, split at mid-depth as FatCapUpper and FatCapLower are
-            labels = [top_l, TOP_FAT, BOTTOM_FAT, bot_l]
-        else:
-            labels = [top_l, CUT_FACE, CUT_FACE, bot_l]
-        fat_edge = 1.0 if in_cap else 0.0
+        inner = []
+        for kind, _, up in bands[::-1]:  # the interior rows, top down
+            fat = in_cap or kind == "fat"  # through the cap (its outer face and a cut end across it) all fat
+            inner.append((TOP_FAT if fat else TOP_LEAN) if up else (BOTTOM_FAT if fat else BOTTOM_LEAN))
+        labels = [top_l] + inner + [bot_l]
         floor_a, floor_b = la[-1], lb[-1]
         for r in range(len(labels)):
             q = (ia[r], ia[r + 1], ib[r + 1], ib[r])  # outward: a counter-clockwise loop's outside is on its right
             zs = (la[r] - floor_a, la[r + 1] - floor_a, lb[r + 1] - floor_b, lb[r] - floor_b)
             us = (ua, ua, ub, ub)
             uvs = [atlas.uv(rect, u, z + cut.relief) for u, z in zip(us, zs)]
-            slab = (la[r] - mid[a], la[r + 1] - mid[a], lb[r + 1] - mid[b], lb[r] - mid[b])
-            md.face(q, labels[r], uvs, {"slab_z": slab, "fat_edge": (fat_edge,) * 4})
+            fat = labels[r] in (TOP_FAT, BOTTOM_FAT)
+            md.face(q, labels[r], uvs, {FATNESS: (1.0 if fat else 0.0,) * 4})
 
 
 def sear_data(cut, plan, atlas, lo, side_up):
@@ -646,27 +723,36 @@ def meshes(ctx, mesh_prefix, cut_kind, cls, piece, seed, bitten, sear=True):
     models = v["Models"]
     cut = Cut(models, cut_kind, cls, seed)
     bites = v["Eat"]["Bites"]["Default"]
-    plans = plan_piece(cut, piece, bites, bitten)
+    share = None
+    if piece == PIECE_BITE:
+        share = ctx.item["variant"]["share"]  # the dump's: one of three fixed lengths, never stretched at run time
+        gs = v["GrillStrip"]
+        assert gs["MinPiece"] <= share <= gs["BiteMax"], "%s: a bite's share %r outside Kit.Food.Grill.Strip's" % (
+            ctx.id, share)
+    box = None
+    if piece == PIECE_BITE:
+        b = ctx.item["stages"][0]["box"]  # the parts bite's (Roblox axes; plan x is Roblox x, plan y is -z)
+        box = ((b["min"][0], -b["max"][2]), (b["max"][0], -b["min"][2]))
+    plans = plan_piece(cut, piece, bites, bitten, share, box)
     rects, lo, chunk = _surface_rects(plans)
     atlas = Atlas(rects)
     ref = plans[bites].loop2d
     side_down, side_up = models[SIDE_DOWN_KEY], models[SIDE_UP_KEY]
     sv = models["Sear"]
     sear_off = sv["T"] * (sv["Proud"] + 0.5)
-    looks = _meat_look.Looks(models, cut, cls, seed, ref, piece == PIECE_BITE)
+    looks = _meat_look.Looks(models, cut, cls, seed, ref)
     out = {}
     for left, p in plans.items():
         prefix = mesh_prefix + ("" if left == bites else "Bitten%d" % (bites - left))
         md = build_stage(cut, p, atlas, lo, chunk, ref)
         row = []
         for label, lname in enumerate(LABELS):
+            if not any(f[1] == label for f in md.faces):
+                continue  # a piece with no fat on a side (a short bite between seams)
             obj = to_object(prefix + lname, md, label)
             looks.dress(obj, lname)
-            if label == CUT_FACE:
-                row.append((obj, ROLE_SOLID, None))
-            else:
-                side = side_up if lname.startswith("Top") else side_down
-                row.append((obj, ROLE_FAT if lname.endswith("Fat") else ROLE_TONE, side))
+            side = side_up if lname.startswith("Top") else side_down
+            row.append((obj, ROLE_FAT if lname.endswith("Fat") else ROLE_TONE, side))
         for up, sname in ((True, SEAR_NAMES[0]), (False, SEAR_NAMES[1])):
             if sear:
                 obj = to_object(prefix + sname, sear_data(cut, p, atlas, lo, up), None, sear_off)
@@ -678,7 +764,7 @@ def meshes(ctx, mesh_prefix, cut_kind, cls, piece, seed, bitten, sear=True):
 
 # one roughness over each mesh (a shared swatch): its look's
 ROUGHNESS = {ROLE_TONE: _meat_look.LEAN_ROUGHNESS, ROLE_FAT: _meat_look.FAT_ROUGHNESS,
-             ROLE_SOLID: _meat_look.CUT_ROUGHNESS, ROLE_SEAR: _meat_look.SEAR_ROUGHNESS}
+             ROLE_SEAR: _meat_look.SEAR_ROUGHNESS}
 
 
 def tag(ctx, row, stages, model=None):
@@ -690,6 +776,20 @@ def tag(ctx, row, stages, model=None):
         out.append(ctx.tag(obj, role, stages=stages, maps=maps, model=model, uniform={"roughness": ROUGHNESS[role]},
                            **kw))
     return out
+
+
+def piece_name(strip, length):
+    """A held bite's upload prefix from its strip module and length: MeatThickBeef, "short" -> PieceThickBeefShort."""
+    return "Piece" + strip.NAME[len("Meat"):] + length.capitalize()
+
+
+def held(ctx, name, strip, length):
+    """A held bite of the strip module `strip`'s cut (the dump's piece_<cut>_<length>: its variant names the cut, class
+    and share), a stage HELD_STAGE per bite left, in the strip's draw."""
+    variant = ctx.item["variant"]
+    assert variant["length"] == length, "%s: the dump's length %r, the module's %r" % (
+        ctx.id, variant["length"], length)
+    return build(ctx, name, variant["cut"], variant["class"], PIECE_BITE, strip.SEED, held=True, bitten=True)
 
 
 def build(ctx, mesh_prefix, cut_kind, cls, piece, seed, held, bitten):

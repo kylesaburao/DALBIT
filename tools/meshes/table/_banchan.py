@@ -29,6 +29,8 @@ SINK = 0.25  # a piece settles this share of its thickness into what it lands on
 WALL_GAP = 0.006  # studs a piece keeps off the bowl's inside
 POOL_SHARE = 0.25  # the sauce pool's depth as a share of Pile.BaseH (pieces rest on the floor, half in it)
 POOL_LEFT = {6: 1.0, 5: 1.0, 4: 0.85, 3: 0.7, 2: 0.5, 1: 0.32}  # the pool's depth share by portions left (a 6 dish)
+POOL_SPREAD = 0.45  # the pool's reach at its last portion as a share of its full reach (it shrinks as it is mopped up)
+HEAP_STRETCH_MAX = 1.5  # the most the full pile is drawn taller to stand as high as the parts' full dish
 FILM = 0.0025  # studs, the thinnest sauce film
 BIT_SCALE = 0.55  # the last bits are torn pieces this much of a piece's size
 SMEAR_DRAG = 2.2  # the smear's length over its width: dragged by the chopsticks
@@ -439,16 +441,20 @@ def build(ctx, kind, colours, seed, bowl_name, food_name):
             p.band = band
             p.top = float(p.v[:, 2].max())
             pieces.append(p)
-    # the heap stands as high as the parts' full dish (the dump's first stage box), pressed down if it would not
+    # the heap stands as high as the parts' full dish (the dump's first stage box): pressed down, or drawn up (at most
+    # HEAP_STRETCH_MAX) where the dropped pile settled lower
     top_now = max(p.top for p in pieces)
     top_parts = src_stages[0]["box"]["max"][1]
-    if top_now > top_parts:
-        k = (top_parts - dish.floor) / (top_now - dish.floor)
+    k = min((top_parts - dish.floor) / (top_now - dish.floor), HEAP_STRETCH_MAX)
+    if abs(k - 1) > 1e-3:
         for p in pieces:
+            if k > 1 and p.band == 3:
+                continue  # the last bits stay lying in the smear
             ground = np.vectorize(dish.surface)(np.hypot(p.v[:, 0], p.v[:, 1]))
             p.v[:, 2] = ground + np.maximum(p.v[:, 2] - ground, 0) * k
             p.top = float(p.v[:, 2].max())
-    eatable = sorted([p for p in pieces if p.band < 3], key=lambda p: (p.band, -p.top))
+    # eaten from the top down, the highest piece first, so every portion lowers the pile
+    eatable = sorted([p for p in pieces if p.band < 3], key=lambda p: -p.top)
     bits = [p for p in pieces if p.band == 3]
 
     # the sauce: a pool under the pile, lower as the dish empties; at none left a dragged smear and droplets
@@ -456,7 +462,8 @@ def build(ctx, kind, colours, seed, bowl_name, food_name):
     for left in range(portions, 0, -1):
         share = POOL_LEFT.get(round(left * 6 / portions), POOL_LEFT[1])
         level = dish.floor + max((pool_top - dish.floor) * share, FILM)
-        reach = min(dish.inside(level) - WALL_GAP, pile["LayerReach"] * ri * (0.8 + 0.25 * share))
+        reach = min(dish.inside(level) - WALL_GAP, pile["LayerReach"] * ri * (0.8 + 0.25 * share)) * (
+            POOL_SPREAD + (1 - POOL_SPREAD) * share)
         outline = disc_points(reach, 0.012, noise, 0.04 * (1 - share))
 
         def z_of(x, y, edge, level=level):
