@@ -12,7 +12,22 @@ use crate::source::long_string;
 /// The modules of the boutique's shop constructor, files of studio/context by name. The first is the module the harness
 /// builds from; each one after it is a sibling it requires as `require(script.Parent.<Name>)`, which the harness loads
 /// once, on first require, through the same environment. A split of `Shops` adds its sibling modules here.
-pub const SHOPS_MODULES: &[&str] = &["Shops"];
+pub const SHOPS_MODULES: &[&str] = &[
+    "Shops",
+    "ShopsValues",
+    "ShopsFrame",
+    "ShopsSign",
+    "ShopsFixtures",
+    "ShopsConvenience",
+    "ShopsNoodle",
+    "ShopsTea",
+    "ShopsFlower",
+    "ShopsBooks",
+    "ShopsPhone",
+    "ShopsVitrine",
+    "ShopsBoutique",
+    "ShopsPolish",
+];
 
 const HARNESS: &str = "studio/context/tests/boutique.luau";
 const CONTEXT: &str = "studio/context";
@@ -110,7 +125,8 @@ mod tests {
                 "loads = (loads or 0) + 1\nreturn { loads = loads }".to_owned(),
             ),
         ]);
-        let chunk = chunk(&repo, &["Shops", "FixtureA", "FixtureB"], &over).unwrap_or_else(|e| panic!("{e}"));
+        let modules: Vec<&str> = SHOPS_MODULES.iter().copied().chain(["FixtureA", "FixtureB"]).collect();
+        let chunk = chunk(&repo, &modules, &over).unwrap_or_else(|e| panic!("{e}"));
         let code = run(&chunk, &DRIVER_FLAGS).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(code, 0, "the boutique harness failed with the fixture siblings");
     }
