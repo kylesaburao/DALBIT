@@ -9,10 +9,10 @@ use std::io::{self, Write};
 
 use super::gap::{cmp_f, min_f, verdict};
 use crate::consts::{
-    CLEAR_PRIMARY, CLUB_ARRAYS, CORONA, CORONA_CLEAR, GLASS_IN, HALO_INNER, HALO_INNER_CABLES, HALO_OUTER,
-    HALO_OUTER_CABLES, HWA_CEILING_CLEAR, HWA_CEILING_SERVICES, HWA_DOWN_SEATING, HWA_DOWN_WALK, HWA_DUCT,
+    _OVERHEAD, _WALLS, CLEAR_PRIMARY, CLUB_ARRAYS, CORONA, CORONA_CLEAR, GLASS_IN, HALO_INNER, HALO_INNER_CABLES,
+    HALO_OUTER, HALO_OUTER_CABLES, HWA_CEILING_CLEAR, HWA_CEILING_SERVICES, HWA_DOWN_SEATING, HWA_DOWN_WALK, HWA_DUCT,
     HWA_EXIT_SIGNS, HWA_HOOD_RODS, INT_WALL, INT_X, PARTITION_Y, PLATE, ROOM_DOWNLIGHTS, SPEAK_DOOR, UMBRA_DOOR_LEAF,
-    WALK_STEP, Walls, _OVERHEAD, _WALLS, overhead_gap,
+    WALK_STEP, Walls, overhead_gap,
 };
 use crate::draw::eclipse::halo_point;
 use crate::num::{Int, Num};
@@ -140,9 +140,7 @@ pub fn umbra_spine_report(reg: &Registry, out: &mut impl Write) -> io::Result<us
     let boxes: Vec<SpineBox> = reg
         .obst
         .iter()
-        .filter(|o| {
-            o.level == Level::Lower && o.rect[0] >= w - TOLERANCE && o.rect[1] < hi && o.rect[3] > lo
-        })
+        .filter(|o| o.level == Level::Lower && o.rect[0] >= w - TOLERANCE && o.rect[1] < hi && o.rect[3] > lo)
         .map(|o| SpineBox {
             rect: o.rect,
             name: o.name.clone(),

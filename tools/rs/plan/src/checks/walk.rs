@@ -80,7 +80,11 @@ pub fn walk_obstacles(reg: &Registry, level: Level) -> Obstacles {
         // the solid perimeter wall west of INT_X; east of it UMBRA and ECLIPSE run to their tinted glass, registered
         // as solid (TINTED_GLASS)
         let w = LOWER_WALL[1];
-        vec![[-far, -far, w, far], [-far, -far, INT_X, w], [-far, PLATE - w, INT_X, far]]
+        vec![
+            [-far, -far, w, far],
+            [-far, -far, INT_X, w],
+            [-far, PLATE - w, INT_X, far],
+        ]
     };
     let (a, b) = (*CROSS_ARM / 2, CROSS_SPAN / 2);
     let [cx, cy] = *CROSS;
@@ -119,13 +123,19 @@ pub fn need(width: Num) -> f64 {
 
 /// The grid's side count: `int(PLATE / WALK_STEP)`.
 fn grid_n() -> i64 {
-    py::int(PLATE / WALK_STEP).as_int().unwrap_or_else(|| unreachable!("int() gives an int"))
+    py::int(PLATE / WALK_STEP)
+        .as_int()
+        .unwrap_or_else(|| unreachable!("int() gives an int"))
 }
 
 /// `snap(pt)`: the grid point nearest `pt`, `round(pt / WALK_STEP)` each way (half to even).
 #[must_use]
 pub fn snap(pt: [Num; 2]) -> (i64, i64) {
-    let cell = |v: Num| py::round(Float((v / WALK_STEP).f())).as_int().unwrap_or_else(|| unreachable!("round() gives an int"));
+    let cell = |v: Num| {
+        py::round(Float((v / WALK_STEP).f()))
+            .as_int()
+            .unwrap_or_else(|| unreachable!("round() gives an int"))
+    };
     (cell(pt[0]), cell(pt[1]))
 }
 
@@ -340,7 +350,10 @@ impl Field {
         let mut stack = vec![(si, sj)];
         while let Some((i, j)) = stack.pop() {
             for (ii, jj) in [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)] {
-                if (0..=n).contains(&ii) && (0..=n).contains(&jj) && !seen.contains(ii, jj) && self.walkable(ii, jj, need)
+                if (0..=n).contains(&ii)
+                    && (0..=n).contains(&jj)
+                    && !seen.contains(ii, jj)
+                    && self.walkable(ii, jj, need)
                 {
                     let at = seen.at(ii, jj);
                     seen.cells[at] = true;
@@ -388,7 +401,12 @@ pub fn summary_line(level: Level, targets: usize, start: [Num; 2], bad: usize) -
 #[must_use]
 pub fn unreachable_line(t: &TargetReg) -> String {
     let pts: Vec<String> = t.points.iter().map(|p| tuple_repr(p)).collect();
-    format!("  UNREACHABLE at width {}: {} [{}]", repr(t.width), t.name, pts.join(", "))
+    format!(
+        "  UNREACHABLE at width {}: {} [{}]",
+        repr(t.width),
+        t.name,
+        pts.join(", ")
+    )
 }
 
 /// render_plan.py:3812 `walk_report`: flood-fills each floor from its arrival point over the walk grid; every
@@ -434,11 +452,12 @@ mod tests {
     }
 
     #[test]
-    fn an_open_floor_reaches_a_target_in_the_middle() {
-        let reg = registry_with(&[("mid", [Int(120), Int(120)], 12)]);
+    fn an_open_floor_reaches_a_target_in_the_open() {
+        // (70, 70) is clear of the columns and the centre column's arms
+        let reg = registry_with(&[("open", [Int(70), Int(70)], 12)]);
         let reached = flood(&reg, Level::Main, Int(12), arrival(Level::Main));
         assert!(!reached.is_empty());
-        assert!(reached.around([Int(120), Int(120)]));
+        assert!(reached.around([Int(70), Int(70)]));
     }
 
     #[test]
@@ -454,12 +473,12 @@ mod tests {
             String::from_utf8(out).unwrap()
         };
         let lines: Vec<&str> = report.lines().collect();
-        assert_eq!(
-            lines[0],
-            "walkability main: 1 targets from (68.0, 138), 1 unreachable"
-        );
+        assert_eq!(lines[0], "walkability main: 1 targets from (68.0, 138), 1 unreachable");
         assert_eq!(lines[1], "  UNREACHABLE at width 6: beyond [(180, 120)]");
-        assert_eq!(lines[2], "walkability lower: 0 targets from (82.0, 100.0), 0 unreachable");
+        assert_eq!(
+            lines[2],
+            "walkability lower: 0 targets from (82.0, 100.0), 0 unreachable"
+        );
     }
 
     #[test]
@@ -489,7 +508,8 @@ mod tests {
     fn clearance_is_capped() {
         let reg = Registry::new();
         let field = Field::new(&walk_obstacles(&reg, Level::Main));
-        assert!((field.clearance(240, 240, 6.0) - 6.0).abs() < f64::EPSILON);
+        // grid point (140, 140) is plan point (70, 70), clear of every column and arm
+        assert!((field.clearance(140, 140, 6.0) - 6.0).abs() < f64::EPSILON);
     }
 
     #[test]

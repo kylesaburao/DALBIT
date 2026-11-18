@@ -8,9 +8,8 @@ use std::io::{self, Write};
 
 use super::gap::{max_num, min_f, rect_gap, verdict};
 use crate::consts::{
-    CART_RECT, CHANNEL_CUBE_INSET, CHANNELS, CLEAR_AISLE, CLEAR_PRIMARY, CORE, CORE_DOOR, CROSS, CROSS_ARM,
-    CROSS_SPAN, GAME_REACH, GAME_TABLE, HALL_PLANTERS, KITCHEN, LEAN_RAILS, PEDESTAL_W, TELESCOPES, VOID, WAIT_LOUNGE,
-    WINE_WALL,
+    CART_RECT, CHANNEL_CUBE_INSET, CHANNELS, CLEAR_AISLE, CLEAR_PRIMARY, CORE, CORE_DOOR, CROSS, CROSS_ARM, CROSS_SPAN,
+    GAME_REACH, GAME_TABLE, HALL_PLANTERS, KITCHEN, LEAN_RAILS, PEDESTAL_W, TELESCOPES, VOID, WAIT_LOUNGE, WINE_WALL,
 };
 use crate::num::{Float, Int, Num};
 use crate::py;
@@ -70,18 +69,15 @@ fn nearest_neighbour<'a>(pairs: impl Iterator<Item = (f64, &'a str)>) -> (Num, &
 /// # Panics
 /// When no piece has such a name, as `min()` of nothing raises.
 fn pt_gap(items: &[&Obst], pt: [Num; 2], names: &[&str]) -> Num {
-    Float(min_f(
-        items
-            .iter()
-            .filter(|q| names.contains(&q.name.as_str()))
-            .map(|q| {
-                let [x0, y0, x1, y1] = q.rect;
-                py::hypot(
-                    py::max_from(Int(0), [x0 - pt[0], pt[0] - x1]),
-                    py::max_from(Int(0), [y0 - pt[1], pt[1] - y1]),
-                )
-            }),
-    ))
+    Float(min_f(items.iter().filter(|q| names.contains(&q.name.as_str())).map(
+        |q| {
+            let [x0, y0, x1, y1] = q.rect;
+            py::hypot(
+                py::max_from(Int(0), [x0 - pt[0], pt[0] - x1]),
+                py::max_from(Int(0), [y0 - pt[1], pt[1] - y1]),
+            )
+        },
+    )))
 }
 
 /// The first point of the last main-floor target with this name (`{t[1]: t[2][0] ...}[name]`).
@@ -100,11 +96,14 @@ fn target_point(reg: &Registry, name: &str) -> [Num; 2] {
 /// The pairs `(label, gap, need)` that bind the extras.
 fn pairs(reg: &Registry, items: &[&Obst]) -> Vec<(&'static str, Num, Num)> {
     let (p, a) = (CLEAR_PRIMARY, CLEAR_AISLE);
-    let rects_named = |name: &str| -> Vec<[Num; 4]> {
-        items.iter().filter(|q| q.name == name).map(|q| q.rect).collect()
-    };
+    let rects_named =
+        |name: &str| -> Vec<[Num; 4]> { items.iter().filter(|q| q.name == name).map(|q| q.rect).collect() };
     let waiting_lounge_second = if WAIT_LOUNGE[2] == CORE[0] {
-        ("waiting lounge ↔ kitchen (passage mouth)", KITCHEN[1] - WAIT_LOUNGE[3], a)
+        (
+            "waiting lounge ↔ kitchen (passage mouth)",
+            KITCHEN[1] - WAIT_LOUNGE[3],
+            a,
+        )
     } else {
         ("waiting lounge ↔ core door jamb", CORE_DOOR[0] - WAIT_LOUNGE[2], Int(0))
     };
@@ -205,14 +204,18 @@ fn pairs(reg: &Registry, items: &[&Obst]) -> Vec<(&'static str, Num, Num)> {
         pairs.push((
             "telescopes ↔ loungers",
             Float(min_f(
-                telescopes.iter().flat_map(|t| loungers.iter().map(move |q| rect_gap(t, q))),
+                telescopes
+                    .iter()
+                    .flat_map(|t| loungers.iter().map(move |q| rect_gap(t, q))),
             )),
             a,
         ));
         pairs.push((
             "loungers ↔ lean rail",
             Float(min_f(
-                LEAN_RAILS.iter().flat_map(|r| loungers.iter().map(move |q| rect_gap(r, q))),
+                LEAN_RAILS
+                    .iter()
+                    .flat_map(|r| loungers.iter().map(move |q| rect_gap(r, q))),
             )),
             a,
         ));
@@ -256,7 +259,12 @@ pub fn extras_report(reg: &Registry, out: &mut impl Write) -> io::Result<()> {
                 .map(move |q| (rect_gap(&p.rect, &q.rect), q.name.as_str()))
         }));
         seen.push(o.name.as_str());
-        writeln!(out, "  {} {}  to {to}", pad(&o.name, NAME_WIDTH), fixed_width(gap, 5, 1))?;
+        writeln!(
+            out,
+            "  {} {}  to {to}",
+            pad(&o.name, NAME_WIDTH),
+            fixed_width(gap, 5, 1)
+        )?;
     }
     for (label, g, need) in pairs(reg, &items) {
         writeln!(

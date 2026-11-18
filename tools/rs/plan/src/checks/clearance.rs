@@ -1,5 +1,5 @@
-//! The clearance report: render_plan.py:3887 `clearance_report` (the original) and its 5c3 wrapper at :4230, which
-//! adds the restroom pairs, the lift lobby's benches and the main lobby's vitrine (:4262 `_vitrine_report`).
+//! The clearance report: render_plan.py:3887 `_clearance_orig` (the original `clearance_report`) and its 5c3 wrapper
+//! (:4230), which adds the restroom pairs, the lift lobby's benches and the main lobby's vitrine (:4262 `_vitrine_report`).
 //!
 //! # What it prints
 //!
@@ -119,10 +119,7 @@ fn column_gaps(reg: &Registry) -> Vec<Gap> {
         for &[px, qy] in COLS.iter() {
             let inside = x0 <= px - COL_R && px + COL_R <= x1 && y0 <= qy - COL_R && qy + COL_R <= y1;
             let g = if o.kind == Kind::Room && inside {
-                py::min_from(
-                    px - COL_R - x0,
-                    [x1 - px - COL_R, qy - COL_R - y0, y1 - qy - COL_R],
-                )
+                py::min_from(px - COL_R - x0, [x1 - px - COL_R, qy - COL_R - y0, y1 - qy - COL_R])
             } else {
                 point_rect_dist(&o.rect, px, qy) - COL_R
             };
@@ -170,14 +167,32 @@ fn ring_gaps(reg: &Registry) -> Vec<Gap> {
         to: format!("ring {}", column_name(px, qy)),
     };
     let mut rings = Vec::new();
-    for o in reg.obst.iter().filter(|o| o.level == Level::Lower && o.kind == Kind::Item) {
+    for o in reg
+        .obst
+        .iter()
+        .filter(|o| o.level == Level::Lower && o.kind == Kind::Item)
+    {
         for &[px, qy] in CLUB_COL_RINGS.iter() {
-            rings.push(ring(&o.name, point_rect_dist(&o.rect, px, qy) - *CLUB_COL_RING_R, px, qy));
+            rings.push(ring(
+                &o.name,
+                point_rect_dist(&o.rect, px, qy) - *CLUB_COL_RING_R,
+                px,
+                qy,
+            ));
         }
     }
-    for s in reg.sectors.iter().filter(|s| s.level == Level::Lower && s.kind == Kind::Item) {
+    for s in reg
+        .sectors
+        .iter()
+        .filter(|s| s.level == Level::Lower && s.kind == Kind::Item)
+    {
         for &[px, qy] in CLUB_COL_RINGS.iter() {
-            rings.push(ring(&s.name, Float(sector_dist(px, qy, &s.sector)) - *CLUB_COL_RING_R, px, qy));
+            rings.push(ring(
+                &s.name,
+                Float(sector_dist(px, qy, &s.sector)) - *CLUB_COL_RING_R,
+                px,
+                qy,
+            ));
         }
     }
     rings
@@ -302,7 +317,7 @@ fn gap_line(kind: &str, gp: &Gap) -> String {
     )
 }
 
-/// render_plan.py:3887 `clearance_report`, the original: column clearance, the drink rings and the named rows.
+/// render_plan.py:3887 `_clearance_orig`, the original `clearance_report`: column clearance, the drink rings and the named rows.
 fn column_report(reg: &Registry, out: &mut impl Write) -> io::Result<()> {
     let gaps = column_gaps(reg);
     let rings = ring_gaps(reg);
@@ -405,7 +420,11 @@ fn restroom_report(out: &mut impl Write) -> io::Result<()> {
     let b = *RR_BLOCK_MAIN;
     let cubes = CHANNEL_CUBES[0][0];
     let rows = [
-        ("restroom block ↔ west channel cubes (lane)", cubes - b[2], CLEAR_PRIMARY),
+        (
+            "restroom block ↔ west channel cubes (lane)",
+            cubes - b[2],
+            CLEAR_PRIMARY,
+        ),
         ("restroom block ↔ column A2", RING[1] - COL_R - b[3], CLEAR_COLUMN),
         (
             "restroom block ↔ nearest lounge piece",
@@ -499,8 +518,8 @@ fn vitrine_report(kit: &Kit, out: &mut impl Write) -> io::Result<()> {
     Ok(())
 }
 
-/// The whole of `clearance_report` as `__main__` calls it (the 5c3 wrapper): the original's lines, the restroom
-/// pairs, then the vitrine.
+/// render_plan.py:4230 `clearance_report`, the 5c3 wrapper `__main__` calls: the original's lines, the restroom pairs,
+/// then the vitrine.
 ///
 /// # Errors
 /// When `out` fails.

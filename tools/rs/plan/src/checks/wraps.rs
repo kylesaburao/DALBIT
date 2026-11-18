@@ -7,10 +7,10 @@ use std::io::{self, Write};
 
 use super::gap::{cmp_f, max_num, min_f, min_num, rect_gap, verdict};
 use crate::consts::{
-    A1_LOUNGE_CHAIRS, ART_SCREEN, BAR_GLASS, CLEAR_AISLE, CLEAR_PRIMARY, CLUB_CHAIR_HALF, CORE, CORE_DOOR,
-    DOOR_PLATE_GAP, DOOR_PLATE_W, FLIGHT_W, FLOOR_CUSHION, LOWER_WALL, NORTH_DOOR_PLATES, NORTH_ROOM_Y, ROOM_COAT_RACKS,
-    TEA_ALCOVE, TEA_CUSHIONS, VOID, WEST_DOOR_PLATES, WEST_NOOK_FLOAT, WEST_ROOM_X, _DOOR_SPOTS_NORTH,
-    _DOOR_SPOTS_WEST, PlateSpot, SpotKind,
+    _DOOR_SPOTS_NORTH, _DOOR_SPOTS_WEST, A1_LOUNGE_CHAIRS, ART_SCREEN, BAR_GLASS, CLEAR_AISLE, CLEAR_PRIMARY,
+    CLUB_CHAIR_HALF, CORE, CORE_DOOR, DOOR_PLATE_GAP, DOOR_PLATE_W, FLIGHT_W, FLOOR_CUSHION, LOWER_WALL,
+    NORTH_DOOR_PLATES, NORTH_ROOM_Y, PlateSpot, ROOM_COAT_RACKS, SpotKind, TEA_ALCOVE, TEA_CUSHIONS, VOID,
+    WEST_DOOR_PLATES, WEST_NOOK_FLOAT, WEST_ROOM_X,
 };
 use crate::num::{Float, Int, Num};
 use crate::py;
@@ -245,9 +245,7 @@ pub fn door_plates_report(reg: &Registry, out: &mut impl Write) -> io::Result<()
     let obst: Vec<[Num; 4]> = reg
         .obst
         .iter()
-        .filter(|o| {
-            o.level == Level::Lower && (o.kind == Kind::Item || o.kind == Kind::Solid) && o.name != DOOR_PLATE
-        })
+        .filter(|o| o.level == Level::Lower && (o.kind == Kind::Item || o.kind == Kind::Solid) && o.name != DOOR_PLATE)
         .map(|o| o.rect)
         .collect();
     let north = _DOOR_SPOTS_NORTH
@@ -300,7 +298,11 @@ pub fn door_plates_report(reg: &Registry, out: &mut impl Write) -> io::Result<()
                 && end >= DOOR_PLATE_GAP - TOLERANCE
                 && !rack
                 && ahead >= CLEAR_PRIMARY - TOLERANCE;
-            let place = if spot.kind == SpotKind::Screen { "screen run" } else { "wall stub" };
+            let place = if spot.kind == SpotKind::Screen {
+                "screen run"
+            } else {
+                "wall stub"
+            };
             writeln!(
                 out,
                 "  {} {}: plate {}-{} on the {place} {}-{} ({} the gap), jamb {}, end {}, coat rack {}, way in front {} (need {CLEAR_PRIMARY})",
