@@ -1,6 +1,7 @@
 //! The hall's lights (`docs/detail-notes/66/hall-park.md` section 8): every light of the table is a `Kit.Light` kind
 //! ([`super::keys::LightKind`]) on the piece it sits on or in, its host, with no values of its own: its brightness,
-//! range, face and colour are Kit's, as the junction's Soffit rows are (`game::junction::lights`). The only kind new to
+//! range and colour are Kit's, as the junction's Soffit rows are (`game::junction::lights`), and its face the one
+//! `game::light_face` aims on its turned host. The only kind new to
 //! the crate is [`LIFT_CAR_KIND`], the house lift cabs' light.
 //!
 //! A light's host is the one piece of its element that holds its place ([`host`], `frame::holds` within the coplanar
@@ -24,8 +25,6 @@ use crate::{FacadeError, Result};
 pub const LIFT_CAR_KIND: &str = "LiftCar";
 /// Why [`host`] fails: a light of a built element that no one piece holds.
 pub const NO_HOST: &str = "a hall light that no one piece of its element holds";
-/// The face a row gives: none, so `Kit.light` keeps the kind's own.
-const KIT_FACE: &str = "";
 /// A row's shadows: `Kit.light`'s default; a kit light's are Kit's (`SeoulRowsRead`'s lights read only its kind and
 /// face for `Kit.light`).
 const SHADOWS: bool = true;
@@ -47,14 +46,14 @@ pub fn class(kind: LightKind) -> String {
     format!("{LIGHT_KIT}{kind}")
 }
 
-/// A `kind` light on the row `part` of its element (an index into the element's rows), at `at` (plan space), on at
-/// build; its values are Kit's.
+/// A `kind` light on the `face` of the row `part` of its element (an index into the element's rows), at `at` (plan
+/// space), on at build; its values are Kit's.
 #[must_use]
-pub fn kit_light(kind: LightKind, part: usize, at: Vec3) -> GameLight {
+pub fn kit_light(kind: LightKind, part: usize, at: Vec3, face: String) -> GameLight {
     GameLight {
         class: class(kind),
         part,
-        face: KIT_FACE.to_owned(),
+        face,
         range: 0.0,
         angle: 0.0,
         brightness: 0.0,

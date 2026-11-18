@@ -26,6 +26,7 @@ use crate::game::garden_fit::{SEAT, seat_finish};
 use crate::game::hall::lift::MARKER;
 use crate::game::junction::{ELEMENT_KIND, ELEMENT_T, Switch};
 use crate::game::layers::{self, Seat};
+use crate::game::light_face::face_toward;
 use crate::game::park::{DECOR_DARK, ParkBox, park_boxes};
 use crate::game::{GameLight, GameOut, GameRow, GameSign, RowFlags};
 use crate::lower::solid::Solid;
@@ -113,20 +114,6 @@ fn tag(bay: Bay, source: usize) -> PieceTag {
         site: SKYCAR_SITE,
         call: u32::try_from(source).unwrap_or(u32::MAX),
     }
-}
-
-/// The face of `s` that looks along the plan direction `d`, as an `Enum.NormalId` name (rows.md: x along sx is Right,
-/// y along sy is Front, z up is Top).
-fn face_toward(s: &Solid, d: Vec3) -> &'static str {
-    const FACES: [[&str; 2]; 3] = [["Right", "Left"], ["Front", "Back"], ["Top", "Bottom"]];
-    let (k, dot) = s
-        .axes
-        .iter()
-        .map(|a| a.dot(d))
-        .enumerate()
-        .max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()))
-        .unwrap_or((2, 1.0));
-    FACES[k][usize::from(dot < 0.0)]
 }
 
 /// A page direction of a text's face.
