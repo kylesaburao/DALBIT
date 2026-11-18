@@ -16,6 +16,12 @@
 --                                                  (a Model)
 --   SettingModels.basket(parent, x, y, z, yaw, seed)  the lettuce basket
 --   SettingModels.half(kind)                       a piece's half length and half width on the table (for layout)
+--   SettingModels.chopsticks(parent, f) -> Model   the table's chopsticks pair alone, in frame f (X from the handles'
+--                                                  end at 0 to the tips, the pair centred across): the seated
+--                                                  CHOPSTICKS' stand-in (HeldTools, brief 74 item 38)
+--   SettingModels.scissors(parent, f) -> Model     the table's scissors alone, their pivot at f (blades along +X): the
+--                                                  seated SCISSORS' stand-in
+--   SettingModels.NAME                             the sub-models' names: Chopsticks, Spoon, Tongs, Scissors
 -- ModuleScript at ReplicatedStorage.DalbitFood.SettingModels. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/SettingModels.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +34,15 @@ local SettingModels = {}
 local S = Kit.Food.Setting
 local V, F = S.Pieces, S.Finish
 local PROP = { decor = true, CastShadow = false }
+
+-- the sub-models' names (a held model and a flair piece find them by these)
+SettingModels.NAME = table.freeze({
+	Chopsticks = "Chopsticks",
+	Spoon = "Spoon",
+	Tongs = "Tongs",
+	Scissors = "Scissors",
+})
+local NAME = SettingModels.NAME
 
 -- A finish from a Palette entry or a composition of two ({ Base, Toward, Mix, Material, Transparency, Reflectance },
 -- as Kit.Food.Models' finishes are written).
@@ -197,14 +212,14 @@ function SettingModels.utensils(parent: Instance, x, y, z, yaw)
 	local tilt = math.atan2(r.H, run)
 	local f = base * CFrame.new(-halfL, 0, 0) * CFrame.Angles(0, 0, tilt)
 	local sticks = Instance.new("Model")
-	sticks.Name = "Chopsticks"
+	sticks.Name = NAME.Chopsticks
 	sticks.Parent = m
 	for _, e in { -1, 1 } do
 		stick(sticks, f, zc + e * (c.GripW + c.Gap) / 2)
 	end
 	sticks.WorldPivot = base * CFrame.new(0, 0, zc)
 	local sp = Instance.new("Model")
-	sp.Name = "Spoon"
+	sp.Name = NAME.Spoon
 	sp.Parent = m
 	spoon(sp, f, zs)
 	sp.WorldPivot = base * CFrame.new(0, 0, zs)
@@ -297,17 +312,39 @@ function SettingModels.tools(parent: Instance, x, y, z, yaw)
 	-- the tongs on the tray's one half across, the scissors on the other, both pointing along +X
 	local inner = r.W / 2 - r.LipW
 	local t = Instance.new("Model")
-	t.Name = "Tongs"
+	t.Name = NAME.Tongs
 	t.Parent = m
 	local tf = f * CFrame.new(-V.Tongs.L / 2, r.T, -inner / 2)
 	tongs(t, tf)
 	t.WorldPivot = f * CFrame.new(0, r.T, -inner / 2)
 	local sc = Instance.new("Model")
-	sc.Name = "Scissors"
+	sc.Name = NAME.Scissors
 	sc.Parent = m
 	-- the pivot set back so the whole pair is centred on the tray
 	scissors(sc, f * CFrame.new(-V.Scissors.L * (V.Scissors.BladeShare - 0.5), r.T, inner / 2))
 	return { model = m, z = z + r.T + r.Lip, tongs = t }
+end
+
+-- ---------------------------------------------------------------- the seated tools' stand-ins (brief 74 item 38)
+function SettingModels.chopsticks(parent: Instance, f: CFrame): Model
+	local c = V.Chopsticks
+	local m = Instance.new("Model")
+	m.Name = NAME.Chopsticks
+	for _, e in { -1, 1 } do
+		stick(m, f, e * (c.GripW + c.Gap) / 2)
+	end
+	m.WorldPivot = f
+	m.Parent = parent
+	return m
+end
+
+function SettingModels.scissors(parent: Instance, f: CFrame): Model
+	local m = Instance.new("Model")
+	m.Name = NAME.Scissors
+	scissors(m, f)
+	m.WorldPivot = f
+	m.Parent = parent
+	return m
 end
 
 -- ---------------------------------------------------------------- the lettuce basket
