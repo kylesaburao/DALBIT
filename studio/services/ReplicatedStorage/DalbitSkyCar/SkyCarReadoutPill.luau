@@ -3,14 +3,16 @@
 -- phone frames, Parts section 3), a Fusion component made only of house parts: one fully round glass plate (HudText.plate)
 -- ButtonHeight tall and as wide as its row, the row's parts SectionGap apart with SectionGap inside each end:
 --   the state word's slot (a pilot's), as wide as its widest word so the readout never moves, a hairline rule, SPEED and
---   its value, HEIGHT and its value (a label and its value RowGap apart). A passenger's pill has no state slot or rule.
+--   its value, HEIGHT and its value (a label and its value RowGap apart; while a clearance is found its line stands
+--   under them, TightGap down, at the left, the two lines centred in the pill). A passenger's pill has no state slot or rule.
 --   SkyCarReadoutPill.Pill(scope, props) -> Frame   the pill, cleaned with scope; the caller places it
 --       props.state       the state word (a state), or nil for a passenger's pill
 --       props.stateWidth  the state slot's width, px at ReferenceHeight (SkyCarPilotHudLayout.stateWidth)
 --       props.speed, props.height   the two values' words (states)
+--       props.clearance   the clearance line's words (a state), under HEIGHT's row; "" hides it (it takes no room)
 --       props.labels      { speed: string, height: string } the facts' labels
--- Kit values (Kit.Display through HudLook, Kit.SkyCar.Screen): ButtonHeight, SectionGap, RowGap, Hairline, LabelHeight,
--- Led, and Screen.DividerTransparency.
+-- Kit values (Kit.Display through HudLook, Kit.SkyCar.Screen): ButtonHeight, SectionGap, RowGap, TightGap, Hairline,
+-- LabelHeight, Led, and Screen.DividerTransparency.
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarReadoutPill. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarReadoutPill.luau.
 local Fusion = require("../Packages/Fusion")
@@ -30,6 +32,7 @@ export type Props = {
 	stateWidth: number,
 	speed: UsedAs<string>,
 	height: UsedAs<string>,
+	clearance: UsedAs<string>,
 	labels: { speed: string, height: string },
 }
 
@@ -37,7 +40,7 @@ local N = HudLook.Name
 local Children = Fusion.Children
 local Tier, Align = HudNames.Tier, HudNames.Align
 local CLEAR = 1 -- a clear frame (Roblox's transparency scale)
-local NAME = table.freeze({ Pill = "Pill", State = "State", Rule = "Rule", Fact = "Fact" })
+local NAME = table.freeze({ Pill = "Pill", State = "State", Rule = "Rule", Fact = "Fact", Column = "Column" })
 
 local function text(scope: Scope, tier: HudNames.Tier, words: UsedAs<string>, align: HudNames.Align?): TextLabel
 	return HudType.Label(scope, {
@@ -75,6 +78,34 @@ local function fact(scope: Scope, label: string, value: UsedAs<string>): Frame
 	return row(scope, NAME.Fact, HudLook.number(N.RowGap), parts)
 end
 
+-- HEIGHT's column: its fact over the clearance line (a hidden line takes no room), TightGap apart, at the left
+local function column(scope: Scope, label: string, value: UsedAs<string>, note: UsedAs<string>): Frame
+	local line = text(scope, Tier.Meta, note)
+	scope:Hydrate(line)({
+		Visible = scope:Computed(function(use): boolean
+			return #use(note) > 0
+		end),
+	})
+	local parts: { Fusion.Child } = {
+		scope:New("UIListLayout")({
+			FillDirection = Enum.FillDirection.Vertical,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Left,
+			Padding = UDim.new(0, HudLook.number(N.TightGap)),
+		}),
+		fact(scope, label, value),
+		line,
+	}
+	return scope:New("Frame")({
+		Name = NAME.Column,
+		BackgroundTransparency = CLEAR,
+		BorderSizePixel = 0,
+		AutomaticSize = Enum.AutomaticSize.XY,
+		Size = UDim2.new(),
+		[Children] = parts,
+	}) :: Frame
+end
+
 local function Pill(scope: Scope, props: Props): Frame
 	local section = HudLook.number(N.SectionGap)
 	local parts: { Instance } = {}
@@ -101,7 +132,7 @@ local function Pill(scope: Scope, props: Props): Frame
 		table.insert(parts, rule)
 	end
 	table.insert(parts, fact(scope, props.labels.speed, props.speed))
-	table.insert(parts, fact(scope, props.labels.height, props.height))
+	table.insert(parts, column(scope, props.labels.height, props.height, props.clearance))
 	local children: { Fusion.Child } = {
 		scope:New("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
 		scope:New("UIListLayout")({

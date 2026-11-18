@@ -1922,8 +1922,6 @@ Kit.Atmosphere.Rain = {
 		LightInfluence = 0.5,                        -- half lit, so the streaks still catch the city's glow at night
 		Color = rgb(200, 206, 212),                  -- pale grey rain
 		lean = 10,                                   -- degrees from the vertical toward the wind
-		rate = 0.02,                                 -- streaks a second per square stud of strip at full rain
-		run = 80,                                    -- studs of strip per carrier
 	},
 	-- rain blowing into the portal's open ends, in the Streak's look: from a strip just outside each end under the
 	-- soffit, slanting in so it lands reach - depth to reach studs inside the end, over the terrace ends and loungers
@@ -18590,8 +18588,7 @@ do
 	-- the fixings' finish: GUST's titanium, J's roof posts' shoes and caps (the user, 21.30)
 	R.Finish.Fixing = Kit.SeoulTowers.Finish.TowerAccentMetalGust
 	R.Detail = {
-		HallPave = 0.1, -- gust-hall's paving top over J's slab (Steps.Base): a kjoint's foot. Its home is gust-hall's
-		-- Kit.Hall.PaveT (agreed 2026-11-13), not on this branch yet; the literal stays until that lands, then Room reads it
+		HallPave = Kit.Hall.PaveT, -- gust-hall's paving top over J's slab (Steps.Base): a kjoint's foot
 		NoseBack = 0.2, -- a nosing line's front back from its edge; the line is JointW wide
 		PlateIn = 0.8, -- a band plate's centre in from the band's top and bottom edges; the plate is CladIn square
 		CleatT = 0.1, -- a pad cleat along the tier, against the pad's end
@@ -18660,6 +18657,22 @@ do
 			RoleAttribute = "Role", -- a pad's or post's role (proposals.md (b))
 			-- the car's template in ServerStorage: Build/SkyCar builds it at edit time, SkyCarBuild clones it per Home pad
 			Template = "DalbitSkyCarTemplate",
+		}),
+		-- the cars' collision groups and the walk out of a seat, set at server start by the runtime
+		-- (ServerScriptService.DalbitSkyCar.SkyCarBodies, their one owner; brief 69 item 73, brief 75)
+		Bodies = table.freeze({
+			-- the underside (the shell, nozzles, leg struts and pads) never meets a character: people never hold a car
+			-- off; the interior (every other collidable part but the cabin floor) never meets a leaving character
+			Groups = table.freeze({
+				Underside = "SkyCarUnderside",
+				Interior = "SkyCarInterior",
+				Characters = "Characters", -- every player's and NPC's character
+				Leaving = "SkyCarLeaving", -- a character just out of a sky car seat
+			}),
+			-- seconds a character out of a seat passes through the interior (brief 75: "about 2 s"), and how often it is
+			-- checked again while it still overlaps the interior after that (sky-car's choice)
+			LeaveWindow = 2,
+			LeaveRecheck = 0.25,
 		}),
 		-- the invisible Root helper's box (studs): it neither shows, collides nor is queried, so any size serves
 		RootSize = Vector3.new(1, 1, 1),
@@ -18951,8 +18964,11 @@ do
 		-- the pilot HUD, the MOON menu's VIP tab, the staff panel's SKY CARS section and the indoor marker. Words are upper
 		-- case (Kit.Display's text); runtime only, no Build or context constructor reads it
 		Screen = table.freeze({
-			-- metres in one stud, the project's scale: the readouts' M and M/S
-			MetersPerStud = Kit.ClubLife.Show.MetersPerStud,
+			-- metres in one stud, the house's scale (an avatar is Kit.HallGear.AvatarMetres tall): the readouts' M and M/S
+			MetersPerStud = 1 / Kit.HallGear.StudsPerMetre,
+			-- the clearance line shows only on a probe hit within this many studs below Root, a landing aid (HEIGHT reads
+			-- the altitude over the street with no ray)
+			ClearanceReach = 300,
 			Words = table.freeze({
 				Title = "SKY CAR",
 				-- the pilot HUD's state word, one at a time; BOOST is also the touch button's
@@ -18967,6 +18983,7 @@ do
 				Height = "HEIGHT",
 				SpeedFormat = "%d M/S",
 				HeightFormat = "%d M",
+				ClearanceFormat = "%d M BELOW", -- the clearance to the surface below Root (the probe's hit)
 				Lock = "LOCK",
 				Locked = "LOCKED",
 				Exit = "EXIT",

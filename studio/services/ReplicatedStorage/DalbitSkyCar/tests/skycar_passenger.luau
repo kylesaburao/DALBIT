@@ -31,15 +31,25 @@ local function check(cond: boolean, message: string)
 end
 
 test("low and stopped follow the pilot's thresholds, edges included", function()
-	check(SkyCarPassenger.readout(0, F.ExitDrop, F).low, "not low at the step-out drop")
-	check(not SkyCarPassenger.readout(0, F.ExitDrop + 1, F).low, "low above the step-out drop")
-	check(SkyCarPassenger.readout(F.StillSpeed, 50, F).stopped, "moving at StillSpeed")
-	check(not SkyCarPassenger.readout(F.StillSpeed + 1, 50, F).stopped, "stopped while moving")
+	check(SkyCarPassenger.readout(0, F.ExitDrop, F.ExitDrop, 0, F).low, "not low at the step-out drop")
+	check(not SkyCarPassenger.readout(0, F.ExitDrop + 1, F.ExitDrop + 1, 0, F).low, "low above the step-out drop")
+	check(SkyCarPassenger.readout(F.StillSpeed, 50, 50, 0, F).stopped, "moving at StillSpeed")
+	check(not SkyCarPassenger.readout(F.StillSpeed + 1, 50, 50, 0, F).stopped, "stopped while moving")
+end)
+
+test("a probe miss reads high for the flags and carries no clearance, whatever the altitude", function()
+	local r = SkyCarPassenger.readout(0, F.HeightProbe, nil, 0, F)
+	check(r.clearance == nil, "a miss carries a clearance")
+	check(r.height == F.HeightProbe and not r.low, "a miss reads low")
+	check(r.altitude == 0, "the altitude follows the argument")
 end)
 
 test("a passenger's readout carries the speed and height and no control state", function()
-	local r = SkyCarPassenger.readout(31, 310, F)
-	check(r.speed == 31 and r.height == 310, "speed or height")
+	local r = SkyCarPassenger.readout(31, 310, 310, 2000, F)
+	check(
+		r.speed == 31 and r.height == 310 and r.clearance == 310 and r.altitude == 2000,
+		"speed, clearance or altitude"
+	)
 	check(not (r.limit or r.locked or r.up or r.down or r.boost), "a flag is on")
 end)
 

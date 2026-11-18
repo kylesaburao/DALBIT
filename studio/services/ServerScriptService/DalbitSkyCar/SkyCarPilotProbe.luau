@@ -1,8 +1,12 @@
 --!strict
 -- The pilot glue's questions to the world (brief 69 items 9, 13, 18, 31 and 38), each answered on the server from its
 -- own physics, never from a client's word. Thin Roblox glue over SkyCarPilotCheck's and SkyCarPilotPlace's rules.
--- Every ray and box meets only collidable parts (RespectCanCollide), past the sky cars' folder and every character, so a
--- cloud, a zone volume, a car or a person is never ground or a ceiling.
+-- Every ray and box meets only collidable parts (RespectCanCollide), past the sky cars' folder and every player's
+-- character, so a cloud, a zone volume, a car or a player is never ground or a ceiling. Every read also looks past NPCs
+-- as the pilot's casts do (item 73: people never hold the car off; props and structure still do): the rays and the
+-- sweep through SkyCarProbe.ray and SkyCarProbe.block, past at most Kit.SkyCar.Flight.ProbePeople a read, and open's
+-- box query through SkyCarProbe.things, so a person never stops a set-down, a sink, an exit, a summon's spot or a
+-- flight's corridor, and never counts as a roof.
 --   SkyCarPilotProbe.new(folder) -> Probe        folder: the sky cars' folder (Workspace[Kit.SkyCar.Names.CarFolder])
 --   probe.below(at, depth, anySlope?) -> Vector3?   the collidable surface straight down from at within depth, if flat
 --                                                enough to stand a car on (its normal's up at least
@@ -38,6 +42,7 @@ local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
 local SayOnce = require("../../ReplicatedStorage/DalbitShared/SayOnce")
 local SkyCarFlightNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarFlightNames")
 local SkyCarNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
+local SkyCarProbe = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarProbe")
 local SkyCarTypes = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarTypes")
 local SkyCarPilotCheck = require("./SkyCarPilotCheck")
 
@@ -93,7 +98,7 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 	local probe = {} :: Probe
 
 	function probe.below(at: Vector3, depth: number, anySlope: boolean?): Vector3?
-		local hit = workspace:Raycast(at, -UP * depth, rayParams())
+		local hit = SkyCarProbe.ray(rayParams(), at, -UP * depth, F.ProbePeople)
 		if hit == nil or (anySlope ~= true and hit.Normal.Y < P.FlatNormal) then
 			return nil
 		end
@@ -102,7 +107,7 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 
 	function probe.height(root: BasePart): number
 		local from = root.Position + UP * F.ProbeLift
-		local hit = workspace:Raycast(from, -UP * (F.HeightProbe + F.ProbeLift), rayParams())
+		local hit = SkyCarProbe.ray(rayParams(), from, -UP * (F.HeightProbe + F.ProbeLift), F.ProbePeople)
 		return if hit ~= nil then math.max(0, root.Position.Y - hit.Position.Y) else F.HeightProbe
 	end
 
@@ -128,7 +133,7 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 		if from == nil then
 			return false
 		end
-		return workspace:Raycast(from.Position, UP * P.IndoorsProbe, rayParams()) ~= nil
+		return SkyCarProbe.ray(rayParams(), from.Position, UP * P.IndoorsProbe, F.ProbePeople) ~= nil
 	end
 
 	function probe.open(ground: Vector3, size: Vector3): boolean
@@ -137,7 +142,7 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 		overlap.FilterDescendantsInstances = ignored()
 		overlap.RespectCanCollide = true
 		local centre = ground + UP * (LIFT + size.Y / 2)
-		return #workspace:GetPartBoundsInBox(CFrame.new(centre), size, overlap) == 0
+		return not SkyCarProbe.things(workspace:GetPartBoundsInBox(CFrame.new(centre), size, overlap))
 	end
 
 	function probe.sweep(points: { SkyCarTypes.Vec }, size: Vector3): boolean
@@ -149,7 +154,7 @@ function SkyCarPilotProbe.new(folder: Instance): Probe
 			local a, b = points[i - 1], points[i]
 			local from = Vector3.new(a.x, a.y, a.z) + rise
 			local by = Vector3.new(b.x, b.y, b.z) + rise - from
-			if by.Magnitude > 0 and workspace:Blockcast(CFrame.new(from), box, by, params) ~= nil then
+			if by.Magnitude > 0 and SkyCarProbe.block(params, CFrame.new(from), box, by, F.ProbePeople) ~= nil then
 				return false
 			end
 		end
