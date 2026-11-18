@@ -250,6 +250,34 @@ test("capacity: 8 slots hold one order's 2 strips; 4 hold one; cuts need no room
 	eq(Grill.fits(small, 1), false, "no slot free")
 end)
 
+test("capacity: a side takes its class's Slots, a class naming none one; a full grill refuses it", function()
+	local cfg = table.clone(CFG)
+	cfg.Classes = table.clone(CFG.Classes)
+	local sideSlots = 2
+	cfg.Classes.Garlic = table.clone(CFG.Classes.Garlic)
+	cfg.Classes.Garlic.Slots = sideSlots
+	local g = Grill.new("Small", cfg)
+	local side = Grill.place(g, "x", "Garlic", 0) :: any
+	eq(side.slots, sideSlots, "a side takes its Slots")
+	eq(Grill.slotsOf(cfg, "Garlic"), sideSlots, "Grill.slotsOf")
+	eq(Grill.slotsOf(cfg, "Lean"), 1, "a class with no Slots takes one")
+	near(Grill.used(g), sideSlots, "used counts them")
+	for _ = 1, (cfg.Capacity.Small - sideSlots) // sideSlots do
+		truthy(Grill.place(g, "x", "Garlic", 0) ~= nil, "another side")
+	end
+	local none, why = Grill.place(g, "x", "Garlic", 0)
+	eq(none, nil, "no side past the capacity")
+	eq(why, Grill.REASON.Full, "reason full")
+	-- a slot is left only when the capacity is odd in sides: one slot fits a bite but not a side
+	local odd = Grill.new("Small", cfg)
+	odd.cap = cfg.Capacity.Small - 1
+	for _ = 1, odd.cap // sideSlots do
+		Grill.place(odd, "x", "Garlic", 0)
+	end
+	eq((Grill.place(odd, "x", "Garlic", 0)), nil, "one slot left refuses a side")
+	truthy(Grill.place(odd, "x", "Lean", 0) ~= nil, "and takes a bite")
+end)
+
 -- ---------------------------------------------------------------- sides
 test("sides: garlic is done at 15 s with no flip and burns if left; mushrooms flip", function()
 	local g = Grill.new("Large", CFG)
@@ -618,8 +646,13 @@ test("Kit.Food.Grill: item 43's times and v2's values satisfy the modules", func
 	eq(K.Classes.Garlic.Flip, false, "garlic needs no flip")
 	eq(K.Classes.Kimchi.Flip, false, "kimchi needs no flip")
 	eq(K.Classes.Mushroom.Flip, true, "mushrooms flip")
-	eq(K.Capacity.Large, 2 * K.Strip.Pieces, "a 6-top holds one order's 2 strips")
-	eq(K.Capacity.Small, K.Strip.Pieces, "a 2-top holds one strip")
+	eq(K.Capacity.Large, 4 * K.Strip.Pieces, "a 6-top holds 4 strips (two orders)")
+	eq(K.Capacity.Small, 2 * K.Strip.Pieces, "a 2-top holds 2 strips")
+	eq(K.Capacity.Trench, K.Capacity.Small, "a trench section holds what a 2-top does")
+	for cls, c in K.Classes do
+		local twice = cls == "Garlic" or cls == "Mushroom"
+		eq(Grill.slotsOf(K, cls), if twice then 2 * Grill.slotsOf(K, "Thin") else Grill.slotsOf(K, "Thin"), cls .. ": garlic and mushroom take twice a bite's slots, the rest a bite's")
+	end
 	truthy(1 / K.Strip.Pieces <= K.Strip.BiteMax and K.Strip.BiteMax < 0.5, "a quarter is a bite, a half is not")
 	truthy(K.SizzleDone < 1 and K.SizzleBurnt < K.SizzleDone, "the sizzle softens at done, more once burnt")
 	truthy(K.Flare.Every[1] <= K.Flare.Every[2], "range ordered")
@@ -636,6 +669,51 @@ test("Kit.Food.Grill: item 43's times and v2's values satisfy the modules", func
 		end
 	end
 	truthy(flares >= 7 and flares <= 12, "about one flare per 2 min over 20 min, got " .. flares)
+end)
+
+test("Kit's counts: NPC diners fill a Large grill with strips and clear it; a visit takes at most VisitPieces", function()
+	local K = table.clone(Kit.Food.Grill)
+	K.NpcDistractChance = 0 -- attentive diners: nothing is missed, so nothing is left to burn
+	local g = Grill.new("Large", K)
+	local rng = rngOf(7)
+	local strips = 2 * (K.Capacity.Large // K.Strip.Pieces) -- two rounds of the grill's strips
+	local placed, taken, fullest = 0, 0, 0
+	for t = 0, 3000 do
+		-- a diner lays a strip whenever one fits (FoodGrill.npcGrill)
+		if placed < strips and Grill.fits(g, K.Strip.Pieces) then
+			Grill.placeStrip(g, "x", "Thick", t)
+			placed += 1
+		end
+		fullest = math.max(fullest, Grill.used(g))
+		for _, a in Grill.npcStep(g, t, rng, K) do
+			if a.kind == Grill.ACTION.Cut then
+				Grill.cut(g, a.id, a.at or K.Strip.NpcCutAt, t)
+			elseif a.kind == Grill.ACTION.Flip then
+				Grill.flip(g, a.id, t)
+			elseif a.kind == Grill.ACTION.Take then
+				Grill.take(g, a.id, t)
+				taken += 1
+			end
+		end
+	end
+	eq(placed, strips, "every strip went on")
+	eq(fullest, K.Capacity.Large, "the grill filled")
+	eq(taken, strips * K.Strip.Pieces, "every bite was taken")
+	eq(#g.pieces, 0, "the grill cleared")
+	-- a tableside visit on a full grill of done bites takes VisitPieces and no more
+	local full = Grill.new("Large", K)
+	for _ = 1, K.Capacity.Large do
+		local bite = Grill.place(full, "x", "Thick", 0) :: any
+		Grill.flip(full, bite.id, Grill.times("Thick", K).done)
+	end
+	local acts = Grill.visitStep(full, 2 * Grill.times("Thick", K).done + 1, K) -- both sides done, none yet burnt
+	local takes = 0
+	for _, a in acts do
+		if a.kind == Grill.ACTION.Take then
+			takes += 1
+		end
+	end
+	eq(takes, K.VisitPieces, "a visit takes VisitPieces")
 end)
 
 -- ---------------------------------------------------------------- totals

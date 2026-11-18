@@ -54,7 +54,9 @@ and checkout that took it, and may be gone later.
 
 ## Quirks
 
-- `screen_capture` with a camera position also works during Play mode.
+- A flat dark-grey frame with only the HUD drawn means the place's Studio window is covered or minimized: ask the user
+  to bring it to the front. The reliable Play form: set the camera Scriptable at its CFrame, wait 2.5 s, then
+  `screen_capture` with no camera argument (the camera-argument form lit the GUST park wrongly; gust, 2026-11-16).
 - `screen_capture` failed in one Play session ("missing field `data`") and
   worked again after stopping and restarting Play.
 - `screen_capture` timed out with many parts loaded. TaskStop the hung call

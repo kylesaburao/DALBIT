@@ -26,6 +26,10 @@
 --       everything in `taken` ({ x, y, r }, which grows with each place given); false where none is (every item false
 --       with no top in front: the pieces builder2's SeatServe.lay places). yaw: the way's (Kit.yaw's degrees; the
 --       facing's FACE_* yaw when the way is the facing)
+--   BarRules.chunkIndex(isModel) -> number?
+--       the seat's own chunk among its ancestors: isModel[i] says whether its i-th ancestor (the parent first) is a Model;
+--       the index of the last Model in the run of Models from the parent, so the walk stops at the first thing that is not
+--       one (the zone's Folder) and a seat belongs only to the chunk Model it was built in; nil when its parent is not one
 --   BarRules.yawOf(lx, ly) -> degrees: the plan yaw (0 north, 90 west) of a facing
 --   BarRules.tower(C, Tiers, Gap) -> { coupes = { { x, y, z } }, trayR, height }
 --       the tower's coupes from the top down (so a pour takes the top ones first), relative to the tray's top at its
@@ -47,6 +51,17 @@ function BarRules.trayOf(tray, towerItem: string)
 	out.payload = table.clone(payload)
 	out.payload.basket = rest
 	return out, towers
+end
+
+function BarRules.chunkIndex(isModel: { boolean }): number?
+	local last = nil
+	for i, model in isModel do
+		if not model then
+			break
+		end
+		last = i
+	end
+	return last
 end
 
 function BarRules.yawOf(lx: number, ly: number): number

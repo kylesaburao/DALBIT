@@ -1,3 +1,4 @@
+--!strict
 -- Built-clearance gate (run with execute_luau, datamodel "Edit"). Measures key widths in
 -- the built geometry under a root folder (default Workspace.Dalbit.Building) by casting
 -- rays both ways from a probe point and adding the two distances; rays only hit collidable
@@ -11,20 +12,23 @@
 -- Root parameter: to gate another build (e.g. a sibling rebuild), set _G.gateRoot to its
 -- folder before running; it is cleared on use, so a later run measures the default again.
 -- The first output line names the root measured.
-local root = _G.gateRoot or workspace.Dalbit.Building
+type PlanApi = typeof(require(game.ServerStorage.DalbitBuild.Plan))
+type KitApi = typeof(require(game.ServerStorage.DalbitBuild.Kit))
+type FrameApi = typeof(require(game.ServerStorage.DalbitBuild.BuildingFrame))
+local root: Instance = _G.gateRoot or workspace.Dalbit.Building
 _G.gateRoot = nil
-local Plan = require(game.ServerStorage.DalbitBuild.Plan:Clone())
+local Plan = require(game.ServerStorage.DalbitBuild.Plan:Clone()) :: PlanApi
 -- Kit requires its sibling Plan, so copy the whole kit folder (fresh, like Plan above)
 local kit = game.ServerStorage.DalbitBuild:Clone()
-local Kit = require(kit.Kit)
-local BuildingFrame = require(kit.BuildingFrame)
+local Kit = require(kit.Kit) :: KitApi
+local BuildingFrame = require(kit.BuildingFrame) :: FrameApi
 local D, frame = Kit.Detail, Kit.Building
 local REACH = 2 * Plan.PLATE -- ray length: longer than any span in the plate
 local params = RaycastParams.new()
 params.FilterDescendantsInstances = { root }
 params.FilterType = Enum.RaycastFilterType.Include
 params.RespectCanCollide = true
-local function W(x, y, z)
+local function W(x: number, y: number, z: number)
 	return BuildingFrame.toWorld(frame, x, y, z)
 end
 local dirs = {
@@ -32,7 +36,7 @@ local dirs = {
 	y = BuildingFrame.toWorldVector(frame, 0, 1, 0),
 	z = BuildingFrame.toWorldVector(frame, 0, 0, 1),
 }
-local function hit(o, d)
+local function hit(o: Vector3, d: Vector3): (number, string)
 	local r = workspace:Raycast(o, d * REACH, params)
 	return r and (r.Position - o).Magnitude or math.huge, r and r.Instance.Name or "-"
 end
@@ -66,7 +70,7 @@ local zM, zL = P.Z_MAIN + P.AVATAR_H / 2, P.Z_LOWER + P.AVATAR_H / 2 -- probe he
 local crossW, crossE = P.CROSS[1] - P.CROSS_SPAN / 2, P.CROSS[1] + P.CROSS_SPAN / 2
 local core, void, vest, dance, vip = P.CORE, P.VOID, P.VESTIBULE, P.DANCE, P.VIP_LEDGE
 local w, e = P.FLIGHT_W[1], P.FLIGHT_W[2]
-local mid = function(a, b)
+local mid = function(a: number, b: number): number
 	return (a + b) / 2
 end
 
@@ -222,7 +226,8 @@ local function cubeY(y) -- the channel cube centre (CHANNEL_CUBE_Y) nearest plan
 	end
 	return best
 end
-local function bayOverlap(a0, a1) -- the middle of the first planter bay's overlap with plan y a0..a1, or nil
+-- the middle of the first planter bay's overlap with plan y a0..a1, or nil
+local function bayOverlap(a0: number, a1: number): number?
 	for _, b in P.PLANTER_BAYS do
 		local lo, hi = math.max(a0, b[2]), math.min(a1, b[4])
 		if hi > lo then
@@ -240,25 +245,25 @@ end
 -- chairs reads STOOL_LEG_INSET more per chair than its plan value.
 local stile = P.CHAIR_W / 2 - D.STOOL_LEG_INSET - D.STOOL_LEG / 2
 -- a grill table's top: its length along its axis and depth across (a 6-seat table's depth, else the small one's)
-local function topSize(t)
+local function topSize(t: { number })
 	return P.SEAT_PITCH * t[3] / 2, t[3] == 6 and P.TABLE_DEPTH or P.TABLE_DEPTH_SMALL
 end
-local function topRect(t) -- its top's plan rect
+local function topRect(t: { number }) -- its top's plan rect
 	local len, dep = topSize(t)
 	local hx, hy = t[4] == 1 and dep / 2 or len / 2, t[4] == 1 and len / 2 or dep / 2
 	return { t[1] - hx, t[2] - hy, t[1] + hx, t[2] + hy }
 end
-local function reach(t) -- its centre to its chairs' backs (the footprint), across its axis
+local function reach(t: { number }) -- its centre to its chairs' backs (the footprint), across its axis
 	local _, dep = topSize(t)
 	return dep / 2 + P.CHAIR_GAP + P.CHAIR_DEPTH
 end
-local function firstPlace(t) -- its first chair place's offset along its axis from its centre
+local function firstPlace(t: { number }) -- its first chair place's offset along its axis from its centre
 	return -(t[3] / 2 - 1) / 2 * P.SEAT_PITCH
 end
-local function chaired(t) -- its chaired long sides: high (+y, +x when turned), low
+local function chaired(t: { number }) -- its chaired long sides: high (+y, +x when turned), low
 	return bit32.band(t[5], P.SIDES_HIGH) ~= 0, bit32.band(t[5], P.SIDES_LOW) ~= 0
 end
-local function tableBox(t) -- render_plan.py's table_bbox: the top, and its chairs on the chaired sides
+local function tableBox(t: { number }) -- render_plan.py's table_bbox: the top, and its chairs on the chaired sides
 	local r, hi, lo = topRect(t), chaired(t)
 	local c = P.CHAIR_GAP + P.CHAIR_DEPTH
 	if t[4] == 1 then
@@ -266,7 +271,7 @@ local function tableBox(t) -- render_plan.py's table_bbox: the top, and its chai
 	end
 	return { r[1], r[2] - (lo and c or 0), r[3], r[4] + (hi and c or 0) }
 end
-local function boothBox(t) -- booth_bbox: the table's top along its axis, a bench BANQUETTE_GAP off each long side
+local function boothBox(t: { number }) -- booth_bbox: the table's top along its axis, a bench BANQUETTE_GAP off each long side
 	local len, dep = topSize(t)
 	local half = dep / 2 + P.BANQUETTE_GAP + P.BANQUETTE_DEPTH
 	if t[4] == 1 then
@@ -275,7 +280,7 @@ local function boothBox(t) -- booth_bbox: the table's top along its axis, a benc
 	return { t[1] - len / 2, t[2] - half, t[1] + len / 2, t[2] + half }
 end
 -- a window ledge's footprint with its stools (window_ledge_box), and its stools' centre line across it
-local function ledgeBox(r)
+local function ledgeBox(r: { number })
 	local s, set = P.WINDOW_LEDGE_REACH - P.WINDOW_LEDGE_D, P.COMMUNAL_STOOL_SET
 	return ({
 		[P.FACE_N] = { { r[1], r[2], r[3], r[4] + s }, r[4] + set },
@@ -288,7 +293,7 @@ local TOWARD = { [P.FACE_N] = { 0, 1 }, [P.FACE_S] = { 0, -1 }, [P.FACE_E] = { 1
 local TABLES = { P.DINING_SOUTH, P.DINING_CORE, P.DINING_NORTH, P.DINING_NORTH_BANQUETTE, P.DINING_WING }
 -- Like gap, along the plan direction from point p toward point q ({x, y} each), from their midpoint at z: a pinch
 -- that is not square to the plan's axes (a column's face to a footprint's corner).
-local function toward(label, p, q, z, plan)
+local function toward(label: string, p: { number }, q: { number }, z: number, plan: number | string)
 	local d = Vector3.new(q[1] - p[1], 0, p[2] - q[2]).Unit
 	local o = W(mid(p[1], q[1]), mid(p[2], q[2]), z)
 	local a, an = hit(o, d)
@@ -352,7 +357,7 @@ do
 	span("hall south-dining lane: cubes <-> table end", { x, cubeY(ty), zF }, { x, ty, zTable }, "x", num(tx0 - cube))
 	-- the window ledges on the south glass: a stool's back (through its seat) <-> the nearest standing top's south
 	-- edge (just under the top); plan: the registered lane + STAND_REACH, as the lanes above
-	local best
+	local best: { a: number, sx: number, y0: number }?
 	for i, r in P.DINING_LEDGES do
 		for _, h in P.LEDGES_HALL do
 			if r[1] == h[1] and r[2] == h[2] and r[3] == h[3] and r[4] == h[4] then
@@ -442,8 +447,9 @@ do
 		end
 	end
 	table.sort(ys)
-	local function sixIn(list, y, near) -- the 6-seat table of `list` at y (the one nearest plan x `near`)
-		local best
+	-- the 6-seat table of `list` at y (the one nearest plan x `near`)
+	local function sixIn(list: { { number } }, y: number?, near: number): { number }
+		local best: { number }?
 		for _, t in list do
 			if
 				t[3] == 6
@@ -496,11 +502,16 @@ do
 			span(label, sp, tp, axis, num(P.BANQUETTE_GAP))
 		end
 	end
-	for _, l in { { "north banquette", P.DINING_NORTH_BANQUETTE }, { "wing banquette", P.DINING_WING } } do
-		for _, t in l[2] do
+	for _, l in
+		{
+			{ label = "north banquette", tables = P.DINING_NORTH_BANQUETTE },
+			{ label = "wing banquette", tables = P.DINING_WING },
+		}
+	do
+		for _, t in l.tables do
 			local hi, lo = chaired(t)
 			if hi ~= lo then
-				benchGap(l[1] .. ": table <-> bench seat", t, hi and -1 or 1)
+				benchGap(l.label .. ": table <-> bench seat", t, hi and -1 or 1)
 				break
 			end
 		end
@@ -586,8 +597,8 @@ end
 -- CLEAR_PRIMARY of it, on the line from the column's centre to the footprint's nearest point; then the way north past
 -- C2, between it and the wing banquette's first table north of it
 do
-	local pieces = {}
-	local function add(name, r)
+	local pieces: { { name: string, r: { number } } } = {}
+	local function add(name: string, r: { number })
 		table.insert(pieces, { name = name, r = r })
 	end
 	for _, list in TABLES do
@@ -611,11 +622,14 @@ do
 		add(string.format("station (%g, %g)", s[1], s[2]), s)
 	end
 	local names = { "A", "B", "C" }
-	local function label(c)
-		return names[table.find(P.RING, c[1])] .. table.find(P.RING, c[2])
+	local function ringIndex(v: number): number
+		return assert(table.find(P.RING, v), "column coordinate not on the ring")
 	end
-	local function near(c, keep)
-		local best, bd
+	local function label(c: { number })
+		return names[ringIndex(c[1])] .. ringIndex(c[2])
+	end
+	local function near(c: { number }, keep: ((piece: { name: string, r: { number } }) -> boolean)?)
+		local best, bd: number?
 		for _, q in pieces do
 			if not keep or keep(q) then
 				local dx = math.max(q.r[1] - c[1], 0, c[1] - q.r[3])
@@ -636,8 +650,8 @@ do
 	end
 	-- the way north past C2: the wing banquette's first table north of C2 (the north run's first)
 	local c2 = { P.RING[3], P.RING[2] }
-	local q = near(c2, function(q)
-		return string.find(q.name, "^table") ~= nil and q.r[2] > c2[2] and q.r[3] < c2[1]
+	local q = near(c2, function(piece)
+		return string.find(piece.name, "^table") ~= nil and piece.r[2] > c2[2] and piece.r[3] < c2[1]
 	end)
 	if q then
 		columnTo(string.format("way past C2: column C2 <-> %s", q.name), c2, q.r, zChair)
@@ -718,7 +732,7 @@ do
 		local label = string.format("station (%g, %g)", s[1], s[2])
 		if face == P.FACE_N then
 			-- the row-1 chair (DINING_NORTH's lowest row) whose stile line runs through the station's width
-			local best
+			local best: { t: { number }, line: number }?
 			for _, t in P.DINING_NORTH do
 				for k = 0, t[3] / 2 - 1 do
 					local line = t[1] + firstPlace(t) + k * P.SEAT_PITCH + stile
@@ -750,8 +764,8 @@ do
 		else
 			-- along the station's run (its y), the nearest booth, bench or platform past either end, in its width
 			local function pastEnd(sign)
-				local best
-				local function try(name, r, z)
+				local best: { name: string, g: number, e: number, z: number }?
+				local function try(name: string, r: { number }, z: number)
 					local endAt = sign > 0 and r[2] or r[4]
 					local g = sign * (endAt - (sign > 0 and s[4] or s[2]))
 					if r[1] < sx and r[3] > sx and g >= 0 and (not best or g < best.g) then
@@ -906,7 +920,7 @@ local zStool = P.Z_LOWER + P.BAR_SEAT_Z - eps -- through a bar stool's seat (SEA
 -- through a low stool's seat, an armchair's arms, a booth's cushions and a seat block's back
 local zLow = P.Z_LOWER + P.SEAT_Z - eps
 local zLOnTable = P.Z_LOWER + P.TABLE_TOP_Z + P.TABLE_TOP_T + eps -- just above a grill table's top
-local function nearest(list, v) -- the entry of list nearest v
+local function nearest(list: { number }, v: number): number -- the entry of list nearest v
 	local best = list[1]
 	for _, c in list do
 		if math.abs(c - v) < math.abs(best - v) then
@@ -915,7 +929,7 @@ local function nearest(list, v) -- the entry of list nearest v
 	end
 	return best
 end
-local function within(v, a, b) -- v strictly between a and b
+local function within(v: number, a: number, b: number): boolean -- v strictly between a and b
 	return v > a and v < b
 end
 local function targetPoint(name) -- the first point of the exported walk target `name`
@@ -1041,7 +1055,7 @@ end
 do
 	local G, O = P.LOUNGE_GROUPS, P.LOUNGE_BOOTH_OPEN
 	-- a booth's reach from its centre toward plan direction a (degrees): its back's, or its table's in the opening
-	local function reach(i, a)
+	local function boothReach(i: number, a: number)
 		local into = (a - O[i] + 180) % 360 - 180 -- a from the opening's middle, -180 to 180
 		return math.abs(into) < (360 - P.LOUNGE_BOOTH_WRAP) / 2 and P.LOUNGE_BOOTH_TABLE_R or P.LOUNGE_BOOTH_R
 	end
@@ -1056,7 +1070,7 @@ do
 		end
 		if j then
 			local q = G[j]
-			local y0, y1 = g[2] + reach(i, 90), q[2] - reach(j, 270)
+			local y0, y1 = g[2] + boothReach(i, 90), q[2] - boothReach(j, 270)
 			gap(
 				string.format("bar lounge aisle: booths %d <-> %d north-south", i, j),
 				g[1],
@@ -1078,7 +1092,7 @@ do
 	end
 	assert(b2, "no bar-lounge booth north of column B2")
 	local crossN = P.CROSS[2] + P.CROSS_SPAN / 2
-	local yb = G[b2][2] - reach(b2, 270)
+	local yb = G[b2][2] - boothReach(b2, 270)
 	gap("bar lounge booth <-> column B2", G[b2][1], mid(crossN, yb), zLow, "y", num(yb - crossN))
 end
 

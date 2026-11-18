@@ -553,7 +553,7 @@ end
 -- The table-number digits (L2) on the number plate (Props.tableNumber's NumberPlate) in m: `n` on both its faces in
 -- the house's sign type (SIGN_FONT, as the wordmark), dark stone on the brass. No parts.
 function Dining.numberPlate(m: Instance, n: number)
-	local plate = m:FindFirstChild("NumberPlate", true)
+	local plate = m:FindFirstChild(Kit.Food.Table.NumberPlate, true)
 	if plate == nil then
 		return
 	end

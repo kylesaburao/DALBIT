@@ -16,10 +16,12 @@
 --
 --   Grill.new(size, cfg)                       -- an empty grill record; size is a key of cfg.Capacity. The record keeps
 --                                              -- cfg for its own bookkeeping (flare-ups, dirt, strip room)
---   Grill.place(grill, cut, cls, now, actor?, pos?) -- a new raw whole piece (one slot), side 1 down; the piece, or nil
---                                              -- and REASON.Full when no slot is free
+--   Grill.place(grill, cut, cls, now, actor?, pos?) -- a new raw whole piece (GrillCuts.slotsOf its class), side 1
+--                                              -- down; the piece, or nil and REASON.Full when its slots don't fit
 --   Grill.placeStrip(grill, cut, cls, now, actor?, pos?, axis?) -- a new raw strip (cfg.Strip.Pieces slots): the
 --                                              -- piece, or nil and REASON.Full
+--   Grill.lie(piece, pos, axis?)               -- a piece with no point of its own lies at pos (its centre on the grate),
+--                                              -- along axis: the caller's free place for it (a cut then splits by position)
 --   Grill.flip(grill, id, now, actor?, pos?)   -- turns the piece over (the other side cooks), laid at pos if given;
 --                                              -- the piece, or nil if absent
 --   Grill.cut(grill, id, at, now, actor?)      -- scissors at `at` (0..1 along the piece, GrillCuts): the new piece, or
@@ -30,6 +32,7 @@
 --                                              -- kept, the down side cooking from now; nil and REASON.Full without room
 --   Grill.find(grill, id)                      -- the piece, or nil
 --   Grill.full(grill)                          -- true when not one more slot is free
+--   Grill.slotsOf(cfg, cls)                    -- the slots a whole piece of that class takes (GrillCuts)
 --   Grill.used(grill)                          -- the slots taken
 --   Grill.fits(grill, slots)                   -- true when slots more fit (a strip: cfg.Strip.Pieces)
 --   Grill.needsCut(piece, cfg), Grill.pickable(piece, cfg) -- scissors first / chopsticks may take it
@@ -153,6 +156,7 @@ function Grill.new(size: string, cfg: Config): GrillRecord
 end
 
 Grill.used = GrillCuts.used
+Grill.slotsOf = GrillCuts.slotsOf
 Grill.fits = GrillCuts.fits
 
 function Grill.full(grill: GrillRecord): boolean
@@ -188,7 +192,8 @@ function Grill.place(
 	actor: Actor?,
 	pos: Pos?
 ): (Piece?, string?)
-	if Grill.full(grill) then
+	local slots = GrillCuts.slotsOf(grill.cfg, cls)
+	if not GrillCuts.fits(grill, slots) then
 		return nil, REASON.Full
 	end
 	local piece: Piece = {
@@ -202,7 +207,7 @@ function Grill.place(
 		strip = 0,
 		cutIndex = 0,
 		len = 1,
-		slots = 1,
+		slots = slots,
 		actor = GrillCuts.actorOf(actor),
 		pos = copyPos(pos),
 	}
@@ -229,6 +234,11 @@ local function setActor(piece: Piece, actor: Actor?)
 	if actor ~= nil then
 		piece.actor = GrillCuts.actorOf(actor)
 	end
+end
+
+function Grill.lie(piece: Piece, pos: Pos, axis: Axis?)
+	piece.pos = copyPos(pos)
+	piece.axis = if axis ~= nil then { x = axis.x, z = axis.z, length = axis.length } else nil
 end
 
 function Grill.flip(grill: GrillRecord, id: number, now: number, actor: Actor?, pos: Pos?): Piece?
