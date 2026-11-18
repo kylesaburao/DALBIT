@@ -8,6 +8,7 @@
 --       layers Aside; facts.left picks each clip's Left key; word is cfg.Word (Kit.Food.Eat.Word.Text) for a PERFECT
 --       grade only. use is the type's clip; sound is the reaction's when it has one, else the type's. An unknown kind
 --       errors (a Kit.Food.Eat.React.ByKind gap)
+--   ToolReact.reaction(grade, hot, order) -> string?   the first name in order that applies, nil when none does
 -- Types: Facts, Company, Clip, Cfg, Result. Values: cfg is Kit.Food.Eat.React (ByKind, Order, Clips, Sounds) with Word set from Kit.Food.Eat.Word.Text.
 -- ModuleScript at ReplicatedStorage.DalbitFood.ToolReact. Mirror of studio/services/ReplicatedStorage/DalbitFood/ToolReact.luau.
 local EatDepthNames = require("./EatDepthNames")
@@ -42,15 +43,26 @@ local REACTION = table.freeze({ Grimace = "Grimace", Huff = "Huff", Nod = "Nod" 
 local SIP = "Sip"
 local ASIDE = "Aside"
 
-local function applies(name: string, facts: Facts): boolean
+local function applies(name: string, grade: string?, hot: boolean): boolean
 	if name == REACTION.Grimace then
-		return facts.grade == EatDepthNames.GRADE.Burnt
+		return grade == EatDepthNames.GRADE.Burnt
 	elseif name == REACTION.Huff then
-		return facts.hotUntil ~= nil and facts.hotUntil > facts.now
+		return hot
 	elseif name == REACTION.Nod then
-		return facts.grade == EatDepthNames.GRADE.Perfect
+		return grade == EatDepthNames.GRADE.Perfect
 	end
 	return false
+end
+
+-- ToolReact.reaction(grade, hot, order) -> string?   the first name in order (Kit.Food.Eat.React.Order) that applies
+-- to the bite's grade and heat (hot: hotUntil is above now), nil when none does
+function ToolReact.reaction(grade: string?, hot: boolean, order: { string }): string?
+	for _, name in order do
+		if applies(name, grade, hot) then
+			return name
+		end
+	end
+	return nil
 end
 
 local function clipKey(cfg: Cfg, name: string, left: boolean): string
@@ -63,13 +75,8 @@ end
 
 function ToolReact.of(facts: Facts, company: Company, cfg: Cfg): Result
 	local foodType = assert(cfg.ByKind[facts.kind], "ToolReact: no type for kind " .. facts.kind)
-	local reaction: string? = nil
-	for _, name in cfg.Order do
-		if applies(name, facts) then
-			reaction = name
-			break
-		end
-	end
+	local hot = facts.hotUntil ~= nil and facts.hotUntil > facts.now
+	local reaction = ToolReact.reaction(facts.grade, hot, cfg.Order)
 	local aside: string? = nil
 	if foodType == SIP and company.others then
 		aside = clipKey(cfg, ASIDE, facts.left)
