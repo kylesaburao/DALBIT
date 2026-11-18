@@ -678,14 +678,15 @@ local function entryReaches(entry: Instance, rootAt: Vector3): boolean
 	return HandRules.reaches(d, E.Reach)
 end
 
--- an entry's model as a pickable: its Hand.ITEM kind (Hand.ENTRY.Item where the server wrote one, else its FoodKind's)
--- and whether it lies on the hand's own plate spots (spot ids repeat across tables)
+-- an entry's model as a pickable: its Hand.ITEM kind (Hand.ENTRY.Item where the server wrote one, else its FoodKind's),
+-- its FoodKind (food), and whether it lies on the hand's own plate spots (spot ids repeat across tables)
 local function addEntry(self: Scene, key: string, id: string, model: Model, entry: Instance, seat: Instance?)
 	local cf, size = model:GetBoundingBox()
 	local p = addPickable(self, model, cf, size, key, id, nil)
 	local item, foodKind = entry:GetAttribute(Hand.ENTRY.Item), entry:GetAttribute(D.Attr.FoodKind)
 	local kind = if type(item) == "string" then item else foodKind
 	p.kind = if type(kind) == "string" then Hand.itemKind(kind) else nil
+	p.food = if type(foodKind) == "string" then foodKind else nil
 	p.ownPlate = key == self.key and onOwnPlate(self, entry, seat)
 	self.entryOf[p] = entry
 end

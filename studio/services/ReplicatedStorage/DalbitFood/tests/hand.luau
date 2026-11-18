@@ -799,6 +799,36 @@ test("scope: everything released once, newest first", function()
 	eq(s:size(), 0, "empty after")
 end)
 
+test("splash: the water bottle on the grill douses and on the stew pot thins it, at your own table only", function()
+	local spots, _ = stripTable()
+	local pot = pk("pot", 3, 0, 0.2, 0.4)
+	pot.food = Hand.FOOD.Stew
+	local piece = pk("slab", 0, 0, 0.1, 0.3)
+	piece.pieceId = "7"
+	eq(HandTarget.splashAt("G1", nil, spots, 0.3, 0.2, true), A.Douse, "the point inside the grill's area")
+	eq(HandTarget.splashAt("G1", nil, spots, 3, 0, true), nil, "the table top off the grill")
+	eq(HandTarget.splashAt("G1", nil, spots, 0.3, 0.2, false), nil, "off the table")
+	eq(HandTarget.splashAt("G1", piece, spots, 9, 9, false), A.Douse, "a grill piece the ray hits")
+	eq(HandTarget.splashAt("G1", pot, spots, 9, 9, false), A.StewWater, "the stew pot the ray hits")
+	eq(HandTarget.splashAt("G2", pot, spots, 9, 9, false), nil, "another table's pot")
+	eq(HandTarget.splashAt(nil, pot, spots, 0.3, 0.2, true), nil, "on foot: no table of your own")
+	local held = { kind = I.Water, utensil = U.None }
+	local hit = hitOn(nil, nil)
+	hit.splash = A.StewWater
+	local i = HandIntent.press(held, hit)
+	truthy(i.act == A.StewWater and i.key == "G1" and not i.pour, "the pot: StewWater at the table's key, no pour")
+	hit.splash = A.Douse
+	i = HandIntent.press(held, hit)
+	truthy(i.act == A.Douse and i.key == "G1" and not i.pour, "the grill: Douse")
+	local glass = hitOn(pk("shot", 0, 0, 0.2, 0.2), nil)
+	glass.glass, glass.splash = true, A.Douse
+	eq(HandIntent.press(held, glass).act, A.PourBegin, "a glass under the cursor is still a pour")
+	hit.splash = nil
+	eq(HandIntent.press(held, hit).act, nil, "over nothing: nothing")
+	hit.splash = A.Douse
+	eq(HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, hit).act, nil, "only a pourer splashes")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("hand tests failed: " .. table.concat(failed, ", "))
