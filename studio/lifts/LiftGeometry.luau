@@ -63,7 +63,10 @@ export type Shaft = {
 }
 -- the service car's (serviceShaft's): fronts, its door faces' names -> true
 export type ServiceShaft = { outer: Rect, inner: Rect, fronts: { [string]: boolean } }
--- a bank Lifts.start runs (banks')
+-- how a moving bank's car rides (Kit.Lifts.Kind.Moving's: Kit.Lifts.Park's Kind, Ride and Soft): its kind, the
+-- seconds of every ride between two of its stops and of the glide's soft start and stop
+export type Motion = { kind: string, ride: number, soft: number }
+-- a bank Lifts.start runs (banks'); motion nil for the house's stationary ride (Kit.Lifts.Kind.Teleport)
 export type BankSpec = {
 	name: string,
 	cars: { string },
@@ -72,6 +75,7 @@ export type BankSpec = {
 	tickets: boolean,
 	home: string,
 	service: boolean,
+	motion: Motion?,
 }
 
 -- a floor a bank serves, as its build and runtime read it (Kit.Lifts.Floors' entries, or a tower bank's: LiftTowers):

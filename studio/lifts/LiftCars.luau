@@ -8,7 +8,9 @@
 --   LiftCars.inDoor(car, root) -> boolean   whether a body holds car's doors open (Lifts.holdsDoor)
 --   LiftCars.collide(car, floor, on)        car's leaves onto floor and its landing's there collide (shut) or not
 --   LiftCars.boardedIn(riders, car) -> { [Model]: CFrame }   the players among riders, placed in car's Cab's frame
---   LiftCars.moveTo(S, car, floor)          car and everyone aboard moved to floor (S.carried notes the players)
+--   LiftCars.moveTo(S, car, floor)          car and everyone aboard moved to floor (S.carried notes the players); a
+--                                           moving car's ride ends at its glide's end with its players carried by
+--                                           their clients (car.glide)
 --   LiftCars.exitsAt(car, floor, n) -> { CFrame }   n places in front of car's landing door on floor, facing out
 --   LiftCars.stepOutAt(car, floor, k, n) -> { Vector3 }   guest k's (of n) straight step out of car at floor
 --   LiftCars.setOut(S, car, floor)          every player in car's Cab set out in front of its doors on floor
@@ -100,18 +102,41 @@ local function boardedIn(riders: { [Model]: BasePart }, car: Car): { [Model]: CF
 	return out
 end
 
--- moves the car to floor by PivotTo and everyone aboard (aboardIn) with it, landing to landing (LiftBodies.carry).
--- A player aboard as the ride started (car.boarded) whom the server no longer sees aboard (a lagging client's stale
--- position: the doors were shut all ride) is set at their place in the cab as it started, so they ride with it
+-- a moving car's move at its ride's end (car.glide): its model set at the glide's end, the bodies aboard that are not
+-- players (NPCs) carried with it as moveTo carries them; the players aboard it there (its clients carried them as it
+-- glided: LiftGlide) returned
+local function glideEnd(car: Car, glide: LiftBanks.Glide, floor: string): { [Model]: BasePart }
+	local from, to = car.bank.landings[car.at], car.bank.landings[floor]
+	local stayed = aboardIn(car) -- at the start floor: the server never moved the car during the ride
+	car.model:PivotTo(glide.to)
+	car.glide = nil
+	for model in stayed do
+		if Players:GetPlayerFromCharacter(model) == nil then
+			model:PivotTo(carry(from, to, model:GetPivot()))
+		end
+	end
+	return LiftBodies.aboardIn(car.cab, car.shaft, floor, car.bank.levels[floor], car.bank.frame)
+end
+
+-- moves the car to floor by PivotTo and everyone aboard (aboardIn) with it, landing to landing (LiftBodies.carry); a
+-- moving car at its ride's end by glideEnd (its players stand at floor already). A player aboard as the ride started
+-- (car.boarded) whom the server no longer sees aboard (a lagging client's stale position: the doors were shut all
+-- ride) is set at their place in the cab as it started, so they ride with it
 local function moveTo(S: Runtime, car: Car, floor: string)
 	if car.at == floor then
 		return
 	end
-	local from, to = car.bank.landings[car.at], car.bank.landings[floor]
-	local riders = aboardIn(car)
-	LiftBodies.carryCar(car.model, from, to)
-	for model in riders do
-		model:PivotTo(carry(from, to, model:GetPivot()))
+	local glide = car.glide
+	local riders: { [Model]: BasePart }
+	if glide ~= nil then
+		riders = glideEnd(car, glide, floor)
+	else
+		local from, to = car.bank.landings[car.at], car.bank.landings[floor]
+		riders = aboardIn(car)
+		LiftBodies.carryCar(car.model, from, to)
+		for model in riders do
+			model:PivotTo(carry(from, to, model:GetPivot()))
+		end
 	end
 	local boarded = car.boarded
 	if boarded ~= nil then

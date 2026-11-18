@@ -11351,7 +11351,7 @@ end
 -- The park lift (brief 66 items 21.2, 21.3 and 21.33; docs/detail-notes/66/hall-park-lift.md): a two-stop glass lift in
 -- the hall's tower, from the corridor's north end on 151 down to the park on J's court, a bank of its own on the lifts'
 -- runtime (ServerScriptService.DalbitLifts.ParkLift: its own dispatch, call panels and displays, no NPC tickets) with
--- the house's stationary ride and teleport. gust-hall's hall build makes its shaft and a fixed cab at each stop, each
+-- a moving ride (Kind Moving: the car glides between the stops). gust-hall's hall build makes its shaft and a fixed cab at each stop, each
 -- piece the runtime reads a plain Part named from Names (read by that build and by the runtime), every name unique in
 -- the place: the landing leaves of both stops (Names.Door) and their seam strips (Names.Seam), each stop's cab floor
 -- (Stops[key].cabFloor), whose top face is the rider's floor (the cab is that floor's footprint up CabH; both cab
@@ -11369,7 +11369,7 @@ end
 -- Its stops never enter Floors (no passenger bank, NPC or teleport chip serves them): each has a key of its own, its
 -- landing on Frame at its cab floor's level, and the figure (label), names and counter number its displays and HUD
 -- show; MAIN shows 151 with Moonlight's names, COURT the user's "PARK / 공원" (21.33; the HUD shows English alone). The
--- court's counter number is one step under 151's, so the ride is a near one (RideNear). The car is the house's seventh
+-- court's counter number is one step under 151's. The car is the house's seventh
 -- lift (hall-park.md), numbered after the passenger cars; its number stays out of Numbers, so the house's displays and
 -- LEDs keep their sizes.
 do
@@ -11414,6 +11414,12 @@ do
 		call = names.CallPark,
 		display = names.DisplayPark,
 	}
+	-- the ride: the car glides its shaft with its riders aboard (the user, "Smooth glide"), Ride seconds for the full
+	-- travel (the user's "About 8 seconds"), easing in and out over Soft seconds at each end (a raised-cosine ramp:
+	-- long enough to read as soft, short enough that most of the travel cruises)
+	park.Kind = Kit.Lifts.Kind.Moving
+	park.Ride = 8
+	park.Soft = 2
 	Kit.Lifts.Park = park
 end
 -- The staff teleport's landing (the sky panel's TELEPORT chips and /tp; ServerScriptService.DalbitSky.Sky): one plan

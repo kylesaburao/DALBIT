@@ -1,6 +1,6 @@
 --!strict
 -- The ride's rumble on each client (a part of LiftClient, over LiftWorld). While the player's car is Riding and their
--- character is alive, the camera takes the ride's jolt, rumble and settle (ReplicatedStorage.DalbitLifts.Rumble, from
+-- character is alive, unless the car is a moving one (its Kind Config's Moving: its glide is the ride's feel), the camera takes the ride's jolt, rumble and settle (ReplicatedStorage.DalbitLifts.Rumble, from
 -- the car's RideT0 and RideDuration): bound to the render step just after the camera's update, laid on its fresh CFrame
 -- each frame, and taken back off just before the next update, so the camera's own control and zoom never see it and it
 -- never accumulates. Unbound, with the offset taken off, as soon as the ride ends, the player leaves the car (the HUD
@@ -127,11 +127,13 @@ end
 
 function LiftRide.new(w: World): Ride
 	local params = paramsOf(w)
+	local moving = w.cfg(CONFIG.Moving)
 	local sh: Shake = { shaking = false, applied = CFrame.identity, shaken = nil, died = nil }
 	watchCharacters(w, sh)
 	return {
 		step = function(still: boolean)
-			if w.riding() ~= nil and not still then
+			local s = w.riding()
+			if s ~= nil and not still and w.attr(s, ATTR.Kind) ~= moving then
 				start(w, sh, params)
 			else
 				stop(sh)
