@@ -9,7 +9,7 @@ Builders started this session from their area files (the user chose all eight ar
 Plays for food (71+73 recheck), lasers (brief 76 item 13) and meshes wait for a place.
 Lasers' open questions answered by the director, keeping today's build: no RoomShow means no gate; STAFF force at
 room level draws (fix stepOf LEVELS); merged onset all-or-nothing and STAFF unchopped accepted; score follows brief 76.
-Director to-dos: ROADMAP rows for briefs 70-81; point the skill's `msizes disk` line at `tools/rs/bin/msizes` once
+Director to-do: point the skill's `msizes disk` line at `tools/rs/bin/msizes` once
 `rust-msizes-bin` lands.
 
 ## Close-up, session dir4 (2026-11-17; the user: "Begin closing up this session. We will resume all current work later.")
