@@ -41,18 +41,19 @@
 #      stdin is land.sh's pipe; a docs-only range takes none. Then git fetch; when main moved past the tested main
 #      (catch_up), a rebase onto it that reruns only what its new commits touch: nothing when they change only
 #      DOCS_ONLY files; step 3's suites (a docs-only range has none), run on the rebased tree that is then pushed,
-#      when they change other files that which_suites --files selects a suite for, whether or not this branch
-#      changes those files too (which_suites alone says which files no suite reads, such as an agent file or
-#      docs/ops/rules.md: they rerun nothing), with its Rust check only when they also touch tools/rs/ or a
-#      RUST_OUTSIDE source and the branch touches one; the gate and the baseline commit again, on a rebase without the
-#      landing's baseline commit, when they change the baseline that commit changed or both changed a file in the
-#      gate's scope (GATE_FILES: the gate charges each file its own diagnostics and counts, which a merge of both
-#      edits can change; files only one side changed keep their result). A file both changed that no check reads (a
-#      DOCS_ONLY file, or one which_suites selects no suite for) needs only a clean rebase; a conflicting rebase stops
-#      it, naming the conflicted files. Then git push origin <branch>:main, a fast-forward or nothing (never forced);
-#      a rejected push repeats the fetch, the catch-up and the push, up to PUSH_RETRIES retries. Once origin's main is
-#      the pushed sha, it deletes this worktree's own cargo target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry
-#      run or a failed landing keeps it;
+#      in two parts: when they change code this branch doesn't, that which_suites --files selects a suite for (files no
+#      suite reads, such as an agent file or docs/ops/rules.md, rerun nothing), the branch's whole list again; and,
+#      for each file both changed, exactly the suites which_suites --files selects for those files (none when it
+#      selects none), added to that list when it runs (once each), with the hold's verdict as for step 3; the Rust
+#      check only when they also touch tools/rs/ or a RUST_OUTSIDE source and the branch touches one; the gate and the
+#      baseline commit again, on a rebase without the landing's baseline commit, when they change the baseline that
+#      commit changed or both changed a file in the gate's scope (GATE_FILES: the gate charges each file its own
+#      diagnostics and counts, which a merge of both edits can change; files only one side changed keep their
+#      result). A file both changed that no check reads (a DOCS_ONLY file, or one which_suites selects no suite for)
+#      needs only a clean rebase; a conflicting rebase stops it, naming the conflicted files. Then git push origin
+#      <branch>:main, a fast-forward or nothing (never forced); a rejected push repeats the fetch, the catch-up and
+#      the push, up to PUSH_RETRIES retries. Once origin's main is the pushed sha, it deletes this worktree's own cargo
+#      target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry run or a failed landing keeps it;
 #   5. a five-line summary: suites (and the Rust check), gate (for a docs-only range, DOCS_SUITES_LINE and
 #      DOCS_GATE_LINE), main's sha, what the director must do; after a push of a range that deletes and adds in one
 #      folder, then the disk side of the Source-size check (msizes, run here at the landed sha, its TSV in the logs
@@ -244,10 +245,11 @@ suite_plan() {  # which_suites' output -> `RUN <run_suites command>`, `NONE <why
 }
 
 suites_step() {  # step 3 without the gate (catch_up's rerun): the plan, the listed suites, and the Rust check when $2 is
-                 # 1 (main's new commits change $RUST_TOOLS or a $RUST_OUTSIDE source); sets the caller's suites_line
+                 # 1 (main's new commits change $RUST_TOOLS or a $RUST_OUTSIDE source); sets the caller's suites_line.
+                 # $3..: which_suites' arguments for the plan (plan_suites), the range by default
   local logs=$1 rust=$2 hold_note
   local -a run
-  plan_suites $logs || return 1
+  plan_suites $logs ${@:3} || return 1
   listed_suites $logs || return 1
   if (( rust )); then
     rust_check $logs || return 1
@@ -340,17 +342,55 @@ prove() {  # --prove: stamps commit $1's $RUST_TOOLS tree from an outside check.
   print -r -- "proved: $out"
 }
 
-plan_suites() {  # which_suites for the caller's tested..HEAD and the hold's verdict; sets the caller's run (the
-                 # run_suites command, empty when none runs), its hold_note, and its suites_line when no suite runs
+merge_extra() {  # adds the caller's extra suites (the names after each --only) to its run, once each; the full suite when
+                 # extra_full or when the run already is
+  local name
+  if (( extra_full )); then
+    run=($RUN_LINE)
+    return 0
+  fi
+  (( $#run && ! ${run[(Ie)--only]} )) && return 0
+  (( $#run )) || run=($RUN_LINE)
+  for name in $extra; do
+    (( ${run[(Ie)$name]} )) || run+=(--only $name)
+  done
+}
+
+plan_suites() {  # which_suites for the caller's tested..HEAD (or for $2.., the arguments it takes instead) and the
+                 # hold's verdict; sets the caller's run (the run_suites command, empty when none runs), its hold_note, and
+                 # its suites_line when no suite runs; the caller's extra suites (catch_up's overlap) join the run
   local logs=$1 plan
+  local -a args=(${@:2})
+  (( $#args )) || args=($tested)
   run=()
-  child ${WHICH[@]} $tested > $logs/which.txt 2>&1 || { stop 3 "which_suites failed ($logs/which.txt)"; return 1 }
+  child ${WHICH[@]} $args > $logs/which.txt 2>&1 || { stop 3 "which_suites failed ($logs/which.txt)"; return 1 }
   hold_step $logs/which.txt || return 1
   plan=$(suite_plan $logs/which.txt)
   case $plan in
     RUN\ *) run=(${(z)plan#RUN }) ;;
     NONE\ *) suites_line="suites: none (${plan#NONE })$hold_note" ;;
     *) stop 3 "which_suites printed an unexpected first line: ${plan#BAD }"; return 1 ;;
+  esac
+  (( $#extra || extra_full )) && merge_extra
+  return 0
+}
+
+overlap_plan() {  # catch_up's selection for the files both sides changed ($2..): which_suites --files and the hold's
+                  # verdict; sets the caller's extra (the suites it names) and extra_full (1 when it asks for the full suite)
+  local logs=$1 plan hold_note i
+  shift
+  child ${WHICH[@]} --files $@ > $logs/which_overlap.txt 2>&1 || { stop 4 "which_suites failed on the files both changed ($logs/which_overlap.txt)"; return 1 }
+  hold_step $logs/which_overlap.txt || return 1
+  plan=$(suite_plan $logs/which_overlap.txt)
+  case $plan in
+    BAD\ *) stop 4 "which_suites printed an unexpected first line for the files both changed: ${plan#BAD }"; return 1 ;;
+    RUN\ *)
+      local -a words=(${(z)plan#RUN })
+      (( ${words[(Ie)--only]} )) || extra_full=1
+      for (( i = 1; i < $#words; i++ )); do
+        [[ ${words[i]} == --only ]] && extra+=(${words[i+1]})
+      done
+      ;;
   esac
   return 0
 }
@@ -442,7 +482,8 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
               # only what its new commits touch (the header's step 4), including the files the branch changes too;
               # updates the caller's tested and sha, so the pushed tree is the rebased one the suites ran on
   local logs=$1 now moved shared mine=HEAD redo=0 rust=0 overlap why f
-  local -a conflicted
+  local -a conflicted extra  # extra: the suites the files both changed select (overlap_plan), joined to the rerun
+  local extra_full=0
   now=$(git rev-parse $UPSTREAM) || { stop 4 "$UPSTREAM can't be read"; return 1 }
   [[ $now == $tested ]] && return 0
   # the landing's baseline commit is left out of the branch's files: a moved baseline redoes it rather than stopping
@@ -456,8 +497,8 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
       *) stop 4 "$RUST_OUTSIDE can't be read"; return 1 ;;
     esac
   fi
-  # a file both changed (DOCS_ONLY files left out) is in $moved, so the selection below covers it; the rebase has to
-  # be clean, and the suites run on the rebased tree
+  # a file both changed (DOCS_ONLY files left out) needs a clean rebase and the suites its files select, run on the
+  # rebased tree
   shared=$(comm -12 <(git diff --name-only $tested $now | sort) <(git diff --name-only $tested $mine | sort) |
     grep -v -E "$DOCS_ONLY")
   overlap=", none of it this branch's"
@@ -487,18 +528,32 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
     baseline_step $logs || return 1
   fi
   if [[ -n $moved ]] && (( ! docs )); then
-    # which_suites on the rebased range also lists main's new suites that read this branch's files
-    local plan
-    child ${WHICH[@]} --files ${(f)moved} > $logs/which_moved.txt 2>&1 || { stop 4 "which_suites failed on main's moved files ($logs/which_moved.txt)"; return 1 }
-    plan=$(suite_plan $logs/which_moved.txt)
-    case $plan in
-      BAD\ *) stop 4 "which_suites printed an unexpected first line for main's moved files: ${plan#BAD }"; return 1 ;;
-    esac
-    if [[ $plan == NONE\ * ]] && (( ! rust )); then
-      print -r -- "main moved with files no suite reads (${moved%%$'\n'*}...)$overlap: no rerun"
-    else
+    # main's moved code the branch doesn't change (others) reruns the branch's whole list, since which_suites on the
+    # rebased range also lists main's new suites that read this branch's files; the files both changed rerun exactly
+    # the suites which_suites --files selects for them, added to that list when it runs
+    local plan trigger=0
+    local -a moved_files=(${(f)moved}) shared_files=(${(f)shared})
+    local -a others=(${moved_files:|shared_files})
+    if (( $#others )); then
+      child ${WHICH[@]} --files $others > $logs/which_moved.txt 2>&1 || { stop 4 "which_suites failed on main's moved files ($logs/which_moved.txt)"; return 1 }
+      plan=$(suite_plan $logs/which_moved.txt)
+      case $plan in
+        BAD\ *) stop 4 "which_suites printed an unexpected first line for main's moved files: ${plan#BAD }"; return 1 ;;
+      esac
+      [[ $plan == NONE\ * ]] && (( ! rust )) || trigger=1
+    fi
+    (( $#shared_files )) && { overlap_plan $logs $shared_files || return 1 }
+    if (( trigger )); then
       print -r -- "main moved with code (${moved%%$'\n'*}...)$overlap: rerunning the suites"
       suites_step $logs $rust || return 1
+    elif (( $#extra || extra_full )); then
+      print -r -- "main moved with code (${moved%%$'\n'*}...)$overlap: rerunning the suites the overlapping files select"
+      suites_step $logs $rust --files $shared_files || return 1
+    elif (( rust )); then
+      print -r -- "main moved with code (${moved%%$'\n'*}...)$overlap: no suite for the overlapping files, the Rust check only"
+      rust_check $logs || return 1
+    else
+      print -r -- "main moved with files no suite reads (${moved%%$'\n'*}...)$overlap: no rerun"
     fi
   fi
   sha=$(git rev-parse HEAD)
@@ -555,7 +610,8 @@ land() {
   fi
 
   local suites_line gate_line hold_note hold_line baseline=""
-  local -a run
+  local -a run extra
+  local extra_full=0
   if (( docs )); then
     suites_line=$DOCS_SUITES_LINE
     gate_line=$DOCS_GATE_LINE

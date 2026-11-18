@@ -42,10 +42,15 @@
 //!   suite for (outside DOCS_ONLY) that the branch also edits, in another hunk, so land.sh rebases and pushes with no
 //!   rerun and says the file overlaps the branch. Catches a stop, or a rerun, on a shared file which_suites says no
 //!   suite reads.
-//! - `main_moved_a_shared_code_file_reruns_the_gate_and_suites`: main edits a studio/ .luau the branch also edits, in
-//!   another hunk, so land.sh rebases, reruns the gate (its scope holds the merged file), then which_suites and the
-//!   suites on the rebased tree, and lands that tree. Catches a stop on a clean merge, no gate rerun, or a push of a
-//!   tree the suites didn't run on.
+//! - `main_moved_a_shared_code_file_reruns_the_gate_and_its_suites_only`: main edits a studio/ .luau the branch also
+//!   edits, in another hunk, so land.sh rebases, reruns the gate (its scope holds the merged file), then exactly the
+//!   suites `which_suites --files` selects for that file, on the rebased tree, and lands that tree. Catches a stop on
+//!   a clean merge, no gate rerun, the branch's whole list rerun, or a push of a tree the suites didn't run on.
+//! - `main_moved_a_shared_readme_reruns_only_its_suites_and_no_gate`: the same with studio/Workspace.README.lua, which
+//!   the gate doesn't read but a suite does: only that suite reruns, with no gate run.
+//! - `main_moved_overlap_and_other_code_reruns_the_branch_list_and_the_overlap_once_each`: main edits the shared file
+//!   and adds code of its own, so the branch's list reruns with the overlap's suite added once. Catches the overlap's
+//!   suites dropped or run twice.
 //! - `main_moved_a_conflicting_code_file_stops`: main adds the branch's own code file, so the rebase conflicts and
 //!   the landing stops at step 4 naming the file, with nothing pushed.
 //! - `main_moved_with_docs_only_reruns_nothing`: main gains a docs/ .md commit, so land.sh rebases and pushes with no
@@ -83,6 +88,8 @@ const FEATURE_SUBJECT_SHARED: &str = "feature: shared file";
 /// What the stubs record: the gate's arguments, one line per call, and the branch as the suites see it.
 const GATE_CALLS: &str = "gate.calls";
 const SUITES_SEEN: &str = "suites.seen";
+/// The suites stub's arguments, one line per run.
+const SUITES_ARGS: &str = "suites.args";
 /// The stubs' start lines, in order: which_suites, the holder (with its arguments), the gate and the suites.
 const ORDER: &str = "order";
 /// The holder's case that prints a queue line (given in QUEUE_ENV) and ends before it holds the lock.
@@ -102,6 +109,8 @@ const MOVE_SHARED_DOC: &str = "shared-doc";
 const MOVE_SHARED_CODE: &str = "shared-code";
 const MOVE_SHARED_CODE_CLEAN: &str = "shared-code-clean";
 const MOVE_SHARED_UNREAD: &str = "shared-unread";
+const MOVE_SHARED_README: &str = "shared-readme";
+const MOVE_SHARED_AND_CODE: &str = "shared-and-code";
 const MOVE_UNREAD: &str = "unread";
 /// A file outside DOCS_ONLY that the which_suites stub selects no suite for.
 const UNREAD_FILE: &str = "tools/unread.csv";
@@ -109,6 +118,7 @@ const UNREAD_FILE: &str = "tools/unread.csv";
 /// studio/ .luau and a file outside DOCS_ONLY that the which_suites stub selects no suite for.
 const SHARED_DOC: &str = "docs/shared.md";
 const SHARED_CODE: &str = "studio/x/Shared.luau";
+const README_FILE: &str = "studio/Workspace.README.lua";
 const SHARED_DOC_TEXT: &str = "a\nb\nc\nd\ne\nf\ng\n";
 const BRANCH_DOC_TEXT: &str = "a branch\nb\nc\nd\ne\nf\ng\n";
 const MERGED_DOC_TEXT: &str = "a branch\nb\nc\nd\ne\nf\ng main";
@@ -184,15 +194,22 @@ print -r -- "totals: fixture"
 print -r -- "ALL PASS"
 "#;
 
-/// which_suites' stub: one listed suite, run through the suites stub beside it.
+/// which_suites' stub: one listed suite, run through the suites stub beside it. `--files` selects per path: nothing
+/// for UNREAD_FILE, the shared code file's own suite, the README's own suite, else the listed one.
 const WHICH_STUB: &str = r#"#!/bin/zsh
-# --files <paths>: main's moved files; a suite is selected unless every path is UNREAD_FILE (the fixture substitutes it)
 if [[ ${1-} == --files ]]; then
   shift
+  typeset -aU picks
   for f in "$@"; do
-    [[ $f == UNREAD_FILE ]] || { print -r -- "${0:h}/suites --only fixture/tests/run.luau"; exit 0 }
+    case $f in
+      UNREAD_FILE) ;;
+      SHARED_CODE_FILE) picks+=(fixture/tests/shared.luau) ;;
+      README_FILE_NAME) picks+=(fixture/tests/readme.luau) ;;
+      *) picks+=(fixture/tests/run.luau) ;;
+    esac
   done
-  print -r -- "no suites to run"
+  (( $#picks )) || { print -r -- "no suites to run"; exit 0 }
+  print -r -- "${0:h}/suites ${(j: :)${picks/#/--only }}"
   exit 0
 fi
 print -r -- which >> ${0:h:h}/order
@@ -201,6 +218,7 @@ print -r -- "${0:h}/suites --only fixture/tests/run.luau"
 /// The suites stub: records the branch's last subject and the tree's status, then passes.
 const SUITES_STUB: &str = r#"#!/bin/zsh
 print -r -- suites >> ${0:h:h}/order
+print -r -- "$*" >> ${0:h:h}/suites.args
 ${0:h}/move suites
 { git log -1 --format=%s; git status --porcelain } > ${0:h:h}/suites.seen
 print -r -- "PASS fixture/tests/run.luau"
@@ -234,6 +252,11 @@ case $FIXTURE_MOVE in
   shared-code) print -r -- "return 9" > studio/x/New.luau ;;
   shared-code-clean) print -l a b c d e f "g main" > studio/x/Shared.luau ;;
   shared-unread) print -l a b c d e f "g main" > tools/unread.csv ;;
+  shared-readme) print -l a b c d e f "g main" > studio/Workspace.README.lua ;;
+  shared-and-code)
+    print -l a b c d e f "g main" > studio/x/Shared.luau
+    mkdir -p studio/y; print -r -- "return 3" > studio/y/Main.luau
+    ;;
   code) mkdir -p studio/y; print -r -- "return 3" > studio/y/Main.luau ;;
   baseline)
     mkdir -p studio/y; print -r -- "return 3" > studio/y/Main.luau
@@ -334,7 +357,13 @@ fn fixture(name: &str) -> Fixture {
     git(&wt, &["commit", "-q", "-m", FEATURE_SUBJECT]);
     let stubs = dir.join("stubs");
     stub(&stubs.join("gate"), GATE_STUB);
-    stub(&stubs.join("which"), &WHICH_STUB.replace("UNREAD_FILE", UNREAD_FILE));
+    stub(
+        &stubs.join("which"),
+        &WHICH_STUB
+            .replace("UNREAD_FILE", UNREAD_FILE)
+            .replace("SHARED_CODE_FILE", SHARED_CODE)
+            .replace("README_FILE_NAME", README_FILE),
+    );
     stub(&stubs.join("suites"), SUITES_STUB);
     stub(&stubs.join("hold"), QUIET_STUB);
     stub(&stubs.join("mcheck"), QUIET_STUB);
@@ -383,6 +412,14 @@ impl Fixture {
     /// The lines a stub recorded in `name`, none when it wrote nothing.
     fn lines(&self, name: &str) -> Vec<String> {
         self.read(name).unwrap_or_default().lines().map(str::to_owned).collect()
+    }
+
+    /// The suites each run_suites call was given, one entry per run, without the flags land.sh adds.
+    fn suite_runs(&self) -> Vec<String> {
+        self.lines(SUITES_ARGS)
+            .into_iter()
+            .map(|l| l.split(" --known-red").next().unwrap_or_default().to_owned())
+            .collect()
     }
 
     fn gate_calls(&self) -> Vec<String> {
@@ -826,10 +863,80 @@ fn main_moved_a_shared_file_no_suite_reads_rebases_and_lands() {
 }
 
 #[test]
-fn main_moved_a_shared_code_file_reruns_the_gate_and_suites() {
+fn main_moved_a_shared_code_file_reruns_the_gate_and_its_suites_only() {
     let f = shared_fixture("moved-shared-code-clean", SHARED_CODE);
     let landing = f.land_moving("same", MOVE_SHARED_CODE_CLEAN, "holder", &[BRANCH]);
     assert_landed_on_the_moved_main(&f, &landing, MOVE_SHARED_CODE_CLEAN);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", &f.holder_line(), "move", "gate", "suites"],
+        "the overlap's selection, not the range's: {}",
+        landing.out
+    );
+    assert_eq!(
+        f.suite_runs(),
+        ["--only fixture/tests/run.luau", "--only fixture/tests/shared.luau"],
+        "the rerun runs only what --files selects for the shared file"
+    );
+    assert_eq!(
+        f.gate_calls(),
+        ["--rebaseline", "--rebaseline"],
+        "the gate reruns on the merged file"
+    );
+    assert!(
+        landing.out.contains(&format!(
+            "main moved with code ({SHARED_CODE}...), overlapping this branch's {SHARED_CODE}...: rerunning the suites the overlapping files select"
+        )),
+        "{}",
+        landing.out
+    );
+    assert_eq!(
+        git(&f.origin, &["show", &format!("main:{SHARED_CODE}")]),
+        MERGED_DOC_TEXT,
+        "both edits"
+    );
+    assert_eq!(
+        f.read(SUITES_SEEN).unwrap(),
+        format!("{FEATURE_SUBJECT_SHARED}\n"),
+        "the suites ran on the rebased tree that was pushed"
+    );
+    f.done();
+}
+
+#[test]
+fn main_moved_a_shared_readme_reruns_only_its_suites_and_no_gate() {
+    let f = shared_fixture("moved-shared-readme", README_FILE);
+    let landing = f.land_moving("same", MOVE_SHARED_README, "holder", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_SHARED_README);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", &f.holder_line(), "move", "suites"],
+        "{}",
+        landing.out
+    );
+    assert_eq!(
+        f.suite_runs(),
+        ["--only fixture/tests/run.luau", "--only fixture/tests/readme.luau"],
+        "only the suites --files selects for the README"
+    );
+    assert_eq!(
+        f.gate_calls(),
+        ["--rebaseline"],
+        "the README is outside the gate's scope"
+    );
+    assert_eq!(
+        git(&f.origin, &["show", &format!("main:{README_FILE}")]),
+        MERGED_DOC_TEXT,
+        "both edits"
+    );
+    f.done();
+}
+
+#[test]
+fn main_moved_overlap_and_other_code_reruns_the_branch_list_and_the_overlap_once_each() {
+    let f = shared_fixture("moved-shared-and-code", SHARED_CODE);
+    let landing = f.land_moving("same", MOVE_SHARED_AND_CODE, "holder", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_SHARED_AND_CODE);
     assert_eq!(
         f.order(),
         [
@@ -846,26 +953,12 @@ fn main_moved_a_shared_code_file_reruns_the_gate_and_suites() {
         landing.out
     );
     assert_eq!(
-        f.gate_calls(),
-        ["--rebaseline", "--rebaseline"],
-        "the gate reruns on the merged file"
-    );
-    assert!(
-        landing.out.contains(&format!(
-            "main moved with code ({SHARED_CODE}...), overlapping this branch's {SHARED_CODE}...: rerunning the suites"
-        )),
-        "{}",
-        landing.out
-    );
-    assert_eq!(
-        git(&f.origin, &["show", &format!("main:{SHARED_CODE}")]),
-        MERGED_DOC_TEXT,
-        "both edits"
-    );
-    assert_eq!(
-        f.read(SUITES_SEEN).unwrap(),
-        format!("{FEATURE_SUBJECT_SHARED}\n"),
-        "the suites ran on the rebased tree that was pushed"
+        f.suite_runs(),
+        [
+            "--only fixture/tests/run.luau",
+            "--only fixture/tests/run.luau --only fixture/tests/shared.luau"
+        ],
+        "the branch's list, plus the overlap's suite, each once"
     );
     f.done();
 }

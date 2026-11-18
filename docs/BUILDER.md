@@ -315,8 +315,8 @@ one line:
    waiting one prints its position; none for a docs-only range), then fetches
    and pushes `<branch>:main`, a fast-forward or nothing, never forced. If main
    moved since the checks it rebases first and reruns only what main's new
-   commits touch (the suites only when `which_suites --files` selects some for main's moved files, the branch's own
-   included, and the gate when both changed a gate-scope file; the land.sh header's step 4 says what reruns and what stops). Landings that touch `studio/build/Kit.luau` go
+   commits touch (the suites only when `which_suites --files` selects some for main's moved files: the branch's whole list
+   for code it doesn't change, exactly the selected suites for a file both changed, and the gate when that file is in its scope; the land.sh header's step 4 says what reruns and what stops). Landings that touch `studio/build/Kit.luau` go
    one at a time across both director sessions, in the order the MOONLIGHT queue's director sets (as regenerations do):
    ask your director before starting that land.sh. A landing stopped twice at step 4 by a conflicting rebase on one
    shared file (the README too) tells its director, who holds landings touching that file on both sides until it lands;
