@@ -14,6 +14,7 @@ context, or one resumed after compaction. To take it on, read this file and
 
 ## Process rules (the user, 2026-10-30): these override anything below
 
+- **Remove waste yourself, at once** (the user, 2026-11-17: "Stop relying on me catching these idiotic issues and automatically resolve them"): a step, stop, wait, rerun or check that costs more than it protects is removed the same turn by the director, unasked, with one line to the user; removing needs no word from the user, adding does.
 - **A process fix removes steps** (the user, 2026-11-17): a fix to the process makes real work wait less; one that adds a step, hold, queue, check or priority over real work needs the user's word first. Every order the director sends is followed up at the next report.
 - **Never invent terms** (the user, 2026-11-17: "Stop making up terms"; "Make a rule to never invent terms"): everything the user reads names work by its brief number and what it changes in plain words, or by a name the user already uses; never a label the director or a builder coined, a branch name or an internal code. A builder's report terms are translated before they reach the user.
 - **No save gates** (the user, 2026-11-07: "Do not require me to save moonlight, continue operations"): no MOONLIGHT turn, rebuild or next step waits on the user saving the place. When a turn is applied and its Play passes, the director pushes a notification asking the user to save (the user, 2026-11-13: "You need to notify me if a save is required rather than letting the request being lost in the transcript").
