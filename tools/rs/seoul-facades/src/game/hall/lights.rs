@@ -37,6 +37,8 @@ pub enum Host {
     Built(usize),
     /// The host, or its element, waits ([`Status::NotYet`]).
     NotYet,
+    /// The host is built at run time by the lifts runtime ([`Status::RuntimeOwned`]), which makes the light too.
+    RuntimeOwned,
 }
 
 /// The kind's light class, `kit:<kind>`.
@@ -76,6 +78,7 @@ pub fn host(t: &HallTable, light: &TableLight, tol: f64) -> Result<Host> {
         (Some((row, p)), None) => Ok(match status(p.class, p.key) {
             Status::Built(_) => Host::Built(row),
             Status::NotYet => Host::NotYet,
+            Status::RuntimeOwned => Host::RuntimeOwned,
             Status::Junction => return Err(FacadeError::Junction(NO_HOST)),
         }),
         (None, _)

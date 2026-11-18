@@ -125,10 +125,11 @@ fn every_class_is_built() {
                 assert!(matches!(p.key, HallKey::Facade(_)), "{} in {}", p.class, p.key);
                 continue;
             }
-            Status::NotYet => {
-                assert_eq!(p.class, C::CabLight, "{} in {} waits", p.class, p.key);
+            Status::RuntimeOwned => {
+                assert_eq!(p.class, C::CabLight, "{} in {} is runtime-owned", p.class, p.key);
                 continue;
             }
+            Status::NotYet => panic!("{} in {} waits", p.class, p.key),
         };
         if deck.contains(&p.class) {
             let tower = p.key.group() == Some(super::keys::Group::Tower);
@@ -228,7 +229,7 @@ fn every_built_finish_is_kits_and_looks_as_drawn() {
 }
 
 /// Catches a light hung on nothing or on two pieces, and a kind Kit lacks: every light has one host in its element,
-/// every one is made but the two in the cab ceiling panels (which wait with them), and every kind is a Kit.Light entry.
+/// every one is made but the two in the cab ceiling panels (runtime-owned with them), and every kind is a Kit.Light entry.
 #[test]
 fn every_light_has_one_host_and_a_kit_kind() {
     let t = t();
@@ -239,22 +240,23 @@ fn every_light_has_one_host_and_a_kit_kind() {
         assert!(found.is_ok(), "Kit.Light.{kind}: {found:?}");
     }
     let tol = tol();
-    let mut waiting = 0;
+    let mut owned = 0;
     for l in &t.lights {
         match host(t, l, tol).unwrap() {
             Host::Built(row) => {
                 assert_eq!(t.pieces[row].key, l.key);
                 assert_ne!(t.pieces[row].class, ClassId::CabLight);
             }
-            Host::NotYet => {
-                waiting += 1;
-                assert_eq!(l.kind, LightKind::LiftCar, "{} in {} waits", l.kind, l.key);
+            Host::RuntimeOwned => {
+                owned += 1;
+                assert_eq!(l.kind, LightKind::LiftCar, "{} in {} is runtime-owned", l.kind, l.key);
             }
+            Host::NotYet => panic!("{} in {} waits", l.kind, l.key),
         }
     }
-    assert_eq!(waiting, 2, "the two cab lights wait");
+    assert_eq!(owned, 2, "the two cab lights are runtime-owned");
     let (_, lights) = parts_and_lights(t, &gust_place(), TowerKey::Gust, tag(), seat_t(), coplanar()).unwrap();
-    assert_eq!(lights.values().map(Vec::len).sum::<usize>(), t.lights.len() - waiting);
+    assert_eq!(lights.values().map(Vec::len).sum::<usize>(), t.lights.len() - owned);
 }
 
 pub(super) fn seat_t() -> f64 {
