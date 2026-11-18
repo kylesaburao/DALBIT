@@ -19,10 +19,10 @@
 --       to (answers 21, 79, 132): their open meal, else their kept meal, else none (nil). The eater's, whoever's
 --       seating the food came from
 --   MealMoon.perfectPieces(hasOpen, seated, grilled) -> number   the perfectly grilled pieces a CHEF note adds to the GRILL MASTER
---       count: all `grilled` (pieces taken off a grill done, the actor's last place or flip) when the player has an
+--       count: all `grilled` (pieces taken off a grill done, the actor's last place) when the player has an
 --       open meal and sits at a table, else 0 (a kept meal, none, or a diner stood up counts none)
 --   MealMoon.staffSkips(hasMeal, onShift) -> boolean   a CHEF note with no meal for a player on shift is a staff actor's (a
---       server or cook turning pieces at a table): skipped with no warning
+--       server or cook grilling at a table): skipped with no warning
 --   MealMoon.perfectBite(rec, cap) -> boolean       a PERFECT bite's MOON (brief 74 item 3): true, and the record's
 --       count one higher, while the meal has paid fewer than `cap` (Kit.Profile.Perfect.Cap); false, and nothing counted,
 --       at the cap or when cap is not a whole number at or above 0. The count is the id's `<n>`, once per piece

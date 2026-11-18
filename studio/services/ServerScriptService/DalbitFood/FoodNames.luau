@@ -114,7 +114,7 @@ FoodNames.DONE = table.freeze({
 
 -- the BindableEvents Food makes under ServerStorage.<Kit.Food.Eat.ServerFolder> besides Kit's MealEvent, SpillEvent and
 -- GiftEvent: Order fires (player, tableKey) when a tablet order is accepted (FoodHooks.onOrder); Perfect fires (player)
--- for each piece taken off a grill done that the player last placed or flipped, in their open meal (FoodMeals.noteChef)
+-- for each piece taken off a grill done that the player last placed, in their open meal (FoodMeals.noteChef)
 FoodNames.EVENT = table.freeze({
 	Order = "OrderPlaced",
 	Perfect = "PerfectPiece",
