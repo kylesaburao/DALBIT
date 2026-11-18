@@ -157,6 +157,85 @@ test("a sent entry clears the recipient's record", function()
 	eq(ProfileRules.merge(stored, ledger({ e }), R).owedOut.p1, nil, "cleared")
 end)
 
+-- a held gift's payment, charged where the store holds `balance`: the giver's session, the recipient's, the held gift
+local function heldGift(balance: number): (any, any, any)
+	local stored = ProfileRules.fresh()
+	stored.balance = balance
+	local giver = ProfileRules.session("job:1:0", stored, true, GIVER)
+	local recipient = ProfileRules.session("job:2:0", ProfileRules.fresh(), true, GIVER + 1)
+	local ok, paid = ProfileRules.gift(giver, recipient, ITEM, "Giver", 0, R, true)
+	truthy(ok, "given")
+	return giver, recipient, giver.memory.gifts[paid.id]
+end
+
+-- a save of the session onto `holds`: saved over what it covered, the stored value returned
+local function saveOnto(session: any, holds: any): (any, any)
+	local covered = #session.ledger.entries
+	local out, _, refused = ProfileRules.merge(holds, session.ledger, R)
+	return ProfileRules.saved(session, out, covered, refused), out
+end
+
+test("a held gift's payment stores its giving record where it is charged; a refused one stores none", function()
+	local giver, _, g = heldGift(PRICE)
+	local out = ProfileRules.merge(giver.stored, giver.ledger, R)
+	local rec = out.giving[g.paid]
+	truthy(rec ~= nil, "recorded with the charge")
+	eq(rec.amount, PRICE, "the price")
+	eq(rec.item, ITEM, "the item")
+	eq(rec.session, giver.id, "the paying session")
+	local back = ProfileRules.decode(ProfileRules.encode(out, R), R)
+	eq(back.giving[g.paid].session, giver.id, "round-trips")
+	local short = ProfileRules.fresh()
+	short.balance = PRICE - 1
+	eq(next(ProfileRules.merge(short, giver.ledger, R).giving), nil, "refused: no record")
+end)
+
+test("the gift's delivery and its refund each clear the giving record; the refund pays back once", function()
+	local giver, recipient, g = heldGift(PRICE)
+	local outcome, out = saveOnto(giver, giver.stored)
+	eq(#outcome.deliver, 1, "the payment landed")
+	truthy(ProfileRules.deliver(giver, outcome.deliver[1], R), "delivered")
+	truthy(ProfileRules.view(recipient, R).owned[ITEM], "the recipient has it")
+	local cleared = ProfileRules.merge(out, giver.ledger, R)
+	eq(cleared.giving[g.paid], nil, "delivered: cleared")
+	eq(cleared.balance, 0, "charged once")
+	local giver2, _, g2 = heldGift(PRICE)
+	local outcome2, out2 = saveOnto(giver2, giver2.stored)
+	ProfileRules.refund(giver2, outcome2.deliver[1])
+	local refunded = ProfileRules.merge(out2, giver2.ledger, R)
+	eq(refunded.giving[g2.paid], nil, "refunded: cleared")
+	eq(refunded.balance, PRICE, "paid back")
+end)
+
+test("a giving record never cleared is refunded once by a later session, never by its own", function()
+	local giver, _, g = heldGift(PRICE)
+	local _, out = saveOnto(giver, giver.stored)
+	ProfileRules.release(giver) -- the leave gave up: nobody delivers it
+	eq(#ProfileRules.settleOwed(giver), 0, "its own session settles nothing")
+	local later = ProfileRules.session("job:9:0", ProfileRules.decode(ProfileRules.encode(out, R), R), true, GIVER)
+	local settled = ProfileRules.settleOwed(later)
+	eq(#settled, 1, "the next session settles it")
+	truthy(ProfileOwed.anyGiving(settled), "as a giving record")
+	local back = ProfileRules.merge(later.stored, later.ledger, R)
+	eq(back.balance, PRICE, "paid back")
+	eq(back.earned, 0, "not earned")
+	eq(back.giving[g.paid], nil, "cleared")
+	back.grants = {}
+	eq(ProfileRules.merge(back, later.ledger, R).balance, PRICE, "merged again: nothing more")
+end)
+
+test("a repayment for a dropped gift clears the payment's giving record, so the gift is never repaid twice", function()
+	local giver, _, g = heldGift(PRICE)
+	local _, out = saveOnto(giver, giver.stored)
+	truthy(out.giving[g.paid] ~= nil, "paid and not settled")
+	local x = ProfileOwed.owe(g.paid, { giver = GIVER, amount = PRICE, item = ITEM }, false)
+	local e = table.clone(x.fields)
+	e.kind, e.id = x.kind, x.id
+	local repaid = ProfileRules.merge(out, ledger({ e }), R)
+	eq(repaid.giving[g.paid], nil, "cleared by the repayment")
+	eq(repaid.owedMoon[g.paid].amount, PRICE, "owed once, through owedMoon")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))
