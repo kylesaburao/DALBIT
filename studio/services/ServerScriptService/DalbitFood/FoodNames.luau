@@ -56,6 +56,9 @@ FoodNames.MODULE = table.freeze({
 	Npcs = "DalbitNpcs",
 	FoodBus = "FoodBus",
 	Kitchen = "Kitchen",
+	-- ServerScriptService.DalbitProfile and its API
+	Profile = "DalbitProfile",
+	ProfileApi = "ProfileApi",
 	-- ServerStorage.DalbitBuild.Kit and .BuildNames
 	Build = "DalbitBuild",
 	Kit = "Kit",
@@ -73,6 +76,7 @@ FoodNames.RIG = table.freeze({
 -- the classes Food checks a found Instance against (the MOON toast's RemoteEvent)
 FoodNames.CLASS = table.freeze({
 	RemoteEvent = "RemoteEvent",
+	Model = "Model",
 })
 
 FoodNames.KIND = table.freeze({

@@ -32,7 +32,13 @@
 --   placeOf(key) -> string      the place a table serves: a tablet place's own, else its tablet's, else the default
 --   notes(says)                 one pass: each tablet's Screen (and a TableNumber not yet known), then the Open tables'
 --       clearing; says: key -> { onItsWay, checked } over the meals seated now (only checked is read)
---   reset()                     forgets the tablet places' records and the Open tables' clearing (a new Building)
+--   reset()                     forgets the tablet places' records and the Open tables' clearing, the bonds and the meal
+--       summaries' tallies (a new Building)
+--   poured(char, target)        a pour's end (FoodHooks.poured): a table's bond hears it (FoodBond)
+--   eatConnected(eat)           Eat has connected (FoodHooks.eatConnected): the bond hears the sips
+--   checked(player, key, mealId?)   a CHECK (FoodHooks.onCheck): the player's bond MOON is paid and the table's meal summary
+--       written on its tablet (FoodBondWorld.checked)
+-- The tables' bonds and meal summaries are FoodBondWorld's (FoodBond, FoodSummary): built here, stepped by notes and reset.
 -- Values: Kit.Food.Table (PromptName, ActionText, ObjectText, HoldDuration, Distance, Reach, SeatPromptTag,
 -- TabletInset, ClassAttribute), Kit.Food.Menu (DefaultPlace, PlaceAttribute), Kit.Grills (Key, Tag, TabletAt),
 -- Kit.Detail.GRATE_DROP, Kit.Food.Open.ClearAfter, Kit.Food.Detail.Attr.Held.
@@ -41,6 +47,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's sibling (m.Kit is DalbitBuild's)
 local FoodNames = require("./FoodNames")
 local FoodState = require("./FoodState")
+local FoodBondWorld = require("./FoodBondWorld")
 local TableWatch = require("./TableWatch")
 local SettingSpots = require("./SettingSpots")
 
@@ -70,6 +77,9 @@ export type FoodTablets = {
 	placeOf: (key: string) -> string,
 	notes: (says: Says) -> (),
 	reset: () -> (),
+	poured: (char: Inst, target: Inst) -> (),
+	eatConnected: (eat: Inst) -> (),
+	checked: (player: Inst, key: string, mealId: string?) -> (),
 }
 
 local FoodTabletsModule = {}
@@ -446,9 +456,16 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		end
 	end
 
+	local bondWorld = FoodBondWorld.new(m, world, st)
+
 	local function notes(says: Says)
 		screens(says)
 		clearOpen(world.now())
+		local seated: { string } = {}
+		for key in says do
+			table.insert(seated, key)
+		end
+		bondWorld.step(seated)
 	end
 
 	return {
@@ -456,7 +473,11 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		syncPlaceTablets = syncPlaceTablets,
 		placeOf = placeOf,
 		notes = notes,
+		poured = bondWorld.poured,
+		eatConnected = bondWorld.eatConnected,
+		checked = bondWorld.checked,
 		reset = function()
+			bondWorld.reset()
 			for key, had in placeTablets do
 				syncExtent(key, nil, had.class == Tables.CLASS.Open)
 			end

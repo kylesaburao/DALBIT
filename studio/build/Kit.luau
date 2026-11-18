@@ -16355,8 +16355,10 @@ do
 	E.Full = { Bites = 20, FadeSeconds = 300, GapMin = 40, GapMax = 90 }
 	-- the hotbar ring's flash on a PERFECT bite or a NEW WRAP, in seconds (any other bite pulses softly)
 	E.Flash = { Seconds = 0.6 }
-	-- drinking etiquette (item 9; BondRules): a refill within RefillSeconds of a glass emptying is polite, later is a breach
-	E.Etiquette = { RefillSeconds = 10 }
+	-- drinking etiquette (item 9; BondRules): a refill within RefillSeconds of a glass emptying is polite, later is a breach;
+	-- ReactAnim names the Kit.Npc.Anim clip an NPC diner plays for each EatDepthNames.NPC_REACT (a clip not in Kit.Npc.Anim
+	-- yet plays nothing)
+	E.Etiquette = { RefillSeconds = 10, ReactAnim = { Laugh = "Laugh", Tilt = "SkepticTilt" } }
 	-- the meal summary (item 13; MealSummaryRules, MealCard, TabletLayout): the card floats CardLift studs over the grill
 	-- for CardSeconds, seen within CardDistance studs (the PERFECT word's range); the tablet pages its rows every
 	-- PageSeconds. The card shows the table's totals; a player's own MOON shows on their tablet only (decision 23)

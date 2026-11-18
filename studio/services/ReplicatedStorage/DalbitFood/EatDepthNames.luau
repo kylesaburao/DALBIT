@@ -18,6 +18,8 @@
 --   EatDepthNames.GRADE       a piece's grade (BiteRules.grade): Perfect, Done, Burnt, Under
 --   EatDepthNames.INGREDIENT  the wrap ingredient tokens (WrapRules): the meats and the extras
 --   EatDepthNames.HINT        the hint ids (Kit.Settings.Hints.Ids)
+--   EatDepthNames.GRANT       the grant id prefixes of the meal's play MOON (ProfileApi.grantPlay ids): Bond, Perfect (PERFECT
+--                             pieces) and Wrap (new classics), each followed by what makes the id once per meal or wrap
 --   EatDepthNames.NPC_REACT   an NPC diner's reaction to the table's etiquette (BondRules): Laugh, Tilt
 -- Types: Moment, MomentKind, Sauce, Grade, Ingredient, HintId, NpcReact.
 -- ModuleScript at ReplicatedStorage.DalbitFood.EatDepthNames. Mirror of
@@ -115,6 +117,12 @@ EatDepthNames.HINT = table.freeze({
 	Eat = "Eat" :: HintId,
 	Wrap = "Wrap" :: HintId,
 	Blow = "Blow" :: HintId,
+})
+
+EatDepthNames.GRANT = table.freeze({
+	Bond = "bond:",
+	Perfect = "perfect:",
+	Wrap = "wrap:",
 })
 
 EatDepthNames.NPC_REACT = table.freeze({
