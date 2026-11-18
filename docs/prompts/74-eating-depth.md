@@ -189,3 +189,6 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
     alike; no tongs and no spoon. With the scissors out, clicking a strip on the grill cuts it (item 33: cutting only
     makes smaller pieces). Placing and eating from the loaded chopsticks stay as today (a click on a spot places, a
     click off the spots bites). Standing up takes both tools away.
+36. **Tongs cosmetics:** with tongs gone (item 35), the user chose "Become matching chopsticks (Recommended)": each
+    TONGS-slot item (tongs_copper, tongs_moonstone, tongs_titanium, tongs_gilt, jade_tongs) becomes a CHOPSTICKS item in
+    the same finish for everyone who owns it, and the TONGS slot leaves the shop.
