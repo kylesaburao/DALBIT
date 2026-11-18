@@ -6,6 +6,7 @@ growing as the plate empties, with seed bits and crumbs. p0 is the leavings only
 import math
 
 import bmesh
+import mathutils
 
 from lib import geometry
 
@@ -16,13 +17,15 @@ from table import _plated_food as pf
 
 NAME = "SweetPancake"
 PANCAKES = 3  # each cut in half: a half per portion
-SPREAD = 0.42  # each pancake's middle from the plate's, over the well's flat radius
-REACH = 0.34  # a pancake's radius over the well's flat radius
+SPREAD = 0.44  # each pancake's middle from the plate's, over the well's flat radius
+REACH = 0.3  # a pancake's radius over the well's flat radius (room for the halves pulled apart)
 THICK = 0.22  # a pancake's thickness over the full stage's food height above the well (pressed flat on the griddle)
 DOME = 0.07  # the filled middle's rise, a share of the thickness
 EDGE_ROUND = 3  # the pressed disc's rounded rim (slab edge_pow)
 RINGS = 18  # rings across a half: the top's light falls smoothly
-GAP = 0.034  # studs between a pancake's two halves: pulled apart, so the cut and its filling show
+GAP = 0.05  # studs between a pancake's two halves: pulled well apart, so the cut walls show from the side
+OPEN = 8.0  # degrees each half's cut edge sags up on its bulging filling: the cut faces up a little, dough and filling
+# showing from above
 WOBBLE = 0.06
 NUDGE = 0.016
 NUDGE_TURN = 10.0
@@ -35,8 +38,10 @@ DRIP_R = 0.06  # a drip where an eaten half lay, over the well's flat radius
 POOL_ROUGH = 0.25  # the syrup on the plate has set a little: satin, not wet glass
 MORSEL_SPAN = 1.1  # radians: a morsel is a wedge this wide off a pancake
 FRY = 0.6  # the crust's colour: the parts' food colour this far toward caramel (griddle-fried dough browns deep)
-DOUGH = 0.6  # the cut dough: the parts' inside colour this far toward cooked batter (pale golden, chewy)
-DOUGH_SPEC = 0.1  # a dry, matte cut: seen edge-on it keeps its colour
+DOUGH = 0.9  # the cut dough: the parts' inside colour this far toward cooked batter, a warm pale gold (about sRGB
+# 224, 191, 124): clearly yellow, so the cool top light cannot turn it grey
+DOUGH_ROUGH = 0.85  # matte under the bright top light
+DOUGH_SPEC = 0.0  # a dry, matte cut: no glint at any angle
 FILL_REACH = 0.72  # the filling pocket's half width along the cut, over the radius
 FILL_H = 0.3  # its half height at the middle, over the thickness
 FILL_BULGE = 0.009  # studs it bulges out of the cut
@@ -57,8 +62,9 @@ def _mats(ctx):
     pf.surface(syrup, 50.0, 0.15, bump=0.3, depth=0.002)
     pf.cup.speckle(syrup, 1.0, 110.0, 0.18, value=0.9, sat=-0.3)  # seeds
     pf.cup.speckle(syrup, 1.0, 55.0, 0.12, value=0.45, sat=-0.1)  # chopped nuts
-    dough = pf.food_material("HotteokDough", pf.mix(pf.look(ctx, "FoodCore"), pf.ACCENT["Batter"], DOUGH), 0.75,
-                             spec=DOUGH_SPEC)
+    inside = pf.mix(pf.look(ctx, "FoodCore"), pf.ACCENT["Batter"], DOUGH)
+    dough = pf.food_material("HotteokDough", inside, DOUGH_ROUGH, spec=DOUGH_SPEC)
+    pf.on_cut(crust, inside, DOUGH_ROUGH)
     pf.surface(dough, 90.0, 0.08, sat=0.1, bump=0.4, depth=0.001)
     pool = pf.food_material("HotteokPool", pf.ACCENT["Syrup"], POOL_ROUGH)
     pf.surface(pool, 25.0, 0.2)
@@ -89,10 +95,26 @@ def _halves(ctx, well, mats):
             pf.mask(body, lambda co, o=off: max(0.0, (math.hypot(co.x - o[0], co.y - o[1]) / radius - 0.78) / 0.22))
             pf.materials_of(body, [mats["crust"], mats["dough"]])
             fill = _filling(name + "Fill", off, a0, radius, thick, well["top"], mats)
+            half = _open(pf.finish([body, fill], name), off, a0, well["top"])
             mx, my = off[0] + radius * 0.4 * math.cos(mid), off[1] + radius * 0.4 * math.sin(mid)
-            out.append((pf.finish([body, fill], name), (mx, my)))
+            out.append((half, (mx, my)))
         oozes.append((cx, cy, cut, radius))
     return out, oozes
+
+
+def _open(obj, off, a0, z0):
+    """Tips a half back on its round edge, its cut edge lifted OPEN degrees, so the cut (dough and filling) faces up a
+    little: the pivot is the line along the cut's direction through the half's farthest point from the cut, on z0."""
+    along = mathutils.Vector((math.cos(a0), math.sin(a0), 0.0))
+    away = mathutils.Vector((-math.sin(a0), math.cos(a0), 0.0))  # from the cut toward the half's round edge
+    base = mathutils.Vector((off[0], off[1], z0))
+    far = max((v.co - base).dot(away) for v in obj.data.vertices)
+    pivot = base + away * far
+    # a turn about `along` by a negative angle lowers `away` and so lifts the cut side (along x away = +z)
+    m = (mathutils.Matrix.Translation(pivot) @ mathutils.Matrix.Rotation(-math.radians(OPEN), 4, along) @
+         mathutils.Matrix.Translation(-pivot))
+    obj.data.transform(m)
+    return obj
 
 
 def _filling(name, off, a0, radius, thick, z0, mats):
