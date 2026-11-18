@@ -16787,13 +16787,15 @@ do
 	Det.Simple[Vessel.HighballGlass] = { R = Mo.Highball.R, H = Mo.Highball.H, Finish = Mo.Finish.Glass }
 	Det.Simple[Vessel.TallGlass] = { R = Mo.Tall.R, H = Mo.Tall.H, Finish = Mo.Finish.Glass }
 	Det.Simple[Vessel.RocksGlass] = { R = Mo.Rocks.R, H = Mo.Rocks.H, Finish = Mo.Finish.Glass }
-	local function stemmed(v)
-		return v.Foot.T + v.Stem.H + v.Bowl.Floor + v.Bowl.H
-	end
-	Det.Simple[Vessel.Coupe] = { R = Mo.Coupe.R, H = stemmed(Mo.Coupe), Finish = Mo.Finish.Glass }
-	Det.Simple[Vessel.StemGlass] = { R = Mo.Stem.R, H = stemmed(Mo.Stem), Finish = Mo.Finish.Glass }
-	Det.Simple[Vessel.BrassBowl] = { R = Mo.Bowl.R, H = stemmed(Mo.Bowl), Finish = Mo.Finish.Brass }
-	Det.Simple[Vessel.TeaCup] = { R = Mo.Cup.R, H = stemmed(Mo.Cup), Finish = Mo.Finish.TeaCeramic }
+	-- a stemmed vessel's whole height: foot, stem, floor and bowl
+	local coupeH = Mo.Coupe.Foot.T + Mo.Coupe.Stem.H + Mo.Coupe.Bowl.Floor + Mo.Coupe.Bowl.H
+	local stemH = Mo.Stem.Foot.T + Mo.Stem.Stem.H + Mo.Stem.Bowl.Floor + Mo.Stem.Bowl.H
+	local bowlH = Mo.Bowl.Foot.T + Mo.Bowl.Stem.H + Mo.Bowl.Bowl.Floor + Mo.Bowl.Bowl.H
+	local cupH = Mo.Cup.Foot.T + Mo.Cup.Stem.H + Mo.Cup.Bowl.Floor + Mo.Cup.Bowl.H
+	Det.Simple[Vessel.Coupe] = { R = Mo.Coupe.R, H = coupeH, Finish = Mo.Finish.Glass }
+	Det.Simple[Vessel.StemGlass] = { R = Mo.Stem.R, H = stemH, Finish = Mo.Finish.Glass }
+	Det.Simple[Vessel.BrassBowl] = { R = Mo.Bowl.R, H = bowlH, Finish = Mo.Finish.Brass }
+	Det.Simple[Vessel.TeaCup] = { R = Mo.Cup.R, H = cupH, Finish = Mo.Finish.TeaCeramic }
 	Det.Simple[Vessel.BrassKettle] =
 		{ R = Mo.Kettle.R, H = Mo.Kettle.FootT + Mo.Kettle.BodyH + Mo.Kettle.Lid.T, Finish = Mo.Finish.Brass }
 	Det.Simple[Vessel.Teapot] = { R = Mo.Teapot.R, H = Mo.Teapot.FootT + Mo.Teapot.BodyH, Finish = Mo.Finish.TeaCeramic }
