@@ -249,8 +249,8 @@ return tostring(result.equal) .. " moves " .. #result.moves .. " differs " .. #r
 ```
 
 **The district: the same chunk route.** Steps 1 and 3 to 6 and 8
-above hold, with these differences. The section is `Workspace.<district root>` (the
-first name in the street lobby's path, `Kit.Lifts`), built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
+above hold, with these differences. The section is `Workspace.<district root>`
+(`Kit.WorldRoots.District`), built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
 the plan's chunk, `DistrictPlan.GROUND.D.chunk`. The root
 has no version attribute, so `apply` takes no `stamp` and writes nothing outside the
 section. The kit root must have the live root's name: a differently named district folder
