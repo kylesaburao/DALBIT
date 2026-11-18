@@ -1,6 +1,7 @@
 //! Temp files for one run, as Python's `tempfile.mkstemp` and `mkdtemp` make them: in the system temp folder
-//! (`$TMPDIR`), created exclusively, removed when dropped. They hold the run's sourcemap and sentinels, never a
-//! computed result (those go to `cache/`).
+//! (`$TMPDIR`), or beside the repo for the base's worktree ([`TempDir::beside`]), created exclusively, removed when
+//! dropped. They hold the run's sourcemap, sentinels and the base's tree, never a computed result (those go to
+//! `cache/`).
 
 use std::fs::{self, OpenOptions};
 use std::io;
@@ -17,18 +18,28 @@ const TRIES: u32 = 64;
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn candidate(suffix: &str) -> PathBuf {
+    candidate_in(&std::env::temp_dir(), PREFIX, suffix)
+}
+
+/// A fresh name in `folder`: `prefix`, then the process, a counter and the clock, then `suffix`.
+fn candidate_in(folder: &Path, prefix: &str, suffix: &str) -> PathBuf {
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.subsec_nanos());
-    std::env::temp_dir().join(format!("{PREFIX}{}-{n}-{nanos}{suffix}", std::process::id()))
+    folder.join(format!("{prefix}{}-{n}-{nanos}{suffix}", std::process::id()))
 }
 
 /// Tries `make` on fresh names until one is created.
 fn create(suffix: &str, make: impl Fn(&Path) -> io::Result<()>) -> Result<PathBuf, GateError> {
+    create_with(|| candidate(suffix), make)
+}
+
+/// Tries `make` on the names `name` gives until one is created.
+fn create_with(name: impl Fn() -> PathBuf, make: impl Fn(&Path) -> io::Result<()>) -> Result<PathBuf, GateError> {
     let mut last = None;
     for _ in 0..TRIES {
-        let path = candidate(suffix);
+        let path = name();
         match make(&path) {
             Ok(()) => return Ok(path),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => last = Some((path, e)),
@@ -72,6 +83,17 @@ impl TempDir {
     /// A new empty folder.
     pub fn new() -> Result<Self, GateError> {
         create("", |p| fs::create_dir(p)).map(Self)
+    }
+
+    /// A new empty folder beside `path`, in its parent folder, named `.<path's name>-<tag>-...`: its ancestors are
+    /// `path`'s, so a key that names the folders above a tree by their path from it is the same for both.
+    pub fn beside(path: &Path, tag: &str) -> Result<Self, GateError> {
+        let parent = path.parent().unwrap_or(path);
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let prefix = format!(".{name}-{tag}-");
+        create_with(|| candidate_in(parent, &prefix, ""), |p| fs::create_dir(p)).map(Self)
     }
 
     /// Its path.

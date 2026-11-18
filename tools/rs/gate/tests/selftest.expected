@@ -52,14 +52,15 @@ PASS ratchet any_casts equal passes
 PASS ratchet any_casts drop is better
 PASS ratchet new file with a cast carries debt
 PASS ratchet new file at zero carries none
-PASS ratchet a key absent from every entry in scope is new
-PASS ratchet a key missing from some entries is not new
-PASS ratchet an out-of-scope entry doesn't decide
-PASS ratchet a full baseline has no new keys
-PASS ratchet a key absent everywhere is filled with its count
-PASS ratchet a partial key at 0 is filled
-PASS ratchet a partial key above 0 is refused as new-file debt
-PASS ratchet a normal run refuses a missing key
+PASS ratchet a drop passes with no exception
+PASS ratchet a rise with no exception fails
+PASS ratchet an accepted raise passes up to its value
+PASS ratchet a rise past the accepted value fails
+PASS ratchet an exception from another base value doesn't apply
+PASS ratchet an exception for another key doesn't apply
+PASS ratchet an accepted loss of strict passes
+PASS ratchet a numeric analyze count turned too complex fails
+PASS ratchet an exceptions line needs five fields
 PASS strict True b'--!strict\nlocal x = 1\n'
 PASS strict True b'--!strict\r\nlocal x = 1\n'
 PASS strict False b'\n--!strict\nlocal x = 1\n'
@@ -103,4 +104,4 @@ PASS batch a batch with sentinels out of order falls back to per-file
 PASS batch a batch with a diagnostic on stderr falls back to per-file
 PASS batch a batch with only log lines on stderr stands
 PASS batch live: two files in one luau-lsp batch get their own counts, as alone
-101 passed, 0 failed
+102 passed, 0 failed

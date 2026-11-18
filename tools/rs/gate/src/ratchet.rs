@@ -1,11 +1,9 @@
-//! The ratchet's rules, ported from code_quality_test.py: `worse`, `better`, `new_file_debt`,
-//! `missing_key_outcome`, `keys_absent_everywhere` and `totals`. Values are Python's (a baseline entry's are whatever
-//! its JSON holds), compared with Python's operators.
+//! The ratchet's rules: `worse`, `better`, `new_file_debt`, `judge` (a key against the base with the accepted raises)
+//! and `totals`. Values are as the record holds them, compared with Python's operators.
 
-use std::collections::BTreeSet;
-
+use crate::exceptions::{Exception, find};
 use crate::py::json::Value;
-use crate::py::ops::{TypeError, contains, eq, gt, lt, truthy};
+use crate::py::ops::{TypeError, eq, gt, lt, truthy};
 use crate::record::{ANALYZE, COUNTS, Record, STRICT, TOO_COMPLEX};
 
 /// Python's `NEW_FILE_DEBT`.
@@ -29,7 +27,7 @@ pub fn worse(key: &str, now: &Value, old: &Value) -> Result<Option<String>, Type
     if key == ANALYZE && is_too_complex(old) {
         return Ok(None);
     }
-    Ok(gt(now, old)?.then(|| format!("{key} {} > baseline {}", now.py_str(), old.py_str())))
+    Ok(gt(now, old)?.then(|| format!("{key} {} > base {}", now.py_str(), old.py_str())))
 }
 
 /// Python's `isinstance(value, int)` (a `bool` is an `int`).
@@ -61,57 +59,35 @@ pub fn new_file_debt(rec: &Record) -> String {
     debt.join(", ")
 }
 
-/// The count keys absent from every baseline entry still in scope (Python's `keys_absent_everywhere`).
-pub fn keys_absent_everywhere(base: &[(String, Value)], paths: &[String]) -> Result<BTreeSet<String>, TypeError> {
-    let entries: Vec<&Value> = paths.iter().filter_map(|p| lookup(base, p)).collect();
-    let mut out = BTreeSet::new();
-    if entries.is_empty() {
-        return Ok(out);
-    }
-    for key in COUNTS {
-        let mut absent = true;
-        for rec in &entries {
-            if contains(rec, key)? {
-                absent = false;
-                break;
-            }
-        }
-        if absent {
-            out.insert(key.to_owned());
-        }
-    }
-    Ok(out)
+/// What the ratchet says of one key: it passes, it rose but an accepted raise allows it, or it fails.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Judged<'a> {
+    /// Not worse than the base.
+    Pass,
+    /// Worse than the base (the reason), within the accepted raise.
+    Allowed(String, &'a Exception),
+    /// Worse than the base: the reason.
+    Fail(String),
 }
 
-/// A baseline dict's entry for `path` (Python's `base[path]` after `path in base`).
-pub fn lookup<'a>(base: &'a [(String, Value)], path: &str) -> Option<&'a Value> {
-    base.iter().find(|(p, _)| p == path).map(|(_, v)| v)
-}
-
-/// `(note, failure)` for a baseline entry that lacks a count key; one of the two is `None` (Python's
-/// `missing_key_outcome`).
-pub fn missing_key_outcome(
+/// `path`'s `key` at `now` against the base's `old`, with the accepted raises in `exceptions`: a raise passes only
+/// when a line for this path and key starts at `old` and `now` is not worse than its `to`.
+pub fn judge<'a>(
     path: &str,
     key: &str,
-    measured: &Value,
-    rebaseline: bool,
-    absent_everywhere: bool,
-) -> (Option<String>, Option<String>) {
-    if !rebaseline {
-        return (
-            None,
-            Some(format!(
-                "FAIL {key} {path}: not in the baseline entry (record it with --rebaseline)"
-            )),
-        );
+    now: &Value,
+    old: &Value,
+    exceptions: &'a [Exception],
+) -> Result<Judged<'a>, TypeError> {
+    let Some(why) = worse(key, now, old)? else {
+        return Ok(Judged::Pass);
+    };
+    if let Some(exception) = find(exceptions, path, key, old)
+        && worse(key, now, &exception.to)?.is_none()
+    {
+        return Ok(Judged::Allowed(why, exception));
     }
-    let shown = measured.py_str();
-    if absent_everywhere || eq(measured, &Value::Int(0)) {
-        let note = format!("FILLED {path} {key} {shown} (the entry lacked the key; filled from the measured count)");
-        return (Some(note), None);
-    }
-    let failure = format!("FAIL new-debt {path}: {NEW_FILE_DEBT} {key} {shown} (the entry lacks the key)");
-    (None, Some(failure))
+    Ok(Judged::Fail(why))
 }
 
 /// The totals line's text (Python's `totals`).

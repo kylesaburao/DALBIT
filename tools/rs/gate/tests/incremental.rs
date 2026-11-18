@@ -2,7 +2,8 @@
 //! warm; a warm run on an unchanged tree runs no tool; a changed dependency re-analyzes exactly its dependents; an
 //! instance added to the sourcemap re-analyzes exactly the targets that name it; a `.robloxrc` re-analyzes only the
 //! targets below it; an instance path two siblings share, or a name with a `/`, analyzes every file; a target
-//! requiring through an alias is analyzed every run; and `--rebaseline` then the gate measure once.
+//! requiring through an alias is analyzed every run; a second run on an unchanged tree measures nothing at the base or
+//! in the tree; and a failed luau-lsp run fails the gate.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -52,7 +53,11 @@ fn incremental_prints_what_full_prints() {
     assert_eq!(first.stderr, "");
     assert_eq!(second.stderr, "");
     assert!(full.stdout.starts_with("7 files in scope\n"), "{}", full.stdout);
-    assert!(full.stdout.contains("FAIL new studio/src/User.luau"), "{}", full.stdout);
+    assert!(
+        full.stdout.ends_with("ALL PASS\n"),
+        "the tree is its base: {}",
+        full.stdout
+    );
     assert!(!cold.analyzed().is_empty());
     assert_eq!(warm.analyzed(), Vec::<String>::new(), "a warm run analyzes nothing");
     assert_eq!(
@@ -239,23 +244,18 @@ fn a_target_requiring_through_an_alias_has_no_key() {
 }
 
 #[test]
-fn rebaseline_then_the_gate_measure_once() {
+fn a_second_run_measures_nothing() {
     need_tools!();
     let repo = fixture("onepass");
     let first = Recorder::default();
-    let rebaseline = run_gate(&repo, &["--rebaseline"], &first);
+    let gate = run_gate(&repo, &[], &first);
     assert!(!first.analyzed().is_empty());
     let second = Recorder::default();
-    let gate = run_gate(&repo, &[], &second);
+    let again = run_gate(&repo, &[], &second);
     assert_eq!(second.analyzed(), Vec::<String>::new());
     assert_eq!((second.runs_of("selene"), second.runs_of("stylua")), (0, 0));
-    assert_eq!(
-        rebaseline.code, 1,
-        "new files carry debt, so nothing is written: {}",
-        rebaseline.stdout
-    );
-    assert!(rebaseline.stdout.contains("NOT written"));
-    assert_eq!(gate.code, 1);
+    assert_eq!((gate.code, again.code), (0, 0), "{}", gate.stdout);
+    assert_eq!(again.stdout, gate.stdout);
 }
 
 #[test]
@@ -309,29 +309,16 @@ impl gate::proc::Runner for CrashingAnalyze {
 }
 
 #[test]
-fn a_failed_luau_lsp_run_fails_the_gate_and_writes_nothing() {
+fn a_failed_luau_lsp_run_fails_the_gate() {
     need_tools!();
     let repo = fixture("crashed");
     let scope = Some(vec![FILES[0].0.to_owned()]);
     let (out, stdout, _) = gate::out::Out::buffers();
-    let recorded = support::gate(&repo, &Recorder::default(), &out, scope.clone())
-        .run(true, false, false)
-        .unwrap();
-    assert_eq!(recorded, 0, "{}", gate::out::text(&stdout));
-    let baseline = repo.join(gate::baseline::BASELINE);
-    let before = std::fs::read(&baseline).unwrap();
-    for rebaseline in [false, true] {
-        let (out, stdout, _) = gate::out::Out::buffers();
-        let mut run = support::gate(&repo, &CrashingAnalyze, &out, scope.clone());
-        run.settings.full = true;
-        let code = run.run(rebaseline, false, false).unwrap();
-        let printed = gate::out::text(&stdout);
-        assert_eq!(code, 1, "{printed}");
-        let want = format!(
-            "FAIL analyze {}: luau-lsp failed: exited -11 (its baseline is kept)",
-            FILES[0].0
-        );
-        assert!(printed.contains(&want), "{printed}");
-        assert_eq!(std::fs::read(&baseline).unwrap(), before, "the baseline is untouched");
-    }
+    let mut run = support::gate(&repo, &CrashingAnalyze, &out, scope);
+    run.settings.full = true;
+    let code = run.run(None, false).unwrap();
+    let printed = gate::out::text(&stdout);
+    assert_eq!(code, 1, "{printed}");
+    let want = format!("FAIL analyze {}: luau-lsp failed: exited -11\n", FILES[0].0);
+    assert!(printed.contains(&want), "{printed}");
 }
