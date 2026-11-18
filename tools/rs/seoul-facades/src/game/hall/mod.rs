@@ -13,8 +13,9 @@
 //!   element key [`keys::HallKey`] (`hall.<group>`, `hall.<group>.<sub>` or the facade's `junction.<group>.<face>`);
 //! - [`classes`]: the class map, [`classes::ClassInfo`]: each class's finish, `DetailLayer` (the `Hall*` layers) and
 //!   flags;
-//! - [`status`]: the one place a class or a planting kind is switched on; the rest are [`status::Status::NotYet`], and
-//!   the facade's sub-mullions are the junction package's ([`status::Status::Junction`]);
+//! - [`status`]: the one place a class or a planting kind is switched on; the rest are [`status::Status::NotYet`], the
+//!   facade's sub-mullions are the junction package's ([`status::Status::Junction`]) and the moving cab's ceiling panel
+//!   is the lifts runtime's ([`status::Status::RuntimeOwned`]);
 //! - [`frame`]: J's frame to the plan, the facade table's (`game::junction::frame`);
 //! - [`keep`]: the keep-outs, reserved first, every built part asserted clear of the ones it reads;
 //! - [`lights`], [`seats`], [`planting`]: the lights on their host pieces, the Seats on theirs, the planting through
@@ -232,7 +233,9 @@ pub fn seat_parts(t: &HallTable, place: &Placement, tower: TowerKey, seat_t: f64
         .map(|s| {
             let package = match status(t.pieces[s.host].class, t.pieces[s.host].key) {
                 Status::Built(p) => p,
-                Status::NotYet | Status::Junction => return Err(FacadeError::Junction(seats::NO_SEAT_HOST)),
+                Status::NotYet | Status::Junction | Status::RuntimeOwned => {
+                    return Err(FacadeError::Junction(seats::NO_SEAT_HOST));
+                }
             };
             keep::clear(&s.local, Reader::Class(package), &t.keep, tol)?;
             Ok(HallPart {
