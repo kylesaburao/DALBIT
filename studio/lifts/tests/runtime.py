@@ -68,7 +68,7 @@ def main(harness_file="runtime.luau"):
              for name in ("Lifts", "LiftGeometry", "LiftBodies", "LiftHolds", "LiftConfig", "LiftBuild", "LiftParts", "ServiceBuild", "Dispatch",
                          "ServiceLift", "LiftRules", "LiftTypes", "LiftTowers", "LiftFrame", "LiftBanks", "SeoulBanks",
                          "LiftTowerRows", "LiftFields", "LiftState", "LiftCars", "LiftLoop", "LiftArrive", "LiftDepart", "ParkLift",
-                         "ParkGeometry")}
+                         "ParkGeometry", "ParkCab")}
     paths.update({name: "studio/lifts/client/" + name + ".luau"
                   for name in ("LiftGui", "LiftNames", "Rumble", "LiftRead", "LiftWake", "LiftWorld", "LiftDoors", "LiftDisplays",
                                "LiftHud", "LiftHudLayout", "LiftRide", "LiftPrompts", "LiftLoad", "Glide",
