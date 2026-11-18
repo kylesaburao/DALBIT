@@ -110,6 +110,23 @@ test("hot lasts Kit.Food.Eat.Hot.Seconds from downAt, frozen only, never once co
 	eq(BiteRules.hot(p, 1, nil, s), false, "no downAt")
 end)
 
+-- catches: the client's ToolAttr.HotUntil test and the server's blow disagreeing (one helper for both), a hotUntil not
+-- downAt + seconds, or a cooled or missing hotUntil reading hot
+test("hotUntil is downAt + seconds for a frozen piece only; hotAt is before it and not cooled", function()
+	local s = Kit.Food.Eat.Hot.Seconds
+	local p = piece(meatName, 0, 0)
+	p.downAt = 3
+	eq(BiteRules.hotUntil(p, s), 3 + s, "downAt + seconds")
+	eq(BiteRules.hotAt(3 + s, nil, 3 + s - 0.01), true, "just before")
+	eq(BiteRules.hotAt(3 + s, nil, 3 + s), false, "at it")
+	eq(BiteRules.hotAt(3 + s, 4, 4), false, "blown cool")
+	eq(BiteRules.hotAt(nil, nil, 0), false, "no hotUntil")
+	p.frozen = false
+	eq(BiteRules.hotUntil(p, s), nil, "not frozen")
+	p.frozen, p.downAt = true, nil
+	eq(BiteRules.hotUntil(p, s), nil, "no downAt")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))

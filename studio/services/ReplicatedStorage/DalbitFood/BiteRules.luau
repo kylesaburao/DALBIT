@@ -6,7 +6,11 @@
 --       DoneWindow) (a one-sided class, Flip false, judges its more-cooked side; a grill side, a class of Kind GrillPiece.KIND.Side,
 --       is never Perfect: decision Q2), else Done when each cooked side reached DoneAt, else Under. An unknown class is Under
 --   BiteRules.hot(piece, now, cooledAt, seconds) -> boolean   frozen, taken off at downAt, now - downAt < seconds and
---       cooledAt nil (a blown piece is cool)
+--       cooledAt nil (a blown piece is cool): hotAt over hotUntil
+--   BiteRules.hotUntil(piece, seconds) -> number?   when a frozen piece taken off at downAt stops being hot (downAt +
+--       seconds, the Tool's Kit.Food.Tools.ToolAttr.HotUntil); nil when it is not a frozen piece with a downAt
+--   BiteRules.hotAt(hotUntil, cooledAt, now) -> boolean   the one hot test, on the server and the client: hotUntil set,
+--       now before it and not blown cool (cooledAt nil)
 -- Types: Piece, ClassCfg, Cfg. Values: cfg is Kit.Food.Grill (Classes, CharDelay); seconds is Kit.Food.Eat.Hot.Seconds.
 -- ModuleScript at ReplicatedStorage.DalbitFood.BiteRules. Mirror of studio/services/ReplicatedStorage/DalbitFood/BiteRules.luau.
 local EatDepthNames = require("./EatDepthNames")
@@ -49,12 +53,20 @@ function BiteRules.grade(piece: Piece, cfg: Cfg): EatDepthNames.Grade
 	return GRADE.Perfect
 end
 
-function BiteRules.hot(piece: Piece, now: number, cooledAt: number?, seconds: number): boolean
+function BiteRules.hotUntil(piece: Piece, seconds: number): number?
 	local downAt = piece.downAt
-	if not piece.frozen or downAt == nil or cooledAt ~= nil then
-		return false
+	if not piece.frozen or downAt == nil then
+		return nil
 	end
-	return now - downAt < seconds
+	return downAt + seconds
+end
+
+function BiteRules.hotAt(hotUntil: number?, cooledAt: number?, now: number): boolean
+	return hotUntil ~= nil and cooledAt == nil and now < hotUntil
+end
+
+function BiteRules.hot(piece: Piece, now: number, cooledAt: number?, seconds: number): boolean
+	return BiteRules.hotAt(BiteRules.hotUntil(piece, seconds), cooledAt, now)
 end
 
 return BiteRules

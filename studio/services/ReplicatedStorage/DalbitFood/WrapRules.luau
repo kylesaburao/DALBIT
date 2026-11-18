@@ -8,6 +8,10 @@
 --       dish's centre along its wells' axis (negative toward the Gireum well, positive toward Ssamjang); nil outside both
 --       wells. dish is Kit.Food.Setting.Pieces.Dish
 --   WrapRules.encode(contents) -> string, WrapRules.decode(text) -> Contents   a wrap's contents as an attribute value
+--   WrapRules.wrapAttrs(items, cfg) -> (attrs, skipped)   a wrap folded of items (in the fold's order): the attributes
+--       its carried entry gets, by EatDepthNames.ATTR name: WrapOf (encode of each item's ingredientOf token), Sauce (the
+--       last item in order dipped in one, nil when none was) and WrapPerfect (true when any item is a PERFECT piece, else
+--       nil); skipped counts the items with no token (left out of WrapOf, for the caller's warning)
 --   WrapRules.name(contents, sauce, classics, words, subtitles) -> WrapName   a classic's name when it matches, else
 --       the meats' subtitles (subtitles: token to the menu's line) joined by words.And, or with no meat the first extra's
 --       words.Titles entry then words.Suffix; line lists the contents then the sauce's words.Sauces name, words.Separator
@@ -43,6 +47,8 @@ export type Words = {
 }
 export type WrapName = { title: string, line: string, classic: string? }
 export type BookRow = { id: string, name: string, found: boolean }
+-- one item folded into a wrap: what it is, the sauce it was dipped in (nil: none) and whether it is a PERFECT piece
+export type WrapItem = { src: IngredientSrc, sauce: Sauce?, perfect: boolean }
 
 local SEPARATOR = ","
 
@@ -85,6 +91,32 @@ function WrapRules.decode(text: string): Contents
 		table.insert(out, token :: Ingredient)
 	end
 	return out
+end
+
+function WrapRules.wrapAttrs(items: { WrapItem }, cfg: IngredientCfg): ({ [string]: any }, number)
+	local tokens: Contents = {}
+	local skipped = 0
+	local sauce: Sauce? = nil
+	local perfect = false
+	for _, it in items do
+		local token = WrapRules.ingredientOf(it.src, cfg)
+		if token ~= nil then
+			table.insert(tokens, token)
+		else
+			skipped += 1
+		end
+		if it.sauce ~= nil then
+			sauce = it.sauce
+		end
+		perfect = perfect or it.perfect
+	end
+	local ATTR = EatDepthNames.ATTR
+	return {
+		[ATTR.WrapOf] = WrapRules.encode(tokens),
+		[ATTR.Sauce] = sauce,
+		[ATTR.WrapPerfect] = if perfect then true else nil,
+	},
+		skipped
 end
 
 -- does a classic's slot take this token (Kimchi takes either kimchi, decision Q4)
