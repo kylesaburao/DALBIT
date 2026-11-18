@@ -104,7 +104,9 @@ UNCHOPPED[LaserNames.Shape.Shockwave] = true
 table.freeze(UNCHOPPED)
 -- the chopped shapes whose lit place moves on frame.chaseStep (LaserField.chase): a burst clipped by a step boundary
 -- shows only in pieces that hold a flash (LaserFire.pieceHolds; brief 76 item 24)
-local STEPPED: { [string]: boolean } = table.freeze({ [LaserNames.Shape.Ripple] = true })
+local STEPPED: { [string]: boolean } = {}
+STEPPED[LaserNames.Shape.Ripple] = true
+table.freeze(STEPPED)
 
 local LaserFrame = {}
 
