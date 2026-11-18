@@ -265,7 +265,14 @@ do
 	end
 
 	-- ---------------------------------------------------------------- reading a built model
+	-- every Kit.Palette swatch is present under its own name, used by a part or not, so a builder reads any house colour
 	local finishes = {}
+	for _, key in sortedKeys(Kit.Palette) do
+		local swatch = Kit.Palette[key]
+		if isFinish(swatch) then
+			finishes["Palette." .. key] = resolvedOf(swatch[1], swatch[2], swatch.Transparency, swatch.Reflectance)
+		end
+	end
 	local function partOut(p, path, pivot)
 		local rel = pivot:ToObjectSpace(p.CFrame)
 		local resolved = resolvedOf(p.Material, p.Color, p.Transparency, p.Reflectance)
