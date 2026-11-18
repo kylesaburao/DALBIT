@@ -90,6 +90,7 @@ local LaserFire = require("../../client/Show/Laser/LaserFire")
 local LaserField = require("../../client/Show/Laser/LaserField")
 local LaserHeadroom = require("../../client/Show/Laser/LaserHeadroom")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
+local LaserFrame = require("../../client/Show/Laser/LaserFrame")
 local LaserSnapShapes = require("../../client/Show/Laser/LaserSnapShapes")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local LaserVenueShapes = require("../../client/Show/Laser/LaserVenueShapes")
@@ -1157,7 +1158,7 @@ do
 			local seenOn: { [number]: boolean } = {}
 			local seenOff: { [number]: boolean } = {}
 			local run: { [number]: number } = {}
-			local longest = 0
+			local longest, longestAt = 0, ""
 			for n = 0, math.floor((stop - start) * fps) - 1 do
 				local beat = BeatMap.beatAt(map.value, start + n * frame)
 				if beat == nil then
@@ -1174,7 +1175,13 @@ do
 					if lit then
 						seenOn[i] = true
 						run[i] = (run[i] or 0) + frame
-						longest = math.max(longest, run[i])
+						if run[i] > longest then
+							longest = run[i]
+							longestAt =
+								`laser {i} at beat {string.format("%.2f", beat)}, hero {tostring(out.hero)}, accent {tostring(
+									out.accent
+								)}`
+						end
 					else
 						seenOff[i] = true
 						run[i] = 0
@@ -1190,6 +1197,7 @@ do
 				`{venue.name}: at {fps} frames a second every laser lit in {key}'s first drop also shows an off frame ({steady} stay lit)`
 			)
 			local bound = longestEvery * longestBeat + frame
+			print(`INFO {fps} frames a second: the longest lit run is {longest} s ({longestAt}), bound {bound}`)
 			check(
 				longest <= bound + 1e-9,
 				`{venue.name}: at {fps} frames a second no laser stays lit longer than a burst gap and a frame ({longest} s, bound {bound})`
@@ -1267,6 +1275,43 @@ do
 		`{venue.name}: {key}'s group_chase build has lone-group lasers to check ({lone}, {windows} windows)`
 	)
 	check(stuck == 0, `{venue.name}: a lone-group laser steps on and off within every two chase steps ({stuck} stuck)`)
+end
+
+-- a drop's accent stays dark with its hero (brief 76 item 4: "in sync with it"): in a stretch whose hero is the strobe
+-- lattice with an accent, every frame where the lattice is dark by its own rule lights no beam and warns no dark layer
+do
+	local venue = VENUES[1]
+	local key = "StadiumEtherealHardstyle"
+	local engine = compile(venue, key)
+	local ctx: LaserEngine.Context = { beat = 0, songTime = 0, reduceMotion = false, force = nil }
+	local darkFrames, lit, warnedDark = 0, 0, 0
+	for _, step in engine.steps do
+		local hero = step.hero
+		if
+			hero == nil
+			or hero.shape ~= SHAPE.StrobeLattice
+			or step.accent == nil
+			or step.phase ~= LaserNames.Phase.Drop
+		then
+			continue
+		end
+		local beat = step.startBeat
+		while beat < step.endBeat do
+			ctx.beat = beat
+			local before = warned[LaserFrame.Reason.Dark] or 0
+			local out = LaserEngine.evaluate(engine, ctx, nil)
+			if LaserSnapShapes.darkByDesign(hero.shape, SNAP, engine.frame) then
+				darkFrames += 1
+				lit += out.lit
+				warnedDark += (warned[LaserFrame.Reason.Dark] or 0) - before
+			end
+			beat += 1 / 4
+		end
+	end
+	check(
+		darkFrames > 0 and lit == 0 and warnedDark == 0,
+		`{venue.name}: a drop's accent stays dark with its lattice hero between flashes on {key} ({darkFrames} frames, {lit} beams lit, {warnedDark} warned)`
+	)
 end
 
 for reason, n in warned do
