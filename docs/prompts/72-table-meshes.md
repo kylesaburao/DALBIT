@@ -131,3 +131,6 @@ Round 3, stages of consumption (2026-11-16):
 21. **Liquid and ice finishes** (director, keeps today's build): the 15 new entries in Kit.Food.Models.Finish mix
     existing Palette swatches and add no Palette or Kit.Finish entry, so they are within the freeze.
 22. **Menu card glyphs per vessel** (director): not in this pass; the cards keep the BeerGlass glyph. Next pass.
+23. **Render pace** (the user, 2026-11-17, through dir5: "Expedite the renders. 4x"): the meshes run lane runs four
+    tablemeshes calls in parallel, one family each with its own output folder, and the judge after each family as
+    before. During any Play the lane drops back to one call.
