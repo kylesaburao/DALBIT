@@ -31,7 +31,9 @@
   renders. 4x", "Make this permanent"). Procedure before every lane start: run scratch/lane/lanes.sh (live lane
   scripts and in-flight tablemeshes calls) and start a lane only under the cap (4, or 1 during a Play); a stopped lane
   is stopped by killing its queue and next_run scripts, leaving the in-flight call to finish. specs_v3.json (98
-  items, every Kit.Palette entry; re-dump with scratch/lane/dump.sh). Run scripts pass `--python-exit-code 1`.
+  items, every Kit.Palette entry; re-dump with scratch/lane/dump.sh). Run scripts pass `--python-exit-code 1`. Every lane uses the one
+  tablemeshes binary in wt/wt (tools/rs/target/debug, built once there); no lane builds its own; each render holds
+  `--slots 4` pool slots.
 - Run lane (approved): on the director's "run", one queue job runs strictly one tablemeshes call at a time: specs_v3
   dump from meshes-72, vessel dump from wt/dump, then each family's next_run.sh on specs_v3 (m2, m4, m3, m1, m6, m7,
   m5, m8), a Sonnet judge after each family.
