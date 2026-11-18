@@ -1,11 +1,11 @@
-//! The `mhold` binary: parses the command line and runs it on the machine's pool or landing queue.
+//! The `mhold` binary: parses the command line and runs it on the machine's pool.
 
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::process;
 
 use mhold::cli::{self, Action};
-use mhold::{hold, land};
+use mhold::hold;
 
 /// The exit code of a bad command line.
 const USAGE_EXIT: i32 = 2;
@@ -20,14 +20,6 @@ fn main() {
     let code = match cli::parse(&args) {
         Ok(Action::Help) => print(&cli::usage()),
         Ok(Action::Slots(request)) => hold::run(&request, env).unwrap_or_else(|error| fail(&error.to_string())),
-        Ok(Action::Land { checkout, branch }) => {
-            let path = land::queue_path(env);
-            let pid = std::os::unix::process::parent_id();
-            match land::hold(path, pid, &checkout, &branch, io::stdin(), &mut io::stdout()) {
-                Ok(()) => 0,
-                Err(error) => fail(&error.to_string()),
-            }
-        }
         Err(reason) => {
             eprintln!("{ERROR_PREFIX}{reason}");
             USAGE_EXIT

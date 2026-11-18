@@ -1,0 +1,12 @@
+[package]
+name = "mwatch"
+version = "0.1.0"
+description = "The main watcher: after each push to main, runs the suites the pushed range reaches and reports a failure to the landing's owner."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true
