@@ -6,6 +6,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local Hand = require("../Hand")
 local Spots = require("../Spots")
+local HandIntent = require("../HandIntent")
 local HandRules = require("../HandRules")
 
 local passed, failed = 0, {}
@@ -216,6 +217,18 @@ test("grillLift: sides, strips needing the scissors, raw pieces with the tongs, 
 	eq(HandRules.grillLift({ side = false, needsCut = false, done = false }), I.Strip, "a raw piece")
 	eq(HandRules.grillLift({ side = false, needsCut = false, done = true }), I.Piece)
 	eq(Hand.utensilFor(I.Strip :: Hand.ItemKind), U.Tongs)
+end)
+
+test("a cooked-looking strip is a held Strip: only the grill takes it, a click elsewhere sends nothing", function()
+	-- an uncut strip, or a flip-class piece with one side still short of Done, lifts as a Strip (tongs, never a hotbar tool)
+	local kind = HandRules.grillLift({ side = false, needsCut = true, done = true })
+	eq(kind, I.Strip)
+	for spotKind, accepted in Spots.ACCEPTS do
+		eq(accepted[kind] == true, spotKind == K.Grill, "Spots.ACCEPTS[" .. spotKind .. "] takes a Strip")
+	end
+	local off = HandIntent.press({ kind = kind, utensil = U.Tongs }, HandIntent.emptyHit())
+	eq(off.act, nil, "a click off every spot sends no act")
+	eq(off.tick, false, "and does not tick")
 end)
 
 test("itemKind: a Hand.ITEM kind by its name, nil for any other string", function()
