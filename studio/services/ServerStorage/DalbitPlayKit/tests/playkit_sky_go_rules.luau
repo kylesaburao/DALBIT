@@ -60,6 +60,13 @@ test("ready: over only once the ease has passed; a cue never applied is ready", 
 	assert(PlayKitSkyRules.ready(0, nil, 20))
 end)
 
+test("applied: only a CueAt at or after the set time counts; a missing or older one does not", function()
+	assert(not PlayKitSkyRules.applied(nil, 10))
+	assert(not PlayKitSkyRules.applied(9.9, 10))
+	assert(PlayKitSkyRules.applied(10, 10))
+	assert(PlayKitSkyRules.applied(11, 10))
+end)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

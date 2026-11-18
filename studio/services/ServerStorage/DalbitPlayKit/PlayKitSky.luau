@@ -7,8 +7,11 @@
 --   return require(game:GetService("ServerStorage").DalbitPlayKit.PlayKitSky).skyReady()
 --   return require(game:GetService("ServerStorage").DalbitPlayKit.PlayKitSky).cues()
 --
---   PlayKitSky.sky(cue, opts?) -> string   sets SkySync's Cue attribute to `cue` and returns at once, never waiting out the
---                                  ease: JSON { cue, target, ease, changed }. target is the cue's ClockTime
+--   PlayKitSky.sky(cue, opts?) -> string   sets SkySync's Cue attribute to `cue` and, when that changes the cue, waits (a frame at
+--                                  a time, at most PlayKitNames.CueApplyWaitS) until SkySync's CueAt is at or after the
+--                                  server time it set the cue, so a skyReady() after it reads the new CueAt; never waits
+--                                  out the ease: JSON { cue, target, ease, changed, applied }. applied is whether the
+--                                  server stamped CueAt in time (true at once when the cue did not change). target is the cue's ClockTime
 --                                  (SkySync.Keys.<cue>; none for the cycle cue), ease the seconds the look takes to ease
 --                                  (SkySync's Ease), changed false when the cue was already in force (the sky then does
 --                                  not restart the ease). Errors on an unknown cue, naming the valid ones. The old Cue is
@@ -100,8 +103,23 @@ function PlayKitSky.sky(cue: string, opts: Options?): string
 	end
 	local changed = sync:GetAttribute(SkyNames.Attr.Cue) ~= cue
 	PlayKitUndo.record(PlayKitNames.UndoKind.Attribute, { target = sync, field = SkyNames.Attr.Cue })
+	local setAt = workspace:GetServerTimeNow()
 	sync:SetAttribute(SkyNames.Attr.Cue, cue)
-	return reply({ cue = cue, target = targetOf(sync, cue), ease = easeOf(sync), changed = changed }, opts)
+	local applied = not changed
+	if changed then
+		local deadline = os.clock() + PlayKitNames.CueApplyWaitS
+		repeat
+			local cueAt = sync:GetAttribute(SkyNames.Attr.CueAt)
+			applied = PlayKitSkyRules.applied(if type(cueAt) == "number" then cueAt else nil, setAt)
+			if not applied then
+				task.wait()
+			end
+		until applied or os.clock() >= deadline
+	end
+	return reply(
+		{ cue = cue, target = targetOf(sync, cue), ease = easeOf(sync), changed = changed, applied = applied },
+		opts
+	)
 end
 
 function PlayKitSky.skyReady(opts: Options?): string
