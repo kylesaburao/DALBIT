@@ -67,7 +67,9 @@
 --     built whenever Engine.DownbeatHitWholeRig and the stretch has a hero); no frame outside a drop flashes; through the flash guard's plan of the track's
 --     onsets (FlashGuard, Kit.ClubLife.Show.Flash's MaxRate and Tolerance) and its gate, frames a 1/SUB_BEATS beat apart
 --     show no laser lighting up again sooner than 1 / MaxRate after it last lit up, less one frame's length (the
---     sampling's own resolution), and a gate that refuses every onset leaves every fired stretch's chopped lasers dark.
+--     sampling's own resolution), and a gate that refuses every onset leaves every fired stretch's chopped lasers dark;
+--     with no room show (ctx.steady, brief 76 item 22) no fired stretch's laser is chopped dark, flashes or flares;
+--   - a STAFF force at the room level with no shape (item 21) draws each stretch's room shape and lights a beam.
 local kitSrc, stubsSrc = ...
 local scanned = { select(3, ...) }
 local BeatMap = require("../../client/Show/BeatMap")
@@ -863,6 +865,24 @@ do
 		startEpoch ~= before and lastEpoch == startEpoch and afterEpoch ~= startEpoch and afterEpoch == planEpoch,
 		"a force's start and end move the epoch, constant between, the plan's own after"
 	)
+
+	-- a STAFF force at the room level that names no shape (brief 76 item 21): from each stretch's first downbeat it draws
+	-- the stretch's room-level shape (Step.atLevel) and lights a beam; catches a room force that draws nothing
+	local roomBad: { string } = {}
+	for _, step in engine.steps do
+		if step.phase ~= LaserNames.Phase.Between and step.startBar < #engine.barStarts then
+			local from = engine.barStarts[step.startBar]
+			local room: LaserEngine.Force =
+				{ level = LEVEL.Room, shape = nil, atBeat = from, untilBeat = engine.barStarts[step.startBar + 1] }
+			local roomCtx: LaserEngine.Context = { beat = from, songTime = 0, reduceMotion = false, force = room }
+			local out = LaserEngine.evaluate(engine, roomCtx, nil)
+			local hero = out.hero
+			if hero == nil or LaserNames.LevelOf[hero :: LaserNames.Shape] ~= LEVEL.Room or out.lit == 0 then
+				table.insert(roomBad, `{step.phase} at bar {step.startBar} ({tostring(hero)}, {out.lit} lit)`)
+			end
+		end
+	end
+	check(#roomBad == 0, `a room-level force with no shape draws the stretch's room shape on {key}{named(roomBad)}`)
 end
 
 -- firing (brief 76 items 1, 2, 5, 7 and 17), on each venue's first track (the header)
@@ -918,7 +938,15 @@ do
 			local calm: LaserEngine.Context = { beat = 0, songTime = 0, reduceMotion = true, force = nil }
 			local lastOn: { [number]: number } = {}
 			local wasLit: { [number]: boolean } = {}
+			-- no room show (brief 76 item 22): a steady frame through a gate that refuses every onset, as StadiumLasers
+			-- evaluates with no room
+			local steady: LaserEngine.Context =
+				{ beat = 0, songTime = 0, reduceMotion = false, force = nil, steady = true }
+			local function refuse(_: number): boolean
+				return false
+			end
 			local tooSoon, reducedDark, whiteMissed, offDrop, hitThin = 0, 0, 0, 0, 0
+			local steadyDark, steadyFlash = 0, 0
 			local slack = 0
 			local beat = engine.barStarts[1]
 			while beat < engine.endBeat do
@@ -967,6 +995,19 @@ do
 				if step ~= nil and step.fire ~= nil then
 					local reduced = LaserEngine.evaluate(engine, calm, nil)
 					reducedDark += if reduced.lit == 0 then 1 else 0
+					steady.beat = beat
+					local held = LaserEngine.evaluate(engine, steady, refuse)
+					local layout = engine.rig.layout
+					for _, i in layout.order do
+						local drawn, shown = false, false
+						for k, beam in layout.beams[i] do
+							drawn = drawn or (beam.lit and (LaserDraw.aim(engine.rig, i, beam)))
+							local b = held.beams[i][k]
+							shown = shown or b.lit
+							steadyFlash += if b.lit and (b.flash or (b.flare or 0) > 0) then 1 else 0
+						end
+						steadyDark += if drawn and not shown then 1 else 0
+					end
 				end
 				beat += 1 / SUB_BEATS
 			end
@@ -983,6 +1024,10 @@ do
 			check(
 				reducedDark == 0,
 				`{venue.name}: REDUCE MOTION is never chopped dark in a fired stretch on {key} ({reducedDark})`
+			)
+			check(
+				steadyDark == 0 and steadyFlash == 0,
+				`{venue.name}: with no room show no laser is chopped dark, flashes or flares in a fired stretch on {key} ({steadyDark}, {steadyFlash})`
 			)
 		end
 	end

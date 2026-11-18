@@ -16,8 +16,9 @@
 --   LaserEngine.rig(input) -> Outcome<Rig>                once per venue (LaserDraw.RigInput); Infeasible, warned,
 --                                                         when the venue has no live laser
 --   LaserEngine.compile(input) -> Outcome<Engine>         once per track on a venue's record (LaserPlan.Input)
---   LaserEngine.evaluate(engine, ctx, gate) -> Out         per frame: ctx { beat, songTime, reduceMotion, force? }, gate
---                                                         the lasers' FlashGate (FlashGuard.gate) or nil; allocates nothing
+--   LaserEngine.evaluate(engine, ctx, gate) -> Out         per frame: ctx { beat, songTime, reduceMotion, force?,
+--                                                         steady? }, gate the lasers' FlashGate (FlashGuard.gate) or nil;
+--                                                         allocates nothing
 --   LaserEngine.onsets(engine, startBeat, endBeat, beatTime, priority, out) -> number
 --     the flash onsets in [startBeat, endBeat), appended in the form Show/Lasers.onsets gives RoomShow and FlashGuard
 --   LaserEngine.forceBars(engine, level, shape, atBeat) -> number?   a STAFF force's length (LaserForce's bars)
