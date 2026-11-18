@@ -8751,3 +8751,4 @@
 {"id":"run_suites:25735","writer":"run_suites","seq":25735,"t":"2026-11-18T04:29:52.905Z","task":"suites:92855-1794976003","kind":"step","stage":"suites, last sky/tests/teleport.luau 6.9s, slot wait 11.6s","n":329,"total":335}
 {"id":"run_suites:25736","writer":"run_suites","seq":25736,"t":"2026-11-18T04:29:53.382Z","task":"suites:92855-1794976003","kind":"step","stage":"suites, last sky/tests/stafflayout.luau 2.6s, slot wait 0.0s","n":330,"total":335}
 {"id":"run_suites:25737","writer":"run_suites","seq":25737,"t":"2026-11-18T04:29:53.924Z","task":"suites:92855-1794976003","kind":"step","stage":"suites, last streets/tests/streetguests.luau 1.9s, slot wait 0.0s","n":331,"total":335}
+{"id":"run_suites:25738","writer":"run_suites","seq":25738,"t":"2026-11-18T04:30:17.929Z","task":"suites:92855-1794976003","kind":"step","stage":"suites, last club/tests/show/prepared_parity_repertoire.luau 171.5s, slot wait 22.8s","n":332,"total":335}
