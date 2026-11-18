@@ -9,7 +9,8 @@ and the pile helpers the plated foods build their stages from. Blender axes (z u
                                         [(r, h)] from the centre out to the lip (for _kit.radius_at).
 
 The pile toolkit (below the plate) lays a stage's atlas cell and patches (ATLAS_UV "item"), reads the dump (stage_top,
-share, reach, food_look, finish_look, cm), builds heaps (Heap, outline, dome, fit_stage), grains, strands and blobs.
+share, reach, food_look, finish_look, cm), builds heaps (Heap, outline, dome, fit_stage), grains, strands, blobs, and a
+finished plate's leftover smear (smear: a thin film whose colour feathers into the glaze, feather).
 The pieces built on it (rice, noodles, toppings) are table/_plated_parts.py.
 
 The morsel API (the held items morsel_<food> build their bite from it; any item's ctx will do):
@@ -177,17 +178,24 @@ def _glaze(ctx, d):
                      d["foot_r"] * (1 - FOOT_W), 0.0, 1.0, smooth=True)
     cup.shift(mat, cup.math_op(mat, "MULTIPLY", foot, ring), value=RAW_CLAY[0], sat=RAW_CLAY[1])
     # relief: throwing rings round the well (radial waves), the glaze's orange-peel
-    wave = nodes.new("ShaderNodeTexWave")
+    in_well = cup.remap(mat, ln.outputs["Value"], d["rim_r"], d["well_r"], 0.0, 1.0, smooth=True)
+    cup.bump(mat, cup.math_op(mat, "MULTIPLY", throw_rings(mat, comb.outputs["Vector"]), in_well), 1.0, THROW_DEPTH,
+             1.0)
+    cup.bump(mat, cup.noise(mat, 1.0, PEEL_FREQ, detail=2.0), 1.0, PEEL_DEPTH, 1.0)
+    return mat
+
+
+def throw_rings(mat, xy):
+    """The house plate's throwing rings as a socket (0..1) in mat: a rings wave over xy, a vector socket in the plate's
+    frame with z 0 (for the glaze's relief, or a liquid over the well showing them through)."""
+    wave = mat.node_tree.nodes.new("ShaderNodeTexWave")
     wave.wave_type = "RINGS"
     wave.rings_direction = "SPHERICAL"
     wave.inputs["Scale"].default_value = 1.0 / THROW_PERIOD
     wave.inputs["Distortion"].default_value = 1.5
     wave.inputs["Detail"].default_value = 1.0
-    links.new(comb.outputs["Vector"], wave.inputs["Vector"])
-    in_well = cup.remap(mat, ln.outputs["Value"], d["rim_r"], d["well_r"], 0.0, 1.0, smooth=True)
-    cup.bump(mat, cup.math_op(mat, "MULTIPLY", wave.outputs["Fac"], in_well), 1.0, THROW_DEPTH, 1.0)
-    cup.bump(mat, cup.noise(mat, 1.0, PEEL_FREQ, detail=2.0), 1.0, PEEL_DEPTH, 1.0)
-    return mat
+    mat.node_tree.links.new(xy, wave.inputs["Vector"])
+    return wave.outputs["Fac"]
 
 
 def house_plate(ctx):
@@ -284,6 +292,21 @@ def mix(a, b, t):
     """A look between two resolved looks (a's material)."""
     return {"material": a["material"], "rgb": [x + (y - x) * t for x, y in zip(a["rgb"], b["rgb"])],
             "transparency": 0.0, "reflectance": 0.0}
+
+
+def shifted(look, value=0.0, sat=0.0):
+    """A look with a value and saturation shift applied as cup.shift's HSV node applies it (on the linear colour the
+    material holds), back in sRGB: the flat colour a uv split or a tint paints to match a shifted material."""
+    import colorsys
+    lin = [materials.srgb_to_linear(c) for c in look["rgb"]]
+    h, s, v = colorsys.rgb_to_hsv(*lin)
+    out = colorsys.hsv_to_rgb(h, min(s * (1 + sat), 1.0), v * (1 + value))
+    return dict(look, rgb=[255 * _to_srgb(min(max(c, 0.0), 1.0)) for c in out])
+
+
+def _to_srgb(c):
+    """Linear 0..1 to sRGB 0..1 (the inverse of lib/materials.srgb_to_linear's transfer)."""
+    return c * 12.92 if c <= materials.SRGB_LINEAR_CUT / 12.92 else 1.055 * c ** (1 / 2.4) - 0.055
 
 
 def food_material(name, look, roughness):
@@ -508,15 +531,31 @@ def grains(name, spots, size, seed, rect, ring_n=5, jitter=0.15):
     return obj
 
 
-def strands(name, paths, radius, rect, sides=4):
+STRAND_TIP = 0.35  # a tapered strand's radius at its very end, a share of its radius
+
+
+def _smooth_path(pts, passes):
+    """Chaikin corner cutting on a 3D polyline, its two ends kept: the turns rounded, no zig-zag."""
+    for _ in range(passes):
+        out = [pts[0]]
+        for a, b in zip(pts, pts[1:]):
+            out += [a.lerp(b, 0.25), a.lerp(b, 0.75)]
+        out.append(pts[-1])
+        pts = out
+    return pts
+
+
+def strands(name, paths, radius, rect, sides=4, taper=0.0, smooth=0):
     """Noodle strands: a tube of `radius` along each path (a list of Blender points), UVs on rect (u along the strand,
-    v round it), every strand sharing the patch."""
+    v round it), every strand sharing the patch. taper: the share of the strand's length at each end over which it
+    narrows to STRAND_TIP (0: only the end rings narrow a little). smooth: Chaikin passes rounding the path's turns
+    (each doubles its points)."""
     import mathutils
     u0, v0, u1, v1 = _inset(rect)
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new(kit.UV_NAME)
     for path in paths:
-        pts = [mathutils.Vector(p) for p in path]
+        pts = _smooth_path([mathutils.Vector(p) for p in path], smooth)
         n = len(pts)
         tang = [(pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized() for i in range(n)]
         ref = mathutils.Vector((0, 0, 1)) if abs(tang[0].z) < 0.95 else mathutils.Vector((1, 0, 0))
@@ -528,9 +567,13 @@ def strands(name, paths, radius, rect, sides=4):
                 if ax.length > 1e-9:
                     side = mathutils.Quaternion(ax.normalized(), tang[i - 1].angle(tang[i])) @ side
             up = tang[i].cross(side).normalized()
-            taper = 1.0 if 0 < i < n - 1 else 0.6
+            if taper:
+                t = min(i, n - 1 - i) / ((n - 1) * taper)
+                thin = STRAND_TIP + (1 - STRAND_TIP) * min(t, 1.0) ** 0.5
+            else:
+                thin = 1.0 if 0 < i < n - 1 else 0.6
             rings.append([bm.verts.new(pts[i] + (side * math.cos(2 * math.pi * k / sides)
-                                                 + up * math.sin(2 * math.pi * k / sides)) * radius * taper)
+                                                 + up * math.sin(2 * math.pi * k / sides)) * radius * thin)
                           for k in range(sides)])
         for i in range(n - 1):
             for k in range(sides):
@@ -579,6 +622,107 @@ def blob(name, cx, cy, r, z, thick, seed, rect, wobble=0.35, segments=40, rings=
     for p in obj.data.polygons:
         p.use_smooth = True
     return fit_uv(obj, rect)
+
+
+# A finished plate's leftover smear: a film thinning to nothing, its colour feathered into the plate's glaze.
+SMEAR_SEGMENTS, SMEAR_RINGS = 96, 10
+SMEAR_LOBES = (2, 3, 5)  # a smear's outline: a few broad lobes, no small jags
+SMEAR_WOBBLE = 0.22
+SMEAR_FEATHER = 0.6  # the share of the film's thickness under which its colour fades into the glaze
+SMEAR_BREAK = 0.5  # how far a noise moves the feathered edge (a share of the fade)
+SMEAR_STREAK = (0.12, 0.18)  # the drag streaks: their width against their length, and their value swing
+SMEAR_CELLS = 8.0  # the streaks' and the edge noise's cells across a smear's radius
+
+
+def smear(ctx, name, cx, cy, r, top, thick, seed, rect, mat, stretch=1.7, drag=0.0, ring=0.0):
+    """A leftover smear on the well: a film `thick` studs at its middle thinning smoothly to the glaze, its outline a
+    few broad lobes of radius r stretched `stretch` times along `drag` (radians, the way a chopstick or spoon dragged
+    it), UVs planar into rect. Its material is a copy of mat feathered into the plate (feather): no hard edge; ring > 0
+    darkens a tide line where it fades (a dried broth's ring)."""
+    import mathutils
+    from mathutils import noise
+    rad = outline(r, SMEAR_WOBBLE, seed, lobes=SMEAR_LOBES)
+    c, s = math.cos(drag), math.sin(drag)
+    off = mathutils.Vector((seed * 2.3, seed * 0.9, 0.0))
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new(kit.UV_NAME)
+
+    def at(th, q):
+        rr = rad(th) * q
+        lx, ly = rr * math.cos(th) * stretch, rr * math.sin(th)
+        x, y = cx + lx * c - ly * s, cy + lx * s + ly * c
+        if q >= 1:
+            return bm.verts.new((x, y, top - TUCK * 0.3))
+        n = noise.noise(mathutils.Vector((x / r * 3.0, y / r * 3.0, 0.0)) + off)
+        return bm.verts.new((x, y, top + thick * (1 - q * q) ** 1.5 * (1 + 0.35 * n)))
+
+    centre = at(0.0, 0.0)
+    grid = [[at(2 * math.pi * j / SMEAR_SEGMENTS, i / SMEAR_RINGS) for i in range(1, SMEAR_RINGS + 1)]
+            for j in range(SMEAR_SEGMENTS)]
+    for j in range(SMEAR_SEGMENTS):
+        j1 = (j + 1) % SMEAR_SEGMENTS
+        bm.faces.new((centre, grid[j][0], grid[j1][0]))
+        for i in range(SMEAR_RINGS - 1):
+            bm.faces.new((grid[j][i], grid[j][i + 1], grid[j1][i + 1], grid[j1][i]))
+    for f in bm.faces:
+        for lp in f.loops:
+            lp[uv].uv = (lp.vert.co.x, lp.vert.co.y)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    obj = kit._object(name, bm)
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    fit_uv(obj, rect)
+    return material_of(obj, feather(ctx, mat.copy(), top, thick, r, drag, ring))
+
+
+def feather(ctx, mat, top, thick, r, drag=0.0, ring=0.0):
+    """mat with its colour fading into the house plate's glaze where a film on the well stands lower than
+    SMEAR_FEATHER of `thick` above `top` (object height), the fade moved about by a noise, and faint streaks along
+    `drag`. r (the film's size) sets the noise's and the streaks' scale. ring: a tide line's value shift (negative,
+    darker) where the fade is half done, as a drying liquid leaves at its edge."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    tc = nodes.new("ShaderNodeTexCoord")
+    sep = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    fade = cup.remap(mat, sep.outputs["Z"], top, top + thick * SMEAR_FEATHER, 1.0, 0.0, smooth=True)
+    # the noise moves the fade, never off the ends: fade * (1 + B) - noise * B, clamped, is 1 at the edge, 0 inside
+    brk = cup.remap(mat, cup.noise(mat, 1.0, SMEAR_CELLS / r, detail=3.0), 0.3, 0.7, 0.0, SMEAR_BREAK)
+    fade = cup.math_op(mat, "SUBTRACT", cup.math_op(mat, "MULTIPLY", fade, 1.0 + SMEAR_BREAK, clamp=False), brk)
+    turn = nodes.new("ShaderNodeMapping")  # the drag onto x (a Mapping scales before it turns: two nodes)
+    turn.inputs["Rotation"].default_value = (0.0, 0.0, -drag)
+    links.new(tc.outputs["Object"], turn.inputs["Vector"])
+    long = nodes.new("ShaderNodeMapping")  # the streaks: long along x
+    long.inputs["Scale"].default_value = (SMEAR_STREAK[0] * SMEAR_CELLS / r, SMEAR_CELLS / r, 1.0)
+    links.new(turn.outputs["Vector"], long.inputs["Vector"])
+    st = nodes.new("ShaderNodeTexNoise")
+    st.inputs["Scale"].default_value = 1.0  # the mappings set the frequency
+    st.inputs["Detail"].default_value = 2.0
+    links.new(long.outputs["Vector"], st.inputs["Vector"])
+    cup.shift(mat, cup.remap(mat, st.outputs["Fac"], 0.35, 0.65, 0.0, 1.0, smooth=True), value=SMEAR_STREAK[1])
+    if ring:
+        line = cup.math_op(mat, "MULTIPLY", cup.remap(mat, fade, 0.2, 0.45, 0.0, 1.0, smooth=True),
+                           cup.remap(mat, fade, 0.7, 0.5, 0.0, 1.0, smooth=True))
+        cup.shift(mat, line, value=ring)
+    return tint(mat, fade, ctx.finishes[CERAMIC])
+
+
+def tint(mat, fac, look):
+    """mat's colour mixed toward a resolved look's colour by fac (a socket or a number, 0..1). Unlike a value or
+    saturation shift it moves the hue too (a white browning to gold)."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    mx = nodes.new("ShaderNodeMix")
+    mx.data_type = "RGBA"
+    if isinstance(fac, (int, float)):
+        mx.inputs["Factor"].default_value = fac
+    else:
+        links.new(fac, mx.inputs["Factor"])
+    links.new(cup._base(mat), mx.inputs["A"])
+    mx.inputs["B"].default_value = materials.linear_rgba(look["rgb"])
+    links.new(mx.outputs["Result"], materials.principled(mat).inputs["Base Color"])
+    return mat
 
 
 def join_stage(name, objs):
@@ -637,14 +781,14 @@ def finish_look(ctx, name):
     return look
 
 
-FIT_TOL = 0.004  # studs a stage's food may stand above the parts version's top before it is rebuilt lower
+FIT_TOL = 0.004  # studs a stage's food may stand above or below the parts version's top before it is rebuilt
 FIT_TRIES = 3
 
 
 def fit_stage(ctx, stage, make):
-    """Builds a stage's pieces with make(over) and, while they stand above the parts version's top at that stage,
-    removes them and rebuilds with `over` (studs) taken off the heap: the toppings ride on the heap, so lowering the
-    heap brings the whole stage to the parts' height."""
+    """Builds a stage's pieces with make(over) and, while their top misses the parts version's top at that stage by
+    more than FIT_TOL, removes them and rebuilds with `over` (studs) taken off the heap (negative: added): the toppings
+    ride on the heap, so moving the heap brings the whole stage to the parts' height."""
     import bpy
     from lib import frames
     target = stage_top(ctx, stage)
@@ -652,7 +796,7 @@ def fit_stage(ctx, stage, make):
     for _ in range(FIT_TRIES):
         parts = make(over)
         hi = frames.bbox_roblox(parts)[1][1]
-        if hi <= target + FIT_TOL:
+        if abs(hi - target) <= FIT_TOL:
             return parts
         over += hi - target
         for o in parts:

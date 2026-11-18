@@ -1,0 +1,345 @@
+"""The raw meat's surfaces as Blender materials the table pipeline bakes (colour, normal; the sear's and the plate
+juice's alpha).
+
+- lean and fat (`tone` and `fat` meshes, their surfaces and the walls round the piece): detail maps the runtime tints
+  (SurfaceAppearance.Color = FoodTone.part's colour). The lean is muscle: fibres along the grain gathered in bundles,
+  pores, a little darker and pinker than white (LEAN_TINT) so the fat stands out paler beside it, and a soft pale halo
+  where it meets the fat; the fat a waxy cream (FAT_TINT) whose edge (the `fatness` attribute) sinks toward the
+  lean's tone, so thin lacing reads translucent and a vein's edge is soft. Both carry their relief for the normal map;
+- the sear overlays: grill-bar marks across the piece at the grate's pitch, a crisp char core in a soft scorched
+  halo, broken where the sheet lifts off the bars, and browning at the rim and in patches, in a mask image the
+  material samples by object position: the colour is a near-neutral char (the runtime tints it with FoodTone's sear
+  colour), the alpha is the mark;
+- the plate's juice trace: a rosy watery film with soft pooled smears.
+"""
+import math
+
+import bpy
+import numpy as np
+
+from lib import materials
+
+from . import _field
+
+FATNESS = "fatness"  # the per-corner attribute _meat lays: a point's share of fat round it (0 lean .. 1 fat)
+
+# ---- the look's own choices (none of these is a Kit value)
+LEAN_VALUE = (0.62, 1.0)  # the fibres' grey range (linear)
+BUNDLE_VALUE = (0.82, 1.0)  # the muscle bundles' grey range (linear), over the fibres
+LEAN_HALO = 0.18  # the lean's paler halo at a fat edge (linear grey added at the edge)
+FAT_VALUE = (0.9, 1.0)  # the fat's waxy mottle (linear)
+FAT_EDGE_VALUE = 0.72  # the fat's grey at its edge with the lean (linear): thin lacing reads translucent
+# the maps' colour by class (display 0..1 factors on the tint): the lean pinker and darker, the fat a paler cream, so
+# FoodTone's lean and fat (close on raw pork) part clearly
+LEAN_TINT = {"Pork": (0.9, 0.74, 0.74), "Beef": (0.94, 0.84, 0.84)}
+FAT_TINT = {"Pork": (1.0, 1.0, 0.95), "Beef": (1.0, 1.0, 0.96)}
+FIBRE_SCALE = (110.0, 14.0)  # noise cycles per stud across and along a muscle fibre (several texels a cycle at 1024)
+BUNDLE_SCALE = (40.0, 7.0)  # cycles per stud across and along a muscle bundle
+PORE_SCALE = 300.0
+FAT_MOTTLE_SCALE = 70.0
+LEAN_ROUGHNESS, FAT_ROUGHNESS, SEAR_ROUGHNESS = 0.55, 0.48, 0.75
+# Principled Specular IOR Level: moist meat, not a coat of lacquer
+LEAN_SPECULAR, FAT_SPECULAR, SEAR_SPECULAR = 0.3, 0.35, 0.2
+LEAN_BUMP, FAT_BUMP = (0.4, 0.0015), (0.15, 0.001)  # (strength, distance studs)
+SEAR_MASK_PX = 768  # the sear mask's long side
+GRATE_PITCH = 0.16  # studs between the grill's bars: 4 to 5 marks across a strip
+BAR_W = (0.5, 0.8, 2.2)  # a mark's char core to its edge, and its scorched halo, as shares of Sear.W
+CHAR_VALUE = (0.08, 0.2)  # the char core's grey range: near black whatever the tint
+HALO_VALUE = (0.35, 0.5)
+BROWN_VALUE = (0.6, 0.8)  # browning's grey range
+MARK_ALPHA, HALO_ALPHA = 0.97, 0.6
+BROWN_RIM = 0.03  # studs from the rim over which browning fades in
+BROWN_RIM_ALPHA, BROWN_PATCH_ALPHA = 0.55, 0.3
+PATCH_FROM = (0.55, 0.78)  # the browning patches: where the patch noise rises through this range
+BAR_RIM_FADE = 0.01  # studs: a mark fades to the rim (the edge curls off the bar)
+# a mark is broken where the sheet's billow lifts it off the bar: contact falls over CONTACT_LIFT of the billow, never
+# below CONTACT_FLOOR (the bar still scorches what it nearly touches)
+CONTACT_LIFT = (0.58, 0.76)
+CONTACT_FLOOR = 0.3
+# the juice a raw strip leaves on its plate
+JUICE_MASK_PX = 512  # the juice mask's long side
+JUICE_TOWARD, JUICE_MIX = (185, 45, 55), 0.5  # the juice: the cut's lean pulled this far toward a watery red
+JUICE_FILM_ALPHA = 0.32  # the thin film where it spread (FILM_SPREAD of the patch noise), thinning to nothing between
+FILM_SPREAD = (0.3, 0.62)
+FILM_SCALE = 9.0  # the film's patches per stud
+JUICE_POOL_ALPHA = 0.7  # where it pooled
+JUICE_POOLS = (3, 6)  # pools per trace
+JUICE_POOL_R = (0.025, 0.07)  # studs
+JUICE_EDGE = 0.04  # studs over which the film thins out at its edge
+JUICE_POOL_SHADE = 0.8  # a pool's colour, deeper than the film's
+JUICE_ROUGHNESS, JUICE_SPECULAR = 0.2, 0.5  # wet: a sheen on the stone
+
+
+def _linear(rgb):
+    return materials.linear_rgba(rgb)
+
+
+def _new(name):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    return mat, mat.node_tree.nodes, mat.node_tree.links, mat.node_tree.nodes["Principled BSDF"]
+
+
+def _object_coords(nodes, links, scale):
+    tc = nodes.new("ShaderNodeTexCoord")
+    mp = nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = scale
+    links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    return mp.outputs["Vector"]
+
+
+def _noise(nodes, links, vec, detail=6.0, rough=0.6):
+    n = nodes.new("ShaderNodeTexNoise")
+    n.inputs["Detail"].default_value = detail
+    n.inputs["Roughness"].default_value = rough
+    links.new(vec, n.inputs["Vector"])
+    return n.outputs["Fac"]
+
+
+def _range(nodes, links, src, lo, hi, from_lo=0.3, from_hi=0.7):
+    m = nodes.new("ShaderNodeMapRange")
+    m.inputs["From Min"].default_value = from_lo
+    m.inputs["From Max"].default_value = from_hi
+    m.inputs["To Min"].default_value = lo
+    m.inputs["To Max"].default_value = hi
+    links.new(src, m.inputs["Value"])
+    return m.outputs["Result"]
+
+
+def _math(nodes, links, op, a, b):
+    m = nodes.new("ShaderNodeMath")
+    m.operation = op
+    for i, x in enumerate((a, b)):
+        if isinstance(x, float):
+            m.inputs[i].default_value = x
+        else:
+            links.new(x, m.inputs[i])
+    return m.outputs[0]
+
+
+def _tinted(nodes, links, value, tint, bsdf):
+    """Base Color = a grey value times the map's colour factor (display 0..1, made linear)."""
+    c = nodes.new("ShaderNodeCombineColor")
+    for k in ("Red", "Green", "Blue"):
+        links.new(value, c.inputs[k])
+    mix = nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Factor"].default_value = 1.0
+    links.new(c.outputs["Color"], mix.inputs["A"])
+    mix.inputs["B"].default_value = tuple(f ** 2.2 for f in tint) + (1.0,)
+    links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+
+
+def _bump(nodes, links, height, bsdf, strength_distance):
+    b = nodes.new("ShaderNodeBump")
+    b.inputs["Strength"].default_value, b.inputs["Distance"].default_value = strength_distance
+    links.new(height, b.inputs["Height"])
+    links.new(b.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def _stretched(nodes, links, along_x, scale, detail, rough):
+    across, along = scale
+    vec = _object_coords(nodes, links, (along, across, across) if along_x else (across, along, across))
+    return _noise(nodes, links, vec, detail=detail, rough=rough)
+
+
+def _fatness(nodes):
+    a = nodes.new("ShaderNodeAttribute")
+    a.attribute_name = FATNESS
+    return a.outputs["Fac"]
+
+
+def lean(name, along_x, seed, cls):
+    """Muscle: fibres along the grain in bundles, pores, a pale halo at the fat's edge."""
+    mat, nodes, links, bsdf = _new(name)
+    fib = _stretched(nodes, links, along_x, FIBRE_SCALE, 8.0, 0.55)
+    bundles = _stretched(nodes, links, along_x, BUNDLE_SCALE, 3.0, 0.5)
+    pores = _noise(nodes, links, _object_coords(nodes, links, (PORE_SCALE + seed,) * 3), detail=2.0)
+    value = _range(nodes, links, fib, *LEAN_VALUE)
+    value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, bundles, *BUNDLE_VALUE, 0.35, 0.65))
+    value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, pores, 0.95, 1.0, 0.55, 0.75))
+    halo = _range(nodes, links, _fatness(nodes), 0.0, LEAN_HALO, 0.1, 0.5)
+    value = _math(nodes, links, "MINIMUM", _math(nodes, links, "ADD", value, halo), 1.0)
+    _tinted(nodes, links, value, LEAN_TINT[cls], bsdf)
+    bsdf.inputs["Roughness"].default_value = LEAN_ROUGHNESS
+    bsdf.inputs["Specular IOR Level"].default_value = LEAN_SPECULAR
+    _bump(nodes, links, _math(nodes, links, "ADD", fib, _math(nodes, links, "MULTIPLY", bundles, 0.5)), bsdf,
+          LEAN_BUMP)
+    return mat
+
+
+def fat(name, seed, cls):
+    """Waxy cream fat, its edge with the lean sinking toward the lean's tone (soft, translucent lacing)."""
+    mat, nodes, links, bsdf = _new(name)
+    mottle = _noise(nodes, links, _object_coords(nodes, links, (FAT_MOTTLE_SCALE + seed,) * 3), detail=4.0)
+    value = _range(nodes, links, mottle, *FAT_VALUE)
+    edge = _range(nodes, links, _fatness(nodes), FAT_EDGE_VALUE, 1.0, 0.5, 0.95)
+    _tinted(nodes, links, _math(nodes, links, "MULTIPLY", value, edge), FAT_TINT[cls], bsdf)
+    bsdf.inputs["Roughness"].default_value = FAT_ROUGHNESS
+    bsdf.inputs["Specular IOR Level"].default_value = FAT_SPECULAR
+    _bump(nodes, links, mottle, bsdf, FAT_BUMP)
+    return mat
+
+
+# ---------------------------------------------------------------- sear marks
+
+def _smooth(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def bite_segments(cut_values, share):
+    """The segments FoodMeat.meat draws a cut bite in (its `shared` cut): max(1, round(Segments x share))."""
+    return max(1, math.floor(cut_values["Segments"] * share + 0.5))
+
+
+def _grid(lo, hi, px):
+    size = hi - lo
+    nx = px if size[0] >= size[1] else int(px * size[0] / size[1])
+    ny = int(round(nx * size[1] / size[0]))
+    return np.meshgrid(lo[0] + (np.arange(nx) + 0.5) / nx * size[0], lo[1] + (np.arange(ny) + 0.5) / ny * size[1])
+
+
+def sear_mask(cut, ref_loop, lo, hi, side_up, seed):
+    """An RGBA image (float, rows from lo.y up) over the plan box lo..hi: char grey and the mark alpha. The grill's
+    bars cross the piece every GRATE_PITCH (at least one on a bite), each turned up to Sear.Yaw, Sear.W wide: a char
+    core in a scorched halo, fading at the rim and broken where this side lifted off the bars (the down side where
+    the sheet's billow, Cut.mid's, is high; the up side, laid on the grill when flipped, where it is low); browning
+    at the rim and in patches."""
+    sear = cut.models["Sear"]
+    rng = np.random.default_rng(seed + (7 if side_up else 13))
+    noise = _field.Noise(seed + (3 if side_up else 5))
+    X, Y = _grid(lo, hi, SEAR_MASK_PX)
+    pts = np.stack([X.ravel(), Y.ravel()], axis=1)
+    d, _ = _field.distance(pts, ref_loop)
+    d = d.reshape(X.shape)
+    inside = _field.inside(pts, ref_loop).reshape(X.shape)
+    centre = (lo[0] + hi[0]) / 2
+    phase = rng.uniform(0, GRATE_PITCH)
+    k0 = math.floor((lo[0] - centre - phase) / GRATE_PITCH)
+    bars = [centre + phase + k * GRATE_PITCH for k in range(k0, k0 + int((hi[0] - lo[0]) / GRATE_PITCH) + 3)]
+    bars = [x for x in bars if lo[0] + BAR_RIM_FADE < x < hi[0] - BAR_RIM_FADE] or [centre]
+    ragged = 1 + 0.35 * noise.signed(X * 70, Y * 70) + 0.15 * noise.signed(X * 220, Y * 220)
+    core, halo = np.zeros_like(X), np.zeros_like(X)
+    w = sear["W"]
+    for x in bars:
+        yaw = math.radians(rng.uniform(-1, 1) * sear["Yaw"])
+        u = np.abs((X - x) * math.cos(yaw) + (Y - (lo[1] + hi[1]) / 2) * math.sin(yaw)) / ragged
+        core = np.maximum(core, 1 - _smooth(w * BAR_W[0] / 2, w * BAR_W[1] / 2, u))
+        halo = np.maximum(halo, 1 - _smooth(w * BAR_W[1] / 2, w * BAR_W[2] / 2, u))
+    billow = cut.noise.fbm(X * 5, Y * 5, 2.0, octaves=2)
+    lifted = billow if not side_up else 1 - billow
+    contact = CONTACT_FLOOR + (1 - CONTACT_FLOOR) * (1 - _smooth(CONTACT_LIFT[0], CONTACT_LIFT[1], lifted))
+    rim_fade = _smooth(0, BAR_RIM_FADE, d)
+    core, halo = core * contact * rim_fade * inside, halo * contact * rim_fade * inside
+    patch = _smooth(PATCH_FROM[0], PATCH_FROM[1], noise.fbm(X * 22, Y * 22, 1.0))
+    rim = 1 - _smooth(0, BROWN_RIM, d)
+    brown = np.maximum(BROWN_RIM_ALPHA * rim, BROWN_PATCH_ALPHA * patch)
+    alpha = np.maximum(np.maximum(MARK_ALPHA * core, HALO_ALPHA * halo), brown)
+    grain = noise.fbm(X * 200, Y * 200, 2.0)
+    char = CHAR_VALUE[0] + (CHAR_VALUE[1] - CHAR_VALUE[0]) * grain
+    scorch = HALO_VALUE[0] + (HALO_VALUE[1] - HALO_VALUE[0]) * grain
+    browned = BROWN_VALUE[0] + (BROWN_VALUE[1] - BROWN_VALUE[0]) * grain
+    value = browned + (scorch - browned) * np.clip(halo * 1.5, 0, 1)
+    value = value + (char - value) * core
+    return np.stack([value, value, value, alpha], axis=-1)
+
+
+def _image(name, rgba):
+    h, w = rgba.shape[:2]
+    img = bpy.data.images.new(name, w, h, alpha=True, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    img.alpha_mode = "CHANNEL_PACKED"  # the grey and the alpha are separate data, not a premultiplied colour
+    img.pixels.foreach_set(rgba.astype(np.float32).ravel())
+    img.pack()
+    return img
+
+
+def juice_mask(loop, lo, hi, lean_rgb, seed):
+    """An RGBA image (linear float, rows from lo.y up) over the plan box lo..hi: the watery juice a raw strip leaves
+    where it lay, inside `loop` (its trace's outline): a thin rosy film in patches, thinning out at its edge, with a
+    few soft pools where it gathered; its colour the cut's lean pulled toward a watery red (JUICE_TOWARD)."""
+    rng = np.random.default_rng(seed + 29)
+    noise = _field.Noise(seed + 31)
+    X, Y = _grid(lo, hi, JUICE_MASK_PX)
+    pts = np.stack([X.ravel(), Y.ravel()], axis=1)
+    inside = _field.inside(pts, loop).reshape(X.shape)
+    d, _ = _field.distance(pts, loop)
+    d = d.reshape(X.shape) * inside
+    edge = _smooth(0, JUICE_EDGE, d) * (0.7 + 0.6 * noise.fbm(X * 25, Y * 25, 1.0))
+    pools = np.zeros_like(X)
+    for _ in range(int(rng.integers(JUICE_POOLS[0], JUICE_POOLS[1] + 1))):
+        cx, cy = rng.uniform(lo[0], hi[0]), rng.uniform(lo[1], hi[1])
+        r = rng.uniform(*JUICE_POOL_R)
+        stretch, a = rng.uniform(1.0, 2.5), rng.uniform(0, math.pi)
+        u = ((X - cx) * math.cos(a) + (Y - cy) * math.sin(a)) / stretch
+        v = -(X - cx) * math.sin(a) + (Y - cy) * math.cos(a)
+        wob = 1 + 0.3 * noise.signed(X * 40 + cx, Y * 40 + cy)
+        pools = np.maximum(pools, np.exp(-((u * u + v * v) / (r * wob) ** 2) * 2))
+    spread = _smooth(FILM_SPREAD[0], FILM_SPREAD[1], noise.fbm(X * FILM_SCALE, Y * FILM_SCALE, 4.0))
+    alpha = np.clip(edge * np.maximum(JUICE_FILM_ALPHA * spread, JUICE_POOL_ALPHA * pools), 0, 1)
+    rosy = [c + (t - c) * JUICE_MIX for c, t in zip(lean_rgb, JUICE_TOWARD)]
+    base = np.array(_linear(rosy)[:3])
+    shade = 1 - (1 - JUICE_POOL_SHADE) * pools[..., None]
+    return np.concatenate([base[None, None, :] * shade, alpha[..., None]], axis=-1)
+
+
+def juice(name, rgba, lo, hi):
+    """The plate's juice trace: a wet overlay of `juice_mask`."""
+    return _overlay(name, rgba, lo, hi, JUICE_ROUGHNESS, JUICE_SPECULAR)
+
+
+def sear(name, rgba, lo, hi):
+    """The overlay: the mask sampled at the object position's plan point; colour = its grey, alpha = its alpha."""
+    return _overlay(name, rgba, lo, hi, SEAR_ROUGHNESS, SEAR_SPECULAR)
+
+
+def _overlay(name, rgba, lo, hi, roughness, specular):
+    mat, nodes, links, bsdf = _new(name)
+    size = hi - lo
+    tc = nodes.new("ShaderNodeTexCoord")
+    mp = nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1 / size[0], 1 / size[1], 1.0)
+    mp.inputs["Location"].default_value = (-lo[0] / size[0], -lo[1] / size[1], 0.0)
+    links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = _image(name + "Mask", rgba)
+    tex.extension = "EXTEND"
+    links.new(mp.outputs["Vector"], tex.inputs["Vector"])
+    links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Specular IOR Level"].default_value = specular
+    mat.surface_render_method = "BLENDED"
+    return mat
+
+
+class Looks:
+    """Hands each of a piece's meshes its material (one material per mesh, so a render can tint each)."""
+
+    def __init__(self, models, cut, cls, seed, ref_loop):
+        """ref_loop: the whole piece's outline (the sear's rim browning follows it)."""
+        self.models, self.cut, self.cls, self.seed = models, cut, cls, seed
+        cut.models = models
+        self.along_x = cut.style["grain"] == "along"
+        a = np.asarray(ref_loop)
+        self.lo, self.hi = a.min(axis=0), a.max(axis=0)
+        self.ref = ref_loop
+        self.masks = {}
+
+    def mask(self, side_up):
+        if side_up not in self.masks:
+            self.masks[side_up] = sear_mask(self.cut, self.ref, self.lo, self.hi, side_up, self.seed)
+        return self.masks[side_up]
+
+    def dress(self, obj, part):
+        name = obj.name
+        if part.endswith("Lean"):
+            mat = lean(name, self.along_x, self.seed, self.cls)
+        elif part.endswith("Fat"):
+            mat = fat(name, self.seed, self.cls)
+        else:
+            assert part.endswith("Sear"), part
+            mat = sear(name, self.mask(part.startswith("Top")), self.lo, self.hi)
+        obj.data.materials.append(mat)
