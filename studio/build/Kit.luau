@@ -12098,6 +12098,26 @@ Kit.Npc = {
 		-- Left one for LEFT-HANDED; both loop while a tool is out (Kit.Food.Tools.Anims)
 		HoldFoodChest = 107351782225926,
 		HoldFoodChestLeft = 89440505933468,
+		-- the brief 74 eating set (studio/anim/out/eating, Priority Action; docs/detail-notes/74/eating-depth-design.md
+		-- section 3): ids of 0 (skipped) until the user's upload. Seated diners' upper-body once-offs, except the loops
+		-- PourAssist and PourAssistL (the free hand's hold on a pour). Their once-offs stay out of Once while their ids
+		-- are 0: the kit test asks every Once name for one
+		CrispBite = 0,
+		ChewNod = 0,
+		SpoonSlurp = 0,
+		SipExhale = 0,
+		QuickFan = 0,
+		QuickFanL = 0,
+		WinceShake = 0,
+		BlowCool = 0,
+		BlowCoolL = 0,
+		SlowSigh = 0,
+		SlowPat = 0,
+		SlowPatL = 0,
+		PourAssist = 0,
+		PourAssistL = 0,
+		TurnAsideSip = 0,
+		SkepticTilt = 0,
 	},
 	-- the once-off animations (studio/anim/README.md): played once per pick, from and back to the rest pose; the others
 	-- loop until the next pick
