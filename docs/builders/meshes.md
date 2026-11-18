@@ -27,6 +27,10 @@
   plated_japchae at 5 (round 6 on a new approach: noodle pattern baked into the heap), kimchi fried rice at 4 (glassy
   egg). m1 round 1 (20, rerendering), m5 round 1, m7 round 1, m8 and m9 round 1 (rendering). Fresh out folder per
   round (stale manifests fail the shared-mesh check).
+- plated_japchae: accepted by the user as is after failing judge round 6 (the user, via d2: "Accept it as is"); its
+  shipped mesh is the round-6 render from meshes-72-m2 daefde1b9 (scratch/meshes-72-m2/out/plated_japchae); no later
+  change may alter its output. Brief 72 suites (foodmeshrules, foodmodels, mesh_cache, mesh_rules, meshes) PASS on
+  meshes-72 9d913ffea; rerun them on meshes-72 after each family merge.
 - Run-lane state: mesh renders run per BUILDER.md's quiet-machine paragraph (6f47d2649; the user: "Expedite the
   renders. 4x", "Make this permanent"). Procedure before every lane start: run scratch/lane/lanes.sh (live lane
   scripts and in-flight tablemeshes calls) and start a lane only under the cap (4, or 1 during a Play); a stopped lane
