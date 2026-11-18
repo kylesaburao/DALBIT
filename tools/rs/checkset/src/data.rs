@@ -7,8 +7,9 @@
 //! - An oracle script is read by no test: it writes a committed fixture under the crate's `tests/`, a change to which
 //!   is code and tests the crate. Its programs are those that check that output against the crate, which its header
 //!   names.
-//! - A page source outside the workspace is one line of [`OUTSIDE_FILE`] (`outside.txt` beside the manifest, a path from
-//!   the repository's top per line), the one home of those paths: `tools/land.sh` reads it too, to know a range has
+//! - A source outside the workspace (a page a data file is made from, or a Kit module whose values a guard pins) is
+//!   one line of [`OUTSIDE_FILE`] (`outside.txt` beside the manifest, a path from the repository's top per line), the
+//!   one home of those paths: `tools/land.sh` reads it too, to know a range has
 //!   something for `check.sh`. Its entry ([`entry`] of [`TOP`] and the path, git's pathspec from the top) takes its
 //!   readers from [`OUTSIDE_READERS`], in the file's order: the programs that check the data made from it against the
 //!   page. A stamp of the tools/rs tree proves none of these sources, so `tools/land.sh` never skips check.sh for a
@@ -155,7 +156,13 @@ pub const MAP: &[Entry] = &[
 pub const OUTSIDE_READERS: &[(&str, &[&str])] = &[
     // The accepted bays page, which `oracle/skycar_bays.js` makes `data/skycar_pieces.json` from.
     (FACADES, SKYCAR_PAGE),
+    // Kit's two source files (`kit::KIT_MODULES`), whose values the frozen Python Production generator reads as text:
+    // the guard pins them against the committed Production pages.
+    (PRODUCTION, KIT_INPUTS),
+    (PRODUCTION, KIT_INPUTS),
 ];
+/// The Production guard over the Kit values the Python Production generator reads.
+const KIT_INPUTS: &[&str] = &["kit_inputs"];
 const _: () = assert!(
     lines(OUTSIDE_FILE) == OUTSIDE_READERS.len(),
     "outside.txt and OUTSIDE_READERS differ in length"
