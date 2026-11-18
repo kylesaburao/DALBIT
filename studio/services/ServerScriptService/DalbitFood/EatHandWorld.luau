@@ -7,7 +7,8 @@
 --       holdTool and holdCarried (each takes the lift's Hand.ITEM kind, which EatHeldModel builds the item at the tips
 --       from; holdCarried: an entry carried whole on the utensil: Held, its holder EatHeldModel's, the morsel on it),
 --       mintPiece (the frozen Piece entry laid, then held whole on the chopsticks, its Piece at the tips, EatHeldModel's
---       holdWhole; nil, its entry gone again and warned, when no held copy can be made), pieceOf, isHeld, moveEntry, settingKey, layEntry, setHand, positionOf, distanceTo and scissorsOut (a Tool
+--       holdWhole; nil, its entry gone again and warned, when no held copy can be made), pieceOf, classOf (the grill Class a laid side
+--       carries), isHeld, moveEntry, settingKey, layEntry, setHand, positionOf, distanceTo and scissorsOut (a Tool
 --       under the character whose Kit.Food.Tools.GearAttribute is ToolNames.GEAR.Scissors: the seated SCISSORS out)
 --       (EatHand.HandWorld), and tablesFolder(key) -> Folder? (Tables/<key>, made when missing; the carried tools lay
 --       there); m: { V (Kit.Food.Eat), A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots, ToolNames,
@@ -268,6 +269,11 @@ function EatHandWorld.install(world: any, m: any)
 
 	function world.pieceOf(entry: Inst): any
 		return Grill.decode(entry:GetAttributes())
+	end
+
+	function world.classOf(entry: Inst): string?
+		local class = entry:GetAttribute(A.Class)
+		return if type(class) == "string" then class else nil
 	end
 
 	-- to its landing on the spot; an entry of another key's Tables folder goes to Tables/<key> with it

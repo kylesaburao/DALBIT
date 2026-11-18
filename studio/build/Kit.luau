@@ -15672,6 +15672,7 @@ Kit.Food = {
 		NpcLateReact = { 1, 3 }, -- seconds after a missed piece has burnt before the diner reacts
 		-- staff help (decision 5)
 		HelpAfter = 8, -- seconds a piece may sit done before a passing server takes it to a plate (Grill.helpStep): above NpcReact's top, so staff don't pre-empt an attentive diner
+		PlayerRoom = 0, -- slots NPC diners leave free at a grill a player sits at; set from the classes' Slots with Kit.Food.Menu's derived values
 		VisitPieces = 3, -- pieces one tableside visit takes to the plates at most (Grill.visitStep; Kit.Food.GrillFor.Pieces): the same as Profile.Chef.MinPieces, its own value
 	},
 	-- TABLESIDE GRILL (brief 61 item 57, docs/detail-notes/61/phase3-design.md; ReplicatedStorage.DalbitTableside): a
@@ -17561,6 +17562,13 @@ do
 	-- REQUEST GRILL presses are rate-limited as CHECK's are; a finished visit has taken the pieces one visit takes
 	V.GrillGap = V.CheckGap
 	Kit.Food.GrillFor.Pieces = Kit.Food.Grill.VisitPieces
+	-- brief 74 item 41, "NPCs leave 2 spaces free": at a grill shared with a player NPC diners add meat only while that
+	-- many slots stay free, the largest side class's Slots, so a player can always lay one (Grill.npcMayAdd)
+	local playerRoom = 1
+	for _, class in Kit.Food.Grill.Classes do
+		playerRoom = math.max(playerRoom, class.Slots or 1)
+	end
+	Kit.Food.Grill.PlayerRoom = playerRoom
 	for _, place in string.split(V.GrillPlaces, ",") do
 		assert(table.find(string.split(V.Places, ","), place), "Kit.Food.Menu: GrillPlaces names no place " .. place)
 	end

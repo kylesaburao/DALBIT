@@ -332,6 +332,9 @@ local function newWorld()
 	function world.pieceOf(e)
 		return e.piece
 	end
+	function world.classOf(e)
+		return e.attrs.Class
+	end
 	function world.moveEntry(key, e, at, spotId)
 		e.attrs.Spot, e.landed, e.key = spotId, at, key
 	end
@@ -987,6 +990,31 @@ test("a side needs its class's slots on the grill: one slot left refuses it with
 	eq(why, R.Spot, "the tick")
 	w.used = w.slots - SIDE_SLOTS.Garlic
 	eq(w.api.handPlace(me, KEY, "Grill"), true, "its slots free")
+end)
+
+-- catches a garlic slice (a side laid on a plate, lifted again itself) refused Spot at the grill: it is no grill piece
+-- (Grill.decode finds none on its entry), so it goes on as a side of its Class, taking that class's slots
+test("a garlic slice laid on a plate goes on the grill again as a side, taking its class's slots", function()
+	local w = newWorld()
+	local me = diner("a")
+	w.spot("Grill", K.Grill, 0)
+	w.spot("Plate_1", K.Plate, 6)
+	local garlic = w.entry("GarlicDish", "Side", { FoodItem = "GARLIC" })
+	eq(w.api.handPick(me, KEY, garlic.Name), true)
+	w.clock += 1
+	eq(w.api.handPlace(me, KEY, "Plate_1"), true)
+	local laid = w.laid[1]
+	w.clock += 1
+	eq(w.api.handPick(me, KEY, laid.Name), true)
+	eq(me.HeldKind, I.Side, "held as a side")
+	w.used = w.slots - SIDE_SLOTS.Garlic + 1
+	local ok, why = w.api.handPlace(me, KEY, "Grill")
+	eq(ok, false, "one slot short: its class's slots, not one")
+	eq(why, R.Spot, "the tick")
+	w.used = w.slots - SIDE_SLOTS.Garlic
+	eq(w.api.handPlace(me, KEY, "Grill"), true, "its slots free")
+	eq(w.side, "Garlic", "as its class")
+	eq(laid.gone, true, "the laid slice is spent")
 end)
 
 test("a wrap's hidden contents (Held, in no hand of their own) cannot be lifted", function()
