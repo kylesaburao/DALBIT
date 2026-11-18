@@ -33,8 +33,8 @@
 -- Hits (items 7 and 17): every drop downbeat's first HitBeats is one shared hit, a white flash on every lit beam, when
 -- the stretch has white hits, REDUCE MOTION is off, no force holds and the flash gate accepts the downbeat's onset; with
 -- the stretch's whole-rig hit layer (Step.hit, Kit.LaserEngine.Engine.DownbeatHitWholeRig) it lights the hero's shape on
--- every laser, past the beam cap, as the peak burst does. A refused hit draws the stretch's own layers and fires as
--- they do. A beam's own hit (a chase's, item 55) is white only where the gate accepts the onset holding the beat. Each
+-- every laser, past the beam cap, as the peak burst does, all together (no sync: none dark, none lagging). A refused
+-- hit draws the stretch's own layers and fires as they do. A beam's own hit (a chase's, item 55) is white only where the gate accepts the onset holding the beat. Each
 -- lit beam flares (BeamOut.flare, item 9) from 1 at an accepted drop downbeat down to 0 over Flare.Beats; BeamOut.level
 -- is the drawn beam's own level (LaserField's Beam.level: a calm fade, the starfield's flicker), 1 when unset. A lit beam LaserDraw.aim refuses (its target outside its aim span) stays dark (item 92), warned with the
 -- emitter's id (the caller's warn says each reason and detail once). Each lit beam carries its layer's index
@@ -304,7 +304,11 @@ local function drawStep(engine: Engine, step: Step, beat: number, loud: boolean,
 	local whole = step.hit
 	if hit and whole ~= nil then
 		time(engine, beat, step.shapeBar, step.shapeBars, step.turnBars, true, false)
-		if drawLayer(engine, whole) then
+		-- the whole rig together: no sync leaves a laser dark (kaleidoscope's) or out of step (wave's) in the hit
+		engine.frame.sync = nil
+		local drew = drawLayer(engine, whole)
+		engine.frame.sync = step.sync
+		if drew then
 			return true
 		end
 		undraw(engine, whole)
