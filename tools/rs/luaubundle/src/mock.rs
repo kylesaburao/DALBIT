@@ -43,6 +43,8 @@ const FOOD: &str = "studio/services/ReplicatedStorage/DalbitFood";
 /// The bars' rules and the champagne tower's model.
 const BAR_MODULES: [&str; 2] = ["BarRules", "BarModels"];
 const BARS: &str = "studio/services/ServerScriptService/DalbitBars";
+/// The street sound names the context scripts read (ReplicatedStorage.DalbitSound.StreetSoundNames).
+const STREET_SOUND_NAMES: &str = "studio/sound/client/StreetSoundNames.luau";
 /// The context constructors, and SKY GATE's park page's stand-in the context check sets in DalbitContext.
 const CONTEXT: &str = "studio/context";
 const PARK_FIXTURE: &str = "studio/context/tests/skygatepark_fixture.luau";
@@ -89,6 +91,7 @@ fn paths(repo: &Path) -> Result<Vec<String>> {
     paths.extend(NPC_MODULES.map(|name| format!("{NPC}/{name}.{LUAU_EXT}")));
     paths.extend(FOOD_MODELS.map(|name| format!("{FOOD}/{name}.{LUAU_EXT}")));
     paths.extend(BAR_MODULES.map(|name| format!("{BARS}/{name}.{LUAU_EXT}")));
+    paths.push(STREET_SOUND_NAMES.to_owned());
     let mut context = luau_in(repo, CONTEXT)?;
     context.sort();
     paths.extend(context);
