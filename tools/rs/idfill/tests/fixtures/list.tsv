@@ -1,0 +1,8 @@
+upload name	type	file	item	id
+BanchanBowl	Mesh	BanchanBowl.fbx	banchan_cube	
+BanchanBowlColor	Image	BanchanBowlColor.png	banchan_cube	
+SwatchRoughness022	Image	SwatchRoughness022.png	shared	
+BrassBowlBody	Mesh	BrassBowlBody.fbx	brass_bowl	
+ShotGlassBody	Mesh	ShotGlassBody.fbx	shot_glass	
+MeatThickBeefBottomLean	Mesh	MeatThickBeefBottomLean.fbx	meat_thick_beef	
+SteelScrapBowlRoughness	Image	SteelScrapBowlRoughness.png	scrap_dish	
