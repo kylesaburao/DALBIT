@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 # The Linux image for this repository (brief 84, docs/ops/container.md): everything the repo runs, each piece pinned.
 # The repo is mounted, never copied (docker/compose.yaml). Owns: the base and apt snapshot, the toolchains and tools
-# (Rust with the Windows cross target, luau, luau-lsp, rojo, stylua, selene, the GitHub CLI, jq, Claude Code, Blender on
-# amd64 only), the pinned Python packages, the macOS /private/tmp mirror, the non-root user and docker/entrypoint.sh.
+# (Rust with the Windows cross target, luau, luau-lsp, rojo, stylua, selene, the GitHub CLI, jq, ffmpeg, Claude Code, Blender
+# on amd64 only), the pinned Python packages, the macOS /private/tmp mirror, the non-root user and docker/entrypoint.sh.
 # Every download is sha checked. Every tool version and sha lives in docker/pins.env (the Dockerfile and
 # docker/wsl-setup.sh read the same file); to move a pin, change its line there.
 #
@@ -104,6 +104,14 @@ RUN set -eu; . /pins.env; \
     curl -fsSL -o cc.tgz "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-$C/-/claude-code-linux-$C-${CLAUDE_VERSION}.tgz"; \
     echo "$CS  cc.tgz" | sha512sum -c -; tar xzf cc.tgz; install -m 755 package/claude /usr/local/bin/claude; \
     cd /; rm -rf /dl
+
+# ffmpeg and ffprobe: the pinned static build (docker/pins.env), as docker/wsl-setup.sh installs it
+RUN set -eu; . /pins.env; \
+    if [ "$TARGETARCH" = amd64 ]; then A=$FFMPEG_ARCHIVE_AMD64; FS=$FFMPEG_SHA256_AMD64; else A=$FFMPEG_ARCHIVE_ARM64; FS=$FFMPEG_SHA256_ARM64; fi; \
+    curl -fsSL -o /tmp/ffmpeg.tar.xz "https://github.com/BtbN/FFmpeg-Builds/releases/download/${FFMPEG_RELEASE}/$A"; \
+    echo "$FS  /tmp/ffmpeg.tar.xz" | sha256sum -c -; \
+    mkdir /tmp/ff; tar xJf /tmp/ffmpeg.tar.xz -C /tmp/ff --strip-components=1; \
+    install -m 755 /tmp/ff/bin/ffmpeg /tmp/ff/bin/ffprobe /usr/local/bin/; rm -r /tmp/ff /tmp/ffmpeg.tar.xz
 
 # Rust: rustup's pinned installer and the toolchain tools/rs/rust-toolchain.toml names, plus the Windows target that
 # `moonlight-entrypoint mbridge-exe` cross-builds mbridge.exe for (its linker is set in ENV below). CARGO_HOME is a named volume in
