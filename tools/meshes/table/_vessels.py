@@ -62,7 +62,7 @@ BASE_WALL = 1.4  # the wall at the floor over the wall at the lip
 FLUTE_REACH = 0.85  # a fluted base's ribs climb to this share of the base's height
 FLUTE_DEPTH = 0.35  # a flute's depth, a share of the wall
 COLD_GLASS = 0.45  # condensation density on a full iced glass, thinning with the level; light enough that
-# look.condensation draws none of its long runs, which streak the drink's highlight behind them
+# look.condensation draws none of its long runs (judged as streaks over the drink's highlight: the likely cause)
 FIZZ = 0.55  # a fizzy drink's bubbles on a full glass, a share of the bubble cells; it goes flat to FLAT of it
 FLAT = 0.35
 FIZZ_FREQ = (70.0, 150.0)  # bubble cells a stud: a few larger bubbles among many fine ones
@@ -83,8 +83,8 @@ ICE_WOBBLE = 0.04  # a melted cube's surface wander, a share of its edge
 ICE_ROUGH = 0.12  # wet ice: glossy, a little softer than glass
 ICE_GAP = 0.004  # studs kept between ice and the glass's inside
 # the top cube in a drink: an opaque drink hides all of it but what breaks the surface, so it floats canted with this
-# share of its edge out of the drink (as high as the rim allows), canted up to ICE_CANT degrees so it reads as a cube
-ICE_PROUD = 0.45
+# share of its height out of the drink (as high as the rim allows), canted up to ICE_CANT degrees so it reads as a cube
+ICE_PROUD = 0.5
 ICE_CANT = 20
 CRESCENT_STEPS = 24  # sections along the crescent of ice
 CRESCENT_SIDES = 16  # round each section
@@ -127,9 +127,9 @@ LUG_SIZE = 1.2  # a bail's lug over the parts lug
 DRIP = 0.35  # a drop at the spout's mouth, a share of the tip radius
 RUN = 0.55  # a drip's trail runs back along this share of the spout's underside
 TRAIL = 0.12  # the trail's radius, a share of the tip radius
-COLD_KETTLE = 0.6  # beads on a full chilled kettle's belly, a share of the bead cells; they thin as it warms
+COLD_KETTLE = 0.35  # beads on a full chilled kettle's belly, a share of the bead cells; they thin as it warms
 DRY_TRAIL = 0.6  # a dried trail's radius over a wet one's
-DRIBBLE_W = 0.35  # a dribble down a pot's belly: its half width, a share of the spout's tip radius
+DRIBBLE_W = 0.6  # a dribble down a pot's belly: its half width, a share of the spout's tip radius
 DRIBBLE_T = 0.06  # its thickness off the belly, the same share
 DRIBBLE_REACH = (0.45, 0.85)  # a run's length, a share of the way from under the spout's root to the foot
 DRIBBLE_SPREAD = 0.14  # radians round the belly between one pour's dribble and the next
@@ -640,7 +640,7 @@ def _room_xy(centre, cube, vessel, z):
 
 def _float_top(ctx, stage, cube, edge, lo, level, vessel):
     """Cants the top cube of a drink (its verts about its own centre) and returns where its centre floats: ICE_PROUD of
-    its edge out of the drink at `level`, resting no lower than `lo` (what is under it) and topping out under the
+    its height out of the drink at `level`, resting no lower than `lo` (what is under it) and topping out under the
     rim; the cant is the most up to ICE_CANT degrees that fits between the two."""
     rnd = rng(ctx, "float", stage)
     axis = mathutils.Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0.0)).normalized()
@@ -651,7 +651,7 @@ def _float_top(ctx, stage, cube, edge, lo, level, vessel):
         if max(zs) - min(zs) <= cap - lo:
             break
     _to_world(cube, rot.to_4x4())
-    z = min(max(level + ICE_PROUD * edge - max(zs), lo - min(zs)), cap - max(zs))
+    z = min(max(level + ICE_PROUD * (max(zs) - min(zs)) - max(zs), lo - min(zs)), cap - max(zs))
     return z, z + min(zs)
 
 
@@ -1022,14 +1022,16 @@ def pourer_form(v):
     return under + line + roll + seat, line
 
 
-def _lid(name, v, top, opening, knob):
+def _lid(name, v, top, opening, knob, clear=None):
     """The lid (FoodDrinks.pourer's Lid, LidDome and Knob) as one turned form: a flange down into the opening, the
-    lid's disc with a rounded edge, its dome and the knob, a ball where the dump's Knob piece stands (`knob`)."""
+    lid's disc with a rounded edge, its dome and the knob, a ball of the dump's Knob piece's size where it stands
+    (`knob`), sunk into the dome as far as needed to keep its top under height `clear` (a bail over it)."""
     lid = v["Lid"]
     lr, lt, dome = lid["R"], lid["T"], lid["Dome"]
     flange = opening * LID_FLANGE
     yk = top + lt + dome["T"]
-    kc, kr = knob["cf"]["pos"][1], knob["size"][0] / 2
+    kr = knob["size"][0] / 2
+    kc = knob["cf"]["pos"][1] if clear is None else min(knob["cf"]["pos"][1], clear - kr)
     prof = [(0.0, top - v["Wall"] * SEAT * 0.5), (flange, top - v["Wall"] * SEAT * 0.5), (flange, top),
             (lr - lt * 0.5, top)]
     prof += gw.arc(lr - lt * 0.5, top + lt * 0.5, lt * 0.5, -math.pi / 2, math.pi / 2)[1:]
@@ -1183,7 +1185,10 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
     body = gw.assign(kit.lathe("Belly", profile, segments), mat)
     ck.shade(body, gw.SHARP_DEG)
     opening = line[-1][0] - 2 * v["Wall"]
-    parts = [body, gw.assign(_lid("Lid", v, top, opening, ctx.piece("Knob")), plain)]
+    # a bail arcs over the knob: the knob keeps one rod radius clear of the bail's underside (the parts' meet)
+    h = v["Handle"]
+    clear = h["Z"] + h["Rise"] - 2 * h["Rod"] if handle == HANDLE_BAIL else None
+    parts = [body, gw.assign(_lid("Lid", v, top, opening, ctx.piece("Knob"), clear), plain)]
     spout, path, r = _spout("Spout", v, spout_bend)
     parts.append(gw.assign(spout, plain))
     parts += _handle("Handle", v, handle, line, plain)
