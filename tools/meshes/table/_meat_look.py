@@ -50,10 +50,12 @@ WALL_FAT_VALUE = 0.72
 # a whole strip's soft fat (the style's strip_look fat_soft): the face's fat polygons rasterised over its plan box
 # (FAT_MASK_PX on the long side) and blurred; the fat fades from its body (the mask at FAT_SOFT_FROM[1] and up) to
 # its edge (FAT_SOFT_FROM[0] and down), there pulled toward the colour that, under the runtime's fat tint, matches
-# the lean beside it (the lean map's FAT_SOFT_LEAN_VALUE grey under the lean tint): lacing that sinks into the muscle
+# the lean beside it (the lean map's FAT_SOFT_LEAN_VALUE grey under the lean tint); the lean (lean_soft) rises toward
+# that grey as it nears the fat (LEAN_SOFT_FROM of the mask): an edge feathered both ways, lacing sinking into muscle
 FAT_MASK_PX = 512
-FAT_SOFT_FROM = (0.35, 0.8)
-FAT_SOFT_LEAN_VALUE = 0.8
+FAT_SOFT_FROM = (0.25, 0.9)
+FAT_SOFT_LEAN_VALUE = 1.0
+LEAN_SOFT_FROM = (0.02, 0.5)
 WALL_BUMP_SHARE = 0.8  # the wall grain's share of the relief (strip_look wall_bump scales it)
 LEAN_ROUGHNESS, FAT_ROUGHNESS, SEAR_ROUGHNESS = 0.55, 0.48, 0.75
 # Principled Specular IOR Level: moist meat, not a coat of lacquer
@@ -70,6 +72,9 @@ MARK_ALPHA, HALO_ALPHA = 0.97, 0.6
 BROWN_RIM = 0.03  # studs from the rim over which browning fades in
 BROWN_RIM_ALPHA, BROWN_PATCH_ALPHA = 0.55, 0.3
 PATCH_FROM = (0.55, 0.78)  # the browning patches: where the patch noise rises through this range
+BAR_VARY_WAVES = 14.0  # a varying bar's swings per stud (sear own vary)
+BAR_BREAK_WAVES, BAR_BREAK_FROM = 18.0, (0.5, 0.62)  # a breaking bar's gaps per stud, and the noise over which it
+#                                                      breaks off (sear own breaks)
 BAR_RIM_FADE = 0.01  # studs: a mark fades to the rim (the edge curls off the bar)
 # a mark is broken where the sheet's billow lifts it off the bar: contact falls over CONTACT_LIFT of the billow, never
 # below CONTACT_FLOOR (the bar still scorches what it nearly touches)
@@ -184,9 +189,11 @@ def _on_wall(nodes, links, value, wall, grain):
     return _math(nodes, links, "MULTIPLY", value, keep)
 
 
-def lean(name, along_x, seed, cls, look=None):
+def lean(name, along_x, seed, cls, look=None, soft=None):
     """Muscle: fibres along the grain in bundles, pores, a pale halo at the fat's edge. `look`: a cut style's own
-    (_meat STYLES: lean_tint, halo, lean_mottle (cycles per stud, its darkest), wall_grain); absent keys add nothing."""
+    (_meat STYLES: lean_tint, halo, lean_mottle (cycles per stud, its darkest), lean_grain (cycles across and along
+    the grain, its darkest), lean_soft (with soft, Looks.soft: how far it rises to FAT_SOFT_LEAN_VALUE at the fat),
+    wall_grain); absent keys add nothing."""
     look = look or {}
     mat, nodes, links, bsdf = _new(name)
     fib = _stretched(nodes, links, along_x, FIBRE_SCALE, 8.0, 0.55)
@@ -199,6 +206,15 @@ def lean(name, along_x, seed, cls, look=None):
         scale, darkest = look["lean_mottle"]
         mottle = _noise(nodes, links, _object_coords(nodes, links, (scale,) * 3), detail=3.0)
         value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, mottle, darkest, 1.0))
+    if "lean_grain" in look:  # the muscle's grain, broader than its fibres
+        across, along, darkest = look["lean_grain"]
+        grain = _stretched(nodes, links, along_x, (across, along), 4.0, 0.6)
+        value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, grain, darkest, 1.0))
+    if soft is not None and "lean_soft" in look:
+        near = _range(nodes, links, _plan_image(nodes, links, name + "FatMask", soft[0], soft[1], soft[2]), 0.0,
+                      float(look["lean_soft"]), *LEAN_SOFT_FROM)
+        rise = _math(nodes, links, "SUBTRACT", FAT_SOFT_LEAN_VALUE, value)
+        value = _math(nodes, links, "ADD", value, _math(nodes, links, "MULTIPLY", rise, near))
     wall = wall_fib = None
     if look.get("wall_grain"):
         wall_fib = _stretched(nodes, links, along_x, look.get("wall_fibre_scale", WALL_FIBRE_SCALE), 4.0, 0.6)
@@ -333,14 +349,17 @@ def _grid(lo, hi, px):
     return np.meshgrid(lo[0] + (np.arange(nx) + 0.5) / nx * size[0], lo[1] + (np.arange(ny) + 0.5) / ny * size[1])
 
 
-def sear_mask(cut, ref_loop, lo, hi, side_up, seed):
+def sear_mask(cut, ref_loop, lo, hi, side_up, seed, own=None):
     """An RGBA image (float, rows from lo.y up) over the plan box lo..hi: char grey and the mark alpha. The grill's
     bars cross the piece every GRATE_PITCH (at least one on a bite), each turned up to Sear.Yaw, Sear.W wide: a char
     core in a scorched halo, fading at the rim and broken where this side lifted off the bars (the down side where
     the sheet's billow, Cut.mid's, is high; the up side, laid on the grill when flipped, where it is low); browning
-    at the rim and in patches."""
+    at the rim and in patches. own: the marks' own keys (default the cut style's sear: bar_w, contact_floor, and
+    vary: each bar's width swinging this share either way along it and from bar to bar; breaks: how fully a bar
+    breaks off where the break noise rises through BAR_BREAK_FROM)."""
     sear = cut.models["Sear"]
-    own = cut.style.get("sear", {})  # the cut style's own marks (_meat STYLES)
+    if own is None:
+        own = cut.style.get("sear", {})  # the cut style's own marks (_meat STYLES)
     bar_w, floor = own.get("bar_w", BAR_W), own.get("contact_floor", CONTACT_FLOOR)
     rng = np.random.default_rng(seed + (7 if side_up else 13))
     noise = _field.Noise(seed + (3 if side_up else 5))
@@ -357,11 +376,20 @@ def sear_mask(cut, ref_loop, lo, hi, side_up, seed):
     ragged = 1 + BAR_RAGGED[0] * noise.signed(X * 70, Y * 70) + BAR_RAGGED[1] * noise.signed(X * 220, Y * 220)
     core, halo = np.zeros_like(X), np.zeros_like(X)
     w = sear["W"]
-    for x in bars:
+    vary, breaks = own.get("vary"), own.get("breaks")
+    for k, x in enumerate(bars):
         yaw = math.radians(rng.uniform(-1, 1) * sear["Yaw"])
         u = np.abs((X - x) * math.cos(yaw) + (Y - (lo[1] + hi[1]) / 2) * math.sin(yaw)) / ragged
-        core = np.maximum(core, 1 - _smooth(w * bar_w[0] / 2, w * bar_w[1] / 2, u))
-        halo = np.maximum(halo, 1 - _smooth(w * bar_w[1] / 2, w * bar_w[2] / 2, u))
+        if vary:  # the bar fatter and thinner along its run, and bar to bar
+            u = u / (1 + vary * noise.signed(x * BAR_VARY_WAVES + k * 3.7, Y * BAR_VARY_WAVES, 4.4))
+        mark = 1 - _smooth(w * bar_w[0] / 2, w * bar_w[1] / 2, u)
+        scorch = 1 - _smooth(w * bar_w[1] / 2, w * bar_w[2] / 2, u)
+        if breaks:  # gaps where the bar never touched
+            gap = 1 - breaks * _smooth(BAR_BREAK_FROM[0], BAR_BREAK_FROM[1],
+                                       noise(Y * BAR_BREAK_WAVES + k * 5.1, x * 3.0, 7.7))
+            mark, scorch = mark * gap, scorch * gap
+        core = np.maximum(core, mark)
+        halo = np.maximum(halo, scorch)
     billow = cut.noise.fbm(X * 5, Y * 5, 2.0, octaves=2)
     lifted = billow if not side_up else 1 - billow
     contact = floor + (1 - floor) * (1 - _smooth(CONTACT_LIFT[0], CONTACT_LIFT[1], lifted))
@@ -467,7 +495,8 @@ class Looks:
 
     def mask(self, side_up):
         if side_up not in self.masks:
-            self.masks[side_up] = sear_mask(self.cut, self.ref, self.lo, self.hi, side_up, self.seed)
+            self.masks[side_up] = sear_mask(self.cut, self.ref, self.lo, self.hi, side_up, self.seed,
+                                            self.look.get("sear"))
         return self.masks[side_up]
 
     def soft(self, side_up):
@@ -491,7 +520,7 @@ class Looks:
         name = obj.name
         look = self.look
         if part.endswith("Lean"):
-            mat = lean(name, self.along_x, self.seed, self.cls, look)
+            mat = lean(name, self.along_x, self.seed, self.cls, look, self.soft(part.startswith("Top")))
         elif part.endswith("Fat"):
             mat = fat(name, self.seed, self.cls, look, self.soft(part.startswith("Top")))
         else:

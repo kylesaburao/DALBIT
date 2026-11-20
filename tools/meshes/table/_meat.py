@@ -64,6 +64,8 @@ SURFACE_GRID_SHARE = 0.13  # the lean/fat surface's background point spacing as 
 STREAK_STEP = 0.014  # studs, the longest step along a fat thread's centreline
 BAND_VARY = 0.55  # a wall band's thickness swings this share either way along the wall (the layers waver)
 BAND_WAVES = 14.0  # the bands' swings per stud along the wall
+CAP_LUMP_WAVES = 45.0  # the cap wall's lumps per stud (style cap_wall_lumps)
+LACE_SEED_UP, LACE_SEED_DOWN = 501, 503  # the strip lace's generators, off the cut's seed
 SIDE_WANDER_WAVES = 5.0  # a wandering side's swings along the strip (style side_wander)
 END_CUT_ROWS = 9  # points down a knife-cut end (style square_ends)
 FLECK_WOBBLE = 0.5  # a fleck's outline wobble (an irregular blob, not an oval)
@@ -91,7 +93,9 @@ JUICE_LIFT = 0.0008  # studs the trace stands off the plate (clear of the stone,
 # `look` (adds wall_fibre_value, wall_fibre_scale, wall_fat_value, wall_fat_layers, wall_bump, fat_soft); laid: a
 # whole strip's width as laid, (share of W, irregular swing either way as a share of that, swings along the strip), in
 # place of the Kit's swell: side by side on a plate, neighbours overlap or part in irregular slivers, never in the
-# regular lens two identical swells leave.
+# regular lens two identical swells leave; strip_lace: fine fat lace a whole strip adds over the draw it shares with its
+# bites (its own generator, so their draw is untouched): {"streaks": a streaks spec, "flecks": count, "fleck_scale"};
+# cap_wall_lumps: studs a whole strip's cap wall bulges out in soft lumps (a sculpted fat edge, not a ruled band).
 STYLES = {
     ("thin", "Beef"): {  # chadolbaegi (brisket): irregular fat lacing across the slice, joined by branching threads
         "ribbons": ((0.05, 0.09), (0.012, 0.036), 0.02),
@@ -112,8 +116,14 @@ STYLES = {
         # shaved fat is thin and translucent: pinker, its edge sinking well into the lean; the lean mottled
         "look": {"fat_tint": (1.0, 0.86, 0.84), "fat_edge": (0.74, (0.2, 0.95)), "lean_mottle": (18.0, 0.8)},
         # the fat's edges blurred into the lean (fat_soft: blur studs, pull toward the lean), broader mottling
-        "strip_look": {"fat_soft": (0.005, 0.8), "lean_mottle": (10.0, 0.68), "halo": 0.06},
-        "laid": (1.04, 0.1, 9.0),
+        # (a whole strip: the fat feathered into the lean both ways, broad mottling and a fibre grain, fine lace at
+        # every heading over the draw's ribbons; narrow, uneven, broken grill marks)
+        "strip_look": {"fat_soft": (0.008, 0.9), "lean_soft": 0.8, "lean_mottle": (7.0, 0.62),
+                       "lean_grain": (35.0, 4.0, 0.72), "halo": 0.0,
+                       "sear": {"bar_w": (0.3, 0.55, 1.1), "contact_floor": 0.2, "vary": 0.4, "breaks": 0.85}},
+        "strip_lace": {"streaks": (18, (0.004, 0.009), (0.03, 0.1), None, math.pi, 14.0, 0.3), "flecks": 10,
+                       "fleck_scale": 0.6},
+        "laid": (1.02, 0.16, 14.0),
     },
     ("thick", "Beef"): {  # a marbled rib cut: fine branching lace through the lean, a fat cap
         "ribbons": None,
@@ -130,8 +140,14 @@ STYLES = {
         # a deeper red lean with a tighter halo, mottled; fibre on the lean walls, grain on the fat walls
         "look": {"lean_tint": (0.84, 0.68, 0.7), "halo": 0.1, "lean_mottle": (18.0, 0.85), "wall_grain": True},
         # the strip's walls: coarser, deeper fibre on the lean, deeper layered grain on the fat, both in the relief
-        "strip_look": {"wall_fibre_value": 0.45, "wall_fibre_scale": (28.0, 4.0), "wall_fat_value": 0.5,
-                       "wall_fat_layers": (8.0, 40.0), "wall_bump": 1.0},
+        # (a whole strip: tonal mottling and a fibre grain over the lean, the fat feathered into it, fine marbling
+        # lace; on the walls coarser fibre and layered fat grain in the relief, the cap wall lumpy)
+        "strip_look": {"wall_fibre_value": 0.45, "wall_fibre_scale": (28.0, 4.0), "wall_fat_value": 0.4,
+                       "wall_fat_layers": (8.0, 40.0), "wall_bump": 1.0, "lean_mottle": (6.0, 0.62),
+                       "lean_grain": (30.0, 4.0, 0.7), "fat_soft": (0.006, 0.7), "lean_soft": 0.5},
+        "strip_lace": {"streaks": (36, (0.0025, 0.005), (0.02, 0.07), None, math.pi, 14.0, 0.5), "flecks": 30,
+                       "fleck_scale": 0.4},
+        "cap_wall_lumps": 0.006,
     },
     ("thick", "Pork"): {  # samgyeopsal (belly): uneven fat seams along the strip, a few threads, the fat cap
         "ribbons": None,
@@ -268,9 +284,9 @@ class Cut:
         return mid + self.T + lump_t - e, mid + lump_b + e, mid
 
     # marbling
-    def _streaks(self, spec, xr, yr):
+    def _streaks(self, spec, xr, yr, rng=None):
         count, width, length, heading, scatter, bend, branch = spec
-        rng, n = self.rng, self.noise
+        rng, n = rng or self.rng, self.noise
         polys = []
         for _ in range(count):
             start = (rng.uniform(*xr), rng.uniform(*yr))
@@ -310,11 +326,12 @@ class Cut:
             k += 1
         return polys
 
-    def _flecks(self, count, xr, yr):
-        fl, rng = self.c["Flecks"], self.rng
+    def _flecks(self, count, xr, yr, rng=None, scale=None):
+        fl, rng = self.c["Flecks"], rng or self.rng
+        scale = self.style["fleck_scale"] if scale is None else scale
         out = []
         for _ in range(count):
-            r = rng.uniform(*fl["R"]) * self.style["fleck_scale"]
+            r = rng.uniform(*fl["R"]) * scale
             out.append(_field.blob(rng.uniform(*xr), rng.uniform(*yr), r, self.noise, FLECK_WOBBLE,
                                    n=11, stretch=rng.uniform(1.0, 1.8), angle=rng.uniform(0, math.pi)))
         return out
@@ -346,6 +363,17 @@ class Cut:
             w = sm["W"][0] * rng.uniform(0.25, 0.5)
             polys.append(_field.stroke(centre, w / 2 * np.sin(math.pi * t) ** 0.5))
         return polys
+
+    def lace(self, side_up):
+        """A whole strip's extra fine fat lace on one face (style strip_lace; [] without it), from its own generator."""
+        spec = self.style.get("strip_lace")
+        if not spec:
+            return []
+        rng = np.random.default_rng(self.seed + (LACE_SEED_UP if side_up else LACE_SEED_DOWN))
+        lo, hi = self.sides(np.array([0.0]))
+        xr, yr = (-self.L / 2, self.L / 2), (float(lo[0]), float(hi[0]) - self.cap)
+        return self._streaks(spec["streaks"], xr, yr, rng) + self._flecks(spec["flecks"], xr, yr, rng,
+                                                                         spec["fleck_scale"])
 
     def marbling(self, side_up):
         """The fat polygons of one face (plan, strip frame; the cap is cap_polygon's and the seams _seams'), or None
@@ -571,6 +599,10 @@ def plan_piece(cut, piece, bites, bitten, share=None, box=None):
         square = cut.style.get("square_ends")
         outline = cut.outline(extend=cut.W if square else 0.0, laid=True)
         crop = cut.end_cut() if square else None
+        if "top" in polys:
+            polys = dict(polys, top=polys["top"] + cut.lace(True), bottom=polys["bottom"] + cut.lace(False))
+        else:  # one draw shows through both faces
+            polys = dict(polys, both=polys["both"] + cut.lace(True))
     if piece == PIECE_BITE:
         half = bite_half(cut, share)
         big = cut.W * 3
@@ -583,6 +615,7 @@ def plan_piece(cut, piece, bites, bitten, share=None, box=None):
         plans[left] = PieceStage(cut, outline, crop, bite, polys, shift)
     for left, p in plans.items():
         p.key = left
+        p.whole = piece == PIECE_STRIP
     return plans
 
 
@@ -719,9 +752,23 @@ def _wall(md, cut, plan, faces, atlas, chunk, ref_loop):
     rows = {}
     _, bot_z, _ = plan.lift(sb.co)
     bands = _wall_bands(cut)
-    for v, w in zip(loop, pair):
+    lumps = cut.style.get("cap_wall_lumps") if getattr(plan, "whole", False) else None
+    cap_rows = cut.style.get("cap_fat_rows")
+    for k, (v, w) in enumerate(zip(loop, pair)):
         lv = _wall_levels(cut, bands, top[v], bot_z[w], mid[v], float(co[v, 0]), float(co[v, 1]))
-        idx = [top_i[v]] + [md.vert((co[v, 0] - plan.shift, co[v, 1], z)) for z in lv[1:-1]] + [bot_i[w]]
+        out = np.zeros(len(lv))  # each level's bulge out of the wall (studs)
+        if lumps and top_edge[(v, loop[(k + 1) % n])][1]:
+            # the cap's wall bulges in soft lumps over its fat rows (half at the fat's foot), never in
+            tang = co[loop[(k + 1) % n]] - co[loop[k - 1]]
+            normal = np.array([tang[1], -tang[0]]) / max(float(np.linalg.norm(tang)), 1e-12)
+            for j in range(1, len(lv) - 1):
+                weight = 1.0 if cap_rows is None or j < cap_rows else (0.5 if j == cap_rows else 0.0)
+                out[j] = lumps * weight * float(cut.noise(co[v, 0] * CAP_LUMP_WAVES, co[v, 1] * CAP_LUMP_WAVES,
+                                                          lv[j] * CAP_LUMP_WAVES * 2))
+        else:
+            normal = np.zeros(2)
+        idx = [top_i[v]] + [md.vert((co[v, 0] + normal[0] * out[j] - plan.shift, co[v, 1] + normal[1] * out[j],
+                                     lv[j])) for j in range(1, len(lv) - 1)] + [bot_i[w]]
         rows[v] = (lv, idx)
     bite_arc = 0.0
     on_ref_eps = 1e-5
