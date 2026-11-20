@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests for the laser engine's chase shapes (studio/club/client/Show/Laser/LaserChaseShapes.luau and its parts
 -- LaserChaseRuns, LaserChaseFalls and LaserChaseCommon; brief 76 items 3, 12, 14 and 15) on the shape fixture's venues,
--- the stadium's and ECLIPSE's, today and built (studio/club/tests/show/fixtures/lasershapes.luau), each layout with
+-- the stadium's today and ECLIPSE's built, one case a venue for the 5 s test budget
+-- (studio/club/tests/show/fixtures/lasershapes.luau, Shapes.sampled), each layout with
 -- the lasers' places round the room its own (syncPlace, LaserFieldLayout's), as the engine draws them.
 -- Each check names the failure it catches:
 --   - a shape not listed ready or one beam, or claimed outside the room level and the chase family;
@@ -18,7 +19,7 @@
 --   - two on-edges of one laser closer than one emitter's flash gap (1 / Kit.ClubLife.Show.Flash.MaxRate s) at the
 --     fastest club tempo (Kit.ClubLife.B2B.TempoRange's top) and the fastest steps (a build's last turn, the fast
 --     chase step), on every member list: all lasers, thinned to the venue's cap, one to four lasers;
---   - a laser's lit step shorter than the flash floor the engine gives at the club's slowest, a common and its fastest
+--   - a laser's lit step shorter than the flash floor the engine gives at the club's slowest and its fastest tempo
 --     tempo (brief 76 item 24: LaserFire.floors on Kit.LaserEngine.Engine.Fire; the room chase doubles its step to hold
 --     it, every other shape's step holds it already);
 --   - lit beams over the venue's cap (Kit.LaserEngine.Engine.BeamCap) on a layer thinned to it.
@@ -49,10 +50,13 @@ local SAMPLE_AT = 1 / 2
 -- the shape length stack-up is drawn over (a build's), bars
 local BUILD_BARS = Kit.LaserEngine.Score.ShapeBars.Default
 local FIRE: LaserFire.Tuning = Kit.LaserEngine.Engine.Fire
--- the tempos the flash floor is checked at: the club's slowest and fastest, and one between (a sample, not tuning)
-local FLOOR_BPMS = { Kit.ClubLife.B2B.TempoRange[1], 128, Kit.ClubLife.B2B.TempoRange[2] }
+-- the tempos the flash floor is checked at: the club's slowest and fastest
+local FLOOR_BPMS = { Kit.ClubLife.B2B.TempoRange[1], Kit.ClubLife.B2B.TempoRange[2] }
 -- samples a beat when measuring a lit step: fine enough that a step of the floor's size holds several
 local RUN_PER_BEAT = 64
+-- the lasers the flash floor's scan runs on, the first of the layout's order: a step lasts the same for every laser, so
+-- a few keep the suite inside the 5 s test budget
+local RUN_LASERS = 4
 -- the flash gap in beats at the fastest club tempo
 local GAP_BEATS = (Kit.ClubLife.B2B.TempoRange[2] / 60) / Kit.ClubLife.Show.Flash.MaxRate
 
@@ -97,7 +101,7 @@ do
 end
 
 local function warnNone(_reason: string, _detail: string?) end
-local cases = Shapes.cases(Kit, Plan, warnNone)
+local cases = Shapes.sampled(Shapes.cases(Kit, Plan, warnNone))
 
 -- safety and determinism on the fixture's frame sweep
 for _, case in cases do
@@ -281,6 +285,9 @@ local function venueCap(case: Shapes.Case): number
 		else Kit.ShowVenues.eclipse.Id
 	return Kit.LaserEngine.Engine.BeamCap[id]
 end
+
+-- the shapes whose order shows only over two cycles of every live laser: each laser starts a lag after the one before
+local TWO_CYCLE_ORDER: { [Shape]: true } = { [SHAPE.Waterfall] = true }
 
 -- the order checks, on every live laser
 local ORDER: { [Shape]: (layout: Layout, samples: { Sample }, members: { number }) -> boolean } = {
@@ -468,7 +475,13 @@ for _, case in cases do
 		local worst = math.huge
 		for listName, members in lists do
 			for _, turnBars in { TUNING.TurnBars.Main, TUNING.TurnBars.Drop } do
-				local beats = 2 * cycleBeats(layout, shape, members, turnBars)
+				-- every live laser's cycle is the longest: it runs at the main speed alone (the order check's), through one
+				-- cycle unless the shape's order spans two, and the shorter lists through two at both speeds
+				if listName == "all" and turnBars ~= TUNING.TurnBars.Main then
+					continue
+				end
+				local cycles = if listName == "all" and not TWO_CYCLE_ORDER[shape] then 1 else 2
+				local beats = cycles * cycleBeats(layout, shape, members, turnBars)
 				local samples = timeline(layout, shape, members, beats, turnBars)
 				local ne, grid, gap, capped =
 					general(samples, members, stepOf(shape, turnBars), if listName == "cap" then cap else nil)
@@ -523,10 +536,10 @@ local function shortestRun(layout: Layout, shape: Shape, members: { number }, tu
 	return least
 end
 
--- a laser's lit step holds a flash at the slowest, a common and the fastest club tempo (brief 76 item 24)
+-- a laser's lit step holds a flash at the slowest and the fastest club tempo (brief 76 item 24)
 for _, case in cases do
 	local layout = case.build()
-	local members = table.move(layout.order, 1, math.min(venueCap(case), #layout.order), 1, {})
+	local members = table.move(layout.order, 1, math.min(RUN_LASERS, #layout.order), 1, {})
 	for _, shape in LaserChaseShapes.Shapes do
 		local holds, worst, want = true, math.huge, 0
 		for _, bpm in FLOOR_BPMS do

@@ -1,7 +1,7 @@
 --!strict
 -- The laser shape tests' shared cases and measure (brief 51 slice 3): each venue's rig laid out for the shape fields,
--- with every emitter's aim span, and a sweep of frames over a shape's length, its beats, both turn speeds, both
--- energies and every meeting point. Not a suite: studio/club/tests/show/laser_fan_moves.luau, laser_group_shapes.luau
+-- with every emitter's aim span, and a small sample of frames over a shape's length, its beats, both turn speeds,
+-- both energies and four meeting points. Not a suite: studio/club/tests/show/laser_fan_moves.luau, laser_group_shapes.luau
 -- and laser_venue_shapes.luau require it.
 -- The cases:
 --   stadium today    -- the real SeoulShowPlan's laser rows (the sets Kit has live), the fixture's anchors (their stage
@@ -31,6 +31,8 @@ type Span = LaserAimWorld.Span
 export type Case = {
 	name: string,
 	today: boolean,
+	-- the one case of its venue a suite on the 5 s test budget runs (Shapes.sampled)
+	sampled: boolean,
 	build: () -> Layout,
 	spans: { Span? },
 	warnings: { string },
@@ -60,6 +62,8 @@ local SAMPLE_EPS = 1e-6
 local MIRROR_SHARE = 1e-9
 -- the sweep's last bar position before a shape's end (Shapes.frames)
 local FRAME_END = 0.01
+-- a beat part way into a bar, off the hit on its first beat
+local BEAT_OFF_HIT = 1.6
 -- a name no level draws
 local NOT_A_SHAPE = "not_a_shape"
 
@@ -111,6 +115,7 @@ local function stadiumCases(Kit: any, warn: (string, string?) -> ()): { Case }
 		return {
 			name = name,
 			today = isToday,
+			sampled = false,
 			build = function(): Layout
 				return LaserField.layout(emitters, anchors, r, names, tuning, w)
 			end,
@@ -118,7 +123,9 @@ local function stadiumCases(Kit: any, warn: (string, string?) -> ()): { Case }
 			warnings = warnings,
 		}
 	end
-	return { case("stadium today", true, today, rig), case("stadium built", false, built, builtRig) }
+	local stadiumToday = case("stadium today", true, today, rig)
+	stadiumToday.sampled = true
+	return { stadiumToday, case("stadium built", false, built, builtRig) }
 end
 
 -- ECLIPSE's emitters from the plan's tuples (the header)
@@ -200,6 +207,7 @@ local function eclipseCases(Kit: any, Plan: any, warn: (string, string?) -> ()):
 		return {
 			name = name,
 			today = isToday,
+			sampled = false,
 			build = function(): Layout
 				return LaserField.layout(all, anchors, r, names, tuning, w)
 			end,
@@ -207,7 +215,9 @@ local function eclipseCases(Kit: any, Plan: any, warn: (string, string?) -> ()):
 			warnings = warnings,
 		}
 	end
-	return { case("ECLIPSE today", true, rig), case("ECLIPSE built", false, builtRig) }
+	local eclipseBuilt = case("ECLIPSE built", false, builtRig)
+	eclipseBuilt.sampled = true
+	return { case("ECLIPSE today", true, rig), eclipseBuilt }
 end
 
 function Shapes.cases(Kit: any, Plan: any, warn: (string, string?) -> ()): { Case }
@@ -218,34 +228,49 @@ function Shapes.cases(Kit: any, Plan: any, warn: (string, string?) -> ()): { Cas
 	return out
 end
 
--- the frames a shape is sampled at: through its length and its bars' beats, at both turn speeds and energies, and at
--- every meeting point (LaserField.meetPoint's hops)
+-- one case per venue (the stadium's today and ECLIPSE's built), for a suite cut to fit the 5 s test budget
+function Shapes.sampled(cases: { Case }): { Case }
+	local out: { Case } = {}
+	for _, c in cases do
+		if c.sampled then
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+
+-- the frames a shape is sampled at (a small sample, for the 5 s test budget, brief 76 and docs/DECISIONS.md "Luau test
+-- budget"): the shape's first and last moments, a beat on its bar's first hit and one off it, both turn speeds and
+-- both energies, at four meeting points (LaserField.meetPoint's hops: over the stage, over the floor's centre, the
+-- first place round the bowl and the place half way round)
 function Shapes.frames(Kit: any, layout: Layout): { Frame }
 	local tuning = Kit.LaserEngine.Shapes
 	local score = Kit.LaserEngine.Score
 	local barBeats = Kit.LaserEngine.Sections.BarBeats
 	local length = score.ShapeBars.Default
 	local out: { Frame } = {}
-	for hop = 0, tuning.Meet.Spots + 1 do
+	local mixes = {
+		{ turnBars = tuning.TurnBars.Drop, energy = 0 },
+		{ turnBars = tuning.TurnBars.Calm, energy = 1 },
+	}
+	for _, hop in { 0, 1, 2, 2 + tuning.Meet.Spots // 2 } do
 		local x, y, z = LaserField.meetPoint(layout.anchors, tuning, hop)
-		for _, bar in { 0, 0.37, 1.5, length - FRAME_END } do
-			for _, beat in { 0, 0.1, 1.6, barBeats - 0.2 } do
-				for _, turnBars in { tuning.TurnBars.Drop, tuning.TurnBars.Calm } do
-					for _, energy in { 0, 1 } do
-						table.insert(out, {
-							bar = bar,
-							length = length,
-							beat = beat,
-							barBeats = barBeats,
-							turnBars = turnBars,
-							chaseStep = score.ChaseStep.Fast,
-							meet = { x = x, y = y, z = z },
-							energy = energy,
-							hold = 0,
-							holdBeats = math.huge, -- no hold step: the shape alone
-							shift = 0,
-						})
-					end
+		for _, bar in { 0, length - FRAME_END } do
+			for _, beat in { 0, BEAT_OFF_HIT } do
+				for _, mix in mixes do
+					table.insert(out, {
+						bar = bar,
+						length = length,
+						beat = beat,
+						barBeats = barBeats,
+						turnBars = mix.turnBars,
+						chaseStep = score.ChaseStep.Fast,
+						meet = { x = x, y = y, z = z },
+						energy = mix.energy,
+						hold = 0,
+						holdBeats = math.huge, -- no hold step: the shape alone
+						shift = 0,
+					})
 				end
 			end
 		end
