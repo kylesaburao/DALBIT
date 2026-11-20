@@ -1,0 +1,253 @@
+--!strict
+-- The PlayKit play recipes' judgements (brief 83 item 5): pure Luau on the plain snapshots a recipe reads from live state
+-- (PlayKitRecipeSnap), so the comparisons are tested offline (tests/playkit_recipe_rules.luau). No Roblox API; staged to
+-- the client with the other recipe modules (PlayKitNames.ClientModules).
+-- A snapshot (ModelSnap) is { found, item?, stage?, settled?, truncated?, why?, plain?, parts } (plain: the model's
+-- BaseParts that are not meshes, so a parts version shows many and a meshed model few); a part (PartSnap) is its name,
+-- class, size (3 numbers, the part's own axes), half (the half extents along the model pivot's axes), rel (its centre in
+-- the pivot's frame), axis (the world-Y component of the part's X, Y and Z axes), tr (Transparency), stages (its
+-- StagesAttribute, nil on a plain part), full (FullH), vessel, role (Kit.Food.Models.RoleAttribute: tone, fat, sear ...) and colour (SurfaceAppearance.Color, else Color, 3 numbers
+-- 0..1). Axis indexes are 1 = X, 2 = Y, 3 = Z; the pivot's Y is up.
+--   PlayKitRecipeRules.line(verdict, name, text) -> string   "<verdict> <name>: <text>" (PlayKitRecipeNames.Verdict)
+--   PlayKitRecipeRules.near(a, b, tolerance) -> boolean      |a - b| <= tolerance
+--   PlayKitRecipeRules.partNamed(snap, name) -> PartSnap?    the first part of that name that shows (tr below 1)
+--   PlayKitRecipeRules.upright(part, axis) -> boolean, number   the part's axis stands along world Y: its world-Y
+--                                            component within Tolerance.Upright of 1 (or -1); the value
+--   PlayKitRecipeRules.heightShare(part) -> number?          size along X over full (FullH): how full a liquid stands
+--   PlayKitRecipeRules.rank(order, stage) -> number?         a stage's place in an item's order (fullest first), nil unknown
+--   PlayKitRecipeRules.steppedDown(order, before, after) -> boolean   after is later in the order than before
+--   PlayKitRecipeRules.hiddenVisible(snap, showsAt) -> { string }   the parts that carry stages, are not shown at the
+--                                            snapshot's stage (showsAt(stages, stage)) and yet have tr below 1
+--   PlayKitRecipeRules.extent(snap, axis) -> number?         the shown stage's parts' extent along the pivot's axis
+--   PlayKitRecipeRules.shortenedAlong(before, after, axis) -> boolean, string   the extent along `axis` fell by more than
+--                                            Tolerance.Size and each other axis's changed by under Tolerance.Ratio of
+--                                            its before; the evidence line
+--   PlayKitRecipeRules.sizesUnchanged(before, after) -> { string }   the parts (matched by place in the list) whose size
+--                                            changed by more than Tolerance.Size, or one line naming the count when the
+--                                            two lists differ
+--   PlayKitRecipeRules.riding(before, after, liquidName, foamName) -> boolean, string   a liquid and its foam through a
+--                                            drop: the shown liquid's bottom stays, its top falls, and the foam's gap to
+--                                            the top is kept (each within Tolerance.Pos); the evidence line
+--   PlayKitRecipeRules.colourChanged(before, after, name) -> boolean, string   the shown part's colour moved by more
+--                                            than Tolerance.Size in some channel; the evidence line
+--   PlayKitRecipeRules.meshParts(snap) -> number             the parts of class MeshPart
+--   PlayKitRecipeRules.byRole(snap, role) -> { PartSnap }    the parts of that role, shown or not
+-- Test: studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_rules.luau. ModuleScript at
+-- ServerStorage.DalbitPlayKit.PlayKitRecipeRules. Mirror of
+-- studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeRules.luau.
+
+local Names = require("./PlayKitRecipeNames")
+
+export type PartSnap = {
+	name: string,
+	class: string,
+	size: { number },
+	half: { number },
+	rel: { number },
+	axis: { number },
+	tr: number,
+	stages: string?,
+	full: number?,
+	vessel: boolean,
+	role: string?,
+	colour: { number }?,
+}
+export type ModelSnap = {
+	found: boolean,
+	item: string?,
+	stage: string?,
+	settled: boolean?,
+	truncated: boolean?,
+	why: string?,
+	plain: number?,
+	parts: { PartSnap },
+}
+
+-- the axis indexes
+local AXIS_X, AXIS_Y = 1, 2
+-- the class name of a mesh
+local MESH_PART = "MeshPart"
+-- a fully hidden part's transparency
+local HIDDEN = 1
+
+local PlayKitRecipeRules = {}
+
+function PlayKitRecipeRules.line(verdict: string, name: string, text: string): string
+	return verdict .. " " .. name .. ": " .. text
+end
+
+function PlayKitRecipeRules.near(a: number, b: number, tolerance: number): boolean
+	return math.abs(a - b) <= tolerance
+end
+
+function PlayKitRecipeRules.partNamed(snap: ModelSnap, name: string): PartSnap?
+	for _, part in snap.parts do
+		if part.name == name and part.tr < HIDDEN then
+			return part
+		end
+	end
+	return nil
+end
+
+function PlayKitRecipeRules.upright(part: PartSnap, axis: number): (boolean, number)
+	local value = part.axis[axis]
+	return math.abs(math.abs(value) - 1) <= Names.Tolerance.Upright, value
+end
+
+function PlayKitRecipeRules.heightShare(part: PartSnap): number?
+	local full = part.full
+	if full == nil or full <= 0 then
+		return nil
+	end
+	return part.size[AXIS_X] / full
+end
+
+function PlayKitRecipeRules.rank(order: { string }, stage: string?): number?
+	if stage == nil then
+		return nil
+	end
+	return table.find(order, stage)
+end
+
+function PlayKitRecipeRules.steppedDown(order: { string }, before: string?, after: string?): boolean
+	local a, b = PlayKitRecipeRules.rank(order, before), PlayKitRecipeRules.rank(order, after)
+	return a ~= nil and b ~= nil and b > a
+end
+
+function PlayKitRecipeRules.hiddenVisible(snap: ModelSnap, showsAt: (string, string) -> boolean): { string }
+	local out = {}
+	local stage = snap.stage
+	if stage == nil then
+		return out
+	end
+	for _, part in snap.parts do
+		local stages = part.stages
+		if stages ~= nil and not showsAt(stages, stage) and part.tr < HIDDEN then
+			table.insert(out, part.name .. " tr " .. tostring(part.tr))
+		end
+	end
+	return out
+end
+
+function PlayKitRecipeRules.extent(snap: ModelSnap, axis: number): number?
+	local lo, hi = math.huge, -math.huge
+	for _, part in snap.parts do
+		if part.tr < HIDDEN then
+			lo = math.min(lo, part.rel[axis] - part.half[axis])
+			hi = math.max(hi, part.rel[axis] + part.half[axis])
+		end
+	end
+	if lo > hi then
+		return nil
+	end
+	return hi - lo
+end
+
+function PlayKitRecipeRules.shortenedAlong(before: ModelSnap, after: ModelSnap, axis: number): (boolean, string)
+	local tol = Names.Tolerance
+	local ok, notes = true, {}
+	for i = 1, 3 do
+		local b, a = PlayKitRecipeRules.extent(before, i), PlayKitRecipeRules.extent(after, i)
+		if b == nil or a == nil then
+			return false, "no shown parts to measure"
+		end
+		table.insert(notes, string.format("axis%d %.3f>%.3f", i, b, a))
+		if i == axis then
+			ok = ok and (b - a) > tol.Size
+		else
+			ok = ok and math.abs(a - b) <= tol.Ratio * b
+		end
+	end
+	return ok, table.concat(notes, " ")
+end
+
+function PlayKitRecipeRules.sizesUnchanged(before: ModelSnap, after: ModelSnap): { string }
+	local out = {}
+	if #before.parts ~= #after.parts then
+		table.insert(out, string.format("part count %d>%d", #before.parts, #after.parts))
+		return out
+	end
+	for i, b in before.parts do
+		local a = after.parts[i]
+		for axis = 1, 3 do
+			if math.abs(a.size[axis] - b.size[axis]) > Names.Tolerance.Size then
+				table.insert(out, string.format("%s axis%d %.3f>%.3f", b.name, axis, b.size[axis], a.size[axis]))
+				break
+			end
+		end
+	end
+	return out
+end
+
+function PlayKitRecipeRules.riding(
+	before: ModelSnap,
+	after: ModelSnap,
+	liquidName: string,
+	foamName: string
+): (boolean, string)
+	local tol = Names.Tolerance.Pos
+	local l0, l1 = PlayKitRecipeRules.partNamed(before, liquidName), PlayKitRecipeRules.partNamed(after, liquidName)
+	if l0 == nil or l1 == nil then
+		return false, "no shown " .. liquidName
+	end
+	local bottom0, bottom1 = l0.rel[AXIS_Y] - l0.half[AXIS_Y], l1.rel[AXIS_Y] - l1.half[AXIS_Y]
+	local top0, top1 = l0.rel[AXIS_Y] + l0.half[AXIS_Y], l1.rel[AXIS_Y] + l1.half[AXIS_Y]
+	local note = string.format("bottom %.3f>%.3f top %.3f>%.3f", bottom0, bottom1, top0, top1)
+	local ok = PlayKitRecipeRules.near(bottom0, bottom1, tol) and top1 < top0 - tol
+	local f0, f1 = PlayKitRecipeRules.partNamed(before, foamName), PlayKitRecipeRules.partNamed(after, foamName)
+	if f0 ~= nil and f1 ~= nil then
+		local gap0, gap1 = f0.rel[AXIS_Y] - top0, f1.rel[AXIS_Y] - top1
+		note ..= string.format(" foamGap %.3f>%.3f", gap0, gap1)
+		ok = ok and PlayKitRecipeRules.near(gap0, gap1, tol)
+	elseif f0 ~= nil or f1 ~= nil then
+		note ..= " foam shown in one of the two"
+		ok = false
+	end
+	return ok, note
+end
+
+function PlayKitRecipeRules.colourChanged(before: ModelSnap, after: ModelSnap, name: string): (boolean, string)
+	local a, b = PlayKitRecipeRules.partNamed(before, name), PlayKitRecipeRules.partNamed(after, name)
+	if a == nil or b == nil or a.colour == nil or b.colour == nil then
+		return false, "no shown " .. name .. " with a colour"
+	end
+	local moved = false
+	for i = 1, 3 do
+		if math.abs(a.colour[i] - b.colour[i]) > Names.Tolerance.Size then
+			moved = true
+		end
+	end
+	return moved,
+		string.format(
+			"%s colour %.2f,%.2f,%.2f>%.2f,%.2f,%.2f",
+			name,
+			a.colour[1],
+			a.colour[2],
+			a.colour[3],
+			b.colour[1],
+			b.colour[2],
+			b.colour[3]
+		)
+end
+
+function PlayKitRecipeRules.meshParts(snap: ModelSnap): number
+	local n = 0
+	for _, part in snap.parts do
+		if part.class == MESH_PART then
+			n += 1
+		end
+	end
+	return n
+end
+
+function PlayKitRecipeRules.byRole(snap: ModelSnap, role: string): { PartSnap }
+	local out = {}
+	for _, part in snap.parts do
+		if part.role == role then
+			table.insert(out, part)
+		end
+	end
+	return out
+end
+
+return table.freeze(PlayKitRecipeRules)

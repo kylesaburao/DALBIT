@@ -1,0 +1,258 @@
+--!strict
+-- The PlayKit play recipes' world (brief 83 item 5): the player's steps a recipe takes, through what the game itself
+-- uses, so a recipe states what the player does and reads what the game shows. Server only, Play only; each side effect
+-- is recorded for undo first (PlayKitUndo), so PlayKit.close() puts the table back. Food recipes only.
+--   PlayKitRecipeWorld.open(player) -> World   a World for that player: errors when there is no character, or no
+--                                  grill table with a Seat the live Eat knows (Eat's seatInfo)
+--   World.sit()                    sits the player at the first such table's Seat (freed from any seat first), sets
+--                                  World.key (the table's grill key) and World.seat
+--   World.lay(recipe, attrs) -> Configuration   lays a TableItems entry of `recipe` with `attrs` on the table the
+--                                  player sits at, on the table top between the Seat and the grill, each entry the World
+--                                  lays NAMES.Slots places apart sideways in turn: what a delivered dish is
+--   World.set(entry, attrs)        writes entry attributes (TableItems.set), recording the old values for undo
+--   World.call(name, ...)          a live Eat call through ServerStorage.<Kit.Food.Eat.ServerFolder>.<CallName> (Eat.CALLS:
+--                                  handPick, handPlace, eat, sip, spoon, drop, ...): the hand's own acts
+--   World.grillAt() -> Vector3     the table's grill Part's position (an area spot's `at` for a Place)
+--   World.slabs() -> { BasePart }  the grill slabs under Workspace.<Eat.WorkspaceFolder>.<GrillsFolder>.<key>
+--   World.spotOf(kind) -> string?  the id of the table's first spot of that kind (Spots.KIND), from TableItems.spotsOf
+--   World.farPoint() -> Vector3?   a floor point past the detail distance (Kit.Food.Detail Radius + Hysteresis + FarMargin)
+--                                  from the player, found by a raycast down at eight bearings; nil when none has a floor
+--   World.goFar(point) / World.comeBack()   moves the player there (PlayKitGo.to) / back to the Seat, seated
+--   World.waitFor(done, timeoutS) -> boolean   polls done() each Timeout.Poll until true or the timeout
+--   PlayKitRecipeWorld.SpotKind    Spots.KIND, the kind names World.spotOf takes
+-- Test: none offline (the live game); proved by a Play run. ModuleScript at ServerStorage.DalbitPlayKit.PlayKitRecipeWorld.
+-- Mirror of studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeWorld.luau.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+
+local PlayKitGo = require("./PlayKitGo")
+local PlayKitGuard = require("./PlayKitGuard")
+local PlayKitNames = require("./PlayKitNames")
+local PlayKitRecipeNames = require("./PlayKitRecipeNames")
+local PlayKitUndo = require("./PlayKitUndo")
+
+local BuildNames = require(ReplicatedStorage.DalbitShared.BuildNames)
+local Kit = require(ReplicatedStorage.DalbitShared.Kit)
+local PlaceNames = require(ReplicatedStorage.DalbitShared.PlaceNames)
+local Spots = require(ReplicatedStorage.DalbitFood.Spots)
+local TableItems = require(ReplicatedStorage.DalbitFood.TableItems)
+
+local Names = PlayKitRecipeNames
+local EAT = Kit.Food.Eat
+local DETAIL = Kit.Food.Detail
+local G = BuildNames.GrillTables
+
+-- the names this module finds that Kit does not hold, and the bounds of its own steps
+local NAMES = table.freeze({
+	Humanoid = "Humanoid",
+	SeatWeld = "SeatWeld",
+	SeatInfo = "seatInfo",
+	SitS = 3, -- seconds a sit may take to hold
+	FarMargin = 15, -- studs past the detail distance a far point lies
+	FarBearings = 8, -- the bearings tried, evenly round
+	RayUp = 4, -- studs above the player a floor ray starts
+	RayDown = 40, -- studs down it reaches
+	SlotGap = 0.4, -- studs between laid entries
+	Slots = 6, -- the places across before the row starts again
+})
+
+export type World = {
+	player: Player,
+	character: Model,
+	key: string,
+	seat: Seat?,
+	sit: () -> (),
+	lay: (recipe: string, attrs: { [string]: any }) -> Instance,
+	set: (entry: Instance, attrs: { [string]: any }) -> (),
+	call: (name: string, ...any) -> ...any,
+	grillAt: () -> Vector3,
+	slabs: () -> { BasePart },
+	spotOf: (kind: string) -> string?,
+	farPoint: () -> Vector3?,
+	goFar: (point: Vector3) -> (),
+	comeBack: () -> (),
+	waitFor: (done: () -> boolean, timeoutS: number) -> boolean,
+}
+
+local PlayKitRecipeWorld = {}
+
+local function waitFor(done: () -> boolean, timeoutS: number): boolean
+	local from = os.clock()
+	while not done() and os.clock() - from < timeoutS do
+		task.wait(Names.Timeout.Poll)
+	end
+	return done()
+end
+
+local function child(parent: Instance, name: string): Instance
+	local found = parent:FindFirstChild(name)
+	if found == nil then
+		error("PlayKitRecipeWorld: no " .. parent:GetFullName() .. "." .. name, 3)
+	end
+	return found
+end
+
+function PlayKitRecipeWorld.open(player: Player): World
+	PlayKitGuard.assertPlay()
+	local character = player.Character
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass(NAMES.Humanoid) else nil
+	local root = if character ~= nil then character:FindFirstChild(PlayKitNames.Part.Root) else nil
+	if character == nil or humanoid == nil or root == nil or not root:IsA("BasePart") then
+		error("PlayKitRecipeWorld: the player has no character with a humanoid and a root part", 2)
+	end
+	local body = humanoid :: Humanoid
+	local rootPart = root :: BasePart
+	local call = child(ServerStorage:WaitForChild(EAT.ServerFolder), EAT.CallName) :: BindableFunction
+
+	local self = {} :: World
+	self.player, self.character, self.key, self.seat = player, character, "", nil
+	self.waitFor = waitFor
+
+	function self.call(name: string, ...: any): ...any
+		return call:Invoke(name, ...)
+	end
+
+	local function free()
+		local seatPart = body.SeatPart
+		body.Sit = false
+		if seatPart ~= nil then
+			local weld = seatPart:FindFirstChild(NAMES.SeatWeld)
+			if weld ~= nil then
+				weld:Destroy()
+			end
+		end
+		waitFor(function()
+			return body.SeatPart == nil
+		end, NAMES.SitS)
+	end
+
+	local function sitAt(seat: Seat)
+		free()
+		PlayKitUndo.record(PlayKitNames.UndoKind.Property, { target = rootPart, field = "CFrame" })
+		local lift = seat.Size.Y / 2 + body.HipHeight + rootPart.Size.Y / 2
+		character:PivotTo(seat.CFrame * CFrame.new(0, lift, 0))
+		seat:Sit(body)
+		if not waitFor(function()
+			return seat.Occupant == body
+		end, NAMES.SitS) then
+			error("the player did not sit at " .. seat:GetFullName())
+		end
+	end
+
+	function self.sit()
+		local rootModel = Workspace:FindFirstChild(PlaceNames.Root) or Workspace
+		for _, d in rootModel:GetDescendants() do
+			if d:IsA("Model") and d:GetAttribute(G.SizzleAt) ~= nil then
+				local seat = d:FindFirstChildWhichIsA("Seat", true)
+				if seat ~= nil then
+					local key = self.call(NAMES.SeatInfo, seat)
+					if type(key) == "string" then
+						sitAt(seat)
+						self.key, self.seat = key, seat
+						return
+					end
+				end
+			end
+		end
+		error("PlayKitRecipeWorld: no grill table with a Seat the live Eat knows")
+	end
+
+	local function grillPart(): BasePart
+		for _, part in CollectionService:GetTagged(EAT.GrillTag) do
+			if part:GetAttribute(EAT.GrillKeyAttribute) == self.key and part:IsA("BasePart") then
+				return part
+			end
+		end
+		error("PlayKitRecipeWorld: no grill Part for " .. self.key)
+	end
+
+	local function tableFolder(): Instance
+		local food = child(Workspace, EAT.WorkspaceFolder)
+		local tables = child(food, EAT.TablesFolder)
+		return TableItems.table(tables, self.key, grillPart().Position)
+	end
+
+	local laid = 0
+	function self.lay(recipe: string, attrs: { [string]: any }): Instance
+		local slot = laid % NAMES.Slots
+		laid += 1
+		local seat = assert(self.seat, "PlayKitRecipeWorld.lay: sit first")
+		local grill = grillPart()
+		local mid = seat.Position:Lerp(grill.Position, 0.5)
+		local top = grill.Position.Y + grill.Size.Y / 2
+		local at = Vector3.new(mid.X, top, mid.Z)
+			+ seat.CFrame.RightVector * (slot - (NAMES.Slots - 1) / 2) * NAMES.SlotGap
+		local entry = TableItems.add(tableFolder(), recipe, CFrame.new(at), attrs)
+		PlayKitUndo.record(PlayKitNames.UndoKind.Destroy, { target = entry })
+		return entry
+	end
+
+	function self.set(entry: Instance, attrs: { [string]: any })
+		for field in attrs do
+			PlayKitUndo.record(PlayKitNames.UndoKind.Attribute, { target = entry, field = field })
+		end
+		TableItems.set(entry, attrs)
+	end
+
+	function self.grillAt(): Vector3
+		return grillPart().Position
+	end
+
+	function self.slabs(): { BasePart }
+		local out = {}
+		local food = Workspace:FindFirstChild(EAT.WorkspaceFolder)
+		local grills = if food ~= nil then food:FindFirstChild(EAT.GrillsFolder) else nil
+		local mine = if grills ~= nil then grills:FindFirstChild(self.key) else nil
+		if mine ~= nil then
+			for _, d in mine:GetChildren() do
+				if d:IsA("BasePart") then
+					table.insert(out, d)
+				end
+			end
+		end
+		return out
+	end
+
+	function self.spotOf(kind: string): string?
+		for id, spot in TableItems.spotsOf(self.key) do
+			if spot.kind == kind then
+				return id
+			end
+		end
+		return nil
+	end
+
+	function self.farPoint(): Vector3?
+		local away = DETAIL.Radius + DETAIL.Hysteresis + NAMES.FarMargin
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { character }
+		for i = 0, NAMES.FarBearings - 1 do
+			local angle = i * 2 * math.pi / NAMES.FarBearings
+			local from = rootPart.Position + Vector3.new(math.cos(angle) * away, NAMES.RayUp, math.sin(angle) * away)
+			local hit = Workspace:Raycast(from, Vector3.new(0, -NAMES.RayDown, 0), params)
+			if hit ~= nil then
+				return hit.Position
+			end
+		end
+		return nil
+	end
+
+	function self.goFar(point: Vector3)
+		free()
+		PlayKitGo.to(point.X, point.Y, point.Z, player)
+	end
+
+	function self.comeBack()
+		sitAt(assert(self.seat, "PlayKitRecipeWorld.comeBack: sit first") :: Seat)
+	end
+
+	return self
+end
+
+-- Spots, so the kind names a recipe passes are the live ones
+PlayKitRecipeWorld.SpotKind = Spots.KIND
+
+return table.freeze(PlayKitRecipeWorld)
