@@ -192,9 +192,7 @@ impl Patterns {
             luau_comment: compile(r"--.*")?,
             py_reads_kit: compile(r"\bkit_(?:text|files|chunk)\b|\bKit\.luau\b|KIT_MODULES")?,
             long_string_only: compile(r"(?m)^\s*from\s+build_mock_test\s+import\s+long_string\s*(?:#.*)?$")?,
-            numerics_command: compile(
-                r"(?m)^tools/rs/bin/numerics (?:generate|check)(?: --\S+)*$",
-            )?,
+            numerics_command: compile(r"(?m)^tools/rs/bin/numerics (?:generate|check)(?: --\S+)*$")?,
             hunk: compile(r"(?m)^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")?,
             show_sinks_line: compile(r"(?m)^GENERATED_SINKS\b.*$")?,
             show_sink_base: compile(r#""(studio/[^"]+)""#)?,
