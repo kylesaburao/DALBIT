@@ -65,7 +65,9 @@ numbers are from the 2026-11-16 files.
 - **`dress(model, recipe, attrs) -> boolean`** runs after the constructor has built the parts version. It is a no-op,
   returning false, when `FoodMeshRules.itemFor` finds no item or the item has no template this session. A grill or held
   piece of a cut with `lengths` dresses as the length item nearest its `PieceLen` share (`FoodMeshRules.nearestLength`,
-  ties to the longer). Otherwise:
+  ties to the longer), up to the family's longest. A longer piece (`FoodMeshRules.pastLengths`: a whole strip off a
+  platter, a strip lifted uncut) dresses as its cut's slab meat (`Kit.Food.Mesh.SlabRecipe` on the same attributes),
+  shortened to its share as `FoodRecipes.onSlab` does. Otherwise:
   - It destroys the parts version's BaseParts except the item's `keep` list, and keeps the model's pivot where it was. A `keep` entry matches every part with
     its name and path: the tablet's three ScreenRow parts, which setNote hides by name, and the gift card's two
     CardPanel parts, each carrying a SurfaceGui. A kept part with `show` false is set to Transparency 1. Nested Models stay, so `Piece<i>`, Chopsticks, Spoon and Tongs keep their handles. WorldPivot,
@@ -236,7 +238,9 @@ slab's model whenever `live.pieces[slab]` exists, so a meshed far piece is tinte
 
 ### 2.6 `EatHeldModel.luau` and `EatFood.luau` (server held copies)
 
-A meshed held food shows its bite stage instead of being scaled. Parts items keep the scaling.
+A meshed held food whose item has bite stages (`FoodMeshModels.bitten`) shows its bite stage instead of being scaled.
+Parts items, and a meshed item with no bite stages (the slab meat a piece past its length family dresses as), keep the
+scaling.
 
 ```lua
 -- EatHeldModel :655 trimHeld gains the bites left
@@ -244,7 +248,7 @@ A meshed held food shows its bite stage instead of being scaled. Parts items kee
 +	function world.trimHeld(char: Diner, scale: number, left: number): boolean
  		...
 +		local meshed = FoodMeshModels.meshedIn(held)   -- held, or its Morsel child, carrying MeshItem
-+		if meshed ~= nil then
++		if meshed ~= nil and FoodMeshModels.bitten(meshed) then
 +			FoodMeshModels.restage(meshed, { [m.Hand.ATTR.EntryBitesLeft] = left })
 +			return true
 +		end

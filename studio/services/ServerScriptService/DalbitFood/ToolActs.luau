@@ -63,6 +63,12 @@
 --                                             that ran it dry: ToolServer's sync hook, deferred past the pour's end)
 --   tools.take(char, dropped) -> ok, why?     a loose item (Dropped) taken as the character's tool
 --   tools.putAway(char) -> boolean            the tool out put away (a pick, answer 61)
+--   tools.stepAside(char)                     one thing in hand (brief 74 two-tools contract section 2, answer 61): a
+--                                             hand-held item that is no tool (a strip, leaf or stem on the chopsticks,
+--                                             the water bottle) puts the seat Tool out away, so one pair shows; Eat's pick
+--                                             calls it after its adopt. The other way round, a seat Tool equipped sets a
+--                                             hand-held item back where it came from first (settle), as a carried tool's
+--                                             equip does (ToolHold)
 --   tools.stowFood(char, on)  tools.reissue(owner)  tools.forget(owner)
 --   tools.give(char, recipe, attrs, build?) -> ok, why?
 --   tools.dip(char, key, spotId, at?) -> ok, why?   the piece or wrap out dipped at at (a world point: nil refused
@@ -208,6 +214,7 @@ export type Tools = {
 	drain: (carried: Carried) -> (),
 	take: (char: Diner, dropped: Dropped) -> (boolean, string?),
 	putAway: (char: Diner) -> boolean,
+	stepAside: (char: Diner) -> (),
 	stowFood: (char: Diner, on: boolean) -> (),
 	reissue: (owner: any) -> (),
 	forget: (owner: any) -> (),
@@ -691,8 +698,21 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		return hold.putAway(char) ~= nil
 	end
 
+	-- a hand-held item that is no tool, and a seat Tool out: the seat Tool goes back to the Backpack
+	local function stepAside(char: Diner)
+		local rec = ctx.held[char]
+		local tool = seats.out(char)
+		if rec == nil or rec.tool == true or tool == nil then
+			return
+		end
+		seats.unequip(char, tool)
+		world.unequip(char)
+	end
+
 	local function equip(char: Diner, tool: any): (boolean, string?)
-		if seats.equip(char, tool) then
+		if seats.isSeat(char, tool) then
+			settle(char)
+			seats.equip(char, tool)
 			return true, nil
 		end
 		local owner = world.ownerOf(char)
@@ -897,6 +917,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		drain = drain,
 		take = take,
 		putAway = putAway,
+		stepAside = stepAside,
 		stowFood = stowFood,
 		reissue = reissue,
 		forget = forget,

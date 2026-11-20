@@ -49,9 +49,10 @@ local warnings = {}
 local HeldSize = Stage.load(hsSrc, "HeldSize", {}, {}, warnings)
 -- HeldTools stands in below (after the stand-in Kit): the chopsticks it builds, and the flair ids it was asked for
 local HeldTools = { flairs = {} }
--- FoodMeshModels stands in (brief 72): a copy is meshed when it carries MESHED (the tests' own name); each restage and
--- each setFill is logged in order (`log`), restage with the attributes it was given
-local MESHED = "TestMeshItem"
+-- FoodMeshModels stands in (brief 72): a copy is meshed when it carries MESHED (the tests' own name), its item with
+-- bite stages unless it carries NO_BITES (a slab meat standing for a long piece); each restage and each setFill is
+-- logged in order (`log`), restage with the attributes it was given
+local MESHED, NO_BITES = "TestMeshItem", "TestNoBites"
 local MeshModels = { log = {} }
 function MeshModels.meshedIn(held)
 	if held:GetAttribute(MESHED) ~= nil then
@@ -63,6 +64,9 @@ function MeshModels.meshedIn(held)
 		end
 	end
 	return nil
+end
+function MeshModels.bitten(model)
+	return model:GetAttribute(NO_BITES) == nil
 end
 function MeshModels.restage(model, attrs)
 	table.insert(MeshModels.log, { what = "restage", model = model, attrs = attrs })
@@ -161,7 +165,8 @@ end
 local NONE = table.freeze({}) -- TableItems.NONE: the attribute cleared
 local drinkLook, portionLook -- below
 local PORTION_RECIPE = "PortionRecipe" -- the stand-in recipe a carried portion's entry names
-local FOAM_RECIPE, MESHED_RECIPE = "FoamRecipe", "MeshedRecipe" -- a beer's look with its riders; a meshed food's look
+-- a beer's look with its riders; a meshed food's look; a meshed food's look with no bite stages
+local FOAM_RECIPE, MESHED_RECIPE, SLAB_RECIPE = "FoamRecipe", "MeshedRecipe", "SlabMeshRecipe"
 local foamLook, meshedLook -- below
 local seen = {} -- each portion recipe build's FoodItem, in order
 local builds = {} -- each recipe build the tips ask for: { recipe, attrs }, in order
@@ -241,6 +246,10 @@ local function newWorld(players: any?)
 							return foamLook()
 						elseif name == MESHED_RECIPE then
 							return meshedLook()
+						elseif name == SLAB_RECIPE then
+							local model = meshedLook()
+							model:SetAttribute(NO_BITES, true)
+							return model
 						elseif TIP_RECIPES[name] then
 							assert(attrs[A.Pivot] ~= nil, name .. " reads a Pivot")
 							table.insert(builds, { recipe = name, attrs = attrs })
@@ -966,6 +975,26 @@ test("a meshed held food keeps its size across its bite stages, restaged to the 
 		eq(MeshModels.log[1].attrs[Hand.ATTR.EntryBitesLeft], left, "restaged to " .. left .. " bites left")
 		for _, p in copy:GetChildren() do
 			eq(p.Size, sizes[p.Name], p.Name .. " keeps its size")
+		end
+	end
+end)
+
+test("a meshed held food with no bite stages is scaled at each bite as a parts one is, never restaged", function()
+	local world = newWorld()
+	local char = character(CFrame.new(0, 0, 0))
+	assert(world.hold(char, heldEntry(SLAB_RECIPE)) ~= nil, "held")
+	local copy = char:FindFirstChild(V.HeldName)
+	local sizes = {}
+	for _, p in copy:GetChildren() do
+		sizes[p.Name] = p.Size
+	end
+	for _, left in { 2, 1 } do
+		table.clear(MeshModels.log)
+		local scale = left / 3
+		eq(world.trimHeld(Stage.again(char), scale, left), true, "shown at " .. left .. " left")
+		eq(#MeshModels.log, 0, "no restage")
+		for _, p in copy:GetChildren() do
+			eq(p.Size, sizes[p.Name] * scale, p.Name .. " at " .. left .. " thirds of its size")
 		end
 	end
 end)

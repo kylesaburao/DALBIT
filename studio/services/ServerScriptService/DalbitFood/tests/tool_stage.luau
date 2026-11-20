@@ -418,6 +418,26 @@ local function newWorld()
 	function world.toolAlive(tool)
 		return tool.gone ~= true
 	end
+	-- the seated tools (ToolWorld's in the game): a seat Tool a plain table named its gear; its model at the hand is
+	-- c.seatGripped (the Tool gripped), let go to nil
+	function world.makeSeat(owner, gear)
+		return { Name = gear, gear = gear, owner = owner, attrs = {} }
+	end
+	function world.dressSeat()
+		return true
+	end
+	function world.takeSeat(tool)
+		tool.gone = true
+	end
+	function world.gripSeatTool(c, tool)
+		c.seatGripped = tool
+		return true
+	end
+	function world.letGoSeatTool(c, tool)
+		if c.seatGripped == tool then
+			c.seatGripped = nil
+		end
+	end
 	function world.stowFood(c)
 		return c.StowFood == true
 	end
@@ -594,6 +614,10 @@ local function newWorld()
 	function grill.facts(key, id)
 		local p = w.pieces[id]
 		return if p ~= nil then { side = false, done = p.done == true } else nil
+	end
+	-- the seated tools' grill check (ToolSeats' hasGrill): no grill room, so a seat gives the CHOPSTICKS alone
+	function grill.capacity()
+		return 0
 	end
 	function grill.at()
 		return 0

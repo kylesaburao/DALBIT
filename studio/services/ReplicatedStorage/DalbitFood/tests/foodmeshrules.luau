@@ -287,6 +287,23 @@ test("nearestLength: an item without lengths (or with an empty list) has none", 
 	eq(Rules.nearestLength(empty, 0.3), nil)
 end)
 
+test("driver: the first stage's prefix drives the item; a stage named otherwise drives none", function()
+	eq(Rules.driver(item({ st("b2", 2), st("b1", 1), st("b0", 0) })), Rules.PREFIX.Bites, "a food eaten in bites")
+	eq(Rules.driver(item({ st("fill1", 1), st("fill0", 0) })), Rules.PREFIX.Fill, "a glass")
+	eq(Rules.driver(item({ st("raw", 1) })), nil, "a raw cut")
+end)
+
+test("pastLengths: only a share longer than the family's longest; never without a family", function()
+	eq(Rules.pastLengths(FAMILY, 0.5), false, "the longest's own share")
+	eq(Rules.pastLengths(FAMILY, 0.125), false)
+	eq(Rules.pastLengths(FAMILY, 0.75), true, "longer than the longest")
+	eq(Rules.pastLengths(FAMILY, 1), true, "a whole strip")
+	eq(Rules.pastLengths(item({ st("raw", 1) }), 1), false, "no lengths")
+	local empty = item({ st("raw", 1) })
+	empty.lengths = {}
+	eq(Rules.pastLengths(empty, 1), false, "an empty list")
+end)
+
 -- ---------------------------------------------------------------- uploads and placement
 test("uploads: each upload once across stages (a pot's 9 stages share their pot)", function()
 	local pot = item({ st("s2", 2, "Pot", "Stew2"), st("s1", 1, "Pot", "Stew1"), st("s0", 0, "Pot", "Ring") })

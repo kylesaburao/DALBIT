@@ -2,8 +2,9 @@
 -- and ToolStore, through Eat.core with its hand rules and the tools' values), on a stand-in world of plain tables: a pick
 -- becoming a tool, the carry limit and HANDS FULL, bites until it vanishes, sips to an empty tool (a water cup's two),
 -- the put back with the empties' tag and key, the respawn's reissue, StowFood, the tower's coupe, the servers' collect,
--- one thing in hand with the water bottle, the fold, the dip and the wrap's attributes (brief 74), the mix, the
--- grill, the scrap dish and leaving (the soju and beer bottle tools are tests/bottle_tools.luau's). Run from the repo root:
+-- one thing in hand with the water bottle and with the seated CHOPSTICKS (one pair in hand), the fold, the dip and the
+-- wrap's attributes (brief 74), the mix, the grill, the scrap dish and leaving (the soju and beer bottle tools are
+-- tests/bottle_tools.luau's). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/tool_acts.luau
 -- The values are the tests' own (not Kit's). Exits with an error when a test fails.
 local Eat = require("../Eat")
@@ -484,6 +485,52 @@ test("one thing in hand: equipping a tool sets the held water bottle back", func
 	eq(toolsOf(w).equip(me, tool), true)
 	eq(bottle.holder, nil, "the bottle went back")
 	eq(me.HeldKind, I.Glass)
+end)
+
+-- one pair in hand (brief 74 two-tools contract section 2): the seated CHOPSTICKS, out, and a load the hand holds that
+-- is no tool (a leaf here; a platter strip and a stem alike) never show together, whichever came first
+local ToolNames = require("../../../ReplicatedStorage/DalbitFood/ToolNames")
+local function seated(w, me)
+	toolsOf(w).seat(me, KEY)
+	local chopsticks = toolsOf(w).seats.toolOf(me.owner, ToolNames.GEAR.Chopsticks)
+	assert(chopsticks ~= nil, "the seat gave the CHOPSTICKS")
+	me.equipped = chopsticks
+	eq(toolsOf(w).equip(me, chopsticks), true)
+	eq(me.seatGripped, chopsticks, "the CHOPSTICKS in hand")
+	return chopsticks
+end
+
+test("a hand-held load picked with the seat CHOPSTICKS out puts them away: one pair in hand", function()
+	local w = newWorld()
+	local me = player("a")
+	seated(w, me)
+	local leaf = w.entry("Leaf", "Leaf", {})
+	eq(w.api.handPick(me, KEY, leaf.Name), true)
+	eq(leaf.holder, me, "the leaf in hand")
+	eq(me.seatGripped, nil, "the CHOPSTICKS' own pair let go")
+	eq(me.equipped, nil, "the CHOPSTICKS back in the Backpack")
+end)
+
+test("a carried pick with the seat CHOPSTICKS out leaves the swap to its own Tool's equip", function()
+	local w = newWorld()
+	local me = player("a")
+	seated(w, me)
+	local g = w.entry("SojuGlass", "Glass", { FoodItem = "Soju" })
+	eq(w.api.handPick(me, KEY, g.Name), true)
+	eq(me.equipped, carried(w, me).tool, "the glass's Tool out, not put away by the step aside")
+end)
+
+test("the seat CHOPSTICKS equipped with a load in hand set the load back first: one pair in hand", function()
+	local w = newWorld()
+	local me = player("a")
+	local chopsticks = seated(w, me)
+	local leaf = w.entry("Leaf", "Leaf", {})
+	eq(w.api.handPick(me, KEY, leaf.Name), true)
+	eq(leaf.holder, me)
+	me.equipped = chopsticks
+	eq(toolsOf(w).equip(me, chopsticks), true)
+	eq(leaf.holder, nil, "the leaf went back")
+	eq(me.seatGripped, chopsticks, "the CHOPSTICKS in hand")
 end)
 
 test("the tower's coupe: given as a full glass tool, three sips to empty, it can't be laid on a table", function()

@@ -15,7 +15,9 @@
 --   FoodMeshModels.itemFor(recipe, attrs) -> string?   the FoodMeshes item an entry is (FoodMeshRules.itemFor; a tie
 --       warns once per recipe and gives nil). An item of a length family (a grill piece's short, mid and long) is the
 --       family's nearest to the entry's PieceLen (Grill.ATTR.Length, its share of the cut's length) through
---       FoodMeshRules.nearestLength; an entry without a PieceLen is the item its selector names
+--       FoodMeshRules.nearestLength; past the family's longest (FoodMeshRules.pastLengths: a whole strip off a platter,
+--       a strip lifted uncut) it is the cut's slab meat (Kit.Food.Mesh.SlabRecipe on the same attributes), which dress
+--       shortens to the share as FoodRecipes.onSlab does; an entry without a PieceLen is the item its selector names
 --   FoodMeshModels.ready(recipe, attrs) -> boolean     that item's template is ready (its first ask clones it)
 --   FoodMeshModels.dress(model, recipe, attrs) -> boolean   after a constructor built the parts version: false (the
 --       parts stay) with no item or no template. Else every BasePart goes but the item's keep list (matched by name and
@@ -26,8 +28,9 @@
 --       at table scale (RelCFAttribute) and a liquid its FullH; a tinted role FoodSide and FoodRole (Kit.Food.Models
 --       SideAttribute, RoleAttribute); a vessel VesselAttribute; liquid and glow their finish or look, a textured mesh
 --       its finish's transparency. Then the model gets ItemAttribute, restage shows its stage, a model with a Liquid is
---       filled to attrs' Fill (FoodDrinks.setFill; 1 without one) and each tinted mesh is painted as the parts version's
---       part of its side and role was (the raw tint the constructor gave)
+--       filled to attrs' Fill (FoodDrinks.setFill; 1 without one), each tinted mesh is painted as the parts version's
+--       part of its side and role was (the raw tint the constructor gave), and a slab meat standing for a piece past its
+--       length family is shortened to the piece's share (shorten)
 --   FoodMeshModels.restage(model, attrs) -> changeAt?   nothing on a parts model. On a dressed one: StageAttribute =
 --       FoodMeshRules.stageFor's stage; each mesh part at its shown transparency (TintAttribute when painted, else
 --       T0Attribute) where it shows, else 1; the shown stage's liquids and riders get RelCF (RelCFAttribute times the
@@ -41,6 +44,8 @@
 --   FoodMeshModels.isVessel(part, keepAttribute) -> boolean   what a worn flair replaces: on a dressed model a part with
 --       VesselAttribute, on a parts model a part without keepAttribute (FoodModels.ATTR.Keep)
 --   FoodMeshModels.meshedIn(held) -> Model?   the dressed model of a held copy: the copy itself, else a child Model of it
+--   FoodMeshModels.bitten(model) -> boolean   a dressed model's item shows its bites as stages (FoodMeshRules.driver is
+--       PREFIX.Bites); false for a parts model or an item with no bite stages (a slab meat standing for a long piece)
 --   FoodMeshModels.shorten(model, share)   a dressed grill meat at `share` (0..1) of its cut's length, as FoodMeat.meat's
 --       share draws a cut bite: each mesh part's size and place along the pivot's X
 --   FoodMeshModels.finish(model, key) -> boolean   a CHOPSTICKS cosmetic's flair model (ProfileParts.flair: its pieces
@@ -206,25 +211,43 @@ local finishes: ProfileMeshCache.Cache<FinishTemplate> = ProfileMeshCache.new({
 
 -- ---------------------------------------------------------------- the item
 
--- the nearest of the item's length family to the entry's share of its cut; the item itself without a family or a share
-local function sizedFor(id: string, attrs: Attrs): string
-	local item = FoodMeshes.Items[id]
-	local share = attrs[Grill.ATTR.Length]
-	if item == nil or type(share) ~= "number" then
-		return id
-	end
-	return FoodMeshRules.nearestLength(item, share) or id
-end
-
-function FoodMeshModels.itemFor(recipe: string?, attrs: Attrs): string?
-	if type(recipe) ~= "string" then
-		return nil
-	end
+-- the item an entry of `recipe` is by its selectors; a tie warns once per recipe and gives nil
+local function selected(recipe: string, attrs: Attrs): string?
 	local id, reason = FoodMeshRules.itemFor(index, recipe, attrs)
 	if reason ~= nil then
 		say(recipe, WARNING .. reason .. ": it shows its parts")
 	end
-	return if id ~= nil then sizedFor(id, attrs) else nil
+	return id
+end
+
+-- the nearest of the item's length family to the entry's share of its cut; past the family's longest, the cut's slab
+-- meat and the share it is shortened to; the item itself without a family or a share
+local function sizedFor(id: string, attrs: Attrs): (string?, number?)
+	local item = FoodMeshes.Items[id]
+	local share = attrs[Grill.ATTR.Length]
+	if item == nil or type(share) ~= "number" then
+		return id, nil
+	end
+	if FoodMeshRules.pastLengths(item, share) then
+		return selected(MESH.SlabRecipe, attrs), share
+	end
+	return FoodMeshRules.nearestLength(item, share) or id, nil
+end
+
+-- the item an entry is, and the share its slab meat is shortened to (nil for any other item)
+local function resolve(recipe: string?, attrs: Attrs): (string?, number?)
+	if type(recipe) ~= "string" then
+		return nil, nil
+	end
+	local id = selected(recipe, attrs)
+	if id == nil then
+		return nil, nil
+	end
+	return sizedFor(id, attrs)
+end
+
+function FoodMeshModels.itemFor(recipe: string?, attrs: Attrs): string?
+	return (resolve(recipe, attrs))
 end
 
 function FoodMeshModels.ready(recipe: string?, attrs: Attrs): boolean
@@ -420,7 +443,7 @@ local function paintRaw(model: Model, tints: { [string]: Tint })
 end
 
 function FoodMeshModels.dress(model: Model, recipe: string, attrs: Attrs): boolean
-	local id = FoodMeshModels.itemFor(recipe, attrs)
+	local id, share = resolve(recipe, attrs)
 	local t = if id ~= nil then items.get(id) else nil
 	if id == nil or t == nil then
 		return false
@@ -439,6 +462,9 @@ function FoodMeshModels.dress(model: Model, recipe: string, attrs: Attrs): boole
 		FoodDrinks.setFill(model, if type(fill) == "number" then fill else 1)
 	end
 	paintRaw(model, tints)
+	if share ~= nil then
+		FoodMeshModels.shorten(model, share)
+	end
 	return true
 end
 
@@ -558,6 +584,12 @@ function FoodMeshModels.meshedIn(held: Instance): Model?
 		end
 	end
 	return nil
+end
+
+function FoodMeshModels.bitten(model: Model): boolean
+	local id = model:GetAttribute(MESH.ItemAttribute)
+	local item = if type(id) == "string" then FoodMeshes.Items[id] else nil
+	return item ~= nil and FoodMeshRules.driver(item) == FoodMeshRules.PREFIX.Bites
 end
 
 function FoodMeshModels.shorten(model: Model, share: number)

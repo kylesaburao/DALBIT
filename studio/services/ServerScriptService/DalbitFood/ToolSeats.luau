@@ -16,6 +16,8 @@
 --   equip(char, tool) -> boolean / unequip(char, tool) -> boolean: a seat Tool out or put away (the Tool's Equipped and
 --   Unequipped, through ToolActs): its held model welded at the hand with the hold pose (world.gripSeatTool), or let go
 --   (world.letGoSeatTool); false for a Tool that is not a seat Tool (ToolActs then treats it as a carried one).
+--   isSeat(char, tool) -> boolean: the Tool is one of the character's owner's seat Tools.
+--   out(char) -> Tool?: the owner's seat Tool out on the character (world.toolOut), nil for none.
 --
 --   ToolSeats.new(world, hasGrill) -> Seats   hasGrill(key): whether that table has a grill (SCISSORS go only there)
 -- Types: World, Seats.
@@ -37,6 +39,8 @@ export type World = {
 	gripSeatTool: (char: any, tool: any) -> boolean,
 	letGoSeatTool: (char: any, tool: any) -> (),
 	toolAlive: (tool: any) -> boolean,
+	-- the Tool exists and is out on the character (equipped)
+	toolOut: (char: any, tool: any) -> boolean,
 	warn: (message: string) -> (),
 }
 
@@ -48,6 +52,8 @@ export type Seats = {
 	flairOf: (owner: any) -> string?,
 	equip: (char: any, tool: any) -> boolean,
 	unequip: (char: any, tool: any) -> boolean,
+	isSeat: (char: any, tool: any) -> boolean,
+	out: (char: any) -> any?,
 }
 
 type Record = { state: SeatToolRules.State, tools: { [string]: any }, flair: string? } -- tools by Gear
@@ -176,6 +182,21 @@ function ToolSeats.new(world: World, hasGrill: (key: string) -> boolean): Seats
 		return true
 	end
 
+	local function out(char: any): any?
+		local owner = world.ownerOf(char)
+		local rec = if owner ~= nil then records[owner] else nil
+		if rec == nil then
+			return nil
+		end
+		for _, gear in ALL do
+			local tool = rec.tools[gear]
+			if tool ~= nil and world.toolAlive(tool) and world.toolOut(char, tool) then
+				return tool
+			end
+		end
+		return nil
+	end
+
 	local function flairOf(owner: any): string?
 		local rec = records[owner]
 		return if rec ~= nil then rec.flair else nil
@@ -189,6 +210,8 @@ function ToolSeats.new(world: World, hasGrill: (key: string) -> boolean): Seats
 		flairOf = flairOf,
 		equip = equip,
 		unequip = unequip,
+		isSeat = isSeat,
+		out = out,
 	}
 end
 

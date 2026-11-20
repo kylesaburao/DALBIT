@@ -27,6 +27,11 @@
 --   FoodMeshRules.nearestLength(item, share) -> string?   the id of the item's `lengths` whose share is nearest `share` (a
 --       tie to the longer): the item of a length family (a held grill piece's short, mid and long) a piece of that share
 --       of its cut dresses as; nil for an item with no lengths
+--   FoodMeshRules.driver(item) -> string?               what drives the item's stages: its first stage's PREFIX value
+--       (PREFIX.Bites for a food eaten in bites); nil for an item whose one stage is named otherwise (raw, full)
+--   FoodMeshRules.pastLengths(item, share) -> boolean   the share is longer than the item's length family's longest (a
+--       whole or barely cut strip): no member shows it, so the runtime shows the cut's slab meat at that share; false for
+--       an item with no lengths
 --   FoodMeshRules.uploads(item) -> { Mesh }              each upload once (by name), in stage order: what the build makes
 --   FoodMeshRules.parts(item) -> { Part }                every part a meshed model holds: each placement (upload, nested
 --       model, frame) once, with the stages it shows at, in stage order. A model holds every stage's parts and a stage
@@ -304,6 +309,23 @@ function FoodMeshRules.nearestLength(item: Item, share: number): string?
 		end
 	end
 	return if nearest ~= nil then nearest.id else nil
+end
+
+function FoodMeshRules.driver(item: Item): string?
+	return (driven(item))
+end
+
+function FoodMeshRules.pastLengths(item: Item, share: number): boolean
+	local family = item.lengths
+	if family == nil or #family == 0 then
+		return false
+	end
+	for _, length in family do
+		if share <= length.share then
+			return false
+		end
+	end
+	return true
 end
 
 function FoodMeshRules.uploads(item: Item): { Mesh }
