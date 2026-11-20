@@ -318,8 +318,11 @@ one line:
 `--dry-run` stops before step 4, so it pushes nothing.
 
 The director lands a builder's commit with `tools/land.sh [--dry-run] [--director] --sha <commit or a..b>`: it cherry-picks the
-commits onto a temporary branch from `origin/main` in a disposable worktree, then runs steps 2 to 5 above on it; a
-conflicting pick stops at step 1 naming the files, and the temporary worktree and branch are removed on every exit.
+commits onto a temporary branch from `origin/main` in one persistent landing worktree
+(`/private/tmp/moonlight-land-sha/tree`, made on first use; a second `--sha` landing waits on its lock), then runs
+steps 2 to 5 above on it. The folder keeps its ignored files, the gate's cargo target and `tools/rs/target`, so
+later landings build incrementally (step 4 doesn't delete the target here). A conflicting pick stops at step 1 naming
+the files, and on every exit the worktree is detached at the tested main with the temporary branch deleted.
 
 ## Open when needed
 
