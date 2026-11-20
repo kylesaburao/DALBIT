@@ -18,10 +18,13 @@ under the module's NAME). What carries a drink's colour on a glass is its last f
 names it), as m5's beer_glass does. Single-drink vessels (bowl, cup, kettle, pot) bake their drink's residue into the
 atlas.
 
-Stage details (brief 72 item 10): cold vessels bead with condensation up to the level, thinning as the drink warms and
-leaving a low band when empty; a sipped glass keeps a lip smudge and drops on the drained wall; ice settles and melts
-smaller stage by stage; makgeolli leaves its milky coat and rings in the brass bowl and lees on the floor; barley tea
-leaves tide lines, a last pool and a grain or two; a pourer drips at its spout once poured and keeps a dried trail."""
+Stage details (brief 72 item 10): cold glasses bead with condensation up to the level, thinning as the drink warms and
+leaving a low band when empty; a sipped glass keeps a lip smudge and drops on the drained wall; a fizzy drink's
+bubbles cling inside the glass and film its surface, thinning as it goes flat; ice floats breaking the surface, then
+settles and melts smaller stage by stage; opaque brass and celadon never show the level from outside: the brass bowl
+is wet only inside (makgeolli's milky coat and rings, the lees on the floor), the brass kettle sweats beads all over
+its belly, thinning as it warms; barley tea leaves tide lines, a last pool and a grain or two; a pourer drips at its
+spout once poured and keeps a dried trail, and the celadon pot gains a tea dribble down its belly with each pour."""
 import math
 import random
 from collections import namedtuple
@@ -58,7 +61,13 @@ CHILLED = {WARE_GLASS: True, WARE_BRASS: True, WARE_CELADON: False}  # cocktails
 BASE_WALL = 1.4  # the wall at the floor over the wall at the lip
 FLUTE_REACH = 0.85  # a fluted base's ribs climb to this share of the base's height
 FLUTE_DEPTH = 0.35  # a flute's depth, a share of the wall
-COLD_GLASS = 0.6  # condensation density on a full iced glass; it thins with the level
+COLD_GLASS = 0.45  # condensation density on a full iced glass, thinning with the level; light enough that
+# look.condensation draws none of its long runs, which streak the drink's highlight behind them
+FIZZ = 0.55  # a fizzy drink's bubbles on a full glass, a share of the bubble cells; it goes flat to FLAT of it
+FLAT = 0.35
+FIZZ_FREQ = (70.0, 150.0)  # bubble cells a stud: a few larger bubbles among many fine ones
+FIZZ_R = 0.32  # a bubble's radius, a share of its cell
+FIZZ_TOP = 1.4  # the surface's film of bubbles over the wall's density
 COLD_STEM = 0.35  # on a chilled stemmed glass (no ice, a thinner chill)
 LEFT = 0.15  # the band of condensation left on an empty glass, a share of the drink's height
 CLING = 0.12  # density of the drops left on a drained wall
@@ -73,10 +82,14 @@ ICE_TILT = 22.0  # degrees, the most a settled cube leans on the empty stage
 ICE_WOBBLE = 0.04  # a melted cube's surface wander, a share of its edge
 ICE_ROUGH = 0.12  # wet ice: glossy, a little softer than glass
 ICE_GAP = 0.004  # studs kept between ice and the glass's inside
+# the top cube in a drink: an opaque drink hides all of it but what breaks the surface, so it floats canted with this
+# share of its edge out of the drink (as high as the rim allows), canted up to ICE_CANT degrees so it reads as a cube
+ICE_PROUD = 0.45
+ICE_CANT = 20
 CRESCENT_STEPS = 24  # sections along the crescent of ice
 CRESCENT_SIDES = 16  # round each section
 CRESCENT_SQUARE = 3.0  # a fresh crescent's section: a superellipse this square (2 is an ellipse)
-CRESCENT_FLOAT = 0.6  # the share of a floating crescent's height under the drink
+CRESCENT_FLOAT = 0.2  # the share of a floating crescent's height under the drink: the opaque drink hides the rest
 # ---- the footed vessels
 BOWL_RINGS = 28  # rings up a bowl's curve
 BOWL_EASE = 1.6  # rings crowd toward the bowl's foot, where it curves most
@@ -91,9 +104,6 @@ FOOT_IN = 0.78  # a foot ring's inside radius over its outside
 FILLET = 0.6  # a bowl's inside floor fillet, a share of its wall
 LIQ_RINGS = 10  # rings up a staged drink
 LIQ_EASE = 1.4  # crowding toward its bottom, where a round bowl curves most
-COLD_METAL = 0.55  # condensation on chilled brass
-METAL_HAZE = 0.6  # the fog's opacity on opaque metal, whatever the beads: the band cutting the shine is the level
-LINE = 0.004  # studs the fog fades over at the cold line: crisp on opaque metal
 BEAD_METAL = 1.6  # bead size on the brass over the house size
 POOL = 0.006  # studs, the lees or tea left on an empty bowl's floor
 COAT = (0.55, 0.0)  # how much of the drained wall a drink coats: makgeolli's milky coat, barley tea none
@@ -117,8 +127,13 @@ LUG_SIZE = 1.2  # a bail's lug over the parts lug
 DRIP = 0.35  # a drop at the spout's mouth, a share of the tip radius
 RUN = 0.55  # a drip's trail runs back along this share of the spout's underside
 TRAIL = 0.12  # the trail's radius, a share of the tip radius
-COLD_KETTLE = 0.6
+COLD_KETTLE = 0.6  # beads on a full chilled kettle's belly, a share of the bead cells; they thin as it warms
 DRY_TRAIL = 0.6  # a dried trail's radius over a wet one's
+DRIBBLE_W = 0.35  # a dribble down a pot's belly: its half width, a share of the spout's tip radius
+DRIBBLE_T = 0.06  # its thickness off the belly, the same share
+DRIBBLE_REACH = (0.45, 0.85)  # a run's length, a share of the way from under the spout's root to the foot
+DRIBBLE_SPREAD = 0.14  # radians round the belly between one pour's dribble and the next
+DRIBBLE_RINGS = 12
 
 Footed = namedtuple("Footed", "vessel heel lip foot_top")
 
@@ -141,6 +156,14 @@ def finish_of(ctx, *names):
 
 def rgb_of(ctx, finish):
     return ctx.finishes[finish]["rgb"]
+
+
+def parts_rim(ctx):
+    """The parts' outline round the axis as one radius: the mean of the first stage's box half widths along x and z. A
+    lip ring of LipN blocks is a polygon whose box meets its flats on one axis and its corners on the other when LipN
+    is not a multiple of 4; a turned rim between the two misses each by half their difference."""
+    box = ctx.stage(ctx.stages[0])["box"]
+    return (box["max"][0] - box["min"][0] + box["max"][2] - box["min"][2]) / 4
 
 
 def level_token(stage):
@@ -478,6 +501,45 @@ def residue(ctx, rgb, lo, hi, tides, coat):
     return mat
 
 
+def _cell_random(mat, freq, seed):
+    """A Voronoi at `freq` cells a stud: (the distance to the nearest cell centre in cells, that cell's random 0..1)."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    vor = nodes.new("ShaderNodeTexVoronoi")
+    vor.feature = "F1"
+    vor.inputs["Scale"].default_value = 1.0
+    vor.inputs["Randomness"].default_value = 0.9
+    add = nodes.new("ShaderNodeVectorMath")
+    add.operation = "ADD"
+    add.inputs[1].default_value = (seed * 5.71, seed * 2.39, seed * 4.13)
+    links.new(ck.coords(mat, UNIT, freq), add.inputs[0])
+    links.new(add.outputs["Vector"], vor.inputs["Vector"])
+    sep = nodes.new("ShaderNodeSeparateColor")
+    links.new(vor.outputs["Color"], sep.inputs["Color"])
+    return vor.outputs["Distance"], sep.outputs["Red"]
+
+
+def fizz(ctx, finish, top, density, seed):
+    """A fizzy drink's bubbles in the glass's colour, lightened: round bubbles of two sizes (a share `density` of the
+    cells), each a bright rim round a clearer centre, glossy, standing in relief; below height `top` (None: no limit,
+    the film on the drink's surface)."""
+    mat = _mat("Fizz", look.rgba(ctx, finish), look.FILM_ROUGH, alpha=True)
+    ck.shift(mat, 1.0, value=0.35, sat=-0.4)
+    a = h = None
+    for k, (freq, keep) in enumerate(((FIZZ_FREQ[0], density * 0.5), (FIZZ_FREQ[1], density))):
+        d, rnd = _cell_random(mat, freq, seed + k)
+        on = ck.remap(mat, rnd, 1.0 - keep, 1.0 - keep + 0.01, 0.0, 1.0)
+        disc = ck.math_op(mat, "MULTIPLY", ck.remap(mat, d, FIZZ_R * 0.8, FIZZ_R, 1.0, 0.0, smooth=True), on)
+        rim = ck.math_op(mat, "MULTIPLY", disc, ck.remap(mat, d, FIZZ_R * 0.35, FIZZ_R * 0.75, 0.0, 1.0, smooth=True))
+        bub = ck.math_op(mat, "ADD", ck.math_op(mat, "MULTIPLY", rim, 0.75), ck.math_op(mat, "MULTIPLY", disc, 0.2))
+        a = bub if a is None else _max(mat, a, bub)
+        h = disc if h is None else _max(mat, h, disc)
+    ck.bump(mat, h, 0.6, 0.001, UNIT)
+    if top is not None:
+        a = ck.math_op(mat, "MULTIPLY", a, ck.height(mat, UNIT, top, top - WET_OFF * 3))
+    _alpha(mat, a)
+    return mat
+
+
 def lees(ctx, rgb):
     """Settled makgeolli lees: the drink's colour, a little paler and thicker, grainy with rice."""
     mat = _mat("Lees", materials.linear_rgba(rgb), 0.35)
@@ -565,12 +627,41 @@ def _cube(name, edge, melt, seed):
     return obj
 
 
+def _room_xy(centre, cube, vessel, z):
+    """Moves `centre` (a Blender point, the cube's verts about it) in toward the axis until the cube clears the
+    glass's inside at height z."""
+    reach = max(math.hypot(v.co.x, v.co.y) for v in cube.data.vertices)
+    room = max(kit.radius_at(vessel.inner, z) - ICE_GAP - reach, 0.0)
+    d = math.hypot(centre.x, centre.y)
+    if d > room:
+        s = room / d
+        centre.x, centre.y = centre.x * s, centre.y * s
+
+
+def _float_top(ctx, stage, cube, edge, lo, level, vessel):
+    """Cants the top cube of a drink (its verts about its own centre) and returns where its centre floats: ICE_PROUD of
+    its edge out of the drink at `level`, resting no lower than `lo` (what is under it) and topping out under the
+    rim; the cant is the most up to ICE_CANT degrees that fits between the two."""
+    rnd = rng(ctx, "float", stage)
+    axis = mathutils.Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0.0)).normalized()
+    cap = max(y for _, y in vessel.inner) - ICE_GAP
+    for cant in range(ICE_CANT, -1, -1):
+        rot = mathutils.Matrix.Rotation(math.radians(cant), 3, axis)
+        zs = [(rot @ v.co).z for v in cube.data.vertices]
+        if max(zs) - min(zs) <= cap - lo:
+            break
+    _to_world(cube, rot.to_4x4())
+    z = min(max(level + ICE_PROUD * edge - max(zs), lo - min(zs)), cap - max(zs))
+    return z, z + min(zs)
+
+
 def _cubes(ctx, pieces, vessel, levels, first, finish):
     """The cubes per stage: at full where the parts stand them; then smaller and rounder, each settled onto the one
-    below it (the lowest on the floor), leaning more as the glass empties."""
+    below it (the lowest on the floor), leaning more as the glass empties. While there is a drink the top cube floats
+    canted, breaking its surface (_float_top)."""
     out = []
     order = sorted(pieces, key=lambda p: p["cf"]["pos"][1])
-    for i, (stage, value, _) in enumerate(levels):
+    for i, (stage, value, level) in enumerate(levels):
         melt = (1 - value / first) * ICE_MELT
         parts = []
         rest = vessel.floor + ICE_GAP
@@ -585,15 +676,15 @@ def _cubes(ctx, pieces, vessel, levels, first, finish):
                 rot = mathutils.Matrix.Rotation(lean, 3, axis) @ rot
             centre = frames.to_blender(p["cf"]["pos"])
             _to_world(cube, rot.to_4x4())
-            if i > 0:
+            if value > 0 and k == len(order) - 1:
+                if i == 0:  # the parts' stack: the top cube rests no lower than the one under it
+                    rest = max([max(v.co.z for v in c.data.vertices) for c in parts] + [rest])
+                centre.z, low = _float_top(ctx, stage, cube, edge, rest, level, vessel)
+                _room_xy(centre, cube, vessel, low)
+            elif i > 0:
                 zs = [v.co.z for v in cube.data.vertices]
                 centre.z = rest - min(zs)
-                reach = max(math.hypot(v.co.x, v.co.y) for v in cube.data.vertices)
-                room = kit.radius_at(vessel.inner, centre.z) - ICE_GAP - reach
-                d = math.hypot(centre.x, centre.y)
-                if d > max(room, 0.0):
-                    s = max(room, 0.0) / d
-                    centre.x, centre.y = centre.x * s, centre.y * s
+                _room_xy(centre, cube, vessel, centre.z)
                 rest = centre.z + max(zs)
             _to_world(cube, mathutils.Matrix.Translation(centre))
             parts.append(cube)
@@ -646,22 +737,16 @@ def _crescent(name, cr, base_y, melt, square):
     return obj
 
 
-def _crescents(ctx, cr, base_t, vessel, levels, first, finish):
-    """The crescent per stage: at full where the parts stand it; then floating at the falling level (CRESCENT_FLOAT of
-    it under), thinner as it melts; on the empty stage standing on the floor."""
+def _crescents(ctx, cr, vessel, levels, first, finish):
+    """The crescent per stage: floating upright at the level with only CRESCENT_FLOAT of it under the opaque drink,
+    falling with it and thinner as it melts; on the empty stage standing on the floor."""
     out = []
-    full_base = base_t + cr["Z"]
     rise = cr["R"] * (1 - math.cos(math.radians(cr["Half"])))  # its foot to its horns' tips
     for i, (stage, value, level) in enumerate(levels):
         melt = (1 - value / first) * ICE_MELT
         t_ = cr["T"] * (1 - melt)
         floor = vessel.floor + ICE_GAP + t_ / 2  # its centre line's foot when it stands on the floor
-        if i == 0:
-            y = full_base
-        elif value > 0:
-            y = max(level - rise * CRESCENT_FLOAT, floor)
-        else:
-            y = floor
+        y = max(level - rise * CRESCENT_FLOAT, floor) if value > 0 else floor
         # never wider than the glass at its widest height (the parts' arc only just clears the top tier's wall)
         room = kit.radius_at(vessel.inner, y + cr["R"]) - ICE_GAP - t_ / 2
         shape = dict(cr, R=min(cr["R"], room))
@@ -675,9 +760,10 @@ def _crescents(ctx, cr, base_t, vessel, levels, first, finish):
 
 # ---------------------------------------------------------------- the glass overlays
 
-def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segments, rings):
+def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segments, rings, fizzy=False):
     """Per stage, a cold glass's neutral overlay (what any drink in it leaves): condensation from the heel up to the
-    level, thinning as it warms; once sipped, a smudge on the rim and drops on the drained wall; empty, a last low band
+    level, thinning as it warms; fizzy, bubbles clinging inside the wall up to the level and a film of them on the
+    drink's surface, going flat; once sipped, a smudge on the rim and drops on the drained wall; empty, a last low band
     of condensation and drops down to the floor. Returns [(stage, [parts])]."""
     bottom, top = levels[-1][2], levels[0][2]  # the empty and full levels of this item's drink mesh
     clear = rgb_of(ctx, finish)
@@ -688,6 +774,13 @@ def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segmen
         dense = cold * max(value / first, LEFT)
         cond = gw.shell("Cond", vessel.outer, heel, cond_top, WET_OFF, rings=rings, segments=segments)
         parts.append(gw.assign(cond, look.condensation(ctx, finish, cond_top, dense, size, seed=i + 1)))
+        if fizzy and value > 0:
+            bubbles = FIZZ * (FLAT + (1 - FLAT) * value / first)
+            wall = gw.shell("Fizz", vessel.inner, bottom, level, -WET_OFF, rings=rings, segments=segments)
+            parts.append(gw.assign(wall, fizz(ctx, finish, level, bubbles, seed=i * 3 + 1)))
+            film = gw.disc("FizzTop", kit.radius_at(vessel.inner, level) - FILL_GAP, level + WET_OFF, WET_OFF,
+                           segments=segments)
+            parts.append(gw.assign(film, fizz(ctx, finish, None, min(bubbles * FIZZ_TOP, 1.0), seed=i * 3 + 2)))
         if i > 0:
             band = vessel.outer[-1][1]
             lo = band - lip * SMUDGE[1]
@@ -703,10 +796,11 @@ def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segmen
 
 # ---------------------------------------------------------------- the straight glasses
 
-def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS):
+def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS, fizzy=False):
     """A straight glass of Kit.Food.Models[key] (Highball, Tall, Rocks): FoodDrinks.straightGlass's thick base, tapered
     wall and rolled rim as one turned glass (fluted round its base when `flutes`), its drink, its ice (cubes, or the
-    crescent), the glow stick when the dump stands one in it, a neutral overlay per stage and the drink's last film."""
+    crescent), the glow stick when the dump stands one in it, a neutral overlay per stage (with the bubbles of a
+    `fizzy` drink) and the drink's last film."""
     v = models(ctx, key)
     bottom, top = gw.span(ctx)
     r_top = v["R"] + v["LipR"]  # the rim's outside, as the parts lip ring reaches
@@ -734,18 +828,19 @@ def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS):
     if ctx.find("Ice"):
         ice_finish = finish_of(ctx, "Ice")
         if v.get("Crescent"):
-            out += _crescents(ctx, v["Crescent"], v["BaseT"], vessel, levels, first, ice_finish)
+            out += _crescents(ctx, v["Crescent"], vessel, levels, first, ice_finish)
         else:
             out += _cubes(ctx, ctx.find("Ice"), vessel, levels, first, ice_finish)
     stick = ctx.find("GlowStick")
     if stick:
         a, b = _piece_axis(stick[0])
         rod = capsule(ctx.mesh_name("Stirrer"), a, b, gw.radius(stick[0]))
+        rod.data.materials.append(ctx.material(stick[0]["finish"]))  # the renders' colour; the game's is the finish
         out.append(ctx.tag(rod, ROLE_GLOW, finish=stick[0]["finish"]))
 
     heel = vessel.outer[0][1]
     for stage, parts in _glass_wet(ctx, vessel, heel, v["LipT"], glass_finish, levels, first, COLD_GLASS, 1.0,
-                                   segments, gw.WALL_RINGS):
+                                   segments, gw.WALL_RINGS, fizzy=fizzy):
         out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], parts))
     out.append(_film(ctx, film, vessel.inner, vessel.floor, FILM_T, segments))
     return out
@@ -753,11 +848,11 @@ def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS):
 
 # ---------------------------------------------------------------- the footed vessels
 
-def _bowl_curve(v, y0, y1):
+def _bowl_curve(v, y0, y1, rim):
     """The bowl's outside from its foot (y0) to the lip's centre height (y1): FoodDrinks.bowlRadius's curve (Bowl.Base
-    and Bowl.Curve), sampled smoothly, its rim at the parts lip ring's radius."""
+    and Bowl.Curve), sampled smoothly, its rim at radius `rim`."""
     b = v["Bowl"]
-    scale = (v["R"] + v["LipR"]) / v["R"]
+    scale = rim / v["R"]
     out = []
     for k in range(BOWL_RINGS + 1):
         t = (k / BOWL_RINGS) ** BOWL_EASE
@@ -766,19 +861,20 @@ def _bowl_curve(v, y0, y1):
     return out
 
 
-def footed_form(v):
+def footed_form(v, rim=None):
     """The turned form of a footed vessel (Kit.Food.Models' Coupe, Stem, Bowl or Cup): with a stem, a domed glass foot
     and a slim stem under a bowl thick at its foot; without, a foot ring under a bowl with a flat inside floor at the
-    parts' floor height. Returns Footed(vessel, heel (the bowl's outside foot), lip (its rim's height), foot_top)."""
+    parts' floor height. rim: the rim's outside radius (default the parts lip ring's, R + LipR). Returns
+    Footed(vessel, heel (the bowl's outside foot), lip (its rim's height), foot_top)."""
     foot, stem, b = v["Foot"], v["Stem"], v["Bowl"]
     fr, ft = foot["R"], foot["T"]
     zs = ft + stem["H"] + b["Floor"]
     lip_t = v["LipT"]
     y_lip = zs + b["H"] - lip_t / 2
-    r_lip = v["R"] + v["LipR"]
+    r_lip = v["R"] + v["LipR"] if rim is None else rim
     lip = gw.arc(r_lip - lip_t / 2, y_lip, lip_t / 2, 0.0, math.pi)[1:]
     if stem["H"] > 0:
-        curve = _bowl_curve(v, zs, y_lip)
+        curve = _bowl_curve(v, zs, y_lip, r_lip)
         sr = stem["R"]
         join_r = sr * KNOP
         under = [(0.0, ft * FOOT_KICK), (fr * 0.7, ft * FOOT_KICK * 0.4), (fr - ft * 0.5, 0.0)]
@@ -791,7 +887,7 @@ def footed_form(v):
         heel = outer[0][1]
         foot_top = ft
     else:
-        curve = _bowl_curve(v, ft, y_lip)
+        curve = _bowl_curve(v, ft, y_lip, r_lip)
         under = [(0.0, ft * RECESS), (fr * FOOT_IN, ft * RECESS), (fr * FOOT_IN + ft * 0.4, 0.0),
                  (fr - ft * 0.4, 0.0), (fr, ft * 0.5), (fr * 0.98, ft)]
         fil = v["Wall"] * FILLET
@@ -807,14 +903,16 @@ def footed_form(v):
     return Footed(gw.Vessel(profile, outer, inner, inner[0][1]), heel, y_lip + lip_t / 2, foot_top)
 
 
-def footed(ctx, key, ware, film=None, segments=SEGMENTS, inlay=None, grooves=()):
+def footed(ctx, key, ware, film=None, segments=SEGMENTS, inlay=None, grooves=(), rim_from_box=False):
     """A footed vessel of Kit.Food.Models[key] in `ware` (FoodDrinks.stemmedVessel): its body, its drink per stage,
     and per stage what the drink leaves (see the module header). film: the glass's last film token (glass only).
-    inlay (height share of the bowl, count): a celadon's sanggam band. grooves: brass rings, height shares."""
+    inlay (height share of the bowl, count): a celadon's sanggam band. grooves: brass rings, height shares.
+    rim_from_box: the rim at parts_rim (a lip ring whose box meets its flats on one axis and its corners on the
+    other), else at the lip ring's radius."""
     assert ware in WARES, ware
     assert ware != WARE_GLASS or film, "%s: a glass names its last film's token" % ctx.id
     v = models(ctx, key)
-    f = footed_form(v)
+    f = footed_form(v, parts_rim(ctx) if rim_from_box else None)
     vessel = f.vessel
     finish = finish_of(ctx, "Bowl")
     body = gw.body(ctx.mesh_name("Body"), vessel, segments)
@@ -832,8 +930,12 @@ def footed(ctx, key, ware, film=None, segments=SEGMENTS, inlay=None, grooves=())
     gw.assign(gw.final_uvs(body), mat)
     out = [ctx.tag(body, ROLE_SOLID, own_maps=True, **_tag_body(ctx, body, ware, finish))]
 
-    _, top = gw.span(ctx)
+    spec_bottom, top = gw.span(ctx)
     bottom = vessel.floor + FILL_GAP
+    if ware != WARE_GLASS:
+        # an opaque bowl or cup hides what is under the drink's surface, so its drink starts where the parts' Liquid
+        # does (setFill's FullH as the spec's) unless that is under the floor
+        bottom = max(bottom, spec_bottom)
     levels, first = stages(ctx, bottom)
     out += _staged_drink(ctx, vessel.inner, bottom, top, levels, segments)
 
@@ -844,26 +946,20 @@ def footed(ctx, key, ware, film=None, segments=SEGMENTS, inlay=None, grooves=())
             out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], parts))
         out.append(_film(ctx, film, vessel.inner, vessel.floor, POOL, segments))
         return out
-    out += _ware_stages(ctx, vessel, f.heel, finish, ware, levels, first, segments)
+    out += _ware_stages(ctx, vessel, ware, levels, segments)
     return out
 
 
-def _ware_stages(ctx, vessel, heel, finish, ware, levels, first, segments):
-    """Per stage, what a drink leaves in an opaque bowl or cup: chilled brass beads with condensation to the level; the
-    drained wall keeps the drink's coat and tide lines; empty, the lees (or a last pool of tea, with a grain or two) on
-    the floor. A stage with nothing to show gets no overlay."""
+def _ware_stages(ctx, vessel, ware, levels, segments):
+    """Per stage, what a drink leaves in an opaque bowl or cup, all of it inside (the opaque wall never shows the
+    level from outside): the drained wall keeps the drink's coat and tide lines; empty, the lees (or a last pool of
+    tea, with a grain or two) on the floor. A stage with nothing to show gets no overlay."""
     out = []
     rgb = drink_rgb(ctx)
     coat = COAT[0] if CHILLED[ware] else COAT[1]
     full_level = levels[0][2]
     for i, (stage, value, level) in enumerate(levels):
         parts = []
-        if CHILLED[ware]:
-            bottom, top = levels[-1][2], levels[0][2]
-            cond_top = level if value > 0 else bottom + (top - bottom) * LEFT
-            cond = gw.shell("Cond", vessel.outer, heel, cond_top, WET_OFF, rings=SHELL_RINGS, segments=segments)
-            parts.append(gw.assign(cond, look.condensation(ctx, finish, cond_top, COLD_METAL * max(value / first, LEFT),
-                                                           BEAD_METAL, seed=i + 1, fade=LINE, haze=METAL_HAZE)))
         if i > 0:
             tides = [lv for _, val, lv in levels[:i] if val > 0]
             lo = level if value > 0 else vessel.floor + POOL
@@ -926,19 +1022,21 @@ def pourer_form(v):
     return under + line + roll + seat, line
 
 
-def _lid(name, v, top, opening):
+def _lid(name, v, top, opening, knob):
     """The lid (FoodDrinks.pourer's Lid, LidDome and Knob) as one turned form: a flange down into the opening, the
-    lid's disc with a rounded edge, its dome and the knob."""
+    lid's disc with a rounded edge, its dome and the knob, a ball where the dump's Knob piece stands (`knob`)."""
     lid = v["Lid"]
-    lr, lt, dome, knob = lid["R"], lid["T"], lid["Dome"], lid["Knob"]
+    lr, lt, dome = lid["R"], lid["T"], lid["Dome"]
     flange = opening * LID_FLANGE
     yk = top + lt + dome["T"]
+    kc, kr = knob["cf"]["pos"][1], knob["size"][0] / 2
     prof = [(0.0, top - v["Wall"] * SEAT * 0.5), (flange, top - v["Wall"] * SEAT * 0.5), (flange, top),
             (lr - lt * 0.5, top)]
     prof += gw.arc(lr - lt * 0.5, top + lt * 0.5, lt * 0.5, -math.pi / 2, math.pi / 2)[1:]
     prof += [(dome["R"] * 1.08, top + lt), (dome["R"], top + lt + dome["T"] * 0.35),
-             (dome["R"] * 0.75, top + lt + dome["T"] * 0.85), (knob * 0.6, yk), (knob * 0.25, yk)]
-    prof += gw.arc(0.0, yk + knob / 2, knob / 2, -math.pi / 3, math.pi / 2, 6)
+             (dome["R"] * 0.75, top + lt + dome["T"] * 0.85)]
+    # the ball from where it meets the dome's top up to its pole
+    prof += gw.arc(0.0, kc, kr, math.asin(max(-1.0, min(1.0, (yk - kc) / kr))), math.pi / 2, 6)
     obj = kit.lathe(name, prof)
     ck.shade(obj, gw.SHARP_DEG)
     return obj
@@ -1024,11 +1122,48 @@ def _drip(ctx, path, r, wet_mat, drop):
     return parts
 
 
+def _spout_root(path, r, line):
+    """The height just under the spout where it leaves the belly: the first point of its centre line outside the
+    belly line, less the spout's radius there."""
+    steps = SPOUT_RINGS * 4
+    for k in range(steps + 1):
+        p = path(k / steps)
+        if math.hypot(p.x, p.y) >= kit.radius_at(line, p.z):
+            return p.z - r(k / steps)
+    raise AssertionError("the spout never leaves the belly")
+
+
+def _dribbles(ctx, line, root_z, foot_z, tip_r, count, fresh_mat, dry_mat):
+    """`count` runs of the drink down the belly from under the spout's root (Blender +x, the spout's side), one per
+    pour: each a flat stain on the belly a little round from the last, of its own length (a share DRIBBLE_REACH of the
+    way down to foot_z, the belly's foot), ending in a bead; the newest in fresh_mat, the older ones dried (dry_mat).
+    A run keeps its place and length from stage to stage, so each pour adds one."""
+    out = []
+    half_w, thick = tip_r * DRIBBLE_W, tip_r * DRIBBLE_T
+    for j in range(count):
+        rnd = rng(ctx, "dribble", j)
+        phi = DRIBBLE_SPREAD * ((j + 1) // 2) * (1 if j % 2 else -1)
+        length = (root_z - foot_z) * rnd.uniform(*DRIBBLE_REACH)
+        sway = rnd.uniform(-1.0, 1.0) * DRIBBLE_SPREAD * 0.3
+
+        def path(t, phi=phi, length=length, sway=sway):
+            z = root_z - length * t
+            a = phi + sway * math.sin(math.pi * t)
+            rr = kit.radius_at(line, z)
+            return mathutils.Vector((rr * math.cos(a), rr * math.sin(a), z))
+        rings = [(k / DRIBBLE_RINGS, thick, half_w * (0.7 + 0.3 * k / DRIBBLE_RINGS) *
+                  (1.3 if k == DRIBBLE_RINGS else 1.0)) for k in range(DRIBBLE_RINGS + 1)]
+        run = tube("Dribble", path, rings, (-math.sin(phi), math.cos(phi), 0.0), sides=10)
+        out.append(gw.assign(run, fresh_mat if j == count - 1 else dry_mat))
+    return out
+
+
 def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, grooves=()):
     """A pourer of Kit.Food.Models[key] (Kettle, Teapot) in `ware`: its body, lid, spout and handle as one mesh, the
-    drink inside it (unseen; setFill moves it), and per stage its overlay: on chilled brass, condensation below the
-    level with a crisp cold line, thinning as it warms; once poured, a drink's drop at the spout's mouth and its trail
-    under the spout; empty, a dried trail (and a last low band of condensation)."""
+    drink inside it (unseen; setFill moves it), and per stage its overlay, none showing the level through the opaque
+    wall: on chilled brass, beads of condensation all over the belly, thinning as it warms; once poured, a drink's drop
+    at the spout's mouth and its trail under the spout, and on celadon a dribble down the belly for each pour; empty,
+    a dried trail (and the dried dribbles, or the last sparse beads)."""
     assert ware in (WARE_BRASS, WARE_CELADON), ware
     v = models(ctx, key)
     profile, line = pourer_form(v)
@@ -1048,7 +1183,7 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
     body = gw.assign(kit.lathe("Belly", profile, segments), mat)
     ck.shade(body, gw.SHARP_DEG)
     opening = line[-1][0] - 2 * v["Wall"]
-    parts = [body, gw.assign(_lid("Lid", v, top, opening), plain)]
+    parts = [body, gw.assign(_lid("Lid", v, top, opening, ctx.piece("Knob")), plain)]
     spout, path, r = _spout("Spout", v, spout_bend)
     parts.append(gw.assign(spout, plain))
     parts += _handle("Handle", v, handle, line, plain)
@@ -1064,21 +1199,22 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
 
     levels, first = stages(ctx)
     rgb = drink_rgb(ctx)
-    poured = [s for i, (s, val, _) in enumerate(levels) if i > 0 and val > 0]
-    empty = [s for s, val, _ in levels if val <= 0]
     if CHILLED[ware]:
-        for i, (stage, value, level) in enumerate(levels):
-            cond_top = level if value > 0 else bottom + (full_top - bottom) * LEFT
-            cond = gw.shell("Cond", line, zb, cond_top, WET_OFF, rings=SHELL_RINGS, segments=segments)
-            ps = [gw.assign(cond, look.condensation(ctx, finish, cond_top, COLD_KETTLE * max(value / first, LEFT),
-                                                    BEAD_METAL, seed=i + 1, fade=LINE, haze=METAL_HAZE))]
+        shoulder = line[-1][1]
+        for i, (stage, value, _) in enumerate(levels):
+            beads = gw.shell("Beads", line, zb, shoulder, WET_OFF, rings=SHELL_RINGS, segments=segments)
+            ps = [gw.assign(beads, look.droplets(ctx, rgb_of(ctx, finish), shoulder,
+                                                 COLD_KETTLE * max(value / first, LEFT), BEAD_METAL, seed=i + 1))]
             if i > 0:
                 ps += _drip(ctx, path, r, wet(ctx, rgb, 0.85), value > 0)
             out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], ps))
         return out
-    if poured:
-        out.append(_overlay(ctx, ctx.mesh_name("Drip"), poured, _drip(ctx, path, r, wet(ctx, rgb, 0.85), True)))
-    if empty:
-        out.append(_overlay(ctx, ctx.mesh_name("Dry"), empty,
-                            _drip(ctx, path, r, wet(ctx, rgb, 0.6, rough=0.5), False)))
+    root = _spout_root(path, r, line)
+    for i, (stage, value, _) in enumerate(levels):
+        if i == 0:
+            continue  # as it comes to the table
+        fresh = wet(ctx, rgb, 0.85) if value > 0 else wet(ctx, rgb, 0.6, rough=0.5)
+        dry = wet(ctx, rgb, 0.6, rough=0.5)
+        ps = _drip(ctx, path, r, fresh, value > 0) + _dribbles(ctx, line, root, zb, r(1.0), i, fresh, dry)
+        out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], ps))
     return out

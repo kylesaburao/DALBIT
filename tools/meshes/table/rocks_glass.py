@@ -1,7 +1,8 @@
 """The rocks glass (recipe RocksGlass; UMBRA OLD FASHIONED, and OXBLOOD NEGRONI and WALNUT SMOKE in its variants): a
-short wide tumbler on a heavy base cut with flutes round its foot, one big ice cube in the drink. Stages by fill (three
-sips): condensation to the level, thinning; once sipped a rim smudge and drops on the drained wall; the cube settles
-to the floor and melts smaller and rounder; empty, the cube in a last film of the drink.
+short wide tumbler on a heavy base cut with flutes round its foot, one big ice cube in the drink, canted so an edge
+breaks the surface as high as the rim allows. Stages by fill (three sips): condensation to the level, thinning; once
+sipped a rim smudge and drops on the drained wall; the cube settles to the floor and melts smaller and rounder; empty,
+the cube in a last film of the drink.
 
 Meshes: the glass body (own_maps), the drink (liquid), the cube per stage, one neutral overlay per stage, the
 last film. Sizes from Kit.Food.Models.Rocks and the dump's Ice piece."""

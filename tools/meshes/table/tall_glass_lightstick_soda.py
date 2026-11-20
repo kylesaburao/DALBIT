@@ -1,5 +1,5 @@
 """The tall glass holding the LIGHTSTICK SODA (recipe TallGlass, FoodItem LightstickSoda): the same glass, crescent,
-overlays and uploads as tall_glass, plus the glow stick standing in it (the dump's GlowStick piece, a glow mesh in its
+overlays and uploads as tall_glass, plus the glow stick leaning in it (the dump's GlowStick piece, a glow mesh in its
 finish); the drink is the same upload with this item's Liquid look, the last film its own upload (FILM)."""
 from table import tall_glass
 

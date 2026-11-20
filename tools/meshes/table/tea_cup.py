@@ -1,6 +1,7 @@
 """The tea cup (recipe TeaCup; the celadon pot pours into it): a small handle-less Korean celadon cup on a foot ring,
 glazed jade green with a fine crackle, a sanggam band of white slip lines and roundels inlaid under the rim, the foot
-ring left unglazed. Stages by fill (two sips): the tea per stage shaped to the cup; hot, so no condensation; each sip
+ring left unglazed. Stages by fill (two sips): the tea per stage shaped to the cup, from the parts' Liquid bottom up
+(the opaque cup hides what is under its surface); hot, so no condensation; each sip
 leaves a faint tide line where the level stood; empty, a last pool of tea with a roasted barley grain or two.
 
 Meshes: the cup (own_maps), the drink per stage (liquid), an overlay

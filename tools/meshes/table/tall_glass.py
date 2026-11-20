@@ -1,6 +1,7 @@
 """The tall glass (recipe TallGlass; MOONWATER, and LIGHTSTICK SODA in tall_glass_lightstick_soda): a slim straight
-glass taller than the highball, with a crescent moon of ice standing across it. Stages by fill (four sips): condensation
-to the level, thinning; once sipped a rim smudge and drops on the drained wall; the crescent floats down with the level,
+glass taller than the highball, with a crescent moon of ice floating upright in it, most of it above the drink.
+Stages by fill (four sips): condensation to the level, thinning; the fizz clings inside the glass and films the
+surface, going flat; once sipped a rim smudge and drops on the drained wall; the crescent floats down with the level,
 thinner and rounder as it melts, and stands on the floor when the glass is empty; empty, a last film of the drink.
 
 Meshes: the glass body (own_maps), the drink (liquid), the crescent per stage, one neutral overlay per stage,
@@ -13,11 +14,11 @@ KEY = "Tall"  # Kit.Food.Models' entry (FoodDrinks.tallGlass)
 FILM = "Violet"  # the last film's upload token for this item's drink
 # render framing only (centre in studs, width, azimuth, elevation)
 DETAILS = (
-    ("the crescent", (0.0, 0.5, 0.0), 0.26, 0, 10),
+    ("the crescent", (0.0, 0.53, 0.0), 0.26, 0, 10),
     ("the floor, empty", (0.0, 0.1, 0.0), 0.28, 30, 40),
 )
 
 
 def build(ctx, film=FILM):
     """Every mesh of the item; `film` names its last film's upload (a drink variant passes its own)."""
-    return vs.straight_glass(ctx, KEY, film)
+    return vs.straight_glass(ctx, KEY, film, fizzy=True)
