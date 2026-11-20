@@ -172,3 +172,5 @@ the 187 are definitely not "drops". This song is not that extreme. The analysis 
 26. **No splitting the room:** the lasers stay even across the whole room (no halves, quarters or chases as the fix).
 27. **Fix the track analysis:** find why Dark Techno's sections read as drop and correct the analysis, so drops are the
     song's real drops.
+    The user (2026-11-19): "Don't do a tiny patch over what might be a fundamentally invalid algorithm for scanning
+    music." The fix judges the analysis method itself first; a threshold tweak counts only if the method is sound.
