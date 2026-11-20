@@ -1,5 +1,6 @@
 """setting_tools: the table's meat scissors on their walnut rest (SettingModels.tools, recipe ToolRest), one stage,
-the scissors on the rest's middle. The hand lifts the ToolRest as the scissors.
+the scissors on the rest's middle: decor at the table's centre. The seat SCISSORS in the hand take the Scissors
+model's meshes (docs/detail-notes/74/two-tools-contract.md section 5).
 
 Meshes:
 - Tray (root): an oiled walnut board inside a pressed stainless edge band that wraps its sides and stands up as the

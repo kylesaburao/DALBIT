@@ -1,6 +1,7 @@
 """setting_utensils: a diner's place utensils (SettingModels.utensils, recipe Utensils), one stage. A pair of Korean
 flat stainless chopsticks (the nested model Chopsticks, which the cosmetic chopsticks flair replaces) lies with its
-eating ends raised on a glazed white ceramic rest with a raised end each side.
+eating ends raised on a glazed white ceramic rest with a raised end each side. The seat CHOPSTICKS in the hand take
+the Chopsticks model's mesh (docs/detail-notes/74/two-tools-contract.md section 5).
 
 Meshes:
 - Rest (root): a saddle bar, its middle at the parts Rest's height where the utensils lie, rising to the RestEnds'
