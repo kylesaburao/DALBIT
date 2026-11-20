@@ -15,10 +15,12 @@ use std::process::Command;
 const HOME_PARENTS: [&str; 2] = [concat!("/Us", "ers/"), concat!("/ho", "me/")];
 /// The listing of the tree.
 const TREE_LISTING: [&str; 4] = ["ls-files", "--cached", "--others", "--exclude-standard"];
-/// The frozen Python that holds one: a fixture and a default path of scripts no edit may touch.
-const ALLOWED: [&str; 2] = [
+/// The frozen Python that holds one (a fixture and a default path of scripts, and the Python embedded in a shell
+/// script), which no edit may touch.
+const ALLOWED: [&str; 3] = [
     "docs/detail-notes/seoul/s1-handover/tp5build/gen_dryrun.py",
     "tools/dash/tests/test_procview.py",
+    "docs/detail-notes/26/arrival-lag/tests/run_patch.sh",
 ];
 
 /// Whether `line` holds a home parent followed by a name (no slash, no space) and a slash.

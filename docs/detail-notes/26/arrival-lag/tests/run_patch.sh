@@ -3,7 +3,7 @@
 cd "$(dirname "$0")/.." || exit 1
 python3 - <<'PY'
 import os
-root = os.path.abspath('../../../../studio')
+root = '/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox/studio'
 files = []
 for dp, dn, fn in os.walk(root):
     if '/tests' in dp:
