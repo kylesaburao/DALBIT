@@ -149,7 +149,9 @@ changing the template.
 
 1. **Fresh tree**, made after the Rojo sync (call 1 below). Edit's require cache keeps a module required by service
    path, so a plain `DalbitBuild:Clone()` still reads the old `ReplicatedStorage.DalbitShared.KitPalette` (and
-   `DalbitSkyCar`'s modules): the tree swaps the cloned `KitPalette` forwarder for a fresh clone of the palette, and
+   `DalbitSkyCar`'s modules): the tree swaps every cloned Kit section forwarder (the `Kit<Section>` lines in `studio/gates/kit_modules.txt`,
+   KitPalette among them) for a fresh clone of its same-named `DalbitShared` module, requires a PlayKit module only
+   from a clone of the whole `DalbitPlayKit` folder, and
    puts clones of any service-path folder a constructor requires under same-named folders in the tree (brief 68's turn,
    2026-11-13: a plain clone failed at `Kit.Palette.ThrusterGlow`; a Studio restart also clears the cache).
 2. **Expected list.** Each section's last match is on the root:
