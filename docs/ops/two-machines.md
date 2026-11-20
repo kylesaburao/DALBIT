@@ -21,6 +21,8 @@ desktop, or when you direct on the desktop. Setting the desktop up: [container.m
   desktop opens TestPlace4 to TestPlace8 (34876 to 34880). Ports, checkouts and placeIds are in the PORTS table of
   `tools/director/places.sh`. A placeId is open on one machine at a time. TestPlace2's HTTP exception for the music band
   logger ([`.claude/agents/builder.md`](../../.claude/agents/builder.md) "Studio") stays on the Mac.
+- **Generated pages are made on the Mac** (any `*Plan.luau` or other page a generator writes). The desktop's glibc
+  rounds some float results in the last bit differently from the Mac's libm, which can move a page by a milli.
 - **Nothing local crosses.** Each machine has its own clone and worktrees, machine pool, `cache/`, hold, logs and
   `/private/tmp`.
 - **Keeping the desktop current.** The desktop has no auto-pull. It runs `git fetch` before branching or moving a
