@@ -9,7 +9,7 @@
 use std::fs;
 use std::io::Write;
 use std::os::unix::process::ExitStatusExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use luaubundle::Source;
@@ -23,6 +23,8 @@ use crate::pyjson;
 
 /// The detail of a failed child with no stderr text.
 const NO_ERROR_TEXT: &str = "no error text; see preceding phase lines";
+/// A side-by-side run's script, beside the virtual runner: this and its job number.
+const JOB_SCRIPT_STEM: &str = "PreparedExport-";
 
 /// The compiler's records: those without data (coverage and Kit reads) and the prepared tracks.
 #[derive(Debug, Default)]
@@ -38,35 +40,74 @@ pub fn say(out: &mut dyn Write, line: &str) -> Result<()> {
         .map_err(|e| error::os(&e, None))
 }
 
+/// The compiler bundled once, run in a private copy of `studio/` that every run of it shares: each run writes its own
+/// script (the bundle and its data arguments) beside the virtual runner's path and keeps its own stderr file.
+#[derive(Debug)]
+pub struct Compiler {
+    repo: PathBuf,
+    plain: bool,
+    bundled: String,
+    temp: luaubundle::TempDir,
+    script: PathBuf,
+}
+
+impl Compiler {
+    /// Bundles the compiler with Kit's chunk and the stubs' host and mirrors `studio/` for its runs.
+    pub fn new(repo: &Path, plain: bool) -> Result<Self> {
+        let source = py::read_text(&repo.join(RUNNER))?;
+        let bundled = luaubundle::bundle_text(repo, &source, &[Source::Kit, Source::File(STUBS_HOST)])?;
+        let temp = luaubundle::TempDir::new(TEMP_PREFIX)?;
+        let script = luaubundle::mirror(repo, temp.path(), Path::new(VIRTUAL_RUNNER))?;
+        Ok(Self {
+            repo: repo.to_path_buf(),
+            plain,
+            bundled,
+            temp,
+            script,
+        })
+    }
+
+    /// Runs the compiler with `arguments` (the mode first, then its data arguments, each a string); `job` names the run's
+    /// own script and stderr file, so runs of one compiler can be side by side (`None` is the virtual runner's own path).
+    pub fn run(&self, job: Option<usize>, arguments: &[&str], out: &mut dyn Write) -> Result<Records> {
+        let arguments: Vec<String> = arguments.iter().map(|a| pyjson::dumps_str_unicode(a)).collect();
+        let bundled = luaubundle::with_args(&self.bundled, &arguments);
+        let (script, stderr) = match job {
+            None => (self.script.clone(), self.temp.path().join(STDERR_NAME)),
+            Some(n) => (
+                self.script.with_file_name(format!("{JOB_SCRIPT_STEM}{n}.luau")),
+                self.temp.path().join(format!("{n}-{STDERR_NAME}")),
+            ),
+        };
+        fs::write(&script, bundled).map_err(|e| error::os(&e, Some(&script)))?;
+        let result = execute(luaubundle::luau_command(&self.repo, &script, self.plain), &stderr, out);
+        if job.is_some() {
+            let _ = fs::remove_file(&script);
+        }
+        result
+    }
+}
+
 /// Runs the compiler in `mode` with `extra` data arguments (each a string), plain when asked.
 pub fn run_compiler(repo: &Path, mode: &str, extra: &[&str], plain: bool, out: &mut dyn Write) -> Result<Records> {
-    let source = py::read_text(&repo.join(RUNNER))?;
-    let bundled = luaubundle::bundle_text(repo, &source, &[Source::Kit, Source::File(STUBS_HOST)])?;
-    let arguments: Vec<String> = std::iter::once(mode)
-        .chain(extra.iter().copied())
-        .map(pyjson::dumps_str_unicode)
-        .collect();
-    let bundled = luaubundle::with_args(&bundled, &arguments);
-    let temp = luaubundle::TempDir::new(TEMP_PREFIX)?;
-    let script = luaubundle::mirror(repo, temp.path(), Path::new(VIRTUAL_RUNNER))?;
-    fs::write(&script, bundled).map_err(|e| error::os(&e, Some(&script)))?;
+    let arguments: Vec<&str> = std::iter::once(mode).chain(extra.iter().copied()).collect();
+    Compiler::new(repo, plain)?.run(None, &arguments, out)
+}
+
+/// The run of the luau command: the records it prints, its lines passed to `out`, its failure.
+fn execute(command: std::process::Command, stderr_path: &Path, out: &mut dyn Write) -> Result<Records> {
     let mut records = Records::default();
     let mut parse_failure: Option<Error> = None;
     let mut write_failure: Option<Error> = None;
-    let streamed = luaubundle::stream(
-        luaubundle::luau_command(repo, &script, plain),
-        &temp.path().join(STDERR_NAME),
-        |line| {
-            if write_failure.is_some() {
-                return;
-            }
-            let result = take_line(line, &mut records, &mut parse_failure, out);
-            if let Err(e) = result {
-                write_failure = Some(e);
-            }
-        },
-    )?;
-    drop(temp);
+    let streamed = luaubundle::stream(command, stderr_path, |line| {
+        if write_failure.is_some() {
+            return;
+        }
+        let result = take_line(line, &mut records, &mut parse_failure, out);
+        if let Err(e) = result {
+            write_failure = Some(e);
+        }
+    })?;
     if let Some(e) = write_failure {
         return Err(e);
     }
@@ -113,6 +154,7 @@ fn take_line(line: &str, records: &mut Records, parse_failure: &mut Option<Error
             return Ok(());
         }
     };
+    floats(&mut record);
     if py::contains(&record, keys::DATA)? {
         if let Value::Object(map) = &mut record {
             map.insert(keys::TRANSPORT_BYTES.to_owned(), Value::from(encoded.len()));
@@ -125,4 +167,25 @@ fn take_line(line: &str, records: &mut Records, parse_failure: &mut Option<Error
         out,
         &format!("PHASE parse record done seconds={:.6}", started.elapsed().as_secs_f64()),
     )
+}
+
+/// Every integer of `value` as the float Python reads it (`json.loads(.., parse_int=float)`).
+fn floats(value: &mut Value) {
+    match value {
+        Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                *value = float_value(i as f64);
+            } else if let Some(u) = n.as_u64() {
+                *value = float_value(u as f64);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(floats),
+        Value::Object(map) => map.values_mut().for_each(floats),
+        _ => {}
+    }
+}
+
+/// A float as a JSON number (an integer-valued one stays a float).
+fn float_value(x: f64) -> Value {
+    serde_json::Number::from_f64(x).map_or(Value::Null, Value::Number)
 }

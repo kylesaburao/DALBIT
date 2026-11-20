@@ -24,6 +24,14 @@ pub fn dumps_sorted(value: &Value) -> String {
     out
 }
 
+/// `json.dumps(value, sort_keys=True, indent=2)`, `ensure_ascii` on: one item per line, `": "` after a key.
+#[must_use]
+pub fn dumps_indented(value: &Value) -> String {
+    let mut out = String::new();
+    write_indented(value, 0, &mut out);
+    out
+}
+
 /// `json.dumps(text, ensure_ascii=False)`.
 #[must_use]
 pub fn dumps_str_unicode(text: &str) -> String {
@@ -70,6 +78,38 @@ fn write_value(value: &Value, out: &mut String) {
             }
             out.push('}');
         }
+    }
+}
+
+/// The width of one indent level.
+const INDENT: usize = 2;
+
+fn write_indented(value: &Value, depth: usize, out: &mut String) {
+    let inner = " ".repeat(INDENT * (depth + 1));
+    match value {
+        Value::Array(items) if !items.is_empty() => {
+            out.push_str("[\n");
+            for (i, item) in items.iter().enumerate() {
+                out.push_str(&inner);
+                write_indented(item, depth + 1, out);
+                out.push_str(if i + 1 < items.len() { ",\n" } else { "\n" });
+            }
+            out.push_str(&" ".repeat(INDENT * depth));
+            out.push(']');
+        }
+        Value::Object(map) if !map.is_empty() => {
+            out.push_str("{\n");
+            for (i, (key, item)) in map.iter().enumerate() {
+                out.push_str(&inner);
+                write_str(key, true, out);
+                out.push_str(": ");
+                write_indented(item, depth + 1, out);
+                out.push_str(if i + 1 < map.len() { ",\n" } else { "\n" });
+            }
+            out.push_str(&" ".repeat(INDENT * depth));
+            out.push('}');
+        }
+        other => write_value(other, out),
     }
 }
 
@@ -124,5 +164,14 @@ mod tests {
             r#"{"a":"\u00e9\u007f\ud83d\ude00\"\\\n\u0001","b":[1,2.5,null,true,1e+16]}"#
         );
         assert_eq!(dumps_str_unicode("a\nb\u{7f}é\u{1f}"), "\"a\\nb\u{7f}é\\u001f\"");
+    }
+
+    /// Expected text from Python 3: `json.dumps(v, sort_keys=True, indent=2)`.
+    #[test]
+    fn the_indented_form_matches_python() {
+        assert_eq!(
+            dumps_indented(&json!({"b": [], "a": {"x": [1.5, {"y": null}], "z": {}}, "c": "é"})),
+            "{\n  \"a\": {\n    \"x\": [\n      1.5,\n      {\n        \"y\": null\n      }\n    ],\n    \"z\": {}\n  },\n  \"b\": [],\n  \"c\": \"\\u00e9\"\n}"
+        );
     }
 }

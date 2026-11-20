@@ -1,4 +1,5 @@
 //! The `numerics` binary (the crate's docs are its contract):
+//!   numerics generate [--plain] [--first]   the package from the compiler's tracks; writes the modules and the manifest
 //!   numerics check [--plain] [--first]   the package against the show inputs; writes nothing
 //!   numerics state [--plain]             the show data files' digests and the current Kit read digests, as JSON
 
@@ -8,10 +9,13 @@ use std::process::{self, Command};
 
 use numerics::check::{check_package, current_state};
 use numerics::error::Error;
+use numerics::generate::{Options, generate};
+use numerics::jobs::Workers;
 use numerics::{py, pyjson};
 
 /// The program's name in its lines, its subcommands and options.
 const PROGRAM: &str = "numerics";
+const GENERATE: &str = "generate";
 const CHECK: &str = "check";
 const STATE: &str = "state";
 const PLAIN: &str = "--plain";
@@ -24,7 +28,9 @@ const FAIL_EXIT: i32 = 1;
 const USAGE_EXIT: i32 = 2;
 
 fn usage() -> String {
-    format!("usage: {PROGRAM} {CHECK} [{PLAIN}] [{FIRST}] | {PROGRAM} {STATE} [{PLAIN}]")
+    format!(
+        "usage: {PROGRAM} {GENERATE} [{PLAIN}] [{FIRST}] | {PROGRAM} {CHECK} [{PLAIN}] [{FIRST}] | {PROGRAM} {STATE} [{PLAIN}]"
+    )
 }
 
 /// The repo: the working folder's git top folder.
@@ -50,8 +56,8 @@ fn main() {
     };
     let plain = options.iter().any(|o| o == PLAIN);
     let first = options.iter().any(|o| o == FIRST);
-    let known = |o: &String| o == PLAIN || (command == CHECK && o == FIRST);
-    if !(command == CHECK || command == STATE) || !options.iter().all(known) {
+    let known = |o: &String| o == PLAIN || (command != STATE && o == FIRST);
+    if !(command == GENERATE || command == CHECK || command == STATE) || !options.iter().all(known) {
         eprintln!("{}", usage());
         process::exit(USAGE_EXIT);
     }
@@ -62,9 +68,12 @@ fn main() {
             process::exit(USAGE_EXIT);
         }
     };
-    let stdout = io::stdout();
-    let mut out = stdout.lock();
-    let result = if command == CHECK {
+    // not locked: the slot pool prints its waiting lines on stdout from the generator's worker threads
+    let mut out = io::stdout();
+    let result = if command == GENERATE {
+        Workers::machine(|name| std::env::var_os(name))
+            .and_then(|workers| generate(&repo, Options { first, plain }, &workers, &mut out))
+    } else if command == CHECK {
         check_package(&repo, first, plain, &mut out)
     } else {
         current_state(&repo, plain, &mut out).and_then(|state| {
@@ -79,7 +88,6 @@ fn main() {
         }
     };
     let _ = out.flush();
-    drop(out);
     process::exit(code);
 }
 
