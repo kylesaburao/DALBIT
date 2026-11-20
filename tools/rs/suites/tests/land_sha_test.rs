@@ -2,7 +2,8 @@
 //! as the director would) and a worktree on branch `builder` holding three commits (two code files, then a regenerated
 //! page), with main moved past the builder's fork point by one commit of its own. Stubs for the gate, which_suites and
 //! the suites record their calls and the folder they ran in. The driver sources land.sh's functions (every line before
-//! its trap loop) and points its tool constants at the stubs, as `land_docs_test` does; the real gate is never run.
+//! its trap loop) and points its tool constants at the stubs and its landing folder (LAND_SHA_DIR) at the fixture's
+//! own, as `land_docs_test` does; the real gate is never run.
 //!
 //! - `a_single_sha_lands_on_main`: one commit of the builder's branch is cherry-picked onto the moved main and pushed
 //!   (origin's main is a new sha holding main's own commit, the picked one and nothing else of the branch), the checks
@@ -16,10 +17,17 @@
 //!   clears it.
 //! - `a_bad_command_line_or_commit_stops`: `--sha` with no value or beside a branch exits 2; a name that is no commit
 //!   stops at step 1.
-//! - `a_signal_removes_the_temporary_worktree`: a TERM while the gate runs ends the landing with STOPPED and exit 143,
-//!   and the temporary worktree and branch are gone.
+//! - `a_signal_leaves_the_landing_tree_detached_and_clean`: a TERM while the gate runs ends the landing with STOPPED
+//!   and exit 143, and the landing worktree is detached at the tested main, clean, with no temporary branch.
+//! - `two_landings_reuse_the_landing_tree`: both landings run their checks in the same folder, an ignored file in it
+//!   survives, an untracked file, a modified tracked file and a stale temporary branch are gone.
+//! - `a_folder_that_is_no_worktree_is_recreated`: the landing folder holds a stray file and is no worktree; the landing
+//!   replaces it with a worktree and lands.
+//! - `a_second_landing_waits_for_the_lock`: with the lock held, a landing prints one `waiting:` line, then lands once
+//!   the holder lets go.
 //!
-//! Every landing ends with the temporary worktree's folder and branch gone and `git worktree list` as it was.
+//! Every landing ends with the landing worktree detached at the tested main (origin's main before the landing), clean
+//! and with no temporary branch; its folder stays.
 //!
 //! Run: cargo test -p suites --test land_sha_test
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -31,6 +39,17 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 const OLD_FILE: &str = "studio/x/Old.luau";
+/// The fixture's .gitignore holds this name: a file only the landing worktree has, which a landing must keep.
+const IGNORED_FILE: &str = "cache.ignored";
+const UNTRACKED_FILE: &str = "stray.txt";
+/// The fixture's landing folder, in its folder, as the driver's LAND_SHA_DIR names it (and the lock and tree in it).
+const LAND_DIR: &str = "land-sha";
+const LAND_TREE: &str = "tree";
+const LAND_LOCK: &str = "lock";
+/// How long a test holds the landing lock, and how long it waits for a holder to have taken it.
+const LOCK_HOLD_S: &str = "3";
+const LOCK_WAIT: Duration = Duration::from_secs(30);
+const WAITING_LINE: &str = "waiting: another --sha landing holds ";
 const ONE_FILE: &str = "studio/x/One.luau";
 const TWO_FILE: &str = "studio/x/Two.luau";
 const GENERATED_FILE: &str = "studio/z/Page.luau";
@@ -59,6 +78,7 @@ source =(sed '/^for sig in \$STOP_SIGNALS/,$d' $land_sh)
 GATE[1]=$stubs/gate
 WHICH=($stubs/which)
 RUN_LINE=$stubs/suites
+LAND_SHA_DIR=${stubs:h}/land-sha
 PLACES=$stubs/places.sh
 SHOW_GENERATOR=$stubs/generate.py
 RUST_OUTSIDE=$stubs/outside.txt
@@ -152,6 +172,7 @@ fn fixture(name: &str, moved_path: &str, moved_text: &str) -> Fixture {
     let builder = dir.join("builder");
     fs::create_dir_all(&main).unwrap();
     git(&main, &["init", "-q", "-b", "main"]);
+    write(&main.join(".gitignore"), &format!("{IGNORED_FILE}\n"));
     let base = commit(&main, OLD_FILE, "--!strict\nreturn 1\n", "base");
     git(&dir, &["init", "-q", "--bare", "-b", "main", origin.to_str().unwrap()]);
     git(&main, &["remote", "add", "origin", origin.to_str().unwrap()]);
@@ -219,14 +240,18 @@ impl Fixture {
         }
     }
 
-    /// The caller's checkout as a landing must leave it: its branch, HEAD, status and the worktrees of the repo.
+    /// The caller's checkout as a landing must leave it: its branch, HEAD and status.
     fn caller_state(&self) -> Vec<String> {
         vec![
             git(&self.main, &["branch", "--show-current"]),
             git(&self.main, &["rev-parse", "HEAD"]),
             git(&self.main, &["status", "--porcelain"]),
-            git(&self.main, &["worktree", "list", "--porcelain"]),
         ]
+    }
+
+    /// The landing worktree's folder.
+    fn tree(&self) -> PathBuf {
+        self.dir.join(LAND_DIR).join(LAND_TREE)
     }
 
     /// The recording stubs that were called.
@@ -258,16 +283,31 @@ impl Fixture {
             .success()
     }
 
-    /// The temporary worktree is gone: no branch of land.sh's, no folder a stub ran in that still exists.
-    fn assert_temp_gone(&self, context: &str) {
+    /// The landing worktree after a landing: every folder a stub ran in is it, its HEAD is detached at origin's main
+    /// before the landing (`moved`), it has no change and the repo has no temporary branch.
+    fn assert_tree_idle(&self, context: &str) {
+        let tree = fs::canonicalize(self.tree()).unwrap();
         let branches = git(&self.main, &["branch", "--list", &format!("{TEMP_PREFIX}*")]);
         assert!(branches.is_empty(), "{context}: temporary branch left: {branches}");
+        assert_eq!(git(&tree, &["rev-parse", "HEAD"]), self.moved, "{context}: HEAD");
+        let attached = isolated("git", &tree)
+            .args(["symbolic-ref", "-q", "HEAD"])
+            .stdout(Stdio::null())
+            .status()
+            .unwrap()
+            .success();
+        assert!(!attached, "{context}: HEAD is on a branch");
+        assert_eq!(git(&tree, &["status", "--porcelain"]), "", "{context}: not clean");
         for name in RECORDED {
             let Ok(pwds) = fs::read_to_string(self.dir.join(format!("{name}.pwd"))) else {
                 continue;
             };
             for folder in pwds.lines() {
-                assert!(!Path::new(folder).exists(), "{context}: {folder} still exists");
+                assert_eq!(
+                    fs::canonicalize(folder).unwrap(),
+                    tree,
+                    "{context}: {name} ran elsewhere"
+                );
             }
         }
     }
@@ -296,7 +336,7 @@ fn a_single_sha_lands_on_main() {
     assert!(f.origin_has(TWO_FILE) && f.origin_has(MAIN_FILE));
     assert!(!f.origin_has(ONE_FILE), "only the named commit lands");
     assert_eq!(f.caller_state(), before);
-    f.assert_temp_gone("single");
+    f.assert_tree_idle("single");
     f.done();
 }
 
@@ -322,7 +362,7 @@ fn a_range_lands_in_order() {
         landing.out
     );
     assert_eq!(f.caller_state(), before);
-    f.assert_temp_gone("range");
+    f.assert_tree_idle("range");
     f.done();
 }
 
@@ -345,7 +385,7 @@ fn a_cherry_pick_conflict_stops_naming_the_files() {
     assert!(f.called().is_empty(), "stubs called: {:?}", f.called());
     assert_eq!(f.origin_main(), origin_before);
     assert_eq!(f.caller_state(), before);
-    f.assert_temp_gone("conflict");
+    f.assert_tree_idle("conflict");
     f.done();
 }
 
@@ -366,7 +406,7 @@ fn a_dry_run_pushes_nothing() {
     assert_eq!(f.called(), RECORDED, "the checks run on a dry run: {}", landing.out);
     assert_eq!(f.origin_main(), origin_before);
     assert_eq!(f.caller_state(), before);
-    f.assert_temp_gone("dry");
+    f.assert_tree_idle("dry");
     f.done();
 }
 
@@ -383,7 +423,7 @@ fn a_commit_main_already_holds_has_nothing_to_land() {
     );
     assert!(f.called().is_empty(), "stubs called: {:?}", f.called());
     assert_eq!(f.origin_main(), origin_before);
-    f.assert_temp_gone("held");
+    f.assert_tree_idle("held");
     f.done();
 }
 
@@ -403,12 +443,12 @@ fn a_generated_page_needs_the_director_unless_cleared() {
     );
     assert!(f.called().is_empty(), "stubs called: {:?}", f.called());
     assert_eq!(f.origin_main(), origin_before);
-    f.assert_temp_gone("stopped");
+    f.assert_tree_idle("stopped");
     let cleared = f.land(&["--director", "--sha", &f.generated]);
     assert_eq!(cleared.code, 0, "{}", cleared.out);
     assert!(cleared.out.contains("director cleared: "), "{}", cleared.out);
     assert_eq!(f.subjects(), [SUBJECT_GENERATED, SUBJECT_MAIN]);
-    f.assert_temp_gone("cleared");
+    f.assert_tree_idle("cleared");
     f.done();
 }
 
@@ -436,12 +476,12 @@ fn a_bad_command_line_or_commit_stops() {
     }
     assert!(f.called().is_empty(), "stubs called: {:?}", f.called());
     assert_eq!(f.origin_main(), origin_before);
-    f.assert_temp_gone("usage");
+    assert!(!f.tree().exists(), "a stop before step 1 makes no landing worktree");
     f.done();
 }
 
 #[test]
-fn a_signal_removes_the_temporary_worktree() {
+fn a_signal_leaves_the_landing_tree_detached_and_clean() {
     let f = plain("signal");
     stub(&f.dir.join("stubs/gate"), &format!("{RECORD}{GATE_HANG}"));
     let origin_before = f.origin_main();
@@ -458,10 +498,10 @@ fn a_signal_removes_the_temporary_worktree() {
         assert!(started.elapsed() < SIGNAL_WAIT, "the gate never started");
         std::thread::sleep(Duration::from_millis(50));
     }
-    let temp_folder = fs::read_to_string(f.dir.join("gate.pwd")).unwrap().trim().to_owned();
+    let tree = fs::canonicalize(f.tree()).unwrap();
     assert!(
-        Path::new(&temp_folder).exists(),
-        "the gate runs in the temporary worktree"
+        git(&tree, &["branch", "--show-current"]).starts_with(TEMP_PREFIX),
+        "the gate runs on the temporary branch"
     );
     Command::new("kill")
         .args(["-TERM", &child.id().to_string()])
@@ -471,9 +511,78 @@ fn a_signal_removes_the_temporary_worktree() {
     let out = fs::read_to_string(&log).unwrap();
     assert_eq!(code, TERM_EXIT, "{out}");
     assert!(out.contains("STOPPED by signal SIGTERM"), "{out}");
-    assert!(!Path::new(&temp_folder).exists(), "{temp_folder} left behind");
     assert_eq!(f.origin_main(), origin_before);
     assert_eq!(f.caller_state(), before);
-    f.assert_temp_gone("signal");
+    f.assert_tree_idle("signal");
+    f.done();
+}
+
+#[test]
+fn two_landings_reuse_the_landing_tree() {
+    let f = plain("reuse");
+    let first = f.land(&["--sha", &f.one]);
+    assert_eq!(first.code, 0, "{}", first.out);
+    f.assert_tree_idle("first");
+    let tree = f.tree();
+    write(&tree.join(IGNORED_FILE), "kept");
+    write(&tree.join(UNTRACKED_FILE), "removed");
+    write(&tree.join(OLD_FILE), "modified");
+    git(&tree, &["checkout", "-q", "-b", &format!("{TEMP_PREFIX}999")]);
+    let before = f.origin_main();
+    let second = f.land(&["--sha", &f.two]);
+    assert_eq!(second.code, 0, "{}", second.out);
+    assert!(!second.out.contains(WAITING_LINE), "{}", second.out);
+    assert_eq!(fs::read_to_string(tree.join(IGNORED_FILE)).unwrap(), "kept");
+    assert!(!tree.join(UNTRACKED_FILE).exists());
+    assert_eq!(
+        fs::read_to_string(tree.join(OLD_FILE)).unwrap(),
+        "--!strict\nreturn 1\n"
+    );
+    assert_eq!(f.subjects(), [SUBJECT_TWO, SUBJECT_ONE, SUBJECT_MAIN]);
+    let pwds = fs::read_to_string(f.dir.join("gate.pwd")).unwrap();
+    let folders: Vec<_> = pwds.lines().map(|l| fs::canonicalize(l).unwrap()).collect();
+    assert_eq!(folders.len(), 2, "{pwds}");
+    assert_eq!(folders[0], folders[1], "both landings ran in one folder");
+    // the tree is detached at the main the second landing tested, which the first landing pushed
+    assert_eq!(git(&tree, &["rev-parse", "HEAD"]), before);
+    assert_eq!(git(&tree, &["status", "--porcelain"]), "");
+    assert!(git(&f.main, &["branch", "--list", &format!("{TEMP_PREFIX}*")]).is_empty());
+    f.done();
+}
+
+#[test]
+fn a_folder_that_is_no_worktree_is_recreated() {
+    let f = plain("stray");
+    write(&f.tree().join("junk.txt"), "not a worktree");
+    let landing = f.land(&["--sha", &f.two]);
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    assert!(!f.tree().join("junk.txt").exists());
+    assert_eq!(f.subjects(), [SUBJECT_TWO, SUBJECT_MAIN]);
+    f.assert_tree_idle("stray");
+    f.done();
+}
+
+#[test]
+fn a_second_landing_waits_for_the_lock() {
+    let f = plain("wait");
+    let land_dir = f.dir.join(LAND_DIR);
+    let held = f.dir.join("held");
+    let hold = format!(
+        "zmodload zsh/system; mkdir -p {dir}; : >> {dir}/{LAND_LOCK}; zsystem flock -f fd {dir}/{LAND_LOCK}; : > {held}; sleep {LOCK_HOLD_S}",
+        dir = land_dir.display(),
+        held = held.display()
+    );
+    let mut holder = Command::new("zsh").args(["-c", &hold]).spawn().unwrap();
+    let started = Instant::now();
+    while !held.exists() {
+        assert!(started.elapsed() < LOCK_WAIT, "the holder never took the lock");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let landing = f.land(&["--sha", &f.two]);
+    holder.wait().unwrap();
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    assert_eq!(landing.out.matches(WAITING_LINE).count(), 1, "{}", landing.out);
+    assert_eq!(f.subjects(), [SUBJECT_TWO, SUBJECT_MAIN]);
+    f.assert_tree_idle("wait");
     f.done();
 }

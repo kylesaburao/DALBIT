@@ -28,8 +28,8 @@
 #      and no suite, Rust check or gate reruns for what main changed. A clean rebase pushes at once; a conflict in any
 #      file stops, naming the files. Then git push origin <branch>:main, a fast-forward or nothing (never forced); a
 #      rejected push repeats the fetch, the catch-up and the push, up to PUSH_RETRIES retries. Once origin's main is
-#      the pushed sha, it deletes this worktree's own cargo target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry
-#      run or a failed landing keeps it;
+#      the pushed sha, a branch landing deletes its worktree's own cargo target (OWN_TARGET, tools/rs/README.md
+#      "mtargets"); a dry run, a failed landing and --sha (whose worktree persists) keep it;
 #   5. a five-line summary: suites (and the Rust check), gate (for a docs-only range, DOCS_SUITES_LINE and
 #      DOCS_GATE_LINE), main's sha, what the director must do; after a push of a range that deletes and adds in one
 #      folder, then the disk side of the Source-size check (msizes, run here at the landed sha, its TSV in the logs
@@ -37,18 +37,23 @@
 # Logs go to a new temp dir, named in each stop line. A branch landing never runs in the main checkout or a served
 # test-place checkout.
 # --sha lands a commit, or a range `a..b` (oldest first, no merge commits), from any branch of this repo: the director's
-# landing of a builder's commit. Step 1 is a fetch, then a disposable worktree in a temp dir (git worktree add -b
-# TEMP_BRANCH_PREFIX<pid>, from origin/main's sha, the tested main) and `git cherry-pick --empty=drop` of the commits
-# there; a conflict aborts the cherry-pick and stops, naming the files, and a pick that leaves nothing stops as
-# "nothing to land". Steps 2 to 5 are the branch landing's own functions on that worktree, with no check added, so
-# --director and --dry-run mean the same. The disposable worktree is the safer home: the caller's checkout, the main
-# checkout too, never changes (no HEAD move, no index or file write, no clean tree needed), so a crash, a stop or a
-# signal leaves nothing to repair there; the checks run on a tree that holds exactly origin/main plus the commits. Its cost is a
-# cold first build there of the gate (and of check.sh's crates when the range touches tools/rs/), since a fresh folder has
-# no cargo target; which_suites and run_suites take the machine's prebuilt binaries by content. The worktree
-# and its branch are removed on every exit, a TERM or INT included (temp_clean, run from on_signal too). The commits keep
-# their messages (no `-x` line) and the push is the temporary branch's tip, so main's history holds the cherry-picks,
-# not the builder's own shas.
+# landing of a builder's commit. Step 1 is a fetch, then the persistent landing worktree, one folder for the machine
+# (LAND_SHA_DIR/LAND_SHA_TREE_NAME, beside its lock file LAND_SHA_LOCK_NAME), made on first use by git worktree add
+# --detach, and `git cherry-pick --empty=drop` of the commits onto a temporary branch (TEMP_BRANCH_PREFIX<pid>) there,
+# from origin/main's sha, the tested main. A second --sha landing waits on the lock and prints one line saying so. A
+# folder that isn't a worktree of this repo is recreated. A landing first clears what a killed one left (a pick or
+# rebase in progress, an index.lock, a stale temporary branch), then runs `git checkout --detach --force` of the tested
+# main and `git clean -fdq`, which keeps ignored files: the folder keeps its gate target (the gate wrapper keys one by
+# the checkout's path, tools/rs/bin/code_quality) and its tools/rs/target (step 4 keeps OWN_TARGET here), and checkout
+# rewrites only the files that differ, so both rebuild incrementally. A conflict aborts the cherry-pick and stops,
+# naming the files, and a pick that leaves nothing stops as "nothing to land". Steps 2 to 5 are the branch landing's own
+# functions on that worktree, with no check added, so --director and --dry-run mean the same. The caller's checkout,
+# the main checkout too, never changes (no HEAD move, no index or file write, no clean tree needed), so a crash, a stop
+# or a signal leaves nothing to repair there; the checks run on a tree that holds exactly origin/main plus the
+# commits. On every exit, a TERM or INT included (temp_clean, run from on_signal too), the worktree's pick or rebase is
+# aborted, its HEAD detached at the tested main, the temporary branch deleted and the lock released; the folder stays.
+# The commits keep their messages (no `-x` line) and the push is the temporary branch's tip, so main's history holds the
+# cherry-picks, not the builder's own shas.
 # A stop takes the whole tree (docs/BUILDER.md "Heavy runs" item 4): each long child (git fetch, rebase and push,
 # which_suites, run_suites, check.sh, the gate) runs through child(), as the leader of a process group of its own
 # (NEW_GROUP), in the background while land.sh waits on it, so a trap runs at once. On TERM or INT, land.sh sends
@@ -58,6 +63,7 @@
 # short git reads in $(...) aren't children of their own; a trap waits for the one running to end.
 set -u
 zmodload zsh/datetime  # EPOCHREALTIME, for a stop's grace period
+zmodload zsh/system    # zsystem flock, for --sha's landing lock
 
 GATE=(tools/rs/bin/code_quality)  # ratchets against the merge-base with origin/main (docs/ops/gates.md "Code quality")
 WHICH=(tools/rs/bin/which_suites)  # builds the Rust tool from this checkout, then runs it
@@ -91,9 +97,14 @@ SIGNAL_EXIT_BASE=128  # a stopped landing exits with this plus the signal's numb
 STOP_SIGNALS=(TERM INT)
 RUNNING=()            # the pids of the children running now, each its group's leader (child, stop_children)
 TEMP_BRANCH_PREFIX=land-sha-  # --sha's temporary branch is this plus the landing's pid
-TEMP_REPO=""          # --sha's temporary worktree: the checkout it was made from, its folder and its branch, while it exists
-TEMP_TREE=""
+LAND_SHA_DIR=/private/tmp/moonlight-land-sha  # the machine's shared temp state for --sha: its landing worktree and lock
+LAND_SHA_TREE_NAME=tree  # in LAND_SHA_DIR: the persistent landing worktree
+LAND_SHA_LOCK_NAME=lock  # in LAND_SHA_DIR: the lock one --sha landing at a time holds
+TEMP_REPO=""          # --sha's landing worktree while a landing holds it: the repo it belongs to, its folder, the tested
+TEMP_TREE=""          # main (a sha) it detaches at on exit, and the temporary branch
+TEMP_SHA=""
 TEMP_BRANCH=""
+LAND_LOCK_FD=""       # the open lock file's descriptor while the landing holds the lock
 exec {LAND_OUT}>&1    # land.sh's own stdout: a trap runs inside a child's redirections, so the STOPPED line goes here
 
 child() {  # runs "$@" through NEW_GROUP in the background and waits on it; its exit code. Redirections go on the call.
@@ -348,7 +359,7 @@ land_steps() {  # steps 2 to 5 on the checkout the caller (land_branch, land_com
     done
     local remote=$(git ls-remote origin refs/heads/main | cut -f1)
     [[ $remote == $sha ]] || { stop 4 "pushed, but origin main is $remote, not $sha"; return 1 }
-    [[ -d $top/$OWN_TARGET && ! -L $top/$OWN_TARGET ]] && rm -rf -- $top/$OWN_TARGET
+    (( ${keep_own_target:-0} )) || { [[ -d $top/$OWN_TARGET && ! -L $top/$OWN_TARGET ]] && rm -rf -- $top/$OWN_TARGET }
     head_line="LANDED $label on main"
     main_line="main: $sha"
   fi
@@ -412,35 +423,85 @@ commits_of() {  # the commits $2 names in repo $1, oldest first, one sha per lin
   print -r -- $shas
 }
 
-temp_clean() {  # removes land_commits' temporary worktree and branch (TEMP_*); idempotent, never fails, any exit
-  [[ -n $TEMP_TREE ]] || return 0
-  local tree=$TEMP_TREE repo=$TEMP_REPO name=$TEMP_BRANCH
-  TEMP_TREE=""
-  cd $repo 2>/dev/null || cd /
-  git -C $repo worktree remove --force $tree > /dev/null 2>&1
-  [[ -d $tree ]] && rm -rf -- $tree
-  git -C $repo worktree prune > /dev/null 2>&1
-  git -C $repo branch -D -q $name > /dev/null 2>&1
+tree_reset() {  # worktree $1 as a landing leaves it: a pick or rebase in progress aborted, a stale index.lock gone (the
+                # holder of LAND_SHA_LOCK has no git running), HEAD detached at sha $2, untracked files gone, ignored
+                # ones kept; nonzero when the checkout fails
+  local tree=$1 sha=$2
+  git -C $tree cherry-pick --abort > /dev/null 2>&1
+  git -C $tree rebase --abort > /dev/null 2>&1
+  rm -f -- "$(git -C $tree rev-parse --path-format=absolute --git-path index.lock 2>/dev/null)"
+  git -C $tree checkout -q --detach --force $sha > /dev/null 2>&1 || return 1
+  git -C $tree clean -fdq > /dev/null 2>&1
+  return 0
+}
+
+temp_clean() {  # leaves land_commits' landing worktree as tree_reset does, deletes its temporary branch and releases
+                # the lock (TEMP_*, LAND_LOCK_FD); keeps the folder; idempotent, never fails, any exit
+  if [[ -n $TEMP_TREE ]]; then
+    local tree=$TEMP_TREE repo=$TEMP_REPO name=$TEMP_BRANCH sha=$TEMP_SHA
+    TEMP_TREE=""
+    cd $repo 2>/dev/null || cd /
+    [[ -e $tree/.git ]] && tree_reset $tree $sha
+    git -C $repo branch -D -q $name > /dev/null 2>&1
+  fi
+  if [[ -n $LAND_LOCK_FD ]]; then
+    zsystem flock -u $LAND_LOCK_FD
+    LAND_LOCK_FD=""
+  fi
+  return 0
+}
+
+take_land_lock() {  # LAND_SHA_DIR's lock, exclusive; one line first when another --sha landing holds it; sets LAND_LOCK_FD
+  local lock=$LAND_SHA_DIR/$LAND_SHA_LOCK_NAME
+  mkdir -p $LAND_SHA_DIR && : >> $lock || return 1
+  if ! zsystem flock -t 0 -f LAND_LOCK_FD $lock 2> /dev/null; then
+    print -r -- "waiting: another --sha landing holds $lock; this one starts when it ends"
+    zsystem flock -f LAND_LOCK_FD $lock || return 1
+  fi
+  return 0
+}
+
+land_tree() {  # the landing worktree $LAND_SHA_DIR/$LAND_SHA_TREE_NAME of repo checkout $1 (the caller's), at sha $2,
+               # detached and clean: made when it is missing or isn't a worktree of this repo, else reset; log $3; on
+               # failure sets the caller's why
+  local caller=$1 sha=$2 log=$3 tree=$LAND_SHA_DIR/$LAND_SHA_TREE_NAME stale
+  local common=$(git -C $caller rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+  local have=""
+  [[ -e $tree/.git ]] && have=$(git -C $tree rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+  if [[ -n $have && ${have:A} == ${common:A} && $(git -C $tree rev-parse --show-toplevel 2>/dev/null) == ${tree:A} ]]; then
+    tree_reset $tree $sha || { why="git checkout of $sha in $tree failed"; return 1 }
+  else
+    [[ -e $tree || -L $tree ]] && rm -rf -- $tree
+    git -C $caller worktree prune > /dev/null 2>&1
+    child git -C $caller worktree add -q --detach $tree $sha > $log 2>&1 || { why="git worktree add failed ($log)"; return 1 }
+  fi
+  # a killed landing's temporary branch (the lock means no other landing has one)
+  for stale in ${(f)"$(git -C $caller for-each-ref --format='%(refname:short)' "refs/heads/$TEMP_BRANCH_PREFIX*")"}; do
+    git -C $caller branch -D -q $stale > /dev/null 2>&1
+  done
   return 0
 }
 
 land_commits() {  # --sha: the commit or range land's from names, from any branch of this repo, cherry-picked onto a
-                  # temporary branch from origin/main in a disposable worktree, then land_steps (step 1 is the fetch
-                  # and the cherry-pick). The caller's checkout (any, the main checkout too) is never changed: its HEAD,
-                  # index and files stay as they are, and a crash or signal leaves only the temporary folder
+                  # temporary branch from origin/main in the persistent landing worktree (land_tree) under its lock,
+                  # then land_steps (step 1 is the fetch and the cherry-pick). The caller's checkout (any, the main
+                  # checkout too) is never changed: its HEAD, index and files stay as they are
   local caller logs=$(mktemp -d -t moonlight-land) tested top label=$from rerun="--sha $from" why
   local -a shas conflicted
+  local keep_own_target=1  # land_steps leaves the worktree's cargo target: the next landing builds on it
   caller=$(git rev-parse --show-toplevel 2>/dev/null) || { stop 0 "not inside a git checkout"; return 1 }
   child git -C $caller fetch -q origin || { stop 1 "git fetch origin failed"; return 1 }
   tested=$(git -C $caller rev-parse $UPSTREAM) || { stop 1 "$UPSTREAM can't be read"; return 1 }
   why=$(commits_of $caller $from) || { stop 1 $why; return 1 }
   shas=(${(f)why})
-  top=$(mktemp -d -t moonlight-land-tree) || { stop 1 "no temporary folder"; return 1 }
-  TEMP_REPO=$caller TEMP_TREE=$top TEMP_BRANCH=$TEMP_BRANCH_PREFIX$$
+  top=$LAND_SHA_DIR/$LAND_SHA_TREE_NAME
   {
-    child git -C $caller worktree add -q -b $TEMP_BRANCH $top $tested > $logs/worktree.log 2>&1 || { stop 1 "git worktree add failed ($logs/worktree.log)"; return 1 }
+    take_land_lock || { stop 1 "can't take the lock in $LAND_SHA_DIR"; return 1 }
+    TEMP_REPO=$caller TEMP_TREE=$top TEMP_SHA=$tested TEMP_BRANCH=$TEMP_BRANCH_PREFIX$$
+    land_tree $caller $tested $logs/worktree.log || { stop 1 $why; return 1 }
     branch=$TEMP_BRANCH
     cd $top
+    git checkout -q -b $TEMP_BRANCH > $logs/worktree.log 2>&1 || { stop 1 "git checkout -b $TEMP_BRANCH failed ($logs/worktree.log)"; return 1 }
     # 1. cherry-pick onto the tested main, pinned as a sha
     if ! child git cherry-pick --empty=drop $shas > $logs/cherry-pick.log 2>&1; then
       conflicted=(${(f)"$(git diff --name-only --diff-filter=U)"})
