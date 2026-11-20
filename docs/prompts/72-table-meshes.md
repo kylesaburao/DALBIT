@@ -176,3 +176,6 @@ Playing the published game after the switch: "This doesn't look right" (a plate-
 chopsticks through it, the meat strips edge-on above the tips), and "There are 2 sets of chopsticks in hand". Asked to
 roll back or fix forward, the user: "Fix forward". Meshes fixes both at the cause; one short Play, then landing, then
 the user saves and publishes.
+The held grip, the user: "Pinched at one end (Recommended)": a held item that keeps its size (a strip, piece, leaf or
+wrap) is gripped near one end between the tips, its length running on past the tips the way the sticks point. This
+replaces the crosswise layout the parts version had.
