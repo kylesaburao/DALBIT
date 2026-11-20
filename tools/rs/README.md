@@ -55,6 +55,8 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   - The page sources outside the workspace are the lines of `checkset/outside.txt` (paths from the repository's top),
     their one home: checkset counts a changed one as `:/<path>`, and `tools/land.sh` runs check.sh for a range that
     changes `tools/rs/` or one of them (`checkset/tests/data.rs` holds land.sh to reading the file).
+  - A change to a file the wrappers source (`bin/prebuilt`, checkset's `WRAPPER_HELPERS`) changes every crate a
+    wrapper in `bin/` names.
   - `check.sh: testing nothing (no crate changed)` runs no test: a change only to this README, a wrapper naming no
     crate or files outside the workspace.
 
@@ -217,8 +219,9 @@ The caps from the cost audit of 2026-11-11 (cause 1: cargo took no pool slot whi
 at a load of 53 to 72 on 18 cores; cause 5: concurrent landings ran the same suites side by side). Run it through
 `tools/rs/bin/mhold`, a wrapper like `bin/which_suites` (`mhold-trees/<checkout>` in the shared folder): its own build
 takes no slot (it is the holder; a warm build is a no-op check), and its build output goes to stderr. Like it, it
-refuses `CARGO_TARGET_DIR` at the shared folder itself and runs the cargo target cap ("mtargets") before its locks, from
-its own checkout, with nothing on its stdout, which `tools/land.sh`'s coprocess reads (`mhold/tests/wrapper_test.rs`).
+refuses `CARGO_TARGET_DIR` at the shared folder itself, takes a hit from the prebuilt cache ("prebuilt") after its
+sweep, and on a miss runs the cargo target cap ("mtargets") from its own checkout, with nothing on its stdout, which
+`tools/land.sh`'s coprocess reads (`mhold/tests/wrapper_test.rs`).
 
 - **`slots`** holds the profile's slots in one `Pool::take_many` call (the multi-slot rule): `check` 8
   (`caps::CHECK_SLOTS`, a sixth of this machine's 48-slot pool), `build` 4 (`caps::BUILD_SLOTS`), at most the
@@ -357,10 +360,58 @@ deletes the caller's own checkout's targets, a main checkout's (a `.git` folder)
 prints `mtargets: deleted <path> (<size>, <bytes> bytes)` per deletion and a summary of the totals before and after,
 the bytes freed and the cap (`--quiet` prints only when it deleted one or the total stays over the cap), and exits 0
 whatever it freed. `check.sh` runs it before its cargo runs (its lines on stdout); `bin/run_suites`,
-`bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`, `bin/msizes` and `bin/mhold` (from its own checkout) run it before their builds with its lines
-appended to `<shared>/mtargets.log`, never on their own output, which callers parse. Each runs it only when it is on
+`bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`, `bin/msizes` and `bin/mhold` (from its own checkout) run it before their builds, on a
+prebuilt cache miss ("prebuilt"), with its lines appended to `<shared>/mtargets.log`, never on their own output, which
+callers parse. Each runs it only when it is on
 PATH ("Installed binaries"). `tools/land.sh` deletes the landing worktree's own `tools/rs/target` after a push. The workspace's dev profile keeps line tables only, and
 dependencies no debuginfo. Tests: `cargo test -p mjob --test targets`.
+
+### prebuilt
+
+`tools/rs/bin/prebuilt`, a zsh file beside the wrappers: the content-keyed cache of built tool binaries, so a checkout
+whose sources match a build any checkout already made runs that binary with no cargo call, no slots and no cap. Its
+header is its contract.
+
+- **Who uses it.** `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`
+  and `bin/msizes` source it: after their stale-folder sweep a hit links the cached binary to their usual
+  `<tool>-trees/<checkout>/<binary>` and runs it; a miss builds as before (cap, slots, the checkout's lock, its own
+  target) and stores what it built. A suite script runs it for a binary of its own:
+  `tools/rs/bin/prebuilt <item> <cargo arguments...> -- <binary arguments...>` (`production_kit_inputs.sh` runs
+  `seoul-production`'s `kit_inputs` test program through `test --no-run`, in the crate's folder with
+  `CARGO_MANIFEST_DIR` set, as cargo test runs it). `bin/code_quality` doesn't use it yet: the hooks protect it, and
+  its change waits on the user.
+- **Where.** The shared computed-result cache (`docs/ops/rules.md` "Computed-result cache"): `cache/prebuilt/` at the
+  main checkout's root, one folder per entry, `<item>.<fingerprint>`, holding the binary, its input list, its key's
+  text and the binary's `cksum`. Each item (a tool's binary) has at most one entry, as the rule says: a store writes a
+  temp folder, renames it into place and deletes the item's other entries, so a checkout at other sources (a branch
+  that changed a tool) evicts main's entry, and the next checkout at main's sources builds once (a warm no-op in a
+  checkout that built before, a cold build in a fresh worktree). Deleting the folder costs only rebuilds.
+- **The key.** The cargo command, the machine type, `RUSTFLAGS`, and the git ids of the build's inputs as the checkout
+  holds them: `git ls-tree HEAD` for each input path, and the content id of each input file the working tree changes,
+  adds or deletes, so a dirty tree builds and is keyed by what it holds. The inputs are what cargo read for the build,
+  taken from its JSON messages when the entry is stored: the folder of every workspace crate in the build, each path in
+  their rustc dep-info files, each file their build scripts watch (`studio/gates/kit_modules.txt`, which `kit`'s build
+  script reads, among them), the workspace's `Cargo.toml`, `Cargo.lock` and `rust-toolchain.toml`, and the helper
+  itself. The input set can change only through a change to one of its own files, so the list stored with an entry
+  keys it.
+- **A hit** is an entry whose stored key equals its inputs' key now and whose binary, hard-linked first to the caller's
+  path (so another store's eviction can't remove it before it runs), matches its digest: two git calls (`ls-tree`,
+  `status`) and one `cksum`, tens of milliseconds. Anything else is a miss, and a corrupt entry is deleted.
+- **A store is skipped**, silently, when the binary can't be shared or keyed: a crate's dep-info bakes in a path of the
+  checkout (an `env!("CARGO_MANIFEST_DIR")` read in code the binary runs), a build script watches an environment
+  variable, an input lies outside the checkout or is gitignored, an input changed after the build began, or the cache
+  folder can't be written.
+- **Measured** (2026-11-19, load average about 50 from other builders), the first call of `mhold`, `which_suites`,
+  `run_suites`, `numerics`, `msizes`, `hudicons` and `mockrun` in a fresh `git worktree add`, in all: 354 s on main
+  without the cache, 330 s in the first fresh worktree with it (each a miss, a cold build that stores), and 3.8 s in a
+  second fresh worktree (each a hit, about 0.3 s with its binary's own run). `production_kit_inputs.sh`: 169 s,
+  104 s and 0.6 s.
+- **Tests.** `suites/tests/wrapper_tree_test.rs` (run for `bin/run_suites` and, through `whichsuites`, for
+  `bin/which_suites`): a hit in a new worktree runs with a cargo that only fails, an uncommitted and a committed source
+  change each miss, and an entry with a flipped byte or cut to half is never run. The other wrappers' tests copy the
+  helper beside their wrapper. checkset tests a change to the helper as a change to every crate a wrapper names
+  (`checkset::select::WRAPPER_HELPERS`), and the run_suites scanner counts a suite that runs `bin/prebuilt` as one that
+  runs cargo (never cached).
 
 ### mcheck
 
@@ -645,9 +696,11 @@ every checkout runs another checkout's build whenever this checkout's files are 
 rustc's strip fails under a path holding `%`). Under a lock in the shared folder (`which_suites.lock`) the wrapper
 removes each checkout folder whose checkout path no longer exists; then, under the checkout folder's own `lock`, so one
 checkout's cold build never holds up another's run, it builds, hard-links the binary to
-`which_suites-trees/<checkout>/which_suites` and runs that link. A warm build is a no-op check, about 1 s; a checkout's
-first build is cold and builds the crate and its dependencies (about 35 s under load, about 50 MB). The build phase
-runs under 4 machine-pool slots (`mhold slots build`, "mhold" above), silently, before it takes the checkout's lock.
+`which_suites-trees/<checkout>/which_suites` and runs that link. Before building it looks in the prebuilt cache
+("prebuilt" below): a binary any checkout built from the same inputs is linked there and runs with no cargo call. On a
+miss, a warm build is a no-op check, about 1 s; a checkout's first build is cold and builds the crate and its
+dependencies (about 35 s under load, about 50 MB). The build phase runs under 4 machine-pool slots (`mhold slots
+build`, "mhold" above), silently, before it takes the checkout's lock.
 `suites/tests/wrapper_tree_test.rs` checks the wrappers of `which_suites` and `run_suites` on two fixture checkouts.
 
 A Kit change whose every changed line is a value in a named section (`Block.Key`) runs only its own suites, the
