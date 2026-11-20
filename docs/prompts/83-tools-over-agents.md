@@ -22,4 +22,12 @@ The director's order, highest throughput first:
    replaced with `#`, matched by length, with the Studio snippet that reads each Model's MeshId for the rest (as done
    by hand for brief 72 on 2026-11-20).
 
+5. **Play recipes** (the user, 2026-11-20: "they always seem to have to rediscover how something works", "and it's
+   quite slow"). Each checklist item a feature's Play needs becomes a committed recipe beside the feature's tests: a
+   Luau module run through one PlayKit runner (`PlayKitRecipe.run(name)`) that takes the player's steps (seat, order,
+   eat, pour, grill, through the existing PlayKitSeat, PlayKitGo and PlayKitProbe) and returns one PASS or FAIL line
+   per check from live state. The implementer who made the change writes its recipe with it, since it already knows
+   how the feature works; the playtest runs recipes and captures screens, and plays by hand only what no recipe covers.
+   First owner: meshes (the runner and the food table recipes, after its brief 72 Play).
+
 Items 2 to 4 are small and may run beside item 1. Every new candidate the builders report goes on this list.
