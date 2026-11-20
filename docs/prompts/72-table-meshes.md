@@ -139,3 +139,8 @@ Round 3, stages of consumption (2026-11-16):
     "Accept both (Recommended)" (one minor note, the overhead view's cut faces, traced to the review render's
     lighting). Director d2's reading, removed as a step that cost more than it protected: a 6th-round fail on minor
     notes only is accepted at once and listed in meshes' report; only a MAJOR note at 6 rounds comes to the user.
+
+## Drink liquid colours (the user, 2026-11-19, "Change all")
+Asked by director dir6 for meshes: the liquids take their colour from Kit.Food.Models.Finish only. Answer "Change all":
+Beer about (236,140,12) golden lager; Somaek about (238,214,130) pale straw (both SmoothPlastic, opaque); WalnutSmoke
+Mix 0.25 to 0 (pure Walnut); OxbloodNegroni Mix 0.3 to 0.1; UmbraOldFashioned a deeper amber.
