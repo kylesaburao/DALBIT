@@ -66,6 +66,17 @@ pub const NO_RANGES: &str = "a Kit change with no line ranges (--files, or git c
 /// The section gap of a Kit.Palette change.
 pub const PALETTE_GAP: &str = "a Kit.Palette swatch changed (Kit names its swatches in strings)";
 
+/// Whether Kit's evaluated values decided a change ([`crate::kitvalues`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ValuesCheck {
+    /// Not compared: the change is read from Kit's changed lines alone (`--files`, or a caller with only lines).
+    NotRun,
+    /// Compared at the base and the head: the change is the paths whose values differ.
+    Compared,
+    /// Not comparable, for this reason: the change is read from Kit's changed lines.
+    Unavailable(String),
+}
+
 /// What a Kit change reaches (`KitChange`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KitChange {
@@ -91,6 +102,8 @@ pub struct KitChange {
     pub deleted: BTreeSet<String>,
     /// The Kit paths a hunk deletes, dotted (`Updraft.CourtBlock`).
     pub deleted_paths: BTreeSet<String>,
+    /// Whether Kit's evaluated values decided it.
+    pub values: ValuesCheck,
 }
 
 impl KitChange {
@@ -108,6 +121,7 @@ impl KitChange {
             section_gap: Some(NO_RANGES.to_owned()),
             deleted: BTreeSet::new(),
             deleted_paths: BTreeSet::new(),
+            values: ValuesCheck::NotRun,
         }
     }
 
@@ -133,6 +147,11 @@ impl KitChange {
             .filter(|block| !block.is_empty())
             .map(str::to_owned)
             .collect()
+    }
+
+    /// Whether Kit's values were compared and none differs, so no Kit reader is reached.
+    pub fn values_unchanged(&self) -> bool {
+        self.values == ValuesCheck::Compared && self.blocks.is_empty() && !self.deletes()
     }
 
     /// Whether a hunk deletes a key, section or local, or a Kit path.
@@ -161,6 +180,11 @@ pub fn merge(a: &KitChange, b: &KitChange) -> KitChange {
         section_gap: a.section_gap.clone().or_else(|| b.section_gap.clone()),
         deleted: a.deleted.union(&b.deleted).cloned().collect(),
         deleted_paths: a.deleted_paths.union(&b.deleted_paths).cloned().collect(),
+        values: if a.values == ValuesCheck::NotRun {
+            b.values.clone()
+        } else {
+            a.values.clone()
+        },
     }
 }
 
@@ -237,6 +261,7 @@ pub fn kit_change(p: &Patterns, text: &str, ranges: &[(usize, usize)]) -> KitCha
         section_gap: placed.gap,
         deleted: BTreeSet::new(),
         deleted_paths: BTreeSet::new(),
+        values: ValuesCheck::NotRun,
     }
 }
 
@@ -261,5 +286,6 @@ pub fn palette_change(p: &Patterns, text: &str, swatches: &BTreeSet<String>) -> 
         section_gap: Some(PALETTE_GAP.to_owned()),
         deleted: BTreeSet::new(),
         deleted_paths: BTreeSet::new(),
+        values: ValuesCheck::NotRun,
     }
 }

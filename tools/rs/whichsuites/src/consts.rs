@@ -54,6 +54,8 @@ pub const LS_PREFIX: &str = "ls:";
 pub const GIT_PREFIX: &str = "git:";
 /// `PLAN_FILE`.
 pub const PLAN_FILE: &str = "studio/build/Plan.luau";
+/// The stubs' host: its BEGIN STUBS block is the Roblox stand-ins every offline load of Kit runs under.
+pub const KIT_STUBS_HOST: &str = "studio/npc/tests/kit.luau";
 /// `KIT_SOURCE_FILE`.
 pub const KIT_SOURCE_FILE: &str = "studio/gates/kit_source.py";
 /// `KIT_FILES`: Kit's modules, their forwarders, the forwarders' helper and the module list itself, so a suite that
@@ -72,10 +74,9 @@ pub const BUILD_MOCK_MODULE: &str = "build_mock_test";
 /// run can say which a change reaches. A shared module a suite requires or imports (the Kit stubs and shims,
 /// build_mock_test) isn't here: the suites that read it are picked by their reads.
 pub const FULL_SUITE_FILES: [&str; 2] = [BUNDLE_RUNNER, KIT_SOURCE_FILE];
-/// Listed for every Kit change (`EVERY_KIT_FIELD`): its check compares the digests of the Kit values the show compiler
-/// reads (the numerics manifest's `kitReads`), and which values those are only a compiler run can say, so no
-/// changed field's name can rule it out.
-pub const EVERY_KIT_FIELD: [&str; 1] = ["club/tests/prepared_freshness.sh"];
+/// The numerics' freshness check: besides the show data files it names, it compares the Kit values the show compiler
+/// reads (the numerics manifest's NUMERICS_KIT_READS), so a Kit change lists it when a block it reads changed.
+pub const SHOW_KIT_READER: &str = "club/tests/prepared_freshness.sh";
 /// The Seoul suites' name prefix (studio/context/tests/seoul_*): docs/BUILDER.md "Heavy runs" item 3a runs them for a
 /// Kit change only when a touched section is build-read.
 pub const SEOUL_SUITES_PREFIX: &str = "context/tests/seoul_";
@@ -84,6 +85,8 @@ pub const SEOUL_SUITES_PREFIX: &str = "context/tests/seoul_";
 pub const NUMERICS_TOOLS: &str = "docs/detail-notes/45-precomputed-shows/tools";
 /// `NUMERICS_MANIFEST`.
 pub const NUMERICS_MANIFEST: &str = "docs/detail-notes/45-precomputed-shows/tools/numerics_manifest.json";
+/// The manifest's Kit reads: each Kit path the show compiler reads (`Kit.ClubLife.Cues`), with its digest.
+pub const NUMERICS_KIT_READS: &str = "kitReads";
 /// `NUMERICS_DEPENDENCIES`.
 pub const NUMERICS_DEPENDENCIES: &str = "dependencies";
 /// The show data files whose change regenerates the numerics, one path per line, `#` lines comments (the list's one

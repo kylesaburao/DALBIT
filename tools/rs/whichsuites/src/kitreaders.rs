@@ -4,18 +4,21 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::consts::{EVERY_KIT_FIELD, LUAU_EXT, PY_EXT, SH_EXT, SHORTEST_KEY, is_not_walked};
+use crate::consts::{LUAU_EXT, PY_EXT, SH_EXT, SHORTEST_KEY, SHOW_KIT_READER, is_not_walked};
 use crate::kitmap::KitChange;
 use crate::kitmap::sections::reads_kit_whole;
 use crate::kitrule::Deletion;
+use crate::numerics::show_kit_blocks;
 use crate::patterns::Patterns;
 use crate::py::re::sub;
 use crate::py::text::char_len;
 use crate::suites::Suite;
 use crate::tree::Tree;
 
-/// `kit_hit`'s reasons.
-const READS_EVERY_FIELD: &str = "reads every Kit field";
+/// SHOW_KIT_READER's reason for a change to a block the show compiler reads.
+const SHOW_READS: &str = "the show compiler reads ";
+/// SHOW_KIT_READER's reason when the manifest's Kit reads can't be read.
+const SHOW_READS_UNKNOWN: &str = "the numerics manifest's Kit reads can't be read";
 /// `kit_hit`'s reason for a change that reaches no one block.
 const NO_ONE_BLOCK: &str = "a Kit change reaches no one block";
 /// `kit_hit`'s reason for a suite reading a whole tree.
@@ -68,6 +71,7 @@ pub struct KitReaders<'a, 's> {
     memo: HashMap<String, Rc<FileNames>>,
     suite_memo: HashMap<String, Rc<SuiteNames>>,
     block_namers: HashMap<String, bool>,
+    show_blocks: Option<Option<BTreeSet<String>>>,
 }
 
 impl<'a, 's> KitReaders<'a, 's> {
@@ -79,7 +83,26 @@ impl<'a, 's> KitReaders<'a, 's> {
             memo: HashMap::new(),
             suite_memo: HashMap::new(),
             block_namers: HashMap::new(),
+            show_blocks: None,
         }
+    }
+
+    /// For SHOW_KIT_READER, whether `change` lists it (Some(None): it doesn't); None for any other suite. It is listed
+    /// when the change reaches no one block, or reaches a block the show compiler reads.
+    fn show_hit(&mut self, suite: &Suite, change: &KitChange) -> Option<Option<KitHit>> {
+        if suite.name != SHOW_KIT_READER {
+            return None;
+        }
+        if change.every {
+            return Some(Some(KitHit::named(NO_ONE_BLOCK.to_owned())));
+        }
+        let tree = self.tree;
+        let Some(read) = self.show_blocks.get_or_insert_with(|| show_kit_blocks(tree)) else {
+            return Some(Some(KitHit::named(SHOW_READS_UNKNOWN.to_owned())));
+        };
+        let touched: BTreeSet<String> = change.blocks.union(&change.section_blocks()).cloned().collect();
+        let hits: Vec<&String> = touched.iter().filter(|b| read.contains(*b)).collect();
+        Some((!hits.is_empty()).then(|| KitHit::named(format!("{SHOW_READS}{}", kit_names(&hits)))))
     }
 
     /// The names over a suite's closure, memoised by the suite's name (`of_suite`).
@@ -164,10 +187,6 @@ impl<'a, 's> KitReaders<'a, 's> {
     }
 }
 
-fn is_every_kit_field(suite: &Suite) -> bool {
-    EVERY_KIT_FIELD.contains(&suite.name.as_str())
-}
-
 fn kit_names(names: &[&String]) -> String {
     let joined: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
     format!("Kit.{}", joined.join(KIT_JOIN))
@@ -209,8 +228,8 @@ pub fn kit_hit(
     change: &KitChange,
     all_blocks: &BTreeSet<String>,
 ) -> Option<KitHit> {
-    if is_every_kit_field(suite) {
-        return Some(KitHit::named(READS_EVERY_FIELD.to_owned()));
+    if let Some(hit) = readers.show_hit(suite, change) {
+        return hit;
     }
     if change.every {
         return Some(KitHit::named(NO_ONE_BLOCK.to_owned()));
@@ -235,8 +254,8 @@ pub fn deletion_hit(
     change: &KitChange,
     all_blocks: &BTreeSet<String>,
 ) -> Option<KitHit> {
-    if is_every_kit_field(suite) {
-        return Some(KitHit::named(READS_EVERY_FIELD.to_owned()));
+    if let Some(hit) = readers.show_hit(suite, change) {
+        return hit;
     }
     let own = (&deletion.blocks, &deletion.names);
     named_hit(suite, readers, own, KeyNamer::Any, all_blocks).or_else(|| {
@@ -294,8 +313,8 @@ fn named_hit(
 
 /// The reason this Kit-taking suite is on the run command for a change that narrows, or None (`field_hit`).
 pub fn field_hit(suite: &Suite, readers: &mut KitReaders<'_, '_>, change: &KitChange) -> Option<String> {
-    if is_every_kit_field(suite) {
-        return Some(READS_EVERY_FIELD.to_owned());
+    if let Some(hit) = readers.show_hit(suite, change) {
+        return hit.map(|h| h.reason);
     }
     let found = readers.of_suite(suite);
     let fields: Vec<&str> = change

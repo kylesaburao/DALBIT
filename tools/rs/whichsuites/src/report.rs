@@ -8,7 +8,7 @@ use crate::consts::{
     FULL_ONLY, FULL_REASON, FULL_SHARED, KIT_ENTRY, ONLY, PROOFS, RUN_LINE, RUST_CHECK, STADIUM_DATA, STADIUM_NOTE,
     is_kit_file, is_rust_tool,
 };
-use crate::kitmap::{self, KitChange};
+use crate::kitmap::{self, KitChange, ValuesCheck};
 use crate::kitreaders::{KitReaders, kit_hit};
 use crate::patterns::Patterns;
 use crate::py::shlex::quote;
@@ -20,6 +20,13 @@ use crate::tree::Tree;
 const NO_SUITES: &str = "no suites to run";
 /// The Kit line for a change that reaches no one block.
 const KIT_EVERY: &str = "Kit: a change reaches no one block, so every suite that takes Kit";
+/// The values line when every Kit value is the same at the base and the head.
+const KIT_VALUES_SAME: &str = "Kit values: evaluated at the base and the head, all the same, so no Kit reader";
+/// The values line when some differ.
+const KIT_VALUES_DIFFER: &str =
+    "Kit values: evaluated at the base and the head; the blocks below are those whose values differ";
+/// The values line's start when they can't be compared.
+const KIT_VALUES_UNAVAILABLE: &str = "Kit values: not compared, so Kit's changed lines decide: ";
 /// The Kit blocks line's start.
 const KIT_BLOCKS: &str = "Kit blocks changed: ";
 /// The Kit blocks line when no block changed.
@@ -110,9 +117,23 @@ pub fn report_lines(result: &Analysis) -> Vec<String> {
     lines
 }
 
+/// The line saying whether Kit's evaluated values decided the change.
+fn values_line(change: &KitChange) -> Option<String> {
+    match &change.values {
+        ValuesCheck::NotRun => None,
+        ValuesCheck::Compared if change.values_unchanged() => Some(KIT_VALUES_SAME.to_owned()),
+        ValuesCheck::Compared => Some(KIT_VALUES_DIFFER.to_owned()),
+        ValuesCheck::Unavailable(why) => Some(format!("{KIT_VALUES_UNAVAILABLE}{why}")),
+    }
+}
+
 fn kit_lines(result: &Analysis) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some(change) = &result.kit_change {
+        lines.extend(values_line(change));
+        if change.values_unchanged() {
+            return lines;
+        }
         if change.every {
             lines.push(KIT_EVERY.to_owned());
         } else {
@@ -175,7 +196,7 @@ pub fn proof_lines(
         .filter(|c| !is_kit_file(c) && !STADIUM_DATA.iter().any(|s| c.starts_with(s)))
         .cloned()
         .collect();
-    let kit_changed = real.iter().any(|c| is_kit_file(c));
+    let kit_changed = real.iter().any(|c| is_kit_file(c)) && !kit_change.is_some_and(KitChange::values_unchanged);
     let every = KitChange::every();
     let mut lines = Vec::new();
     for (script, dump) in PROOFS {
