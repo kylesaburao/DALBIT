@@ -21,8 +21,10 @@ pub const SEGMENT_SEPARATOR: char = '\u{1f}';
 pub const NAME_SEGMENT: &str = "s:";
 /// A function's value opens with this, then `<module>:<line>`, where its definition starts.
 pub const FUNCTION_OPEN: &str = "<function ";
-/// A function's value closes with this.
-pub const FUNCTION_CLOSE: &str = ">";
+/// A table met before opens its value with this, then the path it was first met at, then VALUE_CLOSE.
+pub const REF_OPEN: &str = "<ref ";
+/// A function's or a met table's value closes with this.
+pub const VALUE_CLOSE: &str = ">";
 /// Separates a function's module from its line.
 pub const LOCATION_COLON: char = ':';
 

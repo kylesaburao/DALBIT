@@ -38,8 +38,8 @@
 //!
 //! Kit, by value ([`kitvalues`]): from a diff (not `--files`), Kit is evaluated by `luau` at the base and in the working
 //! tree, and the change is the paths whose values differ (a function by its code), as blocks, `Block.Key` sections,
-//! fields (each path's last key) and deleted paths; the rules below then apply to it. When every value is the same no
-//! Kit reader is listed. When a side can't be evaluated, or Kit.Palette's values differ, Kit's changed lines decide.
+//! fields (each path's last key, whose reader must also name a block whose values differ) and deleted paths; the rules
+//! below then apply to it. When every value is the same no Kit reader is listed. When a side can't be evaluated, or Kit.Palette's values differ, Kit's changed lines decide.
 //!
 //! Kit, by field: [`kitmap`] maps a diff's Kit hunks to top-level blocks. A suite that takes Kit (the `kit` source,
 //! kit_source.py, a Kit file, or a folder holding one) is listed when its closure's text names a changed block: `.X` or

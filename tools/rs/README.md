@@ -714,9 +714,12 @@ A shared module a suite requires or imports is picked through those suites' read
 the default base to the branch's own range (the merge-base with `origin/main`).
 
 A Kit change is decided by Kit's evaluated values when it can be (`kitvalues`): `luau` evaluates Kit at the base and
-in the working tree under the offline stubs (about a quarter of a second a side), each function compared by its
-code, and only the blocks whose values differ count. A move between Kit's files with every value the same, or a comment
-or layout edit, reaches no Kit reader; a value change in one sibling module reaches only its sections' readers. When a
+in the working tree under the offline stubs (about a quarter of a second a side), each function compared by its own
+code (read by its layout, `functext`), a table two blocks share compared under both, and only the blocks whose values
+differ count; a field's reader is listed only where it names one of those blocks. A move between Kit's files with every
+value the same, or a comment or layout edit, reaches no Kit reader; a value change in one sibling module reaches only
+its sections' readers. A local that only function bodies read is compared through no value, so a change to it alone
+reaches no reader. When a
 side can't be evaluated, or Kit.Palette's values differ, Kit's changed lines decide, and a `Kit values:` line says
 which. `prepared_freshness` is listed for a Kit change only when it reaches a block the numerics manifest's
 `kitReads` names (the Kit values the show compiler reads); its show data files select it as reads.

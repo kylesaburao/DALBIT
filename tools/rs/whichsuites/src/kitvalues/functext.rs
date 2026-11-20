@@ -3,6 +3,9 @@
 //! first line after them back at the first line's depth; a function closed on its first line is that line alone.
 //! Comment-only lines are dropped and every run of whitespace, line breaks included, reads as one space, so the code
 //! compares apart from where it sits and how StyLua wraps it there.
+//!
+//! A function's code is its own text: a local it reads from around it is compared only through the values that read
+//! it too, so a local read by function bodies alone can change unseen (which_suites' README says so).
 
 /// Luau's comment mark.
 const COMMENT: &str = "--";
