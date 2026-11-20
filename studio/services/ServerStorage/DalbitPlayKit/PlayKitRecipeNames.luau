@@ -1,0 +1,36 @@
+--!strict
+-- The PlayKit play recipes' names (brief 83 item 5): every name, tolerance and bound the recipe modules use, so none
+-- writes one as a literal. Pure Luau, no Roblox API; staged to the client (PlayKitNames.ClientModules) beside
+-- PlayKitRecipeClient, which reads Remote, Attr, Kind and Max.
+--   PlayKitRecipeNames.Remote       the RemoteEvent in the staged client folder the server asks the client through
+--   PlayKitRecipeNames.Attr         Armed: set on the client's staged folder once PlayKitRecipeClient.arm has bound it
+--   PlayKitRecipeNames.Kind         a client request's kind: Model (a table model's snapshot), Gui (the tablet screens)
+--   PlayKitRecipeNames.Verdict      a result line's first word: Pass, Fail, NotRun
+--   PlayKitRecipeNames.Timeout      seconds: AskSlack (the server waits this long past a request's own timeout), Poll (a
+--                                   client wait loop's step), Model (a client waits this long for a model to be built or
+--                                   to reach the stage a request names), Create (after making the remote, before the
+--                                   first request), Settle (a state the engine reaches in a few frames), Paint (the
+--                                   client's meat colouring catching up with a change)
+--   PlayKitRecipeNames.Tolerance    the comparisons' slack: Upright (an axis's world-Y component off 1), Ratio (a
+--                                   fraction off its target), Size and Pos (studs)
+--   PlayKitRecipeNames.Max          Parts (a snapshot lists at most this many parts, then truncated is true), Texts (a
+--                                   gui snapshot's sample of drawn words)
+--   PlayKitRecipeNames.Group        the prefix a group of recipes shares: run("food") runs every food recipe
+--   PlayKitRecipeNames.GroupSep     between a recipe's name and its group, and its check's name
+--   PlayKitRecipeNames.Modules      the sibling modules that register recipes (each returns { recipes = () -> { Recipe } })
+-- Test: none of its own (constants; tests/playkit_recipe_rules.luau reads it). ModuleScript at
+-- ServerStorage.DalbitPlayKit.PlayKitRecipeNames. Mirror of
+-- studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeNames.luau.
+
+return table.freeze({
+	Remote = "RecipeAsk",
+	Attr = table.freeze({ Armed = "RecipeArmed" }),
+	Kind = table.freeze({ Model = "model", Gui = "gui" }),
+	Verdict = table.freeze({ Pass = "PASS", Fail = "FAIL", NotRun = "NOT RUN" }),
+	Timeout = table.freeze({ AskSlack = 3, Poll = 0.1, Model = 4, Create = 0.5, Settle = 1, Paint = 2 }),
+	Tolerance = table.freeze({ Upright = 0.02, Ratio = 0.06, Size = 0.01, Pos = 0.01 }),
+	Max = table.freeze({ Parts = 64, Texts = 12 }),
+	Group = table.freeze({ Food = "food" }),
+	Modules = table.freeze({ "PlayKitRecipesFood" }),
+	GroupSep = ".",
+})

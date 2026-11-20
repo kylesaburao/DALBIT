@@ -46,6 +46,10 @@ return table.freeze({
 		"PlayKitAudioRules",
 		"PlayKitStream",
 		"PlayKitStreamRules",
+		"PlayKitRecipeClient",
+		"PlayKitRecipeNames",
+		"PlayKitRecipeRules",
+		"PlayKitRecipeSnap",
 	}),
 	Attr = table.freeze({
 		OpenedAt = "OpenedAt",
