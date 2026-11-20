@@ -196,6 +196,16 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
 able to find them"): each batch the user uploads is one flat folder under `$MOONLIGHT_ROOT/uploads/` with its own
 `upload_list.md`/`.tsv`. Re-uploads that replace existing assets go in their own folder, never mixed into a batch of
 new assets.
+
+**Uploads are automatic** (the user, 2026-11-20: "Please do upload automatically from now on"): the agent that
+prepares a batch (or the director) uploads it itself through Studio's `open_cloud_invoke`, never asking the user to.
+`POST /assets/v1/assets` with scopes `asset:read`, `asset:write`, `files: [{name: "fileContent", path}]` and
+`request: {assetType, displayName: <upload name>, description: <upload name>, creationContext: {creator: {groupId:
+"802018614"}}}` (802018614 is the DALBIT group, MOONLIGHT's owner); then poll `GET /assets/v1/operations/<id>` until
+`done`, which gives the asset id and its moderation state. PNGs are `Image`; an FBX is `Model`, and its MeshId comes
+from idfill's Studio snippet. Record each id in the folder's `upload_ids.tsv` (`tools/rs/bin/idfill`). The folder must
+be under an upload directory the user approved in Studio's MCP Permissions; a refusal goes to the user. Animations keep
+their own route below until the API is proven for them.
   When the two differ, the upload item in `USER_REQUIRED_ACTIONS.md` lists both.
 
 ## Materials and geometry
