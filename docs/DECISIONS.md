@@ -2554,3 +2554,8 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   wrapper (and `mhold`, `run_suites`) moves an unchanged binary onto itself. The user: "Yes, I'll apply it
   (Recommended)": a guard skips the mv when the two are the same file, no change on the Mac; rust writes the apply
   script for the protected wrapper and fixes its own two wrappers directly.
+
+- **2026-11-20, playtesters play.** The user: "What I notice is playtest agents always seem to be reading game source
+  code. I would've expected they operate more like actual play testers"; then "Play, then read live state
+  (Recommended)": a playtest acts as a player and confirms results from live game state, never source; its brief names
+  the action and the state per item (`.claude/agents/playtest.md`, BUILDER.md).
