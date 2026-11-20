@@ -8,8 +8,8 @@ use regex::Captures;
 
 use crate::consts::{
     BUILD_MOCK_MODULE, DEEP_GLOB, GLOB_ANY, KIT_SOURCE_FILE, LS_FILES, LUAU_EXT, LUAU_MODULE_SUFFIXES, PY_EXT,
-    READABLE_EXTS, RELATIVE_REQUIRE_SUFFIXES, SCANNED_EXTS, SCOPE_ROOT_ALL, SH_EXT, STEM_MATCHES_MAX, ends_with_any,
-    is_not_walked,
+    READABLE_EXTS, RELATIVE_REQUIRE_SUFFIXES, REPO_TOP, SCANNED_EXTS, SCOPE_ROOT_ALL, SH_EXT, STEM_MATCHES_MAX,
+    WHOLE_REPO_VALUE, WHOLE_REPO_VAR, ends_with_any, is_not_walked,
 };
 use crate::patterns::Patterns;
 use crate::py::path::{basename, dirname, join, normpath, splitext};
@@ -316,6 +316,9 @@ impl<'a, 's> Reader<'a, 's> {
         let mut values: HashMap<&str, &str> = HashMap::new();
         for m in self.p.sh_assign.captures_iter(&code) {
             values.insert(group(&m, 1), strip(group(&m, 2)));
+        }
+        if values.get(WHOLE_REPO_VAR) == Some(&WHOLE_REPO_VALUE) {
+            found.folders.insert((REPO_TOP.to_owned(), true));
         }
         let expanded = self.p.sh_var.replace_all(&code, |caps: &Captures<'_>| {
             values

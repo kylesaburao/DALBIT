@@ -4,7 +4,9 @@
 
 use std::collections::BTreeSet;
 
-use crate::consts::{KIT_ENTRY, is_full_suite_file, is_kit_file, is_process_script, is_rust_tool, is_seoul_suite};
+use crate::consts::{
+    KIT_ENTRY, REPO_TOP, is_full_suite_file, is_kit_file, is_process_script, is_rust_tool, is_seoul_suite,
+};
 use crate::kitmap::{self, KitChange};
 use crate::kitreaders::{KitReaders, deletion_hit, field_hit, kit_hit};
 use crate::kitrule::{self, KitRule};
@@ -284,6 +286,8 @@ fn pick(
 fn under(path: &str, folders: &BTreeSet<Folder>) -> bool {
     let parent = dirname(path);
     folders.iter().any(|(folder, recursive)| {
-        parent == *folder || (*recursive && path.strip_prefix(folder.as_str()).is_some_and(|r| r.starts_with('/')))
+        parent == *folder
+            || (*recursive
+                && (folder == REPO_TOP || path.strip_prefix(folder.as_str()).is_some_and(|r| r.starts_with('/'))))
     })
 }
