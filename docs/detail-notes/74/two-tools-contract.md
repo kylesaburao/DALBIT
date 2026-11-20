@@ -108,8 +108,8 @@ hand-only load (today); with nothing loaded it is nothing.
   (tips at `pivot * CFrame.new(0, 0, -L)`, as HeldUtensil's sticks lie today), every part unanchored, massless and
   inert, unmarked (a seat Tool's hotbar slot draws it whole; EatHeldModel marks the pair it puts food on with
   `UtensilAttribute`, as it marks a held utensil today); `dress(model, recipe)` is the mesh switch, called with the `Kit.Food.SeatTools.Mesh`
-  key (nil until the switch lands: the part stand-in). No new
-  upload: the house pair and scissors reuse m6, and builder meshes makes only the five converted items' meshes.
+  key (nil until the switch lands: the part stand-in). The house
+  pair and scissors have their own meshes (the table items held_chopsticks and held_scissors, uploads tools-74).
 - **The cosmetic's id:** `Setting.equip(player, set)` (quality, today: Profile.server's push) calls
   `tools.flair(player, set.Chopsticks)` (nil on leaving: tolerated, no record made). ToolSeats keeps it and rebuilds the
   seat CHOPSTICKS at once; `world.flairOf(char) -> string?` (set in ToolActs.new; nil for an NPC or the house pair) is

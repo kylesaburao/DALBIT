@@ -3,8 +3,7 @@ SettingModels.scissors, recipe Kit.Food.SeatTools.Mesh.Scissors), one stage, ope
 halves crossed at the pivot, blades along +X. HeldTools turns the pivot for the Tool after the switch dresses them.
 
 The tool tray's scissors (setting_tools.scissors), so the scissors in the hand are the pair from the tray, with the
-finger loops fitted to the parts rings' far ends (fit_loops: HeldTools measures the grip from the handle end)
-and the steel unwrapped whole (unwrap_steel), so the blades bake as brushed steel.
+finger loops fitted to the parts rings' far ends (fit_loops): HeldTools measures the grip from the handle end.
 
 Meshes:
 - Steel (root): two stainless blades, tapering to a point, their cutting edges ground bright and facing each other,
@@ -24,6 +23,5 @@ DETAILS = (
 
 def build(ctx):
     out = []
-    T.scissors(ctx, out, model=None, steel_token="Steel", grips_token="Grips", fit_loops=True,
-               unwrap_steel=True)
+    T.scissors(ctx, out, model=None, steel_token="Steel", grips_token="Grips", fit_loops=True)
     return out
