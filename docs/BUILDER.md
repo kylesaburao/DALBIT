@@ -314,6 +314,8 @@ one line:
 
 `--dry-run` stops before step 4, so it pushes nothing.
 
+After a push, the main watcher (`tools/rs/bin/mwatch`, tools/rs/README.md "mwatch") reruns the reached suites on main, and a failure comes to the change's owner to fix forward.
+
 ## Open when needed
 
 - Before a build or code change: the sections of [`ops/rules.md`](ops/rules.md)

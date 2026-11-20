@@ -1,0 +1,9 @@
+[package]
+name = "mwatch"
+version = "0.1.0"
+description = "The main watcher: after each push to main, reruns the suites the pushed range reaches on main and posts a failure for its owner."
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

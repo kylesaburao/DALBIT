@@ -14,12 +14,12 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - Each worktree builds and tests with its own cargo target, never another checkout's (`CARGO_TARGET_DIR` unset for the
   in-tree `target/`, or a folder of its own): cargo builds a workspace crate as one unit in every checkout that shares a
   target and treats it as fresh by file times, so a shared target can test another tree's code (`docs/BUILDER.md`).
-  `check.sh`, `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons`, `bin/numerics`, `bin/mockrun` and `bin/msizes` refuse a `CARGO_TARGET_DIR` that is
+  `check.sh`, `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`, `bin/msizes` and `bin/mwatch` refuse a `CARGO_TARGET_DIR` that is
   the machine's shared build folder itself (the wrappers' `SHARED_TARGET`, which check.sh reads from `bin/run_suites`; a
   trailing `/` dropped, `/tmp` read as `/private/tmp`) with one line naming this rule and the allowed route, and exit
   with their `REFUSED_EXIT`: check.sh's is `check.sh: FAIL at target: ...` on stdout, a wrapper's is on stderr. The
   wrappers take a folder inside it. `suites/tests/wrapper_tree_test.rs`, `suites/tests/check_target_test.rs` and
-  `mhold/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs` and `msizes/tests/wrapper_test.rs` check it.
+  `mhold/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs`, `msizes/tests/wrapper_test.rs` and `mwatch/tests/wrapper_tree_test.rs` check it.
 - `./check.sh [--all]` runs `cargo fmt --check -p <crate>` and `cargo clippy -p <crate> --all-targets -- --no-deps
   -D warnings`, then `cargo test`, for only the crates the change touches and their reverse dependents (the steps
   checkset's selection names, `Selection::steps`: no clippy for tests only, below), stopping at the first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
@@ -108,6 +108,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it; `mcheck flush` copies the journals to the append-only `progress` branch, commits and pushes |
 | `mjob` | `mjob`, `mwait`, `mtargets` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mtargets` is the cap on the machine's cargo targets ("mtargets" below), in this crate so `Cargo.lock`, which every code hash reads, gains no package |
 | `msizes` | `msizes` (run as `tools/rs/bin/msizes`) | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
+| `mwatch` | `mwatch` (run as `tools/rs/bin/mwatch`) | nothing (a new tool): the main watcher of the simplified landing (the user, 2026-11-17, `docs/DECISIONS.md` "landing simplified"): after each push to main it reruns the suites the pushed range reaches, on main, and posts a failure for its owner; "mwatch" below |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
 | `numerics` | `numerics` (run as `tools/rs/bin/numerics`) | `docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py`, whole, at byte parity (`generate [--plain] [--first]`: the track compiles and the StyLua batches run side by side under the machine pool's slots), and the check of the scene-numerics package against the show inputs (`check [--plain] [--first]`); "numerics" below |
 | `plan` | `plan` (`export OUT.luau`, `render OUT.svg`, `approaches [--label LABEL]`) | nothing yet (it replaces `plans/render_plan.py`, `plans/export_luau.py` and `plans/npc_approaches.py`, whole, at byte parity, once they switch): the plan sheet's generators in Rust: Python's int and float model (`Num`), the builtins and math with CPython's bits (`py`), Python's formatting (`pyfmt`), render_plan.py's constants under their Python names (`consts`, each held to the Python's line by a drift test), the floors' drawing into the `Registry` (`draw`, `build`), the section view, legend and notes (`draw::section`, `draw::legend`), and the SVG page; `plan export OUT.luau` (checked against the committed `studio/build/Plan.luau`), `plan render OUT.svg` (the sheet, checked against `plans/sky-junction-c3.svg`, then every check's report lines in `render_plan.py`'s order: clearance, extras, corona, UMBRA's spine, HWA overhead, column wraps, door plates and walkability, checked against `tests/fixtures/checks.out`) and `plan approaches` (the NPC approach survey, checked against `tests/fixtures/approaches.out`) |
@@ -239,7 +240,7 @@ belongs to the command it runs (`mhold/tests/wrapper_test.rs`).
   (`held_slots`): a nested holder that took more while its ancestor holds some would hold and wait. `--quiet` drops the
   pool's waiting and taken lines (stdout otherwise). The pool is `MOONLIGHT_POOL_FILE`'s, else the machine's.
   - `check.sh` runs itself again under `slots check`, so its select, fmt, clippy and test share one hold.
-  - `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun` and `bin/msizes` run their build phase (the tree lock, `cargo build`, the
+  - `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`, `bin/msizes` and `bin/mwatch` run their build phase (the tree lock, `cargo build`, the
     link) under `slots build --quiet`, by running themselves again with `MOONLIGHT_WRAPPER_BUILD` set; the binary then
     runs outside the hold (run_suites takes its own slots). The slots come before the tree lock, so nothing waits for
     that lock while holding slots that its holder waits for. `suites/tests/wrapper_tree_test.rs` gives its fixtures a
@@ -360,7 +361,7 @@ deletes the caller's own checkout's targets, a main checkout's (a `.git` folder)
 prints `mtargets: deleted <path> (<size>, <bytes> bytes)` per deletion and a summary of the totals before and after,
 the bytes freed and the cap (`--quiet` prints only when it deleted one or the total stays over the cap), and exits 0
 whatever it freed. `check.sh` runs it before its cargo runs (its lines on stdout); `bin/run_suites`,
-`bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`, `bin/msizes` and `bin/mhold` (from its own checkout) run it before their builds, on a
+`bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`, `bin/msizes`, `bin/mwatch` and `bin/mhold` (from its own checkout) run it before their builds, on a
 prebuilt cache miss ("prebuilt"), with its lines appended to `<shared>/mtargets.log`, never on their own output, which
 callers parse. Each runs it only when it is on
 PATH ("Installed binaries"). `tools/land.sh` deletes the landing worktree's own `tools/rs/target` after a push. The workspace's dev profile keeps line tables only, and
@@ -372,8 +373,8 @@ dependencies no debuginfo. Tests: `cargo test -p mjob --test targets`.
 whose sources match a build any checkout already made runs that binary with no cargo call, no slots and no cap. Its
 header is its contract.
 
-- **Who uses it.** `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`
-  and `bin/msizes` source it: after their stale-folder sweep a hit links the cached binary to their usual
+- **Who uses it.** `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`,
+  `bin/msizes` and `bin/mwatch` source it: after their stale-folder sweep a hit links the cached binary to their usual
   `<tool>-trees/<checkout>/<binary>` and runs it; a miss builds as before (cap, slots, the checkout's lock, its own
   target) and stores what it built. A suite script runs it for a binary of its own:
   `tools/rs/bin/prebuilt <item> <cargo arguments...> -- <binary arguments...>` (`production_kit_inputs.sh` runs
@@ -674,6 +675,39 @@ segment).
 starting with `#` are skipped and a CR before LF is dropped, so pages concatenate. The size is `#Source` (bytes). Each
 `# <total> rows` line (the snippet's first returned line per page) must equal the joined files' row count, so a page left
 out, or a place that changed between pages, is an error (exit 3) rather than a list of missing scripts.
+
+### mwatch
+
+The main watcher (the user, 2026-11-17, `docs/DECISIONS.md` "landing simplified": "A watcher reruns the affected suites
+on main after each push; a failure goes straight to the change's owner to fix forward"). `tools/land.sh` checks a branch
+once and pushes with no rerun after its rebase; this watcher is what runs the suites on main as pushed. Run it through
+its wrapper `tools/rs/bin/mwatch [--once]` (built from the checkout it is run in under `mhold slots build`, as
+`bin/msizes` is; `mwatch/tests/wrapper_tree_test.rs`); the director starts and stops it beside the main auto-pull
+(`tools/director/places.sh serve|stop`). The crate's header (`mwatch/src/lib.rs`) is the contract.
+
+- **Every 60 s** (`INTERVAL_S`) a pass fetches `origin main` in the main checkout and compares its tip with the last sha
+  checked, kept in `<git common dir>/mwatch-last` (written beside, then renamed over). The first pass, and a last sha git no
+  longer has or one sharing no history with main, only record the tip. A main moved to a different line is checked from the
+  merge-base of the last sha and the tip, so only the new tip's commits count; a main moved back to an ancestor has nothing
+  new.
+- **The suites** run in the watcher's own worktree (`/private/tmp/moonlight-watch/tree`, detached, reset to the tip and
+  cleaned before each pass; never a served test checkout or the main checkout): `tools/rs/bin/which_suites <base>` picks
+  them, then `tools/rs/bin/mhold slots check -- tools/rs/bin/run_suites --only <name>... --known-red --log <log>` runs them
+  on 8 machine-pool slots, queued behind other work, its output in `/private/tmp/moonlight-watch/logs/<tip>.log`. When
+  which_suites says the full suite is required, nothing runs and that is posted: the watcher never runs the full suite.
+- **A failure, or the full suite being needed,** is posted as the mcheck task `watch:<tip>` (writer `watch`): `mcheck
+  start` owned by the tip commit's author (as an mcheck name: `Kyle Saburao` is `Kyle-Saburao`; every agent commits as
+  the git user, so the commit subject names the area), then `mcheck block` with the first three FAIL lines, the log and the
+  pushed commits' sha, author and subject. The director routes it to the owner from the subject, and the owner fixes
+  forward by a new push. A pass that passes posts nothing; each pass but an idle one prints one line.
+- **The state** moves to the tip once the suites have run (or were refused), before the post, so a failed post doesn't rerun
+  suites whose failure is now cached. A pass that can't run (a git, which_suites or mcheck failure) prints `ERROR <why>`
+  and keeps the state, so the next pass tries the same range again. Stopping the watcher doesn't stop a suite run it
+  started.
+- **Tests:** `cargo test -p mwatch`: `tests/watch_test.rs` (passes on a fixture's bare origin, main checkout and pusher,
+  with stubs for the tools: the first pass, one and several commits, a failure's two mcheck calls and log, the full-suite
+  refusal, a force-moved and a moved-back main, no suites, an unreadable answer), the unit tests of the range choice, the
+  plan reader, the owner name and the state file, and `tests/wrapper_tree_test.rs`.
 
 ### whichsuites
 
