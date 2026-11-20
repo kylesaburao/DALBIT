@@ -5,8 +5,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::consts::{LUAU_EXT, PY_EXT, SH_EXT, SHORTEST_KEY, SHOW_KIT_READER, is_not_walked};
-use crate::kitmap::KitChange;
 use crate::kitmap::sections::reads_kit_whole;
+use crate::kitmap::{KitChange, ValuesCheck};
 use crate::kitrule::Deletion;
 use crate::numerics::show_kit_blocks;
 use crate::patterns::Patterns;
@@ -317,6 +317,11 @@ pub fn field_hit(suite: &Suite, readers: &mut KitReaders<'_, '_>, change: &KitCh
         return hit.map(|h| h.reason);
     }
     let found = readers.of_suite(suite);
+    // A change Kit's values decided lists a field's reader only where it names a block that differs too: a field's
+    // name alone (`take`) is common across Kit's blocks.
+    if change.values == ValuesCheck::Compared && !change.blocks.iter().any(|b| found.names(b)) {
+        return None;
+    }
     let fields: Vec<&str> = change
         .fields
         .iter()
