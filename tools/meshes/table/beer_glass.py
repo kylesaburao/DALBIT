@@ -46,12 +46,12 @@ LACE_MARGIN = 2.5  # the lace shell reaches this many ring heights above the hig
 # ring that wanders up is not cut flat by the shell
 FILM_T = 0.003
 FILM = "Amber"  # the film's upload token for this item's drink
-FILM_LOOK = (0.3, (0.2, -0.1))  # the last film: (opacity, (value, saturation over the drink's)): thin, mostly see-through, a
-# thin film of amber still golden
+FILM_LOOK = (0.3, (0.2, -0.1))  # the last film: (opacity, (value, saturation over the drink's)): thin, mostly
+# see-through, a thin film of amber still golden
 LACE_JITTER = (-0.07, 0.01)  # a ring's offset from its head top, a share of the drink's height: mostly lower (the
 # head sinks before the sip ends), never so high that its own stage shows it (under LACE_W at the drink's height)
 LACE_SHARE = (0.6, 1.0)  # a ring's height over LACE_W
-LACE_DRIP = (0.5, 1.5)  # its trails' length in LACE_W: short beads of lace at a ring's lower edge, never a streak to the next
+LACE_DRIP = (0.5, 1.5)  # its trails' length in LACE_W: short beads at a ring's lower edge, never a streak to the next
 DETAILS = (
     ("head and lip", (0.0, 0.43, 0.0), 0.24, 25, 20),
     ("lace and floor, empty", (0.0, 0.2, 0.0), 0.42, 30, 35),
