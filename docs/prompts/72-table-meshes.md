@@ -161,3 +161,11 @@ Meshes then found the glyph is a regression from the switch (the hotbar draws ea
 nothing drawable). The user: "Wait for the fix (Recommended)": the switch lands together with the hotbar fix, so
 MOONLIGHT never shows the glyph. Names: "Hover pill is enough (Recommended)": the name stays a pill on hover and on
 switching slots.
+
+## The scissors (the user, 2026-11-20)
+
+The user, on the new scissors: "Scissors weren't constructed correctly". Both the house scissors (tools-74) and the tray
+scissors (reupload-uv, setting_tools) are built as one flat steel strip split into a V with both grips on one side, not
+as two blades that cross at the pivot, each running from its own grip through the pivot to the opposite side. Both are
+rebuilt as real scissors before upload; their files are held out of the uploads until then. The judge passed them, so
+the judge's checks gain the object's working construction (for scissors: two separate blades crossing at a pivot).
