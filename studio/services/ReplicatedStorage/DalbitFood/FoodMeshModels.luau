@@ -414,10 +414,8 @@ function FoodMeshModels.dress(model: Model, recipe: string, attrs: Attrs): boole
 	end
 	local pivot = model:GetPivot()
 	local tints = strip(model, t.item.keep)
-	-- a PrimaryPart gone with the parts leaves the pivot where it was
-	if model.PrimaryPart == nil then
-		model.WorldPivot = pivot
-	end
+	-- the pivot stays where it was, whichever part went (a PrimaryPart among them)
+	model.WorldPivot = pivot
 	for _, placed in t.parts do
 		addPart(model, pivot, t, placed)
 	end
@@ -460,7 +458,8 @@ local function show(p: BasePart, on: boolean, k: number)
 	if typeof(rel) ~= "CFrame" then
 		return
 	end
-	p:SetAttribute(ATTR.RelCF, if on then rel.Rotation + rel.Position * k else nil)
+	-- its offset from the pivot k times as far (HeldSize's scaling of RelCF)
+	p:SetAttribute(ATTR.RelCF, if on then rel + rel.Position * (k - 1) else nil)
 	if p:GetAttribute(ATTR.FullH) ~= nil then
 		p.Name = if on then PART.Liquid else MESH.ParkedName
 	end
@@ -551,7 +550,7 @@ function FoodMeshModels.shorten(model: Model, share: number)
 			local p = d :: BasePart
 			local rel = pivot:ToObjectSpace(p.CFrame)
 			p.Size = Vector3.new(p.Size.X * share, p.Size.Y, p.Size.Z)
-			p.CFrame = pivot * (rel.Rotation + Vector3.new(rel.Position.X * share, rel.Position.Y, rel.Position.Z))
+			p.CFrame = pivot * (rel + Vector3.new(rel.Position.X * (share - 1), 0, 0))
 		end
 	end
 end
@@ -562,7 +561,7 @@ end
 local function leanOf(part: string): CFrame
 	local base = Kit.Profile.FlairBase[part]
 	if base == nil or base.lean == nil then
-		return CFrame.identity
+		return CFrame.new()
 	end
 	local half = base.size.X / 2
 	return CFrame.new(-half, 0, 0) * CFrame.Angles(0, 0, base.lean) * CFrame.new(half, 0, 0)

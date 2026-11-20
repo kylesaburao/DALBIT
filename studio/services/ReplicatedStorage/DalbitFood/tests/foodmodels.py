@@ -26,13 +26,18 @@ from build_mock_test import entries, long_string  # noqa: E402
 # the setting's recipes (SettingRecipes on SettingModels) and Eat's recipe names (EatNames), which every recipe the hand
 # lays or reads must be one of; and what the hand takes off each laid dish (HandRules.lift, ToolRules.laysAs, with
 # ToolNames and Interact, which ToolRules requires) and the entry a portion is carried as (EatHandWorld.laidAttrs); and
-# where the tablet's screen draws on its Screen part (TabletLayout)
+# where the tablet's screen draws on its Screen part (TabletLayout); the meshes' runtime switch the recipes dress through
+# (FoodMeshModels, with the generated FoodMeshes, FoodMeshKeys, FoodMeshNames, FoodMeshRules and Stew, and the session
+# cache ProfileMeshCache with SayOnce)
 EXTRA = [("services", "ReplicatedStorage", "DalbitFood", name + ".luau")
          for name in ("MenuData", "FoodRecipes", "TableItems", "TableDetail", "Grill", "GrillPiece", "GrillCuts",
                       "GrillFlare", "GrillGrate", "GrillChef", "Spots", "Hand", "FoodActRules", "SettingRecipes",
-                      "SettingModels", "HandRules", "ToolRules", "ToolNames", "Interact", "TabletLayout")] + [
+                      "SettingModels", "HandRules", "ToolRules", "ToolNames", "Interact", "TabletLayout",
+                      "FoodMeshModels", "FoodMeshes", "FoodMeshKeys", "FoodMeshNames", "FoodMeshRules", "Stew")] + [
     ("services", "ServerScriptService", "DalbitFood", name + ".luau")
-    for name in ("FoodRules", "EatNames", "EatHandWorld")]
+    for name in ("FoodRules", "EatNames", "EatHandWorld")] + [
+    ("services", "ReplicatedStorage", "DalbitProfile", "ProfileMeshCache.luau"),
+    ("services", "ReplicatedStorage", "DalbitShared", "SayOnce.luau")]
 
 
 def extra(repo=REPO):

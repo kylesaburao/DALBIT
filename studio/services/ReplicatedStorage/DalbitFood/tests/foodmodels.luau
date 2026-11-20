@@ -31,6 +31,19 @@ table.insert(rawget(shared, "__children"), build)
 local food = new("Folder")
 food.Name = "DalbitFood"
 food.Parent = rs
+-- ReplicatedStorage.DalbitProfile's session cache and DalbitShared's SayOnce (FoodMeshModels requires them); the mesh
+-- templates' folder is not there, so every recipe here builds its parts version (the mesh section below has its own)
+local PROFILE_CACHE = "../services/ReplicatedStorage/DalbitProfile/ProfileMeshCache.luau"
+local SAY_ONCE = "../services/ReplicatedStorage/DalbitShared/SayOnce.luau"
+local profile = new("Folder")
+profile.Name = "DalbitProfile"
+profile.Parent = rs
+module("ProfileMeshCache", PROFILE_CACHE, profile)
+module("SayOnce", SAY_ONCE, shared)
+-- the server's clock FoodMeshModels' stage context reads (a fixed time: no pot simmers here)
+function methods.GetServerTimeNow()
+	return 0
+end
 local foodModules = {}
 for path in SOURCES do
 	local base = string.match(path, "^%.%./services/ReplicatedStorage/DalbitFood/(%w+)%.luau$")
@@ -736,6 +749,259 @@ do
 		local why = heldFails(Hand.ITEM.Side, { item = side, recipe = recipe })
 		check(why == nil, "a " .. side .. " side's portion is its slice" .. (if why ~= nil then " (" .. why .. ")" else ""))
 	end
+end
+
+-- ---------------------------------------------------------------- brief 72: the table items' meshes (FoodMeshModels)
+-- A root of its own (as ReplicatedStorage is to the place: DalbitFood, DalbitProfile, DalbitShared's SayOnce and the
+-- templates' folder), so its FoodMeshModels session is fresh and finds the templates there: one fake MeshPart per
+-- template key FoodMeshKeys gives (with a SurfaceAppearance when its spec has maps). The recipes dressed through it are
+-- checked by hand-worked expectations: the item stamped, no parts left but the keep list, every mesh part decor with its
+-- stages, the shown stage's transparencies, the fill handles handed to the shown stage (and scaled with a held copy),
+-- a flair dropping only the vessel, a tint painted on the SurfaceAppearance, a slab's meat shortened to its share, the
+-- tablet's kept parts and a chopsticks finish's meshes in studs.
+do
+	local MESH, MODELS_V, A = KitM.Food.Mesh, KitM.Food.Models, KitM.Food.Detail.Attr
+	local meshRoot = new("Folder")
+	meshRoot.Name = "MeshRoot"
+	local food2 = new("Folder")
+	food2.Name = "DalbitFood"
+	food2.Parent = meshRoot
+	local mods = {}
+	for path in SOURCES do
+		local base = string.match(path, "^%.%./services/ReplicatedStorage/DalbitFood/(%w+)%.luau$")
+		if base ~= nil then
+			mods[base] = module(base, path, food2)
+		end
+	end
+	local profile2 = new("Folder")
+	profile2.Name = "DalbitProfile"
+	profile2.Parent = meshRoot
+	module("ProfileMeshCache", PROFILE_CACHE, profile2)
+	local shared2 = new("Folder")
+	shared2.Name = "DalbitShared"
+	shared2.Parent = meshRoot
+	for _, child in { methods.FindFirstChild(kit, "Kit"), methods.FindFirstChild(kit, "BuildingFrame"), build } do
+		table.insert(rawget(shared2, "__children"), child)
+	end
+	module("SayOnce", SAY_ONCE, shared2)
+	local FoodMeshes = requireModule(mods.FoodMeshes)
+	local FoodMeshNames = requireModule(mods.FoodMeshNames)
+	local templates = requireModule(mods.FoodMeshKeys).templates(FoodMeshes)
+	local folder = new("Folder")
+	folder.Name = FoodMeshNames.Folder
+	folder.Parent = meshRoot
+	local templateCount = 0
+	for key, spec in templates.specs do
+		local f = new("Folder")
+		f.Name = key
+		f.Parent = folder
+		local mp = new("MeshPart")
+		mp.Name = spec.name
+		mp.Parent = f
+		if next(spec.maps) ~= nil then
+			new("SurfaceAppearance").Parent = mp
+		end
+		templateCount += 1
+	end
+	check(templateCount > 0, "meshes: fake templates made")
+	local Meshed = requireModule(mods.FoodMeshModels)
+	local TableDetail2 = requireModule(mods.TableDetail)
+	local Recipes2 = requireModule(mods.FoodRecipes)
+	Recipes2.register(TableDetail2)
+	requireModule(mods.SettingRecipes).register(TableDetail2)
+	local function full(recipe: string, attrs)
+		attrs[A.Pivot] = attrs[A.Pivot] or CFrame.new(0, 0, 0)
+		return TableDetail2.recipe(recipe).full(new("Model"), attrs)
+	end
+	-- the mesh parts (carrying their stages) and the other BaseParts of a model
+	local function split(model)
+		local meshes, others = {}, {}
+		for _, d in methods.GetDescendants(model) do
+			if BASEPART[d.ClassName] then
+				table.insert(if d:GetAttribute(MESH.StagesAttribute) ~= nil then meshes else others, d)
+			end
+		end
+		return meshes, others
+	end
+	local function onStage(stages: string, stage: string): boolean
+		return string.find(" " .. stages .. " ", " " .. stage .. " ", 1, true) ~= nil
+	end
+	-- every mesh part decor, at 1 off its stage and at its own transparency on it
+	local function staged(model, label: string)
+		local stage = model:GetAttribute(MESH.StageAttribute)
+		local meshes = split(model)
+		local ok = #meshes > 0 and type(stage) == "string"
+		for _, p in meshes do
+			local own = p:GetAttribute(MESH.TintAttribute) or p:GetAttribute(MESH.T0Attribute)
+			local want = if onStage(p:GetAttribute(MESH.StagesAttribute), stage) then own else 1
+			ok = ok and p.ClassName == "MeshPart" and p.Anchored and not p.CanCollide and not p.CanTouch
+				and not p.CastShadow and math.abs(p.Transparency - want) < 1e-9
+		end
+		check(ok, "meshes: " .. label .. " shows its stage " .. tostring(stage) .. " (" .. #meshes .. " mesh parts)")
+	end
+	local function liquids(model)
+		local named, relCF = 0, 0
+		for _, c in methods.GetChildren(model) do
+			if c.Name == FoodModels.PART.Liquid then
+				named += 1
+			end
+			if c:GetAttribute(FoodModels.ATTR.RelCF) ~= nil then
+				relCF += 1
+			end
+		end
+		return named, relCF
+	end
+
+	-- a beer glass at Fill 0.5 shows fill2 (the smallest stage at or above it); the liquid and fill2's foam carry RelCF
+	local beer = full("BeerGlass", { [A.Fill] = 0.5 })
+	local _, others = split(beer)
+	check(beer:GetAttribute(MESH.ItemAttribute) == "beer_glass", "meshes: a beer glass is dressed as beer_glass")
+	check(#others == 0, "meshes: a beer glass keeps no parts")
+	check(beer:GetAttribute(MESH.StageAttribute) == "fill2", "meshes: Fill 0.5 shows fill2")
+	staged(beer, "beer glass")
+	local named, relCF = liquids(beer)
+	check(named == 1 and relCF == 2, "meshes: one Liquid, and it and fill2's foam carry RelCF (" .. relCF .. ")")
+	-- a sip to 0 shows fill0, whose stage has no foam: only the liquid keeps RelCF, emptied (setFill)
+	local attrs0 = { [A.Fill] = 0, [A.Pivot] = CFrame.new(0, 0, 0) }
+	TableDetail2.recipe("BeerGlass").update(beer, attrs0, A.Fill)
+	named, relCF = liquids(beer)
+	check(beer:GetAttribute(MESH.StageAttribute) == "fill0" and named == 1 and relCF == 1, "meshes: Fill 0 shows fill0")
+	check(beer:FindFirstChild(FoodModels.PART.Liquid).Transparency == 1, "meshes: the emptied liquid is unseen")
+	-- a held copy at twice its table size: the shown foam's RelCF is twice its table offset
+	beer:SetAttribute(KitM.Food.Tools.ScaleAttribute, 2)
+	TableDetail2.recipe("BeerGlass").update(beer, { [A.Fill] = 1, [A.Pivot] = CFrame.new(0, 0, 0) }, A.Fill)
+	local scaledOk, foams = true, 0
+	for _, c in methods.GetChildren(beer) do
+		local rel, base = c:GetAttribute(FoodModels.ATTR.RelCF), c:GetAttribute(MESH.RelCFAttribute)
+		if rel ~= nil and c.Name ~= FoodModels.PART.Liquid then
+			foams += 1
+			scaledOk = scaledOk and (rel.Position - base.Position * 2).Magnitude < 1e-9
+		end
+	end
+	check(foams == 1 and scaledOk, "meshes: a held copy's shown foam is handed its RelCF at the copy's scale")
+
+	-- a banchan dish at its first Level is full (p6); a stew pot with no Stew attributes is full (s8)
+	staged(full("Banchan", { [A.Food] = 4 }), "banchan")
+	local pot = full("StewPot", { [A.FoodItem] = "KimchiJjigae" })
+	check(pot:GetAttribute(MESH.ItemAttribute) ~= nil, "meshes: a stew pot is dressed")
+	staged(pot, "stew pot")
+
+	-- a delivered plate wearing a Plate flair: the flair takes the vessel's place; the food's meshes stay
+	TableDetail2.flair(KitM.Food.Detail.PlateSlot, function()
+		local m = new("Model")
+		local p = new("Part")
+		p.Parent = m
+		return m
+	end)
+	local plated = full("Plate", { [A.FoodItem] = "SteamedRice", [A.FlairId] = "plate_test" })
+	local vessels, foods = 0, 0
+	for _, c in methods.GetChildren(plated) do
+		if BASEPART[c.ClassName] and c:GetAttribute(MESH.VesselAttribute) == true then
+			vessels += 1
+		elseif BASEPART[c.ClassName] and c:GetAttribute(MESH.StagesAttribute) ~= nil then
+			foods += 1
+		end
+	end
+	check(plated:GetAttribute(MESH.ItemAttribute) ~= nil and vessels == 0 and foods > 0,
+		"meshes: a Plate flair drops the vessel mesh and keeps the food (" .. foods .. ")")
+
+	-- a taken grill piece: its tinted meshes carry FoodSide and FoodRole, painted on their SurfaceAppearance
+	local pieceAttrs = { Class = "Thick", [A.MeatClass] = "Beef", CookSince = 0, Frozen = true }
+	local piece = full("Piece", pieceAttrs)
+	local tinted, painted = 0, 0
+	for _, p in split(piece) do
+		if p:GetAttribute(MODELS_V.SideAttribute) ~= nil and p:GetAttribute(MODELS_V.RoleAttribute) ~= nil then
+			tinted += 1
+			local sa = p:FindFirstChildOfClass("SurfaceAppearance")
+			if sa ~= nil and sa.Color ~= nil then
+				painted += 1
+			end
+		end
+	end
+	check(piece:GetAttribute(MESH.ItemAttribute) == "piece_thick_beef_mid", "meshes: a Piece is piece_thick_beef_mid")
+	check(tinted > 0 and painted == tinted, "meshes: every tinted mesh is painted (" .. painted .. "/" .. tinted .. ")")
+	staged(piece, "grill piece")
+	-- paint on a hidden stage's part keeps it hidden and records the tint; restaged to its stage, the tint shows
+	local hidden = nil
+	for _, p in split(piece) do
+		if p.Transparency == 1 and p:GetAttribute(MODELS_V.SideAttribute) ~= nil then
+			hidden = p
+		end
+	end
+	if hidden ~= nil then
+		Meshed.paint(hidden, Color3.fromRGB(10, 20, 30), nil, 0.25)
+		check(hidden.Transparency == 1 and hidden:GetAttribute(MESH.TintAttribute) == 0.25,
+			"meshes: a hidden part's tint waits for its stage")
+	end
+
+	-- a grill slab's meat at half its cut's length: each mesh half as long along X and placed half as far
+	local slab = new("Part")
+	for k, v in { Class = "Thick", [A.MeatClass] = "Beef", CookSince = 0, PieceLen = 0.5 } do
+		slab:SetAttribute(k, v)
+	end
+	local whole = new("Part")
+	for k, v in { Class = "Thick", [A.MeatClass] = "Beef", CookSince = 0, PieceLen = 1 } do
+		whole:SetAttribute(k, v)
+	end
+	local half, fullLen = Recipes2.onSlab(new("Folder"), slab), Recipes2.onSlab(new("Folder"), whole)
+	local hm, fm = split(half), split(fullLen)
+	local shortOk = #hm > 0 and #hm == #fm
+	for i, p in hm do
+		shortOk = shortOk and math.abs(p.Size.X - fm[i].Size.X / 2) < 1e-9 and math.abs(p.Size.Y - fm[i].Size.Y) < 1e-9
+	end
+	check(half:GetAttribute(MESH.ItemAttribute) == "meat_thick_beef" and shortOk, "meshes: a slab's meat at its share")
+
+	-- the tablet keeps its Screen, ScreenRow and Tablet slab (the slab unseen); the tray its Board
+	local tablet = FoodModels.tablet(new("Folder"), 0, 0, 0, 0)
+	check(Meshed.dress(tablet.model, MESH.TabletRecipe, {}), "meshes: the tablet dresses")
+	local _, kept = split(tablet.model)
+	local keptNames, slabHidden = {}, false
+	for _, p in kept do
+		keptNames[p.Name] = true
+		if p.Name == "Tablet" then
+			slabHidden = p.Transparency == 1
+		end
+	end
+	check(keptNames.Screen and keptNames.Tablet and slabHidden, "meshes: the tablet keeps its Screen and hides its slab")
+	local tray = FoodModels.tray(nil, 0, 0, 0, 0, {})
+	check(Meshed.dress(tray.model, MESH.TrayRecipe, {}), "meshes: the tray dresses")
+	local _, trayKept = split(tray.model)
+	check(#trayKept == 1 and trayKept[1].Name == "Board", "meshes: the tray keeps only its Board")
+
+	-- the setting's utensils: the chopsticks' meshes stand in the nested Chopsticks model
+	local utensils = full("Utensils", {})
+	local sticks = utensils:FindFirstChild("Chopsticks")
+	check(sticks ~= nil and #split(sticks) > 0, "meshes: the utensils' chopsticks meshes stand in Chopsticks")
+
+	-- a chopsticks finish: the flair model's parts go, its meshes come in studs (item units times the finish's studs)
+	local flair = new("Model")
+	local stick = new("Part")
+	stick.Parent = flair
+	local finish = FoodMeshes.Finishes.chopsticks_copper
+	check(Meshed.finish(flair, "chopsticks_copper"), "meshes: the copper chopsticks finish dresses")
+	local finished = methods.GetChildren(flair)
+	local studsOk = #finished == #finish.meshes
+	for i, p in finished do
+		studsOk = studsOk and p.ClassName == "MeshPart"
+			and math.abs(p.Size.X - finish.meshes[i].size.x * finish.studs) < 1e-9
+	end
+	check(studsOk, "meshes: the finish's meshes replace the parts, in studs")
+
+	-- every selector names a recipe the clients define, a Kit.Food.Mesh pseudo-recipe, its own item id, or an Edit-time
+	-- prop's id (the dump names them prop_<kind>; contract section 1)
+	local PROP_PREFIX = "prop_"
+	local pseudo = { [MESH.SlabRecipe] = true, [MESH.TrayRecipe] = true, [MESH.TabletRecipe] = true }
+	local unknown = {}
+	for id, item in FoodMeshes.Items do
+		for _, sel in item.select do
+			local r = sel.recipe
+			if TableDetail2.recipe(r) == nil and not pseudo[r] and r ~= id and string.sub(r, 1, #PROP_PREFIX) ~= PROP_PREFIX then
+				table.insert(unknown, id .. ":" .. r)
+			end
+		end
+	end
+	table.sort(unknown)
+	check(#unknown == 0, "meshes: every selector's recipe is known" .. (if #unknown > 0 then " (not: " .. table.concat(unknown, ", ") .. ")" else ""))
 end
 
 -- ---------------------------------------------------------------- footprints
