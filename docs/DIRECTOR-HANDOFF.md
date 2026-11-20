@@ -14,9 +14,9 @@ lasers, meshes, gust.
   auto-pull, connected. Live: rust (rust-check-scope trial landing), meshes (lanes; food-72 upload folder), lasers
   (brief 76 item 28 track analysis rewrite on Fable, WIP ed9e56082; then the Dark Techno Play in TestPlace).
   Landed since: test cuts, prebuilt tools, gate cache (user), pool 48, numerics generator in Rust.
-- At the next close-up (the user, 2026-11-19, "At the next close-up"): land rust-land-trim (58afa5585 or its dry-run
-  tip; it deletes the folder tools/rs/common/src/machine_lock/landing) after `places.sh stop`, then apply rust's
-  implementer.md hunk (scratchpad land-trim/agents.diff: drop "; land.sh records it").
+- At the next close-up (the user, 2026-11-19, "At the next close-up"): after `places.sh stop`, land origin/rust-watch
+  bd0ba0b06 (the land.sh trim 58afa5585, the watcher ccd9c57cd, implementer.md and the places.sh watcher start); it
+  deletes the folder tools/rs/common/src/machine_lock/landing. Its dry run passed (trim); the watcher has 37 tests.
 - Test serves restarted for the vanished tools/rs/gate/parity folder: TestPlace/TestPlace2 at 20ae7a8ea, TestPlace3 at mb3's.
 
 ## Close-up, session d2 (2026-11-18 00:20; the user's full closeout across both directors)
