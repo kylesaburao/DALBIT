@@ -63,7 +63,7 @@ piece; (3) a new wrap shows NEW WRAP and appears in the MOON panel's WRAPS tab; 
 TONGS case shows its items; (5) with a second player at your table, pour for them: it pours.
 
 **Brief 72 food meshes:** ids received (`uploads/food-72/UPLOAD_CSV.csv`, 2026-11-20). Roblox's name filter hid some
-names and two meshes and one image have no id; the director will send the short re-upload list with new names.
+names and two meshes and one image have no id; their files, renamed, will be in `uploads/food-72/reupload/` with its own `upload_list.md`.
 
 ## Coming (not ready yet)
 
