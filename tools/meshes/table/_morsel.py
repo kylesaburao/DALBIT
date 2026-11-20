@@ -20,7 +20,7 @@ left with nothing under it goes. The cut's rim stays as the boolean leaves it; S
 the piece as its modeller built it in one boolean (no closing or seating first). At b0 it is gone (no mesh). The run's
 log gets a line per closing and per cut ("m7 ...").
 
-    Cut(whole, soft_rim, drop_loose, sliver, keep)  how a bite is cut; PARTS (the default), SOFT_RIM and WHOLE
+    Cut(whole, soft_rim, drop_loose, sliver, keep, inset)  how a bite is cut; PARTS (the default), SOFT_RIM, WHOLE
     banchan_piece(ctx, name, key, seed, count, apart, lift, smooth, align) -> (obj, inside material): a banchan
                                                kind's piece
     plated_owner(food)                         the plated helper module serving a menu key
@@ -31,10 +31,12 @@ log gets a line per closing and per cut ("m7 ...").
                                                short arcs scattered over the body (scallion bits)
     tuck_bits(obj, prefix, keep, turn, depth, seed) shortens, turns and sinks the loose sticks whose material is named
                                                `prefix`... into the body (a garnish lying over a noodle twist)
+    remove_parts(obj, prefix, below)           removes the loose parts whose material is named `prefix`...
     with_constant(mat, attribute, value)       a copy of mat reading a point attribute as a constant
-    held_stages(ctx, make, maps, uniform, lay_flat, cut, press) tags one mesh per bite stage from make(name) ->
-                                               (obj, inside)
-    plated_stages(ctx, lay_flat, cut)          held_stages over plated_piece: a per-food module's whole build
+    crisp_cut(obj, inside)                     the edges round the cut faces (material `inside`) shade sharp
+    held_stages(ctx, make, maps, uniform, lay_flat, cut, press, finish) tags one mesh per bite stage from
+                                               make(name) -> (obj, inside)
+    plated_stages(ctx, lay_flat, cut, finish)  held_stages over plated_piece: a per-food module's whole build
     close_solid(obj)                           welds obj, caps each open rim and turns every face outward
     settle_bits(obj, drop_loose)               seats each loose part on what is under it (drops one on nothing)
     complete_uv(obj)                           keeps obj's own UVs when they cover every face, else smart-unwraps it
@@ -109,12 +111,15 @@ class Cut:
     by part (the module header). soft_rim: the cut's rim smoothed (_soften_rim; it pulls the rim vertices on the jaw's
     corners down the cut wall, so a thick piece's rim turns to spikes). drop_loose: a part the cut leaves with nothing
     under it goes (off for pieces held side by side, none resting on another). sliver: a cut part's pieces under this
-    share of its box go. keep: a material name prefix; the bite comes from the end away from the faces using it."""
+    share of its box go. keep: a material name prefix; the bite comes from the end away from the faces using it.
+    inset: studs; a loose part other than the body (see _fixed) is cut this much deeper than the body, so its cut face
+    sits just behind the body's instead of in the same plane (a garnish pressed into the food)."""
     whole: bool = False
     soft_rim: bool = False
     drop_loose: bool = True
     sliver: float = SLIVER
     keep: Optional[str] = None
+    inset: float = 0.0
 
 
 PARTS = Cut()  # the default: part by part, the rim as the boolean leaves it
@@ -516,6 +521,42 @@ def with_constant(mat, attribute, value):
     return out
 
 
+def remove_parts(obj, prefix, below=None):
+    """Removes each loose part using a material named `prefix`...; with `below`, only the ones whose box volume is
+    under that share of the largest such part's (a sprout's thin root beside its stem). Unused slots go with them."""
+    slots = {i for i, m in enumerate(obj.data.materials) if m is not None and m.name.startswith(prefix)}
+    if not slots:
+        print("m7 remove %s: no material named %s..." % (obj.name, prefix))
+        return
+    islands = _obj_islands(obj)
+    co = _coords(obj)
+    owner = np.empty(len(co), dtype=np.int64)
+    for k, isl in enumerate(islands):
+        owner[isl] = k
+    hit = sorted({owner[p.vertices[0]] for p in obj.data.polygons if p.material_index in slots})
+    vols = {k: _box_volume(co[islands[k]]) for k in hit}
+    big = max(vols.values())
+    gone = [k for k in hit if below is None or vols[k] < below * big]
+    _delete_verts(obj, np.concatenate([islands[k] for k in gone]) if gone else [])
+    _drop_empty_slots(obj)  # a material only the removed parts used would leave a slot the bake refuses
+    print("m7 remove %s: %d %s... parts removed" % (obj.name, len(gone), prefix))
+
+
+def crisp_cut(obj, inside):
+    """Marks sharp the edges between the faces using material `inside` (a bite's cut faces) and the rest: the cut
+    face's few tall faces are not shaded with the skin's normals (streaks down the face)."""
+    slots = {i for i, m in enumerate(obj.data.materials) if m == inside}
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    for e in bm.edges:
+        sides = {f.material_index in slots for f in e.link_faces}
+        if len(sides) > 1:
+            e.smooth = False
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
 # ---------------------------------------------------------------- closing and UVs
 
 def _face_areas(me, coords):
@@ -726,6 +767,18 @@ def _jaw(co, share, seed, keep_at=None):
     return np.column_stack([jaw[:, 0] * cb - jaw[:, 1] * sb, jaw[:, 0] * sb + jaw[:, 1] * cb]) + c
 
 
+def _offset_loop(loop, d):
+    """The plan loop moved `d` studs outward, each corner along the mean of its two edges' outward normals."""
+    nxt = np.roll(loop, -1, axis=0)
+    e = nxt - loop
+    turn = 1.0 if np.sum(loop[:, 0] * nxt[:, 1] - nxt[:, 0] * loop[:, 1]) > 0 else -1.0  # counter-clockwise: 1
+    n = np.column_stack([e[:, 1], -e[:, 0]]) * turn
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    v = n + np.roll(n, 1, axis=0)
+    v /= np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-12)
+    return loop + v * d
+
+
 def _prism(name, loop, z0, z1, mat, uv_name):
     """The bite's cutter; its UVs go in the layer `uv_name`, the piece's, so the cut faces carry them: the walls one
     unbroken strip round the outline, the ends flat."""
@@ -891,24 +944,36 @@ def bite_solid(obj, share, seed, inside, cut=PARTS):
     loop = _jaw(co, share, seed, _material_middle(obj, cut.keep) if cut.keep else None)
     cutter = _prism(obj.name + "Jaw", loop, co[:, 2].min() - PAD, co[:, 2].max() + PAD, inside,
                     obj.data.uv_layers.active.name)
+    deeper = cutter
+    if cut.inset:
+        deeper = _prism(obj.name + "JawInset", _offset_loop(loop, cut.inset), co[:, 2].min() - PAD,
+                        co[:, 2].max() + PAD, inside, obj.data.uv_layers.active.name)
     gone = _bite.inside(co[:, :2], loop)
     whole = _box_volume(co)
+    islands = _obj_islands(obj)
+    body = _fixed(islands, co) if cut.inset else set(range(len(islands)))
     drop, split = [], []
-    for isl in _obj_islands(obj):
+    for k, isl in enumerate(islands):
         g = gone[isl]
         small = _box_volume(co[isl]) < WHOLE_SHARE * whole
         if not g.any() or (small and not _bite.inside(co[isl, :2].mean(axis=0)[None, :], loop)[0]):
             continue
-        (drop if g.all() or small else split).append(isl)
-    parts = [(_part_object(obj, isl, "%sPart%d" % (obj.name, i)), _box_volume(co[isl])) for i, isl in enumerate(split)]
-    _delete_verts(obj, np.concatenate(drop + split) if drop or split else [])
-    for part, vol in parts:
-        before, after = _cut(part, cutter)
+        if g.all() or small:
+            drop.append(isl)
+        else:
+            split.append((k, isl))
+    parts = [(_part_object(obj, isl, "%sPart%d" % (obj.name, i)), _box_volume(co[isl]), k in body)
+             for i, (k, isl) in enumerate(split)]
+    _delete_verts(obj, np.concatenate(drop + [isl for _, isl in split]) if drop or split else [])
+    for part, vol, is_body in parts:
+        before, after = _cut(part, cutter if is_body else deeper)
         print("m7 bite %s: %d faces cut to %d, %d shavings dropped" % (part.name, before, after,
                                                                        _drop_slivers(part, vol, cut.sliver)))
     bpy.data.objects.remove(cutter)
+    if deeper is not cutter:
+        bpy.data.objects.remove(deeper)
     if parts:
-        geometry.join(obj.name, [obj] + [p for p, _ in parts])
+        geometry.join(obj.name, [obj] + [p for p, _, _ in parts])
     close_solid(obj)
     settle_bits(obj, drop_loose=cut.drop_loose)
     if cut.soft_rim:
@@ -917,11 +982,12 @@ def bite_solid(obj, share, seed, inside, cut=PARTS):
     return obj
 
 
-def held_stages(ctx, make, maps=MAPS, uniform=None, lay_flat_bits=False, cut=PARTS, press=False):
+def held_stages(ctx, make, maps=MAPS, uniform=None, lay_flat_bits=False, cut=PARTS, press=False, finish=None):
     """One tagged mesh per bite stage with pieces: make(name) -> (obj, inside) builds the whole piece afresh (the same
     piece each call), closed, seated (lay_flat_bits: thin standing parts laid down first; a WHOLE cut takes the piece
     as built, neither closed nor seated), fitted to the stage's box (press: see fit_to_box) and bitten by the stage's
-    share as `cut` says."""
+    share as `cut` says. finish(obj, inside, stage), if given, runs on each bitten stage's mesh last (its cut faces use
+    `inside`)."""
     out = []
     for stage, share in _held.bitten_stages(ctx):
         obj, inside = make(ctx.mesh_name(stage))
@@ -937,10 +1003,13 @@ def held_stages(ctx, make, maps=MAPS, uniform=None, lay_flat_bits=False, cut=PAR
             bite_solid(obj, share, BITE_SEED, inside, cut)
         for p in obj.data.polygons:
             p.use_smooth = True
+        if finish is not None and share > 0:
+            finish(obj, inside, stage)
         out.append(ctx.tag(obj, ROLE_SOLID, stages=[stage], maps=list(maps), uniform=uniform))
     return out
 
 
-def plated_stages(ctx, lay_flat_bits=False, cut=PARTS):
+def plated_stages(ctx, lay_flat_bits=False, cut=PARTS, finish=None):
     """The bite stages of a plated dish's morsel (plated_piece), for a thin per-food module."""
-    return held_stages(ctx, lambda name: plated_piece(ctx, name), lay_flat_bits=lay_flat_bits, cut=cut)
+    return held_stages(ctx, lambda name: plated_piece(ctx, name), lay_flat_bits=lay_flat_bits, cut=cut,
+                       finish=finish)
