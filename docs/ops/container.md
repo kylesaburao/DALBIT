@@ -89,7 +89,7 @@ container files; see `docs/BUILDER.md` "Landing on main".
    `tools/director/places.sh serve`.
 7. In Studio's Rojo plugin connect to `localhost:<port>` (34872 to 34880).
 8. Build the bridge: `docker compose -f docker/compose.yaml run --rm moonlight mbridge-exe`, then copy
-   `<repo>/out/mbridge.exe` to the Windows side (`cp out/mbridge.exe /mnt/c/Users/<you>/`, or browse to
+   `<repo>/out/mbridge.exe` to the Windows side (`cp out/mbridge.exe /mnt/c/<a Windows folder>/`, or browse to
    `\\wsl$\<distro>` in Explorer). In PowerShell run
    `.\mbridge.exe serve --port 44890 -- cmd.exe /c "%LOCALAPPDATA%\Roblox\mcp.bat"` and leave it running.
 9. Start Claude Code in the container (`docker compose -f docker/compose.yaml run --rm moonlight`, then `claude`) and log
