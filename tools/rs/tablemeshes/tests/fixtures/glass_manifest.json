@@ -1,0 +1,26 @@
+{"schema":1,"item":"glass","recipe":"SojuGlass","variant":"Soju",
+  "select":[{"recipe":"SojuGlass","attrs":{"FoodItem":"Soju"},"absent":[]},
+            {"recipe":"SojuGlass","attrs":{},"absent":["FoodItem"]}],
+  "meshes":[
+    {"name":"GlassBody","role":"solid","size":[0.16,0.15,0.16],"finish":"Palette.Glass","vessel":true,
+     "maps":{"color":{"upload":"GlassColor"},"roughness":{"upload":"SwatchRoughness005"}}},
+    {"name":"GlassDrink","role":"liquid","size":[0.0998,0.12885,0.12885],"finish":null,"part":"Liquid",
+     "look":{"material":"SmoothPlastic","rgb":[200,220,200],"transparency":0,"reflectance":0},
+     "full_h":0.0998,"maps":{}},
+    {"name":"GlassDrinkLow","role":"liquid","size":[0.0612,0.1,0.1],"finish":null,"part":"Liquid",
+     "look":{"material":"SmoothPlastic","rgb":[200,220,200],"transparency":0,"reflectance":0},
+     "full_h":0.0612,"maps":{}},
+    {"name":"GlassFoam","role":"rider","size":[0.02,0.13,0.13],"part":"Foam","maps":{"color":{"upload":"GlassColor"}}},
+    {"name":"GlassFoamLow","role":"rider","size":[0.02,0.1,0.1],"part":"Foam","maps":{"color":{"upload":"GlassColor"}}}],
+  "stages":[
+    {"name":"fill2","driver":{"Fill":1},"value":1,"show":[
+      {"mesh":"GlassBody","cf":{"pos":[0,0.075,0],"rot":[[1,0,0],[0,1,0],[0,0,1]]}},
+      {"mesh":"GlassDrink","cf":{"pos":[0,0.0829,0],"rot":[[0,-1,0],[1,0,0],[0,0,1]]}},
+      {"mesh":"GlassFoam","cf":{"pos":[0,0.1429,0],"rot":[[0,-1,0],[1,0,0],[0,0,1]]}}]},
+    {"name":"fill1","driver":{"Fill":0.5},"value":0.5,"show":[
+      {"mesh":"GlassBody","cf":{"pos":[0,0.075,0],"rot":[[1,0,0],[0,1,0],[0,0,1]]}},
+      {"mesh":"GlassDrinkLow","cf":{"pos":[0,0.0567,0],"rot":[[0,-1,0],[1,0,0],[0,0,1]]}},
+      {"mesh":"GlassFoamLow","cf":{"pos":[0,0.0973,0],"rot":[[0,-1,0],[1,0,0],[0,0,1]]}}]},
+    {"name":"fill0","driver":"Fill","value":0,"show":[
+      {"mesh":"GlassBody","cf":{"pos":[0,0.075,0],"rot":[[1,0,0],[0,1,0],[0,0,1]]}}]}],
+  "models":{},"keep":[{"name":"Tablet","path":[],"show":false}]}

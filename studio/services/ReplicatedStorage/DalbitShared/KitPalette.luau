@@ -99,6 +99,9 @@ local Palette: { [string]: Swatch } = {
 	-- brief 68 item 60 (the user's yes, one new colour: "a pale blue-white light, used only inside the thruster
 	-- nozzles and their exhaust"): the sky car's thruster glow, in those nozzles and their exhaust only; nowhere else
 	ThrusterGlow = { M.Neon, rgb(214, 236, 255) },
+	-- brief 72 (the user's yes, "Add a lager colour"): golden lager, the beer's liquid (Kit.Food.Models.Finish.Beer, and
+	-- Somaek's base) in the table meshes; nowhere else
+	Lager = { M.SmoothPlastic, rgb(236, 140, 12) },
 }
 
 return Palette

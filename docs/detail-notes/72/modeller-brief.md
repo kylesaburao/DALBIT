@@ -13,13 +13,13 @@ judge reviews your renders and you fix its notes until it finds no major or mino
 - The parts constructors you match (studio/services/ReplicatedStorage/DalbitFood/...) for the look of today's version.
 
 ## Inputs
-- The spec dump: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/035226ac-9951-41ff-8e5d-66e8e6db5ace/scratchpad/meshes/specs.json`
+- The spec dump: `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/scratch/specs_v2.json`
   (every item's parts pieces per stage, studs in the model's WorldPivot frame). Read sizes and stage lists from it via
   `ctx`, never as copied literals.
 - Blender 5.3: `/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/meshes/build_table.py -- ...`.
   One item per Blender run unless you run it through `tablemeshes blender --slots N -- <args>` (the machine pool), whose
-  binary is `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/035226ac-9951-41ff-8e5d-66e8e6db5ace/scratchpad/meshes/rs/tools/rs/target/debug/tablemeshes`
-  until it lands (build it there with `cargo build -p tablemeshes` only if missing).
+  binary is `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/wt/wt/tools/rs/target/debug/tablemeshes`
+  (meshes-72's build; build it there with `cargo build -p tablemeshes` only if missing).
 
 ## The look
 - Photo-real (item 4): 1024 px colour, a normal map where it matters (meat grain, rice, stew surface, glass), roughness
@@ -40,17 +40,24 @@ judge reviews your renders and you fix its notes until it finds no major or mino
   "GreenBottle", never a drink, alcohol or brand word.
 - Values: read every size from the dump or Kit; no copied literal unless you say why next to it.
 
+## Moving items are one unit (rules.md "Building in the place")
+An item that moves at run time (held food, a grill piece, a bottle being poured, a tray) is one welded unit moved by
+its root: the runtime moves the model's PrimaryPart and everything rides on welds. Never build an item so the runtime
+must reposition its meshes one by one; a part that moves on its own (a strip leaving a meat plate, a nested
+Chopsticks model) is its own nested model with its own root, moved whole. Stages swap meshes; they never animate
+sub-parts into place.
+
 ## Outputs and report
 - Modules in `tools/meshes/table/<item_id>.py` (and a family helper `table/_<family>.py` if several items share
   forms; ask before changing `_kit.py`, the kit's file: message builder meshes).
 - Run `--render --export --baked` per item into
-  `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/035226ac-9951-41ff-8e5d-66e8e6db5ace/scratchpad/meshes-72-<branch suffix>/out/<item>/`
+  `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/scratch/meshes-72-<branch suffix>/out/<item>/`
   (no `--upload` yet: the upload folder comes after the user's review).
 - Commit on your branch. Report to meshes: sha, per item the module, the render folder, triangles per mesh, fit
   notes, anything you could not match. Then you'll be resumed with the judge's notes; fix them all in one round,
   rerender, report again.
 - Background jobs: `< /dev/null`, `set -u`, a log ending `DONE exit N`, waited with `mwait <log> <pid> <deadline>`.
-  Logs only under your scratchpad folder.
+  Logs only under your `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/scratch/meshes-72-<branch suffix>/` folder (durable, outside git).
 
 ## Library pitfalls found (m3)
 - Food pieces with no finish name resolve to Roblox Metal or Wood, and `lib/materials.make` gives Metal metallic 1.0:
@@ -59,7 +66,7 @@ judge reviews your renders and you fix its notes until it finds no major or mino
   into every mesh using it (the house plate).
 
 ## Dump v2
-Use `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/035226ac-9951-41ff-8e5d-66e8e6db5ace/scratchpad/meshes/specs_v2.json`
+Use `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/scratch/specs_v2.json`
 (stage lists unchanged for kept items; prop_plate and prop_banchan_* dropped, they show their live item; morsels one
-per source food). `tablemeshes` binary: `.../scratchpad/meshes/rs/tools/rs/target/debug/tablemeshes`, every bake through
+per source food). `tablemeshes` binary: `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/wt/wt/tools/rs/target/debug/tablemeshes`, every bake through
 `tablemeshes blender --slots 4 -- ...`.
