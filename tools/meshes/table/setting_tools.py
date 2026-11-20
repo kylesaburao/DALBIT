@@ -91,14 +91,10 @@ def _loop_shift(frame, lc, loop, ring):
     return (min(far(p) for p in ring) - mesh) / frame[0][0]
 
 
-def scissors(ctx, out, model=SCISSORS, steel_token="ScissorSteel", grips_token="ScissorGrips", fit_loops=False,
-             unwrap_steel=False):
+def scissors(ctx, out, model=SCISSORS, steel_token="ScissorSteel", grips_token="ScissorGrips", fit_loops=False):
     """The scissors from their parts: the steel mesh and the grips mesh, named by the tokens, in the nested `model`
     (None: the item's root, as the held scissors are). fit_loops moves each oval loop along its half until its far
-    end is the parts ring's, so the handle end (where a held Tool's grip is measured from) is the parts version's.
-    unwrap_steel drops the screw's lathe UVs before the steel parts are joined, so the atlas unwraps the whole mesh and
-    the blades get their own islands; without it the blades join with no UVs and each takes one texel (the tray's
-    uploaded ScissorSteel was exported so: dark blades)."""
+    end is the parts ring's, so the handle end (where a held Tool's grip is measured from) is the parts version's."""
     blades = sorted(ctx.find("ScissorBlade"), key=lambda p: p["cf"]["pos"][1])
     tips = sorted(ctx.find("ScissorTip"), key=lambda p: p["cf"]["pos"][1])
     shanks = sorted(ctx.find("ScissorShank"), key=lambda p: p["cf"]["pos"][1])
@@ -158,10 +154,6 @@ def scissors(ctx, out, model=SCISSORS, steel_token="ScissorSteel", grips_token="
     py = pivot["cf"]["pos"]
     S.to_world(screw, mathutils.Matrix.Translation((py[0], py[1] - ph / 2, py[2])))
     steel.append(screw)
-    if unwrap_steel:
-        for o in steel:
-            while o.data.uv_layers:
-                o.data.uv_layers.remove(o.data.uv_layers[0])
     st = S.join(ctx.mesh_name(steel_token), steel)
     S.finish(st, [_steel_mat(ctx, "ScissorSteel")])
     out.append(ctx.tag(st, ROLE_SOLID, maps=[MAP_COLOR], uniform=S.swatch(ctx, STEEL), model=model))

@@ -78,7 +78,14 @@ def _object(name, bm):
 
 
 def join(name, objs):
+    """Joins the parts into one object. When only some parts have UVs (a lathe's surface UVs beside bare forms), they
+    are dropped from all, so the atlas unwraps the whole mesh: joined as they are, the bare parts' faces would all sit
+    on one UV point and take one texel."""
     from lib import geometry
+    if len({bool(o.data.uv_layers) for o in objs}) > 1:
+        for o in objs:
+            while o.data.uv_layers:
+                o.data.uv_layers.remove(o.data.uv_layers[0])
     return geometry.join(name, objs)
 
 
