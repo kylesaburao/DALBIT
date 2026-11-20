@@ -21,7 +21,7 @@
 --   World.clearHand()              puts away what the hand holds (the live Eat's handReturn: a carried tool goes to the
 --                                  hotbar, a strip lifted off the grill goes back on it; else the drop), so a step starts
 --                                  empty-handed. A put-away tool stays carried (Kit.Food.Tools.Max of them at most)
---   World.putBack(kind) -> ok, why   the hand's own Place of the carried drink onto the table's first spot of that kind
+--   World.putBack(kinds) -> ok, why   the hand's own Place of what it carries onto the first spot of those kinds that takes it
 --                                  (Spots.KIND) with room: the entry is on the table again
 --   World.cutStrip(pieceId, at) -> ok, why   takes the SCISSORS Tool out and makes the hand's Cut of that grill piece
 --   World.set(entry, attrs)        writes entry attributes (TableItems.set), recording the old values for undo
@@ -107,7 +107,7 @@ export type World = {
 	goFar: (point: Vector3) -> (),
 	comeBack: () -> (),
 	clearHand: () -> (),
-	putBack: (kind: string) -> (boolean, string),
+	putBack: (kinds: { string }) -> (boolean, string),
 	cutStrip: (pieceId: string, at: number) -> (boolean, string),
 	waitFor: (done: () -> boolean, timeoutS: number) -> boolean,
 }
@@ -457,23 +457,33 @@ function PlayKitRecipeWorld.open(player: Player): World
 		end
 	end
 
-	-- the hand's Place of what it carries onto the table's first spot of `kind` that takes it (ids in order)
-	function self.putBack(kind: string): (boolean, string)
+	-- the hand's Place of what it carries onto the first spot that takes it, trying `kinds` in order; within a kind the spots
+	-- nearest the player first (a spot of a place already holds its glass: a free glass goes on the seat's Stand area)
+	function self.putBack(kinds: { string }): (boolean, string)
 		local spots = TableItems.spotsOf(self.key)
-		local ids = {}
-		for id, spot in spots do
-			if spot.kind == kind then
-				table.insert(ids, id)
+		local why = "the table has no " .. table.concat(kinds, " or ") .. " spot"
+		for _, kind in kinds do
+			local ids: { string } = {}
+			local away: { [string]: number } = {}
+			for id, spot in spots do
+				if spot.kind == kind then
+					table.insert(ids, id)
+					away[id] = (spot.pivot.Position - rootPart.Position).Magnitude
+				end
 			end
-		end
-		table.sort(ids)
-		local why = "the table has no " .. kind .. " spot"
-		for _, id in ids do
-			local ok, refused = self.call(NAMES.Place, character, self.key, id, spots[id].pivot.Position)
-			if ok == true then
-				return true, "placed at " .. id
+			table.sort(ids, function(a, b)
+				if away[a] ~= away[b] then
+					return away[a] < away[b]
+				end
+				return a < b
+			end)
+			for _, id in ids do
+				local ok, refused = self.call(NAMES.Place, character, self.key, id, rootPart.Position)
+				if ok == true then
+					return true, "placed at " .. id
+				end
+				why = "the hand's place at " .. id .. " was refused: " .. tostring(refused)
 			end
-			why = "the hand's place at " .. id .. " was refused: " .. tostring(refused)
 		end
 		return false, why
 	end

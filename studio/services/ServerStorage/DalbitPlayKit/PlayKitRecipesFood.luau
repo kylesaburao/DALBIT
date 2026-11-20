@@ -415,8 +415,9 @@ local function drink(ctx: Ctx)
 				tostring(emptyStage)
 			)
 		)
-		-- put back on a Drink spot as the hand's own Place (a carried glass is a tool, which the drop refuses)
-		local back, backWhy = w.putBack(PlayKitRecipeWorld.SpotKind.Drink)
+		-- put back as the hand's own Place (a carried glass is a tool, which the drop refuses): a place's Drink spot holds
+		-- its own glass, so a free glass goes on the seat's Stand area
+		local back, backWhy = w.putBack({ PlayKitRecipeWorld.SpotKind.Drink, PlayKitRecipeWorld.SpotKind.Stand })
 		if not back then
 			w.clearHand()
 		end
