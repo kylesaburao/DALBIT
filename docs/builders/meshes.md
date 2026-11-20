@@ -1,5 +1,22 @@
 # meshes: the table items' mesh pipeline and runtime switch (brief 72)
 
+## Live record (2026-11-19, director dir6)
+- meshes-72 = 8f6d43f86 (+ main merged twice: main's ProfileMeshes Edit-time templates replace meshes-72's run-time
+  cache; phase 2 extends mb3's CosmeticMeshes/ProfileMeshCache path, director dir6). m6, m7, m5 merged. Drink
+  finishes (user: "Change all", "Add a lager colour"): Palette.Lager (236,140,12), Beer = Lager, Somaek = Lager toward
+  Crystal 0.6, WalnutSmoke Mix 0, OxbloodNegroni Mix 0.1, UmbraOldFashioned Ember toward Greens 0.35. Specs:
+  scratch/specs_v5.json. Per-view exposure verified; the judge-brief caveat is gone.
+- Lanes: scratch/lane/prun.sh (one tablemeshes call per item, --slots 2, PAR per lane, own run roots, finished items
+  moved to <family>/<out>/<item>); scratch/lane/collect.py writes the batch lists and the flat upload folder.
+- Final export into scratch/final/out (one folder for every family): m2, m3, m4, m6 (31), m7 except morsel_leaf and
+  morsel_garlic (22), m5 (9, in progress); each checked against its passed render (no visible change). Then
+  collect.py -> /Users/kyle/Documents/MOONLIGHT/uploads/food-72 (flat, the user's ask) plus m9's 23 files
+  (scratch/meshes-72-m9/upload, final, PASS).
+- Done: m2, m3, m4, m6, m7 (24, r4), m9 (moonstone r4), m5 (beer_glass accepted at r6 minor-only, render
+  scratch/accepted/beer_glass). Open: m1 round 6 (kimchi: second modeller; thin/thick beef and plates; pieces,
+  pork, garlic, heap, sprout, cube PASS) then merge m1 and rerender morsel_leaf, morsel_garlic; m8 round 4 (7/14
+  PASS; kettle, teapot, bowl, tall pair, rocks trio). Notes per round: scratch/meshes-72-m<N>/judge_r*.md.
+
 ## Pause record (2026-11-18 00:20, director session d2, closeout)
 - Stopped at a safe point: every render lane and in-flight Blender call killed (ps shows no Blender or tablemeshes);
   the m1, m5 and m7 runs were cut mid-family, so their out folders are partial: rerun those families whole. No
