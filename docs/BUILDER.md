@@ -306,7 +306,7 @@ one line:
    `which_suites` says so) through `run_suites` and its machine lock, and
    `tools/rs/check.sh` when the range touches `tools/rs/` or a page source listed in `tools/rs/checkset/outside.txt`
    (a range whose `tools/rs/` paths are all crates' `tests/` files runs only those crates' fmt and tests, with no
-   clippy and no workspace build; a range with neither runs no check.sh);
+   clippy and no workspace build; a range with neither runs no check.sh). A range that touches `tools/`, `docker/`, `.claude/hooks/` or a `*.sh` file then also runs the same checks in the container (a skip line, never a failure, when docker is absent, stopped or the tree has no `docker/compose.yaml`; a failure stops it as `container: FAIL at <build|checks>`);
 4. fetches and pushes `<branch>:main` at once, a fast-forward or nothing, never
    forced. If main moved since the checks it rebases first and pushes, with no
    suite, Rust check or gate rerun; a rejected push fetches, rebases and pushes
