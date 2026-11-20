@@ -140,6 +140,14 @@ pub const PROCESS_SCRIPTS: [&str; 6] = [
 /// RUST_CHECK tests them; a change to one also gets the smoke run.
 pub const PROCESS_CRATES: [&str; 2] = ["tools/rs/suites/", "tools/rs/whichsuites/"];
 
+/// The assignment that marks an sh suite as reading the whole repo: `READS=repo` in its own code (a comment doesn't
+/// count). Every changed file then selects it, which a suite that checks every tracked file needs (the paths a script
+/// names reach only studio, docs, plans and tools).
+pub const WHOLE_REPO_VAR: &str = "READS";
+/// The value of [`WHOLE_REPO_VAR`] that marks it.
+pub const WHOLE_REPO_VALUE: &str = "repo";
+/// The folder a whole-repo read names: the repo's top, which every path is under.
+pub const REPO_TOP: &str = "";
 /// `SCOPE_ROOT_ALL`.
 pub const SCOPE_ROOT_ALL: &str = "studio";
 /// `LUAU_MODULE_SUFFIXES`.
