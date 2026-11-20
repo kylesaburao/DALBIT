@@ -396,7 +396,7 @@ return function(Kit: Kit, Plan: Plan, outer: Outer)
 				Pot = { Base = P.Hood, Toward = P.Bark, Mix = 0.3 }, -- black earthenware: Hood's matte black warmed toward Bark's brown
 				Stone = { Base = P.BlackStone, Toward = P.Concrete, Mix = 0.75 }, -- the meat plates' grey stone: Slate lifted most of the way from black to Concrete's grey, so it parts from a black table
 				SojuLiquid = { Base = P.SojuGlass, Toward = P.Ceramic, Mix = 0.6, Material = P.Ceramic[1] }, -- soju: opaque (a transparent part vanishes behind Glass), a pale green-white
-				Beer = { Base = P.BrownGlass, Toward = P.Brass, Mix = 0.55, Material = P.Ceramic[1] }, -- beer: opaque amber between the brown glass and brass
+				Beer = { Base = P.Lager, Material = P.Ceramic[1] }, -- beer: opaque golden lager, the Lager colour
 				Cap = { Base = P.SojuGlass, Toward = P.Hood, Mix = 0.35, Material = P.Ceramic[1] }, -- the soju bottle's screw cap: the glass green, darker
 				LabelBand = { Base = P.SojuGlass, Material = P.Ceramic[1] }, -- the label's green bands: the soju glass colour, opaque
 				Walnut = P.Walnut,

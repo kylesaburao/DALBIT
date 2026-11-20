@@ -14383,8 +14383,8 @@ do
 	Mo.Finish.SteelCap = { Base = P.Stainless, Toward = P.Hood, Mix = 0.45 }
 	-- the water inside the steel, unseen: it carries the bottle's Fill (setFill, ReplaceWater)
 	Mo.Finish.Water = { Base = P.Glass, Toward = P.Ceramic, Mix = 0.3, Material = P.Ceramic[1] }
-	-- somaek (item 43): Beer's amber (Mix 0.55) further toward Brass, paler
-	Mo.Finish.Somaek = { Base = P.BrownGlass, Toward = P.Brass, Mix = 0.75, Material = P.Ceramic[1] }
+	-- somaek (item 43): a pale straw, Lager lifted toward Crystal, paler than Beer
+	Mo.Finish.Somaek = { Base = P.Lager, Toward = P.Crystal, Mix = 0.6, Material = P.Ceramic[1] }
 	Mo.Finish.Garlic = SF.Garlic -- sliced garlic: the lettuce basket's
 	Mo.Finish.Lettuce = SF.Lettuce -- a lettuce leaf: the basket's
 	Mo.Finish.LettuceRib = { Base = P.Greens, Toward = P.Ceramic, Mix = 0.65 } -- its pale rib and stem
@@ -14665,9 +14665,9 @@ do
 	Mo.Finish.Eclipse = { Base = P.UvViolet, Toward = P.Hood, Mix = 0.7, Material = plain } -- black soju, violet citrus
 	Mo.Finish.Halo = { Base = P.Pork, Toward = P.Ceramic, Mix = 0.35, Material = plain } -- omija and pear: pale rose
 	Mo.Finish.Moonwater = { Base = P.BlueLed, Toward = P.UvViolet, Mix = 0.6, Material = plain } -- blue to violet
-	Mo.Finish.UmbraOldFashioned = { Base = P.Brass, Toward = P.Walnut, Mix = 0.55, Material = plain } -- bourbon
-	Mo.Finish.OxbloodNegroni = { Base = P.Oxblood, Toward = P.Kimchi, Mix = 0.3, Material = plain }
-	Mo.Finish.WalnutSmoke = { Base = P.Walnut, Toward = P.Brass, Mix = 0.25, Material = plain }
+	Mo.Finish.UmbraOldFashioned = { Base = P.Ember, Toward = P.Greens, Mix = 0.35, Material = plain } -- bourbon: deep amber, darker and richer than Beer
+	Mo.Finish.OxbloodNegroni = { Base = P.Oxblood, Toward = P.Kimchi, Mix = 0.1, Material = plain } -- negroni: deep red, Oxblood with a trace of Kimchi
+	Mo.Finish.WalnutSmoke = { Base = P.Walnut, Toward = P.Brass, Mix = 0, Material = plain } -- smoked walnut: Walnut's brown
 	Mo.Finish.Gramophone = { Base = P.Oak, Toward = P.Walnut, Mix = 0.45, Material = plain } -- rum, sesame, cream
 	Mo.Finish.BlueHour = { Base = P.BlueLed, Toward = P.Ceramic, Mix = 0.45, Material = plain } -- butterfly pea
 	Mo.Finish.LightstickSoda = { Base = P.Beef, Toward = P.Pork, Mix = 0.55, Material = plain } -- grapefruit
