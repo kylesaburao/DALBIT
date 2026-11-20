@@ -262,7 +262,7 @@ ClubRig change does.
 
 ## The heads' geometry, motion limits and golden cases (brief 41 item 10, part B)
 
-Source checkout: `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b1-41` (read only). Line numbers are from that checkout.
+Source checkout: `$MOONLIGHT_ROOT/k-bbq-roblox-b1-41` (read only). Line numbers are from that checkout.
 Golden numbers come from a scratch script that copies ClubRig's formulas line for line (each copy cites its line):
 `docs/detail-notes/show-control/tools/heads_golden.luau`
 (run with `luau heads_golden.luau`; its output is `heads_golden.out` beside it). The script runs in doubles. Roblox

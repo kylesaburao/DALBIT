@@ -54,7 +54,7 @@ b2's durable state (docs/builders/README.md), written 2026-11-09. b2 took over b
 b1's, and its notes are in `docs/builders/history/b2-history-laser51.md`.
 
 ### The area
-- **Test place:** TestPlace2 (placeId 72231162201649, Rojo 34873, checkout `~/Documents/MOONLIGHT/k-bbq-roblox-testplace2`).
+- **Test place:** TestPlace2 (placeId 72231162201649, Rojo 34873, checkout `$MOONLIGHT_ROOT/k-bbq-roblox-testplace2`).
   Rojo and checkout moves go through the director (f5 runs them).
 - **Owns:**
   - the Seoul stadium roof (`studio/context/seoul_roof*.py`);
@@ -178,7 +178,7 @@ return and column options; captures 01 and 02 from TestPlace2 sent).
 
 ### The towers as built, surveyed for brief 60 (2026-11-10, read-only)
 Captures from TestPlace2 (Towers at plan cb4fe4cd156b), local and gitignored, in
-`~/Documents/MOONLIGHT/k-bbq-roblox-b2-59/docs/59-captures/towers/`. What they show:
+`$MOONLIGHT_ROOT/k-bbq-roblox-b2-59/docs/59-captures/towers/`. What they show:
 - 01b: wide view from the south-east, with all three towers whole and the stadium in front. It is hazy with the sun in frame,
   and the towers read SKY GATE, GUST, NEEDLE from left to right.
 - 01: from the reference's west bearing. Skyline towers E and ESE-mid hide GUST and SKY GATE there. The three towers sit
@@ -211,15 +211,15 @@ Against the reference (`docs/detail-notes/seoul/towers-v2-reference.png`):
 ### Worktrees and branches (pushed)
 | Branch | Worktree | State |
 |---|---|---|
-| b2-53 | `~/Documents/MOONLIGHT/k-bbq-roblox-b2-53` | merged (5da6ddcd) |
-| b2-53-fix | `~/Documents/MOONLIGHT/k-bbq-roblox-b2-53fix` | folded into b2-53 |
-| b2-laptop | `~/Documents/MOONLIGHT/k-bbq-roblox-b2-laptop` | merged (d805edee) |
-| b2-57 | `~/Documents/MOONLIGHT/k-bbq-roblox-b2-57` (now on b2-areafile) | merged (a398d62c) |
-| b2-djfront | `~/Documents/MOONLIGHT/k-bbq-roblox-b2-djfront` | merged (b1d16951) |
-| b2-ledflat | `~/Documents/MOONLIGHT/k-bbq-roblox-b2-ledflat` | merged (4c59322a) |
-| b2-57i5 / b2-57i5-final | `~/Documents/MOONLIGHT/k-bbq-roblox-b2-57i5`, `-b2-57i5f` | merged (bb66ac75) |
+| b2-53 | `$MOONLIGHT_ROOT/k-bbq-roblox-b2-53` | merged (5da6ddcd) |
+| b2-53-fix | `$MOONLIGHT_ROOT/k-bbq-roblox-b2-53fix` | folded into b2-53 |
+| b2-laptop | `$MOONLIGHT_ROOT/k-bbq-roblox-b2-laptop` | merged (d805edee) |
+| b2-57 | `$MOONLIGHT_ROOT/k-bbq-roblox-b2-57` (now on b2-areafile) | merged (a398d62c) |
+| b2-djfront | `$MOONLIGHT_ROOT/k-bbq-roblox-b2-djfront` | merged (b1d16951) |
+| b2-ledflat | `$MOONLIGHT_ROOT/k-bbq-roblox-b2-ledflat` | merged (4c59322a) |
+| b2-57i5 / b2-57i5-final | `$MOONLIGHT_ROOT/k-bbq-roblox-b2-57i5`, `-b2-57i5f` | merged (bb66ac75) |
 | b3-53, b3-53-run, b1-84 | b3's scratchpad worktrees | spent (in 5da6ddcd) |
-| b2-59, b2-59-seat | `~/Documents/MOONLIGHT/k-bbq-roblox-b2-59`, `-b2-59-seat` | merged (8be1a44d, via f99fd99e) |
+| b2-59, b2-59-seat | `$MOONLIGHT_ROOT/k-bbq-roblox-b2-59`, `-b2-59-seat` | merged (8be1a44d, via f99fd99e) |
 
 ### Brief 57 follow-ups (on main)
 - **4c59322a:** a flat room row (spread within `Kit.StadiumLedPatterns.FlatSpread` 0.02) gives the ring runs to the patterns. The
@@ -276,7 +276,7 @@ roof re-landing) a66440fa0389fec1a; the director is `main`. m1 (the boutique) re
   b2's temporary ownership of `seoul_towers_roof_seat` and `seoul_towers_roof_brace` passed to b3 with it.
 - **The site and roads** (seoul_site, seoul_landscape*, district_plan's Seoul parts, Below's NE service stair).
 - **The train** `b2-60-train` (b2 owns it) and the deploy pack `docs/detail-notes/60-towers/deploy.md`.
-- **TestPlace2** (placeId 72231162201649, Rojo 34873, checkout ~/Documents/MOONLIGHT/k-bbq-roblox-testplace2, moved by
+- **TestPlace2** (placeId 72231162201649, Rojo 34873, checkout $MOONLIGHT_ROOT/k-bbq-roblox-testplace2, moved by
   the director; last at b2-60-kit 1d5c014c). Scratch model ScratchSealCheck (the three seals) is built there, unsaved.
 
 ### Branches (pushed) and what each holds
@@ -295,7 +295,7 @@ roof re-landing) a66440fa0389fec1a; the director is `main`. m1 (the boutique) re
 | b2-60-face2 | 74014872 | face eave tips, zones, base_spec (in the kit) |
 | b2-60-bay | 0c76218c | the dropped sample bay; spent |
 Spent worktrees: b2-60kit/band/bracket/seal/face/skygate/roads/bay/core/place/show/terrace/lifts/eave3/deploy/terrace2/
-train/handoff under ~/Documents/MOONLIGHT/k-bbq-roblox-b2-60*. Keep b2-60kit and b2-60train; others may be removed once
+train/handoff under $MOONLIGHT_ROOT/k-bbq-roblox-b2-60*. Keep b2-60kit and b2-60train; others may be removed once
 their branches merge.
 
 ### In flight at hand-off
@@ -491,7 +491,7 @@ Worktrees: `../k-bbq-roblox-b1-60` (this docs branch), `-60gust`, `-60junction` 
 - The old Gust is set aside in `ServerStorage.B1_ScratchAside`.
 - `Compare_Gust_Real` is the 1/10 copy. The director moved it east to about (20346, 19957), on CompareGustPlate.
 - `Massing59_K` is intact.
-- The scratch pages come from b3's harness: `python3 studio/context/seoul_scratch.py seoul_tower_gust:scratch --name Gust --out ~/Documents/MOONLIGHT/k-bbq-roblox-testplace`, then paste the snippet between SNIPPET_BEGIN and SNIPPET_END. TestPlace's checkout needs a director move to a sha that carries the kit's Kit values.
+- The scratch pages come from b3's harness: `python3 studio/context/seoul_scratch.py seoul_tower_gust:scratch --name Gust --out $MOONLIGHT_ROOT/k-bbq-roblox-testplace`, then paste the snippet between SNIPPET_BEGIN and SNIPPET_END. TestPlace's checkout needs a director move to a sha that carries the kit's Kit values.
 - Captures are local, under `../k-bbq-roblox-b1-60/docs/60-captures/` and not kept: the K1 and K2 A/B pairs and F1 to F3, all before the inline junction.
 
 ### Next steps (the replacement)

@@ -1,7 +1,7 @@
 # Prompt 02: kit lock (phase 1)
 
 Written by the director session for the phase 1 builder session. Run it as a
-fresh Claude Code session started in `/Users/kyle/Desktop/k-bbq-roblox`.
+fresh Claude Code session started in `<repo>`.
 
 ````text
 This session does phase 1 of docs/ROADMAP.md, kit lock, and nothing more. The vertical slice is built and committed. Your job is to turn its pieces into a data-driven kit: one builder that places everything from the plan data, plus a snapshot tool that proves it.

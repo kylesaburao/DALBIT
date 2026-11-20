@@ -37,7 +37,7 @@ against them; where 6b1 hasn't landed yet, write against the agreed interface an
 tests.
 
 Rules
-- Work in your own worktree (~/Documents/MOONLIGHT/k-bbq-roblox-23-builder4), on a branch;
+- Work in your own worktree ($MOONLIGHT_ROOT/k-bbq-roblox-23-builder4), on a branch;
   nothing merges to main until the director releases MOONLIGHT for 6b2 (main reaches MOONLIGHT
   through Rojo).
 - Your test place is TestPlace4 (checkout detached at main, connected). Never move a checkout

@@ -1,7 +1,7 @@
 # 5g survey: the ground level against HWA
 
 Read-only survey for b1 (phase 5g, ground level polish). No Studio calls. Sources: the main checkout at
-`/Users/kyle/Desktop/k-bbq-roblox-5o-merge` (be99de6), README sections 1 to 13 and 21 to 26, the 08b detail
+`$MOONLIGHT_ROOT/k-bbq-roblox-5o-merge` (be99de6), README sections 1 to 13 and 21 to 26, the 08b detail
 catalogue, `studio/snapshots/building.sums`, `district_plan.py` (run: checks PASS), the district constructors, and
 the captures in `docs/context-captures/5o/`, `scratchpad/dalbitcaps/` and `scratchpad/tp2caps/`.
 

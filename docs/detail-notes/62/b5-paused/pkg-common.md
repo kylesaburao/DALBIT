@@ -1,6 +1,6 @@
 # Common rules for every b5 Rust package (read before your own brief)
 
-- **Repo:** /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox. Never write in that main checkout; work only in the worktree
+- **Repo:** <repo>. Never write in that main checkout; work only in the worktree
   your brief names, on its branch. Commit there and push the branch. No git stash, no forced discards, no rebase onto
   main (b5 does that).
 - **Quality bar:** /private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/crate-conventions.md

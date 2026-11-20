@@ -1,6 +1,6 @@
 # Phase 5c1 plan writer brief (from BA2): the ECLIPSE layout in render_plan.py
 
-You are the plan writer for BA2, the phase 5c1 builder (ECLIPSE detail refinement) of Dalbit. The repo is /Users/kyle/Desktop/k-bbq-roblox. You are the only writer of plans/render_plan.py right now.
+You are the plan writer for BA2, the phase 5c1 builder (ECLIPSE detail refinement) of Dalbit. The repo is <repo>. You are the only writer of plans/render_plan.py right now.
 
 ## Scope
 Edit ONLY:

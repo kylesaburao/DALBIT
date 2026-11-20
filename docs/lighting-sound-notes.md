@@ -388,7 +388,7 @@ values of set A/B; the user approved a transient LightingStyle Realistic test.
 
 BA1 phase 5b §5 list: proposals, with one finding that changes decisions 1 and 4. I've stopped for answers.
 
-Captures are in /Users/kyle/Desktop/k-bbq-roblox/docs/lighting-captures/test/. Unless noted, the camera is phase 3 capture-07: (70,30,−165) → (70,22,−215). All test writes were transient and are verified restored. Snapshots are unchanged: building 7613 / 600961001, context 8911 / 510345112. Dalbit is back to 10 lights, Lighting is back as recorded, and the place was not saved. Full record: docs/lighting-sound-notes.md.
+Captures are in <repo>/docs/lighting-captures/test/. Unless noted, the camera is phase 3 capture-07: (70,30,−165) → (70,22,−215). All test writes were transient and are verified restored. Snapshots are unchanged: building 7613 / 600961001, context 8911 / 510345112. Dalbit is back to 10 lights, Lighting is back as recorded, and the place was not saved. Full record: docs/lighting-sound-notes.md.
 
 0. THE FINDING: the place lights as ShadowMap, not Future.
 - Lighting.LightingStyle is Soft with PrioritizeLightingQuality on, and the place attribute RBX_OriginalTechnologyOnFileLoad is 3. In the Technology enum, 3 is ShadowMap (Future is 4). DECISIONS S6 records "Future".

@@ -15,8 +15,8 @@ place, no Studio call beyond these.
 ## Step 0: two blockers (check before anything else)
 
 1. **The place must run main's scripts.** The served worktree was at e46c44bc (257 commits behind main). Compare
-   `git -C /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-testplace3 rev-parse HEAD` with
-   `git -C /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox rev-parse main`. If they differ, stop and ask the director to move the
+   `git -C $MOONLIGHT_ROOT/k-bbq-roblox-testplace3 rev-parse HEAD` with
+   `git -C <repo> rev-parse main`. If they differ, stop and ask the director to move the
    checkout (fast-forward only; a runner never runs `git checkout` under a live Rojo serve, and a restart loses Rojo for good).
    Do this before E3: Rojo overwrites a patched script when its file changes.
 2. **Floor G must be served.** Run E0 (below). The line `lifts serve floors` must list `150`, `151` and `G`. G needs

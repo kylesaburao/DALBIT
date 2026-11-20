@@ -1,6 +1,6 @@
 # 6b1 stage A runtime contract (builder2, the interface owner)
 
-Worktree /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-19-builder2, branch b2-food. Never merged to main in stage A.
+Worktree $MOONLIGHT_ROOT/k-bbq-roblox-19-builder2, branch b2-food. Never merged to main in stage A.
 
 ## Folders (Rojo-mapped; no project change)
 - studio/services/ServerScriptService/DalbitFood/  -> ServerScriptService.DalbitFood (server)

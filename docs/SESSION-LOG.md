@@ -29,7 +29,7 @@ PLAN-EVOLUTION.md.
   object; scale and technical constraints; reference and process.
 
 ## 4. Reference photos
-- User: "Take a look in /Users/kyle/Desktop/k-bbq-roblox/".
+- User: "Take a look in <repo>/".
 - Five photos in `reference-images/`. Claude's reading:
   - **concrete-nook**: plaster-smooth concrete, cove light grazing the
     walls, built-in oak benches with a timber back rail, moss/rock planting

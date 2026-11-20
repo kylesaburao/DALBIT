@@ -1,6 +1,6 @@
 # Phase 5c furniture catalogue (survey for BA2)
 
-Survey of /Users/kyle/Desktop/k-bbq-roblox, read-only. Base: `studio/build/**` and
+Survey of <repo>, read-only. Base: `studio/build/**` and
 `studio/snapshots/building.txt` are identical to HEAD `27a5d5a` ("Light and sound the building
 (phase 5b)"); `git diff --stat HEAD -- studio/build studio/snapshots` shows only
 `studio/snapshots/context.txt` changed (BA1's context work). So the code and the building snapshot

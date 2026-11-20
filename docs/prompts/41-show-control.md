@@ -4,7 +4,7 @@ Area: the ECLIPSE club (`studio/club`) and sound (`studio/sound`), plus a new po
 b1 (TestPlace, port 34874) and b2 (TestPlace2, port 34873).
 
 The user (2026-11-02): "implement the audio club/control system defined in
-/Users/kyle/Downloads/COMPLETE_CLUB_AUDIO_PROPOSAL.md".
+~/Downloads/COMPLETE_CLUB_AUDIO_PROPOSAL.md".
 
 **The source.** The proposal and its companion archive (`portable-show-control-plan.zip`, the user's) are copied
 into `docs/detail-notes/show-control/archive/`:

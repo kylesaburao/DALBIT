@@ -383,7 +383,7 @@ scratch-file exception for section fixes. Still make the computation itself chea
 that don't change between rounds (the Seoul sections before the one being fixed, a section whose inputs are unchanged).
 
 - **One place, shared** (the user, 2026-11-11: "One shared cache"): `cache/` at the **main checkout's** root
-  (`/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox/cache/`, found from any worktree as the parent of `git rev-parse
+  (`<repo>/cache/`, found from any worktree as the parent of `git rev-parse
   --git-common-dir`), listed in `.gitignore` (`/cache/`); every worktree and job reads and writes that one folder. Never
   a computed result in a worktree's own cache/, the scratchpad, `/tmp` or any other folder, never a hidden folder, and
   never committed (`git add -f` included).

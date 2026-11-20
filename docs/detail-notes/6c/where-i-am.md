@@ -14,7 +14,7 @@ Rules picked up today: no time estimates (describe scope); EventsHud delete appr
   flight's outer guard) and wedge in the 2.0 gaps and 1.4 strip at the plinths. Fix (sent to the steering core
   agent): sight-gate the lookahead, clearance-gate the sidestep, count progress toward the goal.
 - Items 5 and 7 (manners, formations) plus 3-4's fixes: the STEERING CORE subagent, worktree
-  `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-24-steer` (branch `24-steer`), owns NpcWalk.luau, new NpcManners.luau and
+  `$MOONLIGHT_ROOT/k-bbq-roblox-24-steer` (branch `24-steer`), owns NpcWalk.luau, new NpcManners.luau and
   NpcFormation.luau (pure), their tests, and a `Kit.Npc.Manners` block. Not finished at compaction; if its work is
   uncommitted there, check `git -C` that worktree's status and finish or re-brief.
 - Items 6 (lift-hall waiting spots) and the Life side of 7: the HOUSE INTEGRATION, not started. It waits for the core's
@@ -43,12 +43,12 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   (`Kit.ClubLife.Anim`'s six dances, `Kit.Profile.Emotes`, `Catalogue.Anims` by item id). The Play run must confirm
   they load and play.
 - Profile server: merged here (9f72c7f, from 6c-server 0c4f5d8); decisions 16-23 in notes.md; not yet run in Studio.
-- Was running at compaction: the PROFILE SERVER subagent in `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-6c-server`
+- Was running at compaction: the PROFILE SERVER subagent in `$MOONLIGHT_ROOT/k-bbq-roblox-6c-server`
   (branch `6c-server`): Profile.server.luau, ProfileAreas plus tests, Kit.umbraBox with MusicRooms reading it, the
   welcome rule (granted in merge whenever stored is nil), hooks (MealComplete, CardGranted, ToastedWith, ToastDone,
   GiftDelivered, FoodBus.setGiftRule, Setting.equip), the title billboard, and brief 25 answer 3 (STAFF use every
   item through one "owns or staff" owner; tests for grant, revoke, gift). The MOON PANEL subagent in
-  `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-6c-panel` (branch `6c-panel`): MoonHud plus MoonRules plus moon.luau,
+  `$MOONLIGHT_ROOT/k-bbq-roblox-6c-panel` (branch `6c-panel`): MoonHud plus MoonRules plus moon.luau,
   the toast, EVENTS folded in as the fifth tab, EdgeButtons "Settings,Staff,Dance,Emote,Moon,Photo", the edge and
   events tests, rules.md and README 29 and 30. Both branch from 5645ccf; merge them into 6c-builder5 when they report.
 - Next: the wearables and table flair parts (Catalogue.Parts; Garments.luau's pattern from 6a-14; the clients'

@@ -1,6 +1,6 @@
 # 5c lighting survey: lower HWA downlights and the ECLIPSE rig (read-only)
 
-Repo: /Users/kyle/Desktop/k-bbq-roblox at HEAD aed7698 "Pass phase 5b; add the phase 5c detail
+Repo: <repo> at HEAD aed7698 "Pass phase 5b; add the phase 5c detail
 refinement prompt". That is the director's commit after 502ddc4 (BA1's context follow-up: the NE-a
 greens and the Context literals), which follows 27a5d5a (5b). The working tree was clean when read;
 the session-start `git status` was stale. This is the state brief §0 describes. The director still

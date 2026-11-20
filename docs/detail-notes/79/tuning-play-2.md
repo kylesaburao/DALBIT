@@ -5,7 +5,7 @@ discarded at Stop; nothing in Edit, no save. Never change HttpService.HttpEnable
 server; paste code into execute_luau, chunk with task.wait(), no long waits. Run /moonlight-playtest first.
 
 Captures (9): save EVERY capture taken under
-/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust/docs/gust79-captures/ as `t7-<hour>-<view>-<variant>.jpg` (gitignored;
+$MOONLIGHT_ROOT/k-bbq-roblox-gust/docs/gust79-captures/ as `t7-<hour>-<view>-<variant>.jpg` (gitignored;
 never git add). Method that works: Studio window in front, camera Scriptable and re-asserted on every render step
 (RunService:BindToRenderStep), about 2.5 s, screen_capture with no camera argument. Unbind and set the camera back to
 Custom at the end.

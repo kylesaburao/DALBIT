@@ -14,7 +14,7 @@
 
 **Verdict: NOT READY.** As drawn, the wind portal and east wing have no way in, and the lower floor has no 12-wide route from the stair to the club, counter or private rooms; both are geometry fixes, not drafting.
 
-All figures are measured from `/Users/kyle/Desktop/k-bbq-roblox/plans/render_plan.py` constants and registered footprints with my own scratch script (independent of the author's self-check) unless marked *inferred*.
+All figures are measured from `<repo>/plans/render_plan.py` constants and registered footprints with my own scratch script (independent of the author's self-check) unless marked *inferred*.
 
 **Blocker**
 1. **Portal + east wing sealed off** (main floor, glass lines x=144 and x=200, y 3–237). Lines 472–479 draw both as continuous lines with mullion ticks; the portal's north/south ends are railings. No opening is drawn or registered, so 7 terrace grills, lawn/cabanas, garden lounge and 8 wing tables (~90 seats) are unreachable. The self-check cannot see this (it only measures registered pairs). Not a one-line fix: the only clear window on x=144 is y 85.8–149.2 (south-dining and core-side end tables sit 2 studs off the glass); the terrace-grill row is 8.2 off the glass at 20 pitch with 8 gaps; on the east side lawn→planter is 3, planter→wing glass is 2, planter gaps are 6. Fix: ≥12-wide sliding openings at x=144 (y ≈92–104, aligned with the 12 lane between void top and the cross arm), drop the terrace grill at cy 104, widen one planter gap to ≥12, and put a wing door at y ≈100–140 between the cy 94/146 tables (C2 is 12 off that glass).

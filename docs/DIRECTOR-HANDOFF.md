@@ -37,7 +37,7 @@ Areas from dir5: lasers, meshes, rust, gust (builders as subagents; each area fi
   Then its test cuts.
 - **rust:** next landings in order: check scoping, the brief 62 plan switch (2d0b46bad, approved patch for CLAUDE.md
   and agents), the gate patch for the user: READY (built and tested, reviewed, applies cleanly to rust's clean worktree
-  b807da793). The user runs `zsh /Users/kyle/Documents/MOONLIGHT/gate-change/apply.sh`, which first undoes the user's
+  b807da793). The user runs `zsh $MOONLIGHT_ROOT/gate-change/apply.sh`, which first undoes the user's
   local hook exception in the main checkout, then applies, tests and commits; the director then pushes it), then new land.sh and watcher, the prompt-text Rust check, its audit rows,
   automating the regenerated-page stop.
 - **gust:** test cuts (Seoul, context, build on_frame rows), timing each suite alone first.

@@ -31,7 +31,7 @@ The second gust-room took the area over from the first on 2026-11-13 (dir1's ove
 
 ## Worktrees and branches
 
-All under `/Users/kyle/Documents/MOONLIGHT/`:
+All under `$MOONLIGHT_ROOT/`:
 - `k-bbq-roblox-gust-room` on `gust-room-design`: the design note and page. Docs only; lands through `tools/land.sh`.
 - `k-bbq-roblox-gust-room-build`: the build worktree. Every gust-room branch in it is landed; new work branches from
   origin/main there.

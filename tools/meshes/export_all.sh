@@ -1,11 +1,14 @@
 #!/bin/zsh
 # Re-exports every cosmetics batch into a fresh out root, each upload folder listing what earlier folders already upload.
 # usage: tools/meshes/export_all.sh <out root> <specs.json> [first batch]; run from the repo root
-# (the upload folders go to /Users/kyle/Documents/MOONLIGHT/uploads/cosmetics-<batch>)
+# (the upload folders go to $MOONLIGHT_UPLOADS/cosmetics-<batch>; $MOONLIGHT_UPLOADS defaults to $MOONLIGHT_ROOT/uploads, and
+# $MOONLIGHT_ROOT, the folder holding the checkouts, defaults to the main checkout's parent; the Blender app is
+# $TABLEMESHES_BLENDER, by default the macOS app)
 O=$1
 S=$2
-U=/Users/kyle/Documents/MOONLIGHT/uploads
-B=/Applications/Blender.app/Contents/MacOS/Blender
+: ${MOONLIGHT_ROOT:=$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/../.." && pwd)}
+U=${MOONLIGHT_UPLOADS:-$MOONLIGHT_ROOT/uploads}
+B=${TABLEMESHES_BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}
 done_dirs=()
 START=${3:-vip}  # the first batch to export; earlier batches count as already uploaded
 started=0

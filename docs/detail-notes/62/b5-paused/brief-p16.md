@@ -1,6 +1,6 @@
 # Brief: Roof P16, the deck
 
-Worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p16`, branch `b5r-62-p16` (on the Roof train: P8 to P14 are
+Worktree `$MOONLIGHT_ROOT/k-bbq-roblox-b5r-p16`, branch `b5r-62-p16` (on the Roof train: P8 to P14 are
 in). Common rules: `docs/detail-notes/62/b5-paused/pkg-common.md`. Spec: `docs/detail-notes/62/rust-roof.md`: P16's row in section 9 (files
 `seoul-roof/src/deck/{cover,board,run,joints}.rs`, interface `deck_cover`, `deck_run`), the node rows
 `roof.deck_cover.l<k>`, `roof.deck_run.l<k>.p<pass>.b<bay:03>` (section 5), decisions 3, 12, 13, rows C1 to C8, F3, F4

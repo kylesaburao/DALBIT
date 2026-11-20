@@ -9,7 +9,7 @@
   check.sh and gate PASS). Phase 2 waits on the user's ids from uploads/food-72/upload_list.tsv.
 - Final export: scratch/final/out (98 items, each compared with its passed render: same geometry and fit, no visible
   change); review sheet scratch/final/review.html (103 items: the stages strip beside the parts version at every
-  stage, each turnaround); flat upload folder /Users/kyle/Documents/MOONLIGHT/uploads/food-72 (905 files: 882 food
+  stage, each turnaround); flat upload folder $MOONLIGHT_ROOT/uploads/food-72 (905 files: 882 food
   meshes, maps and swatches plus m9's 23; upload_list.md/.tsv with an empty id column; ids file
   scratch/final/table_ids.json).
 - Tools: scratch/lane/prun.sh (parallel per-item renders), scratch/lane/collect.py (lists and the flat folder),
@@ -49,7 +49,7 @@
   - m8 drink vessels (item 18): r1 judged (coupe, coupe_gramophone, stem_glass PASS; notes in
     scratch/meshes-72-m8/judge_r1.md, two MAJOR on brass bowl and kettle); renders predate the atlas fix:
     fix the notes, merge meshes-72 b40cba774, rerender, judge round 2.
-- Accepted renders are preserved in /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/scratch/accepted/<item>.
+- Accepted renders are preserved in $MOONLIGHT_ROOT/k-bbq-roblox-meshes/scratch/accepted/<item>.
 - Before the upload folder: one final full re-export of every item from meshes-72 after all families merge (the atlas
   fix changes every alpha material's maps, including passed and accepted items; accepted items must re-export
   unchanged in look), then the review sheet (brief 72 item 3) and the uploads list.
@@ -57,7 +57,7 @@
   FoodTone darkening the sear past done (food); runtime phase 2 as before.
 
 ## Resume record (2026-11-17, director session d2; builder meshes restarted)
-- Durable home (outside git, outside /tmp): `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/`.
+- Durable home (outside git, outside /tmp): `$MOONLIGHT_ROOT/k-bbq-roblox-meshes/`.
   - Worktrees `wt/<name>`: wt (meshes-72), m1..m8, dump (detached at origin/food-72v + meshes-72's dump script, for the
     vessel dump), pause (area-file commits: detach at origin/main, push HEAD:main), gen, kit, rs, rsgen, rt.
   - `scratch/`: specs_v2.json (stale: main and food-72v moved), specs.json (v1), survey.md, sec8.md,
@@ -191,7 +191,7 @@ checkout `k-bbq-roblox-testplace5`).
   owns the workspace conventions and is told about each crate).
 - The generated runtime mesh table and the switch's owner module in DalbitFood (to be named at design). Changes to
   food's files (FoodModels, SettingModels, FoodDrinks and the other Food* models) are agreed with builder food first.
-- Upload folders `/Users/kyle/Documents/MOONLIGHT/uploads/table-<batch>/` (outside git), each with a fill-in list.
+- Upload folders `$MOONLIGHT_ROOT/uploads/table-<batch>/` (outside git), each with a fill-in list.
 
 **Seams:**
 - food (DalbitFood owner; briefs 71, 73): the switch lands behind FoodModels; brief 71's rings build models through
@@ -201,7 +201,7 @@ checkout `k-bbq-roblox-testplace5`).
 - npc-clock: owns studio/npc (NPC diners' food uses the same stage path).
 - Cosmetics with meshes (CatalogueMeshes cups, plates, chopsticks, tongs) keep theirs.
 
-**Worktrees:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/wt/wt` on `meshes-72` (integration); `wt/rs` on `meshes-72-rs` (Rust crate
+**Worktrees:** `$MOONLIGHT_ROOT/k-bbq-roblox-meshes/wt/wt` on `meshes-72` (integration); `wt/rs` on `meshes-72-rs` (Rust crate
 `tablemeshes`: dump, the Blender pool wrapper, gen); `wt/kit` on `meshes-72-kit` (Blender table mode, stages, the
 contract `docs/detail-notes/72/mesh-contract.md`).
 

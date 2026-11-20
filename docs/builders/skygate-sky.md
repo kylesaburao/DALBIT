@@ -5,7 +5,7 @@
 - **Phase / step:** brief 67 is done through turn B, live (below). Brief 68 (the SKY CAR, dir1's sky-car): skygate-sky
   is the park's owner reviewer only, and every review it was sent is answered OK. Nothing of mine is building.
 - **HEAD:** this record's landing on main (the PAUSED reply names it). Nothing uncommitted. Worktree kept:
-  `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky-mask` (`skygate-sky-mask-cancel` 0ba8f5259, not landed, open item
+  `$MOONLIGHT_ROOT/k-bbq-roblox-skygate-sky-mask` (`skygate-sky-mask-cancel` 0ba8f5259, not landed, open item
   below). Worktrees removed at the takeover: `-skygate-sky` and `-skygate-sky-docs`, both landed. The old
   `skygate-sky-67-*` branches stay (the director: leave them).
 - **Place:** nothing of mine changed since turn B. Its live sums are context.sums 09f081928 (22,338 / 130148377) and
@@ -61,7 +61,7 @@ fully detailed at the level of furniture and construction detail as the moonligh
   `tests/fitout_skygate_sky.rs`.
 - **Brief and plan:** `docs/detail-notes/64/fitout-brief.md`; `docs/detail-notes/64/fitout/skygate-sky/plan.md` with
   five renders beside it.
-- **Worktrees:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky-mask` (`skygate-sky-mask-cancel`) only. The
+- **Worktrees:** `$MOONLIGHT_ROOT/k-bbq-roblox-skygate-sky-mask` (`skygate-sky-mask-cancel`) only. The
   fit-out plan's branch is `skygate-sky-64-plan`.
 - **Sibling:** skygate-lobby (the ground hall).
 - **Models** (`.claude/agents/builder.md` "Fable for fine physical design; Opus orchestrates and builds"): the

@@ -1,6 +1,6 @@
 # sky-rain history: brief 66, 2026-11-13
 
-## Branches (all under `/Users/kyle/Documents/MOONLIGHT/`)
+## Branches (all under `$MOONLIGHT_ROOT/`)
 
 | Worktree | Branch | Sha | What |
 |---|---|---|---|

@@ -2,7 +2,7 @@
 
 Earlier sections of `b4-rust.md`, moved here when the third b4 rewrote its live state (2026-11-11 late night). Dated record; not current state.
 
-## In flight (branch, head, worktree under /Users/kyle/Documents/MOONLIGHT/, next step)
+## In flight (branch, head, worktree under $MOONLIGHT_ROOT/, next step)
 
 1. **Dash cold start** (/state answers at once while the first scan runs; `scanning` in the top status line): landed,
    main 499549649 (land:b4-63-dashcold closed). Ask the director to restart the dash if he hasn't.

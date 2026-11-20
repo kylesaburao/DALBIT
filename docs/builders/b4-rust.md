@@ -65,7 +65,7 @@ the measurements are in `b4-rust-history.md`; the earlier b4's club record is `b
 - `scratchpad` below is
   `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad`.
 
-## In flight (branch, head, worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-<name>`)
+## In flight (branch, head, worktree `$MOONLIGHT_ROOT/k-bbq-roblox-b4-<name>`)
 
 Held for the director's word (state committed, nothing running; notes and diffs in `docs/detail-notes/62/b4-pause/`):
 

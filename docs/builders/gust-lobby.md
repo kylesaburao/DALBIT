@@ -17,8 +17,8 @@ subagents (`.claude/agents/builder.md`), code to implementers with model "opus".
   outside the glass (b7's T1); b5's crates; Kit.
 - **Briefs:** `docs/detail-notes/64/fitout-brief.md`; brief 64 items 32, 33 and 36; brief 66 answer 5.
 - **Worktrees and branches** (all pushed, 2026-11-12):
-  - `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-lobby`, `gust-lobby-64-plan`: docs, landed with `tools/land.sh`.
-  - `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-lobby-build`, `gust-lobby-64-build` at aac1ffa45: the package,
+  - `$MOONLIGHT_ROOT/k-bbq-roblox-gust-lobby`, `gust-lobby-64-plan`: docs, landed with `tools/land.sh`.
+  - `$MOONLIGHT_ROOT/k-bbq-roblox-gust-lobby-build`, `gust-lobby-64-build` at aac1ffa45: the package,
     on b6's `b6-66-step4` at f11aa8225 (not on main).
   - `-gust-lobby-pa` `gust-lobby-64-pieces-pa` at 726a2459b, `-gust-lobby-pb` `gust-lobby-64-pieces-pb` at 1db0f5297,
     `-gust-lobby-pc` `gust-lobby-64-pieces-pc` at b463b114d: shared pieces, off main, unwired.

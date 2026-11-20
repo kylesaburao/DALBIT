@@ -6,7 +6,7 @@ Add nothing beyond these items. Every brief that touches Studio: never change `H
 
 ## Clean-up (b3, TestPlace3)
 
-1. Remove the old worktrees from earlier sessions (about 300 in `git worktree list`: siblings of the main checkout under `~/Documents/MOONLIGHT`, and ones under old session scratchpads and `/private/tmp`). Keep the main checkout and `k-bbq-roblox-testplace` to `-testplace8`. Before removing one, its branch's commits must be on origin (pushed) or already in main; one holding unpushed commits or uncommitted changes is kept and listed for the director. Branches stay on origin.
+1. Remove the old worktrees from earlier sessions (about 300 in `git worktree list`: siblings of the main checkout under `$MOONLIGHT_ROOT`, and ones under old session scratchpads and `/private/tmp`). Keep the main checkout and `k-bbq-roblox-testplace` to `-testplace8`. Before removing one, its branch's commits must be on origin (pushed) or already in main; one holding unpushed commits or uncommitted changes is kept and listed for the director. Branches stay on origin.
 2. `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau` is a stray tracked file and its folder's last file, so deleting it removes folders and would crash every serve. Prepare the delete on a branch and push it unmerged; the director lands it with the next planned serve restart.
 3. `docs/builders/b16-staff-panel.md` still says "Not seen live": correct it from the record (HANDOFF's "Seen in Play" list).
 

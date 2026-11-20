@@ -53,7 +53,8 @@ ${body.trim()}
     // render locally with the stand-in font (no network here)
     const local = html.replace(/<link href="https:\/\/fonts[^>]+>/, '')
       .replace('</style>', `.dk{font-family:'DejaVu Sans','Noto Sans CJK KR',sans-serif!important}.ko{font-family:'Noto Sans CJK KR'!important}</style>`);
-    const tmp = `/home/claude/render/out/export-${slug}.html`;
+    const tmp = `${process.env.RENDER_OUT || require('os').tmpdir() + '/render-out'}/export-${slug}.html`;
+    fs.mkdirSync(path.dirname(tmp), { recursive: true });
     fs.writeFileSync(tmp, local);
     await p.goto('file://' + tmp);
     await p.waitForTimeout(200);

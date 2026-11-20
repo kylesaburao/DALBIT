@@ -1,6 +1,6 @@
 # Brief: Roof P14b, the lattice's loose ends, and the train's dedupes
 
-Worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p14b`, branch `b5r-62-p14b` (on the Roof train). Common
+Worktree `$MOONLIGHT_ROOT/k-bbq-roblox-b5r-p14b`, branch `b5r-62-p14b` (on the Roof train). Common
 rules: `docs/detail-notes/62/b5-paused/pkg-common.md`. P14's report: `S/b5/p14.md` (logs in `S/b5/p14/`). Spec: `docs/detail-notes/62/rust-roof.md`
 P14, decisions 7 and 8, rule B1 and B2, check `rib-end-touch` (blocking).
 

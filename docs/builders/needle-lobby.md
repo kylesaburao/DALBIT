@@ -13,7 +13,7 @@ Fable design subagents for fine physical detail (the user, 2026-11-12, `.claude/
   `src/game/fitout/pieces`, the LiftLobby, the core, both slabs, the portal cut, the passage and stadium doors (b6);
   the glass, the portal's frame, threshold and lit head (T1) and the pier chamfers (b7); Below's stair, service shaft
   and landing (b5); `SkyFloor` (needle-sky); Kit's Palette, Finish and Lighting.
-- **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-needle-lobby`, `needle-lobby-plan` (docs
+- **Worktree and branch:** `$MOONLIGHT_ROOT/k-bbq-roblox-needle-lobby`, `needle-lobby-plan` (docs
   only so far; cut a new branch from main for code).
 
 ## Live state (2026-11-12, end of step 2's plan revision; no code written, no implementer started)

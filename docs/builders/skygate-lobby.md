@@ -18,7 +18,7 @@ design subagents for fine physical detail (the user, `.claude/agents/builder.md`
 - **Read first:** `docs/detail-notes/64/fitout-brief.md`; brief 64 items 30 to 36 in `docs/prompts/64-tower-facades.md`;
   the plan `docs/detail-notes/64/fitout/skygate-lobby/plan.md` (the spec for the build), its render `ground-hall.png` /
   `.svg`, and `placements.md` (every drawn piece's rectangle and the walks, study frame).
-- **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-lobby`, `skygate-lobby-plan` (docs only
+- **Worktree and branch:** `$MOONLIGHT_ROOT/k-bbq-roblox-skygate-lobby`, `skygate-lobby-plan` (docs only
   so far, all landed; make a new branch for code).
 
 ## State (2026-11-12: the denser plan is on main at 49df0b7ff; nothing is built)

@@ -1,8 +1,8 @@
 //! `plan approaches` against `plans/npc_approaches.py`'s stdout (the oracle, `tests/fixtures/approaches.out`, written
-//! by running the frozen Python from the repository's top: `python3 plans/npc_approaches.py >
+//! by running the frozen Python from the repository's top: `python3 plans/npc_approaches.py | sed '1s/(\/[^)]*)/(<plan file>)/' >
 //! tools/rs/plan/tests/fixtures/approaches.out`): the whole text, byte for byte. The first line names the plan file by
-//! the absolute path of the checkout the Python ran in, so the test compares that line with the path replaced by
-//! [`PATH_HOLE`] and every other line as it is.
+//! [`PATH_HOLE`] in the oracle (the checkout's absolute path, which the Python prints, is replaced after the run), and
+//! the test holds the port's path the same way and compares every other line as it is.
 //! Run: `cargo test -p plan --test approaches` from `tools/rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
