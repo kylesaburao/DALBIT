@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::cli::Options;
+use crate::cli::{FORCE, Options};
 use crate::csv;
 use crate::error::Error;
 use crate::fill::{Problem, fill};
@@ -34,6 +34,12 @@ fn write(path: &Path, text: &str) -> Result<(), Error> {
 
 /// Runs the fill for `options`.
 pub fn run(options: &Options) -> Result<Report, Error> {
+    if let Some(out) = options.out.as_ref().filter(|out| !options.force && out.exists()) {
+        return Ok(Report {
+            text: format!("FAIL {} exists ({FORCE} overwrites it)\n", out.display()),
+            pass: false,
+        });
+    }
     let csv_name = options.csv.display().to_string();
     let list_name = options.list.display().to_string();
     let assets = csv::parse(&read(&options.csv)?, &csv_name)?;
