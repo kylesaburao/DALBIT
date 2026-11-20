@@ -62,8 +62,9 @@ the preview has the piece's own shape; (2) take a meat piece at its best: PERFEC
 piece; (3) a new wrap shows NEW WRAP and appears in the MOON panel's WRAPS tab; (4) OWNED lists your cosmetics and the
 TONGS case shows its items; (5) with a second player at your table, pour for them: it pours.
 
-**Brief 72 food meshes:** ids received (`uploads/food-72/UPLOAD_CSV.csv`, 2026-11-20). Roblox's name filter hid some
-names and two meshes and one image have no id; their files, renamed, will be in `uploads/food-72/reupload/` with its own `upload_list.md`.
+**Brief 72 food meshes:** upload one image as an Image under the DALBIT group:
+`/Users/kyle/Documents/MOONLIGHT/uploads/food-72/reupload/SteelSideDishRoughness.png` (its `upload_list.md` says what it
+replaces), and tell the director its Image id. Every other id is resolved.
 
 ## Coming (not ready yet)
 
