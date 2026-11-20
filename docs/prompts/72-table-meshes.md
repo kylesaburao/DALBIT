@@ -148,3 +148,10 @@ Palette (the user, 2026-11-19, "Add a lager colour", asked because the frozen Pa
 one Palette colour, golden lager (236,140,12), used for Beer and Somaek.
 Uploads (the user, 2026-11-19: "Please have the food meshes and textures ready in 1 folder. I can batch upload and it's a
 lot easier if they're all in the same folder."): every food mesh and texture goes in one upload folder, with one list.
+
+## Held food icons (the user, 2026-11-20)
+
+In the brief 72 Play the hotbar showed three held foods (two Japchae morsels and a DoenjangJjigae spoonful) with the
+same generic chopsticks glyph as the chopsticks, because a food Tool has no icon. Asked whether meshes gives held food
+its icons in this pass, the user: "yes". Each held food and drink in the hotbar shows its own food, from its mesh
+template (a viewport of the template if the hotbar draws its own slots, so no upload), and its name.
