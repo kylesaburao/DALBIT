@@ -1,7 +1,7 @@
 --!strict
 -- Which evaluated Kit values the offline show compiler reads, for the saved numerics' fingerprint
--- (docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py). A test helper, not a suite:
--- tools/test_numerics.py drives it.
+-- (`tools/rs/bin/numerics generate`, tools/rs/numerics). A test helper, not a suite:
+-- tools/rs/numerics/tests/kit_reads_luau.rs drives it.
 --
 --     local stand, frozen = KitReads.deferFreeze()
 --     local Kit = KitLoad.load(kitSrc, stubsHostSrc, Plan, { table = stand })

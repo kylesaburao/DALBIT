@@ -308,7 +308,7 @@ fn the_numerics_reminder_prints_the_readmes_fenced_commands() {
         .skip(1)
         .step_by(2)
         .flat_map(|block| block.split('\n'))
-        .filter(|line| line.contains("generate_numerics.py") || line.starts_with("tools/rs/bin/numerics "))
+        .filter(|line| line.starts_with("tools/rs/bin/numerics "))
         .collect();
     let inputs = read_numerics(&tree, &p).unwrap();
     let printed: Vec<String> = numerics_lines(&inputs, &BTreeSet::from([an_input]))

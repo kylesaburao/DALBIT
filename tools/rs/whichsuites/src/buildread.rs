@@ -67,7 +67,7 @@ pub const CONSTRUCTOR_ROOTS: [(&str, bool); 3] = [
 /// A test folder: the build runs no test, so a test helper a closure reaches (build_mock_test.py) isn't the build's.
 pub const TESTS_DIR: &str = "tests";
 /// The show numerics' generator, beside SHOW_GENERATOR.
-pub const NUMERICS_GENERATOR: &str = "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py";
+pub const NUMERICS_GENERATOR: &str = "tools/rs/numerics/src/generate.rs";
 /// Keys the build reads in any Kit table its data names: a Seoul row's `K:<table>.<entry>` finish key reads
 /// `Kit[table].Finish` (FinishTable, studio/context/SeoulNames.luau; FINISH_TABLE, studio/context/seoul_rows_finish.py).
 pub const ANY_TABLE_SECTIONS: [&str; 1] = ["Finish"];

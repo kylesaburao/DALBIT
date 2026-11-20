@@ -48,15 +48,14 @@ outputs, not editing surfaces.
    must be represented in these sources before a durable delivery: the offline
    compiler cannot discover an unexported change in the live place.
 2. **Regenerate once on the integrated inputs.** In an isolated worktree, run the
-   full `generate_numerics.py --plain` command below, then
+   full `tools/rs/bin/numerics generate --plain` command below, then
    `tools/rs/bin/numerics check --plain`. Generate
    coverage from current Kit/venue lists and configured scenes for both venues;
    do not use a fixed historical song/fixture count as the expected inventory.
    Commit the complete `studio/club/client/PreparedNumerics/` output and
    `tools/numerics_manifest.json` with the changed inputs. Keep numerical formulas
    in their existing family/compiler owners. Generated modules/manifests are
-   never hand-edited. Geometry or calculation changes require ordinary generation;
-   `--from-saved` is only for the restricted emitter-only case described below.
+   never hand-edited. Geometry or calculation changes require ordinary generation, the only one there is.
 3. **Resolve a blocked generation explicitly.** Content-shared module names may
    change when inputs change. If the generator reports obsolete mapped files,
    have the director arrange the approved migration under
@@ -110,7 +109,7 @@ Commands run from the repository root with `luau` and `stylua` on PATH. A delive
 final generation and check use the plain forms:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --plain
+tools/rs/bin/numerics generate --plain
 tools/rs/bin/numerics check --plain
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s docs/detail-notes/45-precomputed-shows/tools -p 'test_*.py'
 sh studio/club/tests/prepared_freshness.sh
@@ -119,14 +118,12 @@ sh studio/club/tests/prepared_freshness.sh
 The package is regenerated only when a show input changes (docs/DECISIONS.md "Regenerate only on show changes"): a
 show data file listed in `tools/show_inputs.txt` (the tracks' analysis `Show/TrackData.luau`, ECLIPSE's
 `studio/build/Plan.luau`, Hanmadang's `SeoulShowPlan.luau`) or a Kit value the compiler reads (cue maps, tempo, venues
-and rig). `generate_numerics.py` writes a digest of every file it reads into the manifest's `dependencies`, a
+and rig). `numerics generate` writes a digest of every file it reads into the manifest's `dependencies`, a
 `sourceDigest` over them and the same value as `Index.luau`'s `SourceDigest`. `numerics check [--plain] [--first]`
 compares only the show data files' digests, each current as its raw sha256 or its digest without comments and
 whitespace, and the Kit reads path by path; it writes nothing. The other dependencies and the source digest are the
-generator's record and aren't compared, so a change to code, Kit's text or the tools needs no regeneration. The
-Python's `--check`, `--from-saved` and `--verify-reads` compare every digest raw, so each fails as stale inputs on a
-manifest holding comment-blind digests (the committed one does until the next generation) or after a change to any
-input; `numerics check` is the check.
+generator's record and aren't compared, so a change to code, Kit's text or the tools needs no regeneration.
+`numerics check` is the check.
 
 Everyday runs leave out `--plain` and use the default in `studio/gates/luau_bundle.py`,
 `-O2 --codegen`. `--plain` runs Luau's plain interpreter. Native `%` differs from the
@@ -135,13 +132,10 @@ the plain interpreter, and a difference is caught before anything ships. The man
 records the mode outside every digest: `numerics check` passes on either and prints a `NOTE`
 on native, `numerics check --plain` fails on native.
 
-`generate_numerics.py --verify-reads` is run once when the fingerprint's mechanism
-changes, not by a suite, straight after a generation: see below.
-
-`--oracle-first` is an explicit experiment-only extraction of the complete saved
-first-song oracle. Default/check modes do not require it. Full generation uses `generate_numerics.py` without staging flags, followed by
-`tools/rs/bin/numerics check`. Normal generation calls the authoritative offline
-compiler and extracts only scene numerics, one track at a time. It never writes
+`numerics generate --first` is a staging scope (the first song alone), never publish acceptance. Full generation
+uses `numerics generate` without it, followed by `tools/rs/bin/numerics check`. Normal generation calls the
+authoritative offline compiler and extracts only scene numerics, one process per track, side by side under the machine
+pool's slots (`tools/rs/README.md` "numerics"). It never writes
 complete cue/window/room artifacts or prepares work during client/server startup.
 
 `studio/club/tests/prepared_freshness.sh` declares its command in its header and names
@@ -199,24 +193,11 @@ other `Beams` field, such as the stadium pool's `PatchT`, is checked by
 `VenueBeams.of` for the runtime and by `studio/club/tests/show/venue_beams.luau`, so
 editing one doesn't regenerate and an invalid one fails that suite, not the compile.
 
-A read function has no value to hash, so it hashes its source (`tools/kit_reads.py`):
+A read function has no value to hash, so it hashes its source (`tools/rs/numerics/src/kitreads.rs`):
 its `function Kit.x` statement and the top-level locals it names, transitively,
 with any top-level statement that could write them and without comments. When that
 can't be bounded (no such statement, or a local computed from Kit values), it
 hashes the whole Kit text, so any Kit edit fails.
-
-`generate_numerics.py --verify-reads` compiles every track on a Kit pruned to the
-saved read paths and compares every module's bytes with the saved package, writing
-nothing. A difference means a read the trace missed mattered. It costs a full
-compile, so it runs once when the mechanism changes, not in a suite.
-
-A reviewed emitter/checker-only change can use `generate_numerics.py --from-saved`
-(on a manifest whose every input is current): it first verifies the exact saved directory and all hashes, permits changed
-inputs only in the three Python emitter helpers, and requires current evaluated
-coverage to match. It then re-emits the verified scene numerics through the same
-serializer/interner with zero expensive preparation calls. Any Luau/compiler,
-plan or other input change, or a changed Kit read, rejects this path and requires
-ordinary generation. It updates fingerprints reproducibly; manifests are never hand-edited.
 
 Finite numbers use17 significant digits including signed zero; intentional
 infinities are explicit `math.huge`/`-math.huge`; NaN/non-data values fail.
