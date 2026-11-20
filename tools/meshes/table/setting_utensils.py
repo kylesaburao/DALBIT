@@ -73,15 +73,17 @@ def chopstick_form(ctx):
             "ridges": (tx - tip["size"][0] / 2, t_end)}
 
 
-def chopstick(ctx, out, form):
-    obj = S.stick(ctx.mesh_name("Chopstick"), form["knots"], STATION, STICK_CORNER, STICK_SEG)
+def chopstick(ctx, out, form, model=CHOPSTICKS, token="Chopstick"):
+    """The pair from `form`: one stick mesh named by `token`, shown on each grip, in the nested `model` (None: the
+    item's root, as the held pair is)."""
+    obj = S.stick(ctx.mesh_name(token), form["knots"], STATION, STICK_CORNER, STICK_SEG)
     S.finish(obj, [S.etched_steel(ctx, STEEL, ctx.name + "ChopstickSteel", form["band"], form["ridges"])])
     S.place(obj, form["frame"])
-    out.append(ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.steel_swatch(), model=CHOPSTICKS))
+    out.append(ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=S.steel_swatch(), model=model))
     first = form["grips"][0]
     for other in form["grips"][1:]:
         d = mathutils.Vector(other["cf"]["pos"]) - mathutils.Vector(first["cf"]["pos"])
-        ctx.copy(obj, roblox_matrix(tuple(d)), model=CHOPSTICKS)
+        ctx.copy(obj, roblox_matrix(tuple(d)), model=model)
 
 
 def rest(ctx, out):

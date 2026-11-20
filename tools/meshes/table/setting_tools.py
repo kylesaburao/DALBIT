@@ -79,12 +79,31 @@ def _half_frame(blade):
     return m
 
 
-def scissors(ctx, out):
+def _loop_shift(frame, lc, loop, ring):
+    """How far along the half's x to move a loop modelled about lc so its far end (the least item x of its vertices)
+    is the parts ring's (the least item x of its blocks' boxes)."""
+    def far(p):
+        rot = p["cf"]["rot"][0]
+        return p["cf"]["pos"][0] - sum(abs(rot[k]) * p["size"][k] / 2 for k in range(3))
+
+    centre = mathutils.Vector((lc.x, 0.0, lc.z))
+    mesh = min((frame @ (centre + v.co)).x for v in loop.data.vertices)
+    return (min(far(p) for p in ring) - mesh) / frame[0][0]
+
+
+def scissors(ctx, out, model=SCISSORS, steel_token="ScissorSteel", grips_token="ScissorGrips", fit_loops=False,
+             unwrap_steel=False):
+    """The scissors from their parts: the steel mesh and the grips mesh, named by the tokens, in the nested `model`
+    (None: the item's root, as the held scissors are). fit_loops moves each oval loop along its half until its far
+    end is the parts ring's, so the handle end (where a held Tool's grip is measured from) is the parts version's.
+    unwrap_steel drops the screw's lathe UVs before the steel parts are joined, so the atlas unwraps the whole mesh and
+    the blades get their own islands; without it the blades join with no UVs and each takes one texel (the tray's
+    uploaded ScissorSteel was exported so: dark blades)."""
     blades = sorted(ctx.find("ScissorBlade"), key=lambda p: p["cf"]["pos"][1])
     tips = sorted(ctx.find("ScissorTip"), key=lambda p: p["cf"]["pos"][1])
     shanks = sorted(ctx.find("ScissorShank"), key=lambda p: p["cf"]["pos"][1])
     loops = ctx.find("ScissorLoop")
-    pivot = ctx.piece("ScissorPivot", path=[SCISSORS])
+    pivot = ctx.piece("ScissorPivot", path=[model] if model else [])
     steel, grips = [], []
     for i, (blade, tip, shank) in enumerate(zip(blades, tips, shanks)):
         frame = _half_frame(blade)
@@ -122,6 +141,8 @@ def scissors(ctx, out):
         prof = [(dd, y) for dd, y in S.round_profile(t, t * 0.35)] + [
             (loop_t - dd, y) for dd, y in reversed(S.round_profile(t, t * 0.35))]
         loop = S.rrect(ctx.mesh_name("Loop", i), a, bb, bb, prof, closed=True, seg=LOOP_SEG)
+        if fit_loops:
+            lc.x += _loop_shift(frame, lc, loop, mine)
         S.to_world(loop, frame @ mathutils.Matrix.Translation((lc.x, 0.0, lc.z)))
         s0 = lc.x + a - loop_t / 2
         s1 = sx + shank["size"][0] * (0.5 - TANG_IN / 2)  # the steel shows between the grip and the pivot
@@ -137,14 +158,18 @@ def scissors(ctx, out):
     py = pivot["cf"]["pos"]
     S.to_world(screw, mathutils.Matrix.Translation((py[0], py[1] - ph / 2, py[2])))
     steel.append(screw)
-    st = S.join(ctx.mesh_name("ScissorSteel"), steel)
+    if unwrap_steel:
+        for o in steel:
+            while o.data.uv_layers:
+                o.data.uv_layers.remove(o.data.uv_layers[0])
+    st = S.join(ctx.mesh_name(steel_token), steel)
     S.finish(st, [_steel_mat(ctx, "ScissorSteel")])
-    out.append(ctx.tag(st, ROLE_SOLID, maps=[MAP_COLOR], uniform=S.swatch(ctx, STEEL), model=SCISSORS))
-    gr = S.join(ctx.mesh_name("ScissorGrips"), grips)
+    out.append(ctx.tag(st, ROLE_SOLID, maps=[MAP_COLOR], uniform=S.swatch(ctx, STEEL), model=model))
+    gr = S.join(ctx.mesh_name(grips_token), grips)
     m, tx = S.mat(ctx, GRIP, ctx.name + "Grip")
     S.plastic(tx)
     S.finish(gr, [m])
-    out.append(ctx.tag(gr, ROLE_SOLID, maps=[MAP_COLOR], uniform=S.swatch(ctx, GRIP), model=SCISSORS))
+    out.append(ctx.tag(gr, ROLE_SOLID, maps=[MAP_COLOR], uniform=S.swatch(ctx, GRIP), model=model))
 
 
 def build(ctx):
