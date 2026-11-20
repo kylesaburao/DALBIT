@@ -87,7 +87,11 @@ JUICE_LIFT = 0.0008  # studs the trace stands off the plate (clear of the stone,
 # loose ruffle over the sheet; cap_fat_rows: the wall rows from the top that are fat through the cap (the rest lean:
 # a cap over lean, not a fat slab); sear: the grill marks' own (bar_w: BAR_W's three shares, contact_floor:
 # CONTACT_FLOOR); look: the maps' own (_meat_look.lean / fat: lean_tint, halo, lean_mottle, wall_grain, fat_tint,
-# fat_edge).
+# fat_edge); strip_look: look keys a whole strip (and the plates that lay it) takes over `look`, its bites keeping
+# `look` (adds wall_fibre_value, wall_fibre_scale, wall_fat_value, wall_fat_layers, wall_bump, fat_soft); laid: a
+# whole strip's width as laid, (share of W, irregular swing either way as a share of that, swings along the strip), in
+# place of the Kit's swell: side by side on a plate, neighbours overlap or part in irregular slivers, never in the
+# regular lens two identical swells leave.
 STYLES = {
     ("thin", "Beef"): {  # chadolbaegi (brisket): irregular fat lacing across the slice, joined by branching threads
         "ribbons": ((0.05, 0.09), (0.012, 0.036), 0.02),
@@ -107,6 +111,9 @@ STYLES = {
         "sear": {"bar_w": (0.6, 0.85, 1.3), "contact_floor": 0.7},
         # shaved fat is thin and translucent: pinker, its edge sinking well into the lean; the lean mottled
         "look": {"fat_tint": (1.0, 0.86, 0.84), "fat_edge": (0.74, (0.2, 0.95)), "lean_mottle": (18.0, 0.8)},
+        # the fat's edges blurred into the lean (fat_soft: blur studs, pull toward the lean), broader mottling
+        "strip_look": {"fat_soft": (0.005, 0.8), "lean_mottle": (10.0, 0.68), "halo": 0.06},
+        "laid": (1.16, 0.06, 7.0),
     },
     ("thick", "Beef"): {  # a marbled rib cut: fine branching lace through the lean, a fat cap
         "ribbons": None,
@@ -122,6 +129,9 @@ STYLES = {
         "cap_fat_rows": 2,
         # a deeper red lean with a tighter halo, mottled; fibre on the lean walls, grain on the fat walls
         "look": {"lean_tint": (0.84, 0.68, 0.7), "halo": 0.1, "lean_mottle": (18.0, 0.85), "wall_grain": True},
+        # the strip's walls: coarser, deeper fibre on the lean, deeper layered grain on the fat, both in the relief
+        "strip_look": {"wall_fibre_value": 0.45, "wall_fibre_scale": (28.0, 4.0), "wall_fat_value": 0.5,
+                       "wall_fat_layers": (8.0, 40.0), "wall_bump": 1.0},
     },
     ("thick", "Pork"): {  # samgyeopsal (belly): uneven fat seams along the strip, a few threads, the fat cap
         "ribbons": None,
@@ -188,12 +198,19 @@ class Cut:
             hi = hi + wander * self.W * n.signed(u * SIDE_WANDER_WAVES, 57.3)
         return lo, hi
 
-    def outline(self, extend=0.0):
-        """The ragged outline; `extend` (studs) carries the long sides on past each end (a knife cut crops them)."""
+    def outline(self, extend=0.0, laid=False):
+        """The ragged outline; `extend` (studs) carries the long sides on past each end (a knife cut crops them);
+        `laid`: a whole strip's, at the style's laid width when it has one."""
         step = WALL_STEP_SHARE * self.W
         half = self.reach / 2 + extend
         xs = np.linspace(-half, half, max(int(2 * half / step), 8) + 1)
         lo, hi = self.sides(xs)
+        if laid and self.style.get("laid"):
+            share, swing, waves = self.style["laid"]
+            u = xs / self.L + 0.5
+            w = share * self.W * (1 + swing * self.noise.signed(u * waves, 71.3))
+            centre = (lo + hi) / 2
+            lo, hi = centre - w / 2, centre + w / 2
         jag = END_JAG * self.L
         right = [(half + jag * float(self.noise.signed(9.1, t * 4)), float(y))
                  for t, y in zip(np.linspace(0, 1, 7)[1:-1], np.linspace(lo[-1], hi[-1], 7)[1:-1])]
@@ -473,6 +490,7 @@ class PieceStage:
         self.bottom = self.top if own["top"] == own["bottom"] else Surface(self.loop2d, own["bottom"], spacing, r)
         self.sear = Surface(self.loop2d, {}, SEAR_GRID_SHARE * cut.W, r)
         self.bite = bite
+        self.polys = polys  # the fat polygons by face tag (the looks soften the fat's edge from them)
         self.dz = 0.0  # studs the stage stands raised (a bite seated on its parts box's floor: meshes)
 
     def lift(self, co):
@@ -547,9 +565,12 @@ def plan_piece(cut, piece, bites, bitten, share=None, box=None):
     if cap is not None:
         polys["cap"] = [cap]
     crop, shift = None, 0.0
-    if piece == PIECE_STRIP and cut.style.get("square_ends"):
-        # knife-cut ends: the long sides carried past them (so only they are rounded) and cropped straight across
-        outline, crop = cut.outline(extend=cut.W), cut.end_cut()
+    if piece == PIECE_STRIP:
+        # a whole strip at its laid width; knife-cut ends: the long sides carried past them (so only they are rounded)
+        # and cropped straight across
+        square = cut.style.get("square_ends")
+        outline = cut.outline(extend=cut.W if square else 0.0, laid=True)
+        crop = cut.end_cut() if square else None
     if piece == PIECE_BITE:
         half = bite_half(cut, share)
         big = cut.W * 3
@@ -840,7 +861,13 @@ def meshes(ctx, mesh_prefix, cut_kind, cls, piece, seed, bitten, sear=True):
         dz = b["min"][1] - (float(bot.min()) - (sear_off if sear else 0.0))
         for p in plans.values():
             p.dz = dz
-    looks = _meat_look.Looks(models, cut, cls, seed, ref)
+    look = dict(cut.style.get("look") or {})
+    if piece == PIECE_STRIP:
+        look.update(cut.style.get("strip_look") or {})
+    polys = plans[bites].polys
+    fat_polys = {up: [q for t in (face, "both", "cap") for q in polys.get(t, [])]
+                 for up, face in ((True, "top"), (False, "bottom"))}
+    looks = _meat_look.Looks(models, cut, cls, seed, ref, look, fat_polys)
     out = {}
     for left, p in plans.items():
         prefix = mesh_prefix + ("" if left == bites else "Bitten%d" % (bites - left))
@@ -911,7 +938,7 @@ def trace(cut, name):
     """The juice a raw strip leaves on its plate where it lay (an alpha overlay just off the plate, in the strip's
     frame): inside the strip's outline, drawn in toward its middle by up to JUICE_INSET of the width at the long
     sides (the meat's edge sits a little proud). Its UVs are its plan box in 0..1 (its own texture set)."""
-    a = np.asarray(cut.outline())
+    a = np.asarray(cut.outline(laid=True))
     t = np.linspace(0, 2 * math.pi, len(a), endpoint=False)
     k = JUICE_INSET_WAVES / (2 * math.pi)  # round a circle in the noise, so the inset closes on itself
     share = JUICE_INSET[0] + (JUICE_INSET[1] - JUICE_INSET[0]) * cut.noise(np.cos(t) * k, np.sin(t) * k, 3.1)

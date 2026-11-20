@@ -39,7 +39,9 @@ RIB_PALE = (242, 236, 222), 0.45  # the kimchi midrib's colour pulled this far t
 GARLIC_RIM = (214, 184, 140)  # a garlic slice's warm, papery rim
 GARLIC_CREAM, GARLIC_WARM = (240, 222, 180), 0.65  # the slice pulled this far toward a warm cream
 GARLIC_ROUGH = 0.45  # a cut clove's soft moist sheen (glossier reads as grey metal)
-LEAF_ROUGH = 0.5  # kimchi: the paste is matte, so the pale napa never reads glassy
+LEAF_ROUGH = 0.7  # kimchi: the paste is matte, so the pale napa never reads glassy
+LEAF_SPECULAR = 0.2  # Principled Specular IOR Level on kimchi: no wet white glints on the heap's top
+RIB_SHOW = 0.5  # how far the midrib shows white through the paste, at most (a pale rib, not a white patch)
 POOL_EDGE = 0.7  # the pool's edge share (of its `edge` attribute) over which it fades into the glaze
 
 
@@ -202,7 +204,9 @@ class Looks:
             zone = m.attr("zone")
             cover = m.ramp(m.noise(60.0), *PASTE_FROM)
             stem = m.mix(cover, c["Rib"], food)
-            stem = m.mix(m.ramp(m.attr("rib"), 0.2, 0.7), stem, c["Rib"])  # the midrib shows through the paste
+            rib = m.ramp(m.attr("rib"), 0.2, 0.7)
+            rib.node.inputs["To Max"].default_value = RIB_SHOW
+            stem = m.mix(rib, stem, c["Rib"])  # the midrib shows through the paste
             body = m.mix(m.ramp(zone, 0.0, LEAF_EDGE), stem, kit_tone(food, -12))
             flakes = m.ramp(m.noise(FLAKE_SCALE, detail=2), 0.62, 0.7)
             col = m.mix(flakes, body, kit_tone(food, -70))
@@ -221,6 +225,8 @@ class Looks:
             col = m.mix(m.ramp(grain, 0.6, 0.8), col, kit_tone(food, 40))
         col = m.jitter(col, food, self.jit)
         rough = {"cube": CUBE_ROUGH, "garlic": GARLIC_ROUGH, "leaf": LEAF_ROUGH}.get(key, ROUGH[FOOD])
+        if key == "leaf":
+            m.bsdf.inputs["Specular IOR Level"].default_value = LEAF_SPECULAR
         return m.finish(col, rough, (grain, 0.35, 0.002))
 
     def _stem(self, name):

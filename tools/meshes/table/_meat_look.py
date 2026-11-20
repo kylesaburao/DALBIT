@@ -47,6 +47,14 @@ WALL_FROM = (0.3, 0.7)  # |normal z| from a full wall to none
 WALL_FIBRE_SCALE = (45.0, 6.0)
 WALL_FIBRE_VALUE = 0.7
 WALL_FAT_VALUE = 0.72
+# a whole strip's soft fat (the style's strip_look fat_soft): the face's fat polygons rasterised over its plan box
+# (FAT_MASK_PX on the long side) and blurred; the fat fades from its body (the mask at FAT_SOFT_FROM[1] and up) to
+# its edge (FAT_SOFT_FROM[0] and down), there pulled toward the colour that, under the runtime's fat tint, matches
+# the lean beside it (the lean map's FAT_SOFT_LEAN_VALUE grey under the lean tint): lacing that sinks into the muscle
+FAT_MASK_PX = 512
+FAT_SOFT_FROM = (0.35, 0.8)
+FAT_SOFT_LEAN_VALUE = 0.8
+WALL_BUMP_SHARE = 0.8  # the wall grain's share of the relief (strip_look wall_bump scales it)
 LEAN_ROUGHNESS, FAT_ROUGHNESS, SEAR_ROUGHNESS = 0.55, 0.48, 0.75
 # Principled Specular IOR Level: moist meat, not a coat of lacquer
 LEAN_SPECULAR, FAT_SPECULAR, SEAR_SPECULAR = 0.3, 0.35, 0.2
@@ -191,23 +199,49 @@ def lean(name, along_x, seed, cls, look=None):
         scale, darkest = look["lean_mottle"]
         mottle = _noise(nodes, links, _object_coords(nodes, links, (scale,) * 3), detail=3.0)
         value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, mottle, darkest, 1.0))
+    wall = wall_fib = None
     if look.get("wall_grain"):
-        wall_fib = _stretched(nodes, links, along_x, WALL_FIBRE_SCALE, 4.0, 0.6)
-        value = _on_wall(nodes, links, value, _wall(nodes, links),
-                         _range(nodes, links, wall_fib, WALL_FIBRE_VALUE, 1.0))
+        wall_fib = _stretched(nodes, links, along_x, look.get("wall_fibre_scale", WALL_FIBRE_SCALE), 4.0, 0.6)
+        wall = _wall(nodes, links)
+        value = _on_wall(nodes, links, value, wall,
+                         _range(nodes, links, wall_fib, look.get("wall_fibre_value", WALL_FIBRE_VALUE), 1.0))
     halo = _range(nodes, links, _fatness(nodes), 0.0, look.get("halo", LEAN_HALO), 0.1, 0.5)
     value = _math(nodes, links, "MINIMUM", _math(nodes, links, "ADD", value, halo), 1.0)
     _tinted(nodes, links, value, look.get("lean_tint", LEAN_TINT[cls]), bsdf)
     bsdf.inputs["Roughness"].default_value = LEAN_ROUGHNESS
     bsdf.inputs["Specular IOR Level"].default_value = LEAN_SPECULAR
-    _bump(nodes, links, _math(nodes, links, "ADD", fib, _math(nodes, links, "MULTIPLY", bundles, 0.5)), bsdf,
-          LEAN_BUMP)
+    height = _math(nodes, links, "ADD", fib, _math(nodes, links, "MULTIPLY", bundles, 0.5))
+    if wall is not None and look.get("wall_bump"):
+        height = _wall_relief(nodes, links, height, wall, wall_fib, look["wall_bump"])
+    _bump(nodes, links, height, bsdf, LEAN_BUMP)
     return mat
 
 
-def fat(name, seed, cls, look=None):
+def _wall_relief(nodes, links, height, wall, grain, scale):
+    """height plus the wall grain on a wall (WALL_BUMP_SHARE x scale of it)."""
+    k = _math(nodes, links, "MULTIPLY", wall, WALL_BUMP_SHARE * float(scale))
+    return _math(nodes, links, "ADD", height, _math(nodes, links, "MULTIPLY", grain, k))
+
+
+def _plan_image(nodes, links, name, rgba, lo, hi):
+    """An image over the plan box lo..hi sampled at the object position's plan point: its Color output."""
+    size = hi - lo
+    tc = nodes.new("ShaderNodeTexCoord")
+    mp = nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1 / size[0], 1 / size[1], 1.0)
+    mp.inputs["Location"].default_value = (-lo[0] / size[0], -lo[1] / size[1], 0.0)
+    links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = _image(name, rgba)
+    tex.extension = "EXTEND"
+    links.new(mp.outputs["Vector"], tex.inputs["Vector"])
+    return tex.outputs["Color"]
+
+
+def fat(name, seed, cls, look=None, soft=None):
     """Waxy cream fat with fine layered striations (on a wall, the cap's layers), its edge with the lean a little
-    darker (soft lacing). `look`: a cut style's own (fat_tint, fat_edge (edge value, fatness range), wall_grain)."""
+    darker (soft lacing). `look`: a cut style's own (fat_tint, fat_edge (edge value, fatness range), wall_grain,
+    wall_fat_value, wall_fat_layers, wall_bump); soft: (mask rgba, lo, hi, edge tint) for fat_soft (Looks)."""
     look = look or {}
     mat, nodes, links, bsdf = _new(name)
     mottle = _noise(nodes, links, _object_coords(nodes, links, (FAT_MOTTLE_SCALE + seed,) * 3), detail=4.0)
@@ -217,13 +251,67 @@ def fat(name, seed, cls, look=None):
     layers = _noise(nodes, links, _object_coords(nodes, links, (FAT_LAYERS[0], FAT_LAYERS[0], FAT_LAYERS[1])),
                     detail=3.0)
     value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, layers, *FAT_LAYER_VALUE))
+    height = mottle
     if look.get("wall_grain"):  # the layers drawn deeper on a wall: grain, not a plastic slab
-        value = _on_wall(nodes, links, value, _wall(nodes, links), _range(nodes, links, layers, WALL_FAT_VALUE, 1.0))
-    _tinted(nodes, links, _math(nodes, links, "MULTIPLY", value, edge), look.get("fat_tint", FAT_TINT[cls]), bsdf)
+        wall = _wall(nodes, links)
+        grain = _range(nodes, links, layers, look.get("wall_fat_value", WALL_FAT_VALUE), 1.0)
+        if "wall_fat_layers" in look:  # coarser layers over the fine ones
+            across, up = look["wall_fat_layers"]
+            coarse = _noise(nodes, links, _object_coords(nodes, links, (across, across, up)), detail=2.0)
+            grain = _math(nodes, links, "MULTIPLY", grain,
+                          _range(nodes, links, coarse, look.get("wall_fat_value", WALL_FAT_VALUE), 1.0))
+        value = _on_wall(nodes, links, value, wall, grain)
+        if look.get("wall_bump"):
+            height = _wall_relief(nodes, links, height, wall, grain, look["wall_bump"])
+    tint = look.get("fat_tint", FAT_TINT[cls])
+    grey = _math(nodes, links, "MULTIPLY", value, edge)
+    if soft is None:
+        _tinted(nodes, links, grey, tint, bsdf)
+    else:
+        rgba, lo, hi, edge_tint = soft
+        body = _range(nodes, links, _plan_image(nodes, links, name + "FatMask", rgba, lo, hi), 0.0, 1.0,
+                      *FAT_SOFT_FROM)
+        c = nodes.new("ShaderNodeCombineColor")
+        for k in ("Red", "Green", "Blue"):
+            links.new(grey, c.inputs[k])
+        toward = nodes.new("ShaderNodeMix")
+        toward.data_type = "RGBA"
+        links.new(body, toward.inputs["Factor"])
+        toward.inputs["A"].default_value = tuple(f ** 2.2 for f in edge_tint) + (1.0,)
+        toward.inputs["B"].default_value = tuple(f ** 2.2 for f in tint) + (1.0,)
+        mix = nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        links.new(c.outputs["Color"], mix.inputs["A"])
+        links.new(toward.outputs["Result"], mix.inputs["B"])
+        links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = FAT_ROUGHNESS
     bsdf.inputs["Specular IOR Level"].default_value = FAT_SPECULAR
-    _bump(nodes, links, mottle, bsdf, FAT_BUMP)
+    _bump(nodes, links, height, bsdf, FAT_BUMP)
     return mat
+
+
+def fat_mask(polys, lo, hi, blur):
+    """An RGBA image (float, rows from lo.y up) over the plan box lo..hi: the fat polygons' union blurred by a
+    gaussian of `blur` studs (grey 0 in the lean, 1 deep in the fat)."""
+    X, Y = _grid(lo, hi, FAT_MASK_PX)
+    pts = np.stack([X.ravel(), Y.ravel()], axis=1)
+    m = np.zeros(len(pts), dtype=bool)
+    for p in polys:
+        a = np.asarray(p)
+        box = np.all((pts >= a.min(axis=0)) & (pts <= a.max(axis=0)), axis=1)
+        if box.any():
+            m[box] |= _field.inside(pts[box], p)
+    m = m.reshape(X.shape).astype(np.float64)
+    px = (hi[0] - lo[0]) / X.shape[1]
+    sigma = blur / px
+    r = int(math.ceil(3 * sigma))
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
+    k /= k.sum()
+    m = np.apply_along_axis(lambda row: np.convolve(row, k, mode="same"), 1, m)
+    m = np.apply_along_axis(lambda col: np.convolve(col, k, mode="same"), 0, m)
+    return np.stack([m, m, m, np.ones_like(m)], axis=-1)
 
 
 # ---------------------------------------------------------------- sear marks
@@ -364,9 +452,12 @@ def _overlay(name, rgba, lo, hi, roughness, specular):
 class Looks:
     """Hands each of a piece's meshes its material (one material per mesh, so a render can tint each)."""
 
-    def __init__(self, models, cut, cls, seed, ref_loop):
-        """ref_loop: the whole piece's outline (the sear's rim browning follows it)."""
+    def __init__(self, models, cut, cls, seed, ref_loop, look=None, fat_polys=None):
+        """ref_loop: the whole piece's outline (the sear's rim browning follows it); look: the piece's look keys
+        (_meat STYLES look, and strip_look on a whole strip); fat_polys: {side up?: the face's fat polygons} (fat_soft
+        reads them)."""
         self.models, self.cut, self.cls, self.seed = models, cut, cls, seed
+        self.look, self.fat_polys = look or {}, fat_polys or {}
         cut.models = models
         self.along_x = cut.style["grain"] == "along"
         a = np.asarray(ref_loop)
@@ -379,13 +470,30 @@ class Looks:
             self.masks[side_up] = sear_mask(self.cut, self.ref, self.lo, self.hi, side_up, self.seed)
         return self.masks[side_up]
 
+    def soft(self, side_up):
+        """fat()'s soft fat for a side (None without fat_soft): its blurred mask, the plan box, the edge tint."""
+        if "fat_soft" not in self.look:
+            return None
+        key = ("fat", side_up)
+        if key not in self.masks:
+            blur, pull = self.look["fat_soft"]
+            lean_rgb, fat_rgb = _field.rgb(self.models["Lean"][self.cls]), _field.rgb(self.models["Fat"])
+            lean_tint = self.look.get("lean_tint", LEAN_TINT[self.cls])
+            fat_tint = self.look.get("fat_tint", FAT_TINT[self.cls])
+            matched = [min(t * FAT_SOFT_LEAN_VALUE * ln / max(f, 1.0), 1.0)
+                       for t, ln, f in zip(lean_tint, lean_rgb, fat_rgb)]
+            edge = [a + (b - a) * pull for a, b in zip(fat_tint, matched)]
+            self.masks[key] = (fat_mask(self.fat_polys.get(side_up, []), self.lo, self.hi, blur), self.lo, self.hi,
+                               edge)
+        return self.masks[key]
+
     def dress(self, obj, part):
         name = obj.name
-        look = self.cut.style.get("look")
+        look = self.look
         if part.endswith("Lean"):
             mat = lean(name, self.along_x, self.seed, self.cls, look)
         elif part.endswith("Fat"):
-            mat = fat(name, self.seed, self.cls, look)
+            mat = fat(name, self.seed, self.cls, look, self.soft(part.startswith("Top")))
         else:
             assert part.endswith("Sear"), part
             mat = sear(name, self.mask(part.startswith("Top")), self.lo, self.hi)
