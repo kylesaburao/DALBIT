@@ -5,8 +5,5 @@ description = "The MOONLIGHT turn helper: the expected diff of a root's rebuild,
 edition.workspace = true
 publish.workspace = true
 
-[dependencies]
-serde_json = { workspace = true }
-
 [lints]
 workspace = true

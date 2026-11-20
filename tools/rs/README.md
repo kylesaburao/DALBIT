@@ -735,8 +735,8 @@ idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--fo
 
 ### mturn
 
-The MOONLIGHT turn helper (brief 83): what a write turn needs from git, as a tool instead of an agent's reading. Its
-one dependency is `serde_json` (the project file). Run it through its wrapper `tools/rs/bin/mturn`, which is `bin/msizes` with the names changed
+The MOONLIGHT turn helper (brief 83): what a write turn needs from git, as a tool instead of an agent's reading. It has
+no dependencies. Run it through its wrapper `tools/rs/bin/mturn`, which is `bin/msizes` with the names changed
 (built from the checkout it is run in under `mhold slots build`, the prebuilt cache), never `target/release/mturn`.
 
 ```
@@ -747,13 +747,14 @@ mturn expected <root> [--base <sha>] [--candidates] [--head <ref>] [--repo <path
   commit on `<base>..<head> -- studio/build studio/context`, both folders for every root (`docs/ops/rules.md` "Build
   code on main isn't live until its root is rebuilt"), oldest first, as
   `<short sha> <author date ISO> <author> <subject> | <files comma-separated>` (the files limited to those folders),
-  then `rojo <n> rename/delete` with one indented line per risky path (`D <path>` or `R<score> <old> -> <new>`), and
-  last `PASS rojo` when `n` is 0, else `FAIL rojo` and exit 1. The risky paths are every `D` or `R` in
-  `git diff --name-status -M <base> <head>` that starts under a `$path` of `default.project.json` at the head, outside
-  any `tests` folder (Rojo's `globIgnorePaths` leave those out). The repo is `--repo` or the working directory's git
-  toplevel.
+  then `rojo <n> vanishing folders` with one indented `VANISHES <dir>` line per folder, sorted, and last `PASS rojo` when
+  `n` is 0, else `FAIL rojo` and exit 1. A folder vanishes when it holds a file `git diff --name-only --no-renames
+  --diff-filter=D <base> <head>` lists and is no longer a tree at the head: a folder deleted, a folder's last file
+  removed, or `Mod/init.luau` swapped for `Mod.luau`. Ignored paths count (Rojo watches them), so there is no `$path`
+  or `tests` filter; a file delete or rename that leaves its folder passes (`docs/ops/rojo.md` "Rojo quirks"). The repo
+  is `--repo` or the working directory's git toplevel.
 - The library call is `mturn::expected::expected(root, base, head, repo) -> Result<Expected, String>`, with
-  `Expected { commits: Vec<Commit>, rojo_risky: Vec<PathChange> }` and `Commit { sha, date, author, subject, files }`;
+  `Expected { commits: Vec<Commit>, vanishing: Vec<String> }` and `Commit { sha, date, author, subject, files }`;
   the command only prints it. The error is the text of a FAIL line.
 - The roots, from the constant table in `src/roots.rs`: `Building` (`studio/snapshots/building.sums`), `Context` and
   `District` (`context.sums`), `VerticalSlice` (`vertical-slice.sums`), `SkyMask` (`skymask.sums`) and `GroundHall`

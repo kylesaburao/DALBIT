@@ -20,8 +20,9 @@ root), the commits being deployed, the release from the director, and the gates 
   build (`git log <its last sums commit>..main -- studio/build studio/context`), other builders' included, and
   write down which models each should change. This is the only diff the swap may show.
 
-- **Rojo:** if the deploy includes a rename or delete under a Rojo-mapped path, stop until the builder confirms
-  the director has handled the serve; a vanished watched path crashes it.
+- **Rojo:** stop only if a folder vanishes in the deploy's range (the folder check in `docs/ops/rojo.md` "Rojo
+  quirks", printed as the rojo line of `tools/rs/bin/mturn expected`), until the builder confirms the director has
+  handled the serve. File deletes and renames that leave their folder are safe.
 - Never change `HttpService.HttpEnabled` or load code over HTTP.
 
 **Writing** (the standing yes covers only this)
