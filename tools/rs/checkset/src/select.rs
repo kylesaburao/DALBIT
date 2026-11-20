@@ -5,7 +5,8 @@
 //!   and lock that only adds crates ([`crate::additive`]): that changes the added crates.
 //! - A path inside a crate's folder (by whole components, the deepest folder that holds it) changes that crate.
 //! - A wrapper in [`WRAPPERS_DIR`] changes the crate its [`CRATE_KEY`] line names, when that is a workspace crate.
-//! - A file the wrappers source ([`WRAPPER_HELPERS`]) changes every crate a wrapper there names.
+//! - A file the wrappers source ([`WRAPPER_HELPERS`]) changes the crate of every wrapper there that names it (a
+//!   `KEY=<its file name>` line, [`names_helper`]).
 //! - Any other path (the README, a wrapper naming no crate) changes nothing.
 //! - Every crate that depends on a changed crate, transitively by path dependencies of any kind, is tested with it.
 //! - **Data only:** when every changed path is a file in [`crate::data::MAP`] that names its programs, all of one
@@ -33,8 +34,8 @@ pub const WRAPPERS_DIR: &str = "bin";
 /// Starts a wrapper's line naming the crate it builds (`CRATE=whichsuites`).
 pub const CRATE_KEY: &str = "CRATE=";
 /// The files in [`WRAPPERS_DIR`] the wrappers source, relative to the workspace root: the prebuilt cache's helper
-/// (tools/rs/README.md "prebuilt"), which every wrapper's build and run go through, so the crates whose wrapper tests
-/// cover it are those the wrappers name.
+/// (tools/rs/README.md "prebuilt"), which a wrapper that names it runs its build and run through, so the crates whose
+/// wrapper tests cover it are those such wrappers name.
 pub const WRAPPER_HELPERS: [&str; 1] = ["bin/prebuilt"];
 /// The reason printed for a forced run of everything.
 pub const ALL_REASON: &str = "--all";
@@ -196,7 +197,12 @@ pub fn select(
         if let Some(name) = crate_of(workspace, path) {
             hit.insert(name.to_owned());
         } else if WRAPPER_HELPERS.contains(&path.as_str()) {
-            hit.extend(wrappers.iter().filter_map(|wrapper| named(wrapper)));
+            hit.extend(
+                wrappers
+                    .iter()
+                    .filter(|wrapper| wrapper_text(wrapper).is_some_and(|text| names_helper(&text, path)))
+                    .filter_map(|wrapper| named(wrapper)),
+            );
         } else if in_dir(path, WRAPPERS_DIR)
             && let Some(name) = named(path)
         {
@@ -248,6 +254,22 @@ fn crate_of<'a>(workspace: &'a Workspace, path: &str) -> Option<&'a str> {
 /// Whether `path` lies inside folder `dir`, by whole components.
 fn in_dir(path: &str, dir: &str) -> bool {
     !dir.is_empty() && path.strip_prefix(dir).is_some_and(|rest| rest.starts_with(SEPARATOR))
+}
+
+/// Whether a wrapper's text names helper `path` (a [`WRAPPER_HELPERS`] entry): a `KEY=<its file name>` line, the
+/// value up to whitespace or a comment, unquoted.
+pub fn names_helper(text: &str, path: &str) -> bool {
+    let file = path.rsplit(SEPARATOR).next().unwrap_or(path);
+    text.lines().any(|line| {
+        line.split_once('=').is_some_and(|(key, value)| {
+            !key.trim_start().is_empty()
+                && !key.contains(char::is_whitespace)
+                && value
+                    .split(|c: char| c.is_whitespace() || c == COMMENT)
+                    .next()
+                    .is_some_and(|value| value.trim_matches(QUOTES.as_slice()) == file)
+        })
+    })
 }
 
 /// The crate a wrapper's [`CRATE_KEY`] line names: its value up to whitespace or a comment, unquoted.

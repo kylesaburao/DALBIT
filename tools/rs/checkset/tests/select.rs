@@ -10,7 +10,9 @@ use std::path::Path;
 
 use checkset::data::Readers;
 use checkset::metadata::{self, Crate, Workspace};
-use checkset::select::{EVERYTHING_FILES, Selection, WRAPPER_HELPERS, WRAPPERS_DIR, select, wrapper_crate};
+use checkset::select::{
+    EVERYTHING_FILES, Selection, WRAPPER_HELPERS, WRAPPERS_DIR, names_helper, select, wrapper_crate,
+};
 
 const FIXTURE: &str = include_str!("fixtures/metadata.json");
 const CODE_QUALITY: &str = "#!/bin/zsh\nset -u\nBIN_NAME=code_quality\nCRATE=gate\n";
@@ -191,8 +193,17 @@ fn a_wrapper_tests_the_crate_it_names() {
 #[test]
 fn a_wrapper_helper_tests_every_crate_a_wrapper_names() {
     for helper in WRAPPER_HELPERS {
-        assert_eq!(pick(&[helper]), crates(&["gate", "whichsuites"], &[]));
+        // The real which_suites names the helper; the fixture code_quality names gate but not the helper.
+        assert_eq!(pick(&[helper]), crates(&["whichsuites"], &[]));
     }
+}
+
+#[test]
+fn names_helper_reads_a_key_line() {
+    assert!(names_helper("PREBUILT=prebuilt  # the helper\n", "bin/prebuilt"));
+    assert!(names_helper("X=1\nHELPER=\"prebuilt\"\n", "bin/prebuilt"));
+    assert!(!names_helper("# the prebuilt cache\nCRATE=gate\n", "bin/prebuilt"));
+    assert!(!names_helper("PREBUILT=prebuilts\n", "bin/prebuilt"));
 }
 
 #[test]
