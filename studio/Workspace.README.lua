@@ -5875,8 +5875,8 @@ Tower banks     Lift banks in other towers and below the street, declared
                 and the tower banks run. Each tower names a staff teleport group
                 (Kit.Lifts.TeleportGroup: Towers, Below; LiftTowers.groups
                 and teleports). Offline tests: studio/lifts/tests/
-                towers.luau, liftfields.luau, towerbanks.luau,
-                liftframe.luau and towerrun.py.
+                towers.luau, liftfields.luau, towerbanks.luau
+                and liftframe.luau.
 6a ticketsHouse NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
@@ -5941,12 +5941,7 @@ Tower banks     Lift banks in other towers and below the street, declared
                 The trays ride the same car meanwhile; assignedCar never
                 answers for it.
 Gates           The offline tests (studio/lifts/tests/run.luau,
-                lifts.luau, hud.luau, rumble.luau, service.luau;
-                liftbuild.py and runtime.py: the lifts built and run on
-                the build mock, the service round trip, a rider ticket
-                on the service car with a tray, the riders standing in
-                the car before its doors open (b26-16), and LiftClient's
-                service doors, HUD floors, numbers, call LEDs and pulse). In Play, one Sonnet run: the ride G, 181,
+                lifts.luau, hud.luau, rumble.luau, service.luau). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
                 and 150 to 151 all land flush, root Y the floor plus 3.8;
@@ -7641,8 +7636,7 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               chamfers and the park, the sound's envelope, the streaks, a
               client's Direct request and its limiter),
               studio/player/tests/updraft_ring.luau (the ring's runs and their
-              sectors), studio/player/tests/updraft_owner.luau (OwnerPark
-              is a path the Seoul build makes) and
+              sectors) and
               studio/player/tests/updraft_skycar.luau (a rider exempt; a stand
               box spared by the ring, on a turned building frame too, and by
               the park; its faces catching past it, never inside the rail or
@@ -7971,9 +7965,7 @@ Build          SeoulSite.build(sectionModel, plan, kit), SeoulBuild's Site
                bad one errors naming SeoulSite before any piece is built.
 Tests          studio/context/tests/seoul_site_test.py (the ramp's setback
                WARN and FAIL, concave footprints, the footprint protocol,
-               the walks' reflex corners) and seoul_site.luau (SeoulSite.
-               build on seoul_mock with the real Kit, SeoulRows and
-               StreetKit; its bundle command is in its header).
+               the walks' reflex corners).
                python3 studio/context/seoul_landscape.py runs the design and
                its checks on stand-in district values.
 Values         Finishes Kit.Palette keys only (Stone, Paving, Concrete,
@@ -8377,8 +8369,7 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                a sector, every standing pier lit, each strip on the crowd
                face at most a line's depth inside the fascia's plane and
                under the washes.
-               Tests: studio/context/tests/seoul_stadium*_test.py and
-               tests/seoul_stadium.luau (a mock build).
+               Tests: studio/context/tests/seoul_stadium*_test.py.
 
 33.3 PRODUCTION (s3)
 --------------------
@@ -8397,9 +8388,7 @@ Files          studio/context/seoul_production.py (section, checks, client,
                music zone SeoulProductionSound.luau. Tests in
                studio/context/tests/: seoul_production_plan.py,
                seoul_production_<compounds, fixtures, rig, rings,
-               spines, strips>_test.py,
-               seoul_production.luau, seoul_production_real.luau,
-               seoul_production_sound.luau; and
+               spines, strips>_test.py; and
                studio/club/tests/show/seoul_manifest.luau.
 Tree           Workspace.DalbitSeoul.Production, 11,530 parts:
                  Compound01..08  Atomic: Ground (pad, plinth, riser hatch),
