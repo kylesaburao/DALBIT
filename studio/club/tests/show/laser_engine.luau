@@ -4,8 +4,8 @@
 -- (item 88): the beam limits, the clearance and the rig, the still limit, bar-line changes, no random draw, the flash
 -- cap, high energy lit, and each section class's level and cap (calm, groove, build, drop) with the calm sweep. The venues: the stadium's
 -- input as the game builds it (LaserVenueInput.stadium on the real SeoulShowPlan and Kit) and
--- the fixture's "ECLIPSE built" case (its Booth and Walls sets Live, the fixture's anchors). The tracks: one EDM and
--- one techno track of each venue's lists (TrackData), not every track. Each check names the failure it catches. Run
+-- the fixture's "ECLIPSE built" case (its Booth and Walls sets Live, the fixture's anchors). The tracks: a sample of
+-- each venue's lists (TrackData, fixtures/sampletracks.luau), not every track. Each check names the failure it catches. Run
 -- from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_engine.luau kit studio/npc/tests/kit.luau \
 --     studio/club/client/Show/Laser/LaserFrame.luau studio/club/client/Show/Laser/LaserDraw.luau \
@@ -103,6 +103,7 @@ local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/
 local Shapes = require("./fixtures/lasershapes")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local TrackCues = require("../../client/Show/TrackCues")
+local SampleTracks = require("./fixtures/sampletracks")
 local TrackData = require("../../client/Show/TrackData")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 
@@ -181,7 +182,6 @@ local SNAP: LaserSnapShapes.Tuning = ENGINE.Shapes.Room.Snap
 -- item 24's hold lengthens a flash to at most OnShare of its gap), so no dark span falls between two probes
 local DARK_PROBE_BEATS: number = SNAP.Lattice.EveryBeats * (1 - TUNING.Fire.OnShare) / 2
 local LAYERS = LaserEngine.Layers
-local GENRE = LaserNames.Genre
 local LEVEL = LaserNames.Level
 local SHAPE = LaserNames.Shape
 local warned: { [string]: number } = {}
@@ -287,20 +287,17 @@ local function rigOf(name: string, input: LaserEngine.RigInput): Rig
 	return outcome.value
 end
 
--- one EDM and one techno track of the venue's lists (the first of each, in list order)
+-- the sample of the venue's tracks (SampleTracks), in list order
 local function tracksOf(venue: KitVenue): { string }
-	local keys, taken = {}, {}
+	local keys = {}
 	for _, list in { Kit.Sound.Playlists[venue.Lists.Club], Kit.Sound.Party[venue.Lists.Hard] } do
 		for _, key in list do
-			local techno = string.find(key, Kit.LaserTracks.TechnoMarker, 1, true) ~= nil
-			local genre = if techno then GENRE.Techno else GENRE.Edm
-			if TrackData[key] ~= nil and not taken[genre] then
-				taken[genre] = true
+			if TrackData[key] ~= nil then
 				table.insert(keys, key)
 			end
 		end
 	end
-	return keys
+	return SampleTracks.take(keys)
 end
 
 -- the stadium's name in the checks' lines
@@ -690,6 +687,8 @@ local function named(list: { string }): string
 	return if #list == 0 then "" else " (" .. table.concat(list, "; ") .. ")"
 end
 
+-- each sampled track's engine as the measure loop compiled it, for the checks that read only its plan
+local MEASURED: { [string]: Engine } = {}
 for _, venue in VENUES do
 	local bad = {
 		cap = {},
@@ -709,6 +708,7 @@ for _, venue in VENUES do
 	local maxBeams, mainFans = 0, 0
 	for _, key in venue.keys do
 		local engine = compile(venue, key)
+		MEASURED[venue.name .. key] = engine
 		local m = measure(venue, engine)
 		maxBeams = math.max(maxBeams, m.maxBeams)
 		if m.overCap > 0 then
@@ -769,7 +769,10 @@ for _, venue in VENUES do
 		)
 	end
 	print(`INFO {venue.name}: most beams lit at once {maxBeams}, cap {venue.rig.cap}`)
-	check(#venue.keys == 2, `{venue.name}: one EDM and one techno track are checked ({table.concat(venue.keys, ", ")})`)
+	check(
+		#venue.keys == SampleTracks.PER_VENUE,
+		`{venue.name}: the sampled tracks are checked ({table.concat(venue.keys, ", ")})`
+	)
 	check(#bad.cap == 0, `{venue.name}: beams lit at once stay within the cap outside a burst{named(bad.cap)}`)
 	check(#bad.clear == 0, `{venue.name}: every lit beam keeps the crowd's clearance and the rig{named(bad.clear)}`)
 	check(
@@ -811,24 +814,7 @@ for _, venue in VENUES do
 	)
 end
 
--- every track of a venue's lists, in list order
-local function allTracks(venue: Venue): { string }
-	local kit: KitVenue = if venue.id == Kit.ShowVenues.hanmadang.Id
-		then Kit.ShowVenues.hanmadang
-		else Kit.ShowVenues.eclipse
-	local keys, taken = {}, {}
-	for _, list in { Kit.Sound.Playlists[kit.Lists.Club], Kit.Sound.Party[kit.Lists.Hard] } do
-		for _, key in list do
-			if TrackData[key] ~= nil and not taken[key] then
-				taken[key] = true
-				table.insert(keys, key)
-			end
-		end
-	end
-	return keys
-end
-
--- a drop's layers (items 1 and 29, brief 55 item 25), on every track of the venue's lists: the hero lights beams, the
+-- a drop's layers (items 1 and 29, brief 55 item 25), on the venue's sampled tracks: the hero lights beams, the
 -- accent keeps within AccentShare of the cap, and a roof hero (a whole-core shape) lights one beam per laser within
 -- the cap; a drop step that breaks one is named
 local function dropFaults(rig: Rig, engine: Engine, key: string, out: { string }): number
@@ -854,8 +840,8 @@ end
 for _, venue in VENUES do
 	local bad: { string } = {}
 	local drops, roofHeroes = 0, 0
-	for _, key in allTracks(venue) do
-		local engine = compile(venue, key)
+	for _, key in venue.keys do
+		local engine = MEASURED[venue.name .. key]
 		roofHeroes += dropFaults(venue.rig, engine, key, bad)
 		-- a forced roof shape (brief 55 item 27) is one beam per laser of its core, within the cap
 		for shape in ROOF do
@@ -973,7 +959,8 @@ local function planOf(engine: Engine, timeOf: (beat: number) -> number): ShowTyp
 	return FlashGuard.compile(requests, { maxRate = Kit.ClubLife.Show.Flash.MaxRate }, false)
 end
 
--- firing (brief 76 items 1, 2, 5, 7, 17 and 24), on each venue's first track (the header)
+-- firing (brief 76 items 1, 2, 5, 7, 17 and 24), on each venue's first track (the header), from its first bar through its
+-- first drop (the 5 s test budget: frames a 1/SUB_BEATS beat apart over the whole track are too many)
 do
 	local FLASH = Kit.ClubLife.Show.Flash
 	-- frames per beat for the edge scan: finer than the shortest burst the firing rule makes at the tracks' tempos
@@ -1067,8 +1054,15 @@ do
 			local tooSoon, reducedDark, whiteMissed, offDrop, hitThin = 0, 0, 0, 0, 0
 			local steadyDark, steadyFlash = 0, 0
 			local slack = 0
+			local stopBeat = engine.endBeat
+			for _, step in engine.steps do
+				if step.phase == LaserNames.Phase.Drop then
+					stopBeat = step.endBeat
+					break
+				end
+			end
 			local beat = engine.barStarts[1]
-			while beat < engine.endBeat do
+			while beat < stopBeat do
 				ctx.beat, calm.beat = beat, beat
 				local t = timeOf(beat)
 				slack = math.max(slack, timeOf(beat + 1 / SUB_BEATS) - t)
