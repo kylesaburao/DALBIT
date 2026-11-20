@@ -5,9 +5,11 @@
 use std::collections::BTreeSet;
 
 use crate::consts::{
-    NUMERICS_DEPENDENCIES, NUMERICS_LIST_COMMENT, NUMERICS_MANIFEST, NUMERICS_README, NUMERICS_SHOW_INPUTS,
+    NUMERICS_DEPENDENCIES, NUMERICS_KIT_READS, NUMERICS_LIST_COMMENT, NUMERICS_MANIFEST, NUMERICS_README,
+    NUMERICS_SHOW_INPUTS,
 };
 use crate::error::Error;
+use crate::kitmap::sections::SECTION_DOT;
 use crate::patterns::Patterns;
 use crate::py::errors::{decode_strict, os_error_repr, str_repr};
 use crate::py::json::{self, Value};
@@ -63,6 +65,21 @@ pub fn numerics_inputs(tree: &Tree<'_>) -> Result<Manifest, Error> {
         _ => return Err(not_a_set("the dependencies are not a collection")),
     };
     Ok(Ok(items))
+}
+
+/// The Kit blocks the show compiler reads: the first key of each of the manifest's NUMERICS_KIT_READS paths
+/// (`Kit.ClubLife.Cues` reads ClubLife), or None when the manifest or its reads can't be read.
+pub fn show_kit_blocks(tree: &Tree<'_>) -> Option<BTreeSet<String>> {
+    let value = json::loads(&read_text(tree, NUMERICS_MANIFEST).ok()?).ok()?;
+    let Some(Value::Object(reads)) = value.get(NUMERICS_KIT_READS) else {
+        return None;
+    };
+    let blocks = reads
+        .iter()
+        .filter_map(|(path, _)| path.split(SECTION_DOT).nth(1))
+        .map(str::to_owned)
+        .collect();
+    Some(blocks)
 }
 
 /// The show inputs (NUMERICS_SHOW_INPUTS: only a change to one regenerates the numerics) and the README's commands for

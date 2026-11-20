@@ -1,5 +1,6 @@
 //! `which_suites`: lists the suites to run for a diff, so "the suites that read what changed" isn't guesswork. It's a
-//! suggestion that errs toward running more, never a gate; it reads text only, and runs no luau and no suite. Run it
+//! suggestion that errs toward running more, never a gate; it reads text, runs no suite, and runs luau only to evaluate
+//! Kit at the base and the head ([`kitvalues`]). Run it
 //! through its wrapper, which builds it from the checkout it is run in (tools/rs/README.md "whichsuites"):
 //!
 //! ```text
@@ -35,30 +36,36 @@
 //! it transitively), kit-field (below), folder (a read this can't name: a glob over folders, a name built at run time, a `cp -R`, so
 //! anything in that folder counts; those folders are listed but not walked), smoke (below; counted only when listed).
 //!
+//! Kit, by value ([`kitvalues`]): from a diff (not `--files`), Kit is evaluated by `luau` at the base and in the working
+//! tree, and the change is the paths whose values differ (a function by its code), as blocks, `Block.Key` sections,
+//! fields (each path's last key) and deleted paths; the rules below then apply to it. When every value is the same no
+//! Kit reader is listed. When a side can't be evaluated, or Kit.Palette's values differ, Kit's changed lines decide.
+//!
 //! Kit, by field: [`kitmap`] maps a diff's Kit hunks to top-level blocks. A suite that takes Kit (the `kit` source,
 //! kit_source.py, a Kit file, or a folder holding one) is listed when its closure's text names a changed block: `.X` or
 //! a quoted "X" in Luau, the word X in Python and sh. A Python or sh file reads Kit by regex, so a changed key's name
 //! counts for it too, and such a reader needs no block name. Otherwise it is listed for every hunk when: a hunk reaches
 //! no block, its closure names no block at all, its Luau indexes Kit by a variable or iterates it, it reads a whole
-//! tree, or EVERY_KIT_FIELD names it (the numerics' freshness check, whose Kit reads only a compiler run can name). The
+//! tree. SHOW_KIT_READER (the numerics' freshness check) is listed only when the change reaches a block the numerics
+//! manifest's Kit reads name, or no one block. The
 //! Kit loader and the stubs' host don't count as naming fields.
 //!
 //! Kit, by key: when every changed Kit line is attributed to a key ([`kitmap`] says how, with what they derive), the
-//! run command's kit-field suites are only those whose closure's text names one of those keys, those in
-//! EVERY_KIT_FIELD, and the readers of a block holding a comment-only hunk. The set above follows on the line `wider,
+//! run command's kit-field suites are only those whose closure's text names one of those keys, SHOW_KIT_READER as
+//! above, and the readers of a block holding a comment-only hunk. The set above follows on the line `wider,
 //! if the field is read generically`: a suite that iterates Kit or a table, or names only the block, reads the field by
 //! no name text can see. A hunk that can't be attributed makes the set above the run command, with no wider line. The
 //! ECLIPSE proofs' reminders use the set above either way.
 //!
 //! Kit, by section (docs/BUILDER.md "Heavy runs" item 3a, [`kitrule`]): a branch whose Kit edits only change or add
-//! values in named sections runs its own suites, the kit-field readers above, `prepared_freshness` and the gate. When
+//! values in named sections runs its own suites, the kit-field readers above and the gate. When
 //! every changed Kit line is placed on a section ([`kitmap::sections`] says how and what can't be placed: a function's
 //! code, a whole block's opening, a statement that writes no Kit value, a local that reaches none, a line past Kit's
 //! last statement), Kit.Palette is unchanged and the diff has line ranges, the sections the change touches and the ones
 //! Kit computes from them are checked against what the build reads ([`buildread`]: the Seoul generators, the
 //! constructors and the show data, each with what it reads). When none of them is build-read, the run command leaves
 //! out the kit-field picks whose reason is generic (a whole tree, Kit indexed or iterated, no block named: the wide
-//! set) and the Seoul suites (SEOUL_SUITES_PREFIX); `prepared_freshness` (EVERY_KIT_FIELD) and every direct, closure
+//! set) and the Seoul suites (SEOUL_SUITES_PREFIX); every direct, closure
 //! and folder pick stay, and the set without the rule follows on the `wider` line. A change that deletes a key,
 //! section, local or Kit path and isn't build-read runs instead the readers of its sections' blocks or of a deleted
 //! path's own name and every generic pick, Seoul ones included ([`kitreaders::deletion_hit`]); its `wider` line is
@@ -107,6 +114,7 @@
 //! - [`reads`] and [`suites`]: the transitive read walk and each suite's closure;
 //! - [`crates`]: the Rust a suite builds;
 //! - [`kitmap`] and [`kitreaders`]: Kit's changed blocks, fields and sections, and the suites that read them;
+//! - [`kitvalues`]: Kit's evaluated values at the base and the head, compared;
 //! - [`kitrule`] and [`buildread`]: BUILDER.md 3a's narrowing, and what the build reads of Kit;
 //! - [`process`]: the process scripts' own tests and smoke run, and the dashboard's suites;
 //! - [`report`] and [`numerics`]: the printed lines and the reminders;
@@ -138,6 +146,7 @@ pub mod holdreport;
 pub mod kitmap;
 pub mod kitreaders;
 pub mod kitrule;
+pub mod kitvalues;
 pub mod numerics;
 pub mod parity;
 pub mod patterns;

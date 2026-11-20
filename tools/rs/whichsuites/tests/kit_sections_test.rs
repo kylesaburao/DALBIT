@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use whichsuites::analyze::{Analysis, Tier, analyze};
-use whichsuites::consts::{EVERY_KIT_FIELD, KIT_ENTRY, NUMERICS_MANIFEST, SEOUL_SUITES_PREFIX};
+use whichsuites::consts::{KIT_ENTRY, NUMERICS_MANIFEST, SEOUL_SUITES_PREFIX, SHOW_KIT_READER};
 use whichsuites::kitmap::{self, KitChange};
 use whichsuites::kitrule::KitRule;
 use whichsuites::patterns::Patterns;
@@ -72,6 +72,8 @@ const SEOUL_SKY: &str = "studio/context/tests/seoul_sky.luau";
 const NAMES_NOTHING: &str = "studio/a/tests/names_nothing.luau";
 const READS_SHAPE: &str = "studio/shape/tests/reads_shape.luau";
 const FRESHNESS: &str = "studio/club/tests/prepared_freshness.sh";
+/// The numerics manifest: the show compiler reads Kit.Sky, not Kit.Shape.
+const SHOW_MANIFEST: &str = "{\"dependencies\": {}, \"kitReads\": {\"Kit\": \"d\", \"Kit.Sky.Keys\": \"d\"}}\n";
 /// A constructor that reads the lamps, which Kit computes from Blue's ClockTime.
 const LAMP: &str = "studio/build/Build/Lamp.luau";
 /// The row-keyed reads' files (ROW_KEYED_READS), a page of row data (ROW_DATA_PREFIX) and a generator.
@@ -134,7 +136,7 @@ fn files(extra: &[(&str, &str)]) -> Memory {
         (READS_SHAPE, "local Kit = ...\nprint(Kit.Shape.Width)\n"),
         (FRESHNESS, "print('checks the numerics')\n"),
         (LAMP, "local Kit = ...\nprint(Kit.Sky.Lamps.on)\n"),
-        (NUMERICS_MANIFEST, "{\"dependencies\": {}}\n"),
+        (NUMERICS_MANIFEST, SHOW_MANIFEST),
     ]
     .into_iter()
     .chain(extra.iter().copied())
@@ -154,7 +156,7 @@ fn suites() -> Vec<(String, String)> {
     .into_iter()
     .map(|(name, path)| (name.to_owned(), format!("{BUNDLE}{path} kit")))
     .collect();
-    out.push((EVERY_KIT_FIELD[0].to_owned(), format!("python3 {FRESHNESS} kit")));
+    out.push((SHOW_KIT_READER.to_owned(), format!("python3 {FRESHNESS} kit")));
     out
 }
 
@@ -237,13 +239,24 @@ fn names(picks: &[whichsuites::analyze::Pick]) -> BTreeSet<String> {
 }
 
 #[test]
+fn a_value_in_a_block_the_show_compiler_never_reads_leaves_out_prepared_freshness() {
+    let p = Patterns::new().unwrap();
+    let change = edit(&p, &["Width = BASE"]);
+    let picked = names(&run(&files(&[]), &change).picks);
+    assert!(
+        picked.contains("shape/tests/reads_shape.luau") && !picked.contains(SHOW_KIT_READER),
+        "the show's freshness check follows a block the manifest's Kit reads don't name: {picked:?}"
+    );
+}
+
+#[test]
 fn a_value_in_a_section_the_build_never_reads_leaves_out_the_wide_set_and_seoul() {
     let p = Patterns::new().unwrap();
     let change = edit(&p, &["Density = 0.4"]);
     assert_eq!(change.sections, BTreeSet::from(["Sky.Keys".to_owned()]), "{change:?}");
     let result = run(&files(&[]), &change);
     let picked = names(&result.picks);
-    let expected = BTreeSet::from(["sky/tests/reads_sky.luau".to_owned(), EVERY_KIT_FIELD[0].to_owned()]);
+    let expected = BTreeSet::from(["sky/tests/reads_sky.luau".to_owned(), SHOW_KIT_READER.to_owned()]);
     assert_eq!(picked, expected, "the readers and prepared_freshness, nothing else");
     assert!(result.picks.iter().all(|p| p.tier == Tier::Kit));
     let wider = names(&result.wider);
@@ -320,7 +333,7 @@ fn an_unattributable_hunk_keeps_every_reader() {
         assert!(reason.contains(why), "{needle}: {reason}");
         let picked = names(&result.picks);
         assert!(
-            picked.contains("a/tests/names_nothing.luau") && picked.contains(EVERY_KIT_FIELD[0]),
+            picked.contains("a/tests/names_nothing.luau"),
             "{needle}: the wide set was left out: {picked:?}"
         );
     }
@@ -391,7 +404,7 @@ fn a_deleted_key_keeps_its_readers_by_section_and_by_name_and_leaves_out_the_res
             "c/tests/names_clock.luau",
             "a reader naming the deleted key was dropped",
         ),
-        (EVERY_KIT_FIELD[0], "prepared_freshness was dropped"),
+        (SHOW_KIT_READER, "prepared_freshness was dropped"),
     ] {
         assert!(picked.contains(suite), "{why}: {picked:?}");
     }
@@ -476,7 +489,7 @@ fn a_value_change_in_the_same_lines_keeps_the_value_rules_picks() {
     let expected = BTreeSet::from([
         "sky/tests/reads_sky.luau".to_owned(),
         "shape/tests/reads_shape.luau".to_owned(),
-        EVERY_KIT_FIELD[0].to_owned(),
+        SHOW_KIT_READER.to_owned(),
     ]);
     assert_eq!(
         names(&result.picks),

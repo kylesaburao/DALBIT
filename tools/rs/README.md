@@ -534,7 +534,7 @@ what the check computes as one JSON object: `dependencies` (the show data files'
 `numerics/tests/wrapper_test.rs`); the bundle and luau run are `luaubundle`'s.
 The suite `studio/club/tests/prepared_freshness.sh` runs `check`. Its `CRATE=numerics` line selects it (`which_suites`,
 "whichsuites" below) when `numerics` or a crate it builds from (`luaubundle`) changes, the show data files it names
-select it, and so does every Kit change. `which_suites` prints the regeneration reminder for a change to a listed show
+select it, and so does a Kit change that reaches a block the manifest's `kitReads` names. `which_suites` prints the regeneration reminder for a change to a listed show
 data file.
 Tests: `cargo test -p numerics` (the JSON forms, Python's `repr` and `==`, the Kit tokenizer, the digests, the show
 inputs' comparison on a fixture tree, closures and read digests against values from the Python it replaced, the generator's module sources, `%.17g` numbers, slot bound and format batches, `KitReads.luau`'s tracer, the wrapper).
@@ -713,8 +713,16 @@ the two shared runners (`studio/gates/luau_bundle.py`, `studio/gates/kit_source.
 A shared module a suite requires or imports is picked through those suites' reads. `tests/default_base_test.rs` holds
 the default base to the branch's own range (the merge-base with `origin/main`).
 
-A Kit change whose every changed line is a value in a named section (`Block.Key`) runs only its own suites, the
-sections' kit-field readers, `prepared_freshness` and the gate (docs/BUILDER.md "Heavy runs" item 3a): the wide Kit
+A Kit change is decided by Kit's evaluated values when it can be (`kitvalues`): `luau` evaluates Kit at the base and
+in the working tree under the offline stubs (about a quarter of a second a side), each function compared by its
+code, and only the blocks whose values differ count. A move between Kit's files with every value the same, or a comment
+or layout edit, reaches no Kit reader; a value change in one sibling module reaches only its sections' readers. When a
+side can't be evaluated, or Kit.Palette's values differ, Kit's changed lines decide, and a `Kit values:` line says
+which. `prepared_freshness` is listed for a Kit change only when it reaches a block the numerics manifest's
+`kitReads` names (the Kit values the show compiler reads); its show data files select it as reads.
+
+A Kit change whose every change is a value in a named section (`Block.Key`) runs only its own suites, the sections'
+kit-field readers and the gate (docs/BUILDER.md "Heavy runs" item 3a): the wide Kit
 set and the Seoul suites join only when a touched section, or one Kit computes from it, is read by a Seoul generator,
 a constructor or the show data (`kitrule`, `buildread`, `kitmap`'s `paths` and `sections`). A change that deletes a
 key runs, under the same build-read check, the readers of its sections' blocks or a deleted key's name and every

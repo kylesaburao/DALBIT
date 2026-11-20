@@ -10,9 +10,9 @@ set -e
 # The crate the wrapper builds, named so a change to it or a crate it depends on selects this suite (tools/rs/README.md
 # "whichsuites").
 CRATE=numerics
-# The show data files, named in code so a change to one selects this suite (which_suites reads a script's paths); every
-# Kit change selects it too (whichsuites EVERY_KIT_FIELD), since only the compile names the Kit values it reads. The
-# list's one home is LIST, and this names exactly its paths.
+# The show data files, named in code so a change to one selects this suite (which_suites reads a script's paths); a Kit
+# change selects it when it reaches a block the manifest's kitReads names (whichsuites SHOW_KIT_READER). The list's one
+# home is LIST, and this names exactly its paths.
 LIST=docs/detail-notes/45-precomputed-shows/tools/show_inputs.txt
 SHOW_DATA="studio/build/Plan.luau
 studio/club/client/Show/TrackData.luau
