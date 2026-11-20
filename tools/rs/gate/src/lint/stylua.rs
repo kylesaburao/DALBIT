@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use crate::analyze::driver::TOOL_TIMEOUT_S;
 use crate::error::GateError;
+use crate::lint::LINT_THREADS;
 use crate::proc::{Completed, Outcome, Runner};
 use crate::py::json::{Value, dumps, loads};
 use crate::py::ops::contains;
@@ -17,7 +18,14 @@ pub const STYLUA_TOOL: &str = "stylua";
 /// Python's `STYLUA_CONFIG`.
 pub const STYLUA_CONFIG: &str = "stylua.toml";
 /// StyLua's arguments before the files.
-const STYLUA_ARGS: [&str; 4] = ["--config-path", STYLUA_CONFIG, "--check", "--output-format=Json"];
+const STYLUA_ARGS: [&str; 6] = [
+    "--config-path",
+    STYLUA_CONFIG,
+    "--check",
+    "--output-format=Json",
+    "--num-threads",
+    LINT_THREADS,
+];
 /// A StyLua line about one file names it under this key.
 const FILE: &str = "file";
 /// An error object names its file under this key.
