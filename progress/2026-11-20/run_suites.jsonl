@@ -1273,3 +1273,4 @@
 {"id":"run_suites:32092","writer":"run_suites","seq":32092,"t":"2026-11-20T17:02:29.583Z","task":"suites:61588-1795194149","kind":"step","stage":"suites, last club/tests/show/beam_cast.luau 0.3s, slot wait 0.0s","n":3,"total":7}
 {"id":"run_suites:32093","writer":"run_suites","seq":32093,"t":"2026-11-20T17:02:29.597Z","task":"suites:61588-1795194149","kind":"step","stage":"suites, last tools/dash/tests/test_speed.py 0.3s, slot wait 0.0s","n":4,"total":7}
 {"id":"run_suites:32094","writer":"run_suites","seq":32094,"t":"2026-11-20T17:02:40.567Z","task":"suites:61588-1795194149","kind":"step","stage":"suites, last gates/tests/no_absolute_paths.sh 11.3s, slot wait 0.0s","n":5,"total":7}
+{"id":"run_suites:32095","writer":"run_suites","seq":32095,"t":"2026-11-20T17:03:46.255Z","task":"suites:61588-1795194149","kind":"step","stage":"suites, last club/tests/prepared_freshness.sh 77.0s, slot wait 0.0s","n":6,"total":7}
