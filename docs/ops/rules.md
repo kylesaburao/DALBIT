@@ -392,7 +392,8 @@ that don't change between rounds (the Seoul sections before the one being fixed,
   else is a miss, recomputed.
 - **A write invalidates the old one:** an entry is written to a temp name inside `cache/` and renamed into place, and
   the same write deletes every older entry for the same item, so each item has at most one entry and a stale one
-  can't be read.
+  can't be read. The gate is the one exception (the user, 2026-11-19): each analysis key is its own item and it keeps
+  the newest 8 per file, so a landing's base and head, and other worktrees, don't evict each other.
 - **Deleting is always safe:** removing the `cache/` folder costs only a rebuild; a tool never depends on an entry
   being there.
 - **Deliveries:** cold `--check` runs until a cold and a warm run match: brief 62 rule 6.
