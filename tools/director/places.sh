@@ -98,7 +98,7 @@ serve() {
     d=$ROOT/${DIR[$p]}
     if [[ $(code $p) == 200 ]]; then echo "$p: already serving"; continue; fi
     [[ $p != 34872 ]] && pin $p
-    (cd $d && nohup rojo serve $(project $p) --port $p > $LOGS/rojo-$p.log 2>&1 & echo $! > $LOGS/rojo-$p.pid)
+    (cd $d && nohup rojo serve $(project $p) --port $p ${ROJO_ADDRESS:+--address} ${ROJO_ADDRESS-} > $LOGS/rojo-$p.log 2>&1 & echo $! > $LOGS/rojo-$p.pid)
     if [[ $p == 34872 ]] && ! { [[ -f $LOGS/autopull.pid ]] && kill -0 $(<$LOGS/autopull.pid) 2>/dev/null }; then
       (cd $MAIN && nohup zsh -c 'while true; do git fetch -q origin main && git merge -q --ff-only origin/main; sleep 15; done' \
         > $LOGS/autopull.log 2>&1 & echo $! > $LOGS/autopull.pid)
