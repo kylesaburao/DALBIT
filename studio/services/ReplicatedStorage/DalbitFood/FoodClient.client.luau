@@ -13,7 +13,9 @@
 -- where it has none); a slab with no meat on it takes its top's tone, every frame within ColourRange of the camera
 -- and every Kit.Food.Detail.ScanSeconds farther off. A slab is decoded once per attribute change, and a side's parts are
 -- written only when that side's stage or fraction differs from the last it showed, or its meat model, parts or class
--- changed, or the ramp reloaded (ColourMemo): a side that is not cooking writes nothing.
+-- changed, or the ramp reloaded (ColourMemo): a side that is not cooking writes nothing. Every write goes through
+-- FoodMeshModels.paint (brief 72), which tints a meshed meat's SurfaceAppearance and keeps a hidden stage's part hidden;
+-- a stage change never waits on a repaint (restage shows the tint it kept).
 -- Smoke and sizzle (client-local). For a grill with pieces near the camera, its table's Smoke ParticleEmitter (tagged
 -- SmokeTag, run by the Ambient motion script, which sets its Rate only as it switches it on) runs at SmokeRate x
 -- (1 + SmokeLift x Grill.smoke) and the table's sizzle fader (the AudioFader its SizzleRef ObjectValue names) at
@@ -51,6 +53,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local ColourMemo = require("./ColourMemo")
+local FoodMeshModels = require("./FoodMeshModels")
 local FoodModelKit = require("./FoodModelKit")
 local FoodTone = require("./FoodTone")
 local Grill = require("./Grill")
@@ -230,14 +233,6 @@ local function classOr(class: string?): string?
 	return fallbackClass
 end
 
-local function paint(part: BasePart, colour3: Color3, materialName: string?)
-	part.Color = colour3
-	local m = if materialName ~= nil then material(materialName) else nil
-	if m ~= nil then
-		part.Material = m
-	end
-end
-
 -- one grill piece's slab as this client reads it: the decoded piece and its meat class (read again after any attribute
 -- change on the slab) and what its parts last showed (ColourMemo)
 type SlabState = {
@@ -290,7 +285,7 @@ local function colourSlab(slab: BasePart, state: SlabState, piece: Grill.Piece, 
 	local look = Grill.look(piece, now, grillCfg)
 	if ColourMemo.changed(state.memo, 1, look.top, look.topFraction) then
 		local colour3, materialName = FoodTone.part(tones, class, TONE_ROLE, look.top, look.topFraction)
-		paint(slab, colour3, materialName)
+		FoodMeshModels.paint(slab, colour3, if materialName ~= nil then material(materialName) else nil, nil)
 	end
 end
 
@@ -315,10 +310,8 @@ local function colour(model: Model, state: SlabState, piece: Grill.Piece, now: n
 		if on then
 			local s, f = if c.side == 1 then stage1 else stage2, if c.side == 1 then fraction1 else fraction2
 			local colour3, materialName, transparency = FoodTone.part(tones, class, c.role, s, f)
-			paint(c.part, colour3, materialName)
-			if transparency ~= nil then
-				c.part.Transparency = transparency
-			end
+			local m = if materialName ~= nil then material(materialName) else nil
+			FoodMeshModels.paint(c.part, colour3, m, transparency)
 		end
 	end
 end
