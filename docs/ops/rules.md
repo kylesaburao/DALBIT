@@ -205,8 +205,9 @@ prepares a batch (or the director) uploads it itself through Studio's `open_clou
 `done`, which gives the asset id and its moderation state. PNGs are `Image`; an FBX is `Model`, and its MeshId comes
 from idfill's Studio snippet; an animation is `Animation`, from its `studio/anim/out/<name>/*.rbxmx` with
 `contentType: "model/x-rbxm"` (the user, 2026-11-20: "Do it for animations too"). Record each id in the folder's `upload_ids.tsv` (`tools/rs/bin/idfill`). The file must
-be under an upload directory the user approved in Studio's MCP Permissions; a refusal goes to the user (never copy or
-move a file to get round it).
+be under an upload directory the user approved in Studio's MCP Permissions; a refusal goes to the user, who approves folders one
+at a time (the user, 2026-11-20: "I'm not going to do a mass approval"): ask for exactly the batch's folder, never a
+parent, and never copy or move a file to get round it.
   When the two differ, the upload item in `USER_REQUIRED_ACTIONS.md` lists both.
 
 ## Materials and geometry
