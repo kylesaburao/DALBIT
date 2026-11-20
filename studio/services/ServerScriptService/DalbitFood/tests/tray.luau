@@ -373,6 +373,33 @@ test("ReplaceWater's set-down at a table that is gone keeps the tray", function(
 	eq(jobTray.setDown({ kind = "ReplaceWater", id = 2 }, trays[1]), false, "still gone")
 end)
 
+test("a tray is dressed with its meshes as Kit.Food.Mesh.TrayRecipe when FoodMeshModels is there", function()
+	local dressed = {}
+	local mk = table.clone(m2)
+	mk.Kit = table.clone(m2.Kit)
+	mk.Kit.Food = table.clone(m2.Kit.Food)
+	mk.Kit.Food.Mesh = { TrayRecipe = "TestTray" }
+	local meshes: any = {
+		dress = function(model: any, recipe: string, attrs: any): boolean
+			table.insert(dressed, { model = model, recipe = recipe, attrs = attrs })
+			return true
+		end,
+	}
+	local t = FoodTray.new(mk, lay, {
+		TableDetail = noRecipes,
+		Spots = jobSpots,
+		FoodModelKit = fakeKit,
+		FoodMeshModels = meshes,
+		JobKinds = JOBS,
+	})
+	local trays = t.trayForJob("ReplaceWater", "G1", "Bottle")
+	eq(#trays, 1, "one tray")
+	eq(#dressed, 1, "dressed once")
+	eq(dressed[1].recipe, "TestTray", "as the tray's pseudo-recipe")
+	eq(dressed[1].model, trays[1], "the tray it returned")
+	eq(trays[1].PrimaryPart ~= nil, true, "its Board still leads")
+end)
+
 -- ---------------------------------------------------------------- seat groups (an NPC party's table with no grill)
 -- a stand-in instance tree: each node's children by name
 local function node(children: { [string]: any }): any
