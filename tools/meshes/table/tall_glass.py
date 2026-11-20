@@ -21,7 +21,7 @@ DETAILS = (
 )
 
 
-def build(ctx, film=FILM, bubbles=BUBBLES, cold=vs.COLD_GLASS):
-    """Every mesh of the item; `film` names its last film's upload, `bubbles` and `cold` its fizz and condensation (a
-    drink variant passes its own)."""
-    return vs.straight_glass(ctx, KEY, film, bubbles=bubbles, cold=cold)
+def build(ctx, film=FILM, bubbles=BUBBLES, cold=vs.COLD_GLASS, smudge_look=vs.SMUDGE, bare_base=False):
+    """Every mesh of the item; `film` names its last film's upload, the rest its overlays (vs.straight_glass's; a drink
+    variant passes its own)."""
+    return vs.straight_glass(ctx, KEY, film, bubbles=bubbles, cold=cold, smudge_look=smudge_look, bare_base=bare_base)
