@@ -58,6 +58,8 @@ class Leaf(_Kind):
     RUFFLE = 0.8  # the leaf's ruffle as a share of twice its thickness
     INNER = 0.8  # the inner layer's size over the outer's
     LAYER_SLIDE = 0.12  # how far the inner layer sits along the outer one, as a share of its length
+    fit_tops = True  # each stage eaten down to the parts' stage height (_banchan.stage_keeps)
+    left_share = {1: 0.12}  # the last portion is a piece or two, a clear step down from two portions
 
     def piece(self, rng, noise, scale):
         outer = self._layer(rng, noise, scale, 1.0)
