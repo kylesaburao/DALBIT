@@ -745,3 +745,5 @@
 {"id":"run_suites:31564","writer":"run_suites","seq":31564,"t":"2026-11-20T04:24:28.926Z","task":"suites:91769-1795148641","kind":"step","stage":"suites, last npc/tests/kit.luau 1.2s, slot wait 24.7s","n":10,"total":16}
 {"id":"run_suites:31565","writer":"run_suites","seq":31565,"t":"2026-11-20T04:24:29.560Z","task":"suites:91769-1795148641","kind":"step","stage":"suites, last club/tests/pitframe.luau 1.3s, slot wait 25.2s","n":11,"total":16}
 {"id":"run_suites:31566","writer":"run_suites","seq":31566,"t":"2026-11-20T04:24:31.051Z","task":"suites:91769-1795148641","kind":"step","stage":"suites, last club/tests/club_frame.luau 1.4s, slot wait 26.5s","n":12,"total":16}
+{"id":"run_suites:31567","writer":"run_suites","seq":31567,"t":"2026-11-20T04:24:32.292Z","task":"suites:91769-1795148641","kind":"step","stage":"suites, last club/tests/show/laser_fan.luau 1.2s, slot wait 28.0s","n":13,"total":16}
+{"id":"run_suites:31568","writer":"run_suites","seq":31568,"t":"2026-11-20T04:24:42.799Z","task":"suites:91769-1795148641","kind":"step","stage":"suites, last gates/tests/prompt_text_test.py 16.0s, slot wait 23.8s","n":14,"total":16}
