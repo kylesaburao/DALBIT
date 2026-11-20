@@ -352,6 +352,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mbridge"
+version = "0.1.0"
+
+[[package]]
 name = "mcheck"
 version = "0.1.0"
 dependencies = [

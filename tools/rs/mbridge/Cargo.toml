@@ -1,0 +1,9 @@
+[package]
+name = "mbridge"
+version = "0.1.0"
+description = "Carries a stdio program (the Roblox Studio MCP) over a loopback TCP port, so a client in a Linux container reaches it on the host."
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -106,6 +106,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `luaubundle` | `mockrun` (run as `tools/rs/bin/mockrun`) | `studio/context/tests/boutique.sh` (`mockrun boutique`) and the library part of `studio/gates/luau_bundle.py` and `studio/gates/kit_source.py` the Rust tools that run Luau share (trackanalysis's key printers, numerics' compiler): Kit's files and chunk, a source's text, the wrap of a script as a function of its sources with further argument expressions before its closing call, the private tree (a temporary folder with a copy of the repo's top folder, symlinks replaced by copies) with the script at a virtual path in it, luau's flags (native, or plain when asked or `MOONLIGHT_LUAU_PLAIN` is set) and a streamed run whose stdout lines come as Python's text mode reads them and whose stderr goes to a file; the offline build mock's bundle (`build_mock_test.py`'s `entries` and `bundle`) and the boutique driver on it (`boutique::SHOPS_MODULES` lists the modules `Shops` is split into, whose sources the harness loads on require) |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
 | `mhold` | `mhold` (run as `tools/rs/bin/mhold`) | nothing (a new tool): the machine's caps from the cost audit of 2026-11-11: pool slots held around cargo's builds and tests (`check.sh`, the builds of `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun` and `bin/msizes`), and the machine's landing lock for `tools/land.sh` |
+| `mbridge` | `mbridge` (`serve`, `connect`) | nothing (a new tool, brief 84 item 4): carries a stdio program, the Roblox Studio MCP, over a loopback TCP port so Claude Code in the Linux container reaches it on the host ("mbridge" below) |
 | `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it; `mcheck flush` copies the journals to the append-only `progress` branch, commits and pushes |
 | `mjob` | `mjob`, `mwait`, `mtargets` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mtargets` is the cap on the machine's cargo targets ("mtargets" below), in this crate so `Cargo.lock`, which every code hash reads, gains no package |
 | `msizes` | `msizes` (run as `tools/rs/bin/msizes`) | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
@@ -431,6 +432,29 @@ header is its contract.
   names it (`checkset::select::WRAPPER_HELPERS`). The run_suites scanner never caches a suite whose shell code runs a
   `tools/rs/bin` tool (`suites::scan::RUST_TOOL_CALL`): the tool reads repo files at run time that the suite's key
   can't see (a cached FAIL of `prepared_freshness` replayed after its scene data was regenerated).
+
+### mbridge
+
+```
+mbridge serve [--port P] -- <program> [args...]
+mbridge connect <host:port>
+```
+
+Brief 84 item 4. The Studio MCP is a stdio server (`StudioMCP`, in the Studio install) that a client launches itself, so
+Claude Code in the Linux container can't reach it, and neither macOS nor Windows has `socat`. std only (threads).
+
+- **`serve`** listens on `127.0.0.1` only (never `0.0.0.0`), on `--port`, else `MOONLIGHT_MCP_PORT`, else 44890
+  (`cli::DEFAULT_PORT`; port 0 picks a free one), prints one line (`mbridge: listening on <address>, serving <program>`),
+  and runs the program once per connection with its stdin and stdout on the socket. Connections run concurrently, each
+  with a program of its own. Docker Desktop forwards a container's connection to `host.docker.internal` onto the host's
+  `127.0.0.1`, so loopback is enough.
+- **`connect`** copies its stdin to the socket and the socket to its stdout. It is the container's MCP command:
+  `mbridge connect host.docker.internal:44890`.
+- **Closing.** The client's input ending closes the program's stdin (MCP's stdio shutdown); the program's output still
+  reaches the client, and when the program's output ends the program is killed if alive and reaped and the socket
+  closes. A client that dies without closing leaves no program behind (measured with `StudioMCP`: its stdin ends, it
+  exits). `StudioMCP` runs alongside the host Claude Code's own instance.
+- `mbridge/tests/bridge.rs` runs it end to end with `cat` as the stand-in program on a system-picked port.
 
 ### mcheck
 
@@ -995,12 +1019,12 @@ cache never reuses, with the walk's seconds on stderr. Its byte-parity cases aga
 
 ## Installed binaries
 
-`mwait`, `mtargets`, `mstatus`, `msizes` and `mcheck` are installed once for the machine, on PATH at `~/.cargo/bin/`, so every worktree and
+`mwait`, `mtargets`, `mstatus`, `msizes`, `mcheck` and `mbridge` are installed once for the machine, on PATH at `~/.cargo/bin/`, so every worktree and
 agent runs the same build without one of its own (`target/` is per worktree and gitignored). After a change to any of
 them lands, b4 reinstalls them from `tools/rs` in its own worktree at main's sha (never the main checkout):
 
 ```
-CARGO_BUILD_JOBS=2 cargo install --locked --path mjob --bin mwait --bin mtargets && CARGO_BUILD_JOBS=2 cargo install --locked --path mstatus && CARGO_BUILD_JOBS=2 cargo install --locked --path msizes && CARGO_BUILD_JOBS=2 cargo install --locked --path mcheck
+CARGO_BUILD_JOBS=2 cargo install --locked --path mjob --bin mwait --bin mtargets && CARGO_BUILD_JOBS=2 cargo install --locked --path mstatus && CARGO_BUILD_JOBS=2 cargo install --locked --path msizes && CARGO_BUILD_JOBS=2 cargo install --locked --path mcheck && CARGO_BUILD_JOBS=2 cargo install --locked --path mbridge
 ```
 
 ## The jobs root
