@@ -409,8 +409,9 @@ directly shortens delivery of game changes; game work (the Rust towers, the Rust
 test suites (`studio/context/tests/seoul_*.py`, `seoul_plan_check` among them) and their drivers are deleted and out of
 every landing's selection (the user, 2026-11-11: "Retire and delete"): frozen Python can't change, so they guard nothing.
 The Rust tests and the committed oracle dumps guard the new code; the oracle dump scripts stay as tools. The Luau Seoul
-suites and their shared files stay in that folder, and so does `prepared_freshness` (the director, 2026-11-11);
-`whichsuites`'s `retired_suites_test` fails on any other `seoul_*` file there.
+suites are deleted too, with the stadium render, prepared-show parity and whole-place mock-build suites (the test budget, the
+user, 2026-11-17: "Budget + delete the heavy kinds"); `prepared_freshness` stays (the director, 2026-11-11). The graft suite
+and the shared mock stay in that folder; `whichsuites`'s `retired_suites_test` fails on any other `seoul_*` file there.
 
 "Immediately begin Rust tooling adoption, and new tooling is Rust". Every new tool, checker, generator or runner is a
 Rust crate in the workspace `tools/rs/`; existing Python and zsh tools are rewritten whole, one tool at a time, and keep

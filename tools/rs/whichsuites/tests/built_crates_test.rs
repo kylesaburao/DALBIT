@@ -260,14 +260,7 @@ fn a_held_generator_keeps_a_change_to_its_crates_until_the_clear() {
 }
 
 /// Each real generator suite with the crate file a change to which must select it: its own crate's, and a dependency's.
-const REAL_GENERATORS: [(&str, &str); 3] = [
-    ("player/tests/hud_icons.sh", "tools/rs/hudicons/src/main.rs"),
-    (
-        "context/tests/seoul_towers_check.sh",
-        "tools/rs/seoul-facades/src/lib.rs",
-    ),
-    ("context/tests/seoul_towers_check.sh", "tools/rs/seoul-core/src/lib.rs"),
-];
+const REAL_GENERATORS: [(&str, &str); 1] = [("player/tests/hud_icons.sh", "tools/rs/hudicons/src/main.rs")];
 
 /// A real crate no generator is built from.
 const UNRELATED_REAL: &str = "tools/rs/mjob/src/main.rs";

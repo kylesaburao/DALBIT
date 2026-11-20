@@ -1,8 +1,8 @@
 --!strict
 -- The Seoul 2100 offline tests' mock (brief 42): plain stand-ins for Instance, Vector3, CFrame, Color3, Enum, task,
 -- warn and a small DataModel (game, workspace, ServerStorage), lifted from studio/context/tests/district.luau's, and a
--- loader that runs a module's source under them. The core's test (seoul_core.luau) and each section's
--- (seoul_<area>.luau) require it as a sibling: `local Mock = require("./seoul_mock")`.
+-- loader that runs a module's source under them. The graft test (seoul_graft.luau) and the club suites
+-- require it as a sibling: `local Mock = require("./seoul_mock")`.
 --   Mock.load(src, name, modules) -> the module's value: runs src (a module's text, handed in through
 --     studio/gates/luau_bundle.py) with `require("./X")` answered from modules.X and `script.Parent.X` from modules too.
 --   Mock.kit(kitSrc) -> the real Kit (kitSrc is luau_bundle's `kit` source) over the stand-ins and studio/build/Plan.

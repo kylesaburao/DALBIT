@@ -13,10 +13,8 @@
 //!   readers from [`OUTSIDE_READERS`], in the file's order: the programs that check the data made from it against the
 //!   page. A stamp of the tools/rs tree proves none of these sources, so `tools/land.sh` never skips check.sh for a
 //!   range that changes one.
-//! - The pages a data file reaches only through the full run are checked by the `context/tests/seoul_towers_check.sh`
-//!   suite (`towers --check`), which `which_suites` selects for any change to `seoul-facades` (its `build.rs` hashes
-//!   every `data/` file into the crate's code fingerprint) and `tools/land.sh` runs once per landing, so the map leaves
-//!   that check out; the full-run programs that assert on the run's output are mapped.
+//! - The pages a data file reaches only through the full run have no suite of their own, so the map leaves that check
+//!   out; the full-run programs that assert on the run's output are mapped.
 
 /// The folders in a crate whose non-code files the map holds.
 pub const DATA_DIRS: [&str; 2] = ["data", "oracle"];
