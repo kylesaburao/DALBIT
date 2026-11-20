@@ -36,3 +36,11 @@ done on different environments including windows hosts". Owner: the linux builde
 5. **The landing check.** `land.sh` runs the container build and its tests only when the range touches the tools,
    scripts or container files (the user's answer); Docker absent on a machine is a clear skip line, not a failure.
 6. **Docs.** `docs/ops/container.md`: start, connect Studio, run a builder, and what differs on Windows.
+7. **A movable folder** (the user, 2026-11-20: "Please generalize the file and folder paths in this repo, as I want to be
+   able to move the folder in the future"; rule: `docs/ops/rules.md` "No absolute paths"). Every absolute home path in the
+   repo (about 138 lines in 80 files when written: tools, scripts, places.sh's checkout table, the dash, test fixtures,
+   the ops docs, the builder and handoff files, briefs, detail notes and records) becomes relative to the checkout or to
+   `$MOONLIGHT_ROOT`, which the tools derive from the main checkout's parent unless it is set. A test fixture that
+   recorded a path is regenerated with the path normalized. A guard check (in the existing gate or a which_suites suite,
+   not a new landing step) fails on a new absolute home path. Moving the folder then needs no edit; git's worktree links
+   are repaired with `git worktree repair`, documented in `docs/ops/container.md`.

@@ -432,6 +432,12 @@ algorithmic and runtime improvements"): a rewrite is not a line-by-line port. Be
 spatial indexes, incremental and cached work, parallelism and lower start-up cost are all part of it. Parity is on the
 outputs (byte-identical pages and PASS, FAIL and WARN lines), never on the method; seoul keeps its own acceptance.
 
+**No absolute paths** (the user, 2026-11-20: "Please generalize the file and folder paths in this repo, as I want to be
+able to move the folder in the future"): code, scripts, agent files, skills and docs name a path relative to the
+checkout (`<repo>/...`), or relative to the folder holding the checkouts, worktrees and uploads (`$MOONLIGHT_ROOT`, by
+default the main checkout's parent, derived at run time), never a home folder or a machine's absolute path. The OS temp
+folder (`/private/tmp`) is not part of the folder and stays. Brief 84 item 7.
+
 **Tools over agents** (the user, 2026-11-20: "I generally want new deterministic tooling that reduces on the reliance of
 LLMs and improves throughput"): any sequence an agent repeats with fixed steps (a write turn, a landing, a sync check, a
 Play setup, an id fill) becomes a Rust tool, or a tool-generated script for steps that only run through the Studio MCP,
