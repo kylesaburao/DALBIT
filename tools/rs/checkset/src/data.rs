@@ -11,8 +11,7 @@
 //!   the repository's top per line), the one home of those paths: `tools/land.sh` reads it too, to know a range has
 //!   something for `check.sh`. Its entry ([`entry`] of [`TOP`] and the path, git's pathspec from the top) takes its
 //!   readers from [`OUTSIDE_READERS`], in the file's order: the programs that check the data made from it against the
-//!   page. A stamp of the tools/rs tree proves none of these sources, so `tools/land.sh` never skips check.sh for a
-//!   range that changes one.
+//!   page. `tools/land.sh` runs check.sh for a range that changes one.
 //! - The pages a data file reaches only through the full run have no suite of their own, so the map leaves that check
 //!   out; the full-run programs that assert on the run's output are mapped.
 
