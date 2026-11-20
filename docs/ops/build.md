@@ -288,7 +288,7 @@ the kit is `Build.building` of a fresh clone into an unparented Folder named `Bu
 (one call per group, as "Build the fit-out and swap"), never a parented or differently
 named one, since the fingerprint compares paths from the section's name. `cap` is
 `SeoulGraft.BUILDING_CAP`. The expected list is `git log <last-live-sha>..main --
-studio/build`, plus every unit holding a union.
+studio/build studio/context` (`tools/rs/bin/mturn expected`), plus every unit holding a union.
 
 - **Unions always swap.** A union's cut can't be read, only its bounding box, so a unit
   holding one lists in `plan.paths` with `SeoulFingerprint.Reason.Union` on every plan,

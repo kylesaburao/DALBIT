@@ -110,6 +110,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `mjob` | `mjob`, `mwait`, `mtargets` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mtargets` is the cap on the machine's cargo targets ("mtargets" below), in this crate so `Cargo.lock`, which every code hash reads, gains no package |
 | `msizes` | `msizes` (run as `tools/rs/bin/msizes`) | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
+| `mturn` | `mturn` (run as `tools/rs/bin/mturn`) | nothing (a new tool; brief 83 "tools over agents"): what a MOONLIGHT write turn needs from git, today the expected diff of a root's rebuild (`expected`) |
 | `numerics` | `numerics` (run as `tools/rs/bin/numerics`) | `docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py`, whole, at byte parity (`generate [--plain] [--first]`: the track compiles and the StyLua batches run side by side under the machine pool's slots), and the check of the scene-numerics package against the show inputs (`check [--plain] [--first]`); "numerics" below |
 | `plan` | `plan` (`export OUT.luau`, `render OUT.svg`, `approaches [--label LABEL]`) | nothing yet (it replaces `plans/render_plan.py`, `plans/export_luau.py` and `plans/npc_approaches.py`, whole, at byte parity, once they switch): the plan sheet's generators in Rust: Python's int and float model (`Num`), the builtins and math with CPython's bits (`py`), Python's formatting (`pyfmt`), render_plan.py's constants under their Python names (`consts`, each held to the Python's line by a drift test), the floors' drawing into the `Registry` (`draw`, `build`), the section view, legend and notes (`draw::section`, `draw::legend`), and the SVG page; `plan export OUT.luau` (checked against the committed `studio/build/Plan.luau`), `plan render OUT.svg` (the sheet, checked against `plans/sky-junction-c3.svg`, then every check's report lines in `render_plan.py`'s order: clearance, extras, corona, UMBRA's spine, HWA overhead, column wraps, door plates and walkability, checked against `tests/fixtures/checks.out`) and `plan approaches` (the NPC approach survey, checked against `tests/fixtures/approaches.out`) |
 | `planar` | none (library) | nothing: planar operations on solids, `cut_panel` (a convex panel less every keep-out's footprint on its slab, as kept and dropped convex pieces) and the coplanar-face overlap test (`seoul_stadium_checks.coplanar`), on `geom` and `poly`, pure, no I/O |
@@ -731,6 +732,31 @@ idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--fo
   either); `--force` allows the overwrite.
 
 `idfill/tests/fill.rs` holds the cases on small fixtures from that export (fake ids). `idfill/tests/wrapper_test.rs` holds the wrapper's. Run: `cargo test -p idfill`.
+
+### mturn
+
+The MOONLIGHT turn helper (brief 83): what a write turn needs from git, as a tool instead of an agent's reading. Std
+only, no dependencies. Run it through its wrapper `tools/rs/bin/mturn`, which is `bin/msizes` with the names changed
+(built from the checkout it is run in under `mhold slots build`, the prebuilt cache), never `target/release/mturn`.
+
+```
+mturn expected <root> [--base <sha>] [--candidates] [--ref <ref>] [--repo <path>]
+```
+
+- `expected` lists every commit on `--ref` (default `origin/main`) in `<base>..<ref> -- studio/build studio/context`,
+  both folders for every root (`docs/ops/rules.md` "Build code on main isn't live until its root is rebuilt"), oldest
+  first, one `<short sha> <author date ISO> <subject>` line each, then `expected: N commits since <base>`. The repo is
+  `--repo` or the working directory's git toplevel.
+- The roots, from the constant table in `src/roots.rs`: `Building` (`studio/snapshots/building.sums`), `Context` and
+  `District` (`context.sums`), `VerticalSlice` (`vertical-slice.sums`), `SkyMask` (`skymask.sums`) and `GroundHall`
+  (`groundhall.sums`).
+- `--base` is required: without it the output is `FAIL no base for <root>: pass --base (or --candidates for hints)`.
+  `--candidates` prints hints instead of a verdict: the root's last 5 sums commits (the base is the last sums
+  commit), one `<short sha> <date> <subject>` line each under a heading line.
+- An unknown root, an unknown base or a base that isn't an ancestor of the ref prints one `FAIL ...` line and exits 1;
+  a bad command line exits 2.
+- `mturn/tests/expected_test.rs` builds a throwaway repository and checks the listing, the count, the hints and the
+  three FAIL lines.
 
 ### tablemeshes
 
