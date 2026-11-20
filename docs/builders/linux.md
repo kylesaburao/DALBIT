@@ -1,6 +1,6 @@
 # linux: the repository in a Linux container
 
-Brief: [`docs/prompts/84-linux-container.md`](../prompts/84-linux-container.md) (the user, 2026-11-20), items 1 to 9.
+Brief: [`docs/prompts/84-linux-container.md`](../prompts/84-linux-container.md) (the user, 2026-11-20), items 1 to 10.
 How to use the container: [`docs/ops/container.md`](../ops/container.md).
 
 ## Area
@@ -12,7 +12,9 @@ and `docs/ops/container.md`.
 
 ## Files owned
 
-- `docker/Dockerfile`, `docker/compose.yaml`, `docker/entrypoint.sh` (each header is its contract and holds the pins).
+- `docker/pins.env` (every tool pin, read by both of the next two), `docker/Dockerfile`, `docker/wsl-setup.sh` (the
+  desktop's native WSL2 setup, user-local, no sudo but its one `NEED:` line), `docker/compose.yaml`,
+  `docker/entrypoint.sh` (each header is its contract).
 - `docs/ops/container.md` (with "Windows from scratch", item 8's checklist) and `docs/ops/two-machines.md` (item 9).
 - `tools/rs/mbridge` (the stdio-to-TCP bridge for the Studio MCP; loopback only, port 44890, `MOONLIGHT_MCP_PORT`).
 - `studio/gates/tests/no_absolute_paths.sh` and its check `tools/rs/common/tests/no_absolute_paths_test.rs` (an exact
@@ -23,8 +25,8 @@ and `docs/ops/container.md`.
 
 ## Worktrees and branches
 
-- `$MOONLIGHT_ROOT/k-bbq-roblox-linux-win`, branch `linux-84-win`: items 8 and 9 (the Windows checklist, gh in the
-  image, two-machines.md), this file.
+- `$MOONLIGHT_ROOT/k-bbq-roblox-linux-win`, branch `linux-84-wsl`: item 10 (pins.env, wsl-setup.sh, jq and ffmpeg in
+  the pins), this file.
 - Landed and removable: `k-bbq-roblox-linux-land` (`linux-84-land`, item 5, main 5e4a1398e).
 - Landed and removable once clean: `k-bbq-roblox-linux` (linux-84), `-linux-bridge`, `-linux-paths`.
 
@@ -42,6 +44,14 @@ per-checkout `CARGO_TARGET_DIR` on the cache volume (Docker Desktop's `fakeowner
 land.sh's logs dir from a portable mktemp template; compose `init: true` (a reaping PID 1, for mjob's stop); a
 seoul-roof plumb-noise fix; seoul-production compounds_page exact on macOS only, with a 1-milli allowance for the two
 parts where Apple's and glibc's `cos` differ in the last bit. check.sh passes whole in the container.
+
+## Item 10 (the desktop runs natively in WSL2)
+
+The user refuses a headless Claude in the container: the desktop's director is a visible Claude in WSL2 that reaches
+Studio's MCP through `cmd.exe /c mcp.bat` (container.md "Windows from scratch"). `docker/wsl-setup.sh` installs the
+pins user-local and ends `wsl-setup: ALL PASS`, proved on an amd64 ubuntu:24.04 stand-in (fresh: the NEED line, exit 2;
+after it: every PASS and the final check; rerun: all `(already)`). The ffmpeg pin is a BtbN autobuild, which BtbN
+prunes: when its download 404s, move the release lines in pins.env to a current 9.0.2 autobuild.
 
 ## Design facts a successor needs
 
