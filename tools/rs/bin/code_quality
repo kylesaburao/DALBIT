@@ -62,6 +62,8 @@ done
 zsystem flock -u $lock_fd
 zsystem flock -f tree_fd $tree/$TREE_LOCK || exit $?
 (cd $top/tools/rs && CARGO_TARGET_DIR=$tree/$TARGET_NAME cargo build --release -q -p $CRATE) || exit $?
-ln -f $tree/$TARGET_NAME/release/$BIN_NAME $own.$$ && mv -f $own.$$ $own || exit $?
+ln -f $tree/$TARGET_NAME/release/$BIN_NAME $own.$$ || exit $?
+# GNU mv fails ("are the same file") when $own already links this inode
+if [[ $own.$$ -ef $own ]]; then rm -f -- $own.$$; else mv -f $own.$$ $own || exit $?; fi
 zsystem flock -u $tree_fd
 exec $own "$@"
