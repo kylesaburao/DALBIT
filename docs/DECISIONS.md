@@ -2537,3 +2537,7 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   an exception to rules.md "Computed-result cache" for the gate only; checks, counts and ratchet unchanged. The user
   applies it. The gate binary from the shared prebuilt cache: "Don't apply (Recommended)" (an unprotected cache would let
   any agent swap the gate's program); the gate keeps building from its protected source.
+
+- **2026-11-20, tools over agents.** The user: "I generally want new deterministic tooling that reduces on the reliance
+  of LLMs and improves throughput". Any sequence an agent repeats with fixed steps becomes a Rust tool, or a
+  tool-generated script for Studio-only steps (`docs/ops/rules.md` "Tools over agents"); the list is brief 83.
