@@ -55,8 +55,8 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   - The page sources outside the workspace are the lines of `checkset/outside.txt` (paths from the repository's top),
     their one home: checkset counts a changed one as `:/<path>`, and `tools/land.sh` runs check.sh for a range that
     changes `tools/rs/` or one of them (`checkset/tests/data.rs` holds land.sh to reading the file).
-  - A change to a file the wrappers source (`bin/prebuilt`, checkset's `WRAPPER_HELPERS`) changes every crate a
-    wrapper in `bin/` names.
+  - A change to a file the wrappers source (`bin/prebuilt`, checkset's `WRAPPER_HELPERS`) changes the crate of each
+    wrapper in `bin/` that names it on a `KEY=` line (`PREBUILT=prebuilt`).
   - `check.sh: testing nothing (no crate changed)` runs no test: a change only to this README, a wrapper naming no
     crate or files outside the workspace.
 
@@ -409,8 +409,8 @@ header is its contract.
 - **Tests.** `suites/tests/wrapper_tree_test.rs` (run for `bin/run_suites` and, through `whichsuites`, for
   `bin/which_suites`): a hit in a new worktree runs with a cargo that only fails, an uncommitted and a committed source
   change each miss, and an entry with a flipped byte or cut to half is never run. The other wrappers' tests copy the
-  helper beside their wrapper. checkset tests a change to the helper as a change to every crate a wrapper names
-  (`checkset::select::WRAPPER_HELPERS`), and the run_suites scanner counts a suite that runs `bin/prebuilt` as one that
+  helper beside their wrapper. checkset tests a change to the helper as a change to the crate of every wrapper that
+  names it (`checkset::select::WRAPPER_HELPERS`), and the run_suites scanner counts a suite that runs `bin/prebuilt` as one that
   runs cargo (never cached).
 
 ### mcheck
