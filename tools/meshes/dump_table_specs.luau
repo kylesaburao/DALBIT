@@ -33,6 +33,9 @@
 -- whose look differs (highball_glass, tall_glass_lightstick_soda, rocks_glass_oxblood_negroni, coupe, stem_glass,
 -- brass_bowl, tea_cup, brass_kettle, teapot and the rest of their DrinkLay drinks); a checkout without it dumps none.
 --
+-- The seated tools' held models, held_chopsticks and held_scissors (brief 74 item 38), are the house pair and scissors
+-- HeldTools holds, at the frame its mesh switch dresses them in, selected by Kit.Food.SeatTools.Mesh's recipes.
+--
 -- Counts and stage lists are read from Kit and the rules modules (Kit.Food.Eat, Eat.Portions, Pour, Stew, Interact,
 -- FoodActRules), never written here.
 local WARNINGS = {}
@@ -1020,6 +1023,26 @@ do
 		build = atOrigin(SettingModels.basket, 1),
 		stages = single("full"),
 	})
+	-- the seated tools' held models (brief 74 item 38): the house pair and the scissors HeldTools holds, as the
+	-- mesh switch dresses them, built by HeldTools' house constructors at the origin (SettingModels.chopsticks and
+	-- .scissors in CFrame.identity, HeldTools.house's frame); HeldTools scales the dressed pair and moves its pivot
+	-- for the Tool after that, so those are not dumped. Selected by Kit.Food.SeatTools.Mesh's recipe, no attributes
+	local HELD_MESH = Kit.Food.SeatTools.Mesh
+	local function heldTool(id: string, recipe: string, constructor: string, make)
+		item(id, {
+			select = { select_(recipe) },
+			constructor = constructor,
+			variant = {},
+			held = false,
+			levelShown = true,
+			build = function(parent)
+				return { model = make(parent, CFrame.identity) }
+			end,
+			stages = single("full"),
+		})
+	end
+	heldTool("held_chopsticks", HELD_MESH.Chopsticks, "SettingModels.chopsticks", SettingModels.chopsticks)
+	heldTool("held_scissors", HELD_MESH.Scissors, "SettingModels.scissors", SettingModels.scissors)
 	-- the empty setting's Edit-time props (Build/Props), standing at the world origin. The plate and the banchan dishes
 	-- are selectors of the plate and banchan items, so they are not here
 	local function propItem(id: string, constructor: string, variant, make)

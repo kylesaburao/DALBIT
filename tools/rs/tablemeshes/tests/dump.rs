@@ -135,6 +135,14 @@ fn every_item_names_the_entries_it_is() {
             .any(|s| s.0 == "Banchan" && s.1 == serde_json::json!({}) && s.2 == ["Food"])
     );
     assert!(items.contains_key("prop_chopsticks") && items.contains_key("prop_bottle_soju"));
+    // the seated tools' held models are selected by their mesh recipe alone (Kit.Food.SeatTools.Mesh), one stage each
+    for (id, recipe) in [("held_chopsticks", "HeldChopsticks"), ("held_scissors", "HeldScissors")] {
+        assert_eq!(
+            selectors(&dump, id),
+            [(recipe.to_owned(), serde_json::json!({}), vec![])]
+        );
+        assert_eq!(stage_names(&dump, id), ["full"]);
+    }
     // the cut's own class is an entry with no MeatClass; the other class selects by its MeatClass
     let thin = selectors(&dump, "meat_thin_beef");
     assert_eq!(thin[0].1, serde_json::json!({ "Class": "Thin", "MeatClass": "Beef" }));
