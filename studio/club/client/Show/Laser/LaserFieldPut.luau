@@ -181,6 +181,20 @@ local function target(
 	return hx, hy, z, low, high, ok
 end
 
+-- whether a target no height holds is only too near its lens: where its plan line reaches the stands' wall a height
+-- holds, so the line is one the laser may fire along and only the target sits short of where the clearance lets a beam
+-- on it end (the line past a target at the lens's foot dives onto the crowd). Such a beam is dark by the shape's own
+-- geometry, a point of its figure at the laser itself, and no fault; false without stands, where no line runs past
+local function near(layout: Layout, i: number, x: number, y: number, roof: boolean): boolean
+	local p = layout.emitters[i].position
+	local t = LaserHeadroom.wall(layout.bounds, p, x, y)
+	if t == nil or t <= 1 then
+		return false
+	end
+	local _, _, ok = heights(layout, i, p.x + (x - p.x) * t, p.y + (y - p.y) * t, roof)
+	return ok
+end
+
 function LaserFieldPut.fits(layout: Layout, i: number, x: number, y: number, z: number, roof: boolean): boolean
 	local _, _, _, _, _, ok = target(layout, i, x, y, z, roof, 1, true)
 	return ok
@@ -203,7 +217,7 @@ function LaserFieldPut.put(
 		return
 	end
 	local hx, hy, slid, low, high, ok = target(layout, i, x, y, z, roof, 1, true)
-	if not ok then
+	if not ok and not near(layout, i, hx, hy, roof) then
 		layout.warn(LaserFieldPut.Reason.Dark, e.id)
 	end
 	local fitted = if ok then math.clamp(slid, low, high) else z
@@ -249,7 +263,9 @@ function LaserFieldPut.putPair(
 		target(layout, j, mx, my, z1, false, if layout.across then -1 else 1, z1 == z)
 	local low, high = math.max(low1, low2), math.min(high1, high2)
 	local ok = ok1 and ok2 and low <= high
-	if not ok then
+	-- a pair one of whose targets is only too near its lens is dark by the shape's geometry (near)
+	local stub = (not ok1 and near(layout, i, hx1, hy1, false)) or (not ok2 and near(layout, j, hx2, hy2, false))
+	if not ok and not stub then
 		layout.warn(LaserFieldPut.Reason.PairDark, e.id)
 	end
 	local fitted = if ok then math.clamp(z2, low, high) else z

@@ -80,17 +80,20 @@
 --     edge meets the rig's lowest underside (pulled in where the Low rises over it, pushed out where the High stays
 --     under it), so the beam ends lit on the ring steel (item 8). A target that still can't keep both the clearance
 --     and the window (the clearance wins), or a dead emitter, is written unlit, the first warned (Reason.Dark) with
---     the emitter's id; a target behind the emitter (ahead, on the target as given) is written unlit
+--     the emitter's id, unless the target is only too near its lens (a height holds where its plan line reaches the
+--     stands' wall, so the line is good and the target sits short of where the clearance lets a beam on it end: a
+--     point of the shape at the laser itself), which is dark with no warning; a target behind the emitter (ahead, on
+--     the target as given) is written unlit
 --   LaserField.putPair(layout, i, k, x, y, z, lit, hit)
 --     put for primary i, and its partner's mirrored beam at the mirror image, each held, slid (the partner's the
 --     mirror's way) and pulled in as put's, both at one height that holds for both (each one's clearance and
---     window), warned with Reason.PairDark when none does; both unlit when either target is behind its emitter; put
---     alone when the partner isn't a member
+--     window), warned with Reason.PairDark when none does (not when either target is only too near its lens, as
+--     put's); both unlit when either target is behind its emitter; put alone when the partner isn't a member
 --   LaserField.Reason                                 the warnings' reasons: Dark (put), PairDark (putPair)
 --   LaserField.fits(layout, i, x, y, z, roof) -> boolean   whether put would light emitter i's beam to the point: some
---                                                    height holds the clearance and its window there (false: put warns
---                                                    and leaves it dark); a shape that would rather leave such a beam
---                                                    dark by its own rule asks first
+--                                                    height holds the clearance and its window there (false: put
+--                                                    leaves it dark, warned as put says); a shape that would rather
+--                                                    leave such a beam dark by its own rule asks first
 --   LaserField.dark(layout, i, k)                     emitter i's beam k dark, and its partner's mirrored beam when the
 --                                                    partner is a member (a mirrored shape's beams outside a fan)
 --   LaserField.mirrorPoint(layout, x, y, z) -> (x, y, z)    the mirror image of a point by the rig's rule

@@ -16,9 +16,9 @@
 --     drop energy, the highest first (equal energies: the earlier first), at most peakMax of them. A track with any
 --     drop has at least one peak: when no drop's energy is known, the first drop is the peak. Every other cue's flag
 --     is false.
---   - Break: at the start of the first section after a run of drops that isn't a drop, whatever its label (main,
---     build, breakdown, outro or unknown), so one break ends each run of drops; an unknown section ends the drop on the
---     calm side (I08). A build after a drop gets its break first, then its build, at the same time.
+--   - Break: at the start of a low section (a breakdown or an outro) whose previous section, by start beat, isn't
+--     low, so one break starts each run of low sections. A drop followed by a main, build or unknown section gives no
+--     break: the groove after a drop is not a low point.
 --   - Build: at the start of each build section.
 --   - Burst: an extra rise inside a drop section, read from the analysis's energy curve (ShowNames.Curve.Energy). The
 --     rise at a curve sample is the mean of the burstWindow seconds from it minus the mean of the burstWindow seconds
@@ -35,7 +35,7 @@
 --   TrackCues.sectionStarts(sections: { Section }, map: BeatMap) -> ({ SectionStart }, number)
 --       the rules' walk over the sections in beats, before any cue is timed: each section that starts a cue, ordered by
 --       start beat, with the kinds it starts in the order fromAnalysis makes them (Break before the section's own Drop
---       or Build) and its place among the drop sections (dropIndex, counting every drop section ordered by start beat;
+--       or Build, which a low section never has) and its place among the drop sections (dropIndex, counting every drop section ordered by start beat;
 --       0 before the first), and how many sections were left out for a non-finite beat or a beat the map can't time.
 --       fromAnalysis makes its cues from it, so a reader of the sections' kinds (the scene rule) and the cues agree.
 -- An analysis whose beats make no valid beat map gives no cues, report.reason Reason.InvalidInput; so do params that
@@ -255,7 +255,11 @@ local function sortedSections(sections: { Section }): ({ Section }, number)
 	return out, #sections - #order
 end
 
--- the cue a section starts of its own, if any (a break comes from the run of drops before it, not its label)
+local function isLow(label: SectionLabel): boolean
+	return label == Label.Breakdown or label == Label.Outro
+end
+
+-- the cue a section starts of its own, if any (a break comes from the low section's place in its run, not here)
 local function ownKind(label: SectionLabel): CueKind?
 	if label == Label.Drop then
 		return Kind.Drop
@@ -282,13 +286,14 @@ end
 function TrackCues.sectionStarts(sections: { Section }, map: BeatMap): ({ SectionStart }, number)
 	local sorted, skipped = sortedSections(sections)
 	local out: { SectionStart } = {}
-	-- running: a drop has started since the last break; dropIndex: the section's place among the drops
-	local running, dropIndex = false, 0
+	-- prevLow: the previous section is low; dropIndex: the section's place among the drops
+	local prevLow, dropIndex = false, 0
 	for _, s in sorted do
 		local isDrop = s.label == Label.Drop
 		dropIndex += if isDrop then 1 else 0
 		local kind: CueKind? = ownKind(s.label)
-		local ends = running and not isDrop
+		local ends = isLow(s.label) and not prevLow
+		prevLow = isLow(s.label)
 		if kind == nil and not ends then
 			continue
 		end
@@ -299,13 +304,9 @@ function TrackCues.sectionStarts(sections: { Section }, map: BeatMap): ({ Sectio
 		local kinds: { CueKind } = {}
 		if ends then
 			table.insert(kinds, Kind.Break)
-			running = false
 		end
 		if kind ~= nil then
 			table.insert(kinds, kind)
-		end
-		if isDrop then
-			running = true
 		end
 		table.insert(out, { section = s, kinds = kinds, dropIndex = dropIndex })
 	end

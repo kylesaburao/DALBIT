@@ -457,6 +457,41 @@ do
 		"a Deck target past where its Low meets the ring rig's underside is pulled in to it and stays lit"
 	)
 	layout.shift = 0
+	-- a target at its own laser's foot (a line shape's point where the line passes the laser): a lens over the ring
+	-- rig's underside can end no beam that near, since the line past the target would dive onto the crowd, while the
+	-- same plan line holds from farther out. The beam is dark with no warning (catches the compile of a track whose
+	-- cage crosses a tower laser failing on the warning); a target no run of its line holds still warns
+	local over: number?
+	for _, n in layout.order do
+		local e = layout.emitters[n]
+		if over == nil and e.position.z > rigLow and not e.stage and layout.windows[n] ~= nil then
+			over = n
+		end
+	end
+	assert(over ~= nil, "the stadium has no live laser over the ring rig's underside")
+	local o: number = over
+	local op, ow = layout.emitters[o].position, layout.windows[o]
+	local foot = (op.z - rigLow) / 2
+	local fx, fy = op.x + foot * math.cos(ow.centre), op.y + foot * math.sin(ow.centre)
+	local reach = 2 * (op.z - layout.bounds.low)
+	local rx, ry = op.x + reach * math.cos(ow.centre), op.y + reach * math.sin(ow.centre)
+	said = 0
+	LaserField.put(layout, o, 1, rx, ry, layout.bounds.low, true, false, false)
+	local held = layout.beams[o][1].lit
+	LaserField.put(layout, o, 1, fx, fy, layout.bounds.low, true, false, false)
+	check(
+		held
+			and not layout.beams[o][1].lit
+			and not LaserField.fits(layout, o, fx, fy, layout.bounds.low, false)
+			and said == 0,
+		"a target at its laser's foot, on a line that holds from farther out, is dark with no warning"
+	)
+	-- the same target for a laser whose window only looks up: no run of the line ends at or under the rig
+	local windows = layout.windows :: { [number]: typeof(ow) }
+	windows[o] = { centre = ow.centre, pan = ow.pan, low = math.rad(1), high = ow.high }
+	LaserField.put(layout, o, 1, fx, fy, layout.bounds.low, true, false, false)
+	windows[o] = ow
+	check(not layout.beams[o][1].lit and said == 1, "a target no run of its line holds is dark and warns")
 end
 
 -- meeting-point shapes after the hold (brief 55 item 32), on each venue's live input: in a star (the stage point) and a

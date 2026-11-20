@@ -1,8 +1,9 @@
 //! One track's analysis from its rows, at its output's hop and gap-fill span.
 
+use crate::bars::{Bands, Bars, bar_edges, bars_of};
 use crate::beats::{beat_agreement, beat_knots, grid_shapes, local_beats, tempo};
 use crate::config::Output;
-use crate::consts::{BASS, DRIFT_GAIN, MIN_COVERAGE, RMS, SECONDS};
+use crate::consts::{BASS, DRIFT_GAIN, HIGH, MID, MIN_COVERAGE, RMS, SECONDS};
 use crate::curves::{Bins, Filled, binned, drive_energy, filled, gap_bins, gap_filled, pulse_depth};
 use crate::envelope::{band_lag, grid, onset, smoothed};
 use crate::error::{Result, err};
@@ -10,6 +11,7 @@ use crate::inputs::KitValues;
 use crate::log::{Point, Row, coverage, level_index, shifted};
 use crate::py;
 use crate::sections::{Section, bar_phase, sections_of};
+use crate::structure::{Grid, Structure, structure};
 
 /// One track's analysis.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,6 +32,10 @@ pub struct Analysis {
     pub downbeat: usize,
     pub bar_margin: f64,
     pub phrase: usize,
+    /// The bars' edges in beats, their features and the structure read from them.
+    pub edges: Vec<usize>,
+    pub bars: Bars,
+    pub structure: Structure,
     pub sections: Vec<Section>,
     /// Each present curve by name, in ShowNames.Curve's order.
     pub curves: Vec<(String, Filled)>,
@@ -166,10 +172,33 @@ pub fn analyse(
     let starts = |bins: Bins| -> Vec<(f64, Option<f64>)> {
         bins.into_iter().enumerate().map(|(i, v)| (i as f64 * hop, v)).collect()
     };
-    let loud_bins = starts(after(RMS));
     let energy_bins = starts(after(energy_name));
-    let (sections, strongest) = sections_of(&knots, &rms, &loud_bins, &energy_bins, downbeat, kit, quiet, hop)?;
-    let phrase = strongest % kit.phrase_beats;
+    let edges = bar_edges(downbeat, kit.bar_beats, knots.len().saturating_sub(1));
+    let cells = |name: &str| -> Result<Vec<Option<f64>>> { Ok(grid(band(name)?, duration)) };
+    let (rms_cells, bass_cells) = (cells(RMS)?, cells(BASS)?);
+    let bars = bars_of(
+        &Bands {
+            rms: &rms_cells,
+            bass: &bass_cells,
+            mid: &cells(MID)?,
+            high: &cells(HIGH)?,
+            drive: if has_bass { &bass_cells } else { &rms_cells },
+        },
+        &knots,
+        &edges,
+        quiet,
+    );
+    let structure = structure(
+        &bars,
+        &Grid {
+            edges: &edges,
+            bar_beats: kit.bar_beats,
+            phrase_beats: kit.phrase_beats,
+            downbeat,
+        },
+    );
+    let sections = sections_of(&structure, &edges, &knots, &rms, &energy_bins, hop)?;
+    let phrase = structure.phrase;
     let (mut curves, mut missing) = (Vec::new(), Vec::new());
     for (name, _, bins) in &curves_binned {
         match filled(bins, hop) {
@@ -192,6 +221,9 @@ pub fn analyse(
         downbeat,
         bar_margin,
         phrase,
+        edges,
+        bars,
+        structure,
         sections,
         curves,
         missing,

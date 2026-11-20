@@ -19,16 +19,18 @@
 //!   exiting 1 on a `FAIL`. `--gaps` adds each track's gap-bin line (each curve's empty bins before and after the
 //!   output's gap fill) to the report.
 //! - Inputs, each from its home: Kit (`inputs`: ClubLife's tempo range, beats, tempos and cue maps, Detail.CLUB_QUIET),
-//!   ShowNames' label, curve and reason names, TrackCodec's alphabet and widths, and the cue picker's step ratio
-//!   (`consts::STEP`).
+//!   ShowNames' label, curve and reason names, and TrackCodec's alphabet and widths.
 //!
 //! The method, one module each: the log (`log`), onset envelopes and
-//! the FFT (`envelope`), the beat and its drift (`beats`), bars, boundaries and labelled sections (`sections`), the
+//! the FFT (`envelope`), the beat and its drift (`beats`), each bar's features on the beat grid (`bars`), the bars
+//! full or low against the track's own groove, their runs and the labelled spans (`structure`; its values and their
+//! reasons are in `consts`), the bar phase and the sections in beats (`sections`), the
 //! curves on the absolute energy scale with the musical energy and the gap fill (`curves`), one track (`analyse`), the
 //! Luau file (`luau`) and the report (`report`). The arithmetic follows CPython's step for step (`py`: its compensated
 //! `sum`, `pow`, `round`, `repr` and `%`-formatting), so the written numbers are reproducible bit for bit.
 
 pub mod analyse;
+pub mod bars;
 pub mod beats;
 pub mod bundle;
 pub mod config;
@@ -43,3 +45,4 @@ pub mod py;
 pub mod report;
 pub mod run;
 pub mod sections;
+pub mod structure;

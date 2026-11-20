@@ -6,11 +6,11 @@
 -- A phrase is one of the spans ScenePlan passes in (ScenePlan.phraseSpans, in order); the last span is the track's last
 -- phrase. Its section is the first listed section with startBeat <= the span's start < endBeat (none: no section). A
 -- drop phrase's section has the label Drop, and a drop run is a maximal run of consecutive drop phrases. The breaks are
--- TrackCues' (TrackCues.sectionStarts, so the heads' breaks are the lights'): a Break starts at the first section
--- that isn't a drop after a run of drop sections and, as the rig reads a cue map (a break ends the drop look until
+-- TrackCues' (TrackCues.sectionStarts, so the heads' breaks are the lights'): a Break starts at a breakdown or outro
+-- section that follows a section of another label and, as the rig reads a cue map (a break ends the drop look until
 -- the next drop), holds until the next section that starts a Drop. A phrase is a break phrase when its start falls in
--- that hold. Builds are TrackCues' Build, the same as the label Build: a section that starts both a Break and a Build
--- is a build, as CONVERGENCE leads into the drop. A Breakdown outside a hold is no break.
+-- that hold. Builds are TrackCues' Build, the same as the label Build: a build inside a hold is a build, as
+-- CONVERGENCE leads into the drop. A drop followed by a main section starts no break.
 --
 -- Each phrase's candidate set, the first that applies:
 --   - the last phrase: FINALE;

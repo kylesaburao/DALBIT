@@ -6,8 +6,15 @@
 -- derived offline from the track's band log (the levels AudioAnalyzer reads while it plays). The generator's header
 -- gives the method. Read it as data: frozen, with every curve and beat list decoded once here by TrackCodec.
 --   beats: the knots' song times; firstBeat 0 at the first knot. downbeats every bar and phrases every phrase, as
---     beat numbers up to the last knot. sections cover beats [0, last knot) without overlap. A track whose sections
---     have no drop has its loudest section (by section energy) read as the drop: add applies Show/DropFallback.
+--     beat numbers up to the last knot (the phrase offset is the one most of the kick's returns share). sections
+--     cover beats [0, last knot) without overlap, cut on bar lines.
+--   sections: each bar is full or low against the track's own groove (its level, its bass and, where the track has
+--     a steady one, its kick). A low stretch at the start is the intro and one at the end the outro; one between of a
+--     breakdown's length is a breakdown, its rising end a build, and a shorter one is a fill, part of the main
+--     around it. A drop is the first bars of a groove that comes back at the groove's level after the intro or a
+--     breakdown, the rest of the groove being main; a track that never breaks down has one drop, at its peak: the
+--     loudest bars of its loudest full run, moved to a phrase line when one is about as loud. Every track with a full
+--     bar has a drop.
 --   curve values: absolute, the same scale for every track, so silence is 0 and a quiet track never reads loud:
 --     clip((level in dBFS - ceiling + span) / span, 0, 1), with one fixed ceiling per curve and one span. rms, bass,
 --     mid and high are the measured levels on that scale. energy is the musical energy, the drive of the beat: the
@@ -19,7 +26,6 @@
 --     reader must check gaps before using a value. An absent curve has its reason in missing.
 --   revision: the CRC-32 of the track's analysis text, so each regeneration that changes a track changes it.
 -- ModuleScript at ReplicatedStorage.DalbitClub.{place}{module}. Mirror of studio/club/client/{place_path}{module}.luau.
-local DropFallback = require("{requires}DropFallback")
 local ShowNames = require("{requires}ShowNames")
 local ShowTypes = require("{requires}ShowTypes")
 local TrackCodec = require("{requires}TrackCodec")
@@ -72,7 +78,6 @@ end
 local TrackData: {{ [string]: TrackAnalysis }} = {{}}
 
 local function add(analysis: TrackAnalysis)
-	analysis.sections = DropFallback.apply(analysis.sections)
 	table.freeze(analysis.beats)
 	table.freeze(analysis.downbeats)
 	table.freeze(analysis.phrases)

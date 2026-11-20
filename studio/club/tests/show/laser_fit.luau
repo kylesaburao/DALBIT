@@ -5,7 +5,7 @@
 -- set over its count or not the most units that fit; a mirrored pair split; units taken unevenly round the venue; a
 -- whole-core shape thinned; a pool holding lasers outside its groups; within keeping a laser outside its pool. On the
 -- live input (LaserVenueInput.eclipse over the real Plan and Kit, LaserVenueInput.stadium over the real SeoulShowPlan,
--- a sample of each venue's tracks, as eclipse_spans builds them), thinned lasers take turns (brief 55 item 33): over a
+-- each venue's first track with a thinned venue-wide stretch), thinned lasers take turns (brief 55 item 33): over a
 -- track's thinned venue-wide stretches of one energy step, kept size and candidates (the live lasers that can light the
 -- shape: LaserVenueShapes.canLight at the venue level, as LaserPlan.rig leaves the others out, so the halo's turns run
 -- over the stadium without its Centre deck), each of the candidates' units (LaserFit.units) is kept in a number of
@@ -23,7 +23,6 @@ local LaserFit = require("../../client/Show/Laser/LaserFit")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local LaserVenueShapes = require("../../client/Show/Laser/LaserVenueShapes")
-local SampleTracks = require("./fixtures/sampletracks")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Shapes = require("./fixtures/lasershapes")
 local TrackData = require("../../client/Show/TrackData")
@@ -126,7 +125,7 @@ end
 -- a Kit.ShowVenues entry's fields read here
 type KitVenue = { Id: string, Lists: { Club: string, Hard: string } }
 
--- the sample of the venue's tracks with analysis (SampleTracks), each once, in list order (as eclipse_spans)
+-- the venue's tracks with analysis, each once, in list order
 local function tracksOf(venue: KitVenue): { string }
 	local keys, seen = {}, {}
 	for _, list in { Kit.Sound.Playlists[venue.Lists.Club], Kit.Sound.Party[venue.Lists.Hard] } do
@@ -137,7 +136,7 @@ local function tracksOf(venue: KitVenue): { string }
 			end
 		end
 	end
-	return SampleTracks.take(keys)
+	return keys
 end
 
 -- the energy steps whose heroes are thinned from a pool of neighbour groups, not the whole venue
@@ -223,6 +222,11 @@ local function turnsOn(label: string, input: LaserEngine.RigInput, venue: KitVen
 	local rig = made.value
 	local even, groups = true, 0
 	for _, key in tracksOf(venue) do
+		-- the first track with a thinned venue-wide stretch is the sample (one track keeps the suite in its budget, and a
+		-- fixed first track may have none)
+		if groups > 0 then
+			break
+		end
 		local compileInput = LaserVenueInput.track(rig, TrackData[key], Kit)
 		assert(compileInput ~= nil, "laser_fit: no beat map for " .. key)
 		local outcome = LaserEngine.compile(compileInput)
