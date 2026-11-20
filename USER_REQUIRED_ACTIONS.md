@@ -1,6 +1,6 @@
 # User required actions
 
-Things only the user can do: uploading assets, creating Roblox items and passing their ids
+Things only the user can do: uploading animations, creating Roblox items and passing their ids
 back. Saving and publishing the place are not listed here. The director keeps this file
 current; builders tell the director when an item becomes ready or is done, and the director
 moves it.
@@ -63,15 +63,16 @@ the preview has the piece's own shape; (2) take a meat piece at its best: PERFEC
 piece; (3) a new wrap shows NEW WRAP and appears in the MOON panel's WRAPS tab; (4) OWNED lists your cosmetics and the
 TONGS case shows its items; (5) with a second player at your table, pour for them: it pours.
 
-**Brief 72 pass 2 uploads:** the meshes are uploaded (export saved as `$MOONLIGHT_ROOT/uploads/csv/pass2-meshes.csv`).
-Left: the 9 textures in `$MOONLIGHT_ROOT/uploads/pass2-images/`, uploaded as Images under the DALBIT group, names as
-in its `upload_list.tsv`. Then export the Creator dashboard's asset list as CSV with Images included and give the director its path; `tools/rs/bin/idfill` fills the ids.
+Asset uploads (images, meshes) are no longer listed here: agents upload them (`docs/ops/rules.md` "Uploads are automatic").
 
 ## Coming (not ready yet)
 
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
 
 ## Done
+
+Brief 72 pass 2 uploads (2026-11-20): meshes by the user; the 9 textures by the director through Open Cloud; all 21 ids in
+each folder's `upload_ids.tsv` under `$MOONLIGHT_ROOT/uploads/` (tools-74, reupload-uv, scissors-fix, pass2-images).
 
 Eating animations (brief 74): all 16 clips of `studio/anim/out/eating` uploaded by the user 2026-11-17; ids passed to food for Kit.Npc.Anim.
 
