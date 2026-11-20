@@ -143,6 +143,68 @@ def accent_parts(ctx, mat, corner, segments, kinds):
     return parts
 
 
+# the shape of a smooth sleeve's rows (smooth_sleeves): few where the section is constant, many over the shoulders
+SHOULDER_POWER = 0.8  # the shoulder's rise, section scale = sin(pi/2 * d) ** this (_chop_kit.collar's is 0.6: gentler)
+SHOULDER_EASE = 1.2  # rows over a shoulder crowd toward its start, where the section rises fastest
+
+
+def smooth_sleeves(ctx, mat, corner, segments, kinds, shoulder_rows, bead_rows):
+    """Like accent_parts for long accents with a crown over a bead run (bead): rows only where the section changes
+    (shoulder_rows over each shoulder, bead_rows over the rest of the bead run, none over the constant middle), so a
+    smooth sleeve gets dense shoulders for the triangles a uniform spacing spends on its flat middle."""
+    knots = K.stick_knots(ctx)
+    parts = []
+    for a in kinds:
+        assert a.long and a.crown_of, "smooth_sleeves is for long accents with a crown: %s" % (a,)
+        for p in K.pieces(ctx, a.piece):
+            sx, sy, sz = p["size"]
+            cx, _, cz = p["cf"]["pos"]
+            shoulder = SHOULDER / sx
+            run = F.SLEEVE_BEAD_RUN / sx
+            ds = [shoulder * (k / shoulder_rows) ** SHOULDER_EASE for k in range(shoulder_rows + 1)]
+            ds += [shoulder + (run - shoulder) * j / bead_rows for j in range(1, bead_rows + 1)]
+            ts = sorted({round(d, 6) for d in ds} | {round(1 - d, 6) for d in ds})
+            crown = a.crown_of(sx)
+            rows = []
+            for t in ts:
+                x = cx - sx / 2 + sx * t
+                bw, bh = K.size_at(knots, x)
+                b = math.sin(math.pi / 2 * min(min(t, 1 - t) / shoulder, 1.0)) ** SHOULDER_POWER
+                k = crown(t)
+                w = (bw * K.COLLAR_INSET + (sz - bw * K.COLLAR_INSET) * b) * k
+                h = (bh * K.COLLAR_INSET + (sy - bh * K.COLLAR_INSET) * b) * k
+                rows.append((x, cz, w, h + K.COLLAR_WRAP * b, -K.COLLAR_WRAP * b))
+            o = K.loft(ctx, a.piece, rows, lambda w, h, x: K.rounded_profile(w, h, corner, segments))
+            o.data.materials.append(mat)
+            parts.append(o)
+    return parts
+
+
+MILKY_DETAIL, MILKY_ROUGHNESS = 2.0, 0.5  # the cloud noise's octaves and falloff: few and soft
+MILKY_EDGES = (0.3, 0.7)  # the noise values the clouds' smoothstep runs between
+
+
+def milky(ctx, finish, mat, *, scale, offset, value, gain, cool, rough_swing):
+    """Milky depth for a dressed stone material (after dressed()): soft clouds, stretched along the stick by `scale`
+    (cells per unit on each axis), lighten the stone toward a pearl (the finish's own luminance without its hue,
+    `cool` of the way at the clouds' cores) and scale its value from gain[0] (between clouds) to gain[1] (cores); the
+    cores are also glossier (roughness lower by `rough_swing` across the clouds' range). Wired on top of whatever
+    dress() drove, so the veins and the rubbed edges stay. `value` is the material's own value shift."""
+    g = F._Graph(mat)
+    base, rough = g.b.inputs["Base Color"], g.b.inputs["Roughness"]
+    col = base.links[0].from_socket
+    r = rough.links[0].from_socket if rough.links else rough.default_value
+    for socket in (base, rough):
+        for link in list(socket.links):
+            g.nt.links.remove(link)
+    soft = g.ramp(g.noise(scale, detail=MILKY_DETAIL, rough=MILKY_ROUGHNESS, offset=offset), *MILKY_EDGES)
+    pearl = F.tone(F.finish_rgb(ctx, finish), value, 0.0)
+    col = g.mix_rgb(col, pearl, g.math("MULTIPLY", soft, cool))
+    col = g.scale_rgb(col, g.math("ADD", gain[0], g.math("MULTIPLY", soft, gain[1] - gain[0])))
+    g.link(col, base)
+    g.put(rough, g.math("SUBTRACT", r, g.math("MULTIPLY", g.math("SUBTRACT", soft, 0.5), rough_swing)))
+
+
 def tag(ctx, obj, finish, maps=(), rough=None):
     """Tags a mesh: the maps it bakes (colour only when none are named), metalness (and roughness unless baked) one
     value from its finish (or `rough`)."""
