@@ -25,8 +25,7 @@ and `docs/ops/container.md`.
 
 - `$MOONLIGHT_ROOT/k-bbq-roblox-linux-win`, branch `linux-84-win`: items 8 and 9 (the Windows checklist, gh in the
   image, two-machines.md), this file.
-- `$MOONLIGHT_ROOT/k-bbq-roblox-linux-land`, branch `linux-84-land` (bf047d5d7): item 5 with rust's brief 83 range
-  under it, landed by the director with `--director` (a vanishing folder, `tools/rs/common/src/machine_lock/landing`).
+- Landed and removable: `k-bbq-roblox-linux-land` (`linux-84-land`, item 5, main 5e4a1398e).
 - Landed and removable once clean: `k-bbq-roblox-linux` (linux-84), `-linux-bridge`, `-linux-paths`.
 
 ## Live (main 6499bc980)
@@ -35,6 +34,14 @@ and `docs/ops/container.md`.
   container Rojo serve answers on the host and sees host file edits; mbridge is proved from inside the container
   (read-only `get_studio_state` on MOONLIGHT returned Edit).
 - Item 7: home paths swept, the guard suite live (which_suites picks it for any file through `READS=repo`).
+
+## Item 5 landed (main 5e4a1398e)
+
+The container step in `land.sh`, with the Linux-red fixes its first run found: check.sh in the container builds in a
+per-checkout `CARGO_TARGET_DIR` on the cache volume (Docker Desktop's `fakeowner` bind mount ignores file modes);
+land.sh's logs dir from a portable mktemp template; compose `init: true` (a reaping PID 1, for mjob's stop); a
+seoul-roof plumb-noise fix; seoul-production compounds_page exact on macOS only, with a 1-milli allowance for the two
+parts where Apple's and glibc's `cos` differ in the last bit. check.sh passes whole in the container.
 
 ## Design facts a successor needs
 
