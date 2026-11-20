@@ -153,3 +153,9 @@ early), captures.md (grey frames; reliable Play capture form), DECISIONS (no cro
 ## Earlier states
 
 Every earlier live state, pause and close-up is in `DIRECTOR-HANDOFF-history.md` (newest first).
+- Uploads are automatic (2026-11-20, `docs/ops/rules.md`): the 9 brief 72 textures and 5 animations (WorkShake,
+  WorkPoint, SkyStep, Float, FireworkCheers; ids in `USER_REQUIRED_ACTIONS.md` Done) uploaded by the director. Not
+  wired yet: the work gestures (`WorkGearConfig` Anim) and the premium emote and dances. Cosmetic folders still with
+  blank ids (agents' job now, check before uploading, some rows reuse earlier ids): cosmetics-new 14, -shop-tongs 25,
+  one each in -premium, -shop-chopsticks, -shop-face, -shop-hand. Approved upload dirs: `uploads/pass2-images`,
+  `k-bbq-roblox/studio/anim/out` (others go to the user).
