@@ -253,6 +253,32 @@ test("the table chosen is the first fitting key in key order, whatever the order
 	expect(Rules.tableChoice({}) == nil)
 end)
 
+test("the nearest of some distances is the first smallest, none for an empty list", function()
+	expect(Rules.nearestIndex({ 9, 2.5, 7 }) == 2)
+	expect(Rules.nearestIndex({ 4, 4, 5 }) == 1, "the first on a tie")
+	expect(Rules.nearestIndex({}) == nil)
+end)
+
+test("an entry lies at the middle to the grill, or nearer the seat when the middle is out of reach", function()
+	local limit = 6
+	expect(Rules.layShare(5, limit) == Names.Lay.Middle, "a grill 5 studs off: the middle")
+	expect(Rules.layShare(12, limit) == Names.Lay.Middle, "the middle is exactly at the limit")
+	local share = Rules.layShare(30, limit)
+	expect(share < Names.Lay.Middle and Rules.near(30 * share, limit, 1e-9), "a far grill: the limit from the seat")
+	expect(Rules.layShare(0, limit) == 0, "no distance to cover")
+end)
+
+test("a refused pick's note gives the distance, the reach and the seating", function()
+	local far = Rules.reachNote(14.25, 12, true)
+	expect(string.find(far, "14.2 studs", 1, true) ~= nil or string.find(far, "14.3 studs", 1, true) ~= nil, far)
+	expect(string.find(far, "12.0", 1, true) ~= nil and string.find(far, "is seated", 1, true) ~= nil, far)
+	local lost = Rules.reachNote(nil, 12, false)
+	expect(
+		string.find(lost, "unknown distance", 1, true) ~= nil and string.find(lost, "not seated", 1, true) ~= nil,
+		lost
+	)
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

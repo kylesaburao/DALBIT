@@ -42,6 +42,11 @@
 --                                            seat the player may take (a free one, or the player's own) and no one else seated
 --   PlayKitRecipeRules.tableChoice(tables) -> string?        the key of the first fitting table in key order (an order that
 --                                            repeats from run to run), nil when none fits
+--   PlayKitRecipeRules.nearestIndex(distances) -> number?    the place of the smallest distance (the first on a tie), nil when none
+--   PlayKitRecipeRules.layShare(distance, limit) -> number   the share of the way from the seat to the grill an entry lies at:
+--                                            the middle (Names.Lay.Middle), or less when the middle is past `limit` of the seat
+--   PlayKitRecipeRules.reachNote(distance, reach, seated) -> string   the evidence a refused pick adds: how far the root is
+--                                            from the entry against the game's reach, and whether the player is seated
 -- Test: studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_rules.luau. ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitRecipeRules. Mirror of
 -- studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeRules.luau.
@@ -345,6 +350,33 @@ function PlayKitRecipeRules.tableChoice(tables: { TableFacts }): string?
 		end
 	end
 	return best
+end
+
+function PlayKitRecipeRules.nearestIndex(distances: { number }): number?
+	local best: number? = nil
+	for i, d in distances do
+		if best == nil or d < distances[best] then
+			best = i
+		end
+	end
+	return best
+end
+
+function PlayKitRecipeRules.layShare(distance: number, limit: number): number
+	if distance <= 0 then
+		return 0
+	end
+	return math.min(Names.Lay.Middle, limit / distance)
+end
+
+function PlayKitRecipeRules.reachNote(distance: number?, reach: number, seated: boolean): string
+	local where = if distance == nil then "an unknown distance" else string.format("%.1f studs", distance)
+	return string.format(
+		"the root is %s from the entry, the game's reach is %.1f, the player is %s",
+		where,
+		reach,
+		if seated then "seated" else "not seated"
+	)
 end
 
 function PlayKitRecipeRules.byRole(snap: ModelSnap, role: string): { PartSnap }
