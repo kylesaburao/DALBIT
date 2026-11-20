@@ -1,9 +1,9 @@
 //! Two sides' dumps compared: the paths whose value differs, is on one side only, or is a function whose code differs,
-//! each kept only where no path above it differs; and the [`KitChange`] they make.
+//! and each path holding a table met first elsewhere where that table differs; each kept only where no path above it differs; and the [`KitChange`] they make.
 
 use std::collections::BTreeSet;
 
-use super::dump::{Dump, FUNCTION_CLOSE, FUNCTION_OPEN, NAME_SEGMENT, SEGMENT_SEPARATOR};
+use super::dump::{Dump, FUNCTION_OPEN, NAME_SEGMENT, REF_OPEN, SEGMENT_SEPARATOR, VALUE_CLOSE};
 use crate::kitmap::sections::SECTION_DOT;
 use crate::kitmap::{KitChange, PALETTE_BLOCK, ValuesCheck};
 
@@ -18,7 +18,7 @@ pub trait FunctionText {
 
 /// A function value's location, from `<function <module>:<line>>`.
 fn location(value: &str) -> Option<&str> {
-    value.strip_prefix(FUNCTION_OPEN)?.strip_suffix(FUNCTION_CLOSE)
+    value.strip_prefix(FUNCTION_OPEN)?.strip_suffix(VALUE_CLOSE)
 }
 
 /// A path's named segments below Kit's root.
@@ -30,39 +30,80 @@ fn names(path: &str) -> Vec<&str> {
 }
 
 /// Whether two function values have the same code (a function no side can read differs).
-fn same_function(a: &str, b: &str, base: &dyn FunctionText, head: &dyn FunctionText) -> bool {
+fn same_function(a: &str, b: &str, sides: &Sides<'_>) -> bool {
     match (
-        location(a).and_then(|l| base.code(l)),
-        location(b).and_then(|l| head.code(l)),
+        location(a).and_then(|l| sides.base.code(l)),
+        location(b).and_then(|l| sides.head.code(l)),
     ) {
         (Some(a), Some(b)) => a == b,
         _ => false,
     }
 }
 
-/// The paths that differ between `base` and `head`, each only where no path above it differs.
-pub fn differing(base: &Dump, head: &Dump, base_code: &dyn FunctionText, head_code: &dyn FunctionText) -> Vec<String> {
-    let mut all: Vec<&String> = base
+/// Each side's function code, which the comparison reads besides the dumps.
+pub struct Sides<'a> {
+    /// The base's function code.
+    pub base: &'a dyn FunctionText,
+    /// The head's function code.
+    pub head: &'a dyn FunctionText,
+}
+
+/// The target of a `<ref <path>>` value.
+fn ref_target(value: &str) -> Option<&str> {
+    value.strip_prefix(REF_OPEN)?.strip_suffix(VALUE_CLOSE)
+}
+
+/// Whether `path` is `top` or lies under it.
+fn at_or_under(path: &str, top: &str) -> bool {
+    path.strip_prefix(top)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(SEGMENT_SEPARATOR))
+}
+
+/// Adds to `differ` each path holding a table met first elsewhere (`<ref <path>>`) where something at or under that
+/// path differs, until no more is added.
+fn spread_refs(differ: &mut BTreeSet<String>, dumps: [&Dump; 2]) {
+    let refs: Vec<(&String, &str)> = dumps
+        .iter()
+        .flat_map(|d| d.iter())
+        .filter_map(|(path, value)| ref_target(value).map(|t| (path, t)))
+        .collect();
+    loop {
+        let reached: Vec<String> = refs
+            .iter()
+            .filter(|(path, _)| !differ.contains(*path))
+            .filter(|(_, target)| {
+                differ
+                    .range::<str, _>((std::ops::Bound::Included(*target), std::ops::Bound::Unbounded))
+                    .next()
+                    .is_some_and(|d| at_or_under(d, target))
+            })
+            .map(|(path, _)| (*path).clone())
+            .collect();
+        if reached.is_empty() {
+            return;
+        }
+        differ.extend(reached);
+    }
+}
+
+/// The paths that differ between `base` and `head` (a table met first elsewhere differing where that path does), each
+/// only where no path above it differs.
+pub fn differing(base: &Dump, head: &Dump, sides: &Sides<'_>) -> Vec<String> {
+    let mut differ: BTreeSet<String> = base
         .keys()
         .chain(head.keys())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
+        .filter(|path| match (base.get(*path), head.get(*path)) {
+            (Some(a), Some(b)) if location(a).is_some() || location(b).is_some() => !same_function(a, b, sides),
+            (Some(a), Some(b)) => a != b,
+            _ => true,
+        })
+        .cloned()
         .collect();
-    all.retain(|path| match (base.get(*path), head.get(*path)) {
-        (Some(a), Some(b)) if location(a).is_some() || location(b).is_some() => {
-            !same_function(a, b, base_code, head_code)
-        }
-        (Some(a), Some(b)) => a != b,
-        _ => true,
-    });
+    spread_refs(&mut differ, [base, head]);
     let mut kept: Vec<String> = Vec::new();
-    for path in all {
-        let under_kept = kept.last().is_some_and(|k| {
-            path.strip_prefix(k.as_str())
-                .is_some_and(|rest| rest.starts_with(SEGMENT_SEPARATOR))
-        });
-        if !under_kept {
-            kept.push(path.clone());
+    for path in differ {
+        if !kept.last().is_some_and(|k| at_or_under(&path, k)) {
+            kept.push(path);
         }
     }
     kept

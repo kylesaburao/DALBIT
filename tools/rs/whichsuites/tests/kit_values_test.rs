@@ -3,8 +3,11 @@
 //! - moving both sections into sibling modules with every value and the function's code the same selects no suite
 //!   (it catches a move read as a change of every line, or a function compared by where it sits);
 //! - a value change in one sibling selects only that section's reader, and the reader that iterates Kit only on the
-//!   wider line (it catches a sibling's change reaching every Kit reader);
+//!   wider line (it catches a sibling's change reaching every Kit reader, or a field's name picking a suite that
+//!   names no block whose values differ);
 //! - a function's code change selects its reader (it catches functions compared as equal by their value alone);
+//! - a change in a table two blocks share selects both blocks' readers (it catches a table compared only where the dump
+//!   met it first);
 //! - the mesh catalogue's generator and ids, which no suite reads, select nothing.
 //!
 //! It needs `luau` on PATH, as the suites do.
@@ -38,13 +41,32 @@ function Kit.twice(n)
 end
 return Kit
 ";
-/// The suites: each reads Kit and names what it reads.
-const SUITES: [(&str, &str); 4] = [
+/// The suites: each reads Kit and names what it reads; the last names a Food field's name on another table only.
+const SUITES: [(&str, &str); 5] = [
     ("studio/food/tests/reads_food.luau", "print(Kit.Food.Heat)"),
     ("studio/celeb/tests/reads_celeb.luau", "print(Kit.Celeb.Count)"),
     ("studio/fn/tests/calls_twice.luau", "print(Kit.twice(2))"),
     ("studio/all/tests/iterates.luau", "for k in Kit do print(Kit[k]) end"),
+    (
+        "studio/lamp/tests/names_heat.luau",
+        "local lamp = { Heat = 1 }\nprint(lamp.Heat, Kit.Celeb)",
+    ),
 ];
+/// A Kit whose Bar holds Food's Grill table, met first under Food.
+const KIT_SHARED: &str = "local Plan = require(script.Parent.Plan)
+local Kit = {}
+Kit.Food = {
+\tGrill = {
+\t\tSize = 1,
+\t},
+}
+Kit.Bar = {
+\tGrill = Kit.Food.Grill,
+}
+return Kit
+";
+/// The suite that reads Bar's Grill.
+const READS_BAR: (&str, &str) = ("studio/bar/tests/reads_bar.luau", "print(Kit.Bar.Grill)");
 /// The mesh catalogue's files no suite reads.
 const MESH_FILES: [&str; 2] = ["tools/meshes/gen_catalogue_meshes.py", "tools/meshes/ids.json"];
 
@@ -87,6 +109,11 @@ fn write(dir: &Path, path: &str, text: &str) {
 
 /// A repo on `main` with Kit whole, its plan, the stubs' host and the suites, `origin/main` at its one commit.
 fn repo(name: &str) -> PathBuf {
+    repo_with(name, KIT_WHOLE, &[])
+}
+
+/// A repo on `main` with `kit`, the plan, the stubs' host, the suites and `extra` suites.
+fn repo_with(name: &str, kit: &str, extra: &[(&str, &str)]) -> PathBuf {
     let base = std::env::temp_dir().join(format!("whichsuites-kit-values-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     let dir = base.join("repo");
@@ -94,10 +121,10 @@ fn repo(name: &str) -> PathBuf {
     git(&dir, &["init", "-q", "-b", "main"]);
     git(&dir, &["config", "user.email", "t@t"]);
     git(&dir, &["config", "user.name", "t"]);
-    write(&dir, KIT_ENTRY, KIT_WHOLE);
+    write(&dir, KIT_ENTRY, kit);
     write(&dir, PLAN_FILE, "return { N = 2 }\n");
     write(&dir, KIT_STUBS_HOST, STUBS_HOST);
-    for (test, read) in SUITES {
+    for &(test, read) in SUITES.iter().chain(extra) {
         let header = format!("-- python3 studio/gates/luau_bundle.py {test} kit\nlocal Kit = ...\n{read}\n");
         write(&dir, test, &header);
     }
@@ -181,7 +208,11 @@ fn one_siblings_value_change_selects_only_that_sections_readers() {
         &[(sibling("KitFood"), &FOOD_MODULE.replace("Heat = 3", "Heat = 4"))],
     );
     let out = lines(&dir);
-    assert_eq!(named(&out[0]), [suite(SUITES[0].0)], "{out:?}");
+    assert_eq!(
+        named(&out[0]),
+        [suite(SUITES[0].0)],
+        "a reader of another block, or a suite naming the field on another table, was picked: {out:?}"
+    );
     let wider = out.iter().find(|l| l.starts_with("wider")).expect("no wider line");
     assert!(named(wider).contains(&suite(SUITES[3].0)), "{out:?}");
     fs::remove_dir_all(dir.parent().unwrap()).unwrap();
@@ -205,6 +236,18 @@ fn files_no_suite_reads_select_nothing() {
     assert!(
         named(&out[0]).is_empty() && !out.iter().any(|l| l.contains("full suite")),
         "{out:?}"
+    );
+    fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn a_table_two_blocks_share_selects_both_blocks_readers() {
+    let dir = repo_with("shared", KIT_SHARED, &[READS_BAR]);
+    commit(&dir, &[(KIT_ENTRY, &KIT_SHARED.replace("Size = 1", "Size = 2"))]);
+    let out = lines(&dir);
+    assert!(
+        named(&out[0]).contains(&suite(READS_BAR.0)),
+        "a change in a table Bar shares with Food missed Bar's reader: {out:?}"
     );
     fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }
