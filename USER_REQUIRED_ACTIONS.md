@@ -50,8 +50,9 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
    folders under `/Users/kyle/Documents/MOONLIGHT/uploads/`, in this order: cosmetics-vip, cosmetics-premium,
    cosmetics-shop-chopsticks, -shop-cup, -shop-tongs, -shop-plate, -shop-pin, -shop-neck, -shop-head, -shop-face,
    -shop-pocket, -shop-hand, cosmetics-new. In Studio (MOONLIGHT): View > Asset Manager > Bulk Import, under the DALBIT
-   group, names exactly as in each folder's `upload_list.md`; images need their Image ids, not Decal ids. Fill the id
-   column of each `upload_list.md` (or `.tsv`); files under "Already uploaded" are in an earlier folder, upload once.
+   group, names exactly as in each folder's `upload_list.md`; images need their Image ids, not Decal ids. Then export
+   the Creator dashboard's asset list as CSV and give the director its path: `tools/rs/bin/idfill` fills each list's id
+   column from it. Files under "Already uploaded" are in an earlier folder, upload once.
 
 **Two-player test (brief 70 F1-16, mixing into a held glass), when convenient:** two players at different tables (A
 and B), plus C at A's table. A takes a drink and holds the glass out. B, holding a bottle, tries to Mix or pour into
