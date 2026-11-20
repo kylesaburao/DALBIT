@@ -315,11 +315,7 @@ fn a_mixed_range_runs_the_gate_and_suites() {
         let landing = f.land(&["--dry-run", BRANCH]);
         assert_eq!(landing.code, 0, "{other}: {}", landing.out);
         assert_eq!(f.called(), CHECKS, "{other}: {}", landing.out);
-        assert!(
-            landing.out.contains("gate: ALL PASS"),
-            "{other}: {}",
-            landing.out
-        );
+        assert!(landing.out.contains("gate: ALL PASS"), "{other}: {}", landing.out);
         assert!(
             landing.out.contains("suites: 1 passed, 0 failed"),
             "{other}: {}",
