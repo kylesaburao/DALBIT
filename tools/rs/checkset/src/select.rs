@@ -9,6 +9,10 @@
 //!   `KEY=<its file name>` line, [`names_helper`]).
 //! - Any other path (the README, a wrapper naming no crate) changes nothing.
 //! - Every crate that depends on a changed crate, transitively by path dependencies of any kind, is tested with it.
+//! - **Tests only:** when every changed path is a file in a crate's [`TESTS_DIR`] (the folder right under the crate's
+//!   own), the selection is [`Selection::Tests`]: the changed crates, their reverse dependents and every other crate
+//!   whose test sources reach into a changed crate's [`TESTS_DIR`] (a `../<crate folder>/tests/` path in a `#[path]`,
+//!   an `include_str!` or a read, [`reaches_tests`]), whose steps leave out clippy ([`Selection::steps`]).
 //! - **Data only:** when every changed path is a file in [`crate::data::MAP`] that names its programs, all of one
 //!   crate, only those programs are tested (`--test` each). A Rust source, a manifest or lock, `check.sh`, an unmapped file, a file the map tests whole, files of
 //!   two crates, or data mixed with code take the rules above.
@@ -17,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::additive::{self, LOCK_FILE, MANIFEST_FILE, Versions};
 use crate::data::{self, Readers};
-use crate::metadata::Workspace;
+use crate::metadata::{Crate, Workspace};
 
 /// The workspace-wide files, relative to the workspace root, the one home of the list: a change to any of them tests
 /// everything, except a change to the first two that only adds crates. The shared build files are the manifest and
@@ -40,6 +44,18 @@ pub const CRATE_KEY: &str = "CRATE=";
 /// (tools/rs/README.md "prebuilt"), which a wrapper that names it runs its build and run through, so the crates whose
 /// wrapper tests cover it are those such wrappers name.
 pub const WRAPPER_HELPERS: [&str; 1] = ["bin/prebuilt"];
+/// A crate's test folder: a change only to files in it tests without clippy.
+pub const TESTS_DIR: &str = "tests";
+/// The step that checks formatting (`cargo fmt --check`), and check.sh's name for it.
+pub const STEP_FMT: &str = "fmt";
+/// The step that lints (`cargo clippy`), and check.sh's name for it.
+pub const STEP_CLIPPY: &str = "clippy";
+/// The step that runs the tests (`cargo test`), and check.sh's name for it.
+pub const STEP_TEST: &str = "test";
+/// Joins the steps on their printed line.
+pub const STEP_SEPARATOR: &str = " ";
+/// Goes before a crate folder in a path from another crate's test source into it.
+const PARENT_PREFIX: &str = "../";
 /// The reason printed for a forced run of everything.
 pub const ALL_REASON: &str = "--all";
 /// Separates a relative path's components.
@@ -70,6 +86,10 @@ const PACKAGE_ARG: &str = "-p";
 const TEST_ARG: &str = "--test";
 /// The line's words before the data-only files.
 const DATA_ONLY: &str = "data only";
+/// The line's words before the tests-only files.
+const TESTS_ONLY: &str = "tests only, no clippy";
+/// The line's words before the crates whose tests reach a changed crate's tests.
+const REACHING: &str = "tests reaching them";
 
 /// What to test.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,6 +107,18 @@ pub enum Selection {
         changed: BTreeSet<String>,
         /// The crates that depend on a changed crate, transitively, and didn't change themselves.
         dependents: BTreeSet<String>,
+    },
+    /// A change only to files in crates' [`TESTS_DIR`]: those crates, their reverse dependents and the crates whose
+    /// tests reach into theirs, checked without clippy.
+    Tests {
+        /// The crates whose test files changed.
+        changed: BTreeSet<String>,
+        /// The crates that depend on a changed crate, transitively, and didn't change themselves.
+        dependents: BTreeSet<String>,
+        /// The other crates whose test sources reach into a changed crate's [`TESTS_DIR`].
+        reaching: BTreeSet<String>,
+        /// The changed files, sorted.
+        files: BTreeSet<String>,
     },
     /// A data-only change ([`crate::data`]): one crate's programs that read the changed files.
     Programs {
@@ -111,6 +143,18 @@ impl Selection {
                 list(changed),
                 list(dependents)
             ),
+            Selection::Tests {
+                dependents,
+                reaching,
+                files,
+                ..
+            } => format!(
+                "{TESTING} {} ({TESTS_ONLY}: {}; reverse dependents: {}; {REACHING}: {})",
+                list(&self.crates()),
+                list(files),
+                list(dependents),
+                list(reaching)
+            ),
             Selection::Programs { krate, programs, files } => format!(
                 "{TESTING} {krate} {TEST_ARG} {} ({DATA_ONLY}: {})",
                 list(programs),
@@ -119,12 +163,29 @@ impl Selection {
         }
     }
 
+    /// The steps check.sh runs, in order: none for nothing, fmt and test for tests only, else fmt, clippy and test.
+    pub fn steps(&self) -> &'static [&'static str] {
+        match self {
+            Selection::Nothing => &[],
+            Selection::Tests { .. } => &[STEP_FMT, STEP_TEST],
+            _ => &[STEP_FMT, STEP_CLIPPY, STEP_TEST],
+        }
+    }
+
+    /// What the binary prints for check.sh, each line ended by a newline: [`Self::line`], the [`Self::steps`] on one
+    /// line joined by [`STEP_SEPARATOR`], then the [`Self::test_args`] one per line.
+    pub fn output(&self) -> String {
+        let mut lines = vec![self.line(), self.steps().join(STEP_SEPARATOR)];
+        lines.extend(self.test_args());
+        lines.iter().map(|line| format!("{line}\n")).collect()
+    }
+
     /// The arguments after `cargo test`: none for nothing, `--workspace` for everything, else `-p <crate>` per crate.
     pub fn test_args(&self) -> Vec<String> {
         match self {
             Selection::Everything { .. } => vec![WORKSPACE_ARG.to_owned()],
             Selection::Nothing => Vec::new(),
-            Selection::Crates { .. } => self
+            Selection::Crates { .. } | Selection::Tests { .. } => self
                 .crates()
                 .iter()
                 .flat_map(|name| [PACKAGE_ARG.to_owned(), name.clone()])
@@ -140,6 +201,12 @@ impl Selection {
     fn crates(&self) -> BTreeSet<String> {
         match self {
             Selection::Crates { changed, dependents } => changed.union(dependents).cloned().collect(),
+            Selection::Tests {
+                changed,
+                dependents,
+                reaching,
+                ..
+            } => changed.iter().chain(dependents).chain(reaching).cloned().collect(),
             _ => BTreeSet::new(),
         }
     }
@@ -156,13 +223,15 @@ fn list<'a>(names: impl IntoIterator<Item = &'a String>) -> String {
 
 /// Selects for `changed` (paths relative to the workspace root). `wrappers` is every file in [`WRAPPERS_DIR`], by its
 /// path; `wrapper_text` reads a wrapper's text by its path, or None when it is gone; `versions` reads a workspace-wide
-/// file's text at the base and in the working tree, or None when either can't be read.
+/// file's text at the base and in the working tree, or None when either can't be read; `test_sources` reads the texts
+/// of the Rust files in a crate's [`TESTS_DIR`], by the crate's folder (called only for a tests-only change).
 pub fn select(
     workspace: &Workspace,
     changed: &[String],
     wrappers: &[String],
     wrapper_text: impl Fn(&str) -> Option<String>,
     versions: impl Fn(&str) -> Option<Versions>,
+    test_sources: impl Fn(&str) -> Vec<String>,
 ) -> Selection {
     if let Some(selection) = data_only(changed) {
         return selection;
@@ -216,6 +285,28 @@ pub fn select(
         return Selection::Nothing;
     }
     let dependents = reverse_dependents(workspace, &hit);
+    if changed.iter().all(|path| in_tests(workspace, path)) {
+        let reaching = workspace
+            .crates
+            .iter()
+            .filter(|krate| !hit.contains(&krate.name) && !dependents.contains(&krate.name))
+            .filter(|krate| {
+                let sources = test_sources(&krate.dir);
+                workspace
+                    .crates
+                    .iter()
+                    .filter(|target| hit.contains(&target.name))
+                    .any(|target| sources.iter().any(|text| reaches_tests(text, &target.dir)))
+            })
+            .map(|krate| krate.name.clone())
+            .collect();
+        return Selection::Tests {
+            changed: hit,
+            dependents,
+            reaching,
+            files: changed.iter().cloned().collect(),
+        };
+    }
     Selection::Crates {
         changed: hit,
         dependents,
@@ -245,13 +336,31 @@ fn data_only(changed: &[String]) -> Option<Selection> {
 }
 
 /// The crate whose folder holds `path`, the deepest when folders nest.
-fn crate_of<'a>(workspace: &'a Workspace, path: &str) -> Option<&'a str> {
+fn crate_at<'a>(workspace: &'a Workspace, path: &str) -> Option<&'a Crate> {
     workspace
         .crates
         .iter()
         .filter(|krate| in_dir(path, &krate.dir))
         .max_by_key(|krate| krate.dir.len())
-        .map(|krate| krate.name.as_str())
+}
+
+/// The name of the crate whose folder holds `path` ([`crate_at`]).
+fn crate_of<'a>(workspace: &'a Workspace, path: &str) -> Option<&'a str> {
+    crate_at(workspace, path).map(|krate| krate.name.as_str())
+}
+
+/// Whether `path` is a file in its crate's [`TESTS_DIR`] (at any depth there).
+fn in_tests(workspace: &Workspace, path: &str) -> bool {
+    crate_at(workspace, path)
+        .and_then(|krate| path.strip_prefix(krate.dir.as_str()))
+        .and_then(|rest| rest.strip_prefix(SEPARATOR))
+        .is_some_and(|rest| in_dir(rest, TESTS_DIR))
+}
+
+/// Whether a test source's `text` names a path into the [`TESTS_DIR`] of the crate in folder `dir`:
+/// `../<dir>/tests/`, as a `#[path]` from a test folder or a path from another crate's folder writes it.
+pub fn reaches_tests(text: &str, dir: &str) -> bool {
+    text.contains(&format!("{PARENT_PREFIX}{dir}{SEPARATOR}{TESTS_DIR}{SEPARATOR}"))
 }
 
 /// Whether `path` lies inside folder `dir`, by whole components.

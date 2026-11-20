@@ -4,7 +4,9 @@
 //! checkset [--all]
 //! ```
 //!
-//! Prints the selection's line (`check.sh` puts `check.sh: ` before it), then the `cargo test` arguments one per line:
+//! Prints the selection's line (`check.sh` puts `check.sh: ` before it), then the steps check.sh runs on one line,
+//! space-separated (`Selection::steps`: none, `fmt test` for tests only, else `fmt clippy test`), then the `cargo test`
+//! arguments one per line:
 //! none when no crate changed, `--workspace` for everything, `-p` and the crate's name then `--test` and a program's name
 //! per program for a data-only change, else `-p` and a crate's name per crate. The changed paths are the workspace's in
 //! `git diff --name-only --no-renames <base>...HEAD`, its uncommitted changes against HEAD and its untracked files
@@ -25,7 +27,8 @@ use checkset::additive::Versions;
 use checkset::data::{self, TOP};
 use checkset::error::Error;
 use checkset::metadata::{self, Workspace};
-use checkset::select::{ALL_REASON, Selection, WRAPPERS_DIR, select};
+use checkset::select::{ALL_REASON, Selection, TESTS_DIR, WRAPPERS_DIR, select};
+use checkset::sources;
 
 /// The environment variable naming the base to diff from.
 const BASE_ENV: &str = "CHECK_BASE";
@@ -115,6 +118,7 @@ fn run(args: &[String]) -> Result<Selection, Error> {
         &wrappers,
         |path| fs::read_to_string(root.join(path)).ok(),
         |path| versions(&workspace, &base, path),
+        |dir| sources::test_sources(&root.join(dir).join(TESTS_DIR)),
     ))
 }
 
@@ -200,13 +204,7 @@ fn output(command: &mut Command) -> Result<String, Error> {
 }
 
 fn print(selection: &Selection) -> i32 {
-    let mut text = selection.line();
-    for arg in selection.test_args() {
-        text.push('\n');
-        text.push_str(&arg);
-    }
-    text.push('\n');
-    match io::stdout().lock().write_all(text.as_bytes()) {
+    match io::stdout().lock().write_all(selection.output().as_bytes()) {
         Ok(()) => OK_EXIT,
         Err(error) => {
             eprintln!("checkset: error: write the selection: {error}");
