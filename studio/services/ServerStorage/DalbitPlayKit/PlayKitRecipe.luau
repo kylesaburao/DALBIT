@@ -19,11 +19,15 @@
 --   PlayKitRecipe.report(name, opts?) -> string    run's lines as one JSON string (PlayKitJson), { name, pass, fail,
 --                                  notRun, lines }: the call an execute_luau makes, since the MCP mangles a table
 --   PlayKitRecipe.names() -> string                JSON { recipes }: every registered recipe's name
--- A recipe is { name: string, run: (ctx: Ctx) -> () }, registered by a module PlayKitRecipeNames.Modules names
--- (PlayKitRecipesFood) through its `recipes()`. ctx: world() (the player seated at a grill table, PlayKitRecipeWorld; made
--- on first use), ask(request) -> reply (a client's snapshot, PlayKitRecipeAsk; errors with the reason when none comes),
--- check(name, ok, evidence) and notRun(name, evidence) (a line). opts.maxChars as the other entries.
--- Side effects, undone by PlayKit.close(): the player's seat move and every entry and attribute the steps write.
+-- A recipe is a PlayKitRecipeCtx.Recipe, { name, run }, listed by `recipes()` of a recipe module this one requires
+-- (PlayKitRecipesFood); ctx is PlayKitRecipeCtx.Ctx: world() (the player seated at a grill table, made on first use),
+-- askModel and askGui (a client's snapshots, PlayKitRecipeAsk; an unanswered ask errors with the reason, and every later
+-- ask in the run fails at once), check and notRun (a line each). The hand is emptied before and after each recipe.
+-- opts.maxChars as the other entries.
+-- Call length: a recipe waits in the call for what its steps need (a few seconds each, a grilled piece about ten, each wait
+-- bounded by PlayKitRecipeNames.Timeout or its recipe's own), so call one recipe at a time.
+-- Undone by PlayKit.close(): the entries laid, the attributes written and the player's position. Not restored: what the
+-- game did with them (a strip grilled, food eaten, a glass emptied); the sitting's end clears the table.
 -- Test: the judgements are tests/playkit_recipe_rules.luau's; this glue is proved by a Play run. ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitRecipe. Mirror of studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipe.luau.
 
@@ -32,35 +36,26 @@ local Players = game:GetService("Players")
 local PlayKitGuard = require("./PlayKitGuard")
 local PlayKitJson = require("./PlayKitJson")
 local PlayKitRecipeAsk = require("./PlayKitRecipeAsk")
+local PlayKitRecipeCtx = require("./PlayKitRecipeCtx")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 local PlayKitRecipeRules = require("./PlayKitRecipeRules")
 local PlayKitRecipeWorld = require("./PlayKitRecipeWorld")
+local PlayKitRecipesFood = require("./PlayKitRecipesFood")
 local PlayKitRun = require("./PlayKitRun")
 
 local Names = PlayKitRecipeNames
 
-export type Ctx = {
-	world: () -> PlayKitRecipeWorld.World,
-	ask: (request: { [string]: any }) -> { [string]: any },
-	check: (name: string, ok: boolean, evidence: string) -> (),
-	notRun: (name: string, evidence: string) -> (),
-}
-export type Recipe = { name: string, run: (ctx: Ctx) -> () }
+export type Ctx = PlayKitRecipeCtx.Ctx
+export type Recipe = PlayKitRecipeCtx.Recipe
 export type Options = { maxChars: number? }
 
 local PlayKitRecipe = {}
 
+-- every registered recipe: each module's list, in order
 local function registry(): { Recipe }
 	local all: { Recipe } = {}
-	for _, module in Names.Modules do
-		local sibling = assert(script.Parent, "PlayKitRecipe sits in its folder"):FindFirstChild(module)
-		if sibling == nil then
-			error("PlayKitRecipe: the recipe module " .. module .. " is missing", 3)
-		end
-		local list = (require(sibling :: ModuleScript) :: any).recipes() :: { Recipe }
-		for _, recipe in list do
-			table.insert(all, recipe)
-		end
+	for _, recipe in PlayKitRecipesFood.recipes() do
+		table.insert(all, recipe)
 	end
 	return all
 end
@@ -92,6 +87,22 @@ function PlayKitRecipe.run(name: string): { string }
 	local lines: { string } = {}
 	local world: PlayKitRecipeWorld.World? = nil
 	local current = ""
+	-- the first request the client does not answer ends every later ask at once, so an unarmed client costs one wait
+	local clientDown: string? = nil
+	local function ask(request: { [string]: any }): { [string]: any }
+		if clientDown ~= nil then
+			error(clientDown, 0)
+		end
+		local reply, why = PlayKitRecipeAsk.ask(player, request)
+		if reply == nil then
+			clientDown = why
+			error(why, 0)
+		end
+		return reply
+	end
+	local function line(verdict: string, check: string, evidence: string)
+		table.insert(lines, PlayKitRecipeRules.line(verdict, current .. Names.GroupSep .. check, evidence))
+	end
 	local ctx: Ctx = {
 		world = function()
 			if world == nil then
@@ -101,29 +112,30 @@ function PlayKitRecipe.run(name: string): { string }
 			end
 			return world :: PlayKitRecipeWorld.World
 		end,
-		ask = function(request)
-			local reply, why = PlayKitRecipeAsk.ask(player, request)
-			if reply == nil then
-				error(why, 0)
-			end
-			return reply
+		askModel = function(request)
+			return PlayKitRecipeRules.snapOf(ask(request))
+		end,
+		askGui = function(request)
+			return PlayKitRecipeRules.guiOf(ask(request))
 		end,
 		check = function(check, ok, evidence)
-			local verdict = if ok then Names.Verdict.Pass else Names.Verdict.Fail
-			table.insert(lines, PlayKitRecipeRules.line(verdict, current .. Names.GroupSep .. check, evidence))
+			line(if ok then Names.Verdict.Pass else Names.Verdict.Fail, check, evidence)
 		end,
 		notRun = function(check, evidence)
-			table.insert(
-				lines,
-				PlayKitRecipeRules.line(Names.Verdict.NotRun, current .. Names.GroupSep .. check, evidence)
-			)
+			line(Names.Verdict.NotRun, check, evidence)
 		end,
 	}
 	for _, recipe in chosen do
 		current = recipe.name
+		if world ~= nil then
+			world.clearHand()
+		end
 		local ok, err = pcall(function()
 			recipe.run(ctx)
 		end)
+		if world ~= nil then
+			world.clearHand()
+		end
 		if not ok then
 			table.insert(lines, PlayKitRecipeRules.line(Names.Verdict.Fail, recipe.name, "error: " .. tostring(err)))
 		end
