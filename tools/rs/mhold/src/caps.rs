@@ -5,9 +5,9 @@ use std::ffi::OsString;
 
 use common::machine_lock::{LOCK_HELD_ENV, LOCK_SLOTS_ENV};
 
-/// The slots `check.sh` holds for its fmt, clippy and tests: a quarter of this machine's 32-slot pool (18 cores). The
+/// The slots `check.sh` holds for its fmt, clippy and tests: a sixth of this machine's 48-slot pool (18 cores). The
 /// cost audit of 2026-11-11 (cause 1) found four cargo runs live at once, each at cargo's default of one job and one
-/// test thread per core and none of them on the pool, with the load at 53 to 72 on 18 cores; at 8 slots each, four
+/// test thread per core and none of them on the pool, with the load at 53 to 72 on 18 cores; at 8 slots each, six
 /// such runs fill the pool and later ones queue.
 pub const CHECK_SLOTS: usize = 8;
 /// The slots a `tools/rs/bin` wrapper holds for its release build of one crate: half of [`CHECK_SLOTS`], since a warm
