@@ -64,3 +64,15 @@ compute and playtests to there." Answers:
    SendMessage. Which machine holds MOONLIGHT's writes (one holder at a time, as today) and which test places each
    machine opens are in the doc. Plays and runs offloaded to the desktop follow the same rules as on the Mac.
 
+## Claude in WSL2, not in the container (the user, 2026-11-20)
+
+The user: "I'm not going to permit a headless claude to run. Can the claude run inside wsl2 or must it be in windows?"
+The desktop's director is a visible Claude session in WSL2 (like windows1), which reaches Studio's MCP directly
+through `cmd.exe /c mcp.bat` (proved). Item 4's "Claude Code inside" the container no longer applies to the desktop.
+
+10. **Native WSL setup.** One script (`docker/` keeps the pins; the script and the Dockerfile read the same pin list,
+    so the versions can't drift) installs the container's pinned tools straight into WSL2's Ubuntu: Rust, luau,
+    luau-lsp with the pinned definitions, rojo, stylua, selene, gh, jq, Blender 5.3 (amd64) and the PATH tools from
+    `tools/rs`. The session in WSL then runs the hooks, suites, gate and `places.sh serve` natively. The container stays
+    for the Mac's Linux checks (item 5). `docs/ops/container.md` "Windows from scratch" becomes the WSL steps.
+
