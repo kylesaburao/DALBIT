@@ -2,6 +2,9 @@
 __pycache__/
 # Computed-result cache: one per worktree, never committed (docs/ops/rules.md "Computed-result cache")
 /cache/
+# Files the container writes for the host, e.g. out/mbridge.exe (docs/ops/container.md); its cache/ is a volume the
+# host can't see
+/out/
 # Rust build output (docs/ops/rules.md "Tooling is Rust")
 /tools/rs/target/
 *.pyc
