@@ -35,6 +35,11 @@
 //! - `a_corrupt_entry_never_runs`: with the stored binary's byte flipped in place (its size kept), then cut to half,
 //!   each run takes the build path (the recording cargo ran) rather than run the entry; with the real cargo it then
 //!   rebuilds and prints A. It catches a hit that trusts an entry's name without its digest.
+//! - `a_rerun_with_the_same_binary_leaves_no_temp_link`: with a `mv` first on `PATH` that fails like GNU's when its
+//!   source and target are one file, three runs after A's build is stored (a cache hit, a rebuild of unchanged sources, a hit
+//!   again) all succeed and leave no `<binary>.<pid>` temp link in A's folder. It catches a refresh of the
+//!   binary's link that moves a temp link onto the link it already shares an inode with, which fails every rerun on
+//!   Linux and leaves the temp link behind on a cache hit.
 //!
 //! The whichsuites crate runs this file too, for its own wrapper.
 //! Run: cargo test -p suites --test wrapper_tree_test (or -p whichsuites)
@@ -655,6 +660,51 @@ fn a_corrupt_entry_never_runs() {
             String::from_utf8_lossy(&out.stdout).trim(),
             TREES[0],
             "{file} didn't rebuild after {what}"
+        );
+    }
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A `mv` that fails like GNU's when its source and target are the same file, and otherwise moves.
+const GNU_MV: &str = "#!/bin/sh\nfor a; do src=$dst; dst=$a; done\nif [ \"$src\" -ef \"$dst\" ]; then\n  \
+    echo \"mv: '$src' and '$dst' are the same file\" >&2\n  exit 1\nfi\nexec /bin/mv \"$@\"\n";
+/// The folder of that `mv` in a fixture.
+const GNU_MV_DIR: &str = "gnu-mv";
+
+#[test]
+fn a_rerun_with_the_same_binary_leaves_no_temp_link() {
+    let wrapper = wrapper();
+    let file = &wrapper.file;
+    let (root, target, top) = stored("same-file", &wrapper);
+    let mv = root.join(GNU_MV_DIR).join("mv");
+    write(&mv, GNU_MV);
+    let made = Command::new("chmod").arg("+x").arg(&mv).status().unwrap();
+    assert!(made.success(), "chmod {}", mv.display());
+    let path = format!("{}:{}", mv.parent().unwrap().display(), std::env::var("PATH").unwrap());
+    let folder = tree_folder(&wrapper, &target, &top);
+    for round in 1..=3 {
+        // Runs 1 and 3 take the cache; with the entry gone, run 2 builds unchanged sources, so cargo leaves the same
+        // binary under its target and the wrapper's link already shares its inode.
+        if round == 2 {
+            for entry in entries(&wrapper, &top) {
+                fs::remove_dir_all(entry).unwrap();
+            }
+        }
+        let out = command(&wrapper, &top, &target).env("PATH", &path).output().unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{file} (run {round}) failed: {stderr}");
+        let left: Vec<String> = fs::read_dir(&folder)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| {
+                name.strip_prefix(&format!("{}.", wrapper.bin))
+                    .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit()))
+            })
+            .collect();
+        assert!(
+            left.is_empty(),
+            "{file} (run {round}) left temp links {left:?} in {}",
+            folder.display()
         );
     }
     let _ = fs::remove_dir_all(&root);

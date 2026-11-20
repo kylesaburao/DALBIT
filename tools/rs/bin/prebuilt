@@ -114,7 +114,11 @@ prebuilt_find() {
     prebuilt_key $top $recipe ${(f)mapfile[$e/$PB_ENTRY_INPUTS]} || continue
     [[ $REPLY == ${mapfile[$e/$PB_ENTRY_KEY]} ]] || continue
     zf_mkdir -p ${link:h} 2>/dev/null && zf_ln -f $e/$PB_ENTRY_EXE $link.$$ 2>/dev/null || return 1
-    zf_mv -f $link.$$ $link 2>/dev/null || { zf_rm -f $link.$$ 2>/dev/null; return 1 }
+    if [[ $link.$$ -ef $link ]]; then  # already this inode: a rename would leave the temp name behind
+      zf_rm -f $link.$$ 2>/dev/null
+    else
+      zf_mv -f $link.$$ $link 2>/dev/null || { zf_rm -f $link.$$ 2>/dev/null; return 1 }
+    fi
     [[ "$(cksum < $link)" == ${mapfile[$e/$PB_ENTRY_DIGEST]%$'\n'} ]] && return 0
     zf_rm -f $link 2>/dev/null
     zf_rm -rf $e 2>/dev/null
