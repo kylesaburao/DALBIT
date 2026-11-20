@@ -2545,3 +2545,7 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
 - **2026-11-20, a Linux container.** The user: "I also want this repository to be supported inside a docker container
   ie Linux so work can be done on different environments including windows hosts". In the container: Rojo serve to the
   host's Studio, Claude Code, and the Blender mesh pipeline; the container check runs only on tooling changes. Brief 84.
+
+- **2026-11-20, a movable folder.** The user: "Please generalize the file and folder paths in this repo, as I want to be
+  able to move the folder in the future". No absolute home paths; paths are relative to the checkout or `$MOONLIGHT_ROOT`
+  (`docs/ops/rules.md` "No absolute paths"); brief 84 item 7, owner linux.
