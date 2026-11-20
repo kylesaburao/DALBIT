@@ -788,7 +788,9 @@ commands past the header), its `closures` module (the tree and suites as `--reac
 owned closures with `takes_kit`), `FULL_SUITE_FILES`, `KIT_FILES` and its CPython `py` helpers. The closures a run
 needs are walked in-process for the selected suites only: under a hold of suites for an `--only` run (the reach), and
 when the cache, `--known-red` or `--log` needs keys; a `--no-cache` run without the other two walks nothing.
-Discovery lists `studio/` and `tools/dash/` (`SUITE_ROOTS`). The walk isn't cached: every suite's closures take about 0.6 s, and a key over the tree's contents would cost as much (reading the tracked tree is about
+Discovery lists `studio/` and `tools/dash/` (`SUITE_ROOTS`), and never a command named for a script in `NOT_SUITES`
+(`studio/gates/tests/build_mock_test.py`, a library that Python modules and `mockrun` import), whichever header names
+it, so `--list` doesn't show it. The walk isn't cached: every suite's closures take about 0.6 s, and a key over the tree's contents would cost as much (reading the tracked tree is about
 0.6 s).
 
 What differed from the Python at the switch:

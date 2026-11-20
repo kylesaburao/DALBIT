@@ -69,6 +69,11 @@ pub static KIT_FILES: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
 });
 /// `BUILD_MOCK_MODULE`.
 pub const BUILD_MOCK_MODULE: &str = "build_mock_test";
+/// The offline build mock's driver: a library that Python modules and `mockrun` import, frozen.
+pub const BUILD_MOCK_SCRIPT: &str = "studio/gates/tests/build_mock_test.py";
+/// Scripts that are never a suite, though a header names one as its command ([`crate::discover::discover`] leaves out
+/// every command they run): libraries kept under a tests folder.
+pub const NOT_SUITES: [&str; 1] = [BUILD_MOCK_SCRIPT];
 /// `FULL_SUITE_FILES`: the shared runners no suite names as a read, which the bundled suites (`luau_bundle.py`) and the
 /// Kit readers (`kit_source.py`, which builds the Kit chunk every `kit` source hands them) run through, so only a full
 /// run can say which a change reaches. A shared module a suite requires or imports (the Kit stubs and shims,
