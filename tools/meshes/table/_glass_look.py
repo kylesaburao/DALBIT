@@ -44,6 +44,10 @@ LACE_COVER = 0.42  # the web noise's cut: below it open, above it foam (the nois
 LACE_HOLES = (240.0, 0.25, 0.4, 0.3)  # bubble holes: cells per stud, radius range (of a cell), share of cells holed
 LACE_BROKEN = (0.3, 0.38)  # the coarse noise a ring is broken over: open below the first, whole above the second
 LACE_ALPHA = 0.45  # thin lace: the glass shows through it
+LACE_BAND = (0.45, 0.55)  # a ring's solid core and its soft edge over its height: a wide feathered edge, so no ring
+# reads as a wire hoop (the core is the share of the ring's height at full strength, the edge the share it fades over)
+LACE_WANDER = 3.0  # how far a ring wanders up and down round the glass, in ring heights
+LACE_TRAIL = 0.3  # the trails' opacity under a ring: faint, drying lace rather than streaks
 # a thinning head's skin: covered but for its bubble holes and a few open patches
 SKIN_HOLES = (110.0, 0.25, 0.45, 0.4)  # bubble holes: cells per stud, radius range (of a cell), share of cells holed
 SKIN_OPEN = (0.3, 0.36)  # the coarse noise's cut: open patches below the first
@@ -222,15 +226,15 @@ def lacing(ctx, finish, rings, width=0.018, seed=3):
     ck.shift(mat, 1.0, value=LACE_LIFT)
     z = _sep(mat)["Z"]
     wander = ck.math_op(mat, "MULTIPLY", ck.math_op(mat, "SUBTRACT", ck.noise(mat, UNIT, 9.0, detail=2.0), NOISE_MID,
-                                                    clamp=False), width * 4.0, clamp=False)
+                                                    clamp=False), width * LACE_WANDER, clamp=False)
     zw = ck.math_op(mat, "ADD", z, wander, clamp=False)
     env = 0.0
     below = 0.0
     for i, (y, share, run) in enumerate(rings):
         w = width * share
-        ring = _band(mat, zw, y, w * 0.3, w * 0.7)
-        drip = ck.math_op(mat, "MULTIPLY", ck.height(mat, UNIT, y - width * run, y - w * 0.3),
-                          ck.height(mat, UNIT, y + w * 0.3, y - w * 0.3))
+        ring = _band(mat, zw, y, w * LACE_BAND[0], w * LACE_BAND[1])
+        drip = ck.math_op(mat, "MULTIPLY", ck.height(mat, UNIT, y - width * run, y - w * LACE_BAND[0]),
+                          ck.height(mat, UNIT, y + w * LACE_BAND[0], y - w * LACE_BAND[0]))
         env = ring if i == 0 else _max(mat, env, ring)
         below = drip if i == 0 else _max(mat, below, drip)
     broken = ck.remap(mat, ck.noise(mat, UNIT, 14.0, detail=2.0, distortion=0.3), LACE_BROKEN[0], LACE_BROKEN[1], 0.0,
@@ -239,7 +243,7 @@ def lacing(ctx, finish, rings, width=0.018, seed=3):
                    0.0, 1.0, smooth=True)
     holes_m, holes_h = _beads(mat, *LACE_HOLES, seed)
     lace = ck.math_op(mat, "MULTIPLY", web, ck.math_op(mat, "SUBTRACT", 1.0, holes_m))
-    trail = ck.remap(mat, ck.noise(mat, UNIT, 60.0, detail=2.0, stretch=(1.0, 1.0, 0.06)), 0.64, 0.68, 0.0, 0.45,
+    trail = ck.remap(mat, ck.noise(mat, UNIT, 60.0, detail=2.0, stretch=(1.0, 1.0, 0.06)), 0.64, 0.68, 0.0, LACE_TRAIL,
                      smooth=True)
     a = _max(mat, ck.math_op(mat, "MULTIPLY", ck.math_op(mat, "MULTIPLY", lace, env), broken),
              ck.math_op(mat, "MULTIPLY", trail, below))

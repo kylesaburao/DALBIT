@@ -12,7 +12,9 @@ NAME = beer_glass.NAME
 ITEM_ID = "beer_glass_somaek"
 DETAILS = beer_glass.DETAILS
 FILM = "Pale"  # the film's upload token for this item's drink, beside beer_glass.FILM
+FILM_LOOK = (0.42, (0.3, 0.0))  # a cloudier film than the beer's (opacity), lifted to a pale straw: the one mesh that parts
+# this drink's empty glass from the beer's, as the drink's look (the manifest's Liquid finish) parts the full ones
 
 
 def build(ctx):
-    return beer_glass.build(ctx, film=FILM)
+    return beer_glass.build(ctx, film=FILM, film_look=FILM_LOOK)

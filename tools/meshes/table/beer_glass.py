@@ -37,16 +37,18 @@ HEAD_BUMPS = 0.12
 COLD = 0.45  # condensation density on a full cold glass; it fades with the level (light: the amber shows through)
 LEFT = 0.15  # the band of condensation left on an empty glass, a share of the drink's height
 DROP_SIZE = 1.4  # beads large enough to survive the bake, few enough that the drink keeps its colour
-MIST = 0.1  # the finest mist's opacity: little, so the procedural render shows the drink as the bake does
-LACE_W = 0.007  # studs, a lace ring's height: a thin line
+MIST = 0.06  # the finest mist's opacity: little, so the drink keeps its colour through the condensation
+LACE_W = 0.014  # studs, a lace ring's height (its soft edge included): a band of foam, not a hoop
+LACE_MARGIN = 2.5  # the lace shell reaches this many ring heights above the highest ring (within the inside wall): a
+# ring that wanders up is not cut flat by the shell
 FILM_T = 0.003
 FILM = "Amber"  # the film's upload token for this item's drink
-FILM_OPACITY = 0.3  # the last film: thin, mostly see-through
-FILM_LIFT = (0.3, -0.35)  # its colour's value and saturation over the drink's: a thin film of amber reads pale gold
+FILM_LOOK = (0.3, (0.2, -0.1))  # the last film: (opacity, (value, saturation over the drink's)): thin, mostly see-through, a
+# thin film of amber still golden
 LACE_JITTER = (-0.07, 0.01)  # a ring's offset from its head top, a share of the drink's height: mostly lower (the
 # head sinks before the sip ends), never so high that its own stage shows it (under LACE_W at the drink's height)
 LACE_SHARE = (0.6, 1.0)  # a ring's height over LACE_W
-LACE_DRIP = (3.0, 12.0)  # its trails' length in LACE_W
+LACE_DRIP = (2.0, 6.0)  # its trails' length in LACE_W
 DETAILS = (
     ("head and lip", (0.0, 0.43, 0.0), 0.24, 25, 20),
     ("lace and floor, empty", (0.0, 0.2, 0.0), 0.42, 30, 35),
@@ -62,8 +64,9 @@ def lace_rings(tops, drink_h):
                    for y in tops), reverse=True)
 
 
-def build(ctx, film=FILM):
-    """Every mesh of the item; `film` names its last film's upload (beer_glass_somaek passes its own)."""
+def build(ctx, film=FILM, film_look=FILM_LOOK):
+    """Every mesh of the item; `film` names its last film's upload and `film_look` (opacity, (value, saturation))
+    its look (beer_glass_somaek passes its own: the film is the one mesh the two drinks do not share)."""
     bg = ctx.values["Models"]["BeerGlass"]
     r_top = bg["R"] + bg["LipR"]  # the rim's outside, as the parts lip ring reaches
     v = gw.tumbler(r_top * bg["Taper"][0], r_top, bg["H"], bg["Wall"], bg["Wall"] * TOP_WALL, bg["BaseT"] - FILL_GAP)
@@ -124,12 +127,13 @@ def build(ctx, film=FILM):
         cut = tops[i] + LACE_W if value > 0 else lace_lo  # a stage shows the rings left above its head
         rings = [r for r in every_ring if r[0] > cut]
         if rings:
-            lace = gw.shell("Lace", v.inner, lace_lo, rings[0][0] + LACE_W, -WET_OFF, facing="both")
+            lace_hi = min(rings[0][0] + LACE_W * LACE_MARGIN, v.inner[-1][1])  # never above the inside wall
+            lace = gw.shell("Lace", v.inner, lace_lo, lace_hi, -WET_OFF, facing="both")
             parts.append(gw.assign(lace, look.lacing(ctx, foam_finish, rings, LACE_W)))
         if value <= 0:
             r_floor = kit.radius_at(v.inner, v.floor + FILL_GAP) - FILL_GAP
             last = gw.disc(ctx.mesh_name("Film", film), r_floor, v.floor + FILL_GAP / 2, FILM_T)
-            gw.assign(gw.final_uvs(last), look.film(ctx, drink_rgb, FILM_OPACITY, FILM_LIFT))
+            gw.assign(gw.final_uvs(last), look.film(ctx, drink_rgb, *film_look))
             out.append(ctx.tag(last, ROLE_SOLID, stages=[stage], maps=[MAP_COLOR],
                                uniform={MAP_ROUGHNESS: look.FILM_ROUGH, MAP_METALNESS: 0.0}, alpha=True, own_maps=True))
             ring = gw.disc("Rings", r_floor, v.floor + FILL_GAP / 2 + FILM_T, FILM_T / 3)
