@@ -57,14 +57,16 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      gameplay held when none of it needs a place rebuild"): a branch whose diff touches no Kit file (`Kit.luau`,
      `KitPalette.luau`, the Kit modules), no `Plan.luau`, nothing under `studio/context/` or `studio/build/`, and no show
      data or numerics input lands beside the regeneration on its own direct suites plus the gate. A branch that changes a
-     crate a held suite builds (its script's `CRATE=` line and that crate's path dependencies) lands after the clear. A
-     branch that touches a Kit file needs `prepared_freshness` (it hashes Kit's whole text), so it lands after the clear.
+     crate a held suite builds (its script's `CRATE=` line and that crate's path dependencies) lands after the clear.
+    
      `land.sh` prints which of the two applies and what it left out. A landing by hand stops on the rebase's exit code
      (`git rebase origin/main || exit`) before any check, so no check runs on a conflicted tree.
   3a. **A Kit value change or deletion runs only its readers' suites** (the user, 2026-11-11, on a haze-colour change
      that pulled in the Seoul suites: "That's idiotic you don't need a heavy compute test to change lighting"; for a
      deleted key, 2026-11-13: "Narrow the re-tests"). `which_suites` picks these by Kit section (the block a reader
-     names); a deletion adds its keys' namers and every reader Kit's names can't clear. Its `kit:` line names the rule.
+     names) whose evaluated values differ between the base and the head, so a change that keeps every value (a move between
+     Kit files, a comment) runs no Kit reader; a deletion adds its keys' namers and every reader Kit's names can't clear.
+     Its `Kit values:` and `kit:` lines name the rule.
      **A landing by hand pushes only when every step passed** (g2, 2026-11-11, after a push went out with its suites
      never run: the suite runner had moved and the chain checked only the rebase and the gate). Chain every step with
      `&&` (or `set -e`): rebase, `tools/rs/bin/run_suites --cache --only ...`, the gate, then `git push`; never `;` or a
