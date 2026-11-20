@@ -5,14 +5,17 @@
 //! The compiles run side by side ([`crate::jobs`]): one compiler process lists the venues' tracks (the inventory, and
 //! the Kit reads its setup made), then one process per track compiles it, the longest first, each under a slot of the
 //! machine's pool. Every process reports the Kit values its own run read; the package records the union, each row
-//! evaluated on a plain Kit, as one process that compiled every track would. A process prints its lines (the compiler's
-//! own, a `PHASE parse record` pair per record) as it runs; they come out here in track order, each process's lines
-//! together, as soon as every earlier process's have, so the log reads the same on every run.
+//! evaluated on a plain Kit, as one process that compiled every track would. A process's lines (the compiler's own, a
+//! `PHASE parse record` pair per record but its Kit reads') are held and come out in track order, each process's lines
+//! together, as soon as every earlier process's have, so the log reads the same on every run: the inventory process's
+//! (both venues' coverage records) first, then each track's, then one `PHASE parse record` pair for the joined Kit reads.
+//! (The one process of generate_numerics.py printed each venue's coverage record before its tracks and one pair for its
+//! reads.)
 //!
 //! The package: each track's module and the shared scene modules ([`crate::modules`]), formatted by StyLua in batches side
 //! by side ([`crate::format`]), then the manifest (`json.dumps(.., sort_keys=True, indent=2)`). A file in the generated
-//! folder that no module names blocks the generation, before anything is formatted or written, with generate_numerics.py's
-//! `generated directory inventory mismatch` and nothing removed. Prints `DONE scene numerics: <tracks> tracks, <modules>
+//! folder that no module names blocks the generation, after the modules are formatted and before any is written, with
+//! generate_numerics.py's `generated directory inventory mismatch` and nothing removed. Prints `DONE scene numerics: <tracks> tracks, <modules>
 //! modules, <bytes> raw source bytes`.
 
 use std::collections::BTreeMap;
@@ -182,10 +185,26 @@ fn compile_tracks(repo: &Path, options: Options, workers: &Workers, out: &mut dy
             }
         }
     }
-    out.flush().map_err(|e| error::os(&e, None))?;
     if let Some((_, e)) = failure {
+        out.flush().map_err(|e| error::os(&e, None))?;
         return Err(e);
     }
+    let joined = Instant::now();
+    let record = Value::Object(Map::from_iter([(
+        keys::KIT_READS.to_owned(),
+        Value::Array(rows.values().cloned().collect()),
+    )]));
+    say(
+        out,
+        &format!(
+            "PHASE parse record start transport_bytes={}",
+            dumps_sorted(&record).len()
+        ),
+    )?;
+    say(
+        out,
+        &format!("PHASE parse record done seconds={:.6}", joined.elapsed().as_secs_f64()),
+    )?;
     Ok(Compiled {
         coverage,
         prepared,
@@ -267,7 +286,6 @@ fn write_package(
     let sources = build_modules(prepared, &source_digest)?;
     let names: Vec<String> = sources.items().iter().map(|(name, _)| name.clone()).collect();
     let output = repo.join(OUTPUT);
-    directory_inventory(&output, &names, true)?;
     let input_bytes: usize = sources.items().iter().map(|(_, source)| source.len()).sum();
     say(
         out,
@@ -286,6 +304,7 @@ fn write_package(
             started.elapsed().as_secs_f64()
         ),
     )?;
+    directory_inventory(&output, &names, true)?;
     fs::create_dir_all(&output).map_err(|e| error::os(&e, Some(&output)))?;
     for (name, content) in &modules {
         let path = output.join(name);

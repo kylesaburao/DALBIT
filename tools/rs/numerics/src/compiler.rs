@@ -80,7 +80,13 @@ impl Compiler {
             ),
         };
         fs::write(&script, bundled).map_err(|e| error::os(&e, Some(&script)))?;
-        let result = execute(luaubundle::luau_command(&self.repo, &script, self.plain), &stderr, out);
+        let quiet_reads = job.is_some();
+        let result = execute(
+            luaubundle::luau_command(&self.repo, &script, self.plain),
+            &stderr,
+            quiet_reads,
+            out,
+        );
         if job.is_some() {
             let _ = fs::remove_file(&script);
         }
@@ -94,8 +100,15 @@ pub fn run_compiler(repo: &Path, mode: &str, extra: &[&str], plain: bool, out: &
     Compiler::new(repo, plain)?.run(None, &arguments, out)
 }
 
-/// The run of the luau command: the records it prints, its lines passed to `out`, its failure.
-fn execute(command: std::process::Command, stderr_path: &Path, out: &mut dyn Write) -> Result<Records> {
+/// The run of the luau command: the records it prints, its lines passed to `out`, its failure. With `quiet_reads` a
+/// Kit reads record has no `PHASE parse record` pair (a run among side-by-side runs: the generator prints one pair for
+/// the reads it joins).
+fn execute(
+    command: std::process::Command,
+    stderr_path: &Path,
+    quiet_reads: bool,
+    out: &mut dyn Write,
+) -> Result<Records> {
     let mut records = Records::default();
     let mut parse_failure: Option<Error> = None;
     let mut write_failure: Option<Error> = None;
@@ -103,7 +116,7 @@ fn execute(command: std::process::Command, stderr_path: &Path, out: &mut dyn Wri
         if write_failure.is_some() {
             return;
         }
-        let result = take_line(line, &mut records, &mut parse_failure, out);
+        let result = take_line(line, &mut records, &mut parse_failure, quiet_reads, out);
         if let Err(e) = result {
             write_failure = Some(e);
         }
@@ -136,18 +149,27 @@ fn execute(command: std::process::Command, stderr_path: &Path, out: &mut dyn Wri
 }
 
 /// One stdout line: a record parsed into `records` with its PHASE pair, or the line passed through.
-fn take_line(line: &str, records: &mut Records, parse_failure: &mut Option<Error>, out: &mut dyn Write) -> Result<()> {
+fn take_line(
+    line: &str,
+    records: &mut Records,
+    parse_failure: &mut Option<Error>,
+    quiet_reads: bool,
+    out: &mut dyn Write,
+) -> Result<()> {
     let Some(encoded) = line.strip_prefix(RECORD_PREFIX) else {
         return say(out, line);
     };
     let started = Instant::now();
-    say(
-        out,
-        &format!("PHASE parse record start transport_bytes={}", encoded.len()),
-    )?;
+    let start_line = format!("PHASE parse record start transport_bytes={}", encoded.len());
+    if !quiet_reads {
+        say(out, &start_line)?;
+    }
     let mut record: Value = match serde_json::from_str(encoded) {
         Ok(record) => record,
         Err(e) => {
+            if quiet_reads {
+                say(out, &start_line)?;
+            }
             if parse_failure.is_none() {
                 *parse_failure = Some(Error::Value(e.to_string()));
             }
@@ -155,6 +177,10 @@ fn take_line(line: &str, records: &mut Records, parse_failure: &mut Option<Error
         }
     };
     floats(&mut record);
+    let quiet = quiet_reads && py::contains(&record, keys::KIT_READS)?;
+    if quiet_reads && !quiet {
+        say(out, &start_line)?;
+    }
     if py::contains(&record, keys::DATA)? {
         if let Value::Object(map) = &mut record {
             map.insert(keys::TRANSPORT_BYTES.to_owned(), Value::from(encoded.len()));
@@ -162,6 +188,9 @@ fn take_line(line: &str, records: &mut Records, parse_failure: &mut Option<Error
         records.prepared.push(record);
     } else {
         records.coverage.push(record);
+    }
+    if quiet {
+        return Ok(());
     }
     say(
         out,
