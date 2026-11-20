@@ -61,7 +61,9 @@ A gate run whose parent holds a slot for it (mjob's gate check) counts that slot
 `/private/tmp/moonlight-full-suite.lock.fullsuite`, before any suite starts, so only one full suite runs on the
 machine at a time (the user, 2026-11-09); a second prints `waiting for the full-suite lock ...` naming the holder.
 `--only` runs and the standalone gate don't take it. `which_suites` never asks for the full suite for a file no suite reads (it selects nothing), only for the two shared
-runners in `FULL_SUITE_FILES` (`tools/rs/README.md`, "whichsuites"). When it says to run the full suite, it prints
+runners in `FULL_SUITE_FILES` (`tools/rs/README.md`, "whichsuites"). It decides a Kit change by Kit's evaluated values
+at the base and the head: a move between Kit's files with every value the same selects no Kit reader, and a value
+change selects the readers of the blocks whose values differ. When it says to run the full suite, it prints
 only the full run line and `FULL_ONLY`: the full run replaces the listed suites, never runs on top of them.
 
 Bundled suites and numerics generation run `luau -O2 --codegen`; `studio/gates/luau_bundle.py` owns those flags and its

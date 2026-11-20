@@ -123,8 +123,10 @@ pub fn analyze(
     let change = kit_changes.unwrap_or(&every);
     let all_blocks = kitmap::block_names(p, &tree.text(KIT_ENTRY));
     let mut readers = KitReaders::new(tree, p);
-    let narrow = kit_touched && kitmap::narrows(change);
-    let kit_rule = kit_touched.then(|| kitrule::decide(tree, p, &mut reader, change));
+    // A Kit change whose values were compared and don't differ reaches no Kit reader.
+    let kit_reached = kit_touched && !change.values_unchanged();
+    let narrow = kit_reached && kitmap::narrows(change);
+    let kit_rule = kit_reached.then(|| kitrule::decide(tree, p, &mut reader, change));
     let deletion = match &kit_rule {
         Some(KitRule::Deletes(d)) => Some(d),
         _ => None,
@@ -136,7 +138,7 @@ pub fn analyze(
     for suite in &suites {
         let mut wide_reason = None;
         let mut main_reason = None;
-        if kit_touched && takes_kit(suite, &mut reader) {
+        if kit_reached && takes_kit(suite, &mut reader) {
             let hit = kit_hit(suite, &mut readers, change, &all_blocks);
             if !narrow && hit.as_ref().is_some_and(|h| h.generic) {
                 generic.insert(&suite.name);

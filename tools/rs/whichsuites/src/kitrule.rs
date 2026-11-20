@@ -1,8 +1,9 @@
 //! docs/BUILDER.md "Heavy runs" item 3a for a Kit change ([`decide`] and [`KitRule`]): a branch whose Kit edits only
-//! change or add values in named sections runs its own suites, those sections' readers, `prepared_freshness` and the
-//! gate; the wide Kit set and the Seoul suites run only when a touched section is build-read ([`crate::buildread`]).
+//! change or add values in named sections runs its own suites, those sections' readers and the gate; the wide Kit set
+//! and the Seoul suites run only when a touched section is build-read ([`crate::buildread`]).
 //!
-//! The rule narrows when the change has line ranges, every changed line is on a section ([`crate::kitmap::sections`]:
+//! The rule narrows when the change was decided by Kit's values ([`crate::kitvalues`]: its sections are those whose
+//! values differ), or when it has line ranges, every changed line is on a section ([`crate::kitmap::sections`]:
 //! not a function's code, a whole block's opening, a line in a statement that writes no Kit value, a local that reaches
 //! none, or a line past Kit's last statement; a keyless value such as an array item counts for the table that holds
 //! it), Kit.Palette didn't change, and the build's inputs can be read. Otherwise every Kit reader stays, as without the
