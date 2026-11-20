@@ -34,10 +34,13 @@ HEAD_LEFT = (1.0, 0.55)  # the head's height share at the first two stages; afte
 SKIN = 0.008  # studs, the last skin of foam
 SKIN_SIDE = 0.6  # its straight side over its height
 HEAD_BUMPS = 0.12
-COLD = 0.45  # condensation density on a full cold glass; it fades with the level (light: the amber shows through)
+COLD = 0.3  # condensation density on a full cold glass; it fades with the level (light: the amber shows through)
 LEFT = 0.15  # the band of condensation left on an empty glass, a share of the drink's height
 DROP_SIZE = 1.4  # beads large enough to survive the bake, few enough that the drink keeps its colour
-MIST = 0.06  # the finest mist's opacity: little, so the drink keeps its colour through the condensation
+MIST = 0.03  # the finest mist's opacity: little, so the drink keeps its colour through the condensation
+HAZE = 0.025  # the fog's opacity over the whole wet band, whatever its density: the drink's gold shows through
+BODY_LIFT = (-0.3, 0.0)  # the glass body's colour value and saturation moved from the house Glass: a darker, less
+# white veil, so the drink seen through the wall keeps its colour
 LACE_W = 0.014  # studs, a lace ring's height (its soft edge included): a band of foam, not a hoop
 LACE_MARGIN = 2.5  # the lace shell reaches this many ring heights above the highest ring (within the inside wall): a
 # ring that wanders up is not cut flat by the shell
@@ -48,7 +51,7 @@ FILM_LOOK = (0.3, (0.2, -0.1))  # the last film: (opacity, (value, saturation ov
 LACE_JITTER = (-0.07, 0.01)  # a ring's offset from its head top, a share of the drink's height: mostly lower (the
 # head sinks before the sip ends), never so high that its own stage shows it (under LACE_W at the drink's height)
 LACE_SHARE = (0.6, 1.0)  # a ring's height over LACE_W
-LACE_DRIP = (2.0, 6.0)  # its trails' length in LACE_W
+LACE_DRIP = (0.5, 1.5)  # its trails' length in LACE_W: short beads of lace at a ring's lower edge, never a streak to the next
 DETAILS = (
     ("head and lip", (0.0, 0.43, 0.0), 0.24, 25, 20),
     ("lace and floor, empty", (0.0, 0.2, 0.0), 0.42, 30, 35),
@@ -73,7 +76,8 @@ def build(ctx, film=FILM, film_look=FILM_LOOK):
     glass_finish = ctx.piece("Body")["finish"]
     foam_finish = ctx.piece("Foam")["finish"]
     surf = {MAP_ROUGHNESS: look.GLASS_ROUGH, MAP_METALNESS: 0.0}
-    body = gw.assign(gw.final_uvs(gw.body(ctx.mesh_name("Body"), v)), look.glass(ctx, glass_finish, v.floor))
+    body = gw.assign(gw.final_uvs(gw.body(ctx.mesh_name("Body"), v)),
+                     look.glass(ctx, glass_finish, v.floor, lift=BODY_LIFT))
     out = [ctx.tag(body, ROLE_SOLID, maps=[MAP_COLOR, MAP_NORMAL], uniform=surf, finish=glass_finish, own_maps=True)]
 
     bottom, top = gw.span(ctx)
@@ -117,12 +121,12 @@ def build(ctx, film=FILM, film_look=FILM_LOOK):
             cond_top = tops[i]
             cond = gw.shell("Cond", v.outer, heel, cond_top, WET_OFF)
             parts.append(gw.assign(cond, look.condensation(ctx, glass_finish, cond_top, COLD * share, DROP_SIZE,
-                                                           seed=i + 1, mist=MIST)))
+                                                           seed=i + 1, haze=HAZE, mist=MIST)))
         else:
             low = bottom + (top - bottom) * LEFT
             cond = gw.shell("Cond", v.outer, heel, low, WET_OFF)
             parts.append(gw.assign(cond, look.condensation(ctx, glass_finish, low, COLD * LEFT, DROP_SIZE, seed=9,
-                                                           mist=MIST)))
+                                                           haze=HAZE, mist=MIST)))
         lace_lo = tops[i] if value > 0 else v.floor + FILM_T
         cut = tops[i] + LACE_W if value > 0 else lace_lo  # a stage shows the rings left above its head
         rings = [r for r in every_ring if r[0] > cut]
