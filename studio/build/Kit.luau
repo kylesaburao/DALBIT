@@ -14383,8 +14383,8 @@ do
 	Mo.Finish.SteelCap = { Base = P.Stainless, Toward = P.Hood, Mix = 0.45 }
 	-- the water inside the steel, unseen: it carries the bottle's Fill (setFill, ReplaceWater)
 	Mo.Finish.Water = { Base = P.Glass, Toward = P.Ceramic, Mix = 0.3, Material = P.Ceramic[1] }
-	-- somaek (item 43): a pale straw, Gold lifted toward Crystal, paler than Beer
-	Mo.Finish.Somaek = { Base = P.Gold, Toward = P.Crystal, Mix = 0.45, Material = P.Ceramic[1] }
+	-- somaek (item 43): a pale straw, Lager lifted toward Crystal, paler than Beer
+	Mo.Finish.Somaek = { Base = P.Lager, Toward = P.Crystal, Mix = 0.6, Material = P.Ceramic[1] }
 	Mo.Finish.Garlic = SF.Garlic -- sliced garlic: the lettuce basket's
 	Mo.Finish.Lettuce = SF.Lettuce -- a lettuce leaf: the basket's
 	Mo.Finish.LettuceRib = { Base = P.Greens, Toward = P.Ceramic, Mix = 0.65 } -- its pale rib and stem
