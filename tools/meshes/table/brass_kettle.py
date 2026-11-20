@@ -2,8 +2,9 @@
 hammered brass on a foot ring, a domed lid with a knob, a straight spout and a wire bail over the lid between two lugs.
 The drink is unseen inside (its liquid mesh still moves with setFill). Stages by fill (shots): chilled, beads of
 condensation stand all over the polished belly (no level shows through the opaque brass), thinning as it warms; once
-poured, a milky drop at the spout's mouth and its trail under the spout; empty, the last sparse beads and the dried
-trail.
+poured, a milky drop at the spout's mouth and its trail under the spout, and one more milky dribble down the belly
+under the spout per pour (the newest wet, the older ones dried); empty, the last sparse beads, the dried trail and
+dribbles.
 
 Meshes: the kettle (body, lid, spout, bail and lugs), the drink (liquid), one overlay per stage. Sizes from
 Kit.Food.Models.Kettle."""

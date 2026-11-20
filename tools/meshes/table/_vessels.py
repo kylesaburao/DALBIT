@@ -24,7 +24,7 @@ bubbles cling inside the glass and film its surface, thinning as it goes flat; i
 settles and melts smaller stage by stage; opaque brass and celadon never show the level from outside: the brass bowl
 is wet only inside (makgeolli's milky coat and rings, the lees on the floor), the brass kettle sweats beads all over
 its belly, thinning as it warms; barley tea leaves tide lines, a last pool and a grain or two; a pourer drips at its
-spout once poured and keeps a dried trail, and the celadon pot gains a tea dribble down its belly with each pour."""
+spout once poured and keeps a dried trail, and gains a dribble down its belly with each pour."""
 import math
 import random
 from collections import namedtuple
@@ -1164,8 +1164,8 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
     """A pourer of Kit.Food.Models[key] (Kettle, Teapot) in `ware`: its body, lid, spout and handle as one mesh, the
     drink inside it (unseen; setFill moves it), and per stage its overlay, none showing the level through the opaque
     wall: on chilled brass, beads of condensation all over the belly, thinning as it warms; once poured, a drink's drop
-    at the spout's mouth and its trail under the spout, and on celadon a dribble down the belly for each pour; empty,
-    a dried trail (and the dried dribbles, or the last sparse beads)."""
+    at the spout's mouth and its trail under the spout, and a dribble down the belly for each pour; empty, the trail and
+    the dribbles dried (and on brass the last sparse beads)."""
     assert ware in (WARE_BRASS, WARE_CELADON), ware
     v = models(ctx, key)
     profile, line = pourer_form(v)
@@ -1204,22 +1204,19 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
 
     levels, first = stages(ctx)
     rgb = drink_rgb(ctx)
-    if CHILLED[ware]:
-        shoulder = line[-1][1]
-        for i, (stage, value, _) in enumerate(levels):
-            beads = gw.shell("Beads", line, zb, shoulder, WET_OFF, rings=SHELL_RINGS, segments=segments)
-            ps = [gw.assign(beads, look.droplets(ctx, rgb_of(ctx, finish), shoulder,
-                                                 COLD_KETTLE * max(value / first, LEFT), BEAD_METAL, seed=i + 1))]
-            if i > 0:
-                ps += _drip(ctx, path, r, wet(ctx, rgb, 0.85), value > 0)
-            out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], ps))
-        return out
     root = _spout_root(path, r, line)
+    shoulder = line[-1][1]
+    # every stage's overlay is its own shape (the export refuses two of one shape): the i-th pour leaves i dribbles
     for i, (stage, value, _) in enumerate(levels):
-        if i == 0:
-            continue  # as it comes to the table
-        fresh = wet(ctx, rgb, 0.85) if value > 0 else wet(ctx, rgb, 0.6, rough=0.5)
-        dry = wet(ctx, rgb, 0.6, rough=0.5)
-        ps = _drip(ctx, path, r, fresh, value > 0) + _dribbles(ctx, line, root, zb, r(1.0), i, fresh, dry)
-        out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], ps))
+        ps = []
+        if CHILLED[ware]:
+            beads = gw.shell("Beads", line, zb, shoulder, WET_OFF, rings=SHELL_RINGS, segments=segments)
+            ps.append(gw.assign(beads, look.droplets(ctx, rgb_of(ctx, finish), shoulder,
+                                                     COLD_KETTLE * max(value / first, LEFT), BEAD_METAL, seed=i + 1)))
+        if i > 0:
+            dry = wet(ctx, rgb, 0.6, rough=0.5)
+            fresh = wet(ctx, rgb, 0.85) if value > 0 else dry
+            ps += _drip(ctx, path, r, fresh, value > 0) + _dribbles(ctx, line, root, zb, r(1.0), i, fresh, dry)
+        if ps:  # a celadon pot as it comes to the table has none
+            out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], ps))
     return out
