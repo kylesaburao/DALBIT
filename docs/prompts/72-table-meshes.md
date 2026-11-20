@@ -155,3 +155,5 @@ In the brief 72 Play the hotbar showed three held foods (two Japchae morsels and
 same generic chopsticks glyph as the chopsticks, because a food Tool has no icon. Asked whether meshes gives held food
 its icons in this pass, the user: "yes". Each held food and drink in the hotbar shows its own food, from its mesh
 template (a viewport of the template if the hotbar draws its own slots, so no upload), and its name.
+Order, the user the same day: "Get what is available in moonlight, then the hotbar icons are pass 2": the runtime
+switch lands into MOONLIGHT once its Play passes, without waiting for the icons; the icons follow as pass 2.
