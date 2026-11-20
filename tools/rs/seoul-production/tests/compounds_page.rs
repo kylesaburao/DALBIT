@@ -10,8 +10,8 @@
 use std::path::{Path, PathBuf};
 
 use datum::Datum;
-use geom::Vec2;
 use geom::pymath::dist_312;
+use geom::{Milli, Vec2};
 use keepout::place::clash;
 use luaupage::{Map, Value};
 use seoul_core::archive::{Archive, Object};
@@ -41,6 +41,30 @@ const PAGES: &str = "studio/context";
 const COMPOUNDS: u32 = 8;
 /// The `Compounds` table's key.
 const KEY: &str = "Compounds";
+
+/// The parts whose centre may differ from the page by up to [`LIBM_CENTRE_TOL`] off macOS: (compound, part index,
+/// sourceId). Each is a guard post on the rail's midpoint, an exact half-milli tie (x = 1781.7135). The frozen Python
+/// wrote the page on the Mac, where `cos(radians(64.0016063842326))` (`compounds::plan::unit`) is Apple libm's
+/// 3fdc0ddc291b9532; glibc gives 3fdc0ddc291b9531, the correctly rounded value (the exact cosine lies 0.44 ulp above
+/// it). The post's x is then 409bd6da9fbe76c9 on the Mac, rounding to 1781.714, and 409bd6da9fbe76c8 under glibc,
+/// rounding to 1781.713. No tie rule reproduces the Mac's rounding across the page's other near-ties, so the page stays
+/// the Mac's and other targets allow these two parts' centres the one milli.
+const LIBM_TIE_PARTS: [(u32, usize, &str); 2] = [
+    (5, 531, "production.safety_guard.009"),
+    (5, 536, "production.safety_guard.010"),
+];
+/// The most a [`LIBM_TIE_PARTS`] centre may differ from the page off macOS, in thousandths: one lattice step.
+const LIBM_CENTRE_TOL: i64 = 1;
+
+/// Whether a part's centre agrees with the page's: exactly, or (off macOS, for a [`LIBM_TIE_PARTS`] part) within
+/// [`LIBM_CENTRE_TOL`] on each axis.
+fn centre_agrees(n: u32, k: usize, source_id: &str, got: [Milli; 3], want: [Milli; 3]) -> bool {
+    if got == want {
+        return true;
+    }
+    let tie_part = LIBM_TIE_PARTS.contains(&(n, k, source_id));
+    !cfg!(target_os = "macos") && tie_part && got.iter().zip(&want).all(|(g, w)| (g.0 - w.0).abs() <= LIBM_CENTRE_TOL)
+}
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -385,11 +409,17 @@ fn the_compound_models_are_the_pages() {
                 "{at}: Meta"
             );
             assert_eq!(model_path(rows, &g.model), model_path(&page, &p.model), "{at}: model");
+            let meta = &rows.meta[g.meta as usize - 1];
+            assert!(
+                centre_agrees(n, k, &meta.source_id, g.centre, p.centre),
+                "{at} ({meta:?}): centre {:?} against the page's {:?}",
+                g.centre,
+                p.centre
+            );
             assert_eq!(
-                (g.shape, g.centre, g.size, g.angles, &g.finish, &g.flags),
-                (p.shape, p.centre, p.size, p.angles, &p.finish, &p.flags),
-                "{at} ({:?})",
-                rows.meta[g.meta as usize - 1]
+                (g.shape, g.size, g.angles, &g.finish, &g.flags),
+                (p.shape, p.size, p.angles, &p.finish, &p.flags),
+                "{at} ({meta:?})"
             );
         }
         let gates = rows.rows(RowKey::Gates);

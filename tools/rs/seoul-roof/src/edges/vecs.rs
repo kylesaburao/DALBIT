@@ -71,10 +71,30 @@ pub fn dist(a: Vec3, b: Vec3) -> f64 {
     (d.x * d.x + d.y * d.y + d.z * d.z).sqrt()
 }
 
+/// A unit X whose plan parts are each smaller than this is plumb: the gimbal case of [`angles`], where yaw and roll
+/// trade and `atan2` of the plan parts' rounding noise picks any yaw. The noise comes from the shell's last bits, which
+/// differ between libms: RoofReturnSkyGate's glow fill 7 has X's plan parts exactly zero under Apple's libm and
+/// (-5.2e-15, -2.3e-14) under glibc's, which turned its yaw to -102.574 against the Python's 0. Far under any turn the
+/// lattice can show.
+const PLUMB_PLAN: f64 = 1e-9;
+
+/// A plumb X's plan part (under [`PLUMB_PLAN`]) as the exact zero the Mac's arithmetic gives: an exact zero keeps its
+/// sign, which the Python's `atan2` reads as yaw 0 or 180; noise becomes +0.0, the zero RoofReturnSkyGate's fill 7
+/// has on the Mac.
+fn plumb_plan_part(c: f64) -> f64 {
+    if c == 0.0 { c } else { 0.0 }
+}
+
 /// `angles(x, y)`: (yaw, pitch, roll) in degrees of the rows' transform whose local X and Y axes are the unit vectors
-/// x and y (square to each other).
+/// x and y (square to each other). A plumb X (within [`PLUMB_PLAN`]) has its plan parts zeroed first, so the yaw
+/// doesn't read rounding noise.
 #[must_use]
 pub fn angles(x: Vec3, y: Vec3) -> [f64; 3] {
+    let x = if x.x.abs() < PLUMB_PLAN && x.y.abs() < PLUMB_PLAN {
+        Vec3::new(plumb_plan_part(x.x), plumb_plan_part(x.y), x.z)
+    } else {
+        x
+    };
     let (xw, yw) = ([x.x, x.z, -x.y], [y.x, y.z, -y.y]);
     let pitch = xw[1].clamp(-1.0, 1.0).asin();
     let yaw = (-xw[2]).atan2(xw[0]);
@@ -93,6 +113,19 @@ mod tests {
     fn the_axes_of_a_level_member_along_y_turn_a_quarter() {
         let [yaw, pitch, roll] = angles(Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, 1.0));
         assert!((yaw - 90.0).abs() < 1e-12 && pitch.abs() < 1e-12 && roll.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_plumb_x_reads_its_plan_noise_as_zero() {
+        let y = Vec3::new(0.217_706_633_696_185_62, 0.976_014_252_787_670_5, 0.0);
+        let noisy = angles(Vec3::new(-5.2e-15, -2.3e-14, -1.0), y);
+        assert_eq!(noisy, angles(Vec3::new(0.0, 0.0, -1.0), y));
+        assert!(noisy[0] == 0.0 && (noisy[2] + 77.425_631_826_050_65).abs() < 1e-9);
+        let signed = angles(Vec3::new(-0.0, 0.0, -1.0), Vec3::new(-y.x, -y.y, 0.0));
+        assert!(
+            (signed[0] - 180.0).abs() < 1e-12,
+            "an exact -0.0 keeps the Mac's yaw: {signed:?}"
+        );
     }
 
     #[test]
