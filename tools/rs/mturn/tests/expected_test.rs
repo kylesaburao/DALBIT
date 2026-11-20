@@ -22,11 +22,22 @@ fn git(repo: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .arg("-C")
         .arg(repo)
-        .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "commit.gpgsign=false",
+        ])
         .args(args)
         .output()
         .unwrap();
-    assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     String::from_utf8(output.stdout).unwrap().trim().to_owned()
 }
 
@@ -69,11 +80,20 @@ fn fixture(name: &str) -> Fixture {
 }
 
 fn mturn(fixture: &Fixture, args: &[&str]) -> Output {
-    Command::new(MTURN).args(args).arg("--repo").arg(&fixture.dir).output().unwrap()
+    Command::new(MTURN)
+        .args(args)
+        .arg("--repo")
+        .arg(&fixture.dir)
+        .output()
+        .unwrap()
 }
 
 fn lines(output: &Output) -> Vec<String> {
-    String::from_utf8(output.stdout.clone()).unwrap().lines().map(str::to_owned).collect()
+    String::from_utf8(output.stdout.clone())
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect()
 }
 
 #[test]
@@ -111,8 +131,16 @@ fn candidates_list_the_sums_commits() {
     assert!(output.status.success());
     let got = lines(&output);
     assert_eq!(got.len(), 2, "{got:?}");
-    assert!(got[0].contains("last sums commits") && got[0].contains("Building"), "{}", got[0]);
-    assert!(got[1].starts_with(&fx.shas[2]) && got[1].ends_with("sums three"), "{}", got[1]);
+    assert!(
+        got[0].contains("last sums commits") && got[0].contains("Building"),
+        "{}",
+        got[0]
+    );
+    assert!(
+        got[1].starts_with(&fx.shas[2]) && got[1].ends_with("sums three"),
+        "{}",
+        got[1]
+    );
     let none = mturn(&fx, &["expected", "SkyMask", "--candidates"]);
     assert_eq!(lines(&none).len(), 1);
 }
@@ -122,7 +150,10 @@ fn no_base_fails() {
     let fx = fixture("nobase");
     let output = mturn(&fx, &["expected", "Context"]);
     assert!(!output.status.success());
-    assert_eq!(lines(&output), ["FAIL no base for Context: pass --base (or --candidates for hints)"]);
+    assert_eq!(
+        lines(&output),
+        ["FAIL no base for Context: pass --base (or --candidates for hints)"]
+    );
 }
 
 #[test]
@@ -133,7 +164,14 @@ fn an_unknown_root_fails() {
     let got = lines(&output);
     assert_eq!(got.len(), 1);
     assert!(got[0].starts_with("FAIL unknown root Attic"), "{}", got[0]);
-    for root in ["Building", "Context", "District", "VerticalSlice", "SkyMask", "GroundHall"] {
+    for root in [
+        "Building",
+        "Context",
+        "District",
+        "VerticalSlice",
+        "SkyMask",
+        "GroundHall",
+    ] {
         assert!(got[0].contains(root), "{}", got[0]);
     }
 }

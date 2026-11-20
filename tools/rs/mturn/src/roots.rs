@@ -13,12 +13,30 @@ pub struct Root {
 
 /// Every known root. The Context and the District share their sums file.
 pub const ROOTS: [Root; 6] = [
-    Root { name: "Building", sums: "studio/snapshots/building.sums" },
-    Root { name: "Context", sums: "studio/snapshots/context.sums" },
-    Root { name: "District", sums: "studio/snapshots/context.sums" },
-    Root { name: "VerticalSlice", sums: "studio/snapshots/vertical-slice.sums" },
-    Root { name: "SkyMask", sums: "studio/snapshots/skymask.sums" },
-    Root { name: "GroundHall", sums: "studio/snapshots/groundhall.sums" },
+    Root {
+        name: "Building",
+        sums: "studio/snapshots/building.sums",
+    },
+    Root {
+        name: "Context",
+        sums: "studio/snapshots/context.sums",
+    },
+    Root {
+        name: "District",
+        sums: "studio/snapshots/context.sums",
+    },
+    Root {
+        name: "VerticalSlice",
+        sums: "studio/snapshots/vertical-slice.sums",
+    },
+    Root {
+        name: "SkyMask",
+        sums: "studio/snapshots/skymask.sums",
+    },
+    Root {
+        name: "GroundHall",
+        sums: "studio/snapshots/groundhall.sums",
+    },
 ];
 
 /// The folders whose commits an expected diff lists, for every root (docs/ops/rules.md).
