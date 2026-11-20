@@ -884,7 +884,8 @@ smoke run (below) and the suites that build them: a suite whose own script sets 
 manifests) and the workspace-wide files but `check.sh`, so a generator's `--check` suite (such as `studio/player/tests/hud_icons.sh`
 for `hudicons`) runs when its code changes; under a hold that leaves such a suite out, a changed file it builds makes the
 branch land after the clear (`held_builds`). A file-name glob in a read (`studio/context/SeoulPlanTowers*.luau`) reads
-the files of its folder it matches, not the folder. `tools/dash/` is a
+the files of its folder it matches, not the folder. An sh suite whose own code (not a comment) sets `READS=repo` reads the whole repo, so a change to any file selects
+it (`studio/gates/tests/no_absolute_paths.sh`). `tools/dash/` is a
 suite root beside `studio/`: its tests are suites named by their full paths, and a change there no suite is found to
 read runs all of them. The process scripts (`PROCESS_SCRIPTS`, `PROCESS_CRATES`: `tools/land.sh`,
 `tools/director/places.sh`, `studio/gates/machine_lock.py`, `studio/gates/hold.py`, run_suites and which_suites with
