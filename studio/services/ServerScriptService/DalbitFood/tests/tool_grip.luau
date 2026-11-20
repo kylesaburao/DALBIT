@@ -76,6 +76,7 @@ local EatHeldModel = Stage.load(ehmSrc, "EatHeldModel", {
 	["./EatNames"] = EatNames,
 	["./HeldSize"] = HeldSize,
 	["./HeldTools"] = HeldTools,
+	["./TipGrip"] = require("../TipGrip"),
 	["./ToolGrip"] = ToolGrip,
 	["../../ReplicatedStorage/DalbitFood/FoodMeshModels"] = MeshModels,
 }, {}, warnings)
@@ -738,7 +739,10 @@ local function near(actual: number, expected: number, what: string)
 		error(string.format("%s: expected %g, got %g", what, expected, actual), 2)
 	end
 end
--- the piece keeps its built size (HeldScale only) and the tips sit at its low end along x, the rest reaching out
+-- pinched at one end (the user, brief 72): the piece keeps its built size (HeldScale only) and lies along the sticks
+-- (the tips' -z), its near end the grip share back from the tips, the rest reaching on past them, centred between the
+-- sticks. The stand-in CFrame drops turns (wrap_stage), so a part's length, its built x (Size.X), is read along z
+-- where TipGrip laid it; the turn itself is tests/tip_grip.luau's
 local function keepsSizeGrippedAtEnd(parts, what: string)
 	eq(#parts, 3, what .. ": the recipe's three parts")
 	local tip = CFrame.new(0, 0, -V.Chopsticks.L)
@@ -746,10 +750,12 @@ local function keepsSizeGrippedAtEnd(parts, what: string)
 	for i, p in parts do
 		eq(p.Size, Vector3.new(2, 0.02, 0.02) * HELD_SCALE, what .. ": part " .. i .. " at its built size, HeldScale")
 		local at = tip:ToObjectSpace(p.CFrame)
-		lo, hi = math.min(lo, at.x - p.Size.X / 2), math.max(hi, at.x + p.Size.X / 2)
+		lo, hi = math.min(lo, at.z - p.Size.X / 2), math.max(hi, at.z + p.Size.X / 2)
+		near(at.x, 0, what .. ": part " .. i .. " between the sticks")
+		near(at.y, 0, what .. ": part " .. i .. " in the sticks' plane")
 	end
-	near(lo, -GRIP_SHARE * EXTENT * HELD_SCALE, what .. ": the low end is the grip share behind the tips")
-	near(hi, (1 - GRIP_SHARE) * EXTENT * HELD_SCALE, what .. ": the rest reaches out past them")
+	near(hi, GRIP_SHARE * EXTENT * HELD_SCALE, what .. ": the near end is the grip share back from the tips")
+	near(lo, -(1 - GRIP_SHARE) * EXTENT * HELD_SCALE, what .. ": the rest reaches on past them along the sticks")
 	assert(hi - lo > math.max(V.Morsel.W, V.Morsel.H, V.Morsel.L), what .. ": longer than a morsel")
 end
 

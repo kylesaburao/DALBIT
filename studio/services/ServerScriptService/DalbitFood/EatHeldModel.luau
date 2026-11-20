@@ -8,8 +8,9 @@
 -- table draws it (TableDetail's full), at the utensil's tip as a Model named EatNames.PART.Morsel. A morsel-sized
 -- item (a Morsel or Side recipe: a morsel, a side, a spoonful) is fitted to Kit.Food.Eat.Morsel's longest side (never
 -- made larger), the tips at its centre; a grill piece of any length (a platter's strip, a whole or cut grill Piece), a
--- leaf and a wrap (the Piece, Leaf and Wrap recipes) keep their own size, the tips pinching them near their low end along
--- their longest axis (Kit.Food.Eat.TipGripShare of it in), the rest reaching out from there.
+-- leaf and a wrap (the Piece, Leaf and Wrap recipes) keep their own size and are pinched at one end (the user, brief
+-- 72): TipGrip lays them lengthwise, the longest side along the sticks, the thinnest across the gap between them, the
+-- tips Kit.Food.Eat.TipGripShare of the length in from the near end and the rest reaching on past the tips.
 -- By its source: an entry standing as EatNames.KIND.Morsel (a morsel,
 -- side or wrap laid on a plate or minted for a Tool) or as a taken grill piece (Eat.Piece) is its own recipe on its own
 -- attributes; a platter's strip (KIND.Meat) is a Piece on the raw strip's Grill attributes (the platter's cut and class,
@@ -75,6 +76,7 @@ local EatNames = require("./EatNames")
 local HeldSize = require("./HeldSize")
 local HeldTools = require("./HeldTools")
 local FoodMeshModels = require("../../ReplicatedStorage/DalbitFood/FoodMeshModels")
+local TipGrip = require("./TipGrip")
 local ToolGrip = require("./ToolGrip")
 
 local KIND, PART, RECIPE = EatNames.KIND, EatNames.PART, EatNames.RECIPE
@@ -478,43 +480,46 @@ function EatHeldModel.install(world: any, m: any)
 		return nil, false
 	end
 
-	-- where the tips pinch a piece that keeps its own size, in its pivot's space: its parts' box's centre, but along its
-	-- longest axis V.TipGripShare of that side in from the low end
-	local function endGrip(list: { Inst }, pivot: any): any
+	-- the parts' box in `frame`'s axes (each part's turn counted): its low and high corners
+	local function boxIn(list: { Inst }, frame: any): ({ number }, { number })
 		local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
 		for _, p in list do
-			local at, half = pivot:ToObjectSpace(p.CFrame).Position, p.Size * 0.5
+			local rel, half = frame:ToObjectSpace(p.CFrame), p.Size * 0.5
+			local c, x, y, z = rel.Position, rel.XVector, rel.YVector, rel.ZVector
 			for i, axis in AXES do
-				lo[i], hi[i] = math.min(lo[i], at[axis] - half[axis]), math.max(hi[i], at[axis] + half[axis])
+				local reach = math.abs(x[axis]) * half.X + math.abs(y[axis]) * half.Y + math.abs(z[axis]) * half.Z
+				lo[i], hi[i] = math.min(lo[i], c[axis] - reach), math.max(hi[i], c[axis] + reach)
 			end
 		end
-		local long = 1
-		for i = 2, #AXES do
-			long = if hi[i] - lo[i] > hi[long] - lo[long] then i else long
-		end
-		local g = {}
-		for i = 1, #AXES do
-			g[i] = if i == long then lo[i] + (hi[i] - lo[i]) * V.TipGripShare else (lo[i] + hi[i]) / 2
-		end
-		return Vector3.new(g[1], g[2], g[3])
+		return lo, hi
 	end
 
 	-- the piece at the utensil's tip, named PART.Morsel: each part's full size and place about the tip kept on it, and
 	-- the tip's place on the utensil's held part kept on the piece (fullAtAttr), so a trim scales the whole piece about
-	-- the tip. A piece that keeps its own size (`keeps`: a strip, a leaf, a wrap) is gripped by its end (endGrip); any
-	-- other is no longer than a morsel's longest side, the tips at its centre
-	local function mount(piece: Inst, model: Inst, tip: any, primary: Inst, keeps: boolean)
+	-- the tip. A piece that keeps its own size (`keeps`: a strip, a leaf, a wrap) is pinched at one end, laid along the
+	-- sticks by TipGrip (`across`: the axis of the tip's frame the sticks lie apart along); any other is no longer than a
+	-- morsel's longest side, the tips at its centre
+	local function mount(piece: Inst, model: Inst, tip: any, primary: Inst, keeps: boolean, across: { number })
 		local M = V.Morsel
 		local extent = piece:GetExtentsSize()
 		local longest, fit = math.max(extent.X, extent.Y, extent.Z), math.max(M.L, M.W, M.H)
 		local k = if keeps or longest <= fit then 1 else fit / longest
 		local pivot = piece:GetPivot()
 		local list = parts(piece)
-		local grip = if keeps then endGrip(list, pivot) else Vector3.zero
+		local lay: TipGrip.Lay? = nil
+		if keeps then
+			local lo, hi = boxIn(list, pivot)
+			lay = TipGrip.lay(lo, hi, V.TipGripShare, across)
+		end
+		local turn = if lay ~= nil
+			then CFrame.fromMatrix(Vector3.zero, vector(lay.right), vector(lay.up), vector(lay.back))
+			else CFrame.identity
 		for _, p in list do
 			local rel = pivot:ToObjectSpace(p.CFrame)
 			local from = rel.Position
-			local at = rel.Rotation + Vector3.new((from.X - grip.X) * k, (from.Y - grip.Y) * k, (from.Z - grip.Z) * k)
+			local at = if lay ~= nil
+				then CFrame.new(vector(TipGrip.place(lay, listOf(from)))) * turn * rel.Rotation
+				else rel.Rotation + from * k
 			p.Size = p.Size * k
 			p.CFrame = tip * at
 			p.Anchored = true
@@ -561,7 +566,7 @@ function EatHeldModel.install(world: any, m: any)
 			primary = stick
 			local piece, keeps = tipPiece(source, kind)
 			if piece ~= nil then
-				mount(piece, model, tip, primary, keeps)
+				mount(piece, model, tip, primary, keeps, TipGrip.across(boxIn(parts(model), tip)))
 			else
 				plain()
 			end
