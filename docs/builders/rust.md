@@ -46,6 +46,22 @@ delete the heavy kinds"; rule-guarding suites "Cut to small checks").
 - **Follow-ups outside rust's scope** (frozen Python or the director's files): studio/gates/hold.py and its test,
   seoul_plan.py's hold_refusal, tools/dash/observe.py's hold view, places.sh's `hold` subcommand, DIRECTOR.md:36, and
   the hooks' `mhold land` mentions.
+- **Brief 83, tools over agents** (`docs/prompts/83-tools-over-agents.md`; started 2026-11-20 by director dir6, then
+  handed to a fresh rust builder). For every item: an offline test, `land.sh --dry-run`, then the sha to the director,
+  who pushes.
+  - **Item 1, write turn scripts:** no code yet. The director wants a short design first: the command, its inputs, the
+    scripts it emits, and the existing check each script ends on. An Opus survey helper was started for it (read-only:
+    moonlight-writer.md, build.md "Recipes", gates.md, how a root's last live build is recorded). Its design goes to the
+    director before any code, with up to 5 questions for the user. If its hand-back is lost, rerun that survey.
+  - **Item 2, expected diff:** waits for item 1's design, since it is item 1's input.
+  - **Item 3, `land.sh --sha <sha|range>`:** a Sonnet implementer is on branch `rust-83-land-sha`, worktree
+    `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-rust-83-land`. It is based on `rust-land-trim` 58afa5585, so it lands
+    after the trim at the close-up. The DIRECTOR.md edit is a diff in the old rust session's scratchpad, `83/director.diff`.
+  - **Item 4, upload id fill:** a Sonnet implementer is on branch `rust-83-idfill`, worktree
+    `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-rust-83-idfill` (origin/main). The real export is
+    `/Users/kyle/Documents/MOONLIGHT/uploads/food-72/UPLOAD_CSV.csv` (header `Name,Asset ID,Asset Type,Date
+    Modified,Creator`), and its fixtures use a placeholder Creator.
+  - The implementers report to the director by hand-back. Check each branch's log and worktree state before resuming.
 - **Waiting:** the regenerated-page stop.
 - **Superseded branches** (keep, don't land): `rust-land-step4-overlap` 922019a81, `rust-places-symlink-probe`
   92615c69d, `rust-62-plan-fail`, `rust-check-scope-prerebase`, `rust-land-simple` (its mwatch draft is folded into
