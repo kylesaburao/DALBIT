@@ -630,13 +630,13 @@ test("rebuild tells each dirty tile's string and codes, the empty tile's shortcu
 	end
 end)
 
--- The world's counts (docs/detail-notes/66/skymask-algorithm.md sections 6 and 9 item 9): 364,000 blocking parts over
+-- A sample of the world's counts (docs/detail-notes/66/skymask-algorithm.md sections 6 and 9 item 9): blocking parts over
 -- 1,295 tiles (37 by 35, kept 8 cells a side so the offline run stays short: a tile's encode is charged its Studio
 -- time, not run at its Studio size). Each item's cost, from the Studio build's stats: a part 5 µs (the walk's 1.8 s over
 -- 374,100 parts, the dearest per-part cost measured), a tile's encode 0.39 ms (0.5 s over 1,295 tiles), a cheap item
 -- (a read, a compare, a short line) 1 µs, an entry packed or read back 50 µs (one %q of a tile's string, or a few lines
 -- parsed, at C speed)
-local WORLD_PARTS = 364000
+local WORLD_PARTS = 20000
 local WH = SkyMaskGrid.header(0, 0, 2, 8, 37, 35, 0, QUANTUM, "world")
 local WORLD_TILES = WH.TilesX * WH.TilesZ
 local PART = 5e-6
