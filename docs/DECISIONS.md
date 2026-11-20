@@ -2530,3 +2530,10 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   each guard a rule the user stated (flash_cap, the rave and laser_* suites, the sky mask, prompt text and the rest in
   rust's audit) are "Cut to small checks (Recommended)": each keeps checking its rule on a small sample and fits the
   budget; none is exempt.
+
+- **2026-11-19, the gate's cache keeps several entries per file (the user, asked by director dir6):** rust found the gate
+  re-analyzing about 600 files on every Kit-touching landing, because its cache kept one entry per file and the head's
+  run evicted the base's. "Yes, I'll apply it (Recommended)": each key becomes its own cache item, newest 8 per file kept,
+  an exception to rules.md "Computed-result cache" for the gate only; checks, counts and ratchet unchanged. The user
+  applies it. The gate binary from the shared prebuilt cache: "Don't apply (Recommended)" (an unprotected cache would let
+  any agent swap the gate's program); the gate keeps building from its protected source.
