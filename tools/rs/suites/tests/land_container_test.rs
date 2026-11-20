@@ -11,7 +11,8 @@
 //! - `a_stopped_daemon_is_skipped`: `docker info` failing gives the one skip line.
 //! - `no_compose_file_is_skipped`: the tree has no docker/compose.yaml.
 //! - `a_pass_runs_the_build_then_the_same_checks`: the build and the run go through the holder, the run names the
-//!   suites list and check.sh, MOONLIGHT_ROOT is the main checkout's parent, and the line says what ran.
+//!   suites list and check.sh (with the checkout's own CARGO_TARGET_DIR in the container's cache volume), MOONLIGHT_ROOT
+//!   is the main checkout's parent, and the line says what ran.
 //! - `a_checkout_outside_the_root_is_mounted`: with MOONLIGHT_ROOT elsewhere the run adds `-v <checkout>:<checkout>`;
 //!   inside the root it adds none.
 //! - `a_failed_build_or_check_stops_naming_its_phase`: `container: FAIL at build` and `... at checks` with the last
@@ -230,7 +231,11 @@ fn a_pass_runs_the_build_then_the_same_checks() {
     assert!(build < check, "{log}");
     assert!(log.contains(&format!("HOLD {root}: ")), "{log}");
     assert!(
-        log.contains("tools/rs/bin/run_suites --only a/b.sh --known-red && ./tools/rs/check.sh"),
+        log.contains(&format!(
+            "tools/rs/bin/run_suites --only a/b.sh --known-red && \
+             CARGO_TARGET_DIR=$MOONLIGHT_MAIN/cache/container-check-targets/{} ./tools/rs/check.sh",
+            format!("{root}/main").replace('/', "-")
+        )),
         "{log}"
     );
     assert_eq!(
