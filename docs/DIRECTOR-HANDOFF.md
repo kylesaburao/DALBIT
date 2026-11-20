@@ -159,7 +159,7 @@ Every earlier live state, pause and close-up is in `DIRECTOR-HANDOFF-history.md`
   blank ids (agents' job now, check before uploading, some rows reuse earlier ids): cosmetics-new 14, -shop-tongs 25,
   one each in -premium, -shop-chopsticks, -shop-face, -shop-hand. Approved upload dirs: `uploads/pass2-images`,
   `k-bbq-roblox/studio/anim/out` (others go to the user).
-- Brief 72 pass 2 live in MOONLIGHT (2026-11-20, main 13ec58374, area file afeb34adb): templates 594/594/572; Play
+- Brief 72 pass 2 live and saved in MOONLIGHT (2026-11-20, main 13ec58374, area file afeb34adb): templates 594/594/572; Play
   passed 5 of 5 (service tray by live state, its capture too dark). 18 bulk-import leftover Models removed from
   Workspace's root (the user's yes). Untraced: console `rbxassetid://203785492` type mismatch (predates the turn).
 - Brief 84 done through item 10 (main c9e57f4ea, 2026-11-20): the Windows desktop runs a visible Claude in WSL2 Ubuntu,
