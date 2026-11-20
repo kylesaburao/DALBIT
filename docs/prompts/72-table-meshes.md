@@ -144,3 +144,5 @@ Round 3, stages of consumption (2026-11-16):
 Asked by director dir6 for meshes: the liquids take their colour from Kit.Food.Models.Finish only. Answer "Change all":
 Beer about (236,140,12) golden lager; Somaek about (238,214,130) pale straw (both SmoothPlastic, opaque); WalnutSmoke
 Mix 0.25 to 0 (pure Walnut); OxbloodNegroni Mix 0.3 to 0.1; UmbraOldFashioned a deeper amber.
+Palette (the user, 2026-11-19, "Add a lager colour", asked because the frozen Palette capped beer at (202,115,57)): add
+one Palette colour, golden lager (236,140,12), used for Beer and Somaek.
