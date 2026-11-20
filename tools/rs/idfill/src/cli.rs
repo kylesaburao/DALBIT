@@ -15,7 +15,7 @@ usage:
       there is filled from Studio: the snippet that reads the Models' MeshIds is written to --snippet (default
       upload_ids_studio.luau beside the list); run it with execute_luau, save the printed lines to a file and run again
       with --studio <file>. The list, with ids filled, is written to --out (default upload_ids.<tsv|md> beside the
-      list; an --out file that exists is never overwritten (FAIL, exit 1, the file untouched) unless --force is given).
+      list; an output file that exists is never overwritten (FAIL, exit 1, the file untouched) unless --force is given).
       The last line is `PASS <n> filled` (exit 0) or `FAIL <n> unmatched` (exit 1).
   idfill --help
       This text.
