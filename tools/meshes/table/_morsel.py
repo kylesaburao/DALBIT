@@ -21,8 +21,8 @@ the piece as its modeller built it in one boolean (no closing or seating first).
 log gets a line per closing and per cut ("m7 ...").
 
     Cut(whole, soft_rim, drop_loose, sliver, keep, inset)  how a bite is cut; PARTS (the default), SOFT_RIM, WHOLE
-    banchan_piece(ctx, name, key, seed, count, apart, lift, smooth, align) -> (obj, inside material): a banchan
-                                               kind's piece
+    banchan_piece(ctx, name, key, seed, count, apart, lift, smooth, align, tint) -> (obj, inside material): a
+                                               banchan kind's piece
     plated_owner(food)                         the plated helper module serving a menu key
     plated_piece(ctx, name)                    -> (obj, inside material): the variant's plated food's morsel
     layered_inside(name, outer, middle, band, rough) a cut-face material: an outer layer round a middle one (a filled
@@ -161,16 +161,20 @@ def _heading(part, slot):
     return math.atan2(d[1], d[0])
 
 
-def banchan_piece(ctx, name, key, seed, count=1, apart=0.0, lift=0.0, smooth=0, align=None):
+def banchan_piece(ctx, name, key, seed, count=1, apart=0.0, lift=0.0, smooth=0, align=None, tint=None):
     """A banchan kind's piece (m1's sculpt and materials) as an object, and the material for its bitten inside.
     count: pieces held together (the parts morsel's two bean sprouts; a wad of spinach), each laid `apart` studs to the
     side and `lift` of the first's height higher than the one before, turned a little apart. smooth: subdivision
     levels (a thin slice of garlic is a smooth curve, not its sculpt's facets). align: a slot name; each piece is
-    first turned so its faces in that slot lie toward +x (the sprouts' heads all at one end)."""
+    first turned so its faces in that slot lie toward +x (the sprouts' heads all at one end). tint: {slot: (toward
+    slot, share)}; each slot colour _banchan_look.colours gives is pulled that share toward another before the look
+    and the inside use it (a held piece seen close, where the dish's pale patches read as blotches)."""
     from . import _banchan, _banchan_kinds, _banchan_look, _field
 
     kind = _banchan_kinds.KINDS[key](ctx.values, ctx.values["Models"])
     colours = _banchan_look.colours(_Variant(ctx, banchan_finish(ctx)), kind)
+    for slot, (toward, share) in (tint or {}).items():
+        colours[slot] = [a + (b - a) * share for a, b in zip(colours[slot], colours[toward])]
     parts = []
     for i in range(count):
         p = kind.piece(np.random.default_rng(seed + i), _field.Noise(seed + i), 1.0)
