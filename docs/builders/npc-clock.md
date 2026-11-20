@@ -5,7 +5,7 @@ Test place: TestPlace (placeId 135283198056591, port 34874), served checkout `..
 (moved by npc-clock with `places.sh move`, size compare clean; the leftover `DalbitClub.SeoulLookData` is deleted).
 The player spawn there has no floor under it: Play briefs teleport the player onto the building.
 
-## Live state (dir5, 2026-11-17)
+## Live state (dir6, 2026-11-19)
 - Landed: skycar-desk 9541169b1 (greet spot in front of the bay stand; positions PASS in sky-car's TestPlace2 Play; the
   host greet is one item of the next MOONLIGHT Play). batch1 (this landing): F4-06 lent star returns after
   Kit.Celeb.LentLimit; NPC bites/sips call FoodBus.npcBite (food's side lands later on food-72-npcbite, its 72 Play has
@@ -17,10 +17,9 @@ The player spawn there has no floor under it: Play briefs teleport the player on
 - Dropped from batch1: B2 (`npc-clock/b2` e4c844260, PlanMemo): it also serves ECLIPSE crowd walks (beyond the house
   scope) and a club rebuild doesn't clear it. Redo: scope the memo to house walks. Fix list: the ECLIPSE floor-150
   waypoint near plan (184,170) where dancers stick (pre-existing, also in the 2026-11-06 raw Play log).
-- Pushed, not landed (each on batch1's base 97e30ac49, own luau tests only): `npc-clock/f4-89` 043f59345 (F4-08 leader
-  ignores its members; F4-09 BuildRetry, new Kit.Npc.BuildRetry), `npc-clock/f4-1012` 750b11ba4 (PoseHold, BoardSpots,
-  Machine.abandon), `npc-clock/npcdebt2` c2879216b (LifeWarm/LifeDeps casts), `npc-clock/skycar-join` a80516ae4 (on
-  f4-89; SkyCarBodies.join per house body via SkyCarJoin). Next: batch2 of these, numerics regen (Kit key), one Play.
+- batch2 landed 7b43d1cb9 (dir5, 2026-11-17; record in "batch2" below): f4-89, f4-1012, npcdebt2, skycar-join and the
+  B2 redo. Their branches and worktrees are spent. test-budget landed at b61979a71 (dir6 checked it on main).
+  ledge-open is on main; no-flip is folded in by food (GrillAnim.flip gone, FoodBus.GrillSeam on main).
 - B3 follow-ups (lift guests, sky car guests, club and streets threads) and A1 are parked by the director.
 - Worktrees live beside the repo: k-bbq-roblox-npc-<name>.
 
