@@ -140,7 +140,7 @@
   gust-lobby fit-out package (a later turn), the Sky Garden (brief 67, deferred). Step 4 stays off main until turn 3
   (the director); the test-place look (step 3) builds from b6-66-step4 plus gust-sky's building.
 - **Step 4: done, unlanded** (implementer aa235075227518e8f, finished): branch `b6-66-step4` head b3e91d754 (on
-  5392b587d; main has moved only by docs since), worktree /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-turn.
+  5392b587d; main has moved only by docs since), worktree $MOONLIGHT_ROOT/k-bbq-roblox-b6-turn.
   - GUST's lifts retired: both stops' lobbies, shell, pit, rows and walk; `stops::has_core_bank` is the one rule. The
     junction storey's volume (key "Junction"), the heads, Below's landings, LobbyOpenings and the street portal stay.
   - The house G hall's core shell: `game/ground/house_hall.rs` `HALL` (box x -18..18, z -24..24 in the study frame;
@@ -154,7 +154,7 @@
     2,032 elements. NEEDLE and SKY GATE are unchanged.
   - seoul-below's fixture copy of towers.json is stale (b5's).
 - **Running helper (message by id; its report routes to the new b6):**
-  - `ae81cdd8d121f9424` (Opus implementer), worktree /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-fitout, branch
+  - `ae81cdd8d121f9424` (Opus implementer), worktree $MOONLIGHT_ROOT/k-bbq-roblox-b6-fitout, branch
     `b6-66-facade`: the J facade's skeleton behind one off switch: the Junction keep-out narrowed to the building's
     plate (plus the upper deck band) from Kit's BuildingFrame and Plan; the warm prism (Gust html 836, is_junction_glow)
     replaced through GameObject JunctionGlazing; an empty package game/junction/ with submodules for b7's classes;

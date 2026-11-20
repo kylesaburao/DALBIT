@@ -233,8 +233,8 @@ services and analyzer.
 
 ## Captures (Stage 1, the prototype; both sent to the director)
 
-- `/Users/kyle/Desktop/k-bbq-roblox/docs/detail-captures/5c1-w3-proto-01-wave.jpg`
-- `/Users/kyle/Desktop/k-bbq-roblox/docs/detail-captures/5c1-w3-proto-02-wave.jpg` (half a wavelength later)
+- `<repo>/docs/detail-captures/5c1-w3-proto-01-wave.jpg`
+- `<repo>/docs/detail-captures/5c1-w3-proto-02-wave.jpg` (half a wavelength later)
 - Camera for both: world (212, 1, −158) → (194, 15.4, −176), from the pit floor at max amplitude.
 - The live truss and flat strips are in frame, because the live building was unchanged.
 - The rings in these captures are the faceted Stage 1 version (17 and 49 segments).

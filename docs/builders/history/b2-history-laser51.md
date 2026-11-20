@@ -99,6 +99,6 @@ tool speed is in `docs/builders/b11-show-tools.md`.
 - Brief 50 item 1's held-out panel row returns in b1's brief 54 pane.
 - The ECLIPSE obstacle builder (halo fixtures, line arrays) moves to client code with b1's ECLIPSE rebuild prep.
 
-## Worktrees (keep; all under `~/Documents/MOONLIGHT/`)
+## Worktrees (keep; all under `$MOONLIGHT_ROOT/`)
 `k-bbq-roblox-b2-r1b`, `-b2-51s0`, `-b2-51s1`, `-b2-51s3`, `-b2-51s4`, `-b2-51s5a`, `-b2-51s5b`, `-b2-51s6`,
 `-b2-beamfix`, `-b2-aimfix`, `-b2-handoff`. Every branch is pushed; only 5a and 5b hold work not on main.

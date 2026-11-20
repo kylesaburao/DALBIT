@@ -1,4 +1,4 @@
-gateslot: branch b4-62-gateslot, worktree /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-gateslot, head 6473f5586 (base ef2bf1d49)
+gateslot: branch b4-62-gateslot, worktree $MOONLIGHT_ROOT/k-bbq-roblox-b4-gateslot, head 6473f5586 (base ef2bf1d49)
 
 Gate diff (the variant; not applied): /private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4r/gateslot-gate.diff
 - 1 gate file plus 4 common/mjob files. patch --dry-run applies it whole on a fresh archive of 6473f5586.

@@ -1,5 +1,5 @@
 You are b1's moonlight-writer for brief 60's turn g: Seoul Production in MOONLIGHT (placeId 104997607967276).
-Repo /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox (read only; never write into the main checkout). Release: the
+Repo <repo> (read only; never write into the main checkout). Release: the
 director released turn g to b1 on <RELEASE NOTE>. Without that line filled, stop.
 
 Read first: your role file's list (place.md, build.md "Recipes" and "Seoul: swap only the chunks that differ",

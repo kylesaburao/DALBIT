@@ -14,7 +14,7 @@ DALBIT group, and send the director each animation's name and id.
 Brief 61 (monetization), everything at once (the user: one request when every batch is ready). Send m1 every id by name.
 
 1. **Game passes** on the Creator Dashboard for MOONLIGHT (name / Robux / description). Each pass and product's icon is
-   in `/Users/kyle/Documents/MOONLIGHT/uploads/icons-61/` (512 px PNGs; `upload_list.md` there names each file).
+   in `$MOONLIGHT_ROOT/uploads/icons-61/` (512 px PNGs; `upload_list.md` there names each file).
    Ready: every icon showing a cosmetic with a mesh is rendered from that mesh (brief 61 item 113).
    - VIP / 499 / The gold VIP title, the VIP set (gold moon chopsticks, gold moon cup, VIP crescent pin, midnight velvet scarf), 1.5x MOON from play, a free confetti moment every day and first call on the ECLIPSE VIP booths.
    - DOUBLE MOON / 299 / Earn 2x MOON from everything you do in MOONLIGHT. 3x with VIP.
@@ -47,7 +47,7 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
    job tools' two gestures (brief 61 item 104). Save each under its own name and send the director both ids; until then
    each gesture is skipped.
 4. **Cosmetic meshes and textures** (mb3, main 3ea3fb607): 265 files, 95 meshes (.fbx) and 170 images (.png), in 13
-   folders under `/Users/kyle/Documents/MOONLIGHT/uploads/`, in this order: cosmetics-vip, cosmetics-premium,
+   folders under `$MOONLIGHT_ROOT/uploads/`, in this order: cosmetics-vip, cosmetics-premium,
    cosmetics-shop-chopsticks, -shop-cup, -shop-tongs, -shop-plate, -shop-pin, -shop-neck, -shop-head, -shop-face,
    -shop-pocket, -shop-hand, cosmetics-new. In Studio (MOONLIGHT): View > Asset Manager > Bulk Import, under the DALBIT
    group, names exactly as in each folder's `upload_list.md`; images need their Image ids, not Decal ids. Then export

@@ -217,7 +217,7 @@ The scratchpad files named below (the draft and snaptest/test.luau) were session
 
 ### Branch `5s` state and release checklist (b1, 2026-10-29)
 
-Branch `5s` (pushed), in worktree /Users/kyle/Desktop/k-bbq-roblox-5s:
+Branch `5s` (pushed), in worktree $MOONLIGHT_ROOT/k-bbq-roblox-5s:
 - cfbda66: Snapshot rows/diff (code). The Snapshot draft above is already on the branch.
 - 7208906, 155c46c: Kit.structural, the constructor calls, locks.luau (code, subagent).
 - 89dbdcf: docs only (TOOLING snapshot recipes and the Structural lock entry, BUILDER's snapshot lines, README §17 items 5/7/8). If it conflicts with b2's record step, drop it and redo it after the rebase.

@@ -32,7 +32,7 @@ sources, which the sampler checks against each other:
 
 ## Rerun
 
-Never from inside the repo and never with network; node is `/Users/kyle/.nvm/versions/node/v26.9.0/bin/node`. With
+Never from inside the repo and never with network; node is `~/.nvm/versions/node/v26.9.0/bin/node`. With
 `<scratch>` a scratch folder outside the repo and `<crate>` this crate's folder:
 
 1. `git -C <repo> show b6a96f5a4:docs/detail-notes/64/facade-3d.html > <scratch>/facade-3d.html`

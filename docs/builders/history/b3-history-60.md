@@ -90,7 +90,7 @@ b3's durable state (docs/builders/README.md). Written 2026-11-07 at the session 
 over at 017a21d9). The earlier b3 areas are in `b3-history-showcore.md` (briefs 41 and 42) and `b3-history-ordering.md`.
 
 ### The area
-- **Test place:** TestPlace3 (Rojo 34875, checkout `~/Documents/MOONLIGHT/k-bbq-roblox-testplace3`). No Studio work
+- **Test place:** TestPlace3 (Rojo 34875, checkout `$MOONLIGHT_ROOT/k-bbq-roblox-testplace3`). No Studio work
   was needed this session.
 - **Owns:** the Seoul stadium roof (`studio/context/seoul_roof*.py`), the towers' feet apron
   (`seoul_towers_lobby_design.apron`), the Site's tower-face beds (`seoul_landscape*.py`), the outside seat and feet
@@ -177,7 +177,7 @@ replacement (director-1). Earlier b3 work (brief 59 forks and tie) is in `docs/b
   NEEDLE's 001 and 002 are housed; GUST's 005 and 006 are housed in pilasters.
 - **The lobby refit:** `seoul_towers_lobby_design*`, plus `seoul_towers_lobby_hall`. The hall sits behind the collar,
   the passage runs through JB.opening, and the street door comes from `site(ctx).door`.
-- **Test place:** TestPlace3 (placeId 115358272845375, Rojo 34875, checkout `~/Documents/MOONLIGHT/k-bbq-roblox-testplace3`,
+- **Test place:** TestPlace3 (placeId 115358272845375, Rojo 34875, checkout `$MOONLIGHT_ROOT/k-bbq-roblox-testplace3`,
   which only the director moves). It's at b3-60-needle-rebased 2975f607, and these are built in Edit and not saved:
   - ScratchNeedle (27,151 parts);
   - Compare_Needle_Massing (the massing NEEDLE plus the drum, from `Massing59_K`);

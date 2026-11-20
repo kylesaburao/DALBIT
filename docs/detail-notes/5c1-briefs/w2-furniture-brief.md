@@ -1,6 +1,6 @@
 # Phase 5c1 writer brief W2 (from BA2): the ECLIPSE furniture families and dressing
 
-You write Kit and Build code for BA2, the phase 5c1 builder (ECLIPSE detail) of Dalbit. The repo is /Users/kyle/Desktop/k-bbq-roblox. W1 has finished the rig (read its report section in this brief's appendix, if present, and its code: Build/Club.luau and Build/ClubRig.client.luau, plus the Kit entries it added). You are now the only writer of studio/build/Kit.luau and studio/build/Build*.luau. Don't touch render_plan.py or Plan.luau: the plan constants are final (read studio/build/Plan.luau).
+You write Kit and Build code for BA2, the phase 5c1 builder (ECLIPSE detail) of Dalbit. The repo is <repo>. W1 has finished the rig (read its report section in this brief's appendix, if present, and its code: Build/Club.luau and Build/ClubRig.client.luau, plus the Kit entries it added). You are now the only writer of studio/build/Kit.luau and studio/build/Build*.luau. Don't touch render_plan.py or Plan.luau: the plan constants are final (read studio/build/Plan.luau).
 
 ## Rules (binding): the same as W1's
 Read /private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox/837e7afd-e3d5-4aec-8566-ca77fcd1d430/scratchpad/5c/w1-rig-brief.md, sections "Rules" and "Read first". In short:

@@ -101,7 +101,7 @@
 
 **User:**
 
-> Create a detailed prompt for Claude to implement this build in Roblox. It should interview the user on placement in the existing place. The path of the artifact will be `/Users/kyle/Downloads/Seoul_2100_Complete_Self_Contained.zip`
+> Create a detailed prompt for Claude to implement this build in Roblox. It should interview the user on placement in the existing place. The path of the artifact will be `~/Downloads/Seoul_2100_Complete_Self_Contained.zip`
 
 **Assistant response:** Supplied a complete fifteen-section Claude Code implementation brief for a Roblox project. It directs read-only project/archive reconnaissance; mandatory user interview about world-space placement, orientation, scale, preservation, urban integration, interior scope, performance target and priorities; a second approval gate for the placement/integration proposal; semantic metric-Z-to-Roblox-Y reconstruction; stable IDs; Part/MeshPart strategies; reusable production architecture; functional event controls; operations; validation; and phased execution. It specifically forbids silently building at the world origin or modifying the current place before approval. **The complete implementation prompt is preserved in `../handoff/CLAUDE_ROBLOX_IMPLEMENTATION.md`.** The target path is retained verbatim.
 

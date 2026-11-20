@@ -1,7 +1,7 @@
 -- Golden cases for ECLIPSE's moving heads, from the code's own maths (brief 41 item 10 part B).
 -- Plain luau (no Roblox types): a tiny Vector3 / yaw-CFrame shim in doubles. Roblox's Vector3 and CFrame are float32,
 -- so compare against these with a tolerance (~1e-5 rad, ~1e-4 stud).
--- Repo: /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b1-41 (read only). Every formula below cites its source line.
+-- Repo: $MOONLIGHT_ROOT/k-bbq-roblox-b1-41 (read only). Every formula below cites its source line.
 
 local TURN = 2 * math.pi
 

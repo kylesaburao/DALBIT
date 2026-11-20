@@ -12,7 +12,7 @@ lift's hall geometry (the shaft, leaves, door heads, cab pieces and markers in g
 
 ## Worktrees and branches
 
-- `~/Documents/MOONLIGHT/k-bbq-roblox-lifts-82`, branch `lifts-82`: landed; free for the next lifts work.
+- `$MOONLIGHT_ROOT/k-bbq-roblox-lifts-82`, branch `lifts-82`: landed; free for the next lifts work.
 
 ## Live
 

@@ -14,7 +14,7 @@ Source-review verdict on integrated `d869ef0d985801cebac6134ff6ca58c40f54a3b2` p
 
 ## Independently inspected
 
-- Read `/Users/kyle/.llm/AGENTS.md`, repository `CLAUDE.md`, reviewer role/skill, brief 45, handoff, review procedure, code-quality rules, conceptual-first skill, and relevant Workspace README show/stadium contracts.
+- Read `~/.llm/AGENTS.md`, repository `CLAUDE.md`, reviewer role/skill, brief 45, handoff, review procedure, code-quality rules, conceptual-first skill, and relevant Workspace README show/stadium contracts.
 - Compared the changed movement-family source against `b61ef84d`: numerical formulas remain with their existing family owners. `prepare`/`compile` compose the same `prepareData`/`bind` and `prepareCue`/`bindCue` operations rather than a second evaluator implementation.
 - Traced production `RaveRigVenue` → `VenueStep` → `VenueShow` → `VenueTrack.compileNumerics` → `ShowCore`/`ShowCompile`; ordinary and lazy forced paths retain saved scene constants. Cue, transition, room, onset and policy work remains the original compiler's work; the production data path bypasses family scene numerical planning.
 - Inspected session caching, forced scenes, comfort room recompilation, seek/event state, live BASELINE rebinding and deliberate withheld-analysis NoData behavior. Generated scene records are deep-frozen; drift cue scratch and tidal per-bind scratch are allocated independently of saved constants. Full prepared-payload APIs remain offline comparison seams.

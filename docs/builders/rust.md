@@ -55,11 +55,11 @@ delete the heavy kinds"; rule-guarding suites "Cut to small checks").
     director before any code, with up to 5 questions for the user. If its hand-back is lost, rerun that survey.
   - **Item 2, expected diff:** waits for item 1's design, since it is item 1's input.
   - **Item 3, `land.sh --sha <sha|range>`:** a Sonnet implementer is on branch `rust-83-land-sha`, worktree
-    `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-rust-83-land`. It is based on `rust-land-trim` 58afa5585, so it lands
+    `$MOONLIGHT_ROOT/k-bbq-roblox-rust-83-land`. It is based on `rust-land-trim` 58afa5585, so it lands
     after the trim at the close-up. The DIRECTOR.md edit is a diff in the old rust session's scratchpad, `83/director.diff`.
   - **Item 4, upload id fill:** a Sonnet implementer is on branch `rust-83-idfill`, worktree
-    `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-rust-83-idfill` (origin/main). The real export is
-    `/Users/kyle/Documents/MOONLIGHT/uploads/food-72/UPLOAD_CSV.csv` (header `Name,Asset ID,Asset Type,Date
+    `$MOONLIGHT_ROOT/k-bbq-roblox-rust-83-idfill` (origin/main). The real export is
+    `$MOONLIGHT_ROOT/uploads/food-72/UPLOAD_CSV.csv` (header `Name,Asset ID,Asset Type,Date
     Modified,Creator`), and its fixtures use a placeholder Creator.
   - The implementers report to the director by hand-back. Check each branch's log and worktree state before resuming.
 - **Waiting:** the regenerated-page stop.
@@ -124,7 +124,7 @@ delete the heavy kinds"; rule-guarding suites "Cut to small checks").
    - last, the Seoul roof port.
 
 ## In flight
-- **The plan crate:** worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-rust-plan`, branch `rust-62-plan`.
+- **The plan crate:** worktree `$MOONLIGHT_ROOT/k-bbq-roblox-rust-plan`, branch `rust-62-plan`.
   - **Baseline** (main 043af47d5): the committed SVG and `Plan.luau` reproduce byte for byte.
   - **Python outputs:** 131 check lines and 164 npc_approaches lines.
   - **Python times:** render 6.5 s, export 0.4 s, approaches 21.6 s.

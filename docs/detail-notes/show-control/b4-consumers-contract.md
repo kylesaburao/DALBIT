@@ -6,7 +6,7 @@ musical timing from the show's canonical beat (b3's Show/Beat over Show/TrackDat
 switch that hands it back to today's timing at once.
 
 ## Base
-- Every implementer branches from `b4-41-beat` (worktree /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-41) into its
+- Every implementer branches from `b4-41-beat` (worktree $MOONLIGHT_ROOT/k-bbq-roblox-b4-41) into its
   own worktree and branch (names in each brief). Commit there; never commit to b4-41-beat; b4 merges.
 - b3's contracts are on b4-41-beat: studio/club/client/Show/RoomTypes.luau exports BeatClock, BeatSample,
   SemanticParams, AccentPolicy, SemanticEvent, SemanticState, SemanticStream; Show/RoomNames.luau exports

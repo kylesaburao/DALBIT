@@ -13,7 +13,7 @@ then Workspace.README in full (mirror studio/Workspace.README.lua) before any St
 Precondition: main clean at or after the commit that adds this brief.
 
 Common rules
-- Work in your own worktree (~/Documents/MOONLIGHT/k-bbq-roblox-19-<you>); go live by merging
+- Work in your own worktree ($MOONLIGHT_ROOT/k-bbq-roblox-19-<you>); go live by merging
   into main and pushing. Rojo is the director's: 34872 serves main into MOONLIGHT; you never
   start, stop or repoint any serve, and never move a test-place checkout (ask the director).
 - Your test place (checkout detached at main, Rojo connected):

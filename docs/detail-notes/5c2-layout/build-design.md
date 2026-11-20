@@ -11,7 +11,7 @@ assumption marked **(reconfirm)** after the rebase.
 
 ## Read first
 
-Repo root is the main checkout `/Users/kyle/Desktop/k-bbq-roblox` once this branch is merged (see §3).
+Repo root is the main checkout `<repo>` once this branch is merged (see §3).
 
 | File | What it supplies |
 |---|---|

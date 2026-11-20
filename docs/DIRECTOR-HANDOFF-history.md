@@ -745,7 +745,7 @@ Brief 46: see the live state at the top.
   `ServerStorage.__Rojo_SessionLock` values were verified set to Players.notnorminal by the reader after the
   user confirmed connection. Both HTTP endpoints answered200.
 - Director-owned Rojo: port34872, PID48203, main checkout; port34874, PID48204, existing
-  `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-testplace`, detached at d869ef0d after a checked forward-only move from f3c5a13d (ancestor, no deletes/renames,
+  `$MOONLIGHT_ROOT/k-bbq-roblox-testplace`, detached at d869ef0d after a checked forward-only move from f3c5a13d (ancestor, no deletes/renames,
   no project changes or new symlinks). Both endpoints still answer200; do not restart either serve.
   TestPlace's untracked testplace.project.json was regenerated with its own place ID before startup.
   Logs/PID files are `/private/tmp/moonlight-director/rojo-<port>.log` and `.pid`.

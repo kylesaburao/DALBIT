@@ -27,15 +27,15 @@ behaves oddly. The rules for using the place are in [place.md](place.md).
     writer or Play at a time), and the director assigns who uses which.
     - **TestPlace2, placeId `72231162201649`**: the full world (Building,
       DalbitContext, DalbitDistrict). Rojo 34873 serves
-      `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-testplace2`. For context, district
+      `$MOONLIGHT_ROOT/k-bbq-roblox-testplace2`. For context, district
       and Sky Garden work.
     - **TestPlace, placeId `135283198056591`**: the Building only, with no
       district or context. Rojo 34874 serves
-      `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-testplace`. For Building, lift, NPC
+      `$MOONLIGHT_ROOT/k-bbq-roblox-testplace`. For Building, lift, NPC
       and UI work.
     - **TestPlace3, placeId `115358272845375`**: an empty place (the user,
       2026-10-30, "to expedite"). Rojo 34875 serves
-      `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-testplace3`. Builders build the
+      `$MOONLIGHT_ROOT/k-bbq-roblox-testplace3`. Builders build the
       world they need there from code. b1 has it first, for 5g.
 - `get_studio_state` shows Edit/Play mode. Builds run in Edit mode; the
   pathfinding, seat-response and walk gates run in Play mode.

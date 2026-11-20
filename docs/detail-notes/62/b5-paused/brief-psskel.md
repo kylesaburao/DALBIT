@@ -1,6 +1,6 @@
 # Brief: the Production and Stadium skeleton (wave 0)
 
-Worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-psskel`, branch `b5r-62-psskel` (on the Roof train plus the
+Worktree `$MOONLIGHT_ROOT/k-bbq-roblox-b5r-psskel`, branch `b5r-62-psskel` (on the Roof train plus the
 design doc). Common rules: `docs/detail-notes/62/b5-paused/pkg-common.md`. Spec: `docs/detail-notes/62/rust-production-stadium.md` in your
 worktree, sections 3 (crates, 3.1 facts, 3.2 constants), 4 (keep-out classes), 5 (node ids per layer), 7 (tier rows)
 and 9 "Wave 0". Model: how the Roof's wave 0 was done in `seoul-roof` (names, skeleton.rs, register.rs, node

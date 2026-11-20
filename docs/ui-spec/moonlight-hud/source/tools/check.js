@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const ROOT = '/mnt/user-data/outputs/artifacts/5d0120a2-1461-492e-864d-7cffeb0ab38b';
-const PROJ = ROOT + '/project', OUT = '/home/claude/render/out';
+const PROJ = ROOT + '/project', OUT = process.env.RENDER_OUT || require('os').tmpdir() + '/render-out';
 fs.mkdirSync(OUT, { recursive: true });
 const blobs = {
   '/_blob/CSS': ROOT + '/assets/moonlight.css',

@@ -1,6 +1,6 @@
 # Phase 5c1 writer brief W3 (from BA2): the kinetic wave lines and the halo
 
-You are W3, BA2's writer for the last part of phase 5c1 (ECLIPSE) of Dalbit. The repo is /Users/kyle/Desktop/k-bbq-roblox. You are the only writer of plans/render_plan.py, studio/build/Plan.luau (via export), studio/build/Kit.luau and studio/build/Build*.luau, and the only Studio user, until you report.
+You are W3, BA2's writer for the last part of phase 5c1 (ECLIPSE) of Dalbit. The repo is <repo>. You are the only writer of plans/render_plan.py, studio/build/Plan.luau (via export), studio/build/Kit.luau and studio/build/Build*.luau, and the only Studio user, until you report.
 
 ## Read first
 - docs/BUILDER.md, especially "Using Roblox Studio" and the snapshot rule: gate by count + checksum computed in Studio; never export full snapshot text; diff in Studio and return only the changed lines.

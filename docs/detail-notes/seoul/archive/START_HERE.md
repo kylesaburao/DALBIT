@@ -1,6 +1,6 @@
 # Start here — Claude Code / Roblox handoff
 
-**Use `CLAUDE_ROBLOX_IMPLEMENTATION.md` as the complete, primary task prompt.** It is the full prompt provided in the chat, not a summary. The path named in that prompt remains `/Users/kyle/Downloads/Seoul_2100_Complete_Self_Contained.zip`.
+**Use `CLAUDE_ROBLOX_IMPLEMENTATION.md` as the complete, primary task prompt.** It is the full prompt provided in the chat, not a summary. The path named in that prompt remains `~/Downloads/Seoul_2100_Complete_Self_Contained.zip`.
 
 Before touching the existing Roblox place: (1) inspect the project and this archive in read-only mode, (2) read `../conversation/DISCUSSION_RECORD.md` and `../conversation/DECISION_LOG.md`, (3) read `../prompts/MAIN.md`, `../docs/RECONSTRUCTION_FOR_LLM.md`, and `../geometry/scene_index.json`, (4) conduct the mandatory placement/scale/orientation/preservation interview, then (5) request approval of a concrete placement plan before writing or importing assets.
 

@@ -82,7 +82,7 @@
 - **Place:** TestPlace6 holds the Building and stadium rebuilt at 3978fda97 (gates passed, backups removed); three
   stale scripts Rojo left (LaserGroups, NpcAnimSwitch, DjSwapWalk) were deleted there with d2's yes. MOONLIGHT will
   need the same size-compare check when this range reaches it.
-- **Worktrees** beside the repo, `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-lasers/`: `24-hold` (the follow-up),
+- **Worktrees** beside the repo, `$MOONLIGHT_ROOT/k-bbq-roblox-lasers/`: `24-hold` (the follow-up),
   `76-eng` (brief 76, landed; removable), `76`, `76-fixcap`, `76-fixscore` (stacked, removable), `diag` (detached,
   removable), `area` (this record); `tp6-writer-brief.md` and `tp6-play-brief.md` (the TestPlace6 briefs),
   `76-common.md`, `tp6-old/`. Remove clean ones with plain `git worktree remove`.
@@ -109,7 +109,7 @@ rapid firing, tower shapes) and `docs/builders/b6-club.md` (the club and stadium
 
 ## Worktrees and branches
 
-- Beside the repo, `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-lasers/`:
+- Beside the repo, `$MOONLIGHT_ROOT/k-bbq-roblox-lasers/`:
   - `76-eng` (`lasers-76-eng`): the landing branch, every fix stacked;
   - `76` (`lasers-76`, the integration at ad319c375), `76-fixcap`, `76-fixscore`: already stacked onto `76-eng`;
   - `76-common.md`: the shared rules the packages followed (brief items 16-23 and "Settled" carry them);

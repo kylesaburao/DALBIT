@@ -117,7 +117,7 @@ arrives, or when the director updates the user.
   tell 6a's 11 new animations from 6e's 13 in `studio/anim/out`). The folder
   holds only the new files, and the request gives its absolute path and lists
   the files by name. Files Rojo doesn't sync go to a fresh folder under
-  `/Users/kyle/Documents/MOONLIGHT/uploads/`.
+  `$MOONLIGHT_ROOT/uploads/`.
 - **Animations reach the user through Rojo** (the user, 2026-10-30: "There is
   no such thing as Insert from File" and "Ask it to put it under a
   subfolder"). Each batch's `.rbxmx` files go in a new subfolder of

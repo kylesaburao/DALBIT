@@ -19,8 +19,8 @@ ECLIPSE: 6, 9, 13, 14, 17; open items 19), `docs/detail-notes/5c1.md` "What ECLI
      occupies is skipped.
    - **Looks** (the user: "use as many characters keeping them unique (no twins)"; men "mix and
      match clothing from the male character set, but replace the plad with other clothes like
-     black shirt or sweaters"). Source: `/Users/kyle/Desktop/RoRapid-NPC-avatars/RoRapid-NPC-avatars.md`
-     and the code in `/Users/kyle/Desktop/roblox` at commit `0c81f9115`
+     black shirt or sweaters"). Source: `~/Desktop/RoRapid-NPC-avatars/RoRapid-NPC-avatars.md`
+     and the code in `~/Desktop/roblox` at commit `0c81f9115`
      (`place/ServerScriptService/Systems/Npc/NpcAvatar.luau`, `NpcAvatar/NpcLooks.luau`,
      `NpcAvatar/NpcRig.luau`; the restPose fix is required). Every item is Roblox-made.
      - Women: Seoyeon, Yui, Mei, Jiwoo, Aoi, Xinyi, Haeun, Jiayi as approved, except **Jiwoo

@@ -11,7 +11,7 @@ be fully detailed at the level of furniture and construction detail as the moonl
   `Fitout` skeleton and the shared `src/game/fitout/pieces` library), b7's windows and trim, b5's crates, the show
   fixtures, Kit's Palette, Finish and Lighting.
 - **The brief:** `docs/detail-notes/64/fitout-brief.md`, brief 64 items 32 and 33.
-- **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-needle-sky`, `needle-sky-64-plan`.
+- **Worktree and branch:** `$MOONLIGHT_ROOT/k-bbq-roblox-needle-sky`, `needle-sky-64-plan`.
 - **No test place.** Sibling on the tower: needle-lobby.
 
 ## State (2026-11-12, hand-over: the design is done, no code written, nothing built)

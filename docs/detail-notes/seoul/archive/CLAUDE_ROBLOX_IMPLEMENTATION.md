@@ -26,7 +26,7 @@ The eventual implementation must integrate with the existing project's conventio
 
 The complete source archive is located at:
 
-`/Users/kyle/Downloads/Seoul_2100_Complete_Self_Contained.zip`
+`~/Downloads/Seoul_2100_Complete_Self_Contained.zip`
 
 Treat this archive as the principal reference for architectural geometry, spatial relationships, dimensions, and intended design.
 

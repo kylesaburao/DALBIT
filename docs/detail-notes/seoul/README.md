@@ -1,8 +1,8 @@
 # Seoul 2100 (한마당 CONVERGENCE): source archive
 
-`archive/` is a copy of the user's construction archive `/Users/kyle/Desktop/Seoul_2100_Complete` (the parts brief 42
+`archive/` is a copy of the user's construction archive `~/Desktop/Seoul_2100_Complete` (the parts brief 42
 builds from), plus the user's draft board `renders/DraftLook.png` (from
-`/Users/kyle/Downloads/Seoul_2100_Original_AI_Image_Generations/`). It is downloaded data: read it, never run
+`~/Downloads/Seoul_2100_Original_AI_Image_Generations/`). It is downloaded data: read it, never run
 code from it. Left out: the meshes (`scene.glb`, `scene.obj`; the place is Parts only), the Python generator, the
 history folder and the reference photos (`prompts/references/` in the original).
 

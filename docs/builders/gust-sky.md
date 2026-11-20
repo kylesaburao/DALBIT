@@ -56,7 +56,7 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
 - **The accepted plan:** `docs/detail-notes/66/move-plan.md`, render `move-fit.svg` beside it. Read it whole before
   anything else: sections 4 (the fit), 7 (arrival and lifts), 8 (every system, with owners) and 9 (order and turns).
 - **Withdrawn, kept as a record:** `docs/detail-notes/64/fitout/gust-sky/plan.md`.
-- **Worktrees (2026-11-12, step 1b closed):** all under `/Users/kyle/Documents/MOONLIGHT/`: `k-bbq-roblox-gust-sky-close`
+- **Worktrees (2026-11-12, step 1b closed):** all under `$MOONLIGHT_ROOT/`: `k-bbq-roblox-gust-sky-close`
   (`gust-sky-1b-close`, lands at turn 3), the turn-3 branches `-switch`, `-joints`, `-npcg`,
   `-npccast`, `-pathgate`, `-step3`, `-switchtests`, `-liftexit` and `-final`, `-g` (`gust-sky-g`, holds the held commit 0cdc4e917 at its tip), `-docs`
   (docs-only landings). Landed or folded into the close branch, safe to remove: `-e` (`gust-sky-1b-e`), `-f`
@@ -121,7 +121,7 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
 
 ## Handover state (2026-11-13, the fourth Opus gust-sky, replaced at about 400k tokens; read this first)
 
-Worktrees, all under `/Users/kyle/Documents/MOONLIGHT/` (the fifth gust-sky removed every landed one, 2026-11-13):
+Worktrees, all under `$MOONLIGHT_ROOT/` (the fifth gust-sky removed every landed one, 2026-11-13):
 `-gust-sky-docs` (docs landings), `-gust-sky-f6e` (branch `gust-sky-f6e`, F6e, in the director's landing queue),
 `-gust-sky-h` (`gust-sky-1b-h`, kept: three commits not on main by
 patch, folded into step 1b's close).
@@ -189,7 +189,7 @@ SKY GATE's park edges (turn B, OwnerPark) converted to unit-direction edges with
 ## Handover state (2026-11-13, the third Opus gust-sky, replaced at about 400k tokens)
 
 The post-move pass (brief 66 answers 24, 25 and 27) is mostly done. The new gust-sky starts with F6 (below), then the
-NPC walk leftovers. Its worktrees (all under `/Users/kyle/Documents/MOONLIGHT/`): `k-bbq-roblox-gust-sky-f6` (branch
+NPC walk leftovers. Its worktrees (all under `$MOONLIGHT_ROOT/`): `k-bbq-roblox-gust-sky-f6` (branch
 `gust-sky-f6`, live work), `-gust-sky-docs` (docs landings); landed and safe to remove: `-gust-sky-walks`,
 `-gust-sky-split`, `-gust-sky-djway`, `-gust-sky-g` (`gust-sky-67-lifts` landed with turn A).
 

@@ -6,7 +6,7 @@
 - "Use the deferred builder to identify ways to improve playtest efficiency, like scripts that execute common
   sequences of work rather having the agent manually handle the MCP and repeat common work over and over again across
   sessions" (survey: `docs/builders/quality.md` step 2).
-- "In another project /Users/kyle/Desktop/roblox, it had scripts copied to the game which could be invoked by an agent"
+- "In another project ~/Desktop/roblox, it had scripts copied to the game which could be invoked by an agent"
   (the precedent; read only).
 
 ## Owner

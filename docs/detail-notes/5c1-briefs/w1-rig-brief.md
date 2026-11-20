@@ -1,6 +1,6 @@
 # Phase 5c1 writer brief W1 (from BA2): the ECLIPSE light rig, the DJ and the club door
 
-You write Kit and Build code for BA2, the phase 5c1 builder (ECLIPSE detail) of Dalbit, a Roblox Korean BBQ place. The repo is /Users/kyle/Desktop/k-bbq-roblox. You are the only writer of studio/build/Kit.luau and studio/build/Build*.luau right now. A plan writer is editing plans/render_plan.py and Plan.luau in parallel, so don't touch those two.
+You write Kit and Build code for BA2, the phase 5c1 builder (ECLIPSE detail) of Dalbit, a Roblox Korean BBQ place. The repo is <repo>. You are the only writer of studio/build/Kit.luau and studio/build/Build*.luau right now. A plan writer is editing plans/render_plan.py and Plan.luau in parallel, so don't touch those two.
 
 ## Rules (binding)
 - Edit the mirrors in studio/build/ only. Test UNPARENTED in Studio: clone ServerStorage.DalbitBuild to nil, set your new Sources into the CLONE, require from the clone, build into an unparented Model, measure, then destroy it. Never parent anything into the DataModel, never change the place's own scripts, and never enter Play. Read docs/TOOLING.md for the Studio MCP (load the tools with ToolSearch "Roblox Studio"; pick the instance by placeId 104997607967276) and for how to get long Sources into Studio (HttpService is disabled: line-patch scripts verified by checksum; helper generators from earlier phases are in /private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox/837e7afd-e3d5-4aec-8566-ca77fcd1d430/scratchpad/h4/ and h3/).

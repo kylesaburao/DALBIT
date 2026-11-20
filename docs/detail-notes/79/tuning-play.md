@@ -4,7 +4,7 @@ playtest (sonnet). Place MOONLIGHT (placeId 104997607967276). Read-only Play: ev
 discarded at Stop; nothing in Edit, no save. Never change HttpService.HttpEnabled; never load code over HTTP or a local
 server; paste code into execute_luau, chunk with task.wait(), no long waits. Run /moonlight-playtest first.
 Captures: Studio window in front, camera Scriptable, wait about 2.5 s, screen_capture with no camera argument; save
-under /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust/docs/gust79-captures/ (gitignored) as `t3-<hour>-<view>-<variant>.jpg`.
+under $MOONLIGHT_ROOT/k-bbq-roblox-gust/docs/gust79-captures/ (gitignored) as `t3-<hour>-<view>-<variant>.jpg`.
 Hours by SkySync's Cue attribute (the staff time cue): night, sunset, noon. Set Cue back to "Cycle" at the end.
 Views: A camera (1325.5, 10, -288.9) at (1356.3, 87, -340.3) (under the oak ceiling); B (1218.3, 12, -236.5) at
 (1388.0, 30, -344.6) (corridor's end); C (1621.3, 40, -286.5) at (1352.0, 5, -342.9) (over the garden).

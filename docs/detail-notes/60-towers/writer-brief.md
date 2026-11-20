@@ -163,7 +163,7 @@ Each turn's route and expected changes are in deploy.md's turn sections. Only wh
 
 ## Report
 
-- At each turn's end, add one line to `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b2-60fold/docs/detail-notes/60-towers/turn-log.md` (untracked until b2 commits it): the turn, the root, the new stamp (Seoul), live, kit and after,
+- At each turn's end, add one line to `$MOONLIGHT_ROOT/k-bbq-roblox-b2-60fold/docs/detail-notes/60-towers/turn-log.md` (untracked until b2 commits it): the turn, the root, the new stamp (Seoul), live, kit and after,
   the trial diff against the expected diff, each gate, the backup name, and the console.
 - Your final message, at most twelve lines:
   - the new BuildVersion stamps;
@@ -172,7 +172,7 @@ Each turn's route and expected changes are in deploy.md's turn sections. Only wh
   - Below's and Site's stamp commits;
   - anything outside an expected diff, with its evidence;
   - where you stopped, if you stopped.
-- Write records (sums) into b2's worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b2-60fold`. Don't commit.
+- Write records (sums) into b2's worktree `$MOONLIGHT_ROOT/k-bbq-roblox-b2-60fold`. Don't commit.
 
 ## The expected diff (main commits since each root's live build)
 

@@ -236,7 +236,7 @@ main. **[u]** means the item is still listed in a doc but no one has checked it 
 
 The user, 2026-11-16: "identify ways to improve playtest efficiency, like scripts that execute common sequences of work
 rather having the agent manually handle the MCP and repeat common work over and over again across sessions". The
-addition: "In another project /Users/kyle/Desktop/roblox, it had scripts copied to the game which could be invoked by an
+addition: "In another project ~/Desktop/roblox, it had scripts copied to the game which could be invoked by an
 agent".
 
 ### What a Play run costs now
@@ -280,7 +280,7 @@ weeks of runs and counted with jq.
 - the music-playing check (`playtest.md`);
 - the sky cue.
 
-### The precedent (`/Users/kyle/Desktop/roblox`, read only)
+### The precedent (`~/Desktop/roblox`, read only)
 
 **How the scripts get into the place:** a local HTTP proxy, `studio-sync`, prints a one-line bootstrap, and Studio fetches
 the real code over HttpService.

@@ -107,7 +107,7 @@ the role passes can't be bought yet (MOON unlocks work).
     Primary, Secondary, Tertiary, Spend, SpendMain, Robux, RobuxMain, Danger; RobuxGreen and DangerRed, HUD only),
     selected tabs at a 14% Led tint, house-wide 44/52 px targets, day glass outdoors; see "MOON panel" below.
 
-  - Icons: 24 store icons in /Users/kyle/Documents/MOONLIGHT/uploads/icons-61/ (12 from the generated meshes, item 113),
+  - Icons: 24 store icons in $MOONLIGHT_ROOT/uploads/icons-61/ (12 from the generated meshes, item 113),
     upload_list.md beside them.
 - Item 88 (tool-based jobs): slice 1 is on main (ce11e5fa0); its files are g2's now.
 

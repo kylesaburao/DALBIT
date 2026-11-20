@@ -1,6 +1,6 @@
 # Brief: Roof P15, the skin
 
-Worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p15`, branch `b5r-62-p15` (on the Roof train: P8 to P14 are
+Worktree `$MOONLIGHT_ROOT/k-bbq-roblox-b5r-p15`, branch `b5r-62-p15` (on the Roof train: P8 to P14 are
 in). Common rules: `docs/detail-notes/62/b5-paused/pkg-common.md`. Spec: `docs/detail-notes/62/rust-roof.md`: P15's row in section 9 (files
 `seoul-roof/src/skin/{domain,lay,lap,corner,caps}.rs`, interface `skin_domain`, `skin_bay`), the node rows
 `roof.skin_domain.l<k>`, `roof.skin_low/high.l<k>.b<bay>`, `roof.skin_cap.<T>`, `roof.skin_crown.main` (section 5),

@@ -1086,7 +1086,7 @@ All paths are under `studio/services/ReplicatedStorage/DalbitFood/` unless writt
 ### Scope 2a
 
 
-Repo root: `/home/user/moonlight-review/k-bbq-roblox/`. All paths below are under
+Repo root: `~/moonlight-review/k-bbq-roblox/`. All paths below are under
 `studio/services/ReplicatedStorage/DalbitFood/` unless stated.
 
 | File | Lines | Read | Notes |

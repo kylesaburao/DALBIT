@@ -1,4 +1,4 @@
-PAUSED (b4 client-only task), branch b4-62-client at 1845f9d06 (origin/main), worktree /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-client, no code changed.
+PAUSED (b4 client-only task), branch b4-62-client at 1845f9d06 (origin/main), worktree $MOONLIGHT_ROOT/k-bbq-roblox-b4-client, no code changed.
 Findings so far (scratchpad b4r/client-scan.txt, client-onlypicks.txt, client-perfile-before.txt partial 166 files):
 - 89 truly client-only commits of the last 400 client-touching: context/club picks only on club/client Show changes (closure, real reads) and on e0fd8cb3a (DalbitFood).
 - e0fd8cb3a's over-pick: build_mock_test.py `os.path.join(repo,"studio","services","ReplicatedStorage","DalbitFood", name + ".luau")` over the FOOD_MODELS tuple becomes a folder read of DalbitFood, so every importer (context boutique, district_counts, seat_facing, seoul_graft_*, club prepared_freshness, gates and lifts py tests) is picked at folder tier for any DalbitFood file.

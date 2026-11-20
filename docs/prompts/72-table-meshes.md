@@ -51,7 +51,7 @@ Round 1 (2026-11-16):
 Round 2 (2026-11-16):
 
 5. **Uploads:** "You upload, send back ids (Rec)". One upload folder per batch under
-   `/Users/kyle/Documents/MOONLIGHT/uploads/` with plain names (rules.md "Asset names": the object, never a drink,
+   `$MOONLIGHT_ROOT/uploads/` with plain names (rules.md "Asset names": the object, never a drink,
    alcohol or similar word) and a fill-in list; the user uploads and sends the ids back through the director
    (`USER_REQUIRED_ACTIONS.md`). Until an item's ids all arrive it keeps its parts version, so nothing breaks in between.
 6. **Eating:** "Whole-dish stages". Each dish is sculpted as a set of whole-dish stages swapped as it is eaten (item 9

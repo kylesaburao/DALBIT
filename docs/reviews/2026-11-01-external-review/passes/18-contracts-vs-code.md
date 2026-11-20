@@ -17,7 +17,7 @@ Most stale module headers are already system findings and are cited, not re-repo
 
 | Contract (doc file:line) | Claim | What the code does (file:line) | Finding ID |
 |---|---|---|---|
-| interfaces.md:3 | "Worktree /Users/kyle/... branch b2-food. Never merged to main in stage A." | It is main's live food contract | X18-04 |
+| interfaces.md:3 | "Worktree <repo>/... branch b2-food. Never merged to main in stage A." | It is main's live food contract | X18-04 |
 | :12 | Grill ATTR names: PieceId, Cut, Class, Down, DownAt, Secs1, Secs2, Frozen | Grill.luau:92-122 has 17 piece attributes (StripId, PieceSlots, GrillActor, Boost*…) plus GRILL_ATTR's 8 | X18-04 |
 | :21-30 | MenuLayout.new(V, measure) → sendW, buttonW, countW, groupW, textX, textW, toW, targetW, counterW, barH, ordersBoxH; chipWidth, orderW(join), name(name, tag), title(giftsOn, where) | MenuLayout.luau:85 is `new(V, measure, trackH, cardH)`, with its fields at :53-66. None of the listed names exist (grep: 0) | X18-04 |
 | :31-38, :420-423 | FoodModels.note/setNote; the tablet shows a note (ORDER ON ITS WAY, THANK YOU) | FoodTablets.luau:12-15: "the server writes no note on the screen". FoodModels.luau:99 re-exports it and nothing calls it | F2-29 |

@@ -11,7 +11,7 @@ Plan draft: render_plan.py is edited in the repo. The repo's SVG, PNG and Plan.l
 - Step 1 promoted every lower-floor literal I touch to a named constant. The SVG came out byte-identical, the checks identical, and Plan only gains names.
 - Step 2 made the changes below. Checks then: column clearance 900 pairs / 0 below 6; main 102/102; lower 46/46 (4 new targets).
 
-Plan crops are in /Users/kyle/Desktop/k-bbq-roblox/docs/fitout-lower-captures/plan/:
+Plan crops are in <repo>/docs/fitout-lower-captures/plan/:
 - 00-lower-before.png
 - 01-lower-proposed.png
 - 02-communal-north-rooms.png
