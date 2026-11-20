@@ -1,21 +1,24 @@
 # meshes: the table items' mesh pipeline and runtime switch (brief 72)
 
-## Live record (2026-11-19, director dir6)
-- meshes-72 = 8f6d43f86 (+ main merged twice: main's ProfileMeshes Edit-time templates replace meshes-72's run-time
-  cache; phase 2 extends mb3's CosmeticMeshes/ProfileMeshCache path, director dir6). m6, m7, m5 merged. Drink
-  finishes (user: "Change all", "Add a lager colour"): Palette.Lager (236,140,12), Beer = Lager, Somaek = Lager toward
-  Crystal 0.6, WalnutSmoke Mix 0, OxbloodNegroni Mix 0.1, UmbraOldFashioned Ember toward Greens 0.35. Specs:
-  scratch/specs_v5.json. Per-view exposure verified; the judge-brief caveat is gone.
-- Lanes: scratch/lane/prun.sh (one tablemeshes call per item, --slots 2, PAR per lane, own run roots, finished items
-  moved to <family>/<out>/<item>); scratch/lane/collect.py writes the batch lists and the flat upload folder.
-- Final export into scratch/final/out (one folder for every family): m2, m3, m4, m6 (31), m7 except morsel_leaf and
-  morsel_garlic (22), m5 (9, in progress); each checked against its passed render (no visible change). Then
-  collect.py -> /Users/kyle/Documents/MOONLIGHT/uploads/food-72 (flat, the user's ask) plus m9's 23 files
-  (scratch/meshes-72-m9/upload, final, PASS).
-- Done: m2, m3, m4, m6, m7 (24, r4), m9 (moonstone r4), m5 (beer_glass accepted at r6 minor-only, render
-  scratch/accepted/beer_glass). Open: m1 round 6 (kimchi: second modeller; thin/thick beef and plates; pieces,
-  pork, garlic, heap, sprout, cube PASS) then merge m1 and rerender morsel_leaf, morsel_garlic; m8 round 4 (7/14
-  PASS; kettle, teapot, bowl, tall pair, rocks trio). Notes per round: scratch/meshes-72-m<N>/judge_r*.md.
+## Done record (2026-11-19, director dir6): brief 72 modelling complete
+- All 98 food items and m9's 5 chopsticks passed or were accepted. Accepted at round 6 on minor notes only (renders in
+  scratch/accepted/<item>): beer_glass, meat_plate_thin_beef (its centre gap comes from the parts' piece yaw: Piece1
+  -4.4 vs Piece3 +1.4 degrees, row pitch 0.415 vs Kit W 0.375), brass_bowl, tall_glass_lightstick_soda, brass_kettle;
+  earlier: plated_japchae, plated_haemul_pajeon, plated_hotteok, kimchi fried rice, the m4 kimchi items.
+- meshes-72 = bd11e7b0c (every family merged, main merged; suites foodmeshrules, foodmodels, mesh_cache, mesh_rules,
+  meshes PASS). Not on main yet (studio/build Kit values: Palette.Lager and the drink finishes land with phase 2 or at
+  the director's word). Not run: the seoul-production kit_inputs cargo test that lists Palette names (Lager added).
+- Final export: scratch/final/out (98 items, each compared with its passed render: same geometry and fit, no visible
+  change); review sheet scratch/final/review.html (103 items: the stages strip beside the parts version at every
+  stage, each turnaround); flat upload folder /Users/kyle/Documents/MOONLIGHT/uploads/food-72 (905 files: 882 food
+  meshes, maps and swatches plus m9's 23; upload_list.md/.tsv with an empty id column; ids file
+  scratch/final/table_ids.json).
+- Tools: scratch/lane/prun.sh (parallel per-item renders), scratch/lane/collect.py (lists and the flat folder),
+  scratch/final/review.py (the sheet).
+- Next (phase 2, director dir6): the runtime switch on Edit-time templates through mb3's CosmeticMeshes/ProfileMeshCache
+  path (update runtime-switch.md first), FoodMeshes from table_ids.json once the user fills the ids; the templates go
+  in at a MOONLIGHT turn. Open: Props.ssam; the held CHOPSTICKS/SCISSORS re-pivot belongs to the switch; m1's strips
+  differ from their passed bites in fat lace (a style key can align them later).
 
 ## Pause record (2026-11-18 00:20, director session d2, closeout)
 - Stopped at a safe point: every render lane and in-flight Blender call killed (ps shows no Blender or tablemeshes);
