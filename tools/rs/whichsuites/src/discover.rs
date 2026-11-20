@@ -1,8 +1,9 @@
 //! The suites, as run_suites.py `discover()` finds them: each tracked test file under a `tests` folder in a suite root
-//! ([`SUITE_ROOTS`]: studio/ and the dashboard's tools/dash/) whose header names its command. The file reads are passed
-//! in, so the logic is pure.
+//! ([`SUITE_ROOTS`]: studio/ and the dashboard's tools/dash/) whose header names its command, except a command named
+//! for a script in NOT_SUITES (a library, never a suite), whichever file's header names it. run_suites and which_suites
+//! both discover through it. The file reads are passed in, so the logic is pure.
 
-use crate::consts::{BUNDLE_RUNNER, DASH_TOOLS, PY_EXT, SH_EXT};
+use crate::consts::{BUNDLE_RUNNER, DASH_TOOLS, NOT_SUITES, PY_EXT, SH_EXT};
 use crate::error::Error;
 use crate::patterns::Patterns;
 use crate::py::re::{findall0, findall1, group, sub_first};
@@ -162,7 +163,11 @@ pub fn discover(p: &Patterns, files: &[String], reader: &dyn SuiteFiles) -> Resu
         {
             continue;
         }
-        suites.push((suite_name(p, cmd), cmd.clone()));
+        let name = suite_name(p, cmd);
+        if NOT_SUITES.contains(&suite_script(&name).as_str()) {
+            continue;
+        }
+        suites.push((name, cmd.clone()));
     }
     Ok(suites)
 }
@@ -172,6 +177,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
+    use crate::consts::BUILD_MOCK_SCRIPT;
 
     struct Files(BTreeMap<String, String>);
 
@@ -222,6 +228,29 @@ mod tests {
                 ("a/tests/one.luau", "luau studio/a/tests/one.luau"),
                 ("a/tests/run.sh", "sh studio/a/tests/run.sh"),
             ]
+        );
+    }
+
+    #[test]
+    fn a_library_named_by_a_header_is_no_suite() {
+        let p = Patterns::new().unwrap();
+        let luau = BUILD_MOCK_SCRIPT.replace(PY_EXT, ".luau");
+        let header = format!("-- python3 {BUILD_MOCK_SCRIPT}\n");
+        let files = Files::of(&[
+            (
+                BUILD_MOCK_SCRIPT,
+                &format!("\"\"\"x\n    python3 {BUILD_MOCK_SCRIPT}\n\"\"\"\n"),
+            ),
+            (luau.as_str(), header.as_str()),
+            ("studio/a/tests/one.luau", "-- luau studio/a/tests/one.luau\n"),
+        ]);
+        let listed: Vec<&str> = files.0.keys().map(String::as_str).collect();
+        let found = discover(&p, &test_files(&listed), &files).unwrap();
+        let names: Vec<&str> = found.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(
+            names,
+            ["a/tests/one.luau"],
+            "the build mock's driver was listed as a suite"
         );
     }
 
