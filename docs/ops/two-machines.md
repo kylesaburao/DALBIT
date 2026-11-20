@@ -6,9 +6,9 @@ desktop, or when you direct on the desktop. Setting the desktop up: [container.m
 
 ## The machines
 
-- **Two directors.** The desktop runs its own director session in the container with Remote Control on. It is a peer of
-  the Mac director: it has its own builders and test places, and it lands its own work on main with `tools/land.sh`, as
-  the Mac does. `land.sh`'s fetch, rebase and push retry already handles two directors landing at once. Both director
+- **Two directors.** The desktop runs its own director session, a visible Claude in WSL2, with Remote Control on. It
+  is a peer of the Mac director: it has its own builders and test places, and it lands its own work on main with
+  `tools/land.sh`, as the Mac does. `land.sh`'s fetch, rebase and push retry already handles two directors landing at once. Both director
   sessions run with Remote Control on, since a session reaches another machine's only while both are on it.
 - **MOONLIGHT has one holder: the Mac.** The holder serves 34872 with the main auto-pull and runs the MOONLIGHT turns
   and saves. The desktop never opens MOONLIGHT and never serves 34872, so in [`DIRECTOR.md`](../DIRECTOR.md) "Taking
