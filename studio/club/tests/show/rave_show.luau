@@ -350,7 +350,13 @@ test(
 					local d = math.sqrt((a.x - f.position.x) ^ 2 + (a.y - f.position.y) ^ 2 + (a.z - f.position.z) ^ 2)
 					assert(d <= Kit.Light.ClubHead.Range + TOL, what .. ": aim " .. d .. " from the head, past Range")
 					local plane = planeOf(i, scene, t)
-					assert(math.abs(a.y - plane) <= TOL, what .. ": aim at y " .. a.y .. ", its floor " .. plane)
+					local onFloor = math.abs(a.y - plane) <= TOL
+					-- a ledge head in a window between BASELINE and another scene lands on the other of its two floors
+					local ledge = SCAN.alternates[f.id]
+					if not onFloor and ledge ~= nil then
+						onFloor = math.abs(a.y - PIT_FLOOR) <= TOL or math.abs(a.y - floorY(ZONES[ledge])) <= TOL
+					end
+					assert(onFloor, what .. ": aim at y " .. a.y .. ", its floor " .. plane)
 					eq(bus.heads[n], out[i].intensity, what .. ": level")
 					local color = out[i].color
 					eq(bus.headWhite[n], if color ~= nil then isWhite(color) else whites[n], what .. ": white")
@@ -397,9 +403,14 @@ test("fill: under reduce motion no accel, and every speed at most CalmShare of t
 end)
 
 test("fill: a beam that meets no floor within Throw keeps the Throw point, counted and warned once a head", function()
+	-- every floor a head can land on, far below: the pit and the ledge heads' ledges
+	local floors: { [string]: boolean } = { [Names.Zone.Pit] = true }
+	for _, ledge in SCAN.alternates do
+		floors[ledge] = true
+	end
 	local zones = table.clone(manifest.zones)
 	for k, z in zones do
-		if z.id == Names.Zone.Pit then
+		if floors[z.id] then
 			local deep = table.clone(z)
 			deep.center = { x = z.center.x, y = z.center.y - FAR_BELOW, z = z.center.z }
 			zones[k] = deep

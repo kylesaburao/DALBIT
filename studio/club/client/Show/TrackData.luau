@@ -6,8 +6,15 @@
 -- derived offline from the track's band log (the levels AudioAnalyzer reads while it plays). The generator's header
 -- gives the method. Read it as data: frozen, with every curve and beat list decoded once here by TrackCodec.
 --   beats: the knots' song times; firstBeat 0 at the first knot. downbeats every bar and phrases every phrase, as
---     beat numbers up to the last knot. sections cover beats [0, last knot) without overlap. A track whose sections
---     have no drop has its loudest section (by section energy) read as the drop: add applies Show/DropFallback.
+--     beat numbers up to the last knot (the phrase offset is the one most of the kick's returns share). sections
+--     cover beats [0, last knot) without overlap, cut on bar lines.
+--   sections: each bar is full or low against the track's own groove (its level, its bass and, where the track has
+--     a steady one, its kick). A low stretch at the start is the intro and one at the end the outro; one between of a
+--     breakdown's length is a breakdown, its rising end a build, and a shorter one is a fill, part of the main
+--     around it. A drop is the first bars of a groove that comes back at the groove's level after the intro or a
+--     breakdown, the rest of the groove being main; a track that never breaks down has one drop, at its peak: the
+--     loudest bars of its loudest full run, moved to a phrase line when one is about as loud. Every track with a full
+--     bar has a drop.
 --   curve values: absolute, the same scale for every track, so silence is 0 and a quiet track never reads loud:
 --     clip((level in dBFS - ceiling + span) / span, 0, 1), with one fixed ceiling per curve and one span. rms, bass,
 --     mid and high are the measured levels on that scale. energy is the musical energy, the drive of the beat: the
@@ -19,7 +26,6 @@
 --     reader must check gaps before using a value. An absent curve has its reason in missing.
 --   revision: the CRC-32 of the track's analysis text, so each regeneration that changes a track changes it.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.TrackData. Mirror of studio/club/client/Show/TrackData.luau.
-local DropFallback = require("./DropFallback")
 local ShowNames = require("./ShowNames")
 local ShowTypes = require("./ShowTypes")
 local TrackCodec = require("./TrackCodec")
@@ -72,7 +78,6 @@ end
 local TrackData: { [string]: TrackAnalysis } = {}
 
 local function add(analysis: TrackAnalysis)
-	analysis.sections = DropFallback.apply(analysis.sections)
 	table.freeze(analysis.beats)
 	table.freeze(analysis.downbeats)
 	table.freeze(analysis.phrases)
@@ -84,7 +89,7 @@ end
 
 add({
 	key = "MusicEclipse",
-	revision = 2710463813,
+	revision = 521068053,
 	duration = 227.84,
 	beats = TrackCodec.decodeTimes(
 		0.046,
@@ -92,24 +97,14 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 455),
-	phrases = TrackCodec.steps(4, 32, 455),
+	phrases = TrackCodec.steps(0, 32, 455),
 	sections = {
-		section(0, 24, Label.Main, 0.483, 0.51),
-		section(24, 32, Label.Breakdown, 0.317, 0.54),
-		section(32, 56, Label.Drop, 0.504, 0.893),
-		section(56, 64, Label.Breakdown, 0.176, 1),
-		section(64, 120, Label.Drop, 0.533, 0.73),
-		section(120, 128, Label.Main, 0.41, 0.108),
-		section(128, 184, Label.Drop, 0.531, 0.815),
-		section(184, 192, Label.Main, 0.228, 0.303),
-		section(192, 240, Label.Drop, 0.539, 0.6),
-		section(240, 256, Label.Main, 0.402, 0.58),
-		section(256, 320, Label.Main, 0.213, 0.149),
-		section(320, 376, Label.Drop, 0.525, 0.711),
-		section(376, 384, Label.Main, 0.358, 0.181),
-		section(384, 444, Label.Drop, 0.515, 0.922),
-		section(444, 452, Label.Outro, 0.197, 0.99),
-		section(452, 455, Label.Outro, 0, 1),
+		section(0, 240, Label.Main, 0.492, 0.867),
+		section(240, 304, Label.Breakdown, 0.266, 1),
+		section(304, 320, Label.Build, 0.191, 1),
+		section(320, 352, Label.Drop, 0.532, 1),
+		section(352, 440, Label.Main, 0.506, 0.909),
+		section(440, 455, Label.Outro, 0.214, 1),
 	},
 	curves = {
 		rms = curve(
@@ -139,7 +134,7 @@ add({
 
 add({
 	key = "EclipseDarkTechno",
-	revision = 1342490860,
+	revision = 1352089925,
 	duration = 367.637,
 	beats = TrackCodec.decodeTimes(
 		0.488,
@@ -147,30 +142,15 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(3, 4, 746),
-	phrases = TrackCodec.steps(3, 32, 746),
+	phrases = TrackCodec.steps(31, 32, 746),
 	sections = {
-		section(0, 87, Label.Main, 0.434, 0.839),
-		section(87, 95, Label.Main, 0.154, 0.039),
-		section(95, 151, Label.Drop, 0.491, 0.703),
-		section(151, 159, Label.Main, 0.225, 0.031),
-		section(159, 215, Label.Drop, 0.487, 0.602),
-		section(215, 223, Label.Main, 0.238, 0.215),
-		section(223, 271, Label.Drop, 0.479, 0.687),
-		section(271, 287, Label.Main, 0.161, 0.149),
-		section(287, 335, Label.Drop, 0.473, 0.566),
-		section(335, 403, Label.Main, 0.294, 0.566),
-		section(403, 423, Label.Main, 0.193, 0.285),
-		section(423, 467, Label.Main, 0.249, 0.372),
-		section(467, 479, Label.Main, 0.131, 0.162),
-		section(479, 535, Label.Drop, 0.529, 1),
-		section(535, 543, Label.Main, 0.234, 0.488),
-		section(543, 591, Label.Drop, 0.51, 0.874),
-		section(591, 607, Label.Main, 0.276, 0.076),
-		section(607, 655, Label.Drop, 0.511, 0.897),
-		section(655, 671, Label.Main, 0.302, 0.122),
-		section(671, 731, Label.Drop, 0.534, 1),
-		section(731, 739, Label.Main, 0.213, 0.428),
-		section(739, 746, Label.Outro, 0, 1),
+		section(0, 19, Label.Intro, 0.425, 0.8),
+		section(19, 335, Label.Main, 0.436, 0.873),
+		section(335, 415, Label.Breakdown, 0.28, 1),
+		section(415, 479, Label.Build, 0.219, 1),
+		section(479, 511, Label.Drop, 0.53, 1),
+		section(511, 731, Label.Main, 0.477, 0.818),
+		section(731, 746, Label.Outro, 0.112, 1),
 	},
 	curves = {
 		rms = curve(
@@ -200,7 +180,7 @@ add({
 
 add({
 	key = "EclipseDarkHouse",
-	revision = 3255874075,
+	revision = 2466202294,
 	duration = 304.395,
 	beats = TrackCodec.decodeTimes(
 		0.105,
@@ -208,29 +188,15 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 618),
-	phrases = TrackCodec.steps(8, 32, 618),
+	phrases = TrackCodec.steps(0, 32, 618),
 	sections = {
-		section(0, 28, Label.Intro, 0.253, 0.169),
-		section(28, 64, Label.Main, 0.308, 0.264),
-		section(64, 112, Label.Drop, 0.542, 0.99),
-		section(112, 128, Label.Main, 0.29, 0.261),
-		section(128, 184, Label.Drop, 0.523, 1),
-		section(184, 192, Label.Main, 0.233, 0.378),
-		section(192, 240, Label.Drop, 0.513, 0.642),
-		section(240, 256, Label.Main, 0.245, 0.316),
-		section(256, 304, Label.Drop, 0.506, 0.652),
-		section(304, 312, Label.Main, 0.343, 0.505),
-		section(312, 376, Label.Main, 0.228, 0.235),
-		section(376, 384, Label.Breakdown, 0.052, 0.73),
-		section(384, 432, Label.Drop, 0.47, 0.607),
-		section(432, 448, Label.Main, 0.253, 0.083),
-		section(448, 500, Label.Drop, 0.472, 0.581),
-		section(500, 512, Label.Main, 0.225, 0.14),
-		section(512, 560, Label.Drop, 0.5, 0.616),
-		section(560, 576, Label.Main, 0.236, 0.35),
-		section(576, 608, Label.Drop, 0.498, 0.69),
-		section(608, 616, Label.Outro, 0.061, 1),
-		section(616, 618, Label.Outro, 0, 1),
+		section(0, 64, Label.Intro, 0.284, 1),
+		section(64, 96, Label.Drop, 0.543, 1),
+		section(96, 304, Label.Main, 0.468, 0.807),
+		section(304, 384, Label.Breakdown, 0.222, 1),
+		section(384, 416, Label.Drop, 0.471, 1),
+		section(416, 608, Label.Main, 0.43, 0.75),
+		section(608, 618, Label.Outro, 0.048, 1),
 	},
 	curves = {
 		rms = curve(
@@ -260,7 +226,7 @@ add({
 
 add({
 	key = "EclipseTechnoPulse",
-	revision = 3849343889,
+	revision = 453993911,
 	duration = 300.32,
 	beats = TrackCodec.decodeTimes(
 		0.019,
@@ -268,51 +234,18 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 634),
-	phrases = TrackCodec.steps(24, 32, 634),
+	phrases = TrackCodec.steps(0, 32, 634),
 	sections = {
-		section(0, 4, Label.Main, 0.515, 0.843),
-		section(4, 12, Label.Main, 0.343, 0.448),
-		section(12, 24, Label.Main, 0.428, 0.539),
-		section(24, 32, Label.Build, 0.094, 1),
-		section(32, 64, Label.Drop, 0.46, 0.663),
-		section(64, 88, Label.Main, 0.526, 0.663),
-		section(88, 96, Label.Breakdown, 0.026, 0.334),
-		section(96, 120, Label.Drop, 0.523, 1),
-		section(120, 128, Label.Breakdown, 0.157, 0.203),
-		section(128, 152, Label.Drop, 0.526, 1),
-		section(152, 164, Label.Main, 0.235, 0.295),
-		section(164, 176, Label.Breakdown, 0.014, 1),
-		section(176, 184, Label.Drop, 0.29, 0.776),
-		section(184, 192, Label.Breakdown, 0.02, 0.674),
-		section(192, 216, Label.Drop, 0.51, 0.581),
-		section(216, 224, Label.Main, 0.403, 0.532),
-		section(224, 248, Label.Drop, 0.523, 0.601),
-		section(248, 256, Label.Main, 0.305, 0.239),
-		section(256, 292, Label.Drop, 0.508, 1),
-		section(292, 304, Label.Breakdown, 0.047, 0.701),
-		section(304, 312, Label.Drop, 0.281, 0.922),
-		section(312, 320, Label.Breakdown, 0.021, 0.573),
-		section(320, 344, Label.Drop, 0.544, 1),
-		section(344, 352, Label.Main, 0.311, 0.344),
-		section(352, 376, Label.Drop, 0.546, 1),
-		section(376, 384, Label.Main, 0.231, 0.313),
-		section(384, 408, Label.Drop, 0.556, 1),
-		section(408, 416, Label.Main, 0.229, 0.451),
-		section(416, 440, Label.Drop, 0.555, 0.914),
-		section(440, 448, Label.Main, 0.278, 0.127),
-		section(448, 472, Label.Drop, 0.568, 1),
-		section(472, 484, Label.Main, 0.312, 0.53),
-		section(484, 496, Label.Breakdown, 0.145, 0.044),
-		section(496, 520, Label.Drop, 0.537, 0.879),
-		section(520, 528, Label.Main, 0.182, 0.063),
-		section(528, 552, Label.Drop, 0.543, 0.671),
-		section(552, 560, Label.Main, 0.352, 0.276),
-		section(560, 584, Label.Drop, 0.552, 0.671),
-		section(584, 592, Label.Main, 0.332, 0.182),
-		section(592, 616, Label.Drop, 0.554, 0.692),
-		section(616, 624, Label.Main, 0.385, 0.438),
-		section(624, 632, Label.Outro, 0.255, 0.143),
-		section(632, 634, Label.Outro, 0, 1),
+		section(0, 32, Label.Intro, 0.333, 0.75),
+		section(32, 64, Label.Drop, 0.46, 0.875),
+		section(64, 152, Label.Main, 0.446, 0.818),
+		section(152, 192, Label.Breakdown, 0.135, 1),
+		section(192, 224, Label.Drop, 0.484, 0.875),
+		section(224, 288, Label.Main, 0.497, 0.875),
+		section(288, 320, Label.Breakdown, 0.141, 1),
+		section(320, 352, Label.Drop, 0.486, 0.75),
+		section(352, 620, Label.Main, 0.47, 0.746),
+		section(620, 634, Label.Outro, 0.235, 1),
 	},
 	curves = {
 		rms = curve(
@@ -342,7 +275,7 @@ add({
 
 add({
 	key = "EclipseMinimalTechno",
-	revision = 3643788325,
+	revision = 2736532223,
 	duration = 219.872,
 	beats = TrackCodec.decodeTimes(
 		0.011,
@@ -350,32 +283,14 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 467),
-	phrases = TrackCodec.steps(16, 32, 467),
+	phrases = TrackCodec.steps(0, 32, 467),
 	sections = {
-		section(0, 56, Label.Main, 0.371, 0.777),
-		section(56, 64, Label.Main, 0.162, 0.068),
-		section(64, 120, Label.Drop, 0.541, 1),
-		section(120, 128, Label.Main, 0.232, 0.468),
-		section(128, 176, Label.Drop, 0.495, 0.511),
-		section(176, 184, Label.Main, 0.389, 0.484),
-		section(184, 192, Label.Breakdown, 0.104, 0.91),
-		section(192, 216, Label.Drop, 0.467, 0.846),
-		section(216, 224, Label.Main, 0.302, 0.343),
-		section(224, 280, Label.Drop, 0.475, 0.731),
-		section(280, 292, Label.Main, 0.343, 0.747),
-		section(292, 300, Label.Breakdown, 0.057, 0.791),
-		section(300, 316, Label.Main, 0.258, 0.592),
-		section(316, 324, Label.Main, 0.233, 0.173),
-		section(324, 344, Label.Drop, 0.465, 0.691),
-		section(344, 352, Label.Main, 0.373, 0.305),
-		section(352, 376, Label.Drop, 0.445, 0.556),
-		section(376, 384, Label.Main, 0.274, 0.032),
-		section(384, 408, Label.Drop, 0.446, 0.685),
-		section(408, 416, Label.Main, 0.282, 0.141),
-		section(416, 440, Label.Drop, 0.456, 0.696),
-		section(440, 448, Label.Main, 0.264, 0.167),
-		section(448, 464, Label.Drop, 0.433, 0.852),
-		section(464, 467, Label.Outro, 0, 1),
+		section(0, 8, Label.Intro, 0.379, 0.5),
+		section(8, 280, Label.Main, 0.438, 0.838),
+		section(280, 292, Label.Breakdown, 0.343, 1),
+		section(292, 324, Label.Build, 0.202, 1),
+		section(324, 356, Label.Drop, 0.44, 0.75),
+		section(356, 467, Label.Main, 0.396, 0.75),
 	},
 	curves = {
 		rms = curve(
@@ -405,7 +320,7 @@ add({
 
 add({
 	key = "EclipseIndustrialHeartbeat",
-	revision = 1653407729,
+	revision = 1848875997,
 	duration = 303.125,
 	beats = TrackCodec.decodeTimes(
 		0.102,
@@ -415,20 +330,14 @@ add({
 	downbeats = TrackCodec.steps(0, 4, 671),
 	phrases = TrackCodec.steps(24, 32, 671),
 	sections = {
-		section(0, 28, Label.Build, 0.209, 0.452),
-		section(28, 160, Label.Drop, 0.442, 0.621),
-		section(160, 220, Label.Main, 0.273, 0.52),
-		section(220, 228, Label.Main, 0.17, 0.005),
-		section(228, 260, Label.Drop, 0.447, 0.66),
-		section(260, 276, Label.Main, 0.257, 0.206),
-		section(276, 336, Label.Drop, 0.448, 1),
-		section(336, 344, Label.Main, 0.041, 0.097),
-		section(344, 432, Label.Drop, 0.452, 0.531),
-		section(432, 528, Label.Main, 0.32, 0.531),
-		section(528, 536, Label.Main, 0.106, 0.31),
-		section(536, 632, Label.Drop, 0.479, 0.718),
-		section(632, 656, Label.Main, 0.484, 0.588),
-		section(656, 664, Label.Main, 0.504, 0.588),
+		section(0, 32, Label.Intro, 0.22, 1),
+		section(32, 160, Label.Main, 0.447, 1),
+		section(160, 228, Label.Breakdown, 0.26, 1),
+		section(228, 260, Label.Drop, 0.447, 1),
+		section(260, 444, Label.Main, 0.413, 0.848),
+		section(444, 536, Label.Breakdown, 0.29, 1),
+		section(536, 568, Label.Drop, 0.483, 1),
+		section(568, 664, Label.Main, 0.481, 0.958),
 		section(664, 671, Label.Outro, 0.003, 1),
 	},
 	curves = {
@@ -459,7 +368,7 @@ add({
 
 add({
 	key = "EclipseGravityPulse",
-	revision = 1439240756,
+	revision = 1807662567,
 	duration = 173.717,
 	beats = TrackCodec.decodeTimes(
 		0.063,
@@ -469,19 +378,14 @@ add({
 	downbeats = TrackCodec.steps(0, 4, 418),
 	phrases = TrackCodec.steps(0, 32, 418),
 	sections = {
-		section(0, 12, Label.Intro, 0.218, 0.095),
-		section(12, 32, Label.Drop, 0.37, 0.263),
-		section(32, 44, Label.Drop, 0.498, 0.515),
-		section(44, 64, Label.Main, 0.333, 0.388),
-		section(64, 92, Label.Drop, 0.584, 0.753),
-		section(92, 120, Label.Main, 0.408, 0.354),
-		section(120, 128, Label.Main, 0.273, 0.405),
-		section(128, 184, Label.Drop, 0.558, 0.786),
-		section(184, 192, Label.Main, 0.402, 0.047),
-		section(192, 376, Label.Drop, 0.538, 0.516),
-		section(376, 384, Label.Main, 0.465, 0.516),
-		section(384, 416, Label.Drop, 0.551, 0.615),
-		section(416, 418, Label.Outro, 0.142, 1),
+		section(0, 64, Label.Intro, 0.355, 1),
+		section(64, 92, Label.Drop, 0.584, 1),
+		section(92, 128, Label.Breakdown, 0.377, 0.992),
+		section(128, 160, Label.Drop, 0.547, 0.875),
+		section(160, 288, Label.Main, 0.547, 0.844),
+		section(288, 320, Label.Breakdown, 0.446, 1),
+		section(320, 352, Label.Drop, 0.567, 1),
+		section(352, 418, Label.Main, 0.533, 0.765),
 	},
 	curves = {
 		rms = curve(
@@ -511,7 +415,7 @@ add({
 
 add({
 	key = "EclipseDarkMatter",
-	revision = 115164216,
+	revision = 2082370643,
 	duration = 249.995,
 	beats = TrackCodec.decodeTimes(
 		0.285,
@@ -519,32 +423,20 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 624),
-	phrases = TrackCodec.steps(12, 32, 624),
+	phrases = TrackCodec.steps(0, 32, 624),
 	sections = {
-		section(0, 4, Label.Intro, 0.075, 0.891),
-		section(4, 16, Label.Intro, 0.149, 0.687),
-		section(16, 32, Label.Intro, 0.348, 0.687),
-		section(32, 40, Label.Main, 0.501, 0.326),
-		section(40, 64, Label.Intro, 0.332, 0.829),
+		section(0, 64, Label.Intro, 0.307, 1),
 		section(64, 96, Label.Drop, 0.671, 1),
-		section(96, 128, Label.Main, 0.469, 0.073),
-		section(128, 184, Label.Drop, 0.67, 0.993),
-		section(184, 192, Label.Breakdown, 0.352, 0.758),
-		section(192, 240, Label.Drop, 0.664, 0.879),
-		section(240, 288, Label.Main, 0.479, 0.421),
-		section(288, 344, Label.Drop, 0.675, 1),
-		section(344, 352, Label.Main, 0.467, 0.178),
-		section(352, 384, Label.Drop, 0.665, 0.969),
-		section(384, 472, Label.Main, 0.601, 0.671),
-		section(472, 480, Label.Main, 0.626, 0.163),
-		section(480, 508, Label.Drop, 0.688, 0.648),
-		section(508, 516, Label.Main, 0.605, 0.549),
-		section(516, 560, Label.Drop, 0.665, 0.549),
-		section(560, 576, Label.Main, 0.554, 0.242),
-		section(576, 596, Label.Drop, 0.657, 0.704),
-		section(596, 604, Label.Main, 0.61, 0.527),
-		section(604, 620, Label.Drop, 0.673, 0.527),
-		section(620, 624, Label.Outro, 0.071, 1),
+		section(96, 128, Label.Breakdown, 0.469, 1),
+		section(128, 160, Label.Drop, 0.661, 1),
+		section(160, 240, Label.Main, 0.639, 0.9),
+		section(240, 288, Label.Breakdown, 0.479, 1),
+		section(288, 320, Label.Drop, 0.677, 1),
+		section(320, 384, Label.Main, 0.644, 0.875),
+		section(384, 404, Label.Breakdown, 0.562, 1),
+		section(404, 436, Label.Build, 0.553, 1),
+		section(436, 468, Label.Drop, 0.66, 0.875),
+		section(468, 624, Label.Main, 0.635, 0.769),
 	},
 	curves = {
 		rms = curve(
@@ -574,7 +466,7 @@ add({
 
 add({
 	key = "EclipseAcidWasteland",
-	revision = 2349929157,
+	revision = 2710679341,
 	duration = 193.952,
 	beats = TrackCodec.decodeTimes(
 		0.261,
@@ -582,21 +474,15 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(3, 4, 446),
-	phrases = TrackCodec.steps(7, 32, 446),
+	phrases = TrackCodec.steps(31, 32, 446),
 	sections = {
-		section(0, 31, Label.Main, 0.213, 0.001),
-		section(31, 191, Label.Main, 0.371, 0.687),
-		section(191, 207, Label.Drop, 0.516, 0.522),
-		section(207, 235, Label.Main, 0.425, 0.522),
-		section(235, 243, Label.Main, 0.259, 0.247),
-		section(243, 251, Label.Breakdown, 0, 0.614),
-		section(251, 263, Label.Breakdown, 0.01, 0.614),
-		section(263, 295, Label.Main, 0.271, 0.409),
-		section(295, 303, Label.Breakdown, 0.136, 0.699),
-		section(303, 399, Label.Main, 0.398, 0.571),
-		section(399, 435, Label.Main, 0.45, 0.571),
-		section(435, 443, Label.Main, 0.349, 0.353),
-		section(443, 446, Label.Outro, 0.044, 1),
+		section(0, 31, Label.Intro, 0.213, 1),
+		section(31, 63, Label.Drop, 0.365, 0.875),
+		section(63, 239, Label.Main, 0.396, 1),
+		section(239, 303, Label.Breakdown, 0.158, 0.938),
+		section(303, 335, Label.Drop, 0.402, 1),
+		section(335, 439, Label.Main, 0.416, 1),
+		section(439, 446, Label.Outro, 0.174, 1),
 	},
 	curves = {
 		rms = curve(
@@ -626,7 +512,7 @@ add({
 
 add({
 	key = "EclipseHardstyle",
-	revision = 3701549716,
+	revision = 3905255457,
 	duration = 127.52,
 	beats = TrackCodec.decodeTimes(
 		0.378,
@@ -634,21 +520,16 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 319),
-	phrases = TrackCodec.steps(12, 32, 319),
+	phrases = TrackCodec.steps(8, 32, 319),
 	sections = {
 		section(0, 24, Label.Intro, 0.346, 1),
-		section(24, 56, Label.Drop, 0.705, 0.739),
-		section(56, 72, Label.Main, 0.446, 0.555),
-		section(72, 104, Label.Drop, 0.701, 0.66),
-		section(104, 136, Label.Breakdown, 0.354, 0.594),
-		section(136, 168, Label.Drop, 0.663, 0.576),
-		section(168, 196, Label.Main, 0.709, 0.576),
-		section(196, 232, Label.Main, 0.54, 0.33),
-		section(232, 292, Label.Drop, 0.691, 1),
-		section(292, 300, Label.Main, 0.359, 0.05),
-		section(300, 308, Label.Outro, 0, 1),
-		section(308, 316, Label.Outro, 0, 1),
-		section(316, 319, Label.Outro, 0, 1),
+		section(24, 104, Label.Main, 0.652, 0.8),
+		section(104, 136, Label.Breakdown, 0.354, 1),
+		section(136, 196, Label.Main, 0.684, 0.933),
+		section(196, 232, Label.Breakdown, 0.54, 0.889),
+		section(232, 264, Label.Drop, 0.682, 0.875),
+		section(264, 292, Label.Main, 0.701, 0.989),
+		section(292, 319, Label.Outro, 0.104, 1),
 	},
 	curves = {
 		rms = curve(
@@ -678,7 +559,7 @@ add({
 
 add({
 	key = "StadiumBigRoomHouseD",
-	revision = 2078763023,
+	revision = 3181659203,
 	duration = 187.275,
 	beats = TrackCodec.decodeTimes(
 		0.189,
@@ -686,26 +567,12 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 436),
-	phrases = TrackCodec.steps(16, 32, 436),
+	phrases = TrackCodec.steps(0, 32, 436),
 	sections = {
-		section(0, 20, Label.Main, 0.487, 0.511),
-		section(20, 28, Label.Main, 0.312, 0.392),
-		section(28, 36, Label.Drop, 0.478, 0.782),
-		section(36, 64, Label.Main, 0.464, 0.483),
-		section(64, 100, Label.Drop, 0.545, 0.786),
-		section(100, 112, Label.Main, 0.399, 0.177),
-		section(112, 124, Label.Drop, 0.443, 0.629),
-		section(124, 156, Label.Main, 0.689, 0.562),
-		section(156, 220, Label.Main, 0.58, 0.562),
-		section(220, 232, Label.Main, 0.353, 0.354),
-		section(232, 292, Label.Drop, 0.552, 1),
-		section(292, 300, Label.Breakdown, 0.314, 0.019),
-		section(300, 312, Label.Main, 0.402, 0.315),
-		section(312, 324, Label.Drop, 0.445, 0.613),
-		section(324, 356, Label.Main, 0.683, 0.575),
-		section(356, 424, Label.Main, 0.572, 0.586),
-		section(424, 432, Label.Outro, 0.144, 1),
-		section(432, 436, Label.Outro, 0, 1),
+		section(0, 64, Label.Intro, 0.454, 0.875),
+		section(64, 384, Label.Main, 0.554, 0.723),
+		section(384, 416, Label.Drop, 0.582, 1),
+		section(416, 436, Label.Outro, 0.245, 1),
 	},
 	curves = {
 		rms = curve(
@@ -735,7 +602,7 @@ add({
 
 add({
 	key = "StadiumEuphoriaRide",
-	revision = 3428388958,
+	revision = 1586530500,
 	duration = 292.875,
 	beats = TrackCodec.decodeTimes(
 		0.007,
@@ -743,29 +610,18 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 663),
-	phrases = TrackCodec.steps(20, 32, 663),
+	phrases = TrackCodec.steps(16, 32, 663),
 	sections = {
-		section(0, 4, Label.Intro, 0.069, 0.322),
-		section(4, 32, Label.Intro, 0.06, 0.534),
-		section(32, 60, Label.Main, 0.321, 0.641),
-		section(60, 92, Label.Main, 0.135, 0.303),
-		section(92, 132, Label.Main, 0.183, 0.425),
-		section(132, 144, Label.Intro, 0.082, 0.115),
-		section(144, 264, Label.Drop, 0.403, 0.912),
-		section(264, 276, Label.Main, 0.188, 0.385),
-		section(276, 304, Label.Main, 0.158, 0.047),
-		section(304, 372, Label.Main, 0.25, 0.59),
-		section(372, 380, Label.Main, 0.062, 0.315),
-		section(380, 400, Label.Main, 0.136, 0.407),
-		section(400, 456, Label.Drop, 0.416, 0.803),
-		section(456, 464, Label.Main, 0.271, 0.46),
-		section(464, 520, Label.Drop, 0.408, 0.815),
-		section(520, 528, Label.Main, 0.242, 0.244),
-		section(528, 576, Label.Drop, 0.405, 0.878),
-		section(576, 592, Label.Main, 0.265, 0.371),
-		section(592, 652, Label.Drop, 0.387, 0.729),
-		section(652, 660, Label.Main, 0.225, 0.129),
-		section(660, 663, Label.Outro, 0.038, 1),
+		section(0, 32, Label.Intro, 0.062, 1),
+		section(32, 60, Label.Main, 0.321, 1),
+		section(60, 80, Label.Breakdown, 0.128, 1),
+		section(80, 144, Label.Build, 0.157, 1),
+		section(144, 176, Label.Drop, 0.41, 1),
+		section(176, 264, Label.Main, 0.401, 0.955),
+		section(264, 400, Label.Breakdown, 0.198, 0.967),
+		section(400, 432, Label.Drop, 0.413, 1),
+		section(432, 652, Label.Main, 0.382, 0.855),
+		section(652, 663, Label.Outro, 0.176, 1),
 	},
 	curves = {
 		rms = curve(
@@ -795,7 +651,7 @@ add({
 
 add({
 	key = "StadiumVoltageEuphoria",
-	revision = 1630650687,
+	revision = 3844790207,
 	duration = 104,
 	beats = TrackCodec.decodeTimes(
 		0.022,
@@ -803,15 +659,13 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 225),
-	phrases = TrackCodec.steps(28, 32, 225),
+	phrases = TrackCodec.steps(24, 32, 225),
 	sections = {
-		section(0, 4, Label.Main, 0.321, 0.725),
-		section(4, 16, Label.Breakdown, 0.14, 0.094),
-		section(16, 112, Label.Drop, 0.349, 0.522),
-		section(112, 204, Label.Main, 0.418, 0.522),
-		section(204, 212, Label.Main, 0.191, 0.052),
-		section(212, 220, Label.Outro, 0, 1),
-		section(220, 225, Label.Outro, 0, 1),
+		section(0, 24, Label.Intro, 0.217, 0.833),
+		section(24, 120, Label.Main, 0.362, 0.875),
+		section(120, 152, Label.Drop, 0.425, 1),
+		section(152, 208, Label.Main, 0.404, 1),
+		section(208, 225, Label.Outro, 0.013, 1),
 	},
 	curves = {
 		rms = curve(
@@ -841,7 +695,7 @@ add({
 
 add({
 	key = "StadiumReactorSurge",
-	revision = 2927163571,
+	revision = 2872345039,
 	duration = 166.912,
 	beats = TrackCodec.decodeTimes(
 		0.016,
@@ -851,20 +705,14 @@ add({
 	downbeats = TrackCodec.steps(0, 4, 486),
 	phrases = TrackCodec.steps(0, 32, 486),
 	sections = {
-		section(0, 4, Label.Main, 0.321, 0.578),
-		section(4, 32, Label.Main, 0.193, 0.048),
-		section(32, 72, Label.Main, 0.305, 0.639),
-		section(72, 96, Label.Main, 0.248, 0.278),
-		section(96, 140, Label.Drop, 0.327, 0.514),
-		section(140, 184, Label.Main, 0.421, 0.648),
-		section(184, 192, Label.Main, 0.21, 0.664),
-		section(192, 288, Label.Main, 0.39, 0.505),
-		section(288, 320, Label.Main, 0.316, 0.505),
-		section(320, 388, Label.Main, 0.448, 0.646),
-		section(388, 460, Label.Main, 0.279, 0.208),
-		section(460, 472, Label.Outro, 0.004, 1),
-		section(472, 480, Label.Outro, 0, 1),
-		section(480, 486, Label.Outro, 0, 1),
+		section(0, 32, Label.Intro, 0.21, 0.875),
+		section(32, 56, Label.Main, 0.327, 1),
+		section(56, 96, Label.Breakdown, 0.258, 0.9),
+		section(96, 192, Label.Main, 0.361, 0.75),
+		section(192, 224, Label.Drop, 0.455, 1),
+		section(224, 408, Label.Main, 0.377, 0.848),
+		section(408, 424, Label.Breakdown, 0.279, 1),
+		section(424, 486, Label.Outro, 0.158, 1),
 	},
 	curves = {
 		rms = curve(
@@ -894,7 +742,7 @@ add({
 
 add({
 	key = "StadiumMelodicProgressive",
-	revision = 2295953369,
+	revision = 1748743085,
 	duration = 184.8,
 	beats = TrackCodec.decodeTimes(
 		0.071,
@@ -904,18 +752,14 @@ add({
 	downbeats = TrackCodec.steps(0, 4, 387),
 	phrases = TrackCodec.steps(0, 32, 387),
 	sections = {
-		section(0, 56, Label.Main, 0.085, 0.098),
-		section(56, 64, Label.Intro, 0.015, 0.451),
-		section(64, 104, Label.Main, 0.383, 0.536),
-		section(104, 120, Label.Main, 0.381, 0.536),
-		section(120, 128, Label.Main, 0.106, 0.348),
-		section(128, 184, Label.Drop, 0.371, 0.808),
-		section(184, 256, Label.Main, 0.135, 0.317),
-		section(256, 312, Label.Drop, 0.4, 0.674),
-		section(312, 320, Label.Main, 0.239, 0.38),
-		section(320, 368, Label.Drop, 0.419, 0.81),
-		section(368, 384, Label.Main, 0.214, 0.095),
-		section(384, 387, Label.Outro, 0, 1),
+		section(0, 64, Label.Intro, 0.076, 1),
+		section(64, 96, Label.Drop, 0.386, 1),
+		section(96, 184, Label.Main, 0.348, 0.864),
+		section(184, 232, Label.Breakdown, 0.139, 1),
+		section(232, 264, Label.Build, 0.175, 1),
+		section(264, 296, Label.Drop, 0.416, 1),
+		section(296, 368, Label.Main, 0.397, 0.889),
+		section(368, 387, Label.Outro, 0.179, 1),
 	},
 	curves = {
 		rms = curve(
@@ -945,7 +789,7 @@ add({
 
 add({
 	key = "StadiumUndergroundMelodic",
-	revision = 3708015929,
+	revision = 227481818,
 	duration = 321.643,
 	beats = TrackCodec.decodeTimes(
 		0.03,
@@ -953,33 +797,15 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 653),
-	phrases = TrackCodec.steps(12, 32, 653),
+	phrases = TrackCodec.steps(0, 32, 653),
 	sections = {
-		section(0, 68, Label.Intro, 0.241, 0.14),
-		section(68, 80, Label.Intro, 0.24, 0.034),
-		section(80, 100, Label.Main, 0.294, 0.069),
-		section(100, 112, Label.Intro, 0.222, 0.108),
-		section(112, 132, Label.Main, 0.264, 0.145),
-		section(132, 148, Label.Intro, 0, 1),
-		section(148, 160, Label.Intro, 0.004, 0.85),
-		section(160, 240, Label.Drop, 0.481, 0.757),
-		section(240, 256, Label.Main, 0.252, 0.472),
-		section(256, 304, Label.Drop, 0.482, 0.662),
-		section(304, 320, Label.Main, 0.283, 0.291),
-		section(320, 368, Label.Drop, 0.496, 0.612),
-		section(368, 392, Label.Main, 0.26, 0.064),
-		section(392, 408, Label.Breakdown, 0.014, 1),
-		section(408, 436, Label.Main, 0.254, 0.143),
-		section(436, 448, Label.Breakdown, 0.05, 0.219),
-		section(448, 456, Label.Breakdown, 0.056, 1),
-		section(456, 504, Label.Drop, 0.56, 0.66),
-		section(504, 520, Label.Main, 0.384, 0.154),
-		section(520, 568, Label.Drop, 0.521, 0.521),
-		section(568, 584, Label.Main, 0.366, 0.521),
-		section(584, 632, Label.Drop, 0.519, 0.726),
-		section(632, 644, Label.Main, 0.338, 0.33),
-		section(644, 652, Label.Outro, 0.08, 0.42),
-		section(652, 653, Label.Outro, 0, 1),
+		section(0, 160, Label.Intro, 0.207, 1),
+		section(160, 368, Label.Main, 0.452, 0.846),
+		section(368, 392, Label.Breakdown, 0.26, 1),
+		section(392, 456, Label.Build, 0.131, 1),
+		section(456, 488, Label.Drop, 0.569, 1),
+		section(488, 632, Label.Main, 0.49, 0.833),
+		section(632, 653, Label.Outro, 0.224, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1009,7 +835,7 @@ add({
 
 add({
 	key = "StadiumDreamySynthHouse",
-	revision = 2591848009,
+	revision = 3437776760,
 	duration = 323.36,
 	beats = TrackCodec.decodeTimes(
 		0.048,
@@ -1019,13 +845,12 @@ add({
 	downbeats = TrackCodec.steps(0, 4, 662),
 	phrases = TrackCodec.steps(0, 32, 662),
 	sections = {
-		section(0, 32, Label.Main, 0.163, 0.305),
-		section(32, 352, Label.Drop, 0.404, 0.518),
-		section(352, 384, Label.Main, 0.183, 0.074),
-		section(384, 416, Label.Main, 0.324, 0.875),
-		section(416, 640, Label.Main, 0.462, 0.936),
-		section(640, 656, Label.Outro, 0.054, 0.656),
-		section(656, 662, Label.Outro, 0, 0.656),
+		section(0, 32, Label.Intro, 0.163, 1),
+		section(32, 352, Label.Main, 0.404, 0.95),
+		section(352, 384, Label.Breakdown, 0.183, 1),
+		section(384, 416, Label.Drop, 0.324, 0.75),
+		section(416, 640, Label.Main, 0.462, 0.946),
+		section(640, 662, Label.Outro, 0.039, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1055,7 +880,7 @@ add({
 
 add({
 	key = "StadiumFrostLine",
-	revision = 832653643,
+	revision = 1895088985,
 	duration = 203.435,
 	beats = TrackCodec.decodeTimes(
 		0.006,
@@ -1063,23 +888,18 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 433),
-	phrases = TrackCodec.steps(16, 32, 433),
+	phrases = TrackCodec.steps(0, 32, 433),
 	sections = {
-		section(0, 4, Label.Intro, 0.043, 0.957),
-		section(4, 40, Label.Main, 0.158, 0.404),
-		section(40, 56, Label.Main, 0.163, 0.074),
-		section(56, 64, Label.Intro, 0.052, 0.548),
-		section(64, 120, Label.Drop, 0.456, 0.557),
-		section(120, 132, Label.Main, 0.362, 0.557),
-		section(132, 176, Label.Main, 0.441, 0.634),
-		section(176, 232, Label.Main, 0.209, 0.085),
-		section(232, 240, Label.Main, 0.201, 0.45),
-		section(240, 256, Label.Main, 0.257, 0.447),
-		section(256, 344, Label.Drop, 0.407, 0.685),
-		section(344, 352, Label.Main, 0.079, 0.44),
-		section(352, 420, Label.Drop, 0.466, 1),
-		section(420, 432, Label.Outro, 0.023, 1),
-		section(432, 433, Label.Outro, 0, 1),
+		section(0, 64, Label.Intro, 0.139, 1),
+		section(64, 96, Label.Drop, 0.46, 1),
+		section(96, 176, Label.Main, 0.433, 0.95),
+		section(176, 256, Label.Breakdown, 0.218, 1),
+		section(256, 288, Label.Drop, 0.465, 1),
+		section(288, 320, Label.Main, 0.46, 1),
+		section(320, 352, Label.Build, 0.216, 1),
+		section(352, 384, Label.Drop, 0.467, 1),
+		section(384, 420, Label.Main, 0.464, 1),
+		section(420, 433, Label.Outro, 0.021, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1109,7 +929,7 @@ add({
 
 add({
 	key = "StadiumGlassHorizon",
-	revision = 1424982495,
+	revision = 587552225,
 	duration = 144.48,
 	beats = TrackCodec.decodeTimes(
 		0.034,
@@ -1117,22 +937,15 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(1, 4, 312),
-	phrases = TrackCodec.steps(17, 32, 312),
+	phrases = TrackCodec.steps(9, 32, 312),
 	sections = {
-		section(0, 1, Label.Intro, 0, 1),
-		section(1, 9, Label.Intro, 0.048, 0.655),
-		section(9, 61, Label.Main, 0.181, 0.544),
-		section(61, 73, Label.Main, 0.028, 0.416),
-		section(73, 129, Label.Drop, 0.431, 0.805),
-		section(129, 137, Label.Main, 0.178, 0.221),
-		section(137, 193, Label.Drop, 0.277, 0.715),
-		section(193, 201, Label.Main, 0.086, 0.433),
-		section(201, 253, Label.Drop, 0.429, 0.779),
-		section(253, 265, Label.Main, 0.121, 0.087),
-		section(265, 289, Label.Drop, 0.46, 0.549),
-		section(289, 297, Label.Main, 0.289, 0.549),
-		section(297, 305, Label.Outro, 0.056, 1),
-		section(305, 312, Label.Outro, 0, 1),
+		section(0, 73, Label.Intro, 0.139, 1),
+		section(73, 105, Label.Drop, 0.431, 1),
+		section(105, 129, Label.Main, 0.432, 1),
+		section(129, 201, Label.Breakdown, 0.245, 1),
+		section(201, 233, Label.Drop, 0.441, 1),
+		section(233, 289, Label.Main, 0.368, 0.786),
+		section(289, 312, Label.Outro, 0.12, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1162,7 +975,7 @@ add({
 
 add({
 	key = "StadiumEarthriseTrance",
-	revision = 3411052063,
+	revision = 335950771,
 	duration = 239.755,
 	beats = TrackCodec.decodeTimes(
 		0.034,
@@ -1172,31 +985,23 @@ add({
 	downbeats = TrackCodec.steps(0, 4, 559),
 	phrases = TrackCodec.steps(0, 32, 559),
 	sections = {
-		section(0, 56, Label.Intro, 0.134, 0.843),
-		section(56, 64, Label.Main, 0.248, 0.182),
-		section(64, 152, Label.Drop, 0.422, 0.555),
-		section(152, 160, Label.Main, 0.315, 0.383),
-		section(160, 168, Label.Breakdown, 0.156, 1),
-		section(168, 176, Label.Breakdown, 0.001, 0.602),
-		section(176, 184, Label.Breakdown, 0, 0.602),
-		section(184, 192, Label.Breakdown, 0.081, 0.558),
-		section(192, 224, Label.Main, 0.282, 0.216),
-		section(224, 248, Label.Drop, 0.462, 0.933),
-		section(248, 256, Label.Main, 0.098, 0.371),
-		section(256, 288, Label.Drop, 0.489, 1),
-		section(288, 320, Label.Main, 0.153, 0.091),
-		section(320, 348, Label.Drop, 0.466, 0.897),
-		section(348, 356, Label.Main, 0.311, 0.224),
-		section(356, 380, Label.Drop, 0.468, 0.826),
-		section(380, 392, Label.Breakdown, 0.179, 0.722),
-		section(392, 412, Label.Breakdown, 0.016, 0.712),
-		section(412, 420, Label.Main, 0.295, 0.018),
-		section(420, 444, Label.Main, 0.475, 0.591),
-		section(444, 472, Label.Main, 0.292, 0.176),
-		section(472, 480, Label.Breakdown, 0.018, 0.944),
-		section(480, 544, Label.Drop, 0.392, 0.41),
-		section(544, 556, Label.Outro, 0, 1),
-		section(556, 559, Label.Outro, 0, 1),
+		section(0, 64, Label.Intro, 0.148, 1),
+		section(64, 96, Label.Drop, 0.454, 1),
+		section(96, 152, Label.Main, 0.404, 0.714),
+		section(152, 176, Label.Breakdown, 0.158, 1),
+		section(176, 208, Label.Build, 0.148, 1),
+		section(208, 240, Label.Drop, 0.386, 0.875),
+		section(240, 288, Label.Main, 0.42, 0.833),
+		section(288, 320, Label.Breakdown, 0.153, 1),
+		section(320, 352, Label.Drop, 0.428, 0.875),
+		section(352, 380, Label.Main, 0.468, 0.99),
+		section(380, 400, Label.Breakdown, 0.117, 0.986),
+		section(400, 416, Label.Build, 0.039, 1),
+		section(416, 448, Label.Drop, 0.466, 1),
+		section(448, 480, Label.Breakdown, 0.209, 0.991),
+		section(480, 512, Label.Drop, 0.453, 0.991),
+		section(512, 528, Label.Main, 0.404, 1),
+		section(528, 559, Label.Outro, 0.134, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1226,7 +1031,7 @@ add({
 
 add({
 	key = "StadiumCelestialDance",
-	revision = 1034951495,
+	revision = 565150805,
 	duration = 238.955,
 	beats = TrackCodec.decodeTimes(
 		0.017,
@@ -1234,15 +1039,16 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 549),
-	phrases = TrackCodec.steps(0, 32, 549),
+	phrases = TrackCodec.steps(28, 32, 549),
 	sections = {
-		section(0, 308, Label.Main, 0.269, 1),
-		section(308, 316, Label.Intro, 0.039, 0.194),
-		section(316, 348, Label.Main, 0.238, 0.622),
-		section(348, 376, Label.Intro, 0, 0.99),
-		section(376, 536, Label.Main, 0.215, 0.903),
-		section(536, 544, Label.Main, 0.197, 0.906),
-		section(544, 549, Label.Intro, 0.009, 1),
+		section(0, 60, Label.Intro, 0.18, 1),
+		section(60, 92, Label.Drop, 0.299, 1),
+		section(92, 296, Label.Main, 0.292, 0.882),
+		section(296, 428, Label.Breakdown, 0.106, 0.965),
+		section(428, 444, Label.Build, 0.126, 1),
+		section(444, 476, Label.Drop, 0.326, 0.982),
+		section(476, 540, Label.Main, 0.312, 0.875),
+		section(540, 549, Label.Outro, 0.06, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1272,7 +1078,7 @@ add({
 
 add({
 	key = "StadiumIgniteTheHorizon",
-	revision = 169665320,
+	revision = 4059230260,
 	duration = 240.395,
 	beats = TrackCodec.decodeTimes(
 		0.288,
@@ -1280,43 +1086,12 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(3, 4, 568),
-	phrases = TrackCodec.steps(19, 32, 568),
+	phrases = TrackCodec.steps(31, 32, 568),
 	sections = {
-		section(0, 63, Label.Intro, 0.016, 0.53),
-		section(63, 87, Label.Main, 0.19, 0.133),
-		section(87, 95, Label.Intro, 0.098, 1),
-		section(95, 123, Label.Drop, 0.485, 0.978),
-		section(123, 131, Label.Main, 0.258, 0.171),
-		section(131, 147, Label.Drop, 0.487, 1),
-		section(147, 159, Label.Breakdown, 0.157, 0.067),
-		section(159, 207, Label.Drop, 0.522, 0.583),
-		section(207, 215, Label.Main, 0.397, 0.562),
-		section(215, 223, Label.Breakdown, 0.022, 0.864),
-		section(223, 279, Label.Drop, 0.299, 0.381),
-		section(279, 287, Label.Breakdown, 0.18, 0.172),
-		section(287, 311, Label.Drop, 0.515, 1),
-		section(311, 319, Label.Main, 0.266, 0.476),
-		section(319, 335, Label.Drop, 0.493, 0.549),
-		section(335, 343, Label.Main, 0.415, 0.217),
-		section(343, 355, Label.Main, 0.261, 0.408),
-		section(355, 367, Label.Drop, 0.353, 0.976),
-		section(367, 379, Label.Main, 0.282, 0.007),
-		section(379, 391, Label.Drop, 0.36, 0.515),
-		section(391, 399, Label.Main, 0.384, 0.515),
-		section(399, 415, Label.Main, 0.22, 0.158),
-		section(415, 455, Label.Drop, 0.332, 0.547),
-		section(455, 463, Label.Main, 0.377, 0.547),
-		section(463, 471, Label.Main, 0.117, 0.341),
-		section(471, 483, Label.Main, 0.217, 0.121),
-		section(483, 495, Label.Drop, 0.362, 0.94),
-		section(495, 503, Label.Main, 0.303, 0.354),
-		section(503, 511, Label.Drop, 0.376, 0.733),
-		section(511, 519, Label.Main, 0.318, 0.443),
-		section(519, 527, Label.Drop, 0.379, 0.516),
-		section(527, 535, Label.Main, 0.342, 0.516),
-		section(535, 543, Label.Outro, 0.066, 1),
-		section(543, 563, Label.Main, 0.282, 0.213),
-		section(563, 568, Label.Outro, 0.013, 1),
+		section(0, 95, Label.Intro, 0.067, 1),
+		section(95, 127, Label.Drop, 0.432, 0.875),
+		section(127, 559, Label.Main, 0.344, 0.693),
+		section(559, 568, Label.Outro, 0.107, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1346,7 +1121,7 @@ add({
 
 add({
 	key = "StadiumRisingBeyondTheStars",
-	revision = 1090245703,
+	revision = 2280867628,
 	duration = 239.957,
 	beats = TrackCodec.decodeTimes(
 		0.211,
@@ -1354,30 +1129,13 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 559),
-	phrases = TrackCodec.steps(0, 32, 559),
+	phrases = TrackCodec.steps(4, 32, 559),
 	sections = {
-		section(0, 4, Label.Intro, 0.027, 1),
-		section(4, 36, Label.Intro, 0.073, 0.6),
-		section(36, 132, Label.Main, 0.218, 0.135),
-		section(132, 188, Label.Drop, 0.506, 0.539),
-		section(188, 196, Label.Main, 0.273, 0.506),
-		section(196, 220, Label.Main, 0.536, 0.506),
-		section(220, 228, Label.Main, 0.345, 0.154),
-		section(228, 252, Label.Drop, 0.547, 0.866),
-		section(252, 260, Label.Main, 0.313, 0.308),
-		section(260, 284, Label.Drop, 0.533, 0.692),
-		section(284, 292, Label.Main, 0.361, 0.633),
-		section(292, 320, Label.Drop, 0.524, 0.675),
-		section(320, 328, Label.Main, 0.205, 0.354),
-		section(328, 356, Label.Breakdown, 0.211, 0.505),
-		section(356, 428, Label.Drop, 0.258, 0.121),
-		section(428, 440, Label.Breakdown, 0.187, 0.569),
-		section(440, 448, Label.Breakdown, 0.145, 0.569),
-		section(448, 468, Label.Breakdown, 0, 1),
-		section(468, 480, Label.Breakdown, 0, 1),
-		section(480, 488, Label.Build, 0.158, 0.032),
-		section(488, 556, Label.Drop, 0.264, 0.309),
-		section(556, 559, Label.Outro, 0.045, 1),
+		section(0, 132, Label.Intro, 0.177, 0.968),
+		section(132, 164, Label.Drop, 0.497, 1),
+		section(164, 320, Label.Main, 0.488, 0.879),
+		section(320, 496, Label.Breakdown, 0.187, 0.932),
+		section(496, 559, Label.Outro, 0.254, 0.875),
 	},
 	curves = {
 		rms = curve(
@@ -1407,7 +1165,7 @@ add({
 
 add({
 	key = "StadiumHardstyle",
-	revision = 92802968,
+	revision = 4144837985,
 	duration = 207.285,
 	beats = TrackCodec.decodeTimes(
 		0.061,
@@ -1417,28 +1175,17 @@ add({
 	downbeats = TrackCodec.steps(0, 4, 535),
 	phrases = TrackCodec.steps(0, 32, 535),
 	sections = {
-		section(0, 32, Label.Intro, 0.098, 1),
-		section(32, 96, Label.Main, 0.276, 0.416),
-		section(96, 128, Label.Main, 0.291, 0.314),
-		section(128, 152, Label.Drop, 0.447, 0.692),
-		section(152, 160, Label.Main, 0.286, 0.118),
-		section(160, 188, Label.Drop, 0.451, 0.762),
-		section(188, 200, Label.Breakdown, 0.206, 0.168),
-		section(200, 208, Label.Breakdown, 0.022, 0.96),
-		section(208, 240, Label.Main, 0.256, 0.302),
-		section(240, 296, Label.Drop, 0.398, 0.606),
-		section(296, 304, Label.Main, 0.246, 0.129),
-		section(304, 332, Label.Drop, 0.484, 0.702),
-		section(332, 340, Label.Main, 0.258, 0.267),
-		section(340, 356, Label.Breakdown, 0.169, 0.98),
-		section(356, 384, Label.Build, 0.005, 1),
-		section(384, 448, Label.Drop, 0.326, 0.537),
-		section(448, 472, Label.Drop, 0.484, 0.734),
-		section(472, 480, Label.Main, 0.319, 0.734),
-		section(480, 508, Label.Drop, 0.494, 0.815),
-		section(508, 520, Label.Main, 0.233, 0.058),
-		section(520, 528, Label.Outro, 0.015, 1),
-		section(528, 535, Label.Outro, 0, 1),
+		section(0, 128, Label.Intro, 0.235, 0.964),
+		section(128, 160, Label.Drop, 0.408, 0.875),
+		section(160, 188, Label.Main, 0.451, 1),
+		section(188, 208, Label.Breakdown, 0.132, 0.984),
+		section(208, 272, Label.Build, 0.303, 0.995),
+		section(272, 304, Label.Drop, 0.42, 0.712),
+		section(304, 340, Label.Main, 0.434, 0.857),
+		section(340, 448, Label.Breakdown, 0.219, 0.997),
+		section(448, 480, Label.Drop, 0.444, 0.875),
+		section(480, 516, Label.Main, 0.44, 0.889),
+		section(516, 535, Label.Outro, 0.046, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1468,7 +1215,7 @@ add({
 
 add({
 	key = "StadiumLegendaryHardstyle",
-	revision = 2252888743,
+	revision = 1471577551,
 	duration = 171.488,
 	beats = TrackCodec.decodeTimes(
 		0.348,
@@ -1476,23 +1223,18 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(3, 4, 470),
-	phrases = TrackCodec.steps(11, 32, 470),
+	phrases = TrackCodec.steps(15, 32, 470),
 	sections = {
-		section(0, 47, Label.Main, 0.09, 0.085),
-		section(47, 115, Label.Main, 0.267, 0.526),
-		section(115, 143, Label.Main, 0.134, 0.031),
-		section(143, 179, Label.Main, 0.289, 0.72),
-		section(179, 191, Label.Main, 0.184, 0.034),
-		section(191, 207, Label.Main, 0.164, 0.567),
-		section(207, 263, Label.Main, 0.315, 0.563),
-		section(263, 275, Label.Main, 0.126, 0.698),
-		section(275, 287, Label.Intro, 0.049, 0.787),
-		section(287, 391, Label.Main, 0.195, 0.564),
-		section(391, 435, Label.Main, 0.307, 0.581),
-		section(435, 451, Label.Main, 0.067, 0.091),
-		section(451, 459, Label.Intro, 0.043, 1),
-		section(459, 467, Label.Intro, 0, 1),
-		section(467, 470, Label.Intro, 0, 1),
+		section(0, 47, Label.Intro, 0.09, 1),
+		section(47, 79, Label.Drop, 0.29, 0.875),
+		section(79, 103, Label.Main, 0.306, 1),
+		section(103, 191, Label.Breakdown, 0.204, 0.996),
+		section(191, 223, Label.Drop, 0.234, 0.734),
+		section(223, 267, Label.Main, 0.309, 0.909),
+		section(267, 391, Label.Breakdown, 0.173, 0.975),
+		section(391, 423, Label.Drop, 0.281, 0.75),
+		section(423, 435, Label.Main, 0.375, 1),
+		section(435, 470, Label.Outro, 0.04, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1522,7 +1264,7 @@ add({
 
 add({
 	key = "StadiumEtherealHardstyle",
-	revision = 786094190,
+	revision = 2534921646,
 	duration = 217.163,
 	beats = TrackCodec.decodeTimes(
 		0.355,
@@ -1530,23 +1272,14 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(3, 4, 542),
-	phrases = TrackCodec.steps(3, 32, 542),
+	phrases = TrackCodec.steps(19, 32, 542),
 	sections = {
-		section(0, 3, Label.Intro, 0, 1),
-		section(3, 35, Label.Intro, 0.013, 0.764),
-		section(35, 75, Label.Main, 0.154, 0.443),
-		section(75, 131, Label.Intro, 0.069, 0.594),
-		section(131, 247, Label.Main, 0.119, 0.408),
-		section(247, 259, Label.Intro, 0.004, 0.569),
-		section(259, 319, Label.Drop, 0.412, 0.568),
-		section(319, 435, Label.Main, 0.188, 0.195),
-		section(435, 459, Label.Main, 0.239, 0.234),
-		section(459, 467, Label.Main, 0.125, 0.202),
-		section(467, 499, Label.Drop, 0.424, 0.65),
-		section(499, 519, Label.Main, 0.523, 0.65),
-		section(519, 527, Label.Main, 0.051, 0.371),
-		section(527, 539, Label.Main, 0.165, 0.405),
-		section(539, 542, Label.Outro, 0, 1),
+		section(0, 43, Label.Intro, 0.031, 0.87),
+		section(43, 63, Label.Drop, 0.2, 0.788),
+		section(63, 211, Label.Breakdown, 0.079, 0.919),
+		section(211, 243, Label.Drop, 0.205, 1),
+		section(243, 519, Label.Main, 0.281, 0.841),
+		section(519, 542, Label.Outro, 0.104, 0.833),
 	},
 	curves = {
 		rms = curve(
@@ -1576,7 +1309,7 @@ add({
 
 add({
 	key = "StadiumPlainHardstyle",
-	revision = 3836839577,
+	revision = 234315571,
 	duration = 227.509,
 	beats = TrackCodec.decodeTimes(
 		0.019,
@@ -1586,24 +1319,11 @@ add({
 	downbeats = TrackCodec.steps(0, 4, 530),
 	phrases = TrackCodec.steps(16, 32, 530),
 	sections = {
-		section(0, 32, Label.Main, 0.563, 0.552),
-		section(32, 48, Label.Main, 0.455, 0.472),
-		section(48, 80, Label.Main, 0.542, 0.667),
-		section(80, 128, Label.Main, 0.64, 0.506),
-		section(128, 144, Label.Main, 0.417, 0.506),
-		section(144, 224, Label.Main, 0.567, 0.659),
-		section(224, 256, Label.Main, 0.531, 0.659),
-		section(256, 312, Label.Main, 0.599, 0.546),
-		section(312, 320, Label.Main, 0.42, 0.201),
-		section(320, 336, Label.Drop, 0.653, 0.523),
-		section(336, 384, Label.Main, 0.565, 0.512),
-		section(384, 400, Label.Main, 0.466, 0.512),
-		section(400, 432, Label.Main, 0.536, 0.678),
-		section(432, 464, Label.Main, 0.576, 0.576),
-		section(464, 488, Label.Main, 0.58, 0.536),
-		section(488, 496, Label.Main, 0.419, 0.216),
-		section(496, 528, Label.Drop, 0.568, 0.975),
-		section(528, 530, Label.Outro, 0.052, 1),
+		section(0, 16, Label.Intro, 0.475, 0.5),
+		section(16, 176, Label.Main, 0.568, 0.787),
+		section(176, 208, Label.Drop, 0.617, 1),
+		section(208, 524, Label.Main, 0.556, 0.785),
+		section(524, 530, Label.Outro, 0.326, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1633,7 +1353,7 @@ add({
 
 add({
 	key = "StadiumRave",
-	revision = 4068751129,
+	revision = 3015650292,
 	duration = 154.389,
 	beats = TrackCodec.decodeTimes(
 		0.365,
@@ -1641,11 +1361,12 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(1, 4, 320),
-	phrases = TrackCodec.steps(25, 32, 320),
+	phrases = TrackCodec.steps(1, 32, 320),
 	sections = {
-		section(0, 305, Label.Main, 0.405, 0.505),
-		section(305, 313, Label.Main, 0.353, 0.508),
-		section(313, 320, Label.Outro, 0, 1),
+		section(0, 1, Label.Main, 0.468, 0),
+		section(1, 33, Label.Drop, 0.43, 0.839),
+		section(33, 309, Label.Main, 0.403, 0.998),
+		section(309, 320, Label.Outro, 0.096, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1675,7 +1396,7 @@ add({
 
 add({
 	key = "StadiumUndergroundRave",
-	revision = 394028594,
+	revision = 1705048779,
 	duration = 177.952,
 	beats = TrackCodec.decodeTimes(
 		0.105,
@@ -1683,13 +1404,12 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 576),
-	phrases = TrackCodec.steps(0, 32, 576),
+	phrases = TrackCodec.steps(8, 32, 576),
 	sections = {
-		section(0, 192, Label.Main, 0.303, 0.679),
-		section(192, 224, Label.Main, 0.242, 0.664),
-		section(224, 416, Label.Main, 0.322, 0.664),
-		section(416, 480, Label.Main, 0.135, 0.255),
-		section(480, 576, Label.Main, 0.292, 0.6),
+		section(0, 416, Label.Main, 0.307, 0.962),
+		section(416, 476, Label.Breakdown, 0.126, 0.966),
+		section(476, 508, Label.Drop, 0.323, 0.988),
+		section(508, 576, Label.Main, 0.277, 0.882),
 	},
 	curves = {
 		rms = curve(
@@ -1719,7 +1439,7 @@ add({
 
 add({
 	key = "StadiumOverdriveRave",
-	revision = 1387768362,
+	revision = 2408415985,
 	duration = 227.968,
 	beats = TrackCodec.decodeTimes(
 		0.062,
@@ -1727,30 +1447,18 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(2, 4, 596),
-	phrases = TrackCodec.steps(10, 32, 596),
+	phrases = TrackCodec.steps(2, 32, 596),
 	sections = {
-		section(0, 66, Label.Intro, 0.036, 0.903),
-		section(66, 114, Label.Main, 0.322, 0.019),
-		section(114, 130, Label.Intro, 0.076, 0.174),
-		section(130, 154, Label.Main, 0.336, 0.249),
-		section(154, 162, Label.Intro, 0.083, 0.407),
-		section(162, 258, Label.Main, 0.164, 0.259),
-		section(258, 318, Label.Main, 0.345, 0.404),
-		section(318, 326, Label.Main, 0.235, 0.427),
-		section(326, 334, Label.Intro, 0, 0.617),
-		section(334, 354, Label.Main, 0.101, 0.212),
-		section(354, 426, Label.Main, 0.188, 0.1),
-		section(426, 450, Label.Drop, 0.356, 0.531),
-		section(450, 458, Label.Main, 0.251, 0.129),
-		section(458, 482, Label.Drop, 0.371, 0.538),
-		section(482, 490, Label.Main, 0.209, 0.199),
-		section(490, 522, Label.Drop, 0.348, 0.621),
-		section(522, 546, Label.Main, 0.406, 0.589),
-		section(546, 558, Label.Main, 0.335, 0.556),
-		section(558, 566, Label.Breakdown, 0.096, 0.335),
-		section(566, 586, Label.Drop, 0.422, 1),
-		section(586, 594, Label.Outro, 0.114, 0.727),
-		section(594, 596, Label.Outro, 0, 1),
+		section(0, 66, Label.Intro, 0.036, 1),
+		section(66, 98, Label.Drop, 0.32, 1),
+		section(98, 202, Label.Main, 0.25, 0.731),
+		section(202, 258, Label.Breakdown, 0.087, 1),
+		section(258, 290, Label.Drop, 0.334, 0.875),
+		section(290, 318, Label.Main, 0.358, 1),
+		section(318, 426, Label.Breakdown, 0.161, 0.878),
+		section(426, 458, Label.Drop, 0.33, 0.75),
+		section(458, 558, Label.Main, 0.355, 0.92),
+		section(558, 596, Label.Outro, 0.264, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1780,7 +1488,7 @@ add({
 
 add({
 	key = "StadiumTechnoRave",
-	revision = 1701206685,
+	revision = 1250483693,
 	duration = 254.955,
 	beats = TrackCodec.decodeTimes(
 		0.186,
@@ -1788,21 +1496,18 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 679),
-	phrases = TrackCodec.steps(24, 32, 679),
+	phrases = TrackCodec.steps(8, 32, 679),
 	sections = {
-		section(0, 8, Label.Build, 0.129, 1),
-		section(8, 144, Label.Drop, 0.565, 1),
-		section(144, 156, Label.Breakdown, 0.254, 0.062),
-		section(156, 264, Label.Drop, 0.387, 0.557),
-		section(264, 272, Label.Main, 0.129, 0.2),
-		section(272, 280, Label.Build, 0.12, 1),
-		section(280, 416, Label.Drop, 0.536, 0.993),
-		section(416, 432, Label.Main, 0.066, 0.394),
-		section(432, 480, Label.Build, 0.015, 0.411),
-		section(480, 576, Label.Drop, 0.639, 0.908),
-		section(576, 584, Label.Main, 0.076, 0.091),
-		section(584, 672, Label.Drop, 0.636, 0.928),
-		section(672, 679, Label.Main, 0.052, 0.405),
+		section(0, 8, Label.Intro, 0.129, 1),
+		section(8, 144, Label.Main, 0.565, 1),
+		section(144, 264, Label.Breakdown, 0.374, 1),
+		section(264, 280, Label.Build, 0.124, 1),
+		section(280, 312, Label.Drop, 0.544, 1),
+		section(312, 416, Label.Main, 0.533, 0.99),
+		section(416, 480, Label.Breakdown, 0.027, 1),
+		section(480, 512, Label.Drop, 0.65, 1),
+		section(512, 672, Label.Main, 0.606, 0.944),
+		section(672, 679, Label.Outro, 0.052, 0.905),
 	},
 	curves = {
 		rms = curve(
@@ -1832,7 +1537,7 @@ add({
 
 add({
 	key = "StadiumPeakTimeTechno",
-	revision = 1095735428,
+	revision = 327973511,
 	duration = 267.179,
 	beats = TrackCodec.decodeTimes(
 		0.318,
@@ -1840,28 +1545,15 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(2, 4, 578),
-	phrases = TrackCodec.steps(26, 32, 578),
+	phrases = TrackCodec.steps(6, 32, 578),
 	sections = {
-		section(0, 14, Label.Intro, 0.058, 0.705),
-		section(14, 70, Label.Main, 0.103, 0.137),
-		section(70, 118, Label.Drop, 0.44, 0.905),
-		section(118, 134, Label.Main, 0.132, 0.307),
-		section(134, 182, Label.Drop, 0.457, 0.532),
-		section(182, 198, Label.Main, 0.252, 0.148),
-		section(198, 262, Label.Drop, 0.472, 1),
-		section(262, 294, Label.Main, 0.105, 0.448),
-		section(294, 342, Label.Main, 0.248, 0.612),
-		section(342, 390, Label.Main, 0.411, 0.662),
-		section(390, 414, Label.Main, 0.478, 0.646),
-		section(414, 422, Label.Main, 0.333, 0.403),
-		section(422, 470, Label.Drop, 0.474, 0.664),
-		section(470, 486, Label.Main, 0.304, 0.213),
-		section(486, 510, Label.Drop, 0.478, 0.625),
-		section(510, 518, Label.Main, 0.309, 0.313),
-		section(518, 534, Label.Drop, 0.498, 0.815),
-		section(534, 550, Label.Main, 0.326, 0.374),
-		section(550, 570, Label.Drop, 0.452, 0.68),
-		section(570, 578, Label.Outro, 0.055, 1),
+		section(0, 70, Label.Intro, 0.094, 1),
+		section(70, 262, Label.Main, 0.413, 0.825),
+		section(262, 326, Label.Breakdown, 0.178, 1),
+		section(326, 342, Label.Build, 0.24, 1),
+		section(342, 374, Label.Drop, 0.48, 0.875),
+		section(374, 566, Label.Main, 0.422, 0.639),
+		section(566, 578, Label.Outro, 0.127, 1),
 	},
 	curves = {
 		rms = curve(
@@ -1891,7 +1583,7 @@ add({
 
 add({
 	key = "StadiumTribalTechno",
-	revision = 1396574437,
+	revision = 3973874990,
 	duration = 156.875,
 	beats = TrackCodec.decodeTimes(
 		0.346,
@@ -1899,25 +1591,13 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 343),
-	phrases = TrackCodec.steps(20, 32, 343),
+	phrases = TrackCodec.steps(0, 32, 343),
 	sections = {
-		section(0, 28, Label.Main, 0.445, 1),
-		section(28, 48, Label.Breakdown, 0.213, 0.129),
-		section(48, 56, Label.Main, 0.264, 0.296),
-		section(56, 88, Label.Drop, 0.475, 0.639),
-		section(88, 96, Label.Main, 0.354, 0.639),
-		section(96, 124, Label.Drop, 0.493, 0.652),
-		section(124, 152, Label.Main, 0.435, 0.652),
-		section(152, 160, Label.Main, 0.351, 0.638),
-		section(160, 176, Label.Main, 0.474, 0.49),
-		section(176, 192, Label.Main, 0.381, 0.516),
-		section(192, 200, Label.Breakdown, 0.051, 1),
-		section(200, 260, Label.Drop, 0.404, 0.901),
-		section(260, 272, Label.Breakdown, 0.076, 0.651),
-		section(272, 280, Label.Drop, 0.456, 1),
-		section(280, 288, Label.Breakdown, 0.089, 0.998),
-		section(288, 340, Label.Drop, 0.439, 1),
-		section(340, 343, Label.Outro, 0.091, 1),
+		section(0, 28, Label.Main, 0.445, 0.857),
+		section(28, 64, Label.Breakdown, 0.275, 1),
+		section(64, 96, Label.Drop, 0.453, 0.875),
+		section(96, 332, Label.Main, 0.389, 0.757),
+		section(332, 343, Label.Outro, 0.32, 1),
 	},
 	curves = {
 		rms = curve(

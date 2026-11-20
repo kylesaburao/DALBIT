@@ -24753,7 +24753,7 @@ local scenes: { [string]: Family.SceneData } = {
 	["void"] = scene16,
 }
 local data: Types.TrackNumerics = {
-	["analysisRevision"] = 1701206685,
+	["analysisRevision"] = 1250483693,
 	["duration"] = 254.95500000000001,
 	["inputVersion"] = 1,
 	["kind"] = "scene-numerics",

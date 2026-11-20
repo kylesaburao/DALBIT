@@ -55,6 +55,8 @@ local TRACK_E, TRACK_S = mock.TRACK_HARD, mock.TRACK_CLUB
 -- where the songs have room scenes on both tracks, and how long to play them (rave_golden.luau's short runs)
 local FROM = 16 * 60
 local FRAMES = 8 * 60
+-- where both tracks' room scenes carry a wash from the start to past the two-bus test's last frame
+local WASH_FROM = 98 * 60
 -- what the stand-in's heads hook puts on its bus, and its song's length and flash rate
 local HEAD_LEVEL = 0.25
 local LENGTH = 200
@@ -231,14 +233,14 @@ end)
 test("each rig writes only its venue's bus; resting or releasing one leaves the other's", function()
 	local w, _, log = sideBySide()
 	local bothWash = 0
-	mock.play(w, FROM, FRAMES, false, function()
+	mock.play(w, WASH_FROM, FRAMES, false, function()
 		truthy(busE ~= busS and busE.heads ~= busS.heads, "two buses")
 		truthy(next(busS.pars) == nil, "the second bus never carries ECLIPSE's pars")
 	end)
 	truthy(busE.active and next(busE.pars) ~= nil, "ECLIPSE's cones on its bus")
 	truthy(busS.heads[1] == HEAD_LEVEL and busE.heads[1] ~= HEAD_LEVEL, "the second rig's heads on its bus alone")
 	truthy(not busS.active, "the second bus's ClubRig flag never set")
-	mock.play(w, FROM + FRAMES, 1, false, function()
+	mock.play(w, WASH_FROM + FRAMES, 1, false, function()
 		if busE.wash ~= nil and busS.wash ~= nil and busE.wash ~= busS.wash then
 			bothWash += 1
 		end
@@ -246,7 +248,7 @@ test("each rig writes only its venue's bus; resting or releasing one leaves the 
 	truthy(bothWash == 1, "both buses carry their own wash table")
 	-- the second rig rests: its bus empties, ECLIPSE's goes on
 	log.playing = false
-	mock.play(w, FROM + FRAMES + 1, 60)
+	mock.play(w, WASH_FROM + FRAMES + 1, 60)
 	truthy(
 		next(busS.heads) == nil and busS.wash == nil and busS.led == nil and busS.strobe == nil,
 		"the second rests clear"
@@ -256,7 +258,7 @@ test("each rig writes only its venue's bus; resting or releasing one leaves the 
 	log.playing = true
 	put(w.scripts.ClubRig.Music, "Value", nil)
 	local frames = log.frames
-	mock.play(w, FROM + FRAMES + 61, 60)
+	mock.play(w, WASH_FROM + FRAMES + 61, 60)
 	truthy(not busE.active and busE.wash == nil and next(busE.pars) == nil, "ECLIPSE's bus with its music gone")
 	truthy(
 		log.frames == frames + 60 and busS.heads[1] == HEAD_LEVEL and busS.wash ~= nil,

@@ -5,8 +5,8 @@
 --   - slow frames (brief 76 item 24): the stadium techno track's first drop driven at 12, 17, 30 and 60 frames a second:
 --     every laser it lights shows both lit and dark frames, and none stays lit longer than a burst gap, two frames and a
 --     downbeat hit (the hit runs into the burst after it; one frame is slack for a flash of about 3 frames);
---   - group_chase's lone lasers (item 24): in EclipseTechnoPulse's group_chase build, a laser alone in its group shows
---     both lit and dark frames within every two chase steps;
+--   - group_chase's lone lasers (item 24): in the first group_chase stretch of ECLIPSE's tracks that has one, a
+--     laser alone in its group shows both lit and dark frames within every two chase steps;
 --   - a drop's accent stays dark with its hero (item 4: "in sync with it"): in a stretch whose hero is the strobe
 --     lattice with an accent, every frame where the lattice is dark by its own rule lights no beam and warns no dark
 --     layer.
@@ -138,100 +138,113 @@ do
 	end
 end
 
--- group_chase's lone lasers (brief 76 item 24): on EclipseTechnoPulse's build whose hero is group_chase, a leading laser
--- alone in its group among the hero's drawing members, and its mirrored partner, show both lit and dark frames within
--- every two chase steps (it steps on and off on alternate steps instead of staying lit), outside the build's last bar
--- and dark beat
+-- group_chase's lone lasers (brief 76 item 24): on the first stretch of ECLIPSE's tracks (in list order) whose
+-- hero is group_chase with a leading laser alone in its group among the hero's drawing members, that laser and its
+-- mirrored partner show both lit and dark frames within every two chase steps (it steps on and off on alternate steps
+-- instead of staying lit), outside a build's last bar and dark beat
 do
 	local venue = VENUES[2]
-	local key = "EclipseTechnoPulse"
-	local engine = compile(venue, key)
-	local layout = engine.rig.layout
-	-- the build's beats, a sample of the track (the build whose hero is group_chase)
-	local FROM, TO = 64, 88
 	local SAMPLES_PER_STEP = 4
 	local ctx: LaserEngine.Context = { beat = 0, songTime = 0, reduceMotion = false, force = nil }
 	local lone, windows, stuck = 0, 0, 0
-	for _, step in engine.steps do
-		local hero = step.hero
-		if hero == nil or hero.shape ~= SHAPE.GroupChase or step.startBeat >= TO or step.endBeat <= FROM then
-			continue
-		end
-		-- the drawing members, and the leaders among them (a mirrored shape draws each pair from one laser, the primary,
-		-- or the only one drawing): a leader alone in its group leads one beam, and its partner mirrors it
-		local inLayer: { [number]: boolean } = {}
-		for _, i in hero.members do
-			inLayer[i] = true
-		end
-		local function leads(i: number): boolean
-			local j = layout.partner[i]
-			return j == nil or not inLayer[j] or layout.primary[i]
-		end
-		local counts: { [number]: number } = {}
-		for _, i in hero.members do
-			if leads(i) then
-				local g = layout.groupOf[i]
-				counts[g] = (counts[g] or 0) + 1
+	local found = "no track"
+	local lists = Kit.ShowVenues.eclipse.Lists
+	local keys: { string } = {}
+	for _, list in { Kit.Sound.Playlists[lists.Club], Kit.Sound.Party[lists.Hard] } do
+		for _, key in list do
+			if TrackData[key] ~= nil then
+				table.insert(keys, key)
 			end
 		end
-		local alone: { number } = {}
-		for _, i in hero.members do
-			if leads(i) and counts[layout.groupOf[i]] == 1 then
-				table.insert(alone, i)
-				local j = layout.partner[i]
-				if j ~= nil and inLayer[j] then
-					table.insert(alone, j)
-				end
-			end
+	end
+	for _, key in keys do
+		if windows > 0 then
+			break
 		end
-		lone += #alone
-		local base = engine.bars[step.shapeBar].startBeat
-		local stepBeats = engine.chaseStep * BAR_BEATS
-		local span = 2 * stepBeats
-		local isBuild = step.phase == LaserNames.Phase.Build
-		local lastBar = if isBuild then engine.bars[step.endBar].startBeat else step.endBeat
-		local lo, hi = math.max(step.startBeat, FROM), math.min(lastBar, TO, step.endBeat)
-		local seen: { [string]: { on: boolean, off: boolean, n: number } } = {}
-		local beat = lo
-		while beat < hi do
-			ctx.beat = beat
-			local fbBefore = warned[LaserFrame.Reason.Fallback] or 0
-			local out = LaserEngine.evaluate(engine, ctx, nil)
-			local fbDelta = (warned[LaserFrame.Reason.Fallback] or 0) - fbBefore
-			local window = math.floor((beat - base) / span)
-			-- a frame where the layer lights nothing draws a fallback instead (the header), and isn't counted
-			if fbDelta == 0 and base + window * span >= lo and base + (window + 1) * span <= hi then
-				for _, i in alone do
-					local lit = false
-					for _, b in out.beams[i] do
-						lit = lit or b.lit
-					end
-					local id = `{i}:{window}`
-					local mark = seen[id]
-					if mark == nil then
-						mark = { on = false, off = false, n = 0 }
-						seen[id] = mark
-					end
-					mark.on, mark.off, mark.n = mark.on or lit, mark.off or not lit, mark.n + 1
-				end
-			end
-			beat += stepBeats / SAMPLES_PER_STEP
-		end
-		-- only windows sampled whole, with the layer lighting in each frame, count (the build's edges cut some)
-		for id, mark in seen do
-			if mark.n < 2 * SAMPLES_PER_STEP then
+		found = key
+		local engine = compile(venue, key)
+		local layout = engine.rig.layout
+		for _, step in engine.steps do
+			local hero = step.hero
+			if hero == nil or hero.shape ~= SHAPE.GroupChase or windows > 0 then
 				continue
 			end
-			windows += 1
-			if not (mark.on and mark.off) then
-				stuck += 1
-				print(`INFO lone-group stuck: window {id} in {step.phase} bars {step.startBar} to {step.endBar}`)
+			-- the drawing members, and the leaders among them (a mirrored shape draws each pair from one laser, the primary,
+			-- or the only one drawing): a leader alone in its group leads one beam, and its partner mirrors it
+			local inLayer: { [number]: boolean } = {}
+			for _, i in hero.members do
+				inLayer[i] = true
+			end
+			local function leads(i: number): boolean
+				local j = layout.partner[i]
+				return j == nil or not inLayer[j] or layout.primary[i]
+			end
+			local counts: { [number]: number } = {}
+			for _, i in hero.members do
+				if leads(i) then
+					local g = layout.groupOf[i]
+					counts[g] = (counts[g] or 0) + 1
+				end
+			end
+			local alone: { number } = {}
+			for _, i in hero.members do
+				if leads(i) and counts[layout.groupOf[i]] == 1 then
+					table.insert(alone, i)
+					local j = layout.partner[i]
+					if j ~= nil and inLayer[j] then
+						table.insert(alone, j)
+					end
+				end
+			end
+			lone += #alone
+			local base = engine.bars[step.shapeBar].startBeat
+			local stepBeats = engine.chaseStep * BAR_BEATS
+			local span = 2 * stepBeats
+			local isBuild = step.phase == LaserNames.Phase.Build
+			local lastBar = if isBuild then engine.bars[step.endBar].startBeat else step.endBeat
+			local lo, hi = step.startBeat, math.min(lastBar, step.endBeat)
+			local seen: { [string]: { on: boolean, off: boolean, n: number } } = {}
+			local beat = lo
+			while beat < hi do
+				ctx.beat = beat
+				local fbBefore = warned[LaserFrame.Reason.Fallback] or 0
+				local out = LaserEngine.evaluate(engine, ctx, nil)
+				local fbDelta = (warned[LaserFrame.Reason.Fallback] or 0) - fbBefore
+				local window = math.floor((beat - base) / span)
+				-- a frame where the layer lights nothing draws a fallback instead (the header), and isn't counted
+				if fbDelta == 0 and base + window * span >= lo and base + (window + 1) * span <= hi then
+					for _, i in alone do
+						local lit = false
+						for _, b in out.beams[i] do
+							lit = lit or b.lit
+						end
+						local id = `{i}:{window}`
+						local mark = seen[id]
+						if mark == nil then
+							mark = { on = false, off = false, n = 0 }
+							seen[id] = mark
+						end
+						mark.on, mark.off, mark.n = mark.on or lit, mark.off or not lit, mark.n + 1
+					end
+				end
+				beat += stepBeats / SAMPLES_PER_STEP
+			end
+			-- only windows sampled whole, with the layer lighting in each frame, count (the build's edges cut some)
+			for id, mark in seen do
+				if mark.n < 2 * SAMPLES_PER_STEP then
+					continue
+				end
+				windows += 1
+				if not (mark.on and mark.off) then
+					stuck += 1
+					print(`INFO lone-group stuck: window {id} in {step.phase} bars {step.startBar} to {step.endBar}`)
+				end
 			end
 		end
 	end
 	check(
 		lone > 0 and windows > 0,
-		`{venue.name}: {key}'s group_chase build has lone-group lasers to check ({lone}, {windows} windows)`
+		`{venue.name}: a group_chase stretch ({found}) has lone-group lasers to check ({lone}, {windows} windows)`
 	)
 	check(stuck == 0, `{venue.name}: a lone-group laser steps on and off within every two chase steps ({stuck} stuck)`)
 end

@@ -93,8 +93,9 @@ the stadium rig has no ClubRig.
 ## Brief 42 answers 143-144 (the stadium's show live at delivery; "Build it, don't wait")
 
 All in b5's seoul train (seoul-train-below), proven offline only; the TestPlace5 combined playtest is its Play run:
-- b6-143-drop e7c6b4be: a track with no detected drop takes its loudest section as the drop (Show/DropFallback in
-  TrackData's add); only the 4 named stadium tracks change (2 of them drop from beat 0 for most of the song).
+- The drop of a track with no detected drop: the track analysis gives a track that never breaks down one drop at its
+  peak, the loudest bars of its loudest full run (`tools/rs/trackanalysis`, written into TrackData and HallTrackData);
+  nothing at runtime adds a drop.
 - b6-144-render efb42f4e (contains b6-143, -run, -crowd, -base, -room): the runner builds over the venue's own Plan
   (VenueRigs.plan); venue-neutral BASELINE (heads by manifest order, EclipseShow.floorZone, speedScale from the
   manifest builder); RoomSettings + SeoulRoom (a laser projector per plan row, Production.LaserBeams from b1); VenueGeometry

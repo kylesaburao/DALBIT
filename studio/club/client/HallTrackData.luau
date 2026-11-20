@@ -6,8 +6,15 @@
 -- derived offline from the track's band log (the levels AudioAnalyzer reads while it plays). The generator's header
 -- gives the method. Read it as data: frozen, with every curve and beat list decoded once here by TrackCodec.
 --   beats: the knots' song times; firstBeat 0 at the first knot. downbeats every bar and phrases every phrase, as
---     beat numbers up to the last knot. sections cover beats [0, last knot) without overlap. A track whose sections
---     have no drop has its loudest section (by section energy) read as the drop: add applies Show/DropFallback.
+--     beat numbers up to the last knot (the phrase offset is the one most of the kick's returns share). sections
+--     cover beats [0, last knot) without overlap, cut on bar lines.
+--   sections: each bar is full or low against the track's own groove (its level, its bass and, where the track has
+--     a steady one, its kick). A low stretch at the start is the intro and one at the end the outro; one between of a
+--     breakdown's length is a breakdown, its rising end a build, and a shorter one is a fill, part of the main
+--     around it. A drop is the first bars of a groove that comes back at the groove's level after the intro or a
+--     breakdown, the rest of the groove being main; a track that never breaks down has one drop, at its peak: the
+--     loudest bars of its loudest full run, moved to a phrase line when one is about as loud. Every track with a full
+--     bar has a drop.
 --   curve values: absolute, the same scale for every track, so silence is 0 and a quiet track never reads loud:
 --     clip((level in dBFS - ceiling + span) / span, 0, 1), with one fixed ceiling per curve and one span. rms, bass,
 --     mid and high are the measured levels on that scale. energy is the musical energy, the drive of the beat: the
@@ -19,7 +26,6 @@
 --     reader must check gaps before using a value. An absent curve has its reason in missing.
 --   revision: the CRC-32 of the track's analysis text, so each regeneration that changes a track changes it.
 -- ModuleScript at ReplicatedStorage.DalbitClub.HallTrackData. Mirror of studio/club/client/HallTrackData.luau.
-local DropFallback = require("./Show/DropFallback")
 local ShowNames = require("./Show/ShowNames")
 local ShowTypes = require("./Show/ShowTypes")
 local TrackCodec = require("./Show/TrackCodec")
@@ -72,7 +78,6 @@ end
 local TrackData: { [string]: TrackAnalysis } = {}
 
 local function add(analysis: TrackAnalysis)
-	analysis.sections = DropFallback.apply(analysis.sections)
 	table.freeze(analysis.beats)
 	table.freeze(analysis.downbeats)
 	table.freeze(analysis.phrases)
@@ -84,7 +89,7 @@ end
 
 add({
 	key = "MusicDj",
-	revision = 974642759,
+	revision = 1733050594,
 	duration = 256.395,
 	beats = TrackCodec.decodeTimes(
 		0.028,
@@ -92,27 +97,13 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 508),
-	phrases = TrackCodec.steps(24, 32, 508),
+	phrases = TrackCodec.steps(0, 32, 508),
 	sections = {
-		section(0, 4, Label.Main, 0.334, 0.489),
-		section(4, 16, Label.Main, 0.246, 0.403),
-		section(16, 56, Label.Main, 0.268, 0.373),
-		section(56, 64, Label.Intro, 0.062, 0.659),
-		section(64, 120, Label.Main, 0.334, 0.975),
-		section(120, 128, Label.Intro, 0.095, 0.993),
-		section(128, 184, Label.Main, 0.366, 1),
-		section(184, 192, Label.Intro, 0.079, 0.611),
-		section(192, 248, Label.Main, 0.423, 1),
-		section(248, 256, Label.Intro, 0.142, 0.134),
-		section(256, 312, Label.Main, 0.418, 1),
-		section(312, 320, Label.Intro, 0.111, 0.034),
-		section(320, 372, Label.Main, 0.411, 0.995),
-		section(372, 384, Label.Intro, 0.104, 0.456),
-		section(384, 440, Label.Main, 0.352, 1),
-		section(440, 448, Label.Intro, 0.106, 0.223),
-		section(448, 492, Label.Main, 0.431, 0.934),
-		section(492, 504, Label.Main, 0.19, 0.262),
-		section(504, 508, Label.Intro, 0.001, 1),
+		section(0, 64, Label.Intro, 0.24, 0.73),
+		section(64, 448, Label.Main, 0.346, 0.854),
+		section(448, 480, Label.Drop, 0.431, 1),
+		section(480, 492, Label.Main, 0.433, 1),
+		section(492, 508, Label.Outro, 0.144, 1),
 	},
 	curves = {
 		rms = curve(
@@ -142,7 +133,7 @@ add({
 
 add({
 	key = "DjSmoothHorizon",
-	revision = 1080830470,
+	revision = 711675165,
 	duration = 190.763,
 	beats = TrackCodec.decodeTimes(
 		0.023,
@@ -152,20 +143,16 @@ add({
 	downbeats = TrackCodec.steps(0, 4, 387),
 	phrases = TrackCodec.steps(0, 32, 387),
 	sections = {
-		section(0, 24, Label.Main, 0.089, 0.21),
-		section(24, 32, Label.Intro, 0.016, 1),
-		section(32, 88, Label.Main, 0.317, 0.752),
-		section(88, 96, Label.Main, 0.21, 0.09),
-		section(96, 144, Label.Main, 0.339, 0.9),
-		section(144, 192, Label.Main, 0.121, 0.471),
-		section(192, 216, Label.Main, 0.136, 0.458),
-		section(216, 224, Label.Intro, 0.012, 0.522),
-		section(224, 288, Label.Main, 0.367, 1),
-		section(288, 304, Label.Intro, 0.033, 0.581),
-		section(304, 312, Label.Intro, 0.033, 0.052),
-		section(312, 320, Label.Intro, 0.016, 1),
-		section(320, 384, Label.Main, 0.37, 1),
-		section(384, 387, Label.Intro, 0, 1),
+		section(0, 32, Label.Intro, 0.069, 0.952),
+		section(32, 144, Label.Main, 0.319, 0.929),
+		section(144, 160, Label.Breakdown, 0.127, 1),
+		section(160, 224, Label.Build, 0.112, 1),
+		section(224, 256, Label.Drop, 0.368, 1),
+		section(256, 284, Label.Main, 0.369, 1),
+		section(284, 320, Label.Breakdown, 0.066, 1),
+		section(320, 352, Label.Drop, 0.385, 1),
+		section(352, 376, Label.Main, 0.378, 0.989),
+		section(376, 387, Label.Outro, 0.207, 1),
 	},
 	curves = {
 		rms = curve(
@@ -195,7 +182,7 @@ add({
 
 add({
 	key = "DjAfterhours",
-	revision = 3713696593,
+	revision = 3476968458,
 	duration = 179.883,
 	beats = TrackCodec.decodeTimes(
 		0.052,
@@ -203,22 +190,15 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(0, 4, 365),
-	phrases = TrackCodec.steps(12, 32, 365),
+	phrases = TrackCodec.steps(0, 32, 365),
 	sections = {
-		section(0, 16, Label.Intro, 0.054, 0.531),
-		section(16, 32, Label.Main, 0.073, 0.329),
-		section(32, 88, Label.Main, 0.337, 0.877),
-		section(88, 96, Label.Main, 0.168, 0.488),
-		section(96, 152, Label.Main, 0.34, 0.765),
-		section(152, 160, Label.Main, 0.15, 0.356),
-		section(160, 220, Label.Main, 0.162, 0.583),
-		section(220, 228, Label.Intro, 0.029, 1),
-		section(228, 284, Label.Main, 0.369, 0.899),
-		section(284, 292, Label.Main, 0.194, 0.024),
-		section(292, 348, Label.Main, 0.376, 0.894),
-		section(348, 356, Label.Main, 0.218, 0.119),
-		section(356, 364, Label.Intro, 0.004, 0.969),
-		section(364, 365, Label.Intro, 0, 1),
+		section(0, 32, Label.Intro, 0.064, 0.952),
+		section(32, 64, Label.Drop, 0.338, 1),
+		section(64, 152, Label.Main, 0.323, 0.909),
+		section(152, 228, Label.Breakdown, 0.146, 1),
+		section(228, 260, Label.Drop, 0.367, 1),
+		section(260, 348, Label.Main, 0.358, 0.909),
+		section(348, 365, Label.Outro, 0.106, 1),
 	},
 	curves = {
 		rms = curve(
@@ -248,7 +228,7 @@ add({
 
 add({
 	key = "DjSerenityBay",
-	revision = 2149951356,
+	revision = 537764089,
 	duration = 254.752,
 	beats = TrackCodec.decodeTimes(
 		0.046,
@@ -258,25 +238,14 @@ add({
 	downbeats = TrackCodec.steps(1, 4, 529),
 	phrases = TrackCodec.steps(1, 32, 529),
 	sections = {
-		section(0, 1, Label.Intro, 0, 1),
-		section(1, 13, Label.Intro, 0, 0.753),
-		section(13, 21, Label.Main, 0.08, 0.101),
-		section(21, 29, Label.Intro, 0.018, 1),
-		section(29, 37, Label.Main, 0.095, 0.939),
-		section(37, 45, Label.Main, 0.005, 0.22),
-		section(45, 57, Label.Main, 0.064, 1),
-		section(57, 65, Label.Intro, 0.02, 1),
-		section(65, 185, Label.Main, 0.313, 0.525),
-		section(185, 305, Label.Main, 0.307, 0.525),
-		section(305, 321, Label.Main, 0.106, 0.21),
-		section(321, 329, Label.Main, 0.227, 0.853),
-		section(329, 353, Label.Main, 0.066, 0.118),
-		section(353, 361, Label.Main, 0.249, 0.659),
-		section(361, 485, Label.Main, 0.27, 0.659),
-		section(485, 497, Label.Intro, 0.036, 0.165),
-		section(497, 509, Label.Main, 0.144, 0.548),
-		section(509, 525, Label.Main, 0.106, 0.345),
-		section(525, 529, Label.Intro, 0, 1),
+		section(0, 65, Label.Intro, 0.039, 1),
+		section(65, 97, Label.Drop, 0.303, 1),
+		section(97, 305, Label.Main, 0.311, 0.981),
+		section(305, 369, Label.Breakdown, 0.127, 1),
+		section(369, 385, Label.Build, 0.162, 1),
+		section(385, 417, Label.Drop, 0.302, 1),
+		section(417, 481, Label.Main, 0.298, 0.938),
+		section(481, 529, Label.Outro, 0.101, 1),
 	},
 	curves = {
 		rms = curve(
@@ -306,7 +275,7 @@ add({
 
 add({
 	key = "DjPartyMesmerize",
-	revision = 3926421033,
+	revision = 1590901414,
 	duration = 248.064,
 	beats = TrackCodec.decodeTimes(
 		0.011,
@@ -314,16 +283,14 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(1, 4, 504),
-	phrases = TrackCodec.steps(17, 32, 504),
+	phrases = TrackCodec.steps(1, 32, 504),
 	sections = {
-		section(0, 193, Label.Main, 0.388, 0.993),
-		section(193, 209, Label.Intro, 0.005, 0.469),
-		section(209, 225, Label.Intro, 0.033, 0.652),
-		section(225, 289, Label.Main, 0.372, 0.505),
-		section(289, 481, Label.Main, 0.386, 0.505),
-		section(481, 489, Label.Outro, 0, 1),
-		section(489, 497, Label.Outro, 0, 1),
-		section(497, 504, Label.Outro, 0, 1),
+		section(0, 193, Label.Main, 0.388, 0.953),
+		section(193, 225, Label.Breakdown, 0.019, 1),
+		section(225, 417, Label.Main, 0.385, 0.979),
+		section(417, 449, Label.Drop, 0.38, 1),
+		section(449, 481, Label.Main, 0.373, 1),
+		section(481, 504, Label.Outro, 0, 1),
 	},
 	curves = {
 		rms = curve(
@@ -353,7 +320,7 @@ add({
 
 add({
 	key = "DjPartyMoon",
-	revision = 1467512978,
+	revision = 2556986837,
 	duration = 200.128,
 	beats = TrackCodec.decodeTimes(
 		0.016,
@@ -361,17 +328,14 @@ add({
 	),
 	firstBeat = 0,
 	downbeats = TrackCodec.steps(3, 4, 416),
-	phrases = TrackCodec.steps(27, 32, 416),
+	phrases = TrackCodec.steps(19, 32, 416),
 	sections = {
-		section(0, 83, Label.Intro, 0.032, 0.938),
+		section(0, 83, Label.Intro, 0.032, 1),
 		section(83, 211, Label.Main, 0.353, 1),
-		section(211, 239, Label.Intro, 0.04, 0.525),
-		section(239, 255, Label.Intro, 0.043, 0.525),
-		section(255, 267, Label.Main, 0.101, 0.128),
-		section(267, 279, Label.Intro, 0.089, 0.239),
-		section(279, 403, Label.Main, 0.354, 1),
-		section(403, 411, Label.Main, 0.139, 0.248),
-		section(411, 416, Label.Intro, 0, 1),
+		section(211, 279, Label.Breakdown, 0.06, 1),
+		section(279, 311, Label.Drop, 0.362, 1),
+		section(311, 403, Label.Main, 0.351, 1),
+		section(403, 416, Label.Outro, 0.086, 1),
 	},
 	curves = {
 		rms = curve(

@@ -71,7 +71,7 @@ docs/detail-notes/eclipse-cues/hall-bands`; the tools' README, "trackanalysis"),
      Note each TimeLength from the "loaded" lines.
 4. **Done.** The logger's summary ends the command's wait. It keeps each complete `<key>.csv` in
    `docs/detail-notes/eclipse-cues/bands` (its columns are in `log_tracks.client.luau`'s header) and regenerates
-   TrackData from that folder. The existing tracks' data stays byte-identical. A track still with gaps, or one that
+   TrackData from that folder. Adding a track leaves the other tracks' data unchanged, except when the analysis method itself changes: then every track regenerates under the movement-data procedure. A track still with gaps, or one that
    never loaded, is left out with a WARN; run the path again for it.
 5. **Offline tests**, from the repo root, as the command prints them: the trackdata test
    (`python3 studio/gates/luau_bundle.py studio/club/tests/show/trackdata.luau kit studio/npc/tests/kit.luau`, which

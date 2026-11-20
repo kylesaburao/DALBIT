@@ -44,7 +44,10 @@
 --     beam at the intent's aim meets its target floor (nil when the intent has no aim): the pit zone's floor, or for a
 --     VIP-tagged head under BASELINE the plane its scan target sits on, the pit's floor blended to its ledge zone's
 --     floor by Show/BaselineScan.alternateWeight (so its ledge floor through its ledge half), and so the core's own
---     target. The beam is Show/Aim.worldPointInto's point at Kit.ClubLife.Show.Throw (the heads' Range), into one
+--     target. A VIP-tagged head's beam that misses that floor lands on the pit's floor, else its ledge zone's, when
+--     it meets one within Throw: in the transition window before a change between BASELINE and another scene the
+--     core blends its aim from one floor's target toward the other's while sceneAt names the outgoing scene.
+--     The beam is Show/Aim.worldPointInto's point at Kit.ClubLife.Show.Throw (the heads' Range), into one
 --     record per fixture; a beam that meets no floor within Throw keeps that Throw point, counted (show.fallbacks) and
 --     warned once per fixture and case, the warning RaveShow.MissWarning[case] for RaveShow.ontoFloor's case
 --     (Miss.Rising, Miss.Above or Miss.Beyond; Beyond is a scan target beyond Range of the head). Either way the point
@@ -312,6 +315,16 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 		local fixture = fixtures[i]
 		local p = Aim.worldPointInto(fixture, pan, tilt, throw, points[i])
 		local miss: Miss? = RaveShow.ontoFloor(fixture.position, p, floorAt(i, baseline, songTime))
+		local ledge = ledges[i]
+		-- in the window before a change between BASELINE and another scene the core already blends a ledge head's aim
+		-- from one floor's target toward the other's, while sceneAt still names the outgoing scene: its beam lands on
+		-- the other of its two floors
+		if miss ~= nil and ledge ~= nil then
+			local origin = fixture.position
+			if RaveShow.ontoFloor(origin, p, pit) == nil or RaveShow.ontoFloor(origin, p, ledge) == nil then
+				miss = nil
+			end
+		end
 		if miss ~= nil then
 			fallbacks += 1
 			warnOnce(MISS_WARNING[miss], fixture.id)

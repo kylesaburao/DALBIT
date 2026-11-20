@@ -81,15 +81,53 @@ pub fn onset(levels: &[Option<f64>], quiet: f64) -> (Vec<f64>, Vec<bool>) {
 
 /// A complex number, with Python's `complex` arithmetic.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Complex {
-    re: f64,
-    im: f64,
+pub struct Complex {
+    pub re: f64,
+    pub im: f64,
 }
 
 impl Complex {
-    fn real(re: f64) -> Self {
+    #[must_use]
+    pub fn real(re: f64) -> Self {
         Self { re, im: 0.0 }
     }
+
+    /// `e ** (i * theta)`.
+    #[must_use]
+    pub fn turn(theta: f64) -> Self {
+        Self {
+            re: theta.cos(),
+            im: theta.sin(),
+        }
+    }
+
+    /// The complex conjugate.
+    #[must_use]
+    pub fn conj(self) -> Self {
+        Self {
+            re: self.re,
+            im: -self.im,
+        }
+    }
+
+    /// `self * k` for a real `k`.
+    #[must_use]
+    pub fn scale(self, k: f64) -> Self {
+        Self {
+            re: self.re * k,
+            im: self.im * k,
+        }
+    }
+
+    /// `abs(z)`: the C library's `hypot`.
+    #[must_use]
+    pub fn abs(self) -> f64 {
+        self.re.hypot(self.im)
+    }
+}
+
+impl std::ops::Add for Complex {
+    type Output = Self;
 
     fn add(self, o: Self) -> Self {
         Self {
@@ -97,6 +135,10 @@ impl Complex {
             im: self.im + o.im,
         }
     }
+}
+
+impl std::ops::Sub for Complex {
+    type Output = Self;
 
     fn sub(self, o: Self) -> Self {
         Self {
@@ -104,17 +146,16 @@ impl Complex {
             im: self.im - o.im,
         }
     }
+}
+
+impl std::ops::Mul for Complex {
+    type Output = Self;
 
     fn mul(self, o: Self) -> Self {
         Self {
             re: self.re * o.re - self.im * o.im,
             im: self.re * o.im + self.im * o.re,
         }
-    }
-
-    /// `abs(z)`: the C library's `hypot`.
-    fn abs(self) -> f64 {
-        self.re.hypot(self.im)
     }
 }
 
@@ -150,9 +191,9 @@ fn fft(values: Vec<Complex>) -> Vec<Complex> {
         for start in (0..n).step_by(length) {
             for (k, &w) in twiddles.iter().enumerate() {
                 let even = out[start + k];
-                let odd = w.mul(out[start + k + half]);
-                out[start + k] = even.add(odd);
-                out[start + k + half] = even.sub(odd);
+                let odd = w * out[start + k + half];
+                out[start + k] = even + odd;
+                out[start + k + half] = even - odd;
             }
         }
         length *= 2;
