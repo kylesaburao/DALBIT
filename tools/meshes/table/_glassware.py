@@ -16,6 +16,8 @@ kit.radius_at) and `floor` (the inside floor's height).
                                                  flair slot's glass shared by several items, a film with its own set),
                                                  so its bake never wraps
     span(ctx), levels(ctx)                       the Liquid's bottom and full top; each stage's (name, value, level)
+    level(stage)                                 a stage mesh's upload token: Level and the stage's count (fill3,
+                                                 shots7 -> Level3, Level7), so names follow the vessel, never a serving
     liquid(name, vessel, bottom, top, gap)       the drink from bottom to its full top, capped inside the wall so a
                                                  setFill squash stays inside the glass
     shell(name, wall, y0, y1, off)               an open band following a wall line `off` out (an overlay)
@@ -147,6 +149,18 @@ def final_uvs(obj, inset=UV_INSET):
     for d in data:
         d.uv = (inset + (d.uv[0] - u0) * su, inset + (d.uv[1] - v0) * sv)
     return obj
+
+
+LIQUID_TOKEN = "Liquid"  # the drink mesh's upload token in every vessel (a drink or serving word could be flagged)
+LEVEL_TOKEN = "Level"
+
+
+def level(stage):
+    """A vessel's stage mesh token: LEVEL_TOKEN and the count the stage name ends in (fill3 -> Level3, shots7 ->
+    Level7)."""
+    digits = stage[len(stage.rstrip("0123456789")):]
+    assert digits, "stage %r ends in no count" % stage
+    return LEVEL_TOKEN + digits
 
 
 def span(ctx):
