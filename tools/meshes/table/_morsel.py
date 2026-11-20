@@ -893,15 +893,15 @@ def bite_solid(obj, share, seed, inside, cut=PARTS):
                     obj.data.uv_layers.active.name)
     gone = _bite.inside(co[:, :2], loop)
     whole = _box_volume(co)
-    drop, cut = [], []
+    drop, split = [], []
     for isl in _obj_islands(obj):
         g = gone[isl]
         small = _box_volume(co[isl]) < WHOLE_SHARE * whole
         if not g.any() or (small and not _bite.inside(co[isl, :2].mean(axis=0)[None, :], loop)[0]):
             continue
-        (drop if g.all() or small else cut).append(isl)
-    parts = [(_part_object(obj, isl, "%sPart%d" % (obj.name, i)), _box_volume(co[isl])) for i, isl in enumerate(cut)]
-    _delete_verts(obj, np.concatenate(drop + cut) if drop or cut else [])
+        (drop if g.all() or small else split).append(isl)
+    parts = [(_part_object(obj, isl, "%sPart%d" % (obj.name, i)), _box_volume(co[isl])) for i, isl in enumerate(split)]
+    _delete_verts(obj, np.concatenate(drop + split) if drop or split else [])
     for part, vol in parts:
         before, after = _cut(part, cutter)
         print("m7 bite %s: %d faces cut to %d, %d shavings dropped" % (part.name, before, after,
