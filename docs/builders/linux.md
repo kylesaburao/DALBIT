@@ -1,6 +1,6 @@
 # linux: the repository in a Linux container
 
-Brief: [`docs/prompts/84-linux-container.md`](../prompts/84-linux-container.md) (the user, 2026-11-20), items 1 to 7.
+Brief: [`docs/prompts/84-linux-container.md`](../prompts/84-linux-container.md) (the user, 2026-11-20), items 1 to 9.
 How to use the container: [`docs/ops/container.md`](../ops/container.md).
 
 ## Area
@@ -13,7 +13,7 @@ and `docs/ops/container.md`.
 ## Files owned
 
 - `docker/Dockerfile`, `docker/compose.yaml`, `docker/entrypoint.sh` (each header is its contract and holds the pins).
-- `docs/ops/container.md`.
+- `docs/ops/container.md` (with "Windows from scratch", item 8's checklist) and `docs/ops/two-machines.md` (item 9).
 - `tools/rs/mbridge` (the stdio-to-TCP bridge for the Studio MCP; loopback only, port 44890, `MOONLIGHT_MCP_PORT`).
 - `studio/gates/tests/no_absolute_paths.sh` and its check `tools/rs/common/tests/no_absolute_paths_test.rs` (an exact
   allow-list of three frozen-Python files).
@@ -23,9 +23,10 @@ and `docs/ops/container.md`.
 
 ## Worktrees and branches
 
-- `$MOONLIGHT_ROOT/k-bbq-roblox-linux-win`, branch `linux-84-win`: mbridge.exe cross-build, the Studio MCP launcher
-  path on Windows, "Windows from scratch", this file.
-- `$MOONLIGHT_ROOT/k-bbq-roblox-linux-land`, branch `linux-84-land` (013822c39, on `rust-83-land-sha`): item 5.
+- `$MOONLIGHT_ROOT/k-bbq-roblox-linux-win`, branch `linux-84-win`: items 8 and 9 (the Windows checklist, gh in the
+  image, two-machines.md), this file.
+- `$MOONLIGHT_ROOT/k-bbq-roblox-linux-land`, branch `linux-84-land` (bf047d5d7): item 5 with rust's brief 83 range
+  under it, landed by the director with `--director` (a vanishing folder, `tools/rs/common/src/machine_lock/landing`).
 - Landed and removable once clean: `k-bbq-roblox-linux` (linux-84), `-linux-bridge`, `-linux-paths`.
 
 ## Live (main 6499bc980)
@@ -58,8 +59,7 @@ frozen `luau_bundle.py` makes a full copy of `studio/` where macOS clones it.
 
 ## Open items
 
-- `mbridge-exe` builds `<repo>/out/mbridge.exe` (PE32+ x86-64, 1.3 MB) in the container; it has not run on a
-  Windows host yet.
-- `mbridge.exe serve -- cmd.exe /c "%LOCALAPPDATA%\Roblox\mcp.bat"` (Roblox's documented launcher,
-  https://create.roblox.com/docs/studio/mcp) is untested on a Windows host.
-- `linux-84-land`: rebase and dry-run once `rust-83-land-sha` lands.
+- Item 8's desktop-only steps (container.md "Windows from scratch": WSL, the clone, gh login, mbridge.exe on Windows
+  reaching `mcp.bat`, the published ports reaching Windows Studio, Remote Control) wait on the user at the desktop.
+- Decided by the director (2026-11-20): the Mac holds MOONLIGHT and opens TestPlace, TestPlace2, TestPlace3; the
+  desktop opens TestPlace4 to TestPlace8; git auth in the container is the GitHub CLI (`gh auth setup-git`).

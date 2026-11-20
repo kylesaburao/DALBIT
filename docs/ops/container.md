@@ -7,7 +7,7 @@ builder inside it, or set the repository up on a Windows host.
 
 One image holding everything the repository runs, so a Windows or Linux host needs only Docker and Studio. It has the
 Rust toolchain and the `tools/rs` binaries, `luau`, `luau-lsp` with the Roblox definitions, `rojo`, `stylua`, `selene`,
-git, the frozen tools' Python, Claude Code and, on amd64 only, Blender. The pins are in the header of
+git, the GitHub CLI, the frozen tools' Python, Claude Code and, on amd64 only, Blender. The pins are in the header of
 `docker/Dockerfile`; `docker/compose.yaml` holds the run configuration and `docker/entrypoint.sh` the start. The repo is
 mounted, never copied.
 
@@ -67,33 +67,85 @@ host's Blender keeps doing the mesh exports.
 `tools/land.sh` builds the image and runs the tests in the container when the range touches the tools, scripts or
 container files; see `docs/BUILDER.md` "Landing on main".
 
-## Windows
-
-- Keep the repo inside WSL2's filesystem, not NTFS: the symlinks in `studio/services/ReplicatedStorage/DalbitShared`,
-  file events for Rojo and speed all need it.
-- Run `git config core.autocrlf false`.
-- Use Docker Desktop with the WSL2 backend.
-- Set `MOONLIGHT_UID` and `MOONLIGHT_GID` (`id -u`, `id -g` in WSL) before building so files keep their owner.
-
 ## Windows from scratch
 
-1. In an administrator PowerShell run `wsl --install`, then reboot.
-2. Install Docker Desktop with the WSL2 backend; in its settings turn on WSL integration for your distro.
-3. In the WSL shell: `git clone -c core.autocrlf=false <remote> "$MOONLIGHT_ROOT/k-bbq-roblox"`, with `MOONLIGHT_ROOT`
-   a folder inside WSL's filesystem (create it first).
-4. Open it in VS Code through its WSL extension: `code .` from `$MOONLIGHT_ROOT/k-bbq-roblox`.
-5. Put `export MOONLIGHT_ROOT=...`, `export MOONLIGHT_UID=$(id -u)` and `export MOONLIGHT_GID=$(id -g)` in the shell
-   profile, and open a new shell.
-6. From the checkout: `docker compose -f docker/compose.yaml build`, then `docker compose -f docker/compose.yaml up`
-   (or `run --service-ports --rm moonlight`) to publish Rojo's ports. Start the serves inside with
-   `tools/director/places.sh serve`.
-7. In Studio's Rojo plugin connect to `localhost:<port>` (34872 to 34880).
-8. Build the bridge: `docker compose -f docker/compose.yaml run --rm moonlight mbridge-exe`, then copy
-   `<repo>/out/mbridge.exe` to the Windows side (`cp out/mbridge.exe /mnt/c/<a Windows folder>/`, or browse to
-   `\\wsl$\<distro>` in Explorer). In PowerShell run
-   `.\mbridge.exe serve --port 44890 -- cmd.exe /c "%LOCALAPPDATA%\Roblox\mcp.bat"` and leave it running.
-9. Start Claude Code in the container (`docker compose -f docker/compose.yaml run --rm moonlight`, then `claude`) and log
-   in; the entrypoint has registered `Roblox_Studio`.
+The checklist the user follows once on the Windows desktop (brief 84 item 8). Each step ends with what it prints, and a
+step whose output differs stops the checklist: send that step's number and its output to the Mac director. The desktop's
+place among the machines is in [two-machines.md](two-machines.md). The repository lives in WSL2's own filesystem, not on
+NTFS, because the symlinks in `studio/services/ReplicatedStorage/DalbitShared`, Rojo's file events and speed all need
+it.
+
+Before you start you need: Windows on x64 with administrator rights; Roblox Studio installed and signed in; a GitHub
+account with write access to the repository; a claude.ai login on a plan with Remote Control (an API key can't use it).
+
+1. **WSL.** In an administrator PowerShell run `wsl --install`, reboot, and create the Linux user it asks for. Check in
+   PowerShell: `wsl -l -v` lists `Ubuntu` with VERSION `2`.
+2. **Docker.** Install Docker Desktop with the WSL2 backend. In Settings, Resources, WSL integration, turn it on for
+   Ubuntu. Check in the WSL shell: `docker version --format '{{.Server.Os}}/{{.Server.Arch}}'` prints `linux/amd64`.
+3. **The shell profile.** In WSL, add `export MOONLIGHT_ROOT=$HOME/moonlight`, `export MOONLIGHT_UID=$(id -u)` and
+   `export MOONLIGHT_GID=$(id -g)` to `~/.bashrc`, then run `mkdir -p "$MOONLIGHT_ROOT"` and open a new shell. Check:
+   `echo $MOONLIGHT_ROOT` prints the folder.
+4. **The clone.** In WSL run `sudo apt install -y gh`, then `gh auth login` (GitHub.com, HTTPS, sign in in a browser on
+   Windows with the code it shows) and `gh auth setup-git`. Clone with the repository the Mac's `git remote -v` names:
+   `gh repo clone <owner>/<repo> "$MOONLIGHT_ROOT/k-bbq-roblox" -- -c core.autocrlf=false`. Check: `git -C "$MOONLIGHT_ROOT/k-bbq-roblox" config core.autocrlf` prints `false`, and
+   `ls -l "$MOONLIGHT_ROOT/k-bbq-roblox/studio/services/ReplicatedStorage/DalbitShared"` shows links (`->`), not files.
+5. **The image.** From the checkout run `docker compose -f docker/compose.yaml build`. It ends without an error line,
+   and `docker image inspect moonlight-dev --format '{{.Architecture}}'` prints `amd64`. A `sha256sum: WARNING` line
+   means a pinned download changed: send that line.
+6. **The container shell.** Run `docker compose -f docker/compose.yaml run --rm --service-ports moonlight`. This one
+   shell publishes Rojo's ports, and everything below runs in it unless a step says Windows. Its Rojo serves and Claude
+   Code live as long as it does, so leave the window open. The first start prints `moonlight: installing mjob`, then
+   the same line for `mstatus`, `msizes`, `mcheck` and `mbridge`, and it prints no `Blender skipped` line. Check:
+   `"$TABLEMESHES_BLENDER" --version | head -1` prints `Blender 5.3.0`. `rojo --version`, `gh --version` and
+   `claude --version` print the pins in the header of `docker/Dockerfile`.
+7. **Git in the container.** Run `gh auth login`, choose GitHub.com and HTTPS, and sign in in a browser on Windows with
+   the code it shows. Then run `gh auth setup-git`, `git config --global user.name "<name>"` and
+   `git config --global user.email "<email>"`, using the same identity as on the Mac. These live in the container's
+   `home` volume, so you do them once. Check: `gh auth status` says `Logged in to github.com`, and
+   `git ls-remote origin main` prints a sha and `refs/heads/main`.
+8. **One suite and the code check.** Run `tools/rs/bin/run_suites --only no_absolute_paths`. It ends with
+   `PASS gates/tests/no_absolute_paths.sh (...)` and `DONE 1 passed, 0 failed`. Then run `tools/rs/bin/code_quality`;
+   its last line is `ALL PASS`. The first run of each builds its crate.
+9. **The bridge.** Open a second WSL window: in its checkout run
+   `docker compose -f docker/compose.yaml run --rm moonlight mbridge-exe`, which ends with
+   `moonlight: wrote <checkout>/out/mbridge.exe`. Copy it to Windows with
+   `cp out/mbridge.exe /mnt/c/<a Windows folder>/`.
+   - In Studio, turn on the MCP server: Assistant, "…", Manage MCP Servers, Enable Studio as MCP server.
+   - In a Windows PowerShell (not WSL), from that folder, run
+     `.\mbridge.exe serve --port 44890 -- cmd.exe /c "%LOCALAPPDATA%\Roblox\mcp.bat"` and leave it running. It prints
+     `mbridge: listening on 127.0.0.1:44890, serving cmd.exe /c %LOCALAPPDATA%\Roblox\mcp.bat`.
+   - If Windows asks to allow it through the firewall, it needs no access: the bridge listens on this computer only.
+10. **Rojo to Studio.** The desktop serves TestPlace4 to TestPlace8 ([two-machines.md](two-machines.md)). For the proof,
+    TestPlace4 is enough.
+    - In the container, run `git worktree add --detach "$MOONLIGHT_ROOT/k-bbq-roblox-testplace4" origin/main`, then
+      `tools/director/places.sh serve 34876`. It prints `34876 k-bbq-roblox-testplace4: http 200, placeId
+      132261704591630`.
+    - In Studio, open TestPlace4 and install the Rojo plugin at the version `rojo --version` printed. Connect it to
+      `localhost:34876`; the plugin shows it connected.
+    - In the second WSL window, `curl -s localhost:34876/api/rojo` answers with JSON, which proves the port reaches
+      Windows.
+11. **Claude Code with Remote Control.** In the container shell, run `claude auth login` and choose the claude.ai
+    account. Press `c` to copy the URL, open it in a browser on Windows, and paste the code it shows at
+    `Paste code here`. Then start the session with `claude --remote-control windows`.
+    - At the first start, accept the Enable Remote Control dialog. The prompt shows `/rc active`.
+    - In `/config`, turn on Enable Remote Control for all sessions.
+    - Use the permission mode the Mac director's session runs in, so the two sessions' messages are delivered, not held
+      for approval.
+    - Check in the session: `/mcp` lists `Roblox_Studio` as connected. Ask it to call `list_roblox_studios`, and the
+      answer names TestPlace4 by its placeId.
+    - Tell the Mac director the session's name, `windows`, and it messages the session to confirm. That message
+      arriving is the proof.
+
+What the Mac proves before the desktop's turn: the amd64 image builds with Blender 5.3 and the pinned tools, and
+`mbridge.exe` cross-builds from it (a PE32+ x86-64 file); see the linux area file. Only the desktop proves steps 1 to 4
+and 7, `mbridge.exe` running on Windows and reaching `mcp.bat`, the published ports reaching Windows Studio, and Remote
+Control from the container.
+
+If step 11's `/mcp` shows `Roblox_Studio` failed while the bridge is running, send these:
+- the bridge window's last lines;
+- what `timeout 3 bash -c '</dev/tcp/host.docker.internal/44890' && echo reached || echo blocked` prints in the
+  container. `blocked` means `host.docker.internal` doesn't reach Windows' loopback.
+If the bridge window prints an `mbridge:` error naming `mcp.bat`, send it, along with `echo %LOCALAPPDATA%` from cmd.
 
 ## After moving the folder
 
