@@ -34,7 +34,13 @@ fn write(path: &Path, text: &str) -> Result<(), Error> {
 
 /// Runs the fill for `options`.
 pub fn run(options: &Options) -> Result<Report, Error> {
-    if let Some(out) = options.out.as_ref().filter(|out| !options.force && out.exists()) {
+    let extension = options.list.extension().and_then(|e| e.to_str()).unwrap_or_default();
+    let beside = options.list.parent().map(Path::to_path_buf).unwrap_or_default();
+    let out = options
+        .out
+        .clone()
+        .unwrap_or_else(|| beside.join(format!("{OUT_STEM}.{extension}")));
+    if !options.force && out.exists() {
         return Ok(Report {
             text: format!("FAIL {} exists ({FORCE} overwrites it)\n", out.display()),
             pass: false,
@@ -43,7 +49,6 @@ pub fn run(options: &Options) -> Result<Report, Error> {
     let csv_name = options.csv.display().to_string();
     let list_name = options.list.display().to_string();
     let assets = csv::parse(&read(&options.csv)?, &csv_name)?;
-    let extension = options.list.extension().and_then(|e| e.to_str()).unwrap_or_default();
     let format =
         Format::of_extension(extension).ok_or_else(|| Error::format(&list_name, 0, "not a .tsv or .md upload list"))?;
     let upload_list = list::parse(&read(&options.list)?, format, &list_name)?;
@@ -53,11 +58,6 @@ pub fn run(options: &Options) -> Result<Report, Error> {
     };
     let outcome = fill(&upload_list.entries, &assets, &readback);
 
-    let beside = options.list.parent().map(Path::to_path_buf).unwrap_or_default();
-    let out = options
-        .out
-        .clone()
-        .unwrap_or_else(|| beside.join(format!("{OUT_STEM}.{extension}")));
     write(&out, &upload_list.render(&outcome.ids))?;
 
     let mut lines: Vec<String> = Vec::new();
