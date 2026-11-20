@@ -4,7 +4,8 @@
 -- share read from the wrong axis; a stage stepping up, or an unknown stage, passing as stepping down; a hidden-stage
 -- part left visible going unnoticed; a shortening along the wrong axis passing; a bite that resizes a held piece going
 -- unnoticed; a foam that stays behind a falling liquid passing; a colour that did not move passing; an order the server
--- refused or never answered reading as taken; and a cart, or a table with diners, chosen for a sitting. Test data only.
+-- refused or never answered reading as taken; a cart, or a table with diners, chosen for a sitting; and a put back that
+-- tries a spot that is full or of a kind the held item does not go on, or hides which kinds it tried. Test data only.
 -- Run from the repo root:
 --     luau studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_rules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -278,6 +279,48 @@ test("a refused pick's note gives the distance, the reach and the seating", func
 		lost
 	)
 end)
+
+local function spot(id: string, kind: string, away: number, room: number): Rules.SpotFact
+	return { id = id, kind = kind, away = away, room = room }
+end
+
+test("a put back tries the spots that take the item and have room, nearest first, a tie to the lower id", function()
+	local facts = {
+		spot("Drink_1", "Drink", 1, 0),
+		spot("Stand_2", "Stand", 3, 8),
+		spot("Plate_1", "Plate", 0.5, 1),
+		spot("Stand_1", "Stand", 3, 8),
+		spot("Ledge", "Ledge", 2, 4),
+	}
+	local order = Rules.spotOrder(facts, { Drink = true, Stand = true, Ledge = true })
+	local ids = {}
+	for _, fact in order do
+		table.insert(ids, fact.id)
+	end
+	expect(table.concat(ids, ",") == "Ledge,Stand_1,Stand_2", table.concat(ids, ","))
+	expect(#Rules.spotOrder(facts, {}) == 0, "no kind takes it: none")
+end)
+
+test(
+	"a put back's evidence says each kind that takes the item and how many of its spots were full, absent or refused",
+	function()
+		local facts = {
+			spot("Drink_1", "Drink", 1, 0),
+			spot("Drink_2", "Drink", 2, 0),
+			spot("Ledge_1", "Ledge", 2, 4),
+			spot("Ledge_2", "Ledge", 3, 4),
+			spot("Plate_1", "Plate", 0.5, 1),
+		}
+		local text = Rules.spotTally(
+			facts,
+			{ Drink = true, Stand = true, Ledge = true },
+			{ Ledge_1 = "Reach", Ledge_2 = "Gone" }
+		)
+		expect(text == "Drink 2 full, Ledge 2 refused: Reach, Stand none", text)
+		expect(Rules.spotTally(facts, {}, {}) == "no spot kind takes the held item")
+		expect(Rules.spotTally(facts, { Ledge = true }, {}) == "Ledge 2 untried")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
