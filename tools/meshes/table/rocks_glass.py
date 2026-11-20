@@ -15,9 +15,9 @@ KEY = "Rocks"  # Kit.Food.Models' entry (FoodDrinks.rocksGlass)
 FILM = "Amber"  # the last film's upload token for this item's drink
 FLUTES = 24  # cut flutes round the heavy base
 SEGMENTS = 96  # round the axis: a multiple of 4 x FLUTES, so each flute shows crisp
-CLEAR = 0.85  # the wall's colour this much darker, so its veil leaves the dark drinks (OxbloodNegroni, WalnutSmoke)
+CLEAR = 0.95  # the wall's colour this much darker, so its veil leaves the dark drinks (OxbloodNegroni, WalnutSmoke)
 # their colour instead of greying them
-COLD = 0.2  # a light chill: one big cube cools the glass less than a highball's ice, and its mist veils the drink less
+COLD = 0.12  # a light chill: one big cube cools the glass less than a highball's ice, and its mist veils the drink less
 # render framing only (centre in studs, width, azimuth, elevation)
 DETAILS = (
     ("the fluted base", (0.0, 0.06, 0.0), 0.42, 20, 10),

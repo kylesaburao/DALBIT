@@ -109,7 +109,8 @@ BEAD_METAL = 1.6  # bead size on the brass over the house size
 POOL = 0.006  # studs, the lees or tea left on an empty bowl's floor
 COAT = (0.55, 0.0)  # how much of the drained wall a drink coats: makgeolli's milky coat, barley tea none
 COAT_FILM = (0.05, 0.22)  # a coat's opacity: the thin film between its streaks and in them, so the brass shows
-LEES = (0.6, 0.3, 0.75)  # settled lees: a puddle this share of the floor's radius, patchy from this opacity to that
+LEES = (0.95, 0.12, 0.2)  # settled lees: a film over this share of the floor's radius, faintly uneven from this
+# opacity to that, so the brass shows through it evenly
 TIDE_W = 0.002  # studs, the half height of a tide line where the level stood
 GRAINS = 2  # roasted barley grains left in an empty tea cup
 GRAIN = (0.007, 0.0035)  # studs, a grain's half length and half width
@@ -609,12 +610,10 @@ def run_film(ctx, rgb, root, length, half_w, r_mid, fresh):
 
 
 def lees(ctx, rgb, r):
-    """Settled makgeolli lees in a puddle of radius r round the axis: the drink's colour, a little paler and thicker,
-    grainy with rice, patchy (LEES opacities) and fading out toward its edge, so the brass floor shows round it."""
+    """Settled makgeolli lees as a faint film of radius r round the axis: the drink's colour, finely grainy with rice,
+    faintly uneven (LEES opacities) and fading out toward its edge, the brass floor showing through it."""
     mat = _mat("Lees", materials.linear_rgba(rgb), 0.35, alpha=True)
-    ck.shift(mat, 1.0, value=0.1, sat=-0.1)
-    ck.speckle(mat, UNIT, 300.0, 0.18, 0.2, sat=-0.2)
-    ck.speckle(mat, UNIT, 180.0, 0.06, -0.15)
+    ck.speckle(mat, UNIT, 300.0, 0.1, -0.12)
     ck.mottle(mat, UNIT, 60.0, 0.06)
     ck.bump(mat, ck.noise(mat, UNIT, 260.0, detail=3.0), 0.5, 0.0006, UNIT)
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -624,7 +623,7 @@ def lees(ctx, rgb, r):
     d = ck.math_op(mat, "SQRT", ck.math_op(mat, "ADD", ck.math_op(mat, "POWER", sep.outputs["X"], 2.0, clamp=False),
                                            ck.math_op(mat, "POWER", sep.outputs["Y"], 2.0, clamp=False),
                                            clamp=False), clamp=False)
-    edge = ck.remap(mat, d, r * 0.55, r, 1.0, 0.0, smooth=True)
+    edge = ck.remap(mat, d, r * 0.7, r, 1.0, 0.0, smooth=True)
     patch = ck.remap(mat, ck.noise(mat, UNIT, 45.0, detail=3.0), 0.35, 0.65, LEES[1], LEES[2], smooth=True)
     _alpha(mat, ck.math_op(mat, "MULTIPLY", edge, patch))
     return mat
