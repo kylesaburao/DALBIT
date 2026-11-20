@@ -477,6 +477,7 @@ def tuck_bits(obj, prefix, keep, turn, depth, seed):
     (settle_bits then seats it among the strands)."""
     slots = {i for i, m in enumerate(obj.data.materials) if m is not None and m.name.startswith(prefix)}
     if not slots:
+        print("m7 tuck %s: no material named %s..." % (obj.name, prefix))
         return
     islands = _obj_islands(obj)
     co = _coords(obj)
@@ -498,7 +499,7 @@ def tuck_bits(obj, prefix, keep, turn, depth, seed):
              @ mathutils.Matrix.Rotation(a + side * turn, 4, "Z") @ mathutils.Matrix.Diagonal((keep, 1.0, 1.0, 1.0))
              @ mathutils.Matrix.Rotation(-a, 4, "Z") @ mathutils.Matrix.Translation(-mathutils.Vector(c)))
         _move_island(obj, isl, m)
-    print("m7 tuck %s: %d sticks tucked" % (obj.name, len(bits)))
+    print("m7 tuck %s: %d %s... sticks tucked" % (obj.name, len(bits), prefix))
 
 
 def with_constant(mat, attribute, value):
