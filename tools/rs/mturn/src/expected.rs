@@ -1,6 +1,6 @@
 //! `expected`: the commits to `studio/build` and `studio/context` on a head since a root's last live build, which a
 //! rebuild's expected diff lists (docs/ops/rules.md "Build code on main isn't live until its root is rebuilt"), and the
-//! folders that vanish in that range, which Rojo trips on.
+//! folders that vanish between the commit MOONLIGHT's serve has now and the head, which Rojo trips on.
 //!
 //! [`expected`] is the library call; [`run`] is the command's report over it.
 
@@ -46,7 +46,9 @@ pub struct Commit {
 pub struct Expected {
     /// The commits in `base..head` touching the build folders, oldest first.
     pub commits: Vec<Commit>,
-    /// Every directory that exists at `base` and not at `head`, sorted (docs/ops/rojo.md "Rojo quirks").
+    /// The served commit the rojo check starts from, abbreviated.
+    pub served: String,
+    /// Every directory that exists at the served commit and not at `head`, sorted (docs/ops/rojo.md "Rojo quirks").
     pub vanishing: Vec<String>,
 }
 
@@ -68,9 +70,10 @@ impl Report {
     }
 }
 
-/// The expected diff of `root`'s rebuild from `base` to `head`, in the repository `repo` is in. The error is the
-/// text of a FAIL line.
-pub fn expected(root: &str, base: &str, head: &str, repo: &Path) -> Result<Expected, String> {
+/// The expected diff of `root`'s rebuild from `base` to `head`, in the repository `repo` is in, with the rojo check
+/// over `served..head` (`served` is [`rojo::served_head`] unless the caller names another). The error is the text of
+/// a FAIL line.
+pub fn expected(root: &str, base: &str, head: &str, served: &str, repo: &Path) -> Result<Expected, String> {
     let found =
         roots::find(root).ok_or_else(|| format!("unknown root {root}: the known roots are {}", roots::names()))?;
     let top = toplevel(repo)?;
@@ -95,8 +98,11 @@ pub fn expected(root: &str, base: &str, head: &str, repo: &Path) -> Result<Expec
     .concat();
     args.extend(BUILD_FOLDERS);
     let text = git::run(top, &args).map_err(|reason| format!("cannot list {range}: {reason}"))?;
-    let vanishing = rojo::between(top, &resolved, head)?;
+    let served = rojo::resolve_served(top, served).map_err(|reason| unreadable(&reason))?;
+    let vanishing = rojo::between(top, &served, head)?;
+    let short = git::run(top, &["rev-parse", "--short", &served])?;
     Ok(Expected {
+        served: short.trim().to_owned(),
         commits: text
             .split(RECORD)
             .filter(|chunk| !chunk.is_empty())
@@ -104,6 +110,11 @@ pub fn expected(root: &str, base: &str, head: &str, repo: &Path) -> Result<Expec
             .collect(),
         vanishing,
     })
+}
+
+/// The text of the FAIL line for a served commit that can't be read.
+fn unreadable(reason: &str) -> String {
+    format!("{ROJO}: MOONLIGHT's served HEAD can't be read ({reason})")
 }
 
 fn toplevel(repo: &Path) -> Result<String, String> {
@@ -154,15 +165,27 @@ fn render(root: &str, base: &str, head: &str, diff: &Expected) -> Report {
             commit.files.join(",")
         ));
     }
-    lines.push(format!("{ROJO} {} vanishing folders", diff.vanishing.len()));
+    lines.push(format!(
+        "{ROJO} {}..{head} {} vanishing folders",
+        diff.served,
+        diff.vanishing.len()
+    ));
     lines.extend(diff.vanishing.iter().map(|dir| format!("  {VANISHES} {dir}")));
     let ok = diff.vanishing.is_empty();
     lines.push(format!("{} {ROJO}", if ok { PASS } else { FAIL }));
     Report { lines, ok }
 }
 
-/// The report for `root`: the list since `base`, or the hints when `candidates`.
-pub fn run(root: &str, base: Option<&str>, candidates: bool, head: &str, repo: Option<&Path>) -> Report {
+/// The report for `root`: the list since `base`, or the hints when `candidates`; the rojo check starts at `served`
+/// (MOONLIGHT's served HEAD when none).
+pub fn run(
+    root: &str,
+    base: Option<&str>,
+    candidates: bool,
+    head: &str,
+    served: Option<&str>,
+    repo: Option<&Path>,
+) -> Report {
     let repo = repo.unwrap_or_else(|| Path::new("."));
     if candidates {
         let Some(found) = roots::find(root) else {
@@ -183,7 +206,14 @@ pub fn run(root: &str, base: Option<&str>, candidates: bool, head: &str, repo: O
             None => Report::fail(format!("unknown root {root}: the known roots are {}", roots::names())),
         };
     };
-    match expected(root, base, head, repo) {
+    let served = match served {
+        Some(named) => named.to_owned(),
+        None => match toplevel(repo).and_then(|top| rojo::served_head(Path::new(&top))) {
+            Ok(sha) => sha,
+            Err(reason) => return Report::fail(unreadable(&reason)),
+        },
+    };
+    match expected(root, base, head, &served, repo) {
         Ok(diff) => render(root, base, head, &diff),
         Err(reason) => Report::fail(reason),
     }

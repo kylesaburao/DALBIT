@@ -740,21 +740,27 @@ no dependencies. Run it through its wrapper `tools/rs/bin/mturn`, which is `bin/
 (built from the checkout it is run in under `mhold slots build`, the prebuilt cache), never `target/release/mturn`.
 
 ```
-mturn expected <root> [--base <sha>] [--candidates] [--head <ref>] [--repo <path>]
+mturn expected <root> [--base <sha>] [--candidates] [--head <ref>] [--served <sha>] [--repo <path>]
 ```
 
 - `expected` prints `expected <root> <base>..<head> <n> commits` (`--head` defaults to `origin/main`), then one line per
   commit on `<base>..<head> -- studio/build studio/context`, both folders for every root (`docs/ops/rules.md` "Build
   code on main isn't live until its root is rebuilt"), oldest first, as
   `<short sha> <author date ISO> <author> <subject> | <files comma-separated>` (the files limited to those folders),
-  then `rojo <n> vanishing folders` with one indented `VANISHES <dir>` line per folder, sorted, and last `PASS rojo` when
-  `n` is 0, else `FAIL rojo` and exit 1. A folder vanishes when it holds a file `git diff --name-only --no-renames
-  --diff-filter=D <base> <head>` lists and is no longer a tree at the head: a folder deleted, a folder's last file
+  then `rojo <served short>..<head> <n> vanishing folders` with one indented `VANISHES <dir>` line per folder, sorted,
+  and last `PASS rojo` when `n` is 0, else `FAIL rojo` and exit 1. The rojo range is `<served>..<head>`, not
+  `<base>..<head>`, because a serve crashes on what it passes through from the commit it serves now to the commit the
+  turn needs. `<served>` is MOONLIGHT's served HEAD: the main checkout's HEAD (`git -C <main checkout> rev-parse HEAD`,
+  the main checkout being the parent of `git rev-parse --path-format=absolute --git-common-dir`), or `--served <sha>`
+  when given (for tests and a checkout elsewhere); if it can't be read the output is `FAIL rojo: MOONLIGHT's served
+  HEAD can't be read (<reason>)` and exit 1. A folder vanishes when it holds a file `git diff --name-only --no-renames
+  --diff-filter=D <served> <head>` lists and is no longer a tree at the head: a folder deleted, a folder's last file
   removed, or `Mod/init.luau` swapped for `Mod.luau`. Ignored paths count (Rojo watches them), so there is no `$path`
   or `tests` filter; a file delete or rename that leaves its folder passes (`docs/ops/rojo.md` "Rojo quirks"). The repo
   is `--repo` or the working directory's git toplevel.
-- The library call is `mturn::expected::expected(root, base, head, repo) -> Result<Expected, String>`, with
-  `Expected { commits: Vec<Commit>, vanishing: Vec<String> }` and `Commit { sha, date, author, subject, files }`;
+- The library call is `mturn::expected::expected(root, base, head, served, repo) -> Result<Expected, String>`, with
+  `Expected { commits, served, vanishing }` (`served` the abbreviated sha), `rojo::served_head(repo)` reading the default
+  served sha and `rojo::between(top, served, head)` the folder check and `Commit { sha, date, author, subject, files }`;
   the command only prints it. The error is the text of a FAIL line.
 - The roots, from the constant table in `src/roots.rs`: `Building` (`studio/snapshots/building.sums`), `Context` and
   `District` (`context.sums`), `VerticalSlice` (`vertical-slice.sums`), `SkyMask` (`skymask.sums`) and `GroundHall`
