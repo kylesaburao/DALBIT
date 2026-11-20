@@ -37,12 +37,9 @@ local folder = ReplicatedStorage:WaitForChild(K.Client.Folder)
 local ProfileRules = require(folder:WaitForChild("ProfileRules"))
 local DisplayRules = require(folder:WaitForChild("DisplayRules"))
 -- the profile folder's modules this script finds by name
-local NAME =
-	table.freeze({ Parts = "ProfileParts", Meshes = "ProfileMeshes", Shared = "DalbitShared", Scope = "Scope" })
+local NAME = table.freeze({ Parts = "ProfileParts", Meshes = "ProfileMeshes" })
 local ProfileParts = require(folder:WaitForChild(NAME.Parts))
 local ProfileMeshes = require(folder:WaitForChild(NAME.Meshes))
-local Scope = require(ReplicatedStorage:WaitForChild(NAME.Shared):WaitForChild(NAME.Scope))
-local scope = Scope.new()
 local DisplaySpare = require("./DisplaySpare").new(D)
 
 -- the rules' values for the day alone (no star roster needed)
