@@ -12,7 +12,7 @@ BLENDER=/opt/blender/blender
 
 if [ "$(id -u)" = 0 ]; then
   chown moon:moon "$MAIN/cache" /home/moon 2>/dev/null
-  exec setpriv --reuid=moon --regid=moon --init-groups env HOME=/home/moon "$0" "$@"
+  exec setpriv --reuid=moon --regid=moon --init-groups env HOME=/home/moon USER=moon LOGNAME=moon "$0" "$@"
 fi
 
 # the wrappers' shared cargo targets (/private/tmp/moonlight-rs-target) live inside the cache volume: the prebuilt cache
