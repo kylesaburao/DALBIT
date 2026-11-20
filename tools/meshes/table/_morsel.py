@@ -525,15 +525,15 @@ def remove_parts(obj, prefix, below=None):
     """Removes each loose part using a material named `prefix`...; with `below`, only the ones whose box volume is
     under that share of the largest such part's (a sprout's thin root beside its stem). Unused slots go with them."""
     slots = {i for i, m in enumerate(obj.data.materials) if m is not None and m.name.startswith(prefix)}
-    if not slots:
-        print("m7 remove %s: no material named %s..." % (obj.name, prefix))
-        return
     islands = _obj_islands(obj)
     co = _coords(obj)
     owner = np.empty(len(co), dtype=np.int64)
     for k, isl in enumerate(islands):
         owner[isl] = k
     hit = sorted({owner[p.vertices[0]] for p in obj.data.polygons if p.material_index in slots})
+    if not hit:
+        print("m7 remove %s: no part uses a material named %s..." % (obj.name, prefix))
+        return
     vols = {k: _box_volume(co[islands[k]]) for k in hit}
     big = max(vols.values())
     gone = [k for k in hit if below is None or vols[k] < below * big]
