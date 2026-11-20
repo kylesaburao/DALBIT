@@ -21,14 +21,16 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   wrappers take a folder inside it. `suites/tests/wrapper_tree_test.rs`, `suites/tests/check_target_test.rs` and
   `mhold/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs` and `msizes/tests/wrapper_test.rs` check it.
 - `./check.sh [--all]` runs `cargo fmt --check -p <crate>` and `cargo clippy -p <crate> --all-targets -- --no-deps
-  -D warnings`, then `cargo test`, for only the crates the change touches and their reverse dependents, stopping at the
-  first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
+  -D warnings`, then `cargo test`, for only the crates the change touches and their reverse dependents (the steps
+  checkset's selection names, `Selection::steps`: no clippy for tests only, below), stopping at the first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
   `fmt`, `clippy` or `test`) with the failing step's exit code. Every cargo step runs under 8 machine-pool slots
   (`mhold slots check`, below), with cargo's jobs and test threads capped at them; a lower `CARGO_BUILD_JOBS` or
   `RUST_TEST_THREADS` from the environment stands: set `CARGO_BUILD_JOBS=2` while the director has announced a delivery
   regeneration (brief 62 rule 5). When the holder can't be built or hold the slots, the line is
   `check.sh: FAIL at hold`.
-- The `checkset` crate picks the crates (`cargo run -q -p checkset`), and check.sh prints its line first:
+- The `checkset` crate picks the crates and the steps (`cargo run -q -p checkset`, its output's one home
+  `Selection::output`: the line, the steps on one line, then cargo test's arguments), and check.sh prints its line
+  first:
   - **The change** is the workspace's paths in `git diff --name-only --no-renames <base>...HEAD`, its uncommitted
     changes and its untracked files. The base is `CHECK_BASE` when set, else the merge-base with `origin/main`
     (`tools/land.sh` runs check.sh after rebasing onto `origin/main`, so there the base is `origin/main`).
@@ -52,13 +54,22 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
     Any Rust source, a
     manifest or lock, `check.sh`, a file the map tests whole or doesn't hold, or two crates' files take the rules above;
     `checkset/tests/data.rs` holds the map to every data and oracle file and to existing programs.
+  - **Tests only:** when every changed path is a file in a crate's `tests/` folder (right under the crate's own; a
+    `src/tests/`, a README, a data or source file beside it takes the rules above),
+    `check.sh: testing <crates> (tests only, no clippy: <files>; reverse dependents: <crates>; tests reaching them:
+    <crates>)` runs `cargo fmt --check -p` and `cargo test -p` for the changed crates, their reverse dependents and
+    every other crate whose test sources name `../<changed crate's folder>/tests/` (a `#[path]` or a fixture path:
+    whichsuites' `tests/wrapper_tree_test.rs` takes suites'), found by a scan of the test sources (`checkset::sources`),
+    with no clippy and no workspace build. `checkset/tests/tests_only.rs` holds the selection and
+    `checkset/tests/check_steps.rs` check.sh's steps.
   - The page sources outside the workspace are the lines of `checkset/outside.txt` (paths from the repository's top),
     their one home: checkset counts a changed one as `:/<path>`, and `tools/land.sh` runs check.sh for a range that
     changes `tools/rs/` or one of them (`checkset/tests/data.rs` holds land.sh to reading the file).
   - A change to a file the wrappers source (`bin/prebuilt`, checkset's `WRAPPER_HELPERS`) changes the crate of each
     wrapper in `bin/` that names it on a `KEY=` line (`PREBUILT=prebuilt`).
   - `check.sh: testing nothing (no crate changed)` runs no check: a change only to this README, a wrapper naming no
-    crate or files outside the workspace.
+    crate or files outside the workspace. A range with no `tools/rs/` path and no page source never runs check.sh
+    from `tools/land.sh` (`suites/tests/land_rebaseline_test.rs`'s `a_range_without_tools_rs_runs_no_rust_check`).
   - **The workspace-wide files** (`checkset::select::EVERYTHING_FILES`, the one home of the list): `Cargo.toml`,
     `Cargo.lock`, `rust-toolchain.toml`, `.cargo/config.toml`, `.cargo/config`, `rustfmt.toml`, `clippy.toml` and
     `check.sh`. Only a change to one of them (other than crates added to the manifest and lock) runs the whole

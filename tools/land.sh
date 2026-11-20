@@ -21,8 +21,9 @@
 #      origin/main's tip; docs/ops/gates.md "Code quality"), so a gate failure stops the landing before minutes of
 #      suites; then the listed suites,
 #      through tools/rs/bin/run_suites and its machine lock, with --log (suites.log.status and suites.log.times beside
-#      suites.log); then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/ or a page source in
-#      RUST_OUTSIDE (checkset's data map), which no suite checks,
+#      suites.log); then tools/rs/check.sh (fmt, clippy, test; fmt and test with no clippy when every changed
+#      tools/rs path is a crate's tests/ file, as checkset selects) when the range touches tools/rs/ or a page source
+#      in RUST_OUTSIDE (checkset's data map), which no suite checks, and never for a range that touches neither,
 #      skipped (`check.sh: proved at <tree> (<sha>)`) when HEAD's clean tools/rs tree has a stamp in the git common
 #      dir's PROVED_STAMPS folder and the range changes no RUST_OUTSIDE source (a stamp proves only that tree); a
 #      pass on a clean tree writes that stamp (`<sha> <date> <log>`, atomically), and so does --prove for an outside

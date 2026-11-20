@@ -27,6 +27,9 @@
 //! - `an_outside_page_on_a_stamped_tree_runs_the_rust_check`: main carries the Rust check and its tools/rs tree has a
 //!   stamp, and the branch changes only a page source that RUST_OUTSIDE lists, so step 3 runs the Rust check rather
 //!   than skipping it as proved. Catches a stamp of the tools/rs tree taken as proof for a source outside it.
+//! - `a_range_without_tools_rs_runs_no_rust_check`: main carries the Rust check, and the branch changes only studio
+//!   files, a test file among them, so step 3 never runs check.sh. Catches a Rust check for a range with no tools/rs
+//!   path or page source.
 //! - `main_moved_a_shared_doc_rebases_and_lands`: main edits a docs/ .md the branch also edits, in another hunk, so
 //!   land.sh rebases (the two edits merge) and pushes with no rerun.
 //! - `main_moved_with_docs_only_reruns_nothing`: main gains a docs/ .md commit, so land.sh rebases and pushes with no
@@ -93,6 +96,8 @@ const RUST_SUBJECT: &str = "feature: rust check";
 /// land.sh's stamps' folder name and its summary text for a skipped Rust check.
 const STAMPS_KEY: &str = "PROVED_STAMPS=";
 const PROVED_KEY: &str = "PROVED_AT=";
+/// A studio test file a branch changes, outside tools/rs.
+const STUDIO_TEST: &str = "studio/x/tests/new_test.luau";
 /// A page source outside tools/rs, listed in the fixture's RUST_OUTSIDE.
 const OUTSIDE_PAGE: &str = "docs/page/page.js";
 
@@ -574,6 +579,23 @@ fn an_outside_page_on_a_stamped_tree_runs_the_rust_check() {
     assert_eq!(landing.code, 0, "{}", landing.out);
     assert_eq!(f.order(), ["which", "gate", "suites", "rust"], "{}", landing.out);
     assert!(!landing.out.contains(&constant(PROVED_KEY)), "{}", landing.out);
+    f.done();
+}
+
+#[test]
+fn a_range_without_tools_rs_runs_no_rust_check() {
+    let f = fixture("no-rust");
+    let main = f.dir.join("main");
+    stub(&main.join(RUST_CHECK), RUST_CHECK_STUB);
+    git(&main, &["add", "-A"]);
+    git(&main, &["commit", "-q", "-m", "main: rust check"]);
+    git(&main, &["push", "-q", "origin", "main"]);
+    write(&f.wt.join(STUDIO_TEST), "--!strict\nreturn 3\n");
+    git(&f.wt, &["add", "-A"]);
+    git(&f.wt, &["commit", "-q", "-m", "feature: test"]);
+    let landing = f.land("same", &["--dry-run", BRANCH]);
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    assert_eq!(f.order(), ["which", "gate", "suites"], "{}", landing.out);
     f.done();
 }
 

@@ -50,7 +50,14 @@ fn wrappers(path: &str) -> Option<String> {
 fn pick(paths: &[&str]) -> Selection {
     let paths: Vec<String> = paths.iter().map(|path| (*path).to_owned()).collect();
     // No base text: a manifest or lock change can't be shown to only add crates (tests/additive.rs reads them).
-    select(&workspace(), &paths, &wrapper_files(), wrappers, |_| None)
+    select(
+        &workspace(),
+        &paths,
+        &wrapper_files(),
+        wrappers,
+        |_| None,
+        |_| Vec::new(),
+    )
 }
 
 fn set(names: &[&str]) -> BTreeSet<String> {
@@ -262,7 +269,7 @@ fn pick_data(paths: &[&str]) -> Selection {
         deps: vec!["seoul-core".to_owned()],
     });
     let paths: Vec<String> = paths.iter().map(|path| (*path).to_owned()).collect();
-    select(&workspace, &paths, &wrapper_files(), wrappers, |_| None)
+    select(&workspace, &paths, &wrapper_files(), wrappers, |_| None, |_| Vec::new())
 }
 
 /// The data map's programs for `paths`, with the data map's programs of their entries.

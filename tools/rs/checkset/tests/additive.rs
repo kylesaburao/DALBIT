@@ -51,6 +51,7 @@ fn pick_in(workspace: &Workspace, paths: &[&str], manifest: &str, lock: &str) ->
                 new: new.to_owned(),
             })
         },
+        |_| Vec::new(),
     )
 }
 
