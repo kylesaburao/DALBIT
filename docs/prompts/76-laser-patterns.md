@@ -180,3 +180,5 @@ the 187 are definitely not "drops". This song is not that extreme. The analysis 
     of kick returns). Answers: minimum breakdown "8 bars (Recommended)"; drop length "8 bars (Recommended)"; a track that
     never breaks down gets "One drop at their peak (Recommended)" (one 8-bar drop at its loudest full run); audio "Logs for
     now (Recommended)": built on the 3-band logs; the 7 weak-kick tracks keep a basic version until audio files exist.
+29. **Calm look** (the user, 2026-11-19, after the Dark Techno Play showed ECLIPSE's calm lighting all 12 lasers steady
+    at drop brightness): "Leave as is". No change.
