@@ -36,6 +36,7 @@ BIT_SCALE = 0.55  # the last bits are torn pieces this much of a piece's size
 SMEAR_DRAG = 2.2  # the smear's length over its width: dragged by the chopsticks
 DROPLETS = 5
 UV_PAD = 0.01
+FIT_TOL = 0.01  # studs a fitted kind's stage may stand over the parts' stage box (`stage_keeps`)
 
 
 def values(ctx):
@@ -432,7 +433,8 @@ def build(ctx, kind, colours, seed, bowl_name, food_name):
                     x, y = scatter(reach)
                     p.v[:, :2] += (x, y)
                     keep_inside(p, dish)
-                    z = float(p.v[:, 2].max()) + hm.lift(p, sink) + MOUND_PULL * math.hypot(x, y)
+                    pull = getattr(kind, "mound_pull", MOUND_PULL) if band == 1 else MOUND_PULL
+                    z = float(p.v[:, 2].max()) + hm.lift(p, sink) + pull * math.hypot(x, y)
                     if best is None or z < best[0]:
                         best = (z, p.v.copy())
                 p.v = best[1]
@@ -505,13 +507,35 @@ def build(ctx, kind, colours, seed, bowl_name, food_name):
 
     looks = _banchan_look.Looks(kind, colours, drag, smear_at, seed)
     n_eat = len(eatable)
+    kept = stage_keeps(kind, eatable, src_stages, portions)
     for stage, left in stages.items():
-        keep = eatable[n_eat - int(round(n_eat * left / portions)):] + bits
+        keep = eatable[n_eat - kept[stage]:] + bits
         parts = keep + ([pools[left]] if left > 0 else smear)
         obj = _object(food_name + "Food" + stage.capitalize(), parts, uv_of, kind.slot_names())
         looks.dress(obj)
         # the sauce is glossier than the food: roughness is baked, not one swatch
         out.append(ctx.tag(obj, "solid", stages=[stage], maps=["color", "normal", "roughness"]))
+    return out
+
+
+def stage_keeps(kind, eatable, src_stages, portions):
+    """{stage: how many of the eatable pieces (highest first) it keeps, the lowest ones}: its share of the portions
+    left (the kind's `left_share` where it names one, else left / portions). A kind that fits its stages (`fit_tops`)
+    also eats down until the pile stands no more than FIT_TOL over the parts' stage box, each stage keeping at least
+    one piece fewer than the stage before it."""
+    n = len(eatable)
+    shares = getattr(kind, "left_share", {})
+    out, before = {}, n
+    for s in sorted(src_stages, key=lambda s: -int(s["value"])):
+        left = int(s["value"])
+        keep = int(round(n * shares[left] if left in shares else n * left / portions))
+        if getattr(kind, "fit_tops", False) and 0 < left < portions:
+            top = s["box"]["max"][1] + FIT_TOL
+            while keep > 1 and eatable[n - keep].top > top:
+                keep -= 1
+            keep = max(min(keep, before - 1), 1)
+        out[s["name"]] = keep
+        before = keep
     return out
 
 

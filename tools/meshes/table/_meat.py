@@ -15,14 +15,15 @@ stage of a piece is six meshes:
   as the parts' sear marks' top face (Sear.T x (Proud + 1/2)), faded in by the runtime's transparency (FoodTone "sear").
 
 Pieces: the whole strip as laid or grilled (STRIP_STAGE) and the piece a diner holds, one stage per bite left
-(HELD_STAGE: with k of Bites.Default bites left, (Bites.Default - k)/Bites.Default of its area is gone in a toothed
-arc; at none left it vanishes). Every strip is cut into bites on the grill (brief 73), so a held piece of either cut is
-a bite: the strip's middle `share` of its length (the dump's variant.share: three fixed lengths per cut, short, mid and
-long, from Kit.Food.Grill.Strip's MinPiece and BiteMax; the runtime shows the nearest, never stretched), cut square at
-both ends, in the strip's own draw (the same seed: the same marbling and outline). A bite is taken into the piece's
-longer side, from its -y end where that is the longer (the thick cut's fat cap, on +y, is eaten last). A bite's plan is
-fitted to the parts bite's box (the dump's), and only the strip's own edges are rounded: its cut ends and the bitten
-edge stand as flat walls.
+(HELD_STAGE: with k of Bites.Default bites left, (Bites.Default - k)/Bites.Default of its area is gone in a torn
+arc, the jaw's tooth scallops filtered out; at none left it vanishes). Every strip is cut into bites on the grill
+(brief 73), so a held piece of either cut is a bite: the strip's middle `share` of its length (the dump's
+variant.share: three fixed lengths per cut, short, mid and long, from Kit.Food.Grill.Strip's MinPiece and BiteMax;
+the runtime shows the nearest, never stretched), cut square at both ends, in the strip's own draw (the same seed: the
+same marbling and outline). A bite is taken into the piece's longer side, from its -y end where that is the longer
+(the thick cut's fat cap, on +y, is eaten last). A bite's plan is fitted to the parts bite's box (the dump's), its
+lowest surface on that box's floor, and only the strip's own edges are rounded: its cut ends and the bitten edge stand
+as flat walls.
 
 Every size is read from the values the spec dump carries (Kit.Food.Models, Kit.Food.Eat): see `values(ctx)`. The
 modelling choices below (marbling styles, mesh densities) are this module's own and named where they are set.
@@ -52,12 +53,21 @@ CDT_EPS = 1e-7
 WALL_STEP_SHARE = 0.03  # outline point spacing as a share of the piece's width
 CORNER_PASSES = 2  # corner rounding passes on the outline
 END_JAG = 0.012  # an end's raggedness as a share of L
+JAW_STEP = 6  # a bite edge's points per tooth spacing (_bite.TOOTH_SPACING) once resampled
+JAW_SMOOTH_PASSES = 2  # box-filter passes, each a tooth spacing wide, over the bite's edge (the teeth's regular
+#                        scallops stand as a ribbed curtain down a flat wall)
+JAW_TEAR = 0.7  # the torn edge's depth either way, as a share of _bite.TOOTH_DEPTH
+JAW_TEAR_WAVE = 3.0  # the torn edge's wavelength, in tooth spacings
 BITE_ACROSS = 0.08  # the jaw's centre off the piece's middle, as a share of its width (a bite is rarely square)
 SEAR_GRID_SHARE = 0.15  # the sear overlay's point spacing as a share of the width
-SURFACE_GRID_SHARE = 0.11  # the lean/fat surface's background point spacing as a share of the width
+SURFACE_GRID_SHARE = 0.13  # the lean/fat surface's background point spacing as a share of the width
 STREAK_STEP = 0.014  # studs, the longest step along a fat thread's centreline
 BAND_VARY = 0.55  # a wall band's thickness swings this share either way along the wall (the layers waver)
 BAND_WAVES = 14.0  # the bands' swings per stud along the wall
+CAP_LUMP_WAVES = 45.0  # the cap wall's lumps per stud (style cap_wall_lumps)
+LACE_SEED_UP, LACE_SEED_DOWN = 501, 503  # the strip lace's generators, off the cut's seed
+SIDE_WANDER_WAVES = 5.0  # a wandering side's swings along the strip (style side_wander)
+END_CUT_ROWS = 9  # points down a knife-cut end (style square_ends)
 FLECK_WOBBLE = 0.5  # a fleck's outline wobble (an irregular blob, not an oval)
 UV_PAD = 0.012  # atlas UV between islands (12 px at 1024: the bake's dilation stays inside it)
 # the juice trace a raw strip leaves on its plate (see trace)
@@ -73,11 +83,23 @@ JUICE_LIFT = 0.0008  # studs the trace stands off the plate (clear of the stone,
 # a shaved slice's fat shows through both faces); flecks: the share of the Kit's fleck counts (Flecks.Top / Bottom)
 # drawn at Flecks.R times fleck_scale; seams: the Kit's Seams drawn along the strip; grain: the muscle fibres' run.
 # wall_bands: the cut walls show the Kit's Bands (the belly's layers), else lean; wave: the Kit Wave's amplitude
-# share (a shaved slice lies flatter than its parts' wave).
+# share (a shaved slice lies flatter than its parts' wave). Optional keys (absent: not drawn): square_ends: the strip's
+# ends knife-cut flat walls (only its long sides rounded); side_wander: each long side wanders on its own by this share
+# of W (laid side by side, two slices' edges never recede together); ruffle: (share of Kit Wave.Amp, cycles per stud) a
+# loose ruffle over the sheet; cap_fat_rows: the wall rows from the top that are fat through the cap (the rest lean:
+# a cap over lean, not a fat slab); sear: the grill marks' own (bar_w: BAR_W's three shares, contact_floor:
+# CONTACT_FLOOR); look: the maps' own (_meat_look.lean / fat: lean_tint, halo, lean_mottle, wall_grain, fat_tint,
+# fat_edge); strip_look: look keys a whole strip (and the plates that lay it) takes over `look`, its bites keeping
+# `look` (adds wall_fibre_value, wall_fibre_scale, wall_fat_value, wall_fat_layers, wall_bump, fat_soft); laid: a
+# whole strip's width as laid, (share of W, irregular swing either way as a share of that, swings along the strip), in
+# place of the Kit's swell: side by side on a plate, neighbours overlap or part in irregular slivers, never in the
+# regular lens two identical swells leave; strip_lace: fine fat lace a whole strip adds over the draw it shares with its
+# bites (its own generator, so their draw is untouched): {"streaks": a streaks spec, "flecks": count, "fleck_scale"};
+# cap_wall_lumps: studs a whole strip's cap wall bulges out in soft lumps (a sculpted fat edge, not a ruled band).
 STYLES = {
     ("thin", "Beef"): {  # chadolbaegi (brisket): irregular fat lacing across the slice, joined by branching threads
-        "ribbons": ((0.06, 0.11), (0.006, 0.024), 0.02),
-        "streaks": (16, (0.003, 0.006), (0.05, 0.14), math.pi / 2, 0.9, 10.0, 0.45),
+        "ribbons": ((0.05, 0.09), (0.012, 0.036), 0.02),
+        "streaks": (14, (0.004, 0.009), (0.05, 0.14), math.pi / 2, 0.9, 10.0, 0.45),
         "bottom_ribbons": None,
         "bottom_streaks": None,
         "flecks": 0.5,
@@ -85,19 +107,47 @@ STYLES = {
         "seams": False,
         "grain": "across",
         "wall_bands": False,
-        "wave": 0.75,
+        "wave": 0.6,
+        "square_ends": True,
+        "side_wander": 0.035,
+        "ruffle": (0.8, 4.0),
+        # crisp marks: a narrow scorch and an unbroken bar (the sheet is pressed flat on the grate)
+        "sear": {"bar_w": (0.6, 0.85, 1.3), "contact_floor": 0.7},
+        # shaved fat is thin and translucent: pinker, its edge sinking well into the lean; the lean mottled
+        "look": {"fat_tint": (1.0, 0.86, 0.84), "fat_edge": (0.74, (0.2, 0.95)), "lean_mottle": (18.0, 0.8)},
+        # the fat's edges blurred into the lean (fat_soft: blur studs, pull toward the lean), broader mottling
+        # (a whole strip: the fat feathered into the lean both ways, broad mottling and a fibre grain, fine lace at
+        # every heading over the draw's ribbons; narrow, uneven, broken grill marks)
+        "strip_look": {"fat_soft": (0.008, 0.9), "lean_soft": 0.8, "lean_mottle": (7.0, 0.62),
+                       "lean_grain": (35.0, 4.0, 0.72), "halo": 0.0,
+                       "sear": {"bar_w": (0.3, 0.55, 1.1), "contact_floor": 0.2, "vary": 0.4, "breaks": 0.85}},
+        "strip_lace": {"streaks": (18, (0.004, 0.009), (0.03, 0.1), None, math.pi, 14.0, 0.3), "flecks": 10,
+                       "fleck_scale": 0.6},
+        "laid": (1.02, 0.16, 14.0),
     },
     ("thick", "Beef"): {  # a marbled rib cut: fine branching lace through the lean, a fat cap
         "ribbons": None,
-        "streaks": (26, (0.003, 0.006), (0.05, 0.18), None, math.pi, 10.0, 0.6),
+        "streaks": (16, (0.005, 0.011), (0.06, 0.2), None, math.pi, 10.0, 0.6),
         "bottom_ribbons": None,
-        "bottom_streaks": (12, (0.003, 0.006), (0.05, 0.14), None, math.pi, 10.0, 0.5),
-        "flecks": 2.5,
-        "fleck_scale": 0.45,
+        "bottom_streaks": (8, (0.005, 0.01), (0.05, 0.16), None, math.pi, 10.0, 0.5),
+        "flecks": 0.6,
+        "fleck_scale": 0.6,
         "seams": False,
         "grain": "along",
         "wall_bands": False,
         "wave": 1.0,
+        "cap_fat_rows": 2,
+        # a deeper red lean with a tighter halo, mottled; fibre on the lean walls, grain on the fat walls
+        "look": {"lean_tint": (0.84, 0.68, 0.7), "halo": 0.1, "lean_mottle": (18.0, 0.85), "wall_grain": True},
+        # the strip's walls: coarser, deeper fibre on the lean, deeper layered grain on the fat, both in the relief
+        # (a whole strip: tonal mottling and a fibre grain over the lean, the fat feathered into it, fine marbling
+        # lace; on the walls coarser fibre and layered fat grain in the relief, the cap wall lumpy)
+        "strip_look": {"wall_fibre_value": 0.45, "wall_fibre_scale": (28.0, 4.0), "wall_fat_value": 0.4,
+                       "wall_fat_layers": (8.0, 40.0), "wall_bump": 1.0, "lean_mottle": (6.0, 0.62),
+                       "lean_grain": (30.0, 4.0, 0.7), "fat_soft": (0.006, 0.7), "lean_soft": 0.5},
+        "strip_lace": {"streaks": (36, (0.0025, 0.005), (0.02, 0.07), None, math.pi, 14.0, 0.5), "flecks": 30,
+                       "fleck_scale": 0.4},
+        "cap_wall_lumps": 0.006,
     },
     ("thick", "Pork"): {  # samgyeopsal (belly): uneven fat seams along the strip, a few threads, the fat cap
         "ribbons": None,
@@ -107,6 +157,7 @@ STYLES = {
         "flecks": 0.6,
         "fleck_scale": 1.0,
         "seams": True,
+        "minor_seams": 2,  # thin extra seams between the Kit's, so lean and fat never alternate one for one
         "grain": "along",
         "wall_bands": True,
         "wave": 1.0,
@@ -156,13 +207,26 @@ class Cut:
             1 - c["OutlineSwell"]) * n.signed(u * 6, 1.5)
         w = self.W + self.lean_w * c["WidthJitter"] * swell
         centre = c["AcrossJitter"] * self.W * n.signed(u * 3, 7.5)
-        return centre - w / 2, centre + w / 2
+        lo, hi = centre - w / 2, centre + w / 2
+        wander = self.style.get("side_wander")
+        if wander:
+            lo = lo + wander * self.W * n.signed(u * SIDE_WANDER_WAVES, 41.7)
+            hi = hi + wander * self.W * n.signed(u * SIDE_WANDER_WAVES, 57.3)
+        return lo, hi
 
-    def outline(self):
+    def outline(self, extend=0.0, laid=False):
+        """The ragged outline; `extend` (studs) carries the long sides on past each end (a knife cut crops them);
+        `laid`: a whole strip's, at the style's laid width when it has one."""
         step = WALL_STEP_SHARE * self.W
-        half = self.reach / 2
-        xs = np.linspace(-half, half, max(int(self.reach / step), 8) + 1)
+        half = self.reach / 2 + extend
+        xs = np.linspace(-half, half, max(int(2 * half / step), 8) + 1)
         lo, hi = self.sides(xs)
+        if laid and self.style.get("laid"):
+            share, swing, waves = self.style["laid"]
+            u = xs / self.L + 0.5
+            w = share * self.W * (1 + swing * self.noise.signed(u * waves, 71.3))
+            centre = (lo + hi) / 2
+            lo, hi = centre - w / 2, centre + w / 2
         jag = END_JAG * self.L
         right = [(half + jag * float(self.noise.signed(9.1, t * 4)), float(y))
                  for t, y in zip(np.linspace(0, 1, 7)[1:-1], np.linspace(lo[-1], hi[-1], 7)[1:-1])]
@@ -171,6 +235,16 @@ class Cut:
         loop = [(float(x), float(y)) for x, y in zip(xs, lo)] + right + [
             (float(x), float(y)) for x, y in zip(xs[::-1], hi[::-1])] + left
         return _field.ccw(_field.resample(_field.chaikin(loop, CORNER_PASSES), step))
+
+    def end_cut(self):
+        """The knife cut at both ends (style square_ends) as a crop polygon: the ends where the outline's are, as
+        ragged, straight across the strip."""
+        half, jag, big = self.reach / 2, END_JAG * self.L, self.W * 3
+        t = np.linspace(0, 1, END_CUT_ROWS)
+        ys = np.linspace(-big, big, END_CUT_ROWS)
+        right = [(half + jag * float(self.noise.signed(9.1, a * 4)), float(y)) for a, y in zip(t, ys)]
+        left = [(-half + jag * float(self.noise.signed(2.3, a * 4)), float(y)) for a, y in zip(t, ys[::-1])]
+        return _field.ccw(right + left)
 
     def cap_polygon(self):
         """The fat cap: from its jittered inner line out past the +y side (the outline clips it)."""
@@ -192,6 +266,11 @@ class Cut:
         amp = c["Wave"]["Amp"] * self.style["wave"]
         z = amp * (1 + np.sin(2 * math.pi * c["Wave"]["Cycles"] * u + self.phase))
         z = z + amp * self.noise.fbm(x * 5, y * 5, 2.0, octaves=2)  # a soft billow over the sheet
+        ruffle = self.style.get("ruffle")
+        if ruffle:
+            share, cycles = ruffle
+            # up only (0..1 noise): the sheet never dips under the board
+            z = z + c["Wave"]["Amp"] * share * self.noise(x * cycles, y * cycles * 0.5, 13.0)
         end = self.L / 2 - self.L / c["Segments"]
         return z + math.tan(math.radians(c["Curl"])) * np.maximum(np.abs(x) - end, 0)
 
@@ -205,16 +284,16 @@ class Cut:
         return mid + self.T + lump_t - e, mid + lump_b + e, mid
 
     # marbling
-    def _streaks(self, spec, xr, yr):
+    def _streaks(self, spec, xr, yr, rng=None):
         count, width, length, heading, scatter, bend, branch = spec
-        rng, n = self.rng, self.noise
+        rng, n = rng or self.rng, self.noise
         polys = []
         for _ in range(count):
             start = (rng.uniform(*xr), rng.uniform(*yr))
             a = rng.uniform(0, 2 * math.pi) if heading is None else heading + rng.uniform(-scatter, scatter)
             ln = rng.uniform(*length)
             w = rng.uniform(*width)
-            centre = _field.flow(start, a, ln, max(ln / 24, STREAK_STEP), n, bend, 18.0)
+            centre = _field.flow(start, a, ln, max(ln / 16, STREAK_STEP), n, bend, 18.0)
             centre = [p - (centre[len(centre) // 2] - centre[0]) for p in centre]  # centred on its start
             t = np.linspace(0, 1, len(centre))
             half = w / 2 * np.sin(math.pi * t) ** 0.6 * (0.6 + 0.8 * n(t * 3 + start[0] * 20, start[1] * 20, 1.1))
@@ -238,20 +317,21 @@ class Cut:
         while x < self.L / 2 + spacing[1] / 2:
             ys = np.linspace(y0, y1, 40)
             slope = rng.uniform(-0.2, 0.2)
-            # a slow sideways drift and a ragged width that pinches to nothing in places: lacing, not brush strokes
+            # a slow sideways drift and a ragged width that pinches thin in places: lacing, not brush strokes
             xc = x + slope * (ys - ys.mean()) + warp * n.signed(x * 3 + k * 1.7, ys * 2.5)
             w = rng.uniform(*width)
-            half = w / 2 * np.clip(1.6 * n(ys * 9 + k * 3.1, x * 5 + 0.5) - 0.3, 0.0, 1.4) ** 1.3
+            half = w / 2 * np.clip(1.6 * n(ys * 9 + k * 3.1, x * 5 + 0.5) - 0.3, 0.2, 1.4) ** 1.3
             polys.append(_field.stroke(list(zip(xc, ys)), half))
             x += rng.uniform(*spacing)
             k += 1
         return polys
 
-    def _flecks(self, count, xr, yr):
-        fl, rng = self.c["Flecks"], self.rng
+    def _flecks(self, count, xr, yr, rng=None, scale=None):
+        fl, rng = self.c["Flecks"], rng or self.rng
+        scale = self.style["fleck_scale"] if scale is None else scale
         out = []
         for _ in range(count):
-            r = rng.uniform(*fl["R"]) * self.style["fleck_scale"]
+            r = rng.uniform(*fl["R"]) * scale
             out.append(_field.blob(rng.uniform(*xr), rng.uniform(*yr), r, self.noise, FLECK_WOBBLE,
                                    n=11, stretch=rng.uniform(1.0, 1.8), angle=rng.uniform(0, math.pi)))
         return out
@@ -273,7 +353,27 @@ class Cut:
             w = rng.uniform(*sm["W"]) * rng.uniform(0.6, 1.5)
             half = w / 2 * (0.35 + 1.1 * self.noise(t * 6 + s * 3.3, 2.2, 6.6))
             polys.append(_field.stroke(centre, half))
+        for s in range(self.style.get("minor_seams", 0)):  # thin seams that run part of the way and fade out
+            line = lean_mid + rng.uniform(-0.5, 0.5) * sm["Spread"] * self.lean_w
+            run = self.L * rng.uniform(0.4, 0.8)
+            start = (rng.uniform(-self.L / 2, self.L / 2 - run), line)
+            centre = _field.flow(start, math.radians(rng.uniform(-sm["Yaw"], sm["Yaw"])), run, self.L / 40,
+                                 self.noise, math.radians(sm["Yaw"]) * 12, 6.0)
+            t = np.linspace(0, 1, len(centre))
+            w = sm["W"][0] * rng.uniform(0.25, 0.5)
+            polys.append(_field.stroke(centre, w / 2 * np.sin(math.pi * t) ** 0.5))
         return polys
+
+    def lace(self, side_up):
+        """A whole strip's extra fine fat lace on one face (style strip_lace; [] without it), from its own generator."""
+        spec = self.style.get("strip_lace")
+        if not spec:
+            return []
+        rng = np.random.default_rng(self.seed + (LACE_SEED_UP if side_up else LACE_SEED_DOWN))
+        lo, hi = self.sides(np.array([0.0]))
+        xr, yr = (-self.L / 2, self.L / 2), (float(lo[0]), float(hi[0]) - self.cap)
+        return self._streaks(spec["streaks"], xr, yr, rng) + self._flecks(spec["flecks"], xr, yr, rng,
+                                                                         spec["fleck_scale"])
 
     def marbling(self, side_up):
         """The fat polygons of one face (plan, strip frame; the cap is cap_polygon's and the seams _seams'), or None
@@ -333,6 +433,16 @@ def domain(outline, keep=None, cut_away=None, crossing=()):
     kept = [t for t, o in zip(tris, orig) if 0 in o and (ik is None or ik in o) and (ic is None or ic not in o)]
     loop = [tuple(co[i]) for i in _boundary_loop(kept)]
     return _field.ccw(loop)
+
+
+def _subdivide(loop, step):
+    """A closed loop with points added along every edge longer than `step` (its own points kept)."""
+    a = np.asarray(loop)
+    out = []
+    for p, q in zip(a, np.roll(a, -1, axis=0)):
+        n = max(int(math.ceil(float(np.linalg.norm(q - p)) / step)), 1)
+        out += [tuple(p + (q - p) * i / n) for i in range(n)]
+    return out
 
 
 def _fill_points(loop, spacing, radius):
@@ -397,7 +507,9 @@ class PieceStage:
     def __init__(self, cut, outline, crop, bite, polys, shift):
         self.cut, self.shift = cut, shift
         self.natural = outline  # the strip's own edges: only these are rounded (a cut end or a bite is a flat wall)
-        self.loop2d = domain(outline, crop, bite, [p for ps in polys.values() for p in ps])
+        # no rim edge longer than the wall's step (a cut end is one straight run): each wall quad fits its UV cell
+        self.loop2d = _subdivide(domain(outline, crop, bite, [p for ps in polys.values() for p in ps]),
+                                 WALL_STEP_SHARE * cut.W)
         r = cut.radius
         spacing = SURFACE_GRID_SHARE * cut.W
         # each face triangulated with its own fat only; the rim's points are shared, so the wall stitches them
@@ -406,12 +518,14 @@ class PieceStage:
         self.bottom = self.top if own["top"] == own["bottom"] else Surface(self.loop2d, own["bottom"], spacing, r)
         self.sear = Surface(self.loop2d, {}, SEAR_GRID_SHARE * cut.W, r)
         self.bite = bite
+        self.polys = polys  # the fat polygons by face tag (the looks soften the fat's edge from them)
+        self.dz = 0.0  # studs the stage stands raised (a bite seated on its parts box's floor: meshes)
 
     def lift(self, co):
         """(top, bottom, mid) for an array of plan points of this stage (strip frame): rounded only near the strip's
         own edges, flat-walled at a cut end and a bite."""
         d, _ = _field.distance(co, self.natural)
-        return self.cut.heights(co[:, 0], co[:, 1], d)
+        return tuple(z + self.dz for z in self.cut.heights(co[:, 0], co[:, 1], d))
 
 
 def bite_half(cut, share):
@@ -426,10 +540,28 @@ def _jaw(loop, share, seed):
     a = np.asarray(loop)
     ext = a.max(axis=0) - a.min(axis=0)
     if ext[0] >= ext[1]:
-        return _bite.solve(loop, share, seed, across=BITE_ACROSS)
-    turned = np.stack([-a[:, 1], a[:, 0]], axis=1)  # (x, y) -> (-y, x): -y comes to +x, still counter-clockwise
-    j = np.asarray(_bite.solve(turned, share, seed, across=BITE_ACROSS))
-    return np.stack([j[:, 1], -j[:, 0]], axis=1)
+        j = np.asarray(_bite.solve(loop, share, seed, across=BITE_ACROSS))
+    else:
+        turned = np.stack([-a[:, 1], a[:, 0]], axis=1)  # (x, y) -> (-y, x): -y comes to +x, still counter-clockwise
+        j = np.asarray(_bite.solve(turned, share, seed, across=BITE_ACROSS))
+        j = np.stack([j[:, 1], -j[:, 0]], axis=1)
+    return _soft_jaw(j, seed)
+
+
+def _soft_jaw(jaw, seed):
+    """The jaw's edge with its regular tooth scallops filtered out (each a cusp that stands as a rib down the flat
+    bitten wall, the row of them a curtain) and a torn, irregular wander laid on instead."""
+    sp = _bite.TOOTH_SPACING
+    a = np.asarray(_field.resample(jaw, sp / JAW_STEP))
+    for _ in range(JAW_SMOOTH_PASSES):
+        a = sum(np.roll(a, k, axis=0) for k in range(-(JAW_STEP // 2), JAW_STEP // 2 + 1)) / (2 * (JAW_STEP // 2) + 1)
+    tang = np.roll(a, -1, axis=0) - np.roll(a, 1, axis=0)
+    tang /= np.maximum(np.linalg.norm(tang, axis=1, keepdims=True), 1e-12)
+    normal = np.stack([-tang[:, 1], tang[:, 0]], axis=1)
+    arc = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(a, axis=0), axis=1))])
+    tear = JAW_TEAR * _bite.TOOTH_DEPTH * (_field.Noise(seed).fbm(arc / (JAW_TEAR_WAVE * sp), 0.5, 2.0, octaves=3)
+                                           * 2 - 1)
+    return [tuple(p) for p in a + normal * tear[:, None]]
 
 
 def _fit(outline, crop, polys, box):
@@ -461,6 +593,16 @@ def plan_piece(cut, piece, bites, bitten, share=None, box=None):
     if cap is not None:
         polys["cap"] = [cap]
     crop, shift = None, 0.0
+    if piece == PIECE_STRIP:
+        # a whole strip at its laid width; knife-cut ends: the long sides carried past them (so only they are rounded)
+        # and cropped straight across
+        square = cut.style.get("square_ends")
+        outline = cut.outline(extend=cut.W if square else 0.0, laid=True)
+        crop = cut.end_cut() if square else None
+        if "top" in polys:
+            polys = dict(polys, top=polys["top"] + cut.lace(True), bottom=polys["bottom"] + cut.lace(False))
+        else:  # one draw shows through both faces
+            polys = dict(polys, both=polys["both"] + cut.lace(True))
     if piece == PIECE_BITE:
         half = bite_half(cut, share)
         big = cut.W * 3
@@ -473,6 +615,7 @@ def plan_piece(cut, piece, bites, bitten, share=None, box=None):
         plans[left] = PieceStage(cut, outline, crop, bite, polys, shift)
     for left, p in plans.items():
         p.key = left
+        p.whole = piece == PIECE_STRIP
     return plans
 
 
@@ -505,14 +648,14 @@ def _wall_bands(cut):
     return out
 
 
-def _wall_levels(cut, bands, top_e, bot_e, mid, arc):
-    """A rim point's wall levels from the top edge down: the top crust's foot, each band boundary (each band's
-    thickness wavering BAND_VARY along the wall, the stack keeping its depth), the bottom crust's top, the bottom
-    edge."""
+def _wall_levels(cut, bands, top_e, bot_e, mid, x, y):
+    """A rim point's (x, y) wall levels from the top edge down: the top crust's foot, each band boundary (each band's
+    thickness wavering BAND_VARY over the plan, smooth along any wall, the stack keeping its depth), the bottom crust's
+    top, the bottom edge."""
     zt = mid + cut.T - cut.side_t
     zb = mid + cut.side_t
-    t = np.array([b[1] * (1 + BAND_VARY * float(cut.noise.signed(arc * BAND_WAVES + 3.1 * i, 1.7 * i, 9.2)))
-                  for i, b in enumerate(bands)])
+    t = np.array([b[1] * (1 + BAND_VARY * float(cut.noise.signed(x * BAND_WAVES + 3.1 * i, y * BAND_WAVES + 1.7 * i,
+                                                                 9.2))) for i, b in enumerate(bands)])
     t *= (zt - zb) / t.sum()
     hi, lo = min(zt, top_e), max(zb, bot_e)
     inner = [min(max(zb + h, lo), hi) for h in np.cumsum(t)[:-1][::-1]]
@@ -546,11 +689,12 @@ def _surface_rects(plans):
     per = _field.perimeter(full.loop2d)
     chunk = size[0]
     rects = [(n, size[0], size[1]) for n in ("top", "bottom", "sear_top", "sear_bottom")]
-    rects += [("wall%d" % k, chunk, wall_h) for k in range(int(math.ceil(per / chunk)))]
+    cell = chunk + 2 * WALL_STEP_SHARE * cut.W  # a chunk and room for an edge running past it either way (_wall)
+    rects += [("wall%d" % k, cell, wall_h) for k in range(int(math.ceil(per / chunk)))]
     for left, p in plans.items():
         if p.bite is not None:
             bite_len = _field.perimeter(p.loop2d)
-            rects += [(_bite_rect(left, k), chunk, wall_h) for k in range(int(math.ceil(bite_len / chunk)))]
+            rects += [(_bite_rect(left, k), cell, wall_h) for k in range(int(math.ceil(bite_len / chunk)))]
     return rects, lo, chunk
 
 
@@ -594,9 +738,9 @@ def _key(p):
 def _wall(md, cut, plan, faces, atlas, chunk, ref_loop):
     """The rim's wall between the two faces' outlines (the same points), in rows: the top crust (the top face's
     label at that edge), the interior (_wall_bands: each row lean or fat of the side its half is in; through the fat
-    cap all fat), the bottom crust."""
+    cap all fat), the bottom crust; the crusts take the layer beside them."""
     s, top_i, top_edge, top, bot, mid = faces["top"]
-    sb, bot_i, bot_edge = faces["bottom"][:3]
+    sb, bot_i = faces["bottom"][:2]
     co, loop = s.co, s.loop
     n = len(loop)
     at_bottom = {_key(sb.co[v]): v for v in sb.loop}
@@ -608,17 +752,30 @@ def _wall(md, cut, plan, faces, atlas, chunk, ref_loop):
     rows = {}
     _, bot_z, _ = plan.lift(sb.co)
     bands = _wall_bands(cut)
-    for i, (v, w) in enumerate(zip(loop, pair)):
-        lv = _wall_levels(cut, bands, top[v], bot_z[w], mid[v], float(arc[i]))
-        idx = [top_i[v]] + [md.vert((co[v, 0] - plan.shift, co[v, 1], z)) for z in lv[1:-1]] + [bot_i[w]]
+    lumps = cut.style.get("cap_wall_lumps") if getattr(plan, "whole", False) else None
+    cap_rows = cut.style.get("cap_fat_rows")
+    for k, (v, w) in enumerate(zip(loop, pair)):
+        lv = _wall_levels(cut, bands, top[v], bot_z[w], mid[v], float(co[v, 0]), float(co[v, 1]))
+        out = np.zeros(len(lv))  # each level's bulge out of the wall (studs)
+        if lumps and top_edge[(v, loop[(k + 1) % n])][1]:
+            # the cap's wall bulges in soft lumps over its fat rows (half at the fat's foot), never in
+            tang = co[loop[(k + 1) % n]] - co[loop[k - 1]]
+            normal = np.array([tang[1], -tang[0]]) / max(float(np.linalg.norm(tang)), 1e-12)
+            for j in range(1, len(lv) - 1):
+                weight = 1.0 if cap_rows is None or j < cap_rows else (0.5 if j == cap_rows else 0.0)
+                out[j] = lumps * weight * float(cut.noise(co[v, 0] * CAP_LUMP_WAVES, co[v, 1] * CAP_LUMP_WAVES,
+                                                          lv[j] * CAP_LUMP_WAVES * 2))
+        else:
+            normal = np.zeros(2)
+        idx = [top_i[v]] + [md.vert((co[v, 0] + normal[0] * out[j] - plan.shift, co[v, 1] + normal[1] * out[j],
+                                     lv[j])) for j in range(1, len(lv) - 1)] + [bot_i[w]]
         rows[v] = (lv, idx)
-    bottom_of = dict(zip(loop, pair))
     bite_arc = 0.0
     on_ref_eps = 1e-5
+    pad = WALL_STEP_SHARE * cut.W  # a cell's room either side for an edge that runs past its chunk (_surface_rects)
     for k in range(n):
         a, b = loop[k], loop[(k + 1) % n]
-        top_fat, in_cap = top_edge[(a, b)]
-        bot_fat, _ = bot_edge[(bottom_of[a], bottom_of[b])]
+        in_cap = top_edge[(a, b)][1]
         la, ia = rows[a]
         lb, ib = rows[b]
         seg = float(np.linalg.norm(co[b] - co[a]))
@@ -637,17 +794,21 @@ def _wall(md, cut, plan, faces, atlas, chunk, ref_loop):
             rect = _bite_rect(plan.key, ck)
             ua, ub = bite_arc - ck * chunk, bite_arc + seg - ck * chunk
             bite_arc += seg
-        top_l, bot_l = (TOP_FAT if top_fat else TOP_LEAN), (BOTTOM_FAT if bot_fat else BOTTOM_LEAN)
-        inner = []
-        for kind, _, up in bands[::-1]:  # the interior rows, top down
-            fat = in_cap or kind == "fat"  # through the cap (its outer face and a cut end across it) all fat
-            inner.append((TOP_FAT if fat else TOP_LEAN) if up else (BOTTOM_FAT if fat else BOTTOM_LEAN))
-        labels = [top_l] + inner + [bot_l]
+        # every row by the layers (a crust row as the band beside it), so a wall shows whole layers, not the faces'
+        # seams poking down it; through the cap (its outer face and a cut end across it) all fat, or its top
+        # cap_fat_rows rows (the style's)
+        kinds = [bands[-1][0]] + [b[0] for b in bands[::-1]] + [bands[0][0]]
+        ups = [True] + [b[2] for b in bands[::-1]] + [False]
+        labels = []
+        cap_rows = cut.style.get("cap_fat_rows")
+        for r, (kind, up) in enumerate(zip(kinds, ups)):
+            fat = (in_cap and (cap_rows is None or r < cap_rows)) or kind == "fat"
+            labels.append((TOP_FAT if fat else TOP_LEAN) if up else (BOTTOM_FAT if fat else BOTTOM_LEAN))
         floor_a, floor_b = la[-1], lb[-1]
         for r in range(len(labels)):
             q = (ia[r], ia[r + 1], ib[r + 1], ib[r])  # outward: a counter-clockwise loop's outside is on its right
             zs = (la[r] - floor_a, la[r + 1] - floor_a, lb[r + 1] - floor_b, lb[r] - floor_b)
-            us = (ua, ua, ub, ub)
+            us = (ua + pad, ua + pad, ub + pad, ub + pad)
             uvs = [atlas.uv(rect, u, z + cut.relief) for u, z in zip(us, zs)]
             fat = labels[r] in (TOP_FAT, BOTTOM_FAT)
             md.face(q, labels[r], uvs, {FATNESS: (1.0 if fat else 0.0,) * 4})
@@ -740,7 +901,20 @@ def meshes(ctx, mesh_prefix, cut_kind, cls, piece, seed, bitten, sear=True):
     side_down, side_up = models[SIDE_DOWN_KEY], models[SIDE_UP_KEY]
     sv = models["Sear"]
     sear_off = sv["T"] * (sv["Proud"] + 0.5)
-    looks = _meat_look.Looks(models, cut, cls, seed, ref)
+    if box is not None:
+        # seated on the parts bite's floor: its lowest surface (the down side's sear, when drawn) on the box's min y
+        full = plans[bites]
+        _, bot, _ = full.lift(np.concatenate([full.top.co, full.bottom.co]))
+        dz = b["min"][1] - (float(bot.min()) - (sear_off if sear else 0.0))
+        for p in plans.values():
+            p.dz = dz
+    look = dict(cut.style.get("look") or {})
+    if piece == PIECE_STRIP:
+        look.update(cut.style.get("strip_look") or {})
+    polys = plans[bites].polys
+    fat_polys = {up: [q for t in (face, "both", "cap") for q in polys.get(t, [])]
+                 for up, face in ((True, "top"), (False, "bottom"))}
+    looks = _meat_look.Looks(models, cut, cls, seed, ref, look, fat_polys)
     out = {}
     for left, p in plans.items():
         prefix = mesh_prefix + ("" if left == bites else "Bitten%d" % (bites - left))
@@ -809,18 +983,18 @@ def build(ctx, mesh_prefix, cut_kind, cls, piece, seed, held, bitten):
 
 def trace(cut, name):
     """The juice a raw strip leaves on its plate where it lay (an alpha overlay just off the plate, in the strip's
-    frame): inside the strip's outline, drawn in a ragged band JUICE_INSET of the width in from it (the meat's edge
-    sits a little proud). Its UVs are its plan box in 0..1 (its own texture set)."""
-    a = np.asarray(cut.outline())
-    prev, nxt = np.roll(a, 1, axis=0), np.roll(a, -1, axis=0)
-    tang = nxt - prev
-    tang /= np.maximum(np.linalg.norm(tang, axis=1, keepdims=True), 1e-12)
-    inward = np.stack([-tang[:, 1], tang[:, 0]], axis=1)  # left of a counter-clockwise loop
+    frame): inside the strip's outline, drawn in toward its middle by up to JUICE_INSET of the width at the long
+    sides (the meat's edge sits a little proud). Its UVs are its plan box in 0..1 (its own texture set)."""
+    a = np.asarray(cut.outline(laid=True))
     t = np.linspace(0, 2 * math.pi, len(a), endpoint=False)
     k = JUICE_INSET_WAVES / (2 * math.pi)  # round a circle in the noise, so the inset closes on itself
     share = JUICE_INSET[0] + (JUICE_INSET[1] - JUICE_INSET[0]) * cut.noise(np.cos(t) * k, np.sin(t) * k, 3.1)
+    # drawn in toward the middle (the strip's outline is star-shaped about it), so the trace never crosses itself
+    centre = (a.min(axis=0) + a.max(axis=0)) / 2
+    half_w = np.abs(a[:, 1] - centre[1]).max()
+    pulled = centre + (a - centre) * (1 - share * cut.W / half_w)[:, None]
     step = WALL_STEP_SHARE * cut.W
-    loop = _field.ccw(_field.resample(_field.chaikin(a + inward * (share * cut.W)[:, None], CORNER_PASSES), step))
+    loop = _field.ccw(_field.resample(_field.chaikin(pulled, CORNER_PASSES), step))
     co = np.concatenate([np.asarray(loop), _fill_points(loop, SURFACE_GRID_SHARE * cut.W, step)])
     pts, tris, orig = _cdt(co, [list(range(len(loop)))])
     lo, hi = np.min(loop, axis=0), np.max(loop, axis=0)
