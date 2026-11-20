@@ -5,135 +5,44 @@ brief 70 item 5 (the user: Rust rewrites as part of the cleanup, "Yes, include t
 offline only. It takes over from `b4-rust.md`, whose held items stay held unless the director says otherwise: the gate
 slot, the client fix, the Python freeze hook and the deploy driver.
 
-## Pause record (2026-11-18 00:35, closeout for director d2)
-- **Phase / step:** brief 70 item 5 (the brief 62 Rust rewrites), plus three tooling items from the director:
-  - the simplified landing (the user, DECISIONS f2941b030);
-  - the test-time cuts (the 5 s budget);
-  - the gate without a committed baseline.
+## Live state (2026-11-19, director dir6: the test-load cut)
+The user, 2026-11-18: "These tests are obscene ... cut this crap out". The budget rule is DECISIONS 2026-11-17 ("Budget +
+delete the heavy kinds"; rule-guarding suites "Cut to small checks").
+- **Measured:** a landing's wall time was nearly all checks. Before the cut, landings ran 4 to 280 suites (up to 2,439 s
+  of suite time) and took 5 to 40 min per attempt. A fresh worktree's cold Rust tool builds cost 56 to 354 s. A gate run
+  on a Kit-touching branch re-analyzed about 600 files twice, because its cache evicted itself.
+- **On main (dir6):**
+  - land.sh runs the plain gate once (the baseline is retired);
+  - about 50 replay, mock-build and parity suites are deleted (eef1b289d, 461d67874), the Seoul tower check among them;
+  - the sky suites (skymask*, rainplan) and the rave suites are cut to small checks;
+  - (A): every tools/rs/bin wrapper except code_quality reuses a content-keyed binary from `cache/prebuilt/`. A suite
+    that runs a tools/rs/bin tool is never result-cached;
+  - the machine pool is 48 slots (3 per core);
+  - the user's gate cache fix (each analysis key its own item, newest 8 per file; rules.md "Computed-result cache").
+- **The batch branch `rust-check-scope`** (worktree `-rust-check-scope`), landing through director dir6:
+  - check.sh runs only the picked crates. A tests-only tools/rs change runs fmt and tests with no clippy, for the
+    changed crates, their reverse dependents and the crates whose tests reach theirs;
+  - a path no suite reads selects nothing;
+  - (B): which_suites selects Kit readers by the sections whose evaluated values differ (`whichsuites/src/kitvalues/`).
+    prepared_freshness runs only for show inputs, the numerics generator or a manifest kitReads block;
+  - build_mock_test.py is a library only, out of discovery;
+  - the club laser and show suites are cut to small checks (laser_engine is split into 4 suites).
+  - Known gaps, in tools/rs/README.md: a Kit local used only inside function bodies can change unseen, and numerics'
+    function digests read Kit.luau text only.
+- **Dropped:** the prompt-text Rust check (dir6). prompt_text_test.py runs in 2.7 s alone, within the budget.
+- **Next, held for the director's word:**
+  - list which parts of the new land.sh and watcher (`rust-land-simple` b807da793, WIP; the spec is the user's
+    2026-11-17 simplified landing) today's fixes haven't covered;
+  - the regenerated-page stop (waits).
+- **Superseded branches** (keep, don't land): `rust-land-step4-overlap` 922019a81, `rust-places-symlink-probe`
+  92615c69d, `rust-62-plan-fail`, `rust-check-scope-prerebase`.
+- **Place:** none (offline work only).
 
-  Director: session d2. No helper, run or wait of rust's is alive, and every branch below is pushed.
-- **Landed on main in the d2 session:**
-  - the boutique port (998913196) and its switch (a11490c73: boutique.py deleted);
-  - the Production Kit guard with the kit crate fix (f3e634274);
-  - the test_reconcile flake fix (4baea4b36);
-  - the plan crate stages 1 to 4, not switched in (05a70614e);
-  - the simpler step 4 (6b5675c4a):
-    - a clean rebase pushes with no reruns;
-    - a baseline-only conflict takes main's version and reruns the gate once;
-    - show data and deletes-and-adds only print a note;
-  - kit-sources, pushed by d2 as d2b37f142:
-    - `studio/gates/kit_modules.txt` is Kit's one module list, read by kit_source.py and the kit crate's build.rs;
-    - the show-package freshness check judges only show inputs, listed in
-      `docs/detail-notes/45-precomputed-shows/tools/show_inputs.txt`;
-    - `numerics stamp` is gone;
-  - the optimised dev profile, pushed by d2 as 0cecdb160.
-- **Ready, waiting to land:**
-  - **Check scoping** (`rust-check-scope` 4694e4ca0, worktree `-rust-check-scope`).
-    - check.sh runs fmt and clippy only for the selected crates (`-p` each) and nothing when no crate changed. It
-      runs the whole workspace only for `--all` or a file in checkset's `EVERYTHING_FILES`.
-    - which_suites never falls back to the full suite for a file no suite reads. The full suite runs only for
-      `luau_bundle.py` and `kit_source.py`.
-    - Tests that the default base is the branch's merge-base, in checkset and whichsuites.
-    - State: crate tests, fmt and clippy pass. Its full check.sh run was stopped at closeout, unfinished.
-    - Next: land it through land.sh, which runs check.sh itself because check.sh changed. Then send d2
-      "ready <sha>".
-  - **The plan switch** (`rust-62-plan-switch` 2d0b46bad, worktree `-rust-plan-switch`).
-    - `tools/rs/bin/plan`, with CLAUDE.md and the agent files repointed (the director's approved patch).
-    - `plans/export_luau.py` and `plans/npc_approaches.py` deleted; `plans/README.md` added.
-    - The frozen-readers guard runs Python on render_plan.py, accepted as a stopgap until the animation builder is
-      ported.
-    - The check and survey goldens are refreshed from Rust, and were proven equal to the Python's at the switch.
-    - 14 FAIL-line mutation tests.
-    - State: its 8 reached suites pass and the gate is ALL PASS.
-    - It lands after check scoping, so that the deleted Python files select nothing instead of the full suite.
-    - Open: Plan.luau's header still names the Python exporter. It goes with the studio/build owner's next update.
-- **The gate patch for the user.** The user makes it ("I make it myself"); the director approved the hook changes.
-  - Both patches are in
-    `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/b0da2e4f-7ba5-4a3e-9ef2-29c30de0361a/scratchpad/rust-land-simple/`.
-  - gate.diff, 26 files:
-    - the gate ratchets against the merge-base;
-    - the baseline file, --rebaseline, --allow-raise and the baseline merge are retired;
-    - raises go in the protected `studio/gates/code_quality_exceptions.txt`;
-    - the hook's lists are updated;
-    - the old parity harness is deleted.
-  - gate.diff was tested in the excepted scratch clone: the gate crate tests, the self-test (102 of 102) and the
-    hook test (201 of 201).
-  - claude.diff, beside it: CLAUDE.md drops the studio/build landing turns.
-  - The worktree `-rust-land-simple` is clean at b807da793, so the user's command can run. Tell d2 "worktree clean".
-  - The user's command: in that worktree, apply gate.diff, delete the baseline file with git, run the gate crate's
-    tests under mhold, the gate's self-test and the hook test, then commit. The exact line is in the gate.diff
-    report sent to d2 on 2026-11-18.
-  - The branch sits on 7fb395e8a; the diff was checked against d9a2bed38.
-  - The user's temporary hook exception in the main checkout must be undone before this lands.
-- **The new land.sh and watcher** (`rust-land-simple` b807da793, WIP).
-  - land.sh:
-    - checks once, against the merge-base: which_suites, check.sh when tools/rs changed, and `code_quality --base`;
-    - rebases, pushes, and retries a rejected push 3 times;
-    - records `land:` in mcheck;
-    - has no lock, queue, catch-up, holds, baseline commit or stamps;
-    - `land_flow_test.rs` passes 7 of 7.
-  - `tools/rs/mwatch` polls main every 60 s, runs the reached suites under mhold, and posts
-    `mcheck block watch:<sha>` naming the owner.
-  - mhold's `land` subcommand is retired.
-  - Left:
-    - the places.sh hook-up, as its own commit, since places.sh is dir5's live tool;
-    - the docs: BUILDER.md (landing and heavy runs), gates.md, rules.md (the gate, the hooks, "When studio/build
-      merges"), tools/rs/README.md, implementer.md, tools/dash/procview.py;
-    - the gate check and the Rojo check on the range;
-    - a rebase.
-  - It lands only after the user's gate commit.
-- **Not started, in order after the above:**
-  - **The regenerated-page stop** (d2).
-    - land.sh runs the page's own generator check (towers --check and the like) on the rebased tip, and lands when
-      0 pages differ.
-    - It stops only if a page differs.
-    - The default.project.json and vanishing-folder stops stay.
-  - **The prompt-text check in Rust** (dir5). Replace `studio/gates/tests/prompt_text_test.py`, which takes 9.6 s
-    and guards the user's "screen text is UPPER CASE" rule, with a Rust scan well under a second. Delete the Python
-    test in the same change.
-  - **My 5 s budget cuts.** The user: "Budget + delete the heavy kinds", and "Cut to small checks" for the suites
-    that guard a rule.
-    - Time each suite alone before cutting it, and cut only those really over 5 s.
-    - Mine:
-      - gates: `build_mock_test.py`, `joints_mock_test.py`, `luau_bundle_mirror_test.py`;
-      - tools/dash: `test_reconcile.py`, `test_server.py`, `test_flush.py`;
-      - seoul-facades: `game_rooms`, `game_ground`, `game_trim`, `run_pages`, `game_garden_fit`, unit tests;
-      - gate: `incremental`, `unusable_cache`;
-      - seoul-roof: `skin_oracle`, `ribparts_lattice`;
-      - seoul-site: `footprint_facades`, `page`, `section`, `courts`, `fills_s4`;
-      - seoul-core: `roundtrip`;
-      - suites: `land_docs_test`, `build_script_test`;
-      - whichsuites: `built_crates_test`, `kit_sections_test`.
-    - The plan checks test stays.
-    - The full audit is in the session scratch folder (`audit.md`); regenerate it from the timing cache if it's
-      gone.
-    - Then run_suites enforces the 5 s budget, landed only after the cuts.
-    - Fix 3 follows: the bundler copies the studio tree once per worktree instead of once per suite, saving about
-      590 s of slot time.
-  - Stale doc lines: BUILDER.md lines 61 and 73 (prepared_freshness and Kit text).
-- **Superseded branches** (keep, don't land):
-  - `rust-land-step4-overlap` 922019a81, folded into the simpler step 4 and check scoping;
-  - `rust-places-symlink-probe` 92615c69d, the places.sh symlink probe (`ZzProbe.luau`, then the Source-size
-    compare); ready, held for d2's word along with the landing rewrite;
-  - `rust-62-plan-fail`, included in the switch.
-- **Place:** none (offline work only). **Transient changes left in the place:** none.
-
-**Python semantics** (from the stage 1, 2a and 3 implementers):
+**Python semantics** (the plan crate's implementers):
 - `hypot` and `dist` are 3.12 and later's (`geom::pymath::hypot_312`), and `sum` is 3.12's (ints, then a Neumaier
   compensated sum). The oracle is this machine's Python 3.15.
 - `LOUNGE_Y` is set twice: `layout::LOUNGE_Y_TWO_GROUPS`, then `restrooms::LOUNGE_Y`. Functions see a name's last value.
-- `main_plan`, `lower_plan` and `clearance_report` are redefined from render_plan.py:4218 as 5c3 wrappers. Registration
-  follows the wrappers' order. The originals keep their `co_name`, so a target's group function is `main_plan` or
-  `lower_plan`.
-- `table` records `cx`, `cy` and `seats` (6 by default). `ty`, `ch`, `th` and `cy` are rebound inside the floors.
-- `attrs` keeps the kwargs in call order, with each key as `k.rstrip("_").replace("_", "-")` and each value through
-  `str`. A value keeps its Python int or float type through to its text: `{need:2}` prints ` 6`, `6.0` or `12.6`.
-- `sorted` and `min` over tuples compare the value first and then the strings, and `min` over nothing panics.
-  `extras_report`'s target dict keeps the last target of each name.
 - Where Python raises, Rust panics with a clear message (the director). Inline literals that mirror the Python are fine.
-- The oracle script for the registry and key fixtures is outside the repo, in this session's scratchpad
-  (`plan-oracle/keys_registry.py`), and its source is in stage 2a's report. Regenerate it from `tests/registry.rs`'s
-  header if the scratchpad is gone.
 
 ## Rules
 - `docs/ops/rules.md` "Tooling is Rust" and `docs/prompts/62-rust-tooling.md` rules 2 to 4.
