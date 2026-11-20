@@ -1192,3 +1192,5 @@
 {"id":"run_suites:32011","writer":"run_suites","seq":32011,"t":"2026-11-20T16:10:40.317Z","task":"suites:69736-1795191023","kind":"step","stage":"suites, last context/tests/boutique.sh 16.4s, slot wait 0.0s","n":5,"total":8}
 {"id":"run_suites:32012","writer":"run_suites","seq":32012,"t":"2026-11-20T16:10:51.875Z","task":"suites:69736-1795191023","kind":"step","stage":"suites, last player/tests/hud_icons.sh 28.0s, slot wait 0.0s","n":6,"total":8}
 {"id":"run_suites:32013","writer":"run_suites","seq":32013,"t":"2026-11-20T16:11:25.673Z","task":"suites:69736-1795191023","kind":"step","stage":"suites, last club/tests/prepared_freshness.sh 61.8s, slot wait 0.0s","n":7,"total":8}
+{"id":"run_suites:32014","writer":"run_suites","seq":32014,"t":"2026-11-20T16:15:36.790Z","task":"suites:69736-1795191023","kind":"step","stage":"suites, last context/tests/production_kit_inputs.sh 312.9s, slot wait 0.0s","n":8,"total":8}
+{"id":"run_suites:32015","writer":"run_suites","seq":32015,"t":"2026-11-20T16:15:36.822Z","task":"suites:69736-1795191023","kind":"done","result":"pass","sha":"a7dde29a265169a1cdc47ca0f530a9ff90aec4d3"}
