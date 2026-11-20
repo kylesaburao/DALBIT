@@ -6,15 +6,15 @@
 -- - every food is several bites (brief 31, the user: "I want all food to support multi bite"): a held food gives
 --   Kit.Food.Eat.Bites by its Hand.ITEM kind (a grill strip's piece that many times its Grill.portions: an uncut strip
 --   takes more bites, brief 74 item 33), set as it goes into the hand (EatHold's ctx.hold) and shown as
---   Hand.ATTR.BitesLeft. Each bite (FoodActRules.biteStep) is one SipAt on the eater, so one MEAL bite, lowers BitesLeft
---   and trims the held food (EatHeldModel's trimHeld) until the last empties the hand. A piece, a side or a leaf held
---   whole, and a wrap with all it holds, are gone on the last bite; a morsel off a shared dish takes one portion of it on
---   its first bite (once a hold, however it goes back), which the dish shows by its Level and its share left
---   (FoodActRules.portionShown, Kit.Food.Eat.Portions.LeftAttribute), a step every portion; a rice bowl is lifted
---   whole, shows its bites by its Level, then goes back to its spot empty (an empty stays on the table for the next
---   visit to take). Each bite's act goes to Eat.onAct's listeners with an EatHold.ActInfo (infoOf): the kind, whether it
---   is the item's first bite, a frozen piece's grade (world.depth, CarriedItems' read) and a wrap's contents,
---   sauce and PERFECT flag, read before the last bite consumes the source.
+--   Hand.ATTR.BitesLeft. Each bite (FoodActRules.biteStep) is one SipAt on the eater, so one MEAL bite, lowers
+--   BitesLeft and trims the held food to its bites left (EatHeldModel's trimHeld) until the last empties the hand. A
+--   piece, a side or a leaf held whole, and a wrap with all it holds, are gone on the last bite; a morsel off a shared
+--   dish takes one portion of it on its first bite (once a hold, however it goes back), which the dish shows by its
+--   Level and its share left (FoodActRules.portionShown, Kit.Food.Eat.Portions.LeftAttribute), a step every portion; a
+--   rice bowl is lifted whole, shows its bites by its Level, then goes back to its spot empty (an empty stays on the
+--   table for the next visit to take). Each bite's act goes to Eat.onAct's listeners with an EatHold.ActInfo (infoOf):
+--   the kind, whether it is the item's first bite, a frozen piece's grade (world.depth, CarriedItems' read) and a
+--   wrap's contents, sauce and PERFECT flag, read before the last bite consumes the source.
 -- - bite: the legacy Act remote's bite (Interact's check and rate), the same bite as eat.
 -- - eat: the held food to your own mouth, one bite. A drink is refused with FoodActRules.WHY.Drink: its Eat is a sip.
 -- - feed: the same bite into another diner's mouth, at your table or within Kit.Food.Eat.Reach; it just happens.

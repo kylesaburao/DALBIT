@@ -517,6 +517,10 @@ function FoodMeshModels.paint(part: BasePart, colour: Color3, material: Enum.Mat
 		part.Transparency = transparency
 		return
 	end
+	-- the same tint again (a cooking side's colour moving): restage and the last paint already show it
+	if part:GetAttribute(MESH.TintAttribute) == transparency then
+		return
+	end
 	part:SetAttribute(MESH.TintAttribute, transparency)
 	if showsNow(part, stages) then
 		part.Transparency = transparency

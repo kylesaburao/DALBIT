@@ -63,7 +63,7 @@ numbers are from the 2026-11-16 files.
     0 and keeps them all.
   - The place is saved after the run. The turn's expected diff names the new `ReplicatedStorage.DalbitFoodMeshes`.
 - **`dress(model, recipe, attrs) -> boolean`** runs after the constructor has built the parts version. It is a no-op,
-  returning false, when `FoodMeshRules.itemFor` finds no item or the template is not ready yet. Otherwise:
+  returning false, when `FoodMeshRules.itemFor` finds no item or the item has no template this session. Otherwise:
   - It destroys the parts version's BaseParts except the item's `keep` list, and keeps the model's pivot where it was. A `keep` entry matches every part with
     its name and path: the tablet's three ScreenRow parts, which setNote hides by name, and the gift card's two
     CardPanel parts, each carrying a SurfaceGui. A kept part with `show` false is set to Transparency 1. Nested Models stay, so `Piece<i>`, Chopsticks, Spoon and Tongs keep their handles. WorldPivot,
@@ -203,7 +203,7 @@ A meshed item is full at every distance.
 +	local fn = if rec.full or rec.meshed then def.full else def.simple
 -- after the build succeeds: a simmering pot's next spoonful
 +	local changeAt = FoodMeshModels.restage(model, attrs)
-+	if changeAt ~= nil then rec.timer = task.delay(changeAt - workspace:GetServerTimeNow(), later, rec) end
++	nextStage(rec, changeAt)   -- at changeAt: restage the model again and set the next one
 -- :100-106 drop: cancel rec.timer
 -- :164 changed
 -	if model and rec.full and name ~= A.Held and name ~= A.Recipe then

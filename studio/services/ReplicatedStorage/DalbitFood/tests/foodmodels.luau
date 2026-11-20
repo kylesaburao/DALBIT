@@ -987,6 +987,43 @@ do
 	end
 	check(studsOk, "meshes: the finish's meshes replace the parts, in studs")
 
+	-- the eating paths' attributes, as the server writes them: a banchan dish down every portion (Level and DishLeft,
+	-- FoodActRules.portionShown) shows p<left>; a meat plate with 2 pieces left n2 (its Piece3 and Piece4 gone); a
+	-- morsel with 1 bite kept b1; a pot 90 s into simmering from full (6.5 spoonfuls: 7 to take) s7, its next spoonful
+	-- falling 30 s on (when 6 are left), after the clock (0 here)
+	local FoodActRules = requireModule(mods.FoodActRules)
+	local portions = KitM.Food.Eat.Portions.Dish.Banchan
+	local banchanDef = TableDetail2.recipe("Banchan")
+	local dish = full("Banchan", { [A.Food] = 4 })
+	local wrong = {}
+	for left = portions, 0, -1 do
+		local level, share = FoodActRules.portionShown(MODELS_V.Levels, portions, left)
+		local attrs = { [A.Food] = 4, [A.Level] = level, [A.DishLeft] = share, [A.Pivot] = CFrame.new(0, 0, 0) }
+		local ok, err = pcall(banchanDef.update, dish, attrs, A.Level)
+		local stage = dish:GetAttribute(MESH.StageAttribute)
+		if not ok or stage ~= "p" .. left then
+			table.insert(wrong, left .. ":" .. tostring(if ok then stage else err))
+		end
+	end
+	check(#wrong == 0, "meshes: a banchan dish shows p<left> down every portion" .. (if #wrong > 0 then " (not: " .. table.concat(wrong, ", ") .. ")" else ""))
+	staged(dish, "an emptied banchan dish")
+	local plate = full("MeatPlate", { Class = "Thick", [A.MeatClass] = "Beef", [A.Pieces] = 2 })
+	check(plate:GetAttribute(MESH.StageAttribute) == "n2" and plate:FindFirstChild(FoodModels.PART.Piece .. 3) == nil
+		and plate:FindFirstChild(FoodModels.PART.Piece .. 4) == nil, "meshes: a meat plate with 2 pieces left shows n2")
+	staged(plate, "a meat plate")
+	local Hand2 = requireModule(mods.Hand)
+	local morsel = full("Morsel", { [A.Food] = 4, [Hand2.ATTR.EntryBitesLeft] = 1 })
+	check(morsel:GetAttribute(MESH.StageAttribute) == "b1", "meshes: a morsel with 1 bite kept shows b1")
+	staged(morsel, "a bitten morsel")
+	local Stew = requireModule(mods.Stew)
+	local potAttrs = Stew.encode(Stew.new(-90, KitM.Food.Stew))
+	potAttrs[A.FoodItem] = "KimchiJjigae"
+	local simmering = full("StewPot", potAttrs)
+	local changeAt = Meshed.restage(simmering, potAttrs)
+	check(simmering:GetAttribute(MESH.StageAttribute) == "s7", "meshes: a simmering pot with 7 spoonfuls shows s7")
+	check(changeAt ~= nil and math.abs(changeAt - 30) < 1e-9, "meshes: its next spoonful falls at 30 (" .. tostring(changeAt) .. ")")
+	staged(simmering, "a simmering pot")
+
 	-- every selector names a recipe the clients define, a Kit.Food.Mesh pseudo-recipe, its own item id, or an Edit-time
 	-- prop's id (the dump names them prop_<kind>; contract section 1)
 	local PROP_PREFIX = "prop_"
