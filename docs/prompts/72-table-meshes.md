@@ -157,3 +157,7 @@ its icons in this pass, the user: "yes". Each held food and drink in the hotbar 
 template (a viewport of the template if the hotbar draws its own slots, so no upload), and its name.
 Order, the user the same day: "Get what is available in moonlight, then the hotbar icons are pass 2": the runtime
 switch lands into MOONLIGHT once its Play passes, without waiting for the icons; the icons follow as pass 2.
+Meshes then found the glyph is a regression from the switch (the hotbar draws each Tool's model; a meshed held copy had
+nothing drawable). The user: "Wait for the fix (Recommended)": the switch lands together with the hotbar fix, so
+MOONLIGHT never shows the glyph. Names: "Hover pill is enough (Recommended)": the name stays a pill on hover and on
+switching slots.
