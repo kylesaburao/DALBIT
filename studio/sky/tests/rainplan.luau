@@ -166,7 +166,7 @@ end
 
 -- every streak's every probe path, walked along `fall` in steps far finer than a mask cell until its lifetime ends,
 -- stays on or above the mask
-local STEPS_PER_SAMPLE = 8 -- path steps per mask cell
+local STEPS_PER_SAMPLE = 2 -- path steps per mask cell
 local function pathsClear(boxes: { Box }, s: Scene, fall: Vec3)
 	local step = SAMPLE / STEPS_PER_SAMPLE
 	for _, b in ofKind(boxes, KIND.Streak) do
