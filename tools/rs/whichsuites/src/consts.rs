@@ -136,9 +136,14 @@ pub const PROCESS_SCRIPTS: [&str; 6] = [
     "tools/rs/bin/run_suites",
     "tools/rs/bin/which_suites",
 ];
-/// The process tools' crates, under RUST_TOOLS_PREFIX: run_suites' and which_suites' (with the hold's Rust form).
+/// The process tools' crates, under RUST_TOOLS_PREFIX: run_suites' and which_suites'.
 /// RUST_CHECK tests them; a change to one also gets the smoke run.
 pub const PROCESS_CRATES: [&str; 2] = ["tools/rs/suites/", "tools/rs/whichsuites/"];
+
+/// The show data's generator (`SHOW_GENERATOR`).
+pub const SHOW_GENERATOR: &str = "docs/detail-notes/45-precomputed-shows/tools/generate.py";
+/// A numerics input `<path>#<part>` hashes part of its path's text (`NUMERICS_INPUT_PART`).
+pub const NUMERICS_INPUT_PART: char = '#';
 
 /// `SCOPE_ROOT_ALL`.
 pub const SCOPE_ROOT_ALL: &str = "studio";

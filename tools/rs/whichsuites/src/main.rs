@@ -5,7 +5,6 @@ use std::io;
 use std::process;
 
 use whichsuites::cli::prog;
-use whichsuites::hold::{HOLD_FILE_ENV, hold_path};
 use whichsuites::run::{EXIT_CRASH, Place, main_with};
 
 /// The program name when argv[0] is missing.
@@ -17,11 +16,7 @@ fn main() {
     let args: Vec<String> = argv.collect();
     let code = match std::env::current_dir() {
         Ok(cwd) => {
-            let hold_file = hold_path(std::env::var_os(HOLD_FILE_ENV).map(|v| v.to_string_lossy().into_owned()));
-            let place = Place {
-                cwd: &cwd,
-                hold_file: &hold_file,
-            };
+            let place = Place { cwd: &cwd };
             main_with(&name, &args, &place, &mut io::stdout().lock(), &mut io::stderr().lock())
         }
         Err(error) => {

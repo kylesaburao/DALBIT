@@ -1,6 +1,6 @@
 //! A whole run (run_suites.py `main`): the command line, the late-command check, discovery and selection, the stop on
-//! an `--only` name that matches no suite (before `--list` and the hold), `--list`, the first line and `--plan`
-//! ([`crate::summary`]), the hold, the stop's trap, the full-suite lock, the parallel run and the DONE line.
+//! an `--only` name that matches no suite (before `--list`), `--list`, the first line and `--plan`
+//! ([`crate::summary`]), the stop's trap, the full-suite lock, the parallel run and the DONE line.
 
 use std::ffi::OsString;
 use std::fs::File;
@@ -12,11 +12,8 @@ use common::machine_lock::{
     FULL_RUN_LOCK, FULL_SUITE_HELD_ENV, FULL_SUITE_LOCK, Pool, hold_full_suite, inherited_slots,
 };
 
-use whichsuites::hold::{self, HOLD_EXIT, HOLD_FILE_ENV, HoldError};
-
 use crate::checkin::RunCheckIn;
 use crate::cli::{self, Args, Parsed, USAGE_EXIT};
-use crate::closure;
 use crate::consts::{FAIL_EXIT, LIST_LINE};
 use crate::error::Error;
 use crate::hooks::{CacheHooks, Modes, done_extra};
@@ -36,8 +33,6 @@ use crate::timing::{STAGE_LOCK, Timing};
 
 /// Overrides the machine pool's path (`FULL_RUN_LOCK`), so a test of this binary never touches the machine's pool.
 pub use common::machine_lock::POOL_FILE_ENV;
-/// Why a hold file that isn't UTF-8 can't be read.
-const NOT_UTF8: &str = "not UTF-8";
 
 fn env(name: &str) -> Option<OsString> {
     std::env::var_os(name)
@@ -81,29 +76,6 @@ pub fn main_with(argv: &[String]) -> i32 {
     }
 }
 
-/// The hold's refusal line for this run, or `None` to run. The reach is walked only under a hold that holds a suite,
-/// for an `--only` run, as the Python asks which_suites for it only then.
-/// A hold file that isn't UTF-8 stops the run with an error (the Python's `read_hold` raises there).
-fn refusal(
-    args: &Args,
-    root: &Path,
-    patterns: &Patterns,
-    discovered: &[Suite],
-    selected: &[&Suite],
-) -> Result<Option<String>, Error> {
-    let path = hold::hold_path(std::env::var(HOLD_FILE_ENV).ok());
-    let held = match hold::read_hold(&path, std::fs::read(&path)) {
-        Ok(None) => return Ok(None),
-        Ok(Some(held)) => held,
-        Err(HoldError::Unreadable(line)) => return Ok(Some(line)),
-        Err(HoldError::NotUtf8) => return Err(Error::Read(path, NOT_UTF8.to_owned())),
-    };
-    let names: Vec<String> = selected.iter().map(|s| s.name.clone()).collect();
-    Ok(hold::hold_refusal(&held, !args.only.is_empty(), &names, |names| {
-        closure::hold_reach(root, patterns, discovered, names)
-    }))
-}
-
 fn run(args: &Args) -> Result<i32, Error> {
     let cwd = std::env::current_dir().map_err(|e| Error::io("the current folder", e))?;
     let root = repo::root_of(&cwd)?;
@@ -139,10 +111,6 @@ fn run(args: &Args) -> Result<i32, Error> {
     if args.plan {
         print_lines(&first).map_err(|e| Error::io("stdout", e))?;
         return Ok(0);
-    }
-    if let Some(line) = refusal(args, &root, &patterns, &discovered, &selected)? {
-        print_lines(&[line]).map_err(|e| Error::io("stdout", e))?;
-        return Ok(HOLD_EXIT);
     }
     print_lines(&first).map_err(|e| Error::io("stdout", e))?;
     let suites: Vec<Suite> = selected.into_iter().cloned().collect();

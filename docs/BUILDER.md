@@ -44,23 +44,13 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **No `git stash` in worktrees**: the stash list is shared by every worktree of the repo, so a pop can apply someone else's work. Commit work in progress to the branch instead.
 - **Before removing a worktree**, check that nothing is running in it (`lsof +D <path>` or `ps` for its path). A director's check or landing may be using it: removing gust-hall-turn mid-run broke dir-1's Rust check (2026-11-13).
 - **Generated data that names a commit's sha:** stamp a rebase-stable id (the source file's git blob id) instead, as `skycar_pieces.json` does for `bays.js` (brief 62 item 7(c)).
-- **Heavy runs: one per merge candidate, never superseded** (the user, 2026-11-01: "Please devise a rule to avoid this test jam in the future", after redundant per-branch gate runs filled the machine pool). The code-quality gate (any mode) and the full suite are heavy runs. `tools/land.sh` ("Landing on main") does the rebase, picks the suites, runs the gate once before its landing lock and, under the lock, catches up when main moved; the items say what you still decide.
+- **Heavy runs: one per merge candidate, never superseded** (the user, 2026-11-01: "Please devise a rule to avoid this test jam in the future", after redundant per-branch gate runs filled the machine pool). The code-quality gate (any mode) and the full suite are heavy runs. `tools/land.sh` ("Landing on main") does the rebase, picks the suites, runs the gate once and catches up when main moved before it pushes; the items say what you still decide.
   1. Implementers never start the full suite. They run only the suites their change touches (`run_suites --cache --only <name>`, with the list checked non-empty first: an empty `--only` falls back to the full suite until run_suites refuses it, b4's next tooling item; gust-sky, 2026-11-12), then the gate as `tools/rs/bin/code_quality --check-new` once before hand-back as a background job waited on with `mwait`, reporting its last three lines; any FAIL is fixed first (a new file passes as `NEW <path>`) (the user, 2026-11-11: "Yes, before hand-back"; warm, it takes 6 to 16 s).
   2. A docs-only branch (every file a `docs/` .md, .svg or .png) lands through land.sh too, which rebases and pushes it with no gate
      or suites ("Landing on main" step 3). One gate run per merge candidate, by `tools/land.sh`. land.sh runs that gate once, as the plain `tools/rs/bin/code_quality` on the rebased tip (it ratchets against the merge-base with `origin/main`); nobody runs it by hand first (b4, gameplay's g2, 2026-11-11). The full suite runs once per delivery batch (the rule above), only when `which_suites` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time (`run_suites` holds the lock, `ops/gates.md`). A branch holding merge commits of pre-landing copies is squashed first (`git merge --squash` onto a fresh branch from `origin/main`), and that branch goes through land.sh (b5, 2026-11-12).
   3. Each builder has at most two heavy runs queued or running at once, across all its worktrees.
-     **A delivery's regeneration runs alone.** The hold is a file the tools read: the director sets it with
-     `tools/director/places.sh hold <suites>` and ends it with `places.sh hold --clear`. While it exists, `run_suites`,
-     `land.sh` and `which_suites` expand each run's suites through their closures and refuse to start a held one, and
-     `seoul_plan.py` refuses a full run that isn't the regeneration the hold names; single-module suites, docs and Studio
-     work go on. **Landing during a hold** (the user via gameplay, 2026-11-11: "why is
-     gameplay held when none of it needs a place rebuild"): a branch whose diff touches no Kit file (`Kit.luau`,
-     `KitPalette.luau`, the Kit modules), no `Plan.luau`, nothing under `studio/context/` or `studio/build/`, and no show
-     data or numerics input lands beside the regeneration on its own direct suites plus the gate. A branch that changes a
-     crate a held suite builds (its script's `CRATE=` line and that crate's path dependencies) lands after the clear.
-    
-     `land.sh` prints which of the two applies and what it left out. A landing by hand stops on the rebase's exit code
-     (`git rebase origin/main || exit`) before any check, so no check runs on a conflicted tree.
+     A landing by hand stops on the rebase's exit code (`git rebase origin/main || exit`) before any check, so no check
+     runs on a conflicted tree.
   3a. **A Kit value change or deletion runs only its readers' suites** (the user, 2026-11-11, on a haze-colour change
      that pulled in the Seoul suites: "That's idiotic you don't need a heavy compute test to change lighting"; for a
      deleted key, 2026-11-13: "Narrow the re-tests"). `which_suites` picks these by Kit section (the block a reader
@@ -95,9 +85,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant.
   5. A failed heavy run is fixed and rerun on the same candidate, never started again on each sub-branch.
   6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
-     full suite three times as other merges landed: "Merge if no shared files"). `land.sh` applies this under its landing
-     lock when main moved since its checks, and skips only `check.sh` for a clean `tools/rs` tree a pass stamped in the
-     git common dir's `moonlight-proved/` (its own pass, or `tools/land.sh --prove <sha> <log>`; the user: "Yes, skip the identical rerun"). By hand (a train, a fold): merge main in; if the merge is clean and main's
+     full suite three times as other merges landed: "Merge if no shared files"). `land.sh` applies this when main
+     moved since its checks. By hand (a train, a fold): merge main in; if the merge is clean and main's
      new commits change no file the candidate also changes, rerun only the candidate's own suites (`run_suites --only`) and fast-forward. A
      shared file whose merge is clean and where main changed no line or entry the candidate itself changed (for example
      other entries in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only
@@ -265,8 +254,7 @@ the oldest idle worktrees' targets.
    ("Landing on main" below): it runs the suites the diff touches and the
    code-quality gate; the full `run_suites` only under "Heavy runs" item 2.
    Land Play-passed branches as one batch: squash them onto one branch from origin/main and run one land.sh, never
-   one land.sh per fix; each landing that finds main moved reruns its suites, so per-fix landings multiply that cost
-   (2026-11-17: eight queued land.sh runs held the landing lock for over an hour).
+   one land.sh per fix; each land.sh runs its own checks, so per-fix landings multiply that cost.
    A runtime change reaches MOONLIGHT through Rojo the moment it lands, so it lands only after its Play check in a
    test place has passed (a screen change also after the reviewer's capture check); offline tests alone don't
    qualify unless the brief says so (2026-11-16: food-71 was stopped mid-landing with no Play).
@@ -309,23 +297,22 @@ one line:
    latter);
    a docs-only range (every file a `docs/` .md, .svg or .png) then skips step 3 and goes
    straight to the push;
-3. runs the checks outside the landing lock, on the rebased tip:
-   `tools/rs/bin/which_suites`'s list for the range and the hold's verdict
-   first, then the code-quality gate once, as the plain `tools/rs/bin/code_quality` (a gate failure stops it before
+3. runs the checks once, on the rebased tip:
+   `tools/rs/bin/which_suites`'s list for the range first, then the code-quality gate once, as the plain `tools/rs/bin/code_quality` (a gate failure stops it before
    minutes of suites), then the listed suites (the full suite when
    `which_suites` says so) through `run_suites` and its machine lock, and
    `tools/rs/check.sh` when the range touches `tools/rs/` or a page source listed in `tools/rs/checkset/outside.txt`
    (a range whose `tools/rs/` paths are all crates' `tests/` files runs only those crates' fmt and tests, with no
    clippy and no workspace build; a range with neither runs no check.sh);
-4. takes the machine's landing queue (one landing past its checks at a time; a
-   waiting one prints its position; none for a docs-only range), then fetches
-   and pushes `<branch>:main`, a fast-forward or nothing, never forced. If main
-   moved since the checks it rebases first and pushes, with no suite, Rust check or gate rerun. A
-   conflict in any file stops, naming it. Landing holds and Kit landing turns are retired (DECISIONS 2026-11-17, landing simplified);
+4. fetches and pushes `<branch>:main` at once, a fast-forward or nothing, never
+   forced. If main moved since the checks it rebases first and pushes, with no
+   suite, Rust check or gate rerun; a rejected push fetches, rebases and pushes
+   again, up to land.sh's retry count. Only a real text conflict stops it,
+   naming the files: rebase by hand, then rerun;
 5. prints five lines: what happened, the suites, the gate, main's sha and
    what the director must do.
 
-`--dry-run` stops before step 4, so it takes no lock and pushes nothing.
+`--dry-run` stops before step 4, so it pushes nothing.
 
 ## Open when needed
 

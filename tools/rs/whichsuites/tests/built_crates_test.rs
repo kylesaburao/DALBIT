@@ -1,7 +1,6 @@
 //! A suite that builds a Rust crate (its own script's `CRATE=` line, `whichsuites::crates`): a change to that crate, to
 //! a crate it depends on, to a workspace-wide file or to a page its file-name glob matches selects it, and nothing else
-//! does; under a hold that leaves it out, a changed crate it builds keeps the branch until the clear. On a fixture tree,
-//! and on the real tree for the generators' suites that carry the line.
+//! does. On a fixture tree, and on the real tree for the generators' suites that carry the line.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -10,10 +9,7 @@ use std::path::PathBuf;
 use whichsuites::analyze::{Analysis, Tier, analyze};
 use whichsuites::closures::{Repo, closures};
 use whichsuites::disk::Disk;
-use whichsuites::hold::{self, Hold, VERDICT_LANDS, VERDICT_WAITS};
-use whichsuites::holdreport::{apply_hold, held_builds, suite_reach};
 use whichsuites::patterns::Patterns;
-use whichsuites::py::json;
 use whichsuites::py::path::normpath;
 use whichsuites::tree::{Source, Tree};
 
@@ -211,52 +207,6 @@ fn an_unrelated_change_selects_nothing() {
 fn a_crate_name_no_member_has_reads_every_rust_tool() {
     let f = Fixture::new("missing-crate");
     assert_eq!(f.picks(&[UNRELATED_SOURCE]), only_gen());
-}
-
-fn hold_of(suite: &str) -> Hold {
-    let text = format!(
-        "{{\"suites\": [\"{suite}\"], \"user\": \"someone\", \"where\": \"/w\", \"reason\": \"why\", \"since\": \"now\", \"regen\": null}}"
-    );
-    hold::parse_hold(&json::loads(&text).unwrap()).unwrap()
-}
-
-/// The verdict line under `held` for `changed`, with the left-out suites' changed builds as the blockers.
-fn verdict(f: &Fixture, held: &Hold, changed: &[&str]) -> (Vec<String>, String) {
-    let tree = Tree::new(&f.source, &f.paths);
-    let list = suites();
-    let names: Vec<String> = list.iter().map(|(n, _)| n.clone()).collect();
-    let result = f.analyze(changed);
-    let picked: Vec<String> = result.picks.iter().map(|p| p.name.clone()).collect();
-    let reach = suite_reach(&tree, &f.p, &list, &hold::selected_by(&picked, &names));
-    let out: BTreeSet<String> = hold::left_out(held, &picked, &names, &reach)
-        .into_iter()
-        .map(|(name, _)| name)
-        .collect();
-    let changed: BTreeSet<String> = changed.iter().map(|c| (*c).to_owned()).collect();
-    let blockers = held_builds(&tree, &f.p, &list, &out, &changed);
-    let (_, lines) = apply_hold(&result, held, &reach, &names, &blockers);
-    (blockers, lines.last().cloned().unwrap_or_default())
-}
-
-#[test]
-fn a_held_generator_keeps_a_change_to_its_crates_until_the_clear() {
-    let f = Fixture::new("gen-crate");
-    let held = hold_of(GEN_SUITE);
-    let (blockers, last) = verdict(&f, &held, &[DEP_SOURCE]);
-    assert!(
-        blockers == [DEP_SOURCE.to_owned()] && last.starts_with(VERDICT_WAITS) && last.contains(DEP_SOURCE),
-        "a held generator's crate lands beside the hold: {blockers:?} {last}"
-    );
-    let (blockers, last) = verdict(&f, &held, &[UNRELATED_SOURCE]);
-    assert!(
-        blockers.is_empty() && last == VERDICT_LANDS,
-        "a Rust change outside the held suite waits: {blockers:?} {last}"
-    );
-    let (blockers, last) = verdict(&f, &hold_of(PLAIN_SUITE), &[DEP_SOURCE]);
-    assert!(
-        blockers.is_empty() && last == VERDICT_LANDS,
-        "an unheld generator's crate waits: {blockers:?} {last}"
-    );
 }
 
 /// Each real generator suite with the crate file a change to which must select it: its own crate's, and a dependency's.

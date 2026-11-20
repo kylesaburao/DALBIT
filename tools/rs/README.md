@@ -104,7 +104,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_modules.txt` lists them, the list `kit_source.py` reads too, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line; `Kit::load_module` reads another module the same way (Context.luau's finish table), and a loop's write keyed by the keys of a known table marks only those fields |
 | `luaubundle` | `mockrun` (run as `tools/rs/bin/mockrun`) | `studio/context/tests/boutique.sh` (`mockrun boutique`) and the library part of `studio/gates/luau_bundle.py` and `studio/gates/kit_source.py` the Rust tools that run Luau share (trackanalysis's key printers, numerics' compiler): Kit's files and chunk, a source's text, the wrap of a script as a function of its sources with further argument expressions before its closing call, the private tree (a temporary folder with a copy of the repo's top folder, symlinks replaced by copies) with the script at a virtual path in it, luau's flags (native, or plain when asked or `MOONLIGHT_LUAU_PLAIN` is set) and a streamed run whose stdout lines come as Python's text mode reads them and whose stderr goes to a file; the offline build mock's bundle (`build_mock_test.py`'s `entries` and `bundle`) and the boutique driver on it (`boutique::SHOPS_MODULES` lists the modules `Shops` is split into, whose sources the harness loads on require) |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
-| `mhold` | `mhold` (run as `tools/rs/bin/mhold`) | nothing (a new tool): the machine's caps from the cost audit of 2026-11-11: pool slots held around cargo's builds and tests (`check.sh`, the builds of `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun` and `bin/msizes`), and the machine's landing lock for `tools/land.sh` |
+| `mhold` | `mhold` (run as `tools/rs/bin/mhold`) | nothing (a new tool): the machine's caps from the cost audit of 2026-11-11: pool slots held around cargo's builds and tests (`check.sh`, the builds of `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun` and `bin/msizes`) |
 | `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it; `mcheck flush` copies the journals to the append-only `progress` branch, commits and pushes |
 | `mjob` | `mjob`, `mwait`, `mtargets` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mtargets` is the cap on the machine's cargo targets ("mtargets" below), in this crate so `Cargo.lock`, which every code hash reads, gains no package |
 | `msizes` | `msizes` (run as `tools/rs/bin/msizes`) | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
@@ -131,7 +131,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
 | `suites` | `run_suites` (run through `bin/run_suites`), `run_suites_parity` | `studio/gates/run_suites.py`, whole: runs every offline suite by its header's command on the machine pool, at byte parity when it switched, with light suites batched on one slot, a per-suite result cache (on unless `--no-cache`) and per-suite times; `run_suites_parity` is its cache harness (replay, uncacheable) |
 | `trackanalysis` | `trackanalysis` (`cargo run -q --release --manifest-path tools/rs/Cargo.toml -p trackanalysis -- <bands> [<hall bands>]` from the repo root) | `track_analysis.py`, whole (deleted): each show venue's and the hall's track analyses from their band logs (Kit read from its text, the venue and hall keys from Kit evaluated by `luau` on a bundle `luaubundle` builds as `luau_bundle.py` does), each output's hop and gap-fill span its entry in `src/config.rs`, each header naming the logs' folders the run read (`tests/hall_header.rs`); `--check` compares the committed files, `--gaps` prints each track's gap-bin counts |
-| `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects; also the library `suites` takes discovery and closures from |
+| `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` each suite's reach through its closure. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects; also the library `suites` takes discovery and closures from |
 
 ### common
 
@@ -163,13 +163,6 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   `MOONLIGHT_LOCK_HELD` with its count, so a child under them takes no slot of its own and sizes its threads to them
   (1 when only `MOONLIGHT_LOCK_HELD` is set). `POOL_FILE_ENV` (`MOONLIGHT_POOL_FILE`) moves the pool for a test's runs
   (run_suites and mhold read it).
-- `machine_lock::LandingQueue`: the machine's landing lock (`LANDING_LOCK`, `/private/tmp/moonlight-landing.lock`;
-  `LANDING_LOCK_ENV` moves it for tests). A landing joins (`join`) under the queue's mutex with the next number and a
-  ticket file of that number in `<lock>.queue/`, flocked for as long as it waits and holds, holding `<pid> <checkout>
-  <branch>`. The live ticket with the lowest number holds the lock; `Ticket::wait_turn` blocks on every live ticket
-  ahead at once and looks again when one ends, calling back with its `Position` (`landing queue: position N of M, held
-  by <holder>`: N counts the live tickets ahead, the holder's included, M the waiting ones) whenever it changed. A
-  ticket whose flock can be taken is dead and the next reader removes it; dropping a `Ticket` leaves the queue.
 - `machine_lock::lock_line` reads a log line as a lock line (`LockLine::Waiting` or `Taken` of a `Lock`: `Machine`,
   `FullSuite` or `Multi`), matching `LOCK_WAITING`, `FULL_SUITE_WAITING` and `MULTI_WAITING` by their text before the
   first field, and `LOCK_TAKEN` and `FULL_SUITE_TAKEN` whole.
@@ -227,16 +220,15 @@ with cargo's code; it never runs an older binary. A warm build is a no-op check;
 
 ```
 tools/rs/bin/mhold slots <check|build> [--quiet] -- <command> [args...]
-tools/rs/bin/mhold land <checkout> <branch>
 ```
 
 The caps from the cost audit of 2026-11-11 (cause 1: cargo took no pool slot while the suites did, so the machine ran
-at a load of 53 to 72 on 18 cores; cause 5: concurrent landings ran the same suites side by side). Run it through
+at a load of 53 to 72 on 18 cores). Run it through
 `tools/rs/bin/mhold`, a wrapper like `bin/which_suites` (`mhold-trees/<checkout>` in the shared folder): its own build
 takes no slot (it is the holder; a warm build is a no-op check), and its build output goes to stderr. Like it, it
 refuses `CARGO_TARGET_DIR` at the shared folder itself, takes a hit from the prebuilt cache ("prebuilt") after its
 sweep, and on a miss runs the cargo target cap ("mtargets") from its own checkout, with nothing on its stdout, which
-`tools/land.sh`'s coprocess reads (`mhold/tests/wrapper_test.rs`).
+belongs to the command it runs (`mhold/tests/wrapper_test.rs`).
 
 - **`slots`** holds the profile's slots in one `Pool::take_many` call (the multi-slot rule): `check` 8
   (`caps::CHECK_SLOTS`, a sixth of this machine's 48-slot pool), `build` 4 (`caps::BUILD_SLOTS`), at most the
@@ -252,13 +244,6 @@ sweep, and on a miss runs the cargo target cap ("mtargets") from its own checkou
     runs outside the hold (run_suites takes its own slots). The slots come before the tree lock, so nothing waits for
     that lock while holding slots that its holder waits for. `suites/tests/wrapper_tree_test.rs` gives its fixtures a
     stand-in holder; `hudicons/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs` and `msizes/tests/wrapper_test.rs` give their copies one that records its arguments.
-- **`land`** is `tools/land.sh`'s coprocess (step 4, after its checks and before its fetch, catch-up and push): it
-  joins the landing queue (`common::machine_lock::LandingQueue`) as `<land.sh's pid> <checkout> <branch>`, prints
-  `landing queue: position N of M, held by <pid> <checkout> <branch>` when it starts waiting and whenever that changes (another landing
-  ahead ends; one that joins behind doesn't reprint it), then `landing lock taken` (`land::LANDING_TAKEN`), and holds the
-  lock until its stdin ends. land.sh holds the other end of that pipe, so the lock lasts exactly as long as land.sh,
-  however it ends; a waiter whose stdin ends leaves at once. So at most one landing on the machine catches up with
-  main and pushes at a time; the checks run before it, and only what main's new commits touch reruns under it.
 
 ### mjob
 
@@ -743,16 +728,13 @@ key runs, under the same build-read check, the readers of its sections' blocks o
 reader Kit's names can't clear (indexes or iterates Kit, reads a whole tree, names no block), Seoul ones included.
 Its `kit:` line says which part applied, and the run without the rule follows on the `wider` line.
 
-It reads the hold file as `hold.py` does (`MOONLIGHT_HOLD_FILE` overrides the path) and, under a hold, leaves out the
-held and reaching picks and prints the hold's line and the landing verdict (`hold`, `holdreport`; their one home).
-`--reach <suite>...` prints, per named suite, its name and each suite its closure reaches, tab-separated: the reach
-run_suites refuses a run by (walked in-process through the `closures` module). Paths under `tools/rs/` never ask for
+`--reach <suite>...` prints, per named suite, its name and each suite its closure reaches, tab-separated (the
+`closures` module's walk). Paths under `tools/rs/` never ask for
 the full suite: `check.sh` checks them, and a diff touching them prints a reminder. They list only the process tools'
 smoke run (below) and the suites that build them: a suite whose own script sets `CRATE=<name>` (checkset's wrapper key,
 `crates`) reads that crate, the crates it depends on by normal and build path dependencies (read from the tree's
 manifests) and the workspace-wide files but `check.sh`, so a generator's `--check` suite (such as `studio/player/tests/hud_icons.sh`
-for `hudicons`) runs when its code changes; under a hold that leaves such a suite out, a changed file it builds makes the
-branch land after the clear (`held_builds`). A file-name glob in a read (`studio/context/SeoulPlanTowers*.luau`) reads
+for `hudicons`) runs when its code changes. A file-name glob in a read (`studio/context/SeoulPlanTowers*.luau`) reads
 the files of its folder it matches, not the folder. `tools/dash/` is a
 suite root beside `studio/`: its tests are suites named by their full paths, and a change there no suite is found to
 read runs all of them. The process scripts (`PROCESS_SCRIPTS`, `PROCESS_CRATES`: `tools/land.sh`,
@@ -767,15 +749,13 @@ replaced on the parity corpus, and the `py` module keeps the CPython 3.9 behavio
 `posixpath`, text-mode reads (universal newlines, UTF-8 with replacement), `str.splitlines` and `isspace`, `shlex`,
 argparse's parse and messages, `re`'s lookbehinds and wider `\s`, `json.loads` with its error messages, and the
 exception texts the tool prints (`repr` of an OSError or a UnicodeDecodeError, `str` of an OSError). A stop (a test
-file that can't be read, a manifest of the wrong shape, a hold file that isn't UTF-8) is one
+file that can't be read, a manifest of the wrong shape) is one
 `which_suites: error: <reason>` line on stderr, exit 1.
 
 `which_suites_parity` proves a change to what the tool selects: in a scratch worktree at the current sha (removed
 after) it runs a reference build (`--reference`, for example a copy of the binary built before the change) and the
 `which_suites` beside it, both through links named `which_suites`, on the base-ref forms, hand cases (Kit, Kit.Palette,
-tools/rs, docs and new-file edits made in the scratch tree and undone, and `--files` cases), argparse's forms, hold
-cases (a temp hold file holding a picked, a reached and an unpicked suite or none, both verdicts, and corrupt holds;
-`MOONLIGHT_HOLD_FILE` points at it for every case) and `--files` with each of the last 150 code commits on
+tools/rs, docs and new-file edits made in the scratch tree and undone, and `--files` cases), argparse's forms and `--files` with each of the last 150 code commits on
 `origin/main` (docs-only commits skipped). It prints `SAME` per identical case, and `DIFF` with the first difference
 and the stdout lines only one build printed (`- ` the reference's, `+ ` the new build's), then the counts, the first
 difference and both builds' average and maximum times, and exits 0 only when every case is byte-identical. Run it in
@@ -788,7 +768,7 @@ the background with a log.
 the checkout it is run in into that checkout's own target in the shared folder and runs that build, under the locks
 `bin/which_suites` takes (`run_suites.lock`, `run_suites-trees/<checkout>/lock`). It replaced
 `studio/gates/run_suites.py`, rewritten whole at byte parity: the same options, discovery, `--only`/`--skip` matching,
-hold refusal (hold.py's file and `MOONLIGHT_HOLD_FILE`), machine pool and full-suite lock (`common::machine_lock`,
+machine pool and full-suite lock (`common::machine_lock`,
 `MOONLIGHT_LOCK_HELD` to each suite), one process group per suite, the stop on SIGTERM and SIGINT (`STOPPED by
 signal ...`, exit 128 + n), timeouts, and the same lines in the same order; its usage and error lines name
 `run_suites`, as argparse prints them for that name.
@@ -798,10 +778,9 @@ before anything runs, `--list` included: one `no suite: <name>; is it committed?
 exit 1 (`FAIL_EXIT`); `--skip` names are not checked.
 
 Discovery and closures have one owner, the whichsuites crate: this crate uses its `discover` (the suites and the run
-commands past the header), its `closures` module (the tree and suites as `--reach` reads them, each suite's reach,
+commands past the header), its `closures` module (the tree and suites as `--reach` reads them,
 owned closures with `takes_kit`), `FULL_SUITE_FILES`, `KIT_FILES` and its CPython `py` helpers. The closures a run
-needs are walked in-process for the selected suites only: under a hold of suites for an `--only` run (the reach), and
-when the cache, `--known-red` or `--log` needs keys; a `--no-cache` run without the other two walks nothing.
+needs are walked in-process for the selected suites only, when the cache, `--known-red` or `--log` needs keys; a `--no-cache` run without the other two walks nothing.
 Discovery lists `studio/` and `tools/dash/` (`SUITE_ROOTS`), and never a command named for a script in `NOT_SUITES`
 (`studio/gates/tests/build_mock_test.py`, a library that Python modules and `mockrun` import), whichever header names
 it, so `--list` doesn't show it. The walk isn't cached: every suite's closures take about 0.6 s, and a key over the tree's contents would cost as much (reading the tracked tree is about
@@ -811,18 +790,13 @@ What differed from the Python at the switch:
 - `--help` adds a section for the options the Python lacks; those options are left out of the usage line and match
   only when written in full, so every command line the Python took parses and errs as it did, the usage and error
   lines naming `run_suites`.
-- The hold's reach is the same walk `which_suites --reach` runs, in-process; when it can't list the repo, the run is
-  refused with the Python's `REACH_FAILED` line as which_suites' own error would fill it (exit 1, its
-  `which_suites: error: ` line). A failure of the which_suites wrapper itself (its build) has no in-process match.
 - A suite runs in a process group of its own (`process_group(0)`), not a new session: safe Rust has no `setsid`.
-- The hold is the whichsuites crate's port of hold.py (its CPython JSON errors included); a hold file that isn't
-  UTF-8 stops the run with an error line, where the Python's `read_hold` raises.
 
 Beyond the Python (none of it changes a line on stdout but the first line, `KNOWN RED` and the DONE line's additions):
 - **The first line** (`summary`): before any suite runs, one line (`summary::PLAN_LINE`) with the count of suites
   selected, the sum of their last measured seconds (the times below, in whole seconds) and how many were never
-  measured. It only informs: no count or time stops a run. `--list` and a hold's refusal print none. `--plan` prints
-  it alone and exits 0, running nothing and reading no hold.
+  measured. It only informs: no count or time stops a run. `--list` prints none. `--plan` prints
+  it alone and exits 0, running nothing.
 - **Batched slot takes** (`batch`): a suite whose last measured run took at most `LIGHT_MAX_SECONDS` is light, and
   consecutive light suites share one slot while their seconds add up to at most `BATCH_BUDGET_SECONDS`; a suite never
   measured counts as light (`UNMEASURED_LUAU_SECONDS`) when its command is a plain `luau <test>`, else heavy. Each
@@ -830,8 +804,7 @@ Beyond the Python (none of it changes a line on stdout but the first line, `KNOW
 - **Per-suite result cache** (on unless `--no-cache`; `--cache` is accepted with no effect, for older callers): a suite
   whose key (`key`: the code hash, the `luau`, `python3` and `sh` binaries and `sys.version`, `SUITE_ENV`, its name and
   command, its closure's files and folders by content, `FULL_SUITE_FILES`, Kit's files when it takes Kit, each
-  `git:<ref>:<path>` blob, the ignored files under studio/ for a luau_bundle suite, the hold file when its closure holds
-  hold.py) has a stored result prints that result's lines without running; PASS and FAIL are stored alike, in the main
+  `git:<ref>:<path>` blob, the ignored files under studio/ for a luau_bundle suite) has a stored result prints that result's lines without running; PASS and FAIL are stored alike, in the main
   checkout's `cache/run_suites/`. A suite the scan marks always runs (`scan`: the time, unseeded randomness, entropy
   or the network read by a language's own API in its own code, each file lexed in its language with comments and
   string literals apart, and a shell script's here-documents and `-c` strings scanned as the language they feed; git,

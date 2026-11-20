@@ -147,46 +147,6 @@ fn plan_prints_the_first_line_alone() {
 }
 
 #[test]
-fn a_hold_refuses_before_any_lock() {
-    let dir = repo("hold");
-    let hold = dir.join("hold.json");
-    fs::write(
-        &hold,
-        r#"{"suites": ["b_fail"], "user": "u", "where": "w", "reason": "", "since": "s", "regen": null}"#,
-    )
-    .unwrap();
-    let hold = hold.to_string_lossy().into_owned();
-    let out = run(&dir, &["--skip", "nothing"], &[("MOONLIGHT_HOLD_FILE", &hold)]);
-    assert_eq!(
-        stdout(&out),
-        "REFUSED by the hold: a full run runs every held suite; hold: b_fail (u in w, no reason given)\n"
-    );
-    assert_eq!(out.status.code(), Some(3));
-    let out = run(&dir, &["--only", "b_fail"], &[("MOONLIGHT_HOLD_FILE", &hold)]);
-    assert_eq!(
-        stdout(&out),
-        "REFUSED by the hold: x/tests/b_fail.sh is held; hold: b_fail (u in w, no reason given)\n"
-    );
-    assert_eq!(out.status.code(), Some(3));
-    fs::write(
-        dir.join("studio/x/tests/c_via.sh"),
-        "# sh studio/x/tests/c_via.sh\nsh studio/x/tests/b_fail.sh\n",
-    )
-    .unwrap();
-    git(&dir, &["add", "."]);
-    let out = run(&dir, &["--only", "c_via"], &[("MOONLIGHT_HOLD_FILE", &hold)]);
-    assert_eq!(
-        stdout(&out),
-        "REFUSED by the hold: x/tests/c_via.sh reaches held x/tests/b_fail.sh; hold: b_fail (u in w, no reason given)\n"
-    );
-    let out = run(&dir, &["--only", "a_pass"], &[("MOONLIGHT_HOLD_FILE", &hold)]);
-    assert_eq!(out.status.code(), Some(0), "{}", stdout(&out));
-    let out = run(&dir, &["--only", "a_pass", "--list"], &[("MOONLIGHT_HOLD_FILE", &hold)]);
-    assert_eq!(out.status.code(), Some(0));
-    fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
 fn a_late_command_fails_the_run() {
     let dir = repo("late");
     let late = format!("{}-- luau studio/x/tests/late.luau\n", "-- pad\n".repeat(60));

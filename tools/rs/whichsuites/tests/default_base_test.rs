@@ -19,7 +19,6 @@ const MOD_TEST: &str = "studio/x/tests/mod_test.luau";
 const OTHER_TEST: &str = "studio/x/tests/other_test.luau";
 const MOD_NAME: &str = "x/tests/mod_test.luau";
 const OTHER_NAME: &str = "x/tests/other_test.luau";
-const HOLD_FILE: &str = "no-hold.json";
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git").args(args).current_dir(dir).output().unwrap();
@@ -64,11 +63,7 @@ fn commit(dir: &Path, path: &str, message: &str) -> String {
 
 /// The names the default selection's run line picks, in the repo.
 fn picked(dir: &Path) -> Vec<String> {
-    let hold = dir.join(HOLD_FILE).to_string_lossy().into_owned();
-    let place = Place {
-        cwd: dir,
-        hold_file: &hold,
-    };
+    let place = Place { cwd: dir };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = main_with("which_suites", &[], &place, &mut out, &mut err);
     assert_eq!(code, EXIT_OK, "{}", String::from_utf8_lossy(&err));
