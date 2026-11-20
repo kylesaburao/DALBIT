@@ -296,7 +296,8 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 	}
 	if tools ~= nil then
 		-- each hand act heals the hand first (tools.heal), so a held item never locks the table; a pick puts a tool out
-		-- away first (answer 61); a pick or a wrap that put a tool kind in a player's hand makes it a carried tool. A
+		-- away first (answer 61), and a seat Tool out once the hand holds what it picked (tools.stepAside); a pick or a
+		-- wrap that put a tool kind in a player's hand makes it a carried tool. A
 		-- pick whose lift could not become one (its dish had no portion left, its Tool was not made: adopt warns) left
 		-- the hand empty and carries nothing, so it answers Gone (answer 142)
 		local GONE = if handRules ~= nil then handRules.Hand.REASON.Gone else nil
@@ -306,6 +307,9 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 			local ok, why = h.handPick(char, key, id, pieceId)
 			if ok and ctx.held[char] ~= nil and not tools.adopt(char) and ctx.held[char] == nil then
 				return false, GONE
+			end
+			if ok then
+				tools.stepAside(char)
 			end
 			return ok, why
 		end

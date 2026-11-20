@@ -921,12 +921,13 @@ do
 	check(piece:GetAttribute(MESH.ItemAttribute) == "piece_thick_beef_mid", "meshes: a Piece is piece_thick_beef_mid")
 	check(tinted > 0 and painted == tinted, "meshes: every tinted mesh is painted (" .. painted .. "/" .. tinted .. ")")
 	staged(piece, "grill piece")
+	check(Meshed.bitten(piece), "meshes: a grill piece shows its bites as stages")
 	-- a piece's PieceLen picks the nearest of its cut's three lengths: the family's own shares, each at and near it
 	local family = FoodMeshes.Items.piece_thick_beef_mid.lengths
 	check(family ~= nil and #family == 3, "meshes: the mid piece lists its three lengths")
 	if family ~= nil then
 		for i, length in family do
-			for _, share in { length.share, length.share + 0.01 } do
+			for _, share in { length.share, length.share - 0.01 } do
 				local sized = full("Piece", { Class = "Thick", [A.MeatClass] = "Beef", CookSince = 0, Frozen = true, PieceLen = share })
 				check(sized:GetAttribute(MESH.ItemAttribute) == length.id, "meshes: a piece of share " .. share .. " is " .. length.id)
 				check(Meshed.itemFor("Piece", { Class = "Thick", [A.MeatClass] = "Beef", PieceLen = share }) == length.id,
@@ -935,8 +936,54 @@ do
 			end
 			check(i == 1 or length.share > family[i - 1].share, "meshes: the lengths run by share")
 		end
-		local widest = full("Piece", { Class = "Thick", [A.MeatClass] = "Beef", CookSince = 0, Frozen = true, PieceLen = 1 })
-		check(widest:GetAttribute(MESH.ItemAttribute) == family[#family].id, "meshes: a whole cut is the longest piece")
+	end
+	-- a piece longer than the family's longest (a whole strip off a platter, held on the chopsticks) is its cut's slab
+	-- meat shortened to its share: its length (X) and width (Z) within LENGTH_SLACK of the parts version's (the sculpted
+	-- thickness is the meshes' own), and from three quarters of the cut up its longest side, where the tips pinch it
+	-- (EatHeldModel's endGrip), the parts version's (at half a cut both are near square)
+	local LENGTH_SLACK = 0.1 -- a share of the parts version's side: the meshes are sculpted, not the parts' boxes
+	local LONG_FROM = 0.75
+	local function longest(v): string
+		return if v.X >= v.Y and v.X >= v.Z then "X" elseif v.Z >= v.Y then "Z" else "Y"
+	end
+	local function extent(model)
+		local lo, hi = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+		for _, d in methods.GetDescendants(model) do
+			if BASEPART[d.ClassName] then
+				local at, h = d.CFrame.Position, d.Size / 2
+				lo, hi = lo:Min(at - h), hi:Max(at + h)
+			end
+		end
+		return hi - lo
+	end
+	local CUTS = {
+		{ "Thick", "Beef", "meat_thick_beef" },
+		{ "Thick", "Pork", "meat_thick_pork" },
+		{ "Thin", "Beef", "meat_thin_beef" },
+	}
+	for _, cut in CUTS do
+		for _, share in { 1, 0.75, 0.5 } do
+			local attrs = { Class = cut[1], [A.MeatClass] = cut[2], CookSince = 0, Frozen = true, PieceLen = share }
+			local strip = full("Piece", table.clone(attrs))
+			local parts = FoodModels.meat(new("Model"), 0, 0, 0, 0, KitM.Food.Table.CutKind[cut[1]], {
+				class = cut[2],
+				share = share,
+			}).model
+			local got, want = extent(strip), extent(parts)
+			local near = true
+			for _, axis in { "X", "Z" } do
+				near = near and math.abs(got[axis] - want[axis]) <= want[axis] * LENGTH_SLACK
+			end
+			near = near and (share < LONG_FROM or longest(got) == longest(want))
+			local label = cut[1] .. " " .. cut[2] .. " at share " .. share .. " is " .. cut[3]
+			local sizes = " (" .. v3(got) .. " for " .. v3(want) .. ")"
+			check(
+				strip:GetAttribute(MESH.ItemAttribute) == cut[3] and near,
+				"meshes: a " .. label .. " at the parts version's size" .. sizes
+			)
+			-- no bite stages: a held one is scaled at each bite (EatHeldModel.trimHeld), as its parts version is
+			check(not Meshed.bitten(strip), "meshes: a " .. label .. ", with no bite stages")
+		end
 	end
 	-- paint on a hidden stage's part keeps it hidden and records the tint; restaged to its stage, the tint shows
 	local hidden = nil

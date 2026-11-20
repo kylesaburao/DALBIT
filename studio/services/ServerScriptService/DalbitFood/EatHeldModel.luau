@@ -30,8 +30,9 @@
 --       consume(entry), rebuild(entry) -> boolean (the held copy built again from its entry); the bites (EatFood's):
 --       setBitesLeft(char, left?) (Hand.ATTR.BitesLeft, C3), trimHeld(char, scale, left) -> shown (the held food at
 --       that fraction of its full size: the piece or morsel on the utensil about its tip, or a whole copy about its held
---       part; a meshed one, FoodMeshModels.meshedIn, keeps its size and shows the bite stage of `left`, its bites left,
---       through FoodMeshModels.restage on Hand.ATTR.EntryBitesLeft) and heldLevel(entry, level) (a held dish's copy at
+--       part; a meshed one whose item has bite stages, FoodMeshModels.meshedIn and bitten, keeps its size and shows the
+--       bite stage of `left`, its bites left, through FoodMeshModels.restage on Hand.ATTR.EntryBitesLeft; a meshed one
+--       without, a slab meat standing for a long piece, is scaled as a parts one is) and heldLevel(entry, level) (a held dish's copy at
 --       that Level, FoodModels.setLevel, a meshed one restaged to it), keepBites(entry,
 --       left?) and keptBites(entry) ->
 --       number? (Hand.ATTR.EntryBitesLeft: a half-eaten food's bites left on its entry); m is EatWorld.new's, with Hand
@@ -815,9 +816,10 @@ function EatHeldModel.install(world: any, m: any)
 		if held == nil or primary == nil then
 			return false
 		end
-		-- a meshed food shows its bite stage (sculpted smaller) at the size it was built
+		-- a meshed food with bite stages shows its bite stage (sculpted smaller) at the size it was built; one without
+		-- (a slab meat standing for a long piece) is scaled below as a parts one is
 		local meshed = FoodMeshModels.meshedIn(held)
-		if meshed ~= nil and m.Hand ~= nil then
+		if meshed ~= nil and m.Hand ~= nil and FoodMeshModels.bitten(meshed) then
 			FoodMeshModels.restage(meshed, { [m.Hand.ATTR.EntryBitesLeft] = left })
 			return true
 		end
