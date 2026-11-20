@@ -432,6 +432,12 @@ algorithmic and runtime improvements"): a rewrite is not a line-by-line port. Be
 spatial indexes, incremental and cached work, parallelism and lower start-up cost are all part of it. Parity is on the
 outputs (byte-identical pages and PASS, FAIL and WARN lines), never on the method; seoul keeps its own acceptance.
 
+**Tools over agents** (the user, 2026-11-20: "I generally want new deterministic tooling that reduces on the reliance of
+LLMs and improves throughput"): any sequence an agent repeats with fixed steps (a write turn, a landing, a sync check, a
+Play setup, an id fill) becomes a Rust tool, or a tool-generated script for steps that only run through the Studio MCP,
+so the agent only runs it and stops on a FAIL. Anyone who spots such a sequence sends it to the director, who adds it to
+brief 83's list.
+
 ## Construction architecture (the user, 2026-11-11)
 
 "I want this improved process to be applied to all building scripts now and in the future". Every building script
