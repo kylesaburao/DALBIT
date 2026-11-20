@@ -177,7 +177,8 @@ source for ports, checkouts and placeIds. The steps it runs:
   Each time, adding a new file to each affected folder brought every missing and stale module in within seconds, and
   removing the file cleaned up live. So after any merge or checkout move that deletes and adds files in a folder, compare
   every mapped script's Source size in the place with the disk, not just the touched folder. Take the disk sizes from a
-  one-shot `rojo sourcemap`. If any differ, add a probe file to each affected folder, recheck, then delete the probes.
+  one-shot `rojo sourcemap`; the place side is `PlayKitSizes.digest(<opts>)` and `.folder(path, opts)` in Edit, with
+  `msizes snippet <disk.tsv> --kit-opts` giving the opts. If any differ, add a probe file to each affected folder, recheck, then delete the probes.
   If that doesn't heal it, the user reconnects. Anything that requires the missing or stale modules fails until then, so
   Play and publishing wait until every size matches.
 - **A stale duplicate can hide beside a synced script** (TestPlace3, 2026-11-09): ServerStorage.DalbitContext held two

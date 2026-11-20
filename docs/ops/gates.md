@@ -422,7 +422,7 @@ and district ones into `studio/context/tests/`:
 
 ## Walkability gate in Play mode
 
-Pathfinding to every exported target, from the arrival point of its floor,
+Run it with `PlayKitWalk.start()`, `.read()` and `.stop()` (detached; its header is the contract). Pathfinding to every exported target, from the arrival point of its floor,
 at the NPCs' own walk radius with `AgentHeight = AVATAR_H`
 (`AgentCanJump = false`): the gate judges the building at the size of the
 NPCs that walk it (the user, brief 66 answer 24).
@@ -518,7 +518,7 @@ Results so far (the accepted navmesh limits are in README §19):
 
 ## Seat-response test in Play mode
 
-For each case (a new terrace grill, the slice terrace grill, a new light-less
+`PlayKitSeat.run()` then `.read()` runs it (its header names the default cases). For each case (a new terrace grill, the slice terrace grill, a new light-less
 table, a slice table with its HoodLight, a banquette bench Seat): record the
 assembly's parts (world Y of centre, top, bottom, size; a union by bounding
 box) and any HoodLight colour; `PivotTo` the player's character above the
@@ -579,16 +579,16 @@ from `Plan` (and `Kit.Detail` for build-detail sizes).
 
 ## Audio checks in Play mode
 
-Put an AudioListener on the camera, wire it to an AudioAnalyzer and read
-`RmsLevel` (averaged over 2–3 s); wire a second analyzer off the AudioPlayer
-to normalise by the track's own level (listener/source). To hear one sound
+`PlayKitAudio.level(path?, seconds?)` then `.read()` on the client puts an AudioListener on the camera, wired to an
+AudioAnalyzer, and averages `RmsLevel` over the window; with `path` (the track's AudioPlayer) a second analyzer
+normalises by the track's own level (listener/source). To hear one sound
 alone, set the other players' Volume to 0 on the client (local, not
 replicated; restart Play after).
 
 ## Persistent streaming check in Play mode
 
 `Workspace.StreamingEnabled` is on, so on the client count the BaseParts
-under `workspace.DalbitContext` and compare with the snapshot's count in
+under `workspace.DalbitContext` (`PlayKitStream.count()`) and compare with the snapshot's count in
 `studio/snapshots/context.sums`: every Persistent model streams to every
 client. With 5o's build in the place, count the Persistent models only (the
 towers, the own tower and the taxis): the Sky Garden's and the district's

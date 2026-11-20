@@ -94,7 +94,7 @@ ride streams the destination in (`RequestStreamAroundAsync`), a long teleport do
    Pass: staff equals `#K.Npc.Staff`; guests at most the ceiling (the house's seats can only lower it) and at least
    `Npc.ThinFloor`; at least half the guests seated; at least one NPC moved; the crowd equals `crowdWant` (ECLIPSE's
    dancers and Hina). Roots off the plate are fine (parties ride up from G); a root under `FALL_Z` is a fail.
-4. **Persistent streaming (client)**: the BaseParts under `workspace.DalbitContext`, less those under its `SkyGarden`,
+4. **Persistent streaming (client)** (`PlayKitStream.count()`): the BaseParts under `workspace.DalbitContext`, less those under its `SkyGarden`,
    equal the server's count of the same parts (the towers, OwnTower and the Taxis are Persistent; the garden's
    sub-models are Atomic and stream by distance). Record the client's BaseParts under `workspace.DalbitDistrict`
    (n0: the Persistent OwnTowerPodium only, far under the server's count).
@@ -389,15 +389,8 @@ Test > Clients and Servers with 2 players and the holder reads the server and cl
 (datamodel Server or Client). In the server, first:
 - `Workspace.DalbitLifts` holds Lift1 to Lift6 and the landings of all four floors;
   `game.ReplicatedStorage.DalbitLifts.Config:GetAttribute("Floors")` is `"G,150,151,181"`.
-- **The pathfinding walk** (`studio/gates/pathfinding.luau`, datamodel Server), with every swing door held open first
-  (the ECLIPSE flush door, both UMBRA bookcases, the four restroom doors), waiting `SWING_TIME` plus a margin:
-  ```lua
-  for _, s in workspace.Dalbit.Building:GetDescendants() do
-    if s:IsA("Script") and s.Name == "DoorSwing" then s.Parent:SetAttribute("HoldOpen", true) end
-  end
-  task.wait(require(game.ServerStorage.DalbitBuild:Clone().Kit).Detail.SWING_TIME + 1)
-  return "held"
-  ```
+- **The pathfinding walk** (`PlayKitWalk.start()`, `.read()`, datamodel Server; it holds every swing door open first and
+  undoes it at `PlayKit.close()`):
   Pass: 0 `FAIL` beyond the baseline recorded in `docs/ops/gates.md` "Walkability gate in Play mode", and both negative controls behave (open `ok`, narrowed `FAIL`).
 
 The checks (each: the call, then the server's attributes `ReplicatedStorage.DalbitLifts.Cars.<car>` Floor, DoorState,
@@ -429,31 +422,10 @@ Calls and the characters' root Y read back):
 **Sound and sky (checks 8 and 9).** The Play agent cannot hear: each check reads the state with `execute_luau`
 (datamodel Client, player 1, unless marked Server); its "listen" line is for the user's Play review. They need the
 district and the garden built from a tree with 5o-atmos2 merged (5.1 items 10 and 11 pass). Move the player
-with `game.Players.LocalPlayer.Character:PivotTo(CFrame.new(x, y + 4, z))` at the world point, then wait 3 s for
-streaming. World = (plan x, GROUND_Z + z, -plan y) on the ground, (plan x, `Floors["181"].z` + z, -plan y) in the garden. Where a
-level matters, paste this probe into the call (docs/ops/gates.md "Audio checks", at the head, where the place's
-listener is): the mean RmsLevel over 2 s, the client copies of the
-players named in `mute` under `root` at Volume 0 meanwhile (nothing replicates):
-```lua
-local function level(root, mute)
-  local saved = {}
-  for _, d in root:GetDescendants() do
-    if d:IsA("AudioPlayer") and table.find(mute, d.Name) then saved[d] = d.Volume; d.Volume = 0 end
-  end
-  local head = game.Players.LocalPlayer.Character.Head
-  local l, a, w = Instance.new("AudioListener"), Instance.new("AudioAnalyzer"), Instance.new("Wire")
-  l.Parent = head; a.Parent = head; w.SourceInstance = l; w.TargetInstance = a; w.Parent = a
-  task.wait(0.5)
-  local sum = 0
-  for _ = 1, 20 do task.wait(0.1); sum += a.RmsLevel end
-  l:Destroy(); a:Destroy()
-  for p, v in saved do p.Volume = v end
-  return sum / 20
-end
-```
-A staff sky jump: `game.ReplicatedStorage.SkySync.Request:FireServer("Cue", cue)` (the sky panel's remote). If
-`SkySync:GetAttribute("Cue")` is not `cue` 1 s later (Studio's test players have negative UserIds, so
-`LocalPlayer:GetAttribute("SkyStaff")` stays unset), set it on the Server: `SkySync:SetAttribute("Cue", cue)`. Wait
+with `PlayKitGo.to(x, y, z)` on the Server at the world point (it streams the point in). World = (plan x, GROUND_Z + z, -plan y) on the ground, (plan x, `Floors["181"].z` + z, -plan y) in the garden. Where a
+level matters, use `PlayKitAudio.level()` then `.read()` on the client (docs/ops/gates.md "Audio checks"; mute the other players first,
+as it says). A staff sky jump: `PlayKitSky.sky(cue)` on the Server, then `PlayKitSky.skyReady()` (Studio's test players
+have negative UserIds, so the sky panel's client Request is ignored for them). Wait
 30 s after a jump (the sky eases 20 s, the garden's faders 8 s more).
 
 8. **Sound.**
