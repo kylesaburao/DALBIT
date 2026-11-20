@@ -36,6 +36,12 @@
 --                                            each field read by its type, a missing one given its empty value
 --   PlayKitRecipeRules.guiOf(raw) -> GuiSnap                 a client's gui reply as { found, drawn }: drawn the surfaces
 --                                            that are enabled and show words
+--   PlayKitRecipeRules.orderOf(raw) -> OrderSnap             a client's order reply as { sent, answered, taken, why? }: the
+--                                            order was fired, the server answered it, and the kitchen took it
+--   PlayKitRecipeRules.tableFits(facts) -> boolean           a table the player may sit at for a recipe: it has a grill, a
+--                                            seat the player may take (a free one, or the player's own) and no one else seated
+--   PlayKitRecipeRules.tableChoice(tables) -> string?        the key of the first fitting table in key order (an order that
+--                                            repeats from run to run), nil when none fits
 -- Test: studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_rules.luau. ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitRecipeRules. Mirror of
 -- studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeRules.luau.
@@ -68,6 +74,12 @@ export type ModelSnap = {
 }
 
 export type GuiSnap = { found: boolean, drawn: number }
+
+export type OrderSnap = { sent: boolean, answered: boolean, taken: boolean, why: string? }
+
+-- what a recipe knows of a table: its grill key, whether a grill Part carries that key, how many others sit at it (a player
+-- or an NPC; the recipe's own player not counted) and how many of its seats the recipe's player may take
+export type TableFacts = { key: string, grill: boolean, others: number, free: number }
 
 -- the axis indexes
 local AXIS_X, AXIS_Y = 1, 2
@@ -310,6 +322,29 @@ function PlayKitRecipeRules.guiOf(raw: { [string]: any }): GuiSnap
 		end
 	end
 	return { found = raw.found == true, drawn = drawn }
+end
+
+function PlayKitRecipeRules.orderOf(raw: { [string]: any }): OrderSnap
+	return {
+		sent = raw.sent == true,
+		answered = raw.answered == true,
+		taken = raw.taken == true,
+		why = text(raw.why),
+	}
+end
+
+function PlayKitRecipeRules.tableFits(facts: TableFacts): boolean
+	return facts.grill and facts.others == 0 and facts.free > 0
+end
+
+function PlayKitRecipeRules.tableChoice(tables: { TableFacts }): string?
+	local best: string? = nil
+	for _, facts in tables do
+		if PlayKitRecipeRules.tableFits(facts) and (best == nil or facts.key < best) then
+			best = facts.key
+		end
+	end
+	return best
 end
 
 function PlayKitRecipeRules.byRole(snap: ModelSnap, role: string): { PartSnap }

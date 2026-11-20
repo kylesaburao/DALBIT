@@ -3,7 +3,8 @@
 -- They catch: a result line in the wrong shape; a liquid whose height axis lies down passing as upright; a liquid's
 -- share read from the wrong axis; a stage stepping up, or an unknown stage, passing as stepping down; a hidden-stage
 -- part left visible going unnoticed; a shortening along the wrong axis passing; a bite that resizes a held piece going
--- unnoticed; a foam that stays behind a falling liquid passing; and a colour that did not move passing. Test data only.
+-- unnoticed; a foam that stays behind a falling liquid passing; a colour that did not move passing; an order the server
+-- refused or never answered reading as taken; and a cart, or a table with diners, chosen for a sitting. Test data only.
 -- Run from the repo root:
 --     luau studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_rules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -211,6 +212,45 @@ test("a gui reply counts the enabled surfaces that show words", function()
 	})
 	expect(gui.found and gui.drawn == 1)
 	expect(Rules.guiOf({}).drawn == 0 and not Rules.guiOf({}).found)
+end)
+
+test("an order reply is read by type: sent, answered and taken each on its own", function()
+	local taken = Rules.orderOf({ sent = true, answered = true, taken = true })
+	expect(taken.sent and taken.answered and taken.taken and taken.why == nil)
+	local refused = Rules.orderOf({ sent = true, answered = true, taken = false })
+	expect(refused.answered and not refused.taken)
+	local silent = Rules.orderOf({ sent = true, answered = false, taken = "yes", why = "late" })
+	expect(silent.sent and not silent.answered and not silent.taken and silent.why == "late")
+	local empty = Rules.orderOf({})
+	expect(not empty.sent and not empty.answered and not empty.taken)
+end)
+
+test("a table fits only with a grill, no one else seated and a seat to take", function()
+	expect(Rules.tableFits({ key = "A", grill = true, others = 0, free = 4 }))
+	expect(
+		not Rules.tableFits({ key = "Cart_Lounge", grill = false, others = 0, free = 4 }),
+		"a cart has no grill Part"
+	)
+	expect(not Rules.tableFits({ key = "A", grill = true, others = 1, free = 3 }), "another diner is seated")
+	expect(not Rules.tableFits({ key = "A", grill = true, others = 0, free = 0 }), "no seat to take")
+end)
+
+test("the table chosen is the first fitting key in key order, whatever the order seen", function()
+	local seen: { Rules.TableFacts } = {
+		{ key = "Cart_Lounge", grill = false, others = 0, free = 2 },
+		{ key = "GrillTable_223.5_57", grill = true, others = 2, free = 2 },
+		{ key = "TerraceGrill_162_124", grill = true, others = 0, free = 4 },
+		{ key = "Communal_2", grill = true, others = 0, free = 6 },
+		{ key = "GrillTable_118_44", grill = true, others = 0, free = 4 },
+	}
+	expect(Rules.tableChoice(seen) == "Communal_2")
+	local reversed: { Rules.TableFacts } = {}
+	for i = #seen, 1, -1 do
+		table.insert(reversed, seen[i])
+	end
+	expect(Rules.tableChoice(reversed) == "Communal_2", "the same table from the other order")
+	expect(Rules.tableChoice({ seen[1], seen[2] }) == nil, "a cart and a table with diners: none fits")
+	expect(Rules.tableChoice({}) == nil)
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

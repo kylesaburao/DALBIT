@@ -22,7 +22,7 @@
 -- A recipe is a PlayKitRecipeCtx.Recipe, { name, run }, listed by `recipes()` of a recipe module this one requires
 -- (PlayKitRecipesFood); ctx is PlayKitRecipeCtx.Ctx: world() (the player seated at a grill table, made on first use),
 -- askModel and askGui (a client's snapshots, PlayKitRecipeAsk; an unanswered ask errors with the reason, and every later
--- ask in the run fails at once), check and notRun (a line each). The hand is emptied before and after each recipe.
+-- ask in the run fails at once), order (a client fires the real Order remote, the same ask), check and notRun (a line each). The hand is emptied before and after each recipe.
 -- opts.maxChars as the other entries.
 -- Call length: a recipe waits in the call for what its steps need (a few seconds each, a grilled piece about ten, each wait
 -- bounded by PlayKitRecipeNames.Timeout or its recipe's own), so call one recipe at a time.
@@ -117,6 +117,9 @@ function PlayKitRecipe.run(name: string): { string }
 		end,
 		askGui = function(request)
 			return PlayKitRecipeRules.guiOf(ask(request))
+		end,
+		order = function(request)
+			return PlayKitRecipeRules.orderOf(ask(request))
 		end,
 		check = function(check, ok, evidence)
 			line(if ok then Names.Verdict.Pass else Names.Verdict.Fail, check, evidence)

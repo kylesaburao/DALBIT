@@ -19,10 +19,12 @@
 --   food.held        a bite swaps a held morsel's stage with no part size changing; a held beer glass keeps its Liquid and
 --                    Foam in place (bottom fixed, foam on the top) through a sip, its joints kept
 --   food.tablet_tray the tablet's SurfaceGui draws words and its MENU prompt is there; a tray in the world is meshed and
---                    joined to its carrier (NOT RUN with no tray carried at the time)
+--                    joined to its carrier: a tray already carried is read, else the player orders a drink through the
+--                    client's real Order remote and the recipe waits (Timeout.Delivery) for the staff to carry its tray
+--                    (NOT RUN when the order is refused or no tray appears in that time)
 --   food.finish      a chopsticks finish worn at the table (a FlairId in Settings/<key>) shows as mesh parts in the held
 --                    pair (NOT RUN when none is worn: no live path grants and equips an owner-only item)
--- Not the game's own path: a dish is laid as a TableItems entry (no order and delivery), the Plate flair is a FlairId on
+-- Not the game's own path, but for the tray's order: a dish is laid as a TableItems entry (no order and delivery), the Plate flair is a FlairId on
 -- the entry (no equipped cosmetic), and a bite, sip or pour is the live Eat's call (EatCall, no HandServer checks).
 -- Values: Kit.Food (Eat, Detail, Mesh, Models, Stew, Grill, Table, Tablet), FoodSides.NAME, FoodMeshes (item order,
 -- Finishes), FoodMeshRules (showsAt, ROLE), FoodModelKit.PART, Stew.ATTR, Grill.ATTR. Server only, Play only.
@@ -78,7 +80,7 @@ local NAMES = table.freeze({
 	Item = table.freeze({ Tablet = "tablet", Tray = "tray" }),
 	Food = table.freeze({
 		Plated = "Japchae",
-		Beer = "Beer",
+		Beer = "Beer", -- also the menu item the tray recipe orders: a drink, the kitchen's quickest class (no cook step)
 		Stew = "KimchiJjigae",
 		Meat = "Samgyeopsal",
 		Soju = "Soju",
@@ -89,6 +91,7 @@ local NAMES = table.freeze({
 	Empty = 0,
 	MaxBites = 8, -- bites tried before a plate is called unchanged
 	MaxSips = 6, -- sips tried on a beer glass
+	JointsWaitS = 2, -- seconds a carried tray is given to show the weld to its carrier
 	StewWaitS = 5, -- seconds until the moved pot's next spoonful falls
 	SlackS = 3, -- seconds past a wait the client gets to show it
 	FarWaitS = 1, -- seconds past the client's scan a far model is read
@@ -409,12 +412,16 @@ local function drink(ctx: Ctx)
 				tostring(emptyStage)
 			)
 		)
-		w.clearHand()
+		-- put back on a Drink spot as the hand's own Place (a carried glass is a tool, which the drop refuses)
+		local back, backWhy = w.putBack(PlayKitRecipeWorld.SpotKind.Drink)
+		if not back then
+			w.clearHand()
+		end
 		local empty = modelOf(ctx, w.key, glass.Name, { stage = emptyStage })
 		ctx.check(
 			"empty_stage_on_table",
 			empty.found and empty.stage == emptyStage and #Rules.hiddenVisible(empty, FoodMeshRules.showsAt) == 0,
-			"put back: " .. describe(empty)
+			string.format("put back (%s): %s", backWhy, describe(empty))
 		)
 	end
 	-- a pour into an empty shot glass steps it up
@@ -657,25 +664,75 @@ local function tabletTray(ctx: Ctx)
 				else "no " .. Kit.Food.Table.PromptName .. " under the tablet model"
 		)
 	end
-	local tray: Instance? = nil
-	for _, d in Workspace:GetDescendants() do
-		if d:GetAttribute(MESH.ItemAttribute) == NAMES.Item.Tray then
-			tray = d
-			break
+	-- a meshed tray in the world now: the staff carry one from the pass to the table
+	local function meshedTray(): Instance?
+		for _, d in Workspace:GetDescendants() do
+			if d:GetAttribute(MESH.ItemAttribute) == NAMES.Item.Tray then
+				return d
+			end
 		end
+		return nil
+	end
+	local tray = meshedTray()
+	if tray == nil then
+		local w = ctx.world()
+		local ordered = ctx.order({
+			kind = Names.Kind.Order,
+			key = w.key,
+			items = { [NAMES.Food.Beer] = Names.Order.Count },
+			seq = Names.Order.Seq,
+		})
+		if not ordered.taken then
+			ctx.notRun(
+				"tray_carries_and_welds",
+				string.format(
+					"the %s order at %s was not taken (sent %s, answered %s): the game tells the player why",
+					NAMES.Food.Beer,
+					w.key,
+					tostring(ordered.sent),
+					tostring(ordered.answered)
+				)
+			)
+			return
+		end
+		-- the tray is in the world from the pass's pickup to the table's set-down: watch for it as it is parented
+		local arrived: Instance? = nil
+		local connection = Workspace.DescendantAdded:Connect(function(d: Instance)
+			if arrived == nil and d:GetAttribute(MESH.ItemAttribute) == NAMES.Item.Tray then
+				arrived = d
+			end
+		end)
+		w.waitFor(function()
+			return arrived ~= nil
+		end, Names.Timeout.Delivery)
+		connection:Disconnect()
+		tray = arrived or meshedTray()
 	end
 	if tray == nil then
 		ctx.notRun(
 			"tray_carries_and_welds",
-			"no meshed tray is in the world now (a server carries one while an order is delivered)"
+			string.format(
+				"the %s order was taken but no meshed tray was carried in %ds (no staff free to carry it, or the tray is not meshed)",
+				NAMES.Food.Beer,
+				Names.Timeout.Delivery
+			)
 		)
 		return
 	end
-	local meshParts, joints = Rules.meshParts(PlayKitRecipeSnap.take(tray)), jointsOutside(tray)
+	local carried = tray
+	-- the grip's weld is made as the tray is parented: give it a moment
+	ctx.world().waitFor(function()
+		return carried.Parent == nil or jointsOutside(carried) > 0
+	end, NAMES.JointsWaitS)
+	if carried.Parent == nil then
+		ctx.notRun("tray_carries_and_welds", "the tray was set down and removed before it could be read")
+		return
+	end
+	local meshParts, joints = Rules.meshParts(PlayKitRecipeSnap.take(carried)), jointsOutside(carried)
 	ctx.check(
 		"tray_carries_and_welds",
 		meshParts > 0 and joints > 0,
-		string.format("%s: %d mesh parts, %d joints to its carrier", tray:GetFullName(), meshParts, joints)
+		string.format("%s: %d mesh parts, %d joints to its carrier", carried:GetFullName(), meshParts, joints)
 	)
 end
 

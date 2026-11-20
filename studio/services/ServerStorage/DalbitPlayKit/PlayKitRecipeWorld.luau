@@ -6,16 +6,25 @@
 -- HandServer's access, reach and rate checks, so a step is the Eat call a hand act makes, not the remote. Food recipes only.
 --   PlayKitRecipeWorld.open(player) -> World   a World for that player: errors when there is no character with a
 --                                  humanoid and a root part, or no ServerStorage.<Eat.ServerFolder>.<CallName> bridge
---   World.sit()                    keeps the player's seat when it is at such a table, else sits them at the first free Seat
---                                  of one (freed from any seat first); sets World.key (the table's grill key) and World.seat
+--   World.sit()                    keeps the player's seat when it is at a table that has a grill Part (CollectionService tag
+--                                  EAT.GrillTag, its EAT.GrillKeyAttribute the table's key) and no one else seated, else
+--                                  sits them at the first free Seat of the first such table in key order (freed from any seat
+--                                  first; players and NPCs seated count; carts, lounges and bars have no grill Part);
+--                                  sets World.key (the table's grill key) and World.seat
 --   World.lay(recipe, attrs) -> Configuration   lays a TableItems entry of `recipe` with `attrs` on the table the
 --                                  player sits at, on the table top between the Seat and the grill, each entry the World
 --                                  lays NAMES.Slots places apart sideways in turn: what a delivered dish is
---   World.clearHand()              puts back what the hand holds (the live Eat's drop), so a step starts empty-handed
+--   World.clearHand()              puts away what the hand holds (the live Eat's handReturn: a carried tool goes to the
+--                                  hotbar, a strip lifted off the grill goes back on it; else the drop), so a step starts
+--                                  empty-handed. A put-away tool stays carried (Kit.Food.Tools.Max of them at most)
+--   World.putBack(kind) -> ok, why   the hand's own Place of the carried drink onto the table's first spot of that kind
+--                                  (Spots.KIND) with room: the entry is on the table again
 --   World.cutStrip(pieceId, at) -> ok, why   takes the SCISSORS Tool out and makes the hand's Cut of that grill piece
 --   World.set(entry, attrs)        writes entry attributes (TableItems.set), recording the old values for undo
 --   World.call(name, ...)          a live Eat call through ServerStorage.<Kit.Food.Eat.ServerFolder>.<CallName> (Eat.CALLS:
---                                  handPick, handPlace, eat, sip, spoon, drop, ...): the hand's own acts
+--                                  handPick, handPlace, eatHeld, pour, drop, ...): the hand's own acts. A call of an act the
+--                                  game rate-limits (Kit.Food.Eat.Gaps: pick, bite and sip, pour, drop) first waits out the
+--                                  gap since the last of that call, plus Timeout.GapMargin
 --   World.grillAt() -> Vector3     the table's grill Part's position (an area spot's `at` for a Place)
 --   World.slabs() -> { BasePart }  the grill slabs under Workspace.<Eat.WorkspaceFolder>.<GrillsFolder>.<key>
 --   World.settings() -> { Instance }   the entries of the table's setting (Settings/<key>): the places' plates, cups and utensils
@@ -37,6 +46,7 @@ local PlayKitGo = require("./PlayKitGo")
 local PlayKitGuard = require("./PlayKitGuard")
 local PlayKitNames = require("./PlayKitNames")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
+local PlayKitRecipeRules = require("./PlayKitRecipeRules")
 local PlayKitUndo = require("./PlayKitUndo")
 
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
@@ -65,6 +75,8 @@ local NAMES = table.freeze({
 	MaxDrops = 4, -- puts-back tried to empty the hand
 	HeldOf = "heldOf",
 	Drop = "drop",
+	Return = "handReturn",
+	Place = "handPlace",
 	CutAct = "handCut",
 	Tool = "Tool",
 	Backpack = "Backpack",
@@ -87,8 +99,17 @@ export type World = {
 	goFar: (point: Vector3) -> (),
 	comeBack: () -> (),
 	clearHand: () -> (),
+	putBack: (kind: string) -> (boolean, string),
 	cutStrip: (pieceId: string, at: number) -> (boolean, string),
 	waitFor: (done: () -> boolean, timeoutS: number) -> boolean,
+}
+
+-- the live Eat calls whose acts the game rate-limits, and the seconds between two of them (Kit.Food.Eat.Gaps)
+local GAP_OF: { [string]: number } = {
+	handPick = EAT.Gaps.pick,
+	eatHeld = math.max(EAT.Gaps.bite, EAT.Gaps.sip),
+	pour = EAT.Gaps.pour,
+	drop = EAT.Gaps.drop,
 }
 
 local PlayKitRecipeWorld = {}
@@ -125,8 +146,20 @@ function PlayKitRecipeWorld.open(player: Player): World
 	self.player, self.character, self.key, self.seat = player, character, "", nil
 	self.waitFor = waitFor
 
+	local lastAt: { [string]: number } = {}
 	function self.call(name: string, ...: any): ...any
-		return call:Invoke(name, ...)
+		local gap, last = GAP_OF[name], lastAt[name]
+		if gap ~= nil and last ~= nil then
+			local wait = last + gap + Names.Timeout.GapMargin - os.clock()
+			if wait > 0 then
+				task.wait(wait)
+			end
+		end
+		local results = table.pack(call:Invoke(name, ...))
+		if gap ~= nil then
+			lastAt[name] = os.clock()
+		end
+		return table.unpack(results, 1, results.n)
 	end
 
 	local function free()
@@ -156,33 +189,91 @@ function PlayKitRecipeWorld.open(player: Player): World
 		end
 	end
 
-	-- a seat's grill key, from the live Eat
-	local function keyOf(seat: Seat): string?
-		local key = self.call(NAMES.SeatInfo, seat)
-		return if type(key) == "string" then key else nil
+	-- the grill keys a grill Part carries: the tables with a grill, not the carts, lounges and bars the live Eat also keys
+	local function grillKeys(): { [string]: boolean }
+		local keys: { [string]: boolean } = {}
+		for _, part in CollectionService:GetTagged(EAT.GrillTag) do
+			local key = part:GetAttribute(EAT.GrillKeyAttribute)
+			if type(key) == "string" then
+				keys[key] = true
+			end
+		end
+		return keys
+	end
+
+	-- a seat's table from the live Eat: its key and its seats in a fixed order (nil and none for a seat at no table)
+	local function tableOf(seat: Seat): (string?, { Seat })
+		local key, listed = self.call(NAMES.SeatInfo, seat)
+		local seats: { Seat } = {}
+		if type(key) ~= "string" or type(listed) ~= "table" then
+			return nil, seats
+		end
+		for _, s in listed do
+			if typeof(s) == "Instance" and s:IsA("Seat") then
+				table.insert(seats, s)
+			end
+		end
+		table.sort(seats, function(a: Seat, b: Seat)
+			return a:GetFullName() < b:GetFullName()
+		end)
+		return key, seats
+	end
+
+	local function isFree(seat: Seat): boolean
+		return not seat.Disabled and (seat.Occupant == nil or seat.Occupant == body)
+	end
+
+	local function factsOf(key: string, seats: { Seat }, grills: { [string]: boolean }): PlayKitRecipeRules.TableFacts
+		local others, open = 0, 0
+		for _, seat in seats do
+			if seat.Occupant ~= nil and seat.Occupant ~= body then
+				others += 1
+			end
+			if isFree(seat) then
+				open += 1
+			end
+		end
+		return { key = key, grill = grills[key] == true, others = others, free = open }
 	end
 
 	function self.sit()
+		local grills = grillKeys()
 		local current = body.SeatPart
 		if current ~= nil and current:IsA("Seat") then
-			local key = keyOf(current)
-			if key ~= nil then
+			local key, seats = tableOf(current)
+			if key ~= nil and PlayKitRecipeRules.tableFits(factsOf(key, seats, grills)) then
 				self.key, self.seat = key, current
 				return
 			end
 		end
 		local rootModel = Workspace:FindFirstChild(PlaceNames.Root) or Workspace
+		local facts: { PlayKitRecipeRules.TableFacts } = {}
+		local seatsOf: { [string]: { Seat } } = {}
 		for _, d in rootModel:GetDescendants() do
-			if d:IsA("Seat") and d.Occupant == nil then
-				local key = keyOf(d)
-				if key ~= nil then
-					sitAt(d)
-					self.key, self.seat = key, d
-					return
+			if d:IsA("Seat") then
+				local key, seats = tableOf(d)
+				if key ~= nil and seatsOf[key] == nil and grills[key] == true then
+					seatsOf[key] = seats
+					table.insert(facts, factsOf(key, seats, grills))
 				end
 			end
 		end
-		error("PlayKitRecipeWorld: no free Seat at a grill table the live Eat knows")
+		local choice = PlayKitRecipeRules.tableChoice(facts)
+		if choice == nil then
+			error(
+				"PlayKitRecipeWorld: no grill table with a free Seat and no one seated ("
+					.. #facts
+					.. " grill tables seen)"
+			)
+		end
+		for _, seat in seatsOf[choice] do
+			if isFree(seat) then
+				sitAt(seat)
+				self.key, self.seat = choice, seat
+				return
+			end
+		end
+		error("PlayKitRecipeWorld: " .. choice .. " has no free Seat")
 	end
 
 	local function grillPart(): BasePart
@@ -290,14 +381,40 @@ function PlayKitRecipeWorld.open(player: Player): World
 		PlayKitGo.to(point.X, point.Y, point.Z, player)
 	end
 
-	-- puts back whatever the hand holds, so the next step starts with an empty hand
+	-- puts away whatever the hand holds, so the next step starts with an empty hand: the hand's return first (a carried tool
+	-- is put away, a strip lifted off the grill goes back on it), then the drop (a carried tool refuses it)
 	function self.clearHand()
 		for _ = 1, NAMES.MaxDrops do
 			if self.call(NAMES.HeldOf, character) == nil then
 				return
 			end
+			self.call(NAMES.Return, character)
+			if self.call(NAMES.HeldOf, character) == nil then
+				return
+			end
 			self.call(NAMES.Drop, character)
 		end
+	end
+
+	-- the hand's Place of what it carries onto the table's first spot of `kind` that takes it (ids in order)
+	function self.putBack(kind: string): (boolean, string)
+		local spots = TableItems.spotsOf(self.key)
+		local ids = {}
+		for id, spot in spots do
+			if spot.kind == kind then
+				table.insert(ids, id)
+			end
+		end
+		table.sort(ids)
+		local why = "the table has no " .. kind .. " spot"
+		for _, id in ids do
+			local ok, refused = self.call(NAMES.Place, character, self.key, id, spots[id].pivot.Position)
+			if ok == true then
+				return true, "placed at " .. id
+			end
+			why = "the hand's place at " .. id .. " was refused: " .. tostring(refused)
+		end
+		return false, why
 	end
 
 	-- the seated SCISSORS Tool out, then the hand's Cut of a grill piece at `at` (0..1 along it)

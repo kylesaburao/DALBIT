@@ -4,13 +4,18 @@
 -- PlayKitRecipeClient, which reads Remote, Attr, Kind and Max.
 --   PlayKitRecipeNames.Remote       the RemoteEvent in the staged client folder the server asks the client through
 --   PlayKitRecipeNames.Attr         Armed: set on the client's staged folder once PlayKitRecipeClient.arm has bound it
---   PlayKitRecipeNames.Kind         a client request's kind: Model (a table model's snapshot), Gui (the tablet screens)
+--   PlayKitRecipeNames.Kind         a client request's kind: Model (a table model's snapshot), Gui (the tablet screens), Order
+--                                   (the client fires the real Order remote and reports the server's answer)
 --   PlayKitRecipeNames.Verdict      a result line's first word: Pass, Fail, NotRun
 --   PlayKitRecipeNames.Timeout      seconds: AskSlack (the server waits this long past a request's own timeout), Poll (a
 --                                   client wait loop's step), Model (a client waits this long for a model to be built or
 --                                   to reach the stage a request names), Create (after making the remote, before the
 --                                   first request), Settle (a state the engine reaches in a few frames), Paint (the
---                                   client's meat colouring catching up with a change)
+--                                   client's meat colouring catching up with a change), Delivery (the most a recipe waits for
+--                                   a ticket it ordered to be carried to the table on a tray), GapMargin (past a live act's
+--                                   rate gap, Kit.Food.Eat.Gaps, before the next of the same act)
+--   PlayKitRecipeNames.Order        Seq: the number a recipe's first order carries (the MENU panel's own are small), Count:
+--                                   how many of an item a recipe orders
 --   PlayKitRecipeNames.Tolerance    the comparisons' slack: Upright (an axis's world-Y component off 1), Ratio (a
 --                                   fraction off its target), Size and Pos (studs)
 --   PlayKitRecipeNames.Max          Parts (a snapshot lists at most this many parts, then truncated is true), Texts (a
@@ -24,9 +29,19 @@
 return table.freeze({
 	Remote = "RecipeAsk",
 	Attr = table.freeze({ Armed = "RecipeArmed" }),
-	Kind = table.freeze({ Model = "model", Gui = "gui" }),
+	Kind = table.freeze({ Model = "model", Gui = "gui", Order = "order" }),
 	Verdict = table.freeze({ Pass = "PASS", Fail = "FAIL", NotRun = "NOT RUN" }),
-	Timeout = table.freeze({ AskSlack = 3, Poll = 0.1, Model = 4, Create = 0.5, Settle = 1, Paint = 2 }),
+	Timeout = table.freeze({
+		AskSlack = 3,
+		Poll = 0.1,
+		Model = 4,
+		Create = 0.5,
+		Settle = 1,
+		Paint = 2,
+		Delivery = 120,
+		GapMargin = 0.1,
+	}),
+	Order = table.freeze({ Seq = 7000000, Count = 1 }),
 	Tolerance = table.freeze({ Upright = 0.02, Ratio = 0.06, Size = 0.01, Pos = 0.01 }),
 	Max = table.freeze({ Parts = 64, Texts = 12 }),
 	Group = table.freeze({ Food = "food" }),
