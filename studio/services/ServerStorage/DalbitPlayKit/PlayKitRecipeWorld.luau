@@ -7,13 +7,17 @@
 --   PlayKitRecipeWorld.open(player) -> World   a World for that player: errors when there is no character with a
 --                                  humanoid and a root part, or no ServerStorage.<Eat.ServerFolder>.<CallName> bridge
 --   World.sit()                    keeps the player's seat when it is at a table that has a grill Part (CollectionService tag
---                                  EAT.GrillTag, its EAT.GrillKeyAttribute the table's key) and no one else seated, else
---                                  sits them at the first free Seat of the first such table in key order (freed from any seat
---                                  first; players and NPCs seated count; carts, lounges and bars have no grill Part);
---                                  sets World.key (the table's grill key) and World.seat
+--                                  EAT.GrillTag in the Workspace, its EAT.GrillKeyAttribute the table's key) and no one else
+--                                  seated, else sits them at the free Seat nearest that table's grill, of the first such table
+--                                  in key order (freed from any seat first; players and NPCs seated count; carts, lounges and
+--                                  bars have no grill Part); sets World.key (the table's grill key) and World.seat
 --   World.lay(recipe, attrs) -> Configuration   lays a TableItems entry of `recipe` with `attrs` on the table the
---                                  player sits at, on the table top between the Seat and the grill, each entry the World
+--                                  player sits at, on the table top on the way from the Seat to the grill (the middle, or
+--                                  nearer the Seat so it lies within Names.Lay.ReachShare of Kit.Food.Eat.Reach of it: the live
+--                                  pick holds the entry's Pivot to Reach of the root, EatHand.handPick), each entry the World
 --                                  lays NAMES.Slots places apart sideways in turn: what a delivered dish is
+--   World.reachNote(entry) -> string   how far the player's root is from the entry's Pivot against Kit.Food.Eat.Reach, and
+--                                  whether they are seated: the evidence a refused pick adds
 --   World.clearHand()              puts away what the hand holds (the live Eat's handReturn: a carried tool goes to the
 --                                  hotbar, a strip lifted off the grill goes back on it; else the drop), so a step starts
 --                                  empty-handed. A put-away tool stays carried (Kit.Food.Tools.Max of them at most)
@@ -24,7 +28,8 @@
 --   World.call(name, ...)          a live Eat call through ServerStorage.<Kit.Food.Eat.ServerFolder>.<CallName> (Eat.CALLS:
 --                                  handPick, handPlace, eatHeld, pour, drop, ...): the hand's own acts. A call of an act the
 --                                  game rate-limits (Kit.Food.Eat.Gaps: pick, bite and sip, pour, drop) first waits out the
---                                  gap since the last of that call, plus Timeout.GapMargin
+--                                  gap since the last of that call, plus Timeout.GapMargin. A call of a reach act (handPick,
+--                                  handPlace, handCut, pour) first sits the player back at World.seat when they are not in it
 --   World.grillAt() -> Vector3     the table's grill Part's position (an area spot's `at` for a Place)
 --   World.slabs() -> { BasePart }  the grill slabs under Workspace.<Eat.WorkspaceFolder>.<GrillsFolder>.<key>
 --   World.settings() -> { Instance }   the entries of the table's setting (Settings/<key>): the places' plates, cups and utensils
@@ -77,6 +82,8 @@ local NAMES = table.freeze({
 	Drop = "drop",
 	Return = "handReturn",
 	Place = "handPlace",
+	Pick = "handPick",
+	Pour = "pour",
 	CutAct = "handCut",
 	Tool = "Tool",
 	Backpack = "Backpack",
@@ -89,6 +96,7 @@ export type World = {
 	seat: Seat?,
 	sit: () -> (),
 	lay: (recipe: string, attrs: { [string]: any }) -> Instance,
+	reachNote: (entry: Instance) -> string,
 	set: (entry: Instance, attrs: { [string]: any }) -> (),
 	call: (name: string, ...any) -> ...any,
 	grillAt: () -> Vector3,
@@ -110,6 +118,14 @@ local GAP_OF: { [string]: number } = {
 	eatHeld = math.max(EAT.Gaps.bite, EAT.Gaps.sip),
 	pour = EAT.Gaps.pour,
 	drop = EAT.Gaps.drop,
+}
+
+-- the live Eat calls the game holds to Kit.Food.Eat.Reach of the player's root: the player is seated for each
+local REACH_CALLS: { [string]: boolean } = {
+	[NAMES.Pick] = true,
+	[NAMES.Place] = true,
+	[NAMES.CutAct] = true,
+	[NAMES.Pour] = true,
 }
 
 local PlayKitRecipeWorld = {}
@@ -147,7 +163,11 @@ function PlayKitRecipeWorld.open(player: Player): World
 	self.waitFor = waitFor
 
 	local lastAt: { [string]: number } = {}
+	local ensureSeated: () -> () = function() end -- set below, once the sit is defined
 	function self.call(name: string, ...: any): ...any
+		if REACH_CALLS[name] == true then
+			ensureSeated()
+		end
 		local gap, last = GAP_OF[name], lastAt[name]
 		if gap ~= nil and last ~= nil then
 			local wait = last + gap + Names.Timeout.GapMargin - os.clock()
@@ -189,10 +209,42 @@ function PlayKitRecipeWorld.open(player: Player): World
 		end
 	end
 
+	-- the player is at the Seat the recipes laid the table for: the act is the seated diner's, as the game judges it
+	ensureSeated = function()
+		local seat = self.seat
+		if seat ~= nil and body.SeatPart ~= seat then
+			sitAt(seat)
+		end
+	end
+
+	-- the grill Parts in the Workspace (a tagged copy elsewhere is not the table)
+	local function grillParts(): { BasePart }
+		local out = {}
+		for _, part in CollectionService:GetTagged(EAT.GrillTag) do
+			if part:IsA("BasePart") and part:IsDescendantOf(Workspace) then
+				table.insert(out, part)
+			end
+		end
+		return out
+	end
+
+	local function grillPartOf(key: string): BasePart
+		for _, part in grillParts() do
+			if part:GetAttribute(EAT.GrillKeyAttribute) == key then
+				return part
+			end
+		end
+		error("PlayKitRecipeWorld: no grill Part for " .. key)
+	end
+
+	local function grillPart(): BasePart
+		return grillPartOf(self.key)
+	end
+
 	-- the grill keys a grill Part carries: the tables with a grill, not the carts, lounges and bars the live Eat also keys
 	local function grillKeys(): { [string]: boolean }
 		local keys: { [string]: boolean } = {}
-		for _, part in CollectionService:GetTagged(EAT.GrillTag) do
+		for _, part in grillParts() do
 			local key = part:GetAttribute(EAT.GrillKeyAttribute)
 			if type(key) == "string" then
 				keys[key] = true
@@ -266,23 +318,22 @@ function PlayKitRecipeWorld.open(player: Player): World
 					.. " grill tables seen)"
 			)
 		end
+		-- the free Seat nearest the table's grill: the entries are laid between it and the grill
+		local grillAt = grillPartOf(choice).Position
+		local open: { Seat } = {}
+		local away: { number } = {}
 		for _, seat in seatsOf[choice] do
 			if isFree(seat) then
-				sitAt(seat)
-				self.key, self.seat = choice, seat
-				return
+				table.insert(open, seat)
+				table.insert(away, (seat.Position - grillAt).Magnitude)
 			end
 		end
-		error("PlayKitRecipeWorld: " .. choice .. " has no free Seat")
-	end
-
-	local function grillPart(): BasePart
-		for _, part in CollectionService:GetTagged(EAT.GrillTag) do
-			if part:GetAttribute(EAT.GrillKeyAttribute) == self.key and part:IsA("BasePart") then
-				return part
-			end
+		local nearest = PlayKitRecipeRules.nearestIndex(away)
+		if nearest == nil then
+			error("PlayKitRecipeWorld: " .. choice .. " has no free Seat")
 		end
-		error("PlayKitRecipeWorld: no grill Part for " .. self.key)
+		sitAt(open[nearest])
+		self.key, self.seat = choice, open[nearest]
 	end
 
 	local function tableFolder(): Instance
@@ -304,8 +355,12 @@ function PlayKitRecipeWorld.open(player: Player): World
 		laid += 1
 		local seat = assert(self.seat, "PlayKitRecipeWorld.lay: sit first")
 		local grill = grillPart()
-		local mid = seat.Position:Lerp(grill.Position, 0.5)
+		-- on the way from the Seat to the grill: the middle, or nearer the Seat so the hand reaches it
+		local along = grill.Position - seat.Position
+		local flat = Vector3.new(along.X, 0, along.Z)
+		local share = PlayKitRecipeRules.layShare(flat.Magnitude, EAT.Reach * Names.Lay.ReachShare)
 		local top = grill.Position.Y + grill.Size.Y / 2
+		local mid = seat.Position + flat * share
 		local at = Vector3.new(mid.X, top, mid.Z)
 			+ seat.CFrame.RightVector * (slot - (NAMES.Slots - 1) / 2) * NAMES.SlotGap
 		local folder, setting = tableFolder(), settingFolder()
@@ -319,6 +374,12 @@ function PlayKitRecipeWorld.open(player: Player): World
 		end
 		PlayKitUndo.record(PlayKitNames.UndoKind.Destroy, { target = entry })
 		return entry
+	end
+
+	function self.reachNote(entry: Instance): string
+		local pivot = entry:GetAttribute(Kit.Food.Detail.Attr.Pivot)
+		local distance = if typeof(pivot) == "CFrame" then (rootPart.Position - pivot.Position).Magnitude else nil
+		return PlayKitRecipeRules.reachNote(distance, EAT.Reach, body.SeatPart ~= nil)
 	end
 
 	function self.set(entry: Instance, attrs: { [string]: any })

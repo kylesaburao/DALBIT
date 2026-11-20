@@ -138,10 +138,13 @@ local function heldSnap(w: World): Snap?
 	return if held ~= nil then PlayKitRecipeSnap.take(held) else nil
 end
 
--- the hand picks an entry: ok, or the game's reason
+-- the hand picks an entry: ok, or the game's reason and where the player stood against the entry
 local function pick(w: World, entry: Instance): (boolean, string)
 	local ok, why = w.call(NAMES.Call.Pick, w.character, w.key, entry.Name)
-	return ok == true, tostring(why)
+	if ok == true then
+		return true, tostring(why)
+	end
+	return false, tostring(why) .. " (" .. w.reachNote(entry) .. ")"
 end
 
 local function bite(w: World)

@@ -18,6 +18,9 @@
 --                                   how many of an item a recipe orders
 --   PlayKitRecipeNames.Tolerance    the comparisons' slack: Upright (an axis's world-Y component off 1), Ratio (a
 --                                   fraction off its target), Size and Pos (studs)
+--   PlayKitRecipeNames.Lay          where a recipe lays an entry: Middle (the share of the way from the seat to the grill it lies at,
+--                                   at most) and ReachShare (the share of the game's pick reach, Kit.Food.Eat.Reach, it lies
+--                                   within of the seat, so a long table's far grill does not put it out of the hand's reach)
 --   PlayKitRecipeNames.Max          Parts (a snapshot lists at most this many parts, then truncated is true), Texts (a
 --                                   gui snapshot's sample of drawn words)
 --   PlayKitRecipeNames.Group        the prefix a group of recipes shares: run("food") runs every food recipe
@@ -42,6 +45,7 @@ return table.freeze({
 		GapMargin = 0.1,
 	}),
 	Order = table.freeze({ Seq = 7000000, Count = 1 }),
+	Lay = table.freeze({ Middle = 0.5, ReachShare = 0.5 }),
 	Tolerance = table.freeze({ Upright = 0.02, Ratio = 0.06, Size = 0.01, Pos = 0.01 }),
 	Max = table.freeze({ Parts = 64, Texts = 12 }),
 	Group = table.freeze({ Food = "food" }),
