@@ -20,7 +20,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use kit::{Key, Kit, Table, Value};
 
@@ -65,9 +65,21 @@ const FINISH: &str = "Finish";
 const FINISH_NAMES: &[(&str, &str)] = &[("SeoulTowers", "TowerWhite")];
 const PALETTE: &str = "Palette";
 
+/// The variable naming this crate's folder: cargo test sets it, and so does the suite script
+/// (`studio/context/tests/production_kit_inputs.sh`) that runs a cached build. It is read as the test runs, never with
+/// `env!`, so a build shared between checkouts (tools/rs/README.md "prebuilt") reads the checkout it runs in.
+const MANIFEST_DIR_VAR: &str = "CARGO_MANIFEST_DIR";
+
+/// This crate's folder, from [`MANIFEST_DIR_VAR`].
+fn crate_dir() -> PathBuf {
+    std::env::var_os(MANIFEST_DIR_VAR)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| panic!("{MANIFEST_DIR_VAR} is unset: run through cargo test or the suite script"))
+}
+
 /// The repo's root.
 fn repo() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    crate_dir().join("../../..")
 }
 
 fn show(v: &Value) -> String {
@@ -160,7 +172,7 @@ fn collect(kit: &Kit) -> (BTreeMap<String, String>, Vec<String>) {
 }
 
 fn snapshot() -> BTreeMap<String, String> {
-    let text = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(SNAPSHOT)).unwrap();
+    let text = fs::read_to_string(crate_dir().join(SNAPSHOT)).unwrap();
     text.lines()
         .filter_map(|line| line.split_once(" = "))
         .map(|(k, v)| (k.to_owned(), v.to_owned()))

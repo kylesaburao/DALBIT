@@ -19,9 +19,13 @@
 # CARGO_TARGET_DIR set to SHARED_TARGET itself (a trailing / dropped, TMP_LINK read as TMP_REAL) is refused before
 # anything else, with one REFUSAL line on stderr and REFUSED_EXIT: a caller holding that value points its own cargo
 # runs at the target every checkout would share. A folder of the caller's own, under SHARED_TARGET or not, is taken.
-# Before the locks, when CAP is on PATH, it runs the cargo target cap (tools/rs/README.md "mtargets") quietly over the
-# shared folder from its checkout (the cap keeps the targets of its working folder's checkout), its lines appended to
-# CAP_LOG there, never on this wrapper's stdout or stderr: tools/land.sh's coprocess reads its stdout line by line.
+# After the sweep it looks in the prebuilt cache (PREBUILT beside this file, which it sources; tools/rs/README.md
+# "prebuilt"): a hit, a binary built from the same inputs by any checkout, is linked to BIN_NAME and runs with no cargo
+# call and no cap; a build stores what it built, with cargo's JSON messages (JSON_NAME) and the stamp touched as it
+# began (STAMP_NAME) beside the checkout's target. On a miss, when CAP is on PATH, it runs the cargo target cap
+# (tools/rs/README.md "mtargets") quietly over the shared folder from its checkout (the cap keeps the targets of its
+# working folder's checkout), its lines appended to CAP_LOG there, never on this wrapper's stdout or stderr:
+# tools/land.sh's coprocess reads its stdout line by line.
 set -u
 zmodload zsh/system  # zsystem flock
 
@@ -31,6 +35,9 @@ TREES_DIR=mhold-trees  # in the shared folder: one folder per checkout, named by
 PATH_MARK=+  # stands for each / in that name (cargo's release builds fail to strip under a path holding %)
 TARGET_NAME=target  # in a checkout's folder: its cargo target
 TREE_LOCK=lock  # in a checkout's folder: the lock its build and link run under
+JSON_NAME=build.json  # in a checkout's folder: its last build's cargo messages
+STAMP_NAME=build.stamp  # in a checkout's folder: touched as its build begins
+PREBUILT=prebuilt  # beside this file: the prebuilt cache's helper
 BIN_NAME=mhold
 CRATE=mhold
 
@@ -54,20 +61,28 @@ if [[ -n ${CARGO_TARGET_DIR-} && "$(folder $CARGO_TARGET_DIR)" == "$(folder $SHA
   exit $REFUSED_EXIT
 fi
 
-top=$(git -C ${0:A:h} rev-parse --path-format=absolute --show-toplevel) || exit $?
+source ${0:A:h}/$PREBUILT || exit $?
+prebuilt_where ${0:A:h} || exit $?
+top=$PREBUILT_TOP
+recipe="build --release -q -p $CRATE"
 shared=${CARGO_TARGET_DIR:-$SHARED_TARGET}
 tree=$shared/$TREES_DIR/${top//\//$PATH_MARK}
 own=$tree/$BIN_NAME
 # flock opens a lock file but doesn't create it
 mkdir -p $tree && : >> $shared/$LOCK_NAME && : >> $tree/$TREE_LOCK || exit $?
-if command -v $CAP > /dev/null; then (cd $top && $CAP --quiet --shared $shared) >> $shared/$CAP_LOG 2>&1; fi
 zsystem flock -f lock_fd $shared/$LOCK_NAME || exit $?
 for gone in $shared/$TREES_DIR/$PATH_MARK*(N/); do  # a checkout's folder; silent, since one left costs only disk
   [[ -d ${${gone:t}//$PATH_MARK//} ]] || rm -rf -- $gone 2>/dev/null
 done
 zsystem flock -u $lock_fd
+prebuilt_find $top $PREBUILT_CACHE $BIN_NAME $recipe $own && exec $own "$@"
+if command -v $CAP > /dev/null; then (cd $top && $CAP --quiet --shared $shared) >> $shared/$CAP_LOG 2>&1; fi
 zsystem flock -f tree_fd $tree/$TREE_LOCK || exit $?
-(cd $top/tools/rs && CARGO_TARGET_DIR=$tree/$TARGET_NAME cargo build --release -q -p $CRATE) >&2 || exit $?
+: > $tree/$STAMP_NAME || exit $?
+(cd $top/tools/rs && CARGO_TARGET_DIR=$tree/$TARGET_NAME cargo ${=recipe} $PB_JSON_FORMAT > $tree/$JSON_NAME) >&2 ||
+  exit $?
 ln -f $tree/$TARGET_NAME/release/$BIN_NAME $own.$$ && mv -f $own.$$ $own || exit $?
+prebuilt_store $top $PREBUILT_CACHE $BIN_NAME $recipe $tree/$TARGET_NAME/release/$BIN_NAME $tree/$JSON_NAME \
+  $tree/$STAMP_NAME $tree/$TARGET_NAME
 zsystem flock -u $tree_fd
 exec $own "$@"

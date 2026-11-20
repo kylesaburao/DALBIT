@@ -25,7 +25,7 @@ use checkset::additive::Versions;
 use checkset::data::{self, TOP};
 use checkset::error::Error;
 use checkset::metadata::{self, Workspace};
-use checkset::select::{ALL_REASON, Selection, select};
+use checkset::select::{ALL_REASON, Selection, WRAPPERS_DIR, select};
 
 /// The environment variable naming the base to diff from.
 const BASE_ENV: &str = "CHECK_BASE";
@@ -102,9 +102,17 @@ fn run(args: &[String]) -> Result<Selection, Error> {
     };
     let changed = changed(&workspace, &base)?;
     let root = Path::new(&workspace.root);
+    let wrappers: Vec<String> = fs::read_dir(root.join(WRAPPERS_DIR))
+        .map(|list| {
+            list.filter_map(|entry| entry.ok())
+                .map(|entry| format!("{WRAPPERS_DIR}/{}", entry.file_name().to_string_lossy()))
+                .collect()
+        })
+        .unwrap_or_default();
     Ok(select(
         &workspace,
         &changed,
+        &wrappers,
         |path| fs::read_to_string(root.join(path)).ok(),
         |path| versions(&workspace, &base, path),
     ))

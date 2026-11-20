@@ -1,6 +1,7 @@
 //! The selection over a fixture `cargo metadata` (this workspace's crates under a synthetic root `/ws/tools/rs`, plus a
 //! `gate` crate depending on `cache` and `common`): one crate, a leaf with reverse dependents, the workspace-wide files,
-//! the README, the bin wrappers, nested and manifest paths, and the printed line and `cargo test` arguments.
+//! the README, the bin wrappers and the helper they source, nested and manifest paths, and the printed line and
+//! `cargo test` arguments.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::BTreeSet;
@@ -9,13 +10,26 @@ use std::path::Path;
 
 use checkset::data::Readers;
 use checkset::metadata::{self, Crate, Workspace};
-use checkset::select::{EVERYTHING_FILES, Selection, select, wrapper_crate};
+use checkset::select::{EVERYTHING_FILES, Selection, WRAPPER_HELPERS, WRAPPERS_DIR, select, wrapper_crate};
 
 const FIXTURE: &str = include_str!("fixtures/metadata.json");
 const CODE_QUALITY: &str = "#!/bin/zsh\nset -u\nBIN_NAME=code_quality\nCRATE=gate\n";
 
 fn workspace() -> Workspace {
     metadata::parse(FIXTURE).unwrap()
+}
+
+/// The files in the wrappers' folder a test sees.
+const WRAPPER_FILES: [&str; 5] = [
+    "bin/which_suites",
+    "bin/code_quality",
+    "bin/plain",
+    "bin/stranger",
+    "bin/prebuilt",
+];
+
+fn wrapper_files() -> Vec<String> {
+    WRAPPER_FILES.iter().map(|path| (*path).to_owned()).collect()
 }
 
 /// The wrappers a test sees: the real `bin/which_suites` and a `bin/code_quality` naming `gate`.
@@ -34,7 +48,7 @@ fn wrappers(path: &str) -> Option<String> {
 fn pick(paths: &[&str]) -> Selection {
     let paths: Vec<String> = paths.iter().map(|path| (*path).to_owned()).collect();
     // No base text: a manifest or lock change can't be shown to only add crates (tests/additive.rs reads them).
-    select(&workspace(), &paths, wrappers, |_| None)
+    select(&workspace(), &paths, &wrapper_files(), wrappers, |_| None)
 }
 
 fn set(names: &[&str]) -> BTreeSet<String> {
@@ -175,6 +189,25 @@ fn a_wrapper_tests_the_crate_it_names() {
 }
 
 #[test]
+fn a_wrapper_helper_tests_every_crate_a_wrapper_names() {
+    for helper in WRAPPER_HELPERS {
+        assert_eq!(pick(&[helper]), crates(&["gate", "whichsuites"], &[]));
+    }
+}
+
+#[test]
+fn every_wrapper_helper_is_in_the_wrappers_folder() {
+    let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for helper in WRAPPER_HELPERS {
+        assert!(
+            helper.starts_with(&format!("{WRAPPERS_DIR}/")),
+            "{helper} is outside {WRAPPERS_DIR}"
+        );
+        assert!(bin.join(helper).is_file(), "{helper} names no file");
+    }
+}
+
+#[test]
 fn nested_paths_map_by_whole_components() {
     assert_eq!(pick(&["checks/tables/seoul.tiers"]), crates(&["checks"], &[]));
     assert_eq!(
@@ -218,7 +251,7 @@ fn pick_data(paths: &[&str]) -> Selection {
         deps: vec!["seoul-core".to_owned()],
     });
     let paths: Vec<String> = paths.iter().map(|path| (*path).to_owned()).collect();
-    select(&workspace, &paths, wrappers, |_| None)
+    select(&workspace, &paths, &wrapper_files(), wrappers, |_| None)
 }
 
 /// The data map's programs for `paths`, with the data map's programs of their entries.
