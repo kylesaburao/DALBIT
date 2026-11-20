@@ -11,7 +11,9 @@ DETAILS = tall_glass.DETAILS + (("the glow stick", (0.03, 0.62, 0.0), 0.3, 20, 1
 FILM = "Coral"
 BUBBLES = 0.1  # sparse fizz, a share of the bubble cells (tall_glass's BUBBLES is denser)
 COLD = 0.3  # a lighter chill than tall_glass's, so its mist dots stay off the pale drink
+SMUDGE = (0.6, 3.0, 0.1)  # its rim smudge as vs.SMUDGE, fainter: over the pale drink the house one reads as grain
 
 
 def build(ctx):
-    return tall_glass.build(ctx, film=FILM, bubbles=BUBBLES, cold=COLD)
+    # bare_base: no condensation on the thick base, where its dots read as salt on the dark glass
+    return tall_glass.build(ctx, film=FILM, bubbles=BUBBLES, cold=COLD, smudge_look=SMUDGE, bare_base=True)

@@ -110,9 +110,13 @@ LIQ_EASE = 1.4  # crowding toward its bottom, where a round bowl curves most
 BEAD_METAL = 1.6  # bead size on the brass over the house size
 POOL = 0.006  # studs, the lees or tea left on an empty bowl's floor
 COAT = (0.06, 0.0)  # the opacity of the drink's film on a drained wall: makgeolli a faint even tint, barley tea none
-LEES = (0.95, 0.12, 0.2)  # settled lees: a film over this share of the floor's radius, faintly uneven from this
+LEES = (0.95, 0.1, 0.12)  # settled lees: a film over this share of the floor's radius, barely uneven from this
 # opacity to that, so the brass shows through it evenly
 TIDE_W = 0.002  # studs, the half height of a tide line where the level stood
+# a tide line: its opacity scale, its solid half height and soft fade over TIDE_W: barley tea's on celadon, and
+# makgeolli's on brass (faint and soft, so it never reads as a bright ring)
+TIDE = (1.0, 0.5, 1.0)
+TIDE_ON_BRASS = (0.3, 0.3, 2.5)
 GRAINS = 2  # roasted barley grains left in an empty tea cup
 GRAIN = (0.007, 0.0035)  # studs, a grain's half length and half width
 # ---- the pourers
@@ -142,13 +146,15 @@ RUN_BEAD = 1.2
 RUN_REACH = 0.85  # after the last pour it reaches this share of the way from under the spout's root to the foot
 RUN_ALPHA = (0.5, 0.28)  # its opacity: fresh (wet, glossy) and dried (a thin matte film)
 RUN_SOFT = 0.55  # its edge fades from this share of its half width out
-# a pale drink (makgeolli) run thin on brass takes the metal's warmth: its colour's value and saturation shifts, its
-# opacity scaled, its edge fading from this share of its half width; the drop at the spout the same
-PALE_ON_BRASS = (-0.3, 0.25, 0.55, 0.25)
+# a pale drink (makgeolli) on brass: its colour's value and saturation shifts (a warm milky off-white, the drop at the
+# spout too), the run's opacity fresh and dried over RUN_ALPHA's, its edge fading from `soft` of its half width out,
+# and a dried run's width over a fresh one's (a faint thin film)
+Pale = namedtuple("Pale", "value sat fresh dried soft dried_w")
+PALE_ON_BRASS = Pale(-0.08, 0.35, 0.6, 0.3, 0.2, 0.6)
 BEAD_FREQ = (55.0, 120.0)  # bead cells a stud on chilled brass (over BEAD_METAL): a few large beads among small ones
 BEAD_R = (0.18, 0.42)  # a bead's radius range, a share of its cell
-BEAD_CROWD = (0.1, 3.0)  # beads at the foot over those at the shoulder, and the power of the rise between: most
-# crowd under the shoulder, where the cold drink sits against the wall
+BEAD_CROWD = (0.05, 0.45, 0.8)  # beads low on the belly over those at the shoulder, and the band of the belly's
+# height (shares from foot to shoulder) they rise across: the bead mass sits under the shoulder
 
 Footed = namedtuple("Footed", "vessel heel lip foot_top")
 
@@ -487,23 +493,23 @@ def ice(ctx, finish, seed=1, frost=False):
     return mat
 
 
-def smudge(ctx, finish, y0, y1, opacity):
+def smudge(ctx, finish, y0, y1, opacity, half=SMUDGE[0]):
     """A sipped rim's smudge on the item's front (SMUDGE_AT): a greasy matte haze in the glass's colour, lighter,
-    broken by fine noise, from y0 up to the rim at y1."""
+    broken by fine noise, from y0 up to the rim at y1, `half` radians either side of the front."""
     mat = _mat("Smudge", look.rgba(ctx, finish), 0.55, alpha=True)
     ck.shift(mat, 1.0, value=0.25, sat=-0.4)
     n = ck.noise(mat, UNIT, 260.0, detail=4.0, stretch=(1.0, 1.0, 2.5), distortion=0.6)
-    a = ck.math_op(mat, "MULTIPLY", ck.remap(mat, n, 0.42, 0.6, 0.0, 1.0, smooth=True), _facing(mat, SMUDGE_AT,
-                                                                                               SMUDGE[0]))
+    a = ck.math_op(mat, "MULTIPLY", ck.remap(mat, n, 0.42, 0.6, 0.0, 1.0, smooth=True), _facing(mat, SMUDGE_AT, half))
     a = ck.math_op(mat, "MULTIPLY", a, ck.height(mat, UNIT, y0, y0 + (y1 - y0) * 0.5))
     ck.bump(mat, n, 0.2, 0.0002, UNIT)
     _alpha(mat, ck.math_op(mat, "MULTIPLY", a, opacity))
     return mat
 
 
-def residue(ctx, rgb, lo, hi, tides, coat):
+def residue(ctx, rgb, lo, hi, tides, coat, tide=TIDE):
     """What a drink leaves on a drained inside wall between heights lo and hi: an even coat of `coat` opacity
-    (makgeolli's faint milky film) and a tide line at each height in `tides` where the level stood."""
+    (makgeolli's faint milky film) and a tide line (`tide`, as TIDE) at each height in `tides` where the level
+    stood."""
     mat = _mat("Residue", materials.linear_rgba(rgb), 0.4, alpha=True)
     ck.shift(mat, 1.0, value=0.08)
     a = None
@@ -514,8 +520,8 @@ def residue(ctx, rgb, lo, hi, tides, coat):
     for y in tides:
         wob = ck.math_op(mat, "MULTIPLY", ck.math_op(mat, "SUBTRACT", ck.noise(mat, UNIT, 20.0, detail=1.0),
                                                     look.NOISE_MID, clamp=False), TIDE_W, clamp=False)
-        line = _band(mat, y, TIDE_W * 0.5, TIDE_W)
-        line = ck.math_op(mat, "MULTIPLY", line, ck.remap(mat, wob, -TIDE_W, TIDE_W, 0.6, 1.0))
+        line = _band(mat, y, TIDE_W * tide[1], TIDE_W * tide[2])
+        line = ck.math_op(mat, "MULTIPLY", line, ck.remap(mat, wob, -TIDE_W, TIDE_W, 0.6 * tide[0], tide[0]))
         a = line if a is None else _max(mat, a, line)
     ck.bump(mat, ck.noise(mat, UNIT, 300.0, detail=2.0), 0.2, 0.0002, UNIT)
     _alpha(mat, 0.0 if a is None else ck.math_op(mat, "MULTIPLY", a, 0.85))
@@ -563,12 +569,12 @@ def fizz(ctx, finish, top, density, seed):
 
 
 def brass_beads(ctx, finish, lo, hi, density, size, seed):
-    """Condensation on chilled brass between heights lo and hi: raised, glossy beads of water, a little darker and
-    richer than the brass they sit on, of varied sizes (BEAD_R), a share `density` of the cells at hi crowding down to
-    BEAD_CROWD[0] of it at lo (most near hi); each a dome in relief, so the light catches a tiny highlight on it."""
+    """Condensation on chilled brass between heights lo and hi: raised, glossy beads of water, paler than the brass they
+    sit on (wet catching the light), of varied sizes (BEAD_R), a share `density` of the cells near hi thinning to
+    BEAD_CROWD[0] of it below the BEAD_CROWD band; each a dome in relief, so the light catches a tiny highlight."""
     mat = _mat("Beads", materials.linear_rgba(rgb_of(ctx, finish)), look.FILM_ROUGH, alpha=True)
-    ck.shift(mat, 1.0, value=-0.2, sat=0.12)
-    rise = ck.math_op(mat, "POWER", ck.height(mat, UNIT, lo, hi), BEAD_CROWD[1])
+    ck.shift(mat, 1.0, value=0.25, sat=-0.3)
+    rise = ck.height(mat, UNIT, lo + (hi - lo) * BEAD_CROWD[1], lo + (hi - lo) * BEAD_CROWD[2])
     keep = ck.math_op(mat, "MULTIPLY", ck.remap(mat, rise, 0.0, 1.0, BEAD_CROWD[0], 1.0), density)
     cut = ck.math_op(mat, "SUBTRACT", 1.0, keep)
     a = h = None
@@ -594,7 +600,7 @@ def run_film(ctx, rgb, root, length, half_w, r_mid, fresh, pale=None):
     it, to measure across it in studs. pale: PALE_ON_BRASS for a pale drink on brass."""
     mat = _mat("Run", materials.linear_rgba(rgb), look.FILM_ROUGH if fresh else 0.5, alpha=True)
     if pale:
-        ck.shift(mat, 1.0, value=pale[0], sat=pale[1])
+        ck.shift(mat, 1.0, value=pale.value, sat=pale.sat)
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     tc = nodes.new("ShaderNodeTexCoord")
     sep = nodes.new("ShaderNodeSeparateXYZ")
@@ -608,7 +614,7 @@ def run_film(ctx, rgb, root, length, half_w, r_mid, fresh, pale=None):
     t = ck.remap(mat, sep.outputs["Z"], root, foot, 0.0, 1.0)  # 0 at the root, 1 at the foot
     width = ck.math_op(mat, "MULTIPLY", ck.math_op(mat, "SUBTRACT", 1.0, ck.math_op(mat, "MULTIPLY", t, RUN_TAPER)),
                        half_w)
-    body = ck.remap(mat, ck.math_op(mat, "DIVIDE", across, width, clamp=False), pale[3] if pale else RUN_SOFT, 1.0,
+    body = ck.remap(mat, ck.math_op(mat, "DIVIDE", across, width, clamp=False), pale.soft if pale else RUN_SOFT, 1.0,
                     1.0, 0.0, smooth=True)
     body = ck.math_op(mat, "MULTIPLY", body, ck.math_op(mat, "MULTIPLY", ck.height(mat, UNIT, root + half_w, root),
                                                         ck.height(mat, UNIT, foot, foot + half_w)))
@@ -620,17 +626,16 @@ def run_film(ctx, rgb, root, length, half_w, r_mid, fresh, pale=None):
     mask = _max(mat, body, bead)
     ck.bump(mat, _max(mat, ck.math_op(mat, "MULTIPLY", body, 0.4), bead), 0.8 if fresh else 0.2,
             0.0015 if fresh else 0.0004, UNIT)
-    _alpha(mat, ck.math_op(mat, "MULTIPLY", mask, (RUN_ALPHA[0] if fresh else RUN_ALPHA[1]) * (pale[2] if pale else 1)))
+    scale = 1 if pale is None else (pale.fresh if fresh else pale.dried)
+    _alpha(mat, ck.math_op(mat, "MULTIPLY", mask, (RUN_ALPHA[0] if fresh else RUN_ALPHA[1]) * scale))
     return mat
 
 
 def lees(ctx, rgb, r):
-    """Settled makgeolli lees as a faint film of radius r round the axis: the drink's colour, finely grainy with rice,
-    faintly uneven (LEES opacities) and fading out toward its edge, the brass floor showing through it."""
+    """Settled makgeolli lees as a faint film of radius r round the axis: the drink's colour, barely uneven (LEES
+    opacities) with a fine grain in relief only, fading out toward its edge, the brass floor showing through it."""
     mat = _mat("Lees", materials.linear_rgba(rgb), 0.35, alpha=True)
-    ck.speckle(mat, UNIT, 300.0, 0.1, -0.12)
-    ck.mottle(mat, UNIT, 60.0, 0.06)
-    ck.bump(mat, ck.noise(mat, UNIT, 260.0, detail=3.0), 0.5, 0.0006, UNIT)
+    ck.bump(mat, ck.noise(mat, UNIT, 260.0, detail=3.0), 0.3, 0.0004, UNIT)
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     tc = nodes.new("ShaderNodeTexCoord")
     sep = nodes.new("ShaderNodeSeparateXYZ")
@@ -655,11 +660,10 @@ def grain(ctx, rgb):
 
 def wet(ctx, rgb, opacity, rough=None, pale=None):
     """A drip or a trail of a drink: its colour, glossy (look.FILM_ROUGH) or `rough`, partly see-through; pale:
-    PALE_ON_BRASS for a pale drink on brass (its colour shifted, its opacity scaled)."""
+    PALE_ON_BRASS for a pale drink on brass (its colour shifted to a warm milky off-white)."""
     mat = _mat("Wet", materials.linear_rgba(rgb), look.FILM_ROUGH if rough is None else rough, alpha=True)
     if pale:
-        ck.shift(mat, 1.0, value=pale[0], sat=pale[1])
-        opacity *= pale[2]
+        ck.shift(mat, 1.0, value=pale.value, sat=pale.sat)
     ck.bump(mat, ck.noise(mat, UNIT, 400.0, detail=2.0), 0.2, 0.0002, UNIT)
     _alpha(mat, opacity)
     return mat
@@ -859,12 +863,13 @@ def _crescents(ctx, cr, vessel, levels, first, finish):
 
 # ---------------------------------------------------------------- the glass overlays
 
-def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segments, rings, bubbles=0.0):
+def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segments, rings, bubbles=0.0,
+               smudge_look=SMUDGE):
     """Per stage, a cold glass's neutral overlay (what any drink in it leaves): condensation from the heel up to the
     level, thinning as it warms; with `bubbles` (a share of the bubble cells on a full glass, as FIZZ), bubbles
     clinging inside the wall up to the level and a film of them on the drink's surface, going flat; once sipped, a
     smudge on the rim and drops on the drained wall; empty, a last low band of condensation and drops down to the
-    floor. Returns [(stage, [parts])]."""
+    floor. smudge_look: the rim smudge, as SMUDGE. Returns [(stage, [parts])]."""
     bottom, top = levels[-1][2], levels[0][2]  # the empty and full levels of this item's drink mesh
     clear = rgb_of(ctx, finish)
     out = []
@@ -883,9 +888,9 @@ def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segmen
             parts.append(gw.assign(film, fizz(ctx, finish, None, min(density * FIZZ_TOP, 1.0), seed=i * 3 + 2)))
         if i > 0:
             band = vessel.outer[-1][1]
-            lo = band - lip * SMUDGE[1]
+            lo = band - lip * smudge_look[1]
             sm = gw.shell("Smudge", vessel.outer, lo, band, WET_OFF * 2, rings=rings, segments=segments)
-            parts.append(gw.assign(sm, smudge(ctx, finish, lo, band, SMUDGE[2])))
+            parts.append(gw.assign(sm, smudge(ctx, finish, lo, band, smudge_look[2], smudge_look[0])))
             drained_lo = level if value > 0 else vessel.floor + FILM_T
             cling = gw.shell("Cling", vessel.inner, drained_lo, levels[0][2], -WET_OFF, rings=rings,
                              segments=segments, facing="both")
@@ -896,13 +901,15 @@ def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segmen
 
 # ---------------------------------------------------------------- the straight glasses
 
-def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS, bubbles=0.0, clear=0.0, cold=COLD_GLASS):
+def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS, bubbles=0.0, clear=0.0, cold=COLD_GLASS,
+                   smudge_look=SMUDGE, bare_base=False):
     """A straight glass of Kit.Food.Models[key] (Highball, Tall, Rocks): FoodDrinks.straightGlass's thick base, tapered
     wall and rolled rim as one turned glass (fluted round its base when `flutes`), its drink, its ice (cubes, or the
     crescent), the glow stick when the dump stands one in it, a neutral overlay per stage (a fizzy drink's bubbles,
     `bubbles` of the cells as FIZZ; condensation as dense as `cold`) and the drink's last film. clear: the wall's
     colour moved this share darker above the floor: the see-through glass lays its colour over the drink behind it,
-    and the house glass's pale colour greys a dark drink."""
+    and the house glass's pale colour greys a dark drink. smudge_look: the rim smudge (as SMUDGE). bare_base: the
+    condensation starts at the inside floor's height, leaving the thick base clear."""
     v = models(ctx, key)
     bottom, top = gw.span(ctx)
     r_top = v["R"] + v["LipR"]  # the rim's outside, as the parts lip ring reaches
@@ -943,9 +950,10 @@ def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS, bubbles=0.0, cle
         rod.data.materials.append(ctx.material(stick[0]["finish"]))  # the renders' colour; the game's is the finish
         out.append(ctx.tag(rod, ROLE_GLOW, finish=stick[0]["finish"]))
 
-    heel = vessel.outer[0][1]
+    heel = vessel.floor if bare_base else vessel.outer[0][1]
     for stage, parts in _glass_wet(ctx, vessel, heel, v["LipT"], glass_finish, levels, first, cold, 1.0,
-                                   segments, gw.WALL_RINGS, bubbles=bubbles):
+                                   segments, gw.WALL_RINGS, bubbles=bubbles,
+                                   smudge_look=smudge_look):
         out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], parts))
     out.append(_film(ctx, film, vessel.inner, vessel.floor, FILM_T, segments))
     return out
@@ -1070,7 +1078,8 @@ def _ware_stages(ctx, vessel, ware, levels, segments):
             lo = level if value > 0 else vessel.floor + POOL
             coat_mesh = gw.shell("Coat", vessel.inner, lo, full_level + TIDE_W * 2, -WET_OFF, rings=SHELL_RINGS,
                                  segments=segments, facing="both")
-            parts.append(gw.assign(coat_mesh, residue(ctx, rgb, lo, full_level, tides, coat)))
+            parts.append(gw.assign(coat_mesh, residue(ctx, rgb, lo, full_level, tides, coat,
+                                                      TIDE_ON_BRASS if ware == WARE_BRASS else TIDE)))
         if value <= 0:
             pool = kit.fill("Pool", vessel.inner, vessel.floor + POOL, FILL_GAP, segments=segments)
             if coat > 0:
@@ -1274,7 +1283,7 @@ def _run(ctx, line, root, foot, tip_r, share, rgb, fresh, segments, pale=None):
     """The drink's run down the belly under the spout, from `root` a share `share` of RUN_REACH of the way to `foot`:
     one tapered film on a band of the belly (run_film), so a longer run (one more pour) is a new shape."""
     length = (root - foot) * RUN_REACH * share
-    half_w = tip_r * RUN_W
+    half_w = tip_r * RUN_W * (pale.dried_w if pale and not fresh else 1)
     lo = root - length - half_w * RUN_BEAD * 2
     band = gw.shell("Run", line, lo, root + half_w, WET_OFF * 2, rings=SHELL_RINGS, segments=segments)
     r_mid = kit.radius_at(line, root - length / 2)
