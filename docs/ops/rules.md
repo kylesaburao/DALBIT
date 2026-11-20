@@ -190,6 +190,12 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
 - no words for intoxication, alcohol or drink brands, drugs, violence or injury, body parts, romance, slang or
   insults, in any language, and no numbers or spellings that read as them;
 - the Kit key or code name may stay descriptive (`TipsySway`); only the uploaded asset's name must be plain.
+
+**Upload folders** (the user, 2026-11-19: "Please have the food meshes and textures ready in 1 folder"; 2026-11-20:
+"put the reupload in a new subfolder so its clear for me to see", "don't add them to the same folder or I will never be
+able to find them"): each batch the user uploads is one flat folder under `$MOONLIGHT_ROOT/uploads/` with its own
+`upload_list.md`/`.tsv`. Re-uploads that replace existing assets go in their own folder, never mixed into a batch of
+new assets.
   When the two differ, the upload item in `USER_REQUIRED_ACTIONS.md` lists both.
 
 ## Materials and geometry
