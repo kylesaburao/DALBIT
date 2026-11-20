@@ -11,6 +11,11 @@
 //!   stdout and stderr land in `CAP_LOG` there, nothing reaches the wrapper's stdout, and the build runs after it. It
 //!   catches cap lines on the stdout that `tools/land.sh`'s coprocess reads line by line, and a cap run from another
 //!   checkout, which keeps that checkout's targets instead of the wrapper's.
+//! - `a_rerun_with_the_same_binary_leaves_no_temp_link`: in a fixture checkout whose cargo stand-in builds a binary
+//!   (a script that records each run), with a `mv` first on `PATH` that fails like GNU's when its source and target
+//!   are one file, the wrapper run twice over unchanged sources succeeds both times, runs the binary both times and
+//!   leaves no `<binary>.<pid>` temp link beside its link. It catches a refresh of the binary's link that moves a temp
+//!   link onto the link it already shares an inode with, which fails every rerun on Linux.
 //!
 //! Run: cargo test -p mhold --test wrapper_test
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -274,4 +279,68 @@ fn the_cap_runs_from_its_checkout_off_its_output() {
             wrapper.cap_log
         );
     }
+}
+
+/// What the built binary's stand-in prints.
+const BUILT_OUT: &str = "built stand-in";
+/// A `mv` that fails like GNU's when its source and target are the same file, and otherwise moves.
+const GNU_MV: &str = "#!/bin/sh\nfor a; do src=$dst; dst=$a; done\nif [ \"$src\" -ef \"$dst\" ]; then\n  \
+    echo \"mv: '$src' and '$dst' are the same file\" >&2\n  exit 1\nfi\nexec /bin/mv \"$@\"\n";
+
+#[test]
+fn a_rerun_with_the_same_binary_leaves_no_temp_link() {
+    let wrapper = wrapper();
+    let dir = test_dir("wrapper-same-file");
+    let stubs = stubs(&dir, &wrapper);
+    // cargo's stand-in makes the binary in the release folder of its target, as a hard link would find it.
+    let cargo = format!(
+        "#!/bin/sh\nmkdir -p \"$CARGO_TARGET_DIR/release\"\nprintf '#!/bin/sh\\necho {BUILT_OUT}\\n' > \
+         \"$CARGO_TARGET_DIR/release/{}\"\nchmod +x \"$CARGO_TARGET_DIR/release/{}\"\n",
+        wrapper.bin, wrapper.bin
+    );
+    write(&stubs.join(CARGO), &cargo, 0o755);
+    write(&stubs.join("mv"), GNU_MV, 0o755);
+    let top = dir.join(CHECKOUT);
+    let copy = top.join("tools/rs").join(WRAPPER);
+    install(&copy, &wrapper.text);
+    let init = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&top)
+        .status()
+        .unwrap();
+    assert!(init.success(), "git init in {}", top.display());
+    let target = dir.join(OWN_TARGET);
+    for round in 1..=2 {
+        let out = run(&copy, &dir, &target.to_string_lossy());
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{WRAPPER} (run {round}) failed: {stderr}");
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            BUILT_OUT,
+            "{WRAPPER} (run {round})"
+        );
+        let mut left = Vec::new();
+        for entry in walk(&target) {
+            let name = entry.file_name().unwrap().to_string_lossy().into_owned();
+            let after = name.strip_prefix(&format!("{}.", wrapper.bin));
+            if after.is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit())) {
+                left.push(entry);
+            }
+        }
+        assert!(left.is_empty(), "{WRAPPER} (run {round}) left temp links {left:?}");
+    }
+}
+
+/// Every file under `dir`.
+fn walk(dir: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            files.extend(walk(&path));
+        } else {
+            files.push(path);
+        }
+    }
+    files
 }

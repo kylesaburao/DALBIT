@@ -78,7 +78,9 @@ if [[ -n ${(P)BUILD_PHASE_ENV-} ]]; then  # the build phase, under HOLD's slots
   : > $tree/$STAMP_NAME || exit $?
   (cd $top/tools/rs && CARGO_TARGET_DIR=$tree/$TARGET_NAME cargo ${=recipe} $PB_JSON_FORMAT > $tree/$JSON_NAME) ||
     exit $?
-  ln -f $tree/$TARGET_NAME/release/$BIN_NAME $own.$$ && mv -f $own.$$ $own || exit $?
+  ln -f $tree/$TARGET_NAME/release/$BIN_NAME $own.$$ || exit $?
+  # GNU mv fails ("are the same file") when $own already links this inode
+  if [[ $own.$$ -ef $own ]]; then rm -f -- $own.$$; else mv -f $own.$$ $own || exit $?; fi
   prebuilt_store $top $PREBUILT_CACHE $BIN_NAME $recipe $tree/$TARGET_NAME/release/$BIN_NAME $tree/$JSON_NAME \
     $tree/$STAMP_NAME $tree/$TARGET_NAME
   exit 0

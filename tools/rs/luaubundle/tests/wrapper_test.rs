@@ -9,6 +9,11 @@
 //!   one line, with nothing on stderr. The holder's stand-in prints a pool line on stdout unless it is given `--quiet`,
 //!   and the cap's stand-in prints on both streams, so a build outside the hold, a missing `--quiet`, a cap line on the
 //!   caller's output or a binary run from the checkout's root each fail it.
+//! - `a_rerun_with_the_same_binary_leaves_no_temp_link`: with a `mv` first on `PATH` that fails like GNU's when its
+//!   source and target are one file, and a cargo stand-in that leaves an existing binary as it is, the wrapper run
+//!   twice succeeds both times and leaves no `<binary>.<pid>` temp link in its tree's folder. It catches a refresh of
+//!   the binary's link that moves a temp link onto the link it already shares an inode with, which fails every rerun
+//!   on Linux.
 //!
 //! Run: cargo test -p luaubundle --test wrapper_test
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -161,7 +166,8 @@ fn stubs(dir: &Path, top: &Path, wrapper: &Wrapper) {
         &stubs.join(CARGO),
         &format!(
             "#!/bin/sh\nprintf '%s %s\\n' \"${{{HELD_ENV}:-}}\" \"${{{phase}:+{SET}}}\" >> \"${RECORDS_ENV}/{CARGO_RECORD}\"\n\
-             mkdir -p \"$CARGO_TARGET_DIR/release\" && cp \"${BIN_SOURCE_ENV}\" \"$CARGO_TARGET_DIR/release/{}\"\n",
+             mkdir -p \"$CARGO_TARGET_DIR/release\" && {{ [ -e \"$CARGO_TARGET_DIR/release/{0}\" ] || \
+             cp \"${BIN_SOURCE_ENV}\" \"$CARGO_TARGET_DIR/release/{0}\"; }}\n",
             wrapper.bin
         ),
         0o755,
@@ -272,4 +278,43 @@ fn the_build_runs_under_slots_and_stdout_is_the_binarys() {
         [""],
         "{WRAPPER}'s binary didn't run once, outside its holder"
     );
+}
+
+/// A `mv` that fails like GNU's when its source and target are the same file, and otherwise moves.
+const GNU_MV: &str = "#!/bin/sh\nfor a; do src=$dst; dst=$a; done\nif [ \"$src\" -ef \"$dst\" ]; then\n  \
+    echo \"mv: '$src' and '$dst' are the same file\" >&2\n  exit 1\nfi\nexec /bin/mv \"$@\"\n";
+
+#[test]
+fn a_rerun_with_the_same_binary_leaves_no_temp_link() {
+    let wrapper = wrapper();
+    let dir = test_dir("wrapper-same-file");
+    fs::create_dir_all(dir.join(RECORDS)).unwrap();
+    let top = dir.join(CHECKOUT);
+    install(&top.join("tools/rs").join(WRAPPER), &wrapper.text);
+    stubs(&dir, &top, &wrapper);
+    write(&dir.join(STUBS).join("mv"), GNU_MV, 0o755);
+    let init = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&top)
+        .status()
+        .unwrap();
+    assert!(init.success(), "git init in {}", top.display());
+    let working = top.join(WORKING);
+    fs::create_dir_all(&working).unwrap();
+    let target = dir.join(OWN_TARGET);
+    let folder = tree_lock(&wrapper, &target, &top).parent().unwrap().to_path_buf();
+    for round in 1..=2 {
+        let out = run(&dir, &top, &working, &target, &wrapper);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{WRAPPER} (run {round}) failed: {stderr}");
+        let left: Vec<String> = fs::read_dir(&folder)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| {
+                name.strip_prefix(&format!("{}.", wrapper.bin))
+                    .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit()))
+            })
+            .collect();
+        assert!(left.is_empty(), "{WRAPPER} (run {round}) left temp links {left:?}");
+    }
 }
