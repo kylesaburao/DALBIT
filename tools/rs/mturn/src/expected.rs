@@ -25,7 +25,10 @@ pub struct Report {
 
 impl Report {
     fn fail(text: String) -> Self {
-        Report { lines: vec![format!("{FAIL} {text}")], ok: false }
+        Report {
+            lines: vec![format!("{FAIL} {text}")],
+            ok: false,
+        }
     }
 }
 
@@ -44,7 +47,10 @@ pub fn run(root: &str, base: Option<&str>, candidates: bool, reference: &str, re
         return hints(found, reference, top);
     }
     let Some(base) = base else {
-        return Report::fail(format!("no base for {}: pass --base (or --candidates for hints)", found.name));
+        return Report::fail(format!(
+            "no base for {}: pass --base (or --candidates for hints)",
+            found.name
+        ));
     };
     list(found, base, reference, top)
 }
@@ -75,13 +81,23 @@ fn list(root: Root, base: &str, reference: &str, top: &Path) -> Report {
     let resolved = if base.starts_with('-') {
         None
     } else {
-        git::run(top, &["rev-parse", "--verify", "--quiet", &format!("{base}^{{commit}}")]).ok()
+        git::run(
+            top,
+            &["rev-parse", "--verify", "--quiet", &format!("{base}^{{commit}}")],
+        )
+        .ok()
     };
     let Some(resolved) = resolved.map(|out| out.trim().to_owned()) else {
-        return Report::fail(format!("unknown base {base} for {}: not a commit in this repository", root.name));
+        return Report::fail(format!(
+            "unknown base {base} for {}: not a commit in this repository",
+            root.name
+        ));
     };
     if !git::succeeds(top, &["merge-base", "--is-ancestor", &resolved, reference]) {
-        return Report::fail(format!("unreachable base {base} for {}: not an ancestor of {reference}", root.name));
+        return Report::fail(format!(
+            "unreachable base {base} for {}: not an ancestor of {reference}",
+            root.name
+        ));
     }
     let range = format!("{resolved}..{reference}");
     let mut args = vec!["log", "--reverse", DATE_ISO, FORMAT, range.as_str(), "--"];

@@ -32,9 +32,7 @@ pub enum Action {
 
 /// The usage text.
 pub fn usage() -> String {
-    format!(
-        "usage: mturn {EXPECTED} <root> [{BASE} <sha>] [{CANDIDATES}] [{REF} <ref>] [{REPO} <path>]"
-    )
+    format!("usage: mturn {EXPECTED} <root> [{BASE} <sha>] [{CANDIDATES}] [{REF} <ref>] [{REPO} <path>]")
 }
 
 /// Reads the arguments after the program name.
@@ -61,11 +59,19 @@ pub fn parse(args: &[String]) -> Result<Action, String> {
         }
     }
     let root = root.ok_or_else(usage)?;
-    Ok(Action::Expected { root, base, candidates, reference, repo })
+    Ok(Action::Expected {
+        root,
+        base,
+        candidates,
+        reference,
+        repo,
+    })
 }
 
 fn value<'a>(iter: &mut impl Iterator<Item = &'a String>, flag: &str) -> Result<String, String> {
-    iter.next().cloned().ok_or_else(|| format!("{flag} needs a value\n{}", usage()))
+    iter.next()
+        .cloned()
+        .ok_or_else(|| format!("{flag} needs a value\n{}", usage()))
 }
 
 /// A ref, which git would read as an option if it began with a dash.

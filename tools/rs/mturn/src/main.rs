@@ -15,7 +15,13 @@ const USAGE_EXIT: i32 = 2;
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match cli::parse(&args) {
-        Ok(Action::Expected { root, base, candidates, reference, repo }) => {
+        Ok(Action::Expected {
+            root,
+            base,
+            candidates,
+            reference,
+            repo,
+        }) => {
             let report = expected::run(&root, base.as_deref(), candidates, &reference, repo.as_deref());
             for line in &report.lines {
                 println!("{line}");
