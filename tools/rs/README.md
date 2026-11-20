@@ -48,8 +48,8 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   - **Data only:** when every changed path is a file in checkset's data map (`checkset/src/data.rs`: each file in a
     crate's `data/` or `oracle/`, and the page sources outside the workspace a data file is made from, below) that
     names its test programs, all in one crate, `check.sh: testing <crate> --test <programs> (data only: <files>)` runs
-    `cargo test -p <crate> --test <program> ...` (the towers pages a data file reaches through the full run are the
-    `context/tests/seoul_towers_check.sh` suite's, which `which_suites` selects for the change). Any Rust source, a
+    `cargo test -p <crate> --test <program> ...` (the towers pages a data file reaches through the full run have no suite: the Rust crate's own tests check them).
+    Any Rust source, a
     manifest or lock, `check.sh`, a file the map tests whole or doesn't hold, or two crates' files take the rules above;
     `checkset/tests/data.rs` holds the map to every data and oracle file and to existing programs.
   - The page sources outside the workspace are the lines of `checkset/outside.txt` (paths from the repository's top),
@@ -652,8 +652,8 @@ run_suites refuses a run by (walked in-process through the `closures` module). P
 the full suite: `check.sh` checks them, and a diff touching them prints a reminder. They list only the process tools'
 smoke run (below) and the suites that build them: a suite whose own script sets `CRATE=<name>` (checkset's wrapper key,
 `crates`) reads that crate, the crates it depends on by normal and build path dependencies (read from the tree's
-manifests) and the workspace-wide files but `check.sh`, so a generator's `--check` suite (`studio/context/tests/seoul_towers_check.sh`
-for `towers`) runs when its code changes; under a hold that leaves such a suite out, a changed file it builds makes the
+manifests) and the workspace-wide files but `check.sh`, so a generator's `--check` suite (such as `studio/player/tests/hud_icons.sh`
+for `hudicons`) runs when its code changes; under a hold that leaves such a suite out, a changed file it builds makes the
 branch land after the clear (`held_builds`). A file-name glob in a read (`studio/context/SeoulPlanTowers*.luau`) reads
 the files of its folder it matches, not the folder. `tools/dash/` is a
 suite root beside `studio/`: its tests are suites named by their full paths, and a change there no suite is found to

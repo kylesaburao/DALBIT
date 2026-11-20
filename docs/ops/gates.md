@@ -11,9 +11,8 @@ against the live mask's, Edit mode, run after the turn's skymask swap, in two
 calls as its header says). Offline tests are in `studio/gates/tests/`, each
 described in its header; `python3 studio/gates/tests/build_mock_test.py`
 (from the repo root) is the offline smoke build of `Build.building` and
-`Build.slice` on a mock of the Roblox API, and
-`python3 studio/gates/tests/joints_mock_test.py` runs `joints.luau` on that
-build (below).
+`Build.slice` on a mock of the Roblox API, whose bundle the `mockrun` suites
+(`boutique`) and the food, moon and circulation tests share.
 
 What runs when:
 
@@ -370,13 +369,6 @@ On 5o's place run it gates the Building only, offline (no long non-yielding
 run in Studio, the user, 2026-10-30); the district, the Sky Garden, the
 towers from the ground and the lifts are not gated (DECISIONS 5o-29).
 
-Offline: `python3 studio/gates/tests/joints_mock_test.py` (from the repo root,
-a few seconds) builds `Build.building` on `build_mock_test`'s mock and runs
-`joints.luau` on it, printing the gate's report and the joint offenders grouped
-by kind and name pair; it exits nonzero on a FAIL. Both scripts take their
-source list from `build_mock_test.py`'s `bundle()`; details in the header of
-`studio/gates/tests/joints_mock_test.luau`.
-
 Every bound in `Kit.Joint.audit` and `Kit.Joint.coplanar` reads with
 `Kit.Joint.rounding`'s slack, a float32 rounding of the records' largest
 coordinate, so the gate gives one verdict on any building frame and on the mock
@@ -401,12 +393,6 @@ In the repo, run from the repo root:
   Shophouse's marketFront gives it, its display anchors (a wall vitrine's
   levels, a flair group's row, indexed per slot, upright) and SHOP prompts,
   and `studio/gates/joints.luau` on it; ends `5 passed, 0 failed`.
-- `python3 studio/context/tests/district_counts.py [region or kind ...]`
-  (6c1): District.build with every DalbitContext module on build_mock_test's
-  mock; parts and lights for the district, each region model, and each child
-  of the regions asked for (a model name such as `Block_DALBIT`, or a SHOPS
-  kind). Run it in two checkouts and diff the output to find the models a
-  change touches before a district swap.
 - `luau studio/context/tests/carmodel.luau`: CarModel against
   `district_plan.py --car-samples` and the signal schedule (36 passed).
 - `luau studio/lifts/tests/run.luau`: Dispatch (24 passed, a soak among them).
@@ -417,23 +403,6 @@ In the repo, run from the repo root:
   than the hop, the jolt and the settle in place).
 - `luau studio/lifts/tests/service.luau` (brief 22 B1): the service lift's pure
   parts, its doors, car, banks and tray rack (10 passed).
-- `python3 studio/lifts/tests/liftbuild.py`: the lifts built on build_mock_test's
-  mock (the passenger cars, the service car and their landings), the service
-  car's checks and `studio/gates/joints.luau` on `Workspace.DalbitLifts`, the
-  service car's gates shut and raised (8 passed).
-- `python3 studio/lifts/tests/runtime.py`: `Lifts.start` and `ServiceLift` on the
-  mock: the service lift's round trip (load at 151, ride, Arrived and unload
-  at 150) and a passenger hall call; the riders standing in the car before
-  its doors open (b26-16); a stand-in player's rides (the destination an added
-  focus, the doors shut till their Loaded for that ride, a stale one ignored,
-  ArrivalLoadMax with none, b26-18); then `LiftClient` on the same world for
-  one local player: the service doors rising only where the car stands open
-  (landing leaves by LiftFloor, car gates by LiftServes, halfway through an
-  opening, shut while riding), the HUD's floor buttons from the car's Floors,
-  the displays and LEDs, and its Loaded (158 passed).
-- `python3 studio/gates/tests/joints_mock_test.py`: `studio/gates/joints.luau`
-  on the Building built on build_mock_test's mock (the Building only; the
-  other families have no harness).
 
 In session scratchpads (not kept: the scratchpad goes with its session).
 **Proposed**: move each into the repo as a test with its runner, the context
