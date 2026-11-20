@@ -64,9 +64,10 @@ pub const GATE_SUFFIX: &str = ".gate";
 /// CPU cores the pool leaves free: "What I intended was MAX_CPU_CORES - 2 parallel "threads" could be happening at
 /// the same time" (the user, 2026-11-01).
 pub const ANALYZE_FREE_CORES: usize = 2;
-/// Slots per counted core: "Increase the builder lock limit to 2x what it is now", meaning the luau checkers (the
-/// user, 2026-11-02).
-pub const SLOTS_PER_CORE: usize = 2;
+/// Slots per counted core: "increase test slot cap to 48" (the user, 2026-11-19), which is 3 x (18 - 2) on an 18-core
+/// machine. The frozen Python `studio/gates/machine_lock.py` stays at 2 per core: its users take only slots 0 to 31, a
+/// subset of the same lock files, so the two share one pool.
+pub const SLOTS_PER_CORE: usize = 3;
 /// The mode lock files are created with.
 pub const LOCK_FILE_MODE: u32 = 0o644;
 /// A lock file's holder details (`holder_details`).
