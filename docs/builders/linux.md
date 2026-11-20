@@ -51,14 +51,15 @@ and `docs/ops/container.md`.
 
 The container full run on linux-84 before main's mv guard: 706 passed, 5 failed (prepared_freshness,
 boutique, production_kit_inputs, hold_test.py, hud_icons). All five were the GNU `mv` "are the same file" failure in
-the mhold wrapper, fixed on main (7cd991e9e, f7025eac0). Expected list on main: empty, to be confirmed by one focused
-container run of those five. Slower on Linux, not red: frozen `luau_bundle.py` makes a full copy of `studio/` where
-macOS clones it.
+the mhold wrapper, fixed on main (7cd991e9e, f7025eac0). A focused container rerun of the five on main b8cfca5c6:
+four passed; hold_test.py failed on `USER` unset in the container (places.sh hold reads it), fixed by the entrypoint
+setting USER and LOGNAME, after which it passed (25 checks). The Linux-red list is empty. Slower on Linux, not red:
+frozen `luau_bundle.py` makes a full copy of `studio/` where macOS clones it.
 
 ## Open items
 
-- After the director's go: build the image with the Windows target, run `mbridge-exe`, the focused five-suite
-  container run, then `land.sh --dry-run linux-84-win`.
+- `mbridge-exe` builds `<repo>/out/mbridge.exe` (PE32+ x86-64, 1.3 MB) in the container; it has not run on a
+  Windows host yet.
 - `mbridge.exe serve -- cmd.exe /c "%LOCALAPPDATA%\Roblox\mcp.bat"` (Roblox's documented launcher,
   https://create.roblox.com/docs/studio/mcp) is untested on a Windows host.
 - `linux-84-land`: rebase and dry-run once `rust-83-land-sha` lands.
