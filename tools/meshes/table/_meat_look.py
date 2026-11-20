@@ -10,7 +10,7 @@ juice's alpha).
   halo, broken where the sheet lifts off the bars, and browning at the rim and in patches, in a mask image the
   material samples by object position: the colour is a near-neutral char (the runtime tints it with FoodTone's sear
   colour), the alpha is the mark;
-- the plate's juice trace: a rosy watery film with soft pooled smears.
+- the plate's juice trace: a thin rosy watery film, a little wetter where it gathered.
 """
 import math
 
@@ -40,6 +40,13 @@ FIBRE_SCALE = (110.0, 14.0)  # noise cycles per stud across and along a muscle f
 BUNDLE_SCALE = (40.0, 7.0)  # cycles per stud across and along a muscle bundle
 PORE_SCALE = 300.0
 FAT_MOTTLE_SCALE = 70.0
+# a cut's walls (the style's look wall_grain): where a face's normal is within WALL_FROM of level it is a wall; there
+# the lean shows its fibre bundles (WALL_FIBRE_SCALE across and along, WALL_FIBRE_VALUE) and the fat its layered
+# grain (WALL_FAT_VALUE over the FAT_LAYERS striations)
+WALL_FROM = (0.3, 0.7)  # |normal z| from a full wall to none
+WALL_FIBRE_SCALE = (45.0, 6.0)
+WALL_FIBRE_VALUE = 0.7
+WALL_FAT_VALUE = 0.72
 LEAN_ROUGHNESS, FAT_ROUGHNESS, SEAR_ROUGHNESS = 0.55, 0.48, 0.75
 # Principled Specular IOR Level: moist meat, not a coat of lacquer
 LEAN_SPECULAR, FAT_SPECULAR, SEAR_SPECULAR = 0.3, 0.35, 0.2
@@ -63,14 +70,14 @@ CONTACT_FLOOR = 0.3
 # the juice a raw strip leaves on its plate
 JUICE_MASK_PX = 512  # the juice mask's long side
 JUICE_TOWARD, JUICE_MIX = (185, 45, 55), 0.5  # the juice: the cut's lean pulled this far toward a watery red
-JUICE_FILM_ALPHA = 0.42  # the thin film where it spread (FILM_SPREAD of the patch noise), thinning to nothing between
+JUICE_FILM_ALPHA = 0.16  # the thin film where it spread (FILM_SPREAD of the patch noise), thinning to nothing between
 FILM_SPREAD = (0.3, 0.62)
 FILM_SCALE = 9.0  # the film's patches per stud
-JUICE_POOL_ALPHA = 0.8  # where it pooled
+JUICE_POOL_ALPHA = 0.24  # where it gathered: a wetter spot in the film, never a stain
 JUICE_POOLS = (3, 6)  # pools per trace
 JUICE_POOL_R = (0.025, 0.07)  # studs
 JUICE_EDGE = 0.04  # studs over which the film thins out at its edge
-JUICE_POOL_SHADE = 0.8  # a pool's colour, deeper than the film's
+JUICE_POOL_SHADE = 0.92  # a pool's colour, a little deeper than the film's
 JUICE_ROUGHNESS, JUICE_SPECULAR = 0.2, 0.5  # wet: a sheen on the stone
 
 
@@ -154,8 +161,25 @@ def _fatness(nodes):
     return a.outputs["Fac"]
 
 
-def lean(name, along_x, seed, cls):
-    """Muscle: fibres along the grain in bundles, pores, a pale halo at the fat's edge."""
+def _wall(nodes, links):
+    """1 on a wall (a face standing near upright), 0 on a face lying near level (object-space normal)."""
+    tc = nodes.new("ShaderNodeTexCoord")
+    sep = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(tc.outputs["Normal"], sep.inputs["Vector"])
+    return _range(nodes, links, _math(nodes, links, "ABSOLUTE", sep.outputs["Z"], 0.0), 1.0, 0.0, *WALL_FROM)
+
+
+def _on_wall(nodes, links, value, wall, grain):
+    """value times `grain` on a wall, untouched off it: value x (1 - wall x (1 - grain))."""
+    keep = _math(nodes, links, "SUBTRACT", 1.0, _math(nodes, links, "MULTIPLY", wall,
+                                                      _math(nodes, links, "SUBTRACT", 1.0, grain)))
+    return _math(nodes, links, "MULTIPLY", value, keep)
+
+
+def lean(name, along_x, seed, cls, look=None):
+    """Muscle: fibres along the grain in bundles, pores, a pale halo at the fat's edge. `look`: a cut style's own
+    (_meat STYLES: lean_tint, halo, lean_mottle (cycles per stud, its darkest), wall_grain); absent keys add nothing."""
+    look = look or {}
     mat, nodes, links, bsdf = _new(name)
     fib = _stretched(nodes, links, along_x, FIBRE_SCALE, 8.0, 0.55)
     bundles = _stretched(nodes, links, along_x, BUNDLE_SCALE, 3.0, 0.5)
@@ -163,9 +187,17 @@ def lean(name, along_x, seed, cls):
     value = _range(nodes, links, fib, *LEAN_VALUE)
     value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, bundles, *BUNDLE_VALUE, 0.35, 0.65))
     value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, pores, 0.95, 1.0, 0.55, 0.75))
-    halo = _range(nodes, links, _fatness(nodes), 0.0, LEAN_HALO, 0.1, 0.5)
+    if "lean_mottle" in look:  # broad darker and paler patches through the muscle
+        scale, darkest = look["lean_mottle"]
+        mottle = _noise(nodes, links, _object_coords(nodes, links, (scale + seed,) * 3), detail=3.0)
+        value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, mottle, darkest, 1.0))
+    if look.get("wall_grain"):
+        wall_fib = _stretched(nodes, links, along_x, WALL_FIBRE_SCALE, 4.0, 0.6)
+        value = _on_wall(nodes, links, value, _wall(nodes, links),
+                         _range(nodes, links, wall_fib, WALL_FIBRE_VALUE, 1.0))
+    halo = _range(nodes, links, _fatness(nodes), 0.0, look.get("halo", LEAN_HALO), 0.1, 0.5)
     value = _math(nodes, links, "MINIMUM", _math(nodes, links, "ADD", value, halo), 1.0)
-    _tinted(nodes, links, value, LEAN_TINT[cls], bsdf)
+    _tinted(nodes, links, value, look.get("lean_tint", LEAN_TINT[cls]), bsdf)
     bsdf.inputs["Roughness"].default_value = LEAN_ROUGHNESS
     bsdf.inputs["Specular IOR Level"].default_value = LEAN_SPECULAR
     _bump(nodes, links, _math(nodes, links, "ADD", fib, _math(nodes, links, "MULTIPLY", bundles, 0.5)), bsdf,
@@ -173,17 +205,21 @@ def lean(name, along_x, seed, cls):
     return mat
 
 
-def fat(name, seed, cls):
+def fat(name, seed, cls, look=None):
     """Waxy cream fat with fine layered striations (on a wall, the cap's layers), its edge with the lean a little
-    darker (soft lacing)."""
+    darker (soft lacing). `look`: a cut style's own (fat_tint, fat_edge (edge value, fatness range), wall_grain)."""
+    look = look or {}
     mat, nodes, links, bsdf = _new(name)
     mottle = _noise(nodes, links, _object_coords(nodes, links, (FAT_MOTTLE_SCALE + seed,) * 3), detail=4.0)
     value = _range(nodes, links, mottle, *FAT_VALUE)
-    edge = _range(nodes, links, _fatness(nodes), FAT_EDGE_VALUE, 1.0, *FAT_EDGE_FROM)
+    edge_value, edge_from = look.get("fat_edge", (FAT_EDGE_VALUE, FAT_EDGE_FROM))
+    edge = _range(nodes, links, _fatness(nodes), edge_value, 1.0, *edge_from)
     layers = _noise(nodes, links, _object_coords(nodes, links, (FAT_LAYERS[0], FAT_LAYERS[0], FAT_LAYERS[1])),
                     detail=3.0)
     value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, layers, *FAT_LAYER_VALUE))
-    _tinted(nodes, links, _math(nodes, links, "MULTIPLY", value, edge), FAT_TINT[cls], bsdf)
+    if look.get("wall_grain"):  # the layers drawn deeper on a wall: grain, not a plastic slab
+        value = _on_wall(nodes, links, value, _wall(nodes, links), _range(nodes, links, layers, WALL_FAT_VALUE, 1.0))
+    _tinted(nodes, links, _math(nodes, links, "MULTIPLY", value, edge), look.get("fat_tint", FAT_TINT[cls]), bsdf)
     bsdf.inputs["Roughness"].default_value = FAT_ROUGHNESS
     bsdf.inputs["Specular IOR Level"].default_value = FAT_SPECULAR
     _bump(nodes, links, mottle, bsdf, FAT_BUMP)
@@ -216,6 +252,8 @@ def sear_mask(cut, ref_loop, lo, hi, side_up, seed):
     the sheet's billow, Cut.mid's, is high; the up side, laid on the grill when flipped, where it is low); browning
     at the rim and in patches."""
     sear = cut.models["Sear"]
+    own = cut.style.get("sear", {})  # the cut style's own marks (_meat STYLES)
+    bar_w, floor = own.get("bar_w", BAR_W), own.get("contact_floor", CONTACT_FLOOR)
     rng = np.random.default_rng(seed + (7 if side_up else 13))
     noise = _field.Noise(seed + (3 if side_up else 5))
     X, Y = _grid(lo, hi, SEAR_MASK_PX)
@@ -234,11 +272,11 @@ def sear_mask(cut, ref_loop, lo, hi, side_up, seed):
     for x in bars:
         yaw = math.radians(rng.uniform(-1, 1) * sear["Yaw"])
         u = np.abs((X - x) * math.cos(yaw) + (Y - (lo[1] + hi[1]) / 2) * math.sin(yaw)) / ragged
-        core = np.maximum(core, 1 - _smooth(w * BAR_W[0] / 2, w * BAR_W[1] / 2, u))
-        halo = np.maximum(halo, 1 - _smooth(w * BAR_W[1] / 2, w * BAR_W[2] / 2, u))
+        core = np.maximum(core, 1 - _smooth(w * bar_w[0] / 2, w * bar_w[1] / 2, u))
+        halo = np.maximum(halo, 1 - _smooth(w * bar_w[1] / 2, w * bar_w[2] / 2, u))
     billow = cut.noise.fbm(X * 5, Y * 5, 2.0, octaves=2)
     lifted = billow if not side_up else 1 - billow
-    contact = CONTACT_FLOOR + (1 - CONTACT_FLOOR) * (1 - _smooth(CONTACT_LIFT[0], CONTACT_LIFT[1], lifted))
+    contact = floor + (1 - floor) * (1 - _smooth(CONTACT_LIFT[0], CONTACT_LIFT[1], lifted))
     rim_fade = _smooth(0, BAR_RIM_FADE, d)
     core, halo = core * contact * rim_fade * inside, halo * contact * rim_fade * inside
     patch = _smooth(PATCH_FROM[0], PATCH_FROM[1], noise.fbm(X * 22, Y * 22, 1.0))
@@ -343,10 +381,11 @@ class Looks:
 
     def dress(self, obj, part):
         name = obj.name
+        look = self.cut.style.get("look")
         if part.endswith("Lean"):
-            mat = lean(name, self.along_x, self.seed, self.cls)
+            mat = lean(name, self.along_x, self.seed, self.cls, look)
         elif part.endswith("Fat"):
-            mat = fat(name, self.seed, self.cls)
+            mat = fat(name, self.seed, self.cls, look)
         else:
             assert part.endswith("Sear"), part
             mat = sear(name, self.mask(part.startswith("Top")), self.lo, self.hi)

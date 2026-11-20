@@ -22,7 +22,8 @@ GLAZE_BUMP = (0.04, 0.002)
 ROUGH = {FOOD: 0.38, STEM: 0.42, HEAD: 0.4, SEED: 0.5, POOL: 0.12, SMEAR: 0.25}
 CUBE_ROUGH = 0.25  # braised radish: a glazed sheen
 FLAKE_SCALE = 150.0  # chilli flakes per stud on a kimchi piece (several texels each at 1024)
-PASTE_COVER = 0.35  # the share of a kimchi stem the paste hides
+PASTE_FROM = (0.3, 0.42)  # the paste noise over which a kimchi stem turns from bare napa to coated: most of it is
+#                           coated in gochugaru, its midrib (the `rib` attribute) still showing white
 LEAF_EDGE = 0.12  # the share of the leaf, from the stem, over which the white stem turns to red leaf
 DRAG_LINES = 70.0  # smear streaks per stud across the drag
 TRACK_GAP = 0.03  # studs between the two chopstick tracks in the smear
@@ -36,8 +37,9 @@ OIL = (196, 150, 72)  # garlic's film of sesame oil (golden, see-through over th
 OIL_MIX = 0.55  # the oil over the bowl's glaze
 RIB_PALE = (242, 236, 222), 0.45  # the kimchi midrib's colour pulled this far toward napa white
 GARLIC_RIM = (214, 184, 140)  # a garlic slice's warm, papery rim
-GARLIC_CREAM, GARLIC_WARM = (242, 230, 198), 0.5  # the slice pulled this far toward a warm ivory
-GARLIC_ROUGH = 0.22  # a cut clove's moist sheen, its edges catching the light
+GARLIC_CREAM, GARLIC_WARM = (240, 222, 180), 0.65  # the slice pulled this far toward a warm cream
+GARLIC_ROUGH = 0.45  # a cut clove's soft moist sheen (glossier reads as grey metal)
+LEAF_ROUGH = 0.5  # kimchi: the paste is matte, so the pale napa never reads glassy
 POOL_EDGE = 0.7  # the pool's edge share (of its `edge` attribute) over which it fades into the glaze
 
 
@@ -198,8 +200,8 @@ class Looks:
         grain = m.noise(140.0, detail=6)
         if key == "leaf":  # a pale napa stem and midrib through red paste, the leaf a deeper red, chilli flakes
             zone = m.attr("zone")
-            cover = m.ramp(m.noise(60.0), 0.5 - PASTE_COVER / 2, 0.5 + PASTE_COVER / 2)
-            stem = m.mix(cover, c["Rib"], kit_tone(food, 20))
+            cover = m.ramp(m.noise(60.0), *PASTE_FROM)
+            stem = m.mix(cover, c["Rib"], food)
             stem = m.mix(m.ramp(m.attr("rib"), 0.2, 0.7), stem, c["Rib"])  # the midrib shows through the paste
             body = m.mix(m.ramp(zone, 0.0, LEAF_EDGE), stem, kit_tone(food, -12))
             flakes = m.ramp(m.noise(FLAKE_SCALE, detail=2), 0.62, 0.7)
@@ -218,7 +220,7 @@ class Looks:
             col = m.mix(dips, kit_tone(food, 22), kit_tone(food, -30))
             col = m.mix(m.ramp(grain, 0.6, 0.8), col, kit_tone(food, 40))
         col = m.jitter(col, food, self.jit)
-        rough = {"cube": CUBE_ROUGH, "garlic": GARLIC_ROUGH}.get(key, ROUGH[FOOD])
+        rough = {"cube": CUBE_ROUGH, "garlic": GARLIC_ROUGH, "leaf": LEAF_ROUGH}.get(key, ROUGH[FOOD])
         return m.finish(col, rough, (grain, 0.35, 0.002))
 
     def _stem(self, name):

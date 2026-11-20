@@ -253,15 +253,18 @@ class Cube(_Kind):
 
 class Garlic(_Kind):
     """Sliced garlic: a thin slice of a clove, round on its back and flatter where it met the next clove, its core
-    paler (Core, CoreStep), R, T and Size from Mo.Pieces.garlic, tipped up to Tilt degrees."""
+    paler (Core, CoreStep), R (times GROW), T (times THICK) and Size from Mo.Pieces.garlic, tipped up to Tilt
+    degrees."""
     key, density, sink = "garlic", 1.5, 0.3
     slots = (FOOD, POOL, SMEAR)
     mound_pull = 1.0  # slices heaped in a steep little cone, so it sinks a step at each portion
     FLAT = 0.62  # the slice's flat side reaches this share of the radius
+    GROW = 1.3  # the slice's radius over Mo.Pieces.garlic R (read at the table, the parts' slices are specks)
+    THICK = 1.6  # its thickness over T (a slice with a cut edge, not a foil)
 
     def piece(self, rng, noise, scale):
         c = self.pc
-        r = c["R"] * _between(rng, c["Size"]) * scale
+        r = c["R"] * self.GROW * _between(rng, c["Size"]) * scale
         nu = nv = 4  # a slice is small: a coarse grid keeps a dish of them light
         u, v = _grid(nu, nv)
         a, b = u * 2 - 1, v * 2 - 1
@@ -272,7 +275,7 @@ class Garlic(_Kind):
         z = c["T"] * 0.4 * noise.signed(x * 60 + seed, y * 60)
         mid = np.stack([x, y * (1 + 0.1 * noise.signed(seed, 1.0)), z], axis=-1)
         rad = np.sqrt((x / r) ** 2 + (np.maximum(y, 0) / r) ** 2 + (np.minimum(y, 0) / (r * self.FLAT)) ** 2)
-        part = sheet(mid, _const(u.shape, c["T"] * scale), (2 * r, 2 * r), self.slot(FOOD),
+        part = sheet(mid, _const(u.shape, c["T"] * self.THICK * scale), (2 * r, 2 * r), self.slot(FOOD),
                      {"zone": np.clip(rad, 0, 1), "tone": _const(u.shape, self.tone(rng))})
         tilt = math.radians(c["Tilt"])
         return part.transform(_rot(0.0, rng.uniform(-tilt, tilt), rng.uniform(-tilt, tilt)))
