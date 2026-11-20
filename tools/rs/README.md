@@ -221,7 +221,7 @@ refuses `CARGO_TARGET_DIR` at the shared folder itself and runs the cargo target
 its own checkout, with nothing on its stdout, which `tools/land.sh`'s coprocess reads (`mhold/tests/wrapper_test.rs`).
 
 - **`slots`** holds the profile's slots in one `Pool::take_many` call (the multi-slot rule): `check` 8
-  (`caps::CHECK_SLOTS`, a quarter of this machine's 32-slot pool), `build` 4 (`caps::BUILD_SLOTS`), at most the
+  (`caps::CHECK_SLOTS`, a sixth of this machine's 48-slot pool), `build` 4 (`caps::BUILD_SLOTS`), at most the
   pool's size. It runs the command with `CARGO_BUILD_JOBS` and `RUST_TEST_THREADS` capped at that count (a lower value
   from the environment stands), `MOONLIGHT_LOCK_HELD` (its pid) and `MOONLIGHT_LOCK_SLOTS` (the count), and exits with
   the command's code (128 plus the signal when one killed it; 125 when mhold itself failed, 2 for a bad command line).
