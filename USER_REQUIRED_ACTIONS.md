@@ -57,6 +57,11 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
 and B), plus C at A's table. A takes a drink and holds the glass out. B, holding a bottle, tries to Mix or pour into
 A's glass: it is refused and nothing pours. C does the same: it pours. A pours into their own glass: it pours.
 
+**Your own checks in MOONLIGHT (brief 74, the grill and tools), when convenient:** (1) lift a piece over the grill:
+the preview has the piece's own shape; (2) take a meat piece at its best: PERFECT and the ring flash show once per
+piece; (3) a new wrap shows NEW WRAP and appears in the MOON panel's WRAPS tab; (4) OWNED lists your cosmetics and the
+TONGS case shows its items; (5) with a second player at your table, pour for them: it pours.
+
 ## Coming (not ready yet)
 
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
