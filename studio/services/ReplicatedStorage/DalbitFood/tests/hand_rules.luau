@@ -241,27 +241,6 @@ test("a done strip, cut or not, is eaten: a hotbar Tool, the plate takes it, a c
 	eq(ToolRules.isTool(raw), false, "one not yet done is no hotbar Tool")
 end)
 
--- the user's Play case (brief 74 items 33, 34): a done uncut strip was held as a Strip that only the grill took. It
--- catches cutting blocking eating: a done strip lifts as an eatable Piece, a hotbar Tool the plate takes and a click
--- off the spots bites, while one not yet done goes back only to the grill
-test("a done strip, cut or not, is eaten: a hotbar Tool, the plate takes it, a click off the spots bites", function()
-	local kind = HandRules.grillLift({ side = false, done = true })
-	eq(kind, I.Piece)
-	eq(ToolRules.isTool(kind), true, "a hotbar Tool")
-	eq(Spots.ACCEPTS[K.Plate][kind], true, "the plate takes it")
-	local off = ToolIntent.press(
-		{ tool = { kind = kind, empty = false, fullShot = false }, bottle = false, busy = false },
-		ToolIntent.emptyHit(),
-		ToolIntent.INPUT.Click
-	)
-	eq(off.intent, ToolIntent.INTENT.Use, "a click off every spot bites")
-	local raw = HandRules.grillLift({ side = false, done = false })
-	for spotKind, accepted in Spots.ACCEPTS do
-		eq(accepted[raw] == true, spotKind == K.Grill, "Spots.ACCEPTS[" .. spotKind .. "] takes a piece not yet done")
-	end
-	eq(ToolRules.isTool(raw), false, "one not yet done is no hotbar Tool")
-end)
-
 test("itemKind: a Hand.ITEM kind by its name, nil for any other string", function()
 	for name, kind in I do
 		eq(Hand.itemKind(name), kind, name)
