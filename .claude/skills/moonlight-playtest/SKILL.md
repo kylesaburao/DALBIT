@@ -59,6 +59,6 @@ checklist in the brief that asked for this run. Then follow this list.
 - anything skipped and why;
 - the model that ran it.
 - **Error gate first** (the user, 2026-11-09: "Play test runs need to confirm no errors before they spend time running a
-  playtest. I shouldn't need to surface these issues"): read the Client and Server console right after Play starts and
+  playtest. I shouldn't need to surface these issues"): read the Server and Client logs (`PlayKit.open()`, then `PlayKit.log()` on the Server and `PlayKitClient.log()` on the Client after `PlayKit.stageClient()` (Studio's noise dropped)) right after Play starts and
   again once in the area under test; any game-script error stops the run at once and is reported with its trace, every
   item NOT RUN. Whoever lands a change that goes live checks the same right away, before reporting it live.

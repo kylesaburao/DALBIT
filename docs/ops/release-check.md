@@ -62,7 +62,7 @@ ride streams the destination in (`RequestStreamAroundAsync`), a long teleport do
 
 ### 1.1 At the spawn
 
-1. **Console**: `get_console_output`. Pass: no errors from our scripts (DalbitNpcs, DalbitLifts, DalbitSky,
+1. **Console**: `PlayKit.open()`, then `PlayKit.log()` on the Server and `PlayKitClient.log()` on the Client after `PlayKit.stageClient()` (Studio's noise dropped). Pass: no errors from our scripts (DalbitNpcs, DalbitLifts, DalbitSky,
    DalbitSound, DalbitClub, DalbitStreets, the district's and the Building's scripts); no "Failed to load
    animation" (the 6a and 6e ids are group-owned: they load only in a place of the DALBIT group); no track "didn't
    load". The `rbxassetid://203785492` lines are Studio's. List every Life, ClubLife or Streets "set onto" warning
@@ -219,7 +219,7 @@ user feels it in 2.2.
 
 ### 1.4 Close session 1
 
-1. `get_console_output` again (as 1.1.1); NPC census again (1.1.3): no NPC root under `FALL_Z`, the crowd still
+1. `PlayKit.log()` and `PlayKitClient.log()` again (as 1.1.1); NPC census again (1.1.3): no NPC root under `FALL_Z`, the crowd still
    `crowdWant`. Read the lift watcher (1.1.7): `game.ServerStorage:GetAttribute("RelUp")` and `("RelDown")` are each at
    least 1 (parties came up from G and left down to it; if the run was shorter than `Kit.Npc.Venues.Hwa.stay`'s upper
    bound, report RelDown as open).

@@ -6,16 +6,14 @@
   blow by design, so HandHold, ToolServer Blow and HandTools' HotUntil are gone on purpose; Dip, HandCompany,
   Eat.onAct info, EatFood ActInfo with `first = rec.bites == 1`, poured and eatConnected are on main. q74-dipblow
   a046ebb2f held nothing else: its worktree and local branch are removed (origin/q74-dipblow remains for the director).
-- **Ready to push:** q-pkdocs (worktree k-bbq-roblox-q-pkdocs): the PlayKit rule-doc pointers (brief 70 item 2's last
-  line) in ui-loop.md, gates.md, release-check.md, rojo.md, the playtest skill and agent. Docs only; which_suites 0.
+- **Ready to push:** q-pklog (worktree k-bbq-roblox-q-pklog), docs only. TestPlace3 is closed; no Play queued.
 - **MOONLIGHT:** unchanged, turn70q at 46edd91a5.
 - **Open:**
-  - F6-06 can't be checked in TestPlace3: it has no Studio API access, so Settings never loads or saves
-    (playtest, 2026-11-19). It needs API access in a test place (the user's switch) or a place that has it; offline only so far.
+  - F6-06: closed, verified offline only (the director, 2026-11-19: no API access change, no Play).
   - The sky-car host greeting is npc-clock's MOONLIGHT check Play item (docs/builders/npc-clock.md); not quality's.
   - RigStadium's "no music player for zone Hanmadang" warning was sent to lasers (2026-11-19).
-  - PlayKit doc follow-ups, not done: the "Error gate first" text in the playtest skill and agent and release-check
-    1.1.1 still say get_console_output, not PlayKit.log(); no Rust capture-naming tool exists for PlayKitView.
+  - PlayKit doc pointers: done (q-pkdocs on main 935fd8bef; q-pklog points the error gate and release-check 1.1.1 at
+    PlayKit.log()). No capture-naming tool (the director: none).
 - **Stale worktrees** (merged; remove when cleaning, never the testplace checkouts): q70-tp4, q70-tp5, q70-land2,
   q70-mlt, q70-mlt-sq, q72-eatpass, q74-acts, q74-pour, and the older q70-* ones.
 

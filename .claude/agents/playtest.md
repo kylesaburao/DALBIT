@@ -28,7 +28,7 @@ what it says (pause, hold Play, wait, stop) and nothing else until the user or y
 
 **Error gate first** (the user, 2026-11-09: "Play test runs need to confirm no errors before they spend time running a
 playtest. I shouldn't need to surface these issues"): right after Play starts, and again once the player stands in the
-area under test (for a venue: inside it with its show running), read `get_console_output` on the Client and Server.
+area under test (for a venue: inside it with its show running), read the Server and Client logs: `PlayKit.open()`, then `PlayKit.log()` on the Server and `PlayKitClient.log()` on the Client after `PlayKit.stageClient()` (Studio's noise dropped).
 Any error or stack trace from a game script (anything but the known Studio DataStore and API-access lines) stops the
 run: stop Play, confirm Edit, and report at once with the quoted error and its trace, every checklist item NOT RUN.
 Don't work around it or carry on with the other items.
