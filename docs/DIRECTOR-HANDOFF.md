@@ -13,6 +13,14 @@ lasers, meshes, gust.
   (591 templates, 591 MeshParts, 569 SurfaceAppearances, rerun built 0); saved by the user. Live builders: meshes (runtime
   switch, meshes-p2-rt; then a TestPlace Play), rust (new, brief 83 tools; gate cache prune patch for the user at
   gate-prune/), linux (new, brief 84 container + item 7 movable folder).
+- Later 2026-11-20: brief 72 runtime switch + the eaten-up portion Tool fix landed (20e8c8c09), live in MOONLIGHT through
+  Rojo; saved by the user. Pass 2 waits on the user's uploads (uploads/tools-74, uploads/reupload-uv; Creator CSV to
+  idfill): meshes-p2-tools 3922b399b and e643047a9, then a template MOONLIGHT turn; recipes meshes-p2-recipes e8f877669
+  unplayed; 2.9 empty setting turn held. Gate: cache prune b8cfca5c6, wrapper guards f7025eac0/7cd991e9e, lint threads
+  915dc6302 (cold 159 s/7.2 GB to ~50 s/2.2 GB). Brief 83: idfill and mturn expected on main; mturn script at rust-83-script
+  d6371d109 (keys 7bb7fa6cb) unlanded. Brief 84 paused (user: "just focus on moonlight delivery"); items 1-4, 6, 7 and
+  Windows on main. Close-up batch: rust-land-trim/rust-watch, rust-83-land-sha d23544c21, then linux-84-land.
+  TestPlace serve stopped.
 - npc-clock: batch2 was already on main; floor-150 stuck not reproduced, closed (ccfb7fc29). Idle, as are food, sky-car.
 - 2026-11-19 22:08 the computer crashed; resumed: serves MOONLIGHT (34872) and TestPlace (34874, at 20ae7a8ea) plus the
   auto-pull, connected. Live: rust (rust-check-scope trial landing), meshes (lanes; food-72 upload folder), lasers
