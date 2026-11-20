@@ -30,6 +30,10 @@
 -- and close raises the reply's length limit (PlayKitJson.DEFAULT_MAX_CHARS) when a reply ends in PlayKitJson's trim
 -- marker; a reply's scalar fields always come before its lists, so a cut keeps them.
 --
+-- Play recipes (brief 83 item 5): a feature's Play checks as committed recipes, one call each, PASS or FAIL lines from
+-- live state: PlayKitRecipe's header. They need the client staged (stageClient) and armed once
+-- (PlayKitRecipeClient.arm in the Client data model); PlayKitRecipe.report("food") runs the food mesh recipes.
+--
 -- Adding a tool: one new module per tool beside this one (PlayKit<Tool>.luau), each entry calling
 -- PlayKitGuard.assertPlay (or assertStudio for an Edit tool) first. Before each side effect in Play it calls
 -- PlayKitUndo.record(kind, { target, field }) (an attribute or property it changes, an instance it makes), so close()
