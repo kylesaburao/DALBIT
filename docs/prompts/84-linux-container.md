@@ -11,6 +11,14 @@ done on different environments including windows hosts". Owner: the linux builde
   needs only Docker and Studio) and "Blender mesh pipeline" (Blender in the container for the mesh exports).
 - Keeping it working: "Check only on tooling changes (Recommended)": a landing that touches the tools, scripts or the
   container files also builds and runs the tests in the container; other landings don't pay for it.
+- Blender on the arm64 Mac (official Linux Blender may be x86_64 only): "Container Blender on PC only (Recommended)":
+  Windows and Linux PCs get Blender 5.3 in the container; on the Mac the container prints a skip line and the Mac's own
+  Blender keeps doing the exports.
+- The Studio MCP from inside the container: "Yes, bridge it (Recommended)": a host bridge carries Studio's MCP into the
+  container, listening only on this computer, so a Windows host runs the full director and builders from the container.
+- Director's calls (2026-11-20): the image mirrors macOS's `/private/tmp` (with `/tmp` linked to it) instead of editing
+  the path constants; one full-suite run in the container, under the pool and with no Play live, lists the Linux-red
+  suites before item 5's landing check goes live.
 
 ## Items
 
