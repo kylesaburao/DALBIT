@@ -47,6 +47,13 @@
 --                                            the middle (Names.Lay.Middle), or less when the middle is past `limit` of the seat
 --   PlayKitRecipeRules.reachNote(distance, reach, seated) -> string   the evidence a refused pick adds: how far the root is
 --                                            from the entry against the game's reach, and whether the player is seated
+--   PlayKitRecipeRules.spotOrder(facts, takes) -> { SpotFact }   the spots a held item may be placed on, as the hand's own
+--                                            put back picks (HandStand.putBack: Spots.nearest): those of a kind in `takes`
+--                                            (kind -> true, from Spots.accepts) with room above 0, the nearest first, a tie to
+--                                            the lower id
+--   PlayKitRecipeRules.spotTally(facts, takes, refused) -> string   what a put back found, a kind at a time in name order:
+--                                            "Drink 4 full, Stand none, Ledge 2 refused: Reach" (refused: spot id -> the
+--                                            game's reason for the spots tried)
 -- Test: studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_rules.luau. ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitRecipeRules. Mirror of
 -- studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeRules.luau.
@@ -85,6 +92,10 @@ export type OrderSnap = { sent: boolean, answered: boolean, taken: boolean, why:
 -- what a recipe knows of a table: its grill key, whether a grill Part carries that key, how many others sit at it (a player
 -- or an NPC; the recipe's own player not counted) and how many of its seats the recipe's player may take
 export type TableFacts = { key: string, grill: boolean, others: number, free: number }
+
+-- a spot of the table as a put back sees it: its id and kind, how far it lies from the player, and the room left on it
+-- (capacity less what stands there)
+export type SpotFact = { id: string, kind: string, away: number, room: number }
 
 -- the axis indexes
 local AXIS_X, AXIS_Y = 1, 2
@@ -377,6 +388,69 @@ function PlayKitRecipeRules.reachNote(distance: number?, reach: number, seated: 
 		reach,
 		if seated then "seated" else "not seated"
 	)
+end
+
+function PlayKitRecipeRules.spotOrder(facts: { SpotFact }, takes: { [string]: boolean }): { SpotFact }
+	local out: { SpotFact } = {}
+	for _, fact in facts do
+		if takes[fact.kind] == true and fact.room > 0 then
+			table.insert(out, fact)
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.away ~= b.away then
+			return a.away < b.away
+		end
+		return a.id < b.id
+	end)
+	return out
+end
+
+function PlayKitRecipeRules.spotTally(
+	facts: { SpotFact },
+	takes: { [string]: boolean },
+	refused: { [string]: string }
+): string
+	local kinds: { string } = {}
+	for kind in takes do
+		table.insert(kinds, kind)
+	end
+	table.sort(kinds)
+	local parts: { string } = {}
+	for _, kind in kinds do
+		local total, full, tried, why = 0, 0, 0, nil
+		local ids: { string } = {}
+		for _, fact in facts do
+			if fact.kind == kind then
+				total += 1
+				if fact.room <= 0 then
+					full += 1
+				end
+				if refused[fact.id] ~= nil then
+					tried += 1
+					table.insert(ids, fact.id)
+				end
+			end
+		end
+		table.sort(ids)
+		if #ids > 0 then
+			why = refused[ids[1]]
+		end
+		local seen: { string } = {}
+		if tried > 0 then
+			table.insert(seen, tried .. " refused: " .. tostring(why))
+		end
+		if full > 0 then
+			table.insert(seen, full .. " full")
+		end
+		if total == 0 then
+			table.insert(seen, "none")
+		elseif #seen == 0 then
+			table.insert(seen, total .. " untried")
+		end
+		table.insert(parts, kind .. " " .. table.concat(seen, ", "))
+	end
+	return if #parts > 0 then table.concat(parts, ", ") else "no spot kind takes the held item"
 end
 
 function PlayKitRecipeRules.byRole(snap: ModelSnap, role: string): { PartSnap }

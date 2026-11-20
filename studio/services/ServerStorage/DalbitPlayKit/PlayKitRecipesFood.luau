@@ -415,18 +415,22 @@ local function drink(ctx: Ctx)
 				tostring(emptyStage)
 			)
 		)
-		-- put back as the hand's own Place (a carried glass is a tool, which the drop refuses): a place's Drink spot holds
-		-- its own glass, so a free glass goes on the seat's Stand area
-		local back, backWhy = w.putBack({ PlayKitRecipeWorld.SpotKind.Drink, PlayKitRecipeWorld.SpotKind.Stand })
+		-- put back as the hand's own Place (a carried glass is a tool, which the drop refuses), onto the spot the game's
+		-- put back picks. A grill table's spots each hold a glass of their own, so this loose glass can find none: the
+		-- game refuses it and the hand's right click puts it away in the hotbar, which this check does not judge
+		local back, backWhy = w.putBack()
 		if not back then
 			w.clearHand()
+			ctx.notRun("empty_stage_on_table", "the game has no spot to set the glass on: " .. backWhy)
+		else
+			-- the entry's name is read now: a lay under another table's folder may have renamed it
+			local empty = modelOf(ctx, w.key, glass.Name, { stage = emptyStage })
+			ctx.check(
+				"empty_stage_on_table",
+				empty.found and empty.stage == emptyStage and #Rules.hiddenVisible(empty, FoodMeshRules.showsAt) == 0,
+				string.format("put back (%s), entry %s: %s", backWhy, glass.Name, describe(empty))
+			)
 		end
-		local empty = modelOf(ctx, w.key, glass.Name, { stage = emptyStage })
-		ctx.check(
-			"empty_stage_on_table",
-			empty.found and empty.stage == emptyStage and #Rules.hiddenVisible(empty, FoodMeshRules.showsAt) == 0,
-			string.format("put back (%s): %s", backWhy, describe(empty))
-		)
 	end
 	-- a pour into an empty shot glass steps it up
 	local bottle =

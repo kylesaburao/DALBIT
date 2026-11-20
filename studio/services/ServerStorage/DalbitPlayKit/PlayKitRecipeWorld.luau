@@ -21,8 +21,12 @@
 --   World.clearHand()              puts away what the hand holds (the live Eat's handReturn: a carried tool goes to the
 --                                  hotbar, a strip lifted off the grill goes back on it; else the drop), so a step starts
 --                                  empty-handed. A put-away tool stays carried (Kit.Food.Tools.Max of them at most)
---   World.putBack(kinds) -> ok, why   the hand's own Place of what it carries onto the first spot of those kinds that takes it
---                                  (Spots.KIND) with room: the entry is on the table again
+--   World.putBack() -> ok, why     the hand's own Place of what it carries onto the spot its put back would pick (HandStand.putBack:
+--                                  a spot of a kind that accepts the held kind (Spots.accepts) with room, nearest the player
+--                                  first, the next when refused): the entry is on the table again. A free glass finds room
+--                                  only on a spot that stands empty (a place's Drink spot holds its own glass; Stand and
+--                                  Ledge spots belong to Open surfaces). Refused: why names each accepting kind and how
+--                                  many spots of it were full, absent or refused
 --   World.cutStrip(pieceId, at) -> ok, why   takes the SCISSORS Tool out and makes the hand's Cut of that grill piece
 --   World.set(entry, attrs)        writes entry attributes (TableItems.set), recording the old values for undo
 --   World.call(name, ...)          a live Eat call through ServerStorage.<Kit.Food.Eat.ServerFolder>.<CallName> (Eat.CALLS:
@@ -107,7 +111,7 @@ export type World = {
 	goFar: (point: Vector3) -> (),
 	comeBack: () -> (),
 	clearHand: () -> (),
-	putBack: (kinds: { string }) -> (boolean, string),
+	putBack: () -> (boolean, string),
 	cutStrip: (pieceId: string, at: number) -> (boolean, string),
 	waitFor: (done: () -> boolean, timeoutS: number) -> boolean,
 }
@@ -457,35 +461,66 @@ function PlayKitRecipeWorld.open(player: Player): World
 		end
 	end
 
-	-- the hand's Place of what it carries onto the first spot that takes it, trying `kinds` in order; within a kind the spots
-	-- nearest the player first (a spot of a place already holds its glass: a free glass goes on the seat's Stand area)
-	function self.putBack(kinds: { string }): (boolean, string)
-		local spots = TableItems.spotsOf(self.key)
-		local why = "the table has no " .. table.concat(kinds, " or ") .. " spot"
-		for _, kind in kinds do
-			local ids: { string } = {}
-			local away: { [string]: number } = {}
-			for id, spot in spots do
-				if spot.kind == kind then
-					table.insert(ids, id)
-					away[id] = (spot.pivot.Position - rootPart.Position).Magnitude
+	-- how many entries stand on a spot of this table: the entries of the table and its setting naming it in their Spot
+	-- attribute that no hand carries (EatHandWorld.standing, which the game's room is capacity less)
+	local function standingOn(spotId: string): number
+		local n = 0
+		local setting = settingFolder()
+		local folders: { Instance } = { tableFolder() }
+		if setting ~= nil then
+			table.insert(folders, setting)
+		end
+		for _, folder in folders do
+			for _, entry in TableItems.entries(folder) do
+				if
+					entry:GetAttribute(Spots.ATTR.Spot) == spotId
+					and entry:GetAttribute(Kit.Food.Detail.Attr.Held) ~= true
+				then
+					n += 1
 				end
-			end
-			table.sort(ids, function(a, b)
-				if away[a] ~= away[b] then
-					return away[a] < away[b]
-				end
-				return a < b
-			end)
-			for _, id in ids do
-				local ok, refused = self.call(NAMES.Place, character, self.key, id, rootPart.Position)
-				if ok == true then
-					return true, "placed at " .. id
-				end
-				why = "the hand's place at " .. id .. " was refused: " .. tostring(refused)
 			end
 		end
-		return false, why
+		return n
+	end
+
+	-- the hand's Place of what it carries onto the spot the hand's own put back would pick (HandStand.putBack: the spot
+	-- that accepts the held kind and has room, nearest the player first), the next one when the game refuses it. Spots
+	-- of a place hold the place's glass, so a free glass finds room only where a spot stands empty
+	function self.putBack(): (boolean, string)
+		local held = self.call(NAMES.HeldOf, character)
+		local heldKind: string = if type(held) == "string" then held else ""
+		if heldKind == "" then
+			return false, "the hand holds nothing"
+		end
+		local takes: { [string]: boolean } = {}
+		for _, kind in Spots.KIND do
+			if Spots.accepts(kind :: Spots.Kind, heldKind) then
+				takes[kind :: string] = true
+			end
+		end
+		local facts: { PlayKitRecipeRules.SpotFact } = {}
+		for id, spot in TableItems.spotsOf(self.key) do
+			table.insert(facts, {
+				id = id,
+				kind = spot.kind,
+				away = (spot.pivot.Position - rootPart.Position).Magnitude,
+				room = spot.capacity - standingOn(id),
+			})
+		end
+		local refused: { [string]: string } = {}
+		for _, fact in PlayKitRecipeRules.spotOrder(facts, takes) do
+			local ok, why = self.call(NAMES.Place, character, self.key, fact.id, rootPart.Position)
+			if ok == true then
+				return true, "placed at " .. fact.id
+			end
+			refused[fact.id] = tostring(why)
+		end
+		return false,
+			string.format(
+				"no spot took the held %s: %s",
+				tostring(heldKind),
+				PlayKitRecipeRules.spotTally(facts, takes, refused)
+			)
 	end
 
 	-- the seated SCISSORS Tool out, then the hand's Cut of a grill piece at `at` (0..1 along it)
