@@ -1,31 +1,23 @@
 # Builder quality
 
-## Live state (2026-11-17, dir5)
-- **Phase and step:** brief 70 is done, apart from the open items below. Brief 74: quality's lines wait for food's combined landing.
-- **Landed on main:**
-  - q70-batch (through 528f352f0).
-  - q70-douse 8266372e5, q70-moon 8d890b3c7 and q70-pk 99ec66fe8. PlayKitSky.sky() waits for its cue to apply; that fix is tested offline only.
-  - The MOONLIGHT turn turn70q at 46edd91a5: q70-ledge with its set-down calls in ZonesHwaDecor and ZonesClub, q70-dupes, q70-buildperf, the mock-harness StreetSoundNames, and a numerics regeneration.
-  - q72-eatpass 60d108a2f: Eat.takePortion and portionsLeft, for food's npcbite.
-- **MOONLIGHT:** turn70q is written and saved by the user. Building, context and district are live at 46edd91a5 (District label turn70q_District). The check Play passed, and the turn's backups are deleted. building.sums still names the spawn turn, so the next turn's expected diff starts at 46edd91a5.
-- **In flight:** q74-dipblow a046ebb2f, worktree k-bbq-roblox-q74-dipblow.
-  - It holds all of quality's brief 74 lines:
-    - ToolServer Dip and Blow;
-    - HandHold and HandCompany;
-    - HandTools: ToolReact.of use, playClip on blow, hot from the Tool's HotUntil;
-    - Eat.onAct taking info;
-    - EatFood.biteInto ActInfo, with `first = rec.bites == 1`;
-    - EatDrinks poured, and Food.server eatConnected and the poured dep.
-  - It merges food-74, main 60d108a2f and q74-pour.
-  - Suites: 338 listed, all pass. Gate ALL PASS.
-  - Next: once food-74-land is on main, squash it onto a fresh branch from origin/main and run land.sh.
+## Live state (2026-11-19, dir6)
+- **Landed on main:** q70-batch, q70-douse, q70-moon, q70-pk, turn70q (MOONLIGHT live at 46edd91a5), q72-eatpass. Brief 74:
+  quality's hand half landed inside food's squashes (d087ed56e, e98b4253b, 2a28a715b). Items 30 to 34 removed hot and
+  blow by design, so HandHold, ToolServer Blow and HandTools' HotUntil are gone on purpose; Dip, HandCompany,
+  Eat.onAct info, EatFood ActInfo with `first = rec.bites == 1`, poured and eatConnected are on main. q74-dipblow
+  a046ebb2f held nothing else: its worktree and local branch are removed (origin/q74-dipblow remains for the director).
+- **Ready to push:** q-pkdocs (worktree k-bbq-roblox-q-pkdocs): the PlayKit rule-doc pointers (brief 70 item 2's last
+  line) in ui-loop.md, gates.md, release-check.md, rojo.md, the playtest skill and agent. Docs only; which_suites 0.
+- **MOONLIGHT:** unchanged, turn70q at 46edd91a5.
 - **Open:**
-  - F6-06 is verified offline only; the director accepted that.
-  - The sky-car host greeting hasn't been seen live; it rides along in a later Play.
-  - RigStadium (hanmadang) warned "no music player for zone Hanmadang" during the turn70q check Play, though the rig was lit. Its owner should look.
-  - The PlayKit rule-doc pointers aren't written yet.
-- **Stale worktrees** (merged; remove when cleaning, never the testplace checkouts): q70-tp4, q70-tp5, q70-land2, q70-mlt, q70-mlt-sq (holds q70-mlt2), q72-eatpass, q74-acts, q74-pour, and the older q70-* ones.
-
+  - F6-06 can't be checked in TestPlace3: it has no Studio API access, so Settings never loads or saves
+    (playtest, 2026-11-19). It needs API access in a test place (the user's switch) or a place that has it; offline only so far.
+  - The sky-car host greeting is npc-clock's MOONLIGHT check Play item (docs/builders/npc-clock.md); not quality's.
+  - RigStadium's "no music player for zone Hanmadang" warning was sent to lasers (2026-11-19).
+  - PlayKit doc follow-ups, not done: the "Error gate first" text in the playtest skill and agent and release-check
+    1.1.1 still say get_console_output, not PlayKit.log(); no Rust capture-naming tool exists for PlayKitView.
+- **Stale worktrees** (merged; remove when cleaning, never the testplace checkouts): q70-tp4, q70-tp5, q70-land2,
+  q70-mlt, q70-mlt-sq, q72-eatpass, q74-acts, q74-pour, and the older q70-* ones.
 
 **Area** (the user, 2026-11-16: "Check for other deferred code review or quality tasks"): deferred code-review and
 code-quality work across the house. Started by the director in session dir4. Test place: TestPlace3 (placeId
