@@ -92,7 +92,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `mjob` | `mjob`, `mwait`, `mtargets` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mtargets` is the cap on the machine's cargo targets ("mtargets" below), in this crate so `Cargo.lock`, which every code hash reads, gains no package |
 | `msizes` | `msizes` (run as `tools/rs/bin/msizes`) | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
-| `numerics` | `numerics` (run as `tools/rs/bin/numerics`) | the check of the scene-numerics package against the show inputs (`check [--plain] [--first]`); its generation stays Python, `docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py` ("numerics" below) |
+| `numerics` | `numerics` (run as `tools/rs/bin/numerics`) | `docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py`, whole, at byte parity (`generate [--plain] [--first]`: the track compiles and the StyLua batches run side by side under the machine pool's slots), and the check of the scene-numerics package against the show inputs (`check [--plain] [--first]`); "numerics" below |
 | `plan` | `plan` (`export OUT.luau`, `render OUT.svg`, `approaches [--label LABEL]`) | nothing yet (it replaces `plans/render_plan.py`, `plans/export_luau.py` and `plans/npc_approaches.py`, whole, at byte parity, once they switch): the plan sheet's generators in Rust: Python's int and float model (`Num`), the builtins and math with CPython's bits (`py`), Python's formatting (`pyfmt`), render_plan.py's constants under their Python names (`consts`, each held to the Python's line by a drift test), the floors' drawing into the `Registry` (`draw`, `build`), the section view, legend and notes (`draw::section`, `draw::legend`), and the SVG page; `plan export OUT.luau` (checked against the committed `studio/build/Plan.luau`), `plan render OUT.svg` (the sheet, checked against `plans/sky-junction-c3.svg`, then every check's report lines in `render_plan.py`'s order: clearance, extras, corona, UMBRA's spine, HWA overhead, column wraps, door plates and walkability, checked against `tests/fixtures/checks.out`) and `plan approaches` (the NPC approach survey, checked against `tests/fixtures/approaches.out`) |
 | `planar` | none (library) | nothing: planar operations on solids, `cut_panel` (a convex panel less every keep-out's footprint on its slab, as kept and dropped convex pieces) and the coplanar-face overlap test (`seoul_stadium_checks.coplanar`), on `geom` and `poly`, pure, no I/O |
 | `plandiff` | none (library) | nothing: the per-element diff report (brief 62 item 3): two plans' parts matched inside each element (shape, finish, size within a tolerance, then nearest solid), parts added, removed, moved more than `MOVE_TOL` (0.1 stud), turned or reflagged (lock flags differ), joined counts (touching blocks joined as `seoul_rows_compact.py` joins rows), region groups and named cases, as a text report and a CSV, deterministic, pure, no I/O |
@@ -222,7 +222,7 @@ refuses `CARGO_TARGET_DIR` at the shared folder itself and runs the cargo target
 its own checkout, with nothing on its stdout, which `tools/land.sh`'s coprocess reads (`mhold/tests/wrapper_test.rs`).
 
 - **`slots`** holds the profile's slots in one `Pool::take_many` call (the multi-slot rule): `check` 8
-  (`caps::CHECK_SLOTS`, a quarter of this machine's 32-slot pool), `build` 4 (`caps::BUILD_SLOTS`), at most the
+  (`caps::CHECK_SLOTS`, a sixth of this machine's 48-slot pool), `build` 4 (`caps::BUILD_SLOTS`), at most the
   pool's size. It runs the command with `CARGO_BUILD_JOBS` and `RUST_TEST_THREADS` capped at that count (a lower value
   from the environment stands), `MOONLIGHT_LOCK_HELD` (its pid) and `MOONLIGHT_LOCK_SLOTS` (the count), and exits with
   the command's code (128 plus the signal when one killed it; 125 when mhold itself failed, 2 for a bad command line).
@@ -450,15 +450,28 @@ a module requires `script.Parent.<Name>`.
 
 ### numerics
 
-`tools/rs/bin/numerics check [--plain] [--first]` checks the scene-numerics package (`studio/club/client/PreparedNumerics`)
-against its manifest (`numerics_manifest.json` beside `generate_numerics.py`, which generates both) and the show inputs
+`tools/rs/bin/numerics generate [--plain] [--first]` generates the scene-numerics package
+(`studio/club/client/PreparedNumerics`) and its manifest (`numerics_manifest.json`, beside `show_inputs.txt`), at byte
+parity with the Python generator it replaced. One compiler process lists the venues' tracks and the Kit reads their setup
+made, then one process per track compiles it (the longest first, `jobs::Workers`), each holding one slot of the machine
+pool (`MOONLIGHT_POOL_FILE`'s, else the machine's) while it runs, so no more run at once than the pool has slots; under an
+ancestor's `mhold slots` it takes none and runs at most the ancestor's count. A process's lines are held and printed in
+track order, each process's together, so the log reads the same on every run. Each process reports the Kit values its own
+run read, and the package records their union, each evaluated on a plain Kit. The modules (`modules`, `literal`,
+`sharing`) are built in Rust and StyLua-formatted in batches side by side (one slot each; `format`); a file in the
+generated folder that no module names blocks the generation after the formatting, with `generated directory inventory
+mismatch` and nothing removed. The manifest records the files the generator reads (`inputs`: the show families' closure
+and the tools). `--from-saved`, `--verify-reads` and `--oracle-first` of the Python generator are not ported.
+
+`tools/rs/bin/numerics check [--plain] [--first]` checks the scene-numerics package against its manifest
+(`numerics_manifest.json`) and the show inputs
 only (docs/DECISIONS.md "Regenerate only on show changes"): the show data files `show_inputs.txt` lists (its one home,
 beside the manifest), each current when its saved digest in `dependencies` is its raw sha256 (`raw_digest`, what the
 generator writes) or its comment-blind digest (`blind_digest`: for a `.luau` or `.lua` file that is UTF-8, sha256 over
 the line `moonlight-numerics-luau-tokens-v1` then each code token, from `numerics::tokens::pieces`, and each `--!`
 directive comment that starts a line, as its byte length, u64 little-endian, and its source bytes); and the Kit values
 the compiler reads, path by path (`kitReads`, by the compiler's coverage run); then the coverage, tracks, scope and
-generated files, with generate_numerics.py's NOTE, PASS and FAIL lines, PHASE lines and exit codes. The manifest's other
+generated files, with the Python generator's NOTE, PASS and FAIL lines, PHASE lines and exit codes. The manifest's other
 dependencies and its `sourceDigest` (and `Index.SourceDigest`) are the generator's record and not compared, so a change
 to code, Kit's text or the tools leaves it passing. It writes nothing. `tools/rs/bin/numerics state [--plain]` prints
 what the check computes as one JSON object: `dependencies` (the show data files' blind digests) and the current
@@ -469,7 +482,7 @@ The suite `studio/club/tests/prepared_freshness.sh` runs `check`. Its `CRATE=num
 select it, and so does every Kit change. `which_suites` prints the regeneration reminder for a change to a listed show
 data file.
 Tests: `cargo test -p numerics` (the JSON forms, Python's `repr` and `==`, the Kit tokenizer, the digests, the show
-inputs' comparison on a fixture tree, closures and read digests against values from kit_reads.py, the wrapper).
+inputs' comparison on a fixture tree, closures and read digests against values from the Python it replaced, the generator's module sources, `%.17g` numbers, slot bound and format batches, `KitReads.luau`'s tracer, the wrapper).
 
 ### mstatus
 

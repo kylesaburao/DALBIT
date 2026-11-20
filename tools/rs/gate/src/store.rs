@@ -1,17 +1,21 @@
 //! [`GateCache`]: the gate's entries in the one shared cache, `cache/gate/` at the main checkout's root
-//! (`cache::Cache::open_shared`), one per analyze target and one per linted file, each read only on its exact key and
-//! named by repo-relative path, so every worktree reads the entries any of them wrote. A cache problem is a NOTE on
-//! stderr and costs measuring, never a count, a failure or a line on stdout:
+//! (`cache::Cache::open_shared`), per analyze target and per linted file, each read only on its exact key and named
+//! by repo-relative path and key, so every worktree reads the entries any of them wrote. A file keeps an entry per key
+//! up to [`KEEP_PER_FILE`] of each kind, the newest by write time; a run that wrote a file's entry deletes the older
+//! ones past that when its cache closes. A cache problem is a NOTE on stderr and costs measuring, never a count, a
+//! failure or a line on stdout:
 //! - a corrupt entry, or one that holds another file's record, is measured again (a NOTE per entry);
 //! - a cache that can't be used (its folder can't be found, created or listed; an entry can't be read, written,
 //!   renamed into place or its older entries deleted: a read-only folder, a sandbox that blocks writes) turns the cache
 //!   off for the rest of the run, with one NOTE line, and every file it hasn't answered is measured.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use cache::{Cache, Fingerprint, Lookup};
 
@@ -39,6 +43,10 @@ const VERSION_FLAG: &str = "--version";
 const VERSION_TIMEOUT: Duration = Duration::from_secs(60);
 /// Starts the gate's cache notes on stderr.
 const NOTE: &str = "NOTE cache";
+/// The entries a file keeps of each kind (`keys::family`): its keys at the commits this machine's worktrees measure
+/// at once (each run's base and tree, and other worktrees' runs) whose closures of the file differ. A run's base and
+/// tree never evict each other's entries, and others' runs evict one only after this many newer keys of that file.
+pub const KEEP_PER_FILE: usize = 8;
 
 /// The gate's cache for one run.
 pub struct GateCache<'a> {
@@ -50,6 +58,8 @@ pub struct GateCache<'a> {
     lint_global: Fingerprint,
     analyze_keys: Mutex<BTreeMap<String, Fingerprint>>,
     lint_keys: Mutex<BTreeMap<String, Fingerprint>>,
+    /// The families this run wrote an entry of: the ones [`prune`] trims when the cache closes.
+    written: Mutex<BTreeSet<String>>,
     /// Set by the first read or write that fails: no entry is read or written after it.
     off: AtomicBool,
 }
@@ -88,6 +98,7 @@ impl<'a> GateCache<'a> {
                 lint_global,
                 analyze_keys: Mutex::default(),
                 lint_keys: Mutex::default(),
+                written: Mutex::default(),
                 off: AtomicBool::new(false),
             }),
             Err(why) => {
@@ -136,13 +147,22 @@ impl<'a> GateCache<'a> {
         }
     }
 
-    /// Writes `payload` at `item` and `key` (nothing once the cache is off).
-    fn write(&self, item: &str, key: &Fingerprint, payload: &Value) {
+    /// Writes `payload` as the `kind` entry of `path` at `key` (nothing once the cache is off).
+    fn write(&self, kind: &str, path: &str, key: &Fingerprint, payload: &Value) {
         if self.off.load(Ordering::SeqCst) {
             return;
         }
-        if let Err(e) = self.cache.put(item, key, dumps(payload).as_bytes()) {
-            self.turn_off("a write", &e);
+        match self
+            .cache
+            .put(&keys::item(kind, path, key), key, dumps(payload).as_bytes())
+        {
+            Ok(_) => {
+                self.written
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .insert(keys::family(kind, path));
+            }
+            Err(e) => self.turn_off("a write", &e),
         }
     }
 
@@ -240,7 +260,7 @@ impl Memo for GateCache<'_> {
         }
         for (target, key) in keyed {
             let Some(key) = key else { continue };
-            let item = keys::item(ANALYZE_ITEM, &target.path);
+            let item = keys::item(ANALYZE_ITEM, &target.path, &key);
             match self.read(&item, &key).map(|v| analyze_record(&target, &v)) {
                 Some(Some(record)) => {
                     found.insert(target.absolute.clone(), record);
@@ -260,7 +280,7 @@ impl Memo for GateCache<'_> {
             .ok()
             .and_then(|keys| keys.get(&target.absolute).copied());
         if let (Some(key), Some(payload)) = (key, analyze_payload(target, record)) {
-            self.write(&keys::item(ANALYZE_ITEM, &target.path), &key, &payload);
+            self.write(ANALYZE_ITEM, &target.path, &key, &payload);
         }
     }
 }
@@ -271,7 +291,7 @@ impl LintMemo for GateCache<'_> {
         let mut keys = self.lint_keys.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         for path in paths {
             let key = keys::lint_key(&self.lint_global, path, keys::content(&self.repo.join(path)));
-            let item = keys::item(LINT_ITEM, path);
+            let item = keys::item(LINT_ITEM, path, &key);
             if let Some(value) = self.read(&item, &key) {
                 match lint_counts(path, &value) {
                     Some(counts) => {
@@ -290,9 +310,56 @@ impl LintMemo for GateCache<'_> {
         if let Some(key) = key {
             let mut items = vec![Value::Str(path.to_owned())];
             items.extend(counts.iter().map(|n| Value::Int(i128::from(*n))));
-            self.write(&keys::item(LINT_ITEM, path), &key, &Value::Array(items));
+            self.write(LINT_ITEM, path, &key, &Value::Array(items));
         }
     }
+}
+
+impl Drop for GateCache<'_> {
+    /// Trims the families this run wrote to [`KEEP_PER_FILE`] entries each.
+    fn drop(&mut self) {
+        let written = std::mem::take(
+            self.written
+                .get_mut()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        if written.is_empty() || self.off.load(Ordering::SeqCst) {
+            return;
+        }
+        if let Err(e) = prune(self.cache.dir(), &written, KEEP_PER_FILE) {
+            self.note(&format!(
+                "trimming the entries this run wrote failed: {e}; a later run that writes those files trims them"
+            ));
+        }
+    }
+}
+
+/// Deletes each of `families`' entries in `dir` past its newest `keep` (by write time, then name). An entry another
+/// process deleted first is fine.
+pub fn prune(dir: &Path, families: &BTreeSet<String>, keep: usize) -> io::Result<()> {
+    let mut found: BTreeMap<&str, Vec<(SystemTime, PathBuf)>> = BTreeMap::new();
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(family) = name.to_str().and_then(keys::family_of_entry) else {
+            continue;
+        };
+        let Some(family) = families.get(family) else { continue };
+        let Ok(time) = entry.metadata().and_then(|m| m.modified()) else {
+            continue;
+        };
+        found.entry(family.as_str()).or_default().push((time, entry.path()));
+    }
+    for mut entries in found.into_values() {
+        entries.sort_by(|a, b| b.cmp(a));
+        for (_, path) in entries.into_iter().skip(keep) {
+            match fs::remove_file(&path) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The counts a lint entry holds, when it is the path's.
@@ -309,4 +376,43 @@ fn lint_counts(path: &str, payload: &Value) -> Option<LintCounts> {
         u64::try_from(*w).ok()?,
         u64::try_from(*h).ok()?,
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::UNIX_EPOCH;
+
+    use cache::FingerprintBuilder;
+
+    use super::*;
+    use crate::temp::TempDir;
+
+    /// Puts the `kind` entry of `path` at the key named `n` through the cache, written at `n` seconds; its file.
+    fn entry(cache: &Cache, kind: &str, path: &str, n: u64) -> PathBuf {
+        let key = FingerprintBuilder::new("test").u64(n).finish();
+        let item = keys::item(kind, path, &key);
+        cache.put(&item, &key, b"[]").unwrap();
+        let file = cache.entry_path(&item, &key).unwrap();
+        let handle = fs::File::options().write(true).open(&file).unwrap();
+        handle.set_modified(UNIX_EPOCH + Duration::from_secs(n)).unwrap();
+        file
+    }
+
+    #[test]
+    fn prune_keeps_each_written_familys_newest() {
+        let root = TempDir::new().unwrap();
+        let cache = Cache::open(root.path(), CACHE_TOOL).unwrap();
+        let a: Vec<PathBuf> = (1..=5).map(|n| entry(&cache, ANALYZE_ITEM, "a.luau", n)).collect();
+        let lint: Vec<PathBuf> = (1..=5).map(|n| entry(&cache, LINT_ITEM, "a.luau", n)).collect();
+        let b: Vec<PathBuf> = (1..=5).map(|n| entry(&cache, ANALYZE_ITEM, "b.luau", n)).collect();
+        let other = cache.dir().join("analyze-old.bin");
+        fs::write(&other, "").unwrap();
+        let written = BTreeSet::from([keys::family(ANALYZE_ITEM, "a.luau"), keys::family(LINT_ITEM, "a.luau")]);
+        prune(cache.dir(), &written, 2).unwrap();
+        let left = |files: &[PathBuf]| files.iter().map(|f| f.exists()).collect::<Vec<_>>();
+        assert_eq!(left(&a), [false, false, false, true, true], "the newest two");
+        assert_eq!(left(&lint), [false, false, false, true, true], "each kind on its own");
+        assert_eq!(left(&b), [true; 5], "a family this run didn't write");
+        assert!(other.exists(), "a name that isn't an item's");
+    }
 }

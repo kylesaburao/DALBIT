@@ -404,8 +404,8 @@ dependencies = [
 name = "numerics"
 version = "0.1.0"
 dependencies = [
+ "common",
  "luaubundle",
- "pysource",
  "regex",
  "serde_json",
  "sha2",

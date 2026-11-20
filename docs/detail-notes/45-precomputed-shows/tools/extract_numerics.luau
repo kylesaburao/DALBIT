@@ -1,7 +1,11 @@
 --!strict
--- Offline scene-numerics adapter for generate_numerics.py, executed at studio/club/tests/PreparedExport.luau by luau_bundle's mirror.
+-- Offline scene-numerics adapter for `numerics generate`/`check` (tools/rs/numerics), executed in the mirror of studio/ beside
+-- studio/club/tests/PreparedExport.luau.
 -- It extracts the existing family SceneData contract from authoritative preparation or the saved full oracle.
--- Inputs (...): Kit chunk, Roblox stubs host, mode (coverage/first/all/oracle/verify), read paths (newline-joined).
+-- Inputs (...): Kit chunk, Roblox stubs host, mode (coverage/first/all/oracle/verify), read paths (newline-joined) and,
+-- for a generating mode, optionally `only`: nil does every track the mode names; "venueId/trackKey" does that track alone
+-- (no inventory record); "" does none (the inventory and the Kit reads alone). The generator runs one process per `only`
+-- and joins their records, so the tracks compile side by side.
 -- No planning in coverage/oracle mode. Coverage mode reports the given read paths' values on a plain Kit. A generating
 -- mode traces Kit (KitReads) and reports what the compile read. Verify mode compiles all tracks on a Kit pruned to the
 -- given read paths.
@@ -23,7 +27,7 @@ local VenueTrack = require("../client/VenueTrack")
 local KitLoad = require("../../npc/tests/kitload")
 local KitReads = require("./KitReads")
 local Plan = require("../../build/Plan")
-local kitSrc, stubsHostSrc, mode, readPathsText = ...
+local kitSrc, stubsHostSrc, mode, readPathsText, only = ...
 
 local RECORD = "PREPARED "
 local FIRST_VENUE, FIRST_TRACK = "hanmadang", "StadiumBigRoomHouseD"
@@ -31,6 +35,8 @@ local MODE_COVERAGE, MODE_FIRST, MODE_ORACLE, MODE_VERIFY = "coverage", "first",
 local NUMBER_TAG = "__preparedNumber"
 local POSITIVE_INFINITY, NEGATIVE_INFINITY = "positiveInfinity", "negativeInfinity"
 local READ_PATH_SEPARATOR = "\n"
+local ONLY_SEPARATOR = "/"
+local ONLY_NONE = ""
 local readPaths = if readPathsText ~= "" then string.split(readPathsText, READ_PATH_SEPARATOR) else {}
 
 -- Kit for this mode, and the trace of a generating mode.
@@ -118,7 +124,17 @@ local function oracle(venue: string, key: string): FullTypes.PreparedTrack?
 	return saved.get(venue, key)
 end
 
+local onlyVenue: string? = nil
+local onlyKey: string? = nil
+if only ~= nil and only ~= ONLY_NONE then
+	local parts = string.split(only, ONLY_SEPARATOR)
+	onlyVenue, onlyKey = parts[1], parts[2]
+end
+
 for _, venue in VENUES do
+	if onlyVenue ~= nil and venue.Id ~= onlyVenue then
+		continue
+	end
 	local keys = VenueLists.keys({ [venue.Id] = venue }, Kit.Sound.Playlists, Kit.Sound.Party, venue.Id)
 	table.sort(keys)
 	local policies: { ShowTypes.ComfortPolicy } = {
@@ -156,36 +172,45 @@ for _, venue in VENUES do
 		warn = fail,
 	}
 
-	local inventory: { [string]: { duration: number, analysisRevision: number, scenes: { string } } } = {}
-	for _, key in keys do
-		local analysis = TrackData[key]
-		assert(analysis ~= nil, "extract_numerics: shipped track has no analysis: " .. key)
-		local config = EclipseShow.config(deps.manifest, deps.kit, TrackData, key, analysis.duration, dark, fail)
-		assert(config.ok, "extract_numerics: no configuration: " .. key)
-		local scenes: { string } = {}
-		if config.ok then
-			local specs = config.value.specs
-			for _, id: ShowTypes.SceneId in config.value.scenes do
-				if id ~= ShowNames.SceneId.Baseline and specs ~= nil and specs[id] ~= nil then
-					table.insert(scenes, id)
+	if onlyKey == nil then
+		local inventory: { [string]: { duration: number, analysisRevision: number, scenes: { string } } } = {}
+		for _, key in keys do
+			local analysis = TrackData[key]
+			assert(analysis ~= nil, "extract_numerics: shipped track has no analysis: " .. key)
+			local config = EclipseShow.config(deps.manifest, deps.kit, TrackData, key, analysis.duration, dark, fail)
+			assert(config.ok, "extract_numerics: no configuration: " .. key)
+			local scenes: { string } = {}
+			if config.ok then
+				local specs = config.value.specs
+				for _, id: ShowTypes.SceneId in config.value.scenes do
+					if id ~= ShowNames.SceneId.Baseline and specs ~= nil and specs[id] ~= nil then
+						table.insert(scenes, id)
+					end
 				end
 			end
+			table.sort(scenes)
+			inventory[key] = { duration = analysis.duration, analysisRevision = analysis.revision, scenes = scenes }
 		end
-		table.sort(scenes)
-		inventory[key] = { duration = analysis.duration, analysisRevision = analysis.revision, scenes = scenes }
+		print(RECORD .. json({
+			venueId = venue.Id,
+			keys = keys,
+			tracks = inventory,
+			kind = PreparedTypes.Kind,
+			schemaVersion = PreparedTypes.SchemaVersion,
+			inputVersion = PreparedTypes.InputVersion,
+		}))
 	end
-	print(RECORD .. json({
-		venueId = venue.Id,
-		keys = keys,
-		tracks = inventory,
-		kind = PreparedTypes.Kind,
-		schemaVersion = PreparedTypes.SchemaVersion,
-		inputVersion = PreparedTypes.InputVersion,
-	}))
-	if mode == MODE_COVERAGE or ((mode == MODE_FIRST or mode == MODE_ORACLE) and venue.Id ~= FIRST_VENUE) then
+	if
+		mode == MODE_COVERAGE
+		or only == ONLY_NONE
+		or ((mode == MODE_FIRST or mode == MODE_ORACLE) and venue.Id ~= FIRST_VENUE)
+	then
 		continue
 	end
 	for _, key in keys do
+		if onlyKey ~= nil and key ~= onlyKey then
+			continue
+		end
 		if (mode == MODE_FIRST or mode == MODE_ORACLE) and key ~= FIRST_TRACK then
 			continue
 		end

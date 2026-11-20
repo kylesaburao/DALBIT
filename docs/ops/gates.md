@@ -45,7 +45,7 @@ parallel on one machine-wide pool of thread slots, `/private/tmp/moonlight-full-
 (`studio/gates/machine_lock.py`): 2 slots per core over CPU cores minus 2 ("What I intended was
 MAX_CPU_CORES - 2 parallel "threads" could be happening at the same time, instead of an insane 1 thread at a given
 time", the user, 2026-11-01; doubled by "Increase the builder lock limit to 2x what it is now", the luau checkers, the user,
-2026-11-02), shared by every worktree and taken with `fcntl.flock`, so a killed run frees
+2026-11-02); the Rust tools take 3 slots per core, 48 on an 18-core machine ("increase test slot cap to 48", the user, 2026-11-19), and the Python users take slots 0 to 31 of the same pool), shared by every worktree and taken with `fcntl.flock`, so a killed run frees
 its slots. One slot is one running heavy process: each suite process (full and `--only`
 runs alike), the code-quality gate's one-shot sourcemap and each of its luau-lsp
 processes, and each dump of `rave_golden.sh` and `eclipse_proofs.sh`. Every suite builds its own Kit, Plan and temp files (its own `mktemp -d`, never
@@ -68,7 +68,7 @@ plain switch. A delivery's final numerics generation and proofs run on the plain
 from the VM's once its operand passes 2^53, so a difference is caught before anything ships:
 
 ```
-python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --plain
+tools/rs/bin/numerics generate --plain
 tools/rs/bin/numerics check --plain
 sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>
 ```

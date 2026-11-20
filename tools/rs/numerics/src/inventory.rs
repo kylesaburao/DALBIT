@@ -1,5 +1,5 @@
-//! generate_numerics.py `directory_inventory` and `verify_modules`: the generated folder holds exactly the manifest's
-//! modules, as regular files, each with its recorded size and sha256, and their total is the recorded `moduleBytes`.
+//! The generated folder's inventory and the manifest's check of it (generate_numerics.py `directory_inventory` and
+//! `verify_modules`): the generated folder holds exactly the manifest's modules, as regular files, each with its recorded size and sha256, and their total is the recorded `moduleBytes`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -12,9 +12,10 @@ use crate::error::{self, Result};
 use crate::names::{OUTPUT, keys};
 use crate::py;
 
-/// The generated folder's files and sizes by name, checked against the `expected` names: an unlisted file, or a
-/// missing one, fails (a directory or link in it fails first, in the folder's own order).
-pub fn directory_inventory(output: &Path, expected: &[String]) -> Result<BTreeMap<String, u64>> {
+/// The generated folder's files and sizes by name, checked against the `expected` names: an unlisted file fails, and a
+/// missing one unless `allow_missing` (a generation about to write them); a directory or link in it fails first, in the
+/// folder's own order.
+pub fn directory_inventory(output: &Path, expected: &[String], allow_missing: bool) -> Result<BTreeMap<String, u64>> {
     let mut actual = BTreeMap::new();
     if output.exists() {
         let entries = fs::read_dir(output).map_err(|e| error::os(&e, Some(output)))?;
@@ -42,7 +43,7 @@ pub fn directory_inventory(output: &Path, expected: &[String]) -> Result<BTreeMa
         .collect();
     missing.sort_unstable();
     missing.dedup();
-    if !extras.is_empty() || !missing.is_empty() {
+    if !extras.is_empty() || (!missing.is_empty() && !allow_missing) {
         return error::value(format!(
             "generated directory inventory mismatch; unlisted={} missing={} actual_mapped_bytes={}; no files removed",
             py::repr_strs(&extras),
@@ -58,7 +59,7 @@ pub fn verify_modules(repo: &Path, metadata: &Value) -> Result<u64> {
     let modules = py::get(metadata, keys::MODULES)?;
     let names: Vec<String> = py::iter(modules)?.iter().map(py::str_of).collect();
     let output = repo.join(OUTPUT);
-    let actual = directory_inventory(&output, &names)?;
+    let actual = directory_inventory(&output, &names, false)?;
     for name in &names {
         let row = py::get(modules, name)?;
         let content = py::read_bytes(&output.join(name))?;
