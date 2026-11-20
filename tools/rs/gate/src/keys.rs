@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use cache::{Fingerprint, FingerprintBuilder};
+use cache::{ENTRY_SUFFIX, FINGERPRINT_HEX_LEN, Fingerprint, FingerprintBuilder};
 
 use crate::analyze::{Target, relpath};
 use crate::deps::graph::Content;
@@ -20,7 +20,13 @@ const LINT_KEY: &str = "gate.lint.v1";
 /// The domain of the Luau config files' fingerprint.
 const LUAU_CONFIG: &str = "gate.luau-config.v2";
 /// The domain of an item name's hash.
-const ITEM: &str = "gate.item.v1";
+const ITEM: &str = "gate.item.v2";
+/// The key's leading hex digits that end an item's name ([`item`]).
+const KEY_TAG_LEN: usize = 16;
+/// Joins the parts of an item's name.
+const ITEM_SEPARATOR: char = '-';
+/// Joins an entry file's item and key (`<item>.<key hex>.bin`, the cache's entry name).
+const ENTRY_SEPARATOR: char = '.';
 /// The Luau config file luau-lsp reads in a file's folder and every folder above it, unless a folder's
 /// [`ROBLOXRC`] stands in for it.
 pub const LUAURC: &str = ".luaurc";
@@ -130,18 +136,75 @@ pub fn lint_key(global: &Fingerprint, path: &str, content: Content) -> Fingerpri
     add_content(FingerprintBuilder::new(LINT_KEY).fingerprint(global).str(path), content).finish()
 }
 
-/// A cache item's name: its kind, then a hash of the path (an encoded path can pass the cache's item length).
-pub fn item(kind: &str, path: &str) -> String {
+/// A file's entries of one kind: the kind, then a hash of the path (an encoded path can pass the cache's item length).
+pub fn family(kind: &str, path: &str) -> String {
     format!(
-        "{kind}-{}",
+        "{kind}{ITEM_SEPARATOR}{}",
         FingerprintBuilder::new(ITEM).str(kind).str(path).finish().to_hex()
     )
+}
+
+/// A cache item's name: the file's [`family`], then the key's first [`KEY_TAG_LEN`] hex digits. Each key is its own
+/// item, so a write, which deletes its item's other entries, leaves the file's entries at other keys (the base's
+/// beside the tree's, another worktree's) in place; `store` bounds how many a family keeps.
+pub fn item(kind: &str, path: &str, key: &Fingerprint) -> String {
+    let hex = key.to_hex();
+    format!("{}{ITEM_SEPARATOR}{}", family(kind, path), &hex[..KEY_TAG_LEN])
+}
+
+/// The [`family`] of a cache entry's file name written for an [`item`]; `None` for any other name.
+pub fn family_of_entry(file_name: &str) -> Option<&str> {
+    let stem = file_name.strip_suffix(ENTRY_SUFFIX)?;
+    let (item, key) = stem.rsplit_once(ENTRY_SEPARATOR)?;
+    let (family, tag) = item.rsplit_once(ITEM_SEPARATOR)?;
+    let (kind, hash) = family.split_once(ITEM_SEPARATOR)?;
+    let ours = [ANALYZE_ITEM, LINT_ITEM].contains(&kind)
+        && is_hex(hash, FINGERPRINT_HEX_LEN)
+        && is_hex(tag, KEY_TAG_LEN)
+        && is_hex(key, FINGERPRINT_HEX_LEN)
+        && key.starts_with(tag);
+    ours.then_some(family)
+}
+
+/// Whether `text` is `len` lowercase hex digits (a fingerprint's form).
+fn is_hex(text: &str, len: usize) -> bool {
+    text.len() == len && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::temp::TempDir;
+
+    #[test]
+    fn an_item_names_its_key_and_its_entry_names_its_family() {
+        let key = |text: &str| FingerprintBuilder::new(ITEM).str(text).finish();
+        let (one, two) = (key("one"), key("two"));
+        let fam = family(ANALYZE_ITEM, "studio/a/M.luau");
+        assert_ne!(
+            item(ANALYZE_ITEM, "studio/a/M.luau", &one),
+            item(ANALYZE_ITEM, "studio/a/M.luau", &two)
+        );
+        assert_ne!(fam, family(LINT_ITEM, "studio/a/M.luau"));
+        let entry = format!(
+            "{}.{}{ENTRY_SUFFIX}",
+            item(ANALYZE_ITEM, "studio/a/M.luau", &one),
+            one.to_hex()
+        );
+        assert_eq!(family_of_entry(&entry), Some(fam.as_str()));
+        let mismatched = format!(
+            "{}.{}{ENTRY_SUFFIX}",
+            item(ANALYZE_ITEM, "studio/a/M.luau", &one),
+            two.to_hex()
+        );
+        assert_eq!(family_of_entry(&mismatched), None, "the tag is the key's");
+        assert_eq!(
+            family_of_entry(&format!("{fam}.{}{ENTRY_SUFFIX}", one.to_hex())),
+            None,
+            "an untagged item"
+        );
+        assert_eq!(family_of_entry(&format!("{entry}.1-0.tmp")), None, "a temp file");
+    }
 
     #[test]
     fn configs_cover_only_the_folders_above_the_paths() {

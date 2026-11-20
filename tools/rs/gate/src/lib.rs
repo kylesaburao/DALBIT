@@ -74,10 +74,13 @@
 //!
 //! Two kinds of entry live in the one shared cache, `cache/gate/` at the main checkout's root (docs/ops/rules.md
 //! "Computed-result cache", "One place, shared"; `cache::Cache::open_shared`), which every worktree and job reads
-//! and writes: written atomically, read only on an exact key, each write deleting the item's older entries:
-//! - `analyze-<hash of the target's repo-relative path>`: one luau-lsp target's analyze record, a count or
-//!   too-complex;
-//! - `lint-<hash of the path>`: one scope file's selene errors, selene warnings and StyLua hunks.
+//! and writes: written atomically and read only on an exact key. Each key of a file is its own item, so the base's
+//! entries and the tree's (and other worktrees') stand side by side; a file keeps the newest
+//! [`store::KEEP_PER_FILE`] of each kind, and a run trims the files it wrote:
+//! - `analyze-<hash of the target's repo-relative path>-<the key's first hex digits>`: one luau-lsp target's analyze
+//!   record, a count or too-complex;
+//! - `lint-<hash of the path>-<the key's first hex digits>`: one scope file's selene errors, selene warnings and
+//!   StyLua hunks.
 //!
 //! Nothing else is cached: strict, literals and any_casts are read from the file every run; a failed or timed-out
 //! luau-lsp run, a file that doesn't parse, and every file of a selene or StyLua run that reported a run-level
