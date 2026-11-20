@@ -1,8 +1,8 @@
 #!/bin/sh
 # The container's start (docker/Dockerfile ENTRYPOINT; docker/compose.yaml): as root it makes the volume mount points
-# writable and re-runs itself as the image's user; as that user it registers the Studio MCP bridge for Claude Code,
-# installs the PATH binaries when missing or their crate sources changed, sets Blender's path or says it is skipped,
-# then runs the command.
+# writable and re-runs itself as the image's user; as that user it links the wrappers' cargo targets into the cache
+# volume, registers the Studio MCP bridge for Claude Code, installs the PATH binaries when missing or their crate
+# sources changed, sets Blender's path or says it is skipped, then runs the command.
 set -u
 MAIN=${MOONLIGHT_MAIN:-$PWD}
 STAMPS=$HOME/.cache/moonlight-installed
@@ -13,6 +13,10 @@ if [ "$(id -u)" = 0 ]; then
   chown moon:moon "$MAIN/cache" /home/moon 2>/dev/null
   exec setpriv --reuid=moon --regid=moon --init-groups env HOME=/home/moon "$0" "$@"
 fi
+
+# the wrappers' shared cargo targets (/private/tmp/moonlight-rs-target) live inside the cache volume: the prebuilt cache
+# hard-links binaries into them, which works only within one mount, and they then survive runs
+mkdir -p "$MAIN/cache/moonlight-rs-target" && ln -sfn "$MAIN/cache/moonlight-rs-target" /private/tmp/moonlight-rs-target
 
 # the tools/rs tree's git id stamps each install: a binary is rebuilt only when it is missing or the tree changed
 TREE=$(git -C "$PWD" rev-parse HEAD:tools/rs 2>/dev/null)
