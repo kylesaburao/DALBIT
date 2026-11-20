@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1
 # The Linux image for this repository (brief 84, docs/ops/container.md): everything the repo runs, each piece pinned.
 # The repo is mounted, never copied (docker/compose.yaml). Owns: the base and apt snapshot, the toolchains and tools
-# (Rust with the Windows cross target, luau, luau-lsp, rojo, Claude Code, Blender on amd64 only), the pinned Python packages, the macOS /private/tmp
-# mirror, the non-root user and docker/entrypoint.sh. Every download is sha checked; to move a pin, change its ARG.
+# (Rust with the Windows cross target, luau, luau-lsp, rojo, the GitHub CLI, Claude Code, Blender on amd64 only), the
+# pinned Python packages, the macOS /private/tmp mirror, the non-root user and docker/entrypoint.sh. Every download is
+# sha checked; to move a pin, change its ARG.
 #
 # Build: docker compose -f docker/compose.yaml build   (needs MOONLIGHT_ROOT set, see compose.yaml)
 
@@ -72,6 +73,9 @@ ARG STYLUA_VERSION=2.6.0
 ARG STYLUA_SHA256_ARM64=8e67539e5fdf7a81cd03cf592b0df18d3bb96ee17a5ea5d9bf67b86387b903b0
 ARG STYLUA_SHA256_AMD64=a485f72bbfa22e4642e77a84b5edc2611a5cab7477b34e2e709dd8f78e919895
 ARG SELENE_REV=77986ebb6bd5ef9406b5dc5b6fb13cb972550833
+ARG GH_VERSION=2.103.3
+ARG GH_SHA256_ARM64=ee32df2323c8847f5fac6cb6b4b69ca75828e9329a8f22f677021f7b3306ce63
+ARG GH_SHA256_AMD64=4c806978ffce1cec70853302a56d70ac6da4f19bae7adca4e1a8ab00633dd91d
 ARG CLAUDE_VERSION=2.1.329
 ARG CLAUDE_SHA512_ARM64=2221b9ba6153a120955aa075944b31c702312a0c4f5f26770d153dd79bfc278073e50dc9a6c94cd1ec359b9c9a4fe9455c13ef6319ac1208b45c8ebc5c7343d0
 ARG CLAUDE_SHA512_AMD64=fa7e25bb5b9b600a74d98d17fcc0149f1c3dc98e921c767bec5f88a16f95d3056816e888f68a5d1fa8287e37f5e205c908460c4cda64b3b1a7d62f1765328058
@@ -99,10 +103,11 @@ RUN pip install --no-cache-dir numpy==2.5.4 matplotlib==3.11.2 Pillow==13.0.0
 COPY --from=luau /usr/local/bin/luau /usr/local/bin/luau-analyze /usr/local/bin/
 COPY --from=blender /opt/blender /opt/blender
 
-# luau-lsp, rojo, stylua and Claude Code, each from its pinned release, checked before use
+# luau-lsp, rojo, stylua, the GitHub CLI (git's push credentials: `gh auth setup-git`) and Claude Code, each from its
+# pinned release, checked before use
 RUN set -eu; \
-    if [ "$TARGETARCH" = amd64 ]; then L=x86_64; R=x86_64; C=x64; SY=x86_64; LS=$LUAU_LSP_SHA256_AMD64; RS=$ROJO_SHA256_AMD64; CS=$CLAUDE_SHA512_AMD64; YS=$STYLUA_SHA256_AMD64; \
-    else L=arm64; R=aarch64; C=arm64; SY=aarch64; LS=$LUAU_LSP_SHA256_ARM64; RS=$ROJO_SHA256_ARM64; CS=$CLAUDE_SHA512_ARM64; YS=$STYLUA_SHA256_ARM64; fi; \
+    if [ "$TARGETARCH" = amd64 ]; then L=x86_64; R=x86_64; C=x64; SY=x86_64; LS=$LUAU_LSP_SHA256_AMD64; RS=$ROJO_SHA256_AMD64; CS=$CLAUDE_SHA512_AMD64; YS=$STYLUA_SHA256_AMD64; G=amd64; GS=$GH_SHA256_AMD64; \
+    else L=arm64; R=aarch64; C=arm64; SY=aarch64; LS=$LUAU_LSP_SHA256_ARM64; RS=$ROJO_SHA256_ARM64; CS=$CLAUDE_SHA512_ARM64; YS=$STYLUA_SHA256_ARM64; G=arm64; GS=$GH_SHA256_ARM64; fi; \
     mkdir /dl; cd /dl; \
     curl -fsSL -o stylua.zip "https://github.com/JohnnyMorganz/StyLua/releases/download/v${STYLUA_VERSION}/stylua-linux-$SY.zip"; \
     echo "$YS  stylua.zip" | sha256sum -c -; unzip -q stylua.zip -d stylua; install -m 755 stylua/stylua /usr/local/bin/; \
@@ -110,6 +115,8 @@ RUN set -eu; \
     echo "$LS  lsp.zip" | sha256sum -c -; unzip -q lsp.zip -d lsp; install -m 755 lsp/luau-lsp /usr/local/bin/; \
     curl -fsSL -o rojo.zip "https://github.com/rojo-rbx/rojo/releases/download/v${ROJO_VERSION}/rojo-${ROJO_VERSION}-linux-$R.zip"; \
     echo "$RS  rojo.zip" | sha256sum -c -; unzip -q rojo.zip -d rojo; install -m 755 rojo/rojo /usr/local/bin/; \
+    curl -fsSL -o gh.tgz "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_$G.tar.gz"; \
+    echo "$GS  gh.tgz" | sha256sum -c -; tar xzf gh.tgz; install -m 755 gh_${GH_VERSION}_linux_$G/bin/gh /usr/local/bin/; \
     curl -fsSL -o cc.tgz "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-$C/-/claude-code-linux-$C-${CLAUDE_VERSION}.tgz"; \
     echo "$CS  cc.tgz" | sha512sum -c -; tar xzf cc.tgz; install -m 755 package/claude /usr/local/bin/claude; \
     cd /; rm -rf /dl
