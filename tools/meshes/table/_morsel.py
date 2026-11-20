@@ -21,6 +21,7 @@ the piece as its modeller built it in one boolean (no closing or seating first).
 log gets a line per closing and per cut ("m7 ...").
 
     Cut(whole, soft_rim, drop_loose, sliver, keep, inset)  how a bite is cut; PARTS (the default), SOFT_RIM, WHOLE
+    banchan_colours(ctx, kind)                 a banchan kind's slot colours for this morsel
     banchan_piece(ctx, name, key, seed, count, apart, lift, smooth, align, tint) -> (obj, inside material): a
                                                banchan kind's piece
     plated_owner(food)                         the plated helper module serving a menu key
@@ -34,13 +35,13 @@ log gets a line per closing and per cut ("m7 ...").
     remove_parts(obj, prefix, below)           removes the loose parts whose material is named `prefix`...
     with_constant(mat, attribute, value)       a copy of mat reading a point attribute as a constant
     crisp_cut(obj, inside)                     the edges round the cut faces (material `inside`) shade sharp
-    held_stages(ctx, make, maps, uniform, lay_flat, cut, press, finish) tags one mesh per bite stage from
+    held_stages(ctx, make, maps, uniform, lay_flat, cut, press, finish, fill) tags one mesh per bite stage from
                                                make(name) -> (obj, inside)
     plated_stages(ctx, lay_flat, cut, finish)  held_stages over plated_piece: a per-food module's whole build
     close_solid(obj)                           welds obj, caps each open rim and turns every face outward
     settle_bits(obj, drop_loose)               seats each loose part on what is under it (drops one on nothing)
     complete_uv(obj)                           keeps obj's own UVs when they cover every face, else smart-unwraps it
-    fit_to_box(obj, box, press)                turns, scales and moves obj into a dumped stage box
+    fit_to_box(obj, box, press, fill)          turns, scales and moves obj into a dumped stage box
     bite_solid(obj, share, seed, inside, cut)  cuts the bite from obj
 """
 import importlib
@@ -154,6 +155,13 @@ def _tone(rgb, step):
     return [min(max(c + step, 0), 255) for c in rgb]
 
 
+def banchan_colours(ctx, kind):
+    """{slot: sRGB 0-255} of a banchan kind's piece for this morsel (_banchan_look.colours on its banchan)."""
+    from . import _banchan_look
+
+    return _banchan_look.colours(_Variant(ctx, banchan_finish(ctx)), kind)
+
+
 def _heading(part, slot):
     """The plan angle from a banchan Part's middle to the middle of its faces in material slot `slot`."""
     idx = sorted({i for f, m in zip(part.faces, part.mat) if m == slot for i in f})
@@ -172,7 +180,7 @@ def banchan_piece(ctx, name, key, seed, count=1, apart=0.0, lift=0.0, smooth=0, 
     from . import _banchan, _banchan_kinds, _banchan_look, _field
 
     kind = _banchan_kinds.KINDS[key](ctx.values, ctx.values["Models"])
-    colours = _banchan_look.colours(_Variant(ctx, banchan_finish(ctx)), kind)
+    colours = banchan_colours(ctx, kind)
     for slot, (toward, share) in (tint or {}).items():
         colours[slot] = [a + (b - a) * share for a, b in zip(colours[slot], colours[toward])]
     parts = []
@@ -671,11 +679,13 @@ def _axis(plan):
     return c, v[:, int(np.argmax(w))]
 
 
-def fit_to_box(obj, box, press=False):
+def fit_to_box(obj, box, press=False, fill=False):
     """Turns obj's long plan axis onto the box's longer plan side, scales it uniformly to the largest size that fits
     inside the box, centres it on the box in plan and stands it on the box's floor. box: a dumped stage box
     (Roblox). press: it is scaled to fit the box in plan alone, then pressed down to the box's height if it stands
-    taller (a wad of leaves that would otherwise fit by its height and lose most of the footprint)."""
+    taller (a wad of leaves that would otherwise fit by its height and lose most of the footprint). fill: each plan
+    side is scaled to the box's own and the height by the smaller of the two, then pressed down the same way (a sheet
+    narrower for its length than the parts' piece)."""
     geometry.bake_transform(obj)
     lo, hi = np.array(box["min"]), np.array(box["max"])
     blo = np.array([lo[0], -hi[2], lo[1]])  # Blender (x, -z, y)
@@ -688,8 +698,14 @@ def fit_to_box(obj, box, press=False):
     ca, sa = math.cos(turn), math.sin(turn)
     p = co[:, :2] - c
     co[:, :2] = np.column_stack([p[:, 0] * ca - p[:, 1] * sa, p[:, 0] * sa + p[:, 1] * ca])
-    if press:
+    if fill:
+        k = size[:2] / np.maximum(np.ptp(co[:, :2], axis=0), 1e-9)
+        co[:, 0] *= k[0]
+        co[:, 1] *= k[1]
+        co[:, 2] *= float(k.min())
+    elif press:
         co *= float(np.min(size[:2] / np.maximum(np.ptp(co[:, :2], axis=0), 1e-9)))
+    if fill or press:
         tall = np.ptp(co[:, 2])
         if tall > size[2]:
             co[:, 2] *= size[2] / tall
@@ -986,12 +1002,13 @@ def bite_solid(obj, share, seed, inside, cut=PARTS):
     return obj
 
 
-def held_stages(ctx, make, maps=MAPS, uniform=None, lay_flat_bits=False, cut=PARTS, press=False, finish=None):
+def held_stages(ctx, make, maps=MAPS, uniform=None, lay_flat_bits=False, cut=PARTS, press=False, finish=None,
+                fill=False):
     """One tagged mesh per bite stage with pieces: make(name) -> (obj, inside) builds the whole piece afresh (the same
     piece each call), closed, seated (lay_flat_bits: thin standing parts laid down first; a WHOLE cut takes the piece
-    as built, neither closed nor seated), fitted to the stage's box (press: see fit_to_box) and bitten by the stage's
-    share as `cut` says. finish(obj, inside, stage), if given, runs on each bitten stage's mesh last (its cut faces use
-    `inside`)."""
+    as built, neither closed nor seated), fitted to the stage's box (press, fill: see fit_to_box) and bitten by the
+    stage's share as `cut` says. finish(obj, inside, stage), if given, runs on each bitten stage's mesh last (its cut
+    faces use `inside`)."""
     out = []
     for stage, share in _held.bitten_stages(ctx):
         obj, inside = make(ctx.mesh_name(stage))
@@ -1002,7 +1019,7 @@ def held_stages(ctx, make, maps=MAPS, uniform=None, lay_flat_bits=False, cut=PAR
                 lay_flat(obj)
             settle_bits(obj, drop_loose=False)
         complete_uv(obj)
-        fit_to_box(obj, parts_box(ctx, stage), press)
+        fit_to_box(obj, parts_box(ctx, stage), press, fill)
         if share > 0:
             bite_solid(obj, share, BITE_SEED, inside, cut)
         for p in obj.data.polygons:
