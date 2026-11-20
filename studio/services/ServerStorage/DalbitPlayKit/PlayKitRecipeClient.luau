@@ -35,7 +35,7 @@ local PlayKitStaged = require("./PlayKitStaged")
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
 
 local Names = PlayKitRecipeNames
-local DETAIL = Kit.Food.Detail
+local DETAIL, MENU = Kit.Food.Detail, Kit.Food.Menu
 local CLASS =
 	{ Model = "Model", Surface = "SurfaceGui", Text = "TextLabel", Remote = "RemoteEvent", PlayerGui = "PlayerGui" }
 
@@ -115,14 +115,46 @@ local function readGui(req: { [string]: any }): GuiReply
 	return { found = #surfaces > 0, surfaces = surfaces }
 end
 
+type OrderReply = PlayKitRecipeRules.OrderSnap
+
+-- fires an order as the MENU panel does and reports the server's answer to its seq
+local function readOrder(req: { [string]: any }): OrderReply
+	local folder = ReplicatedStorage:FindFirstChild(MENU.Folder)
+	local remotes = if folder ~= nil then folder:FindFirstChild(MENU.RemotesName) else nil
+	local found = if remotes ~= nil then remotes:FindFirstChild(MENU.RemoteOrder) else nil
+	if found == nil or not found:IsA(CLASS.Remote) then
+		return { sent = false, answered = false, taken = false, why = "no " .. MENU.RemoteOrder .. " remote" }
+	end
+	local order = found :: RemoteEvent
+	if type(req.key) ~= "string" or type(req.items) ~= "table" or type(req.seq) ~= "number" then
+		return { sent = false, answered = false, taken = false, why = "an order needs a key, items and a seq" }
+	end
+	local timeoutS = if type(req.timeoutS) == "number" then req.timeoutS else Names.Timeout.Model
+	local answered, taken = false, false
+	local connection = order.OnClientEvent:Connect(function(seq: any, ok: any)
+		if seq == req.seq then
+			answered, taken = true, ok == true
+		end
+	end)
+	order:FireServer(req.key, req.items, req.seq)
+	local deadline = os.clock() + timeoutS
+	while not answered and os.clock() < deadline do
+		task.wait(Names.Timeout.Poll)
+	end
+	connection:Disconnect()
+	return { sent = true, answered = answered, taken = taken, why = nil }
+end
+
 local function answer(remote: RemoteEvent, id: any, req: any)
-	local reply: PlayKitRecipeRules.ModelSnap | GuiReply
+	local reply: PlayKitRecipeRules.ModelSnap | GuiReply | OrderReply
 	if type(req) ~= "table" then
 		reply = { found = false, why = "bad request", parts = {} }
 	elseif req.kind == Names.Kind.Model then
 		reply = readModel(req)
 	elseif req.kind == Names.Kind.Gui then
 		reply = readGui(req)
+	elseif req.kind == Names.Kind.Order then
+		reply = readOrder(req)
 	else
 		reply = { found = false, why = "unknown kind " .. tostring(req.kind), parts = {} }
 	end
