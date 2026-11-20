@@ -2549,3 +2549,8 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
 - **2026-11-20, a movable folder.** The user: "Please generalize the file and folder paths in this repo, as I want to be
   able to move the folder in the future". No absolute home paths; paths are relative to the checkout or `$MOONLIGHT_ROOT`
   (`docs/ops/rules.md` "No absolute paths"); brief 84 item 7, owner linux.
+
+- **2026-11-20, the wrappers' same-file guard.** On Linux, GNU mv fails when the protected `tools/rs/bin/code_quality`
+  wrapper (and `mhold`, `run_suites`) moves an unchanged binary onto itself. The user: "Yes, I'll apply it
+  (Recommended)": a guard skips the mv when the two are the same file, no change on the Mac; rust writes the apply
+  script for the protected wrapper and fixes its own two wrappers directly.
