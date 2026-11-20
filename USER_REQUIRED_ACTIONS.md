@@ -63,11 +63,12 @@ the preview has the piece's own shape; (2) take a meat piece at its best: PERFEC
 piece; (3) a new wrap shows NEW WRAP and appears in the MOON panel's WRAPS tab; (4) OWNED lists your cosmetics and the
 TONGS case shows its items; (5) with a second player at your table, pour for them: it pours.
 
-**Brief 72 pass 2 uploads (two folders; bulk-import each under the DALBIT group, names exactly as in its
+**Brief 72 pass 2 uploads (three folders; bulk-import each under the DALBIT group, names exactly as in its
 `upload_list.md`; images need Image ids):**
-1. `$MOONLIGHT_ROOT/uploads/tools-74/`: the new house chopsticks and scissors (8 files).
-2. `$MOONLIGHT_ROOT/uploads/reupload-uv/`: replacements for the tray scissors, the dipping dish and the service tray
-   (15 files; their textures were mapped wrong). Its list names the old upload each replaces.
+1. `$MOONLIGHT_ROOT/uploads/tools-74/`: the new house chopsticks (3 files).
+2. `$MOONLIGHT_ROOT/uploads/reupload-uv/`: replacements for the dipping dish and the service tray (9 files; their
+   textures were mapped wrong). Its list names the old upload each replaces.
+3. `$MOONLIGHT_ROOT/uploads/scissors-fix/`: the rebuilt house scissors and the tool tray with its scissors (9 files).
 Then export the Creator dashboard's asset list as CSV and give the director its path; `tools/rs/bin/idfill` fills the ids.
 
 ## Coming (not ready yet)
