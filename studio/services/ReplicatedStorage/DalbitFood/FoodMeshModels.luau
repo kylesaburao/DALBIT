@@ -43,7 +43,8 @@
 --       transparency: no Transparency or attribute is written
 --   FoodMeshModels.isVessel(part, keepAttribute) -> boolean   what a worn flair replaces: on a dressed model a part with
 --       VesselAttribute, on a parts model a part without keepAttribute (FoodModels.ATTR.Keep)
---   FoodMeshModels.meshedIn(held) -> Model?   the dressed model of a held copy: the copy itself, else a child Model of it
+--   FoodMeshModels.meshedIn(held) -> Model?   the dressed model of a held copy: a child Model of it (the chopsticks' morsel, whose bite stages
+--       show), else the copy itself
 --   FoodMeshModels.bitten(model) -> boolean   a dressed model's item shows its bites as stages (FoodMeshRules.driver is
 --       PREFIX.Bites); false for a parts model or an item with no bite stages (a slab meat standing for a long piece)
 --   FoodMeshModels.shorten(model, share)   a dressed grill meat at `share` (0..1) of its cut's length, as FoodMeat.meat's
@@ -575,13 +576,13 @@ function FoodMeshModels.isVessel(part: BasePart, keepAttribute: string): boolean
 end
 
 function FoodMeshModels.meshedIn(held: Instance): Model?
-	if held:IsA(CLASS.Model) and held:GetAttribute(MESH.ItemAttribute) ~= nil then
-		return held :: Model
-	end
 	for _, c in held:GetChildren() do
 		if c:IsA(CLASS.Model) and c:GetAttribute(MESH.ItemAttribute) ~= nil then
 			return c :: Model
 		end
+	end
+	if held:IsA(CLASS.Model) and held:GetAttribute(MESH.ItemAttribute) ~= nil then
+		return held :: Model
 	end
 	return nil
 end

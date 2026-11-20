@@ -55,13 +55,13 @@ local HeldTools = { flairs = {} }
 local MESHED, NO_BITES = "TestMeshItem", "TestNoBites"
 local MeshModels = { log = {} }
 function MeshModels.meshedIn(held)
-	if held:GetAttribute(MESHED) ~= nil then
-		return held
-	end
 	for _, c in held:GetChildren() do
 		if c:GetAttribute(MESHED) ~= nil then
 			return c
 		end
+	end
+	if held:GetAttribute(MESHED) ~= nil then
+		return held
 	end
 	return nil
 end
@@ -983,6 +983,22 @@ test("a meshed held food keeps its size across its bite stages, restaged to the 
 			eq(p.Size, sizes[p.Name], p.Name .. " keeps its size")
 		end
 	end
+end)
+
+test("a dressed held root with no bite stages restages its bitten meshed child, not the root", function()
+	local world = newWorld()
+	local char = character(CFrame.new(0, 0, 0))
+	assert(world.hold(char, heldEntry(MESHED_RECIPE)) ~= nil, "held")
+	local copy = char:FindFirstChild(V.HeldName)
+	copy:SetAttribute(NO_BITES, true)
+	local morsel = Instance.new("Model")
+	morsel.Name = PART.Morsel
+	morsel:SetAttribute(MESHED, "test_morsel")
+	morsel.Parent = copy
+	table.clear(MeshModels.log)
+	eq(world.trimHeld(Stage.again(char), 1 / 3, 1), true, "shown at 1 left")
+	eq(#MeshModels.log, 1, "one restage")
+	eq(MeshModels.log[1].model, morsel, "the morsel is restaged")
 end)
 
 test("a meshed held food with no bite stages is scaled at each bite as a parts one is, never restaged", function()
