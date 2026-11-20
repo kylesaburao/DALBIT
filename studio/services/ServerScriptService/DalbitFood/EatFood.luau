@@ -129,10 +129,10 @@ export type FoodWorld = {
 	consume: (entry: Entry) -> (),
 	holdFood: (char: Diner, source: Entry, utensil: string?, kind: string?) -> Entry?, -- a Hand.UTENSIL; its Hand.ITEM
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
-	-- the bites (EatHeldModel's in the game): C3's BitesLeft, the held food trimmed to a scale of its full size, a held
-	-- dish's copy at a level
+	-- the bites (EatHeldModel's in the game): C3's BitesLeft, the held food trimmed to a scale of its full size and its
+	-- bites left (a meshed food shows that bite stage), a held dish's copy at a level
 	setBitesLeft: (char: Diner, left: number?) -> (),
-	trimHeld: (char: Diner, scale: number) -> boolean,
+	trimHeld: (char: Diner, scale: number, left: number) -> boolean,
 	heldLevel: (entry: Entry, level: string) -> (),
 	keepBites: (entry: Entry, left: number?) -> (),
 	keptBites: (entry: Entry) -> number?,
@@ -458,7 +458,7 @@ local function biteInto(s: Shared, d: Deps, holder: Diner, eater: Diner, act: st
 	else
 		world.setBitesLeft(holder, step.left)
 		local scale = step.scale
-		if scale ~= nil and not world.trimHeld(holder, scale) then
+		if scale ~= nil and not world.trimHeld(holder, scale, step.left) then
 			s.warnOnce(TRIM_WARNING, "a bite of " .. tostring(item) .. " has no held model to show on")
 		end
 	end
@@ -793,7 +793,7 @@ local function holdBites(s: Shared, d: Deps, char: Diner, rec: HeldRecord)
 	end
 	local left = total - rec.bites
 	s.world.setBitesLeft(char, left)
-	if left < total and d.Rules.VESSEL[kind] ~= true and not s.world.trimHeld(char, left / total) then
+	if left < total and d.Rules.VESSEL[kind] ~= true and not s.world.trimHeld(char, left / total, left) then
 		s.warnOnce(TRIM_WARNING, "a half-eaten " .. tostring(rec.item) .. " has no held model to show on")
 	end
 end
