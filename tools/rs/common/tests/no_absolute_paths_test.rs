@@ -1,19 +1,22 @@
 //! No file of the repo's tree holds an absolute home path (docs/ops/rules.md "No absolute paths", the user, 2026-11-20:
 //! "Please generalize the file and folder paths in this repo, as I want to be able to move the folder in the future"):
-//! a macOS or Linux home folder, a name and a slash. The tree is what discovery lists (tracked files, and untracked
+//! a macOS or Linux home folder, a name and a slash. The tree is what discovery lists (whichsuites' TREE_LISTING) (tracked files, and untracked
 //! ones not ignored). The failure names each file and line found. The files allowed to hold one are frozen Python, which
 //! no edit may touch (docs/ops/rules.md "Tooling is Rust"): [`ALLOWED`], exactly. Run by studio/gates/tests/
 //! no_absolute_paths.sh, which which_suites selects for a change to any file.
-//! Run: tools/rs/check.sh (cargo test -p whichsuites --test no_absolute_paths_test)
+//! The tree is listed with git (`ls-files --cached --others --exclude-standard`).
+//! Run: tools/rs/check.sh (cargo test -p common --test no_absolute_paths_test)
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;
 use std::path::PathBuf;
 
-use whichsuites::closures::Repo;
+use std::process::Command;
 
 /// The home folders' parents, each written in two pieces so this file never holds one itself.
 const HOME_PARENTS: [&str; 2] = [concat!("/Us", "ers/"), concat!("/ho", "me/")];
+/// The listing of the tree.
+const TREE_LISTING: [&str; 4] = ["ls-files", "--cached", "--others", "--exclude-standard"];
 /// The frozen Python that holds one: a fixture and a default path of scripts no edit may touch.
 const ALLOWED: [&str; 2] = [
     "docs/detail-notes/seoul/s1-handover/tp5build/gen_dryrun.py",
@@ -50,10 +53,19 @@ fn the_matcher_flags_a_home_path_and_passes_a_relative_one() {
 #[test]
 fn no_file_holds_an_absolute_home_path() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let repo = Repo::open(&root).unwrap();
+    let listed = Command::new("git")
+        .args(TREE_LISTING)
+        .current_dir(&root)
+        .output()
+        .expect("git runs");
+    assert!(listed.status.success(), "git ls-files failed");
+    let files: Vec<String> = String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .map(str::to_owned)
+        .collect();
     let mut found: Vec<String> = Vec::new();
-    for path in repo.files.iter().filter(|p| !ALLOWED.contains(&p.as_str())) {
-        let Ok(bytes) = fs::read(repo.path.join(path)) else {
+    for path in files.iter().filter(|p| !ALLOWED.contains(&p.as_str())) {
+        let Ok(bytes) = fs::read(root.join(path)) else {
             continue;
         };
         if bytes.contains(&0) {
