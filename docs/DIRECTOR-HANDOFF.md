@@ -162,3 +162,8 @@ Every earlier live state, pause and close-up is in `DIRECTOR-HANDOFF-history.md`
 - Brief 72 pass 2 live in MOONLIGHT (2026-11-20, main 13ec58374, area file afeb34adb): templates 594/594/572; Play
   passed 5 of 5 (service tray by live state, its capture too dark). 18 bulk-import leftover Models removed from
   Workspace's root (the user's yes). Untraced: console `rbxassetid://203785492` type mismatch (predates the turn).
+- Brief 84 done through item 10 (main c9e57f4ea, 2026-11-20): the Windows desktop runs a visible Claude in WSL2 Ubuntu,
+  session `windows` (Remote Control), set up by `docker/wsl-setup.sh` (ALL PASS there), Studio MCP direct via
+  `cmd.exe /c mcp.bat`, TestPlace4 served on 34876 and connected; TestPlace5 open there, not served. The Mac keeps
+  MOONLIGHT and TestPlace1-3 (`docs/ops/two-machines.md`). Placeholder `tools/rs/common/src/machine_lock/landing/.serve-keep`
+  in the main checkout (untracked): remove it and the empty folder once 34872's serve is stopped.
