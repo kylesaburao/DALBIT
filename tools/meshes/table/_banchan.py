@@ -528,7 +528,7 @@ def stage_keeps(kind, eatable, src_stages, portions):
     out, before = {}, n
     for s in sorted(src_stages, key=lambda s: -int(s["value"])):
         left = int(s["value"])
-        keep = int(round(n * shares.get(left, left / portions)))
+        keep = int(round(n * shares[left] if left in shares else n * left / portions))
         if getattr(kind, "fit_tops", False) and 0 < left < portions:
             top = s["box"]["max"][1] + FIT_TOL
             while keep > 1 and eatable[n - keep].top > top:
