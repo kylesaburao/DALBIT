@@ -169,8 +169,8 @@ local function newWorld(withBus: boolean?)
 	function world.setBitesLeft(c, left)
 		c.BitesLeft = left
 	end
-	function world.trimHeld(c, scale)
-		c.scale = scale
+	function world.trimHeld(c, scale, left)
+		c.scale, c.trimLeft = scale, left
 		return true
 	end
 	function world.heldLevel(m, level)
@@ -338,6 +338,7 @@ test("eat: a banchan morsel is several bites; the dish loses one of its 6 portio
 		eq(me.HeldKind, "Food", "a bite left on the chopsticks")
 		eq(me.BitesLeft, total - 1)
 		eq(me.scale, (total - 1) / total, "the morsel shows the bite")
+		eq(me.trimLeft, total - 1, "the held model is told the bites left (a meshed one shows that bite stage)")
 		w.advance(1)
 		eq(w.eatUp(me), total - 1)
 		eq(me.BitesLeft, nil, "cleared with the hand")
@@ -501,6 +502,7 @@ test("feed: A's piece goes into B's mouth at the same table; B's hand is untouch
 	eq(piece.Parent, true, "a bite left in A's hand")
 	eq(a.BitesLeft, bitesOf(I.Piece) - 1, "the bite is off A's held piece")
 	eq(a.scale, (bitesOf(I.Piece) - 1) / bitesOf(I.Piece))
+	eq(a.trimLeft, bitesOf(I.Piece) - 1, "the held piece is told its bites left")
 	eq(b.BitesLeft, nil, "B holds a glass")
 	w.advance(1)
 	eq(

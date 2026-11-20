@@ -11,6 +11,10 @@
 -- one Tool's Unequipped and another's Equipped arrive in.
 -- Putting the Tool away (ctx.stow) clears the record without putting the item anywhere; its bites left stay on its
 -- entry.
+--   Whatever act moves the hand (a Use, the hand's own eat, a feed), the Tool follows it: after every act of a character
+-- with a tool out, its Tool's numbers are synced (ctx.listeners); a tool record that leaves the hand with its carried
+-- entry gone (eaten up, by any act) ends its carried item: no longer carried, its Tool dropped (world.dropTool) and
+-- the hold pose off (ctx.onRelease).
 --   One thing in hand (answers 61, 135): equipping a tool sets a hand-held item (the water bottle, a strip, a leaf)
 -- back where it came from (the hand's Return, else as a drop), and puts another tool out away first.
 --   While the character's Kit.Food.Tools.StowFoodAttribute is set (a dance or an emote), a food tool is not equipped: it
@@ -78,6 +82,8 @@ export type World = {
 	letGo: (char: Diner, entry: Entry) -> (),
 	-- the hold pose on or off
 	holdPose: (char: Diner, on: boolean) -> (),
+	-- the Tool destroyed (a carried item eaten up)
+	dropTool: (tool: any) -> (),
 	-- Humanoid:UnequipTools: whatever Tool is out goes back to the Backpack
 	unequip: (char: Diner) -> (),
 	-- the character's StowFoodAttribute
@@ -176,6 +182,33 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		world.setDipped(char, false)
 		world.setWrap(char, nil)
 	end
+
+	-- after any act, the tool out's numbers as the hand now has them
+	table.insert(ctx.listeners, function(char: Diner)
+		local carried = out(char)
+		if carried ~= nil then
+			sync(carried)
+		end
+	end)
+
+	-- a tool record leaving the hand with its entry gone: the item was eaten up, so its Tool goes with it
+	table.insert(ctx.onRelease, function(char: Diner, rec: EatHold.HeldRecord)
+		local entry = rec.source
+		local owner = world.ownerOf(char)
+		if rec.tool ~= true or entry == nil or entry.Parent ~= nil or owner == nil then
+			return
+		end
+		local carried = store.byEntry(owner, entry)
+		if carried == nil or not store.remove(owner, carried) then
+			return
+		end
+		local tool = carried.tool
+		carried.tool = nil
+		world.holdPose(char, false)
+		if tool ~= nil then
+			world.dropTool(tool)
+		end
+	end)
 
 	local function putAway(char: Diner): Carried?
 		local carried = out(char)

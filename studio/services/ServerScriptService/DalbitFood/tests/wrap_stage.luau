@@ -115,6 +115,13 @@ function methods.FindFirstChildOfClass(self, class)
 	end
 	return nil
 end
+function methods.GetChildren(self)
+	local out = {}
+	for _, c in unwrap(self).children do
+		table.insert(out, wrap(c))
+	end
+	return out
+end
 function methods.GetDescendants(self)
 	local out = {}
 	local function walk(r)

@@ -247,6 +247,27 @@ test("bites until a piece vanishes: its entry and its Tool go; every bite is the
 	eq(me.mealBites, 2, "two meal bites")
 end)
 
+test("a portion tool eaten up by the hand's own eat goes with its Tool; its bites left follow every bite", function()
+	local w = newWorld()
+	local me = player("a")
+	local plate = w.entry("Plate", "Plate", { FoodItem = "Tteok", Level = "full" })
+	eq(w.api.handPick(me, KEY, plate.Name), true)
+	local c = carried(w, me)
+	local tool = c.tool
+	local total = tool.attrs.total
+	assert(type(total) == "number" and total >= 2, "a morsel of two bites or more")
+	for n = 1, total - 1 do
+		eq(w.api.eatHeld(me), true, "bite " .. n)
+		eq(tool.attrs.left, total - n, "the Tool shows the hand's bites left after bite " .. n)
+		w.clock += 2
+	end
+	eq(w.api.eatHeld(me), true, "the last bite")
+	eq(tool.gone, true, "its Tool goes")
+	eq(carried(w, me), nil, "nothing carried")
+	eq(me.HeldKind, nil)
+	eq(me.pose, false, "the hold pose ends")
+end)
+
 test("a rice bowl eaten up vanishes too (answer 64)", function()
 	local w = newWorld()
 	local me = player("a")

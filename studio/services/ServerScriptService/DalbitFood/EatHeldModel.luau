@@ -19,16 +19,20 @@
 -- coloured from its dish shows (morselLook), warned once.
 --
 --   EatHeldModel.install(world, m)   adds to EatWorld's world: copies ([entry] = its held copy), holders ([entry] = the
---       character), holderOf(entry), setFill(entry, f) (the entry's Fill, shown on its copy), hold(char, entry) ->
+--       character), holderOf(entry), setFill(entry, f) (the entry's Fill, shown on its copy: a meshed copy restaged to
+--       it first, then every direct child carrying RelCF taken off its weld, moved by setFill and welded back),
+--       hold(char, entry) ->
 --       entry?, holdFood(char, source, utensil?, kind?) -> the chopsticks' Model? (HeldTools.chopsticks by
 --       world.flairOf(char), when ToolActs has set it; the item at the tips by kind, a Hand.ITEM; utensil kept for the
 --       callers' shape), holdWhole(char, entry, utensil?, kind?) -> entry? (holdFood's pair as the entry's held copy, as
 --       hold's: the entry Held, release and consume take the pair with it; a lifted grill piece's),
 --       release(char, record),
 --       consume(entry), rebuild(entry) -> boolean (the held copy built again from its entry); the bites (EatFood's):
---       setBitesLeft(char, left?) (Hand.ATTR.BitesLeft, C3), trimHeld(char, scale) -> shown (the held food at that
---       fraction of its full size: the piece or morsel on the utensil about its tip, or a whole copy about its held
---       part) and heldLevel(entry, level) (a held dish's copy at that Level, FoodModels.setLevel), keepBites(entry,
+--       setBitesLeft(char, left?) (Hand.ATTR.BitesLeft, C3), trimHeld(char, scale, left) -> shown (the held food at
+--       that fraction of its full size: the piece or morsel on the utensil about its tip, or a whole copy about its held
+--       part; a meshed one, FoodMeshModels.meshedIn, keeps its size and shows the bite stage of `left`, its bites left,
+--       through FoodMeshModels.restage on Hand.ATTR.EntryBitesLeft) and heldLevel(entry, level) (a held dish's copy at
+--       that Level, FoodModels.setLevel, a meshed one restaged to it), keepBites(entry,
 --       left?) and keptBites(entry) ->
 --       number? (Hand.ATTR.EntryBitesLeft: a half-eaten food's bites left on its entry); m is EatWorld.new's, with Hand
 --       (ReplicatedStorage.DalbitFood.Hand) when the hand is wired: a held glass's or bottle's Fill is also the
@@ -69,6 +73,7 @@
 local EatNames = require("./EatNames")
 local HeldSize = require("./HeldSize")
 local HeldTools = require("./HeldTools")
+local FoodMeshModels = require("../../ReplicatedStorage/DalbitFood/FoodMeshModels")
 local ToolGrip = require("./ToolGrip")
 
 local KIND, PART, RECIPE = EatNames.KIND, EatNames.PART, EatNames.RECIPE
@@ -153,8 +158,9 @@ function EatHeldModel.install(world: any, m: any)
 		return if entry:GetAttribute(A.Held) == true then holders[entry] else nil
 	end
 
-	-- the entry's Fill, shown on its held copy: the copy's liquid and foam are welded to its PrimaryPart, so they come
-	-- off for setFill to move them, and back on
+	-- the entry's Fill, shown on its held copy: a meshed copy shows the stage of it first (which hands the liquid and
+	-- its riders their RelCF); the copy's liquid and what rides on it (each direct child carrying RelCF) are welded to
+	-- its PrimaryPart, so they come off for setFill to move them, and back on
 	function world.setFill(entry: Entry, f: number)
 		TableItems.set(entry, { [A.Fill] = f })
 		local holder = holders[entry]
@@ -162,16 +168,20 @@ function EatHeldModel.install(world: any, m: any)
 			holder:SetAttribute(m.Hand.ATTR.Fill, f)
 		end
 		local copy = copies[entry]
+		if copy ~= nil then
+			FoodMeshModels.restage(copy, { [A.Fill] = f })
+		end
 		-- a look with no liquid of its own (the tower's coupe, built by DalbitBars) has no level to show
 		if copy == nil or copy:FindFirstChild(PART.Liquid) == nil then
 			return
 		end
 		local primary = copy.PrimaryPart
 		local loose: { Inst } = {}
-		for _, name in { PART.Liquid, PART.Foam } do
-			local p = copy:FindFirstChild(name)
-			local w = if p ~= nil then p:FindFirstChild(PART.HeldWeld) else nil
-			if p ~= nil and w ~= nil then
+		for _, p in copy:GetChildren() do
+			local w = if p ~= primary and p:GetAttribute(FoodModels.ATTR.RelCF) ~= nil
+				then p:FindFirstChild(PART.HeldWeld)
+				else nil
+			if w ~= nil then
 				w:Destroy()
 				table.insert(loose, p)
 			end
@@ -798,12 +808,18 @@ function EatHeldModel.install(world: any, m: any)
 	-- the held food at `scale` of its full size: the piece on the utensil about its tip, the plain morsel, else the
 	-- whole held copy about its held part; false when the character has no held model to show it on (EatFood warns),
 	-- or (warned) a piece with no tip kept on it
-	function world.trimHeld(char: Diner, scale: number): boolean
+	function world.trimHeld(char: Diner, scale: number, left: number): boolean
 		local mine = heldModel[char]
 		local held = if mine ~= nil and mine.Parent ~= nil then mine else char:FindFirstChild(V.HeldName)
 		local primary = if held ~= nil then held.PrimaryPart else nil
 		if held == nil or primary == nil then
 			return false
+		end
+		-- a meshed food shows its bite stage (sculpted smaller) at the size it was built
+		local meshed = FoodMeshModels.meshedIn(held)
+		if meshed ~= nil and m.Hand ~= nil then
+			FoodMeshModels.restage(meshed, { [m.Hand.ATTR.EntryBitesLeft] = left })
+			return true
 		end
 		local morsel = held:FindFirstChild(PART.Morsel)
 		if morsel ~= nil and morsel:IsA(CLASS.Part) then
@@ -839,6 +855,7 @@ function EatHeldModel.install(world: any, m: any)
 		local copy = copies[entry]
 		if copy ~= nil then
 			FoodModels.setLevel(copy, level)
+			FoodMeshModels.restage(copy, { [A.Level] = level })
 		end
 	end
 

@@ -35,8 +35,8 @@ local FoodSides = {}
 FoodSides.KIND = table.freeze({ Garlic = "garlic", Round = "round" })
 local KIND = FoodSides.KIND
 
--- The model names the new constructors give (FoodRecipes' recipes, Kit.Food.Table.SideRecipe and Kit.Food.Detail.Simple
--- use the same words)
+-- The model names the new constructors give, and FoodRecipes' recipe names (Kit.Food.Table.SideRecipe, Kit.Food.Detail
+-- .Simple and the generated FoodMeshes' selectors use the same words)
 FoodSides.NAME = table.freeze({
 	GarlicDish = "GarlicDish",
 	ScrapDish = "ScrapDish",
@@ -47,6 +47,17 @@ FoodSides.NAME = table.freeze({
 	Plate = "Plate",
 	Morsel = "Morsel",
 	Side = "Side",
+	Banchan = "Banchan",
+	SojuGlass = "SojuGlass",
+	BeerGlass = "BeerGlass",
+	SojuBottle = "SojuBottle",
+	MeatPlate = "MeatPlate",
+	StewPot = "StewPot",
+	BrownBottle = "BrownBottle",
+	WaterBottle = "WaterBottle",
+	GiftCard = "GiftCard",
+	KitchenCard = "KitchenCard",
+	Piece = "Piece",
 })
 local NAME = FoodSides.NAME
 

@@ -13253,6 +13253,31 @@ Kit.Food.Tray = {
 	Trays = 2,
 	Gap = Kit.Food.Models.StonePlate.Gap,
 }
+-- The table items' meshes at run time (brief 72; docs/detail-notes/72/runtime-switch.md section 1): the names
+-- ReplicatedStorage.DalbitFood.FoodMeshModels writes on a dressed model and its mesh parts, and the pseudo-recipes the
+-- generated FoodMeshes selects the grill slab's meat, the tray and the tablet by (no TableDetail recipe has them).
+-- Gameplay values on the server and every client; no Build or context constructor reads them.
+--   ItemAttribute    a dressed model's FoodMeshes item id (a parts model has none)
+--   StageAttribute   that model's shown stage
+--   StagesAttribute  a mesh part's stages, joined (FoodMeshRules.joinStages)
+--   T0Attribute      a mesh part's own transparency, shown at its stages
+--   TintAttribute    a tinted mesh part's last tint transparency (FoodMeshModels.paint), shown at its stages
+--   RelCFAttribute   a liquid's or rider's RelCF at table scale, handed to RelCF while its stage shows
+--   ParkedName       a liquid's name while its stage is hidden, so setFill finds only the shown stage's Liquid
+--   VesselAttribute  true on a flair slot's vessel mesh (the plate or cup a worn flair replaces)
+Kit.Food.Mesh = table.freeze({
+	ItemAttribute = "MeshItem",
+	StageAttribute = "MeshStage",
+	StagesAttribute = "MeshStages",
+	T0Attribute = "MeshT0",
+	TintAttribute = "MeshTint",
+	RelCFAttribute = "MeshRelCF",
+	ParkedName = "ParkedLiquid",
+	VesselAttribute = "MeshVessel",
+	SlabRecipe = "Slab",
+	TrayRecipe = "Tray",
+	TabletRecipe = "Tablet",
+})
 -- The hall DJ panel's DECKS disc (ReplicatedStorage.DalbitPlayer.MixPanel) stands among the right-edge discs (EdgeSlot),
 -- over PHOTO, present only while its LocalPlayer attribute EdgeDecksAttribute is true: the panel's client holds it true
 -- while the player owns a hall deck and the panel's layout draws no DECKS disc of its own. While the panel shows, its

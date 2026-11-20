@@ -9,6 +9,8 @@
 -- seat of a tablet place also carries its own MENU prompt (the tablet prompt's words and look, tagged
 -- Table.SeatPromptTag, shown to its occupant alone by ReplicatedStorage.DalbitFood.SeatMenuClient): its occupant's
 -- press opens MENU for the seat's key.
+-- Each tablet is dressed with its meshes where they are ready (FoodMeshModels.dress as Kit.Food.Mesh.TabletRecipe, brief
+-- 72: its Screen, ScreenRow parts and Tablet slab kept, the slab unseen, so the prompt and the screen client find them).
 -- Each tablet Model carries (6b3 C8) Table.ClassAttribute (Tables.classOf), TabletScreen.ATTR.TableNumber (a grill's
 -- Setting.numberOf; none at a tablet place), TabletScreen.ATTR.Screen (TableWatch.screenFor: MENU, ON ITS WAY while
 -- an order to the table is in progress, THANK YOU once a meal there asked for the check) and TabletScreen.ATTR.OrderLine
@@ -73,10 +75,16 @@ local SEP = ","
 
 -- the modules found here that FoodNames does not name: the tablet's screen names (ReplicatedStorage.DalbitFood) and the
 -- NPC runtime's job kinds (ServerScriptService.DalbitNpcs)
-local NAMES = table.freeze({ TabletScreen = "TabletScreen", MenuLayout = "MenuLayout", Service = "Service" })
+local NAMES = table.freeze({
+	TabletScreen = "TabletScreen",
+	MenuLayout = "MenuLayout",
+	Service = "Service",
+	FoodMeshModels = "FoodMeshModels",
+})
 -- their types, from their fixed places (a type only, never run)
 type TabletScreen = typeof(require(game.ReplicatedStorage.DalbitFood.TabletScreen))
 type MenuLayout = typeof(require(game.ReplicatedStorage.DalbitFood.MenuLayout))
+type FoodMeshModels = typeof(require(game.ReplicatedStorage.DalbitFood.FoodMeshModels))
 type Service = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
 type Spots = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 
@@ -108,6 +116,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	local TabletScreen = require(m.shared:WaitForChild(NAMES.TabletScreen)) :: TabletScreen
 	local SCREEN, SCREEN_ATTR = TabletScreen.SCREEN, TabletScreen.ATTR
 	local MenuLayout = require(m.shared:WaitForChild(NAMES.MenuLayout)) :: MenuLayout
+	local FoodMeshModels = require(m.shared:WaitForChild(NAMES.FoodMeshModels)) :: FoodMeshModels
 	local Spots = require(m.shared:WaitForChild(EatNames.MODULE.Spots)) :: Spots
 	-- the set-down keys LedgeSpots has written (the bare ledges' spots)
 	local ledgesWritten: LedgeSpots.Written = {}
@@ -188,6 +197,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		-- built unturned at its spot, then pivoted onto the CFrame (its pivot is its foot)
 		local x, y, z = world.planOf(at.Position)
 		local built = FoodModels.tablet(world.tabletsRoot, x, y, z, 0)
+		FoodMeshModels.dress(built.model, Kit.Food.Mesh.TabletRecipe, {})
 		built.model:PivotTo(at)
 		built.model.Name = PREFIX.Tablet .. key
 		built.model:SetAttribute(N.Key, key)

@@ -138,6 +138,17 @@ test("fill: the finished stage only at Fill 0; a part fill shows the stage at or
 	eq(stage(glass, { Fill = 1.5 }), "fill3", "over full clamps")
 end)
 
+test("fill: a third at the generated table's precision still shows its own stage", function()
+	local glass = item({ st("fill3", 1), st("fill2", 0.666667), st("fill1", 0.333333), st("fill0", 0) })
+	eq(stage(glass, { Fill = 1 / 3 }), "fill1", "a third is not rounded up a stage")
+	eq(stage(glass, { Fill = 2 / 3 }), "fill2", "two thirds is not rounded up a stage")
+	eq(
+		stage(glass, { Fill = 0.333333 + 1e-6 }),
+		"fill2",
+		"above a third by more than the rounding picks the next stage"
+	)
+end)
+
 test("shots: a bottle's Fill selects as a glass's does", function()
 	local bottle = item({ st("shots7", 1), st("shots6", 6 / 7), st("shots0", 0) })
 	eq(stage(bottle, { Fill = 0.9 }), "shots7")
@@ -238,6 +249,42 @@ test("itemFor: a prop's id is a selector of the live item it looks like, and sho
 	eq(Rules.itemFor(index, "prop_banchan_kimchi", {}), "banchan_kimchi")
 	eq(Rules.itemFor(index, "Banchan", { Food = 1 }), "banchan_kimchi")
 	eq(stage(dish, {}), "p6", "a prop has no entry attributes: the first stage")
+end)
+
+-- ---------------------------------------------------------------- lengths
+-- the shares are binary fractions, so a midpoint between two is exact and a tie is a real tie
+local FAMILY = item({ st("raw", 1) })
+FAMILY.lengths =
+	{ { id = "cut_short", share = 0.125 }, { id = "cut_mid", share = 0.25 }, { id = "cut_long", share = 0.5 } }
+
+test("nearestLength: the id whose share is nearest, at and between the shares", function()
+	eq(Rules.nearestLength(FAMILY, 0.125), "cut_short")
+	eq(Rules.nearestLength(FAMILY, 0.25), "cut_mid")
+	eq(Rules.nearestLength(FAMILY, 0.5), "cut_long")
+	eq(Rules.nearestLength(FAMILY, 0.2), "cut_mid", "nearer the mid")
+	eq(Rules.nearestLength(FAMILY, 0.15), "cut_short", "nearer the short")
+	eq(Rules.nearestLength(FAMILY, 0.4), "cut_long", "nearer the long")
+end)
+
+test(
+	"nearestLength: beyond the family's ends the end one; a tie goes to the longer, whatever the list's order",
+	function()
+		eq(Rules.nearestLength(FAMILY, 0), "cut_short")
+		eq(Rules.nearestLength(FAMILY, 1), "cut_long")
+		eq(Rules.nearestLength(FAMILY, 0.1875), "cut_mid", "halfway between short and mid")
+		eq(Rules.nearestLength(FAMILY, 0.375), "cut_long", "halfway between mid and long")
+		local reversed = item({ st("raw", 1) })
+		reversed.lengths =
+			{ { id = "cut_long", share = 0.5 }, { id = "cut_mid", share = 0.25 }, { id = "cut_short", share = 0.125 } }
+		eq(Rules.nearestLength(reversed, 0.375), "cut_long")
+	end
+)
+
+test("nearestLength: an item without lengths (or with an empty list) has none", function()
+	eq(Rules.nearestLength(item({ st("raw", 1) }), 0.3), nil)
+	local empty = item({ st("raw", 1) })
+	empty.lengths = {}
+	eq(Rules.nearestLength(empty, 0.3), nil)
 end)
 
 -- ---------------------------------------------------------------- uploads and placement

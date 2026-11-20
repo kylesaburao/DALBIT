@@ -49,11 +49,31 @@ local warnings = {}
 local HeldSize = Stage.load(hsSrc, "HeldSize", {}, {}, warnings)
 -- HeldTools stands in below (after the stand-in Kit): the chopsticks it builds, and the flair ids it was asked for
 local HeldTools = { flairs = {} }
+-- FoodMeshModels stands in (brief 72): a copy is meshed when it carries MESHED (the tests' own name); each restage and
+-- each setFill is logged in order (`log`), restage with the attributes it was given
+local MESHED = "TestMeshItem"
+local MeshModels = { log = {} }
+function MeshModels.meshedIn(held)
+	if held:GetAttribute(MESHED) ~= nil then
+		return held
+	end
+	for _, c in held:GetChildren() do
+		if c:GetAttribute(MESHED) ~= nil then
+			return c
+		end
+	end
+	return nil
+end
+function MeshModels.restage(model, attrs)
+	table.insert(MeshModels.log, { what = "restage", model = model, attrs = attrs })
+	return nil
+end
 local EatHeldModel = Stage.load(ehmSrc, "EatHeldModel", {
 	["./EatNames"] = EatNames,
 	["./HeldSize"] = HeldSize,
 	["./HeldTools"] = HeldTools,
 	["./ToolGrip"] = ToolGrip,
+	["../../ReplicatedStorage/DalbitFood/FoodMeshModels"] = MeshModels,
 }, {}, warnings)
 
 local V = {
@@ -141,6 +161,8 @@ end
 local NONE = table.freeze({}) -- TableItems.NONE: the attribute cleared
 local drinkLook, portionLook -- below
 local PORTION_RECIPE = "PortionRecipe" -- the stand-in recipe a carried portion's entry names
+local FOAM_RECIPE, MESHED_RECIPE = "FoamRecipe", "MeshedRecipe" -- a beer's look with its riders; a meshed food's look
+local foamLook, meshedLook -- below
 local seen = {} -- each portion recipe build's FoodItem, in order
 local builds = {} -- each recipe build the tips ask for: { recipe, attrs }, in order
 -- the recipes a carried item at the tips can be (EatNames.RECIPE's lays and the grill's Piece): each builds a piece
@@ -173,7 +195,20 @@ local function newWorld(players: any?)
 		A = A,
 		Kit = KIT,
 		Hand = Hand,
-		FoodModels = { ATTR = MODEL_ATTR },
+		FoodModels = {
+			ATTR = MODEL_ATTR,
+			-- logs the fill and, of the copy's children carrying RelCF, how many there are and how many are welded
+			setFill = function(model, f)
+				local riders, welded = 0, 0
+				for _, c in model:GetChildren() do
+					if c:GetAttribute(MODEL_ATTR.RelCF) ~= nil then
+						riders += 1
+						welded += if c:FindFirstChild(PART.HeldWeld) ~= nil then 1 else 0
+					end
+				end
+				table.insert(MeshModels.log, { what = "setFill", f = f, riders = riders, welded = welded })
+			end,
+		},
 		-- the Grill's attributes of a piece, under the tests' own names
 		Grill = {
 			encode = function(piece)
@@ -202,6 +237,10 @@ local function newWorld(players: any?)
 						if name == PORTION_RECIPE then
 							table.insert(seen, attrs[A.FoodItem])
 							return portionLook(attrs[A.FoodItem])
+						elseif name == FOAM_RECIPE then
+							return foamLook()
+						elseif name == MESHED_RECIPE then
+							return meshedLook()
 						elseif TIP_RECIPES[name] then
 							assert(attrs[A.Pivot] ~= nil, name .. " reads a Pivot")
 							table.insert(builds, { recipe = name, attrs = attrs })
@@ -859,6 +898,76 @@ test("the held chopsticks are the holder's cosmetic: toolModel's flairId, holdFo
 	end
 	world.holdFood(character(CFrame.identity), Instance.new("Folder"), nil)
 	eq(table.concat(HeldTools.flairs, ","), "chopsticks_copper,house,house,jade_chopsticks", "each pair's look")
+end)
+
+-- brief 72 (docs/detail-notes/72/runtime-switch.md 2.6): a held drink's fill and a meshed food's bites
+local FOAM_CROWN = "FoamCrown" -- FoodModelKit.PART's, a beer's head
+-- a beer's look: a glass, its liquid, its foam and its crown, each of the three with setFill's full pose
+function foamLook()
+	local model = drinkLook(2)
+	for i, name in { PART.Liquid, PART.Foam, FOAM_CROWN } do
+		local p = model:FindFirstChild(name)
+		if p == nil then
+			p = Instance.new("Part")
+			p.Name = name
+			p.Size = Vector3.new(0.8, 0.1, 0.8)
+			p.CFrame = CFrame.new(1, 3 + i * 0.1, 3)
+			p.Parent = model
+		end
+		p:SetAttribute(MODEL_ATTR.RelCF, CFrame.new(0, i * 0.1, 0))
+	end
+	return model
+end
+-- a meshed food's look: a drink look carrying MESHED
+function meshedLook()
+	local model = drinkLook(1)
+	model:SetAttribute(MESHED, "test_item")
+	return model
+end
+local function heldEntry(recipe)
+	local entry = Instance.new("Folder")
+	entry:SetAttribute(A.Recipe, recipe)
+	entry.Parent = Instance.new("Folder")
+	return entry
+end
+
+test("a held copy's setFill restages it, then moves its liquid and every rider off their welds, then welds them back", function()
+	local world = newWorld()
+	local char = character(CFrame.new(0, 0, 0))
+	local entry = heldEntry(FOAM_RECIPE)
+	assert(world.hold(char, entry) ~= nil, "held")
+	table.clear(MeshModels.log)
+	world.setFill(entry, 0.5)
+	eq(#MeshModels.log, 2, "a restage and a setFill")
+	eq(MeshModels.log[1].what, "restage", "restaged first")
+	eq(MeshModels.log[1].attrs[A.Fill], 0.5, "restaged to the fill")
+	eq(MeshModels.log[2].what, "setFill", "then filled")
+	eq(MeshModels.log[2].riders, 3, "the liquid, the foam and the crown carry RelCF")
+	eq(MeshModels.log[2].welded, 0, "none welded while setFill moves them")
+	local copy = char:FindFirstChild(V.HeldName)
+	for _, name in { PART.Liquid, PART.Foam, FOAM_CROWN } do
+		assert(copy:FindFirstChild(name):FindFirstChild(PART.HeldWeld) ~= nil, name .. " welded back")
+	end
+end)
+
+test("a meshed held food keeps its size across its bite stages, restaged to the bites left", function()
+	local world = newWorld()
+	local char = character(CFrame.new(0, 0, 0))
+	assert(world.hold(char, heldEntry(MESHED_RECIPE)) ~= nil, "held")
+	local copy = char:FindFirstChild(V.HeldName)
+	local sizes = {}
+	for _, p in copy:GetChildren() do
+		sizes[p.Name] = p.Size
+	end
+	for _, left in { 2, 1 } do
+		table.clear(MeshModels.log)
+		eq(world.trimHeld(Stage.again(char), left / 3, left), true, "shown at " .. left .. " left")
+		eq(#MeshModels.log, 1, "one restage")
+		eq(MeshModels.log[1].attrs[Hand.ATTR.EntryBitesLeft], left, "restaged to " .. left .. " bites left")
+		for _, p in copy:GetChildren() do
+			eq(p.Size, sizes[p.Name], p.Name .. " keeps its size")
+		end
+	end
 end)
 
 -- brief 40: the held copy at HeldScale, seated by its kept grip box, alike at every equip, back at table size dropped

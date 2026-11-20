@@ -11,9 +11,10 @@
 --       Service, its welds' name, the grate's and the MeatPlate kind (FoodRules.layPieces' piece kind)
 --   FoodTray.new(m, lay, deps?) -> FoodTray   m: { Kit, Tables, FoodModels, TableItems, shared (ReplicatedStorage.
 --       DalbitFood), npcs (ServerScriptService.DalbitNpcs), FoodBus?, root? (where a seat group's holder path starts;
---       default the DataModel) }; lay: FoodLay's; deps: { TableDetail, Spots, FoodModelKit?, JobKinds?, Clock? } (default:
---       required from m.shared by NAME; JobKinds Service.KIND from m.npcs' NAME.Service; Clock os.clock, the
---       kitchen's clock)
+--       default the DataModel) }; lay: FoodLay's; deps: { TableDetail, Spots, FoodModelKit?, FoodMeshModels?, JobKinds?,
+--       Clock? } (default: required from m.shared by NAME; JobKinds Service.KIND from m.npcs' NAME.Service; Clock
+--       os.clock, the kitchen's clock). Each tray is dressed with its meshes (FoodMeshModels.dress as
+--       Kit.Food.Mesh.TrayRecipe, brief 72: the Board kept) where they are ready; without FoodMeshModels it stays parts
 --   trayFor(ticket) -> { Model }        ticket: Kitchen's ticket record, of which it reads id, key, owner, items
 --       and payload (FoodLay.plan and FoodRules.layPieces read the last four). One or two unparented tray Models
 --       (FoodModels.tray, seeded by the ticket's id), each with PrimaryPart Board (FoodNames.TRAY.Base); every part
@@ -59,9 +60,17 @@ type Inst = any
 type TableDetail = typeof(require(game.ReplicatedStorage.DalbitFood.TableDetail))
 type Spots = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type FoodModelKit = typeof(require(game.ReplicatedStorage.DalbitFood.FoodModelKit))
+type FoodMeshModels = typeof(require(game.ReplicatedStorage.DalbitFood.FoodMeshModels))
 type Service = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
 
-export type Deps = { TableDetail: any, Spots: any, FoodModelKit: any?, JobKinds: any?, Clock: (() -> number)? }
+export type Deps = {
+	TableDetail: any,
+	Spots: any,
+	FoodModelKit: any?,
+	FoodMeshModels: FoodMeshModels?,
+	JobKinds: any?,
+	Clock: (() -> number)?,
+}
 
 -- the trays a ticket's latest trayFor filled and when
 export type Pickup = { at: number, trays: { Inst } }
@@ -85,6 +94,7 @@ FoodTrayModule.NAME = table.freeze({
 	TableDetail = "TableDetail",
 	Spots = "Spots",
 	FoodModelKit = "FoodModelKit",
+	FoodMeshModels = "FoodMeshModels",
 	Service = "Service",
 	Weld = "TrayWeld",
 	Grate = "Grate",
@@ -134,6 +144,7 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 			TableDetail = require(m.shared:WaitForChild(NAME.TableDetail)) :: TableDetail,
 			Spots = require(m.shared:WaitForChild(NAME.Spots)) :: Spots,
 			FoodModelKit = require(m.shared:WaitForChild(NAME.FoodModelKit)) :: FoodModelKit,
+			FoodMeshModels = require(m.shared:WaitForChild(NAME.FoodMeshModels)) :: FoodMeshModels,
 			JobKinds = if service ~= nil then service.KIND else nil,
 		}
 	end
@@ -213,6 +224,9 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 	local function newTray(opts: any, who: string): (Inst?, number)
 		local built = FoodModels.tray(nil, 0, 0, 0, 0, opts)
 		local model = built.model
+		if d.FoodMeshModels ~= nil then
+			d.FoodMeshModels.dress(model, Kit.Food.Mesh.TrayRecipe, {})
+		end
 		local boardPart = model:FindFirstChild(FoodNames.TRAY.Base)
 		if boardPart == nil then
 			say("FoodTray: " .. who .. ": the tray has no " .. FoodNames.TRAY.Base .. "; its pieces go untrayed")
