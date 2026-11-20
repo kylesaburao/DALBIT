@@ -4005,6 +4005,98 @@ local ITEMS: { [string]: Item } = {
 		models = {},
 		keep = { { name = "CardPanel", path = {}, show = false } },
 	},
+	held_chopsticks = {
+		select = { { recipe = "HeldChopsticks", attrs = {}, absent = {} } },
+		order = { "full" },
+		stages = {
+			full = {
+				value = 1,
+				meshes = {
+					{
+						name = "HouseChopsticksSteel",
+						mesh = "rbxassetid://107344155969189",
+						maps = {
+							color = "rbxassetid://130075660952534",
+							metalness = "rbxassetid://132606159783533",
+							normal = "rbxassetid://125858466231330",
+							roughness = "rbxassetid://92826574746410",
+						},
+						want = { "color", "metalness", "normal", "roughness" },
+						size = { x = 0.95, y = 0.018, z = 0.045 },
+						cf = {
+							pos = { x = 0.475, y = 0.009, z = -0.035 },
+							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+						},
+						role = "solid",
+					},
+					{
+						name = "HouseChopsticksSteel",
+						mesh = "rbxassetid://107344155969189",
+						maps = {
+							color = "rbxassetid://130075660952534",
+							metalness = "rbxassetid://132606159783533",
+							normal = "rbxassetid://125858466231330",
+							roughness = "rbxassetid://92826574746410",
+						},
+						want = { "color", "metalness", "normal", "roughness" },
+						size = { x = 0.95, y = 0.018, z = 0.045 },
+						cf = {
+							pos = { x = 0.475, y = 0.009, z = 0.035 },
+							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+						},
+						role = "solid",
+					},
+				},
+			},
+		},
+		models = {},
+		keep = {},
+	},
+	held_scissors = {
+		select = { { recipe = "HeldScissors", attrs = {}, absent = {} } },
+		order = { "full" },
+		stages = {
+			full = {
+				value = 1,
+				meshes = {
+					{
+						name = "HouseScissorsSteel",
+						mesh = "rbxassetid://73038344361060",
+						maps = {
+							color = "rbxassetid://100772746034500",
+							metalness = "rbxassetid://132606159783533",
+							roughness = "rbxassetid://136639728983183",
+						},
+						want = { "color", "metalness", "roughness" },
+						size = { x = 0.45072, y = 0.0375, z = 0.1056 },
+						cf = {
+							pos = { x = 0.15826, y = 0.01875, z = 0 },
+							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+						},
+						role = "solid",
+					},
+					{
+						name = "HouseScissorsGrips",
+						mesh = "rbxassetid://131319416866015",
+						maps = {
+							color = "rbxassetid://100772746034500",
+							metalness = "rbxassetid://91034645634654",
+							roughness = "rbxassetid://120733634763353",
+						},
+						want = { "color", "metalness", "roughness" },
+						size = { x = 0.27868, y = 0.03, z = 0.27196 },
+						cf = {
+							pos = { x = -0.17487, y = 0.015, z = 0 },
+							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
+						},
+						role = "solid",
+					},
+				},
+			},
+		},
+		models = {},
+		keep = {},
+	},
 	highball_glass = {
 		select = {
 			{ recipe = "HighballGlass", attrs = { FoodItem = "FullMoon" }, absent = {} },
@@ -19365,9 +19457,9 @@ local ITEMS: { [string]: Item } = {
 				meshes = {
 					{
 						name = "DipDishDish",
-						mesh = "rbxassetid://85548179997306",
+						mesh = "rbxassetid://106203667758834",
 						maps = {
-							color = "rbxassetid://89801085449165",
+							color = "rbxassetid://129097206160134",
 							metalness = "rbxassetid://91034645634654",
 							roughness = "rbxassetid://120733634763353",
 						},
@@ -19381,9 +19473,9 @@ local ITEMS: { [string]: Item } = {
 					},
 					{
 						name = "DipDishOil",
-						mesh = "rbxassetid://78359883014341",
+						mesh = "rbxassetid://120585195272464",
 						maps = {
-							color = "rbxassetid://89801085449165",
+							color = "rbxassetid://129097206160134",
 							metalness = "rbxassetid://91034645634654",
 							roughness = "rbxassetid://103257702283022",
 						},
@@ -19403,11 +19495,11 @@ local ITEMS: { [string]: Item } = {
 					},
 					{
 						name = "DipDishSauce",
-						mesh = "rbxassetid://131536981542872",
+						mesh = "rbxassetid://137095151020643",
 						maps = {
-							color = "rbxassetid://89801085449165",
+							color = "rbxassetid://129097206160134",
 							metalness = "rbxassetid://91034645634654",
-							normal = "rbxassetid://78373796421838",
+							normal = "rbxassetid://103615219245883",
 							roughness = "rbxassetid://120733634763353",
 						},
 						want = { "color", "metalness", "normal", "roughness" },
@@ -19433,11 +19525,11 @@ local ITEMS: { [string]: Item } = {
 				meshes = {
 					{
 						name = "ToolTrayBoard",
-						mesh = "rbxassetid://75677997896307",
+						mesh = "rbxassetid://106949537161386",
 						maps = {
-							color = "rbxassetid://134742506972191",
+							color = "rbxassetid://96958300653657",
 							metalness = "rbxassetid://91034645634654",
-							normal = "rbxassetid://122522820998874",
+							normal = "rbxassetid://104484516070325",
 							roughness = "rbxassetid://114557775188011",
 						},
 						want = { "color", "metalness", "normal", "roughness" },
@@ -19450,9 +19542,9 @@ local ITEMS: { [string]: Item } = {
 					},
 					{
 						name = "ToolTrayBand",
-						mesh = "rbxassetid://78983310949116",
+						mesh = "rbxassetid://77082865357600",
 						maps = {
-							color = "rbxassetid://134742506972191",
+							color = "rbxassetid://96958300653657",
 							metalness = "rbxassetid://132606159783533",
 							roughness = "rbxassetid://136639728983183",
 						},
@@ -19466,16 +19558,16 @@ local ITEMS: { [string]: Item } = {
 					},
 					{
 						name = "ToolTrayScissorSteel",
-						mesh = "rbxassetid://99612863048771",
+						mesh = "rbxassetid://137993566664238",
 						maps = {
-							color = "rbxassetid://134742506972191",
+							color = "rbxassetid://96958300653657",
 							metalness = "rbxassetid://132606159783533",
 							roughness = "rbxassetid://136639728983183",
 						},
 						want = { "color", "metalness", "roughness" },
-						size = { x = 0.44112, y = 0.0315, z = 0.05928 },
+						size = { x = 0.45072, y = 0.0375, z = 0.1056 },
 						cf = {
-							pos = { x = 0.13018, y = 0.05175, z = 0 },
+							pos = { x = 0.12326, y = 0.04875, z = 0 },
 							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
 						},
 						role = "solid",
@@ -19483,16 +19575,16 @@ local ITEMS: { [string]: Item } = {
 					},
 					{
 						name = "ToolTrayScissorGrips",
-						mesh = "rbxassetid://75472925443978",
+						mesh = "rbxassetid://72243422273795",
 						maps = {
-							color = "rbxassetid://134742506972191",
+							color = "rbxassetid://96958300653657",
 							metalness = "rbxassetid://91034645634654",
 							roughness = "rbxassetid://120733634763353",
 						},
 						want = { "color", "metalness", "roughness" },
-						size = { x = 0.29722, y = 0.03, z = 0.23465 },
+						size = { x = 0.27868, y = 0.03, z = 0.27196 },
 						cf = {
-							pos = { x = -0.2076, y = 0.045, z = 0 },
+							pos = { x = -0.20987, y = 0.045, z = 0 },
 							rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 },
 						},
 						role = "solid",
@@ -23181,11 +23273,11 @@ local ITEMS: { [string]: Item } = {
 				meshes = {
 					{
 						name = "ServiceTrayWood",
-						mesh = "rbxassetid://88605191367149",
+						mesh = "rbxassetid://79362433799346",
 						maps = {
-							color = "rbxassetid://93841850085488",
+							color = "rbxassetid://125518506600719",
 							metalness = "rbxassetid://91034645634654",
-							normal = "rbxassetid://79658569650730",
+							normal = "rbxassetid://104034273816798",
 							roughness = "rbxassetid://114557775188011",
 						},
 						want = { "color", "metalness", "normal", "roughness" },
@@ -23198,9 +23290,9 @@ local ITEMS: { [string]: Item } = {
 					},
 					{
 						name = "ServiceTrayBrass",
-						mesh = "rbxassetid://117282492528551",
+						mesh = "rbxassetid://89365696585710",
 						maps = {
-							color = "rbxassetid://93841850085488",
+							color = "rbxassetid://125518506600719",
 							metalness = "rbxassetid://132606159783533",
 							roughness = "rbxassetid://136639728983183",
 						},
