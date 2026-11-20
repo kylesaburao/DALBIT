@@ -87,7 +87,7 @@ its contract; `tools/rs/README.md` "gate"), run through the wrapper `tools/rs/bi
 the checkout's own target under the machine's shared build folder `/private/tmp/moonlight-rs-target`
 (`code_quality-trees/<checkout path, + for each />/target`) and runs it from the working directory, inside the repo: a per-file
 ratchet over every `.luau` file under `studio/` that git tracks (test files
-excluded). `studio/gates/code_quality_baseline.json` records each file's
+excluded), against the merge-base of HEAD and `origin/main` (`--base REV` compares with REV instead). It counts each file's
 `--!strict` first line, its literal-string name accesses (`GetAttribute("X")`,
 `WaitForChild("X")`, `FindFirstChild`, tags, `.Name == "X"`; comments and
 strings don't count), its `luau-lsp analyze` diagnostics on the file's own lines
@@ -96,13 +96,13 @@ from `rojo sourcemap default.project.json` written once per run; or `too-complex
 selene errors and warnings (`selene.toml`: the Roblox standard library in
 `roblox.yml` plus the rule's deprecated globals in `moonlight.yml`) and its
 StyLua check hunks (`stylua.toml`, check mode only). It fails a file missing
-from the baseline (a new file must be strict), a strict file that isn't, any
-count above its baseline, a file that becomes too complex to typecheck, and a
+from the base (a new file must be strict), a strict file that isn't, any
+count above its base count, a file that becomes too complex to typecheck, and a
 missing tool (`brew install luau selene stylua`). `--self-test` checks the
 counter and the strict check on fixtures.
 
-A migrated or new file is recorded by the landing: `tools/land.sh` runs the gate as `tools/rs/bin/code_quality --rebaseline`
-and commits the baseline on the branch when it changed (docs/BUILDER.md "Heavy runs" item 2).
+A raise the user accepts lives in the protected `studio/gates/code_quality_exceptions.txt`. `tools/land.sh` runs the gate once
+per landing, on the rebased tip, with no arguments (docs/BUILDER.md "Heavy runs" item 2).
 
 The gate itself is `tools/rs/bin/code_quality` with no arguments, and `--full` measures every file without the cache.
 Both are heavy runs: a Bash `run_in_background` job with a log (docs/BUILDER.md "Heavy runs"); `--self-test` is quick.
@@ -111,7 +111,7 @@ Counts only go down and `strict` only goes from false to true: a count that
 rose keeps its old value and fails. Nobody runs `--allow-raise`: only the user
 can accept a raise, and the hook denies the flag ([rules.md](rules.md) "No
 working around the gate"). Regenerate `roblox.yml` (`selene generate-roblox-std`) only in
-its own commit with a rebaseline, since a new API dump moves the selene counts.
+its own commit, since a new API dump moves the selene counts.
 
 - **Analyze in batches (the user, 2026-11-01).** "I want the lock to compass a batch for parallelism rather than
   waste trying to pipeline one script at a time." The gate's analyze step runs one `luau-lsp analyze` process per
@@ -138,12 +138,12 @@ its own commit with a rebaseline, since a new API dump moves the selene counts.
   (1) **incremental and cached**: it analyzes the changed files plus their reverse dependents (the sourcemap and require
   graph) and reuses every other file's result from `cache/`, keyed by a fingerprint of the file, its dependencies, the
   luau-lsp version, the definitions file and the configs (selene, StyLua, the gate's own); (2) **one pass per landing**:
-  the downward `--rebaseline` and the gate share one analysis. The checks, counts, ratchet, file list and baseline stay
+  the gate's ratchet and its checks share one analysis. The checks, counts, ratchet and file list stay
   exactly as they are. Before the switch: a full run and an incremental run at the same sha give byte-identical output,
   over at least five landed commits on main; after it, `--full` stays available and runs on demand. The switch commit
   moves the hook's protected paths ([rules.md](rules.md) "Hooks") to the Rust gate's files. Faster algorithms and runtime inside the
   runner are in scope ([rules.md](rules.md) "Tooling is Rust", the user's 2026-11-11 scope line) as long as the output stays byte-identical;
-  any change to the checks, counts, thresholds, file list, ratchet or baseline is still tampering.
+  any change to the checks, counts, thresholds, file list or ratchet is still tampering.
   **Changing the gate's own code** (`tools/rs/gate/`, its wrapper, which the hooks protect from every agent): b4 writes the
   change as a diff outside the tree with its parity evidence (a full and an incremental run byte-identical on five main
   shas, plus the change's own test); the director reviews it and puts it to the user; the user applies and commits it

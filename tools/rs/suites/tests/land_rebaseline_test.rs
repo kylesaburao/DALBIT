@@ -1,15 +1,13 @@
 //! `tools/land.sh`'s steps 3 and 4 for a code range: the checks (the plan, the gate, the suites) before the machine's
-//! landing lock, the gate step, which runs the gate as its downward `--rebaseline` and commits a changed baseline on
-//! the branch before the suites, and the catch-up under the lock when main moved, end to end on a fixture: a bare
-//! origin, a main checkout and a worktree on branch `feature` holding one commit, with stubs for the gate,
-//! which_suites, the suites, the hold reader, mcheck and the landing lock's holder (it prints land.sh's own
-//! LANDING_TAKEN and holds until its stdin ends, so the real mhold and the machine's landing queue are never touched).
-//! The driver sources land.sh's functions (every line before its trap loop) and points its tool constants at the
-//! stubs; the gate keeps land.sh's own arguments, so the stub fails unless it is given `--rebaseline`. The baseline
-//! sits at a fixture path, which the stub names in its `wrote` line as the gate does; the real gate and baseline are
-//! never run or touched. which_suites, the holder, the gate and the suites each append a line to one order file as
-//! they start, and land.sh's texts are read from land.sh rather than copied. The move stub, called by the suites stub
-//! or the holder (MOVE_AT_ENV), pushes one commit of main's (MOVE_ENV) to origin once, as another landing would.
+//! landing lock, the gate step, which runs the plain gate once, and the catch-up under the lock when main moved, end
+//! to end on a fixture: a bare origin, a main checkout and a worktree on branch `feature` holding one commit, with
+//! stubs for the gate, which_suites, the suites, the hold reader, mcheck and the landing lock's holder (it prints
+//! land.sh's own LANDING_TAKEN and holds until its stdin ends, so the real mhold and the machine's landing queue are
+//! never touched). The driver sources land.sh's functions (every line before its trap loop) and points its tool
+//! constants at the stubs; the gate keeps land.sh's own arguments, so the stub fails unless it is given none. The real
+//! gate is never run. which_suites, the holder, the gate and the suites each append a line to one order file as they
+//! start, and land.sh's texts are read from land.sh rather than copied. The move stub, called by the suites stub or
+//! the holder (MOVE_AT_ENV), pushes one commit of main's (MOVE_ENV) to origin once, as another landing would.
 //!
 //! - `a_code_range_runs_its_checks_before_the_lock`: the holder is called once, as `land <checkout> <branch>`, after
 //!   which_suites, the gate and the suites, and land.sh prints its LANDING_TAKEN line. Catches a lock held through the
@@ -21,15 +19,6 @@
 //!   rerun for moved code, or a stop.
 //! - `main_moved_a_file_the_branch_changed_rebases_clean_and_lands`: main edits a code file the branch also edits, in
 //!   another hunk, so the rebase merges both and lands with no rerun. Catches a stop on a shared file.
-//! - `main_moved_its_baseline_redoes_the_baseline_commit`: main changes the baseline while the branch carries the
-//!   landing's baseline commit, so under the lock land.sh drops that commit, rebases, reruns the gate's rebaseline once
-//!   and commits again, with no suites: one baseline commit, holding main's entry and the branch's. Catches a stop on
-//!   the baseline as a shared file, a redo before the rebase, a suites rerun, or a push of the stale commit.
-//! - `a_baseline_only_conflict_takes_mains_and_runs_the_gate_once`: the branch hand-edited the baseline in a commit of
-//!   its own and main changed the same line, so the rebase conflicts in the baseline alone; land.sh takes main's,
-//!   continues, runs the gate once (no suites) and lands one baseline commit holding main's entry.
-//! - `a_baseline_conflict_whose_gate_fails_stops`: the same conflict, but the recomputed gate fails, so the landing
-//!   stops at the gate with nothing pushed after main's commit.
 //! - `a_conflict_in_another_file_stops_naming_it`: main adds the branch's own code file, so the rebase conflicts in it
 //!   and the landing stops at step 4 naming it, with nothing pushed and no rerun.
 //! - `main_moved_without_rust_reruns_no_rust_check`: a branch that touches tools/rs/ runs its Rust check (a check.sh
@@ -38,9 +27,6 @@
 //! - `an_outside_page_on_a_stamped_tree_runs_the_rust_check`: main carries the Rust check and its tools/rs tree has a
 //!   stamp, and the branch changes only a page source that RUST_OUTSIDE lists, so step 3 runs the Rust check rather
 //!   than skipping it as proved. Catches a stamp of the tools/rs tree taken as proof for a source outside it.
-//! - `an_earlier_dry_runs_baseline_commit_is_redone`: a dry run leaves the landing's baseline commit on the branch; the
-//!   landing after it finds the baseline unchanged, and when main then moves the baseline it still drops that commit
-//!   and redoes it. Catches a baseline commit recognised only when this run made it, which stops as a shared file.
 //! - `main_moved_a_shared_doc_rebases_and_lands`: main edits a docs/ .md the branch also edits, in another hunk, so
 //!   land.sh rebases (the two edits merge) and pushes with no rerun.
 //! - `main_moved_with_docs_only_reruns_nothing`: main gains a docs/ .md commit, so land.sh rebases and pushes with no
@@ -48,13 +34,10 @@
 //! - `show_data_lands_with_a_note` and `deletes_and_adds_in_one_folder_land_with_a_note`: a range with a show manifest,
 //!   and one that deletes a file and adds another in one folder, each print a `note:` line and land, not stop for the
 //!   director. A folder that vanishes still stops (land_docs_test's `a_docs_folder_that_vanishes_needs_the_director`).
-//! - `a_new_file_at_zero_commits_the_baseline_and_lands`: the rebaseline adds a file at 0 and lowers a count, so one
-//!   commit of the baseline alone, BASELINE_SUBJECT naming both files, is on the branch when the suites run, and the
-//!   push carries it to origin's main.
-//! - `a_rise_stops_at_the_gate_with_no_commit` and `new_file_debt_stops_at_the_gate_with_no_commit`: the rebaseline
+//! - `a_rise_stops_at_the_gate_with_no_commit` and `new_file_debt_stops_at_the_gate_with_no_commit`: the gate
 //!   fails, so land.sh prints its FAIL line, stops at step 3, commits nothing and runs no suite.
-//! - `an_unchanged_baseline_makes_no_commit`: the rebaseline rewrites the same bytes, so the dry run goes on with no
-//!   commit.
+//! - `a_dry_run_runs_the_gate_once_and_commits_nothing`: a dry run calls the plain gate once, stops before the push and
+//!   leaves the branch as it was.
 //!
 //! Run: cargo test -p suites --test land_rebaseline_test
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -64,14 +47,9 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// land.sh's names for the texts the test reads: the baseline commit's subject, the holder's taken line and the stop
-/// when the holder ends first.
-const SUBJECT_KEY: &str = "BASELINE_SUBJECT=";
+/// land.sh's names for the texts the test reads: the holder's taken line and the stop when the holder ends first.
 const TAKEN_KEY: &str = "LANDING_TAKEN=";
 const ENDED_KEY: &str = "LANDING_ENDED=";
-/// The fixture's baseline: a path of the fixture's own, never the gate's.
-const BASELINE: &str = "gates/fixture_baseline.json";
-const BASELINE_TEXT: &str = "{\"studio/x/Old.luau\": 2}\n";
 const OLD_FILE: &str = "studio/x/Old.luau";
 const NEW_FILE: &str = "studio/x/New.luau";
 const BRANCH: &str = "feature";
@@ -87,13 +65,12 @@ const QUEUE_ENV: &str = "FIXTURE_QUEUE_LINE";
 const QUEUE_LINE: &str = "landing queue: position 2 of 2, held by 1 /fixture/other other";
 /// The case the gate stub plays.
 const CASE_ENV: &str = "FIXTURE_CASE";
-/// What main's moving commit changes (MOVE_DOCS, MOVE_CODE or MOVE_BASELINE), and the stub that makes it (`suites` or
+/// What main's moving commit changes (MOVE_DOCS, MOVE_CODE and the shared ones), and the stub that makes it (`suites` or
 /// `holder`).
 const MOVE_ENV: &str = "FIXTURE_MOVE";
 const MOVE_AT_ENV: &str = "FIXTURE_MOVE_AT";
 const MOVE_DOCS: &str = "docs";
 const MOVE_CODE: &str = "code";
-const MOVE_BASELINE: &str = "baseline";
 const MOVE_SHARED_DOC: &str = "shared-doc";
 const MOVE_SHARED_EDIT: &str = "shared-edit";
 const MOVE_SHARED_CODE: &str = "shared-code";
@@ -104,13 +81,9 @@ const SHARED_CODE: &str = "studio/x/Shared.luau";
 const SHARED_DOC_TEXT: &str = "a\nb\nc\nd\ne\nf\ng\n";
 const BRANCH_DOC_TEXT: &str = "a branch\nb\nc\nd\ne\nf\ng\n";
 const MERGED_DOC_TEXT: &str = "a branch\nb\nc\nd\ne\nf\ng main";
-/// The branch's hand edit of the baseline, which main's MOVE_BASELINE commit changes on the same line.
-const BRANCH_BASELINE_TEXT: &str = "{\"studio/x/Old.luau\": 1}\n";
-const BASELINE_EDIT_SUBJECT: &str = "feature: baseline edit";
 /// A show manifest (land.sh's SHOW_TOOLS folder) the branch adds, and a folder the branch deletes from and adds to.
 const SHOW_MANIFEST: &str = "docs/detail-notes/45-precomputed-shows/tools/x_manifest.json";
-/// main's own file in MOVE_CODE and MOVE_BASELINE, and the subject of its moving commit (`main: <move>`).
-const MAIN_FILE: &str = "studio/y/Main.luau";
+/// The subject of main's moving commit (`main: <move>`).
 const MOVE_SUBJECT: &str = "main: ";
 /// land.sh's Rust check as the branch carries it (land.sh runs `./tools/rs/check.sh`): a stub that records `rust` in
 /// the order file beside the worktree.
@@ -147,33 +120,14 @@ land "$@"
 const GATE_STUB: &str = r#"#!/bin/zsh
 print -r -- gate >> ${0:h:h}/order
 print -r -- "$*" >> ${0:h:h}/gate.calls
-[[ "$*" == --rebaseline ]] || { print -r -- "FAIL stub: given '$*', not --rebaseline"; exit 2 }
-b=gates/fixture_baseline.json
-# late-rise: passes until main's file is in the tree (after the catch-up's rebase), then fails like a rise
-[[ $FIXTURE_CASE == late-rise && -e studio/y/Main.luau ]] && FIXTURE_CASE=rise
+[[ -z "$*" ]] || { print -r -- "FAIL stub: given '$*', not no arguments"; exit 2 }
 case $FIXTURE_CASE in
-  enter)
-    print -r -- "ADDED studio/x/New.luau"
-    # main's own file keeps its entry, as the real gate measures the tree it is given
-    main_entry=""
-    [[ -e studio/y/Main.luau ]] && main_entry=', "studio/y/Main.luau": 0'
-    print -r -- "{\"studio/x/New.luau\": 0, \"studio/x/Old.luau\": 1$main_entry}" > $b
-    print -r -- "wrote $b"
-    print -r -- "RATCHET DOWN ONLY: no count rose and no new file carries debt; 1 entries lowered"
-    print -r -- "  lowered studio/x/Old.luau literals 2 -> 1"
-    ;;
-  same|ends|late-rise)
-    print -r -- '{"studio/x/Old.luau": 2}' > $b
-    print -r -- "wrote $b"
-    print -r -- "RATCHET DOWN ONLY: no count rose and no new file carries debt; 0 entries lowered"
-    ;;
   rise|debt)
     if [[ $FIXTURE_CASE == rise ]]; then
       print -r -- "FAIL literals studio/x/Old.luau: 2 -> 3"
     else
       print -r -- "FAIL new-debt studio/x/New.luau: new file carries debt literals 1"
     fi
-    print -r -- "$b NOT written: --rebaseline only lowers counts, and the failures above would not"
     print -r -- "totals: fixture"
     print -r -- "1 failures"
     exit 1
@@ -209,7 +163,7 @@ print -r -- "$LANDING_TAKEN"
 cat > /dev/null
 "#;
 /// Moves origin's main once, when called by the stub FIXTURE_MOVE_AT names: one commit from the fixture's main
-/// checkout, `main: <FIXTURE_MOVE>`, of a docs/ .md, a code file of main's own, or that file with its baseline entry.
+/// checkout, `main: <FIXTURE_MOVE>`, of a docs/ .md, a code file of main's own.
 /// Its git output goes nowhere, since the holder's stdout is land.sh's coprocess pipe.
 const MOVE_STUB: &str = r#"#!/bin/zsh
 root=${0:h:h}
@@ -223,10 +177,6 @@ case $FIXTURE_MOVE in
   shared-edit) print -l a b c d e f "g main" > studio/x/Shared.luau ;;
   shared-code) print -r -- "return 9" > studio/x/New.luau ;;
   code) mkdir -p studio/y; print -r -- "return 3" > studio/y/Main.luau ;;
-  baseline)
-    mkdir -p studio/y; print -r -- "return 3" > studio/y/Main.luau
-    print -r -- '{"studio/x/Old.luau": 2, "studio/y/Main.luau": 0}' > gates/fixture_baseline.json
-    ;;
 esac
 { git add -A && git commit -q -m "main: $FIXTURE_MOVE" && git push -q origin main } > /dev/null 2>&1
 "#;
@@ -266,7 +216,7 @@ fn constant(key: &str) -> String {
 }
 
 /// `program` in `dir` with git reading no user or system config, so the machine's settings can't change a fixture
-/// commit (land.sh's baseline commit included).
+/// commit .
 fn isolated(program: &str, dir: &Path) -> Command {
     let mut cmd = Command::new(program);
     cmd.current_dir(dir)
@@ -307,7 +257,6 @@ fn fixture(name: &str) -> Fixture {
     let wt = dir.join("wt");
     fs::create_dir_all(&main).unwrap();
     git(&main, &["init", "-q", "-b", "main"]);
-    write(&main.join(BASELINE), BASELINE_TEXT);
     write(&main.join(OLD_FILE), "--!strict\nreturn 1\n");
     git(&main, &["add", "-A"]);
     git(&main, &["commit", "-q", "-m", "base"]);
@@ -405,54 +354,12 @@ impl Fixture {
         git(&self.wt, &["commit", "-q", "-m", RUST_SUBJECT]);
     }
 
-    /// A branch commit that edits the baseline by hand, so main's baseline change conflicts with it.
-    fn add_baseline_edit(&self) {
-        write(&self.wt.join(BASELINE), BRANCH_BASELINE_TEXT);
-        git(&self.wt, &["add", "-A"]);
-        git(&self.wt, &["commit", "-q", "-m", BASELINE_EDIT_SUBJECT]);
-    }
-
     fn done(self) {
         fs::remove_dir_all(&self.dir).unwrap();
     }
 }
 
-#[test]
-fn a_new_file_at_zero_commits_the_baseline_and_lands() {
-    let f = fixture("enter");
-    let landing = f.land("enter", &[BRANCH]);
-    assert_eq!(landing.code, 0, "{}", landing.out);
-    assert!(
-        landing.out.contains(&format!("LANDED {BRANCH} on main")),
-        "{}",
-        landing.out
-    );
-    assert!(
-        landing.out.contains("gate: ALL PASS (baseline committed at "),
-        "{}",
-        landing.out
-    );
-    assert_eq!(f.gate_calls(), ["--rebaseline"]);
-    let subject = constant(SUBJECT_KEY);
-    assert_eq!(f.branch_subjects(), [subject.clone(), FEATURE_SUBJECT.to_owned()]);
-    let body = git(&f.wt, &["log", "-1", "--format=%b"]);
-    assert!(body.contains(&format!("entered at 0: {NEW_FILE}")), "{body}");
-    assert!(body.contains(&format!("went down: {OLD_FILE}")), "{body}");
-    assert_eq!(git(&f.wt, &["show", "--format=", "--name-only", "HEAD"]), BASELINE);
-    assert_eq!(
-        f.read(SUITES_SEEN).unwrap(),
-        format!("{subject}\n"),
-        "the suites ran after the commit, clean"
-    );
-    assert_eq!(
-        git(&f.origin, &["rev-parse", "main"]),
-        git(&f.wt, &["rev-parse", "HEAD"])
-    );
-    assert!(f.clean());
-    f.done();
-}
-
-/// A failing rebaseline: its FAIL line, the step 3 stop, no commit, no suite, nothing pushed.
+/// A failing gate: its FAIL line, the step 3 stop, no commit, no suite, nothing pushed.
 fn assert_stopped_at_the_gate(case: &str, fail_line: &str) {
     let f = fixture(case);
     let before = git(&f.wt, &["rev-parse", "HEAD"]);
@@ -467,7 +374,7 @@ fn assert_stopped_at_the_gate(case: &str, fail_line: &str) {
         "{}",
         landing.out
     );
-    assert_eq!(f.gate_calls(), ["--rebaseline"]);
+    assert_eq!(f.gate_calls(), [""]);
     assert_eq!(git(&f.wt, &["rev-parse", "HEAD"]), before);
     assert_eq!(f.branch_subjects(), [FEATURE_SUBJECT]);
     assert!(f.read(SUITES_SEEN).is_none(), "no suite runs after a failed gate");
@@ -490,8 +397,8 @@ fn new_file_debt_stops_at_the_gate_with_no_commit() {
 }
 
 #[test]
-fn an_unchanged_baseline_makes_no_commit() {
-    let f = fixture("same");
+fn a_dry_run_runs_the_gate_once_and_commits_nothing() {
+    let f = fixture("dry");
     let landing = f.land("same", &["--dry-run", BRANCH]);
     assert_eq!(landing.code, 0, "{}", landing.out);
     assert!(
@@ -501,12 +408,8 @@ fn an_unchanged_baseline_makes_no_commit() {
         "{}",
         landing.out
     );
-    assert!(
-        landing.out.contains("gate: ALL PASS (baseline unchanged)"),
-        "{}",
-        landing.out
-    );
-    assert_eq!(f.gate_calls(), ["--rebaseline"]);
+    assert!(landing.out.contains("gate: ALL PASS"), "{}", landing.out);
+    assert_eq!(f.gate_calls(), [""]);
     assert_eq!(f.branch_subjects(), [FEATURE_SUBJECT]);
     assert_eq!(f.read(SUITES_SEEN).unwrap(), format!("{FEATURE_SUBJECT}\n"));
     assert!(f.clean());
@@ -588,7 +491,7 @@ fn main_moved_with_disjoint_code_reruns_nothing() {
         "{}",
         landing.out
     );
-    assert_eq!(f.gate_calls(), ["--rebaseline"], "no gate rerun");
+    assert_eq!(f.gate_calls(), [""], "no gate rerun");
     f.done();
 }
 
@@ -603,43 +506,12 @@ fn main_moved_a_file_the_branch_changed_rebases_clean_and_lands() {
         "no rerun after the move: {}",
         landing.out
     );
-    assert_eq!(f.gate_calls(), ["--rebaseline"], "no gate rerun");
+    assert_eq!(f.gate_calls(), [""], "no gate rerun");
     assert_eq!(
         git(&f.origin, &["show", &format!("main:{SHARED_CODE}")]),
         MERGED_DOC_TEXT,
         "both edits"
     );
-    f.done();
-}
-
-#[test]
-fn main_moved_its_baseline_redoes_the_baseline_commit() {
-    let f = fixture("moved-baseline");
-    let landing = f.land_moving("enter", MOVE_BASELINE, "holder", &[BRANCH]);
-    assert_landed_on_the_moved_main(&f, &landing, MOVE_BASELINE);
-    assert_eq!(
-        f.order(),
-        ["which", "gate", "suites", &f.holder_line(), "move", "gate"],
-        "{}",
-        landing.out
-    );
-    assert_eq!(f.gate_calls(), ["--rebaseline", "--rebaseline"]);
-    let subject = constant(SUBJECT_KEY);
-    assert_eq!(
-        f.branch_subjects(),
-        [
-            subject.clone(),
-            FEATURE_SUBJECT.to_owned(),
-            format!("{MOVE_SUBJECT}{MOVE_BASELINE}")
-        ],
-        "one baseline commit, on the moved main"
-    );
-    assert_eq!(
-        git(&f.origin, &["show", &format!("main:{BASELINE}")]),
-        format!("{{\"{NEW_FILE}\": 0, \"{OLD_FILE}\": 1, \"{MAIN_FILE}\": 0}}"),
-        "main's entry and the branch's"
-    );
-    assert_eq!(f.read(SUITES_SEEN).unwrap(), format!("{subject}\n"));
     f.done();
 }
 
@@ -654,7 +526,7 @@ fn main_moved_with_docs_only_reruns_nothing() {
         "{}",
         landing.out
     );
-    assert_eq!(f.gate_calls(), ["--rebaseline"]);
+    assert_eq!(f.gate_calls(), [""]);
     f.done();
 }
 
@@ -705,38 +577,6 @@ fn an_outside_page_on_a_stamped_tree_runs_the_rust_check() {
     f.done();
 }
 
-#[test]
-fn an_earlier_dry_runs_baseline_commit_is_redone() {
-    let f = fixture("dry-then-land");
-    let dry = f.land("enter", &["--dry-run", BRANCH]);
-    assert_eq!(dry.code, 0, "{}", dry.out);
-    let subject = constant(SUBJECT_KEY);
-    assert_eq!(f.branch_subjects(), [subject.clone(), FEATURE_SUBJECT.to_owned()]);
-    let landing = f.land_moving("enter", MOVE_BASELINE, "holder", &[BRANCH]);
-    assert_landed_on_the_moved_main(&f, &landing, MOVE_BASELINE);
-    assert_eq!(
-        f.gate_calls(),
-        ["--rebaseline", "--rebaseline", "--rebaseline"],
-        "the dry run's gate, the landing's and the redo: {}",
-        landing.out
-    );
-    assert_eq!(
-        f.branch_subjects(),
-        [
-            subject,
-            FEATURE_SUBJECT.to_owned(),
-            format!("{MOVE_SUBJECT}{MOVE_BASELINE}")
-        ],
-        "one baseline commit, on the moved main"
-    );
-    assert_eq!(
-        git(&f.origin, &["show", &format!("main:{BASELINE}")]),
-        format!("{{\"{NEW_FILE}\": 0, \"{OLD_FILE}\": 1, \"{MAIN_FILE}\": 0}}"),
-        "main's entry and the branch's"
-    );
-    f.done();
-}
-
 /// A fixture whose main holds `path` and whose branch edits its first line in a second commit.
 fn shared_fixture(name: &str, path: &str) -> Fixture {
     let mut f = fixture(name);
@@ -768,61 +608,6 @@ fn main_moved_a_shared_doc_rebases_and_lands() {
         git(&f.origin, &["show", &format!("main:{SHARED_DOC}")]),
         MERGED_DOC_TEXT,
         "both edits"
-    );
-    f.done();
-}
-
-#[test]
-fn a_baseline_only_conflict_takes_mains_and_runs_the_gate_once() {
-    let f = fixture("conflict-baseline");
-    f.add_baseline_edit();
-    let landing = f.land_moving("enter", MOVE_BASELINE, "holder", &[BRANCH]);
-    assert_landed_on_the_moved_main(&f, &landing, MOVE_BASELINE);
-    assert_eq!(
-        f.order(),
-        ["which", "gate", "suites", &f.holder_line(), "move", "gate"],
-        "one gate call after the move, no suites: {}",
-        landing.out
-    );
-    assert_eq!(f.gate_calls(), ["--rebaseline", "--rebaseline"]);
-    assert_eq!(
-        git(&f.origin, &["show", &format!("main:{BASELINE}")]),
-        format!("{{\"{NEW_FILE}\": 0, \"{OLD_FILE}\": 1, \"{MAIN_FILE}\": 0}}"),
-        "main's entry and the branch's, from the one gate run on the rebased tip"
-    );
-    assert!(
-        landing
-            .out
-            .contains(&format!("main moved the baseline {BASELINE}: redoing the gate")),
-        "{}",
-        landing.out
-    );
-    f.done();
-}
-
-#[test]
-fn a_baseline_conflict_whose_gate_fails_stops() {
-    let f = fixture("conflict-baseline-fails");
-    f.add_baseline_edit();
-    let landing = f.land_moving("late-rise", MOVE_BASELINE, "holder", &[BRANCH]);
-    assert_eq!(landing.code, 1, "{}", landing.out);
-    assert!(
-        landing
-            .out
-            .contains("STOPPED at step 3: code-quality gate failed: 1 FAIL lines, exit 1"),
-        "{}",
-        landing.out
-    );
-    assert_eq!(
-        f.order(),
-        ["which", "gate", "suites", &f.holder_line(), "move", "gate"],
-        "{}",
-        landing.out
-    );
-    assert_eq!(
-        git(&f.origin, &["log", "-1", "--format=%s", "main"]),
-        format!("{MOVE_SUBJECT}{MOVE_BASELINE}"),
-        "nothing pushed after main's commit"
     );
     f.done();
 }
