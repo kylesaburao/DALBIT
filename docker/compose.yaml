@@ -22,6 +22,7 @@ services:
     image: moonlight-dev
     working_dir: ${MOONLIGHT_MAIN:-${MOONLIGHT_ROOT:?set MOONLIGHT_ROOT to the folder holding k-bbq-roblox}/k-bbq-roblox}
     user: root # the entrypoint drops to the image's user after preparing the volumes
+    init: true # a PID 1 that reaps orphans, as a host's init does (mjob's stop counts a zombie as alive with kill -0)
     stdin_open: true
     tty: true
     environment:
