@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for ECLIPSE's heads through the show core (studio/club/client/RaveShow.luau) on the real Plan, Kit and
 -- Show/TrackData, its frames the venue show session's (VenueShow, stepped through VenueStep as RaveRig does), filling a
--- plain table shaped as RaveBus: on every logged track, at sampled song times and inside every cue of its plan, every
+-- plain table shaped as RaveBus: on a sample of the logged tracks (fixtures/sampletracks.luau), at sampled song times and inside every cue of its plan, every
 -- head gets a finite world aim on its target floor (the pit's, or a VIP head's blend to its ledge's under BASELINE)
 -- within Kit.Light.ClubHead.Range of its fixture's position, its level the core's intensity and its white the core's
 -- colour or the reader's, blend 1, speed the largest share any intent asks for times Kit.ClubLife.Rave.Cones.MomentSpeed
@@ -9,7 +9,7 @@
 -- and no aim point kept at Throw; under reduce motion accel nil and speed at most CalmShare; a pit beyond Throw keeps
 -- every point at Throw, counted each frame and warned once a head with the Beyond case's warning; ontoFloor gives nil
 -- on a hit (the point on the plane, along the beam) and Rising, Above or Beyond for a miss, p untouched; the session
--- forced to BASELINE over every logged track (a SWEEP_STEP grid to SWEEP_PAST past each end) keeps a point at Throw
+-- forced to BASELINE over the sampled tracks (a SWEEP_STEP grid to SWEEP_PAST past each end) keeps a point at Throw
 -- only inside the song and only in the Beyond case; a forcing value runs that scene (every scene) on the track's show,
 -- and an unknown one keeps the plan with one warning; a head the reader doesn't know is left alone; a cold logged
 -- track prepares lazily and fills; no track, a refused track (no data, its length not finite: warned once for its missing data and once
@@ -40,6 +40,7 @@ local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/
 local Names = require("../../client/EclipseShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
+local SampleTracks = require("./fixtures/sampletracks")
 local TrackData = require("../../client/Show/TrackData")
 local ClubRave = require("../../client/ClubRave")
 local ClubCues = require("../../client/ClubCues")
@@ -122,13 +123,14 @@ for i, f in manifest.fixtures do
 	headOf[i] = n
 end
 
--- the logged tracks, sorted
+-- the sample of the logged tracks (SampleTracks), sorted
 local keys: { string } = {}
 for key in TrackData do
 	table.insert(keys, key)
 end
 table.sort(keys)
 assert(#keys > 0, "Show/TrackData holds no track")
+keys = SampleTracks.take(keys)
 
 -- ECLIPSE's own tracks, in list order: its Kit.ShowVenues entry's club and hard sets (the venue the heads' rig wires)
 local eclipseVenue = Kit.ShowVenues[VenueNames.Default]

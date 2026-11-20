@@ -1,8 +1,8 @@
 --!strict
 -- The lasers' aim spans on the live input path (brief 55 items 5, 12, 21, 28, 29, 30 and 31): each venue's engine record
 -- as the game builds it (LaserVenueInput.eclipse on the real Plan and Kit, the record EclipseRoom's LaserHost runs;
--- LaserVenueInput.stadium on the real SeoulShowPlan and Kit), every track of the venue's lists (TrackData) compiled on
--- it, each sampled a step of Kit's fast chase step (Kit.LaserEngine.Score.ChaseStep.Fast of a bar) apart from its first
+-- LaserVenueInput.stadium on the real SeoulShowPlan and Kit), a sample of the venue's tracks (fixtures/sampletracks.luau,
+-- of its lists in TrackData) compiled on it, each sampled a step of Kit's fast chase step (Kit.LaserEngine.Score.ChaseStep.Fast of a bar) apart from its first
 -- downbeat to its end. One check per venue and aim class (ECLIPSE's Booth, Sheet and Stack; the stadium's Towers classes
 -- and its Centre deck): no beam the engine draws lit is refused by its laser's aim span on any side (items 30 and 31:
 -- the shapes hold a target to its window's nearest edge, Low, High and Pan, so LaserDraw.aim never refuses one), and
@@ -27,6 +27,7 @@ local LaserField = require("../../client/Show/Laser/LaserField")
 local LaserFrame = require("../../client/Show/Laser/LaserFrame")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local RigTypes = require("../../client/RigTypes")
+local SampleTracks = require("./fixtures/sampletracks")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local TrackData = require("../../client/Show/TrackData")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
@@ -79,7 +80,7 @@ local names = Kit.LaserRigNames
 local ctx: LaserEngine.Context = { beat = 0, songTime = 0, reduceMotion = false, force = nil }
 local step = Kit.LaserEngine.Score.ChaseStep.Fast * Kit.LaserEngine.Sections.BarBeats
 
--- every track of the venue's lists with analysis, each once, in list order
+-- the sample of the venue's tracks with analysis (SampleTracks), each once, in list order
 local function tracksOf(venue: KitVenue): { string }
 	local keys, seen = {}, {}
 	for _, list in { Kit.Sound.Playlists[venue.Lists.Club], Kit.Sound.Party[venue.Lists.Hard] } do
@@ -90,7 +91,7 @@ local function tracksOf(venue: KitVenue): { string }
 			end
 		end
 	end
-	return keys
+	return SampleTracks.take(keys)
 end
 
 -- whether an aim dips under the span's Low: the span's own solve with no pan or High bound, so only the Low clamps

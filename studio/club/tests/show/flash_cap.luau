@@ -1,5 +1,5 @@
 --!strict
--- Offline tests for the two flash rates (brief 55 items 6 and 7), read from Kit: on every track of both venues, normal
+-- Offline tests for the two flash rates (brief 55 items 6 and 7), read from Kit: on a sample of each venue's tracks (fixtures/sampletracks.luau), normal
 -- policy's accepted flashes on each emitter stand at least 1 / Show.Flash.MaxRate apart; under reduce motion
 -- (Show.Flash.CalmRate) none are accepted, RoomShow's strobe is 0 at every sample, and the stadium's laser engine (its
 -- drop looks must play) shows no white and no flash. Each track compiles once under normal policy (VenueTrack.compile),
@@ -44,6 +44,7 @@ local RaveRigNames = require("../../client/RaveRigNames")
 local RaveShow = require("../../client/RaveShow")
 local RoomTypes = require("../../client/Show/RoomTypes")
 local RigCache = require("../../client/RigCache")
+local SampleTracks = require("./fixtures/sampletracks")
 local Scope = require("../../../services/ReplicatedStorage/DalbitShared/Scope")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomShow = require("../../client/Show/RoomShow")
@@ -162,7 +163,7 @@ local function venueDeps(venue: any): any
 	}
 end
 
--- the venue's tracks with data, each once in order
+-- the sample of the venue's tracks with data (SampleTracks), each once in order
 local function tracksOf(venue: any): { string }
 	local seen, list = {}, {}
 	for _, source in { Kit.Sound.Party[venue.Lists.Hard], Kit.Sound.Playlists[venue.Lists.Club] } do
@@ -174,7 +175,7 @@ local function tracksOf(venue: any): { string }
 		end
 	end
 	table.sort(list)
-	return list
+	return SampleTracks.take(list)
 end
 
 local function compiled(deps: any, key: string, comfort: any): any

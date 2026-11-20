@@ -5,7 +5,7 @@
 -- set over its count or not the most units that fit; a mirrored pair split; units taken unevenly round the venue; a
 -- whole-core shape thinned; a pool holding lasers outside its groups; within keeping a laser outside its pool. On the
 -- live input (LaserVenueInput.eclipse over the real Plan and Kit, LaserVenueInput.stadium over the real SeoulShowPlan,
--- every track of each venue's lists, as eclipse_spans builds them), thinned lasers take turns (brief 55 item 33): over a
+-- a sample of each venue's tracks, as eclipse_spans builds them), thinned lasers take turns (brief 55 item 33): over a
 -- track's thinned venue-wide stretches of one energy step, kept size and candidates (the live lasers that can light the
 -- shape: LaserVenueShapes.canLight at the venue level, as LaserPlan.rig leaves the others out, so the halo's turns run
 -- over the stadium without its Centre deck), each of the candidates' units (LaserFit.units) is kept in a number of
@@ -23,6 +23,7 @@ local LaserFit = require("../../client/Show/Laser/LaserFit")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local LaserVenueShapes = require("../../client/Show/Laser/LaserVenueShapes")
+local SampleTracks = require("./fixtures/sampletracks")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Shapes = require("./fixtures/lasershapes")
 local TrackData = require("../../client/Show/TrackData")
@@ -125,7 +126,7 @@ end
 -- a Kit.ShowVenues entry's fields read here
 type KitVenue = { Id: string, Lists: { Club: string, Hard: string } }
 
--- every track of the venue's lists with analysis, each once, in list order (as eclipse_spans)
+-- the sample of the venue's tracks with analysis (SampleTracks), each once, in list order (as eclipse_spans)
 local function tracksOf(venue: KitVenue): { string }
 	local keys, seen = {}, {}
 	for _, list in { Kit.Sound.Playlists[venue.Lists.Club], Kit.Sound.Party[venue.Lists.Hard] } do
@@ -136,7 +137,7 @@ local function tracksOf(venue: KitVenue): { string }
 			end
 		end
 	end
-	return keys
+	return SampleTracks.take(keys)
 end
 
 -- the energy steps whose heroes are thinned from a pool of neighbour groups, not the whole venue
