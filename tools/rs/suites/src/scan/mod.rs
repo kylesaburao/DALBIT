@@ -171,7 +171,8 @@ const RULES: [Rule; 14] = [
         "runs git or a tool that reads the repo's or the machine's state",
         Lang::Shell,
         Text::Code,
-        r"(?:^|[\s;&|(`])(?:git|rojo|cargo)(?:\s|$)",
+        // The prebuilt cache's runner (tools/rs/bin/prebuilt) builds with cargo on a miss, so it counts as cargo.
+        r"(?:^|[\s;&|(`])(?:git|rojo|cargo|(?:[^\s;&|(`]*/)?bin/prebuilt)(?:\s|$)",
         None,
     ),
 ];
@@ -356,6 +357,9 @@ mod tests {
         assert!(check(&s, "a", &[("x.sh", "now=$(date +%s)\n")], false).is_some());
         assert!(check(&s, "a", &[("x.sh", "echo \"$RANDOM\"\n")], false).is_some());
         assert!(check(&s, "a", &[("x.sh", "git show HEAD:x > y\n")], false).is_some());
+        assert!(check(&s, "a", &[("x.sh", "../bin/prebuilt item test -q -- --quiet\n")], false).is_some());
+        assert!(check(&s, "a", &[("x.sh", "tools/rs/bin/prebuilt item build -- x\n")], false).is_some());
+        assert!(check(&s, "a", &[("x.sh", "tools/rs/bin/prebuilts x\n")], false).is_none());
         let formats = "STYLUA = \"stylua\"\nsubprocess.run([STYLUA, \"-\"])\n";
         assert!(check(&s, "a", &[("x.py", formats)], false).is_none());
         assert_eq!(s.marks("x.py", formats).formatters, 0b001);

@@ -1,0 +1,280 @@
+#!/bin/zsh
+# prebuilt (tools/rs/README.md "prebuilt"): the content-keyed cache of built tool binaries, so a checkout whose sources
+# match a build any checkout already made runs that binary with no cargo call. The wrappers in this folder source it;
+# a suite script runs it to build and run a binary of its own.
+#   tools/rs/bin/prebuilt <item> <cargo arguments...> -- <binary arguments...>
+# Run like that, from inside a checkout, it runs the binary the cargo command builds (`build` of one `--bin`, or
+# `test --no-run` of one `--test`) with the arguments after `--`, in the caller's working folder: a hit runs the
+# cached binary through a link at PB_LINK_DIR/<item> in the checkout's cargo target (CARGO_TARGET_DIR, else the
+# in-tree tools/rs/target); a miss runs cargo in tools/rs under machine-pool slots (PB_HOLD, `slots PB_HOLD_PROFILE
+# --quiet`), stores the binary and runs it. Cargo's errors go to stderr and a failed build exits with cargo's code.
+# Its names start PB_ so a wrapper that sources it keeps its own.
+#
+# Where: the shared computed-result cache (docs/ops/rules.md "Computed-result cache"), PB_CACHE_DIR at the main
+# checkout's root (the parent of `git rev-parse --git-common-dir`), in its PB_FOLDER. An entry is a folder named
+# <item>.<fingerprint> (the git object hash of its key) holding PB_ENTRY_EXE, PB_ENTRY_INPUTS (its input paths),
+# PB_ENTRY_KEY (its key's text) and PB_ENTRY_DIGEST (`cksum` of PB_ENTRY_EXE). Each item has at most one entry, as the
+# rule says: a store writes a temp folder in PB_FOLDER, renames it into place and deletes the item's other entries, so
+# a checkout at other sources evicts it, which costs one build. Deleting the folder costs only rebuilds.
+#
+# The key: the cargo command, $MACHTYPE and $OSTYPE, RUSTFLAGS and CARGO_ENCODED_RUSTFLAGS, then the input paths' ids
+# at HEAD (`git ls-tree`) and the content id of each input file the working tree changes, adds or deletes (`git
+# status`, `git hash-object`), so a dirty tree is keyed by what it holds. The inputs are what cargo read for the
+# build, taken from its JSON messages at store time: the folder of every workspace crate in the build (its manifest,
+# sources and build script), each path in their rustc dep-info files (include_str! files among them) and each file
+# their build scripts watch (`rerun-if-changed`, such as studio/gates/kit_modules.txt), the workspace's
+# PB_WORKSPACE_FILES and this file. The input set can only change through a change to one of its own files (a
+# manifest, a source, a build script), so an entry's stored list keys it. A hit is an entry whose stored key equals
+# the key of its inputs now and whose binary, hard-linked to the caller's link path first (so another store's
+# eviction can't remove it before it runs), matches its digest: two git calls and one cksum, with no cargo call and no
+# slots. Anything else is a miss; a corrupt entry is deleted.
+#
+# A store is skipped, silently (a skipped store costs only a later build), when the build's binary can't be shared or
+# keyed: a crate's dep-info bakes in a path of the checkout (an `env!` such as CARGO_MANIFEST_DIR), a build script
+# watches an environment variable, an input lies outside the checkout or is ignored by git, an input changed after the
+# build began (the stamp), or the cache folder can't be written. Paths in the cargo target are outputs, never inputs.
+#
+# Functions for the wrappers: prebuilt_where, prebuilt_find and prebuilt_store (each documented below); all are silent
+# on stdout and stderr except git's own error from prebuilt_where.
+
+zmodload zsh/mapfile zsh/stat
+zmodload -F zsh/files b:zf_ln b:zf_mkdir b:zf_mv b:zf_rm
+
+PB_CACHE_DIR=cache  # at the main checkout's root
+PB_FOLDER=prebuilt  # in PB_CACHE_DIR: this cache's entries
+PB_ENTRY_EXE=exe
+PB_ENTRY_INPUTS=inputs
+PB_ENTRY_KEY=key
+PB_ENTRY_DIGEST=digest
+PB_TEMP_MARK=tmp  # ends a store's temp folder, <entry>.<pid>.PB_TEMP_MARK
+PB_WORKSPACE=tools/rs  # the cargo workspace, from the checkout's root
+PB_WORKSPACE_FILES=(Cargo.toml Cargo.lock rust-toolchain.toml)  # in PB_WORKSPACE: read by every build
+PB_CRATE_MANIFEST=Cargo.toml  # marks a crate's folder in PB_WORKSPACE
+PB_LINK_DIR=prebuilt  # in the cargo target, run mode: the link a hit runs
+PB_HOLD=mhold  # beside this file: holds a run-mode build's slots
+PB_HOLD_PROFILE=build
+PB_ARGS_END=--  # ends the cargo arguments in run mode
+PB_JSON_FORMAT=--message-format=json-render-diagnostics  # JSON messages on stdout, cargo's errors as text on stderr
+PB_PATH_PACKAGE='path+file://'  # starts a workspace crate's package id
+PB_ARTIFACT=compiler-artifact  # the JSON reasons read: a built unit, and a build script's run
+PB_SCRIPT_RUN=build-script-executed
+PB_ENV_DEP='# env-dep:'  # starts a dep-info line naming an environment variable the crate read at compile time
+PB_WATCH_FILE=rerun-if-changed=  # a build script's watched path, after `cargo:` or `cargo::`
+PB_WATCH_ENV=rerun-if-env-changed=
+PB_BUILD_OUTPUT=output  # beside a build script's out_dir: its printed lines
+PB_TMP_LINK=/tmp  # macOS's link to PB_TMP_REAL
+PB_TMP_REAL=/private/tmp
+
+typeset -g PREBUILT_HELPER=${${(%):-%x}:A}  # this file, however it is sourced or run
+
+# prebuilt_where <folder>: sets PREBUILT_TOP (the folder's checkout root) and PREBUILT_CACHE (this cache's folder), with
+# one git call; returns git's code, with git's error on stderr, outside a repo.
+prebuilt_where() {
+  setopt localoptions unset  # the caller's set -u never reaches a file read empty
+  local out
+  out=$(git -C $1 rev-parse --path-format=absolute --show-toplevel --git-common-dir) || return $?
+  local -a lines=("${(@f)out}")
+  typeset -g PREBUILT_TOP=$lines[1]
+  typeset -g PREBUILT_CACHE=${lines[2]:h}/$PB_CACHE_DIR/$PB_FOLDER
+}
+
+# prebuilt_key <top> <recipe> <input...>: sets REPLY to the key of the inputs as checkout <top> holds them now.
+prebuilt_key() {
+  setopt localoptions unset  # the caller's set -u never reaches a file read empty
+  local top=$1 recipe=$2
+  shift 2
+  local tree changes rec p
+  local -a files gone ids
+  tree=$(git -C $top --no-optional-locks ls-tree --full-tree HEAD -- "$@" 2>/dev/null)  # nothing before a first commit
+  changes=$(git -C $top --no-optional-locks status --porcelain -z -uall --no-renames -- "$@" 2>/dev/null) || return 1
+  for rec in ${(0)changes}; do
+    p=${rec[4,-1]}
+    if [[ -f $top/$p ]]; then files+=($p); else gone+=($p); fi
+  done
+  if (( $#files )); then
+    ids=("${(@f)$(git -C $top hash-object -- $files 2>/dev/null)}")
+    (( $#ids == $#files )) || return 1
+  fi
+  REPLY="cargo $recipe
+machine $MACHTYPE $OSTYPE
+RUSTFLAGS=${RUSTFLAGS-} CARGO_ENCODED_RUSTFLAGS=${CARGO_ENCODED_RUSTFLAGS-}
+$tree"
+  local i
+  for (( i = 1; i <= $#files; i++ )); do REPLY+=$'\n'"changed $files[i] $ids[i]"; done
+  for p in $gone; do REPLY+=$'\n'"deleted $p"; done
+}
+
+# prebuilt_find <top> <cache> <item> <recipe> <link>: on a hit, hard-links the entry's binary to <link> (through a temp
+# name) and returns 0; otherwise returns 1.
+prebuilt_find() {
+  setopt localoptions unset extendedglob  # the caller's set -u never reaches a file read empty
+  local top=$1 cache=$2 item=$3 recipe=$4 link=$5 e
+  for e in $cache/$item.[0-9a-f]##(N/); do
+    [[ -f $e/$PB_ENTRY_EXE && -f $e/$PB_ENTRY_INPUTS && -f $e/$PB_ENTRY_KEY && -f $e/$PB_ENTRY_DIGEST ]] || continue
+    prebuilt_key $top $recipe ${(f)mapfile[$e/$PB_ENTRY_INPUTS]} || continue
+    [[ $REPLY == ${mapfile[$e/$PB_ENTRY_KEY]} ]] || continue
+    zf_mkdir -p ${link:h} 2>/dev/null && zf_ln -f $e/$PB_ENTRY_EXE $link.$$ 2>/dev/null || return 1
+    zf_mv -f $link.$$ $link 2>/dev/null || { zf_rm -f $link.$$ 2>/dev/null; return 1 }
+    [[ "$(cksum < $link)" == ${mapfile[$e/$PB_ENTRY_DIGEST]%$'\n'} ]] && return 0
+    zf_rm -f $link 2>/dev/null
+    zf_rm -rf $e 2>/dev/null
+  done
+  return 1
+}
+
+# The path $1 resolved (symlinks and .. read), PB_TMP_LINK read as PB_TMP_REAL, in REPLY.
+prebuilt_real() {
+  setopt localoptions unset  # the caller's set -u never reaches a file read empty
+  REPLY=${1:A}
+  [[ $REPLY == "$PB_TMP_LINK" || $REPLY == "$PB_TMP_LINK"/* ]] && REPLY=$PB_TMP_REAL${REPLY#"$PB_TMP_LINK"}
+}
+
+# prebuilt_inputs <top> <target> <json>: sets reply to the build's input paths, relative to <top> and sorted, or returns
+# 1 when the binary can't be shared or keyed (the header's list).
+prebuilt_inputs() {
+  setopt localoptions unset  # the caller's set -u never reaches a file read empty
+  local top target json line dir f d w out watched ino cand
+  prebuilt_real $1; top=$REPLY
+  prebuilt_real $2; target=$REPLY
+  json=$3
+  local -a depinfo dirs paths words
+  local -A seen
+  for line in ${(f)mapfile[$json]}; do
+    [[ $line == *\"reason\":\"($PB_ARTIFACT|$PB_SCRIPT_RUN)\"* ]] || continue
+    [[ $line == *\"package_id\":\"$PB_PATH_PACKAGE* ]] || continue
+    [[ $line == *\\* ]] && return 1  # an escaped character: not read here
+    dir=${${line#*\"package_id\":\"$PB_PATH_PACKAGE}%%[#\"]*}
+    dirs+=($dir)
+    if [[ $line == *\"reason\":\"$PB_SCRIPT_RUN\"* ]]; then
+      [[ $line =~ '"out_dir":"([^"]*)"' ]] || return 1
+      out=${match[1]:h}/$PB_BUILD_OUTPUT
+      for w in ${(f)mapfile[$out]}; do
+        [[ $w == cargo:$PB_WATCH_ENV* || $w == cargo::$PB_WATCH_ENV* ]] && return 1
+        if [[ $w == cargo:$PB_WATCH_FILE* || $w == cargo::$PB_WATCH_FILE* ]]; then
+          watched=${w#*$PB_WATCH_FILE}
+          [[ $watched == /* ]] || watched=$dir/$watched
+          paths+=($watched)
+        fi
+      done
+    elif [[ $line =~ '"filenames":\[([^]]*)\]' ]]; then
+      for f in ${(s:,:)match[1]}; do
+        f=${${f#\"}%\"}
+        depinfo+=($f.d ${f:h}/${${f:t:r}#lib}.d)
+        # an executable cargo copied out of deps/ (a bin's): its deps/ original, by inode, holds the env-dep lines
+        if [[ ${f:h:t} != deps && -x $f ]]; then
+          ino=$(zstat +inode $f 2>/dev/null)
+          for cand in ${f:h}/deps/${f:t:gs/-/_}-*(N.); do
+            [[ ${cand:t} == *.* ]] && continue
+            [[ $(zstat +inode $cand 2>/dev/null) == $ino ]] && depinfo+=($cand.d)
+          done
+        fi
+      done
+    fi
+  done
+  (( $#dirs )) || return 1
+  for d in ${(u)depinfo}; do
+    [[ -f $d ]] || continue
+    for line in ${(f)mapfile[$d]}; do
+      if [[ $line == $PB_ENV_DEP* ]]; then
+        w=${${line#$PB_ENV_DEP}#*=}
+        [[ $w == /* ]] || continue  # a value that names no path
+        prebuilt_real $w
+        [[ $REPLY == $top/* && $REPLY != $target/* ]] && return 1
+        continue
+      fi
+      [[ $line == \#* || -z $line ]] && continue
+      words=(${(Q)${(z)${line/: / }}})
+      paths+=(${words%:})
+    done
+  done
+  local -a inputs
+  for w in $dirs $paths; do
+    [[ $w == /* ]] || w=$top/$PB_WORKSPACE/$w  # rustc's dep-info paths: relative to the workspace, where cargo runs it
+    prebuilt_real $w
+    [[ $REPLY == $target/* ]] && continue
+    [[ $REPLY == $top/* ]] || return 1
+    w=${REPLY#$top/}
+    if [[ $w == $PB_WORKSPACE/*/* ]]; then
+      d=${${w#$PB_WORKSPACE/}%%/*}
+      [[ -f $top/$PB_WORKSPACE/$d/$PB_CRATE_MANIFEST ]] && w=$PB_WORKSPACE/$d
+    fi
+    inputs+=($w)
+  done
+  for w in $PB_WORKSPACE_FILES; do inputs+=($PB_WORKSPACE/$w); done
+  prebuilt_real $PREBUILT_HELPER
+  [[ $REPLY == $top/* ]] && inputs+=(${REPLY#$top/})
+  reply=(${(ou)inputs})
+}
+
+# prebuilt_store <top> <cache> <item> <recipe> <exe> <json> <stamp> <target>: stores the binary <exe> that the cargo
+# command <recipe> built into <target>, its JSON messages in <json>, after <stamp> was touched; silent, and a no-op when
+# the binary can't be shared or keyed (the header's list). Returns 0 when stored.
+prebuilt_store() {
+  setopt localoptions unset extendedglob  # the caller's set -u never reaches a file read empty
+  local top=$1 cache=$2 item=$3 recipe=$4 exe=$5 json=$6 stamp=$7 target=$8
+  [[ -f $exe && -f $json && -f $stamp ]] || return 1
+  prebuilt_inputs $top $target $json || return 1
+  local -a inputs=($reply)
+  git -C $top check-ignore -q -- $inputs 2>/dev/null && return 1
+  prebuilt_key $top $recipe $inputs || return 1
+  local key=$REPLY
+  [[ -z "$(cd $top && find $inputs -newer $stamp -print 2>/dev/null | head -n 1)" ]] || return 1
+  local hash
+  hash=$(print -rn -- $key | git hash-object --stdin 2>/dev/null) || return 1
+  local final=$cache/$item.$hash e
+  local tmp=$final.$$.$PB_TEMP_MARK
+  {
+    zf_mkdir -p $cache && zf_mkdir $tmp && cp $exe $tmp/$PB_ENTRY_EXE &&
+      print -rn -- $key > $tmp/$PB_ENTRY_KEY && print -rl -- $inputs > $tmp/$PB_ENTRY_INPUTS &&
+      cksum < $tmp/$PB_ENTRY_EXE > $tmp/$PB_ENTRY_DIGEST
+  } 2>/dev/null || { zf_rm -rf $tmp 2>/dev/null; return 1 }
+  if [[ -e $final ]]; then
+    zf_rm -rf $tmp 2>/dev/null
+  else
+    zf_mv $tmp $final 2>/dev/null || { zf_rm -rf $tmp 2>/dev/null; return 1 }
+  fi
+  for e in $cache/$item.[0-9a-f]##(N/); do
+    [[ $e == $final ]] || zf_rm -rf $e 2>/dev/null
+  done
+  for e in $cache/$item.[0-9a-f]##.(<->).$PB_TEMP_MARK(N/); do  # a store that died before its rename
+    kill -0 ${${e%.$PB_TEMP_MARK}##*.} 2>/dev/null || zf_rm -rf $e 2>/dev/null
+  done
+  return 0
+}
+
+# Run mode (the usage above).
+prebuilt_run() {
+  setopt localoptions unset  # the caller's set -u never reaches a file read empty
+  local item=$1
+  shift
+  local -a cargo_args
+  while (( $# )) && [[ $1 != $PB_ARGS_END ]]; do cargo_args+=($1); shift; done
+  if [[ $1 != $PB_ARGS_END || -z $item || $#cargo_args == 0 ]]; then
+    print -ru2 -- "prebuilt: usage: prebuilt <item> <cargo arguments...> $PB_ARGS_END <binary arguments...>"
+    return 2
+  fi
+  shift
+  prebuilt_where $PWD || return $?
+  local top=$PREBUILT_TOP rs=$PREBUILT_TOP/$PB_WORKSPACE
+  local target=${CARGO_TARGET_DIR:-target}
+  [[ $target == /* ]] || target=$rs/$target
+  local link=$target/$PB_LINK_DIR/$item recipe="${(j: :)cargo_args}"
+  prebuilt_find $top $PREBUILT_CACHE $item $recipe $link && exec $link "$@"
+  zf_mkdir -p ${link:h} || return $?
+  local json=$link.json stamp=$link.stamp
+  : > $stamp || return $?
+  (cd $rs && ${PREBUILT_HELPER:h}/$PB_HOLD slots $PB_HOLD_PROFILE --quiet -- \
+    cargo $cargo_args $PB_JSON_FORMAT > $json) || return $?
+  local -a exes=(${(f)"$(grep -o '"executable":"[^"]*"' $json | sed 's/^"executable":"//; s/"$//')"})
+  if (( $#exes != 1 )); then
+    print -ru2 -- "prebuilt: $item: cargo $recipe built $#exes executables, not one"
+    return 1
+  fi
+  prebuilt_store $top $PREBUILT_CACHE $item $recipe $exes[1] $json $stamp $target
+  exec $exes[1] "$@"
+}
+
+if [[ $ZSH_EVAL_CONTEXT == toplevel ]]; then
+  prebuilt_run "$@"
+  exit $?
+fi

@@ -20,6 +20,8 @@ use std::process::{Command, Output};
 
 /// The wrapper under test, relative to the workspace.
 const WRAPPER: &str = "bin/hudicons";
+/// The wrapper's line naming the prebuilt cache's helper it sources, beside it.
+const PREBUILT_KEY: &str = "PREBUILT=";
 /// The wrapper's lines naming its binary, its trees folder, the mark that stands for `/` in a checkout folder's name, a
 /// checkout folder's lock, its holder, the holder's profile, its build phase's variable and the cap.
 const BIN_KEY: &str = "BIN_NAME=";
@@ -93,6 +95,15 @@ fn value(text: &str, key: &str) -> String {
                 .map(str::to_owned)
         })
         .unwrap_or_else(|| panic!("{WRAPPER} has no {key} line"))
+}
+
+/// Writes the wrapper's copy at `copy`, with a copy of the prebuilt cache's helper it sources (its `PREBUILT=` line)
+/// beside it.
+fn install(copy: &Path, text: &str) {
+    write(copy, text, 0o755);
+    let helper = value(text, PREBUILT_KEY);
+    let real = workspace().join(WRAPPER).with_file_name(&helper);
+    write(&copy.with_file_name(&helper), &fs::read_to_string(real).unwrap(), 0o755);
 }
 
 fn wrapper() -> Wrapper {
@@ -212,7 +223,7 @@ fn the_build_runs_under_slots_and_stdout_is_the_binarys() {
     let dir = test_dir("wrapper-hold");
     fs::create_dir_all(dir.join(RECORDS)).unwrap();
     let top = dir.join(CHECKOUT);
-    write(&top.join("tools/rs").join(WRAPPER), &wrapper.text, 0o755);
+    install(&top.join("tools/rs").join(WRAPPER), &wrapper.text);
     stubs(&dir, &top, &wrapper);
     let init = Command::new("git")
         .args(["init", "-q"])

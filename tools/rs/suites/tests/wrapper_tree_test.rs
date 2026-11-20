@@ -26,6 +26,16 @@
 //!   catches a caller whose `CARGO_TARGET_DIR` points its own cargo runs at the target every checkout would share. Each
 //!   run is in a folder outside any git repo, so a wrapper that goes on stops at `git rev-parse`, before any build.
 //!
+//! - `a_hit_in_a_new_worktree_runs_without_cargo`: after A's build is committed and stored in the prebuilt cache
+//!   (tools/rs/README.md "prebuilt"), a new worktree of A, run with a cargo on `PATH` that only records that it ran,
+//!   prints A, nothing on stderr, and never calls cargo. It catches a cache that isn't shared by every checkout of the
+//!   repo, a key that names the checkout, and a hit that still builds.
+//! - `a_source_change_misses`: an uncommitted edit to the marker, then a committed one, each print the new name: a
+//!   key that misses a dirty tree, or a committed change, runs the stored build of other sources.
+//! - `a_corrupt_entry_never_runs`: with the stored binary's byte flipped in place (its size kept), then cut to half,
+//!   each run takes the build path (the recording cargo ran) rather than run the entry; with the real cargo it then
+//!   rebuilds and prints A. It catches a hit that trusts an entry's name without its digest.
+//!
 //! The whichsuites crate runs this file too, for its own wrapper.
 //! Run: cargo test -p suites --test wrapper_tree_test (or -p whichsuites)
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -61,6 +71,27 @@ const GIT_CEILING_ENV: &str = "GIT_CEILING_DIRECTORIES";
 const GIT_REPO_ENVS: [&str; 2] = ["GIT_DIR", "GIT_WORK_TREE"];
 /// The wrapper's line naming its holder, a wrapper beside it in the workspace.
 const HOLD_KEY: &str = "HOLD=";
+/// The wrapper's line naming the prebuilt cache's helper, beside it, and the helper's lines naming the cache's folder at
+/// the main checkout's root, its own folder there, and an entry's binary.
+const PREBUILT_KEY: &str = "PREBUILT=";
+const CACHE_DIR_KEY: &str = "PB_CACHE_DIR=";
+const CACHE_FOLDER_KEY: &str = "PB_FOLDER=";
+const ENTRY_EXE_KEY: &str = "PB_ENTRY_EXE=";
+/// git's identity for the fixtures' commits.
+const GIT_IDENTITY: [&str; 4] = [
+    "-c",
+    "user.name=wrapper-tree-test",
+    "-c",
+    "user.email=wrapper-tree-test@invalid",
+];
+/// The fixture's ignore file, which keeps the cache out of its commits.
+const GITIGNORE: (&str, &str) = (".gitignore", "/cache/\n");
+/// The recording cargo's folder in a fixture, its record, and its exit code.
+const NO_CARGO: &str = "no-cargo";
+const CARGO_RECORD: &str = "cargo-ran";
+const NO_CARGO_EXIT: i32 = 97;
+/// A new worktree of A, beside it.
+const WORKTREE: &str = "A2";
 /// The holder's stand-in: runs the command after this argument with the holder's environment as it is.
 const HOLD_STAND_IN: &str = "fn main() {\n    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();\n    \
     let start = args.iter().position(|a| a == \"--\").map_or(args.len(), |i| i + 1);\n    let status = \
@@ -94,6 +125,12 @@ struct Wrapper {
     tmp_link: String,
     tmp_real: String,
     refused_exit: i32,
+    /// The prebuilt cache's helper beside the wrapper, its cache folder at the main checkout's root, its own folder
+    /// there and an entry's binary.
+    prebuilt: String,
+    cache_dir: String,
+    cache_folder: String,
+    entry_exe: String,
     /// The holder wrapper's path in the workspace, its crate and its binary.
     hold: String,
     hold_crate: String,
@@ -127,7 +164,15 @@ fn wrapper() -> Wrapper {
             let hold = named(HOLD_KEY);
             let hold_text = fs::read_to_string(workspace().join(&hold)).unwrap();
             let hold_named = |key: &str| value(&hold_text, key).unwrap_or_else(|| panic!("{hold} has no {key} line"));
+            let prebuilt = named(PREBUILT_KEY);
+            let helper = fs::read_to_string(dir.join(&prebuilt)).unwrap();
+            let helper_named =
+                |key: &str| value(&helper, key).unwrap_or_else(|| panic!("{prebuilt} has no {key} line"));
             return Wrapper {
+                cache_dir: helper_named(CACHE_DIR_KEY),
+                cache_folder: helper_named(CACHE_FOLDER_KEY),
+                entry_exe: helper_named(ENTRY_EXE_KEY),
+                prebuilt,
                 hold_crate: hold_named(CRATE_KEY),
                 hold_bin: hold_named(BIN_KEY),
                 hold,
@@ -204,10 +249,13 @@ fn checkout(root: &Path, name: &str, wrapper: &Wrapper) -> PathBuf {
         &rs.join(krate).join("src/main.rs"),
         &format!("fn main() {{\n    println!(\"{{}}\", {MARKER}::TREE);\n}}\n"),
     );
-    write(
-        &rs.join(WRAPPERS_DIR).join(&wrapper.file),
-        &fs::read_to_string(workspace().join(WRAPPERS_DIR).join(&wrapper.file)).unwrap(),
-    );
+    for file in [&wrapper.file, &wrapper.prebuilt] {
+        write(
+            &rs.join(WRAPPERS_DIR).join(file),
+            &fs::read_to_string(workspace().join(WRAPPERS_DIR).join(file)).unwrap(),
+        );
+    }
+    write(&top.join(GITIGNORE.0), GITIGNORE.1);
     let init = Command::new("git")
         .args(["init", "-q"])
         .current_dir(&top)
@@ -470,5 +518,144 @@ fn the_shared_folder_itself_is_refused() {
         !stderr.contains(REFUSAL_WHAT),
         "{file} refused a folder inside the shared folder, {inside}: {stderr}"
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// Runs git in `dir` with the fixture's identity; it must succeed.
+fn git(dir: &Path, args: &[&str]) {
+    let status = Command::new("git")
+        .args(GIT_IDENTITY)
+        .args(args)
+        .current_dir(dir)
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {args:?} in {}", dir.display());
+}
+
+/// The prebuilt cache's entries for the wrapper's binary in checkout `top`'s cache.
+fn entries(wrapper: &Wrapper, top: &Path) -> Vec<PathBuf> {
+    let folder = top.join(&wrapper.cache_dir).join(&wrapper.cache_folder);
+    let prefix = format!("{}.", wrapper.bin);
+    let Ok(list) = fs::read_dir(&folder) else {
+        return Vec::new();
+    };
+    list.map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            let name = path.file_name().unwrap().to_string_lossy();
+            name.strip_prefix(&prefix)
+                .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_hexdigit()))
+        })
+        .collect()
+}
+
+/// A fixture whose checkout A has its build committed and stored: A's first run builds (cargo writes A's lock during
+/// it, so that build isn't stored), the commit takes the lock, and the second run stores the build.
+fn stored(test: &str, wrapper: &Wrapper) -> (PathBuf, PathBuf, PathBuf) {
+    let (root, target, tops) = fixture(test, wrapper);
+    let top = tops[0].clone();
+    run(wrapper, &top, &target);
+    git(&top, &["add", "-A"]);
+    git(&top, &["commit", "-q", "-m", "fixture"]);
+    run(wrapper, &top, &target);
+    assert_eq!(
+        entries(wrapper, &top).len(),
+        1,
+        "{} stored no entry for a committed, built checkout",
+        wrapper.file
+    );
+    (root, target, top)
+}
+
+/// Runs the wrapper's copy in checkout `top` with a cargo on `PATH` that records that it ran and fails, so only a hit
+/// succeeds.
+fn run_without_cargo(wrapper: &Wrapper, root: &Path, top: &Path, target: &Path) -> Output {
+    let stubs = root.join(NO_CARGO);
+    let cargo = stubs.join("cargo");
+    write(
+        &cargo,
+        &format!("#!/bin/sh\n: > {:?}\nexit {NO_CARGO_EXIT}\n", root.join(CARGO_RECORD)),
+    );
+    let made = Command::new("chmod").arg("+x").arg(&cargo).status().unwrap();
+    assert!(made.success(), "chmod {}", cargo.display());
+    let path = format!("{}:{}", stubs.display(), std::env::var("PATH").unwrap());
+    command(wrapper, top, target).env("PATH", path).output().unwrap()
+}
+
+#[test]
+fn a_hit_in_a_new_worktree_runs_without_cargo() {
+    let wrapper = wrapper();
+    let file = &wrapper.file;
+    let (root, target, top) = stored("hit", &wrapper);
+    let worktree = root.join(WORKTREE);
+    git(&top, &["worktree", "add", "-q", "--detach", worktree.to_str().unwrap()]);
+    let out = run_without_cargo(&wrapper, &root, &worktree, &target);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !root.join(CARGO_RECORD).exists(),
+        "{file} in a new worktree at A's sources called cargo: {stderr}"
+    );
+    assert!(out.status.success(), "{file} in a new worktree failed: {stderr}");
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), TREES[0]);
+    assert!(stderr.is_empty(), "{file} in a new worktree wrote to stderr: {stderr}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_source_change_misses() {
+    let wrapper = wrapper();
+    let file = &wrapper.file;
+    let (root, target, top) = stored("change", &wrapper);
+    let lib = top.join("tools/rs").join(MARKER).join("src/lib.rs");
+    for (name, commit) in [("dirty", false), ("committed", true)] {
+        write(&lib, &format!("pub const TREE: &str = \"{name}\";\n"));
+        if commit {
+            git(&top, &["commit", "-q", "-a", "-m", name]);
+        }
+        let out = run(&wrapper, &top, &target);
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            name,
+            "{file} ran a stored build of other sources after a {name} change"
+        );
+    }
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A change made in place to a stored binary's bytes.
+type Corruption = fn(&mut Vec<u8>);
+
+#[test]
+fn a_corrupt_entry_never_runs() {
+    let wrapper = wrapper();
+    let file = &wrapper.file;
+    let (root, target, top) = stored("corrupt", &wrapper);
+    let corruptions: [(&str, Corruption); 2] = [
+        ("a flipped byte", |bytes| {
+            let middle = bytes.len() / 2;
+            bytes[middle] ^= 0xff;
+        }),
+        ("a cut to half", |bytes| bytes.truncate(bytes.len() / 2)),
+    ];
+    for (what, corrupt) in corruptions {
+        let entry = entries(&wrapper, &top);
+        assert_eq!(entry.len(), 1, "{file} has no single entry before {what}");
+        let exe = entry[0].join(&wrapper.entry_exe);
+        let mut bytes = fs::read(&exe).unwrap();
+        corrupt(&mut bytes);
+        fs::write(&exe, bytes).unwrap();
+        let _ = fs::remove_file(root.join(CARGO_RECORD));
+        let out = run_without_cargo(&wrapper, &root, &top, &target);
+        assert!(
+            root.join(CARGO_RECORD).exists(),
+            "{file} ran an entry with {what} instead of building: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let out = run(&wrapper, &top, &target);
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            TREES[0],
+            "{file} didn't rebuild after {what}"
+        );
+    }
     let _ = fs::remove_dir_all(&root);
 }

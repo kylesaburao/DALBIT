@@ -4,8 +4,11 @@
 # the crate named by CRATE, is the contract). A changed value fails naming its path, old and new value. Run from the
 # repo root:
 #     sh studio/context/tests/production_kit_inputs.sh
-# The test holds machine-pool slots (tools/rs/bin/mhold slots build) and builds in this checkout's own cargo target, the
-# in-tree tools/rs/target or CARGO_TARGET_DIR when set; mhold refuses the machine's shared build folder itself.
+# The test program comes from the prebuilt cache (tools/rs/bin/prebuilt; tools/rs/README.md "prebuilt"): a hit runs the
+# program any checkout built from the same inputs, with no cargo call; a miss builds it with `cargo test --no-run` under
+# machine-pool slots (tools/rs/bin/mhold slots build) in this checkout's own cargo target, the in-tree tools/rs/target
+# or CARGO_TARGET_DIR when set (mhold refuses the machine's shared build folder itself), and stores it. The program runs
+# as cargo test runs it: in the crate's folder, with CARGO_MANIFEST_DIR naming it and --quiet for -q.
 # which_suites selects this suite for a change to the crate, to a crate it depends on, or to a Kit source below
 # (tools/rs/README.md "whichsuites").
 set -e
@@ -16,5 +19,5 @@ KIT=studio/build/Kit.luau
 PALETTE=studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau
 test -f "$KIT"
 test -f "$PALETTE"
-cd tools/rs
-bin/mhold slots build --quiet -- cargo test -q -p "$CRATE" --test "$TEST"
+cd "tools/rs/$CRATE"
+CARGO_MANIFEST_DIR=$(pwd) ../bin/prebuilt "$CRATE-$TEST" test -q -p "$CRATE" --test "$TEST" --no-run -- --quiet
