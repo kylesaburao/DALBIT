@@ -1,13 +1,11 @@
 # User required actions
 
-Things only the user can do: uploading animations, creating Roblox items and passing their ids
+Things only the user can do: creating Roblox items and passing their ids
 back. Saving and publishing the place are not listed here. The director keeps this file
 current; builders tell the director when an item becomes ready or is done, and the director
 moves it.
 
-How to upload animations: the folder named below syncs by Rojo into MOONLIGHT's
-`ServerStorage.DalbitAnims`. Right-click each KeyframeSequence there, use Save to Roblox under the
-DALBIT group, and send the director each animation's name and id.
+Uploads (images, meshes, animations) are done by agents: `docs/ops/rules.md` "Uploads are automatic".
 
 ## Ready now
 
@@ -41,18 +39,6 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
    - MOON HALO / 199 / A softly glowing ring above your head.
    - SKY STEP / 199 / A dance that steps across the sky.
    - FLOAT / 199 / A dance that drifts as if weightless.
-3. **Animations**: `ServerStorage.DalbitAnims.premium` in MOONLIGHT (repo `studio/anim/out/premium`). Save each to Roblox
-   under its own name (SkyStep, Float, FireworkCheers) under the DALBIT group.
-   Also `ServerStorage.DalbitAnims.work` (repo `studio/anim/out/work`, main ce11e5fa0): WorkShake and WorkPoint, the
-   job tools' two gestures (brief 61 item 104). Save each under its own name and send the director both ids; until then
-   each gesture is skipped.
-4. **Cosmetic meshes and textures** (mb3, main 3ea3fb607): 265 files, 95 meshes (.fbx) and 170 images (.png), in 13
-   folders under `$MOONLIGHT_ROOT/uploads/`, in this order: cosmetics-vip, cosmetics-premium,
-   cosmetics-shop-chopsticks, -shop-cup, -shop-tongs, -shop-plate, -shop-pin, -shop-neck, -shop-head, -shop-face,
-   -shop-pocket, -shop-hand, cosmetics-new. In Studio (MOONLIGHT): View > Asset Manager > Bulk Import, under the DALBIT
-   group, names exactly as in each folder's `upload_list.md`; images need their Image ids, not Decal ids. Then export
-   the Creator dashboard's asset list as CSV and give the director its path: `tools/rs/bin/idfill` fills each list's id
-   column from it. Files under "Already uploaded" are in an earlier folder, upload once.
 
 **Two-player test (brief 70 F1-16, mixing into a held glass), when convenient:** two players at different tables (A
 and B), plus C at A's table. A takes a drink and holds the glass out. B, holding a bottle, tries to Mix or pour into
@@ -63,13 +49,24 @@ the preview has the piece's own shape; (2) take a meat piece at its best: PERFEC
 piece; (3) a new wrap shows NEW WRAP and appears in the MOON panel's WRAPS tab; (4) OWNED lists your cosmetics and the
 TONGS case shows its items; (5) with a second player at your table, pour for them: it pours.
 
-Asset uploads (images, meshes) are no longer listed here: agents upload them (`docs/ops/rules.md` "Uploads are automatic").
 
 ## Coming (not ready yet)
 
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
 
 ## Done
+
+Premium and work animations (2026-11-20): uploaded by the director through Open Cloud under the DALBIT group, all
+approved. Not wired yet: WorkShake and WorkPoint go in `WorkGearConfig`'s `Anim`; the three premium ones go to their
+emote and dances (brief 61).
+
+| Animation | Id |
+|---|---|
+| WorkShake | 110415500308364 |
+| WorkPoint | 128976120351057 |
+| SkyStep | 86180253399150 |
+| Float | 96901843910988 |
+| FireworkCheers | 109664069392201 |
 
 Brief 72 pass 2 uploads (2026-11-20): meshes by the user; the 9 textures by the director through Open Cloud; all 21 ids in
 each folder's `upload_ids.tsv` under `$MOONLIGHT_ROOT/uploads/` (tools-74, reupload-uv, scissors-fix, pass2-images).
