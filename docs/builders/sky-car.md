@@ -6,7 +6,7 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
 - Landed on main this session: 6b4409d5e (item 73 caveats 1+3, brief 75, brief 80, Kit batch C0d/values2/arch/C10/C6c/
   Shops strict), 830139da1 (Context split C6b: ContextOwnTower, ContextJunction and 16 more siblings), 0f29d31e4 (Shops
   split, 13 siblings in SHOPS_MODULES). Plays passed in TestPlace2 for each runtime change. Nothing runs; no helpers.
-- C7 (Kit sections into siblings), branch `sky-car-70-kit` (worktree k-bbq-roblox-sky-car-kit), ready to land (dir6):
+- C7 (Kit sections into siblings), landed (dir6):
   rebased onto main 20ae7a8ea with the baseline commit dropped (2aa92b6ef retired it) and food's 2a28a715b Kit edits carried
   into KitProfile, KitStore, KitFood and the sections that stayed in Kit.luau. Values dump identical to main (24711 lines),
   kit_fresh 7/7, mock_snapshot 5 same 0 diff, folder check empty, gate ALL PASS (the 24 siblings new, strict, every count
@@ -17,7 +17,9 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
     studio/gates/kit_modules.txt lists them. 13 factories (`return function() ... end`, `Kit.X = makeX()`) and 11 builders
     (`return function(Kit: Kit, ...)`). Stayed in Kit.luau: ClubLife, Light, Finish, Palette, ShowVenues, Detail,
     SeoulTowerKit, Updraft, parts of Kit.Food (Hand, Tools, SeatTools, Setting) and the sections frozen Python reads.
-  - After landing: the empty-diff MOONLIGHT rebuild needs the user's release.
+  - On main (c1c70a6f6). MOONLIGHT turn 2026-11-19 (dir6 release): Building trial diff empty (58559 / 306959542, live
+    rows equal building.sums, no swap, stamp unchanged); mb3's cosmetic templates built (44 items, 75 meshes, 57
+    SurfaceAppearances, 0 failed). Context not rebuilt (its C7 diff proven empty offline).
 - Test budget (boutique.sh) and the quiet grant (ProfileApi.grantPlay's `quiet`) are on main (790f5339c, e98b4253b);
   worktrees k-bbq-roblox-sky-car-budget and -profile may be removed.
 - Next pass (parked): a summoned player car can land overlapping a docked fleet car (probe.open ignores the cars'
