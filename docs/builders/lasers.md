@@ -25,10 +25,10 @@
   laser_fan_moves, eclipse_spans, laser_stadium, laser_headroom, laser_shape_wiring) and `code_quality
   --check-new`. Test changes the reviewer should see: laser_engine's off-frame allowance (partedBursts), the probe
   across the lattice's dark, the hero-dark rule, and one frame's slack on the slow-frame bound (all d2's orders).
-- **No regeneration needed:** the prepared show data holds no laser timing (the last regeneration changed only
-  digests). The procedure is now generate, `numerics check --plain`, the focused suites and proofs (d2b37f142; no
-  `numerics stamp`); data is stale only when a show input in tools/show_inputs.txt or a Kit value the show compiler
-  reads changes.
+- **Scene data:** regenerated on main at 642bd5099 after the follow-up landed: removing `Engine.Fire.OnBeats`, a Kit
+  value the manifest recorded as a compiler read, made the data stale although no scene module changed (only the
+  manifest and `Index.luau`'s digest moved). The procedure is generate, `numerics check --plain`, the focused suites and
+  proofs; data is stale when a show input in tools/show_inputs.txt or a recorded Kit read changes, removal included.
 - **Next session, in order:**
   1. If the follow-up isn't on main yet: rebase `lasers-24-hold` onto main, run the ten suites once and the gate once,
      push (no Play, the user's word).
