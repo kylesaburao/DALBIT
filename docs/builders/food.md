@@ -1,40 +1,17 @@
 # food: food and ordering
 
-## Pause record (2026-11-18, form: replacement; director dir5)
-- Phase / step: brief 74 (items 1 to 41) and brief 72 items 17, 18 are built. Everything but item 35's branch is on main.
-- Landed on main: briefs 71 and 73 (77b063329); the eating clips d50c26db8 and their ids d8bc19999; brief 74 S1 to S9
-  plus 72 item 18 vessels (842965081); 72 item 17 npcBite plus npc-clock's ledge-open (d054220bb); the combined fixes,
-  items 30 to 34 and 37 (no hints, no hot or blow, one grill doneness with no flip or TURN, done strips eat, the grill
-  preview's own shape, the meal card's world size and 12 s timeout, quality's Dip, sky-car's quiet PERFECT grant,
-  npc-clock's no-flip) at 8956a9d86.
-- Ready, not landed: `food-play3` df9d78e76 (worktree `../k-bbq-roblox-food-play3`): items 35, 36, 38, 39, 40 (quality's
-  hand half merged in), 41 (Kit.Food.Grill.PlayerRoom, NPCs leave room), the relaid-garlic fix, the seat-tool grip fix
-  and the laid-chopsticks hide (PairInHand, Setting.pairHeld). Contract: docs/detail-notes/74/two-tools-contract.md.
-  Its squash for landing is `food-74c-land` 49afce1a3 (worktree `../k-bbq-roblox-food-74c`, pushed to origin, not to
-  main): origin/main merged into food-play3 with every conflict hunk taken from food-play3 (main's sides were the
-  pre-landing tongs copies; Kit and the baseline kept main's other changes, the baseline as the union), then one commit on
-  main. Folder check: nothing vanishes (deletes HeldUtensil.luau and its test; DalbitFood survives).
-- Play (2026-11-18, TestPlace 34874 at df9d78e76, playtest on Sonnet): size compare all 57 folders match; checklist-35
-  items 5 (scissors in hand, server and client), 6 (the cosmetic chopsticks_najeon pair in hand; the laid pair hides with
-  the Tool out and with a food on the chopsticks, shows again after) and the seat Tool staying (both tools, over 20 s)
-  PASS; no errors from the food scripts. Every checklist-35 item has now passed in TestPlace.
-- Next, in order:
-  1. In `../k-bbq-roblox-food-74c`: `git fetch` and rebase food-74c-land onto origin/main, then `tools/land.sh --dry-run
-     food-74c-land` as a background job with a log (the gate, then the suites which_suites picks; no full suite). The
-     closeout run (2026-11-18 00:2x) was stopped during its gate `--rebaseline`, before any suite ran; it had printed only
-     "deletes and adds in DalbitFood and DalbitFood/tests; the director runs the Source-size check after". If main moves
-     and it reruns, stop it and send the clean-rebased tip.
-  2. Send the director the branch tip; the director pushes it to main (a builder's direct push is refused). After it
-     lands: the Source-size check on the served checkouts (deletes and adds in DalbitFood), then remove
-     ServerStorage.Building_PreFoodPlay3 in TestPlace and the merged `../k-bbq-roblox-food-*` worktrees.
-  3. Items left for the user's own Play in MOONLIGHT: the grill preview, the PERFECT word and ring flash, NEW WRAP and
-     the WRAPS tab, OWNED and the TONGS case, PourAssist with a second diner, and the reviewer's captures.
-- Checklists (scratchpad, may be gone; rebuild from the brief if so):
-  `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/82bf69af-2f23-4851-8f58-dc86996a2b10/scratchpad/food-72-play/checklist.md`
-  (the combined Play, run at 39a0e231d) and `.../checklist-35.md` (item 35's Play).
-- Place state: TestPlace (34874) Building rebuilt at f33d9408c; backup ServerStorage.Building_PreFoodPlay3 may go once
-  food-play3 lands. Five older Building_* backups there are not food's.
-- Rice (item 39 b, corrected 7ceb043cc): a spoonful-sized morsel on the chopsticks, which is how it behaves now.
+## State (2026-11-19, director dir6)
+- Brief 74 (items 1 to 41) and brief 72 items 17, 18 are all on main; nothing of food's is in flight. Items 35, 36 and
+  38 to 41 (food-play3, squashed as food-74c-land) landed as 2a28a715b, fef3d89f8 and fdb4f2f81; checked 2026-11-19:
+  the branch's three-commit range and the landed range give the same diff. MOONLIGHT size compare clean and saved by
+  the user (dir5 handoff).
+- Contract for the two seated tools: docs/detail-notes/74/two-tools-contract.md.
+- Left for the user's own Play in MOONLIGHT (listed in USER_REQUIRED_ACTIONS by the director): the grill preview, the
+  PERFECT word and ring flash, NEW WRAP and the WRAPS tab, OWNED and the TONGS case, PourAssist with a second diner,
+  and the reviewer's captures.
+- Place state: TestPlace (34874) still holds the backup ServerStorage.Building_PreFoodPlay3, which may go (a Studio
+  write the next time TestPlace is open). Five older Building_* backups there are not food's.
+- Rice (item 39 b): a spoonful-sized morsel on the chopsticks.
 
 Builder food, started by director dir4 (2026-11-16), resumed by dir5 (2026-11-17).
 
@@ -56,11 +33,13 @@ Shared edges:
 - sky-car is splitting Profile.server: message it before touching DalbitProfile.
 
 ## Worktrees
-`../k-bbq-roblox-food-play3` (food-play3, the Play-tested branch) and `../k-bbq-roblox-food-74c` (food-74c-land, its squash to land). Every other `../k-bbq-roblox-food-*` worktree is merged or
-superseded; remove each with plain `git worktree remove` once food-play3 lands, checking nothing runs in it first.
+None. Every `../k-bbq-roblox-food-*` worktree was removed 2026-11-19 (their branches remain). This file's update is on
+`food-area-dir6` (worktree `../k-bbq-roblox-food-area`, removed once it lands).
 
 ## Live
-- Briefs 71, 73, 74 (items 1 to 34, 37), 72 items 17 and 18: on main (shas in the pause record).
+- Briefs 71 and 73 (77b063329); the eating clips d50c26db8 and their ids d8bc19999; brief 74 S1 to S9 plus 72 item 18
+  vessels (842965081); 72 item 17 npcBite (d054220bb); brief 74 items 30 to 34 and 37 (8956a9d86, squash e98b4253b on
+  main); brief 74 items 35, 36, 38 to 41 (2a28a715b, fef3d89f8, fdb4f2f81).
 
 ## Decisions (via the director)
 - 71 Q1 A: an NPC ticket's icon comes from `Kit.Food.OrderRow.ClassItem`, one menu item per kitchen class.
@@ -78,6 +57,8 @@ superseded; remove each with plain `git worktree remove` once food-play3 lands, 
   LightstickSoda tall) is accepted.
 
 ## Open items (next pass)
+- hand_rules.luau on main holds the test "a done strip, cut or not, is eaten ..." twice (lines 226 and 247, a squash
+  merge artifact); delete the second copy.
 - Meshes: CatalogueMeshes entries for the five renamed chopsticks ids; recipe keys for HeldChopsticks/HeldScissors.
 - USER_REQUIRED_ACTIONS: the jade product is owner-only now; the uploaded BlowCool and QuickFan clips are orphaned.
 - Design notes 6b/interfaces.md, 6b3-c4-grill.md and 61/phase3-design.md still describe grill sides and flipping;
