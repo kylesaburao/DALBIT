@@ -189,7 +189,7 @@ def lean(name, along_x, seed, cls, look=None):
     value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, pores, 0.95, 1.0, 0.55, 0.75))
     if "lean_mottle" in look:  # broad darker and paler patches through the muscle
         scale, darkest = look["lean_mottle"]
-        mottle = _noise(nodes, links, _object_coords(nodes, links, (scale + seed,) * 3), detail=3.0)
+        mottle = _noise(nodes, links, _object_coords(nodes, links, (scale,) * 3), detail=3.0)
         value = _math(nodes, links, "MULTIPLY", value, _range(nodes, links, mottle, darkest, 1.0))
     if look.get("wall_grain"):
         wall_fib = _stretched(nodes, links, along_x, WALL_FIBRE_SCALE, 4.0, 0.6)
