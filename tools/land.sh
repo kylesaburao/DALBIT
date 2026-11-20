@@ -88,6 +88,9 @@ CONTAINER_SERVICE=moonlight
 CONTAINER_ENV=MOONLIGHT_CONTAINER  # the image sets it to 1: the checks already ran natively on Linux
 ROOT_ENV=MOONLIGHT_ROOT            # the folder holding the main checkout, which the compose file mounts
 HOLD=tools/rs/bin/mhold            # the host's machine pool; the container's pool can't see the host's
+# a landing's logs dir, named as macOS's `mktemp -d -t moonlight-land` names it; the template form works on GNU too
+LOGS_TEMPLATE=${TMPDIR:-/tmp}
+LOGS_TEMPLATE=${LOGS_TEMPLATE%/}/moonlight-land.XXXXXXXXXX
 # check.sh's cargo target in the container, one per checkout, in the container's cache volume (expanded inside it): off
 # the bind mount, where Docker Desktop's file sharing ignores file modes (the gate's unusable_cache tests need them
 # enforced), and apart from the host's in-tree target
@@ -464,7 +467,7 @@ land_branch() {  # a branch checked out in this clean worktree: step 1, then lan
   done
   [[ $(git symbolic-ref --short -q HEAD) == $branch ]] || { stop 0 "check out $branch in this worktree first (HEAD is $(git symbolic-ref --short -q HEAD || git rev-parse --short HEAD))"; return 1 }
   [[ -z $(git status --porcelain) ]] || { stop 0 "uncommitted or untracked files in $top: commit or remove them (which_suites counts them)"; return 1 }
-  local logs=$(mktemp -d -t moonlight-land) tested
+  local logs=$(mktemp -d $LOGS_TEMPLATE) tested
 
   # 1. fetch and rebase onto the tested main, pinned as a sha
   child git fetch -q origin || { stop 1 "git fetch origin failed"; return 1 }
@@ -555,7 +558,7 @@ land_commits() {  # --sha: the commit or range land's from names, from any branc
                   # temporary branch from origin/main in the persistent landing worktree (land_tree) under its lock,
                   # then land_steps (step 1 is the fetch and the cherry-pick). The caller's checkout (any, the main
                   # checkout too) is never changed: its HEAD, index and files stay as they are
-  local caller logs=$(mktemp -d -t moonlight-land) tested top label=$from rerun="--sha $from" why
+  local caller logs=$(mktemp -d $LOGS_TEMPLATE) tested top label=$from rerun="--sha $from" why
   local -a shas conflicted
   local keep_own_target=1  # land_steps leaves the worktree's cargo target: the next landing builds on it
   caller=$(git rev-parse --show-toplevel 2>/dev/null) || { stop 0 "not inside a git checkout"; return 1 }
