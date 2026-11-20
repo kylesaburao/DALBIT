@@ -68,7 +68,7 @@ plain switch. A delivery's final numerics generation and proofs run on the plain
 from the VM's once its operand passes 2^53, so a difference is caught before anything ships:
 
 ```
-python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --plain
+tools/rs/bin/numerics generate --plain
 tools/rs/bin/numerics check --plain
 sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>
 ```

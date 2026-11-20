@@ -38,8 +38,8 @@ train at the step it names, before turn a. The turn e fallback is my call, for t
    `checks PASS`.
    It includes m1's boutique, branch mb2-boutique (brief 61 item 53: `district_plan.py`, `tests/boutique.luau`, spare
    display anchors and taller vitrines), whose change rides this regeneration; its own regenerated `.luau` is not taken.
-5. The movement-data procedure (`docs/detail-notes/45-precomputed-shows/README.md`): `generate_numerics.py --plain`,
-   then `--check --plain` PASS. The tower-ring runs go from 9 to 3; the new tower roles are eave_line and chamfer_line.
+5. The movement-data procedure (`docs/detail-notes/45-precomputed-shows/README.md`): `tools/rs/bin/numerics generate --plain`,
+   then `tools/rs/bin/numerics check --plain` PASS. The tower-ring runs go from 9 to 3; the new tower roles are eave_line and chamfer_line.
 6. No code-quality gate before the merge (the user, 2026-11-11: "drop b2 code quality gate for pass 2"); it runs on
    the train's files in the second pass. No full suite: a failing suite outside the plan checks goes on the second-pass
    list.
