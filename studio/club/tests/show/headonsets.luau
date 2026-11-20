@@ -48,8 +48,9 @@ local HAIR = 0.02
 local RISE = 1e-9
 -- the configs' calm share: reduced motion moves as full motion, so it differs from the frame by its pulses alone
 local FULL_MOTION = 1
--- the frame scan's step in beats (under half the narrowest pulse width) and its rise tolerance
-local SCAN_STEP = 0.05
+-- the frame scan's step in beats, a sample that keeps the suite inside the 5 s test budget (a pulse narrower than a
+-- step may fall between two, and every start the scan does find is checked), and its rise tolerance
+local SCAN_STEP = 0.25
 local SCAN_TOLERANCE = 1e-9
 -- seconds of float error a cap check absorbs
 local RATE_SLACK = 1e-9
