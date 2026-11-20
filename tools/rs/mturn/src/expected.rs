@@ -1,12 +1,12 @@
 //! `expected`: the commits to `studio/build` and `studio/context` on a head since a root's last live build, which a
 //! rebuild's expected diff lists (docs/ops/rules.md "Build code on main isn't live until its root is rebuilt"), and the
-//! deletes and renames in that range that Rojo would trip on.
+//! folders that vanish in that range, which Rojo trips on.
 //!
 //! [`expected`] is the library call; [`run`] is the command's report over it.
 
 use std::path::Path;
 
-use crate::rojo::{self, PathChange};
+use crate::rojo;
 use crate::roots::{self, BUILD_FOLDERS};
 use crate::{candidates, git};
 
@@ -16,6 +16,8 @@ const FAIL: &str = "FAIL";
 const PASS: &str = "PASS";
 /// The check's name on the last line.
 const ROJO: &str = "rojo";
+/// The word that heads a vanishing folder's line.
+const VANISHES: &str = "VANISHES";
 /// Starts each commit in `git log`'s output.
 const RECORD: char = '\x1e';
 /// `git log`'s format: a record mark, then short sha, ISO author date, author and subject, tab separated.
@@ -44,8 +46,8 @@ pub struct Commit {
 pub struct Expected {
     /// The commits in `base..head` touching the build folders, oldest first.
     pub commits: Vec<Commit>,
-    /// Every delete or rename from `base` to `head` that starts under a Rojo-mapped path.
-    pub rojo_risky: Vec<PathChange>,
+    /// Every directory that exists at `base` and not at `head`, sorted (docs/ops/rojo.md "Rojo quirks").
+    pub vanishing: Vec<String>,
 }
 
 /// What a run printed and whether it passed.
@@ -93,14 +95,14 @@ pub fn expected(root: &str, base: &str, head: &str, repo: &Path) -> Result<Expec
     .concat();
     args.extend(BUILD_FOLDERS);
     let text = git::run(top, &args).map_err(|reason| format!("cannot list {range}: {reason}"))?;
-    let rojo_risky = rojo::between(top, &resolved, head)?;
+    let vanishing = rojo::between(top, &resolved, head)?;
     Ok(Expected {
         commits: text
             .split(RECORD)
             .filter(|chunk| !chunk.is_empty())
             .filter_map(commit)
             .collect(),
-        rojo_risky,
+        vanishing,
     })
 }
 
@@ -152,9 +154,9 @@ fn render(root: &str, base: &str, head: &str, diff: &Expected) -> Report {
             commit.files.join(",")
         ));
     }
-    lines.push(format!("{ROJO} {} rename/delete", diff.rojo_risky.len()));
-    lines.extend(diff.rojo_risky.iter().map(|change| format!("  {change}")));
-    let ok = diff.rojo_risky.is_empty();
+    lines.push(format!("{ROJO} {} vanishing folders", diff.vanishing.len()));
+    lines.extend(diff.vanishing.iter().map(|dir| format!("  {VANISHES} {dir}")));
+    let ok = diff.vanishing.is_empty();
     lines.push(format!("{} {ROJO}", if ok { PASS } else { FAIL }));
     Report { lines, ok }
 }

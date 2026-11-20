@@ -1,14 +1,15 @@
 //! `mturn expected` on a throwaway git repository built in a temp folder (no network, nothing of the real history).
 //!
-//! The repository holds, oldest first: a `default.project.json` mapping `studio/build` and `studio/context`, a commit
+//! The repository holds, oldest first: a commit
 //! to `studio/build`, to `studio/context`, to `building.sums`, to an unrelated path, to `studio/build` again, then to
 //! `studio/context` again; `origin/main` is a ref at its tip.
 //!
 //! - `lists_commits_since_the_base_oldest_first`: the first line, then each build or context commit after the base,
-//!   oldest first, as `<short sha> <ISO date> <author> <subject> | <files>`, then `rojo 0 rename/delete`, `PASS rojo`.
+//!   oldest first, as `<short sha> <ISO date> <author> <subject> | <files>`, then `rojo 0 vanishing folders`, `PASS rojo`.
 //! - `the_count_line_counts_zero`: a base at the tip lists no commits and still ends in `PASS rojo`.
-//! - `a_delete_or_rename_under_a_mapped_path_fails_rojo`, `a_delete_under_tests_or_an_unmapped_path_passes_rojo`:
-//!   the rojo verdict and its indented lines.
+//! - `a_file_delete_or_rename_that_leaves_its_folder_passes_rojo`, `a_folders_last_file_deleted_fails_rojo`,
+//!   `init_luau_swapped_for_a_module_file_fails_rojo`, `a_vanishing_folder_in_a_tests_or_unmapped_path_fails_rojo`:
+//!   the rojo verdict and its `VANISHES` lines.
 //! - `candidates_list_the_sums_commits_and_live_at_lines`: `--candidates` heads the sums file's last commits with an
 //!   explanatory line, then the `live at <sha>` lines of the handoff files, each with its file and line.
 //! - `no_base_fails`, `an_unknown_root_fails`, `a_bad_base_fails`: each prints a FAIL line and exits non-zero.
@@ -45,8 +46,6 @@ fn git(repo: &Path, args: &[&str]) -> String {
     String::from_utf8(output.stdout).unwrap().trim().to_owned()
 }
 
-const PROJECT: &str = r#"{"tree":{"A":{"$path":"studio/build","B":{"$path":"studio/context"}}}}"#;
-
 fn commit(repo: &Path, path: &str, subject: &str) -> String {
     let file = repo.join(path);
     fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -73,9 +72,7 @@ fn fixture(name: &str) -> Fixture {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
-    fs::write(dir.join("default.project.json"), PROJECT).unwrap();
-    git(&dir, &["add", "default.project.json"]);
-    git(&dir, &["commit", "-q", "-m", "project"]);
+    git(&dir, &["commit", "-q", "--allow-empty", "-m", "root"]);
     let shas = vec![
         commit(&dir, "studio/build/Kit.luau", "build one"),
         commit(&dir, "studio/context/Sky.luau", "context two"),
@@ -129,7 +126,7 @@ fn lists_commits_since_the_base_oldest_first() {
         assert_eq!(parts.next().unwrap(), "t");
         assert_eq!(parts.next().unwrap(), subject);
     }
-    assert_eq!(got[4], "rojo 0 rename/delete");
+    assert_eq!(got[4], "rojo 0 vanishing folders");
     assert_eq!(got[5], "PASS rojo");
 }
 
@@ -160,7 +157,7 @@ fn the_count_line_counts_zero() {
         lines(&output),
         [
             format!("expected District {tip}..origin/main 0 commits"),
-            "rojo 0 rename/delete".to_owned(),
+            "rojo 0 vanishing folders".to_owned(),
             "PASS rojo".to_owned()
         ]
     );
@@ -172,42 +169,75 @@ fn tip_of(fx: &Fixture, message: &str) {
     git(&fx.dir, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
 }
 
+fn rojo_tail(fx: &Fixture, base: &str) -> (bool, Vec<String>) {
+    let output = mturn(fx, &["expected", "Building", "--base", base]);
+    (output.status.success(), lines(&output))
+}
+
 #[test]
-fn a_delete_or_rename_under_a_mapped_path_fails_rojo() {
-    let fx = fixture("risky");
-    let base = fx.shas[5].clone();
+fn a_file_delete_or_rename_that_leaves_its_folder_passes_rojo() {
+    let fx = fixture("safe");
+    commit(&fx.dir, "studio/build/Other.luau", "second file");
+    let base = git(&fx.dir, &["rev-parse", "--short", "HEAD"]);
     git(&fx.dir, &["rm", "-q", "studio/build/Kit.luau"]);
     git(
         &fx.dir,
         &["mv", "studio/context/Sky.luau", "studio/context/Heaven.luau"],
     );
     tip_of(&fx, "remove and move");
-    let output = mturn(&fx, &["expected", "Building", "--base", &base]);
-    assert!(!output.status.success());
-    let got = lines(&output);
-    assert_eq!(got.len(), 6, "{got:?}");
-    assert_eq!(got[2], "rojo 2 rename/delete");
-    assert_eq!(got[3], "  D studio/build/Kit.luau");
-    assert_eq!(got[4], "  R100 studio/context/Sky.luau -> studio/context/Heaven.luau");
-    assert_eq!(got[5], "FAIL rojo");
+    let (ok, got) = rojo_tail(&fx, &base);
+    assert!(ok, "{got:?}");
+    assert_eq!(got[got.len() - 2], "rojo 0 vanishing folders");
+    assert_eq!(got[got.len() - 1], "PASS rojo");
 }
 
 #[test]
-fn a_delete_under_tests_or_an_unmapped_path_passes_rojo() {
+fn a_folders_last_file_deleted_fails_rojo() {
+    let fx = fixture("last");
+    let base = fx.shas[5].clone();
+    git(&fx.dir, &["rm", "-q", "studio/snapshots/building.sums"]);
+    tip_of(&fx, "remove last");
+    let (ok, got) = rojo_tail(&fx, &base);
+    assert!(!ok);
+    let n = got.len();
+    assert_eq!(got[n - 3], "rojo 1 vanishing folders");
+    assert_eq!(got[n - 2], "  VANISHES studio/snapshots");
+    assert_eq!(got[n - 1], "FAIL rojo");
+}
+
+#[test]
+fn init_luau_swapped_for_a_module_file_fails_rojo() {
+    let fx = fixture("swap");
+    commit(&fx.dir, "studio/build/Mod/init.luau", "a module folder");
+    let base = git(&fx.dir, &["rev-parse", "--short", "HEAD"]);
+    git(&fx.dir, &["rm", "-q", "studio/build/Mod/init.luau"]);
+    fs::write(fx.dir.join("studio/build/Mod.luau"), "m").unwrap();
+    tip_of(&fx, "swap");
+    let (ok, got) = rojo_tail(&fx, &base);
+    assert!(!ok);
+    let n = got.len();
+    assert_eq!(got[n - 2], "  VANISHES studio/build/Mod");
+    assert_eq!(got[n - 1], "FAIL rojo");
+}
+
+#[test]
+fn a_vanishing_folder_in_a_tests_or_unmapped_path_fails_rojo() {
     let fx = fixture("benign");
     commit(&fx.dir, "studio/build/tests/Kit_test.luau", "a test");
-    commit(&fx.dir, "docs/gone.md", "a doc");
+    commit(&fx.dir, "docs/z/gone.md", "a doc");
     let base = git(&fx.dir, &["rev-parse", "--short", "HEAD"]);
     git(
         &fx.dir,
-        &["rm", "-q", "studio/build/tests/Kit_test.luau", "docs/gone.md"],
+        &["rm", "-q", "studio/build/tests/Kit_test.luau", "docs/z/gone.md"],
     );
-    tip_of(&fx, "remove unmapped");
-    let output = mturn(&fx, &["expected", "Building", "--base", &base]);
-    assert!(output.status.success());
-    let got = lines(&output);
-    assert_eq!(got[got.len() - 2], "rojo 0 rename/delete");
-    assert_eq!(got[got.len() - 1], "PASS rojo");
+    tip_of(&fx, "remove ignored");
+    let (ok, got) = rojo_tail(&fx, &base);
+    assert!(!ok);
+    let n = got.len();
+    assert_eq!(got[n - 4], "rojo 2 vanishing folders");
+    assert_eq!(got[n - 3], "  VANISHES docs/z");
+    assert_eq!(got[n - 2], "  VANISHES studio/build/tests");
+    assert_eq!(got[n - 1], "FAIL rojo");
 }
 
 #[test]
