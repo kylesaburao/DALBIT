@@ -1,6 +1,7 @@
-//! The export manifests `tablemeshes gen` reads: `<out>/<item>/manifest.json`, schema 1
-//! (`docs/detail-notes/72/mesh-contract.md` section 2). Only the fields the runtime table needs are read; the rest of a
-//! manifest (recipe, variant, drivers, hashes, triangle counts, files) is the Blender side's.
+//! The export manifests `tablemeshes gen` reads: `<out>/<item>/manifest.json`. A table item's is schema 1
+//! (`docs/detail-notes/72/mesh-contract.md` section 2); a cosmetic finish's (the cosmetics pipeline's, no `schema`, no
+//! `select`, with a `unit_part`) is a [`FinishManifest`]. Only the fields the runtime table needs are read; the rest of
+//! a manifest (recipe, variant, drivers, hashes, triangle counts, files) is the Blender side's.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -10,10 +11,15 @@ use serde::Deserialize;
 
 /// The manifest file's name.
 pub const MANIFEST_FILE: &str = "manifest.json";
+/// The key that tells a cosmetic finish's manifest from a table item's: the part its unit is measured on.
+pub const FINISH_UNIT_PART_KEY: &str = "unit_part";
 /// The manifest schema this reads.
 pub const SCHEMA: u32 = 1;
 /// A liquid mesh's role.
 pub const LIQUID_ROLE: &str = "liquid";
+
+/// A table item's manifest keys a finish's manifest has none of.
+const ITEM_ONLY_KEYS: [&str; 2] = ["schema", "select"];
 
 /// A frame in the item's frame: a position and a 3x3 rotation, row-major.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -213,6 +219,71 @@ impl Manifest {
     }
 }
 
+/// One mesh of a finish: an upload placed by its box, in the finish's item units.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct FinishMeshEntry {
+    /// The upload name (the FBX's).
+    pub name: String,
+    /// Map kind to its upload.
+    #[serde(default)]
+    pub maps: BTreeMap<String, MapEntry>,
+    /// The box, in item units.
+    pub box_size: [f64; 3],
+    /// The box's centre in the unit part's frame, in item units.
+    pub box_centre: [f64; 3],
+}
+
+/// A cosmetic finish's manifest: the meshes of one catalogue finish, modelled in item units along the unit part.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct FinishManifest {
+    /// The catalogue finish key.
+    pub item: String,
+    /// Studs per item unit.
+    pub unit_studs: f64,
+    /// The part the item unit is measured on.
+    pub unit_part: String,
+    /// The axis of that part the unit runs along.
+    pub unit_axis: String,
+    /// Each upload once, in the finish's order.
+    pub meshes: Vec<FinishMeshEntry>,
+}
+
+impl FinishManifest {
+    /// Reads and checks a finish manifest's text; `origin` names it in errors.
+    pub fn parse(text: &str, origin: &str) -> Result<Self, String> {
+        let finish: Self = serde_json::from_str(text).map_err(|e| format!("{origin}: {e}"))?;
+        finish.check().map_err(|e| format!("{origin}: {e}"))?;
+        Ok(finish)
+    }
+
+    fn check(&self) -> Result<(), String> {
+        if self.meshes.is_empty() {
+            return Err("a finish with no meshes".to_owned());
+        }
+        let mut names: Vec<&str> = self.meshes.iter().map(|m| m.name.as_str()).collect();
+        names.sort_unstable();
+        if let Some(pair) = names.windows(2).find(|w| w[0] == w[1]) {
+            return Err(format!("mesh {} is listed twice", pair[0]));
+        }
+        Ok(())
+    }
+}
+
+/// Everything under the `--out` folders: the table items and the cosmetic finishes, each by id.
+#[derive(Debug, Default)]
+pub struct Manifests {
+    /// Table items (schema 1).
+    pub items: BTreeMap<String, Manifest>,
+    /// Cosmetic finishes.
+    pub finishes: BTreeMap<String, FinishManifest>,
+}
+
+/// Whether a manifest's JSON is a cosmetic finish's: a `unit_part` and none of a table item's keys.
+fn is_finish(text: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(text)
+        .is_ok_and(|v| v.get(FINISH_UNIT_PART_KEY).is_some() && ITEM_ONLY_KEYS.iter().all(|key| v.get(key).is_none()))
+}
+
 /// Every `manifest.json` under `dir`, in path order, as (path, text).
 fn find(dir: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
     let mut entries: Vec<PathBuf> = fs::read_dir(dir)
@@ -230,30 +301,36 @@ fn find(dir: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
     Ok(())
 }
 
-/// Every manifest under the `--out` folders, by item id; an item in two manifests is an error naming both files.
-pub fn load(outs: &[PathBuf]) -> Result<BTreeMap<String, Manifest>, String> {
-    let mut items: BTreeMap<String, (PathBuf, Manifest)> = BTreeMap::new();
+/// Every manifest under the `--out` folders, by id; an id in two manifests is an error naming both files.
+pub fn load(outs: &[PathBuf]) -> Result<Manifests, String> {
+    let mut seen: BTreeMap<String, PathBuf> = BTreeMap::new();
+    let mut loaded = Manifests::default();
     for out in outs {
         let mut paths = Vec::new();
         find(out, &mut paths)?;
         for path in paths {
             let text = fs::read_to_string(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-            let manifest = Manifest::parse(&text, &path.display().to_string())?;
-            if let Some((first, _)) = items.get(&manifest.item) {
-                return Err(format!(
-                    "item {} is in {} and in {}",
-                    manifest.item,
-                    first.display(),
-                    path.display()
-                ));
+            let origin = path.display().to_string();
+            let id = if is_finish(&text) {
+                let finish = FinishManifest::parse(&text, &origin)?;
+                let id = finish.item.clone();
+                loaded.finishes.insert(id.clone(), finish);
+                id
+            } else {
+                let manifest = Manifest::parse(&text, &origin)?;
+                let id = manifest.item.clone();
+                loaded.items.insert(id.clone(), manifest);
+                id
+            };
+            if let Some(first) = seen.insert(id.clone(), path.clone()) {
+                return Err(format!("item {id} is in {} and in {}", first.display(), path.display()));
             }
-            items.insert(manifest.item.clone(), (path, manifest));
         }
     }
-    if items.is_empty() {
+    if seen.is_empty() {
         return Err(format!("no {MANIFEST_FILE} under {outs:?}"));
     }
-    Ok(items.into_iter().map(|(id, (_, m))| (id, m)).collect())
+    Ok(loaded)
 }
 
 #[cfg(test)]
@@ -344,5 +421,43 @@ mod tests {
             "\"stages\":[{\"name\":\"full\",\"value\":1,\"show\":[]},",
         );
         assert!(Manifest::parse(&doubled, "x").is_err());
+    }
+
+    const FINISH: &str = r#"{"item":"chopsticks_x","unit_studs":0.95,"unit_part":"Chopsticks","unit_axis":"X",
+        "texture_px":1024,"meshes":[{"name":"XChopsticks","kind":"textured","file":"XChopsticks.fbx",
+          "maps":{"color":{"upload":"XChopsticksColor","file":"XChopsticksColor.png","shared":false}},
+          "box_size":[1,0.03,0.12],"box_centre":[0,0.015,0]}]}"#;
+
+    #[test]
+    fn a_manifest_with_a_unit_part_and_no_schema_or_select_is_a_finish() {
+        assert!(is_finish(FINISH));
+        assert!(!is_finish(GOOD));
+        assert!(!is_finish(&FINISH.replace("\"item\"", "\"schema\":1,\"item\"")));
+        assert!(!is_finish("not json"));
+    }
+
+    #[test]
+    fn a_finish_reads_its_unit_and_meshes() {
+        let f = FinishManifest::parse(FINISH, "x").unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            (f.item.as_str(), f.unit_studs, f.unit_axis.as_str()),
+            ("chopsticks_x", 0.95, "X")
+        );
+        assert_eq!(f.meshes[0].maps["color"].upload, "XChopsticksColor");
+        assert_eq!(f.meshes[0].box_centre, [0.0, 0.015, 0.0]);
+    }
+
+    #[test]
+    fn a_finish_with_no_meshes_or_a_repeated_mesh_is_refused() {
+        let none = FINISH.replace(
+            r#""meshes":[{"name":"XChopsticks","kind":"textured","file":"XChopsticks.fbx",
+          "maps":{"color":{"upload":"XChopsticksColor","file":"XChopsticksColor.png","shared":false}},
+          "box_size":[1,0.03,0.12],"box_centre":[0,0.015,0]}]"#,
+            r#""meshes":[]"#,
+        );
+        assert!(FinishManifest::parse(&none, "x").is_err());
+        let one = r#"{"name":"A","box_size":[1,1,1],"box_centre":[0,0,0]}"#;
+        let twice = format!(r#"{{"item":"k","unit_studs":1,"unit_part":"P","unit_axis":"X","meshes":[{one},{one}]}}"#);
+        assert!(FinishManifest::parse(&twice, "x").is_err());
     }
 }

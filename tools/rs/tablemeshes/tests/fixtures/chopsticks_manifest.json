@@ -1,0 +1,22 @@
+{
+  "item": "chopsticks_x",
+  "unit_studs": 0.95,
+  "unit_part": "Chopsticks",
+  "unit_axis": "X",
+  "meshes": [
+    {
+      "name": "XChopsticks",
+      "kind": "textured",
+      "maps": { "color": { "upload": "XChopsticksColor", "shared": false } },
+      "box_size": [1, 0.03, 0.12],
+      "box_centre": [0, 0.015, 0]
+    },
+    {
+      "name": "XChopsticksBands",
+      "kind": "textured",
+      "maps": { "color": { "upload": "XBandsColor", "shared": false } },
+      "box_size": [0.03, 0.034, 0.132],
+      "box_centre": [-0.3, 0.017, 0]
+    }
+  ]
+}
