@@ -9,7 +9,8 @@ idfill: fills an upload list's id column from a Creator export CSV (tools/rs/REA
 usage:
   idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--snippet <file>]
       Fills the blank ids: exact names first (same name and type), then names the filter replaced with #, matched by
-      type and length, where only a match no other upload can claim is taken. It prints one line per upload it can't
+      type and length, where only a match no other upload can claim is taken (and none when the export holds more
+      filtered rows of a type than the list has open uploads of it: some are another list's). It prints one line per upload it can't
       fill (UNMATCHED or AMBIGUOUS) and never guesses. A Mesh upload whose Mesh row is missing but whose Model row is
       there is filled from Studio: the snippet that reads the Models' MeshIds is written to --snippet (default
       upload_ids_studio.luau beside the list); run it with execute_luau, save the printed lines to a file and run again

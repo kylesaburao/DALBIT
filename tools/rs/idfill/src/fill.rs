@@ -8,7 +8,9 @@
 //! 3. **Filtered.** The rows whose name the filter replaced (`#` for each character) match an upload of the same type
 //!    and length whose every other character is equal. An upload takes a row only when that row has no other candidate
 //!    upload and the upload no other candidate row, counting every upload still open (the ones waiting for Studio
-//!    too), so a row two uploads could own fills neither. The rule runs again as each fill frees the others.
+//!    too), so a row two uploads could own fills neither. The rule runs again as each fill frees the others. When the
+//!    export holds more such rows of a type than the list has open uploads of it, some are another list's, and no
+//!    upload of that type is filled by length: its length matches are reported.
 //!
 //! A row is never used twice and an id the list already has is kept (and counts as used).
 
@@ -278,7 +280,19 @@ fn candidates<'a>(state: &State, assets: &'a [Asset], index: usize) -> Vec<&'a A
     rows
 }
 
-/// Step 3: assigns, one forced pair at a time, until none is left.
+/// Whether the export holds more filtered rows of `kind` not in use than `open` has uploads of that type: some row is
+/// another list's (an export covers every upload of the account), so a length match can't say which is this list's.
+fn has_foreign_rows(state: &State, assets: &[Asset], open: &[usize], kind: &str) -> bool {
+    let rows: BTreeSet<&str> = assets
+        .iter()
+        .filter(|row| row.filtered() && row.kind == kind && !state.claimed.contains_key(&row.id))
+        .map(|row| row.id.as_str())
+        .collect();
+    rows.len() > open.iter().filter(|index| state.entries[**index].kind == kind).count()
+}
+
+/// Step 3: assigns, one forced pair at a time, until none is left. A type with foreign rows ([`has_foreign_rows`]) gets
+/// no fill, and its length matches are reported.
 fn filtered_step(state: &mut State, assets: &[Asset], open: &[usize], waiting: &HashMap<usize, String>) {
     let mut open: Vec<usize> = open.to_vec();
     loop {
@@ -287,6 +301,9 @@ fn filtered_step(state: &mut State, assets: &[Asset], open: &[usize], waiting: &
             .copied()
             .filter(|index| !waiting.contains_key(index))
             .find_map(|index| {
+                if has_foreign_rows(state, assets, &open, &state.entries[index].kind) {
+                    return None;
+                }
                 let rows = candidates(state, assets, index);
                 let [row] = rows.as_slice() else {
                     return None;
