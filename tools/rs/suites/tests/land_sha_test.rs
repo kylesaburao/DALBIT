@@ -23,6 +23,11 @@
 //!   survives, an untracked file, a modified tracked file and a stale temporary branch are gone.
 //! - `a_folder_that_is_no_worktree_is_recreated`: the landing folder holds a stray file and is no worktree; the landing
 //!   replaces it with a worktree and lands.
+//! - `a_tree_that_lost_its_git_record_is_recreated_and_then_kept`: the repo's record of the landing worktree is deleted
+//!   after a landing; the next landing recreates the worktree and lands, and the one after reuses it (an ignored file
+//!   survives).
+//! - `a_record_lost_during_a_landing_is_noted`: the record vanishes while the gate runs; the landing ends with one
+//!   `no longer a worktree` note and no temporary branch.
 //! - `a_second_landing_waits_for_the_lock`: with the lock held, a landing prints one `waiting:` line, then lands once
 //!   the holder lets go.
 //!
@@ -50,6 +55,8 @@ const LAND_LOCK: &str = "lock";
 const LOCK_HOLD_S: &str = "3";
 const LOCK_WAIT: Duration = Duration::from_secs(30);
 const WAITING_LINE: &str = "waiting: another --sha landing holds ";
+/// land.sh's note when the landing worktree lost its git record.
+const LOST_NOTE: &str = "no longer a worktree";
 const ONE_FILE: &str = "studio/x/One.luau";
 const TWO_FILE: &str = "studio/x/Two.luau";
 const GENERATED_FILE: &str = "studio/z/Page.luau";
@@ -252,6 +259,12 @@ impl Fixture {
     /// The landing worktree's folder.
     fn tree(&self) -> PathBuf {
         self.dir.join(LAND_DIR).join(LAND_TREE)
+    }
+
+    /// The repo's record of the landing worktree.
+    fn record(&self) -> PathBuf {
+        let common = git(&self.main, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+        PathBuf::from(common).join("worktrees").join(LAND_TREE)
     }
 
     /// The recording stubs that were called.
@@ -584,5 +597,50 @@ fn a_second_landing_waits_for_the_lock() {
     assert_eq!(landing.out.matches(WAITING_LINE).count(), 1, "{}", landing.out);
     assert_eq!(f.subjects(), [SUBJECT_TWO, SUBJECT_MAIN]);
     f.assert_tree_idle("wait");
+    f.done();
+}
+
+#[test]
+fn a_tree_that_lost_its_git_record_is_recreated_and_then_kept() {
+    let f = plain("record");
+    let first = f.land(&["--sha", &f.one]);
+    assert_eq!(first.code, 0, "{}", first.out);
+    let record = f.record();
+    assert!(record.exists(), "the repo records the landing worktree");
+    fs::remove_dir_all(&record).unwrap();
+    write(&f.tree().join(IGNORED_FILE), "old");
+    let second = f.land(&["--sha", &f.two]);
+    assert_eq!(second.code, 0, "{}", second.out);
+    assert!(record.exists(), "the recreated worktree has its record");
+    assert!(!f.tree().join(IGNORED_FILE).exists(), "the folder was recreated");
+    write(&f.tree().join(IGNORED_FILE), "kept");
+    let before_third = f.origin_main();
+    let third = f.land(&["--director", "--sha", &f.generated]);
+    assert_eq!(third.code, 0, "{}", third.out);
+    assert!(!third.out.contains(LOST_NOTE), "{}", third.out);
+    assert_eq!(fs::read_to_string(f.tree().join(IGNORED_FILE)).unwrap(), "kept");
+    assert_eq!(
+        f.subjects(),
+        [SUBJECT_GENERATED, SUBJECT_TWO, SUBJECT_ONE, SUBJECT_MAIN]
+    );
+    assert_eq!(git(&f.tree(), &["rev-parse", "HEAD"]), before_third);
+    assert_eq!(git(&f.tree(), &["status", "--porcelain"]), "");
+    f.done();
+}
+
+#[test]
+fn a_record_lost_during_a_landing_is_noted() {
+    let f = plain("lost");
+    // the gate stub deletes the repo's record of the landing worktree, as something outside the landing might
+    stub(
+        &f.dir.join("stubs/gate"),
+        &format!("{RECORD}rm -rf {}\nprint -r -- \"ALL PASS\"\n", f.record().display()),
+    );
+    let landing = f.land(&["--dry-run", "--sha", &f.two]);
+    assert_eq!(landing.out.matches(LOST_NOTE).count(), 1, "{}", landing.out);
+    assert!(
+        git(&f.main, &["branch", "--list", &format!("{TEMP_PREFIX}*")]).is_empty(),
+        "the temporary branch is deleted even then"
+    );
     f.done();
 }
