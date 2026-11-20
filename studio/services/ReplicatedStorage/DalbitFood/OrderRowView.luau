@@ -17,13 +17,15 @@
 --                            `yaw` degrees; a landed icon past its fade is dropped and the row closes up
 --   View.destroy()
 -- Sizes: the row is drawn at design px (an icon is `IconChips` chip heights across) and the UIScale makes that icon
--- IconStuds across in the world, from the BillboardGui's AbsoluteSize when it changes. Kit values: Food.OrderRow
+-- IconStuds across in the world, from the BillboardGui's AbsoluteSize when it changes (OrderRowFit); the row is hidden
+-- until a size is reported, and again while it reads 0, so it never draws at design size. Kit values: Food.OrderRow
 -- (IconStuds, IconChips, GapStuds, MaxIcons, BadgeFraction, Look, LandedFlash, FadeSeconds, Hold), Display.ChipHeight.
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderRowView. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/OrderRowView.luau in the project folder.
 local Fusion = require("../Packages/Fusion")
 local HudChips = require("../DalbitPlayer/HudChips")
 local HudText = require("../DalbitPlayer/HudText")
+local OrderRowFit = require("./OrderRowFit")
 local OrderRowIcon = require("./OrderRowIcon")
 local OrderRowRules = require("./OrderRowRules")
 
@@ -58,6 +60,7 @@ function OrderRowView.new(deps: Deps): View
 
 	local slots = scope:Value(0) -- icons plus the +N chip: the row's cells
 	local scale = scope:Value(1)
+	local fitted = scope:Value(false) -- the engine has reported the billboard's size: until then the row is hidden
 	local moreShown = scope:Value(false)
 
 	local studsWide = scope:Computed(function(use): number
@@ -75,6 +78,7 @@ function OrderRowView.new(deps: Deps): View
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(CENTRE, CENTRE),
 		Position = UDim2.fromScale(CENTRE, CENTRE),
+		Visible = fitted,
 		Size = scope:Computed(function(use): UDim2
 			return UDim2.fromOffset(use(designWide), side)
 		end),
@@ -105,7 +109,15 @@ function OrderRowView.new(deps: Deps): View
 	moreChip.root.AnchorPoint = Vector2.new(CENTRE, CENTRE)
 	moreChip.root.Position = UDim2.fromScale(CENTRE, CENTRE)
 
-	scope:New("BillboardGui")({
+	local function fitTo(size: Vector2)
+		local fit = OrderRowFit.fit(size.Y, side)
+		if fit ~= nil then
+			scale:set(fit)
+		end
+		fitted:set(fit ~= nil)
+	end
+
+	local board = scope:New("BillboardGui")({
 		Name = NAME.Gui,
 		Adornee = deps.adornee,
 		Parent = deps.gui,
@@ -120,13 +132,10 @@ function OrderRowView.new(deps: Deps): View
 		Enabled = scope:Computed(function(use): boolean
 			return use(slots) > 0
 		end),
-		[OnChange("AbsoluteSize")] = function(size: Vector2)
-			if size.Y > 0 then
-				scale:set(size.Y / side)
-			end
-		end,
+		[OnChange("AbsoluteSize")] = fitTo,
 		[Children] = rowFrame,
-	})
+	}) :: BillboardGui
+	fitTo(board.AbsoluteSize) -- a size the engine already holds raises no change
 
 	local cfg = R
 	local look = R.Look
