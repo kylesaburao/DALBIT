@@ -5,6 +5,8 @@
 //! - `a_filtered_name_matches_by_type_and_length`: the one 23-character Mesh row is the one 23-character upload's.
 //! - `a_row_two_uploads_could_own_fills_neither`: two 13-character uploads and one 13-mark row fill neither, and the
 //!   ones waiting for Studio count as rivals.
+//! - `foreign_filtered_rows_stop_the_fill_by_length`: more filtered rows of a type than open uploads of it, so some are
+//!   another list's, and none is taken.
 //! - `an_upload_with_two_candidate_rows_is_ambiguous`, `rows_of_one_name_are_ambiguous`, `an_id_two_uploads_want_is_taken`:
 //!   the ambiguous cases, each reported with its candidates and never filled.
 //! - `an_unmatched_upload_is_reported`, `the_studio_snippet_and_read_back_finish_the_fill` (the snippet lists the Models,
@@ -114,6 +116,32 @@ fn a_row_two_uploads_could_own_fills_neither() {
     let outcome = fill(&entries, &rows, &Studio::new());
     assert_eq!(by_name(&entries, &outcome.ids)["AbcdEfgh"], "7002");
     assert_eq!(problem_names(&entries, &outcome.problems), ["WxyzWxyz"]);
+}
+
+#[test]
+fn foreign_filtered_rows_stop_the_fill_by_length() {
+    // The export also covers another list: three Mesh rows the filter hid, one open Mesh upload here.
+    let entries = [upload("AbcdEfgh", "Mesh")];
+    let rows = [
+        asset("########", "7001", "Mesh"),
+        asset("##########", "7002", "Mesh"),
+        asset("############", "7003", "Mesh"),
+    ];
+    let outcome = fill(&entries, &rows, &Studio::new());
+    assert!(outcome.ids.is_empty());
+    assert_eq!(
+        outcome.problems,
+        vec![Problem::Ambiguous {
+            entry: 0,
+            ids: vec!["7001".into()]
+        }]
+    );
+    // The same row, with no other filtered row, is the upload's.
+    let outcome = fill(&entries, &rows[..1], &Studio::new());
+    assert_eq!(by_name(&entries, &outcome.ids)["AbcdEfgh"], "7001");
+    // The rows of another type don't count.
+    let rows = [asset("########", "7001", "Mesh"), asset("##########", "7002", "Image")];
+    assert_eq!(fill(&entries, &rows, &Studio::new()).ids.len(), 1);
 }
 
 #[test]

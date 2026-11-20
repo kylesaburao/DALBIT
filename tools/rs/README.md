@@ -713,7 +713,9 @@ idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--sn
   snippet. (3) Filtered: a row whose name holds `#` matches an upload of the same type and length whose every other
   character is equal, and is taken only when it is the one candidate of that upload and that upload its one candidate
   among every upload still open, the ones waiting for Studio included (so a row two uploads could own fills neither);
-  the rule runs again as each fill frees the others. An id the list already has is kept and never used twice.
+  the rule runs again as each fill frees the others. When the export holds more such rows of a type than the list has
+  open uploads of it, some are another list's (an export covers every upload of the account) and no upload of that type is
+  filled by length: its matches are reported as `AMBIGUOUS`. An id the list already has is kept and never used twice.
 - **The report.** One line per upload it can't fill: `UNMATCHED <name> (<type>)` (with the Model id when Studio can read
   it) or `AMBIGUOUS <name> (<type>): <ids>`; `IGNORED <name>` for a read-back name no upload waits for; then the
   snippet and list paths and the counts; the last line is `PASS <n> filled` (exit 0) or `FAIL <n> unmatched`
@@ -726,9 +728,6 @@ idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--sn
   first run's inputs plus that file, so it needs no state between runs.
 - **Output.** The list with its id column filled, in its own format (every other line unchanged), at `--out` (default
   `upload_ids.<tsv|md>` beside the list).
-- Checked on the brief 72 export of 2026-11-20 (905 uploads, 1,481 export rows): 897 exact and 3 filtered ids, and
-  the four Model-only uploads fill from a Studio read-back to the list the hand fill made, byte for byte; the one
-  upload with no export row (`SteelScrapBowlRoughness`) is the one `UNMATCHED`.
 
 `idfill/tests/fill.rs` holds the cases on small fixtures from that export (fake ids). Run: `cargo test -p idfill`.
 
