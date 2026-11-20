@@ -21,20 +21,15 @@ hand-over state of 2026-11-20 (director dir6). No test place of its own: Play ch
 - **Order-row flash** (dee5ac969): OrderRowView stays hidden until the billboard reports a real size (OrderRowFit).
 - **Grip** (4c4fb0f97, the user: "Pinched at one end"): `TipGrip` lays any keeps-size held item (strip, piece, leaf,
   wrap), parts and meshes alike, along the sticks, pinched TipGripShare in from its near end. Live check passed.
-
-## Waiting on the user's uploads (ids back through the director)
-- `$MOONLIGHT_ROOT/uploads/tools-74/`: the house chopsticks (3 files). `uploads/reupload-uv/`: dip dish and service
-  tray re-exports (9 files; its list names the old ids replaced). `uploads/scissors-fix/`: the house and tray scissors
-  rebuilt as two crossing blades (9 files; tray rows replace old ids). The 9 stale scissor files are held out in
-  `$MOONLIGHT_ROOT/k-bbq-roblox-meshes/scratch/meshes-72-tools/held-out/`.
-- When the ids come back: merge `meshes-p2-tools` onto main; put the ids into `tools/meshes/table_ids.json` (new keys
-  for the house tools, replaced ids overwritten); `tablemeshes gen` with `--out` for `scratch/final/out`,
-  `scratch/meshes-72-m9/out` and the tools exports (`scratch/meshes-72-tools/out` for held_chopsticks, `out_uv` for
-  setting_dish and tray, `out_scissors` for held_scissors and setting_tools); land; then a MOONLIGHT turn rebuilding the
-  templates (changed ones are replaced by fingerprint).
+- **Pass 2 ids** (main f9b3afa07..13ec58374, MOONLIGHT turn 2026-11-20): the house chopsticks and scissors
+  (`held_chopsticks`, `held_scissors`, selectors `Kit.Food.SeatTools.Mesh`), the dip dish, service tray and tool tray
+  re-exports (15 replaced ids). FoodMeshes: 100 items, 5 finishes; MOONLIGHT templates 594, MeshParts 594,
+  SurfaceAppearances 572 (built 12, a rerun builds 0). Play passed in MOONLIGHT; the service tray's brass band was read
+  live, not judged by eye (the capture was too dark). Gen used one folder of symlinks,
+  `scratch/meshes-72-p2ids/out`, because an item in two `--out` folders is an error.
 
 ## Branches (worktrees under `$MOONLIGHT_ROOT/k-bbq-roblox-meshes/wt/`)
-- `meshes-p2-tools` 5bc0985b9 (wt/p2tools): the dump's held_chopsticks and held_scissors items (selectors
+- `meshes-p2-tools` 5bc0985b9 (wt/p2tools), landed as part of 13ec58374: the dump's held_chopsticks and held_scissors items (selectors
   `Kit.Food.SeatTools.Mesh`), their modules, the `_setting.join` UV fix, the crossing-blade scissors, judge-brief.md's
   working-construction check, food's two-tools-contract.md section 5 line. Lands with the ids.
 - `meshes-p2-recipes` e8f877669 (wt/p2recipes): `PlayKitRecipe.run(name)` / `report(name)` and the 8 food recipes
