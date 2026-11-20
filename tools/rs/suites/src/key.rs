@@ -27,7 +27,6 @@ use std::sync::{Mutex, PoisonError};
 
 use cache::{Fingerprint, FingerprintBuilder};
 use whichsuites::consts::{BUNDLE_RUNNER, FULL_SUITE_FILES, KIT_FILES};
-use whichsuites::hold::{HOLD_FILE, HOLD_FILE_ENV};
 
 use crate::closure::{Closure, FileHashes, add_file, closure_digest};
 use crate::error::Error;
@@ -45,7 +44,7 @@ pub const CODE_HASH: &str = env!("CODE_HASH");
 /// taking, so they are left out, as is PATH (the binaries it finds are keyed by content).
 pub const SUITE_ENV: [&str; 4] = [
     "MOONLIGHT_LUAU_PLAIN",
-    HOLD_FILE_ENV,
+    "MOONLIGHT_HOLD_FILE",
     "SEOUL_REGEN",
     "SEOUL_COMPACT_TSV",
 ];
@@ -65,8 +64,6 @@ const GIT_SEPARATOR: char = ':';
 /// What a key says for a git source that doesn't resolve, a missing file or variable.
 const UNRESOLVED: &str = "unresolved";
 const UNSET: &str = "unset";
-/// The module whose readers read the machine's hold file.
-const HOLD_MODULE: &str = "studio/gates/hold.py";
 /// The ignored files under studio/ no suite reads: the OS's folder metadata and Python's bytecode caches.
 pub const IGNORED_NOT_READ: [&str; 3] = [".DS_Store", "__pycache__/", ".pyc"];
 /// The git arguments listing the ignored files under studio/.
@@ -292,13 +289,6 @@ impl KeyContext {
         b = self.git_sources(b, &suite.cmd);
         if suite.cmd.contains(BUNDLE_RUNNER) {
             b = b.fingerprint(&self.ignored()?);
-        }
-        if closure.files.contains(HOLD_MODULE) {
-            let hold = std::env::var_os(HOLD_FILE_ENV).unwrap_or_else(|| HOLD_FILE.into());
-            b = match std::fs::read(&hold) {
-                Ok(bytes) => b.bytes(&bytes),
-                Err(_) => b.str(UNSET),
-            };
         }
         for (i, tool) in FORMATTERS.iter().enumerate().filter(|(i, _)| runs & (1 << i) != 0) {
             b = b.fingerprint(&self.formatter(i, tool)?);

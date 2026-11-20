@@ -78,7 +78,7 @@
 //! read when the suite's own test file changed too.
 //!
 //! The process scripts (PROCESS_SCRIPTS and PROCESS_CRATES: land.sh, places.sh, machine_lock.py, hold.py and the
-//! run_suites and which_suites tools with the hold's Rust form) never ask for the full suite: a change to one lists its
+//! run_suites and which_suites tools) never ask for the full suite: a change to one lists its
 //! own tests (the suites whose test file reads it directly) and the smoke run, a few fast suites through run_suites,
 //! one per runner kind, each the kind's suite with the fewest closure files ([`process`]). A process script counts as
 //! read but isn't walked: what it reads is what it drives (land.sh names the gate, the show generator and whole
@@ -91,15 +91,6 @@
 //!
 //! --only matches any name containing its argument, so a selected name inside another suite's name would run that one
 //! too; the output names any such extra.
-//!
-//! While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Heavy runs" item 3), the run line leaves out each pick
-//! whose --only would run a held suite or one that reaches a held suite (`suite_reach`: a suite whose closure reads
-//! another suite's own script reaches it; run_suites refuses by the same closure, walked in-process
-//! by [`closures`]), with a LEFT_OUT line each; then the hold's line and the landing verdict ("Landing during a hold",
-//! `apply_hold`): VERDICT_WAITS when the diff touches a Kit file, Plan.luau, studio/context/ or studio/build/, show
-//! data (the folders SHOW_GENERATOR's GENERATED_SINKS names, and the manifests in NUMERICS_TOOLS), a numerics input or
-//! a Rust file a left-out suite builds (`held_builds`: the generator of what a held suite checks), or when the answer is the full suite and the hold holds a suite; else VERDICT_LANDS. The first line stays a ready
-//! run line. A hold file that can't be read is an error (exit UNREADABLE_EXIT).
 //!
 //! `--reach <suite>...` prints, for each named suite discovery finds, one line: its name, then each suite it reaches,
 //! sorted, tab-separated. It takes neither a base nor `--files`.
@@ -118,11 +109,10 @@
 //! - [`kitrule`] and [`buildread`]: BUILDER.md 3a's narrowing, and what the build reads of Kit;
 //! - [`process`]: the process scripts' own tests and smoke run, and the dashboard's suites;
 //! - [`report`] and [`numerics`]: the printed lines and the reminders;
-//! - [`hold`] and [`holdreport`]: the hold and which_suites under it;
 //! - [`discover`]: run_suites' suite discovery (ported from run_suites.py, with tools/dash/ a suite root), and the run
 //!   commands past the header it would miss;
-//! - [`closures`]: the walk for another tool (run_suites in Rust, `tools/rs/suites`, its one source of discovery,
-//!   closures and reach): [`closures::Repo`] (the tree and the suites), [`closures::reach`] (what `--reach` prints)
+//! - [`closures`]: the walk for another tool (run_suites in Rust, `tools/rs/suites`, its one source of discovery and
+//!   closures): [`closures::Repo`] (the tree and the suites), [`closures::reach`] (what `--reach` prints)
 //!   and [`closures::closures`] (owned closures, with [`consts::FULL_SUITE_FILES`] and [`consts::KIT_FILES`] the
 //!   files every suite and every Kit reader runs on);
 //! - [`diffs`], [`git`] and [`disk`]: git and file access, kept out of the pure core;
@@ -141,8 +131,6 @@ pub mod discover;
 pub mod disk;
 pub mod error;
 pub mod git;
-pub mod hold;
-pub mod holdreport;
 pub mod kitmap;
 pub mod kitreaders;
 pub mod kitrule;

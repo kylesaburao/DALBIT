@@ -1,4 +1,4 @@
-//! The walk for another tool (run_suites' hold reach and result-cache key): the repo as `--reach` reads it
+//! The walk for another tool (run_suites' result-cache key): the repo as `--reach` reads it
 //! ([`Repo`]: its root, its tree and its suites), each named suite's reach ([`reach`], the lines `--reach` prints), and
 //! owned closures ([`closures`]), so a caller holds no [`Tree`] or [`Reader`] (both single-threaded and borrowed).
 
@@ -6,11 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::discover::{SUITE_ROOTS, SuiteFiles, discover, test_files};
+use crate::discover::{SUITE_ROOTS, SuiteFiles, discover, suite_script, test_files};
 use crate::disk::Disk;
 use crate::error::Error;
 use crate::git::{Git, toplevel};
-use crate::holdreport::suite_reach;
 use crate::patterns::Patterns;
 use crate::py::path::{SEP, join};
 use crate::py::text::{decode, splitlines};
@@ -104,6 +103,33 @@ pub fn reach(
     let disk = Disk::new(&repo.root);
     let tree = Tree::new(&disk, &repo.files);
     suite_reach(&tree, p, suites, names)
+}
+
+/// For each suite of `suite_list` in `names`, the other suites whose own script its closure reads (`suite_reach`).
+pub fn suite_reach(
+    tree: &Tree<'_>,
+    p: &Patterns,
+    suite_list: &[(String, String)],
+    names: &BTreeSet<String>,
+) -> BTreeMap<String, BTreeSet<String>> {
+    let mut reader = Reader::new(tree, p);
+    let scripts: BTreeMap<String, &str> = suite_list
+        .iter()
+        .map(|(name, _)| (suite_script(name), name.as_str()))
+        .collect();
+    let mut reach = BTreeMap::new();
+    for (name, cmd) in suite_list {
+        if names.contains(name) {
+            let files = build_suite(tree, p, &mut reader, name, cmd).files;
+            let reached = files
+                .iter()
+                .filter_map(|f| scripts.get(f))
+                .filter(|s| **s != name)
+                .map(|s| (*s).to_owned());
+            reach.insert(name.clone(), reached.collect());
+        }
+    }
+    reach
 }
 
 /// A suite's closure, owned (`Suite.files` with `Suite.built`, `Suite.reach_folders` and `takes_kit`).

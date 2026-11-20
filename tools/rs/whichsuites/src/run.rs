@@ -2,7 +2,6 @@
 //! printed lines; or, for `--reach`, each named suite's reach.
 
 use std::collections::BTreeSet;
-use std::fs;
 use std::io::Write;
 use std::path::Path;
 
@@ -13,8 +12,6 @@ use crate::consts::{BASE_PLACEHOLDER, UPSTREAM, is_kit_file};
 use crate::diffs::{KitDiff, changed_between, default_base};
 use crate::disk::Disk;
 use crate::error::Error;
-use crate::hold::{HoldError, UNREADABLE_EXIT, read_hold};
-use crate::holdreport::hold_report;
 use crate::kitmap::KitChange;
 use crate::numerics::read_numerics;
 use crate::patterns::Patterns;
@@ -35,12 +32,10 @@ pub const ERROR_PREFIX: &str = "which_suites: error: ";
 /// What separates a `--reach` line's names.
 pub const REACH_SEPARATOR: &str = "\t";
 
-/// Where a run happens: its folder and its hold file (`hold.hold_path()`).
+/// Where a run happens: its folder.
 pub struct Place<'a> {
     /// The current folder.
     pub cwd: &'a Path,
-    /// The hold file's path.
-    pub hold_file: &'a str,
 }
 
 /// Runs the tool with `args` (after argv[0]) at `place`, writing to `out` and `err`; returns the exit code.
@@ -75,8 +70,7 @@ fn run_parsed(place: &Place<'_>, parsed: &cli::Args) -> Result<(Vec<String>, i32
 }
 
 /// For `--reach`: one line per named suite that discovery finds, in discovery order, holding its name and then each
-/// suite its closure reaches (whose own script it reads), sorted, joined by REACH_SEPARATOR: the reach run_suites
-/// refuses a run by (it walks the same closures in-process).
+/// suite its closure reaches (whose own script it reads), sorted, joined by REACH_SEPARATOR.
 fn reach_lines(place: &Place<'_>, names: &[String]) -> Result<Vec<String>, Error> {
     let repo = Repo::open(place.cwd)?;
     let p = Patterns::new()?;
@@ -139,14 +133,7 @@ fn answer(place: &Place<'_>, base_arg: Option<&str>, files: Option<&[String]>) -
     let changed: Vec<String> = changed.into_iter().collect();
     let result = analyze(&tree, &p, &suites, &changed, kit_change.as_ref());
     let real_changed: BTreeSet<String> = changed.iter().map(|c| tree.real(c)).collect();
-    let hold = match read_hold(place.hold_file, fs::read(place.hold_file)) {
-        Ok(hold) => hold,
-        Err(HoldError::Unreadable(line)) => return Ok((vec![line], UNREADABLE_EXIT)),
-        Err(HoldError::NotUtf8) => return Err(Error::Decode(place.hold_file.to_owned())),
-    };
-    let (result, hold_lines) = hold_report(&tree, &p, &suites, result, &real_changed, hold.as_ref())?;
     let mut lines = report_lines(&result);
-    lines.extend(hold_lines);
     lines.extend(numerics_lines(&read_numerics(&tree, &p)?, &real_changed));
     lines.extend(proof_lines(&tree, &p, &changed, kit_change.as_ref(), &base_label));
     lines.extend(rust_lines(&real_changed));

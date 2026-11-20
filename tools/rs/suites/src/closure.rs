@@ -1,12 +1,11 @@
 //! Each suite's closure: every file it reads, transitively, and the folders it reads by a name the walk can't
 //! resolve, from the whichsuites crate's walk (the one owner of discovery and closures), computed in-process for the
-//! suites a run needs ([`Closures::walk`]). The hold's reach ([`hold_reach`], what `which_suites --reach` prints) and
-//! the result cache's key ([`closure_digest`]) are built on it.
+//! suites a run needs ([`Closures::walk`]). The result cache's key ([`closure_digest`]) is built on it.
 //!
 //! The walk isn't cached: it reads the tree's texts once with one memo, and measured against the run it serves it
 //! costs less than a key over the tree's contents would (tools/rs/README.md "suites").
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
@@ -15,17 +14,11 @@ use cache::{Fingerprint, FingerprintBuilder};
 pub use whichsuites::closures::Closure;
 use whichsuites::closures::{self as walk, Repo};
 use whichsuites::reads::Folder;
-use whichsuites::run::{ERROR_PREFIX, EXIT_CRASH};
 
 use crate::error::Error;
 use crate::patterns::Patterns;
 use crate::select::{Suite, pairs};
-use crate::template::fill;
 
-/// The line of an `--only` run under a hold of suites whose closures the walk couldn't give (`REACH_FAILED`,
-/// studio/gates/run_suites.py:102): the Python runs `which_suites --reach`, this tool the same walk in-process, so
-/// `code` is which_suites' exit on an error and `why` its error line.
-pub const REACH_FAILED: &str = "REFUSED by the hold: which_suites --reach failed (exit {code}): {why}";
 /// Fingerprint domain of a closure's digest.
 const CLOSURE_DOMAIN: &str = "suites.closure";
 /// Marks a missing file or folder in a digest.
@@ -162,32 +155,10 @@ pub fn closure_digest(files: &FileHashes, closure: &Closure) -> Result<Fingerpri
     Ok(b.finish())
 }
 
-/// For each suite of `discovered` named in `names`, the other suites it reaches: those whose own script its closure
-/// reads (which_suites' `suite_reach`, run in-process on the same walk `--reach` uses; a folder read doesn't count).
-///
-/// # Errors
-/// [`REACH_FAILED`]'s line, as the Python prints it for which_suites' failure, when the repo can't be read.
-pub fn hold_reach(
-    root: &Path,
-    p: &Patterns,
-    discovered: &[Suite],
-    names: &[String],
-) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
-    if names.is_empty() {
-        return Ok(BTreeMap::new());
-    }
-    let failed = |error: whichsuites::error::Error| {
-        let code = EXIT_CRASH.to_string();
-        let why = format!("{ERROR_PREFIX}{error}");
-        fill(REACH_FAILED, &[("code", &code), ("why", &why)])
-    };
-    let repo = Repo::open(root).map_err(failed)?;
-    let wanted: BTreeSet<String> = names.iter().cloned().collect();
-    Ok(walk::reach(&repo, &p.which, &pairs(discovered), &wanted))
-}
-
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
 
     #[test]
@@ -208,14 +179,5 @@ mod tests {
         fs::write(dir.join("studio/a/new.luau"), "").unwrap();
         assert_ne!(closure_digest(&FileHashes::new(&dir), &closure).unwrap(), edited);
         fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn no_names_reach_nothing_without_a_walk() {
-        let p = Patterns::new().unwrap();
-        let reach = hold_reach(Path::new("/nonexistent"), &p, &[], &[]).unwrap();
-        assert!(reach.is_empty());
-        let line = hold_reach(Path::new("/"), &p, &[], &["x".to_owned()]).unwrap_err();
-        assert!(line.starts_with("REFUSED by the hold: which_suites --reach failed (exit 1): which_suites: error: "));
     }
 }

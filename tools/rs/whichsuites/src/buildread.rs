@@ -41,9 +41,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use regex::Regex;
 
-use crate::consts::{LUAU_EXT, PY_EXT, SCANNED_EXTS, SH_EXT, SHORTEST_KEY, ends_with_any, is_not_walked};
+use crate::consts::{
+    LUAU_EXT, NUMERICS_INPUT_PART, PY_EXT, SCANNED_EXTS, SH_EXT, SHORTEST_KEY, SHOW_GENERATOR, ends_with_any,
+    is_not_walked,
+};
 use crate::error::Error;
-use crate::holdreport::{NUMERICS_INPUT_PART, SHOW_GENERATOR};
 use crate::kitmap::sections::{KitSections, SECTION_DOT, reads_kit_whole};
 use crate::kitmap::{self, block_names};
 use crate::numerics::numerics_inputs;

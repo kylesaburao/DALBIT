@@ -1,32 +1,25 @@
-//! `tools/land.sh`'s steps 3 and 4 for a code range: the checks (the plan, the gate, the suites) before the machine's
-//! landing lock, the gate step, which runs the plain gate once, and the catch-up under the lock when main moved, end
-//! to end on a fixture: a bare origin, a main checkout and a worktree on branch `feature` holding one commit, with
-//! stubs for the gate, which_suites, the suites, the hold reader, mcheck and the landing lock's holder (it prints
-//! land.sh's own LANDING_TAKEN and holds until its stdin ends, so the real mhold and the machine's landing queue are
-//! never touched). The driver sources land.sh's functions (every line before its trap loop) and points its tool
-//! constants at the stubs; the gate keeps land.sh's own arguments, so the stub fails unless it is given none. The real
-//! gate is never run. which_suites, the holder, the gate and the suites each append a line to one order file as they
-//! start, and land.sh's texts are read from land.sh rather than copied. The move stub, called by the suites stub or
-//! the holder (MOVE_AT_ENV), pushes one commit of main's (MOVE_ENV) to origin once, as another landing would.
+//! `tools/land.sh`'s steps 3 and 4 for a code range: the checks (the plan, the gate, the suites), the gate step, which
+//! runs the plain gate once, and the catch-up when main moved, end to end on a fixture: a bare origin, a main checkout
+//! and a worktree on branch `feature` holding one commit, with stubs for the gate, which_suites and the suites. The
+//! driver sources land.sh's functions (every line before its trap loop) and points its tool constants at the stubs;
+//! the gate keeps land.sh's own arguments, so the stub fails unless it is given none. The real gate is never run.
+//! which_suites, the gate and the suites each append a line to one order file as they start. The move stub, called by
+//! the suites stub (MOVE_AT_ENV), pushes one commit of main's (MOVE_ENV) to origin once, as another landing would.
 //!
-//! - `a_code_range_runs_its_checks_before_the_lock`: the holder is called once, as `land <checkout> <branch>`, after
-//!   which_suites, the gate and the suites, and land.sh prints its LANDING_TAKEN line. Catches a lock held through the
-//!   checks.
-//! - `a_holder_that_ends_before_the_lock_stops_at_step_4`: a holder that prints a queue line and ends stops the
-//!   landing at step 4 with LANDING_ENDED, its queue line printed and nothing pushed.
-//! - `main_moved_with_disjoint_code_reruns_nothing`: main gains a code file of its own during the suites, so under the
-//!   lock land.sh rebases and pushes on top of it with no which_suites, suites or gate call after the move. Catches a
+//! - `a_code_range_runs_its_checks_then_pushes`: which_suites, the gate and the suites run once each, in that order,
+//!   and origin's main is the branch head.
+//! - `main_moved_with_disjoint_code_reruns_nothing`: main gains a code file of its own during the suites, so land.sh
+//!   rebases and pushes on top of it with no which_suites, suites or gate call after the move. Catches a
 //!   rerun for moved code, or a stop.
 //! - `main_moved_a_file_the_branch_changed_rebases_clean_and_lands`: main edits a code file the branch also edits, in
 //!   another hunk, so the rebase merges both and lands with no rerun. Catches a stop on a shared file.
 //! - `a_conflict_in_another_file_stops_naming_it`: main adds the branch's own code file, so the rebase conflicts in it
 //!   and the landing stops at step 4 naming it, with nothing pushed and no rerun.
 //! - `main_moved_without_rust_reruns_no_rust_check`: a branch that touches tools/rs/ runs its Rust check (a check.sh
-//!   stub the branch carries) once in step 3; main then gains a code file, so nothing reruns under the lock. Catches a
-//!   check.sh rerun, and its machine slots held under the lock, whenever main moved at all.
-//! - `an_outside_page_on_a_stamped_tree_runs_the_rust_check`: main carries the Rust check and its tools/rs tree has a
-//!   stamp, and the branch changes only a page source that RUST_OUTSIDE lists, so step 3 runs the Rust check rather
-//!   than skipping it as proved. Catches a stamp of the tools/rs tree taken as proof for a source outside it.
+//!   stub the branch carries) once in step 3; main then gains a code file, so nothing reruns before the push. Catches a
+//!   check.sh rerun whenever main moved at all.
+//! - `an_outside_page_runs_the_rust_check`: main carries the Rust check, and the branch changes only a page source that
+//!   RUST_OUTSIDE lists, so step 3 runs the Rust check. Catches a range with no tools/rs path that skips it.
 //! - `a_range_without_tools_rs_runs_no_rust_check`: main carries the Rust check, and the branch changes only studio
 //!   files, a test file among them, so step 3 never runs check.sh. Catches a Rust check for a range with no tools/rs
 //!   path or page source.
@@ -50,9 +43,6 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// land.sh's names for the texts the test reads: the holder's taken line and the stop when the holder ends first.
-const TAKEN_KEY: &str = "LANDING_TAKEN=";
-const ENDED_KEY: &str = "LANDING_ENDED=";
 const OLD_FILE: &str = "studio/x/Old.luau";
 const NEW_FILE: &str = "studio/x/New.luau";
 const BRANCH: &str = "feature";
@@ -60,16 +50,11 @@ const FEATURE_SUBJECT: &str = "feature: New";
 /// What the stubs record: the gate's arguments, one line per call, and the branch as the suites see it.
 const GATE_CALLS: &str = "gate.calls";
 const SUITES_SEEN: &str = "suites.seen";
-/// The stubs' start lines, in order: which_suites, the holder (with its arguments), the gate and the suites.
+/// The stubs' start lines, in order: which_suites, the gate, the suites, main's move and the Rust check.
 const ORDER: &str = "order";
-/// The holder's case that prints a queue line (given in QUEUE_ENV) and ends before it holds the lock.
-const ENDS_CASE: &str = "ends";
-const QUEUE_ENV: &str = "FIXTURE_QUEUE_LINE";
-const QUEUE_LINE: &str = "landing queue: position 2 of 2, held by 1 /fixture/other other";
 /// The case the gate stub plays.
 const CASE_ENV: &str = "FIXTURE_CASE";
-/// What main's moving commit changes (MOVE_DOCS, MOVE_CODE and the shared ones), and the stub that makes it (`suites` or
-/// `holder`).
+/// What main's moving commit changes (MOVE_DOCS, MOVE_CODE and the shared ones), and the stub that makes it (`suites`).
 const MOVE_ENV: &str = "FIXTURE_MOVE";
 const MOVE_AT_ENV: &str = "FIXTURE_MOVE_AT";
 const MOVE_DOCS: &str = "docs";
@@ -93,9 +78,6 @@ const MOVE_SUBJECT: &str = "main: ";
 const RUST_CHECK: &str = "tools/rs/check.sh";
 const RUST_CHECK_STUB: &str = "#!/bin/zsh\nprint -r -- rust >> ${0:A:h:h:h:h}/order\n";
 const RUST_SUBJECT: &str = "feature: rust check";
-/// land.sh's stamps' folder name and its summary text for a skipped Rust check.
-const STAMPS_KEY: &str = "PROVED_STAMPS=";
-const PROVED_KEY: &str = "PROVED_AT=";
 /// A studio test file a branch changes, outside tools/rs.
 const STUDIO_TEST: &str = "studio/x/tests/new_test.luau";
 /// A page source outside tools/rs, listed in the fixture's RUST_OUTSIDE.
@@ -111,10 +93,6 @@ source =(sed '/^for sig in \$STOP_SIGNALS/,$d' $land_sh)
 GATE[1]=$stubs/gate
 WHICH=($stubs/which)
 RUN_LINE=$stubs/suites
-HOLD_READER=($stubs/hold)
-CHECK=($stubs/mcheck)
-LANDING_HOLDER=($stubs/landing)
-export LANDING_TAKEN
 PLACES=$stubs/places.sh
 SHOW_GENERATOR=$stubs/generate.py
 RUST_OUTSIDE=$stubs/outside.txt
@@ -155,21 +133,9 @@ ${0:h}/move suites
 print -r -- "PASS fixture/tests/run.luau"
 print -r -- "DONE 1 passed, 0 failed"
 "#;
-/// The landing lock's holder: records its arguments, then says it holds the lock and holds it until land.sh ends, or
-/// in the `ends` case prints FIXTURE_QUEUE_LINE and ends.
-const LANDING_STUB: &str = r#"#!/bin/zsh
-print -r -- "landing $*" >> ${0:h:h}/order
-if [[ $FIXTURE_CASE == ends ]]; then
-  print -r -- "$FIXTURE_QUEUE_LINE"
-  exit 0
-fi
-${0:h}/move holder
-print -r -- "$LANDING_TAKEN"
-cat > /dev/null
-"#;
 /// Moves origin's main once, when called by the stub FIXTURE_MOVE_AT names: one commit from the fixture's main
 /// checkout, `main: <FIXTURE_MOVE>`, of a docs/ .md, a code file of main's own.
-/// Its git output goes nowhere, since the holder's stdout is land.sh's coprocess pipe.
+/// Its git output goes nowhere, so the suites' log holds only the suites' lines.
 const MOVE_STUB: &str = r#"#!/bin/zsh
 root=${0:h:h}
 [[ -n ${FIXTURE_MOVE:-} && $1 == ${FIXTURE_MOVE_AT:-} && ! -e $root/moved ]] || exit 0
@@ -185,8 +151,6 @@ case $FIXTURE_MOVE in
 esac
 { git add -A && git commit -q -m "main: $FIXTURE_MOVE" && git push -q origin main } > /dev/null 2>&1
 "#;
-/// No hold, and a silent mcheck.
-const QUIET_STUB: &str = "#!/bin/zsh\nexit 0\n";
 /// places.sh's DIR table with no served checkout.
 const PLACES_STUB: &str = "DIR=(\n)\n";
 
@@ -207,17 +171,6 @@ struct Landing {
 /// The real tools/land.sh, beside the workspace `tools/rs`.
 fn land_sh() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../land.sh")
-}
-
-/// The quoted value on land.sh's line that starts with `key`.
-fn constant(key: &str) -> String {
-    let text = fs::read_to_string(land_sh()).unwrap();
-    let line = text
-        .lines()
-        .find(|l| l.starts_with(key))
-        .unwrap_or_else(|| panic!("land.sh names {key}"));
-    let value = line[key.len()..].strip_prefix('"').expect("a quoted value");
-    value[..value.find('"').expect("a closing quote")].to_owned()
 }
 
 /// `program` in `dir` with git reading no user or system config, so the machine's settings can't change a fixture
@@ -278,9 +231,6 @@ fn fixture(name: &str) -> Fixture {
     stub(&stubs.join("gate"), GATE_STUB);
     stub(&stubs.join("which"), WHICH_STUB);
     stub(&stubs.join("suites"), SUITES_STUB);
-    stub(&stubs.join("hold"), QUIET_STUB);
-    stub(&stubs.join("mcheck"), QUIET_STUB);
-    stub(&stubs.join("landing"), LANDING_STUB);
     stub(&stubs.join("move"), MOVE_STUB);
     write(&stubs.join("places.sh"), PLACES_STUB);
     write(&stubs.join("generate.py"), "");
@@ -294,18 +244,15 @@ impl Fixture {
         self.land_moving(case, "", "", args)
     }
 
-    /// A landing during which main moves once: `what` (a MOVE_ value) from the stub `at` (`suites` or `holder`).
+    /// A landing during which main moves once: `what` (a MOVE_ value) from the stub `at` (`suites`).
     fn land_moving(&self, case: &str, what: &str, at: &str, args: &[&str]) -> Landing {
         let stubs = self.dir.join("stubs");
         let path = format!("{}:{}", stubs.display(), std::env::var("PATH").unwrap());
         let out = isolated("zsh", &self.wt)
             .env("PATH", path)
             .env(CASE_ENV, case)
-            .env(QUEUE_ENV, QUEUE_LINE)
             .env(MOVE_ENV, what)
             .env(MOVE_AT_ENV, at)
-            .env_remove("MCHECK_TASK")
-            .env_remove("MCHECK_WRITER")
             .args(["-c", DRIVER, "land"])
             .arg(land_sh())
             .arg(&stubs)
@@ -334,12 +281,6 @@ impl Fixture {
     /// The stubs' start lines, in order.
     fn order(&self) -> Vec<String> {
         self.lines(ORDER)
-    }
-
-    /// The holder's start line for this fixture's worktree, as land.sh calls it.
-    fn holder_line(&self) -> String {
-        let checkout = fs::canonicalize(&self.wt).unwrap();
-        format!("landing land {} {BRANCH}", checkout.display())
     }
 
     /// The branch's subjects beyond main's first commit, newest first.
@@ -422,44 +363,15 @@ fn a_dry_run_runs_the_gate_once_and_commits_nothing() {
 }
 
 #[test]
-fn a_code_range_runs_its_checks_before_the_lock() {
-    let f = fixture("lock");
+fn a_code_range_runs_its_checks_then_pushes() {
+    let f = fixture("checks");
     let landing = f.land("same", &[BRANCH]);
     assert_eq!(landing.code, 0, "{}", landing.out);
-    assert_eq!(
-        f.order(),
-        ["which", "gate", "suites", &f.holder_line()],
-        "{}",
-        landing.out
-    );
-    let taken = constant(TAKEN_KEY);
-    assert!(landing.out.lines().any(|l| l == taken), "{}", landing.out);
+    assert_eq!(f.order(), ["which", "gate", "suites"], "{}", landing.out);
     assert_eq!(
         git(&f.origin, &["rev-parse", "main"]),
         git(&f.wt, &["rev-parse", "HEAD"])
     );
-    f.done();
-}
-
-#[test]
-fn a_holder_that_ends_before_the_lock_stops_at_step_4() {
-    let f = fixture(ENDS_CASE);
-    let before = git(&f.wt, &["rev-parse", "HEAD"]);
-    let origin_before = git(&f.origin, &["rev-parse", "main"]);
-    let landing = f.land(ENDS_CASE, &[BRANCH]);
-    assert_eq!(landing.code, 1, "{}", landing.out);
-    assert!(landing.out.lines().any(|l| l == QUEUE_LINE), "{}", landing.out);
-    let stop = format!("STOPPED at step 4: {} (", constant(ENDED_KEY));
-    assert!(landing.out.lines().any(|l| l.starts_with(&stop)), "{}", landing.out);
-    assert_eq!(
-        f.order(),
-        ["which", "gate", "suites", &f.holder_line()],
-        "the checks, then the holder: {}",
-        landing.out
-    );
-    assert_eq!(git(&f.wt, &["rev-parse", "HEAD"]), before);
-    assert_eq!(git(&f.origin, &["rev-parse", "main"]), origin_before);
-    assert!(f.clean());
     f.done();
 }
 
@@ -490,12 +402,7 @@ fn main_moved_with_disjoint_code_reruns_nothing() {
     let f = fixture("moved-code");
     let landing = f.land_moving("same", MOVE_CODE, "suites", &[BRANCH]);
     assert_landed_on_the_moved_main(&f, &landing, MOVE_CODE);
-    assert_eq!(
-        f.order(),
-        ["which", "gate", "suites", "move", &f.holder_line()],
-        "{}",
-        landing.out
-    );
+    assert_eq!(f.order(), ["which", "gate", "suites", "move"], "{}", landing.out);
     assert_eq!(f.gate_calls(), [""], "no gate rerun");
     f.done();
 }
@@ -507,7 +414,7 @@ fn main_moved_a_file_the_branch_changed_rebases_clean_and_lands() {
     assert_landed_on_the_moved_main(&f, &landing, MOVE_SHARED_EDIT);
     assert_eq!(
         f.order(),
-        ["which", "gate", "suites", "move", &f.holder_line()],
+        ["which", "gate", "suites", "move"],
         "no rerun after the move: {}",
         landing.out
     );
@@ -523,14 +430,9 @@ fn main_moved_a_file_the_branch_changed_rebases_clean_and_lands() {
 #[test]
 fn main_moved_with_docs_only_reruns_nothing() {
     let f = fixture("moved-docs");
-    let landing = f.land_moving("same", MOVE_DOCS, "holder", &[BRANCH]);
+    let landing = f.land_moving("same", MOVE_DOCS, "suites", &[BRANCH]);
     assert_landed_on_the_moved_main(&f, &landing, MOVE_DOCS);
-    assert_eq!(
-        f.order(),
-        ["which", "gate", "suites", &f.holder_line(), "move"],
-        "{}",
-        landing.out
-    );
+    assert_eq!(f.order(), ["which", "gate", "suites", "move"], "{}", landing.out);
     assert_eq!(f.gate_calls(), [""]);
     f.done();
 }
@@ -543,7 +445,7 @@ fn main_moved_without_rust_reruns_no_rust_check() {
     assert_landed_on_the_moved_main(&f, &landing, MOVE_CODE);
     assert_eq!(
         f.order(),
-        ["which", "gate", "suites", "move", "rust", &f.holder_line()],
+        ["which", "gate", "suites", "move", "rust"],
         "{}",
         landing.out
     );
@@ -551,26 +453,13 @@ fn main_moved_without_rust_reruns_no_rust_check() {
 }
 
 #[test]
-fn an_outside_page_on_a_stamped_tree_runs_the_rust_check() {
-    let f = fixture("outside-stamped");
+fn an_outside_page_runs_the_rust_check() {
+    let f = fixture("outside");
     let main = f.dir.join("main");
     stub(&main.join(RUST_CHECK), RUST_CHECK_STUB);
     git(&main, &["add", "-A"]);
     git(&main, &["commit", "-q", "-m", "main: rust check"]);
     git(&main, &["push", "-q", "origin", "main"]);
-    let rust_tree = git(
-        &main,
-        &[
-            "rev-parse",
-            &format!("HEAD:{}", Path::new(RUST_CHECK).parent().unwrap().display()),
-        ],
-    );
-    let common = git(&main, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-    let proved_sha = git(&main, &["rev-parse", "HEAD"]);
-    write(
-        &Path::new(&common).join(constant(STAMPS_KEY)).join(&rust_tree),
-        &format!("{proved_sha} fixture\n"),
-    );
     write(&f.dir.join("stubs").join("outside.txt"), &format!("{OUTSIDE_PAGE}\n"));
     write(&f.wt.join(OUTSIDE_PAGE), "page\n");
     git(&f.wt, &["add", "-A"]);
@@ -578,7 +467,6 @@ fn an_outside_page_on_a_stamped_tree_runs_the_rust_check() {
     let landing = f.land("same", &["--dry-run", BRANCH]);
     assert_eq!(landing.code, 0, "{}", landing.out);
     assert_eq!(f.order(), ["which", "gate", "suites", "rust"], "{}", landing.out);
-    assert!(!landing.out.contains(&constant(PROVED_KEY)), "{}", landing.out);
     f.done();
 }
 
@@ -618,11 +506,11 @@ fn shared_fixture(name: &str, path: &str) -> Fixture {
 #[test]
 fn main_moved_a_shared_doc_rebases_and_lands() {
     let f = shared_fixture("moved-shared-doc", SHARED_DOC);
-    let landing = f.land_moving("same", MOVE_SHARED_DOC, "holder", &[BRANCH]);
+    let landing = f.land_moving("same", MOVE_SHARED_DOC, "suites", &[BRANCH]);
     assert_landed_on_the_moved_main(&f, &landing, MOVE_SHARED_DOC);
     assert_eq!(
         f.order(),
-        ["which", "gate", "suites", &f.holder_line(), "move"],
+        ["which", "gate", "suites", "move"],
         "no rerun: {}",
         landing.out
     );
@@ -637,16 +525,11 @@ fn main_moved_a_shared_doc_rebases_and_lands() {
 #[test]
 fn a_conflict_in_another_file_stops_naming_it() {
     let f = fixture("moved-shared-code");
-    let landing = f.land_moving("same", MOVE_SHARED_CODE, "holder", &[BRANCH]);
+    let landing = f.land_moving("same", MOVE_SHARED_CODE, "suites", &[BRANCH]);
     assert_eq!(landing.code, 1, "{}", landing.out);
     let stop = format!("STOPPED at step 4: the rebase onto the moved origin/main conflicts in {NEW_FILE}; ");
     assert!(landing.out.lines().any(|l| l.starts_with(&stop)), "{}", landing.out);
-    assert_eq!(
-        f.order(),
-        ["which", "gate", "suites", &f.holder_line(), "move"],
-        "{}",
-        landing.out
-    );
+    assert_eq!(f.order(), ["which", "gate", "suites", "move"], "{}", landing.out);
     assert_eq!(
         git(&f.origin, &["log", "-1", "--format=%s", "main"]),
         format!("{MOVE_SUBJECT}{MOVE_SHARED_CODE}"),

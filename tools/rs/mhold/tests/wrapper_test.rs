@@ -9,7 +9,7 @@
 //! - `the_cap_runs_from_its_checkout_off_its_output`: in a fixture checkout with a folder of the test's own as
 //!   `CARGO_TARGET_DIR`, the wrapper runs its `CAP` as `--quiet --shared <that folder>` from its checkout, the cap's
 //!   stdout and stderr land in `CAP_LOG` there, nothing reaches the wrapper's stdout, and the build runs after it. It
-//!   catches cap lines on the stdout that `tools/land.sh`'s coprocess reads line by line, and a cap run from another
+//!   catches cap lines on the stdout that belongs to the command the wrapper runs, and a cap run from another
 //!   checkout, which keeps that checkout's targets instead of the wrapper's.
 //! - `a_rerun_with_the_same_binary_leaves_no_temp_link`: in a fixture checkout whose cargo stand-in builds a binary
 //!   (a script that records each run), with a `mv` first on `PATH` that fails like GNU's when its source and target
