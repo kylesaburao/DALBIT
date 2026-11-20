@@ -80,8 +80,13 @@ enum Text {
 /// code, in any file of the closure) that clears it.
 type Rule = (&'static str, Lang, Text, &'static str, Option<&'static str>);
 
+/// A shell call of a Rust tool's wrapper in `tools/rs/bin` (`tools/rs/bin/numerics check`): the tool reads repo files at
+/// run time that no closure walk sees (numerics its manifest and the saved scene data), so a cached result could be
+/// replayed after they change.
+pub const RUST_TOOL_CALL: &str = r"(?:^|[\s;&|(`])(?:[^\s;&|(`]*/)?tools/rs/bin/[A-Za-z_]+(?:\s|$)";
+
 /// The rules. A reason may have a rule per language; each rule is its own bit, so a seed clears only its own.
-const RULES: [Rule; 14] = [
+const RULES: [Rule; 15] = [
     (
         "reads the time",
         Lang::Luau,
@@ -171,8 +176,14 @@ const RULES: [Rule; 14] = [
         "runs git or a tool that reads the repo's or the machine's state",
         Lang::Shell,
         Text::Code,
-        // The prebuilt cache's runner (tools/rs/bin/prebuilt) builds with cargo on a miss, so it counts as cargo.
-        r"(?:^|[\s;&|(`])(?:git|rojo|cargo|(?:[^\s;&|(`]*/)?bin/prebuilt)(?:\s|$)",
+        r"(?:^|[\s;&|(`])(?:git|rojo|cargo)(?:\s|$)",
+        None,
+    ),
+    (
+        "runs a Rust tool that reads repo files no closure walk sees",
+        Lang::Shell,
+        Text::Code,
+        RUST_TOOL_CALL,
         None,
     ),
 ];
@@ -357,12 +368,33 @@ mod tests {
         assert!(check(&s, "a", &[("x.sh", "now=$(date +%s)\n")], false).is_some());
         assert!(check(&s, "a", &[("x.sh", "echo \"$RANDOM\"\n")], false).is_some());
         assert!(check(&s, "a", &[("x.sh", "git show HEAD:x > y\n")], false).is_some());
-        assert!(check(&s, "a", &[("x.sh", "../bin/prebuilt item test -q -- --quiet\n")], false).is_some());
         assert!(check(&s, "a", &[("x.sh", "tools/rs/bin/prebuilt item build -- x\n")], false).is_some());
-        assert!(check(&s, "a", &[("x.sh", "tools/rs/bin/prebuilts x\n")], false).is_none());
+        assert!(check(&s, "a", &[("x.sh", "X=1 tools/rs/bin/numerics check\n")], false).is_some());
+        assert!(check(&s, "a", &[("x.sh", "#!/usr/bin/env sh\n/usr/bin/env true\n")], false).is_none());
         let formats = "STYLUA = \"stylua\"\nsubprocess.run([STYLUA, \"-\"])\n";
         assert!(check(&s, "a", &[("x.py", formats)], false).is_none());
         assert_eq!(s.marks("x.py", formats).formatters, 0b001);
+    }
+
+    /// The suites that run a Rust tool's wrapper, by their own scripts: never cached.
+    const RUST_TOOL_SUITES: [&str; 4] = [
+        "studio/club/tests/prepared_freshness.sh",
+        "studio/context/tests/boutique.sh",
+        "studio/player/tests/hud_icons.sh",
+        "studio/context/tests/production_kit_inputs.sh",
+    ];
+
+    #[test]
+    fn a_suite_that_runs_a_rust_tool_is_never_cached() {
+        let s = Scanner::new().unwrap();
+        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        for path in RUST_TOOL_SUITES {
+            let text = std::fs::read_to_string(repo.join(path)).unwrap();
+            assert!(
+                check(&s, path, &[(path, &text)], false).is_some(),
+                "{path} runs a tools/rs/bin tool but would be cached"
+            );
+        }
     }
 
     #[test]

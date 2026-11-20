@@ -377,8 +377,8 @@ header is its contract.
   `<tool>-trees/<checkout>/<binary>` and runs it; a miss builds as before (cap, slots, the checkout's lock, its own
   target) and stores what it built. A suite script runs it for a binary of its own:
   `tools/rs/bin/prebuilt <item> <cargo arguments...> -- <binary arguments...>` (`production_kit_inputs.sh` runs
-  `seoul-production`'s `kit_inputs` test program through `test --no-run`, in the crate's folder with
-  `CARGO_MANIFEST_DIR` set, as cargo test runs it). `bin/code_quality` doesn't use it yet: the hooks protect it, and
+  `seoul-production`'s `kit_inputs` test program through `test --no-run`, with `CARGO_MANIFEST_DIR` naming the
+  crate's folder, as cargo test runs it). `bin/code_quality` doesn't use it yet: the hooks protect it, and
   its change waits on the user.
 - **Where.** The shared computed-result cache (`docs/ops/rules.md` "Computed-result cache"): `cache/prebuilt/` at the
   main checkout's root, one folder per entry, `<item>.<fingerprint>`, holding the binary, its input list, its key's
@@ -410,8 +410,9 @@ header is its contract.
   `bin/which_suites`): a hit in a new worktree runs with a cargo that only fails, an uncommitted and a committed source
   change each miss, and an entry with a flipped byte or cut to half is never run. The other wrappers' tests copy the
   helper beside their wrapper. checkset tests a change to the helper as a change to the crate of every wrapper that
-  names it (`checkset::select::WRAPPER_HELPERS`), and the run_suites scanner counts a suite that runs `bin/prebuilt` as one that
-  runs cargo (never cached).
+  names it (`checkset::select::WRAPPER_HELPERS`). The run_suites scanner never caches a suite whose shell code runs a
+  `tools/rs/bin` tool (`suites::scan::RUST_TOOL_CALL`): the tool reads repo files at run time that the suite's key
+  can't see (a cached FAIL of `prepared_freshness` replayed after its scene data was regenerated).
 
 ### mcheck
 
