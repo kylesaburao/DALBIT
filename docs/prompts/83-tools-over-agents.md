@@ -30,4 +30,8 @@ The director's order, highest throughput first:
    how the feature works; the playtest runs recipes and captures screens, and plays by hand only what no recipe covers.
    First owner: meshes (the runner and the food table recipes, after its brief 72 Play).
 
+6. **idfill: newest upload wins.** When an export holds the same name and type twice (a re-upload under the same name,
+   as for the scissors on 2026-11-20), idfill takes the row with the latest Date Modified instead of stopping on
+   AMBIGUOUS.
+
 Items 2 to 4 are small and may run beside item 1. Every new candidate the builders report goes on this list.
