@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Lands a builder's branch on main from the builder's own worktree (docs/BUILDER.md "Landing on main").
 #   tools/land.sh [--dry-run] [--director] <branch>
+#   tools/land.sh [--dry-run] [--director] --sha <commit or a..b>
 # Run it as a Bash run_in_background job with a log (docs/BUILDER.md "Never block on long runs"). It checks once on the
 # branch, then rebases and pushes at once; in order, stopping at the first failure with one line:
 #   1. git fetch, then rebase <branch> (checked out here, clean) onto origin/main's sha, pinned as the tested main
@@ -33,7 +34,21 @@
 #      DOCS_GATE_LINE), main's sha, what the director must do; after a push of a range that deletes and adds in one
 #      folder, then the disk side of the Source-size check (msizes, run here at the landed sha, its TSV in the logs
 #      dir), which prints its TSV and the compare command for the place side.
-# Logs go to a new temp dir, named in each stop line. Never run in the main checkout or a served test-place checkout.
+# Logs go to a new temp dir, named in each stop line. A branch landing never runs in the main checkout or a served
+# test-place checkout.
+# --sha lands a commit, or a range `a..b` (oldest first, no merge commits), from any branch of this repo: the director's
+# landing of a builder's commit. Step 1 is a fetch, then a disposable worktree in a temp dir (git worktree add -b
+# TEMP_BRANCH_PREFIX<pid>, from origin/main's sha, the tested main) and `git cherry-pick --empty=drop` of the commits
+# there; a conflict aborts the cherry-pick and stops, naming the files, and a pick that leaves nothing stops as
+# "nothing to land". Steps 2 to 5 are the branch landing's own functions on that worktree, with no check added, so
+# --director and --dry-run mean the same. The disposable worktree is the safer home: the caller's checkout, the main
+# checkout too, never changes (no HEAD move, no index or file write, no clean tree needed), so a crash, a stop or a
+# signal leaves nothing to repair there; the checks run on a tree that holds exactly origin/main plus the commits. Its cost is a
+# cold first build there of the gate (and of check.sh's crates when the range touches tools/rs/), since a fresh folder has
+# no cargo target; which_suites and run_suites take the machine's prebuilt binaries by content. The worktree
+# and its branch are removed on every exit, a TERM or INT included (temp_clean, run from on_signal too). The commits keep
+# their messages (no `-x` line) and the push is the temporary branch's tip, so main's history holds the cherry-picks,
+# not the builder's own shas.
 # A stop takes the whole tree (docs/BUILDER.md "Heavy runs" item 4): each long child (git fetch, rebase and push,
 # which_suites, run_suites, check.sh, the gate) runs through child(), as the leader of a process group of its own
 # (NEW_GROUP), in the background while land.sh waits on it, so a trap runs at once. On TERM or INT, land.sh sends
@@ -75,6 +90,10 @@ STOP_POLL_S=0.2       # how often a stop checks whether the children's groups ha
 SIGNAL_EXIT_BASE=128  # a stopped landing exits with this plus the signal's number, as a shell reports a signal
 STOP_SIGNALS=(TERM INT)
 RUNNING=()            # the pids of the children running now, each its group's leader (child, stop_children)
+TEMP_BRANCH_PREFIX=land-sha-  # --sha's temporary branch is this plus the landing's pid
+TEMP_REPO=""          # --sha's temporary worktree: the checkout it was made from, its folder and its branch, while it exists
+TEMP_TREE=""
+TEMP_BRANCH=""
 exec {LAND_OUT}>&1    # land.sh's own stdout: a trap runs inside a child's redirections, so the STOPPED line goes here
 
 child() {  # runs "$@" through NEW_GROUP in the background and waits on it; its exit code. Redirections go on the call.
@@ -112,6 +131,7 @@ on_signal() {  # $1 the signal's name: the children's groups ended, then (even i
   {
     stop_children 2>&$LAND_OUT
   } always {
+    temp_clean
     print -r -- "STOPPED by signal SIG$1" >&$LAND_OUT
     exit $(( SIGNAL_EXIT_BASE + ${signals[(Ie)$1]} - 1 ))  # zsh's signals array starts at EXIT, signal 0
   }
@@ -276,7 +296,7 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
   if ! child git rebase -q $now >> $logs/rebase.log 2>&1; then
     conflicted=(${(f)"$(git diff --name-only --diff-filter=U)"})
     git rebase --abort
-    stop 4 "the rebase onto the moved $UPSTREAM conflicts in ${(j:, :)conflicted:-(see $logs/rebase.log)}; rebase by hand, then rerun tools/land.sh $branch"
+    stop 4 "the rebase onto the moved $UPSTREAM conflicts in ${(j:, :)conflicted:-(see $logs/rebase.log)}; rebase by hand, then rerun tools/land.sh $rerun"
     return 1
   fi
   tested=$now
@@ -284,48 +304,13 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
   return 0
 }
 
-land() {
-  local dry=0 cleared=0 branch="" arg
-  for arg in "$@"; do
-    case $arg in
-      --dry-run) dry=1 ;;
-      --director) cleared=1 ;;
-      -*) print "usage: tools/land.sh [--dry-run] [--director] <branch>"; return 2 ;;
-      *) branch=$arg ;;
-    esac
-  done
-  [[ -n $branch ]] || { print "usage: tools/land.sh [--dry-run] [--director] <branch>"; return 2 }
-
-  local top main_co
-  top=$(git rev-parse --show-toplevel 2>/dev/null) || { stop 0 "not inside a git checkout"; return 1 }
-  cd $top
-  main_co=$(git rev-parse --path-format=absolute --git-common-dir)
-  main_co=${main_co:h}
-  [[ ${top:A} == ${main_co:A} ]] && { stop 0 "this is the main checkout, which Rojo serves; land from your own worktree"; return 1 }
-  local served
-  for served in $(served_checkouts $main_co); do
-    [[ ${top:A} == ${served:A} ]] && { stop 0 "this is the served checkout $served; land from your own worktree"; return 1 }
-  done
-  [[ $(git symbolic-ref --short -q HEAD) == $branch ]] || { stop 0 "check out $branch in this worktree first (HEAD is $(git symbolic-ref --short -q HEAD || git rev-parse --short HEAD))"; return 1 }
-  [[ -z $(git status --porcelain) ]] || { stop 0 "uncommitted or untracked files in $top: commit or remove them (which_suites counts them)"; return 1 }
-  local logs=$(mktemp -d -t moonlight-land) tested
-
-  # 1. fetch and rebase onto the tested main, pinned as a sha
-  child git fetch -q origin || { stop 1 "git fetch origin failed"; return 1 }
-  tested=$(git rev-parse $UPSTREAM) || { stop 1 "$UPSTREAM can't be read"; return 1 }
-  if ! child git rebase -q $tested > $logs/rebase.log 2>&1; then
-    local conflicted=(${(f)"$(git diff --name-only --diff-filter=U)"})
-    git rebase --abort
-    stop 1 "rebasing $branch onto $UPSTREAM conflicts in ${(j:, :)conflicted:-(see $logs/rebase.log)}; rebase by hand, then rerun"
-    return 1
-  fi
-  [[ -n $(git rev-list $tested..HEAD) ]] || { stop 1 "nothing to land: $branch has no commits beyond $UPSTREAM"; return 1 }
-  local docs=0
-  docs_only && docs=1
-
+land_steps() {  # steps 2 to 5 on the checkout the caller (land_branch, land_commits) stands in, its HEAD the tip to land;
+                 # uses the caller's top, logs, tested, branch (the ref pushed), label and rerun, and the dry and
+                 # cleared flags of land
   # 2. what the director must handle
-  local director note
+  local docs=0 director note
   local -a notes size_dirs
+  docs_only && docs=1
   range_review $tested HEAD
   if [[ -n $director ]] && (( cleared )); then
     print -r -- "director cleared: $director"
@@ -351,7 +336,7 @@ land() {
   # 4. fetch, catch up with a moved main and push, fast-forward only
   local sha=$(git rev-parse HEAD) head_line main_line
   if (( dry )); then
-    head_line="DRY RUN $branch: stopped before the push"
+    head_line="DRY RUN $label: stopped before the push"
     main_line="main: unchanged at $(git rev-parse --short $tested); would be $sha"
   else
     local tries=0
@@ -359,12 +344,12 @@ land() {
       child git fetch -q origin || { stop 4 "git fetch origin failed"; return 1 }
       catch_up $logs || return 1
       child git push -q origin "$branch:main" > $logs/push.log 2>&1 && break
-      (( ++tries > PUSH_RETRIES )) && { stop 4 "push rejected $tries times ($logs/push.log); rerun tools/land.sh $branch"; return 1 }
+      (( ++tries > PUSH_RETRIES )) && { stop 4 "push rejected $tries times ($logs/push.log); rerun tools/land.sh $rerun"; return 1 }
     done
     local remote=$(git ls-remote origin refs/heads/main | cut -f1)
     [[ $remote == $sha ]] || { stop 4 "pushed, but origin main is $remote, not $sha"; return 1 }
     [[ -d $top/$OWN_TARGET && ! -L $top/$OWN_TARGET ]] && rm -rf -- $top/$OWN_TARGET
-    head_line="LANDED $branch on main"
+    head_line="LANDED $label on main"
     main_line="main: $sha"
   fi
 
@@ -384,6 +369,106 @@ land() {
   print -r -- $director_line
   (( sizes )) && sizes_disk $logs/$SIZES_TSV $top
   return 0
+}
+
+land_branch() {  # a branch checked out in this clean worktree: step 1, then land_steps; uses land's branch, dry, cleared
+  local top main_co label=$branch rerun=$branch
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || { stop 0 "not inside a git checkout"; return 1 }
+  cd $top
+  main_co=$(git rev-parse --path-format=absolute --git-common-dir)
+  main_co=${main_co:h}
+  [[ ${top:A} == ${main_co:A} ]] && { stop 0 "this is the main checkout, which Rojo serves; land from your own worktree"; return 1 }
+  local served
+  for served in $(served_checkouts $main_co); do
+    [[ ${top:A} == ${served:A} ]] && { stop 0 "this is the served checkout $served; land from your own worktree"; return 1 }
+  done
+  [[ $(git symbolic-ref --short -q HEAD) == $branch ]] || { stop 0 "check out $branch in this worktree first (HEAD is $(git symbolic-ref --short -q HEAD || git rev-parse --short HEAD))"; return 1 }
+  [[ -z $(git status --porcelain) ]] || { stop 0 "uncommitted or untracked files in $top: commit or remove them (which_suites counts them)"; return 1 }
+  local logs=$(mktemp -d -t moonlight-land) tested
+
+  # 1. fetch and rebase onto the tested main, pinned as a sha
+  child git fetch -q origin || { stop 1 "git fetch origin failed"; return 1 }
+  tested=$(git rev-parse $UPSTREAM) || { stop 1 "$UPSTREAM can't be read"; return 1 }
+  if ! child git rebase -q $tested > $logs/rebase.log 2>&1; then
+    local conflicted=(${(f)"$(git diff --name-only --diff-filter=U)"})
+    git rebase --abort
+    stop 1 "rebasing $branch onto $UPSTREAM conflicts in ${(j:, :)conflicted:-(see $logs/rebase.log)}; rebase by hand, then rerun"
+    return 1
+  fi
+  [[ -n $(git rev-list $tested..HEAD) ]] || { stop 1 "nothing to land: $branch has no commits beyond $UPSTREAM"; return 1 }
+  land_steps
+}
+
+commits_of() {  # the commits $2 names in repo $1, oldest first, one sha per line: one commit, or a range `a..b`'s;
+                # nonzero with a message on stdout when it names none or a merge
+  local repo=$1 spec=$2 shas
+  if [[ $spec == *..* ]]; then
+    shas=$(git -C $repo rev-list --reverse --topo-order $spec 2>/dev/null) || { print -r -- "$spec is not a range git can read"; return 1 }
+  else
+    shas=$(git -C $repo rev-parse --verify -q "$spec^{commit}" 2>/dev/null) || { print -r -- "$spec is not a commit"; return 1 }
+  fi
+  [[ -n $shas ]] || { print -r -- "$spec names no commits"; return 1 }
+  [[ -z $(git -C $repo rev-list --merges --no-walk $=shas) ]] || { print -r -- "$spec holds a merge commit; land its parents' commits"; return 1 }
+  print -r -- $shas
+}
+
+temp_clean() {  # removes land_commits' temporary worktree and branch (TEMP_*); idempotent, never fails, any exit
+  [[ -n $TEMP_TREE ]] || return 0
+  local tree=$TEMP_TREE repo=$TEMP_REPO name=$TEMP_BRANCH
+  TEMP_TREE=""
+  cd $repo 2>/dev/null || cd /
+  git -C $repo worktree remove --force $tree > /dev/null 2>&1
+  [[ -d $tree ]] && rm -rf -- $tree
+  git -C $repo worktree prune > /dev/null 2>&1
+  git -C $repo branch -D -q $name > /dev/null 2>&1
+  return 0
+}
+
+land_commits() {  # --sha: the commit or range land's from names, from any branch of this repo, cherry-picked onto a
+                  # temporary branch from origin/main in a disposable worktree, then land_steps (step 1 is the fetch
+                  # and the cherry-pick). The caller's checkout (any, the main checkout too) is never changed: its HEAD,
+                  # index and files stay as they are, and a crash or signal leaves only the temporary folder
+  local caller logs=$(mktemp -d -t moonlight-land) tested top label=$from rerun="--sha $from" why
+  local -a shas conflicted
+  caller=$(git rev-parse --show-toplevel 2>/dev/null) || { stop 0 "not inside a git checkout"; return 1 }
+  child git -C $caller fetch -q origin || { stop 1 "git fetch origin failed"; return 1 }
+  tested=$(git -C $caller rev-parse $UPSTREAM) || { stop 1 "$UPSTREAM can't be read"; return 1 }
+  why=$(commits_of $caller $from) || { stop 1 $why; return 1 }
+  shas=(${(f)why})
+  top=$(mktemp -d -t moonlight-land-tree) || { stop 1 "no temporary folder"; return 1 }
+  TEMP_REPO=$caller TEMP_TREE=$top TEMP_BRANCH=$TEMP_BRANCH_PREFIX$$
+  {
+    child git -C $caller worktree add -q -b $TEMP_BRANCH $top $tested > $logs/worktree.log 2>&1 || { stop 1 "git worktree add failed ($logs/worktree.log)"; return 1 }
+    branch=$TEMP_BRANCH
+    cd $top
+    # 1. cherry-pick onto the tested main, pinned as a sha
+    if ! child git cherry-pick --empty=drop $shas > $logs/cherry-pick.log 2>&1; then
+      conflicted=(${(f)"$(git diff --name-only --diff-filter=U)"})
+      git cherry-pick --abort > /dev/null 2>&1
+      stop 1 "cherry-picking $from onto $UPSTREAM conflicts in ${(j:, :)conflicted:-(see $logs/cherry-pick.log)}; rebase the commits onto $UPSTREAM by hand, then rerun"
+      return 1
+    fi
+    [[ -n $(git rev-list $tested..HEAD) ]] || { stop 1 "nothing to land: $from changes nothing beyond $UPSTREAM"; return 1 }
+    land_steps
+  } always {
+    temp_clean
+  }
+}
+
+land() {
+  local dry=0 cleared=0 branch="" from="" usage="usage: tools/land.sh [--dry-run] [--director] <branch> | --sha <commit or a..b>"
+  while (( $# )); do
+    case $1 in
+      --dry-run) dry=1 ;;
+      --director) cleared=1 ;;
+      --sha) (( $# > 1 )) || { print $usage; return 2 }; from=$2; shift ;;
+      -*) print $usage; return 2 ;;
+      *) branch=$1 ;;
+    esac
+    shift
+  done
+  [[ -n $branch || -n $from ]] && [[ -z $branch || -z $from ]] || { print $usage; return 2 }
+  if [[ -n $from ]]; then land_commits; else land_branch; fi
 }
 
 sizes_disk() {  # the Source-size check's disk side for checkout $2 (at the landed sha), its TSV at $1; never fails

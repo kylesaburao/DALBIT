@@ -317,6 +317,10 @@ one line:
 
 `--dry-run` stops before step 4, so it pushes nothing.
 
+The director lands a builder's commit with `tools/land.sh [--dry-run] [--director] --sha <commit or a..b>`: it cherry-picks the
+commits onto a temporary branch from `origin/main` in a disposable worktree, then runs steps 2 to 5 above on it; a
+conflicting pick stops at step 1 naming the files, and the temporary worktree and branch are removed on every exit.
+
 ## Open when needed
 
 - Before a build or code change: the sections of [`ops/rules.md`](ops/rules.md)
