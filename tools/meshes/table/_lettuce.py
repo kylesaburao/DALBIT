@@ -2,8 +2,9 @@
 ssam round grilled pork (lettuce_wrap), as sheets (table/_held.py) with painted maps.
 
 The leaf is Kit.Food.Models.Leaf: L the blade, W its width, StemL the stem, RibW the midrib (read from the dump's
-values). Its outline is a broad rounded blade with a frilled, lobed margin; it is cupped a little and ruffled toward its
-edge; the midrib is a pale ridge that stands proud underneath. The paint: yellow-green at the rib deepening to a dark
+values). Its outline is a broad rounded blade with a frilled, lobed margin; within the parts box's height it cups, its
+tip curls up, its margin ruffles in broad folds and fine waves and the blade billows between; the midrib is a pale
+ridge that stands proud underneath. The paint: yellow-green at the rib deepening to a dark
 green frilled margin, pale lateral veins running from the rib toward the tip, a blistered surface between them, the
 underside paler with the veins standing out. Colours are the dump's Lettuce and LettuceRib finishes moved by the
 shifts below.
@@ -29,10 +30,17 @@ BLADE_T = 0.0035  # studs, the blade's thickness (a real leaf; the parts' T is a
 RIB_T = 0.007  # studs, the midrib's extra thickness at its base, mostly underneath
 RIB_UNDER = 0.75  # the share of the rib's extra thickness that stands below the blade
 RIB_REACH = 0.85  # the midrib runs this share of the blade's length
-CUP = 0.004  # studs the blade's sides rise above its middle
-RUFFLE = 0.0075  # studs, the margin's ruffle at its edge
-RUFFLE_DEPTH = 0.03  # studs in from the edge the ruffle dies away
-RUFFLE_FREQ = 38.0  # per stud
+# the flat leaf's rise above its lowest point, out of the dump stage box's height less the blade and the rib under it:
+# FILL_H of it used, shared between the cup (the sides rising), the ruffle (waves along the margin and a billow across
+# the blade) and the curl (the tip lifting)
+FILL_H = 0.92
+CUP_SHARE, RUFFLE_SHARE, CURL_SHARE = 0.42, 0.4, 0.18
+CURL_FROM = 0.25  # the tip's curl starts this share of the blade's length past its middle
+RUFFLE_DEPTH = 0.045  # studs in from the edge the margin's ruffle dies away
+RUFFLE_FREQ = 38.0  # per stud: the margin's fine waves
+RUFFLE_BROAD = 13.0  # per stud: its broad folds
+BILLOW_FREQ = 7.0  # per stud: the blade's gentle billow between the veins
+BILLOW = 0.25  # the billow's share of the ruffle's rise (the margin's waves take the rest)
 FRILL = 0.035  # the margin's fine frill, a share of the half-width
 FRILL_FREQ = 70.0  # per stud along the margin
 LOBES = 4  # broad lobes down each side of the blade
@@ -54,6 +62,8 @@ HEART = np.array((22, 22, 6))
 MARGIN = np.array((-46, -30, -52))
 UNDER = np.array((16, 14, 18))
 STEM_CUT = np.array((-30, -40, -70))  # the stem's cut end, browned a little
+# a fresh green-leaf lettuce is deeper than the parts' Lettuce finish (the basket's greens mixed toward the ceramic)
+DEEPEN = np.array((-20, -6, -26))
 INSIDE = ((150, 180, 110), (190, 206, 160))  # a bite's torn leaf, 0-255 (between the Lettuce and LettuceRib finishes)
 
 
@@ -108,7 +118,7 @@ def rib_half_width(ctx, x, length):
 def leaf_paint(ctx, length, width, stem_l, outline, seed, outer_under=False, bite_edges=()):
     """The leaf's paint: fn(x, y, side) over plan points. outer_under: the TOP side shows the leaf's underside (the
     wrap, whose outside is the back of the leaf)."""
-    base = _finish(ctx, LETTUCE)
+    base = _finish(ctx, LETTUCE) + DEEPEN
     rib = _finish(ctx, RIB)
     noise = _held.Noise(seed + 101)
     edge = _held.EdgeField(outline)
@@ -125,7 +135,8 @@ def leaf_paint(ctx, length, width, stem_l, outline, seed, outer_under=False, bit
         col = _held.mix(base + HEART, base + MARGIN, np.clip(reach * 1.1 + 0.25 * (blot - 0.5), 0, 1) ** 1.3)
         col = _held.mix(col, base + MARGIN * 1.25, (1 - _held.smooth01(0.0, 0.012, e)) * 0.5)
         # lateral veins: lines leaving the rib toward the tip and margin, tapering as they go
-        t = (x - k * ay) / VEIN_SPACING + 0.35 * noise.signed(x * 18, y * 18)
+        t = (x - k * ay) / VEIN_SPACING + 0.35 * noise.signed(x * 18, y * 18) + VEIN_WANDER / 0.5 * (
+            noise.fbm((x - k * ay) * 9 + 31, 2.0, 2) - 0.5)
         f = np.abs(((t + 0.5) % 1.0) - 0.5) * VEIN_SPACING
         vw = VEIN_W * (1 - 0.8 * reach) + 0.0003
         vein = np.exp(-(f / vw) ** 2) * (1 - _held.smooth01(0.0, 0.008, e) * 0) * (ay > rhw)
@@ -161,12 +172,18 @@ def leaf_object(ctx, name, stage, share, seed=1):
     sh = _held.Sheet(loop, bites, SPACING, edge_step=EDGE_STEP, seed=seed)
     noise = _held.Noise(seed + 3)
     oa, ob = _held.loop_segments(sh.outline)
+    box = ctx.stage(stage)["box"]
+    rise = (box["max"][1] - box["min"][1] - BLADE_T - RIB_T * RIB_UNDER) * FILL_H
+    cup_h, ruffle_h, curl_h = rise * CUP_SHARE, rise * RUFFLE_SHARE, rise * CURL_SHARE
 
     def mid(x, y):
         e = _held.seg_distance(np.column_stack([x, y]), oa, ob)
-        cup = CUP * (np.abs(y) / (width / 2)) ** 2
-        ruffle = RUFFLE * np.exp(-e / (RUFFLE_DEPTH / 3)) * noise.signed(x * RUFFLE_FREQ, y * RUFFLE_FREQ)
-        return cup + ruffle
+        cup = cup_h * np.clip(np.abs(y) / (width / 2), 0, 1) ** 2
+        curl = curl_h * _held.smooth01(length * CURL_FROM / 2, length / 2, x) ** 2
+        margin = np.exp(-e / (RUFFLE_DEPTH / 3)) * (0.6 * noise.signed(x * RUFFLE_BROAD, y * RUFFLE_BROAD + 5)
+                                                    + 0.4 * noise.signed(x * RUFFLE_FREQ, y * RUFFLE_FREQ))
+        billow = noise.signed(x * BILLOW_FREQ + 17, y * BILLOW_FREQ)
+        return cup + curl + ruffle_h * ((1 - BILLOW) * margin + BILLOW * billow)
 
     def rib_extra(x, y):
         rhw = rib_half_width(ctx, x, length)
@@ -205,6 +222,7 @@ WRAP_EDGE = 0.0028
 JAW = 1.15  # the bite's jaw radius over the roll's radius
 TOOTH = 0.006  # studs, a tooth scallop's depth
 TORN = 0.004  # studs, the bitten meat face's raggedness
+TORN_IN = 0.2  # the raggedness fades in over this share of the meat's radius from the face's rim
 TOOTH_PITCH = 0.022  # studs between teeth along the jaw
 MEAT_RINGS = 18
 MEAT_SEG = 40
@@ -215,6 +233,13 @@ FAT = np.array((228, 210, 180))  # pork belly's rendered fat, 0-255: a dump-free
 LEAN_LIFT = 1.9  # the cooked lean inside the slices over the WrapFill colour (the dump's colour is the crust)
 SLICE_T = 0.36  # a folded slice's thickness as a share of the meat's radius
 CRUMPLE = 0.0016  # studs, the rolled leaf's crumple
+FOLDS = 3  # creases where the blade was folded over itself as it was rolled, running a little across the roll
+FOLD_H = 0.0028  # studs a crease stands out
+FOLD_W = 0.005  # studs, a crease's half-width
+FOLD_SLANT = 0.35  # a crease's drift round the roll per stud along it
+FOLD_REACH = 0.6  # creases lie within this share of the half-turn from the rib: clear of the halves' overlap, so a
+# crease on the inner half never meets the outer
+VEIN_WANDER = 0.55  # the lateral veins' spacing varies by up to this share of VEIN_SPACING
 CRUST = np.array((-24, -16, -12))  # the charred edge, over the WrapFill colour
 SSAMJANG = (122, 52, 30)  # the dab of ssamjang, 0-255
 GARLIC = (238, 232, 206)  # a raw garlic sliver
@@ -260,7 +285,12 @@ def _radius(ctx, x, y, seed):
     flare = FLARE * _held.smooth01(length / 2 - FLARE_L, length / 2, x)
     frill = 0.003 * _held.smooth01(length / 2 - 0.012, length / 2, x) * noise.signed(y * 90, x * 30)
     crumple = CRUMPLE * noise.signed(x * 45 + 11, y * 45)
-    return (r0 - inner) * gather + flare + frill + crumple
+    rnd = np.random.default_rng(seed + 41)
+    folds = np.zeros_like(np.asarray(x, dtype=np.float64))
+    ats = rnd.uniform(-FOLD_REACH, FOLD_REACH, FOLDS) * math.pi * r0
+    for at, slant in zip(ats, rnd.uniform(-1, 1, FOLDS) * FOLD_SLANT):
+        folds += np.exp(-((y - at - slant * x) / FOLD_W) ** 2) * (0.6 + 0.4 * noise(x * 20 + at * 50, 3.0))
+    return (r0 - inner) * gather + flare + frill + crumple + FOLD_H * folds
 
 
 def _roll(ctx, pts, seed):
@@ -386,8 +416,9 @@ def _meat(ctx, name, cx, seed, lift):
     for end, ring, flip in ((1, rings[-1], False), (0, rings[0], True)):
         sh = _held.Sheet(np.column_stack([ring[:, 1], ring[:, 2]]), (), rm / 5, seed=seed + end, keep_outline=True)
         xs = end_x(sh.co[:, 0]) if end else np.full(len(sh.co), x0)
-        if end:
-            xs = xs + (TORN if cx is not None else 0.0015) * noise.signed(sh.co[:, 0] * 120, sh.co[:, 1] * 120)
+        if end:  # torn, but not at its outline: there it is the log's last ring, so the weld closes the log
+            torn = (TORN if cx is not None else 0.0015) * _held.smooth01(0.0, rm * TORN_IN, sh.edge_d)
+            xs = xs + torn * noise.signed(sh.co[:, 0] * 120, sh.co[:, 1] * 120)
         base = len(me.v)
         me.v = np.concatenate([me.v, np.column_stack([xs, sh.co[:, 0], sh.co[:, 1]])])
         for tr in sh.tris:

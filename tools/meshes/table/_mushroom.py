@@ -1,17 +1,21 @@
 """The king oyster mushroom slice (FoodSides.mushroom: cut lengthwise, the cap end at +x, scored on top) as a sheet
 (table/_held.py), shared by the mushroom plate's Piece1..Piece6 and the held slice (mushroom_slice).
 
-The slice is the parts version's Flesh and Cap: Kit.Food.Models.Mushroom L, W, T, CapL, CapW, CapT, read from the dump's
-pieces. Its outline is a real lengthwise section: the stem a little narrower at its base, the cap's rim flaring past the
-stem and curling under, the cap's crown a low dome. The top is scored in a diamond cross-hatch at ScoreYaw degrees
-(today's crossed score marks), the cut faces cream and fibrous along the stem, the outer skin a beige rim, the cap's
-skin a brown band over pale gill flesh. A bite takes the stem end (-x) first, so the cap still reads.
+The slice is the parts version's Flesh, Cap and Score pieces: Kit.Food.Models.Mushroom L, W, T, CapL, CapW, CapT and
+the score crosses, read from the dump's pieces. Its outline is a real lengthwise section: the stem a little narrower at
+its base, the cap's rim flaring past the stem and curling under, the cap's crown a low dome. It is a firm cut: a flat
+cut face with crisp, barely rounded edges, cream with a faint lengthwise fibre grain, a tan skin round its edge, the
+cap's skin a brown band over pale gill flesh, and today's score crosses cut shallow where the dump's Score pieces lie.
+A bite takes the stem end (-x) first, so the cap still reads.
 
     outline(ctx, stage, variant)                plan outline (Blender x, y), slice frame
-    slice_object(ctx, name, stage, variant, share, px)   -> object at the slice frame (the dump's mushroom_slice frame:
-                                                the Flesh's bottom at y 0, the slice's pivot at the origin)
+    slice_object(ctx, name, stage, variant, share, px, path, bite_seed, stretch)   -> object at the slice frame (the
+                                                dump's mushroom_slice frame: the Flesh's bottom at y 0, the slice's
+                                                pivot at the origin); stretch (along, up) scales a plate's other cuts
+    scores(ctx, stage, path)                    the score cuts from the dump's Score pieces, slice frame
     damp_object(ctx, name, stage, px)           a damp mark the slice leaves on the stone (alpha), slice frame
     frame_of(ctx, stage, path)                  (flesh, cap) pieces of a stage, at a nested model's path
+    place(obj, offset, yaw_deg)                 turns an object about its slice pivot and moves it (Roblox studs)
 """
 import math
 
@@ -22,23 +26,23 @@ from lib import frames
 from . import _bite, _held
 
 FLESH, CAP, SCORE = "Flesh", "Cap", "Score"
-SKIN_RGB_SHIFT = (-22, -28, -36)  # the stem's outer skin over the flesh colour (0-255): a beige rim
+SKIN_RGB_SHIFT = (-34, -50, -74)  # the stem's outer skin over the flesh colour (0-255): a tan rim
 GILL_RGB_SHIFT = (-34, -36, -38)  # the gill flesh under the cap's rim
 BASE_NARROW = 0.84  # the stem's half-width at its base over its full half-width
 NECK = 0.94  # the stem's half-width just under the cap
 RIM_CURL = 0.012  # studs the cap's rim curls back over the stem
-EDGE_ROUND = 0.006  # studs, the rounding of the slice's edges
-EDGE_MIN = 0.4  # the thickness at the very edge, a share of the full
-SKIN_W = 0.0035  # studs, the outer skin band
+EDGE_ROUND = 0.0022  # studs, the rounding of the slice's edges: a knife's cut, crisp
+EDGE_MIN = 0.72  # the thickness at the very edge, a share of the full
+SKIN_W = 0.005  # studs, the outer skin band
 CAP_SKIN_W = 0.014  # studs, the cap's brown band at its crown
-SCORE_SPACING = 0.03  # studs between score lines
-SCORE_W = 0.0011  # studs, a score line's half-width
-SCORE_MARGIN = 0.007  # studs the scoring stops short of the edge
-RELIEF = 0.0012  # studs, the normal map's relief
+SCORE_CORE = 0.45  # a score groove's soft core, a share of the Score piece's width (a knife cut is finer)
+SCORE_END = 0.006  # studs over which a score fades out at its ends
+RELIEF = 0.0007  # studs, the normal map's relief: a firm cut face
+GRAIN = (60.0, 900.0)  # per stud along and across: the fine lengthwise grain over the fibres
 ROUGHNESS = 0.42  # moist cut flesh
 SPACING = 0.011  # studs, the sheet's interior point spacing
 EDGE_STEP = 0.0045  # studs, the outline's point spacing
-WOBBLE = 0.035  # the outline's wobble, a share of the half-width
+WOBBLE = 0.014  # the outline's wobble, a share of the half-width
 STEM_FIBRE = (34.0, 420.0)  # per stud along and across: the stem's fibres run lengthwise
 INSIDE = ((236, 228, 212), (212, 201, 182))  # a bite's torn flesh (0-255): a dump-free choice, the raw flesh's range
 
@@ -53,12 +57,24 @@ def dims(ctx, stage, path=()):
     pivot = ctx.models()["/".join(path)]["pos"] if path else (0.0, 0.0, 0.0)
     fx = flesh["cf"]["pos"][0] - pivot[0]
     cx = cap["cf"]["pos"][0] - pivot[0]
-    score = ctx.values["Models"]["Mushroom"]
     return {
         "x0": fx - flesh["size"][0] / 2, "neck": fx + flesh["size"][0] / 2, "x1": cx + cap["size"][0] / 2,
         "hw": flesh["size"][2] / 2, "cap_hw": cap["size"][2] / 2, "t": flesh["size"][1], "cap_t": cap["size"][1],
-        "score_yaw": math.radians(score["ScoreYaw"]),
     }
+
+
+def scores(ctx, stage, path=()):
+    """The score cuts in the slice frame (Blender plan): [(centre, direction, half length, half width)], one per Score
+    piece, its length along the piece's Roblox z."""
+    pivot = ctx.models()["/".join(path)]["pos"] if path else (0.0, 0.0, 0.0)
+    out = []
+    for p in ctx.pieces(stage):
+        if p["name"] != SCORE or list(p.get("path") or ()) != list(path):
+            continue
+        pos, rot = p["cf"]["pos"], p["cf"]["rot"]
+        out.append(((pos[0] - pivot[0], -(pos[2] - pivot[2])), (rot[0][2], -rot[2][2]), p["size"][2] / 2,
+                    p["size"][0] / 2))
+    return out
 
 
 def outline(ctx, stage, variant, path=()):
@@ -89,7 +105,7 @@ def outline(ctx, stage, variant, path=()):
     return np.array(loop)
 
 
-def _paint(ctx, d, sh_outline, variant):
+def _paint(ctx, d, sh_outline, variant, cuts):
     flesh_rgb = _held.srgb(_rgb(ctx, FLESH))
     cap_rgb = _held.srgb(_rgb(ctx, CAP))
     score_rgb = _held.srgb(_rgb(ctx, SCORE))
@@ -98,14 +114,14 @@ def _paint(ctx, d, sh_outline, variant):
     noise = _held.Noise(41 + variant)
     edge = _held.EdgeField(sh_outline)
     neck, x1 = d["neck"], d["x1"]
-    cos_y, sin_y = math.cos(d["score_yaw"]), math.sin(d["score_yaw"])
 
     def fn(x, y, side):
         e = edge(x, y)
         fib = noise.fbm(x * STEM_FIBRE[0], y * STEM_FIBRE[1], 4)
         speck = noise(x * 900, y * 900)
-        rgb = flesh_rgb[None, :] * (0.95 + 0.09 * fib[:, None]) - 0.03 * (speck[:, None] > 0.82)
-        h = 0.5 + 0.18 * (fib - 0.5)
+        grain = noise(x * GRAIN[0] + 7, y * GRAIN[1])
+        rgb = flesh_rgb[None, :] * (0.95 + 0.06 * fib[:, None] + 0.03 * grain[:, None]) - 0.03 * (speck[:, None] > 0.82)
+        h = 0.5 + 0.1 * (fib - 0.5) + 0.06 * (grain - 0.5)
         cap = _held.smooth01(neck - RIM_CURL, neck + 0.004, x)
         # the gills: fine lines fanning from the rim, under the cap's flare
         gill_zone = cap * _held.smooth01(d["hw"] * 0.7, d["hw"] * 0.95, np.abs(y)) * (1 - _held.smooth01(
@@ -121,15 +137,14 @@ def _paint(ctx, d, sh_outline, variant):
         rgb = _held.mix(rgb, brown, np.clip(crown, 0, 1))
         h = h - 0.25 * skin_t * (1 - cap) + 0.15 * crown
         if side == _held.TOP:
-            # the scoring: two sets of parallel cuts crossing in diamonds, stopping short of the edge and the cap
+            # the score crosses: shallow knife cuts where the dump's Score pieces lie
             g = np.zeros_like(x)
-            for u in (x * cos_y + y * sin_y, x * cos_y - y * sin_y):
-                f = (u / SCORE_SPACING) % 1.0
-                dist = np.minimum(f, 1 - f) * SCORE_SPACING
-                g = np.maximum(g, np.exp(-(dist / SCORE_W) ** 2))
-            g *= _held.smooth01(SCORE_MARGIN * 0.6, SCORE_MARGIN, e) * (1 - _held.smooth01(neck - 0.03, neck - 0.012,
-                                                                                          x))
-            rgb = _held.mix(rgb, score_rgb * 0.92, g * 0.85)
+            for (cx, cy), (ax, ay), half_l, half_w in cuts:
+                rx, ry = x - cx, y - cy
+                along, across = rx * ax + ry * ay, ry * ax - rx * ay
+                ends = 1 - _held.smooth01(half_l - SCORE_END, half_l, np.abs(along))
+                g = np.maximum(g, np.exp(-(across / (half_w * SCORE_CORE)) ** 2) * ends)
+            rgb = _held.mix(rgb, score_rgb * 0.92, g * 0.8)
             h = h - 0.45 * g
         return rgb, h
 
@@ -145,8 +160,9 @@ def _rgb(ctx, part):
     raise KeyError(part)
 
 
-def slice_object(ctx, name, stage, variant=0, share=0.0, px=1024, path=(), bite_seed=5):
-    """The slice in its own frame (pivot at the origin, bottom at y 0), bitten by `share` from its stem end."""
+def slice_object(ctx, name, stage, variant=0, share=0.0, px=1024, path=(), bite_seed=5, stretch=(1.0, 1.0)):
+    """The slice in its own frame (pivot at the origin, bottom at y 0), bitten by `share` from its stem end, its length
+    and thickness scaled by stretch (along, up) about the pivot and its bottom."""
     d = dims(ctx, stage, path)
     loop = outline(ctx, stage, variant, path)
     bites = [_bite.solve(loop, share, bite_seed, across=0.1, end=-1)] if share > 0 else []
@@ -163,7 +179,10 @@ def slice_object(ctx, name, stage, variant=0, share=0.0, px=1024, path=(), bite_
 
     full_box = (tuple(loop.min(axis=0)), tuple(loop.max(axis=0)))
     me = _held.sheet_mesh(name, sh, mid, thick, box=full_box)
-    skin = _held.paint_material(name + "Skin", _paint(ctx, d, sh.outline, variant), full_box, px, RELIEF, ROUGHNESS)
+    me.v[:, 0] *= stretch[0]
+    me.v[:, 2] *= stretch[1]
+    skin = _held.paint_material(name + "Skin", _paint(ctx, d, sh.outline, variant, scores(ctx, stage, path)),
+                                full_box, px, RELIEF, ROUGHNESS)
     cut = _held.flat_material(name + "Inside", INSIDE[0], INSIDE[1], 160.0, ROUGHNESS, RELIEF * 0.5)
     return _held.to_object(me, [skin, cut])
 
@@ -198,8 +217,10 @@ def damp_object(ctx, name, stage, stone_rgb, px=256, path=()):
     return _held.to_object(me, [mat, mat])
 
 
-def place(obj, offset):
-    """Moves an object built in the slice frame by a Roblox offset (studs)."""
+def place(obj, offset, yaw_deg=0.0):
+    """Turns an object built in the slice frame by yaw_deg about its pivot's vertical (as roblox_matrix's yaw) and moves
+    it by a Roblox offset (studs)."""
     import mathutils
-    obj.matrix_world = mathutils.Matrix.Translation(frames.to_blender(offset)) @ obj.matrix_world
+    turn = mathutils.Matrix.Rotation(math.radians(yaw_deg), 4, "Z")
+    obj.matrix_world = mathutils.Matrix.Translation(frames.to_blender(offset)) @ turn @ obj.matrix_world
     return obj
