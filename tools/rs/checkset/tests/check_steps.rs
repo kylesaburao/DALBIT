@@ -28,8 +28,14 @@ const PASS: &str = "check.sh: PASS";
 /// The stub's files in the copy's folder: the selection it prints, and its recorded calls.
 const SELECTION_FILE: &str = "selection";
 const CALLS_FILE: &str = "calls";
-/// The stub `cargo`: prints the selection for `run`, else records its arguments.
-const CARGO_STUB: &str = "#!/bin/zsh\nroot=${0:A:h:h}\nif [[ $1 == run ]]; then cat $root/selection; else print -r -- \"$*\" >> $root/calls; fi\n";
+/// The stub `cargo`, in a folder in the copy's: prints SELECTION_FILE for `run`, else records its arguments in
+/// CALLS_FILE.
+fn cargo_stub() -> String {
+    format!(
+        "#!/bin/zsh\nroot=${{0:A:h:h}}\nif [[ $1 == run ]]; then cat $root/{SELECTION_FILE}; \
+         else print -r -- \"$*\" >> $root/{CALLS_FILE}; fi\n"
+    )
+}
 const CRATE: &str = "mstatus";
 
 /// The real workspace, `tools/rs`.
@@ -61,7 +67,7 @@ fn run(name: &str, selection: &Selection) -> (String, Option<i32>, Vec<String>) 
     let stubs = root.join("stubs");
     fs::create_dir_all(&stubs).unwrap();
     let cargo = stubs.join("cargo");
-    fs::write(&cargo, CARGO_STUB).unwrap();
+    fs::write(&cargo, cargo_stub()).unwrap();
     fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
     fs::write(root.join(SELECTION_FILE), selection.output()).unwrap();
     let held = value(&fs::read_to_string(workspace().join(CHECK)).unwrap(), HELD_KEY);
