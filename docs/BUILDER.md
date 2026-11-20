@@ -136,7 +136,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      MOONLIGHT turn (the user, 2026-11-03, brief 42 answer 147): a later failure becomes a post-delivery fix.
      A package goes to land.sh without its own `check.sh` or full suite first: land.sh's step 3 runs them (the user,
      2026-11-13, brief 66 21.44: "Fast path, released"). A landing that regenerates show data runs its proof scripts
-     (`eclipse_proofs.sh --plain origin/main`, `rave_golden.sh origin/main`: without a ref they only dump and compare nothing) once, after the regeneration, on the final tree (dir3, 2026-11-14).
+     (`eclipse_proofs.sh --plain origin/main`, `rave_golden.sh origin/main`: without a ref they only dump and compare nothing) once, after the regeneration, on the final tree (dir3, 2026-11-14). `rave_golden.sh` compares across refactors: a change that alters the show on purpose skips it (dir6, 2026-11-19).
      Before land.sh, a `tools/rs` change runs `cargo fmt --check` on the crates it touches and on those that call them
      (two landings stopped at check.sh's fmt step on 2026-11-14, each after minutes of build).
      A look fix of a few rows ships as the smallest data or row change, never with a tooling change riding along
