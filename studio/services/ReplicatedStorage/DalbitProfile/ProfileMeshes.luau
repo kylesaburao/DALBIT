@@ -7,17 +7,16 @@
 -- for every use.
 --
 --   ProfileMeshes.session() -> Cache<Template>   the machine's cache (the same one every call): get(id) is the item's
---                                                template when it is ready, else nil (the parts version is built), and
---                                                the first get for an id starts the clone; fault(id, reason) warns
---                                                once per item; onReady(fn) calls fn(id) when an item's template becomes ready
---                                                and returns the function that stops the calls
+--                                                template, cloned on the first get and returned at once, else nil (the
+--                                                parts version is built); fault(id, reason) warns once per item;
+--                                                onReady(fn) is never called, since a template is ready in the get that
+--                                                asks for it, and returns a function that does nothing
 -- Types: Template (the item's meshes and their MeshParts, parallel: the folder's MeshParts cloned in the entry's mesh
 -- order, unparented), Source (the cache's type).
--- The clone runs on the cache's own thread, so an item built before its template is ready is the parts version and
--- stays so; items worn, shown or set down after that use the meshes; the boutique and vitrine rebuild a Model on
--- onReady, and a MOON shop card builds its preview from the meshes the next time it is drawn. An item with no
--- CatalogueMeshes entry is silent; an entry whose ids are not all set, with no template folder, or whose folder lacks a
--- mesh's MeshPart shows its parts version with one warning per item.
+-- The clone is a local FindFirstChild and Clone with no yield, so the first get of a ready item returns its template and
+-- that item is built from the meshes on its first use. An item with no CatalogueMeshes entry is silent; an entry whose
+-- ids are not all set, with no template folder, or whose folder lacks a mesh's MeshPart shows its parts version with
+-- one warning per item.
 -- Owner: the profile (mb1). Names: ProfileMeshNames. Pure parts: ProfileMeshRules and ProfileMeshCache. Offline test:
 -- none (Roblox calls only; the Studio play run checks them).
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileMeshes. Mirror of
@@ -79,9 +78,6 @@ local session: Source = ProfileMeshCache.new({
 			table.insert(parts, p:Clone())
 		end
 		return { meshes = meshes, parts = parts }
-	end,
-	spawn = function(fn: () -> ())
-		task.spawn(fn)
 	end,
 	warn = function(message: string)
 		warn(message)
