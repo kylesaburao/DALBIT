@@ -28,6 +28,7 @@ local Workspace = game:GetService("Workspace")
 local PlayKitGuard = require("./PlayKitGuard")
 local PlayKitJson = require("./PlayKitJson")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
+local PlayKitRecipeRules = require("./PlayKitRecipeRules")
 local PlayKitRecipeSnap = require("./PlayKitRecipeSnap")
 local PlayKitStaged = require("./PlayKitStaged")
 
@@ -37,6 +38,11 @@ local Names = PlayKitRecipeNames
 local DETAIL = Kit.Food.Detail
 local CLASS =
 	{ Model = "Model", Surface = "SurfaceGui", Text = "TextLabel", Remote = "RemoteEvent", PlayerGui = "PlayerGui" }
+
+type GuiReply = {
+	found: boolean,
+	surfaces: { { adornee: string, enabled: boolean, texts: number, sample: { string } } },
+}
 
 local PlayKitRecipeClient = {}
 
@@ -58,7 +64,7 @@ local function findModel(key: string, name: string): Instance?
 	return nil
 end
 
-local function readModel(req: { [string]: any }): { [string]: any }
+local function readModel(req: { [string]: any }): PlayKitRecipeRules.ModelSnap
 	local timeoutS = if type(req.timeoutS) == "number" then req.timeoutS else Names.Timeout.Model
 	local deadline = os.clock() + timeoutS
 	local last: { [string]: any } =
@@ -66,7 +72,7 @@ local function readModel(req: { [string]: any }): { [string]: any }
 	repeat
 		local model = findModel(req.key, req.name)
 		if model ~= nil then
-			local snap = PlayKitRecipeSnap.take(model) :: any
+			local snap = PlayKitRecipeSnap.take(model)
 			local stage = snap.stage
 			local held = (req.stage == nil or stage == req.stage) and (req.notStage == nil or stage ~= req.notStage)
 			snap.settled = held
@@ -80,11 +86,11 @@ local function readModel(req: { [string]: any }): { [string]: any }
 	return last
 end
 
-local function readGui(req: { [string]: any }): { [string]: any }
+local function readGui(req: { [string]: any }): GuiReply
 	local gui = Players.LocalPlayer:FindFirstChildOfClass(CLASS.PlayerGui)
 	local surfaces = {}
 	if gui ~= nil then
-		for _, s in gui:GetChildren() do
+		for _, s in gui:GetDescendants() do
 			if s.Name == req.gui and s:IsA(CLASS.Surface) then
 				local surface = s :: SurfaceGui
 				local sample, texts = {}, 0
@@ -110,15 +116,15 @@ local function readGui(req: { [string]: any }): { [string]: any }
 end
 
 local function answer(remote: RemoteEvent, id: any, req: any)
-	local reply: { [string]: any }
+	local reply: PlayKitRecipeRules.ModelSnap | GuiReply
 	if type(req) ~= "table" then
-		reply = { found = false, why = "bad request" }
+		reply = { found = false, why = "bad request", parts = {} }
 	elseif req.kind == Names.Kind.Model then
 		reply = readModel(req)
 	elseif req.kind == Names.Kind.Gui then
 		reply = readGui(req)
 	else
-		reply = { found = false, why = "unknown kind " .. tostring(req.kind) }
+		reply = { found = false, why = "unknown kind " .. tostring(req.kind), parts = {} }
 	end
 	remote:FireServer(id, reply)
 end

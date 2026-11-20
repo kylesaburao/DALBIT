@@ -1,70 +1,67 @@
 --!strict
--- The food recipes of the PlayKit's play recipes (PlayKitRecipe; brief 83 item 5; the food mesh runtime switch, brief 72,
--- docs/detail-notes/72/runtime-switch.md section 1): one recipe per Play checklist item, each taking the player's steps
--- through PlayKitRecipeWorld (seat, lay a delivered dish, pick, bite, sip, pour, walk away) and reading the result from
--- live state: the model a client built (PlayKitRecipeSnap over PlayKitRecipeAsk), a held copy's parts, entry and slab
--- attributes, instances. A meshed model carries Kit.Food.Mesh.ItemAttribute and StageAttribute. Registered under the
--- group PlayKitRecipeNames.Group.Food ("food"):
---   food.rotations   a drink's Liquid stands upright and its height (X size) follows Fill (a half drink, half of FullH); a
---                    grill slab's cut (PieceLen halved) shortens its meat along the pivot's X only
---   food.plate       a laid plate is meshed (MeshParts, few plain parts); eating steps its stage down; a Plate flair
---                    (FlairId) drops only the vessel parts; it stays meshed with the player beyond the detail distance
---   food.drink       sips step a held beer glass down its fill stages with Foam riding the Liquid (bottom fixed, gap
---                    kept) and no hidden-stage part below Transparency 1; the emptied glass put back shows its empty
---                    stage on the table; a pour into an empty shot glass steps its stage up
+-- The food recipes of the PlayKit's play recipes (PlayKitRecipe; brief 83 item 5): one recipe per checklist item of the
+-- food mesh runtime switch's Play (brief 72, docs/detail-notes/72/runtime-switch.md section 1). Each takes the player's
+-- steps through PlayKitRecipeWorld (seat, lay a dish, pick, bite, sip, pour, cut, walk away) and reads the result from live
+-- state: the model a client built (PlayKitRecipeSnap over PlayKitRecipeAsk), a held copy's parts, entry attributes and
+-- instances. A meshed model carries Kit.Food.Mesh.ItemAttribute and StageAttribute. Registered by recipes(), under the group
+-- PlayKitRecipeNames.Group.Food ("food"):
+--   food.rotations   a drink's Liquid stands upright and its height (X size) follows Fill (half a drink, half of FullH); a
+--                    grilled strip cut at its middle (the SCISSORS Tool's Cut) shortens its meat along the pivot's X only
+--   food.plate       a laid plate is meshed (MeshParts); eating steps its stage down; a Plate flair (FlairId) drops only
+--                    the vessel parts; with the player beyond the detail distance and back it is still the meshed model
+--   food.drink       sips step a held beer glass down its fill stages, Foam riding the Liquid (bottom fixed, foam-to-top
+--                    gap kept) and no hidden-stage part below Transparency 1; put back empty it shows its empty stage; a
+--                    pour into an empty shot glass steps its stage up
 --   food.stew        a spoonful steps the pot's stage down; with the pot's StewAt moved so one spoonful falls in
---                    StewWaitS, an untouched pot steps down by itself (the restage at changeAt)
---   food.sear        a placed strip's meat changes colour as its CookSecs rise (written to the slab, the grill's own
---                    attribute), and its sear overlay parts stay fully transparent until the browning time
---   food.held        a bite swaps a held morsel's stage with no part size changing; a held beer glass keeps its Liquid
---                    and Foam in place (bottom fixed, foam on the top) through a sip, its welds and PrimaryPart kept
---   food.tablet_tray the tablet's PlayerGui SurfaceGui draws words and its MENU prompt is there; a tray in the world is
---                    meshed with a joint to its carrier
---   food.finish      a player who owns a chopsticks finish holds that finish's mesh parts (NOT RUN when the player owns
---                    none: ProfileApi gives no item grant)
--- Not driven by the game's own path: the slab cut writes PieceLen and the sear writes CookSecs on the slab (no scissors
--- Tool, no 40 s of cooking); a dish is laid as a TableItems entry (no order and delivery); the Plate flair is a FlairId
--- on the entry (no equipped cosmetic). Each check's evidence says which.
+--                    StewWaitS, the untouched pot steps down by itself (the restage at changeAt)
+--   food.sear        a grilled strip's meat changes colour as it cooks and its sear overlay parts stay fully transparent
+--                    until the browning time (real cooking, Kit.Food.Grill's BrowningAt seconds)
+--   food.held        a bite swaps a held morsel's stage with no part size changing; a held beer glass keeps its Liquid and
+--                    Foam in place (bottom fixed, foam on the top) through a sip, its joints kept
+--   food.tablet_tray the tablet's SurfaceGui draws words and its MENU prompt is there; a tray in the world is meshed and
+--                    joined to its carrier (NOT RUN with no tray carried at the time)
+--   food.finish      a chopsticks finish worn at the table (a FlairId in Settings/<key>) shows as mesh parts in the held
+--                    pair (NOT RUN when none is worn: no live path grants and equips an owner-only item)
+-- Not the game's own path: a dish is laid as a TableItems entry (no order and delivery), the Plate flair is a FlairId on
+-- the entry (no equipped cosmetic), and a bite, sip or pour is the live Eat's call (EatCall, no HandServer checks).
 -- Values: Kit.Food (Eat, Detail, Mesh, Models, Stew, Grill, Table, Tablet), FoodSides.NAME, FoodMeshes (item order,
--- Finishes), FoodMeshRules.showsAt, FoodModelKit.PART, Stew.ATTR, Grill.ATTR. Server only, Play only.
+-- Finishes), FoodMeshRules (showsAt, ROLE), FoodModelKit.PART, Stew.ATTR, Grill.ATTR. Server only, Play only.
 -- Test: the judgements are tests/playkit_recipe_rules.luau's; the steps are proved by a Play run. ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitRecipesFood. Mirror of
 -- studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipesFood.luau.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
+local PlayKitRecipeCtx = require("./PlayKitRecipeCtx")
 local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 local PlayKitRecipeRules = require("./PlayKitRecipeRules")
 local PlayKitRecipeSnap = require("./PlayKitRecipeSnap")
 local PlayKitRecipeWorld = require("./PlayKitRecipeWorld")
 
-local Kit = require(ReplicatedStorage.DalbitShared.Kit)
+local Catalogue = require(ReplicatedStorage.DalbitShared.Catalogue)
 local FoodMeshes = require(ReplicatedStorage.DalbitFood.FoodMeshes)
 local FoodMeshRules = require(ReplicatedStorage.DalbitFood.FoodMeshRules)
 local FoodModelKit = require(ReplicatedStorage.DalbitFood.FoodModelKit)
 local FoodSides = require(ReplicatedStorage.DalbitFood.FoodSides)
 local Grill = require(ReplicatedStorage.DalbitFood.Grill)
+local Kit = require(ReplicatedStorage.DalbitShared.Kit)
 local Stew = require(ReplicatedStorage.DalbitFood.Stew)
 
 local Names = PlayKitRecipeNames
 local Rules = PlayKitRecipeRules
-local V, DETAIL, MESH, MODELS = Kit.Food.Eat, Kit.Food.Detail, Kit.Food.Mesh, Kit.Food.Models
+local EAT, DETAIL, MESH, MODELS = Kit.Food.Eat, Kit.Food.Detail, Kit.Food.Mesh, Kit.Food.Models
 local A = DETAIL.Attr
 local PART = FoodModelKit.PART
 local R = FoodSides.NAME
+local ROLE = FoodMeshRules.ROLE
 
-type Ctx = {
-	world: () -> PlayKitRecipeWorld.World,
-	ask: (request: { [string]: any }) -> { [string]: any },
-	check: (name: string, ok: boolean, evidence: string) -> (),
-	notRun: (name: string, evidence: string) -> (),
-}
+type Ctx = PlayKitRecipeCtx.Ctx
 type Snap = PlayKitRecipeRules.ModelSnap
+type World = PlayKitRecipeWorld.World
 
--- the recipes' names, the entries' attribute values the game's own writers give them (FoodRules.layPieces), and the
--- steps' bounds; the mesh item ids are FoodMeshes' keys
+-- the recipes' names, the entries' attribute values the game's own writers give them (FoodRules.layPieces), the live Eat's
+-- calls and the steps' bounds; the mesh item ids are FoodMeshes' keys
 local NAMES = table.freeze({
 	Recipe = table.freeze({
 		Rotations = "rotations",
@@ -76,10 +73,11 @@ local NAMES = table.freeze({
 		TabletTray = "tablet_tray",
 		Finish = "finish",
 	}),
+	Call = table.freeze({ Pick = "handPick", Place = "handPlace", Eat = "eatHeld", Drop = "drop", Pour = "pour" }),
 	Kind = table.freeze({ Glass = "Glass", Plate = "Plate", Stew = "Stew", Meat = "Meat", Bottle = "Bottle" }),
 	Item = table.freeze({ Tablet = "tablet", Tray = "tray" }),
 	Food = table.freeze({
-		Plated = "SteamedRice",
+		Plated = "Japchae",
 		Beer = "Beer",
 		Stew = "KimchiJjigae",
 		Meat = "Samgyeopsal",
@@ -87,13 +85,13 @@ local NAMES = table.freeze({
 	}),
 	Cut = "Thick",
 	MeatClass = "Pork",
-	Class = table.freeze({ Prompt = "ProximityPrompt", Weld = "WeldConstraint", Joint = "JointInstance" }),
-	Half = 0.5, -- the share a drink is filled to, and a cut piece's share of its length
+	Half = 0.5, -- the share a drink is filled to, and the point of a strip a cut is made at
 	Empty = 0,
 	MaxBites = 8, -- bites tried before a plate is called unchanged
 	MaxSips = 6, -- sips tried on a beer glass
 	StewWaitS = 5, -- seconds until the moved pot's next spoonful falls
 	SlackS = 3, -- seconds past a wait the client gets to show it
+	FarWaitS = 1, -- seconds past the client's scan a far model is read
 })
 
 local PlayKitRecipesFood = {}
@@ -105,7 +103,7 @@ local function qualified(name: string): string
 end
 
 local function orderOf(item: string?): { string }
-	local found = if item ~= nil then (FoodMeshes.Items :: any)[item] else nil
+	local found = if item ~= nil then FoodMeshes.Items[item] else nil
 	return if found ~= nil then found.order else {}
 end
 
@@ -117,7 +115,7 @@ local function modelOf(ctx: Ctx, key: string, name: string, extra: { [string]: a
 			request[k] = v
 		end
 	end
-	return ctx.ask(request) :: any
+	return ctx.askModel(request)
 end
 
 local function describe(snap: Snap): string
@@ -132,26 +130,27 @@ local function describe(snap: Snap): string
 	)
 end
 
-local function heldSnap(w: PlayKitRecipeWorld.World): Snap?
+local function heldSnap(w: World): Snap?
 	local held = PlayKitRecipeSnap.heldMeshed(w.character)
 	return if held ~= nil then PlayKitRecipeSnap.take(held) else nil
 end
 
-local function attrOf(entry: Instance, name: string): any
-	return entry:GetAttribute(name)
-end
-
 -- the hand picks an entry: ok, or the game's reason
-local function pick(w: PlayKitRecipeWorld.World, entry: Instance): (boolean, string)
-	local ok, why = w.call("handPick", w.character, w.key, entry.Name)
+local function pick(w: World, entry: Instance): (boolean, string)
+	local ok, why = w.call(NAMES.Call.Pick, w.character, w.key, entry.Name)
 	return ok == true, tostring(why)
 end
 
-local function beerGlass(w: PlayKitRecipeWorld.World, fill: number): Instance
+local function bite(w: World)
+	w.call(NAMES.Call.Eat, w.character)
+	task.wait(Names.Timeout.Settle)
+end
+
+local function beerGlass(w: World, fill: number): Instance
 	return w.lay(R.BeerGlass, { [A.FoodKind] = NAMES.Kind.Glass, [A.FoodItem] = NAMES.Food.Beer, [A.Fill] = fill })
 end
 
-local function plate(w: PlayKitRecipeWorld.World): Instance
+local function plate(w: World): Instance
 	return w.lay(R.Plate, {
 		[A.FoodKind] = NAMES.Kind.Plate,
 		[A.FoodItem] = NAMES.Food.Plated,
@@ -160,7 +159,7 @@ local function plate(w: PlayKitRecipeWorld.World): Instance
 end
 
 -- a strip of meat on the grill through the hand's own acts: its new slab, or nil and why
-local function meatOnGrill(w: PlayKitRecipeWorld.World): (BasePart?, string)
+local function meatOnGrill(w: World): (BasePart?, string)
 	local meat = w.lay(R.MeatPlate, {
 		[A.FoodKind] = NAMES.Kind.Meat,
 		[A.FoodItem] = NAMES.Food.Meat,
@@ -177,13 +176,15 @@ local function meatOnGrill(w: PlayKitRecipeWorld.World): (BasePart?, string)
 		return nil, "the table has no Grill spot"
 	end
 	local before = #w.slabs()
-	local placed, placeWhy = w.call("handPlace", w.character, w.key, spot, w.grillAt())
+	local placed, placeWhy = w.call(NAMES.Call.Place, w.character, w.key, spot, w.grillAt())
 	if placed ~= true then
 		return nil, "the hand's place on the grill was refused: " .. tostring(placeWhy)
 	end
-	w.waitFor(function()
+	if not w.waitFor(function()
 		return #w.slabs() > before
-	end, Names.Timeout.Model)
+	end, Names.Timeout.Model) then
+		return nil, "no slab appeared on the grill after the place"
+	end
 	local slabs = w.slabs()
 	return slabs[#slabs], "placed"
 end
@@ -197,37 +198,72 @@ local function rotations(ctx: Ctx)
 	local liquid = Rules.partNamed(full, PART.Liquid)
 	if liquid == nil then
 		ctx.check("liquid_upright", false, "no shown " .. PART.Liquid .. ": " .. describe(full))
-		return
-	end
-	local up, value = Rules.upright(liquid, 1)
-	ctx.check("liquid_upright", up, string.format("%s's X axis world-Y component %.3f", PART.Liquid, value))
-	w.set(glass, { [A.Fill] = NAMES.Half })
-	local half = modelOf(ctx, w.key, glass.Name, { notStage = full.stage })
-	local low = Rules.partNamed(half, PART.Liquid)
-	local share = if low ~= nil then Rules.heightShare(low) else nil
-	ctx.check(
-		"liquid_shortens",
-		share ~= nil and Rules.near(share, NAMES.Half, Names.Tolerance.Ratio),
-		string.format(
-			"Fill %.2f: %s X size over FullH %s (stage %s)",
-			NAMES.Half,
-			PART.Liquid,
-			tostring(share),
-			tostring(half.stage)
+	else
+		local up, value = Rules.upright(liquid, 1)
+		ctx.check("liquid_upright", up, string.format("%s's X axis world-Y component %.3f", PART.Liquid, value))
+		w.set(glass, { [A.Fill] = NAMES.Half })
+		local half = modelOf(ctx, w.key, glass.Name, { notStage = full.stage })
+		local low = Rules.partNamed(half, PART.Liquid)
+		local share = if low ~= nil then Rules.heightShare(low) else nil
+		ctx.check(
+			"liquid_shortens",
+			share ~= nil and Rules.near(share, NAMES.Half, Names.Tolerance.Ratio),
+			string.format(
+				"Fill %.2f: %s X size over FullH %s (stage %s)",
+				NAMES.Half,
+				PART.Liquid,
+				tostring(share),
+				tostring(half.stage)
+			)
 		)
-	)
+	end
 	local slab, why = meatOnGrill(w)
 	if slab == nil then
-		ctx.notRun("slab_cut", why)
+		ctx.notRun("slab_cut_shortens", why)
 		return
 	end
 	local before = modelOf(ctx, w.key, slab.Name, nil)
-	local length = slab:GetAttribute(Grill.ATTR.Length)
-	w.set(slab, { [Grill.ATTR.Length] = (if type(length) == "number" then length else 1) * NAMES.Half })
+	local cut, cutWhy = w.cutStrip(tostring(slab:GetAttribute(Grill.ATTR.Id)), NAMES.Half)
+	if not cut then
+		ctx.notRun("slab_cut_shortens", "the scissors' Cut was refused: " .. cutWhy)
+		return
+	end
 	task.wait(Names.Timeout.Paint)
 	local after = modelOf(ctx, w.key, slab.Name, nil)
 	local ok, evidence = Rules.shortenedAlong(before, after, 1)
-	ctx.check("slab_cut_shortens", ok, "PieceLen halved on the slab (no scissors Tool): " .. evidence)
+	ctx.check("slab_cut_shortens", ok, "cut at " .. NAMES.Half .. " of the strip: " .. evidence)
+end
+
+-- the vessel parts and the food's mesh parts of a snapshot
+local function countParts(snap: Snap): (number, number)
+	local vessels, food = 0, 0
+	for _, p in snap.parts do
+		if p.vessel then
+			vessels += 1
+		elseif p.stages ~= nil then
+			food += 1
+		end
+	end
+	return vessels, food
+end
+
+-- a flair's id for the Plate slot: the first Catalogue item of the slot whose house part is the Plate flair
+local function plateFlair(): string?
+	local slotName: string? = nil
+	for name, slot in Catalogue.PartSlots do
+		if slot.house == Kit.Profile.Flair.PLATE then
+			slotName = name
+		end
+	end
+	if slotName == nil then
+		return nil
+	end
+	for _, item in Catalogue.List do
+		if item.slot == slotName then
+			return item.id
+		end
+	end
+	return nil
 end
 
 local function plateRecipe(ctx: Ctx)
@@ -235,70 +271,40 @@ local function plateRecipe(ctx: Ctx)
 	local dish = plate(w)
 	local first = modelOf(ctx, w.key, dish.Name, nil)
 	ctx.check("meshed", first.found and first.item ~= nil and Rules.meshParts(first) > 0, describe(first))
-	local order = orderOf(first.item)
 	local picked, why = pick(w, dish)
 	if not picked then
 		ctx.notRun("eaten_steps_down", "the hand's pick of the plate was refused: " .. why)
 	else
-		local left = attrOf(dish, A.DishLeft)
+		local left = dish:GetAttribute(A.DishLeft)
 		for _ = 1, NAMES.MaxBites do
-			w.call("eat", w.character)
-			task.wait(Names.Timeout.Settle)
-			if attrOf(dish, A.DishLeft) ~= left or attrOf(dish, A.Level) ~= MODELS.Levels[1] then
+			bite(w)
+			if dish:GetAttribute(A.DishLeft) ~= left or dish:GetAttribute(A.Level) ~= MODELS.Levels[1] then
 				break
 			end
 		end
 		local eaten = modelOf(ctx, w.key, dish.Name, { notStage = first.stage })
 		ctx.check(
 			"eaten_steps_down",
-			Rules.steppedDown(order, first.stage, eaten.stage),
+			Rules.steppedDown(orderOf(first.item), first.stage, eaten.stage),
 			string.format(
 				"stage %s>%s, DishLeft %s, Level %s",
 				tostring(first.stage),
 				tostring(eaten.stage),
-				tostring(attrOf(dish, A.DishLeft)),
-				tostring(attrOf(dish, A.Level))
+				tostring(dish:GetAttribute(A.DishLeft)),
+				tostring(dish:GetAttribute(A.Level))
 			)
 		)
-		w.call("drop", w.character)
+		w.clearHand()
 	end
-	-- a Plate flair replaces only the vessel (the plate), the food's parts stay
-	local catalogue = require(ReplicatedStorage.DalbitShared.Catalogue) :: any
-	local slotName: string? = nil
-	for name, slot in catalogue.PartSlots do
-		if slot.house == Kit.Profile.Flair.PLATE then
-			slotName = name
-		end
-	end
-	local id: string? = nil
-	for _, item in catalogue.List do
-		if id == nil and slotName ~= nil and item.slot == slotName then
-			id = item.id
-		end
-	end
+	-- a Plate flair replaces only the vessel (the plate); the food's parts stay
+	local id = plateFlair()
 	if id == nil then
 		ctx.notRun("flair_keeps_food", "the Catalogue has no item for the " .. Kit.Profile.Flair.PLATE .. " flair slot")
 	else
-		local before = modelOf(ctx, w.key, dish.Name, nil)
-		local vessels0, food0 = 0, 0
-		for _, p in before.parts do
-			if p.vessel then
-				vessels0 += 1
-			elseif p.stages ~= nil then
-				food0 += 1
-			end
-		end
+		local vessels0, food0 = countParts(modelOf(ctx, w.key, dish.Name, nil))
 		w.set(dish, { [A.FlairId] = id })
 		task.wait(Names.Timeout.Paint)
-		local after = modelOf(ctx, w.key, dish.Name, nil)
-		local vessels1, food1 = 0, 0
-		for _, p in after.parts do
-			if p.vessel then
-				vessels1 += 1
-			elseif p.stages ~= nil then
-				food1 += 1
-			end
-		end
+		local vessels1, food1 = countParts(modelOf(ctx, w.key, dish.Name, nil))
 		ctx.check(
 			"flair_keeps_food",
 			vessels0 > 0 and vessels1 == 0 and food1 == food0,
@@ -312,7 +318,7 @@ local function plateRecipe(ctx: Ctx)
 			)
 		)
 	end
-	-- beyond the detail distance and back, it is still the meshed model
+	-- beyond the detail distance and back, it is still the meshed model (the sitting's grace outlasts the trip)
 	local point = w.farPoint()
 	if point == nil then
 		ctx.notRun("stays_meshed_far", "no floor found past the detail distance")
@@ -320,29 +326,22 @@ local function plateRecipe(ctx: Ctx)
 	end
 	local near = modelOf(ctx, w.key, dish.Name, nil)
 	w.goFar(point)
-	task.wait(DETAIL.ScanSeconds * 2 + Names.Timeout.Settle)
+	task.wait(DETAIL.ScanSeconds + NAMES.FarWaitS)
 	local far = modelOf(ctx, w.key, dish.Name, nil)
 	w.comeBack()
-	task.wait(DETAIL.ScanSeconds * 2 + Names.Timeout.Settle)
 	local back = modelOf(ctx, w.key, dish.Name, nil)
-	local plain = function(s: Snap): number
-		return s.plain or 0
+	local function stays(s: Snap): boolean
+		return s.found and s.item == near.item and Rules.meshParts(s) > 0 and (s.plain or 0) <= (near.plain or 0)
 	end
 	ctx.check(
 		"stays_meshed_far",
-		far.found
-			and far.item == near.item
-			and Rules.meshParts(far) > 0
-			and back.found
-			and back.item == near.item
-			and Rules.meshParts(back) > 0
-			and plain(back) <= plain(near),
+		near.found and stays(far) and stays(back),
 		string.format("near: %s; far: %s; back: %s", describe(near), describe(far), describe(back))
 	)
 end
 
--- the held glass through its sips: each snapshot, stage and the check that no hidden part shows
-local function sips(w: PlayKitRecipeWorld.World, order: { string }, limit: number): { Snap }
+-- the held glass through its sips: a snapshot before the first and after each, stopping at the empty stage
+local function sips(w: World, order: { string }, limit: number): { Snap }
 	local seen: { Snap } = {}
 	local first = heldSnap(w)
 	if first == nil then
@@ -350,7 +349,7 @@ local function sips(w: PlayKitRecipeWorld.World, order: { string }, limit: numbe
 	end
 	table.insert(seen, first)
 	for _ = 1, limit do
-		local ok = w.call("sip", w.character)
+		local ok = w.call(NAMES.Call.Eat, w.character)
 		task.wait(Names.Timeout.Settle)
 		local now = heldSnap(w)
 		if ok ~= true or now == nil then
@@ -369,6 +368,7 @@ local function drink(ctx: Ctx)
 	local glass = beerGlass(w, 1)
 	local table0 = modelOf(ctx, w.key, glass.Name, nil)
 	local order = orderOf(table0.item)
+	local emptyStage = order[#order]
 	local picked, why = pick(w, glass)
 	if not picked then
 		ctx.notRun("sips_step_down", "the hand's pick of the beer glass was refused: " .. why)
@@ -382,14 +382,17 @@ local function drink(ctx: Ctx)
 			end
 			if i > 1 then
 				down = down and Rules.steppedDown(order, seen[i - 1].stage, s.stage)
-				riding = riding and (Rules.riding(seen[i - 1], s, PART.Liquid, PART.Foam))
+				-- the empty stage has no liquid or foam to ride
+				if s.stage ~= emptyStage then
+					riding = riding and (Rules.riding(seen[i - 1], s, PART.Liquid, PART.Foam))
+				end
 			end
 		end
 		ctx.check("sips_step_down", #seen > 1 and down, "held stages " .. table.concat(stages, ">"))
 		ctx.check(
 			"foam_rides_liquid",
 			#seen > 1 and riding,
-			"Liquid bottom fixed, top falls, Foam gap kept, over " .. #seen .. " snapshots"
+			"Liquid bottom fixed, top falls, foam-to-top gap kept, over " .. #seen .. " snapshots"
 		)
 		ctx.check(
 			"no_hidden_part_visible",
@@ -399,14 +402,18 @@ local function drink(ctx: Ctx)
 		local last = seen[#seen]
 		ctx.check(
 			"empty_stage_held",
-			last ~= nil and last.stage == order[#order],
-			string.format("last held stage %s, empty stage %s", tostring(last and last.stage), tostring(order[#order]))
+			last ~= nil and last.stage == emptyStage,
+			string.format(
+				"last held stage %s, empty stage %s",
+				tostring(if last ~= nil then last.stage else nil),
+				tostring(emptyStage)
+			)
 		)
-		w.call("drop", w.character)
-		local empty = modelOf(ctx, w.key, glass.Name, { stage = order[#order] })
+		w.clearHand()
+		local empty = modelOf(ctx, w.key, glass.Name, { stage = emptyStage })
 		ctx.check(
 			"empty_stage_on_table",
-			empty.found and empty.stage == order[#order] and #Rules.hiddenVisible(empty, FoodMeshRules.showsAt) == 0,
+			empty.found and empty.stage == emptyStage and #Rules.hiddenVisible(empty, FoodMeshRules.showsAt) == 0,
 			"put back: " .. describe(empty)
 		)
 	end
@@ -421,7 +428,7 @@ local function drink(ctx: Ctx)
 		ctx.notRun("pour_steps_up", "the hand's pick of the soju bottle was refused: " .. bottleWhy)
 		return
 	end
-	local poured = w.call("pour", w.character, shot)
+	local poured = w.call(NAMES.Call.Pour, w.character, shot)
 	local filled = modelOf(ctx, w.key, shot.Name, { notStage = emptyShot.stage })
 	ctx.check(
 		"pour_steps_up",
@@ -431,7 +438,7 @@ local function drink(ctx: Ctx)
 			tostring(poured),
 			tostring(emptyShot.stage),
 			tostring(filled.stage),
-			tostring(attrOf(shot, A.Fill))
+			tostring(shot:GetAttribute(A.Fill))
 		)
 	)
 end
@@ -449,15 +456,15 @@ local function stew(ctx: Ctx)
 		ctx.notRun("spoon_steps_down", "the hand's pick of the stew pot was refused: " .. why)
 		return
 	end
-	w.call("eat", w.character)
 	local spooned = modelOf(ctx, w.key, pot.Name, { notStage = full.stage })
 	ctx.check(
 		"spoon_steps_down",
 		Rules.steppedDown(order, full.stage, spooned.stage),
 		string.format("stage %s>%s", tostring(full.stage), tostring(spooned.stage))
 	)
+	w.clearHand()
 	-- untouched: move StewAt back so one spoonful falls in StewWaitS, then wait for the client's restage
-	local level, at = attrOf(pot, Stew.ATTR.Level), attrOf(pot, Stew.ATTR.At)
+	local level, at = pot:GetAttribute(Stew.ATTR.Level), pot:GetAttribute(Stew.ATTR.At)
 	if type(level) ~= "number" or type(at) ~= "number" then
 		ctx.notRun(
 			"simmer_steps_down",
@@ -490,10 +497,11 @@ local function sear(ctx: Ctx)
 		ctx.notRun("colour_changes", why)
 		return
 	end
+	local placedAt = os.clock()
 	local class = slab:GetAttribute(Grill.ATTR.Class)
-	local times = Grill.times(if type(class) == "string" then class else NAMES.Cut, Kit.Food.Grill)
+	local browning = Grill.times(if type(class) == "string" then class else NAMES.Cut, Kit.Food.Grill).browning
 	local raw = modelOf(ctx, w.key, slab.Name, nil)
-	local overlay = Rules.byRole(raw, "sear")
+	local overlay = Rules.byRole(raw, ROLE.Sear)
 	local hiddenRaw = #overlay > 0
 	for _, p in overlay do
 		hiddenRaw = hiddenRaw and p.tr >= 1
@@ -503,21 +511,17 @@ local function sear(ctx: Ctx)
 		hiddenRaw,
 		string.format("%d sear parts at raw, all Transparency 1: %s", #overlay, tostring(hiddenRaw))
 	)
-	local tone = Rules.byRole(raw, "tone")[1]
+	local tone = Rules.byRole(raw, ROLE.Tone)[1]
 	if tone == nil then
 		ctx.notRun("colour_changes", "no tone part on the raw meat: " .. describe(raw))
-		return
+	else
+		task.wait(math.max(0, browning * NAMES.Half - (os.clock() - placedAt)))
+		local ok, evidence = Rules.colourChanged(raw, modelOf(ctx, w.key, slab.Name, nil), tone.name)
+		ctx.check("colour_changes", ok, "half the browning time cooked: " .. evidence)
 	end
-	w.set(slab, { [Grill.ATTR.Secs] = times.browning * NAMES.Half })
-	task.wait(Names.Timeout.Paint)
-	local cooking = modelOf(ctx, w.key, slab.Name, nil)
-	local ok, evidence = Rules.colourChanged(raw, cooking, tone.name)
-	ctx.check("colour_changes", ok, "CookSecs written to half the browning time: " .. evidence)
-	w.set(slab, { [Grill.ATTR.Secs] = (times.browning + times.done) * NAMES.Half })
-	task.wait(Names.Timeout.Paint)
-	local browned = modelOf(ctx, w.key, slab.Name, nil)
+	task.wait(math.max(0, browning - (os.clock() - placedAt)) + Names.Timeout.Paint)
 	local shown = 0
-	for _, p in Rules.byRole(browned, "sear") do
+	for _, p in Rules.byRole(modelOf(ctx, w.key, slab.Name, nil), ROLE.Sear) do
 		if p.tr < 1 then
 			shown += 1
 		end
@@ -525,8 +529,37 @@ local function sear(ctx: Ctx)
 	ctx.check(
 		"overlay_shows_when_browning",
 		shown > 0,
-		string.format("CookSecs between browning and done: %d sear parts below Transparency 1", shown)
+		string.format("%d sear parts below Transparency 1 after the %ds browning time", shown, browning)
 	)
+end
+
+-- the joints a model's parts have to anything outside it
+local function jointsOutside(model: Instance): number
+	local n = 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			for _, joint in d:GetJoints() do
+				local a: BasePart?, b: BasePart? = nil, nil
+				if joint:IsA("WeldConstraint") or joint:IsA("JointInstance") then
+					a, b = joint.Part0, joint.Part1
+				end
+				if a ~= nil and b ~= nil and a:IsDescendantOf(model) ~= b:IsDescendantOf(model) then
+					n += 1
+				end
+			end
+		end
+	end
+	return n
+end
+
+local function jointCount(copy: Instance): number
+	local n = 0
+	for _, d in copy:GetDescendants() do
+		if d:IsA("WeldConstraint") or d:IsA("JointInstance") then
+			n += 1
+		end
+	end
+	return n
 end
 
 local function held(ctx: Ctx)
@@ -537,8 +570,7 @@ local function held(ctx: Ctx)
 		ctx.notRun("bite_swaps_stage", "the hand's pick of the plate was refused: " .. why)
 	else
 		local before = heldSnap(w)
-		w.call("eat", w.character)
-		task.wait(Names.Timeout.Settle)
+		bite(w)
 		local after = heldSnap(w)
 		if before == nil or after == nil then
 			ctx.check(
@@ -559,46 +591,36 @@ local function held(ctx: Ctx)
 				)
 			)
 		end
-		w.call("drop", w.character)
+		w.clearHand()
 	end
 	local glass = beerGlass(w, 1)
 	local took, glassWhy = pick(w, glass)
-	if not took then
-		ctx.notRun("copy_keeps_liquid_foam", "the hand's pick of the beer glass was refused: " .. glassWhy)
+	local copy = if took then PlayKitRecipeSnap.heldMeshed(w.character) else nil
+	if copy == nil then
+		ctx.notRun(
+			"copy_keeps_liquid_foam",
+			"no meshed held beer glass: pick refused or the copy is not meshed (" .. glassWhy .. ")"
+		)
 		return
 	end
-	local copy = PlayKitRecipeSnap.heldMeshed(w.character)
-	local weldsBefore = 0
-	if copy ~= nil then
-		for _, d in copy:GetDescendants() do
-			if d:IsA(NAMES.Class.Weld) or d:IsA(NAMES.Class.Joint) then
-				weldsBefore += 1
-			end
-		end
-	end
-	local seen = sips(w, orderOf(if copy ~= nil then copy:GetAttribute(MESH.ItemAttribute) :: any else nil), 1)
-	local weldsAfter = 0
-	if copy ~= nil then
-		for _, d in copy:GetDescendants() do
-			if d:IsA(NAMES.Class.Weld) or d:IsA(NAMES.Class.Joint) then
-				weldsAfter += 1
-			end
-		end
-	end
+	local itemId = copy:GetAttribute(MESH.ItemAttribute)
+	local jointsBefore = jointCount(copy)
+	local seen = sips(w, orderOf(if type(itemId) == "string" then itemId else nil), 1)
 	if #seen < 2 then
 		ctx.check("copy_keeps_liquid_foam", false, "a sip gave no second snapshot of the held copy")
 		return
 	end
 	local ok, evidence = Rules.riding(seen[1], seen[2], PART.Liquid, PART.Foam)
+	local jointsAfter = jointCount(copy)
 	ctx.check(
 		"copy_keeps_liquid_foam",
-		ok and weldsBefore == weldsAfter,
-		evidence .. string.format("; joints %d>%d", weldsBefore, weldsAfter)
+		ok and jointsBefore == jointsAfter,
+		evidence .. string.format("; joints %d>%d", jointsBefore, jointsAfter)
 	)
 end
 
 local function tabletTray(ctx: Ctx)
-	local food = Workspace:FindFirstChild(V.WorkspaceFolder)
+	local food = Workspace:FindFirstChild(EAT.WorkspaceFolder)
 	local tablets = if food ~= nil then food:FindFirstChild(Kit.Food.Table.TabletsFolder) else nil
 	local tablet: Instance? = nil
 	if tablets ~= nil then
@@ -611,25 +633,19 @@ local function tabletTray(ctx: Ctx)
 	end
 	if tablet == nil then
 		ctx.notRun(
-			"tablet_screen",
-			"no meshed tablet under Workspace." .. V.WorkspaceFolder .. "." .. Kit.Food.Table.TabletsFolder
+			"tablet_screen_draws",
+			"no meshed tablet under Workspace." .. EAT.WorkspaceFolder .. "." .. Kit.Food.Table.TabletsFolder
 		)
 	else
-		local reply = ctx.ask({ kind = Names.Kind.Gui, gui = Kit.Food.Tablet.GuiName })
-		local drawn = 0
-		for _, surface in (reply.surfaces :: any) or {} do
-			if surface.enabled == true and surface.texts > 0 then
-				drawn += 1
-			end
-		end
+		local gui = ctx.askGui({ kind = Names.Kind.Gui, gui = Kit.Food.Tablet.GuiName })
 		ctx.check(
 			"tablet_screen_draws",
-			reply.found == true and drawn > 0,
-			string.format("%d enabled %s SurfaceGuis with words", drawn, Kit.Food.Tablet.GuiName)
+			gui.found and gui.drawn > 0,
+			string.format("%d enabled %s SurfaceGuis with words", gui.drawn, Kit.Food.Tablet.GuiName)
 		)
 		local prompt: Instance? = nil
-		for _, d in (tablet :: Instance):GetDescendants() do
-			if d:IsA(NAMES.Class.Prompt) and d.Name == Kit.Food.Table.PromptName then
+		for _, d in tablet:GetDescendants() do
+			if d:IsA("ProximityPrompt") and d.Name == Kit.Food.Table.PromptName then
 				prompt = d
 			end
 		end
@@ -637,7 +653,7 @@ local function tabletTray(ctx: Ctx)
 			"tablet_menu_prompt",
 			prompt ~= nil,
 			if prompt ~= nil
-				then (prompt :: Instance):GetFullName()
+				then prompt:GetFullName()
 				else "no " .. Kit.Food.Table.PromptName .. " under the tablet model"
 		)
 	end
@@ -655,75 +671,53 @@ local function tabletTray(ctx: Ctx)
 		)
 		return
 	end
-	local snap = PlayKitRecipeSnap.take(tray :: Instance)
-	local carried = false
-	for _, d in Workspace:GetDescendants() do
-		if d:IsA("WeldConstraint") or d:IsA("Weld") then
-			local joint = d :: any
-			local a, b = joint.Part0, joint.Part1
-			if a ~= nil and b ~= nil and (a:IsDescendantOf(tray :: Instance) ~= b:IsDescendantOf(tray :: Instance)) then
-				carried = true
-			end
-		end
-	end
+	local meshParts, joints = Rules.meshParts(PlayKitRecipeSnap.take(tray)), jointsOutside(tray)
 	ctx.check(
 		"tray_carries_and_welds",
-		Rules.meshParts(snap) > 0 and carried,
-		string.format(
-			"%s: %d mesh parts, joined to its carrier: %s",
-			(tray :: Instance):GetFullName(),
-			Rules.meshParts(snap),
-			tostring(carried)
-		)
+		meshParts > 0 and joints > 0,
+		string.format("%s: %d mesh parts, %d joints to its carrier", tray:GetFullName(), meshParts, joints)
 	)
 end
 
 local function finish(ctx: Ctx)
 	local w = ctx.world()
-	local api = require(ServerScriptService.DalbitProfile.ProfileApi) :: any
-	local read = api.read(w.player)
-	if read == nil then
-		ctx.notRun("owner_holds_mesh", "the player's profile is not loaded here")
-		return
-	end
-	local owned: { string } = {}
-	for key in FoodMeshes.Finishes do
-		if read.owns(key) == true then
-			table.insert(owned, key)
+	local worn: string? = nil
+	for _, entry in w.settings() do
+		local flair = entry:GetAttribute(A.FlairId)
+		if worn == nil and type(flair) == "string" and FoodMeshes.Finishes[flair] ~= nil then
+			worn = flair
 		end
 	end
-	table.sort(owned)
-	if #owned == 0 then
+	local found = if worn ~= nil then FoodMeshes.Finishes[worn] else nil
+	if worn == nil or found == nil then
 		ctx.notRun(
 			"owner_holds_mesh",
-			"the player owns no chopsticks finish and ProfileApi has no item grant: the Profile owner needs a test-place grant (an item id to a player)"
+			"no chopsticks finish is worn at this table (no FlairId of FoodMeshes.Finishes in Settings/"
+				.. w.key
+				.. "): an owner-only item needs a test-place grant and equip bridge from the Profile owner"
 		)
 		return
 	end
-	local dish = plate(w)
-	local picked, why = pick(w, dish)
+	local picked, why = pick(w, plate(w))
 	if not picked then
 		ctx.notRun("owner_holds_mesh", "the hand's pick of the plate was refused: " .. why)
 		return
 	end
-	for _, key in owned do
-		local meshName = ((FoodMeshes.Finishes :: any)[key].meshes[1]).name
-		local found = false
-		for _, d in w.character:GetDescendants() do
-			if d:IsA("MeshPart") and d.Name == meshName then
-				found = true
-			end
+	local meshName = found.meshes[1].name
+	local holds = false
+	for _, d in w.character:GetDescendants() do
+		if d:IsA("MeshPart") and d.Name == meshName then
+			holds = true
 		end
-		ctx.check(
-			"owner_holds_" .. key,
-			found,
-			string.format("%s owned: the held pair has a MeshPart %s (the finish must be equipped)", key, meshName)
-		)
 	end
-	w.call("drop", w.character)
+	ctx.check(
+		"owner_holds_" .. worn,
+		holds,
+		string.format("%s worn at the table: the held pair has a MeshPart %s", worn, meshName)
+	)
 end
 
-function PlayKitRecipesFood.recipes(): { { name: string, run: (Ctx) -> () } }
+function PlayKitRecipesFood.recipes(): { PlayKitRecipeCtx.Recipe }
 	local N = NAMES.Recipe
 	return {
 		{ name = qualified(N.Rotations), run = rotations },

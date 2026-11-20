@@ -41,8 +41,8 @@ checklist in the brief that asked for this run. Then follow this list.
   server's errors with Studio's noise dropped), `PlayKit.stageClient()` before a client tool, `PlayKit.log()` for the
   console since the mark and `PlayKit.close()` last (it undoes every tool's change). Other tools: `PlayKitProbe`
   (attrs, prompt, music, lift, cueLog, kit), `PlayKitRec` (a bounded sampler), `PlayKitSky`, `PlayKitHud`.
-- **Play recipes** (brief 83 item 5): when the brief names a recipe (`food.rotations`, or the group `food`), run it instead
-  of the steps by hand: after `PlayKit.open()` and `PlayKit.stageClient()`, call `PlayKitRecipeClient.arm()` once in the
+- **Play recipes** (brief 83 item 5): when the brief names a recipe (`food.rotations`), run it instead of the steps by
+  hand, one recipe per call (a recipe waits in its call for the game, up to about ten seconds): after `PlayKit.open()` and `PlayKit.stageClient()`, call `PlayKitRecipeClient.arm()` once in the
   Client data model, then on the Server `return require(game:GetService("ServerStorage").DalbitPlayKit.PlayKitRecipe).report("<name>")`
   (`.names()` lists them). Each PASS, FAIL or NOT RUN line is a result read from live state; report them as they are and
   play by hand only what no recipe covers.

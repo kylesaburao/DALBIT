@@ -17,7 +17,6 @@
 --                                   gui snapshot's sample of drawn words)
 --   PlayKitRecipeNames.Group        the prefix a group of recipes shares: run("food") runs every food recipe
 --   PlayKitRecipeNames.GroupSep     between a recipe's name and its group, and its check's name
---   PlayKitRecipeNames.Modules      the sibling modules that register recipes (each returns { recipes = () -> { Recipe } })
 -- Test: none of its own (constants; tests/playkit_recipe_rules.luau reads it). ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitRecipeNames. Mirror of
 -- studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeNames.luau.
@@ -31,6 +30,5 @@ return table.freeze({
 	Tolerance = table.freeze({ Upright = 0.02, Ratio = 0.06, Size = 0.01, Pos = 0.01 }),
 	Max = table.freeze({ Parts = 64, Texts = 12 }),
 	Group = table.freeze({ Food = "food" }),
-	Modules = table.freeze({ "PlayKitRecipesFood" }),
 	GroupSep = ".",
 })

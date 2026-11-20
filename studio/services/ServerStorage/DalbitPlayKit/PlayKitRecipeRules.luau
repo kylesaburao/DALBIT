@@ -26,12 +26,16 @@
 --                                            changed by more than Tolerance.Size, or one line naming the count when the
 --                                            two lists differ
 --   PlayKitRecipeRules.riding(before, after, liquidName, foamName) -> boolean, string   a liquid and its foam through a
---                                            drop: the shown liquid's bottom stays, its top falls, and the foam's gap to
---                                            the top is kept (each within Tolerance.Pos); the evidence line
+--                                            drop: the shown liquid's bottom stays, its top falls, and the gap from the
+--                                            foam's bottom to the top is kept (each within Tolerance.Pos); the evidence line
 --   PlayKitRecipeRules.colourChanged(before, after, name) -> boolean, string   the shown part's colour moved by more
 --                                            than Tolerance.Size in some channel; the evidence line
 --   PlayKitRecipeRules.meshParts(snap) -> number             the parts of class MeshPart
 --   PlayKitRecipeRules.byRole(snap, role) -> { PartSnap }    the parts of that role, shown or not
+--   PlayKitRecipeRules.snapOf(raw) -> ModelSnap              a client's reply (plain values off the wire) as a ModelSnap,
+--                                            each field read by its type, a missing one given its empty value
+--   PlayKitRecipeRules.guiOf(raw) -> GuiSnap                 a client's gui reply as { found, drawn }: drawn the surfaces
+--                                            that are enabled and show words
 -- Test: studio/services/ServerStorage/DalbitPlayKit/tests/playkit_recipe_rules.luau. ModuleScript at
 -- ServerStorage.DalbitPlayKit.PlayKitRecipeRules. Mirror of
 -- studio/services/ServerStorage/DalbitPlayKit/PlayKitRecipeRules.luau.
@@ -62,6 +66,8 @@ export type ModelSnap = {
 	plain: number?,
 	parts: { PartSnap },
 }
+
+export type GuiSnap = { found: boolean, drawn: number }
 
 -- the axis indexes
 local AXIS_X, AXIS_Y = 1, 2
@@ -196,7 +202,7 @@ function PlayKitRecipeRules.riding(
 	local ok = PlayKitRecipeRules.near(bottom0, bottom1, tol) and top1 < top0 - tol
 	local f0, f1 = PlayKitRecipeRules.partNamed(before, foamName), PlayKitRecipeRules.partNamed(after, foamName)
 	if f0 ~= nil and f1 ~= nil then
-		local gap0, gap1 = f0.rel[AXIS_Y] - top0, f1.rel[AXIS_Y] - top1
+		local gap0, gap1 = f0.rel[AXIS_Y] - f0.half[AXIS_Y] - top0, f1.rel[AXIS_Y] - f1.half[AXIS_Y] - top1
 		note ..= string.format(" foamGap %.3f>%.3f", gap0, gap1)
 		ok = ok and PlayKitRecipeRules.near(gap0, gap1, tol)
 	elseif f0 ~= nil or f1 ~= nil then
@@ -238,6 +244,72 @@ function PlayKitRecipeRules.meshParts(snap: ModelSnap): number
 		end
 	end
 	return n
+end
+
+local function text(value: any): string?
+	return if type(value) == "string" then value else nil
+end
+
+local function number(value: any): number
+	return if type(value) == "number" then value else 0
+end
+
+local function numbers(value: any, count: number): { number }
+	local out = {}
+	for i = 1, count do
+		table.insert(out, if type(value) == "table" then number(value[i]) else 0)
+	end
+	return out
+end
+
+local function partOf(raw: { [string]: any }): PartSnap
+	return {
+		name = text(raw.name) or "",
+		class = text(raw.class) or "",
+		size = numbers(raw.size, 3),
+		half = numbers(raw.half, 3),
+		rel = numbers(raw.rel, 3),
+		axis = numbers(raw.axis, 3),
+		tr = number(raw.tr),
+		stages = text(raw.stages),
+		full = if type(raw.full) == "number" then raw.full else nil,
+		vessel = raw.vessel == true,
+		role = text(raw.role),
+		colour = if type(raw.colour) == "table" then numbers(raw.colour, 3) else nil,
+	}
+end
+
+function PlayKitRecipeRules.snapOf(raw: { [string]: any }): ModelSnap
+	local parts = {}
+	if type(raw.parts) == "table" then
+		for _, p in raw.parts do
+			if type(p) == "table" then
+				table.insert(parts, partOf(p))
+			end
+		end
+	end
+	return {
+		found = raw.found == true,
+		item = text(raw.item),
+		stage = text(raw.stage),
+		settled = if type(raw.settled) == "boolean" then raw.settled else nil,
+		truncated = if raw.truncated == true then true else nil,
+		why = text(raw.why),
+		plain = if type(raw.plain) == "number" then raw.plain else nil,
+		parts = parts,
+	}
+end
+
+function PlayKitRecipeRules.guiOf(raw: { [string]: any }): GuiSnap
+	local drawn = 0
+	if type(raw.surfaces) == "table" then
+		for _, surface in raw.surfaces do
+			if type(surface) == "table" and surface.enabled == true and number(surface.texts) > 0 then
+				drawn += 1
+			end
+		end
+	end
+	return { found = raw.found == true, drawn = drawn }
 end
 
 function PlayKitRecipeRules.byRole(snap: ModelSnap, role: string): { PartSnap }
