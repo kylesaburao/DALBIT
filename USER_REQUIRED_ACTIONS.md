@@ -62,6 +62,13 @@ the preview has the piece's own shape; (2) take a meat piece at its best: PERFEC
 piece; (3) a new wrap shows NEW WRAP and appears in the MOON panel's WRAPS tab; (4) OWNED lists your cosmetics and the
 TONGS case shows its items; (5) with a second player at your table, pour for them: it pours.
 
+**Brief 72 food meshes:** first review the sheet (open locally):
+`/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/scratch/final/review.html` (103 items, each mesh beside its parts
+version). Once you approve it, bulk-import the single flat folder `/Users/kyle/Documents/MOONLIGHT/uploads/food-72/`
+(905 FBX and PNG files) under the DALBIT group, with the names exactly as in its `upload_list.md`; images need their
+Image ids, not Decal ids. The chopsticks' shared swatches are under "Already uploaded" (reuse those ids). Fill the id
+column of `upload_list.md` (or `.tsv`) and tell the director.
+
 ## Coming (not ready yet)
 
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
