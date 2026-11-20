@@ -44,3 +44,23 @@ done on different environments including windows hosts". Owner: the linux builde
    recorded a path is regenerated with the path normalized. A guard check (in the existing gate or a which_suites suite,
    not a new landing step) fails on a new absolute home path. Moving the folder then needs no edit; git's worktree links
    are repaired with `git worktree repair`, documented in `docs/ops/container.md`.
+
+## The Windows desktop as a second machine (the user, 2026-11-20)
+
+The user: "I want to later run Roblox Studio and a copy of this repo on my windows desktop so we can offload more
+compute and playtests to there." Answers:
+- How it takes work: "Its own claude session with /rc enabled so you can talk to it": Claude Code runs on the Windows
+  desktop in the container, with its own clone, Studio and test places, and Remote Control on, so the Mac director
+  messages it with SendMessage.
+- What it takes on: "Playtests, Test and check runs, Whole builders".
+
+8. **Windows bring-up.** A checklist in `docs/ops/container.md` "Windows from scratch" that the user follows once on
+   the desktop, ending in a proof: the container builds (amd64, with Blender), `mbridge.exe` carries Studio's MCP in,
+   a container Rojo serve reaches Windows Studio, one suite and the code check pass, and Claude Code starts with
+   Remote Control on. Each step's expected output is written down, so a failure is named, not guessed.
+9. **Two machines, one main.** `docs/ops/two-machines.md`: the Windows session is a peer director with its own
+   builders and test places, landing its own work on main as the Mac director does. Work crosses machines by git
+   only: a branch for a Play or a run elsewhere is pushed to origin by its director, and the result comes back by
+   SendMessage. Which machine holds MOONLIGHT's writes (one holder at a time, as today) and which test places each
+   machine opens are in the doc. Plays and runs offloaded to the desktop follow the same rules as on the Mac.
+
