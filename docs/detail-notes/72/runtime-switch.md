@@ -1,9 +1,12 @@
 # Brief 72: the runtime switch (where the meshes replace the parts, and what each food file changes)
 
 Brief 72 items 14, 15 and 17, and the settled rules of 2026-11-16 (in the meshes brief to the implementer). The contract
-is `mesh-contract.md`. The pure part is `DalbitFood/FoodMeshRules.luau`, tested by `tests/foodmeshrules.luau`, on branch
-`meshes-72-rt`. Line numbers below are from that branch, at main's food files. Status: agreed by builder food and builder
-quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
+is `mesh-contract.md`. The pure part is `DalbitFood/FoodMeshRules.luau`, tested by `tests/foodmeshrules.luau`. Status:
+agreed by builder food and builder quality (2026-11-16), with their conditions in section 5; phase 2 applies it (branch
+`meshes-p2-rt`): `DalbitFood/FoodMeshModels.luau` and sections 2.1 to 2.8, tested offline by
+`DalbitFood/tests/foodmodels.luau`'s mesh section (fake templates on the build mock), `tests/tool_grip.luau`,
+`tests/eat_food.luau` and `tests/tray.luau`. The diff sketches in section 2 name the call sites by function; their line
+numbers are from the 2026-11-16 files.
 
 ## 1. The shape: dress the parts model, then show stages by visibility
 
@@ -36,7 +39,10 @@ quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
       FindFirstChild and Clone with no yield. It errors naming the first missing folder or MeshPart.
   - A missing template means the item is not ready: the cache warns once, and the item keeps its parts version for
     the session. Templates are in the place before any script runs, so an item is meshed from its first use, or shows
-    parts all session.
+    parts all session. Nothing watches for a template arriving later: there is no `onReady` (the director, 2026-11-20).
+    With no template folder at all, one warning says so and every item stays parts.
+  - The template folder is found beside the module's own folder (`script.Parent.Parent`, ReplicatedStorage in the
+    place), so the offline mock gives a fresh session its own root.
 - **At a MOONLIGHT turn** (the template folder is place content: Rojo syncs the Build module and FoodMeshes, never the
   folder), from execute_luau in Edit, once the place holds this code:
 
@@ -58,7 +64,7 @@ quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
   - The place is saved after the run. The turn's expected diff names the new `ReplicatedStorage.DalbitFoodMeshes`.
 - **`dress(model, recipe, attrs) -> boolean`** runs after the constructor has built the parts version. It is a no-op,
   returning false, when `FoodMeshRules.itemFor` finds no item or the template is not ready yet. Otherwise:
-  - It destroys the parts version's BaseParts except the item's `keep` list. A `keep` entry matches every part with
+  - It destroys the parts version's BaseParts except the item's `keep` list, and keeps the model's pivot where it was. A `keep` entry matches every part with
     its name and path: the tablet's three ScreenRow parts, which setNote hides by name, and the gift card's two
     CardPanel parts, each carrying a SurfaceGui. A kept part with `show` false is set to Transparency 1. Nested Models stay, so `Piece<i>`, Chopsticks, Spoon and Tongs keep their handles. WorldPivot,
     PrimaryPart (the tray's Board is kept), and the Screen and Tablet slab are untouched.
@@ -74,29 +80,34 @@ quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
   - It stamps `MeshItem` on the model and calls restage.
   - On an item with a Liquid, it then calls `FoodDrinks.setFill(model, attrs.Fill or 1)`. The constructor sized the
     parts Liquid from its `fill` option, but the mesh Liquid arrives at full height.
-  - On an item with tinted parts, it paints the raw tint once, as `FoodModels.meat` does for its parts.
+  - On an item with tinted parts, it paints the raw tint once: each tinted mesh takes the colour, material and
+    transparency the parts version's part of its FoodSide and FoodRole had, which `FoodModels.meat` gave it.
 - **`restage(model, attrs) -> changeAt?`** is a no-op on a parts model. On a meshed model it:
   - takes `FoodMeshRules.stageFor` and sets `MeshStage`;
   - sets each mesh part to its shown transparency when `showsAt` its stage, else to 1. A part's shown transparency is
     `MeshT0`, or the tint's last transparency (`MeshTint`, written by paint) on a tinted part, so a sear overlay that
     a stage shows stays as see-through as its tint;
-  - hands the fill handles to the shown stage. Parts that ride the fill carry their RelCF as `MeshRelCF`. Restage
-    writes `RelCF` only on the shown stage's riders and liquid, removes it from the others, names the shown stage's
+  - hands the fill handles to the shown stage. Parts that ride the fill carry their RelCF as `MeshRelCF` (at table
+    scale). Restage writes `RelCF` only on the shown stage's riders and liquid, removes it from the others, names the shown stage's
     liquid `Liquid`, and gives the others `MeshParkedName`. A vessel may then carry its own liquid mesh per stage: a
     flared coupe, a stemmed glass or a brass bowl, whose single liquid shape would poke through the wall as setFill
     shortens it. setFill's contract is unchanged: one direct-child Liquid with RelCF and FullH, and riders with RelCF.
-    It never reaches a hidden stage's rider or liquid;
+    It never reaches a hidden stage's rider or liquid. The RelCF it writes is `MeshRelCF`'s offset times the model's
+    `Kit.Food.Tools.ScaleAttribute` (1 without one), since HeldSize scales only RelCF and FullH, so a Tool's copy at
+    HeldScale stays in scale across a stage change;
   - returns `changeAt` (a simmering pot's next spoonful).
 
   No instance is made or destroyed by a stage change. So a held copy keeps its PrimaryPart (`largest`,
   `EatHeldModel.luau:91-101`, which may pick a hidden stage's part, still welded), its welds, its grip attributes, and
   the HeldScale that HeldSize applied to every part at build. Pours and sips toggle Transparency only.
-- **`paint(part, colour, material, transparency)`** is the one painter for tinted parts.
+- **`paint(part, colour, material?, transparency?)`** is the one painter for tinted parts (`material` an
+  Enum.Material, resolved by the caller).
   - A part with a SurfaceAppearance gets `SurfaceAppearance.Color = colour` and keeps its material. Contract section 5
     still has this open for Studio: the sear overlay's AlphaMode with a tinted Color.
   - A plain part gets Color and Material as today.
   - It records the tint's transparency on the part as `MeshTint`, and applies it only while the part's stage shows
-    (else the part stays at 1).
+    (else the part stays at 1). A plain part takes the transparency as today. With no transparency (the slab's top),
+    nothing but the colour and material is written.
   - A stage change never depends on paint running again. FoodClient's ColourMemo (q70-foodclient) skips a repaint when
     the cooking stage has not moved, so restage restores the shown transparency itself.
 - **The stage context**, built once:
@@ -105,10 +116,16 @@ quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
   - `levels` = `Kit.Food.Models.Levels`;
   - `stew` = `Kit.Food.Stew`;
   - `now` = `workspace:GetServerTimeNow()`, the server's clock, as `EatWorld.now`.
+- **Also:** `isVessel(part, keepAttribute)` (2.1's flair), `meshedIn(held)` (2.6), `ready(recipe, attrs)` (2.4),
+  `shorten(model, share)` (a slab's meat at its length share, food's brief 73 condition: each mesh part's size and place
+  along X) and `finish(model, key)` (a CHOPSTICKS cosmetic's flair model shown as `FoodMeshes.Finishes[key]`'s meshes:
+  its parts replaced, each mesh at the house piece's lean (`Kit.Profile.FlairBase[finish.part]`, as ProfileParts.flair
+  leans its pieces) times its place and size in studs; `HeldTools.chopsticks` calls it, so the held pair shows it).
 - **New Kit keys (phase 2):**
   - `Kit.Food.Mesh = { ItemAttribute, StageAttribute, StagesAttribute, T0Attribute, TintAttribute, RelCFAttribute, ParkedName, VesselAttribute, SlabRecipe,
     TrayRecipe, TabletRecipe }`.
-  - These are client and server gameplay values. Build reads only `ItemAttribute`, and only if section 2.9 is taken.
+  - These are client and server gameplay values, in `studio/build/Kit.luau` (one copy: the clients' Kit is a symlink to
+    it). Build reads only `ItemAttribute`, and only if section 2.9 is taken.
     The template build reads no Kit key; its names are `FoodMeshNames`.
 - **NPC food** goes through the same entry attributes: the NPC eat API writes Level, DishLeft, Fill and Pieces as players'
   bites do. It needs nothing of its own.
@@ -195,16 +212,16 @@ A meshed item is full at every distance.
 -		if rec.full ~= nearOf(rec) then
 +		if rec.full ~= nearOf(rec) and not rec.meshed then
 -- :224 slabBuild, and the slab flip at :373-374, by FoodMeshModels.ready(SlabRecipe, slab attrs) the same way
--- beside :150 onFlair: a template that becomes ready rebuilds what showed parts (the cache has no hot swap)
-+scope:add(FoodMeshModels.onReady(function(id) for _, rec in records do if rec.itemId == id then later(rec) end end end))
 ```
 
-- `rec.itemId` is the id `FoodMeshModels.itemFor` gave at build. Slabs get the same treatment.
-- Copies the server built before their template was ready stay parts until they are rebuilt.
+- The pot's timer restages the model at `changeAt` (no rebuild) and sets the next one; `drop` cancels it.
+- No template becomes ready mid-session (section 1), so nothing rebuilds on a template's arrival: no `onReady`.
 
 ### 2.5 `FoodClient.client.luau`
 
-`paint` (`:228-235`) becomes `FoodMeshModels.paint`. Its call in `colour` (`:263-266`) passes the transparency.
+`paint` (`:228-235`) becomes `FoodMeshModels.paint` at ColourMemo's call sites (`colourSlab` with no transparency,
+`colour` with the tint's), FoodClient's material cache resolving the name. Its call in `colour` (`:263-266`) passes the
+transparency.
 
 ```lua
 -			paint(c.part, colour3, materialName)
@@ -262,7 +279,8 @@ A meshed held food shows its bite stage instead of being scaled. Parts items kee
 ```
 
 `WorkGear.luau:261` and `WorkPropsParts.luau:308` (DalbitWork) also build trays. Their owner adds the same line, or keeps
-parts.
+parts. FoodTray takes FoodMeshModels as an optional dep (loaded from `m.shared` by name), so its offline test runs with or
+without it.
 
 ### 2.8 `TableDetail.luau`
 
@@ -299,6 +317,16 @@ No change. The near and far decision stays pure, and the meshed choice is the cl
 
 ## 4. Open
 
+- Section 2.9 (the Build/Props empty setting) is not applied: it re-parents built props into Models, which moves the
+  Snapshot sums, and adds a client script, so it waits for its own MOONLIGHT turn.
+- A held grill piece's `_short` and `_long` items: the generated Items carry no lengths (`variant`), so the runtime
+  can't pick the nearest share; the live Piece selector dresses `_mid`.
+- The house CHOPSTICKS and SCISSORS: no generated item selects `Kit.Food.SeatTools.Mesh`'s HeldChopsticks or
+  HeldScissors, so `HeldTools` dresses them through the switch and they stay part stand-ins until meshes adds those
+  selectors (with the re-pivot `HeldTools.ready` already makes from the box).
+- A meshed held copy's fit to `Kit.Food.Eat.Morsel` and HeldScale is from the box of every stage's parts together,
+  which is the full stage's where the bitten stages are sculpted inside it.
+- The table's own CHOPSTICKS flair (Utensils) still shows the cosmetic's parts; the finish meshes show on the held pair.
 - Studio check (contract section 5): SurfaceAppearance Color on the alpha sear overlay, and MeshPart Transparency over a
   SurfaceAppearance (MeshT0 and the stage toggle rely on it).
 - Studio check: a SurfaceGui still draws on a Transparency 1 part (the gift card's CardPanel).
