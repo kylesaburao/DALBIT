@@ -100,6 +100,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `geom` | none (library) | nothing: the shared construction kernel (vectors, the output lattice, row frames, solids, SAT, GJK, `cut_linear` whose kept pieces never overlap a keep-out deeper than `tol` under SAT, `cut_linear_prepared` on prepared keep-outs with the same results, `Prepared` solids built once for repeated SAT and GJK tests, and `pymath`, CPython 3.9's `hypot`, `dist`, `radians`, `degrees`, `isclose`, float `%`, `divmod` and `math.remainder`, and `round` (`pyround`, the output lattice's rounding) with the Python's bits for ported code), pure, no I/O; an optional `serde` feature (off by default) derives serde on the values a `Solid` holds |
 | `graph` | none (library) | nothing; the shared build engine: element nodes keyed by fingerprints, early cutoff, a parallel deterministic executor on the machine pool, and the manifest |
 | `hudicons` | `hudicons` | `tools/hud/icon_shapes.py`, whole, at byte parity: generates `studio/player/client/HudIconShapes.luau`, the HUD icons as GUI shapes, from the HUD spec's `ICONS` (`docs/ui-spec/moonlight-hud/source/generator/kit.py`, read from its text by a strict reader of that one expression, never run); run through its wrapper `bin/hudicons` (built from the checkout it is run in under `mhold slots build`, as `bin/which_suites` is; `hudicons/tests/wrapper_test.rs`); `--check` compares the committed file (the `player/tests/hud_icons.sh` suite runs it), `--stats` prints the segment counts |
+| `idfill` | `idfill` (run as `tools/rs/bin/idfill`) | nothing (a new tool, brief 83 item 4): the upload id fill: a Creator export CSV fills an upload list's id column |
 | `keepout` | none (library) | nothing: keep-outs for every plan generator (`docs/ops/rules.md` "Construction architecture"): `KeepOut` (owner, a named class, its solid grown by a named clearance), a `Registry` on `spatial`'s grid answering in key order with each solid prepared once, keep-out tiles for the graph (`TileGrid`, tile node ids and inputs through `graph::tile_inputs`, `TileKeepOuts`, merging), placement by construction (`clear_linear` on the prepared solids, `clear_panel`, `first_clear`) and the `violations` assertion, with one overlap predicate shared by placement and checks; serde values for the graph cache (it turns on geom's `serde` feature), pure, no I/O |
 | `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_modules.txt` lists them, the list `kit_source.py` reads too, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line; `Kit::load_module` reads another module the same way (Context.luau's finish table), and a loop's write keyed by the keys of a known table marks only those fields |
 | `luaubundle` | `mockrun` (run as `tools/rs/bin/mockrun`) | `studio/context/tests/boutique.sh` (`mockrun boutique`) and the library part of `studio/gates/luau_bundle.py` and `studio/gates/kit_source.py` the Rust tools that run Luau share (trackanalysis's key printers, numerics' compiler): Kit's files and chunk, a source's text, the wrap of a script as a function of its sources with further argument expressions before its closing call, the private tree (a temporary folder with a copy of the repo's top folder, symlinks replaced by copies) with the script at a virtual path in it, luau's flags (native, or plain when asked or `MOONLIGHT_LUAU_PLAIN` is set) and a streamed run whose stdout lines come as Python's text mode reads them and whose stderr goes to a file; the offline build mock's bundle (`build_mock_test.py`'s `entries` and `bundle`) and the boutique driver on it (`boutique::SHOPS_MODULES` lists the modules `Shops` is split into, whose sources the harness loads on require) |
@@ -391,7 +392,7 @@ header is its contract.
 - **Who uses it.** `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`
   and `bin/msizes` source it: after their stale-folder sweep a hit links the cached binary to their usual
   `<tool>-trees/<checkout>/<binary>` and runs it; a miss builds as before (cap, slots, the checkout's lock, its own
-  target) and stores what it built. A suite script runs it for a binary of its own:
+  target) and stores what it built. `bin/idfill` sources it and runs the run mode below, with no trees folder of its own. A suite script runs it for a binary of its own:
   `tools/rs/bin/prebuilt <item> <cargo arguments...> -- <binary arguments...>` (`production_kit_inputs.sh` runs
   `seoul-production`'s `kit_inputs` test program through `test --no-run`, with `CARGO_MANIFEST_DIR` naming the
   crate's folder, as cargo test runs it). `bin/code_quality` doesn't use it yet: the hooks protect it, and
@@ -690,6 +691,46 @@ segment).
 starting with `#` are skipped and a CR before LF is dropped, so pages concatenate. The size is `#Source` (bytes). Each
 `# <total> rows` line (the snippet's first returned line per page) must equal the joined files' row count, so a page left
 out, or a place that changed between pages, is an error (exit 3) rather than a list of missing scripts.
+
+### idfill
+
+The upload id fill (brief 83 item 4). The user bulk-imports an upload list's files (`upload_list.tsv` / `.md` from
+`tools/meshes/lib/export.py`, id column blank), exports the Creator dashboard's asset list as CSV, and this fills the
+id column from it. Run it through `tools/rs/bin/idfill` (a short wrapper over the prebuilt cache's run mode, built from
+the checkout it is run in).
+
+```
+idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--snippet <file>]
+```
+
+- **The export.** Columns are found by header name: `Name`, `Asset ID`, `Asset Type` (the other columns, `Date
+  Modified` and `Creator`, are never read). A bulk import of one FBX makes two rows of the same name, a `Mesh` and a
+  `Model`, and one `Image` row per PNG; the list's type picks the row. A name the Roblox text filter dislikes is
+  replaced by `#`, one for each character, in both rows. A quoted field is refused.
+- **The matching** never guesses. (1) Exact: the row of the same name and type; two rows of one name, or one row wanted by
+  two uploads, are ambiguous. (2) Studio: a Mesh upload whose `Mesh` row is missing but whose exact-name `Model` row
+  exists (the filter hid the Mesh row's name) can't use the Model's id, which is not the Mesh id; its Model id goes in the
+  snippet. (3) Filtered: a row whose name holds `#` matches an upload of the same type and length whose every other
+  character is equal, and is taken only when it is the one candidate of that upload and that upload its one candidate
+  among every upload still open, the ones waiting for Studio included (so a row two uploads could own fills neither);
+  the rule runs again as each fill frees the others. An id the list already has is kept and never used twice.
+- **The report.** One line per upload it can't fill: `UNMATCHED <name> (<type>)` (with the Model id when Studio can read
+  it) or `AMBIGUOUS <name> (<type>): <ids>`; `IGNORED <name>` for a read-back name no upload waits for; then the
+  snippet and list paths and the counts; the last line is `PASS <n> filled` (exit 0) or `FAIL <n> unmatched`
+  (exit 1; a list with any unfilled upload is still written). Exit 2 is a bad command line, 3 a file that couldn't be
+  read or written or isn't the table it should be.
+- **The Studio read.** The snippet (default `upload_ids_studio.luau` beside the list) loads each waiting Model by its
+  export id with `InsertService:LoadAsset` (asset data only, no place change) and returns one `name<TAB>mesh id` line
+  for each Model with exactly one MeshPart. A helper runs it with `execute_luau`, saves the returned lines to a file
+  and runs the tool again with `--studio <file>` (a printed `rbxassetid://<id>` reads too); the second run is the
+  first run's inputs plus that file, so it needs no state between runs.
+- **Output.** The list with its id column filled, in its own format (every other line unchanged), at `--out` (default
+  `upload_ids.<tsv|md>` beside the list).
+- Checked on the brief 72 export of 2026-11-20 (905 uploads, 1,481 export rows): 897 exact and 3 filtered ids, and
+  the four Model-only uploads fill from a Studio read-back to the list the hand fill made, byte for byte; the one
+  upload with no export row (`SteelScrapBowlRoughness`) is the one `UNMATCHED`.
+
+`idfill/tests/fill.rs` holds the cases on small fixtures from that export (fake ids). Run: `cargo test -p idfill`.
 
 ### tablemeshes
 

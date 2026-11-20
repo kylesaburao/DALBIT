@@ -1,0 +1,16 @@
+#!/bin/zsh
+# idfill (tools/rs/README.md "idfill"; the crate tools/rs/idfill, whose docs are its contract): runs the binary `idfill`
+# built from the checkout it is run in, with the caller's arguments in the working directory, so the fill of an upload
+# list is always the one built from that tree.
+#   tools/rs/bin/idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--snippet <file>]
+# It sources the prebuilt cache's helper (PREBUILT beside this file; tools/rs/README.md "prebuilt") and runs its run
+# mode: a hit, a binary built from the same inputs by any checkout, runs with no cargo call; a miss builds under
+# machine-pool slots (`mhold slots build`) and stores the binary. A failed build prints cargo's errors on stderr and
+# exits with cargo's code.
+set -u
+
+PREBUILT=prebuilt  # beside this file: the prebuilt cache's helper
+CRATE=idfill
+
+source ${0:A:h}/$PREBUILT || exit $?
+prebuilt_run $CRATE build --release -q -p $CRATE --bin $CRATE -- "$@"

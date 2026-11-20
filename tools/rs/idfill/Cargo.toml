@@ -1,0 +1,11 @@
+[package]
+name = "idfill"
+version = "0.1.0"
+description = "The upload id fill: a Creator export CSV fills an upload list's id column (exact names, then names the filter replaced with #), with a Studio snippet for the rest."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
