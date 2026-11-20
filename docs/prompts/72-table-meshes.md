@@ -169,3 +169,10 @@ scissors (reupload-uv, setting_tools) are built as one flat steel strip split in
 as two blades that cross at the pivot, each running from its own grip through the pivot to the opposite side. Both are
 rebuilt as real scissors before upload; their files are held out of the uploads until then. The judge passed them, so
 the judge's checks gain the object's working construction (for scissors: two separate blades crossing at a pivot).
+
+## The held chopsticks in the published game (the user, 2026-11-20)
+
+Playing the published game after the switch: "This doesn't look right" (a plate-like white slab held upright with the
+chopsticks through it, the meat strips edge-on above the tips), and "There are 2 sets of chopsticks in hand". Asked to
+roll back or fix forward, the user: "Fix forward". Meshes fixes both at the cause; one short Play, then landing, then
+the user saves and publishes.
