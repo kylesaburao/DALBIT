@@ -1,0 +1,30 @@
+# Brief 84: the repository in a Linux container
+
+The user, 2026-11-20: "I also want this repository to be supported inside a docker container ie Linux so work can be
+done on different environments including windows hosts". Owner: the linux builder (`docs/builders/linux.md`).
+
+## The user's answers (2026-11-20)
+
+- What works inside the container, besides the code tools, tests, code check and landing (always in): the user chose all
+  three of "Rojo serve to Studio" (Rojo runs in the container with its ports published, so Studio on the Windows or Mac
+  host connects to it as today), "Claude Code inside" (the director and builders run in the container, so a Windows host
+  needs only Docker and Studio) and "Blender mesh pipeline" (Blender in the container for the mesh exports).
+- Keeping it working: "Check only on tooling changes (Recommended)": a landing that touches the tools, scripts or the
+  container files also builds and runs the tests in the container; other landings don't pay for it.
+
+## Items
+
+1. **The image.** One Dockerfile (and a compose file) at a pinned Linux base with pinned versions of everything the
+   repo runs: the Rust toolchain, `luau`, `luau-lsp` with the pinned Roblox definitions, `rojo`, git, Blender, Claude
+   Code, and the Python the frozen tools still need (unchanged; no new Python). The repo is mounted, not copied.
+2. **Portable paths and commands.** Every hard-coded macOS path (`/Users/...`, `/private/tmp/...`) and macOS-only
+   command (`sips`, BSD `sed -i ''`, `open`) in the tools, scripts, hooks, agent files and skills either derives its
+   path from the checkout or a variable, or has a Linux equivalent; behaviour on the Mac is unchanged. The machine pool,
+   prebuilt cache, gate cache and job folders work under Linux paths.
+3. **Rojo to the host.** `places.sh serve` in the container binds so the published ports reach Studio on the host
+   (Windows and Mac), with the same port table; the auto-pull runs there too.
+4. **Claude Code inside.** The project's `.claude/` hooks, agents and skills work in the container; the MCP connection
+   to Studio on the host is documented (and wired if the Studio MCP can reach across).
+5. **The landing check.** `land.sh` runs the container build and its tests only when the range touches the tools,
+   scripts or container files (the user's answer); Docker absent on a machine is a clear skip line, not a failure.
+6. **Docs.** `docs/ops/container.md`: start, connect Studio, run a builder, and what differs on Windows.

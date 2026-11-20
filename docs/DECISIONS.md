@@ -2541,3 +2541,7 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
 - **2026-11-20, tools over agents.** The user: "I generally want new deterministic tooling that reduces on the reliance
   of LLMs and improves throughput". Any sequence an agent repeats with fixed steps becomes a Rust tool, or a
   tool-generated script for Studio-only steps (`docs/ops/rules.md` "Tools over agents"); the list is brief 83.
+
+- **2026-11-20, a Linux container.** The user: "I also want this repository to be supported inside a docker container
+  ie Linux so work can be done on different environments including windows hosts". In the container: Rojo serve to the
+  host's Studio, Claude Code, and the Blender mesh pipeline; the container check runs only on tooling changes. Brief 84.
