@@ -60,7 +60,7 @@ fn no_file_holds_an_absolute_home_path() {
             continue;
         }
         let text = String::from_utf8_lossy(&bytes);
-        for (i, line) in text.lines().enumerate().filter(|(_, line)| holds_home_path(line)) {
+        for (i, _) in text.lines().enumerate().filter(|(_, line)| holds_home_path(line)) {
             found.push(format!("{path}:{}", i + 1));
         }
     }
