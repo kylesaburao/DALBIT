@@ -148,9 +148,10 @@ RUN_ALPHA = (0.5, 0.28)  # its opacity: fresh (wet, glossy) and dried (a thin ma
 RUN_SOFT = 0.55  # its edge fades from this share of its half width out
 # a pale drink (makgeolli) on brass: its colour's value and saturation shifts (a warm milky off-white, the drop at the
 # spout too), the run's opacity fresh and dried over RUN_ALPHA's, its edge fading from `soft` of its half width out,
-# and a dried run's width over a fresh one's (a faint thin film)
-Pale = namedtuple("Pale", "value sat fresh dried soft dried_w")
-PALE_ON_BRASS = Pale(-0.08, 0.35, 0.6, 0.3, 0.2, 0.6)
+# a dried run's width over a fresh one's, the hanging drop's size over DRIP's (so it shows at the tip), and what is
+# left dried: no milk, a dull stain in the brass's own colour moved this much in value (the run and the spout's trail)
+Pale = namedtuple("Pale", "value sat fresh dried soft dried_w drop stain")
+PALE_ON_BRASS = Pale(-0.08, 0.35, 0.6, 0.3, 0.2, 0.6, 1.8, -0.3)
 BEAD_FREQ = (55.0, 120.0)  # bead cells a stud on chilled brass (over BEAD_METAL): a few large beads among small ones
 BEAD_R = (0.18, 0.42)  # a bead's radius range, a share of its cell
 BEAD_CROWD = (0.05, 0.45, 0.8)  # beads low on the belly over those at the shoulder, and the band of the belly's
@@ -597,10 +598,11 @@ def run_film(ctx, rgb, root, length, half_w, r_mid, fresh, pale=None):
     """A drink's run down a belly on its +x side (under the spout) from height `root`, `length` long: `half_w` wide at
     the root, narrowing (RUN_TAPER) and swelling at its foot into a rounded bead, its edges soft and wandering a little.
     fresh: wet, glossy and translucent, the bead raised; else a thin matte dried film. r_mid: the belly's radius along
-    it, to measure across it in studs. pale: PALE_ON_BRASS for a pale drink on brass."""
+    it, to measure across it in studs. pale: PALE_ON_BRASS for a pale drink on brass, whose dried run is a stain (rgb
+    then the brass's)."""
     mat = _mat("Run", materials.linear_rgba(rgb), look.FILM_ROUGH if fresh else 0.5, alpha=True)
     if pale:
-        ck.shift(mat, 1.0, value=pale.value, sat=pale.sat)
+        ck.shift(mat, 1.0, value=pale.value if fresh else pale.stain, sat=pale.sat if fresh else 0.0)
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     tc = nodes.new("ShaderNodeTexCoord")
     sep = nodes.new("ShaderNodeSeparateXYZ")
@@ -1242,8 +1244,9 @@ def _handle(name, v, kind, line, ware_mat):
     return [gw.assign(tube(name, path, rings, (0.0, 1.0, 0.0), sides=16), ware_mat)]
 
 
-def _drip(ctx, path, r, wet_mat, drop):
-    """A drink's trail along the spout's underside from its mouth, and (`drop`) a drop hanging at the mouth."""
+def _drip(ctx, path, r, wet_mat, drop, drop_size=1.0):
+    """A drink's trail along the spout's underside from its mouth, and (`drop`) a drop hanging at the mouth, drop_size
+    times DRIP's."""
     side = mathutils.Vector((0.0, 1.0, 0.0))
 
     def down_at(s):
@@ -1258,7 +1261,7 @@ def _drip(ctx, path, r, wet_mat, drop):
     rings = [(k / 10, rv * (1 - 0.85 * k / 10), rv * 1.6 * (1 - 0.85 * k / 10)) for k in range(11)]
     parts = [gw.assign(tube("Trail", trail, rings, side, sides=10), wet_mat)]
     if drop:
-        rd = r(1.0) * DRIP
+        rd = r(1.0) * DRIP * drop_size
         prof = [(0.0, 0.0), (rd * 0.5, -rd * 0.2), (rd, -rd), (rd * 0.85, -rd * 1.6), (rd * 0.4, -rd * 2.0),
                 (0.0, -rd * 2.1)]
         d = kit.lathe("Drop", prof, 16)
@@ -1346,9 +1349,16 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
             ps.append(gw.assign(beads, brass_beads(ctx, finish, zb, shoulder, COLD_KETTLE * max(value / first, LEFT),
                                                    BEAD_METAL, seed=i + 1)))
         if i > 0:
-            drop = wet(ctx, rgb, 0.85, pale=pale) if value > 0 else wet(ctx, rgb, 0.6, rough=0.5, pale=pale)
-            ps += _drip(ctx, path, r, drop, value > 0)
-            ps.append(_run(ctx, line, root, zb, r(1.0), i / pours, rgb, value > 0, segments, pale))
+            if value > 0:
+                drop = wet(ctx, rgb, 0.85, pale=pale)
+            elif pale:  # dried on brass: a dull stain, no milk
+                drop = wet(ctx, rgb_of(ctx, finish), 0.6 * pale.dried, rough=0.5)
+                ck.shift(drop, 1.0, value=pale.stain)
+            else:
+                drop = wet(ctx, rgb, 0.6, rough=0.5)
+            ps += _drip(ctx, path, r, drop, value > 0, pale.drop if pale else 1.0)
+            run_rgb = rgb_of(ctx, finish) if pale and value <= 0 else rgb
+            ps.append(_run(ctx, line, root, zb, r(1.0), i / pours, run_rgb, value > 0, segments, pale))
         if ps:  # a celadon pot as it comes to the table has none
             out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], ps))
     return out
