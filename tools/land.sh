@@ -16,13 +16,10 @@
 #      and never stop: show data (the folders show generate.py's GENERATED_SINKS names, its manifests) and deletes and
 #      adds in one folder (named; the director runs the Source-size check after);
 #   3. the checks, outside the landing lock, on the rebased tip: tools/rs/bin/which_suites's list for the range and the
-#      hold's verdict (seconds); then the code-quality gate, once, run as its own downward `--rebaseline`
-#      (docs/BUILDER.md "Heavy runs" item 2), so a gate failure stops the landing before minutes of suites: it fails
-#      where the plain gate fails, but records a new file at 0 where the plain gate fails it as not in the baseline,
-#      fails on a new file with any non-zero count, and lowers each count that went down; a failure writes nothing.
-#      When it passes and the baseline it wrote differs, one commit of the baseline alone (BASELINE_SUBJECT, its body
-#      naming the files that entered, went down, left or were filled) goes on the branch before the suites, a dry
-#      run's too, so the push carries it (no suite reads the baseline, so the plan stands); then the listed suites,
+#      hold's verdict (seconds); then the code-quality gate, once, as the plain `tools/rs/bin/code_quality` (it
+#      ratchets each file's counts against the merge-base of HEAD and origin/main, which on the rebased tip is
+#      origin/main's tip; docs/ops/gates.md "Code quality"), so a gate failure stops the landing before minutes of
+#      suites; then the listed suites,
 #      through tools/rs/bin/run_suites and its machine lock, with --log (suites.log.status and suites.log.times beside
 #      suites.log); then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/ or a page source in
 #      RUST_OUTSIDE (checkset's data map), which no suite checks,
@@ -41,11 +38,7 @@
 #      as its place changes), held by tools/rs/bin/mhold land as land.sh's coprocess until land.sh ends, since its
 #      stdin is land.sh's pipe; a docs-only range takes none. Then git fetch; when main moved past the tested main
 #      (catch_up), a rebase onto it, and no suite, Rust check or gate reruns for what main changed. A clean rebase
-#      pushes at once. A conflict in the code-quality baseline alone (the file step 3's gate wrote) takes main's
-#      version, continues the rebase, and runs the gate's downward --rebaseline and the baseline commit once on the
-#      rebased tip, as step 3 does; a failing gate stops. A conflict in any other file stops, naming the files. When
-#      main moved the baseline with no conflict, the landing's baseline commit is dropped before the rebase and made
-#      again the same way. Then git push origin <branch>:main, a fast-forward or nothing (never forced); a rejected push
+#      pushes at once; a conflict in any file stops, naming the files. Then git push origin <branch>:main, a fast-forward or nothing (never forced); a rejected push
 #      repeats the fetch, the catch-up and the push, up to PUSH_RETRIES retries. Once origin's main is the pushed sha,
 #      it deletes this worktree's own cargo target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry run or a failed
 #      landing keeps it;
@@ -64,15 +57,7 @@
 set -u
 zmodload zsh/datetime  # EPOCHREALTIME, for a stop's grace period
 
-GATE=(tools/rs/bin/code_quality --rebaseline)  # the gate's downward rebaseline (docs/ops/gates.md "Code quality")
-# The gate's --rebaseline lines (tools/rs/gate/src/run.rs and rows.rs) that baseline_step reads, each before a path
-BASELINE_WROTE="wrote "      # the baseline file it wrote
-BASELINE_ADDED="ADDED "      # a file that entered the baseline (at 0)
-BASELINE_LOWERED="  lowered "  # a count that went down: `<path> <key> <old> -> <new>`
-BASELINE_REMOVED="REMOVED "  # a file no longer in scope, left the baseline
-BASELINE_FILLED="FILLED "    # a count key an entry lacked, filled from the measured count
-BASELINE_SUBJECT="code-quality baseline: the landing's downward --rebaseline"
-BASELINE_LOG=baseline_commit.log
+GATE=(tools/rs/bin/code_quality)  # ratchets against the merge-base with origin/main (docs/ops/gates.md "Code quality")
 WHICH=(tools/rs/bin/which_suites)  # builds the Rust tool from this checkout, then runs it
 LANDING_HOLDER=(tools/rs/bin/mhold)  # builds the landing lock's holder from this checkout, then runs it
 LANDING_TAKEN="landing lock taken"   # mhold's LANDING_TAKEN (tools/rs/mhold/src/land.rs): the lock is this landing's
@@ -382,79 +367,19 @@ hold_step() {  # under a hold, which_suites' output $1 -> a stop when its verdic
   return 0
 }
 
-baseline_step() {  # step 3's baseline commit, once the gate's --rebaseline passed: when the baseline it wrote differs
-                   # from the branch's, one commit of that file alone, BASELINE_SUBJECT with the files that entered,
-                   # went down, left or were filled; sets the caller's baseline (the file's path) and adds to its
-                   # gate_line
-  local logs=$1
-  local -a lines=(${(f)"$(<$logs/gate.log)"}) body msg
-  baseline=${${(M)lines:#$BASELINE_WROTE*}[1]#$BASELINE_WROTE}
-  [[ -n $baseline ]] || { stop 3 "the gate's --rebaseline passed but named no baseline it wrote ($logs/gate.log)"; return 1 }
-  if [[ -z $(git status --porcelain -- $baseline) ]]; then
-    gate_line+=" (baseline unchanged)"
-    return 0
-  fi
-  local -a entered=(${${(M)lines:#$BASELINE_ADDED*}#$BASELINE_ADDED})
-  local -a lowered=(${(u)${${(M)lines:#$BASELINE_LOWERED*}#$BASELINE_LOWERED}%% *})
-  local -a left=(${${${(M)lines:#$BASELINE_REMOVED*}#$BASELINE_REMOVED}%% *})
-  local -a filled=(${(u)${${(M)lines:#$BASELINE_FILLED*}#$BASELINE_FILLED}%% *})
-  (( $#entered )) && body+=("entered at 0: ${(j:, :)entered}")
-  (( $#lowered )) && body+=("went down: ${(j:, :)lowered}")
-  (( $#left )) && body+=("left (no longer in scope): ${(j:, :)left}")
-  (( $#filled )) && body+=("filled a missing count: ${(j:, :)filled}")
-  msg=(-m $BASELINE_SUBJECT)
-  (( $#body )) && msg+=(-m "${(F)body}")
-  if ! child git commit -q $msg -- $baseline > $logs/$BASELINE_LOG 2>&1; then
-    stop 3 "committing $baseline failed ($logs/$BASELINE_LOG): the gate's downward rebaseline wrote it; commit it, then rerun"
-    return 1
-  fi
-  gate_line+=" (baseline committed at $(git rev-parse --short HEAD): $#entered entered, $#lowered went down, $#left left, $#filled filled)"
-  return 0
-}
-
-own_baseline_commit() {  # whether HEAD is a landing's baseline commit (this landing's or an earlier run's): its
-                         # subject BASELINE_SUBJECT and its one file the caller's baseline
-  [[ -n $baseline && $(git log -1 --format=%s HEAD) == $BASELINE_SUBJECT ]] &&
-    [[ $(git diff-tree --no-commit-id --name-only -r HEAD) == $baseline ]]
-}
-
 catch_up() {  # step 4, after a fetch: when origin's main moved past the caller's tested, rebases onto it with no
-              # rerun (the header's step 4), except the gate's rebaseline and the baseline commit when main moved the
-              # baseline or the rebase took main's baseline; updates the caller's tested and sha
-  local logs=$1 now mine=HEAD redo=0
+              # rerun (the header's step 4); updates the caller's tested and sha
+  local logs=$1 now
   local -a conflicted
   now=$(git rev-parse $UPSTREAM) || { stop 4 "$UPSTREAM can't be read"; return 1 }
   [[ $now == $tested ]] && return 0
-  # the landing's baseline commit is dropped when main moved the baseline, and made again below
-  own_baseline_commit && mine=HEAD~1
-  if [[ $mine != HEAD ]] && ! git diff --quiet $tested $now -- $baseline; then
-    redo=1
-    child git reset -q --keep HEAD~1 >> $logs/rebase.log 2>&1 || { stop 4 "dropping the baseline commit failed ($logs/rebase.log)"; return 1 }
-  fi
   if ! child git rebase -q $now >> $logs/rebase.log 2>&1; then
-    while true; do
-      conflicted=(${(f)"$(git diff --name-only --diff-filter=U)"})
-      if [[ -z $baseline ]] || (( $#conflicted != 1 )) || [[ $conflicted[1] != $baseline ]]; then
-        git rebase --abort
-        stop 4 "the rebase onto the moved $UPSTREAM conflicts in ${(j:, :)conflicted:-(see $logs/rebase.log)}; rebase by hand, then rerun tools/land.sh $branch"
-        return 1
-      fi
-      # the baseline alone conflicts: main's version stands (an --ours in a rebase is the branch being rebased onto)
-      redo=1
-      if ! { child git checkout --ours -- $baseline && child git add -- $baseline } >> $logs/rebase.log 2>&1; then
-        git rebase --abort
-        stop 4 "taking main's $baseline failed ($logs/rebase.log)"
-        return 1
-      fi
-      child env GIT_EDITOR=true git rebase --continue >> $logs/rebase.log 2>&1 && break
-    done
+    conflicted=(${(f)"$(git diff --name-only --diff-filter=U)"})
+    git rebase --abort
+    stop 4 "the rebase onto the moved $UPSTREAM conflicts in ${(j:, :)conflicted:-(see $logs/rebase.log)}; rebase by hand, then rerun tools/land.sh $branch"
+    return 1
   fi
   tested=$now
-  if (( redo )); then
-    print -r -- "main moved the baseline $baseline: redoing the gate's rebaseline and the baseline commit"
-    gate_step $logs || return 1
-    baseline_step $logs || return 1
-  fi
   sha=$(git rev-parse HEAD)
   return 0
 }
@@ -511,7 +436,7 @@ land() {
   fi
   for note in $notes; do print -r -- $note; done
 
-  local suites_line gate_line hold_note hold_line baseline=""
+  local suites_line gate_line hold_note hold_line
   local -a run
   if (( docs )); then
     suites_line=$DOCS_SUITES_LINE
@@ -522,10 +447,9 @@ land() {
     [[ -n $hold_line ]] && print -r -- $hold_line
 
     # 3. the checks, outside the landing lock: the plan and the hold's verdict first (seconds), then the gate, which
-    #    fails fast, and the baseline commit when its rebaseline changed the baseline, then the suites and the Rust check
+    #    fails fast, then the suites and the Rust check
     plan_suites $logs || return 1
     gate_step $logs || return 1
-    baseline_step $logs || return 1
     listed_suites $logs || return 1
     rust_check $logs || return 1
   fi
