@@ -726,10 +726,9 @@ idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--fo
   and runs the tool again with `--studio <file>` (a printed `rbxassetid://<id>` reads too); the second run is the
   first run's inputs plus that file, so it needs no state between runs.
 - **Output.** The list with its id column filled, in its own format (every other line unchanged), at `--out` (default
-  `upload_ids.<tsv|md>` beside the list). An `--out` file that exists is never overwritten: the run prints one
-  `FAIL <file> exists (--force overwrites it)` line, exits 1 and writes nothing (not the snippet either); `--force`
-  allows the overwrite.
-  The default `upload_ids.<tsv|md>` is rewritten on each run.
+  `upload_ids.<tsv|md>` beside the list). An output file that exists (`--out`, or the default) is never overwritten: the
+  run prints one `FAIL <file> exists (--force overwrites it)` line, exits 1 and writes nothing (not the snippet
+  either); `--force` allows the overwrite.
 
 `idfill/tests/fill.rs` holds the cases on small fixtures from that export (fake ids). `idfill/tests/wrapper_test.rs` holds the wrapper's. Run: `cargo test -p idfill`.
 

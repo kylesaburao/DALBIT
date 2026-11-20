@@ -365,7 +365,8 @@ fn the_command_reports_and_exits() {
     let readback = dir.join("studio.txt");
     fs::write(&readback, "BrassBowlBody\t5001\nShotGlassBody\t2003\n").unwrap();
     let studio_flag = Path::new("--studio");
-    let (code, out, _) = idfill(&[&csv_file, &list_file, studio_flag, &readback]);
+    let force_flag = Path::new("--force");
+    let (code, out, _) = idfill(&[&csv_file, &list_file, studio_flag, &readback, force_flag]);
     assert_eq!(code, 1);
     assert_eq!(out.lines().last(), Some("FAIL 1 unmatched"));
 
@@ -376,7 +377,7 @@ fn the_command_reports_and_exits() {
         fixture("export.csv") + "SteelScrapBowlRoughness,8001,Image,1795155684942,placeholder\n",
     )
     .unwrap();
-    let (code, out, _) = idfill(&[&full, &list_file, studio_flag, &readback]);
+    let (code, out, _) = idfill(&[&full, &list_file, studio_flag, &readback, force_flag]);
     assert_eq!(code, 0, "{out}");
     assert_eq!(out.lines().last(), Some("PASS 7 filled"));
     let filled = fs::read_to_string(dir.join("upload_ids.tsv")).unwrap();
@@ -407,6 +408,7 @@ fn an_existing_out_file_is_kept_unless_forced() {
     let out_file = dir.join("mine.tsv");
     fs::write(&out_file, "keep me").unwrap();
     let out_flag = Path::new("--out");
+    let force_flag = Path::new("--force");
 
     let (code, out, _) = idfill(&[&csv_file, &list_file, out_flag, &out_file]);
     assert_eq!(code, 1);
@@ -418,7 +420,6 @@ fn an_existing_out_file_is_kept_unless_forced() {
     assert_eq!(fs::read_to_string(&out_file).unwrap(), "keep me");
     assert!(!dir.join("upload_ids_studio.luau").exists());
 
-    let force_flag = Path::new("--force");
     let (_, out, _) = idfill(&[&csv_file, &list_file, out_flag, &out_file, force_flag]);
     assert!(out.contains("wrote "), "{out}");
     assert!(
@@ -426,6 +427,14 @@ fn an_existing_out_file_is_kept_unless_forced() {
             .unwrap()
             .contains("BanchanBowl\tMesh\tBanchanBowl.fbx\tbanchan_cube\t1001\n")
     );
+
+    // The default path refuses too once it exists.
+    let default_out = dir.join("upload_ids.tsv");
+    fs::write(&default_out, "keep me").unwrap();
+    let (code, out, _) = idfill(&[&csv_file, &list_file]);
+    assert_eq!(code, 1);
+    assert!(out.starts_with("FAIL ") && out.lines().count() == 1, "{out}");
+    assert_eq!(fs::read_to_string(&default_out).unwrap(), "keep me");
 
     let fresh = dir.join("fresh.tsv");
     idfill(&[&csv_file, &list_file, out_flag, &fresh]);
