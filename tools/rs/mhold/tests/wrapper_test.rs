@@ -26,6 +26,8 @@ use support::test_dir;
 
 /// The wrapper under test, relative to the workspace.
 const WRAPPER: &str = "bin/mhold";
+/// The wrapper's line naming the prebuilt cache's helper it sources, beside it.
+const PREBUILT_KEY: &str = "PREBUILT=";
 /// The wrapper's lines naming its binary, its trees folder, the machine's shared build folder, the link and the folder
 /// it reads as one (`/tmp` and `/private/tmp`), its refusal's exit code, the cap and the cap's log.
 const BIN_KEY: &str = "BIN_NAME=";
@@ -87,6 +89,15 @@ fn value(text: &str, key: &str) -> String {
                 .map(str::to_owned)
         })
         .unwrap_or_else(|| panic!("{WRAPPER} has no {key} line"))
+}
+
+/// Writes the wrapper's copy at `copy`, with a copy of the prebuilt cache's helper it sources (its `PREBUILT=` line)
+/// beside it.
+fn install(copy: &Path, text: &str) {
+    write(copy, text, 0o755);
+    let helper = value(text, PREBUILT_KEY);
+    let real = workspace().join(WRAPPER).with_file_name(&helper);
+    write(&copy.with_file_name(&helper), &fs::read_to_string(real).unwrap(), 0o755);
 }
 
 fn wrapper() -> Wrapper {
@@ -151,7 +162,7 @@ fn the_shared_folder_itself_is_refused() {
     let dir = test_dir("wrapper-refuse");
     stubs(&dir, &wrapper);
     let copy = dir.join(&wrapper.bin);
-    write(&copy, &wrapper.text, 0o755);
+    install(&copy, &wrapper.text);
     let shared = &wrapper.shared;
     let linked = shared.replacen(&wrapper.tmp_real, &wrapper.tmp_link, 1);
     assert_ne!(
@@ -217,7 +228,7 @@ fn the_cap_runs_from_its_checkout_off_its_output() {
     stubs(&dir, &wrapper);
     let top = dir.join(CHECKOUT);
     let copy = top.join("tools/rs").join(WRAPPER);
-    write(&copy, &wrapper.text, 0o755);
+    install(&copy, &wrapper.text);
     let init = Command::new("git")
         .args(["init", "-q"])
         .current_dir(&top)

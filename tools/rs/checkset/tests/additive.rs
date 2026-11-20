@@ -38,6 +38,7 @@ fn pick_in(workspace: &Workspace, paths: &[&str], manifest: &str, lock: &str) ->
     select(
         workspace,
         &paths,
+        &[],
         |_| None,
         |file| {
             let (old, new) = match file {

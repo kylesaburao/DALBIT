@@ -5,6 +5,7 @@
 //!   and lock that only adds crates ([`crate::additive`]): that changes the added crates.
 //! - A path inside a crate's folder (by whole components, the deepest folder that holds it) changes that crate.
 //! - A wrapper in [`WRAPPERS_DIR`] changes the crate its [`CRATE_KEY`] line names, when that is a workspace crate.
+//! - A file the wrappers source ([`WRAPPER_HELPERS`]) changes every crate a wrapper there names.
 //! - Any other path (the README, a wrapper naming no crate) changes nothing.
 //! - Every crate that depends on a changed crate, transitively by path dependencies of any kind, is tested with it.
 //! - **Data only:** when every changed path is a file in [`crate::data::MAP`] that names its programs, all of one
@@ -31,6 +32,10 @@ pub const EVERYTHING_FILES: [&str; 6] = [
 pub const WRAPPERS_DIR: &str = "bin";
 /// Starts a wrapper's line naming the crate it builds (`CRATE=whichsuites`).
 pub const CRATE_KEY: &str = "CRATE=";
+/// The files in [`WRAPPERS_DIR`] the wrappers source, relative to the workspace root: the prebuilt cache's helper
+/// (tools/rs/README.md "prebuilt"), which every wrapper's build and run go through, so the crates whose wrapper tests
+/// cover it are those the wrappers name.
+pub const WRAPPER_HELPERS: [&str; 1] = ["bin/prebuilt"];
 /// The reason printed for a forced run of everything.
 pub const ALL_REASON: &str = "--all";
 /// Separates a relative path's components.
@@ -145,12 +150,13 @@ fn list<'a>(names: impl IntoIterator<Item = &'a String>) -> String {
     }
 }
 
-/// Selects for `changed` (paths relative to the workspace root). `wrapper_text` reads a wrapper's text by its path, or
-/// None when it is gone; `versions` reads a workspace-wide file's text at the base and in the working tree, or None
-/// when either can't be read.
+/// Selects for `changed` (paths relative to the workspace root). `wrappers` is every file in [`WRAPPERS_DIR`], by its
+/// path; `wrapper_text` reads a wrapper's text by its path, or None when it is gone; `versions` reads a workspace-wide
+/// file's text at the base and in the working tree, or None when either can't be read.
 pub fn select(
     workspace: &Workspace,
     changed: &[String],
+    wrappers: &[String],
     wrapper_text: impl Fn(&str) -> Option<String>,
     versions: impl Fn(&str) -> Option<Versions>,
 ) -> Selection {
@@ -180,12 +186,19 @@ pub fn select(
         }
     }
     let names: BTreeSet<&str> = workspace.crates.iter().map(|krate| krate.name.as_str()).collect();
+    let named = |path: &str| {
+        wrapper_text(path)
+            .as_deref()
+            .and_then(wrapper_crate)
+            .filter(|name| names.contains(name.as_str()))
+    };
     for path in changed {
         if let Some(name) = crate_of(workspace, path) {
             hit.insert(name.to_owned());
+        } else if WRAPPER_HELPERS.contains(&path.as_str()) {
+            hit.extend(wrappers.iter().filter_map(|wrapper| named(wrapper)));
         } else if in_dir(path, WRAPPERS_DIR)
-            && let Some(name) = wrapper_text(path).as_deref().and_then(wrapper_crate)
-            && names.contains(name.as_str())
+            && let Some(name) = named(path)
         {
             hit.insert(name);
         }
