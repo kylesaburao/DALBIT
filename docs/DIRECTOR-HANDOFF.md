@@ -1,5 +1,13 @@
 # Director handoff
 
+## Live: session dir6 (2026-11-19)
+
+Places open and connected: MOONLIGHT (34872), TestPlace (34874), TestPlace2 (34873), TestPlace3 (34875); serves and the
+main auto-pull started. The user chose "test cuts first". Builders: **rust** (offline; first task the test-load cut,
+then A; B after C7), **food** (offline; confirm 74c is on main, USER_REQUIRED_ACTIONS lines), **sky-car** (TestPlace2;
+land C7), **npc-clock** (TestPlace; batch2 + one Play), **mb3** (TestPlace3; mb3-ids build + Play). Paused: quality,
+lasers, meshes, gust.
+
 ## Close-up, session d2 (2026-11-18 00:20; the user's full closeout across both directors)
 
 Areas from dir5: lasers, meshes, rust, gust (builders as subagents; each area file holds its paused state).
