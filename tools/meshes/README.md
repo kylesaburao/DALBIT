@@ -139,7 +139,7 @@ as SojuGlass carry refused words), optionally `ITEM_ID` (the dump item, default 
   meshes of one item share a shape, role and side). Roles: `solid`; `tone`, `fat`, `sear` (meat, per `side` 1|2: tone
   and fat partition the side and take the live tint, the map neutral; sear is an alpha overlay faded in); `liquid` (in
   place at full fill; exported in the Liquid's frame, height along +X); `rider` (`part="Foam"`); `glow` (`finish`);
-  `parts` (renders only). `model` names the nested Model (Chopsticks, Spoon, Tongs, Scissors, Piece<i>). `alpha=True`
+  `parts` (renders only). `model` names the nested Model (Chopsticks, Scissors, Piece<i>). `alpha=True`
   bakes the colour map's alpha from the material's Alpha input. `own_maps=True` gives a vessel shared by several items
   its own texture set (named after the mesh). `vessel=True` (a solid mesh) flags the vessel of a plate or cup flair slot,
   the mesh a worn flair replaces (the manifest carries `vessel: true`; its food or liquid stays). Its module lays its final UVs in 0..1 (the kit's surface UVs), never packed
