@@ -1,5 +1,5 @@
 //! The cache's entries: a missing folder is a miss, hits need the exact fingerprint, a put replaces the item's other
-//! entries (and only that item's), corrupt entries are reported misses, names never collide, and every entry lives
+//! entries (and only that item's) while a keyed put replaces nothing, corrupt entries are reported misses, names never collide, and every entry lives
 //! under `<root>/cache/`, which the repo's `.gitignore` names; every worktree resolves to the main checkout's shared
 //! cache, and writers of one item in parallel never delete a newer entry or fail on one that vanished. Every root is a fresh folder under the target's temp
 //! dir.
@@ -105,6 +105,24 @@ fn put_replaces_the_items_other_entries() {
         b"other item"
     );
     assert_eq!(entries_of("x"), 1);
+}
+
+#[test]
+fn put_keyed_writes_one_entry_and_deletes_nothing() {
+    let root = test_root("put_keyed_writes_one_entry_and_deletes_nothing");
+    let cache = Cache::open(&root, TOOL).unwrap();
+    cache.put_keyed("a.b", &fp("1"), b"one").unwrap();
+    cache.put_keyed("a.b", &fp("2"), b"two").unwrap();
+    cache.put_keyed("a.b", &fp("2"), b"again").unwrap();
+    assert_eq!(cache.get("a.b", &fp("1")).unwrap().into_bytes().unwrap(), b"one");
+    assert_eq!(
+        cache.get("a.b", &fp("2")).unwrap().into_bytes().unwrap(),
+        b"again",
+        "the same fingerprint is overwritten"
+    );
+    let names = files(&cache);
+    assert_eq!(names.len(), 2, "the other fingerprint stays, no temp files: {names:?}");
+    assert!(names.iter().all(|n| n.ends_with(ENTRY_SUFFIX)));
 }
 
 #[test]

@@ -13,8 +13,9 @@
 //!   `build.rs` hashes the whole build path without listing it;
 //! - [`Cache`]: entries at `<worktree>/cache/<tool>/<item>.<fingerprint hex>.bin`, used only on an exact fingerprint
 //!   match. A write goes to a temp file in the same folder, is flushed and renamed into place, and deletes the item's
-//!   other entries, so each item has at most one entry and a stale one can't be read. A missing folder is a miss and
-//!   a corrupt entry is a miss reported as a [`CacheWarning`]; deleting `cache/` costs only a rebuild.
+//!   other entries, so each item has at most one entry and a stale one can't be read; [`Cache::put_keyed`] is the
+//!   write for an item whose name carries its fingerprint: it lists and deletes nothing. A missing folder is a miss
+//!   and a corrupt entry is a miss reported as a [`CacheWarning`]; deleting `cache/` costs only a rebuild.
 //!
 //! An entry file is a header ([`ENTRY_MAGIC`], the payload's length and sha256) and the payload, so corruption is
 //! found on read and a hit carries its payload's hash.
