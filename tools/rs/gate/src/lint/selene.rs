@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use crate::analyze::driver::TOOL_TIMEOUT_S;
 use crate::error::GateError;
+use crate::lint::LINT_THREADS;
 use crate::proc::{Completed, Outcome, Runner};
 use crate::py::json::{Value, loads};
 use crate::py::text::{splitlines, strip};
@@ -29,7 +30,14 @@ pub const SELENE_STDERR: &str = "wrote to stderr: {line}";
 /// Python's `SELENE_NOT_JSON`.
 pub const SELENE_NOT_JSON: &str = "wrote a line that isn't JSON: {line}";
 /// selene's arguments before the files.
-const SELENE_ARGS: [&str; 4] = ["--config", SELENE_CONFIG, "--display-style=Json2", "--no-summary"];
+const SELENE_ARGS: [&str; 6] = [
+    "--config",
+    SELENE_CONFIG,
+    "--display-style=Json2",
+    "--no-summary",
+    "--num-threads",
+    LINT_THREADS,
+];
 
 /// One selene run's results (Python's three return values).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]

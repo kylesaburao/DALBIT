@@ -11,6 +11,12 @@ use std::path::Path;
 use crate::error::GateError;
 use crate::proc::Runner;
 
+/// The threads each lint tool runs with, as the `--num-threads` value. Both tools default to one thread per core, and
+/// a gate run lints the whole scope in one call, so each tool's memory grows with the core count. Measured on one tree
+/// (2026-11-20): StyLua's peak memory fell from 6.39 GB to 1.81 GB and selene's from 2.82 GB to 1.09 GB at
+/// 4 threads, with the sorted output identical.
+pub const LINT_THREADS: &str = "4";
+
 /// A file's lint counts: selene's errors and warnings, StyLua's hunks.
 pub type LintCounts = [u64; 3];
 
