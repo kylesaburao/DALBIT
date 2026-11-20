@@ -9,6 +9,10 @@ land C7), **npc-clock** (TestPlace; batch2 + one Play), **mb3** (TestPlace3; mb3
 lasers, meshes, gust.
 - Landed: food's dup test 20ae7a8ea; mb3-ids ca08885dd; C7 c1c70a6f6; land.sh gate fix aeaec585e/6ebb58e4d.
 - MOONLIGHT rebuild (C7, empty Building diff; mb3's 44 cosmetic templates built) passed; saved by the user 2026-11-19.
+- 2026-11-20: brief 72 phase 2 templates landed (aee69e0ef); MOONLIGHT turn built ReplicatedStorage.DalbitFoodMeshes
+  (591 templates, 591 MeshParts, 569 SurfaceAppearances, rerun built 0); saved by the user. Live builders: meshes (runtime
+  switch, meshes-p2-rt; then a TestPlace Play), rust (new, brief 83 tools; gate cache prune patch for the user at
+  gate-prune/), linux (new, brief 84 container + item 7 movable folder).
 - npc-clock: batch2 was already on main; floor-150 stuck not reproduced, closed (ccfb7fc29). Idle, as are food, sky-car.
 - 2026-11-19 22:08 the computer crashed; resumed: serves MOONLIGHT (34872) and TestPlace (34874, at 20ae7a8ea) plus the
   auto-pull, connected. Live: rust (rust-check-scope trial landing), meshes (lanes; food-72 upload folder), lasers
