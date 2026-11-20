@@ -19,7 +19,7 @@ delete the heavy kinds"; rule-guarding suites "Cut to small checks").
     that runs a tools/rs/bin tool is never result-cached;
   - the machine pool is 48 slots (3 per core);
   - the user's gate cache fix (each analysis key its own item, newest 8 per file; rules.md "Computed-result cache").
-- **The batch branch `rust-check-scope`** (worktree `-rust-check-scope`), landing through director dir6:
+- **On main too (dir6):** the batch `rust-check-scope` (through 86ef9590b):
   - check.sh runs only the picked crates. A tests-only tools/rs change runs fmt and tests with no clippy, for the
     changed crates, their reverse dependents and the crates whose tests reach theirs;
   - a path no suite reads selects nothing;
@@ -30,12 +30,26 @@ delete the heavy kinds"; rule-guarding suites "Cut to small checks").
   - Known gaps, in tools/rs/README.md: a Kit local used only inside function bodies can change unseen, and numerics'
     function digests read Kit.luau text only.
 - **Dropped:** the prompt-text Rust check (dir6). prompt_text_test.py runs in 2.7 s alone, within the budget.
-- **Next, held for the director's word:**
-  - list which parts of the new land.sh and watcher (`rust-land-simple` b807da793, WIP; the spec is the user's
-    2026-11-17 simplified landing) today's fixes haven't covered;
-  - the regenerated-page stop (waits).
+- **Ready, landing at the next close-up** (the user's choice, director handoff 41a565a07, because the range removes a
+  folder and the serves stop then anyway):
+  - `rust-land-trim` 58afa5585 (worktree `-rust-land-trim`). land.sh is cut to the 2026-11-17 simplified landing: no
+    landing lock or queue (mhold `land` and common's LandingQueue removed), no `--prove` stamps, no Rust hold paths
+    (land.sh, run_suites, which_suites), and step 4 only rebases, pushes and retries a rejected push. Its
+    `land.sh --dry-run --director` passed on e7d7e6e48: 6 suites, check.sh, gate ALL PASS. The folder
+    `tools/rs/common/src/machine_lock/landing` vanishes, so the director lands it with the serves stopped. The director
+    applies the agents diff (scratchpad `land-trim/agents.diff`, one implementer.md hunk) with it.
+  - `rust-watch` ccd9c57cd (worktree `-rust-watch`, on the trim). `tools/rs/mwatch` polls origin/main every 60 s, runs
+    the reached suites in its own worktree `/private/tmp/moonlight-watch/tree` under `mhold slots check`, refuses a
+    FULL run, and on a failure posts `mcheck block watch:<sha>` with the pushed commits' authors and subjects for the
+    director to route. Its tests, fmt, clippy and the gate pass; it has had no dry run of its own and lands after the
+    trim. places.sh's start and stop is a diff for the director (scratchpad `watch/places.diff`).
+- **Follow-ups outside rust's scope** (frozen Python or the director's files): studio/gates/hold.py and its test,
+  seoul_plan.py's hold_refusal, tools/dash/observe.py's hold view, places.sh's `hold` subcommand, DIRECTOR.md:36, and
+  the hooks' `mhold land` mentions.
+- **Waiting:** the regenerated-page stop.
 - **Superseded branches** (keep, don't land): `rust-land-step4-overlap` 922019a81, `rust-places-symlink-probe`
-  92615c69d, `rust-62-plan-fail`, `rust-check-scope-prerebase`.
+  92615c69d, `rust-62-plan-fail`, `rust-check-scope-prerebase`, `rust-land-simple` (its mwatch draft is folded into
+  `rust-watch`).
 - **Place:** none (offline work only).
 
 **Python semantics** (the plan crate's implementers):
