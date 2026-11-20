@@ -2,7 +2,8 @@
 # The container's start (docker/Dockerfile ENTRYPOINT; docker/compose.yaml): as root it makes the volume mount points
 # writable and re-runs itself as the image's user; as that user it links the wrappers' cargo targets into the cache
 # volume, registers the Studio MCP bridge for Claude Code, installs the PATH binaries when missing or their crate
-# sources changed, sets Blender's path or says it is skipped, then runs the command.
+# sources changed, sets Blender's path or says it is skipped, then runs the command. The command `mbridge-exe` instead cross-builds
+# mbridge.exe for a Windows host into <checkout>/out/ (gitignored, so the host sees it) and exits.
 set -u
 MAIN=${MOONLIGHT_MAIN:-$PWD}
 STAMPS=$HOME/.cache/moonlight-installed
@@ -41,6 +42,16 @@ fi
 if command -v mbridge >/dev/null 2>&1 && ! claude mcp get Roblox_Studio >/dev/null 2>&1; then
   claude mcp add --scope user Roblox_Studio -- mbridge connect "host.docker.internal:$MCP_PORT" >/dev/null 2>&1 \
     || echo "moonlight: could not register the Roblox_Studio MCP server" >&2
+fi
+
+if [ "${1:-}" = mbridge-exe ]; then
+  [ -f tools/rs/mbridge/Cargo.toml ] || { echo "moonlight: tools/rs/mbridge not found in $PWD" >&2; exit 1; }
+  WINTARGET=$MAIN/cache/moonlight-rs-target-windows
+  mkdir -p "$WINTARGET" out
+  (cd tools/rs && CARGO_TARGET_DIR=$WINTARGET cargo build --locked --release --target x86_64-pc-windows-gnu -p mbridge) \
+    && cp "$WINTARGET/x86_64-pc-windows-gnu/release/mbridge.exe" out/mbridge.exe \
+    && echo "moonlight: wrote $PWD/out/mbridge.exe"
+  exit $?
 fi
 
 if [ -x "$BLENDER" ]; then

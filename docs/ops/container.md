@@ -39,8 +39,12 @@ Studio's MCP is a stdio program, so the container reaches it through `mbridge` (
 (`mbridge connect host.docker.internal:44890`; `MOONLIGHT_MCP_PORT` changes the port).
 
 - Mac host: `mbridge serve --port 44890 -- /Applications/RobloxStudio.app/Contents/MacOS/StudioMCP`.
-- Windows host: build `mbridge.exe` with cargo on the host (`cargo install --path tools/rs/mbridge`) and serve
-  `StudioMCP.exe` the same way; its install path is to be checked.
+- Windows host: the host needs no Rust. The image cross-builds `mbridge.exe`:
+  `docker compose -f docker/compose.yaml run --rm moonlight mbridge-exe` writes `<repo>/out/mbridge.exe` (`out/` is
+  gitignored; the container's `cache/` is a volume the host can't see). Serve Studio's launcher, which Roblox documents
+  as `cmd.exe /c %LOCALAPPDATA%\Roblox\mcp.bat` (a batch file that finds the versioned `StudioMCP.exe`, so there is no
+  version folder to look up; source: https://create.roblox.com/docs/studio/mcp):
+  `mbridge.exe serve --port 44890 -- cmd.exe /c "%LOCALAPPDATA%\Roblox\mcp.bat"`. Run it in PowerShell or cmd, not WSL.
 
 ## Run a builder or Claude Code inside
 
@@ -70,6 +74,26 @@ container files; see `docs/BUILDER.md` "Landing on main".
 - Run `git config core.autocrlf false`.
 - Use Docker Desktop with the WSL2 backend.
 - Set `MOONLIGHT_UID` and `MOONLIGHT_GID` (`id -u`, `id -g` in WSL) before building so files keep their owner.
+
+## Windows from scratch
+
+1. In an administrator PowerShell run `wsl --install`, then reboot.
+2. Install Docker Desktop with the WSL2 backend; in its settings turn on WSL integration for your distro.
+3. In the WSL shell: `git clone -c core.autocrlf=false <remote> "$MOONLIGHT_ROOT/k-bbq-roblox"`, with `MOONLIGHT_ROOT`
+   a folder inside WSL's filesystem (create it first).
+4. Open it in VS Code through its WSL extension: `code .` from `$MOONLIGHT_ROOT/k-bbq-roblox`.
+5. Put `export MOONLIGHT_ROOT=...`, `export MOONLIGHT_UID=$(id -u)` and `export MOONLIGHT_GID=$(id -g)` in the shell
+   profile, and open a new shell.
+6. From the checkout: `docker compose -f docker/compose.yaml build`, then `docker compose -f docker/compose.yaml up`
+   (or `run --service-ports --rm moonlight`) to publish Rojo's ports. Start the serves inside with
+   `tools/director/places.sh serve`.
+7. In Studio's Rojo plugin connect to `localhost:<port>` (34872 to 34880).
+8. Build the bridge: `docker compose -f docker/compose.yaml run --rm moonlight mbridge-exe`, then copy
+   `<repo>/out/mbridge.exe` to the Windows side (`cp out/mbridge.exe /mnt/c/Users/<you>/`, or browse to
+   `\\wsl$\<distro>` in Explorer). In PowerShell run
+   `.\mbridge.exe serve --port 44890 -- cmd.exe /c "%LOCALAPPDATA%\Roblox\mcp.bat"` and leave it running.
+9. Start Claude Code in the container (`docker compose -f docker/compose.yaml run --rm moonlight`, then `claude`) and log
+   in; the entrypoint has registered `Roblox_Studio`.
 
 ## After moving the folder
 

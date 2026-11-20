@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The Linux image for this repository (brief 84, docs/ops/container.md): everything the repo runs, each piece pinned.
 # The repo is mounted, never copied (docker/compose.yaml). Owns: the base and apt snapshot, the toolchains and tools
-# (Rust, luau, luau-lsp, rojo, Claude Code, Blender on amd64 only), the pinned Python packages, the macOS /private/tmp
+# (Rust with the Windows cross target, luau, luau-lsp, rojo, Claude Code, Blender on amd64 only), the pinned Python packages, the macOS /private/tmp
 # mirror, the non-root user and docker/entrypoint.sh. Every download is sha checked; to move a pin, change its ARG.
 #
 # Build: docker compose -f docker/compose.yaml build   (needs MOONLIGHT_ROOT set, see compose.yaml)
@@ -76,9 +76,10 @@ ARG CLAUDE_VERSION=2.1.329
 ARG CLAUDE_SHA512_ARM64=2221b9ba6153a120955aa075944b31c702312a0c4f5f26770d153dd79bfc278073e50dc9a6c94cd1ec359b9c9a4fe9455c13ef6319ac1208b45c8ebc5c7343d0
 ARG CLAUDE_SHA512_AMD64=fa7e25bb5b9b600a74d98d17fcc0149f1c3dc98e921c767bec5f88a16f95d3056816e888f68a5d1fa8287e37f5e205c908460c4cda64b3b1a7d62f1765328058
 
-# apt: git, zsh, the tools' needs, the C toolchain cargo links with; Blender's runtime libraries on amd64 only
+# apt: git, zsh, the tools' needs, the C toolchain cargo links with, the mingw linker for mbridge.exe; Blender's runtime libraries on amd64 only
 RUN apt-get update && apt-get install -y --no-install-recommends \
       git zsh curl ca-certificates lsof procps unzip xz-utils util-linux build-essential pkg-config \
+      gcc-mingw-w64-x86-64 \
  && if [ "$TARGETARCH" = amd64 ]; then apt-get install -y --no-install-recommends \
       libgl1 libegl1 libxi6 libxrender1 libxkbcommon0 libxxf86vm1 libxfixes3 libsm6 libx11-6 libxext6; fi \
  && rm -rf /var/lib/apt/lists/* \
@@ -113,14 +114,15 @@ RUN set -eu; \
     echo "$CS  cc.tgz" | sha512sum -c -; tar xzf cc.tgz; install -m 755 package/claude /usr/local/bin/claude; \
     cd /; rm -rf /dl
 
-# Rust: rustup's pinned installer and the toolchain tools/rs/rust-toolchain.toml names. CARGO_HOME is a named volume in
+# Rust: rustup's pinned installer and the toolchain tools/rs/rust-toolchain.toml names, plus the Windows target that
+# `moonlight-entrypoint mbridge-exe` cross-builds mbridge.exe for (its linker is set in ENV below). CARGO_HOME is a named volume in
 # compose (the registry and the installed tool binaries live there); RUSTUP_HOME stays in the image.
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
 RUN set -eu; \
     if [ "$TARGETARCH" = amd64 ]; then T=x86_64-unknown-linux-gnu; S=$RUSTUP_SHA256_AMD64; else T=aarch64-unknown-linux-gnu; S=$RUSTUP_SHA256_ARM64; fi; \
     curl -fsSL -o /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/$T/rustup-init"; \
     echo "$S  /tmp/rustup-init" | sha256sum -c -; chmod +x /tmp/rustup-init; \
-    /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain "$RUST_TOOLCHAIN" -c rustfmt -c clippy; \
+    /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain "$RUST_TOOLCHAIN" -c rustfmt -c clippy -t x86_64-pc-windows-gnu; \
     rm /tmp/rustup-init; chown -R moon:moon /opt/rustup /opt/cargo
 
 # selene 0.32.0 (the gate's linter): no Linux arm64 release and not on crates.io, so both architectures build it from
@@ -133,6 +135,7 @@ RUN chmod 755 /usr/local/bin/moonlight-entrypoint
 
 ENV PATH=/opt/cargo/bin:/usr/local/bin:/usr/bin:/bin \
     MOONLIGHT_CONTAINER=1 \
+    CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
     ROJO_ADDRESS=0.0.0.0 \
     DISABLE_AUTOUPDATER=1
 

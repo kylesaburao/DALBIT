@@ -454,6 +454,9 @@ Claude Code in the Linux container can't reach it, and neither macOS nor Windows
   reaches the client, and when the program's output ends the program is killed if alive and reaped and the socket
   closes. A client that dies without closing leaves no program behind (measured with `StudioMCP`: its stdin ends, it
   exits). `StudioMCP` runs alongside the host Claude Code's own instance.
+- **Windows host.** `mbridge.exe` is cross-built in the container (`x86_64-pc-windows-gnu`, mingw linker) by
+  `docker compose -f docker/compose.yaml run --rm moonlight mbridge-exe`, which writes `<repo>/out/mbridge.exe`; the host
+  needs no Rust. Serve Studio's launcher: `mbridge.exe serve -- cmd.exe /c "%LOCALAPPDATA%\Roblox\mcp.bat"`.
 - `mbridge/tests/bridge.rs` runs it end to end with `cat` as the stand-in program on a system-picked port.
 
 ### mcheck
