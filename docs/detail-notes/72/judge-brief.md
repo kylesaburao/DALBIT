@@ -31,9 +31,8 @@ player could notice: a seam, a colour off, a leftover that looks fake), each wit
 what to change. No notes on what no player could see (rules.md "No invented checks"). Under 40 lines.
 
 ## Known, intended (not issues)
-- A "from above" detail tile (elevation about 85°) is overexposed by the camera-mounted lights until lib/render.py's
-  per-view exposure lands: pale or warm surfaces there can clip to white or grey-silver. Judge colour from the other
-  views and baked_stages.png; a fault seen only in the from-above tile is not a note.
+- A steep view (a "from above" detail tile) is rendered darker by lib/render.py's per-view exposure, which matches its
+  upward-facing brightness to the three-quarter view's; judge colour against the three-quarter view, not the raw tile.
 - `piece_<cut>_short|mid|long`: each is dumped at its own share of the strip (Kit.Food.Grill.Strip MinPiece, midpoint,
   BiteMax), so fit compares bite to bite; the runtime picks the nearest length, never scales.
 - A bitten stage (b1 on) smaller than the parts box is intended (a bite taken).
