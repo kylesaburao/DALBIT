@@ -2559,3 +2559,7 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
   code. I would've expected they operate more like actual play testers"; then "Play, then read live state
   (Recommended)": a playtest acts as a player and confirms results from live game state, never source; its brief names
   the action and the state per item (`.claude/agents/playtest.md`, BUILDER.md).
+
+- **2026-11-20, the gate's formatter threads.** The 7.2 GB peak of a cold gate run is StyLua's default thread count on
+  the large data tables. The user: "Yes, the two flags (Recommended)": StyLua and selene run with `--num-threads 4`
+  (output byte-identical); rust writes the apply script, the user runs it. No luau-lsp cap.
