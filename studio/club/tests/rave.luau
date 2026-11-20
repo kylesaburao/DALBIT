@@ -8,8 +8,8 @@
 -- as in the place.
 -- The tests run in four parts, each its own luau process, so run_suites runs them side by side:
 --   rave.luau        the pure module, Kit, and the moments on the mock rig (this file);
---   rave_hook.luau   Normal beside today's ClubRig, the hook at Rave and Club, FlashBoost;
---   rave_bus.luau    the cones, the leases, headDown beside PREV's ClubRig, the room's fields on a scripted bus;
+--   rave_hook.luau   Normal's pit haze, the hook at Rave and Club, FlashBoost;
+--   rave_bus.luau    the cones, the leases, headDown, the room's fields on a scripted bus;
 --   rave_room.luau   the hand-offs, the lasers' lenses, the silhouette haze, the room's scenes, the venues.
 -- They share RaveSuite (the sources, the runner, Kit), RaveRoblox (the fake Roblox and its write log) and RaveMock (the
 -- rig's world, its runs and the log filters). Run this part from the repo root:
@@ -47,7 +47,8 @@ local world = mock.world
 local run = mock.run
 local DT = mock.DT
 local play = mock.play
-local FRAMES = mock.FRAMES
+-- the moments' run: the test map through its last break, 40 s at 60 a second
+local FRAMES = 40 * 60
 local withHeads = mock.withHeads
 
 -- ---------------------------------------------------------------- the pure module, on the test's own values

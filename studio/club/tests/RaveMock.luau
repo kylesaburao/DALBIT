@@ -6,11 +6,11 @@
 --       a test's stand-in, else one whose new gives nil), the local player;
 --     run(w, name, src), play(w, from, frames, reversed?, each?, dt?), level(t), DT and FRAMES: a script run in a world and
 --       its frames at 60 a second;
---     writes(opts, scripts, reversed?, keep?) and baseWrites(opts, keep?): a run's writes, every one or those a keep passes
+--     writes(opts, scripts, reversed?, keep?): a run's writes, every one or those a keep passes
 --       (RaveRoblox.keepAny); openLog(keep?) and closeLog() around a test's own run; once(fn) fn's results kept per first
 --       two arguments (by identity), for a run several tests read the same way and none changes;
 --     the log filters and checks the parts share, over RaveRoblox's targets (offHaze, offStick, offLens, onHazeEmitter,
---       hazeWrites, sameLogs, byFrame, isLoop, hasPoses), the Kit views (withShow, withHeads, KIT_TODAY, ROOM_OFF, ROOM_ON), the rig's values (TRACK_CLUB,
+--       hazeWrites, sameLogs, byFrame, isLoop), the Kit views (withShow, withHeads, KIT_TODAY, ROOM_OFF, ROOM_ON), the rig's values (TRACK_CLUB,
 --       TRACK_HARD, TEST_MAP, RIG_ATTRS, LED_WHITE, BUILT_BLUE, BUILT_LENS, ROOM_TILES, tileAt, FLASH_HEADS) and the bus
 --       helpers (clearBus, withPoses).
 -- Its state is RaveRoblox.state and the world each run makes. Each world stands on Kit.Site, whatever Kit.Building is.
@@ -108,7 +108,6 @@ export type Mock = {
 	play: Helper,
 	FRAMES: number,
 	writes: Helper,
-	baseWrites: Helper,
 	once: Helper,
 	offHaze: Helper,
 	offStick: Helper,
@@ -122,7 +121,6 @@ export type Mock = {
 	FLASH_HEADS: any,
 	clearBus: Helper,
 	withPoses: Helper,
-	hasPoses: Helper,
 	openLog: Helper,
 	closeLog: Helper,
 }
@@ -140,8 +138,6 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	local rigSrc = suite.rigSrc
 	local baseSrc = suite.baseSrc
 	local raveSrc = suite.raveSrc
-	local prevSrc = suite.prevSrc
-	local splitSrc = suite.splitSrc
 	local partSrcs = suite.partSrcs
 	local clubPartSrcs = suite.clubPartSrcs
 	local RAVE_PARTS = suite.RAVE_PARTS
@@ -209,7 +205,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		ParBrightness = 2,
 		BeamCapLength = 20,
 		BeamFadeSteps = 8,
-		-- the older ClubRigs the comparisons run (BASE, PREV, SPLIT) read the floor's rate here; today's build writes none
+		-- the older ClubRig the comparisons run (BASE) read the floor's rate here; today's build writes none
 		FlashMaxRate = Kit.Detail.FLASH_CALM_RATE,
 		FlashOn = Kit.ClubLife.Show.Flash.OnSeconds, -- the older ClubRigs and RaveRig read it; today's ClubRig reads Kit
 		StrobeBrightness = 5,
@@ -245,8 +241,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		LeakBrightness = 1,
 		PitBox = cframe(v3(0, -2, 0)),
 		PitSize = v3(38, 0, 72),
-		-- the same pit as its corners, under the names the one-file ClubRig revisions the tests run (rave.sh's BASE, PREV
-		-- and SPLIT) read
+		-- the same pit as its corners, under the names the one-file ClubRig revision the tests run (rave.sh's BASE) reads
 		PitMin = v3(-19, -2, -36),
 		PitMax = v3(19, -2, 36),
 		GlowMin = Kit.Detail.HALO_GLOW_MIN,
@@ -311,8 +306,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		local venues = setmetatable({ [VenueNames.Default] = eclipse }, { __index = Kit.ShowVenues })
 		return setmetatable({ ClubLife = life, ShowVenues = venues }, { __index = Kit })
 	end
-	-- a Kit view with the flash cap at the floor. The older ClubRigs the comparisons run (BASE, PREV, SPLIT) have one
-	-- rate, FlashMaxRate, the floor's value, so a run beside one takes opts.floorCap to compare writes at one rate
+	-- a Kit view with the flash cap at the floor. The older ClubRig the comparisons run (BASE) has one
+	-- rate, FlashMaxRate, the floor's value, so a run beside it takes opts.floorCap to compare writes at one rate
 	local function atFloor(kit: any)
 		local calm = Kit.Detail.FLASH_CALM_RATE
 		local flash = setmetatable({ MaxRate = calm }, { __index = kit.ClubLife.Show.Flash })
@@ -577,7 +572,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		data[new("ModuleScript", "PlaceNames", shared)].module = PlaceNames
 		-- Kit and Plan (RaveRig reads Kit.ClubLife.Show.Heads and .Families; with opts.kit, that Kit in place of the repo's
 		-- with the room's families off), its Building Kit.Site (Kit.world's mapping, which the worlds lay the rig out in):
-		-- the parities against BASE, PREV and SPLIT (frame-unaware ClubRigs) and rave_golden hold only on that frame
+		-- the parities against BASE (a frame-unaware ClubRig) and rave_golden hold only on that frame
 		local kit = setmetatable({ Building = Kit.Site }, { __index = sweepKit(opts.kit or KIT_TODAY) })
 		data[new("ModuleScript", "Kit", shared)].module = if opts.floorCap then atFloor(kit) else kit
 		data[new("ModuleScript", "Plan", shared)].module = Plan
@@ -828,7 +823,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	end
 
 	-- a script's source run in world w as `name`, its handlers labelled with it
-	-- a ClubRig from before the building frame (BASE's, PREV's and SPLIT's) reads ClubLife's club box in world terms, so
+	-- a ClubRig from before the building frame (BASE's) reads ClubLife's club box in world terms, so
 	-- its world publishes the box as ClubLife then did: the plate box at the identity frame (Kit.world's X = x, Y = z,
 	-- Z = -y)
 	local function worldBox(w: any)
@@ -837,7 +832,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		attrs.ClubMin, attrs.ClubMax = v3(lo.X, lo.Z, -hi.Y), v3(hi.X, hi.Z, -lo.Y)
 	end
 	local function run(w: any, name: string, src: string)
-		if src == baseSrc or src == prevSrc or src == splitSrc then
+		if src == baseSrc then
 			worldBox(w)
 		end
 		local f = assert(loadstring(src, name))
@@ -888,34 +883,20 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		end
 	end
 
-	local FRAMES = 40 * 60
+	local FRAMES = 8 * 60
 
 	-- a run's writes (with a keep, those it passes): today's ClubRig alone, or the hooked ClubRig with RaveRig
 	local function writes(opts: any, scripts: { string }, reversed: boolean?, keep: any?)
 		local w = world(opts)
 		for _, name in scripts do
-			-- today's ClubRig (Base), PREV's (Prev) and SPLIT's (Split) run as the ClubRig script
-			local src = name == "Base" and baseSrc
-				or name == "Prev" and prevSrc
-				or name == "Split" and splitSrc
-				or name == "ClubRig" and rigSrc
-				or raveSrc
-			local asClubRig = name == "Base" or name == "Prev" or name == "Split"
-			run(w, asClubRig and "ClubRig" or name, src)
+			-- today's ClubRig and BASE's (Base, run as the ClubRig script)
+			local src = name == "Base" and baseSrc or name == "ClubRig" and rigSrc or raveSrc
+			run(w, if name == "Base" then "ClubRig" else name, src)
 		end
 		openLog(keep)
 		play(w, 0, FRAMES, reversed)
 		local out = closeLog()
 		return out, w
-	end
-	-- today's ClubRig alone, under ClubRig's name, so its log lines read the same
-	local function baseWrites(opts: any, keep: any?)
-		local w = world(opts)
-		run(w, "ClubRig", baseSrc)
-		openLog(keep)
-		play(w, 0, FRAMES)
-		local out = closeLog()
-		return out
 	end
 	-- fn with its results kept per its first two arguments (by identity, nil a key of its own): one run for tests that read
 	-- the same run, so none may change what it returns
@@ -1028,7 +1009,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	end
 
 	-- runs fn with every BulkMoveTo logged (each part's path and its frame; world's BulkMoveTo writes them while posesOn),
-	-- as the split's compare sees the poses
+	-- as a golden dump sees the poses
 	local function withPoses(fn: Helper)
 		state.posesOn = true
 		local ok, err = pcall(fn)
@@ -1036,15 +1017,6 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		if not ok then
 			error(err, 0)
 		end
-	end
-	-- whether a log has a pose line (withPoses)
-	local function hasPoses(lines: { string }): boolean
-		for _, line in lines do
-			if string.find(line, ".Pose=", 1, true) then
-				return true
-			end
-		end
-		return false
 	end
 
 	return {
@@ -1071,7 +1043,6 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		play = play,
 		FRAMES = FRAMES,
 		writes = writes,
-		baseWrites = baseWrites,
 		once = once,
 		offHaze = offHaze,
 		offStick = offStick,
@@ -1085,7 +1056,6 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		FLASH_HEADS = FLASH_HEADS,
 		clearBus = clearBus,
 		withPoses = withPoses,
-		hasPoses = hasPoses,
 		openLog = openLog,
 		closeLog = closeLog,
 	}

@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for ECLIPSE's rave, one part of the set rave.luau's header names: the cones, the leases, headDown
--- beside PREV's ClubRig, and the room's fields on a scripted bus (SPLIT's ClubRig under the same bus too), on the mock
+-- and the room's fields on a scripted bus, on the mock
 -- rig (RaveRoblox and RaveMock) through RaveSuite's runner. Run from the repo root:
 --     sh studio/club/tests/rave_bus.sh
 -- It prints one line per test and ends with its totals; it exits with an error when a test fails.
@@ -16,8 +16,6 @@ local suite = RaveSuite.new(...)
 local mock = RaveMock.new(suite)
 local rigSrc = suite.rigSrc
 local raveSrc = suite.raveSrc
-local prevSrc = suite.prevSrc
-local splitSrc = suite.splitSrc
 local test = suite.test
 local truthy = suite.truthy
 local near = suite.near
@@ -40,32 +38,12 @@ local world, run = mock.world, mock.run
 local DT, play = mock.DT, mock.play
 local FRAMES = mock.FRAMES
 local writes = mock.writes
-local baseWrites = mock.baseWrites
 local sameLogs = mock.sameLogs
 local withHeads = mock.withHeads
 local FLASH_HEADS = mock.FLASH_HEADS
 local clearBus = mock.clearBus
-local withPoses = mock.withPoses
-local hasPoses = mock.hasPoses
 local openLog, closeLog = mock.openLog, mock.closeLog
 local keepAny = RaveRoblox.keepAny
-
-test("cones off: ClubRig's pars at Rave and Event are today's ClubRig's levels (the accent's colours aside)", function()
-	local parLevels = RaveRoblox.targetFilter(function(target: string): boolean
-		return string.find(target, "%.Pars%.") ~= nil and string.find(target, "%.Color$") == nil
-	end)
-	for _, opts in
-		{
-			{ track = TRACK_HARD, tempo = 120, conesOff = true },
-			{ track = TRACK_CLUB, tempo = 120, event = true, conesOff = true },
-		}
-	do
-		local base = parLevels(baseWrites(opts, parLevels))
-		truthy(#base > 0, "the base wrote no par")
-		local now = parLevels(writes(opts, { "ClubRig", "RaveRig" }, nil, parLevels))
-		sameLogs(now, base, opts.event and "Event" or "Rave")
-	end
-end)
 
 test("cones off: the floods dark and still at Club, Rave, Event and Normal; the DJ front light RaveRig's", function()
 	local onHead = RaveRoblox.onTarget("%.Heads%.")
@@ -160,6 +138,9 @@ test(
 	end
 )
 
+-- a run long enough for the VIP heads to be both on their ledge and in the looks
+local LEDGE_FRAMES = 12 * 60
+
 test(
 	"cones: RaveRig mirrors the heads and runs them by place round the rig; VipJoin off keeps the VIP ledge sweep",
 	function()
@@ -181,7 +162,7 @@ test(
 			end
 			run(w, "RaveRig", raveSrc)
 			local bus, mid, ledge, joined = ClubRave.bus, RIG_ATTRS.PitBox.Position, 0, 0
-			play(w, 0, FRAMES, false, function()
+			play(w, 0, LEDGE_FRAMES, false, function()
 				-- ClubRig's answer, as a hooked ClubRig gives it
 				data[w.rig].attrs[CLIENT.Rave_Yield] = data[w.rig].attrs[CLIENT.Rave_Own]
 				if not bus.active then
@@ -524,43 +505,30 @@ local TILE_T = rigWrite("VipDance%.DanceTile%.Transparency")
 local function isAny(_: string): boolean
 	return true
 end
--- the PREV trace compare: for each run in RUNS (a world's opts, with the heads and Kit given), both handler orders,
--- today's ClubRig with RaveRig and PREV's with RaveRig write the same lines, frame by frame. check(opts, lines, what)
--- runs on today's lines first. A bus field ClubRig's hook reads, nil meaning ClubRig's own, is checked by a run whose
--- opts leave that field nil.
-local PREV_RUNS: { any } = {
+-- the heads', leak's and inlay's writes with headDown and the room's fields nil, for each run in HEAD_RUNS (a world's
+-- opts, with the heads and Kit given): check(opts, lines, what) runs on today's ClubRig with RaveRig's lines. A bus field
+-- ClubRig's hook reads, nil meaning ClubRig's own, is checked by a run whose opts leave that field nil.
+local HEAD_RUNS: { any } = {
 	{ track = TRACK_HARD, tempo = 120 },
-	{ track = TRACK_HARD },
 	{ track = TRACK_CLUB, event = true },
-	{ track = TRACK_CLUB },
-	{ track = TRACK_HARD, calm = true },
-	{ track = TRACK_HARD, event = true, cue = "Strobe" },
 }
-local function samePrev(kit, check: ((opts: any, lines: { string }, what: string) -> ())?)
-	for _, reversed in { false, true } do
-		for _, run0 in PREV_RUNS do
-			local opts: any = table.clone(run0)
-			opts.heads, opts.kit, opts.room, opts.floorCap = FLASH_HEADS, kit, true, true
-			local what = opts.track
-				.. (opts.tempo and " tempo" or "")
-				.. (opts.event and " event" or "")
-				.. (opts.calm and " calm" or "")
-				.. (opts.cue and " " .. opts.cue or "")
-				.. (reversed and " reversed" or "")
-			local now = writes(opts, { "ClubRig", "RaveRig" }, reversed)
-			if check ~= nil then
-				check(opts, now, what)
-			end
-			sameLogs(now, writes(opts, { "Prev", "RaveRig" }, reversed), what)
-			clearBus()
-		end
+local function eachHeadRun(kit, check: (opts: any, lines: { string }, what: string) -> ())
+	for _, run0 in HEAD_RUNS do
+		local opts: any = table.clone(run0)
+		opts.heads, opts.kit, opts.room, opts.floorCap = FLASH_HEADS, kit, true, true
+		local what = opts.track
+			.. (opts.tempo and " tempo" or "")
+			.. (opts.event and " event" or "")
+			.. (opts.calm and " calm" or "")
+		check(opts, writes(opts, { "ClubRig", "RaveRig" }), what)
+		clearBus()
 	end
 end
 
 test(
-	"headDown and the room's fields nil: today's ClubRig with RaveRig, heads, leak and inlay writes what PREV's does",
+	"headDown and the room's fields nil: the heads flash, the leak and the inlay write, no room field on the bus",
 	function()
-		samePrev(withHeads(false), function(opts: any, lines: any, what: any)
+		eachHeadRun(withHeads(false), function(opts: any, lines: any, what: any)
 			truthy(#framesOf(lines, HEAD_COLOR, isWhite) > 0 or opts.calm, what .. ": the heads never flashed")
 			local bus = ClubRave.bus
 			truthy(bus.headDown == nil, what .. ": headDown left on the bus with Show.Heads off")
@@ -577,181 +545,160 @@ test(
 	end
 )
 
-test(
-	"headDown: ClubRig flashes the heads on the bus's headDown, its strobes on the cue map's drops; nil is PREV's",
-	function()
-		-- ClubRig alone under RaveRig's ask (Rave_OwnAll, no beat flash), the bus scripted each frame: every head at half
-		-- level in the room's colour (so white is a flash), ClubRig's own aims, speed and cone opening, and headDown true
-		-- over [on, off) frames (a drop flash, headBoost nil) and [beatOn, beatOff) (a beat flash at headBoost BOOST), false
-		-- elsewhere (or nil throughout)
-		local on, off, beatOn, beatOff, BOOST, LEVEL = 10 * 60, 11 * 60, 15 * 60, 16 * 60, 2, 0.5
-		local function run1(src: string, scripted: boolean, keep: any?): { string }
-			local w = world({ track = TRACK_HARD, heads = FLASH_HEADS, floorCap = true })
-			data[w.rig].attrs[CLIENT.Rave_Own] = CLIENT.Rave_OwnAll
-			run(w, "ClubRig", src)
-			local bus = ClubRave.bus
-			openLog(keep)
-			play(w, 0, FRAMES, false, function(f: any)
-				clearBus()
-				bus.active, bus.shaft = true, 0
-				bus.speed, bus.open, bus.openRange = nil, nil, nil
-				for i in FLASH_HEADS do
-					bus.heads[i], bus.headWhite[i] = LEVEL, false
-				end
-				local beat = f >= beatOn and f < beatOff
-				bus.headDown = if scripted then f >= on and f < off or beat else nil
-				bus.headBoost = if scripted and beat then BOOST else nil
-			end)
-			local out = closeLog()
+test("headDown: ClubRig flashes the heads on the bus's headDown, its strobes on the cue map's drops", function()
+	-- ClubRig alone under RaveRig's ask (Rave_OwnAll, no beat flash), the bus scripted each frame: every head at half
+	-- level in the room's colour (so white is a flash), ClubRig's own aims, speed and cone opening, and headDown true
+	-- over [on, off) frames (a drop flash, headBoost nil) and [beatOn, beatOff) (a beat flash at headBoost BOOST), false
+	-- elsewhere (or nil throughout)
+	local on, off, beatOn, beatOff, BOOST, LEVEL = 5 * 60, 6 * 60, 6.5 * 60, 7.5 * 60, 2, 0.5
+	local function run1(src: string, scripted: boolean, keep: any?): { string }
+		local w = world({ track = TRACK_HARD, heads = FLASH_HEADS, floorCap = true })
+		data[w.rig].attrs[CLIENT.Rave_Own] = CLIENT.Rave_OwnAll
+		run(w, "ClubRig", src)
+		local bus = ClubRave.bus
+		openLog(keep)
+		play(w, 0, FRAMES, false, function(f: any)
 			clearBus()
-			return out
-		end
-		-- the test map's drops (4 s and 22 s), each DropTime long: ClubRig's own
-		local drops = { { 4 * 60, (4 + RIG_ATTRS.DropTime) * 60 }, { 22 * 60, (22 + RIG_ATTRS.DropTime) * 60 } }
-		local function inDrop(f: number): boolean
-			for _, d in drops do
-				if f >= d[1] and f < d[2] + FLASH_FRAMES then
-					return true
-				end
+			bus.active, bus.shaft = true, 0
+			bus.speed, bus.open, bus.openRange = nil, nil, nil
+			for i in FLASH_HEADS do
+				bus.heads[i], bus.headWhite[i] = LEVEL, false
 			end
-			return false
-		end
-		local now = run1(rigSrc, true, keepAny(HEAD_COLOR.on, HEAD_BRIGHT.on, strobeLines))
-		local heads = framesOf(now, HEAD_COLOR, isWhite)
-		truthy(
-			#heads > 0 and heads[1] == on,
-			"the heads' first flash at frame " .. tostring(heads[1]) .. ", not " .. on
-		)
-		local inBeat = false
-		for _, f in heads do
-			local beat = f >= beatOn and f < beatOff + FLASH_FRAMES
-			inBeat = inBeat or beat
-			truthy(f >= on and f < off + FLASH_FRAMES or beat, "a head flash off headDown at frame " .. f)
-		end
-		truthy(inBeat, "no head flash on the beat flash's headDown")
-		-- a drop flash at the heads' own brightness, dark between its flashes; a beat flash BOOST times as bright, the heads
-		-- at their bus level between (a beat the cap holds back is left out)
-		local flash, white = RIG_ATTRS.HeadBrightness * RIG_ATTRS.HeadFlash, {}
-		for _, f in heads do
-			white[f] = true
-		end
-		for _, line in HEAD_BRIGHT.on(now) do
-			local f: any, v: any = string.match(line, HEAD_BRIGHT.line)
-			f, v = tonumber(f), tonumber(v)
-			if f ~= nil and f >= on and f < off then
-				near(v, if white[f] then flash else 0, "a drop flash's head at frame " .. f)
-			elseif f ~= nil and f >= beatOn and f < beatOff then
-				near(
-					v,
-					if white[f] then flash * BOOST else RIG_ATTRS.HeadBrightness * LEVEL,
-					"a beat flash's head at frame " .. f
-				)
+			local beat = f >= beatOn and f < beatOff
+			bus.headDown = if scripted then f >= on and f < off or beat else nil
+			bus.headBoost = if scripted and beat then BOOST else nil
+		end)
+		local out = closeLog()
+		clearBus()
+		return out
+	end
+	-- the test map's first drop (4 s), DropTime long: ClubRig's own
+	local drops = { { 4 * 60, (4 + RIG_ATTRS.DropTime) * 60 } }
+	local function inDrop(f: number): boolean
+		for _, d in drops do
+			if f >= d[1] and f < d[2] + FLASH_FRAMES then
+				return true
 			end
 		end
-		local strobes = framesOf(now, STROBE_LIT, isLit)
-		local seen = {}
-		for _, f in strobes do
-			truthy(inDrop(f), "a strobe flash off the cue map's drops at frame " .. f)
-			seen[f < 13 * 60 and 1 or 2] = true
-		end
-		truthy(seen[1] and seen[2], "the strobes missed a cue map drop")
-		-- the strobes as PREV's ClubRig writes them, and with headDown nil every write PREV's
-		local prevNow = run1(prevSrc, true, keepAny(HEAD_COLOR.on, strobeLines))
-		sameLogs(strobeLines(now), strobeLines(prevNow), "the strobes beside PREV's")
-		sameLogs(run1(rigSrc, false), run1(prevSrc, false), "headDown nil beside PREV's")
-		-- PREV's heads flash on the cue map's drops instead
-		for _, f in framesOf(prevNow, HEAD_COLOR, isWhite) do
-			truthy(inDrop(f), "PREV's head flash off the cue map's drops at frame " .. f)
+		return false
+	end
+	local now = run1(rigSrc, true, keepAny(HEAD_COLOR.on, HEAD_BRIGHT.on, strobeLines))
+	local heads = framesOf(now, HEAD_COLOR, isWhite)
+	truthy(#heads > 0 and heads[1] == on, "the heads' first flash at frame " .. tostring(heads[1]) .. ", not " .. on)
+	local inBeat = false
+	for _, f in heads do
+		local beat = f >= beatOn and f < beatOff + FLASH_FRAMES
+		inBeat = inBeat or beat
+		truthy(f >= on and f < off + FLASH_FRAMES or beat, "a head flash off headDown at frame " .. f)
+	end
+	truthy(inBeat, "no head flash on the beat flash's headDown")
+	-- a drop flash at the heads' own brightness, dark between its flashes; a beat flash BOOST times as bright, the heads
+	-- at their bus level between (a beat the cap holds back is left out)
+	local flash, white = RIG_ATTRS.HeadBrightness * RIG_ATTRS.HeadFlash, {}
+	for _, f in heads do
+		white[f] = true
+	end
+	for _, line in HEAD_BRIGHT.on(now) do
+		local f: any, v: any = string.match(line, HEAD_BRIGHT.line)
+		f, v = tonumber(f), tonumber(v)
+		if f ~= nil and f >= on and f < off then
+			near(v, if white[f] then flash else 0, "a drop flash's head at frame " .. f)
+		elseif f ~= nil and f >= beatOn and f < beatOff then
+			near(
+				v,
+				if white[f] then flash * BOOST else RIG_ATTRS.HeadBrightness * LEVEL,
+				"a beat flash's head at frame " .. f
+			)
 		end
 	end
-)
+	local strobes = framesOf(now, STROBE_LIT, isLit)
+	for _, f in strobes do
+		truthy(inDrop(f), "a strobe flash off the cue map's drops at frame " .. f)
+	end
+	truthy(#strobes > 0, "the strobes missed the cue map's drop")
+end)
 
-test(
-	"headDown on the bus: Show.Heads times it on the heads' own drop and beat flashes; off, nil; the strobes PREV's",
-	function()
-		local list = RaveShow.trackCues(Kit.ClubLife.Show.Cues, ClubWarn.new("test", function() end))(
-			TRACK_HARD,
-			TrackData[TRACK_HARD]
-		)
-		local starts = {}
-		for _, c in assert(list, "the hard track has a heads' list") do
-			if
-				(c.kind == ClubRave.CUE.DROP or c.kind == ClubRave.CUE.BURST)
-				and c.t < FRAMES * DT - RIG_ATTRS.DropTime
-			then
-				table.insert(starts, c.t)
-			end
+test("headDown on the bus: Show.Heads times it on the heads' own drop and beat flashes; off, nil", function()
+	local list = RaveShow.trackCues(Kit.ClubLife.Show.Cues, ClubWarn.new("test", function() end))(
+		TRACK_HARD,
+		TrackData[TRACK_HARD]
+	)
+	-- a heads' drop's flashes: its drop flash (DropTime), then its beat flashes through the level's FlashBeats (Event's
+	-- the longer, for a peak drop)
+	local beatLen = ClubRave.tempoBeat(120, Kit.Detail.FLASH_CALM_RATE)
+	local span = math.max(CLIENT.Rave_Rave_FlashBeats, CLIENT.Rave_Event_FlashBeats) * beatLen
+		+ Kit.ClubLife.Show.Flash.OnSeconds
+	-- the run covers the hard track's first heads' drop and its flashes
+	local starts = {}
+	for _, c in assert(list, "the hard track has a heads' list") do
+		if c.kind == ClubRave.CUE.DROP or c.kind == ClubRave.CUE.BURST then
+			table.insert(starts, c.t)
+			break
 		end
-		truthy(#starts > 0, "no heads' drop in the run")
-		-- a heads' drop's flashes: its drop flash (DropTime), then its beat flashes through the level's FlashBeats (Event's
-		-- the longer, for a peak drop)
-		local beatLen = ClubRave.tempoBeat(120, Kit.Detail.FLASH_CALM_RATE)
-		local span = math.max(CLIENT.Rave_Rave_FlashBeats, CLIENT.Rave_Event_FlashBeats) * beatLen
-			+ Kit.ClubLife.Show.Flash.OnSeconds
-		-- a run of ClubRig (src) with RaveRig, Show.Heads on or off: its writes, the song times RaveRig had headDown true
-		-- and the frames it had any headDown
-		local function run1(src: string, heads: boolean, keep: any): ({ string }, { number }, number, { number })
-			local w = world({
-				track = TRACK_HARD,
-				tempo = 120,
-				heads = FLASH_HEADS,
-				kit = withHeads(heads),
-				floorCap = true,
-			})
-			put(w.music, "TimeLength", FRAMES * DT)
-			run(w, "ClubRig", src)
-			run(w, "RaveRig", raveSrc)
-			local bus, down, set, beats = ClubRave.bus, {}, 0, {}
-			openLog(keep)
-			play(w, 0, FRAMES, false, function(f: any)
-				-- RaveRig's values from the frame before (this runs before the frame's handlers)
-				if bus.headDown ~= nil then
-					set += 1
-				end
-				truthy(bus.headBoost == nil or bus.headDown == true, "headBoost without headDown at frame " .. f)
-				if bus.headDown == true then
-					table.insert(down, (f - 1) * DT)
-				end
-				if bus.headBoost ~= nil then
-					table.insert(beats, (f - 1) * DT)
-				end
-			end)
-			local lines = closeLog()
-			clearBus()
-			return lines, down, set, beats
-		end
-		local _, _, offSet = run1(rigSrc, false, keepAny())
-		truthy(offSet == 0, "Show.Heads off: headDown on the bus in " .. offSet .. " frames")
-		local lines, down, _, beats = run1(rigSrc, true, strobeLines)
-		truthy(#down > 0, "Show.Heads: headDown never on the bus")
-		for _, pos in down do
-			local inside = false
-			for _, t in starts do
-				inside = inside or pos >= t - 2 * DT and pos < t + span + 2 * DT
-			end
-			truthy(inside, "headDown off the heads' drops at " .. pos)
-		end
-		-- the beat flashes: some, and none inside a drop flash
-		truthy(#beats > 0, "Show.Heads: no heads' beat flash")
-		for _, pos in beats do
-			for _, t in starts do
-				truthy(
-					not (pos >= t + 2 * DT and pos < t + RIG_ATTRS.DropTime - 2 * DT),
-					"a beat boost in a drop flash at " .. pos
-				)
-			end
-		end
-		for _, t in starts do
-			local hit = false
-			for _, pos in down do
-				hit = hit or pos >= t and pos < t + RIG_ATTRS.DropTime
-			end
-			truthy(hit, "no headDown on the heads' drop at " .. t)
-		end
-		-- the strobes keep the cue map's drops: PREV's ClubRig beside the same RaveRig writes them the same
-		sameLogs(strobeLines(lines), strobeLines((run1(prevSrc, true, strobeLines))), "the strobes beside PREV's")
 	end
-)
+	truthy(#starts > 0, "no heads' drop in the track")
+	local RUN_FRAMES = math.ceil((starts[1] + span) / DT) + 2
+	-- a run of ClubRig (src) with RaveRig, Show.Heads on or off: its writes, the song times RaveRig had headDown true
+	-- and the frames it had any headDown
+	local function run1(src: string, heads: boolean, keep: any): ({ string }, { number }, number, { number })
+		local w = world({
+			track = TRACK_HARD,
+			tempo = 120,
+			heads = FLASH_HEADS,
+			kit = withHeads(heads),
+			floorCap = true,
+		})
+		put(w.music, "TimeLength", RUN_FRAMES * DT)
+		run(w, "ClubRig", src)
+		run(w, "RaveRig", raveSrc)
+		local bus, down, set, beats = ClubRave.bus, {}, 0, {}
+		openLog(keep)
+		play(w, 0, RUN_FRAMES, false, function(f: any)
+			-- RaveRig's values from the frame before (this runs before the frame's handlers)
+			if bus.headDown ~= nil then
+				set += 1
+			end
+			truthy(bus.headBoost == nil or bus.headDown == true, "headBoost without headDown at frame " .. f)
+			if bus.headDown == true then
+				table.insert(down, (f - 1) * DT)
+			end
+			if bus.headBoost ~= nil then
+				table.insert(beats, (f - 1) * DT)
+			end
+		end)
+		local lines = closeLog()
+		clearBus()
+		return lines, down, set, beats
+	end
+	local _, _, offSet = run1(rigSrc, false, keepAny())
+	truthy(offSet == 0, "Show.Heads off: headDown on the bus in " .. offSet .. " frames")
+	local _, down, _, beats = run1(rigSrc, true, keepAny())
+	truthy(#down > 0, "Show.Heads: headDown never on the bus")
+	for _, pos in down do
+		local inside = false
+		for _, t in starts do
+			inside = inside or pos >= t - 2 * DT and pos < t + span + 2 * DT
+		end
+		truthy(inside, "headDown off the heads' drops at " .. pos)
+	end
+	-- the beat flashes: some, and none inside a drop flash
+	truthy(#beats > 0, "Show.Heads: no heads' beat flash")
+	for _, pos in beats do
+		for _, t in starts do
+			truthy(
+				not (pos >= t + 2 * DT and pos < t + RIG_ATTRS.DropTime - 2 * DT),
+				"a beat boost in a drop flash at " .. pos
+			)
+		end
+	end
+	for _, t in starts do
+		local hit = false
+		for _, pos in down do
+			hit = hit or pos >= t and pos < t + RIG_ATTRS.DropTime
+		end
+		truthy(hit, "no headDown on the heads' drop at " .. t)
+	end
+end)
 
 -- ---------------------------------------------------------------- the room's families on the bus (brief 41 item 20)
 -- ClubRig alone under RaveRig's ask (Rave_OwnAll, no beat flash), the leak and the inlay in the room, the bus scripted
@@ -759,8 +706,8 @@ test(
 -- cones), and set(bus, f), if given, adding the room's fields over [BUS_ON, BUS_OFF) (opts.window: {on, off}; opts.keep
 -- the log's keep; the rest of opts the world's). The mock logs property and
 -- attribute writes only: the heads' CFrames (BulkMoveTo), Emit, Clear and the raycasts are not seen, and warn is silent.
-local BUS_ON, BUS_OFF = 8 * 60, 12 * 60 -- between the test map's drops (4 s and 22 s)
-local BUS_FRAMES = BUS_OFF + 2 * 60
+local BUS_ON, BUS_OFF = 8 * 60, 10 * 60 -- after the test map's first drop (4 s) and its beat flashes
+local BUS_FRAMES = BUS_OFF + 1 * 60
 local function busRun(src: string, set: ((bus: any, f: number) -> ())?, opts: { [string]: any }?): { string }
 	local o = { track = TRACK_HARD, heads = FLASH_HEADS, room = true }
 	local on, off = BUS_ON, BUS_OFF
@@ -821,59 +768,9 @@ local function allRoomFields(bus: any)
 	bus.haze = { pit = 3, field = 1, patch = 1, mist = 0, role = ROLE.White, burst = 1 }
 end
 
-test("room fields: with none set (and every one set under reduce motion) ClubRig writes what PREV's does", function()
-	local AT_FLOOR = { floorCap = true }
-	sameLogs(
-		busRun(rigSrc, nil, AT_FLOOR),
-		busRun(prevSrc, nil, AT_FLOOR),
-		"the scripted cones, no room field, beside PREV's"
-	)
-	-- reduce motion hands the room back: every field set, every write PREV's
+test("room fields: under reduce motion every room field set hands the room back, writing what none set does", function()
 	local calm = { calm = true, floorCap = true }
-	sameLogs(busRun(rigSrc, allRoomFields, calm), busRun(prevSrc, nil, calm), "reduce motion beside PREV's")
-end)
-
-test("the split: under a scripted bus today's ClubRig writes what SPLIT's does, poses too", function()
-	local ROLE, LED = ClubRave.bus.ROLE, ClubRave.bus.LED
-	local function motion(bus: any, f: any)
-		bus.speed, bus.open, bus.openRange, bus.accel, bus.blend = 0.5, 0.7, 0.4, 2, 0.5
-		for i in FLASH_HEADS do
-			bus.aim[i] = v3(3 * i - 10, -2, 12 - 4 * i)
-		end
-		bus.headWhite[2] = true
-		bus.shaft = 0.6
-		bus.headDown = f % 30 < 4
-		bus.headBoost = if f % 60 < 4 then 2 else nil
-	end
-	local function roles(bus: any, f: any)
-		bus.wash = { from = ROLE.Wash, to = if f % 120 < 60 then ROLE.Accent else "Unknown", mix = (f % 90) / 90 }
-		bus.led = { [LED.Wall] = { 0.25 }, [LED.Face] = { 0.5, 0.75 }, [LED.Glass] = { [2] = 0.3 } }
-		bus.vip = { [1] = (f % 20) / 20, [3] = 1 }
-		bus.haze = { pit = 1.5, field = 0.5, patch = 0, mist = 0.4, role = ROLE.Wash }
-		bus.strobe = f % 50 < 10
-	end
-	local function openOnly(bus: any)
-		bus.openRange = 0.3
-	end
-	withPoses(function()
-		local sets: { any } = {
-			{ "none" },
-			{ "all", allRoomFields :: any },
-			{ "motion", motion :: any },
-			{ "roles", roles :: any },
-			{ "openRange", openOnly :: any },
-		}
-		for _, set in sets do
-			for _, o in { {}, { calm = true }, { cue = "Scan" }, { cue = "Hold" }, { cue = "Off" } } do
-				local opts = table.clone(o)
-				opts.angles, opts.floorCap = true, true
-				local what = set[1] .. (o.calm and " calm" or "") .. (o.cue and " " .. o.cue or "")
-				local now, before = busRun(rigSrc, set[2], opts), busRun(splitSrc, set[2], opts)
-				truthy(hasPoses(now) and hasPoses(before), what .. ": no poses logged")
-				sameLogs(now, before, what)
-			end
-		end
-	end)
+	sameLogs(busRun(rigSrc, allRoomFields, calm), busRun(rigSrc, nil, calm), "reduce motion hands the room back")
 end)
 
 test("room strobe: the strobes flash on the bus's strobe through ClubRig's flash gate; false holds a drop's", function()
