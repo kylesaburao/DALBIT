@@ -137,6 +137,8 @@ context, or one resumed after compaction. To take it on, read this file and
    what's actually needed", after a TestPlace2 Play checked every seat and six leavers and held eight builders idle):
    before granting any Play, suite or gate run, the director reads its checklist or list and cuts it, without being asked,
    to one case per changed behaviour, dropping cases another check already proved and captures where no screen changed.
+   A fix that restores a screen's existing look gets no reviewer round, and a landing's dry run starts beside its Play,
+   not after it (the user, 2026-11-20: "please stop dragging out the food delivery, it's already been 2 hours").
 6. Don't change the place or the plan to orient. Studio reads are fine,
    through a Sonnet subagent, within the director's access
    ([`ops/place.md`](ops/place.md)).
