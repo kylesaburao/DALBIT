@@ -7,6 +7,10 @@ main auto-pull started. The user chose "test cuts first". Builders: **rust** (of
 then A; B after C7), **food** (offline; confirm 74c is on main, USER_REQUIRED_ACTIONS lines), **sky-car** (TestPlace2;
 land C7), **npc-clock** (TestPlace; batch2 + one Play), **mb3** (TestPlace3; mb3-ids build + Play). Paused: quality,
 lasers, meshes, gust.
+- Landed: food's dup test 20ae7a8ea; mb3-ids ca08885dd; C7 c1c70a6f6; land.sh gate fix aeaec585e/6ebb58e4d.
+- MOONLIGHT rebuild (C7, empty Building diff; mb3's 44 cosmetic templates built) passed; saved by the user 2026-11-19.
+- npc-clock: batch2 was already on main; floor-150 stuck not reproduced, closed (ccfb7fc29). Idle, as are food, sky-car.
+- Test serves restarted for the vanished tools/rs/gate/parity folder: TestPlace/TestPlace2 at 20ae7a8ea, TestPlace3 at mb3's.
 
 ## Close-up, session d2 (2026-11-18 00:20; the user's full closeout across both directors)
 
