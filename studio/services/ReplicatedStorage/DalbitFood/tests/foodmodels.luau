@@ -1088,10 +1088,14 @@ do
 	check(changeAt ~= nil and math.abs(changeAt - 30) < 1e-9, "meshes: its next spoonful falls at 30 (" .. tostring(changeAt) .. ")")
 	staged(simmering, "a simmering pot")
 
-	-- every selector names a recipe the clients define, a Kit.Food.Mesh pseudo-recipe, its own item id, or an Edit-time
-	-- prop's id (the dump names them prop_<kind>; contract section 1)
+	-- every selector names a recipe the clients define, a Kit.Food.Mesh pseudo-recipe, a seated tool's held recipe
+	-- (Kit.Food.SeatTools.Mesh), its own item id, or an Edit-time prop's id (the dump names them prop_<kind>; contract
+	-- section 1)
 	local PROP_PREFIX = "prop_"
 	local pseudo = { [MESH.SlabRecipe] = true, [MESH.TrayRecipe] = true, [MESH.TabletRecipe] = true }
+	for _, heldRecipe in KitM.Food.SeatTools.Mesh do
+		pseudo[heldRecipe] = true
+	end
 	local unknown = {}
 	for id, item in FoodMeshes.Items do
 		for _, sel in item.select do
