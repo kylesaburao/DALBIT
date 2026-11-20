@@ -240,6 +240,42 @@ test("itemFor: a prop's id is a selector of the live item it looks like, and sho
 	eq(stage(dish, {}), "p6", "a prop has no entry attributes: the first stage")
 end)
 
+-- ---------------------------------------------------------------- lengths
+-- the shares are binary fractions, so a midpoint between two is exact and a tie is a real tie
+local FAMILY = item({ st("raw", 1) })
+FAMILY.lengths =
+	{ { id = "cut_short", share = 0.125 }, { id = "cut_mid", share = 0.25 }, { id = "cut_long", share = 0.5 } }
+
+test("nearestLength: the id whose share is nearest, at and between the shares", function()
+	eq(Rules.nearestLength(FAMILY, 0.125), "cut_short")
+	eq(Rules.nearestLength(FAMILY, 0.25), "cut_mid")
+	eq(Rules.nearestLength(FAMILY, 0.5), "cut_long")
+	eq(Rules.nearestLength(FAMILY, 0.2), "cut_mid", "nearer the mid")
+	eq(Rules.nearestLength(FAMILY, 0.15), "cut_short", "nearer the short")
+	eq(Rules.nearestLength(FAMILY, 0.4), "cut_long", "nearer the long")
+end)
+
+test(
+	"nearestLength: beyond the family's ends the end one; a tie goes to the longer, whatever the list's order",
+	function()
+		eq(Rules.nearestLength(FAMILY, 0), "cut_short")
+		eq(Rules.nearestLength(FAMILY, 1), "cut_long")
+		eq(Rules.nearestLength(FAMILY, 0.1875), "cut_mid", "halfway between short and mid")
+		eq(Rules.nearestLength(FAMILY, 0.375), "cut_long", "halfway between mid and long")
+		local reversed = item({ st("raw", 1) })
+		reversed.lengths =
+			{ { id = "cut_long", share = 0.5 }, { id = "cut_mid", share = 0.25 }, { id = "cut_short", share = 0.125 } }
+		eq(Rules.nearestLength(reversed, 0.375), "cut_long")
+	end
+)
+
+test("nearestLength: an item without lengths (or with an empty list) has none", function()
+	eq(Rules.nearestLength(item({ st("raw", 1) }), 0.3), nil)
+	local empty = item({ st("raw", 1) })
+	empty.lengths = {}
+	eq(Rules.nearestLength(empty, 0.3), nil)
+end)
+
 -- ---------------------------------------------------------------- uploads and placement
 test("uploads: each upload once across stages (a pot's 9 stages share their pot)", function()
 	local pot = item({ st("s2", 2, "Pot", "Stew2"), st("s1", 1, "Pot", "Stew1"), st("s0", 0, "Pot", "Ring") })

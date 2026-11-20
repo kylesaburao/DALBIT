@@ -13,7 +13,9 @@
 -- template folder or MeshPart, warns once and keeps the parts version; with no template root at all one warning says so.
 --
 --   FoodMeshModels.itemFor(recipe, attrs) -> string?   the FoodMeshes item an entry is (FoodMeshRules.itemFor; a tie
---       warns once per recipe and gives nil)
+--       warns once per recipe and gives nil). An item of a length family (a grill piece's short, mid and long) is the
+--       family's nearest to the entry's PieceLen (Grill.ATTR.Length, its share of the cut's length) through
+--       FoodMeshRules.nearestLength; an entry without a PieceLen is the item its selector names
 --   FoodMeshModels.ready(recipe, attrs) -> boolean     that item's template is ready (its first ask clones it)
 --   FoodMeshModels.dress(model, recipe, attrs) -> boolean   after a constructor built the parts version: false (the
 --       parts stay) with no item or no template. Else every BasePart goes but the item's keep list (matched by name and
@@ -48,7 +50,7 @@
 --       no finish, no template or an axis other than X
 -- Types: Attrs, Template, FinishTemplate.
 -- Values: Kit.Food.Mesh, Kit.Food.Models (SideAttribute, RoleAttribute, Levels), Kit.Food.Detail.Attr (Level, DishLeft,
--- Fill), Kit.Food.Table.PiecesAttribute, Hand.ATTR.EntryBitesLeft, Kit.Food.Stew, Kit.Food.Tools.ScaleAttribute,
+-- Fill), Kit.Food.Table.PiecesAttribute, Hand.ATTR.EntryBitesLeft, Grill.ATTR.Length, Kit.Food.Stew, Kit.Food.Tools.ScaleAttribute,
 -- Kit.Profile.FlairBase, FoodModelKit (PART, ATTR, PROP), the server's clock (workspace:GetServerTimeNow()).
 -- Owner: the food area (the runtime switch, brief 72). Pure parts: FoodMeshRules, FoodMeshKeys, ProfileMeshCache.
 -- Offline test: tests/foodmodels.luau's mesh section (on the build mock, fake templates).
@@ -60,6 +62,7 @@ local FoodMeshKeys = require("./FoodMeshKeys")
 local FoodMeshNames = require("./FoodMeshNames")
 local FoodMeshRules = require("./FoodMeshRules")
 local FoodModelKit = require("./FoodModelKit")
+local Grill = require("./Grill")
 local Hand = require("./Hand")
 local ProfileMeshCache = require("../DalbitProfile/ProfileMeshCache")
 local SayOnce = require("../DalbitShared/SayOnce")
@@ -203,6 +206,16 @@ local finishes: ProfileMeshCache.Cache<FinishTemplate> = ProfileMeshCache.new({
 
 -- ---------------------------------------------------------------- the item
 
+-- the nearest of the item's length family to the entry's share of its cut; the item itself without a family or a share
+local function sizedFor(id: string, attrs: Attrs): string
+	local item = FoodMeshes.Items[id]
+	local share = attrs[Grill.ATTR.Length]
+	if item == nil or type(share) ~= "number" then
+		return id
+	end
+	return FoodMeshRules.nearestLength(item, share) or id
+end
+
 function FoodMeshModels.itemFor(recipe: string?, attrs: Attrs): string?
 	if type(recipe) ~= "string" then
 		return nil
@@ -211,7 +224,7 @@ function FoodMeshModels.itemFor(recipe: string?, attrs: Attrs): string?
 	if reason ~= nil then
 		say(recipe, WARNING .. reason .. ": it shows its parts")
 	end
-	return id
+	return if id ~= nil then sizedFor(id, attrs) else nil
 end
 
 function FoodMeshModels.ready(recipe: string?, attrs: Attrs): boolean
