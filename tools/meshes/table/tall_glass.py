@@ -1,5 +1,5 @@
 """The tall glass (recipe TallGlass; MOONWATER, and LIGHTSTICK SODA in tall_glass_lightstick_soda): a slim straight
-glass taller than the highball, with a crescent moon of ice floating upright in it, most of it above the drink.
+glass taller than the highball, with a crescent moon of ice riding upright on the drink, its whole curve showing.
 Stages by fill (four sips): condensation to the level, thinning; the fizz clings inside the glass and films the
 surface, going flat; once sipped a rim smudge and drops on the drained wall; the crescent floats down with the level,
 thinner and rounder as it melts, and stands on the floor when the glass is empty; empty, a last film of the drink.

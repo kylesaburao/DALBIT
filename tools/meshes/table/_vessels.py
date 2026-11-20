@@ -89,7 +89,8 @@ ICE_CANT = 20
 CRESCENT_STEPS = 24  # sections along the crescent of ice
 CRESCENT_SIDES = 16  # round each section
 CRESCENT_SQUARE = 3.0  # a fresh crescent's section: a superellipse this square (2 is an ellipse)
-CRESCENT_FLOAT = 0.2  # the share of a floating crescent's height under the drink: the opaque drink hides the rest
+CRESCENT_FLOAT = 0.05  # the share of a floating crescent's height under the drink: its foot just dips in, so the
+# opaque drink hides none of its curve (deeper, only its two horns show)
 # ---- the footed vessels
 BOWL_RINGS = 28  # rings up a bowl's curve
 BOWL_EASE = 1.6  # rings crowd toward the bowl's foot, where it curves most
@@ -107,6 +108,8 @@ LIQ_EASE = 1.4  # crowding toward its bottom, where a round bowl curves most
 BEAD_METAL = 1.6  # bead size on the brass over the house size
 POOL = 0.006  # studs, the lees or tea left on an empty bowl's floor
 COAT = (0.55, 0.0)  # how much of the drained wall a drink coats: makgeolli's milky coat, barley tea none
+COAT_FILM = (0.05, 0.22)  # a coat's opacity: the thin film between its streaks and in them, so the brass shows
+LEES = (0.6, 0.3, 0.75)  # settled lees: a puddle this share of the floor's radius, patchy from this opacity to that
 TIDE_W = 0.002  # studs, the half height of a tide line where the level stood
 GRAINS = 2  # roasted barley grains left in an empty tea cup
 GRAIN = (0.007, 0.0035)  # studs, a grain's half length and half width
@@ -119,6 +122,8 @@ SPOUT_RINGS = 20
 SPOUT_TAPER = (1.35, 0.8)  # the spout's radius at its root and at its tip, over the parts rod's
 SPOUT_WALL = 0.28  # the mouth's wall, a share of the tip radius
 SPOUT_DEPTH = 0.15  # how far the hollow mouth reaches back, a share of the spout's length
+STRETCH = (0.5, 2.0)  # the bounds a spout's stretch is searched in (its In->Out line's length over the parts')
+BISECT = 40  # bisection steps: far finer than a stud's thousandth over that range
 TUBE_SIDES = 20
 HANDLE_RINGS = 28
 STRAP = (0.8, 1.35)  # a pot's strap handle: its thickness and width over the parts rod's radius
@@ -487,7 +492,8 @@ def residue(ctx, rgb, lo, hi, tides, coat):
     if coat > 0:
         streak = ck.noise(mat, UNIT, 70.0, detail=3.0, stretch=(1.0, 1.0, 0.08))
         cover = ck.remap(mat, streak, 0.5 - coat * 0.3, 0.5 + coat * 0.1, 0.0, 1.0, smooth=True)
-        a = ck.math_op(mat, "MULTIPLY", ck.math_op(mat, "ADD", 0.25, ck.math_op(mat, "MULTIPLY", cover, 0.6)),
+        film = ck.math_op(mat, "ADD", COAT_FILM[0], ck.math_op(mat, "MULTIPLY", cover, COAT_FILM[1] - COAT_FILM[0]))
+        a = ck.math_op(mat, "MULTIPLY", film,
                        ck.math_op(mat, "MULTIPLY", ck.height(mat, UNIT, lo, lo + 0.004),
                                   ck.height(mat, UNIT, hi + 0.003, hi)))
     for y in tides:
@@ -540,14 +546,25 @@ def fizz(ctx, finish, top, density, seed):
     return mat
 
 
-def lees(ctx, rgb):
-    """Settled makgeolli lees: the drink's colour, a little paler and thicker, grainy with rice."""
-    mat = _mat("Lees", materials.linear_rgba(rgb), 0.35)
+def lees(ctx, rgb, r):
+    """Settled makgeolli lees in a puddle of radius r round the axis: the drink's colour, a little paler and thicker,
+    grainy with rice, patchy (LEES opacities) and fading out toward its edge, so the brass floor shows round it."""
+    mat = _mat("Lees", materials.linear_rgba(rgb), 0.35, alpha=True)
     ck.shift(mat, 1.0, value=0.1, sat=-0.1)
     ck.speckle(mat, UNIT, 300.0, 0.18, 0.2, sat=-0.2)
     ck.speckle(mat, UNIT, 180.0, 0.06, -0.15)
     ck.mottle(mat, UNIT, 60.0, 0.06)
     ck.bump(mat, ck.noise(mat, UNIT, 260.0, detail=3.0), 0.5, 0.0006, UNIT)
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    tc = nodes.new("ShaderNodeTexCoord")
+    sep = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    d = ck.math_op(mat, "SQRT", ck.math_op(mat, "ADD", ck.math_op(mat, "POWER", sep.outputs["X"], 2.0, clamp=False),
+                                           ck.math_op(mat, "POWER", sep.outputs["Y"], 2.0, clamp=False),
+                                           clamp=False), clamp=False)
+    edge = ck.remap(mat, d, r * 0.55, r, 1.0, 0.0, smooth=True)
+    patch = ck.remap(mat, ck.noise(mat, UNIT, 45.0, detail=3.0), 0.35, 0.65, LEES[1], LEES[2], smooth=True)
+    _alpha(mat, ck.math_op(mat, "MULTIPLY", edge, patch))
     return mat
 
 
@@ -738,7 +755,7 @@ def _crescent(name, cr, base_y, melt, square):
 
 
 def _crescents(ctx, cr, vessel, levels, first, finish):
-    """The crescent per stage: floating upright at the level with only CRESCENT_FLOAT of it under the opaque drink,
+    """The crescent per stage: riding upright on the drink, only CRESCENT_FLOAT of it under the opaque surface,
     falling with it and thinner as it melts; on the empty stage standing on the floor."""
     out = []
     rise = cr["R"] * (1 - math.cos(math.radians(cr["Half"])))  # its foot to its horns' tips
@@ -796,11 +813,13 @@ def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segmen
 
 # ---------------------------------------------------------------- the straight glasses
 
-def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS, fizzy=False):
+def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS, fizzy=False, clear=0.0, cold=COLD_GLASS):
     """A straight glass of Kit.Food.Models[key] (Highball, Tall, Rocks): FoodDrinks.straightGlass's thick base, tapered
     wall and rolled rim as one turned glass (fluted round its base when `flutes`), its drink, its ice (cubes, or the
     crescent), the glow stick when the dump stands one in it, a neutral overlay per stage (with the bubbles of a
-    `fizzy` drink) and the drink's last film."""
+    `fizzy` drink, condensation as dense as `cold`) and the drink's last film. clear: the wall's colour moved this
+    share darker above the floor: the see-through glass lays its colour over the drink behind it, and the house glass's
+    pale colour greys a dark drink."""
     v = models(ctx, key)
     bottom, top = gw.span(ctx)
     r_top = v["R"] + v["LipR"]  # the rim's outside, as the parts lip ring reaches
@@ -817,7 +836,10 @@ def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS, fizzy=False):
     if flutes:
         assert segments % (4 * flutes) == 0, "%s: %d segments do not carry %d flutes" % (ctx.id, segments, flutes)
         gw.knurl(body, flutes, v["Wall"] * FLUTE_DEPTH, 0.0, flute_top)
-    gw.assign(gw.final_uvs(body), look.glass(ctx, glass_finish, vessel.floor))
+    glass = look.glass(ctx, glass_finish, vessel.floor)
+    if clear:
+        ck.shift(glass, ck.height(glass, UNIT, vessel.floor - v["Wall"], vessel.floor), value=-clear)
+    gw.assign(gw.final_uvs(body), glass)
     out = [ctx.tag(body, ROLE_SOLID, own_maps=True, **_tag_body(ctx, body, WARE_GLASS, glass_finish))]
 
     drink = gw.liquid(ctx.mesh_name("Fill"), vessel, bottom, top, FILL_GAP, segments=segments)
@@ -839,7 +861,7 @@ def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS, fizzy=False):
         out.append(ctx.tag(rod, ROLE_GLOW, finish=stick[0]["finish"]))
 
     heel = vessel.outer[0][1]
-    for stage, parts in _glass_wet(ctx, vessel, heel, v["LipT"], glass_finish, levels, first, COLD_GLASS, 1.0,
+    for stage, parts in _glass_wet(ctx, vessel, heel, v["LipT"], glass_finish, levels, first, cold, 1.0,
                                    segments, gw.WALL_RINGS, fizzy=fizzy):
         out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], parts))
     out.append(_film(ctx, film, vessel.inner, vessel.floor, FILM_T, segments))
@@ -968,7 +990,10 @@ def _ware_stages(ctx, vessel, ware, levels, segments):
             parts.append(gw.assign(coat_mesh, residue(ctx, rgb, lo, full_level, tides, coat)))
         if value <= 0:
             pool = kit.fill("Pool", vessel.inner, vessel.floor + POOL, FILL_GAP, segments=segments)
-            parts.append(gw.assign(pool, lees(ctx, rgb) if coat > 0 else look.film(ctx, rgb, opacity=0.85)))
+            if coat > 0:
+                parts.append(gw.assign(pool, lees(ctx, rgb, kit.radius_at(vessel.inner, vessel.floor) * LEES[0])))
+            else:
+                parts.append(gw.assign(pool, look.film(ctx, rgb, opacity=0.85)))
             if not CHILLED[ware]:
                 parts += _grains(ctx, vessel, rgb)
         if parts:
@@ -1044,13 +1069,13 @@ def _lid(name, v, top, opening, knob, clear=None):
     return obj
 
 
-def _spout_path(v, bend):
-    """The spout's centre line, Blender x-z plane: from inside the belly (Spout.In, Z0) to its tip (Out, Z1), bowed
-    up by `bend` of its length (a quadratic curve)."""
+def _spout_path(v, bend, stretch=1.0):
+    """The spout's centre line, Blender x-z plane: from inside the belly (Spout.In, Z0) toward its tip (Out, Z1), its
+    tip `stretch` times as far along that line, bowed up by `bend` of its length (a quadratic curve)."""
     sp = v["Spout"]
     a = mathutils.Vector((sp["In"], 0.0, sp["Z0"]))
-    b = mathutils.Vector((sp["Out"], 0.0, sp["Z1"]))
-    d = b - a
+    d = (mathutils.Vector((sp["Out"], 0.0, sp["Z1"])) - a) * stretch
+    b = a + d
     lift = mathutils.Vector((-d.z, 0.0, d.x)).normalized() * d.length * bend
     c = a + d * 0.6 + lift
 
@@ -1059,10 +1084,37 @@ def _spout_path(v, bend):
     return path
 
 
-def _spout(name, v, bend):
+def _tip_reach(path, r_tip):
+    """How far along +x a spout's open tip reaches: its end point plus its rim's radius across its tangent."""
+    tan = (path(1.0) - path(1.0 - 1e-3)).normalized()
+    return path(1.0).x + r_tip * math.sqrt(max(1.0 - tan.x ** 2, 0.0))
+
+
+def _piece_reach(piece):
+    """How far along +x a dumped cylinder reaches: its farther end plus its radius across its axis."""
+    a, b = _piece_axis(piece)
+    u = (b - a).normalized()
+    return max(a.x, b.x) + gw.radius(piece) * math.sqrt(max(1.0 - u.x ** 2, 0.0))
+
+
+def _spout_stretch(v, bend, target):
+    """The stretch of _spout_path at which the bowed spout's tip reaches `target` along +x (the parts Spout's reach:
+    bowing it shortens its reach), by bisection over STRETCH."""
+    r_tip = v["Spout"]["R"] * SPOUT_TAPER[1]
+    lo, hi = STRETCH
+    for _ in range(BISECT):
+        mid = (lo + hi) / 2
+        if _tip_reach(_spout_path(v, bend, mid), r_tip) < target:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def _spout(name, v, bend, stretch):
     """A tapered spout along _spout_path with a hollow mouth: its wall SPOUT_WALL of the tip thick, open SPOUT_DEPTH of
     its length back."""
-    path = _spout_path(v, bend)
+    path = _spout_path(v, bend, stretch)
     r0, r1 = v["Spout"]["R"] * SPOUT_TAPER[0], v["Spout"]["R"] * SPOUT_TAPER[1]
 
     def r(t):
@@ -1189,7 +1241,7 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
     h = v["Handle"]
     clear = h["Z"] + h["Rise"] - 2 * h["Rod"] if handle == HANDLE_BAIL else None
     parts = [body, gw.assign(_lid("Lid", v, top, opening, ctx.piece("Knob"), clear), plain)]
-    spout, path, r = _spout("Spout", v, spout_bend)
+    spout, path, r = _spout("Spout", v, spout_bend, _spout_stretch(v, spout_bend, _piece_reach(ctx.piece("Spout"))))
     parts.append(gw.assign(spout, plain))
     parts += _handle("Handle", v, handle, line, plain)
     whole = gw.join(ctx.mesh_name("Body"), parts)
