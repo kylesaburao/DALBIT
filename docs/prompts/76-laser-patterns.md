@@ -174,3 +174,9 @@ the 187 are definitely not "drops". This song is not that extreme. The analysis 
     song's real drops.
     The user (2026-11-19): "Don't do a tiny patch over what might be a fundamentally invalid algorithm for scanning
     music." The fix judges the analysis method itself first; a threshold tweak counts only if the method is sound.
+28. **Track analysis replaced** (the user, 2026-11-19, on lasers' Fable analysis: today's method cuts on rms alone and
+    paints every kick return as a whole-section drop, 44% of all bars): the replacement design (per-track groove level,
+    full and low runs, drops only after a real breakdown, builds from a breakdown's rising end, phrase phase from a vote
+    of kick returns). Answers: minimum breakdown "8 bars (Recommended)"; drop length "8 bars (Recommended)"; a track that
+    never breaks down gets "One drop at their peak (Recommended)" (one 8-bar drop at its loudest full run); audio "Logs for
+    now (Recommended)": built on the 3-band logs; the 7 weak-kick tracks keep a basic version until audio files exist.
