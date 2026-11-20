@@ -203,9 +203,10 @@ prepares a batch (or the director) uploads it itself through Studio's `open_clou
 `request: {assetType, displayName: <upload name>, description: <upload name>, creationContext: {creator: {groupId:
 "802018614"}}}` (802018614 is the DALBIT group, MOONLIGHT's owner); then poll `GET /assets/v1/operations/<id>` until
 `done`, which gives the asset id and its moderation state. PNGs are `Image`; an FBX is `Model`, and its MeshId comes
-from idfill's Studio snippet. Record each id in the folder's `upload_ids.tsv` (`tools/rs/bin/idfill`). The folder must
-be under an upload directory the user approved in Studio's MCP Permissions; a refusal goes to the user. Animations keep
-their own route below until the API is proven for them.
+from idfill's Studio snippet; an animation is `Animation`, from its `studio/anim/out/<name>/*.rbxmx` with
+`contentType: "model/x-rbxm"` (the user, 2026-11-20: "Do it for animations too"). Record each id in the folder's `upload_ids.tsv` (`tools/rs/bin/idfill`). The file must
+be under an upload directory the user approved in Studio's MCP Permissions; a refusal goes to the user (never copy or
+move a file to get round it).
   When the two differ, the upload item in `USER_REQUIRED_ACTIONS.md` lists both.
 
 ## Materials and geometry
