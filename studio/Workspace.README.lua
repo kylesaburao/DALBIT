@@ -9335,10 +9335,10 @@ Meshes        Cosmetics are built from parts until an item's meshes are
               and the boutique and vitrine displays. An item with no entry,
               with ids not all set, or with no template folder or a mesh
               missing from it shows its parts version (one warning per item for
-              the last two); an item built before its template is ready stays
-              parts until it is worn or shown again, and the displays rebuild
-              on onReady. This path is unverified until the Studio build and
-              the Play run.
+              the last two). The first get of an item clones its template
+              inline, so an item shows its meshes the first time it is worn or
+              shown. The constructor ran in TestPlace3 (44 items, 75 meshes, 57
+              SurfaceAppearances) and the Play there showed the meshes.
 ProfileApi    ServerScriptService.DalbitProfile.ProfileApi is the profile's
               owner API for other server systems (the goals, the titles). Signals
               granted, loaded, stat, purchased; grants grantFixed (never
