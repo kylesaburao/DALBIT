@@ -1,5 +1,46 @@
 # lasers: the laser and show engine, and the stadium's interior lighting zone
 
+## State (2026-11-19, director session dir6)
+
+- **Live on main:** the flash hold and stadium drop fix (brief 76 items 24 and 25) as f01823851; the scene data
+  regenerated at 642bd5099; Rust `numerics generate` replacing generate_numerics.py (079640889..6445f4530).
+- **Track structure analysis (brief 76 items 26 to 29), live at 91aa777a8.**
+  - `tools/rs/trackanalysis` labels sections from bar features (rms, bass, mid, high and a beat-rate kick) against each
+    track's own groove level (its 75th percentile).
+  - A breakdown is a low run of 8 bars or more; a shorter low run is a fill and merges into main.
+  - A drop is the first 8 bars of a full run after a breakdown or after an intro of 8 bars or more; the rest of that run
+    is main.
+  - A track that never breaks down drops at its peak: the loudest 8 bars of its loudest full run, snapped to a phrase
+    line within 1 dB. Show/DropFallback is deleted.
+  - The phrase phase comes from a vote of the kick returns.
+  - Level-only tracks ignore the kick: the 7 weak-kick tracks (VoltageEuphoria, ReactorSurge, IgniteTheHorizon,
+    EtherealHardstyle, UndergroundRave, TechnoRave, RisingBeyondTheStars) and PlainHardstyle (a striped kick).
+  - All 39 tracks: drop 43.6% to 11.2%, main 45.7% to 57.9%, calm 10.0% to 28.0%. Dark Techno has one drop, at 236 s.
+  - Against the hand cue maps, 60 of 62 drop moments hit within one bar. The two misses (TechnoPulse 30.5 s,
+    AcidWasteland 114.7 s) were accepted by the director.
+  - TrackCues fires a Break only when a breakdown or outro run starts.
+  - LaserField leaves a target at its own laser's foot dark without a warning.
+  - RaveShow lands a ledge head's missed beam on its other floor.
+  - The calm look stays as it is (the user, item 29).
+  - The TestPlace Play at ea1f67c79, run by a playtest agent (sonnet), passed the drop, the groove and the console.
+  - The design is the analyst's (fable); the build is an implementer's (fable).
+- **Leftovers:**
+  - `rave_runner`'s `WASH_FROM` (studio/club/tests/rave_runner.luau:59) is a fixed sample time tied to today's labels;
+    it moves on the next analysis change.
+  - `laser_engine_named`'s lone-group check and `laser_fit` scan ECLIPSE's track list for their first case, not main's
+    one sampled track.
+  - For the user's ear (no Play case):
+    - over-calm tracks: RisingBeyondTheStars 93 of 140 bars calm, LegendaryHardstyle 74 of 118, StadiumHardstyle 69
+      of 134, OverdriveRave 67 of 149, GlassHorizon 42 of 78;
+    - UndergroundRave reads 194 or 97 bpm and the logs can't tell which (at 97 its drop is 4 real bars);
+    - StadiumRave's peak drop sits at its start (0.84 s), by the rule.
+  - The profile-inputs.json files under 45-precomputed-shows still list DropFallback; profile_prepare.py writes them
+    as recorded hash lists.
+  - Not built: the Foote novelty pass; RaveShow's blend-target floor (it needs ShowCore's private transition windows);
+    the audio-file route (the user would supply the files).
+- **Worktrees:** structure, structure-cues and structure-land are removed. `structure-notes/` beside the repo holds
+  the final analysis report.
+
 ## Pause record (2026-11-18, closeout for director session d2)
 
 - **Brief 76 is live on main** (78809b4f7, landed by d2; gate ALL PASS). Item 13's Play ran in TestPlace6 at
@@ -55,6 +96,8 @@ rapid firing, tower shapes) and `docs/builders/b6-club.md` (the club and stadium
 
 ## Area
 
+- The track structure analysis (`tools/rs/trackanalysis`) and its generated TrackData and HallTrackData (brief 76
+  items 26 to 29).
 - The laser engine on both venues: `studio/club/client/Show/Laser/` (LaserScore, LaserNames, the fan, group and venue
   shapes, LaserFrame, LaserDraw, LaserPlan*, LaserField*), `Kit.LaserEngine`, `Kit.LaserTracks`.
 - The per-emitter flash limit for lasers and lamps: `Kit.Detail.FLASH_CAP_RATE`, `Kit.ClubLife.Show.Flash`,
