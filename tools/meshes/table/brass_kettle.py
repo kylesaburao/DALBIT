@@ -1,10 +1,11 @@
 """The makgeolli kettle (recipe BrassKettle; it pours into brass bowls): a squat pear-bellied kettle of turned and
 hammered brass on a foot ring, a domed lid with a knob, a straight spout and a wire bail over the lid between two lugs.
-The drink is unseen inside (its liquid mesh still moves with setFill). Stages by fill (shots): chilled, beads of
-condensation stand all over the polished belly (no level shows through the opaque brass), thinning as it warms; once
-poured, a milky drop at the spout's mouth and its trail under the spout, and one more milky dribble down the belly
-under the spout per pour (the newest wet, the older ones dried); empty, the last sparse beads, the dried trail and
-dribbles.
+The drink is unseen inside (its liquid mesh still moves with setFill). Stages by fill (shots): chilled, raised glossy
+beads of condensation stand on the polished belly, crowding toward the shoulder (no level shows through the opaque
+brass), thinning as it warms; once
+poured, a milky drop at the spout's mouth and its trail under the spout, and one translucent milky run down the belly
+under the spout, longer with each pour, ending in a bead; empty, the last sparse beads, the dried trail and the run
+dried to a thin film.
 
 Meshes: the kettle (body, lid, spout, bail and lugs), the drink (liquid), one overlay per stage. Sizes from
 Kit.Food.Models.Kettle."""
