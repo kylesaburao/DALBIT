@@ -115,6 +115,9 @@ account with write access to the repository; a claude.ai login on a plan with Re
      `.\mbridge.exe serve --port 44890 -- cmd.exe /c "%LOCALAPPDATA%\Roblox\mcp.bat"` and leave it running. It prints
      `mbridge: listening on 127.0.0.1:44890, serving cmd.exe /c %LOCALAPPDATA%\Roblox\mcp.bat`.
    - If Windows asks to allow it through the firewall, it needs no access: the bridge listens on this computer only.
+   - A Claude session run in WSL itself (not in the container) needs no bridge: WSL starts Windows programs, so its
+     Studio MCP server is `cmd.exe /c "%LOCALAPPDATA%\Roblox\mcp.bat"` with the working folder under `/mnt/c` (cmd.exe
+     warns on a WSL path). Proved on the desktop 2026-11-20 (initialize answered `RobloxStudio 1.0.0`).
 10. **Rojo to Studio.** The desktop serves TestPlace4 to TestPlace8 ([two-machines.md](two-machines.md)). For the proof,
     TestPlace4 is enough.
     - In the container, run `git worktree add --detach "$MOONLIGHT_ROOT/k-bbq-roblox-testplace4" origin/main`, then
