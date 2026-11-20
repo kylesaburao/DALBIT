@@ -1,7 +1,7 @@
 //! A test file that is new in the working tree, not yet added to git, is a suite: it is listed for its own change and
 //! for a change to the module it requires. Discovery that lists only git's tracked files misses it, so the answer for
 //! its module is "run the full suite" (nothing found reads the new file) and the new test is never named. Each test
-//! runs the tool on a temporary git repo, with a hold file that doesn't exist.
+//! runs the tool on a temporary git repo.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;
@@ -17,7 +17,6 @@ const MODULE: &str = "studio/x/Mod.luau";
 const OLD_TEST: &str = "studio/x/tests/old.luau";
 const NEW_TEST: &str = "studio/x/tests/new.luau";
 const NEW_NAME: &str = "x/tests/new.luau";
-const HOLD_FILE: &str = "no-hold.json";
 
 fn git(dir: &Path, args: &[&str]) {
     let out = Command::new("git").args(args).current_dir(dir).output().unwrap();
@@ -53,11 +52,7 @@ fn repo(name: &str) -> PathBuf {
 
 /// The first line which_suites prints for the diff from HEAD to the working tree in `dir`.
 fn run_line(dir: &Path) -> String {
-    let hold = dir.join(HOLD_FILE).to_string_lossy().into_owned();
-    let place = Place {
-        cwd: dir,
-        hold_file: &hold,
-    };
+    let place = Place { cwd: dir };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = main_with("which_suites", &["HEAD".to_owned()], &place, &mut out, &mut err);
     assert_eq!(code, EXIT_OK, "{}", String::from_utf8_lossy(&err));

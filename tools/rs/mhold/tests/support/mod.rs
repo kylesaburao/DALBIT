@@ -1,5 +1,5 @@
-//! Shared helpers for mhold's tests: a fresh folder per test under the target's temp dir (the pool and landing queue
-//! live there, never at the machine's paths), the binary with a clean environment, and a child's stdout lines read on a
+//! Shared helpers for mhold's tests: a fresh folder per test under the target's temp dir (the pool lives
+//! there, never at the machine's path), the binary with a clean environment, and a child's stdout lines read on a
 //! thread so a test waits on them with a hang guard only.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
@@ -11,7 +11,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
 
-use common::machine_lock::{LANDING_LOCK_ENV, LOCK_HELD_ENV, LOCK_SLOTS_ENV, POOL_FILE_ENV};
+use common::machine_lock::{LOCK_HELD_ENV, LOCK_SLOTS_ENV, POOL_FILE_ENV};
 use mhold::caps::CAPPED_ENVS;
 
 /// A hang guard, not a verdict: far beyond any load, so a wait that reaches it has hung.
@@ -29,13 +29,12 @@ pub fn test_dir(name: &str) -> PathBuf {
     dir
 }
 
-/// The binary with the test's own pool and landing queue in `dir`, and none of the hold's variables inherited from
+/// The binary with the test's own pool in `dir`, and none of the hold's variables inherited from
 /// the test's own environment (`check.sh` runs the tests under a hold).
 pub fn mhold(dir: &Path) -> Command {
     let mut command = Command::new(BIN);
     command
         .env(POOL_FILE_ENV, dir.join("pool.lock"))
-        .env(LANDING_LOCK_ENV, dir.join("landing.lock"))
         .env_remove(LOCK_HELD_ENV)
         .env_remove(LOCK_SLOTS_ENV)
         .stdin(Stdio::piped())

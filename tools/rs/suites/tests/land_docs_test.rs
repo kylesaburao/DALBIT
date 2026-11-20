@@ -1,21 +1,17 @@
 //! `tools/land.sh`'s docs-only landing, end to end on a fixture: a bare origin, a main checkout and a worktree on branch
-//! `feature` holding one commit, with stubs for the gate, which_suites, the suites, the hold reader and the landing
-//! lock's holder, each recording its calls (the holder prints land.sh's own LANDING_TAKEN and holds until its stdin
-//! ends, so the real mhold and the machine's landing queue are never touched). The driver sources land.sh's functions
-//! (every line before its trap loop) and points its tool constants at the stubs, as `land_rebaseline_test` does; the
-//! real gate is never run. The summary's two docs-only lines are read from land.sh rather
-//! than copied.
+//! `feature` holding one commit, with stubs for the gate, which_suites and the suites, each recording its calls. The
+//! driver sources land.sh's functions (every line before its trap loop) and points its tool constants at the stubs, as
+//! `land_rebaseline_test` does; the real gate is never run. The summary's two docs-only lines are read from land.sh
+//! rather than copied.
 //!
 //! - `a_docs_only_range_lands_with_no_gate_or_suites`: a range of docs/ .md files lands (origin's main is the branch
-//!   head) with no stub called (the landing lock's holder included), and the summary's suites and gate lines say the
-//!   range is docs-only.
+//!   head) with no stub called, and the summary's suites and gate lines say the range is docs-only.
 //! - `a_design_render_range_lands_with_no_gate_or_suites`: a range of only .svg and .png renders under docs/, and one
 //!   of a docs/ .md beside a .png render, each lands the same way.
 //! - `a_docs_only_dry_run_stops_before_the_push`: the dry run leaves origin's main where it was and calls no stub.
 //! - `a_mixed_range_runs_the_gate_and_suites`: one path that is not a docs/ .md, .svg or .png (a docs/ CSV, JSON, HTML
 //!   page, tool or script, the root README, a .png at the root or a .svg outside docs/) beside a docs/ .md takes the
-//!   full path: the hold reader, which_suites, the gate and the suites run; the dry run takes no landing lock, which
-//!   guards only the push.
+//!   full path: which_suites, the gate and the suites run.
 //! - `a_docs_folder_that_vanishes_needs_the_director`: deleting a docs folder's last file stops at step 2 with
 //!   "needs the director", with no stub called and nothing pushed.
 //!
@@ -40,9 +36,7 @@ const RENDER_SVG: &str = "docs/detail-notes/fitout/plan.svg";
 const RENDER_PNG: &str = "docs/detail-notes/fitout/plan.png";
 const BRANCH: &str = "feature";
 /// The stubs that record their calls, each to `<name>.calls` in the fixture's folder.
-const RECORDED: [&str; 5] = ["gate", "which", "suites", "hold", "landing"];
-/// The stubs a code range's dry run calls: every recorded one but the landing lock's holder.
-const CHECKS: [&str; 4] = ["gate", "which", "suites", "hold"];
+const RECORDED: [&str; 3] = ["gate", "which", "suites"];
 
 /// Sources land.sh's functions, points its tools at the stubs in `$2`, then lands: `zsh -c DRIVER land <land.sh>
 /// <stubs> <land.sh's arguments>`.
@@ -54,9 +48,6 @@ source =(sed '/^for sig in \$STOP_SIGNALS/,$d' $land_sh)
 GATE[1]=$stubs/gate
 WHICH=($stubs/which)
 RUN_LINE=$stubs/suites
-HOLD_READER=($stubs/hold)
-LANDING_HOLDER=($stubs/landing)
-export LANDING_TAKEN
 PLACES=$stubs/places.sh
 SHOW_GENERATOR=$stubs/generate.py
 RUST_OUTSIDE=$stubs/outside.txt
@@ -72,10 +63,6 @@ print -r -- "ALL PASS"
 /// which_suites: one listed suite, run through the suites stub beside it.
 const WHICH_BODY: &str = "print -r -- \"${0:h}/suites --only fixture/tests/run.luau\"\n";
 const SUITES_BODY: &str = "print -r -- \"PASS fixture/tests/run.luau\"\nprint -r -- \"DONE 1 passed, 0 failed\"\n";
-/// The landing lock's holder: says it holds the lock, and holds it until land.sh ends.
-const LANDING_BODY: &str = "print -r -- \"$LANDING_TAKEN\"\ncat > /dev/null\n";
-/// No hold.
-const HOLD_BODY: &str = "exit 0\n";
 /// places.sh's DIR table with no served checkout.
 const PLACES_STUB: &str = "DIR=(\n)\n";
 
@@ -179,8 +166,6 @@ fn fixture(name: &str, changes: &[Change]) -> Fixture {
     stub(&stubs.join("gate"), &format!("{RECORD}{GATE_BODY}"));
     stub(&stubs.join("which"), &format!("{RECORD}{WHICH_BODY}"));
     stub(&stubs.join("suites"), &format!("{RECORD}{SUITES_BODY}"));
-    stub(&stubs.join("hold"), &format!("{RECORD}{HOLD_BODY}"));
-    stub(&stubs.join("landing"), &format!("{RECORD}{LANDING_BODY}"));
     write(&stubs.join("places.sh"), PLACES_STUB);
     write(&stubs.join("generate.py"), "");
     // land.sh's list of the page sources outside tools/rs that its Rust check reads: none in the fixture.
@@ -314,7 +299,7 @@ fn a_mixed_range_runs_the_gate_and_suites() {
         );
         let landing = f.land(&["--dry-run", BRANCH]);
         assert_eq!(landing.code, 0, "{other}: {}", landing.out);
-        assert_eq!(f.called(), CHECKS, "{other}: {}", landing.out);
+        assert_eq!(f.called(), RECORDED, "{other}: {}", landing.out);
         assert!(landing.out.contains("gate: ALL PASS"), "{other}: {}", landing.out);
         assert!(
             landing.out.contains("suites: 1 passed, 0 failed"),

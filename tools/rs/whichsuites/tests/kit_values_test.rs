@@ -22,7 +22,6 @@ use std::process::Command;
 use whichsuites::consts::{KIT_ENTRY, KIT_MODULES, KIT_STUBS_HOST, ONLY, PLAN_FILE};
 use whichsuites::run::{EXIT_OK, Place, main_with};
 
-const HOLD_FILE: &str = "no-hold.json";
 /// The stubs' host: only its stub block is read.
 const STUBS_HOST: &str =
     "-- the fixture's stubs\n-- BEGIN STUBS\nscript = { Parent = { Plan = \"./Plan\" } }\n-- END STUBS\n";
@@ -147,11 +146,7 @@ fn commit(dir: &Path, files: &[(&str, &str)]) {
 
 /// The printed lines of the default selection in the repo.
 fn lines(dir: &Path) -> Vec<String> {
-    let hold = dir.join(HOLD_FILE).to_string_lossy().into_owned();
-    let place = Place {
-        cwd: dir,
-        hold_file: &hold,
-    };
+    let place = Place { cwd: dir };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = main_with("which_suites", &[], &place, &mut out, &mut err);
     assert_eq!(code, EXIT_OK, "{}", String::from_utf8_lossy(&err));

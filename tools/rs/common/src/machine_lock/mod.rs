@@ -20,12 +20,11 @@
 //! module. The multi-take constants ([`MULTI_SUFFIX`], [`MULTI_WAITING`]) are Rust only.
 //!
 //! Also Rust only: [`held_slots`] and [`LOCK_SLOTS_ENV`], how many slots a parent holds for its children, and
-//! [`POOL_FILE_ENV`] (`held`); and the machine's landing lock and its queue ([`LandingQueue`], `landing`).
+//! [`POOL_FILE_ENV`] (`held`).
 
 mod files;
 mod full_suite;
 mod held;
-mod landing;
 mod lines;
 mod multi;
 mod pool;
@@ -38,10 +37,6 @@ use std::process::Command;
 
 pub use full_suite::{hold_full_suite, probe_full_suite};
 pub use held::{HELD_SLOTS_UNSAID, LOCK_SLOTS_ENV, POOL_FILE_ENV, held_slots};
-pub use landing::{
-    LANDING_HOLDER, LANDING_LOCK, LANDING_LOCK_ENV, LANDING_POSITION, LANDING_QUEUE_SUFFIX, LandingQueue, Position,
-    Ticket, landing_holder,
-};
 pub use lines::{Lock, LockLine, lock_line};
 pub use multi::multi_path;
 pub use pool::{Pool, Slot, SlotGuard};

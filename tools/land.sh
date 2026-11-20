@@ -1,9 +1,8 @@
 #!/bin/zsh
 # Lands a builder's branch on main from the builder's own worktree (docs/BUILDER.md "Landing on main").
 #   tools/land.sh [--dry-run] [--director] <branch>
-#   tools/land.sh --prove <sha> <check.sh log>  (stamps <sha>'s tools/rs tree from an outside run; see step 3)
-# Run it as a Bash run_in_background job with a log (docs/BUILDER.md "Never block on long runs"). In order, stopping at
-# the first failure with one line:
+# Run it as a Bash run_in_background job with a log (docs/BUILDER.md "Never block on long runs"). It checks once on the
+# branch, then rebases and pushes at once; in order, stopping at the first failure with one line:
 #   1. git fetch, then rebase <branch> (checked out here, clean) onto origin/main's sha, pinned as the tested main
 #      (every worktree shares origin/main, so another landing's fetch moves it); a conflict aborts the rebase. The
 #      range is docs-only when it has files and every one matches DOCS_ONLY (a docs/ .md, .svg or .png);
@@ -15,34 +14,21 @@
 #      a docs folder that vanishes crashes the serve as well. Two things are only noted, as `note:` lines before step 3,
 #      and never stop: show data (the folders show generate.py's GENERATED_SINKS names, its manifests) and deletes and
 #      adds in one folder (named; the director runs the Source-size check after);
-#   3. the checks, outside the landing lock, on the rebased tip: tools/rs/bin/which_suites's list for the range and the
-#      hold's verdict (seconds); then the code-quality gate, once, as the plain `tools/rs/bin/code_quality` (it
-#      ratchets each file's counts against the merge-base of HEAD and origin/main, which on the rebased tip is
-#      origin/main's tip; docs/ops/gates.md "Code quality"), so a gate failure stops the landing before minutes of
-#      suites; then the listed suites,
-#      through tools/rs/bin/run_suites and its machine lock, with --log (suites.log.status and suites.log.times beside
-#      suites.log); then tools/rs/check.sh (fmt, clippy, test; fmt and test with no clippy when every changed
-#      tools/rs path is a crate's tests/ file, as checkset selects) when the range touches tools/rs/ or a page source
-#      in RUST_OUTSIDE (checkset's data map), which no suite checks, and never for a range that touches neither,
-#      skipped (`check.sh: proved at <tree> (<sha>)`) when HEAD's clean tools/rs tree has a stamp in the git common
-#      dir's PROVED_STAMPS folder and the range changes no RUST_OUTSIDE source (a stamp proves only that tree); a
-#      pass on a clean tree writes that stamp (`<sha> <date> <log>`, atomically), and so does --prove for an outside
-#      run's log with a `check.sh: PASS` line, no FAIL line, and <sha>'s tree HEAD's.
-#      While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Landing during a hold") its line prints before step
-#      3; when which_suites' verdict is that the branch lands after the clear, it prints the verdict and stops with
-#      `STOPPED at step 3: hold: <held suites> (<setter>, <reason>)`; otherwise the listed suites run without the held
-#      ones (which_suites leaves them out), and the summary's suites line says so.
-#      A docs-only range skips this step and the hold reader, since no gate input or suite reads a docs/ .md, .svg or
-#      .png;
-#   4. --dry-run stops before this step. The machine's landing lock (one landing past its checks at a time, the rest
-#      queued in order; a waiting landing prints `landing queue: position N of M, held by <pid> <checkout> <branch>`
-#      as its place changes), held by tools/rs/bin/mhold land as land.sh's coprocess until land.sh ends, since its
-#      stdin is land.sh's pipe; a docs-only range takes none. Then git fetch; when main moved past the tested main
-#      (catch_up), a rebase onto it, and no suite, Rust check or gate reruns for what main changed. A clean rebase
-#      pushes at once; a conflict in any file stops, naming the files. Then git push origin <branch>:main, a fast-forward or nothing (never forced); a rejected push
-#      repeats the fetch, the catch-up and the push, up to PUSH_RETRIES retries. Once origin's main is the pushed sha,
-#      it deletes this worktree's own cargo target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry run or a failed
-#      landing keeps it;
+#   3. the checks on the rebased tip: tools/rs/bin/which_suites's list for the range (seconds); then the code-quality
+#      gate, once, as the plain `tools/rs/bin/code_quality` (it ratchets each file's counts against the merge-base of
+#      HEAD and origin/main, which on the rebased tip is origin/main's tip; docs/ops/gates.md "Code quality"), so a gate
+#      failure stops the landing before minutes of suites; then the listed suites, through tools/rs/bin/run_suites and
+#      its machine lock, with --log (suites.log.status and suites.log.times beside suites.log); then tools/rs/check.sh
+#      (fmt, clippy, test; fmt and test with no clippy when every changed tools/rs path is a crate's tests/ file, as
+#      checkset selects) when the range touches tools/rs/ or a page source in RUST_OUTSIDE (checkset's data map), which
+#      no suite checks, and never for a range that touches neither. A docs-only range skips this step, since no gate
+#      input or suite reads a docs/ .md, .svg or .png;
+#   4. --dry-run stops before this step. git fetch; when main moved past the tested main (catch_up), a rebase onto it,
+#      and no suite, Rust check or gate reruns for what main changed. A clean rebase pushes at once; a conflict in any
+#      file stops, naming the files. Then git push origin <branch>:main, a fast-forward or nothing (never forced); a
+#      rejected push repeats the fetch, the catch-up and the push, up to PUSH_RETRIES retries. Once origin's main is
+#      the pushed sha, it deletes this worktree's own cargo target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry
+#      run or a failed landing keeps it;
 #   5. a five-line summary: suites (and the Rust check), gate (for a docs-only range, DOCS_SUITES_LINE and
 #      DOCS_GATE_LINE), main's sha, what the director must do; after a push of a range that deletes and adds in one
 #      folder, then the disk side of the Source-size check (msizes, run here at the landed sha, its TSV in the logs
@@ -60,9 +46,6 @@ zmodload zsh/datetime  # EPOCHREALTIME, for a stop's grace period
 
 GATE=(tools/rs/bin/code_quality)  # ratchets against the merge-base with origin/main (docs/ops/gates.md "Code quality")
 WHICH=(tools/rs/bin/which_suites)  # builds the Rust tool from this checkout, then runs it
-LANDING_HOLDER=(tools/rs/bin/mhold)  # builds the landing lock's holder from this checkout, then runs it
-LANDING_TAKEN="landing lock taken"   # mhold's LANDING_TAKEN (tools/rs/mhold/src/land.rs): the lock is this landing's
-LANDING_ENDED="the landing lock's holder ended before it held the lock"
 RUN_LINE="tools/rs/bin/run_suites"  # builds the Rust runner from this checkout, then runs it
 NO_SUITES="no suites to run"
 FULL_REASON="run the full suite: "
@@ -82,19 +65,10 @@ RUST_TOOLS=tools/rs/
 RUST_CHECK=tools/rs/check.sh
 RUST_LOG=rust_check.log
 RUST_OUTSIDE=tools/rs/checkset/outside.txt  # the page sources outside tools/rs that check.sh checks, one per line
-PROVED_STAMPS="moonlight-proved"  # the stamps' folder in the git common dir, one file per proved tools/rs tree
-PROVED_AT="proved at "            # the summary's text for a skipped check, before the tree and the stamp's sha
-RUST_PASS="check.sh: PASS"        # check.sh's last line on a pass, which --prove needs in the log
-RUST_FAIL="check.sh: FAIL"        # the start of check.sh's line on a failure, which --prove refuses
-RUST_TESTED="test result: "      # cargo test's summary line: a stamp needs a run that tested at least one crate
 OWN_TARGET=tools/rs/target  # this worktree's cargo target, deleted after a push (a real folder, never a link)
 SIZE_NOTE="deletes and adds in "          # range_review's note that calls for the Source-size check
 SIZES=tools/rs/bin/msizes                 # the Source-size check's wrapper, in the checkout (tools/rs/README.md "msizes")
 SIZES_TSV=sizes.tsv                       # its disk TSV in the logs dir
-HOLD_READER=(python3 studio/gates/hold.py)  # prints the hold's line, or nothing; exits nonzero when it can't read it
-HOLD_SUMMARY_FLAG=--summary                 # hold.py's SUMMARY_FLAG: `<held suites> (<setter>, <reason>)`
-HOLD_WAITS="hold verdict: lands after the clear: "  # which_suites' VERDICT_WAITS (its hold.rs), before the reason
-HOLD_LEFT_OUT="hold: left out "                     # which_suites' LEFT_OUT, before the pick's name
 NEW_GROUP=(python3 -c 'import os, sys; os.setpgid(0, 0); os.execvp(sys.argv[1], sys.argv[1:])')  # runs its arguments as a group's leader
 STOP_GRACE_S=10       # a child's group's time to end on SIGTERM before it gets SIGKILL
 STOP_POLL_S=0.2       # how often a stop checks whether the children's groups have ended
@@ -246,76 +220,31 @@ read_outside() {  # $RUST_OUTSIDE's paths into the caller's `outside` array; non
   outside=(${(f)"$(< $RUST_OUTSIDE)"})
 }
 
-rust_check() {  # step 3's Rust half when the caller's tested..HEAD changes $RUST_TOOLS or a $RUST_OUTSIDE source:
-                # skipped when the clean HEAD tree of $RUST_TOOLS has a stamp and no $RUST_OUTSIDE source changed
-                # (a stamp proves only that tree), else $RUST_CHECK, stamped when it passes; adds to suites_line
-  local logs=$1 rc tree stamp proved
+rust_check() {  # step 3's Rust half: $RUST_CHECK when the caller's tested..HEAD changes $RUST_TOOLS or a $RUST_OUTSIDE
+                # source; adds to suites_line
+  local logs=$1 rc
   local -a outside
   read_outside || { stop 3 "$RUST_OUTSIDE can't be read"; return 1 }
   [[ -n $(git diff --name-only $tested HEAD -- $RUST_TOOLS $outside) ]] || return 0
-  if { (( ! $#outside )) || [[ -z $(git diff --name-only $tested HEAD -- $outside) ]] } \
-    && tree=$(git rev-parse -q --verify "HEAD:${RUST_TOOLS%/}") && [[ -z $(git status --porcelain -- $RUST_TOOLS) ]] \
-    && stamp=$(proved_dir)/$tree && [[ -f $stamp ]] && proved=$(head -1 $stamp) && [[ -n ${proved%% *} ]]; then
-    suites_line+="; $RUST_CHECK: $PROVED_AT$tree (${proved%% *})"
-    return 0
-  fi
   child ./$RUST_CHECK > $logs/$RUST_LOG 2>&1
   rc=$?
   if (( rc != 0 )); then
     stop 3 "$RUST_CHECK failed, exit $rc ($logs/$RUST_LOG)"
     return 1
   fi
-  stamp_tree HEAD $logs/$RUST_LOG > /dev/null 2>&1  # a stamp that can't be written leaves the next landing to run it
   suites_line+="; $RUST_CHECK: passed"
   return 0
 }
 
-proved_dir() {  # the stamps' folder, shared by every worktree of this repository
-  local common
-  common=$(git rev-parse --path-format=absolute --git-common-dir) || return 1
-  print -r -- $common/$PROVED_STAMPS
-}
-
-stamp_tree() {  # a stamp for $RUST_TOOLS at commit $1, which a check.sh pass logged at $2 proves, when this checkout's
-                # HEAD has the same tree and it's clean (untracked files included) and the run tested a crate (RUST_TESTED):
-                # `<sha> <date> <log>`, written atomically
-  local sha tree head dir tmp log=${2:A}
-  sha=$(git rev-parse -q --verify "$1^{commit}") || { print -r -- "not a commit: $1"; return 1 }
-  tree=$(git rev-parse -q --verify "$sha:${RUST_TOOLS%/}") || { print -r -- "$sha has no ${RUST_TOOLS%/}"; return 1 }
-  head=$(git rev-parse -q --verify "HEAD:${RUST_TOOLS%/}") || { print -r -- "HEAD has no ${RUST_TOOLS%/}"; return 1 }
-  [[ $head == $tree ]] || { print -r -- "$sha's ${RUST_TOOLS%/} tree $tree isn't HEAD's $head"; return 1 }
-  [[ -z $(git status --porcelain -- $RUST_TOOLS) ]] || { print -r -- "$RUST_TOOLS has uncommitted or untracked files"; return 1 }
-  grep -qF -- "$RUST_TESTED" $log || { print -r -- "$log tested no crate"; return 1 }
-  dir=$(proved_dir) && mkdir -p $dir && tmp=$(mktemp $dir/.$tree.XXXXXX) || { print -r -- "can't write in $dir"; return 1 }
-  if ! print -r -- "$sha $(date -u +%Y-%m-%dT%H:%M:%SZ) $log" > $tmp || ! mv -f $tmp $dir/$tree; then
-    rm -f -- $tmp
-    print -r -- "can't write $dir/$tree"
-    return 1
-  fi
-  print -r -- "$dir/$tree: $sha"
-}
-
-prove() {  # --prove: stamps commit $1's $RUST_TOOLS tree from an outside check.sh run's log $2 (stamp_tree's rules),
-           # refusing a log with no RUST_PASS line or with a RUST_FAIL line
-  [[ $# == 2 ]] || { print -r -- "usage: tools/land.sh --prove <sha> <check.sh log>"; return 2 }
-  [[ -f $2 ]] || { print -r -- "refused: no log at $2"; return 1 }
-  grep -qxF -- "$RUST_PASS" $2 || { print -r -- "refused: $2 has no '$RUST_PASS' line"; return 1 }
-  ! grep -qF -- "$RUST_FAIL" $2 || { print -r -- "refused: $2 has a '$RUST_FAIL' line"; return 1 }
-  local out
-  out=$(stamp_tree $1 $2) || { print -r -- "refused: $out"; return 1 }
-  print -r -- "proved: $out"
-}
-
-plan_suites() {  # which_suites for the caller's tested..HEAD and the hold's verdict; sets the caller's run (the
-                 # run_suites command, empty when none runs), its hold_note, and its suites_line when no suite runs
+plan_suites() {  # which_suites for the caller's tested..HEAD; sets the caller's run (the run_suites command, empty
+                 # when none runs) and its suites_line when no suite runs
   local logs=$1 plan
   run=()
   child ${WHICH[@]} $tested > $logs/which.txt 2>&1 || { stop 3 "which_suites failed ($logs/which.txt)"; return 1 }
-  hold_step $logs/which.txt || return 1
   plan=$(suite_plan $logs/which.txt)
   case $plan in
     RUN\ *) run=(${(z)plan#RUN }) ;;
-    NONE\ *) suites_line="suites: none (${plan#NONE })$hold_note" ;;
+    NONE\ *) suites_line="suites: none (${plan#NONE })" ;;
     *) stop 3 "which_suites printed an unexpected first line: ${plan#BAD }"; return 1 ;;
   esac
   return 0
@@ -335,37 +264,7 @@ listed_suites() {  # runs the caller's run (plan_suites), if any; sets the calle
   fi
   kind="listed by which_suites"
   [[ ${run[(Ie)--only]} == 0 ]] && kind="the full suite (which_suites: ${$(grep "^$FULL_REASON" $logs/which.txt)#$FULL_REASON})"
-  suites_line="suites: ${done_line#DONE } ($kind)$hold_note"
-}
-
-landing_lock() {  # the machine's landing lock for checkout $1's branch $2, held by a coprocess until land.sh ends; its
-                  # queue lines print as they come
-  local line
-  coproc ${LANDING_HOLDER[@]} land $1 $2
-  while read -r -p line; do
-    print -r -- $line
-    [[ $line == $LANDING_TAKEN ]] && return 0
-  done
-  stop 4 "$LANDING_ENDED (${LANDING_HOLDER[1]} land)"
-  return 1
-}
-
-hold_step() {  # under a hold, which_suites' output $1 -> a stop when its verdict waits, else the caller's hold_note
-  local out=$1 waits
-  local -a left
-  hold_note=""
-  waits=$(grep -m1 "^$HOLD_WAITS" $out)
-  if [[ -n $waits ]]; then
-    print -r -- $waits
-    stop 3 "hold: $(${HOLD_READER[@]} $HOLD_SUMMARY_FLAG)"
-    return 1
-  fi
-  left=(${(f)"$(grep "^$HOLD_LEFT_OUT" $out)"})
-  left=(${${left#$HOLD_LEFT_OUT}%%:*})
-  if [[ -n $(${HOLD_READER[@]}) ]]; then
-    hold_note="; during the hold on $(${HOLD_READER[@]} $HOLD_SUMMARY_FLAG), left out as held or reaching a held suite: ${(j:, :)left:-none}"
-  fi
-  return 0
+  suites_line="suites: ${done_line#DONE } ($kind)"
 }
 
 catch_up() {  # step 4, after a fetch: when origin's main moved past the caller's tested, rebases onto it with no
@@ -386,7 +285,6 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
 }
 
 land() {
-  [[ ${1-} == --prove ]] && { shift; prove "$@"; return $? }
   local dry=0 cleared=0 branch="" arg
   for arg in "$@"; do
     case $arg in
@@ -437,31 +335,25 @@ land() {
   fi
   for note in $notes; do print -r -- $note; done
 
-  local suites_line gate_line hold_note hold_line
+  local suites_line gate_line
   local -a run
   if (( docs )); then
     suites_line=$DOCS_SUITES_LINE
     gate_line=$DOCS_GATE_LINE
   else
-    # the hold, if any, before step 3 (docs/BUILDER.md "Landing during a hold")
-    hold_line=$(${HOLD_READER[@]}) || { stop 3 "the hold file can't be read: $hold_line"; return 1 }
-    [[ -n $hold_line ]] && print -r -- $hold_line
-
-    # 3. the checks, outside the landing lock: the plan and the hold's verdict first (seconds), then the gate, which
-    #    fails fast, then the suites and the Rust check
+    # 3. the checks: the plan first (seconds), then the gate, which fails fast, then the suites and the Rust check
     plan_suites $logs || return 1
     gate_step $logs || return 1
     listed_suites $logs || return 1
     rust_check $logs || return 1
   fi
 
-  # 4. the landing lock, then fetch, catch up with a moved main and push, fast-forward only
+  # 4. fetch, catch up with a moved main and push, fast-forward only
   local sha=$(git rev-parse HEAD) head_line main_line
   if (( dry )); then
     head_line="DRY RUN $branch: stopped before the push"
     main_line="main: unchanged at $(git rev-parse --short $tested); would be $sha"
   else
-    (( docs )) || landing_lock $top $branch || return 1
     local tries=0
     while true; do
       child git fetch -q origin || { stop 4 "git fetch origin failed"; return 1 }

@@ -6,7 +6,6 @@
 
 pub mod cases;
 pub mod compare;
-pub mod holds;
 
 use std::fs;
 use std::io::Write;
@@ -16,9 +15,8 @@ use std::time::Instant;
 
 use crate::error::Error;
 use crate::git::Git;
-use crate::hold::HOLD_FILE_ENV;
 use crate::py::text::splitlines;
-use cases::{Case, Edit, HoldFile, commit_case, docs_only, edit_cases, fixed_cases};
+use cases::{Case, Edit, commit_case, docs_only, edit_cases, fixed_cases};
 use compare::{Outcome, Timing, changed_lines, first_difference};
 
 /// The name both builds run under.
@@ -62,16 +60,12 @@ pub struct CaseResult {
     pub current_s: f64,
 }
 
-/// The hold file every case's runs read, beside the scratch worktree so it is never an untracked file in it.
-const HOLD_NAME: &str = "hold.json";
-
-/// Runs `program args` in `dir` with the hold file at `hold`, timed.
-fn timed(program: &Path, args: &[String], dir: &Path, hold: &Path) -> Result<(Outcome, f64), Error> {
+/// Runs `program args` in `dir`, timed.
+fn timed(program: &Path, args: &[String], dir: &Path) -> Result<(Outcome, f64), Error> {
     let start = Instant::now();
     let output = Command::new(program)
         .args(args)
         .current_dir(dir)
-        .env(HOLD_FILE_ENV, hold)
         .stdin(Stdio::null())
         .output()
         .map_err(|source| Error::Io {
@@ -124,7 +118,6 @@ fn all_cases(git: &Git, scratch: &Path, commits: usize) -> Result<Vec<Case>, Err
         &read("tools/rs/Cargo.toml")?,
         &read("docs/HANDOFF.md")?,
     ));
-    cases.extend(holds::hold_cases());
     cases.extend(commit_cases(git, commits)?);
     Ok(cases)
 }
@@ -168,24 +161,6 @@ fn io_error(path: &Path) -> impl FnOnce(std::io::Error) -> Error + '_ {
     }
 }
 
-/// Puts the case's hold file (or folder) at `hold`.
-fn place_hold(hold: &Path, file: Option<&HoldFile>) -> Result<(), Error> {
-    match file {
-        None => Ok(()),
-        Some(HoldFile::Text(text)) => fs::write(hold, text).map_err(io_error(hold)),
-        Some(HoldFile::Folder) => fs::create_dir(hold).map_err(io_error(hold)),
-    }
-}
-
-/// Removes what `place_hold` put at `hold`.
-fn clear_hold(hold: &Path, file: Option<&HoldFile>) -> Result<(), Error> {
-    match file {
-        None => Ok(()),
-        Some(HoldFile::Text(_)) => fs::remove_file(hold).map_err(io_error(hold)),
-        Some(HoldFile::Folder) => fs::remove_dir(hold).map_err(io_error(hold)),
-    }
-}
-
 /// The two builds' links.
 struct Links {
     reference: PathBuf,
@@ -218,12 +193,10 @@ impl Links {
 }
 
 /// Runs one case on both builds.
-fn run_case(case: &Case, scratch: &Path, links: &Links, hold: &Path) -> Result<CaseResult, Error> {
+fn run_case(case: &Case, scratch: &Path, links: &Links) -> Result<CaseResult, Error> {
     let restore = apply(scratch, &case.edits)?;
-    place_hold(hold, case.hold.as_ref())?;
-    let reference = timed(&links.reference, &case.args, scratch, hold);
-    let current = timed(&links.current, &case.args, scratch, hold);
-    clear_hold(hold, case.hold.as_ref())?;
+    let reference = timed(&links.reference, &case.args, scratch);
+    let current = timed(&links.current, &case.args, scratch);
     undo(restore)?;
     let ((reference, reference_s), (current, current_s)) = (reference?, current?);
     Ok(CaseResult {
@@ -241,7 +214,6 @@ pub fn run(config: &Config, out: &mut dyn Write) -> Result<Vec<CaseResult>, Erro
     let sha = crate::py::text::strip(&git.checked(&["rev-parse", "HEAD"])?).to_owned();
     let worktree = config.scratch.join("wt");
     let links = Links::make(config)?;
-    let hold = config.scratch.join(HOLD_NAME);
     git.checked(&["worktree", "add", "--detach", &worktree.to_string_lossy(), &sha])?;
     let results = all_cases(&git, &worktree, config.commits).and_then(|cases| {
         let io = |source| Error::Io {
@@ -251,7 +223,7 @@ pub fn run(config: &Config, out: &mut dyn Write) -> Result<Vec<CaseResult>, Erro
         writeln!(out, "sha {sha}, {} cases", cases.len()).map_err(io)?;
         let mut results = Vec::new();
         for case in &cases {
-            let result = run_case(case, &worktree, &links, &hold)?;
+            let result = run_case(case, &worktree, &links)?;
             let line = match &result.difference {
                 None => format!(
                     "SAME {} (reference {:.2}s, current {:.2}s)",

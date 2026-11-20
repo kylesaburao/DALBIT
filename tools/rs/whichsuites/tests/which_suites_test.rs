@@ -1,5 +1,5 @@
 //! which_suites on a small fixture tree, each test named for the failure it catches, plus one read of the real
-//! numerics README and manifest, of the real show data and of what selects the numerics' freshness check.
+//! numerics README and manifest and of what selects the numerics' freshness check.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -7,18 +7,14 @@ use std::path::PathBuf;
 
 use whichsuites::analyze::{Analysis, Tier, analyze};
 use whichsuites::buildread::NUMERICS_GENERATOR;
+use whichsuites::closures::suite_reach;
 use whichsuites::consts::{BUNDLE_RUNNER, FULL_ONLY, FULL_SUITE_FILES, KIT_SOURCE_FILE, ONLY, RUN_LINE};
-use whichsuites::consts::{NUMERICS_MANIFEST, NUMERICS_README, NUMERICS_SHOW_INPUTS};
+use whichsuites::consts::{NUMERICS_README, NUMERICS_SHOW_INPUTS};
 use whichsuites::consts::{RUST_CHECK, RUST_TOOLS_PREFIX, SHOW_KIT_READER};
 use whichsuites::disk::Disk;
-use whichsuites::hold::{self, Hold, VERDICT_LANDS, VERDICT_WAITS, WAITS_FULL};
-use whichsuites::holdreport::{
-    SHOW_GENERATOR, apply_hold, hold_blockers, show_data_prefixes, suite_reach, unreadable_input,
-};
 use whichsuites::kitmap::{self, KitChange};
 use whichsuites::numerics::read_numerics;
 use whichsuites::patterns::Patterns;
-use whichsuites::py::json;
 use whichsuites::py::path::normpath;
 use whichsuites::reads::Reader;
 use whichsuites::report::{numerics_lines, report_lines, rust_lines};
@@ -106,7 +102,7 @@ const DATA_SUITE: &str = "i/tests/reads_data.py";
 /// Runs b/tests/transitive.luau's script: it reaches that suite.
 const WRAPS: &str = "studio/i/tests/wraps.luau";
 const WRAPS_NAME: &str = "i/tests/wraps.luau";
-const HELD: &str = "b/tests/transitive.luau";
+const REACHED: &str = "b/tests/transitive.luau";
 
 fn rust_manifest() -> String {
     format!("{RUST_TOOLS_PREFIX}Cargo.toml")
@@ -607,106 +603,24 @@ fn rust_tools_are_checked_by_the_rust_check_alone() {
     );
 }
 
-fn held() -> Hold {
-    let text = format!(
-        "{{\"suites\": [\"{HELD}\"], \"user\": \"someone\", \"where\": \"/w\", \"reason\": \"why\", \"since\": \"now\", \"regen\": null}}"
-    );
-    hold::parse_hold(&json::loads(&text).unwrap()).unwrap()
-}
-
-fn hold_suites() -> Vec<(String, String)> {
+/// The fixture's suites with one that wraps REACHED: its closure reads REACHED's own script.
+fn wrapping_suites() -> Vec<(String, String)> {
     let mut list = suites();
     list.push((WRAPS_NAME.to_owned(), format!("luau {WRAPS}")));
     list
 }
 
 #[test]
-fn the_hold_leaves_out_held_and_reaching_suites() {
+fn a_suite_reaches_the_suite_its_closure_runs() {
     let f = Fixture::new();
-    let list = hold_suites();
-    let names: Vec<String> = list.iter().map(|(n, _)| n.clone()).collect();
+    let list = wrapping_suites();
     let tree = Tree::new(&f.source, &f.paths);
-    let result = f.analyze_with(&list, &[LEAF, NO_KIT], None);
-    let picked: Vec<String> = result.picks.iter().map(|p| p.name.clone()).collect();
-    let reach = suite_reach(&tree, &f.p, &list, &hold::selected_by(&picked, &names));
+    let names = BTreeSet::from([WRAPS_NAME.to_owned(), "c/tests/no_kit.luau".to_owned()]);
+    let reach = suite_reach(&tree, &f.p, &list, &names);
     assert!(
-        reach.get(WRAPS_NAME) == Some(&BTreeSet::from([HELD.to_owned()]))
+        reach.get(WRAPS_NAME) == Some(&BTreeSet::from([REACHED.to_owned()]))
             && reach.get("c/tests/no_kit.luau") == Some(&BTreeSet::new()),
-        "a held suite starts through a closure: {reach:?}"
-    );
-    let held = held();
-    let (kept, lines) = apply_hold(&result, &held, &reach, &names, &[]);
-    assert_eq!(
-        report_lines(&kept)[0],
-        format!("{RUN_LINE} {ONLY} c/tests/no_kit.luau"),
-        "the run line keeps a held suite"
-    );
-    let left: Vec<&String> = lines.iter().filter(|l| l.starts_with(hold::LEFT_OUT)).collect();
-    assert!(
-        left.len() == 2
-            && left.iter().any(|l| l.contains(&format!("{HELD} is held")))
-            && left
-                .iter()
-                .any(|l| l.contains(&format!("{WRAPS_NAME} reaches held {HELD}"))),
-        "a left-out suite says nothing of why: {left:?}"
-    );
-    assert_eq!(
-        lines[lines.len() - 2..],
-        [held.line(), VERDICT_LANDS.to_owned()],
-        "the hold's line and verdict"
-    );
-    let (_, lines) = apply_hold(&result, &held, &reach, &names, &[KIT_PATH.to_owned()]);
-    let last = lines.last().unwrap();
-    assert!(
-        last.starts_with(VERDICT_WAITS) && last.contains(KIT_PATH),
-        "a Kit path lands beside the hold: {last}"
-    );
-    let full = f.analyze_with(&list, &[BUNDLE_RUNNER], None);
-    let (_, lines) = apply_hold(&full, &held, &BTreeMap::new(), &names, &[]);
-    assert_eq!(
-        lines.last().unwrap(),
-        &format!("{VERDICT_WAITS}{WAITS_FULL}"),
-        "land.sh starts a refused full run"
-    );
-}
-
-#[test]
-fn hold_blockers_name_blocked_paths_and_unreadable_inputs() {
-    let f = Fixture::new();
-    let tree = Tree::new(&f.source, &f.paths);
-    let blocked = hold_blockers(
-        &tree,
-        &f.p,
-        &BTreeSet::from(["studio/context/x.py".to_owned(), LEAF.to_owned()]),
-    )
-    .unwrap();
-    assert!(
-        blocked.contains(&"studio/context/x.py".to_owned()) && !blocked.contains(&LEAF.to_owned()),
-        "{blocked:?}"
-    );
-    let blockers = hold_blockers(&tree, &f.p, &BTreeSet::from([LEAF.to_owned()])).unwrap();
-    assert_eq!(
-        blockers,
-        [unreadable_input(NUMERICS_MANIFEST), unreadable_input(SHOW_GENERATOR)],
-        "a missing manifest lets anything land"
-    );
-}
-
-#[test]
-fn the_real_show_data_is_show_data() {
-    let repo = repo();
-    let git = whichsuites::git::Git::new(std::path::Path::new(&repo));
-    let listed = git
-        .checked(&["ls-files", "--cached", "--others", "--exclude-standard"])
-        .unwrap();
-    let files: Vec<String> = listed.lines().map(str::to_owned).collect();
-    let disk = Disk::new(&repo);
-    let tree = Tree::new(&disk, &files);
-    let prefixes = show_data_prefixes(&tree, &Patterns::new().unwrap()).unwrap();
-    assert!(
-        prefixes.contains(&"studio/club/client/PreparedNumerics/".to_owned())
-            && prefixes.contains(&NUMERICS_MANIFEST.to_owned()),
-        "show data lands during a hold: {prefixes:?}"
+        "a suite started through a closure isn't reached: {reach:?}"
     );
 }
 
