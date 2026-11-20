@@ -9,4 +9,4 @@ TEX_SIZE = _morsel.TEX_SIZE
 
 
 def build(ctx):
-    return _morsel.plated_stages(ctx)
+    return _morsel.plated_stages(ctx, cut=_morsel.WHOLE)

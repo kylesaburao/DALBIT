@@ -1,12 +1,13 @@
 """One bite of a plated dish held up (recipe Morsel; the dump's morsel_hotteok): a wedge of sweet filled pancake
 (hotteok), built by the dish's own modeller (m3) through table/_morsel.py, one mesh per bite stage, bitten (n - k) / n;
-gone at b0. A held pinch of hotteok is a wedge torn off it (b2 is the whole wedge). The bite's cut face shows the
-pancake in section: chewy dough above and below, the brown-sugar syrup filling between (_morsel.layered_inside)."""
+gone at b0. A held pinch of hotteok is a wedge torn off it (b2 is the whole wedge). Its two cut sides (the faces m3's
+slab marks CUT) and the bite's cut face show the pancake in section: chewy dough above and below, the brown-sugar
+syrup filling between (_morsel.layered_inside)."""
 import importlib
 
 import numpy as np
 
-from . import _morsel
+from . import _morsel, _plated_food
 
 ITEM_ID = "morsel_hotteok"
 NAME = "SweetPancakeBite"
@@ -34,6 +35,13 @@ def build(ctx):
 
     def make(name):
         obj, _ = _morsel.plated_piece(ctx, name)
-        return obj, _morsel.layered_inside(name + "Section", list(dough), list(syrup), FILLING, ROUGH)
+        section = _morsel.layered_inside(name + "Section", list(dough), list(syrup), FILLING, ROUGH)
+        cut = obj.data.attributes[_plated_food.CUT]  # the wedge's cut sides
+        obj.data.materials.append(section)
+        slot = len(obj.data.materials) - 1
+        for p, c in zip(obj.data.polygons, cut.data):
+            if c.value > 0.5:
+                p.material_index = slot
+        return obj, section
 
     return _morsel.held_stages(ctx, make)

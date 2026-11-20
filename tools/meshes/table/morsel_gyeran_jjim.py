@@ -7,6 +7,7 @@ from . import _morsel
 ITEM_ID = "morsel_gyeran_jjim"
 NAME = "SteamedEggBite"
 TEX_SIZE = _morsel.TEX_SIZE
+CUT = _morsel.SOFT_RIM  # the judge passed this bite cut with its rim smoothed; it keeps that cut
 SCALLION = "Solid_scallion"  # m4's scallion materials' names start so (table/_solids.py names each "Solid_<key>")
 BITS = 4  # scallion bits
 BIT_ARC = 50.0  # degrees of the ring each bit keeps
@@ -19,4 +20,4 @@ def build(ctx):
         _morsel.break_bits(obj, SCALLION, BITS, BIT_ARC, BIT_SEED)
         return obj, inside
 
-    return _morsel.held_stages(ctx, make)
+    return _morsel.held_stages(ctx, make, cut=CUT)

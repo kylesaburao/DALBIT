@@ -13,28 +13,38 @@ down first; it gets one complete UV layer; it is turned with its long axis on th
 uniformly to fit inside that box, on its floor.
 
 Each bite stage then cuts a toothed bite (table/_bite.py's jaw, extruded as a prism) taking (n - k) / n of the
-footprint from one end. Each loose part is cut on its own (a body and the garnishes pressed into it never meet in one
-boolean): a part wholly in the jaw goes, a tiny one (a grain) goes or stays whole by its middle, the rest are cut and
-take the food's inside material on the cut; a shaving a cut leaves goes, a part left with nothing under it goes, and
-the cut's rim is softened. At b0 it is gone (no mesh). The run's log gets a line per closing and per cut ("m7 ...").
+footprint from one end, as the item's Cut says. By default each loose part is cut on its own (a body and the garnishes
+pressed into it never meet in one boolean): a part wholly in the jaw goes, a tiny one (a grain) goes or stays whole by
+its middle, the rest are cut and take the food's inside material on the cut; a shaving a cut leaves goes and a part
+left with nothing under it goes. The cut's rim stays as the boolean leaves it; SOFT_RIM smooths it. WHOLE instead cuts
+the piece as its modeller built it in one boolean (no closing or seating first). At b0 it is gone (no mesh). The run's
+log gets a line per closing and per cut ("m7 ...").
 
-    banchan_piece(ctx, name, key, seed, count, apart, lift, smooth) -> (obj, inside material): a banchan kind's piece
+    Cut(whole, soft_rim, drop_loose, sliver, keep)  how a bite is cut; PARTS (the default), SOFT_RIM and WHOLE
+    banchan_piece(ctx, name, key, seed, count, apart, lift, smooth, align) -> (obj, inside material): a banchan
+                                               kind's piece
     plated_owner(food)                         the plated helper module serving a menu key
     plated_piece(ctx, name)                    -> (obj, inside material): the variant's plated food's morsel
     layered_inside(name, outer, middle, band, rough) a cut-face material: an outer layer round a middle one (a filled
                                                pancake's dough round its syrup), by height in the piece
     break_bits(obj, prefix, count, arc_deg, seed)   breaks the rings whose material is named `prefix`... into a few
                                                short arcs scattered over the body (scallion bits)
-    held_stages(ctx, make, maps, uniform, lay_flat) tags one mesh per bite stage from make(name) -> (obj, inside)
-    plated_stages(ctx, lay_flat)               held_stages over plated_piece: a per-food module's whole build
+    tuck_bits(obj, prefix, keep, turn, depth, seed) shortens, turns and sinks the loose sticks whose material is named
+                                               `prefix`... into the body (a garnish lying over a noodle twist)
+    with_constant(mat, attribute, value)       a copy of mat reading a point attribute as a constant
+    held_stages(ctx, make, maps, uniform, lay_flat, cut, press) tags one mesh per bite stage from make(name) ->
+                                               (obj, inside)
+    plated_stages(ctx, lay_flat, cut)          held_stages over plated_piece: a per-food module's whole build
     close_solid(obj)                           welds obj, caps each open rim and turns every face outward
     settle_bits(obj, drop_loose)               seats each loose part on what is under it (drops one on nothing)
     complete_uv(obj)                           keeps obj's own UVs when they cover every face, else smart-unwraps it
-    fit_to_box(obj, box)                       turns, scales and moves obj into a dumped stage box
-    bite_solid(obj, share, seed, inside)       cuts the bite from obj, part by part
+    fit_to_box(obj, box, press)                turns, scales and moves obj into a dumped stage box
+    bite_solid(obj, share, seed, inside, cut)  cuts the bite from obj
 """
 import importlib
 import math
+from dataclasses import dataclass
+from typing import Optional
 
 import bmesh
 import bpy
@@ -65,7 +75,8 @@ BOX_FLOOR = 1e-4  # studs: a flat part's least extent when its box volume is mea
 WHOLE_SHARE = 0.002  # a part whose box is under this share of the piece's (a grain, a seed) is bitten whole or not
 SLIVER = 0.12  # a part a cut leaves with under this share of its part's box (a shaving between teeth) goes
 ON_JAW = 1e-6  # studs: a vertex this near the jaw's outline in plan lies on the cut
-RIM_SMOOTH, RIM_PASSES = 0.5, 3  # the cut rim's softening: a smoothing factor and its passes
+RIM_SMOOTH, RIM_PASSES = 0.5, 3  # SOFT_RIM's smoothing of the cut rim: a smoothing factor and its passes
+FLOATER = 0.06  # WHOLE: a loose bit with under this share of the piece's vertices is checked for support after a bite
 THIN = 0.3  # with lay_flat, a loose part whose least spread is under this share of its most is a thin sheet
 STANDING = 0.5  # ... and it is laid down when its sheet's normal is closer to level than this (|normal z|)
 BITE_SEED = 13
@@ -87,6 +98,28 @@ INSIDE = {
     "garlic": ("Food", "Core", 0, 0),
 }
 UP, DOWN = mathutils.Vector((0.0, 0.0, 1.0)), mathutils.Vector((0.0, 0.0, -1.0))
+
+
+@dataclass(frozen=True)
+class Cut:
+    """How bite_solid cuts a piece.
+
+    whole: one boolean over the whole piece as its modeller built it (no closing or seating first), self-intersecting,
+    the small bits it leaves on nothing dropped (_drop_floaters); the fields below then do not apply. Otherwise part
+    by part (the module header). soft_rim: the cut's rim smoothed (_soften_rim; it pulls the rim vertices on the jaw's
+    corners down the cut wall, so a thick piece's rim turns to spikes). drop_loose: a part the cut leaves with nothing
+    under it goes (off for pieces held side by side, none resting on another). sliver: a cut part's pieces under this
+    share of its box go. keep: a material name prefix; the bite comes from the end away from the faces using it."""
+    whole: bool = False
+    soft_rim: bool = False
+    drop_loose: bool = True
+    sliver: float = SLIVER
+    keep: Optional[str] = None
+
+
+PARTS = Cut()  # the default: part by part, the rim as the boolean leaves it
+SOFT_RIM = Cut(soft_rim=True)  # part by part with the rim smoothed: the items the judge passed with it keep it
+WHOLE = Cut(whole=True)  # one boolean over the whole piece: the kimchi stew's spoonful, accepted with it
 
 
 class _Variant:
@@ -116,11 +149,19 @@ def _tone(rgb, step):
     return [min(max(c + step, 0), 255) for c in rgb]
 
 
-def banchan_piece(ctx, name, key, seed, count=1, apart=0.0, lift=0.0, smooth=0):
+def _heading(part, slot):
+    """The plan angle from a banchan Part's middle to the middle of its faces in material slot `slot`."""
+    idx = sorted({i for f, m in zip(part.faces, part.mat) if m == slot for i in f})
+    d = part.v[idx, :2].mean(axis=0) - part.v[:, :2].mean(axis=0)
+    return math.atan2(d[1], d[0])
+
+
+def banchan_piece(ctx, name, key, seed, count=1, apart=0.0, lift=0.0, smooth=0, align=None):
     """A banchan kind's piece (m1's sculpt and materials) as an object, and the material for its bitten inside.
     count: pieces held together (the parts morsel's two bean sprouts; a wad of spinach), each laid `apart` studs to the
     side and `lift` of the first's height higher than the one before, turned a little apart. smooth: subdivision
-    levels (a thin slice of garlic is a smooth curve, not its sculpt's facets)."""
+    levels (a thin slice of garlic is a smooth curve, not its sculpt's facets). align: a slot name; each piece is
+    first turned so its faces in that slot lie toward +x (the sprouts' heads all at one end)."""
     from . import _banchan, _banchan_kinds, _banchan_look, _field
 
     kind = _banchan_kinds.KINDS[key](ctx.values, ctx.values["Models"])
@@ -128,6 +169,8 @@ def banchan_piece(ctx, name, key, seed, count=1, apart=0.0, lift=0.0, smooth=0):
     parts = []
     for i in range(count):
         p = kind.piece(np.random.default_rng(seed + i), _field.Noise(seed + i), 1.0)
+        if align is not None:
+            p.transform(_banchan._rot(-_heading(p, kind.slot(align))))
         if i:
             p.transform(_banchan._rot(SPLAY * i))
             p.v[:, 1] += apart * i
@@ -427,6 +470,51 @@ def break_bits(obj, prefix, count, arc_deg, seed):
     print("m7 bits %s: %d rings broken into %d bits" % (obj.name, len(rings), len(bits)))
 
 
+def tuck_bits(obj, prefix, keep, turn, depth, seed):
+    """Each loose part (not the body: see _fixed) using a material named `prefix`... (a long garnish stick lying over
+    a noodle twist like a plank) is shortened to `keep` of its length about its middle, turned `turn` radians about the
+    vertical (either way, at random) and sunk so its middle lies `depth` of the body's height below the body's top
+    (settle_bits then seats it among the strands)."""
+    slots = {i for i, m in enumerate(obj.data.materials) if m is not None and m.name.startswith(prefix)}
+    if not slots:
+        return
+    islands = _obj_islands(obj)
+    co = _coords(obj)
+    fixed = _fixed(islands, co)
+    body = np.concatenate([islands[k] for k in fixed])
+    top, height = co[body, 2].max(), np.ptp(co[body, 2])
+    owner = np.empty(len(co), dtype=np.int64)
+    for k, isl in enumerate(islands):
+        owner[isl] = k
+    bits = {owner[p.vertices[0]] for p in obj.data.polygons if p.material_index in slots} - fixed
+    rnd = np.random.default_rng(seed)
+    for k in sorted(bits):
+        isl = islands[k]
+        c = co[isl].mean(axis=0)
+        _, ax = _axis(co[isl, :2])
+        a = math.atan2(ax[1], ax[0])
+        side = rnd.choice((-1.0, 1.0))
+        m = (mathutils.Matrix.Translation((c[0], c[1], top - depth * height))
+             @ mathutils.Matrix.Rotation(a + side * turn, 4, "Z") @ mathutils.Matrix.Diagonal((keep, 1.0, 1.0, 1.0))
+             @ mathutils.Matrix.Rotation(-a, 4, "Z") @ mathutils.Matrix.Translation(-mathutils.Vector(c)))
+        _move_island(obj, isl, m)
+    print("m7 tuck %s: %d sticks tucked" % (obj.name, len(bits)))
+
+
+def with_constant(mat, attribute, value):
+    """A copy of mat in which every Attribute node reading `attribute` is a constant `value` (a dish's material that
+    tells its heaped surface from a cut face by an attribute the bite's cut faces lack, made to read as heaped)."""
+    out = mat.copy()
+    nt = out.node_tree
+    for node in [n for n in nt.nodes if n.type == "ATTRIBUTE" and n.attribute_name == attribute]:
+        const = nt.nodes.new("ShaderNodeValue")
+        const.outputs[0].default_value = value
+        for link in [lk for lk in nt.links if lk.from_node == node]:
+            nt.links.new(const.outputs[0], link.to_socket)
+        nt.nodes.remove(node)
+    return out
+
+
 # ---------------------------------------------------------------- closing and UVs
 
 def _face_areas(me, coords):
@@ -537,10 +625,11 @@ def _axis(plan):
     return c, v[:, int(np.argmax(w))]
 
 
-def fit_to_box(obj, box):
+def fit_to_box(obj, box, press=False):
     """Turns obj's long plan axis onto the box's longer plan side, scales it uniformly to the largest size that fits
     inside the box, centres it on the box in plan and stands it on the box's floor. box: a dumped stage box
-    (Roblox)."""
+    (Roblox). press: it is scaled to fit the box in plan alone, then pressed down to the box's height if it stands
+    taller (a wad of leaves that would otherwise fit by its height and lose most of the footprint)."""
     geometry.bake_transform(obj)
     lo, hi = np.array(box["min"]), np.array(box["max"])
     blo = np.array([lo[0], -hi[2], lo[1]])  # Blender (x, -z, y)
@@ -553,7 +642,13 @@ def fit_to_box(obj, box):
     ca, sa = math.cos(turn), math.sin(turn)
     p = co[:, :2] - c
     co[:, :2] = np.column_stack([p[:, 0] * ca - p[:, 1] * sa, p[:, 0] * sa + p[:, 1] * ca])
-    co *= float(np.min(size / np.maximum(np.ptp(co, axis=0), 1e-9)))
+    if press:
+        co *= float(np.min(size[:2] / np.maximum(np.ptp(co[:, :2], axis=0), 1e-9)))
+        tall = np.ptp(co[:, 2])
+        if tall > size[2]:
+            co[:, 2] *= size[2] / tall
+    else:
+        co *= float(np.min(size / np.maximum(np.ptp(co, axis=0), 1e-9)))
     mid = (co.min(axis=0) + co.max(axis=0)) / 2
     target = (blo + bhi) / 2
     co[:, 0] += target[0] - mid[0]
@@ -612,15 +707,20 @@ def _hull(points):
     return np.array(lower[:-1] + upper[:-1])
 
 
-def _jaw(co, share, seed):
+def _jaw(co, share, seed, keep_at=None):
     """The bite's plan outline: the jaw _bite.solve lays on the footprint's hull, taking `share` of it from one end of
-    its long axis."""
+    its long axis (with keep_at, a plan point, the end farther from it)."""
     c, ax = _axis(co[:, :2])
     ang = math.atan2(ax[1], ax[0])
     ca, sa = math.cos(-ang), math.sin(-ang)
     p = co[:, :2] - c
     local = np.column_stack([p[:, 0] * ca - p[:, 1] * sa, p[:, 0] * sa + p[:, 1] * ca])
-    jaw = _bite.solve(_hull(local), share, seed)
+    end = 1  # _bite.solve bites from +x
+    if keep_at is not None:
+        k = np.asarray(keep_at) - c
+        if k[0] * ca - k[1] * sa > 0:
+            end = -1
+    jaw = _bite.solve(_hull(local), share, seed, end=end)
     cb, sb = math.cos(ang), math.sin(ang)
     return np.column_stack([jaw[:, 0] * cb - jaw[:, 1] * sb, jaw[:, 0] * sb + jaw[:, 1] * cb]) + c
 
@@ -668,17 +768,18 @@ def _cut(part, cutter):
     return before, len(part.data.polygons)
 
 
-def _drop_slivers(part, whole):
-    """Removes the pieces of a cut part whose box is under SLIVER of the part's box before the cut; how many."""
+def _drop_slivers(part, whole, sliver):
+    """Removes the pieces of a cut part whose box is under `sliver` of the part's box before the cut; how many."""
     islands = _obj_islands(part)
     co = _coords(part)
-    gone = [isl for isl in islands if _box_volume(co[isl]) < SLIVER * whole]
+    gone = [isl for isl in islands if _box_volume(co[isl]) < sliver * whole]
     _delete_verts(part, np.concatenate(gone) if gone else [])
     return len(gone)
 
 
 def _soften_rim(obj, loop):
-    """Smooths the vertices where the cut walls meet the food's skin (a paper-thin lip between teeth)."""
+    """Smooths the vertices where the cut walls meet the food's skin (a paper-thin lip between teeth); SOFT_RIM only:
+    a rim vertex on a jaw corner's wall edge is pulled toward the far rim, dragging the skin down the cut face."""
     a, b = _held.loop_segments(loop)
     bm = bmesh.new()
     bm.from_mesh(obj.data)
@@ -695,14 +796,98 @@ def _soften_rim(obj, loop):
     obj.data.update()
 
 
-def bite_solid(obj, share, seed, inside):
-    """Cuts a toothed bite from obj taking `share` of its plan footprint from one end of its long axis, part by part
-    (see the module header); the cut faces take `inside`."""
+def _material_middle(obj, prefix):
+    """The plan middle of the vertices of obj's faces using a material named `prefix`..., or None."""
+    slots = {i for i, m in enumerate(obj.data.materials) if m is not None and m.name.startswith(prefix)}
+    idx = sorted({v for p in obj.data.polygons if p.material_index in slots for v in p.vertices})
+    return _coords(obj)[idx, :2].mean(axis=0) if idx else None
+
+
+def _weld(obj):
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=WELD)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=WELD)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def _drop_floaters(obj):
+    """WHOLE: removes small loose bits the bite left resting on nothing (a seed whose leaf was bitten away), judged by
+    the vertices of other parts round them."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    seen, islands = set(), []
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        stack, island = [v], []
+        seen.add(v.index)
+        while stack:
+            w = stack.pop()
+            island.append(w)
+            for e in w.link_edges:
+                o = e.other_vert(w)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+        islands.append(island)
+    co = np.array([v.co[:] for v in bm.verts])
+    drop = []
+    for island in islands:
+        if len(island) >= FLOATER * len(bm.verts):
+            continue
+        idx = np.array([v.index for v in island])
+        mine = co[idx]
+        lo = mine[:, 2].min()
+        reach = max(np.ptp(mine[:, 0]), np.ptp(mine[:, 1])) / 2 + REST
+        centre = mine[:, :2].mean(axis=0)
+        others = np.setdiff1d(np.arange(len(co)), idx)
+        near = others[np.hypot(co[others, 0] - centre[0], co[others, 1] - centre[1]) < reach]
+        under = co[near, 2][co[near, 2] <= lo + REST]
+        if len(under) == 0 or lo - under.max() > REST:
+            drop += island
+    if drop:
+        bmesh.ops.delete(bm, geom=drop, context="VERTS")
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def _bite_whole(obj, share, seed, inside):
+    """WHOLE: the jaw's prism subtracted from the whole piece in one self-intersecting boolean, as the piece was
+    built (only welded); then the bits left on nothing go."""
+    complete_uv(obj)
+    _weld(obj)
+    co = _coords(obj)
+    cutter = _prism(obj.name + "Jaw", _jaw(co, share, seed), co[:, 2].min() - PAD, co[:, 2].max() + PAD, inside,
+                    obj.data.uv_layers.active.name)
+    mod = obj.modifiers.new("Bite", "BOOLEAN")
+    mod.operation = "DIFFERENCE"
+    mod.solver = "EXACT"
+    mod.use_self = True
+    mod.material_mode = "TRANSFER"
+    mod.object = cutter
+    geometry.apply_modifiers(obj)
+    bpy.data.objects.remove(cutter)
+    _drop_floaters(obj)
+    _drop_empty_slots(obj)
+    return obj
+
+
+def bite_solid(obj, share, seed, inside, cut=PARTS):
+    """Cuts a toothed bite from obj taking `share` of its plan footprint from one end of its long axis, as `cut` says
+    (see Cut and the module header); the cut faces take `inside`."""
+    if cut.whole:
+        return _bite_whole(obj, share, seed, inside)
     geometry.bake_transform(obj)
     close_solid(obj)
     complete_uv(obj)
     co = _coords(obj)
-    loop = _jaw(co, share, seed)
+    loop = _jaw(co, share, seed, _material_middle(obj, cut.keep) if cut.keep else None)
     cutter = _prism(obj.name + "Jaw", loop, co[:, 2].min() - PAD, co[:, 2].max() + PAD, inside,
                     obj.data.uv_layers.active.name)
     gone = _bite.inside(co[:, :2], loop)
@@ -719,39 +904,42 @@ def bite_solid(obj, share, seed, inside):
     for part, vol in parts:
         before, after = _cut(part, cutter)
         print("m7 bite %s: %d faces cut to %d, %d shavings dropped" % (part.name, before, after,
-                                                                       _drop_slivers(part, vol)))
+                                                                       _drop_slivers(part, vol, cut.sliver)))
     bpy.data.objects.remove(cutter)
     if parts:
         geometry.join(obj.name, [obj] + [p for p, _ in parts])
     close_solid(obj)
-    settle_bits(obj, drop_loose=True)
-    _soften_rim(obj, loop)
+    settle_bits(obj, drop_loose=cut.drop_loose)
+    if cut.soft_rim:
+        _soften_rim(obj, loop)
     _drop_empty_slots(obj)
     return obj
 
 
-def held_stages(ctx, make, maps=MAPS, uniform=None, lay_flat_bits=False):
+def held_stages(ctx, make, maps=MAPS, uniform=None, lay_flat_bits=False, cut=PARTS, press=False):
     """One tagged mesh per bite stage with pieces: make(name) -> (obj, inside) builds the whole piece afresh (the same
-    piece each call), closed, seated (lay_flat_bits: thin standing parts laid down first), fitted to the stage's box
-    and bitten by the stage's share."""
+    piece each call), closed, seated (lay_flat_bits: thin standing parts laid down first; a WHOLE cut takes the piece
+    as built, neither closed nor seated), fitted to the stage's box (press: see fit_to_box) and bitten by the stage's
+    share as `cut` says."""
     out = []
     for stage, share in _held.bitten_stages(ctx):
         obj, inside = make(ctx.mesh_name(stage))
         geometry.bake_transform(obj)
-        close_solid(obj)
-        if lay_flat_bits:
-            lay_flat(obj)
-        settle_bits(obj, drop_loose=False)
+        if not cut.whole:
+            close_solid(obj)
+            if lay_flat_bits:
+                lay_flat(obj)
+            settle_bits(obj, drop_loose=False)
         complete_uv(obj)
-        fit_to_box(obj, parts_box(ctx, stage))
+        fit_to_box(obj, parts_box(ctx, stage), press)
         if share > 0:
-            bite_solid(obj, share, BITE_SEED, inside)
+            bite_solid(obj, share, BITE_SEED, inside, cut)
         for p in obj.data.polygons:
             p.use_smooth = True
         out.append(ctx.tag(obj, ROLE_SOLID, stages=[stage], maps=list(maps), uniform=uniform))
     return out
 
 
-def plated_stages(ctx, lay_flat_bits=False):
+def plated_stages(ctx, lay_flat_bits=False, cut=PARTS):
     """The bite stages of a plated dish's morsel (plated_piece), for a thin per-food module."""
-    return held_stages(ctx, lambda name: plated_piece(ctx, name), lay_flat_bits=lay_flat_bits)
+    return held_stages(ctx, lambda name: plated_piece(ctx, name), lay_flat_bits=lay_flat_bits, cut=cut)

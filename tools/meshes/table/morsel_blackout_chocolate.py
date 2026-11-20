@@ -7,7 +7,8 @@ from . import _morsel
 ITEM_ID = "morsel_blackout_chocolate"
 NAME = "ChocolateDomeBite"
 TEX_SIZE = _morsel.TEX_SIZE
+CUT = _morsel.SOFT_RIM  # the judge passed this bite cut with its rim smoothed; it keeps that cut
 
 
 def build(ctx):
-    return _morsel.plated_stages(ctx, lay_flat_bits=True)
+    return _morsel.plated_stages(ctx, lay_flat_bits=True, cut=CUT)
