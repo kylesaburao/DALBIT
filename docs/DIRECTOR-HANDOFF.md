@@ -10,6 +10,10 @@ lasers, meshes, gust.
 - Landed: food's dup test 20ae7a8ea; mb3-ids ca08885dd; C7 c1c70a6f6; land.sh gate fix aeaec585e/6ebb58e4d.
 - MOONLIGHT rebuild (C7, empty Building diff; mb3's 44 cosmetic templates built) passed; saved by the user 2026-11-19.
 - npc-clock: batch2 was already on main; floor-150 stuck not reproduced, closed (ccfb7fc29). Idle, as are food, sky-car.
+- 2026-11-19 22:08 the computer crashed; resumed: serves MOONLIGHT (34872) and TestPlace (34874, at 20ae7a8ea) plus the
+  auto-pull, connected. Live: rust (rust-check-scope trial landing), meshes (lanes; food-72 upload folder), lasers
+  (brief 76 item 28 track analysis rewrite on Fable, WIP ed9e56082; then the Dark Techno Play in TestPlace).
+  Landed since: test cuts, prebuilt tools, gate cache (user), pool 48, numerics generator in Rust.
 - Test serves restarted for the vanished tools/rs/gate/parity folder: TestPlace/TestPlace2 at 20ae7a8ea, TestPlace3 at mb3's.
 
 ## Close-up, session d2 (2026-11-18 00:20; the user's full closeout across both directors)
