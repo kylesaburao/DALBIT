@@ -9,10 +9,12 @@ Meshes:
   with a divider between the parts Spoons and Chopsticks blocks (colour and normal maps: grain and pores, the grain
   running along each wall: _setting.GrainTex).
 - Utensils: the spoons on the parts Spoons block and the chopsticks on the parts Chopsticks block, their ends at the
-  blocks' top. Each is the place utensil (setting_utensils' chopstick_form, spoon_form and spoon_mesh, read from that
-  item's parts in the same dump) cut flat where it meets the box's floor; a handle-up one has the same etched band at
-  the same distance from its end, a bowl-up spoon plain steel (colour and normal maps: satin brushed steel, the
-  etching; _setting.etched_steel and steel_swatch)."""
+  blocks' top, each cut flat where it meets the box's floor. The chopsticks are the place chopsticks (setting_utensils'
+  chopstick_form, read from that item's parts in the same dump); the spoons are the house's long sujeo spoon
+  (spoon_form, as long as the chopsticks: a flat handle narrowing from its end to the neck and a thin pressed oval
+  bowl, dished and a little wider toward its tip). A handle-up one has the chopsticks' etched band at the same distance
+  from its end, a bowl-up spoon plain steel (colour and normal maps: satin brushed steel, the etching;
+  _setting.etched_steel and steel_swatch)."""
 import math
 
 import mathutils
@@ -42,6 +44,15 @@ LEAN = math.radians(3.0)  # the lean of a pair at the bunch's edge (none at its 
 SPOON_FAN = 3  # spoons standing bowl-up, fanned round the bunch's middle, and as many handle-up between them
 BOWL_UP = (0.035, math.radians(6.0))  # a bowl-up spoon's foot from the bunch's middle (studs) and its lean outward
 HANDLE_UP = (0.09, math.radians(3.0))  # a handle-up spoon's foot from the middle and its lean
+# The spoon: as long as the place chopsticks, its handle's end as wide as their grip (both read from their parts). Its
+# other sizes are studs, since no dumped piece or Kit value sizes a spoon (the parts Spoons block stands for the bunch).
+SPOON_T = 0.016  # the handle's flat sheet
+SPOON_NECK = (0.25, 0.028)  # the neck: its share of the handle's length up to the bowl, its width
+SPOON_BOWL = (0.185, 0.06, 0.025)  # the oval bowl: its length, half width and depth
+SPOON_ENDS = (0.25, 0.5)  # the handle keeps its end width over this share, and narrows to midway to the neck's width
+BOWL_SHELL = 0.45  # the pressed bowl's thickness as a share of the handle's: thin sheet, so its edge reads as a rim
+BOWL_EGG = 0.08  # the bowl widens by this share toward its tip and narrows as much toward the neck
+BOWL_JOIN = 0.012  # studs the neck runs on into the bowl, so the two meet without a gap
 WOOD_RELIEF = 0.0008  # studs of grain relief
 
 DETAILS = (
@@ -135,15 +146,49 @@ def chopsticks(ctx, block, form, floor, top, steel, parts):
             parts.append(_stand(stick, (x, floor, z), out, lean, length, _grip_up(length, yaw, under)))
 
 
+def spoon_form(chop):
+    """The spoon from the place chopsticks' form (setting_utensils.chopstick_form): {t (its sheet), knots (x, width,
+    height) of the bar along its x from the handle's end at 0 into the bowl, bowl (its centre x, half length, half
+    width, depth)}."""
+    length = chop["knots"][-1][0] - chop["knots"][0][0]
+    wh = chop["knots"][0][1]
+    share, wn = SPOON_NECK
+    bowl_l, bowl_b, depth = SPOON_BOWL
+    handle = length - bowl_l  # the handle and neck, up to the bowl
+    neck0 = handle * (1 - share)
+    t = SPOON_T
+    knots = [(0.0, wh, t), (neck0 * SPOON_ENDS[0], wh, t), (neck0, wh + (wn - wh) * SPOON_ENDS[1], t),
+             ((neck0 + handle) / 2, wn, t), (handle + BOWL_JOIN, wn, t)]
+    return {"t": t, "knots": knots, "bowl": (length - bowl_l / 2, bowl_l / 2, bowl_b, depth)}
+
+
+def spoon_mesh(name, form, x_from):
+    """The spoon in its own axes, not placed, cut flat at x_from: the bar from there into the bowl, and the bowl on a
+    BOWL_GRID x BOWL_GRID sheet."""
+    knots, t = form["knots"], form["t"]
+    cx, a, b, depth = form["bowl"]
+    bar = S.stick(name + "Bar", S.knots_from(knots, x_from), STICK_STATION, U.STICK_CORNER, STICK_SEG, flat_end=True,
+                  at_knots=True)
+    shell_t = t * BOWL_SHELL
+
+    def bowl_point(u, v):
+        su, sv = 2 * u - 1, 2 * v - 1
+        x = su * math.sqrt(max(1 - sv * sv / 2, 0.0))
+        z = sv * math.sqrt(max(1 - su * su / 2, 0.0))
+        r2 = min(x * x + z * z, 1.0)
+        return (cx + a * x, t - shell_t / 2 - depth * (1 - r2) ** 1.2, b * z * (1 + BOWL_EGG * x))
+
+    cup = S.grid_shell(name + "Bowl", BOWL_GRID, BOWL_GRID, bowl_point, shell_t)
+    return S.join(name, [bar, cup])
+
+
 def spoons(ctx, block, form, floor, top, banded, plain, parts):
     """SPOON_FAN spoons bowl-up round the bunch's middle, their concave sides facing out, and as many handle-up
     between them, their flat faces across the bunch."""
     centre = (block["cf"]["pos"][0], block["cf"]["pos"][2])
-    t = form["t"]
-    x0 = form["knots"][0][0]
+    t, knots = form["t"], form["knots"]
     cx, a, _, _ = form["bowl"]
     tip = cx + a  # the bowl's end along the spoon's x
-    knots = [(x - x0, w, h) for x, w, h in form["knots"]]
     turn0 = kit.rng(ctx, SPOONS).uniform(0, 2 * math.pi)
     for k in range(SPOON_FAN):
         for up, (foot_r, lean) in ((True, BOWL_UP), (False, HANDLE_UP)):
@@ -152,8 +197,7 @@ def spoons(ctx, block, form, floor, top, banded, plain, parts):
             foot = (centre[0] + foot_r * out.x, floor, centre[1] + foot_r * out.z)
             length = (top - floor) / math.cos(lean)
             if up:
-                obj = U.spoon_mesh(ctx.mesh_name("SpoonUp", k), form, BOWL_GRID, tip - length, STICK_STATION,
-                                   STICK_SEG)
+                obj = spoon_mesh(ctx.mesh_name("SpoonUp", k), form, tip - length)
                 # its x up, its concave side (+y) out along `out`, the cut handle on the floor
                 turn = (mathutils.Matrix.Rotation(math.pi - theta, 4, "Y") @ mathutils.Matrix.Rotation(math.pi / 2, 4, "Z")
                         @ mathutils.Matrix.Translation((-(tip - length), -t / 2, 0.0)))
@@ -169,7 +213,7 @@ def spoons(ctx, block, form, floor, top, banded, plain, parts):
 def utensils(ctx, floor):
     place = tc.TableCtx(PLACE, ctx.specs, U.NAME)
     chop = U.chopstick_form(place)
-    spoon = U.spoon_form(place)
+    spoon = spoon_form(chop)
     bx, band_l, tone = chop["band"]
     finish = ctx.piece(CHOPSTICKS)["finish"]
     top = ctx.piece(CHOPSTICKS)["cf"]["pos"][1] + ctx.piece(CHOPSTICKS)["size"][1] / 2

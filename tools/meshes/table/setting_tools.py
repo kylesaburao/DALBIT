@@ -1,13 +1,10 @@
-"""setting_tools: the table's tongs and meat scissors on their walnut rest (SettingModels.tools, recipe ToolRest), one
-stage. The hand lifts the ToolRest as the scissors; the cosmetic tongs flair replaces the nested Tongs model.
+"""setting_tools: the table's meat scissors on their walnut rest (SettingModels.tools, recipe ToolRest), one stage,
+the scissors on the rest's middle. The hand lifts the ToolRest as the scissors.
 
 Meshes:
 - Tray (root): an oiled walnut board inside a pressed stainless edge band that wraps its sides and stands up as the
-  parts TrayLip round the top; the board's top at the parts Tray's top, where the tools lie.
+  parts TrayLip round the top; the board's top at the parts Tray's top, where the scissors lie.
 - TrayBand (root): that stainless band.
-- Tongs (model Tongs): two arms of pressed stainless channel, each widening into a head with three raised cross ribs
-  over the parts TongRidges, the upper arm stepping down from the hinge so its head lies on the tray beside the
-  lower one; a turned hinge barrel on the parts TongHinge.
 - ScissorSteel (model Scissors): two stainless blades, tapering to a point, their cutting edges ground bright and
   facing each other, crossed at the parts pivot under a slotted pivot screw.
 - ScissorGrips (model Scissors): the black moulded handles: a sleeve over each shank and an oval finger loop on the
@@ -22,19 +19,11 @@ from lib.table_ctx import MAP_COLOR, MAP_NORMAL, ROLE_SOLID
 from table import _setting as S
 
 NAME = "ToolTray"
-TONGS, SCISSORS = "Tongs", "Scissors"  # the nested models (SettingModels.tools)
+SCISSORS = "Scissors"  # the nested model (SettingModels.tools)
 STEEL, WALNUT, GRIP = "Palette.Stainless", "Palette.Walnut", "Palette.Hood"
-STATION = 0.01  # studs between a lofted bar's sections
 TRAY_CORNER = 0.03  # studs: the rest's eased corners
 BAND_T = 0.003  # studs: the pressed steel band's sheet
 BAND_ROUND = 0.004  # studs: the band's rolled top edges
-SHEET = 0.25  # a tong arm's sheet as a share of its height: pressed channel, not solid bar
-CHANNEL_ROUND = 0.3  # the channel's outer corners, a share of its height
-HEAD_FLARE = 0.12  # studs of the shaft before the head over which it widens
-STEP = (0.15, 0.45)  # the upper arm steps down over this span of its length from the hinge (shares)
-RIDGE_ROUND = 0.45  # a rib's rounding, a share of its height
-HINGE_SEG = 32
-HINGE_RIM = 0.15  # the barrel's rolled ends, a share of its radius
 BLADE_SHEET = 0.6  # a blade's thickness as a share of the parts half's: ground sheet steel
 TANG_IN = 0.3  # the blade's tang runs this share of the shank back under the grip
 GRIP_PROUD = 1.1  # the grip sleeve's width over the parts shank's
@@ -44,9 +33,7 @@ SCREW_SEG = 24
 WOOD_RELIEF = 0.0008  # studs of grain relief in the normal map
 
 DETAILS = (
-    ("tong heads and ribs", (0.35, 0.06, -0.11), 0.3, 30, 45),
-    ("hinge", (-0.5, 0.06, -0.11), 0.18, 300, 25),
-    ("scissor pivot and grips", (-0.15, 0.05, 0.11), 0.35, 20, 50),
+    ("scissor pivot and grips", (-0.15, 0.05, 0.0), 0.35, 20, 50),
 )
 
 
@@ -79,70 +66,6 @@ def tray(ctx, out):
     S.finish(band, [_steel_mat(ctx, "BandSteel")])
     S.place(band)
     out.append(ctx.tag(band, ROLE_SOLID, maps=[MAP_COLOR], uniform=S.swatch(ctx, STEEL)))
-
-
-def _channel(w, h, x):
-    """An arm's section: an inverted pressed channel, flanges down, its top rounded at the corners."""
-    th = h * SHEET
-    r = h * CHANNEL_ROUND
-    out = [(w / 2, 0.0), (w / 2, h - r)]
-    out += [(w / 2 - r + r * math.cos(math.pi / 2 * k / 3), h - r + r * math.sin(math.pi / 2 * k / 3)) for k in (1, 2)]
-    out += [(-w / 2 + r - r * math.cos(math.pi / 2 * k / 3), h - r + r * math.sin(math.pi / 2 * k / 3))
-            for k in (2, 1)]
-    out += [(-w / 2, h - r), (-w / 2, 0.0), (-w / 2 + th, 0.0), (-w / 2 + th, h - th), (w / 2 - th, h - th),
-            (w / 2 - th, 0.0)]
-    return out
-
-
-def tongs(ctx, out):
-    arms = sorted(ctx.find("TongArm"), key=lambda p: p["cf"]["pos"][1])
-    heads = sorted(ctx.find("TongHead"), key=lambda p: p["cf"]["pos"][1])
-    ridges = ctx.find("TongRidge")
-    hinge = ctx.piece("TongHinge", path=[TONGS])
-    low_y = arms[0]["cf"]["pos"][1] - arms[0]["size"][1] / 2
-    parts = []
-    for i, (arm, head) in enumerate(zip(arms, heads)):
-        frame = S.cf4(arm) @ mathutils.Matrix.Translation((0.0, -arm["size"][1] / 2, 0.0))
-        h = arm["size"][1]
-        x0 = -arm["size"][0] / 2
-        hx = S.local(frame, head["cf"]["pos"]).x
-        x1 = hx + head["size"][0] / 2
-        hx0 = hx - head["size"][0] / 2
-        drop = (arm["cf"]["pos"][1] - arm["size"][1] / 2) - low_y  # the upper arm steps down onto the tray
-        n = int(round((x1 - x0) / STATION))
-        rows = []
-        for k in range(n + 1):
-            x = x0 + (x1 - x0) * k / n
-            f = min(max((x - hx0 + HEAD_FLARE) / HEAD_FLARE, 0.0), 1.0)
-            w = arm["size"][2] + (head["size"][2] - arm["size"][2]) * f * f * (3 - 2 * f)
-            s = min(max(((x - x0) / (x1 - x0) - STEP[0]) / (STEP[1] - STEP[0]), 0.0), 1.0)
-            end = min((x1 - x) / (head["size"][2] / 2), 1.0)  # the head's end rounded off in plan
-            w *= math.sqrt(max(1 - (1 - end) ** 2, 0.05))
-            rows.append((x, 0.0, w, h, -drop * s * s * (3 - 2 * s)))
-        arm_obj = S.strip(ctx.mesh_name("Arm", i), rows, _channel)
-        S.to_world(arm_obj, frame)
-        parts.append(arm_obj)
-        mine = [r for r in ridges if abs(r["cf"]["pos"][1] - (head["cf"]["pos"][1] + head["size"][1] / 2
-                                                              + r["size"][1] / 2)) < 1e-3]
-        for j, rg in enumerate(mine):
-            rx, ry, rz = rg["size"]
-            rib = S.strip(ctx.mesh_name("Rib", i, j), [(-rz / 2 * 0.9, 0, rx, ry * 1.5, 0), (rz / 2 * 0.9, 0, rx, ry * 1.5, 0)],
-                          lambda ww, hh, x: C.rounded_profile(ww, hh, RIDGE_ROUND, 3))
-            m4 = S.cf4(rg) @ mathutils.Matrix.Translation((0.0, -ry - drop, 0.0)) @ mathutils.Matrix.Rotation(
-                math.pi / 2, 4, "Y")
-            S.to_world(rib, m4)
-            parts.append(rib)
-    r = hinge["size"][1] / 2
-    hl = hinge["size"][0]
-    rim = r * HINGE_RIM
-    prof = [(0.0, -hl / 2), (r - rim, -hl / 2), (r, -hl / 2 + rim), (r, hl / 2 - rim), (r - rim, hl / 2), (0.0, hl / 2)]
-    barrel = S.lathe_y(ctx.mesh_name("Hinge"), prof, HINGE_SEG)
-    # the barrel's axis is the parts cylinder's (its local x): turn the y-axis lathe onto x
-    S.to_world(barrel, S.cf4(hinge) @ mathutils.Matrix.Rotation(-math.pi / 2, 4, "Z"))
-    parts.append(barrel)
-    obj = S.join(ctx.mesh_name(TONGS), parts)
-    S.finish(obj, [_steel_mat(ctx, "TongSteel")])
-    out.append(ctx.tag(obj, ROLE_SOLID, maps=[MAP_COLOR], uniform=S.swatch(ctx, STEEL), model=TONGS))
 
 
 def _half_frame(blade):
@@ -226,6 +149,5 @@ def scissors(ctx, out):
 def build(ctx):
     out = []
     tray(ctx, out)
-    tongs(ctx, out)
     scissors(ctx, out)
     return out

@@ -1,5 +1,5 @@
 """Shared forms and surfaces for the place setting and tableware family (brief 72, m6): the utensils and their rest, the
-dipping dish, the tool tray with tongs and scissors, the ssam basket, the service tray, the order tablet, the tent card
+dipping dish, the scissors on their tool tray, the ssam basket, the service tray, the order tablet, the tent card
 and the Edit-time props (the chopsticks, the chopstick rest, the utensil box). Not an item.
 
 Frames: a form is modelled in Roblox axes (x right, y up, z back), studs, then moved into Blender by `to_world` with a
@@ -16,7 +16,7 @@ material (lib/materials.SURFACE).
     place(obj, m4)                            the same through the object's transform (its patterns stay local)
     cf4(piece) / local(m4, pos)               a piece's cf as a 4x4; a Roblox point in a frame's local axes
     rrect(name, a, b, r, profile, closed, cap_bottom, cap_top, seg)   a form turned round a rounded rectangle
-    strip(name, rows, profile_of, ...)        a bar lofted along local x (sticks, handles, tong arms)
+    strip(name, rows, profile_of, ...)        a bar lofted along local x (sticks, handles, scissor grips)
     stick(name, knots, station, corner, seg)  a flat utensil bar from (x, width, height) knots
     cut_knots(knots, length)                  the same knots cut flat `length` from the grip end
     knots_from(knots, x_from)                 the same knots starting at x_from (the grip end cut off)
