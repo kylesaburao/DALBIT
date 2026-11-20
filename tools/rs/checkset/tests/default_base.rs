@@ -110,14 +110,24 @@ fn the_default_selection_is_the_branchs_range_not_mains_newer_changes() {
     repo.change(&base, "branch-top", "top");
     assert_eq!(
         repo.selection(),
-        ["testing top (changed: top; reverse dependents: none)", "-p", "top"],
+        [
+            "testing top (changed: top; reverse dependents: none)",
+            "fmt clippy test",
+            "-p",
+            "top"
+        ],
         "main's solo change is not the branch's"
     );
     // The branch rebased onto main's tip: still only its own commit.
     git(&repo.dir, &["rebase", "-q", &main]);
     assert_eq!(
         repo.selection(),
-        ["testing top (changed: top; reverse dependents: none)", "-p", "top"]
+        [
+            "testing top (changed: top; reverse dependents: none)",
+            "fmt clippy test",
+            "-p",
+            "top"
+        ]
     );
     repo.done();
 }

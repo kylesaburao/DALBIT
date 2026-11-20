@@ -1,11 +1,12 @@
 #!/bin/zsh
-# The Rust workspace's check (brief 62 "Quality"): picks the crates to check, then cargo fmt --check and
-# cargo clippy --all-targets -- -D warnings for the picked crates (`-p` each, clippy without their dependencies), then
+# The Rust workspace's check (brief 62 "Quality"): picks the crates to check and the steps to run, then cargo fmt --check
+# and cargo clippy --all-targets -- -D warnings for the picked crates (`-p` each, clippy without their dependencies), then
 # cargo test for them, stopping at the first failure. The checkset crate picks them (tools/rs/README.md "Build and
 # check"): the crates the change touches and every crate that depends on one; the whole workspace (its fmt and clippy
 # too) only with --all or when a workspace-wide file changed (checkset's EVERYTHING_FILES, its one home); nothing when no
-# crate changed (no check runs); and for a data-only change (checkset's data map) one crate's test programs that read the
-# changed data. Its line prints first, after `check.sh: `. CHECK_BASE names the base to diff from (else the
+# crate changed (no check runs); for a data-only change (checkset's data map) one crate's test programs that read the
+# changed data; and for a change only to crates' tests/ files those crates' fmt and tests with no clippy (checkset's
+# Selection::steps, the one home of which steps run). Its line prints first, after `check.sh: `. CHECK_BASE names the base to diff from (else the
 # merge-base with origin/main). Before any cargo run it refuses a CARGO_TARGET_DIR that is the machine's shared build
 # folder itself (SHARED_KEY's value on WRAPPER's line; a trailing / dropped, TMP_LINK read as TMP_REAL), where one
 # checkout's build runs another checkout's code: one `check.sh: FAIL at target: <why and the allowed route>` line, exit
@@ -81,9 +82,10 @@ if (( code != 0 )); then
   print -r -- "check.sh: FAIL at select"
   exit $code
 fi
-picked=("${(@f)out}")  # the selection's line, then cargo test's arguments one per line
+picked=("${(@f)out}")  # the selection's line, its steps on one line, then cargo test's arguments one per line
 print -r -- "check.sh: $picked[1]"
-test_args=("${(@)picked[2,-1]}")
+steps=(${=picked[2]-})
+test_args=("${(@)picked[3,-1]}")
 
 # The crates the test arguments name: `-p <crate>` once each (a data-only selection's test programs add `--test`); the
 # whole workspace for `--workspace`.
@@ -94,15 +96,17 @@ done
 pkgs=()
 for name in ${(u)crates}; do pkgs+=(-p $name); done
 
+wanted() { (( ${steps[(Ie)$1]} )) }  # whether the selection's steps hold $1
+
 if (( ! $#test_args )); then
   :  # no crate to check
 elif [[ $test_args[1] == --workspace ]]; then
-  step fmt cargo fmt --check
-  step clippy cargo clippy --all-targets -- -D warnings
-  step test cargo test "${(@)test_args}"
+  wanted fmt && step fmt cargo fmt --check
+  wanted clippy && step clippy cargo clippy --all-targets -- -D warnings
+  wanted test && step test cargo test "${(@)test_args}"
 else
-  step fmt cargo fmt --check "${(@)pkgs}"
-  step clippy cargo clippy "${(@)pkgs}" --all-targets -- --no-deps -D warnings
-  step test cargo test "${(@)test_args}"
+  wanted fmt && step fmt cargo fmt --check "${(@)pkgs}"
+  wanted clippy && step clippy cargo clippy "${(@)pkgs}" --all-targets -- --no-deps -D warnings
+  wanted test && step test cargo test "${(@)test_args}"
 fi
 print -r -- "check.sh: PASS"
