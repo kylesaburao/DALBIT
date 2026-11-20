@@ -735,28 +735,38 @@ idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--fo
 
 ### mturn
 
-The MOONLIGHT turn helper (brief 83): what a write turn needs from git, as a tool instead of an agent's reading. Std
-only, no dependencies. Run it through its wrapper `tools/rs/bin/mturn`, which is `bin/msizes` with the names changed
+The MOONLIGHT turn helper (brief 83): what a write turn needs from git, as a tool instead of an agent's reading. Its
+one dependency is `serde_json` (the project file). Run it through its wrapper `tools/rs/bin/mturn`, which is `bin/msizes` with the names changed
 (built from the checkout it is run in under `mhold slots build`, the prebuilt cache), never `target/release/mturn`.
 
 ```
-mturn expected <root> [--base <sha>] [--candidates] [--ref <ref>] [--repo <path>]
+mturn expected <root> [--base <sha>] [--candidates] [--head <ref>] [--repo <path>]
 ```
 
-- `expected` lists every commit on `--ref` (default `origin/main`) in `<base>..<ref> -- studio/build studio/context`,
-  both folders for every root (`docs/ops/rules.md` "Build code on main isn't live until its root is rebuilt"), oldest
-  first, one `<short sha> <author date ISO> <subject>` line each, then `expected: N commits since <base>`. The repo is
-  `--repo` or the working directory's git toplevel.
+- `expected` prints `expected <root> <base>..<head> <n> commits` (`--head` defaults to `origin/main`), then one line per
+  commit on `<base>..<head> -- studio/build studio/context`, both folders for every root (`docs/ops/rules.md` "Build
+  code on main isn't live until its root is rebuilt"), oldest first, as
+  `<short sha> <author date ISO> <author> <subject> | <files comma-separated>` (the files limited to those folders),
+  then `rojo <n> rename/delete` with one indented line per risky path (`D <path>` or `R<score> <old> -> <new>`), and
+  last `PASS rojo` when `n` is 0, else `FAIL rojo` and exit 1. The risky paths are every `D` or `R` in
+  `git diff --name-status -M <base> <head>` that starts under a `$path` of `default.project.json` at the head, outside
+  any `tests` folder (Rojo's `globIgnorePaths` leave those out). The repo is `--repo` or the working directory's git
+  toplevel.
+- The library call is `mturn::expected::expected(root, base, head, repo) -> Result<Expected, String>`, with
+  `Expected { commits: Vec<Commit>, rojo_risky: Vec<PathChange> }` and `Commit { sha, date, author, subject, files }`;
+  the command only prints it. The error is the text of a FAIL line.
 - The roots, from the constant table in `src/roots.rs`: `Building` (`studio/snapshots/building.sums`), `Context` and
   `District` (`context.sums`), `VerticalSlice` (`vertical-slice.sums`), `SkyMask` (`skymask.sums`) and `GroundHall`
   (`groundhall.sums`).
 - `--base` is required: without it the output is `FAIL no base for <root>: pass --base (or --candidates for hints)`.
-  `--candidates` prints hints instead of a verdict: the root's last 5 sums commits (the base is the last sums
-  commit), one `<short sha> <date> <subject>` line each under a heading line.
-- An unknown root, an unknown base or a base that isn't an ancestor of the ref prints one `FAIL ...` line and exits 1;
+  `--candidates` prints hints instead of a verdict: a heading line, the root's last 5 sums commits (the base is the last
+  sums commit) as `<short sha> <date> <subject>`, then every line matching `live at <sha>` (case sensitive, a 7 to 40
+  digit hex sha) in `docs/DIRECTOR-HANDOFF.md`, `docs/M1-HANDOFF.md` and `docs/builders/*.md` at the head (read with
+  `git grep`, not the work tree) as `<file>:<line> <text>`.
+- An unknown root, an unknown base or a base that isn't an ancestor of the head prints one `FAIL ...` line and exits 1;
   a bad command line exits 2.
-- `mturn/tests/expected_test.rs` builds a throwaway repository and checks the listing, the count, the hints and the
-  three FAIL lines.
+- `mturn/tests/expected_test.rs` builds a throwaway repository and checks the listing, the files, the rojo verdicts,
+  the hints and the FAIL lines.
 
 ### tablemeshes
 

@@ -1,18 +1,52 @@
-//! `expected`: the commits to `studio/build` and `studio/context` on a ref since a root's last live build, which a
-//! rebuild's expected diff lists (docs/ops/rules.md "Build code on main isn't live until its root is rebuilt").
+//! `expected`: the commits to `studio/build` and `studio/context` on a head since a root's last live build, which a
+//! rebuild's expected diff lists (docs/ops/rules.md "Build code on main isn't live until its root is rebuilt"), and the
+//! deletes and renames in that range that Rojo would trip on.
+//!
+//! [`expected`] is the library call; [`run`] is the command's report over it.
 
 use std::path::Path;
 
-use crate::git;
-use crate::roots::{self, BUILD_FOLDERS, Root};
+use crate::rojo::{self, PathChange};
+use crate::roots::{self, BUILD_FOLDERS};
+use crate::{candidates, git};
 
 /// The words that begin a failure line.
 const FAIL: &str = "FAIL";
-/// The number of sums commits `--candidates` lists.
-const CANDIDATE_COUNT: &str = "-5";
-/// `git log`'s format: short sha, ISO author date, subject, tab separated and then joined with spaces.
-const FORMAT: &str = "--format=%h%x09%ad%x09%s";
+/// The words that begin the last line of a run.
+const PASS: &str = "PASS";
+/// The check's name on the last line.
+const ROJO: &str = "rojo";
+/// Starts each commit in `git log`'s output.
+const RECORD: char = '\x1e';
+/// `git log`'s format: a record mark, then short sha, ISO author date, author and subject, tab separated.
+const FORMAT: &str = "--format=%x1e%h%x09%ad%x09%an%x09%s";
 const DATE_ISO: &str = "--date=iso-strict";
+/// Git prints paths as written, not quoted.
+const NO_QUOTE: [&str; 2] = ["-c", "core.quotepath=off"];
+
+/// One commit in the range.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Commit {
+    /// The abbreviated sha.
+    pub sha: String,
+    /// The author date, ISO 8601.
+    pub date: String,
+    /// The author's name.
+    pub author: String,
+    /// The first line of the message.
+    pub subject: String,
+    /// The files the commit changed under `studio/build` and `studio/context`.
+    pub files: Vec<String>,
+}
+
+/// A rebuild's expected diff.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Expected {
+    /// The commits in `base..head` touching the build folders, oldest first.
+    pub commits: Vec<Commit>,
+    /// Every delete or rename from `base` to `head` that starts under a Rojo-mapped path.
+    pub rojo_risky: Vec<PathChange>,
+}
 
 /// What a run printed and whether it passed.
 #[derive(Debug, PartialEq, Eq)]
@@ -32,82 +66,123 @@ impl Report {
     }
 }
 
-/// The report for `root`: the list since `base`, or the hints when `candidates`.
-pub fn run(root: &str, base: Option<&str>, candidates: bool, reference: &str, repo: Option<&Path>) -> Report {
-    let Some(found) = roots::find(root) else {
-        return Report::fail(format!("unknown root {root}: the known roots are {}", roots::names()));
-    };
-    let start = repo.unwrap_or_else(|| Path::new("."));
-    let top = match git::toplevel(start) {
-        Ok(top) => top,
-        Err(reason) => return Report::fail(format!("not in a git repository: {reason}")),
-    };
+/// The expected diff of `root`'s rebuild from `base` to `head`, in the repository `repo` is in. The error is the
+/// text of a FAIL line.
+pub fn expected(root: &str, base: &str, head: &str, repo: &Path) -> Result<Expected, String> {
+    let found =
+        roots::find(root).ok_or_else(|| format!("unknown root {root}: the known roots are {}", roots::names()))?;
+    let top = toplevel(repo)?;
     let top = Path::new(&top);
-    if candidates {
-        return hints(found, reference, top);
-    }
-    let Some(base) = base else {
-        return Report::fail(format!(
-            "no base for {}: pass --base (or --candidates for hints)",
+    let resolved = resolve(top, base).ok_or_else(|| {
+        format!(
+            "unknown base {base} for {}: not a commit in this repository",
+            found.name
+        )
+    })?;
+    if !git::succeeds(top, &["merge-base", "--is-ancestor", &resolved, head]) {
+        return Err(format!(
+            "unreachable base {base} for {}: not an ancestor of {head}",
             found.name
         ));
-    };
-    list(found, base, reference, top)
-}
-
-fn rows(text: &str) -> Vec<String> {
-    text.lines()
-        .map(|line| line.splitn(3, '\t').collect::<Vec<_>>().join(" "))
-        .collect()
-}
-
-fn hints(root: Root, reference: &str, top: &Path) -> Report {
-    let args = ["log", CANDIDATE_COUNT, DATE_ISO, FORMAT, reference, "--", root.sums];
-    match git::run(top, &args) {
-        Ok(text) => {
-            let mut lines = vec![format!(
-                "candidates: the last sums commits of {} ({}); the base is the last sums commit",
-                root.name, root.sums
-            )];
-            lines.extend(rows(&text));
-            Report { lines, ok: true }
-        }
-        Err(reason) => Report::fail(format!("cannot read {reference}: {reason}")),
     }
-}
-
-fn list(root: Root, base: &str, reference: &str, top: &Path) -> Report {
-    // A base that starts with a dash would read as a git option.
-    let resolved = if base.starts_with('-') {
-        None
-    } else {
-        git::run(
-            top,
-            &["rev-parse", "--verify", "--quiet", &format!("{base}^{{commit}}")],
-        )
-        .ok()
-    };
-    let Some(resolved) = resolved.map(|out| out.trim().to_owned()) else {
-        return Report::fail(format!(
-            "unknown base {base} for {}: not a commit in this repository",
-            root.name
-        ));
-    };
-    if !git::succeeds(top, &["merge-base", "--is-ancestor", &resolved, reference]) {
-        return Report::fail(format!(
-            "unreachable base {base} for {}: not an ancestor of {reference}",
-            root.name
-        ));
-    }
-    let range = format!("{resolved}..{reference}");
-    let mut args = vec!["log", "--reverse", DATE_ISO, FORMAT, range.as_str(), "--"];
+    let range = format!("{resolved}..{head}");
+    let mut args = [
+        NO_QUOTE.as_slice(),
+        &["log", "--reverse", "--name-only", DATE_ISO, FORMAT, &range, "--"],
+    ]
+    .concat();
     args.extend(BUILD_FOLDERS);
-    match git::run(top, &args) {
-        Ok(text) => {
-            let mut lines = rows(&text);
-            lines.push(format!("expected: {} commits since {base}", lines.len()));
-            Report { lines, ok: true }
-        }
-        Err(reason) => Report::fail(format!("cannot list {range}: {reason}")),
+    let text = git::run(top, &args).map_err(|reason| format!("cannot list {range}: {reason}"))?;
+    let rojo_risky = rojo::between(top, &resolved, head)?;
+    Ok(Expected {
+        commits: text
+            .split(RECORD)
+            .filter(|chunk| !chunk.is_empty())
+            .filter_map(commit)
+            .collect(),
+        rojo_risky,
+    })
+}
+
+fn toplevel(repo: &Path) -> Result<String, String> {
+    git::toplevel(repo).map_err(|reason| format!("not in a git repository: {reason}"))
+}
+
+/// The commit `base` names, or none; a base that starts with a dash would read as a git option.
+fn resolve(top: &Path, base: &str) -> Option<String> {
+    if base.starts_with('-') {
+        return None;
+    }
+    git::run(
+        top,
+        &["rev-parse", "--verify", "--quiet", &format!("{base}^{{commit}}")],
+    )
+    .ok()
+    .map(|out| out.trim().to_owned())
+}
+
+/// One record of the log: the header line, then a blank line and the file names.
+fn commit(chunk: &str) -> Option<Commit> {
+    let mut lines = chunk.lines();
+    let mut fields = lines.next()?.splitn(4, '\t');
+    let sha = fields.next()?.to_owned();
+    let date = fields.next()?.to_owned();
+    let author = fields.next()?.to_owned();
+    let subject = fields.next()?.to_owned();
+    let files = lines.filter(|line| !line.is_empty()).map(str::to_owned).collect();
+    Some(Commit {
+        sha,
+        date,
+        author,
+        subject,
+        files,
+    })
+}
+
+/// The report lines for an expected diff.
+fn render(root: &str, base: &str, head: &str, diff: &Expected) -> Report {
+    let mut lines = vec![format!("expected {root} {base}..{head} {} commits", diff.commits.len())];
+    for commit in &diff.commits {
+        lines.push(format!(
+            "{} {} {} {} | {}",
+            commit.sha,
+            commit.date,
+            commit.author,
+            commit.subject,
+            commit.files.join(",")
+        ));
+    }
+    lines.push(format!("{ROJO} {} rename/delete", diff.rojo_risky.len()));
+    lines.extend(diff.rojo_risky.iter().map(|change| format!("  {change}")));
+    let ok = diff.rojo_risky.is_empty();
+    lines.push(format!("{} {ROJO}", if ok { PASS } else { FAIL }));
+    Report { lines, ok }
+}
+
+/// The report for `root`: the list since `base`, or the hints when `candidates`.
+pub fn run(root: &str, base: Option<&str>, candidates: bool, head: &str, repo: Option<&Path>) -> Report {
+    let repo = repo.unwrap_or_else(|| Path::new("."));
+    if candidates {
+        let Some(found) = roots::find(root) else {
+            return Report::fail(format!("unknown root {root}: the known roots are {}", roots::names()));
+        };
+        let result = toplevel(repo).and_then(|top| candidates::lines(found, head, Path::new(&top)));
+        return match result {
+            Ok(lines) => Report { lines, ok: true },
+            Err(reason) => Report::fail(reason),
+        };
+    }
+    let Some(base) = base else {
+        return match roots::find(root) {
+            Some(found) => Report::fail(format!(
+                "no base for {}: pass --base (or --candidates for hints)",
+                found.name
+            )),
+            None => Report::fail(format!("unknown root {root}: the known roots are {}", roots::names())),
+        };
+    };
+    match expected(root, base, head, repo) {
+        Ok(diff) => render(root, base, head, &diff),
+        Err(reason) => Report::fail(reason),
     }
 }

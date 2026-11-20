@@ -1,15 +1,15 @@
-//! The command line: `mturn expected <root> [--base <sha>] [--candidates] [--ref <ref>] [--repo <path>]`.
+//! The command line: `mturn expected <root> [--base <sha>] [--candidates] [--head <ref>] [--repo <path>]`.
 
 use std::path::PathBuf;
 
-/// The ref an expected diff runs to unless `--ref` says otherwise.
-pub const DEFAULT_REF: &str = "origin/main";
+/// The ref an expected diff runs to unless `--head` says otherwise.
+pub const DEFAULT_HEAD: &str = "origin/main";
 
 /// The subcommand that lists a rebuild's expected diff.
 pub const EXPECTED: &str = "expected";
 const BASE: &str = "--base";
 const CANDIDATES: &str = "--candidates";
-const REF: &str = "--ref";
+const HEAD: &str = "--head";
 const REPO: &str = "--repo";
 
 /// What was asked.
@@ -24,7 +24,7 @@ pub enum Action {
         /// Print the root's last sums commits as hints.
         candidates: bool,
         /// The ref the list runs to.
-        reference: String,
+        head: String,
         /// The repository folder, when given (else the working directory's repository).
         repo: Option<PathBuf>,
     },
@@ -32,7 +32,7 @@ pub enum Action {
 
 /// The usage text.
 pub fn usage() -> String {
-    format!("usage: mturn {EXPECTED} <root> [{BASE} <sha>] [{CANDIDATES}] [{REF} <ref>] [{REPO} <path>]")
+    format!("usage: mturn {EXPECTED} <root> [{BASE} <sha>] [{CANDIDATES}] [{HEAD} <ref>] [{REPO} <path>]")
 }
 
 /// Reads the arguments after the program name.
@@ -44,14 +44,14 @@ pub fn parse(args: &[String]) -> Result<Action, String> {
     let mut root = None;
     let mut base = None;
     let mut candidates = false;
-    let mut reference = DEFAULT_REF.to_owned();
+    let mut head = DEFAULT_HEAD.to_owned();
     let mut repo = None;
     let mut iter = rest.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             CANDIDATES => candidates = true,
             BASE => base = Some(value(&mut iter, BASE)?),
-            REF => reference = ref_value(&mut iter)?,
+            HEAD => head = ref_value(&mut iter)?,
             REPO => repo = Some(PathBuf::from(value(&mut iter, REPO)?)),
             flag if flag.starts_with("--") => return Err(format!("unknown option {flag}\n{}", usage())),
             name if root.is_none() => root = Some(name.to_owned()),
@@ -63,7 +63,7 @@ pub fn parse(args: &[String]) -> Result<Action, String> {
         root,
         base,
         candidates,
-        reference,
+        head,
         repo,
     })
 }
@@ -76,9 +76,9 @@ fn value<'a>(iter: &mut impl Iterator<Item = &'a String>, flag: &str) -> Result<
 
 /// A ref, which git would read as an option if it began with a dash.
 fn ref_value<'a>(iter: &mut impl Iterator<Item = &'a String>) -> Result<String, String> {
-    let reference = value(iter, REF)?;
-    if reference.starts_with('-') {
-        return Err(format!("{REF} {reference} is not a ref\n{}", usage()));
+    let head = value(iter, HEAD)?;
+    if head.starts_with('-') {
+        return Err(format!("{HEAD} {head} is not a ref\n{}", usage()));
     }
-    Ok(reference)
+    Ok(head)
 }
