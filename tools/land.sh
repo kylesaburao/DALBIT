@@ -441,7 +441,7 @@ temp_clean() {  # leaves land_commits' landing worktree as tree_reset does, dele
     local tree=$TEMP_TREE repo=$TEMP_REPO name=$TEMP_BRANCH sha=$TEMP_SHA
     TEMP_TREE=""
     cd $repo 2>/dev/null || cd /
-    [[ -e $tree/.git ]] && tree_reset $tree $sha
+    [[ -e $tree/.git ]] && ! tree_reset $tree $sha && print -r -- "note: $tree is no longer a worktree of $repo (its git record is gone); the next --sha landing recreates it" >&$LAND_OUT
     git -C $repo branch -D -q $name > /dev/null 2>&1
   fi
   if [[ -n $LAND_LOCK_FD ]]; then
