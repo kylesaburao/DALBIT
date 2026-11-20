@@ -161,3 +161,14 @@ frames) at 128 bpm. Asked to mix "fun gameplay, and professional look".
     a second at techno tempos with the hold's gaps, so the drop's first bar also uses triplet subdivisions (1/3 and 1/6
     of a beat), staying on the beat: about 12.8 a second at 128 bpm with 3-frame holds. The rest of the drop keeps the
     halvings grid.
+
+## Round 6 (2026-11-19, Dark Techno laser noise, director dir6)
+
+The user: "Help me reduce the laser noise in songs like "Dark Techno" ... it seems to fire almost every laser during most
+of the song's medium/high energy sections." Lasers measured EclipseDarkTechno: the score labels 105 of 187 bars as drop.
+Offered halves or a quarter chase, the user: "I don't like any of these options. The entire room should be even. 105 of
+the 187 are definitely not "drops". This song is not that extreme. The analysis of it must be wrong."
+
+26. **No splitting the room:** the lasers stay even across the whole room (no halves, quarters or chases as the fix).
+27. **Fix the track analysis:** find why Dark Techno's sections read as drop and correct the analysis, so drops are the
+    song's real drops.
