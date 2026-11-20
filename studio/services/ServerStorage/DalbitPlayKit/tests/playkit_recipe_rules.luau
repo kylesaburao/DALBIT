@@ -171,6 +171,48 @@ test("parts are found by role, shown or not", function()
 	expect(#Rules.byRole(s, "sear") == 2 and #Rules.byRole(s, "tone") == 1 and #Rules.byRole(s, "fat") == 0)
 end)
 
+test("a client's reply is read by type, with empty values for what is missing", function()
+	local wire: { any } = {
+		{
+			name = "Liquid",
+			class = "MeshPart",
+			size = { 1, 2, 3 },
+			half = { 0.5, 1, 1.5 },
+			rel = { 0, 1, 0 },
+			axis = { 1, 0, 0 },
+			tr = 0,
+			full = 2,
+			vessel = false,
+			colour = { 0.1, 0.2, 0.3 },
+		},
+		{ name = "Bare" },
+		"not a part",
+	}
+	local snapped = Rules.snapOf({
+		found = true,
+		item = "beer_glass",
+		stage = "fill3",
+		settled = true,
+		plain = 2,
+		parts = wire,
+	})
+	expect(snapped.found and snapped.item == "beer_glass" and snapped.stage == "fill3" and snapped.plain == 2)
+	expect(#snapped.parts == 2, "a non-table part is dropped")
+	expect(snapped.parts[1].size[3] == 3 and snapped.parts[1].full == 2 and snapped.parts[1].colour ~= nil)
+	expect(snapped.parts[2].size[1] == 0 and snapped.parts[2].colour == nil and snapped.parts[2].stages == nil)
+	local empty = Rules.snapOf({})
+	expect(not empty.found and #empty.parts == 0 and empty.item == nil)
+end)
+
+test("a gui reply counts the enabled surfaces that show words", function()
+	local gui = Rules.guiOf({
+		found = true,
+		surfaces = { { enabled = true, texts = 3 }, { enabled = true, texts = 0 }, { enabled = false, texts = 5 } },
+	})
+	expect(gui.found and gui.drawn == 1)
+	expect(Rules.guiOf({}).drawn == 0 and not Rules.guiOf({}).found)
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
