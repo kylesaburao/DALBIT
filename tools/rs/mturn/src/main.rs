@@ -20,9 +20,17 @@ fn main() {
             base,
             candidates,
             head,
+            served,
             repo,
         }) => {
-            let report = expected::run(&root, base.as_deref(), candidates, &head, repo.as_deref());
+            let report = expected::run(
+                &root,
+                base.as_deref(),
+                candidates,
+                &head,
+                served.as_deref(),
+                repo.as_deref(),
+            );
             for line in &report.lines {
                 println!("{line}");
             }

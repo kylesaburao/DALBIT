@@ -5,11 +5,14 @@
 //! `studio/context` again; `origin/main` is a ref at its tip.
 //!
 //! - `lists_commits_since_the_base_oldest_first`: the first line, then each build or context commit after the base,
-//!   oldest first, as `<short sha> <ISO date> <author> <subject> | <files>`, then `rojo 0 vanishing folders`, `PASS rojo`.
+//!   oldest first, as `<short sha> <ISO date> <author> <subject> | <files>`, then `rojo <served>..origin/main 0 vanishing folders`, `PASS rojo`.
 //! - `the_count_line_counts_zero`: a base at the tip lists no commits and still ends in `PASS rojo`.
 //! - `a_file_delete_or_rename_that_leaves_its_folder_passes_rojo`, `a_folders_last_file_deleted_fails_rojo`,
 //!   `init_luau_swapped_for_a_module_file_fails_rojo`, `a_vanishing_folder_in_a_tests_or_unmapped_path_fails_rojo`:
 //!   the rojo verdict and its `VANISHES` lines.
+//! - `a_folder_vanishing_before_the_served_commit_passes_rojo`, `a_folder_vanishing_after_the_served_commit_fails_rojo`,
+//!   `an_unreadable_served_commit_fails_rojo`, `the_default_served_commit_is_the_main_checkouts_head`: the rojo
+//!   range is `served..head`, not `base..head`.
 //! - `candidates_list_the_sums_commits_and_live_at_lines`: `--candidates` heads the sums file's last commits with an
 //!   explanatory line, then the `live at <sha>` lines of the handoff files, each with its file and line.
 //! - `no_base_fails`, `an_unknown_root_fails`, `a_bad_base_fails`: each prints a FAIL line and exits non-zero.
@@ -126,7 +129,7 @@ fn lists_commits_since_the_base_oldest_first() {
         assert_eq!(parts.next().unwrap(), "t");
         assert_eq!(parts.next().unwrap(), subject);
     }
-    assert_eq!(got[4], "rojo 0 vanishing folders");
+    assert_eq!(got[4], format!("rojo {}..origin/main 0 vanishing folders", fx.shas[5]));
     assert_eq!(got[5], "PASS rojo");
 }
 
@@ -157,7 +160,7 @@ fn the_count_line_counts_zero() {
         lines(&output),
         [
             format!("expected District {tip}..origin/main 0 commits"),
-            "rojo 0 vanishing folders".to_owned(),
+            format!("rojo {tip}..origin/main 0 vanishing folders"),
             "PASS rojo".to_owned()
         ]
     );
@@ -169,8 +172,9 @@ fn tip_of(fx: &Fixture, message: &str) {
     git(&fx.dir, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
 }
 
-fn rojo_tail(fx: &Fixture, base: &str) -> (bool, Vec<String>) {
-    let output = mturn(fx, &["expected", "Building", "--base", base]);
+/// The report with the rojo check starting at `served`, the commit the serve has.
+fn rojo_tail(fx: &Fixture, base: &str, served: &str) -> (bool, Vec<String>) {
+    let output = mturn(fx, &["expected", "Building", "--base", base, "--served", served]);
     (output.status.success(), lines(&output))
 }
 
@@ -185,9 +189,12 @@ fn a_file_delete_or_rename_that_leaves_its_folder_passes_rojo() {
         &["mv", "studio/context/Sky.luau", "studio/context/Heaven.luau"],
     );
     tip_of(&fx, "remove and move");
-    let (ok, got) = rojo_tail(&fx, &base);
+    let (ok, got) = rojo_tail(&fx, &base, &base);
     assert!(ok, "{got:?}");
-    assert_eq!(got[got.len() - 2], "rojo 0 vanishing folders");
+    assert_eq!(
+        got[got.len() - 2],
+        format!("rojo {base}..origin/main 0 vanishing folders")
+    );
     assert_eq!(got[got.len() - 1], "PASS rojo");
 }
 
@@ -197,10 +204,10 @@ fn a_folders_last_file_deleted_fails_rojo() {
     let base = fx.shas[5].clone();
     git(&fx.dir, &["rm", "-q", "studio/snapshots/building.sums"]);
     tip_of(&fx, "remove last");
-    let (ok, got) = rojo_tail(&fx, &base);
+    let (ok, got) = rojo_tail(&fx, &base, &base);
     assert!(!ok);
     let n = got.len();
-    assert_eq!(got[n - 3], "rojo 1 vanishing folders");
+    assert_eq!(got[n - 3], format!("rojo {base}..origin/main 1 vanishing folders"));
     assert_eq!(got[n - 2], "  VANISHES studio/snapshots");
     assert_eq!(got[n - 1], "FAIL rojo");
 }
@@ -213,7 +220,7 @@ fn init_luau_swapped_for_a_module_file_fails_rojo() {
     git(&fx.dir, &["rm", "-q", "studio/build/Mod/init.luau"]);
     fs::write(fx.dir.join("studio/build/Mod.luau"), "m").unwrap();
     tip_of(&fx, "swap");
-    let (ok, got) = rojo_tail(&fx, &base);
+    let (ok, got) = rojo_tail(&fx, &base, &base);
     assert!(!ok);
     let n = got.len();
     assert_eq!(got[n - 2], "  VANISHES studio/build/Mod");
@@ -231,13 +238,103 @@ fn a_vanishing_folder_in_a_tests_or_unmapped_path_fails_rojo() {
         &["rm", "-q", "studio/build/tests/Kit_test.luau", "docs/z/gone.md"],
     );
     tip_of(&fx, "remove ignored");
-    let (ok, got) = rojo_tail(&fx, &base);
+    let (ok, got) = rojo_tail(&fx, &base, &base);
     assert!(!ok);
     let n = got.len();
-    assert_eq!(got[n - 4], "rojo 2 vanishing folders");
+    assert_eq!(got[n - 4], format!("rojo {base}..origin/main 2 vanishing folders"));
     assert_eq!(got[n - 3], "  VANISHES docs/z");
     assert_eq!(got[n - 2], "  VANISHES studio/build/tests");
     assert_eq!(got[n - 1], "FAIL rojo");
+}
+
+#[test]
+fn a_folder_vanishing_before_the_served_commit_passes_rojo() {
+    let fx = fixture("before");
+    let base = fx.shas[5].clone();
+    git(&fx.dir, &["rm", "-q", "studio/snapshots/building.sums"]);
+    git(&fx.dir, &["commit", "-q", "-m", "remove last"]);
+    let served = git(&fx.dir, &["rev-parse", "--short", "HEAD"]);
+    commit(&fx.dir, "studio/build/Later.luau", "after served");
+    git(&fx.dir, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    let (ok, got) = rojo_tail(&fx, &base, &served);
+    assert!(ok, "{got:?}");
+    assert_eq!(
+        got[got.len() - 2],
+        format!("rojo {served}..origin/main 0 vanishing folders")
+    );
+    assert_eq!(got[got.len() - 1], "PASS rojo");
+}
+
+#[test]
+fn a_folder_vanishing_after_the_served_commit_fails_rojo() {
+    let fx = fixture("after");
+    let base = fx.shas[0].clone();
+    let served = fx.shas[5].clone();
+    git(&fx.dir, &["rm", "-q", "studio/snapshots/building.sums"]);
+    tip_of(&fx, "remove last");
+    let (ok, got) = rojo_tail(&fx, &base, &served);
+    assert!(!ok);
+    let n = got.len();
+    assert_eq!(got[n - 3], format!("rojo {served}..origin/main 1 vanishing folders"));
+    assert_eq!(got[n - 2], "  VANISHES studio/snapshots");
+    assert_eq!(got[n - 1], "FAIL rojo");
+}
+
+#[test]
+fn an_unreadable_served_commit_fails_rojo() {
+    let fx = fixture("unreadable");
+    let output = mturn(
+        &fx,
+        &[
+            "expected",
+            "Building",
+            "--base",
+            &fx.shas[0],
+            "--served",
+            "0123456789abcdef",
+        ],
+    );
+    assert!(!output.status.success());
+    let got = lines(&output);
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert!(
+        got[0].starts_with("FAIL rojo: MOONLIGHT's served HEAD can't be read ("),
+        "{}",
+        got[0]
+    );
+}
+
+#[test]
+fn the_default_served_commit_is_the_main_checkouts_head() {
+    let fx = fixture("default");
+    let base = fx.shas[0].clone();
+    git(&fx.dir, &["rm", "-q", "studio/snapshots/building.sums"]);
+    tip_of(&fx, "remove last");
+    // The checkout's HEAD is the tip, so nothing vanishes after it.
+    let tip = git(&fx.dir, &["rev-parse", "--short", "HEAD"]);
+    let got = lines(&mturn(&fx, &["expected", "Building", "--base", &base]));
+    assert_eq!(
+        got[got.len() - 2],
+        format!("rojo {tip}..origin/main 0 vanishing folders")
+    );
+    // A linked worktree reads the main checkout's HEAD, not its own.
+    let tree = fx.dir.with_extension("tree");
+    git(
+        &fx.dir,
+        &["worktree", "add", "-q", "--detach", tree.to_str().unwrap(), &base],
+    );
+    let output = Command::new(MTURN)
+        .args(["expected", "Building", "--base", &base])
+        .arg("--repo")
+        .arg(&tree)
+        .output()
+        .unwrap();
+    let _ = fs::remove_dir_all(&tree);
+    let got = lines(&output);
+    assert_eq!(
+        got[got.len() - 2],
+        format!("rojo {tip}..origin/main 0 vanishing folders")
+    );
 }
 
 #[test]
