@@ -8,9 +8,7 @@
 --
 --   ProfileMeshes.session() -> Cache<Template>   the machine's cache (the same one every call): get(id) is the item's
 --                                                template, cloned on the first get and returned at once, else nil (the
---                                                parts version is built); fault(id, reason) warns once per item;
---                                                onReady(fn) is never called, since a template is ready in the get that
---                                                asks for it, and returns a function that does nothing
+--                                                parts version is built); fault(id, reason) warns once per item
 -- Types: Template (the item's meshes and their MeshParts, parallel: the folder's MeshParts cloned in the entry's mesh
 -- order, unparented), Source (the cache's type).
 -- The clone is a local FindFirstChild and Clone with no yield, so the first get of a ready item returns its template and

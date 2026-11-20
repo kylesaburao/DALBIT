@@ -11,9 +11,6 @@
 --     seam.warn(message)                    the warning sink
 --   cache.get(id) -> T?                     the template: the first call for an id builds it and returns it at once;
 --                                           nil when the item has none (the reason is warned once)
---   cache.onReady(fn) -> disconnect         kept for callers that rebuild what they showed as parts: a template is ready
---                                           inside the get that asks for it, so that caller builds from it and fn is
---                                           never called; the returned function does nothing
 --   cache.fault(id, reason)                 the item shows its parts version for `reason`: warned once per item per
 --                                           session, whatever else warned for it
 -- Types: Seam, Cache. Owner: the profile (mb1). Offline test: tests/mesh_cache.luau.
@@ -28,7 +25,6 @@ export type Seam<M, T> = {
 }
 export type Cache<T> = {
 	get: (id: string) -> T?,
-	onReady: (fn: (id: string) -> ()) -> () -> (),
 	fault: (id: string, reason: string) -> (),
 }
 
@@ -65,11 +61,7 @@ function ProfileMeshCache.new<M, T>(seam: Seam<M, T>): Cache<T>
 		return nil
 	end
 
-	local function onReady(_fn: (id: string) -> ()): () -> ()
-		return function() end
-	end
-
-	return { get = get, onReady = onReady, fault = fault }
+	return { get = get, fault = fault }
 end
 
 return table.freeze(ProfileMeshCache)

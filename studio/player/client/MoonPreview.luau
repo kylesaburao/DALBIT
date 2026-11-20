@@ -23,8 +23,7 @@
 -- (Kit.Food.Menu.Card, MoonPreviewRules.camera). ON SHOW is the item on show (ProfileParts.display), ON TABLE the item
 -- as it sits at the place (ProfileParts.flair), ON ME a copy of the local character with the item worn
 -- (ProfileParts.wear in place of whatever the character wears in its slot), every scripts, sound, billboard and effect
--- tag taken off the copy. Items build from their meshes when ProfileMeshes has them, and are built again when an item's
--- meshes become ready. A dance or an emote loops its animation on the copy's Animator; a title is its words over the
+-- tag taken off the copy. Items build from their meshes when ProfileMeshes has them. A dance or an emote loops its animation on the copy's Animator; a title is its words over the
 -- copy's head in the world face (a BillboardGui doesn't draw in a ViewportFrame); PHOTO EXTRAS is the copy as a sample
 -- shot, tinted by the chosen filter's Tint (a ColorCorrectionEffect doesn't reach a ViewportFrame either); a STORE entry
 -- is its icon, or the house glyph of its kind until its icon is uploaded (brief 61 Q9); an ALBUM star is its living
@@ -712,20 +711,13 @@ local function handleOf(state: State, m: Mounted): Handle
 	}
 end
 
--- the mount's own connections: its frame's size (the framing) and destruction, its item's meshes becoming ready, and
--- the pane's drag starting on a press over it
+-- the mount's own connections: its frame's size (the framing) and destruction, and the pane's drag starting on a
+-- press over it
 local function watch(state: State, m: Mounted, handle: Handle)
 	m.scope.add(m.frame:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(function()
 		aim(m, state.V)
 	end))
 	m.scope.add(m.frame.Destroying:Connect(handle.destroy))
-	if m.spec.kind == KIND.Wearable or m.spec.kind == KIND.TableItem then
-		m.scope.add(ProfileMeshes.session().onReady(function(id: string)
-			if id == m.spec.key then
-				buildScene(state, m)
-			end
-		end))
-	end
 	if m.role == ROLE.Pane then
 		m.scope.add(m.frame.InputBegan:Connect(function(input: InputObject)
 			local kind = input.UserInputType
