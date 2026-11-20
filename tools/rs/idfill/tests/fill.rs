@@ -396,3 +396,38 @@ fn bad_input_exits_with_its_code() {
     assert_eq!(help.0, 0);
     assert!(help.1.contains("usage:"));
 }
+
+#[test]
+fn an_existing_out_file_is_kept_unless_forced() {
+    let dir = scratch("force");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let list_file = dir.join("upload_list.tsv");
+    fs::copy(fixtures.join("list.tsv"), &list_file).unwrap();
+    let csv_file = fixtures.join("export.csv");
+    let out_file = dir.join("mine.tsv");
+    fs::write(&out_file, "keep me").unwrap();
+    let out_flag = Path::new("--out");
+
+    let (code, out, _) = idfill(&[&csv_file, &list_file, out_flag, &out_file]);
+    assert_eq!(code, 1);
+    assert_eq!(out.lines().count(), 1, "{out}");
+    assert!(
+        out.starts_with("FAIL ") && out.contains(&out_file.display().to_string()),
+        "{out}"
+    );
+    assert_eq!(fs::read_to_string(&out_file).unwrap(), "keep me");
+    assert!(!dir.join("upload_ids_studio.luau").exists());
+
+    let force_flag = Path::new("--force");
+    let (_, out, _) = idfill(&[&csv_file, &list_file, out_flag, &out_file, force_flag]);
+    assert!(out.contains("wrote "), "{out}");
+    assert!(
+        fs::read_to_string(&out_file)
+            .unwrap()
+            .contains("BanchanBowl\tMesh\tBanchanBowl.fbx\tbanchan_cube\t1001\n")
+    );
+
+    let fresh = dir.join("fresh.tsv");
+    idfill(&[&csv_file, &list_file, out_flag, &fresh]);
+    assert!(fresh.is_file());
+}

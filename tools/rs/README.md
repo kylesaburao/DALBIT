@@ -14,12 +14,12 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - Each worktree builds and tests with its own cargo target, never another checkout's (`CARGO_TARGET_DIR` unset for the
   in-tree `target/`, or a folder of its own): cargo builds a workspace crate as one unit in every checkout that shares a
   target and treats it as fresh by file times, so a shared target can test another tree's code (`docs/BUILDER.md`).
-  `check.sh`, `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons`, `bin/numerics`, `bin/mockrun` and `bin/msizes` refuse a `CARGO_TARGET_DIR` that is
+  `check.sh`, `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`, `bin/msizes` and `bin/idfill` refuse a `CARGO_TARGET_DIR` that is
   the machine's shared build folder itself (the wrappers' `SHARED_TARGET`, which check.sh reads from `bin/run_suites`; a
   trailing `/` dropped, `/tmp` read as `/private/tmp`) with one line naming this rule and the allowed route, and exit
   with their `REFUSED_EXIT`: check.sh's is `check.sh: FAIL at target: ...` on stdout, a wrapper's is on stderr. The
   wrappers take a folder inside it. `suites/tests/wrapper_tree_test.rs`, `suites/tests/check_target_test.rs` and
-  `mhold/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs` and `msizes/tests/wrapper_test.rs` check it.
+  `mhold/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs`, `msizes/tests/wrapper_test.rs` and `idfill/tests/wrapper_test.rs` check it.
 - `./check.sh [--all]` runs `cargo fmt --check -p <crate>` and `cargo clippy -p <crate> --all-targets -- --no-deps
   -D warnings`, then `cargo test`, for only the crates the change touches and their reverse dependents (the steps
   checkset's selection names, `Selection::steps`: no clippy for tests only, below), stopping at the first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
@@ -249,11 +249,11 @@ sweep, and on a miss runs the cargo target cap ("mtargets") from its own checkou
   (`held_slots`): a nested holder that took more while its ancestor holds some would hold and wait. `--quiet` drops the
   pool's waiting and taken lines (stdout otherwise). The pool is `MOONLIGHT_POOL_FILE`'s, else the machine's.
   - `check.sh` runs itself again under `slots check`, so its select, fmt, clippy and test share one hold.
-  - `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun` and `bin/msizes` run their build phase (the tree lock, `cargo build`, the
+  - `bin/run_suites`, `bin/which_suites`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`, `bin/msizes` and `bin/idfill` run their build phase (the tree lock, `cargo build`, the
     link) under `slots build --quiet`, by running themselves again with `MOONLIGHT_WRAPPER_BUILD` set; the binary then
     runs outside the hold (run_suites takes its own slots). The slots come before the tree lock, so nothing waits for
     that lock while holding slots that its holder waits for. `suites/tests/wrapper_tree_test.rs` gives its fixtures a
-    stand-in holder; `hudicons/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs` and `msizes/tests/wrapper_test.rs` give their copies one that records its arguments.
+    stand-in holder; `hudicons/tests/wrapper_test.rs`, `numerics/tests/wrapper_test.rs`, `luaubundle/tests/wrapper_test.rs`, `msizes/tests/wrapper_test.rs` and `idfill/tests/wrapper_test.rs` give their copies one that records its arguments.
 - **`land`** is `tools/land.sh`'s coprocess (step 4, after its checks and before its fetch, catch-up and push): it
   joins the landing queue (`common::machine_lock::LandingQueue`) as `<land.sh's pid> <checkout> <branch>`, prints
   `landing queue: position N of M, held by <pid> <checkout> <branch>` when it starts waiting and whenever that changes (another landing
@@ -390,9 +390,9 @@ whose sources match a build any checkout already made runs that binary with no c
 header is its contract.
 
 - **Who uses it.** `bin/run_suites`, `bin/which_suites`, `bin/mhold`, `bin/hudicons`, `bin/numerics`, `bin/mockrun`
-  and `bin/msizes` source it: after their stale-folder sweep a hit links the cached binary to their usual
+  and `bin/msizes` and `bin/idfill` source it: after their stale-folder sweep a hit links the cached binary to their usual
   `<tool>-trees/<checkout>/<binary>` and runs it; a miss builds as before (cap, slots, the checkout's lock, its own
-  target) and stores what it built. `bin/idfill` sources it and runs the run mode below, with no trees folder of its own. A suite script runs it for a binary of its own:
+  target) and stores what it built. A suite script runs it for a binary of its own:
   `tools/rs/bin/prebuilt <item> <cargo arguments...> -- <binary arguments...>` (`production_kit_inputs.sh` runs
   `seoul-production`'s `kit_inputs` test program through `test --no-run`, with `CARGO_MANIFEST_DIR` naming the
   crate's folder, as cargo test runs it). `bin/code_quality` doesn't use it yet: the hooks protect it, and
@@ -696,11 +696,10 @@ out, or a place that changed between pages, is an error (exit 3) rather than a l
 
 The upload id fill (brief 83 item 4). The user bulk-imports an upload list's files (`upload_list.tsv` / `.md` from
 `tools/meshes/lib/export.py`, id column blank), exports the Creator dashboard's asset list as CSV, and this fills the
-id column from it. Run it through `tools/rs/bin/idfill` (a short wrapper over the prebuilt cache's run mode, built from
-the checkout it is run in).
+id column from it. Run it through `tools/rs/bin/idfill` (built from the checkout it is run in under `mhold slots build`, as `bin/msizes` is; `idfill/tests/wrapper_test.rs`).
 
 ```
-idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--snippet <file>]
+idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--force] [--snippet <file>]
 ```
 
 - **The export.** Columns are found by header name: `Name`, `Asset ID`, `Asset Type` (the other columns, `Date
@@ -727,9 +726,12 @@ idfill <export.csv> <upload_list.tsv|.md> [--studio <file>] [--out <file>] [--sn
   and runs the tool again with `--studio <file>` (a printed `rbxassetid://<id>` reads too); the second run is the
   first run's inputs plus that file, so it needs no state between runs.
 - **Output.** The list with its id column filled, in its own format (every other line unchanged), at `--out` (default
-  `upload_ids.<tsv|md>` beside the list).
+  `upload_ids.<tsv|md>` beside the list). An `--out` file that exists is never overwritten: the run prints one
+  `FAIL <file> exists (--force overwrites it)` line, exits 1 and writes nothing (not the snippet either); `--force`
+  allows the overwrite.
+  The default `upload_ids.<tsv|md>` is rewritten on each run.
 
-`idfill/tests/fill.rs` holds the cases on small fixtures from that export (fake ids). Run: `cargo test -p idfill`.
+`idfill/tests/fill.rs` holds the cases on small fixtures from that export (fake ids). `idfill/tests/wrapper_test.rs` holds the wrapper's. Run: `cargo test -p idfill`.
 
 ### tablemeshes
 
