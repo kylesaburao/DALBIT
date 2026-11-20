@@ -145,8 +145,8 @@ pub fn family(kind: &str, path: &str) -> String {
 }
 
 /// A cache item's name: the file's [`family`], then the key's first [`KEY_TAG_LEN`] hex digits. Each key is its own
-/// item, so a write, which deletes its item's other entries, leaves the file's entries at other keys (the base's
-/// beside the tree's, another worktree's) in place; `store` bounds how many a family keeps.
+/// item, so a write deletes nothing and leaves the file's entries at other keys (the base's beside the tree's,
+/// another worktree's) in place; `store` bounds how many a family keeps.
 pub fn item(kind: &str, path: &str, key: &Fingerprint) -> String {
     let hex = key.to_hex();
     format!("{}{ITEM_SEPARATOR}{}", family(kind, path), &hex[..KEY_TAG_LEN])

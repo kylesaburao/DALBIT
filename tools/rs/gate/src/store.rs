@@ -1,8 +1,9 @@
 //! [`GateCache`]: the gate's entries in the one shared cache, `cache/gate/` at the main checkout's root
 //! (`cache::Cache::open_shared`), per analyze target and per linted file, each read only on its exact key and named
 //! by repo-relative path and key, so every worktree reads the entries any of them wrote. A file keeps an entry per key
-//! up to [`KEEP_PER_FILE`] of each kind, the newest by write time; a run that wrote a file's entry deletes the older
-//! ones past that when its cache closes. A cache problem is a NOTE on stderr and costs measuring, never a count, a
+//! up to [`KEEP_PER_FILE`] of each kind, the newest by write time. A write lists no folder (`Cache::put_keyed`); a run
+//! that wrote a file's entry deletes the older ones past that in one listing of the folder when its cache closes. A
+//! cache problem is a NOTE on stderr and costs measuring, never a count, a
 //! failure or a line on stdout:
 //! - a corrupt entry, or one that holds another file's record, is measured again (a NOTE per entry);
 //! - a cache that can't be used (its folder can't be found, created or listed; an entry can't be read, written,
@@ -154,9 +155,9 @@ impl<'a> GateCache<'a> {
         }
         match self
             .cache
-            .put(&keys::item(kind, path, key), key, dumps(payload).as_bytes())
+            .put_keyed(&keys::item(kind, path, key), key, dumps(payload).as_bytes())
         {
-            Ok(_) => {
+            Ok(()) => {
                 self.written
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -391,7 +392,7 @@ mod tests {
     fn entry(cache: &Cache, kind: &str, path: &str, n: u64) -> PathBuf {
         let key = FingerprintBuilder::new("test").u64(n).finish();
         let item = keys::item(kind, path, &key);
-        cache.put(&item, &key, b"[]").unwrap();
+        cache.put_keyed(&item, &key, b"[]").unwrap();
         let file = cache.entry_path(&item, &key).unwrap();
         let handle = fs::File::options().write(true).open(&file).unwrap();
         handle.set_modified(UNIX_EPOCH + Duration::from_secs(n)).unwrap();

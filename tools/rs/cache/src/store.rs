@@ -113,17 +113,7 @@ impl Cache {
         // entries this put replaces (a corrupt one at this fingerprint was reported by the get that missed).
         earlier.retain(|(_, entry_fp)| entry_fp != fingerprint);
         let replaced = compare_earlier(&earlier, &Fingerprint::of_bytes(payload))?;
-        let target = self.dir.join(entry_name(&encoded, fingerprint));
-        let (temp_path, temp) = self.create_temp(&target)?;
-        if let Err(error) = write_synced(temp, &entry::encode(payload)) {
-            discard_temp(&temp_path);
-            return Err(CacheError::io("write", temp_path, error));
-        }
-        if let Err(error) = fs::rename(&temp_path, &target) {
-            discard_temp(&temp_path);
-            return Err(CacheError::io("rename", temp_path, error));
-        }
-        sync_dir(&self.dir)?;
+        let target = self.write_entry(&encoded, fingerprint, payload)?;
         // Another process (a second worktree, a parallel job) may have written this item at another fingerprint
         // since the listing: its entry is newer than this one and stays; only entries older than this write go.
         let written = modified(&target);
@@ -133,6 +123,16 @@ impl Cache {
             }
         }
         Ok(replaced)
+    }
+
+    /// Writes `payload` as `item`'s entry at `fingerprint` like [`Cache::put`] (temp file, flushed, renamed into
+    /// place) but deletes nothing and never lists the folder, so a write costs the same in a folder of any size. For an
+    /// item whose name already carries its fingerprint, so no other entry shares it and there is nothing to replace;
+    /// the caller bounds how many entries a family of such items keeps.
+    pub fn put_keyed(&self, item: &str, fingerprint: &Fingerprint, payload: &[u8]) -> Result<(), CacheError> {
+        let encoded = encode_item(item)?;
+        fs::create_dir_all(&self.dir).map_err(|e| CacheError::io("create", &self.dir, e))?;
+        self.write_entry(&encoded, fingerprint, payload).map(drop)
     }
 
     /// Deletes the tool's folder and every entry in it; a missing folder is fine.
@@ -161,6 +161,23 @@ impl Cache {
         }
         entries.sort();
         Ok(entries)
+    }
+
+    /// Writes the entry file of the encoded item at `fingerprint` to a temp file in the folder, flushed to disk,
+    /// renames it into place and flushes the folder; the entry's path.
+    fn write_entry(&self, encoded: &str, fingerprint: &Fingerprint, payload: &[u8]) -> Result<PathBuf, CacheError> {
+        let target = self.dir.join(entry_name(encoded, fingerprint));
+        let (temp_path, temp) = self.create_temp(&target)?;
+        if let Err(error) = write_synced(temp, &entry::encode(payload)) {
+            discard_temp(&temp_path);
+            return Err(CacheError::io("write", temp_path, error));
+        }
+        if let Err(error) = fs::rename(&temp_path, &target) {
+            discard_temp(&temp_path);
+            return Err(CacheError::io("rename", temp_path, error));
+        }
+        sync_dir(&self.dir)?;
+        Ok(target)
     }
 
     /// A new temp file beside `target`, named `<entry name>.<pid>-<counter>.tmp`, created exclusively.
