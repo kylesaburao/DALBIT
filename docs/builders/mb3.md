@@ -42,42 +42,16 @@ renders with `deep_black` (no specular) and one rim light.
 Exports: `/Users/kyle/Documents/MOONLIGHT/mb3-out/out2/<batch>` (the 57 manifests; `outs.txt` there is the generator's
 `--out` list), scratch upload folders in `mb3-out/uploads2` (never uploaded).
 
-**Live:** tools/meshes and CatalogueMeshes (all ids null) on main; mb1's runtime switch on main. Nothing from mb3-ids is
-landed, so every cosmetic still shows its parts.
+**Live:** mb3-ids landed on main as ca08885dd: ids for 44 of 57 items, CatalogueMeshes regenerated, the Edit-time
+templates (`Build/CosmeticMeshes`, `CosmeticMeshPlan`, `ProfileMeshNames`, folder `ReplicatedStorage.DalbitCosmeticMeshes`)
+and ProfileMeshes cloning from them. The templates reach MOONLIGHT only with a Build turn there (the director batches it).
+TestPlace3 holds a built folder (44 items, 75 meshes, 57 SurfaceAppearances; a rerun builds nothing), not saved.
 
-**In flight** (closeout 2026-11-18): branch `mb3-ids`, tip d27c58fd2, in `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-mb3`:
-- 8f982c2e0, 3bc53ef6b: ids from the 2026-11-17 upload filled in `tools/meshes/ids.json` (Mesh and Image rows only),
-  CatalogueMeshes regenerated, generator wraps long tables as StyLua does (the user's one allowed Python fix),
-  jade_tongs ids nulled (dir5: it becomes jade_chopsticks, which m9 makes). 44 of 57 items complete.
-- a5f8124e9, d27c58fd2: Edit-time templates (dir5's choice (b): at run time CreateSurfaceAppearanceAsync rejects
-  `Content.fromUri`, "ColorMap value should be an EditableImage Content", seen on TestPlace6). `Build/CosmeticMeshes`
-  (constructor: `build(parent, catalogue) -> {built, kept, removed, skipped, failed, items, meshes, appearances}`, one
-  pcall per create, a failed item stays absent and the next run retries it), `Build/CosmeticMeshPlan` (pure planner,
-  fingerprints) with `build/tests/cosmetic_meshes.luau`, `ProfileMeshNames` (folder `ReplicatedStorage.DalbitCosmeticMeshes`,
-  in ReplicatedStorage because clients clone too), ProfileMeshes clones from the folder (no AssetService). Four other
-  owners' suite headers (build/tests ground_hall, on_frame, sky_car; npc/tests servespot) list the two new Build files.
-
-**Resume steps** (in order):
-1. In the mb3-ids worktree, rerun the five suites: `tools/rs/bin/run_suites --cache --only build/tests/cosmetic_meshes.luau
-   --only build/tests/ground_hall.luau --only build/tests/on_frame.luau --only build/tests/sky_car.luau --only
-   npc/tests/servespot.luau` (background job with a log, `mwait`). The four header suites failed only on the missing
-   header names, which d27c58fd2 adds.
-2. Gate: `tools/rs/bin/code_quality --check-new`, then record the 3 NEW files with its downward `--rebaseline` (every
-   count 0). Then merge main into mb3-ids (this file: take main's version) and run `which_suites main`'s list.
-3. Rojo check of the range (adds only, no folder vanishes), then ask the director to move TestPlace6 (placeId
-   108603495422362, port 34878) to the sha; run a size compare (`tools/rs/bin/msizes`, kit route).
-4. TestPlace6 build (the director releases the write; a moonlight-writer or playtest runs it in Edit):
-   `local c = game.ServerStorage.DalbitBuild:Clone(); local cat = require(game.ReplicatedStorage.DalbitProfile.CatalogueMeshes:Clone());
-   local r = require(c.Build.CosmeticMeshes).build(game.ReplicatedStorage, cat); c:Destroy(); return r.items, r.meshes, r.appearances, #r.built, #r.failed, r.failed`.
-   Expected (offline count): 44 items, 75 meshes, 57 SurfaceAppearances, 0 failed; a second run builds nothing.
-   Open questions it answers: are the `*MapContent` properties writable from execute_luau in Edit; does
-   CreateMeshPartAsync work in Edit; do the templates save and replicate.
-5. Play on TestPlace6 (a new Sonnet playtest), the cut checklist: (1) gold_moon_chopsticks, gold_moon_cup,
-   gold_leaf_plate, vip_crescent_pin, neck_scarf_teal show as meshes with no mesh warning; (2) size and placement look
-   right; (3) teal and ivory scarves show their own colours; (4) desktop and phone captures at the table;
-   (5) face_shield_shades_2100 shows parts with one warning. Equip route: player attribute `SkyStaff` true, then
-   `DalbitProfile.Request` ("Equip", slot, id) at least 0.25 s apart.
-6. Then the director puts the MOONLIGHT turn (Kit-free; studio/build merges at that turn) to the user.
+**In flight** (2026-11-19): branch `mb3-first-equip` at 2cea6802d in `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-mb3`:
+the first `get(id)` clones the template inline, so a first equip shows the mesh; the dead `onReady` and its two
+subscriptions (Displays.server, MoonPreview) are removed. Suites (mesh_cache, parts, prompt_text, screen_text) and the
+gate pass; TestPlace3 Play at 2cea6802d passed (first equip of gold_moon_chopsticks is a mesh; the 151 lift hall vitrine
+shows cup_onggi_shot and face_round_tinted as meshes). Waiting on the director's landing.
 
 **Open items:**
 - Still on parts (no ids): chopsticks_najeon, hand_mugunghwa_bouquet, head_gat_2100, pocket_norigae_charm (the new
