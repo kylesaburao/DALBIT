@@ -5,9 +5,8 @@
   scratch/accepted/<item>): beer_glass, meat_plate_thin_beef (its centre gap comes from the parts' piece yaw: Piece1
   -4.4 vs Piece3 +1.4 degrees, row pitch 0.415 vs Kit W 0.375), brass_bowl, tall_glass_lightstick_soda, brass_kettle;
   earlier: plated_japchae, plated_haemul_pajeon, plated_hotteok, kimchi fried rice, the m4 kimchi items.
-- meshes-72 = bd11e7b0c (every family merged, main merged; suites foodmeshrules, foodmodels, mesh_cache, mesh_rules,
-  meshes PASS). Not on main yet (studio/build Kit values: Palette.Lager and the drink finishes land with phase 2 or at
-  the director's word). Not run: the seoul-production kit_inputs cargo test that lists Palette names (Lager added).
+- meshes-72 landed on main as f1b5be032 (squash of bd11e7b0c; kit_inputs cargo test and land.sh's 277 listed suites,
+  check.sh and gate PASS). Phase 2 waits on the user's ids from uploads/food-72/upload_list.tsv.
 - Final export: scratch/final/out (98 items, each compared with its passed render: same geometry and fit, no visible
   change); review sheet scratch/final/review.html (103 items: the stages strip beside the parts version at every
   stage, each turnaround); flat upload folder /Users/kyle/Documents/MOONLIGHT/uploads/food-72 (905 files: 882 food
