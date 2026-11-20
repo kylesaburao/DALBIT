@@ -1,10 +1,8 @@
 //! No file of the repo's tree holds an absolute home path (docs/ops/rules.md "No absolute paths", the user, 2026-11-20:
 //! "Please generalize the file and folder paths in this repo, as I want to be able to move the folder in the future"):
-//! a macOS or Linux home folder, a name and a slash. The tree is what discovery lists (whichsuites' TREE_LISTING) (tracked files, and untracked
-//! ones not ignored). The failure names each file and line found. The files allowed to hold one are frozen Python, which
-//! no edit may touch (docs/ops/rules.md "Tooling is Rust"): [`ALLOWED`], exactly. Run by studio/gates/tests/
+//! a macOS or Linux home folder, a name and a slash. The tree is tracked files and untracked ones not ignored, as discovery lists it.
+//! The failure names each file and line found. The files allowed to hold one are frozen Python, which no edit may touch (docs/ops/rules.md "Tooling is Rust"): [`ALLOWED`], exactly. Run by studio/gates/tests/
 //! no_absolute_paths.sh, which which_suites selects for a change to any file.
-//! The tree is listed with git (`ls-files --cached --others --exclude-standard`).
 //! Run: tools/rs/check.sh (cargo test -p common --test no_absolute_paths_test)
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
