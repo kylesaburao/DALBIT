@@ -21,8 +21,7 @@
 --     reads it): a boutique prompt's (its Slot attribute) the slot's first sold item (DisplayRules.promptItem; none for a
 --     case of display-only items), the vitrine's (no Slot) the day's
 --     first featured item.
---     An item shown before its mesh template is ready (ProfileMeshes) is its parts version; when the template becomes
---     ready every anchor showing that item is rebuilt from the meshes (the ready signal, no polling).
+--     An item is built from its mesh template (ProfileMeshes) at its get, else its parts version.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitProfile.Displays. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/Displays.server.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -212,16 +211,6 @@ CollectionService:GetInstanceRemovedSignal(D.AnchorTag):Connect(later)
 CollectionService:GetInstanceAddedSignal(D.PromptTag):Connect(later)
 
 refresh()
-
--- an item's mesh template became ready: each anchor showing it as parts is shown again, now from the meshes
-scope:add(ProfileMeshes.session().onReady(function(id: string)
-	for a, s in shown do
-		if s.item == id then
-			clear(a)
-			show(a, id)
-		end
-	end
-end))
 
 -- the day's turn: the vitrine's next six
 while true do

@@ -3,8 +3,7 @@
 -- failure it catches: the first get of a ready item returning nil (the first equip would show the parts version);
 -- a later request starting a second create (duplicate clones); a failing create (an error) leaving the item without a
 -- final state, retrying every request, or warning more than once; an item with no entry warning (every parts-only
--- item would spam); an incomplete entry not warning with its reason; fault() repeating its warning; onReady calling its
--- function or its disconnect failing. Run from the repo root:
+-- item would spam); an incomplete entry not warning with its reason; fault() repeating its warning. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitProfile/tests/mesh_cache.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ProfileMeshCache = require("../ProfileMeshCache")
@@ -83,18 +82,6 @@ test("fault warns once per item and again for another", function()
 	cache.fault("x", "no liquid")
 	cache.fault("y", "no liquid")
 	check(#r.warns == 2, "one per item")
-end)
-
-test("onReady never calls its function and its disconnect is safe", function()
-	local _, cache = rig({ a = "m" })
-	local called = 0
-	local off = cache.onReady(function()
-		called += 1
-	end)
-	cache.get("a")
-	off()
-	off()
-	check(called == 0, "no call: the template is ready inside get")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
