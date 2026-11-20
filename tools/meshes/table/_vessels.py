@@ -109,8 +109,7 @@ LIQ_RINGS = 10  # rings up a staged drink
 LIQ_EASE = 1.4  # crowding toward its bottom, where a round bowl curves most
 BEAD_METAL = 1.6  # bead size on the brass over the house size
 POOL = 0.006  # studs, the lees or tea left on an empty bowl's floor
-COAT = (0.55, 0.0)  # how much of the drained wall a drink coats: makgeolli's milky coat, barley tea none
-COAT_FILM = (0.05, 0.22)  # a coat's opacity: the thin film between its streaks and in them, so the brass shows
+COAT = (0.06, 0.0)  # the opacity of the drink's film on a drained wall: makgeolli a faint even tint, barley tea none
 LEES = (0.95, 0.12, 0.2)  # settled lees: a film over this share of the floor's radius, faintly uneven from this
 # opacity to that, so the brass shows through it evenly
 TIDE_W = 0.002  # studs, the half height of a tide line where the level stood
@@ -142,9 +141,14 @@ RUN_TAPER = 0.45  # it narrows by this share toward its foot, which swells into 
 RUN_BEAD = 1.2
 RUN_REACH = 0.85  # after the last pour it reaches this share of the way from under the spout's root to the foot
 RUN_ALPHA = (0.5, 0.28)  # its opacity: fresh (wet, glossy) and dried (a thin matte film)
+RUN_SOFT = 0.55  # its edge fades from this share of its half width out
+# a pale drink (makgeolli) run thin on brass takes the metal's warmth: its colour's value and saturation shifts, its
+# opacity scaled, its edge fading from this share of its half width; the drop at the spout the same
+PALE_ON_BRASS = (-0.3, 0.25, 0.55, 0.25)
 BEAD_FREQ = (55.0, 120.0)  # bead cells a stud on chilled brass (over BEAD_METAL): a few large beads among small ones
 BEAD_R = (0.18, 0.42)  # a bead's radius range, a share of its cell
-BEAD_CROWD = 0.25  # beads toward the foot over those at the shoulder, where the cold drink sits against the wall
+BEAD_CROWD = (0.1, 3.0)  # beads at the foot over those at the shoulder, and the power of the rise between: most
+# crowd under the shoulder, where the cold drink sits against the wall
 
 Footed = namedtuple("Footed", "vessel heel lip foot_top")
 
@@ -498,16 +502,13 @@ def smudge(ctx, finish, y0, y1, opacity):
 
 
 def residue(ctx, rgb, lo, hi, tides, coat):
-    """What a drink leaves on a drained inside wall between heights lo and hi: a coat (`coat` 0..1 of the wall,
-    streaked downward: makgeolli's milky film) and a tide line at each height in `tides` where the level stood."""
+    """What a drink leaves on a drained inside wall between heights lo and hi: an even coat of `coat` opacity
+    (makgeolli's faint milky film) and a tide line at each height in `tides` where the level stood."""
     mat = _mat("Residue", materials.linear_rgba(rgb), 0.4, alpha=True)
     ck.shift(mat, 1.0, value=0.08)
     a = None
     if coat > 0:
-        streak = ck.noise(mat, UNIT, 70.0, detail=3.0, stretch=(1.0, 1.0, 0.08))
-        cover = ck.remap(mat, streak, 0.5 - coat * 0.3, 0.5 + coat * 0.1, 0.0, 1.0, smooth=True)
-        film = ck.math_op(mat, "ADD", COAT_FILM[0], ck.math_op(mat, "MULTIPLY", cover, COAT_FILM[1] - COAT_FILM[0]))
-        a = ck.math_op(mat, "MULTIPLY", film,
+        a = ck.math_op(mat, "MULTIPLY", coat,
                        ck.math_op(mat, "MULTIPLY", ck.height(mat, UNIT, lo, lo + 0.004),
                                   ck.height(mat, UNIT, hi + 0.003, hi)))
     for y in tides:
@@ -564,10 +565,11 @@ def fizz(ctx, finish, top, density, seed):
 def brass_beads(ctx, finish, lo, hi, density, size, seed):
     """Condensation on chilled brass between heights lo and hi: raised, glossy beads of water, a little darker and
     richer than the brass they sit on, of varied sizes (BEAD_R), a share `density` of the cells at hi crowding down to
-    BEAD_CROWD of it at lo; each a dome in relief, so the light catches a tiny highlight on it."""
+    BEAD_CROWD[0] of it at lo (most near hi); each a dome in relief, so the light catches a tiny highlight on it."""
     mat = _mat("Beads", materials.linear_rgba(rgb_of(ctx, finish)), look.FILM_ROUGH, alpha=True)
     ck.shift(mat, 1.0, value=-0.2, sat=0.12)
-    keep = ck.math_op(mat, "MULTIPLY", ck.remap(mat, ck.height(mat, UNIT, lo, hi), 0.0, 1.0, BEAD_CROWD, 1.0), density)
+    rise = ck.math_op(mat, "POWER", ck.height(mat, UNIT, lo, hi), BEAD_CROWD[1])
+    keep = ck.math_op(mat, "MULTIPLY", ck.remap(mat, rise, 0.0, 1.0, BEAD_CROWD[0], 1.0), density)
     cut = ck.math_op(mat, "SUBTRACT", 1.0, keep)
     a = h = None
     for k, freq in enumerate(BEAD_FREQ):
@@ -585,12 +587,14 @@ def brass_beads(ctx, finish, lo, hi, density, size, seed):
     return mat
 
 
-def run_film(ctx, rgb, root, length, half_w, r_mid, fresh):
+def run_film(ctx, rgb, root, length, half_w, r_mid, fresh, pale=None):
     """A drink's run down a belly on its +x side (under the spout) from height `root`, `length` long: `half_w` wide at
     the root, narrowing (RUN_TAPER) and swelling at its foot into a rounded bead, its edges soft and wandering a little.
     fresh: wet, glossy and translucent, the bead raised; else a thin matte dried film. r_mid: the belly's radius along
-    it, to measure across it in studs."""
+    it, to measure across it in studs. pale: PALE_ON_BRASS for a pale drink on brass."""
     mat = _mat("Run", materials.linear_rgba(rgb), look.FILM_ROUGH if fresh else 0.5, alpha=True)
+    if pale:
+        ck.shift(mat, 1.0, value=pale[0], sat=pale[1])
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     tc = nodes.new("ShaderNodeTexCoord")
     sep = nodes.new("ShaderNodeSeparateXYZ")
@@ -604,7 +608,8 @@ def run_film(ctx, rgb, root, length, half_w, r_mid, fresh):
     t = ck.remap(mat, sep.outputs["Z"], root, foot, 0.0, 1.0)  # 0 at the root, 1 at the foot
     width = ck.math_op(mat, "MULTIPLY", ck.math_op(mat, "SUBTRACT", 1.0, ck.math_op(mat, "MULTIPLY", t, RUN_TAPER)),
                        half_w)
-    body = ck.remap(mat, ck.math_op(mat, "DIVIDE", across, width, clamp=False), 0.55, 1.0, 1.0, 0.0, smooth=True)
+    body = ck.remap(mat, ck.math_op(mat, "DIVIDE", across, width, clamp=False), pale[3] if pale else RUN_SOFT, 1.0,
+                    1.0, 0.0, smooth=True)
     body = ck.math_op(mat, "MULTIPLY", body, ck.math_op(mat, "MULTIPLY", ck.height(mat, UNIT, root + half_w, root),
                                                         ck.height(mat, UNIT, foot, foot + half_w)))
     rb = half_w * RUN_BEAD
@@ -615,7 +620,7 @@ def run_film(ctx, rgb, root, length, half_w, r_mid, fresh):
     mask = _max(mat, body, bead)
     ck.bump(mat, _max(mat, ck.math_op(mat, "MULTIPLY", body, 0.4), bead), 0.8 if fresh else 0.2,
             0.0015 if fresh else 0.0004, UNIT)
-    _alpha(mat, ck.math_op(mat, "MULTIPLY", mask, RUN_ALPHA[0] if fresh else RUN_ALPHA[1]))
+    _alpha(mat, ck.math_op(mat, "MULTIPLY", mask, (RUN_ALPHA[0] if fresh else RUN_ALPHA[1]) * (pale[2] if pale else 1)))
     return mat
 
 
@@ -648,9 +653,13 @@ def grain(ctx, rgb):
     return mat
 
 
-def wet(ctx, rgb, opacity, rough=None):
-    """A drip or a trail of a drink: its colour, glossy (look.FILM_ROUGH) or `rough`, partly see-through."""
+def wet(ctx, rgb, opacity, rough=None, pale=None):
+    """A drip or a trail of a drink: its colour, glossy (look.FILM_ROUGH) or `rough`, partly see-through; pale:
+    PALE_ON_BRASS for a pale drink on brass (its colour shifted, its opacity scaled)."""
     mat = _mat("Wet", materials.linear_rgba(rgb), look.FILM_ROUGH if rough is None else rough, alpha=True)
+    if pale:
+        ck.shift(mat, 1.0, value=pale[0], sat=pale[1])
+        opacity *= pale[2]
     ck.bump(mat, ck.noise(mat, UNIT, 400.0, detail=2.0), 0.2, 0.0002, UNIT)
     _alpha(mat, opacity)
     return mat
@@ -1261,7 +1270,7 @@ def _spout_root(path, r, line):
     raise AssertionError("the spout never leaves the belly")
 
 
-def _run(ctx, line, root, foot, tip_r, share, rgb, fresh, segments):
+def _run(ctx, line, root, foot, tip_r, share, rgb, fresh, segments, pale=None):
     """The drink's run down the belly under the spout, from `root` a share `share` of RUN_REACH of the way to `foot`:
     one tapered film on a band of the belly (run_film), so a longer run (one more pour) is a new shape."""
     length = (root - foot) * RUN_REACH * share
@@ -1269,7 +1278,7 @@ def _run(ctx, line, root, foot, tip_r, share, rgb, fresh, segments):
     lo = root - length - half_w * RUN_BEAD * 2
     band = gw.shell("Run", line, lo, root + half_w, WET_OFF * 2, rings=SHELL_RINGS, segments=segments)
     r_mid = kit.radius_at(line, root - length / 2)
-    return gw.assign(band, run_film(ctx, rgb, root, length, half_w, r_mid, fresh))
+    return gw.assign(band, run_film(ctx, rgb, root, length, half_w, r_mid, fresh, pale))
 
 
 def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, grooves=()):
@@ -1319,6 +1328,7 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
     root = _spout_root(path, r, line)
     shoulder = line[-1][1]
     pours = len(levels) - 1
+    pale = PALE_ON_BRASS if ware == WARE_BRASS else None
     # every stage's overlay is its own shape (the export refuses two of one shape): the run grows with each pour
     for i, (stage, value, _) in enumerate(levels):
         ps = []
@@ -1327,9 +1337,9 @@ def pourer(ctx, key, ware, handle, spout_bend, segments=SEGMENTS, inlay=None, gr
             ps.append(gw.assign(beads, brass_beads(ctx, finish, zb, shoulder, COLD_KETTLE * max(value / first, LEFT),
                                                    BEAD_METAL, seed=i + 1)))
         if i > 0:
-            drop = wet(ctx, rgb, 0.85) if value > 0 else wet(ctx, rgb, 0.6, rough=0.5)
+            drop = wet(ctx, rgb, 0.85, pale=pale) if value > 0 else wet(ctx, rgb, 0.6, rough=0.5, pale=pale)
             ps += _drip(ctx, path, r, drop, value > 0)
-            ps.append(_run(ctx, line, root, zb, r(1.0), i / pours, rgb, value > 0, segments))
+            ps.append(_run(ctx, line, root, zb, r(1.0), i / pours, rgb, value > 0, segments, pale))
         if ps:  # a celadon pot as it comes to the table has none
             out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], ps))
     return out

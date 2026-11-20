@@ -1,7 +1,7 @@
 """The makgeolli bowl (recipe BrassBowl; the brass kettle pours into it): a wide shallow bowl of turned and hammered
 brass (yugi) on a low foot ring, two incised rings under the rim. Stages by fill (two sips): the milky drink per stage
 shaped to the bowl; the outside stays polished brass (the opaque wall never shows the level); the drained wall inside
-keeps a thin milky film of the drink, streaked down, the brass showing through, with a ring where each level stood;
+keeps a faint even milky tint of the drink, the brass showing through, with a ring where each level stood;
 empty, a faint even film of settled lees over the brass floor.
 Its rim is turned at the parts' outline (vs.parts_rim: the 14-block lip ring's flats and corners).
 
