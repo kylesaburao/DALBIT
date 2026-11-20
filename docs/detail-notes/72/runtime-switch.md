@@ -7,12 +7,55 @@ quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
 
 ## 1. The shape: dress the parts model, then show stages by visibility
 
+- **The templates are built at Edit time.** A script can't create a MeshPart or set a SurfaceAppearance's maps from an
+  asset id at run time, so `ServerStorage.DalbitBuild.Build.FoodMeshTemplates` builds them into
+  `ReplicatedStorage.DalbitFoodMeshes` (`DalbitFood/FoodMeshNames.Folder`), as `Build/CosmeticMeshes` does for the
+  cosmetics.
+  - A template is one upload spec (`DalbitFood/FoodMeshKeys.spec`): the upload name, its mesh id, its map ids and
+    `alpha`. Size, frame, model and role are set when a model is dressed, so a placement re-export rebuilds nothing.
+  - It is one Folder per template key holding one MeshPart named by the upload name. An upload with maps carries its
+    SurfaceAppearance (with AlphaMode Transparency, set at Edit time with the maps, when `alpha`), and one with no maps
+    carries none. The folder carries the spec's fingerprint (`FoodMeshNames.Attr.Fingerprint`).
+  - The keys come from `FoodMeshKeys.templates(FoodMeshes)`, over the complete items (each upload once,
+    `FoodMeshRules.uploads`) and the complete chopsticks finishes (`FoodMeshes.Finishes`, their meshes). An upload name
+    with one spec across them is keyed by its name. So HousePlate is one template for every plated item, prop_plate
+    among them. A name with several specs keys each spec by the name, `FoodMeshKeys.SEP` and its owner: the first item id
+    (else finish key) that uses it. The meat uploads are the case: a raw cut and its plate share a mesh id,
+    but each carries its item's atlas. `templates` also gives each complete item's and finish's upload names to their keys
+    (`keys`, `finishes`). The chopsticks finishes' runtime finds its templates through `finishes`.
+  - A rerun builds only new or changed specs (`CosmeticMeshPlan`, reused as it is) and removes a template no complete
+    item or finish uses. A failed create leaves that template out, warns and lists it, and never stops the rest.
 - **One owner builds every mesh model: `DalbitFood/FoodMeshModels.luau`** (new in phase 2, Roblox side). It plays the
   part ProfileMeshes plays for the cosmetics.
-  - Its session is `ProfileMeshes.cache(list, read)`, the seam added on this branch. `list(id)` is silent for an id
-    FoodMeshes does not have. When FoodMeshes has the id but `complete(id)` is nil, it gives the reason. Otherwise it
-    gives `FoodMeshRules.uploads(item)`, each upload once, so a pot's 9 stages create its pot one time.
-  - `read` is the identity. ProfileMeshCache is reused as it is.
+  - At load it takes `FoodMeshKeys.templates(FoodMeshes)` once, the same pure call the Build makes, so both agree on
+    the keys.
+  - Its session is `ProfileMeshCache.new(seam)`, keyed by item id and reused as it is:
+    - `list(id)` is silent for an id FoodMeshes does not have, and gives the reason when `complete(id)` is nil.
+      Otherwise it gives `FoodMeshRules.uploads(item)`, each upload once, so a pot's 9 stages clone its pot one time.
+    - `create(id, uploads)` clones each upload's MeshPart from `DalbitFoodMeshes[keys[id][upload.name]]`, a local
+      FindFirstChild and Clone with no yield. It errors naming the first missing folder or MeshPart.
+  - A missing template means the item is not ready: the cache warns once, and the item keeps its parts version for
+    the session. Templates are in the place before any script runs, so an item is meshed from its first use, or shows
+    parts all session.
+- **At a MOONLIGHT turn** (the template folder is place content: Rojo syncs the Build module and FoodMeshes, never the
+  folder), from execute_luau in Edit, once the place holds this code:
+
+  ```lua
+  local b = game.ServerStorage.DalbitBuild:Clone()
+  local f = game.ReplicatedStorage.DalbitFood:Clone()
+  local r = require(b.Build.FoodMeshTemplates).build(game.ReplicatedStorage, require(f.FoodMeshes))
+  b:Destroy(); f:Destroy()
+  return r.templates, r.meshes, r.appearances, #r.built, #r.kept, #r.removed, #r.failed, r.failed, r.incomplete, r.incompleteFinishes
+  ```
+
+  - The clones get past Edit's require cache. A relative require resolves inside an unparented clone, and FoodMeshes'
+    requires stay inside DalbitFood (FoodMeshRules, FoodActRules, Stew, Hand). The Build module requires FoodMeshKeys
+    and FoodMeshNames by service path, which Edit caches, so after a change to FoodMeshKeys or FoodMeshRules the run
+    is made in a fresh Studio session.
+  - The expected totals are the ones `luau studio/build/tests/food_mesh_templates.luau` prints from the FoodMeshes it
+    reads: one folder and one MeshPart per template, and one SurfaceAppearance per template with maps. A rerun builds
+    0 and keeps them all.
+  - The place is saved after the run. The turn's expected diff names the new `ReplicatedStorage.DalbitFoodMeshes`.
 - **`dress(model, recipe, attrs) -> boolean`** runs after the constructor has built the parts version. It is a no-op,
   returning false, when `FoodMeshRules.itemFor` finds no item or the template is not ready yet. Otherwise:
   - It destroys the parts version's BaseParts except the item's `keep` list. A `keep` entry matches every part with
@@ -20,7 +63,7 @@ quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
     CardPanel parts, each carrying a SurfaceGui. A kept part with `show` false is set to Transparency 1. Nested Models stay, so `Piece<i>`, Chopsticks, Spoon and Tongs keep their handles. WorldPivot,
     PrimaryPart (the tray's Board is kept), and the Screen and Tablet slab are untouched.
   - It adds every `FoodMeshRules.parts(item)` part, which means every stage's parts, each placement once. Each is a clone
-    of the template MeshPart for its upload, with:
+    of the session template's MeshPart for its upload, with:
     - Size = `size` and CFrame = pivot * `CFrame.new(components)`;
     - name = `placement.name` (Liquid and Foam keep their runtime names);
     - RelCF and FullH on the parts that ride the fill (`rides`, `fullH`), so `FoodDrinks.setFill` works unchanged;
@@ -66,6 +109,7 @@ quality (2026-11-16), with their conditions in section 5. Phase 2 applies it.
   - `Kit.Food.Mesh = { ItemAttribute, StageAttribute, StagesAttribute, T0Attribute, TintAttribute, RelCFAttribute, ParkedName, VesselAttribute, SlabRecipe,
     TrayRecipe, TabletRecipe }`.
   - These are client and server gameplay values. Build reads only `ItemAttribute`, and only if section 2.9 is taken.
+    The template build reads no Kit key; its names are `FoodMeshNames`.
 - **NPC food** goes through the same entry attributes: the NPC eat API writes Level, DishLeft, Fill and Pieces as players'
   bites do. It needs nothing of its own.
 
@@ -250,12 +294,16 @@ No change. The near and far decision stays pure, and the meshed choice is the cl
 5. `keep` covers every part that hosts an emitter, light, SurfaceGui or animated attribute. Meshes reports: the stew
    keeps only `Stew` (show false, the steam emitter's handle), its bubbles sculpted into each stage, and prop_plate
    shares the plate's HousePlate mesh.
+6. An upload name shared by items is one geometry and UVs (contract section 2), and its maps may follow each item's atlas.
+   Each distinct spec (name, mesh id, map ids, `alpha`) is one template (section 1), so the names need not change.
 
 ## 4. Open
 
 - Studio check (contract section 5): SurfaceAppearance Color on the alpha sear overlay, and MeshPart Transparency over a
   SurfaceAppearance (MeshT0 and the stage toggle rely on it).
 - Studio check: a SurfaceGui still draws on a Transparency 1 part (the gift card's CardPanel).
+- The template build has not yet run in a place. What it checks there: each create, `AlphaMode` Transparency set at Edit
+  time on the `alpha` uploads, the totals against the test's, and a rerun that builds 0.
 - A stew pot carries its Stew attributes only from its first spoonful or splash (`EatFood.luau:236-253`,
   `FoodWire.luau:116-134`). Until then the server counts it full, and it shows `s8` with no `changeAt`, as the server
   does.

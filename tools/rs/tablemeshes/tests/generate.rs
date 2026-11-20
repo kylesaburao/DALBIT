@@ -8,6 +8,8 @@
 //! - `the_rules_read_the_generated_table`: catches a table `FoodMeshRules` cannot use: a selector that no longer
 //!   picks the item, a rotation that is not nine numbers, a liquid whose FullH is not its box, a stage's own liquid
 //!   or rider lost, a vessel flag or a look missing.
+//! - `a_finish_loads_and_is_complete_with_its_ids`: catches a `Finishes` table that does not load beside the rules, a
+//!   `finishComplete` that hands a finish out with a mesh or a wanted map id missing, or loses its meshes' order or units.
 //! - `a_rerun_changes_nothing`: catches output that differs between runs, or a rerun that rewrites the file.
 //! - `two_items_with_one_id_are_refused`: catches a silent last-wins between two export folders.
 //!
@@ -20,6 +22,7 @@ use std::process::{Command, Output};
 
 const BIN: &str = env!("CARGO_BIN_EXE_tablemeshes");
 const MANIFEST: &str = include_str!("fixtures/glass_manifest.json");
+const FINISH: &str = include_str!("fixtures/chopsticks_manifest.json");
 const DRIVER: &str = include_str!("fixtures/complete.luau");
 /// The module's file name, as in the repo.
 const MODULE: &str = "FoodMeshes.luau";
@@ -36,6 +39,8 @@ fn test_dir(name: &str) -> PathBuf {
     }
     fs::create_dir_all(dir.join("out/glass")).unwrap();
     fs::write(dir.join("out/glass/manifest.json"), MANIFEST).unwrap();
+    fs::create_dir_all(dir.join("out/chopsticks")).unwrap();
+    fs::write(dir.join("out/chopsticks/manifest.json"), FINISH).unwrap();
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap();
     for name in RULES_MODULES {
         let file = format!("{name}.luau");
@@ -132,6 +137,30 @@ fn the_rules_read_the_generated_table() {
     );
     // a rotation is nine numbers by row
     assert!(text.contains("rot 9 0,-1,0,1,0,0,0,0,1"), "{text}");
+}
+
+#[test]
+fn a_finish_loads_and_is_complete_with_its_ids() {
+    let dir = test_dir("finish");
+    generate(&dir, "{}");
+    let text = load(&dir);
+    assert!(text.contains("finish false 0 nil"), "{text}");
+    assert!(text.contains("finishes frozen true"), "{text}");
+    generate(
+        &dir,
+        r#"{"XChopsticks": 1, "XChopsticksColor": 2, "XChopsticksBands": 3}"#,
+    );
+    assert!(load(&dir).contains("finish false"));
+    generate(
+        &dir,
+        r#"{"XChopsticks": 1, "XChopsticksColor": 2, "XChopsticksBands": 3, "XBandsColor": 4}"#,
+    );
+    let text = load(&dir);
+    // part, studs, axis, then the meshes in order with the second's centre as its position
+    assert!(
+        text.contains("finish true Chopsticks 0.95 X XChopsticks,XChopsticksBands -0.3"),
+        "{text}"
+    );
 }
 
 #[test]

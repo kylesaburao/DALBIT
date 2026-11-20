@@ -32,7 +32,10 @@
 --       one attribute value (STAGE_SEP between names) and whether it shows at a stage
 --   FoodMeshRules.placement(mesh) -> Placement           where one mesh of a stage stands and what it carries
 --   FoodMeshRules.components(frame) -> { number }        a Frame as CFrame.new's 12 components (position, rotation by row)
--- Types: Vec, Frame, Maps, Look, Mesh, Stage, Keep, Value, Selector, Item, Names, Context, Index, Part, Placement.
+-- Types: Vec, Frame, Maps, Look, Mesh, Stage, Keep, Value, Selector, Item, FinishMesh, Finish, Names, Context, Index,
+-- Part, Placement. Finish and FinishMesh type FoodMeshes.Finishes (the cosmetics' finishes, brief 74 items 36 and 38):
+-- a catalogue finish's meshes in item units along its unit part, which the Edit-time templates build; no stage, role or
+-- selector, so none of the rules above reads them.
 -- Values: Kit.Food.Models.Levels (ctx.levels), Kit.Food.Stew (ctx.stew), the attribute names (ctx.names: Kit.Food.Detail
 -- .Attr's Level, DishLeft, Fill, Kit.Food.Table.PiecesAttribute, Hand.ATTR's bites names), the server time (ctx.now).
 -- Owner: the food area (the runtime switch, brief 72). ModuleScript at ReplicatedStorage.DalbitFood.FoodMeshRules.
@@ -103,6 +106,22 @@ export type Item = {
 	stages: { [string]: Stage },
 	models: { [string]: Frame }, -- each nested Model's pivot, by path
 	keep: { Keep },
+}
+-- one mesh of a cosmetic finish: its box (`size`) and place (`cf`: the box's centre as `pos`, an identity `rot`) are item
+-- units in the unit part's frame, the part's long axis along `axis`; multiply lengths by the Finish's `studs`
+export type FinishMesh = {
+	name: string, -- the upload name
+	mesh: string?, -- its asset id, nil until set
+	maps: Maps, -- the map ids set
+	want: { string }, -- the map kinds it has
+	size: Vec,
+	cf: Frame,
+}
+export type Finish = {
+	part: string, -- the part its unit is measured on (Chopsticks)
+	studs: number, -- studs per item unit
+	axis: string, -- the part's axis the unit runs along
+	meshes: { FinishMesh }, -- in the finish's order
 }
 export type Names = { level: string, dishLeft: string, fill: string, pieces: string, bitesLeft: string }
 export type Context = { names: Names, levels: { string }, stew: Stew.Config, now: number }

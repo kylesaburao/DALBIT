@@ -1,12 +1,19 @@
 //! `tablemeshes gen`: the runtime mesh table `studio/services/ReplicatedStorage/DalbitFood/FoodMeshes.luau`, written
 //! from the export manifests ([`manifest`], schema 1) and the uploaded ids ([`ids`]). The table's values are typed by
-//! the food runtime's `FoodMeshRules` (`Item`, `Stage`, `Mesh`, `Frame`, `Keep`, `Selector`): each item lists the
-//! selectors that pick it, and every stage lists each mesh it shows with its placement (the same upload appears in
+//! the food runtime's `FoodMeshRules` (`Item`, `Stage`, `Mesh`, `Frame`, `Keep`, `Selector`, `Finish`, `FinishMesh`):
+//! each item lists the selectors that pick it, and every stage lists each mesh it shows with its placement (the same upload appears in
 //! several stages and places), the asset ids set so far and the map kinds it wants; the module's `complete(item)` hands
 //! an item out only when every mesh and wanted map of every stage has an id, so an item keeps its parts version until
 //! its upload is whole (brief 72 item 5). A table field beyond those types fails Luau's nested-table check, so exactly
 //! the types' fields are written. The text is deterministic (items, stages and keys in name order), so a rerun with no
 //! change is a no-op diff.
+//!
+//! A cosmetic finish's manifest (the cosmetics pipeline's: a `unit_part` and no `schema` or `select`) becomes an entry
+//! of `Finishes`, by the catalogue finish key: the unit part, its studs per item unit and axis, and its meshes in the
+//! manifest's order, each with its upload and map ids, box (`size`) and place (`cf`). Lengths there are item units (as
+//! the cosmetics' `CatalogueMeshes`): the item's unit part's frame, its long axis along `axis`, the box's centre as `pos`
+//! and an identity `rot` (the manifests carry no rotation); the builder multiplies by `studs`. `finishComplete(key)`
+//! hands a finish out only when every mesh and wanted map has an id.
 //!
 //! Which item an entry is and which stage its attributes select are not here: that is `FoodMeshRules`.
 
@@ -20,7 +27,9 @@ use std::path::{Path, PathBuf};
 
 use crate::dump::bundle;
 use ids::Ids;
-use manifest::{AttrValue, Frame, Look, Manifest, MeshEntry, Selector, Show};
+use manifest::{
+    AttrValue, FinishManifest, FinishMeshEntry, Frame, Look, Manifest, Manifests, MeshEntry, Selector, Show,
+};
 use render::{Node, render};
 
 /// The ids file, repo-relative.
@@ -29,6 +38,10 @@ pub const DEFAULT_IDS: &str = "tools/meshes/table_ids.json";
 pub const DEFAULT_MODULE: &str = "studio/services/ReplicatedStorage/DalbitFood/FoodMeshes.luau";
 /// Where the table is declared, before its value (its width is part of the first line's).
 const TABLE_DECLARATION: &str = "local ITEMS: { [string]: Item } = ";
+/// Where the finishes are declared.
+const FINISHES_DECLARATION: &str = "local FINISHES: { [string]: Finish } = ";
+/// A finish mesh's rotation: the manifests carry none, so the mesh is axis-aligned in the unit part's frame.
+const IDENTITY: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
 /// What `tablemeshes gen` runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,14 +70,20 @@ const HEADER: &str = "--!strict
 -- name carries `look`, the finish resolved. A liquid's full height is its box's X. `order` is the stage names in the
 -- dump's order, `models` each nested Model's pivot by its path joined with `/`, and `keep` the real Parts of the parts
 -- version the runtime keeps. Lengths are studs in the item's frame (the model's WorldPivot, Roblox axes).
+-- Per cosmetic finish key (typed Finish, FinishMesh): the unit part (`part`), its studs per item unit (`studs`) and
+-- axis (`axis`), and its `meshes` in the manifest's order, each with `name`, `mesh`, `maps`, `want` as above and its box
+-- (`size`) and place (`cf`: the box's centre as `pos`, an identity `rot`) in item units in the unit part's frame, its long
+-- axis along `axis`; multiply lengths by `studs` for studs.
 -- API: FoodMeshes.Items (frozen), FoodMeshes.complete(id): Item? (the item only when every mesh id and every wanted
--- map id of every stage is set, else nil).
+-- map id of every stage is set, else nil), FoodMeshes.Finishes (frozen), FoodMeshes.finishComplete(key): Finish? (the
+-- finish only when every mesh id and every wanted map id is set, else nil).
 -- Requires FoodMeshRules (its types); no Roblox API at load.
 
 local FoodMeshRules = require(\"./FoodMeshRules\")
 
 type Item = FoodMeshRules.Item
-type Mesh = FoodMeshRules.Mesh
+type Finish = FoodMeshRules.Finish
+type Maps = FoodMeshRules.Maps
 
 local FoodMeshes = {}
 
@@ -74,12 +93,12 @@ const FOOTER: &str = "
 
 FoodMeshes.Items = table.freeze(ITEMS)
 
-local function meshComplete(m: Mesh): boolean
-	if m.mesh == nil then
+local function meshComplete(asset: string?, mapIds: Maps, want: { string }): boolean
+	if asset == nil then
 		return false
 	end
-	local maps = m.maps :: { [string]: string }
-	for _, kind in m.want do
+	local maps = mapIds :: { [string]: string }
+	for _, kind in want do
 		if maps[kind] == nil then
 			return false
 		end
@@ -94,12 +113,27 @@ function FoodMeshes.complete(id: string): Item?
 	end
 	for _, stage in item.stages do
 		for _, m in stage.meshes do
-			if not meshComplete(m) then
+			if not meshComplete(m.mesh, m.maps, m.want) then
 				return nil
 			end
 		end
 	end
 	return item
+end
+
+FoodMeshes.Finishes = table.freeze(FINISHES)
+
+function FoodMeshes.finishComplete(key: string): Finish?
+	local finish = FINISHES[key]
+	if finish == nil then
+		return nil
+	end
+	for _, m in finish.meshes do
+		if not meshComplete(m.mesh, m.maps, m.want) then
+			return nil
+		end
+	end
+	return finish
 end
 
 return table.freeze(FoodMeshes)
@@ -155,13 +189,7 @@ fn mesh_node(mesh: &MeshEntry, show: &Show, ids: &Ids) -> Node {
     if let Some(asset) = ids.asset(&mesh.name) {
         entries.push(("mesh", Node::Str(asset)));
     }
-    let got: Vec<(Option<String>, Node)> = mesh
-        .maps
-        .iter()
-        .filter_map(|(kind, map)| ids.asset(&map.upload).map(|a| (Some(kind.clone()), Node::Str(a))))
-        .collect();
-    entries.push(("maps", Node::Table(got)));
-    entries.push(("want", Node::array(mesh.maps.keys().map(|k| Node::str(k)).collect())));
+    entries.extend(map_fields(&mesh.maps, ids));
     entries.push(("size", vec(mesh.size)));
     entries.push(("cf", frame(&show.cf)));
     entries.push(("role", Node::str(&mesh.role)));
@@ -229,14 +257,62 @@ fn item_node(m: &Manifest, ids: &Ids) -> Result<Node, String> {
     Ok(Node::map(entries))
 }
 
+/// The map ids a mesh has set, and every map kind it wants: the `maps` and `want` fields of a `Mesh` and a `FinishMesh`.
+fn map_fields(maps: &BTreeMap<String, manifest::MapEntry>, ids: &Ids) -> [(&'static str, Node); 2] {
+    let got = maps
+        .iter()
+        .filter_map(|(kind, map)| ids.asset(&map.upload).map(|a| (Some(kind.clone()), Node::Str(a))))
+        .collect();
+    [
+        ("maps", Node::Table(got)),
+        ("want", Node::array(maps.keys().map(|k| Node::str(k)).collect())),
+    ]
+}
+
+/// One mesh of a finish as FoodMeshRules' `FinishMesh`.
+fn finish_mesh_node(mesh: &FinishMeshEntry, ids: &Ids) -> Node {
+    let mut entries: Vec<(&str, Node)> = vec![("name", Node::str(&mesh.name))];
+    if let Some(asset) = ids.asset(&mesh.name) {
+        entries.push(("mesh", Node::Str(asset)));
+    }
+    entries.extend(map_fields(&mesh.maps, ids));
+    entries.push(("size", vec(mesh.box_size)));
+    let cf = Frame {
+        pos: mesh.box_centre,
+        rot: IDENTITY,
+    };
+    entries.push(("cf", frame(&cf)));
+    Node::map(entries)
+}
+
+fn finish_node(f: &FinishManifest, ids: &Ids) -> Node {
+    Node::map(vec![
+        ("part", Node::str(&f.unit_part)),
+        ("studs", Node::Num(f.unit_studs)),
+        ("axis", Node::str(&f.unit_axis)),
+        (
+            "meshes",
+            Node::array(f.meshes.iter().map(|m| finish_mesh_node(m, ids)).collect()),
+        ),
+    ])
+}
+
 /// The module's text for these manifests and ids.
-pub fn module_text(items: &BTreeMap<String, Manifest>, ids: &Ids) -> Result<String, String> {
+pub fn module_text(found: &Manifests, ids: &Ids) -> Result<String, String> {
     let mut nodes = Vec::new();
-    for (id, manifest) in items {
+    for (id, manifest) in &found.items {
         nodes.push((Some(id.clone()), item_node(manifest, ids)?));
     }
     let table = render(&Node::Table(nodes), 0, TABLE_DECLARATION.len())?;
-    Ok(format!("{HEADER}{TABLE_DECLARATION}{table}{FOOTER}"))
+    let finishes = found
+        .finishes
+        .iter()
+        .map(|(key, finish)| (Some(key.clone()), finish_node(finish, ids)))
+        .collect();
+    let finishes = render(&Node::Table(finishes), 0, FINISHES_DECLARATION.len())?;
+    Ok(format!(
+        "{HEADER}{TABLE_DECLARATION}{table}\n\n{FINISHES_DECLARATION}{finishes}{FOOTER}"
+    ))
 }
 
 /// Whether the module's `complete(item)` hands the item out: every mesh a stage shows has its id and every wanted map
@@ -248,6 +324,14 @@ pub fn is_complete(m: &Manifest, ids: &Ids) -> bool {
             ids.asset(&mesh.name).is_some() && mesh.maps.values().all(|map| ids.asset(&map.upload).is_some())
         })
     })
+}
+
+/// Whether the module's `finishComplete(key)` hands the finish out: every mesh has its id and every wanted map of it has one.
+#[must_use]
+pub fn is_finish_complete(f: &FinishManifest, ids: &Ids) -> bool {
+    f.meshes
+        .iter()
+        .all(|mesh| ids.asset(&mesh.name).is_some() && mesh.maps.values().all(|map| ids.asset(&map.upload).is_some()))
 }
 
 fn read_ids(path: &Path) -> Result<Ids, String> {
@@ -263,19 +347,22 @@ pub fn run(request: &Request) -> Result<(), String> {
     };
     let ids_path = request.ids.clone().unwrap_or_else(|| repo.join(DEFAULT_IDS));
     let module = request.module.clone().unwrap_or_else(|| repo.join(DEFAULT_MODULE));
-    let items = manifest::load(&request.outs)?;
+    let found = manifest::load(&request.outs)?;
     let ids = read_ids(&ids_path)?;
-    let text = module_text(&items, &ids)?;
-    let complete = items.values().filter(|m| is_complete(m, &ids)).count();
+    let text = module_text(&found, &ids)?;
+    let complete = found.items.values().filter(|m| is_complete(m, &ids)).count();
+    let finishes_complete = found.finishes.values().filter(|f| is_finish_complete(f, &ids)).count();
+    let finish_meshes: usize = found.finishes.values().map(|f| f.meshes.len()).sum();
     let unchanged = fs::read_to_string(&module).is_ok_and(|old| old == text);
     if !unchanged {
         fs::write(&module, &text).map_err(|e| format!("cannot write {}: {e}", module.display()))?;
     }
     println!(
-        "tablemeshes: {} {}: {} items, {complete} complete",
+        "tablemeshes: {} {}: {} items, {complete} complete; {} finishes, {finishes_complete} complete, {finish_meshes} meshes",
         if unchanged { "unchanged" } else { "wrote" },
         module.display(),
-        items.len()
+        found.items.len(),
+        found.finishes.len()
     );
     Ok(())
 }
@@ -313,9 +400,22 @@ mod tests {
       "models":{"Inner":{"pos":[0,0,0],"rot":[[1,0,0],[0,1,0],[0,0,1]]}},
       "keep":[{"name":"Tablet","path":[],"show":false}]}"#;
 
-    fn items() -> BTreeMap<String, Manifest> {
+    /// A finish of two meshes: a body with a colour and a roughness map, and a band with a colour map only.
+    const FINISH: &str = r#"{"item":"chopsticks_x","unit_studs":0.95,"unit_part":"Chopsticks","unit_axis":"X",
+      "meshes":[
+        {"name":"XChopsticks","kind":"textured","file":"XChopsticks.fbx",
+         "maps":{"color":{"upload":"XChopsticksColor"},"roughness":{"upload":"SwatchRoughness032"}},
+         "box_size":[1,0.03,0.12],"box_centre":[0,0.015,0]},
+        {"name":"XChopsticksBands","maps":{"color":{"upload":"XBandsColor"}},
+         "box_size":[0.03,0.034,0.132],"box_centre":[-0.3,0.017,0]}]}"#;
+
+    fn items() -> Manifests {
         let m = Manifest::parse(MANIFEST, "glass").unwrap_or_else(|e| panic!("{e}"));
-        BTreeMap::from([(m.item.clone(), m)])
+        let f = FinishManifest::parse(FINISH, "finish").unwrap_or_else(|e| panic!("{e}"));
+        Manifests {
+            items: BTreeMap::from([(m.item.clone(), m)]),
+            finishes: BTreeMap::from([(f.item.clone(), f)]),
+        }
     }
 
     fn ids(json: &str) -> Ids {
@@ -408,7 +508,7 @@ mod tests {
     #[test]
     fn complete_needs_every_mesh_and_wanted_map_id() {
         let all = items();
-        let m = &all["glass"];
+        let m = &all.items["glass"];
         assert!(!is_complete(m, &ids("{}")));
         let partial = ids(r#"{"GlassBody": 1, "GlassColor": 2, "GlassDrink": 3}"#);
         assert!(!is_complete(m, &partial));
@@ -417,5 +517,43 @@ mod tests {
                 "GlassFoam": 6, "GlassFoamLow": 7}"#,
         );
         assert!(is_complete(m, &whole));
+    }
+
+    #[test]
+    fn a_finish_is_written_with_its_unit_and_its_meshes_in_order() {
+        let text = module_text(&items(), &ids(r#"{"XChopsticks": 21, "XChopsticksColor": 22}"#)).unwrap_or_default();
+        assert!(
+            text.contains("local FINISHES: { [string]: Finish } = {\n\tchopsticks_x = {\n\t\tpart = \"Chopsticks\",")
+        );
+        assert!(text.contains("studs = 0.95,") && text.contains("axis = \"X\","));
+        assert!(text.find("name = \"XChopsticks\"") < text.find("name = \"XChopsticksBands\""));
+        assert!(text.contains("mesh = \"rbxassetid://21\","));
+        assert!(text.contains("color = \"rbxassetid://22\""));
+        assert!(text.contains("want = { \"color\", \"roughness\" },"));
+        // the box's centre is the position, the rotation the identity (nine numbers by row)
+        assert!(text.contains("pos = { x = -0.3, y = 0.017, z = 0 }"), "{text}");
+        assert!(text.contains("rot = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }"));
+        // exactly the fields of FinishMesh: no role, no look, no model
+        let finishes = &text
+            [text.find("local FINISHES").unwrap_or_default()..text.find("FoodMeshes.Items = ").unwrap_or_default()];
+        for extra in ["role", "look", "model", "alpha", "side"] {
+            assert!(!finishes.contains(extra), "{extra} is not a field of FinishMesh");
+        }
+        assert!(text.contains("function FoodMeshes.finishComplete(key: string): Finish?"));
+    }
+
+    #[test]
+    fn a_finish_is_complete_only_with_every_mesh_and_wanted_map_id() {
+        let all = items();
+        let f = &all.finishes["chopsticks_x"];
+        assert!(!is_finish_complete(f, &ids("{}")));
+        let partial =
+            ids(r#"{"XChopsticks": 1, "XChopsticksColor": 2, "SwatchRoughness032": 3, "XChopsticksBands": 4}"#);
+        assert!(!is_finish_complete(f, &partial));
+        let whole = ids(
+            r#"{"XChopsticks": 1, "XChopsticksColor": 2, "SwatchRoughness032": 3, "XChopsticksBands": 4,
+                "XBandsColor": 5}"#,
+        );
+        assert!(is_finish_complete(f, &whole));
     }
 }

@@ -107,7 +107,9 @@ the same library. Contract (manifest schema, the generated runtime table, what e
 `tablemeshes` (`dump`; `blender --slots N -- <args>` for heavy runs: bakes, many items; `gen`, which writes the runtime
 table `DalbitFood/FoodMeshes.luau` from the manifests and `table_ids.json`, typed by `FoodMeshRules`) is
 `tools/rs/tablemeshes`. Frame: studs (unit 1) in the model's WorldPivot frame (foot centre, Roblox axes); Blender axes
-as above.
+as above. `gen` turns the table items' manifests into `Items`, and a cosmetic finish's manifest (a `unit_part`, no
+`schema` or `select`, as the cosmetics pipeline writes it) into an entry of `Finishes` with `finishComplete(key)`; a
+finish's boxes and places are in item units (its `studs` per unit), not the studs of the table items.
 
 Each dump item carries `select`, a list of `{recipe, attrs, absent}` naming the entries it is (the recipe an entry
 carries, its attributes that must equal `attrs` and the names in `absent` that must be unset), and the export copies it
