@@ -5,7 +5,8 @@
 --     as it lies at a seat) toward its LookVector, out of the case to the viewer.
 --   The boutique (Display = Places.Boutique): each slot's anchors (Slot attribute) take the slot's sold items in the
 --     catalogue's order (DisplayRules.boutiqueItems), one each, in the anchors' Index order (then their names); an anchor
---     past the slot's items stays empty.
+--     past the slot's items stays empty. A case whose slot has gone (DisplayRules.cases: the TONGS case, brief 74 item
+--     36) shows its display-only items the same way.
 --   The vitrine (Display = Places.Lift): the anchor of Index i shows the day's i-th featured item (DisplayRules.featured,
 --     Featured of them). The day is the UTC day (ProfileRules.day on the server clock, the profile server's DAILY day),
 --     so every server shows the same six; it is looked at every DayCheck seconds and the vitrine refilled when it
@@ -17,10 +18,10 @@
 --     parented to the anchor's part and named by the Model format with the anchor's name; the anchor's Item attribute
 --     is its id (none when empty). A refill keeps an anchor's Model when its item is unchanged.
 --   Prompts: every ProximityPrompt tagged PromptTag gets the Item attribute the MOON panel's SHOP opens at (the client
---     reads it): a boutique prompt's (its Slot attribute) the slot's first item, the vitrine's (no Slot) the day's
+--     reads it): a boutique prompt's (its Slot attribute) the slot's first sold item (DisplayRules.promptItem; none for a
+--     case of display-only items), the vitrine's (no Slot) the day's
 --     first featured item.
---     An item shown before its mesh template is ready (ProfileMeshes) is its parts version; when the template becomes
---     ready every anchor showing that item is rebuilt from the meshes (the ready signal, no polling).
+--     An item is built from its mesh template (ProfileMeshes) at its get, else its parts version.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitProfile.Displays. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/Displays.server.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -36,12 +37,9 @@ local folder = ReplicatedStorage:WaitForChild(K.Client.Folder)
 local ProfileRules = require(folder:WaitForChild("ProfileRules"))
 local DisplayRules = require(folder:WaitForChild("DisplayRules"))
 -- the profile folder's modules this script finds by name
-local NAME =
-	table.freeze({ Parts = "ProfileParts", Meshes = "ProfileMeshes", Shared = "DalbitShared", Scope = "Scope" })
+local NAME = table.freeze({ Parts = "ProfileParts", Meshes = "ProfileMeshes" })
 local ProfileParts = require(folder:WaitForChild(NAME.Parts))
 local ProfileMeshes = require(folder:WaitForChild(NAME.Meshes))
-local Scope = require(ReplicatedStorage:WaitForChild(NAME.Shared):WaitForChild(NAME.Scope))
-local scope = Scope.new()
 local DisplaySpare = require("./DisplaySpare").new(D)
 
 -- the rules' values for the day alone (no star roster needed)
@@ -54,6 +52,10 @@ end
 -- each slot's boutique items, in the catalogue's order
 local bySlot = {}
 for _, slot in DisplayRules.slots(Catalogue) do
+	bySlot[slot] = DisplayRules.boutiqueItems(slot, Catalogue)
+end
+-- the cases of slots that have gone, their display-only items still on show (brief 74 item 36)
+for _, slot in DisplayRules.cases(Catalogue) do
 	bySlot[slot] = DisplayRules.boutiqueItems(slot, Catalogue)
 end
 
@@ -184,7 +186,7 @@ local function refresh()
 	for _, prompt in CollectionService:GetTagged(D.PromptTag) do
 		if prompt:IsA("ProximityPrompt") then
 			local slot = prompt:GetAttribute(D.SlotAttribute)
-			local id = if type(slot) == "string" then (bySlot[slot] or {})[1] else featured[1]
+			local id = if type(slot) == "string" then DisplayRules.promptItem(slot, Catalogue) else featured[1]
 			prompt:SetAttribute(D.ItemAttribute, id)
 		end
 	end
@@ -206,16 +208,6 @@ CollectionService:GetInstanceRemovedSignal(D.AnchorTag):Connect(later)
 CollectionService:GetInstanceAddedSignal(D.PromptTag):Connect(later)
 
 refresh()
-
--- an item's mesh template became ready: each anchor showing it as parts is shown again, now from the meshes
-scope:add(ProfileMeshes.session().onReady(function(id: string)
-	for a, s in shown do
-		if s.item == id then
-			clear(a)
-			show(a, id)
-		end
-	end
-end))
 
 -- the day's turn: the vitrine's next six
 while true do

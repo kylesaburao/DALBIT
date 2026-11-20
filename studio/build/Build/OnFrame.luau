@@ -95,6 +95,9 @@ local PLACELESS: { string } = table.freeze({
 	BuildNames.TabletPlace.Key,
 	BuildNames.TabletPlace.Title,
 	BuildNames.TabletPlace.Tablet,
+	-- the set-down anchors' key and Ledge spot area (a size in the anchor's own axes)
+	BuildNames.SetDown.Key,
+	BuildNames.SetDown.Size,
 	-- the rig: its cue and venue, the LED wall's grid, the lasers' targets and the glass lines' chase
 	RIG.Cue,
 	RIG.Venue,

@@ -1,7 +1,7 @@
 --!strict
 -- The lifts' client values (phase 5o; Lifts' header lists them under "To the clients"): ReplicatedStorage.DalbitLifts'
 -- Config (the live floors with their numbers and names, Kit.Lifts' entries the clients read by their own names
--- (LiftNames.Published), the held strips' colours, every Kit.Lifts.Hud and Kit.Lifts.Rumble entry), the cars' state
+-- (LiftNames.Published), the held strips' colours, the moving kind's name (Moving), every Kit.Lifts.Hud and Kit.Lifts.Rumble entry), the cars' state
 -- folder (Cars), the hall lamps (Kit.Lifts.HallsName) and the request remote (LiftRequest), each made afresh.
 -- The other banks' floors, the tower banks' (LiftTowers) and the park lift's (ParkLift), are published beside
 -- Moonlight's, a group per bank: Towers (those banks' names, comma-separated; set only while one runs), Tower_<bank>
@@ -81,6 +81,8 @@ function LiftConfig.make(floors: { string }, groups: { Group }): (Folder, Remote
 	-- the held strips' colours, dark and amber (their Neon is LiftBuild's)
 	config:SetAttribute(N.Config.HeldOff, Kit.Finish.LiftHeldOff[2])
 	config:SetAttribute(N.Config.HeldLit, Kit.Finish.LiftHeldLit[2])
+	-- the Kind a moving car's state carries (its client glides it: LiftGlide)
+	config:SetAttribute(N.Config.Moving, L.Kind.Moving)
 	for _, entries in { L.Hud, L.Rumble } do
 		for name, value in entries do
 			config:SetAttribute(name, value)

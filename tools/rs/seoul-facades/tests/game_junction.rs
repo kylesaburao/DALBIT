@@ -267,14 +267,22 @@ fn element(group: Group, face: Face) -> ElementId {
 }
 
 /// The sha256 of the package's output with the hall off as the junction made it before the hall's changes (b6's
-/// junction at 0493386fd), over its `Debug` text: every element's rows, the bay elements among them, and its lights.
+/// junction at 0493386fd), over its `Debug` text: every element's rows, the bay elements among them, and its lights,
+/// each light's face blank as that junction left it.
 const TODAYS_DIGEST: &str = "092bcea0f154c31506228fcb70e715d13ac2da3f01dec07b64a5be98b195176b";
 
 /// Catches any change to today's junction while the hall is off: with the hall off, the package's output is byte for
-/// byte today's ([`TODAYS_DIGEST`]).
+/// byte today's ([`TODAYS_DIGEST`]). Each light's face is blanked before the digest: `game::light_face` now aims
+/// every kit light's face from its host's lowered frame, so faces legitimately differ from b6's, and the digest stays
+/// anchored there to keep proving the hall is switch-gated (nothing else moves with the hall off). `game_light_faces`
+/// pins the faces.
 #[test]
 fn with_the_hall_off_the_output_is_todays() {
-    assert_eq!(support::sha256_hex(format!("{:?}", glazed()).as_bytes()), TODAYS_DIGEST);
+    let mut out = glazed().clone();
+    for light in out.lights.values_mut().flatten() {
+        light.face.clear();
+    }
+    assert_eq!(support::sha256_hex(format!("{out:?}").as_bytes()), TODAYS_DIGEST);
 }
 
 /// Catches the hall's changes leaking or missing: with the hall on, the N and S bay elements each lose the rows the

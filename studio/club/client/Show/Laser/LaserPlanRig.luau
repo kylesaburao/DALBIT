@@ -1,7 +1,7 @@
 --!strict
 -- LaserPlanRig: a venue's record, its contract LaserPlan's header (rig): its layout, spans, beam cap and every shape's
--- members (SHAPES, each shape at its level and the venue sweep; a venue shape's leave out the lasers that can never light
--- it, LaserVenueShapes.canLight). LaserPlan re-exports rig, so callers name it
+-- members (SHAPES, each ready shape at its level, LaserDraw.isReady, and the venue sweep; a venue shape's leave out the
+-- lasers that can never light it, LaserVenueShapes.canLight). LaserPlan re-exports rig, so callers name it
 -- LaserPlan.rig. Allocation: rig builds the record. State: none.
 -- Pure: no Roblox API, no Kit. ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserPlanRig. Mirror of
 -- studio/club/client/Show/Laser/LaserPlanRig.luau. Test: studio/club/tests/show/laser_engine.luau.
@@ -24,10 +24,13 @@ local LaserPlanRig = {}
 
 local whole = LaserFit.whole
 
--- every shape at its level, and the venue sweep (item 39), in key order: the shapes a venue's record holds
+-- every ready shape at its level (LaserDraw.isReady), and the venue sweep (item 39), in key order: the shapes a venue's
+-- record holds
 local SHAPES: { { level: Level, shape: Shape } } = {}
 for shape: Shape, level: Level in LaserNames.LevelOf do
-	table.insert(SHAPES, table.freeze({ level = level, shape = shape }))
+	if LaserDraw.isReady(shape) then
+		table.insert(SHAPES, table.freeze({ level = level, shape = shape }))
+	end
 end
 table.insert(SHAPES, table.freeze({ level = LEVEL.Venue, shape = SHAPE.Sweep }))
 table.sort(SHAPES, function(a, b): boolean
@@ -50,7 +53,7 @@ local function membersOf(layout: LaserField.Layout, level: Level, shape: Shape):
 		local _, n = LaserField.fanBeams(layout, i)
 		most = math.max(most, n)
 	end
-	if level == LEVEL.Venue and LaserVenueShapes.OneBeam[shape] == true then
+	if (level == LEVEL.Venue and LaserVenueShapes.OneBeam[shape] == true) or LaserDraw.oneBeam(shape) then
 		most = math.min(most, 1)
 	end
 	local out: LaserDraw.Members = { level = level, shape = shape, members = table.freeze(members), perEmitter = most }

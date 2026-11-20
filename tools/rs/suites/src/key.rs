@@ -285,7 +285,7 @@ impl KeyContext {
             b = add_file(b, &self.files, path)?;
         }
         if closure.takes_kit {
-            for path in KIT_FILES {
+            for &path in KIT_FILES.iter() {
                 b = add_file(b, &self.files, path)?;
             }
         }

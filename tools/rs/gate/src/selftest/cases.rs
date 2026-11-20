@@ -1,10 +1,9 @@
-//! The self-test's fixtures, copied from code_quality_test.py under the same names, and its ratchet cases.
+//! The self-test's fixtures, copied from code_quality_test.py under the same names, and the ratchet's cases.
 
-use std::collections::BTreeSet;
-
+use crate::exceptions::{Exception, parse as parse_exceptions};
 use crate::py::json::Value;
-use crate::ratchet::{NEW_FILE_DEBT, better, keys_absent_everywhere, missing_key_outcome, new_file_debt, worse};
-use crate::record::{ANY_CASTS, Analyzed, COUNTS, LITERALS, Record};
+use crate::ratchet::{Judged, better, judge, new_file_debt, worse};
+use crate::record::{ANALYZE, ANY_CASTS, Analyzed, LITERALS, Record, STRICT, TOO_COMPLEX};
 
 /// Python's `SELF_TEST_COUNTS`.
 pub const SELF_TEST_COUNTS: [(&str, u64); 31] = [
@@ -166,32 +165,26 @@ fn record(any_casts: u64) -> Record {
     }
 }
 
-fn entry(keys: &[&str], value: i128) -> Value {
-    Value::Object(keys.iter().map(|k| ((*k).to_owned(), Value::Int(value))).collect())
-}
+/// The file the ratchet's cases judge.
+const PATH: &str = "studio/a/B.luau";
 
-/// Python's `self_test_ratchet` cases, as `(name, passed)`.
+/// The ratchet's cases, as `(name, passed)`.
 pub fn ratchet_cases() -> Vec<(&'static str, bool)> {
     let int = |n| Value::Int(n);
-    let zero = entry(&COUNTS, 0);
-    let lacking_keys: Vec<&str> = COUNTS.iter().copied().filter(|k| *k != ANY_CASTS).collect();
-    let lacking = entry(&lacking_keys, 0);
-    let filled = |path: &str, measured: i128, rebaseline: bool, absent: bool| {
-        let (note, failure) = missing_key_outcome(path, ANY_CASTS, &int(measured), rebaseline, absent);
-        failure.is_none() && note.is_some_and(|n| n.starts_with(&format!("FILLED {path} {ANY_CASTS} {measured} ")))
+    let accepted = |key: &str, from: Value, to: Value| Exception {
+        path: PATH.to_owned(),
+        key: key.to_owned(),
+        from,
+        to,
+        words: "the user, fixture".to_owned(),
     };
-    let refused = |path: &str, measured: i128, rebaseline: bool, absent: bool| {
-        let (note, failure) = missing_key_outcome(path, ANY_CASTS, &int(measured), rebaseline, absent);
-        let want = format!("FAIL {ANY_CASTS} {path}: not in the baseline entry (record it with --rebaseline)");
-        note.is_none() && failure.as_deref() == Some(want.as_str())
-    };
-    let absent = |base: Vec<(String, Value)>, paths: &[&str]| {
-        let paths: Vec<String> = paths.iter().map(|p| (*p).to_owned()).collect();
-        keys_absent_everywhere(&base, &paths).ok()
-    };
-    let set = |keys: &[&str]| Some(keys.iter().map(|k| (*k).to_owned()).collect::<BTreeSet<String>>());
-    let others: Vec<&str> = COUNTS.iter().copied().filter(|k| *k != LITERALS).collect();
-    let pair = |a: &Value, b: &Value| vec![("a".to_owned(), a.clone()), ("b".to_owned(), b.clone())];
+    let raise = [accepted(LITERALS, int(2), int(3))];
+    let unstrict = [accepted(STRICT, Value::Bool(true), Value::Bool(false))];
+    fn judged<'a>(key: &str, now: Value, old: Value, all: &'a [Exception]) -> Option<Judged<'a>> {
+        judge(PATH, key, &now, &old, all).ok()
+    }
+    let allowed = |j: Option<Judged>| matches!(j, Some(Judged::Allowed(..)));
+    let failed = |j: Option<Judged>| matches!(j, Some(Judged::Fail(_)));
     vec![
         (
             "any_casts rise fails",
@@ -211,39 +204,40 @@ pub fn ratchet_cases() -> Vec<(&'static str, bool)> {
         ),
         ("new file at zero carries none", new_file_debt(&record(0)).is_empty()),
         (
-            "a key absent from every entry in scope is new",
-            absent(pair(&entry(&[LITERALS], 0), &entry(&[LITERALS], 1)), &["a", "b"]) == set(&others),
+            "a drop passes with no exception",
+            judged(LITERALS, int(1), int(2), &[]) == Some(Judged::Pass),
         ),
         (
-            "a key missing from some entries is not new",
-            absent(pair(&zero, &lacking), &["a", "b"]) == set(&[]),
+            "a rise with no exception fails",
+            failed(judged(LITERALS, int(3), int(2), &[])),
         ),
         (
-            "an out-of-scope entry doesn't decide",
-            absent(pair(&zero, &lacking), &["b"]) == set(&[ANY_CASTS]),
+            "an accepted raise passes up to its value",
+            allowed(judged(LITERALS, int(3), int(2), &raise)),
         ),
         (
-            "a full baseline has no new keys",
-            absent(vec![("a".to_owned(), zero.clone())], &["a"]) == set(&[]),
+            "a rise past the accepted value fails",
+            failed(judged(LITERALS, int(4), int(2), &raise)),
         ),
         (
-            "a key absent everywhere is filled with its count",
-            filled("b", 3, true, true),
-        ),
-        ("a partial key at 0 is filled", filled("b", 0, true, false)),
-        (
-            "a partial key above 0 is refused as new-file debt",
-            missing_key_outcome("b", ANY_CASTS, &int(2), true, false)
-                == (
-                    None,
-                    Some(format!(
-                        "FAIL new-debt b: {NEW_FILE_DEBT} {ANY_CASTS} 2 (the entry lacks the key)"
-                    )),
-                ),
+            "an exception from another base value doesn't apply",
+            failed(judged(LITERALS, int(3), int(1), &raise)),
         ),
         (
-            "a normal run refuses a missing key",
-            refused("b", 0, false, false) && refused("b", 3, false, true),
+            "an exception for another key doesn't apply",
+            failed(judged(ANY_CASTS, int(3), int(2), &raise)),
+        ),
+        (
+            "an accepted loss of strict passes",
+            allowed(judged(STRICT, Value::Bool(false), Value::Bool(true), &unstrict)),
+        ),
+        (
+            "a numeric analyze count turned too complex fails",
+            failed(judged(ANALYZE, Value::Str(TOO_COMPLEX.to_owned()), int(0), &[])),
+        ),
+        (
+            "an exceptions line needs five fields",
+            parse_exceptions("studio/a/B.luau\tliterals\t2\t3\n").is_err(),
         ),
     ]
 }

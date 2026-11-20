@@ -98,6 +98,16 @@ Round 2 (2026-11-16, the user: "Interview me on more laser firing patterns"):
     beat with synced fans, the room chase and call and response; a build speeding up; a drop's bursts, white downbeat
     hits and same-family accent; the strobe lattice at a peak; REDUCE MOTION with no flashes. Captures from the floor
     and from the stands for the user.
+    **Cut (director d2, 2026-11-17, the user's rule "Cut test scope"):** one Play, two tracks, 3 captures and 4 reads.
+    The suites already prove the 20-a-second gap, the beam caps, the accent family, the sync modes, firing by phase,
+    the build's speed-up, REDUCE MOTION's no-flash rule and the menus, and both venues share the engine and score, so
+    the Play checks only that each changed behaviour reaches the screen:
+    - ECLIPSE, one EDM track, main: synced fans firing on the beat and a room chase or call and response (a floor
+      capture);
+    - the stadium, one techno track: intro steady (read); build quickening by bar (read from the frame record); drop
+      bursts, the whole-rig white downbeat hit and the strobe lattice at the peak (a floor and a stands capture);
+    - REDUCE MOTION in the stadium drop: no flashes (read);
+    - the console: no new laser errors or warnings (read).
 
 ## Round 3 (2026-11-16, lasers' questions through the director)
 
@@ -113,6 +123,15 @@ Round 2 (2026-11-16, the user: "Interview me on more laser firing patterns"):
 20. **The builder's readings, unopposed:** chopped coloured beams count as flashes under the 20-a-second limit;
     chopping on every shape outside intro and calm; "same family" is a family table; kaleidoscope is four mirrored
     quarters round the floor's centre; the brightness rises at every show level; builds speed up per bar.
+    - **Builder's reading (item 17, director d2, 2026-11-17):** item 17 says "The full-room downbeat hit may light the
+      whole rig at once, under the peak burst's existing whole-rig exemption" and names no shape. The hit draws the venue
+      sweep on every laser, one beam each, and a laser whose sweep point stands behind its lens fires its fan's middle
+      beam along its own facing. Measured: the peak burst's star lit only 5 of 12 lasers on ECLIPSE and 30 of 92 on the
+      stadium, because its members take turns and it leaves out lasers that can't reach the stage point.
+    - **Builder's reading (item 4, director d2, 2026-11-17):** a drop accent that its own shape and every fallback leave
+      dark while its hero is lit fires its lasers' fan middles along their own facing, the same rule as the hit's, so a
+      thin same-family accent never goes dark. Measured: a cross_x accent thinned to one pair (Laser020 and Laser026) lit
+      in 132 of 640 sampled frames, leaving 116 dark frames on 2 stadium tracks.
 
 ## Round 4 (2026-11-17, lasers' open questions; director, keeps today's build)
 
@@ -125,3 +144,20 @@ user's word.
 22. **Fire:** no RoomShow means no gate: the lasers fire as they did before brief 76, never dark. A merged onset is
     all-or-nothing: accepted. A STAFF force is never chopped: correct.
 23. **Main sections** stay static at one beam (item 16's consequence): noted, no change this pass.
+
+## Round 5 (2026-11-17, the item 13 Play, through director d2)
+
+The user, mid-Play: "a lot of the times, the lasers seem like they flash ON way too quickly and don't really hold. I
+still want a high firing rate but it looks like a duty cycle of 5% on, 95% off sometimes". Cause (lasers): drops fire
+on the finest grid at or above the 20-a-second gap with the on-time capped at half the gap, so about 29 ms (under 2
+frames) at 128 bpm. Asked to mix "fun gameplay, and professional look".
+
+24. **Flash hold:** "Hold, with drop peaks" (Rec). Every laser flash holds at least about 4 frames (a Kit value) and
+    fills about two-thirds of its gap, so beams read solid everywhere. For the first bar of each drop, lasers go as fast
+    as a flash can still be seen, about 3 frames on (around 12 a second per laser), with the white downbeat hits and
+    strobes on top. The 20-a-second limit stays as the ceiling. Lands as a follow-up right after brief 76 ("Right
+    after").
+25. **The first bar's grid** (director d2's reading of item 24, not the user's word): beat halvings can't reach about 12
+    a second at techno tempos with the hold's gaps, so the drop's first bar also uses triplet subdivisions (1/3 and 1/6
+    of a beat), staying on the beat: about 12.8 a second at 128 bpm with 3-frame holds. The rest of the drop keeps the
+    halvings grid.

@@ -99,8 +99,8 @@ Interact.ACTS = table.freeze({
 	Interact.ACT.toast,
 	Interact.ACT.drop,
 })
-Interact.GRILL_ACT = table.freeze({ place = "place", flip = "flip", take = "take" })
-Interact.GRILL = table.freeze({ Interact.GRILL_ACT.place, Interact.GRILL_ACT.flip, Interact.GRILL_ACT.take })
+Interact.GRILL_ACT = table.freeze({ place = "place", take = "take" })
+Interact.GRILL = table.freeze({ Interact.GRILL_ACT.place, Interact.GRILL_ACT.take })
 -- the limiter's key for the Grill remote's acts (Kit.Food.Eat.Gaps names it)
 Interact.GRILL_GAP = "grill"
 -- the kinds a click lands on
@@ -182,15 +182,15 @@ function Interact.click(state: State, clicked: Target?, _cfg: any?): Intent?
 		return Interact.toast()
 	end
 	local kind = target.kind
-	-- the grill goes on with a hand full: placing, flipping and taking need a seat at the table
+	-- the grill goes on with a hand full: placing and taking need a seat at the table; a piece still cooking is left to
+	-- cook (no flip, brief 74 item 34), so a click on it means nothing
 	if state.seated and state.near and target.key then
 		if kind == TARGET.Meat then
 			return grill(GRILL_ACT.place, target, GRILL_ACT.place)
 		elseif kind == TARGET.Piece then
 			local done = target.pieceState == Interact.PIECE_STATE.Done
 				or target.pieceState == Interact.PIECE_STATE.Burnt
-			local action = if done then GRILL_ACT.take else GRILL_ACT.flip
-			return grill(action, target, action)
+			return if done then grill(GRILL_ACT.take, target, GRILL_ACT.take) else nil
 		end
 	end
 	if held == HELD.Bottle then

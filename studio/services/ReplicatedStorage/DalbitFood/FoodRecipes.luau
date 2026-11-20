@@ -11,6 +11,9 @@
 --   BeerGlass   full: FoodModels.beerGlass at its Fill. simple: one cylinder
 --   SojuBottle  full: FoodModels.sojuBottle, Seed, at its Fill. simple: one cylinder
 --   BrownBottle full: FoodModels.brownBottle (a beer order's bottle), Seed, at its Fill. simple: one cylinder
+--   the vessels (FoodModels.VESSEL: BrassKettle, BrassBowl, Teapot, TeaCup, HighballGlass, Coupe, StemGlass, TallGlass,
+--               RocksGlass; brief 72 item 18)  full: its FoodModels constructor at its Fill, holding its FoodItem (the
+--               liquid's finish, the ice or glow stick). simple: one cylinder
 --   Spill       full: FoodModels.spill (Kit.Food.Pour.SpillRecipe), Seed. simple: nothing
 --   MeatPlate   full: FoodModels.meatPlate of Kit.Food.Table.PlatePieces pieces of its Class's cut (MeatClass the
 --               meat's tones, Seed), showing its Pieces left. simple: one slab and one slab per piece left
@@ -68,6 +71,7 @@ local D, M, T = Kit.Food.Detail, Kit.Food.Models, Kit.Food.Table
 local A, S = D.Attr, D.Simple
 local PROP = { decor = true, CastShadow = false }
 local NAME = FoodModels.NAME
+local VESSEL = FoodModels.VESSEL
 
 -- ---------------------------------------------------------------- the simple parts
 local function holder(parent: Instance, name: string, pivot: CFrame): Model
@@ -104,31 +108,22 @@ local function stoneSlab(parent: Instance, name: string, pivot: CFrame, L: numbe
 end
 
 -- ---------------------------------------------------------------- pieces
--- the side table of FoodModels.meat holding a Grill side's parts
-local function sideName(side: number): string
-	return if side == M.SideDown then "bottom" else "top"
-end
+-- the side tables of FoodModels.meat: its bottom and its top
+local FACES = table.freeze({ "bottom", "top" })
 
--- a frozen piece's meat coloured as it was taken, its Down side down (turned about its middle)
+-- a frozen piece's meat coloured as it was taken, both faces at its one stage
 local function cooked(built: any, piece: Piece)
-	for side = 1, 2 do
-		local stage, fraction = Grill.stage(piece, side, piece.downAt, Kit.Food.Grill)
-		FoodModels.recolour(built, sideName(side), stage, fraction)
-	end
-	if piece.down ~= M.SideDown then
-		local model = built.model
-		local pivot = model:GetPivot()
-		local centre = model:GetBoundingBox().Position
-		local turn = CFrame.fromAxisAngle(pivot.RightVector, math.pi)
-		model:PivotTo(CFrame.new(centre) * turn * CFrame.new(-centre) * pivot)
+	local stage, fraction = Grill.stage(piece, piece.since, Kit.Food.Grill)
+	for _, face in FACES do
+		FoodModels.recolour(built, face, stage, fraction)
 	end
 end
 
--- a slab coloured as the piece's up side
+-- a slab coloured as the piece's stage
 local function slabOf(m: Instance, name: string, cutKind: string, class: string?, cf: CFrame, piece: Piece?)
 	local p = FoodModels.slab(m, name, cutKind, class, cf, if piece ~= nil then piece.len else nil)
 	if piece then
-		local stage, fraction = Grill.stage(piece, 3 - piece.down, piece.downAt, Kit.Food.Grill)
+		local stage, fraction = Grill.stage(piece, piece.since, Kit.Food.Grill)
 		local color, material = FoodModels.tone(cutKind, stage, fraction, class)
 		p.Color = color
 		local mat = Enum.Material:FromName(material)
@@ -309,6 +304,31 @@ local function recipes(TableDetail: any): { [string]: Recipe }
 		end,
 		update = fills,
 	}
+
+	-- the drinks' vessels: a glass or pourer at its Fill, holding its FoodItem
+	local vessels: { [string]: (Instance, number, number, number, number, any?) -> any } = {
+		[VESSEL.BrassKettle] = FoodModels.brassKettle,
+		[VESSEL.BrassBowl] = FoodModels.brassBowl,
+		[VESSEL.Teapot] = FoodModels.teapot,
+		[VESSEL.TeaCup] = FoodModels.teaCup,
+		[VESSEL.HighballGlass] = FoodModels.highballGlass,
+		[VESSEL.Coupe] = FoodModels.coupe,
+		[VESSEL.StemGlass] = FoodModels.stemGlass,
+		[VESSEL.TallGlass] = FoodModels.tallGlass,
+		[VESSEL.RocksGlass] = FoodModels.rocksGlass,
+	}
+	for name, build in vessels do
+		R[name] = {
+			full = function(parent: Instance, attrs: Attrs): Model?
+				local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+				return build(parent, x, y, z, yaw, { fill = attrs[A.Fill] or 1, drink = attrs[A.FoodItem] }).model
+			end,
+			simple = function(parent: Instance, attrs: Attrs): Model?
+				return cylinder(parent, name, attrs[A.Pivot], S[name])
+			end,
+			update = fills,
+		}
+	end
 
 	R.MeatPlate = {
 		full = function(parent: Instance, attrs: Attrs): Model?

@@ -1,12 +1,93 @@
 # meshes: the table items' mesh pipeline and runtime switch (brief 72)
 
+## Pause record (2026-11-18 00:20, director session d2, closeout)
+- Stopped at a safe point: every render lane and in-flight Blender call killed (ps shows no Blender or tablemeshes);
+  the m1, m5 and m7 runs were cut mid-family, so their out folders are partial: rerun those families whole. No
+  modeller running; every family branch is clean and pushed (heads below). One Sonnet judge (m8 round 1) was still
+  reading when stopped; its result is not recorded: rejudge m8.
+- Branch heads: meshes-72 1e397f997 (m2, m3, m4, m5, m6 merged; render.py per-view exposure 986c19cef; tint strip
+  both-sides row a9047c453; atlas opaque normal/roughness bakes b40cba774); m1 dbde932f5, m2 b1f8d66e8, m3 6ce275b0c,
+  m4 2becb7c2c, m5 e658b60b1, m6 92107bd95, m7 6e3abe42d, m8 64d4790eb, m9 ab1a77121.
+- Brief 72 suites (foodmeshrules, foodmodels, mesh_cache, mesh_rules, meshes) PASS on meshes-72 0d5c9f8d3; rerun on
+  1e397f997 (m4 merged since).
+- Per family (judge round reached, state):
+  - m2 plate and rice dishes: DONE. plate, steamed rice, default, midnight naengmyeon PASS; japchae accepted by the
+    user after r6 (daefde1b9 render); kimchi fried rice accepted after r6 (minor only).
+  - m3 desserts and pancakes: DONE. corn dogs, sesame, chocolate, tea set, bingsu PASS; pajeon and hotteok accepted by
+    the user after r6.
+  - m4 stews: DONE. doenjang, gyeran and kimchi stews, plated doenjang and gyeran, scrap dish, doenjang and gyeran
+    bites PASS; plated kimchi, spill, kimchi bite accepted after r6 (minor only).
+  - m6 place setting: DONE, all 10 PASS (basket at r5).
+  - m9 tongs-as-chopsticks (brief 74 item 36): copper, titanium, gilt, jade PASS at r2; moonstone (triangle trim)
+    rendered at r3 in scratch/meshes-72-m9/out, not yet judged.
+  - m1 meat, pieces, plates, banchan: r2 judged (cube PASS); r3 code at dbde932f5 (walls, marbling, cut ends, pork
+    trace, banchan looks; includes the tint both-sides row) rendered only 2 of 20 items before the stop: rerun all 20.
+  - m5 glasses and bottles: soju glass, both bottles, both bottle props PASS at r2; r3 code at e658b60b1 (lace, pint
+    colour, water band; needs the atlas fix) cut after soju_glass: rerun all 9 into out_r3.
+  - m7 lettuce, mushroom, bites: lettuce leaf and wrap, mushroom plate and slice PASS at r2; bites judged r1 (cube,
+    default, pajeon, leaf, naengmyeon, tea set, corn dogs PASS); r2 code at 6e3abe42d (per-part bite cut, seating, fit,
+    m4's new kimchi bite) cut at its first item: rerun the 20 bites.
+  - m8 drink vessels (item 18): r1 judged (coupe, coupe_gramophone, stem_glass PASS; notes in
+    scratch/meshes-72-m8/judge_r1.md, two MAJOR on brass bowl and kettle); renders predate the atlas fix:
+    fix the notes, merge meshes-72 b40cba774, rerender, judge round 2.
+- Accepted renders are preserved in /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/scratch/accepted/<item>.
+- Before the upload folder: one final full re-export of every item from meshes-72 after all families merge (the atlas
+  fix changes every alpha material's maps, including passed and accepted items; accepted items must re-export
+  unchanged in look), then the review sheet (brief 72 item 3) and the uploads list.
+- Open for the user (through d2): none. Next-pass items: Props.ssam; food's four optional chopsticks spec notes;
+  FoodTone darkening the sear past done (food); runtime phase 2 as before.
+
 ## Resume record (2026-11-17, director session d2; builder meshes restarted)
 - Durable home (outside git, outside /tmp): `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/`.
-  - Worktrees `wt/<name>` (moved with `git worktree move`): wt (meshes-72), gen, kit, m1..m7, rs, rsgen, rt, pause.
-  - `scratch/`: specs_v2.json (current dump), specs.json (v1), survey.md, sec8.md, and each helper's folder
-    `scratch/meshes-72-<suffix>/` (m1..m7 renders in `out/`, logs; table_ids.json in m1, m2, m5, m6).
-  - tablemeshes binary: `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-meshes/wt/wt/tools/rs/target/debug/tablemeshes` (meshes-72's build).
-- meshes-72 = 44a179c15 (modeller-brief.md repointed at the durable paths), pushed.
+  - Worktrees `wt/<name>`: wt (meshes-72), m1..m8, dump (detached at origin/food-72v + meshes-72's dump script, for the
+    vessel dump), pause (area-file commits: detach at origin/main, push HEAD:main), gen, kit, rs, rsgen, rt.
+  - `scratch/`: specs_v2.json (stale: main and food-72v moved), specs.json (v1), survey.md, sec8.md,
+    modeller-common.md (the restart brief every modeller reads: paths, ownership, run lane, classifier rule), and
+    `scratch/meshes-72-m<N>/` per family (out/, logs/, table_ids.json, next_run.sh).
+  - tablemeshes binary: `wt/wt/tools/rs/target/debug/tablemeshes` (meshes-72's build).
+- meshes-72 = c98904e15: main merged (34511b6e9), m2 merged (shared plate helpers), tag(stages=[]) (c485f319d), dump:
+  piece_<cut>_short|mid|long at Kit.Food.Grill.Strip shares + values.GrillStrip + prop_utensil_box,
+  prop_chopstick_rest (4ac307af9, 6371678fc).
+- Families (one Opus-high modeller each; file ownership as in the dir5 record below, plus m8 = item 18 vessels in
+  table/_vessels.py and its vessel modules): code round done and pushed, nothing run yet (director's run lane): m1
+  abfcf1ac3 (20 items: nine piece lengths), m2 8a0bb1500, m3 48a524fe7, m4 6063e92af, m5 ff1abaa94 (merged into
+  meshes-72), m6 a526468e7 (10 items with the two holder props), m7 697da60c1 (24), m8 59e91f6a4 (14 vessel items).
+  Each has scratch/meshes-72-m<N>/next_run.sh; m2, m3, m4, m7 read specs from their run.sh (repoint to specs_v3).
+  Morsel APIs: m2 _plated, m3 _plated_food, m4 _stew (morsel_piece, morsel_inside, DISHES); m7 wires all 20 morsels.
+- meshes-72 = b4d404d3d: + m5 merged (cbb531f90), dump vessel items when Kit.Food.Table.Vessel exists (14 ids matching
+  m8's). wt/dump = origin/food-72v 8aecbe2f2 + meshes-72's dump script (for the vessel part of specs_v3).
+- To fix in the judge round: `vessel=True` only where a flair slot exists (Plate, SojuGlass per FoodRecipes): m5's
+  PintGlassBody and m8's bodies should drop it.
+- Judge rounds (2026-11-17 late): PASS m6 all 10 (basket at round 5); m2 plate, steamed rice, default; m3 corn dogs,
+  sesame, chocolate, tea, bingsu (pajeon, hotteok at 4); m4 stew doenjang and gyeran, plated doenjang and gyeran,
+  scrap dish, doenjang and gyeran bites (stew kimchi, plated kimchi, spill, kimchi bite at 4). Flagged to d2:
+  plated_japchae at 5 (round 6 on a new approach: noodle pattern baked into the heap), kimchi fried rice at 4 (glassy
+  egg). m1 round 1 (20, rerendering), m5 round 1, m7 round 1, m8 and m9 round 1 (rendering). Fresh out folder per
+  round (stale manifests fail the shared-mesh check).
+- Judge-loop procedure: an item passes when its judge reports no MAJOR or MINOR. An item whose 6th round fails on
+  MINOR notes only is accepted at once and listed in the step report (the user, via d2); only a MAJOR at 6 rounds goes
+  to d2. Accepted items keep their render folder copied to scratch/accepted/<item>; no later change may alter them.
+- plated_haemul_pajeon and plated_hotteok: accepted by the user after round 6 ("Accept both"), from meshes-72-m3
+  6ce275b0c.
+- plated_japchae: accepted by the user as is after failing judge round 6 (the user, via d2: "Accept it as is"); its
+  shipped mesh is the round-6 render from meshes-72-m2 daefde1b9 (scratch/meshes-72-m2/out/plated_japchae); no later
+  change may alter its output. Brief 72 suites (foodmeshrules, foodmodels, mesh_cache, mesh_rules, meshes) PASS on
+  meshes-72 9d913ffea; rerun them on meshes-72 after each family merge.
+- Run-lane state: mesh renders run per BUILDER.md's quiet-machine paragraph (6f47d2649; the user: "Expedite the
+  renders. 4x", "Make this permanent"). Procedure before every lane start: run scratch/lane/lanes.sh (live lane
+  scripts and in-flight tablemeshes calls) and start a lane only under the cap (4, or 1 during a Play); a stopped lane
+  is stopped by killing its queue and next_run scripts, leaving the in-flight call to finish. specs_v3.json (98
+  items, every Kit.Palette entry; re-dump with scratch/lane/dump.sh). Run scripts pass `--python-exit-code 1`. Every lane uses the one
+  tablemeshes binary in wt/wt (tools/rs/target/debug, built once there); no lane builds its own; each render holds
+  `--slots 4` pool slots.
+- Run lane (approved): on the director's "run", one queue job runs strictly one tablemeshes call at a time: specs_v3
+  dump from meshes-72, vessel dump from wt/dump, then each family's next_run.sh on specs_v3 (m2, m4, m3, m1, m6, m7,
+  m5, m8), a Sonnet judge after each family.
+- Decisions (d2, 2026-11-17): m8 for item 18 vessels; somaek (item 20) to m5; cutlery holders utensilBox and
+  chopstickRest are m6 prop items; held/grill pieces at three fixed lengths, runtime picks the nearest (phase 2,
+  FoodMeshRules), never scales.
+- Open: Props.ssam (next pass); meshes-72 README line for stages=[] under ctx.copy; a ringed-surface option for
+  _kit.fill (m3's workaround stays in its module); phase 2 runtime as before.
 
 ## Pause record (2026-11-17, session dir5, form: pause; area moves to director session d2)
 - Done in dir5: resume step 1. meshes-72-gen merged into meshes-72 (13e167d5f); then tablemeshes cargo fmt and

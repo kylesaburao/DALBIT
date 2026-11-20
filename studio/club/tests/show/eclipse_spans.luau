@@ -10,7 +10,8 @@
 -- deck target no height holds moves along its line to where its window's edge meets the ring rig's underside;
 -- LaserField.Reason's warnings, counted every time), and per venue no frame of any track is a dark stretch: a layer
 -- whose shape lights no beam with no earlier shape that does (LaserFrame.Reason.Dark, counted every time; brief 55's
--- "no dark stretches", none allowed). The failures they catch: a drawn beam outside its window, which stays dark and
+-- "no dark stretches", none allowed; a room shape dark by its own rule, LaserSnapShapes.darkByDesign, is no dark stretch
+-- and LaserFrame warns nothing for it). The failures they catch: a drawn beam outside its window, which stays dark and
 -- warns "a drawn beam's target is outside its laser's aim span" in game (seen on ECLIPSE's Stacks and Walls and the
 -- stadium's Centre deck); and a layer whose lit lasers can't draw its shape at a track's opening, so the venue goes
 -- dark (seen on StadiumDreamySynthHouse's opening halo, a Centre deck laser behind its halo point). Each class's

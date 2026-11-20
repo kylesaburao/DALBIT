@@ -34,7 +34,7 @@ local function near(actual: number, expected: number, what: string?)
 	end
 end
 
-local A, I, U, K = Hand.ACT, Hand.ITEM, Hand.UTENSIL, Spots.KIND
+local A, I, K = Hand.ACT, Hand.ITEM, Spots.KIND
 local T = { StandReachTime = 0.4, Delay = 0.15 }
 local RADIUS = 1
 
@@ -103,7 +103,7 @@ local ID_OF = { ["Hall_1/Drink_1"] = "Drink_1", ["Grill_2/Drink_3"] = "Drink_3",
 
 test("putBack: the free spot nearest you that takes it, by its own key and id", function()
 	local spots = { spot("Hall_1/Drink_1", K.Drink, 4, 0), spot("Grill_2/Drink_3", K.Drink, 1, 0) }
-	local i = HandStand.putBack({ kind = I.Glass, utensil = U.None }, spots, {}, { x = 0, z = 0 }, KEY_OF, ID_OF)
+	local i = HandStand.putBack({ kind = I.Glass }, spots, {}, { x = 0, z = 0 }, KEY_OF, ID_OF)
 	eq(i.act, A.Place, "a place")
 	eq(i.key, "Grill_2", "the nearer table")
 	eq(i.id, "Drink_3", "its own spot id")
@@ -112,7 +112,7 @@ end)
 
 test("putBack: an area spot lands at your point clamped into it", function()
 	local stand = spot("Hall_1/Stand", K.Stand, 0, 2)
-	local i = HandStand.putBack({ kind = I.Glass, utensil = U.None }, { stand }, {}, { x = 0, z = 0 }, KEY_OF, ID_OF)
+	local i = HandStand.putBack({ kind = I.Glass }, { stand }, {}, { x = 0, z = 0 }, KEY_OF, ID_OF)
 	eq(i.act, A.Place, "a place")
 	local at = i.at
 	eq(at ~= nil, true, "a landing")
@@ -124,40 +124,27 @@ end)
 
 test("putBack: no free spot that takes it in reach goes back where it came from", function()
 	local full = { spot("Hall_1/Drink_1", K.Drink, 1, 0) }
-	local i = HandStand.putBack({ kind = I.Glass, utensil = U.None }, full, { { spot = "Hall_1/Drink_1" } }, {
+	local i = HandStand.putBack({ kind = I.Glass }, full, { { spot = "Hall_1/Drink_1" } }, {
 		x = 0,
 		z = 0,
 	}, KEY_OF, ID_OF)
 	eq(i.act, A.Return, "full: back to its spot")
 	eq(
-		HandStand.putBack({ kind = I.Piece, utensil = U.Chopsticks }, full, {}, { x = 0, z = 0 }, KEY_OF, ID_OF).act,
+		HandStand.putBack({ kind = I.Piece }, full, {}, { x = 0, z = 0 }, KEY_OF, ID_OF).act,
 		A.Return,
 		"no spot takes a piece"
 	)
-	eq(
-		HandStand.putBack({ kind = I.Glass, utensil = U.None }, {}, {}, { x = 0, z = 0 }, KEY_OF, ID_OF).act,
-		A.Return,
-		"none in reach"
-	)
-	eq(
-		HandStand.putBack({ kind = nil, utensil = U.Scissors }, full, {}, { x = 0, z = 0 }, KEY_OF, ID_OF).act,
-		A.Return,
-		"the scissors"
-	)
-	eq(
-		HandStand.putBack({ kind = nil, utensil = U.Chopsticks }, full, {}, { x = 0, z = 0 }, KEY_OF, ID_OF).act,
-		nil,
-		"nothing held"
-	)
+	eq(HandStand.putBack({ kind = I.Glass }, {}, {}, { x = 0, z = 0 }, KEY_OF, ID_OF).act, A.Return, "none in reach")
+	eq(HandStand.putBack({ kind = nil }, full, {}, { x = 0, z = 0 }, KEY_OF, ID_OF).act, nil, "nothing held")
 end)
 
 test("putBack: the water bottle goes back where it came from, never onto a free drink spot", function()
 	local free = { spot("Grill_2/Drink_3", K.Drink, 1, 0) }
-	local i = HandStand.putBack({ kind = I.Water, utensil = U.None }, free, {}, { x = 0, z = 0 }, KEY_OF, ID_OF)
+	local i = HandStand.putBack({ kind = I.Water }, free, {}, { x = 0, z = 0 }, KEY_OF, ID_OF)
 	eq(i.act, A.Return, "back where it came from")
 	eq(i.key, nil, "no table key")
 	eq(
-		HandStand.putBack({ kind = I.Glass, utensil = U.None }, free, {}, { x = 0, z = 0 }, KEY_OF, ID_OF).act,
+		HandStand.putBack({ kind = I.Glass }, free, {}, { x = 0, z = 0 }, KEY_OF, ID_OF).act,
 		A.Place,
 		"a glass still goes on the free drink spot"
 	)
@@ -165,14 +152,14 @@ end)
 
 -- ---------------------------------------------------------------- a refused put back goes back where it came from
 test("retry: the server refusing the put back's place sends the held item back", function()
-	local held = { kind = I.Glass, utensil = U.None }
+	local held = { kind = I.Glass }
 	local i = HandStand.retry(7, 7, false, held)
 	eq(i ~= nil and i.act, A.Return, "refused: Return")
 	eq(HandStand.retry(7, 7, true, held), nil, "placed: nothing more")
 	eq(HandStand.retry(7, 8, false, held), nil, "another act's answer")
 	eq(HandStand.retry(nil, 7, false, held), nil, "no put back waiting")
 	eq(HandStand.retry(7, "7", false, held), nil, "a seq that is no number")
-	eq(HandStand.retry(7, 7, false, { kind = nil, utensil = U.Chopsticks }), nil, "nothing held any more")
+	eq(HandStand.retry(7, 7, false, { kind = nil }), nil, "nothing held any more")
 end)
 
 -- ---------------------------------------------------------------- the arm: reach on a click only

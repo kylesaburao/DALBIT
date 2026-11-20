@@ -75,7 +75,7 @@ pub struct Patterns {
     /// `LONG_STRING_ONLY`.
     pub long_string_only: Regex,
     /// `NUMERICS_COMMAND`: a generation or check command line of the numerics README (the generator, then
-    /// `tools/rs/bin/numerics` `stamp` and `check`).
+    /// `tools/rs/bin/numerics check`).
     pub numerics_command: Regex,
     /// `HUNK`.
     pub hunk: Regex,
@@ -193,7 +193,7 @@ impl Patterns {
             py_reads_kit: compile(r"\bkit_(?:text|files|chunk)\b|\bKit\.luau\b|KIT_MODULES")?,
             long_string_only: compile(r"(?m)^\s*from\s+build_mock_test\s+import\s+long_string\s*(?:#.*)?$")?,
             numerics_command: compile(
-                r"(?m)^(?:PYTHONDONTWRITEBYTECODE=1 python3 \S*generate_numerics\.py|tools/rs/bin/numerics (?:stamp|check))(?: --\S+)*$",
+                r"(?m)^(?:PYTHONDONTWRITEBYTECODE=1 python3 \S*generate_numerics\.py|tools/rs/bin/numerics check)(?: --\S+)*$",
             )?,
             hunk: compile(r"(?m)^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")?,
             show_sinks_line: compile(r"(?m)^GENERATED_SINKS\b.*$")?,

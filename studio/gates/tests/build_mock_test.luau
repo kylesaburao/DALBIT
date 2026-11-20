@@ -19,7 +19,8 @@
 -- A second chunk argument, EXTRA = { harness = <Luau source>, gate = <Luau source> }, makes the run stop once the
 -- Building is built and hand the mock to the harness instead (joints_mock_test.py's): the harness chunk gets the mock's
 -- context table (root, methods, env, requireModule, kit, BASEPART, Enum) and the gate source, and its return value is
--- this chunk's.
+-- this chunk's. A harness that needs no built Building sets EXTRA.build = false: the mock then skips Build.building and
+-- hands over an empty root.
 local SOURCES, EXTRA = ...
 
 -- ---------------------------------------------------------------- Vector3
@@ -702,7 +703,10 @@ if not EXTRA then
 	local siteKit = requireModule(methods.FindFirstChild(kit, "Kit"))
 	siteKit.Building = siteKit.Site
 end
-local ok, err = xpcall(Build.building, debug.traceback, root)
+local ok, err = true, nil
+if not EXTRA or EXTRA.build ~= false then
+	ok, err = xpcall(Build.building, debug.traceback, root)
+end
 if not ok then
 	table.insert(failures, "Build.building: " .. tostring(err))
 end
@@ -1080,6 +1084,120 @@ do
 		end
 	end
 	print(string.format("Tablet places: %s seats; %d tower places", table.concat(counts, "; "), towers))
+end
+
+-- the bare ledges' set-down anchors (interfaces.md C8, brief 70 item 6; Kit.setDowns): every ledge and rail on brief 22
+-- item 44's list (ECLIPSE's pit ledges, wall ledges and column rings, the garden's lean rails, HWA's column-wrap and cross
+-- ledges) carries its anchors on the top of each of its boards, and nothing else does (the window ledges with stools and
+-- the nook's ledges carry none). Each anchor is an Attachment tagged Kit.Food.Table.SetDownTag with a unique key and a
+-- flat Size, its Y up on the board's top face, its run no longer than Kit.Food.Table.SetDownSpan; the anchors on a board
+-- tile its whole top. Prints the counts
+do
+	local TP = Kit.Food.Table
+	local function fail(what)
+		table.insert(failures, "set-downs: " .. what)
+	end
+	-- the float32 slack of the mock's sums (its own tolerance: no Kit value names it)
+	local EPS = 1e-6
+	-- the boards a bare ledge's chunk is built of, by the part's name, and the chunks' families (their Plan lists)
+	local TOPS = { LedgeTop = true, RingTop = true, LeanLedge = true }
+	local leanBuilt = 0
+	for _, r in Plan.LEAN_RAILS do
+		if not Kit.Room.Built or r[1] < Kit.Room.LeanRailEnd then
+			leanBuilt += 1
+		end
+	end
+	-- zTop: the plan height of the boards' tops (a leaning ledge's COUNTER_Z over the lower floor; the lean rail's
+	-- BALUSTRADE_H over the main floor)
+	local zLedge, zLean = Plan.Z_LOWER + Plan.COUNTER_Z, Plan.Z_MAIN + Plan.BALUSTRADE_H
+	local families = {
+		{ prefix = "PitLedge_", want = #Plan.PIT_LEDGES, zTop = zLedge },
+		{ prefix = "WallLedge_", want = #Plan.CLUB_WALL_LEDGES, zTop = zLedge },
+		{ prefix = "ColumnRing_", want = #Plan.CLUB_COL_RINGS, zTop = zLedge },
+		{ prefix = "WrapLedge_", want = #Plan.COL_LEDGE_ARCS, zTop = zLedge },
+		{ prefix = "CrossLedge_", want = #Plan.COL_CROSS_LEDGES, zTop = zLedge },
+		{ prefix = "LeanRail_", want = leanBuilt, zTop = zLean },
+	}
+	local chunks, keys, anchors, onBoard, boards = {}, {}, 0, {}, {}
+	for _, d in methods.GetDescendants(root) do
+		if d.ClassName == "Attachment" and methods.HasTag(d, TP.SetDownTag) then
+			anchors += 1
+			local top = d.Parent
+			local chunk = top.Parent
+			local label = chunk.Name .. "/" .. top.Name
+			chunks[chunk.Name] = true
+			local family
+			for _, fam in families do
+				if string.sub(chunk.Name, 1, #fam.prefix) == fam.prefix then
+					family = fam
+				end
+			end
+			if family == nil then
+				fail(label .. ": an anchor on a ledge that is not on item 44's list")
+			end
+			if d.Name ~= TP.SetDownName or not TOPS[top.Name] then
+				fail(label .. ": the anchor's name or its board's is wrong")
+			end
+			local key, size = d:GetAttribute(TP.SetDownKeyAttribute), d:GetAttribute(TP.SetDownSizeAttribute)
+			local named = type(key) == "string" and string.sub(key, 1, #TP.SetDownKeyPrefix) == TP.SetDownKeyPrefix
+			if not named or keys[key] then
+				fail(label .. ": its key is no unique " .. TP.SetDownKeyPrefix .. " name: " .. tostring(key))
+			end
+			keys[key] = true
+			if type(size) ~= "table" or size.__kind ~= "Vector3" or size.Y ~= 0 or size.X <= 0 or size.Z <= 0 then
+				fail(label .. ": its Size is no flat Vector3")
+			else
+				local run = math.max(size.X, size.Z)
+				if run > TP.SetDownSpan + EPS then
+					fail(label .. string.format(": a run of %.2f studs, over SetDownSpan", run))
+				end
+				onBoard[top] = (onBoard[top] or 0) + size.X * size.Z
+			end
+			local world = top.CFrame * d.CFrame
+			local topY = top.CFrame.Position.Y + top.Size.Y / 2
+			if math.abs(world.Position.Y - topY) > EPS or world.UpVector.Y < 1 - EPS then
+				fail(label .. ": not on the board's top face, Y up")
+			end
+			if family ~= nil and math.abs(world.Position.Y - Kit.world(0, 0, family.zTop).Y) > EPS then
+				fail(label .. ": not at the ledge's plan height")
+			end
+		end
+	end
+	local perFamily = {}
+	for name in chunks do
+		for _, fam in families do
+			if string.sub(name, 1, #fam.prefix) == fam.prefix then
+				perFamily[fam.prefix] = (perFamily[fam.prefix] or 0) + 1
+			end
+		end
+	end
+	-- every board of every chunk of the families has anchors that tile it
+	for _, d in methods.GetDescendants(root) do
+		if TOPS[d.Name] and d.Parent ~= nil and d.Parent.ClassName == "Model" then
+			for _, fam in families do
+				if string.sub(d.Parent.Name, 1, #fam.prefix) == fam.prefix then
+					boards[d] = true
+					local area = d.Size.X * d.Size.Z
+					if onBoard[d] == nil or math.abs(onBoard[d] - area) > EPS * math.max(1, area) then
+						fail(d.Parent.Name .. "/" .. d.Name .. ": its anchors do not tile the board's top")
+					end
+				end
+			end
+		end
+	end
+	local famCounts = {}
+	for _, fam in families do
+		local got = perFamily[fam.prefix] or 0
+		if got ~= fam.want then
+			fail(string.format("%s*: %d chunks with anchors, %d on the Plan's list", fam.prefix, got, fam.want))
+		end
+		table.insert(famCounts, string.format("%s %d", fam.prefix, got))
+	end
+	local nBoards = 0
+	for _ in boards do
+		nBoards += 1
+	end
+	print(string.format("Set-downs: %d anchors on %d boards (%s)", anchors, nBoards, table.concat(famCounts, ", ")))
 end
 
 -- the tablets face their sitters (6b interfaces "TabletPlace": a place's CFrame is the tablet's foot turned as its
@@ -1513,9 +1631,9 @@ end
 
 -- the context build (README section 24: floor 181 is a closed sky storey): Build5o.context builds Context.build into
 -- a Folder, as the place build does. Fails on a context build that makes the retired garden model anywhere in it, on a
--- JunctionAbove left bare (its piece kinds, by part name, are not JunctionBelow's: the glass rail, the lawn and trees,
--- the glass room and its lit ceiling) and on a JunctionAbove part that collides (no reach: nothing brings players onto
--- it). The kinds Build5o swaps are the context, district and seoul only.
+-- JunctionAbove or JunctionMid (MOONLIGHT's old slot, brief 81) left bare (its piece kinds, by part name, are not
+-- JunctionBelow's: the glass rail, the lawn and trees, the glass room and its lit ceiling) and on a JunctionAbove or
+-- JunctionMid part that collides (no reach: nothing brings players onto them). The kinds Build5o swaps are the context, district and seoul only.
 -- SKY GATE's park's sound (brief 67): with the park page's stand-in (studio/context/tests/skygatepark_fixture.luau,
 -- bundled by the driver) as DalbitContext.SkyGateParkPlan, the context build makes SkyGateParkSound.Model; fails on a
 -- context build without it (a swap would drop the park's sound), on a zone model that isn't Atomic, on a zone whose
@@ -1532,6 +1650,11 @@ do
 	local ctx = new("Folder")
 	ctx.Name = "DalbitContext"
 	ctx.Parent = ss
+	-- ReplicatedStorage.DalbitSound.StreetSoundNames, the street sound names DistrictSound and Context read
+	local soundFolder = new("Folder")
+	soundFolder.Name = "DalbitSound"
+	soundFolder.Parent = methods.GetService(game, "ReplicatedStorage")
+	module("StreetSoundNames", "../sound/client/StreetSoundNames.luau", soundFolder)
 	for _, path in paths do
 		local base, kind = string.match(path, "^%.%./context/([%w]+)%.?(%a*)%.luau$")
 		if base then
@@ -1586,20 +1709,27 @@ do
 	end
 	local own = methods.FindFirstChild(folder, "OwnTower")
 	local above = own and methods.FindFirstChild(own, "JunctionAbove")
+	local mid = own and methods.FindFirstChild(own, "JunctionMid")
 	local below = own and methods.FindFirstChild(own, "JunctionBelow")
-	if not (above and below) then
-		fail("no OwnTower.JunctionAbove and JunctionBelow")
+	if not (above and mid and below) then
+		fail("no OwnTower.JunctionAbove, JunctionMid and JunctionBelow")
 	else
-		local aNames, aParts, aColliding = pieces(above)
 		local bNames, bParts = pieces(below)
-		if aNames ~= bNames then
-			fail("JunctionAbove's pieces (" .. aNames .. ") are not the full storey's (" .. bNames .. ")")
+		local counts = {}
+		for _, storey in { { "JunctionAbove", above }, { "JunctionMid", mid } } do
+			local label, model = storey[1], storey[2]
+			local kinds, count, colliding = pieces(model)
+			counts[label] = count
+			if kinds ~= bNames then
+				fail(label .. "'s pieces (" .. kinds .. ") are not the full storey's (" .. bNames .. ")")
+			end
+			if colliding > 0 then
+				fail(string.format("%d of %s's parts collide: nothing brings players onto it", colliding, label))
+			end
 		end
-		if aColliding > 0 then
-			fail(string.format("%d of JunctionAbove's parts collide: nothing brings players onto it", aColliding))
-		end
-		print(string.format("Context: OwnTower's JunctionAbove %d parts (JunctionBelow %d), %d colliding; no %s",
-			aParts, bParts, aColliding, GARDEN))
+		local _, ownParts = pieces(own)
+		print(string.format("Context: OwnTower %d parts: JunctionAbove %d, JunctionMid %d, JunctionBelow %d; no %s",
+			ownParts, counts.JunctionAbove, counts.JunctionMid, bParts, GARDEN))
 	end
 	-- SKY GATE's park's sound
 	local P = requireModule(methods.FindFirstChild(kit, "PlaceNames"))

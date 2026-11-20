@@ -1,5 +1,5 @@
 --!strict
--- LaserFieldPut: every beam a shape writes, its contract LaserField's header (put, putPair, dark, Reason, and the
+-- LaserFieldPut: every beam a shape writes, its contract LaserField's header (put, putPair, fits, dark, Reason, and the
 -- window and mirror geometry they hold a target by: wrap, held, ahead, fanAim, reaches, mirrorPoint, mirrorBeam). put
 -- and putPair hold a target to LaserHeadroom's rule and its laser's window and light it only in front of its laser.
 -- LaserField re-exports each one, so callers name them LaserField.x.
@@ -33,7 +33,7 @@ local function windowHeights(w: Window, from: Point, x: number, y: number): (num
 end
 
 local function write(b: Beam, x: number, y: number, z: number, lit: boolean, hit: boolean)
-	b.x, b.y, b.z, b.lit, b.hit = x, y, z, lit, hit
+	b.x, b.y, b.z, b.lit, b.hit, b.level = x, y, z, lit, hit, nil
 end
 
 function LaserFieldPut.ahead(layout: Layout, i: number, x: number, y: number): boolean
@@ -181,6 +181,11 @@ local function target(
 	return hx, hy, z, low, high, ok
 end
 
+function LaserFieldPut.fits(layout: Layout, i: number, x: number, y: number, z: number, roof: boolean): boolean
+	local _, _, _, _, _, ok = target(layout, i, x, y, z, roof, 1, true)
+	return ok
+end
+
 function LaserFieldPut.put(
 	layout: Layout,
 	i: number,
@@ -261,13 +266,13 @@ end
 function LaserFieldPut.dark(layout: Layout, i: number, k: number)
 	local b = layout.beams[i][k]
 	if b ~= nil then
-		b.lit, b.hit = false, false
+		b.lit, b.hit, b.level = false, false, nil
 	end
 	local j = layout.partner[i]
 	if j ~= nil and layout.member[j] then
 		local other = layout.beams[j][LaserFieldPut.mirrorBeam(layout, k, #layout.beams[i])]
 		if other ~= nil then
-			other.lit, other.hit = false, false
+			other.lit, other.hit, other.level = false, false, nil
 		end
 	end
 end

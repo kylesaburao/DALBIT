@@ -18,6 +18,8 @@
 --                                          player; for a gift, `buyer`, nil when they are not in this server)
 --   runtime.storeMoon(player, state, moon, itemId)   MOON bought with Robux landed (a pack, or a premium item the player
 --                                          already owned, itemId): fires granted (Pack) and purchased
+-- grantPlay(player, id, points, word, quiet?) passes quiet on to grant (the server skips the points toast for true; the
+-- points land, count and fire granted as for any grant).
 -- bump(player, stat, delta) (ProfileApi's) counts through Rules.count: a counter of Kit.Profile.Counters, delta a whole
 -- number above 0, no MOON; the stat signal fires as the entry lands.
 -- d: { api (ProfileApi), Rules, R, Catalogue, now, usable, ranksOf, stateOf, viewOf, isStaff, grant, changed, say }: usable(v,
@@ -45,7 +47,7 @@ export type Deps = {
 	stateOf: (player: Player) -> ProfileState.State?,
 	viewOf: (player: Player, s: ProfileState.State) -> any,
 	isStaff: (player: Player) -> boolean,
-	grant: (player: Player, s: ProfileState.State, ok: boolean, e: any) -> boolean,
+	grant: (player: Player, s: ProfileState.State, ok: boolean, e: any, quiet: boolean?) -> boolean,
 	changed: (player: Player, s: ProfileState.State) -> (),
 	say: (key: string, message: string) -> (),
 }
@@ -116,8 +118,8 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 	local function earn(
 		call: string,
 		rule: (any, any, any) -> (boolean, any)
-	): (Player, string, number, string) -> boolean
-		return function(player: Player, id: string, points: number, word: string): boolean
+	): (Player, string, number, string, boolean?) -> boolean
+		return function(player: Player, id: string, points: number, word: string, quiet: boolean?): boolean
 			local s = stateFor(call, player)
 			if s == nil then
 				return false
@@ -126,7 +128,7 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			if not outcome(call, player, ok, e) then
 				return false
 			end
-			return d.grant(player, s, ok, e)
+			return d.grant(player, s, ok, e, quiet)
 		end
 	end
 

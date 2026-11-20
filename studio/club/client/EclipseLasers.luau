@@ -20,7 +20,8 @@
 --     the stops' list follows players and characters (EclipseLaserStops.watch)
 --   EclipseLasers.step(l, input)
 --     one frame (Input, the caller's record, reused): the engine's frame (StadiumLasers.step: the playing track key, its
---     TimePosition pos, the player's reduce motion calm, the room's laser gate roomShow, nil: no flash; and deps.cues, so
+--     TimePosition pos, the player's reduce motion calm, the room's laser gate roomShow, nil: no flash and steady beams,
+--     with no chop, white hit or flare (brief 76 item 22); and deps.cues, so
 --     the staff's STAFF LASERS press (FAN, GROUP or VENUE) and LIGHTS LASER SWEEP play as the stadium's do, LaserForce
 --     snapping each in on the next downbeat, and the local player's ClubLightsNames.Player.LaserForce shows the level
 --     forced). With hold (ClubRig's Hold cue) that is all: no laser is written, so each beam stays exactly as it stands,

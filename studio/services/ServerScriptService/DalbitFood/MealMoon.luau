@@ -4,7 +4,7 @@
 -- (the Spill event's count). Pure Luau: no Roblox API, values passed in. Whether CHEF is earned and when a spill costs
 -- MOON are the profile's rules (ProfileRules.chef and ProfileRules.spill), so this module only counts.
 --
---   MealMoon.new() -> Record                       an empty record: nothing grilled, burnt or spilt
+--   MealMoon.new() -> Record                       an empty record: nothing grilled, burnt, spilt or paid as PERFECT
 --   MealMoon.addChef(rec, grilled, burnt) -> boolean   adds whole counts of pieces grilled (taken off the grill done)
 --       and burnt; false, and nothing added, when either is not a whole number at or above 0
 --   MealMoon.addSpill(rec) -> number               one more spill: the meal's count after it
@@ -19,14 +19,19 @@
 --       to (answers 21, 79, 132): their open meal, else their kept meal, else none (nil). The eater's, whoever's
 --       seating the food came from
 --   MealMoon.perfectPieces(hasOpen, seated, grilled) -> number   the perfectly grilled pieces a CHEF note adds to the GRILL MASTER
---       count: all `grilled` (pieces taken off a grill done, the actor's last place or flip) when the player has an
+--       count: all `grilled` (pieces taken off a grill done, the actor's last place) when the player has an
 --       open meal and sits at a table, else 0 (a kept meal, none, or a diner stood up counts none)
 --   MealMoon.staffSkips(hasMeal, onShift) -> boolean   a CHEF note with no meal for a player on shift is a staff actor's (a
---       server or cook turning pieces at a table): skipped with no warning
+--       server or cook grilling at a table): skipped with no warning
+--   MealMoon.perfectBite(rec, cap) -> boolean       a PERFECT bite's MOON (brief 74 item 3): true, and the record's
+--       count one higher, while the meal has paid fewer than `cap` (Kit.Profile.Perfect.Cap); false, and nothing counted,
+--       at the cap or when cap is not a whole number at or above 0. The count is the id's `<n>`, once per piece
+--   MealMoon.fullness(before, after, fullBites) -> boolean   a meal's bite count crossing Kit.Food.Eat.Full.Bites (item
+--       15): true only when `before` is under fullBites and `after` has reached it, so FoodMeals marks MealFullAt once
 --   MealMoon.CREDIT                                 the Credit names: Open, Kept
 
 export type Chef = { grilled: number, burnt: number }
-export type Record = { chef: Chef, spills: number }
+export type Record = { chef: Chef, spills: number, perfect: number }
 export type Credit = "Open" | "Kept"
 
 local MealMoon = {}
@@ -38,7 +43,7 @@ local function whole(n: any): boolean
 end
 
 function MealMoon.new(): Record
-	return { chef = { grilled = 0, burnt = 0 }, spills = 0 }
+	return { chef = { grilled = 0, burnt = 0 }, spills = 0, perfect = 0 }
 end
 
 function MealMoon.addChef(rec: Record, grilled: number, burnt: number): boolean
@@ -96,6 +101,18 @@ function MealMoon.perfectPieces(hasOpen: boolean, seated: boolean, grilled: numb
 		return grilled
 	end
 	return 0
+end
+
+function MealMoon.perfectBite(rec: Record, cap: number): boolean
+	if not whole(cap) or rec.perfect >= cap then
+		return false
+	end
+	rec.perfect += 1
+	return true
+end
+
+function MealMoon.fullness(before: number, after: number, fullBites: number): boolean
+	return before < fullBites and after >= fullBites
 end
 
 function MealMoon.staffSkips(hasMeal: boolean, onShift: boolean): boolean

@@ -9,6 +9,8 @@
 //! shared keep-out round the rows the show plays and [`layers`] the one table of how their parts leave a plane shared
 //! with another finish.
 //!
+//! [`light_face`] is the one owner of a light's or sign's face on its host's lowered frame.
+//!
 //! GUST's junction storey under MOONLIGHT's move (brief 66) is [`junction`], behind its one switch; the sky car's bays
 //! (brief 68) are [`skycar`], behind its own.
 //!
@@ -25,6 +27,7 @@ pub mod ground;
 pub mod hall;
 pub mod junction;
 pub mod layers;
+pub mod light_face;
 pub mod park;
 pub mod planting;
 pub mod played;

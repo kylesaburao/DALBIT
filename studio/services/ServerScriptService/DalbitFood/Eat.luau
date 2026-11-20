@@ -25,6 +25,8 @@
 --   Eat.bite(model) / Eat.sip(model)   a bite of the held food (EatFood's, as Eat.eat: every food is several bites,
 --                                Kit.Food.Eat.Bites, shown as Hand.ATTR.BitesLeft and on the held model), a sip of the
 --                                held glass; the dish or glass empties in visible stages (FoodModels.setLevel, setFill)
+--   Eat.takePortion(dish) / Eat.portionsLeft(dish)   a shared dish's one portion taken now / how many it has left
+--                                (EatFood's)
 --   Eat.pour(fromModel, toGlass, bottle?)   fills toGlass from the held bottle, or (an NPC with a free hand) from
 --                                `bottle` or the fullest bottle at its table; the bottle drops a shot
 --   Eat.toast(model)             starts the group toast (brief 37 answers 32, 88, 96): the model raises the tool out, a
@@ -35,7 +37,8 @@
 --                                or where a move to another table re-laid it (brief 22 item 38; Food also sets the held
 --                                copy's TableKey to that table); food goes back to the dish
 --   Eat.heldOf(model)            -> HeldKind?, HeldItem?
---   Eat.onAct(fn)                fn(model, act, item) after every act that stands (the meal's bites and sips)
+--   Eat.onAct(fn)                fn(model, act, item, info?) after every act that stands (the meal's bites and sips);
+--                                info is EatHold.ActInfo, set by the acts that have one (a bite's kind and grade)
 --   Eat.pourBegin(model, target) / Eat.pourEnd(model)   the held pour into a glass entry or a diner's held glass, with
 --                                spills (EatDrinks); Eat.swig(model); Eat.douse(model, key?) and Eat.stewWater(model,
 --                                key?) with the held water bottle; Eat.jobDone(info) for FoodBus.JobDone;
@@ -76,6 +79,7 @@ local EatNames = require("./EatNames")
 local FoodNotice = require("./FoodNotice")
 local EatHand = require("./EatHand")
 local EatGrill = require("./EatGrill")
+local PairInHand = require("./PairInHand")
 local PourRules = require("./PourRules")
 local ToolActs = require("./ToolActs")
 local ToolStore = require("./ToolStore")
@@ -212,8 +216,8 @@ local function toolsOf(
 		ToolRules = cfg.ToolRules,
 		store = ToolStore.new(),
 		max = cfg.max,
-		bitesFor = function(kind: string): number
-			return Rules.bitesFor(kind, bites)
+		bitesFor = function(kind: string, entry: any): number
+			return Rules.bitesFor(kind, bites, foodDeps.portionsOf(world.attrs(entry)))
 		end,
 		handReturn = h.handReturn,
 		food = {
@@ -254,6 +258,8 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 		seatInfo = hold.seatInfo,
 		onAct = hold.onAct,
 		bite = food.bite,
+		takePortion = food.takePortion,
+		portionsLeft = food.portionsLeft,
 		sip = drinks.sip,
 		pour = drinks.pour,
 		toast = drinks.toast,
@@ -407,6 +413,7 @@ local function foodWiring(here: any, shared: any, Kit: any, world: any, modules:
 		[EatFood.SHARED.Spots] = require(shared:WaitForChild(EatFood.SHARED.Spots)) :: SpotsT,
 		[EatFood.SHARED.Stew] = require(shared:WaitForChild(EatFood.SHARED.Stew)) :: StewT,
 		[EatFood.SHARED.Rules] = require(shared:WaitForChild(EatFood.SHARED.Rules)) :: FoodActRulesT,
+		[EatFood.SHARED.Grill] = require(shared:WaitForChild(EatFood.SHARED.Grill)) :: GrillT,
 	}
 	local foodDeps = EatFood.deps(function(name: string): any
 		local m = loaded[name]
@@ -512,6 +519,15 @@ function Eat.connect(
 	local EatHeldModel = require("./EatHeldModel")
 	local world = EatWorld.new(modules)
 	EatHeldModel.install(world, modules)
+	-- a hand holding a pair (the seat CHOPSTICKS out, or a food on the chopsticks) hides the diner's laid pair
+	local inHand = PairInHand.new()
+	function world.pairIn(char: Diner, source: PairInHand.Source, on: boolean)
+		local held = inHand.set(char, source, on)
+		local player = if held ~= nil then Players:GetPlayerFromCharacter(char) else nil
+		if player ~= nil and held ~= nil then
+			Setting.pairHeld(player, held)
+		end
+	end
 	local EatDrinkWorld = require("./EatDrinkWorld")
 	EatDrinkWorld.install(
 		world,
@@ -525,6 +541,8 @@ function Eat.connect(
 		Hand = modules.Hand,
 		HandRules = require(shared:WaitForChild(MODULE.HandRules)) :: HandRulesT,
 		Spots = require(shared:WaitForChild(MODULE.Spots)) :: SpotsT,
+		ToolNames = require(shared:WaitForChild(MODULE.ToolNames)) :: ToolNamesT,
+		ToolRules = require(shared:WaitForChild(MODULE.ToolRules)) :: ToolRulesT,
 	}
 	local EatHandWorld = require("./EatHandWorld")
 	EatHandWorld.install(world, {
@@ -536,6 +554,8 @@ function Eat.connect(
 		TableItems = TableItems,
 		Hand = handModules.Hand,
 		Spots = handModules.Spots,
+		ToolNames = handModules.ToolNames,
+		ToolRules = handModules.ToolRules,
 		FoodModels = FoodModels,
 	})
 	local KIND, RECIPE = EatNames.KIND, EatNames.RECIPE
@@ -546,7 +566,6 @@ function Eat.connect(
 		cfg = {
 			lift = {
 				Piece = V.Piece,
-				SpoonItems = Kit.Food.Hand.SpoonItems,
 				Kind = KIND,
 				Recipe = RECIPE,
 			},
@@ -563,7 +582,7 @@ function Eat.connect(
 	local ToolServer = require("./ToolServer")
 	local toolModules = {
 		ToolRules = require(shared:WaitForChild(MODULE.ToolRules)) :: ToolRulesT,
-		ToolNames = require(shared:WaitForChild(MODULE.ToolNames)) :: ToolNamesT,
+		ToolNames = handModules.ToolNames,
 		Scope = require(shared:WaitForChild(MODULE.Scope)) :: ScopeT,
 	}
 	local toolPrep = if typeof(remotes) == "Instance"
@@ -748,6 +767,12 @@ end
 function Eat.bite(model: Diner): (boolean, string?)
 	return connected().bite(model)
 end
+function Eat.takePortion(dish: Entry): boolean
+	return connected().takePortion(dish)
+end
+function Eat.portionsLeft(dish: Entry): number?
+	return connected().portionsLeft(dish)
+end
 function Eat.sip(model: Diner): (boolean, string?)
 	return connected().sip(model)
 end
@@ -797,7 +822,7 @@ end
 function Eat.heldOf(model: Diner): (string?, string?)
 	return connected().heldOf(model)
 end
-function Eat.onAct(fn: (char: Diner, act: string, item: string?) -> ())
+function Eat.onAct(fn: EatHold.Listener)
 	return connected().onAct(fn)
 end
 -- the hand's food acts (EatFood): eat to your own mouth, feed another diner, dip, wrap, a spoonful of stew, standing

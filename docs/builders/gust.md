@@ -4,7 +4,38 @@ Started 2026-11-16 by dir4 as gust-hall's successor (gust-hall's file, `gust-hal
 open items, which this area now owns). No test place of its own: offline work; Studio is lent by the director.
 
 
-## Pause record (2026-11-17, dir5 session, form: pause; area moves to director d2)
+## Pause record (2026-11-18, director d2's closeout; current)
+- **Live in MOONLIGHT** (nothing saved; saves are notices):
+  - Brief 82 item 8 (park lift hall change): Towers at main 51d783e0b (cab floors are markers, cab panels and LiftCar
+    lights gone; the lifts runtime owns the moving cab).
+  - Brief 81 (JunctionMid, the closed storey in MOONLIGHT's old slot): context at main f93ed8886; OwnTower 1823 to 1951;
+    context.sums and skymask.sums retaken on main at 8c3e52ccf (they also caught up with quality's turn).
+  - Brief 79 items 8, 12 to 17 (kit-light faces, park ceiling ParkSoffit 0.05 on the beams' side face, 12 GardenPond
+    lights on the pond ring, kit lights take Shadows from their Kit kind): Towers, Below, Roof, Site, Stadium at main
+    c1ef2d6b2 (Production unchanged); sky mask current (world 9cd0d0dd, sums unchanged). 381 lights gained shadows, 45 lost.
+- **Brief 79 still open:** the garden (bollards, uplights, lanterns, steps) is judged later now the faces are live (item
+  15); no capture of the built look has gone to the user yet. Recipes: `docs/detail-notes/79/tuning-play.md`,
+  `tuning-play-2.md`.
+- **Test budget (each suite within 5 s; rust's audit rows: Seoul and context suites, build on_frame, game_junction*.rs):
+  WIP, not landed.** Branch `gust-test-cuts` db14dbfb4 (from c1ef2d6b2), worktree `k-bbq-roblox-gust-82`. Rule (d2):
+  time each suite alone first; cut only those really over 5 s alone.
+  - Done: deleted on_frame.luau (+ on_frame_harness), seat_facing_test.py (+ seat_facing.luau), seoul_patch.luau
+    (+ seoul_patch_real.luau; retired_suites_test KEPT list updated); skymaskraster cut to a small sample (1.6 s CPU,
+    all 11 tests kept); seoul_fingerprint cut to fixtures over a new `studio/context/tests/seoul_stub_plan.luau`
+    (empty section pages; 1.0 s CPU); seoul_towers_check.sh no longer reads pages, so only crate changes select it.
+  - Restored (under 5 s alone): seoul_stadium, seoul_below, seoul_production_real, seoul_site, seoul_build5o,
+    seoul_production, district_counts (exited 1 on the export: unexplained, check), boutique (untimed).
+  - Left: time skymaskdriver, boutique, game_junction.rs (keep the hall-off digest proof), game_junction_checks.rs;
+    run which_suites for the range and its suites, `cargo test -p whichsuites --test retired_suites_test`,
+    `code_quality --check-new`, the folder check; fix stale comments naming the deleted suites (OnFrame.luau 35,
+    SeoulPatch.luau 27, SeoulTree.luau 21; gust-room.md, b5-rust-seoul.md); then land normally.
+- **Open items:** about 101 Soffits outside GUST (Roof 37, Stadium 64) keep Kit.Light.Soffit's face as built: check
+  their directions; the sky car's non-pad lamps still pass "" (sky-car's call); `garden_fit/stone.rs` has its own
+  face_toward (rust's list); SkyMask's fetch slicing peaks about 240 ms under load (passed to the sky mask's owner).
+- Worktrees: `k-bbq-roblox-gust` (docs), `k-bbq-roblox-gust-82` (gust-test-cuts), `k-bbq-roblox-gust-81` (landed,
+  idle). No helpers or jobs running.
+
+## Pause record (2026-11-17, dir5 session, form: pause; superseded by the 2026-11-18 record)
 - Phase / step: brief 79 resume step (1) done offline plus three read-only MOONLIGHT reads (studio-reader, sonnet; no
   writes): the cause of the orange ceiling is found. No code written, no branch moved: `gust-park-light` ab8053b02 and
   `gust-old-junction` 7c9afedfb as below. No helpers running. Nothing touched in the place.
@@ -109,7 +140,10 @@ open items, which this area now owns). No test place of its own: offline work; S
 
 ## Live state
 
-As `gust-hall.md` "Live state"; brief 79 has nothing live yet.
+As `gust-hall.md` "Live state", plus the 2026-11-18 pause record above.
+- **Towers (DalbitSeoul) live build: main 51d783e0b** (2026-11-17, brief 82 item 8, gust-park-lift-cab landed at
+  5fe0424ae): GUST's park lift cab floors are markers, the cab ceiling panels and their 2 LiftCar lights gone (the lifts
+  runtime owns the moving cab); Towers 95,555 parts, 368 lights; BuildVersion_Towers 4ba9a42047eb.
 
 ## In flight (brief 79)
 

@@ -9,7 +9,8 @@
 --   ToolNames.KINDS        the same kinds as a set, { [kind]: true }
 --   ToolNames.ACT          the acts on Remotes.Tools: Use (a bite or sip), PutBack, Drop, Mix (a shot into a beer, answer
 --                          63), Fold (meat and a leaf into a wrap, answer 70), Equip, Grill (a cooked piece back on the
---                          grill, answer 71), Scrap (a food tool into the scrap dish, answer 72)
+--                          grill, answer 71), Scrap (a food tool into the scrap dish, answer 72), Dip (a piece or wrap into
+--                          the dipping dish: its sauce, brief 74)
 --   ToolNames.REASON       why a tool act was refused, sent back on Remotes.ToolsResult: Hand.REASON's values, HandsFull
 --                          among them
 --   ToolNames.REMOTE       the remote names under ReplicatedStorage.DalbitFood.Remotes
@@ -17,8 +18,11 @@
 --   ToolNames.GEAR         gear values of Kit.Food.Tools.GearAttribute that DalbitFood owns: Work, a role kit's work
 --                          tool (brief 61, WorkGear): the hotbar's WORK tone (HotbarRing), never counted toward
 --                          Kit.Food.Tools.Max (ToolRules.isGear), and the food hand stands down while one is out
---                          (WorkStandDown). Kit.Food.Tools.GearDance is Kit's own
--- Types: ToolKind, ToolAct.
+--                          (WorkStandDown). Chopsticks and Scissors, the seated tools (brief 74 item 35): given on sitting
+--                          at a table and taken on standing (ToolSeats), never counted toward Kit.Food.Tools.Max, and the
+--                          hand stays on while one is out; Chopsticks is Hand.UTENSIL.Chopsticks's value. Each is also its
+--                          Tool's Name and its Kit.Food.Tools.Grip row's key. Kit.Food.Tools.GearDance is Kit's own
+-- Types: ToolKind, ToolAct, SeatGear.
 -- ModuleScript at ReplicatedStorage.DalbitFood.ToolNames. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/ToolNames.luau.
 
@@ -27,7 +31,7 @@ local Hand = require("./Hand")
 local ToolNames = {}
 
 export type ToolKind = Hand.ItemKind
-export type ToolAct = "Use" | "PutBack" | "Drop" | "Mix" | "Fold" | "Equip" | "Grill" | "Scrap"
+export type ToolAct = "Use" | "PutBack" | "Drop" | "Mix" | "Fold" | "Equip" | "Grill" | "Scrap" | "Dip"
 
 local I, R = Hand.ITEM, Hand.REASON
 
@@ -58,6 +62,7 @@ ToolNames.ACT = table.freeze({
 	Equip = "Equip" :: ToolAct,
 	Grill = "Grill" :: ToolAct,
 	Scrap = "Scrap" :: ToolAct,
+	Dip = "Dip" :: ToolAct,
 })
 
 ToolNames.REASON = table.freeze({
@@ -83,8 +88,14 @@ ToolNames.REMOTE_CLASS = table.freeze({
 	[ToolNames.REMOTE.ToolsResult] = EVENT,
 } :: { [string]: string })
 
+export type SeatGear = "Chopsticks" | "Scissors"
+
+type GearNames = { Work: string, Chopsticks: SeatGear, Scissors: SeatGear }
+
 ToolNames.GEAR = table.freeze({
 	Work = "Work",
-})
+	Chopsticks = (Hand.UTENSIL.Chopsticks :: string) :: SeatGear,
+	Scissors = "Scissors" :: SeatGear,
+}) :: GearNames
 
 return table.freeze(ToolNames)

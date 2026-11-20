@@ -9,11 +9,11 @@
 --   TablesideHooks.offerable(player, key) -> boolean   an unrequested GRILL FOR GUESTS may start at that table now
 --   TablesideHooks.start(player, key) -> boolean   a GRILL FOR GUESTS job is open at the table for the player to take (the
 --                                 binder posts one at player priority when none is)
---   TablesideHooks.turn(player, key) -> boolean / TablesideHooks.take(player, key) -> boolean   the player's TURN or TAKE
---                                 at the table: the binder picks the piece and acts; true when it did
+--   TablesideHooks.take(player, key) -> boolean   the player's TAKE at the table: the binder picks the piece and takes it;
+--                                 true when it did
 --   TablesideHooks.can(key) -> Can   which held offers to show at the table now
 --   TablesideHooks.finished(player, key) -> (boolean, boolean)   (done, paid): the visit is over, and counts as a job. Asked
---                                 after each turn or take, after a DONE press and on each Jobs.step pass while the visit is held
+--                                 after each take, after a DONE press and on each Jobs.step pass while the visit is held
 --   TablesideHooks.pressedDone(player, key)   the player's DONE press at the held visit's table, told before finished is
 --                                 asked; nothing with no handler
 --   TablesideHooks.stopped(player, key)   the held visit left the player's hand by any path: finished, dropped, released
@@ -29,11 +29,10 @@
 -- State (the bound handlers, the attached onShift and grillStaff) lives in this module; its owner is Work.server for the attach and the
 -- binding system for bind and unbind.
 -- ModuleScript at ServerScriptService.DalbitWork.TablesideHooks.
-export type Can = { turn: boolean, take: boolean }
+export type Can = { take: boolean }
 export type Handlers = {
 	offerable: ((player: Player, key: string) -> boolean)?,
 	start: ((player: Player, key: string) -> boolean)?,
-	turn: ((player: Player, key: string) -> boolean)?,
 	take: ((player: Player, key: string) -> boolean)?,
 	can: ((key: string) -> Can)?,
 	finished: ((player: Player, key: string) -> (boolean, boolean))?,
@@ -94,11 +93,6 @@ function TablesideHooks.start(player: Player, key: string): boolean
 	return h ~= nil and h.start ~= nil and h.start(player, key)
 end
 
-function TablesideHooks.turn(player: Player, key: string): boolean
-	local h = bound
-	return h ~= nil and h.turn ~= nil and h.turn(player, key)
-end
-
 function TablesideHooks.take(player: Player, key: string): boolean
 	local h = bound
 	return h ~= nil and h.take ~= nil and h.take(player, key)
@@ -109,7 +103,7 @@ function TablesideHooks.can(key: string): Can
 	if h ~= nil and h.can ~= nil then
 		return h.can(key)
 	end
-	return { turn = false, take = false }
+	return { take = false }
 end
 
 function TablesideHooks.finished(player: Player, key: string): (boolean, boolean)

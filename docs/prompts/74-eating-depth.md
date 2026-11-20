@@ -161,3 +161,63 @@ that players cannot feed today (brief 37 item 7 removed it) and cannot dip with 
 29. **The builder's readings, unopposed:** a classic wrap matches its ingredient set; the latest dip sets the sauce;
     hints are saved as settings flags; the gamepad hint is PRESS R2 TO EAT; reactions resolve Burnt, then Hot, then
     Perfect.
+
+## Round 3 (2026-11-17, dir5)
+
+30. **Hints removed:** the user, on seeing the CLICK TO EAT pill in Play: "Remove the \"Click to eat\" UI element. I never
+    asked for that", then "Remove all hints (Recommended)". Item 14 is withdrawn: no CLICK TO EAT / TAP TO EAT / PRESS R2
+    TO EAT, BUILD A WRAP or BLOW TO COOL hint, and no SHOW HINTS AGAIN setting; the saved hint flags go with them.
+31. **No eat cue:** asked how a player knows to eat what they hold once the hints are gone (eating stays a click off
+    the table's spots), the user chose "Leave it as is": no cursor change, button or other cue.
+32. **Too hot dropped:** the user, 2026-11-17: "Drop the too hot blow to cool thing". Item 1 is withdrawn: a grilled
+    piece is never hot, there is no blow to cool (the Blow act, its hold, BlowCool, the steam's HotUntil and the hot
+    reaction go), and the reactions resolve Burnt, then Perfect (item 29). Dip stays.
+33. **Cutting never blocks eating:** asked whether a done but uncut strip (or a one-side-done piece) may be eaten, the
+    user said: "I can't pick up scissors. Cutting should not be a blocker to eat - it should simply make smaller
+    pieces." A strip done on both sides is eaten from the hand or set on the plate, cut or not; an uncut strip takes
+    more bites (its length over Kit.Food.Grill.Strip shares), and cutting only makes smaller pieces. One side done still
+    goes back to the grill (the recommended reading; the user did not change it). The scissors not picking up is a bug.
+34. **No flipping:** the user: "It's also unclear that meat is cooked on one side. It doesn't appear to ever flip", then
+    chose "No flipping needed (Recommended)". Meat cooks through on its own, done in the time both sides take today
+    (the two sides' seconds summed, from Kit), and still burns if left; no side state, no flip by re-placing. This
+    replaces item 33's one-side-done rule: a piece or strip is eaten once done.
+35. **Two seated tools:** the user: "It appears I can use scissors but it's incredibly unobvious. My thinking is when
+    seated, chopstick and scissor become tools loaded and a player can use them on food items. Clicking food with a
+    chopstick, or directly clicking on food \"loads it\" into the chopstick". Then, on the other utensils: "Chopsticks do
+    it all (Recommended)". Seated, the hotbar holds CHOPSTICKS and SCISSORS as Tools. Clicking a food item (with the
+    chopsticks out, or with no tool out) loads it into the chopsticks: raw meat, cooked food, banchan, rice and stew
+    alike; no tongs and no spoon. With the scissors out, clicking a strip on the grill cuts it (item 33: cutting only
+    makes smaller pieces). Placing and eating from the loaded chopsticks stay as today (a click on a spot places, a
+    click off the spots bites). Standing up takes both tools away.
+36. **Tongs cosmetics:** with tongs gone (item 35), the user chose "Become matching chopsticks (Recommended)": each
+    TONGS-slot item (tongs_copper, tongs_moonstone, tongs_titanium, tongs_gilt, jade_tongs) becomes a CHOPSTICKS item in
+    the same finish for everyone who owns it, and the TONGS slot leaves the shop.
+37. **The meal card goes away:** the user: "the meal summary doesn't seem to ever disppear. Give it a maximum of a time
+    sufficient to read + margin". The card over the table (item 13) shows for at most 12 s (about 8 s to read its six
+    lines, plus margin; one Kit value), then fades and is removed; it is also a fixed world size over the table (the
+    user's bug report the same day: it scaled with the camera).
+38. **The tools are meshes:** the user, on item 35's tools: "Ensure the tools have meshes". The CHOPSTICKS and SCISSORS
+    held models are Blender meshes through brief 72's mesh pipeline (meshes builder, a family of their own), with the
+    CHOPSTICKS cosmetics (item 36's converted tongs included) as finishes on the one chopsticks mesh; the user uploads
+    them. Until the ids exist the tools use part-built stand-ins behind the same switch as the table items.
+39. **Item 35's open points** (food's contract, food-74-tools b1302924f):
+    - (a) the user: "Loads it into the chopsticks (Recommended)": with the SCISSORS out, a click on any food that is not
+      a strip on the grill loads it into the chopsticks and the hotbar switches back to them.
+    - (c) the user: "Owners only": the five converted chopsticks (item 36) are kept by their owners and no longer sold
+      (a Catalogue field marks an item owner-only).
+    - Director, keeping today's build: (b) rice loads a spoonful-sized morsel on the chopsticks (corrected 2026-11-18: before item 35 rice lifted one spoonful on the spoon, never the whole bowl, so the spoonful amount is today's build); (d) the table's laid
+      chopsticks hide while the hand holds the pair (one pair); (e) the staff grill tongs keep their jade look by
+      finish, not by the retired item id; (g) seats with no grill get CHOPSTICKS only; (f) the district shop's TONGS
+      vitrine is not regenerated now (district_plan.py is frozen Python): it keeps its built look until the district
+      generator's Rust port, and nothing may fail on the renamed ids meanwhile.
+40. **A natural seated arm:** the user: "Help elaborate better IK arm movement when eating/seated. It looks quite
+    unnatural being able to contort the arm. Maybe the arm only moves when it hovers over something that could be
+    picked up or when placing down?", then chose "On hover over something usable". Seated: (1) the arm rests (elbow low
+    and in, the tool held lightly over the plate) while the cursor is on nothing usable; (2) it eases toward an item
+    the hand may pick up, or, holding something, toward a valid spot, while the cursor is on it, and back to rest when
+    it leaves; (3) natural limits: the elbow bends down and out, never backwards, the shoulder within a forward cone,
+    nothing past arm's length (out of reach is not usable); (4) eased motion, no snapping; (5) a bite stays an
+    animation, never IK. Every limit and time is a Kit value. This replaces "the arm follows the cursor". No Play check for the arm (the user: "skip the IK arm playtest"): it lands on its offline tests. Reach (the director, keeping today's reach): a larger lean (Kit LeanMax) lets the arm cover the diner's whole setting; past that the arm stays at rest and a click still acts, the server judging reach as today.
+41. **NPCs leave grill room:** at a grill shared with a player, NPC diners stop adding meat when it would leave fewer
+    than 2 free slots (a Kit value), so a player can always lay a side; the user: "NPCs leave 2 spaces free
+    (Recommended)".

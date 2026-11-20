@@ -2,11 +2,10 @@
 -- docs/detail-notes/6b/interfaces.md, item 22). The server keeps a sat table's setting as TableItems entries
 -- (Setting writes them); each client builds the entries near it in full and the farther ones simple, through these:
 --
---   Utensils  full: chopsticks and a spoon on their rest (SettingModels.utensils); its FlairId's Chopsticks flair in
+--   Utensils  full: the chopsticks on their rest (SettingModels.utensils); its FlairId's Chopsticks flair in
 --             place of the chopsticks. simple: nothing (no cutlery far off)
 --   Dish      full: the two-well dipping dish (SettingModels.dish), its Seed. simple: one disc
---   ToolRest  full: the tongs and scissors on their walnut rest (SettingModels.tools); its FlairId's Tongs flair in
---             place of the tongs. simple: one slab
+--   ToolRest  full: the scissors on their walnut rest (SettingModels.tools). simple: one slab
 --   Basket    full: the lettuce basket (SettingModels.basket), its Seed. simple: one cylinder
 --
 -- An entry's attributes (TableItems): Pivot (a CFrame, the piece's foot, turned as Kit.yaw turns a plan yaw), Seed,
@@ -94,9 +93,7 @@ local function define(TableDetail)
 	recipes.ToolRest = {
 		full = function(parent, attrs)
 			local x, y, z, yaw = planOf(attrs.Pivot)
-			local built = SettingModels.tools(parent, x, y, z, yaw)
-			flairOver(TableDetail, S.TableSlot, attrs, built.tongs)
-			return built.model
+			return SettingModels.tools(parent, x, y, z, yaw).model
 		end,
 		simple = function(parent, attrs)
 			local r = V.ToolRest

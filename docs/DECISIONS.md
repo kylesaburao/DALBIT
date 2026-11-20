@@ -2465,3 +2465,68 @@ identical rerun"; land.sh then checks it itself so it is never asked again). b6 
 tools/rs tree hash, written by a passing check.sh run; the Luau suites and the gate run as usual.
 
 - **No cross-player feeding** (the user, 2026-11-16, brief 74: "Cancel the cross-player feeding feature. Do not reintroduce."): players never feed another player or an NPC; no feed act, prompt or hint.
+
+- **One Python test fix allowed** (the user, 2026-11-17, through director d2: "Allow this one fix (Recommended)"): an
+  exception to rules.md "Tooling is Rust" for the one-line wait fix in `tools/dash/tests/test_reconcile.py` (its
+  `ready()` also waits for the skipped list), which failed under load. The rule stays in force for everything else;
+  tools/dash keeps its place in the Rust port queue.
+
+- **Rig rework for the one-unit rule** (the user, 2026-11-17, through director d2: "Own pass after brief 76
+  (Recommended)"): the club and stadium rigs move their pieces part by part (ClubRigHeads, StadiumHeads, StadiumRings
+  riders and rams, batched per frame); rules.md "Building in the place" (one welded unit, only the root moves) applies
+  to them in a dedicated pass after brief 76 lands, starting with a short design look at the frame rate. The ring
+  hangers, which stretch between rings, are the one stated exception. Brief 76 lands without it.
+
+- **One shared Kit file list** (the user, 2026-11-17, through director d2: "Allow it (Recommended)"; on the full run:
+  "I don't want to wait a long time"): `studio/gates/kit_modules.txt` becomes the one home of the Kit module list, read
+  by the Rust tools, and `studio/gates/kit_source.py:38` changes once to read it (a second exception to rules.md
+  "Tooling is Rust", for this one line). The landing's one full suite run and the numerics restamp must not hold
+  anyone up: it starts as soon as the tree is final, beside other work, and nobody waits on it.
+
+- **2026-11-17, one Python exception (mb3, cosmetics ids):** `tools/meshes/gen_catalogue_meshes.py` writes each
+  `maps` table on one line, and with the uploaded ids 66 lines of CatalogueMeshes.luau pass StyLua's 120 columns
+  (gate: stylua_hunks 66 > 0). Asked to port it to Rust or allow a fix, the user chose "Allow one small Python fix": a
+  one-off exception to the Python freeze, limited to wrapping the generator's output as StyLua does. No other Python
+  change; the freeze stands.
+
+- **2026-11-17, landing simplified (the user):** "I think this landing system is overbuilt", then "Yes, simplify
+  (Recommended)". A landing checks once on the branch (the suites the change reaches, the gate; a Play first for runtime),
+  then rebases and pushes at once when the rebase is clean; only a real text conflict stops it, and its owner resolves and
+  pushes. A watcher reruns the affected suites on main after each push; a failure goes straight to the change's owner to
+  fix forward. Retired: the landing queue and lock waits, Kit landing turns, landing holds, the step-4 bump rules and
+  re-runs, `--prove` stamps, and the committed gate baseline (the gate compares against the merge-base, same ratchet).
+  Until rust's rewrite of land.sh lands, the old script runs, but no director holds or orders landings.
+
+- **2026-11-17, test and show-data weight (the user):** "I really don't see the value in having enterprise grade test
+  suites requiring a complete M5 Pro 18core CPU for a roblox game." Then: "A full suite should ONLY EVER RUN IF IT IS
+  REQUIRED": no landing, gate or helper runs the full suite by default or as a fallback for an unknown reader; it runs
+  only when a change touches what every suite runs on (the suite runner, the shared test harness, luau_bundle), and any
+  other full run needs the user's word. And "Regenerate only on show changes (Recommended)": PreparedNumerics is
+  regenerated only when a show input changes (tracks, cue maps, the rig and fixture data the shows read); the source
+  fingerprints, the restamp and the freshness check on other Kit changes are retired.
+- **2026-11-17, the gate without a baseline file (the user, asked by director d2):** the gate compares a branch's counts
+  with its merge-base's, with the same ratchet. A count raise the user accepts is written in a protected exceptions
+  file, one line per raise with the user's words: "Protected exceptions file (Recommended)". The gate change itself is
+  made by the user, since the hook blocks every agent from the gate's code: "I make it myself (Recommended)". Until the
+  user's gate commit lands, landings use today's land.sh and gate.
+- **2026-11-17, the optimised Rust test build lands without the full Rust check (the user, a one-off):** "Record the
+  decision and push the faster-test change without the full check". A profile change (opt-level only) can't change
+  behaviour; a compile-only `cargo test --workspace --no-run` is its proof. land.sh is unchanged.
+
+- **2026-11-17, Luau test budget (the user):** "there's no reason to have 1 hour of luau tests", then "Budget + delete
+  the heavy kinds (Recommended)". Any single test file over 5 s is cut to a small fixture or deleted; whole-show
+  replays, whole-place mock builds and byte-identical parity tests are deleted, keeping only a few small ones that run
+  when their own generator changes; tests that repeat what a Play or a MOONLIGHT update checks are deleted. A landing's
+  tests fit in about 2 minutes. The runner enforces the 5 s budget (a suite over it fails).
+
+## Brief 76 (lasers): laser patterns (2026-11-17)
+
+- **The flash limit is 20 a second for every emitter** (the user, 2026-11-16, brief 76 item 5: "20 a second per laser
+  (Rec)"; item 8: "Lasers and lights" (against the rec of lasers only); item 18: "Yes, everything to 20" (Rec)):
+  `Kit.Detail.FLASH_CAP_RATE` 20, a strict gap of 0.05 s per laser and per lamp, the main hall's beat pulse included.
+  No Build or context constructor reads it (its readers are Kit's Show.Flash and LaserEngine derivations and the club
+  client at runtime), so it merges with its scripts; `studio/gates/tests/joints_test.luau`'s CHANGED lists it.
+- **2026-11-17, rule-guarding suites under the 5 s budget (the user, asked by director d2):** the 24 slow suites that
+  each guard a rule the user stated (flash_cap, the rave and laser_* suites, the sky mask, prompt text and the rest in
+  rust's audit) are "Cut to small checks (Recommended)": each keeps checking its rule on a small sample and fits the
+  budget; none is exempt.

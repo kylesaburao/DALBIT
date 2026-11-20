@@ -1,9 +1,7 @@
 #!/bin/sh
 # Runs the rave tests (rave.luau's header names the set and its parts) with the sources they need: Plan, Kit, ClubRig
 # (the facade over its ClubRig* parts), ClubRig at BASE (the tests strip its hook lines to make the template), RaveRig,
-# ClubRig at PREV (the hook before the bus's headDown, which the headDown tests run beside today's), RaveRig's parts
-# (RaveRigState and the rest), ClubRig at SPLIT (the last one-file ClubRig, which rave_bus's split test runs beside today's) and
-# ClubRig's parts (ClubRigNames and the rest). From the repo root, with the parts to run (each a test file in
+# RaveRig's parts (RaveRigState and the rest) and ClubRig's parts (ClubRigNames and the rest). From the repo root, with the parts to run (each a test file in
 # studio/club/tests, without .luau), or none for every part in PARTS, one after another:
 #     sh studio/club/tests/rave.sh [<part> ...]
 # or, as an explicit small calibration of the published numerics' loading (one test of rave_room, not the suite):
@@ -21,8 +19,6 @@
 # (LUAU_FLAGS).
 set -e
 BASE=946df14e
-PREV=b0f7a11c
-SPLIT=d336b6bf
 PARTS="rave rave_hook rave_bus rave_room"
 SHARED="RaveSuite RaveRoblox RaveMock"
 LUAU_FLAGS="-O2 --codegen"
@@ -49,12 +45,11 @@ cp studio/build/PlaceNames.luau "$TMP/build/PlaceNames.luau"
 cp studio/build/BuildingFrame.luau "$TMP/build/BuildingFrame.luau"
 mkdir -p "$TMP/services/ReplicatedStorage/DalbitShared"
 cp studio/services/ReplicatedStorage/DalbitShared/Scope.luau "$TMP/services/ReplicatedStorage/DalbitShared/Scope.luau"
+cp studio/services/ReplicatedStorage/DalbitShared/ProximityGate.luau "$TMP/services/ReplicatedStorage/DalbitShared/ProximityGate.luau"
 for module in $SHARED; do
 	cp "studio/club/tests/$module.luau" "$TMP/club/tests/$module.luau"
 done
 git show $BASE:studio/build/Build/ClubRig.client.luau > "$TMP/base.luau"
-git show $PREV:studio/build/Build/ClubRig.client.luau > "$TMP/prev.luau"
-git show $SPLIT:studio/build/Build/ClubRig.client.luau > "$TMP/split.luau"
 python3 studio/gates/kit_source.py > "$TMP/Kit.luau"
 python3 - "$TMP" "$MODE" $PARTS <<'EOF'
 import os, sys
@@ -69,7 +64,6 @@ sources = [
     "studio/build/Build/ClubRig.client.luau",
     os.path.join(tmp, "base.luau"),
     "studio/club/client/RaveRig.client.luau",
-    os.path.join(tmp, "prev.luau"),
     # RaveRig's parts, in RaveSuite's RAVE_PARTS order
     "studio/club/client/RaveRigState.luau",
     "studio/club/client/RaveRigBeat.luau",
@@ -81,12 +75,12 @@ sources = [
     "studio/club/client/RaveRigHaze.luau",
     "studio/club/client/DjLight.luau",
     "studio/club/client/RaveRigDj.luau",
+    "studio/club/client/RigSight.luau",
     "studio/club/client/RigSession.luau",
     "studio/club/client/RigClub.luau",
     "studio/club/client/RaveRigVenue.luau",
     "studio/club/client/ClubAir.luau",
     "studio/club/client/PlayerOnAir.luau",
-    os.path.join(tmp, "split.luau"),
     # ClubRig's parts, in RaveSuite's CLUB_PARTS order
     "studio/club/client/ClubRigNames.luau",
     "studio/club/client/ClubRigBus.luau",

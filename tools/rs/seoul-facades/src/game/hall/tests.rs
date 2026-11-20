@@ -23,7 +23,7 @@ use super::lights::{Host, host};
 use super::planting::{placement, rock_masses};
 use super::seats::{NO_FACING, seats};
 use super::status::{Package, PlantStatus, Status, plant_status, status};
-use super::table::{DATA_FILE, HallTable, parse, table};
+use super::table::{DATA_FILE, HallTable, TableLight, parse, table};
 use super::{Source, element_of_key, parts_and_lights, plant_parts, seat_parts, seats_of, table_parts};
 use crate::FacadeError;
 use crate::game::layers::{self, DetailLayer};
@@ -125,6 +125,10 @@ fn every_class_is_built() {
                 assert!(matches!(p.key, HallKey::Facade(_)), "{} in {}", p.class, p.key);
                 continue;
             }
+            Status::RuntimeOwned => {
+                assert_eq!(p.class, C::CabLight, "{} in {} is runtime-owned", p.class, p.key);
+                continue;
+            }
             Status::NotYet => panic!("{} in {} waits", p.class, p.key),
         };
         if deck.contains(&p.class) {
@@ -138,7 +142,11 @@ fn every_class_is_built() {
             .iter()
             .filter(|p| matches!(p.source, Source::Piece(r) if t.pieces[r].class == c.id))
             .count();
-        let want = if c.id == C::FacadeSub { 0 } else { c.count };
+        let want = if matches!(c.id, C::FacadeSub | C::CabLight) {
+            0
+        } else {
+            c.count
+        };
         assert_eq!(built, want, "{}", c.id);
     }
 }
@@ -221,7 +229,7 @@ fn every_built_finish_is_kits_and_looks_as_drawn() {
 }
 
 /// Catches a light hung on nothing or on two pieces, and a kind Kit lacks: every light has one host in its element,
-/// every one is made, and every kind is a Kit.Light entry.
+/// every one is made but the two in the cab ceiling panels (runtime-owned with them), and every kind is a Kit.Light entry.
 #[test]
 fn every_light_has_one_host_and_a_kit_kind() {
     let t = t();
@@ -232,14 +240,45 @@ fn every_light_has_one_host_and_a_kit_kind() {
         assert!(found.is_ok(), "Kit.Light.{kind}: {found:?}");
     }
     let tol = tol();
+    let mut owned = 0;
     for l in &t.lights {
-        let Host::Built(row) = host(t, l, tol).unwrap() else {
-            panic!("{} in {} waits", l.kind, l.key);
-        };
-        assert_eq!(t.pieces[row].key, l.key);
+        match host(t, l, tol).unwrap() {
+            Host::Built(row) => {
+                assert_eq!(t.pieces[row].key, l.key);
+                assert_ne!(t.pieces[row].class, ClassId::CabLight);
+            }
+            Host::RuntimeOwned => {
+                owned += 1;
+                assert_eq!(l.kind, LightKind::LiftCar, "{} in {} is runtime-owned", l.kind, l.key);
+            }
+            Host::NotYet => panic!("{} in {} waits", l.kind, l.key),
+        }
     }
+    assert_eq!(owned, 2, "the two cab lights are runtime-owned");
     let (_, lights) = parts_and_lights(t, &gust_place(), TowerKey::Gust, tag(), seat_t(), coplanar()).unwrap();
-    assert_eq!(lights.values().map(Vec::len).sum::<usize>(), t.lights.len());
+    assert_eq!(lights.values().map(Vec::len).sum::<usize>(), t.lights.len() - owned);
+}
+
+/// Catches a light of an element whose pieces are all runtime-owned erroring or waiting: it is runtime-owned.
+#[test]
+fn a_light_of_a_runtime_owned_element_is_runtime_owned() {
+    let mut table = t().clone();
+    table.pieces.retain(|p| p.class == ClassId::CabLight);
+    let key = table.pieces[0].key;
+    table.pieces.retain(|p| p.key == key);
+    // Past every piece along X: each piece's centre plus its three sizes reaches beyond it, turned or not.
+    let x = table
+        .pieces
+        .iter()
+        .map(|p| p.centre[0] + p.size.iter().sum::<f64>())
+        .fold(f64::NEG_INFINITY, f64::max);
+    let [_, y, z] = table.pieces[0].centre;
+    let light = TableLight {
+        kind: LightKind::LiftCar,
+        key,
+        at: [x, y, z],
+    };
+    assert_eq!(host(&table, &light, tol()).unwrap(), Host::RuntimeOwned);
 }
 
 pub(super) fn seat_t() -> f64 {

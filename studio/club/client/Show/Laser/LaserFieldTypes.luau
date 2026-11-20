@@ -5,6 +5,7 @@
 -- Types only: no values, no Roblox API. ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserFieldTypes. Mirror
 -- of studio/club/client/Show/Laser/LaserFieldTypes.luau. Test: studio/club/tests/show/laser_headroom.luau.
 local LaserHeadroom = require("./LaserHeadroom")
+local LaserNames = require("./LaserNames")
 local RigTypes = require("../../RigTypes")
 
 type Anchors = RigTypes.Anchors
@@ -14,7 +15,9 @@ type Point = RigTypes.Point
 -- an emitter's aim window in the plan frame (LaserAimWorld's Span): the world yaw at its pan's middle, the pan either
 -- side, and its lowest and highest elevation, radians
 export type Window = { centre: number, pan: number, low: number, high: number }
-export type Beam = { x: number, y: number, z: number, lit: boolean, hit: boolean }
+-- level: brief 76's per-beam intensity (calm fades, Starfield's soft flicker), 0..1, nil reads as 1; a shape sets it
+-- after its put, which clears it
+export type Beam = { x: number, y: number, z: number, lit: boolean, hit: boolean, level: number? }
 export type Frame = {
 	bar: number,
 	length: number,
@@ -27,6 +30,12 @@ export type Frame = {
 	hold: number,
 	holdBeats: number,
 	shift: number,
+	-- brief 76 items 1 and 14: how the drawn shape's lasers move together (LaserSync; nil: together)
+	sync: LaserNames.Sync?,
+	-- brief 76 item 24: the least a laser's flash lasts and the least gap between two, in beats at the stretch's fastest
+	-- beat (LaserFire.floors; the gap a halving of a beat); nil: no floor (LaserField.flashFloors reads 0)
+	flashOn: number?,
+	flashGap: number?,
 }
 -- Kit.LaserEngine.Shapes
 export type Tuning = {
@@ -64,9 +73,18 @@ export type Tuning = {
 		RoofLift: number,
 		Sweep: number,
 	},
+	-- brief 76: LaserSync's tuning
+	Sync: { WaveLagBeats: number },
+	-- brief 76: the room-level shapes' blocks, each read through its own module's typed accessor
+	Room: { Chase: { [string]: any }, Snap: { [string]: any } },
 }
 export type Warn = (reason: string, detail: string?) -> ()
+-- brief 76: each emitter's place for the sync modes and the room shapes, by emitter index, computed once by
+-- LaserFieldLayout (its header): side 1 / -1 left / right of the stage axis as seen from the stage front; waveRank 0..
+-- round the room from the stage bearing; quarter the kaleidoscope's sign 1 / -1, 0 with no four-way counterpart (dark)
+export type SyncPlace = { side: { number }, waveRank: { number }, quarter: { number } }
 export type Layout = {
+	syncPlace: SyncPlace,
 	emitters: { Emitter },
 	beams: { { Beam } },
 	live: { boolean },

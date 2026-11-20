@@ -149,7 +149,9 @@ changing the template.
 
 1. **Fresh tree**, made after the Rojo sync (call 1 below). Edit's require cache keeps a module required by service
    path, so a plain `DalbitBuild:Clone()` still reads the old `ReplicatedStorage.DalbitShared.KitPalette` (and
-   `DalbitSkyCar`'s modules): the tree swaps the cloned `KitPalette` forwarder for a fresh clone of the palette, and
+   `DalbitSkyCar`'s modules): the tree swaps every cloned Kit section forwarder (the `Kit<Section>` lines in `studio/gates/kit_modules.txt`,
+   KitPalette among them) for a fresh clone of its same-named `DalbitShared` module, requires a PlayKit module only
+   from a clone of the whole `DalbitPlayKit` folder, and
    puts clones of any service-path folder a constructor requires under same-named folders in the tree (brief 68's turn,
    2026-11-13: a plain clone failed at `Kit.Palette.ThrusterGlow`; a Studio restart also clears the cache).
 2. **Expected list.** Each section's last match is on the root:
@@ -249,8 +251,8 @@ return tostring(result.equal) .. " moves " .. #result.moves .. " differs " .. #r
 ```
 
 **The district: the same chunk route.** Steps 1 and 3 to 6 and 8
-above hold, with these differences. The section is `Workspace.<district root>` (the
-first name in the street lobby's path, `Kit.Lifts`), built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
+above hold, with these differences. The section is `Workspace.<district root>`
+(`Kit.WorldRoots.District`), built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
 the plan's chunk, `DistrictPlan.GROUND.D.chunk`. The root
 has no version attribute, so `apply` takes no `stamp` and writes nothing outside the
 section. The kit root must have the live root's name: a differently named district folder
@@ -361,7 +363,7 @@ The context (README §13, §16, §20) has its own kit, mirrored byte for byte in
 | Module | Mirror | What it holds |
 |---|---|---|
 | `ContextPlan` | `ContextPlan.luau` | Generated from `context_plan.py` ([plan.md](plan.md)): `GROUND_Z`, `FADE_GONE`, `TIERS`, `OWN`, `DESIGNS`, `SIGNATURE_FINISHES`, `JUNCTION_H`, `JUNCTION_DECK`, `BRIDGE`, `TAXI`, `DETAIL` (the constructors' own sizes: floor, brass, lawn, tree, junction, mast, crown, bridge, garden, taxi), `TOWERS` (with a seed each), `ROUTES`. |
-| `Context` | `Context.luau` | `Context.Finish`; constructors `segment`, `junction`, `crown`, `mast`, `bridge`, `stack`, `garden`, the design recipes in `Context.designs`, `tower`, `ownTower`, `skyline`, `taxi`, `taxis`, `build(root)`. It requires `Kit` read-only, from the `DalbitBuild` its sibling `BuildRoot` names, for the plan → world mapping, the palette and the part helpers, and its sibling `ContextPlan`. |
+| `Context` | `Context.luau` | `Context.Finish`; constructors `segment`, `junction`, `crown`, `mast`, `bridge`, `stack`, `garden`, the design recipes (registry `ContextParts.designs`), `tower`, `ownTower`, `skyline`, `taxi`, `taxis`, `build(root)`; each built by its strict sibling (`ContextOwnTower`, `ContextJunction`, `ContextShaft`, `ContextDesigns*` and the rest), wired from `Context.Finish` by `ContextParts`. It requires `Kit` read-only, from the `DalbitBuild` its sibling `BuildRoot` names, for the plan → world mapping, the palette and the part helpers, and its sibling `ContextPlan`. |
 | `BuildRoot` | `BuildRoot.luau` | The `DalbitBuild` folder every Edit-time constructor here builds with: the `DalbitBuild` beside this `DalbitContext` (the live one in ServerStorage; the clone in a fresh tree), else `ServerStorage.DalbitBuild`. |
 | `TaxiMotion` | `TaxiMotion.client.luau` | Script template (RunContext Client, disabled); `Context.taxis` clones it, enabled, into the Taxis model. |
 

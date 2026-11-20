@@ -1,14 +1,9 @@
 //! The tool's named constants (and those it shares with run_suites.py and kit_source.py, named for their files).
+//! Kit's module list is the kit crate's ([`KIT_MODULES`], from studio/gates/kit_modules.txt), never copied here.
 
-/// Kit's source files, the entry module first (`KIT_MODULES`, studio/gates/kit_source.py:38).
-pub const KIT_MODULES: [&str; 2] = [
-    "studio/build/Kit.luau",
-    "studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau",
-];
-/// Kit's entry module.
-pub const KIT_ENTRY: &str = KIT_MODULES[0];
-/// Kit.Palette's values (`PALETTE_FILE`).
-pub const PALETTE_FILE: &str = KIT_MODULES[1];
+use std::sync::LazyLock;
+
+pub use kit::{KIT_ENTRY, KIT_FORWARD_HELPER, KIT_FORWARDERS, KIT_MODULES, KIT_MODULES_FILE, PALETTE_MODULE};
 /// The suite runner the bundled tests go through (`BUNDLE_RUNNER`, studio/gates/run_suites.py:98).
 pub const BUNDLE_RUNNER: &str = "studio/gates/luau_bundle.py";
 
@@ -63,12 +58,17 @@ pub const LS_PREFIX: &str = "ls:";
 pub const GIT_PREFIX: &str = "git:";
 /// `PLAN_FILE`.
 pub const PLAN_FILE: &str = "studio/build/Plan.luau";
-/// `KIT_FORWARDER`.
-pub const KIT_FORWARDER: &str = "studio/build/KitPalette.luau";
 /// `KIT_SOURCE_FILE`.
 pub const KIT_SOURCE_FILE: &str = "studio/gates/kit_source.py";
-/// `KIT_FILES`: Kit's modules and the forwarder.
-pub const KIT_FILES: [&str; 3] = [KIT_MODULES[0], KIT_MODULES[1], KIT_FORWARDER];
+/// `KIT_FILES`: Kit's modules, their forwarders, the forwarders' helper and the module list itself, so a suite that
+/// takes Kit is keyed on each.
+pub static KIT_FILES: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    let mut files = KIT_MODULES.to_vec();
+    files.extend_from_slice(KIT_FORWARDERS);
+    files.push(KIT_FORWARD_HELPER);
+    files.push(KIT_MODULES_FILE);
+    files
+});
 /// `BUILD_MOCK_MODULE`.
 pub const BUILD_MOCK_MODULE: &str = "build_mock_test";
 /// The one shared-infrastructure file that is walked (luau_bundle imports long_string from it).
@@ -83,7 +83,7 @@ pub const FULL_SUITE_FILES: [&str; 6] = [
     "studio/club/tests/KitShim.luau",
 ];
 /// Listed for every Kit change (`EVERY_KIT_FIELD`): its check compares the digests of the Kit values the show compiler
-/// reads (the numerics manifest's `Kit.luau#reads` entry), and which values those are only a compiler run can say, so no
+/// reads (the numerics manifest's `kitReads`), and which values those are only a compiler run can say, so no
 /// changed field's name can rule it out.
 pub const EVERY_KIT_FIELD: [&str; 1] = ["club/tests/prepared_freshness.sh"];
 /// The Seoul suites' name prefix (studio/context/tests/seoul_*): docs/BUILDER.md "Heavy runs" item 3a runs them for a
@@ -96,6 +96,11 @@ pub const NUMERICS_TOOLS: &str = "docs/detail-notes/45-precomputed-shows/tools";
 pub const NUMERICS_MANIFEST: &str = "docs/detail-notes/45-precomputed-shows/tools/numerics_manifest.json";
 /// `NUMERICS_DEPENDENCIES`.
 pub const NUMERICS_DEPENDENCIES: &str = "dependencies";
+/// The show data files whose change regenerates the numerics, one path per line, `#` lines comments (the list's one
+/// home; the numerics reminder names them).
+pub const NUMERICS_SHOW_INPUTS: &str = "docs/detail-notes/45-precomputed-shows/tools/show_inputs.txt";
+/// The comment mark of a line in NUMERICS_SHOW_INPUTS.
+pub const NUMERICS_LIST_COMMENT: &str = "#";
 /// `NUMERICS_README`.
 pub const NUMERICS_README: &str = "docs/detail-notes/45-precomputed-shows/README.md";
 /// Each ECLIPSE proof with the dump that holds its entry points (`PROOFS`).

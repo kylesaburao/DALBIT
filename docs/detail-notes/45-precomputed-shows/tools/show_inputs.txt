@@ -1,0 +1,9 @@
+# The show data files whose change regenerates the scene numerics (docs/DECISIONS.md "Regenerate only on show
+# changes"): the tracks' analysis, ECLIPSE's plan and Hanmadang's show plan, the rig and fixture data the shows read.
+# One repo-relative path per line; a line starting with # is a comment. The numerics check (tools/rs/numerics) compares
+# each one's manifest digest, which_suites names the regeneration for a change to one, and
+# studio/club/tests/prepared_freshness.sh names each so a change to one selects it. The show values in Kit (cue maps,
+# tempo, venues, rig) are the manifest's Kit reads, checked per value.
+studio/build/Plan.luau
+studio/club/client/Show/TrackData.luau
+studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau

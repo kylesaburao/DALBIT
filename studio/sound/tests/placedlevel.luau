@@ -22,7 +22,7 @@ local ROW = S.PlacedLevel[ZONE]
 local ROUNDING = 0.005 -- Kit states reach to 0.01
 local LEVEL_DB = 0.5 -- the brief's tolerance on the level
 local FLOOR_DB = 0.1 -- how far any floor point may sit above the centre
-local STEP_R, STEP_DEG = 3, 5 -- the floor's sampling
+local STEP_R, STEP_DEG = 6, 10 -- the floor's sampling, a coarse sample
 local EPS = 1e-9
 
 local passed, failed = 0, {}

@@ -13,16 +13,24 @@
 --                                     nothing to name)
 --   TabletScreen.GLYPH                the screen's glyphs, by name: Meat (the menu prompt), Cloche (an order coming);
 --                                     the drawing seam (TabletDraw) maps them onto the shared icon set
---   TabletScreen.content(screen, number?, orderLine?, W) -> Content   what the screen shows (brief 36 panel 12): the
+--   TabletScreen.content(screen, number?, orderLine?, W, page?) -> Content   what the screen shows (brief 36 panel 12): the
 --                                     header row (W.Wordmark at its left, TABLE n at its right with a number), then by
 --                                     screen: Menu, the Meat glyph over the lit W.Menu button over W.TapToOrder; OnItsWay,
 --                                     the Cloche glyph over W.OnItsWay over the order line (left out when there is none);
---                                     ThankYou, W.ThankYou over the figure W.Total. An unknown screen shows Menu's
+--                                     ThankYou, W.ThankYou over the figure W.Total, or with a summary `page` (brief 74
+--                                     item 13) the page's title over its rows (the figure is left out). An unknown screen
+--                                     shows Menu's
+--   TabletScreen.pages(rows, perPage) -> { { Row } }   the summary's rows in pages of perPage, in order (none: no page)
+--   TabletScreen.pageAt(now, at, seconds, count) -> number   the page (1 to count) the summary written at `at` shows at
+--                                     time `now`: a new one every `seconds`, wrapping; 1 before `at` and for a count of 1 or less
+--   TabletScreen.nextPageIn(now, at, seconds) -> number   the seconds until the page after the one showing at `now`
+--                                     (0 to `seconds`, never 0 exactly: the page boundary itself belongs to the later page)
 --   TabletScreen.lines(screen, number?, W) -> { string }   the screen's words as plain lines, each one row: TABLE n
 --                                     over MENU (MENU alone with no number), the on-its-way word, THANK YOU
 --   TabletScreen.isScreen(value) -> boolean   whether a value is one of SCREEN
 -- W: the words (Kit.Food.Tablet: TableFormat, Menu, OnItsWay, ThankYou, Wordmark, TapToOrder, Total); lines reads only
--- the first four.
+-- the first four. page: { title, rows } for one summary page (Kit.Food.Eat.Summary.Words.Title; the rows are
+-- MealSummaryRules.rows' label and value pairs).
 -- ModuleScript at ReplicatedStorage.DalbitFood.TabletScreen. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/TabletScreen.luau in the project folder.
 local TabletScreen = {}
@@ -31,6 +39,9 @@ export type Screen = "Menu" | "OnItsWay" | "ThankYou"
 export type Words = { TableFormat: string, Menu: string, OnItsWay: string, ThankYou: string }
 export type ContentWords = Words & { Wordmark: string, TapToOrder: string, Total: string }
 export type Glyph = "Meat" | "Cloche"
+export type Row = { label: string, value: string }
+-- one summary page: its title and the rows it shows
+export type Page = { title: string, rows: { Row } }
 -- what the screen shows: every field a nil is a part the screen leaves out
 export type Content = {
 	screen: Screen, -- the screen drawn (Menu's for an unknown one)
@@ -41,7 +52,8 @@ export type Content = {
 	hint: string?, -- the quiet line under the button (Menu)
 	message: string?, -- the screen's message (OnItsWay, ThankYou)
 	sub: string?, -- the quiet line under the message (the order line)
-	figure: string?, -- the big figure under the message (ThankYou)
+	figure: string?, -- the big figure under the message (ThankYou without a summary)
+	rows: { Row }?, -- the summary page's rows under the message (ThankYou with a summary)
 }
 
 TabletScreen.SCREEN = table.freeze({
@@ -82,7 +94,7 @@ local function shownLine(value: any): string?
 	return if type(value) == "string" and value ~= "" then value else nil
 end
 
-function TabletScreen.content(screen: any, number: any, orderLine: any, W: ContentWords): Content
+function TabletScreen.content(screen: any, number: any, orderLine: any, W: ContentWords, page: Page?): Content
 	local n = shownNumber(number)
 	local c: Content = {
 		screen = SCREEN.Menu,
@@ -91,12 +103,40 @@ function TabletScreen.content(screen: any, number: any, orderLine: any, W: Conte
 	}
 	if screen == SCREEN.OnItsWay then
 		c.screen, c.glyph, c.message, c.sub = SCREEN.OnItsWay, GLYPH.Cloche, W.OnItsWay, shownLine(orderLine)
+	elseif screen == SCREEN.ThankYou and page ~= nil then
+		c.screen, c.message, c.rows = SCREEN.ThankYou, page.title, page.rows
 	elseif screen == SCREEN.ThankYou then
 		c.screen, c.message, c.figure = SCREEN.ThankYou, W.ThankYou, W.Total
 	else
 		c.glyph, c.button, c.hint = GLYPH.Meat, W.Menu, W.TapToOrder
 	end
 	return c
+end
+
+function TabletScreen.pages(rows: { Row }, perPage: number): { { Row } }
+	local pages: { { Row } } = {}
+	for i, row in rows do
+		local at = math.floor((i - 1) / perPage) + 1
+		local page = pages[at]
+		if page == nil then
+			page = {}
+			pages[at] = page
+		end
+		table.insert(page, row)
+	end
+	return pages
+end
+
+function TabletScreen.pageAt(now: number, at: number, seconds: number, count: number): number
+	if count <= 1 or now < at then
+		return 1
+	end
+	return math.floor((now - at) / seconds) % count + 1
+end
+
+function TabletScreen.nextPageIn(now: number, at: number, seconds: number): number
+	local into = math.max(0, now - at) % seconds
+	return seconds - into
 end
 
 function TabletScreen.lines(screen: any, number: any, W: Words): { string }

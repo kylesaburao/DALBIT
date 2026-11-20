@@ -65,8 +65,8 @@ test("Do wants an offer verb and an id, counted per offer verb", function()
 end)
 
 test("Do takes the GRILL FOR GUESTS offers, a table's key as the id", function()
-	-- catches a Grill, Turn, Take or GrillDone press being dropped as no offer, or counted under another verb
-	for _, name in { WorkNames.Offer.Grill, WorkNames.Offer.Turn, WorkNames.Offer.Take, WorkNames.Offer.GrillDone } do
+	-- catches a Grill, Take or GrillDone press being dropped as no offer, or counted under another verb
+	for _, name in { WorkNames.Offer.Grill, WorkNames.Offer.Take, WorkNames.Offer.GrillDone } do
 		eq(args.check(R.Do, name, "Table12"), "Do:" .. name)
 	end
 end)

@@ -1,8 +1,8 @@
 # mb3: cosmetics as meshes (brief 61 item 50)
 
 **Area:** every cosmetic (about 60 MOON shop items, the VIP set, the 9 part-built premium items, the 4 NEW IN SHOP
-items) remodelled as a textured mesh in Blender, sized and placed as its parts version. Reports to m1 (the monetization
-director), never to the user. Every helper runs on Sonnet. No Studio writes, no test place.
+items) remodelled as a textured mesh in Blender, sized and placed as its parts version. Reports to its director (dir5
+in session 2026-11-17), never to the user. Every helper runs on Sonnet. No Studio writes, no test place.
 
 **Files owned:**
 - `tools/meshes/`: the Blender scripts (spec dump, shared library, item modules, build driver, `ids.json`).
@@ -37,21 +37,32 @@ the surface, not smart UV (the export asserts a shared mesh hashes the same in e
 material slot (the bake asserts; drop it in the item); render and export run as separate Blender runs; black cloth
 renders with `deep_black` (no specular) and one rim light.
 
-**Worktrees:** session scratchpad `mb3/wt` on `mb3-meshes` (work), `mb3/push` on `mb3-push` (merges main and pushes,
-so helpers' uncommitted files in `wt` never meet a rebase). Exports go to `mb3/out/<batch>`.
+**Worktrees:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-mb3` on `mb3-ids` (work, beside the repo);
+`/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-mb3-export` detached at ae53ebc85 (the close-out tools, for re-exports).
+Exports: `/Users/kyle/Documents/MOONLIGHT/mb3-out/out2/<batch>` (the 57 manifests; `outs.txt` there is the generator's
+`--out` list), scratch upload folders in `mb3-out/uploads2` (never uploaded).
 
-**Live:** tools/meshes and CatalogueMeshes on main; mb1's runtime switch (ProfileMeshes, ProfileMeshRules, ProfileMeshCache) on main at 53e5e5f0. No ids yet, so every item still shows its parts.
+**Live:** mb3-ids landed on main as ca08885dd: ids for 44 of 57 items, CatalogueMeshes regenerated, the Edit-time
+templates (`Build/CosmeticMeshes`, `CosmeticMeshPlan`, `ProfileMeshNames`, folder `ReplicatedStorage.DalbitCosmeticMeshes`)
+and ProfileMeshes cloning from them. The templates reach MOONLIGHT only with a Build turn there (the director batches it).
+TestPlace3 holds a built folder (44 items, 75 meshes, 57 SurfaceAppearances; a rerun builds nothing), not saved.
 
-**Open items** (state at close-out, 2026-11-11: all 13 folders exported, 265 files (95 meshes, 170 images); the upload
-note is with m1; CatalogueMeshes on main lists all 57 items with every id null):
-- When the user's ids come back through m1 (by upload name), fill `tools/meshes/ids.json`, then regenerate:
-  `python3 tools/meshes/gen_catalogue_meshes.py --out <root>/vip --out <root>/premium ...` (one `--out` per batch).
-  The manifests it reads were in the old session's scratchpad (`out/final/`), which may be gone: if so, first dump the
-  specs (`python3 tools/meshes/dump_specs.py --local --out <specs.json>` on a worktree at main) and rerun
-  `tools/meshes/export_all.sh <root> <specs.json>` into a scratch root with `--upload` folders you then discard (or
-  point it at a scratch uploads path): the upload names are the same, so the ids still match. Run the meshes suite and
-  merge CatalogueMeshes.
-- mb2 refits the GAT 2100 parts fallback to the mesh shape (crown radius 0.51 down to 0.475 over y -0.2..0.36, 0.96
-  brim, chin strings to y -1.018); the other 3 NEW items' parts are on main (37d0a501c).
-- The item 37 Play run (mb1's list) checks the meshes in Studio: AssetService key names, Size scaling and axes, and
-  whether a shared mesh id loads once.
+**In flight** (2026-11-19): branch `mb3-first-equip` at 2cea6802d in `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-mb3`:
+the first `get(id)` clones the template inline, so a first equip shows the mesh; the dead `onReady` and its two
+subscriptions (Displays.server, MoonPreview) are removed. Suites (mesh_cache, parts, prompt_text, screen_text) and the
+gate pass; TestPlace3 Play at 2cea6802d passed (first equip of gold_moon_chopsticks is a mesh; the 151 lift hall vitrine
+shows cup_onggi_shot and face_round_tinted as meshes). Waiting on the director's landing.
+
+**Open items:**
+- Still on parts (no ids): chopsticks_najeon, hand_mugunghwa_bouquet, head_gat_2100, pocket_norigae_charm (the new
+  batch), face_shield_shades_2100 (ShieldVisor uploaded but its Mesh id not in the CSV; listed for the user),
+  hand_unbroken_lightstick (UnbrokenSteelRoughness), chopsticks_red_lacquer (BrassLine) and moon_halo (HaloGlow), both
+  Model rows only. The four shop tongs are retired, and jade_tongs is nulled (brief 74 item 36, m9 makes its chopsticks).
+- ProfileMeshes doesn't compare a template's fingerprint with CatalogueMeshes (the fingerprint lives in ServerStorage):
+  after a regenerate, rerun the constructor or an item can show stale meshes. CosmeticMeshPlan's canonical text
+  duplicates SkyCar's private `canonical` (a shared helper means a SkyCar change).
+- Re-exporting: `python3 tools/meshes/gen_catalogue_meshes.py $(cat /Users/kyle/Documents/MOONLIGHT/mb3-out/outs.txt)`
+  reads the 57 manifests in `/Users/kyle/Documents/MOONLIGHT/mb3-out/out2/`. If lost, re-export from the export worktree
+  (detached at ae53ebc85) with specs from `dump_specs.py --ref 7948869ce` and a copy of `export_all.sh` whose `U` points at
+  scratch; accept only if the all-null run reproduces main's CatalogueMeshes byte for byte.
+- mb2 refits the GAT 2100 parts fallback to the mesh shape; the 3 other NEW items' parts are on main (37d0a501c).

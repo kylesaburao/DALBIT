@@ -761,6 +761,40 @@ test("the StewWater row thins the table's own stew only, through the wired hook,
 	eq(#thinned, 1, "the other table's pot was not touched")
 end)
 
+test("a pour's end calls the poured hook once with the holder or the glass; an unset hook is safe", function()
+	local w = newWorld()
+	local me, you = w.diner("me", "T1", 0), w.diner("you", "T1", 2)
+	local bottle = w.item("SojuBottle", "Bottle", "T1", 0, { FoodItem = "Soju", Fill = 1 })
+	local beer = w.item("BeerGlass", "Glass", "T1", 2, { FoodItem = "Beer", Fill = 2 / 3 })
+	local laid = w.item("BeerGlass", "Glass", "T1", 1, { FoodItem = "Beer", Fill = 0 })
+	w.api.pick(me, bottle)
+	w.api.pick(you, beer)
+	w.advance(1)
+	eq(w.api.pourBegin(me, beer), true)
+	w.advance(0.2)
+	eq(w.api.pourEnd(me), true) -- no hook set: nothing breaks
+	local calls = {}
+	w.api.setHooks({
+		poured = function(c, target)
+			table.insert(calls, { c, target })
+		end,
+	})
+	w.advance(1)
+	eq(w.api.pourBegin(me, beer), true)
+	eq(#calls, 0, "a pour's start is not its end")
+	w.advance(0.2)
+	eq(w.api.pourEnd(me), true)
+	eq(#calls, 1)
+	eq(calls[1][1], me)
+	eq(calls[1][2], you, "a held glass: its holder")
+	w.advance(1)
+	eq(w.api.pourBegin(me, laid), true)
+	w.advance(0.2)
+	eq(w.api.pourEnd(me), true)
+	eq(#calls, 2)
+	eq(calls[2][2], laid, "a laid glass: its entry")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("drinks: " .. table.concat(failed, ", "))

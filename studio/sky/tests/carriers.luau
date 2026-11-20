@@ -4,7 +4,8 @@
 -- base to its top less half the largest puff at each end, centred at the deck's middle height through Kit.world; each
 -- looks level along Kit.Atmosphere.Wind's compass bearing (clockwise from plan north) and emits CLOUDS.rate within
 -- CLOUDS.rate_jitter of it. Kit, ContextPlan and SkyCarriers load in a shim environment with plain Vector3, CFrame and
--- Random stand-ins (no Roblox). Run from the repo root:
+-- Random stand-ins (no Roblox). The bank count is checked over every bank, the shape tests over a sample of two. Run
+-- from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/sky/tests/carriers.luau studio/build/Plan.luau kit studio/context/ContextPlan.luau studio/sky/SkyCarriers.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local planSrc: string?, kitSrc: string?, contextSrc: string?, carriersSrc: string? = ...
@@ -160,12 +161,15 @@ end
 
 local C = CP.CLOUDS
 local banks = SkyCarriers.clouds(Kit, Plan, CP)
+-- the banks the shape tests walk, a sample: the first and the last (the count is checked over all of them)
+local SAMPLE = { 1, #banks }
 
 test("the banks: a grid by grid square, each a cell-wide box inside the deck at its middle height", function()
 	near(#banks, C.grid * C.grid, "banks")
 	local zTop, zBase = C.top - C.size.max / 2, C.base + C.size.max / 2
 	local middle = Kit.world(0, 0, (zTop + zBase) / 2).Y
-	for i, b in banks do
+	for _, i in SAMPLE do
+		local b = banks[i]
 		near(b.Size.X, C.cell, `bank {i} width`)
 		near(b.Size.Y, zTop - zBase, `bank {i} height`)
 		near(b.Size.Z, C.cell, `bank {i} depth`)
@@ -174,7 +178,8 @@ test("the banks: a grid by grid square, each a cell-wide box inside the deck at 
 end)
 
 test("each bank looks level along the wind's bearing and emits within the rate's jitter", function()
-	for i, b in banks do
+	for _, i in SAMPLE do
+		local b = banks[i]
 		local look = b.CFrame.LookVector
 		near(look.Y, 0, `bank {i} level`)
 		near(look.Magnitude, 1, `bank {i} unit`)

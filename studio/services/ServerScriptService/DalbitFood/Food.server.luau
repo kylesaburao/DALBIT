@@ -18,6 +18,7 @@
 --                 SwapGrate's or ReplaceWater's load on one) and FoodBus.setDown
 --   FoodMoves     a place moved to another table (Setting.onMoved) or ended (Setting.onEnded)
 --   FoodWire      the 6b3 hooks' pure side: the drinks' hooks (Eat.drinkHooks) and the stew's water
+--   FoodNpcBite   FoodBus.npcBite: an NPC diner's bite or sip taking the nearest unfinished dish or glass down (rules: NpcBite)
 --   FoodNotice    the player's toast when an order is refused, can't be delivered or follows them (m.notice), or a
 --                 hand act is refused for an empty glass or bottle (Eat.connect's notice): sent on
 --                 the MOON toast (ReplicatedStorage.<Kit.Profile.Client.Folder>.<Toast>, found at each send, as the
@@ -32,6 +33,8 @@
 -- SwapGrate, each grill Part's Grill.encodeGrill attributes, a burn's CHEF), FoodTablets.syncPlaceTablets (with the Open
 -- tables' extents), then FoodMeals.step, whose seated meals set the tablets' notes (FoodTablets.notes), then
 -- Eat.stewStep on every Stew entry under Tables (each pot's ClearPot once it has boiled dry).
+-- Once Eat has connected, Setting.onFlair gets the tools' flair (tools.flair), so an equip rebuilds the player's seat
+-- CHOPSTICKS in their new look (brief 74 item 35).
 -- The 6b3 hooks (interfaces.md C6, C7): the grill's CHEF tally goes to FoodMeals.noteChef (grill.setChef); once Eat has
 -- connected, Eat.drinkHooks gets FoodWire's postJob (FoodBus.postJob read at each call), noteSpill (FoodMeals.noteSpill
 -- for a player's character; an NPC's is skipped), douse (grill.hand.douse on the table's grill) and stewWater (Stew.water on
@@ -103,6 +106,7 @@ local FoodWire = require("./FoodWire")
 local FoodNotice = require("./FoodNotice")
 local FoodGrillFor = require("./FoodGrillFor")
 local FoodTableside = require("./FoodTableside")
+local FoodNpcBite = require("./FoodNpcBite")
 
 -- every warning of this script goes out here, once per reason (the loop's errors by their message)
 local report = FoodWire.sayOnce(warn)
@@ -210,11 +214,23 @@ moves.connect()
 local Eat = sibling(MODULE.Eat) :: EatT
 local eatConnected = false
 do
+	local eatApi: any = nil
 	local ok, err = pcall(function()
-		Eat.connect(world.remotes, Tables, Setting, notice, meals.mealIdOf)
+		eatApi = Eat.connect(world.remotes, Tables, Setting, notice, meals.mealIdOf)
 	end)
 	eatConnected = ok
-	if not ok then
+	if ok then
+		hooks.eatConnected(Eat)
+		-- an equip rebuilds the player's seat CHOPSTICKS in their new look (brief 74 item 35)
+		local tools = eatApi.tools
+		if tools ~= nil then
+			Setting.onFlair(tools.flair)
+			-- a player already equipped when this connects has their look kept too
+			for _, player in Players:GetPlayers() do
+				tools.flair(player, Setting.flairOf(player))
+			end
+		end
+	else
 		local why = "Food: Eat did not connect: " .. tostring(err)
 		report(why, why)
 	end
@@ -260,10 +276,13 @@ if eatConnected then
 		noteSpill = meals.noteSpill,
 		douse = grill.hand.douse,
 		stewWater = stewWater,
+		poured = hooks.poured,
 		say = report,
 	}))
 	-- the servers' tidy (brief 37 answers 29, 81): an empty glass or cup laid back is theirs to collect
 	FoodBus.collectEmpty = Eat.collectEmpty
+	-- an NPC diner's bite or sip (brief 72 item 17): the nearest unfinished dish or glass goes down as a player's does
+	FoodBus.npcBite = FoodNpcBite.new(m, world, Eat)
 else
 	report(MODULE.Eat, "Food: Eat is not connected: no drink hooks, no stew beat and no tidy of empty glasses")
 end

@@ -4,17 +4,49 @@
 -- the constructors that write them and the scripts that read them both take them from here. Owned by b6
 -- (studio/build). Plain data that requires nothing.
 -- Writers: Build/*.luau (Walls, Core, Club, Furniture, Fitout, Hall, Service, Circulation and init's systems), Kit's
--- builders (Kit.tabletPlace, Kit.dayNight, Kit.interior) and studio/context (Shops, Context).
+-- builders (Kit.tabletPlace, Kit.setDowns, Kit.dayNight, Kit.interior) and studio/context (Shops, Context).
 -- Readers: the templates (Build.DoorSwing, MusicRooms, SeatResponse, Ambient, ClubRig) and the runtime systems (food,
 -- club, sky, sound, lifts, NPCs, profile).
 -- Where Kit names the same thing (Kit.Grills, Kit.Motion's tags, Kit.Atmosphere.Interiors and DayNight,
--- Kit.SkyArt.Tag, Kit.Food.Table's TabletPlace keys, Kit.Profile.Display, Kit.Party.Plate, Kit.Lifts' leaf names),
+-- Kit.SkyArt.Tag, Kit.Food.Table's TabletPlace and SetDown keys, Kit.Profile.Display, Kit.Party.Plate, Kit.Lifts' leaf names),
 -- the string here is the same; Kit's key moves to this table at the Kit split. A zone sound model's prefix is
 -- PlaceNames.SoundPrefix.
 -- ModuleScript at ServerStorage.DalbitBuild.BuildNames (servers) and, for the clients,
 -- ReplicatedStorage.DalbitShared.BuildNames. Mirror of studio/build/BuildNames.luau in the project folder.
 
 export type BuildNames = {
+	-- the Building's system folders, one per Build.SYSTEMS entry (Build/init lists their build order); the Sound
+	-- system's folder is Sound.Folder
+	Systems: {
+		Structure: string,
+		Core: string,
+		Stair: string,
+		Envelope: string,
+		Room: string,
+		Main: string,
+		Portal: string,
+		EastWing: string,
+		Lower: string,
+		Lighting: string,
+		Spawn: string,
+	},
+	-- the pieces one of the Build's constructors finds by name in what another built: a lower bar's counter top (Fitout
+	-- names a counter "Counter" and its top part "CounterTop"), ECLIPSE's DJ platform chunk, its console and the console's
+	-- front light, the VIP dance inlay's chunk, and the prefix of Build.sizzle's per-floor chunks and their carriers
+	Pieces: {
+		CounterTop: string,
+		DjPlatform: string,
+		Console: string,
+		DjFront: string,
+		VipDance: string,
+		SizzlePrefix: string,
+	},
+	-- the runtime modules the build reads: ServerScriptService's NPC folder and its seat grouping (the communal
+	-- counter's grill sections)
+	Runtime: {
+		Npcs: string,
+		SeatGroups: string,
+	},
 	-- the template scripts the build clones, children of ServerStorage.DalbitBuild.Build
 	Templates: {
 		DoorSwing: string,
@@ -147,6 +179,9 @@ export type BuildNames = {
 		-- the rig's attribute: the lighting cue, and its value at build
 		Cue: string,
 		CueDefault: string,
+		-- the rig's client-only attribute ClubRig keeps while the camera is far from the rig: true while its frames are
+		-- stopped, false once they run again, unset until the first stop (Kit.ClientGate.ClubRig)
+		Dormant: string,
 		-- the rig's show venue (docs/detail-notes/show-control/venues.md section 2): the attribute naming its venue id (a
 		-- Kit.ShowVenues key) and the CollectionService tag every show rig carries; the club's VenueNames spells both the
 		-- same (Attr.Venue, Tag.Rig), which studio/club/tests/show/venues.luau checks
@@ -235,6 +270,14 @@ export type BuildNames = {
 		-- the ObjectValue naming its seats' Folder
 		Seats: string,
 	},
+	-- a set-down anchor's Attachment (Kit.Food.Table's SetDown keys; Kit.setDowns writes them, the food runtime reads them)
+	SetDown: {
+		Tag: string,
+		Name: string,
+		-- its key and its Ledge spot's area (Vector3)
+		Key: string,
+		Size: string,
+	},
 	-- a catalogue display anchor (Kit.Profile.Display's names; Build.Circulation and the context's Shops write them,
 	-- DalbitProfile's Displays reads them)
 	Display: {
@@ -281,6 +324,31 @@ export type BuildNames = {
 }
 
 local BuildNames: BuildNames = table.freeze({
+	Systems = table.freeze({
+		Structure = "Structure",
+		Core = "Core",
+		Stair = "Stair",
+		Envelope = "Envelope",
+		Room = "Room",
+		Main = "Main",
+		Portal = "Portal",
+		EastWing = "EastWing",
+		Lower = "Lower",
+		Lighting = "Lighting",
+		Spawn = "Spawn",
+	}),
+	Pieces = table.freeze({
+		CounterTop = "CounterTop",
+		DjPlatform = "DjPlatform",
+		Console = "Console",
+		DjFront = "DjFront",
+		VipDance = "VipDance",
+		SizzlePrefix = "Sizzle_",
+	}),
+	Runtime = table.freeze({
+		Npcs = "DalbitNpcs",
+		SeatGroups = "SeatGroups",
+	}),
 	Templates = table.freeze({
 		DoorSwing = "DoorSwing",
 		MusicRooms = "MusicRooms",
@@ -368,6 +436,7 @@ local BuildNames: BuildNames = table.freeze({
 		Model = "Rig",
 		Cue = "Cue",
 		CueDefault = "Music",
+		Dormant = "Dormant",
 		Venue = "ShowVenue",
 		Tag = "ShowRig",
 		Music = "Music",
@@ -424,6 +493,12 @@ local BuildNames: BuildNames = table.freeze({
 		Title = "Name",
 		Tablet = "Tablet",
 		Seats = "Seats",
+	}),
+	SetDown = table.freeze({
+		Tag = "DalbitSetDown",
+		Name = "SetDown",
+		Key = "Key",
+		Size = "Size",
 	}),
 	Display = table.freeze({
 		AnchorTag = "DalbitDisplayAnchor",

@@ -1,7 +1,7 @@
 --!strict
 -- Strips, cuts and grate room (phase 6b3-C; brief 22 item 43: "one grill order is 2 long strips, each cut into 4 bite
 -- pieces with the scissors"; "each click cuts where your hand is, so 3 clicks make 4 pieces"; "long meat on the grill
--- is cut into pieces with the scissors before chopsticks can pick it"; "the grill holds a fixed number of pieces ...
+-- is cut into pieces with the scissors", which brief 74 item 33 makes optional: a cut only makes smaller pieces; "the grill holds a fixed number of pieces ...
 -- Full spots stop glowing"; its slots by table class are cfg.Capacity, brief 73). Pure Luau; numbers are cfg.Strip.
 --
 -- Room: a grill has grill.cap grate slots (cfg.Capacity). A whole piece takes GrillCuts.slotsOf (1, or its class's
@@ -10,7 +10,7 @@
 --
 -- A cut: `at` is a 0..1 fraction along the piece being cut, from its start end (pos - axis * length / 2, the end
 -- nearer the strip's own start). The piece keeps its id and the part before `at`; a new piece takes the rest. Both
--- keep the side seconds, the side down, downAt, the boost, the last placer and the NPC plan; the new one has the
+-- keep the seconds, since, the boost, the last placer and the NPC plan; the new one has the
 -- strip's next cutIndex. A cut leaving a part shorter than cfg.Strip.MinPiece of the strip is refused (REASON.Short).
 --
 --   GrillCuts.slotsOf(cfg, cls)                 -- the slots a whole piece of class cls takes: its class's Slots (a side),
@@ -81,9 +81,8 @@ function GrillCuts.strip(
 		id = grill.nextId,
 		cut = cut,
 		cls = cls,
-		down = 1,
-		downAt = now,
-		secs = { 0, 0 },
+		since = now,
+		secs = 0,
 		frozen = false,
 		strip = stripId,
 		cutIndex = 0,
@@ -131,9 +130,8 @@ function GrillCuts.cut(grill: GrillRecord, piece: Piece, at: number, actor: Acto
 		id = grill.nextId,
 		cut = piece.cut,
 		cls = piece.cls,
-		down = piece.down,
-		downAt = piece.downAt,
-		secs = { piece.secs[1], piece.secs[2] },
+		since = piece.since,
+		secs = piece.secs,
 		frozen = false,
 		strip = piece.strip,
 		cutIndex = cuts,

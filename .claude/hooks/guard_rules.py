@@ -1,8 +1,8 @@
 """The guard hook's rules (docs/ops/rules.md "Hooks"). Each check takes the hook's tool input and a Places, and returns
 the one-line reason to deny, or None to allow. Every reason names the rule doc it enforces.
 
-  gate_files     Edit/Write/MultiEdit/NotebookEdit or a Bash write or delete of the gate's files (the baseline, the
-                 wrapper, the gate's crate) or a write into its cache folder; any --allow-raise, and any abbreviation of
+  gate_files     Edit/Write/MultiEdit/NotebookEdit or a Bash write or delete of the gate's files (the exceptions
+                 file, the wrapper, the gate's crate) or a write into its cache folder; any --allow-raise, and any abbreviation of
                  it given to the gate (docs/ops/rules.md "No working around the gate")
   checkouts      git checkout/switch/pull/reset/rebase/merge/stash/restore in a served test-place checkout, or a
                  checkout, switch, restore or stash that changes the main checkout's studio/ (docs/ops/rojo.md)
@@ -23,10 +23,10 @@ import re
 from code_writes import Target, python_targets
 from shell_parse import SHELLS, WRITE_REDIRECTS, Command, parse, resolve
 
-# The gate's own files, by their repo paths (the gate names its baseline in tools/rs/gate/src/baseline.rs's BASELINE;
-# guard_test checks they agree). Writes and deletes of PROTECTED_FILES and of anything under PROTECTED_DIRS are denied;
+# The gate's own files, by their repo paths (the gate names its exceptions file, the raises the user accepted, in
+# tools/rs/gate/src/exceptions.rs's EXCEPTIONS; guard_test checks they agree). Writes and deletes of PROTECTED_FILES and of anything under PROTECTED_DIRS are denied;
 # of WRITE_ONLY_PATHS and anything under them only writes are (deleting a cache entry or a build costs only a re-run).
-BASELINE = "studio/gates/code_quality_baseline.json"
+EXCEPTIONS = "studio/gates/code_quality_exceptions.txt"
 GATE_WRAPPER = "tools/rs/bin/code_quality"   # every caller's command for the gate: it builds and runs the binary
 GATE_CRATE = "tools/rs/gate"                 # the gate's source, constants, build.rs, tests and parity scripts
 GATE_CACHE = "cache/gate"                    # the gate's entries in the shared cache, at the main checkout's root
@@ -36,10 +36,9 @@ GATE_PACKAGE = "gate"                        # its Cargo package
 # the per-checkout links the wrapper runs (its TREES_DIR).
 SHARED_TARGET = "moonlight-rs-target"
 GATE_BUILDS = (f"{SHARED_TARGET}/release/{GATE_BINARY}", f"{SHARED_TARGET}/{GATE_BINARY}-trees")
-PROTECTED_FILES = (BASELINE, GATE_WRAPPER)
+PROTECTED_FILES = (EXCEPTIONS, GATE_WRAPPER)
 PROTECTED_DIRS = (GATE_CRATE,)
 WRITE_ONLY_PATHS = (GATE_CACHE, *GATE_BUILDS)
-MERGE_SUBCOMMAND = "merge-baseline-lower"  # the gate's baseline merge (tools/rs/gate/src/merge.rs's SUBCOMMAND)
 ALLOW_RAISE = "--allow-raise"
 SELF_TEST = "--self-test"
 OPTION_VALUE = "="
@@ -52,7 +51,7 @@ MJOB = "mjob"
 MJOB_RUN = "run"
 MJOB_GATE_CHECK = "gate"
 # Text that names a protected path in code: a file's name, or a folder's last two parts; DELETE_MENTIONS for a delete.
-DELETE_MENTIONS = (os.path.basename(BASELINE), "bin/" + GATE_BINARY, "rs/" + GATE_PACKAGE)
+DELETE_MENTIONS = (os.path.basename(EXCEPTIONS), "bin/" + GATE_BINARY, "rs/" + GATE_PACKAGE)
 MENTIONS = (*DELETE_MENTIONS, GATE_CACHE, *(path.split("/", 1)[1] for path in GATE_BUILDS))
 # A mention counts only as whole path parts: no path-name character touches either end, so "rs/gate" matches
 # "tools/rs/gate/src" and 'rs/gate' but not "study/gate.rs/gate" or "rs/gate.rs".
@@ -279,9 +278,8 @@ RAISE_REASON = (f"Blocked: {ALLOW_RAISE} (or an abbreviation of it) records rais
 
 
 def _gate_reason(what: str) -> str:
-    return (f"Blocked: {what} ({GATE_RULE}). The baseline changes only by a downward "
-            f"`{GATE_WRAPPER} --rebaseline` or, in a merge conflict, `{GATE_WRAPPER} {MERGE_SUBCOMMAND} <ours> "
-            f"<theirs> <out>`; a raise or a gate change is the user's call, through the director.")
+    return (f"Blocked: {what} ({GATE_RULE}). Only the user changes the gate's files: a raise (a line of "
+            f"{EXCEPTIONS}) or a gate change is the user's call, through the director.")
 
 
 def _abbreviates(word: str, option: str) -> bool:
@@ -304,10 +302,8 @@ def _names_gate_package(opts: list[str]) -> bool:
 
 
 def _gate_args(cmd: Command) -> list[str] | None:
-    """The gate's arguments when cmd runs the gate (_gate_run_args), else None; the merge route (MERGE_SUBCOMMAND)
-    isn't a gate run: it is quick, and writes the <out> it is given."""
-    args = _gate_run_args(cmd)
-    return None if args is not None and args[:1] == [MERGE_SUBCOMMAND] else args
+    """The gate's arguments when cmd runs the gate (_gate_run_args), else None."""
+    return _gate_run_args(cmd)
 
 
 def _gate_run_args(cmd: Command) -> list[str] | None:

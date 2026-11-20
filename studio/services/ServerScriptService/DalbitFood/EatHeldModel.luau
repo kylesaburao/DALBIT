@@ -1,19 +1,29 @@
 --!strict
 -- The held model in the hand (part of Eat; phase 6b1, brief 22 A6; brief 31 B0): the Roblox side of holding. Holding a
 -- glass or a bottle builds a server copy of its entry from its recipe's full (TableDetail), welded in the hand as Model
--- <Eat.HeldName> carrying TableKey and ItemId, and marks the entry Held (the clients hide theirs); food rides its
--- utensil, built as the Utensil is (HeldUtensil: the chopsticks or the tongs a pair, the spoon a handle and bowl), with
--- a morsel coloured from its dish. It owns the bookkeeping of which entry is held by whom and as which
--- copy.
---   A carried portion (an entry standing as EatNames.KIND.Morsel: a morsel, side, wrap or spoonful laid on a plate or
--- minted for a Tool) rides its utensil as a real piece of its dish (brief 37 answer 145): its entry's recipe built as
--- the table draws it (TableDetail's full: FoodRecipes' Morsel, Side and Wrap), fitted to Kit.Food.Eat.Morsel's longest
--- side (never made larger), at the utensil's tip as a Model named EatNames.PART.Morsel. A dish in the bare hand (a
--- banchan, a stew, a grill piece) shows a plain morsel coloured from its dish (morselLook).
+-- <Eat.HeldName> carrying TableKey and ItemId, and marks the entry Held (the clients hide theirs); food rides the
+-- chopsticks (brief 74 item 35: they hold every food; HeldTools.chopsticks, the holder's cosmetic or the house pair),
+-- with the item's own model at their tips. It owns the bookkeeping of which entry is held by whom and as which copy.
+--   The item at the tips (brief 37 answer 145; brief 74 item 35) is the recipe of what it is carried as, built as the
+-- table draws it (TableDetail's full), at the utensil's tip as a Model named EatNames.PART.Morsel. A morsel-sized
+-- item (a Morsel or Side recipe: a morsel, a side, a spoonful) is fitted to Kit.Food.Eat.Morsel's longest side (never
+-- made larger), the tips at its centre; a grill piece of any length (a platter's strip, a whole or cut grill Piece), a
+-- leaf and a wrap (the Piece, Leaf and Wrap recipes) keep their own size, the tips pinching them near their low end along
+-- their longest axis (Kit.Food.Eat.TipGripShare of it in), the rest reaching out from there.
+-- By its source: an entry standing as EatNames.KIND.Morsel (a morsel,
+-- side or wrap laid on a plate or minted for a Tool) or as a taken grill piece (Eat.Piece) is its own recipe on its own
+-- attributes; a platter's strip (KIND.Meat) is a Piece on the raw strip's Grill attributes (the platter's cut and class,
+-- no seconds, Frozen); any other dish gives what its Hand.ITEM kind lays as (world.laidOf, EatHandWorld's: a
+-- banchan or plate a Morsel, a grill side a Side by its Class, a stew's spoonful a Morsel, a leaf a Leaf), with the
+-- source's Seed. Where nothing builds (no kind given and no own model, or a recipe that builds nothing) a plain morsel
+-- coloured from its dish shows (morselLook), warned once.
 --
 --   EatHeldModel.install(world, m)   adds to EatWorld's world: copies ([entry] = its held copy), holders ([entry] = the
 --       character), holderOf(entry), setFill(entry, f) (the entry's Fill, shown on its copy), hold(char, entry) ->
---       entry?, holdFood(char, source, utensil?) -> the utensil's Model? (a Hand.UTENSIL; the chopsticks when nil),
+--       entry?, holdFood(char, source, utensil?, kind?) -> the chopsticks' Model? (HeldTools.chopsticks by
+--       world.flairOf(char), when ToolActs has set it; the item at the tips by kind, a Hand.ITEM; utensil kept for the
+--       callers' shape), holdWhole(char, entry, utensil?, kind?) -> entry? (holdFood's pair as the entry's held copy, as
+--       hold's: the entry Held, release and consume take the pair with it; a lifted grill piece's),
 --       release(char, record),
 --       consume(entry), rebuild(entry) -> boolean (the held copy built again from its entry); the bites (EatFood's):
 --       setBitesLeft(char, left?) (Hand.ATTR.BitesLeft, C3), trimHeld(char, scale) -> shown (the held food at that
@@ -23,8 +33,9 @@
 --       number? (Hand.ATTR.EntryBitesLeft: a half-eaten food's bites left on its entry); m is EatWorld.new's, with Hand
 --       (ReplicatedStorage.DalbitFood.Hand) when the hand is wired: a held glass's or bottle's Fill is also the
 --       holder's Hand.ATTR.Fill (HeldFill, C3)
---   The tools' (brief 37, brief 40): toolModel(entry, utensil?, kind) -> Model? (a carried item's visible copy, built
---       loose for its Tool: the entry's recipe's full, or with a utensil the morsel on that pair; named Eat.HeldName,
+--   The tools' (brief 37, brief 40): toolModel(entry, utensil?, kind, flairId?) -> Model? (a carried item's visible
+--       copy, built loose for its Tool: the entry's recipe's full, or with a utensil the morsel on the chopsticks, the
+--       owner's cosmetic by flairId; named Eat.HeldName,
 --       unanchored and weightless, not yet in a hand; Kit.Food.Tools.HeldScale times its table size, the utensil kept
 --       its size (HeldSize.set), before any bite records a full size; its grip box and its Hand.ITEM kind kept on it
 --       once, as built: Kit.Food.Tools' GripAttribute, GripSizeAttribute, GripKindAttribute);
@@ -37,6 +48,10 @@
 --       Kit.Npc.Anim, else the arm hanging. Each grip replaces the last weld and reads only what the build kept, so
 --       every equip seats it alike; false, warned, with no hand, PrimaryPart or grip attributes);
 --       letGo(char, entry) (the copy off the hand and the entry no longer held, the copy kept for the Tool);
+--       gripSeat(char, model, gear, left?) -> boolean (a seat Tool's model, the seated CHOPSTICKS or SCISSORS of brief 74
+--       item 35, welded at the hand as gripModel welds a copy, by its gear's Kit.Food.Tools.Grip row, with no entry held:
+--       its grip box and the gear kept on it the first time; false, warned, with no part or hand) and
+--       letGoSeat(char, model) (that model off the hand, kept for its Tool);
 --       toolLook(model, kind) -> Model? (a model built elsewhere, a given drink's, made ready as toolModel's copy);
 --       toolScale(model, scale) -> boolean (a Tool's copy at that scale of its table size, HeldSize.set: 1 for a dropped
 --       item; false, warned, when it can't be). Whichever model the character holds, a Tool's or one under the
@@ -47,17 +62,22 @@
 --       as offline, the right), at the hanging-arm offset (GripDown, GripOut) from the hand's fist (ToolGrip.offset:
 --       its grip attachment, else its centre).
 -- Values: Kit.Food.Eat (GripPart, GripPartR6, GripPartLeft, GripPartLeftR6, GripAttachment, GripAttachmentLeft,
--- GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel), Kit.Food.Hand.Tools, Kit.Food.Hand.Arm,
--- Kit.Food.Hand.LeftHandedAttr, Kit.Food.Setting.Pieces.Spoon (the held spoon's bowl),
--- Kit.Food.Detail.Attr, Kit.Food.Tools (UtensilAttribute, GripAttribute, GripSizeAttribute, GripKindAttribute,
+-- GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel),
+-- Kit.Food.Hand.Arm, Kit.Food.Hand.LeftHandedAttr, Kit.Food.Detail.Attr, Kit.Food.Tools (UtensilAttribute, GripAttribute, GripSizeAttribute, GripKindAttribute,
 -- ScaleAttribute, FullSizeAttribute, FullAtAttribute, HeldScale, Grip, HoldPose, Anims), Kit.Npc.Anim, FoodModels.ATTR
 -- (RelCF, FullH), Kit.Finish (Banchan, Stew), Kit.Food.Table.CutKind and Kit.Food.Grill.
 local EatNames = require("./EatNames")
 local HeldSize = require("./HeldSize")
-local HeldUtensil = require("./HeldUtensil")
+local HeldTools = require("./HeldTools")
 local ToolGrip = require("./ToolGrip")
 
-local KIND, PART = EatNames.KIND, EatNames.PART
+local KIND, PART, RECIPE = EatNames.KIND, EatNames.PART, EatNames.RECIPE
+
+-- Grill.Piece.len of a strip not yet cut: the whole of its length (the Piece type's own definition of the share)
+local WHOLE_STRIP = 1
+
+-- the axes of a Vector3, by index
+local AXES = table.freeze({ "X", "Y", "Z" })
 
 -- Roblox's class names read here
 local CLASS = table.freeze({ Part = "BasePart", Attachment = "Attachment" })
@@ -347,7 +367,7 @@ function EatHeldModel.install(world: any, m: any)
 			local piece = Grill.decode(source:GetAttributes())
 			local cutKind = if piece ~= nil then Kit.Food.Table.CutKind[piece.cls] else nil
 			if piece ~= nil and cutKind ~= nil then
-				local stage, fraction = Grill.stage(piece, piece.down, piece.downAt, Kit.Food.Grill)
+				local stage, fraction = Grill.stage(piece, piece.since, Kit.Food.Grill)
 				local color, material = FoodModels.tone(cutKind, stage, fraction, source:GetAttribute(A.MeatClass))
 				local enum = Enum.Material:FromName(material)
 				if enum ~= nil then
@@ -363,42 +383,127 @@ function EatHeldModel.install(world: any, m: any)
 		return food[1], food[2]
 	end
 
-	-- a carried portion's piece, built by its entry's recipe as the table draws it; nil for any other source, and
-	-- (warned) for a portion whose recipe builds nothing
-	local function portionPiece(source: Entry): Inst?
-		if world.kindOf(source) ~= KIND.Morsel then
-			return nil
+	-- the raw strip a platter holds, as the Grill's attributes read it: Grill.encode of an uncut (the whole strip's share),
+	-- raw (no seconds), frozen strip of the platter's cut and class, the platter's meat class on it
+	local function stripAttrs(platter: Entry): { [string]: any }
+		local cut = platter:GetAttribute(A.FoodItem)
+		local piece = {
+			id = 0,
+			cut = if type(cut) == "string" then cut else "",
+			cls = platter:GetAttribute(A.Class),
+			since = 0,
+			secs = 0,
+			frozen = true,
+			strip = 0,
+			cutIndex = 0,
+			len = WHOLE_STRIP,
+			slots = Kit.Food.Grill.Strip.Pieces,
+		}
+		local attrs = Grill.encode(piece)
+		attrs[A.FoodKind], attrs[A.FoodItem], attrs[A.MeatClass] = V.Piece, piece.cut, platter:GetAttribute(A.MeatClass)
+		return attrs
+	end
+
+	-- whether the item at the tips keeps its own size, by its recipe: a grill Piece of any length, a leaf and a wrap do;
+	-- a Morsel and a Side (a morsel, a side, a spoonful) are fitted to a morsel
+	local function keepsSize(recipe: string?): boolean
+		return recipe == RECIPE.Piece or recipe == RECIPE.Leaf or recipe == RECIPE.Wrap
+	end
+
+	-- the recipe and attributes of the item at the chopsticks' tips, by what its source is: an entry that already stands as
+	-- its own (a morsel, side or wrap laid, a frozen grill piece) is built as itself; a platter's strip is a raw Piece; any
+	-- other dish gives the portion its Hand.ITEM kind lays as (world.laidOf, EatHandWorld's, when the hand is wired). Each
+	-- is placed at the origin with the source's Seed; nil (no recipe) for a kind that lays as nothing or none given. The
+	-- third value is whether the item keeps its own size (keepsSize), not fitted to a morsel
+	local function tipSpec(source: Entry, kind: string?): (string?, { [string]: any }?, boolean)
+		local sourceKind = world.kindOf(source)
+		local recipe: string?, attrs: { [string]: any }?
+		if sourceKind == KIND.Morsel or sourceKind == V.Piece then
+			recipe, attrs = source:GetAttribute(A.Recipe), TableItems.read(source)
+			return recipe, attrs, keepsSize(recipe)
+		elseif sourceKind == KIND.Meat then
+			recipe, attrs = RECIPE.Piece, stripAttrs(source)
+		elseif kind ~= nil and world.laidOf ~= nil then
+			local from = {
+				item = source:GetAttribute(A.FoodItem),
+				food = source:GetAttribute(A.Food),
+				recipe = source:GetAttribute(A.Recipe),
+			}
+			recipe, attrs = world.laidOf(kind, from)
 		end
-		local recipe = source:GetAttribute(A.Recipe)
+		if attrs ~= nil then
+			attrs[A.Pivot], attrs[A.Seed] = CFrame.identity, source:GetAttribute(A.Seed)
+		end
+		return recipe, attrs, keepsSize(recipe)
+	end
+
+	-- the item's own piece, built by its recipe as the table draws it, and whether it keeps its own size (tipSpec's); nil
+	-- (warned, with why) when none builds
+	local function tipPiece(source: Entry, kind: string?): (Inst?, boolean)
+		local recipe, attrs, keeps = tipSpec(source, kind)
 		local def = TableDetail.recipe(recipe)
-		local ok, built = false, nil
-		if def ~= nil then
-			ok, built = pcall(def.full, nil, TableItems.read(source), source)
+		local ok, built = false, "no recipe for it"
+		if def ~= nil and attrs ~= nil then
+			ok, built = pcall(def.full, nil, attrs)
 		end
 		if ok and typeof(built) == "Instance" and #parts(built) > 0 then
-			return built
+			return built, keeps
 		elseif ok and typeof(built) == "Instance" then
 			built:Destroy()
 		end
+		local why = if ok then "it builds nothing" else tostring(built)
 		warnOnce(
-			"piece" .. tostring(recipe),
-			"a " .. tostring(recipe) .. " portion builds no piece: a plain morsel shows"
+			"piece" .. tostring(recipe) .. tostring(kind),
+			"a "
+				.. tostring(kind)
+				.. " of a "
+				.. tostring(world.kindOf(source))
+				.. " source, recipe "
+				.. tostring(recipe)
+				.. ": "
+				.. why
+				.. "; a plain morsel shows"
 		)
-		return nil
+		return nil, false
 	end
 
-	-- the piece at the utensil's tip, no longer than a morsel's longest side, named PART.Morsel: each part's full size
-	-- and place about the tip kept on it, and the tip's place on the utensil's held part kept on the piece (fullAtAttr),
-	-- so a trim scales the whole piece about the tip
-	local function mount(piece: Inst, model: Inst, tip: any, primary: Inst)
+	-- where the tips pinch a piece that keeps its own size, in its pivot's space: its parts' box's centre, but along its
+	-- longest axis V.TipGripShare of that side in from the low end
+	local function endGrip(list: { Inst }, pivot: any): any
+		local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+		for _, p in list do
+			local at, half = pivot:ToObjectSpace(p.CFrame).Position, p.Size * 0.5
+			for i, axis in AXES do
+				lo[i], hi[i] = math.min(lo[i], at[axis] - half[axis]), math.max(hi[i], at[axis] + half[axis])
+			end
+		end
+		local long = 1
+		for i = 2, #AXES do
+			long = if hi[i] - lo[i] > hi[long] - lo[long] then i else long
+		end
+		local g = {}
+		for i = 1, #AXES do
+			g[i] = if i == long then lo[i] + (hi[i] - lo[i]) * V.TipGripShare else (lo[i] + hi[i]) / 2
+		end
+		return Vector3.new(g[1], g[2], g[3])
+	end
+
+	-- the piece at the utensil's tip, named PART.Morsel: each part's full size and place about the tip kept on it, and
+	-- the tip's place on the utensil's held part kept on the piece (fullAtAttr), so a trim scales the whole piece about
+	-- the tip. A piece that keeps its own size (`keeps`: a strip, a leaf, a wrap) is gripped by its end (endGrip); any
+	-- other is no longer than a morsel's longest side, the tips at its centre
+	local function mount(piece: Inst, model: Inst, tip: any, primary: Inst, keeps: boolean)
 		local M = V.Morsel
 		local extent = piece:GetExtentsSize()
 		local longest, fit = math.max(extent.X, extent.Y, extent.Z), math.max(M.L, M.W, M.H)
-		local k = if longest > fit then fit / longest else 1
+		local k = if keeps or longest <= fit then 1 else fit / longest
 		local pivot = piece:GetPivot()
-		for _, p in parts(piece) do
+		local list = parts(piece)
+		local grip = if keeps then endGrip(list, pivot) else Vector3.zero
+		for _, p in list do
 			local rel = pivot:ToObjectSpace(p.CFrame)
-			local at = rel.Rotation + rel.Position * k
+			local from = rel.Position
+			local at = rel.Rotation + Vector3.new((from.X - grip.X) * k, (from.Y - grip.Y) * k, (from.Z - grip.Z) * k)
 			p.Size = p.Size * k
 			p.CFrame = tip * at
 			p.Anchored = true
@@ -410,77 +515,78 @@ function EatHeldModel.install(world: any, m: any)
 		piece.Parent = model
 	end
 
-	-- the utensils' sizes HeldUtensil.shape chooses from: the chopsticks, Kit.Food.Hand.Tools' rows, the table spoon's
-	-- bowl, and Hand.UTENSIL's names when the hand is wired
-	local utensilSizes: HeldUtensil.Sizes = {
-		chopsticks = V.Chopsticks,
-		tools = Kit.Food.Hand.Tools,
-		bowl = Kit.Food.Setting.Pieces.Spoon,
-		names = if m.Hand ~= nil then m.Hand.UTENSIL else nil,
-	}
-
-	-- the food on its utensil at `base` (its foot): the utensil as HeldUtensil.shape makes it for `utensil` (a
-	-- Hand.UTENSIL; the chopsticks when nil), its parts marked as the utensil's; then a portion's piece, else the plain
-	-- morsel, at its tip; its pivot is the base
-	local function utensilModel(source: Entry, utensil: string?, base: any): (Inst, Inst)
-		local shape, M = HeldUtensil.shape(utensil, utensilSizes), V.Morsel
-		local model = Instance.new("Model")
-		local function part(name: string, size: any, at: any, material: any, color: any): Inst
+	-- the food on the chopsticks at `base` (their foot; brief 74 item 35: the chopsticks hold every food):
+	-- HeldTools.chopsticks (the holder's CHOPSTICKS cosmetic by flairId, else the house pair; its length along base's
+	-- -z, Kit.Food.Eat.Chopsticks L long), every part marked here as the utensil's; then the item's own piece (tipPiece,
+	-- by the Hand.ITEM `kind` it is carried as), else the plain morsel, at their tip. Its PrimaryPart is the pair's
+	-- largest part and its pivot the base
+	local function utensilModel(source: Entry, base: any, flairId: string?, kind: string?): (Inst, Inst)
+		local M = V.Morsel
+		local model = HeldTools.chopsticks(flairId)
+		local stick = largest(model)
+		-- each part moved from the pair's pivot to the base (a Model's pivot is its PrimaryPart's once set, below)
+		local from = model:GetPivot()
+		for _, p in parts(model) do
+			p.CFrame = base * from:ToObjectSpace(p.CFrame)
+			p:SetAttribute(utensilAttr, true) -- the pair, not the food (the hotbar's picture leaves it out)
+		end
+		local tip = base * CFrame.new(0, 0, -V.Chopsticks.L)
+		-- the plain morsel at the tip, coloured from its dish
+		local function plain(): Inst
+			local material, color = morselLook(source)
 			local p = Instance.new("Part")
-			p.Name = name
-			p.Size = size
-			p.CFrame = at
+			p.Name = PART.Morsel
+			p.Size = Vector3.new(M.W, M.H, M.L)
+			p.CFrame = tip
 			p.Material, p.Color = material, color
-			p.Anchored = true
 			p.Parent = model
 			return p
 		end
-		local L, W, finish = shape.length, shape.width, shape.finish
-		local stick: Inst? = nil
-		for _, s in shape.sticks do
-			local p = part(s.name, Vector3.new(W, W, L), base * CFrame.new(s.across, 0, -L / 2), finish[1], finish[2])
-			p:SetAttribute(utensilAttr, true)
-			stick = p
-		end
-		local primary: Inst = stick
-		local tip = base * CFrame.new(0, 0, -L)
-		local bowl = shape.bowl
-		if bowl ~= nil then
-			-- a disc lying flat at the tip, its top level with it, so the food sits in it
-			local t, r = bowl.thickness, bowl.radius
-			local p = part(
-				bowl.name,
-				Vector3.new(t, 2 * r, 2 * r),
-				tip * CFrame.new(0, -t / 2, 0) * CFrame.Angles(0, 0, math.pi / 2),
-				finish[1],
-				finish[2]
-			)
-			p.Shape = Enum.PartType.Cylinder
-			p:SetAttribute(utensilAttr, true)
-		end
-		local piece = portionPiece(source)
-		if piece ~= nil then
-			mount(piece, model, tip, primary)
+		local primary: Inst
+		if stick == nil then
+			warnOnce("noSticks", "the held chopsticks have no part: a plain morsel is held alone")
+			primary = plain()
 		else
-			local material, color = morselLook(source)
-			part(PART.Morsel, Vector3.new(M.W, M.H, M.L), tip, material, color)
+			primary = stick
+			local piece, keeps = tipPiece(source, kind)
+			if piece ~= nil then
+				mount(piece, model, tip, primary, keeps)
+			else
+				plain()
+			end
 		end
 		model.PrimaryPart = primary
 		primary.PivotOffset = primary.CFrame:ToObjectSpace(base)
 		return model, primary
 	end
 
-	-- the morsel on its utensil (a Hand.UTENSIL; the chopsticks when nil), in the hand (the left for a LEFT-HANDED
-	-- player)
-	function world.holdFood(char: Diner, source: Entry, utensil: string?): Entry?
+	-- the item on the chopsticks, in the hand (the left for a LEFT-HANDED player): the holder's CHOPSTICKS cosmetic
+	-- (world.flairOf, ToolActs', when wired), else the house pair, the item's own model at the tips by its Hand.ITEM kind
+	-- (none: a plain morsel, warned, unless the source stands as its own). utensil is the held record's
+	-- (Hand.utensilFor's: the chopsticks for every food), kept for the callers' shape
+	function world.holdFood(char: Diner, source: Entry, _utensil: string?, kind: string?): Entry?
 		local left = isLeft(char)
 		local grip = handOf(char, left)
 		if grip == nil then
 			return nil
 		end
-		local model, primary = utensilModel(source, utensil, fromFist(grip, left, { 0, 0, -V.GripOut }))
+		local flairOf = world.flairOf
+		local flairId = if flairOf ~= nil then flairOf(char) else nil
+		local model, primary = utensilModel(source, fromFist(grip, left, { 0, 0, -V.GripOut }), flairId, kind)
 		attach(char, model, grip, primary)
 		return model
+	end
+
+	-- an entry held whole on the chopsticks (a lifted grill piece, frozen): holdFood's pair is its copy, as hold's is, so
+	-- release and consume take the pair with the entry; the entry is Held and its holder the character
+	function world.holdWhole(char: Diner, entry: Entry, utensil: string?, kind: string?): Entry?
+		local model = world.holdFood(char, entry, utensil, kind)
+		if model == nil then
+			return nil
+		end
+		copies[entry], holders[entry] = model, char
+		TableItems.set(entry, { [A.Held] = true })
+		return entry
 	end
 
 	-- a Tool's copy made ready: HeldScale times its table size, then its parts welded, and its grip box and kind kept
@@ -497,10 +603,11 @@ function EatHeldModel.install(world: any, m: any)
 		return model
 	end
 
-	-- a carried item's copy for its Tool, loose: the entry's own copy, or the morsel on that utensil
-	function world.toolModel(entry: Entry, utensil: string?, kind: string): Inst?
+	-- a carried item's copy for its Tool, loose: the entry's own copy (utensil nil), or the morsel on the chopsticks (the
+	-- owner's CHOPSTICKS cosmetic by flairId, else the house pair)
+	function world.toolModel(entry: Entry, utensil: string?, kind: string, flairId: string?): Inst?
 		if utensil ~= nil then
-			local model, primary = utensilModel(entry, utensil, CFrame.identity)
+			local model, primary = utensilModel(entry, CFrame.identity, flairId, kind)
 			return ready(model, primary, kind)
 		end
 		local copy, primary = copyOf(entry)
@@ -563,13 +670,10 @@ function EatHeldModel.install(world: any, m: any)
 	-- a Tool's copy welded at the character's hand (the left when left), where it stays in its Tool; the entry held as
 	-- hold's copy is. False (warned once per reason) when the character has no hand, the copy no PrimaryPart or no grip
 	-- attributes
-	function world.gripModel(char: Diner, entry: Entry, model: Inst, left: boolean?): boolean
-		local primary = model.PrimaryPart
-		if primary == nil then
-			warnOnce("gripPrimary", "a tool's copy has no PrimaryPart: it stays in the Backpack")
-			return false
-		end
-		local grip, seat, why = seatOf(char, model, left == true)
+	-- the copy welded at the hand by seatOf, the last weld replaced; false (warned once per reason) without a hand or
+	-- the grip attributes
+	local function seatAt(char: Diner, model: Inst, primary: Inst, left: boolean): boolean
+		local grip, seat, why = seatOf(char, model, left)
 		if grip == nil or seat == nil then
 			local message = if why == NO_GRIP.Hand
 				then "a character has no hand for a tool's copy"
@@ -583,12 +687,54 @@ function EatHeldModel.install(world: any, m: any)
 		end
 		model:PivotTo(grip.CFrame * seat)
 		weld(grip, primary, PART.HeldGrip)
+		return true
+	end
+
+	function world.gripModel(char: Diner, entry: Entry, model: Inst, left: boolean?): boolean
+		local primary = model.PrimaryPart
+		if primary == nil then
+			warnOnce("gripPrimary", "a tool's copy has no PrimaryPart: it stays in the Backpack")
+			return false
+		end
+		if not seatAt(char, model, primary, left == true) then
+			return false
+		end
 		copies[entry], holders[entry], heldModel[char] = model, char, model
 		TableItems.set(entry, { [A.Held] = true })
 		if m.Hand ~= nil then
 			char:SetAttribute(m.Hand.ATTR.Fill, entry:GetAttribute(A.Fill))
 		end
 		return true
+	end
+
+	-- a seat Tool's model (the seated CHOPSTICKS or SCISSORS, brief 74 item 35) welded at the hand by its gear's
+	-- Kit.Food.Tools.Grip row, with no entry held: made ready once, while it has no PrimaryPart (led by its largest part,
+	-- its pivot kept, its parts welded, its grip box and the gear kept on it as a Tool's copy's), then seated as
+	-- gripModel seats a copy
+	function world.gripSeat(char: Diner, model: Inst, gear: string, left: boolean?): boolean
+		if model.PrimaryPart == nil then
+			local copy, primary = lead(model)
+			if copy == nil or primary == nil then
+				warnOnce("seatPrimary", "a " .. gear .. " seat tool has no part: it stays in the Backpack")
+				return false
+			end
+			weldParts(copy, primary)
+			local centre, size = HeldSize.box(copy, sizeNames)
+			copy:SetAttribute(gripAttr, CFrame.new(centre))
+			copy:SetAttribute(gripSizeAttr, size)
+			copy:SetAttribute(gripKindAttr, gear)
+		end
+		local primary = model.PrimaryPart
+		return primary ~= nil and seatAt(char, model, primary, left == true)
+	end
+
+	-- a seat Tool's model off the hand, kept for its Tool
+	function world.letGoSeat(_char: Diner, model: Inst)
+		local primary = model.PrimaryPart
+		local w = if primary ~= nil then primary:FindFirstChild(PART.HeldGrip) else nil
+		if w ~= nil then
+			w:Destroy()
+		end
 	end
 
 	-- the Tool's copy off the hand (kept for its Tool), and the entry no longer held

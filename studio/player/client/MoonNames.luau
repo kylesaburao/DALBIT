@@ -85,6 +85,7 @@ MoonNames.Tab = table.freeze({
 	Stats = "Stats",
 	Goals = "Goals",
 	Events = "Events",
+	Wraps = "Wraps",
 	Vip = "Vip",
 })
 

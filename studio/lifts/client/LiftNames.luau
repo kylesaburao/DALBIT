@@ -11,7 +11,7 @@
 --                          -- LiftRequest, Workspace.Dalbit.Building, a core's Doors model, the HUD's frames
 --   LiftNames.Class.<c>    -- Roblox class names the scripts find children by or test with IsA
 --   LiftNames.Attr.<a>     -- attributes: a car state's (Cars.<car>), a leaf's, a display's, a call panel's and LED's
---   LiftNames.Config.<c>   -- Config's attributes (Kit.Lifts' entries by their names, and HeldOff, HeldLit)
+--   LiftNames.Config.<c>   -- Config's attributes (Kit.Lifts' entries by their names, and HeldOff, HeldLit, Moving)
 --   LiftNames.Published    -- the Kit.Lifts entries Config carries by their own names, in order
 --   LiftNames.Prefix.<p>   -- the prefixes of names built per floor, way or key
 --   LiftNames.Suffix.<s>   -- the suffixes of names built from another name
@@ -62,6 +62,8 @@ LiftNames.Module = table.freeze({
 	Ride = "LiftRide",
 	Prompts = "LiftPrompts",
 	Load = "LiftLoad",
+	Glide = "Glide",
+	LiftGlide = "LiftGlide",
 })
 
 LiftNames.Inst = table.freeze({
@@ -125,6 +127,10 @@ LiftNames.Attr = table.freeze({
 	DoorFrom = "DoorFrom",
 	DoorDuration = "DoorDuration",
 	Calls = "Calls",
+	Kind = "Kind", -- how the car rides (Kit.Lifts.Kind's), set once with Bank
+	GlideSoft = "GlideSoft", -- a moving car's soft start and stop (Kit.Lifts.Park.Soft), set once with Bank
+	GlideFrom = "GlideFrom", -- a moving car's pivot at the ride's start and end (CFrames), while it rides
+	GlideTo = "GlideTo",
 	-- a leaf's, a held strip's, a display's
 	LiftCar = "LiftCar",
 	LiftFloor = "LiftFloor",
@@ -158,6 +164,8 @@ LiftNames.Config = table.freeze({
 	LoadQuietMost = "LoadQuietMost",
 	HeldOff = "HeldOff",
 	HeldLit = "HeldLit",
+	Folder = "Folder", -- Workspace's folder of cars and landings (Kit.Lifts.Folder)
+	Moving = "Moving", -- the Kind a moving car's state carries (Kit.Lifts.Kind.Moving)
 	-- Kit.Lifts.Hud's and Kit.Lifts.Rumble's entries the client reads by name
 	DisplayOrder = "DisplayOrder",
 	LoadingText = "LoadingText",
@@ -206,6 +214,7 @@ LiftNames.Published = table.freeze({
 	C.HallsName,
 	C.LoadQuiet,
 	C.LoadQuietMost,
+	C.Folder,
 })
 
 LiftNames.Prefix = table.freeze({

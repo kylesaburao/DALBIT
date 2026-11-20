@@ -37,11 +37,16 @@ checklist in the brief that asked for this run. Then follow this list.
   `workspace:GetServerTimeNow()` or `DateTime` and report the raw numbers. Never conclude from clock comparisons
   (`os.clock` against wall time, an unfocused Studio) that the server is falling behind, physics is throttled or game
   time ran slow.
+- **PlayKit** (`ServerStorage.DalbitPlayKit`, each module's header is its contract): `PlayKit.open()` first (it lists the
+  server's errors with Studio's noise dropped), `PlayKit.stageClient()` before a client tool, `PlayKit.log()` for the
+  console since the mark and `PlayKit.close()` last (it undoes every tool's change). Other tools: `PlayKitProbe`
+  (attrs, prompt, music, lift, cueLog, kit), `PlayKitRec` (a bounded sampler), `PlayKitSky`, `PlayKitHud`.
 - Force rare events from a server script (a visit, an order, a flare-up) rather than waiting for chance.
-- **Unseat before any teleport:** set `Humanoid.Sit = false` and wait a frame, or teleport only while
+- **Unseat before any teleport:** `PlayKitGo.go(key)` or `.to(x, y, z)` (`.list()` names the keys) unseats, moves and
+  streams for you; by hand set `Humanoid.Sit = false` and wait a frame, or teleport only while
   `Humanoid.SeatPart == nil`. A seated character's SeatWeld carries its Seat with a `PivotTo` or CFrame write, so an
   anchored Seat gets moved (gust-hall's TestPlace Play, 2026-11-13: Bench_210's Seat followed the character).
-- A run that touches a screen captures every state the change affects, at desktop and phone (844 x 390), saved under `docs/*-captures/`, and says what each shows (`docs/ops/ui-loop.md` stage 4). Phone is always possible: on the Play client set `LocalPlayer:SetAttribute(Kit.Display.ViewportOverrideAttribute, Vector3.new(844, 390, 1))` and clear it before the stop (`docs/ops/ui-loop.md` "Phone captures in Studio"); never report a phone capture as impossible. Other captures only when the brief asks.
+- A run that touches a screen captures every state the change affects, at desktop and phone (844 x 390), saved under `docs/*-captures/`, and says what each shows (`docs/ops/ui-loop.md` stage 4). Phone is always possible: `PlayKitView.viewport("phone")` on the Server (`PlayKit.close()` restores it; `docs/ops/ui-loop.md` "Phone captures in Studio"); never report a phone capture as impossible. Other captures only when the brief asks.
 - No FPS, frame-time or MicroProfiler checks.
 
 **Finishing**
@@ -54,6 +59,6 @@ checklist in the brief that asked for this run. Then follow this list.
 - anything skipped and why;
 - the model that ran it.
 - **Error gate first** (the user, 2026-11-09: "Play test runs need to confirm no errors before they spend time running a
-  playtest. I shouldn't need to surface these issues"): read the Client and Server console right after Play starts and
+  playtest. I shouldn't need to surface these issues"): read the Server and Client logs (`PlayKit.open()`, then `PlayKit.log()` on the Server and `PlayKitClient.log()` on the Client after `PlayKit.stageClient()` (Studio's noise dropped)) right after Play starts and
   again once in the area under test; any game-script error stops the run at once and is reported with its trace, every
   item NOT RUN. Whoever lands a change that goes live checks the same right away, before reporting it live.

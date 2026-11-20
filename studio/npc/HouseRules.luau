@@ -66,7 +66,8 @@
 --       club's flush door (CLUB_DOOR, in the bar-lounge wall at INT_X), gap into the vestibule, rows stepping on east
 --   HouseRules.area(zone, y, cfg)      -- the service area of a table in zone whose centre is at plan y: cfg.Areas splits
 --       a zone at a plan y into a south and a north area; any other zone is its own area
---   HouseRules.covered(roster)         -- the set of service areas some server covers (a roster entry's zones)
+--   HouseRules.covered(roster, empty)  -- the set of service areas some server covers (a roster entry's zones); the
+--       entries in empty (a set keyed by entry: a post whose body could not be built) cover none
 --   HouseRules.interleave(a, b)        -- a's and b's items taken by turns (a first), the longer list's rest after
 --   HouseRules.walla(seated, seats, cfg) -- { [walla zone] = level 0..1 }: cfg.Walla lists each walla zone's seat zones;
 --       the level is the zone's seated count over cfg.WallaFull of its seats, at most 1 (0 with no seats)
@@ -109,6 +110,10 @@
 --       the club, coming back: "Party" when its want is no longer that walk's (mine false: its party gave it a newer
 --       one, which it carries out), else "Seat" (its party seated with a seat for it), "Club" (its party staying in
 --       the club: it dances again) or "Stand"
+--   HouseRules.lentOver(lentAt, now, limit) -- whether a body lent to the club at lentAt (nil: not lent) has been lent
+--       longer than limit seconds at now, so its party takes it back
+--   HouseRules.lentToReclaim(members, now, limit) -- the members (records with a lent { at } or nil) lent past limit at
+--       now, in order: the bodies Visit.reclaim takes back
 --   HouseRules.ahead(post)             -- the plan point a stud ahead of post { x, y, yaw } (Plan's posts: yaw counter-
 --       clockwise from north, FACE_N 0 and FACE_W 90): the point it faces, as a post's toward
 --   HouseRules.clubRoom(members, free) -- a celebrity visit's places in its ECLIPSE leg: member k's set ("Vip", a
@@ -512,9 +517,12 @@ function HouseRules.area(zone: string, y: number, cfg): string
 	return if y >= split.y then split.north else split.south
 end
 
-function HouseRules.covered(roster: { any }): { [string]: boolean }
+function HouseRules.covered(roster: { any }, empty: { [any]: boolean }?): { [string]: boolean }
 	local out = {}
 	for _, entry in roster do
+		if empty ~= nil and empty[entry] then
+			continue
+		end
 		for _, area in entry.zones or {} do
 			out[area] = true
 		end
@@ -805,6 +813,21 @@ end
 function HouseRules.ahead(post: { number }): { number }
 	local yaw = math.rad(post[3])
 	return { post[1] - math.sin(yaw), post[2] + math.cos(yaw) }
+end
+
+function HouseRules.lentOver(lentAt: number?, now: number, limit: number): boolean
+	return lentAt ~= nil and now - lentAt > limit
+end
+
+function HouseRules.lentToReclaim(members: { any }, now: number, limit: number): { any }
+	local due = {}
+	for _, m in members do
+		local lent = m.lent
+		if lent ~= nil and HouseRules.lentOver(lent.at, now, limit) then
+			table.insert(due, m)
+		end
+	end
+	return due
 end
 
 function HouseRules.rejoin(mine: boolean, seated: boolean, clubStay: boolean): string

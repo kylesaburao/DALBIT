@@ -43,6 +43,8 @@ const FOOD: &str = "studio/services/ReplicatedStorage/DalbitFood";
 /// The bars' rules and the champagne tower's model.
 const BAR_MODULES: [&str; 2] = ["BarRules", "BarModels"];
 const BARS: &str = "studio/services/ServerScriptService/DalbitBars";
+/// The street sound names the context scripts read (ReplicatedStorage.DalbitSound.StreetSoundNames).
+const STREET_SOUND_NAMES: &str = "studio/sound/client/StreetSoundNames.luau";
 /// The context constructors, and SKY GATE's park page's stand-in the context check sets in DalbitContext.
 const CONTEXT: &str = "studio/context";
 const PARK_FIXTURE: &str = "studio/context/tests/skygatepark_fixture.luau";
@@ -89,6 +91,7 @@ fn paths(repo: &Path) -> Result<Vec<String>> {
     paths.extend(NPC_MODULES.map(|name| format!("{NPC}/{name}.{LUAU_EXT}")));
     paths.extend(FOOD_MODELS.map(|name| format!("{FOOD}/{name}.{LUAU_EXT}")));
     paths.extend(BAR_MODULES.map(|name| format!("{BARS}/{name}.{LUAU_EXT}")));
+    paths.push(STREET_SOUND_NAMES.to_owned());
     let mut context = luau_in(repo, CONTEXT)?;
     context.sort();
     paths.extend(context);
@@ -124,13 +127,14 @@ pub fn entries(repo: &Path) -> Result<Vec<String>> {
 }
 
 /// The chunk luau runs: build_mock_test.luau in a function whose arguments are the sources and, when a harness is
-/// given, `{ harness = <long string>, gate = <long string> }`.
+/// given, `{ harness = <long string>, gate = <long string>, build = false }`: the harness runs on the mock without the
+/// whole Building built (the mock's `EXTRA.build`), which the drivers that use it don't need.
 pub fn bundle(repo: &Path, extra: Option<(&str, &str)>) -> Result<String> {
     let test = read_text(&repo.join(MOCK_TEST))?;
     let mut args = format!("{TABLE_OPEN}{}{TABLE_CLOSE}", entries(repo)?.join(ENTRY_JOIN));
     if let Some((harness, gate)) = extra {
         args.push_str(&format!(
-            ", {{ harness = {}, gate = {} }}",
+            ", {{ harness = {}, gate = {}, build = false }}",
             long_string(harness),
             long_string(gate)
         ));

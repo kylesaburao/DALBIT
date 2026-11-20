@@ -3,7 +3,7 @@
 //! lock's holder, each recording its calls (the holder prints land.sh's own LANDING_TAKEN and holds until its stdin
 //! ends, so the real mhold and the machine's landing queue are never touched). The driver sources land.sh's functions
 //! (every line before its trap loop) and points its tool constants at the stubs, as `land_rebaseline_test` does; the
-//! real gate and baseline are never run or touched. The summary's two docs-only lines are read from land.sh rather
+//! real gate is never run. The summary's two docs-only lines are read from land.sh rather
 //! than copied.
 //!
 //! - `a_docs_only_range_lands_with_no_gate_or_suites`: a range of docs/ .md files lands (origin's main is the branch
@@ -30,9 +30,6 @@ use std::process::Command;
 /// land.sh's names for the summary's docs-only lines, whose values the test reads.
 const SUITES_KEY: &str = "DOCS_SUITES_LINE=";
 const GATE_KEY: &str = "DOCS_GATE_LINE=";
-/// The fixture's baseline: a path of the fixture's own, never the gate's.
-const BASELINE: &str = "gates/fixture_baseline.json";
-const BASELINE_TEXT: &str = "{\"studio/x/Old.luau\": 2}\n";
 const OLD_FILE: &str = "studio/x/Old.luau";
 /// A docs folder of one file on main, and one that keeps another file.
 const LONE_DOC: &str = "docs/lone/only.md";
@@ -68,12 +65,8 @@ land "$@"
 
 /// Each stub's first line: its arguments appended to `<its name>.calls` beside the stubs folder.
 const RECORD: &str = "#!/bin/zsh\nprint -r -- \"$*\" >> ${0:h:h}/${0:t}.calls\n";
-/// The gate: rewrites the baseline's same bytes and passes, in the gate's own lines.
-const GATE_BODY: &str = r#"b=gates/fixture_baseline.json
-print -r -- '{"studio/x/Old.luau": 2}' > $b
-print -r -- "wrote $b"
-print -r -- "RATCHET DOWN ONLY: no count rose and no new file carries debt; 0 entries lowered"
-print -r -- "totals: fixture"
+/// The gate: passes, in the gate's own lines.
+const GATE_BODY: &str = r#"print -r -- "totals: fixture"
 print -r -- "ALL PASS"
 "#;
 /// which_suites: one listed suite, run through the suites stub beside it.
@@ -155,7 +148,7 @@ fn stub(path: &Path, text: &str) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-/// Main holds the baseline, a code file and two docs folders; the branch's one commit makes `changes`.
+/// Main holds a code file and two docs folders; the branch's one commit makes `changes`.
 fn fixture(name: &str, changes: &[Change]) -> Fixture {
     let dir = std::env::temp_dir().join(format!("land-docs-test-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
@@ -164,7 +157,6 @@ fn fixture(name: &str, changes: &[Change]) -> Fixture {
     let wt = dir.join("wt");
     fs::create_dir_all(&main).unwrap();
     git(&main, &["init", "-q", "-b", "main"]);
-    write(&main.join(BASELINE), BASELINE_TEXT);
     write(&main.join(OLD_FILE), "--!strict\nreturn 1\n");
     write(&main.join(LONE_DOC), "# Lone\n");
     write(&main.join(KEPT_DOC), "# Kept\n");
@@ -323,11 +315,7 @@ fn a_mixed_range_runs_the_gate_and_suites() {
         let landing = f.land(&["--dry-run", BRANCH]);
         assert_eq!(landing.code, 0, "{other}: {}", landing.out);
         assert_eq!(f.called(), CHECKS, "{other}: {}", landing.out);
-        assert!(
-            landing.out.contains("gate: ALL PASS (baseline unchanged)"),
-            "{other}: {}",
-            landing.out
-        );
+        assert!(landing.out.contains("gate: ALL PASS"), "{other}: {}", landing.out);
         assert!(
             landing.out.contains("suites: 1 passed, 0 failed"),
             "{other}: {}",

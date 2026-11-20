@@ -1,121 +1,86 @@
 --!strict
--- ProfileMeshes: the Roblox side of the cosmetics' meshes. It builds an item's template from CatalogueMeshes at run time
--- (AssetService:CreateMeshPartAsync for each mesh, AssetService:CreateSurfaceAppearanceAsync for its maps) and holds
--- this machine's one session cache of them (ProfileMeshCache), so the server and each client build an item's template
--- once and ProfileParts clones it for every use.
+-- ProfileMeshes: the Roblox side of the cosmetics' meshes. An item's template is cloned from its Edit-time folder under
+-- ReplicatedStorage (ProfileMeshNames.Folder: one Folder per item id holding one MeshPart per mesh, named by the mesh's
+-- `name`, built by ServerStorage.DalbitBuild.Build.CosmeticMeshes, since a script can't create a mesh or set a
+-- SurfaceAppearance's maps from an asset id at run time), and this machine's one session cache of them
+-- (ProfileMeshCache) holds it, so the server and each client clone an item's template once and ProfileParts clones it
+-- for every use.
 --
 --   ProfileMeshes.session() -> Cache<Template>   the machine's cache (the same one every call): get(id) is the item's
---                                                template when it is ready, else nil (the parts version is built), and
---                                                the first get for an id starts the build; fault(id, reason) warns
---                                                once per item; onReady(fn) calls fn(id) when an item's template becomes ready
---                                                and returns the function that stops the calls
---   ProfileMeshes.cache(list, read) -> Cache<MeshTemplate<M>>   a new session cache over another mesh table (the table
---                                                items' FoodMeshes): list(id) gives the item's meshes to build (nil, with
---                                                the reason to warn or none to stay silent), read(mesh) the fields build
---                                                makes it from; each template is { meshes, parts }
---   ProfileMeshes.build(meshes, read) -> { MeshPart }  a template's parts, one per mesh in order, each unparented with
---                                                its SurfaceAppearance when it has maps; yields; errors (after
---                                                destroying what it made) when any create call fails
--- Types: Buildable (what build reads of a mesh), MeshTemplate (an item's meshes and their MeshParts, parallel),
--- Template (the cosmetics'), Source (the cosmetics' cache's type).
--- Creation yields, so nothing waits on it: an item built before its template is ready is the parts version and stays
--- so; items worn, shown or set down after that use the meshes; the boutique and vitrine rebuild a Model on onReady, and a
--- MOON shop card builds its preview from the meshes the next time it is drawn. An item with no CatalogueMeshes entry is silent; an
--- entry whose ids are not all set, or whose build fails, shows its parts version with one warning per item.
--- Values: the map kinds' CreateSurfaceAppearanceAsync keys are in MAP_KEYS. Owner: the profile (mb1). Pure parts:
--- ProfileMeshRules and ProfileMeshCache. Offline test: none (Roblox calls only; the Studio play run checks them).
+--                                                template, cloned on the first get and returned at once, else nil (the
+--                                                parts version is built); fault(id, reason) warns once per item
+-- Types: Template (the item's meshes and their MeshParts, parallel: the folder's MeshParts cloned in the entry's mesh
+-- order, unparented), Source (the cache's type).
+-- The clone is a local FindFirstChild and Clone with no yield, so the first get of a ready item returns its template and
+-- that item is built from the meshes on its first use. An item with no CatalogueMeshes entry is silent; an entry whose
+-- ids are not all set, with no template folder, or whose folder lacks a mesh's MeshPart shows its parts version with
+-- one warning per item.
+-- Owner: the profile (mb1). Names: ProfileMeshNames. Pure parts: ProfileMeshRules and ProfileMeshCache. Offline test:
+-- none (Roblox calls only; the Studio play run checks them).
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileMeshes. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileMeshes.luau in the project folder.
-local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CatalogueMeshes = require("./CatalogueMeshes")
 local ProfileMeshCache = require("./ProfileMeshCache")
+local ProfileMeshNames = require("./ProfileMeshNames")
 
 local ProfileMeshes = {}
 
 type Mesh = CatalogueMeshes.Mesh
-export type Buildable = { name: string, mesh: string?, maps: CatalogueMeshes.Maps }
-export type MeshTemplate<M> = { meshes: { M }, parts: { MeshPart } }
-export type Template = MeshTemplate<Mesh>
+export type Template = { meshes: { Mesh }, parts: { MeshPart } }
 export type Source = ProfileMeshCache.Cache<Template>
 
-local MAP_KEYS: { [string]: string } = table.freeze({
-	color = "ColorMap",
-	normal = "NormalMap",
-	roughness = "RoughnessMap",
-	metalness = "MetalnessMap",
-})
-
-local function createPart(m: Buildable): MeshPart
-	local uri = m.mesh
-	if uri == nil then
-		error(m.name .. " has no mesh id")
+-- the item's template MeshPart for each mesh, in order; nil and the reason when the folder or a mesh's MeshPart is
+-- missing
+local function templateParts(id: string, meshes: { Mesh }): ({ MeshPart }?, string?)
+	local root = ReplicatedStorage:FindFirstChild(ProfileMeshNames.Folder)
+	local folder = if root ~= nil then root:FindFirstChild(id) else nil
+	if folder == nil then
+		return nil, "it has no template folder in " .. ProfileMeshNames.Folder
 	end
-	local part = AssetService:CreateMeshPartAsync(Content.fromUri(uri))
-	local maps: { [string]: Content } = {}
-	for kind, key in MAP_KEYS do
-		local map = (m.maps :: { [string]: string })[kind]
-		if map ~= nil then
-			maps[key] = Content.fromUri(map)
-		end
-	end
-	if next(maps) ~= nil then
-		local ok, appearance = pcall(AssetService.CreateSurfaceAppearanceAsync, AssetService, maps)
-		if not ok then
-			part:Destroy()
-			error(m.name .. " surface appearance: " .. tostring(appearance))
-		end
-		(appearance :: SurfaceAppearance).Parent = part
-	end
-	return part
-end
-
-function ProfileMeshes.build<M>(meshes: { M }, read: (M) -> Buildable): { MeshPart }
-	local made: { MeshPart } = {}
+	local out: { MeshPart } = {}
 	for _, m in meshes do
-		local ok, part = pcall(createPart, read(m))
-		if not ok then
-			for _, p in made do
-				p:Destroy()
-			end
-			error(tostring(part), 0)
+		local part = folder:FindFirstChild(m.name)
+		if part == nil or not part:IsA("MeshPart") then
+			return nil, "its template folder has no MeshPart " .. m.name
 		end
-		table.insert(made, part :: MeshPart)
+		table.insert(out, part)
 	end
-	return made
+	return out, nil
 end
 
-function ProfileMeshes.cache<M>(
-	list: (id: string) -> ({ M }?, string?),
-	read: (M) -> Buildable
-): ProfileMeshCache.Cache<MeshTemplate<M>>
-	return ProfileMeshCache.new({
-		list = list,
-		create = function(_id: string, meshes: { M }): MeshTemplate<M>
-			return { meshes = meshes, parts = ProfileMeshes.build(meshes, read) }
-		end,
-		spawn = function(fn: () -> ())
-			task.spawn(fn)
-		end,
-		warn = function(message: string)
-			warn(message)
-		end,
-	})
-end
-
-local session: Source = ProfileMeshes.cache(function(id: string): ({ Mesh }?, string?)
-	local entry = CatalogueMeshes.Items[id]
-	if entry == nil then
-		return nil, nil
-	end
-	local meshes = CatalogueMeshes.complete(id)
-	if meshes == nil then
-		return nil, "its mesh or map ids are not all set"
-	end
-	return meshes, nil
-end, function(m: Mesh): Buildable
-	return m
-end)
+local session: Source = ProfileMeshCache.new({
+	list = function(id: string): ({ Mesh }?, string?)
+		local entry = CatalogueMeshes.Items[id]
+		if entry == nil then
+			return nil, nil
+		end
+		local meshes = CatalogueMeshes.complete(id)
+		if meshes == nil then
+			return nil, "its mesh or map ids are not all set"
+		end
+		local _, reason = templateParts(id, meshes)
+		if reason ~= nil then
+			return nil, reason
+		end
+		return meshes, nil
+	end,
+	create = function(id: string, meshes: { Mesh }): Template
+		local found, reason = templateParts(id, meshes)
+		if found == nil then
+			error(reason, 0)
+		end
+		local parts: { MeshPart } = {}
+		for _, p in found do
+			table.insert(parts, p:Clone())
+		end
+		return { meshes = meshes, parts = parts }
+	end,
+	warn = function(message: string)
+		warn(message)
+	end,
+})
 
 function ProfileMeshes.session(): Source
 	return session

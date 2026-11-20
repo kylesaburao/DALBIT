@@ -1,6 +1,6 @@
 //! The court ceiling's hidden lights (b7's design, `docs/detail-notes/66/facade-detail.md` section 4): each of the
 //! table's `lights` ([`TableLight`], a `kit:Soffit`) hung on the ceiling beam it sits under, as a [`GameLight`] row of
-//! that beam's element ([`super::lights::soffit`]).
+//! that beam's element ([`super::lights::soffit`], or [`super::lights::park_soffit`] over the park).
 //!
 //! **Its beam** is found in the table, exactly, in J's frame: the one built [`ClassId::Beam`] piece of the light's key
 //! whose underside holds the light's point ([`under`]). **Its part** is the part [`super::junction`] made of that
@@ -9,16 +9,20 @@
 //! (`junction` hands the parts in row order). Where it hangs, `at`, is the light's own point in plan space, along the
 //! beam, not the beam's centre.
 //!
-//! A light row carries no place on its part (`seoul_core`'s light rows), so a SurfaceLight lights its part's whole
-//! Bottom face: the lights on one long beam (W's) give the light per length that lights spaced along it would.
+//! **Its kind and face** are `game::light_face`'s: a Soffit aimed down, or with the hall built a ParkSoffit on the
+//! beam's long side face over the park (brief 79 item 15). A light row carries no place on its part (`seoul_core`'s
+//! light rows), so a SurfaceLight lights that whole face: the lights on one long beam (W's) give the light per length
+//! that lights spaced along it would.
 
 use std::collections::BTreeMap;
 
 use super::keys::{ClassId, PieceShape};
-use super::lights::soffit;
+use super::lights::{park_soffit, soffit};
 use super::table::{JunctionTable, Piece, TableLight, table};
 use super::{Ctx, JunctionPart, Switch, frame};
 use crate::game::GameLight;
+use crate::game::hall::keys::LightKind;
+use crate::game::light_face::{kit_face, kit_kind};
 use crate::lower::Placement;
 use crate::names::ElementId;
 use crate::{FacadeError, Result};
@@ -56,9 +60,15 @@ pub fn on_beams(
             return Err(FacadeError::Junction(NO_BEAM_PART));
         };
         let index = parts[..i].iter().filter(|p| p.element == part.element).count();
-        out.entry(part.element)
-            .or_default()
-            .push(soffit(index, frame::point(place, light.at)));
+        let at = frame::point(place, light.at);
+        let kind = kit_kind(LightKind::Soffit, hall, light.at)?;
+        let face = kit_face(kind, &part.solid, at)?;
+        let row = if kind == LightKind::ParkSoffit {
+            park_soffit(index, at, face)
+        } else {
+            soffit(index, at, face)
+        };
+        out.entry(part.element).or_default().push(row);
     }
     Ok(out)
 }

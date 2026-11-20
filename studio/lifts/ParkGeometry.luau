@@ -14,7 +14,8 @@
 --       across its normal from the cab floor's edge on the door's side to the door's face, the leaves between
 --   ParkGeometry.served(cfg, levels, doorH) -> Served   the bank's floors (each stop's figure, names and counter number
 --       from cfg, its level from levels: the built cab floor's), its car's number, the doors' height and the cab's
---   ParkGeometry.spec(cfg, levels) -> BankSpec    one car, both stops lowest first, no tickets, home cfg.MAIN
+--   ParkGeometry.spec(cfg, levels) -> BankSpec    one car, both stops lowest first, no tickets, home cfg.MAIN, its
+--       motion cfg's (Kind, Ride, Soft: the car glides its shaft)
 -- Types: Box (a part's plate box), Cfg (Kit.Lifts.Park's values read here).
 -- ModuleScript at ServerScriptService.DalbitLifts.ParkGeometry. Mirror of studio/lifts/ParkGeometry.luau in the project
 -- folder.
@@ -37,6 +38,9 @@ export type Cfg = {
 	Number: string,
 	MAIN: string,
 	CabH: number,
+	Kind: string,
+	Ride: number,
+	Soft: number,
 	Stops: { [string]: Stop },
 }
 
@@ -123,6 +127,7 @@ function ParkGeometry.spec(cfg: Cfg, levels: { [string]: number }): LiftGeometry
 		tickets = false,
 		home = cfg.MAIN,
 		service = false,
+		motion = { kind = cfg.Kind, ride = cfg.Ride, soft = cfg.Soft },
 	}
 end
 

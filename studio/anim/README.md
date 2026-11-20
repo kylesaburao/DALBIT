@@ -24,6 +24,10 @@ Priority **Action**, so the character's default animations play underneath.
 - **The Dining set** (10, phase 6b3, in `out/Dining`): the tipsy looks, the toast and the swig for whatever
   is in hand (with LEFT-HANDED mirrors), and the NPC diner's feeding and stew moves. Upper body only, the
   tipsy looks only the torso and head, except the wobbly walk, which keys the whole body.
+- **The eating set** (12, brief 74, in `out/eating`): the seated diner's eating reactions, upper body only: a crunch, a
+  chew, a slurp, a sip's breath out, a wince,
+  the fullness sigh and pat (the pat with a LEFT-HANDED mirror), the free hand's steady hold on a pour, a turn aside and an NPC's raised eyebrow. They
+  wait for their upload; their uploaded files carry plain motion names (`FILE_NAMES`).
 - **The features34 set** (9, brief 34, in `out/features34`): the seated poses a player picks at any seat, the
   glowstick throw, and the street and griddle moves. Each keys only the joints its owner's spec lists, except the
   guitar strum, which keys the whole body.
@@ -280,6 +284,32 @@ when the player walks off).
 straight raised arm whose block stays outside the head). `render_sheets.py --shop` draws the sheets
 into `docs/detail-notes/6c/anim-sheets/`.
 
+## The eating set (brief 74)
+
+Twelve animations for the eating reactions (`docs/detail-notes/74/eating-depth-design.md` section 3), in `out/eating`
+(`anims/sets/eating.py`). Each is built like the Dining set (only the keyed poses are written; the seated 6-seat fit;
+`check_npc`), starts and ends at the seated rest unless it loops, and reads the same standing. The arm ones play with
+the hand's IK paused, as ToastRaise and Swig do; the L files are `mirrored_upper` of them, for LEFT-HANDED. The Kit key
+is `Kit.Food.Eat.React.Clips`' (a `Kit.Npc.Anim` key once uploaded); the file is the plain motion name `FILE_NAMES`
+gives it, since the key may be descriptive and the uploaded asset may not (`docs/ops/rules.md` "Asset names").
+
+| Kit key | File | Loop | Length | What it is | Keys |
+| --- | --- | --- | --- | --- | --- |
+| `CrispBite` | `DoubleNod.rbxmx` | no | 0.8 s | two firm ticks of the head, the shoulders giving a little | waist, neck |
+| `ChewNod` | `SlowNod.rbxmx` | no | 1.0 s | the head dipping slightly three times, slow and even | neck |
+| `SpoonSlurp` | `LeanIn.rbxmx` | no | 0.9 s | leaning in, holding, drawing back with the head up | waist, neck |
+| `SipExhale` | `SettleBack.rbxmx` | no | 1.0 s | the head tipped back a little, a breath out, the shoulders settling | waist, neck |
+| `WinceShake` | `SideShake.rbxmx` | no | 1.0 s | a short recoil, then a quick shake of the head each way | waist, neck |
+| `SlowSigh` | `SlowSigh.rbxmx` | no | 2.0 s | a slow breath in with the shoulders rising, a long breath out settling lower than rest | waist, neck |
+| `SlowPat` | `GentleTap.rbxmx` | no | 2.0 s | the right hand to the chest and tapped twice, the body settling and the head down a little | waist, neck, right arm |
+| `SlowPatL` | `GentleTapL.rbxmx` | no | 2.0 s | SlowPat mirrored | waist, neck, left arm |
+| `PourAssist` | `PourAssist.rbxmx` | yes | 1.6 s | the left hand held against the pouring forearm near its wrist, easing a little in and back | left arm |
+| `PourAssistL` | `PourAssistL.rbxmx` | yes | 1.6 s | PourAssist mirrored | right arm |
+| `TurnAsideSip` | `TurnAside.rbxmx` | no | 1.2 s | the torso and head turned a little to the left, held, back | waist, neck |
+| `SkepticTilt` | `SideTilt.rbxmx` | no | 1.0 s | the head tilted to one side with a small turn, held a moment, back | neck |
+
+The set waits for its upload: its keys are in `Kit.Npc.Anim` at id 0 (skipped), and its once-offs join `Kit.Npc.Once` with the ids.
+
 ## The Dining set (6b3)
 
 Ten animations for 6b3 (`docs/prompts/31-6b3-hand-eating.md`, 6b3-G; brief 22 item 43), in `out/Dining`. A
@@ -405,6 +435,7 @@ The package:
 | `anims/sets/dj.py` | the DJ gear set (`DJ_ANIMATIONS`, `DJ_BEATS`), its gear targets from `gear_points.luau`, its checks and `DjGearTimes.luau` |
 | `anims/sets/celeb.py` | the Celeb set (`CELEB_ANIMATIONS`) and its contact checks |
 | `anims/sets/dining.py` | the Dining set (`DINING_ANIMATIONS`) and its stride check |
+| `anims/sets/eating.py` | the brief 74 eating set (`EATING_ANIMATIONS`) |
 | `anims/sets/features34.py` | the features34 set (`FEATURES34_ANIMATIONS`) |
 | `anims/sets/portraits.py` | the portrait set (`PORTRAIT_ANIMATIONS`, `STAR_PORTRAITS`) and its folder (`PORTRAITS_FOLDER`) |
 
@@ -447,15 +478,15 @@ from the account or group that owns MOONLIGHT. The files reach the place through
 committed there and merged to main appears in MOONLIGHT as a KeyframeSequence under
 **ServerStorage > DalbitAnims**, named after its file; a subfolder of `out` becomes a Folder of the same name there (the brief
 18 item 16 dances are in `out/Hardstyle`, the DJ gear set in `out/DJ`, the food set in `out/Food`, the Celeb set in `out/Celeb`, the shop set in
-`out/Shop`, the Dining set in `out/Dining`, the features34 set in `out/features34`, the portrait set in `out/portraits`). The DJ gear set's off-gear five (`Kit.ClubLife.Gear.OffGear`) are
+`out/Shop`, the Dining set in `out/Dining`, the eating set in `out/eating`, the features34 set in `out/features34`, the portrait set in `out/portraits`). The DJ gear set's off-gear five (`Kit.ClubLife.Gear.OffGear`) are
 waiting to be uploaded (their ids are 0 in Kit; until then the idle leaves them out and ClubShake plays
-DjHandsUp); the Dining set waits for its upload (its ids are 0 in `Kit.Npc.Anim`); the features34 set waits for its upload
+DjHandsUp); the Dining set waits for its upload (its ids are 0 in `Kit.Npc.Anim`); the eating set waits for its upload (its ids are 0 in `Kit.Npc.Anim`); the features34 set waits for its upload
 (its ids go to their owners' modules, not Kit); the portrait set waits for its upload; every other file is uploaded, its id in Kit (below). For a new animation, or one whose data
 changed:
 
 1. In the Explorer, open **ServerStorage > DalbitAnims** (the item 16 dances: its
    **Hardstyle** folder; the DJ gear set: its **DJ** folder; the food set: its **Food** folder; the Celeb set: its **Celeb** folder; the shop set: its
-   **Shop** folder; the Dining set: its **Dining** folder; the features34 set: its **features34** folder; the portrait set: its **portraits** folder) and right-click the KeyframeSequence.
+   **Shop** folder; the Dining set: its **Dining** folder; the eating set: its **eating** folder; the features34 set: its **features34** folder; the portrait set: its **portraits** folder) and right-click the KeyframeSequence.
 2. Choose **Save to Roblox**. Give it the file's name. If MOONLIGHT is group-owned, pick the group
    as the creator. Submit.
 3. Copy the animation's asset id from the dialog when it finishes, or from your animations in

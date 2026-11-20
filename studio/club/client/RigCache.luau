@@ -9,15 +9,16 @@
 --     Building's frame, the caller's), which turns the loop's world positions into plan angles and the cones' positions
 --     into the plate's axes (ConePlaces);
 --     warn(key, message) is called once per part it has to leave out (a laser with no lens part, a head with no tilt
---     pivot or number, a par with no lens, a wash with no haze emitter); flash the venue's Show.Flash (its MaxRate and
---     CalmRate, not ClubRig's built attribute); engineLasers true while the laser engine draws the venue's lasers
+--     pivot or number, a par with no lens, a wash with no haze emitter); flash the venue's Show.Flash (its MaxRate,
+--     CalmRate and OnSeconds, not ClubRig's built attribute); engineLasers true while the laser engine draws the venue's lasers
 --     (EclipseLasers: brief 55 items 5 and 12), so the cache holds no laser (lasers and units empty) and the rave
 --     writes none
 --   RigCache.gap(c, calm) -> number      the least time between flashes: c.slowGap with reduce motion on, else c.fastest
 --   RigCache.flashRate(c, calm) -> number  the comfort policy's flash rate (Comfort.flashRate of c.flash)
 --   Cache: flash as given, 1 / its MaxRate as fastest (the gate between flashes in normal play) and 1 / its CalmRate as
---     slowGap (reduce motion's gate, and the floor the counted beats keep); the rig's values (ClubRig's: Dim, GlowMin,
---     CoronaGlow, CoronaBrightness, FlashOn, DropTime (a drop's flash time, in seconds) as dropTime, LaserT, the laser
+--     slowGap (reduce motion's gate, and the floor the counted beats keep), its OnSeconds as flashOn (a flash's lit time,
+--     under fastest); the rig's values (ClubRig's: Dim, GlowMin,
+--     CoronaGlow, CoronaBrightness, DropTime (a drop's flash time, in seconds) as dropTime, LaserT, the laser
 --     angles in radians, LaserMax,
 --     LaserMinY, BeamFadeSteps, the white and violet light and lens colours, VipPeriod, and the pit's box as the Build
 --     stamps it: pitBox its centre and axes on the Building's frame, pitHalf half its size along them, pitY its floor's
@@ -55,6 +56,8 @@ local CORONA = HaloShow.RINGS[#HaloShow.RINGS]
 -- a head's number in its name (Club's Head_<n>)
 local DIGITS = "%d+"
 
+-- a venue's Show.Flash: the two rates and a flash's lit time
+export type FlashTimes = Comfort.FlashRates & { OnSeconds: number }
 export type Ramp = { [string]: { [number]: Color3 } }
 export type Segment = {
 	part: BasePart,
@@ -94,7 +97,7 @@ export type Cache = {
 	coronaGlow: number,
 	coronaBright: number,
 	flashOn: number,
-	flash: Comfort.FlashRates,
+	flash: FlashTimes,
 	fastest: number,
 	slowGap: number,
 	dropTime: number,
@@ -127,7 +130,7 @@ export type Warn = (key: string, message: string) -> ()
 export type PlateDir = (wx: number, wz: number) -> (number, number)
 
 -- the rig's values (ClubRig's build attributes); the parts are added by the builders below
-local function readRig(cs: Instance, rays: RaycastParams, flash: Comfort.FlashRates): Cache
+local function readRig(cs: Instance, rays: RaycastParams, flash: FlashTimes): Cache
 	-- a build attribute: any, as each holds its own kind (a number, a Color3, a Vector3 or a CFrame)
 	local function a(name: string): any
 		return cs:GetAttribute(name)
@@ -147,7 +150,7 @@ local function readRig(cs: Instance, rays: RaycastParams, flash: Comfort.FlashRa
 		glowMin = a(R.GlowMin),
 		coronaGlow = a(R.CoronaGlow),
 		coronaBright = a(R.CoronaBrightness),
-		flashOn = a(R.FlashOn),
+		flashOn = flash.OnSeconds,
 		flash = flash,
 		fastest = 1 / flash.MaxRate,
 		slowGap = 1 / flash.CalmRate,
@@ -392,7 +395,7 @@ function RigCache.build(
 	cs: Instance,
 	rays: RaycastParams,
 	warn: Warn,
-	flash: Comfort.FlashRates,
+	flash: FlashTimes,
 	plateDir: PlateDir,
 	engineLasers: boolean?
 ): Cache

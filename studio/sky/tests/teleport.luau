@@ -5,19 +5,43 @@
 -- server's acceptance by key (TeleportTargets.landable, then StaffRules.cue and word as Sky's TELEPORT target reads
 -- a request and /tp). Kit is loaded three times in a shim environment (as studio/sky/tests/staff.luau's): as it is, with
 -- a mock ExtraTeleports table in place of its empty one, and with the context plan beside it, as the place holds it,
--- for the Hanmadang stops, which are also held to the real SeoulPlan. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/sky/tests/teleport.luau studio/build/Plan.luau kit
+-- for the Hanmadang stops, which are also held to the real SeoulPlan: its Root header and the three sections the stops
+-- stand in (Site, Stadium, Production); the other sections are not read, so the suite never parses the whole plan.
+-- Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/sky/tests/teleport.luau studio/build/Plan.luau kit studio/context/SeoulPlan.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local TeleportTargets = require("../client/TeleportTargets")
 local StaffRules = require("../StaffRules")
 local SkyNames = require("../client/SkyNames")
 local ContextPlan = require("../../context/ContextPlan")
-local SeoulPlan = require("../../context/SeoulPlan")
+local SeoulPlanSite = require("../../context/SeoulPlanSite")
+local SeoulPlanStadium = require("../../context/SeoulPlanStadium")
+local SeoulPlanProduction = require("../../context/SeoulPlanProduction")
 local BuildingFrame = require("../../build/BuildingFrame")
 local FloorLanding = require("../../build/FloorLanding")
 
-local planSrc: string?, kitSrc: string? = ...
-assert(planSrc ~= nil and kitSrc ~= nil, "pass Plan.luau and Kit.luau source (see the header)")
+local planSrc: string?, kitSrc: string?, seoulSrc: string? = ...
+assert(
+	planSrc ~= nil and kitSrc ~= nil and seoulSrc ~= nil,
+	"pass Plan.luau, Kit and SeoulPlan.luau source (see the header)"
+)
+
+-- the real SeoulPlan header with only the sections the stops stand in: the others read as empty tables
+local SEOUL_SECTIONS: { [string]: any } = {
+	["./SeoulPlanSite"] = SeoulPlanSite,
+	["./SeoulPlanStadium"] = SeoulPlanStadium,
+	["./SeoulPlanProduction"] = SeoulPlanProduction,
+}
+local SeoulPlan: any
+do
+	local f = assert(loadstring(seoulSrc, "SeoulPlan"))
+	setfenv(f, {
+		require = function(path: string): any
+			return SEOUL_SECTIONS[path] or {}
+		end,
+	})
+	SeoulPlan = f()
+end
 
 -- ---------------------------------------------------------------- Kit, offline
 local function enumProxy(path: string): any

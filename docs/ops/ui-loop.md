@@ -125,20 +125,19 @@ Play or test-place move started for it.
 - A fresh Sonnet `playtest` in the area's test place opens the screen in each state the boards show, at desktop size
   and in the phone layout (forced through the layout module's mode when Studio can't emulate the device), and saves a
   capture of each under `docs/*-captures/` (local only, `ops/captures.md`).
-  - Phone captures in Studio: on the Play client, `game.Players.LocalPlayer:SetAttribute("ViewportOverride",
-    Vector3.new(844, 390, 1))` (width, height, touch 1 or 0; `Kit.Display.ViewportOverrideAttribute`, `HudViewport`)
-    lays the HUD out for that screen in the viewport's top-left corner: keep the Studio viewport larger than it, send
-    the full capture with no crop (the frame's origin in the capture is not (0, 0), and crops cut the wrong area), and
-    set `nil` to restore. Measuring a turned GuiObject: its AbsolutePosition and AbsoluteSize are the unturned box
+  - Phone captures in Studio: `PlayKitView.viewport("phone")` on the Server (after `PlayKit.open()`; `"desktop"` clears
+    it, and `PlayKit.close()` restores it) sets `Kit.Display.ViewportOverrideAttribute` to the phone screen
+    (`Kit.Display.PhoneViewportWidth`, `PhoneViewportHeight`, `PhoneViewportTouch`; `HudViewport`), which lays the HUD
+    out for that screen in the viewport's top-left corner: keep the Studio viewport larger than it, send
+    the full capture with no crop (the frame's origin in the capture is not (0, 0), and crops cut the wrong area). Measuring a turned GuiObject: its AbsolutePosition and AbsoluteSize are the unturned box
     at the turned centre, so an end point is centre + (-sin r, cos r) * h/2 (g2, 2026-11-13).
-  - MOON balance captures in Studio: `game.Players.LocalPlayer:SetAttribute("MoonBalanceFixture", 5000)`
+  - MOON balance captures in Studio: `PlayKitView.fixture("MoonBalance", 5000)`
     (`Kit.MoonPanel.BalanceFixtureAttribute`, `ProfileState`) shows that balance for the affordable, confirm and GIFT TO
-    states; it writes no DataStore, the server still refuses a buy its real balance can't pay, and `nil` restores.
+    states; it writes no DataStore, the server still refuses a buy its real balance can't pay, and `PlayKit.close()` restores.
   - Non-staff captures in Studio: the place's owner is staff, which the server marks once at join (`SkyStaff` sets the
     player's `Kit.Atmosphere.Staff.attribute` true) and the profile reads on the server, so a client attribute changes
-    nothing. Once the sky panel's disc shows, run `execute_luau` on the Play **Server** datamodel:
-    `local Kit = require(game.ReplicatedStorage.DalbitShared.Kit) game.Players:GetPlayers()[1]:SetAttribute(Kit.Atmosphere.Staff.attribute, nil)`.
-    The profile server takes off the equips of items the player doesn't own and publishes the non-staff view (no staff
+    nothing. Once the sky panel's disc shows, call `PlayKitView.fixture("Staff", false)` on the Play **Server** datamodel
+    (`Kit.Atmosphere.Staff.attribute`). The profile server takes off the equips of items the player doesn't own and publishes the non-staff view (no staff
     equips or multiplier, the sky panel's disc leaves the rail); no game code changes. Setting it `true` again restores
     staff but not those equips (stop Play for a clean session); a Studio session without API access (SAVING OFF) can't
     save the change.
@@ -146,9 +145,9 @@ Play or test-place move started for it.
   interactive or text elements whose AbsolutePosition and AbsoluteSize boxes overlap, or that leave their pane: the
   engine's real layout is a pass/fail check, not only a picture (the user, 2026-11-11: "why are there so many faults
   in making roblox GUI elements?").
-  - The script is `studio/gates/hud_overlap.luau` (its header is the contract): paste it into `execute_luau` on the Play
-    client with its last line `return check` replaced by `return check("<ScreenGui or path from PlayerGui>", { <skipped
-    root names> })`, once per viewport and state, and report its PASS or FAIL lines with that state's captures.
+  - The call is `PlayKitHud.hudOverlap("<ScreenGui or path from PlayerGui>", { <skipped root names> })` on the Play
+    client (after `PlayKit.stageClient()`; its header is the contract; `studio/gates/hud_overlap.luau` is the same as a
+    paste), once per viewport and state; report its PASS or FAIL lines with that state's captures.
 - World prompts (house-prompt billboards in PlayerGui) may not show in Studio captures: in TestPlace on 2026-11-13 no
   pill drew, a control included, though the user saw them in play (brief 61 item 202). Prove a prompt with `PromptShown`
   and its billboard's live properties, and have the user look if a picture is needed; don't spend Plays chasing it.

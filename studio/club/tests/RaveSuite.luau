@@ -5,10 +5,10 @@
 -- own command.
 --   RaveSuite.new(...) -> Suite, from the part's `...` (rave.sh's sources, in its order):
 --     planSrc, kitSrc, rigSrc (ClubRig), baseSrc (ClubRig at rave.sh's BASE, its hook lines stripped: the template),
---     raveSrc (RaveRig), prevSrc (ClubRig at PREV), splitSrc (ClubRig at SPLIT), partSrcs (RaveRig's parts, in
---     RAVE_PARTS' order), clubPartSrcs (ClubRig's parts, in CLUB_PARTS' order), clubPart(name) (one of them by name);
---     BASE, PREV and SPLIT keep their own flash gate (a flash at least a flash gap after the last, which then moves to
---     it), the strict gap each of today's lamps keeps on its own (FlashGuard.emitter);
+--     raveSrc (RaveRig), partSrcs (RaveRig's parts, in RAVE_PARTS' order), clubPartSrcs (ClubRig's parts, in
+--     CLUB_PARTS' order), clubPart(name) (one of them by name);
+--     BASE keeps its own flash gate (a flash at least a flash gap after the last, which then moves to it), the strict
+--     gap each of today's lamps keeps on its own (FlashGuard.emitter);
 --     test(name, fn) runs fn and prints its PASS or FAIL line; truthy(v, what) and near(a, b, what) fail the test;
 --     IMPORT_CHECK, the name of the one test `rave.sh --imports-only` runs (rave_room's; a last source "imports-only"
 --     asks for it, and test then skips every other name);
@@ -27,8 +27,6 @@ export type Suite = {
 	rigSrc: string,
 	baseSrc: string,
 	raveSrc: string,
-	prevSrc: string,
-	splitSrc: string,
 	partSrcs: { string },
 	clubPartSrcs: { string },
 	clubPart: (name: string) -> string,
@@ -46,7 +44,7 @@ export type Suite = {
 	GLOBALS: { [string]: any },
 }
 
--- RaveRig's parts (its strict siblings, rave.sh's sources after PREV's ClubRig, in this order): each runs in the mock's
+-- RaveRig's parts (its strict siblings, rave.sh's sources after RaveRig, in this order): each runs in the mock's
 -- globals, as RaveRig does, on its first require in a world
 local RAVE_PARTS = table.freeze({
 	"RaveRigState",
@@ -59,14 +57,14 @@ local RAVE_PARTS = table.freeze({
 	"RaveRigHaze",
 	"DjLight",
 	"RaveRigDj",
+	"RigSight",
 	"RigSession",
 	"RigClub",
 	"RaveRigVenue",
 	"ClubAir",
 	"PlayerOnAir",
 })
--- ClubRig at rave.sh's SPLIT (the last one-file ClubRig) after them, then ClubRig's parts (its strict ClubRig* modules,
--- in this order), each run in the mock's globals on its first require, as RaveRig's
+-- ClubRig's parts after them (its strict ClubRig* modules, in this order), each run in the mock's globals on its first require, as RaveRig's
 local CLUB_PARTS = table.freeze({
 	"ClubRigNames",
 	"ClubRigBus",
@@ -85,8 +83,8 @@ local CLUB_PARTS = table.freeze({
 	"ClubRigHalo",
 	"ClubRigInlay",
 })
--- the sources before RaveRig's parts: Plan, Kit, ClubRig, BASE's, RaveRig and PREV's
-local LEAD_SOURCES = 6
+-- the sources before RaveRig's parts: Plan, Kit, ClubRig, BASE's and RaveRig
+local LEAD_SOURCES = 5
 -- the extra last source of `rave.sh --imports-only`, and the one test that mode runs
 local IMPORTS_ONLY = "imports-only"
 local IMPORT_CHECK = "adapter: real published numerics load through mock RaveRigVenue dependencies"
@@ -222,25 +220,20 @@ local function runner(importsOnly: boolean)
 end
 
 function RaveSuite.new(...: string): Suite
-	-- prevSrc: ClubRig at rave.sh's PREV, the hook before the bus's headDown (the headDown tests run it beside today's)
-	local planSrc, kitSrc, rigSrc, baseSrc, raveSrc, prevSrc = ...
+	local planSrc, kitSrc, rigSrc, baseSrc, raveSrc = ...
 	assert(
-		planSrc and kitSrc and rigSrc and baseSrc and raveSrc and prevSrc,
+		planSrc and kitSrc and rigSrc and baseSrc and raveSrc,
 		"run through studio/club/tests/rave.sh (see rave.luau's header)"
 	)
 	local sources = table.pack(...)
-	local expectedSources = LEAD_SOURCES + #RAVE_PARTS + 1 + #CLUB_PARTS
+	local expectedSources = LEAD_SOURCES + #RAVE_PARTS + #CLUB_PARTS
 	local importsOnly = sources.n == expectedSources + 1 and sources[sources.n] == IMPORTS_ONLY
 	if importsOnly then
 		print("RAVE IMPORT CALIBRATION ONLY (the complete Rave suite is not running)")
 	end
-	assert(
-		sources.n == expectedSources or importsOnly,
-		"rave.sh passes RaveRig's parts, SPLIT and ClubRig's parts in order"
-	)
+	assert(sources.n == expectedSources or importsOnly, "rave.sh passes RaveRig's parts and ClubRig's parts in order")
 	local partSrcs = table.move(sources, LEAD_SOURCES + 1, LEAD_SOURCES + #RAVE_PARTS, 1, {})
-	local splitSrc = sources[LEAD_SOURCES + 1 + #RAVE_PARTS]
-	local clubPartSrcs = table.move(sources, LEAD_SOURCES + 2 + #RAVE_PARTS, expectedSources, 1, {})
+	local clubPartSrcs = table.move(sources, LEAD_SOURCES + 1 + #RAVE_PARTS, expectedSources, 1, {})
 	-- ClubRig's part by name, for the pins on its source
 	local function clubPart(name: string): string
 		return assert(clubPartSrcs[table.find(CLUB_PARTS, name) :: number], name)
@@ -255,8 +248,6 @@ function RaveSuite.new(...: string): Suite
 		rigSrc = rigSrc,
 		baseSrc = withoutHook(baseSrc),
 		raveSrc = raveSrc,
-		prevSrc = prevSrc,
-		splitSrc = splitSrc,
 		partSrcs = partSrcs,
 		clubPartSrcs = clubPartSrcs,
 		clubPart = clubPart,

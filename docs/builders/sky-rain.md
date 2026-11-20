@@ -78,3 +78,5 @@ The turn records, branch table, patch notes and decisions of brief 66 are in `hi
   SeoulGraft, and an attribute named SwapStamp being invisible to fingerprints.
 - The Ambience start-up line is a designed wait; a one-line grace is noted for the sound owner.
 - The maxBoxes cap warning on dense streets is designed; the user judges the look.
+
+- Next pass (dir5, 2026-11-18): the sky mask build's fetch step walks all Seoul parts in one slice (267 and 242 ms per slice at load ~57 after brief 79; brief 66 item 21.43). Slice the fetch. Players never see this, since it is an Edit-time build; the slice limit is now a reported reading, not a swap blocker (d2).

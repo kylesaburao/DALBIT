@@ -105,6 +105,20 @@ test("fold: a tab's served trays and items join the meal; its panel signatures g
 	eq(meal.key, "G1", "the meal's table")
 end)
 
+test("heldKeys: every table a meal or a tab is at, once, whether or not anyone sits there", function()
+	-- catches a table whose diner stood up (the meal held) dropping out, which would wipe its bond before their CHECK
+	local st = FoodState.new()
+	eq(#FoodState.heldKeys(st), 0, "none")
+	st.meals.a = FoodState.newMeal("A", 0)
+	st.meals.b = FoodState.newMeal("A", 0)
+	st.tabs.a = FoodState.newMeal("B", 0)
+	local keys = FoodState.heldKeys(st)
+	table.sort(keys)
+	eq(table.concat(keys, ","), "A,B", "the meals' and tabs' tables once each")
+	st.meals.a, st.meals.b, st.tabs.a = nil, nil, nil
+	eq(#FoodState.heldKeys(st), 0, "none once the meals end")
+end)
+
 test("the name tables are frozen", function()
 	eq(table.isfrozen(FoodNames), true, "FoodNames")
 	for name, t in FoodNames :: any do

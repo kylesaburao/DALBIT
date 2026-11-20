@@ -13,7 +13,7 @@
 --   WorkNames.Kind     the job kinds of the NPC job queue (Service.KINDS; Kit.Npc.JobRoles has a key for each)
 --   WorkNames.Verb     the prompts a chip's player is offered (WorkConfig.Verbs has an entry for each)
 --   WorkNames.Offer    the verbs of an offered prompt (JobRules.offers): the Verb names, plus Step (a cook step) and
---                      Deliver (the tray at its table), and TABLESIDE GRILL's Grill, Turn, Take and GrillDone (the job
+--                      Deliver (the tray at its table), and TABLESIDE GRILL's Grill, Take and GrillDone (the job
 --                      card's DONE, sent as a Do press)
 --   WorkNames.OfferId  string.format patterns of the prompts' ids that carry the ticket (and the step), or a grill table's key
 --   WorkNames.Look     how a mixed drink came out
@@ -86,7 +86,6 @@ local WorkNames = table.freeze({
 		SeatVip = "SeatVip",
 		PourTower = "PourTower",
 		Grill = "Grill",
-		Turn = "Turn",
 		Take = "Take",
 		GrillDone = "GrillDone",
 	}),
@@ -94,7 +93,6 @@ local WorkNames = table.freeze({
 		Step = "Step:%s:%d",
 		Deliver = "Deliver:%s",
 		Grill = "Grill:%s",
-		Turn = "Turn:%s",
 		Take = "Take:%s",
 		GrillDone = "GrillDone:%s",
 	}),

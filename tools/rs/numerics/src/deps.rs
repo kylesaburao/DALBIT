@@ -1,66 +1,24 @@
-//! The numerics' input state (generate.py `dependency_paths`, `dependency_state`; generate_numerics.py
-//! `dependency_state`): every input file's digest by repo-relative path, Kit's files replaced by the digest of the Kit
-//! values the compiler reads, and the digest of that map.
+//! The show inputs' digests (docs/DECISIONS.md "Regenerate only on show changes"): the show data files
+//! [`show_inputs`] lists, each against its digest in the manifest's `dependencies`, which the generator writes for every
+//! file it reads. Only these files are compared; the other dependencies are kept in the manifest and not compared.
 //!
-//! The per-file digest is one seam, [`FileDigest`], and every file of the state, the four the numerics add included,
-//! goes through it: [`blind_digest`] (what the check compares and `stamp` records: a Luau module's code tokens, blind
-//! to comments and whitespace) and [`raw_digest`] (sha256 of the bytes, what the Python generator writes).
+//! A saved digest is current when it is [`raw_digest`] (sha256 of the bytes, what the Python generator writes) or
+//! [`blind_digest`] (a Luau module's code tokens, blind to comments and whitespace) of the file now ([`is_current`]).
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::path::{Component, Path, PathBuf};
-use std::sync::LazyLock;
+use std::path::Path;
 
-use regex::Regex;
 use sha2::{Digest, Sha256};
 
-use crate::error::{self, Error, Result};
-use crate::names::{KIT_READS_TOOL, KIT_READS_TRACER, NUMERICS_TOOL, READS_SUFFIX, RUNNER};
+use crate::error::Result;
+use crate::names::SHOW_INPUTS;
 use crate::py;
-use crate::pyjson;
 use crate::tokens::{Kind, pieces};
 
-/// The folder every show family module is in, each `*.luau` in it a root (generate.py `dependency_paths`).
-const SHOW_DIR: &str = "studio/club/client/Show";
-/// The show client folder, the adapters' folder and the generated sinks' parent.
-const CLIENT_DIR: &str = "studio/club/client";
-/// The adapters each a root, as `<CLIENT_DIR>/<name>.luau`.
-const ROOT_MODULES: [&str; 8] = [
-    "EclipseManifest",
-    "EclipseRoom",
-    "SeoulManifest",
-    "SeoulRoom",
-    "VenueHeadLimits",
-    "VenueLists",
-    "VenueTrack",
-    "PreparedTrackTypes",
-];
-/// The other roots: plans, the offline host, the bundle tools and generate.py's own files.
-const FIXED_ROOTS: [&str; 11] = [
-    "studio/build/Plan.luau",
-    "studio/club/tests/KitShim.luau",
-    "studio/npc/tests/kitload.luau",
-    "studio/npc/tests/kit.luau",
-    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau",
-    "studio/gates/luau_bundle.py",
-    "studio/gates/kit_source.py",
-    "studio/gates/tests/build_mock_test.py",
-    "docs/detail-notes/45-precomputed-shows/tools/generate.py",
-    "docs/detail-notes/45-precomputed-shows/tools/prepare_shows.luau",
-    "docs/detail-notes/45-precomputed-shows/tools/sharing.py",
-];
-/// The generated folders a require into is never followed (generate.py `GENERATED_SINKS`), under CLIENT_DIR.
-const GENERATED_SINKS: [&str; 3] = ["PreparedData", "PreparedNumerics", "PreparedNumericsExperiment"];
-/// The extension of a module, and its folder form.
+/// The extensions of a Luau module.
 const LUAU_EXT: &str = ".luau";
 const LUA_EXT: &str = ".lua";
-const INIT_MODULE: &str = "init.luau";
-/// A relative string require (generate.py `REQUIRE`).
-const REQUIRE: &str = r#"require\(\s*["'](\.[^"']+)["']\s*\)"#;
-static REQUIRE_RE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(REQUIRE).ok());
-
-/// A file's digest from its repo-relative path and bytes.
-pub type FileDigest = fn(&str, &[u8]) -> String;
+/// A comment line of the show inputs list.
+const LIST_COMMENT: &str = "#";
 
 /// sha256 of the bytes as lowercase hex (generate.py `digest`).
 #[must_use]
@@ -103,154 +61,31 @@ pub fn blind_digest(path: &str, bytes: &[u8]) -> String {
     hasher.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// A state: each input's digest by repo-relative path, and the digest of that map as JSON.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct State {
-    pub dependencies: BTreeMap<String, String>,
-    pub digest: String,
-}
-
-/// The digest of a string map as the Python's `json.dumps(sort_keys=True, separators=(",", ":"))`.
-#[must_use]
-pub fn map_digest(map: &BTreeMap<String, String>) -> String {
-    sha256_hex(pyjson::dumps_map(map).as_bytes())
-}
-
-/// The key the Kit reads' digest has in the state (generate_numerics.py `KIT_READS_KEY`: Kit's entry module, then
-/// the suffix).
-#[must_use]
-pub fn kit_reads_key() -> String {
-    format!("{}{READS_SUFFIX}", kit::KIT_MODULES[0])
-}
-
 /// Kit's files as kit_source.py reads them (bytes decoded as UTF-8, Python's error words).
 pub fn kit_files(repo: &Path) -> Result<Vec<(&'static str, String)>> {
     luaubundle::kit_files_with(repo, |path| py::decode(py::read_bytes(path)?))
 }
 
-/// generate_numerics.py `dependency_state`: generate.py's state less Kit's files, plus generate_numerics.py,
-/// kit_reads.py, the compiler and the read tracer, and `kit_reads_digest` under [`kit_reads_key`].
-pub fn dependency_state(repo: &Path, kit_reads_digest: &str, file_digest: FileDigest) -> Result<State> {
-    let mut dependencies = BTreeMap::new();
-    for (rel, path) in dependency_paths(repo)? {
-        let bytes = py::read_bytes(&path)?;
-        dependencies.insert(rel.clone(), file_digest(&rel, &bytes));
-    }
-    for (path, _) in kit_files(repo)? {
-        if dependencies.remove(path).is_none() {
-            return Err(error::key(path));
-        }
-    }
-    for rel in [NUMERICS_TOOL, KIT_READS_TOOL, RUNNER, KIT_READS_TRACER] {
-        let bytes = py::read_bytes(&repo.join(rel))?;
-        dependencies.insert(rel.to_owned(), file_digest(rel, &bytes));
-    }
-    dependencies.insert(kit_reads_key(), kit_reads_digest.to_owned());
-    let digest = map_digest(&dependencies);
-    Ok(State { dependencies, digest })
+/// The show data files, repo-relative, in the order [`SHOW_INPUTS`] lists them.
+pub fn show_inputs(repo: &Path) -> Result<Vec<String>> {
+    let text = py::read_text(&repo.join(SHOW_INPUTS))?;
+    Ok(parse_show_inputs(&text))
 }
 
-/// generate.py `dependency_paths`: the roots and every module their relative string requires reach, as
-/// `(repo-relative path, path)` sorted by the relative path.
-pub fn dependency_paths(repo: &Path) -> Result<Vec<(String, PathBuf)>> {
-    let mut roots = BTreeSet::new();
-    if let Ok(entries) = fs::read_dir(repo.join(SHOW_DIR)) {
-        for entry in entries.flatten() {
-            if entry.file_name().to_string_lossy().ends_with(LUAU_EXT) {
-                roots.insert(repo.join(SHOW_DIR).join(entry.file_name()));
-            }
-        }
-    }
-    roots.extend(
-        ROOT_MODULES
-            .iter()
-            .map(|name| repo.join(CLIENT_DIR).join(format!("{name}{LUAU_EXT}"))),
-    );
-    roots.extend(kit_files(repo)?.into_iter().map(|(path, _)| repo.join(path)));
-    roots.extend(FIXED_ROOTS.iter().map(|path| repo.join(path)));
-    let sinks: Vec<PathBuf> = GENERATED_SINKS
-        .iter()
-        .map(|name| repo.join(CLIENT_DIR).join(name))
-        .collect();
-    walk(repo, roots, &sinks)
+/// The paths of a show inputs list: each line trimmed, blank and comment lines left out.
+#[must_use]
+pub fn parse_show_inputs(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with(LIST_COMMENT))
+        .map(str::to_owned)
+        .collect()
 }
 
-/// The closure of `roots` under relative string requires, skipping any target in or at a sink; a root that isn't a
-/// file is `missing preparation dependency: <relative path>`.
-pub fn walk(repo: &Path, roots: BTreeSet<PathBuf>, sinks: &[PathBuf]) -> Result<Vec<(String, PathBuf)>> {
-    let Some(require) = REQUIRE_RE.as_ref() else {
-        return error::value(format!("bad require pattern {REQUIRE}"));
-    };
-    let mut pending: Vec<PathBuf> = roots.iter().cloned().collect();
-    let mut paths = roots;
-    while let Some(source) = pending.pop() {
-        if !source.is_file() {
-            return error::value(format!("missing preparation dependency: {}", relative(repo, &source)?));
-        }
-        let text = py::read_text(&source)?;
-        let parent = source.parent().unwrap_or(repo);
-        for found in require.captures_iter(&text) {
-            let Some(rel) = found.get(1) else { continue };
-            let Some(target) = module_file(&parent.join(rel.as_str())) else {
-                continue;
-            };
-            let target = normpath(&target);
-            if sinks.iter().any(|sink| target.starts_with(sink)) {
-                continue;
-            }
-            if paths.insert(target.clone()) {
-                pending.push(target);
-            }
-        }
-    }
-    let mut out = Vec::with_capacity(paths.len());
-    for path in paths {
-        out.push((relative(repo, &path)?, path));
-    }
-    out.sort();
-    Ok(out)
-}
-
-/// The file a require names: `<base>.luau`, `<base>.lua` or `<base>/init.luau`, the first that is a file.
-fn module_file(base: &Path) -> Option<PathBuf> {
-    let text = base.as_os_str().to_string_lossy();
-    [
-        PathBuf::from(format!("{text}{LUAU_EXT}")),
-        PathBuf::from(format!("{text}{LUA_EXT}")),
-        base.join(INIT_MODULE),
-    ]
-    .into_iter()
-    .find(|p| p.is_file())
-}
-
-/// `os.path.normpath` of an absolute path: `.` gone, `..` taking off the folder before it.
-fn normpath(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for part in path.components() {
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if out.parent().is_some() {
-                    out.pop();
-                }
-            }
-            other => out.push(other.as_os_str()),
-        }
-    }
-    out
-}
-
-/// `str(path.relative_to(repo))`, with pathlib's error words.
-fn relative(repo: &Path, path: &Path) -> Result<String> {
-    path.strip_prefix(repo)
-        .map(|p| p.to_string_lossy().into_owned())
-        .map_err(|_| {
-            Error::Value(format!(
-                "{} is not in the subpath of {}",
-                py::repr_str(&path.to_string_lossy()),
-                py::repr_str(&repo.to_string_lossy())
-            ))
-        })
+/// Whether `saved` is the raw or the comment-blind digest of the file `path` with `bytes`.
+#[must_use]
+pub fn is_current(saved: &str, path: &str, bytes: &[u8]) -> bool {
+    saved == raw_digest(path, bytes) || saved == blind_digest(path, bytes)
 }
 
 #[cfg(test)]
@@ -258,9 +93,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn normpath_is_lexical() {
-        assert_eq!(normpath(Path::new("/a/b/../c/./d")), PathBuf::from("/a/c/d"));
-        assert_eq!(normpath(Path::new("/../a")), PathBuf::from("/a"));
+    fn the_list_leaves_out_comments_and_blank_lines() {
+        assert_eq!(
+            parse_show_inputs("# a note\n\n a/B.luau \n#c/D.luau\nc/E.luau\n"),
+            ["a/B.luau", "c/E.luau"]
+        );
+    }
+
+    #[test]
+    fn a_raw_or_blind_digest_is_current() {
+        let bytes = b"-- note\nlocal x = 1\n";
+        assert!(is_current(&raw_digest(MODULE, bytes), MODULE, bytes));
+        assert!(is_current(
+            &blind_digest(MODULE, bytes),
+            MODULE,
+            b"local x = 1 -- other note\n"
+        ));
+        assert!(!is_current(
+            &raw_digest(MODULE, bytes),
+            MODULE,
+            b"-- note\nlocal x = 2\n"
+        ));
+        assert!(!is_current(&blind_digest(MODULE, bytes), MODULE, b"local x = 2\n"));
     }
 
     const MODULE: &str = "m.luau";

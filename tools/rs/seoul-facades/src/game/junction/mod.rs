@@ -23,7 +23,7 @@
 //!   [`keys::JunctionKey`] (`study`, or `junction.<group>.<face>` as [`keys::Group`] and [`keys::Face`]);
 //! - [`classes`]: the class map, [`classes::ClassInfo`]: each class's finish, phase, `DetailLayer`, flags and shapes;
 //! - [`frame`]: J's frame to the plan through `lower::place` ([`frame::point`], [`frame::solid`]);
-//! - [`lights`]: the `kit:Soffit` light kind ([`lights::soffit`]);
+//! - [`lights`]: the `kit:Soffit` and `kit:ParkSoffit` light kinds ([`lights::soffit`], [`lights::park_soffit`]);
 //! - [`finish`]: the panes' clear finish, `Kit.SeoulTowers.Finish.TowerClearGlass`, read from Kit.
 //!
 //! The classes, one submodule each, by [`Package::of`]: [`bays`] (the panes and their frame), [`kerb_head`] (the kerb

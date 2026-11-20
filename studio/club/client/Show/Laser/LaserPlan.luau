@@ -15,18 +15,19 @@
 --   - its members: the shape's, thinned to the beam cap (Tuning.BeamCap over the most beams one lights) by a fixed rule
 --     with no random draw: units (a mirrored pair together, else one laser) in azimuth order, the most n of them that
 --     fit taken evenly round the venue (LaserFit's thin rule), taking turns (brief 55 item 33, LaserFit's turns): a run
---     of stretches with one hero and accent shape keeps one set, and each new run of the same energy step that thins
---     the same lasers to the same count keeps the set one unit on round the venue; a stretch's fallbacks, a forced shape and the between look keep
---     the turn-0 set. REDUCE MOTION's stretches take turns too, each its own run. A roof shape numbers its
+--     of stretches drawing one hero and accent shape keeps one set, and each new run of the same energy step that thins
+--     the same lasers to the same count keeps the units kept least so far, spread round the venue; a stretch's
+--     fallbacks, a forced shape and the between look keep the even set. REDUCE MOTION's stretches take turns too, each its own run. A roof shape numbers its
 --     spokes round its drawers, so it is drawn by its whole core or not at all, one beam per laser as a hero or a
 --     hero's fallback (brief 55 item 25: within the cap); a drop with a roof hero gives the accent the other lasers.
 --     The energy plan (brief 55 item 18, its steps EnergyStep's) builds in steps: the Calm step (calm sections, intros
 --     and rests) lights at most CalmBeams beams (item 9), one per laser (each member's fan's middle beam,
 --     Layer.oneBeam: a slow venue-wide sheet or halo, answer 3), so up to CalmBeams lasers spread evenly; the Groove
---     step (a main section) one neighbour group's lasers, at most GrooveBeams beams, the group walking round the venue
---     in azimuth order slot by slot; a build's groups join with its steps (item 23: ceil(groups * step / steps) of them
+--     step (a main section) a fan move on every laser at one beam each, up to the cap, while the engine's MainAllLasers
+--     holds (brief 76 item 16, LaserPlanLayers.everyLaser), and any other shape one neighbour group's lasers, at most
+--     GrooveBeams beams, the group walking round the venue in azimuth order slot by slot; a build's groups join with its steps (item 23: ceil(groups * step / steps) of them
 --     from the group after the last groove's), its turn quickening (LaserField.turnBars), its last bar narrowing to one
---     unit's fan sweep and its dark beat before the drop; only a drop lights every laser, to the cap. An intro's slow
+--     unit's fan sweep and its dark beat before the drop; a drop lights every laser, to the cap. An intro's slow
 --     fan is one unit, its ceiling faint (IntroLevel; item 57). A drop's accent (item 29) takes at most AccentShare of
 --     the lit lasers and of the beam budget, the hero the rest; the cap holds both together. A layer whose budget fits
 --     none of its shape's lasers is empty, so its fallback shows;
@@ -41,7 +42,9 @@
 --     accent's beams; an accent its own beams, off the hero's lasers), in this layer's colour and level; those that fit
 --     none are left out; a groove's or build's hero's last fallbacks are its own shape in each other neighbour group
 --     alone, in turn round from its first group, so a groove stays on one group and a build never lights more groups
---     than its step's;
+--     than its step's (none for a groove hero on every laser); a drop accent's last fallback is its hero's shape on the
+--     accent's own lasers within its beams (brief 76 item 4: the hero's shape stands in for its family), none for a
+--     whole-core hero or one of the accent's shape;
 --   - each stretch's epochs (LaserDraw's contract): consecutive stretches keep one epoch while their hero and accent
 --     shapes are the same, and take a new one where either changes; the burst's star beat, its sunburst and a build's
 --     sweep bar take their own. Between tracks, each REDUCE MOTION stretch and each forceable shape have epochs apart
@@ -95,6 +98,7 @@ type Engine = LaserDraw.Engine
 type Shape = LaserNames.Shape
 type Level = LaserNames.Level
 type Turns = LaserFit.Turns
+type Step = LaserDraw.Step
 
 export type Input = {
 	rig: Rig,
@@ -115,6 +119,8 @@ local PHASE = LaserNames.Phase
 local COLOUR = LaserNames.Colour
 local LAYERS = LaserDraw.Layers
 local EPOCH_KEY = LaserPlanEpochs.EpochKey
+-- an energy step's accent turns record's key (compile's turns): the accent thins apart from its hero
+local ACCENT_TURNS = "%s:accent"
 local BETWEEN_EPOCH = LaserPlanEpochs.BetweenEpoch
 
 local LaserPlan = {}
@@ -194,6 +200,8 @@ local function newEngine(input: Input, map: SectionMap.Map, score: LaserScore.Sc
 		hops = hopsOf(map),
 		chaseStep = score.chaseStep,
 		hitBeats = rig.layout.tuning.HitBeats,
+		flashOn = 0,
+		flashGap = 0,
 		onsetBeats = {},
 		onsetTimes = {},
 		onsetShapes = {},
@@ -215,6 +223,12 @@ local function newEngine(input: Input, map: SectionMap.Map, score: LaserScore.Sc
 		owner = {},
 		scan = { beat = 0, songTime = 0, reduceMotion = false, force = nil },
 	}
+end
+
+-- the hero and accent shapes a stretch draws (its turns' run, compile)
+local function drawnKey(step: Step): string
+	local hero, accent = step.hero, step.accent
+	return string.format(EPOCH_KEY, if hero ~= nil then hero.shape else "", if accent ~= nil then accent.shape else "")
 end
 
 function LaserPlan.compile(input: Input): ShowTypes.Outcome<Engine>
@@ -248,25 +262,34 @@ function LaserPlan.compile(input: Input): ShowTypes.Outcome<Engine>
 		input.rig.tuning.BetweenLevel
 	)
 	local pools, places = poolsOf(engine, score, input.sections)
-	-- thinned lasers take turns (the header): each energy step its own turns, a new run where a slot's hero or accent
-	-- shape changes
+	-- thinned lasers take turns (the header): each energy step its own turns, and a drop's accent its own, a new run
+	-- where the hero or accent shape a stretch draws changes (an accent its budget leaves empty draws none): each slot is
+	-- built in the run so far, and built again in a new run from the turns as they stood when its drawn shapes differ
+	-- from the last stretch's
 	local turns: { [string]: Turns } = {}
 	local run: string? = nil
 	for k, slot in score.slots do
-		local key = string.format(EPOCH_KEY, slot.hero or "", slot.accent or "")
-		if key ~= run then
-			for _, t in turns do
-				LaserFit.newRun(t)
-			end
-			run = key
-		end
 		local energy = EnergyStep.ofPhase(slot.phase)
-		local own = turns[energy]
-		if own == nil then
-			own = LaserFit.turns()
-			turns[energy] = own
+		local accentKey = string.format(ACCENT_TURNS, energy)
+		for _, key in { energy, accentKey } do
+			if turns[key] == nil then
+				turns[key] = LaserFit.turns()
+			end
 		end
-		local step = stepOf(engine, score, slot, input.sections, pools[k], own)
+		local before: { [string]: Turns } = {}
+		for e, t in turns do
+			before[e] = LaserFit.copy(t)
+		end
+		local step = stepOf(engine, score, slot, input.sections, pools[k], turns[energy], turns[accentKey])
+		local drawn = drawnKey(step)
+		if drawn ~= run then
+			for e, t in before do
+				LaserFit.newRun(t)
+				turns[e] = t
+			end
+			step = stepOf(engine, score, slot, input.sections, pools[k], turns[energy], turns[accentKey])
+			run = drawn
+		end
 		table.insert(engine.steps, step)
 		table.insert(engine.stepStarts, step.startBeat)
 	end

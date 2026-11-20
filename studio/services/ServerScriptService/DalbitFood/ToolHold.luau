@@ -11,7 +11,7 @@
 -- one Tool's Unequipped and another's Equipped arrive in.
 -- Putting the Tool away (ctx.stow) clears the record without putting the item anywhere; its bites left stay on its
 -- entry.
---   One thing in hand (answers 61, 135): equipping a tool sets a hand-held item (the water bottle, tongs' strip, a leaf)
+--   One thing in hand (answers 61, 135): equipping a tool sets a hand-held item (the water bottle, a strip, a leaf)
 -- back where it came from (the hand's Return, else as a drop), and puts another tool out away first.
 --   While the character's Kit.Food.Tools.StowFoodAttribute is set (a dance or an emote), a food tool is not equipped: it
 -- goes straight back to the hotbar (ToolRules.stows; drinks stay out).
@@ -95,8 +95,9 @@ export type Deps = {
 	store: ToolStore.Store,
 	-- the hand's Return (EatHand's): a hand-held item back where it came from
 	handReturn: (char: Diner) -> (boolean, string?),
-	-- Kit.Food.Eat.Bites and FoodActRules.bitesFor: the bites a food kind gives in all
-	bitesFor: (kind: string) -> number,
+	-- Kit.Food.Eat.Bites and FoodActRules.bitesFor: the bites a food of that kind gives in all, from its entry (a grill
+	-- strip's piece by its portions, EatFood's portionsOf)
+	bitesFor: (kind: string, entry: Entry) -> number,
 }
 
 export type Hold = {
@@ -157,7 +158,7 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 			world.syncTool(carried, ToolRules.sipsLeft(fill, sips), sips, fill, empty)
 			return
 		end
-		local total = deps.bitesFor(carried.kind)
+		local total = deps.bitesFor(carried.kind, entry)
 		local kept = world.keptBites(entry)
 		local left = if kept ~= nil then kept else total
 		local char = if carried.owner ~= nil then world.characterOf(carried.owner) else nil

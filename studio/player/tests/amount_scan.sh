@@ -7,12 +7,13 @@
 # string.format of one of them must sit inside AmountRules.amount's call on the same line. Run from
 # the repo root:
 #     sh studio/player/tests/amount_scan.sh
-# It prints one line per finding and PASS or FAIL; it writes no files.
+# It prints one line per finding and PASS or FAIL; it writes no files. It scans the tree once, not once per rule, and
+# skips the generated number tables (SeoulPlan*, PreparedNumerics), which hold no screen text.
 set -u
-ALLOWED='studio/build/Kit.luau:PriceFormat = "MOON %s",
-studio/build/Kit.luau:V.AmountAfterFormat = "%s MOON"
-studio/build/Kit.luau:PointsToast = "+%d MOON %s",
-studio/build/Kit.luau:DebitToast = "-%d MOON %s",
+ALLOWED='studio/services/ReplicatedStorage/DalbitShared/KitMoonPanel.luau:PriceFormat = "MOON %s",
+studio/services/ReplicatedStorage/DalbitShared/KitMoonPanel.luau:V.AmountAfterFormat = "%s MOON"
+studio/services/ReplicatedStorage/DalbitShared/KitProfile.luau:PointsToast = "+%d MOON %s",
+studio/services/ReplicatedStorage/DalbitShared/KitProfile.luau:DebitToast = "-%d MOON %s",
 studio/services/ReplicatedStorage/DalbitGoals/GoalsConfig.luau:Moon = "+%d MOON",
 studio/services/ReplicatedStorage/DalbitMix/MixNames.luau:MoonPay = "+%d MOON",'
 PATTERN='"[^"]*(%[dsg] MOON|MOON %[dsg])[^"]*"|(^|[^\\])" MOON"|(^|[^\\])"MOON "'
@@ -20,8 +21,10 @@ PATTERN='"[^"]*(%[dsg] MOON|MOON %[dsg])[^"]*"|(^|[^\\])" MOON"|(^|[^\\])"MOON "
 WORDS='string\.format\([^)]*(\.PriceFormat|\.AmountAfterFormat|\.MoonPay|words\.Moon|\.PointsToast|\.DebitToast)\b'
 AMOUNT='AmountRules\.amount\('
 found=0
-hits=$(grep -rnE --include='*.luau' "$PATTERN" studio | grep -v '/tests/' | grep -v 'ServerScriptService/' |
-  grep -v '\.server\.luau:')
+# one pass over the tree serves both scans (a line holding either form); each is then picked out of the lines it found
+found_lines=$(grep -rnE --include='*.luau' --exclude='*.server.luau' --exclude-dir=tests --exclude-dir=ServerScriptService \
+  --exclude='SeoulPlan*.luau' --exclude-dir=PreparedNumerics -e "$PATTERN" -e "$WORDS" studio)
+hits=$(printf '%s\n' "$found_lines" | grep -E "$PATTERN")
 old_ifs=$IFS
 IFS='
 '
@@ -40,8 +43,7 @@ for hit in $hits; do
   echo "hand-built MOON amount: $file:${rest%%:*}: $trimmed"
   found=$((found + 1))
 done
-reads=$(grep -rnE --include='*.luau' "$WORDS" studio | grep -v '/tests/' | grep -v 'ServerScriptService/' |
-  grep -v '\.server\.luau:')
+reads=$(printf '%s\n' "$found_lines" | grep -E "$WORDS")
 for hit in $reads; do
   code=${hit#*:}
   code=${code#*:}

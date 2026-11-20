@@ -4454,12 +4454,15 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   (Plan Z_MAIN - Z_LOWER) and lit floors with people over
                   its whole height. The sky junction repeats
                   OWN.junction_gap (600) above the deck top and below the
-                  deck bottom. JunctionBelow: decks, the eight ring
+                  deck bottom, and fills MOONLIGHT's old slot between
+                  the deck bands (Plan.Z_DECK_BOT to Z_DECK_TOP). Three
+                  junction storeys: JunctionBelow (decks, the eight ring
                   columns, an inner glass room with a lit ceiling, lawn
-                  and trees. JunctionAbove (floor 181) is the same storey,
-                  closed and out of reach (section 24). It
-                  meets the deck bands face to face, as its own model
-                  outside Workspace.Dalbit.
+                  and trees), JunctionMid (MOONLIGHT's old slot, brief 81)
+                  and JunctionAbove (floor 181), the last two the same
+                  storey, closed and out of reach (section 24). Each
+                  meets its neighbouring segment face to face; the
+                  tower is its own model outside Workspace.Dalbit.
 
 
 17. BUILD WORKFLOW
@@ -5333,11 +5336,12 @@ The skyline's and the own tower's parts are structural and locked (section
   Skyline    A Folder with one Persistent model per slot (NW, NE-a with
              both sky bridges, NE-b, E, SE, SW, N-far, S-far, ESE-mid,
              WNW-mid, WSW-mid), each built by its design's recipe
-             (Context.designs) into chunk models (<slot>_Shaft,
+             (ContextParts.designs) into chunk models (<slot>_Shaft,
              <slot>_Crown and so on).
   OwnTower   A Persistent model: the Base (from the podium up), Below,
              JunctionBelow, Above, JunctionAbove (the closed floor 181
-             storey), Top and Crown chunks.
+             storey), JunctionMid (the closed storey in MOONLIGHT's old
+             slot), Top and Crown chunks.
   Taxis      A Persistent model: the craft (Taxi<route>_<slot>, each a
              Persistent model with the attributes Route and Slot), the
              Routes folder (Route1-Route3, each with the attributes Speed,
@@ -5372,8 +5376,8 @@ LOD          The fine-detail families (mullions, spandrels, lit panels,
              can hide them (phase 7, section 19).
 Parts        Every part anchored, no shadow, and decor (no collision, no
              touch) except within the players' reach (section 26's band:
-             it collides) and JunctionAbove's decks and columns (they
-             collide and cast shadows on the garden).
+             it collides). JunctionAbove and JunctionMid collide nowhere
+             (section 24).
 Kit          ServerStorage.DalbitContext, mirrored byte-for-byte in
              studio/context/ (section 17, item 7): ContextPlan (generated),
              Context (constructors: segment, junction (with its bare
@@ -5630,13 +5634,39 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 comes during the ride opens the doors at its end. Everyone aboard rides together: a player aboard as
                 the ride started whom the server no longer sees aboard at
                 its end (a lagging client's stale position) is set at
-                their place in the cab as it started.
+                their place in the cab as it started. A bank's Kind
+                (Kit.Lifts.Kind, the car state's Kind) is Teleport, the
+                ride above, or Moving (the park lift alone): the car
+                glides its shaft with its riders aboard, its ride's
+                length the bank's own (Park.Ride, 8 s). At RideStart the
+                server publishes the car model's pivot at each end
+                (GlideFrom, GlideTo: CFrames on the car state, cleared
+                as the ride ends) and leaves the car where it stands;
+                every client places the car each frame along it
+                (LiftGlide, its curve Glide: a raised-cosine soft start
+                and stop of Park.Soft, 2 s, a steady cruise between) by
+                its Cab alone, giving the Cab the glide's velocity, so a
+                rider's own client carries them with it. A moving car is
+                one assembly (A moving object moves as one unit): at bank
+                start every part but the Cab and its leaves is welded to
+                the Cab (WeldConstraint) and unanchored (LiftBanks), so
+                it moves in unison; each leaf stays anchored apart, its
+                own small assembly (any part under it welded to it),
+                which the doors set from the Cab in the same frame, after
+                the glide, as any car's. At RideEnd the server
+                sets the car at GlideTo, carries any NPC aboard as above
+                and leaves the players where their clients stood them
+                (the set-back above still catches a lagging one). No
+                rumble in a moving car; the hum and chime as any.
 Aboard          A player any part of whom is in the car's Cab, or whose
                 root is over the cab's floor within AboardReach (the
                 cab's height: mid-jump); an NPC by its root in the Cab
-                (Lifts.aboard). Aboard counts for the carry, the
-                streaming, the LiftCar attribute, the HUD's requests,
-                the rider keep and the void net. No jump locks.
+                (Lifts.aboard); while a moving car rides, the players
+                aboard as it started who are still live (the server's car
+                stays at the start floor meanwhile). Aboard counts for
+                the carry, the streaming, the LiftCar attribute, the
+                HUD's requests, the rider keep and the void net. No jump
+                locks.
 Rider keep      A car whose doors open at the end of a ride with a player
                 still aboard and no car call left keeps them open for
                 them (its strips pulse; not while it holds a locked hall
@@ -5744,18 +5774,24 @@ Park lift       Kit.Lifts.Park (brief 66 items 21.2 and 21.33): a bank of
                 ServerScriptService.DalbitLifts.ParkLift finds them by
                 name at server start (under the Building, then
                 Workspace), hides the markers (Transparency 1, CanQuery
-                and CanTouch off), and builds the car (an invisible Cab
-                on the 151 cab floor, CabH tall, with the hum and chime,
-                and the operating panel at ParkPanel in the cabs' corner
-                by both doors) and each stop's call panel and display on
+                and CanTouch off; the cab floors stop colliding too), and
+                builds the car (an invisible Cab on the 151 cab floor,
+                CabH tall, with the hum and chime, the operating panel at
+                ParkPanel in the cabs' corner by both doors, and the
+                moving glass cab, ParkCab: a TowerSteel floor plate, a
+                TowerHanji ceiling with the LiftCar light, TowerClearGlass
+                walls on the west and south faces and, on the east and
+                north faces, jambs, a head and two car leaves a door that
+                slide with that stop's leaves, all inside the cab floor's
+                footprint) and each stop's call panel and display on
                 its markers, at Kit's heights over its cab floor. Each
-                stop's leaves slide along their own wall. The ride is
-                the house's, a near one (RideNear): the car and everyone
-                aboard move straight between the two cabs. With no park
+                stop's leaves slide along their own wall. The ride is a
+                moving one (Kind Moving, The ride, above): the runtime
+                glides the car straight between the two stops in
+                Park.Ride with everyone aboard. With no park
                 part in the place the bank stays off silently; with some
                 found and one missing or found twice it warns and stays
-                off. Offline tests: studio/lifts/tests/parkgeometry.luau
-                and parkrun.luau (towerrun.py's second case).
+                off. Offline test: studio/lifts/tests/parkgeometry.luau.
 Tower banks     Lift banks in other towers and below the street, declared
                 by data: Tower records (ServerScriptService.DalbitLifts.
                 LiftTowers, pure Luau: its header and types give the
@@ -5839,8 +5875,8 @@ Tower banks     Lift banks in other towers and below the street, declared
                 and the tower banks run. Each tower names a staff teleport group
                 (Kit.Lifts.TeleportGroup: Towers, Below; LiftTowers.groups
                 and teleports). Offline tests: studio/lifts/tests/
-                towers.luau, liftfields.luau, towerbanks.luau,
-                liftframe.luau and towerrun.py.
+                towers.luau, liftfields.luau, towerbanks.luau
+                and liftframe.luau.
 6a ticketsHouse NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
@@ -5905,12 +5941,7 @@ Tower banks     Lift banks in other towers and below the street, declared
                 The trays ride the same car meanwhile; assignedCar never
                 answers for it.
 Gates           The offline tests (studio/lifts/tests/run.luau,
-                lifts.luau, hud.luau, rumble.luau, service.luau;
-                liftbuild.py and runtime.py: the lifts built and run on
-                the build mock, the service round trip, a rider ticket
-                on the service car with a tray, the riders standing in
-                the car before its doors open (b26-16), and LiftClient's
-                service doors, HUD floors, numbers, call LEDs and pulse). In Play, one Sonnet run: the ride G, 181,
+                lifts.luau, hud.luau, rumble.luau, service.luau). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
                 and 150 to 151 all land flush, root Y the floor plus 3.8;
@@ -6163,10 +6194,17 @@ Counts          In MOONLIGHT (main f5de827): 103,260 parts, 484 lights,
                 (DECISIONS 5o-31).
 
 
-24. FLOOR 181: A CLOSED SKY STOREY (brief 67)
----------------------------------------------
+24. FLOOR 181 AND THE OLD SLOT: CLOSED SKY STOREYS (briefs 67, 81)
+------------------------------------------------------------------
+The own tower has three junction storeys, each built by ContextJunction:
+JunctionBelow, JunctionMid in MOONLIGHT's old slot (Plan.Z_DECK_BOT to
+Z_DECK_TOP, one storey tall, meeting the Below and Above segments face to
+face) and JunctionAbove at floor 181. JunctionMid is the same storey as
+JunctionAbove, closed and out of reach, with its trees and benches placed
+from a Random of its own on Kit.OwnTower.MidSeed, so the storeys do not read
+as copies; the slot holds nothing else.
 JunctionAbove at floor 181 is the own tower's upper sky storey, built as
-JunctionBelow is (Context.ownTower through Context.junction, green): its
+JunctionBelow is (ContextOwnTower through ContextJunction, green): its
 decks and columns, a glass balustrade with a brass rail, a glass room with
 a lit ceiling, its core and tables, and a lawn with trees and benches. It is
 seen from outside only: no lift stops there and none of it collides (no
@@ -6193,8 +6231,8 @@ skygarden_plan.py and skyceiling_plan.py; the Rust crate reads them),
 SkyCeilingGlow and SkyCeilingQueue, Kit.SkyGarden.Name (the jeongja's MENU
 title), Kit.SkyArt and the garden's Kit.Light and Kit.Sound entries.
 Offline test: python3 studio/gates/tests/build_mock_test.py (the context
-build makes no SkyGarden; JunctionAbove holds the full storey's pieces,
-none colliding; the park's sound is built from the page's stand-in).
+build makes no SkyGarden; JunctionAbove and JunctionMid hold the full
+storey's pieces, none colliding; the park's sound is built from the page's stand-in).
 
 
 25. FLOORS AND LANDINGS: G, 150, 151 (phase 5o)
@@ -7004,11 +7042,11 @@ and flair     or HAND item is built from Parts (built-in materials; its
               left hand (the right holds food). Rebuilt on a change, on
               respawn and once the appearance loads. HEAD items stay under
               the title; a larger head's lifts it. The equipped CHOPSTICKS,
-              CUP, PLATE and TONGS go to the food's Setting (Setting.equip,
-              keyed Chopsticks, Cup, Plate, Tongs), which writes each as the
-              FlairId of the owner's Utensils, SojuGlass and Plate entries
-              and the Tongs on the table's ToolRest (the earliest-seated
-              diner's). Each client's TableDetail wears that id in place of
+              CUP and PLATE go to the food's Setting (Setting.equip, keyed
+              Chopsticks, Cup, Plate), which writes each as the FlairId of
+              the owner's Utensils, SojuGlass and Plate entries; the
+              CHOPSTICKS also dress the seated CHOPSTICKS Tool and every
+              pair a held food rides on (HeldTools). Each client's TableDetail wears that id in place of
               the house piece through the builders ProfileFlair registers
               (ProfileParts.flair, pivoted onto the house piece; a cup's
               Liquid filled by the house's pour): ProfileFlairClient on each
@@ -7035,7 +7073,7 @@ Items on show Decision 27. Empty Attachments tagged
               prompts tagged PromptTag (SHOP) open the MOON panel's SHOP at
               their item (MoonHud, ProfileState.openShop). Offline tests:
               ReplicatedStorage/DalbitProfile/tests/display.luau,
-              studio/context/tests/boutique.py.
+              studio/context/tests/boutique.sh.
 ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
               centred, CardAspect (4:3) tall, keeping their current words
               (brief 36 answer 11: no new art): the stars without a group by
@@ -7148,10 +7186,16 @@ Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
              seats. The grill is a shared pure model (ReplicatedStorage.
              DalbitFood.Grill, with GrillPiece, GrillCuts, GrillFlare,
              GrillGrate and GrillChef; 6b3-C): an order is 2 long strips,
-             each cut into 4 with the scissors (one click a cut); each
-             piece's two sides cook by their seconds down (about 20 s a
-             side, burnt about 20 s past done), flipped by placing it again;
-             doneness shows by look and sound only. A grill holds 16
+             which the scissors may cut into smaller pieces (one click a
+             cut); a piece cooks through as one, with no sides and no flip
+             (brief 74 item 34): done in both sides' seconds summed for
+             meat and mushrooms, one side's for kimchi and garlic
+             (Kit.Food.Grill.Classes DoneAt), burnt about 20 s past done,
+             and a re-place only moves it; doneness shows by look and sound only, the sear marks
+             darkening as it chars. Once done, a piece or a strip, cut or
+             not, is picked to eat (brief 74 item 33): an uncut strip takes
+             its share of the strip's bites (Kit.Food.Grill.Strip.Pieces,
+             Grill.portions); one not yet done goes back only to the grill. A grill holds 16
              slots at a 6-top, 8 at a 2-top or a trench section (brief 73:
              a strip takes 4, a cut bite 1, garlic or a mushroom 2: Kit.Food.Grill
              Capacity, Strip.Pieces, Classes Slots), so 4 strips at a
@@ -7168,8 +7212,10 @@ Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
              client colours it (FoodTone over the eight meat Palette
              entries). The table's stew pot (Stew) holds 8 spoonfuls,
              boils one away a minute and takes back 2 from a splash of
-             water. NPC diners place, flip, cut and take now and then and
-             sometimes burn one; a passing server may help.
+             water. NPC diners place, cut and take now and then and
+             sometimes burn one; a passing server may take a piece left
+             done (Grill.helpStep), and a staff player's GRILL FOR GUESTS
+             visit takes done pieces (TAKE, then DONE).
 Detail       The server holds a table's setting and food as data: TableItems
              entries (Configurations, no parts) under Workspace.DalbitFood/
              Tables/<key> and Settings/<key>. Each client's TableDetail
@@ -7204,7 +7250,7 @@ Setting      An unsat grill table's empty setting (TableSetting chunks; the
              diner's seat a Plate where the empty setting had one, the
              Utensils on the right toward the grill, the place glass (a
              SojuGlass) and the dipping Dish on the left; once a table, the
-             centre nearest the grill: the ToolRest (tongs and scissors), 6
+             centre nearest the grill: the ToolRest (the scissors, decor), 6
              Banchan (3 at a 2-top; 3 per 2 stools at the trench) and the
              lettuce Basket. A piece goes where its circle clears the grill's
              rim and every piece laid (SettingLayout), on the top (the field
@@ -7349,9 +7395,15 @@ Hand         Seated, the cursor decides what is hovered and clicked
              something the spot under it. The mouse icon stays shown. An
              IK arm (never an animation) only animates toward the cursor,
              waiting at the table's edge when the cursor is off it, and
-             carries its utensil: tongs for raw meat, chopsticks for cooked
-             food, banchan and rice, a spoon for stew and soups, or the
-             glass itself. Click to pick, click to place (nothing held
+             carries chopsticks for every food (raw meat, cooked food,
+             banchan, rice and stew; no tongs, no spoon) or the glass
+             itself. Seated, the hotbar holds two Tools (brief 74 item
+             35): CHOPSTICKS, and SCISSORS at a table with a grill (ToolSeats,
+             SeatToolRules; given on sitting, taken on standing). With the
+             CHOPSTICKS or nothing out, a click on food loads it into the
+             chopsticks; with the SCISSORS out, a click on a strip on the
+             grill cuts it there, and a click on other food loads it and
+             brings the CHOPSTICKS back. Click to pick, click to place (nothing held
              down); right-click puts it back; one thing in hand. With an
              empty hand only the item under the cursor gets a thin brass
              outline; holding something, every valid spot glows faintly and
@@ -7376,8 +7428,9 @@ Eating       Take a food or drink tool out and press (a click, a tap or
              the gamepad's right trigger) anywhere that is not one of
              your table's spots: a bite, sip or swig (ToolIntent rule 7;
              the head is no target, brief 37). Every food takes several bites and empties in steps
-             (Kit.Food.Eat.Bites: 2, a wrap 3, rice 5; a shared dish gives
-             6 portions). A lettuce leaf on your plate with meat on it
+             (Kit.Food.Eat.Bites: 2, a wrap 3, rice 5, a grill strip's piece
+             a piece's bites for each of its pieces; a shared dish gives 6
+             portions). A lettuce leaf on your plate with meat on it
              folds into a wrap. Food goes back to the table when you stand;
              a drink stays in your hand (Eat on the server owns HeldItem,
              HeldKind, SipAt and the welded Held model). The toast (T, or
@@ -7390,7 +7443,15 @@ Drinks       Hold the click over a glass to pour (EatDrinks, PourRules,
              meal costs 5 MOON. A swig drinks from the soju bottle; a shot
              of soju poured into a beer makes a somaek. A beer order brings
              a brown bottle and beer glasses (Kit.Food.Table.DrinkLay),
-             any other drink the soju bottle and shot glasses. A steel water
+             makgeolli a brass kettle and bowls, barley tea a teapot and
+             cups (both pour as the soju bottle does), and each cocktail
+             comes poured, one glass each, in its vessel: highball (Full
+             Moon, Blue Hour), coupe (Eclipse, Gramophone), stem glass
+             (Halo), tall glass (Moonwater, Lightstick Soda with its glow
+             stick), rocks glass (Umbra Old Fashioned, Oxblood Negroni,
+             Walnut Smoke); FoodDrinks builds them from Kit.Food.Models
+             and Kit.Food.Table.Vessel names them. Any other drink brings
+             the soju bottle and shot glasses. A steel water
              bottle on the table fills cups, puts out a flare-up, thins the
              stew and works as a chaser; burnt pieces and stems go in the
              scrap dish. Drinks feed Tipsy (ServerStorage.DalbitFood Drink
@@ -7575,8 +7636,7 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               chamfers and the park, the sound's envelope, the streaks, a
               client's Direct request and its limiter),
               studio/player/tests/updraft_ring.luau (the ring's runs and their
-              sectors), studio/player/tests/updraft_owner.luau (OwnerPark
-              is a path the Seoul build makes) and
+              sectors) and
               studio/player/tests/updraft_skycar.luau (a rider exempt; a stand
               box spared by the ring, on a turned building frame too, and by
               the park; its faces catching past it, never inside the rail or
@@ -7905,9 +7965,7 @@ Build          SeoulSite.build(sectionModel, plan, kit), SeoulBuild's Site
                bad one errors naming SeoulSite before any piece is built.
 Tests          studio/context/tests/seoul_site_test.py (the ramp's setback
                WARN and FAIL, concave footprints, the footprint protocol,
-               the walks' reflex corners) and seoul_site.luau (SeoulSite.
-               build on seoul_mock with the real Kit, SeoulRows and
-               StreetKit; its bundle command is in its header).
+               the walks' reflex corners).
                python3 studio/context/seoul_landscape.py runs the design and
                its checks on stand-in district values.
 Values         Finishes Kit.Palette keys only (Stone, Paving, Concrete,
@@ -8311,8 +8369,7 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                a sector, every standing pier lit, each strip on the crowd
                face at most a line's depth inside the fascia's plane and
                under the washes.
-               Tests: studio/context/tests/seoul_stadium*_test.py and
-               tests/seoul_stadium.luau (a mock build).
+               Tests: studio/context/tests/seoul_stadium*_test.py.
 
 33.3 PRODUCTION (s3)
 --------------------
@@ -8331,9 +8388,7 @@ Files          studio/context/seoul_production.py (section, checks, client,
                music zone SeoulProductionSound.luau. Tests in
                studio/context/tests/: seoul_production_plan.py,
                seoul_production_<compounds, fixtures, rig, rings,
-               spines, strips>_test.py,
-               seoul_production.luau, seoul_production_real.luau,
-               seoul_production_sound.luau; and
+               spines, strips>_test.py; and
                studio/club/tests/show/seoul_manifest.luau.
 Tree           Workspace.DalbitSeoul.Production, 11,530 parts:
                  Compound01..08  Atomic: Ground (pad, plinth, riser hatch),
@@ -8588,7 +8643,7 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                strobe, or a staff cue's lit in its place. With Families.Strobes
                on, a drop's first DROP_TIME seconds flash them under a room row
                too (ECLIPSE's room row wins there), and where the strobe is nil
-               the level's beat flashes (Rave, Event) do as well; each FLASH_ON
+               the level's beat flashes (Rave, Event) do as well; each Flash.OnSeconds
                seconds, room and own flashes together spaced by Comfort.flashRate.
                Off under reduce motion and with no music.
                From a peak drop's lead through the ease after it, MomentPools
@@ -8663,7 +8718,14 @@ Stadium lasers The laser engine draws them in every phase (brief 51:
                (ECLIPSE's engine: ECLIPSE lasers below). The room's flash plan
                takes the engine's onsets in place of the laser rows'
                (RoomConfig.laserOnsets), so the room's laser gate is the
-               engine's flash gate. Each frame StadiumLasers evaluates the
+               engine's flash gate. Outside intro and calm each laser fires
+               in bursts on the beat (LaserFire, Kit.LaserEngine.Engine.Fire):
+               a burst lasts at least HoldFrames frames (FramesPerSecond) and
+               fills OnShare of its gap, never faster than the flash limit; a
+               drop's first bar goes as fast as PeakHoldFrames allows (beat
+               halvings and PeakDivisors' thirds and sixths), and the strobe
+               lattice and the room chase hold the same least on-time (brief
+               76 items 24 and 25). Each frame StadiumLasers evaluates the
                engine at the song's beat (the track's beat map), with the
                player's reduce motion, the room's laser gate (none accepts a
                flash with no room) and the staff's force (STAFF LASERS'
@@ -9201,9 +9263,14 @@ VIP set       Catalogue items with Sale.Vip, held while the VIP pass is held and
               VIP CRESCENT PIN and MIDNIGHT VELVET SCARF. A Catalogue item has
               exactly one of price (MOON), earn (an earned title) or sale
               (Catalogue.Sale.Robux or Sale.Vip), so the boutique and the vitrine
-              (items with a price) leave the Robux and VIP items out.
+              (items with a price) leave the Robux and VIP items out, or none
+              when ownerOnly: the five TONGS made CHOPSTICKS (COPPER, MOONSTONE,
+              TITANIUM, GILT, JADE; brief 74 item 36), kept by their owners and
+              no longer sold, shown in the boutique's TONGS case (their `case`)
+              only. A stored profile's tongs ids and TONGS equip moved to them
+              once (Kit.Profile.Version 2, ProfileUpgrades).
 Premium items Catalogue items with Sale.Robux, each its own developer product:
-              JADE TONGS and OBSIDIAN CHOPSTICKS 49; GOLD-LEAF GRILL PLATE,
+              OBSIDIAN CHOPSTICKS 49; GOLD-LEAF GRILL PLATE,
               STARLIGHT SHADES and NEON FAN 79; AURORA SCARF and LANTERN UMBRELLA
               99; HOLO LIGHTSTICK 149; MOON HALO 199. Their worn effects
               (ProfileFxRules, ProfileFxClient; values Kit.Profile.Effects, the
@@ -9240,16 +9307,27 @@ Photo extras  Section 28's Extras row (PHOTO EXTRAS pass); BuyRobux (Pass,
 Meshes        Cosmetics are built from parts until an item's meshes are
               uploaded. CatalogueMeshes (generated by tools/meshes/
               gen_catalogue_meshes.py from tools/meshes/ids.json, never
-              hand-edited) lists each item's mesh and map asset ids; ProfileMeshes
-              builds an item's template at run time (AssetService:
-              CreateMeshPartAsync, CreateSurfaceAppearanceAsync; pure parts
-              ProfileMeshRules and ProfileMeshCache) and ProfileParts clones it
-              for the worn item, the table flair, the shop's preview and the
-              boutique and vitrine displays. An item with no entry, with ids not
-              all set, or whose build fails shows its parts version (one warning
-              per item for the last two); an item built before its template is
-              ready stays parts until it is worn or shown again, and the displays
-              rebuild on onReady. This path is unverified until the Play run.
+              hand-edited) lists each item's mesh and map asset ids. A script
+              can't create a mesh or set a SurfaceAppearance's maps from an id
+              at run time, so the templates are built in Edit:
+              ServerStorage.DalbitBuild.Build.CosmeticMeshes (run on its own
+              from execute_luau, outside Build.building) builds
+              ReplicatedStorage.DalbitCosmeticMeshes (ProfileMeshNames.Folder),
+              one Folder per complete item holding one MeshPart per mesh by
+              name, each with maps carrying its SurfaceAppearance, each folder
+              stamped with its entry's Fingerprint (CosmeticMeshPlan, pure);
+              a rerun rebuilds only changed items and removes gone or
+              incomplete ones, and a failed item is left out and listed.
+              ProfileMeshes clones an item's MeshParts into its template (pure
+              parts ProfileMeshRules and ProfileMeshCache) and ProfileParts
+              clones it for the worn item, the table flair, the shop's preview
+              and the boutique and vitrine displays. An item with no entry,
+              with ids not all set, or with no template folder or a mesh
+              missing from it shows its parts version (one warning per item for
+              the last two). The first get of an item clones its template
+              inline, so an item shows its meshes the first time it is worn or
+              shown. The constructor ran in TestPlace3 (44 items, 75 meshes, 57
+              SurfaceAppearances) and the Play there showed the meshes.
 ProfileApi    ServerScriptService.DalbitProfile.ProfileApi is the profile's
               owner API for other server systems (the goals, the titles). Signals
               granted, loaded, stat, purchased; grants grantFixed (never

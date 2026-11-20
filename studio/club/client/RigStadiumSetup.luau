@@ -123,6 +123,7 @@ export type Deps = {
 	show: RaveRigVenue.Handle?,
 	bus: ClubRave.Bus,
 	track: string,
+	sight: RigSession.Sight?,
 	warn: (message: string) -> (),
 }
 -- the ring LED runs' patterns and the energy steps they follow
@@ -342,7 +343,7 @@ local function levelsOf(
 		flashMaxRate = venue.Show.Flash.MaxRate,
 		emitters = emitters,
 		calmRate = venue.Show.Flash.CalmRate,
-		flashOn = Kit.Detail.FLASH_ON,
+		flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 		warn = deps.warn,
 		momentFactor = StadiumMoments.factor(show.manifest, P.cones, beams, deps.warn),
 	})
@@ -513,7 +514,7 @@ local function strobesOf(
 		warn = deps.warn,
 		emitters = emitters,
 		maxRate = deps.venue.Show.Flash.MaxRate,
-		flashOn = Kit.Detail.FLASH_ON,
+		flashOn = Kit.ClubLife.Show.Flash.OnSeconds,
 	})
 end
 

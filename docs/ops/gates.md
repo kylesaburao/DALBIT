@@ -11,9 +11,8 @@ against the live mask's, Edit mode, run after the turn's skymask swap, in two
 calls as its header says). Offline tests are in `studio/gates/tests/`, each
 described in its header; `python3 studio/gates/tests/build_mock_test.py`
 (from the repo root) is the offline smoke build of `Build.building` and
-`Build.slice` on a mock of the Roblox API, and
-`python3 studio/gates/tests/joints_mock_test.py` runs `joints.luau` on that
-build (below).
+`Build.slice` on a mock of the Roblox API, whose bundle the `mockrun` suites
+(`boutique`) and the food, moon and circulation tests share.
 
 What runs when:
 
@@ -70,15 +69,14 @@ from the VM's once its operand passes 2^53, so a difference is caught before any
 
 ```
 python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --plain
-tools/rs/bin/numerics stamp
 tools/rs/bin/numerics check --plain
 sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>
 ```
 
 `numerics check --plain` fails on a manifest generated on native. Everyday `tools/rs/bin/numerics check`, which
-`prepared_freshness` runs, passes on either and prints a `NOTE` on native. `numerics stamp` follows every generation (the
-generator writes raw file digests; the check compares comment- and whitespace-blind ones), and the Python generator's
-`--check`, `--from-saved` and `--verify-reads` fail on a stamped manifest. The steps are in the
+`prepared_freshness` runs, passes on either and prints a `NOTE` on native. The numerics are regenerated only when a
+show input changes (docs/DECISIONS.md "Regenerate only on show changes"); the check compares only the show inputs, so a
+change to code, Kit's text or the tools needs no regeneration. The steps are in the
 [saved movement-data procedure](../detail-notes/45-precomputed-shows/README.md#generation-and-required-validation).
 
 ## Code quality: `tools/rs/bin/code_quality`
@@ -88,7 +86,7 @@ its contract; `tools/rs/README.md` "gate"), run through the wrapper `tools/rs/bi
 the checkout's own target under the machine's shared build folder `/private/tmp/moonlight-rs-target`
 (`code_quality-trees/<checkout path, + for each />/target`) and runs it from the working directory, inside the repo: a per-file
 ratchet over every `.luau` file under `studio/` that git tracks (test files
-excluded). `studio/gates/code_quality_baseline.json` records each file's
+excluded), against the merge-base of HEAD and `origin/main` (`--base REV` compares with REV instead). It counts each file's
 `--!strict` first line, its literal-string name accesses (`GetAttribute("X")`,
 `WaitForChild("X")`, `FindFirstChild`, tags, `.Name == "X"`; comments and
 strings don't count), its `luau-lsp analyze` diagnostics on the file's own lines
@@ -97,13 +95,13 @@ from `rojo sourcemap default.project.json` written once per run; or `too-complex
 selene errors and warnings (`selene.toml`: the Roblox standard library in
 `roblox.yml` plus the rule's deprecated globals in `moonlight.yml`) and its
 StyLua check hunks (`stylua.toml`, check mode only). It fails a file missing
-from the baseline (a new file must be strict), a strict file that isn't, any
-count above its baseline, a file that becomes too complex to typecheck, and a
+from the base (a new file must be strict), a strict file that isn't, any
+count above its base count, a file that becomes too complex to typecheck, and a
 missing tool (`brew install luau selene stylua`). `--self-test` checks the
 counter and the strict check on fixtures.
 
-A migrated or new file is recorded by the landing: `tools/land.sh` runs the gate as `tools/rs/bin/code_quality --rebaseline`
-and commits the baseline on the branch when it changed (docs/BUILDER.md "Heavy runs" item 2).
+A raise the user accepts lives in the protected `studio/gates/code_quality_exceptions.txt`. `tools/land.sh` runs the gate once
+per landing, on the rebased tip, with no arguments (docs/BUILDER.md "Heavy runs" item 2).
 
 The gate itself is `tools/rs/bin/code_quality` with no arguments, and `--full` measures every file without the cache.
 Both are heavy runs: a Bash `run_in_background` job with a log (docs/BUILDER.md "Heavy runs"); `--self-test` is quick.
@@ -112,7 +110,7 @@ Counts only go down and `strict` only goes from false to true: a count that
 rose keeps its old value and fails. Nobody runs `--allow-raise`: only the user
 can accept a raise, and the hook denies the flag ([rules.md](rules.md) "No
 working around the gate"). Regenerate `roblox.yml` (`selene generate-roblox-std`) only in
-its own commit with a rebaseline, since a new API dump moves the selene counts.
+its own commit, since a new API dump moves the selene counts.
 
 - **Analyze in batches (the user, 2026-11-01).** "I want the lock to compass a batch for parallelism rather than
   waste trying to pipeline one script at a time." The gate's analyze step runs one `luau-lsp analyze` process per
@@ -139,12 +137,12 @@ its own commit with a rebaseline, since a new API dump moves the selene counts.
   (1) **incremental and cached**: it analyzes the changed files plus their reverse dependents (the sourcemap and require
   graph) and reuses every other file's result from `cache/`, keyed by a fingerprint of the file, its dependencies, the
   luau-lsp version, the definitions file and the configs (selene, StyLua, the gate's own); (2) **one pass per landing**:
-  the downward `--rebaseline` and the gate share one analysis. The checks, counts, ratchet, file list and baseline stay
+  the gate's ratchet and its checks share one analysis. The checks, counts, ratchet and file list stay
   exactly as they are. Before the switch: a full run and an incremental run at the same sha give byte-identical output,
   over at least five landed commits on main; after it, `--full` stays available and runs on demand. The switch commit
   moves the hook's protected paths ([rules.md](rules.md) "Hooks") to the Rust gate's files. Faster algorithms and runtime inside the
   runner are in scope ([rules.md](rules.md) "Tooling is Rust", the user's 2026-11-11 scope line) as long as the output stays byte-identical;
-  any change to the checks, counts, thresholds, file list, ratchet or baseline is still tampering.
+  any change to the checks, counts, thresholds, file list or ratchet is still tampering.
   **Changing the gate's own code** (`tools/rs/gate/`, its wrapper, which the hooks protect from every agent): b4 writes the
   change as a diff outside the tree with its parity evidence (a full and an incremental run byte-identical on five main
   shas, plus the change's own test); the director reviews it and puts it to the user; the user applies and commits it
@@ -371,13 +369,6 @@ On 5o's place run it gates the Building only, offline (no long non-yielding
 run in Studio, the user, 2026-10-30); the district, the Sky Garden, the
 towers from the ground and the lifts are not gated (DECISIONS 5o-29).
 
-Offline: `python3 studio/gates/tests/joints_mock_test.py` (from the repo root,
-a few seconds) builds `Build.building` on `build_mock_test`'s mock and runs
-`joints.luau` on it, printing the gate's report and the joint offenders grouped
-by kind and name pair; it exits nonzero on a FAIL. Both scripts take their
-source list from `build_mock_test.py`'s `bundle()`; details in the header of
-`studio/gates/tests/joints_mock_test.luau`.
-
 Every bound in `Kit.Joint.audit` and `Kit.Joint.coplanar` reads with
 `Kit.Joint.rounding`'s slack, a float32 rounding of the records' largest
 coordinate, so the gate gives one verdict on any building frame and on the mock
@@ -391,22 +382,17 @@ tenon pairs.
 In the repo, run from the repo root:
 
 - `luau studio/context/tests/district.luau -a "$(cat studio/build/Kit.luau)" "$(cat
-  studio/context/District.luau)" "$(cat studio/context/DistrictSound.luau)"`: District.build on stand-ins (the
+  studio/context/District.luau)" "$(cat studio/context/DistrictSound.luau)" "$(cat
+  studio/sound/client/StreetSoundNames.luau)"`: District.build on stand-ins (the
   ground: 10,147 parts, 388 lights, 73 models, chunks at most D.chunk, every
   part within GROUND_Z - 20 .. + 100, the signal lamps unlocked and tagged,
   the day-night tags), and the street's sound; ends
   `ALL PASS`. It does not run Shophouse or Traffic.
-- `python3 studio/context/tests/boutique.py` (6c1): the MOONLIGHT boutique's
+- `tools/rs/bin/mockrun boutique` (6c1; the suite `studio/context/tests/boutique.sh`): the MOONLIGHT boutique's
   interior (Shops' boutique) on build_mock_test's mock in the volume
   Shophouse's marketFront gives it, its display anchors (a wall vitrine's
   levels, a flair group's row, indexed per slot, upright) and SHOP prompts,
   and `studio/gates/joints.luau` on it; ends `5 passed, 0 failed`.
-- `python3 studio/context/tests/district_counts.py [region or kind ...]`
-  (6c1): District.build with every DalbitContext module on build_mock_test's
-  mock; parts and lights for the district, each region model, and each child
-  of the regions asked for (a model name such as `Block_DALBIT`, or a SHOPS
-  kind). Run it in two checkouts and diff the output to find the models a
-  change touches before a district swap.
 - `luau studio/context/tests/carmodel.luau`: CarModel against
   `district_plan.py --car-samples` and the signal schedule (36 passed).
 - `luau studio/lifts/tests/run.luau`: Dispatch (24 passed, a soak among them).
@@ -417,23 +403,6 @@ In the repo, run from the repo root:
   than the hop, the jolt and the settle in place).
 - `luau studio/lifts/tests/service.luau` (brief 22 B1): the service lift's pure
   parts, its doors, car, banks and tray rack (10 passed).
-- `python3 studio/lifts/tests/liftbuild.py`: the lifts built on build_mock_test's
-  mock (the passenger cars, the service car and their landings), the service
-  car's checks and `studio/gates/joints.luau` on `Workspace.DalbitLifts`, the
-  service car's gates shut and raised (8 passed).
-- `python3 studio/lifts/tests/runtime.py`: `Lifts.start` and `ServiceLift` on the
-  mock: the service lift's round trip (load at 151, ride, Arrived and unload
-  at 150) and a passenger hall call; the riders standing in the car before
-  its doors open (b26-16); a stand-in player's rides (the destination an added
-  focus, the doors shut till their Loaded for that ride, a stale one ignored,
-  ArrivalLoadMax with none, b26-18); then `LiftClient` on the same world for
-  one local player: the service doors rising only where the car stands open
-  (landing leaves by LiftFloor, car gates by LiftServes, halfway through an
-  opening, shut while riding), the HUD's floor buttons from the car's Floors,
-  the displays and LEDs, and its Loaded (158 passed).
-- `python3 studio/gates/tests/joints_mock_test.py`: `studio/gates/joints.luau`
-  on the Building built on build_mock_test's mock (the Building only; the
-  other families have no harness).
 
 In session scratchpads (not kept: the scratchpad goes with its session).
 **Proposed**: move each into the repo as a test with its runner, the context
@@ -453,7 +422,7 @@ and district ones into `studio/context/tests/`:
 
 ## Walkability gate in Play mode
 
-Pathfinding to every exported target, from the arrival point of its floor,
+Run it with `PlayKitWalk.start()`, `.read()` and `.stop()` (detached; its header is the contract). Pathfinding to every exported target, from the arrival point of its floor,
 at the NPCs' own walk radius with `AgentHeight = AVATAR_H`
 (`AgentCanJump = false`): the gate judges the building at the size of the
 NPCs that walk it (the user, brief 66 answer 24).
@@ -549,7 +518,7 @@ Results so far (the accepted navmesh limits are in README §19):
 
 ## Seat-response test in Play mode
 
-For each case (a new terrace grill, the slice terrace grill, a new light-less
+`PlayKitSeat.run()` then `.read()` runs it (its header names the default cases). For each case (a new terrace grill, the slice terrace grill, a new light-less
 table, a slice table with its HoodLight, a banquette bench Seat): record the
 assembly's parts (world Y of centre, top, bottom, size; a union by bounding
 box) and any HoodLight colour; `PivotTo` the player's character above the
@@ -610,16 +579,16 @@ from `Plan` (and `Kit.Detail` for build-detail sizes).
 
 ## Audio checks in Play mode
 
-Put an AudioListener on the camera, wire it to an AudioAnalyzer and read
-`RmsLevel` (averaged over 2–3 s); wire a second analyzer off the AudioPlayer
-to normalise by the track's own level (listener/source). To hear one sound
+`PlayKitAudio.level(path?, seconds?)` then `.read()` on the client puts an AudioListener on the camera, wired to an
+AudioAnalyzer, and averages `RmsLevel` over the window; with `path` (the track's AudioPlayer) a second analyzer
+normalises by the track's own level (listener/source). To hear one sound
 alone, set the other players' Volume to 0 on the client (local, not
 replicated; restart Play after).
 
 ## Persistent streaming check in Play mode
 
 `Workspace.StreamingEnabled` is on, so on the client count the BaseParts
-under `workspace.DalbitContext` and compare with the snapshot's count in
+under `workspace.DalbitContext` (`PlayKitStream.count()`) and compare with the snapshot's count in
 `studio/snapshots/context.sums`: every Persistent model streams to every
 client. With 5o's build in the place, count the Persistent models only (the
 towers, the own tower and the taxis): the Sky Garden's and the district's

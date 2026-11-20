@@ -1,7 +1,6 @@
 //! studio/gates/tests/code_quality_crash_test.py's cases, ported: a crashed or failed luau-lsp or selene run fails
-//! instead of reading as zero diagnostics, a normal run with diagnostics reads as counts, and a failed luau-lsp run
-//! fails the gate and keeps `--rebaseline` from writing. The tools never run: stubs answer as luau-lsp 1.70.1 and
-//! selene do.
+//! instead of reading as zero diagnostics, and a normal run with diagnostics reads as counts. The tools never run:
+//! stubs answer as luau-lsp 1.70.1 and selene do.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 

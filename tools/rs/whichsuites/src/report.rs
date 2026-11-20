@@ -138,10 +138,10 @@ fn kit_lines(result: &Analysis) -> Vec<String> {
     lines
 }
 
-/// The numerics manifest's inputs and the README's commands, or the repr of the error that stopped the read.
+/// The show inputs and the README's commands, or the repr of the error that stopped the read.
 pub type NumericsInputs = Result<(BTreeSet<String>, Vec<String>), String>;
 
-/// The numerics reminder, when `changed` touches the manifest's inputs (`numerics_lines`).
+/// The numerics reminder, when `changed` touches a show input (`numerics_lines`).
 pub fn numerics_lines(inputs: &NumericsInputs, changed: &BTreeSet<String>) -> Vec<String> {
     let (inputs, commands) = match inputs {
         Ok(found) => found,
@@ -156,7 +156,7 @@ pub fn numerics_lines(inputs: &NumericsInputs, changed: &BTreeSet<String>) -> Ve
         return Vec::new();
     }
     let mut lines = vec![format!(
-        "numerics inputs changed ({}): regenerate, then check:",
+        "numerics show inputs changed ({}): regenerate, then check:",
         one_reason(touched)
     )];
     lines.extend(commands.iter().map(|c| format!("  {c}")));

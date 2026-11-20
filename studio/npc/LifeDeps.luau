@@ -1,7 +1,8 @@
 --!strict
 -- The modules the house life uses (6b3-L, the Life split), required once here in the order Life.server always required
 -- them (Kit and Plan from ServerStorage.DalbitBuild, DalbitNpcs' own, the lifts' contract, the kitchen's), each waited
--- for by name (LifeNames.Module), so the Life modules share one copy and no module name is written twice. Owns
+-- for by name (LifeNames.Module) or, for DalbitNpcs' siblings that type cleanly, required by path ("./Name"), so the
+-- Life modules share one copy. Owns
 -- nothing else: no state, no instances.
 --
 --   LifeDeps.Kit, .Plan, .Circulation          -- the build's data and the lift hall's pieces (Build.Circulation)
@@ -38,25 +39,25 @@ LifeDeps.FloorLanding = require(DalbitBuild:WaitForChild(M.FloorLanding)) :: Flo
 LifeDeps.Plan = require(DalbitBuild:WaitForChild(M.Plan)) :: any
 LifeDeps.Circulation = require(DalbitBuild:WaitForChild(M.Build):WaitForChild(M.Circulation)) :: any
 LifeDeps.DalbitNpcs = DalbitNpcs
-LifeDeps.Machine = require(DalbitNpcs:WaitForChild(M.Machine)) :: any
-LifeDeps.Service = require(DalbitNpcs:WaitForChild(M.Service)) :: any
+LifeDeps.Machine = require("./Machine")
+LifeDeps.Service = require("./Service")
 LifeDeps.Seating = require(DalbitNpcs:WaitForChild(M.Seating)) :: any
-LifeDeps.Population = require(DalbitNpcs:WaitForChild(M.Population)) :: any
+LifeDeps.Population = require("./Population")
 LifeDeps.Staff = require(DalbitNpcs:WaitForChild(M.Staff)) :: any
-LifeDeps.Claims = require(DalbitNpcs:WaitForChild(M.Claims)) :: any
-LifeDeps.SeatGroups = require(DalbitNpcs:WaitForChild(M.SeatGroups)) :: any
+LifeDeps.Claims = require("./Claims")
+LifeDeps.SeatGroups = require("./SeatGroups")
 LifeDeps.NpcBody = require(DalbitNpcs:WaitForChild(M.NpcBody)) :: any
-LifeDeps.NpcWalk = require(DalbitNpcs:WaitForChild(M.NpcWalk)) :: any
-LifeDeps.NpcLooks = require(DalbitNpcs:WaitForChild(M.NpcLooks)) :: any
-LifeDeps.HouseLooks = require(DalbitNpcs:WaitForChild(M.HouseLooks)) :: any
-LifeDeps.ClubSpots = require(DalbitNpcs:WaitForChild(M.ClubSpots)) :: any
-LifeDeps.HouseRules = require(DalbitNpcs:WaitForChild(M.HouseRules)) :: any
-LifeDeps.Clubbers = require(DalbitNpcs:WaitForChild(M.Clubbers)) :: any
+LifeDeps.NpcWalk = require("./NpcWalk")
+LifeDeps.NpcLooks = require("./NpcLooks")
+LifeDeps.HouseLooks = require("./HouseLooks")
+LifeDeps.ClubSpots = require("./ClubSpots")
+LifeDeps.HouseRules = require("./HouseRules")
+LifeDeps.Clubbers = require("./Clubbers")
 LifeDeps.Lifts = require(ServerScriptService:WaitForChild(M.DalbitLifts):WaitForChild(M.Lifts)) :: LiftsApi
 LifeDeps.Kitchen = require(DalbitNpcs:WaitForChild(M.Kitchen)) :: any
-LifeDeps.FoodBus = require(DalbitNpcs:WaitForChild(M.FoodBus)) :: any
-LifeDeps.StaffBus = require(DalbitNpcs:WaitForChild(M.StaffBus)) :: any
-LifeDeps.StaffLines = require(DalbitNpcs:WaitForChild(M.StaffLines)) :: any
+LifeDeps.FoodBus = require("./FoodBus")
+LifeDeps.StaffBus = require("./StaffBus")
+LifeDeps.StaffLines = require("./StaffLines")
 local DalbitPlayer = ReplicatedStorage:WaitForChild(M.DalbitPlayer)
 LifeDeps.Tipsy = require(DalbitPlayer:WaitForChild(M.Tipsy)) :: any
 LifeDeps.SprintRules = require(DalbitPlayer:WaitForChild(M.SprintRules)) :: any

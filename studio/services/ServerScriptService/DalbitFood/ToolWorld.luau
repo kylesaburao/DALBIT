@@ -7,7 +7,8 @@
 -- ToolTip the menu's name for it (MenuData, the hotbar's name pill); Kit.Food.Tools.ToolAttr's attributes (Id, Kind,
 -- BitesLeft, BitesTotal, Fill, Empty, MealKey) for the hotbar; Kit.Food.Tools.BurntAttribute, true on a piece's Tool
 -- while its piece is burnt (Grill.state on the entry's Grill attributes, at each dress: answer 28's grimace on the
--- client); and its visible copy as a child Model named
+-- client); Kit.Food.Tools.ToolAttr's Grade (CarriedItems.depth.grade: BiteRules.toolGrade) at each dress, nil on any item that
+-- is not a frozen piece; and its visible copy as a child Model named
 -- Kit.Food.Eat.HeldName (EatHeldModel.toolModel, or a given drink's own builder through toolLook, at
 -- Kit.Food.Tools.HeldScale), utensil parts marked Kit.Food.Tools.UtensilAttribute. Equipped, the copy is welded at the
 -- hand, the left one for a LEFT-HANDED owner (EatHeldModel.gripModel, seated by its kind's grip), so others see it in
@@ -23,16 +24,30 @@
 -- Kit.Food.Tools.EmptyTag and Kit.Food.Tools.SpotKeyAttribute (its table's key); one counts while it lies in a table
 -- folder still empty.
 --   ToolsResult (seq, ok, reason) on the Remotes ToolServer makes: a refusal the hotbar hears (HANDS FULL).
+--   The seated tools (brief 74 items 35 and 38, ToolSeats'): world.makeSeat(owner, gear, flairId?) -> Tool? makes a
+-- CHOPSTICKS or SCISSORS Tool (gear a ToolNames.GEAR value) in the owner's Backpack as a carried item's is made (no
+-- Handle, not droppable, manual activation), its Name the gear, its ToolTip Kit.Food.SeatTools.Words', its
+-- Kit.Food.Tools.GearAttribute the gear (never counted toward Max), its copy HeldTools' model (the CHOPSTICKS in the
+-- flairId cosmetic, dressed by world.meshDress when the mesh switch sets it) named Kit.Food.Eat.HeldName; its Equipped
+-- and Unequipped reach the same hooks.
+-- world.dressSeat(tool, flairId?) builds the copy again (gripped again if out); world.takeSeat(tool) destroys it.
+-- world.gripSeatTool(char, tool) welds the copy at the hand through world.gripSeat (EatHeldModel's, builder quality's:
+-- the left hand for a LEFT-HANDED owner) with the hold pose; world.letGoSeatTool(char, tool) lets it go
+-- (world.letGoSeat) and ends the pose when no Tool is out. Without world.gripSeat a seat Tool shows nothing in hand
+-- (warned once). The seat CHOPSTICKS in or out of the hand reaches world.pairIn (Eat.connect's) as PairInHand's Seat
+-- source, so the diner's laid pair hides while it is held.
 --
 --   ToolWorld.install(world, m) -> Hooks   m: { Kit, Hand, Grill, MenuData, Scope, ToolRules, items (CarriedItems'),
 --       result (the ToolsResult RemoteEvent) }; world.pieceOf (EatHandWorld's) reads a piece entry's Grill attributes
 --   hooks.equipped(char, tool) / hooks.unequipped(char, tool)   set by ToolServer: a Tool's Equipped and Unequipped
 --   hooks.sync(carried)   set by ToolServer: the hold's sync, run when a carried drink's entry changes its Fill, item or
 --       recipe (a sip, a pour into it, a shot making it somaek)
+--   world.depth   CarriedItems' depth (ToolActs.Depth): the dip's sauce under a point and a carried piece's grade, for
+--       ToolActs' dip and the Tool's grade
 --   world.sipsOf(entry, kind) -> number   the sips a full glass of the entry's drink gives (PourRules.sipsKey,
 --       ToolRules.sipsFor), or for a bottle's tool (ToolRules.isBottle) the swigs a full bottle gives (ToolRules.swigsFor
 --       on Kit.Food.Pour.BottleShots and SwigShots)
--- Values: Kit.Food.Tools (ToolAttr, UtensilAttribute, EmptyTag, SpotKeyAttribute, StowFoodAttribute, Anims,
+-- Values: Kit.Food.SeatTools.Words, Kit.Food.Tools (ToolAttr, UtensilAttribute, GearAttribute, EmptyTag, SpotKeyAttribute, StowFoodAttribute, Anims,
 -- HoldPriority, BurntAttribute, WaterSips, Gaps.Equip), Kit.Food.Eat.Sips, Kit.Food.Pour (WaterItem, BottleShots, SwigShots),
 -- Kit.Food.Grill, Kit.Food.Eat (HeldName, TablesFolder, WorkspaceFolder), Kit.Food.Detail.Attr.Fill, Kit.Npc.Anim,
 -- Kit.Food.Hand.LeftHandedAttr.
@@ -42,6 +57,9 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
 local CarriedItems = require("./CarriedItems")
+local HeldTools = require("./HeldTools")
+local PairInHand = require("./PairInHand")
+local ToolNames = require("../../ReplicatedStorage/DalbitFood/ToolNames")
 local PourRules = require("./PourRules")
 local ToolFlip = require("./ToolFlip")
 local ToolPose = require("./ToolPose")
@@ -195,6 +213,7 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 	world.mint = items.mint
 	world.mintGiven = items.mintGiven
 	world.lay = items.lay
+	world.depth = items.depth
 
 	function world.tagEmpty(entry: Instance, key: string)
 		entry:SetAttribute(T.SpotKeyAttribute, key)
@@ -266,6 +285,14 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		return m.Grill.state(piece, world.now(), Kit.Food.Grill) == m.Grill.STATE.Burnt
 	end
 
+	-- the owner's CHOPSTICKS cosmetic, for the pair a carried food rides on (world.flairOf, ToolActs'; nil: house)
+	local function flairOf(carried: Carried): string?
+		local fn = world.flairOf
+		local owner: Player = carried.owner
+		local char = owner.Character
+		return if fn ~= nil and char ~= nil then fn(char) else nil
+	end
+
 	-- the Tool's name, its look and its numbers for a carried item
 	local function dress(tool: Tool, carried: Carried): boolean
 		local entry = carried.entry
@@ -273,7 +300,7 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		local built = if build ~= nil then build() else nil
 		local model = if build ~= nil
 			then (if built ~= nil then world.toolLook(built, carried.kind) else nil)
-			else world.toolModel(entry, carried.utensil, carried.kind)
+			else world.toolModel(entry, carried.utensil, carried.kind, flairOf(carried))
 		if model == nil then
 			return false
 		end
@@ -289,6 +316,11 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		tool:SetAttribute(N.Kind, carried.kind)
 		tool:SetAttribute(N.MealKey, carried.mealKey)
 		tool:SetAttribute(T.BurntAttribute, burnt(carried))
+		local grade = nil
+		if carried.kind == m.Hand.ITEM.Piece then
+			grade = items.depth.grade(entry)
+		end
+		tool:SetAttribute(N.Grade, grade)
 		model.Parent = tool
 		return true
 	end
@@ -380,6 +412,99 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 	end
 	function world.dropTool(tool: Tool)
 		tool:Destroy()
+	end
+
+	-- ---------------------------------------------------------------- the seated tools (brief 74 items 35 and 38)
+	-- the seat Tool's held model (HeldTools) named Kit.Food.Eat.HeldName; its grip box and its Kit.Food.Tools.Grip row's
+	-- key are kept on it by EatHeldModel's gripSeat, at the first grip
+	local function seatModel(gear: string, flairId: string?): Model
+		local G = ToolNames.GEAR
+		local model = if gear == G.Chopsticks
+			then HeldTools.chopsticks(flairId, world.meshDress)
+			else HeldTools.scissors(world.meshDress)
+		model.Name = E.HeldName
+		return model
+	end
+	function world.makeSeat(owner: Player, gear: string, flairId: string?): Tool?
+		local backpack = owner:FindFirstChildOfClass(ROBLOX.Backpack)
+		if backpack == nil then
+			warnOnce("seatBackpack", owner.Name .. " has no Backpack: no seat Tool")
+			return nil
+		end
+		local ok, model = pcall(seatModel, gear, flairId)
+		if not ok then
+			warnOnce("seatModel", "a seat Tool's model failed: " .. tostring(model))
+			return nil
+		end
+		local tool = Instance.new("Tool")
+		tool.RequiresHandle = false
+		tool.CanBeDropped = false
+		tool.ManualActivationOnly = true
+		tool.Name = gear
+		tool.ToolTip = (Kit.Food.SeatTools.Words :: { [string]: string })[gear] or ""
+		tool:SetAttribute(T.GearAttribute, gear)
+		model.Parent = tool
+		watch(tool, owner)
+		tool.Parent = backpack
+		return tool
+	end
+	function world.dressSeat(tool: Tool, flairId: string?): boolean
+		local ok, model = pcall(seatModel, tool.Name, flairId)
+		if not ok then
+			warnOnce("seatDress", "a seat Tool's model failed: " .. tostring(model))
+			return false
+		end
+		local char = tool.Parent
+		local out = char ~= nil and char:IsA(ROBLOX.Model)
+		if out then
+			world.letGoSeatTool(char :: Model, tool)
+		end
+		local old = tool:FindFirstChild(E.HeldName)
+		if old ~= nil then
+			old:Destroy()
+		end
+		model.Parent = tool
+		if out then
+			world.gripSeatTool(char :: Model, tool)
+		end
+		return true
+	end
+	function world.takeSeat(tool: Tool)
+		tool:Destroy() -- Destroying reaches the unequipped hook, which lets the model go
+	end
+	-- the seat Tool's model at the hand (EatHeldModel's gripSeat, builder quality's), the left for a LEFT-HANDED owner,
+	-- with the hold pose; let go, the pose ends unless another Tool is out
+	function world.gripSeatTool(char: Model, tool: Tool): boolean
+		local model = tool:FindFirstChild(E.HeldName)
+		local grip = world.gripSeat
+		if grip == nil or model == nil or not model:IsA(ROBLOX.Model) then
+			warnOnce("noGripSeat", "no gripSeat or no held model: a seat Tool shows nothing in hand")
+			return false
+		end
+		local owner = world.ownerOf(char)
+		local left = owner ~= nil and owner:GetAttribute(Kit.Food.Hand.LeftHandedAttr) == true
+		world.holdPose(char, true)
+		local gripped = grip(char, model, tool.Name, left)
+		world.pairOut(char, tool, gripped)
+		return gripped
+	end
+	-- the seat CHOPSTICKS out or away: the diner's laid pair hides while it is in hand (PairInHand, Setting.pairHeld)
+	function world.pairOut(char: Model, tool: Tool, out: boolean)
+		local pairIn = world.pairIn
+		if pairIn ~= nil and tool:GetAttribute(T.GearAttribute) == ToolNames.GEAR.Chopsticks then
+			pairIn(char, PairInHand.SOURCE.Seat, out)
+		end
+	end
+	function world.letGoSeatTool(char: Model, tool: Tool)
+		local model = tool:FindFirstChild(E.HeldName)
+		local letGo = world.letGoSeat
+		if letGo ~= nil and model ~= nil then
+			letGo(char, model)
+		end
+		world.pairOut(char, tool, false)
+		if char:FindFirstChildOfClass(ROBLOX.Tool) == nil then
+			world.holdPose(char, false)
+		end
 	end
 
 	return hooks

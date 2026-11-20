@@ -28,7 +28,7 @@ what it says (pause, hold Play, wait, stop) and nothing else until the user or y
 
 **Error gate first** (the user, 2026-11-09: "Play test runs need to confirm no errors before they spend time running a
 playtest. I shouldn't need to surface these issues"): right after Play starts, and again once the player stands in the
-area under test (for a venue: inside it with its show running), read `get_console_output` on the Client and Server.
+area under test (for a venue: inside it with its show running), read the Server and Client logs: `PlayKit.open()`, then `PlayKit.log()` on the Server and `PlayKitClient.log()` on the Client after `PlayKit.stageClient()` (Studio's noise dropped).
 Any error or stack trace from a game script (anything but the known Studio DataStore and API-access lines) stops the
 run: stop Play, confirm Edit, and report at once with the quoted error and its trace, every checklist item NOT RUN.
 Don't work around it or carry on with the other items.
@@ -36,12 +36,17 @@ Don't work around it or carry on with the other items.
 **During the run**
 - Every `execute_luau` call stays short, a few seconds at most. Never put a long `task.wait` inside a call.
 - For anything that unfolds over minutes (a visit, a set, an NPC evening), install a server-side recorder
-  that logs events with timestamps, then read it back with short calls.
+  that logs events with timestamps (`PlayKitRec.start(spec, id)`, then `.read(id)` and `.stop(id)`), then read it back
+  with short calls.
 - Wait outside Studio with a background Bash command or a Monitor that ends itself (a DONE line or a condition).
   Never watch a file or folder (`tail -f`/`-F`, a Monitor on a receiver folder): follow the run through
   `get_console_output` (2026-11-14: two band-log playtests left watchers they couldn't stop at hand-back). Never block the foreground: no `sleep`, wait loops or `pgrep` loops (BUILDER.md "Runs and waits").
   For a game-time event, read its due time from the code and the live state and arm one wait for it, not a chain of
   timed waits; stop every wait still running before the final report, so the report is sent once.
+- The PlayKit (`ServerStorage.DalbitPlayKit`; the `moonlight-playtest` skill lists its tools, each header is its
+  contract) replaces hand-written payloads: `PlayKit.open()` and `PlayKit.log()` give the console with Studio's noise
+  dropped, `PlayKitProbe` the reads, `PlayKitGo` the teleports, `PlayKitSky` the sky cues, `PlayKitView` the phone
+  viewport, and `PlayKit.close()` undoes them.
 - Force rare events from a server script (a visit, an order, a flare-up) rather than waiting for chance.
 - Two-player checks use a scripted second participant. Never ask the user to play.
 - Music position (`TimePosition`, `TrackStart`) is server-side: skip or seek from a server script or the STAFF

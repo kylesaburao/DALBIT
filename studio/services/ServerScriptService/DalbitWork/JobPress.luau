@@ -38,7 +38,7 @@
 -- exit of the held Cook job (stopped: JobPress.drop). The player's record keeps stepAt (the server time the current step
 -- began) and holdAt (its hold's begin, cleared by the step's Do) for the props; Hold (the hold-begin of the current Step offer, checked as a Do press,
 -- advancing nothing) tells holdBegan. Every hold the server ends tells LineHooks: graded, through step (the closing Do in
--- reach), or ungraded, through holdEnded (the closing Do out of reach, or the job dropped with a hold on). A GRILL FOR GUESTS visit (TablesidePress: Grill, Turn, Take and GrillDone offers) is held in
+-- reach), or ungraded, through holdEnded (the closing Do out of reach, or the job dropped with a hold on). A GRILL FOR GUESTS visit (TablesidePress: Grill, Take and GrillDone offers) is held in
 -- the player's record; its exits all pass JobPress.drop, which tells TablesideHooks.stopped, and a paid finish counts as the
 -- Grill verb's job. No press can block, move or touch another player.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

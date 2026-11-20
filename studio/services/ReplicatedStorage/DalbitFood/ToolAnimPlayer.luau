@@ -8,8 +8,19 @@
 -- busy until then, a press is ignored (answer 25). The same span is when the hand's IK lets go of the arm (pausedUntil,
 -- a server time HandArm.pauseWeight reads, as Hand.ATTR.HandPause).
 --
+--   A clip played by key (playClip: the use gesture's clip) is held the same way: busy for the clip's length, the
+-- hand's IK let go of the arm for it. A reaction (react: brief 74 item 4, a nod or a huff) is a second short track
+-- that starts when the use gesture ends: it never holds the hand busy or pauses the IK, so a nod never slows eating,
+-- and it is cancelled by stop(), a newer react or use, or a character that has gone.
+--
 --   ToolAnimPlayer.new(Kit) -> Player
 --   player:play(character, use) -> boolean   false (warned once) when there is nothing to play; busy either way
+--   player:playClip(character, key, left) -> boolean   plays Kit.Npc.Anim `key` (a Kit.Food.Eat.React.Clips Key; its Left
+--                                            key when `left`, ToolAnim.clipKey) at use priority, busy for its length
+--                                            (a missing id: false, warned once, busy for no time)
+--   player:react(character, key, delaySeconds)   plays Kit.Npc.Anim `key` (the reaction's, its Left already chosen by
+--                                            ToolReact) delaySeconds from now, at use priority, without busy or pause;
+--                                            a missing id skips it (warned once)
 --   player:stop()                            the gesture stopped and the hand free again (a refused use)
 --   player:busy() -> boolean
 --   player:pausedUntil() -> number?          the server time the gesture ends, nil when none plays
@@ -35,6 +46,8 @@ type Fields = {
 	kit: KitT,
 	tracks: { [Animator]: { [number]: AnimationTrack } },
 	current: AnimationTrack?,
+	reaction: AnimationTrack?,
+	reactToken: number,
 	untilClock: number,
 	untilServer: number?,
 	warned: { [string]: boolean },
@@ -46,6 +59,8 @@ function ToolAnimPlayer.new(kit: KitT): Player
 		kit = kit,
 		tracks = {},
 		current = nil,
+		reaction = nil,
+		reactToken = 0,
 		untilClock = 0,
 		untilServer = nil,
 		warned = {},
@@ -104,36 +119,90 @@ local function trackFor(self: Player, animator: Animator, id: number, key: strin
 	return loaded
 end
 
-function ToolAnimPlayer.play(self: Player, character: Model, use: ToolAnim.Use): boolean
-	local kit = self.kit
-	local T, E = kit.Food.Tools, kit.Food.Eat
-	local owner = Players:GetPlayerFromCharacter(character)
-	local left = owner ~= nil and owner:GetAttribute(kit.Food.Hand.LeftHandedAttr) == true
-	local key = ToolAnim.animKey(use, left, T.UseAnims)
-	local ids: { [string]: number } = kit.Npc.Anim
-	local id = if key ~= nil then ids[key] else nil
+-- the Animator's track for a Kit.Npc.Anim key, nil (warned once when Kit has no id or the load fails) when there is none
+local function trackOfKey(self: Player, character: Model, key: string?): AnimationTrack?
+	if key == nil then
+		return nil
+	end
+	local ids: { [string]: number } = self.kit.Npc.Anim
+	local id = ids[key]
 	local animator = animatorOf(character)
-	local track = if id ~= nil
-			and id ~= 0
-			and animator ~= nil
-			and key ~= nil
-		then trackFor(self, animator, id, key)
-		else nil
+	if id == nil or id == 0 or animator == nil then
+		return nil
+	end
+	return trackFor(self, animator, id, key)
+end
+
+-- a new gesture or a stop ends a reaction waiting to start or playing
+local function endReaction(self: Player)
+	self.reactToken += 1
+	local playing = self.reaction
+	if playing ~= nil then
+		playing:Stop(self.kit.Food.Eat.AnimFade)
+		self.reaction = nil
+	end
+end
+
+-- plays the gesture `key` names, held busy for ToolAnim.window of its length and `gap`; false (warned once under
+-- `warnKey`) when there is nothing to play
+local function gesture(self: Player, character: Model, key: string?, gap: number, warnKey: string): boolean
+	endReaction(self)
+	local track = trackOfKey(self, character, key)
 	local length = if track ~= nil then track.Length else 0
-	local window = ToolAnim.window(length, ToolAnim.gapFor(use, E.Gaps))
+	local window = ToolAnim.window(length, gap)
 	self.untilClock = os.clock() + window
 	self.untilServer = workspace:GetServerTimeNow() + window
 	if track == nil then
-		warnOnce(self, use, "no gesture for " .. use .. " (Kit.Food.Tools.UseAnims, Kit.Npc.Anim): the use plays still")
+		warnOnce(
+			self,
+			warnKey,
+			"no gesture for " .. warnKey .. " (Kit.Food.Tools.UseAnims, Kit.Npc.Anim): the use plays still"
+		)
 		self.current = nil
 		return false
 	end
-	track:Play(E.AnimFade)
+	track:Play(self.kit.Food.Eat.AnimFade)
 	self.current = track
 	return true
 end
 
+function ToolAnimPlayer.play(self: Player, character: Model, use: ToolAnim.Use): boolean
+	local kit = self.kit
+	local owner = Players:GetPlayerFromCharacter(character)
+	local left = owner ~= nil and owner:GetAttribute(kit.Food.Hand.LeftHandedAttr) == true
+	local key = ToolAnim.animKey(use, left, kit.Food.Tools.UseAnims)
+	return gesture(self, character, key, ToolAnim.gapFor(use, kit.Food.Eat.Gaps), use)
+end
+
+function ToolAnimPlayer.playClip(self: Player, character: Model, key: string, left: boolean): boolean
+	local clipKey = ToolAnim.clipKey(key, left, self.kit.Food.Eat.React.Clips)
+	return gesture(self, character, clipKey, 0, clipKey)
+end
+
+function ToolAnimPlayer.react(self: Player, character: Model, key: string, delaySeconds: number)
+	endReaction(self)
+	local mine = self.reactToken
+	local function start()
+		if self.reactToken ~= mine or character.Parent == nil then
+			return
+		end
+		local track = trackOfKey(self, character, key)
+		if track == nil then
+			warnOnce(self, key, "no reaction clip " .. key .. " (Kit.Npc.Anim has no id for it yet): it is skipped")
+			return
+		end
+		track:Play(self.kit.Food.Eat.AnimFade)
+		self.reaction = track
+	end
+	if delaySeconds <= 0 then
+		start()
+	else
+		task.delay(delaySeconds, start)
+	end
+end
+
 function ToolAnimPlayer.stop(self: Player)
+	endReaction(self)
 	local track = self.current
 	if track ~= nil then
 		track:Stop(self.kit.Food.Eat.AnimFade)

@@ -13,7 +13,9 @@
 --
 --   LifeBodies.makeBody(look, name, group, build) -- a body for look (a plain one named name when nil; built by build,
 --                                      -- HouseLooks.build when nil), tagged Kit.Npc.Tag and counted in NpcWalk.stats
---                                      -- under group (LifeNames.Group); nil when it could not be built (warned). Its
+--                                      -- under group (LifeNames.Group); a look whose build fails is built again
+--                                      -- (Kit.Npc.BuildRetry), then plain (BuildRetry); nil when even that could not
+--                                      -- be built (warned). Its
 --                                      -- walk follows its tipsy level from birth (tipsyWalk, below)
 --   LifeBodies.overlay(npc, name, weight) -- plays name over the base (nil: none) at weight (0..1, whole where nil); a
 --                                      -- looping one already playing goes on, a once-off one (Kit.Npc.Once) plays again;
@@ -36,16 +38,21 @@
 --                                      -- dropped when the model is destroyed);
 --                                      -- a walk that does not load warns, at most every Kit.Food.Tipsy.WarnGap seconds
 --                                      -- per body, and the usual walk stays
--- Kit values: Kit.Npc (Tag, Anim, Once, Fade); Kit.Food.Tipsy (LevelAttribute, Effects, Walk, WarnGap).
+--   Every body from makeBody is also put in the sky cars' Characters collision group (SkyCarJoin), its connection
+--   dropped when the model is destroyed
+-- Kit values: Kit.Npc (Tag, Anim, Once, Fade, BuildRetry); Kit.Food.Tipsy (LevelAttribute, Effects, Walk, WarnGap).
 -- Mirror of studio/npc/LifeBodies.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local D = require("./LifeDeps")
 local S = require("./LifeState")
+local BuildRetry = require("./BuildRetry")
 local DinerPoses = require("./DinerPoses")
 local NpcAnimNames = require("./NpcAnimNames")
 local NpcAnimRecord = require("./NpcAnimRecord")
 local NpcAnimSlots = require("./NpcAnimSlots")
+local SkyCarJoin = require("./SkyCarJoin")
 
 local NpcBody, NpcLooks, HouseLooks = D.NpcBody, D.NpcLooks, D.HouseLooks
 local Tipsy, SprintRules = D.Tipsy, D.SprintRules
@@ -62,6 +69,23 @@ type Record = NpcAnimRecord.Record
 export type Npc = any
 
 local LifeBodies = {}
+
+-- SkyCarBodies.join, found on first use (the place may lack the sky car: nil then, and makeBody warns once)
+local function findJoin(): SkyCarJoin.Join?
+	local folder = ServerScriptService:FindFirstChild(SkyCarJoin.Name.Folder)
+	local module = if folder ~= nil then folder:FindFirstChild(SkyCarJoin.Name.Module) else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, bodies = pcall(require, module)
+	if ok and type(bodies) == "table" and type(bodies.join) == "function" then
+		return bodies.join
+	end
+	return nil
+end
+
+-- every body in the sky cars' Characters group (SkyCarJoin), its join dropped with the model
+local skyCarJoin = SkyCarJoin.new(findJoin, warn)
 
 -- the body's walk for its tipsy level (the header)
 local function tipsyWalk(npc: Npc)
@@ -134,24 +158,38 @@ local function watch(npc: Npc)
 end
 
 -- a body for look (a plain one named name when nil; built by build, HouseLooks.build when nil), counted in
--- NpcWalk.stats under group ("house" or "staff")
+-- NpcWalk.stats under group ("house" or "staff"). A build that fails is tried again, then a plain body takes the
+-- look's place (BuildRetry)
 local function makeBody(look: any, name: string?, group: string, build: any): Npc?
-	local npc, err
-	if look ~= nil then
-		npc, err = NpcBody.spawn(look, if build ~= nil then build else HouseLooks.build, S.cfg)
-	else
-		npc, err = NpcBody.spawn({ name = name }, function(l)
-			return NpcLooks.plain(l.name)
-		end, S.cfg)
-	end
+	local retry = C.BuildRetry
+	local npc = BuildRetry.run({
+		name = tostring(name),
+		look = look ~= nil,
+		tries = retry.Tries,
+		gap = retry.Gap,
+	}, function(plain: boolean)
+		if plain then
+			return NpcBody.spawn({ name = name }, function(l)
+				return NpcLooks.plain(l.name)
+			end, S.cfg)
+		end
+		return NpcBody.spawn(look, if build ~= nil then build else HouseLooks.build, S.cfg)
+	end, task.wait, warn)
 	if npc == nil then
-		warn("Life: skipping " .. tostring(name) .. ": " .. tostring(err))
 		return nil
 	end
 	CollectionService:AddTag(npc.model, C.Tag)
 	npc.group = group
 	npc.wholeTracks = {}
 	npc.assetIds = {}
+	skyCarJoin.attach(npc.model, function(cb: () -> ())
+		local model: Model = npc.model
+		local ending
+		ending = model.Destroying:Connect(function()
+			cb()
+			ending:Disconnect()
+		end)
+	end)
 	watch(npc)
 	return npc
 end

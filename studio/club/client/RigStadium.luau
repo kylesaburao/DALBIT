@@ -15,6 +15,9 @@
 --                   session alone writes its head levels and whites and its room fields (no ClubRig reads it, so it
 --                   stays inactive)
 --     deps.track    the music player's attribute naming the playing Kit.Sound.Assets key (SoundNames.Attr.Track)
+--     deps.sight    the rig's sight (RigSight.of over Kit.ClientGate.Stadium, the stadium rig's bounding box), or nil:
+--                   RigSession hands the session back while it is false (release, below) and runs no frame until it is
+--                   true again, the music's moved position taken as a seek (VenueStep.jumped)
 --     deps.warn     Roblox's warn
 --     onAir         the rig's music source composer (nil: the house source alone). The music is a Source, a reader
 --                   giving the playing AudioPlayer and its Kit.Sound.Assets key (nil, nil with no music). The house
@@ -73,8 +76,9 @@
 --     Show.Families.Strobes on, the stadium's own flashes (StadiumStrobes.own): through a drop's first Kit.Detail.DROP_TIME
 --     seconds (VenueHeadLevels.dropping) under any bus strobe, unlike ECLIPSE's ClubRigLook where a room row's strobe overrides
 --     a drop's, and with the bus's strobe nil on the level's beat flashes (VenueHeadLevels.flashBoost at Rave and Event), each
---     Kit.Detail.FLASH_ON seconds. Every on-edge of a bar's light, the room's, a cue's or its own, passes the bar's own
---     limiter (brief 55 items 6, 7 and 23). Off with no music.
+--     Kit.ClubLife.Show.Flash.OnSeconds seconds, under the 1 / Show.Flash.MaxRate gap (20 a second, 0.05 s). Every on-edge
+--     of a bar's light, the room's, a cue's or its own, passes the bar's own limiter (brief 55 items 6, 7 and 23).
+--     Off with no music.
 --     The flash limit is per lamp: the session holds one FlashGuard.emitters state, and each bar's strobe light, each LED
 --     strip (its wall key, the ring runs' patterns asking the same key for a ring run's wall), and each head (VenueHeadLevels)
 --     flashes at most once in each 1 / Show.Flash.MaxRate seconds on its own (FlashGuard.emitter at the venue's MaxRate).
@@ -751,6 +755,7 @@ function RigStadium.start(deps: Deps, onAir: OnAir?): Session
 		bus = deps.bus,
 		show = show,
 		coverage = RigFamilies.Stadium,
+		sight = deps.sight,
 		warn = deps.warn,
 	}, function(parts: RigSession.Parts): RigSession.Drive
 		return build(deps, show, parts, onAir)

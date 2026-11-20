@@ -3,7 +3,7 @@
 
 use regex::Regex;
 
-use crate::consts::{BUNDLE_RUNNER, DOCS_PREFIX, DOCS_TOOLS, KIT_ENTRY, PALETTE_FILE, RUST_CHECK};
+use crate::consts::{BUNDLE_RUNNER, DOCS_PREFIX, DOCS_TOOLS, KIT_ENTRY, PALETTE_MODULE, RUST_CHECK};
 
 /// An edit made in the scratch worktree before a case's runs and undone after.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -210,7 +210,7 @@ pub fn edit_cases(kit: &str, palette: &str, rust_manifest: &str, docs: &str) -> 
         ),
         edit_case(
             "palette swatch edit",
-            PALETTE_FILE,
+            PALETTE_MODULE,
             swatch.map(|at| {
                 let edited = palette_lines[at].replacen(RGB_OPEN, &format!("{RGB_OPEN}{NUMBER_EDIT}"), 1);
                 rewrite(palette, at, Some(&edited), None)

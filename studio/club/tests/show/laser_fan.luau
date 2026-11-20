@@ -40,7 +40,10 @@ local modules: { [string]: any } = {
 	["Show/Laser/LaserNames"] = LaserNames,
 	["Show/ShowTypes"] = ShowTypes,
 	["../DalbitShared/BuildNames"] = BuildNames,
+	-- the flare's values are the test's own (the laser and its numbers are), on Kit's path
+	["../DalbitShared/Kit"] = { LaserEngine = { Engine = { Flare = { Bright = 2, WidthScale = 1.5, Beats = 1 / 4 } } } },
 }
+local FLARE = modules["../DalbitShared/Kit"].LaserEngine.Engine.Flare
 modules.BeamCast = Mock.load(castSrc, "BeamCast", modules)
 modules.LaserSystem = Mock.load(systemSrc, "LaserSystem", modules)
 local LaserFan = Mock.load(fanSrc, "LaserFan", modules)
@@ -284,6 +287,39 @@ check(
 	beams[1].Transparency.level == FixturePose.level(0.5, VALUES.steps) and near(beams[1].Brightness, VALUES.brightness),
 	"a beam's level steps its transparency; white keeps the full brightness"
 )
+
+-- a beam's own level (BeamOut.level: a calm fade, a flicker) steps its transparency as its bright does; nil is full
+do
+	local faded = own(1, WHITE_ROLE)
+	faded[1].level = 0.5
+	write(fan, l, faded, 1 / 60)
+	check(
+		beams[1].Transparency.level == FixturePose.level(0.5, VALUES.steps)
+			and beams[2].Transparency.level == FixturePose.level(1, VALUES.steps),
+		"a beam's own level scales its level; with none the beam is at its bright"
+	)
+end
+-- a downbeat hit's flare (BeamOut.flare): brighter by Flare.Bright and wider by Flare.WidthScale at 1, none at nil or 0
+do
+	local flared = own(1, WHITE_ROLE)
+	flared[1].flare = 1
+	flared[2].flare = 0.5
+	write(fan, l, flared, 1 / 60)
+	local half = 1 + (FLARE.Bright - 1) / 2
+	check(
+		near(beams[1].Brightness, VALUES.brightness * FLARE.Bright)
+			and near(beams[1].Width0, 2 * VALUES.width * FLARE.WidthScale)
+			and near(beams[2].Brightness, VALUES.brightness * half)
+			and near(beams[3].Brightness, VALUES.brightness)
+			and near(beams[3].Width0, 2 * VALUES.width),
+		"a flared beam is brighter and wider by the flare's share; an unflared beam keeps the values"
+	)
+	write(fan, l, own(1, WHITE_ROLE), 1 / 60)
+	check(
+		near(beams[1].Brightness, VALUES.brightness) and near(beams[1].Width0, 2 * VALUES.width),
+		"a beam settles back to the values when its flare ends"
+	)
+end
 
 -- still: no cast before the refresh, one at it
 write(fan, l, own(1, WHITE_ROLE), 1 / 60)

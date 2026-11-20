@@ -1,18 +1,15 @@
 //! The code-quality gate (docs/ops/rules.md "Code quality"; docs/ops/gates.md "Code quality"): a per-file ratchet over
 //! every Luau file Rojo serves but the vendored Fusion, run as `tools/rs/bin/code_quality`. It is
-//! `studio/gates/tests/code_quality_test.py` ported whole, with the two speed changes the user approved (gates.md "The
-//! fast gate"): incremental, cached analysis, and one pass per landing. Its checks, counts, thresholds, file list
-//! (less the vendor folder the user left out, [`scope::EXCLUDED_PREFIXES`]), ratchet, baseline file and format,
-//! messages, exit codes and modes are the Python's, byte for byte (`tests/selftest.expected` is the Python's
-//! `--self-test` output), with two options the Python lacks, `--full` and the check-only `--check-new`; this header is
-//! their contract.
+//! `studio/gates/tests/code_quality_test.py` ported, with incremental, cached analysis (gates.md "The fast gate") and
+//! with the committed baseline retired (the user, 2026-11-17, "landing simplified"): each run compares the tree with
+//! the counts of a base commit, measured on the spot. Its checks, counts, thresholds and file list (less the vendor
+//! folder the user left out, [`scope::EXCLUDED_PREFIXES`]) are the Python's; this header is the contract.
 //!
 //! # The checks
 //!
 //! Scope ([`scope`]): every `.luau` file under `studio/` that git tracks, except a path with a `tests` directory
 //! segment (Rojo ignores those) and a path under a folder of [`scope::EXCLUDED_PREFIXES`] (the vendored Fusion UI
-//! framework, never edited by us: brief 61 item 184). The baseline, [`baseline::BASELINE`], records per file
-//! ([`record`]):
+//! framework, never edited by us: brief 61 item 184). A file's record ([`record`]) holds:
 //! - `strict`: the file starts with `--!strict` on its first line (a BOM or a blank line before it doesn't count);
 //! - `literals`: literal-string name accesses: `GetAttribute`, `SetAttribute`, `GetAttributeChangedSignal`,
 //!   `WaitForChild`, `FindFirstChild`, `FindFirstChildOfClass` and the CollectionService tag calls (`GetTagged`,
@@ -41,43 +38,37 @@
 //! slot is free the gate prints `waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, then
 //! `lock taken`; run as a suite, its first slot is the one its parent holds for it.
 //!
-//! A run fails on: a file not in the baseline (record it with `--rebaseline`; it must be strict; under `--check-new`
-//! only a new file that `--rebaseline` would refuse); a file recorded strict that isn't; any count above its baseline;
-//! a file with a numeric analyze count that becomes too complex; a missing tool; a baseline entry that lacks a count
-//! key; a failed tool run, never read as zero diagnostics (a luau-lsp run that exits nonzero or logs `[ERROR]`, a
-//! selene run that exits nonzero with no diagnostic, is killed by a signal, writes to stderr or writes a line that
-//! isn't JSON).
+//! # The ratchet against the base
+//!
+//! The base is `--base <rev>`, else the merge-base of HEAD and `origin/main` ([`run::UPSTREAM`]); the run prints
+//! `base <sha>`. The gate measures the base in a detached `git worktree` of it in a temp folder (removed after), with
+//! the same cache, so every file whose keys didn't change is read from the cache, then measures the tree. Per file in
+//! the tree's scope:
+//! - a file the base holds: no key may be worse than the base's (a count above it, `strict` lost, a numeric analyze
+//!   count become too complex, a timed-out tool); a count may go down, and nothing records it;
+//! - a file the base doesn't hold (a new file, or a renamed one: a path is a file) must start with `--!strict`
+//!   (`FAIL strict <path>: new file does not start with --!strict`) and have every count 0 (`FAIL new-debt <path>: a
+//!   new file starts at 0, it has <key> <count>, ...`); one that passes prints `NEW <path>: strict, every count 0`;
+//! - a file the tree no longer holds is not looked at;
+//! - a file whose tool run failed, in the tree or at the base, fails (`FAIL ...`, `FAIL base ...`), never read as
+//!   zero diagnostics: a luau-lsp run that exits nonzero or logs `[ERROR]`, a selene run that exits nonzero with no
+//!   diagnostic, is killed by a signal, writes to stderr or writes a line that isn't JSON; and so does a missing tool.
+//!
+//! A raise the user accepted is a line of the protected exceptions file ([`exceptions`]); a key it covers passes up to
+//! its value with an `ACCEPTED <path>: ...` line. Nothing else lets a count rise: only the user may accept a raise
+//! (CLAUDE.md "Gate tampering is forbidden"), and only the user edits that file.
 //!
 //! ```text
-//! tools/rs/bin/code_quality [--full]
-//! tools/rs/bin/code_quality --check-new [--full]
-//! tools/rs/bin/code_quality --rebaseline
+//! tools/rs/bin/code_quality [--full] [--base <rev>]
+//! tools/rs/bin/code_quality --check-new [--full] [--base <rev>]
 //! tools/rs/bin/code_quality --self-test
 //! tools/rs/bin/code_quality --dump-analyze <out.json> [--per-file]
-//! tools/rs/bin/code_quality merge-baseline-lower <ours> <theirs> <out>
 //! ```
 //!
-//! `merge-baseline-lower` resolves a baseline merge conflict by taking the lower count per entry ([`merge`]; its
-//! `--help` gives the git stage commands).
-//!
-//! `--rebaseline` only ever lowers the baseline: counts go down and strict goes from false to true. It writes nothing
-//! and fails if any count rose, if a new file isn't strict or has any non-zero count (a new file starts at 0), or if
-//! any file failed to measure; on success it prints a `RATCHET DOWN ONLY` line listing what went down. Deleted files
-//! are removed. A count key an entry lacks is filled from the measured count and printed as a FILLED line: when the
-//! key is absent from every entry in scope (a count newly added to the gate) each entry is filled whatever its count;
-//! otherwise only at 0, and a non-zero count fails as a new file's debt does. `--allow-raise` (only with
-//! `--rebaseline`) records raises; only the user may accept one (CLAUDE.md "Gate tampering is forbidden"), so every run
-//! with it prints a GATE TAMPERING WARNING. `--dump-analyze` writes each file's analyze record and too-complex flag and
-//! exits, writing nothing else, so `--per-file` and the batches can be compared on one commit. `--self-test` checks
-//! the counters, the strict check, the ratchet and the batches on fixtures.
-//!
-//! `--check-new` (matched only in full, never with `--rebaseline` or `--dump-analyze`) is the plain run with each new
-//! file checked as `--rebaseline` checks it, so a file's debt shows before it lands. A new file that isn't strict
-//! fails with `FAIL strict <path>: new file does not start with --!strict`; a strict one with any non-zero count fails
-//! with `FAIL new-debt <path>: a new file starts at 0, it has <key> <count>, ...`; one that passes both prints
-//! `NEW <path>: strict, every count 0 (record it with --rebaseline)` in place of the plain run's `FAIL new` line.
-//! Every file in the baseline, the STALE lines, the totals and the exit codes are the plain run's. It writes no
-//! baseline and nothing but the cache entries every run writes.
+//! `--check-new` is the plain run under its older name. `--dump-analyze` writes each file's analyze record and
+//! too-complex flag and exits, writing nothing else, so `--per-file` and the batches can be compared on one commit.
+//! `--self-test` checks the counters, the strict check, the ratchet and the batches on fixtures. A run writes nothing
+//! but cache entries.
 //!
 //! # What is cached
 //!
@@ -177,21 +168,21 @@
 //! `.styluaignore`, each as bytes or absent), the path as passed (selene's config can match paths) and the file's
 //! bytes.
 //!
-//! # One pass per landing
+//! # The base and the cache
 //!
-//! The gate and the downward `--rebaseline` of one landing measure the same tree, so the second run's keys all hit:
-//! it reads every record from the first run's entries and runs no luau-lsp, selene or StyLua at all.
+//! The cache keeps one entry per item, so a file that differs between the base and the tree is analyzed at each and
+//! their entries replace each other: a run analyzes what the branch changed (and its dependents) once for the base and
+//! once for the tree, and a file unchanged since the base is read from the cache for both.
 
 pub mod analyze;
 pub mod args;
-pub mod baseline;
 pub mod counts;
 pub mod deps;
 pub mod error;
+pub mod exceptions;
 pub mod keys;
 pub mod lex;
 pub mod lint;
-pub mod merge;
 pub mod out;
 pub mod proc;
 pub mod py;
@@ -250,17 +241,8 @@ pub fn find_repo(runner: &dyn Runner, cwd: &Path) -> Result<PathBuf, GateError> 
 }
 
 /// The binary's whole run (Python's `main`): the exit code. `settings` is the run's context without the options;
-/// `settings.full` is set here from `--full`. A first argument [`merge::SUBCOMMAND`] runs the baseline merge instead.
+/// `settings.full` is set here from `--full`.
 pub fn main_with(prog: &str, argv: &[String], mut settings: Settings, runner: &dyn Runner, out: &Out) -> i32 {
-    if argv.first().is_some_and(|a| a == merge::SUBCOMMAND) {
-        return match merge::main(&argv[1..], out) {
-            Ok(code) => code,
-            Err(error) => {
-                out.err_line(&format!("code_quality: error: {error}"));
-                1
-            }
-        };
-    }
     let parsed = match args::parse(prog, argv) {
         Parsed::Help(text) => {
             out.line(text.trim_end_matches('\n'));
@@ -272,17 +254,8 @@ pub fn main_with(prog: &str, argv: &[String], mut settings: Settings, runner: &d
         }
         Parsed::Run(parsed) => parsed,
     };
-    if parsed.allow_raise && !parsed.rebaseline {
-        out.err_line(args::error(prog, "--allow-raise is allowed only with --rebaseline").trim_end_matches('\n'));
-        return args::USAGE_EXIT;
-    }
-    if parsed.dump_analyze.is_some() && (parsed.rebaseline || parsed.allow_raise) {
-        let message = "--dump-analyze runs only the analyze step: not with --rebaseline or --allow-raise";
-        out.err_line(args::error(prog, message).trim_end_matches('\n'));
-        return args::USAGE_EXIT;
-    }
-    if parsed.check_new && (parsed.rebaseline || parsed.dump_analyze.is_some()) {
-        let message = "--check-new is check-only: not with --rebaseline or --dump-analyze";
+    if parsed.dump_analyze.is_some() && (parsed.check_new || parsed.base.is_some()) {
+        let message = "--dump-analyze runs only the analyze step: not with --check-new or --base";
         out.err_line(args::error(prog, message).trim_end_matches('\n'));
         return args::USAGE_EXIT;
     }
@@ -293,16 +266,7 @@ pub fn main_with(prog: &str, argv: &[String], mut settings: Settings, runner: &d
     let gate = Gate { settings, runner, out };
     let result = match &parsed.dump_analyze {
         Some(path) => gate.dump_analyze(Path::new(path), parsed.per_file),
-        None => {
-            if parsed.allow_raise {
-                out.tamper_warning("--allow-raise was passed: this run records raised counts and non-strict new files");
-            }
-            if parsed.check_new {
-                gate.check_new(parsed.per_file)
-            } else {
-                gate.run(parsed.rebaseline, parsed.allow_raise, parsed.per_file)
-            }
-        }
+        None => gate.run(parsed.base.as_deref(), parsed.per_file),
     };
     match result {
         Ok(code) => code,

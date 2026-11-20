@@ -1,7 +1,9 @@
 --!strict
 -- LaserPlanFallbacks: each stretch's fallbacks, their contract LaserPlan's header: the earlier stretches' layers of the
 -- same index, latest first, each refitted to the layer's budget, and a groove's or build's hero's own shape in each
--- other neighbour group. Allocation: each stretch's lists. State: none.
+-- other neighbour group (none for a hero that takes every laser, LaserPlanLayers.everyLaser), and a drop accent's
+-- last fallback its hero's shape on the accent's own lasers (brief 76 item 4: the hero's own shape stands in for its
+-- family). Allocation: each stretch's lists. State: none.
 -- Pure: no Roblox API, no Kit. ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserPlanFallbacks. Mirror of
 -- studio/club/client/Show/Laser/LaserPlanFallbacks.luau. Test: studio/club/tests/show/laser_engine.luau.
 local EnergyStep = require("./EnergyStep")
@@ -21,7 +23,8 @@ local LaserPlanFallbacks = {}
 
 -- the fitting rule (LaserFit) and the layers (LaserPlanLayers)
 local whole, groupsFrom, within = LaserFit.whole, LaserFit.groupsFrom, LaserFit.within
-local heroBudget, budgeted = LaserPlanLayers.heroBudget, LaserPlanLayers.budgeted
+local everyLaser, heroBudget, budgeted =
+	LaserPlanLayers.everyLaser, LaserPlanLayers.heroBudget, LaserPlanLayers.budgeted
 
 -- a layer's fallbacks: the earlier layers (latest first) in another shape, each refitted to the budget (within pool,
 -- count lasers, beams beams) in this layer's colour, level and index, one beam per laser in a calm layer or for a roof
@@ -78,6 +81,29 @@ local function otherGroups(rig: Rig, layer: Layer, place: number, count: number,
 	end
 end
 
+-- an accent's fallbacks with its hero's shape last, on the accent's own lasers within its beams (the header): a thin
+-- same-family accent whose own shape lights none of its lasers in a frame shows the hero's shape there. None for a
+-- hero of the accent's shape or a whole-core hero (its accent takes the lasers the hero's core leaves)
+local function heroStandIn(rig: Rig, accent: Layer, hero: Layer, beams: number, fallbacks: { Layer }): { Layer }
+	local found = rig.members[LaserDraw.key(hero.level, hero.shape)]
+	if found == nil or hero.shape == accent.shape or whole(hero.level, hero.shape) then
+		return fallbacks
+	end
+	local own: Pool = {}
+	for _, i in accent.members do
+		own[i] = true
+	end
+	local members = within(found, own)
+	local standIn =
+		budgeted(rig, found, members, #accent.members, beams, accent.colour, accent.bright, accent.index, hero.oneBeam)
+	if standIn == nil then
+		return fallbacks
+	end
+	local out = table.clone(fallbacks)
+	table.insert(out, standIn)
+	return table.freeze(out)
+end
+
 local function fallbacksOf(
 	engine: Engine,
 	score: LaserScore.Score,
@@ -107,7 +133,11 @@ local function fallbacksOf(
 					free[i] = nil
 				end
 			end
-			step.accentFallbacks = fallbacksFor(rig, accent, accents, free, #accent.members, accentBeams, false)
+			local fallbacks = fallbacksFor(rig, accent, accents, free, #accent.members, accentBeams, false)
+			if hero ~= nil then
+				fallbacks = heroStandIn(rig, accent, hero, accentBeams, fallbacks)
+			end
+			step.accentFallbacks = fallbacks
 			if #accent.members > 0 then
 				note(accents, accent)
 			end
@@ -119,7 +149,7 @@ local function fallbacksOf(
 			local calm = EnergyStep.ofPhase(slot.phase) == STEP.Calm
 			local fallbacks = fallbacksFor(rig, hero, heroes, pool, count, beams - accentBeams, calm)
 			local place = places[k]
-			if place ~= nil then
+			if place ~= nil and not everyLaser(rig, slot, hero.level) then
 				fallbacks = table.clone(fallbacks)
 				otherGroups(rig, hero, place, count, beams, fallbacks)
 				table.freeze(fallbacks)

@@ -31,9 +31,8 @@
 --     from 6b's events (ProfileHooks, Kit.Profile.Hooks), each hooked when it appears, so none needs to be there.
 --   The title under the name (decision 23) and the wearables (decision 25, 6a-14): ProfileLook, set on equip, on respawn
 --     and once the character's appearance has loaded.
---   Table flair: the equipped CHOPSTICKS, CUP, PLATE and TONGS go to builder1's Setting (equip, the set keyed by
---     Kit.Profile.Flair's values), which writes each as the FlairId of the owner's place (the Tongs on the table's
---     ToolRest). TableDetail builds it from that id through ProfileParts.flairs, registered by ProfileFlair: here on the
+--   Table flair: the equipped CHOPSTICKS, CUP and PLATE go to builder1's Setting (equip, the set keyed by
+--     Kit.Profile.Flair's values), which writes each as the FlairId of the owner's place. TableDetail builds it from that id through ProfileParts.flairs, registered by ProfileFlair: here on the
 --     server's TableDetail (a held copy), and on each client's by ProfileFlairClient.
 --   STAFF (brief 25 answer 3): a player with the sky's staff attribute (Kit.Atmosphere.Staff.attribute) may equip and
 --     use every item the shop sells without owning it (ProfileRules.usable): their view shows those equips, the save
@@ -583,14 +582,15 @@ moments = MomentsRuntime.start({
 	say = SayOnce.new(warn),
 })
 
--- a grant rule's result: its points toasted (a rule's debit, SPILL's price, toasted as taken), the change published
-local function grant(player: Player, s, ok, e): boolean
+-- a grant rule's result: its points toasted (a rule's debit, SPILL's price, toasted as taken), the change published;
+-- quiet true: no toast, the points still land and count
+local function grant(player: Player, s, ok, e, quiet: boolean?): boolean
 	if not ok then
 		return false
 	end
 	api.landed(player, e)
-	if s.leaving then
-		changed(player, s) -- counted and saved by the leave; nobody to toast
+	if s.leaving or quiet == true then
+		changed(player, s) -- counted and saved (by the leave when leaving); no toast: nobody to see it, or none asked
 		return true
 	end
 	if type(e) == "table" and (e.points or 0) > 0 then

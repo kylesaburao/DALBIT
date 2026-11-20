@@ -1,17 +1,54 @@
 # Director handoff
 
-## Live: session d2 (2026-11-17, took four areas from dir5)
+## Live: session dir6 (2026-11-19)
 
-d2 directs **lasers**, **meshes**, **rust**, **gust**, each restarted from its pause record (6737cc91a, cd8445007,
-6faea281f, 407f3a3b4); dir5 keeps npc-clock, sky-car, quality, food, every Rojo serve and the MOONLIGHT/Play queue.
-d2 may serve TestPlace5 (34877, meshes) if the user opens it; TestPlace6 (34878, lasers) is served and moved by dir5 when open.
-Agreed with dir5: PreparedNumerics regenerations are serial (lasers' brief 76 vs npc-clock's batch; first ready goes
-first); rust's workspace check.sh/land.sh slot is granted with a ping to dir5 just before it starts. gust: brief 79
-item 12 ("Soft warm glow", de5beec85); `gust-light-faces` in flight, rust's yes with four conditions; the tuning Play
-A/Bs four ceiling looks (Up likely lights little: beams flush to the slab). meshes moves its files out of dir5's old
-scratchpad (035226ac) first.
+Places open and connected: MOONLIGHT (34872), TestPlace (34874), TestPlace2 (34873), TestPlace3 (34875); serves and the
+main auto-pull started. The user chose "test cuts first". Builders: **rust** (offline; first task the test-load cut,
+then A; B after C7), **food** (offline; confirm 74c is on main, USER_REQUIRED_ACTIONS lines), **sky-car** (TestPlace2;
+land C7), **npc-clock** (TestPlace; batch2 + one Play), **mb3** (TestPlace3; mb3-ids build + Play). Paused: quality,
+lasers, meshes, gust.
+- Landed: food's dup test 20ae7a8ea; mb3-ids ca08885dd; C7 c1c70a6f6; land.sh gate fix aeaec585e/6ebb58e4d.
+- MOONLIGHT rebuild (C7, empty Building diff; mb3's 44 cosmetic templates built) passed; saved by the user 2026-11-19.
+- npc-clock: batch2 was already on main; floor-150 stuck not reproduced, closed (ccfb7fc29). Idle, as are food, sky-car.
+- Test serves restarted for the vanished tools/rs/gate/parity folder: TestPlace/TestPlace2 at 20ae7a8ea, TestPlace3 at mb3's.
+
+## Close-up, session d2 (2026-11-18 00:20; the user's full closeout across both directors)
+
+Areas from dir5: lasers, meshes, rust, gust (builders as subagents; each area file holds its paused state).
+- **Landed today:** brief 76 (78809b4f7, live via Rojo), brief 79 park lighting (c1ef2d6b2, MOONLIGHT turn done, sky
+  mask current), brief 81 (f93ed8886, live), the optimised Rust test build (0cecdb160), the simpler landing step
+  (6b5675c4a), kit-sources S1 with freshness narrowed to show inputs (d2b37f142). The user was notified to save.
+- **Pushes to main:** a builder's direct push is denied by the classifier; the director pushes a clean rebase from its
+  own session. Commit by named file in the main checkout (never `commit -a`: 77a6ae589 swept in a local hook edit).
+- **lasers:** brief 76 follow-up on lasers-24-hold (flash hold item 24, triplet first bar item 25, stadium catch-up,
+  lone chase laser). 9 of 10 suites pass; laser_engine's 4 checks: drop the sliver rule, allow the off frame between
+  bursts, loosen the 12/s bound to one frame. The user: "Skip the test play and just get it in" (no Play; d2 pushes).
+  Then its test cuts.
+- **rust:** next landings in order: check scoping, the brief 62 plan switch (2d0b46bad, approved patch for CLAUDE.md
+  and agents), the gate patch for the user: READY (built and tested, reviewed, applies cleanly to rust's clean worktree
+  b807da793). The user runs `zsh /Users/kyle/Documents/MOONLIGHT/gate-change/apply.sh`, which first undoes the user's
+  local hook exception in the main checkout, then applies, tests and commits; the director then pushes it), then new land.sh and watcher, the prompt-text Rust check, its audit rows,
+  automating the regenerated-page stop.
+- **gust:** test cuts (Seoul, context, build on_frame rows), timing each suite alone first.
+- **meshes:** brief 72 judge loops; japchae, seafood pancake and hotteok accepted (item 24); a 6th-round minor-only
+  fail is accepted at once; per-view exposure for overhead renders in progress.
+- **Test budget:** rust's audit (scratchpad audit.md, may be gone): owners cut their rows; the user's rule suites are
+  cut to small checks (DECISIONS); time each suite alone before cutting.
+- **Open with dir5:** about 90 unexplained top-level Models in MOONLIGHT Workspace; sky mask fetch slicing (sky area).
 
 ## Live: session dir5 (2026-11-17, resumed from the dir4 close-up below)
+
+**Close-up, dir5 (2026-11-18 00:35; the user: "Target full closeout 12:35 AM ... All in progress work should be paused at next safe point for later resume").** No builder survives; restart each from its area file's pause record. Rojo serves and the auto-pull are stopped (`places.sh stop`). MOONLIGHT: briefs 82 and 81 are saved. Lasers 76, food's brief 74 fixes (8956a9d86), brief 79 park lighting and d2's closeout laser flash-hold fix are synced and saved by the user at close-up (00:2x, "Saved"; main 76fada1b1 includes the laser fix). Resume order:
+- **food** (`docs/builders/food.md`): checklist-35 fully PASS on TestPlace at df9d78e76. `food-74c-land` 49afce1a3 (squash, on origin): rerun land.sh --dry-run, then dir5 pushes it with the user's approval, then MOONLIGHT size compare (DalbitFood deletes and adds; probes if stale). Then list the user's own-Play checks in USER_REQUIRED_ACTIONS.
+- **sky-car** (`docs/builders/sky-car.md`): C7 `sky-car-70-kit` 7a25af806 (Play passed): rebase onto S1 (d2b37f142, on main), add its 24 kit_modules.txt lines, mock_snapshot, reached suites, gate, then dir5 pushes. `sky-car-budget` 6c87de369 lands. `sky-car-70-profile` 22a807147 can go now: food's Play has passed.
+- **mb3** (`docs/builders/mb3.md`): `mb3-ids` d27c58fd2 (on origin): Edit-time cosmetic templates; rerun the 4 suites, then the gate, then the TestPlace6 build (expect 44 items) and Play.
+- **npc-clock** (`docs/builders/npc-clock.md`): `npc-clock/test-budget` b39a9e055: rebase, then land.
+- **quality**: idle at about 397k tokens; start it fresh on its next work.
+- d2's areas (lasers, meshes, rust, gust): d2's handoff 26c7bad22. rust still owes the land.sh rewrite, the gate patch the user applies, and the prompt_text Rust check.
+- Landed after the close-up (2026-11-18, the user: "Resume the almost-done for landing"): food's brief 74 items 30-41 (fdb4f2f81, MOONLIGHT size compare clean, saved by the user), the npc-clock (b61979a71) and sky-car (790f5339c) test cuts, and the user's gate change (2aa92b6ef: the gate ratchets against the merge-base, code_quality_baseline.json is retired, and raises go in code_quality_exceptions.txt). sky-car's Kit split (C7) moves to next session: rebase it past fdb4f2f81 and 2aa92b6ef and drop its baseline commit (docs/builders/sky-car.md). prepared_freshness fails on main (Kit.LaserEngine.Engine.Fire.OnBeats): lasers regenerates the scene data.
+- **Next session, first task: cut the test load** (the user, 2026-11-18: "These tests are obscene and I suspect it's eating ~90% of development time. Add a task next session to cut this crap out"). Measure how much of a landing's wall time goes to checks versus building, then delete or shrink every check that doesn't protect what players see (Seoul tower check, the lasers suite on non-laser changes, whole-tree type checks), plus A and B below. Removing needs no ask; report what went.
+- Next session, rust (the user chose A and B, 2026-11-18; "DO NOT START THIS THIS SESSION"): (A) branches reuse main's prebuilt Rust tools unless they change that tool's source; (B) after the Kit split lands, which_suites selects suites by the Kit sections a change touches.
+- Next pass: sky mask fetch slicing, the 6 music ids ("Asset type does not match"), the stew spoonful look, the legacy EatHold morsel.
 
 Places open: MOONLIGHT (34872), TestPlace (34874, 3464c6a55), TestPlace2 (34873, 361bbd95b), TestPlace3 (34875,
 1d15d3b93); serves and the main auto-pull started, the user connected all four. TestPlace4-6 closed.
@@ -25,6 +62,8 @@ Split (the user, 2026-11-17: "To reduce overhead in this session, handoff half o
 dir5 keeps npc-clock, sky-car, quality, food, all four Rojo serves, the auto-pull, moves and the MOONLIGHT/Play queue
 (d2 asks dir5 before any MOONLIGHT turn or Play). Cross-session dependencies go director to director.
 TestPlace6 closed again 2026-11-17 (serve stopped; lasers-76 ad319c375 is several steps from its item 13 Play; d2 asks to reopen).
+MOONLIGHT saved by the user 2026-11-17 after brief 82 (the moving park lift: gust's hall turn plus lifts-82 3816e2ade) and brief 81 (the closed floor, context at f93ed8886, sums 8c3e52ccf).
+MOONLIGHT saved by the user 2026-11-17 after quality's turn70q (q70-ledge, q70-dupes, q70-buildperf; check Play PASS); Building, context and district live at 46edd91a5.
 Place lending: TestPlace lent to food (a50192c6b) for the 71+73 recheck Play, then back to npc-clock; TestPlace2 at
 d509e6437 (sky-car 75/80 + npc-clock skycar-desk, one Play covering both, since TestPlace lacks the bay stands).
 

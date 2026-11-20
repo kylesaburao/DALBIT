@@ -4,8 +4,8 @@
 -- (docs/detail-notes/36/hud-components.md): the heading SETTINGS, a HudInputs.slider per volume (MUSIC, AMBIENCE,
 -- EFFECTS: drag or tap anywhere along it, by mouse or touch, snapping to Step; its readout the percent, as "80%"), a
 -- HudLines.rule, then a switch row per toggle (REDUCE MOTION, LEFT-HANDED: its label at the left, HudInputs.switch at
--- the right). The disc toggles the panel and is lit while it is open. While the panel shows it publishes its box
--- (EdgeBox), so the tools' hotbar keeps clear of it, and holds the free mouse (HudModal.shared, under its EdgeSelf), so
+-- the right). The disc toggles the panel and is lit while it
+-- is open. While the panel shows it publishes its box (EdgeBox), so the tools' hotbar keeps clear of it, and holds the free mouse (HudModal.shared, under its EdgeSelf), so
 -- first person can click it.
 -- Place: the edge discs' form (ButtonSize), at its step among the right-edge discs this player has (Kit.Display.
 -- EdgeButtons, the column centred on the edge's middle or on touch standing over the jump button, the discs present by

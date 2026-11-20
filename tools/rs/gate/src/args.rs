@@ -1,22 +1,12 @@
-//! The command line, parsed as the Python's argparse parser parses it: the same options (plus `--full` and
-//! `--check-new`), unique prefixes accepted (`--rebase` is `--rebaseline`) except for [`CHECK_NEW`], which matches
+//! The command line, parsed as Python's argparse parser parses it: the options below, unique prefixes accepted
+//! (`--self` is `--self-test`) except for [`CHECK_NEW`], which matches
 //! only in full (so `--check` stays an unrecognized argument), `--opt=value` and `--opt value`, unknown arguments
 //! collected and reported together, and argparse's usage, help and `prog: error: message` text (exit 2), wrapped at
 //! its default 80 columns.
 
 /// The options, in argparse's order: `(long name, metavar when it takes a value, help)`.
-const OPTIONS: [(&str, Option<&str>, &str); 8] = [
+const OPTIONS: [(&str, Option<&str>, &str); 7] = [
     ("--help", None, "show this help message and exit"),
-    (
-        "--rebaseline",
-        None,
-        "write the baseline from the tree (counts only go down)",
-    ),
-    (
-        "--allow-raise",
-        None,
-        "with --rebaseline: record raises and non-strict new files",
-    ),
     (
         "--self-test",
         None,
@@ -30,17 +20,21 @@ const OPTIONS: [(&str, Option<&str>, &str); 8] = [
     (
         "--dump-analyze",
         Some("OUT_JSON"),
-        "write each file's analyze record and too-complex flag to OUT_JSON and exit; writes nothing else (no baseline, \
-         no ratchet)",
+        "write each file's analyze record and too-complex flag to OUT_JSON and exit; writes nothing else (no \
+         ratchet)",
     ),
     ("--full", None, "measure every file, reading and writing no cache"),
+    (CHECK_NEW, None, "the plain run, by its older name"),
     (
-        CHECK_NEW,
-        None,
-        "check each new file as --rebaseline does (strict, then every count 0) and write nothing; files in the \
-         baseline as without it",
+        BASE,
+        Some("REV"),
+        "compare with REV's counts instead of the merge-base of HEAD and origin/main",
     ),
 ];
+/// The base commit's option.
+pub const BASE: &str = "--base";
+/// The analyze dump's option.
+const DUMP_ANALYZE: &str = "--dump-analyze";
 /// The check-only option for new files, matched only when written in full.
 pub const CHECK_NEW: &str = "--check-new";
 /// The options no prefix of their name selects.
@@ -63,10 +57,6 @@ pub const USAGE_EXIT: i32 = 2;
 /// The parsed options.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Args {
-    /// `--rebaseline`.
-    pub rebaseline: bool,
-    /// `--allow-raise`.
-    pub allow_raise: bool,
     /// `--self-test`.
     pub self_test: bool,
     /// `--per-file`.
@@ -77,6 +67,8 @@ pub struct Args {
     pub full: bool,
     /// `--check-new`.
     pub check_new: bool,
+    /// `--base REV`.
+    pub base: Option<String>,
 }
 
 /// What the command line asks.
@@ -236,7 +228,11 @@ pub fn parse(prog: &str, argv: &[String]) -> Parsed {
                     None => return Parsed::Error(error(prog, &format!("argument {name}: expected one argument"))),
                 },
             };
-            args.dump_analyze = Some(value);
+            if name == DUMP_ANALYZE {
+                args.dump_analyze = Some(value);
+            } else {
+                args.base = Some(value);
+            }
             continue;
         }
         if let Some(v) = value {
@@ -245,13 +241,11 @@ pub fn parse(prog: &str, argv: &[String]) -> Parsed {
                 &format!("argument {name}: ignored explicit argument '{v}'"),
             ));
         }
-        match index {
-            0 => return Parsed::Help(help(prog)),
-            1 => args.rebaseline = true,
-            2 => args.allow_raise = true,
-            3 => args.self_test = true,
-            4 => args.per_file = true,
-            6 => args.full = true,
+        match name {
+            "--help" => return Parsed::Help(help(prog)),
+            "--self-test" => args.self_test = true,
+            "--per-file" => args.per_file = true,
+            "--full" => args.full = true,
             _ => args.check_new = true,
         }
     }
@@ -276,8 +270,8 @@ mod tests {
     fn usage_wraps_like_argparse() {
         assert_eq!(
             usage("code_quality_test.py"),
-            "usage: code_quality_test.py [-h] [--rebaseline] [--allow-raise] [--self-test]\n                            \
-             [--per-file] [--dump-analyze OUT_JSON] [--full]\n                            [--check-new]\n"
+            "usage: code_quality_test.py [-h] [--self-test] [--per-file]\n                            \
+             [--dump-analyze OUT_JSON] [--full] [--check-new]\n                            [--base REV]\n"
         );
     }
 
@@ -285,7 +279,7 @@ mod tests {
     fn help_matches_argparse_layout() {
         let text = help("code_quality_test.py");
         assert!(text.contains(
-            "  --allow-raise         with --rebaseline: record raises and non-strict new\n                        files\n"
+            "  --base REV            compare with REV's counts instead of the merge-base of\n                        HEAD and origin/main\n"
         ));
         assert!(text.contains("  --dump-analyze OUT_JSON\n                        write each file's analyze record"));
     }
@@ -293,11 +287,18 @@ mod tests {
     #[test]
     fn prefixes_and_values() {
         let want = Args {
-            rebaseline: true,
+            self_test: true,
             dump_analyze: Some("x.json".into()),
+            base: Some("abc123".into()),
             ..Args::default()
         };
-        assert_eq!(run(&["--reb", "--dump=x.json"]), Parsed::Run(want));
+        assert_eq!(run(&["--self", "--dump=x.json", "--base", "abc123"]), Parsed::Run(want));
+        assert!(
+            matches!(run(&["--rebaseline"]), Parsed::Error(e) if e.ends_with("error: unrecognized arguments: --rebaseline\n"))
+        );
+        assert!(
+            matches!(run(&["--allow-raise"]), Parsed::Error(e) if e.ends_with("error: unrecognized arguments: --allow-raise\n"))
+        );
         assert!(
             matches!(run(&["--dump-analyze"]), Parsed::Error(e) if e.ends_with("argument --dump-analyze: expected one argument\n"))
         );

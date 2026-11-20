@@ -45,7 +45,15 @@ SkyCarPilotState.wire({
 local IDLE: SkyCarPilotState.Held = { up = false, down = false, boost = false }
 
 local function fields(speed: number, height: number, low: boolean): SkyCarPilotState.Fields
-	return { speed = speed, height = height, limit = false, low = low, stopped = false }
+	return {
+		speed = speed,
+		height = height,
+		altitude = height,
+		clearance = height,
+		limit = false,
+		low = low,
+		stopped = false,
+	}
 end
 
 test("EXIT up high flashes TOO HIGH and never exits; low it exits", function()

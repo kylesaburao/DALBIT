@@ -43,7 +43,7 @@ pub fn kit_files_with<E>(
     repo: &Path,
     read: impl Fn(&Path) -> std::result::Result<String, E>,
 ) -> std::result::Result<Vec<(&'static str, String)>, E> {
-    let entry = kit::KIT_MODULES[0];
+    let entry = kit::KIT_ENTRY;
     let entry_text = read(&repo.join(entry))?;
     let mut siblings = Vec::new();
     for path in &kit::KIT_MODULES[1..] {

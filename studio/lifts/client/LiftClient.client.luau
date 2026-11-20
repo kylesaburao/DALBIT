@@ -14,9 +14,12 @@
 --                  set through this script's surface setters)
 --   LiftHud        the car HUD while the player is aboard (its floor, door open and door close buttons)
 --   LiftPrompts    the call panels' prompts, off while the player is aboard
---   LiftRide       the camera's rumble while the player rides
+--   LiftRide       the camera's rumble while the player rides (not in a moving car)
+--   LiftGlide      a moving car's glide along its shaft while it rides (Glide: its soft start, cruise and soft stop)
 --   LiftLoad       the arrival's Loaded report once the destination has streamed in
--- Each frame (RenderStepped), in order: the doors, the displays, the LEDs, the held strips, the HUD, the prompts, the
+-- Each frame (RenderStepped), in order: the moving cars' glide (LiftGlide: each car's Cab, its assembly's root, so the
+-- leaves the doors then set from the Cab follow it in the same frame, and both stand placed before the physics step
+-- their riders stand on them in), the doors, the displays, the LEDs, the held strips, the HUD, the prompts, the
 -- rumble and the load. A frame does only the work something changed for (world.wake, LiftWake's header): the doors,
 -- displays and held strips of the cars that are riding, held, calling or settling after a change; the LEDs on a frame
 -- the wake says changed; the HUD, prompts, rumble and load while the player is aboard (or settling after boarding or
@@ -42,7 +45,22 @@ folder:WaitForChild(LIFT_NAMES) -- each sibling module is waited for (it may rep
 local N = require("./LiftNames")
 local M = N.Module
 for _, name in
-	{ M.Gui, M.Rumble, M.Read, M.Wake, M.World, M.Doors, M.Displays, M.Hud, M.HudLayout, M.Ride, M.Prompts, M.Load }
+	{
+		M.Gui,
+		M.Rumble,
+		M.Read,
+		M.Wake,
+		M.World,
+		M.Doors,
+		M.Displays,
+		M.Hud,
+		M.HudLayout,
+		M.Ride,
+		M.Prompts,
+		M.Load,
+		M.Glide,
+		M.LiftGlide,
+	}
 do
 	folder:WaitForChild(name)
 end
@@ -54,6 +72,7 @@ local LiftHud = require("./LiftHud")
 local LiftPrompts = require("./LiftPrompts")
 local LiftRide = require("./LiftRide")
 local LiftLoad = require("./LiftLoad")
+local LiftGlide = require("./LiftGlide")
 local Scope = require(ReplicatedStorage:WaitForChild(M.Shared):WaitForChild(M.Scope)) :: ScopeApi
 
 -- a 3D display's words and colour, each set only when it changes (the displays' SurfaceGuis, not screen UI: HudText is
@@ -82,12 +101,14 @@ local hud = LiftHud.new(world)
 local prompts = LiftPrompts.new(world)
 local ride = LiftRide.new(world)
 local load = LiftLoad.new(world)
+local glide = LiftGlide.new(world)
 
 local wake = world.wake
 local PLAYER = LiftWake.Player
 local playerAsleep = true -- the player's parts were not drawn the frame before
 session:add(RunService.RenderStepped:Connect(function()
 	local t = workspace:GetServerTimeNow()
+	glide.step(t)
 	if wake.frame(t) then
 		local still = world.calm()
 		local unresolved = doors.step(t) + displays.boards(t, still)

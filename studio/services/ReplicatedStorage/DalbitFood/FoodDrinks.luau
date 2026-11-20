@@ -1,6 +1,7 @@
 --!strict
 -- The food models' drinks (FoodModels' split, brief 31 6b3-F): the soju shot glass, the beer glass, the soju, brown and
--- water bottles, and setFill, which fills any of them. FoodModels re-exports every function here.
+-- water bottles, the vessel each other drink comes in (brief 72 item 18), and setFill, which fills any of them.
+-- FoodModels re-exports every function here.
 --
 --   FoodDrinks.setFill(model, fraction)                      fills a model's Liquid (and what rides on it) to 0..1
 --   FoodDrinks.sojuGlass / beerGlass(parent, x, y, z, yaw, opts?)   opts.fill (default 1)
@@ -11,6 +12,19 @@
 --   FoodDrinks.spill(parent, x, y, z, yaw, opts?)            a thin wet puddle with a few drops; opts.seed
 --   FoodDrinks.waterBottle(parent, x, y, z, yaw, opts?)      the steel water bottle; .liquid; opts.fill (default 1)
 --   FoodDrinks.DRINK                                         what a beer glass holds: opts.drink Beer (default) or Somaek
+--   FoodDrinks.highballGlass / tallGlass / rocksGlass / coupe / stemGlass / brassBowl / teaCup(parent, x, y, z, yaw, opts?)
+--                                                            the poured drinks' glasses and the bowl and cup a kettle and a
+--                                                            teapot pour into: opts.fill (default 1), opts.drink (the menu
+--                                                            item it holds: its liquid's finish, its ice or glow stick)
+--   FoodDrinks.brassKettle / teapot(parent, x, y, z, yaw, opts?)   a pourer, its drink unseen in the body; .liquid;
+--                                                            opts.fill (default 1), opts.drink
+--   FoodDrinks.VESSEL                                        the vessels' recipe and model names (Kit.Food.Table.Vessel)
+--   FoodDrinks.vesselFootprint(kind) -> number?              the radius a vessel takes on the table top; nil for any
+--                                                            other kind
+--
+-- Every vessel is built from Kit.Food.Models' values (Highball, Tall, Rocks, Coupe, Stem, Bowl, Cup, Kettle, Teapot) and
+-- carries a direct-child Liquid with RelCF and FullH, so setFill and the stage details work as on the shot glass. A
+-- glass's ice and glow stick are plain parts that setFill leaves in place: it forces a rider's transparency.
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodDrinks. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodDrinks.luau in the project folder.
 local K = require("./FoodModelKit")
@@ -22,6 +36,9 @@ local props, newModel, seal, rot, disc, block, ball, ring, with, fin, liquid, ri
 	K.props, K.newModel, K.seal, K.rot, K.disc, K.block, K.ball, K.ring, K.with, K.fin, K.liquid, K.rides
 
 local FoodDrinks = {}
+
+local VESSEL = Kit.Food.Table.Vessel
+FoodDrinks.VESSEL = VESSEL
 
 -- a glass's fill from its opts: opts.fill, else full
 local function fillOf(opts: any?): number
@@ -119,6 +136,298 @@ function FoodDrinks.beerGlass(parent: Instance, x: number, y: number, z: number,
 	seal(m, x, y, z, yaw)
 	FoodDrinks.setFill(m, fillOf(opts))
 	return { model = m, z = z + v.H }
+end
+
+-- ----------------------------------------------------------------------------------------- the vessels
+-- a drink's liquid finish: the one named for the menu item it holds (opts.drink), else the vessel's own
+local function liquidFinish(v: any, opts: any?): any
+	local finishes = S.V.Finish
+	local item = if opts ~= nil then opts.drink else nil
+	return fin(if item ~= nil and finishes[item] ~= nil then item else v.Liquid.Finish)
+end
+
+-- a plan point in a frame (lx along the piece, ly across, lz up), as boxIn places
+local function pointIn(frame: CFrame, lx: number, ly: number, lz: number): Vector3
+	return frame * Vector3.new(lx, lz, -ly)
+end
+
+-- the share of a way's length that is vertical past which it counts as standing straight up
+local STRAIGHT_UP = 0.99
+
+-- a frame lying from a to b with its X along the way (the part axis of a cylinder or the length of a slab)
+local function alongFrame(a: Vector3, b: Vector3): CFrame
+	-- a way that stands straight up has no side to turn from, so it turns from the X axis instead
+	local up = if math.abs((b - a).Unit.Y) > STRAIGHT_UP then Vector3.xAxis else Vector3.yAxis
+	return CFrame.lookAt((a + b) * 0.5, b, up) * CFrame.Angles(0, math.pi / 2, 0)
+end
+
+-- a round rod from a to b
+local function rod(m: Instance, name: string, a: Vector3, b: Vector3, r: number, finish: any): BasePart
+	return K.coin(m, name, alongFrame(a, b), (b - a).Magnitude, r, finish)
+end
+
+-- a flat slab from a to b: its length along the way, `thick` across it in the plane that holds the way and up, `width`
+-- out of that plane
+local function slab(m: Instance, name: string, a: Vector3, b: Vector3, thick: number, width: number, finish: any)
+	local p = Kit.boxAt(m, name, 0, 0, 0, (b - a).Magnitude + thick * 0.4, width, thick, 0, finish, props())
+	p.CFrame = alongFrame(a, b)
+	return p
+end
+
+-- a straight glass's ice and glow stick: standing parts that setFill leaves where they are
+local function iceIn(m: Model, v: any, x: number, y: number, z: number, yaw: number, opts: any?)
+	local ice = fin("Ice")
+	local zb = z + v.BaseT
+	for _, c in v.Ice or {} do
+		local ox, oy = rot(c[1], c[2], yaw)
+		block(m, "Ice", x + ox, y + oy, zb + c[3], c[4], c[4], c[4], yaw + c[5], ice)
+	end
+	local cr = v.Crescent
+	if cr ~= nil then
+		local frame = K.frame(x, y, z, yaw)
+		local last: Vector3? = nil
+		for k = 0, cr.Steps do
+			local a = math.rad(-cr.Half + 2 * cr.Half * k / cr.Steps)
+			local at = pointIn(frame, cr.R * math.sin(a), 0, v.BaseT + cr.Z + cr.R * (1 - math.cos(a)))
+			if last ~= nil then
+				slab(m, "Ice", last, at, cr.T, cr.W, ice)
+			end
+			last = at
+		end
+	end
+	local st = v.Stick
+	if st ~= nil and opts ~= nil and opts.drink == st.Item then
+		local frame = K.frame(x, y, z, yaw)
+		rod(
+			m,
+			"GlowStick",
+			pointIn(frame, 0, 0, v.BaseT + st.Z),
+			pointIn(frame, st.Lean, 0, v.H + st.Over),
+			st.R,
+			fin("GlowStick")
+		)
+	end
+end
+
+-- A straight glass of Kit.Food.Models' v: a thick base, a hollow wall in tiers under a rolled rim, the drink inside it (its
+-- radius under the narrowest tier's wall) and the ice or glow stick standing in it.
+local function straightGlass(
+	v: any,
+	name: string,
+	parent: Instance,
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	opts: any?
+): any
+	local m = newModel(parent, name, x, y, z, yaw)
+	local glass = fin("Glass")
+	local tierH = (v.H - v.BaseT) / #v.Taper
+	disc(m, "Base", x, y, z, v.R * v.Taper[1], v.BaseT, glass, { Transparency = v.BaseTransparency })
+	for i, share in v.Taper do
+		ring(m, "Body", x, y, z + v.BaseT + (i - 1) * tierH, v.R * share, tierH, v.Wall, v.LipN, glass)
+	end
+	ring(m, "Lip", x, y, z + v.H - v.LipH, v.R + v.LipR, v.LipH, v.LipT, v.LipN, glass)
+	local inner = v.R * v.Taper[1] - v.Wall - v.Gap
+	liquid(m, PART.Liquid, x, y, z + v.BaseT, inner, (v.H - v.BaseT) * v.Fill, liquidFinish(v, opts))
+	iceIn(m, v, x, y, z, yaw, opts)
+	seal(m, x, y, z, yaw)
+	FoodDrinks.setFill(m, fillOf(opts))
+	return { model = m, z = z + v.H }
+end
+
+function FoodDrinks.highballGlass(parent: Instance, x: number, y: number, z: number, yaw: number, opts: any?): any
+	return straightGlass(S.V.Highball, VESSEL.HighballGlass, parent, x, y, z, yaw, opts)
+end
+
+function FoodDrinks.tallGlass(parent: Instance, x: number, y: number, z: number, yaw: number, opts: any?): any
+	return straightGlass(S.V.Tall, VESSEL.TallGlass, parent, x, y, z, yaw, opts)
+end
+
+function FoodDrinks.rocksGlass(parent: Instance, x: number, y: number, z: number, yaw: number, opts: any?): any
+	return straightGlass(S.V.Rocks, VESSEL.RocksGlass, parent, x, y, z, yaw, opts)
+end
+
+-- slice k's radius of a bowl (Kit.Food.Models' Coupe: Bowl.Curve and Bowl.Base)
+local function bowlRadius(v: any, k: number): number
+	local b = v.Bowl
+	local t = (k - 0.5) / b.Steps
+	return v.R * (b.Base + (1 - b.Base) * (1 - (1 - t) ^ b.Curve) ^ (1 / b.Curve))
+end
+
+-- A stemmed vessel of Kit.Food.Models' v in `ware`: a foot, a stem, a solid floor under an opaque bowl, and the bowl's
+-- slices (the top Open of them a hollow wall, the rest solid) under a rolled rim. The drink is one cylinder standing on the
+-- first slice wide enough to hold it.
+local function stemmedVessel(
+	v: any,
+	name: string,
+	ware: any,
+	parent: Instance,
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	opts: any?
+): any
+	local b = v.Bowl
+	local m = newModel(parent, name, x, y, z, yaw)
+	local zs = disc(m, "Foot", x, y, z, v.Foot.R, v.Foot.T, ware, { Transparency = v.FootTransparency })
+	if v.Stem.H > 0 then
+		zs = disc(m, "Stem", x, y, zs, v.Stem.R, v.Stem.H, ware)
+	end
+	if b.Floor > 0 then
+		zs = disc(m, "Floor", x, y, zs, bowlRadius(v, 1), b.Floor, ware)
+	end
+	local stepH = b.H / b.Steps
+	local liquidR = v.R * v.Liquid.R
+	local liquidZ: number? = nil
+	for k = 1, b.Steps do
+		local r, zk = bowlRadius(v, k), zs + (k - 1) * stepH
+		if k > b.Steps - b.Open then
+			ring(m, "Bowl", x, y, zk, r, stepH, v.Wall, v.LipN, ware)
+		else
+			disc(m, "Bowl", x, y, zk, r, stepH, ware)
+		end
+		if liquidZ == nil and r - v.Wall - v.Gap >= liquidR then
+			liquidZ = zk
+		end
+	end
+	assert(liquidZ ~= nil, "FoodDrinks: no slice of the " .. name .. "'s bowl is wide enough for its drink")
+	ring(m, "Lip", x, y, zs + b.H - v.LipH, v.R + v.LipR, v.LipH, v.LipT, v.LipN, ware)
+	liquid(m, PART.Liquid, x, y, liquidZ, liquidR, zs + b.H * v.Liquid.Top - liquidZ, liquidFinish(v, opts))
+	seal(m, x, y, z, yaw)
+	FoodDrinks.setFill(m, fillOf(opts))
+	return { model = m, z = zs + b.H }
+end
+
+function FoodDrinks.coupe(parent: Instance, x: number, y: number, z: number, yaw: number, opts: any?): any
+	return stemmedVessel(S.V.Coupe, VESSEL.Coupe, fin("Glass"), parent, x, y, z, yaw, opts)
+end
+
+function FoodDrinks.stemGlass(parent: Instance, x: number, y: number, z: number, yaw: number, opts: any?): any
+	return stemmedVessel(S.V.Stem, VESSEL.StemGlass, fin("Glass"), parent, x, y, z, yaw, opts)
+end
+
+function FoodDrinks.brassBowl(parent: Instance, x: number, y: number, z: number, yaw: number, opts: any?): any
+	return stemmedVessel(S.V.Bowl, VESSEL.BrassBowl, fin("Brass"), parent, x, y, z, yaw, opts)
+end
+
+function FoodDrinks.teaCup(parent: Instance, x: number, y: number, z: number, yaw: number, opts: any?): any
+	return stemmedVessel(S.V.Cup, VESSEL.TeaCup, fin("TeaCeramic"), parent, x, y, z, yaw, opts)
+end
+
+-- The body radius of a pourer at height `up` over its foot's top (the slice it lies in)
+local function bodyRadius(v: any, up: number): number
+	local i = math.clamp(math.floor(up / (v.BodyH / #v.Profile)) + 1, 1, #v.Profile)
+	return v.R * v.Profile[i]
+end
+
+-- A pourer of Kit.Food.Models' v in `ware`: a foot and a solid body of stacked slices (the drink in it unseen, its Liquid
+-- the fill setFill moves), a lid with its dome and knob, and the spout; `handle` adds the one the pourer has.
+local function pourer(
+	v: any,
+	name: string,
+	ware: any,
+	handle: (m: Model, v: any, x: number, y: number, z: number, yaw: number) -> (),
+	parent: Instance,
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	opts: any?
+): any
+	local m = newModel(parent, name, x, y, z, yaw)
+	local zb = disc(m, "Foot", x, y, z, v.R * v.FootR, v.FootT, ware)
+	local stepH = v.BodyH / #v.Profile
+	local zTop = zb
+	local narrowest = math.huge
+	for i, share in v.Profile do
+		zTop = disc(m, "Body", x, y, zb + (i - 1) * stepH, v.R * share, stepH, ware)
+		narrowest = math.min(narrowest, v.R * share)
+	end
+	local lq = liquid(m, PART.Liquid, x, y, zb, narrowest - v.Wall, v.BodyH * v.Fill, liquidFinish(v, opts))
+	local lid = v.Lid
+	zTop = disc(m, "Lid", x, y, zTop, lid.R, lid.T, ware)
+	zTop = disc(m, "LidDome", x, y, zTop, lid.Dome.R, lid.Dome.T, ware)
+	ball(m, "Knob", x, y, zTop + lid.Knob * 0.5, lid.Knob, ware)
+	local frame = K.frame(x, y, z, yaw)
+	local sp = v.Spout
+	rod(m, "Spout", pointIn(frame, sp.In, 0, sp.Z0), pointIn(frame, sp.Out, 0, sp.Z1), sp.R, ware)
+	handle(m, v, x, y, z, yaw)
+	seal(m, x, y, z, yaw)
+	FoodDrinks.setFill(m, fillOf(opts))
+	return { model = m, z = zTop + lid.Knob * 1.5, liquid = lq }
+end
+
+-- the kettle's bail: a lug on each side of the belly and an arc over the lid between them
+local function bail(m: Model, v: any, x: number, y: number, z: number, yaw: number)
+	local h = v.Handle
+	local frame = K.frame(x, y, z, yaw)
+	local reach = bodyRadius(v, h.Z - v.FootT) + h.Lug
+	local last: Vector3? = nil
+	for k = 0, h.Steps do
+		local a = math.pi * k / h.Steps
+		local at = pointIn(frame, 0, reach * math.cos(a), h.Z + h.Rise * math.sin(a))
+		if last ~= nil then
+			rod(m, "Handle", last, at, h.Rod, fin("Brass"))
+		end
+		last = at
+	end
+	for _, side in { -1, 1 } do
+		local ox, oy = rot(0, side * reach, yaw)
+		ball(m, "Lug", x + ox, y + oy, z + h.Z, h.Lug, fin("Brass"))
+	end
+end
+
+-- the teapot's loop handle on the side away from the spout
+local function loop(m: Model, v: any, x: number, y: number, z: number, yaw: number)
+	local h = v.Handle
+	local frame = K.frame(x, y, z, yaw)
+	local mid, half = (h.Z0 + h.Z1) / 2, (h.Z1 - h.Z0) / 2
+	local last: Vector3? = nil
+	for k = 0, h.Steps do
+		local a = math.rad(-90 + 180 * k / h.Steps)
+		local at = pointIn(frame, -(h.In + (h.Out - h.In) * math.cos(a)), 0, mid + half * math.sin(a))
+		if last ~= nil then
+			rod(m, "Handle", last, at, h.Rod, fin("TeaCeramic"))
+		end
+		last = at
+	end
+end
+
+function FoodDrinks.brassKettle(parent: Instance, x: number, y: number, z: number, yaw: number, opts: any?): any
+	return pourer(S.V.Kettle, VESSEL.BrassKettle, fin("Brass"), bail, parent, x, y, z, yaw, opts)
+end
+
+function FoodDrinks.teapot(parent: Instance, x: number, y: number, z: number, yaw: number, opts: any?): any
+	return pourer(S.V.Teapot, VESSEL.Teapot, fin("TeaCeramic"), loop, parent, x, y, z, yaw, opts)
+end
+
+-- the radius a vessel takes on the table top, by its recipe name
+function FoodDrinks.vesselFootprint(kind: string): number?
+	local V = S.V
+	if kind == VESSEL.HighballGlass then
+		return V.Highball.R + V.Highball.LipR
+	elseif kind == VESSEL.TallGlass then
+		return V.Tall.R + V.Tall.LipR
+	elseif kind == VESSEL.RocksGlass then
+		return V.Rocks.R + V.Rocks.LipR
+	elseif kind == VESSEL.Coupe then
+		return math.max(V.Coupe.Foot.R, V.Coupe.R + V.Coupe.LipR)
+	elseif kind == VESSEL.StemGlass then
+		return math.max(V.Stem.Foot.R, V.Stem.R + V.Stem.LipR)
+	elseif kind == VESSEL.BrassBowl then
+		return math.max(V.Bowl.Foot.R, V.Bowl.R + V.Bowl.LipR)
+	elseif kind == VESSEL.TeaCup then
+		return math.max(V.Cup.Foot.R, V.Cup.R + V.Cup.LipR)
+	elseif kind == VESSEL.BrassKettle then
+		return math.max(V.Kettle.R, V.Kettle.Spout.Out + V.Kettle.Spout.R)
+	elseif kind == VESSEL.Teapot then
+		local v = V.Teapot
+		return math.max(v.R, v.Spout.Out + v.Spout.R, v.Handle.Out + v.Handle.Rod)
+	end
+	return nil
 end
 
 -- ----------------------------------------------------------------------------------------- the bottles

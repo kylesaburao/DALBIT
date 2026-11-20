@@ -147,6 +147,18 @@ test("left-handed: a toggle with its own label, off by default, stored and read 
 	truthy(SettingsRules.decode(r, { v = VERSION, music = 1 }, VERSION).LeftHanded == false, "older stores: off")
 end)
 
+test("a flag alone may only turn on", function()
+	-- catches a client that clears a flag by naming it
+	local client = table.clone(CLIENT)
+	client.Flags = "FlashSeen_Club"
+	local r = SettingsRules.fromConfig(function(name)
+		return client[name]
+	end)
+	local ok = SettingsRules.check(r, "FlashSeen_Club", false)
+	truthy(not ok, "a flag cannot be turned off by naming it")
+	truthy(SettingsRules.check(r, "FlashSeen_Club", true), "a flag turns on")
+end)
+
 -- ---------------------------------------------------------------- the slider
 test("slider: pointer to value and back", function()
 	near(SettingsRules.fromPointer(R, 100, 100, 200), 0, "at the rail's left end")

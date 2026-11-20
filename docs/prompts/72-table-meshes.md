@@ -131,3 +131,16 @@ Round 3, stages of consumption (2026-11-16):
 21. **Liquid and ice finishes** (director, keeps today's build): the 15 new entries in Kit.Food.Models.Finish mix
     existing Palette swatches and add no Palette or Kit.Finish entry, so they are within the freeze.
 22. **Menu card glyphs per vessel** (director): not in this pass; the cards keep the BeerGlass glyph. Next pass.
+23. **Render pace** (the user, 2026-11-17, through dir5: "Expedite the renders. 4x"): the meshes run lane runs four
+    tablemeshes calls in parallel, one family each with its own output folder, and the judge after each family as
+    before. During any Play the lane drops back to one call.
+24. **Flags at 6 rounds** (the user, 2026-11-17, through director d2): the plated japchae, "Accept it as is" (a MAJOR
+    note open: the heap reads as a smooth brown mound under strands); the plated seafood pancake and plated hotteok,
+    "Accept both (Recommended)" (one minor note, the overhead view's cut faces, traced to the review render's
+    lighting). Director d2's reading, removed as a step that cost more than it protected: a 6th-round fail on minor
+    notes only is accepted at once and listed in meshes' report; only a MAJOR note at 6 rounds comes to the user.
+
+## Drink liquid colours (the user, 2026-11-19, "Change all")
+Asked by director dir6 for meshes: the liquids take their colour from Kit.Food.Models.Finish only. Answer "Change all":
+Beer about (236,140,12) golden lager; Somaek about (238,214,130) pale straw (both SmoothPlastic, opaque); WalnutSmoke
+Mix 0.25 to 0 (pure Walnut); OxbloodNegroni Mix 0.3 to 0.1; UmbraOldFashioned a deeper amber.

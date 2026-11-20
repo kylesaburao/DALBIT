@@ -59,6 +59,7 @@ local VenueTrack = require("../../client/VenueTrack")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 
 local D = Kit.Detail
+local FLASH_ON = Kit.ClubLife.Show.Flash.OnSeconds -- a lamp's lit time at runtime
 local SAMPLE_RATE = 4 -- samples a second of song time
 local FRAME = 1 / 60
 local FRAMES = { 1 / 60, 1 / 30, 1 / 24 } -- the frame times the flash gates are held to
@@ -351,7 +352,7 @@ local function lookState(calm: boolean): any
 	local cfg = table.clone(ClubRigConfig.read(function(_name: string): any
 		return 1
 	end))
-	cfg.flashOn = D.FLASH_ON
+	cfg.flashOn = FLASH_ON
 	local strobeKeys, headKeys = {}, {}
 	for i = 1, LOOK_STROBES do
 		strobeKeys[i] = FlashGuard.emitterKey(RoomNames.RoomFamily.Architecture, BuildNames.Rig.Strobes .. i)
@@ -586,7 +587,7 @@ test("STROBE BURST under reduce motion: the stadium holds lit steady and its str
 	local venue = Kit.ShowVenues.hanmadang
 	local s = StadiumLightsRules.new({
 		flashGap = 1 / venue.Show.Flash.MaxRate,
-		flashOn = D.FLASH_ON,
+		flashOn = FLASH_ON,
 		warn = function(_reason: string, _what: string?) end,
 	})
 	local attrs: { [string]: any } = {
@@ -614,7 +615,7 @@ local function burstFlashes(dt: number, phase: number): (number, number)
 	local A = ClubLightsNames.Attr
 	local AT, TRACK = 1000, "TestTrack"
 	local venue = Kit.ShowVenues.hanmadang
-	local gap, on = 1 / venue.Show.Flash.MaxRate, D.FLASH_ON
+	local gap, on = 1 / venue.Show.Flash.MaxRate, FLASH_ON
 	local s = StadiumLightsRules.new({
 		flashGap = gap,
 		flashOn = on,
@@ -650,31 +651,38 @@ local function burstFlashes(dt: number, phase: number): (number, number)
 	return rises, missed
 end
 
-test("STROBE BURST: at 60, 30 and 24 frames a second no lit window is missed, at the cap", function()
-	local span = ClubLightsConfig.Span[ClubLightsNames.Kind.Strobe]
-	for _, dt in FRAMES do
-		assert(dt < D.FLASH_ON, "a frame longer than a flash")
-		for _, phase in { 0, dt / 2 } do
-			local rises, missed = burstFlashes(dt, phase)
-			print(
-				string.format(
-					"      burst at %d (phase %.3f): %d flashes, %d windows missed in %.1f s",
-					math.round(1 / dt),
-					phase,
-					rises,
-					missed,
-					span
+test(
+	"STROBE BURST: at 60, 30 and 24 frames a second the cap holds, and no lit window is missed where a frame is shorter than a flash",
+	function()
+		local span = ClubLightsConfig.Span[ClubLightsNames.Kind.Strobe]
+		local shorter = 0
+		for _, dt in FRAMES do
+			for _, phase in { 0, dt / 2 } do
+				local rises, missed = burstFlashes(dt, phase)
+				print(
+					string.format(
+						"      burst at %d (phase %.3f): %d flashes, %d windows missed in %.1f s",
+						math.round(1 / dt),
+						phase,
+						rises,
+						missed,
+						span
+					)
 				)
-			)
-			eq(missed, 0, "windows missed")
-			assert(rises <= D.FLASH_CAP_RATE * span + 1, rises .. " flashes in " .. span .. " seconds")
+				if dt < FLASH_ON then
+					shorter += 1
+					eq(missed, 0, "windows missed")
+				end
+				assert(rises <= D.FLASH_CAP_RATE * span + 1, rises .. " flashes in " .. span .. " seconds")
+			end
 		end
+		assert(shorter > 0, "no frame rate shorter than a flash")
 	end
-end)
+)
 
 test("STROBE BURST: a frame longer than FLASH_ON can miss a window, and stays under the cap", function()
 	local span = ClubLightsConfig.Span[ClubLightsNames.Kind.Strobe]
-	assert(LONG_FRAME > D.FLASH_ON, "the long frame")
+	assert(LONG_FRAME > FLASH_ON, "the long frame")
 	local rises, missed = burstFlashes(LONG_FRAME, 0)
 	print(
 		string.format(
@@ -700,7 +708,7 @@ local function barStrobes(venue: any): any
 		warn = warnLine,
 		emitters = FlashGuard.emitters(),
 		maxRate = venue.Show.Flash.MaxRate,
-		flashOn = D.FLASH_ON,
+		flashOn = FLASH_ON,
 	} :: any)
 end
 -- a light on the bar named bar, counting its on-edges' handle-clock times into times
@@ -735,7 +743,7 @@ test("STROBE BURST: an uneven run's flashes reach each bar's strobe light as edg
 	local gap = 1 / venue.Show.Flash.MaxRate
 	local s = StadiumLightsRules.new({
 		flashGap = gap,
-		flashOn = D.FLASH_ON,
+		flashOn = FLASH_ON,
 		warn = function(_reason: string, _what: string?) end,
 	})
 	local attrs: { [string]: any } = { [A.Kind] = K.Strobe, [A.At] = AT, [A.Until] = AT + span }
@@ -747,7 +755,9 @@ test("STROBE BURST: an uneven run's flashes reach each bar's strobe light as edg
 	local timesA, timesB = {}, {}
 	edgeLight(strobes, "BarA", timesA)
 	edgeLight(strobes, "BarB", timesB)
-	local frames = { FRAME, FRAME, 4 * FRAME } -- the long frame is longer than FLASH_ON
+	-- two gaps a cycle, each gap with a frame in its dark part (from FLASH_ON to the next gap), so every period's flash
+	-- shows as an edge; the frames run 0.3 to 0.8 of a gap, over FLASH_ON in places
+	local frames = { 0.8 * gap, 0.3 * gap, 0.6 * gap, 0.3 * gap }
 	local t, k = 0, 1
 	-- the burst's own rises, and the edges a strict gap gives while lit stands (the limiter's rule, worked here by hand:
 	-- a dark bar asks each lit frame)
@@ -963,6 +973,18 @@ test("the rates: both venues read Kit's, the cap over the floor", function()
 		local flash = venue.Show.Flash
 		eq(flash.MaxRate, D.FLASH_CAP_RATE, id .. " MaxRate")
 		eq(flash.CalmRate, D.FLASH_CALM_RATE, id .. " CalmRate")
+	end
+end)
+
+test("a lamp's lit time and the gate's tolerance both sit inside one emitter's gap", function()
+	local gap = 1 / D.FLASH_CAP_RATE
+	assert(FLASH_ON > 0, "a flash with no lit time")
+	-- a lamp lit for the whole gap at the full rate never goes dark: its flashes run together into one steady light
+	assert(FLASH_ON < gap, "a lamp at the full rate never goes dark: lit " .. FLASH_ON .. " of a gap " .. gap)
+	for id, venue in Kit.ShowVenues do
+		-- a gate reaching half a gap would take a neighbouring flash for the accepted one
+		local tolerance = venue.Show.Flash.Tolerance
+		assert(tolerance < gap / 2, id .. " Tolerance " .. tolerance .. " reaches half a gap " .. gap / 2)
 	end
 end)
 

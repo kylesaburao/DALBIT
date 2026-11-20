@@ -539,9 +539,9 @@ test("Setting: flair is stored per player, cleared by nil", function()
 	local p = {}
 	local set = { Chopsticks = "Gold", Cup = "Moon" }
 	Setting.equip(p, set)
-	eq(Setting.flairOf(p), set)
+	eq(Setting.setOf(p), set)
 	Setting.equip(p, nil)
-	eq(Setting.flairOf(p), nil)
+	eq(Setting.setOf(p), nil)
 end)
 
 -- ---------------------------------------------------------------- FoodBus' gift
@@ -627,6 +627,18 @@ test("Kit: the tablet place's names are strings; its tag and key are not a grill
 		local attrs = { [K.TabletPlaceAttribute] = place, [K.TabletPlaceKeyAttribute] = place .. "_1" }
 		truthy(FoodRules.tabletPlace(attrs, K, Kit.Food.Menu), "a tablet place at " .. place)
 	end
+end)
+
+test("Kit: the set-down anchor's names are strings, its tag its own, its run the hand's reach", function()
+	local K = Kit.Food.Table
+	for _, name in { "SetDownTag", "SetDownName", "SetDownKeyAttribute", "SetDownSizeAttribute", "SetDownKeyPrefix" } do
+		eq(type(K[name]), "string", "Kit.Food.Table." .. name)
+	end
+	truthy(K.SetDownTag ~= K.TabletPlaceTag and K.SetDownTag ~= Kit.Grills.Tag, "its own tag")
+	truthy(K.SetDownName ~= K.TabletPlaceName, "its own name")
+	truthy(K.SetDownKeyAttribute ~= K.SetDownSizeAttribute, "the key and the size are two attributes")
+	eq(K.SetDownSpan, Kit.Food.Eat.Reach, "a run is the hand's reach")
+	truthy(Kit.Food.Spot.Capacity.Ledge > 0, "a ledge spot takes something")
 end)
 
 -- builder4's tablet places (6b2, origin/23-builder4): Key, Place, Name, seats, whether it builds a tablet
@@ -1123,7 +1135,6 @@ test("Grill.adopt: the old grill's pieces fit the new one up to its cap, cooking
 	for i = 1, 3 do
 		Grill.place(from, "Galbi", "Thick", i)
 	end
-	Grill.flip(from, 1, 10) -- piece 1: side 1 had 9 s, side 2 down from 10
 	local moved, over = {}, {}
 	for _, id in { 1, 2, 3 } do
 		local piece = Grill.take(from, id, 20) :: any
@@ -1141,11 +1152,9 @@ test("Grill.adopt: the old grill's pieces fit the new one up to its cap, cooking
 	eq(over[1].frozen, true, "a refused piece stays taken")
 	local p = moved[1]
 	eq(p.id, 2, "the new grill's next id")
-	eq(p.down, 2, "the same side down")
-	eq(p.secs[1], 9)
-	eq(p.secs[2], 10)
+	eq(p.secs, 19, "its seconds as taken: on from 1, off at 20")
 	eq(p.frozen, false, "it cooks on")
-	eq(Grill.sideSeconds(p, 2, 25), 15, "from where it was, cooking from the move")
+	eq(Grill.seconds(p, 25), 24, "from where it was, cooking from the move")
 	eq(#to.pieces, 3)
 end)
 

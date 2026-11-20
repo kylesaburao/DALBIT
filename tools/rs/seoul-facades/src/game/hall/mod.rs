@@ -13,19 +13,22 @@
 //!   element key [`keys::HallKey`] (`hall.<group>`, `hall.<group>.<sub>` or the facade's `junction.<group>.<face>`);
 //! - [`classes`]: the class map, [`classes::ClassInfo`]: each class's finish, `DetailLayer` (the `Hall*` layers) and
 //!   flags;
-//! - [`status`]: the one place a class or a planting kind is switched on; the rest are [`status::Status::NotYet`], and
-//!   the facade's sub-mullions are the junction package's ([`status::Status::Junction`]);
+//! - [`status`]: the one place a class or a planting kind is switched on; the rest are [`status::Status::NotYet`], the
+//!   facade's sub-mullions are the junction package's ([`status::Status::Junction`]) and the moving cab's ceiling panel
+//!   is the lifts runtime's ([`status::Status::RuntimeOwned`]);
 //! - [`frame`]: J's frame to the plan, the facade table's (`game::junction::frame`);
 //! - [`keep`]: the keep-outs, reserved first, every built part asserted clear of the ones it reads;
 //! - [`lights`], [`seats`], [`planting`]: the lights on their host pieces, the Seats on theirs, the planting through
 //!   the crate's constructors;
 //! - [`lift`]: the park lift's instance names for its runtime, on its door leaves and cab floors, and its five markers;
+//! - [`pond`]: the ring of lights over the pond (brief 79 item 15) on carriers of its own;
 //! - [`detail`]: the fine detail a close look needs beside the rows (joints, bed edging, guard shoes, rod plates,
 //!   nosings), placed after them.
 //!
 //! **What [`hall`] makes:** the built rows of the table as the table has them ([`table_parts`]: the solid through
 //! [`frame::solid`], its class's finish, layer and flags), the Seats on the built benches and cushions, the built
-//! planting kinds' parts, each asserted clear of its keep-outs ([`keep::clear`]), and the lights whose hosts are built.
+//! planting kinds' parts, each asserted clear of its keep-outs ([`keep::clear`]), the lights whose hosts are built, and
+//! the pond's ring of lights on their carriers ([`pond`]).
 //! The parts are placed once by their layers, in the hall's own ranking ([`classes::RANKING`]), against every row made
 //! before the package and one another, standing on the slab and the ground's tops ([`seats_of`]), each planting part
 //! joined to the one it stands on, so a step of either face moves both (`game::layers::place_joined`); nothing moves
@@ -36,8 +39,8 @@
 //! key's face or place ([`sub_f`]),
 //! `t` the junction's; a facade key is the facade's own element (`junction::element_of_key`). This mapping is the
 //! builder's to confirm (the note proposes the keys, not their ids). An element's rows are its table pieces in the
-//! table's order, then its Seats, then its planting, then its markers, which the lights' part indices read, then its
-//! detail. A part the park lift's runtime finds carries its name ([`lift::names`]).
+//! table's order, then its Seats, then its planting, then its markers, then its pond carriers, which the lights' part
+//! indices read, then its detail. A part the park lift's runtime finds carries its name ([`lift::names`]).
 
 pub mod classes;
 pub mod detail;
@@ -48,6 +51,7 @@ pub mod lift;
 pub mod lights;
 pub mod planting;
 pub mod plants;
+pub mod pond;
 pub mod seats;
 pub mod status;
 pub mod table;
@@ -63,6 +67,8 @@ use crate::game::garden_fit::{SEAT, seat_finish};
 use crate::game::ground::check::is_junction_glow;
 use crate::game::junction::{self, ELEMENT_KIND, ELEMENT_T, Switch};
 use crate::game::layers::{self, DetailLayer, Seat};
+use crate::game::light_face::{kit_face, kit_kind};
+use crate::game::park::DECOR_DARK;
 use crate::game::park::solids::Local;
 use crate::game::skycar;
 use crate::game::{GameLight, GameOut, GameRow, RowFlags};
@@ -169,6 +175,8 @@ pub enum Source {
     Plant(usize, usize),
     /// The park lift's marker's place in [`lift::marker_places`].
     Marker(usize),
+    /// The pond light carrier's place on [`pond::ring`].
+    Pond(usize),
     /// The detail part's place in [`detail::details`].
     Detail(usize),
 }
@@ -195,20 +203,28 @@ pub struct HallPart {
 /// Every built row of the table as a part (module doc), in the table's order, asserted clear of its keep-outs.
 pub fn table_parts(t: &HallTable, place: &Placement, tower: TowerKey, tol: f64) -> Result<Vec<HallPart>> {
     let mut out = Vec::new();
+    let floors = lift::floor_rows(t, tol)?;
     for (row, piece) in t.pieces.iter().enumerate() {
         let Status::Built(package) = status(piece.class, piece.key) else {
             continue;
         };
         let class = t.class(piece.class)?;
+        // A cab floor plate is a marker the moving cab's runtime replaces: the Seats' invisible finish, no collision, no
+        // shadow, in the plate's own place and layer.
+        let (finish, flags) = if floors.contains(&row) {
+            (seat_finish()?, DECOR_DARK)
+        } else {
+            (class.finish.clone(), class.flags)
+        };
         let local = frame::piece_local(piece);
         keep::clear(&local, Reader::Class(package), &t.keep, tol)?;
         out.push(HallPart {
             element: element_of_key(tower, piece.key)?,
             local,
             solid: frame::solid(place, piece),
-            finish: class.finish.clone(),
+            finish,
             layer: class.layer,
-            flags: class.flags,
+            flags,
             source: Source::Piece(row),
         });
     }
@@ -223,7 +239,9 @@ pub fn seat_parts(t: &HallTable, place: &Placement, tower: TowerKey, seat_t: f64
         .map(|s| {
             let package = match status(t.pieces[s.host].class, t.pieces[s.host].key) {
                 Status::Built(p) => p,
-                Status::NotYet | Status::Junction => return Err(FacadeError::Junction(seats::NO_SEAT_HOST)),
+                Status::NotYet | Status::Junction | Status::RuntimeOwned => {
+                    return Err(FacadeError::Junction(seats::NO_SEAT_HOST));
+                }
             };
             keep::clear(&s.local, Reader::Class(package), &t.keep, tol)?;
             Ok(HallPart {
@@ -295,14 +313,17 @@ pub fn parts_and_lights(
             continue;
         };
         let element = element_of_key(tower, light.key)?;
-        let index = parts
+        let (index, part) = parts
             .iter()
             .filter(|p| p.element == element)
-            .position(|p| p.source == Source::Piece(row))
+            .enumerate()
+            .find(|(_, p)| p.source == Source::Piece(row))
             .ok_or(FacadeError::Junction(lights::NO_HOST))?;
-        out.entry(element)
-            .or_default()
-            .push(kit_light(light.kind, index, junction::frame::point(place, light.at)));
+        let at = junction::frame::point(place, light.at);
+        // The hall's own lights stand only with the hall built.
+        let kind = kit_kind(light.kind, Switch::On, light.at)?;
+        let face = kit_face(kind, &part.solid, at)?;
+        out.entry(element).or_default().push(kit_light(kind, index, at, face));
     }
     Ok((parts, out))
 }
@@ -323,11 +344,12 @@ pub fn hall(inputs: &HallInputs<'_>) -> Result<GameOut> {
     hall_of((inputs.element_of)(&tag).tower, tag, inputs)
 }
 
-/// [`hall`] on `tower`, its rows tagged `tag`, once the switch and the warm prism are read: its parts and lights,
-/// placed, then the rest of its fine detail.
+/// [`hall`] on `tower`, its rows tagged `tag`, once the switch and the warm prism are read: its parts and lights and the
+/// pond's ring ([`pond::add`]), placed, then the rest of its fine detail.
 fn hall_of(tower: TowerKey, tag: PieceTag, inputs: &HallInputs<'_>) -> Result<GameOut> {
     let t = table::table()?;
-    let (mut parts, lights) = parts_and_lights(t, inputs.place, tower, tag, inputs.seat_t, inputs.coplanar)?;
+    let (mut parts, mut lights) = parts_and_lights(t, inputs.place, tower, tag, inputs.seat_t, inputs.coplanar)?;
+    pond::add(t, inputs, tower, &mut parts, &mut lights)?;
     let detail = detail::detail_parts(t, inputs.place, tower, &inputs.detail, inputs.coplanar)?;
     let (with_rows, after) = detail::split(detail);
     parts.extend(with_rows);

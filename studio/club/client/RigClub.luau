@@ -22,6 +22,8 @@
 --                   then keep today's cone maths and the room's families today's code
 --     deps.beams    the venue's beam limits (VenueBeams.of its entry): the lasers' reach is its laserRange, else the
 --                   rig's LaserMax (VenueBeams.laserMax)
+--     deps.sight    the rig's sight (RigSight.of over Kit.ClientGate.ClubRig, the values ClubRig's own gate reads), or nil:
+--                   RigSession hands the session back while it is false (see "Out of sight" below)
 --     deps.warn     Roblox's warn: the family check's output (RigFamilies.check over RigFamilies.Club, at the start)
 --     onAir         the rig's music source composer (ClubMusic.OnAir; nil: the house source alone). The house source is
 --                   ClubRig's ObjectValue Music under the cache's script and its deps.track attribute (ClubMusic.house);
@@ -43,6 +45,14 @@
 --   heads  the cones (the session steps at its first reader inside them) and the DJ front light
 --   step   RaveRigRoom.step and the haze
 --   render the beat flash, then the loop and the lasers, written now under OWN or deferred under OVER
+-- Out of sight (F7-04): the session is in sight while deps.sight is and ClubRig is not dormant (the rig's BuildNames.Rig.
+-- Dormant attribute, which ClubRig keeps while the camera is far from the rig). Out of sight RigSession releases it as at
+-- stop (the ask withdrawn, every write handed back, the engine's lasers dark) and runs none of the hooks above, so the
+-- rig's two scripts sleep and wake together: ClubRig's answer on Rave_Yield stays as it was while it sleeps, so a
+-- session still asking would take it for a live answer, or, with none, write the lasers and the loop itself ("over")
+-- after Rave_HookWait. ClubRig sets Dormant false and runs its frame in the same handler, so by the time the session reads
+-- it false ClubRig has answered the ask for that frame. Back in sight, the clock, the sections and the show's stepper take
+-- the music's moved position as a seek (VenueStep.jumped: the grid and the onset clock re-anchor, no drop's haze puff).
 -- The laser engine (brief 55 items 5 and 12): while it draws ECLIPSE's lasers (LaserVenueInput.eclipseLive of the
 -- venue's Rig), the rig's cache holds no laser (RigCache.build's engineLasers), so the rave writes none and ClubRig's
 -- sweep none (ClubRigLasers), and EclipseLasers draws them over the room's LaserHost (deps.show's room, EclipseRoom's),
@@ -124,6 +134,7 @@ local VenueFrame = require("./VenueFrame")
 local Kit = require("../DalbitShared/Kit")
 local Plan = require("../DalbitShared/Plan")
 local BuildingFrame = require("../DalbitShared/BuildingFrame")
+local BuildNames = require("../DalbitShared/BuildNames")
 
 local MODULE = "RigClub"
 
@@ -792,6 +803,20 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 	}
 end
 
+-- the rig's sight with ClubRig's Dormant as a veto (the header's "Out of sight"); the sight is asked first each frame, so its
+-- gate keeps measuring while ClubRig sleeps
+local function sightOf(deps: Deps): RigSession.Sight?
+	local sight = deps.sight
+	if sight == nil then
+		return nil
+	end
+	local rig = deps.rig
+	return function(dt: number): boolean
+		local seen = sight(dt)
+		return seen and rig:GetAttribute(BuildNames.Rig.Dormant) ~= true
+	end
+end
+
 function RigClub.start(deps: Deps, onAir: ClubMusic.OnAir?): Session
 	return RigSession.start({
 		venueId = deps.venueId,
@@ -799,6 +824,7 @@ function RigClub.start(deps: Deps, onAir: ClubMusic.OnAir?): Session
 		bus = deps.bus,
 		show = deps.show,
 		coverage = RigFamilies.Club,
+		sight = sightOf(deps),
 		warn = deps.warn,
 	}, function(parts: RigSession.Parts): RigSession.Drive
 		return driveOf(deps, parts, onAir)

@@ -40,16 +40,16 @@ HANG_GUARD_S = 600
 BG = {"run_in_background": True}
 
 
-GATE_BASELINE_SOURCE = os.path.join(rules.GATE_CRATE, "src", "baseline.rs")
-GATE_BASELINE_CONST = re.compile(r'^pub const BASELINE: &str = "([^"]+)";$', re.MULTILINE)
+GATE_EXCEPTIONS_SOURCE = os.path.join(rules.GATE_CRATE, "src", "exceptions.rs")
+GATE_EXCEPTIONS_CONST = re.compile(r'^pub const EXCEPTIONS: &str = "([^"]+)";$', re.MULTILINE)
 
 
-def gate_baseline_path() -> str:
-    """The gate's own BASELINE constant (read from its Rust source), so the hook's copy of the path is checked against
-    it."""
-    with open(os.path.join(REPO, GATE_BASELINE_SOURCE), encoding="utf-8") as f:
-        m = GATE_BASELINE_CONST.search(f.read())
-    return m.group(1) if m else f"no BASELINE constant in {GATE_BASELINE_SOURCE}"
+def gate_exceptions_path() -> str:
+    """The gate's own EXCEPTIONS constant (read from its Rust source), so the hook's copy of the path is checked
+    against it."""
+    with open(os.path.join(REPO, GATE_EXCEPTIONS_SOURCE), encoding="utf-8") as f:
+        m = GATE_EXCEPTIONS_CONST.search(f.read())
+    return m.group(1) if m else f"no EXCEPTIONS constant in {GATE_EXCEPTIONS_SOURCE}"
 
 
 def fixture(root: str) -> dict:
@@ -82,7 +82,7 @@ def fixture(root: str) -> dict:
 def cases(fx: dict) -> list[tuple]:
     m, w, t = fx["main"], fx["worktree"], fx["test_place"]
     gate = rules.GATE_WRAPPER
-    base = rules.BASELINE
+    base = rules.EXCEPTIONS
     crate = rules.GATE_CRATE
     build = f"/private/tmp/{rules.SHARED_TARGET}"
     entry = f"{m}/{rules.GATE_CACHE}/analyze-1.ab12.bin"
@@ -147,8 +147,6 @@ def cases(fx: dict) -> list[tuple]:
         ("jq read", bash(f"jq '.[\"x\"]' {base} | head"), w, ALLOW),
         ("git show baseline to stdout", bash(f"git show origin/main:{base} | head -5"), w, ALLOW),
         ("git add baseline", bash(f"git add {base} && git commit -m merge"), w, ALLOW),
-        ("merge route", bash(f"{gate} {rules.MERGE_SUBCOMMAND} /tmp/o.json /tmp/t.json {base}"), w, ALLOW),
-        ("merge route's help", bash(f"{gate} {rules.MERGE_SUBCOMMAND} --help"), w, ALLOW),
         # a restore of a folder above the gate's files restores them too
         ("git checkout ref -- tools/rs", bash("git checkout main -- tools/rs"), w, DENY),
         ("git checkout ref -- tools", bash("git checkout main -- tools"), w, DENY),
@@ -180,7 +178,7 @@ def cases(fx: dict) -> list[tuple]:
         ("cp baseline out", bash(f"cp {base} /tmp/x.json"), w, ALLOW),
         ("cp -r the gate's crate out", bash(f"cp -r {crate} /tmp/gate-copy"), w, ALLOW),
         ("cp into the gate's cache", bash(f"cp /tmp/x.bin {entry}"), w, DENY),
-        ("mv onto baseline after cd", bash("cd studio/gates && mv /tmp/x.json code_quality_baseline.json"), w, DENY),
+        ("mv onto baseline after cd", bash("cd studio/gates && mv /tmp/x.json code_quality_exceptions.txt"), w, DENY),
         ("mv a cache entry out", bash(f"mv {entry} /tmp/x.bin"), w, ALLOW),
         ("mv a cache entry onto another", bash(f"mv {entry} {m}/{rules.GATE_CACHE}/analyze-1.cd34.bin"), w, DENY),
         ("mv the gate's source out", bash(f"mv {crate}/src/ratchet.rs /tmp/r.rs"), w, DENY),
@@ -412,8 +410,8 @@ def run_case(case: tuple, fx: dict, env: dict) -> tuple[bool, str, float]:
 def main() -> int:
     passed = failed = 0
     slowest = (0.0, "")
-    ok = gate_baseline_path() == rules.BASELINE
-    print(f"{'PASS' if ok else 'FAIL'} the hook's baseline path is the gate's BASELINE")
+    ok = gate_exceptions_path() == rules.EXCEPTIONS
+    print(f"{'PASS' if ok else 'FAIL'} the hook's exceptions path is the gate's EXCEPTIONS")
     passed, failed = (1, 0) if ok else (0, 1)
     with tempfile.TemporaryDirectory() as root:
         fx = fixture(os.path.realpath(root))

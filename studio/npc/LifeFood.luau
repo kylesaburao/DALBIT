@@ -9,6 +9,8 @@
 --   Food.FOOD                     -- Kit.Food.Kitchen
 --   Food.served                   -- the service areas some server covers (HouseRules.covered): a player's visit, a
 --                                 -- ticket or a bill is posted only there
+--   Food.postEmpty(entry)         -- a roster entry's post has no body (staffMain's, after BuildRetry gave up): the areas
+--                                 -- only it covered leave Food.served, warned, so no order is taken that no body works
 --   Food.foodSpec(p), Food.orderFood(p, now) -- a seated party's order (keyed by its grill, its tablet's place or its
 --                                 -- table; no raw meat without a grill; its drinks the bar's at a bar place), sent
 --   Food.barPlace(place)          -- a place whose bar lane a bartender covers (Kitchen.lane), else nil
@@ -68,6 +70,19 @@ local MODULE = "LifeFood: "
 -- the service areas some server covers: a player's visit is posted only there
 local served = HouseRules.covered(C.Staff)
 Food.served = served
+-- the roster entries whose post has no body, as postEmpty's
+local emptyPosts: { [any]: boolean } = {}
+
+function Food.postEmpty(entry: { name: string })
+	emptyPosts[entry] = true
+	local covered = HouseRules.covered(C.Staff, emptyPosts)
+	for area in served do
+		if not covered[area] then
+			served[area] = nil
+			warn(MODULE .. tostring(area) .. " is served by no body: " .. entry.name .. " has none")
+		end
+	end
+end
 
 -- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf), its tablet's place
 -- (FoodBus.placeOf) or its table; no raw meat where there is no grill (decision 30), a drink each instead when that
@@ -195,7 +210,7 @@ end
 -- a player's ticket going to another table (FoodBus.move, brief 22 item 38): `classes` of it split off first (all of it
 -- when nil), then re-keyed to the seat's table as an order there would be (Food.orderAt), its Carry's walk to that
 -- table; a server already walking the tray turns for the new table. The moved ticket, or nil when it stays (none of
--- those classes, a plated tray for another floor, or a move across a staff site's edge, StaffSites.mayMove: nothing
+-- those classes, a part of a ticket whose trays are filled, a plated tray for another floor, or a move across a staff site's edge, StaffSites.mayMove: nothing
 -- moves between the park and the restaurant, whoever would carry it; moves between the house's floors are as they were)
 local function move(t: any, classes: { string }?, key: any, seat: any, specPlace: any): any
 	local g, area, floor, rides, place = Food.orderAt(seat, specPlace)
@@ -203,6 +218,11 @@ local function move(t: any, classes: { string }?, key: any, seat: any, specPlace
 		return nil
 	end
 	local now = os.clock()
+	local set = S.trays[t.id]
+	local filled = set ~= nil and #set.trays > 0
+	if classes and not Kitchen.canSplit(t, classes, filled) then
+		return nil -- its filled trays hold all of its items: they go out on this ticket only
+	end
 	local moving = if classes then Kitchen.split(S.kitchen, t, classes, now) else t
 	if not moving then
 		return nil

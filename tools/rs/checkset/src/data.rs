@@ -13,10 +13,8 @@
 //!   readers from [`OUTSIDE_READERS`], in the file's order: the programs that check the data made from it against the
 //!   page. A stamp of the tools/rs tree proves none of these sources, so `tools/land.sh` never skips check.sh for a
 //!   range that changes one.
-//! - The pages a data file reaches only through the full run are checked by the `context/tests/seoul_towers_check.sh`
-//!   suite (`towers --check`), which `which_suites` selects for any change to `seoul-facades` (its `build.rs` hashes
-//!   every `data/` file into the crate's code fingerprint) and `tools/land.sh` runs once per landing, so the map leaves
-//!   that check out; the full-run programs that assert on the run's output are mapped.
+//! - The pages a data file reaches only through the full run have no suite of their own, so the map leaves that check
+//!   out; the full-run programs that assert on the run's output are mapped.
 
 /// The folders in a crate whose non-code files the map holds.
 pub const DATA_DIRS: [&str; 2] = ["data", "oracle"];
@@ -34,6 +32,11 @@ const ROOF: &str = "seoul-roof";
 const ROOFSHELL: &str = "seoul-roofshell";
 const TOWERKIT: &str = "seoul-towerkit";
 const TOWERS: &str = "seoul-towers";
+const PLAN: &str = "plan";
+/// The program that holds the plan port to `render_plan.py` and `export_luau.py`.
+const PLAN_DRIFT: &[&str] = &["drift"];
+/// The program that compares `plan export` with the committed `Plan.luau` and the sheet.
+const PLAN_PARITY: &[&str] = &["parity"];
 
 /// The programs that read `data/skycar_pieces.json` (`game::skycar::table`, through `park_gate`, `build::bays`,
 /// `build::seats` and the table itself): the skycar tests that call them, `game_garden_fit` (`park_gate`), and the
@@ -155,6 +158,12 @@ pub const MAP: &[Entry] = &[
 pub const OUTSIDE_READERS: &[(&str, &[&str])] = &[
     // The accepted bays page, which `oracle/skycar_bays.js` makes `data/skycar_pieces.json` from.
     (FACADES, SKYCAR_PAGE),
+    // The plan's Python sources, which `plan/tests/drift.rs` holds the port's constants and export to.
+    (PLAN, PLAN_DRIFT),
+    (PLAN, PLAN_DRIFT),
+    // The committed Plan.luau and the sheet, which `plan/tests/parity.rs` compares `plan export` against.
+    (PLAN, PLAN_PARITY),
+    (PLAN, PLAN_PARITY),
 ];
 const _: () = assert!(
     lines(OUTSIDE_FILE) == OUTSIDE_READERS.len(),

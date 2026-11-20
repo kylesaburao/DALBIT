@@ -1,9 +1,7 @@
-//! Python's `json.dumps` in the three forms the tool needs: the digest form, `json.dumps(obj, sort_keys=True,
-//! separators=(",", ":"))` with `ensure_ascii` (every digest of JSON), the manifest form, `json.dumps(obj,
-//! sort_keys=True, indent=2)` with `ensure_ascii` (generate_numerics.py's manifest file), and a string with
+//! Python's `json.dumps` in the two forms the tool needs: the compact form, `json.dumps(obj, sort_keys=True,
+//! separators=(",", ":"))` with `ensure_ascii` (the state hook's line), and a string with
 //! `ensure_ascii=False` (the compiler's data arguments, generate.py `run_compiler`).
 
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use serde_json::Value;
@@ -23,76 +21,6 @@ const NAN: &str = "NaN";
 pub fn dumps_sorted(value: &Value) -> String {
     let mut out = String::new();
     write_value(value, &mut out);
-    out
-}
-
-/// The manifest form: `json.dumps(value, sort_keys=True, indent=2)`, `ensure_ascii` on (default separators with an
-/// indent: `,` ends a line and `: ` follows a key; an empty container is `[]` or `{}`). No trailing newline.
-#[must_use]
-pub fn dumps_indented(value: &Value) -> String {
-    let mut out = String::new();
-    write_indented(value, 0, &mut out);
-    out
-}
-
-/// One indent level, in spaces.
-const INDENT: usize = 2;
-
-fn write_indented(value: &Value, depth: usize, out: &mut String) {
-    let inner = " ".repeat(INDENT * (depth + 1));
-    let outer = " ".repeat(INDENT * depth);
-    match value {
-        Value::Array(items) if !items.is_empty() => {
-            out.push_str("[\n");
-            for (i, item) in items.iter().enumerate() {
-                if i > 0 {
-                    out.push_str(",\n");
-                }
-                out.push_str(&inner);
-                write_indented(item, depth + 1, out);
-            }
-            out.push('\n');
-            out.push_str(&outer);
-            out.push(']');
-        }
-        Value::Object(map) if !map.is_empty() => {
-            let mut keys: Vec<&String> = map.keys().collect();
-            keys.sort();
-            out.push_str("{\n");
-            for (i, key) in keys.into_iter().enumerate() {
-                if i > 0 {
-                    out.push_str(",\n");
-                }
-                out.push_str(&inner);
-                write_str(key, true, out);
-                out.push_str(": ");
-                if let Some(item) = map.get(key) {
-                    write_indented(item, depth + 1, out);
-                }
-            }
-            out.push('\n');
-            out.push_str(&outer);
-            out.push('}');
-        }
-        Value::Array(_) => out.push_str("[]"),
-        Value::Object(_) => out.push_str("{}"),
-        scalar => write_value(scalar, out),
-    }
-}
-
-/// [`dumps_sorted`] of a string-to-string dict.
-#[must_use]
-pub fn dumps_map(map: &BTreeMap<String, String>) -> String {
-    let mut out = String::from("{");
-    for (i, (key, item)) in map.iter().enumerate() {
-        if i > 0 {
-            out.push(',');
-        }
-        write_str(key, true, &mut out);
-        out.push(':');
-        write_str(item, true, &mut out);
-    }
-    out.push('}');
     out
 }
 
@@ -195,37 +123,6 @@ mod tests {
             dumps_sorted(&json!({"b": [1, 2.5, null, true, 1e16], "a": "é\u{7f}😀\"\\\n\u{1}"})),
             r#"{"a":"\u00e9\u007f\ud83d\ude00\"\\\n\u0001","b":[1,2.5,null,true,1e+16]}"#
         );
-        let map = BTreeMap::from([("z".to_owned(), "1".to_owned()), ("a#reads".to_owned(), "x".to_owned())]);
-        assert_eq!(dumps_map(&map), r#"{"a#reads":"x","z":"1"}"#);
         assert_eq!(dumps_str_unicode("a\nb\u{7f}é\u{1f}"), "\"a\\nb\u{7f}é\\u001f\"");
-    }
-
-    /// Expected text from Python 3: `json.dumps(v, sort_keys=True, indent=2)`.
-    #[test]
-    fn the_indented_form_matches_python() {
-        assert_eq!(
-            dumps_indented(&json!({"b": [1, 2.5, [], {}], "a": {"é": null, "x": [true]}, "c": []})),
-            "{\n  \"a\": {\n    \"x\": [\n      true\n    ],\n    \"\\u00e9\": null\n  },\n  \"b\": [\n    1,\n    2.5,\n    [],\n    {}\n  ],\n  \"c\": []\n}"
-        );
-        assert_eq!(dumps_indented(&json!({})), "{}");
-    }
-
-    /// The saved manifest is exactly what the manifest form writes for it (the guard a stamp relies on).
-    #[test]
-    fn the_real_manifest_round_trips() {
-        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
-            .unwrap_or(std::path::Path::new("."));
-        let text = std::fs::read_to_string(repo.join(crate::names::MANIFEST)).unwrap_or_else(|e| panic!("{e}"));
-        let value: Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
-        let again = format!("{}\n", dumps_indented(&value));
-        let first = text.bytes().zip(again.bytes()).position(|(a, b)| a != b);
-        assert!(
-            again == text,
-            "first differing byte {first:?}; lengths {} and {}",
-            text.len(),
-            again.len()
-        );
     }
 }

@@ -5,6 +5,58 @@ Test place: TestPlace (placeId 135283198056591, port 34874), served checkout `..
 (moved by npc-clock with `places.sh move`, size compare clean; the leftover `DalbitClub.SeoulLookData` is deleted).
 The player spawn there has no floor under it: Play briefs teleport the player onto the building.
 
+## Live state (dir6, 2026-11-19)
+- Landed: skycar-desk 9541169b1 (greet spot in front of the bay stand; positions PASS in sky-car's TestPlace2 Play; the
+  host greet is one item of the next MOONLIGHT Play). batch1 (this landing): F4-06 lent star returns after
+  Kit.Celeb.LentLimit; NPC bites/sips call FoodBus.npcBite (food's side lands later on food-72-npcbite, its 72 Play has
+  the live check); F4-05 ArriveRules lift/walk limits (Kit.Npc.ArriveCars 3 and ArriveBuildWait 15 s, director: keep,
+  internal limits); F4-07 Kitchen.canSplit; B3 staff walkers on one shared tick (LifeWalkerTick); npc debt part 1.
+  Numerics regenerated in the batch. batch1 Play (TestPlace, playtest sonnet): bites with nil npcBite, staff and arrivals
+  PASS; F4-06/F4-07 wiring not reachable from execute_luau (landed on offline tests; watch if it happens). Use quality's
+  PlayKit server tools (q70-pk) for running server state in later Plays.
+- Dropped from batch1: B2 (`npc-clock/b2` e4c844260, PlanMemo): it also serves ECLIPSE crowd walks (beyond the house
+  scope) and a club rebuild doesn't clear it. Redo: scope the memo to house walks. The B2 redo landed in batch2.
+- Floor-150 dancer stuck: not reproduced on main (dir6, 2026-11-19). The 2026-11-06 log's 44 floor-150 Stuck lines are
+  spread over the club floor (no single waypoint); most are DanceStint.walkBack spot walks (reach 1.5) giving up 1.6-6
+  studs short. Its "0 bodies within 4" is always 0 for the club (ECLIPSE's cfg has no CrowdFolders), so the log can't
+  show crowding. Evidence Play (playtest sonnet, TestPlace 20ae7a8ea, 5 min, 18-29 dancers): 0 floor-150 Stuck lines,
+  no stalled dancer. Closed; reopen with a live read (root Anchored, MoveDirection, parts within 3 studs) if it recurs.
+- batch2 landed 7b43d1cb9 (dir5, 2026-11-17; record in "batch2" below): f4-89, f4-1012, npcdebt2, skycar-join and the
+  B2 redo. Their branches and worktrees are spent. test-budget landed at b61979a71 (dir6 checked it on main).
+  ledge-open is on main; no-flip is folded in by food (GrillAnim.flip gone, FoodBus.GrillSeam on main).
+- B3 follow-ups (lift guests, sky car guests, club and streets threads) and A1 are parked by the director.
+- Worktrees live beside the repo: k-bbq-roblox-npc-<name>.
+
+## Pause record (2026-11-18 00:20, form: closeout; dir5, the user ordered closeout)
+- Landed this session: skycar-desk 9541169b1, batch1 bb0fbeb07, batch2 7b43d1cb9 (records below).
+- Handed to food, not landed by me: `npc-clock/ledge-open` 079814a8e (FoodTablets.clearOpen takes Tables.setDownKeys()
+  via TableWatch.clearKeys; food lands it with npcbite); `npc-clock/no-flip` 95cc6f10e (brief 74 items 34-35, npc side:
+  FoodBus GrillSeam without turn, GrillAnim.flip gone, place ChopsticksPick, StaffAct.GrillFor PlateClear; food folds it
+  in; c5d60929e on top is a comment edit food does not use).
+- In flight: `npc-clock/test-budget` b39a9e055 (worktree k-bbq-roblox-npc-budget), the test budget (DECISIONS: suites over
+  5 s cut). Measured alone, CPU s before -> after: servespot 7.2 -> 0.02 (pure reach rules kept, mock Building and
+  servespot_harness.luau deleted); towerrun.py about 5.3 -> 2.1 (runs towerrun.luau only; the parkrun case and
+  parkrun.luau deleted, parkgeometry and parkcab remain; README park row updated); floorspots 2.35, streetguests 0.61,
+  runtime.py 3.73 already within budget (floorspots restored to main's). Gate --check-new ALL PASS. land.sh was stopped
+  before any push at closeout.
+- Resume: (1) in k-bbq-roblox-npc-budget, `git fetch && git rebase origin/main`, then `tools/land.sh
+  npc-clock/test-budget` as a background job with a log (check with the director first if a Play is running);
+  (2) send the director the landed sha and the times above; (3) confirm food landed ledge-open and no-flip, then remove
+  those worktrees (k-bbq-roblox-npc-ledge, -noflip) with plain `git worktree remove`.
+- Next pass (director's list): B3 follow-ups (lift guests, sky car guests, club and streets threads); A1 parked. MOONLIGHT check items in
+  batch2's record.
+- Transient changes in places: none (TestPlace Building rebuilds identical to their old ones; nothing saved).
+
+## batch2 (dir5, 2026-11-17)
+- Landing: F4-08 (leader ignores its own members), F4-09 (BuildRetry, Kit.Npc.BuildRetry), F4-10/11/12 (PoseHold,
+  BoardSpots, Machine.abandon), npc debt part 2 (LifeWarm, LifeDeps casts), B2 redo (PlanMemo opt-in, house walks only),
+  SkyCarBodies.join per house body (SkyCarJoin). Numerics check current (BuildRetry not a scene input). TestPlace Play
+  (playtest sonnet): start clean, all 73 house models in Characters, leader pace about 7.2, planHits 7, noPath 0.
+- Next MOONLIGHT check Play items: the sky car bay host greets a car party (no NoPath from the greet spot); house walks out
+  to the street: none stuck near plan (1600,-5) on floor G (TestPlace has no ground district).
+- Watch list: Gun+Kenji oscillating within 3 studs at (1586,14,-208) at speed 2-4 in the batch2 Play (unexplained).
+- Next pass: B3 follow-ups; A1 parked (floor-150 dancer stuck closed, not reproduced; see Live state).
+
 ## Pause record (2026-11-17, form: pause; dir4, the user: "Begin closing up this session")
 - Phase / step: brief 61 item 242 (E) done and landed (51d7f9929), checked on MOONLIGHT and accepted (dir4 (a)). Three
   branches in flight, each pushed, none landed, none played:
@@ -176,7 +228,7 @@ E is done. In flight: the sky car host-desk fix, `npc-clock/skycar-desk` (greet 
 face; Play on TestPlace next). Then the queue from dir4, in order: F4-06 (a celebrity lent to the club returns after 10
 minutes, a Kit value, `LifePartyStep.luau:138`); brief 72 item 17 (NPC food empties: NPC bites and sips call a food
 server API agreed with builder food; send meshes the sha); the strict-typing and gate-baseline debt in `studio/npc`
-(`docs/builders/quality.md` step 1 item 4); npc-efficiency A1, B2, B3 (same file, item 2); F4-05 (arrival deadline split
+(`docs/builders/quality.md` step 1 item 4); npc-efficiency A1, B2, B3 (same file, item 2); F4-05 (in batch1: Kit.Npc.ArriveCars = 3 and ArriveBuildWait = 15 s, director: keep, internal limits; arrival deadline split
 into a lift-stage and a walk limit, `LifeArrive.luau:278`) and F4-07 (no split of a ticket with a filled tray,
 `Kitchen.canSplit`); staff clearing on Ledge set-down spots (quality's q70-ledge hook); `SkyCarBodies.join` per NPC
 body once sky-car-70-caveats lands (brief 69 item 73); answer food's Kitchen/FoodBus hook request if it comes.

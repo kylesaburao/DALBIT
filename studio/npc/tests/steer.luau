@@ -635,6 +635,38 @@ test("pace: the members' own speeds, not a slowed Humanoid's: a leader reading 4
 	near(p.pace, 6, "a set own speed (setWalkSpeed's) is the slowest")
 end)
 
+-- ---------------------------------------------------------------- NpcParty.apart: a leader gives way to no member
+-- Catches F4-08: a member beside the leader (2.5 across, under Pass), a stud ahead and walking slower than the leader
+-- (here 4, the formation's slow share of an 8 pace), is a body the leader follows at that speed; the member stays
+-- ahead of its slot while the leader slows, so both hold 4.
+local function mate(model: any, ahead: number, across: number, speed: number)
+	return { model = model, x = across, y = 0, z = -ahead, vx = 0, vz = -speed, still = false, carry = false }
+end
+
+local function withModel(model: any)
+	return { model = model, humanoid = { WalkSpeed = 8 }, cfg = { WalkSpeed = 8 } }
+end
+
+test("apart: only the party's members go; a stranger and the order stay", function()
+	local a, b, c, stranger = {}, {}, {}, {}
+	local party = NpcParty.party({ withModel(a), withModel(b), withModel(c) } :: any, { formation = false })
+	local bodies = { mate(b, 1, 2.5, 4), mate(stranger, 6, 0, 4), mate(c, 3, -2.5, 4), mate(a, 0, 0, 8) }
+	local out = NpcParty.apart(party, bodies :: any)
+	eq(#out, 1, "one body left")
+	eq(out[1].model, stranger, "the stranger")
+end)
+
+test("apart: the leader does not follow a slower member slightly ahead, and still follows a stranger", function()
+	local leader, member, stranger = {}, {}, {}
+	local party = NpcParty.party({ withModel(leader), withModel(member) } :: any, { formation = false })
+	local ahead = { mate(member, 1, 2.5, 4) }
+	-- without the exclusion the leader takes the member's pace (the lock)
+	near(NpcManners.avoid(north(), ahead :: any, M).slow, 0.5, "the failure: it follows the member down")
+	near(NpcManners.avoid(north(), NpcParty.apart(party, ahead :: any) :: any, M).slow, 1, "no slow-down for a member")
+	local both = { mate(member, 1, 2.5, 4), mate(stranger, 4, 0, 4) }
+	near(NpcManners.avoid(north(), NpcParty.apart(party, both :: any) :: any, M).slow, 0.5, "a stranger is followed")
+end)
+
 -- ---------------------------------------------------------------- WalkStats: NpcWalk's counts
 test("WalkStats: NpcWalk.stats is the one table; count bumps a name and its group's", function()
 	eq(NpcWalk.stats == WalkStats.stats, true, "the same table")

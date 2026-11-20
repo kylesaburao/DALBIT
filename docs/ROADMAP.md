@@ -84,11 +84,11 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
   plays the NPC tracks on its own ListenerClock from the server's published dance, start stamp and speed. Spec and
   file list: brief 61 items 221 and 224. Eight design questions for the user, recommended options first:
   `docs/detail-notes/npc-listener-clock/questions.md` (32d6a6d51); ask them before any build.
-- **Numerics digest ignores comment-only edits**: done (b6, main 58f565553, 2026-11-14): the numerics check is Rust (`tools/rs/bin/numerics check`), its digest ignores comments, and every Python generation is followed by `numerics stamp`.
+- **Numerics digest ignores comment-only edits**: done (b6, main 58f565553, 2026-11-14): the numerics check is Rust (`tools/rs/bin/numerics check`), its digest ignores comments; the show package is regenerated only on show changes (`tools/show_inputs.txt`, the user), and `numerics stamp` is retired (main d2b37f142).
 - **Moving lifts where the lift is exposed** (the user, 2026-11-13). Lifts come in two kinds: teleporting (the
   enclosed towers' lifts, as now) and moving. An exposed glass lift, such as the park lift on GUST's sky floor (151 to
   2,001, brief 66 21.2), really travels its shaft with the rider aboard, because a teleport there is jarring and obvious.
-  Started 2026-11-17 as brief 82 (`docs/prompts/82-moving-park-lift.md`): the park lift first, 8 s, smooth glide; builder lifts (dir5).
+  Started 2026-11-17 as brief 82 (`docs/prompts/82-moving-park-lift.md`): the park lift first, 8 s, smooth glide; builder lifts (dir5). Done 2026-11-17: hall turn live (gust), runtime landed 3816e2ade.
 - **Bug: no way to take the DJ decks at HANMADANG** (the user, 2026-11-13: "I can't seem to take DJ control in
   HAMADANG stadium. I can click the UI to join the DJ queue but there's no option to actually take control while I'm in
   the stadium's DJ platform"). The stage-front prompt is out of reach from the platform (about 14 studs against a reach

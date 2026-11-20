@@ -37,6 +37,7 @@
 --                                               -- celebrity visit's, or its fans', counts its own size)
 --   Machine.handle(party, event, now, cfg, rng) -- applies an event (see EVENT); true when the state changed
 --   Machine.STATE, Machine.EVENT                -- the states' and events' names; STATES and EVENTS list them in order
+--   Machine.abandon(party, now)                 -- a party with no guests left: to Leave at once, no Pay; true when it moved
 --   Machine.tick(party, now, cfg, rng)          -- applies a timer that ran out; true when the state changed
 --   Machine.venue(party)                        -- the leg's venue name
 --   Machine.seated(party)                       -- true in Order, Wait, Stay and Pay
@@ -201,6 +202,17 @@ end
 
 function Machine.seated(party: Party): boolean
 	return SEATED[party.state] == true
+end
+
+-- A party with no guests left: it goes straight to Leave (nobody is there to pay), from any state before Leave.
+function Machine.abandon(party: Party, now: number): boolean
+	local s = party.state
+	if s == STATE.Leave or s == STATE.Gone then
+		return false
+	end
+	party.early = true
+	enter(party, STATE.Leave, now)
+	return true
 end
 
 -- Applies event to party at now. Events that mean nothing in the party's state are ignored (false), so a late

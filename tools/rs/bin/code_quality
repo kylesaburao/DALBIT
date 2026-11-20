@@ -3,8 +3,7 @@
 # builds the gate crate of the checkout it is run in, then runs its binary with the caller's arguments in the working
 # directory (the gate's repo is the working directory's git toplevel), so the gate that measures a tree is always the
 # one built from that tree.
-#   tools/rs/bin/code_quality [--full]
-#   tools/rs/bin/code_quality --rebaseline
+#   tools/rs/bin/code_quality [--full] [--base <rev>]
 #   tools/rs/bin/code_quality --self-test
 #   tools/rs/bin/code_quality --dump-analyze <out.json> [--per-file]
 # The build goes to a cargo target folder of this checkout's own, TARGET_NAME in its folder (named by its path) under

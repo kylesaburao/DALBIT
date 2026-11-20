@@ -41,7 +41,6 @@ local ROOM_OFF = mock.ROOM_OFF
 local ROOM_ON = mock.ROOM_ON
 local world, run = mock.world, mock.run
 local DT, play = mock.DT, mock.play
-local FRAMES = mock.FRAMES
 local writes, once = mock.writes, mock.once
 local sameLogs = mock.sameLogs
 local withHeads = mock.withHeads
@@ -199,7 +198,7 @@ test(
 				end,
 			},
 		}
-		local seg = 8 * 60
+		local seg = 4 * 60
 		local check, seen = lensCheck(w)
 		for k, step in steps do
 			step[2]()
@@ -411,15 +410,16 @@ test(
 	end
 )
 
+local LENS_FRAMES = 16 * 60
 -- a run of the hooked ClubRig with RaveRig, the lenses checked every frame; its log the lens colours alone
 local onLensColour = RaveRoblox.onTarget("%.Lasers%.%S-%.Lens%.Color$")
-local function lensRun(opts: any, reversed: boolean?)
+local function lensRun(opts: any)
 	local w = world(opts)
-	run(w, reversed and "RaveRig" or "ClubRig", reversed and raveSrc or rigSrc)
-	run(w, reversed and "ClubRig" or "RaveRig", reversed and rigSrc or raveSrc)
+	run(w, "ClubRig", rigSrc)
+	run(w, "RaveRig", raveSrc)
 	local check, seen = lensCheck(w)
 	openLog(onLensColour)
-	play(w, 0, FRAMES, false, check)
+	play(w, 0, LENS_FRAMES, false, check)
 	local lines = closeLog()
 	return seen, lines, w
 end
@@ -428,45 +428,40 @@ test(
 	"the laser lenses follow their beams: Normal's blue, Club's colour, Rave's and Event's white or accent, else Dim",
 	function()
 		local blue, white = tostring(BUILT_LENS), tostring(RIG_ATTRS.LensWhite)
-		for _, reversed in { false, true } do
-			for _, case in
-				{
-					{ "Normal", { track = TRACK_CLUB, calm = true } :: any },
-					{ "Normal", { track = TRACK_HARD, cue = "Scan" } :: any },
-					{ "Normal", { track = TRACK_HARD, cue = "Hold" } :: any },
-					{ "Club", { track = TRACK_CLUB, tempo = 128 } :: any },
-					{ "Club", { track = TRACK_CLUB, violet = 0.5 } :: any },
-					{ "Rave", { track = TRACK_HARD, tempo = 120 } :: any },
-					{ "Event", { track = TRACK_CLUB, event = true } :: any },
-				}
-			do
-				local look: any, opts: any = case[1], case[2]
-				local what = look .. " " .. (opts.cue or "") .. (reversed and " reversed" or "")
-				local seen, lines = lensRun(opts, reversed)
-				truthy(seen.lit > 0, what .. ": no lens lit")
-				if look == "Normal" then
-					-- the built blue lens, never recoloured
+		for _, case in
+			{
+				{ "Normal", { track = TRACK_CLUB, calm = true } :: any },
+				{ "Club", { track = TRACK_CLUB, tempo = 128 } :: any },
+				{ "Rave", { track = TRACK_HARD, tempo = 120 } :: any },
+				{ "Event", { track = TRACK_CLUB, event = true } :: any },
+			}
+		do
+			local look: any, opts: any = case[1], case[2]
+			local what = look .. " " .. (opts.cue or "")
+			local seen, lines = lensRun(opts)
+			truthy(seen.lit > 0, what .. ": no lens lit")
+			if look == "Normal" then
+				-- the built blue lens, never recoloured
+				truthy(
+					seen.colours[blue] and next(seen.colours, (next(seen.colours))) == nil,
+					what .. ": not the built blue"
+				)
+				for _, line in onLensColour(lines) do
 					truthy(
-						seen.colours[blue] and next(seen.colours, (next(seen.colours))) == nil,
-						what .. ": not the built blue"
+						not string.find(line, "%.Lasers%.%S-%.Lens%.Color="),
+						what .. ": a lens recoloured at Normal: " .. line
 					)
-					for _, line in onLensColour(lines) do
-						truthy(
-							not string.find(line, "%.Lasers%.%S-%.Lens%.Color="),
-							what .. ": a lens recoloured at Normal: " .. line
-						)
-					end
-				else
-					truthy(not seen.colours[blue], what .. ": a blue lens")
-					truthy(seen.dark > 0, what .. ": no lens dark")
 				end
-				if look == "Rave" or look == "Event" then
-					local accent = false
-					for c in seen.colours do
-						accent = accent or c ~= white
-					end
-					truthy(seen.colours[white] and accent, what .. ": white and the accent not both lit")
+			else
+				truthy(not seen.colours[blue], what .. ": a blue lens")
+				truthy(seen.dark > 0, what .. ": no lens dark")
+			end
+			if look == "Rave" or look == "Event" then
+				local accent = false
+				for c in seen.colours do
+					accent = accent or c ~= white
 				end
+				truthy(seen.colours[white] and accent, what .. ": white and the accent not both lit")
 			end
 		end
 	end
@@ -569,12 +564,12 @@ test(
 
 -- ---------------------------------------------------------------- the room's lasers and loop (brief 41 item 20)
 -- The scene comes from the heads' show (sceneShow forces one); the families from Kit.ClubLife.Show.Families
-local ROOM_FRAMES = 20 * 60
-local ROOM_LEVELS = {
+local ROOM_FRAMES = 16 * 60
+local ROOM_LEVELS: { any } = {
 	{ track = TRACK_CLUB },
-	{ track = TRACK_HARD, tempo = 120 },
-	{ track = TRACK_CLUB, event = true },
 }
+-- the run's scene turns: ORBIT from SCENE_ON to SCENE_OFF seconds, BASELINE after, and ClubRig's fan back by BACK_AT
+local SCENE_ON, SCENE_OFF, BACK_AT = 6, 14, 15
 local function roomRun(base: any, families: any, scene: string?, frames: any, keep: any?)
 	local opts = table.clone(base)
 	opts.kit, opts.scene, opts.frames = withShow({ Families = families }), scene, frames
@@ -605,7 +600,7 @@ local function asked(lines: { string }, scope: string): boolean
 	return false
 end
 
-test("room: BASELINE with the families on is today's code, write for write, at Club, Rave and Event", function()
+test("room: BASELINE with the families on is today's code, write for write, at Club", function()
 	for _, base in ROOM_LEVELS do
 		local off = roomOff(base, ShowNames.SceneId.Baseline)
 		local on = roomRun(base, ROOM_ON, ShowNames.SceneId.Baseline)
@@ -656,7 +651,7 @@ test(
 	"room: at Club a scene's turn to and from BASELINE moves the lasers between ClubRig and RaveRig, the cones held",
 	function()
 		local function scene(t: number): string
-			return if t >= 6 and t < 14 then ShowNames.SceneId.Orbit else ShowNames.SceneId.Baseline
+			return if t >= SCENE_ON and t < SCENE_OFF then ShowNames.SceneId.Orbit else ShowNames.SceneId.Baseline
 		end
 		local opts = { track = TRACK_CLUB, kit = withShow({ Families = ROOM_ON }), scene = scene }
 		local w = world(opts)
@@ -680,9 +675,9 @@ test(
 		for _, line in onBeamEnabled(lines) do
 			local f: any, who: any = string.match(line, "^(%d+) (%S+) ")
 			local t = tonumber(f) :: number * DT
-			if who == "RaveRig" and t >= 6 and t < 14 then
+			if who == "RaveRig" and t >= SCENE_ON and t < SCENE_OFF then
 				rave += 1
-			elseif who == "ClubRig" and t >= 15 then
+			elseif who == "ClubRig" and t >= BACK_AT then
 				clubAfter += 1
 			end
 		end

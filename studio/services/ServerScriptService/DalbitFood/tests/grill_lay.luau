@@ -1,8 +1,8 @@
 -- Offline tests for where grill pieces with no point of their own lie (brief 73: GrillLay, on FoodRules.grillLattices):
--- at Kit's numbers a full grill of each size class (a Small pan, a Large pan, every trench section) lays 2 or 4 strips,
--- its bites (a strip's share of the length), its sides (the thin cut's footprint, a side's slots) and every mix of them
--- that its capacity allows, in each order, with no two pieces overlapping and every piece on the grate. The pans' radii and
--- the trench's sections come from Plan and Kit as Furniture and Build derive them. Plan.luau and Kit.luau are passed in as
+-- at Kit's numbers a full grill of each size class (a Small pan, a Large pan, the trench's first and last sections) lays
+-- 2 or 4 strips, its bites (a strip's share of the length), its sides (the thin cut's footprint, a side's slots) and
+-- every mix of them that its capacity allows, in a sample of orders (one and its reverse), with no two pieces
+-- overlapping and every piece on the grate. The pans' radii and the trench's sections come from Plan and Kit as Furniture and Build derive them. Plan.luau and Kit.luau are passed in as
 -- source text and loaded in a shim environment (as grill_v2.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/grill_lay.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -147,8 +147,10 @@ local GRATES: { { name: string, size: string, shape: GrillLay.Shape } } = {
 	{ name = "a Small pan", size = "Small", shape = pan(Plan.HOOD_R_SMALL) },
 	{ name = "a Large pan", size = "Large", shape = pan(Plan.HOOD_R) },
 }
-for k, shape in trenchSections() do
-	table.insert(GRATES, { name = "trench section " .. k, size = "Trench", shape = shape })
+-- the trench's first and last sections stand for them all (the ends differ from the middle's)
+local SECTIONS = trenchSections()
+for _, k in { 1, #SECTIONS } do
+	table.insert(GRATES, { name = "trench section " .. k, size = "Trench", shape = SECTIONS[k] })
 end
 
 -- a piece: its share of its cut's length, its cut and its slots
@@ -209,7 +211,8 @@ local function sequence(counts: { number }, k: { Kind }, first: { number }): { K
 	return order
 end
 
-local ORDERS = { { 1, 2, 3 }, { 3, 2, 1 }, { 2, 1, 3 }, { 3, 1, 2 }, { 2, 3, 1 }, { 1, 3, 2 } }
+-- a sample of the six orders: one and its reverse
+local ORDERS = { { 1, 2, 3 }, { 3, 2, 1 } }
 
 test("a side takes more slots than a bite, a strip its bites'", function()
 	truthy(G.Classes.Garlic.Slots > 1, "garlic")
@@ -411,8 +414,6 @@ test(
 			for _, a in Grill.npcStep(g, t, rng, cfg) do
 				if a.kind == Grill.ACTION.Cut then
 					Grill.cut(g, a.id, a.at or G.Strip.NpcCutAt, t)
-				elseif a.kind == Grill.ACTION.Flip then
-					Grill.flip(g, a.id, t)
 				elseif a.kind == Grill.ACTION.Take then
 					Grill.take(g, a.id, t)
 					taken += 1

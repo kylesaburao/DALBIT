@@ -6,8 +6,10 @@
 -- expectations don't move when a venue is tuned. Run from the repo root:
 --     luau studio/club/tests/show/laser_force.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local LaserDraw = require("../../client/Show/Laser/LaserDraw")
 local LaserForce = require("../../client/Show/Laser/LaserForce")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
+local LaserPlanSteps = require("../../client/Show/Laser/LaserPlanSteps")
 local ClubLightsNames = require("../../client/ClubLightsNames")
 
 local passed, failed = 0, {}
@@ -228,6 +230,18 @@ test("the LASERS row's levels are the engine's levels, each labelled", function(
 	eq(ClubLightsNames.Attr.LaserLevel ~= ClubLightsNames.Attr.LaserAt, true, "two attributes")
 end)
 
+test("a force at any level the engine reads has a layer to draw (catches a level stepOf never fills)", function()
+	-- a force naming no shape draws the step's layer at its level (LaserFrame's drawForce), so each level a force may
+	-- name, the room's included, is one stepOf fills
+	for _, level in LaserNames.Level do
+		local i = input(1)
+		i.level, i.pressedAt = level, START + 1
+		local force = LaserForce.read(i)
+		eq(force ~= nil and force.level == level, true, "reads " .. level)
+		eq(table.find(LaserPlanSteps.Levels, level) ~= nil, true, level .. " is a level stepOf fills")
+	end
+end)
+
 test("running: a force's level from its downbeat until its end, nil before, after and with none", function()
 	local force: LaserForce.Force = { level = L.Fan, shape = nil, atBeat = 8, untilBeat = 24 }
 	assert(LaserForce.running(nil, 10) == nil, "no force")
@@ -236,6 +250,17 @@ test("running: a force's level from its downbeat until its end, nil before, afte
 	assert(LaserForce.running(force, 23.9) == L.Fan, "until its end")
 	assert(LaserForce.running(force, 24) == nil, "at its end")
 end)
+
+test(
+	"a force names only a shape the engine draws in full (catches a stub shape forced, which draws nothing)",
+	function()
+		for name in LaserNames.LevelOf do
+			eq(LaserForce.forceable(name), LaserDraw.isReady(name), name .. " forceable")
+		end
+		eq(LaserForce.forceable(SHAPE.Sweep), true, "the venue sweep's shape")
+		eq(LaserForce.forceable("no_such_shape"), false, "an unknown shape")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

@@ -150,17 +150,8 @@ local function load(player: Player)
 end
 
 -- script-lifetime, as the next two: the server's whole run
-remote.OnServerEvent:Connect(function(player: Player, name: any, value: any)
-	local s = states[player]
-	if s == nil or not s.loaded then
-		warnOnce(player, "their settings have not loaded")
-		return
-	end
-	local ok, v = SettingsRules.check(rules, name, value)
-	if not ok then
-		warnOnce(player, "not a known setting and value")
-		return
-	end
+-- a checked change queued: applied at once, or at the gap's end with each setting's latest
+local function submit(player: Player, s: State, name: string, v: any)
 	local delay = SettingsRules.queue(s.schedule, name, v, os.clock(), C.ChangeGap)
 	if delay == nil then
 		return -- a flush already waits for the gap's end, and it applies this latest value
@@ -175,6 +166,20 @@ remote.OnServerEvent:Connect(function(player: Player, name: any, value: any)
 			flush(player, s)
 		end
 	end)
+end
+
+remote.OnServerEvent:Connect(function(player: Player, name: any, value: any)
+	local s = states[player]
+	if s == nil or not s.loaded then
+		warnOnce(player, "their settings have not loaded")
+		return
+	end
+	local ok, v = SettingsRules.check(rules, name, value)
+	if not ok then
+		warnOnce(player, "not a known setting and value")
+		return
+	end
+	submit(player, s, name, v)
 end)
 
 Players.PlayerAdded:Connect(load)

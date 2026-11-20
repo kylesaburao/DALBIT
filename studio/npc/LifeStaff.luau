@@ -36,6 +36,7 @@ local LifePlaces = require("./LifePlaces")
 local LifeBodies = require("./LifeBodies")
 local LifeWalk = require("./LifeWalk")
 local LifeWalkers = require("./LifeWalkers")
+local LifeWalkerTick = require("./LifeWalkerTick")
 local Food = require("./LifeFood")
 local LifeJobs = require("./LifeJobs")
 local TableJobs = require("./TableJobs")
@@ -55,7 +56,7 @@ local find = LifeGeo.find
 local POSTS, PICKUPS, place = LifePlaces.POSTS, LifePlaces.PICKUPS, LifePlaces.place
 local makeBody, overlay, wholeTrack = LifeBodies.makeBody, LifeBodies.overlay, LifeBodies.wholeTrack
 local go, setOnto, face = LifeWalk.go, LifeWalk.setOnto, LifeWalk.face
-local walkerLoop, animateOnly = LifeWalkers.walkerLoop, LifeWalkers.animateOnly
+local animateOnly = LifeWalkers.animateOnly
 
 -- a party (Machine's record), a guest, a server and a want: loose records many Life modules add fields to
 type Party = any
@@ -188,9 +189,11 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 				local near = NpcWalk.approaches(seat, S.cfg)
 				local level = -math.huge
 				for _, a in near do
-					level = math.max(level, a.Y)
+					if a then
+						level = math.max(level, a.Y)
+					end
 				end
-				local function onLevel(p)
+				local function onLevel(p: Vector3): boolean
 					return p.Y >= level - C.StandStep
 				end
 				for _, reach in ServeSpot.reaches(seat) do
@@ -201,7 +204,7 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 					end
 				end
 				for _, a in near do
-					if onLevel(a) then
+					if a and onLevel(a) then
 						table.insert(beside, a)
 					end
 				end
@@ -365,7 +368,7 @@ local function serverStep(s: Staffer, now: number)
 			s.want.since = s.m.since
 		end
 	end
-	-- a server acting at a grill table now and then flips a neglected piece there (decision 5)
+	-- a server acting at a grill table now and then takes a long-done piece there onto a diner's plate (FoodBus.help)
 	if
 		FoodBus.help
 		and not s.kitchen
@@ -377,7 +380,8 @@ local function serverStep(s: Staffer, now: number)
 	then
 		s.helped = s.m.since
 		local g = s.m.job and jobGroup(s.m.job)
-		local key = g and FoodBus.keyOf(g.seats[1])
+		local keyOf = FoodBus.keyOf
+		local key = if g and keyOf then keyOf(g.seats[1]) else nil
 		if key and S.rng:NextNumber() < Kit.Food.Table.HelpChance then
 			(FoodBus.help :: any)(key)
 		end
@@ -498,7 +502,10 @@ end
 
 local function staffMain(r: Staffer, look: any)
 	local npc = makeBody(look, r.name, N.Group.Staff)
-	if not npc or not S.alive then
+	if not npc then
+		Food.postEmpty(r.entry)
+		return
+	elseif not S.alive then
 		return
 	end
 	r.npc = npc
@@ -506,6 +513,7 @@ local function staffMain(r: Staffer, look: any)
 	if not ok then
 		warn("Life: " .. tostring(r.name) .. " could not enter: " .. tostring(err))
 		npc.model:Destroy()
+		Food.postEmpty(r.entry)
 		return
 	end
 	local e = r.entry
@@ -532,7 +540,7 @@ local function staffMain(r: Staffer, look: any)
 		local pickupPlace = if pickup then place(pickup, 1, 1, nil, r.name) else r.post
 		r.pickup, r.pickupOut = pickupPlace.at, pickupPlace.out
 		table.insert(S.servers, r)
-		walkerLoop(r, animateOnly)
+		LifeWalkerTick.run(r, animateOnly, LifeWalkers.runWant)
 	else
 		hold(npc, true)
 		animate(npc)
@@ -590,7 +598,8 @@ local function spawnStaff()
 	-- the sky car bays' host and bartender at their posts, in the uniform of the roster entry each is or copies
 	for _, b in LifeSkyCar.postings() do
 		local idx = table.find(C.Staff, b.source)
-		local pool, k = HouseLooks.STAFF[b.entry.look], if idx ~= nil then lookOf[idx] else nil
+		local pool = if b.entry.look then HouseLooks.STAFF[b.entry.look] else nil
+		local k = if idx ~= nil then lookOf[idx] else nil
 		local look = if pool and k then pool[k] else nil
 		local r =
 			{ name = b.entry.name, entry = b.entry, post = place(b.spec, 1, 1, nil, b.entry.name), postFloor = b.floor }

@@ -5,7 +5,8 @@
 -- (studio/npc/tests/kitload.luau loads it), Plan straight from studio/build. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitCeleb/tests/chef.luau \
 --       kit studio/npc/tests/kit.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The give-the-plate-
+-- back rule is checked for the party leaving, being sent home and gone, a sample of the ways a visit ends mid-plate.
 local kitSrc, stubsHostSrc = ...
 assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
 local KitLoad = require("../../../../npc/tests/kitload")
@@ -334,16 +335,6 @@ test("chef: sent home or gone mid-plate gives the plate back", function()
 	R2.gone(v2)
 	eq(count(log2, "unclaim"), 1, "gone: unclaimed")
 	eq(count(log2, "finish"), 0, "not finished")
-end)
-
-test("chef: his body gone mid-plate gives the plate back", function()
-	local _, _, h, k, at, log = chefVisit()
-	k.plate = 8
-	local t = toPass(h, at)
-	h.stars_ = {}
-	at(t + 1)
-	eq(count(log, "unclaim"), 1, "unclaimed")
-	eq(count(log, "back"), 0, "nobody to send back")
 end)
 
 test("chef: a walk that does not get there sends him back to his seat", function()

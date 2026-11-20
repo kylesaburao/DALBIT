@@ -99,6 +99,10 @@
 -- ReplicatedStorage's shared folder (PlaceNames.Shared, VenuePlans.find: by name with no yield, required under
 -- pcall), else the house Plan. A venue whose Plan module isn't there or fails to load warns once, naming the venue and
 -- the module, and its rigs run nothing (RigSession.idle).
+-- Out of sight (F7-04): each rig's session gets a RigSight over its rig's bounding box, so a rig far from the camera runs
+-- no show: Kit.ClientGate.ClubRig for a rig with a ClubRig script (ClubRig's own values, so the two wake together; RigClub
+-- also follows ClubRig's Dormant), Kit.ClientGate.Stadium for a rig with none; RigSession releases the session while the
+-- rig is out of sight and runs it again when it is not.
 -- A rig with no ClubRig script (RaveRigNames.Rig.Script; the Seoul stadium's) runs RigStadium's drive in place of
 -- RigClub's (DRIVES below): its venue show session alone drives it, with no ClubRig handshake (RigStadium's header). A rig
 -- is told by its ClubRig script at its start: the stadium's rig streams Atomic and ECLIPSE's streams whole (RigClub's
@@ -124,6 +128,7 @@ local ClubMusic = require("./ClubMusic")
 local PlayerOnAir = require("./PlayerOnAir")
 local RigClub = require("./RigClub")
 local RigSession = require("./RigSession")
+local RigSight = require("./RigSight")
 local RigStadium = require("./RigStadium")
 local VenueNames = require("./VenueNames")
 local VenueRigs = require("./VenueRigs")
@@ -187,6 +192,13 @@ local DRIVES: { [boolean]: (deps: RigSession.RigDeps) -> Session } = table.freez
 	[false] = withAir(RigStadium.start),
 })
 
+-- the Kit.ClientGate entry a rig's sight reads, by the same key (a rig with a ClubRig script sleeps and wakes with
+-- ClubRig, so its entry is ClubRig's)
+local GATES: { [boolean]: RigSight.Values } = table.freeze({
+	[true] = Kit.ClientGate.ClubRig,
+	[false] = Kit.ClientGate.Stadium,
+})
+
 -- a venue's bad beam limits, one warning per reason and venue
 local warnBeams = ClubWarn.new("VenueBeams", warn)
 
@@ -235,7 +247,8 @@ local registry = VenueRigs.registry({
 			})
 			else nil
 		local zone = rig.Parent
-		return DRIVES[rig:FindFirstChild(N.Rig.Script) ~= nil]({
+		local hasScript = rig:FindFirstChild(N.Rig.Script) ~= nil
+		return DRIVES[hasScript]({
 			rig = rig,
 			venueId = venue.Id,
 			venue = venue,
@@ -245,6 +258,7 @@ local registry = VenueRigs.registry({
 			track = SoundNames.Attr.Track,
 			show = show,
 			beams = beams,
+			sight = RigSight.of(rig, GATES[hasScript]),
 			warn = warn,
 		})
 	end,

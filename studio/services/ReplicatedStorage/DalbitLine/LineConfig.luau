@@ -63,7 +63,7 @@ local LineConfig: Config = {
 		[Step.Assemble] = { period = 1.6, greenFrom = 0.85, greenTo = 1.0, amberFrom = 0.7 },
 		[Step.Scoop] = { period = 1.4, greenFrom = 0.85, greenTo = 1.0, amberFrom = 0.7 },
 	},
-	-- FLIP's one-sided grill class (GrillPiece.Config.Classes entry, built by LineRules.flipConfig): its stage times
+	-- FLIP's grill class (GrillPiece.Config.Classes entry, built by LineRules.flipConfig): its stage times
 	-- are these shares of the dish's kitchen cook seconds (Kit.Food.Kitchen.Classes[class].cook), so Kit.Food.Grill is
 	-- untouched. DONE is PERFECT; a browning side from BrowningGoodFrom of its stage on, or a done side already charring,
 	-- is GOOD; raw, early browning or burnt is PLAIN. All proposed

@@ -117,3 +117,28 @@ turned the water a flat beige.
     captures: the side wash much dimmer (about 0.03, 0.05, 0.08), the garden at x1.5 and x2 from the view that shows it
     (after confirming the setting applies), the pond's warm point lights brighter and more of them, HUD hidden. The
     user picks from those captures. The user's answer is the release for that read-only Play.
+
+## Round 5 (2026-11-17, the second tuning Play through director d2)
+
+The second Play (9 captures, reviewed): the beams' side face at 0.05 without shadows reads as warm, dim wood with no
+flood; faint stripes stay at every value because they come from the dark gaps between the slats. The pond's 12 rim
+point lights at Brightness 3 read at night, marginally. The garden could not be judged: the Play left the uplights on
+their old sideways face.
+
+15. **The ceiling and pond:** "Accept both" (Rec). Build the park ceiling's Soffits on the beams' side face at 0.05,
+    shadows off (the slat stripes stay; no more brightness rounds), replacing item 12's up face, and the pond's 12 rim
+    point lights at Brightness 3. The garden's values are judged later, once the light-direction fix is live and the
+    uplights point up.
+16. **Lights' shadows follow Kit:** "Fix it for every light" (Rec). gust found the Seoul rows builder
+    (studio/context/SeoulRows.luau) sets every kit light's Shadows from its row (always on), overriding the Kit
+    kind's own value. Every kit:<kind> light now keeps its Kit kind's Shadows; a row's shadows apply only to plain
+    spot, surface and point rows. Existing lights whose Kit kind says no shadows (garden bollards, lanterns, step
+    lights and the like, across the towers) lose their shadows; the expected diff names each one.
+17. **Shadows, both ways:** "Full fix, shadows on too" (against the rec). gust's count showed item 16 also switches
+    shadows ON where a row said none but the Kit kind says yes: 381 lights (Below: Cove 20, HwaDown 61; Roof:
+    GardenUplight 131, Soffit 37; Site: ShopDown 2; Stadium: GardenUplight 45, Soffit 64, LobbyCeiling 1; Towers4:
+    LobbyCeiling 11, Lamp 1; Towers22: GardenLantern 4, GardenUplight 4). Every kit light follows its Kit kind
+    exactly: those 381 gain shadows and the 45 of item 16 lose them. The roots that move: Below, Roof, Site, Stadium
+    and Towers (pages 3, 4 and 22).
+
+**Light-faces MOONLIGHT turn released** (the user, 2026-11-17: "Release it (Recommended)"): groups A to E as d2 sent them (381 lights shadows on, 45 off, 89 park Soffits to ParkSoffit 0.05, 58 faces, 12 pond carriers with GardenPond lights; roots Towers, Below, Roof, Site, Stadium; Production unchanged). It runs after the brief 81 turn and waits for no save.

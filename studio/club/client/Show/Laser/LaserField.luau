@@ -37,7 +37,8 @@
 -- its bar, fractional), barBeats, turnBars (bars per turn, item 34: turnBars below), chaseStep (a chase's step as a
 -- share of a bar, item 27), meet (the meeting point, item 35: meetPoint below), energy (0 to 1), hold and holdBeats (the
 -- hold's number from the track's first bar and its length in beats, brief 55 item 19) and shift (the hold step, brief 55
--- item 15: holdShift below, added to every beam's place across its shape by place below).
+-- item 15: holdShift below, added to every beam's place across its shape by place below); flashOn and flashGap (brief
+-- 76 item 24, optional: the least a laser's flash lasts and the least gap between two, in beats).
 --
 -- API:
 --   LaserField.layout(emitters, anchors, rig, names, tuning, warn, windows?) -> Layout
@@ -86,6 +87,10 @@
 --     window), warned with Reason.PairDark when none does; both unlit when either target is behind its emitter; put
 --     alone when the partner isn't a member
 --   LaserField.Reason                                 the warnings' reasons: Dark (put), PairDark (putPair)
+--   LaserField.fits(layout, i, x, y, z, roof) -> boolean   whether put would light emitter i's beam to the point: some
+--                                                    height holds the clearance and its window there (false: put warns
+--                                                    and leaves it dark); a shape that would rather leave such a beam
+--                                                    dark by its own rule asks first
 --   LaserField.dark(layout, i, k)                     emitter i's beam k dark, and its partner's mirrored beam when the
 --                                                    partner is a member (a mirrored shape's beams outside a fan)
 --   LaserField.mirrorPoint(layout, x, y, z) -> (x, y, z)    the mirror image of a point by the rig's rule
@@ -112,6 +117,10 @@
 --   LaserField.turn(frame) -> number                         the frame's turn angle, radians
 --   LaserField.hit(frame, tuning, downbeat) -> boolean       whether the frame is in a hit: the first HitBeats of a
 --                                                            beat, of the bar's first beat only when downbeat
+--   LaserField.flashFloors(frame) -> (on, gap)               the least a laser's flash lasts and the least gap between
+--                                                            two, in beats (Frame.flashOn and flashGap; 0 for none)
+--   LaserField.flashStep(bars, frame) -> number              a step of bars bars doubled until it lasts at least the
+--                                                            frame's flashOn: a self-firing shape's step, on the beat
 --   LaserField.chase(frame, count, back) -> number           the chase's place 1..count at the frame, a step a
 --                                                            chaseStep; back: there and back
 --   LaserField.spread(k, n) -> number                        beam k of n across a fan, -1 to 1; one beam at 0, its
@@ -150,7 +159,7 @@ LaserField.layout = LaserFieldLayout.layout
 function LaserField.clear(layout: Layout)
 	for _, beams in layout.beams do
 		for _, b in beams do
-			b.lit, b.hit = false, false
+			b.lit, b.hit, b.level = false, false, nil
 		end
 	end
 end
@@ -201,6 +210,7 @@ LaserField.fanAim = LaserFieldPut.fanAim
 LaserField.reaches = LaserFieldPut.reaches
 LaserField.wrap = LaserFieldPut.wrap
 LaserField.held = LaserFieldPut.held
+LaserField.fits = LaserFieldPut.fits
 LaserField.put = LaserFieldPut.put
 LaserField.mirrorPoint = LaserFieldPut.mirrorPoint
 LaserField.mirrorBeam = LaserFieldPut.mirrorBeam
@@ -214,6 +224,8 @@ LaserField.holdShift = LaserFieldTiming.holdShift
 LaserField.place = LaserFieldTiming.place
 LaserField.turn = LaserFieldTiming.turn
 LaserField.hit = LaserFieldTiming.hit
+LaserField.flashFloors = LaserFieldTiming.flashFloors
+LaserField.flashStep = LaserFieldTiming.flashStep
 LaserField.chase = LaserFieldTiming.chase
 LaserField.spread = LaserFieldTiming.spread
 LaserField.swing = LaserFieldTiming.swing

@@ -1,28 +1,29 @@
-//! A gate run, ported from code_quality_test.py: `in_scope`, `measure`, `run` (the ratchet and the baseline) and
-//! `dump_analyze`, plus `check_new` (`--check-new`). Each returns the exit code; a [`GateError`] is where the Python
-//! stops with a traceback.
+//! A gate run: `in_scope`, `measure`, `run` (the ratchet against the base commit, measured in a worktree of it) and
+//! `dump_analyze`. Each returns the exit code; a [`GateError`] is where the Python stops with a traceback.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use common::machine_lock::Pool;
 
 use crate::analyze::driver::{self, Memo, NoMemo, Plan, SOURCEMAP_TOOL};
 use crate::analyze::{ANALYZE_BATCHES_PER_SLOT, ANALYZE_TOOL, Analyzer};
-use crate::baseline::{self, BASELINE};
 use crate::counts::{count_any_casts_in, count_literals_in, is_strict};
 use crate::error::GateError;
+use crate::exceptions;
 use crate::lex::tokens;
 use crate::lint::selene::SELENE_TOOL;
 use crate::lint::stylua::STYLUA_TOOL;
 use crate::lint::{LintMemo, NoLintMemo, lint};
 use crate::out::Out;
-use crate::proc::{Runner, which};
+use crate::proc::{Outcome, Runner, which};
 use crate::py::json::{Value, dumps_indented_sorted};
 use crate::ratchet;
 use crate::record::{ANALYZE, Analyzed, Record};
 use crate::store::GateCache;
+use crate::temp::TempDir;
 
 /// Python's `INSTALL`: how to get each tool, in the order the Python checks them.
 pub const INSTALL: [(&str, &str); 4] = [
@@ -39,10 +40,21 @@ pub const INSTALL: [(&str, &str); 4] = [
     (STYLUA_TOOL, "install StyLua (brew install stylua)"),
 ];
 
+/// The branch a run's default base is the merge-base with.
+pub const UPSTREAM: &str = "origin/main";
+/// Starts the line naming the base commit.
+pub const BASE_LINE: &str = "base ";
+/// Names the base's worktree folder, beside the repo.
+const BASE_TREE_TAG: &str = "gate-base";
+/// Marks a failure measured at the base.
+const BASE_WORD: &str = "base";
+/// How long one git command may take (only stops a hung git).
+const GIT_TIMEOUT: Duration = Duration::from_secs(600);
+
 /// Where and how a run measures.
 #[derive(Debug, Clone)]
 pub struct Settings {
-    /// The repo root: the tools' working directory, the baseline's and the cache's home.
+    /// The repo root: the tools' working directory, the exceptions file's and the cache's home.
     pub repo: PathBuf,
     /// The machine pool's queue file (`machine_lock::FULL_RUN_LOCK`).
     pub pool_path: PathBuf,
@@ -215,97 +227,38 @@ impl Gate<'_> {
         Ok(i32::from(failed > 0))
     }
 
-    /// Python's `run`.
-    pub fn run(&self, rebaseline: bool, allow_raise: bool, per_file: bool) -> Result<i32, GateError> {
-        self.ratchet(rebaseline, allow_raise, false, per_file)
-    }
-
-    /// `--check-new`: the plain run, with each new file checked as `--rebaseline` checks it; writes no baseline.
-    pub fn check_new(&self, per_file: bool) -> Result<i32, GateError> {
-        self.ratchet(false, false, true, per_file)
-    }
-
-    /// The ratchet over the tree: [`Gate::run`], or [`Gate::check_new`] with `check_new` (never with `rebaseline`).
-    fn ratchet(&self, rebaseline: bool, allow_raise: bool, check_new: bool, per_file: bool) -> Result<i32, GateError> {
+    /// The plain run (`--check-new` is the same run): the tree against the base, `base` or else the merge-base of
+    /// HEAD and [`UPSTREAM`].
+    pub fn run(&self, base: Option<&str>, per_file: bool) -> Result<i32, GateError> {
         let paths = self.in_scope()?;
-        let base = baseline::load(&self.settings.repo)?;
+        let exceptions = exceptions::load(&self.settings.repo)?;
+        let sha = self.base_sha(base)?;
+        self.out.line(&format!("{BASE_LINE}{sha}"));
+        let at_base = self.measure_base(&sha, per_file)?;
         let m = self.measure(&paths, per_file)?;
         let mut failures: Vec<String> = m.tool_errors.iter().map(|e| format!("FAIL {e}")).collect();
-        let new_keys = ratchet::keys_absent_everywhere(&base, &paths)?;
+        failures.extend(at_base.tool_errors.iter().map(|e| format!("FAIL {BASE_WORD} {e}")));
         let mut notes = Vec::new();
-        let mut written: Vec<(String, Value)> = Vec::new();
-        let mut lowered = Vec::new();
         for p in &paths {
             let rec = m
                 .now
                 .get(p)
                 .ok_or_else(|| GateError::crash(format!("KeyError: '{p}'")))?;
-            let old = ratchet::lookup(&base, p);
-            if m.unparsed.contains_key(p) || m.failed.contains_key(p) {
-                let why = match m.unparsed.get(p) {
-                    Some(reason) => format!("parse {p}: {reason}"),
-                    None => format!("{ANALYZE} {p}: {}", m.failed.get(p).map_or("", String::as_str)),
-                };
-                failures.push(format!("FAIL {why} (its baseline is kept)"));
-                if let Some(old) = old {
-                    written.push((p.clone(), old.clone()));
-                }
+            if let Some(why) = unmeasured(&m, p) {
+                failures.push(format!("FAIL {why}"));
                 continue;
             }
-            let Some(old) = old else {
-                self.new_file(
-                    p,
-                    rec,
-                    (rebaseline, allow_raise, check_new),
-                    &mut failures,
-                    &mut notes,
-                    &mut written,
-                );
+            if let Some(why) = unmeasured(&at_base, p) {
+                failures.push(format!("FAIL {BASE_WORD} {why}"));
                 continue;
-            };
-            let kept = self.known_file(
-                p,
-                rec,
-                old,
-                (rebaseline, allow_raise),
-                &new_keys,
-                &mut failures,
-                &mut notes,
-                &mut lowered,
-            )?;
-            written.push((p.clone(), kept));
-        }
-        let mut stale: Vec<&String> = base.iter().map(|(p, _)| p).filter(|p| !paths.contains(p)).collect();
-        stale.sort();
-        stale.dedup();
-        for p in stale {
-            notes.push(format!(
-                "{} {p} (no longer in scope)",
-                if rebaseline { "REMOVED" } else { "STALE" }
-            ));
+            }
+            match at_base.now.get(p) {
+                Some(old) => self.known_file(p, rec, old, &exceptions, &mut failures, &mut notes)?,
+                None => self.new_file(p, rec, &exceptions, &mut failures, &mut notes)?,
+            }
         }
         for line in notes.iter().chain(&failures) {
             self.out.line(line);
-        }
-        if rebaseline && !failures.is_empty() && !allow_raise {
-            self.out.line(&format!(
-                "{BASELINE} NOT written: --rebaseline only lowers counts, and the failures above would not"
-            ));
-        } else if rebaseline {
-            baseline::write(&self.settings.repo, &written)?;
-            self.out.line(&format!("wrote {BASELINE}"));
-            if allow_raise {
-                self.out
-                    .tamper_warning(&format!("{BASELINE} was written with --allow-raise"));
-            } else {
-                self.out.line(&format!(
-                    "RATCHET DOWN ONLY: no count rose and no new file carries debt; {} entries lowered",
-                    lowered.len()
-                ));
-                for line in &lowered {
-                    self.out.line(&format!("  lowered {line}"));
-                }
-            }
         }
         let records: Vec<&Record> = paths.iter().filter_map(|p| m.now.get(p)).collect();
         self.out.line(&format!("totals: {}", ratchet::totals(&records)));
@@ -315,5 +268,127 @@ impl Gate<'_> {
         }
         self.out.line("ALL PASS");
         Ok(0)
+    }
+
+    /// The base's commit: `base` resolved, or the merge-base of HEAD and [`UPSTREAM`].
+    fn base_sha(&self, base: Option<&str>) -> Result<String, GateError> {
+        let words: Vec<String> = match base {
+            Some(rev) => vec![
+                "rev-parse".into(),
+                "--verify".into(),
+                "--quiet".into(),
+                format!("{rev}^{{commit}}"),
+            ],
+            None => vec!["merge-base".into(), "HEAD".into(), UPSTREAM.into()],
+        };
+        let mut cmd = vec!["git".to_owned()];
+        cmd.extend(words);
+        match self.runner.run(&cmd, &self.settings.repo, GIT_TIMEOUT)? {
+            Outcome::Done(done) if done.code == 0 && !done.stdout.trim().is_empty() => {
+                Ok(done.stdout.trim().to_owned())
+            }
+            Outcome::Done(done) => Err(GateError::crash(format!(
+                "no base commit: `{}` exited {}: {} (give one with --base <rev>)",
+                cmd.join(" "),
+                done.code,
+                done.stderr.trim()
+            ))),
+            Outcome::TimedOut => Err(GateError::crash(format!("`{}` timed out", cmd.join(" ")))),
+        }
+    }
+
+    /// Every file in scope at the base commit `sha`, measured in a detached worktree of it (removed after) with the
+    /// shared cache, so a file whose key is unchanged is read from it. Its lines go nowhere: a cache or lock note
+    /// there costs only time, and its failures come back in the record.
+    fn measure_base(&self, sha: &str, per_file: bool) -> Result<Measured, GateError> {
+        let tree = BaseTree::add(self.runner, &self.settings.repo, sha)?;
+        let mut paths = crate::scope::scope(self.runner, tree.path())?;
+        if let Some(scope) = &self.settings.scope {
+            paths.retain(|p| scope.contains(p));
+        }
+        let (quiet, _, _) = Out::buffers();
+        let base = Gate {
+            settings: Settings {
+                repo: tree.path().to_owned(),
+                scope: Some(paths.clone()),
+                ..self.settings.clone()
+            },
+            runner: self.runner,
+            out: &quiet,
+        };
+        base.measure(&paths, per_file)
+    }
+}
+
+/// Why `p` has no usable record in `m` (its parse or its luau-lsp run failed), or `None`.
+fn unmeasured(m: &Measured, p: &str) -> Option<String> {
+    if let Some(reason) = m.unparsed.get(p) {
+        return Some(format!("parse {p}: {reason}"));
+    }
+    m.failed.get(p).map(|why| format!("{ANALYZE} {p}: {why}"))
+}
+
+/// A detached worktree of the base commit in a temp folder beside the repo (so the folders above both trees are the
+/// same and the analyze keys of unchanged files match), removed (and pruned) on drop. Its path is the folder's real
+/// path, since luau-lsp prints real paths and the gate charges each diagnostic to a file by its path.
+struct BaseTree<'a> {
+    runner: &'a dyn Runner,
+    repo: PathBuf,
+    real: PathBuf,
+    _dir: TempDir,
+}
+
+impl<'a> BaseTree<'a> {
+    fn add(runner: &'a dyn Runner, repo: &Path, sha: &str) -> Result<Self, GateError> {
+        let dir = TempDir::beside(repo, BASE_TREE_TAG)?;
+        let real = dir
+            .path()
+            .canonicalize()
+            .map_err(|e| GateError::io("resolve", dir.path(), e))?;
+        let tree = Self {
+            runner,
+            repo: repo.to_owned(),
+            real,
+            _dir: dir,
+        };
+        let cmd: Vec<String> = [
+            "git",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+        ]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .chain([tree.path().display().to_string(), sha.to_owned()])
+        .collect();
+        match runner.run(&cmd, repo, GIT_TIMEOUT)? {
+            Outcome::Done(done) if done.code == 0 => Ok(tree),
+            Outcome::Done(done) => Err(GateError::crash(format!(
+                "the base's worktree: git worktree add exited {}: {}",
+                done.code,
+                done.stderr.trim()
+            ))),
+            Outcome::TimedOut => Err(GateError::crash("the base's worktree: git worktree add timed out")),
+        }
+    }
+
+    fn path(&self) -> &Path {
+        &self.real
+    }
+}
+
+impl Drop for BaseTree<'_> {
+    fn drop(&mut self) {
+        let remove: Vec<String> = ["git", "worktree", "remove", "--force"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .chain([self.path().display().to_string()])
+            .collect();
+        let _ = self.runner.run(&remove, &self.repo, GIT_TIMEOUT);
+        let prune: Vec<String> = ["git", "worktree", "prune"].iter().map(|s| (*s).to_owned()).collect();
+        let _ = self.runner.run(&prune, &self.repo, GIT_TIMEOUT);
     }
 }
