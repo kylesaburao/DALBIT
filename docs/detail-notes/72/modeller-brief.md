@@ -40,6 +40,13 @@ judge reviews your renders and you fix its notes until it finds no major or mino
   "GreenBottle", never a drink, alcohol or brand word.
 - Values: read every size from the dump or Kit; no copied literal unless you say why next to it.
 
+## Moving items are one unit (rules.md "Building in the place")
+An item that moves at run time (held food, a grill piece, a bottle being poured, a tray) is one welded unit moved by
+its root: the runtime moves the model's PrimaryPart and everything rides on welds. Never build an item so the runtime
+must reposition its meshes one by one; a part that moves on its own (a strip leaving a meat plate, a nested
+Chopsticks model) is its own nested model with its own root, moved whole. Stages swap meshes; they never animate
+sub-parts into place.
+
 ## Outputs and report
 - Modules in `tools/meshes/table/<item_id>.py` (and a family helper `table/_<family>.py` if several items share
   forms; ask before changing `_kit.py`, the kit's file: message builder meshes).
