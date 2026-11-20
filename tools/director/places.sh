@@ -1,15 +1,16 @@
 #!/bin/zsh
 # The director's Rojo serves, the main auto-pull and served checkout moves (docs/ops/rojo.md explains the rules).
-#   places.sh serve <port>...   start a serve per port (34872 also starts the main auto-pull), verify each answers
+#   places.sh serve <port>...   start a serve per port (34872 also starts the main auto-pull and the main watcher,
+#                               mwatch), verify each answers
 #                               200 and pins its own placeId; then the user presses Connect in each place
 #   places.sh move <port> <sha> run the folder check and the project-file check; on a pass, detach the checkout
 #                               at <sha>, verify the serve answers, then run the disk side of the Source-size check
 #                               (msizes, docs/ops/rojo.md "Rojo quirks"), which prints its TSV and the compare
 #                               command for the place side; on a fail, print why and move nothing
-#   places.sh status            every serve and the auto-pull: pid, HTTP code, checkout HEAD; the dashboard's line; the
+#   places.sh status            every serve, the auto-pull and the watcher: pid, HTTP code, checkout HEAD; the dashboard's line; the
 #                               hold's line, if any
-#   places.sh stop              run a final `mcheck flush` and stop the dashboard, then stop every serve and the
-#                               auto-pull (close-up only, docs/PAUSE.md)
+#   places.sh stop              run a final `mcheck flush` and stop the dashboard, then stop every serve, the
+#                               auto-pull and the watcher (close-up only, docs/PAUSE.md)
 #   places.sh hold <suite>... [--reason <text>] [--regen <tag>]
 #                               set the machine-wide hold (docs/BUILDER.md "Heavy runs" item 3), replacing any: each
 #                               name must match a suite as run_suites' --only matches; --regen is the tag
@@ -28,8 +29,9 @@ ROOT=${MAIN:h}
 LOGS=/private/tmp/moonlight-director
 mkdir -p $LOGS
 SIZES=${0:A:h}/../rs/bin/msizes  # the Source-size check, this checkout's wrapper (tools/rs/README.md "msizes")
+WATCHER=${0:A:h}/../rs/bin/mwatch  # the main watcher, this checkout's wrapper (tools/rs/README.md "mwatch"); it runs in $MAIN
 SIZES_TSV=sizes  # its disk TSV in $LOGS: <this>-<port>-<short sha>.tsv
-USAGE_LINES=2,24  # the header's command lines, printed for an unknown command
+USAGE_LINES=2,25  # the header's command lines, printed for an unknown command
 
 # hold.py's HOLD_FILE, HOLD_FILE_ENV and KEY_* names
 HOLD_FILE_DEFAULT=/private/tmp/moonlight-hold.json
@@ -103,6 +105,9 @@ serve() {
       (cd $MAIN && nohup zsh -c 'while true; do git fetch -q origin main && git merge -q --ff-only origin/main; sleep 15; done' \
         > $LOGS/autopull.log 2>&1 & echo $! > $LOGS/autopull.pid)
     fi
+    if [[ $p == 34872 ]] && ! { [[ -f $LOGS/mwatch.pid ]] && kill -0 $(<$LOGS/mwatch.pid) 2>/dev/null }; then
+      (cd $MAIN && nohup $WATCHER > $LOGS/mwatch.log 2>&1 & echo $! > $LOGS/mwatch.pid)
+    fi
   done
   sleep 3
   for p in "$@"; do
@@ -148,6 +153,11 @@ status() {
     echo "autopull: pid $(<$LOGS/autopull.pid) $(kill -0 $(<$LOGS/autopull.pid) 2>/dev/null && echo up || echo down)"
   else
     echo "autopull: none"
+  fi
+  if [[ -f $LOGS/mwatch.pid ]]; then
+    echo "mwatch: pid $(<$LOGS/mwatch.pid) $(kill -0 $(<$LOGS/mwatch.pid) 2>/dev/null && echo up || echo down)"
+  else
+    echo "mwatch: none"
   fi
   dash_line
   [[ -f $HOLD ]] && ${HOLD_READER[@]}
@@ -253,9 +263,9 @@ stop() {
   local f
   dash_flush
   dash_stop
-  for f in $LOGS/rojo-*.pid(N) $LOGS/autopull.pid(N); do
-    # kill only a live serve or auto-pull: a pid file from an old session may name a reused pid
-    if ps -p $(<$f) -o command= 2>/dev/null | grep -qE 'rojo serve|git fetch -q origin main|autopull'; then
+  for f in $LOGS/rojo-*.pid(N) $LOGS/autopull.pid(N) $LOGS/mwatch.pid(N); do
+    # kill only a live serve, auto-pull or watcher: a pid file from an old session may name a reused pid
+    if ps -p $(<$f) -o command= 2>/dev/null | grep -qE 'rojo serve|git fetch -q origin main|autopull|mwatch'; then
       kill $(<$f); echo "stopped ${f:t:r}"
     fi
     rm -f -- $f
