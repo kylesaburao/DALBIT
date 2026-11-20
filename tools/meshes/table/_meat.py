@@ -113,7 +113,7 @@ STYLES = {
         "look": {"fat_tint": (1.0, 0.86, 0.84), "fat_edge": (0.74, (0.2, 0.95)), "lean_mottle": (18.0, 0.8)},
         # the fat's edges blurred into the lean (fat_soft: blur studs, pull toward the lean), broader mottling
         "strip_look": {"fat_soft": (0.005, 0.8), "lean_mottle": (10.0, 0.68), "halo": 0.06},
-        "laid": (1.16, 0.06, 7.0),
+        "laid": (1.04, 0.1, 9.0),
     },
     ("thick", "Beef"): {  # a marbled rib cut: fine branching lace through the lean, a fat cap
         "ribbons": None,
