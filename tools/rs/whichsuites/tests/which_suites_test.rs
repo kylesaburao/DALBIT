@@ -1,14 +1,15 @@
 //! which_suites on a small fixture tree, each test named for the failure it catches, plus one read of the real
-//! numerics README and manifest and of the real show data.
+//! numerics README and manifest, of the real show data and of what selects the numerics' freshness check.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use whichsuites::analyze::{Analysis, Tier, analyze};
+use whichsuites::buildread::NUMERICS_GENERATOR;
 use whichsuites::consts::{BUNDLE_RUNNER, FULL_ONLY, FULL_SUITE_FILES, KIT_SOURCE_FILE, ONLY, RUN_LINE};
 use whichsuites::consts::{NUMERICS_MANIFEST, NUMERICS_README, NUMERICS_SHOW_INPUTS};
-use whichsuites::consts::{RUST_CHECK, RUST_TOOLS_PREFIX};
+use whichsuites::consts::{RUST_CHECK, RUST_TOOLS_PREFIX, SHOW_KIT_READER};
 use whichsuites::disk::Disk;
 use whichsuites::hold::{self, Hold, VERDICT_LANDS, VERDICT_WAITS, WAITS_FULL};
 use whichsuites::holdreport::{
@@ -804,4 +805,33 @@ fn only_the_shared_runners_ask_for_the_full_suite() {
         FULL_SUITE_FILES.contains(&BUNDLE_RUNNER),
         "the bundle runner is one of them"
     );
+}
+
+/// On the real tree, the numerics generator and each show input select the scene numerics' freshness check
+/// (SHOW_KIT_READER) by its own script: its `CRATE=` line reads the numerics crate, and it names each show input.
+/// Catches a generator move or a show input the check no longer reads.
+#[test]
+fn the_numerics_generator_and_the_show_inputs_select_prepared_freshness() {
+    let repo = repo();
+    let git = whichsuites::git::Git::new(std::path::Path::new(&repo));
+    let listed = git
+        .checked(&["ls-files", "--cached", "--others", "--exclude-standard"])
+        .unwrap();
+    let files: Vec<String> = listed.lines().map(str::to_owned).collect();
+    let disk = Disk::new(&repo);
+    let tree = Tree::new(&disk, &files);
+    let p = Patterns::new().unwrap();
+    let script = whichsuites::discover::suite_script(SHOW_KIT_READER);
+    let cmd = format!("sh {script}");
+    assert_eq!(whichsuites::discover::suite_name(&p, &cmd), SHOW_KIT_READER);
+    let suite_list = [(SHOW_KIT_READER.to_owned(), cmd)];
+    let (inputs, _) = read_numerics(&tree, &p).unwrap().unwrap();
+    assert!(!inputs.is_empty(), "no show inputs read");
+    for changed in std::iter::once(NUMERICS_GENERATOR.to_owned()).chain(inputs) {
+        let result = analyze(&tree, &p, &suite_list, std::slice::from_ref(&changed), None);
+        assert!(
+            result.picks.iter().any(|pick| pick.name == SHOW_KIT_READER),
+            "{changed} leaves out {SHOW_KIT_READER}"
+        );
+    }
 }
