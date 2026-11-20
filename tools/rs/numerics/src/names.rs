@@ -11,11 +11,9 @@ pub const MANIFEST: &str = "docs/detail-notes/45-precomputed-shows/tools/numeric
 /// The show data files the check compares, one path per line (the list's one home).
 pub const SHOW_INPUTS: &str = "docs/detail-notes/45-precomputed-shows/tools/show_inputs.txt";
 /// The files besides the closure's that the manifest's `dependencies` records for the numerics tools: the compiler's
-/// runner, the Kit read tracer, and the Python generator's own files.
-pub const NUMERICS_FILES: [&str; 4] = [
+/// runner and the Kit read tracer.
+pub const NUMERICS_FILES: [&str; 2] = [
     "docs/detail-notes/45-precomputed-shows/tools/extract_numerics.luau",
-    "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py",
-    "docs/detail-notes/45-precomputed-shows/tools/kit_reads.py",
     "studio/club/tests/KitReads.luau",
 ];
 /// The key of the Kit reads' digest in `dependencies`: Kit's entry file and this suffix.
