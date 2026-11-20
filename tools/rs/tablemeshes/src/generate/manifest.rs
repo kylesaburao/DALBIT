@@ -18,6 +18,9 @@ pub const SCHEMA: u32 = 1;
 /// A liquid mesh's role.
 pub const LIQUID_ROLE: &str = "liquid";
 
+/// The key of a manifest's `variant` that lists the item's length family.
+pub const LENGTHS_KEY: &str = "lengths";
+
 /// A table item's manifest keys a finish's manifest has none of.
 const ITEM_ONLY_KEYS: [&str; 2] = ["schema", "select"];
 
@@ -143,6 +146,16 @@ pub struct KeepEntry {
     pub show: bool,
 }
 
+/// One member of a length family (a held grill piece's `_short`, `_mid` and `_long`): the item and the share of its
+/// cut's length it shows. The other fields of the manifest's entry are the Blender side's.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Length {
+    /// The item id.
+    pub id: String,
+    /// The fraction of the cut's length.
+    pub share: f64,
+}
+
 /// One item's manifest.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct Manifest {
@@ -153,6 +166,9 @@ pub struct Manifest {
     /// What picks the item at run time; at least one.
     #[serde(default)]
     pub select: Vec<Selector>,
+    /// The Blender side's description of the item (a name, or an object); only its `lengths` are read ([`Self::lengths`]).
+    #[serde(default)]
+    pub variant: serde_json::Value,
     /// Each upload once.
     pub meshes: Vec<MeshEntry>,
     /// The stages in the dump's order.
@@ -180,6 +196,7 @@ impl Manifest {
         if self.select.is_empty() {
             return Err("no select: export it again from a dump whose items have selectors".to_owned());
         }
+        self.lengths()?;
         for mesh in &self.meshes {
             // the runtime takes a liquid's full height from its box (FoodMeshRules.placement), as setFill scales it
             if mesh.role == LIQUID_ROLE && mesh.full_h.is_some_and(|h| h != mesh.size[0]) {
@@ -210,6 +227,24 @@ impl Manifest {
             }
         }
         Ok(())
+    }
+
+    /// The item's length family from `variant.lengths`, by share (then id); empty for an item without one. A share that
+    /// is not a positive finite number, or an id listed twice, is an error.
+    pub fn lengths(&self) -> Result<Vec<Length>, String> {
+        let Some(list) = self.variant.get(LENGTHS_KEY) else {
+            return Ok(Vec::new());
+        };
+        let mut lengths: Vec<Length> =
+            serde_json::from_value(list.clone()).map_err(|e| format!("variant.{LENGTHS_KEY}: {e}"))?;
+        if let Some(bad) = lengths.iter().find(|l| !(l.share.is_finite() && l.share > 0.0)) {
+            return Err(format!("variant.{LENGTHS_KEY}: {} has share {}", bad.id, bad.share));
+        }
+        lengths.sort_by(|a, b| a.share.total_cmp(&b.share).then_with(|| a.id.cmp(&b.id)));
+        if let Some(pair) = lengths.windows(2).find(|w| w[0].id == w[1].id) {
+            return Err(format!("variant.{LENGTHS_KEY}: {} is listed twice", pair[0].id));
+        }
+        Ok(lengths)
     }
 
     /// The mesh named `name`.
@@ -371,6 +406,45 @@ mod tests {
         let why = Manifest::parse(&none, "x").err().unwrap_or_default();
         assert!(why.contains("no select"), "{why}");
         assert!(Manifest::parse(&GOOD.replace(r#""Food":1"#, r#""Food":[1]"#), "x").is_err());
+    }
+
+    const FAMILY: &str = r#""variant":{"cut":"thick","lengths":[
+        {"id":"x_long","length":"long","share":0.4},{"id":"x","length":"mid","share":0.25},
+        {"id":"x_short","length":"short","share":0.1}],"share":0.25},"#;
+
+    #[test]
+    fn a_length_family_reads_sorted_by_share_and_an_item_without_one_has_none() {
+        let with = GOOD.replace(r#""variant":null,"#, FAMILY);
+        let m = Manifest::parse(&with, "x").unwrap_or_else(|e| panic!("{e}"));
+        let lengths = m.lengths().unwrap_or_default();
+        let ids: Vec<&str> = lengths.iter().map(|l| l.id.as_str()).collect();
+        assert_eq!(ids, ["x_short", "x", "x_long"]);
+        assert_eq!(lengths[1].share, 0.25);
+        for variant in [
+            r#""variant":null,"#,
+            r#""variant":"Soju","#,
+            r#""variant":{"cut":"thick"},"#,
+        ] {
+            let plain =
+                Manifest::parse(&GOOD.replace(r#""variant":null,"#, variant), "x").unwrap_or_else(|e| panic!("{e}"));
+            assert_eq!(plain.lengths(), Ok(Vec::new()), "{variant}");
+        }
+    }
+
+    #[test]
+    fn a_length_family_with_a_bad_share_or_a_repeated_id_is_refused() {
+        let with = GOOD.replace(r#""variant":null,"#, FAMILY);
+        let zero = with.replace(r#""share":0.1}"#, r#""share":0}"#);
+        assert!(Manifest::parse(&zero, "x").err().unwrap_or_default().contains("share"));
+        let twice = with.replace(r#""id":"x_short""#, r#""id":"x""#);
+        assert!(
+            Manifest::parse(&twice, "x")
+                .err()
+                .unwrap_or_default()
+                .contains("listed twice")
+        );
+        let no_id = with.replace(r#""id":"x_short","#, "");
+        assert!(Manifest::parse(&no_id, "x").is_err());
     }
 
     #[test]

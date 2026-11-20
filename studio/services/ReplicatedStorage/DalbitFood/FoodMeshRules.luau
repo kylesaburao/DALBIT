@@ -12,7 +12,7 @@
 --                                         FoodDrinks.setFill moves (a RelCF each)
 --   FoodMeshRules.stageFor(item, attrs, ctx) -> (stage?, changeAt?)
 --       the stage the attributes select: the stage of the item's driver with the smallest value at or above the
---       amount left, else its largest. The amount: a dish's portions left (FoodActRules.portionsLeft by Level and
+--       amount left (within the generated table's number precision, so a third's 0.333333 holds a Fill of 1/3), else its largest. The amount: a dish's portions left (FoodActRules.portionsLeft by Level and
 --       DishLeft; whole without a Level), a stew pot's spoonfuls now (Stew.spoons; full without its Stew attributes),
 --       a glass's or bottle's Fill (1 without one), the bites left (ctx.names.bitesLeft; whole without one), the
 --       pieces left (whole without Pieces). So a vessel shows its finished stage only at Fill 0, and an item missing a
@@ -24,6 +24,9 @@
 --       match (no reason: a parts-only entry), or with the reason when two items match alike. An Edit-time prop that
 --       looks as a live item does is a selector of that item whose recipe is its prop id, with no attrs: it has no
 --       entry attributes, so stageFor shows the item's full stage
+--   FoodMeshRules.nearestLength(item, share) -> string?   the id of the item's `lengths` whose share is nearest `share` (a
+--       tie to the longer): the item of a length family (a held grill piece's short, mid and long) a piece of that share
+--       of its cut dresses as; nil for an item with no lengths
 --   FoodMeshRules.uploads(item) -> { Mesh }              each upload once (by name), in stage order: what the build makes
 --   FoodMeshRules.parts(item) -> { Part }                every part a meshed model holds: each placement (upload, nested
 --       model, frame) once, with the stages it shows at, in stage order. A model holds every stage's parts and a stage
@@ -32,8 +35,8 @@
 --       one attribute value (STAGE_SEP between names) and whether it shows at a stage
 --   FoodMeshRules.placement(mesh) -> Placement           where one mesh of a stage stands and what it carries
 --   FoodMeshRules.components(frame) -> { number }        a Frame as CFrame.new's 12 components (position, rotation by row)
--- Types: Vec, Frame, Maps, Look, Mesh, Stage, Keep, Value, Selector, Item, FinishMesh, Finish, Names, Context, Index,
--- Part, Placement. Finish and FinishMesh type FoodMeshes.Finishes (the cosmetics' finishes, brief 74 items 36 and 38):
+-- Types: Vec, Frame, Maps, Look, Mesh, Stage, Keep, Value, Selector, Length, Item, FinishMesh, Finish, Names, Context,
+-- Index, Part, Placement. Finish and FinishMesh type FoodMeshes.Finishes (the cosmetics' finishes, brief 74 items 36 and 38):
 -- a catalogue finish's meshes in item units along its unit part, which the Edit-time templates build; no stage, role or
 -- selector, so none of the rules above reads them.
 -- Values: Kit.Food.Models.Levels (ctx.levels), Kit.Food.Stew (ctx.stew), the attribute names (ctx.names: Kit.Food.Detail
@@ -68,6 +71,9 @@ local ROLE = FoodMeshRules.ROLE
 FoodMeshRules.TINTED = table.freeze({ [ROLE.Tone] = true, [ROLE.Fat] = true, [ROLE.Sear] = true })
 FoodMeshRules.RIDES = table.freeze({ [ROLE.Liquid] = true, [ROLE.Rider] = true })
 
+-- half a unit of the generated table's last decimal: `tablemeshes gen` writes every number rounded to 6 digits after the
+-- point (tools/rs/tablemeshes/src/dump/canon.rs FRACTION_DIGITS), so a stage value is off its true amount by up to this
+local VALUE_TOLERANCE = 0.5e-6
 -- the stage name's prefix and its amount
 local STAGE_PATTERN = "^(%a+)(%d+)$"
 -- between the stage names of a part's stages attribute (stage names are letters and digits)
@@ -100,12 +106,15 @@ export type Keep = { name: string, path: { string }, show: boolean }
 export type Value = string | number | boolean
 -- an entry of `recipe` whose attributes equal `attrs` and leave every name in `absent` unset
 export type Selector = { recipe: string, attrs: { [string]: Value }, absent: { string } }
+-- one item of a length family: its id and the share of its cut's length it shows
+export type Length = { id: string, share: number }
 export type Item = {
 	select: { Selector },
 	order: { string }, -- the stage names, fullest first
 	stages: { [string]: Stage },
 	models: { [string]: Frame }, -- each nested Model's pivot, by path
 	keep: { Keep },
+	lengths: { Length }?, -- the family it belongs to, by share (every item of the family lists all of it); nil for any other
 }
 -- one mesh of a cosmetic finish: its box (`size`) and place (`cf`: the box's centre as `pos`, an identity `rot`) are item
 -- units in the unit part's frame, the part's long axis along `axis`; multiply lengths by the Finish's `studs`
@@ -207,7 +216,7 @@ function FoodMeshRules.stageFor(item: Item, attrs: { [string]: any }, ctx: Conte
 	local best, bestValue, top, topValue = nil, math.huge, names[1], -math.huge
 	for _, name in names do
 		local value = item.stages[name].value
-		if value >= left and value < bestValue then
+		if value + VALUE_TOLERANCE >= left and value < bestValue then
 			best, bestValue = name, value
 		end
 		if value > topValue then
@@ -279,6 +288,22 @@ function FoodMeshRules.itemFor(index: Index, recipe: string, attrs: { [string]: 
 		return nil, recipe .. " matches two items alike, from " .. best.id
 	end
 	return best.id, nil
+end
+
+function FoodMeshRules.nearestLength(item: Item, share: number): string?
+	local family = item.lengths
+	if family == nil then
+		return nil
+	end
+	local nearest: Length? = nil
+	local nearestGap = math.huge
+	for _, length in family do
+		local gap = math.abs(length.share - share)
+		if gap < nearestGap or (gap == nearestGap and nearest ~= nil and length.share > nearest.share) then
+			nearest, nearestGap = length, gap
+		end
+	end
+	return if nearest ~= nil then nearest.id else nil
 end
 
 function FoodMeshRules.uploads(item: Item): { Mesh }

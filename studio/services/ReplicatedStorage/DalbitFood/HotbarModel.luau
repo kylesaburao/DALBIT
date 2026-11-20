@@ -5,7 +5,8 @@
 -- what the server shows: food smaller after a bite, a glass's drink lower after a sip (answer 53). A portion tool (its
 -- copy rides a utensil: a part carries deps.utensil) shows its item's MENU model instead, deps.menu(the Tool's Name, its
 -- item key), when the item has one (HotbarItem.menuPicture; answer 146), else its own copy. It is drawn again (once a
--- frame at most, deferred) whenever the Tool's parts or attributes change.
+-- frame at most, deferred) whenever the Tool's parts or attributes change, or a dressed model in it shows another stage
+-- (its deps.stage attribute: a bite's restage only shows and hides its meshes).
 -- Still at the three-quarter view; it turns while `turn(true)` holds (the slot's hover, a finger on it), one
 -- RenderStepped connection alive only then, and never for a player with reduce motion on (Kit.Motion.ReduceMotion).
 -- The copy keeps only what draws: every BasePart of the Tool that isn't fully clear and isn't its utensil (a part with
@@ -22,6 +23,7 @@
 --       deps.reduceMotion   Kit.Motion.ReduceMotion, the attribute's name
 --       deps.utensil        Kit.Food.Tools.UtensilAttribute, the attribute that marks a part left out
 --       deps.held           Kit.Food.Eat.HeldName, the name of the Tool's held copy (its pivot is the item's frame)
+--       deps.stage          Kit.Food.Mesh.StageAttribute, the stage a dressed model in the Tool shows
 --       deps.menu(key)      the MENU model of the item with that key, a new copy each call (nil: the item has none)
 --       deps.onBuilt(has)   called after each copy: whether the Tool had anything to draw (the slot shows a glyph if not)
 --   model.show(tool)        copies `tool` now and follows its changes (replacing any Tool shown before)
@@ -64,6 +66,7 @@ export type Deps = {
 	reduceMotion: string,
 	utensil: string,
 	held: string,
+	stage: string,
 	menu: (key: string) -> Model?,
 	onBuilt: (has: boolean) -> (),
 }
@@ -140,6 +143,7 @@ function HotbarModel.new(picture: Frame, deps: Deps): Picture
 	local C = deps.view
 	local scope = Scope.new() -- the model's whole life
 	local watching = Scope.new() -- the shown Tool's signals
+	local staged = Scope.new() -- the stage signals of the dressed models in the Tool as last drawn
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Name = NAMES.View
 	viewport.BackgroundTransparency = CLEAR
@@ -162,6 +166,8 @@ function HotbarModel.new(picture: Frame, deps: Deps): Picture
 	local stepping: RBXScriptConnection? = nil
 	local warned: Warned = { box = false }
 
+	local rebuild: () -> ()
+
 	local function aim()
 		if centre == nil then
 			return
@@ -170,7 +176,24 @@ function HotbarModel.new(picture: Frame, deps: Deps): Picture
 		camera.CFrame = CFrame.lookAt((centre :: CFrame) * Vector3.new(x, y, z), (centre :: CFrame).Position)
 	end
 
-	local function rebuild()
+	local function queue()
+		if not queued then
+			queued = true
+			task.defer(rebuild)
+		end
+	end
+
+	-- each dressed model in the Tool (one carrying deps.stage) draws again when its stage changes
+	local function watchStages(shown: Tool)
+		staged:clean()
+		for _, d in shown:GetDescendants() do
+			if d:IsA(CLASS.Model) and d:GetAttribute(deps.stage) ~= nil then
+				staged:add(d:GetAttributeChangedSignal(deps.stage):Connect(queue))
+			end
+		end
+	end
+
+	rebuild = function()
 		queued = false
 		if copy ~= nil then
 			copy:Destroy()
@@ -178,8 +201,10 @@ function HotbarModel.new(picture: Frame, deps: Deps): Picture
 		end
 		local shown = tool
 		if shown == nil or shown.Parent == nil then
+			staged:clean()
 			return
 		end
+		watchStages(shown)
 		local made, at, size, portion = build(shown, deps.utensil, deps.held, warned)
 		local menu = HotbarItem.menuPicture(portion, shown.Name, deps.menu)
 		if menu ~= nil then
@@ -195,13 +220,6 @@ function HotbarModel.new(picture: Frame, deps: Deps): Picture
 			aim()
 		end
 		deps.onBuilt(made ~= nil)
-	end
-
-	local function queue()
-		if not queued then
-			queued = true
-			task.defer(rebuild)
-		end
 	end
 
 	local model = {} :: Picture
@@ -242,6 +260,7 @@ function HotbarModel.new(picture: Frame, deps: Deps): Picture
 	function model.destroy()
 		model.turn(false)
 		watching:clean()
+		staged:clean()
 		tool = nil
 		scope:clean()
 	end

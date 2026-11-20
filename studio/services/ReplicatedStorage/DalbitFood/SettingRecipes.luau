@@ -10,7 +10,9 @@
 --
 -- An entry's attributes (TableItems): Pivot (a CFrame, the piece's foot, turned as Kit.yaw turns a plan yaw), Seed,
 -- FlairId. The plate, the banchan and the place glass are FoodModels' recipes (Plate, Banchan, SojuGlass; builder2's,
--- wearing their own flair).
+-- wearing their own flair). Each full is dressed with its recipe's meshes before any flair (FoodMeshModels.dress, brief
+-- 72; docs/detail-notes/72/runtime-switch.md section 2.2): the Chopsticks flair replaces the nested Chopsticks model,
+-- which holds the chopsticks' meshes.
 --   SettingRecipes.register(TableDetail)   defines the recipes above with TableDetail.define
 --   SettingRecipes.recipes                 recipe -> { full, simple, update } (as defined)
 -- ModuleScript at ReplicatedStorage.DalbitFood.SettingRecipes. Mirror of
@@ -21,12 +23,21 @@ local here = script.Parent
 local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
 local SettingModels = require(here:WaitForChild("SettingModels"))
 local TableItems = require(here:WaitForChild("TableItems"))
+local FoodMeshModels = require("./FoodMeshModels")
 
 local SettingRecipes = {}
 
 local S = Kit.Food.Setting
 local V = S.Pieces
 local PROP = { decor = true, CastShadow = false }
+-- the recipes' names (the generated FoodMeshes' selectors name the same)
+local RECIPE = table.freeze({ Utensils = "Utensils", Dish = "Dish", ToolRest = "ToolRest", Basket = "Basket" })
+
+-- a constructor's model dressed with its recipe's meshes where they are ready (else its parts stay)
+local function dressed(model: Model, recipe: string, attrs): Model
+	FoodMeshModels.dress(model, recipe, attrs)
+	return model
+end
 
 -- an entry's pivot as the plan's (x, y, z) and yaw, as the constructors take them
 local planOf = TableItems.planOf
@@ -45,8 +56,16 @@ end
 
 -- one plain part: a box (sx along, sy up, sz across) or, with cylinder, a vertical cylinder of radius sx and height sy;
 -- standing on the pivot
-local function one(parent: Instance, name: string, pivot: CFrame, sx: number, sy: number, sz: number, finish,
-	cylinder: boolean?): Model
+local function one(
+	parent: Instance,
+	name: string,
+	pivot: CFrame,
+	sx: number,
+	sy: number,
+	sz: number,
+	finish,
+	cylinder: boolean?
+): Model
 	local m = Instance.new("Model")
 	m.Name = name
 	local p = Instance.new("Part")
@@ -69,10 +88,11 @@ end
 local function define(TableDetail)
 	local simple = S.Simple
 	local recipes = {}
-	recipes.Utensils = {
+	recipes[RECIPE.Utensils] = {
 		full = function(parent, attrs)
 			local x, y, z, yaw = planOf(attrs.Pivot)
 			local built = SettingModels.utensils(parent, x, y, z, yaw)
+			dressed(built.model, RECIPE.Utensils, attrs)
 			flairOver(TableDetail, "Chopsticks", attrs, built.chopsticks)
 			return built.model
 		end,
@@ -80,30 +100,30 @@ local function define(TableDetail)
 			return nil
 		end,
 	}
-	recipes.Dish = {
+	recipes[RECIPE.Dish] = {
 		full = function(parent, attrs)
 			local x, y, z, yaw = planOf(attrs.Pivot)
-			return SettingModels.dish(parent, x, y, z, yaw, attrs.Seed).model
+			return dressed(SettingModels.dish(parent, x, y, z, yaw, attrs.Seed).model, RECIPE.Dish, attrs)
 		end,
 		simple = function(parent, attrs)
 			local along = SettingModels.half("Dish")
 			return one(parent, "Dish", attrs.Pivot, along, V.Dish.H, 0, simple.Dish, true)
 		end,
 	}
-	recipes.ToolRest = {
+	recipes[RECIPE.ToolRest] = {
 		full = function(parent, attrs)
 			local x, y, z, yaw = planOf(attrs.Pivot)
-			return SettingModels.tools(parent, x, y, z, yaw).model
+			return dressed(SettingModels.tools(parent, x, y, z, yaw).model, RECIPE.ToolRest, attrs)
 		end,
 		simple = function(parent, attrs)
 			local r = V.ToolRest
 			return one(parent, "ToolRest", attrs.Pivot, r.L, r.T + r.Lip, r.W, simple.ToolRest)
 		end,
 	}
-	recipes.Basket = {
+	recipes[RECIPE.Basket] = {
 		full = function(parent, attrs)
 			local x, y, z, yaw = planOf(attrs.Pivot)
-			return SettingModels.basket(parent, x, y, z, yaw, attrs.Seed).model
+			return dressed(SettingModels.basket(parent, x, y, z, yaw, attrs.Seed).model, RECIPE.Basket, attrs)
 		end,
 		simple = function(parent, attrs)
 			local b = V.Basket

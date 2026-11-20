@@ -17,6 +17,12 @@
 -- registers a slot's builder later (TableDetail.flair, after the first scan), every entry whose build asked for that
 -- slot is built again, so it wears the flair (a Cup on a glass, a Plate on a plate, the setting's slots alike).
 -- The recipes: FoodRecipes', and builder1's SettingRecipes when ReplicatedStorage.DalbitFood has it.
+-- Meshes (brief 72; docs/detail-notes/72/runtime-switch.md section 2.4): an entry whose item's meshes are ready
+-- (FoodMeshModels.ready) is built full at every distance and never flips near and far, and its recipe's update shows
+-- every change it can; a meshed stew pot that simmers shows its next spoonful at the time restage gives (restaged, not
+-- rebuilt). A grill piece whose meat is meshed (Kit.Food.Mesh.SlabRecipe on the slab's attributes) gets its meat at
+-- every distance, as its table's near pieces do. The templates are place content present before this runs, so no item
+-- becomes ready later in the session.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.TableDetailClient. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/TableDetailClient.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -27,8 +33,10 @@ local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild(
 local TableDetail = require(folder:WaitForChild("TableDetail"))
 local TableItems = require(folder:WaitForChild("TableItems"))
 local FoodRecipes = require(folder:WaitForChild("FoodRecipes"))
+local FoodMeshModels = require("./FoodMeshModels")
 
 local D, E = Kit.Food.Detail, Kit.Food.Eat
+local SLAB_RECIPE = Kit.Food.Mesh.SlabRecipe
 local A = D.Attr
 local GRILL_ATTR = require(folder:WaitForChild("Grill")).ATTR
 local PIECE_ID, PIECE_LENGTH = GRILL_ATTR.Id, GRILL_ATTR.Length
@@ -70,7 +78,8 @@ local perEntry: { [string]: boolean } = {}
 local lastAt: Vector3?, lastFloor: string? = nil, nil
 
 -- ---------------------------------------------------------------- entries
--- entry -> { entry, key, id, model, dirty, full, pivot, unit, slots (the flair slots its build asked for) }
+-- entry -> { entry, key, id, model, dirty, full, meshed (its item's meshes ready), timer (a simmering pot's next
+-- spoonful), pivot, unit, slots (the flair slots its build asked for) }
 local records: { [Instance]: any } = {}
 local nextId = 0
 
@@ -99,11 +108,29 @@ local function stamp(model: Instance, key: string, id: string)
 end
 
 local function drop(rec)
+	if rec.timer then
+		task.cancel(rec.timer)
+		rec.timer = nil
+	end
 	if rec.model then
 		TableDetail.untrack(rec.key, rec.model)
 		rec.model:Destroy()
 		rec.model = nil
 	end
+end
+
+-- a simmering pot's next spoonful shown at `changeAt` (the server's time), and the one after it
+local function nextStage(rec, changeAt: number?)
+	if changeAt == nil then
+		return
+	end
+	rec.timer = task.delay(math.max(0, changeAt - workspace:GetServerTimeNow()), function()
+		rec.timer = nil
+		local model = rec.model
+		if model and records[rec.entry] == rec then
+			nextStage(rec, FoodMeshModels.restage(model, TableItems.read(rec.entry)))
+		end
+	end)
 end
 
 local function build(rec)
@@ -119,7 +146,8 @@ local function build(rec)
 	if attrs[A.Held] == true or not def then
 		return
 	end
-	local fn = if rec.full then def.full else def.simple
+	rec.meshed = FoodMeshModels.ready(attrs[A.Recipe], attrs)
+	local fn = if rec.full or rec.meshed then def.full else def.simple
 	if not fn then
 		return
 	end
@@ -132,6 +160,9 @@ local function build(rec)
 		stamp(model, rec.key, entry.Name)
 		TableDetail.track(rec.key, model, entry)
 		rec.model = model
+		if rec.meshed then
+			nextStage(rec, FoodMeshModels.restage(model :: Model, attrs))
+		end
 	end
 end
 
@@ -162,7 +193,7 @@ local function changed(rec, name: string)
 		model:PivotTo(rec.entry:GetAttribute(A.Pivot))
 		return
 	end
-	if model and rec.full and name ~= A.Held and name ~= A.Recipe then
+	if model and (rec.full or rec.meshed) and name ~= A.Held and name ~= A.Recipe then
 		local def = TableDetail.recipe(rec.entry:GetAttribute(A.Recipe))
 		if def and def.update then
 			local ok, done = pcall(def.update, model, TableItems.read(rec.entry), name)
@@ -222,7 +253,8 @@ end
 local function slabBuild(rec)
 	slabDrop(rec)
 	local slab = rec.slab
-	if not near[rec.key] or not slab.Parent then
+	rec.meshed = FoodMeshModels.ready(SLAB_RECIPE, slab:GetAttributes())
+	if not (near[rec.key] or rec.meshed) or not slab.Parent then
 		return
 	end
 	local ok, model = pcall(FoodRecipes.onSlab, ownFolder(rec.key), slab)
@@ -318,7 +350,9 @@ local function tables(): ({ [string]: any }, { [string]: boolean }, { any })
 	if not root then
 		return out, entryKeys, folders
 	end
-	for _, pair in { { E.TablesFolder, "entries" }, { Kit.Food.Table.SettingsFolder, "entries" }, { E.GrillsFolder, "slabs" } } do
+	for _, pair in
+		{ { E.TablesFolder, "entries" }, { Kit.Food.Table.SettingsFolder, "entries" }, { E.GrillsFolder, "slabs" } }
+	do
 		local r = root:FindFirstChild(pair[1])
 		for _, f in if r then r:GetChildren() else {} do
 			table.insert(folders, { f, pair[2] })
@@ -364,7 +398,7 @@ local function scan()
 	nearEntry = TableDetail.scan(units, at, floor, nearEntry, D)
 	-- only an entry whose state swapped is built again
 	for _, rec in records do
-		if rec.full ~= nearOf(rec) then
+		if rec.full ~= nearOf(rec) and not rec.meshed then
 			build(rec)
 		end
 	end
@@ -376,7 +410,7 @@ local function scan()
 		swap[key] = true
 	end
 	for _, rec in slabs do
-		if swap[rec.key] and (rec.model ~= nil) ~= (near[rec.key] == true) then
+		if swap[rec.key] and (rec.model ~= nil) ~= (near[rec.key] == true or rec.meshed == true) then
 			slabBuild(rec)
 		end
 	end
