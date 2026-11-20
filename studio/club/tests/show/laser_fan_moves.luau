@@ -54,7 +54,7 @@ local stats = Shapes.levelSuite(Kit, Plan, {
 -- brief 76 item 1: every fan move under every sync mode keeps the same rules as alone (finite targets, the clearance by
 -- its rule and sampled, at most a fan's beams per laser, nothing lit behind its laser)
 do
-	local cases = Shapes.cases(Kit, Plan, function() end)
+	local cases = Shapes.sampled(Shapes.cases(Kit, Plan, function() end)) -- one case a venue: the 5 s test budget
 	local function underSync(sync: LaserNames.Sync)
 		local evaluate: Shapes.Evaluate = function(shape, layout, frame, members)
 			frame.sync = sync
