@@ -1,5 +1,6 @@
 """The tall glass (recipe TallGlass; MOONWATER, and LIGHTSTICK SODA in tall_glass_lightstick_soda): a slim straight
-glass taller than the highball, with a crescent moon of ice riding upright on the drink, its whole curve showing.
+glass taller than the highball, with a frosted white crescent moon of ice riding upright on the drink, turned to
+the front so its whole curve shows.
 Stages by fill (four sips): condensation to the level, thinning; the fizz clings inside the glass and films the
 surface, going flat; once sipped a rim smudge and drops on the drained wall; the crescent floats down with the level,
 thinner and rounder as it melts, and stands on the floor when the glass is empty; empty, a last film of the drink.
@@ -12,6 +13,7 @@ NAME = "SlimGlass"
 ITEM_ID = "tall_glass"
 KEY = "Tall"  # Kit.Food.Models' entry (FoodDrinks.tallGlass)
 FILM = "Violet"  # the last film's upload token for this item's drink
+BUBBLES = 0.25  # a gentle soda's fizz, a share of the bubble cells (the highball's is vs.FIZZ): denser reads as glitter
 # render framing only (centre in studs, width, azimuth, elevation)
 DETAILS = (
     ("the crescent", (0.0, 0.53, 0.0), 0.26, 0, 10),
@@ -21,4 +23,4 @@ DETAILS = (
 
 def build(ctx, film=FILM):
     """Every mesh of the item; `film` names its last film's upload (a drink variant passes its own)."""
-    return vs.straight_glass(ctx, KEY, film, fizzy=True)
+    return vs.straight_glass(ctx, KEY, film, bubbles=BUBBLES)

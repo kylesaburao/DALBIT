@@ -89,8 +89,10 @@ ICE_CANT = 20
 CRESCENT_STEPS = 24  # sections along the crescent of ice
 CRESCENT_SIDES = 16  # round each section
 CRESCENT_SQUARE = 3.0  # a fresh crescent's section: a superellipse this square (2 is an ellipse)
-CRESCENT_FLOAT = 0.05  # the share of a floating crescent's height under the drink: its foot just dips in, so the
-# opaque drink hides none of its curve (deeper, only its two horns show)
+CRESCENT_DIP = 0.3  # the share of the crescent's foot thickness dipped in the drink: the opaque drink hides none of
+# its curve (any deeper and only its two horns show)
+CRESCENT_YAW = 35.0  # degrees it turns about the axis from the parts' side-on plane, so the front views see its curve
+FROST = (0.45, -0.6, 0.55)  # a frosted moon of ice: its colour's value and saturation shifts, its roughness; opaque
 # ---- the footed vessels
 BOWL_RINGS = 28  # rings up a bowl's curve
 BOWL_EASE = 1.6  # rings crowd toward the bowl's foot, where it curves most
@@ -457,13 +459,21 @@ def celadon(ctx, finish, foot_top, inlay=None):
     return mat
 
 
-def ice(ctx, finish, seed=1):
+def ice(ctx, finish, seed=1, frost=False):
     """Ice in its finish: clear at its skin, clouded within, with fracture planes, trapped air and a melt-pitted
-    surface. See-through by the finish's Transparency (the runtime's)."""
+    surface. See-through by the finish's Transparency (the runtime's). frost: frosted white and matte (FROST), opaque
+    (its mesh is tagged without the finish, so the runtime gives it no Transparency)."""
     mat = ctx.material(finish).copy()
-    mat.name = "Ice_%s_%d" % (finish, seed)
-    ck.glassy(mat)
-    materials.principled(mat).inputs["Roughness"].default_value = ICE_ROUGH
+    mat.name = "Ice_%s_%d%s" % (finish, seed, "_frost" if frost else "")
+    b = materials.principled(mat)
+    if frost:
+        b.inputs["Alpha"].default_value = 1.0
+        mat.surface_render_method = "DITHERED"
+        ck.shift(mat, 1.0, value=FROST[0], sat=FROST[1])
+        b.inputs["Roughness"].default_value = FROST[2]
+    else:
+        ck.glassy(mat)
+        b.inputs["Roughness"].default_value = ICE_ROUGH
     ck.mottle(mat, UNIT, 18.0, 0.14, sat=-0.1)
     crack = ck.crackle(mat, UNIT, 28.0, 0.02, distortion=0.4)
     ck.shift(mat, ck.math_op(mat, "MULTIPLY", crack, 0.8), value=0.35, sat=-0.3)
@@ -816,33 +826,36 @@ def _crescent(name, cr, base_y, melt, square):
 
 
 def _crescents(ctx, cr, vessel, levels, first, finish):
-    """The crescent per stage: riding upright on the drink, only CRESCENT_FLOAT of it under the opaque surface,
-    falling with it and thinner as it melts; on the empty stage standing on the floor."""
+    """The crescent per stage, frosted white (ice frost): riding upright on the drink with only CRESCENT_DIP of its
+    foot in it, turned CRESCENT_YAW toward the front, falling with the level and thinner as it melts; on the empty
+    stage standing on the floor."""
     out = []
     rise = cr["R"] * (1 - math.cos(math.radians(cr["Half"])))  # its foot to its horns' tips
     for i, (stage, value, level) in enumerate(levels):
         melt = (1 - value / first) * ICE_MELT
         t_ = cr["T"] * (1 - melt)
         floor = vessel.floor + ICE_GAP + t_ / 2  # its centre line's foot when it stands on the floor
-        y = max(level - rise * CRESCENT_FLOAT, floor) if value > 0 else floor
+        y = max(level + t_ * (0.5 - CRESCENT_DIP), floor) if value > 0 else floor
         # never wider than the glass at its widest height (the parts' arc only just clears the top tier's wall)
         room = kit.radius_at(vessel.inner, y + cr["R"]) - ICE_GAP - t_ / 2
         shape = dict(cr, R=min(cr["R"], room))
         square = CRESCENT_SQUARE - (CRESCENT_SQUARE - 2.0) * (melt / ICE_MELT if ICE_MELT else 0.0)
         crescent = _crescent(ctx.mesh_name("Ice", level_token(stage)), shape, y, melt, square)
-        mesh = gw.assign(crescent, ice(ctx, finish, i + 1))
+        _to_world(crescent, mathutils.Matrix.Rotation(math.radians(CRESCENT_YAW), 4, "Z"))
+        mesh = gw.assign(crescent, ice(ctx, finish, i + 1, frost=True))
         out.append(ctx.tag(mesh, ROLE_SOLID, stages=[stage], maps=[MAP_COLOR, MAP_NORMAL],
-                           uniform={MAP_ROUGHNESS: ICE_ROUGH, MAP_METALNESS: 0.0}, finish=finish))
+                           uniform={MAP_ROUGHNESS: FROST[2], MAP_METALNESS: 0.0}))
     return out
 
 
 # ---------------------------------------------------------------- the glass overlays
 
-def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segments, rings, fizzy=False):
+def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segments, rings, bubbles=0.0):
     """Per stage, a cold glass's neutral overlay (what any drink in it leaves): condensation from the heel up to the
-    level, thinning as it warms; fizzy, bubbles clinging inside the wall up to the level and a film of them on the
-    drink's surface, going flat; once sipped, a smudge on the rim and drops on the drained wall; empty, a last low band
-    of condensation and drops down to the floor. Returns [(stage, [parts])]."""
+    level, thinning as it warms; with `bubbles` (a share of the bubble cells on a full glass, as FIZZ), bubbles
+    clinging inside the wall up to the level and a film of them on the drink's surface, going flat; once sipped, a
+    smudge on the rim and drops on the drained wall; empty, a last low band of condensation and drops down to the
+    floor. Returns [(stage, [parts])]."""
     bottom, top = levels[-1][2], levels[0][2]  # the empty and full levels of this item's drink mesh
     clear = rgb_of(ctx, finish)
     out = []
@@ -852,13 +865,13 @@ def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segmen
         dense = cold * max(value / first, LEFT)
         cond = gw.shell("Cond", vessel.outer, heel, cond_top, WET_OFF, rings=rings, segments=segments)
         parts.append(gw.assign(cond, look.condensation(ctx, finish, cond_top, dense, size, seed=i + 1)))
-        if fizzy and value > 0:
-            bubbles = FIZZ * (FLAT + (1 - FLAT) * value / first)
+        if bubbles and value > 0:
+            density = bubbles * (FLAT + (1 - FLAT) * value / first)
             wall = gw.shell("Fizz", vessel.inner, bottom, level, -WET_OFF, rings=rings, segments=segments)
-            parts.append(gw.assign(wall, fizz(ctx, finish, level, bubbles, seed=i * 3 + 1)))
+            parts.append(gw.assign(wall, fizz(ctx, finish, level, density, seed=i * 3 + 1)))
             film = gw.disc("FizzTop", kit.radius_at(vessel.inner, level) - FILL_GAP, level + WET_OFF, WET_OFF,
                            segments=segments)
-            parts.append(gw.assign(film, fizz(ctx, finish, None, min(bubbles * FIZZ_TOP, 1.0), seed=i * 3 + 2)))
+            parts.append(gw.assign(film, fizz(ctx, finish, None, min(density * FIZZ_TOP, 1.0), seed=i * 3 + 2)))
         if i > 0:
             band = vessel.outer[-1][1]
             lo = band - lip * SMUDGE[1]
@@ -874,13 +887,13 @@ def _glass_wet(ctx, vessel, heel, lip, finish, levels, first, cold, size, segmen
 
 # ---------------------------------------------------------------- the straight glasses
 
-def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS, fizzy=False, clear=0.0, cold=COLD_GLASS):
+def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS, bubbles=0.0, clear=0.0, cold=COLD_GLASS):
     """A straight glass of Kit.Food.Models[key] (Highball, Tall, Rocks): FoodDrinks.straightGlass's thick base, tapered
     wall and rolled rim as one turned glass (fluted round its base when `flutes`), its drink, its ice (cubes, or the
-    crescent), the glow stick when the dump stands one in it, a neutral overlay per stage (with the bubbles of a
-    `fizzy` drink, condensation as dense as `cold`) and the drink's last film. clear: the wall's colour moved this
-    share darker above the floor: the see-through glass lays its colour over the drink behind it, and the house glass's
-    pale colour greys a dark drink."""
+    crescent), the glow stick when the dump stands one in it, a neutral overlay per stage (a fizzy drink's bubbles,
+    `bubbles` of the cells as FIZZ; condensation as dense as `cold`) and the drink's last film. clear: the wall's
+    colour moved this share darker above the floor: the see-through glass lays its colour over the drink behind it,
+    and the house glass's pale colour greys a dark drink."""
     v = models(ctx, key)
     bottom, top = gw.span(ctx)
     r_top = v["R"] + v["LipR"]  # the rim's outside, as the parts lip ring reaches
@@ -923,7 +936,7 @@ def straight_glass(ctx, key, film, flutes=0, segments=SEGMENTS, fizzy=False, cle
 
     heel = vessel.outer[0][1]
     for stage, parts in _glass_wet(ctx, vessel, heel, v["LipT"], glass_finish, levels, first, cold, 1.0,
-                                   segments, gw.WALL_RINGS, fizzy=fizzy):
+                                   segments, gw.WALL_RINGS, bubbles=bubbles):
         out.append(_overlay(ctx, ctx.mesh_name("Wet", level_token(stage)), [stage], parts))
     out.append(_film(ctx, film, vessel.inner, vessel.floor, FILM_T, segments))
     return out
