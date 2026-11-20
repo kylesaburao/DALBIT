@@ -15,8 +15,12 @@ The player spawn there has no floor under it: Play briefs teleport the player on
   PASS; F4-06/F4-07 wiring not reachable from execute_luau (landed on offline tests; watch if it happens). Use quality's
   PlayKit server tools (q70-pk) for running server state in later Plays.
 - Dropped from batch1: B2 (`npc-clock/b2` e4c844260, PlanMemo): it also serves ECLIPSE crowd walks (beyond the house
-  scope) and a club rebuild doesn't clear it. Redo: scope the memo to house walks. Fix list: the ECLIPSE floor-150
-  waypoint near plan (184,170) where dancers stick (pre-existing, also in the 2026-11-06 raw Play log).
+  scope) and a club rebuild doesn't clear it. Redo: scope the memo to house walks. The B2 redo landed in batch2.
+- Floor-150 dancer stuck: not reproduced on main (dir6, 2026-11-19). The 2026-11-06 log's 44 floor-150 Stuck lines are
+  spread over the club floor (no single waypoint); most are DanceStint.walkBack spot walks (reach 1.5) giving up 1.6-6
+  studs short. Its "0 bodies within 4" is always 0 for the club (ECLIPSE's cfg has no CrowdFolders), so the log can't
+  show crowding. Evidence Play (playtest sonnet, TestPlace 20ae7a8ea, 5 min, 18-29 dancers): 0 floor-150 Stuck lines,
+  no stalled dancer. Closed; reopen with a live read (root Anchored, MoveDirection, parts within 3 studs) if it recurs.
 - batch2 landed 7b43d1cb9 (dir5, 2026-11-17; record in "batch2" below): f4-89, f4-1012, npcdebt2, skycar-join and the
   B2 redo. Their branches and worktrees are spent. test-budget landed at b61979a71 (dir6 checked it on main).
   ledge-open is on main; no-flip is folded in by food (GrillAnim.flip gone, FoodBus.GrillSeam on main).
@@ -39,8 +43,7 @@ The player spawn there has no floor under it: Play briefs teleport the player on
   npc-clock/test-budget` as a background job with a log (check with the director first if a Play is running);
   (2) send the director the landed sha and the times above; (3) confirm food landed ledge-open and no-flip, then remove
   those worktrees (k-bbq-roblox-npc-ledge, -noflip) with plain `git worktree remove`.
-- Next pass (director's list): floor-150 dancer stuck (one box read of a stalled dancer, then lane vs give-way to the
-  user); B3 follow-ups (lift guests, sky car guests, club and streets threads); A1 parked. MOONLIGHT check items in
+- Next pass (director's list): B3 follow-ups (lift guests, sky car guests, club and streets threads); A1 parked. MOONLIGHT check items in
   batch2's record.
 - Transient changes in places: none (TestPlace Building rebuilds identical to their old ones; nothing saved).
 
@@ -52,8 +55,7 @@ The player spawn there has no floor under it: Play briefs teleport the player on
 - Next MOONLIGHT check Play items: the sky car bay host greets a car party (no NoPath from the greet spot); house walks out
   to the street: none stuck near plan (1600,-5) on floor G (TestPlace has no ground district).
 - Watch list: Gun+Kenji oscillating within 3 studs at (1586,14,-208) at speed 2-4 in the batch2 Play (unexplained).
-- Next pass: floor-150 dancer stuck near plan (184,170) (likely crowd boxing on the 4-stud spot grid; one box read of a
-  stalled dancer settles it, then the director brings lane vs give-way to the user); B3 follow-ups; A1 parked.
+- Next pass: B3 follow-ups; A1 parked (floor-150 dancer stuck closed, not reproduced; see Live state).
 
 ## Pause record (2026-11-17, form: pause; dir4, the user: "Begin closing up this session")
 - Phase / step: brief 61 item 242 (E) done and landed (51d7f9929), checked on MOONLIGHT and accepted (dir4 (a)). Three
