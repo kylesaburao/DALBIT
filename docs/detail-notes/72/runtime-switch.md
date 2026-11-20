@@ -63,7 +63,9 @@ numbers are from the 2026-11-16 files.
     0 and keeps them all.
   - The place is saved after the run. The turn's expected diff names the new `ReplicatedStorage.DalbitFoodMeshes`.
 - **`dress(model, recipe, attrs) -> boolean`** runs after the constructor has built the parts version. It is a no-op,
-  returning false, when `FoodMeshRules.itemFor` finds no item or the item has no template this session. Otherwise:
+  returning false, when `FoodMeshRules.itemFor` finds no item or the item has no template this session. A grill or held
+  piece of a cut with `lengths` dresses as the length item nearest its `PieceLen` share (`FoodMeshRules.nearestLength`,
+  ties to the longer). Otherwise:
   - It destroys the parts version's BaseParts except the item's `keep` list, and keeps the model's pivot where it was. A `keep` entry matches every part with
     its name and path: the tablet's three ScreenRow parts, which setNote hides by name, and the gift card's two
     CardPanel parts, each carrying a SurfaceGui. A kept part with `show` false is set to Transparency 1. Nested Models stay, so `Piece<i>`, Chopsticks, Spoon and Tongs keep their handles. WorldPivot,
@@ -319,8 +321,6 @@ No change. The near and far decision stays pure, and the meshed choice is the cl
 
 - Section 2.9 (the Build/Props empty setting) is not applied: it re-parents built props into Models, which moves the
   Snapshot sums, and adds a client script, so it waits for its own MOONLIGHT turn.
-- A held grill piece's `_short` and `_long` items: the generated Items carry no lengths (`variant`), so the runtime
-  can't pick the nearest share; the live Piece selector dresses `_mid`.
 - The house CHOPSTICKS and SCISSORS: no generated item selects `Kit.Food.SeatTools.Mesh`'s HeldChopsticks or
   HeldScissors, so `HeldTools` dresses them through the switch and they stay part stand-ins until meshes adds those
   selectors (with the re-pivot `HeldTools.ready` already makes from the box).
