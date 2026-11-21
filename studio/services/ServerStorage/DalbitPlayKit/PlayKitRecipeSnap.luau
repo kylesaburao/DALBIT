@@ -8,7 +8,7 @@
 --                                part with Kit.Food.Mesh.StagesAttribute) as PlayKitRecipeRules.PartSnap, in descendant
 --                                order, at most PlayKitRecipeNames.Max.Parts of them (truncated says more were left).
 --                                The pivot is the Model's, else the first BasePart's; plain counts the other BaseParts
---   PlayKitRecipeSnap.heldMeshed(character) -> Instance?   the first thing under a character carrying the item attribute
+--   PlayKitRecipeSnap.heldMeshed(character) -> Instance?   the first thing under a character carrying the item attribute, a dressed child Model of it first (the chopsticks' morsel)
 --                                (a held copy, or its child Model)
 -- Values: Kit.Food.Mesh (ItemAttribute, StageAttribute, StagesAttribute, VesselAttribute), Kit.Food.Models.RoleAttribute, FoodModelKit.ATTR.FullH.
 -- Test: the judgements are tests/playkit_recipe_rules.luau's; this read is proved by a Play run. ModuleScript at
@@ -112,6 +112,12 @@ end
 function PlayKitRecipeSnap.heldMeshed(character: Instance): Instance?
 	for _, d in character:GetDescendants() do
 		if d:GetAttribute(MESH.ItemAttribute) ~= nil then
+			-- the game's order (FoodMeshModels.meshedIn): a dressed child Model before the dressed root
+			for _, c in d:GetChildren() do
+				if c:IsA("Model") and c:GetAttribute(MESH.ItemAttribute) ~= nil then
+					return c
+				end
+			end
 			return d
 		end
 	end
