@@ -21,8 +21,9 @@
 #      PATH at the pinned version (wherever it lives) prints `PASS <tool> <version> (already)` and is left alone;
 #      otherwise it is downloaded, sha checked, installed and verified and prints `PASS <tool> <version>`. Any failure
 #      prints `FAIL <tool>: <why>` and exits 1.
-#   3. One marked block (`# >>> moonlight >>>` to `# <<< moonlight <<<`) in ~/.profile and ~/.bashrc, replaced in place
-#      on a rerun: PATH, MOONLIGHT_ROOT (the parent of this checkout) and TABLEMESHES_BLENDER (amd64). Prints `PASS profile`.
+#   3. One marked block (`# >>> moonlight >>>` to `# <<< moonlight <<<`) at the top of ~/.profile and ~/.bashrc, above
+#      ~/.bashrc's interactive-only guard, moved there and refreshed on a rerun: PATH, MOONLIGHT_ROOT (the parent of
+#      this checkout) and TABLEMESHES_BLENDER (amd64). Prints `PASS profile`.
 #   4. The check, run from this checkout: the no_absolute_paths suite and the code-quality gate (`PASS suite
 #      no_absolute_paths`, `PASS code_quality`), then the last line `wsl-setup: ALL PASS`. `--no-check` skips it.
 # Downloads and builds go to a temp folder under ${TMPDIR:-/tmp}, removed at the end.
@@ -345,18 +346,19 @@ install_venv
 install_path_tools
 
 # --- 3. the profile block ---------------------------------------------------------------------------------------------
-write_profile_block() { # file: replaces the marked block in place, or appends it
+write_profile_block() { # file: the marked block goes first, above any interactive-only guard (Ubuntu's ~/.bashrc
+  # returns early for a non-interactive shell, and Claude's Bash tool sources it non-interactively); a rerun removes the
+  # old block wherever it is and writes it first again
   f=$1
   [ -f "$f" ] || : >"$f"
-  if grep -qxF "$PROFILE_BEGIN" "$f"; then
-    awk -v begin="$PROFILE_BEGIN" -v end="$PROFILE_END" -v blockfile="$WORK/profile.block" '
-      $0 == begin { while ((getline line < blockfile) > 0) print line; skip = 1; next }
-      $0 == end { skip = 0; next }
-      !skip { print }' "$f" >"$WORK/profile.new" || return 1
-    cat "$WORK/profile.new" >"$f"
-  else
-    { [ -s "$f" ] && echo; cat "$WORK/profile.block"; } >>"$f"
-  fi
+  awk -v begin="$PROFILE_BEGIN" -v end="$PROFILE_END" '
+    $0 == begin { skip = 1; next }
+    $0 == end { skip = 0; dropblank = 1; next }
+    dropblank && $0 == "" { dropblank = 0; next }
+    { dropblank = 0 }
+    !skip { print }' "$f" >"$WORK/profile.rest" || return 1
+  { cat "$WORK/profile.block"; [ -s "$WORK/profile.rest" ] && echo; cat "$WORK/profile.rest"; } >"$WORK/profile.new" || return 1
+  cat "$WORK/profile.new" >"$f"
 }
 {
   echo "$PROFILE_BEGIN"
