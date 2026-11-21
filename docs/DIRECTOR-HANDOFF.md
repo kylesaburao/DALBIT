@@ -167,3 +167,6 @@ Every earlier live state, pause and close-up is in `DIRECTOR-HANDOFF-history.md`
   `cmd.exe /c mcp.bat`, TestPlace4 served on 34876 and connected; TestPlace5 open there, not served. The Mac keeps
   MOONLIGHT and TestPlace1-3 (`docs/ops/two-machines.md`). Placeholder `tools/rs/common/src/machine_lock/landing/.serve-keep`
   in the main checkout (untracked): remove it and the empty folder once 34872's serve is stopped.
+- Brief 83 item 5 landed by the desktop (windows/recipes, main 1dad04a8a): 7 food play recipes PASS in TestPlace4
+  (food.finish NOT RUN, needs a Profile grant), with the live glass-noodle held-bite fix (FoodMeshModels.meshedIn);
+  MOONLIGHT saved after it. wsl-setup profile fix d3a382bd2 applied on the desktop.
