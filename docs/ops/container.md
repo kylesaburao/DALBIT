@@ -90,7 +90,7 @@ symlinks, Rojo's file events and speed all need it.
 5. **Rojo.** Create the checkout with `git worktree add --detach "$MOONLIGHT_ROOT/k-bbq-roblox-testplace4" origin/main`,
    then serve it with `tools/director/places.sh serve 34876`. It prints `34876 k-bbq-roblox-testplace4: http 200,
    placeId 132261704591630`. In Studio, open TestPlace4 and connect the Rojo plugin (the version `rojo --version`
-   prints) to `localhost:34876`. The desktop's test places are TestPlace4 to TestPlace8.
+   prints) to `localhost:34876`. Which test places a machine opens is asked when its director takes the role (two-machines.md).
 6. **Remote Control.** Start Claude with `claude --remote-control <name>` and accept the dialog; the prompt shows
    `/rc active`. Use the permission mode the Mac director's session runs in, so peer messages are delivered rather
    than held for approval.
