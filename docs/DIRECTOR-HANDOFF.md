@@ -163,7 +163,7 @@ Every earlier live state, pause and close-up is in `DIRECTOR-HANDOFF-history.md`
   passed 5 of 5 (service tray by live state, its capture too dark). 18 bulk-import leftover Models removed from
   Workspace's root (the user's yes). Untraced: console `rbxassetid://203785492` type mismatch (predates the turn).
 - Brief 84 done through item 10 (main c9e57f4ea, 2026-11-20): the Windows desktop runs a visible Claude in WSL2 Ubuntu,
-  session `windows` (Remote Control), set up by `docker/wsl-setup.sh` (ALL PASS there), Studio MCP direct via
+  e.g. session `windows` this time (sessions can start on any machine: `docs/ops/two-machines.md`), set up by `docker/wsl-setup.sh` (ALL PASS there), Studio MCP direct via
   `cmd.exe /c mcp.bat`, TestPlace4 served on 34876 and connected; TestPlace5 open there, not served. The Mac keeps
   MOONLIGHT and TestPlace1-3 (`docs/ops/two-machines.md`). 
 - Brief 83 item 5 landed by the desktop (windows/recipes, main 1dad04a8a): 7 food play recipes PASS in TestPlace4
@@ -171,5 +171,5 @@ Every earlier live state, pause and close-up is in `DIRECTOR-HANDOFF-history.md`
   MOONLIGHT saved after it. wsl-setup profile fix d3a382bd2 applied on the desktop.
 - Shut down 2026-11-20 (the user: "Shut down"): Mac serves and auto-pull stopped (`places.sh stop`, ps clean); the
   desktop asked to stop its 34876/34877 serves. No builder or job running. Still unlanded: rust-land-trim/rust-watch,
-  rust-83-script d6371d109 (keys 7bb7fa6cb). Next candidates: wire the 5 uploaded animations (desktop), the cosmetic
+  rust-83-script d6371d109 (keys 7bb7fa6cb). Next candidates: wire the 5 uploaded animations, the cosmetic
   blank ids, brief 83 item 6, brief 72's parked items.

@@ -212,7 +212,7 @@ context, or one resumed after compaction. To take it on, read this file and
 - A question for the user, or an answer to relay; how the user works:
   [`ops/questions.md`](ops/questions.md).
 - Rojo, the auto-pull loop, a dropped plugin: [`ops/rojo.md`](ops/rojo.md).
-- A Play, run or builder on the Windows desktop, or directing there: [`ops/two-machines.md`](ops/two-machines.md).
+- Work on more than one machine (splitting heavy runs, Plays and builders): [`ops/two-machines.md`](ops/two-machines.md).
 - Studio reads, captures, saving and restarts, the director's access:
   [`ops/place.md`](ops/place.md) (formerly "Studio: the director's access").
 - Delegating, and who does what: [`ops/subagents.md`](ops/subagents.md).
