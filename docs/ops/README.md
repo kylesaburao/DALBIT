@@ -14,7 +14,7 @@ override anything in the topic docs.
 | [place.md](place.md) | before your first place write, swap, Play run or Studio restart; the director's access to the place |
 | [rojo.md](rojo.md) | when a module or the README must reach the place, when the director starts or resumes, or when the plugin drops |
 | [container.md](container.md) | when you start the Linux container, connect Studio to it, run a builder inside it, or set the repo up on a Windows host |
-| [two-machines.md](two-machines.md) | when work moves between the Mac and the Windows desktop, or when you direct on the desktop: who holds MOONLIGHT, which test places each opens |
+| [two-machines.md](two-machines.md) | when work runs on more than one machine (any session can start on any machine): splitting heavy work, the one MOONLIGHT holder, one machine per test place |
 | [build.md](build.md) | when you write Build or Context code, or build, rebuild or swap in the place |
 | [plan.md](plan.md) | before any layout or context change, and to reproduce the plan checks |
 | [gates.md](gates.md) | when you run or read a gate: snapshots and `.sums`, locks, joints and coplanar faces, walkability, seat response, clearances, audio, streaming |

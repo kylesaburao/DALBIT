@@ -2569,3 +2569,11 @@ tools/rs tree hash, written by a passing check.sh run; the Luau suites and the g
 The user: "Please do upload automatically from now on", after Studio's bulk import reported uploads that never appeared.
 Agents upload images and meshes through Studio's Open Cloud asset API, which returns each asset id or an exact error.
 The procedure: `docs/ops/rules.md` "Uploads are automatic".
+
+## Machines have no fixed roles (2026-11-20)
+
+The user: "In general, claude session could start from any computer. Do not make any assumptions about specific
+sessions being available on specific computers. The work to enable on my desktop is just to allow splitting heavy
+compute work as it used to all be on this 1 macbook pro." `docs/ops/two-machines.md` names no machine's role: a
+director lives where it is started, MOONLIGHT's hold and each test place are single wherever they are, and a second
+machine takes heavy runs, Plays and builders.
