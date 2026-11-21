@@ -21,6 +21,10 @@
 --   World.clearHand()              puts away what the hand holds (the live Eat's handReturn: a carried tool goes to the
 --                                  hotbar, a strip lifted off the grill goes back on it; else the drop), so a step starts
 --                                  empty-handed. A put-away tool stays carried (Kit.Food.Tools.Max of them at most)
+--   World.standOnDrinkSpot(entry) -> ok, why   the entry stands on the seat's own Drink spot (TableItems.seatSpot, else the
+--                                  Drink spot nearest the player) as a glass served there does: the place's own glass is
+--                                  taken off that spot (its Spot attribute cleared), the entry's Spot set to it, each
+--                                  write recorded for undo. A pick then frees the spot, so putBack has room there
 --   World.putBack() -> ok, why     the hand's own Place of what it carries onto the spot its put back would pick (HandStand.putBack:
 --                                  a spot of a kind that accepts the held kind (Spots.accepts) with room, nearest the player
 --                                  first, the next when refused): the entry is on the table again. A free glass finds room
@@ -111,6 +115,7 @@ export type World = {
 	goFar: (point: Vector3) -> (),
 	comeBack: () -> (),
 	clearHand: () -> (),
+	standOnDrinkSpot: (entry: Instance) -> (boolean, string),
 	putBack: () -> (boolean, string),
 	cutStrip: (pieceId: string, at: number) -> (boolean, string),
 	waitFor: (done: () -> boolean, timeoutS: number) -> boolean,
@@ -481,6 +486,46 @@ function PlayKitRecipeWorld.open(player: Player): World
 			end
 		end
 		return n
+	end
+
+	function self.standOnDrinkSpot(entry: Instance): (boolean, string)
+		local kind = Spots.KIND.Drink
+		local spotId: string? = nil
+		local seat = self.seat
+		if seat ~= nil then
+			local id, key = TableItems.seatSpot(seat, kind)
+			if key == self.key then
+				spotId = id
+			end
+		end
+		if spotId == nil then
+			local nearest = math.huge
+			for id, spot in TableItems.spotsOf(self.key) do
+				local away = (spot.pivot.Position - rootPart.Position).Magnitude
+				if spot.kind == kind and away < nearest then
+					spotId, nearest = id, away
+				end
+			end
+		end
+		if spotId == nil then
+			return false, "the table has no " .. kind .. " spot"
+		end
+		local setting = settingFolder()
+		local folders: { Instance } = { tableFolder() }
+		if setting ~= nil then
+			table.insert(folders, setting)
+		end
+		local freed = 0
+		for _, folder in folders do
+			for _, other in TableItems.entries(folder) do
+				if other ~= entry and other:GetAttribute(Spots.ATTR.Spot) == spotId then
+					self.set(other, { [Spots.ATTR.Spot] = TableItems.NONE })
+					freed += 1
+				end
+			end
+		end
+		self.set(entry, { [Spots.ATTR.Spot] = spotId })
+		return true, string.format("stands on %s, %d entries taken off it", spotId, freed)
 	end
 
 	-- the hand's Place of what it carries onto the spot the hand's own put back would pick (HandStand.putBack: the spot

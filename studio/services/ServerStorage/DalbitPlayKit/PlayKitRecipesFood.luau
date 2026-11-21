@@ -372,6 +372,8 @@ end
 local function drink(ctx: Ctx)
 	local w = ctx.world()
 	local glass = beerGlass(w, 1)
+	-- a served glass stands on its seat's Drink spot, which a pick frees for the put back
+	local _, standWhy = w.standOnDrinkSpot(glass)
 	local table0 = modelOf(ctx, w.key, glass.Name, nil)
 	local order = orderOf(table0.item)
 	local emptyStage = order[#order]
@@ -416,19 +418,22 @@ local function drink(ctx: Ctx)
 			)
 		)
 		-- put back as the hand's own Place (a carried glass is a tool, which the drop refuses), onto the spot the game's
-		-- put back picks. A grill table's spots each hold a glass of their own, so this loose glass can find none: the
-		-- game refuses it and the hand's right click puts it away in the hotbar, which this check does not judge
+		-- put back picks: the Drink spot the glass stood on. A glass with no spot of its own finds none at a grill
+		-- table (each spot holds a glass), so the check is not run
 		local back, backWhy = w.putBack()
 		if not back then
 			w.clearHand()
-			ctx.notRun("empty_stage_on_table", "the game has no spot to set the glass on: " .. backWhy)
+			ctx.notRun(
+				"empty_stage_on_table",
+				"the game has no spot to set the glass on: " .. backWhy .. " (" .. standWhy .. ")"
+			)
 		else
 			-- the entry's name is read now: a lay under another table's folder may have renamed it
 			local empty = modelOf(ctx, w.key, glass.Name, { stage = emptyStage })
 			ctx.check(
 				"empty_stage_on_table",
 				empty.found and empty.stage == emptyStage and #Rules.hiddenVisible(empty, FoodMeshRules.showsAt) == 0,
-				string.format("put back (%s), entry %s: %s", backWhy, glass.Name, describe(empty))
+				string.format("put back (%s), entry %s, %s: %s", backWhy, glass.Name, standWhy, describe(empty))
 			)
 		end
 	end
