@@ -79,4 +79,4 @@ frozen `luau_bundle.py` makes a full copy of `studio/` where macOS clones it.
 - Item 8's desktop-only steps (container.md "Windows from scratch": WSL, the clone, gh login, mbridge.exe on Windows
   reaching `mcp.bat`, the published ports reaching Windows Studio, Remote Control) wait on the user at the desktop.
 - Decided by the director (2026-11-20): the Mac holds MOONLIGHT and opens TestPlace, TestPlace2, TestPlace3; the
-  desktop opens TestPlace4 to TestPlace8; git auth in the container is the GitHub CLI (`gh auth setup-git`).
+  test places are chosen per machine at "Taking the role" (no fixed split, the user 2026-11-20); git auth in the container is the GitHub CLI (`gh auth setup-git`).
