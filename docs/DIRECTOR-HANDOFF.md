@@ -2,6 +2,9 @@
 
 ## Live: firing-pattern research (2026-11-24, director session)
 
+Session rule (the user, 2026-11-24): "All subagents for this session at minimum are Opus 5.5": every agent, playtest
+and studio-reader included, is started with model opus.
+
 The user: "elaborate more visual improvements to the light lamp and laser firing patterns in ECLIPSE and HANMADANG";
 "The idea is coordination over seemingly random visual spam"; picked all four directions (heads choreographed all night,
 heads + lasers as one, strobes and washes, more laser shapes); wants real 3D landing light; "bump limit to 64 shadowed
