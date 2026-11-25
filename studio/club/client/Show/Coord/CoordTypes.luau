@@ -133,6 +133,8 @@ export type RulePatch = {
 	halves: OrderName?,
 	-- replaces the plan grid's skipCycles (KICK WAVE SIDES' rest cycles)
 	skipCycles: { number }?,
+	-- replaces the plan grid's lapBeats (CAROUSEL OPPOSITES: two pointers on a half-length lap)
+	lapBeats: number?,
 }
 
 export type Grid = {
@@ -227,6 +229,8 @@ export type LayerPlan = {
 	heads: HeadPlan?,
 	-- a variant's patch applies to this plan's rule
 	varies: boolean?,
+	-- the plan fires in both halves whatever the variant's halves patch says (KICK WAVE SIDES' stadium LED rings)
+	bothHalves: boolean?,
 	-- the plan plays only when the run follows a build (true) or only when it doesn't (false); always when nil
 	afterBuild: boolean?,
 }
