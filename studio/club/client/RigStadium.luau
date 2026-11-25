@@ -45,7 +45,7 @@
 --     level's lasers take the accent (VenueColours.frame, VenueHeadLevels.lasersTakeAccent; true with no levels) and the
 --     frame's hits (VenueColours.engineHits: a lit engine beam in a flash and the room's strobe strength; none under a
 --     staff cue), and
---     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost), in a special moment's aims (StadiumMoments, over VenueHeadLevels.state; a staff cue wins) and under the Beams' cap on the ring heads (VenueBeams.headCap, stepped on VenueHeadLevels.beat); with the venue's pattern slot (deps.show.coord, CoordVenue; brief 85) and no special moment, the slot's heads' levels in the moment's place, its landing brightness (StadiumRig.landingBase) and its attributes on the rig model (CoordVenue.mark), and its lamps (CoordVenueLamps.stadiumFrame over its bound ids: with no staff cue's lit, the Led and LedBars layers' levels on the strips and bars in place of the ring patterns, each run and bar tinted by its own role (CoordVenueLamps.ledTints); the Strobes layer's fires, else the LedBars layer's, on the bars' strobes (CoordVenueLamps.barStrobes, StadiumStrobes.writeLamps); the Wash layer's levels and colours on the washes); then the LED strips and bars, and the washes and cabinets (below); then the
+--     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost), in a special moment's aims (StadiumMoments, over VenueHeadLevels.state; a staff cue wins) and under the Beams' cap on the ring heads (VenueBeams.headCap, stepped on VenueHeadLevels.beat); with the venue's pattern slot (deps.show.coord, CoordVenue; brief 85) and no special moment, or over one through its lead and a stage the heads lead (CoordVenue.overMoment: RISER's black beat and BURST's hit; the moment's from the next stage), the slot's heads' levels and aims in the moment's place, each head in its role's lasers' colour (CoordVenue.heads' colourOf over VenueColours.laser, StadiumRig.intentColours, with no staff cue), its landing brightness (StadiumRig.landingBase) and its attributes on the rig model (CoordVenue.mark), and its lamps (CoordVenueLamps.stadiumFrame over its bound ids: with no staff cue's lit, the Led and LedBars layers' levels on the strips and bars in place of the ring patterns, each run and bar tinted by its own role (CoordVenueLamps.ledTints); the Strobes layer's fires, else the LedBars layer's, on the bars' strobes (CoordVenueLamps.barStrobes, StadiumStrobes.writeLamps); the Wash layer's levels and colours on the washes); then the LED strips and bars, and the washes and cabinets (below); then the
 --     rig model's Swell (ClubNames.Signal.Swell, as ClubRig's: the DANCE disc's breath reads it): the frame's energy
 --     as a level (VenueLevel.step) over Kit.Detail.HALO_SWELL_TAU. With no music
 --     player the rig rests dark, its head levels and room fields cleared, its Swell unset and the strips, bars, reveals, washes
@@ -164,6 +164,7 @@ local VenueStep = require("./VenueStep")
 local VenueFrame = require("./VenueFrame")
 local ClubWarn = require("./ClubWarn")
 local ShowTypes = require("./Show/ShowTypes")
+local LaserNames = require("./Show/Laser/LaserNames")
 local Comfort = require("./Show/Comfort")
 local FlashGuard = require("./Show/FlashGuard")
 local Kit = require("../DalbitShared/Kit")
@@ -527,6 +528,16 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		frameInput.level = busLevelOf(levels, frameInput.calm)
 	end
 
+	-- a head's colour for its slot role (CoordVenue.heads' colourOf): the lasers' colour of the role in the track's pair
+	-- (VenueColours.laser), the heads' one colour (VenueColours.head) with no pair
+	local function headColour(role: string): ShowTypes.Vec3
+		local laserEngine = if coord ~= nil then coord.engine else nil
+		local pair = if laserEngine ~= nil then laserEngine.colourPair else nil
+		return if pair ~= nil
+			then VenueColours.laser(colours, role :: LaserNames.Colour, pair)
+			else VenueColours.head(colours)
+	end
+
 	-- everything after the room writers, on the bus they wrote
 	local function render(maybe: Frame?, frameInput: Input, dt: number)
 		local frame = maybe :: Frame
@@ -564,15 +575,22 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			else nil
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
 		local look = if moment ~= nil and moments ~= nil then moments.look else nil
+		local slotHeads = false
 		if CoordVenue ~= nil and coord ~= nil then
-			-- the pattern slot: its heads' levels where no special moment runs (with no moment look), its landing
-			-- light's brightness and the rig's attributes
-			if moment == nil then
-				moment = CoordVenue.heads(coord, frame.heads, frame.headCount)
+			-- the pattern slot: its heads (levels, aims and colour roles in the lasers' colours) where no special moment
+			-- runs, and over one through its lead and a stage the heads lead (CoordVenue.overMoment: RISER's black beat,
+			-- BURST's hit), with no moment look; its landing light's brightness and the rig's attributes
+			local state = if moment ~= nil and levels ~= nil then VenueHeadLevels.state(levels) else nil
+			local holds = moment == nil
+				or (state ~= nil and CoordVenue.overMoment(coord, state.momentOn == true, state.momentAge or 0))
+			local own = if holds then CoordVenue.heads(coord, frame.heads, frame.headCount, headColour) else nil
+			if own ~= nil then
+				moment, look, slotHeads = own, nil, true
 			end
 			StadiumRig.landingBase(rig, CoordVenue.landing(coord))
 			CoordVenue.mark(coord, deps.rig)
 		end
+		StadiumRig.intentColours(rig, slotHeads and over == nil)
 		local lamps, lampIndex = lampsOf(coord, stadiumLamps)
 		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, engine, beat, look)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)

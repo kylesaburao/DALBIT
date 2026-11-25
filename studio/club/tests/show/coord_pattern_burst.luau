@@ -1,11 +1,11 @@
 --!strict
 -- Offline tests for the BURST pattern's data (brief 85 item 13, studio/club/client/Show/Coord/Patterns/Burst.luau; spec:
 -- docs/detail-notes/85-coordinated-firing/burst/README.md): PatternSlot accepts it, it has no variants, its stage
--- times and levels are the README's, the hit is white at full on every layer, the held look's odd and even beats
--- (simulated through PhaseRule on the plans' grids) light exactly the README's halves, rungs and heads, the bar-line
--- flash and the par turn fall where the README puts them, and the REDUCE MOTION form has no flash, no strobe, no
--- white and fades over at least Kit.ShowCoord.Grid.ReduceFadeBeats. Each check names the failure it catches. Run from
--- the repo root:
+-- times and levels are the README's, the hit is white at full on every layer with its strobes one fire, the held
+-- look's odd and even beats (simulated through PhaseRule on the plans' grids) light exactly the README's halves, rungs
+-- and heads, the bar-line flash and the par turn fall where the README puts them, and the REDUCE MOTION form has no
+-- flash, no strobe, no white and fades over at least Kit.ShowCoord.Grid.ReduceFadeBeats. Each check names the failure
+-- it catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_pattern_burst.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit from them. It prints one line per check and ends with the totals; it exits with an error when a check fails.
@@ -136,7 +136,7 @@ for venue, plan in { [ECLIPSE] = eclipse, [STADIUM] = stadium } do
 	)
 	local allWhite = true
 	for _, p in stages[1].plans do
-		allWhite = allWhite and p.colours.base == COLOUR.White and p.levels.base == 1
+		allWhite = allWhite and p.colours.base == COLOUR.White and levelAt(p, 0) == 1
 	end
 	check(
 		allWhite and #stages[1].lead == 5,
@@ -145,6 +145,25 @@ for venue, plan in { [ECLIPSE] = eclipse, [STADIUM] = stadium } do
 	check(
 		#stages[2].lead == 1 and stages[2].lead[1] == LAYER.Lasers,
 		`{venue}: the wave and the held look are lasers-led`
+	)
+end
+
+-- the hit's strobes are one fire (a strobe flashes only on a fire: a steady plan leaves it dark): lit from the downbeat
+-- through the hit's eighth, then never again
+for _, pair in { { ECLIPSE, eclipse, LAYER.Strobes }, { STADIUM, stadium, LAYER.LedBars } } do
+	local venue: string, plan = pair[1] :: string, pair[2] :: CoordTypes.VenuePlan
+	local hits = plansOn(plan.stages[1], pair[3] :: string)
+	local hit = hits[1]
+	local grid = if hit ~= nil then hit.grid else nil
+	local once = grid ~= nil and grid.once == true
+	if once and hit ~= nil then
+		for beat = EIGHTH, BAR, STEP / 2 do
+			once = once and levelAt(hit, beat) == 0
+		end
+	end
+	check(
+		#hits == 1 and hit ~= nil and once and levelAt(hit, 0) == 1 and levelAt(hit, EIGHTH - STEP / 2) == 1,
+		`{venue}: the hit's strobes fire once, lit for the hit's eighth and not again (catches a steady hit, never fired)`
 	)
 end
 

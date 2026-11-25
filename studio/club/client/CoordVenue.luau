@@ -7,11 +7,12 @@
 --     LaserEngine.coordOnsets' onsets);
 --   - the lasers: lasers fills a LaserEngine.Coord for ctx.coord (StadiumLasers.step, both venues), nil while the Lasers
 --     layer has no plan, so the engine's own frame plays;
---   - the heads: heads gives intents in the session's order with each head's level the Heads layer's, its colours the
---     session's and, while a heads plan plays, its aim the look's (CoordVenueHeads; else the session's), nil while the
---     layer has no plan; StadiumRig shows them as it shows a special moment's. ECLIPSE's heads take the same intents
---     through RaveShow.fill (headsFrame) and their levels on the bus target after it (busHeads). The frame is the one
---     lasers resolved, so a path read before the lasers' step reads the frame before;
+--   - the heads: heads gives intents in the session's order with each head's level the Heads layer's, its colour role
+--     the layer's (headRole; the intent's own colour stays the session's) and, while a heads plan plays, its aim the
+--     look's (CoordVenueHeads; else the session's), nil while the layer has no plan; StadiumRig shows them as it shows a
+--     special moment's, and over a moment through its lead and a stage the heads lead (overMoment). ECLIPSE's heads
+--     take the same intents through RaveShow.fill (headsFrame) and their levels and colour roles on the bus target after
+--     it (busHeads). The frame is the one lasers resolved, so a path read before the lasers' step reads the frame before;
 --   - the landing light: landing gives the brightness LandingRig.setBase takes: a Landing-layer plan's level as a share of
 --     Kit.ShowCoord.Landing.BrightnessMax, else the pattern's landing base; nil (the Kit default) with no pattern.
 -- The fixtures: deps.sites (nil: no sites) gives the venue's CoordSites over the engine rig's emitters, and bind
@@ -31,15 +32,24 @@
 --   CoordVenue.lasersFor(h) -> StadiumLasers.CoordLasers
 --     lasers bound to h, the callback StadiumLasers.new takes
 --   CoordVenue.NoHandle: nil typed Handle?, the handle type's name for a module that loads this one only with the slot on
---   CoordVenue.heads(h, heads, headCount) -> { FixtureIntent }?
+--   CoordVenue.heads(h, heads, headCount, colourOf?) -> { FixtureIntent }?
 --     the session's intents with each head's level the Heads layer's, and while a heads plan plays its look's aim and
---     its move's dark (CoordVenueHeads, stepped in lasers on the frame's Heads layer)
+--     its move's dark (CoordVenueHeads, stepped in lasers on the frame's Heads layer); with colourOf (the caller's colour
+--     of a LaserNames.Colour role) each head the layer holds takes its role's colour, else the session's
 --   CoordVenue.headsFrame(h, frame) -> HeadsFrame
 --     ECLIPSE's session frame with its heads' intents through heads (frame itself while the layer has no plan), the frame
 --     RaveRigCones passes RaveShow.fill, so the looks' aims reach the bus target as the session's do
---   CoordVenue.busHeads(h, levels)
+--   CoordVenue.busHeads(h, levels, roles)
 --     ECLIPSE's heads on its bus (RaveRigCones, after RaveShow.fill): each head the session lit (levels[n] set, head n
---     the manifest's fixture n) takes the Heads layer's level (0 through a dark move); nothing while the layer has no plan
+--     the manifest's fixture n) takes the Heads layer's level (0 through a dark move) and its colour role in roles[n]
+--     (the bus's headRole, LaserNames.Colour, which ClubRigHeads shows in the lasers' colours); nothing while the layer
+--     has no plan
+--   CoordVenue.headRole(h, n) -> string?
+--     the colour role (LaserNames.Colour) of heads' intent n from the last heads call: the Heads layer's for a head it
+--     holds, nil for one it leaves out (it keeps the session's colour). The stadium's rig shows it in the lasers' colours
+--   CoordVenue.overMoment(h, momentOn, momentAge) -> boolean
+--     whether the slot's heads stand over a special moment this frame (CoordVenueHeads.overMoment on the last frame):
+--     through the moment's lead and a stage the Heads layer leads; the rig shows the slot's heads then, the moment's after
 --   CoordVenue.landing(h) -> number?
 --   CoordVenue.mark(h, rig)
 --   CoordVenue.Attr: the rig model's attribute names
@@ -108,6 +118,8 @@ export type Handle = {
 	frame: Frame?,
 	coord: LaserEngine.Coord,
 	intents: { FixtureIntent },
+	-- each intent's colour role this frame (LaserNames.Colour; nil: the layer leaves the head out), by heads' order
+	roles: { [number]: string },
 	-- each head's index in the manifest (the Heads layer's), by fixture id
 	headIndex: { [string]: number },
 	-- the venue's sites, orders, counts, ids and head looks for the engine bound (nil: none built)
@@ -165,6 +177,7 @@ function CoordVenue.new(deps: Deps): Handle?
 			value = {},
 		},
 		intents = {},
+		roles = {},
 		headIndex = headIndexOf(deps.manifest),
 		bound = nil,
 		shown = nil,
@@ -326,13 +339,19 @@ function CoordVenue.lasers(
 	return coord
 end
 
-function CoordVenue.heads(h: Handle, heads: { FixtureIntent }, headCount: number): { FixtureIntent }?
+function CoordVenue.heads(
+	h: Handle,
+	heads: { FixtureIntent },
+	headCount: number,
+	colourOf: ((role: string) -> ShowTypes.Vec3)?
+): { FixtureIntent }?
 	local frame = h.frame
 	local layer = if frame ~= nil then frame.layers[LAYER.Heads] else nil
 	if layer == nil or not layer.active then
 		return nil
 	end
-	local out = h.intents
+	local out, roles = h.intents, h.roles
+	table.clear(roles)
 	for n = 1, headCount do
 		local from = heads[n]
 		local into = out[n]
@@ -343,7 +362,15 @@ function CoordVenue.heads(h: Handle, heads: { FixtureIntent }, headCount: number
 		into.fixtureId, into.pan, into.tilt, into.speed = from.fixtureId, from.pan, from.tilt, from.speed
 		into.color, into.beamWidth, into.valid, into.reason = from.color, from.beamWidth, from.valid, from.reason
 		local index = h.headIndex[from.fixtureId]
-		into.intensity = if index ~= nil and index <= layer.count then layer.level[index] else from.intensity
+		local held = index ~= nil and index <= layer.count
+		into.intensity = if held then layer.level[index] else from.intensity
+		if held then
+			local role: string = layer.colour[index]
+			roles[n] = role
+			if colourOf ~= nil then
+				into.color = colourOf(role)
+			end
+		end
 		if index ~= nil then
 			CoordVenueHeads.apply(h.heads, index, into)
 		end
@@ -361,7 +388,7 @@ function CoordVenue.headsFrame(h: Handle, frame: HeadsFrame): HeadsFrame
 	return out
 end
 
-function CoordVenue.busHeads(h: Handle, levels: { [number]: number })
+function CoordVenue.busHeads(h: Handle, levels: { [number]: number }, roles: { [number]: string })
 	local frame = h.frame
 	local layer = if frame ~= nil then frame.layers[LAYER.Heads] else nil
 	if layer == nil or not layer.active then
@@ -370,8 +397,17 @@ function CoordVenue.busHeads(h: Handle, levels: { [number]: number })
 	for n = 1, layer.count do
 		if levels[n] ~= nil then
 			levels[n] = CoordVenueHeads.level(h.heads, layer.level[n])
+			roles[n] = layer.colour[n]
 		end
 	end
+end
+
+function CoordVenue.headRole(h: Handle, n: number): string?
+	return h.roles[n]
+end
+
+function CoordVenue.overMoment(h: Handle, momentOn: boolean, momentAge: number): boolean
+	return CoordVenueHeads.overMoment(h.frame, momentOn, momentAge)
 end
 
 function CoordVenue.landing(h: Handle): number?

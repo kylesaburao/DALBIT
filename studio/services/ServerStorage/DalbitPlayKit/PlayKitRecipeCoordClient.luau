@@ -6,9 +6,13 @@
 -- by PlayKitRecipeClient:
 --   { kind = Kind.Coord, what = Coord.Sample, venue, zone, durationS }   samples the venue's rig every frame for durationS
 --       seconds and replies { found, census, samples, unread }: found false (and why) when no rig of that venue is in the
---       client's world; the census of fixtures found; samples (PlayKitRecipeCoordRules.Sample) only for a frame whose state
---       differs from the last one, t the zone's song second on the listener's clock (MusicState over ListenerClock, the
---       clock the lights follow); unread the frames skipped for want of a playing track
+--       client's Workspace (a tagged copy elsewhere is never read); the census of fixtures found; samples
+--       (PlayKitRecipeCoordRules.Sample) only for a frame whose state differs from the last one, t the zone's song second
+--       on the clock the lights follow: the zone player's own
+--       TimePosition (MusicState.watch's player, the AudioPlayer each rig reads: RigStadium's and RigClub's input, which
+--       MusicSync keeps within its tolerance of the published stamps, so the stamps over ListenerClock are not the rig's
+--       clock); a backward jump (the recipe's seek reaching this client after sampling began) drops the samples before
+--       it, so they stay in time order; unread the frames skipped for want of a playing track
 --   { kind = Kind.Coord, what = Coord.Log, since }   the client's errors since `since` (PlayKitLog, noise dropped):
 --       { errors = { { message, count } } }
 -- What a fixture of each family is, and when it is lit:
@@ -24,7 +28,9 @@
 --            Kit.Detail.LED_DIM; the stadium's LED is not read here
 --   peaks    the heads lit brighter than the rest (PlayKitRecipeCoordRules.peakSignature over each head's level: an
 --            ECLIPSE lens light's Brightness, a stadium cone beam's opacity), for a pointer that walks by level
---   white    a lit fixture whose colour is CoordVenueLamps.colours' white (Kit.LightColorLed)
+--   white    a lit fixture whose colour is CoordVenueLamps.colours' white (Kit.LightColorLed) as its owner renders it:
+--            the stadium's cones take StadiumHeads' colour, each channel kept in Kit.Detail.BEAM_FADE_STEPS steps
+--            (FixturePose.level, RigStadiumSetup's head steps), so their white is that quantised white
 --   landing  lights: the SpotLights lit (Enabled, Brightness over 0) in the landing light's Folder (LandingRig's Names.Folder);
 --            pools: the stadium cones' pool parts (StadiumRigNames.Pool) whose beam is Enabled; cones: the stadium's lit
 --            heads (each may draw a pool); owned: ECLIPSE heads lit with their own lens light off
@@ -47,9 +53,9 @@ local BuildNames = require(ReplicatedStorage.DalbitShared.BuildNames)
 local ClubRigNames = require(ReplicatedStorage.DalbitClub.ClubRigNames)
 local CoordVenue = require(ReplicatedStorage.DalbitClub.CoordVenue)
 local CoordVenueLamps = require(ReplicatedStorage.DalbitClub.CoordVenueLamps)
+local FixturePose = require(ReplicatedStorage.DalbitClub.FixturePose)
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
 local LandingRig = require(ReplicatedStorage.DalbitClub.LandingRig)
-local ListenerClock = require(ReplicatedStorage.DalbitMix.ListenerClock)
 local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
 local SeoulShowPlan = require(ReplicatedStorage.DalbitShared.SeoulShowPlan)
 local StadiumRigNames = require(ReplicatedStorage.DalbitClub.StadiumRigNames)
@@ -95,7 +101,11 @@ end
 local function rigOf(venue: string): Model?
 	for _, tagged in CollectionService:GetTagged(VenueNames.Tag.Rig) do
 		local named = tagged:GetAttribute(VenueNames.Attr.Venue)
-		if tagged:IsA("Model") and (if named == nil then VenueNames.Default else named) == venue then
+		if
+			tagged:IsA("Model")
+			and tagged:IsDescendantOf(Workspace)
+			and (if named == nil then VenueNames.Default else named) == venue
+		then
 			return tagged
 		end
 	end
@@ -123,6 +133,8 @@ type Fixtures = {
 	led: { Emitter },
 	pools: { Beam },
 	ecl: boolean,
+	-- the heads' white as rendered (the stadium's cones: quantised; ECLIPSE's: the white itself)
+	headWhite: Color3,
 }
 
 local function lampOf(lens: Instance?): Light?
@@ -135,7 +147,8 @@ end
 
 -- the laser beams under the rig, and the ECLIPSE families by the rig's own folders
 local function fixturesOf(rig: Model, isEclipse: boolean): Fixtures
-	local out: Fixtures = { lasers = {}, heads = {}, strobes = {}, led = {}, pools = {}, ecl = isEclipse }
+	local out: Fixtures =
+		{ lasers = {}, heads = {}, strobes = {}, led = {}, pools = {}, ecl = isEclipse, headWhite = Color3.new() }
 	for _, d in rig:GetDescendants() do
 		if d:IsA("Beam") then
 			local target = d.Attachment1
@@ -285,7 +298,7 @@ local function sampleOf(rig: Model, fx: Fixtures, white: Color3, song: number): 
 		end
 	end
 	local headList: { Emitter } = if fx.ecl then fx.heads else conesNow()
-	local heads, whiteHeads, sigHeads = tally(headList, white, false)
+	local heads, whiteHeads, sigHeads = tally(headList, fx.headWhite, false)
 	local headLit, headLevels = table.create(#headList), table.create(#headList)
 	for i, e in headList do
 		headLit[i], headLevels[i] = e.lit, e.level
@@ -369,6 +382,15 @@ local function same(a: Sample, b: Sample): boolean
 		and a.owned == b.owned
 end
 
+-- a white as a renderer that keeps each channel in `steps` steps shows it (FixturePose.light's colour)
+local function renderedWhite(white: Color3, steps: number): Color3
+	return Color3.new(
+		FixturePose.level(white.R, steps),
+		FixturePose.level(white.G, steps),
+		FixturePose.level(white.B, steps)
+	)
+end
+
 local function sampleRig(req: { [string]: any }): { [string]: any }
 	local venue = req.venue
 	local rig = if type(venue) == "string" then rigOf(venue) else nil
@@ -378,6 +400,7 @@ local function sampleRig(req: { [string]: any }): { [string]: any }
 	local isEclipse = venue == Kit.ShowVenues.eclipse.Id
 	local fx = fixturesOf(rig, isEclipse)
 	local _, white = CoordVenueLamps.colours(Kit)
+	fx.headWhite = if isEclipse then white else renderedWhite(white, Kit.Detail.BEAM_FADE_STEPS)
 	local watch = MusicState.watch(req.zone)
 	local census: Census = {
 		lasers = #fx.lasers,
@@ -389,14 +412,19 @@ local function sampleRig(req: { [string]: any }): { [string]: any }
 	local samples: { Sample } = {}
 	local unread = 0
 	local last: Sample? = nil
-	local music: MusicState.Music? = nil
 	local started = os.clock()
 	while os.clock() - started < req.durationS and rig.Parent ~= nil do
-		music = watch.read(ListenerClock.now(), music)
-		local seconds = if music ~= nil then music.seconds else nil
+		local player = watch.player()
+		local seconds = if player ~= nil and player.IsPlaying then player.TimePosition else nil
 		if seconds == nil then
 			unread += 1
 		else
+			if last ~= nil and seconds < last.t then
+				-- the recipe's seek reaching this client's copy (MusicSync) after sampling began: the samples before it
+				-- are the old position's, so the run starts again here and the samples stay in time order
+				table.clear(samples)
+				last = nil
+			end
 			local now = sampleOf(rig, fx, white, seconds)
 			if last == nil or not same(last, now) then
 				table.insert(samples, now)

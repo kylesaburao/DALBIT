@@ -32,7 +32,8 @@
 --   StadiumRig.render(rig, frame, colours, dt, over, boost, moment, engine, beat, look)
 --     binds what changed, takes the ride, then the frame (VenueShow.Frame) in this frame's colours (VenueColours.Colours): each head
 --     intent (frame.heads, frame.headCount) on the head whose manifest fixture id it names (StadiumHeads.step and light
---     in VenueColours.head's colour, then its cone: StadiumCones.update), every head and cone dark while the frame has
+--     in VenueColours.head's colour, or its intent's own under intentColours, then its cone: StadiumCones.update), every
+--     head and cone dark while the frame has
 --     none. moment (nil: none; StadiumMoments.write) is a special moment's intents, in frame.heads' order, shown in place of
 --     frame.heads' each turning the short way (StadiumHeads.shortWay); a staff cue (over) wins over it. engine (nil: none)
 --     is the laser engine's frame (brief 51; Lasers: its Out, its emitters' ids in its order, the track's colour pair and
@@ -57,6 +58,10 @@
 --     (StadiumCones.update)
 --   StadiumRig.look(rig, level)
 --     the lasers' look for this frame's level (LaserFan.look: VenueHeadLevels.level's; nil: Club's)
+--   StadiumRig.intentColours(rig, on)
+--     whether render's heads take each intent's own colour (the pattern slot's heads, in their roles' colours; an intent
+--     with none takes the one colour) or every head the one colour, VenueColours.head (the default, false); held until
+--     set again
 --   StadiumRig.rest(rig)
 --     every head dark (its cone dark) and at its rest, its lens and Display as built, every laser dark with its beams' ends
 --     and its lens as built, every ring part at its built frame and size (the carry's rest): the rig as built
@@ -142,6 +147,8 @@ export type Rig = {
 	frames: { CFrame },
 	seqs: { [number]: { [number]: NumberSequence } },
 	headsLit: boolean,
+	-- whether each head takes its intent's own colour this frame (intentColours), else the one colour of all
+	intentColours: boolean,
 	warned: { [string]: boolean },
 	seq: StadiumHeads.Seq,
 	warnOnce: StadiumHeads.Warn,
@@ -251,6 +258,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		frames = {},
 		seqs = seqs,
 		headsLit = false,
+		intentColours = false,
 		warned = warned,
 		-- a beam's Transparency at a level step, made once per full transparency and step
 		seq = seq,
@@ -445,6 +453,7 @@ local function heads(
 	end
 	rig.headsLit = true
 	local colour = VenueColours.head(colours)
+	local own = rig.intentColours
 	local intents = if moment ~= nil then moment else frame.heads
 	local poolLook = if moment ~= nil then look else nil
 	local cap = rig.cap
@@ -461,7 +470,8 @@ local function heads(
 			end
 			local moved = StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
 			local shown = if cap ~= nil then StadiumHeadCap.boost(cap, index, boost) else boost
-			StadiumHeads.light(h, intent, colour, values, rig.seq, shown)
+			local tint = if own and intent.color ~= nil then intent.color else colour
+			StadiumHeads.light(h, intent, tint, values, rig.seq, shown)
 			if cones ~= nil then
 				StadiumCones.update(cones, index, h, moved, dt, rig.parts, rig.frames, rig.seq, poolLook)
 			end
@@ -548,6 +558,10 @@ end
 
 function StadiumRig.look(rig: Rig, level: string?)
 	LaserFan.look(rig.fan, level)
+end
+
+function StadiumRig.intentColours(rig: Rig, on: boolean)
+	rig.intentColours = on
 end
 
 function StadiumRig.rest(rig: Rig)
