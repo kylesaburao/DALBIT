@@ -11,12 +11,15 @@
 -- Kit from them. It prints one line per check and ends with the totals; it exits with an error when a check fails.
 local Burst = require("../../client/Show/Coord/Patterns/Burst")
 local CoordNames = require("../../client/Show/Coord/CoordNames")
+local CoordPatternSites = require("./CoordPatternSites")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
+local PatternChecks = require("./PatternChecks")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
 local PhaseRule = require("../../client/Show/Coord/PhaseRule")
 local kitSrc, stubsHostSrc = ...
-local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
+local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
 type LayerPlan = CoordTypes.LayerPlan
 type Stage = CoordTypes.Stage
@@ -47,19 +50,13 @@ local HEAD_BASE = 0.4
 -- the README: the held look starts on beat 4 of the first bar, which is three beats in; the fly-out lands there
 local BEAT_FOUR = BAR - 1
 local FLY_WINDOW = 2.5
-local SWEEP_WINDOW = 1
+-- brief 85 item 17: the heads' sweep between looks is a beat at ECLIPSE and two at the stadium
+local ECLIPSE_SWEEP, STADIUM_SWEEP = 1, 2
 -- the README: the held look's bars: the heads change every two bars, the pars turn on bar 3 and the back pair two beats on
 local LOOK_BARS = 2
 local BACK_PARS_LATER = 2
 
-local pattern = Burst.build({
-	eclipse = ECLIPSE,
-	stadium = STADIUM,
-	stepBeats = STEP,
-	reduceFadeBeats = Kit.ShowCoord.Grid.ReduceFadeBeats,
-	barBeats = BAR,
-	landing = { base = Kit.ShowCoord.Landing.Brightness, hot = Kit.ShowCoord.Landing.BrightnessMax },
-})
+local pattern = Burst.build(PatternValues.fromKit(Kit))
 local entry = pattern.entries[1]
 local eclipse = entry.venues[ECLIPSE]
 local stadium = entry.venues[STADIUM]
@@ -105,7 +102,10 @@ end
 
 -- the pattern ------------------------------------------------------------------------------------------------------
 
-check(PatternSlot.check(pattern).ok, "PatternSlot accepts BURST (catches a name, group, grid or level out of range)")
+check(
+	PatternSlot.check(pattern, Kit.ShowCoord.Grid.ReduceFadeBeats).ok,
+	"PatternSlot accepts BURST (catches a name, group, grid or level out of range)"
+)
 check(
 	pattern.variants == nil
 		and PatternSlot.variant(pattern, 0) == nil
@@ -148,7 +148,7 @@ for venue, plan in { [ECLIPSE] = eclipse, [STADIUM] = stadium } do
 	)
 end
 
--- the heads: the README's table: a 2.5-beat fly-out landing on beat 4, a 1-beat sweep every two bars --------------------
+-- the heads: the README's table: a 2.5-beat fly-out landing on beat 4, a sweep every two bars (1 beat at ECLIPSE, 2 at the stadium) --------------------
 do
 	local flies = 0
 	for _, venue in { eclipse, stadium } do
@@ -165,10 +165,10 @@ do
 	end
 	check(flies == 2, "both venues' fly-out takes 2.5 beats and lands 2.5 beats after the stage start (beat 4)")
 	local held = 0
-	for _, venue in { eclipse, stadium } do
+	for venueId, venue in { [ECLIPSE] = eclipse, [STADIUM] = stadium } do
 		for _, p in plansOn(venue.stages[3], LAYER.Heads) do
 			if p.heads ~= nil then
-				held += if p.heads.move.window.beats == SWEEP_WINDOW
+				held += if p.heads.move.window.beats == (if venueId == ECLIPSE then ECLIPSE_SWEEP else STADIUM_SWEEP)
 						and p.heads.holdBars == LOOK_BARS
 						and #p.heads.looks == 2
 					then 1
@@ -176,7 +176,10 @@ do
 			end
 		end
 	end
-	check(held == 2, "both venues' held look changes look every two bars by a one-beat sweep")
+	check(
+		held == 2,
+		"both venues' held look changes look every two bars by the item 17 sweep (1 beat at ECLIPSE, 2 at the stadium)"
+	)
 	local noBuild = 0
 	for _, venue in { eclipse, stadium } do
 		for _, stage in venue.stages do
@@ -397,6 +400,19 @@ for _, pair in { { ECLIPSE, eclipse }, { STADIUM, stadium } } do
 		darkStrobes = p.role == ROLE.Dark
 	end
 	check(darkStrobes, `{venue}: REDUCE MOTION's strobes are off`)
+end
+
+-- every stage's lit beams stay within each venue's beam cap (LaserCoordFigures' counts on the built layouts)
+do
+	local flaws, most =
+		PatternChecks.capFlaws(pattern, CoordPatternSites.venues(Kit, Plan), Kit, PatternValues.fromKit(Kit))
+	check(
+		#flaws == 0 and most > 0,
+		"every stage's lit beams stay within the venue's beam cap (the most lit: "
+			.. most
+			.. ") "
+			.. table.concat(flaws, "; ")
+	)
 end
 
 print(string.format("%d passed, %d failed", passed, failed))

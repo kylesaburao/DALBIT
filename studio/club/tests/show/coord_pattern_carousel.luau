@@ -20,18 +20,23 @@
 -- Kit from them. It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local Carousel = require("../../client/Show/Coord/Patterns/Carousel")
 local CoordNames = require("../../client/Show/Coord/CoordNames")
+local CoordPatternSites = require("./CoordPatternSites")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
+local LaserCoordFigures = require("../../client/Show/Laser/LaserCoordFigures")
+local LaserNames = require("../../client/Show/Laser/LaserNames")
 local PatternChecks = require("./PatternChecks")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
 local kitSrc, stubsHostSrc = ...
-local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
+local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
 local LAYER = CoordNames.Layer
 local ORDER = CoordNames.Order
 local LOOK = CoordNames.LaserLook
 local VARIANT = Carousel.Variant
 
-local values = PatternChecks.valuesOf(Kit)
+local values = PatternValues.fromKit(Kit)
+local venues = CoordPatternSites.venues(Kit, Plan)
 local pattern = Carousel.build(values)
 local ECLIPSE, STADIUM = values.eclipse, values.hanmadang
 local BEAT = values.barBeats / 4
@@ -39,9 +44,6 @@ local STATIONS = 8
 local ODD_PHRASE, EVEN_PHRASE = 1, 2
 -- the first and the second CAROUSEL phrase of a section: SongRun.run, which turns each later run the other way
 local FIRST_RUN, SECOND_RUN = 1, 2
--- beams a whole figure lights (LaserCoordFigures' counts): the fence 10; the stadium's rim 12, lower pylon 8, outer 12
-local BEAMS: { [string]: number } =
-	{ [LOOK.CarouselFence] = 10, [LOOK.HoopRim] = 12, [LOOK.HoopPylonLow] = 8, [LOOK.HoopOuter] = 12 }
 -- spec/check.json: beams held, normal and REDUCE MOTION alike
 local SPEC_BEAMS = { [ECLIPSE] = 10, [STADIUM] = 32 }
 
@@ -73,7 +75,7 @@ end
 
 -- the slot and the pick ---------------------------------------------------------------------------------------------
 
-check(PatternSlot.check(pattern).ok, "PatternSlot accepts CAROUSEL")
+check(PatternSlot.check(pattern, Kit.ShowCoord.Grid.ReduceFadeBeats).ok, "PatternSlot accepts CAROUSEL")
 do
 	check(
 		PatternSlot.pick({ pattern }, PatternChecks.runOf(values.phraseBeats, ODD_PHRASE)) == pattern,
@@ -238,10 +240,11 @@ for _, venue in { ECLIPSE, STADIUM } do
 		#flaws == 0,
 		"REDUCE MOTION at " .. venue .. " has no flash, strobe or white, fades in slowly: " .. table.concat(flaws, "; ")
 	)
+	local layout = if venue == ECLIPSE then venues.eclipse.layout else venues.stadium.layout
 	local function held(reduced: boolean): number
 		local total = 0
 		for _, plan in PatternChecks.onLayer(PatternChecks.stageOf(pattern, venue, reduced), LAYER.Lasers) do
-			total += BEAMS[plan.look :: string]
+			total += LaserCoordFigures.count(plan.look :: LaserNames.Shape, layout, plan.beams)
 		end
 		return total
 	end
@@ -275,6 +278,19 @@ do
 			and stadiumHeads.looks[2] == CoordNames.HeadLook.TightRing
 			and stadiumHeads.move.window.beats == 1,
 		"heads: COLUMNS and CROWN every bar, ONE RING and TIGHT RING every two, one lit beat's sweep"
+	)
+end
+
+-- every stage's lit beams stay within each venue's beam cap (LaserCoordFigures' counts on the built layouts)
+do
+	local flaws, most =
+		PatternChecks.capFlaws(pattern, CoordPatternSites.venues(Kit, Plan), Kit, PatternValues.fromKit(Kit))
+	check(
+		#flaws == 0 and most > 0,
+		"every stage's lit beams stay within the venue's beam cap (the most lit: "
+			.. most
+			.. ") "
+			.. table.concat(flaws, "; ")
 	)
 end
 

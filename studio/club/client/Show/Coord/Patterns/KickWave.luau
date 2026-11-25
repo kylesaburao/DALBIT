@@ -68,10 +68,8 @@ local HEADS_LEVEL = 0.5
 local LAMP_BASE = 0.25
 local REDUCED_FIGURE = 0.5
 local REDUCED_LAMP = 0.4
--- the heads' change: one lit sweep, a beat at ECLIPSE and two at the stadium (brief 85 item 17), landing on the bar line
+-- the heads' change: one lit sweep (PatternParts.SweepBeats: a beat at ECLIPSE, two at the stadium), landing on the bar line
 local HEADS_HOLD_BARS = 2
-local ECLIPSE_SWEEP_BEATS = 1
-local STADIUM_SWEEP_BEATS = 2
 
 -- the ranks
 local ROWS_PARS = table.freeze({ 1, 2 })
@@ -160,7 +158,7 @@ local function eclipse(values: Values): CoordTypes.VenuePlan
 	local plans: { LayerPlan } = {
 		lead(values, LOOK.KickFan, ORDER.Rows, ROW_FAN, nil),
 		lead(values, LOOK.KickCross, ORDER.Rows, ROWS_CROSSING, nil),
-		headsChange(HEAD_LOOK.Columns, HEAD_LOOK.Spread, ECLIPSE_SWEEP_BEATS),
+		headsChange(HEAD_LOOK.Columns, HEAD_LOOK.Spread, PatternParts.SweepBeats.Eclipse),
 		PatternParts.dark(LAYER.Strobes),
 		support(values, { layer = LAYER.Wash, order = ORDER.Rows, rankSteps = ROWS_PARS, base = LAMP_BASE }),
 		PatternParts.hold(LAYER.Led, LAMP_BASE),
@@ -214,7 +212,7 @@ local function stadium(values: Values): CoordTypes.VenuePlan
 	for _, look in STADIUM_HOOPS do
 		table.insert(plans, lead(values, look, ORDER.Rings, nil, STADIUM_LASER_STEPS))
 	end
-	table.insert(plans, headsChange(HEAD_LOOK.Rings, HEAD_LOOK.Spiral, STADIUM_SWEEP_BEATS))
+	table.insert(plans, headsChange(HEAD_LOOK.Rings, HEAD_LOOK.Spiral, PatternParts.SweepBeats.Stadium))
 	table.insert(plans, PatternParts.dark(LAYER.LedBars))
 	table.insert(
 		plans,

@@ -3,14 +3,15 @@
 -- fixtures the README names, on the real venues through FixtureOrders.groupsOf: ECLIPSE's lasers, heads, pars, strobes
 -- and LED by Rows, RingSites and Depth, and the stadium's lasers, heads, LED strips, LED bars and washes by Rings and
 -- Blocks (the stadium's LED bars are its own layer, apart from the strips). Each check names the failure it catches.
+-- The sites and orders are CoordPatternSites' (CoordSites over the venues' rigs, manifests and plans, the runtime's).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_pattern_drop_orders.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit from them. It prints one line per check and ends with the totals; it exits with an error when a check fails.
 local Burst = require("../../client/Show/Coord/Patterns/Burst")
 local CoordNames = require("../../client/Show/Coord/CoordNames")
+local CoordPatternSites = require("./CoordPatternSites")
 local CoordTypes = require("../../client/Show/Coord/CoordTypes")
-local EclipseManifest = require("../../client/EclipseManifest")
 local FixtureOrders = require("../../client/Show/Coord/FixtureOrders")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local Riser = require("../../client/Show/Coord/Patterns/Riser")
@@ -35,25 +36,8 @@ end
 
 local ORDER = CoordNames.Order
 local LAYER = CoordNames.Layer
-local ECLIPSE_ID = Kit.ShowVenues.eclipse.Id
-local STADIUM_ID = Kit.ShowVenues.hanmadang.Id
 
 local function warn() end
-
-local function point(x: number, y: number): CoordTypes.Vec3
-	return { x = x, y = y, z = 0 }
-end
-
-local function onOval(oval: { number }, degrees: number): CoordTypes.Vec3
-	local radians = math.rad(degrees)
-	return point(oval[1] + oval[3] * math.cos(radians), oval[2] + oval[4] * math.sin(radians))
-end
-
-local function build(venue: string, sites: { Site }, anchors: CoordTypes.Anchors): Orders
-	local out = FixtureOrders.build(venue, sites, anchors, Kit.ShowCoord.Orders[venue])
-	assert(out.ok, venue .. ": build failed")
-	return out.value
-end
 
 -- the ids of a layer's groups of an order picked by `groups` (their layer-local numbers), joined, groups by "|"
 local function pick(orders: Orders, order: string, layer: string, groups: { number }): string
@@ -73,52 +57,8 @@ end
 
 -- ECLIPSE ---------------------------------------------------------------------------------------------------------
 
-local input = LaserVenueInput.eclipse(Plan, Kit, ECLIPSE_ID, warn)
-assert(input ~= nil, "ECLIPSE's laser input")
-local eclipseSites: { Site } = {}
-local function add(layer: string, id: string, position: CoordTypes.Vec3)
-	table.insert(eclipseSites, { ref = { layer = layer, index = #eclipseSites + 1, id = id }, position = position })
-end
-for _, emitter in input.emitters do
-	add(LAYER.Lasers, emitter.id, point(emitter.position.x, emitter.position.y))
-end
-for _, head in EclipseManifest.build(Plan, Kit).fixtures do
-	add(LAYER.Heads, head.id, point(head.position.x, -head.position.z))
-end
-for _, degrees in Plan.WASH_PARS do
-	add(LAYER.Wash, string.format("Par%g", degrees), onOval(Plan.HALO_OUTER, degrees))
-end
-for _, degrees in Plan.HALO_OUTER_STROBES do
-	add(LAYER.Strobes, string.format("Strobe%g", degrees), onOval(Plan.HALO_OUTER, degrees))
-end
-for _, degrees in Plan.HALO_INNER_STROBES do
-	add(LAYER.Strobes, string.format("Strobe%g", degrees), onOval(Plan.HALO_INNER, degrees))
-end
--- the LED's eight elements at their centres (the keys the show reads)
-local ledElements: { { id: string, at: CoordTypes.Vec3 } } = {
-	{ id = "dj", at = point(Plan.CLUB_LASER_STAGE[1], Plan.CLUB_LASER_STAGE[2]) },
-	{
-		id = "wall",
-		at = point(
-			(Plan.CLUB_LED_WALL[1] + Plan.CLUB_LED_WALL[3]) / 2,
-			(Plan.CLUB_LED_WALL[2] + Plan.CLUB_LED_WALL[4]) / 2
-		),
-	},
-	{ id = "haloE", at = onOval(Plan.HALO_OUTER, 0) },
-	{ id = "haloN", at = onOval(Plan.HALO_OUTER, 90) },
-	{ id = "haloW", at = onOval(Plan.HALO_OUTER, 180) },
-	{ id = "haloS", at = onOval(Plan.HALO_OUTER, 270) },
-	{ id = "inner", at = point(Plan.HALO_INNER[1], Plan.HALO_INNER[2]) },
-	{ id = "corona", at = point(Plan.CORONA[1], Plan.CORONA[2]) },
-}
-for _, element in ledElements do
-	add(LAYER.Led, element.id, element.at)
-end
-local eclipse = build(ECLIPSE_ID, eclipseSites, {
-	dj = point(Plan.CLUB_LASER_STAGE[1], Plan.CLUB_LASER_STAGE[2]),
-	centre = point(Plan.CLUB_LASER_FLOOR[1], Plan.CLUB_LASER_FLOOR[2]),
-	mirrorNormal = point(0, 1),
-})
+local venues = CoordPatternSites.venues(Kit, Plan)
+local eclipse = venues.eclipse.orders
 
 local G = Burst.Groups
 check(
@@ -177,36 +117,12 @@ check(
 
 -- the stadium ------------------------------------------------------------------------------------------------------
 
-local P = SeoulShowPlan.Production
-local LAYER_OF: { [string]: string } = {
-	[P.Names.Family.Laser] = LAYER.Lasers,
-	Head = LAYER.Heads,
-	LedBar = LAYER.LedBars,
-	LedStrip = LAYER.Led,
-	Wash = LAYER.Wash,
-}
-local stadiumSites: { Site } = {}
-for _, row in P.Fixtures do
-	local layer = LAYER_OF[row.Family]
-	if layer ~= nil then
-		table.insert(stadiumSites, {
-			ref = { layer = layer, index = #stadiumSites + 1, id = row.Id },
-			position = point(row.Position.x, row.Position.y),
-			azimuth = row.Azimuth,
-			pylon = row.Pylon,
-		})
-	end
-end
+local stadium = venues.stadium.orders
 local stageFront = LaserVenueInput.stageFront(SeoulShowPlan, warn)
 assert(stageFront ~= nil, "the stadium's stage front")
-local centre = point(P.Anchors.FloorCentre.x, P.Anchors.FloorCentre.y)
-local stadium = build(STADIUM_ID, stadiumSites, {
-	dj = point(centre.x + math.cos(stageFront), centre.y + math.sin(stageFront)),
-	centre = centre,
-	mirrorNormal = point(math.cos(stageFront), math.sin(stageFront)),
-})
+local centre = venues.stadium.sites.planAnchors.centre
 local siteById: { [string]: Site } = {}
-for _, s in stadiumSites do
+for _, s in venues.stadium.sites.sites do
 	siteById[s.ref.layer .. "/" .. s.ref.id] = s
 end
 
