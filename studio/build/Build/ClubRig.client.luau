@@ -91,6 +91,7 @@ type ClubRigLasers = typeof(require(ReplicatedStorage.DalbitClub.ClubRigLasers))
 type ClubRigHalo = typeof(require(ReplicatedStorage.DalbitClub.ClubRigHalo))
 type ClubRigInlay = typeof(require(ReplicatedStorage.DalbitClub.ClubRigInlay))
 type LandingRig = typeof(require(ReplicatedStorage.DalbitClub.LandingRig))
+type CoordVenueLamps = typeof(require(ReplicatedStorage.DalbitClub.CoordVenueLamps))
 local club = ReplicatedStorage:WaitForChild(ClubNames.Inst.DalbitClub)
 local M = ClubRigNames.Module
 local ClubCues = require(club:WaitForChild(M.ClubCues)) :: ClubCues
@@ -109,6 +110,7 @@ local Led = require(club:WaitForChild(M.ClubRigLed)) :: ClubRigLed
 local Lasers = require(club:WaitForChild(M.ClubRigLasers)) :: ClubRigLasers
 local Halo = require(club:WaitForChild(M.ClubRigHalo)) :: ClubRigHalo
 local Inlay = require(club:WaitForChild(M.ClubRigInlay)) :: ClubRigInlay
+local Lamps = require(club:WaitForChild(M.CoordVenueLamps)) :: CoordVenueLamps
 
 local R = BuildNames.Rig
 
@@ -135,6 +137,8 @@ local music = if musicValue ~= nil and musicValue:IsA("AudioPlayer") then musicV
 local analyzer = Levels.analyzer(script, music)
 local s = State.new(rig, script, clubLife, music, analyzer, cfg, fx, Bus.of(rig), ClubCues.new(warn))
 local inlay = Inlay.new(ref(R.VipDance))
+-- the pattern slot's lamps in the lasers' colours (brief 85)
+s.lampAccents, s.lampWhite = Lamps.colours(Kit)
 
 -- the landing light (brief 85 item 6): none, and its module not loaded, while Kit.ShowCoord.Landing.Enabled is false
 local Landing: LandingRig? = nil
@@ -179,6 +183,9 @@ local function frame(dt: number)
 	Heads.step(s)
 	Heads.beams(s)
 	if Landing ~= nil and landing ~= nil and feedLanding ~= nil then
+		-- a playing pattern's landing brightness (the bus's lamps, RaveBus), else the Kit default
+		local lamps = s.lamps
+		Landing.setBase(landing, if lamps ~= nil then lamps.landing else nil)
 		Landing.begin(landing)
 		Heads.land(s, feedLanding)
 		Landing.commit(landing)

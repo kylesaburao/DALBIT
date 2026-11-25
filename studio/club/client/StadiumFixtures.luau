@@ -15,12 +15,14 @@
 --     deps.warn                 Roblox's warn
 --     A wash: its model's part named BuildNames.Rig.Lens and that lens's SpotLight (Kit.light's ClubPar, built off). A
 --     cabinet: the ParticleEmitter named BuildNames.Rig.Haze on a part of its model (the Outlet; built off)
---   StadiumFixtures.write(f, frame, wash, level, calm)
+--   StadiumFixtures.write(f, frame, wash, level, calm, lamps?, index?)
 --     this frame, ECLIPSE's rules (ClubRigPars.pars, RaveRigHaze):
 --       - each wash at VenueLevel.breath of level, low under reduce motion or with no room row (BASELINE), over
 --         Kit.Detail.HALO_GLOW_MIN: the lens's Transparency Kit.Detail.LED_DIM * (1 - breath) in the colour wash (the frame's
 --         VenueColours wash, read here and not kept), its light on, Brightness Kit.Light.ClubPar.Brightness * breath,
---         Range deps.washRange;
+--         Range deps.washRange; while the pattern slot's Wash layer plays (lamps, CoordVenueLamps; index its wash names to
+--         the layer's index, CoordVenueLamps.stadiumIndex), a wash the layer addresses takes the layer's level as its
+--         breath and its role's colour (deps.accents, the lasers', or Kit.LightColorLed for white) in place of wash;
 --       - each cabinet on, Rate VenueLevel.hazeRate of the frame's energy (Rave.Haze's Burst and Base, Kit.Detail.HAZE_LIFE),
 --         Brightness its built one * Rave.Haze.Glow * breath, LightEmission Rave.Haze.Emission, its colour Kit.LightColorLed
 --         toned Rave.Haze.Tone toward frame.accent. Its shape, life, drift and size stay as built;
@@ -37,6 +39,8 @@
 -- ReplicatedStorage.DalbitClub.StadiumFixtures. Mirror of studio/club/client/StadiumFixtures.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_fixtures.luau (its header has the sources).
 local ClubWarn = require("./ClubWarn")
+local CoordNames = require("./Show/Coord/CoordNames")
+local CoordVenueLamps = require("./CoordVenueLamps")
 local FixturePose = require("./FixturePose")
 local RigWatch = require("./RigWatch")
 local ShowTypes = require("./Show/ShowTypes")
@@ -47,6 +51,7 @@ local BuildNames = require("../DalbitShared/BuildNames")
 local Kit = require("../DalbitShared/Kit")
 
 local MODULE = "StadiumFixtures"
+local WASH = CoordNames.Layer.Wash
 local LENS, EMITTER = BuildNames.Rig.Lens, BuildNames.Rig.Haze
 
 -- the venue entry's fields read here (a Kit.ShowVenues entry's)
@@ -65,8 +70,8 @@ export type Deps = {
 }
 -- a wash's light and its built values
 type WashLight = { light: SpotLight, enabled: boolean, brightness: number, color: Color3, range: number }
--- a wash's lens and its built values
-type Wash = { lens: BasePart, transparency: number, color: Color3, lit: WashLight? }
+-- a wash's lens, its fixture model's name (key) and its built values
+type Wash = { lens: BasePart, key: string, transparency: number, color: Color3, lit: WashLight? }
 -- a cabinet's emitter and its built values
 type Cabinet = {
 	e: ParticleEmitter,
@@ -163,7 +168,8 @@ local function takeWash(f: Fixtures, inst: Instance)
 	if inst.Name ~= LENS or not inst:IsA("BasePart") or parent == nil or not f.washKeys[parent.Name] then
 		return
 	end
-	local wash: Wash = { lens = inst, transparency = inst.Transparency, color = inst.Color, lit = nil }
+	local wash: Wash =
+		{ lens = inst, key = parent.Name, transparency = inst.Transparency, color = inst.Color, lit = nil }
 	f.washes[inst] = wash
 	for _, child in inst:GetChildren() do
 		if child:IsA("SpotLight") then
@@ -321,7 +327,15 @@ local function writeSensors(f: Fixtures, colour: Color3, glow: number)
 	end
 end
 
-function StadiumFixtures.write(f: Fixtures, frame: VenueShow.Frame, wash: ShowTypes.Vec3, level: number, calm: boolean)
+function StadiumFixtures.write(
+	f: Fixtures,
+	frame: VenueShow.Frame,
+	wash: ShowTypes.Vec3,
+	level: number,
+	calm: boolean,
+	lamps: CoordVenueLamps.Lamps?,
+	index: { [string]: number }?
+)
 	if not f.written then
 		f.written = true
 		warnEmpty(f)
@@ -331,12 +345,20 @@ function StadiumFixtures.write(f: Fixtures, frame: VenueShow.Frame, wash: ShowTy
 	local breath = VenueLevel.breath(level, D.HALO_GLOW_MIN, calm or frame.row == nil)
 	local colour = Color3.new(wash.x, wash.y, wash.z)
 	local washRange = f.deps.washRange
+	local layer = CoordVenueLamps.layerOf(lamps, WASH)
 	for _, w in f.washes do
-		w.lens.Transparency, w.lens.Color = D.LED_DIM * (1 - breath), colour
+		local washBreath, washColour = breath, colour
+		local n = if index ~= nil then index[w.key] else nil
+		local own = if layer ~= nil then CoordVenueLamps.level(layer, n) else nil
+		if lamps ~= nil and layer ~= nil and n ~= nil and own ~= nil then
+			washBreath = own
+			washColour = CoordVenueLamps.colourOf(lamps, layer.colour[n], f.deps.accents, Kit.LightColorLed)
+		end
+		w.lens.Transparency, w.lens.Color = D.LED_DIM * (1 - washBreath), washColour
 		local lit = w.lit
 		if lit ~= nil then
-			lit.light.Enabled, lit.light.Color = true, colour
-			lit.light.Brightness = Kit.Light.ClubPar.Brightness * breath
+			lit.light.Enabled, lit.light.Color = true, washColour
+			lit.light.Brightness = Kit.Light.ClubPar.Brightness * washBreath
 			if washRange ~= nil then
 				lit.light.Range = washRange
 			end

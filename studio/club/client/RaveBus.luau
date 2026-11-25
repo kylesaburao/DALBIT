@@ -36,6 +36,12 @@
 --           silhouette field and the accent's patches, of the pit's whole build rate), mist (the white mist's); role its
 --           colour (Accent the accent toned as ClubRig's haze tones it); burst (0..1, nil ClubRig's own) the burst's
 --           lift. Read only while ClubLife carries the RaveHaze_ values
+--   lamps   while a coordination pattern plays (brief 85, CoordVenueLamps its one writer; nil with none, so ClubRig keeps
+--           its own): its active lamp layers by CoordNames.Layer (Strobes, Wash, Led), each lamp by its index (CoordSites':
+--           strobe n is the rig's Strobe_n, par n its Par_n, Led its eight elements) with its level, colour role
+--           (LaserNames.Colour: hero and accent name the pair's room accents, which ClubRig shows in the lasers' colours),
+--           fire and fire beat; the pair; and the landing light's base. Read with the cones, under reduce motion too
+--           (no flashes: the strobes stay dark by ClubRig's own rule)
 -- This table is ECLIPSE's (VenueNames.Default) entry in RaveBuses (studio/club/client/RaveBuses.luau), the per-venue
 -- registry of buses that owns the Bus type, its field types and the defaults (ROLE and LED included); another venue's
 -- bus is RaveBuses.of(its venue id).

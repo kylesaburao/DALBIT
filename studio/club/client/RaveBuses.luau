@@ -17,6 +17,22 @@ export type Roles = { White: string, Accent: string, Blue: string, Wash: string 
 export type LedGroups = { Wall: string, Face: string, Glass: string, Leak: string }
 export type Wash = { from: string, to: string, mix: number }
 export type Haze = { pit: number, field: number, patch: number, mist: number, role: string, burst: number? }
+-- the pattern slot's lamps of one layer (RaveBus's lamps): by the layer's index each lamp's level 0..1, colour role (a
+-- LaserNames.Colour), whether it is in a fire and the beat that fire began
+export type LampLayer = {
+	count: number,
+	level: { number },
+	colour: { string },
+	fire: { boolean },
+	fireBeat: { number },
+}
+-- the pattern slot's lamps (RaveBus's lamps): the active layers by CoordNames.Layer, the track's colour pair (its hero
+-- and accent room accents) and the landing light's base brightness (nil: the Kit default)
+export type Lamps = {
+	layers: { [string]: LampLayer },
+	pair: { hero: string, accent: string },
+	landing: number?,
+}
 export type Bus = {
 	active: boolean,
 	heads: { [number]: number },
@@ -37,6 +53,7 @@ export type Bus = {
 	led: { [string]: { number } }?, -- nil: ClubRig uses its own; written by RoomLed (RoomBus)
 	vip: { number }?, -- nil: ClubRig uses its own; written by RoomVip (RoomBus)
 	haze: Haze?, -- nil: ClubRig uses its own; written by RoomHaze
+	lamps: Lamps?, -- nil: no pattern plays; written by CoordVenueLamps
 	-- the names the room's families use (constants, never written)
 	ROLE: Roles,
 	LED: LedGroups,

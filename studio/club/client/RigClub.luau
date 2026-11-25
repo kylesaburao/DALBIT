@@ -86,7 +86,12 @@
 --     builder's), calm at the
 --     Normal level or under the staff's Off lease so the Off cue's darkness wins; all four nil with no frame, and off
 --     wherever the haze is (the cones handed back, the session released);
---   - the blasts: ClubBlastsWire reads the session through VenueShows (its blastsSource).
+--   - the blasts: ClubBlastsWire reads the session through VenueShows (its blastsSource);
+--   - the pattern slot (brief 85, deps.show's coord; Kit.ShowCoord.Pattern.Enabled): after the engine's lasers resolve its
+--     frame, its lamps on the bus (CoordVenueLamps.fill into bus.lamps, with the track's colour pair and the landing base;
+--     nil with no pattern, under the staff's Off lease and on release) and its attributes on the rig (CoordVenue.mark);
+--     while its Led layer plays, the loop shows its halo, inner and corona elements (CoordVenueLamps.halo in place of the
+--     room's loop, tinting toward their accent in the lasers' colours, CoordVenueLamps.colours).
 -- The rig's place: one VenueFrame place per session on the Building's frame (Kit.Building), the frame the Build sets
 -- the rig on, handed to the engine's lasers and the heads' aim points (RaveRigCones.new; the saved show data stays in
 -- construction terms, SavedFrame).
@@ -132,8 +137,11 @@ local StadiumLightsCues = require("./StadiumLightsCues")
 local VenueAt = require("./VenueAt")
 local VenueFrame = require("./VenueFrame")
 local Kit = require("../DalbitShared/Kit")
--- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on, so with it off nothing new loads
+-- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on (its lamps' rules,
+-- CoordVenueLamps, load either way: the renderers read them)
 local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
+-- the pattern slot's lamps (brief 85): its writer, made only while the venue has a pattern slot
+local CoordVenueLamps = require("./CoordVenueLamps")
 type CoordHandle = typeof(require("./CoordVenue").NoHandle)
 local Plan = require("../DalbitShared/Plan")
 local BuildingFrame = require("../DalbitShared/BuildingFrame")
@@ -155,6 +163,11 @@ local RigClub = {}
 local function plateDir(wx: number, wz: number): (number, number)
 	local x, y = BuildingFrame.worldVectorToPlate(Kit.Building, wx, 0, wz)
 	return x, y
+end
+
+-- a loop segment's ring, plan angle and place in its ring (CoordVenueLamps.halo's place)
+local function segmentPlace(e: RigCache.Segment): (string, number, number)
+	return e.ring, e.u, e.i
 end
 
 -- the laser engine's lasers while it draws the venue's (the header's), on the rig's place, or nil
@@ -255,6 +268,9 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 	local gridSpeed: number? = nil
 	-- the lasers and loop on the room generators: the venue's Show values
 	local venueShow = deps.show
+	-- the pattern slot's handle and its lamps' writer (nil with the slot off)
+	local coord: CoordHandle = if venueShow ~= nil then venueShow.coord else nil
+	local lampWriter = if coord ~= nil then CoordVenueLamps.new() else nil
 	local room = RaveRigRoom.new({
 		show = venue.Show,
 		-- the venue session's RoomShow drives the room when the session has the venue's room values (its Room
@@ -432,6 +448,39 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 			rig:SetAttribute(P.Own, false)
 		end
 		asking = nil
+		bus.lamps = nil
+	end
+
+	-- the pattern slot's lamps on the bus and its attributes on the rig, after the engine's lasers resolved its frame
+	-- (the header's); none under the staff's Off lease
+	local function lampsStep()
+		if CoordVenue == nil or coord == nil or lampWriter == nil then
+			return
+		end
+		local laserEngine = coord.engine
+		local pair = if laserEngine ~= nil then laserEngine.colourPair else nil
+		local lamps = CoordVenueLamps.fill(lampWriter, coord.frame, pair, CoordVenue.landing(coord))
+		bus.lamps = if ctx.lease == ClubRave.LEASE.OFF then nil else lamps
+		CoordVenue.mark(coord, rigModel)
+	end
+
+	-- the loop's frames, its accent, whether it tints and the colours its accent names: the pattern slot's halo while
+	-- its Led layer plays, toward its room accent in the lasers' colours (lampTints), else the room's loop (nil:
+	-- HaloShow) with the frame's accent in the rave's own (nil tints)
+	local lampTints = if lampWriter ~= nil then CoordVenueLamps.colours(Kit) else nil
+	local function loopOf(
+		c: Cache,
+		accent: string?,
+		tints: boolean
+	): (RaveRigRoom.Loop?, string?, boolean, { [string]: Color3 }?)
+		local lamps = bus.lamps
+		local pattern = if lampWriter ~= nil
+			then CoordVenueLamps.halo(lampWriter, lamps, c.loop, segmentPlace, #c.lights)
+			else nil
+		if lamps == nil or pattern == nil then
+			return RaveRigRoom.loopOf(room), accent, tints, nil
+		end
+		return pattern, CoordVenueLamps.haloAccent(lamps), true, lampTints
 	end
 
 	-- the accents' colours (lights and lenses): violet ClubRig's, red Kit's
@@ -466,7 +515,8 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 		if ctx.lease == ClubRave.LEASE.OFF then
 			RaveRigLoop.dark(c)
 		else
-			RaveRigLoop.write(ctx, c, params, halo, accent, fixtures.Halo == true, RaveRigRoom.loopOf(room))
+			local loop, loopAccent, tints, colours = loopOf(c, accent, fixtures.Halo == true)
+			RaveRigLoop.write(ctx, c, params, halo, loopAccent, tints, loop, colours)
 		end
 		if not writeAll then
 			LaserAims.writeClub(beams, ctx, c, params, accent)
@@ -761,6 +811,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 		hazeStep(mode, newDrop)
 		local roomShow = if frame ~= nil then frame.roomShow else nil
 		engineStep(frameInput.track, pos, frameInput.calm, roomShow, if frame ~= nil then frame.accent else nil)
+		lampsStep()
 	end
 
 	local function render()

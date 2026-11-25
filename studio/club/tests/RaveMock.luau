@@ -42,6 +42,9 @@ local EclipseShowNames = require("../client/EclipseShowNames")
 local TrackData = require("../client/Show/TrackData")
 local RoomTypes = require("../client/Show/RoomTypes")
 local FlashGuard = require("../client/Show/FlashGuard")
+local CoordNames = require("../client/Show/Coord/CoordNames")
+local CoordSites = require("../client/Show/Coord/CoordSites")
+local CoordVenueLamps = require("../client/CoordVenueLamps")
 local RoomNames = require("../client/Show/RoomNames")
 local RaveRigRoom = require("../client/RaveRigRoom")
 local RoomLights = require("../client/RoomLights")
@@ -495,6 +498,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				RaveBuses = RaveBuses,
 				BusColour = BusColour,
 				StepTint = StepTint,
+				-- the pattern slot's lamps' rules (ClubRig's parts and RigClub read them; no pattern plays here)
+				CoordVenueLamps = CoordVenueLamps,
 				VenueShow = VenueShow,
 				VenueShows = VenueShows,
 				VenueStep = VenueStep,
@@ -550,6 +555,10 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		-- the flash limiter and the room's names (ClubRig keys each lamp's flash limit by them)
 		data[new("ModuleScript", "FlashGuard", showFolder)].module = FlashGuard
 		data[new("ModuleScript", "RoomNames", showFolder)].module = RoomNames
+		-- the coordination layer's names and sites (ClubRig's parts name the lamp layers and LED elements by them)
+		local coordFolder = new("Folder", "Coord", showFolder)
+		data[new("ModuleScript", "CoordNames", coordFolder)].module = CoordNames
+		data[new("ModuleScript", "CoordSites", coordFolder)].module = CoordSites
 		-- the player DJ's on-air module (RaveRig's PlayerOnAir finds DalbitPlayer.MixOnAir by name): opts.onAir (a test's
 		-- stand-in for MixOnAir), else one for a place where no player DJ venue plays ECLIPSE's zone (new gives nil)
 		local playerDj = new("Folder", "DalbitPlayer", rs)

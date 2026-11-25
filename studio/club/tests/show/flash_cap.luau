@@ -32,6 +32,8 @@ local ClubRave = require("../../client/ClubRave")
 local ClubRigNames = require("../../client/ClubRigNames")
 local ClubWarn = require("../../client/ClubWarn")
 local Comfort = require("../../client/Show/Comfort")
+local CoordNames = require("../../client/Show/Coord/CoordNames")
+local CoordVenueLamps = require("../../client/CoordVenueLamps")
 local EclipseManifest = require("../../client/EclipseManifest")
 local EclipseRoom = require("../../client/EclipseRoom")
 local FlashGuard = require("../../client/Show/FlashGuard")
@@ -123,11 +125,14 @@ local ClubRigLook = loaded(lookSrc, "ClubRigLook", {
 	["./ClubNames"] = ClubNames,
 	["./ClubRigHook"] = {},
 	["./ClubRigState"] = {},
+	["./Show/Coord/CoordNames"] = CoordNames,
+	["./CoordVenueLamps"] = CoordVenueLamps,
 	["./Show/FlashGuard"] = FlashGuard,
 	["../DalbitShared/BuildNames"] = BuildNames,
 })
 local StadiumStrobes = loaded(strobesSrc, "StadiumStrobes", {
 	["./ClubWarn"] = ClubWarn,
+	["./CoordVenueLamps"] = CoordVenueLamps,
 	["./Show/FlashGuard"] = FlashGuard,
 	["./Show/RoomNames"] = RoomNames,
 	["./RigWatch"] = { add = function() end },

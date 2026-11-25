@@ -61,7 +61,8 @@ local VenueStep = require("./VenueStep")
 local VenueTrack = require("./VenueTrack")
 local PreparedTracks = require("./PreparedTracks")
 local Kit = require("../DalbitShared/Kit")
--- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on, so with it off nothing new loads
+-- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on (its lamps' rules,
+-- CoordVenueLamps, load either way: the renderers read them)
 local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
 local CoordVenueSites = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenueSites") else nil
 type CoordHandle = typeof(require("./CoordVenue").NoHandle)
