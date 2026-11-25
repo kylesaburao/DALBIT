@@ -35,6 +35,8 @@
 --     bar already takes one rise, rampOver moves base to hot evenly,
 --     fadeBeats fades in; colours.swapBeats swaps the base between hero and accent
 --   - two plans on one fixture: the higher level shows, the later plan's colour on a tie
+--   - looks: each plan with a look adds its figure and beams to LayerOut.looks once a frame, and each fixture's lookOf
+--     names the look of the plan that shows on it (0: none), so several figures on disjoint lasers compose
 --   - a held run (a short section) and between hold the last frame shown, its fires off; nil when none was shown
 --   - the variant (PatternSlot.variant at track's playlist index) patches each plan marked varies: its rule
 --     (PhaseRule.patch) and its grid: lapBeats times lapScale, and skipCycles
@@ -81,6 +83,9 @@ local HALF = 1 / 2
 -- a fire's beat matches a scanned step within floating-point rounding
 local ROUNDING = 1e-6
 
+-- a look a plan draws: its figure (LayerPlan.look) and the figure's beams it lights (nil: every beam)
+export type Look = { shape: string, beams: { number }? }
+
 -- one layer's instructions (the header)
 export type LayerOut = {
 	active: boolean,
@@ -91,8 +96,10 @@ export type LayerOut = {
 	fire: { boolean },
 	fireBeat: { number },
 	value: { number },
-	look: string?,
-	beams: { number }?,
+	-- the looks the layer's plans draw this frame (looks[1 .. lookCount]) and each fixture's (an index into them; 0: none)
+	looks: { Look },
+	lookCount: number,
+	lookOf: { number },
 	heads: CoordTypes.HeadPlan?,
 	headLook: CoordNames.HeadLookName?,
 }
@@ -136,6 +143,25 @@ type Resolved = {
 	rule: Rule?,
 	grid: Grid?,
 }
+
+-- the index of a look (a figure and its beams) among the layer's looks this frame, added when new; its record reused
+local function lookIndex(layer: LayerOut, shape: string, beams: { number }?): number
+	for k = 1, layer.lookCount do
+		local look = layer.looks[k]
+		if look.shape == shape and look.beams == beams then
+			return k
+		end
+	end
+	local k = layer.lookCount + 1
+	layer.lookCount = k
+	local look = layer.looks[k]
+	if look == nil then
+		layer.looks[k] = { shape = shape, beams = beams }
+	else
+		look.shape, look.beams = shape, beams
+	end
+	return k
+end
 
 -- the frame's time for a plan
 type Clock = {
@@ -198,8 +224,9 @@ local function newLayer(count: number): LayerOut
 		fire = table.create(count, false),
 		fireBeat = table.create(count, 0),
 		value = table.create(count, 0),
-		look = nil,
-		beams = nil,
+		looks = {},
+		lookCount = 0,
+		lookOf = table.create(count, 0),
 		heads = nil,
 		headLook = nil,
 	}
@@ -501,11 +528,9 @@ local function apply(r: Resolver, plan: LayerPlan, layer: LayerOut, clock: Clock
 	local hotColours = plan.colours.hot
 	local colour: Colour = baseColour(plan.colours, clock.t)
 	local mix = plan.colours.mixBySteps == true
+	local look = 0
 	if plan.look ~= nil then
-		layer.look = plan.look
-	end
-	if plan.beams ~= nil then
-		layer.beams = plan.beams
+		look = lookIndex(layer, plan.look, plan.beams)
 	end
 	for i = 1, layer.count do
 		local rank = res.rank[i]
@@ -542,6 +567,7 @@ local function apply(r: Resolver, plan: LayerPlan, layer: LayerOut, clock: Clock
 				layer.level[i], layer.colour[i], layer.accentShare[i] = level, c, share
 				layer.fire[i], layer.fireBeat[i] = fire, fireBeat
 				layer.value[i] = lookValue(plan, grid, place, clock.t, clock.sinceStart, clock.sectionBeats)
+				layer.lookOf[i] = look
 			end
 		end
 	end
@@ -577,8 +603,9 @@ end
 
 local function clearLayers(out: Frame)
 	for _, layer in out.layers do
-		layer.active, layer.look, layer.beams, layer.heads, layer.headLook = false, nil, nil, nil, nil
+		layer.active, layer.lookCount, layer.heads, layer.headLook = false, 0, nil, nil
 		for i = 1, layer.count do
+			layer.lookOf[i] = 0
 			layer.level[i], layer.colour[i], layer.accentShare[i] = 0, COLOUR.Hero, 0
 			layer.fire[i], layer.fireBeat[i], layer.value[i] = false, 0, 0
 		end

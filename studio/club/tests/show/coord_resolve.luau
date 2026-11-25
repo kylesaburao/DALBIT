@@ -406,13 +406,14 @@ do
 	end
 
 	local coord: LaserEngine.Coord = {
-		look = nil,
+		looks = {},
+		lookCount = 0,
+		lookOf = table.create(n, 0),
 		level = table.create(n, 0),
 		colour = table.create(n, LaserNames.Colour.Hero),
 		fire = table.create(n, false),
 		fireTime = table.create(n, 0),
 		value = table.create(n, 0),
-		beams = nil,
 	}
 	local function fill(frame: CoordResolve.Frame)
 		local lasers = frame.layers[LAYER.Lasers]
@@ -483,6 +484,58 @@ do
 		"every beam the coordination layer lights is one the engine's own frame draws (clearance and aim spans held)"
 	)
 	check(not reducedFlash, "REDUCE MOTION shows no flash on any laser")
+
+	-- two looks on disjoint lasers compose: each drawn on its own lasers, the second never wiping the first
+	local keysOf: { string } = {}
+	for memberKey in rig.members do
+		table.insert(keysOf, memberKey)
+	end
+	table.sort(keysOf)
+	local function litSet(out: LaserEngine.Out): { [number]: boolean }
+		local set: { [number]: boolean } = {}
+		for i, list in out.beams do
+			for _, b in list do
+				if b.lit then
+					set[i] = true
+				end
+			end
+		end
+		return set
+	end
+	local composed, tried = true, 0
+	for _, a in keysOf do
+		for _, b in keysOf do
+			local ma, mb = rig.members[a], rig.members[b]
+			if a < b and tried < 4 and #ma.members >= 2 and #mb.members >= 2 then
+				tried += 1
+				for i = 1, n do
+					coord.level[i], coord.fire[i], coord.lookOf[i] = 1, false, 0
+				end
+				for k, i in ma.members do
+					coord.lookOf[i] = if k % 2 == 1 then 1 else 0
+				end
+				for _, i in mb.members do
+					coord.lookOf[i] = if coord.lookOf[i] == 0 then 2 else coord.lookOf[i]
+				end
+				coord.looks = { { shape = ma.shape, beams = nil }, { shape = mb.shape, beams = nil } }
+				ctx.beat, ctx.songTime, ctx.coord, ctx.steady = fires[1].beat, timeOf(fires[1].beat), coord, false
+				coord.lookCount = 1
+				local alone = litSet(LaserEngine.evaluate(engine, ctx, gate))
+				coord.lookCount = 2
+				local both = litSet(LaserEngine.evaluate(engine, ctx, gate))
+				for i in alone do
+					composed = composed and both[i] == true and coord.lookOf[i] == 1
+				end
+				for i in both do
+					composed = composed and coord.lookOf[i] ~= 0
+				end
+			end
+		end
+	end
+	check(
+		tried > 0 and composed,
+		"two looks on disjoint lasers compose: each lights only its own lasers, the second never wipes the first"
+	)
 end
 
 print(`INFO warnings: {#warnings}`)
