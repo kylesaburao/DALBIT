@@ -16,11 +16,13 @@
 --   Rules.pattern(samples, want, from, to) the CoordPattern (and variant) the rig showed in [from, to): `want`'s pattern seen,
 --                                          and its variant on every sample showing that pattern; with want.thenPattern
 --                                          the then pattern seen after it
+--   Rules.Family.<f>, Rules.Signature.<f>  Lasers, Heads and Strobes: a family's readings (name, lit, white, found) and the
+--                                          signature of the fixtures it has lit, for moves
 --   Rules.litIn(samples, census, family, from, to)   the family's fixtures lit in [from, to): its count's most, NotRun when
 --                                          the census found none
 --   Rules.rises(samples, census, family, from, to)   the family's lit count in [from, to) goes up from its fewest (rows laid)
 --   Rules.follows(samples, census, family, after, from, to)  the family first lights no earlier than `after`'s first light
---   Rules.moves(samples, field, from, to)  the signature `field` ('sigLasers' ...) takes two or more values in [from, to)
+--   Rules.moves(samples, signature, from, to)  the signature (Rules.Signature.Lasers ...) takes two or more values in [from, to)
 --   Rules.aimsStill(samples, from, to)     no lit laser's end moved in [from, to)
 --   Rules.blackBeat(samples, from, to)     lasers, heads and strobes are all dark in the last beat [from, to): every sample in
 --                                          it, and the state just before `to`
@@ -63,22 +65,74 @@ export type Sample = {
 }
 export type Census = { lasers: number, heads: number, strobes: number, led: number, pools: number }
 export type Want = { pattern: string, variant: string?, thenPattern: string? }
-export type Family = { lit: string, white: string, census: string }
+-- a fixture family's readings: its name, how many of it are lit and show white on a sample, and how many the census found
+export type Family = {
+	name: string,
+	lit: (s: Sample) -> number,
+	white: (s: Sample) -> number,
+	found: (c: Census) -> number,
+}
+export type Signature = (s: Sample) -> string
 export type Verdict = { status: string, evidence: string }
 export type ErrorEntry = { message: string, count: number? }
 
 local STATUS = table.freeze({ Pass = "pass", Fail = "fail", NotRun = "notrun" })
--- a family's lit count field and its white count field on a sample, and its census field
+-- each family's readings
 local FAMILY = table.freeze({
-	Lasers = table.freeze({ lit = "lasers", white = "whiteLasers", census = "lasers" }),
-	Heads = table.freeze({ lit = "heads", white = "whiteHeads", census = "heads" }),
-	Strobes = table.freeze({ lit = "strobes", white = "whiteStrobes", census = "strobes" }),
-	Led = table.freeze({ lit = "led", white = "whiteLed", census = "led" }),
+	Lasers = table.freeze({
+		name = "lasers",
+		lit = function(s: Sample): number
+			return s.lasers
+		end,
+		white = function(s: Sample): number
+			return s.whiteLasers
+		end,
+		found = function(c: Census): number
+			return c.lasers
+		end,
+	}),
+	Heads = table.freeze({
+		name = "heads",
+		lit = function(s: Sample): number
+			return s.heads
+		end,
+		white = function(s: Sample): number
+			return s.whiteHeads
+		end,
+		found = function(c: Census): number
+			return c.heads
+		end,
+	}),
+	Strobes = table.freeze({
+		name = "strobes",
+		lit = function(s: Sample): number
+			return s.strobes
+		end,
+		white = function(s: Sample): number
+			return s.whiteStrobes
+		end,
+		found = function(c: Census): number
+			return c.strobes
+		end,
+	}),
+})
+-- the signatures a family's lit fixtures make, for moves
+local SIGNATURE = table.freeze({
+	Lasers = function(s: Sample): string
+		return s.sigLasers
+	end,
+	Heads = function(s: Sample): string
+		return s.sigHeads
+	end,
+	Strobes = function(s: Sample): string
+		return s.sigStrobes
+	end,
 })
 
 local Rules = {}
 Rules.Status = STATUS
 Rules.Family = FAMILY
+Rules.Signature = SIGNATURE
 
 local function verdict(ok: boolean, evidence: string): Verdict
 	return { status = if ok then STATUS.Pass else STATUS.Fail, evidence = evidence }
@@ -120,10 +174,6 @@ local function statesIn(samples: { Sample }, from: number, to: number): { Sample
 		table.insert(out, 1, first)
 	end
 	return out
-end
-
-local function field(s: Sample, name: string): number
-	return (s :: any)[name] :: number
 end
 
 local function window(from: number, to: number): string
@@ -197,36 +247,36 @@ function Rules.pattern(samples: { Sample }, want: Want, from: number, to: number
 end
 
 function Rules.litIn(samples: { Sample }, census: Census, family: Family, from: number, to: number): Verdict
-	local found = (census :: any)[family.census] :: number
+	local found = family.found(census)
 	if found == 0 then
-		return notRun(string.format("no %s fixture was found on the client", family.lit))
+		return notRun(string.format("no %s fixture was found on the client", family.name))
 	end
 	local most = 0
 	for _, s in statesIn(samples, from, to) do
-		most = math.max(most, field(s, family.lit))
+		most = math.max(most, family.lit(s))
 	end
-	return verdict(most > 0, string.format("most %s lit of %d in %s: %d", family.lit, found, window(from, to), most))
+	return verdict(most > 0, string.format("most %s lit of %d in %s: %d", family.name, found, window(from, to), most))
 end
 
 function Rules.rises(samples: { Sample }, census: Census, family: Family, from: number, to: number): Verdict
-	local found = (census :: any)[family.census] :: number
+	local found = family.found(census)
 	if found == 0 then
-		return notRun(string.format("no %s fixture was found on the client", family.lit))
+		return notRun(string.format("no %s fixture was found on the client", family.name))
 	end
 	local fewest, most = math.huge, 0
 	for _, s in statesIn(samples, from, to) do
-		fewest = math.min(fewest, field(s, family.lit))
-		most = math.max(most, field(s, family.lit))
+		fewest = math.min(fewest, family.lit(s))
+		most = math.max(most, family.lit(s))
 	end
 	return verdict(
 		most > fewest,
-		string.format("%s lit across %s: fewest %s, most %d", family.lit, window(from, to), tostring(fewest), most)
+		string.format("%s lit across %s: fewest %s, most %d", family.name, window(from, to), tostring(fewest), most)
 	)
 end
 
-local function firstLit(samples: { Sample }, litField: string, from: number, to: number): number?
+local function firstLit(samples: { Sample }, litOf: (s: Sample) -> number, from: number, to: number): number?
 	for _, s in statesIn(samples, from, to) do
-		if field(s, litField) > 0 then
+		if litOf(s) > 0 then
 			return math.max(s.t, from)
 		end
 	end
@@ -241,32 +291,32 @@ function Rules.follows(
 	from: number,
 	to: number
 ): Verdict
-	if (census :: any)[family.census] == 0 or (census :: any)[after.census] == 0 then
-		return notRun(string.format("no %s or %s fixture was found on the client", family.lit, after.lit))
+	if family.found(census) == 0 or after.found(census) == 0 then
+		return notRun(string.format("no %s or %s fixture was found on the client", family.name, after.name))
 	end
 	local lead = firstLit(samples, after.lit, from, to)
 	local own = firstLit(samples, family.lit, from, to)
 	if lead == nil then
-		return notRun(string.format("no %s lit in %s, so none to follow", after.lit, window(from, to)))
+		return notRun(string.format("no %s lit in %s, so none to follow", after.name, window(from, to)))
 	elseif own == nil then
 		return notRun(
-			string.format("no %s lit in %s (the %s lit at %.3f s)", family.lit, window(from, to), after.lit, lead)
+			string.format("no %s lit in %s (the %s lit at %.3f s)", family.name, window(from, to), after.name, lead)
 		)
 	end
-	return verdict(own >= lead, string.format("%s first lit %.3f s, %s %.3f s", family.lit, own, after.lit, lead))
+	return verdict(own >= lead, string.format("%s first lit %.3f s, %s %.3f s", family.name, own, after.name, lead))
 end
 
-function Rules.moves(samples: { Sample }, signature: string, from: number, to: number): Verdict
+function Rules.moves(samples: { Sample }, signature: Signature, from: number, to: number): Verdict
 	local seen: { [string]: boolean } = {}
 	local count = 0
 	for _, s in statesIn(samples, from, to) do
-		local sig = (s :: any)[signature] :: string
+		local sig = signature(s)
 		if seen[sig] == nil then
 			seen[sig] = true
 			count += 1
 		end
 	end
-	return verdict(count >= 2, string.format("%s took %d values in %s", signature, count, window(from, to)))
+	return verdict(count >= 2, string.format("the lit fixtures took %d patterns in %s", count, window(from, to)))
 end
 
 function Rules.aimsStill(samples: { Sample }, from: number, to: number): Verdict
@@ -309,19 +359,19 @@ function Rules.whiteHit(samples: { Sample }, census: Census, from: number, to: n
 	local parts: { string } = {}
 	local missing: { string } = {}
 	for _, family in families do
-		if (census :: any)[family.census] == 0 then
-			return notRun(string.format("no %s fixture was found on the client", family.lit))
+		if family.found(census) == 0 then
+			return notRun(string.format("no %s fixture was found on the client", family.name))
 		end
 		local first: number? = nil
 		for _, s in statesIn(samples, from, to) do
-			if first == nil and field(s, family.white) > 0 then
+			if first == nil and family.white(s) > 0 then
 				first = math.max(s.t, from)
 			end
 		end
 		if first == nil then
-			table.insert(missing, family.lit)
+			table.insert(missing, family.name)
 		else
-			table.insert(parts, string.format("%s %.3f s", family.lit, first))
+			table.insert(parts, string.format("%s %.3f s", family.name, first))
 		end
 	end
 	if #missing > 0 then

@@ -127,9 +127,9 @@ test(
 
 test("moves: a signature that takes two values passes; one that never changes fails", function()
 	local moving = { at(0, { sigLasers = "100" }), at(1, { sigLasers = "010" }) }
-	expect(Rules.moves(moving, "sigLasers", 0, 5).status == STATUS.Pass)
+	expect(Rules.moves(moving, Rules.Signature.Lasers, 0, 5).status == STATUS.Pass)
 	local still = { at(0, { sigLasers = "100" }), at(1, { sigLasers = "100", edges = 1 }) }
-	expect(Rules.moves(still, "sigLasers", 0, 5).status == STATUS.Fail)
+	expect(Rules.moves(still, Rules.Signature.Lasers, 0, 5).status == STATUS.Fail)
 end)
 
 test("aimsStill: a lit beam end that moved fails", function()

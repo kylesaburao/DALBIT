@@ -42,6 +42,7 @@ local PlayKitRecipeNames = require("./PlayKitRecipeNames")
 local PlayKitStaged = require("./PlayKitStaged")
 
 local BuildNames = require(ReplicatedStorage.DalbitShared.BuildNames)
+local ClubRigNames = require(ReplicatedStorage.DalbitClub.ClubRigNames)
 local CoordVenue = require(ReplicatedStorage.DalbitClub.CoordVenue)
 local CoordVenueLamps = require(ReplicatedStorage.DalbitClub.CoordVenueLamps)
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
@@ -131,7 +132,7 @@ local function fixturesOf(rig: Model, isEclipse: boolean): Fixtures
 			local pan = head:FindFirstChild(R.Pan)
 			local tilt = if pan ~= nil then pan:FindFirstChild(R.Tilt) else nil
 			local spot = if tilt ~= nil then tilt:FindFirstChild(R.Lens) else nil
-			local light = if spot ~= nil then spot:FindFirstChildOfClass("SpotLight") else nil
+			local light = if spot ~= nil then spot:FindFirstChildWhichIsA("SpotLight") else nil
 			if light ~= nil then
 				table.insert(out.heads, emitter(light, false))
 			end
@@ -142,7 +143,7 @@ local function fixturesOf(rig: Model, isEclipse: boolean): Fixtures
 				table.insert(out.strobes, emitter(light))
 			end
 		end
-		for _, wall in { rig:FindFirstChild("LedWall"), rig:FindFirstChild("LedFace") } do
+		for _, wall in { rig:FindFirstChild(ClubRigNames.Rig.LedWall), rig:FindFirstChild(ClubRigNames.Rig.LedFace) } do
 			for _, panel in childrenOf(wall) do
 				if panel:IsA("BasePart") and panel:GetAttribute(R.Col) ~= nil then
 					table.insert(out.led, emitter(panel))
@@ -167,7 +168,7 @@ local function conesNow(): { Emitter }
 	local out: { Emitter } = {}
 	local folder = Workspace:FindFirstChild(StadiumRigNames.ConesFolder)
 	for _, carrier in childrenOf(folder) do
-		local beam = carrier:FindFirstChildOfClass("Beam")
+		local beam = carrier:FindFirstChildWhichIsA("Beam")
 		if beam ~= nil then
 			table.insert(out, emitter(beam))
 		end
@@ -181,7 +182,7 @@ local function poolsNow(): { Beam }
 	if folder ~= nil then
 		for _, d in folder:GetDescendants() do
 			if d.Name == StadiumRigNames.Pool and d:IsA("BasePart") then
-				local quad = d:FindFirstChildOfClass("Beam")
+				local quad = d:FindFirstChildWhichIsA("Beam")
 				if quad ~= nil then
 					table.insert(out, quad)
 				end
@@ -191,8 +192,12 @@ local function poolsNow(): { Beam }
 	return out
 end
 
+-- what LandingRig exports of its names: its Folder, once it exports them
+type LandingRigNames = { Names: { Folder: string }? }
+
 local function landingFolder(): Instance?
-	local names = (LandingRig :: any).Names
+	local exported = LandingRig :: unknown
+	local names = (exported :: LandingRigNames).Names
 	return if names ~= nil then Workspace:FindFirstChild(names.Folder) else nil
 end
 
@@ -309,14 +314,30 @@ local function sampleOf(rig: Model, fx: Fixtures, white: Color3, song: number): 
 	}
 end
 
--- whether two samples differ in anything but their song second
+-- whether two samples differ in anything but their song second (a sample with a moved aim always counts as new)
 local function same(a: Sample, b: Sample): boolean
-	for key, value in a :: any do
-		if key ~= "t" and (b :: any)[key] ~= value then
-			return false
-		end
-	end
-	return a.aimMoved == 0 and b.aimMoved == 0
+	return a.pattern == b.pattern
+		and a.stage == b.stage
+		and a.lead == b.lead
+		and a.variant == b.variant
+		and a.lasers == b.lasers
+		and a.heads == b.heads
+		and a.strobes == b.strobes
+		and a.led == b.led
+		and a.whiteLasers == b.whiteLasers
+		and a.whiteHeads == b.whiteHeads
+		and a.whiteStrobes == b.whiteStrobes
+		and a.whiteLed == b.whiteLed
+		and a.edges == b.edges
+		and a.sigLasers == b.sigLasers
+		and a.sigHeads == b.sigHeads
+		and a.sigStrobes == b.sigStrobes
+		and a.aimMoved == 0
+		and b.aimMoved == 0
+		and a.lights == b.lights
+		and a.pools == b.pools
+		and a.cones == b.cones
+		and a.owned == b.owned
 end
 
 local function sampleRig(req: { [string]: any }): { [string]: any }

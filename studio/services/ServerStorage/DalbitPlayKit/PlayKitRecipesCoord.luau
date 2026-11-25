@@ -60,6 +60,8 @@ local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
 local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
 local VenueNames = require(ReplicatedStorage.DalbitClub.VenueNames)
 
+-- the zone playlists' module, whose pick the staff panel calls (a type from its fixed place; the module is found by name)
+type PlaylistsApi = typeof(require(ServerScriptService.DalbitSound.Playlists))
 type Ctx = PlayKitRecipeCtx.Ctx
 type Case = PlayKitRecipeCoordData.Case
 type Sample = PlayKitRecipeCoordRules.Sample
@@ -250,7 +252,7 @@ local function play(ctx: Ctx, venue: string, track: string, seekS: number): bool
 			ctx.notRun(CHECK.Music, "no ServerScriptService.DalbitSound.Playlists to pick the track")
 			return false
 		end
-		local playlistsApi = require(module :: ModuleScript) :: any
+		local playlistsApi = require(module :: ModuleScript) :: PlaylistsApi
 		playlistsApi.pick(zone, track)
 		local loadS = Kit.Sound.Sync.loadTimeout + Kit.Sound.Sync.PressLead + NAMES.StartWaitS
 		if not waitFor(function()
@@ -352,7 +354,7 @@ local function carousel(venue: string): (Ctx) -> ()
 		apply(ctx, CHECK.Pattern, Rules.pattern(got, { pattern = case.pattern, variant = case.variant }, from, to))
 		apply(ctx, CHECK.HeadsLead, Rules.litIn(got, census, FAMILY.Heads, from, to))
 		apply(ctx, CHECK.FenceLit, Rules.litIn(got, census, FAMILY.Lasers, from, to))
-		apply(ctx, CHECK.PointerWalks, Rules.moves(got, "sigHeads", from, to))
+		apply(ctx, CHECK.PointerWalks, Rules.moves(got, Rules.Signature.Heads, from, to))
 	end
 end
 
@@ -371,7 +373,7 @@ local function kickWave(venue: string): (Ctx) -> ()
 		local got, census = played.samples, played.census
 		apply(ctx, CHECK.Pattern, Rules.pattern(got, { pattern = case.pattern, variant = case.variant }, from, to))
 		apply(ctx, CHECK.LasersLit, Rules.litIn(got, census, FAMILY.Lasers, from, to))
-		apply(ctx, CHECK.FiringTravels, Rules.moves(got, "sigLasers", from, to))
+		apply(ctx, CHECK.FiringTravels, Rules.moves(got, Rules.Signature.Lasers, from, to))
 		apply(ctx, CHECK.AimsStill, Rules.aimsStill(got, from, to))
 	end
 end
@@ -420,7 +422,7 @@ local function canopy(venue: string): (Ctx) -> ()
 		local got, census = played.samples, played.census
 		apply(ctx, CHECK.Pattern, Rules.pattern(got, { pattern = case.pattern, variant = case.variant }, from, to))
 		apply(ctx, CHECK.SheetLit, Rules.litIn(got, census, FAMILY.Lasers, from, to))
-		apply(ctx, CHECK.StrobesPop, Rules.moves(got, "sigStrobes", from, to))
+		apply(ctx, CHECK.StrobesPop, Rules.moves(got, Rules.Signature.Strobes, from, to))
 	end
 end
 
