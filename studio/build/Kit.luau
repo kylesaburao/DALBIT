@@ -10402,6 +10402,179 @@ Kit.LaserEngine = table.freeze({
 				-- crosses Across of it either way of the floor's centre; starting values
 				Wipe = table.freeze({ Across = 0.6, Along = 0.6 }),
 			}),
+			-- brief 85's pattern figures (Show/Laser/LaserCoordFigures; the accepted spec,
+			-- docs/detail-notes/85-coordinated-firing/spec/patterns.py): angles in plan degrees (180 straight down
+			-- ECLIPSE's room from the DJ, west), lengths and heights in studs in each venue's plan frame
+			Coord = (function()
+				local SET = Kit.LaserRigNames.Set
+				-- n angles evenly from a0 to a1, cut into runs of per in place order (the spec's spread)
+				local function runs(a0: number, a1: number, n: number, per: number): { { number } }
+					local out: { { number } } = {}
+					for k = 0, n - 1 do
+						local run = k // per + 1
+						out[run] = out[run] or {}
+						table.insert(out[run], a0 + (a1 - a0) * k / (n - 1))
+					end
+					return out
+				end
+				-- a figure's beams by set and place, each one of: an end point (End), a plan angle (Angle), a turn (Turn)
+				-- off the line to the laser's crossing point (Cross studs down the centre line from the meeting point),
+				-- or the laser's facing; Z its far-end height where it meets the room's walls (the figure's Z when nil)
+				local function angles(list: { number }, z: number?): { { [string]: number } }
+					local out = {}
+					for _, a in list do
+						table.insert(out, table.freeze({ Angle = a, Z = z }))
+					end
+					return table.freeze(out)
+				end
+				local function each(lists: { { number } }): { { { [string]: number } } }
+					local out = {}
+					for _, list in lists do
+						table.insert(out, angles(list))
+					end
+					return table.freeze(out)
+				end
+				local function turns(cross: number, list: { number }): { { [string]: number } }
+					local out = {}
+					for _, t in list do
+						table.insert(out, table.freeze({ Cross = cross, Turn = t }))
+					end
+					return table.freeze(out)
+				end
+				local function facing(list: { number }): { { [string]: number } }
+					local out = {}
+					for _, z in list do
+						table.insert(out, table.freeze({ Z = z }))
+					end
+					return table.freeze(out)
+				end
+				-- KICK WAVE's crossings: each side laser's point on the centre line, studs from the meeting point down
+				-- the room (rows 1, 2 and 3 cross at plan x 185, 165 and 160), by Walls place
+				local CROSS = { 52, 52, 47, 27, 47, 27 }
+				local function crossings(list: { number }): { { { [string]: number } } }
+					local out = {}
+					for place, cross in CROSS do
+						out[place] = turns(cross, list)
+					end
+					return table.freeze(out)
+				end
+				-- KICK WAVE's DJ fan: Booth1 to Booth4 three beams each; its REDUCE MOTION thinning the first two
+				local KICK_BOOTH = runs(220, 140, 12, 3)
+				local KICK_THIN: { { number } } = {}
+				for place, run in KICK_BOOTH do
+					KICK_THIN[place] = { run[1], run[2] }
+				end
+				-- ECLIPSE's room walls, from the plan: the interior glass line, the partition's north face and the
+				-- façade glass
+				local ROOM = table.freeze({
+					X0 = Plan.INT_X,
+					X1 = Plan.PLATE - Plan.GLASS_IN,
+					Y0 = Plan.PARTITION_Y + Plan.PARTITION_T,
+					Y1 = Plan.PLATE - Plan.GLASS_IN,
+				})
+				-- a CAROUSEL fence beam's end: a point on a wall at a height
+				local function fenceEnd(x: number, y: number, z: number): { [string]: { number } }
+					return table.freeze({ End = table.freeze({ x, y, z }) })
+				end
+				return table.freeze({
+					Room = ROOM,
+					-- ECLIPSE's meeting point (RISER's iris, KICK WAVE's crossings): on the floor this far in front of
+					-- the stage point toward the floor's centre
+					MeetAhead = 13,
+					-- RUNWAY: the DJ's sheet, each laser's pair beam (bars 5 to 7) then its bar 8 beam
+					RunwaySheet = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({
+							[SET.Booth] = each({ { 198, 205 }, { 184, 189 }, { 176, 171 }, { 162, 155 } }),
+							[SET.Stacks] = each({ { 124, 114 }, { 236, 246 } }),
+						}),
+					}),
+					-- CAROUSEL: the fence round the floor, its sides FRONT (the stacks), NE, NW, SW and SE
+					CarouselFence = table.freeze({
+						Lasers = table.freeze({
+							[SET.Stacks] = table.freeze({
+								table.freeze({ fenceEnd(230, ROOM.Y1, 13.4) }),
+								table.freeze({ fenceEnd(230, ROOM.Y0, 13.4) }),
+							}),
+							[SET.Walls] = table.freeze({
+								table.freeze({ fenceEnd(185, ROOM.Y0, 13) }),
+								table.freeze({ fenceEnd(185, ROOM.Y1, 13) }),
+								table.freeze({ fenceEnd(ROOM.X0, 195, 13) }),
+								table.freeze({ fenceEnd(ROOM.X1, 200, 12.6), fenceEnd(ROOM.X1, 200, 15.4) }),
+								table.freeze({ fenceEnd(ROOM.X0, 145, 13) }),
+								table.freeze({ fenceEnd(ROOM.X1, 140, 12.6), fenceEnd(ROOM.X1, 140, 15.4) }),
+							}),
+						}),
+					}),
+					-- KICK WAVE: the DJ's fan (row 0), its REDUCE MOTION thinning, and the side lasers' crossings
+					KickFan = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({
+							[SET.Booth] = each(KICK_BOOTH),
+							[SET.Stacks] = each({ { 124, 110 }, { 236, 250 } }),
+						}),
+					}),
+					KickFanThin = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({
+							[SET.Booth] = each(KICK_THIN),
+							[SET.Stacks] = each({ { 124 }, { 236 } }),
+						}),
+					}),
+					KickCross = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({ [SET.Walls] = crossings({ -4, 0, 4 }) }),
+					}),
+					KickCrossThin = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({ [SET.Walls] = crossings({ -3, 3 }) }),
+					}),
+					-- BURST: the DJ's 24-beam fan, and the side lasers' rungs (rows 1 and 2 straight across, row 3
+					-- crossing by the back wall)
+					BurstFan = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({
+							[SET.Booth] = each(runs(226, 134, 16, 4)),
+							[SET.Stacks] = each({ { 128, 120, 112, 104 }, { 232, 240, 248, 256 } }),
+						}),
+					}),
+					BurstRungs = table.freeze({
+						Z = 14,
+						Lasers = table.freeze({
+							[SET.Walls] = table.freeze({
+								turns(CROSS[1], { -3, 3 }),
+								turns(CROSS[2], { -3, 3 }),
+								facing({ 12.6, 15.4 }),
+								facing({ 12.6, 15.4 }),
+								facing({ 12.6, 15.4 }),
+								facing({ 12.6, 15.4 }),
+							}),
+						}),
+					}),
+					-- CANOPY: the DJ's sheet, five beams a Booth laser, its far ends from FarLow (the figure's value 0)
+					-- to FarHigh (1), FarHigh lowered to the room's headroom under the overhead rig where that binds
+					-- (LaserCoordEclipse.canopyTop); REDUCE MOTION holds them at FarHeld
+					CanopySheet = table.freeze({
+						FarLow = 12.5,
+						FarHigh = 15.5,
+						FarHeld = 13,
+						Lasers = table.freeze({
+							[SET.Booth] = each(runs(235, 125, 20, 5)),
+						}),
+					}),
+					-- RISER: every laser passes the meeting point Radius to one side at the figure's value 1 (0: on it),
+					-- at most Reach of its own distance from the point, ending on the walls at Z
+					EclipseIris = table.freeze({ Radius = 16, Reach = 0.85, Z = 13.5 }),
+					-- the stadium: the deck's fans up and out (each beam Offsets off the laser's bearing, Rise up, its
+					-- target Run out), RISER's iris over the stage (Radius at value 1, passing the stage at height Z) and
+					-- CANOPY's tent (the outer ring's beams Pans to one side of the line to the stage, Dip below level,
+					-- the target Run out)
+					DeckFan = table.freeze({ Offsets = table.freeze({ -10, 10 }), Rise = 40, Run = 110 }),
+					DeckFanWide = table.freeze({ Offsets = table.freeze({ -14, 0, 14 }), Rise = 40, Run = 110 }),
+					StadiumIris = table.freeze({ Radius = 110, Z = 70 }),
+					CanopyTent = table.freeze({ Pans = table.freeze({ 25, 45 }), Dip = 12, Run = 50 }),
+				})
+			end)(),
 		}),
 	}),
 	-- the engine's rules (Show/Laser: LaserPlan, LaserFrame; brief 51 items 1, 22, 29, 51, 52, 56, 57, 61, 66, 79 and
