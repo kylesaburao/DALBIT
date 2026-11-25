@@ -405,7 +405,7 @@ end
 -- a Coord.Setting request's answer (the header's)
 local function setting(req: { [string]: any }): { [string]: any }
 	local player = Players.LocalPlayer
-	local gui = player:FindFirstChildOfClass("PlayerGui")
+	local gui = player:FindFirstChild(SettingsNames.Roblox.PlayerGui)
 	local panel = if gui ~= nil then gui:FindFirstChild(SettingsNames.Inst.Gui) else nil
 	local hook = if panel ~= nil then panel:FindFirstChild(SettingsNames.Inst.Hook) else nil
 	if hook == nil or not hook:IsA("BindableFunction") then
