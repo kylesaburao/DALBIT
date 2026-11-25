@@ -113,3 +113,6 @@ this brief builds only the generic layer they plug into.
     beam): in ECLIPSE, CANOPY's wave is rescaled into the halo's Under headroom (its peak about 1 stud lower, the shape
     kept); BURST's upper rungs and the Stacks' fans keep their aims, clipped to the clearance as today. At the stadium,
     HoopInner's level chords slope down about 1.4 degrees to clear the ring rig.
+21. **The Play is released in advance** (the user, 2026-11-24: "I grant release for play test when it comes"): the
+    one 13-case Play in TestPlace2 runs as soon as the patterns, the regeneration and the landing are ready, with no
+    further ask. The ECLIPSE MOONLIGHT turn still needs the user's release.
