@@ -30,7 +30,8 @@
 --   LaserDraw.key(level, shape) -> string           a shape's key at a level (the venue sweep is the sweep at the venue
 --                                                   level, item 39)
 --   LaserDraw.draw(level, shape, layout, frame, members, oneBeam?) -> boolean
---     the shape's own module draws it when it has one (LaserChaseShapes, LaserSnapShapes: BY_SHAPE below), else the
+--     the shape's own module draws it when it has one (LaserChaseShapes, LaserSnapShapes, brief 85's
+--     LaserCoordFigures: BY_SHAPE below), else the
 --     level's module (LaserFanMoves, LaserGroupShapes, LaserVenueShapes); false when neither draws it or the names aren't
 --     a level and a shape; with oneBeam each member lights its fan's
 --     middle beam alone (LaserField.fanBeams under layout.oneBeam, set for the call only); the frame's hold step goes
@@ -48,6 +49,7 @@
 -- studio/club/client/Show/Laser/LaserDraw.luau. Test: studio/club/tests/show/laser_engine.luau.
 local LaserAimWorld = require("./LaserAimWorld")
 local LaserChaseShapes = require("./LaserChaseShapes")
+local LaserCoordFigures = require("./LaserCoordFigures")
 local LaserFanMoves = require("./LaserFanMoves")
 local LaserField = require("./LaserField")
 local LaserFire = require("./LaserFire")
@@ -301,7 +303,7 @@ table.freeze(DRAW)
 -- them each module draws in full
 -- OneBeam: the shapes the module lights at one beam per laser, so a venue's record budgets them at one
 type ShapeModule = { Shapes: { Shape }, Ready: { [Shape]: true }, OneBeam: { [Shape]: true }, evaluate: Draw }
-local SHAPE_MODULES: { ShapeModule } = { LaserChaseShapes, LaserSnapShapes }
+local SHAPE_MODULES: { ShapeModule } = { LaserChaseShapes, LaserSnapShapes, LaserCoordFigures }
 local BY_SHAPE: { [string]: Draw } = {}
 local READY: { [string]: boolean } = {}
 local ONE_BEAM: { [string]: boolean } = {}
