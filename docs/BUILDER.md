@@ -29,8 +29,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
   - Before writing, the implementer reads each owning module's header contract and its `Workspace.README` section, and
     the recipe's header names, per step, the owner and the path it goes through.
   - A recipe acts only through a real path: the player's own input or settings panel, the staff path, or a named
-    test hook on the owning module (`Seek_`, `Pick_`, the settings hook). Never `require` a runtime module from
-    `execute_luau` (that is a separate, unstarted copy), never write state its owner holds or reverts, and scope every
+    test hook on the owning module (`Seek_`, `Pick_`, the settings hook). Never `require` a module with live state from
+    `execute_luau` (that is a separate, unstarted copy; a pure module with no state may be), never write state its owner holds or reverts, and scope every
     tag or name lookup to the live tree.
   - It reads results the way the runtime makes them: the same clock (the zone's AudioPlayer TimePosition), the same
     values (quantised colours as rendered), the live instances.
