@@ -650,8 +650,11 @@ local function stationsOf(f: Frame, sites: { Site }, rules: Rules): Groups?
 	local names, layers = byLayer(sites)
 	local arcs = quartersOf(f, sites, quarters)
 	local leave: { [string]: boolean } = {}
-	for _, id in rules.StationsLeave or {} do
-		leave[id] = true
+	local leaving = rules.StationsLeave
+	if leaving ~= nil then
+		for _, id in leaving do
+			leave[id] = true
+		end
 	end
 	for _, name in names do
 		if name == LAYER.Lasers then
