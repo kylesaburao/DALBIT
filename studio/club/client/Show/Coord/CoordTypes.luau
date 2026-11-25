@@ -133,8 +133,8 @@ export type RulePatch = {
 	halves: OrderName?,
 	-- replaces the plan grid's skipCycles (KICK WAVE SIDES' rest cycles)
 	skipCycles: { number }?,
-	-- replaces the plan grid's lapBeats (CAROUSEL OPPOSITES: two pointers on a half-length lap)
-	lapBeats: number?,
+	-- multiplies the plan grid's lapBeats (CAROUSEL OPPOSITES: two pointers on a half-length lap, 1/2 at both venues)
+	lapScale: number?,
 }
 
 export type Grid = {
