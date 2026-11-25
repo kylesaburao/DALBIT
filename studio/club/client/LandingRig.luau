@@ -3,13 +3,15 @@
 -- A host (StadiumRig, ClubRigHeads) feeds it each frame the lit landing spots of its heads and commits once; it keeps one
 -- pooled, anchored, see-through carrier Part holding a SpotLight per real light, in its venue's own client Folder under
 -- workspace (LandingLights.folderName of the host rig's venue; no collision, query, touch or shadow of its own; nothing
--- replicates). A SpotLight stands on its beam's line r / tan(Angle / 2)
--- back from the hit (LandingLights.distance), Angle, Shadows and Brightness Kit.ShowCoord.Landing's, Range the cone's edge
--- to the pool's rim (the distance over cos(Angle / 2)) plus Landing.RangeMargin, its colour the head's and its Brightness
--- the default (Landing.Brightness, or a pattern's: setBase) times the head's level (at most a full one);
+-- replicates). A SpotLight stands on its beam's line r / tan(Angle / 2) back from the hit, or nearer with its cone opened
+-- wider to cover the pool when that would put it within Landing.LensClear of its fixture (LandingLights.stand: Angle,
+-- Shadows and Brightness Kit.ShowCoord.Landing's), Range to the pool's rim plus Landing.RangeMargin (LandingLights.range),
+-- its colour the head's and its Brightness the default (Landing.Brightness, or a pattern's: setBase) times the head's level (at most a full one);
 -- the carrier is moved every commit, so the light follows the head. The lit spots nearest the local player's character
 -- (the camera with no character) up to Landing.Budget take a light (LandingLights.pick); the host asks owns(key) of
 -- each fed spot, to drop its drawn pool under a real light, and tone() for the strength of the pool of a spot with none.
+-- A spot with no room in front of its fixture, or needing a Range past the SpotLight's limit, is left out
+-- (LandingLights.stand), so its fixture keeps its own light or pool.
 -- Off with Kit.ShowCoord.Landing.Enabled false: new answers nil and nothing is created.
 -- API:
 --   LandingRig.Names -> LandingLights.Names: the Folder names' stem, the carrier parts' name and the separator
@@ -17,12 +19,15 @@
 --   LandingRig.new(rig) -> Rig?
 --     nil while Kit.ShowCoord.Landing.Enabled is false; else a rig that has made nothing yet (its Folder and lights are
 --     made when first needed, and kept). rig is the host's show rig model: its venue is its VenueNames.Attr.Venue
---     attribute, VenueNames.Default with none (the rule the show rigs follow), and names the Folder
+--     attribute, VenueNames.Default with none (the rule the show rigs follow), and names the Folder. Any Folder of that
+--     name already in workspace is destroyed: it is a leftover of an earlier host of the venue (a rig that streamed out
+--     takes its scripts with it, never destroying the Folder), so the venue only ever has its live rig's Folder
 --   LandingRig.begin(rig)
 --     a frame's feed starts: no spots yet
---   LandingRig.add(rig, key, hit, direction, radius, level, r, g, b)
---     a lit spot of the host's head key (any number, one a frame): the beam's hit, its unit direction from the head, the
---     pool's radius (studs), the head's level and colour (0 to 1 each). A spot with no radius or level is left out
+--   LandingRig.add(rig, key, hit, from, radius, level, r, g, b)
+--     a lit spot of the host's head key (any number, one a frame): the beam's hit and its start at the head, the pool's
+--     radius (studs), the head's level and colour (0 to 1 each). A spot with no radius or level, or one that doesn't fit
+--     (above), is left out
 --   LandingRig.commit(rig)
 --     the pick made and each real light placed, lit and coloured, every other light off; owns answers for this feed
 --   LandingRig.owns(rig, key) -> boolean
@@ -58,6 +63,7 @@ type Light = {
 	on: boolean,
 	brightness: number,
 	range: number,
+	angle: number,
 	r: number,
 	g: number,
 	b: number,
@@ -74,6 +80,9 @@ export type Rig = {
 	-- this frame's fed spots (the first count of them), each with the host's key
 	spots: { LandingSpot },
 	keys: { number },
+	-- each fed spot's light: its distance back from the hit and its Angle (LandingLights.stand)
+	distances: { number },
+	angles: { number },
 	count: number,
 	pick: LandingPick,
 	owned: { [number]: boolean },
@@ -95,14 +104,22 @@ function LandingRig.new(rig: Instance): Rig?
 	end
 	local named = rig:GetAttribute(VenueNames.Attr.Venue)
 	local venue = if type(named) == "string" then named else VenueNames.Default
+	local folderName = LandingLights.folderName(venue)
+	local leftover = workspace:FindFirstChild(folderName)
+	while leftover ~= nil do
+		leftover:Destroy()
+		leftover = workspace:FindFirstChild(folderName)
+	end
 	return {
 		tuning = tuning,
-		folderName = LandingLights.folderName(venue),
+		folderName = folderName,
 		folder = nil,
 		lights = {},
 		active = 0,
 		spots = {},
 		keys = {},
+		distances = {},
+		angles = {},
 		count = 0,
 		pick = LandingLights.newPick(tuning.Budget),
 		owned = {},
@@ -124,7 +141,7 @@ function LandingRig.add(
 	rig: Rig,
 	key: number,
 	hit: Vector3,
-	direction: Vector3,
+	from: Vector3,
 	radius: number,
 	level: number,
 	r: number,
@@ -134,6 +151,14 @@ function LandingRig.add(
 	if radius <= 0 or level <= 0 then
 		return
 	end
+	local tuning = rig.tuning
+	local beam = hit - from
+	local throw = beam.Magnitude
+	local distance, angle = LandingLights.stand(radius, throw, tuning.Angle, tuning.LensClear, tuning.RangeMargin)
+	if distance == nil then
+		return
+	end
+	local direction = beam / throw
 	local n = rig.count + 1
 	rig.count = n
 	local spot = rig.spots[n]
@@ -152,7 +177,7 @@ function LandingRig.add(
 	d.x, d.y, d.z = direction.X, direction.Y, direction.Z
 	c.x, c.y, c.z = r, g, b
 	spot.radius, spot.level = radius, level
-	rig.keys[n] = key
+	rig.keys[n], rig.distances[n], rig.angles[n] = key, distance, angle
 end
 
 -- the local player's place: their character's, else the camera's, else where it last was
@@ -197,20 +222,31 @@ local function make(rig: Rig): Light
 	light.Enabled = false
 	light.Parent = part
 	part.Parent = folder
-	local made: Light =
-		{ part = part, light = light, on = false, brightness = NEVER, range = NEVER, r = NEVER, g = NEVER, b = NEVER }
+	local made: Light = {
+		part = part,
+		light = light,
+		on = false,
+		brightness = NEVER,
+		range = NEVER,
+		angle = rig.tuning.Angle,
+		r = NEVER,
+		g = NEVER,
+		b = NEVER,
+	}
 	table.insert(rig.lights, made)
 	return made
 end
 
--- light j set on spot: carried to its place on the beam's line, lit and coloured (each only when it changed)
-local function place(rig: Rig, j: number, spot: LandingSpot)
+-- light j set on fed spot index: carried to its place on the beam's line, opened, lit and coloured (each only when it
+-- changed)
+local function place(rig: Rig, j: number, index: number)
 	local tuning = rig.tuning
 	local l = rig.lights[j]
 	if l == nil then
 		l = make(rig)
 	end
-	local distance = LandingLights.distance(spot.radius, tuning.Angle)
+	local spot = rig.spots[index]
+	local distance, angle = rig.distances[index], rig.angles[index]
 	local hit, dir = spot.hit, spot.direction
 	local at = Vector3.new(hit.x, hit.y, hit.z)
 	l.part.CFrame = CFrame.lookAt(at - Vector3.new(dir.x, dir.y, dir.z) * distance, at)
@@ -219,8 +255,12 @@ local function place(rig: Rig, j: number, spot: LandingSpot)
 		l.brightness = brightness
 		l.light.Brightness = brightness
 	end
+	if angle ~= l.angle then
+		l.angle = angle
+		l.light.Angle = angle
+	end
 	-- the pool's rim is the cone's edge, further than the distance along the axis
-	local range = distance / math.cos(math.rad(tuning.Angle) / 2) + tuning.RangeMargin
+	local range = LandingLights.range(spot.radius, distance, tuning.RangeMargin)
 	if range ~= l.range then
 		l.range = range
 		l.light.Range = range
@@ -247,7 +287,7 @@ function LandingRig.commit(rig: Rig)
 	local real = LandingLights.pick(rig.spots, n, rig.player, rig.tuning.Budget, pick)
 	for j = 1, real do
 		local index = pick.real[j]
-		place(rig, j, rig.spots[index])
+		place(rig, j, index)
 		rig.owned[rig.keys[index]] = true
 	end
 	for j = real + 1, was do

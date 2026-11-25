@@ -22,6 +22,16 @@
 --     radius / tan(angleDegrees / 2): how far back from the hit the light stands so its cone just covers the pool
 --   LandingLights.origin(spot, angleDegrees) -> (Vec3, number)
 --     the light's position on the beam's line back from the hit, and that distance (distance of the spot's radius)
+--   LandingLights.range(radius, distance, margin) -> number
+--     the light's Range: from where it stands distance back to the pool's rim (the cone's edge), plus margin
+--   LandingLights.RangeMax: the longest Range a SpotLight takes (an engine limit, not a tuning value)
+--   LandingLights.stand(radius, throw, angleDegrees, clear, margin) -> (number?, number)
+--     where a spot's light stands and how wide it opens: its distance back from the hit, radius / tan(angleDegrees / 2),
+--     or throw - clear when that is shorter (throw the beam's length from its fixture to the hit: the light stays clear
+--     studs in front of the fixture, so the fixture's own body never shadows it), and its Angle, widened then to
+--     2 atan(radius / distance) so the cone still just covers the pool (Angle 60 or more, never narrower); nil distance
+--     when the throw leaves no room or the light's range would pass RangeMax (it would never reach the pool's rim), and
+--     the spot keeps its fixture's own light or pool
 -- Values: Kit.ShowCoord.Landing (Angle, Budget, Shadows, Brightness, BrightnessMax, RangeMargin, DrawnPoolTone).
 -- Pure: no Roblox API, no Kit. Test (its package): studio/club/tests/show/coord_landing.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.LandingLights. Mirror of studio/club/client/Show/Coord/LandingLights.luau.
@@ -32,9 +42,12 @@ type LandingSpot = CoordTypes.LandingSpot
 type LandingPick = CoordTypes.LandingPick
 
 local NAMES = table.freeze({ Folder = "LandingLights", Carrier = "LandingLight", Separator = "_" })
+-- Roblox caps a SpotLight's Range at 60 studs (the SpotLight reference: 0 to 60); a longer one is clamped
+local RANGE_MAX = 60
 
 local LandingLights = {}
 LandingLights.Names = NAMES
+LandingLights.RangeMax = RANGE_MAX
 
 function LandingLights.folderName(venue: string): string
 	return NAMES.Folder .. NAMES.Separator .. venue
@@ -101,6 +114,33 @@ end
 
 function LandingLights.distance(radius: number, angleDegrees: number): number
 	return radius / math.tan(math.rad(angleDegrees) / 2)
+end
+
+function LandingLights.range(radius: number, distance: number, margin: number): number
+	return math.sqrt(distance * distance + radius * radius) + margin
+end
+
+function LandingLights.stand(
+	radius: number,
+	throw: number,
+	angleDegrees: number,
+	clear: number,
+	margin: number
+): (number?, number)
+	local distance = LandingLights.distance(radius, angleDegrees)
+	local angle = angleDegrees
+	local room = throw - clear
+	if room < distance then
+		if room <= 0 then
+			return nil, angle
+		end
+		distance = room
+		angle = 2 * math.deg(math.atan(radius / distance))
+	end
+	if LandingLights.range(radius, distance, margin) > RANGE_MAX then
+		return nil, angle
+	end
+	return distance, angle
 end
 
 function LandingLights.origin(spot: LandingSpot, angleDegrees: number): (Vec3, number)

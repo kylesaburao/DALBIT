@@ -24,7 +24,7 @@
 --            Kit.Detail.LED_DIM; the stadium's LED is not read here
 --   white    a lit fixture whose colour is CoordVenueLamps.colours' white (Kit.LightColorLed)
 --   landing  lights: the SpotLights lit (Enabled, Brightness over 0) in the venue's own landing light Folder
---            (LandingRig.folderName of the venue; the other venue's Folder is never read);
+--            (LandingLights.folderName of the venue, the name LandingRig gives it; the other venue's is never read);
 --            pools: the stadium cones' pool parts (StadiumRigNames.Pool) whose beam is Enabled; cones: the stadium's lit
 --            heads (each may draw a pool); owned: ECLIPSE heads lit with their own lens light off
 -- Reads only; nothing in the place changes. Test: the judgements are tests/playkit_recipe_coord_rules.luau's; this glue is
@@ -47,7 +47,7 @@ local ClubRigNames = require(ReplicatedStorage.DalbitClub.ClubRigNames)
 local CoordVenue = require(ReplicatedStorage.DalbitClub.CoordVenue)
 local CoordVenueLamps = require(ReplicatedStorage.DalbitClub.CoordVenueLamps)
 local Kit = require(ReplicatedStorage.DalbitShared.Kit)
-local LandingRig = require(ReplicatedStorage.DalbitClub.LandingRig)
+local LandingLights = require(ReplicatedStorage.DalbitClub.Show.Coord.LandingLights)
 local ListenerClock = require(ReplicatedStorage.DalbitMix.ListenerClock)
 local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
 local SeoulShowPlan = require(ReplicatedStorage.DalbitShared.SeoulShowPlan)
@@ -195,7 +195,7 @@ end
 
 -- the venue's landing light Folder, once its rig has made a light
 local function landingFolder(venue: string): Instance?
-	return Workspace:FindFirstChild(LandingRig.folderName(venue))
+	return Workspace:FindFirstChild(LandingLights.folderName(venue))
 end
 
 local function stateOf(e: Emitter, white: Color3)

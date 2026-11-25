@@ -8,7 +8,9 @@
 --     drawn in index order, every index in exactly one list;
 --   breaks a tie of distance by index (the earlier index stays real);
 --   counts only the first count spots and reuses its record with no leftover from a larger previous frame;
--- and each venue's lights have their own Folder name (a shared one would read one venue's dark lights as the other's).
+-- and each venue's lights have their own Folder name (a shared one would read one venue's dark lights as the other's);
+-- a light stands in front of its fixture, nearer and wider on a short throw (a light behind the fixture is shadowed by
+-- its body), and none needs a Range past the SpotLight's longest (a longer one is clamped and never reaches the rim).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_landing.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
@@ -22,8 +24,9 @@ type Vec3 = CoordTypes.Vec3
 type LandingSpot = CoordTypes.LandingSpot
 
 local LANDING = Kit.ShowCoord.Landing
--- the radii the design names (docs/detail-notes/85-coordinated-firing/INDEX.md "Landing light")
-local ECLIPSE_RADIUS, STADIUM_RADIUS = 8, 12
+-- the radii the design names (docs/detail-notes/85-coordinated-firing/INDEX.md "Landing light"): ECLIPSE's is Kit's, the
+-- stadium's the cone's own radius at a straight-down throw, about 12
+local ECLIPSE_RADIUS, STADIUM_RADIUS = LANDING.EclipseRadius, 12
 local EPSILON = 1e-9
 
 local passed, failed = 0, 0
@@ -68,6 +71,50 @@ do
 		string.sub(eclipse, 1, #LandingLights.Names.Folder) == LandingLights.Names.Folder
 			and string.find(eclipse, Kit.ShowVenues.eclipse.Id, 1, true) ~= nil,
 		"a venue's Folder is the stem and the venue's id"
+	)
+end
+
+-- standing -------------------------------------------------------------------------------------------------------------
+
+do
+	local angle, margin, clear = LANDING.Angle, LANDING.RangeMargin, LANDING.LensClear
+	local back = LandingLights.distance(ECLIPSE_RADIUS, angle)
+	local d, a = LandingLights.stand(ECLIPSE_RADIUS, 2 * back, angle, clear, margin)
+	check(d == back and a == angle, "a long throw stands the light r / tan(Angle / 2) back at Angle")
+	local short = back -- a throw no longer than the distance back: the light would sit at or behind the fixture
+	local d2, a2 = LandingLights.stand(ECLIPSE_RADIUS, short, angle, clear, margin)
+	check(
+		d2 ~= nil and math.abs(d2 - (short - clear)) < EPSILON,
+		"a short throw stands the light LensClear in front of its fixture (never behind it, in its body's shadow)"
+	)
+	check(
+		d2 ~= nil and a2 > angle and math.abs(math.tan(math.rad(a2) / 2) * d2 - ECLIPSE_RADIUS) < 1e-6,
+		"standing nearer, the light opens wider so its cone still just covers the pool"
+	)
+	check(
+		LandingLights.stand(ECLIPSE_RADIUS, clear, angle, clear, margin) == nil,
+		"a throw with no room holds no light"
+	)
+	check(
+		math.abs(LandingLights.range(ECLIPSE_RADIUS, back, margin) - (back / math.cos(math.rad(angle) / 2) + margin))
+			< 1e-9,
+		"range reaches the pool's rim, the distance over cos of half the angle at Angle, plus the margin"
+	)
+	-- the widest radius whose range at Angle is the SpotLight's longest, and a little more
+	local widest = (LandingLights.RangeMax - margin) * math.sin(math.rad(angle) / 2)
+	local far = 10 * LandingLights.distance(widest, angle)
+	check(
+		LandingLights.stand(widest, far, angle, clear, margin) ~= nil,
+		"a pool whose range is the SpotLight's longest holds a light"
+	)
+	check(
+		LandingLights.stand(widest * 1.01, far, angle, clear, margin) == nil,
+		"a pool needing a Range past the SpotLight's longest holds none (it would never reach its rim)"
+	)
+	local ringDrop = 99 -- studs: the stadium's ring heads hang about this far over the floor (SeoulShowPlan)
+	check(
+		LandingLights.stand(STADIUM_RADIUS, ringDrop, angle, clear, margin) ~= nil,
+		"the stadium's design pool on a straight-down ring throw holds a light"
 	)
 end
 

@@ -154,8 +154,8 @@ if Kit.ShowCoord.Landing.Enabled then
 	local made = module.new(rig)
 	Landing, landing = module, made
 	if made ~= nil then
-		feedLanding = function(key, hit, direction, radius, level, r, g, b)
-			module.add(made, key, hit, direction, radius, level, r, g, b)
+		feedLanding = function(key, hit, from, radius, level, r, g, b)
+			module.add(made, key, hit, from, radius, level, r, g, b)
 		end
 		owning = function(key)
 			return module.owns(made, key)
@@ -187,7 +187,7 @@ local function frame(dt: number)
 		local lamps = s.lamps
 		Landing.setBase(landing, if lamps ~= nil then lamps.landing else nil)
 		Landing.begin(landing)
-		Heads.land(s, feedLanding)
+		Heads.land(s, Kit.ShowCoord.Landing.EclipseRadius, feedLanding)
 		Landing.commit(landing)
 		if owning ~= nil then
 			Heads.landed(s, owning)
