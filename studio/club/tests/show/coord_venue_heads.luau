@@ -33,7 +33,7 @@ local HeadLooks = require("../../client/Show/Coord/HeadLooks")
 local KickWave = require("../../client/Show/Coord/Patterns/KickWave")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local MovePlan = require("../../client/Show/Coord/MovePlan")
-local PatternChecks = require("./PatternChecks")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
 local RaveShow = require("../../client/RaveShow")
 local SeoulManifest = require("../../client/SeoulManifest")
@@ -361,7 +361,7 @@ end
 -- the stadium's RINGS <-> SPIRAL: KICK WAVE's two-beat window, the tilt through straight down -------------------------
 
 do
-	local pattern = KickWave.build(PatternChecks.valuesOf(Kit))
+	local pattern = KickWave.build(PatternValues.fromKit(Kit))
 	local window: number? = nil
 	for _, entry in pattern.entries do
 		local venue = entry.venues[STADIUM]

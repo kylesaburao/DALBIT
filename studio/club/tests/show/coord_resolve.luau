@@ -25,6 +25,7 @@ local LaserHost = require("../../client/Show/Laser/LaserHost")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local PatternSlot = require("../../client/Show/Coord/PatternSlot")
+local PatternValues = require("../../client/Show/Coord/Patterns/PatternValues")
 local Riser = require("../../client/Show/Coord/Patterns/Riser")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomTypes = require("../../client/Show/RoomTypes")
@@ -426,14 +427,7 @@ end
 
 do
 	local counts: { [string]: number } = { [LAYER.Heads] = 1 }
-	local values = {
-		eclipse = ECLIPSE.Id,
-		stadium = STADIUM.Id,
-		stepBeats = STEP,
-		reduceFadeBeats = Kit.ShowCoord.Grid.ReduceFadeBeats,
-		barBeats = BAR,
-		landing = { base = Kit.ShowCoord.Landing.Brightness, hot = Kit.ShowCoord.Landing.BrightnessMax },
-	}
+	local values = PatternValues.fromKit(Kit)
 	-- a pattern's first heads plan at ECLIPSE whose move lands at its own beat (move.land)
 	local function oneOff(pattern: Pattern): CoordTypes.HeadPlan
 		for _, entry in pattern.entries do
