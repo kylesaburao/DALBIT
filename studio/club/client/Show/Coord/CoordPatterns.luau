@@ -27,11 +27,7 @@ local BUILDERS: { Builder } = table.freeze({
 
 local CoordPatterns = {}
 
-function CoordPatterns.build(
-	venues: { string },
-	tuning: CoordTypes.Tuning,
-	warn: (message: string) -> ()
-): { Pattern }
+function CoordPatterns.build(venues: { string }, tuning: CoordTypes.Tuning, warn: (message: string) -> ()): { Pattern }
 	local out: { Pattern } = {}
 	for _, builder in BUILDERS do
 		local pattern = builder(venues, tuning)
