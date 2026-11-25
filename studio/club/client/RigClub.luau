@@ -91,7 +91,7 @@
 --     frame, its lamps on the bus (CoordVenueLamps.fill into bus.lamps, with the track's colour pair and the landing base;
 --     nil with no pattern, under the staff's Off lease and on release) and its attributes on the rig (CoordVenue.mark);
 --     while its Led layer plays, the loop shows its halo, inner and corona elements (CoordVenueLamps.halo in place of the
---     room's loop, tinting toward their accent).
+--     room's loop, tinting toward their accent in the lasers' colours, CoordVenueLamps.colours).
 -- The rig's place: one VenueFrame place per session on the Building's frame (Kit.Building), the frame the Build sets
 -- the rig on, handed to the engine's lasers and the heads' aim points (RaveRigCones.new; the saved show data stays in
 -- construction terms, SavedFrame).
@@ -464,18 +464,23 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 		CoordVenue.mark(coord, rigModel)
 	end
 
-	-- the loop's frames, its accent and whether it tints: the pattern slot's halo while its Led layer plays, else the
-	-- room's loop (nil: HaloShow) with the frame's accent
-	local function loopOf(c: Cache, accent: string?, tints: boolean): (RaveRigRoom.Loop?, string?, boolean)
+	-- the loop's frames, its accent, whether it tints and the colours its accent names: the pattern slot's halo while
+	-- its Led layer plays, toward its room accent in the lasers' colours (lampTints), else the room's loop (nil:
+	-- HaloShow) with the frame's accent in the rave's own (nil tints)
+	local lampTints = if lampWriter ~= nil then CoordVenueLamps.colours(Kit) else nil
+	local function loopOf(
+		c: Cache,
+		accent: string?,
+		tints: boolean
+	): (RaveRigRoom.Loop?, string?, boolean, { [string]: Color3 }?)
 		local lamps = bus.lamps
 		local pattern = if lampWriter ~= nil
 			then CoordVenueLamps.halo(lampWriter, lamps, c.loop, segmentPlace, #c.lights)
 			else nil
 		if lamps == nil or pattern == nil then
-			return RaveRigRoom.loopOf(room), accent, tints
+			return RaveRigRoom.loopOf(room), accent, tints, nil
 		end
-		local tint = CoordVenueLamps.haloAccent(lamps)
-		return pattern, if tint ~= nil then CoordVenueLamps.raveAccentOf(tint) else nil, true
+		return pattern, CoordVenueLamps.haloAccent(lamps), true, lampTints
 	end
 
 	-- the accents' colours (lights and lenses): violet ClubRig's, red Kit's
@@ -510,8 +515,8 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 		if ctx.lease == ClubRave.LEASE.OFF then
 			RaveRigLoop.dark(c)
 		else
-			local loop, loopAccent, tints = loopOf(c, accent, fixtures.Halo == true)
-			RaveRigLoop.write(ctx, c, params, halo, loopAccent, tints, loop)
+			local loop, loopAccent, tints, colours = loopOf(c, accent, fixtures.Halo == true)
+			RaveRigLoop.write(ctx, c, params, halo, loopAccent, tints, loop, colours)
 		end
 		if not writeAll then
 			LaserAims.writeClub(beams, ctx, c, params, accent)

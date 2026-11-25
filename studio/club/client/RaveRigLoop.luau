@@ -1,7 +1,7 @@
 --!strict
 -- ECLIPSE's rave (README "ECLIPSE rave"): RaveRig's overhead loop, the halo's two glow lines and the corona, on each
 -- client. HaloShow gives each segment's glow and its accent share; this module writes them.
---   RaveRigLoop.write(ctx, c, params, halo, accent, haloAccent, room?)
+--   RaveRigLoop.write(ctx, c, params, halo, accent, haloAccent, room?, tints?)
 --                               -- the loop this frame (ctx.state): each Glow part's transparency and each corona
 --                               -- light's brightness, and each one's colour, its built Color lerped toward the accent's
 --                               -- lens colour (ctx.accentLens) by HaloShow's share in params.ColorSteps steps (StepTint's
@@ -9,7 +9,10 @@
 --                               -- takes none).
 --                               -- With room (RaveRigRoom's loop, brief 41 item 20) each segment's glow and share are
 --                               -- its ring frame's sample (its place i in its ring) and each corona light's its
---                               -- sample in the corona's frame, in place of HaloShow's
+--                               -- sample in the corona's frame, in place of HaloShow's.
+--                               -- With tints (the pattern slot's, brief 85: the lasers' colours by room accent, while a
+--                               -- pattern drives the loop) accent names a key of tints and the tint goes toward its
+--                               -- colour, in place of ctx.accentLens'
 --   RaveRigLoop.handBack(c)     -- the loop's and the corona lights' built colours, on the frame RaveRig stops writing
 --   RaveRigLoop.dark(c)         -- the loop dark in its built colours, as ClubRig's Off cue leaves it: each Glow part at
 --                               -- the rig's Dim, each corona light at 0 (the Off lease, RaveLevel)
@@ -57,10 +60,12 @@ function RaveRigLoop.write(
 	halo: HaloShow.Params,
 	accent: string?,
 	haloAccent: boolean,
-	room: RaveRigRoom.Loop?
+	room: RaveRigRoom.Loop?,
+	tints: { [string]: Color3 }?
 )
 	local state = ctx.state
-	local steps, lens = params.ColorSteps, ctx.accentLens
+	local steps = params.ColorSteps
+	local lens = if tints ~= nil then tints else ctx.accentLens
 	local tintAccent = if haloAccent then accent else nil
 	for _, e in c.loop do
 		local g, share = glowOf(state, halo, room, e.ring, e.u, e.i, e.i)

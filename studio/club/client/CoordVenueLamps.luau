@@ -34,7 +34,6 @@
 --     a role's colour among the caller's: accents by room accent, white for white or an accent accents doesn't hold
 --   CoordVenueLamps.colours(kit) -> ({ [string]: Color3 }, Color3)
 --     the lasers' colours (RigStadiumSetup.paletteOf's source) from kit (Kit): each room accent's, and the white
---   CoordVenueLamps.raveAccentOf(accent) -> string?         a room accent's rave accent name (RoomSettings.Accents')
 --   CoordVenueLamps.numberOf(name) -> number?               a built model's number: its name's trailing digits
 --   CoordVenueLamps.EclipseLed: ECLIPSE's Led elements' indices, by CoordSites.LedId's keys (CoordSites' order)
 --   CoordVenueLamps.halo(w, lamps, segments, place, lights) -> Loop?
@@ -252,15 +251,6 @@ function CoordVenueLamps.colours(kit: ColourKit): ({ [string]: Color3 }, Color3)
 		out[accent] = byName[name]
 	end
 	return out, kit.LightColorLed
-end
-
-function CoordVenueLamps.raveAccentOf(accent: string): string?
-	for name, room in RoomSettings.Accents do
-		if room == accent then
-			return name
-		end
-	end
-	return nil
 end
 
 function CoordVenueLamps.numberOf(name: string): number?

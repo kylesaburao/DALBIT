@@ -13,15 +13,16 @@
 --     without a Led layer;
 --   the stadium: stadiumIndex maps the real plan's LED strip runs to their Led index, ledLevels lays each run's level
 --     on its columns and each bar's on its column, passes the bus's other walls through, and gives nil without a layer;
+--   the halo's tint: RaveRigLoop tints toward the lasers' colour while the slot's tints are given, the rave's own without;
 --   the renderers: ClubRigLook's strobes flash once per fire at its level (ClubRigPars), the pars and the LED wall take
 --     the layer's level and colour, StadiumStrobes.writeLamps lights the addressed bar and StadiumFixtures.write the
 --     addressed wash; with no lamps each runs as before; under reduce motion no strobe flashes; and fires far faster
 --     than the flash rate still flash each lamp at most once a gap (the per-lamp limiter stays in the path).
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_lamps.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigPars.luau studio/club/client/ClubRigLed.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumFixtures.luau
--- The runner passes Kit's source, the Roblox stubs' host and the six renderers' sources in as `...`; the renderers load
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_lamps.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/ClubRigPars.luau studio/club/client/ClubRigLed.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumFixtures.luau studio/club/client/RaveRigLoop.luau
+-- The runner passes Kit's source, the Roblox stubs' host and the seven renderers' sources in as `...`; the renderers load
 -- here behind their requires. It prints one line per check and the totals; it exits with an error when a check fails.
-local kitSrc, stubsSrc, lookSrc, configSrc, parsSrc, ledSrc, strobesSrc, fixturesSrc = ...
+local kitSrc, stubsSrc, lookSrc, configSrc, parsSrc, ledSrc, strobesSrc, fixturesSrc, loopSrc = ...
 local BuildNames = require("../../../build/BuildNames")
 local ClubNames = require("../../client/ClubNames")
 local ClubRave = require("../../client/ClubRave")
@@ -47,6 +48,7 @@ local RoomNames = require("../../client/Show/RoomNames")
 local RoomSettings = require("../../client/RoomSettings")
 local SeoulManifest = require("../../client/SeoulManifest")
 local SeoulRoom = require("../../client/SeoulRoom")
+local StepTint = require("../../client/StepTint")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local StadiumRigNames = require("../../client/StadiumRigNames")
 local VenueLevel = require("../../client/VenueLevel")
@@ -286,7 +288,6 @@ do
 			and CoordVenueLamps.colourOf(lamps, COLOUR.White, accents, white) == white,
 		"colourOf: hero and accent the pair's colours, white the white"
 	)
-	check(CoordVenueLamps.raveAccentOf(violet) == ClubRave.VIOLET, "raveAccentOf: a room accent's rave name")
 end
 
 -- ECLIPSE's numbering --------------------------------------------------------------------------------------------------
@@ -915,6 +916,43 @@ do
 			)
 		end
 	end
+end
+
+-- RaveRigLoop: the halo's tint ---------------------------------------------------------------------------------------------
+do
+	local RaveRigLoop = loaded(loopSrc, "RaveRigLoop", {
+		["./ClubRave"] = ClubRave,
+		["./HaloShow"] = HaloShow,
+		["./RigCache"] = {},
+		["./RaveRigState"] = {},
+		["./RaveRigRoom"] = {},
+		["./StepTint"] = StepTint,
+	})
+	-- a colour whose blend toward another at a full share is that other (StepTint's last step)
+	local function colour(name: string): any
+		return {
+			name = name,
+			Lerp = function(self: any, to: any, t: number): any
+				return if t >= 1 then to else self
+			end,
+		}
+	end
+	local lasersViolet, raveViolet = colour("lasers"), colour("rave")
+	local part: any = { Color = colour("built") }
+	local segment: any = StepTint.new(part.Color)
+	segment.part, segment.ring, segment.u, segment.i, segment.scale = part, HaloShow.RINGS[1], 0, 1, 1
+	local c: any = { loop = { segment }, lights = {}, dim = 1, coronaBright = 1, coronaGlow = 1 }
+	local violet = RoomSettings.Accents[ClubRave.VIOLET]
+	local ctx: any = { state = {}, accentLens = { [ClubRave.VIOLET] = raveViolet } }
+	local params: any = { ColorSteps = 4 }
+	local function loopAt(share: number): any
+		local frame = { domainId = "test", levels = { 1 }, accentShares = { share } }
+		return { byRing = { [HaloShow.RINGS[1]] = frame }, lightSample = {} }
+	end
+	RaveRigLoop.write(ctx, c, params, {}, violet, true, loopAt(1), { [violet] = lasersViolet })
+	check(part.Color == lasersViolet, "RaveRigLoop: with the slot's tints the halo goes to the lasers' colour")
+	RaveRigLoop.write(ctx, c, params, {}, ClubRave.VIOLET, true, loopAt(1), nil)
+	check(part.Color == raveViolet, "RaveRigLoop: with none, the rave's own accent lens colour (today's)")
 end
 
 print(string.format("coord_lamps: %d passed, %d failed", passed, failed))
