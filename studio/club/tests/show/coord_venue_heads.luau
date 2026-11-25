@@ -14,6 +14,8 @@
 --   - the stadium's RINGS <-> SPIRAL not on KICK WAVE's two-beat window (brief 85 item 17), and its move not landing on
 --     the line at the source caps with the tilt through straight down (the min() coord_heads takes, item 16);
 --   - a lit move downgraded to dark without one warning;
+--   - a change planned again each frame (the cache lost on CoordVenue's first, empty step), and a move past the beat
+--     map's end dropping to the session's aims instead of holding its current look;
 --   - anything changed with no looks, no layer, no heads plan or no beat map.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/coord_venue_heads.luau kit studio/npc/tests/kit.luau
@@ -294,8 +296,13 @@ local function runChange(
 	local ok = true
 	local first = LAND_BEAT - math.max(window, want.seconds * bpm / SECONDS_PER_MINUTE) - 1
 	local beat = first
+	local planned: typeof(s.change) = nil
 	while beat < LAND_BEAT do
+		-- CoordVenue steps with no layer first each frame: the planned change must survive it
+		CoordVenueHeads.step(s, nil, nil, beat)
 		CoordVenueHeads.step(s, moving, map, beat)
+		planned = if planned == nil then s.change else planned
+		ok = ok and s.change == planned
 		local inWindow = beat >= want.startBeat and beat < LAND_BEAT
 		local darkNow = want.kind == MOVE.Dark and inWindow
 		ok = ok
@@ -400,6 +407,20 @@ do
 	check(
 		d ~= nil and (if d.kind == MOVE.Dark then warnings == 1 else warnings == 0),
 		"a lit move downgraded to dark warns once (item 16), a lit one not at all"
+	)
+end
+
+-- a move past the beat map's end holds the current look ---------------------------------------------------------------
+
+do
+	local f = eclipse.fixtures
+	local s = stateOf(f, E_LOOKS)
+	local beyond = layerOf(#f, LOOK.Columns, LOOK.Crown, MOVE.Sweep, 1)
+	beyond.headLandBeat = MAP_BEATS + LAND_BEAT
+	CoordVenueHeads.step(s, beyond, mapAt(FASTEST_BPM[ECLIPSE]), MAP_BEATS + LAND_BEAT - 1 / 2)
+	check(
+		s.active and not s.dark and aimsOn(s, f, E_LOOKS[LOOK.Columns]),
+		"a move the beat map has no tempo for holds the current look"
 	)
 end
 

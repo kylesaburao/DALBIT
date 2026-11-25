@@ -10,7 +10,9 @@
 -- the stadium, ClubRig in ECLIPSE) at the full manifest caps (speed share FULL_SPEED), the caps the planner timed.
 -- A lit move MovePlan can't fit its window turns dark, warned once per change (brief 85 item 16: reported, never
 -- darkened silently); a head whose look is out of its reach, or with no limits, keeps the session's aim, warned once.
--- With no looks (setLooks not called, or nil), no plan or no heads plan, nothing is driven and the session's aims show.
+-- A move the beat map gives no tempo for (its window past the map's end) holds the current look, warned once.
+-- With no looks (setLooks not called, or nil), no plan or no heads plan, nothing is driven and the session's aims show;
+-- a planned change stays cached through such a frame (CoordVenue steps with none first each frame).
 -- API:
 --   CoordVenueHeads.new(fixtures, warn) -> State
 --     fixtures the heads' manifest fixtures (head n the manifest's fixture n, the Heads layer's index n)
@@ -53,7 +55,7 @@ local ONE_BEAT = 1
 local SAME_LANDING = 1 / 2
 local NO_REACH = "a head can't reach its look's target or has no limits; it keeps the session's aim"
 local DOWNGRADED = "a lit head move doesn't fit its window at the heads' caps; it is made dark"
-local NO_TEMPO = "the beat map gives no tempo at a head move's window; the heads keep the session's aims"
+local NO_TEMPO = "the beat map gives no tempo at a head move's window; the heads hold their current look"
 
 -- one look change: the plan and looks it is for, its landing, the decision and each head's two ends (none: not moved)
 type Change = {
@@ -225,31 +227,30 @@ function CoordVenueHeads.step(s: State, layer: CoordResolve.LayerOut?, map: Beat
 	local heads = if layer ~= nil and layer.active then layer.heads else nil
 	local current = if layer ~= nil then layer.headLook else nil
 	if looks == nil or layer == nil or heads == nil or current == nil or map == nil then
-		s.change = nil
 		return
 	end
-	local nextLook = layer.headNext
-	if nextLook == nil then
-		s.change = nil
-		local held = heldOf(s, looks, current)
-		for n in s.fixtures do
-			show(s, n, held.poses[n])
-		end
-		s.active = true
-		return
-	end
-	local c = s.change
-	if not sameChange(c, heads, current, nextLook, layer.headLandBeat) then
-		local period = periodOf(map, layer.headLandBeat, layer.headWindow)
-		if period == nil then
-			warnOnce(s, NO_TEMPO, current .. " " .. nextLook)
-			return
-		end
-		c = plan(s, looks, layer, heads, current, nextLook, period)
-		s.change, s.held = c, nil
-	end
-	moving(s, c :: Change, beat)
 	s.active = true
+	local nextLook = layer.headNext
+	local c = s.change
+	if nextLook ~= nil and not sameChange(c, heads, current, nextLook, layer.headLandBeat) then
+		local period = periodOf(map, layer.headLandBeat, layer.headWindow)
+		if period ~= nil then
+			c = plan(s, looks, layer, heads, current, nextLook, period)
+			s.change, s.held = c, nil
+		else
+			warnOnce(s, NO_TEMPO, current .. " " .. nextLook)
+			c = nil
+		end
+	end
+	if nextLook ~= nil and c ~= nil then
+		moving(s, c, beat)
+		return
+	end
+	s.change = nil
+	local held = heldOf(s, looks, current)
+	for n in s.fixtures do
+		show(s, n, held.poses[n])
+	end
 end
 
 function CoordVenueHeads.apply(s: State, n: number, intent: ShowTypes.FixtureIntent)

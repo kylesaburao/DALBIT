@@ -498,6 +498,54 @@ do
 				.. ": the first look until the one-off move lands on its beat, then the last look held, never a change each bar"
 		)
 	end
+	-- BURST's fly-out in a later stage with no start of its own, on a section that starts later in the track: the move
+	-- lands land after its stage's start, as a track beat
+	do
+		local heads = oneOff(Burst.build(values))
+		local looks = heads.looks
+		local stageAt = 2 * BAR
+		local plan: CoordTypes.LayerPlan = {
+			layer = LAYER.Heads,
+			role = ROLE.Hold,
+			levels = { base = 1 },
+			colours = { base = LaserNames.Colour.Hero },
+			heads = heads,
+		}
+		local idle: CoordTypes.LayerPlan = {
+			layer = LAYER.Heads,
+			role = ROLE.Hold,
+			levels = { base = 0 },
+			colours = { base = LaserNames.Colour.Hero },
+		}
+		local stages: { CoordTypes.Stage } = {
+			{ start = { share = 0, beats = 0 }, lead = { LAYER.Heads }, plans = { idle } },
+			{ start = { share = 0, beats = stageAt }, lead = { LAYER.Heads }, plans = { plan } },
+		}
+		local pattern: Pattern = {
+			name = "heads_later_stage",
+			entries = { { section = SECTION.Build, venues = { [ECLIPSE.Id] = { stages = stages, reduced = stages } } } },
+			landing = { base = 0, hot = 0 },
+		}
+		local r = resolverFor(ECLIPSE.Id, { pattern }, counts, orders(counts, ORDER.Rows))
+		local offset = PHRASE
+		local later = runOf(SECTION.Build, 1)
+		later.startBeat, later.endBeat = offset, offset + PHRASE
+		later.sectionStartBeat, later.sectionEndBeat = offset, offset + PHRASE
+		local landAt = PatternSlot.atBeats(heads.move.land :: CoordTypes.At, PHRASE)
+		local ok = stageAt + landAt < PHRASE
+		for beat = stageAt, PHRASE - STEP, STEP do
+			local layer = (CoordResolve.frame(r, posAt(later, offset + beat), false) :: CoordResolve.Frame).layers[LAYER.Heads]
+			if beat < stageAt + landAt then
+				ok = ok
+					and layer.headLook == looks[1]
+					and layer.headNext == looks[#looks]
+					and math.abs(layer.headLandBeat - (offset + stageAt + landAt)) < STEP / 2
+			else
+				ok = ok and layer.headLook == looks[#looks] and layer.headNext == nil
+			end
+		end
+		check(ok, "a one-off move in a later stage lands land after its stage's start, at its track beat")
+	end
 	-- looks in turn, each held holdBars bars, each move landing on the next look's bar line
 	local turn: CoordTypes.HeadPlan = {
 		looks = { CoordNames.HeadLook.Columns, CoordNames.HeadLook.Crown },
