@@ -45,7 +45,7 @@
 --     level's lasers take the accent (VenueColours.frame, VenueHeadLevels.lasersTakeAccent; true with no levels) and the
 --     frame's hits (VenueColours.engineHits: a lit engine beam in a flash and the room's strobe strength; none under a
 --     staff cue), and
---     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost), in a special moment's aims (StadiumMoments, over VenueHeadLevels.state; a staff cue wins) and under the Beams' cap on the ring heads (VenueBeams.headCap, stepped on VenueHeadLevels.beat); then the LED strips and bars, and the washes and cabinets (below); then the
+--     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost), in a special moment's aims (StadiumMoments, over VenueHeadLevels.state; a staff cue wins) and under the Beams' cap on the ring heads (VenueBeams.headCap, stepped on VenueHeadLevels.beat); with the venue's pattern slot (deps.show.coord, CoordVenue; brief 85) and no special moment, the slot's heads' levels in the moment's place, its landing brightness (StadiumRig.landingBase) and its attributes on the rig model (CoordVenue.mark); then the LED strips and bars, and the washes and cabinets (below); then the
 --     rig model's Swell (ClubNames.Signal.Swell, as ClubRig's: the DANCE disc's breath reads it): the frame's energy
 --     as a level (VenueLevel.step) over Kit.Detail.HALO_SWELL_TAU. With no music
 --     player the rig rests dark, its head levels and room fields cleared, its Swell unset and the strips, bars, reveals, washes
@@ -167,6 +167,9 @@ local ShowTypes = require("./Show/ShowTypes")
 local Comfort = require("./Show/Comfort")
 local FlashGuard = require("./Show/FlashGuard")
 local Kit = require("../DalbitShared/Kit")
+-- the pattern slot's glue (brief 85), loaded only with Kit.ShowCoord.Pattern.Enabled on, so with it off nothing new loads
+local CoordVenue = if Kit.ShowCoord.Pattern.Enabled then require("./CoordVenue") else nil
+type CoordHandle = typeof(require("./CoordVenue").NoHandle)
 local BuildingFrame = require("../DalbitShared/BuildingFrame")
 local Scope = require("../DalbitShared/Scope")
 
@@ -356,6 +359,8 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	local colours, blasts, strips, strobes = built.colours, built.blasts, built.strips, built.strobes
 	local fixtures, cues, moments, lasers = built.fixtures, built.cues, built.moments, built.lasers
 	local djLights, rings = built.djLights, built.rings
+	-- the venue's pattern slot (brief 85; nil: off)
+	local coord = if deps.show ~= nil then deps.show.coord else nil
 	local lastPos: number? = nil
 	-- the last session frame's energy: the heads' swell
 	local energy = 0
@@ -513,6 +518,15 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			else nil
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
 		local look = if moment ~= nil and moments ~= nil then moments.look else nil
+		if CoordVenue ~= nil and coord ~= nil then
+			-- the pattern slot: its heads' levels where no special moment runs (with no moment look), its landing
+			-- light's brightness and the rig's attributes
+			if moment == nil then
+				moment = CoordVenue.heads(coord, frame.heads, frame.headCount)
+			end
+			StadiumRig.landingBase(rig, CoordVenue.landing(coord))
+			CoordVenue.mark(coord, deps.rig)
+		end
 		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, engine, beat, look)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		local source = VenueLevel.hit(ledHit, frame.row ~= nil, colours.stripHit, beat, dt, Kit.Detail.LED_SMOOTH)
@@ -578,7 +592,13 @@ local function lasersOf(deps: Deps, show: RaveRigVenue.Handle): StadiumLasers.La
 		deps.warn(MODULE .. " (" .. deps.venueId .. "): the venue's room has no laser engine; its lasers stay dark")
 		return nil
 	end
-	return StadiumLasers.new(host, show.tracks, deps.warn)
+	local coord = show.coord
+	return StadiumLasers.new(
+		host,
+		show.tracks,
+		deps.warn,
+		if CoordVenue ~= nil and coord ~= nil then CoordVenue.lasersFor(coord) else nil
+	)
 end
 
 -- the venue's Djs.IdleFront: its DJ front lights' share at the set the stage isn't at (nil: none)

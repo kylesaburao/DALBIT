@@ -26,7 +26,9 @@
 --       - RoomShow.compile of the venue's room values over the config's analysis, its clock (Beat.build at
 --         deps.room.beatsPerBar), the heads' score, deps.trackCues' cues (nil: no drops), the heads' onsets and
 --         with deps.room.laserHost the laser engine's onsets for the track (LaserHost.onsets; none when the engine has
---         no frames for it, a raise warned once; the laser rows' own without a host);
+--         no frames for it, a raise warned once; the laser rows' own without a host), with deps.coord (brief 85) the
+--         coordination layer's laser fires in place of the engine's onsets inside the spans it drives the lasers in
+--         (LaserEngine.coordOnsets, the fires under the comfort's reduce motion: none);
 --         show.cues.missing warned once in one line. Each onset's fate under the guard is read once here through
 --         room.headsGate at its time (track.refused[i], track.onsetTimes[i]);
 --       - the event cursors: one per list (room.events, room.calmEvents, room.puffs) over RoomEvents.cursorEvents,
@@ -134,7 +136,23 @@ export type Deps = {
 	numerics: ((trackKey: string) -> PreparedSceneData.TrackNumerics?)?,
 	-- Current shipped repertoire; an absent package for one of these keys is a publication error.
 	requiredPrepared: { [string]: boolean }?,
+	-- brief 85: the coordination layer's laser fires for a track on its compiled engine, under REDUCE MOTION or not
+	-- (CoordVenue's feed; nil, Kit.ShowCoord.Pattern.Enabled off: the room's laser onsets are the engine's alone)
+	coord: CoordFeed?,
 }
+
+-- the coordination layer's laser fires over a track as flash onsets (LaserEngine.coordOnsets') and the beat spans it
+-- drives the lasers in, from the venue's laser host's engine for the track, under REDUCE MOTION or not, its onsets'
+-- times by beatTime at priority; nil when no pattern plays the track
+export type CoordFires = { onsets: { Onset }, spans: { { startBeat: number, endBeat: number } } }
+export type CoordFeed = (
+	trackKey: string,
+	host: LaserHost.Host,
+	analysis: TrackAnalysis,
+	reduceMotion: boolean,
+	beatTime: (beat: number) -> number,
+	priority: number
+) -> CoordFires?
 
 -- one list's cursor (nil when its events make none) and its events by id
 export type Cursor = { cursor: EventCursor.EventCursor?, byId: { [string]: RoomEvent } }
@@ -257,12 +275,73 @@ local function clearRoom(t: Track)
 	table.clear(t.forced)
 end
 
--- the laser engine's onsets for the track (nil with no engine: the laser rows' own); a raise is warned once, detail what,
--- and plans no laser onset, so the engine's hits flash nowhere
+-- the coordination layer's fires in place of the engine's onsets inside the spans it drives the lasers in (brief 85):
+-- the engine's onsets there dropped, so they take no laser's flash turn, and the layer's fires appended
+-- (the feed's, LaserEngine.coordOnsets'); a raise of the feed is warned once and keeps the engine's onsets alone
+local function withCoord(
+	deps: Deps,
+	host: LaserHost.Host,
+	key: string,
+	analysis: TrackAnalysis,
+	reduceMotion: boolean,
+	priority: number,
+	listed: { Onset },
+	what: string,
+	warnOnce: ClubWarn.Warner
+): { Onset }
+	local feed = deps.coord
+	if feed == nil then
+		return listed
+	end
+	local _, map = LaserHost.engine(host, key, analysis)
+	if map == nil then
+		return listed
+	end
+	local beats: BeatMap.BeatMap = map
+	local function beatTime(beat: number): number
+		local t = BeatMap.timeAt(beats, beat)
+		return if t ~= nil then t else math.huge
+	end
+	local ok, result = pcall(feed, key, host, analysis, reduceMotion, beatTime, priority)
+	if not ok then
+		warnOnce(
+			"the coordination layer's laser fires raised; the room plans the engine's",
+			what .. ": " .. tostring(result)
+		)
+		return listed
+	end
+	local fires: CoordFires? = result
+	if fires == nil then
+		return listed
+	end
+	local kept: { Onset } = {}
+	for _, onset in listed do
+		local inside = false
+		for _, span in fires.spans do
+			if onset.time >= beatTime(span.startBeat) and onset.time < beatTime(span.endBeat) then
+				inside = true
+				break
+			end
+		end
+		if not inside then
+			table.insert(kept, onset)
+		end
+	end
+	for _, onset in fires.onsets do
+		table.insert(kept, onset)
+	end
+	return kept
+end
+
+-- the laser engine's onsets for the track (nil with no engine: the laser rows' own), the coordination layer's in place
+-- of them where it drives the lasers (withCoord); a raise is warned once, detail what, and plans no laser onset, so the
+-- engine's hits flash nowhere
 local function laserOnsetsOf(
+	deps: Deps,
 	room: RoomVenue,
 	key: string,
 	analysis: TrackAnalysis,
+	reduceMotion: boolean,
 	what: string,
 	warnOnce: ClubWarn.Warner
 ): { Onset }?
@@ -270,13 +349,17 @@ local function laserOnsetsOf(
 	if host == nil then
 		return nil
 	end
-	local ok, result = pcall(LaserHost.onsets, host, key, analysis, room.lasers.params.onsetPriority)
+	local priority = room.lasers.params.onsetPriority
+	local ok, result = pcall(LaserHost.onsets, host, key, analysis, priority)
 	if not ok then
 		warnOnce("the laser engine's onsets raised; the room plans no laser flash", what .. ": " .. tostring(result))
 		return {}
 	end
 	local listed: { Onset }? = result
-	return if listed ~= nil then listed else {}
+	if listed == nil then
+		return {}
+	end
+	return withCoord(deps, host, key, analysis, reduceMotion, priority, listed, what, warnOnce)
 end
 
 -- the venue's RoomShow over score with the heads' onsets, or nil (warned once, detail what)
@@ -292,7 +375,7 @@ local function roomOf(
 	local room, config = deps.room :: RoomVenue, t.config :: ShowConfig
 	local key = t.key
 	local cuesOf = deps.trackCues
-	local laserOnsets = laserOnsetsOf(room, key, config.analysis, what, warnOnce)
+	local laserOnsets = laserOnsetsOf(deps, room, key, config.analysis, t.reduceMotion, what, warnOnce)
 	local ok, result = pcall(RoomShow.compile, {
 		trackKey = key,
 		analysis = config.analysis,

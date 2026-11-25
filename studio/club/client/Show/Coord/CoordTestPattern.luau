@@ -3,7 +3,8 @@
 -- new code; it is no show design. It plays every section but between, at every venue it is built for: one stage from
 -- the section's start in which the lasers lead, every laser firing together on each beat in the first colour, and every
 -- other layer holds a still base level in the first colour (the heads keep their own aims: no look). Its REDUCE MOTION
--- form holds every layer still, the lasers included. It plays only under Kit.ShowCoord.Pattern.Enabled.
+-- form holds every layer still, the lasers included, but the strobes, which it leaves to their own path (no strobes under
+-- REDUCE MOTION). It plays only under Kit.ShowCoord.Pattern.Enabled.
 --   CoordTestPattern.build(venues, brightness) -> Pattern
 --     the pattern with the same plan for each venue id in venues (Kit.ShowVenues entries' Id), its landing light at
 --     brightness on held and fired pools alike (Kit.ShowCoord.Landing.Brightness)
@@ -26,9 +27,9 @@ local NAME = "coord_test"
 -- the held layers' level and the lasers' fire, as shares of full
 local BASE_LEVEL = 0.3
 local FIRE_LEVEL = 0.8
--- one beat a step, one bar a lap (Kit.ClubLife.BarBeats in 4/4), firing for half a beat
+-- one beat a step and a lap, so every laser fires on each beat, for half a beat
 local STEP_BEATS = 1
-local LAP_BEATS = 4
+local LAP_BEATS = STEP_BEATS
 local FIRE_BEATS = 0.5
 local AT_START: CoordTypes.At = table.freeze({ share = 0, beats = 0 })
 local HELD_LAYERS = table.freeze({ LAYER.Heads, LAYER.Strobes, LAYER.Wash, LAYER.Led })
@@ -65,7 +66,10 @@ local function stage(reduced: boolean): Stage
 		})
 	end
 	for _, layer in HELD_LAYERS do
-		table.insert(plans, hold(layer))
+		-- no strobes under REDUCE MOTION (PatternSlot.check): the form leaves them to their own path
+		if not (reduced and layer == LAYER.Strobes) then
+			table.insert(plans, hold(layer))
+		end
 	end
 	return { start = AT_START, lead = { LAYER.Lasers }, plans = plans }
 end

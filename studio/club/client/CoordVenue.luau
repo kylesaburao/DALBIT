@@ -1,0 +1,351 @@
+--!strict
+-- CoordVenue: one venue's glue for the coordination layer's pattern slot (brief 85 items 4 and 7), on each client. Off
+-- with Kit.ShowCoord.Pattern.Enabled false: new gives nil and every caller keeps today's paths. On, it holds the venue's
+-- patterns (CoordPatterns) and its resolver (CoordResolve), built on the laser engine of the playing track (its section
+-- map is the song read: SongGrid.fromEngine), and hands each delivery path's owner its layer:
+--   - the room's flash plan: feed is VenueTrack's deps.coord (the Lasers layer's fires, CoordResolve.laserFires, as
+--     LaserEngine.coordOnsets' onsets);
+--   - the lasers: lasers fills a LaserEngine.Coord for ctx.coord (StadiumLasers.step, both venues), nil while the Lasers
+--     layer has no plan, so the engine's own frame plays;
+--   - the heads: heads gives intents in the session's order with each head's level the Heads layer's (aims and colours
+--     the session's), nil while the layer has no plan; StadiumRig shows them as it shows a special moment's. ECLIPSE's
+--     heads take their levels on the bus target after RaveShow.fill (busHeads). The frame is the one lasers resolved,
+--     so a path read before the lasers' step reads the frame before;
+--   - the landing light: landing gives the brightness LandingRig.setBase takes: a Landing-layer plan's level as a share of
+--     Kit.ShowCoord.Landing.BrightnessMax, else the pattern's landing base; nil (the Kit default) with no pattern.
+-- The fixtures' counts: the lasers the engine's rig's emitters, the heads the manifest's fixtures; orders (nil: every
+-- layer's All, one group of all) come from deps.orders over those counts.
+-- While a pattern plays, mark writes the rig model's Attr attributes (the pattern, its stage index, its lead layers joined
+-- by Attr.LeadSeparator, its variant), client side, for a Play to read; none are written with nothing playing.
+--   CoordVenue.new(deps) -> Handle?
+--     deps.venueId (a Kit.ShowVenues key), deps.manifest (the venue's heads), deps.orders (optional:
+--     (counts) -> CoordTypes.Orders), deps.warn Roblox's warn. nil with the pattern slot off
+--   CoordVenue.feed(h) -> VenueTrack.CoordFeed
+--   CoordVenue.lasers(h, key, engine, map, beat, calm) -> LaserEngine.Coord?
+--     this frame's lasers (the frame is resolved here, once a frame, for the other paths to read); with no key, engine
+--     or map (no track playing on the engine) the frame is cleared and nil given, so no path keeps a stale one
+--   CoordVenue.lasersFor(h) -> StadiumLasers.CoordLasers
+--     lasers bound to h, the callback StadiumLasers.new takes
+--   CoordVenue.NoHandle: nil typed Handle?, the handle type's name for a module that loads this one only with the slot on
+--   CoordVenue.heads(h, heads, headCount) -> { FixtureIntent }?
+--   CoordVenue.busHeads(h, levels)
+--     ECLIPSE's heads on its bus (RaveRigCones, after RaveShow.fill): each head the session lit (levels[n] set, head n
+--     the manifest's fixture n) takes the Heads layer's level; nothing while the layer has no plan
+--   CoordVenue.landing(h) -> number?
+--   CoordVenue.mark(h, rig)
+--   CoordVenue.Attr: the rig model's attribute names
+-- Allocation per frame: none (a resolver and grid on a track change). State: each handle's own. ModuleScript at
+-- ReplicatedStorage.DalbitClub.CoordVenue. Mirror of studio/club/client/CoordVenue.luau. No offline test of its own
+-- (Roblox attributes): its pure parts are CoordResolve's, tested by studio/club/tests/show/coord_resolve.luau.
+local BeatMap = require("./Show/BeatMap")
+local CoordNames = require("./Show/Coord/CoordNames")
+local CoordPatterns = require("./Show/Coord/CoordPatterns")
+local CoordResolve = require("./Show/Coord/CoordResolve")
+local CoordTypes = require("./Show/Coord/CoordTypes")
+local Kit = require("../DalbitShared/Kit")
+local LaserEngine = require("./Show/Laser/LaserEngine")
+local LaserHost = require("./Show/Laser/LaserHost")
+local RoomTypes = require("./Show/RoomTypes")
+local ShowTypes = require("./Show/ShowTypes")
+local SongGrid = require("./Show/Coord/SongGrid")
+local StadiumLasers = require("./StadiumLasers")
+local VenueTrack = require("./VenueTrack")
+
+type Frame = CoordResolve.Frame
+type FixtureIntent = ShowTypes.FixtureIntent
+
+local MODULE = "CoordVenue"
+local LAYER = CoordNames.Layer
+-- the landing light is one layer member: the pattern's brightness for every pool
+local LANDING_COUNT = 1
+local NO_GRID = "the track's section map gives no song grid; the pattern slot plays nothing on it"
+
+local ATTR = table.freeze({
+	Pattern = "CoordPattern",
+	Stage = "CoordStage",
+	Lead = "CoordLead",
+	Variant = "CoordVariant",
+	LeadSeparator = ",",
+})
+
+export type Deps = {
+	venueId: string,
+	manifest: ShowTypes.Manifest,
+	orders: ((counts: { [string]: number }) -> CoordTypes.Orders)?,
+	warn: (message: string) -> (),
+}
+
+export type Handle = {
+	deps: Deps,
+	venue: string,
+	patterns: { CoordTypes.Pattern },
+	-- the engine the resolver and grid were built on, and the track's key
+	engine: LaserEngine.Engine?,
+	key: string?,
+	resolver: CoordResolve.Resolver?,
+	grid: SongGrid.Grid?,
+	pos: CoordTypes.SongPos,
+	-- the frame's beat for SongGrid.at (only its beat is read here; its bar fields stay 0)
+	sample: RoomTypes.BeatSample,
+	frame: Frame?,
+	coord: LaserEngine.Coord,
+	intents: { FixtureIntent },
+	-- each head's index in the manifest (the Heads layer's), by fixture id
+	headIndex: { [string]: number },
+	-- the attributes last written (mark)
+	shown: string?,
+	shownStage: number,
+}
+
+local CoordVenue = {}
+
+CoordVenue.Attr = ATTR
+-- never a handle: its type is Handle?, for a module that loads this one only with the slot on and so names the type by
+-- typeof(require("./CoordVenue").NoHandle) (nothing new loads with the slot off)
+local noHandle: Handle? = nil
+CoordVenue.NoHandle = noHandle
+
+local function headIndexOf(manifest: ShowTypes.Manifest): { [string]: number }
+	local out: { [string]: number } = {}
+	for i, fixture in manifest.fixtures do
+		out[fixture.id] = i
+	end
+	return out
+end
+
+function CoordVenue.new(deps: Deps): Handle?
+	local tuning: CoordTypes.Tuning = Kit.ShowCoord
+	if not tuning.Pattern.Enabled then
+		return nil
+	end
+	-- the one venue id the patterns are built for and the resolver plays (Kit.ShowVenues entries' Id)
+	local venue = Kit.ShowVenues[deps.venueId].Id
+	return {
+		deps = deps,
+		venue = venue,
+		patterns = CoordPatterns.build({ venue }, tuning, deps.warn),
+		engine = nil,
+		key = nil,
+		resolver = nil,
+		grid = nil,
+		pos = SongGrid.newPos(),
+		sample = { beat = 0, beatIndex = 0, phase = 0, bar = 0, beatInBar = 0, barPhase = 0, period = 0, phrase = 0 },
+		frame = nil,
+		coord = {
+			looks = {},
+			lookCount = 0,
+			lookOf = {},
+			level = {},
+			colour = {},
+			fire = {},
+			fireTime = {},
+			value = {},
+		},
+		intents = {},
+		headIndex = headIndexOf(deps.manifest),
+		shown = nil,
+		shownStage = 0,
+	}
+end
+
+-- the track's 0-based place in its venue's Kit playlist (the club list, then the hard list); 0 when in neither
+local function playlistIndex(venueId: string, key: string): number
+	local venue = Kit.ShowVenues[venueId]
+	local lists: { { string }? } = { Kit.Sound.Playlists[venue.Lists.Club], Kit.Sound.Party[venue.Lists.Hard] }
+	for _, list in lists do
+		if list ~= nil then
+			local at = table.find(list, key)
+			if at ~= nil then
+				return at - 1
+			end
+		end
+	end
+	return 0
+end
+
+-- the All order over every layer's fixtures
+local function allOrder(counts: { [string]: number }): CoordTypes.Orders
+	local all: { CoordTypes.FixtureRef } = {}
+	for layer, count in counts do
+		for i = 1, count do
+			table.insert(all, { layer = layer, index = i, id = layer .. i })
+		end
+	end
+	local name = CoordNames.Order.All
+	return { [name] = { name = name, groups = { all } } }
+end
+
+-- the resolver and grid for an engine (built on a change of engine), nil when its section map gives no grid
+local function bind(h: Handle, key: string, engine: LaserEngine.Engine): CoordResolve.Resolver?
+	if h.engine == engine and h.key == key then
+		return h.resolver
+	end
+	h.engine, h.key, h.resolver, h.grid = engine, key, nil, nil
+	local made = SongGrid.fromEngine(engine, {
+		BarBeats = Kit.ClubLife.BarBeats,
+		PhraseBeats = Kit.ClubLife.PhraseBeats,
+		StepBeats = Kit.ShowCoord.Grid.StepBeats,
+	})
+	if not made.ok then
+		h.deps.warn(MODULE .. ": " .. NO_GRID .. " (" .. key .. ")")
+		return nil
+	end
+	local counts: { [string]: number } = {
+		[LAYER.Lasers] = #engine.rig.layout.emitters,
+		[LAYER.Heads] = #h.deps.manifest.fixtures,
+		[LAYER.Landing] = LANDING_COUNT,
+	}
+	local orders = if h.deps.orders ~= nil then h.deps.orders(counts) else allOrder(counts)
+	local groups = {}
+	for layer, count in counts do
+		groups[layer] = CoordResolve.groupsFrom(orders, layer, count)
+	end
+	local r = CoordResolve.new({
+		venue = h.venue,
+		patterns = h.patterns,
+		counts = counts,
+		groups = groups,
+		barBeats = Kit.ClubLife.BarBeats,
+		stepBeats = Kit.ShowCoord.Grid.StepBeats,
+	})
+	CoordResolve.track(r, playlistIndex(h.deps.venueId, key))
+	h.resolver, h.grid = r, made.value
+	return r
+end
+
+function CoordVenue.feed(h: Handle): VenueTrack.CoordFeed
+	return function(
+		key: string,
+		host: LaserHost.Host,
+		analysis: ShowTypes.TrackAnalysis,
+		reduceMotion: boolean,
+		beatTime: (beat: number) -> number,
+		priority: number
+	): VenueTrack.CoordFires?
+		local engine = LaserHost.engine(host, key, analysis)
+		if engine == nil then
+			return nil
+		end
+		local r = bind(h, key, engine)
+		local grid = h.grid
+		if r == nil or grid == nil then
+			return nil
+		end
+		local fires, spans = CoordResolve.laserFires(r, grid, reduceMotion)
+		local onsets: { ShowTypes.Onset } = {}
+		LaserEngine.coordOnsets(engine.rig, fires, beatTime, priority, onsets)
+		return { onsets = onsets, spans = spans }
+	end
+end
+
+function CoordVenue.lasersFor(h: Handle): StadiumLasers.CoordLasers
+	return function(
+		key: string?,
+		engine: LaserEngine.Engine?,
+		map: BeatMap.BeatMap?,
+		beat: number,
+		calm: boolean
+	): LaserEngine.Coord?
+		return CoordVenue.lasers(h, key, engine, map, beat, calm)
+	end
+end
+
+function CoordVenue.lasers(
+	h: Handle,
+	key: string?,
+	engine: LaserEngine.Engine?,
+	map: BeatMap.BeatMap?,
+	beat: number,
+	calm: boolean
+): LaserEngine.Coord?
+	h.frame = nil
+	if key == nil or engine == nil or map == nil then
+		return nil
+	end
+	local r = bind(h, key, engine)
+	local grid = h.grid
+	if r == nil or grid == nil then
+		return nil
+	end
+	local pos = h.pos
+	h.sample.beat = beat
+	SongGrid.at(grid, h.sample, pos)
+	local frame = CoordResolve.frame(r, pos, calm)
+	h.frame = frame
+	local layer = if frame ~= nil then frame.layers[LAYER.Lasers] else nil
+	if layer == nil or not layer.active then
+		return nil
+	end
+	local coord = h.coord
+	coord.looks, coord.lookCount = layer.looks, layer.lookCount
+	for i = 1, layer.count do
+		coord.level[i], coord.colour[i], coord.fire[i] = layer.level[i], layer.colour[i], layer.fire[i]
+		coord.value[i], coord.lookOf[i] = layer.value[i], layer.lookOf[i]
+		local t = if layer.fire[i] then BeatMap.timeAt(map, layer.fireBeat[i]) else nil
+		coord.fireTime[i] = if t ~= nil then t else math.huge
+	end
+	return coord
+end
+
+function CoordVenue.heads(h: Handle, heads: { FixtureIntent }, headCount: number): { FixtureIntent }?
+	local frame = h.frame
+	local layer = if frame ~= nil then frame.layers[LAYER.Heads] else nil
+	if layer == nil or not layer.active then
+		return nil
+	end
+	local out = h.intents
+	for n = 1, headCount do
+		local from = heads[n]
+		local into = out[n]
+		if into == nil then
+			into = table.clone(from)
+			out[n] = into
+		end
+		into.fixtureId, into.pan, into.tilt, into.speed = from.fixtureId, from.pan, from.tilt, from.speed
+		into.color, into.beamWidth, into.valid, into.reason = from.color, from.beamWidth, from.valid, from.reason
+		local index = h.headIndex[from.fixtureId]
+		into.intensity = if index ~= nil and index <= layer.count then layer.level[index] else from.intensity
+	end
+	return out
+end
+
+function CoordVenue.busHeads(h: Handle, levels: { [number]: number })
+	local frame = h.frame
+	local layer = if frame ~= nil then frame.layers[LAYER.Heads] else nil
+	if layer == nil or not layer.active then
+		return
+	end
+	for n = 1, layer.count do
+		if levels[n] ~= nil then
+			levels[n] = layer.level[n]
+		end
+	end
+end
+
+function CoordVenue.landing(h: Handle): number?
+	local frame = h.frame
+	if frame == nil then
+		return nil
+	end
+	local layer = frame.layers[LAYER.Landing]
+	if layer ~= nil and layer.active then
+		return layer.level[LANDING_COUNT] * Kit.ShowCoord.Landing.BrightnessMax
+	end
+	return frame.landing.base
+end
+
+function CoordVenue.mark(h: Handle, rig: Instance)
+	local frame = h.frame
+	local name = if frame ~= nil then frame.pattern else nil
+	local stage = if frame ~= nil then frame.stage else 0
+	if name == h.shown and stage == h.shownStage then
+		return
+	end
+	h.shown, h.shownStage = name, stage
+	rig:SetAttribute(ATTR.Pattern, name)
+	rig:SetAttribute(ATTR.Stage, if frame ~= nil then stage else nil)
+	rig:SetAttribute(ATTR.Lead, if frame ~= nil then table.concat(frame.lead, ATTR.LeadSeparator) else nil)
+	rig:SetAttribute(ATTR.Variant, if frame ~= nil then frame.variant else nil)
+end
+
+return table.freeze(CoordVenue)

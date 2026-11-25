@@ -66,6 +66,9 @@
 -- The landing light (Kit.ShowCoord.Landing, brief 85 item 6; off while Enabled is false, then nothing here runs): after each
 -- frame's heads (lit, dark or none) the cones feed their landed spots to LandingRig, which places a real light on each
 -- of the budget's nearest, and a cone with a real light draws no pool while one without keeps a toned-down pool
+--   StadiumRig.landingBase(rig, brightness)
+--     the landing light's default brightness (LandingRig.setBase: a playing pattern's, nil the Kit default); nothing
+--     with the landing light off
 --   StadiumRig.counts(rig) -> (heads, lasers)
 --     the heads and lasers bound
 -- Allocation per frame: none but the moved parts' frames (CFrames), a NumberSequence per new level step and full
@@ -576,6 +579,13 @@ function StadiumRig.close(rig: Rig)
 	if cones ~= nil then
 		rig.cones = nil
 		StadiumCones.close(cones, rig.heads)
+	end
+end
+
+function StadiumRig.landingBase(rig: Rig, brightness: number?)
+	local light = rig.landing
+	if light ~= nil then
+		LandingRig.setBase(light, brightness)
 	end
 end
 
