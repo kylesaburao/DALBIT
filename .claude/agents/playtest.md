@@ -42,6 +42,11 @@ Don't work around it or carry on with the other items.
 
 **During the run**
 - Every `execute_luau` call stays short, a few seconds at most. Never put a long `task.wait` inside a call.
+- Any look, light or capture measurement first stills the sky (the user, 2026-11-24: thunder flashes interfere): in
+  Play, on the Server, set `ReplicatedStorage.SkySync`'s attribute `RainCue` to `Rain.Cues.off` ("Off": dry, no
+  storm flashes once a running storm has faded, so wait until its `Storm` attribute reads false) and `Cue` to one of
+  `Kit.Atmosphere.Jumps` (e.g. "Night") so the clock holds (a cue eases in over `Kit.Atmosphere.Client.Ease` s).
+  Stopping Play discards both.
 - For anything that unfolds over minutes (a visit, a set, an NPC evening), install a server-side recorder
   that logs events with timestamps (`PlayKitRec.start(spec, id)`, then `.read(id)` and `.stop(id)`), then read it back
   with short calls.
