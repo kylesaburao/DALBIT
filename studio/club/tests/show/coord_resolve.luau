@@ -14,6 +14,7 @@
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit from them. It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local BeatMap = require("../../client/Show/BeatMap")
+local Burst = require("../../client/Show/Coord/Patterns/Burst")
 local CoordNames = require("../../client/Show/Coord/CoordNames")
 local CoordResolve = require("../../client/Show/Coord/CoordResolve")
 local CoordTestPattern = require("../../client/Show/Coord/CoordTestPattern")
@@ -23,6 +24,8 @@ local LaserEngine = require("../../client/Show/Laser/LaserEngine")
 local LaserHost = require("../../client/Show/Laser/LaserHost")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
+local PatternSlot = require("../../client/Show/Coord/PatternSlot")
+local Riser = require("../../client/Show/Coord/Patterns/Riser")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomTypes = require("../../client/Show/RoomTypes")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
@@ -417,6 +420,150 @@ do
 		levels[1] ~= levels[3] and levels[1] >= stepped.levels.base and levels[3] <= (stepped.levels.hot :: number),
 		"under REDUCE MOTION a step table still steps (CANOPY's slow wave), and nothing fires"
 	)
+end
+
+-- the heads' look schedule: a one-off move (RISER's glide, BURST's fly-out) and looks in turn ------------------------
+
+do
+	local counts: { [string]: number } = { [LAYER.Heads] = 1 }
+	local values = {
+		eclipse = ECLIPSE.Id,
+		stadium = STADIUM.Id,
+		stepBeats = STEP,
+		reduceFadeBeats = Kit.ShowCoord.Grid.ReduceFadeBeats,
+		barBeats = BAR,
+		landing = { base = Kit.ShowCoord.Landing.Brightness, hot = Kit.ShowCoord.Landing.BrightnessMax },
+	}
+	-- a pattern's first heads plan at ECLIPSE whose move lands at its own beat (move.land)
+	local function oneOff(pattern: Pattern): CoordTypes.HeadPlan
+		for _, entry in pattern.entries do
+			for _, stage in entry.venues[ECLIPSE.Id].stages do
+				for _, plan in stage.plans do
+					local heads = plan.heads
+					if heads ~= nil and heads.move.land ~= nil then
+						return heads
+					end
+				end
+			end
+		end
+		error("coord_resolve: " .. pattern.name .. " has no one-off head move")
+	end
+	-- a resolver playing heads alone on a build from the section's start
+	local function resolverOf(heads: CoordTypes.HeadPlan): CoordResolve.Resolver
+		local plan: CoordTypes.LayerPlan = {
+			layer = LAYER.Heads,
+			role = ROLE.Hold,
+			levels = { base = 1 },
+			colours = { base = LaserNames.Colour.Hero },
+			heads = heads,
+			start = { share = 0, beats = 0 },
+		}
+		local stages: { CoordTypes.Stage } =
+			{ { start = { share = 0, beats = 0 }, lead = { LAYER.Heads }, plans = { plan } } }
+		local pattern: Pattern = {
+			name = "heads_schedule",
+			entries = { { section = SECTION.Build, venues = { [ECLIPSE.Id] = { stages = stages, reduced = stages } } } },
+			landing = { base = 0, hot = 0 },
+		}
+		return resolverFor(ECLIPSE.Id, { pattern }, counts, orders(counts, ORDER.Rows))
+	end
+	local build = runOf(SECTION.Build, 1)
+	local sectionBeats = build.sectionEndBeat - build.sectionStartBeat
+	for _, case in
+		{
+			{ name = "RISER's glide", heads = oneOff(Riser.build(values)) },
+			{ name = "BURST's fly-out", heads = oneOff(Burst.build(values)) },
+		}
+	do
+		local heads = case.heads
+		local looks = heads.looks
+		local landAt = PatternSlot.atBeats(heads.move.land :: CoordTypes.At, sectionBeats)
+		local r = resolverOf(heads)
+		local ok = landAt > 0 and landAt < sectionBeats
+		for beat = 0, sectionBeats - STEP, STEP do
+			local layer = (CoordResolve.frame(r, posAt(build, beat), false) :: CoordResolve.Frame).layers[LAYER.Heads]
+			if beat < landAt then
+				ok = ok
+					and layer.headLook == looks[1]
+					and layer.headNext == looks[#looks]
+					and math.abs(layer.headLandBeat - (build.sectionStartBeat + landAt)) < STEP / 2
+					and layer.headWindow == PatternSlot.atBeats(heads.move.window, sectionBeats)
+			else
+				ok = ok and layer.headLook == looks[#looks] and layer.headNext == nil
+			end
+		end
+		check(
+			ok,
+			case.name
+				.. ": the first look until the one-off move lands on its beat, then the last look held, never a change each bar"
+		)
+	end
+	-- BURST's fly-out in a later stage with no start of its own, on a section that starts later in the track: the move
+	-- lands land after its stage's start, as a track beat
+	do
+		local heads = oneOff(Burst.build(values))
+		local looks = heads.looks
+		local stageAt = 2 * BAR
+		local plan: CoordTypes.LayerPlan = {
+			layer = LAYER.Heads,
+			role = ROLE.Hold,
+			levels = { base = 1 },
+			colours = { base = LaserNames.Colour.Hero },
+			heads = heads,
+		}
+		local idle: CoordTypes.LayerPlan = {
+			layer = LAYER.Heads,
+			role = ROLE.Hold,
+			levels = { base = 0 },
+			colours = { base = LaserNames.Colour.Hero },
+		}
+		local stages: { CoordTypes.Stage } = {
+			{ start = { share = 0, beats = 0 }, lead = { LAYER.Heads }, plans = { idle } },
+			{ start = { share = 0, beats = stageAt }, lead = { LAYER.Heads }, plans = { plan } },
+		}
+		local pattern: Pattern = {
+			name = "heads_later_stage",
+			entries = { { section = SECTION.Build, venues = { [ECLIPSE.Id] = { stages = stages, reduced = stages } } } },
+			landing = { base = 0, hot = 0 },
+		}
+		local r = resolverFor(ECLIPSE.Id, { pattern }, counts, orders(counts, ORDER.Rows))
+		local offset = PHRASE
+		local later = runOf(SECTION.Build, 1)
+		later.startBeat, later.endBeat = offset, offset + PHRASE
+		later.sectionStartBeat, later.sectionEndBeat = offset, offset + PHRASE
+		local landAt = PatternSlot.atBeats(heads.move.land :: CoordTypes.At, PHRASE)
+		local ok = stageAt + landAt < PHRASE
+		for beat = stageAt, PHRASE - STEP, STEP do
+			local layer = (CoordResolve.frame(r, posAt(later, offset + beat), false) :: CoordResolve.Frame).layers[LAYER.Heads]
+			if beat < stageAt + landAt then
+				ok = ok
+					and layer.headLook == looks[1]
+					and layer.headNext == looks[#looks]
+					and math.abs(layer.headLandBeat - (offset + stageAt + landAt)) < STEP / 2
+			else
+				ok = ok and layer.headLook == looks[#looks] and layer.headNext == nil
+			end
+		end
+		check(ok, "a one-off move in a later stage lands land after its stage's start, at its track beat")
+	end
+	-- looks in turn, each held holdBars bars, each move landing on the next look's bar line
+	local turn: CoordTypes.HeadPlan = {
+		looks = { CoordNames.HeadLook.Columns, CoordNames.HeadLook.Crown },
+		holdBars = 1,
+		move = { kind = CoordNames.Move.Sweep, window = { share = 0, beats = 1 } },
+	}
+	local r = resolverOf(turn)
+	local ok = true
+	for beat = 0, sectionBeats - STEP, STEP do
+		local layer = (CoordResolve.frame(r, posAt(build, beat), false) :: CoordResolve.Frame).layers[LAYER.Heads]
+		local k = math.floor(beat / BAR)
+		ok = ok
+			and layer.headLook == turn.looks[k % 2 + 1]
+			and layer.headNext == turn.looks[(k + 1) % 2 + 1]
+			and layer.headLandBeat == build.sectionStartBeat + (k + 1) * BAR
+			and layer.headWindow == 1
+	end
+	check(ok, "looks in turn: each held its bars, the next move landing on the next look's bar line with its window")
 end
 
 -- a real stadium track: item 4's limits --------------------------------------------------------------------------------

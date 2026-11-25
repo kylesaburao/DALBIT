@@ -7,10 +7,11 @@
 --     LaserEngine.coordOnsets' onsets);
 --   - the lasers: lasers fills a LaserEngine.Coord for ctx.coord (StadiumLasers.step, both venues), nil while the Lasers
 --     layer has no plan, so the engine's own frame plays;
---   - the heads: heads gives intents in the session's order with each head's level the Heads layer's (aims and colours
---     the session's), nil while the layer has no plan; StadiumRig shows them as it shows a special moment's. ECLIPSE's
---     heads take their levels on the bus target after RaveShow.fill (busHeads). The frame is the one lasers resolved,
---     so a path read before the lasers' step reads the frame before;
+--   - the heads: heads gives intents in the session's order with each head's level the Heads layer's, its colours the
+--     session's and, while a heads plan plays, its aim the look's (CoordVenueHeads; else the session's), nil while the
+--     layer has no plan; StadiumRig shows them as it shows a special moment's. ECLIPSE's heads take the same intents
+--     through RaveShow.fill (headsFrame) and their levels on the bus target after it (busHeads). The frame is the one
+--     lasers resolved, so a path read before the lasers' step reads the frame before;
 --   - the landing light: landing gives the brightness LandingRig.setBase takes: a Landing-layer plan's level as a share of
 --     Kit.ShowCoord.Landing.BrightnessMax, else the pattern's landing base; nil (the Kit default) with no pattern.
 -- The fixtures: deps.sites (nil: no sites) gives the venue's CoordSites over the engine rig's emitters, and bind
@@ -31,9 +32,14 @@
 --     lasers bound to h, the callback StadiumLasers.new takes
 --   CoordVenue.NoHandle: nil typed Handle?, the handle type's name for a module that loads this one only with the slot on
 --   CoordVenue.heads(h, heads, headCount) -> { FixtureIntent }?
+--     the session's intents with each head's level the Heads layer's, and while a heads plan plays its look's aim and
+--     its move's dark (CoordVenueHeads, stepped in lasers on the frame's Heads layer)
+--   CoordVenue.headsFrame(h, frame) -> HeadsFrame
+--     ECLIPSE's session frame with its heads' intents through heads (frame itself while the layer has no plan), the frame
+--     RaveRigCones passes RaveShow.fill, so the looks' aims reach the bus target as the session's do
 --   CoordVenue.busHeads(h, levels)
 --     ECLIPSE's heads on its bus (RaveRigCones, after RaveShow.fill): each head the session lit (levels[n] set, head n
---     the manifest's fixture n) takes the Heads layer's level; nothing while the layer has no plan
+--     the manifest's fixture n) takes the Heads layer's level (0 through a dark move); nothing while the layer has no plan
 --   CoordVenue.landing(h) -> number?
 --   CoordVenue.mark(h, rig)
 --   CoordVenue.Attr: the rig model's attribute names
@@ -46,6 +52,7 @@ local CoordPatterns = require("./Show/Coord/CoordPatterns")
 local CoordResolve = require("./Show/Coord/CoordResolve")
 local CoordSites = require("./Show/Coord/CoordSites")
 local CoordTypes = require("./Show/Coord/CoordTypes")
+local CoordVenueHeads = require("./CoordVenueHeads")
 local CoordVenueOrders = require("./CoordVenueOrders")
 local Kit = require("../DalbitShared/Kit")
 local LaserEngine = require("./Show/Laser/LaserEngine")
@@ -83,6 +90,9 @@ export type Deps = {
 	warn: (message: string) -> (),
 }
 
+-- a session frame's heads (VenueShow.Frame has them; RaveShow.fill reads them)
+export type HeadsFrame = { trackKey: string?, heads: { FixtureIntent }, headCount: number }
+
 export type Handle = {
 	deps: Deps,
 	venue: string,
@@ -105,6 +115,9 @@ export type Handle = {
 	-- the attributes last written (mark)
 	shown: string?,
 	shownStage: number,
+	-- the heads' aims from the pattern's looks (CoordVenueHeads), and the frame headsFrame gives
+	heads: CoordVenueHeads.State,
+	headsFrame: HeadsFrame,
 }
 
 local CoordVenue = {}
@@ -156,6 +169,8 @@ function CoordVenue.new(deps: Deps): Handle?
 		bound = nil,
 		shown = nil,
 		shownStage = 0,
+		heads = CoordVenueHeads.new(deps.manifest.fixtures, deps.warn),
+		headsFrame = { trackKey = nil, heads = {}, headCount = 0 },
 	}
 end
 
@@ -214,6 +229,7 @@ local function bind(h: Handle, key: string, engine: LaserEngine.Engine): CoordRe
 	end
 	local bound = boundOf(h, engine)
 	h.bound = bound
+	CoordVenueHeads.setLooks(h.heads, if bound ~= nil then bound.headLooks else nil)
 	local counts: { [string]: number } = if bound ~= nil
 		then bound.counts
 		else {
@@ -280,6 +296,7 @@ function CoordVenue.lasers(
 	calm: boolean
 ): LaserEngine.Coord?
 	h.frame = nil
+	CoordVenueHeads.step(h.heads, nil, nil, beat)
 	if key == nil or engine == nil or map == nil then
 		return nil
 	end
@@ -293,6 +310,7 @@ function CoordVenue.lasers(
 	SongGrid.at(grid, h.sample, pos)
 	local frame = CoordResolve.frame(r, pos, calm)
 	h.frame = frame
+	CoordVenueHeads.step(h.heads, if frame ~= nil then frame.layers[LAYER.Heads] else nil, map, beat)
 	local layer = if frame ~= nil then frame.layers[LAYER.Lasers] else nil
 	if layer == nil or not layer.active then
 		return nil
@@ -326,7 +344,20 @@ function CoordVenue.heads(h: Handle, heads: { FixtureIntent }, headCount: number
 		into.color, into.beamWidth, into.valid, into.reason = from.color, from.beamWidth, from.valid, from.reason
 		local index = h.headIndex[from.fixtureId]
 		into.intensity = if index ~= nil and index <= layer.count then layer.level[index] else from.intensity
+		if index ~= nil then
+			CoordVenueHeads.apply(h.heads, index, into)
+		end
 	end
+	return out
+end
+
+function CoordVenue.headsFrame(h: Handle, frame: HeadsFrame): HeadsFrame
+	local heads = CoordVenue.heads(h, frame.heads, frame.headCount)
+	if heads == nil then
+		return frame
+	end
+	local out = h.headsFrame
+	out.trackKey, out.heads, out.headCount = frame.trackKey, heads, frame.headCount
 	return out
 end
 
@@ -338,7 +369,7 @@ function CoordVenue.busHeads(h: Handle, levels: { [number]: number })
 	end
 	for n = 1, layer.count do
 		if levels[n] ~= nil then
-			levels[n] = layer.level[n]
+			levels[n] = CoordVenueHeads.level(h.heads, layer.level[n])
 		end
 	end
 end
