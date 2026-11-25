@@ -25,6 +25,12 @@
 --     head n's aim (pan, tilt, speed) on intent when this frame drives it, and its intensity 0 while a move is dark
 --   CoordVenueHeads.level(s, level) -> number
 --     a head's level this frame: 0 while a move is dark, else level
+--   CoordVenueHeads.overMoment(frame, momentOn, momentAge) -> boolean
+--     whether the slot's heads stand over a special moment's this frame (brief 85, the director's ruling on the Play's
+--     case 9): through the moment's lead (before its drop: momentOn false, its age held at 0) and through a stage the
+--     Heads layer leads (BURST's hit), so RISER's black beat and BURST's white hit show; from the next stage, and through
+--     the ease after it, the moment takes the heads. frame the slot's (nil: no pattern, false); the moment's own parts
+--     other than the heads run whatever this says
 --   s.active, s.dark: whether this frame drives the aims, and whether a move is dark now
 -- Allocation: per look change (the ends and the decision), none per frame. State: each State's own.
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_venue_heads.luau. ModuleScript at
@@ -267,6 +273,16 @@ end
 
 function CoordVenueHeads.level(s: State, level: number): number
 	return if s.active and s.dark then 0 else level
+end
+
+function CoordVenueHeads.overMoment(frame: CoordResolve.Frame?, momentOn: boolean, momentAge: number): boolean
+	if frame == nil then
+		return false
+	end
+	if not momentOn and momentAge <= 0 then
+		return true
+	end
+	return momentOn and table.find(frame.lead, CoordNames.Layer.Heads) ~= nil
 end
 
 return table.freeze(CoordVenueHeads)

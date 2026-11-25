@@ -164,6 +164,7 @@ local VenueStep = require("./VenueStep")
 local VenueFrame = require("./VenueFrame")
 local ClubWarn = require("./ClubWarn")
 local ShowTypes = require("./Show/ShowTypes")
+local LaserNames = require("./Show/Laser/LaserNames")
 local Comfort = require("./Show/Comfort")
 local FlashGuard = require("./Show/FlashGuard")
 local Kit = require("../DalbitShared/Kit")
@@ -529,6 +530,16 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		frameInput.level = busLevelOf(levels, frameInput.calm)
 	end
 
+	-- a head's colour for its slot role (CoordVenue.heads' colourOf): the lasers' colour of the role in the track's pair
+	-- (VenueColours.laser), the heads' one colour (VenueColours.head) with no pair
+	local function headColour(role: string): ShowTypes.Vec3
+		local laserEngine = if coord ~= nil then coord.engine else nil
+		local pair = if laserEngine ~= nil then laserEngine.colourPair else nil
+		return if pair ~= nil
+			then VenueColours.laser(colours, role :: LaserNames.Colour, pair)
+			else VenueColours.head(colours)
+	end
+
 	-- everything after the room writers, on the bus they wrote
 	local function render(maybe: Frame?, frameInput: Input, dt: number)
 		local frame = maybe :: Frame
@@ -566,15 +577,22 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			else nil
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
 		local look = if moment ~= nil and moments ~= nil then moments.look else nil
+		local slotHeads = false
 		if CoordVenue ~= nil and coord ~= nil then
-			-- the pattern slot: its heads' levels where no special moment runs (with no moment look), its landing
-			-- light's brightness and the rig's attributes
-			if moment == nil then
-				moment = CoordVenue.heads(coord, frame.heads, frame.headCount)
+			-- the pattern slot: its heads (levels, aims and colour roles in the lasers' colours) where no special moment
+			-- runs, and over one through its lead and a stage the heads lead (CoordVenue.overMoment: RISER's black beat,
+			-- BURST's hit), with no moment look; its landing light's brightness and the rig's attributes
+			local state = if moment ~= nil and levels ~= nil then VenueHeadLevels.state(levels) else nil
+			local holds = moment == nil
+				or (state ~= nil and CoordVenue.overMoment(coord, state.momentOn == true, state.momentAge or 0))
+			local own = if holds then CoordVenue.heads(coord, frame.heads, frame.headCount, headColour) else nil
+			if own ~= nil then
+				moment, look, slotHeads = own, nil, true
 			end
 			StadiumRig.landingBase(rig, CoordVenue.landing(coord))
 			CoordVenue.mark(coord, deps.rig)
 		end
+		StadiumRig.intentColours(rig, slotHeads)
 		local lamps, lampIndex = lampsOf(coord, stadiumLamps)
 		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, engine, beat, look)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
