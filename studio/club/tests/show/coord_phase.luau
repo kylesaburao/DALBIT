@@ -256,17 +256,16 @@ do
 	end
 	local layout: any = { syncPlace = { side = side, waveRank = waveRank, quarter = quarter } }
 	local lapGrid: Grid = { stepBeats = 1 / 4, lapBeats = count * SYNC_TUNING.WaveLagBeats }
-	local others: { LaserNames.Sync } = { SYNC.Together, SYNC.Mirrored, SYNC.Kaleidoscope }
 	local ok = true
 	for i = 1, count do
 		local wave = PhaseRule.place({ kind = RULE.Chase }, waveRank[i], count, RUN)
 		local lag, sign = LaserSync.offset(SYNC_TUNING, SYNC.Wave, layout, i)
 		ok = ok and near(PhaseRule.lag(lapGrid, wave), lag) and sign == 1
-		for _, sync in others do
-			local together = PhaseRule.place({ kind = RULE.Unison }, waveRank[i], count, RUN)
-			local syncLag = LaserSync.offset(SYNC_TUNING, sync, layout, i)
-			ok = ok and near(PhaseRule.lag(lapGrid, together), syncLag)
-		end
+		local together = PhaseRule.lag(lapGrid, PhaseRule.place({ kind = RULE.Unison }, waveRank[i], count, RUN))
+		ok = ok
+			and near(together, (LaserSync.offset(SYNC_TUNING, SYNC.Together, layout, i)))
+			and near(together, (LaserSync.offset(SYNC_TUNING, SYNC.Mirrored, layout, i)))
+			and near(together, (LaserSync.offset(SYNC_TUNING, SYNC.Kaleidoscope, layout, i)))
 	end
 	check(
 		ok,
