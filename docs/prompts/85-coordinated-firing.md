@@ -1,0 +1,69 @@
+# Brief 85: coordinated firing for lasers and lamps (ECLIPSE and HANMADANG)
+
+## The user's request (2026-11-24)
+
+- "I want to elaborate more visual improvements to the light lamp and laser firing patterns in ECLIPSE and HANMADANG"
+- "The idea is coordination over seemingly random visual spam"
+- "In parallel, get the roblox implementation started. Develop the generic modules and code that can be fitted with
+  the patterns and sequences later"
+
+## Owner
+
+The **lasers** builder (`docs/builders/lasers.md`: the laser and show engine). This brief also reaches the heads,
+strobes, pars, LED and landing light in `studio/club` (the ECLIPSE rig and the stadium's), so lasers owns those show
+paths for this brief and tells the area owners of any file it changes outside its own.
+
+## The research (session scratchpad, not in git; the director passes the path)
+
+`firing/` in the director's scratchpad: `survey/INDEX.md` (today's sequences and the worst offenders),
+`research/REPORT.md` (how real consoles coordinate), `roblox-research/REPORT.md` (engine limits),
+`proposals/INDEX.md` (the coordination layer and six patterns, still being judged). The patterns are NOT the spec yet:
+this brief builds only the generic layer they plug into.
+
+## The user's answers
+
+1. **Directions:** all four: moving heads choreographed all night; heads and lasers as one picture; strobes and washes
+   (build-ups, breakdown sparkle, a full-room white hit on drop downbeats, pars and washes on the beat); more laser
+   shapes.
+2. **Real landing light:** "right now it views as some generic bright texture with no true world interaction".
+   Budget: "Bump it up to 24 shadowed for extra working room", then "bump limit to 64 shadowed lights. don't bother with
+   playtest for performance".
+3. **Main sections:** "Add variants" (each main pattern gets 2 or 3 variants, picked per track by a fixed key).
+4. **Head speed:** "make max head movement speed 1.5x"; "my intent is to permit faster transition and less mandatory
+   dark time" (speed and acceleration caps 1.5x; moves go lit as coordinated group sweeps where they can).
+
+## Measured facts (TestPlace benches, 2026-11-24)
+
+- SpotLights and SurfaceLights narrower than about 60 degrees light the floor in grid steps when they move; 60 degrees
+  and wider, and PointLights, move smoothly. Characters are lit smoothly by all.
+- Drawn pool discs read as flat stickers; real light reads as a stage pool.
+- 64 unshadowed and 24 shadowed lights all rendered; 300 beams moved per frame all kept updating (desktop Studio).
+
+## Build items (generic layer only; no pattern content)
+
+1. **One clock and one song analysis.** Every fixture type (lasers, heads, strobes, pars and washes, LED, landing
+   light) reads the same beat grid and the same section list (the lasers' track analysis), so there is one drop
+   downbeat. Times in beats, changes on bar or 8-bar phrase lines; phrases count from a section's first bar; a section
+   under 8 bars holds the look before it (builds and drops always play).
+2. **Named fixture orders.** Per venue, named, ordered groups every fixture type can be addressed by: ECLIPSE rows by
+   distance from the DJ, quarters (the halo's four arcs, HaloShow's u) and the mirror line; the stadium's 8 blocks (one
+   per pylon) and rings by radius. Data, not hard-coded indices.
+3. **Phase rules.** One function family that places each member of an ordered group in a cycle by rule: unison,
+   chase (0..360), half-cycle wave, mirror, odd/even, blocks. Seeded and repeatable, never per-fixture random.
+4. **Layer roles.** A section declares which layer leads; the others support in the leader's order or hold a base
+   look. The flash gate (20 a second per emitter), the beam caps (ECLIPSE 24, stadium 40), clearance and REDUCE MOTION
+   (no flashes) stay where they are and apply to every layer.
+5. **Head looks and moves.** Named head looks (a pose per head) and a move planner that times a change between looks
+   under the head speed and acceleration caps (1.5x today's, Kit values), lit as a group sweep where it fits, dark only
+   where it must.
+6. **Landing light.** A client module that puts real light where a head's beam lands: a wide SpotLight (Angle 60 or
+   more) on the beam's own line, distance r / tan(Angle / 2) back from the hit, following the head every frame;
+   shadowed; up to 64 per player, chosen nearest the player; no drawn disc under a real one (a toned-down drawn pool only
+   for spots beyond the budget). Values in Kit.
+7. **Pattern slot.** A pattern is data (which layer leads, each layer's look, order, phase rule and beat grid per
+   section and venue, plus variants keyed per track) that the layer plays. Ship it with one trivial test pattern only,
+   so the six designs drop in later without new code.
+8. Offline tests for each module; the ECLIPSE and HANMADANG movement-data procedure
+   (`docs/detail-notes/45-precomputed-shows/README.md`) wherever the change touches show plans or generated movement.
+   Code quality rules and the gate as always. Never change `HttpEnabled`; never load code over HTTP.
+9. No Play and no performance runs for this brief's first step; the director releases a Play when a pattern is wired.
