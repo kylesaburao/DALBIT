@@ -27,6 +27,11 @@
 --   CoordNames.HeadLook   the named head looks (HeadLooks): ECLIPSE's Columns, Crown and Spread, the stadium's Rings,
 --                         Spiral, OneRing and TightRing, and Meet (every pool on the venue's meeting point)
 --   CoordNames.SortKey    the keys Kit.ShowCoord's ring order sorts by: Radius, Azimuth, Id
+--   CoordNames.LaserLook  the lasers' figures a pattern's LayerPlan.look names (LaserNames.Shape's values, their one
+--                         home; LaserCoordFigures draws each and gives its beams): ECLIPSE's RunwaySheet, CarouselFence,
+--                         KickFan, KickFanThin, KickCross, KickCrossThin, BurstFan, BurstRungs, EclipseIris and
+--                         CanopySheet; the stadium's DeckFan, DeckFanWide, HoopRim, HoopInner, HoopOuter, HoopPylonLow,
+--                         HoopPylonHigh, StadiumIris and CanopyTent
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_skeleton.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.CoordNames. Mirror of studio/club/client/Show/Coord/CoordNames.luau.
 local LaserNames = require("../Laser/LaserNames")
@@ -42,6 +47,7 @@ export type Parity = "odd" | "even"
 export type MoveKind = "sweep" | "glide" | "dark" | "snap"
 export type HeadLookName = string
 export type SortKey = "radius" | "azimuth" | "id"
+export type LaserLook = LaserNames.Shape
 
 local PHASE = LaserNames.Phase
 local FAMILY = RigFamilies.Name
@@ -147,6 +153,50 @@ local HEAD_LOOK: {
 local SORT_KEY: { Radius: SortKey, Azimuth: SortKey, Id: SortKey } =
 	{ Radius = "radius", Azimuth = "azimuth", Id = "id" }
 
+local SHAPE = LaserNames.Shape
+local LASER_LOOK: {
+	RunwaySheet: LaserLook,
+	CarouselFence: LaserLook,
+	KickFan: LaserLook,
+	KickFanThin: LaserLook,
+	KickCross: LaserLook,
+	KickCrossThin: LaserLook,
+	BurstFan: LaserLook,
+	BurstRungs: LaserLook,
+	EclipseIris: LaserLook,
+	CanopySheet: LaserLook,
+	DeckFan: LaserLook,
+	DeckFanWide: LaserLook,
+	HoopRim: LaserLook,
+	HoopInner: LaserLook,
+	HoopOuter: LaserLook,
+	HoopPylonLow: LaserLook,
+	HoopPylonHigh: LaserLook,
+	StadiumIris: LaserLook,
+	CanopyTent: LaserLook,
+} =
+	{
+		RunwaySheet = SHAPE.RunwaySheet,
+		CarouselFence = SHAPE.CarouselFence,
+		KickFan = SHAPE.KickFan,
+		KickFanThin = SHAPE.KickFanThin,
+		KickCross = SHAPE.KickCross,
+		KickCrossThin = SHAPE.KickCrossThin,
+		BurstFan = SHAPE.BurstFan,
+		BurstRungs = SHAPE.BurstRungs,
+		EclipseIris = SHAPE.EclipseIris,
+		CanopySheet = SHAPE.CanopySheet,
+		DeckFan = SHAPE.DeckFan,
+		DeckFanWide = SHAPE.DeckFanWide,
+		HoopRim = SHAPE.HoopRim,
+		HoopInner = SHAPE.HoopInner,
+		HoopOuter = SHAPE.HoopOuter,
+		HoopPylonLow = SHAPE.HoopPylonLow,
+		HoopPylonHigh = SHAPE.HoopPylonHigh,
+		StadiumIris = SHAPE.StadiumIris,
+		CanopyTent = SHAPE.CanopyTent,
+	}
+
 return table.freeze({
 	Section = table.freeze(SECTION),
 	Layer = table.freeze(LAYER),
@@ -158,4 +208,5 @@ return table.freeze({
 	Move = table.freeze(MOVE),
 	HeadLook = table.freeze(HEAD_LOOK),
 	SortKey = table.freeze(SORT_KEY),
+	LaserLook = table.freeze(LASER_LOOK),
 })
