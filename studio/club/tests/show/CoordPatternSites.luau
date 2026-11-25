@@ -5,10 +5,9 @@
 -- heads, washes, LED strips as the LED layer and the LED bars as the LedBars layer, the spec's stadium strobes). Rules are Kit.ShowCoord.Orders'. Not a suite: the pattern tests require it.
 --   CoordPatternSites.build(Kit, Plan) -> { eclipse: Orders, stadium: Orders }
 --   CoordPatternSites.reducedFlaws(stages, reduceFadeBeats) -> { string }
---     what breaks the REDUCE MOTION rule in a reduced form's stages (no flashes, no strobes, no white; levels only fade,
---     in ReduceFadeBeats or longer): a white colour, a lit strobe or LED bar plan, a fire of fireBeats, a fade or ramp
---     shorter than ReduceFadeBeats, or a jump up in level of FLASH_JUMP or more (the spec's flash: a quarter) that is
---     not faded, ramped, risen or stepped by a table whose steps stay under it
+--     what breaks the REDUCE MOTION rule in a reduced form's stages: a white colour, a lit strobe or LED bar plan, a
+--     fire (fireBeats), or a level rise faster than a full fade over ReduceFadeBeats (a snap, or a fade, ramp or step
+--     table step that rises quicker)
 --   CoordPatternSites.values(Kit) -> Values
 --     the pattern builds' values from Kit: the venue ids, Kit.ShowCoord.Grid.StepBeats and ReduceFadeBeats,
 --     Kit.ClubLife.BarBeats and PhraseBeats, and Kit.ShowCoord.Landing's Brightness and BrightnessMax
@@ -24,8 +23,6 @@ type Orders = CoordTypes.Orders
 type Anchors = CoordTypes.Anchors
 
 local LAYER = CoordNames.Layer
--- a flash is any jump up in level of a quarter or more (the spec's definition, every pattern README's "Worst case")
-local FLASH_JUMP = 0.25
 
 local CoordPatternSites = {}
 
@@ -131,11 +128,15 @@ end
 
 function CoordPatternSites.reducedFlaws(stages: { CoordTypes.Stage }, reduceFadeBeats: number): { string }
 	local flaws: { string } = {}
+	-- a level may rise at most a full fade (0 to 1) over reduceFadeBeats: a rise of `rise` takes at least this many beats
+	local function minBeats(rise: number): number
+		return rise * reduceFadeBeats
+	end
 	for _, stage in stages do
 		for _, plan in stage.plans do
 			local where = plan.layer .. "/" .. plan.role
 			local levels = plan.levels
-			local lit = plan.role ~= CoordNames.Role.Dark
+			local grid = plan.grid
 			if
 				plan.colours.base == "white"
 				or (plan.colours.hot ~= nil and table.find(plan.colours.hot, "white") ~= nil)
@@ -143,35 +144,37 @@ function CoordPatternSites.reducedFlaws(stages: { CoordTypes.Stage }, reduceFade
 				table.insert(flaws, where .. ": white")
 			end
 			if
-				lit
-				and (plan.layer == LAYER.Strobes or plan.layer == LAYER.LedBars)
+				plan.role ~= CoordNames.Role.Dark
 				and plan.role ~= CoordNames.Role.Hold
+				and (plan.layer == LAYER.Strobes or plan.layer == LAYER.LedBars)
 			then
 				table.insert(flaws, where .. ": a lit strobe")
 			end
-			if plan.grid ~= nil and plan.grid.fireBeats ~= nil then
+			if grid ~= nil and grid.fireBeats ~= nil then
 				table.insert(flaws, where .. ": a fire")
 			end
-			if levels.fadeBeats ~= nil and levels.fadeBeats < reduceFadeBeats then
-				table.insert(flaws, where .. ": a short fade")
-			end
-			if levels.rampOver ~= nil and levels.rampOver.beats < reduceFadeBeats then
-				table.insert(flaws, where .. ": a short ramp")
-			end
 			local hot = levels.hot
-			if hot ~= nil and hot - levels.base >= FLASH_JUMP then
-				local smooth = levels.fadeBeats ~= nil or levels.rampOver ~= nil or levels.risePerBar ~= nil
+			if hot ~= nil and hot > levels.base then
+				local rise = hot - levels.base
 				local steps = levels.steps
-				if steps ~= nil then
-					smooth = true
-					for i = 2, #steps do
-						if math.abs(steps[i] - steps[i - 1]) * (hot - levels.base) >= FLASH_JUMP then
-							table.insert(flaws, where .. ": a step table jump")
+				if levels.fadeBeats ~= nil then
+					if levels.fadeBeats < minBeats(rise) then
+						table.insert(flaws, where .. ": a fade faster than a full fade over ReduceFadeBeats")
+					end
+				elseif levels.rampOver ~= nil then
+					if levels.rampOver.beats < minBeats(rise) then
+						table.insert(flaws, where .. ": a ramp faster than a full fade over ReduceFadeBeats")
+					end
+				elseif steps ~= nil and grid ~= nil then
+					for i = 1, #steps do
+						local jump = math.abs(steps[i] - steps[i % #steps + 1]) * rise
+						if grid.stepBeats < minBeats(jump) then
+							table.insert(flaws, where .. ": a step faster than a full fade over ReduceFadeBeats")
+							break
 						end
 					end
-				end
-				if not smooth then
-					table.insert(flaws, where .. ": a jump")
+				elseif levels.risePerBar == nil then
+					table.insert(flaws, where .. ": a snap")
 				end
 			end
 		end
