@@ -67,3 +67,19 @@ this brief builds only the generic layer they plug into.
    (`docs/detail-notes/45-precomputed-shows/README.md`) wherever the change touches show plans or generated movement.
    Code quality rules and the gate as always. Never change `HttpEnabled`; never load code over HTTP.
 9. No Play and no performance runs for this brief's first step; the director releases a Play when a pattern is wired.
+
+## Round 2 (2026-11-24, lasers' questions; the director's answers, keeping today's build)
+
+10. **Head caps:** every head speed and acceleration cap rises 1.5x, read from Kit (ClubRig's scan 180 / 135 deg/s; the
+    show core 540 / 405 deg/s and 2700 deg/s^2), from the user's "make max head movement speed 1.5x" and "my intent is
+    to permit faster transition and less mandatory dark time". The numerics and SeoulShowPlan regeneration it forces
+    lands last, as its own commit.
+11. **Item 1's scope:** the shared song read only. Today's head scenes, cone looks, strobes and halo stay on their own
+    cue paths until each pattern takes its section over (no change to today's look without a Play).
+12. **Landing light** lands switched off by a Kit flag and is turned on at the released Play.
+
+## Round 3 (2026-11-24): the designs accepted
+
+13. **The six patterns and the layer are the spec** (the user: "Accepted"): `docs/detail-notes/85-coordinated-firing/`
+    (RUNWAY, CAROUSEL with ROUND/MIRROR/OPPOSITES, KICK WAVE with OUT/BOUNCE/SIDES, RISER, BURST, CANOPY). The build
+    matches them; the generic layer (items 1 to 9) is built first, then the patterns are fitted as data.
