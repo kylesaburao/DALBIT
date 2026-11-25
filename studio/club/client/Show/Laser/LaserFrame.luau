@@ -50,6 +50,13 @@
 -- (BeamOut.layer) and every frame its shapes' epoch (Out.epoch, the stretch part's, REDUCE MOTION stretch's, force's or between's;
 -- LaserDraw's contract).
 --
+-- The coordination layer (brief 85 items 4 and 7; ctx.coord, LaserDraw.Coord): with no force holding, a frame with
+-- ctx.coord draws its look (a shape on the rig's members for it, so the beam cap holds) or, with none, the stretch's
+-- own layers as above (REDUCE MOTION's still ceiling under reduce motion), with no shared hit, no flare and no burst
+-- chop: the pattern fires them. Each laser then shows its drawn beams only at its coord level above 0 (its BeamOut.level,
+-- bright 1, in its coord colour); a laser in a coord fire shows only where the gate accepts its fireTime (the room's
+-- flash plan holds the layer's fires: LaserEngine.coordOnsets), as a flash, and never under reduce motion. A look
+-- no member draws (an unknown or unready shape) draws the stretch's layers instead, warned (Reason.CoordLook).
 -- API:
 --   LaserFrame.evaluate(engine, ctx, gate) -> Out     the frame, in engine.out (the same tables every frame)
 --   LaserFrame.hitAt(engine, beat, emitters?) -> boolean   whether any drawn beam that shows (in a burst, or not
@@ -67,7 +74,7 @@
 --   LaserFrame.Reason                                  the warnings' reasons: Fallback (a layer's shape lit nothing and
 --                                                      a fallback is drawn), Dark (nor did any fallback: it stays dark)
 -- Pure: no Roblox API, no Kit, and no random source anywhere it requires (the engine's suite scans that). Allocation:
--- none but hitAt's and litAt's emitters. State: the engine's buffers, rewritten every frame, and Engine.lastBeat and lastBurst. ModuleScript at
+-- none but hitAt's and litAt's emitters and a coordination look's layer record on its first draw. State: the engine's buffers, rewritten every frame, and Engine.lastBeat and lastBurst. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserFrame. Mirror of studio/club/client/Show/Laser/LaserFrame.luau. Test:
 -- studio/club/tests/show/laser_engine.luau.
 local BeatMap = require("../BeatMap")
@@ -108,6 +115,7 @@ local LaserFrame = {}
 LaserFrame.Reason = table.freeze({
 	Fallback = "a layer's shape lights no beam in a frame; a previous shape stays lit",
 	Dark = "a layer's shape lights no beam in a frame and no earlier shape does; it stays dark",
+	CoordLook = "a coordination look has no members on the venue's rig; the stretch's own layers are drawn",
 })
 
 -- the index of the item holding beat in a list with these starts, ending at endBeat; 0 when none
@@ -527,8 +535,110 @@ local function emit(engine: Engine, i: number, k: number, shared: boolean, flash
 	engine.out.lit += 1
 end
 
+-- the coordination look's layer record on the engine (made on its first draw), nil when the rig has no members for it
+local function coordLayer(engine: Engine, look: string): Layer?
+	local level = LaserDraw.levelOf(look)
+	if level == nil then
+		return nil
+	end
+	local key = LaserDraw.key(level, look)
+	local layers: { [string]: Layer } = engine.coordLayers or {}
+	engine.coordLayers = layers
+	local made = layers[key]
+	if made ~= nil then
+		return made
+	end
+	local members = engine.rig.members[key]
+	if members == nil then
+		return nil
+	end
+	local layer: Layer = {
+		level = level,
+		shape = look,
+		members = members.members,
+		colour = COLOUR.Hero,
+		bright = 1,
+		index = LAYERS.Hero,
+		oneBeam = LaserDraw.oneBeam(look),
+	}
+	layers[key] = layer
+	return layer
+end
+
+-- the coordination look drawn on its members at the beat; whether it drew (the header)
+local function drawLook(engine: Engine, coord: LaserDraw.Coord, step: Step?, beat: number): boolean
+	local look = coord.look
+	if look == nil then
+		return false
+	end
+	local layer = coordLayer(engine, look)
+	if layer == nil then
+		engine.rig.warn(LaserFrame.Reason.CoordLook, look)
+		return false
+	end
+	if step ~= nil then
+		time(engine, beat, step.shapeBar, step.shapeBars, step.turnBars, true, false)
+	else
+		time(engine, beat, 1, 1, engine.rig.layout.tuning.TurnBars.Calm, true, false)
+	end
+	-- the look's figure reads coord's value and beams here (the figure modules' frame field)
+	drawLayer(engine, layer)
+	engine.out.hero = look
+	return true
+end
+
+-- one lit beam of a coordination frame into the output: level and colour the laser's coord, a flash when fire
+local function emitCoord(engine: Engine, i: number, k: number, coord: LaserDraw.Coord, fire: boolean)
+	local rig = engine.rig
+	local beam = rig.layout.beams[i][k]
+	local b = engine.out.beams[i][k]
+	local ok, dx, dy, dz = LaserDraw.aim(rig, i, beam)
+	if not ok then
+		rig.warn("a drawn beam's target is outside its laser's aim span; it stays dark", rig.layout.emitters[i].id)
+		return
+	end
+	b.x, b.y, b.z, b.dx, b.dy, b.dz = beam.x, beam.y, beam.z, dx, dy, dz
+	b.lit, b.bright, b.colour, b.layer = true, 1, coord.colour[i], LAYERS.Hero
+	b.flare, b.level, b.flash = 0, coord.level[i], fire
+	engine.out.lit += 1
+end
+
+-- the frame under ctx.coord (the header)
+local function evaluateCoord(
+	engine: Engine,
+	ctx: LaserDraw.Context,
+	coord: LaserDraw.Coord,
+	gate: RoomTypes.FlashGate?
+): Out
+	local beat = ctx.beat
+	engine.lastBeat, engine.lastBurst = beat, nil
+	local step = stepAt(engine, beat)
+	if ctx.reduceMotion or not drawLook(engine, coord, step, beat) then
+		drawAll(engine, ctx, step, false)
+	end
+	local layout = engine.rig.layout
+	for _, i in layout.order do
+		local level = coord.level[i]
+		if level ~= nil and level > 0 and engine.owner[i] ~= nil then
+			local fire = coord.fire[i] == true and not ctx.reduceMotion
+			if not fire or gate == nil or gate(coord.fireTime[i]) then
+				for k, beam in layout.beams[i] do
+					if beam.lit then
+						emitCoord(engine, i, k, coord, fire)
+					end
+				end
+			end
+		end
+	end
+	return engine.out
+end
+
 function LaserFrame.evaluate(engine: Engine, ctx: LaserDraw.Context, gate: RoomTypes.FlashGate?): Out
 	reset(engine)
+	local coord = ctx.coord
+	if coord ~= nil and ctx.force == nil then
+		return evaluateCoord(engine, ctx, coord, gate)
+	end
 	local beat = ctx.beat
 	local last = engine.lastBeat
 	if last ~= nil and beat < last then
