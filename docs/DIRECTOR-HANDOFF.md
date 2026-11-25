@@ -5,10 +5,16 @@
 The user: "Begin work on the fixes for lighting and lasers. Current scope is only to resolve those issues, and deploy
 the new set of lighting and lasers to MOONLIGHT." Places open and connected: MOONLIGHT (34872), TestPlace2 (34873,
 0eb986b00), TestPlace (34874, lent to lasers as a second Play place); serves and the main auto-pull started.
-- Fable review running (three reviewers): reports at docs/reviews/85-review-{eclipse,hanmadang,verification}.md.
-- Builder **lasers** restarted from its area file: offline prep only (no code change until the reviews and fix plan).
-- Next: read the reviews, set one fix plan (wider picture first), release it to lasers; Plays on both test places;
-  then the MOONLIGHT turn and the user's save.
+- Fable reviews done (9660ca26e): docs/reviews/85-review-{eclipse,hanmadang,verification}.md. They refute close-out
+  leads 3 and 6 in part: the settings hook took, RUNWAY lasers and ECLIPSE's 0 pools were recipe faults, the LED strips
+  were driven (CANOPY's 0.3 hold). Proven engine faults: one look per laser by plan order (CAROUSEL 12 of 32 beams),
+  REDUCE MOTION's reduced forms never drawn (ECLIPSE gets no pattern), the ring-head cap under patterns.
+- The user's rulings: items 26 (live with both flags on), 27 (patterns own all ring heads), 28 (ring lasers ride).
+- Fix plan sent to lasers (one branch: flags-on offline harness red first, recipes calibrated on it, frame resolved
+  once in the session step, looks by membership, a per-renderer contract; no fix for unproven causes). Then parallel
+  Plays (ECLIPSE on TestPlace, HANMADANG on TestPlace2), then the MOONLIGHT turn (85-turn-expected.md beside the repo).
+- To tell the user before landing: the regenerated head numerics change today's non-pattern head motion (verification
+  finding 12); the Play covers one stretch of it.
 
 ## Close-out (2026-11-25, director session; brief 85's final Play FAILED)
 
