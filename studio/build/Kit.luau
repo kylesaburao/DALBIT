@@ -10453,6 +10453,51 @@ Kit.LaserEngine = table.freeze({
 		}),
 	}),
 })
+-- The show coordination layer's values (brief 85, studio/club/client/Show/Coord): one sub-table per package. Read by
+-- the club clients' Coord modules alone; no Build or context constructor and no show compile reads it (it is not a
+-- numerics Kit read). The bar and the phrase are Kit.ClubLife's BarBeats and PhraseBeats, the beam caps
+-- Kit.LaserEngine's, the flash cap Kit.Detail.FLASH_CAP_RATE: none is copied here.
+--   Grid     SongGrid: StepBeats, the finest step any rate takes (a sixteenth note); ReduceFadeBeats, the shortest
+--            level fade REDUCE MOTION allows
+--   Orders   FixtureOrders, by venue id: Rows (ECLIPSE's rows by distance from the DJ), Quarters (its four arcs round the
+--            room), Blocks (the stadium's slices, one per pylon) and RingSort (the stadium's ring order: CoordNames.SortKey
+--            values, the first key deciding)
+--   Phase    PhaseRule's values
+--   Heads    HeadLooks' and MovePlan's values
+--   Landing  LandingLights (item 6; brief 85 item 12: off until the released Play turns Enabled on): a real SpotLight at
+--            Angle degrees (60 or more: narrower ones light the floor in grid steps as they move), shadowed when Shadows,
+--            on the beam's line r / tan(Angle / 2) back from its hit; at most Budget a player, the spots nearest the
+--            player's character; Brightness its default, BrightnessMax the most any pattern sets; Range the distance
+--            plus RangeMargin studs; a spot beyond the budget keeps the drawn pool at DrawnPoolTone of its strength
+--   Pattern  PatternSlot: Enabled, the test flag that lets the slot play a pattern (off: every show path as today)
+Kit.ShowCoord = table.freeze({
+	Grid = table.freeze({
+		StepBeats = 1 / 4,
+		ReduceFadeBeats = 4,
+	}),
+	Orders = table.freeze({
+		[Kit.ShowVenues.eclipse.Id] = table.freeze({ Rows = 4, Quarters = 4 }),
+		[Kit.ShowVenues.hanmadang.Id] = table.freeze({
+			Blocks = 8,
+			RingSort = table.freeze({ "radius", "azimuth", "id" }),
+		}),
+	}),
+	Phase = table.freeze({}),
+	Heads = table.freeze({}),
+	Landing = table.freeze({
+		Enabled = false,
+		Angle = 60,
+		Shadows = true,
+		Budget = 64, -- the user: "bump limit to 64 shadowed lights"
+		Brightness = 6,
+		BrightnessMax = 10, -- faces never blow out
+		RangeMargin = 2,
+		DrawnPoolTone = 0.5, -- starting value
+	}),
+	Pattern = table.freeze({
+		Enabled = false,
+	}),
+})
 -- The haze's swell into each drop in both venues (brief 51 items 28 and 71, studio/club/client/HazeSwell.luau, on
 -- Kit.LaserEngine.Sections' section map): it rises over a build's last bar to the venue's own top and eases back after
 -- the drop. Client only: no Build or context constructor and no show compile reads it.
