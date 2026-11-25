@@ -179,6 +179,9 @@ local function frame(dt: number)
 	Heads.step(s)
 	Heads.beams(s)
 	if Landing ~= nil and landing ~= nil and feedLanding ~= nil then
+		-- a playing pattern's landing brightness (the bus's lamps, RaveBus), else the Kit default
+		local lamps = s.lamps
+		Landing.setBase(landing, if lamps ~= nil then lamps.landing else nil)
 		Landing.begin(landing)
 		Heads.land(s, feedLanding)
 		Landing.commit(landing)

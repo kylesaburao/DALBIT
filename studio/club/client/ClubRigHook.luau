@@ -11,8 +11,8 @@
 --       Kit.ClubLife.Rave.Cones.Enabled), s.cones is the bus (the cones, brief 18 items 39 to 42); with reduce motion on,
 --       s.calmCap is ClubLife's RaveCone_CalmSpeed (the heads' speed cap). s.room is the bus while s.cones is and
 --       reduce motion is off (the room's families, RaveBus strobe, wash, led, vip, haze; reduce motion hands the room
---       back), and s.vipLevels its VIP tile levels (nil for the inlay's own). Unasked and unset, every look is
---       ClubRig's own.
+--       back), and s.vipLevels its VIP tile levels (nil for the inlay's own). s.lamps is the bus's lamps (the pattern
+--       slot's, RaveBus) while s.cones is, reduce motion included. Unasked and unset, every look is ClubRig's own.
 --   ClubRigHook.roleColor(s, role, own, ownLens, accent, accentLens) -> (Color3?, Color3?)
 --       a bus colour role (RaveBus.ROLE) as ClubRig's light and lens colours, by the bus's colour rule (BusColour.pick)
 --       over ECLIPSE's colours: White its white, Blue the wash's blue, Accent the accent given (nil with none), Wash the
@@ -92,6 +92,7 @@ function ClubRigHook.ask(s: State)
 	local room = if cones ~= nil and not s.calm then cones else nil
 	s.room = room
 	s.vipLevels = if room ~= nil then room.vip else nil
+	s.lamps = if cones ~= nil then cones.lamps else nil
 end
 
 -- an unknown bus colour role's warning, once per role
