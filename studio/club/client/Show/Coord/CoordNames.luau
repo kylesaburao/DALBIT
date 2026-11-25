@@ -73,14 +73,18 @@ local SECTION: {
 		Outro = "outro",
 	}
 
-local LAYER: { Lasers: Layer, Heads: Layer, Strobes: Layer, Wash: Layer, Led: Layer, Landing: Layer } = {
-	Lasers = FAMILY.Lasers,
-	Heads = FAMILY.Heads,
-	Strobes = FAMILY.Strobes,
-	Wash = FAMILY.Wash,
-	Led = FAMILY.LedWalls,
-	Landing = "Landing",
-}
+local LAYER: { Lasers: Layer, Heads: Layer, Strobes: Layer, Wash: Layer, Led: Layer, LedBars: Layer, Landing: Layer } =
+	{
+		Lasers = FAMILY.Lasers,
+		Heads = FAMILY.Heads,
+		Strobes = FAMILY.Strobes,
+		Wash = FAMILY.Wash,
+		Led = FAMILY.LedWalls,
+		-- the stadium's LED bars (r 67), apart from its LED strip rings (Led), so a pattern can hold one dark while the
+		-- other fires (KICK WAVE, CAROUSEL)
+		LedBars = "LedBars",
+		Landing = "Landing",
+	}
 
 local ROLE: { Lead: Role, Support: Role, Hold: Role, Dark: Role } =
 	{ Lead = "lead", Support = "support", Hold = "hold", Dark = "dark" }
