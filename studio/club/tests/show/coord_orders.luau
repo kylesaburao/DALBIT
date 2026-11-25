@@ -359,9 +359,17 @@ do
 	check(
 		groupIs(stations[3], LAYER.Wash, { "Par67.5", "Par112.5" })
 			and groupIs(stations[7], LAYER.Wash, { "Par247.5", "Par292.5" })
-			and groupIs(stations[1], LAYER.Led, { "dj", "wall", "haloE" })
+			and groupIs(stations[1], LAYER.Led, { "haloE" })
 			and groupIs(stations[1], LAYER.Strobes, {}),
 		"the pars and LED arcs follow the heads' stations and the strobes are in none"
+	)
+	check(
+		FixtureOrders.rankOf(eclipse[ORDER.Stations], { layer = LAYER.Led, index = 0, id = "dj" }) == nil
+			and FixtureOrders.rankOf(eclipse[ORDER.Stations], { layer = LAYER.Led, index = 0, id = "wall" }) == nil
+			and FixtureOrders.rankOf(eclipse[ORDER.Stations], { layer = LAYER.Led, index = 0, id = "inner" }) == nil
+			and FixtureOrders.rankOf(eclipse[ORDER.Stations], { layer = LAYER.Led, index = 0, id = "corona" })
+				== nil,
+		"the DJ light, the LED wall, the inner ring and the corona are in no station (they only hold)"
 	)
 	local mixes = false
 	for _, ref in stations[1] do
@@ -485,7 +493,7 @@ local P = SeoulShowPlan.Production
 local LAYER_OF: { [string]: string } = {
 	[P.Names.Family.Laser] = LAYER.Lasers,
 	Head = LAYER.Heads,
-	LedBar = LAYER.Led,
+	LedBar = LAYER.LedBars,
 	LedStrip = LAYER.Led,
 	Wash = LAYER.Wash,
 }
