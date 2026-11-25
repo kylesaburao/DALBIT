@@ -30,7 +30,8 @@
 --     with the rule's halves only the half the cycle's parity names, by the halves order's ranks (a site in both halves
 --     fires in both; bothHalves: every half). A member in a fire shows hot (its
 --     colour hot[cycle mod #hot + 1]); the step after shows tail; else base. A fire's beat is the step it began on,
---     snapped to the finest grid (Kit.ShowCoord.Grid.StepBeats) from its origin (a reversed entry's: its bar's line).
+--     snapped to the finest grid (Kit.ShowCoord.Grid.StepBeats) from its origin (a reversed entry's: its bar's line),
+--     never before the plan's own start (a fire the grid ran on from earlier begins as the plan plays).
 --     Under REDUCE MOTION nothing fires (a step table still steps)
 --   - level shaping from the plan's start: risePerBar gives min(hot, base + risePerBar * bars started), so the first
 --     bar already takes one rise, rampOver moves base to hot evenly,
@@ -60,7 +61,8 @@
 --     this frame's instructions in r.out (the same tables every frame), or nil (the header)
 --   CoordResolve.laserFires(r, grid, reduceMotion) -> ({ Fire }, { Span })
 --     the Lasers layer's fire onsets over a whole track (grid: SongGrid's), found by frame itself at every finest step
---     of every run, so the onsets the room's flash plan holds are the very fires the frames show; and the beat spans the
+--     of every run: every fire a frame shows, at the beat it began on (its fireBeat) with every laser any frame shows in
+--     it, sorted by beat, so the onsets the room's flash plan holds are the very fires the frames show; and the beat spans the
 --     Lasers layer plays a pattern in. It leaves the resolver's held frame as it found none
 -- Pure: no Roblox API, no Kit. Test: studio/club/tests/show/coord_resolve.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Coord.CoordResolve. Mirror of studio/club/client/Show/Coord/CoordResolve.luau.
@@ -434,15 +436,16 @@ local function firesAt(res: Resolved, place: number, half: number?, t: number): 
 	return fires, since
 end
 
--- the beat (from the run's start) of the step the member's fire began on, t inside the fire
-local function fireStart(res: Resolved, place: number, half: number?, t: number): number
+-- the beat (from the run's start) of the step the member's fire began on, t inside the fire: never before the plan's
+-- own start (from, in t's terms), where a fire the grid ran on from earlier begins as the plan plays
+local function fireStart(res: Resolved, place: number, half: number?, t: number, from: number): number
 	local grid = res.grid :: Grid
 	local step = grid.stepBeats
 	local offset = grid.offsetBeats or 0
 	local at = math.floor((t - offset) / step) * step + offset
 	if grid.latch == true then
 		local steps = math.max(1, math.floor(grid.lapBeats / step + HALF))
-		return offset + (math.floor(place * steps + HALF) % steps) * step
+		return math.max(offset + (math.floor(place * steps + HALF) % steps) * step, from)
 	end
 	-- a fire that runs on from the step before (a fire longer than a step) began there: walk back while the member is
 	-- still firing at the end of the step before
@@ -453,7 +456,7 @@ local function fireStart(res: Resolved, place: number, half: number?, t: number)
 		end
 		at -= step
 	end
-	return at
+	return math.max(at, from)
 end
 
 -- the place of fixture i in a plan: its covered slot's rankSteps step, else the rule's place of its order rank
@@ -590,7 +593,7 @@ local function apply(r: Resolver, plan: LayerPlan, layer: LayerOut, clock: Clock
 				local fires, since = firesAt(res, place, half, clock.t)
 				if fires then
 					level, fire = hot, true
-					local start = fireStart(res, place, half, clock.t)
+					local start = fireStart(res, place, half, clock.t, clock.t - clock.sinceStart)
 					local snapped = math.floor(start / r.input.stepBeats + HALF) * r.input.stepBeats
 					-- a reversed entry holds each bar still: its fires begin on the bar's line
 					fireBeat = if clock.reversed then clock.barStart else clock.origin + snapped
@@ -743,6 +746,9 @@ end
 
 function CoordResolve.laserFires(r: Resolver, grid: SongGrid.Grid, reduceMotion: boolean): ({ Fire }, { Span })
 	local fires: { Fire } = {}
+	-- each fire by its beat on the finest grid, and the lasers already in it
+	local byStep: { [number]: Fire } = {}
+	local inFire: { [Fire]: { [number]: boolean } } = {}
 	local spans: { Span } = {}
 	local pos = r.scan
 	local step = r.input.stepBeats
@@ -756,14 +762,22 @@ function CoordResolve.laserFires(r: Resolver, grid: SongGrid.Grid, reduceMotion:
 			local layer = if frame ~= nil and not frame.held then frame.layers[LASERS] else nil
 			if layer ~= nil and layer.active then
 				spanStart = if spanStart ~= nil then spanStart else beat
-				local emitters: { number } = {}
 				for i = 1, layer.count do
-					if layer.fire[i] and math.abs(layer.fireBeat[i] - beat) < ROUNDING then
-						table.insert(emitters, i)
+					if layer.fire[i] then
+						local at = layer.fireBeat[i]
+						local key = math.floor(at / step + HALF)
+						local fire = byStep[key]
+						if fire == nil then
+							fire = { beat = at, emitters = {} }
+							byStep[key] = fire
+							inFire[fire] = {}
+							table.insert(fires, fire)
+						end
+						if not inFire[fire][i] then
+							inFire[fire][i] = true
+							table.insert(fire.emitters, i)
+						end
 					end
-				end
-				if #emitters > 0 then
-					table.insert(fires, { beat = beat, emitters = emitters })
 				end
 			elseif spanStart ~= nil then
 				table.insert(spans, { startBeat = spanStart, endBeat = beat })
@@ -773,6 +787,12 @@ function CoordResolve.laserFires(r: Resolver, grid: SongGrid.Grid, reduceMotion:
 		if spanStart ~= nil then
 			table.insert(spans, { startBeat = spanStart, endBeat = run.endBeat })
 		end
+	end
+	table.sort(fires, function(a: Fire, b: Fire): boolean
+		return a.beat < b.beat
+	end)
+	for _, fire in fires do
+		table.sort(fire.emitters)
 	end
 	r.shown = false
 	clearLayers(r.out)
