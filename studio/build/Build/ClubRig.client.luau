@@ -42,6 +42,8 @@
 -- and Beat are 0 and Burst false (ClubRigLevels.rest), and the rig's BuildNames.Rig.Dormant attribute is true. Running
 -- again, ClubRigLevels.resume re-anchors the clock and the drop averages as joining mid-set does, so the time away is
 -- no drop. No camera yet counts as near; a rig that is not a Model has no box, runs everywhere and says so once.
+-- Stopped for good when destroyed or once out of the game (a streamed-out rig is parented to nil, not destroyed): its
+-- handlers off and its landing lights destroyed.
 -- Nothing it sets replicates. Values are attributes the build wrote on this script (Kit.Detail, Kit.Light, the colours,
 -- and the pit's box on the Building's frame). Template (RunContext Client, disabled): Build clones it into the Eclipse
 -- zone's Rig model. Mirror of studio/build/Build/ClubRig.client.luau in the project folder.
@@ -254,15 +256,30 @@ local connections = {
 		end
 	end),
 }
--- destroyed (a rebuild): its handlers off
-local stopping: RBXScriptConnection
-stopping = script.Destroying:Connect(function()
-	stopping:Disconnect()
+-- stopped once, when destroyed (a rebuild) or out of the game (the rig streamed out, which parents it to nil and never
+-- destroys it): its handlers off and the landing light's lights gone, so a streamed-out rig feeds nothing and the copy
+-- that runs when it streams back in is the only one
+local destroying: RBXScriptConnection
+local leaving: RBXScriptConnection
+local stopped = false
+local function stop()
+	if stopped then
+		return
+	end
+	stopped = true
+	destroying:Disconnect()
+	leaving:Disconnect()
 	if Landing ~= nil and landing ~= nil then
 		Landing.destroy(landing)
 		Heads.landed(s, owningNone)
 	end
 	for _, conn in connections do
 		conn:Disconnect()
+	end
+end
+destroying = script.Destroying:Connect(stop)
+leaving = script.AncestryChanged:Connect(function()
+	if not script:IsDescendantOf(game) then
+		stop()
 	end
 end)
