@@ -290,7 +290,8 @@ export type LandingPick = { real: { number }, realCount: number, drawn: { number
 -- one venue's order rules (by venue id): the counts its orders cut into and the ring order's sort keys, each where the
 -- venue has that order
 -- Blocks true: one block per pylon, counted from the pylon sites. RingEdges: upper radius bounds between the spec's
--- rings (from the stage centre). Fence: CAROUSEL's laser station groups by beam side, one list of laser ids per group
+-- rings (from the stage centre). Rings: a count of rings cut per layer at its largest radius gaps, where RingEdges is
+-- not given. Fence: CAROUSEL's laser station groups by beam side, one list of laser ids per group
 -- number (the spec's e_fence). Tie: the share of plan depth under which two sites count as the same distance.
 export type OrderRules = {
 	Rows: number?,
@@ -298,6 +299,7 @@ export type OrderRules = {
 	Stations: number?,
 	Blocks: boolean?,
 	RingEdges: { number }?,
+	Rings: number?,
 	RingSort: { CoordNames.SortKey }?,
 	Fence: { { string } }?,
 	Tie: number?,
