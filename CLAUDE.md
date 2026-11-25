@@ -15,6 +15,7 @@ materials.
   owns a topic area across phases. Read `docs/HANDOFF.md`, `docs/BUILDER.md`, `docs/ops/rules.md` by section, your area file
   `docs/builders/<name>.md`, then your brief.
 - **Anyone else**: `docs/HANDOFF.md`.
+- **Setting up a machine** (required tools and their pins, optional Docker and WSL): `docs/ops/setup.md`.
 
 Each role has a repo skill that gives a fresh reminder of its rules: `/moonlight-director`,
 `/moonlight-builder`, `/moonlight-designer`, `/moonlight-reviewer` and `/moonlight-playtest` (before any Play run). Invoke it when you take the role,

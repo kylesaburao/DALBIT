@@ -5,6 +5,8 @@ a Seoul megatall in 2100, built in Roblox Studio from parts and built-in materia
 
 **Start with [`docs/HANDOFF.md`](docs/HANDOFF.md).**
 
+Setting up a machine (Rojo, Rust, Python through pyenv, luau, Studio's MCP; Docker optional): [`docs/ops/setup.md`](docs/ops/setup.md).
+
 | Path | Contents |
 |---|---|
 | `docs/` | Handoff, decision log, session log, plan evolution, tooling, reviews, the user's correction screenshots |

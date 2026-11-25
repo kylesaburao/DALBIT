@@ -8,6 +8,7 @@ override anything in the topic docs.
 
 | Doc | Open when |
 |---|---|
+| [setup.md](setup.md) | when you set up a fresh machine: the required tools and their pins, the optional ones (Docker, WSL, Blender), the checks |
 | [rules.md](rules.md) | before your first build or code change in a phase, or when writing a brief: the binding build rules |
 | [architecture.md](architecture.md) | before adding a module, a remote or shared state to a system, or splitting or retiring a file: the nine patterns |
 | [studio-mcp.md](studio-mcp.md) | before your first Studio call in a session (picking the instance by placeId, the three windows), or when a Studio tool behaves oddly |
